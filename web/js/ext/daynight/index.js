@@ -211,7 +211,7 @@ export function install(app) {
     <button type="button" class="dn-more" aria-expanded="false" aria-label="${esc(t("Clock details"))}">▾</button><span class="dn-tz">${esc(t("Vietnam time (UTC+7)"))}</span>
     <button type="button" class="dn-play"></button>
     <span class="dn-note">${esc(t("Lights derived from population, not satellite data"))}</span>`;
-  document.body.appendChild(el);
+  (document.getElementById("conditions") || document.body).appendChild(el); // css/style.css .conditions: one column with the clock and the other badges
   const moreBtn = el.querySelector(".dn-more");
   moreBtn.addEventListener("click", () => {
     const open = el.classList.toggle("open");

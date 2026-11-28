@@ -103,7 +103,7 @@ SPEC = [
     ("timeline", lambda: [load("timeline")], V | {"sources", "years", "fx", "fx_used", "merger", "series", "storms",
      "events", "note", "provisional_seasons"}, set()),
     ("timeline.series{}", lambda: list(load("timeline")["series"].values()), {"unit", "source", "lens", "levels",
-     "lens_values", "status", "status_levels", "note"}, {"status_levels"}),
+     "lens_values", "status", "status_levels", "note", "tables", "table_of"}, {"status_levels", "tables", "table_of"}),
 ]
 
 LENS_IDS = ("density urban growth income gdp_pc poverty gini fdi trained literacy hdi unemployment productivity pci "

@@ -17,8 +17,7 @@ const ROWS = [
   ["Explore", [
     [["Click city"], "Open the city screen"],
     [["Click land"], "Open that province"],
-    [["/"], "Search places, communes and provinces"],
-    [[`${MOD} K`], "Find anything: themes, layers, places, tools"],
+    [["/", `${MOD} K`], "Search: places, themes, layers, stories, history, tools"],
     [["L", "Shift L"], "Next / previous lens"],
     [["[", "]"], "Previous / next year on the timeline"],
     [["Map"], "Colour the map by a theme, turn on roads, rail, communes and other layers"],

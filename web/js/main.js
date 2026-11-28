@@ -1,4 +1,5 @@
 import { EMBED } from "./app/embed.js"; // first: embed mode swaps localStorage before any module reads it
+import "./app/boot.js"; // the first frame's downloads (index.html also loads it async, to start them earlier)
 import { watchApp } from "./app/telemetry.js"; // early: it reports uncaught errors (anonymous; off on localhost)
 import { Camera } from "./camera.js";
 import { prepareWorld, applyLens, stateIndex } from "./world.js";
@@ -52,7 +53,11 @@ import { initPwa } from "./app/pwa.js";
   const mini = document.getElementById("attrib-mini"), wrap = document.getElementById("minimap-wrap");
   if (mini && wrap) {
     mini.title = t("© OpenStreetMap contributors") + " · Natural Earth · OCHA COD-AB";
-    const sync = () => { mini.hidden = wrap.offsetWidth > 0; }; // (offsetParent is null for a fixed element)
+    const sync = () => { // (offsetParent is null for a fixed element)
+      mini.hidden = wrap.offsetWidth > 0;
+      // cards in the left column (History, travel) end above the minimap: --minimap-h is its height, 0 while hidden
+      document.documentElement.style.setProperty("--minimap-h", `${wrap.offsetHeight}px`);
+    };
     if (typeof ResizeObserver === "function") new ResizeObserver(sync).observe(wrap); // fires on display: none too
     sync();
   }
@@ -79,9 +84,16 @@ function safeColors(o, colorKey = false) {
   return o;
 }
 
+// A response js/app/boot.js already asked for (once), else a new fetch.
+async function bootFetch(url) {
+  const p = globalThis.__vnBoot?.[url];
+  if (p) delete globalThis.__vnBoot[url];
+  return (p && (await p)) || fetch(url);
+}
+
 async function loadJSON(name, optional = false) {
   try {
-    const r = await fetch(`data/${name}.json`);
+    const r = await bootFetch(`data/${name}.json`);
     if (!r.ok) throw new Error(`data/${name}.json: HTTP ${r.status}`);
     return safeColors(await r.json());
   } catch (err) {
@@ -93,7 +105,7 @@ async function loadJSON(name, optional = false) {
 // world.bin: world.json packed by pipeline/build/pack.py (30% fewer bytes, no 2.3 MB JSON parse); world.json if absent.
 async function loadWorld() {
   try {
-    const r = await fetch("data/world.bin");
+    const r = await bootFetch("data/world.bin");
     const buf = r.ok ? await gunzip(await r.arrayBuffer()) : null;
     if (buf) return safeColors(decodeWorld(buf));
   } catch (err) {
@@ -444,7 +456,12 @@ async function main() {
   let bootAt = 0, holdUntil = 0, holdTimer = 0;
   function holdStatic(c, v, ratio) {
     const now = performance.now();
-    if (!bootAt || now - bootAt > BOOT_MS || !c || !cache.cv.width || Math.abs(ratio - 1) > 1e-3 || v.x0 < c.x0 || v.y0 < c.y0 || v.x1 > c.x1 || v.y1 > c.y1) return false;
+    const inside = c && cache.cv.width && v.x0 >= c.x0 && v.y0 >= c.y0 && v.x1 <= c.x1 && v.y1 <= c.y1;
+    // A flight in the startup batch (the first-visit intro falls ~3x onto the map while the extensions install): a
+    // layer change waits for the landing (the scaled cache stands in), instead of a full render per change (~0.6 s
+    // each on a slow phone). Not during a lens fade (the cache canvas was swapped out for it).
+    if (inside && !fade.vp && cam.moving && ratio <= 2 && ((bootAt && now - bootAt <= BOOT_MS) || app.intro?.active)) return true;
+    if (!bootAt || now - bootAt > BOOT_MS || !inside || Math.abs(ratio - 1) > 1e-3) return false;
     if (!holdUntil) holdUntil = now + HOLD_MS;
     if (now >= holdUntil) { holdUntil = 0; return false; }
     if (!holdTimer) holdTimer = setTimeout(() => { holdTimer = 0; requestDraw(); }, holdUntil - now + 1);
@@ -976,6 +993,7 @@ async function main() {
     replaceOnly: EMBED,
     // A flight is not "busy": read() reports its destination. Pans and wheel zooms are, until they settle.
     busy: () => cam.moving && !cam.flight && !held.size,
+    paused: () => !!app.videoBusy, // ext/video: while a render runs, the link and history stay as they were
     read() {
       const sel = state.selectedCity ? { city: state.selectedCity.id }
         : state.selectedState != null ? {
@@ -1049,7 +1067,7 @@ async function main() {
   setBtn("btn-pedia", `${icon("pedia", "📖", { size: 16 })}<span class="lbl">${t("Almanac")}</span>`);
   const searchIc = document.querySelector(".search-ic");
   if (searchIc) searchIc.innerHTML = icon("search", "🔍", { size: 14 });
-  document.querySelector(".search-kbd")?.setAttribute("title", t("Press / to search; Ctrl K finds anything"));
+  document.querySelector(".search-kbd")?.setAttribute("title", t("Press / or Ctrl K to search"));
 
   // A search pick's marker: pin, pulsing ring, floating name; a province's outline glows (app/highlight.js).
   const searchHl = createSearchHighlight({
@@ -1506,7 +1524,11 @@ async function main() {
         if (owner !== state.selectedState) selectState(owner, { fly: isMobile() && !(w.raw.remote || []).includes(cell) });
         // Touch has no hover: a tap inside the province already open shows the hex's tooltip (terrain, lens value, site).
         else if (e.pointerType !== "mouse") hover(mx, my);
-      } else if (state.selectedCity || state.selectedState != null) clearSelection();
+      } else {
+        if (state.selectedCity || state.selectedState != null) clearSelection();
+        // touch has no hover: a tap on a layer's site off the provinces (a weather point at sea) shows its tooltip
+        if (e.pointerType !== "mouse" && lh) hover(mx, my);
+      }
     }, DOUBLE_MS);
     // A click changes what is on screen (a panel, a mode, a flight), so drop the tooltip until the pointer moves again.
     hideTooltip();

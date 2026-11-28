@@ -23,9 +23,9 @@ assert.equal(await st(req("now.json", { token: "s3cret-tokenX" })), 401);
 assert.equal(await st(req("now.json", { token: null })), 401);
 assert.equal(await st(req("now.json"), (k) => (k === "VNCIV_WEATHER_TOKEN" ? "" : env(k))), 401);
 // names
-for (const ok of ["now.json", "aq.json", "quakes.json", "storms.json", "runs/20261128T16Z.json"]) assert.ok(NAME.test(ok), ok);
+for (const ok of ["now.json", "aq.json", "quakes.json", "storms.json"]) assert.ok(NAME.test(ok), ok);
 for (const bad of ["", "x.json", "now.json.exe", "../now.json", "runs/../now.json", "runs/20261128T24Z.json", "runs/2026112T16Z.json",
-  "Now.json", "now.json/", "/now.json", "other-bucket/now.json", "now.json\n", "runs/20261128T16Z.json?x"]) assert.ok(!NAME.test(bad), bad);
+  "Now.json", "now.json/", "/now.json", "other-bucket/now.json", "now.json\n", "runs/20261128T16Z.json", "runs/now.json", "now.json?x"]) assert.ok(!NAME.test(bad), bad);
 assert.equal(await st(req("../secrets.json")), 400);
 assert.equal(await st(req("index.html")), 400);
 // method, content type, size, JSON
@@ -36,9 +36,9 @@ assert.equal(await st(req("now.json", { body: "" })), 400);
 assert.equal(await st(req("now.json", { body: JSON.stringify({ a: "x".repeat(MAX_BYTES) }) })), 413);
 assert.equal(calls.length, 0); // nothing reached Storage so far
 // the good case: one upsert into vnciv-weather with the function's own key
-assert.equal(await st(req("runs/20261128T16Z.json")), 200);
+assert.equal(await st(req("storms.json")), 200);
 assert.equal(calls.length, 1);
-assert.equal(calls[0].url, "https://x.supabase.co/storage/v1/object/vnciv-weather/runs/20261128T16Z.json");
+assert.equal(calls[0].url, "https://x.supabase.co/storage/v1/object/vnciv-weather/storms.json");
 assert.equal(calls[0].init.headers["x-upsert"], "true");
 assert.equal(calls[0].init.headers.apikey, "svc");
 // Storage failing → 502

@@ -33,7 +33,13 @@ export function createSheets({ isPhone, topbarH, onChange }) {
     s.handle.style.bottom = `${px - HANDLE_H}px`;
   };
 
+  // --sheet-top on <html>: the highest open sheet's top edge (100vh without one), so a floating card can end above it
+  // (ext/timeline .tl-card on phones)
+  const publish = () => { const y = top(); document.documentElement.style.setProperty("--sheet-top", y == null ? "100vh" : `${Math.round(y)}px`); };
   function apply(el, s) {
+    try { place(el, s); } finally { publish(); }
+  }
+  function place(el, s) {
     if (el.isConnected && s.handle.previousElementSibling !== el) el.after(s.handle); // (an owner that moved its element)
     if (!isPhone()) {
       el.style.removeProperty("height");

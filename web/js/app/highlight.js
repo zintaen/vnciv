@@ -1,7 +1,7 @@
 // The search marker: after a search pick the place is marked on the map until the next pick, Esc or a click on the
 // map. A pin with a pulsing ring and a floating name; a province's outline glows; a river (a polyline) glows along
 // its course. Drawn as an app.motion item above the city banners (z 150): the ring pulses at a capped frame rate
-// (30 fps) and holds still after a minute without input, when Effects are off or with reduced motion
+// (30 fps) and holds still while the window is unfocused, when Effects are off or with reduced motion
 // (a still ring, the same information). Public as app.highlight(spec) / app.highlight(null) (main.js).
 import { stateOutline } from "../world.js";
 

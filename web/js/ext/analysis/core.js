@@ -64,7 +64,8 @@ export const unitText = (th) => t(th.unit || "");
 // --- geography: the 34 provinces and the 63 former ones ------------------------------------------------------------
 /** From world.json: names, each former province's 2025 province (by hexes) and each province's former members. */
 export function makeGeo(raw) {
-  const name34 = {}, name63 = {}, parent = {}, members = {};
+  // no prototype: a link's p=constructor / 63-__proto__ must find nothing, not Object's own members
+  const [name34, name63, parent, members] = [0, 0, 0, 0].map(() => Object.create(null));
   raw.states.forEach((s) => { name34[s.abbr] = s.name; members[s.abbr] = []; });
   (raw.counties || []).forEach((c) => { name63[c.geoid] = c.name; });
   const votes = (raw.counties || []).map(() => new Map());
@@ -96,7 +97,8 @@ export function buildThemes({ T, N, lenses }) {
     const nat = N?.series?.[id];
     const national = nat && nat.unit === s.unit ? nat.values : null; // population: national row in other units
     const th = { id, kind: "series", label, group, unit: s.unit, lens: s.lens || null, scale: lens?.scale === "log" ? "log" : "linear",
-      note: s.note || null, levels: s.levels || {}, status: s.status_levels || {}, national, natStatus: nat?.status || {}, sourceText: s.source || "" };
+      note: s.note || null, levels: s.levels || {}, status: s.status_levels || {}, national, natStatus: nat?.status || {}, sourceText: s.source || "",
+      tables: s.tables?.length ? s.tables : null, tableOf: s.table_of || null };
     th.total = !!national && Object.entries(national).some(([y, v]) => {
       const max = Math.max(...Object.values(th.levels).flatMap((lv) => Object.values(lv).map((p) => p[y]).filter(Number.isFinite)));
       return Number.isFinite(v) && max > 0 && v > TOTAL_RATIO * max;
@@ -222,16 +224,23 @@ export const sourceList = (ids, sources) => ids.map((id) => sources.find((s) => 
 
 // --- tables (CSV / JSON) -----------------------------------------------------------------------------------------
 const lvlName = (lvl) => (lvl === "34" ? t("34 provinces (2025 borders)") : t("63 former provinces"));
-function meta(title, th, years, sources, extra = {}) {
+/** The source table(s) of these years in frame lvl (every frame when lvl is null), as timeline.json records them per
+ *  year; a series without that record (population) falls back to its one `source`. */
+export function tableText(th, years, lvl = null) {
+  if (!th.tables || !th.tableOf) return th.sourceText || null;
+  const ix = new Set(years.flatMap((y) => (lvl ? [lvl] : Object.keys(th.tableOf)).flatMap((l) => th.tableOf[l]?.[y] || [])));
+  return [...ix].sort((a, b) => a - b).map((i) => th.tables[i]).join(" | ") || th.sourceText || null;
+}
+function meta(title, th, years, sources, lvl, extra = {}) {
   return { attribution: ATTRIBUTION, title, sources: sourceList(sourceIds(th, years, sources), sources),
-    table: th.sourceText || null, note: th.note ? t(th.note) : null, ...extra };
+    table: tableText(th, years, lvl), note: th.note ? t(th.note) : null, ...extra };
 }
 /** One theme, one year, one frame: every province ranked. */
 export function rankTable(th, geo, year, lvl, sources) {
   const { rows, mark } = ranking(th, geo, year, lvl);
   const u = unitText(th);
   return {
-    meta: meta(`${t(th.label)}, ${year}`, th, [year], sources, { year, frame: lvlName(lvl), status: statusOf(th, lvl, year) ? t(statusOf(th, lvl, year)) : null,
+    meta: meta(`${t(th.label)}, ${year}`, th, [year], sources, lvl, { year, frame: lvlName(lvl), status: statusOf(th, lvl, year) ? t(statusOf(th, lvl, year)) : null,
       mark: mark ? { label: mark.kind === "national" ? t("Vietnam (NSO)") : t("Mean of the provinces (unweighted)"), value: mark.v } : null }),
     columns: [{ key: "rank", label: t("Rank") }, { key: "code", label: t("Code") }, { key: "province", label: t("Province") }, { key: "value", label: `${t("Value")} (${u})`, unit: u }],
     rows: rows.map((r, i) => ({ rank: i + 1, code: r.code, province: r.name, value: r.v })),
@@ -242,7 +251,7 @@ export function seriesTable(th, geo, lvl, sources) {
   const ys = yearsOf(th.levels?.[lvl]);
   const u = unitText(th);
   return {
-    meta: meta(t(th.label), th, ys, sources, { frame: lvlName(lvl), unit: u, years: ys.map((y) => ({ year: y, status: statusOf(th, lvl, y) ? t(statusOf(th, lvl, y)) : null })) }),
+    meta: meta(t(th.label), th, ys, sources, lvl, { frame: lvlName(lvl), unit: u, years: ys.map((y) => ({ year: y, status: statusOf(th, lvl, y) ? t(statusOf(th, lvl, y)) : null })) }),
     columns: [{ key: "code", label: t("Code") }, { key: "province", label: t("Province") }, ...ys.map((y) => ({ key: y, label: `${y} (${u})`, unit: u }))],
     rows: Object.entries(th.levels?.[lvl] || {}).map(([code, p]) => ({ code, province: codeName(geo, lvl, code), ...Object.fromEntries(ys.map((y) => [y, p[y] ?? null])) }))
       .sort((a, b) => a.province.localeCompare(b.province, "vi")),
@@ -268,7 +277,7 @@ export function scatterTable(tx, ty, geo, sc, sources) {
   const ux = unitText(tx), uy = unitText(ty);
   const ids = [...new Set([...sourceIds(tx, [sc.yearX], sources), ...sourceIds(ty, [sc.yearY], sources)])];
   return {
-    meta: { attribution: ATTRIBUTION, title: `${t(tx.label)} × ${t(ty.label)}`, sources: sourceList(ids, sources), table: [tx.sourceText, ty.sourceText].filter(Boolean).join(" | ") || null,
+    meta: { attribution: ATTRIBUTION, title: `${t(tx.label)} × ${t(ty.label)}`, sources: sourceList(ids, sources), table: [tableText(tx, [sc.yearX], sc.lvl), tableText(ty, [sc.yearY], sc.lvl)].filter(Boolean).join(" | ") || null,
       note: [tx.note, ty.note].filter(Boolean).map((n) => t(n)).join(" ") || null, frame: sc.lvl ? lvlName(sc.lvl) : null,
       year: sc.yearX === sc.yearY ? sc.yearX : `${sc.yearX} / ${sc.yearY}`, pearson_r: sc.r, n: sc.n, caution: t("Correlation is not causation.") },
     columns: [{ key: "code", label: t("Code") }, { key: "province", label: t("Province") }, { key: "x", label: `${t(tx.label)} ${sc.yearX} (${ux})`, unit: ux },
@@ -278,10 +287,13 @@ export function scatterTable(tx, ty, geo, sc, sources) {
 }
 
 const cell = (v) => {
-  const s = v == null ? "" : String(v);
+  // A text cell starting with = + - @ (or a tab / CR) is a formula to Excel and LibreOffice: prefixed with ' (OWASP
+  // CSV injection). Numbers are written as they are, so -3.2 stays a number.
+  const s = v == null ? "" : typeof v === "number" ? String(v) : String(v).replace(/^[=+\-@\t\r]/, "'$&");
   return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 };
-const oneLine = (s) => String(s ?? "").replace(/\s+/g, " ").trim();
+// (the "# " lines are not quoted: a comma there starts a new cell, so one never starts with a formula character)
+const oneLine = (s) => String(s ?? "").replace(/\s+/g, " ").trim().replace(/,(?=[=+\-@])/g, ", ");
 /** CSV text: a UTF-8 BOM (Excel then reads Vietnamese), "# " comment lines (attribution, sources and licences, year,
  *  notes), the header, then the rows. Numbers are written as published (a "." decimal point, no grouping). */
 export function toCsv(tab) {

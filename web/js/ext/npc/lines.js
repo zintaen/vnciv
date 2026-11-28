@@ -53,7 +53,7 @@ const RANKED = [
   { k: "paddy", label: "rice (paddy) harvest", f: (x) => `${int(x)} ${t("tonnes")}`, hi: null, y: "paddy" },
   { k: "tourism", label: "travel-agency turnover", f: money, hi: null, y: "tourism" },
   { k: "fdi", label: "newly registered foreign investment", f: money, hi: null, y: "fdi" },
-  { k: "pci_2025", label: "provincial competitiveness (PCI)", f: (x) => fixed(x, 2), hi: true, y: "pci_2025", src: "pci" },
+  { k: "pci_2025", label: "provincial competitiveness (PCI, score computed by the atlas)", f: (x) => fixed(x, 2), hi: true, y: "pci_2025", src: "pci" },
 ];
 const val = (r, s) => (r.get ? r.get(s) : s[r.k]);
 function rank(D, r, idx) {

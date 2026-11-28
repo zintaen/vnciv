@@ -23,9 +23,10 @@ class GuideTest(unittest.TestCase):
         vi = (ROOT / "web/js/i18n/vi-guide.js").read_text()
         src = "".join(p.read_text() for p in GUIDE.glob("*.js"))
         keys = set(re.findall(r'\bt\("((?:[^"\\]|\\.)+)"', src)) | set(re.findall(r'\btext: "([^"]+)"', src))
-        keys |= set(re.search(r"const CATS = \[([^\]]+)\]", src).group(1).replace('"', "").split(", "))
+        for g in re.findall(r'\["\w+", "([^"]+)", \[([^\]]+)\]\]', src):  # GROUPS: the label and its categories
+            keys |= {g[0], *g[1].replace('"', "").split(", ")}
         shared = {"Terrain", "Season calendar", "{n} province-level units", "Year", "Two lenses or two years side by side, with a divider",
-                  "Key figures of two provinces side by side", "Play the years"}  # translated in other vi-*.js files
+                  "Key figures of two provinces side by side", "Play the years", "Map layers", "History"}  # translated in other vi-*.js files
         missing = [k for k in keys - shared if f'"{k}":' not in vi]
         self.assertEqual(missing, [])
 

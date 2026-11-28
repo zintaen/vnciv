@@ -4,10 +4,13 @@
 // 3 hours by .github/workflows/weather.yml (pipeline/live/gfs.py: the latest GFS 0.25° forecast for the current hour,
 // sampled every 0.5° over 7.5–24° N, 101.5–118° E) and served from the project's public Supabase Storage bucket. NOAA
 // data is public domain. It is model data (a forecast, or the analysis at hour 0), not observations, and every label
-// says so with the run and valid times. Drawn as a static layer (cloud-cover shading, wind arrows, temperatures over
-// Vietnam's land and sea; hover a point for its values) plus, while Effects are on, rain streaks drifting with the
-// wind where the model has rain (app.motion, frame-capped, still after a minute without input, still streaks under
-// reduced motion). Offline or no file: nothing drawn, the switch quietly says "unavailable", and it is tried again
+// says so with the run and valid times. Drawn as a static layer, kept subtle so the map stays readable under it (Anh,
+// round 16: the first version fogged the whole map): a soft haze only where cloud cover is CLOUD_MIN % or more (one
+// saturating mask, so overlapping points never stack into fog; fainter at night), wind arrows and temperatures only
+// once zoomed in (LABEL_RPX), thinned with collision avoidance, over Vietnam's land and nearby sea; at any zoom hover
+// or tap a point for its values. Plus, while Effects are on, rain streaks drifting with the wind where the model has
+// at least 0.5 mm/h (geo.js rainLevel; app.motion, frame-capped, still while the window is unfocused, still streaks
+// under reduced motion). Offline or no file: nothing drawn, the switch quietly says "unavailable", and it is tried again
 // every 10 minutes (and when the browser comes back online); nothing is thrown or logged as an error. (A 404 from
 // Storage is still listed by the browser itself as a failed resource: page code cannot hide that. The workflow keeps
 // the last good file in place, so this only happens before its first run.)
@@ -21,14 +24,16 @@ const GROUP = "weather"; // app/api.js GROUPS ("Weather")
 const STREAKS = 12; // rain streaks per rainy 0.5° point at full strength
 const RETRY_MS = 10 * 60e3; // a missing / failed file is tried again this often while the layer is on
 const STALE_MS = 12 * 3600e3; // older than this (valid time): shown, but marked as old
+const CLOUD_MIN = 60; // % cover: below it, no haze
+const CLOUD_A = 0.22, CLOUD_A_NIGHT = 0.1; // the haze's alpha by day and at night (where the view's centre is dark)
+const CPX = 25; // map units per pixel of the cloud mask
+const LABEL_RPX = 5; // hex radius in px from which wind arrows and temperatures are drawn (national views are 1–3)
 
 export function install(app) {
   const M = app.motion, w = app.w, grid = w.grid, raw = w.raw;
-  // label points: Vietnam's land and the sea (not neighbouring countries); clouds and rain are drawn everywhere
-  const keep = (x, y) => {
-    const c = grid.cellAt(x, y);
-    return c >= 0 && (!!w.water[c] || raw.owner[c] >= 0);
-  };
+  // label points: Vietnam's land, and sea within 2 grid steps (~1°) of it; clouds and rain are drawn everywhere
+  const land = (x, y) => { const c = grid.cellAt(x, y); return c >= 0 && !w.water[c] && raw.owner[c] >= 0; };
+  const wet0 = (x, y) => { const c = grid.cellAt(x, y); return c >= 0 && !!w.water[c]; };
 
   let on = true, status = "idle", cur = null, doc = null, spacing = 1, retry = 0;
   // the badge exists before the first addMapToggle: a layers= link without "weather" calls set(false) right away
@@ -36,7 +41,7 @@ export function install(app) {
   badge.className = "panel at-badge";
   badge.hidden = true;
   badge.setAttribute("role", "status");
-  document.body.appendChild(badge);
+  (document.getElementById("conditions") || document.body).appendChild(badge); // css/style.css .conditions: one column with the clock and the other badges
   addEventListener("online", () => { if (on && status === "fail") load(); });
   // --- data ---------------------------------------------------------------------------------------------------------
   async function load() {
@@ -70,8 +75,11 @@ export function install(app) {
       const [x, y] = lonLatToMap(p.lon, p.lat);
       if (x < 0 || y < 0 || x > raw.width || y > raw.height) continue;
       const e = Math.min(p.i, p.j, d.grid.nlat - 1 - p.i, d.grid.nlon - 1 - p.j); // grid steps to the box edge
-      cur.push({ ...p, x, y, rain: rainLevel(p.mm), label: keep(x, y), edge: Math.min(1, (e + 0.5) / 4) });
+      cur.push({ ...p, x, y, rain: rainLevel(p.mm), label: land(x, y), edge: Math.min(1, (e + 0.5) / 4) });
     }
+    const vn = cur.filter((p) => p.label);
+    for (const p of cur) if (!p.label && wet0(p.x, p.y)) p.label = vn.some((q) => Math.abs(q.i - p.i) <= 2 && Math.abs(q.j - p.j) <= 2);
+    cloudMask = null;
     status = "ok";
     buildStreaks();
     relabel();
@@ -80,40 +88,57 @@ export function install(app) {
   }
 
 // --- static layer: clouds, wind, temperatures ---------------------------------------------------------------------
-  let cloudSprite = null;
-  function makeCloud() {
-    const c = document.createElement("canvas");
-    c.width = c.height = 64;
-    const g = c.getContext("2d"), rg = g.createRadialGradient(32, 32, 0, 32, 32, 32);
-    rg.addColorStop(0, "#e8eef5ff"); rg.addColorStop(0.55, "#dfe7f0b0"); rg.addColorStop(1, "#dfe7f000");
-    g.fillStyle = rg; g.fillRect(0, 0, 64, 64);
-    return c;
+  // the cloud haze: one mask painted once per file, opaque where cover is high and feathered at the edges; drawn over
+  // the map at CLOUD_A, so a solid deck is a light veil, never fog
+  let cloudMask = null;
+  function makeCloudMask() {
+    const spr = document.createElement("canvas");
+    spr.width = spr.height = 64;
+    const sg = spr.getContext("2d"), rg = sg.createRadialGradient(32, 32, 0, 32, 32, 32);
+    rg.addColorStop(0, "#e8eef5ff"); rg.addColorStop(0.5, "#e8eef5aa"); rg.addColorStop(1, "#e8eef500");
+    sg.fillStyle = rg; sg.fillRect(0, 0, 64, 64);
+    const cv = document.createElement("canvas");
+    cv.width = Math.ceil(raw.width / CPX); cv.height = Math.ceil(raw.height / CPX);
+    const g = cv.getContext("2d"), r = (spacing * 1.2) / CPX;
+    for (const p of cur) {
+      const f = (p.cloud - CLOUD_MIN) / (100 - CLOUD_MIN); // 0 at CLOUD_MIN %, 1 at overcast
+      if (!(f > 0)) continue;
+      g.globalAlpha = (0.35 + 0.65 * f) * p.edge;
+      g.drawImage(spr, p.x / CPX - r, p.y / CPX - r, 2 * r, 2 * r);
+    }
+    return cv;
   }
+  // 0 (night) … 1 (day) at the middle of the view (1 without day–night)
+  const dayAt = (vp) => app.daynight?.daylight?.((vp.x0 + vp.x1) / 2, (vp.y0 + vp.y1) / 2) ?? 1;
+  // a storm or merger replay shows another day: today's weather is not drawn over it (nor filmed into its video)
+  const replaying = () => !!app.timeline?.replay?.kind;
   const near = (p, vp, pad) => p.x > vp.x0 - pad && p.x < vp.x1 + pad && p.y > vp.y0 - pad && p.y < vp.y1 + pad;
   const tempColor = (v) => (v >= 33 ? "#ffb08a" : v >= 27 ? "#ffd59a" : v >= 20 ? "#fff3c4" : v >= 12 ? "#cfe8ff" : "#a9cbff");
   app.registerStaticLayer({
     id: "atmos-weather", z: 87, snapshot: true,
-    visible: () => on && status === "ok",
-    sig: () => `${doc?.generated}|${M?.enabled ? 1 : 0}`,
+    visible: () => on && status === "ok" && !replaying(),
+    // (the view's day/night in quarters: the haze dims at night; it changes at most once a minute)
+    sig: () => `${doc?.generated}|${M?.enabled ? 1 : 0}|${app.daynight?.on ? Math.round(dayAt(app.cam.view()) * 4) : 4}`,
     draw(ctx, vp, _w, o) {
-      cloudSprite ||= makeCloud();
-      const r = spacing * 1.5;
-      for (const p of cur) { // cloud cover: white shading, its opacity the cover fraction, fading out at the data's edge
-        if (p.cloud < 5 || !near(p, vp, r)) continue;
-        ctx.globalAlpha = 0.32 * (p.cloud / 100) * p.edge;
-        ctx.drawImage(cloudSprite, p.x - r, p.y - r, 2 * r, 2 * r);
-      }
+      cloudMask ||= makeCloudMask();
+      ctx.globalAlpha = CLOUD_A_NIGHT + (CLOUD_A - CLOUD_A_NIGHT) * dayAt(vp);
+      ctx.imageSmoothingEnabled = true;
+      ctx.drawImage(cloudMask, 0, 0, cloudMask.width * CPX, cloudMask.height * CPX);
       ctx.globalAlpha = 1;
       if (!M?.enabled) drawRain(ctx, o.s, 0, vp); // still streaks (motion off): where it rains is still shown
+      for (const p of cur) p.shown = false;
+      if (o.Rpx < LABEL_RPX) return; // national views: no labels or arrows (hover or tap a point for its values)
       o.screen();
-      const big = o.Rpx >= 3, fs = big ? 12 : 10;
+      const fs = 12, gap = Math.max(90, 7 * o.Rpx); // px between labels: at least ~4 hexes, and roomy
       ctx.font = `600 ${fs}px -apple-system, "Segoe UI", system-ui, sans-serif`;
       ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.lineJoin = "round";
-      // label every point when they are at least ~56 px apart on screen, else every 2nd / 4th (1° / 2°)
-      const px = spacing * (o.Rpx / grid.R), stride = px >= 56 ? 1 : px >= 26 ? 2 : 4;
+      const placed = [], r = spacing;
       for (const p of cur) {
-        if (!p.label || p.i % stride || p.j % stride || !near(p, vp, r)) continue;
+        if (!p.label || !near(p, vp, r)) continue;
         const [x, y] = o.toScreen(p.x, p.y);
+        if (placed.some(([a, b]) => Math.abs(a - x) < gap && Math.abs(b - y) < gap)) continue; // (a dozen or two on screen)
+        placed.push([x, y]);
+        p.shown = true;
         // wind: an arrow pointing downwind (wd is the direction it blows FROM), length by speed
         const a = ((p.wd + 180) * Math.PI) / 180, L = 7 + Math.min(14, p.ws * 0.7);
         const dx = Math.sin(a) * L, dy = -Math.cos(a) * L;
@@ -129,11 +154,18 @@ export function install(app) {
       }
       o.world();
     },
+    // Over the sea: the nearest point. Over land: only a drawn label (zoomed in), so the hex's own tooltip (its theme
+    // value, terrain) is not taken over by the weather, whose points are a few px apart at national zoom.
     hit(x, y, Rpx) {
       if (!cur || !on || status !== "ok") return null;
+      const c = grid.cellAt(x, y), sea = c >= 0 && !!w.water[c];
       const tol = 16 / (Rpx / grid.R);
       let best = null, bd = tol;
-      for (const p of cur) { const d = Math.hypot(p.x - x, p.y - y); if (d < bd) { bd = d; best = p; } }
+      for (const p of cur) {
+        if (!sea && !p.shown) continue;
+        const d = Math.hypot(p.x - x, p.y - y);
+        if (d < bd) { bd = d; best = p; }
+      }
       return best;
     },
     tooltip: (p) => tipHtml(p),
@@ -185,7 +217,7 @@ export function install(app) {
     ctx.strokeStyle = "#a8d4ff";
     ctx.lineWidth = 1.5 / s;
     ctx.lineCap = "round";
-    ctx.globalAlpha = 0.6;
+    ctx.globalAlpha = 0.5;
     ctx.beginPath();
     const len = 9 / s, drift = spacing * 0.25;
     for (const p of wet) {
@@ -208,7 +240,7 @@ export function install(app) {
     id: "atmos-rain", z: 88,
     active: () => running() && cap.due(),
     draw(ctx, cam, _a, f) {
-      if (!on || status !== "ok" || f.still) { rainInView = false; return; } // still: the static layer draws them
+      if (!on || status !== "ok" || f.still || replaying()) { rainInView = false; return; } // still: the static layer draws them
       const v = cam.view();
       rainInView = wet.some((p) => near(p, v, spacing));
       if (!rainInView) return;
@@ -256,7 +288,8 @@ export function install(app) {
     badge.innerHTML = `<span class="at-tag${stale ? " at-old" : ""}">${esc(stale ? t("OLD") : t("MODEL"))}</span>`
       + `<span class="at-long">${esc(t("GFS forecast/analysis (NOAA), updated {time}", { time: fmt(doc.generated) }))}</span>`
       + `<span class="at-short">${esc(t("GFS (NOAA) · {time}", { time: fmt(doc.valid) }))}</span>`
-      + `<span class="at-key"><i class="at-cloud"></i>${esc(t("clouds"))} <i class="at-rain"></i>${esc(t("rain"))} <b>→</b> ${esc(t("wind"))}</span>`
+      + `<span class="at-key"><i class="at-cloud"></i>${esc(t("clouds ≥ {pct}", { pct: `${CLOUD_MIN}%` }))} <i class="at-rain"></i>${esc(t("rain ≥ {mm} mm/h", { mm: fixed(0.5, 1) }))}`
+      + `<span class="at-k3"> · ${esc(t("zoom in for wind and temperature, or point at the map"))}</span></span>`
       + `<span class="at-src">${esc(t("For {time} · model run {run} · NOAA, public domain", { time: fmt(doc.valid), run: fmt(doc.run) }))}</span>`;
   }
 
@@ -293,7 +326,8 @@ function injectStyle() {
 @media (max-width: 700px), (max-height: 500px) and (max-width: 1000px) { /* phones: top right under the top bar, compact (the bottom holds the dock and timeline) */
   .at-badge { top: 84px; left: auto; right: 6px; transform: none; max-width: min(240px, calc(100vw - 12px)); justify-content: flex-start;
     font-size: 11px; padding: 4px 8px; gap: 1px 6px; }
-  .at-key, .at-long, .at-src { display: none; }
+  .at-long, .at-src, .at-k3 { display: none; }
+  .at-key { font-size: 10.5px; }
   .at-short { display: inline; } }`; /* compact: one line, beside the day–night clock */
   document.head.appendChild(s);
 }

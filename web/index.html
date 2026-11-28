@@ -31,15 +31,12 @@
   <meta name="twitter:image:alt" content="Bản đồ ô lục giác của Việt Nam với biểu ngữ thành phố, theo phong cách game chiến thuật">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://upload.wikimedia.org https://thumb.wikimedia.org; connect-src 'self' https://lvnzcwjxreamelewdwql.supabase.co https://commons.wikimedia.org https://www.wikidata.org; font-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <!-- The map's first frame needs these files: ask for them now, beside the scripts, not after the scripts ran. -->
-  <link rel="preload" href="data/world.bin" as="fetch" crossorigin>
-  <link rel="preload" href="data/cities.json" as="fetch" crossorigin>
-  <link rel="preload" href="data/nation.json" as="fetch" crossorigin>
-  <link rel="preload" href="data/states.json" as="fetch" crossorigin>
-  <link rel="preload" href="data/resources.json" as="fetch" crossorigin>
-  <link rel="preload" href="data/lenses_index.json" as="fetch" crossorigin>
+  <!-- (js/app/boot.js starts them: Safari never matched <link rel="preload" as="fetch"> to fetch() and downloaded twice) -->
+  <script type="module" async src="js/app/boot.js"></script>
   <!-- modulepreload:start (tools/preload.py) -->
   <link rel="modulepreload" href="js/main.js">
   <link rel="modulepreload" href="js/app/embed.js">
+  <link rel="modulepreload" href="js/app/boot.js">
   <link rel="modulepreload" href="js/app/telemetry.js">
   <link rel="modulepreload" href="js/camera.js">
   <link rel="modulepreload" href="js/world.js">
@@ -128,7 +125,7 @@
     <div class="search" role="search">
       <span class="search-ic" aria-hidden="true"></span>
       <input id="search-input" type="search" placeholder="Search" autocomplete="off" spellcheck="false"
-        role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="search-results" aria-label="Search places, communes and provinces (/)">
+        role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="search-results" aria-label="Search places, themes, stories… (/ or Ctrl K)">
       <kbd class="search-kbd" aria-hidden="true">/</kbd>
     </div>
     <!-- Extension buttons, the "More ▾" menu (addTopButton({menu: true}), Share) and the Author mark scroll with the
@@ -164,7 +161,7 @@
       <div id="lens-quick" class="lens-quick"></div>
       <button id="btn-lenses" class="lens-btn lens-more" aria-haspopup="dialog" aria-expanded="false" aria-controls="lens-picker"></button>
       <!-- phones only (CSS): search and the More menu within thumb reach (the same box and menu as the top bar's) -->
-      <button id="btn-search-b" class="lens-btn dock-ic" type="button" aria-controls="search-input" aria-label="Search places, communes and provinces" title="Search"></button>
+      <button id="btn-search-b" class="lens-btn dock-ic" type="button" aria-controls="search-input" aria-label="Search places, themes, stories…" title="Search"></button>
       <button id="btn-more-b" class="lens-btn dock-ic" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="tb-menu-list" aria-label="More: advisors, 3D view, share" title="More"></button>
       <!-- phones only (CSS): in the dock, so a legend, sea-level panel or replay bar never covers it -->
       <button id="btn-minimap" class="panel minimap-toggle" aria-pressed="false" aria-controls="minimap-wrap" aria-label="Show the minimap"></button>
@@ -176,6 +173,7 @@
   <div id="minimap-wrap" class="panel"><canvas id="minimap" aria-label="Minimap: click to jump" role="img"></canvas><div id="map-attrib" class="map-attrib">© OpenStreetMap contributors · Natural Earth · OCHA COD-AB · <a href="https://cyberskill.world/?utm_source=atlasvn&amp;utm_medium=referral&amp;utm_campaign=attribution" target="_blank" rel="noopener">Made by CyberSkill</a> · <a href="https://github.com/zintaen/vnciv" target="_blank" rel="noopener">Open source · GitHub</a></div></div>
   <a id="attrib-mini" class="attrib-mini" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener" hidden>© OpenStreetMap</a>
 
+  <div id="conditions" class="conditions"></div>
   <div id="search-results" class="panel search-results" role="listbox" aria-label="Search results" hidden></div>
   <div id="share-pop" class="panel share-pop" role="dialog" aria-label="Share" hidden></div>
   <div id="yield-report" class="panel yield-report" role="dialog" aria-label="National report" tabindex="-1" hidden></div>

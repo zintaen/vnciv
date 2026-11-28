@@ -7,7 +7,6 @@ const KEY = "vnciv-motion";
 const BUDGET_MS = 6; // average motion draw time per frame above which ambient items drop to half rate (lowPower)
 const WINDOW_MS = 2000;
 const MAX_STEP_MS = 50;
-const IDLE_MS = 60000; // ambient motion pauses after a minute without input
 
 export const EASE = {
   linear: (p) => p,
@@ -58,15 +57,15 @@ export function createMotion({ requestDraw }) {
   document.addEventListener("visibilitychange", check);
   reduce.addEventListener?.("change", check);
 
-  // Battery policy for ambient motion (docs/DATA_CONTRACTS.md "Motion"): it pauses after IDLE_MS without input, and
-  // the first input after that asks for a frame so it resumes.
-  let lastInput = performance.now();
-  const wake = () => {
-    const was = performance.now() - lastInput > IDLE_MS;
-    lastInput = performance.now();
-    if (was) requestDraw();
-  };
-  for (const ev of ["pointerdown", "pointermove", "keydown", "wheel", "touchstart"]) globalThis.addEventListener?.(ev, wake, { passive: true, capture: true });
+  // Ambient motion runs for as long as the page is being looked at (Anh, 2026-11-29: no battery saving, no pause after
+  // a minute): it holds still only while the window is not focused (another app or tab in front; a hidden tab already
+  // stops the loop through enabled()). An embed in someone's article counts as looked at while it is visible.
+  const framed = (() => { try { return window.top !== window; } catch { return true; } })();
+  let focused = framed || (document.hasFocus?.() ?? true);
+  const wake = () => { if (!focused) { focused = true; requestDraw(); } };
+  globalThis.addEventListener?.("focus", wake);
+  if (!framed) globalThis.addEventListener?.("blur", () => { focused = false; });
+  for (const ev of ["pointerdown", "keydown", "wheel", "touchstart"]) globalThis.addEventListener?.(ev, wake, { passive: true, capture: true });
 
   const isActive = (it) => {
     try { return !!it.active?.(); } catch (err) { warn(it, err); return false; }
@@ -126,8 +125,8 @@ export function createMotion({ requestDraw }) {
       }));
     },
     items: () => items.map((x) => x.id),
-    /** True after a minute without input: ambient motion holds still (zero frames) until the next input. */
-    get idle() { return performance.now() - lastInput > IDLE_MS; },
+    /** True while the window is not focused: ambient motion holds still (zero frames) until it is again. */
+    get idle() { return !focused; },
     /** A frame cap for an ambient item: at most one frame per `gap` ms. due() says whether this frame may draw; when
      *  not, a timer asks for one (request()) ~8 ms before the next slot (rAF then waits for vsync), re-checking when
      *  it fires, since a frame drawn meanwhile by anything else counts (drew()). */

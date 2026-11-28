@@ -430,7 +430,7 @@ export function install(app) {
     if (lastNow) slowAvg = slowAvg * 0.9 + Math.min(100, now - lastNow) * 0.1; // one hitch (a lens upload) cannot trip it
     lastNow = now;
     if (slowAvg > 45) slow = true;
-    // water shimmer + growth only while motion is on, and not after a minute without input (app.motion's battery rule)
+    // water shimmer + growth only while motion is on, and not while the window is unfocused (app.motion's battery rule)
     const live = M?.enabled && !slow && !M.idle;
     let gk = 1;
     if (grow) { const p = live ? (now - grow.t0) / GROW_MS : 1; if (p >= 1) grow = null; else gk = ease(p); dirty = true; }

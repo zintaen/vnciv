@@ -6,8 +6,8 @@ export default {
     "Việt Nam thật, vẽ như bản đồ trò chơi chiến thuật 4X: địa hình ô lục giác, tỉnh, thành phố với sản lượng, bản đồ chủ đề và tài nguyên, tất cả từ dữ liệu công khai.",
   "Việt Nam": "Việt Nam",
   "National yields": "Sản lượng quốc gia",
-  "Search places, communes, provinces": "Tìm địa danh, xã, tỉnh",
-  "Search places, communes and provinces (/)": "Tìm địa danh, xã phường và tỉnh (/)",
+  "Search places, themes, stories…": "Tìm địa danh, chủ đề, câu chuyện…",
+  "Search places, themes, stories… (/ or Ctrl K)": "Tìm địa danh, chủ đề, câu chuyện… (/ hoặc Ctrl K)",
   "Share this view": "Chia sẻ góc nhìn này",
   "Share: copy a link or download an image": "Chia sẻ: sao chép liên kết hoặc tải ảnh",
   "Language": "Ngôn ngữ",
@@ -40,8 +40,8 @@ export default {
   "{name} selected.": "Đã chọn {name}.",
   "(former province)": "(tỉnh cũ)",
   "Selection closed.": "Đã bỏ chọn.",
-  "Press / to search; Ctrl K finds anything": "Nhấn / để tìm địa danh; Ctrl K: tìm mọi thứ",
-  "Find anything: themes, layers, places, tools": "Tìm mọi thứ: chủ đề, lớp bản đồ, địa danh, công cụ",
+  "Press / or Ctrl K to search": "Nhấn / hoặc Ctrl K để tìm",
+  "Search: places, themes, layers, stories, history, tools": "Tìm: địa danh, chủ đề, lớp bản đồ, câu chuyện, lịch sử, công cụ",
   "Resources": "Tài nguyên",
   "Could not load the map data ({error}). Run \"uv run python -m pipeline all\" and serve web/ over HTTP.":
     "Không tải được dữ liệu bản đồ ({error}). Hãy chạy \"uv run python -m pipeline all\" và phục vụ web/ qua HTTP.",
@@ -156,7 +156,6 @@ export default {
   "Click or drag to jump": "Bấm hoặc kéo để di chuyển tới",
   "Open the city screen": "Mở Góc nhìn thành phố",
   "Open that province": "Mở tỉnh đó",
-  "Search places, communes and provinces": "Tìm địa danh, xã phường và tỉnh",
   "Previous / next year on the timeline": "Năm trước / năm sau trên dòng thời gian",
   "Turn on roads, rail, communes and other map layers": "Bật đường bộ, đường sắt, xã phường và các lớp bản đồ khác",
   "Next / previous lens": "Bản đồ chủ đề tiếp theo / trước đó",
@@ -170,7 +169,6 @@ export default {
   // --- search ---
   "Search": "Tìm kiếm",
   "Province": "Tỉnh/thành",
-  "No place, commune, city or province matches “{q}”": "Không có địa danh, xã phường, thành phố hay tỉnh nào khớp “{q}”",
 
   // --- share dialog and image ---
   "A strategy-map atlas of the real economy": "Tập bản đồ chiến thuật về nền kinh tế thật",

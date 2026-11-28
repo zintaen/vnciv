@@ -9,7 +9,8 @@ for (const [lo, la] of [[105.85, 21.03], [106.7, 10.78], [103.5, 22.5], [112, 9]
 }
 assert.equal(rainLevel(0), 0);
 assert.equal(rainLevel(0.05), 0);
-assert.equal(rainLevel(0.5), 0.35);
+assert.equal(rainLevel(0.3), 0);
+assert.equal(rainLevel(0.5), 0.3);
 assert.equal(rainLevel(2), 0.65);
 assert.equal(rainLevel(10), 1);
 // a 1×2 grid: wind from the north (v < 0 blows south) and from the west (u > 0 blows east)

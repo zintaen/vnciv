@@ -1,8 +1,8 @@
 // Living tiles: per-hex life and interaction, drawn as app.motion items above the cached static map (which is never
 // redrawn for them).
 //   hover     (mouse only) the hex under the pointer lifts: a raised edge and a glow, still once it has faded in.
-//             Its content reacts for ~1.4 s: trees rustle, paddies ripple, water rings; its 6 neighbours react more
-//             faintly. Only that hex and its neighbours are drawn.
+//             Its content reacts for ~1.4 s: trees rustle, paddies ripple, water rings. Only that hex is drawn: its
+//             neighbours stay still (Anh, round 16).
 //   click     a click on a province not open yet selects it as before (no card). A click inside the open province,
 //             or on water or beyond the borders, spreads a ripple ring from the hex, then a small card flips in beside
 //             it: terrain, elevation, land cover, the rice-season stage (with "Rice seasons" on), province and commune
@@ -41,9 +41,9 @@ export function install(app) {
   const lensOn = () => !!(app.state.lens || app.shownLens?.());
   const cap = M.frameCap(1000 / 30);
 
-  // --- hover: the hex and its neighbours ----------------------------------------------------------------------------
+  // --- hover: the hex under the pointer ------------------------------------------------------------------------------
   const hv = { cell: -1, at: 0, cells: [], key: "" };
-  // recorded tree stamps of the hovered hex (weight 1) and its neighbours (weight .45), redrawn sheared while rustling
+  // recorded tree stamps of the hovered hex, redrawn sheared while rustling
   const stamps = [];
   const recCv = document.createElement("canvas");
   recCv.width = recCv.height = 1;
@@ -67,9 +67,6 @@ export function install(app) {
     const land = (i) => i >= 0 && !w.water[i];
     recW = 1;
     if (land(hv.cell)) drawTerrainGlyphs(rec, [hv.cell], w, opt);
-    recW = 0.45;
-    const nb = hv.cells.slice(1).filter(land);
-    if (nb.length) drawTerrainGlyphs(rec, nb, w, opt);
   }
   function setHover(cell) {
     if (cell === hv.cell) return;
@@ -77,10 +74,6 @@ export function install(app) {
     hv.at = performance.now();
     hv.key = "";
     hv.cells = cell < 0 ? [] : [cell];
-    for (let d = 0; d < 6 && cell >= 0; d++) {
-      const j = grid.neighbour(cell, d);
-      if (j >= 0) hv.cells.push(j);
-    }
     app.requestDraw();
   }
   app.on("hover", (h) => {
@@ -339,7 +332,7 @@ export function install(app) {
     ctx.lineWidth = Math.max(1.5 / s, R * 0.035);
     ctx.stroke();
   }
-  /** Trees rustle, paddies ripple, water rings: the hovered hex (weight 1) and its neighbours (fainter, later). */
+  /** Trees rustle, paddies ripple, water rings: the hovered hex only. */
   function react(ctx, cam, f, te) {
     const s = cam.scale, a = f.dpr * s, e = f.dpr * (cam.w / 2 - cam.x * s), fy = f.dpr * (cam.h / 2 - cam.y * s);
     for (const st of stamps) {

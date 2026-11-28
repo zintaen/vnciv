@@ -22,8 +22,13 @@ self.addEventListener("install", (e) => {
       .map((m) => new URL(m[1], SHELL))
       .filter((u) => u.origin === location.origin && !u.pathname.endsWith(".json") && !/oembed|og-image/.test(u.pathname))
       .map((u) => u.href);
+    // the manifest's icons (the browser asks for one on every load: offline it failed with net::ERR_FAILED)
+    const man = urls.find((u) => u.endsWith(".webmanifest"));
+    if (man) urls.push(...((await (await fetch(man, { cache: "no-cache" })).json()).icons || []).map((i) => new URL(i.src, man).href));
     await c.put(SHELL, r);
-    await c.addAll([...new Set([OFFLINE, ...urls])]);
+    // "no-cache": revalidate, never take the browser's HTTP cache (GitHub Pages: max-age=600), which within ten minutes of a
+    // deploy still holds the previous build's scripts; cached here, they would run under the new shell until the next build.
+    await c.addAll([...new Set([OFFLINE, ...urls])].map((u) => new Request(u, { cache: "no-cache" })));
   })());
 });
 
@@ -50,14 +55,14 @@ self.addEventListener("fetch", (e) => {
   if (url.pathname.includes("/data/")) {
     e.respondWith(caches.open(CACHE).then(async (c) => {
       const hit = await c.match(key);
-      const net = fetch(req).then((r) => { if (r.ok) c.put(key, r.clone()); return r; });
+      const net = fetch(req, { cache: "no-cache" }).then((r) => { if (r.ok) c.put(key, r.clone()); return r; });
       if (!hit) return net;
       e.waitUntil(net.catch(() => null));
       return hit;
     }));
     return;
   }
-  e.respondWith(caches.open(CACHE).then(async (c) => (await c.match(key)) || fetch(req).then((r) => {
+  e.respondWith(caches.open(CACHE).then(async (c) => (await c.match(key)) || fetch(req, { cache: "no-cache" }).then((r) => {
     if (r.ok && r.type === "basic") c.put(key, r.clone());
     return r;
   })));

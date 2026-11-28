@@ -6,7 +6,8 @@ links, no app API), counting the clicks and keys each one needs.
 Each task starts from a fresh first visit (intro marked seen so the run is fast; the welcome card and the
 "3 things to try" card show as for a real newcomer: navigator.webdriver is masked). The welcome card is closed with
 its own button before the task starts (not counted). Two routes are measured: the visible controls (a click is a
-pointer click on a control the user can see, typing counts one key per character) and the Ctrl K palette.
+pointer click on a control the user can see, typing counts one key per character) and Ctrl K into the one search box
+(its groups: places, themes, layers, stories, history, tools, a year), then Enter on the first result.
 Exit code 1 when a task fails. Serves web/ itself on a free port 9130–9139 unless --base is given.
 """
 import argparse

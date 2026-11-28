@@ -23,6 +23,10 @@ assert.equal(C.pearson([1, 1, 1], [1, 2, 3]), null);
 assert.equal(themes.get("paddy_production").total, true);
 assert.equal(themes.get("life_expectancy").total, false);
 
+// the "Table" line names the table of the year shown, not the series' first row's (exports: 2024 and 2025 PDFs)
+assert.match(C.rankTable(themes.get("exports_customs"), geo, "2024", "63", sources).meta.table, /2024-t12-4/);
+assert.match(C.rankTable(themes.get("urban_population"), geo, "2025", "63", sources).meta.table, /NG-TOAN-QUOC-2025/);
+
 const out = { csv: [], scatter: [] };
 for (const [id, year, lvl] of [["life_expectancy", "2023", "63"], ["life_expectancy", "2025", "34"], ["paddy_production", "2012", "63"],
   ["fdi_registered_capital", "2024", "34"], ["population", "2015", "63"], ["pci", "2025", "34"]]) {

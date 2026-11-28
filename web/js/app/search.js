@@ -1,4 +1,7 @@
-// Top-bar search over cities, provinces and the places and communes extensions add: prefix matches first, then word-prefix, then substring; ties by population.
+// The one search box (top bar; "/" and Ctrl K / ⌘K focus it): places first (cities, provinces and the places and communes
+// extensions add: prefix matches first, then word-prefix, then substring; ties by population), then the groups an
+// extension supplies through setGroups (ext/guide: themes, layers, stories, history, tools and actions, a typed year).
+// Each group shows GROUP_MAX rows and a "more" row that opens the rest. WAI-ARIA combobox + listbox (option groups).
 import { esc, kindOf, popShort, viOrder } from "../format.js";
 import { icon } from "../ui/icon.js";
 import { t } from "../i18n.js";
@@ -12,6 +15,7 @@ const TONE_LATE = /(^|[^q])(o)([ae])([\u0300\u0301\u0303\u0309\u0323])(?![\p{L}\
 export const exact = (s) => String(s || "").normalize("NFD").toLowerCase()
   .replace(TONE_LATE, (m, p1, o, a, t1, p2, u, y, t2) => (o ? p1 + o + t1 + a : p2 + u + t2 + y)).normalize("NFC").trim();
 const MAX = 8;
+const GROUP_MAX = 5, GROUP_ALL = 40; // rows per group, and when opened with its "more" row
 
 /**
  * opts: {cities, states (list of {name, abbr, population?}), onPick({kind:'city'|'state', city?, index?}),
@@ -23,7 +27,7 @@ export function initSearch(opts) {
   if (!input || !box) return { focus() {}, close() {}, get isOpen() { return false; } };
   // The full placeholder only fits the wide search box; narrower ones say just "Search".
   const narrow = matchMedia("(max-width: 1120px)");
-  const setPlaceholder = () => (input.placeholder = t(narrow.matches ? "Search" : "Search places, communes, provinces"));
+  const setPlaceholder = () => (input.placeholder = t(narrow.matches ? "Search" : "Search places, themes, stories…"));
   setPlaceholder();
   narrow.addEventListener?.("change", setPlaceholder);
 
@@ -48,8 +52,11 @@ export function initSearch(opts) {
     return () => added.forEach((e) => { const k = entries.indexOf(e); if (k >= 0) entries.splice(k, 1); });
   }
 
-  let results = [];
+  let results = []; // the rows, in order: {e} a place, {x} another group's item, {more} a group's "more" row
   let sel = -1;
+  let groupsFn = null; // raw → [{key, label, items: [{label, sub?, icon?, run()}]}]
+  let opened = new Set(); // groups opened by their "more" row (until the text changes)
+  let groups = []; // [{key, label, rows}] as rendered
 
   function score(e, q) {
     if (e.abbr && e.abbr === q) return 0;
@@ -77,6 +84,28 @@ export function initSearch(opts) {
     return out.slice(0, MAX).map((x) => x[2]);
   }
 
+  /** The grouped rows for the box's text: places, then the extension's groups, each cut to GROUP_MAX + "more". */
+  function update(keepSel = false) {
+    const raw = input.value;
+    const all = [{ key: "places", label: t("Place names"), items: query(raw).map((e) => ({ e })) }];
+    if (groupsFn && norm(raw)) {
+      try { for (const g of groupsFn(raw) || []) all.push({ ...g, items: g.items.map((x) => ({ x })) }); } catch (err) { console.error("search groups failed", err); }
+    }
+    groups = [];
+    results = [];
+    for (const g of all) {
+      if (!g.items.length) continue;
+      const n = opened.has(g.key) ? GROUP_ALL : GROUP_MAX;
+      const rows = g.items.slice(0, n);
+      if (g.items.length > n) rows.push({ more: g.key, n: Math.min(GROUP_ALL, g.items.length) - n });
+      groups.push({ ...g, rows });
+      results.push(...rows);
+    }
+    if (!keepSel) sel = results.length ? 0 : -1;
+    else sel = Math.min(sel, results.length - 1);
+    render();
+  }
+
   function position() {
     const r = input.getBoundingClientRect();
     const width = Math.min(Math.max(r.width, 320), window.innerWidth - 16);
@@ -87,19 +116,26 @@ export function initSearch(opts) {
 
   function render() {
     if (!results.length) {
-      box.innerHTML = input.value.trim() ? `<div class="sr-empty">${t("No place, commune, city or province matches “{q}”", { q: esc(input.value.trim()) })}</div>` : "";
+      box.innerHTML = input.value.trim() ? `<div class="sr-empty">${esc(t("Nothing matches “{q}”", { q: input.value.trim() }))}</div>` : "";
       box.hidden = !input.value.trim();
       input.setAttribute("aria-expanded", String(!box.hidden));
       input.removeAttribute("aria-activedescendant");
       if (!box.hidden) position();
       return;
     }
-    box.innerHTML = results
-      .map((e, i) => `<div class="sr-item ${i === sel ? "sel" : ""}" role="option" id="sr-${i}" aria-selected="${i === sel}" data-i="${i}">
+    let i = 0;
+    const row = (r) => {
+      const k = i++, on = k === sel, a = `role="option" id="sr-${k}" aria-selected="${on}" data-i="${k}"`;
+      if (r.more) return `<div class="sr-item sr-more${on ? " sel" : ""}" ${a}><span class="sr-ic" aria-hidden="true">⋯</span><span class="sr-main"><span>${esc(t("{n} more", { n: r.n }))}</span></span></div>`;
+      if (r.x) return `<div class="sr-item${on ? " sel" : ""}" ${a}><span class="sr-ic sr-emo" aria-hidden="true">${esc(r.x.icon || "•")}</span>
+        <span class="sr-main"><b>${esc(r.x.label)}</b>${r.x.sub ? `<span class="sr-sub">${esc(r.x.sub)}</span>` : ""}</span></div>`;
+      const e = r.e;
+      return `<div class="sr-item${on ? " sel" : ""}" ${a}>
         <span class="sr-ic">${e.icon ? icon(e.icon, e.emoji || "", { size: 16 }) : e.kind === "state" ? icon("terrain", "🗺️", { size: 16 }) : icon("pop", "🏙️", { size: 16 })}</span>
         <span class="sr-main"><b>${esc(e.label)}</b><span class="sr-sub">${esc(e.sub)}</span></span>
-        <span class="sr-pop">${e.pop ? popShort(e.pop) : ""}</span></div>`)
-      .join("");
+        <span class="sr-pop">${e.pop ? popShort(e.pop) : ""}</span></div>`;
+    };
+    box.innerHTML = groups.map((g) => `<div role="group" aria-labelledby="sr-g-${esc(g.key)}"><div class="sr-gh" id="sr-g-${esc(g.key)}" role="presentation">${esc(g.label)}</div>${g.rows.map(row).join("")}</div>`).join("");
     box.hidden = false;
     input.setAttribute("aria-expanded", "true");
     if (sel >= 0) input.setAttribute("aria-activedescendant", `sr-${sel}`);
@@ -108,8 +144,24 @@ export function initSearch(opts) {
   }
 
   function choose(i) {
-    const e = results[i];
-    if (!e) return;
+    const r = results[i];
+    if (!r) return;
+    if (r.more) { // open the group in place; the selection moves to its first new row
+      opened.add(r.more);
+      update(true);
+      box.querySelector(".sel")?.scrollIntoView({ block: "nearest" });
+      return;
+    }
+    if (r.x) {
+      track("search_used", { kind: "other" });
+      close();
+      input.value = "";
+      input.blur();
+      document.getElementById("map")?.focus?.({ preventScroll: true });
+      try { r.x.run(); } catch (err) { console.error("search: action failed", err); }
+      return;
+    }
+    const e = r.e;
     track("search_used", { kind: e.kind }); // the kind of result only, never the query
     close();
     input.value = "";
@@ -133,16 +185,11 @@ export function initSearch(opts) {
   }
 
   input.addEventListener("input", () => {
-    results = query(input.value);
-    sel = results.length ? 0 : -1;
-    render();
+    opened = new Set();
+    update();
   });
   input.addEventListener("focus", () => {
-    if (input.value.trim()) {
-      results = query(input.value);
-      sel = results.length ? 0 : -1;
-      render();
-    }
+    if (input.value.trim()) update();
   });
   input.addEventListener("keydown", (e) => {
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
@@ -192,6 +239,8 @@ export function initSearch(opts) {
     },
     query,
     addEntries,
+    /** fn(raw) → [{key, label, items: [{label, sub?, icon?, run()}]}]: the groups shown after the places. */
+    setGroups(fn) { groupsFn = fn; },
     get isOpen() { return document.activeElement === input || !box.hidden; },
   };
 }

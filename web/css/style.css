@@ -121,6 +121,28 @@ kbd {
 .sr-pop { color: var(--ink-dim); font-variant-numeric: tabular-nums; font-size: 12px; }
 .sr-empty { padding: 10px; color: var(--ink-dim); font-size: 13px; }
 
+/* "Conditions": the day–night clock (ext/daynight), the weather badge (ext/atmos) and the "Vietnam now" badge (ext/now)
+   share one top-left column, so they never run into each other (round 16: the centred weather badge sat on the clock);
+   phones: one row of compact pills that wraps. Their own CSS only styles them; this places them. */
+.conditions { position: fixed; z-index: 19; left: calc(10px + var(--dock-left, 0px)); top: 86px; display: flex; flex-direction: column;
+  align-items: flex-start; gap: 6px; width: min(340px, calc(100vw - 20px)); pointer-events: none; }
+.conditions:empty { display: none; }
+.conditions > * { pointer-events: auto; max-width: 100%; }
+#conditions > :is(.dn-clock, .at-badge, .now-badge) { position: static; transform: none; left: auto; right: auto; top: auto; bottom: auto; margin: 0; }
+#conditions > .dn-clock { order: 0; }
+#conditions > .at-badge { order: 1; justify-content: flex-start; }
+#conditions > .now-badge { order: 2; text-align: left; }
+body:has(.tl-card:not([hidden])) .conditions { left: calc(324px + var(--dock-left, 0px)); top: calc(var(--topbar-h) + 10px); }
+@media (max-width: 700px), (max-height: 500px) and (max-width: 1000px) {
+  .conditions { top: 84px; left: 6px; width: calc(100vw - 12px); flex-direction: row; flex-wrap: wrap; gap: 4px; }
+  #conditions > .now-badge { flex-basis: 100%; }
+  /* below the year bar, which moves up; the © OpenStreetMap credit moves to the same height at the right: room for it */
+  body:is(.panel-open, .dock-open) .conditions { top: calc(var(--topbar-h) + 56px); width: calc(100vw - 112px); }
+  body:has(.tl-card:not([hidden])) .conditions { display: none; } }
+.sr-gh { padding: 6px 8px 2px; font: 11px var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-dim); }
+.sr-emo { width: 16px; justify-content: center; font-size: 14px; }
+.sr-more .sr-main { color: var(--gold); font-size: 12.5px; }
+
 /* share popover + toast */
 .share-pop { position: fixed; z-index: 40; width: 250px; padding: 8px; }
 .sp-title { font-family: var(--serif); color: var(--gold); font-size: 11px; letter-spacing: .18em; text-transform: uppercase; padding: 2px 6px 6px; }

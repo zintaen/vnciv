@@ -55,5 +55,5 @@ export default {
   "rice (paddy) harvest": "sản lượng lúa",
   "travel-agency turnover": "doanh thu du lịch lữ hành",
   "newly registered foreign investment": "vốn FDI đăng ký mới",
-  "provincial competitiveness (PCI)": "năng lực cạnh tranh cấp tỉnh (PCI)",
+  "provincial competitiveness (PCI, score computed by the atlas)": "năng lực cạnh tranh cấp tỉnh (PCI, điểm tổng do atlas tự tính)",
 };

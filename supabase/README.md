@@ -157,7 +157,7 @@ uploads them to the public Storage bucket **`vnciv-weather`**, which the site re
 
 | file | made by | source (licence) |
 |---|---|---|
-| `now.json` (+ a copy per valid hour, `runs/<YYYYMMDD>T<HH>Z.json`) | `pipeline/live/gfs.py` | NOAA GFS 0.25° via NOMADS (public domain) |
+| `now.json` | `pipeline/live/gfs.py` | NOAA GFS 0.25° via NOMADS (public domain) |
 | `quakes.json` | `pipeline/live/now.py` | USGS ComCat (public domain) |
 | `storms.json` | `pipeline/live/now.py` | Japan Meteorological Agency, RSMC Tokyo (JMA Terms of Use, CC BY 4.0-compatible) |
 | `aq.json` (only with `OPENAQ_API_KEY`) | `pipeline/live/now.py` | OpenAQ v3, each station's own licence (only reusable ones kept) |
@@ -215,7 +215,7 @@ Function test (no network): `node --experimental-strip-types tests/weather_uploa
 6. **Run it once by hand.** github.com/zintaen/vnciv → **Actions** → **Weather and "Việt Nam lúc này"** (left list)
    → **Run workflow** → branch `main` → **Run workflow**. Wait about a minute and open the run.
    It worked if the run is green and the upload step prints `now.json: 200`, `quakes.json: 200`,
-   `storms.json: 200`, `runs/…Z.json: 200` (and `aq.json: 200` with the OpenAQ key). Check from anywhere:
+   `storms.json: 200` (and `aq.json: 200` with the OpenAQ key). Check from anywhere:
 
    ```sh
    curl -s https://lvnzcwjxreamelewdwql.supabase.co/storage/v1/object/public/vnciv-weather/now.json | head -c 300
@@ -228,5 +228,5 @@ Function test (no network): `node --experimental-strip-types tests/weather_uploa
    after 60 days without a commit to the repo: Actions → the workflow → **Enable workflow** turns it back on).
 
 To rotate the token: repeat steps 2 and 3 with a new value. Logs: Dashboard → Edge Functions →
-vnciv-weather-upload → Logs. Storage use: about 30 kB per weather file, 8 copies a day in `runs/` (≈ 90 MB a year);
-to stop keeping copies, delete `runs/` in the dashboard and drop the `runs/` write at the end of `pipeline/live/gfs.py`.
+vnciv-weather-upload → Logs. Storage use: one ~30 kB weather file, overwritten every run (per-run copies were turned off on 2026-11-29; the
+old `runs/` folder can be deleted in the dashboard).

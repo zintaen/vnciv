@@ -39,7 +39,7 @@ export function parseGfs(doc) {
   return pts;
 }
 
-/** 0 = dry, else rain strength 0.35 / 0.65 / 1 from the precipitation rate (mm/h): under 0.1, under 1, under 4, more. */
+/** 0 = no streaks (under 0.5 mm/h: drizzle is left out), else rain strength 0.3 / 0.65 / 1: under 1, under 4, more. */
 export function rainLevel(mm) {
-  return !(mm >= 0.1) ? 0 : mm < 1 ? 0.35 : mm < 4 ? 0.65 : 1;
+  return !(mm >= 0.5) ? 0 : mm < 1 ? 0.3 : mm < 4 ? 0.65 : 1;
 }

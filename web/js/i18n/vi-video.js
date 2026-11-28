@@ -11,6 +11,7 @@ export default {
   "The current theme, year by year": "Chủ đề đang xem, qua từng năm",
   "Pick a theme with yearly data first": "Hãy chọn trước một chủ đề có số liệu theo năm",
   "Format": "Khổ hình",
+  "In daylight (not the clock's time now)": "Ban ngày (không theo giờ hiện tại)",
   "Vertical 9:16": "Dọc 9:16",
   "Landscape 16:9": "Ngang 16:9",
   "Create the video": "Tạo video",

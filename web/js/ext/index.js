@@ -5,10 +5,14 @@
 // layers/: static map layers (roads, rail, ports, forts, wonders, trade routes) and their toggles.
 // Feature extensions (communes, everyday places, environment, society, timeline): a missing folder is skipped.
 const MODULES = ["./intro/index.js", "./cityView/index.js", "./advisors/index.js", "./layers/index.js", "./communes/index.js", "./poi/index.js",
-  "./environment/index.js", "./society/index.js", "./timeline/index.js", "./motion/index.js", "./traffic/index.js", "./view3d/index.js",
+  "./environment/index.js", "./society/index.js", "./motion/index.js", "./traffic/index.js", "./view3d/index.js",
   "./daynight/index.js", "./tour/index.js",
-  "./geo/index.js", "./living/index.js", "./story/index.js", "./atmos/index.js", "./hexlife/index.js",
-  "./explore/index.js", "./borders/index.js", "./tableview/index.js", "./guide/index.js", "./video/index.js", "./analysis/index.js", "./now/index.js", "./travel/index.js", "./npc/index.js"];
+  "./geo/index.js", "./living/index.js", "./atmos/index.js", "./now/index.js",
+  // timeline and story wait for their data (timeline.json ~340 kB gzipped, history, ...), holding back every install
+  // after them: so after the map's own art (ambient, day–night, weather, live layers), and before story / analysis /
+  // borders, whose links set the timeline's year
+  "./timeline/index.js", "./story/index.js", "./hexlife/index.js",
+  "./explore/index.js", "./borders/index.js", "./tableview/index.js", "./guide/index.js", "./video/index.js", "./analysis/index.js", "./travel/index.js", "./npc/index.js"];
 
 export async function installExtensions(app, list = MODULES) {
   const loads = list.map((spec) => import(spec).then((m) => ({ m }), (err) => ({ err })));

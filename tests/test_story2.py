@@ -69,7 +69,8 @@ class TestHistoryList(unittest.TestCase):
         for e in self.ev:
             self.assertTrue(e["placed_vi"], e["id"])
             if e["x"] is None:
-                self.assertIn(e["placed"], ("No single place.", "Nationwide, before 968: no single place."), e["id"])
+                self.assertTrue(e["placed"] in ("No single place.", "Nationwide, before 968: no single place.")
+                                or e["placed"].startswith("Legendary: no single place"), e["id"])
 
     @unittest.skipUnless(RAW.exists(), "raw Wikipedia extracts not downloaded")
     def test_evidence_is_in_the_cited_revision(self):

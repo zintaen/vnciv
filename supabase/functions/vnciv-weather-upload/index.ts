@@ -7,10 +7,11 @@
 //
 // Request (server to server, no CORS): POST ?name=<object> with `Authorization: Bearer <VNCIV_WEATHER_TOKEN>`,
 // `Content-Type: application/json` and a JSON body of at most 1 MB. Allowed names (NAME): now.json, aq.json,
-// quakes.json, storms.json and runs/<YYYYMMDD>T<HH>Z.json. The object is replaced (upsert) and served with a 10-minute
+// quakes.json and storms.json only (per-run copies are off since 2026-11-29: a leaked token can then replace four
+// small public files, never fill the shared project's storage with new ones). The object is replaced (upsert) and served with a 10-minute
 // cache. Response: 200 {ok: true, name}, or {ok: false, error} with 401 / 400 / 405 / 413 / 415 / 500 / 502.
 
-export const NAME = /^(?:(?:now|aq|quakes|storms)\.json|runs\/20\d{6}T(?:[01]\d|2[0-3])Z\.json)$/;
+export const NAME = /^(?:now|aq|quakes|storms)\.json$/;
 export const MAX_BYTES = 1_000_000;
 const BUCKET = "vnciv-weather";
 

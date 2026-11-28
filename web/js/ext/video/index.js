@@ -194,6 +194,7 @@ export function install(app) {
       <fieldset class="vd-src"><legend>${esc(t("What to film"))}</legend>
         ${rows.map(([id, label, extra, off]) => `<div class="vd-row"><label><input type="radio" name="vd-src" value="${id}"${off ? " disabled" : ""}${id === first ? " checked" : ""}> ${esc(label)}</label>${extra}</div>`).join("")}
       </fieldset>
+      ${app.daynight?.on ? `<label class="vd-day"><input type="checkbox" class="vd-daylight" checked> ${esc(t("In daylight (not the clock's time now)"))}</label>` : ""}
       <fieldset class="vd-fmt"><legend>${esc(t("Format"))}</legend>
         <label><input type="radio" name="vd-fmt" value="9x16" checked> ${esc(t("Vertical 9:16"))} <span class="muted">1080×1920 · TikTok, Reels, Shorts</span></label>
         <label><input type="radio" name="vd-fmt" value="16x9"> ${esc(t("Landscape 16:9"))} <span class="muted">1920×1080</span></label>
@@ -249,9 +250,13 @@ export function install(app) {
         return;
       }
       busy = { cancelled: false };
+      app.videoBusy = true; // main.js: no history entries for the steps it films
       const saved = snapshot();
+      // a video made at night would be dark: noon today in Vietnam unless the box is unticked
+      const day = app.daynight?.on && q(".vd-daylight")?.checked;
+      if (day) { const d = new Date(Date.now() + 7 * 36e5); app.daynight.preview(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), 5)); }
       go.hidden = true; cancel.hidden = false; prog.hidden = false; prog.value = 0;
-      card.querySelectorAll("fieldset").forEach((f) => (f.disabled = true));
+      card.querySelectorAll("fieldset, .vd-daylight").forEach((f) => (f.disabled = true));
       status.textContent = t("Preparing…");
       cancel.focus();
       try {
@@ -282,8 +287,10 @@ export function install(app) {
       } finally {
         busy = null;
         putBack(saved);
+        if (day) app.daynight.preview(null);
+        app.videoBusy = false;
         go.hidden = false; cancel.hidden = true; prog.hidden = true;
-        card.querySelectorAll("fieldset").forEach((f) => (f.disabled = false));
+        card.querySelectorAll("fieldset, .vd-daylight").forEach((f) => (f.disabled = false));
         if (closeAfter) { closeAfter = false; close(); } else go.focus();
       }
     }
@@ -325,6 +332,8 @@ function injectStyle() {
 .vd-card input[type=radio] { accent-color: #c9a45c; width: 16px; height: 16px; }
 .vd-card select { max-width: 100%; min-height: 28px; background: rgba(0,0,0,.3); color: var(--ink); border: 1px solid var(--line); border-radius: 4px; font: inherit; }
 .vd-card :disabled + * , .vd-row:has(input:disabled) label { opacity: .55; }
+.vd-day { display: flex; align-items: center; gap: 6px; min-height: 28px; margin: 0 0 8px; cursor: pointer; }
+.vd-day input { accent-color: #c9a45c; width: 16px; height: 16px; }
 .vd-go-row { display: flex; gap: 10px; align-items: center; margin-top: 4px; }
 .vd-go-row .btn { min-height: 34px; padding: 0 14px; }
 .vd-prog { display: block; width: 100%; height: 8px; margin: 10px 0 4px; accent-color: #c9a45c; }

@@ -29,6 +29,9 @@ export function install(app) {
   panel.setAttribute("role", "region");
   panel.setAttribute("aria-label", t("How far can I go"));
   document.body.appendChild(panel);
+  // phones: a bottom sheet like the docks, so the map's usable area (app.visibleArea) ends above it and the 2-hour
+  // area is framed where it can be seen (round 16: it was framed behind the panel)
+  app.ui.sheet?.(panel);
 
   const fmtMin = (m) => (m >= 60 ? t("{h} h", { h: m / 60 }) : t("{m} min", { m }));
   function render() {
@@ -99,12 +102,15 @@ export function install(app) {
       } catch { worker = false; }
     }
     if (!worker) return new Promise((res) => setTimeout(() => res(travelTimes({ grid: raw.grid, owner: raw.owner, roads: infra.roads, ...args })), 0));
-    const id = ++seq;
+    const id = ++seq, w = worker;
     return new Promise((res, rej) => {
-      const on = (e) => { if (e.data.id === id) { worker.removeEventListener("message", on); res(e.data.T); } };
-      worker.addEventListener("message", on);
-      worker.addEventListener("error", (e) => { worker = false; rej(e); }, { once: true });
-      worker.postMessage({ id, ...args });
+      // both listeners go when either fires (an "error" one left behind per run piled up on the worker)
+      const off = () => { w.removeEventListener("message", on); w.removeEventListener("error", err); };
+      const on = (e) => { if (e.data.id === id) { off(); res(e.data.T); } };
+      const err = (e) => { off(); worker = false; rej(e); };
+      w.addEventListener("message", on);
+      w.addEventListener("error", err);
+      w.postMessage({ id, ...args });
     });
   }
 
@@ -226,7 +232,7 @@ export function install(app) {
 }
 
 const CSS = `
-.tv-panel { position: fixed; left: 10px; top: calc(var(--topbar-h, 40px) + 10px); z-index: 21; width: min(340px, calc(100vw - 20px)); padding: 8px 12px 10px; font-size: 12.5px; color: var(--ink); box-sizing: border-box; max-height: calc(100vh - var(--topbar-h, 40px) - 110px); overflow: auto; }
+.tv-panel { position: fixed; left: 10px; top: calc(var(--topbar-h, 40px) + 10px); z-index: 21; width: min(340px, calc(100vw - 20px)); padding: 8px 12px 10px; font-size: 12.5px; color: var(--ink); box-sizing: border-box; max-height: min(calc(100vh - var(--topbar-h, 40px) - 110px), calc(100vh - var(--topbar-h, 40px) - 34px - var(--minimap-h, 0px))); overflow: auto; } /* above the minimap (main.js --minimap-h) */
 .tv-panel[hidden] { display: none; }
 .tv-panel .xp-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; font: 600 14px var(--serif); color: var(--gold-bright); }
 .tv-est { font: 600 10.5px var(--sans); color: #101923; background: #ecd08e; border-radius: 3px; padding: 1px 5px; margin-left: 4px; text-transform: uppercase; letter-spacing: .04em; }
@@ -243,4 +249,4 @@ const CSS = `
 .tv-panel .xp-note { margin: 6px 0 0; color: var(--ink-dim); font-size: 10.5px; line-height: 1.4; }
 .tv-panel .xp-note a { color: var(--gold-bright); }
 .tv-panel .xp-row { display: flex; flex-wrap: wrap; gap: 5px; }
-@media (max-width: 700px), (max-height: 500px) and (max-width: 1000px) { .tv-panel { top: auto; left: 6px; right: 6px; width: auto; bottom: 8px; max-height: 46vh; } }`;
+@media (max-width: 700px), (max-height: 500px) and (max-width: 1000px) { .tv-panel { top: auto; left: 6px; right: 6px; width: auto; bottom: 0; max-height: none; } /* (the sheet sets its height) */ }`;

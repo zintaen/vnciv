@@ -61,11 +61,14 @@ export async function install(app) {
       <div class="an-body" aria-live="off"></div></div>`;
     q(".an-close").onclick = () => app.setMode(null);
     q(".an-tabs").onclick = (e) => { const b = e.target.closest("[data-view]"); if (b && b.dataset.view !== S.view) go(b.dataset.view); };
+    // (app.ui.dock hands back the same element on every open: named handlers, so a second open adds none)
     dock.addEventListener("change", onControl);
-    dock.addEventListener("input", (e) => { if (e.target.matches(".an-q")) { S.q = e.target.value; filterCards(); } });
+    dock.addEventListener("input", onInput);
     dock.addEventListener("click", onClick);
-    dock.addEventListener("toggle", (e) => { if (e.target.matches?.("details[data-tab]") && e.target.open) fillTable(e.target); }, true);
+    dock.addEventListener("toggle", onToggle, true);
   }
+  function onInput(e) { if (e.target.matches(".an-q")) { S.q = e.target.value; filterCards(); } }
+  function onToggle(e) { if (e.target.matches?.("details[data-tab]") && e.target.open) fillTable(e.target); }
   const TAB = { chart: "Province charts", rank: "Rankings", scatter: "Two themes" };
 
   function onControl(e) {
@@ -140,9 +143,9 @@ export async function install(app) {
   }
   const dl = (what, label) => `<div class="an-dl"><span>${esc(label)}</span><button type="button" data-act="dl" data-what="${what}" data-fmt="csv">CSV</button><button type="button" data-act="dl" data-what="${what}" data-fmt="json">JSON</button></div>`;
   const noteHtml = (th) => (th?.note ? `<p class="an-note"><span aria-hidden="true">⚠ </span>${esc(t(th.note))}</p>` : "");
-  function sourceLine(th, years) {
+  function sourceLine(th, years, lvl) {
     const list = C.sourceList(C.sourceIds(th, years, app.data.sources || []), app.data.sources || []);
-    return `<p class="an-src">${esc(t("Source"))}: ${list.map((s) => `${esc(t(s.title))} (${esc(t(s.license))})`).join("; ")}${th.sourceText ? ` · ${esc(t("Table"))}: ${esc(th.sourceText)}` : ""}</p>`;
+    return `<p class="an-src">${esc(t("Source"))}: ${list.map((s) => `${esc(t(s.title))} (${esc(t(s.license))})`).join("; ")}${C.tableText(th, years, lvl) ? ` · ${esc(t("Table"))}: ${esc(C.tableText(th, years, lvl))}` : ""}</p>`;
   }
 
   // --- rankings ----------------------------------------------------------------------------------------------------
@@ -182,7 +185,7 @@ export async function install(app) {
       ${R.rows.length ? `<div class="adv-bars an-bars${div ? " div" : ""}" role="list" aria-label="${esc(t("{name}, provinces ranked, {year}", { name: t(th.label), year: y }))}">${bars}</div>`
         : `<p class="an-muted">${esc(t("No data."))}</p>`}
       ${dl("rank", t("This year"))}${lvl ? dl("series", t("Every year")) : ""}
-      ${sourceLine(th, [y])}
+      ${sourceLine(th, [y], lvl)}
       ${th.kind === "lens" ? `<p class="an-muted">${esc(t("A map theme without a yearly series: one date only."))}</p>` : ""}`;
   }
 
@@ -336,7 +339,7 @@ export async function install(app) {
       ${noteHtml(tx)}${ty.note !== tx.note ? noteHtml(ty) : ""}
       ${sc.n ? `<details data-sc><summary>${esc(t("Data table"))}</summary>${scatterTable(tx, ty, sc)}</details>` : ""}
       ${sc.n ? dl("scatter", t("These points")) : ""}
-      ${sourceLine(tx, [sc.yearX])}${sourceLine(ty, [sc.yearY])}`;
+      ${sourceLine(tx, [sc.yearX], sc.lvl)}${sourceLine(ty, [sc.yearY], sc.lvl)}`;
   }
   function scatterSvg(tx, ty, sc, log) {
     const W = 520, H = 360, L = 58, R = 14, Tp = 12, B = 42;

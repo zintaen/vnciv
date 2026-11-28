@@ -290,7 +290,7 @@ export function install(app) {
 
   const perf = app.perf ? (app.perf.traffic = []) : [];
   // Battery (same policy as the Living map, ext/motion/index.js): frames capped at 30 fps and paused
-  // after a minute without input. Between capped frames active() is false so the loop idles; a timer asks for the
+  // while the window is unfocused. Between capped frames active() is false so the loop idles; a timer asks for the
   // next frame ~8 ms early and re-checks when it fires (a frame drawn meanwhile by something else counts). Frames the
   // app draws anyway still show the traffic at its own clock, which stops while paused: glyphs hold still.
   const cap = M.frameCap(1000 / 30);

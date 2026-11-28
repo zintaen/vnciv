@@ -43,13 +43,13 @@ FRAMES = "(ms) => new Promise((ok) => { const a = __rafN; setTimeout(() => ok(__
 
 
 def idle(name, url):
-    """Battery: once settled and a minute without input, no frames are drawn; input wakes the map again."""
+    """Ambient motion runs while the page is looked at; with the window unfocused no frames are drawn; focus wakes it."""
     return dict(name=name, url=url, init=CLOCK, steps=[
         ("mouse", 700, 450), ("mouse", 705, 452), ("wait", 2000),
         ("js", f"({FRAMES})(2000).then((n) => window.__A = n)"), ("wait", 2100),
-        ("js", "__skip(61000)"), ("wait", 1500),
+        ("js", "window.dispatchEvent(new Event('blur'))"), ("wait", 1500),
         ("js", f"({FRAMES})(3000).then((n) => window.__I = n)"), ("wait", 3100),
-        ("mouse", 600, 400), ("mouse", 610, 405), ("wait", 300),
+        ("js", "window.dispatchEvent(new Event('focus'))"), ("mouse", 600, 400), ("wait", 300),
         ("js", f"({FRAMES})(2000).then((n) => window.__W = n)"), ("wait", 2100)],
         expect="window.__I <= 1 && window.__A >= 20 && window.__W >= 20 || (console.log('frames', __A, __I, __W), false)")
 
@@ -85,12 +85,71 @@ def preset_steps():
 PRESET_EXPECT = " && ".join(
     f"S.{k}[0]==={','.join(sorted(v))!r} && S.{k}[1]==='{k}' && S.{k}[2]==='{k}' && S.{k}[3]===false && S.{k}[4]<=1" for k, v in PRESETS.items()
 ) + " && S.custom.join()===',true,0' || (console.log(JSON.stringify(S)), false)"
+# "No visible overlay overlaps" (round 16: the History chips over the list, the year label over ›, the weather badge
+# over the clock all slipped through): every visible top-level floating box (each .panel and the named overlays, not
+# inside another one) must not overlap another by more than 2 px, except the pairs in ALLOW (a dialog meant to sit
+# over a sheet). Transient popups (search results, menus, the tooltip, modals) are left out.
+OVERLAP = r"""((allow) => {
+  const SEL = ".panel, #topbar, .now-badge, .dn-clock, .at-badge, #attrib-mini, .toast, #toast, .gd-tip, .gd-try";
+  const SKIP = "#search-results, #share-pop, .tb-menu-list, #tooltip, .modal, [aria-modal='true'], .story-pick-bg";
+  const vis = (el) => {
+    for (let e = el; e && e !== document.body; e = e.parentElement) {
+      const cs = getComputedStyle(e);
+      if (cs.display === "none" || cs.visibility === "hidden" || +cs.opacity === 0) return false;
+    }
+    const r = el.getBoundingClientRect();
+    return r.width > 2 && r.height > 2 && r.right > 0 && r.bottom > 0 && r.left < innerWidth && r.top < innerHeight;
+  };
+  const all = [...document.querySelectorAll(SEL)].filter((el) => !el.closest(SKIP));
+  const top = all.filter((el) => !all.some((o) => o !== el && o.contains(el)))
+    .filter((el) => el.id === "topbar" || ["fixed", "absolute", "sticky"].includes(getComputedStyle(el).position)).filter(vis);
+  const name = (el) => (el.id ? "#" + el.id : "." + [...el.classList].filter((c) => c !== "panel").join("."));
+  const ok = (a, b) => allow.some(([x, y]) => (a.matches(x) && b.matches(y)) || (a.matches(y) && b.matches(x)));
+  const out = [];
+  for (let i = 0; i < top.length; i++) for (let j = i + 1; j < top.length; j++) {
+    const a = top[i].getBoundingClientRect(), b = top[j].getBoundingClientRect();
+    const w = Math.min(a.right, b.right) - Math.max(a.left, b.left), h = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+    if (w > 2 && h > 2 && !ok(top[i], top[j])) out.push(`${name(top[i])} x ${name(top[j])} (${Math.round(w)}x${Math.round(h)})`);
+  }
+  return out;
+})"""
+OVERLAP_ALLOW = [[".npc-dlg", "#city-panel"]]  # phones: the guide's dialog opens over its province's sheet
+OVERLAP_STATES = [  # (name, link, js run after the load)
+    ("home", "", None), ("lens", "#lens=density", None), ("year", "#lens=income&year=2019", None),
+    ("history", "", "document.querySelector('#turn .tl-hist-btn').click()"), ("province", "#state=HCM", None),
+    ("story", "#story=yagi", None), ("borders", "", "__app.borders.show(null)"), ("analysis", "", "__app.analysis.open('chart')"),
+    ("travel", "#travel=1", None), ("npc", "#state=HCM", "__app.npc.open(__app.state.selectedState)"),
+]
+
+
+def overlaps(w, h):
+    steps = []
+    for name, link, js in OVERLAP_STATES:
+        steps += [("goto", link)] + ([("js", js), ("wait", 1500)] if js else [("wait", 800)])
+        steps += [("save", name, f"{OVERLAP}({OVERLAP_ALLOW!r})")]
+    return dict(name=f"no visible overlay overlaps at {w}x{h} (home, lens, year, History, province, story, borders, analysis, travel, guide)",
+                vp=(w, h), phone=w < 900, steps=steps,
+                expect="Object.values(S).every((l) => !l.length) || (console.log(JSON.stringify(Object.fromEntries(Object.entries(S).filter(([, l]) => l.length)))), false)")
+
+
 CHECKS = [
+    # --- layout ---
+    dict(name="History card: search and chips stay opaque over the scrolled list, chips one row; the year label clears its buttons",
+         vp=(340, 760), phone=True,
+         steps=[("click", ".tl-hist-btn"), ("wait", 600), ("js", "document.querySelector('.tl-card').scrollTop = 300"), ("wait", 300)],
+         expect="(() => { const c = getComputedStyle(document.querySelector('.tl-hist-ctl')).backgroundColor.match(/[\\d.]+/g).map(Number);"
+                " const ch = document.querySelector('.tl-chips').getBoundingClientRect(), r = (s) => document.querySelector('#turn ' + s).getBoundingClientRect();"
+                " return (c.length < 4 || c[3] > 0.9) && ch.height < 40 && document.elementFromPoint(ch.left + 30, ch.top + ch.height / 2)?.closest('.tl-chips')"
+                " && r('.tl-yr').right <= r('.tl-next').left && r('.tl-prev').right <= r('.tl-yr').left; })()"),
+    overlaps(1440, 900),
+    overlaps(1024, 700),
+    overlaps(390, 844),
+    overlaps(844, 390),
     # --- battery ---
-    idle("idle: home stops drawing after a minute and wakes on input", ""),
+    idle("idle: home stops drawing when the window loses focus and wakes on focus", ""),
     # traffic (planes, ships, trains) is what animates over a lens (on by default)
-    idle("idle: a lens stops drawing after a minute and wakes on input", "#lens=density&layers=traffic"),
-    idle("idle: an advisor stops drawing after a minute and wakes on input", "#advisor=land"),
+    idle("idle: a lens stops drawing when unfocused and wakes on focus", "#lens=density&layers=traffic"),
+    idle("idle: an advisor stops drawing when unfocused and wakes on focus", "#advisor=land"),
     # --- map layers in the link ---
     dict(name="empty layers= means the defaults, layers=none turns every layer off", url="#layers=",
          steps=[("settle",), ("save", "empty", f"[{ON}('roads'), location.hash.includes('layers'), __app.state.showResources]"),

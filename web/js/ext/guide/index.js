@@ -7,12 +7,13 @@
 //   * First-use tips: one line near the control the first time the Map panel, a story, the History list, Measure /
 //     Radius, the boundaries mode or the commune layer opens. Once per feature (localStorage, errors = in memory),
 //     one at a time, never over a modal dialog; Esc, ✕ or 12 s close it. Not in embed mode nor under webdriver.
-//   * Ctrl K / ⌘K command palette (palette.js), also "Find anything" in the "More" menu.
-// API: app.guide = {palette, tip(id), checklist()}. Storage: localStorage "vnciv-guide" = {seen: [tip ids], try: {done: [], closed}}.
+//   * The search box's groups after "Places" (palette.js: themes, layers, stories, history, tools and actions, a year);
+//     Ctrl K / ⌘K and "/" focus the box (main.js).
+// API: app.guide = {tip(id), checklist(), hideTip}. Storage: localStorage "vnciv-guide" = {seen: [tip ids], try: {done: [], closed}}.
 import { t } from "../../i18n.js";
 import { esc } from "../../format.js";
 import { EMBED } from "../../app/embed.js";
-import { installPalette, PALETTE_CSS } from "./palette.js";
+import { installSearchGroups } from "./palette.js";
 
 const KEY = "vnciv-guide";
 const auto = () => !EMBED && !navigator.webdriver;
@@ -38,7 +39,7 @@ const TIPS = {
 export function install(app) {
   const st = document.createElement("style");
   st.id = "guide-style";
-  st.textContent = PALETTE_CSS + GUIDE_CSS;
+  st.textContent = GUIDE_CSS;
   document.head.appendChild(st);
 
   // --- tips ---------------------------------------------------------------------------------------------------------
@@ -57,7 +58,7 @@ export function install(app) {
   }
   function tip(id, force = false) {
     const d = TIPS[id];
-    if (!d || (!force && (!auto() || mem.seen.includes(id) || tipId || modalUp() || palette?.isOpen))) return false;
+    if (!d || (!force && (!auto() || mem.seen.includes(id) || tipId || modalUp() || app.search?.isOpen))) return false;
     const anchor = d.at.split(", ").map((s) => document.querySelector(s)).find(visible);
     mem.seen.push(id);
     save();
@@ -78,7 +79,7 @@ export function install(app) {
   tipEl.addEventListener("click", (e) => { if (e.target.closest(".gd-x")) hideTip(); });
   // Esc closes the tip first (then the next Esc goes on to the panel it points at)
   addEventListener("keydown", (e) => {
-    if (e.key !== "Escape" || tipEl.hidden || palette?.isOpen) return;
+    if (e.key !== "Escape" || tipEl.hidden) return;
     e.preventDefault();
     e.stopPropagation();
     hideTip();
@@ -106,12 +107,9 @@ export function install(app) {
   document.addEventListener("keyup", (e) => { if (e.key === "Enter" || e.key === " " || e.key === "Escape") later(); }, true);
   app.on("mode", later);
 
-  // --- palette ------------------------------------------------------------------------------------------------------
-  const palette = EMBED ? null : installPalette(app, { onRun: () => { hideTip(); later(); } });
-  if (palette) {
-    app.ui.addTopButton({ id: "btn-palette", icon: "⌕", label: t("Find anything"), title: t("Find any theme, layer, story, event, tool or place (Ctrl K)"), menu: true,
-      onClick: () => palette.open() });
-    document.querySelector(".search-kbd")?.setAttribute("title", t("Press / to search places · Ctrl K to find anything"));
+  // --- the search box's other groups ----------------------------------------------------------------------------------
+  if (!EMBED) {
+    installSearchGroups(app);
     document.addEventListener("keydown", (e) => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") hideTip(); }, true);
   }
 
@@ -210,7 +208,7 @@ export function install(app) {
   app.on("welcome:done", ready);
   if (plain && mem.try.shown) setTimeout(ready, 0);
 
-  app.guide = { palette, tip: (id) => tip(id, true), checklist: () => { mem.try.closed = false; showCard(); }, hideTip };
+  app.guide = { tip: (id) => tip(id, true), checklist: () => { mem.try.closed = false; showCard(); }, hideTip };
 }
 
 const GUIDE_CSS = `

@@ -4,7 +4,7 @@
 # ///
 """Weather now for the map's atmos layer: NOAA GFS 0.25° → a 0.5° grid over Vietnam → one compact JSON.
 
-    uv run --script pipeline/live/gfs.py OUT_DIR        # writes OUT_DIR/now.json and OUT_DIR/runs/<valid>.json
+    uv run --script pipeline/live/gfs.py OUT_DIR        # writes OUT_DIR/now.json (no per-run copies: Anh, 2026-11-29)
 
 Picks the newest GFS cycle (00/06/12/18 UTC) whose forecast for the current hour is on NOMADS, downloads only the
 box 7.5–24° N, 101.5–118° E (mainland, Hoàng Sa, Trường Sa) and six fields through the NOMADS grib filter
@@ -181,8 +181,6 @@ def build(out_dir: Path, now: dt.datetime | None = None) -> dict:
     })
     text = json.dumps(doc, separators=(",", ":"), ensure_ascii=False)
     (out_dir / "now.json").write_text(text)
-    (out_dir / "runs").mkdir(exist_ok=True)
-    (out_dir / "runs" / f"{valid:%Y%m%dT%H}Z.json").write_text(text)
     return doc
 
 

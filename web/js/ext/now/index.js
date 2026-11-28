@@ -71,7 +71,7 @@ export function install(app) {
   badge.className = "panel now-badge";
   badge.hidden = true;
   badge.setAttribute("role", "status");
-  document.body.appendChild(badge);
+  (document.getElementById("conditions") || document.body).appendChild(badge); // css/style.css .conditions: one column with the clock and the other badges
   LAYERS.forEach((l) => toggle(L[l.id]));
   const shown = () => Object.values(L).filter((l) => l.on && l.status === "ok");
 

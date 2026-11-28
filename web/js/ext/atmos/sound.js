@@ -1,6 +1,6 @@
 // Ambient sound, synthesised with WebAudio (no audio files): surf near the coast, wind over the mountains, a soft hum
 // when zoomed into a city, mixed by what is on screen. Off by default; starts only after a user gesture (the toggle
-// click is one); fades out when the switch, Effects or the tab goes away, or after a minute without input
+// click is one); fades out when the switch, Effects or the tab goes away, or while the window is unfocused
 // (app.motion.idle). No frames: the mix is re-read by a 1 s timer that runs only while the switch is on.
 const MAX = 0.05; // master volume ceiling (quiet)
 const FADE = 0.8; // s, setTargetAtTime constant

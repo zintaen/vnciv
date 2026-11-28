@@ -1,22 +1,21 @@
-// Ctrl K / ⌘K command palette: one box that finds every theme, layer, preset, story chapter, history event, boundary
-// frame, explore tool, advisor, place and top-bar action, with the search box's tone-insensitive matching (app/search.js
-// norm). WAI-ARIA combobox + listbox in a modal dialog; keyboard: ↑ ↓ Home End PageUp PageDown move, Enter runs, Esc closes
-// (focus goes back where it was). The last 5 picks are kept (localStorage, any error ignored) and shown for an empty box.
-// "/" keeps focusing the search box (main.js); Ctrl K inside the search box carries its text into the palette.
+// The index behind the one search box's non-place groups (app/search.js setGroups): every theme, layer, preset, story
+// chapter, history event, boundary frame, explore tool, advisor and top-bar action, with the search box's
+// tone-insensitive matching (app/search.js norm). Places are the search box's own first group. (Until round 16 this was
+// a separate Ctrl K dialog; Anh asked for one search: Ctrl K / ⌘K and "/" now both focus the top-bar box.)
 import { t, lang } from "../../i18n.js";
-import { esc } from "../../format.js";
 import { norm } from "../../app/search.js";
 import { PRESETS } from "../../app/api.js";
 
-const RECENT = "vnciv-palette-recent";
-const MAX = 40;
-// categories, in the order they rank when the scores tie (labels translated at render time)
-const CATS = ["Recent", "Action", "Theme", "Layer", "Preset", "Story", "Tool", "Advisor", "Location", "Year", "History event", "Boundaries"];
-
-const store = {
-  get() { try { return JSON.parse(localStorage.getItem(RECENT) || "[]").filter((x) => typeof x === "string").slice(0, 5); } catch { return []; } },
-  put(list) { try { localStorage.setItem(RECENT, JSON.stringify(list.slice(0, 5))); } catch { /* storage blocked */ } },
-};
+// the groups after "Places", in this order, and the item categories each holds (ties within a group rank by category)
+const GROUPS = [
+  ["themes", "Themes", ["Theme"]],
+  ["layers", "Map layers", ["Layer"]],
+  ["stories", "Stories & compare", ["Story"]],
+  ["history", "History", ["History event", "Boundaries"]],
+  ["tools", "Tools & actions", ["Action", "Preset", "Tool", "Advisor"]],
+  ["year", "Year", ["Year"]],
+];
+const CATS = GROUPS.flatMap((g) => g[2]);
 
 /** Score of an item for a normalised query (lower is better), -1 = no match. Exported for the unit test. */
 export function score(item, q) {
@@ -30,21 +29,8 @@ export function score(item, q) {
   return -1;
 }
 
-export function installPalette(app, { onRun } = {}) {
-  const bg = document.createElement("div");
-  bg.className = "cp-bg";
-  bg.hidden = true;
-  bg.innerHTML = `<div class="panel cp" role="dialog" aria-modal="true" aria-labelledby="cp-h">
-    <h2 id="cp-h" class="cp-h">${esc(t("Find anything"))} <kbd>${esc(/Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent) ? "⌘K" : "Ctrl K")}</kbd></h2>
-    <input id="cp-q" class="cp-q" type="text" role="combobox" aria-autocomplete="list" aria-expanded="true" aria-controls="cp-list"
-      autocomplete="off" spellcheck="false" placeholder="${esc(t("A theme, layer, story, event, tool or place…"))}" aria-label="${esc(t("Find a theme, layer, story, event, tool or place"))}">
-    <ul id="cp-list" class="cp-list" role="listbox" aria-label="${esc(t("Results"))}"></ul>
-    <p class="cp-foot" aria-hidden="true">${esc(t("↑ ↓ choose · Enter open · Esc close"))}</p>
-    <p class="cp-sr" role="status" aria-live="polite"></p></div>`;
-  document.body.appendChild(bg);
-  const input = bg.querySelector(".cp-q"), list = bg.querySelector(".cp-list"), status = bg.querySelector(".cp-sr");
-  let items = [], shown = [], sel = 0, opener = null, frames = null;
-
+export function installSearchGroups(app) {
+  let frames = null, loading = false;
   // --- the items ---------------------------------------------------------------------------------------------------
   const click = (el) => { if (el) { el.click(); return true; } return false; };
   function build() {
@@ -54,7 +40,7 @@ export function installPalette(app, { onRun } = {}) {
     const seen = new Set();
     const btns = [...document.querySelectorAll("#tb-menu-list [role^='menuitem'], #topbar .tb-more .btn-ext")];
     for (const b of btns) {
-      if (b.hidden || b.id === "btn-palette" || !b.id) continue;
+      if (b.hidden || !b.id) continue;
       const label = (b.querySelector(".lbl")?.textContent || b.getAttribute("aria-label") || b.textContent || "").trim();
       if (!label || seen.has(label)) continue;
       seen.add(label);
@@ -128,130 +114,23 @@ export function installPalette(app, { onRun } = {}) {
       app.highlight?.({ x: e.x, y: e.y, label: title });
     }
   }
-  // places: the search box's own results, picked through its list (main marks the place, explore opens its card)
-  function placeItems(raw) {
-    const res = app.search?.query?.(raw) || [];
-    return res.slice(0, 6).map((e, i) => ({ cat: "Location", key: `Place:${e.name}`, label: e.label || e.name, sub: e.sub || "", icon: "📍", s: 0.5 + i / 100,
-      run: () => pickPlace(raw, i) }));
-  }
-  function pickPlace(raw, i) {
-    const si = document.getElementById("search-input");
-    if (!si) return;
-    si.value = raw;
-    si.dispatchEvent(new Event("input"));
-    document.querySelector(`#search-results .sr-item[data-i="${i}"]`)?.click();
-  }
 
-  // --- render ------------------------------------------------------------------------------------------------------
-  function query(raw) {
+  /** raw → [{key, label, items}] for app/search.js. */
+  function groups(raw) {
     const q = norm(raw);
-    if (!q) {
-      const byKey = new Map(items.map((x) => [x.key, x]));
-      const recent = store.get().map((k) => byKey.get(k) || (k.startsWith("Place:") ? placeItems(k.slice(6))[0] : null)).filter(Boolean)
-        .map((x) => ({ ...x, recent: true }));
-      const keys = new Set(recent.map((x) => x.key));
-      return [...recent, ...items.filter((x) => (x.cat === "Action" || x.cat === "Tool" || x.cat === "Preset") && !keys.has(x.key))];
-    }
-    const year = /^\d{4}$/.test(raw.trim()) && app.timeline ? [{ cat: "Year", key: `Year:${raw.trim()}`, label: t("Show the year {y}", { y: raw.trim() }), icon: "📅", s: 0.2,
-      run: () => app.timeline.setYear(+raw.trim()) }] : [];
+    if (!q) return [];
+    // boundary frames: borders_history.json loads the first time something is searched (cached by ext/borders)
+    if (!frames && !loading && app.borders?.frames) { loading = true; app.borders.frames().then((f) => { frames = f; }, () => {}); }
     const hits = [];
-    for (const x of items) { const s = score(x, q); if (s >= 0) hits.push([s, x]); }
-    for (const p of placeItems(raw)) hits.push([p.s, p]);
-    for (const y of year) hits.push([y.s, y]);
+    for (const x of build()) { const s = score(x, q); if (s >= 0) hits.push([s, x]); }
+    const y = raw.trim();
+    if (/^\d{4}$/.test(y) && app.timeline) hits.push([0, { cat: "Year", label: t("Show the year {y}", { y }), icon: "📅", run: () => app.timeline.setYear(+y) }]);
     hits.sort((a, b) => a[0] - b[0] || CATS.indexOf(a[1].cat) - CATS.indexOf(b[1].cat));
-    return hits.slice(0, MAX).map((h) => h[1]);
+    const out = GROUPS.map(([key, label, cats]) => ({ key, label: t(label), items: hits.filter((h) => cats.includes(h[1].cat)).map((h) => h[1]) }))
+      .filter((g) => g.items.length);
+    // a bare year ("2015") is a request for that year: its row comes first (Enter picks it), the events of that year after
+    return out.sort((a, b) => (b.key === "year") - (a.key === "year"));
   }
-  function render() {
-    shown = query(input.value);
-    sel = Math.min(sel, Math.max(0, shown.length - 1));
-    list.innerHTML = shown.length ? shown.map((x, i) => `<li role="option" id="cp-o${i}" class="cp-o${i === sel ? " sel" : ""}" aria-selected="${i === sel}" data-i="${i}">
-        <span class="cp-ic" aria-hidden="true">${esc(x.icon || "•")}</span><span class="cp-l"><b>${esc(x.label)}</b>${x.sub ? `<small>${esc(x.sub)}</small>` : ""}</span>
-        <span class="cp-cat">${esc(t(x.recent ? "Recent" : x.cat))}</span></li>`).join("")
-      : `<li class="cp-none" role="presentation">${esc(t("Nothing matches “{q}”", { q: input.value.trim() }))}</li>`;
-    move(0);
-    status.textContent = input.value.trim() ? t("{n} results", { n: shown.length }) : "";
-  }
-  function move(d) {
-    if (!shown.length) { input.removeAttribute("aria-activedescendant"); return; }
-    sel = Math.max(0, Math.min(shown.length - 1, sel + d));
-    list.querySelectorAll(".cp-o").forEach((o, i) => { o.classList.toggle("sel", i === sel); o.setAttribute("aria-selected", String(i === sel)); });
-    input.setAttribute("aria-activedescendant", `cp-o${sel}`);
-    list.querySelector(".cp-o.sel")?.scrollIntoView({ block: "nearest" });
-  }
-  function run(i) {
-    const x = shown[i];
-    if (!x) return;
-    store.put([x.key, ...store.get().filter((k) => k !== x.key)]);
-    close(false);
-    try { x.run(); } catch (err) { console.error("palette: action failed", err); }
-    onRun?.(x);
-  }
-
-  // --- open / close ------------------------------------------------------------------------------------------------
-  function open(text = "") {
-    if (!bg.hidden) return;
-    opener = document.activeElement;
-    items = build();
-    bg.hidden = false;
-    input.value = text;
-    sel = 0;
-    render();
-    input.focus();
-    // boundary frames: borders_history.json loads the first time the palette opens (cached by ext/borders)
-    if (!frames && app.borders?.frames) app.borders.frames().then((f) => { frames = f; if (!bg.hidden) { items = build(); render(); } }, () => {});
-  }
-  function close(back = true) {
-    if (bg.hidden) return;
-    bg.hidden = true;
-    if (back && opener?.isConnected && opener !== document.body) opener.focus({ preventScroll: true });
-    else if (back) document.getElementById("map")?.focus({ preventScroll: true });
-  }
-  input.addEventListener("input", () => { sel = 0; render(); });
-  bg.addEventListener("keydown", (e) => {
-    const step = { ArrowDown: 1, ArrowUp: -1, PageDown: 8, PageUp: -8 }[e.key];
-    if (step) { e.preventDefault(); move(step); }
-    else if ((e.key === "Home" || e.key === "End") && e.ctrlKey) { e.preventDefault(); move(e.key === "Home" ? -1e9 : 1e9); }
-    else if (e.key === "Enter") { e.preventDefault(); run(sel); }
-    else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(); }
-    else if (e.key === "Tab") { e.preventDefault(); input.focus(); } // the input is the only stop in the dialog
-  });
-  list.addEventListener("pointerdown", (e) => e.preventDefault()); // keep focus in the input
-  list.addEventListener("click", (e) => { const o = e.target.closest(".cp-o"); if (o) run(+o.dataset.i); });
-  bg.addEventListener("click", (e) => { if (e.target === bg) close(); });
-
-  // Ctrl K / ⌘K anywhere (before main.js, whose Ctrl K focused the search box): the search box's text comes along.
-  addEventListener("keydown", (e) => {
-    if (!(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey || e.key.toLowerCase() !== "k") return;
-    if (document.querySelector(".welcome, .modal:not([hidden]) [aria-modal='true']") && bg.hidden) return; // another dialog is up
-    e.preventDefault();
-    if (!bg.hidden) return close();
-    const si = document.getElementById("search-input");
-    const carry = document.activeElement === si ? si.value : "";
-    if (carry) { si.value = ""; si.dispatchEvent(new Event("input")); }
-    app.search?.close?.();
-    open(carry);
-  }, true);
-
-  return { open, close, get isOpen() { return !bg.hidden; }, query: (s) => { items = build(); return query(s); } };
+  app.search?.setGroups?.(groups);
+  return { groups };
 }
-
-export const PALETTE_CSS = `
-.cp-bg { position: fixed; inset: 0; z-index: 46; background: rgba(4,8,14,.5); display: flex; justify-content: center; align-items: flex-start; padding: calc(var(--topbar-h, 40px) + 24px) 12px 12px; }
-.cp-bg[hidden] { display: none; }
-.cp { width: min(560px, 100%); max-height: min(560px, calc(100dvh - 90px)); display: flex; flex-direction: column; padding: 10px; box-sizing: border-box; }
-.cp-h { margin: 0 0 6px; font: normal 12px var(--serif); letter-spacing: .14em; text-transform: uppercase; color: var(--gold-bright); display: flex; justify-content: space-between; }
-.cp-h kbd { font: 11px var(--sans); letter-spacing: 0; color: var(--ink-dim); border: 1px solid var(--line); border-radius: 3px; padding: 0 4px; }
-.cp-q { font: inherit; font-size: 16px; color: var(--ink); background: #18232f; border: 1px solid var(--gold); border-radius: 4px; padding: 8px 10px; width: 100%; box-sizing: border-box; }
-.cp-q:focus { outline: 2px solid var(--gold-bright); outline-offset: 1px; }
-.cp-list { list-style: none; margin: 8px 0 0; padding: 0; overflow-y: auto; min-height: 0; }
-.cp-o { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 4px; cursor: pointer; color: var(--ink); }
-.cp-o.sel { background: rgba(201,164,92,.22); box-shadow: inset 3px 0 0 var(--gold-bright); }
-.cp-ic { width: 20px; text-align: center; flex: none; }
-.cp-l { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.cp-l b { font-weight: 600; font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.cp-l small { color: var(--ink-dim); font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.cp-cat { flex: none; font-size: 11px; color: var(--ink-dim); border: 1px solid rgba(201,164,92,.4); border-radius: 10px; padding: 0 7px; }
-.cp-none { color: var(--ink-dim); padding: 8px; font-style: italic; }
-.cp-foot { margin: 6px 0 0; font-size: 11px; color: var(--ink-dim); }
-.cp-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); margin: 0; }
-@media (max-width: 700px), (max-height: 500px) and (max-width: 1000px) { .cp-bg { padding-top: calc(var(--topbar-h, 40px) + 8px); } .cp-foot { display: none; } }`;

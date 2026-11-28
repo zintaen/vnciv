@@ -41,7 +41,8 @@ export function install(app) {
     return loading;
   }
 
-  const lineHtml = (l) => `<li class="npc-line">${esc(l.text)}${l.src ? ` <span class="npc-src">— ${l.src.url
+  // a source link only for an http(s) URL (as the timeline's cite links): a data string never becomes a javascript: link
+  const lineHtml = (l) => `<li class="npc-line">${esc(l.text)}${l.src ? ` <span class="npc-src">— ${/^https?:\/\//.test(l.src.url || "")
     ? `<a href="${esc(l.src.url)}" target="_blank" rel="noopener">${esc(l.src.label)}</a>` : esc(l.src.label)}</span>` : ""}${
     l.story ? ` <button type="button" class="npc-story" data-story="${esc(l.story)}">${esc(t("Open the story"))} ›</button>` : ""}</li>`;
   function say(lines, q) {
@@ -125,24 +126,33 @@ export function install(app) {
     const c = centreOf({ raw: w.raw, grid }, idx);
     return c && { idx, x: c[0], y: c[1], name: s.name };
   }).filter(Boolean));
-  const BADGE = 12; // css px radius
-  app.registerStaticLayer({
-    id: "npc-guides", z: 66, minRpx: 12, snapshot: false,
-    draw(ctx, vp, _w, o) {
-      o.screen();
+  const BADGE = 12, MIN_RPX = 12; // css px radius; drawn from this hex radius in px
+  // The badges are drawn above the day–night shade (an app.motion item at z 95: the shade is z 90, the city banners
+  // come after 100), so they stay bright at night (round 16: as a static layer they sat under the shade and dimmed).
+  // Never active: drawn with whatever frame the map draws. The static layer below only answers hit / tooltip / click.
+  app.motion?.register?.({
+    id: "npc-badges", z: 95, ambient: false, active: () => false,
+    draw(ctx, cam, _a, f) {
+      if (grid.R * cam.scale < MIN_RPX) return;
+      ctx.save();
+      ctx.setTransform(f.dpr, 0, 0, f.dpr, 0, 0);
       ctx.font = "15px system-ui, 'Apple Color Emoji', 'Segoe UI Emoji', sans-serif";
       ctx.textAlign = "center"; ctx.textBaseline = "middle";
       for (const s of spotsOf()) {
-        const [x, y] = o.toScreen(s.x, s.y);
-        if (x < -20 || y < -20 || x > ctx.canvas.width / o.dpr + 20 || y > ctx.canvas.height / o.dpr + 20) continue;
+        const [x, y] = cam.toScreen(s.x, s.y);
+        if (x < -20 || y < -20 || x > cam.w + 20 || y > cam.h + 20) continue;
         ctx.beginPath(); ctx.arc(x, y, BADGE, 0, 7);
         ctx.fillStyle = "#ecd08e"; ctx.fill();
         ctx.lineWidth = 2; ctx.strokeStyle = "#101923"; ctx.stroke();
         ctx.fillStyle = "#101923";
         ctx.fillText("💬", x, y + 1);
       }
-      o.world();
+      ctx.restore();
     },
+  });
+  app.registerStaticLayer({
+    id: "npc-guides", z: 66, minRpx: MIN_RPX, snapshot: false,
+    draw() {}, // (the badges: the motion item above)
     hit(x, y, Rpx) {
       const r = (BADGE * grid.R) / Rpx; // css px → map units
       return spotsOf().find((s) => Math.hypot(s.x - x, s.y - y) <= r) || null;
@@ -179,5 +189,6 @@ const CSS = `
 .npc-qs { display: flex; flex-wrap: wrap; gap: 5px; padding: 8px 12px 10px; border-top: 1px solid var(--line); }
 .npc-ask { background: rgba(201,164,92,.10); border: 1px solid var(--line); border-radius: 14px; color: var(--gold-bright); cursor: pointer; min-height: 30px; padding: 0 11px; font: inherit; font-size: 12.5px; }
 .npc-ask:hover, .npc-ask:focus-visible, .npc-story:focus-visible { background: rgba(201,164,92,.25); }
+@media (min-width: 901px) { .npc-dlg { width: min(380px, calc(100vw - 660px)); } } /* between the minimap (left) and the province panel (right) */
 @media (max-width: 900px) { .npc-dlg { right: 12px; } }
 @media (max-width: 700px), (max-height: 500px) and (max-width: 1000px) { .npc-dlg { left: 6px; right: 6px; width: auto; top: auto; bottom: 8px; max-height: 62vh; } }`;

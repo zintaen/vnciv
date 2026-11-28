@@ -92,9 +92,7 @@ export async function renderVideo(app, plan, fmtId, { onProgress, signal } = {})
   // --- the virtual clock -------------------------------------------------------------------------------------------
   const realNow = performance.now.bind(performance), realRaf = window.requestAnimationFrame;
   const held = [];
-  let vt = realNow();
-  performance.now = () => vt;
-  window.requestAnimationFrame = (cb) => { held.push(cb); return held.length; };
+  let vt = realNow(); // installed as performance.now / requestAnimationFrame inside the try below, so always put back
   const M = app.motion, cam = app.cam;
   const advance = (ms) => {
     while (ms > 0) {
@@ -117,9 +115,10 @@ export async function renderVideo(app, plan, fmtId, { onProgress, signal } = {})
     const a = app.visibleArea(), st = app.state, w = app.w;
     let [cx, cy] = cam.toWorld((a.x0 + a.x1) / 2, (a.y0 + a.y1) / 2);
     const vw = (a.x1 - a.x0) / cam.scale, vh = (a.y1 - a.y0) / cam.scale, WW = w.raw.width, WH = w.raw.height;
-    // contain (or cover) the view, but never reach past the world's edges: a tall frame of a wide view would
-    // otherwise be mostly empty off-world sea above and below the map
-    const s = Math.max(fit === "cover" ? Math.max(cssW / vw, cssH / vh) : Math.min(cssW / vw, cssH / vh), cssW / WW, cssH / WH);
+    // contain (or cover) the view, never zoomed out past the whole world. (Round 16: the floor was the world filling the
+    // frame in BOTH directions, so a 9:16 frame of a national view or a wide storm track was cut to under half the
+    // world's width, losing Hoàng Sa, Trường Sa and the track's ends; off-world sea above and below is the lesser evil.)
+    const s = Math.max(fit === "cover" ? Math.max(cssW / vw, cssH / vh) : Math.min(cssW / vw, cssH / vh), Math.min(cssW / WW, cssH / WH));
     const inside = (c, f, L) => (f >= L ? L / 2 : Math.min(L - f / 2, Math.max(f / 2, c)));
     cx = inside(cx, cssW / s, WW);
     cy = inside(cy, cssH / s, WH);
@@ -291,6 +290,8 @@ export async function renderVideo(app, plan, fmtId, { onProgress, signal } = {})
 
   const last = mk(W, H);
   try {
+    performance.now = () => vt;
+    window.requestAnimationFrame = (cb) => { held.push(cb); return held.length; };
     for (let i = 0; i < plan.segments.length; i++) {
       const seg = plan.segments[i], nf = segFrames[i];
       await seg.start?.();

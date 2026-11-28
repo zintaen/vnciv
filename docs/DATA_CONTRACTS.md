@@ -120,7 +120,8 @@
 >     pre-2025 year is drawn on the 63-province frame, which holds from 2008), fx, fx_used, provisional_seasons (IBTrACS provisional seasons, from disasters.json), merger: {date, before, after}, series: {id: {unit, source,
 >     lens, levels: {"63"|"34": {code: {year: value}}}, lens_values, status: {year: final | prel | est}, status_levels?,
 >     note (a definition break inside the series, or null: e.g. poverty 2016-2020 vs 2022-2025 multidimensional standard
->     (income poverty 2010-2015 is its own series `poverty_rate_income`, lens null), labour ICLS19 from 2021, HDI PPPs, population revised to the 2019 census)}},
+>     (income poverty 2010-2015 is its own series `poverty_rate_income`, lens null), labour ICLS19 from 2021, HDI PPPs, population revised to the 2019 census, urban population 2025 after the ward rearrangement),
+>     tables (each distinct source table/URL of the series; `source` is only the first row's), table_of: {"63"|"34": {year: [index into tables]}}}},
 >     storms: [{name, season, date, max_kt, cells}], events: [{date, id, title, text, wonder?, source}], note}`.
 >   * **air_routes.json** (lazy, built by `trade.py`): `{version, sources, rules: {tables, service, domestic,
 >     international}, articles: {"en:SGN": {title, revid, timestamp, retrieved, url}}, airlines: {id (Wikidata item, or
@@ -1035,11 +1036,14 @@ at the sheet's top and follows its height. `app.ui.sheet(el)`: phones only (desk
 `app.ui.sheetOpen()` says whether one shows. The season calendar uses it. The bottom row on phones also holds
 Search (focuses the search box) and More (opens the "Thêm" menu above it).
 
-**Loading, offline, updates.** index.html preloads the first frame's data (world.bin, cities, nation, states,
-resources, lenses_index) and modulepreloads main.js's whole static import tree (`tools/preload.py` rewrites the block
+**Loading, offline, updates.** index.html starts the first frame's downloads (world.bin, cities, nation, states,
+resources, lenses_index) from `js/app/boot.js` (an async module, also imported first by main.js; main.js takes each
+response once: not `<link rel=preload as=fetch>`, which WebKit never matches to fetch(), so Safari fetched them twice) and modulepreloads main.js's whole static import tree (`tools/preload.py` rewrites the block
 between its markers; CI runs it before the upload). The first frame renders only the screen; for 6 s after it, a
 change to the cached map (an extension's layers, data arriving) waits up to 250 ms so the next ones share one
-render (a pan off the cache or a zoom renders at once). `manifest.webmanifest` (icons in `img/app/`, from the flag
+render (a pan off the cache or a zoom renders at once; during a camera flight in that window or in the first-visit
+intro it waits for the landing while the scaled cache covers the view at most 2× zoomed in, not during a lens fade).
+Extensions that wait for big data in `install` (timeline, story) come after the map's own art in `ext/index.js`. `manifest.webmanifest` (icons in `img/app/`, from the flag
 emblem) and `sw.js`, registered by `app/pwa.js` after the extensions (https or localhost; never in an embed; a local
 checkout, version "dev", only with `?sw=1`): one cache per build `vnciv-<BUILD>` (CI stamps `BUILD` in sw.js with
 the commit, like version.js), the app shell precached, other same-origin files cache-first, `data/` (and
@@ -1047,7 +1051,12 @@ the commit, like version.js), the app shell precached, other same-origin files c
 none), other origins (Supabase, Wikimedia, Open-Meteo, NOAA) never touched. A new build installs and waits; the page
 shows "Bản mới — tải lại" and its button activates the new build and reloads.
 
-**Search.** `app.search.addEntries([{name, label?, sub, kind, icon?, emoji?, pop?, pick(), at?, line?, box?}]) →
+**Search** (one box, round 16): the top-bar box (`#search-input`; `/` and Ctrl K / ⌘K focus it) lists places first
+("Địa danh / Place names": the entries below), then the groups `app.search.setGroups(fn)` supplies (ext/guide
+`palette.js`: Chủ đề / Themes, Lớp bản đồ / Map layers, Câu chuyện / Stories & compare, Lịch sử / History, Công cụ &
+thao tác / Tools & actions, Năm / Year; a bare 4-digit year puts its Year row first). `fn(raw) → [{key, label, items:
+[{label, sub?, icon?, run()}]}]`. Each group shows 5 rows and a "Thêm N kết quả / N more" row that opens up to 40.
+One combobox + listbox (option groups); ↑ ↓ Enter, Esc clears then closes. `app.search.addEntries([{name, label?, sub, kind, icon?, emoji?, pop?, pick(), at?, line?, box?}]) →
 remove()`. After `pick()` runs, main marks the place on the map (pin, pulsing ring, floating `label`) until the next
 pick, Esc or a click on the map. Give the geometry so the mark lands exactly: `at: {x, y}` (or `[x, y]`, map km) for a
 point, `line: [[x, y], …]` for a river or road (the course glows, the name sits on its middle vertex), `box: [x0, y0,
@@ -1056,8 +1065,8 @@ visible area at the flight's end), and nowhere when `pick()` does not move the c
 `app.highlight` itself is left alone.
 `app.highlight(spec | null)`: show the same mark from code. `spec` = `{x, y}` | `{line: [[x, y], …]}` | `{state:
 index | abbr}` (the province outline glows) | `{city: city | id}`, plus `label`. `null` clears it. It is an
-`app.motion` item (z 150, above banners): the ring pulses at 30 fps and holds a still ring after a
-minute without input, with Effects off or with reduced motion.
+`app.motion` item (z 150, above banners): the ring pulses at 30 fps and holds a still ring in a
+window that is not focused, with Effects off or with reduced motion.
 
 **URL.** Core keys: `lens`, `city` (CBSA id), `state`, `at`, plus extension keys (`advisor`, `layers`, ...).
 * `#state=` accepts a FIPS code (`48`, `6`), a postal code (`TX`, `tx`) or a state name; a link keeps the form it
@@ -1153,7 +1162,7 @@ slide / fade in with CSS (off under `.no-motion` and reduced motion); flights ke
 instantly under reduced motion.
 
 - `app.motion.pause(bool)`: stop the loop's frame requests while another view covers the 2D map (the 3D view uses it); `pause(false)` resumes.
-- `app.motion.idle`: one shared no-input clock (pointer, key, wheel, touch); ambient items stop after 60 s without input and the first input asks for a frame.
+- `app.motion.idle`: true while the window is not focused (another app or tab in front); ambient items hold still then, and focus or any input asks for a frame. There is no pause after a period without input (Anh, 2026-11-29); a hidden tab stops everything through `enabled`.
 - `app.motion.frameCap(gapMs)` → `{due(), drew()}`: the shared frame cap (30 fps everywhere; Anh: no battery saving) the ambient items use; `due()` is true when a frame may be drawn, else it arms a timer that re-checks when it fires.
 
 ## Phase D extensions (geo, living, story, atmos)
@@ -1206,8 +1215,14 @@ Each lives in `web/js/ext/<name>/`, adds its toggles with `app.ui.addMapToggle` 
   `{schema: 1, source: "NOAA GFS (public domain)", model, url, note, run, fhour, valid, generated (ISO UTC),
   grid: {lat0: 7.5, lon0: 101.5, step: 0.5, nlat: 34, nlon: 34}, t (°C 2 m), rain (mm/h), cloud (%), u, v (m/s 10 m),
   rh (%)}`, arrays row-major from the south-west point, rows going north (`gfs.validate`, `atmos/geo.js parseGfs`).
-  A copy per valid hour goes to `runs/<YYYYMMDD>T<HH>Z.json`. Labels say "Dự báo/phân tích GFS (NOAA)" with the run,
-  valid and update times, never "live"/"observed"; a file older than 12 h is badged "CŨ / OLD". No file or offline:
+  No per-run copies (the function accepts only now/aq/quakes/storms.json). Labels say "Dự báo/phân tích GFS (NOAA)" with the run,
+  valid and update times, never "live"/"observed"; a file older than 12 h is badged "CŨ / OLD". Drawn subtly (round 16):
+  a soft haze only where cloud cover ≥ 60 % (one saturating mask at alpha 0.22, 0.10 at night), rain streaks only at
+  ≥ 0.5 mm/h (`rainLevel`), wind arrows and temperatures only from hex radius 5 px, thinned to one per ≥ 90 px, over
+  Vietnam's land and the sea within ~1° of it; hover (tap at sea on phones) shows a point's values; over land at
+  national zoom the hex's own tooltip wins. Not drawn during a storm / merger replay (another day). The badge carries
+  the key (clouds ≥ 60 %, rain ≥ 0.5 mm/h). The clock, this badge and the `now` badge sit in one column, `#conditions`
+  (css/style.css), so they never overlap; phones: a row of pills. No file or offline:
   the switch reads "(không khả dụng / unavailable)", nothing drawn, no error. Synthesized ambient sound (WebAudio, off
   by default, never in the hash).
 - **now** ("Việt Nam lúc này / Vietnam right now", `ext/now/`, group `now`, all OFF by default, fetched on first
@@ -1219,7 +1234,7 @@ Each lives in `web/js/ext/<name>/`, adds its toggles with `app.ui.addMapToggle` 
   motion item that never requests frames (z 96: above the night shade, under the banners); hover via a static layer
   (z 99) that draws nothing. A badge lists each layer's count, update time and source.
 - **hexlife** (Living tiles / Ô sống động, `ext/hexlife/`, switch in `display`, not in the hash): mouse hover lifts the
-  hex and stirs its trees, paddy or water (that hex and its 6 neighbours only, ~1.4 s). A click or tap on a province
+  hex and stirs its trees, paddy or water (that hex only, its neighbours stay still; ~1.4 s). A click or tap on a province
   not open yet only selects it; inside the open province (the "mapclick" handler then consumes the click, so a tap
   shows no tooltip too), on water or beyond the borders it adds a ripple ring and a card (terrain, elevation, land
   cover, rice stage, province, commune; "Open <province>" when that province is not the open one); no card for city
@@ -1253,10 +1268,10 @@ Each lives in `web/js/ext/<name>/`, adds its toggles with `app.ui.addMapToggle` 
 
 - **Welcome → guide.** app/welcome.js emits `app.emit("welcome:done", {tour})` when the first-visit card closes
   (`tour: true` when "Watch the journey" was picked, after the tour has started); ext/guide follows it with its
-  "3 điều nên thử / 3 things to try" checklist. `app.guide = {palette, tip(id), checklist(), hideTip}`: the command
-  palette, a feature's first-use tip, the checklist again. **Ctrl K (⌘K) opens the command palette** (themes, layers,
-  chapters, history, tools, places: "tìm mọi thứ / find anything"); `/` still focuses the search box. localStorage
-  `vnciv-guide` = `{seen: [tip ids], try: {done: [], closed}}`, `vnciv-palette-recent` = the palette's recent picks.
+  "3 điều nên thử / 3 things to try" checklist. `app.guide = {tip(id), checklist(), hideTip}`: a feature's first-use
+  tip, the checklist again. `palette.js` is the index behind the search box's non-place groups (see **Search**; the
+  separate Ctrl K dialog and "Tìm mọi thứ" menu item were merged into the one box in round 16). localStorage
+  `vnciv-guide` = `{seen: [tip ids], try: {done: [], closed}}`.
 - **analysis** (ext/analysis): `app.analysis = {open(view, opts), download(lensId, opts), view, themes()}`; `view` is the
   open view (`"chart"`, `"rank"`, `"scatter"`) or null. Hash keys: `an=chart&p=<abbr | 63-iso>` (a province's series),
   `an=rank` (uses `lens` / `year`, plus `s=<series>` when no lens), `an=scatter&x=<id>&y=<id>`, and `lv=63|34` (the 63

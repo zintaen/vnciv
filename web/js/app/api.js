@@ -114,6 +114,7 @@ export function createHashState(opts) {
   function write(force = false) {
     timer = 0;
     if (applying) return;
+    if (opts.paused?.()) return schedule(); // (a video render steps through states: none of them is a history entry)
     if (!force && opts.busy?.()) return schedule(); // wait for the camera to settle
     const core = opts.read();
     const ex = readExtras();

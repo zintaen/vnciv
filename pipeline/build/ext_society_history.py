@@ -166,7 +166,7 @@ def validate(events, W=None, wonders=None):
             placed_vi = f"Tại {e.get('place_vi') or place or page_of(at)['title']}: tọa độ của bài Wikipedia ‘{page_of(at)['title']}’."
             place = place or page_of(at)["title"]
         else:
-            placed, placed_vi = "No single place.", "Không đặt ở một địa điểm."
+            placed, placed_vi = e.get("placed", "No single place."), e.get("placed_vi", "Không đặt ở một địa điểm.")
         if lon is not None:
             x, yy = (round(v, 1) for v in W.proj(lon, lat))
         ev = {"id": eid, "date": e["date"], "year": y, "category": cat, "title": e["title_en"], "text": e["text_en"],

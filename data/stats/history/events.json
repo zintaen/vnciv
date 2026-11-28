@@ -9,10 +9,10 @@
   "category": "capital",
   "raw_file": "van_lang.json",
   "evidence": "Starting from the third Hùng dynasty since 2524 BC, the kingdom was renamed Văn Lang, and the capital was set up at Phong Châu",
-  "lon": 105.44194444,
-  "lat": 21.28166667,
-  "at": "van_lang.json",
-  "place": "Phong Châu"
+  "also": [{"raw_file": "van_lang.json", "evidence": "the nation's capital was Phong Châu (in present-day Phú Thọ Province in northern Vietnam)"}],
+  "place": "Phong Châu",
+  "placed": "Legendary: no single place (the chronicles put Phong Châu in present-day Phú Thọ).",
+  "placed_vi": "Truyền thuyết: không đặt ở một địa điểm (sử cũ ghi Phong Châu ở vùng Phú Thọ ngày nay)."
  },
  {
   "id": "au_lac_co_loa",

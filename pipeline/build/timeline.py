@@ -55,6 +55,12 @@ BREAKS["population"] = ("Average population adjusted to the Population and Housi
                         "(Statistical Yearbook 2019 footnote); 2010-2018 are NSO's revised figures in PX-Web V02.03-07, "
                         "which differ from the estimates the 2010-2018 yearbooks printed (e.g. Hà Nội 2018: 7,914.5 "
                         "thousand against 7,520.7).")
+BREAKS["urban_population"] = (
+    "Urban population is the population of the units the State designates as urban, wards and townships "
+    "(Statistical Yearbook 2025, p.69). Communes and wards were rearranged from 1 July 2025 and the yearbook warns "
+    "that 2025 is not directly comparable with 2020-2024 (p.12): the 2025 figures follow the new list of wards, so "
+    "many former provinces step down or up that year (former An Giang 706.5 → 477.4 thousand, Hải Phòng 970.3 → "
+    "1,422.6). A change of classification, not of where people live.")
 
 
 def fx_by_year():
@@ -114,7 +120,7 @@ def read_series(fx):
         lens, conv = lens_of.get(stem, (None, None))
         s = out.setdefault(stem, {"unit": rows[0].get("unit", ""), "source": rows[0].get("source_url", ""),
                                     "lens": lens, "levels": {}, "lens_values": {} if lens else None, "status": {},
-                                    "status_levels": {}, "note": BREAKS.get(stem)})
+                                    "status_levels": {}, "note": BREAKS.get(stem), "tables": [], "table_of": {}})
         for r in rows:
             lvl = r["level"]
             name = NAME_FIX.get(r["province_std"], r["province_std"])
@@ -124,6 +130,13 @@ def read_series(fx):
                 continue
             v = float(r["value"])
             s["levels"].setdefault(lvl, {}).setdefault(key, {})[year] = v
+            # the table each year comes from (`source` is only the first row's): tables[i], indexed by level and year
+            if r.get("source_url"):
+                if r["source_url"] not in s["tables"]:
+                    s["tables"].append(r["source_url"])
+                ix = s["table_of"].setdefault(lvl, {}).setdefault(year, [])
+                if s["tables"].index(r["source_url"]) not in ix:
+                    ix.append(s["tables"].index(r["source_url"]))
             if conv and (stem not in MONEY or fx(int(year)) is not None):
                 s["lens_values"].setdefault(lvl, {}).setdefault(key, {})[year] = round(conv(v, int(year)), 6)
             if r.get("status"):

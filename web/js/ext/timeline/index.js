@@ -490,7 +490,8 @@ export async function install(app) {
     const t0 = performance.now();
     if (changed || crossed) app.refreshLens(); // also invalidates the static cache (borders, labels)
     app.perf.timelineStep = performance.now() - t0;
-    if (crossed && !fromHash && lensId() !== STORM_LENS) card = { kind: "event", event: allEvents().find((e) => e.id === "merger_2025") || null };
+    // (not in a story: its step says what the year shows, and the card would sit over the story sheet on phones)
+    if (crossed && !fromHash && lensId() !== STORM_LENS && app.mode !== "story") card = { kind: "event", event: allEvents().find((e) => e.id === "merger_2025") || null };
     if (crossed && !fromHash && !want63) replay.merger(); // 63 → 34: the merger plays (not under reduced motion / Effects off)
     if (card?.kind === "event" && !card.event) card = null;
     updateTopbar();
@@ -589,7 +590,8 @@ export async function install(app) {
 function injectStyle() {
   const css = `
 #turn.tl { display: flex !important; align-items: center; gap: 4px; font-family: var(--serif); }
-#turn.tl .tl-yr { display: flex; flex-direction: column; align-items: center; min-width: 58px; line-height: 1; padding: 0 2px; }
+/* flex: none: the label keeps its own width ("Hiện tại", "Now"); a bare min-width let a narrow bar squeeze it under the › button */
+#turn.tl .tl-yr { display: flex; flex: none; flex-direction: column; align-items: center; min-width: 58px; line-height: 1; padding: 0 2px; }
 #turn.tl .tl-cap { font: 600 9.5px var(--sans); letter-spacing: .16em; text-transform: uppercase; color: var(--ink-dim); margin-bottom: 2px; }
 #turn.tl .tl-label { text-align: center; color: var(--gold-bright); font-size: 21px; font-variant-numeric: tabular-nums; white-space: nowrap; text-shadow: 0 1px 2px rgba(0,0,0,.6); }
 #turn.tl .tl-btn { background: none; border: 1px solid var(--line); border-radius: 4px; color: var(--gold-bright); cursor: pointer;
@@ -611,7 +613,9 @@ function injectStyle() {
 #yields .yield.tl-latest { opacity: .62; }
 .tl-fade { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; opacity: 1; transition: opacity .7s ease; }
 .tl-fade.out { opacity: 0; }
-.tl-card { position: fixed; top: calc(var(--topbar-h) + 10px); left: calc(12px + var(--dock-left, 0px)); width: 300px; max-height: min(60vh, 460px); overflow: auto;
+/* --minimap-h (main.js): the card ends above the minimap in the same corner */
+.tl-card { position: fixed; top: calc(var(--topbar-h) + 10px); left: calc(12px + var(--dock-left, 0px)); width: 300px;
+  max-height: min(60vh, 460px, calc(100vh - var(--topbar-h) - 34px - var(--minimap-h, 0px))); overflow: auto;
   z-index: 20; padding: 8px 10px 10px; font-size: 13px; color: var(--ink); }
 .tl-card-head { display: flex; justify-content: space-between; align-items: center; font-family: var(--serif); color: var(--gold-bright);
   font-size: 14px; margin-bottom: 6px; }
@@ -627,10 +631,12 @@ function injectStyle() {
 .tl-hist li { padding: 4px 0; border-bottom: 1px solid rgba(201,164,92,.18); }
 .tl-hist .tl-hist-item { color: var(--ink); }
 .tl-hist-body { padding: 4px 0 2px 8px; }
-.tl-hist-ctl { position: sticky; top: -1px; z-index: 1; background: inherit; padding-bottom: 6px; }
+/* the search box and the chips stay on top of the scrolling list: opaque (its parent .tl-card-body has no background of
+   its own, so "inherit" was transparent and the rows showed through), the chips one row that scrolls sideways */
+.tl-hist-ctl { position: sticky; top: -1px; z-index: 1; background: var(--panel-2); padding-bottom: 6px; box-shadow: 0 4px 6px -4px rgba(0,0,0,.6); }
 .tl-hist-q { width: 100%; box-sizing: border-box; font: inherit; font-size: 13px; color: var(--ink); background: #18232f; border: 1px solid rgba(201,164,92,.45); border-radius: 4px; padding: 4px 6px; }
-.tl-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
-.tl-chip { font: inherit; font-size: 11.5px; color: var(--ink); background: rgba(0,0,0,.25); border: 1px solid rgba(201,164,92,.4); border-radius: 999px; padding: 2px 8px; cursor: pointer; }
+.tl-chips { display: flex; flex-wrap: nowrap; gap: 4px; margin-top: 6px; overflow-x: auto; scrollbar-width: thin; padding-bottom: 2px; }
+.tl-chip { flex: none; white-space: nowrap; font: inherit; font-size: 11.5px; color: var(--ink); background: rgba(0,0,0,.25); border: 1px solid rgba(201,164,92,.4); border-radius: 999px; padding: 2px 8px; cursor: pointer; }
 .tl-chip span { color: var(--ink-dim); }
 .tl-chip[aria-pressed="true"] { background: rgba(201,164,92,.28); border-color: var(--gold-bright); }
 .tl-era { margin: 8px 0 2px; font: 600 12.5px var(--serif); color: var(--gold-bright); }
@@ -645,6 +651,9 @@ function injectStyle() {
   #turn.tl .tl-track { flex: 1; width: auto; min-width: 60px; }
   #turn.tl .tl-label { font-size: 18px; }
   .tl-card { top: calc(var(--topbar-h) + 8px); left: 8px; right: 8px; width: auto; max-height: 40vh; }
+  /* below the year bar, which moves up there, and above the sheet (main.js --sheet-top) */
+  body:is(.panel-open, .dock-open) .tl-card { top: calc(var(--topbar-h) + 56px); max-height: min(40vh, calc(var(--sheet-top, 100vh) - var(--topbar-h) - 64px)); }
+  body:has(.tl-card:not([hidden])) .attrib-mini { display: none; } /* (the card covers the map; the credit would sit on it) */
 }`;
   const el = document.createElement("style");
   el.id = "tl-style";

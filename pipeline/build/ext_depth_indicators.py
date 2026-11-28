@@ -45,8 +45,9 @@ RULES = {
                "(Customs form 019.T/BCB-TC, preliminary). Goods made in one province and declared by a firm "
                "registered in another count in the second.",
     "budget": "Total State budget revenue collected in the province (thu NSNN trên địa bàn), the Ministry of Finance's "
-              "estimate for the year (dự toán), million VND: domestic revenue plus revenue from imports and exports "
-              "collected there, before sharing with the central budget.",
+              "estimate for the year (dự toán): domestic revenue plus revenue from imports and exports collected there, "
+              "before sharing with the central budget. The table is in million VND; the map shows trillion VND. "
+              "Footnote (1) of the table: before VAT refunds (173 trillion VND nationally) and without aid (8.5 trillion).",
 }
 
 

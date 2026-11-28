@@ -316,8 +316,8 @@ export function install(app) {
       ctx.globalAlpha = 1;
     },
   });
-  // Battery (the policy of ext/motion and ext/traffic): the ripple runs at 30 fps and stops after a
-  // minute without input; between capped frames active() is false and a timer asks for the next frame. A step the
+  // Battery (the policy of ext/motion and ext/traffic): the ripple runs at 30 fps and stops while the
+  // window is unfocused; between capped frames active() is false and a timer asks for the next frame. A step the
   // user started (anim) runs at full rate.
   const cap = M.frameCap ? M.frameCap(1000 / 30) : { due: () => false, drew() {} };
   const rippleDue = () => !M.idle && flooded.length > 0 && anyInView() && cap.due();

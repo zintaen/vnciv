@@ -179,6 +179,16 @@ class Parser(unittest.TestCase):
         self.assertEqual(al, "Hãng hàng không Quốc gia Việt Nam")
         self.assertEqual([x[2] for x in d], [[], ["charter"]])
 
+    def test_vi_footnotes_and_bare_dates(self):
+        text = ("== Hãng hàng không và điểm đến ==\n{| class=\"wikitable\"\n|-\n| [[Vietnam Airlines]] || "
+                "[[Sân bay quốc tế Tân Sơn Nhất|TP.HCM]] (**), [[Sân bay quốc tế Kansai|Osaka]] (20/12/2026), "
+                "[[Sân bay Gatwick|London]] (10/12/2011), Tạm dừng hoạt động: [[Sân bay Melbourne|Melbourne]], Quốc tế: "
+                "[[Sân bay Changi|Singapore]]\n|}(**) Kể từ ngày 01 tháng 04 năm 2026, hãng đã tạm ngưng "
+                "khai thác.\n== Tham khảo ==\n")
+        (al, d), = airtables.vi_rows(text)
+        today = dt.date(2026, 11, 28)
+        self.assertEqual([airtables.status(x[3], today) for x in d], ["ended", "future", "listed", "ended", "listed"])
+
 
 if __name__ == "__main__":
     unittest.main()

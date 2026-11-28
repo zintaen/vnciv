@@ -30,4 +30,16 @@ M.countTo(el, 20); // a count-up 10 → 20, running
 M.setEnabled(false);
 assert.equal(el.textContent, "99", `the final number wins, got ${el.textContent}`);
 assert.equal(done, 1, "effects off ends the running tween");
+
+// frameCap keeps 30 fps even when each capped frame lands up to 9 ms early (a 120 Hz screen): 25 ms frames were 40 fps.
+{
+  let clock = 0;
+  const pn = performance.now;
+  performance.now = () => clock;
+  const cap = M.frameCap(1000 / 30, () => {});
+  let n = 0;
+  for (clock = 0; clock < 3000; clock += 25 / 3) if (cap.due()) { cap.drew(); n++; } // a frame every 120 Hz vsync
+  performance.now = pn;
+  assert.ok(n >= 88 && n <= 92, `30 fps over 3 s on a 120 Hz screen, got ${n} frames`);
+}
 console.log("motion ok");

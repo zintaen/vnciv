@@ -190,10 +190,11 @@ export async function install(app) {
     range.setAttribute("aria-valuetext", `${yearOf(f)}: ${tx(f, "title")}`);
     q(".bd-prev").disabled = cur === 0;
     q(".bd-next").disabled = cur === D.frames.length - 1;
-    const date = new Date(f.date + "T00:00:00Z").toLocaleDateString(VI ? "vi-VN" : "en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+    const fmtD = (d) => new Date(d + "T00:00:00Z").toLocaleDateString(VI ? "vi-VN" : "en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+    const date = fmtD(f.date);
     q(".bd-cap").innerHTML = `<span class="bd-year">${esc(String(yearOf(f)))}</span><span class="bd-count">${esc(t("{n} province-level units", { n: int(f.count) }))}</span>
       <div class="bd-muted">${esc(parts.join(", "))}${f.count_note === "derived" ? ` · ${esc(t("count derived from the resolution"))}` : ""}</div>
-      <div class="bd-title">${esc(tx(f, "title"))}</div><div class="bd-muted">${esc(date)}${f.adopted ? ` (${esc(t("in force; adopted {d}", { d: f.adopted }))})` : ""}</div>`;
+      <div class="bd-title">${esc(tx(f, "title"))}</div><div class="bd-muted">${esc(date)}${f.adopted ? ` (${esc(t("in force; adopted {d}", { d: fmtD(f.adopted) }))})` : ""}</div>`;
     q(".bd-legal").innerHTML = `<div class="bd-muted">${esc(t("Legal basis"))}</div>` + f.legal.map((l) =>
       `<div>${esc(tx(l))} · <a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(t("source"))}</a></div>`).join("");
     q(".bd-cards").innerHTML = f.changes.map((c) => `<li class="${c.status ? "bd-status" : ""}">${c.status ? `<span class="bd-muted">${esc(t("Status only, same boundaries"))}</span><br>` : ""}${esc(tx(c))}

@@ -148,7 +148,13 @@ export function createMotion({ requestDraw }) {
           arm(wait);
           return false;
         },
-        drew() { last = performance.now(); },
+        // A capped frame that came up to 9 ms early (due() allows it, and a 120 Hz screen or a slow main thread
+        // lands it there) counts from its slot, not from now: else the frames ran every ~25 ms, 40 fps.
+        drew() {
+          const d = performance.now() - last;
+          if (d < 0) return; // this frame already counted (two items share a cap)
+          last = d >= gap - 9 && d < gap ? last + gap : last + d;
+        },
       };
     },
   };

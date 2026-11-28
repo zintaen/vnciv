@@ -263,7 +263,7 @@ FRAMES = [
          changes=[dict(vi="23 tỉnh, thành mới hợp nhất từ 52 tỉnh, thành cũ; 11 tỉnh, thành giữ nguyên (ranh giới theo OCHA COD-AB 2025, như bản đồ hiện tại).",
                        en="23 new provinces and cities merge 52 former ones; 11 stay as they were (boundaries from OCHA COD-AB 2025, as on the current map).",
                        cite=(WP_CAP, "Tính đến ngày 12 tháng 6 năm 2025, Việt Nam có 34 đơn vị hành chính cấp tỉnh, gồm 28 tỉnh và 6 thành phố trực thuộc trung ương"))]),
-    dict(id="2026", date="2026-09-20", count=34, kinds={PROV: 25, CITY: 9}, map34=True,
+    dict(id="2026", date="2026-09-20", adopted="2026-08-24", count=34, kinds={PROV: 25, CITY: 9}, map34=True,
          title_vi="Ba tỉnh lên thành phố trực thuộc Trung ương", title_en="Three provinces become central cities",
          legal=[(WP_CAP, "Các nghị quyết của Quốc hội khóa XVI năm 2026 thành lập thành phố Đồng Nai, Quảng Ninh, Bắc Ninh (theo Wikipedia)",
                  "National Assembly resolutions of 2026 creating the cities of Đồng Nai, Quảng Ninh and Bắc Ninh (per Wikipedia)")],
@@ -299,7 +299,7 @@ APPROX = [
 
 RULES = {
     "frames": "One frame per change of the province map from 1976 to 2026, dated by the resolution (adoption; the 2008 "
-              "merger by its date in force). A year shows the last frame dated in or before it.",
+              "merger and the 2026 frame by their dates in force, with the adoption date beside them). A year shows the last frame dated in or before it.",
     "cells": "Each frame's `cells` is a run-length list [province, run, province, run, …] over the map's land hexes in hex "
              "order (world.json owner ≥ 0), so its runs add up to `n_land`. Province is an index into the frame's `provinces`.",
     "districts": "Before 2025 a province is a set of 2020 districts (OCHA COD-AB 2020, admin 2); a land hex takes the "
@@ -315,7 +315,7 @@ RULES = {
 }
 RULES_VI = {
     "frames": "Mỗi mốc là một lần bản đồ tỉnh thay đổi từ 1976 đến 2026, ghi theo ngày thông qua nghị quyết (riêng việc hợp "
-              "nhất năm 2008 theo ngày có hiệu lực). Một năm hiển thị mốc gần nhất trong hoặc trước năm đó.",
+              "nhất năm 2008 và mốc 2026 theo ngày có hiệu lực, kèm ngày thông qua). Một năm hiển thị mốc gần nhất trong hoặc trước năm đó.",
     "districts": "Trước 2025, mỗi tỉnh là một tập hợp huyện của năm 2020 (OCHA COD-AB 2020, cấp 2); mỗi ô đất thuộc tỉnh "
                  "chứa huyện của nó: huyện có nhiều trong 7 điểm mẫu của ô nhất, trong số các huyện của tỉnh cũ của ô.",
     "2025": "Mốc 2025 và 2026 là đúng 34 tỉnh, thành của bản đồ hiện tại (OCHA COD-AB 2025).",

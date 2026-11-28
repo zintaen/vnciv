@@ -1152,10 +1152,11 @@ Each lives in `web/js/ext/<name>/`, adds its toggles with `app.ui.addMapToggle` 
   (CSP `connect-src` allows `https://api.open-meteo.com`), cached 30 min in sessionStorage; synthesized ambient sound
   (WebAudio, off by default, never in the hash).
 - **hexlife** (Living tiles / Ô sống động, `ext/hexlife/`, switch in `display`, not in the hash): mouse hover lifts the
-  hex and stirs its trees, paddy or water (that hex and its 6 neighbours only, ~1.4 s); a click or tap adds a ripple
-  ring and a card (terrain, elevation, land cover, rice stage, province, commune, "Open <province>") beside the usual
-  selection (its "mapclick" handler never consumes the click; no card for city tiles, layer sites or modes); `I` opens
-  the card for the hex in the middle of the map. Close zoom (hex radius ≥ 44 px): a few buffaloes, farmers, boats and
+  hex and stirs its trees, paddy or water (that hex and its 6 neighbours only, ~1.4 s). A click or tap on a province
+  not open yet only selects it; inside the open province (the "mapclick" handler then consumes the click, so a tap
+  shows no tooltip too), on water or beyond the borders it adds a ripple ring and a card (terrain, elevation, land
+  cover, rice stage, province, commune; "Open <province>" when that province is not the open one); no card for city
+  tiles, layer sites or modes. `I` opens the card for the hex in the middle of the map. Close zoom (hex radius ≥ 44 px): a few buffaloes, farmers, boats and
   ducks (`life.js`, illustrative, hashed per hex). All `app.motion` with a frame cap; still with Effects off. Uses
   `render/art/terrain.js` `fieldArt`, `isFieldCell`, `pondSpot` (the Vietnamese field art and where the delta ponds
   sit). Debug handle `app.hexlife`. Each time the card is filled it emits `"hexcard"` `{cell, el}` (`el` = the card's inner box) so other

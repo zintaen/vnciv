@@ -1,8 +1,11 @@
 """Ops: the split lens files (pipeline/build/pack.py) carry exactly lenses.json's values; telemetry
 (web/js/app/telemetry.js → supabase/functions/vnciv-telemetry) keeps to its allow-list and stores nothing personal."""
+import contextlib
+import io
 import json
 import re
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -79,6 +82,24 @@ class TelemetryTest(unittest.TestCase):
         src = (ROOT / "web/js/app/config.js").read_text()
         self.assertIn('export const TELEMETRY_ENDPOINT = "https://lvnzcwjxreamelewdwql.supabase.co/functions/v1/vnciv-telemetry";', src)
         self.assertRegex((ROOT / "web/js/app/version.js").read_text(), r'export const VERSION = "[^"]+";')
+
+
+class FreshnessIssueTest(unittest.TestCase):
+    def test_fetched_text_cannot_mention_or_link(self):
+        # tools/freshness_check.py writes the weekly issue body: a source's answer goes in as a code span only
+        from tools import freshness_check as fc
+        evil = "v9.0 @octocat <img src=https://e.x/p.png> [a](https://e.x) `x` | y"
+        old = fc.get_json, fc.CHECKS, sys.argv
+        try:
+            fc.get_json = lambda url, headers=None: {"tag_name": evil}
+            fc.CHECKS = [c for c in fc.CHECKS if c[0] == "natural_earth"]
+            with tempfile.TemporaryDirectory() as d, contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                sys.argv = ["x", "--out", f"{d}/body.md"]
+                fc.main()
+                row = next(l for l in Path(f"{d}/body.md").read_text().splitlines() if l.startswith("| Natural Earth"))
+        finally:
+            fc.get_json, fc.CHECKS, sys.argv = old
+        self.assertIn("| `v9.0 @octocat <img src=https://e.x/p.png> [a](https://e.x) 'x' \\| y` |", row)
 
 
 if __name__ == "__main__":

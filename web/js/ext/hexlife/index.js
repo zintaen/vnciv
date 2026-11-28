@@ -3,11 +3,11 @@
 //   hover     (mouse only) the hex under the pointer lifts: a raised edge and a glow, still once it has faded in.
 //             Its content reacts for ~1.4 s: trees rustle, paddies ripple, water rings; its 6 neighbours react more
 //             faintly. Only that hex and its neighbours are drawn.
-//   click     a ripple ring spreads from the hex, then a small card flips in beside it: terrain, elevation, land cover,
-//             the rice-season stage (with "Rice seasons" on), province and commune, and a button that opens the
-//             province panel. The card goes ALONGSIDE the click, which still selects the province or city as before
-//             ("mapclick" handler that never consumes it). City tiles, layer sites and modes (City View, advisors)
-//             keep their own clicks and get no card. Phones: a tap shows the card, no hover effects.
+//   click     a click on a province not open yet selects it as before (no card). A click inside the open province,
+//             or on water or beyond the borders, spreads a ripple ring from the hex, then a small card flips in beside
+//             it: terrain, elevation, land cover, the rice-season stage (with "Rice seasons" on), province and commune
+//             (and a button that opens the province when it is not the open one: the I key). City tiles, layer sites
+//             and modes (City View, advisors) keep their own clicks and get no card. Phones: no hover effects.
 //   keyboard  the map has no keyboard hex focus (arrows pan), so I opens the card for the hex in the middle of the
 //             map; focus moves to the card, Esc closes it (and goes on to do what Esc did before).
 //   life      at close zoom (hex radius ≥ 44 css px) a buffalo or a farmer in a nón lá in some paddies, a boat on some
@@ -96,12 +96,16 @@ export function install(app) {
   card.setAttribute("role", "dialog");
   card.setAttribute("aria-label", t("Hex details"));
   document.body.appendChild(card);
-  let cardCell = -1, cardTimer = 0;
+  let cardCell = -1, cardTimer = 0, opener = null; // opener: what had focus when I opened the card (focus goes back)
 
   app.on("mapclick", (ev) => {
     if (!on || app.mode || ev.city || ev.layer || !(ev.cell >= 0)) return false;
+    // A click on a province not open yet just selects it (a card on top of the new panel was clutter, a whole phone
+    // screen of it); a click inside the open province shows the card and takes the click (on touch it replaces the
+    // tooltip that tap showed). Water and land beyond the borders: the card, and the click goes on (it deselects).
+    if (ev.state != null && ev.state !== app.state.selectedState) { hideCard(); return false; }
     open(ev.cell, false);
-    return false; // never consumes it: the click still selects the province as before
+    return ev.state != null;
   });
   function open(cell, focus) {
     ring.cell = cell;
@@ -115,8 +119,12 @@ export function install(app) {
   function hideCard() {
     clearTimeout(cardTimer);
     if (card.hidden) return;
+    const hadFocus = card.contains(document.activeElement);
     card.hidden = true;
     cardCell = -1;
+    // (Esc or ✕ from the keyboard left focus on <body>)
+    if (hadFocus) (opener?.isConnected && opener.getClientRects().length ? opener : canvas)?.focus({ preventScroll: true });
+    opener = null;
   }
 
   function cardHtml(i) {
@@ -143,7 +151,7 @@ export function install(app) {
       const c = commune(i);
       if (c) row(t("Commune"), esc(c));
     } else if (o === -2) rows.push(`<dd class="hl-muted">${esc(t("Beyond the borders (not mapped)"))}</dd>`);
-    const btn = o >= 0 ? `<button type="button" class="hl-open">${esc(t("Open {name}", { name: raw.states[o].name }))}</button>` : "";
+    const btn = o >= 0 && o !== app.state.selectedState ? `<button type="button" class="hl-open">${esc(t("Open {name}", { name: raw.states[o].name }))}</button>` : "";
     return `<div class="hl-in"><button type="button" class="hl-x" aria-label="${esc(t("Close"))}" title="${esc(t("Close"))}">×</button>
       <div class="hl-title">${esc(title)}</div><dl>${rows.join("")}</dl>${btn}
       <div class="hl-note">${esc(t("Farm and village motifs on the map are illustrative."))}</div></div>`;
@@ -180,6 +188,7 @@ export function install(app) {
     void card.offsetWidth; // restart the flip
     card.classList.add("hl-flip");
     place();
+    if (focus && !card.contains(document.activeElement)) opener = document.activeElement;
     if (focus) (card.querySelector(".hl-open") || card.querySelector(".hl-x"))?.focus();
   }
   // beside the hex, inside the part of the map free of panels and docks; hidden when the hex leaves it
@@ -193,7 +202,11 @@ export function install(app) {
     let x = sx + r + 10;
     if (x + cw > a.x1 - 6) x = sx - r - 10 - cw;
     x = Math.max(a.x0 + 6, Math.min(x, a.x1 - cw - 6));
-    let y = Math.max(a.y0 + 6, Math.min(sy - ch / 2, a.y1 - ch - 6));
+    let y = sy - ch / 2;
+    // No room beside the hex (phones): below it, or above it, so the card never covers the hex and a search pick's
+    // pin and label (which sit above the hex).
+    if (x < sx + r + 4 && x + cw > sx - r - 4) y = sy + r + 14 + ch <= a.y1 - 6 ? sy + r + 14 : sy - r - 40 - ch;
+    y = Math.max(a.y0 + 6, Math.min(y, a.y1 - ch - 6));
     // visibleArea() leaves the minimap corner in: keep the card off it (lift it above, or beside it if no room)
     const mm = document.getElementById("minimap-wrap")?.getBoundingClientRect();
     if (mm && mm.width && x < mm.right && x + cw > mm.left && y < mm.bottom && y + ch > mm.top) {
@@ -394,7 +407,7 @@ export function install(app) {
   app.ui?.addMapToggle?.({
     id: "hexlife", group: "display", icon: "⬡", hash: false, default: true,
     label: t("Living tiles"),
-    title: t("The hex under the pointer lifts and its trees, paddies or water stir; a click or tap (or I for the middle of the map) shows a card about the hex beside the usual selection. Up close, a few buffaloes, farmers, boats and ducks: illustrative, not real data."),
+    title: t("The hex under the pointer lifts and its trees, paddies or water stir; a click or tap inside the open province (or I for the middle of the map) shows a card about the hex. Up close, a few buffaloes, farmers, boats and ducks: illustrative, not real data."),
     get: () => on,
     set: (v) => { on = !!v; if (!on) { hideCard(); setHover(-1); } lifeKey = ""; app.requestDraw(); },
   });
@@ -406,7 +419,7 @@ function injectStyle() {
   const s = document.createElement("style");
   s.id = "hl-style";
   s.textContent = `
-.hl-card { position: fixed; z-index: 17; width: min(250px, calc(100vw - 20px)); padding: 0; font-size: 12px; color: var(--ink); box-sizing: border-box; perspective: 600px; }
+.hl-card { position: fixed; z-index: 20; width: min(250px, calc(100vw - 20px)); padding: 0; font-size: 12px; color: var(--ink); box-sizing: border-box; perspective: 600px; }
 .hl-card[hidden] { display: none; }
 .hl-in { position: relative; padding: 8px 10px 7px; }
 .hl-flip .hl-in { animation: hl-flip .32s cubic-bezier(.2,.8,.3,1) both; transform-origin: left center; }

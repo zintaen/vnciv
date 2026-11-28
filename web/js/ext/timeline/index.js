@@ -100,8 +100,13 @@ export async function install(app) {
     // the lens description speaks of its latest year; a past year gets its own
     const description = lvl ? t("{name} in {year}, from NSO's yearly series ({level}).", { name: t(lens.name), year: y, level: lvlText })
       : t("{name}: NSO's yearly series has no figure for {year}.", { name: t(lens.name), year: y });
-    return { ...lens, id: `${lens.id}@${y}`, values, domain: seriesDomain(lens, s), year: y, level: lvl || lens.level, description,
-      note: noteOf([t("Year {year}", { year: y }), lvl && statusText(s, String(y)), lvlText, s.note ? t(s.note) : ""], lens) };
+    // a dollar lens converts each year at that year's World Bank rate (timeline.py fx_used); the lens's own source names
+    // the 2025/2024 yearbooks, which a year before 2024 does not come from
+    const fxYear = lens.format === "usd" && lvl ? T.fx_used?.[String(y)] : null;
+    const fxText = fxYear ? t("dollars at the World Bank {year} rate ({fx} ₫ per $)", { year: fxYear, fx: int(T.fx[String(fxYear)]) }) : "";
+    const source = lens.source === "nso_yearbook" && y < 2024 ? (y <= 2018 ? "nso_yearbooks_2010_2018" : "nso_yearbooks_2019_2024") : lens.source;
+    return { ...lens, id: `${lens.id}@${y}`, values, domain: seriesDomain(lens, s), year: y, level: lvl || lens.level, description, source,
+      note: noteOf([t("Year {year}", { year: y }), lvl && statusText(s, String(y)), lvlText, fxText, s.note ? t(s.note) : ""], lens) };
   }
 
   let stormMax = 0;

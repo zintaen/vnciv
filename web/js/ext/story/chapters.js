@@ -48,6 +48,13 @@ export function buildChapters(D, { keepShort = false } = {}) {
   const nat = (k, y) => N.series?.[k]?.values?.[String(y)];
   const natStatus = (k, y) => N.series?.[k]?.status?.[String(y)];
   const statusTxt = (s) => (s === "prel" ? ` ${t("(prel.)")}` : s === "est" ? ` ${t("(est.)")}` : "");
+  // geoids of the former provinces that are a 2025 province unchanged (the only former province inside it)
+  const unmerged = new Set();
+  if (raw.owner && raw.county) {
+    const parts = new Map();
+    raw.owner.forEach((o, i) => { const k = raw.county[i]; if (o >= 0 && k >= 0) (parts.get(o) || parts.set(o, new Set()).get(o)).add(k); });
+    for (const ks of parts.values()) if (ks.size === 1) unmerged.add(raw.counties?.[[...ks][0]]?.geoid);
+  }
   const nameOf = (lvl, code) => (lvl === "34" ? byAbbr.get(code)?.name : county.get(code)) || code;
   const at = (o, z) => (o && Number.isFinite(o.x) && Number.isFinite(o.y) ? { x: o.x, y: o.y, z } : null);
   // a province's centre: the mean of its land hexes (Hoàng Sa / Trường Sa left out)
@@ -70,7 +77,8 @@ export function buildChapters(D, { keepShort = false } = {}) {
         const v = by?.[String(y)];
         if (Number.isFinite(v) && (!best || v > best.v)) best = { code, v, lvl };
       }
-      if (best) return { ...best, name: nameOf(best.lvl, best.code) + (best.lvl === "63" ? ` ${t("(former province)")}` : "") };
+      // "(former province)" only for one merged in 2025 (Điện Biên, unchanged, is still a province)
+      if (best) return { ...best, name: nameOf(best.lvl, best.code) + (best.lvl === "63" && !unmerged.has(best.code) ? ` ${t("(former province)")}` : "") };
     }
     return null;
   }
@@ -166,7 +174,7 @@ export function buildChapters(D, { keepShort = false } = {}) {
         cite: [C_NSO()] },
       { title: t("Low land"), lens: "low_lying", year: null, fit: DELTA, hl: DELTA,
         facts: facts(lowTop && t("{name}: on average {p} of each land hex lies at or below 2 m.", { name: lowTop.name, p: pct(lowTop.v, 0) }),
-          t("ETOPO1 elevation (~1.8 km), no dykes, tides or storm surge: an exposure indicator, not a forecast.")),
+          t("ETOPO1 elevation (~1.8 km), and in the Mekong delta the delta elevation model (500 m); no dykes, tides or storm surge: an exposure indicator, not a forecast.")),
         cite: [cite("ETOPO1", ETOPO), cite("Minderhoud et al. 2019", MEKONG_DEM)] },
       { title: t("If the sea rose 1 m"), lens: null, year: null, layers: ["sealevel"], fit: DELTA, hl: DELTA,
         facts: facts(sl1 && t("{a} km² of Vietnam's land lies at or below 1 m above the sea; {b} km² of it in these five provinces.", { a: int(sl1.all), b: int(sl1.delta) }),
@@ -245,16 +253,24 @@ export function buildChapters(D, { keepShort = false } = {}) {
     ],
   };
 
-  // a hex lens's mean over each province's land hexes (Hoàng Sa / Trường Sa left out): the highest and lowest province
+  // a hex lens's value for each province (Hoàng Sa / Trường Sa left out): the highest and lowest. A lens drawn by the 63
+  // former provinces (its value varies inside a 2025 province) is ranked by former province, never averaged across
+  // one: a mean of several former provinces' figures is not a figure any source gives.
   function provMean(id) {
     const l = lens.get(id);
     if (!l?.values || !raw.owner) return null;
-    const rem = new Set(raw.remote || []), acc = new Map();
-    l.values.forEach((v, i) => { const o = raw.owner[i]; if (v == null || o < 0 || rem.has(i)) return; const a = acc.get(o) || [0, 0]; a[0] += v; a[1]++; acc.set(o, a); });
-    const m = [...acc].filter(([, [, n]]) => n >= 5).map(([o, [v, n]]) => ({ a: raw.states[o]?.abbr, v: v / n })).filter((o) => byAbbr.has(o.a)).sort((x, y) => y.v - x.v);
+    const rem = new Set(raw.remote || []), seen = new Map(), parts = new Map(), acc = new Map();
+    raw.owner.forEach((o, i) => { if (o >= 0 && raw.county?.[i] >= 0) (parts.get(o) || parts.set(o, new Set()).get(o)).add(raw.county[i]); });
+    const use = (v, i) => v != null && raw.owner[i] >= 0 && !rem.has(i);
+    const former = !!raw.county && l.values.some((v, i) => use(v, i) && (seen.has(raw.owner[i]) ? seen.get(raw.owner[i]) !== v : (seen.set(raw.owner[i], v), false)));
+    l.values.forEach((v, i) => { const o = raw.owner[i], k = former ? raw.county[i] : o; if (!use(v, i) || k < 0) return; const a = acc.get(k) || { o, v: 0, n: 0 }; a.v += v; a.n++; acc.set(k, a); });
+    const m = [...acc].filter(([, a]) => former || a.n >= 5)
+      .map(([k, a]) => ({ a: raw.states[a.o]?.abbr, v: a.v / a.n,
+        name: former && raw.counties?.[k] ? raw.counties[k].name + (parts.get(a.o)?.size > 1 ? ` ${t("(former province)")}` : "") : raw.states[a.o]?.name }))
+      .filter((o) => byAbbr.has(o.a)).sort((x, y) => y.v - x.v);
     return m.length ? { l, hi: m[0], lo: m.at(-1), all: m } : null;
   }
-  const fmtLens = (l, v) => (l.format === "pct" ? pct(v) : num1(v));
+  const fmtLens = (l, v) => (l.format === "pct" ? pct(v) : l.format === "int" ? int(v) : num1(v));
   const srcCite = (id) => { const s = (D.sources || []).find((x) => x.id === id); return s ? cite(t(s.title), s.homepage) : C_NSO(); };
   const more = moreChapters(D, { at, stAt, byAbbr, city, lens, nat, dated, fmtDate, T, raw, grid, states, provMean, fmtLens, srcCite });
   return [doimoi, mekong, yagiCh, p34, ...more].filter((ch) => keepShort || ch.steps.length >= 4).map((ch) => ({ ...ch, steps: ch.steps.map((s) => ({ layers: [], cam: null, fit: null, hl: null, replay: null, ...s })) }));

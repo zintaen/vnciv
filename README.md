@@ -88,7 +88,7 @@ entries to the host page's history. `https://atlasvn.online/oembed.json` is a st
 | Citizens | Urban/rural, formal/informal jobs, trained/untrained workers, poor/not-poor households |
 | Disasters | Typhoons (IBTrACS best tracks within 100 km since 1980; the 2025–2026 seasons are still provisional in IBTrACS) |
 | Military | People's Army sites mapped in OpenStreetMap (forts sized by mapped area; ranges as restricted ground) |
-| Trade routes | The 29 domestic air routes flown by at least 3 airlines (airlines-and-destinations tables of the English and Vietnamese Wikipedia airport articles, November 2026) |
+| Trade routes | The 28 domestic air routes flown by at least 3 airlines (airlines-and-destinations tables of the English and Vietnamese Wikipedia airport articles, November 2026) |
 | Wonders | UNESCO World Heritage sites, national parks, the national and regional universities, landmarks |
 | Place names | The Hoàng Sa and Trường Sa islands (Wikidata), well-known coastal islands and towns (GeoNames) |
 | Communes layer | The 3,321 communes, wards and special zones of the two-tier local government (1 July 2025), with their current types from the NSO register (28 Nov 2026: 2,599 communes, 709 wards, 13 special zones) |

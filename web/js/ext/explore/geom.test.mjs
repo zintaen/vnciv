@@ -35,6 +35,11 @@ const ph = parsePhotos({ query: { pages: [page(3, "File:C.jpg", "image/jpeg", "C
 assert.deepEqual(ph.map((p) => p.title), ["File:A.jpg", "File:C.jpg", "File:F.png"]);
 assert.equal(ph[0].author, "Ann");
 assert.deepEqual(parsePhotos({}), []);
+// a poisoned answer: javascript: / data: / other-host links are dropped (they would go into href and src)
+const evil = (thumb, desc) => { const p = page(1, "File:Z.jpg", "image/jpeg", "CC0"); Object.assign(p.imageinfo[0], { thumburl: thumb, descriptionurl: desc }); return p; };
+assert.deepEqual(parsePhotos({ query: { pages: [evil("javascript:alert(1)//", "https://commons.wikimedia.org/wiki/File:Z.jpg"),
+  evil("https://upload.wikimedia.org/z.jpg", "javascript:alert(1)"), evil("data:image/png;base64,AA", "https://commons.wikimedia.org/x"),
+  evil("https://upload.wikimedia.org.evil.com/z.jpg", "https://commons.wikimedia.org/x"), evil("https://upload.wikimedia.org/z.jpg", " javascript:x")] } }), []);
 const merged = mergePhotos([[{ title: "File:X - panoramio (1).jpg" }], [{ title: "File:X - panoramio (2).jpg" }, { title: "File:Y.jpg" }]]);
 assert.deepEqual(merged.map((p) => p.title), ["File:X - panoramio (1).jpg", "File:Y.jpg"]);
 assert.deepEqual(addMonth(2026, 12, 1), [2027, 1]); assert.deepEqual(addMonth(2026, 1, -1), [2025, 12]);

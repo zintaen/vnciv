@@ -94,7 +94,9 @@ export function parsePhotos(json) {
     if (!ii || !/^image\/(jpeg|png)$/.test(ii.mime || "") || unsuitableTitle(p.title)) continue;
     const m = ii.extmetadata || {};
     const license = stripHtml(m.LicenseShortName?.value);
-    if (!isFreeLicense(license) || !ii.thumburl) continue;
+    // the links go into href / src: only Commons' own https pages and image host (never javascript: or data:)
+    if (!isFreeLicense(license) || !/^https:\/\/upload\.wikimedia\.org\//.test(ii.thumburl)
+      || !/^https:\/\/commons\.wikimedia\.org\//.test(ii.descriptionurl)) continue;
     out.push({ title: p.title, thumb: ii.thumburl, w: ii.thumbwidth, h: ii.thumbheight, page: ii.descriptionurl,
       author: stripHtml(m.Artist?.value).replace(/\(\s*more photos\s*\)/i, "").trim() || "", license });
   }

@@ -3,7 +3,8 @@
 The Author card's contact form (`web/js/app/contact.js`) POSTs JSON to the Edge Function `contact`
 (`functions/contact/index.ts`). The function checks the origin (CORS: `https://atlasvn.online`, and
 `http://127.0.0.1:<any port>` for local testing), the honeypot and the 3-second fill time, validates the fields,
-allows at most 5 messages per hour per hashed IP, stores the message in `public.vnciv_contact_messages`
+allows at most 5 messages per clock hour per hashed IP (counted atomically by `vnciv_telemetry_hit()` from the
+telemetry migration below, which must be applied first), stores the message in `public.vnciv_contact_messages`
 (`migrations/*_contact.sql`) with the service-role key, and e-mails it to CyberSkill through Resend with
 `reply_to` set to the visitor's address. Raw IPs are never stored: `ip_hash = sha256(IP_HASH_SALT | ip)`.
 

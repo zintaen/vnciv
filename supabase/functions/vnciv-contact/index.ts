@@ -89,14 +89,14 @@ Deno.serve(async (req) => {
   const ipHash = await sha256Hex(`${salt}|${ip}`);
 
   const db = createClient(env("SUPABASE_URL"), env("SUPABASE_SERVICE_ROLE_KEY"), { auth: { persistSession: false } });
-  const since = new Date(Date.now() - 3600_000).toISOString();
-  const { count, error: countErr } = await db.from("vnciv_contact_messages")
-    .select("id", { count: "exact", head: true }).eq("ip_hash", ipHash).gte("created_at", since);
-  if (countErr) {
-    console.error("contact: rate-limit query failed", countErr.message);
+  // One atomic count-and-check (the telemetry migration's vnciv_telemetry_hit: an upsert per key and clock hour), so
+  // concurrent requests cannot all pass a count taken before any of them was stored.
+  const { data: allowed, error: rateErr } = await db.rpc("vnciv_telemetry_hit", { p_key: `contact:${ipHash}`, p_limit: PER_HOUR });
+  if (rateErr) {
+    console.error("contact: rate-limit call failed", rateErr.message);
     return json(500, { ok: false, error: "db" });
   }
-  if ((count ?? 0) >= PER_HOUR) return json(429, { ok: false, error: "rate_limited" });
+  if (!allowed) return json(429, { ok: false, error: "rate_limited" });
 
   const { error: insErr } = await db.from("vnciv_contact_messages").insert({
     name: input.name || null, email: input.email, message: input.message, lang: input.lang, page_url: input.pageUrl,

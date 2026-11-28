@@ -32,7 +32,9 @@ RULES = {
               "an airport, and destinations with no IATA code on Wikidata, are dropped (`dropped_links`).",
     "service": "Each listing keeps the table's markers: \"Seasonal:\" / \"Theo mùa:\" → seasonal, \"Charter:\" / \"Thuê "
                "chuyến:\" → charter. A listing whose note says the service begins or resumes after the download date, "
-               "or that it has stopped (\"Đã ngừng\", \"tạm dừng\", an \"ends\" date already past), is left out. An "
+               "or that it has stopped (\"Đã ngừng\", \"tạm dừng\", an \"ends\" date already past), is left out; a bare "
+               "date after a destination (\"(01/12/2026)\") is its start date, and a footnote mark (\"(*)\") is read as "
+               "the table's footnote text. An "
                "airline's service on a route is \"charter\" if every listing that counts marks it charter, else "
                "\"seasonal\" if every one marks it seasonal, else \"scheduled\".",
     "domestic": "A domestic route is a pair of the 22 airports with an airline listed for it on the articles of both "

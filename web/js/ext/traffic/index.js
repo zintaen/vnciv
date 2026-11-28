@@ -139,7 +139,7 @@ export function install(app) {
       const len = Math.hypot(r.p1[0] - r.p0[0], r.p1[1] - r.p0[1]) * 1.05;
       for (let j = 0; j < n; j++) {
         const back = j % 2 === 1;
-        sprites.push({ kind: "plane", r, T, len, phase: (j / n + r.rank * 0.137) % 1, back,
+        sprites.push({ kind: "plane", j, r, T, len, phase: (j / n + r.rank * 0.137) % 1, back,
           label: back ? `${r.airport_b} → ${r.airport_a}` : `${r.airport_a} → ${r.airport_b}` });
       }
     }
@@ -205,6 +205,9 @@ export function install(app) {
     const v = cam.view(), pad = 40 / s;
     const inView = (x, y) => x > v.x0 - pad && x < v.x1 + pad && y > v.y0 - pad && y < v.y1 + pad;
     const detail = Rpx >= 3; // zoom gate: contrails, full trains
+    // Planes per route by zoom: one at the national view (all of them, ~135 in the air, read as a swarm), two at
+    // region zoom, all up close. Illustrative either way.
+    const planesPerRoute = Rpx < 3 ? 1 : Rpx < 6 ? 2 : 4;
     const sp = model.sprites;
     let nT = 0, drawn = 0;
     ctx.imageSmoothingEnabled = true;
@@ -212,6 +215,7 @@ export function install(app) {
       if (f.lowPower && (i & 1)) continue; // over budget on this device: half the sprites
       const o = sp[i];
       if (o.kind === "plane") {
+        if (o.j >= planesPerRoute) continue;
         let u = ((tm / o.T + o.phase) % 1) * 1.12; // 12% of the cycle on the ground
         if (u > 1) continue;
         const a = Math.min(1, u / 0.04, (1 - u) / 0.04);

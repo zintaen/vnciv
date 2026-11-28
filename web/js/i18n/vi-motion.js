@@ -69,6 +69,7 @@ export default {
   "Shades the map by the real position of the sun right now, with a Vietnam-time clock. The night lights are derived from population density (WorldPop), not satellite data.":
     "Tô sáng tối bản đồ theo vị trí thật của Mặt Trời lúc này, kèm đồng hồ giờ Việt Nam. Ánh đèn ban đêm được ước tính từ mật độ dân số (WorldPop), không phải ảnh vệ tinh.",
   "Lights derived from population, not satellite data": "Ánh đèn ước tính từ dân số, không phải ảnh vệ tinh",
+  "Clock details": "Chi tiết đồng hồ",
   "▶ 24 h": "▶ 24 giờ",
   "Play one day in about 20 seconds": "Xem trọn một ngày trong khoảng 20 giây",
   "Back to now": "Về hiện tại",

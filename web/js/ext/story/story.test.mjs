@@ -53,5 +53,12 @@ for (const r of rows) {
   assert.ok(r.year, `${r.field}: no year`);
 }
 assert.equal(rows.find((r) => r.field === "poverty").better, rows.find((r) => r.field === "poverty").a.v < rows.find((r) => r.field === "poverty").b.v ? "a" : "b");
+// the HCM chapter's "most populous province" step and the ranked former-province lenses (never a mean of several)
+assert.equal([...D.states].sort((x, y) => y.population - x.population)[0].abbr, "HCM", "HCM is not the most populous");
+const agMax = Math.max(...D.lenses.lenses.find((l) => l.id === "ageing_index").values.filter((v) => v != null)).toFixed(1);
+for (const s of ch.find((c) => c.id === "ageing")?.steps || []) if (s.lens === "ageing_index") assert.ok(s.facts[0].includes(agMax) || s.facts[0].includes(agMax.replace(".", ",")), s.facts[0]);
 if (process.argv.includes("-v")) for (const c of ch) { console.log("##", c.title); for (const s of c.steps) console.log(" -", s.title, "|", s.facts.join(" | ")); }
 console.log("story ok");
+// "(former province)" never follows a province that is unchanged since 2025 (Điện Biên tops poverty at the 63 level)
+for (const n of ["Điện Biên", "Lai Châu", "Sơn La", "Cao Bằng", "Lạng Sơn", "Nghệ An", "Hà Tĩnh", "Thanh Hóa", "Quảng Ninh", "Hà Nội", "Huế"])
+  for (const c of ch) for (const s of c.steps) for (const f of s.facts) assert.ok(!f.includes(`${n} (tỉnh cũ)`) && !f.includes(`${n} (former province)`), f);

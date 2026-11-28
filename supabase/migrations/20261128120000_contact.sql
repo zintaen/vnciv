@@ -16,5 +16,6 @@ create table if not exists public.vnciv_contact_messages (
 alter table public.vnciv_contact_messages enable row level security;
 revoke all on table public.vnciv_contact_messages from anon, authenticated;
 
--- The rate limit counts one ip_hash's messages in the last hour.
+-- For reading one sender's messages. (The function's rate limit is vnciv_telemetry_hit() in the telemetry migration:
+-- an atomic per-hour counter, so concurrent requests cannot all pass one count.)
 create index if not exists vnciv_contact_messages_ip_hash_created_at_idx on public.vnciv_contact_messages (ip_hash, created_at);

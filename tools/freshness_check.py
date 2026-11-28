@@ -172,11 +172,13 @@ def main():
         rows.append((title, sid, ours, latest, status))
         print(f"{status:12} {title}: ours {ours} | latest {latest}", file=sys.stderr)
     cell = lambda s: str(s).replace("|", "\\|").replace("\n", " ")
+    # "Latest seen" is text fetched from the sources: a code span, so it cannot @mention, link or embed an image
+    code = lambda s: "`" + cell(s).replace("`", "'") + "`"
     run = f"{os.environ.get('GITHUB_SERVER_URL', 'https://github.com')}/{os.environ.get('GITHUB_REPOSITORY', 'zintaen/vnciv')}/actions/workflows/freshness.yml"
     md = (f"Weekly check of {dt.date.today()} ([workflow]({run})). Nothing is updated "
           "automatically: refresh a source with its builder (`uv run python -m pipeline build …`) and review the diff.\n\n"
           "| Source | id | Our vintage | Latest seen | Status |\n|---|---|---|---|---|\n"
-          + "".join(f"| {' | '.join(cell(c) for c in r)} |\n" for r in rows)
+          + "".join(f"| {' | '.join(code(c) if k == 3 else cell(c) for k, c in enumerate(r))} |\n" for r in rows)
           + "\nOpenStreetMap layers are live data and are not checked.\n")
     if out:
         Path(out).write_text(md)

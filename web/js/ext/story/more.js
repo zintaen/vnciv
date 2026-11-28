@@ -178,7 +178,7 @@ export function moreChapters(D, H) {
           facts: [t("Buildings covered {a} km² of the former city in {y0}, {b} km² in {y1} and {c} km² in {y2}.", { a: int(km[ep(1975)]), y0: 1975, b: int(km[ep(2000)]), y1: 2000, c: int(km[ep(2020)]), y2: 2020 }),
             t("GHSL counts building footprints from satellite images (1 km pixels), not population.")],
           cite: [cite("GHSL (JRC)", GHSL)] },
-        h && { title: t("The densest province"), lens: "density", year: null, fit: ["HCM"], hl: ["HCM"],
+        h && { title: t("The most populous province"), lens: "density", year: null, fit: ["HCM"], hl: ["HCM"],
           facts: facts(h.population && t("{name}: {p} people in {y}.", { name: h.name, p: int(h.population), y: h.years?.population || "" }),
             h.density && t("{v} people per km².", { v: int(h.density) })),
           cite: [C_NSO] },
@@ -268,7 +268,7 @@ export function moreChapters(D, H) {
   {
     const s34 = (k, y) => Object.entries(T.series?.[k]?.levels?.["34"] || {}).map(([a, v]) => ({ a, v: v[String(y)] })).filter((o) => Number.isFinite(o.v)).sort((x, y2) => y2.v - x.v);
     const le = s34("life_expectancy", 2025), tf = s34("total_fertility_rate", 2025), br = s34("crude_birth_rate", 2025);
-    const nm = (o) => st(o.a)?.name || o.a;
+    const nm = (o) => o.name || st(o.a)?.name || o.a;
     const ag = H.provMean("ageing_index");
     out.push({ id: "ageing", theme: "people", title: t("Longer lives, fewer births"), blurb: t("Life expectancy, fertility and birth rates by province"),
       steps: [
@@ -307,7 +307,7 @@ export function moreChapters(D, H) {
             t("{name} had the most at typhoon strength: {n}.", { name: st([...cc].sort((x, y) => y.strong - x.strong)[0].a).name, n: [...cc].sort((x, y) => y.strong - x.strong)[0].strong })],
           cite: [cite("IBTrACS", IBTRACS)] },
         ddc && { title: t("Lives lost"), lens: "disaster_deaths", year: null, fit: CENTRAL, hl: [ddc.a],
-          facts: [t("{lens}, {date}: highest of these provinces in {a}, {v}.", { lens: t(dd.l.name), date: dd.l.year, a: st(ddc.a)?.name || ddc.a, v: H.fmtLens(dd.l, ddc.v) }),
+          facts: [t("{lens}, {date}: highest of these provinces in {a}, {v}.", { lens: t(dd.l.name), date: dd.l.year, a: ddc.name || st(ddc.a)?.name || ddc.a, v: H.fmtLens(dd.l, ddc.v) }),
             dd.l.note && t(dd.l.note)].filter(Boolean), cite: [H.srcCite(dd.l.source)] },
         ...E.sort((a, b) => a.year - b.year).map(stepOf),
       ].filter(Boolean).slice(0, 8) });

@@ -629,8 +629,11 @@ svg.gh { vertical-align: -1px; margin-right: 3px; }
   #topbar::after { order: 99; right: 0; margin-left: -40px; background: linear-gradient(270deg, #1b2a3a 20%, rgba(27,42,58,0)); }
   #topbar.more-l::before, #topbar.more-r::after { opacity: 1; }
   /* The buttons (language switch included) stay pinned at the right edge; the rest of the bar scrolls under them. */
-  .tb-buttons { position: sticky; right: -8px; z-index: 2; align-self: stretch; align-items: center; margin-right: -8px; padding: 0 8px 0 8px;
-    background: linear-gradient(180deg, #24364a, #131e2a); box-shadow: -12px 0 12px -6px #131e2a; }
+  /* Its left edge fades in (mask over the 26px extra padding), so the yield scrolling beneath dissolves instead of showing a cut glyph ("1(") at
+     rest; the fade is also the cue that the bar scrolls. The negative margin keeps the search box where it was. */
+  .tb-buttons { position: sticky; right: -8px; z-index: 2; align-self: stretch; align-items: center; margin-right: -8px; padding: 0 8px 0 34px;
+    margin-left: -26px; background: linear-gradient(180deg, #24364a, #131e2a);
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 14px); mask-image: linear-gradient(90deg, transparent, #000 14px); }
   #topbar::after { display: none; }
 
   #lens-area { left: 0; right: 0; bottom: 0; gap: 6px; align-items: stretch; z-index: 13; }

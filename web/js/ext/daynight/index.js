@@ -9,6 +9,7 @@ import { mapToLonLat, sunState, elevationAt, nightness } from "./sun.js";
 
 const GX = 48, GY = 38; // shade grid (one sun computation per pixel)
 const LPX = 12.5; // map units per lights-canvas pixel (half a hex radius)
+const MOVE_MS = 250; // the shade is drawn at css-pixel resolution until the camera has rested this long
 const DAY_S = 20; // "▶ 24 h" plays a day in this many seconds
 // NIGHT_A: how dark the deepest night gets (0 = no shade, 1 = the night colour). 0.6 hid the lens colours and labels;
 // at 0.38 the map stays readable and the city lights still glow.
@@ -31,7 +32,7 @@ export function install(app) {
   const sctx = shade.getContext("2d"), mctx = mask.getContext("2d");
   const simg = sctx.createImageData(GX, GY), mimg = mctx.createImageData(GX, GY);
   // comp: the shade with the masked lights added, at the lights' resolution: one layer to blit per frame
-  let view = null, vctx = null, viewKey = "";
+  let view = null, vctx = null, small = null, sctx2 = null, viewKey = "", lastCam = "", movedAt = -1e9, restTimer = 0; // small: the css-pixel copy used while the camera moves
   let comp = null, cctx = null, lit = null, lctx = null, maxNight = 0, shadedAt = -1, shadeSig = 0;
 
   // → true when the shade changed (a minute of full day or deep night changes nothing: no frame is drawn for it)
@@ -118,7 +119,7 @@ export function install(app) {
     // ext/motion; between capped frames active() is false and a timer asks for the next one. The play lasts DAY_S
     // (20 s), well under ext/motion's 60 s no-input pause, so it always ends by itself.
     active: () => on && playing && cap.due(), // a frame drawn meanwhile (traffic, hover) counts, so the cap holds
-    draw(ctx, cam) {
+    draw(ctx, cam, a, f) {
       if (!on) return;
       const t1 = performance.now();
       if (playing) {
@@ -137,20 +138,47 @@ export function install(app) {
         // The shade is soft and the screen's every pixel is blended, which cost ~47 ms a frame on a 4x-throttled
         // phone (stretching two layers with smoothing): now one merged layer, upscaled once into a screen-sized
         // copy while the camera and the minute stay the same (the Living map's motion case), then blitted 1:1, ~3 ms.
-        const src = comp || shade, k = comp ? LPX : W / GX; // (no comp: lights still loading)
-        const cw = ctx.canvas.width, ch = ctx.canvas.height, key = `${cam.x},${cam.y},${cam.scale},${shadedAt},${cw},${ch},${!!comp}`;
+        // While the camera moves (pan, zoom, flights) that copy changes every frame, and a full-resolution rebuild
+        // cost ~28 ms (fly-along ran at 14 fps): then it is rebuilt at css-pixel resolution (R = dpr, ~2 ms) and
+        // blown up without smoothing (~6 ms); the shade varies over tens of css px, so the blocks never show.
+        // The glow is a national-scale picture (a city's halo spans tens of km): up close it washed whole screens in
+        // orange (a search pick at a commune, a story step over Hà Nội), so it fades out between hex radius 5 and 15 px
+        // (national views are 1–3 px); the shade stays.
+        const lf = comp ? Math.max(0, Math.min(1, (15 - grid.R * cam.scale) / 10)) : 0;
+        const src = lf === 1 ? comp : shade, k = lf === 1 ? LPX : W / GX; // (no comp: lights still loading)
+        // (a drag pans the camera directly and a fly-along steers it per frame, so f.moving misses them: compare)
+        // (a drag pans the camera directly and a fly-along steers it per frame, so f.moving misses them: compare,
+        // and count the camera as moving for 250 ms after it last moved, as pointer moves come between frames)
+        const camKey = `${cam.x},${cam.y},${cam.scale}`;
+        if (camKey !== lastCam || f?.moving) {
+          lastCam = camKey; movedAt = t1;
+          clearTimeout(restTimer);
+          restTimer = setTimeout(app.requestDraw, MOVE_MS + 10); // once the camera rests: the full-resolution copy
+        }
+        const R = t1 - movedAt < MOVE_MS ? Math.max(1, Math.round(f?.dpr || 1)) : 1;
+        const cw = Math.ceil(ctx.canvas.width / R), ch = Math.ceil(ctx.canvas.height / R);
+        const key = `${cam.x},${cam.y},${cam.scale},${shadedAt},${cw},${ch},${lf},${R}`;
+        if (R > 1 && !small) { small = canvas(cw, ch); sctx2 = small.getContext("2d"); }
+        if (R === 1 && !view) { view = canvas(cw, ch); vctx = view.getContext("2d"); }
+        const tgt = R > 1 ? small : view, tctx = R > 1 ? sctx2 : vctx;
         if (key !== viewKey) {
           viewKey = key;
-          if (!view) { view = canvas(cw, ch); vctx = view.getContext("2d"); }
-          if (view.width !== cw || view.height !== ch) { view.width = cw; view.height = ch; }
-          vctx.setTransform(ctx.getTransform());
-          vctx.globalCompositeOperation = "copy";
-          vctx.imageSmoothingEnabled = true;
-          vctx.drawImage(src, 0, 0, src.width * k, src.height * k);
+          if (tgt.width !== cw || tgt.height !== ch) { tgt.width = cw; tgt.height = ch; }
+          const m = ctx.getTransform();
+          tctx.setTransform(m.a / R, m.b / R, m.c / R, m.d / R, m.e / R, m.f / R);
+          tctx.globalCompositeOperation = "copy";
+          tctx.globalAlpha = 1;
+          tctx.imageSmoothingEnabled = true;
+          tctx.drawImage(src, 0, 0, src.width * k, src.height * k);
+          if (lf > 0 && lf < 1) { // in the fade band: the shade, then the lights at lf
+            tctx.globalCompositeOperation = "lighter";
+            tctx.globalAlpha = lf;
+            tctx.drawImage(lit, 0, 0, lit.width * LPX, lit.height * LPX);
+          }
         }
         ctx.setTransform(1, 0, 0, 1, 0, 0);
         ctx.imageSmoothingEnabled = false;
-        ctx.drawImage(view, 0, 0);
+        ctx.drawImage(tgt, 0, 0, cw * R, ch * R);
         ctx.restore();
       }
       if (perf.push(performance.now() - t1) > 120) perf.shift();
@@ -162,10 +190,17 @@ export function install(app) {
   const el = document.createElement("div");
   el.className = "panel dn-clock";
   el.hidden = true;
-  el.innerHTML = `<span class="dn-ic" aria-hidden="true"></span><time class="dn-time"></time><span class="dn-tz">${esc(t("Vietnam time (UTC+7)"))}</span>
+  // Phones show a pill (icon and time); the ▾ button opens the rest (time zone, ▶ 24 h, the data note).
+  el.innerHTML = `<span class="dn-ic" aria-hidden="true"></span><time class="dn-time"></time>
+    <button type="button" class="dn-more" aria-expanded="false" aria-label="${esc(t("Clock details"))}">▾</button><span class="dn-tz">${esc(t("Vietnam time (UTC+7)"))}</span>
     <button type="button" class="dn-play"></button>
     <span class="dn-note">${esc(t("Lights derived from population, not satellite data"))}</span>`;
   document.body.appendChild(el);
+  const moreBtn = el.querySelector(".dn-more");
+  moreBtn.addEventListener("click", () => {
+    const open = el.classList.toggle("open");
+    moreBtn.setAttribute("aria-expanded", String(open));
+  });
   const timeEl = el.querySelector(".dn-time"), icEl = el.querySelector(".dn-ic"), playBtn = el.querySelector(".dn-play");
   let playStart = 0;
   function renderClock() {
@@ -206,7 +241,7 @@ export function install(app) {
       renderClock(); renderPlay();
     } else {
       playing = false;
-      view = null; viewKey = ""; // (a screen-sized canvas: free it)
+      view = small = null; viewKey = ""; // (screen-sized canvases: free them)
     }
     app.requestDraw();
   }
@@ -251,8 +286,15 @@ function injectStyle() {
 .dn-note { flex-basis: 100%; color: var(--ink-dim); font-size: 10.5px; }
 /* an open timeline card sits where the clock is: step to its right (desktop) or give way (phone) */
 body:has(.tl-card:not([hidden])) .dn-clock { left: calc(324px + var(--dock-left, 0px)); top: calc(var(--topbar-h) + 10px); }
+.dn-more { display: none; }
+/* phones and short (landscape-phone) screens: a pill, the rest behind ▾ */
+@media (max-width: 700px), (max-height: 500px) {
+  .dn-clock:not(.open) :is(.dn-tz, .dn-play, .dn-note) { display: none; }
+  .dn-more { display: inline-block; background: none; border: none; color: var(--gold-bright); cursor: pointer; min-width: 24px; height: 24px; padding: 0; font: inherit; }
+  .dn-clock.open .dn-more { transform: rotate(180deg); } }
 @media (max-width: 700px) { .dn-clock { top: 84px; left: 6px; padding: 3px 7px; } .dn-time { font-size: 15px; }
-  body:has(.tl-card:not([hidden])) .dn-clock { display: none; } }`;
+  body:has(.tl-card:not([hidden])) .dn-clock { display: none; }
+  body:is(.panel-open, .dock-open) .dn-clock { top: calc(var(--topbar-h) + 56px); } /* below the year bar, which moves up */ }`;
   const s = document.createElement("style");
   s.id = "dn-style";
   s.textContent = css;

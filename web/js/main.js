@@ -669,7 +669,8 @@ async function main() {
     const d = docks === true ? dockState() : docks || NO_DOCKS;
     if (isMobile()) {
       const sheet = panelOpen || d.open;
-      return { x0: 0, y0: topbarH(), x1: cam.w, y1: sheet ? cam.h * 0.45 : cam.h - (EMBED ? 26 : 56) }; // (embed: no dock, only the maker badge)
+      // (a sheet sends the year bar to the top, under the top bar: css/style.css "#turn { position: absolute; top: 0 }")
+      return { x0: 0, y0: topbarH() + (sheet && !EMBED ? 52 : 0), x1: cam.w, y1: sheet ? cam.h * 0.45 : cam.h - (EMBED ? 26 : 56) }; // (embed: no dock, only the maker badge)
     }
     const dl = d.l, dr = d.r;
     const x1 = cam.w - dr - (panelOpen && cam.w > 760 ? PANEL_W : 0);

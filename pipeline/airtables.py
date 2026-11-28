@@ -2,7 +2,8 @@
 wikitables) into rows of (airline link, [(destination link, label, flags, note)]).
 
 Flags come from the table's own markers: "Seasonal:", "Charter:", "Seasonal charter:" (en), "Theo mùa:", "Thuê
-chuyến:" (vi). Notes are the bracketed text after a destination: "begins 15 January 2027", "(Đã ngừng)", "(*)".
+chuyến:" (vi); "Quốc nội:" / "Quốc tế:" reset them and "Tạm dừng hoạt động:" marks the destinations after it as
+suspended. Notes are the bracketed text after a destination: "begins 15 January 2027", "(Đã ngừng)", "(*)".
 """
 from __future__ import annotations
 
@@ -13,7 +14,8 @@ import re
 COMMENT = re.compile(r"<!--.*?-->", re.S)
 REF = re.compile(r"<ref[^>/]*/>|<ref[^>]*>.*?</ref>", re.S | re.I)
 LINK = re.compile(r"\[\[([^\]|#]+)(?:#[^\]|]*)?(?:\|([^\]]*))?\]\]")
-FLAG = re.compile(r"(?i)\b(seasonal charter|seasonal|charter|theo mùa|thuê chuyến(?: theo mùa)?|mùa)\s*:")
+FLAG = re.compile(r"(?i)\b(seasonal charter|seasonal|charter|theo mùa|thuê chuyến(?: theo mùa)?|mùa|quốc nội|quốc tế|"
+                  r"tạm dừng hoạt động|tạm dừng|đã ngừng)\s*:")  # "Tạm dừng hoạt động: [[X]]" → X is suspended
 HEAD = re.compile(r"^(=+)\s*(.*?)\s*=+\s*$", re.M)
 VI_SECTION = re.compile(r"(?i)hãng hàng không|tuyến bay|đường bay|điểm đến")
 VI_SKIP = re.compile(r"(?i)lịch sử|từng|ngừng|mở tuyến|đường bay vàng|hàng hóa")
@@ -75,6 +77,8 @@ def dest_items(s):
             if not m:
                 continue
             note = " ".join(x.strip() for x in re.findall(r"\(([^)]*)\)", piece[m.end():]))
+            if re.search(r"dừng|ngừng", fl):
+                note = f"{fl} {note}".strip()
             items.append((m.group(1).strip(), (m.group(2) or m.group(1)).strip(), sorted(f), note))
     return items
 
@@ -133,6 +137,8 @@ def vi_section(text):
 
 def vi_rows(text):
     sec = clean(vi_section(text))
+    # footnote markers "(*)", "(**)" after a destination point to a legend line under the table: "(*) … tạm dừng …"
+    legend = {m[1]: m[2].strip() for m in re.finditer(r"(?m)(?:^|\|\})\s*\((\*+)\)\s*(.+)$", sec)}
     rows = []
     for table in re.findall(r"\{\|(.*?)(?:\n\|\}|\Z)", sec, re.S):  # an unclosed table runs to the section end
         for row in re.split(r"\n\|-[^\n]*", table)[1:]:
@@ -142,7 +148,8 @@ def vi_rows(text):
                     cells += [split_top(c, "|")[-1].strip() for c in line[1:].split("||")]
             al = LINK.search(cells[0]) if cells else None
             if al and len(cells) > 1:
-                rows.append((al.group(1).strip(), dest_items(", ".join(cells[1:]))))
+                rows.append((al.group(1).strip(), [(t, lb, fl, legend.get(note, note))
+                                                   for t, lb, fl, note in dest_items(", ".join(cells[1:]))]))
     return rows
 
 
@@ -162,8 +169,10 @@ def status(note, today):
     """listed | future (begins/resumes after `today`) | ended (ended, stopped or suspended)."""
     n = note.lower()
     d = parse_date(note)
-    if re.search(r"begins|resumes|\btừ\b|bắt đầu|khai trương", n) and (d is None or d > today):
-        return "future"
     if re.search(r"ngừng|dừng|ngưng|suspended|terminated|ended", n) or (re.search(r"\bends\b|đến hết", n) and d and d <= today):
         return "ended"
+    if re.search(r"begins|resumes|\btừ\b|bắt đầu|khai trương", n) and (d is None or d > today):
+        return "future"
+    if re.fullmatch(r"[\d/.-]+", n.strip()) and d and d > today:  # a bare date, "(01/12/2026)": the start date
+        return "future"
     return "listed"

@@ -50,7 +50,7 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
-      - uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5
+      - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
         if: github.event_name != 'pull_request'
       # The page loads lenses_index.json + data/lens/<id>.json (gitignored, split from lenses.json, which it never
       # fetches: 14 MB left out of the site) and world.bin (gitignored, packed from world.json). The commit's short

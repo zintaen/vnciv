@@ -123,14 +123,22 @@ OVERLAP_STATES = [  # (name, link, js run after the load)
     ("story", "#story=yagi", None), ("story+province", "#state=HN&story=bao2025&step=3", None), ("borders", "", "__app.borders.show(null)"), ("analysis", "", "__app.analysis.open('chart')"),
     ("travel", "#travel=1", None), ("radius", "#measure=radius", None), ("seasons", "", "__app.explore.seasons.open()"), ("npc", "#state=HCM", "__app.npc.open(__app.state.selectedState)"),
     ("pair", "#an=pair&pp=HN,HCM", None), ("split", "#an=split&cmp=poverty~2016", None),
+    # round 18: History + a province (the chips ran under the panel), the season calendar / rice card over the panel,
+    # the city view's map legend under the chips above 1600 px, the storms card beside the data hub at 150 % zoom
+    ("history+province", "#state=HN", "document.querySelector('#turn .tl-hist-btn').click()"),
+    ("seasons+province", "#state=HN", "__app.explore.seasons.open()"), ("rice+province", "#lens=density&state=HN", "__app.living.setMonth(8)"),
+    ("city", "#city=HN&view=city", None), ("storms+analysis", "#lens=disasters&year=2024", "__app.analysis.open('chart')"),
 ]
 
 
 def overlaps(w, h):
     steps = []
+    # phones: a sheet opened over the province sheet stacks on it on purpose (the season calendar, like a dock; its
+    # handle and z-order follow, round 18), and the rice card rides above the sheet's top edge
+    allow = OVERLAP_ALLOW + ([["#city-panel", ".xp-cal.app-sheet"]] if w < 900 else [])
     for name, link, js in OVERLAP_STATES:
         steps += [("goto", link)] + ([("js", js), ("wait", 1500)] if js else [("wait", 800)])
-        steps += [("save", name, f"{OVERLAP}({OVERLAP_ALLOW!r})")]
+        steps += [("save", name, f"{OVERLAP}({allow!r})")]
     return dict(name=f"no visible overlay overlaps at {w}x{h} (home, lens, year, History, province, story, borders, analysis, travel, guide, pair, split)",
                 vp=(w, h), phone=w < 900, steps=steps,
                 expect="Object.values(S).every((l) => !l.length) || (console.log(JSON.stringify(Object.fromEntries(Object.entries(S).filter(([, l]) => l.length)))), false)")
@@ -147,6 +155,7 @@ CHECKS = [
                 " && r('.tl-yr').right <= r('.tl-next').left && r('.tl-prev').right <= r('.tl-yr').left; })()"),
     overlaps(1440, 900),
     overlaps(1024, 700),
+    overlaps(1920, 1080),
     overlaps(390, 844),
     overlaps(844, 390),
     # --- battery ---

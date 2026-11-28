@@ -13,6 +13,7 @@
 // ?living=t2027-02-05T22:00 (a Vietnam time); several comma-separated.
 import { t, lang } from "../../i18n.js";
 import { esc } from "../../format.js";
+import { PHONE_QUERY } from "../../app/api.js";
 import { vnParts, tetEve, nextTet, tetEveMs } from "./calendar.js";
 import { createSway, SWAY_MIN_RPX } from "./sway.js";
 import { createNight } from "./night.js";
@@ -88,7 +89,12 @@ export function install(app) {
   el.className = "panel lv-card";
   el.hidden = true;
   el.setAttribute("aria-label", t("Living map"));
-  document.body.appendChild(el);
+  // Desktop: in #lens-area's column, above the legend and the year bar (fixed at the bottom right it covered the legend
+  // and, beside an open province panel, the panel or the year bar); phones keep it fixed above the bottom sheet.
+  const phoneMq = matchMedia(PHONE_QUERY);
+  const place = () => (phoneMq.matches ? document.body.appendChild(el) : document.getElementById("lens-area")?.insertBefore(el, document.getElementById("legend")));
+  phoneMq.addEventListener("change", place);
+  place();
 
   // --- static layers: rice and flood ------------------------------------------------------------------------------------
   function registerLayers() {
@@ -208,10 +214,14 @@ export function install(app) {
   }
 
   // --- toggles -----------------------------------------------------------------------------------------------------------
-  let cardWanted = false; // the card shows once someone switches seasons or growth on (not for the passive default)
+  // The card shows once growth is switched on (a story's step too), or seasons in the Map panel: not for the passive
+  // default, nor when code puts that default back (a story's close or Back restoring the layers popped the rice card up
+  // over the map and the province sheet).
+  let cardWanted = false;
+  const inPanel = () => document.getElementById("lens-picker")?.hidden === false;
   const set = (k, needs) => (v) => {
     on[k] = !!v;
-    if (on[k] && (k === "seasons" || k === "growth")) cardWanted = true;
+    if (on[k] && (k === "growth" || (k === "seasons" && inPanel()))) cardWanted = true;
     if (on[k] && needs) needs();
     if (k === "growth" && !on[k] && replayCancel) replay();
     sway.reset();
@@ -305,6 +315,7 @@ function injectStyle() {
   const css = `
 .lv-card { position: fixed; right: calc(10px + var(--dock-right, 0px)); bottom: 64px; z-index: 18; width: min(300px, calc(100vw - 20px)); padding: 7px 10px; font-size: 12px; color: var(--ink); box-sizing: border-box; }
 .lv-card[hidden] { display: none; }
+#lens-area > .lv-card { position: static; }
 /* the Map panel (lens picker) opens over this corner: step aside while it is open */
 body:has(#lens-picker:not([hidden])) .lv-card { display: none; }
 .lv-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
@@ -324,7 +335,11 @@ body:has(#lens-picker:not([hidden])) .lv-card { display: none; }
 .lv-ramp { display: flex; align-items: center; gap: 1px; margin-top: 4px; font-size: 10.5px; color: var(--ink-dim); }
 .lv-ramp i { width: 18px; height: 8px; }
 .lv-ramp span:first-of-type { margin-left: 6px; } .lv-ramp span:last-of-type { margin-left: auto; }
-@media (max-width: 700px), (max-height: 500px) and (max-width: 1000px) { .lv-card { right: 6px; bottom: 178px; width: min(270px, calc(100vw - 12px)); padding: 4px 8px; font-size: 11.5px; } .lv-stages { gap: 0; margin: 2px 0 0; } .lv-card .lv-note { display: none; } .lv-month { font-size: 14px; } }`;
+@media (max-width: 700px), (max-height: 500px) and (max-width: 1000px) { .lv-card { right: 6px; bottom: 178px; width: min(270px, calc(100vw - 12px)); padding: 4px 8px; font-size: 11.5px; } .lv-stages { gap: 0; margin: 2px 0 0; } .lv-card .lv-note { display: none; } .lv-month { font-size: 14px; }
+  /* a bottom sheet (province, story, season calendar) rose over the card's corner: it rides above the sheet's top edge
+     (app/sheet.js --sheet-top); on a landscape phone there is no room above it, so it steps aside like the legend */
+  body:is(.panel-open, .dock-open) .lv-card { bottom: calc(100vh - var(--sheet-top, 100vh) + 8px); bottom: calc(100dvh - var(--sheet-top, 100dvh) + 8px); } }
+@media (max-height: 500px) and (max-width: 1000px) { body:is(.panel-open, .dock-open) .lv-card { display: none; } }`;
   const s = document.createElement("style");
   s.id = "lv-style";
   s.textContent = css;

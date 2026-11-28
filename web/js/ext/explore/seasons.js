@@ -216,6 +216,9 @@ export function installSeasons(app) {
 export const SEASONS_CSS = `
 .xp-cal { position: fixed; right: calc(10px + var(--dock-right, 0px)); top: calc(var(--topbar-h, 40px) + 54px); z-index: 16; width: min(340px, calc(100vw - 20px)); max-height: calc(100vh - var(--topbar-h, 40px) - 140px); overflow: auto; padding: 8px 12px 10px; font-size: 12.5px; color: var(--ink); box-sizing: border-box; }
 .xp-cal[hidden] { display: none; }
+/* beside an open province panel, not over it (12 + 370 + 12: like #lens-area) */
+@media (min-width: 701px) and (min-height: 501px), (min-width: 1001px) { body.panel-open .xp-cal { right: calc(394px + var(--dock-right, 0px)); }
+  body.panel-open:has(.tl-card:not([hidden])) .xp-cal { width: min(340px, calc(100vw - 728px - var(--dock-left, 0px) - var(--dock-right, 0px))); } } /* (and clear of the History card) */
 .xp-step { display: flex; align-items: center; gap: 6px; margin: 6px 0; }
 .xp-mon { font: 600 16px var(--serif); color: var(--gold-bright); min-width: 120px; text-align: center; }
 .xp-cal .tl-btn { background: none; border: 1px solid var(--line); border-radius: 4px; color: var(--gold-bright); cursor: pointer; min-width: 30px; height: 28px; padding: 0 8px; font: inherit; }

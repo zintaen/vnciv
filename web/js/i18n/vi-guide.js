@@ -72,7 +72,7 @@ export default {
   "Data & compare": "Dữ liệu & so sánh",
   "rankings, tables, charts, two provinces, split screen": "xếp hạng, bảng, biểu đồ, hai tỉnh, chia đôi màn hình",
   "a path, a radius, or travel time from one point": "đường đo, vòng bán kính hoặc thời gian đi từ một điểm",
-  "the provinces from 1976 to 2026": "các tỉnh từ 1976 đến 2026",
+  "the provinces from 1965 to 2026": "các tỉnh từ 1965 đến 2026",
   "Share & download": "Chia sẻ & tải về",
   "a link, an image, a 15-second video, an embed": "liên kết, ảnh, video 15 giây, mã nhúng",
   "what every number means and where it comes from": "ý nghĩa và nguồn gốc của mọi con số",

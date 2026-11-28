@@ -343,19 +343,24 @@ export function initShare(opts) {
   const status = pop.querySelector(".sp-status");
   const urlBox = pop.querySelector(".sp-url");
 
+  let anchor = null; // the button that opened it, when not the menu item (the panel's share button)
   function position() {
-    // Share sits in the top bar's "More ▾" menu: once the menu closes, anchor under the More button.
-    const r = (btn.getClientRects().length ? btn : document.getElementById("btn-more") || btn).getBoundingClientRect();
-    const w = pop.offsetWidth || 250;
-    pop.style.top = r.bottom + 8 + "px";
+    // Share sits in the top bar's "More ▾" menu (phones: the bottom row's ⋯): once the menu closes, anchor to the
+    // first of these that shows; below it, or above it when it sits low (the phone's bottom row).
+    const a = [anchor, btn, document.getElementById("btn-more"), document.getElementById("btn-more-b")].find((e) => e?.getClientRects().length) || btn;
+    const r = a.getBoundingClientRect();
+    const w = pop.offsetWidth || 250, h = pop.offsetHeight;
+    pop.style.top = Math.max(8, r.bottom + 8 + h > window.innerHeight ? r.top - 8 - h : r.bottom + 8) + "px";
     pop.style.left = Math.max(8, Math.min(window.innerWidth - w - 8, r.right - w)) + "px";
   }
-  function open() {
-    restore = document.activeElement;
+  function open(from = null) {
+    anchor = from;
+    restore = from || document.activeElement;
     status.textContent = "";
     urlBox.hidden = true;
     pop.hidden = false;
     btn.setAttribute("aria-expanded", "true");
+    anchor?.setAttribute("aria-expanded", "true");
     position();
     pop.querySelector(".sp-item")?.focus();
   }
@@ -363,11 +368,18 @@ export function initShare(opts) {
     if (pop.hidden) return;
     pop.hidden = true;
     btn.setAttribute("aria-expanded", "false");
+    anchor?.setAttribute("aria-expanded", "false");
     if (restoreFocus && restore && document.contains(restore)) restore.focus();
   }
   btn.addEventListener("click", () => (pop.hidden ? open() : close()));
+  // Any other button marked data-share opens it beside itself (the selection panel's head: on phones its sheet covers
+  // the bottom row's ⋯, the only other way to Share).
+  document.addEventListener("click", (e) => {
+    const b = e.target.closest?.("[data-share]");
+    if (b) pop.hidden || anchor !== b ? open(b) : close();
+  });
   document.addEventListener("pointerdown", (e) => {
-    if (!pop.hidden && !pop.contains(e.target) && !btn.contains(e.target)) close(false);
+    if (!pop.hidden && !pop.contains(e.target) && !btn.contains(e.target) && !anchor?.contains(e.target)) close(false);
   });
   window.addEventListener("resize", () => !pop.hidden && position());
 

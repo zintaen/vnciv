@@ -115,6 +115,10 @@ export function initSearch(opts) {
     box.style.top = r.bottom + 6 + "px";
     box.style.left = Math.max(8, Math.min(window.innerWidth - width - 8, r.left)) + "px";
     box.style.width = width + "px";
+    // the on-screen keyboard shrinks only the visual viewport (iOS, Chrome Android): the list ends above it, or its last
+    // rows sat under the keyboard where no scrolling could reach them (a landscape phone: ~120 px of a 270 px list)
+    const vv = window.visualViewport, bottom = vv ? vv.offsetTop + vv.height : innerHeight;
+    box.style.maxHeight = Math.max(96, Math.min(420, innerHeight * 0.7, bottom - r.bottom - 14)) + "px";
   }
 
   function render() {
@@ -230,6 +234,7 @@ export function initSearch(opts) {
     }
   });
   window.addEventListener("resize", () => !box.hidden && position());
+  window.visualViewport?.addEventListener("resize", () => !box.hidden && position());
 
   return {
     focus() {

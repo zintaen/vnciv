@@ -634,6 +634,9 @@ function injectStyle() {
 .rp-legend i { display: inline-block; width: 14px; height: 4px; border-radius: 2px; margin-right: 4px; vertical-align: middle; }
 .rp-legend i.rp-nw { background: repeating-linear-gradient(90deg, #9aa0a6 0 4px, transparent 4px 7px); }
 .rp-note { display: block; }
+/* squeezed beside the storms card on a short desktop (1440x900 at 150 %: a ~250 px bar) the wrapped note made it tall
+   enough to cover the docked legend; the phone layout drops it the same way */
+@media (min-width: 701px) and (min-height: 501px) and (max-height: 700px) { body:has(.tl-card:not([hidden])) .rp-note:not(.rp-caveat) { display: none; } }
 .rp-ctl { display: flex; align-items: center; gap: 6px; margin-top: 6px; flex-wrap: wrap; }
 .rp-ctl:not(:has(> :not([hidden]))) { display: none; }
 .rp-bar [hidden] { display: none !important; }

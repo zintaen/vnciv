@@ -41,21 +41,29 @@ export function install(app) {
   const card = document.createElement("div");
   card.className = "panel tlx-card";
   card.hidden = true;
-  card.setAttribute("role", "status");
   document.body.appendChild(card);
 
+  // Built once per sweep and then only updated: re-rendering each year would drop keyboard focus from its buttons.
+  // (No live region of its own: the year bar's label already announces each year.)
   function renderCard() {
     const lens = app.state.lens, y = tl.year;
-    card.innerHTML = `<span class="tlx-k">${esc(t("Fast-forward {from} → now", { from: years[0] ?? FROM }))}</span><span class="tlx-lens">${esc(t(lens?.name || ""))}</span>`
-      + `<b class="tlx-y">${esc(y == null ? t("Now") : String(y))}</b>`
-      + `<span class="tlx-btns"><button type="button" class="tlx-stop">■ ${esc(t("Stop"))}</button>`
-      + `<button type="button" class="tlx-snd" aria-pressed="${music}" aria-label="${esc(t("Soundtrack"))}" title="${esc(t("Soundtrack (synthesised in the browser)"))}">${music ? "🔊" : "🔈"}</button>`
-      + (app.video ? `<button type="button" class="tlx-vid" title="${esc(t("Download this sweep as a 15-second video"))}">⬇ ${esc(t("Video"))}</button>` : "")
-      + `</span>`;
-    card.querySelector(".tlx-stop").onclick = () => stop();
-    card.querySelector(".tlx-snd").onclick = () => { music = !music; music ? track.start() : track.stop(); renderCard(); };
-    const v = card.querySelector(".tlx-vid");
-    if (v) v.onclick = () => { stop(); app.video.open(btn); };
+    if (!card.firstChild) {
+      card.innerHTML = `<span class="tlx-k"></span><span class="tlx-lens"></span><b class="tlx-y"></b>`
+        + `<span class="tlx-btns"><button type="button" class="tlx-stop">■ ${esc(t("Stop"))}</button>`
+        + `<button type="button" class="tlx-snd" aria-label="${esc(t("Soundtrack"))}" title="${esc(t("Soundtrack (synthesised in the browser)"))}"></button>`
+        + (app.video ? `<button type="button" class="tlx-vid" title="${esc(t("Download this sweep as a 15-second video"))}">⬇ ${esc(t("Video"))}</button>` : "")
+        + `</span>`;
+      card.querySelector(".tlx-stop").onclick = () => stop();
+      card.querySelector(".tlx-snd").onclick = () => { music = !music; music ? track.start() : track.stop(); renderCard(); };
+      const v = card.querySelector(".tlx-vid");
+      if (v) v.onclick = () => { stop(); app.video.open(btn); };
+    }
+    card.querySelector(".tlx-k").textContent = t("Fast-forward {from} → now", { from: years[0] ?? FROM });
+    card.querySelector(".tlx-lens").textContent = t(lens?.name || "");
+    card.querySelector(".tlx-y").textContent = y == null ? t("Now") : String(y);
+    const snd = card.querySelector(".tlx-snd");
+    snd.setAttribute("aria-pressed", String(music));
+    snd.textContent = music ? "🔊" : "🔈";
   }
 
   function go(k) {
@@ -92,6 +100,7 @@ export function install(app) {
     running = false;
     clearInterval(timer); clearTimeout(timer);
     track.stop();
+    if (card.contains(document.activeElement)) btn.focus({ preventScroll: true }); // (Stop from the keyboard: focus stays near)
     card.hidden = true;
     btn.setAttribute("aria-pressed", "false");
     btn.textContent = "⏩";

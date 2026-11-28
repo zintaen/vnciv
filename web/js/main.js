@@ -771,7 +771,9 @@ async function main() {
     const at = linkAt && cam.x === linkAt.x && cam.y === linkAt.y && cam.scale === linkAt.s ? linkAt.at : null;
     linkAt = null;
     if (at && !cam.moving && cam.scale > 0) {
-      const a = visibleArea(), s = cam.scale;
+      // the zoom too: it was clamped to the dock-less minimum (a phone's 0.9 × fit), and a link's zoomed-out view
+      // beside an advisor / the data hub came back ~2× closer on every reload or language switch
+      const a = visibleArea(), s = (cam.scale = cam.clampScale(fitScale() * 2 ** at[2]));
       cam.x = at[0] - ((a.x0 + a.x1) / 2 - cam.w / 2) / s;
       cam.y = at[1] - ((a.y0 + a.y1) / 2 - cam.h / 2) / s;
       cam.clamp();
@@ -1026,6 +1028,7 @@ async function main() {
 
   let lastSelSig = "";
   function afterSelect() {
+    if (state.selectedCity || state.selectedState != null) document.body.classList.remove("dock-front"); // (app/api.js dock)
     hideTooltip();
     describeCanvas();
     requestDraw();
@@ -1732,6 +1735,25 @@ async function main() {
     });
     document.addEventListener("pointerdown", (e) => { if (!cond.contains(e.target)) shut(); }, true);
     ui.esc.register({ id: "status", isOpen: () => !!cond.querySelector(".cond-btn[aria-expanded='true']"), close: () => shut() });
+    // Desktop, last resort for what the width rules in style.css cannot foresee (a wide left dock with the storms card
+    // and the docked legend, the season calendar beside History and a province): a row that would run into one of
+    // these steps out of sight (visibility: it keeps its box to measure) until there is room again.
+    let crowdQ = 0;
+    const crowd = () => {
+      crowdQ = 0;
+      const r = cond.getBoundingClientRect();
+      const hit = !isMobile() && r.width > 0 && [...document.querySelectorAll("#legend, .tl-card, #city-panel, .xp-cal")].some((el) => {
+        const o = el.getBoundingClientRect();
+        return o.width > 0 && Math.min(r.right, o.right) - Math.max(r.left, o.left) > 2 && Math.min(r.bottom, o.bottom) - Math.max(r.top, o.top) > 2;
+      });
+      if (hit && !cond.classList.contains("crowded")) shut();
+      cond.classList.toggle("crowded", hit);
+    };
+    const queue = () => { crowdQ ||= requestAnimationFrame(crowd); };
+    new MutationObserver(queue).observe(document.body, { attributes: true, attributeFilter: ["class", "style"] }); // panel-open, dock-open, --dock-*
+    new MutationObserver(queue).observe(document.body, { attributes: true, attributeFilter: ["hidden"], subtree: true }); // cards, legend
+    if (typeof ResizeObserver === "function") { const ro = new ResizeObserver(queue); ro.observe(cond); const lg = document.getElementById("legend"); if (lg) ro.observe(lg); }
+    addEventListener("resize", queue);
   }
   const modeLayer = ui.esc.register({ id: "mode", isOpen: () => !!modes.mode, close: () => modes.escape() });
   events.on("mode", (e) => { if (e?.name) modeLayer.opened(); });

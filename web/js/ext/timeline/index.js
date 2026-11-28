@@ -43,7 +43,7 @@ export async function install(app) {
   // before the card: Esc closes a replay first. On phones the storms card steps aside while a storm replays.
   let cardAside = false;
   const replay = createReplay(app, T, { onClose: (kind) => {
-    if (kind === "storms" && cardAside) { cardAside = false; cardEl.hidden = !card; }
+    if (kind === "storms" && cardAside) { cardAside = false; cardEl.hidden = !card || (card.kind === "storms" && cramped()); }
   } });
 
   let year = null; // null = now
@@ -291,13 +291,20 @@ export async function install(app) {
   // A storm whose 100 km reach covers only Hoàng Sa / Trường Sa hexes: the national counts (disasters.json) leave it out
   const remote = new Set(raw.remote || []);
   const offshoreOnly = (s) => s.cells.length > 0 && s.cells.every((i) => remote.has(i));
-  // Not in a story without room for it: on a phone it covered all the map between the top bar and the story sheet; on a
-  // 768 px tablet the docked story leaves ~430 px of map, where it covered the legend. (The story's storm steps replay
-  // through replay.storms, not the card.) 570 px: the 300 px card, the 230 px docked legend and their margins.
-  const storyCramped = () => app.mode === "story"
-    && (app.isMobile?.() || innerWidth - (parseFloat(getComputedStyle(document.body).getPropertyValue("--dock-right")) || 0) < 570);
+  // The storms card steps aside while there is no room for it, and comes back with the room: in a story on a phone (it
+  // covered all the map between the top bar and the story sheet; the story's storm steps replay through replay.storms),
+  // and on desktop beside a dock when less than 570 px of map is left of the docks and an open province panel (the
+  // 300 px card, the 230 px docked legend and their margins: a 768 px tablet's story, the data hub at 150 % zoom).
+  // (--dock-right is what CSS leaves: 0 where the panel covers the right dock.)
+  const cramped = () => {
+    if (app.isMobile?.()) return app.mode === "story";
+    const b = document.body, cs = getComputedStyle(b), px = (k) => parseFloat(cs.getPropertyValue(k)) || 0;
+    return b.classList.contains("dock-open") && innerWidth - px("--dock-left") - px("--dock-right") - (b.classList.contains("panel-open") ? 382 : 0) < 570;
+  };
+  const fitCard = () => { if (card?.kind === "storms" && !cardAside) cardEl.hidden = cramped(); };
+  for (const ev of ["resize", "select", "mode"]) app.on(ev, () => requestAnimationFrame(fitCard));
   function renderCard() {
-    if (!card && year != null && lensId() === STORM_LENS && !stormsDismissed && !storyCramped()) card = { kind: "storms" };
+    if (!card && year != null && lensId() === STORM_LENS && !stormsDismissed) card = { kind: "storms" };
     if (card?.kind === "storms" && (year == null || lensId() !== STORM_LENS)) card = null;
     if (!card) { cardEl.hidden = true; return; }
     let head = "", body = "";
@@ -325,7 +332,7 @@ export async function install(app) {
     }
     cardEl.setAttribute("aria-label", head);
     cardEl.innerHTML = `<div class="tl-card-head"><span>${esc(head)}</span><button type="button" class="icon-btn tl-card-close" aria-label="${esc(t("Close"))}">✕</button></div><div class="tl-card-body">${body}</div>`;
-    cardEl.hidden = false;
+    cardEl.hidden = card.kind === "storms" && cramped();
   }
   // The History list: filtered by category chip and search text, grouped by era; each era is its own <ol> that the
   // browser skips rendering while off-screen (content-visibility).
@@ -466,7 +473,10 @@ export async function install(app) {
     marks.innerHTML = W > 0 ? groups.map((g) => {
       const of = evs.filter((e) => g.years.includes(e.year));
       const label = of.map((e) => `${fmtDate(e)}: ${titleOf(e)}`);
-      return `<button type="button" class="tl-mark" data-id="${esc(of[0].id)}" data-n="${of.length}" style="left:${((g.x / W) * 100).toFixed(2)}%" title="${esc(label.join("\n"))}" aria-label="${esc(label.join("; "))}"></button>`;
+      // the tooltip lists every event; the spoken name of a several-event mark stays short (it opens the list)
+      const yrs = g.years.length > 1 ? `${g.years[0]}–${g.years.at(-1)}` : String(g.years[0]);
+      const name = of.length > 1 ? t("{years}: {n} events, opens the History list", { years: yrs, n: of.length }) : label[0];
+      return `<button type="button" class="tl-mark" data-id="${esc(of[0].id)}" data-n="${of.length}" style="left:${((g.x / W) * 100).toFixed(2)}%" title="${esc(label.join("\n"))}" aria-label="${esc(name)}"></button>`;
     }).join("") : "";
   }
   if (typeof ResizeObserver === "function") new ResizeObserver(() => renderMarks()).observe(marks); // (the track's width sets how many marks fit)

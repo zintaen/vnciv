@@ -35,7 +35,8 @@ jobs:
           node tools/check_format.mjs vi
           node tools/check_format.mjs en
       - name: JS syntax
-        run: find web/js -name '*.js' -print0 | xargs -0 -n1 node --check
+        # every file is an ES module; plain `node --check` parses .js as a script and misses module-only errors
+        run: for f in $(find web/js -name '*.js'); do node --input-type=module --check < "$f" || { echo "syntax: $f"; exit 1; }; done
 
   # The site is a build (tools/build.py: esbuild bundles + minifies js/, CSS minified and inlined) checked in Chromium
   # before the upload. Pull requests build and smoke-test too; only pushes to main upload and deploy.

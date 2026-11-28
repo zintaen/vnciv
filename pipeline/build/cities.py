@@ -191,6 +191,7 @@ def build():
     cells_of = W.county_cells()
 
     cities, used = [], set()
+    parts = Counter(u["new"] for u in olds)  # former provinces per 2025 province
     for k, u in enumerate(olds):
         r = rows[u["iso"]]
         lon, lat = seats[u["iso"]]
@@ -202,7 +203,9 @@ def build():
         used.add(cell)
         new_abbr = next(n["abbr"] for n in news if n["name"] == u["new"])
         c = {"id": u["iso"], "name": u["seat"],
-             "full": u["name"] if u["seat"] == u["name"] else f"{u['seat']} · {u['name']} (former province)",
+             # "(former province)" only where the 2025 province merged several: one that kept its borders is still the same
+             # province (Vinh · Nghệ An)
+             "full": u["name"] if u["seat"] == u["name"] else f"{u['seat']} · {u['name']}" + (" (former province)" if parts[u["new"]] > 1 else ""),
              "province_old": u["name"], "province_new": u["new"],
              "states": [new_abbr], "metro": True, "capital": u["iso"] == CAPITAL_ISO,
              "x": round(x, 1), "y": round(y, 1), "cell": cell, **econ([r], GROWTH_YEARS),

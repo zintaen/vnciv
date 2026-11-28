@@ -216,6 +216,8 @@ export async function install(app) {
     if (S.view === "chart") filterCards();
     if (S.view === "rank" && S.tbl) filterRows();
     if (focusSel) body.querySelector(focusSel)?.focus({ preventScroll: true });
+    // a link that switched the view (Province charts ›, a ranked place) is gone: keyboard focus goes to the view's tab
+    if (keep && !keep.isConnected && !dock.contains(document.activeElement)) q(".an-tabs [aria-pressed='true']")?.focus();
     syncMap();
   }
 
@@ -750,14 +752,20 @@ export async function install(app) {
     save(C.rankTable(th, geo, yr, lvl, app.data.sources || []), `${th.id}_${yr}_${lvl}`, format === "json" ? "json" : "csv");
     return true;
   }
-  // Share & download: "Download the data" opens the table here, where the CSV / JSON buttons are.
+  // Share & download: "Download the data" opens the selected place's charts (its "All series" download), else the
+  // table, and takes focus to the first CSV button (under the 34-row table, it was out of sight).
   const emb = document.getElementById("share-pop")?.querySelector('[data-act="embed"]');
   if (emb) {
     const b = document.createElement("button");
     b.type = "button";
     b.className = "sp-item an-share";
     b.innerHTML = `<span class="emoji" aria-hidden="true">⤓</span><span>${esc(t("Download the data"))} <span class="muted">CSV, JSON</span></span>`;
-    b.addEventListener("click", () => { app.share?.close?.(false); open("rank", { theme: null, tbl: true }); });
+    b.addEventListener("click", async () => {
+      app.share?.close?.(false);
+      const p = selectedPlace();
+      if (!(await open(p ? "chart" : "rank", p ? { p, theme: null } : { theme: null, tbl: true }))) return;
+      setTimeout(() => { const d = q(".an-dl button"); d?.scrollIntoView({ block: "center" }); d?.focus({ preventScroll: true }); }, 50);
+    });
     emb.after(b);
   }
   // The former table view's API: the current theme as the hub's table (nothing on Terrain or a theme it cannot rank).

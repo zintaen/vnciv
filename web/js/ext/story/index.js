@@ -233,7 +233,7 @@ export async function install(app) {
       <div class="story-body" aria-live="polite" aria-atomic="true"><h3 class="story-title" tabindex="-1">${esc(s.title)}</h3>
         <ul class="story-facts">${s.facts.map((f) => `<li>${esc(f)}</li>`).join("")}</ul></div>
       ${relatedHtml(ch)}
-      <p class="story-cite">${esc(t("Source"))}: ${s.cite.map((c) => `<a href="${esc(c.url)}" target="_blank" rel="noopener noreferrer">${esc(c.label)}</a>`).join(" · ")}</p>
+      <p class="story-cite">${esc(t("Source"))}: ${s.cite.map((c) => `<a href="${esc(c.url)}" target="_blank" rel="noopener noreferrer">${esc(t(c.label))}</a>`).join(" · ")}</p>
       <div class="story-ctl"><button type="button" class="btn" data-act="prev" ${i === 0 ? "disabled" : ""} aria-label="${esc(t("Previous step (←)"))}">‹ ${esc(t("Back"))}</button>
         ${i < n - 1 ? `<button type="button" class="btn story-next" data-act="next" aria-label="${esc(t("Next step (→)"))}">${esc(t("Next"))} ›</button>`
           : `${endHtml(ch)}<button type="button" class="btn story-next" data-act="chapters">${esc(t("Other stories"))}</button>`}</div>
@@ -359,7 +359,9 @@ function injectStyle() {
 .story-fly { border-color: var(--gold-bright); color: #fff3cf; background: linear-gradient(180deg, #8a6c2c, #5a4a24); }
 .story-keys, .story-note, .story-small { margin: 8px 0 0; color: var(--ink-dim); font-size: 11px; line-height: 1.35; }
 .story-yr { color: var(--ink-dim); font-size: 10.5px; }
-@media (max-width: 700px), (max-height: 500px) and (max-width: 1000px) { .story-dock .story-root { padding: 14px 12px 12px; } .story-keys { display: none; } }`;
+@media (max-width: 700px), (max-height: 500px) and (max-width: 1000px) { .story-dock .story-root { padding: 14px 12px 12px; } .story-keys { display: none; } }
+/* a landscape phone's half sheet (~195 px) put Back / Next below the fold on 71 of 101 steps: they stay pinned at its foot */
+@media (max-height: 500px) and (max-width: 1000px) { .story-dock .story-ctl { position: sticky; bottom: 0; z-index: 1; margin-top: 6px; padding: 6px 0 10px; background: var(--panel); } }`;
   const el = document.createElement("style");
   el.id = "story-style";
   el.textContent = css;

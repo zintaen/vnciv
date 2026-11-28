@@ -139,9 +139,12 @@ kbd {
 /* The status row (round 16 coherence #8): one row of small chips at the top left, [☾ time] [MODEL GFS] [● right now],
    from ext/daynight, ext/atmos and ext/now. Each chip is a button; a click shows its details under the row (main.js
    opens one at a time). Their own CSS only styles their content; this places them. */
-.conditions { position: fixed; z-index: 19; left: calc(10px + var(--dock-left, 0px)); top: calc(var(--topbar-h) + 10px); display: flex; flex-wrap: wrap;
-  align-items: flex-start; gap: 6px; max-width: min(560px, calc(100vw - 20px - var(--dock-left, 0px) - var(--dock-right, 0px))); pointer-events: none; }
+/* --cond-l: its left offset (a History card moves it), --cond-r: room kept at the right (a province panel): the
+   width follows both, so the row wraps instead of running under the panel (1024 px, History + a province) */
+.conditions { --cond-l: 10px; --cond-r: 0px; position: fixed; z-index: 19; left: calc(var(--cond-l) + var(--dock-left, 0px)); top: calc(var(--topbar-h) + 10px); display: flex; flex-wrap: wrap;
+  align-items: flex-start; gap: 6px; max-width: min(560px, calc(100vw - var(--cond-l) - 10px - var(--cond-r) - var(--dock-left, 0px) - var(--dock-right, 0px))); pointer-events: none; }
 .conditions:empty { display: none; }
+.conditions.crowded { visibility: hidden; } /* (main.js: it would run into the docked legend, a card or the panel) */
 .conditions > * { pointer-events: auto; max-width: 100%; }
 #conditions > .dn-clock { order: 0; }
 #conditions > .at-badge { order: 1; }
@@ -159,10 +162,10 @@ kbd {
   background: linear-gradient(180deg, var(--panel-2), var(--panel)); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 8px 24px rgba(0,0,0,.45); }
 .cond-more > div { flex-basis: 100%; }
 /* an open History card sits in the same corner: the row steps to its right */
-body:has(.tl-card:not([hidden])) .conditions { left: calc(324px + var(--dock-left, 0px)); }
+body:has(.tl-card:not([hidden])) .conditions { --cond-l: 324px; }
 @media (min-width: 701px) and (min-height: 501px), (min-width: 1001px) {
   /* an open province panel: the row wraps beside it, not under it (the weather chip ran under the panel) */
-  body.panel-open .conditions { max-width: min(560px, calc(100vw - 20px - 382px - var(--dock-left, 0px) - var(--dock-right, 0px))); } }
+  body.panel-open .conditions { --cond-r: 382px; } }
 /* a right dock (a story, the borders) beside an open province panel left ~290 px of map at 1024 px (the year bar ran
    under the panel, the legend under the storms card): on smaller desktops the panel covers the dock instead, and
    everything that keeps clear of the dock (--dock-right) lays out as if it were closed; closing the panel shows it again */
@@ -327,7 +330,7 @@ body:has(.tl-card:not([hidden])) .conditions { left: calc(324px + var(--dock-lef
 .cp-kind { font-size: 10px; letter-spacing: .22em; text-transform: uppercase; color: var(--gold); line-height: 1.4; margin-bottom: 2px; padding-right: 34px; }
 .cp-name { margin: 0; font-weight: normal; font-family: var(--serif); font-size: 24px; letter-spacing: .06em; text-transform: uppercase; color: var(--gold-bright); padding-right: 34px; line-height: 1.3; padding-top: .12em; }
 .cp-name .cap { color: #ffe9a8; }
-.cp-full { color: var(--ink-dim); font-size: 12px; margin-top: 3px; }
+.cp-full { color: var(--ink-dim); font-size: 12px; margin-top: 3px; padding-right: 34px; } /* (clear of the share button) */
 .chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
 .chip { font: 11px var(--sans); letter-spacing: .06em; padding: 1px 7px; border-radius: 9px; border: 1px solid rgba(201,164,92,.5); background: rgba(0,0,0,.25); color: var(--gold-bright); }
 button.chip { cursor: pointer; }
@@ -340,6 +343,7 @@ button.chip:hover { background: rgba(201,164,92,.2); }
 .cp-pop .growth .since { color: var(--ink-dim); font-size: 12px; }
 .cp-pop .pop-year { color: var(--ink-dim); font-size: 12px; }
 .cp-close { position: absolute; top: 10px; right: 10px; }
+.cp-share { position: absolute; top: 44px; right: 10px; } /* under the close button (app/share.js data-share) */
 .cp-section { padding: 10px 16px 4px; }
 .cp-section h3 {
   margin: 4px 0 8px; font-family: var(--serif); font-weight: normal; font-size: 12px; letter-spacing: .18em;
@@ -758,7 +762,9 @@ svg.gh { vertical-align: -1px; margin-right: 3px; }
     #dock-row > .lens-dock { flex: 0 1 auto; }
     /* basis 0: the row breaks lines on the basis, and the year bar's content basis wrapped it onto its own row as soon
        as the row was ~90 px narrower (a notched iPhone's side insets) */
-    #turn { margin: 0 4px; flex: 1 1 0; min-width: 250px; }
+    /* 290: the bar's own content (‹ year › track ▶ ⏩ 📜, "Hiện tại"); 250 let it overflow both ends at 667 × 375 and
+       clip the ‹ button off-screen. Under 700 px the Stories label goes (icon + title stay) so it still fits one row. */
+    #turn { margin: 0 4px; flex: 1 1 0; min-width: 290px; }
     /* the full-width legend took ~240 of the ~260 px of map between the chips and the bottom row (any theme hid the
        map): a compact card at the left, like the docked one; behind a sheet only its top showed, so it steps aside */
     .legend { width: 340px; max-width: calc(100% - 16px); align-self: flex-start; }
@@ -787,7 +793,7 @@ svg.gh { vertical-align: -1px; margin-right: 3px; }
   #btn-search-b { margin-left: auto; }
   .lens-more { min-width: 0; flex: 0 1 auto; }
   .lens-more .bp-v { max-width: 7.5em; }
-  @media (max-width: 370px) { .lens-dock .dock-story .lbl { display: none; } }
+  @media (max-width: 370px), (max-height: 500px) and (max-width: 700px) { .lens-dock .dock-story .lbl { display: none; } }
   #tb-menu-list .m-phone { display: inline-flex; }
   body.panel-open #minimap-wrap { display: none; }
 
@@ -802,11 +808,15 @@ svg.gh { vertical-align: -1px; margin-right: 3px; }
   .app-sheet.dragging-sheet { transition: none; }
   .app-sheet .sheet-grip { display: none; } /* the extensions' own grip bars: the handle replaces them */
   .sheet-handle {
-    display: block; position: fixed; left: 50%; width: 120px; height: 26px; margin-left: -60px; z-index: 26; padding: 0;
+    display: block; position: fixed; left: 50%; width: 120px; height: 26px; margin-left: -60px; z-index: 24; padding: 0;
     border: 0; background: none; cursor: grab; touch-action: none; border-radius: 0 0 8px 8px;
     transition: bottom .2s cubic-bezier(.2,.8,.3,1);
   }
   .sheet-handle[hidden] { display: none; }
+  /* each handle stacks with its own sheet (it follows it in the DOM, so it sits on it): all at 26, the handle of a
+     story sheet under the province sheet was the one on top, and dragging the province's grip resized the story */
+  #city-panel + .sheet-handle { z-index: 25; }
+  body.dock-front :is(.app-dock, .xp-cal.app-sheet) + .sheet-handle { z-index: 26; }
   .sheet-handle.dragging-sheet { transition: none; }
   .sheet-handle::before { content: ""; position: absolute; left: 50%; top: 8px; width: 44px; height: 5px; margin-left: -22px; border-radius: 3px; background: rgba(201,164,92,.7); }
   .sheet-handle:focus-visible { outline: 2px solid var(--gold-bright); outline-offset: -2px; }
@@ -822,6 +832,7 @@ svg.gh { vertical-align: -1px; margin-right: 3px; }
     border-radius: 14px 14px 0 0; border: 1px solid var(--line); border-bottom: none; border-left: none; border-right: none;
     padding-bottom: env(safe-area-inset-bottom); box-shadow: 0 -8px 30px rgba(0,0,0,.55);
   }
+  body.dock-front :is(.app-dock, .xp-cal.app-sheet) { z-index: 26; } /* opened after the selection sheet: above it (app/api.js dock, sheet) */
   /* Notched iPhones in landscape (viewport-fit=cover): keep controls and text out of the notch / rounded corners. The
      insets are 0 in portrait and on other phones, so nothing moves there. Sheets and full-screen cards take transparent
      side borders: their background still runs to the edge, their content starts inside the safe area. */
@@ -834,6 +845,7 @@ svg.gh { vertical-align: -1px; margin-right: 3px; }
   .sheet-grip::before { content: ""; position: absolute; left: 50%; top: 6px; width: 44px; height: 4px; margin-left: -22px; border-radius: 2px; background: rgba(201,164,92,.6); }
   .cp-head { padding-top: 18px; touch-action: none; }
   .cp-close { top: 14px; width: 32px; height: 32px; }
+  .cp-share { top: 52px; width: 32px; height: 32px; }
   .cp-name { font-size: 21px; }
   .yield-tile .val { font-size: 13px; }
 

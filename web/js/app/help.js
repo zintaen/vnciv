@@ -37,7 +37,7 @@ const FEATURES = [
   ["📅", "Year bar", "step the map through the years; History lists the events", "#turn .tl-play"],
   ["📊", "Data & compare", "rankings, tables, charts, two provinces, split screen", "#btn-data, #btn-analysis"],
   ["📐", "Measure & range", "a path, a radius, or travel time from one point", "#btn-measure"],
-  ["⌗", "Historical boundaries", "the provinces from 1976 to 2026", "#btn-borders"],
+  ["⌗", "Historical boundaries", "the provinces from 1965 to 2026", "#btn-borders"],
   ["🔗", "Share & download", "a link, an image, a 15-second video, an embed", "#btn-share"],
   ["📖", "Almanac", "what every number means and where it comes from", "#btn-pedia"],
 ];

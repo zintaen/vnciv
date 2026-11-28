@@ -321,16 +321,20 @@ export function createEscStack() {
   const openOf = (L) => {
     try { return !!L.isOpen(); } catch (err) { console.error(`esc layer "${L.id}" isOpen() failed`, err); return false; }
   };
+  // Focus history: Esc that closes the layer holding focus hands it back to what had it before the layer opened
+  // (the search box, a menu item, a chip) instead of dropping it to <body>.
+  const recent = [];
+  const shown = (el) => !!el && el !== document.body && el.isConnected && el.getClientRects().length > 0;
   function scan() {
     for (const L of layers) {
       const o = openOf(L);
-      if (o && !L.was) L.at = ++seq;
+      if (o && !L.was) { L.at = ++seq; L.from = recent.findLast((el) => !L.el?.contains(el)) || null; }
       L.was = o;
     }
   }
   function register({ id = "", isOpen, close, el = null } = {}) {
     if (typeof isOpen !== "function" || typeof close !== "function") throw new Error("esc.register({id, isOpen, close, el?})");
-    const L = { id: String(id), isOpen, close, at: 0, was: false };
+    const L = { id: String(id), isOpen, close, el, at: 0, was: false };
     layers.push(L); // (isOpen() is first asked at the next scan: the owner may still be setting up)
     if (el && typeof MutationObserver === "function") new MutationObserver(scan).observe(el, { attributes: true, attributeFilter: ["hidden", "open"] });
     return {
@@ -349,12 +353,14 @@ export function createEscStack() {
     if (!L) return false;
     try { L.close(); } catch (err) { console.error(`esc layer "${L.id}" close() failed`, err); }
     L.was = openOf(L);
+    if (typeof document !== "undefined" && !shown(document.activeElement) && shown(L.from)) L.from.focus({ preventScroll: true });
     return true;
   }
   if (typeof document !== "undefined") {
     // after the handler that opened something has run (and once more for cards that flip in a moment later)
     const later = () => { setTimeout(scan, 0); setTimeout(scan, 450); };
     for (const ev of ["click", "keyup", "focusin"]) document.addEventListener(ev, later, true);
+    document.addEventListener("focusin", (e) => { recent.push(e.target); if (recent.length > 8) recent.shift(); }, true);
   }
   return { register, top, escape, scan, list: () => (scan(), layers.filter((L) => L.was).sort((a, b) => a.at - b.at).map((L) => L.id)) };
 }
@@ -434,6 +440,9 @@ export function createUi(app, { toast, onLayout, sheets = null }) {
     if (label) el.setAttribute("aria-label", label);
     el.style.setProperty("--dock-w", `${Math.max(200, Math.round(width))}px`);
     el.hidden = false;
+    // Phones: a dock opened now (e.g. from the province sheet's Charts / Compare tabs) comes above the selection sheet;
+    // a new selection puts the sheet back on top (main.js afterSelect).
+    document.body.classList.add("dock-front");
     layout();
     return el;
   }
@@ -456,7 +465,9 @@ export function createUi(app, { toast, onLayout, sheets = null }) {
     b.type = "button";
     b.className = "btn btn-ext" + (label ? "" : " btn-icon");
     if (title) b.title = title;
-    b.setAttribute("aria-label", title || label || id || "button");
+    // The spoken name starts with the visible label (WCAG 2.5.3: voice control says what it sees), then the title.
+    const name = label && title && !title.toLowerCase().startsWith(label.toLowerCase()) ? `${label}: ${title}` : title || label || id || "button";
+    b.setAttribute("aria-label", name);
     const glyph = ic ? (hasIcon(ic) ? icon(ic, "•", { size: 15 }) : `<span class="emoji" aria-hidden="true">${esc(ic)}</span>`) : "";
     b.innerHTML = `${glyph}${label ? `<span class="lbl">${esc(label)}</span>` : ""}`;
     if (onClick) b.addEventListener("click", (e) => onClick(e, b));
@@ -488,7 +499,9 @@ export function createUi(app, { toast, onLayout, sheets = null }) {
       if (!el || extSheets.has(el)) return;
       extSheets.add(el);
       sheets?.attach(el);
-      if (typeof MutationObserver === "function") new MutationObserver(() => layout()).observe(el, { attributes: true, attributeFilter: ["hidden"] });
+      // opened over a province sheet: above it, like a dock (the season calendar opened under it, out of sight)
+      const front = () => { if (!el.hidden) document.body.classList.add("dock-front"); };
+      if (typeof MutationObserver === "function") new MutationObserver(() => { front(); layout(); }).observe(el, { attributes: true, attributeFilter: ["hidden"] });
       layout();
     },
     sheetOpen,

@@ -1005,19 +1005,40 @@ advisor's "show roads, rail and forts" button; false if no toggle has that id (y
 `preset: false` keeps a toggle out of the presets: applying one never changes it and it is not compared to tell which
 preset is on (the colour-blind palette, high contrast, table view). `app.ui.applyPreset("clean" | "lively" |
 "everything") → bool` applies a preset from code exactly as its button does (the guide's palette and checklist).
+Group `display` holds **settings, not layers** (round 16 coherence #6): Hiệu ứng / Effects, Âm thanh / Sound, Ngày – đêm,
+Ô sống động, Bảng màu / Colour palette and Ngôn ngữ / Language, in that order (`DISPLAY_ORDER`), as the panel's **last**
+section. They are never counted on the Map button and presets never touch them (day–night stays in `layers=` for old
+links). `options: [{value, label}]` makes a toggle a radio row (the palette: default / cvd / hc; the language): `get()`
+→ its value, `set(value)`, `app.ui.setMapToggle(id, value)`, never in the hash; `mapToggles()` adds `value`.
+`action: true` makes it a button row that opens a panel (a switch never opens one: the season calendar): a click calls
+`set(!get())`, `get()` shows it pressed; never in the hash, never counted, presets skip it.
 
-**Top-bar buttons.** `app.ui.addTopButton({id, icon, label, onClick, title, menu?}) → button`: a button before the
-"Thêm ▾ / More ▾" menu; `menu: true` puts it in that menu instead (role=menuitem; advisors, 3D view and Share live
-there). Ids, `click()` and `focus()` keep working; focusing an item of the closed menu lands on `#btn-more`, and
+**Esc.** `app.ui.esc.register({id, isOpen() → bool, close(), el?}) → {opened(), remove()}` (app/api.js
+`createEscStack`): Esc closes the topmost open layer only, one per press, in the order the layers opened. Every panel,
+card, dialog, sheet, mode and tool registers once; an opening is noticed from `el` (its `hidden` / `open` attribute,
+watched), by a scan after each click, key and focus change, or by calling `opened()`. Core layers: Help, the Almanac,
+search, Share, the yield reports, the Map panel, the More menu, the status chips, the active mode (`onEscape()` as
+before) and the selection panel. `app.ui.esc.top()`, `.escape()` and `.list()` (open ids, top last) are for tests.
+Tips never take Esc (any key just puts a tip away). The focus-trapping cards (welcome, author, video, embed) handle Esc
+themselves. Legacy `app.on("escape")` handlers still run, but only when nothing on the stack is open: use the stack.
+
+**Status row.** `#conditions` holds one row of chips at the top left (clock, GFS weather, "lúc này"): a chip is
+`<div class="panel cond-chip"><button class="cond-btn" aria-expanded>…</button><div class="cond-more" hidden>…</div>`;
+main.js opens one chip's details at a time (a click elsewhere or Esc closes them). Tool panels must not sit on it.
+
+**Top-bar buttons.** `app.ui.addTopButton({id, icon, label, onClick, title, menu?, section?}) → button`: a button before the
+"Thêm ▾ / More ▾" menu; `menu: true` puts it in that menu instead (role=menuitem), at the end of its labelled section
+(`section`: "data" Dữ liệu, "map" Trên bản đồ (default), "share" Chia sẻ, "app" Khác for the phone-only items; each a
+role=group, hidden while empty). Ids, `click()` and `focus()` keep working; focusing an item of the closed menu lands on `#btn-more`, and
 `aria-pressed` on an item becomes `menuitemcheckbox` / `aria-checked`.
-Default map layers (no `layers=` in the URL), the "Sống động / Lively" preset: roads, rail, hubs, rivers, wonders,
-places, moving traffic, ambient, hexlife, the living switches (trees, homes, seasons, boats, tet; on phones too),
-day–night, the GFS weather layer and military on; everything else off.
+Default map layers (no `layers=` in the URL), the "Sinh động / Lively" preset: roads, rail, hubs, rivers, wonders,
+places, moving traffic, ambient, the living switches (trees, homes, seasons, boats, tet; on phones too), the GFS
+weather layer and military on (plus the Display settings day–night and living tiles); everything else off.
 **Presets.** "Show on the map" opens with three presets (app/api.js `PRESETS`, a segmented control with
-`aria-pressed`): "Gọn / Clean" = roads, rail, rivers, places; "Sống động / Lively" = the default set above; "Toàn cảnh /
+`aria-pressed`): "Gọn / Clean" = roads, rail, rivers, places; "Sinh động / Lively" = the default set above; "Toàn cảnh /
 Everything" = Lively plus peaks, passes, lakes, gates, parks, crafts, festivals, battles, relics, worship, hospitals,
 universities, markets, beaches, reserves, metro, bridges and communes. A preset turns every other switch off, never
-touches military or Effects (`PRESET_KEEP`), and is one re-render and one debounced hash write (`layers=` as usual, so a
+touches military or the Display settings (`PRESET_KEEP`, group `display`), and is one re-render and one debounced hash write (`layers=` as usual, so a
 shared link still sets the switches). `app.ui.mapPreset()` → the preset the layer switches match, or null ("Tuỳ chỉnh /
 Custom"; preferences such as hexlife are not compared). Groups other than display, transport, geography and living start
 collapsed (a header button with `aria-expanded`/`aria-controls`, "N đang bật" and a chevron); the user's choice per
@@ -1032,14 +1053,20 @@ button sits on its top edge, outside the element (an owner's children stay its o
 to resize, flick to the next height, drag the selection panel below its peek to close it; tap / Enter / Space steps
 peek → half → full → half, ↑ / ↓ one step, Home / End peek / full. The map's usable area (`app.visibleArea()`) ends
 at the sheet's top and follows its height. `app.ui.sheet(el)`: phones only (desktop unchanged); while `el` shows
-(`el.hidden` false) it counts as an open dock (`body.dock-open`: the year bar moves up, the map frames above it);
+(`el.hidden` false) it counts as an open dock (`body.dock-open`: the year bar hides until it closes, the map frames above it);
 `app.ui.sheetOpen()` says whether one shows. The season calendar uses it. The bottom row on phones also holds
 Search (focuses the search box) and More (opens the "Thêm" menu above it).
 
 **Loading, offline, updates.** index.html starts the first frame's downloads (world.bin, cities, nation, states,
 resources, lenses_index) from `js/app/boot.js` (an async module, also imported first by main.js; main.js takes each
 response once: not `<link rel=preload as=fetch>`, which WebKit never matches to fetch(), so Safari fetched them twice) and modulepreloads main.js's whole static import tree (`tools/preload.py` rewrites the block
-between its markers; CI runs it before the upload). The first frame renders only the screen; for 6 s after it, a
+between its markers for the unbundled source). **The deployed site is a build** (`tools/build.py`, CI only; `pipeline serve` and tools/regress.py use the source): esbuild
+bundles and minifies `js/` with code splitting (main.js, each `ext/<name>/index.js` and `i18n/vi.js` are entries at their
+source paths, shared code in `js/chunks/`; ext/index.js's `import(spec)` becomes literal imports; i18n.js imports the
+dictionary only in Vietnamese, which boot.js modulepreloads early; module workers and boot.js are standalone), the
+stylesheets index.html links are minified and inlined, the modulepreload block lists main.js's static chunks, and
+`tools/smoke_built.py` loads the result in Chromium under the real CSP before the upload. A module that uses
+`import.meta.url` (worker or CSS URLs) must be an entry: the build fails otherwise. The first frame renders only the screen; for 6 s after it, a
 change to the cached map (an extension's layers, data arriving) waits up to 250 ms so the next ones share one
 render (a pan off the cache or a zoom renders at once; during a camera flight in that window or in the first-visit
 intro it waits for the landing while the scaled cache covers the view at most 2× zoomed in, not during a lens fade).
@@ -1204,8 +1231,8 @@ Each lives in `web/js/ext/<name>/`, adds its toggles with `app.ui.addMapToggle` 
   on portrait screens).
 - **story**: hash keys `story=<chapter id>&step=n` (doimoi, mekong, yagi, p34, bachdang, thanglong, railway, expressway, bacninh,
   hcmc, forest, unesco, sea, ageing, floods, highlands; `app.story.chapters`), chapters grouped by `theme` (history | growth |
-  nature | people) in the picker, a chapter's data files loaded when it opens, `story=split&cmp=<lens|terrain>~<year|now>`,
-  `story=pair&pp=A,B`. Uses `app.timeline.replay` (`storms`, `merger`, `forest`, `close`, `kind`).
+  nature | people) in the picker, a chapter's data files loaded when it opens. The old links `story=split&cmp=…` and
+  `story=pair&pp=A,B` open the data hub's tabs (`app.analysis.legacy`) and are rewritten as `an=`. Uses `app.timeline.replay` (`storms`, `merger`, `forest`, `close`, `kind`).
 - **atmos**: weather from the NOAA GFS model (public domain), switch `weather`, ON by default (in the Lively and
   Everything presets). The browser fetches one file, `https://lvnzcwjxreamelewdwql.supabase.co/storage/v1/object/public/vnciv-weather/now.json`
   (CSP `connect-src` allows that origin; HTTP-cached 10 min), made every 3 hours by `.github/workflows/weather.yml` →
@@ -1244,9 +1271,11 @@ Each lives in `web/js/ext/<name>/`, adds its toggles with `app.ui.addMapToggle` 
   sit). Debug handle `app.hexlife`. Each time the card is filled it emits `"hexcard"` `{cell, el}` (`el` = the card's inner box) so other
   extensions can add to it; `app.hexlife.place()` re-positions it after its height changed, `app.hexlife.cell` is the
   open card's cell (-1 = none).
-- **video** (`ext/video/`, phase F): "Tải video 15 giây / Download a 15-second video" (More menu and the Share popover):
+- **video** (`ext/video/`, phase F): "Tải video 15 giây / Download a 15-second video" (the "Chia sẻ & tải về / Share &
+  download" popover: link, image, video, embed, data):
   a story chapter (one segment per step), a storm replay, the 63→34 merger, the historical borders (one per frame), a
-  fly-along or the current theme year by year (2010→), at 9:16 (1080×1920) or 16:9 (1920×1080), 30 fps, 13.5 s of map plus
+  fly-along or the current theme year by year (only the years its series has figures for: `plan.js seriesYears`,
+  e.g. exports 2024–2025), at 9:16 (1080×1920) or 16:9 (1920×1080), 30 fps, 13.5 s of map plus
   a 1.5 s end card. Drawn frame by frame off-screen (`render.js`: the map framed like `app.visibleArea()`, overlays,
   motion items, banners, then title / caption / source / CyberSkill badge) while a virtual clock replaces
   `performance.now()` and holds `requestAnimationFrame` (restored in a `finally`); a replay's time scale is set so it
@@ -1258,24 +1287,38 @@ Each lives in `web/js/ext/<name>/`, adds its toggles with `app.ui.addMapToggle` 
   card opens, cached per cell / place; only CC0, public domain, CC BY and CC BY-SA files, each with author, licence and
   file-page link; CSP allows `connect-src https://commons.wikimedia.org https://www.wikidata.org` and `img-src
   https://upload.wikimedia.org https://thumb.wikimedia.org`); a search pick of a point or city and a click on an everyday
-  place / geography site / wonder open the card with that place's name. Modes `measure` (great-circle path) and `radius`
-  (hex-level counts inside a circle) with hash key `measure=x,y;x,y…` or `measure=r<km>@x,y`; fly-along journeys
-  (`app.explore.fly("rail_ns" | "mekong" | "red")`, hash `fly=<id>`); the "Season calendar" switch (`seasoncal`, group
-  `living`) reading `seasons.json` (`pipeline/build/ext_seasons.py`: storms by month, festivals' solar dates per lunar
+  place / geography site / wonder open the card with that place's name. "Đo & phạm vi / Measure & range" (one More-menu item,
+  `#btn-measure`): three tabs in the right dock, each an app mode: `measure` (great-circle path), `radius` (hex-level
+  counts inside a circle), with hash key `measure=x,y;x,y…` or `measure=r<km>@x,y`, and `travel` (ext/travel); the
+  radius centre and the travel origin carry over between tabs; `app.explore.toolHead(tab)` and `app.explore.dock(panel,
+  label)` give a tab its head and its dock. "Bay dọc tuyến / Fly along the route" (`app.explore.fly("rail_ns" | "mekong"
+  | "red")`, hash `fly=<id>`): the last step of the railway, Mekong and Thăng Long stories; the "Lịch mùa / Season
+  calendar" panel (`app.explore.seasons.open() / close() / setMonth(y, m)`; a Map-panel button row `seasoncal`, group
+  `living`, `action: true`), whose month is the one month control (it drives the Rice seasons layer through
+  `app.living.setMonth(m | null)`), reading `seasons.json` (`pipeline/build/ext_seasons.py`: storms by month, festivals' solar dates per lunar
   year, sourced flower and terrace seasons with their quotes) and `living.json`.
 
 ## Phase F, guide and analysis
 
 - **Welcome → guide.** app/welcome.js emits `app.emit("welcome:done", {tour})` when the first-visit card closes
-  (`tour: true` when "Watch the journey" was picked, after the tour has started); ext/guide follows it with its
-  "3 điều nên thử / 3 things to try" checklist. `app.guide = {tip(id), checklist(), hideTip}`: a feature's first-use
-  tip, the checklist again. `palette.js` is the index behind the search box's non-place groups (see **Search**; the
+  (`tour: true` when "Fly over Vietnam" was picked, after the tour has started); ext/guide follows it with its
+  "3 điều nên thử / 3 things to try" checklist. `app.guide = {tip(id), checklist(), resetTips(), hideTip}`: a feature's
+  first-use tip, the checklist again from the top, every tip once more (Help → "Bắt đầu / Getting started" calls the last two). `palette.js` is the index behind the search box's non-place groups (see **Search**; the
   separate Ctrl K dialog and "Tìm mọi thứ" menu item were merged into the one box in round 16). localStorage
   `vnciv-guide` = `{seen: [tip ids], try: {done: [], closed}}`.
-- **analysis** (ext/analysis): `app.analysis = {open(view, opts), download(lensId, opts), view, themes()}`; `view` is the
-  open view (`"chart"`, `"rank"`, `"scatter"`) or null. Hash keys: `an=chart&p=<abbr | 63-iso>` (a province's series),
-  `an=rank` (uses `lens` / `year`, plus `s=<series>` when no lens), `an=scatter&x=<id>&y=<id>`, and `lv=63|34` (the 63
-  former or the 34 provinces).
+- **analysis** = the "Dữ liệu & so sánh / Data & compare" hub (phase G; More menu, section `data`):
+  `app.analysis = {open(view, opts), legacy(v), download(lensId, opts), view, themes(), split}`; `view` is the open
+  tab: `"overview"` (the advisors, opened through `app.advisors.open`), `"rank"` (bars, or with `tbl` the sortable
+  table: aria-sort, filter, copy; CSV/JSON), `"chart"`, `"scatter"`, `"pair"` (two provinces, story/pair.js rows, both
+  outlined) or `"split"` (story/split.js is the engine), or null. A per-hex lens is a theme ranked by each province's
+  mean of its hexes (said in the UI and the CSV note); a category lens is not. Hash keys: `an=chart&p=<abbr | 63-iso>`,
+  `an=rank` (uses `lens` / `year`, plus `s=<series>` when no lens, `tb=1` the table), `an=scatter&x=<id>&y=<id>`,
+  `an=pair&pp=A,B`, `an=split&cmp=<lens|terrain>~<year|now>`, `an=overview`, and `lv=63|34`. Entry points: the More
+  menu, the province panel's "📈 Biểu đồ" / "⇆ So sánh với…" tabs, one "Xếp hạng / bảng ›" legend link (none on
+  Terrain), the Share popover's "Tải dữ liệu". `app.tableView = {open(), close()}` (the old table view) opens the rank
+  table for the current lens and returns false on Terrain. ext/tableview keeps only the palettes.
+- **Province panel tabs** (ui/statePanel.js): `addStateTab({id, order, icon, label, title?, pane?(el, idx), run?(idx)})`
+  → remove; `showStateTab(id)` ("data" = the figures). "Số liệu" first, then chart (20), compare (30), ask (40).
 
 ## Phase F, depth stream (exports, budget revenue, travel time, province guides)
 
@@ -1287,12 +1330,13 @@ Each lives in `web/js/ext/<name>/`, adds its toggles with `app.ui.addMapToggle` 
 - **travel.json** (`pipeline/build/ext_depth_travel.py`): `{bands: [30, 60, 120, 240] (min), speeds: {car|motorbike:
   {expressway, national, local}} (km/h, null = not allowed), quotes (the source sentences the speeds were read from),
   links, rules}`. Speeds: Circular 38/2024/TT-BGTVT legal maxima; motorbikes off expressways (Law 36/2024/QH15 Art. 25.3).
-- **travel** (`ext/travel/`): mode `travel` ("Đi được bao xa", More menu), Dijkstra over the hex graph in a module
+- **travel** (`ext/travel/`): mode `travel` ("Thời gian đi" tab of "Đo & phạm vi"), Dijkstra over the hex graph in a module
   worker (`iso.js`, fallback on the main thread): infrastructure.json road links at their class speed, any two
   neighbouring Vietnamese land hexes at the local speed, never foreign land, water only along a road link. Bands drawn as
   a static layer (`travel`, z 52). Hash `travel=x,y,car|motorbike`. `app.travel = {state, open(x, y, mode)}`.
 - **npc** (`ext/npc/`): one fictional guide per province (`lines.js`: templates filled from states.json, relics, geo,
-  seasons, living, disasters, history and the Story chapters; every line carries its source). Opened from the province
-  panel ("Trò chuyện với hướng dẫn viên") or the 💬 badge at each province's centre (static layer `npc-guides`, hex
-  radius ≥ 12 px). `app.npc = {open(idx), close(), province, addAction({id, label, title?, onClick({province, idx,
+  seasons, living, disasters, history and the Story chapters; every line carries its source). The province panel's
+  "💬 Hỏi hướng dẫn viên" tab; the greeting and rank lines carry no figure the "Số liệu" tab already shows. The 💬 badges
+  at each province's centre (switch `npc`, group living, off by default; static layer `npc-guides`, hex radius ≥ 12 px)
+  open that tab. `app.npc = {open(idx), close(), province, addAction({id, label, title?, onClick({province, idx,
   lines, append})})}`: `addAction` is the extension point for a later "Hỏi thêm (AI)" button (no AI is called today).

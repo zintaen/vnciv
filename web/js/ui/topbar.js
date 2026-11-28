@@ -26,7 +26,7 @@ export function renderTopbar(nation) {
   // ext/timeline replaces this with its year control (class "tl"); don't overwrite it on a re-render
   // (the long vintage note goes in the tooltip: in the bar it pushed the yields off screen until the timeline loaded)
   if (!turn.classList.contains("tl")) {
-    turn.innerHTML = t("Turn <b>{year}</b>", { year: esc(nation.year ?? "") });
+    turn.innerHTML = t("Year <b>{year}</b>", { year: esc(nation.year ?? "") });
     turn.title = t(nation.vintage || "");
   }
 }

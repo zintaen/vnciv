@@ -108,7 +108,8 @@ export function installPhotos(app) {
     app.hexlife.open(cell);
   }
 
-  // Search picks: the marker main.js sets for a point or a city (not provinces, rivers or roads) opens the card.
+  // Search picks: the marker main.js sets for a point (not a city, whose pick opens the city panel alone: round 16
+  // coherence #10; nor provinces, rivers or roads) opens the card.
   // Only right after a choice in the search box (stories and other code call app.highlight too).
   const mark = app.searchMark;
   let pickAt = -1e9;
@@ -120,7 +121,7 @@ export function installPhotos(app) {
     mark.set = (spec) => {
       const ok = set0(spec);
       try {
-        if (ok && spec && !spec.line && spec.state == null && performance.now() - pickAt < 1500) {
+        if (ok && spec && !spec.line && spec.state == null && !spec.city && performance.now() - pickAt < 1500) {
           const h = mark.current;
           if (h && Number.isFinite(h.x)) showPlace({ x: h.x, y: h.y, name: spec.city?.name || h.label || "" });
         }

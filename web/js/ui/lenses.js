@@ -112,7 +112,6 @@ export function initLensDock(opts) {
   // (app.ui.addMapToggle, app/api.js createMapToggles). A filter box narrows both. Esc / ✕ / a click outside close it
   // and give focus back to the button; Tab stays inside while it is open.
   let layers = null; // createMapToggles(): sections(), flip(id), count(), onList(fn)
-  let tour = null; // () => start the camera tour, once ext/tour has installed
   let filter = "", filterRaw = "";
   const groupOpen = loadGroups(); // group id → open (only groups the user opened or closed)
   let filterShut = new Set(); // while filtering, matching groups show open unless closed again here
@@ -154,10 +153,9 @@ export function initLensDock(opts) {
     picker.setAttribute("aria-labelledby", "bp-title");
     picker.removeAttribute("aria-label");
     picker.innerHTML = `<div class="lp-head"><h2 id="bp-title">${icon("map", "🗺", { size: 16 })}<span>${esc(t("Map"))}</span></h2>
-        <input type="search" class="bp-filter" placeholder="${esc(t("Filter themes and layers"))}" aria-label="${esc(t("Filter themes and layers"))}"
+        <input type="search" class="bp-filter" placeholder="${esc(t("Filter this panel…"))}" aria-label="${esc(t("Filter themes and layers"))}"
           autocomplete="off" spellcheck="false" value="${esc(filterRaw)}">
         <button type="button" class="icon-btn lp-close" aria-label="${esc(t("Close the Map panel"))}">${icon("close", "✕", { size: 12 })}</button></div>
-      ${tour ? `<button type="button" class="bp-tour"><span aria-hidden="true">▶</span> ${esc(t("Watch the journey (2 min)"))}<span class="bp-tour-sub">${esc(t("a camera tour, Lũng Cú to Cà Mau"))}</span></button>` : ""}
       <div class="bp-jump"><button type="button" data-jump="bp-h-lens">${esc(t("Colour by"))}</button><button type="button" data-jump="bp-h-layers">${esc(t("Show on map"))} ↓</button></div>
       <div class="bp-body"></div>`;
     renderBody();
@@ -169,7 +167,8 @@ export function initLensDock(opts) {
     const ae = document.activeElement, ds = ae?.dataset || {};
     const focusKey = picker.contains(ae) && !ae.classList.contains("bp-filter")
       ? (ds.id != null ? `[data-id="${CSS.escape(ds.id)}"]`
-        : ["toggle", "preset", "group"].filter((k) => ds[k] != null).map((k) => `[data-${k}="${CSS.escape(ds[k])}"]`)[0] || null) : null;
+        : ds.value != null ? `[data-toggle="${CSS.escape(ds.toggle || "")}"][data-value="${CSS.escape(ds.value)}"]` // (a radio setting's option)
+          : ["toggle", "preset", "group"].filter((k) => ds[k] != null).map((k) => `[data-${k}="${CSS.escape(ds[k])}"]`)[0] || null) : null;
     const groups = [...(lensFile?.groups || [])];
     const known = new Set(groups.map((g) => g.id));
     if (lenses.some((l) => !known.has(l.group))) groups.push({ id: "__other", name: "Other" });
@@ -185,7 +184,15 @@ export function initLensDock(opts) {
     };
     const lensHtml = sec({ id: "base", name: "Base map", icon: "terrain" }, [TERRAIN])
       + groups.map((g) => sec(g, lenses.filter((l) => (g.id === "__other" ? !known.has(l.group) : l.group === g.id)))).join("");
-    const row = (x) => `<button type="button" class="ml-row${x.on ? " on" : ""}" role="switch" aria-checked="${x.on}" data-toggle="${esc(x.id)}"
+    // A setting with options (app.ui.addMapToggle options: the palette, the language) is a radio row, not a switch.
+    const radio = (x) => `<div class="ml-radio" role="radiogroup" aria-label="${esc(x.label)}"${x.title ? ` title="${esc(x.title)}"` : ""}>
+        <span class="ml-radio-h"><span class="ml-ic">${tglyph(x.icon, 16)}</span><span class="ml-lbl">${esc(x.label)}</span></span>
+        <span class="ml-opts">${x.options.map((o) => `<button type="button" class="ml-opt" role="radio" aria-checked="${String(x.value) === o.value}"
+          data-toggle="${esc(x.id)}" data-value="${esc(o.value)}">${esc(o.label)}</button>`).join("")}</span></div>`;
+    // An action row (addMapToggle action: true) opens a panel: a button, not a switch.
+    const act = (x) => `<button type="button" class="ml-row ml-act${x.on ? " on" : ""}" aria-pressed="${x.on}" data-toggle="${esc(x.id)}"
+        ${x.title ? `title="${esc(x.title)}"` : ""}><span class="ml-ic">${tglyph(x.icon, 16)}</span><span class="ml-lbl">${esc(x.label)}</span><span class="ml-go" aria-hidden="true">›</span></button>`;
+    const row = (x) => x.options ? radio(x) : x.action ? act(x) : `<button type="button" class="ml-row${x.on ? " on" : ""}" role="switch" aria-checked="${x.on}" data-toggle="${esc(x.id)}"
         ${x.title ? `title="${esc(x.title)}"` : ""}><span class="ml-ic">${tglyph(x.icon, 16)}</span><span class="ml-lbl">${esc(x.label)}</span>
         <span class="ml-switch" aria-hidden="true"></span></button>`;
     // A group with a label has a header button that opens and closes it ("3 on" and a chevron); ungrouped rows show as is.
@@ -227,13 +234,14 @@ export function initLensDock(opts) {
   };
   picker.onclick = (e) => {
     if (e.target.closest(".lp-close")) return closePicker();
-    if (e.target.closest(".bp-tour")) { closePicker(false); return tour?.(); }
     const j = e.target.closest("[data-jump]"); // one-column panel: jump between the two sections
     if (j) return void picker.querySelector(`#${j.dataset.jump}`)?.scrollIntoView({ block: "start" });
     const pr = e.target.closest("[data-preset]");
     if (pr) return void layers?.applyPreset(pr.dataset.preset); // (onList re-renders and keeps focus on it)
     const gh = e.target.closest("[data-group]");
     if (gh) return toggleGroup(gh.dataset.group);
+    const ov = e.target.closest("[data-value]");
+    if (ov) return void layers?.set(ov.dataset.toggle, ov.dataset.value);
     const r = e.target.closest("[data-toggle]");
     if (r) return void layers?.flip(r.dataset.toggle); // (onList re-renders the rows and keeps focus on this one)
     const b = e.target.closest("button[data-id]");
@@ -268,7 +276,7 @@ export function initLensDock(opts) {
       else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
       return;
     }
-    const items = [...picker.querySelectorAll(".lp-tile, .ml-preset, .ml-sec, .ml-row")].filter((x) => x.getClientRects().length);
+    const items = [...picker.querySelectorAll(".lp-tile, .ml-preset, .ml-sec, .ml-row, .ml-opt")].filter((x) => x.getClientRects().length);
     if (inFilter) {
       if (e.key === "ArrowDown" && items.length) { e.preventDefault(); items[0].focus(); }
       else if (e.key === "Enter" && filter) { // the first matching theme or layer (not a preset or a group header)
@@ -597,8 +605,6 @@ export function initLensDock(opts) {
       l.onList(() => { renderQuick(); if (!picker.hidden) renderBody(); });
       renderQuick();
     },
-    /** Show "▶ Watch the journey" at the top of the panel; fn starts the tour. */
-    setTour(fn) { tour = typeof fn === "function" ? fn : null; },
     clearBand() { setBand(null); },
     get pickerOpen() { return !picker.hidden; },
     get band() { return band; },

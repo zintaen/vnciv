@@ -10,19 +10,21 @@ import { PRESETS } from "../../app/api.js";
 const GROUPS = [
   ["themes", "Themes", ["Theme"]],
   ["layers", "Map layers", ["Layer"]],
-  ["stories", "Stories & compare", ["Story"]],
+  ["stories", "Stories", ["Story"]],
   ["history", "History", ["History event", "Boundaries"]],
   ["tools", "Tools & actions", ["Action", "Preset", "Tool", "Advisor"]],
   ["year", "Year", ["Year"]],
 ];
 const CATS = GROUPS.flatMap((g) => g[2]);
 
-/** Score of an item for a normalised query (lower is better), -1 = no match. Exported for the unit test. */
+/** Score of an item for a normalised query (lower is better), -1 = no match. Exported for the unit test. Descriptions
+ * and keywords count only from 4 letters on ("tải" found two themes by a word inside their descriptions). */
 export function score(item, q) {
   if (!q) return 0;
-  const n = item.n ??= norm(item.label), hay = item.h ??= norm(`${item.label} ${item.kw || ""} ${t(item.cat)} ${item.cat}`);
+  const n = item.n ??= norm(item.label);
   if (n.startsWith(q)) return 0;
   if ((" " + n).includes(" " + q)) return 1;
+  const hay = q.replace(/ /g, "").length >= 4 ? item.h ??= norm(`${item.label} ${item.kw || ""} ${t(item.cat)} ${item.cat}`) : item.c ??= norm(`${item.label} ${t(item.cat)} ${item.cat}`);
   const words = q.split(" ");
   if (words.every((w) => (" " + hay).includes(" " + w))) return 2;
   if (hay.includes(q)) return 3;
@@ -35,19 +37,38 @@ export function installSearchGroups(app) {
   const click = (el) => { if (el) { el.click(); return true; } return false; };
   function build() {
     const out = [];
-    const add = (cat, key, label, run, { kw = "", sub = "", icon = "" } = {}) => label && out.push({ cat, key: `${cat}:${key}`, label, run, kw, sub, icon });
-    // actions: what the top bar and its "More" menu hold (Share, Embed, video, 3D, …), then Help, Almanac, language
-    const seen = new Set();
-    const btns = [...document.querySelectorAll("#tb-menu-list [role^='menuitem'], #topbar .tb-more .btn-ext")];
-    for (const b of btns) {
-      if (b.hidden || !b.id) continue;
+    const add = (cat, key, label, run, { kw = "", sub = "", icon = "", btn = "" } = {}) => {
+      if (!label) return;
+      out.push({ cat, key: `${cat}:${key}`, label, run, kw, sub, icon });
+      if (btn) covered.add(btn);
+    };
+    const covered = new Set(); // top-bar / More-menu button ids an explicit entry below stands for (no second row for them)
+    // explicit tools first (each names the button it stands for), then the top bar and its "More" menu for the rest
+    add("Action", "tour", t("Fly over Vietnam"), () => app.tour?.start(), { kw: t("a 2-minute camera tour, Lũng Cú to Cà Mau"), icon: "▶", btn: "btn-tour" });
+    if (app.story) add("Action", "stories", t("Stories"), () => app.story.openPicker(), { icon: "🎞", btn: "btn-story" });
+    if (app.explore) {
+      add("Tool", "measure", t("Measure & range"), () => app.explore.measure(), { kw: "ruler do khoang cach km thuoc", icon: "📐", btn: "btn-measure" });
+      add("Tool", "radius", `${t("Measure & range")}: ${t("Radius")}`, () => app.explore.radius(), { kw: "vong ban kinh circle", icon: "◎" });
+      if (app.travel) add("Tool", "travel", `${t("Measure & range")}: ${t("Travel time")}`, () => app.travel.open(), { kw: "thoi gian di bao xa travel isochrone car motorbike", icon: "🚗" });
+      add("Tool", "seasoncal", t("Season calendar"), () => app.explore.seasons.open(), { kw: "lich mua month thang lua rice", icon: "🗓" });
+    }
+    if (app.borders) add("Tool", "borders", t("Historical boundaries (1976–2026)"), () => app.borders.show(null), { kw: "ranh gioi tinh merger sap nhap", icon: "⌗", btn: "btn-borders" });
+    const v3 = document.getElementById("btn-view3d"); // (no WebGL: no button, no 3D)
+    if (v3 && !v3.hidden) add("Tool", "view3d", t("3D view"), () => v3.click(), { kw: "3d nghieng tilt", icon: "🧊", btn: "btn-view3d" });
+    if (app.timeline) {
+      add("Tool", "history", t("History list"), () => openHistory(""), { kw: "su kien events lich su", icon: "📜" });
+      add("Tool", "play", t("Play the years"), () => click(document.querySelector("#turn .tl-play")), { kw: "nam year timeline", icon: "▶" });
+    }
+    add("Action", "help", t("Help: getting started, keys and mouse"), () => click(document.getElementById("btn-help")), { icon: "?", btn: "btn-help" });
+    add("Action", "pedia", t("Almanac: what every number means"), () => click(document.getElementById("btn-pedia")), { icon: "📖", btn: "btn-pedia" });
+    const seen = new Set(out.map((x) => x.label)); // (the phone menu repeats some top-bar buttons under other ids)
+    for (const b of document.querySelectorAll("#tb-menu-list [role^='menuitem'], #topbar .tb-more .btn-ext")) {
+      if (b.hidden || !b.id || covered.has(b.id)) continue;
       const label = (b.querySelector(".lbl")?.textContent || b.getAttribute("aria-label") || b.textContent || "").trim();
       if (!label || seen.has(label)) continue;
       seen.add(label);
       add("Action", b.id, label, () => document.getElementById(b.id)?.click(), { kw: b.title || "", icon: b.querySelector(".emoji")?.textContent || "" });
     }
-    add("Action", "help", t("Help: keys and mouse"), () => click(document.getElementById("btn-help")), { icon: "?" });
-    add("Action", "pedia", t("Almanac: what every number means"), () => click(document.getElementById("btn-pedia")), { icon: "📖" });
     add("Action", "lang", lang === "vi" ? "English version" : "Tiếng Việt", () => click(document.getElementById("btn-lang")), { kw: "language ngon ngu tieng anh tieng viet english vietnamese", icon: "🌐" });
     add("Action", "home", t("Whole country view"), () => app.home?.(), { kw: "home zoom out toan quoc", icon: "⌂" });
     add("Action", "map", t("Open the Map panel"), () => app.lensDock?.openPicker?.(), { kw: "layers lop theme chu de", icon: "🗺" });
@@ -56,26 +77,21 @@ export function installSearchGroups(app) {
     for (const l of app.data.lenses?.lenses || []) add("Theme", l.id, t(l.name), () => app.setLens(l.id), { kw: l.description ? t(l.description) : "", icon: l.emoji || "" });
     // layers: one item per switch, saying what picking it does
     for (const x of app.ui.mapToggles?.() || []) {
+      if (x.id === "seasoncal") continue; // (a button that opens the Season calendar: its Tool row above)
       add("Layer", x.id, x.label, () => app.ui.setMapToggle(x.id, !x.on), { sub: x.on ? t("on · pick to turn off") : t("off · pick to turn on"), kw: "layer lop" });
     }
     for (const p of PRESETS) add("Preset", p.id, t(p.label), () => applyPreset(p.id), { sub: t("a set of map layers"), kw: "preset bo lop" });
-    // stories, the two compare tools, fly-alongs
+    // stories (a fly-along is the last step of its story, ext/story, and also has its own row below)
     for (const c of app.story?.chapters || []) add("Story", c.id, c.title, () => app.story.open({ kind: "chapter", ch: c.id, i: 0 }), { kw: c.blurb, icon: "🎞" });
-    if (app.story) {
-      add("Story", "split", t("Compare: split screen"), () => storyPick('[data-go="split"]'), { kw: t("Two lenses or two years side by side, with a divider"), icon: "⇆" });
-      add("Story", "pair", t("Compare: two provinces"), () => storyPick('[data-go="pair"]'), { kw: t("Key figures of two provinces side by side"), icon: "⇆" });
+    // the data hub's tabs (ext/analysis "Dữ liệu & so sánh"): the compare tools, rankings / table, charts, overviews
+    if (app.analysis) {
+      add("Story", "pair", t("Compare: two provinces"), () => app.analysis.open("pair"), { kw: t("Key figures of two provinces side by side"), icon: "⇆" });
+      add("Story", "split", t("Compare: split screen"), () => app.analysis.open("split"), { kw: t("Two lenses or two years side by side, with a divider"), icon: "⇆" });
+      add("Tool", "an-rank", t("Rankings / table"), () => app.analysis.open("rank"), { kw: "xep hang bang rank table csv json", icon: "📊" });
+      add("Tool", "an-chart", t("Province charts"), () => app.analysis.open("chart"), { kw: "bieu do chart 2010", icon: "📈" });
+      add("Tool", "an-scatter", t("Two themes"), () => app.analysis.open("scatter"), { kw: "scatter tuong quan correlation", icon: "📊" });
     }
-    for (const j of app.explore?.journeys || []) add("Tool", `fly-${j.id}`, `${t("Fly along")}: ${j.title}`, () => app.explore.fly(j.id), { kw: j.sub, icon: j.icon });
-    if (app.explore) {
-      add("Tool", "measure", t("Measure a distance"), () => app.explore.measure(), { kw: "ruler do khoang cach km", icon: "📏" });
-      add("Tool", "radius", t("What is inside a circle (radius)"), () => app.explore.radius(), { kw: "vong ban kinh circle", icon: "◎" });
-      add("Tool", "seasoncal", t("Season calendar"), () => app.ui.setMapToggle("seasoncal", true), { kw: "lich mua month thang", icon: "🗓" });
-    }
-    if (app.borders) add("Tool", "borders", t("Historical boundaries (1976–2026)"), () => app.borders.show(null), { kw: "ranh gioi tinh merger sap nhap", icon: "📜" });
-    if (app.timeline) {
-      add("Tool", "history", t("History list"), () => openHistory(""), { kw: "su kien events lich su", icon: "📜" });
-      add("Tool", "play", t("Play the years"), () => click(document.querySelector("#turn .tl-play")), { kw: "nam year timeline", icon: "▶" });
-    }
+    for (const j of app.explore?.journeys || []) add("Story", `fly-${j.id}`, `${t("Fly along the route")}: ${j.title}`, () => app.explore.fly(j.id), { kw: j.sub, icon: j.icon });
     for (const a of app.advisors?.list || []) add("Advisor", a.id, `${a.name} · ${a.role}`, () => app.advisors.open(a.id), { kw: a.blurb, icon: "👤" });
     // history events and boundary frames
     for (const e of app.data.history?.events || []) {
@@ -90,10 +106,6 @@ export function installSearchGroups(app) {
     if (app.ui.applyPreset) return void app.ui.applyPreset(id);
     app.lensDock?.openPicker?.();
     document.querySelector(`#lens-picker [data-preset="${CSS.escape(id)}"]`)?.click();
-  }
-  function storyPick(sel) {
-    app.story.openPicker();
-    document.querySelector(`.story-ch${sel}`)?.click();
   }
   // the timeline's History list, filtered to a title (its own search box), the first match expanded
   function openHistory(q) {
@@ -126,8 +138,11 @@ export function installSearchGroups(app) {
     const y = raw.trim();
     if (/^\d{4}$/.test(y) && app.timeline) hits.push([0, { cat: "Year", label: t("Show the year {y}", { y }), icon: "📅", run: () => app.timeline.setYear(+y) }]);
     hits.sort((a, b) => a[0] - b[0] || CATS.indexOf(a[1].cat) - CATS.indexOf(b[1].cat));
-    const out = GROUPS.map(([key, label, cats]) => ({ key, label: t(label), items: hits.filter((h) => cats.includes(h[1].cat)).map((h) => h[1]) }))
-      .filter((g) => g.items.length);
+    // exact: some row is named exactly what was typed ("lúa" → the Rice theme): app/search.js puts that group first
+    const out = GROUPS.map(([key, label, cats]) => {
+      const hs = hits.filter((h) => cats.includes(h[1].cat));
+      return { key, label: t(label), items: hs.map((h) => h[1]), exact: key === "year" || hs.some((h) => h[1].n === q) };
+    }).filter((g) => g.items.length);
     // a bare year ("2015") is a request for that year: its row comes first (Enter picks it), the events of that year after
     return out.sort((a, b) => (b.key === "year") - (a.key === "year"));
   }

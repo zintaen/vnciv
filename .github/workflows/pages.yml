@@ -37,34 +37,46 @@ jobs:
       - name: JS syntax
         run: find web/js -name '*.js' -print0 | xargs -0 -n1 node --check
 
+  # The site is a build (tools/build.py: esbuild bundles + minifies js/, CSS minified and inlined) checked in Chromium
+  # before the upload. Pull requests build and smoke-test too; only pushes to main upload and deploy.
   build:
     needs: test
-    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
       - uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5
+        if: github.event_name != 'pull_request'
       # The page loads lenses_index.json + data/lens/<id>.json (gitignored, split from lenses.json, which it never
       # fetches: 14 MB left out of the site) and world.bin (gitignored, packed from world.json). The commit's short
-      # SHA goes into error reports (app/telemetry.js) and names the service worker's cache (sw.js). index.html's
-      # modulepreload hints are refreshed from main.js's imports (tools/preload.py).
-      - name: Pack the data, drop dev pages, stamp the version
+      # SHA goes into error reports (app/telemetry.js) and names the service worker's cache (sw.js).
+      - name: Pack the data, stamp the version
         run: |
           python3 -c "from pipeline.build.pack import pack, pack_world; pack(); pack_world()"
-          python3 tools/preload.py
-          rm web/data/lenses.json
-          rm -rf web/dev # developer pages (art gallery, trailer renderer) stay in the repo, not on the site
           echo "export const VERSION = \"${GITHUB_SHA::7}\";" > web/js/app/version.js
           sed -i "s/^const BUILD = .*/const BUILD = \"${GITHUB_SHA::7}\";/" web/sw.js && grep -q "^const BUILD = \"${GITHUB_SHA::7}\";" web/sw.js
+      # web/ → dist/: bundles (esbuild, pinned in tools/build.py), inlined CSS, the modulepreload block; leaves out
+      # web/dev (developer pages) and data/lenses.json.
+      - name: Build the site
+        run: python3 tools/build.py dist
+      - name: Smoke test the build in Chromium
+        run: |
+          uv run --no-project --with playwright==1.65.2 playwright install --with-deps chromium
+          uv run --no-project --with playwright==1.65.2 python tools/smoke_built.py dist
       - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3
+        if: github.event_name != 'pull_request'
         with:
-          path: web
+          path: dist
 
   # A separate job (GitHub's starter layout): deploying in the same job as the upload sometimes found no artifact yet.
   deploy:
     needs: build
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     permissions:
       pages: write

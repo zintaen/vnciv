@@ -2,6 +2,8 @@
 index.html links that go with them."""
 import shutil
 import subprocess
+import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -26,6 +28,17 @@ class EmbedTest(unittest.TestCase):
         main = (ROOT / "web/js/main.js").read_text()
         self.assertTrue(main.lstrip().startswith('import { EMBED } from "./app/embed.js";'))
         self.assertNotRegex((ROOT / "web/js/app/embed.js").read_text(), r"(?m)^import ")
+
+    @unittest.skipUnless(shutil.which("npx"), "node not installed")
+    def test_built_embed_first(self):
+        # The production bundle (tools/build.py, esbuild with code splitting) keeps that order: embed.js's code runs
+        # before i18n.js reads "vnciv-lang", following the chunks in the order the browser evaluates them.
+        sys.path.insert(0, str(ROOT / "tools"))
+        import build
+        with tempfile.TemporaryDirectory() as d:
+            meta = build.bundle(Path(d))
+            code = "".join((Path(d) / f).read_text() for f in build.eval_order(meta, "js/main.js"))
+        self.assertLess(code.index('"embed-search"'), code.index('"vnciv-lang"'))
 
 
 if __name__ == "__main__":

@@ -303,6 +303,62 @@ export function createModes(app) {
   };
 }
 
+// --- Esc: one shared layer stack ---------------------------------------------------------------------------------
+
+/**
+ * app.ui.esc: Esc closes the topmost open layer only, one per press (round 16 coherence #9). Every panel, card,
+ * dialog, sheet and tool registers once:
+ *   register({id, isOpen() → bool, close(), el?}) → {opened(), remove()}
+ * The top is the open layer that opened last. A layer's opening is noticed by itself (opened()), by its element
+ * (`el`: its hidden / open attribute, watched), or by the scan that runs after every click, key and mode / selection
+ * change (scan()), so most layers need nothing more than register(). Layers open at load count in registration order.
+ *   top() → the topmost open layer ({id, close}) or null;  escape() → true if it closed one;  list() → open ids, top last.
+ * Modal dialogs that trap focus (the welcome card, the author card, the video and embed dialogs) handle Esc themselves.
+ */
+export function createEscStack() {
+  const layers = [];
+  let seq = 0;
+  const openOf = (L) => {
+    try { return !!L.isOpen(); } catch (err) { console.error(`esc layer "${L.id}" isOpen() failed`, err); return false; }
+  };
+  function scan() {
+    for (const L of layers) {
+      const o = openOf(L);
+      if (o && !L.was) L.at = ++seq;
+      L.was = o;
+    }
+  }
+  function register({ id = "", isOpen, close, el = null } = {}) {
+    if (typeof isOpen !== "function" || typeof close !== "function") throw new Error("esc.register({id, isOpen, close, el?})");
+    const L = { id: String(id), isOpen, close, at: 0, was: false };
+    layers.push(L); // (isOpen() is first asked at the next scan: the owner may still be setting up)
+    if (el && typeof MutationObserver === "function") new MutationObserver(scan).observe(el, { attributes: true, attributeFilter: ["hidden", "open"] });
+    return {
+      opened() { L.at = ++seq; L.was = true; },
+      remove() { const k = layers.indexOf(L); if (k >= 0) layers.splice(k, 1); },
+    };
+  }
+  function top() {
+    scan();
+    let best = null;
+    for (const L of layers) if (L.was && (!best || L.at > best.at)) best = L;
+    return best;
+  }
+  function escape() {
+    const L = top();
+    if (!L) return false;
+    try { L.close(); } catch (err) { console.error(`esc layer "${L.id}" close() failed`, err); }
+    L.was = openOf(L);
+    return true;
+  }
+  if (typeof document !== "undefined") {
+    // after the handler that opened something has run (and once more for cards that flip in a moment later)
+    const later = () => { setTimeout(scan, 0); setTimeout(scan, 450); };
+    for (const ev of ["click", "keyup", "focusin"]) document.addEventListener(ev, later, true);
+  }
+  return { register, top, escape, scan, list: () => (scan(), layers.filter((L) => L.was).sort((a, b) => a.at - b.at).map((L) => L.id)) };
+}
+
 // --- UI hosts ----------------------------------------------------------------------------------------------------
 
 /**
@@ -321,16 +377,19 @@ export function createModes(app) {
  *   addTopButton({id, icon, label, onClick, title, menu}) → HTMLButtonElement
  *     A top-bar button before the "More ▾" menu, Help / Almanac. `icon` is an icons.js id (or a short text / emoji);
  *     the label hides on narrow screens like the other buttons'. Calling it again with the same id replaces it.
- *     `menu: true` puts it in the "More ▾" menu instead (role=menuitem, before Share); its id, click() and focus()
+ *     `menu: true` puts it in the "More ▾" menu instead (role=menuitem, at the end of its `section`: "data", "map"
+ *     (the default) or "share", MENU_SECTIONS); its id, click() and focus()
  *     keep working (focus() on a closed menu's item lands on the More button). aria-pressed on a menu item is shown
  *     as menuitemcheckbox / aria-checked.
  *   toast(msg)              a short message under the top bar
  *   sheet(el)               phones: make an extension's own floating panel a bottom sheet like the docks (three
  *                           heights, a drag handle; while it shows, the map's usable area ends above it and the year
- *                           bar moves up, body.dock-open). Desktop: no change. Show / hide it with el.hidden.
+ *                           bar hides, body.dock-open). Desktop: no change. Show / hide it with el.hidden.
  *   sheetOpen() → bool      phones: such a panel is showing
+ *   esc                     the Esc layer stack (createEscStack above): register({id, isOpen, close, el?})
  */
 export function createUi(app, { toast, onLayout, sheets = null }) {
+  const escStack = createEscStack();
   const docks = { left: null, right: null };
   const widths = { left: 0, right: 0 };
   const isPhone = () => matchMedia(PHONE_QUERY).matches;
@@ -387,7 +446,7 @@ export function createUi(app, { toast, onLayout, sheets = null }) {
     layout();
   }
 
-  function addTopButton({ id, icon: ic, label = "", onClick, title = "", menu = false } = {}) {
+  function addTopButton({ id, icon: ic, label = "", onClick, title = "", menu = false, section = "" } = {}) {
     const host = document.querySelector("#topbar .tb-more");
     const list = menu ? document.getElementById("tb-menu-list") : null;
     if (!host || (menu && !list)) return null;
@@ -402,9 +461,10 @@ export function createUi(app, { toast, onLayout, sheets = null }) {
     b.innerHTML = `${glyph}${label ? `<span class="lbl">${esc(label)}</span>` : ""}`;
     if (onClick) b.addEventListener("click", (e) => onClick(e, b));
     if (menu) {
-      // Menu items go before Share, in the order they were added.
+      // Menu items go at the end of their section (MENU_SECTIONS), in the order they were added.
       b.setAttribute("role", "menuitem");
-      list.insertBefore(b, list.querySelector("#btn-share"));
+      const sec = list.querySelector(`.tbm-g[data-section="${section || MENU_DEFAULT[id] || "map"}"]`) || list;
+      sec.appendChild(b);
       topMenu?.adopt(b);
     } else {
       // Extension buttons go before the More menu (and the Author mark), in the order they were added.
@@ -414,6 +474,7 @@ export function createUi(app, { toast, onLayout, sheets = null }) {
     return b;
   }
   const topMenu = wireTopMenu();
+  if (topMenu) escStack.register({ id: "menu", el: document.getElementById("tb-menu-list"), isOpen: () => topMenu.isOpen, close: () => topMenu.close() });
 
   addEventListener("resize", layout);
   return {
@@ -431,6 +492,7 @@ export function createUi(app, { toast, onLayout, sheets = null }) {
       layout();
     },
     sheetOpen,
+    esc: escStack,
     _layout: layout,
   };
 }
@@ -452,8 +514,23 @@ function wireTopMenu() {
   // The list lives on <body>: inside the top bar (z-index 10) a city panel or dock (z-index 12) would cover it.
   document.body.appendChild(list);
   btn.innerHTML = `<span class="tbm-lbl">${esc(tr("More"))}</span><span class="tbm-caret" aria-hidden="true">▾</span>`;
-  btn.title = tr("More: advisors, 3D view, share");
-  const items = () => [...list.children].filter((b) => !b.hidden && /^menuitem/.test(b.getAttribute("role") || ""));
+  btn.title = tr("More: data, map tools, share");
+  alt?.setAttribute("aria-label", tr("More: data, map tools, share"));
+  // Labelled sections (round 16 IA): a role=group per MENU_SECTIONS entry, Share's static item in the last; a section
+  // with no visible item hides (syncSections, on open).
+  const share = list.querySelector("#btn-share");
+  for (const [id, label] of MENU_SECTIONS) {
+    const g = document.createElement("div");
+    g.className = "tbm-g";
+    g.dataset.section = id;
+    g.setAttribute("role", "group");
+    g.setAttribute("aria-labelledby", `tbm-h-${id}`);
+    g.innerHTML = `<div class="tbm-h" id="tbm-h-${id}" aria-hidden="true">${esc(tr(label))}</div>`;
+    list.appendChild(g);
+    if (id === "share" && share) g.appendChild(share);
+  }
+  const syncSections = () => list.querySelectorAll(".tbm-g").forEach((g) => { g.hidden = ![...g.querySelectorAll("[role^=menuitem]")].some((b) => !b.hidden && getComputedStyle(b).display !== "none"); });
+  const items = () => [...list.querySelectorAll("[role^=menuitem]")].filter((b) => !b.hidden && b.getClientRects().length); // (phone-only items are display: none on desktop)
   const isOpen = () => !list.hidden;
   function position() {
     const r = opener.getBoundingClientRect();
@@ -466,6 +543,7 @@ function wireTopMenu() {
     // Phones: the bar scrolls under the pinned Language / Help / Almanac group; bring the button out from under it.
     const pin = document.querySelector("#topbar .tb-buttons")?.getBoundingClientRect(), r = btn.getBoundingClientRect();
     if (from === btn && pin && pin.left > r.left && r.right > pin.left - 8) btn.closest("#topbar").scrollLeft += r.right - pin.left + 8;
+    syncSections();
     list.hidden = false;
     btn.setAttribute("aria-expanded", "true");
     alt?.setAttribute("aria-expanded", "true");
@@ -513,7 +591,7 @@ function wireTopMenu() {
     b.setAttribute("aria-checked", v === "true" ? "true" : "false");
   };
   if (typeof MutationObserver === "function") {
-    new MutationObserver((ms) => ms.forEach((m) => m.target.parentElement === list && pressed(m.target)))
+    new MutationObserver((ms) => ms.forEach((m) => m.target !== list && list.contains(m.target) && pressed(m.target)))
       .observe(list, { subtree: true, attributes: true, attributeFilter: ["aria-pressed"] });
   }
   // Code that focuses an item of the closed menu (a dialog returning focus) lands on the More button.
@@ -522,9 +600,14 @@ function wireTopMenu() {
     b.focus = (o) => (isOpen() ? HTMLElement.prototype.focus.call(b, o) : btn.focus(o));
     pressed(b);
   }
-  [...list.children].forEach(adopt);
+  list.querySelectorAll("[role^=menuitem]").forEach(adopt);
   return { adopt, open, close, get isOpen() { return isOpen(); } };
 }
+
+// The "More" menu's sections, in order (id → English label), and where an item without a `section` goes.
+const MENU_SECTIONS = [["data", "Data"], ["map", "On the map"], ["share", "Share"], ["app", "Other"]];
+const MENU_DEFAULT = { "btn-analysis": "data", "btn-video": "share",
+  "btn-tour-m": "app", "btn-help-m": "app", "btn-pedia-m": "app", "btn-minimap": "app", "btn-coffee-m": "app" }; // (the phone-only items: main.js phoneItem)
 
 // --- map layer toggles -------------------------------------------------------------------------------------------
 
@@ -542,6 +625,12 @@ function wireTopMenu() {
  *   set from the current hash right away. Calling it again with the same id replaces the toggle.
  *   `hash: false`: a preference, not a layer (the Effects switch): never in the hash, not counted on the button.
  *   `preset: false`: the Clean / Lively / Everything presets leave it alone (colour-blind palette, high contrast).
+ *   group "display" holds settings, not layers (Effects, sound, day–night, living tiles, palette, language): it is the
+ *   panel's last section (in DISPLAY_ORDER), never counted on the Map button, and presets never touch it.
+ *   `options: [{value, label}]` makes it a radio row instead of a switch (a setting with more than two states, such as
+ *   the palette): get() → the current value, set(value); never in the hash.
+ *   `action: true` makes it a button row that opens a panel (a switch never opens one, round 16 #18): a click calls
+ *   set(!get()); get() → whether its panel is open (shown as pressed). Never in the hash, never counted, presets skip it.
  * app.ui.setMapToggle(id, on) → bool       switch one from code, as the panel would (false if no such toggle)
  * app.ui.mapToggles() → [{id, label, on}]   for debugging and tests
  * app.ui.mapPreset() → "clean" | "lively" | "everything" | null    the preset the switches match (PRESETS below)
@@ -552,14 +641,16 @@ function wireTopMenu() {
  */
 // Sections of "Show on the map", in display order: id → header label (English, translated with t()).
 export const GROUPS = { display: "Display", transport: "Transport", energy: "Energy", geography: "Geography", nature: "Nature", culture: "Culture",
-  history: "History", living: "Living", economy: "Economy", weather: "Weather", places: "Place names", military: "Military" };
+  history: "History", everyday: "Everyday places", living: "Living map", economy: "Industrial parks", weather: "Weather", places: "Place names", military: "Military" };
 
 // Presets at the top of "Show on the map" (Anh, 2026-11-28): each lists the layers it turns on; every other layer goes
 // off, except military, which a preset never touches, and the Effects preference. Lively is the default set (no layers=
 // in the URL). Preferences such as Living tiles (hash: false) follow a preset but are not compared to tell which one is
 // on, so a reloaded Clean link (Living tiles back on) still shows Clean.
 export const PRESET_KEEP = ["military", "motion"];
-const LIVELY = ["roads", "rail", "hubs", "rivers", "wonders", "places", "traffic", "ambient", "hexlife", "trees", "homes", "seasons", "boats", "tet", "daynight", "weather"];
+// The Display settings, in this order in the panel (others registered in "display" follow).
+export const DISPLAY_ORDER = ["motion", "atmos-sound", "daynight", "hexlife", "palette", "lang"];
+const LIVELY = ["roads", "rail", "hubs", "rivers", "wonders", "places", "traffic", "ambient", "trees", "homes", "seasons", "boats", "tet", "weather"];
 export const PRESETS = [
   { id: "clean", label: "Clean", on: ["roads", "rail", "rivers", "places"] },
   { id: "lively", label: "Lively", on: LIVELY },
@@ -575,10 +666,20 @@ export function createMapToggles({ hash, onChange }) {
   let wanted = null;
 
   const isOn = (t) => {
+    if (t.options) return false; // (a radio setting has a value, not on / off)
+    if (t.action) { try { return !!t.get(); } catch { return false; } }
     try { return !!t.get(); } catch (err) { console.error(`map toggle "${t.id}" get() failed`, err); return false; }
   };
   const setOn = (t, on) => {
-    if (isOn(t) === !!on) return;
+    if (t.options) {
+      let cur = null;
+      try { cur = t.get(); } catch { /* reported by isOn's twin */ }
+      if (String(cur) !== String(on) && t.options.some((o) => String(o.value) === String(on))) {
+        try { t.set(on); } catch (err) { console.error(`map toggle "${t.id}" set() failed`, err); }
+      }
+      return;
+    }
+    if (!t.action && isOn(t) === !!on) return;
     try { t.set(!!on); } catch (err) { console.error(`map toggle "${t.id}" set() failed`, err); }
   };
   const render = () => listeners.forEach((fn) => { try { fn(); } catch (err) { console.error("map toggles listener failed", err); } });
@@ -586,6 +687,7 @@ export function createMapToggles({ hash, onChange }) {
   // URL: layers=a,b (the ones on) while anything differs from its default; "none" = every toggle off.
   const pending = () => (wanted ? [...wanted].filter((id) => id !== "none" && !toggles.has(id)) : []);
   const hashed = () => [...toggles.values()].filter((t) => t.hash); // (hash: false = a preference, e.g. Effects)
+  const valueOf = (t) => { try { return t.get(); } catch { return null; } };
   function hashGet() {
     const list = hashed();
     const waiting = pending();
@@ -610,19 +712,24 @@ export function createMapToggles({ hash, onChange }) {
   function sections() {
     const list = [...toggles.values()];
     const order = Object.keys(GROUPS);
-    const rank = (g) => (!g ? Infinity : order.includes(g) ? order.indexOf(g) : order.length);
+    const rank = (g) => (g === "display" ? 2e9 : !g ? 1e9 : order.includes(g) ? order.indexOf(g) : order.length); // settings last
+    const drank = (t) => (DISPLAY_ORDER.includes(t.id) ? DISPLAY_ORDER.indexOf(t.id) : DISPLAY_ORDER.length);
     const groups = [...new Set(list.map((t) => t.group))].sort((a, b) => rank(a) - rank(b));
     return groups.map((g) => {
       const items = list.filter((t) => t.group === g);
+      if (g === "display") items.sort((a, b) => drank(a) - drank(b));
       const label = !g ? "" : GROUPS[g] ? tr(GROUPS[g]) : items.find((t) => t.groupLabel)?.groupLabel || tr(g);
-      return { id: g, label, items: items.map((t) => ({ id: t.id, label: t.label, icon: t.icon, title: t.title, on: isOn(t), hash: t.hash })) };
+      return { id: g, label, items: items.map((t) => ({ id: t.id, label: t.label, icon: t.icon, title: t.title, on: isOn(t), hash: t.hash, action: t.action,
+        ...(t.options ? { options: t.options, value: valueOf(t) } : {}) })) };
     });
   }
 
-  function add({ id, label, icon: ic = "", get, set, title = "", default: def, group = "", groupLabel = "", hash: inHash = true, preset: inPreset = true } = {}) {
+  function add({ id, label, icon: ic = "", get, set, title = "", default: def, group = "", groupLabel = "", hash: inHash = true, preset: inPreset = true, options = null, action = false } = {}) {
     if (!id || typeof get !== "function" || typeof set !== "function") throw new Error("addMapToggle({id, label, icon, get, set})");
     const t = { id: String(id), label: label || String(id), icon: ic, title, group: group ? String(group) : "", groupLabel: groupLabel ? String(groupLabel) : "",
-      get, set, def: false, hash: inHash !== false, keep: inPreset === false || PRESET_KEEP.includes(String(id)) };
+      get, set, def: false, hash: inHash !== false && !options && !action, action: !!action,
+      keep: inPreset === false || !!action || group === "display" || PRESET_KEEP.includes(String(id)),
+      options: Array.isArray(options) && options.length ? options.map((o) => ({ value: String(o.value), label: String(o.label ?? o.value) })) : null };
     t.def = def === undefined ? isOn(t) : !!def;
     toggles.set(t.id, t);
     if (wanted && t.hash) {
@@ -642,7 +749,7 @@ export function createMapToggles({ hash, onChange }) {
   function setToggle(id, on) {
     const t = toggles.get(String(id));
     if (!t) return false;
-    setOn(t, !!on);
+    setOn(t, t.options ? on : !!on); // (a radio setting takes its value)
     syncWanted();
     render();
     onChange?.();
@@ -670,10 +777,10 @@ export function createMapToggles({ hash, onChange }) {
     applyPreset,
     preset,
     flip: (id) => { const t = toggles.get(String(id)); return t ? setToggle(t.id, !isOn(t)) : false; },
-    list: () => [...toggles.values()].map((t) => ({ id: t.id, label: t.label, on: isOn(t) })),
+    list: () => [...toggles.values()].map((t) => ({ id: t.id, label: t.label, on: isOn(t), ...(t.options ? { value: valueOf(t) } : {}) })),
     sections,
     /** How many map layers (not preferences) are on, and how many there are. */
-    count: () => { const l = hashed(); return { on: l.filter(isOn).length, total: l.length }; },
+    count: () => { const l = hashed().filter((t) => t.group !== "display"); return { on: l.filter(isOn).length, total: l.length }; },
     onList: (fn) => { listeners.add(fn); return () => listeners.delete(fn); },
     refresh: render,
   };

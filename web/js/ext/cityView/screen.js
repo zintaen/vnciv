@@ -418,6 +418,7 @@ function compare(m) {
       <button type="button" data-set="living" aria-pressed="false">${t("Living &amp; skills")}</button>
     </div>
     <div data-compare>${compareTable(m, "size")}</div>
+    <button type="button" class="cv-hub" data-hub>${t("Open in Data & compare")} ›</button>
   </section>`;
 }
 
@@ -488,6 +489,11 @@ export function render(el, m, h) {
   cmp.addEventListener("click", (e) => {
     const b = e.target.closest("[data-peer]");
     if (b) h.onPeer(b.dataset.peer);
+  });
+  // The data hub's "Two provinces" tab: this city's province beside the closest peer's in another province.
+  el.querySelector("[data-hub]")?.addEventListener("click", () => {
+    const pa = m.city.states?.[0], pb = m.peers.map((c) => c.states?.[0]).find((s) => s && s !== pa) ?? null;
+    globalThis.__app?.analysis?.open("pair", { pa, pb });
   });
 
   // Tabs scroll to their section; the active tab follows the scroll position.

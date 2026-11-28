@@ -356,12 +356,8 @@ export async function install(app) {
   }
   // The tour takes the screen and the camera (ext/tour emits "tour"): a card or a replay would cover it and take its Esc.
   app.on("tour", () => { replay.close(); if (!cardEl.hidden) closeCard(); });
-  // Esc closes the card like its ✕ (after the active mode and the open dialogs: main.js escape()).
-  app.on("escape", () => {
-    if (cardEl.hidden) return false;
-    closeCard();
-    return true;
-  });
+  // Esc closes the card like its ✕ when it is the topmost layer (app.ui.esc).
+  app.ui.esc.register({ id: "timeline-card", el: cardEl, isOpen: () => !cardEl.hidden, close: () => closeCard() });
   cardEl.addEventListener("click", (ev) => {
     if (ev.target.closest(".tl-card-close")) return closeCard();
     const go = ev.target.closest(".rp-go");
@@ -445,22 +441,30 @@ export async function install(app) {
     playBtn.title = pl;
   }
   let marksSig = "";
+  const MARK_PX = 24;
   function renderMarks() {
     const [a, b] = range();
     const evs = allEvents().filter((e) => e.year >= a && e.year <= b);
-    const sig = `${a}-${b}-${evs.length}`;
+    const W = Math.round(marks.getBoundingClientRect().width);
+    const sig = `${a}-${b}-${evs.length}-${W}`;
     if (sig === marksSig) return;
     marksSig = sig;
     const span = b + 1 - a || 1;
-    // One mark per year (marks of the same year would sit on top of each other, only the last one clickable): a year
-    // with several events opens the History list at its first one.
-    const years = [...new Set(evs.map((e) => e.year))];
-    marks.innerHTML = years.map((y, i) => {
-      const p = ((y - a) / span) * 100, of = evs.filter((e) => e.year === y);
+    // Each mark is a 24 × 24 px target (WCAG 2.5.8) and marks never overlap: a year closer than 24 px to the previous
+    // mark joins it, so one mark can stand for several years; a mark with several events opens the History list (the
+    // 📜 button lists every event) at its first one.
+    const years = [...new Set(evs.map((e) => e.year))].sort((p, q) => p - q), groups = [];
+    for (const y of years) {
+      const x = ((y - a) / span) * W, g = groups.at(-1);
+      if (g && x - g.x < MARK_PX) g.years.push(y); else groups.push({ x, years: [y] });
+    }
+    marks.innerHTML = W > 0 ? groups.map((g) => {
+      const of = evs.filter((e) => g.years.includes(e.year));
       const label = of.map((e) => `${fmtDate(e)}: ${titleOf(e)}`);
-      return `<button type="button" class="tl-mark" data-id="${esc(of[0].id)}" data-n="${of.length}" style="left:${p.toFixed(2)}%;z-index:${years.length - i}" title="${esc(label.join("\n"))}" aria-label="${esc(label.join("; "))}"></button>`;
-    }).join("");
+      return `<button type="button" class="tl-mark" data-id="${esc(of[0].id)}" data-n="${of.length}" style="left:${((g.x / W) * 100).toFixed(2)}%" title="${esc(label.join("\n"))}" aria-label="${esc(label.join("; "))}"></button>`;
+    }).join("") : "";
   }
+  if (typeof ResizeObserver === "function") new ResizeObserver(() => renderMarks()).observe(marks); // (the track's width sets how many marks fit)
   marks.addEventListener("click", (ev) => {
     const m = ev.target.closest(".tl-mark");
     if (!m) return;
@@ -600,12 +604,12 @@ function injectStyle() {
 #turn.tl .tl-btn:disabled { opacity: .35; cursor: default; }
 #turn.tl .tl-track { position: relative; display: inline-block; width: 120px; height: 24px; margin-top: 14px; }
 #turn.tl .tl-range { width: 100%; margin: 0; height: 24px; accent-color: #c9a45c; cursor: pointer; }
-/* The marks sit in a strip above the slider (never over it); each is a 24 px tall touch target around a 7 px dot,
-   16 px wide; where years crowd, an earlier mark stays on top of the next one (z-index). */
+/* The marks sit in a strip above the slider (never over it); each is a 24 × 24 px target around a 7 px dot, at least
+   24 px from the next (renderMarks joins closer years into one mark). */
 #turn.tl .tl-marks { position: absolute; left: 7px; right: 7px; top: -14px; height: 14px; pointer-events: none; }
-#turn.tl .tl-mark { position: absolute; top: -10px; width: 16px; height: 24px; margin-left: -8px; padding: 0; border: 0;
+#turn.tl .tl-mark { position: absolute; top: -10px; width: 24px; height: 24px; margin-left: -12px; padding: 0; border: 0;
   background: none; cursor: pointer; pointer-events: auto; }
-#turn.tl .tl-mark::before { content: ""; position: absolute; left: 4px; bottom: 2px; width: 7px; height: 7px; border-radius: 50%;
+#turn.tl .tl-mark::before { content: ""; position: absolute; left: 8.5px; bottom: 2px; width: 7px; height: 7px; border-radius: 50%;
   border: 1px solid #17110a; background: #ecd08e; box-sizing: border-box; }
 #yields .tl-chip { flex: none; align-self: center; font: 600 10px var(--sans); margin-right: -5px;
   color: var(--ink-dim); border: 1px solid var(--line); border-radius: 3px; padding: 0 3px; line-height: 14px; }

@@ -2,7 +2,6 @@
 export default {
   // entry, picker, player
   "Stories": "Kể chuyện",
-  "Stories: guided chapters and compare tools": "Kể chuyện: các chương có hướng dẫn và công cụ so sánh",
   "{n} steps": "{n} bước",
   "Figures come from this map's data and the sources each step names.": "Số liệu lấy từ dữ liệu của bản đồ và các nguồn ghi ở từng bước.",
   "Close the story (Esc)": "Đóng câu chuyện (Esc)",
@@ -54,7 +53,7 @@ export default {
   "GRDP per person in Vietnam: {a} million đồng in {y0}, {b} million đồng in {y1}.": "GRDP bình quân đầu người cả nước: {a} triệu đồng năm {y0}, {b} triệu đồng năm {y1}.",
   "Highest on the map: {name}, {v} million đồng per person.": "Cao nhất trên bản đồ: {name}, {v} triệu đồng/người.",
   // chapter: Mekong
-  "Down the Mekong": "Hành trình sông Mê Kông",
+  "Down the Mekong": "Dọc sông Mê Kông",
   "From the border to the delta: rice, low land and the 2025 merger": "Từ biên giới xuống đồng bằng: lúa gạo, vùng đất thấp và đợt sáp nhập 2025",
   "The Mekong enters Vietnam": "Sông Mê Kông vào Việt Nam",
   "The Mekong crosses into Vietnam in {name}.": "Sông Mê Kông chảy vào lãnh thổ Việt Nam ở {name}.",
@@ -248,4 +247,8 @@ export default {
   "Illustrative of the season (mùa nước nổi), not a forecast or a flood map.": "Minh họa mùa nước nổi, không phải dự báo hay bản đồ ngập lụt.",
   "Infrastructure": "Hạ tầng",
   "Disasters": "Thiên tai",
+  // the last step of a route story / the rice story
+  "Fly along the route": "Bay dọc tuyến",
+  "Open the Season calendar": "Mở Lịch mùa",
+  "Stories: guided chapters, step by step": "Kể chuyện: các chương có hướng dẫn, đi từng bước",
 };

@@ -1,4 +1,4 @@
-// First-visit welcome card: what the map is, three pointers, and two ways in ("▶ Watch the journey" starts the camera
+// First-visit welcome card: what the map is, three pointers, and two ways in ("▶ Fly over Vietnam" starts the camera
 // tour, "Explore on my own" closes the card). Shown once per browser (localStorage, any storage error = treat as seen
 // so a locked-down browser is never nagged), never over a link that carries a view (main.js checks the hash) and
 // never in automated runs (navigator.webdriver), so tests and the QA tours see the plain map. When it closes it emits
@@ -33,7 +33,7 @@ export function maybeWelcome({ tour }) {
         <li><span aria-hidden="true">📅</span>${esc(t("The year bar steps the map through the years."))}</li>
       </ul>
       <div class="wc-actions">
-        ${tour ? `<button type="button" class="btn wc-tour"><span aria-hidden="true">▶</span> ${esc(t("Watch the journey (2 min)"))}</button>` : ""}
+        ${tour ? `<button type="button" class="btn wc-tour"><span aria-hidden="true">▶</span> ${esc(t("Fly over Vietnam (2 min)"))}</button>` : ""}
         <button type="button" class="btn wc-explore">${esc(t("Explore on my own"))}</button>
       </div>
       <p class="wc-maker"><a href="${esc(cyberskillUrl("welcome"))}" target="_blank" rel="noopener"><img src="img/brand/cyberskill-logo-mark-gold.svg" width="16" height="16" alt="">${esc(t("A CyberSkill product"))}</a></p>

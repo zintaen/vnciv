@@ -197,4 +197,21 @@ export default {
   // units of the depth stream's series, as this view shows them (move to vi-depth if that stream adds them)
   "USD (merchandise exports, 12 months)": "USD (xuất khẩu hàng hóa, 12 tháng)",
   "million VND (State budget revenue in the province, estimate)": "triệu đồng (thu ngân sách nhà nước trên địa bàn, ước tính)",
+  // phase G: the "Dữ liệu & so sánh" hub (overview, rankings / table, pair, split) and the province panel tabs
+  "Data & compare": "Dữ liệu & so sánh",
+  "Overview": "Tổng quan",
+  "Rankings / table": "Xếp hạng / bảng",
+  "Bars": "Thanh",
+  "National overviews, one per field: each opens beside the map. The other tabs rank, chart and compare the provinces.": "Tổng quan cả nước theo từng lĩnh vực: mỗi mục mở bên cạnh bản đồ. Các thẻ khác xếp hạng, vẽ biểu đồ và so sánh các tỉnh.",
+  "All advisors, side by side": "Tất cả cố vấn, cạnh nhau",
+  "Both provinces are outlined on the map.": "Hai tỉnh được viền trên bản đồ.",
+  "National overviews, rankings and tables, province charts, two themes, two provinces and the split screen; CSV and JSON downloads": "Tổng quan cả nước, xếp hạng và bảng, biểu đồ tỉnh, hai chủ đề, hai tỉnh và chia đôi màn hình; tải CSV, JSON",
+  "Charts": "Biểu đồ",
+  "Compare with…": "So sánh với…",
+  "This province beside another one: key figures side by side": "Đặt tỉnh này cạnh một tỉnh khác: các chỉ số chính song song",
+  "Rank the provinces on this theme, as bars or a sortable table": "Xếp hạng các tỉnh theo chủ đề này, dạng thanh hoặc bảng sắp xếp được",
+  "Download the data": "Tải dữ liệu",
+  "Map themes by 5 km hex (each province's mean)": "Chủ đề theo ô 5 km (trung bình mỗi tỉnh)",
+  "Province views": "Các mục của tỉnh",
+  "Figures": "Số liệu",
 };

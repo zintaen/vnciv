@@ -665,7 +665,7 @@ export function install(app) {
   addEventListener("resize", placeSoon);
   document.addEventListener("transitionend", (e) => { if (on && e.target?.id === "city-panel") placeSoon(); }); // it slides in
   app.on?.("mode", () => { if (on) { observe(); placeSoon(); } }); // City View brings its map legend
-  app.on?.("escape", () => { if (on) { exit(); return true; } return false; });
+  app.ui.esc.register({ id: "view3d", isOpen: () => on, close: () => exit() });
   app.on?.("lens", () => { if (on) { dirty = true; kick(); } });
   M?.on?.("change", () => { if (on) { dirty = true; kick(); } });
   // A timeline year step (app.refreshLens) or a legend band (app.setBand) recolours w.rgb without a "lens" event; the 2D

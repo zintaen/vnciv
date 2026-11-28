@@ -1,4 +1,4 @@
-// Fly-along journeys ("Hành trình bay"): the camera travels along a real line at a steady speed with a caption naming
+// "Bay dọc tuyến / Fly along the route": the camera travels along a real line at a steady speed with a caption naming
 // the province (and the nearest provincial seat) under the camera, read from the hex under it.
 //   rail_ns  the North–South railway, Hà Nội → TP. Hồ Chí Minh: motion_routes.json rail "north_south" (OpenStreetMap
 //            main-line rail hexes, 2026; the data has no stations)
@@ -6,7 +6,8 @@
 //   red      down the Red River (sông Hồng), the same way
 // One app.motion tween drives the camera (paused / resumed / re-timed for the speed); Effects off or reduced motion:
 // the camera jumps between waypoints (where the province under it changes), every 2.5 s or with ⏮ ⏭.
-// A drag on the map pauses; Esc or ✕ ends. Hash key fly=<id>.
+// A drag on the map pauses; Esc or ✕ ends. Hash key fly=<id>. Started from the last step of its story (ext/story:
+// railway → rail_ns, mekong → mekong, thanglong → red), a fly= link or search.
 import { t, lang } from "../../i18n.js";
 import { esc } from "../../format.js";
 import { smoothPath, cumulative, pointAt, pathKm } from "./geom.js";
@@ -70,7 +71,7 @@ export function installFly(app) {
     const d = J.def;
     bar.setAttribute("aria-label", t(d.title));
     bar.innerHTML = `<div class="tour-prog"><i></i></div>
-      <div class="xp-head"><span class="tour-kick">${esc(t("Fly-along journey"))}</span>
+      <div class="xp-head"><span class="tour-kick">${esc(t("Fly along the route"))}</span>
         <button type="button" class="icon-btn xp-x" aria-label="${esc(t("Close"))}" title="${esc(t("Close (Esc)"))}">✕</button></div>
       <h3 class="xp-fly-t">${esc(d.icon)} ${esc(t(d.title))}</h3>
       <div class="xp-fly-cap" aria-live="polite"></div>
@@ -215,7 +216,7 @@ export function installFly(app) {
     document.body.classList.remove("xp-fly-on");
     app.markMoved?.();
     if (!quiet) app.hash.update?.();
-    if (had) (opener?.isConnected && opener !== document.body && opener.getClientRects().length ? opener : document.getElementById("btn-more"))?.focus?.({ preventScroll: true });
+    if (had) (opener?.isConnected && opener !== document.body && opener.getClientRects().length ? opener : document.getElementById("btn-story"))?.focus?.({ preventScroll: true });
     app.requestDraw();
   }
 
@@ -228,7 +229,7 @@ export function installFly(app) {
       goWp(wpi); renderCtl();
     }
   });
-  app.on("escape", () => { if (!J) return false; stop(); return true; });
+  app.ui.esc.register({ id: "fly", isOpen: () => !!J, close: () => stop() });
   app.on("mode", (e) => { if (J && e?.name) stop(); });
   document.getElementById("map")?.addEventListener("pointerdown", () => { if (J && !still && cancel) pause(); if (J && still) stopStill(); });
   addEventListener("keydown", (e) => {

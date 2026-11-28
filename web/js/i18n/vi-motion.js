@@ -64,7 +64,7 @@ export default {
     "Kéo để xoay và nghiêng, Shift + kéo hoặc kéo chuột phải (hai ngón tay) để di chuyển, cuộn chuột hoặc chụm ngón để thu phóng, nhấp đúp để đưa vào giữa.",
   "Reset view": "Đặt lại góc nhìn",
   "2D map": "Bản đồ 2D",
-  // motion-tour (ext/daynight: day–night shading and city lights; ext/tour: "Hành trình Việt Nam")
+  // motion-tour (ext/daynight: day–night shading and city lights; ext/tour: "Bay qua Việt Nam")
   "Day–night": "Ngày – đêm",
   "Shades the map by the real position of the sun right now, with a Vietnam-time clock. The night lights are derived from population density (WorldPop), not satellite data.":
     "Tô sáng tối bản đồ theo vị trí thật của Mặt Trời lúc này, kèm đồng hồ giờ Việt Nam. Ánh đèn ban đêm được ước tính từ mật độ dân số (WorldPop), không phải ảnh vệ tinh.",
@@ -73,13 +73,14 @@ export default {
   "▶ 24 h": "▶ 24 giờ",
   "Play one day in about 20 seconds": "Xem trọn một ngày trong khoảng 20 giây",
   "Back to now": "Về hiện tại",
-  "Vietnam journey": "Hành trình Việt Nam",
+  "Fly over Vietnam": "Bay qua Việt Nam",
   "a 2-minute camera tour, Lũng Cú to Cà Mau": "chuyến bay 2 phút qua bản đồ, từ Lũng Cú đến Cà Mau",
   "Facts from this map's data: see the Almanac for sources": "Số liệu lấy từ dữ liệu của bản đồ; nguồn xem trong Niên giám",
   "Previous stop (←)": "Điểm trước (←)",
   "Next stop (→)": "Điểm tiếp theo (→)",
   "{n} of {m}": "{n}/{m}",
-  "End of the journey": "Kết thúc hành trình",
+  "End of the flight": "Kết thúc chuyến bay",
+  "Sea, rivers & clouds": "Sóng biển, dòng sông & mây",
   "↺ Start again": "↺ Xem lại từ đầu",
   "{lat}° N, {lon}° E": "Vĩ độ {lat}° Bắc, kinh độ {lon}° Đông",
   "Population of {name}: {pop} ({year})": "Dân số {name}: {pop} người ({year})",

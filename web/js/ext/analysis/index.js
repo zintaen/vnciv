@@ -1,18 +1,33 @@
-// Analysis ("Biểu đồ & xếp hạng"): a left dock with three views over timeline.json's yearly series (and the province
-// lenses that have none):
-//  * chart   every series of one province 2010–2025 as small multiples, Vietnam's NSO figure dashed beside it
-//  * rank    one theme, one year: the provinces as a ranked bar list, Vietnam's figure (or the provinces' mean) marked
-//  * scatter two themes, one year: provinces as points, Pearson r and n, "correlation is not causation"
+// "Dữ liệu & so sánh / Data & compare": the one hub for comparing, ranking and tables, a left dock with six views
+// over timeline.json's yearly series (and the province lenses that have none; a per-hex lens by each province's mean):
+//  * overview the advisors' national overviews (ext/advisors, opened through app.advisors)
+//  * rank     one theme, one year: the provinces as a ranked bar list, Vietnam's figure (or the provinces' mean) marked,
+//             or as a sortable table (aria-sort, filter, copy): the former "Xem dạng bảng"
+//  * chart    every series of one province 2010–2025 as small multiples, Vietnam's NSO figure dashed beside it
+//  * scatter  two themes, one year: provinces as points, Pearson r and n, "correlation is not causation"
+//  * pair     two provinces' key figures side by side (story/pair.js rows), both outlined on the map
+//  * split    the split screen (story/split.js is the engine): the live map left, another lens / year right
 // and CSV / JSON downloads (built in the browser, core.js). Hash keys: an=chart&p=<abbr | 63-<iso>>,
-// an=rank (+ the map's lens= and the timeline's year=; s=<series> for a series with no map lens), an=scatter&x=&y=
-// (+ year=); lv=63|34 when the frame was picked by hand. Opening pushes one history entry; changes inside replace it.
-// Entry points: the More menu, a button in the province / former-province panel, a link under the lens legend.
+// an=rank (+ the map's lens= and the timeline's year=; s=<series> for a series with no map lens; tb=1 the table),
+// an=scatter&x=&y= (+ year=), an=pair&pp=A,B, an=split&cmp=<lens|terrain>~<year|now>, an=overview; lv=63|34 when the
+// frame was picked by hand. Old links story=split / story=pair open the same views. Opening pushes one history
+// entry; changes inside replace it. Entry points: the More menu, the province panel's "Biểu đồ" and "So sánh với…"
+// tabs, the former-province panel's charts button, one "Xếp hạng / bảng ›" link under the lens legend, the Share
+// popover's data item, app.tableView.open().
 import { t } from "../../i18n.js";
-import { esc } from "../../format.js";
+import { esc, viOrder } from "../../format.js";
+import { norm } from "../../app/search.js";
+import { copyText } from "../../app/share.js";
+import { formatLensValue } from "../../ui/lenses.js";
+import { addStateTab } from "../../ui/statePanel.js";
+import { stateIndex } from "../../world.js";
+import { createSplit } from "../story/split.js";
+import { pairRows } from "../story/pair.js";
 import * as C from "./core.js";
 
 const MODE = "analysis";
-const VIEWS = ["chart", "rank", "scatter"];
+const VIEWS = ["overview", "rank", "chart", "scatter", "pair", "split"];
+const HL = "#f2d27a"; // the pair's outline (as the stories')
 const DEF = { theme: "grdp_per_capita", x: "grdp_per_capita", y: "trained_labour_share" };
 const svgId = (() => { let k = 0; return () => `an${++k}`; })();
 
@@ -20,18 +35,21 @@ export async function install(app) {
   const raw = app.w.raw;
   const geo = C.makeGeo(raw);
   let T = null, themes = null, themesKey = -1;
-  const S = { view: "rank", p: null, theme: null, x: DEF.x, y: DEF.y, lv: null, log: {}, q: "" };
-  let dock = null, opener = null, localYear = null;
+  const S = { view: "rank", p: null, theme: null, x: DEF.x, y: DEF.y, lv: null, log: {}, q: "", tbl: false, sort: { key: "rank", dir: 1 }, tq: "",
+    pa: null, pb: null, right: null };
+  let dock = null, opener = null, localYear = null, split = null, pairKey = "";
+  const states = app.data.states || [];
 
   async function ready() {
     T ??= await app.loadData("timeline");
     if (!T?.series) return false;
+    split ??= createSplit(app, T);
     const L = app.data.lenses?.lenses || [];
     if (themesKey !== L.length) { themes = C.buildThemes({ T, N: app.data.nation, lenses: L }); themesKey = L.length; }
     return true;
   }
   async function ensure(th) {
-    if (th?.kind === "lens" && !th.levels) C.fillLens(th, { values: th.level === "34" ? await app.lensValues(th.id) : null, raw, cities: app.data.cities });
+    if (th?.kind === "lens" && !th.levels) C.fillLens(th, { values: th.level === "34" || th.level === "hex" ? await app.lensValues(th.id) : null, raw, cities: app.data.cities });
     return th;
   }
   const themeOfLens = (id) => (id ? [...themes.values()].find((th) => th.lens === id) || null : null);
@@ -52,10 +70,10 @@ export async function install(app) {
   const q = (s) => dock?.querySelector(s);
   function buildDock() {
     const wide = Math.min(620, Math.max(420, Math.round(innerWidth * 0.42)));
-    dock = app.ui.dock("left", { width: wide, label: t("Charts and rankings") });
+    dock = app.ui.dock("left", { width: wide, label: t("Data & compare") });
     dock.classList.add("an-dock");
     dock.innerHTML = `<div class="sheet-grip" aria-hidden="true"></div><div class="an-root">
-      <div class="an-head"><h2 id="an-h">${esc(t("Charts and rankings"))}</h2>
+      <div class="an-head"><h2 id="an-h">${esc(t("Data & compare"))}</h2>
         <button type="button" class="icon-btn an-close" aria-label="${esc(t("Close"))}" title="${esc(t("Close (Esc)"))}">✕</button></div>
       <div class="an-tabs" role="group" aria-label="${esc(t("View"))}">${VIEWS.map((v) => `<button type="button" data-view="${v}">${esc(t(TAB[v]))}</button>`).join("")}</div>
       <div class="an-body" aria-live="off"></div></div>`;
@@ -67,9 +85,12 @@ export async function install(app) {
     dock.addEventListener("click", onClick);
     dock.addEventListener("toggle", onToggle, true);
   }
-  function onInput(e) { if (e.target.matches(".an-q")) { S.q = e.target.value; filterCards(); } }
+  function onInput(e) {
+    if (e.target.matches(".an-q")) { S.q = e.target.value; filterCards(); }
+    if (e.target.matches(".an-tq")) { S.tq = e.target.value; filterRows(); }
+  }
   function onToggle(e) { if (e.target.matches?.("details[data-tab]") && e.target.open) fillTable(e.target); }
-  const TAB = { chart: "Province charts", rank: "Rankings", scatter: "Two themes" };
+  const TAB = { overview: "Overview", rank: "Rankings / table", chart: "Province charts", scatter: "Two themes", pair: "Two provinces", split: "Split screen" };
 
   function onControl(e) {
     const el = e.target, k = el.dataset.k;
@@ -79,15 +100,44 @@ export async function install(app) {
     if (k === "theme") return pickTheme(el.value);
     if (k === "x" || k === "y") { S[k] = el.value; return changed(); }
     if (k === "logx" || k === "logy") { S.log[k.slice(3)] = el.checked; return render(); }
+    if (k === "pa" || k === "pb") { S[k] = el.value; return changed(); }
+    const v = el.value === "" ? null : el.value;
+    if (k === "l-lens") { app.setLens(v); return changed(); }
+    if (k === "l-year") { app.timeline?.setYear(v == null ? null : +v); return changed(); }
+    if (k === "r-lens" || k === "r-year") {
+      const R = { ...split.right, [k.slice(2)]: k === "r-year" && v != null ? +v : v };
+      if (k === "r-lens" && R.year != null && !split.yearsFor(R.lens).includes(R.year)) R.year = null;
+      S.right = R;
+      split.setRight(R);
+      return changed();
+    }
   }
   function onClick(e) {
-    const b = e.target.closest("button[data-act], button[data-lv]");
+    const b = e.target.closest("button[data-act], button[data-lv], button[data-sort]");
     if (!b) return;
     if (b.dataset.lv) { S.lv = b.dataset.lv; return changed(); }
+    if (b.dataset.sort) {
+      const k = b.dataset.sort;
+      S.sort = S.sort.key === k ? { key: k, dir: -S.sort.dir } : { key: k, dir: k === "value" ? -1 : 1 };
+      return render();
+    }
     const a = b.dataset.act;
     if (a === "chart") { S.p = b.dataset.p; go("chart"); }
     else if (a === "rank") { pickTheme(b.dataset.id, "rank"); }
     else if (a === "dl") download(b.dataset.what, b.dataset.fmt);
+    else if (a === "tbl") { S.tbl = b.dataset.v === "1"; changed(); }
+    else if (a === "copy") copyTable();
+    else if (a === "adv") app.advisors?.open(b.dataset.id || null);
+    else if (a === "go") go(b.dataset.view);
+    else if (a === "pswap") { [S.pa, S.pb] = [S.pb, S.pa]; changed(); }
+    else if (a === "swap") {
+      const L = { lens: app.state.lens?.id || null, year: app.timeline?.year ?? null }, R = split.right;
+      app.setLens(R.lens);
+      app.timeline?.setYear(R.year);
+      S.right = L;
+      split.setRight(L);
+      changed();
+    } else if (a === "divider") split.knob.focus();
   }
   function pickTheme(id, view = null) {
     const th = themes.get(id);
@@ -100,9 +150,52 @@ export async function install(app) {
   }
   function go(view) {
     S.view = view;
-    if (view === "chart" && !S.p) S.p = selectedPlace() || "HN";
-    if (view === "rank" && !S.theme) S.theme = (themeOfLens(app.state.lens?.id) || themes.get(DEF.theme)).id;
+    defaults();
     changed();
+  }
+  // what a view needs before it draws: a place, a theme, two provinces, the split's right side
+  function defaults(fromHash = false) {
+    if (S.view === "chart") S.p = place(S.p) ? S.p : selectedPlace() || "HN";
+    if (S.view === "rank" && !themes.has(S.theme)) S.theme = (themeOfLens(app.state.lens?.id) || themes.get(DEF.theme)).id;
+    if (S.view === "pair") {
+      const ok = (x) => states.some((s) => s.abbr === x);
+      if (!ok(S.pa)) S.pa = selectedAbbr() || "HN";
+      if (!ok(S.pb) || S.pb === S.pa) S.pb = S.pa === "HCM" ? "HN" : "HCM";
+    }
+    if (S.view === "split" && !S.right) {
+      const d = defaultSplit();
+      if (!fromHash && !app.state.lens) app.setLens(d.lens);
+      S.right = d.right;
+    }
+  }
+  const selectedAbbr = () => (app.state.selectedState != null ? raw.states[app.state.selectedState]?.abbr || null : null);
+  // the split's first right side: the same lens in its own first year with values (a series can start after the
+  // timeline does, e.g. poverty from 2016), else now
+  function defaultSplit() {
+    const L = app.state.lens?.id || "poverty";
+    const ser = Object.values(T?.series || {}).find((s) => s.lens === L);
+    let y0 = null;
+    for (const lv of Object.values(ser?.lens_values || {})) for (const byYear of Object.values(lv || {}))
+      for (const k of Object.keys(byYear || {})) if (y0 == null || +k < y0) y0 = +k;
+    const y = app.timeline?.year ?? null;
+    return { lens: L, right: { lens: L, year: y0 != null ? (y === y0 ? null : y0) : null } };
+  }
+  // the map follows the view: the split screen only while its tab shows, the pair outlined
+  function syncMap() {
+    const on = !!dock && S.view === "split";
+    const rk = (r) => `${r?.lens}~${r?.year}`;
+    if (on && !split.on) split.open(S.right);
+    else if (on && rk(split.right) !== rk(S.right)) split.setRight(S.right); // (Back / Forward between two right sides)
+    else if (!on && split?.on) split.close();
+    const pk = dock && S.view === "pair" ? `${S.pa},${S.pb}` : "";
+    if (pk === pairKey) return;
+    pairKey = pk;
+    if (!pk) return app.setHighlight(null);
+    const idx = [S.pa, S.pb].map((a) => stateIndex(app.w, a)).filter((i) => i >= 0);
+    const h = idx.length ? { states: new Set(idx), color: HL } : null;
+    app.setHighlight(h);
+    const bb = h && app.highlightBounds(h);
+    if (bb) app.fitBounds(bb.x0, bb.y0, bb.x1, bb.y1, { ms: 700 });
   }
 
   let renderSeq = 0;
@@ -115,10 +208,15 @@ export async function install(app) {
     if (seq !== renderSeq || !dock) return;
     const body = q(".an-body");
     const keep = document.activeElement && dock.contains(document.activeElement) ? document.activeElement : null;
-    const focusSel = keep?.dataset.k ? `[data-k="${keep.dataset.k}"]` : keep?.dataset.lv ? `[data-lv="${keep.dataset.lv}"]` : null;
-    body.innerHTML = S.view === "chart" ? chartView() : S.view === "rank" ? rankView() : scatterView();
+    const d = keep?.dataset || {};
+    const focusSel = d.k ? `[data-k="${d.k}"]` : d.lv ? `[data-lv="${d.lv}"]` : d.sort ? `[data-sort="${d.sort}"]`
+      : d.act ? `[data-act="${d.act}"]${d.v != null ? `[data-v="${d.v}"]` : ""}` : null;
+    const V = { overview: overviewView, rank: rankView, chart: chartView, scatter: scatterView, pair: pairView, split: splitView };
+    body.innerHTML = V[S.view]();
     if (S.view === "chart") filterCards();
+    if (S.view === "rank" && S.tbl) filterRows();
     if (focusSel) body.querySelector(focusSel)?.focus({ preventScroll: true });
+    syncMap();
   }
 
   // --- shared bits -------------------------------------------------------------------------------------------------
@@ -176,17 +274,119 @@ export async function install(app) {
         <span class="vl">${esc(C.fmt(th, r.v))}</span>
         <span class="tr"><i class="${r.v < 0 ? "neg" : ""}" style="${style}"></i>${R.mark ? `<b class="an-mk" style="left:${pos(R.mark.v).toFixed(2)}%"></b>` : ""}</span></div>`;
     }).join("");
+    const asTable = `<div class="an-seg" role="group" aria-label="${esc(t("Show as"))}"><button type="button" data-act="tbl" data-v="0" aria-pressed="${!S.tbl}">${esc(t("Bars"))}</button><button type="button" data-act="tbl" data-v="1" aria-pressed="${S.tbl}">${esc(t("Table"))}</button></div>`;
+    const list = !R.rows.length ? `<p class="an-muted">${esc(t("No data."))}</p>` : S.tbl ? tableHtml(th, R, y, lvl)
+      : `<div class="adv-bars an-bars${div ? " div" : ""}" role="list" aria-label="${esc(t("{name}, provinces ranked, {year}", { name: t(th.label), year: y }))}">${bars}</div>`;
     return `${themeSelect("theme", th.id, t("Theme"))}
       <div class="an-row">${yearSelect(C.themeYears(th), missing ? null : asked, C.yearFor(th, null))}${frameToggle(frames, lvl)}</div>
       ${missing && asked != null ? `<p class="an-warn">${esc(t("No figure for {year}; showing the latest year, {latest}.", { year: asked, latest: y }))}</p>` : ""}
-      <p class="an-cap"><b>${esc(t(th.label))}</b>, ${esc(y)}${st ? ` (${esc(t(st))})` : ""} · ${esc(C.unitText(th))}${lvl ? ` · ${esc(frameName(lvl))}` : ""}</p>
-      ${noteHtml(th)}
+      <p class="an-cap"><b>${esc(t(th.label))}</b>${y ? `, ${esc(y)}` : ""}${st ? ` (${esc(t(st))})` : ""} · ${esc(C.unitText(th))}${lvl ? ` · ${esc(frameName(lvl))}` : ""}</p>
+      ${noteHtml(th)}${th.how ? `<p class="an-muted">${esc(t(th.how))}</p>` : ""}
+      ${asTable}
       ${R.mark ? `<p class="an-mkkey"><b class="an-mk-k" aria-hidden="true"></b>${esc(markLabel)}: <b>${esc(C.fmt(th, R.mark.v))}</b></p>` : ""}
-      ${R.rows.length ? `<div class="adv-bars an-bars${div ? " div" : ""}" role="list" aria-label="${esc(t("{name}, provinces ranked, {year}", { name: t(th.label), year: y }))}">${bars}</div>`
-        : `<p class="an-muted">${esc(t("No data."))}</p>`}
+      ${list}
       ${dl("rank", t("This year"))}${lvl ? dl("series", t("Every year")) : ""}
       ${sourceLine(th, [y], lvl)}
       ${th.kind === "lens" ? `<p class="an-muted">${esc(t("A map theme without a yearly series: one date only."))}</p>` : ""}`;
+  }
+
+  // The rank as a table (the former table view): sortable headers with aria-sort, a filter that hides rows, copy.
+  function tableHtml(th, R, y, lvl) {
+    const rows = R.rows.map((r, i) => ({ ...r, rank: i + 1 }));
+    const cmp = { rank: (a, b) => a.rank - b.rank, name: (a, b) => viOrder(a.name, b.name), value: (a, b) => a.v - b.v }[S.sort.key] || (() => 0);
+    rows.sort((a, b) => S.sort.dir * cmp(a, b) || viOrder(a.name, b.name));
+    const u = C.unitText(th);
+    const cols = [["rank", t("Rank"), true], ["name", lvl === "34" ? t("Province (34)") : t("Former province (63)"), false], ["value", u ? `${t("Value")} (${u})` : t("Value"), true]];
+    const head = ([k, label, n]) => {
+      const as = S.sort.key === k ? (S.sort.dir > 0 ? "ascending" : "descending") : null;
+      return `<th scope="col"${as ? ` aria-sort="${as}"` : ""}${n ? ' class="n"' : ""}><button type="button" data-sort="${k}">${esc(label)}<span class="ar" aria-hidden="true">${as ? (S.sort.dir > 0 ? "▲" : "▼") : "↕"}</span></button></th>`;
+    };
+    const cap = [y ? `${t(th.label)}, ${y}` : t(th.label), u, frameName(lvl)].filter(Boolean).join(" · ");
+    return `<div class="an-row"><label class="an-ctl"><span>${esc(t("Filter provinces"))}</span><input type="search" class="an-tq" data-k="tq" value="${esc(S.tq)}" autocomplete="off" spellcheck="false"></label>
+        <button type="button" class="an-btn" data-act="copy">${esc(t("Copy table"))}</button></div>
+      <div class="an-tscroll"><table class="an-tab an-rt"><caption>${esc(cap)}</caption><thead><tr>${cols.map(head).join("")}</tr></thead>
+        <tbody>${rows.map((r) => `<tr data-n="${esc(norm(r.name))}"><td>${r.rank}</td><th scope="row">${esc(r.name)}</th><td>${esc(C.fmt(th, r.v))}</td></tr>`).join("")}</tbody></table></div>
+      <p class="an-muted an-tnone" hidden>${esc(t("No province matches"))}</p><p class="sr-only an-status" role="status" aria-live="polite"></p>`;
+  }
+  function filterRows() {
+    const f = norm(S.tq || "");
+    let n = 0;
+    dock?.querySelectorAll(".an-rt tbody tr").forEach((r) => { const on = !f || r.dataset.n.includes(f); r.hidden = !on; n += on; });
+    const none = q(".an-tnone");
+    if (none) none.hidden = n > 0;
+    const st = q(".an-status");
+    if (st && f) st.textContent = t("{n} rows", { n });
+  }
+  async function copyTable() {
+    const tb = q(".an-rt");
+    if (!tb) return;
+    const tr = [...tb.querySelectorAll("tr")].filter((r) => !r.hidden).map((r) => [...r.cells].map((c) => c.textContent.replace(/[▲▼↕]/g, "").trim()).join("\t"));
+    const text = [tb.caption?.textContent, ...tr, q(".an-src")?.textContent].filter(Boolean).join("\n");
+    const ok = await copyText(text);
+    const st = q(".an-status");
+    if (st) st.textContent = ok ? t("Copied {n} rows", { n: tr.length - 1 }) : t("Could not copy: select the table and copy it instead");
+  }
+
+  // --- overview: the advisors' national dashboards (ext/advisors) ---------------------------------------------------
+  function overviewView() {
+    const A = app.advisors?.list || [];
+    if (!A.length) return `<p class="an-muted">${esc(t("No data."))}</p>`;
+    return `<p class="an-muted">${esc(t("National overviews, one per field: each opens beside the map. The other tabs rank, chart and compare the provinces."))}</p>
+      <div class="an-adv">${A.map((a) => `<button type="button" class="an-advb" data-act="adv" data-id="${esc(a.id)}" style="--adv:${esc(a.color)}">
+        <b>${esc(a.name)}</b> <span class="an-role">(${esc(a.role)})</span><span class="an-blurb">${esc(a.blurb)}</span></button>`).join("")}</div>
+      <p><button type="button" class="an-link" data-act="adv" data-id="">${esc(t("All advisors, side by side"))} ›</button></p>
+      <div class="an-go">${["rank", "chart", "scatter", "pair", "split"].map((v) => `<button type="button" class="an-link" data-act="go" data-view="${v}">${esc(t(TAB[v]))} ›</button>`).join("")}</div>`;
+  }
+
+  // --- two provinces ------------------------------------------------------------------------------------------------
+  function pairView() {
+    const sorted = [...states].sort((a, b) => viOrder(a.name, b.name));
+    const A = states.find((s) => s.abbr === S.pa), B = states.find((s) => s.abbr === S.pb);
+    const sel = (k, v, label) => `<label class="an-ctl"><span><i class="an-dot ${k === "pa" ? "a" : "b"}" aria-hidden="true"></i>${esc(label)}</span><select data-k="${k}">${
+      sorted.map((s) => opt(s.abbr, s.name, s.abbr === v)).join("")}</select></label>`;
+    const rows = A && B ? pairRows(A, B) : [];
+    const bar = (side, cls) => `<span class="an-pbar ${cls}" style="width:${(side.w * 100).toFixed(1)}%"></span>`;
+    const nso = (app.data.sources || []).find((x) => x.id === "nso_yearbook");
+    return `<div class="an-row an-pick">${sel("pa", S.pa, t("First province"))}
+        <button type="button" class="icon-btn" data-act="pswap" aria-label="${esc(t("Swap sides"))}" title="${esc(t("Swap sides"))}">⇄</button>${sel("pb", S.pb, t("Second province"))}</div>
+      <table class="an-pair"><caption class="sr-only">${esc(t("{a} and {b}: key figures", { a: A?.name || "", b: B?.name || "" }))}</caption>
+        <thead><tr><th scope="col">${esc(t("Indicator"))}</th><th scope="col">${esc(A?.name || "")}</th><th scope="col">${esc(B?.name || "")}</th></tr></thead>
+        <tbody>${rows.map((x) => `<tr><th scope="row">${esc(x.label)}${x.year ? ` <span class="an-yr">${esc(String(x.year))}</span>` : ""}
+            <span class="an-pbars" aria-hidden="true">${bar(x.a, "a")}${bar(x.b, "b")}</span></th>
+          <td${x.better === "a" ? ' class="better"' : ""}>${esc(x.a.text)}</td><td${x.better === "b" ? ' class="better"' : ""}>${esc(x.b.text)}</td></tr>`).join("")}</tbody></table>
+      <p class="an-src">${esc(t("Source"))}: ${nso ? `<a href="${esc(nso.homepage)}" target="_blank" rel="noopener noreferrer">${esc(t(nso.title))}</a>` : "NSO"}. ${esc(t("Each row shows its year; bold = the better of the two where higher or lower is clearly better."))}</p>
+      <p class="an-muted">${esc(t("Both provinces are outlined on the map."))} <button type="button" class="an-link" data-act="go" data-view="chart">${esc(t("Province charts"))} ›</button></p>`;
+  }
+
+  // --- split screen (story/split.js draws it) ------------------------------------------------------------------------
+  function lensOptions(sel) {
+    const L = app.data.lenses?.lenses || [], groups = app.data.lenses?.groups || [];
+    return opt("", t("Terrain"), !sel) + groups.map((g) => {
+      const ls = L.filter((l) => l.group === g.id);
+      return ls.length ? `<optgroup label="${esc(t(g.name))}">${ls.map((l) => opt(l.id, t(l.name), l.id === sel)).join("")}</optgroup>` : "";
+    }).join("");
+  }
+  const yearOptions = (lensId, sel) => opt("", t("Now"), sel == null) + split.yearsFor(lensId).slice().reverse().map((y) => opt(y, y, y === sel)).join("");
+  function splitLegend(lensId, y) {
+    const { lens, note } = split.viewOf(lensId, y);
+    if (!lens) return `<p class="an-muted">${esc(t("Terrain"))}</p>`;
+    if (lens.format === "category") return `<p class="an-muted">${esc(t(lens.name))}</p>`;
+    return `<div class="an-ramp" style="background:linear-gradient(90deg, ${lens.ramp.join(", ")})"></div><div class="an-ramp-ends"><span>${esc(formatLensValue(lens, lens.domain[0]))}</span><span>${esc(formatLensValue(lens, lens.domain[1]))}</span></div>
+      ${note ? `<p class="an-note">${esc(note)}</p>` : ""}`;
+  }
+  function splitView() {
+    const L = app.state.lens?.id || "", Y = app.timeline?.year ?? null, R = split.on ? split.right : S.right || { lens: null, year: null };
+    return `<p class="an-muted">${esc(t("Left: the map as it is. Right: another lens or year. Drag the divider, or focus it and use the arrow keys."))}</p>
+      <fieldset class="an-fs"><legend>${esc(t("Left side"))}</legend>
+        <label class="an-ctl"><span>${esc(t("Lens"))}</span><select data-k="l-lens">${lensOptions(L)}</select></label>
+        <label class="an-ctl"><span>${esc(t("Year"))}</span><select data-k="l-year">${yearOptions(L || null, Y)}</select></label></fieldset>
+      <fieldset class="an-fs"><legend>${esc(t("Right side"))}</legend>
+        <label class="an-ctl"><span>${esc(t("Lens"))}</span><select data-k="r-lens">${lensOptions(R.lens || "")}</select></label>
+        <label class="an-ctl"><span>${esc(t("Year"))}</span><select data-k="r-year">${yearOptions(R.lens, R.year)}</select></label>
+        ${splitLegend(R.lens, R.year)}</fieldset>
+      <div class="an-row"><button type="button" class="an-btn" data-act="swap">⇄ ${esc(t("Swap sides"))}</button>
+        <button type="button" class="an-btn" data-act="divider">${esc(t("Move the divider"))}</button></div>
+      <p class="an-muted">${esc(t("The legend at the bottom and the hover tips describe the left side."))}</p>`;
   }
 
   // --- province charts --------------------------------------------------------------------------------------------
@@ -415,6 +615,7 @@ export async function install(app) {
     exit() {
       const hadFocus = !!dock?.contains(document.activeElement);
       if (dock) { dock.classList.remove("an-dock"); dock.innerHTML = ""; dock = null; app.ui.undock("left"); }
+      syncMap(); // (no dock: the split closes, the pair's outline goes)
       btn?.setAttribute("aria-pressed", "false");
       if (hadFocus) (opener?.isConnected ? opener : btn)?.focus?.({ preventScroll: true });
     },
@@ -424,12 +625,12 @@ export async function install(app) {
   /** Open a view (from a button: one history entry for the opening, replaced by later changes). */
   async function open(view, opts = {}) {
     if (!(await ready())) return false;
-    Object.assign(S, opts, { view });
-    if (view === "chart") S.p = place(S.p) ? S.p : selectedPlace() || "HN";
+    const { fromHash, ...o } = opts;
+    Object.assign(S, o, { view });
+    defaults(fromHash);
     if (view === "rank") {
-      const th = themes.get(S.theme) || themeOfLens(app.state.lens?.id) || themes.get(DEF.theme);
-      S.theme = th.id;
-      if (!opts.fromHash && th.lens && app.state.lens?.id !== th.lens) app.setLens(th.lens);
+      const th = themes.get(S.theme);
+      if (!fromHash && th.lens && app.state.lens?.id !== th.lens) app.setLens(th.lens);
     }
     if (!themes.has(S.x)) S.x = DEF.x;
     if (!themes.has(S.y)) S.y = DEF.y;
@@ -441,8 +642,8 @@ export async function install(app) {
     if (!opts.fromHash) setTimeout(() => q(".an-tabs [aria-pressed=true]")?.focus({ preventScroll: true }), 0);
     return true;
   }
-  const btn = app.ui.addTopButton?.({ id: "btn-analysis", menu: true, icon: "📊", label: t("Charts and rankings"),
-    title: t("Charts of every yearly series per province, rankings, two themes compared, and downloads (CSV, JSON)"),
+  const btn = app.ui.addTopButton?.({ id: "btn-analysis", menu: true, section: "data", icon: "📊", label: t("Data & compare"),
+    title: t("National overviews, rankings and tables, province charts, two themes, two provinces and the split screen; CSV and JSON downloads"),
     onClick: () => (app.mode === MODE ? app.setMode(null) : open(selectedPlace() ? "chart" : "rank", { p: selectedPlace(), theme: null })) });
 
   // The hash: an= opens a view; its other keys are read from the link the page was opened or navigated with.
@@ -454,15 +655,35 @@ export async function install(app) {
       const o = { fromHash: true, lv: linkParam("lv") };
       if (v === "chart") o.p = linkParam("p");
       if (v === "rank") o.theme = linkParam("s") || null;
+      if (v === "rank") o.tbl = linkParam("tb") === "1";
       if (v === "scatter") { o.x = linkParam("x") || DEF.x; o.y = linkParam("y") || DEF.y; }
+      Object.assign(o, linked(v));
       open(v, o);
     },
   });
+  // a link's two provinces (pp=A,B) and split's right side (cmp=<lens|terrain>~<year|now>)
+  function linked(v) {
+    if (v === "pair") { const [pa, pb] = String(linkParam("pp") || "").split(","); return { pa, pb }; }
+    if (v !== "split") return {};
+    const [l, y] = String(linkParam("cmp") || "").split("~");
+    const lens = l && l !== "terrain" && app.data.lenses?.lenses?.some((x) => x.id === l) ? l : null;
+    return { right: { lens, year: /^\d{4}$/.test(y || "") ? +y : null } };
+  }
+  /** Old links story=split / story=pair (ext/story calls this too, on Back / Forward): the same view here. */
+  async function legacy(v) {
+    if (v !== "split" && v !== "pair") return false;
+    const ok = await open(v, { fromHash: true, ...linked(v) });
+    if (ok) app.hash.update(true); // rewrite the entry as an=…
+    return ok;
+  }
   const inView = (v) => app.mode === MODE && S.view === v;
   app.hash.register("p", { get: () => (inView("chart") ? S.p : null), set() {} });
   app.hash.register("s", { get: () => (inView("rank") && themes?.get(S.theme)?.lens !== app.state.lens?.id ? S.theme : null), set() {} });
   app.hash.register("x", { get: () => (inView("scatter") ? S.x : null), set() {} });
   app.hash.register("y", { get: () => (inView("scatter") ? S.y : null), set() {} });
+  app.hash.register("tb", { get: () => (inView("rank") && S.tbl ? "1" : null), set() {} });
+  app.hash.register("pp", { get: () => (inView("pair") ? `${S.pa},${S.pb}` : null), set() {} });
+  app.hash.register("cmp", { get: () => (inView("split") && split?.on ? `${split.right.lens || "terrain"}~${split.right.year ?? "now"}` : null), set() {} });
   app.hash.register("lv", { get: () => ((inView("rank") || inView("scatter")) && S.lv ? S.lv : null), set() {} });
 
   // the map's lens and the timeline's year drive the open view
@@ -473,14 +694,19 @@ export async function install(app) {
     render();
   });
   app.on("year", () => { if (app.mode === MODE) render(); });
+  app.on("lens", () => { if (inView("split")) render(); }); // the split's left side is the map's own lens
 
-  // Province panel: "Charts 2010–2025" under the name (a 2025 province, or a former one from its seat's panel).
+  // Province panel: the "Biểu đồ" and "So sánh với…" tabs (ui/statePanel.js) open the charts and the pair here.
+  addStateTab({ id: "chart", order: 20, icon: "📈", label: t("Charts"), title: t("Every yearly series for this place, with Vietnam's figure beside it"),
+    run: (idx) => open("chart", { p: raw.states[idx]?.abbr }) });
+  addStateTab({ id: "compare", order: 30, icon: "⇆", label: t("Compare with…"), title: t("This province beside another one: key figures side by side"),
+    run: (idx) => open("pair", { pa: raw.states[idx]?.abbr, pb: null }) });
+  // A former province's seat (the city panel): "Charts 2010–2025" under the name.
   const panel = document.getElementById("city-panel");
   const addPanelButton = () => {
     const head = panel?.querySelector(".cp-head");
-    if (!head || head.querySelector(".an-open")) return;
-    const p = panel.dataset.kind === "state" ? (app.state.selectedState != null ? raw.states[app.state.selectedState]?.abbr : null)
-      : app.state.selectedCity?.counties?.[0] ? `63-${app.state.selectedCity.counties[0]}` : null;
+    if (!head || head.querySelector(".an-open") || panel.dataset.kind === "state") return;
+    const p = app.state.selectedCity?.counties?.[0] ? `63-${app.state.selectedCity.counties[0]}` : null;
     if (!p) return;
     const b = document.createElement("button");
     b.type = "button";
@@ -501,7 +727,8 @@ export async function install(app) {
     const b = document.createElement("button");
     b.type = "button";
     b.className = "an-lg";
-    b.textContent = `${t("Rank the provinces")} ›`;
+    b.textContent = `${t("Rankings / table")} ›`;
+    b.title = t("Rank the provinces on this theme, as bars or a sortable table");
     b.onclick = () => open("rank", { theme: th.id });
     legend.appendChild(b);
   };
@@ -523,7 +750,24 @@ export async function install(app) {
     save(C.rankTable(th, geo, yr, lvl, app.data.sources || []), `${th.id}_${yr}_${lvl}`, format === "json" ? "json" : "csv");
     return true;
   }
-  app.analysis = { open, download: downloadLens, get view() { return app.mode === MODE ? S.view : null; }, themes: () => themes };
+  // Share & download: "Download the data" opens the table here, where the CSV / JSON buttons are.
+  const emb = document.getElementById("share-pop")?.querySelector('[data-act="embed"]');
+  if (emb) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "sp-item an-share";
+    b.innerHTML = `<span class="emoji" aria-hidden="true">⤓</span><span>${esc(t("Download the data"))} <span class="muted">CSV, JSON</span></span>`;
+    b.addEventListener("click", () => { app.share?.close?.(false); open("rank", { theme: null, tbl: true }); });
+    emb.after(b);
+  }
+  // The former table view's API: the current theme as the hub's table (nothing on Terrain or a theme it cannot rank).
+  app.tableView = {
+    async open() { return (await ready()) && !!themeOfLens(app.state.lens?.id) && open("rank", { theme: null, tbl: true }); },
+    close() { if (inView("rank")) app.setMode(null); },
+  };
+  app.analysis = { open, legacy, download: downloadLens, get view() { return app.mode === MODE ? S.view : null; }, themes: () => themes, get split() { return split; } };
+  const sv = app.hash.value("story");
+  if (sv === "split" || sv === "pair") legacy(sv);
 }
 
 function injectStyle() {
@@ -599,6 +843,42 @@ function injectStyle() {
   border: 1px solid rgba(201,164,92,.45); border-radius: 6px; padding: 6px 10px; cursor: pointer; text-align: left; }
 .an-open:hover { background: rgba(201,164,92,.2); }
 .an-open .an-go { margin-left: auto; }
+.an-btn { font: inherit; font-size: 12.5px; color: var(--gold-bright); background: rgba(201,164,92,.1); border: 1px solid rgba(201,164,92,.45); border-radius: 4px; padding: 4px 10px; min-height: 32px; cursor: pointer; }
+.an-btn:hover { background: rgba(201,164,92,.22); }
+.an-tscroll { max-height: min(60vh, 560px); overflow: auto; margin: 4px 0; }
+.an-rt { font-size: 12.5px; }
+.an-rt caption { text-align: left; color: var(--ink-dim); font-size: 11.5px; padding: 0 0 4px; }
+.an-rt thead th { position: sticky; top: 0; background: #1c2938; padding: 0; }
+.an-rt th button { all: unset; box-sizing: border-box; display: block; width: 100%; padding: 4px 6px; cursor: pointer; font-weight: 600; color: var(--gold-bright); }
+.an-rt th button:focus-visible { outline: 2px solid var(--gold-bright); outline-offset: -2px; }
+.an-rt th.n button { text-align: right; }
+.an-rt .ar { opacity: .85; margin-left: 4px; }
+.an-rt td:first-child { text-align: left; color: var(--ink-dim); width: 3em; }
+.an-adv { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); gap: 6px; margin: 8px 0; }
+.an-advb { display: block; text-align: left; font: inherit; color: var(--ink); background: rgba(0,0,0,.22); border: 1px solid rgba(201,164,92,.35); border-left: 4px solid var(--adv, #c9a45c);
+  border-radius: 5px; padding: 7px 9px; cursor: pointer; }
+.an-advb:hover, .an-advb:focus-visible { background: rgba(201,164,92,.14); }
+.an-advb b { font: 600 14px var(--serif); color: var(--gold-bright); }
+.an-role { color: var(--ink-dim); font-size: 12px; }
+.an-blurb { display: block; color: var(--ink-dim); font-size: 12px; margin-top: 2px; }
+.an-go { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12.5px; margin: 6px 0; }
+.an-pick { align-items: flex-end; }
+.an-pick .icon-btn { margin-bottom: 4px; }
+.an-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; vertical-align: baseline; }
+.an-dot.a, .an-pbar.a { background: #e0b75a; } .an-dot.b, .an-pbar.b { background: #6fc3c9; }
+.an-pair { width: 100%; border-collapse: collapse; font-size: 12.5px; margin: 6px 0; }
+.an-pair th, .an-pair td { padding: 4px 3px; border-bottom: 1px solid rgba(201,164,92,.18); vertical-align: top; }
+.an-pair thead th { color: var(--gold-bright); font: 600 12.5px var(--serif); text-align: right; }
+.an-pair thead th:first-child, .an-pair tbody th { text-align: left; font-weight: 400; }
+.an-pair td { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.an-pair td.better { font-weight: 700; color: #f2d27a; }
+.an-yr { color: var(--ink-dim); font-size: 10.5px; }
+.an-pbars { display: grid; gap: 2px; margin-top: 3px; }
+.an-pbar { display: block; height: 4px; border-radius: 2px; min-width: 1px; }
+.an-fs { border: 1px solid rgba(201,164,92,.35); border-radius: 5px; margin: 8px 0 0; padding: 4px 8px 8px; }
+.an-fs legend { color: var(--gold-bright); font: 600 13px var(--serif); padding: 0 4px; }
+.an-ramp { height: 10px; border-radius: 3px; margin-top: 6px; }
+.an-ramp-ends { display: flex; justify-content: space-between; font-size: 11px; color: var(--ink-dim); }
 .an-lg { display: block; margin: 6px 0 0 auto; background: none; border: 0; color: var(--gold-bright); font: inherit; font-size: 12px; cursor: pointer; text-decoration: underline; padding: 2px 0; }
 @media (max-width: 700px), (max-height: 500px) and (max-width: 1000px) { .an-root { padding: 14px 12px 16px; } .an-grid { grid-template-columns: 1fr 1fr; } .an-ctl { flex-basis: 140px; } }
 @media (max-width: 420px) { .an-grid { grid-template-columns: 1fr; } }`;

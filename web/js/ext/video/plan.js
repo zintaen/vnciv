@@ -23,3 +23,15 @@ export const fitScale = (contentS, frames) => Math.max(0.25, contentS / Math.max
 export const slug = (s) => String(s).replace(/[đĐ]/g, "d").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase()
   .replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 export const fileName = (subject, fmt) => `vietnam-${slug(subject)}-${fmt}.mp4`;
+
+/** The years a timeline series has any value for (lens_values, else levels: {frame: {code: {year: v}}}), oldest
+ *  first: a theme's year-by-year video covers only those (exports: 2024–2025), never years it has no figure for. */
+export function seriesYears(series) {
+  const ys = new Set();
+  for (const by of [series?.lens_values, series?.levels]) {
+    for (const lv of Object.values(by || {})) for (const p of Object.values(lv || {}))
+      for (const [y, v] of Object.entries(p || {})) if (v != null && Number.isFinite(+v) && /^\d{4}$/.test(y)) ys.add(+y);
+    if (ys.size) break;
+  }
+  return [...ys].sort((a, b) => a - b);
+}

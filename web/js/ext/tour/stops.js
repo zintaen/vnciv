@@ -1,4 +1,4 @@
-// The stops of "Hành trình Việt Nam" and the facts on their cards. Every place, coordinate and number is read from the
+// The stops of "Bay qua Việt Nam" and the facts on their cards. Every place, coordinate and number is read from the
 // data files at runtime (cities.json, wonders.json, places.json, world.json, lenses.json); only the choice of stops and
 // the sentence around each number are written here. A fact whose data is missing is left out; a stop without a place
 // is skipped. Pure (no DOM): tour.test.mjs runs it in node against web/data.

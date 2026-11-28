@@ -1,7 +1,7 @@
 """Refresh the <link rel="modulepreload"> block in web/index.html: every module main.js imports statically (the whole
 tree), plus the modules main.js awaits through a literal import("…") before its first frame. Without the hints the
 browser finds the tree one level at a time (5-6 round trips before the map data is even asked for).
-CI runs this before the Pages upload (.github/workflows/pages.yml); run it locally after changing main.js's imports:
+For the unbundled source (the deployed build writes its own block, tools/build.py); run it after changing main.js's imports:
     python3 tools/preload.py"""
 import re
 from pathlib import Path

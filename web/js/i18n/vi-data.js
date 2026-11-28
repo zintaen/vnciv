@@ -156,7 +156,7 @@ export default {
   "NSO Statistical Yearbook 2025 (some lenses 2024 or earlier; each lens states its year); NSO monthly report Oct 2026; NSO 2019 census; VCCI PCI 2025 (composite computed by the atlas); WorldPop 2025; ESA WorldCover 2021; IBTrACS; CHELSA V2.1 (1981–2010); Hansen Global Forest Change 2001–2025; ETOPO1; Mekong delta DEM (Minderhoud et al. 2019); OpenStreetMap": "Niên giám Thống kê 2025 của Cục Thống kê (một số lớp là 2024 hoặc sớm hơn; mỗi lớp ghi rõ năm); báo cáo tháng 10/2026 của Cục Thống kê; Tổng điều tra dân số 2019; PCI 2025 của VCCI (điểm tổng do atlas tự tính); WorldPop 2025; ESA WorldCover 2021; IBTrACS; CHELSA V2.1 (1981–2010); Hansen Global Forest Change 2001–2025; ETOPO1; mô hình độ cao đồng bằng sông Cửu Long (Minderhoud và cộng sự, 2019); OpenStreetMap",
   "People": "Dân cư",
   "Economy": "Kinh tế",
-  "Quality of life": "Đời sống",
+  "Quality of life": "Mức sống",
   "Education": "Giáo dục",
   "Hazards": "Thiên tai",
   "Land": "Đất đai",

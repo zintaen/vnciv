@@ -160,17 +160,20 @@
       <button id="btn-res" class="lens-btn res-toggle" aria-pressed="true" aria-label="Resources on tiles (R)" title="Show or hide resources on tiles (R)" hidden></button>
       <div id="lens-quick" class="lens-quick"></div>
       <button id="btn-lenses" class="lens-btn lens-more" aria-haspopup="dialog" aria-expanded="false" aria-controls="lens-picker"></button>
-      <!-- phones only (CSS): search and the More menu within thumb reach (the same box and menu as the top bar's) -->
+      <!-- phones only (CSS): the bottom row is Map · search · Stories · More (the top bar keeps only the flag, the yields
+           and EN / VI); search opens the top bar's box, More the same menu, which then also holds the tour, Help, the
+           Almanac and the minimap (main.js) -->
       <button id="btn-search-b" class="lens-btn dock-ic" type="button" aria-controls="search-input" aria-label="Search places, themes, stories…" title="Search"></button>
-      <button id="btn-more-b" class="lens-btn dock-ic" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="tb-menu-list" aria-label="More: advisors, 3D view, share" title="More"></button>
-      <!-- phones only (CSS): in the dock, so a legend, sea-level panel or replay bar never covers it -->
-      <button id="btn-minimap" class="panel minimap-toggle" aria-pressed="false" aria-controls="minimap-wrap" aria-label="Show the minimap"></button>
+      <button id="btn-story-b" class="lens-btn dock-story" type="button" hidden></button>
+      <button id="btn-more-b" class="lens-btn dock-ic" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="tb-menu-list" aria-label="More" title="More"></button>
     </div>
     <div id="turn" class="turn panel" role="group" aria-label="Timeline"></div>
     </div>
   </div>
 
-  <div id="minimap-wrap" class="panel"><canvas id="minimap" aria-label="Minimap: click to jump" role="img"></canvas><div id="map-attrib" class="map-attrib">© OpenStreetMap contributors · Natural Earth · OCHA COD-AB · <a href="https://cyberskill.world/?utm_source=atlasvn&amp;utm_medium=referral&amp;utm_campaign=attribution" target="_blank" rel="noopener">Made by CyberSkill</a> · <a href="https://github.com/zintaen/vnciv" target="_blank" rel="noopener">Open source · GitHub</a></div></div>
+  <div id="minimap-wrap" class="panel"><canvas id="minimap" aria-label="Minimap: click to jump" role="img"></canvas></div>
+  <!-- the attribution strip, bottom right (desktop); phones show the short #attrib-mini link instead -->
+  <div id="map-attrib" class="map-attrib">© OpenStreetMap contributors · Natural Earth · OCHA COD-AB · <a href="https://cyberskill.world/?utm_source=atlasvn&amp;utm_medium=referral&amp;utm_campaign=attribution" target="_blank" rel="noopener">Made by CyberSkill</a> · <a href="https://github.com/zintaen/vnciv" target="_blank" rel="noopener">Open source · GitHub</a></div>
   <a id="attrib-mini" class="attrib-mini" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener" hidden>© OpenStreetMap</a>
 
   <div id="conditions" class="conditions"></div>

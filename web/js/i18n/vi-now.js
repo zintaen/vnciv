@@ -1,6 +1,8 @@
 // Vietnamese translations (now: "Việt Nam lúc này", phase F). Keys are the exact English strings passed to t().
 export default {
   "Vietnam right now": "Việt Nam lúc này",
+  "Right now": "Lúc này",
+  "{n} live sources": "{n} nguồn trực tiếp",
   "Air quality (PM2.5)": "Chất lượng không khí (PM2.5)",
   "Earthquakes (30 days)": "Động đất (30 ngày)",
   "Tropical storms now": "Bão nhiệt đới hiện tại",

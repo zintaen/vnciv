@@ -373,7 +373,7 @@ export function install(app) {
   app.shareNote = () => (on && data && level >= 0 ? t("Blue hexes: land at or below {h} m above sea level (ETOPO1)", { h: dec(data.levels[level]) }) : null);
 
   app.ui.addMapToggle({
-    id: "sealevel", label: t("Sea level rise"), icon: "l-wave", group: "Environment", default: false,
+    id: "sealevel", label: t("Sea level rise"), icon: "l-wave", group: "Environment", groupLabel: t("Sea level rise"), default: false,
     title: t("Land hexes at or below a chosen sea level (ETOPO1): an exposure indicator, not a forecast"),
     get: () => on,
     set(val) {

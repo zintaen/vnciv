@@ -41,4 +41,7 @@ export default {
   "Stop": "Dừng",
   "GHSL built-up surface (JRC, CC BY 4.0), observed epochs only; dashed orange: expressway not yet open that year.":
     "Bề mặt xây dựng GHSL (JRC, CC BY 4.0), chỉ các mốc quan sát; nét đứt màu cam: cao tốc chưa thông xe năm đó.",
+  // one month control: the Season calendar's (ext/explore/seasons.js)
+  "chosen in the Season calendar": "đã chọn trong Lịch mùa",
+  "Season calendar": "Lịch mùa",
 };

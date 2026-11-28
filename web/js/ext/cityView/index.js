@@ -413,17 +413,11 @@ export async function install(app) {
     app.setMode(null);
   });
 
-  // Map clicks: a city opens (or switches) the City View; inside the footprint clicks stay in it; a click outside
-  // closes it.
+  // Map clicks: outside the City View a city opens its city panel like any other entry (search, lists; round 16
+  // coherence #10: one screen first, City View from its button); inside, a city switches the view, clicks in the
+  // footprint stay in it and a click outside closes it.
   app.on("mapclick", (e) => {
-    if (app.mode && app.mode !== MODE) return false; // another extension's mode owns the clicks
-    if (app.mode !== MODE) {
-      if (e.city) {
-        openCityView(e.city);
-        return true;
-      }
-      return false;
-    }
+    if (app.mode !== MODE) return false; // (main.js selects the city; another extension's mode owns its clicks)
     if (e.city) {
       if (e.city !== cv.city) openCityView(e.city);
       return true;

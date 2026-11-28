@@ -56,4 +56,12 @@ export default {
   "travel-agency turnover": "doanh thu du lịch lữ hành",
   "newly registered foreign investment": "vốn FDI đăng ký mới",
   "provincial competitiveness (PCI, score computed by the atlas)": "năng lực cạnh tranh cấp tỉnh (PCI, điểm tổng do atlas tự tính)",
+  // phase G: the guide is a tab of the province panel and adds the story, not the panel's figures
+  "Ask the guide": "Hỏi hướng dẫn viên",
+  "A fictional local guide tells the story behind the figures": "Một hướng dẫn viên địa phương (hư cấu) kể câu chuyện đằng sau các con số",
+  "Guide badges": "Biểu tượng hướng dẫn viên",
+  "A 💬 at each province's centre at close zoom: click it to ask that province's guide": "Một 💬 ở giữa mỗi tỉnh khi phóng to: bấm vào để hỏi hướng dẫn viên của tỉnh đó",
+  "{province} ranks {r} of {n} provinces for {what} ({y}).": "{province} đứng thứ {r}/{n} tỉnh, thành về {what} ({y}).",
+  "{province} ranks {r} of {n} provinces for {what} ({y}), {k} from the bottom.": "{province} đứng thứ {r}/{n} tỉnh, thành về {what} ({y}), thứ {k} từ dưới lên.",
+  "The numbers are on the Figures tab. I tell the story around them: what stands out, how the economy compares, where to go this season and the history. Pick a question.": "Các con số đã có ở thẻ Số liệu. Mình kể câu chuyện quanh chúng: điều gì nổi bật, kinh tế so với nơi khác ra sao, mùa này nên đi đâu và lịch sử nơi đây. Hãy chọn một câu hỏi.",
 };

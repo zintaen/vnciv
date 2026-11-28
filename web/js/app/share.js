@@ -1,4 +1,6 @@
-// Share popover: copy a link to the current view, or download a 1600×900 PNG of it with a caption strip.
+// "Chia sẻ & tải về / Share & download" popover: copy a link to the current view, download a 1600×900 PNG of it with a
+// caption strip, embed it; ext/video adds the 15-second video (after the image) and ext/analysis the data download
+// (CSV, JSON, after Embed).
 import { drawIcon, hasIcon } from "../icons.js";
 import { icon } from "../ui/icon.js";
 import { t, lang } from "../i18n.js";
@@ -325,9 +327,14 @@ export function initShare(opts) {
   const pop = document.getElementById("share-pop");
   if (!btn || !pop) return { close() {}, get isOpen() { return false; } };
   let restore = null;
+  // the menu item's name (main.js draws its icon and label first)
+  const lbl = btn.querySelector(".lbl");
+  if (lbl) lbl.textContent = t("Share & download");
+  btn.setAttribute("aria-label", t("Share & download"));
+  btn.title = t("Share and download: a link, an image, a 15-second video, an embed or the data");
 
   pop.innerHTML = `
-    <div class="sp-title">${t("Share this view")}</div>
+    <div class="sp-title">${t("Share & download")}</div>
     <button class="sp-item" data-act="copy">${icon("share", "🔗", { size: 16 })}<span>${t("Copy link")}</span></button>
     <button class="sp-item" data-act="image">${icon("terrain", "🖼️", { size: 16 })}<span>${t("Download image")} <span class="muted">1600×900 PNG</span></span></button>
     <button class="sp-item" data-act="embed">${icon(null, "</>", { size: 16 })}<span>${t("Embed")} <span class="muted">${t("in a website")}</span></span></button>

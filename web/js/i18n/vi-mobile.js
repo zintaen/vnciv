@@ -7,4 +7,6 @@ export default {
   "New version": "Bản mới",
   "reload": "tải lại",
   "A new version of the map is ready. Reload": "Đã có bản mới của bản đồ. Tải lại",
+  // City View's Compare section → the data hub (phase G3)
+  "Open in Data & compare": "Mở trong Dữ liệu & so sánh",
 };

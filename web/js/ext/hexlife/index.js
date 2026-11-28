@@ -218,7 +218,7 @@ export function install(app) {
     }
   });
   app.on("camera", place);
-  app.on("escape", () => { hideCard(); return false; }); // closes the card and lets Esc go on as before
+  app.ui.esc.register({ id: "hexcard", el: card, isOpen: () => !card.hidden, close: () => hideCard() }); // one Esc: the card only, then the province
   app.on("mode", hideCard);
   window.addEventListener("keydown", (e) => {
     if (!on || e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || (e.key !== "i" && e.key !== "I")) return;

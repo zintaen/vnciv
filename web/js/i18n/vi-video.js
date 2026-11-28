@@ -1,7 +1,7 @@
 // Vietnamese strings of the 15-second video export (web/js/ext/video).
 export default {
   "Download a 15-second video": "Tải video 15 giây",
-  "A 15-second video of a story, a storm, the merger, the borders or a journey (9:16 or 16:9)": "Video 15 giây về một câu chuyện, một cơn bão, cuộc sáp nhập, ranh giới lịch sử hoặc một hành trình (dọc 9:16 hoặc ngang 16:9)",
+  "A 15-second video of a story, a storm, the merger, the borders or a journey (9:16 or 16:9)": "Video 15 giây về một câu chuyện, một cơn bão, cuộc sáp nhập, ranh giới lịch sử hoặc một chuyến bay dọc tuyến (dọc 9:16 hoặc ngang 16:9)",
   "Drawn frame by frame from the map, with a title and caption for each step, the source and an atlasvn.online end card. Ready for TikTok, Reels, Shorts or a post.": "Vẽ từng khung hình từ bản đồ, có tiêu đề và chú thích cho mỗi bước, nguồn dữ liệu và khung kết atlasvn.online. Sẵn sàng cho TikTok, Reels, Shorts hoặc một bài đăng.",
   "What to film": "Nội dung video",
   "A story chapter": "Một chương kể chuyện",
@@ -28,4 +28,9 @@ export default {
   "Source: {s}": "Nguồn: {s}",
   "by CyberSkill": "bởi CyberSkill",
   "Resolution 202/2025/QH15": "Nghị quyết 202/2025/QH15",
+  // phase G: Share becomes "Chia sẻ & tải về" (link, image, video, embed, data)
+  "Share & download": "Chia sẻ & tải về",
+  "Share and download: a link, an image, a 15-second video, an embed or the data": "Chia sẻ và tải về: liên kết, ảnh, video 15 giây, mã nhúng hoặc dữ liệu",
+  "Fly along the route": "Bay dọc tuyến",
+  "Route to fly": "Tuyến bay",
 };

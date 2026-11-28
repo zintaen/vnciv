@@ -285,7 +285,7 @@ export async function install(app) {
     if (focus) q(".bd-range")?.focus({ preventScroll: true });
     return true;
   }
-  const btn = app.ui.addTopButton?.({ id: "btn-borders", menu: true, icon: "📜", label: t("Historical boundaries"),
+  const btn = app.ui.addTopButton?.({ id: "btn-borders", menu: true, section: "map", icon: "⌗", label: t("Historical boundaries"),
     title: t("Province boundaries from 1976 to 2026: how the provinces split and merged"),
     onClick: () => (app.mode === MODE ? app.setMode(null) : open(null)) });
   app.on?.("mode", ({ name }) => btn?.setAttribute("aria-pressed", String(name === MODE)));

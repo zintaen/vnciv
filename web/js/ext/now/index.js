@@ -68,10 +68,9 @@ export function install(app) {
   }
   // the badge exists before the first addMapToggle: a layers= link with one of these calls set(true) right away
   const badge = document.createElement("div");
-  badge.className = "panel now-badge";
+  badge.className = "panel now-badge cond-chip"; // a chip in the status row (css/style.css .conditions, main.js)
   badge.hidden = true;
-  badge.setAttribute("role", "status");
-  (document.getElementById("conditions") || document.body).appendChild(badge); // css/style.css .conditions: one column with the clock and the other badges
+  (document.getElementById("conditions") || document.body).appendChild(badge);
   LAYERS.forEach((l) => toggle(L[l.id]));
   const shown = () => Object.values(L).filter((l) => l.on && l.status === "ok");
 
@@ -178,20 +177,21 @@ export function install(app) {
       rows.push(`<div><b>${esc(what)}</b>${key} <span class="now-src">${esc(t("updated {time} · {source}", { time: fmt(d.generated), source: src }))}</span></div>`);
     }
     badge.hidden = !rows.length;
-    badge.innerHTML = rows.join("");
+    // the chip: how many live sources are on; a click lists each with its count, update time and source
+    const open = !!badge.querySelector(".cond-more:not([hidden])");
+    badge.innerHTML = `<button type="button" class="cond-btn" aria-expanded="${open}" aria-controls="now-more"><span class="now-dot" aria-hidden="true">●</span>`
+      + `${esc(t("Right now"))} <b class="now-n" title="${esc(t("{n} live sources", { n: int(rows.length) }))}">${int(rows.length)}</b>`
+      + `<span class="sr-only"> ${esc(t("{n} live sources", { n: int(rows.length) }))}</span><span class="cond-caret" aria-hidden="true">▾</span></button>`
+      + `<div class="cond-more" id="now-more"${open ? "" : " hidden"}>${rows.join("")}</div>`;
   }
 
   const s = document.createElement("style");
   s.id = "now-style";
   s.textContent = `
-.now-badge { position: fixed; left: 50%; transform: translateX(-50%); top: 50px; z-index: 18; max-width: min(560px, calc(100vw - 20px));
-  box-sizing: border-box; padding: 5px 10px; font-size: 12px; color: var(--ink); display: grid; gap: 2px; text-align: center; }
-.now-badge[hidden] { display: none; }
-@media (min-width: 701px) and (min-height: 501px), (min-width: 1001px) { body:has(.at-badge:not([hidden])) .now-badge { top: 100px; } } /* under the weather badge */
+.now-dot { color: #e0552b; font-size: 11px; }
 .now-src { color: var(--ink-dim); font-size: 10.5px; }
 .now-key { margin-left: 6px; white-space: nowrap; }
-.now-key i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 2px; vertical-align: -1px; }
-@media (max-width: 700px), (max-height: 500px) and (max-width: 1000px) { .now-badge { top: auto; bottom: 150px; font-size: 11px; } }`;
+.now-key i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 2px; vertical-align: -1px; }`; /* placed by css/style.css .conditions */
   document.head.appendChild(s);
   app.now = { layers: L, base: BASE };
 }

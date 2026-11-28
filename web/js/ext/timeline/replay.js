@@ -80,7 +80,7 @@ export function createReplay(app, T, { onClose } = {}) {
   });
   followBox.addEventListener("change", () => session?.follow?.(followBox.checked));
   // Esc closes the replay first (registered before the timeline card's handler)
-  app.on("escape", () => { if (!session) return false; close(); return true; });
+  app.ui.esc.register({ id: "replay", el: bar, isOpen: () => !!session, close: () => close() });
 
   function close() {
     const s = session;

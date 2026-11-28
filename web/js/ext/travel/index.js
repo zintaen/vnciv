@@ -2,7 +2,8 @@
 // motorbike; the hexes reachable within 30 / 60 / 120 / 240 min are filled. Times: Dijkstra over the hex graph
 // (iso.js) in a module worker, along infrastructure.json's roads (expressway / national road) and hex to hex elsewhere,
 // at the legal maximum speeds of Circular 38/2024/TT-BGTVT read from travel.json (pipeline/build/ext_depth_travel.py).
-// Entry: the "More" menu. Mode "travel" (owns map clicks; Esc leaves). Hash key: travel=x,y,mode.
+// The "Thời gian đi / Travel time" tab of "Đo & phạm vi" (ext/explore/index.js: the head, the tabs, the right dock and
+// the "More" menu item). Mode "travel" (owns map clicks; Esc leaves). Hash key: travel=x,y,mode.
 import { t } from "../../i18n.js";
 import { esc, int, compact } from "../../format.js";
 import { travelTimes } from "./iso.js";
@@ -24,17 +25,22 @@ export function install(app) {
   document.head.appendChild(style);
 
   const panel = document.createElement("div");
-  panel.className = "panel tv-panel";
+  panel.className = "tv-panel";
   panel.hidden = true;
   panel.setAttribute("role", "region");
   panel.setAttribute("aria-label", t("How far can I go"));
   document.body.appendChild(panel);
-  // phones: a bottom sheet like the docks, so the map's usable area (app.visibleArea) ends above it and the 2-hour
-  // area is framed where it can be seen (round 16: it was framed behind the panel)
-  app.ui.sheet?.(panel);
+  // in the right dock (a bottom sheet on phones: the map's usable area ends above it and the 2-hour area is framed where
+  // it can be seen); without ext/explore, a floating panel
+  let dock = null;
 
   const fmtMin = (m) => (m >= 60 ? t("{h} h", { h: m / 60 }) : t("{m} min", { m }));
   function render() {
+    const tab = panel.contains(document.activeElement) && document.activeElement.dataset.tab; // (keep focus on a tab across re-renders)
+    draw();
+    if (tab) panel.querySelector(`[data-tab="${tab}"]`)?.focus({ preventScroll: true });
+  }
+  function draw() {
     const sp = cfg?.speeds?.[st.mode];
     const bands = cfg?.bands || [];
     const rows = bands.map((b, k) => {
@@ -43,8 +49,9 @@ export function install(app) {
         <td>${s ? `${esc(int(s.km2))} km²` : "—"}</td><td>${s?.pop != null ? `≈ ${esc(compact(s.pop))} ${esc(t("people"))}` : ""}</td></tr>`;
     }).join("");
     const spRow = (k, label) => (sp ? `<li>${esc(t(label))}: <b>${sp[k] ? `${esc(int(sp[k]))} km/h` : esc(t("not allowed"))}</b></li>` : "");
-    panel.innerHTML = `<div class="xp-head"><b>🚗 ${esc(t("How far can I go"))} <span class="tv-est">${esc(t("Estimate"))}</span></b>
-        <button type="button" class="icon-btn tv-x" aria-label="${esc(t("Close"))}" title="${esc(t("Close (Esc)"))}">✕</button></div>
+    panel.innerHTML = `${app.explore?.toolHead ? app.explore.toolHead("travel") : `<div class="xp-head"><b>🚗 ${esc(t("How far can I go"))}</b>
+        <button type="button" class="icon-btn tv-x" aria-label="${esc(t("Close"))}" title="${esc(t("Close (Esc)"))}">✕</button></div>`}
+      <p class="tv-q"><b>${esc(t("How far can I go"))}</b> <span class="tv-est">${esc(t("Estimate"))}</span></p>
       <div class="tv-modes" role="group" aria-label="${esc(t("Travel by"))}">${MODES.map((m) => `<button type="button" class="tl-btn tv-mode" data-mode="${m}" aria-pressed="${st.mode === m}">${m === "car" ? "🚗" : "🛵"} ${esc(t(m === "car" ? "Car" : "Motorbike"))}</button>`).join("")}</div>
       <p class="tv-help" aria-live="polite">${esc(!cfg ? t("Loading…") : st.busy ? t("Calculating…") : st.start ? t("Click the map to move the starting point.") : t("Click the map to choose a starting point."))}</p>
       <div class="xp-row"><button type="button" class="tl-btn tv-centre">${esc(t("Start at map centre"))}</button></div>
@@ -195,20 +202,24 @@ export function install(app) {
   app.registerMode("travel", {
     enter() {
       st.on = true;
-      opener = document.activeElement;
+      if (!panel.contains(document.activeElement) && !document.activeElement?.closest?.(".xp-dock")) opener = document.activeElement; // (not a tab of the tool)
+      dock ||= app.explore?.dock?.(panel, t("Measure & range")) || null;
+      if (dock) dock.enter(); else if (!panel.isConnected) document.body.appendChild(panel);
       panel.hidden = false;
       document.body.classList.add("xp-tool-on");
       compute();
-      panel.querySelector(".tv-mode[aria-pressed=true]")?.focus({ preventScroll: true });
+      if (!document.activeElement?.closest?.(".xp-dock")) panel.querySelector(".tv-mode[aria-pressed=true]")?.focus({ preventScroll: true });
     },
     exit() {
       st.on = false;
       const had = panel.contains(document.activeElement);
-      panel.hidden = true;
+      if (dock) dock.exit(); else panel.hidden = true;
       document.body.classList.remove("xp-tool-on");
       app.hash.update?.();
       app.requestDraw();
-      if (had) (opener?.isConnected && opener !== document.body && opener.getClientRects().length ? opener : document.getElementById("btn-more"))?.focus?.({ preventScroll: true });
+      if (had) queueMicrotask(() => { // (not when another tab of the tool opens next)
+        if (!["measure", "radius", "travel"].includes(app.mode)) (opener?.isConnected && opener !== document.body && opener.getClientRects().length ? opener : document.getElementById("btn-more"))?.focus?.({ preventScroll: true });
+      });
     },
   });
   app.on("mapclick", (ev) => {
@@ -225,14 +236,12 @@ export function install(app) {
       if (!st.on) app.setMode("travel"); else compute();
     },
   });
-  app.ui.addTopButton({ id: "btn-travel", icon: "🚗", label: t("How far can I go"), menu: true,
-    title: t("Travel-time map (estimate): how far you get by car or motorbike in 30 min to 4 hours"),
-    onClick: () => (st.on ? app.setMode(null) : app.setMode("travel")) });
   app.travel = { get state() { return st; }, open: (x, y, mode) => { if (mode) st.mode = mode; if (!st.on) app.setMode("travel"); if (x != null) setStart(x, y); } };
 }
 
 const CSS = `
-.tv-panel { position: fixed; left: 10px; top: calc(var(--topbar-h, 40px) + 10px); z-index: 21; width: min(340px, calc(100vw - 20px)); padding: 8px 12px 10px; font-size: 12.5px; color: var(--ink); box-sizing: border-box; max-height: min(calc(100vh - var(--topbar-h, 40px) - 110px), calc(100vh - var(--topbar-h, 40px) - 34px - var(--minimap-h, 0px))); overflow: auto; } /* above the minimap (main.js --minimap-h) */
+.tv-panel { position: fixed; right: 10px; top: calc(var(--topbar-h, 40px) + 10px); z-index: 21; width: min(340px, calc(100vw - 20px)); padding: 8px 12px 10px; font-size: 12.5px; color: var(--ink); box-sizing: border-box; max-height: calc(100vh - var(--topbar-h, 40px) - 110px); overflow: auto; } /* (without ext/explore; in its dock: static) */
+.tv-q { margin: 0 0 2px; color: var(--gold-bright); font: 600 14px var(--serif); }
 .tv-panel[hidden] { display: none; }
 .tv-panel .xp-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; font: 600 14px var(--serif); color: var(--gold-bright); }
 .tv-est { font: 600 10.5px var(--sans); color: #101923; background: #ecd08e; border-radius: 3px; padding: 1px 5px; margin-left: 4px; text-transform: uppercase; letter-spacing: .04em; }
@@ -248,5 +257,4 @@ const CSS = `
 .tv-sp { margin: 2px 0 4px; padding-left: 18px; }
 .tv-panel .xp-note { margin: 6px 0 0; color: var(--ink-dim); font-size: 10.5px; line-height: 1.4; }
 .tv-panel .xp-note a { color: var(--gold-bright); }
-.tv-panel .xp-row { display: flex; flex-wrap: wrap; gap: 5px; }
-@media (max-width: 700px), (max-height: 500px) and (max-width: 1000px) { .tv-panel { top: auto; left: 6px; right: 6px; width: auto; bottom: 0; max-height: none; } /* (the sheet sets its height) */ }`;
+.tv-panel .xp-row { display: flex; flex-wrap: wrap; gap: 5px; }`;

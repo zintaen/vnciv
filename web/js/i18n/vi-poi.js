@@ -1,7 +1,6 @@
 // Vietnamese translations (poi). Keys are the exact English strings passed to t().
 export default {
   // Layers menu
-  "Living": "Đời sống",
   "Nature": "Thiên nhiên",
   "Special national relics": "Di tích quốc gia đặc biệt",
   "The special national relics (di tích quốc gia đặc biệt) ranked by the Prime Minister, from the Vietnamese Wikipedia list":

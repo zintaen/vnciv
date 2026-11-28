@@ -130,7 +130,7 @@ export default {
   // --- top bar ---
   "Click for the report.": "Bấm để xem báo cáo.",
   "{name}: {value}. Open the report": "{name}: {value}. Mở báo cáo",
-  "Turn <b>{year}</b>": "Lượt <b>{year}</b>",
+  "Year <b>{year}</b>": "Năm <b>{year}</b>",
 
   // --- help (app/help.js) ---
   "Close help": "Đóng trợ giúp",
@@ -154,13 +154,10 @@ export default {
   "Zoom in on a spot": "Phóng to vào một điểm",
   "Pinch to zoom, drag to pan (touch)": "Chụm để thu phóng, kéo để di chuyển (cảm ứng)",
   "Click or drag to jump": "Bấm hoặc kéo để di chuyển tới",
-  "Open the city screen": "Mở Góc nhìn thành phố",
-  "Open that province": "Mở tỉnh đó",
   "Previous / next year on the timeline": "Năm trước / năm sau trên dòng thời gian",
   "Turn on roads, rail, communes and other map layers": "Bật đường bộ, đường sắt, xã phường và các lớp bản đồ khác",
   "Next / previous lens": "Bản đồ chủ đề tiếp theo / trước đó",
   "This help": "Trợ giúp này",
-  "Close help, search, Almanac, then the panel": "Đóng trợ giúp, tìm kiếm, Niên giám, rồi đến bảng thông tin",
   "Every number traces back to public data: open the <b>Almanac</b> for sources. The link in the address bar always reopens this exact view.":
     "Mọi con số đều truy được về dữ liệu công khai: mở <b>Niên giám</b> để xem nguồn. Liên kết trên thanh địa chỉ luôn mở lại đúng góc nhìn này.",
   "Source code: {github} (MIT; run it with uv, see its README). The map engine is {usaciv} by Andrej Karpathy (MIT), fed with Vietnam's data.":
@@ -288,8 +285,8 @@ export default {
   "Choose a theme and layers": "Chọn chủ đề và lớp",
   "Filter themes and layers": "Lọc chủ đề và lớp",
   "Close the Map panel": "Đóng bảng Bản đồ",
-  "Watch the journey (2 min)": "Xem hành trình (2 phút)",
-  "a camera tour, Lũng Cú to Cà Mau": "bay qua Việt Nam, từ Lũng Cú đến Cà Mau",
+  "Fly over Vietnam (2 min)": "Bay qua Việt Nam (2 phút)",
+  "Filter this panel…": "Lọc trong bảng này…",
   "Colour by": "Tô màu theo",
   "one theme at a time": "mỗi lần một chủ đề",
   "Show on map": "Hiện trên bản đồ",
@@ -297,7 +294,7 @@ export default {
   // Map panel presets and group headers (ui/lenses.js, app/api.js PRESETS)
   "Presets": "Bộ lớp có sẵn",
   "Clean": "Gọn",
-  "Lively": "Sống động",
+  "Lively": "Sinh động",
   "Everything": "Toàn cảnh",
   "Custom": "Tuỳ chỉnh",
   "{n} on": "{n} đang bật",
@@ -306,8 +303,8 @@ export default {
   "Geography": "Địa lý",
   "Weather": "Thời tiết",
   "Help": "Trợ giúp",
-  "Journey": "Hành trình",
-  "Vietnam journey: a 2-minute camera tour, Lũng Cú to Cà Mau": "Hành trình Việt Nam: chuyến bay 2 phút từ Lũng Cú đến Cà Mau",
+  "Fly over Vietnam": "Bay qua Việt Nam",
+  "Fly over Vietnam: a 2-minute camera tour, Lũng Cú to Cà Mau": "Bay qua Việt Nam: chuyến bay 2 phút từ Lũng Cú đến Cà Mau",
   "Timeline": "Dòng thời gian",
   "Welcome to the atlas of Vietnam": "Chào mừng đến với Atlas Việt Nam",
   "The real Vietnam, drawn like a strategy-game map: terrain, provinces, cities, rivers and dozens of data themes, all from public sources.":
@@ -334,7 +331,12 @@ export default {
   "Source on GitHub": "Mã nguồn trên GitHub",
   "The atlas itself is open source under the MIT licence:": "Bản thân atlas là mã nguồn mở theo giấy phép MIT:",
   "More": "Thêm",
-  "More: advisors, 3D view, share": "Thêm: cố vấn, nhìn 3D, chia sẻ",
+  "More: data, map tools, share": "Thêm: dữ liệu, công cụ trên bản đồ, chia sẻ",
+  "On the map": "Trên bản đồ",
+  "Data": "Dữ liệu",
+  "Everyday places": "Nơi chốn thường ngày",
+  "Living map": "Bản đồ sống động",
+  "Industrial parks": "Khu công nghiệp",
   // --- embed mode (app/embedui.js) and the Share menu's Embed dialog ---
   "Open on {site}": "Mở trên {site}",
   "Click to interact": "Bấm để tương tác",

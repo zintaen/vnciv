@@ -204,19 +204,16 @@ export function install(app) {
   // --- the clock ----------------------------------------------------------------------------------------------------
   const fmt = new Intl.DateTimeFormat(lang === "vi" ? "vi-VN" : "en-GB", { timeZone: "Asia/Ho_Chi_Minh", hour: "2-digit", minute: "2-digit", hour12: false });
   const el = document.createElement("div");
-  el.className = "panel dn-clock";
+  el.className = "panel dn-clock cond-chip";
   el.hidden = true;
-  // Phones show a pill (icon and time); the ▾ button opens the rest (time zone, ▶ 24 h, the data note).
-  el.innerHTML = `<span class="dn-ic" aria-hidden="true"></span><time class="dn-time"></time>
-    <button type="button" class="dn-more" aria-expanded="false" aria-label="${esc(t("Clock details"))}">▾</button><span class="dn-tz">${esc(t("Vietnam time (UTC+7)"))}</span>
+  // A chip in the status row (css/style.css .conditions; main.js opens one chip at a time): the icon and the time;
+  // a click shows the rest (time zone, ▶ 24 h, the data note).
+  el.innerHTML = `<button type="button" class="cond-btn" aria-expanded="false" aria-controls="dn-more"><span class="dn-ic" aria-hidden="true"></span><time class="dn-time"></time>
+    <span class="sr-only">${esc(t("Vietnam time (UTC+7)"))}</span><span class="cond-caret" aria-hidden="true">▾</span></button>
+    <div class="cond-more" id="dn-more" hidden><span class="dn-tz">${esc(t("Vietnam time (UTC+7)"))}</span>
     <button type="button" class="dn-play"></button>
-    <span class="dn-note">${esc(t("Lights derived from population, not satellite data"))}</span>`;
-  (document.getElementById("conditions") || document.body).appendChild(el); // css/style.css .conditions: one column with the clock and the other badges
-  const moreBtn = el.querySelector(".dn-more");
-  moreBtn.addEventListener("click", () => {
-    const open = el.classList.toggle("open");
-    moreBtn.setAttribute("aria-expanded", String(open));
-  });
+    <span class="dn-note">${esc(t("Lights derived from population, not satellite data"))}</span></div>`;
+  (document.getElementById("conditions") || document.body).appendChild(el);
   const timeEl = el.querySelector(".dn-time"), icEl = el.querySelector(".dn-ic"), playBtn = el.querySelector(".dn-play");
   let playStart = 0;
   function renderClock() {
@@ -306,27 +303,14 @@ function glow(r) {
 
 function injectStyle() {
   const css = `
-.dn-clock { position: fixed; left: calc(10px + var(--dock-left, 0px)); top: 86px; z-index: 19; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px;
-  max-width: min(330px, calc(100vw - 20px)); padding: 5px 9px; font-size: 12px; color: var(--ink); box-sizing: border-box; }
-.dn-clock[hidden] { display: none; }
 .dn-ic { color: var(--gold-bright); font-size: 15px; }
-.dn-time { font: 600 17px var(--serif); color: var(--gold-bright); font-variant-numeric: tabular-nums; }
+.dn-time { font: 600 16px var(--serif); color: var(--gold-bright); font-variant-numeric: tabular-nums; }
 .dn-tz { color: var(--ink-dim); }
 .dn-play { background: none; border: 1px solid var(--line); border-radius: 4px; color: var(--gold-bright); cursor: pointer; height: 24px; padding: 0 7px; font: inherit; }
 .dn-play:hover { background: rgba(201,164,92,.15); }
 .dn-play[hidden] { display: none; }
 .dn-note { flex-basis: 100%; color: var(--ink-dim); font-size: 10.5px; }
-/* an open timeline card sits where the clock is: step to its right (desktop) or give way (phone) */
-body:has(.tl-card:not([hidden])) .dn-clock { left: calc(324px + var(--dock-left, 0px)); top: calc(var(--topbar-h) + 10px); }
-.dn-more { display: none; }
-/* phones and short (landscape-phone) screens: a pill, the rest behind ▾ */
-@media (max-width: 700px), (max-height: 500px) {
-  .dn-clock:not(.open) :is(.dn-tz, .dn-play, .dn-note) { display: none; }
-  .dn-more { display: inline-block; background: none; border: none; color: var(--gold-bright); cursor: pointer; min-width: 24px; height: 24px; padding: 0; font: inherit; }
-  .dn-clock.open .dn-more { transform: rotate(180deg); } }
-@media (max-width: 700px), (max-height: 500px) and (max-width: 1000px) { .dn-clock { top: 84px; left: 6px; padding: 3px 7px; } .dn-time { font-size: 15px; }
-  body:has(.tl-card:not([hidden])) .dn-clock { display: none; }
-  body:is(.panel-open, .dock-open) .dn-clock { top: calc(var(--topbar-h) + 56px); } /* below the year bar, which moves up */ }`;
+@media (max-width: 700px), (max-height: 500px) and (max-width: 1000px) { .dn-time { font-size: 15px; } }`; /* placed by css/style.css .conditions */
   const s = document.createElement("style");
   s.id = "dn-style";
   s.textContent = css;

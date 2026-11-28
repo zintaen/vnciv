@@ -49,16 +49,17 @@ import { initPwa } from "./app/pwa.js";
   const OSM = `<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">${esc(t("© OpenStreetMap contributors"))}</a>`;
   const at = document.getElementById("map-attrib");
   if (at) at.innerHTML = `${OSM} · Natural Earth · OCHA COD-AB · <a href="${cyberskillUrl("attribution")}" target="_blank" rel="noopener">${esc(t("Made by CyberSkill"))}</a> · <a href="${REPO_URL}" target="_blank" rel="noopener">${esc(t("Open source"))} · ${GITHUB_SVG}GitHub</a>`;
-  // The small "© OpenStreetMap" link stands in while the minimap (and the line above) is hidden: phones, open docks / panels.
+  // The line above is the bottom-right attribution strip on desktop (css .map-attrib); the small "© OpenStreetMap"
+  // link stands in wherever that strip is hidden (phones).
   const mini = document.getElementById("attrib-mini"), wrap = document.getElementById("minimap-wrap");
-  if (mini && wrap) {
+  if (mini && wrap && at) {
     mini.title = t("© OpenStreetMap contributors") + " · Natural Earth · OCHA COD-AB";
     const sync = () => { // (offsetParent is null for a fixed element)
-      mini.hidden = wrap.offsetWidth > 0;
+      mini.hidden = at.offsetWidth > 0;
       // cards in the left column (History, travel) end above the minimap: --minimap-h is its height, 0 while hidden
       document.documentElement.style.setProperty("--minimap-h", `${wrap.offsetHeight}px`);
     };
-    if (typeof ResizeObserver === "function") new ResizeObserver(sync).observe(wrap); // fires on display: none too
+    if (typeof ResizeObserver === "function") { const ro = new ResizeObserver(sync); ro.observe(wrap); ro.observe(at); } // fires on display: none too
     sync();
   }
 }
@@ -729,8 +730,8 @@ async function main() {
     const d = docks === true ? dockState() : docks || NO_DOCKS;
     if (isMobile()) {
       const sheet = panelOpen || d.open;
-      // (a sheet sends the year bar to the top, under the top bar: css/style.css "#turn { position: absolute; top: 0 }")
-      const y0 = topbarH() + (sheet && !EMBED ? 52 : 0), top = sheet ? sheets.top() ?? cam.h * 0.45 : null;
+      // (the year bar hides while a sheet is open: css/style.css)
+      const y0 = topbarH(), top = sheet ? sheets.top() ?? cam.h * 0.45 : null;
       return { x0: 0, y0, x1: cam.w, y1: sheet ? Math.max(y0 + 120, top) : cam.h - (EMBED ? 26 : 56) }; // (embed: no dock, only the maker badge)
     }
     const dl = d.l, dr = d.r;
@@ -951,7 +952,7 @@ async function main() {
       const top = sheets.top(), prev = lastSheetTop;
       lastSheetTop = top;
       if (prev == null || top == null || prev === top || cam.moving || !(cam.scale > 0)) return; // opening / closing: the selection or dock logic frames it
-      const y0 = topbarH() + 52, mid = (b) => (y0 + Math.max(y0 + 120, b)) / 2;
+      const y0 = topbarH(), mid = (b) => (y0 + Math.max(y0 + 120, b)) / 2;
       cam.flyTo(cam.x, cam.y + (mid(prev) - mid(top)) / cam.scale, cam.scale, 250);
       requestDraw();
       url.schedule();
@@ -1112,18 +1113,29 @@ async function main() {
 
   // app.bannerPopulation(city) → a number to show on the banner instead of city.population (the timeline's year),
   // or null; swapped in for this draw only (the screen and the share image alike).
+  // At "now" (the 34 provinces), the 29 seats of former provinces merged into a province of another name keep their
+  // banners, tagged "(former province)": their figures are the former province's (Anh, 2026-11-29). Rule: the city's
+  // former province is not its province's name, and that province was made of several (a rename such as Thừa Thiên
+  // Huế → Huế is not a merger). Swapped in for the draw only, like the population above.
+  const formerSeats = new Set(cities.filter((c) => {
+    const st = states?.find((s) => s.abbr === c.states?.[0]);
+    return c.province_old && st && c.province_old !== st.name && (st.former || []).length > 1;
+  }));
+  const formerTag = t("(former province)");
   function drawYearBanners(c, camera, st) {
-    const swapped = [];
+    const swapped = [], named = [];
     if (typeof app.bannerPopulation === "function") {
       for (const city of cities) {
         const v = app.bannerPopulation(city);
         if (Number.isFinite(v) && v !== city.population) { swapped.push([city, city.population]); city.population = v; }
       }
     }
+    if (app.timeline?.year == null) for (const city of formerSeats) { named.push([city, city.name]); city.name = `${city.name} ${formerTag}`; }
     try {
       return drawBanners(c, camera, w, st, nation.yields, nation);
     } finally {
       for (const [city, v] of swapped) city.population = v;
+      for (const [city, v] of named) city.name = v;
     }
   }
 
@@ -1283,25 +1295,33 @@ async function main() {
     if (row && typeof ResizeObserver === "function") new ResizeObserver(setH).observe(row);
     addEventListener("resize", setH);
   }
-  // Phones: the search box from the bottom row (the box itself stays in the top bar, where its results open).
+  // Phones: the bottom row's search opens the top bar's box (hidden there at rest: body.search-on shows it across the
+  // bar, where its results open) and closes it again once it loses focus with no results showing.
   {
-    const sb = document.getElementById("btn-search-b");
-    if (sb) {
+    const sb = document.getElementById("btn-search-b"), input = document.getElementById("search-input");
+    if (sb && input) {
       sb.innerHTML = icon("search", "🔍", { size: 17 });
-      sb.onclick = () => document.getElementById("search-input")?.focus();
+      sb.onclick = () => { document.body.classList.add("search-on"); input.focus(); };
+      input.addEventListener("blur", () => setTimeout(() => { if (document.activeElement !== input && !search.isOpen) document.body.classList.remove("search-on"); }, 250));
     }
   }
-  const mmBtn = document.getElementById("btn-minimap");
-  if (mmBtn) {
-    mmBtn.innerHTML = icon("terrain", "🗺️", { size: 18 });
-    mmBtn.onclick = () => {
-      const on = !document.body.classList.contains("minimap-on");
-      document.body.classList.toggle("minimap-on", on);
-      mmBtn.setAttribute("aria-pressed", String(on));
-      mmBtn.setAttribute("aria-label", t(on ? "Hide the minimap" : "Show the minimap"));
-      minimap.draw();
-    };
-  }
+  // Phones: the ⋯ menu also holds the tour, Help, the Almanac, the minimap and the author card (their top-bar
+  // buttons are off the phone bar), as items shown only in the phone layout (css .m-phone).
+  const phoneItem = (id, ic, label, onClick) => {
+    const b = ui.addTopButton({ id, icon: ic, label, title: label, menu: true, onClick });
+    if (b) { b.classList.add("m-phone"); b.parentNode.appendChild(b); }
+    return b;
+  };
+  phoneItem("btn-help-m", "help", t("Help"), () => help.toggle());
+  phoneItem("btn-pedia-m", "pedia", t("Almanac"), () => pedia.open());
+  const mmBtn = phoneItem("btn-minimap", "◱", t("Minimap"), () => {
+    const on = !document.body.classList.contains("minimap-on");
+    document.body.classList.toggle("minimap-on", on);
+    mmBtn.setAttribute("aria-pressed", String(on)); // (shown as a checked menu item)
+    minimap.draw();
+  });
+  mmBtn?.setAttribute("aria-pressed", "false");
+  if (document.getElementById("btn-coffee")) phoneItem("btn-coffee-m", "☕", t("Author"), () => document.getElementById("btn-coffee").click());
 
   // Map layer switches (app.ui.addMapToggle), in the Layers menu; kept in the hash (layers=).
   const mapToggles = createMapToggles({
@@ -1330,6 +1350,13 @@ async function main() {
     title: t("Animations and map effects. When off (or when the system asks for reduced motion) the map stays still and shows the same information."),
     get: () => motion.userEnabled,
     set: (v) => motion.setEnabled(v),
+  });
+  // Language: the top-bar EN / VI button's twin in the Display settings (switching reloads with the same view).
+  ui.addMapToggle({
+    id: "lang", group: "display", label: t("Language"), icon: "🌐", hash: false,
+    options: [{ value: "vi", label: "Tiếng Việt" }, { value: "en", label: "English" }], // (each language in its own name)
+    get: () => lang,
+    set: (v) => { if (v !== lang) { url.flush(); setLang(v); } },
   });
 
   // --- input -----------------------------------------------------------------------------------------------------
@@ -1573,21 +1600,50 @@ async function main() {
   // Focus on a control (a button, the legend slider) should keep arrow keys for that control.
   const ownsArrows = (t) => t && t !== document.body && (t.getAttribute?.("role") === "slider" || t.closest?.("#lens-picker, #share-pop, #yield-report"));
 
-  // Esc closes the topmost thing: help, search, share, a top-bar report, lens picker, Almanac, then the panel.
+  // Esc closes the topmost layer only, one per press (app.ui.esc, app/api.js createEscStack): every panel, card,
+  // dialog, sheet, mode and tool is on that stack. The two focus-trapping cards come first; app.on("escape") handlers
+  // of extensions not on the stack yet, and a search pick's marker, only when nothing on it is open. → true if handled.
+  const escLayer = (id, el, isOpen, close) => ui.esc.register({ id, el, isOpen, close });
+  escLayer("help", document.getElementById("help"), () => help.isOpen, () => help.close());
+  escLayer("pedia", document.getElementById("pedia"), () => pedia.isOpen, () => pedia.close());
+  escLayer("search", document.getElementById("search-results"), () => search.isOpen, () => search.close());
+  escLayer("share", document.getElementById("share-pop"), () => share.isOpen, () => share.close());
+  escLayer("report", document.getElementById("yield-report"), () => reports.isOpen, () => reports.close());
+  escLayer("map-panel", document.getElementById("lens-picker"), () => dock.pickerOpen, () => dock.closePicker());
+  escLayer("selection", panelEl, () => !!state.selectedCity || state.selectedState != null, () => { searchHl.clear(); clearSelection(); });
+  // The status row (index.html #conditions: the clock, the GFS weather and "right now" chips of ext/daynight,
+  // ext/atmos and ext/now): a chip's .cond-btn shows its .cond-more details, one chip at a time; a click elsewhere,
+  // or Esc, puts them away. Each chip keeps its own markup: <div class="cond-chip"><button class="cond-btn">…
+  // <div class="cond-more" hidden>….
+  const cond = document.getElementById("conditions");
+  if (cond) {
+    const shut = (keep = null) => {
+      for (const b of cond.querySelectorAll(".cond-btn[aria-expanded='true']")) {
+        const c = b.closest(".cond-chip");
+        if (c === keep) continue;
+        b.setAttribute("aria-expanded", "false");
+        c?.querySelector(".cond-more")?.setAttribute("hidden", "");
+      }
+    };
+    cond.addEventListener("click", (e) => {
+      const b = e.target.closest(".cond-btn"), more = b?.closest(".cond-chip")?.querySelector(".cond-more");
+      if (!more) return;
+      const open = more.hidden;
+      shut(b.closest(".cond-chip"));
+      more.hidden = !open;
+      b.setAttribute("aria-expanded", String(open));
+    });
+    document.addEventListener("pointerdown", (e) => { if (!cond.contains(e.target)) shut(); }, true);
+    ui.esc.register({ id: "status", isOpen: () => !!cond.querySelector(".cond-btn[aria-expanded='true']"), close: () => shut() });
+  }
+  const modeLayer = ui.esc.register({ id: "mode", isOpen: () => !!modes.mode, close: () => modes.escape() });
+  events.on("mode", (e) => { if (e?.name) modeLayer.opened(); });
   function escape() {
-    if (donate?.isOpen) return donate.close();
-    if (welcome?.isOpen) return welcome.close();
-    if (help.isOpen) return help.close();
-    if (search.isOpen) return search.close();
-    if (share.isOpen) return share.close();
-    if (reports.isOpen) return reports.close();
-    if (dock.pickerOpen) return dock.closePicker();
-    if (pedia.isOpen) return pedia.close();
-    if (modes.escape()) return; // the active mode (e.g. the City view) goes before the panels
-    if (events.emit("escape", {})) return;
-    const hadMark = searchHl.clear(); // a search pick's marker goes with its selection (or alone, when there is none)
-    if (state.selectedCity || state.selectedState != null) return clearSelection();
-    if (hadMark) return;
+    if (donate?.isOpen) { donate.close(); return true; }
+    if (welcome?.isOpen) { welcome.close(); return true; }
+    if (ui.esc.escape()) return true;
+    if (events.emit("escape", {})) return true;
+    return !!searchHl.clear(); // a search pick's marker alone
   }
 
   window.addEventListener("keydown", (e) => {
@@ -1598,7 +1654,7 @@ async function main() {
       if (!help.isOpen && !pedia.isOpen && !donate?.isOpen && !welcome?.isOpen) search.focus();
       return;
     }
-    if (k === "Escape") { escape(); return; }
+    if (k === "Escape") { if (escape()) e.preventDefault(); return; } // (prevented: a native <dialog> must not also close)
     if (e.metaKey || e.ctrlKey || e.altKey || typing(e.target)) return;
     if (welcome?.isOpen) return; // the welcome card is up: no map shortcuts behind it
     if (k === "?") { e.preventDefault(); if (!donate?.isOpen) help.toggle(); return; }
@@ -1793,12 +1849,21 @@ async function main() {
   setTimeout(kickEager, 400);
   // Extensions load after the first frame is on its way; a missing extension folder is fine.
   installExtensions(app).then(() => {
-    // The camera tour, one tap away: a top-bar button and the first line of the "Map" panel (it also stays in Help).
+    // The camera tour, one tap away: a top-bar button (and the welcome card below; search finds it too).
     if (app.tour?.start) {
       const start = () => app.tour.start();
-      const b = ui.addTopButton({ id: "btn-tour", icon: "▶", label: t("Journey"), title: t("Vietnam journey: a 2-minute camera tour, Lũng Cú to Cà Mau"), onClick: start });
+      const b = ui.addTopButton({ id: "btn-tour", icon: "▶", label: t("Fly over Vietnam"), title: t("Fly over Vietnam: a 2-minute camera tour, Lũng Cú to Cà Mau"), onClick: start });
       b?.parentNode.insertBefore(b, b.parentNode.firstChild);
-      dock.setTour(start);
+      const m = phoneItem("btn-tour-m", "▶", t("Fly over Vietnam"), start); // phones: first in the ⋯ menu
+      m?.parentNode.insertBefore(m, m.parentNode.querySelector(".m-phone"));
+    }
+    // Phones: Stories in the bottom row (the top bar's button stays for desktop).
+    const story = document.getElementById("btn-story"), storyB = document.getElementById("btn-story-b");
+    if (story && storyB) {
+      storyB.innerHTML = `<span class="emoji" aria-hidden="true">🎞</span><span class="lbl">${esc(t("Stories"))}</span>`;
+      storyB.title = story.title;
+      storyB.hidden = false;
+      storyB.onclick = () => story.click();
     }
     // First visit: a welcome card (once per browser; never over a link that carries a view, nor in automated runs).
     if (cache.vp && cache.vp.cssW === cam.w) { cache.key = null; requestDraw(); } // still the lean first render

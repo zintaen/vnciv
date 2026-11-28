@@ -100,7 +100,7 @@ def tasks(L):
         if palette:
             r.press("Control+k"); r.type(L["place"]); r.press("Enter")
         else:
-            r.click(r.pg.locator("#search-input")); r.type(L["place"]); r.click(r.pg.locator(".sr-item", has_text=L["place"]))
+            r.click(r.pg.locator("#search-input:visible, #btn-search-b:visible").first); r.type(L["place"]); r.click(r.pg.locator(".sr-item", has_text=L["place"]))
         r.pg.wait_for_timeout(1200)
         return L["place"] in (r.js("__app.searchMark?.current?.label || ''") or "")
 
@@ -115,7 +115,7 @@ def tasks(L):
         if palette:
             r.press("Control+k"); r.type("yagi"); r.press("Enter")
         else:
-            r.click(r.pg.locator("#btn-story")); r.click(r.pg.locator(".story-ch", has_text=L["yagi"]))
+            r.click(r.pg.locator("#btn-story:visible, #btn-story-b:visible").first); r.click(r.pg.locator(".story-ch", has_text=L["yagi"]))
         r.pg.wait_for_timeout(1500)
         for _ in range(8):  # to the last step
             nxt = r.pg.locator(".story-dock .story-next[data-act=next]")
@@ -128,9 +128,11 @@ def tasks(L):
         if palette:
             r.press("Control+k"); r.type("so sanh hai tinh" if L is VI else "compare two provinces"); r.press("Enter")
         else:
-            r.click(r.pg.locator("#btn-story")); r.click(r.pg.locator(".story-ch", has_text=L["pair"]))
+            # the data hub ("Dữ liệu & so sánh", in Thêm), its "Hai tỉnh" tab
+            r.click(r.pg.locator("#btn-more:visible, #btn-more-b:visible").first); r.click(r.pg.locator("#btn-analysis"))
+            r.click(r.pg.locator(".an-tabs [data-view=pair]"))
         r.pg.wait_for_timeout(800)
-        return r.js("__app.story.view?.kind === 'pair'")
+        return r.js("__app.analysis?.view === 'pair'")
 
     def change_year(r, palette):
         if palette:
@@ -139,8 +141,47 @@ def tasks(L):
             r.click(r.pg.locator(f'#turn button[aria-label="{L["prev_year"]}"]'))
         return r.js("__app.timeline.year != null")
 
+    # phase G entry points: the tour's top-bar button (⋯ menu on phones), a fly-along at the end of its story, and the
+    # one "Đo & phạm vi" tool in Thêm (its Vòng bán kính tab)
+    more = lambda r: r.click(r.pg.locator("#btn-more:visible, #btn-more-b:visible").first)
+
+    def fly_over(r, palette):
+        if palette:
+            r.press("Control+k"); r.type("bay qua" if L is VI else "fly over"); r.press("Enter")
+        elif r.pg.locator("#btn-tour:visible").count():
+            r.click(r.pg.locator("#btn-tour"))
+        else:
+            more(r); r.click(r.pg.locator("#btn-tour-m"))
+        r.pg.wait_for_timeout(1500)
+        return r.js("!!__app.tour?.active")
+
+    def fly_along(r, palette):
+        if palette:
+            r.press("Control+k"); r.type("duong sat thong nhat" if L is VI else "north-south railway"); r.press("Enter")
+        else:
+            r.click(r.pg.locator("#btn-story:visible, #btn-story-b:visible").first); r.click(r.pg.locator(".story-ch[data-ch=railway]"))
+        r.pg.wait_for_timeout(1500)
+        for _ in range(10):  # to the last step, where the fly-along waits
+            nxt = r.pg.locator(".story-dock .story-next[data-act=next]")
+            if not nxt.count():
+                break
+            r.click(nxt)
+        r.click(r.pg.locator(".story-dock .story-fly"))
+        r.pg.wait_for_timeout(1500)
+        return r.js("__app.explore.flyer.active === 'rail_ns'")
+
+    def radius(r, palette):
+        if palette:
+            r.press("Control+k"); r.type("vong ban kinh" if L is VI else "radius"); r.press("Enter")
+        else:
+            more(r); r.click(r.pg.locator("#btn-measure")); r.click(r.pg.locator(".xp-tabb[data-tab=radius]"))
+        r.click(r.pg.locator(".xp-centre"))
+        r.pg.wait_for_timeout(1200)
+        return r.js("__app.mode === 'radius' && !!__app.explore.tools.circle.c")
+
     return [("Find a place", find_place), ("Switch theme", switch_theme), ("Watch a story (to the end)", watch_story),
-            ("Compare two provinces", compare), ("Change the year", change_year)]
+            ("Compare two provinces", compare), ("Change the year", change_year),
+            ("Fly over Vietnam (tour)", fly_over), ("Fly along the railway", fly_along), ("Radius from the map centre", radius)]
 
 
 def main():

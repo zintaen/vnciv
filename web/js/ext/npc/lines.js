@@ -64,9 +64,10 @@ function rank(D, r, idx) {
 }
 function rankLine(D, idx, r, x) {
   const st = D.states[idx], y = yearOf(st, r.y), what = r.hi === false ? t("{what} (lowest first)", { what: t(r.label) }) : t(r.label);
+  // the rank, not the figure: the province panel's "Số liệu" tab already shows the value
   const text = x.r <= x.n / 2
-    ? t("{province} ranks {r} of {n} provinces for {what}: {v} ({y}).", { province: st.name, r: x.r, n: x.n, what, v: r.f(x.v), y })
-    : t("{province} ranks {r} of {n} provinces for {what} ({v}, {y}): {k} from the bottom.", { province: st.name, r: x.r, n: x.n, what, v: r.f(x.v), y, k: x.n - x.r + 1 });
+    ? t("{province} ranks {r} of {n} provinces for {what} ({y}).", { province: st.name, r: x.r, n: x.n, what, y })
+    : t("{province} ranks {r} of {n} provinces for {what} ({y}), {k} from the bottom.", { province: st.name, r: x.r, n: x.n, what, y, k: x.n - x.r + 1 });
   return { text, src: r.src ? srcOf(D, r.src, "PCI") : NSO(D, y) };
 }
 
@@ -84,13 +85,11 @@ const list = (xs) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", "
 
 // --- topics ------------------------------------------------------------------------------------------------------------
 
+// The greeting: no figures (the panel's "Số liệu" tab has them), just what the guide adds.
 export function intro(D, idx) {
-  const st = D.states[idx], g = guideOf(D, idx), out = [];
-  out.push({ text: t("Hello! I'm {name}, a fictional guide for {province}. Everything I say comes from this map's data, with its source.", { name: g.name, province: st.name }) });
-  if (st.population) out.push({ text: t("{province} has {pop} people ({y}).", { province: st.name, pop: int(st.population), y: yearOf(st, "population") }), src: NSO(D, yearOf(st, "population")) });
-  if (st.area_km2) out.push({ text: t("Its area is {area} km² ({y}).", { area: int(st.area_km2), y: yearOf(st, "area_km2") }), src: NSO(D, yearOf(st, "area_km2")) });
-  if (st.former?.length > 1) out.push({ text: t("Since 1 July 2025 it brings together the former provinces of {list}.", { list: list(st.former) }), src: srcOf(D, "wikipedia_history", "Resolution 202/2025/QH15") });
-  return out;
+  const st = D.states[idx], g = guideOf(D, idx);
+  return [{ text: t("Hello! I'm {name}, a fictional guide for {province}. Everything I say comes from this map's data, with its source.", { name: g.name, province: st.name }) },
+    { text: t("The numbers are on the Figures tab. I tell the story around them: what stands out, how the economy compares, where to go this season and the history. Pick a question.") }];
 }
 
 function highlights(D, idx) {

@@ -26,7 +26,8 @@ class GuideTest(unittest.TestCase):
         for g in re.findall(r'\["\w+", "([^"]+)", \[([^\]]+)\]\]', src):  # GROUPS: the label and its categories
             keys |= {g[0], *g[1].replace('"', "").split(", ")}
         shared = {"Terrain", "Season calendar", "{n} province-level units", "Year", "Two lenses or two years side by side, with a divider",
-                  "Key figures of two provinces side by side", "Play the years", "Map layers", "History"}  # translated in other vi-*.js files
+                  "Key figures of two provinces side by side", "Play the years", "Map layers", "History",
+                  "Rankings / table", "Province charts", "Two themes", "Radius", "Close"}  # translated in other vi-*.js files
         missing = [k for k in keys - shared if f'"{k}":' not in vi]
         self.assertEqual(missing, [])
 

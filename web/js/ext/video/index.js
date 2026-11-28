@@ -1,13 +1,13 @@
 // "Tải video 15 giây / Download a 15-second video": a story chapter, a storm replay, the 63→34 merger, the historical
 // borders, a fly-along or a timeline sweep of the current theme, filmed frame by frame (render.js) at 9:16 (1080×1920,
 // TikTok / Reels / Shorts) or 16:9 (1920×1080), with a title and caption per segment, the source line and a 1.5 s
-// end card, encoded with WebCodecs H.264 into an MP4 (mp4.js). Entry: the More menu and the Share popover.
+// end card, encoded with WebCodecs H.264 into an MP4 (mp4.js). Entry: the "Chia sẻ & tải về / Share & download" popover.
 // Without WebCodecs H.264 (older Firefox / Safari) the dialog says so instead.
 // The app's state (theme, year, mode, story step, camera) is put back after the render.
 import { t, lang } from "../../i18n.js";
 import { esc } from "../../format.js";
 import { renderVideo, pickConfig, FORMATS } from "./render.js";
-import { planFrames, fitScale, fileName, FPS } from "./plan.js";
+import { planFrames, fitScale, fileName, FPS, seriesYears } from "./plan.js";
 
 const VI = lang === "vi";
 const MERGE_S = 10.5; // ext/timeline/replay.js MERGE_MS
@@ -26,6 +26,11 @@ export function install(app) {
   const lensSeries = () => {
     const id = app.state.lens?.id;
     return id && Object.values(tl()?.data?.series || {}).some((s) => s.lens === id) ? app.state.lens : null;
+  };
+  // the years the current theme has figures for (on the timeline's years)
+  const sweepYears = (lens) => {
+    const have = new Set(seriesYears(Object.values(tl()?.data?.series || {}).find((s) => s.lens === lens?.id)));
+    return (tl()?.data?.years || []).filter((y) => have.has(+y));
   };
 
   /** Seconds the storm replay of timeline storm `i` lasts at ×1 (ext/timeline/replay.js: 1 day ≈ 1.5 s), or 0. */
@@ -111,7 +116,7 @@ export function install(app) {
       if (!j) return null;
       const frames = oneSeg;
       const seg = {
-        kicker: t("Fly-along journey"), title: `${j.icon} ${j.title}`, caption: j.sub,
+        kicker: t("Fly along the route"), title: `${j.icon} ${j.title}`, caption: j.sub,
         live: () => document.querySelector(".xp-fly:not([hidden]) .xp-fly-cap")?.textContent.trim(),
         source: opt === "rail_ns" ? "© OpenStreetMap contributors" : "© OpenStreetMap contributors, Natural Earth",
         scale: 1, fit: "cover",
@@ -125,7 +130,8 @@ export function install(app) {
     if (kind === "sweep") {
       const lens = lensSeries();
       if (!lens) return null;
-      const years = (tl().data.years || []).filter((y) => y >= 2010);
+      const years = sweepYears(lens);
+      if (!years.length) return null;
       const src = lens.source === "nso_yearbook" ? t("NSO, Statistical Yearbooks") : srcById.get(lens.source)?.publisher || "";
       return {
         subject: `${lens.id}-${years[0]}-${years.at(-1)}`, fit: "contain",
@@ -173,16 +179,16 @@ export function install(app) {
     if (document.querySelector(".vd-modal")) return;
     const st = stormList(), def = st.find((s) => s.name === "Yagi" && s.season === 2024) || st[0];
     const curCh = app.story?.view?.kind === "chapter" ? app.story.view.ch.id : null;
-    const chapters = app.story?.chapters || [], lens = lensSeries();
+    const chapters = app.story?.chapters || [], lens = lensSeries(), sweep = lens ? sweepYears(lens) : [];
     const opts = (list, sel) => list.map(([v, l]) => `<option value="${esc(v)}"${v === sel ? " selected" : ""}>${esc(l)}</option>`).join("");
     const rows = [
       ["story", t("A story chapter"), chapters.length ? `<select class="vd-opt" aria-label="${esc(t("Chapter"))}">${opts(chapters.map((c) => [c.id, c.title]), curCh)}</select>` : "", !chapters.length],
       ["storm", t("A storm replay"), st.length ? `<select class="vd-opt" aria-label="${esc(t("Storm"))}">${opts(st.map((s) => [String(s.i), `${s.name} (${s.season})`]), String(def?.i))}</select>` : "", !st.length || !tl()?.replay],
       ["merger", t("1 July 2025: 63 provinces become 34"), "", !tl()?.replay],
       ["borders", t("Historical boundaries"), `<span class="muted">1976 → 2026</span>`, !app.borders],
-      ["fly", t("Fly-along journeys"), app.explore ? `<select class="vd-opt" aria-label="${esc(t("Journey"))}">${opts(app.explore.journeys.map((j) => [j.id, j.title]), "rail_ns")}</select>` : "", !app.explore],
-      ["sweep", t("The current theme, year by year"), lens ? `<span class="muted">${esc(t(lens.name))} · 2010 → ${esc(String(tl().data.years.at(-1)))}</span>`
-        : `<span class="muted">${esc(t("Pick a theme with yearly data first"))}</span>`, !lens],
+      ["fly", t("Fly along the route"), app.explore ? `<select class="vd-opt" aria-label="${esc(t("Route to fly"))}">${opts(app.explore.journeys.map((j) => [j.id, j.title]), "rail_ns")}</select>` : "", !app.explore],
+      ["sweep", t("The current theme, year by year"), sweep.length ? `<span class="muted">${esc(t(lens.name))} · ${esc(String(sweep[0]))} → ${esc(String(sweep.at(-1)))}</span>`
+        : `<span class="muted">${esc(t("Pick a theme with yearly data first"))}</span>`, !sweep.length],
     ];
     const first = curCh ? "story" : rows.find((r) => !r[3])?.[0];
     const modal = document.createElement("div");
@@ -297,10 +303,7 @@ export function install(app) {
     return { close };
   }
 
-  // --- entries ------------------------------------------------------------------------------------------------------
-  app.ui.addTopButton?.({ id: "btn-video", menu: true, icon: "🎬", label: t("Download a 15-second video"),
-    title: t("A 15-second video of a story, a storm, the merger, the borders or a journey (9:16 or 16:9)"),
-    onClick: () => open(document.getElementById("btn-more")) });
+  // --- entry: the Share & download popover, after the image ----------------------------------------------------------
   const pop = document.getElementById("share-pop");
   const embed = pop?.querySelector('[data-act="embed"]');
   if (embed) {
@@ -309,7 +312,7 @@ export function install(app) {
     b.className = "sp-item vd-share";
     b.innerHTML = `<span class="emoji" aria-hidden="true">🎬</span><span>${esc(t("Download a 15-second video"))} <span class="muted">MP4</span></span>`;
     b.addEventListener("click", () => { app.share?.close?.(false); open(document.getElementById("btn-more")); });
-    embed.after(b);
+    embed.before(b);
   }
   injectStyle();
   app.video = { open, plan: makePlan, render: (plan, fmt, o) => renderVideo(app, plan, fmt, o), fps: FPS };

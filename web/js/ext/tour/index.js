@@ -1,8 +1,8 @@
-// "Hành trình Việt Nam": a ~2-minute camera tour from Cột cờ Lũng Cú to Mũi Cà Mau. Each stop shows a card with
+// "Bay qua Việt Nam / Fly over Vietnam": a ~2-minute camera tour from Cột cờ Lũng Cú to Mũi Cà Mau. Each stop shows a card with
 // 1–2 facts read from the data at runtime (stops.js). The camera follows camera.js's van Wijk zoom path between
 // stops and drifts slowly in while a card is up. Pause / resume (Space), skip (→), back (←), Esc closes; a click on
 // the map pauses. With Effects off or reduced motion it is a step-through slideshow. #tour=1 starts it.
-// Started from the Help dialog (?), which keeps the phone top bar uncluttered.
+// Two entries (round 16 coherence audit): the top-bar button (main.js) and the welcome card; search finds it too.
 import { t } from "../../i18n.js";
 import { esc } from "../../format.js";
 import { zoomPath } from "../../camera.js";
@@ -24,9 +24,9 @@ export function install(app) {
   bar.hidden = true;
   bar.setAttribute("role", "region");
   bar.tabIndex = -1;
-  bar.setAttribute("aria-label", t("Vietnam journey"));
+  bar.setAttribute("aria-label", t("Fly over Vietnam"));
   bar.innerHTML = `<div class="tour-prog"><i></i></div>
-    <div class="tour-head"><span class="tour-kick">${esc(t("Vietnam journey"))} · <span class="tour-n"></span></span>
+    <div class="tour-head"><span class="tour-kick">${esc(t("Fly over Vietnam"))} · <span class="tour-n"></span></span>
       <button type="button" class="icon-btn tour-x" aria-label="${esc(t("Close"))}" title="${esc(t("Close (Esc)"))}">✕</button></div>
     <div class="tour-body" aria-live="polite"><h3 class="tour-title"></h3><p class="tour-slogan"></p><ul class="tour-facts"></ul></div>
     <div class="tour-ctl"><button type="button" class="tl-btn tour-prev"></button><button type="button" class="tl-btn tour-pause"></button>
@@ -54,7 +54,7 @@ export function install(app) {
   }
   function renderEnd() {
     nEl.textContent = t("{n} of {m}", { n: stops.length, m: stops.length });
-    titleEl.textContent = t("End of the journey");
+    titleEl.textContent = t("End of the flight");
     sloganEl.hidden = true;
     factsEl.innerHTML = `<li style="list-style:none"><button type="button" class="tl-btn tour-again">${esc(t("↺ Start again"))}</button></li>
       <li class="tour-maker"><img src="img/brand/cyberskill-logo-mark-gold.svg" width="14" height="14" alt="">${esc(t("Want something like this built?"))}
@@ -188,7 +188,7 @@ export function install(app) {
     cancel?.(); cancel = null;
     const hadFocus = bar.contains(document.activeElement);
     bar.hidden = true;
-    if (hadFocus) (opener !== document.body && opener?.isConnected && opener.getClientRects().length ? opener : document.getElementById("btn-help"))?.focus();
+    if (hadFocus) (opener !== document.body && opener?.isConnected && opener.getClientRects().length ? opener : document.getElementById("btn-tour"))?.focus();
     document.body.classList.remove("tour-on");
     app.hash.update();
     app.requestDraw();
@@ -205,7 +205,7 @@ export function install(app) {
       showSlide(Math.min(i, stops.length));
     } else if (on && autoPaused) { autoPaused = false; run(); }
   });
-  app.on("escape", () => { if (!active) return false; stop(); return true; });
+  app.ui.esc.register({ id: "tour", isOpen: () => !!active, close: () => stop() });
   // Opening an advisor or the City View takes the camera (and the screen): the tour ends, as starting it closes them.
   app.on("mode", (e) => { if (active && e?.name) stop(); });
   addEventListener("keydown", (e) => {
@@ -220,16 +220,6 @@ export function install(app) {
 
   app.hash.register("tour", { get: () => (active ? "1" : null), set: (val) => (val === "1" ? start() : stop()) });
 
-  // The start button, in the Help dialog.
-  const card = document.querySelector("#help .help-card");
-  if (card) {
-    const b = document.createElement("button");
-    b.type = "button";
-    b.className = "btn tour-start";
-    b.innerHTML = `<span aria-hidden="true">▶</span> ${esc(t("Vietnam journey"))} <span class="tour-len">${esc(t("a 2-minute camera tour, Lũng Cú to Cà Mau"))}</span>`;
-    b.addEventListener("click", () => { card.querySelector("[data-close]")?.click(); start(); });
-    card.querySelector("h2")?.after(b);
-  }
   injectStyle();
   app.tour = { start, stop, get active() { return active; }, get index() { return i; }, get stops() { return stops; }, next: () => go(i + 1) };
 }
@@ -254,8 +244,6 @@ function injectStyle() {
 .tour-bar .tl-btn:hover:not(:disabled) { background: rgba(201,164,92,.15); }
 .tour-bar .tl-btn:disabled { opacity: .35; cursor: default; }
 .tour-src { margin-left: auto; color: var(--ink-dim); font-size: 10.5px; text-align: right; }
-.tour-start { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 8px; width: 100%; margin: 4px 0 12px; padding: 8px 12px; font-size: 14px; text-align: left; }
-.tour-len { color: var(--ink-dim); font-size: 12px; }
 .tour-maker { list-style: none; margin: 10px 0 0 -18px; display: flex; align-items: center; flex-wrap: wrap; gap: 4px 6px; font-size: 12px; color: var(--ink-dim); }
 .tour-maker a { color: var(--gold-bright); }
 body.tour-on #lens-area, body.tour-on #minimap-wrap, body.tour-on #btn-minimap, body.tour-on .rp-bar { display: none !important; }

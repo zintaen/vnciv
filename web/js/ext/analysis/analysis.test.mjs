@@ -47,4 +47,11 @@ const fdi = C.fillLens(themes.get("fdi"), { values: JSON.parse(readFileSync(new 
 assert.equal(Object.keys(fdi.levels["34"]).length, 34);
 const urban = C.fillLens(themes.get("urban"), { values: null, raw, cities });
 assert.equal(Object.keys(urban.levels["63"]).length, 63);
+// a per-hex lens: each of the 34 provinces gets the mean of its hexes; a category lens is not a theme
+const elev = themes.get("elevation"), ev = JSON.parse(readFileSync(new URL("../../../data/lens/elevation.json", import.meta.url)));
+C.fillLens(elev, { values: ev, raw, cities });
+assert.equal(Object.keys(elev.levels["34"]).length, 34);
+const k0 = raw.states[0].abbr, hx = ev.filter((v, i) => raw.owner[i] === 0 && Number.isFinite(v));
+assert.ok(Math.abs(elev.levels["34"][k0][elev.year] - hx.reduce((a, b) => a + b, 0) / hx.length) < 1e-9);
+assert.equal(themes.has("ethnic_largest"), false);
 process.stdout.write(JSON.stringify(out));

@@ -1,12 +1,12 @@
-// Vietnamese strings for ext/explore (place-card photos, Measure and Radius, fly-along journeys, season calendar).
+// Vietnamese strings for ext/explore (place-card photos, "Đo & phạm vi", fly-along routes, season calendar).
 export default {
   // top-bar "More" menu
-  "Measure": "Đo",
-  "Measure a distance on the map (km)": "Đo khoảng cách trên bản đồ (km)",
+  "Measure & range": "Đo & phạm vi",
+  "Measure a path, draw a radius, or see how far you get in a given time": "Đo một quãng đường, vẽ vòng bán kính, hoặc xem đi được bao xa trong một khoảng thời gian",
+  "Path": "Đường đo",
   "Radius": "Vòng bán kính",
-  "A circle on the map: population, area and places inside": "Một vòng tròn trên bản đồ: dân số, diện tích và các địa điểm bên trong",
-  "Fly-along journeys": "Hành trình bay",
-  "Fly along the North–South railway, the Mekong or the Red River": "Bay dọc đường sắt Bắc – Nam, sông Mê Kông hoặc sông Hồng",
+  "Travel time": "Thời gian đi",
+  "Close (Esc)": "Đóng (Esc)",
 
   // photos
   "Photos of {name}": "Ảnh {name}",
@@ -54,7 +54,7 @@ export default {
     "Ước tính theo ô lục giác: một ô (khoảng {a} km²) được tính là nằm trong vòng khi tâm ô nằm trong bán kính (ô ở mép vòng xét theo tâm ô); một địa điểm được tính khi ô chứa nó nằm trong vòng. Dân số = số dân WorldPop 2025 của từng ô (mật độ của chủ đề Dân số × diện tích ô), chỉ trên đất liền Việt Nam. Trường học = số trường OpenStreetMap theo ô của chủ đề Trường học. Bệnh viện, đại học, chợ: các điểm OpenStreetMap (địa điểm thường ngày); sân bay và cảng biển: các lớp giao thông; xã, phường: điểm nhãn của các xã, phường năm 2025; đỉnh núi và hồ: các lớp địa lý. Độ phủ OpenStreetMap tùy vào người vẽ bản đồ tình nguyện.",
 
   // fly-along journeys
-  "Fly-along journey": "Hành trình bay",
+  "Fly along the route": "Bay dọc tuyến",
   "Reunification Express: Hà Nội → Sài Gòn": "Tàu Thống Nhất Hà Nội → Sài Gòn",
   "Along the North–South railway": "Dọc tuyến đường sắt Bắc – Nam",
   "The line through the main-line rail hexes (OpenStreetMap, 2026), smoothed: not the exact track. The map's data has no stations, so the caption names the province and the nearest provincial seat.":

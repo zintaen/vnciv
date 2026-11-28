@@ -1,15 +1,17 @@
 // Guide (phase F, Anh 2026-11-28): help a newcomer do the 5 core tasks (find a place, switch theme, watch a story,
 // compare, change the year) without being told.
 //   * "3 things to try": a small checklist card after the welcome card (app/welcome.js emits "welcome:done"; it waits
-//     while an intro (app.intro.active, ext/intro) or the camera tour runs). Each line has "Try it" and ticks when done; ✕ hides it for good.
+//     while an intro (app.intro.active, ext/intro) or the camera tour runs). Each line has "Try it" and ticks when done; ✕ hides it
+//     (Help → Getting started shows it again: app.guide.checklist()).
 //     It comes back on later plain visits until closed or finished; never in embed mode, on a link with state
 //     (a hash) or under navigator.webdriver.
 //   * First-use tips: one line near the control the first time the Map panel, a story, the History list, Measure /
 //     Radius, the boundaries mode or the commune layer opens. Once per feature (localStorage, errors = in memory),
 //     one at a time, never over a modal dialog; Esc, ✕ or 12 s close it. Not in embed mode nor under webdriver.
+//     Help → Getting started turns them all back on (app.guide.resetTips()).
 //   * The search box's groups after "Places" (palette.js: themes, layers, stories, history, tools and actions, a year);
 //     Ctrl K / ⌘K and "/" focus the box (main.js).
-// API: app.guide = {tip(id), checklist(), hideTip}. Storage: localStorage "vnciv-guide" = {seen: [tip ids], try: {done: [], closed}}.
+// API: app.guide = {tip(id), checklist(), resetTips(), hideTip}. Storage: localStorage "vnciv-guide" = {seen: [tip ids], try: {done: [], closed}}.
 import { t } from "../../i18n.js";
 import { esc } from "../../format.js";
 import { EMBED } from "../../app/embed.js";
@@ -64,7 +66,7 @@ export function install(app) {
     save();
     tipId = id;
     tipEl.innerHTML = `<span class="gd-tip-i" aria-hidden="true">💡</span><span class="gd-tip-t">${esc(t(d.text))}</span>
-      <button type="button" class="gd-x" aria-label="${esc(t("Close the tip (Esc)"))}" title="${esc(t("Close the tip (Esc)"))}">✕</button>`;
+      <button type="button" class="gd-x" aria-label="${esc(t("Close"))}" title="${esc(t("Close"))}">✕</button>`;
     tipEl.hidden = false;
     // under the control when there is room, else above it; centred on it, kept on screen
     const r = anchor ? anchor.getBoundingClientRect() : { left: innerWidth / 2, right: innerWidth / 2, top: innerHeight / 2, bottom: innerHeight / 2 };
@@ -77,13 +79,8 @@ export function install(app) {
     return true;
   }
   tipEl.addEventListener("click", (e) => { if (e.target.closest(".gd-x")) hideTip(); });
-  // Esc closes the tip first (then the next Esc goes on to the panel it points at)
-  addEventListener("keydown", (e) => {
-    if (e.key !== "Escape" || tipEl.hidden) return;
-    e.preventDefault();
-    e.stopPropagation();
-    hideTip();
-  }, true);
+  // Any key puts the tip away, and the key still does its job: a tip never takes Esc (round 16 coherence #9).
+  addEventListener("keydown", () => { if (!tipEl.hidden) hideTip(); }, true);
 
   // What is open now → which tip (checked after clicks, keys and mode changes; cheap)
   const toggleOn = (id) => !!app.ui.mapToggles?.().find((x) => x.id === id)?.on;
@@ -182,15 +179,15 @@ export function install(app) {
     save();
     if (had) document.getElementById("map")?.focus({ preventScroll: true });
   }
-  function showCard() {
-    if (card || mem.try.closed || !auto()) return;
+  function showCard(force = false) {
+    if (card || (!force && (mem.try.closed || !auto()))) return;
     mem.try.shown = true;
     save();
     card = document.createElement("section");
     card.className = "panel gd-try";
     card.setAttribute("aria-labelledby", "gd-try-h");
     card.innerHTML = `<div class="gd-head"><h2 id="gd-try-h">${esc(t("3 things to try"))}</h2>
-      <button type="button" class="icon-btn gd-x" aria-label="${esc(t("Hide the list"))}" title="${esc(t("Hide the list"))}">✕</button></div>
+      <button type="button" class="icon-btn gd-x" aria-label="${esc(t("Hide the list (Help shows it again)"))}" title="${esc(t("Hide the list (Help shows it again)"))}">✕</button></div>
       <ul class="gd-list"></ul><p class="gd-done" hidden>${esc(t("All done. Ctrl K finds everything else."))}</p>`;
     const map = document.getElementById("map"); // right after the map canvas (where focus is after the welcome card): the next Tab
     if (map) map.after(card); else document.body.appendChild(card);
@@ -208,7 +205,13 @@ export function install(app) {
   app.on("welcome:done", ready);
   if (plain && mem.try.shown) setTimeout(ready, 0);
 
-  app.guide = { tip: (id) => tip(id, true), checklist: () => { mem.try.closed = false; showCard(); }, hideTip };
+  app.ui.esc?.register({ id: "guide-try", isOpen: () => !!card, close: () => closeCard() }); // Esc puts the card away (Help shows it again)
+  app.guide = {
+    tip: (id) => tip(id, true), hideTip,
+    // Help → Getting started: the card again, from the top (its ticks cleared), and every tip once more
+    checklist: () => { mem.try.closed = false; mem.try.done = []; save(); if (card) renderCard(); else showCard(true); card?.querySelector(".gd-go")?.focus(); },
+    resetTips: () => { mem.seen = []; save(); },
+  };
 }
 
 const GUIDE_CSS = `

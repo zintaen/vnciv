@@ -1,9 +1,10 @@
 // Vietnamese strings of the accessibility extension (web/js/ext/tableview): palettes, high contrast, table view.
 export default {
-  "Colour-blind-safe colours": "Màu an toàn cho người mù màu",
-  "Colours that stay distinct for every kind of colour blindness (viridis, cividis, inferno)": "Bảng màu vẫn phân biệt được với mọi dạng mù màu (viridis, cividis, inferno)",
+  "Colour palette": "Bảng màu",
+  "Default": "Mặc định",
+  "Colour-blind safe": "An toàn cho người mù màu",
   "High contrast": "Tương phản cao",
-  "Thick province outlines, stronger text and colour-blind-safe colours": "Viền tỉnh đậm, chữ rõ hơn và màu an toàn cho người mù màu",
+  "Colour-blind safe: colours that stay distinct for every kind of colour blindness (viridis, cividis, inferno). High contrast: those colours plus thick province outlines and stronger text.": "An toàn cho người mù màu: bảng màu vẫn phân biệt được với mọi dạng mù màu (viridis, cividis, inferno). Tương phản cao: các màu đó cùng viền tỉnh đậm và chữ rõ hơn.",
   "Table view": "Xem dạng bảng",
   "The current theme as a sortable table of provinces": "Chủ đề đang xem dưới dạng bảng các tỉnh, sắp xếp được",
   "Close the table": "Đóng bảng",

@@ -280,13 +280,9 @@ export function install(app) {
       strokeRings(ctx, state.model, state.sel);
     },
   });
-  app.on("escape", () => {
-    if (!card.hidden) { hideCard(); return true; }
-    if (!state.sel) return false;
-    state.sel = null;
-    app.requestDraw();
-    return true;
-  });
+  // Esc (app.ui.esc, one layer per press): the commune card, then the selected commune's outline
+  app.ui.esc.register({ id: "commune-card", isOpen: () => !card.hidden, close: () => hideCard() });
+  app.ui.esc.register({ id: "commune", isOpen: () => !!state.sel, close: () => { state.sel = null; app.requestDraw(); } });
 
   app.ui.addMapToggle({
     id: "communes", group: "places", icon: "pedia", default: false,

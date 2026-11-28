@@ -7,7 +7,8 @@ import { pct, money } from "../../format.js";
 
 // Series labels and groups (timeline.json series ids; the unit comes from the data).
 export const GROUPS = [["people", "People"], ["labour", "Work"], ["economy", "Economy"], ["business", "Businesses"],
-  ["farm", "Farming, forestry and fishing"], ["living", "Living standards"], ["trade", "Trade and transport"], ["lens", "Map themes without a yearly series"]];
+  ["farm", "Farming, forestry and fishing"], ["living", "Living standards"], ["trade", "Trade and transport"], ["lens", "Map themes without a yearly series"],
+  ["hex", "Map themes by 5 km hex (each province's mean)"]];
 export const SERIES = {
   population: ["Population", "people"], urban_population: ["Urban population", "people"], population_growth_rate: ["Population growth rate", "people"],
   crude_birth_rate: ["Crude birth rate", "people"], crude_death_rate: ["Crude death rate", "people"], total_fertility_rate: ["Total fertility rate", "people"],
@@ -107,9 +108,12 @@ export function buildThemes({ T, N, lenses }) {
   }
   const withSeries = new Set([...out.values()].map((s) => s.lens).filter(Boolean));
   for (const l of lenses || []) {
-    if (!l.level || withSeries.has(l.id) || l.id.startsWith("crop_")) continue; // crop_*: per-hex shares of a series already listed
-    out.set(l.id, { id: l.id, kind: "lens", label: l.name, group: "lens", unit: l.unit, lens: l.id, scale: l.scale === "log" ? "log" : "linear",
-      note: l.note || null, levels: null, level: String(l.level), year: String(l.year || ""), status: {}, national: null, natStatus: {},
+    // crop_*: per-hex shares of a series already listed; a category lens has no order to rank
+    if (withSeries.has(l.id) || l.id.startsWith("crop_") || l.format === "category") continue;
+    // a per-hex lens (no level) ranks each province by the mean of its hexes (the table view's rule, said in the UI)
+    const level = l.level ? String(l.level) : "hex";
+    out.set(l.id, { id: l.id, kind: "lens", label: l.name, group: level === "hex" ? "hex" : "lens", unit: l.unit, lens: l.id, scale: l.scale === "log" ? "log" : "linear",
+      note: l.note || null, how: level === "hex" ? "each province's mean of its 5 km hexes" : null, levels: null, level, year: String(l.year || ""), status: {}, national: null, natStatus: {},
       format: l.format, sourceIds: [l.source].filter(Boolean), sourceText: "" });
   }
   return out;
@@ -124,13 +128,22 @@ export function fillLens(th, { values, raw, cities }) {
       const v = c[th.id], g = c.counties?.[0];
       if (g && Number.isFinite(v)) byCode[g] = { [th.year]: v };
     }
+  } else if (values && th.level === "hex") {
+    const sum = new Map();
+    for (let i = 0; i < raw.owner.length; i++) {
+      const o = raw.owner[i], v = values[i];
+      if (o < 0 || !Number.isFinite(v)) continue;
+      const a = sum.get(o) || sum.set(o, [0, 0]).get(o);
+      a[0] += v; a[1]++;
+    }
+    for (const [o, [s, k]] of sum) byCode[raw.states[o].abbr] = { [th.year]: s / k };
   } else if (values) {
     for (let i = 0; i < raw.owner.length; i++) {
       const o = raw.owner[i], v = values[i];
       if (o >= 0 && Number.isFinite(v)) byCode[raw.states[o].abbr] ??= { [th.year]: v };
     }
   }
-  th.levels = { [th.level]: byCode };
+  th.levels = { [th.level === "hex" ? "34" : th.level]: byCode };
   return th;
 }
 
@@ -233,7 +246,7 @@ export function tableText(th, years, lvl = null) {
 }
 function meta(title, th, years, sources, lvl, extra = {}) {
   return { attribution: ATTRIBUTION, title, sources: sourceList(sourceIds(th, years, sources), sources),
-    table: tableText(th, years, lvl), note: th.note ? t(th.note) : null, ...extra };
+    table: tableText(th, years, lvl), note: [th.note, th.how].filter(Boolean).map((n) => t(n)).join(" ") || null, ...extra };
 }
 /** One theme, one year, one frame: every province ranked. */
 export function rankTable(th, geo, year, lvl, sources) {

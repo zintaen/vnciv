@@ -1,5 +1,5 @@
-// Ruler ("Đo / Measure") and radius ("Vòng bán kính / Radius") tools, each an app mode (the mode owns map clicks;
-// Esc leaves it). Distances are great-circle km through the map's projection (daynight/sun.js mapToLonLat, haversine).
+// The "Đường đo / Path" (ruler) and "Vòng bán kính / Radius" tabs of "Đo & phạm vi" (ext/explore/index.js: the head,
+// the tabs and the right dock), each an app mode (the mode owns map clicks; Esc leaves it). Distances are great-circle km through the map's projection (daynight/sun.js mapToLonLat, haversine).
 // The radius tool counts what is inside from data already in web/data, at hex level: a hex is inside when its centre
 // is within the radius (edge hexes counted by their centre), and a point (school, market, commune, …) counts when its
 // hex is inside.
@@ -10,7 +10,7 @@ import { haversineKm, mapKm, pathKm } from "./geom.js";
 
 const fmtKm = (km) => (km >= 100 ? int(km) : fixed(km, 1));
 
-export function installMeasure(app) {
+export function installMeasure(app, { docked, head }) {
   const w = app.w, grid = w.grid, raw = w.raw, cam = app.cam;
   const kmPerUnit = raw.km_per_unit || app.data.world?.km_per_unit || 0.2;
   const hexKm2 = ((3 * Math.sqrt(3)) / 2) * (grid.R * kmPerUnit) ** 2; // area of one hex
@@ -21,7 +21,7 @@ export function installMeasure(app) {
 
   // --- panel ---------------------------------------------------------------------------------------------------------
   const panel = document.createElement("div");
-  panel.className = "panel xp-tool";
+  panel.className = "xp-tool";
   panel.hidden = true;
   panel.setAttribute("role", "region");
   document.body.appendChild(panel);
@@ -29,8 +29,7 @@ export function installMeasure(app) {
   function renderMeasure() {
     const km = pts.length > 1 ? pathKm(pts) : 0;
     panel.setAttribute("aria-label", t("Measure distance"));
-    panel.innerHTML = `<div class="xp-head"><b>📏 ${esc(t("Measure distance"))}</b>
-      <button type="button" class="icon-btn xp-x" aria-label="${esc(t("Close"))}" title="${esc(t("Close (Esc)"))}">✕</button></div>
+    panel.innerHTML = `${head("measure")}
       <div class="xp-big" aria-live="polite">${pts.length > 1 ? `${esc(fmtKm(km))} km` : "—"}
         <span class="xp-sub">${esc(t("{n} points", { n: pts.length }))}${done ? ` · ${esc(t("finished"))}` : ""}</span></div>
       <p class="xp-help">${esc(done ? t("Click the map to start a new path.") : t("Click the map to add points. Double-click or Enter finishes, Backspace removes the last point, Esc closes."))}</p>
@@ -45,13 +44,12 @@ export function installMeasure(app) {
   function renderRadius() {
     panel.setAttribute("aria-label", t("Radius"));
     const c = circle.c;
-    const head = `<div class="xp-head"><b>◎ ${esc(t("Radius"))}</b>
-      <button type="button" class="icon-btn xp-x" aria-label="${esc(t("Close"))}" title="${esc(t("Close (Esc)"))}">✕</button></div>
+    const top = `${head("radius")}
       <label class="xp-rl">${esc(t("Radius (km)"))} <input type="range" class="xp-range" min="1" max="200" step="1" value="${circle.km}" aria-label="${esc(t("Radius (km)"))}">
         <input type="number" class="xp-num" min="1" max="500" step="1" value="${circle.km}" aria-label="${esc(t("Radius (km)"))}"></label>
       <div class="xp-row"><button type="button" class="tl-btn xp-centre">${esc(t("Centre on map centre"))}</button></div>`;
     const help = `<p class="xp-help">${esc(c ? t("Click the map to move the centre, Shift-click to set the edge (the radius). Esc closes.") : t("Click the map to pick the centre (or use the button). Then type or slide the radius."))}</p>`;
-    panel.innerHTML = head + help + `<div class="xp-res" aria-live="polite">${c ? statsHtml() : ""}</div>`;
+    panel.innerHTML = top + help + `<div class="xp-res" aria-live="polite">${c ? statsHtml() : ""}</div>`;
   }
   function statsHtml() {
     const s = stats;
@@ -74,12 +72,15 @@ export function installMeasure(app) {
     </tbody></table>
     <p class="xp-note">${esc(t("Hex-level approximation: a hex (about {a} km²) is inside when its centre is within the radius (edge hexes counted by their centre); a place counts when its hex is inside. Population = WorldPop 2025 residents per hex (the Population theme's density × hex area), Vietnam's land only. Schools = the Schools theme's OpenStreetMap count per hex. Hospitals, universities, markets: OpenStreetMap points (everyday places); airports and seaports: the transport layers; communes: the 2025 communes' label points; peaks and lakes: the geography layers. OpenStreetMap coverage depends on volunteer mappers.", { a: fixed(hexKm2, 1) }))}</p>`;
   }
-  function render() { if (tool === "measure") renderMeasure(); else if (tool === "radius") renderRadius(); }
+  function render() {
+    const tab = panel.contains(document.activeElement) && document.activeElement.dataset.tab; // (keep focus on a tab across re-renders)
+    if (tool === "measure") renderMeasure(); else if (tool === "radius") renderRadius();
+    if (tab) panel.querySelector(`[data-tab="${tab}"]`)?.focus({ preventScroll: true });
+  }
 
   panel.addEventListener("click", (e) => {
     const b = e.target.closest("button");
     if (!b) return;
-    if (b.classList.contains("xp-x")) return app.setMode(null);
     if (b.classList.contains("xp-add")) { addPoint(...centre()); return focusKeep(".xp-add"); }
     if (b.classList.contains("xp-undo")) { pts.pop(); done = false; changed(); return focusKeep(".xp-undo", ".xp-add"); }
     if (b.classList.contains("xp-fin")) { finish(); return focusKeep(".xp-add"); }
@@ -230,25 +231,29 @@ export function installMeasure(app) {
 
   // --- the modes ------------------------------------------------------------------------------------------------------
   let opener = null;
+  const dock = docked(panel, t("Measure & range"));
   for (const name of ["measure", "radius"]) {
     app.registerMode(name, {
       enter() {
         tool = name;
-        opener = document.activeElement;
+        if (!panel.isConnected || !panel.contains(document.activeElement)) opener = document.activeElement; // (not a tab of the tool itself)
         panel.hidden = false;
+        dock.enter();
         document.body.classList.add("xp-tool-on");
         render();
-        panel.querySelector(name === "measure" ? ".xp-add" : ".xp-range")?.focus({ preventScroll: true });
+        if (!document.activeElement?.closest?.(".xp-dock")) panel.querySelector(name === "measure" ? ".xp-add" : ".xp-range")?.focus({ preventScroll: true });
         app.requestDraw();
       },
       exit() {
         tool = null;
         const had = panel.contains(document.activeElement);
-        panel.hidden = true;
+        dock.exit();
         document.body.classList.remove("xp-tool-on");
         hoverPt = null;
         app.requestDraw();
-        if (had) (opener?.isConnected && opener !== document.body && opener.getClientRects().length ? opener : document.getElementById("btn-more"))?.focus?.({ preventScroll: true });
+        if (had) queueMicrotask(() => { // (not when another tab of the tool opens next)
+          if (!["measure", "radius", "travel"].includes(app.mode)) (opener?.isConnected && opener !== document.body && opener.getClientRects().length ? opener : document.getElementById("btn-more"))?.focus?.({ preventScroll: true });
+        });
       },
       // Esc: a measure in progress is finished first, then a second Esc closes (Backspace undoes)
       onEscape() { return false; },
@@ -301,7 +306,7 @@ export function installMeasure(app) {
 }
 
 export const MEASURE_CSS = `
-.xp-tool { position: fixed; left: 10px; top: calc(var(--topbar-h, 40px) + 10px); z-index: 21; width: min(330px, calc(100vw - 20px)); padding: 8px 12px 10px; font-size: 12.5px; color: var(--ink); box-sizing: border-box; max-height: calc(100vh - var(--topbar-h, 40px) - 110px); overflow: auto; }
+.xp-tool { font-size: 12.5px; color: var(--ink); box-sizing: border-box; }
 .xp-tool[hidden] { display: none; }
 .xp-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; font: 600 14px var(--serif); color: var(--gold-bright); }
 .xp-big { font: 600 22px var(--serif); color: var(--gold-bright); margin: 4px 0 2px; }
@@ -320,5 +325,4 @@ export const MEASURE_CSS = `
 .xp-tab td { text-align: right; padding: 1px 0; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .xp-tab td.xp-n { white-space: normal; }
 .xp-tab td.xp-n { color: var(--ink-dim); font-size: 10.5px; padding-left: 6px; text-align: left; }
-.xp-na { color: var(--ink-dim); font-style: italic; }
-@media (max-width: 700px), (max-height: 500px) and (max-width: 1000px) { .xp-tool { top: auto; left: 6px; right: 6px; width: auto; bottom: 8px; max-height: 46vh; } }`;
+.xp-na { color: var(--ink-dim); font-style: italic; }`;

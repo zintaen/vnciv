@@ -1,6 +1,6 @@
 // The one search box (top bar; "/" and Ctrl K / ⌘K focus it): places first (cities, provinces and the places and communes
 // extensions add: prefix matches first, then word-prefix, then substring; ties by population), then the groups an
-// extension supplies through setGroups (ext/guide: themes, layers, stories, history, tools and actions, a typed year).
+// extension supplies through setGroups (a group with a row named exactly as typed moves first, places included) (ext/guide: themes, layers, stories, history, tools and actions, a typed year).
 // Each group shows GROUP_MAX rows and a "more" row that opens the rest. WAI-ARIA combobox + listbox (option groups).
 import { esc, kindOf, popShort, viOrder } from "../format.js";
 import { icon } from "../ui/icon.js";
@@ -87,10 +87,13 @@ export function initSearch(opts) {
   /** The grouped rows for the box's text: places, then the extension's groups, each cut to GROUP_MAX + "more". */
   function update(keepSel = false) {
     const raw = input.value;
-    const all = [{ key: "places", label: t("Place names"), items: query(raw).map((e) => ({ e })) }];
-    if (groupsFn && norm(raw)) {
+    const q = norm(raw), places = query(raw);
+    const all = [{ key: "places", label: t("Place names"), items: places.map((e) => ({ e })), exact: places.some((e) => e.n === q) }];
+    if (groupsFn && q) {
       try { for (const g of groupsFn(raw) || []) all.push({ ...g, items: g.items.map((x) => ({ x })) }); } catch (err) { console.error("search groups failed", err); }
     }
+    // a group with a row named exactly what was typed comes first ("lúa": the Rice theme before Phường Kỳ Lừa)
+    all.sort((a, b) => !!b.exact - !!a.exact);
     groups = [];
     results = [];
     for (const g of all) {

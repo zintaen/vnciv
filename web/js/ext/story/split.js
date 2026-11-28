@@ -1,4 +1,4 @@
-// Split-screen compare: the live map is the left side (its lens and year are the app's own: app.setLens and the
+// Split-screen compare (opened from the data hub, ext/analysis): the live map is the left side (its lens and year are the app's own: app.setLens and the
 // timeline), the right side is the same view drawn with another lens and/or year. The right side is rendered once
 // per view change into an offscreen canvas (render/snapshot.js renderToCanvas, with a shallow copy of the prepared
 // world recoloured by world.js applyLens), and every frame only that canvas is drawn, clipped to the right of the
@@ -10,6 +10,17 @@ import { applyLens, adminBorders } from "../../world.js";
 import { renderToCanvas } from "../../render/snapshot.js";
 
 const SETTLE_MS = 220;
+const CSS = `
+.story-split { position: fixed; z-index: 11; width: 0; pointer-events: none; }
+.story-split[hidden] { display: none; }
+.story-split-line { position: absolute; top: 0; bottom: 0; left: -1px; width: 2px; background: #f2d27a; box-shadow: 0 0 0 1px rgba(0,0,0,.55); }
+.story-split-knob { position: absolute; top: 50%; left: 0; transform: translate(-50%, -50%); width: 36px; height: 36px; border-radius: 50%; pointer-events: auto;
+  cursor: ew-resize; touch-action: none; background: #223244; color: #f2d27a; border: 2px solid #f2d27a; font-size: 16px; padding: 0; }
+.story-split-knob:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+.story-split-tag { position: absolute; top: 8px; white-space: nowrap; padding: 2px 7px; font-size: 12px; color: var(--ink); background: rgba(16,25,35,.88);
+  border: 1px solid var(--line); border-radius: 4px; }
+.story-split-l { right: 10px; } .story-split-r { left: 10px; }
+@media (max-width: 700px), (max-height: 500px) and (max-width: 1000px) { .story-split-tag { top: auto; bottom: 8px; font-size: 11px; } .story-split-knob { top: 78%; } }`;
 
 export function createSplit(app, T, { onRender } = {}) {
   const w = app.w, raw = w.raw, n = w.grid.size;
@@ -106,6 +117,12 @@ export function createSplit(app, T, { onRender } = {}) {
   const schedule = (ms = SETTLE_MS) => { clearTimeout(timer); timer = setTimeout(render, ms); };
 
   // --- the divider --------------------------------------------------------------------------------------------
+  if (!document.getElementById("split-style")) {
+    const st = document.createElement("style");
+    st.id = "split-style";
+    st.textContent = CSS;
+    document.head.appendChild(st);
+  }
   const bar = document.createElement("div");
   bar.className = "story-split";
   bar.hidden = true;

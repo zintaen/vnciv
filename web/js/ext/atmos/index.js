@@ -38,10 +38,9 @@ export function install(app) {
   let on = true, status = "idle", cur = null, doc = null, spacing = 1, retry = 0;
   // the badge exists before the first addMapToggle: a layers= link without "weather" calls set(false) right away
   const badge = document.createElement("div");
-  badge.className = "panel at-badge";
+  badge.className = "panel at-badge cond-chip"; // a chip in the status row (css/style.css .conditions, main.js)
   badge.hidden = true;
-  badge.setAttribute("role", "status");
-  (document.getElementById("conditions") || document.body).appendChild(badge); // css/style.css .conditions: one column with the clock and the other badges
+  (document.getElementById("conditions") || document.body).appendChild(badge);
   addEventListener("online", () => { if (on && status === "fail") load(); });
   // --- data ---------------------------------------------------------------------------------------------------------
   async function load() {
@@ -285,18 +284,20 @@ export function install(app) {
     badge.hidden = !on || status !== "ok";
     if (badge.hidden) return;
     const stale = Date.now() - Date.parse(doc.valid) > STALE_MS;
-    badge.innerHTML = `<span class="at-tag${stale ? " at-old" : ""}">${esc(stale ? t("OLD") : t("MODEL"))}</span>`
-      + `<span class="at-long">${esc(t("GFS forecast/analysis (NOAA), updated {time}", { time: fmt(doc.generated) }))}</span>`
-      + `<span class="at-short">${esc(t("GFS (NOAA) · {time}", { time: fmt(doc.valid) }))}</span>`
+    // the chip: the honesty label (MODEL / OLD) and the model's valid time; a click shows the key and the source
+    const open = !badge.querySelector(".cond-more")?.hidden && !!badge.querySelector(".cond-more");
+    badge.innerHTML = `<button type="button" class="cond-btn" aria-expanded="${open}" aria-controls="at-more"><span class="at-tag${stale ? " at-old" : ""}">${esc(stale ? t("OLD") : t("MODEL"))}</span>`
+      + `<span class="at-short"><span class="at-gfs">GFS (NOAA) · </span>${esc(fmt(doc.valid))}</span><span class="cond-caret" aria-hidden="true">▾</span></button>`
+      + `<div class="cond-more" id="at-more"${open ? "" : " hidden"}><span class="at-long">${esc(t("GFS forecast/analysis (NOAA), updated {time}", { time: fmt(doc.generated) }))}</span>`
       + `<span class="at-key"><i class="at-cloud"></i>${esc(t("clouds ≥ {pct}", { pct: `${CLOUD_MIN}%` }))} <i class="at-rain"></i>${esc(t("rain ≥ {mm} mm/h", { mm: fixed(0.5, 1) }))}`
       + `<span class="at-k3"> · ${esc(t("zoom in for wind and temperature, or point at the map"))}</span></span>`
-      + `<span class="at-src">${esc(t("For {time} · model run {run} · NOAA, public domain", { time: fmt(doc.valid), run: fmt(doc.run) }))}</span>`;
+      + `<span class="at-src">${esc(t("For {time} · model run {run} · NOAA, public domain", { time: fmt(doc.valid), run: fmt(doc.run) }))}</span></div>`;
   }
 
   // --- sound --------------------------------------------------------------------------------------------------------
   const sound = createSound(app);
   app.ui?.addMapToggle?.({
-    id: "atmos-sound", group: GROUP, icon: "🔈", default: false, hash: false,
+    id: "atmos-sound", group: "display", icon: "🔈", default: false, hash: false, // a setting (Display), not weather
     label: t("Ambient sound"),
     title: t("Quiet sound synthesised in the browser: surf near the coast, wind over the mountains, a city hum when zoomed into a city, mixed by what is on screen. Off with Effects off or when the tab is hidden."),
     get: () => sound.on,
@@ -311,23 +312,14 @@ function injectStyle() {
   const s = document.createElement("style");
   s.id = "atmos-style";
   s.textContent = `
-.at-badge { position: fixed; left: 50%; transform: translateX(-50%); top: 50px; z-index: 18; /* top: the bottom holds the timeline */ display: flex; flex-wrap: wrap; justify-content: center;
-  align-items: center; gap: 2px 10px; max-width: min(560px, calc(100vw - 20px)); box-sizing: border-box; padding: 5px 10px; font-size: 12px; color: var(--ink); }
-.at-badge[hidden] { display: none; }
 .at-tag { font-weight: 700; font-size: 10.5px; letter-spacing: .06em; color: #fff; background: #2c5f8a; border-radius: 3px; padding: 1px 5px; }
 .at-tag.at-old { background: #7a6a4a; }
-.at-key { color: var(--ink-dim); white-space: nowrap; }
+.at-key { color: var(--ink-dim); }
 .at-key i { display: inline-block; width: 11px; height: 9px; margin: 0 3px 0 6px; border-radius: 5px; vertical-align: -1px; }
 .at-key i.at-cloud { background: #dfe7f0; opacity: .8; }
 .at-key i.at-rain { background: repeating-linear-gradient(100deg, #a8d4ff 0 1.5px, transparent 1.5px 4px); border-radius: 0; }
 .at-key b { margin-left: 6px; }
 .at-src { color: var(--ink-dim); font-size: 10.5px; }
-.at-short { display: none; }
-@media (max-width: 700px), (max-height: 500px) and (max-width: 1000px) { /* phones: top right under the top bar, compact (the bottom holds the dock and timeline) */
-  .at-badge { top: 84px; left: auto; right: 6px; transform: none; max-width: min(240px, calc(100vw - 12px)); justify-content: flex-start;
-    font-size: 11px; padding: 4px 8px; gap: 1px 6px; }
-  .at-long, .at-src, .at-k3 { display: none; }
-  .at-key { font-size: 10.5px; }
-  .at-short { display: inline; } }`; /* compact: one line, beside the day–night clock */
+@media (max-width: 700px), (max-height: 500px) and (max-width: 1000px) { .at-gfs { display: none; } } /* phones: the chip says MODEL and the time */`; /* placed by css/style.css .conditions (a chip of the status row) */
   document.head.appendChild(s);
 }

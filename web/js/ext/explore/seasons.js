@@ -5,8 +5,10 @@
 //   festival the month's festivals with their solar date this lunar year (seasons.json, lunar → solar from Hồ Ngọc
 //            Đức's tables)
 //   sights   flowers and terraced fields whose months a cited Vietnamese Wikipedia article gives (seasons.json)
-// A switch in the Map panel (group living, off by default) shows the panel and the month's places on the map. The
-// month starts at the current month in Vietnam time; ◀ ▶ step it. Clicking an item flies to its place.
+// A button opens it (round 16: a switch never opens a panel): the Map panel's "Lịch mùa" row, the Rice seasons card,
+// the rice story's last step, search. While it is open the month's places show on the map. The month starts at the
+// current month in Vietnam time; ◀ ▶ step it, and it is the one month control: it drives the Rice seasons layer
+// (app.living.setMonth). Clicking an item flies to its place. Esc or ✕ closes it.
 import { t, lang } from "../../i18n.js";
 import { esc, int, fixed } from "../../format.js";
 import { vnParts, riceStage } from "../living/calendar.js";
@@ -130,12 +132,11 @@ export function installSeasons(app) {
   panel.addEventListener("click", (e) => {
     const b = e.target.closest("button");
     if (!b) return;
-    if (b.classList.contains("xp-x")) { app.ui.setMapToggle("seasoncal", false); return; }
+    if (b.classList.contains("xp-x")) { setOn(false); return; }
     if (b.classList.contains("xp-pm") || b.classList.contains("xp-nm") || b.classList.contains("xp-today")) {
-      if (b.classList.contains("xp-today")) [Y, Mo] = [now.y, now.m];
-      else [Y, Mo] = addMonth(Y, Mo, b.classList.contains("xp-pm") ? -1 : 1);
+      if (b.classList.contains("xp-today")) setMonth(now.y, now.m);
+      else setMonth(...addMonth(Y, Mo, b.classList.contains("xp-pm") ? -1 : 1));
       const cls = [...b.classList].find((c) => c.startsWith("xp-") && c !== "xp-go");
-      render();
       const again = panel.querySelector(`.${cls}`);
       (again && !again.disabled ? again : panel.querySelector(".xp-today:not([disabled]), .xp-nm:not([disabled]), .xp-pm"))?.focus();
       return;
@@ -176,21 +177,40 @@ export function installSeasons(app) {
     tooltip: (it) => `<b>${esc(it.name)}</b><br>${esc(it.sub)}<br><span class="muted">${esc(t("Season calendar"))}</span>`,
   });
 
+  let opener = null;
   async function setOn(v) {
+    if (!!v === on) return;
     on = !!v;
+    if (on) opener = document.activeElement;
+    const had = panel.contains(document.activeElement);
     panel.hidden = !on;
     document.body.classList.toggle("xp-cal-on", on);
-    if (on) { await ensure(); if (on) render(); }
     app.invalidate?.();
+    app.emit?.("seasoncal", on);
+    if (!on) { if (had && opener?.isConnected && opener.getClientRects().length) opener.focus({ preventScroll: true }); return; }
+    render();
+    await ensure();
+    if (!on) return;
+    render();
+    panel.querySelector(".xp-nm, .xp-pm")?.focus({ preventScroll: true });
   }
+  /** The calendar's month, which is also the Rice seasons layer's (ext/living). y = null keeps the year. */
+  function setMonth(y, m) {
+    Y = y ?? Y; Mo = m;
+    app.living?.setMonth?.(Y === now.y && Mo === now.m ? null : Mo);
+    if (on && S) render();
+  }
+  app.ui.esc.register({ id: "seasoncal", el: panel, isOpen: () => on, close: () => setOn(false) }); // the first Esc closes it (app.ui.esc)
+  // The Map panel row: a button that opens the calendar (app/api.js addMapToggle action), under the living map's layers
   app.ui?.addMapToggle?.({
-    id: "seasoncal", group: "living", icon: "🗓", default: false,
+    id: "seasoncal", group: "living", icon: "🗓", action: true,
     label: t("Season calendar"),
     title: t("Month by month: rice stages, the Mekong flood season, storms, festivals (lunar calendar) and flower seasons, each from a cited source. Click an item to fly there."),
     get: () => on,
-    set: (v) => { setOn(v); },
+    set: () => setOn(!on),
   });
-  return { get on() { return on; }, get month() { return [Y, Mo]; }, setMonth: (y, m) => { Y = y; Mo = m; if (on && S) render(); }, festivalsOf, panel, ensure };
+  return { get on() { return on; }, open: () => setOn(true), close: () => setOn(false), toggle: () => setOn(!on),
+    get month() { return [Y, Mo]; }, setMonth, thisMonth: () => setMonth(now.y, now.m), festivalsOf, panel, ensure };
 }
 
 export const SEASONS_CSS = `

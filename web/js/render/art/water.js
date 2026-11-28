@@ -397,6 +397,8 @@ const CHUNK = 48; // smoothed points per stroke chunk (for culling to the view)
 const A_LAKE = 1, A_VIRTUAL = 2; // point attributes: lake shore; grid-edge (not a real shore, never stroked)
 
 const geomCache = new WeakMap();
+/** Build the shoreline geometry now (main.js: in its own task before the first render, which would otherwise). */
+export const prepareShore = (w) => void shoreGeom(w);
 function shoreGeom(w) {
   let G = geomCache.get(w);
   if (G && G.water === w.water) return G;

@@ -6,7 +6,7 @@
 import { stateOutline } from "../world.js";
 
 const PERIOD_S = 1.8;
-const LABEL_FONT = '600 14px "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif';
+const LABEL_FONT = '600 14px AtlasVN Serif, "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif';
 
 /**
  * deps: {motion (app.motion), cam, w (prepared world), isMobile(), requestDraw(), bannerShown(city) → bool}

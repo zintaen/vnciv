@@ -19,7 +19,7 @@ class TestIntro(unittest.TestCase):
 
     def test_registered(self):
         self.assertIn('"./intro/index.js"', (ROOT / "web/js/ext/index.js").read_text())
-        self.assertIn('"vi-intro"', (ROOT / "web/js/i18n/vi.js").read_text())
+        self.assertIn('"vi-intro"', "".join((ROOT / "web/js/i18n" / f).read_text() for f in ("vi-core.js", "vi-more.js")))
 
 
 if __name__ == "__main__":

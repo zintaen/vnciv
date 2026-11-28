@@ -19,8 +19,9 @@ export function renderTopbar(nation) {
   // When the bar is too narrow for every yield, the row scrolls on its own (search and buttons always fit);
   // a fade on the right edge shows there is more.
   const check = () => el.classList.toggle("clipped", el.scrollWidth > el.clientWidth + 1);
-  if (typeof ResizeObserver === "function") new ResizeObserver(check).observe(el);
-  check();
+  // (the observer's first call does the first check, at the next layout: not a forced one in the middle of the start)
+  if (typeof ResizeObserver === "function" && !el.dataset.clipWatch) { el.dataset.clipWatch = "1"; new ResizeObserver(check).observe(el); }
+  else requestAnimationFrame(check);
   watchBarOverflow(document.getElementById("topbar"));
   const turn = document.getElementById("turn");
   // ext/timeline replaces this with its year control (class "tl"); don't overwrite it on a re-render

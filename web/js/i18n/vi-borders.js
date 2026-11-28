@@ -1,8 +1,12 @@
 // Vietnamese strings of the historical-boundaries mode (web/js/ext/borders).
 export default {
   "Historical boundaries": "Ranh giới lịch sử",
-  "Province boundaries from 1976 to 2026: how the provinces split and merged": "Ranh giới tỉnh từ 1976 đến 2026: các tỉnh đã chia tách và hợp nhất thế nào",
-  "How the provinces split and merged since reunification. Use the slider or the arrow keys; ◀ ▶ step one change at a time.": "Các tỉnh đã chia tách và hợp nhất thế nào từ sau ngày thống nhất. Kéo thanh trượt hoặc dùng phím mũi tên; ◀ ▶ đi từng lần thay đổi.",
+  "Province boundaries from 1965 to 2026: how the provinces split and merged": "Ranh giới tỉnh từ 1965 đến 2026: các tỉnh đã chia tách và hợp nhất thế nào",
+  "How the provinces split and merged: the North from 1965, the whole country from 1976. Use the slider or the arrow keys; ◀ ▶ step one change at a time.": "Các tỉnh đã chia tách và hợp nhất thế nào: miền Bắc từ 1965, cả nước từ 1976. Kéo thanh trượt hoặc dùng phím mũi tên; ◀ ▶ đi từng lần thay đổi.",
+  "South of the 17th parallel": "Phía nam vĩ tuyến 17",
+  "Not divided into provinces on this map": "Không chia tỉnh trên bản đồ này",
+  "17th parallel (1954–1975)": "Vĩ tuyến 17 (1954–1975)",
+  "{n} province-level units in the North": "{n} đơn vị hành chính cấp tỉnh ở miền Bắc",
   "Previous change": "Lần thay đổi trước",
   "Next change": "Lần thay đổi sau",
   "Legal basis": "Căn cứ pháp lý",

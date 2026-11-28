@@ -1,0 +1,1596 @@
+decision,province,kind,tt,name,kv,dtts,mn,file
+104,DNI,list,1,Xã Cẩm Mỹ,1,1,0,qd104_DNI.pdf
+104,DNI,list,2,Xã La Ngà,1,1,0,qd104_DNI.pdf
+104,DNI,list,3,Phường Hàng Gòn,1,0,1,qd104_DNI.pdf
+104,DNI,list,4,Xã Phước Sơn,1,1,1,qd104_DNI.pdf
+104,DNI,list,5,Xã Bom Bo,1,1,1,qd104_DNI.pdf
+104,DNI,list,6,Xã Phú Lâm,1,1,0,qd104_DNI.pdf
+104,DNI,list,7,Xã Tân Lợi,1,1,0,qd104_DNI.pdf
+104,DNI,list,8,Xã Bàu Hàm,1,1,0,qd104_DNI.pdf
+104,DNI,list,9,Xã Dầu Giây,1,1,0,qd104_DNI.pdf
+104,DNI,list,10,Xã Xuân Lộc,1,1,0,qd104_DNI.pdf
+104,DNI,list,11,Xã Sông Ray,1,1,0,qd104_DNI.pdf
+104,DNI,list,12,Phường Long Khánh,1,1,0,qd104_DNI.pdf
+104,DNI,list,13,Xã Trảng Bom,1,1,0,qd104_DNI.pdf
+104,DNI,list,14,Xã Phú Hòa,1,1,0,qd104_DNI.pdf
+104,DNI,list,15,Xã Tân Phú,1,1,0,qd104_DNI.pdf
+104,DNI,list,16,Xã Minh Đức,1,1,0,qd104_DNI.pdf
+104,DNI,list,17,Xã Bù Đăng,1,1,1,qd104_DNI.pdf
+104,DNI,list,18,Phường Bình Long,1,1,0,qd104_DNI.pdf
+104,DNI,list,19,Phường Phước Long,1,0,1,qd104_DNI.pdf
+104,DNI,list,20,Xã Định Quán,1,1,0,qd104_DNI.pdf
+104,DNI,list,21,Xã Long Hà,1,1,0,qd104_DNI.pdf
+104,DNI,list,22,Xã Thuận Lợi,1,1,0,qd104_DNI.pdf
+104,DNI,list,23,Xã Tân Quan,1,1,0,qd104_DNI.pdf
+104,DNI,list,24,Xã Xuân Phú,1,1,0,qd104_DNI.pdf
+104,DNI,list,25,Xã Xuân Hòa,1,1,0,qd104_DNI.pdf
+104,DNI,list,26,Xã Xuân Đông,1,1,0,qd104_DNI.pdf
+104,DNI,list,27,Xã Lộc Thành,1,1,0,qd104_DNI.pdf
+104,DNI,list,28,Xã Nha Bích,1,1,0,qd104_DNI.pdf
+104,DNI,list,29,Xã Lộc Hưng,1,1,0,qd104_DNI.pdf
+104,DNI,list,30,Xã Tân Hưng,1,1,0,qd104_DNI.pdf
+104,DNI,list,31,Xã Đak Lua,1,1,0,qd104_DNI.pdf
+104,DNI,list,32,Xã Đồng Tâm,1,1,0,qd104_DNI.pdf
+104,DNI,list,33,Xã Thanh Sơn,1,1,0,qd104_DNI.pdf
+104,DNI,list,34,Xã Phú Vinh,1,1,0,qd104_DNI.pdf
+104,DNI,list,35,Xã Thọ Sơn,2,1,1,qd104_DNI.pdf
+104,DNI,list,36,Xã Nghĩa Trung,2,1,1,qd104_DNI.pdf
+104,DNI,list,37,Xã Tân Tiến,2,1,0,qd104_DNI.pdf
+104,DNI,list,38,Xã Hưng Phước,2,1,0,qd104_DNI.pdf
+104,DNI,list,39,Xã Phú Trung,2,1,0,qd104_DNI.pdf
+104,DNI,list,40,Xã Lộc Quang,2,1,0,qd104_DNI.pdf
+104,DNI,list,41,Xã Đa Kia,2,1,0,qd104_DNI.pdf
+104,DNI,list,42,Xã Phú Nghĩa,2,1,1,qd104_DNI.pdf
+104,DNI,list,43,Xã Đak Nhau,2,1,1,qd104_DNI.pdf
+104,DNI,list,44,Xã Lộc Thạnh,3,1,0,qd104_DNI.pdf
+104,DNI,list,45,Xã Bù Gia Mập,3,1,1,qd104_DNI.pdf
+104,DNI,list,46,Xã Đắk Ơ,3,1,1,qd104_DNI.pdf
+104,HCM,list,1,Phường An Đông,,1,0,qd104_HCM.pdf
+104,HCM,list,2,Phường An Lạc,,1,0,qd104_HCM.pdf
+104,HCM,list,3,Phường Bàn Cờ,,1,0,qd104_HCM.pdf
+104,HCM,list,4,Phường Bảy Hiền,,1,0,qd104_HCM.pdf
+104,HCM,list,5,Phường Bình Đông,,1,0,qd104_HCM.pdf
+104,HCM,list,6,Phường Bình Hưng Hòa,,1,0,qd104_HCM.pdf
+104,HCM,list,7,Phường Bình Phú,,1,0,qd104_HCM.pdf
+104,HCM,list,8,Phường Bình Tây,,1,0,qd104_HCM.pdf
+104,HCM,list,9,Phường Bình Thới,,1,0,qd104_HCM.pdf
+104,HCM,list,10,Phường Bình Tiên,,1,0,qd104_HCM.pdf
+104,HCM,list,11,Phường Bình Trị Đông,,1,0,qd104_HCM.pdf
+104,HCM,list,12,Phường Cầu Ông Lãnh,,1,0,qd104_HCM.pdf
+104,HCM,list,13,Phường Chánh Hưng,,1,0,qd104_HCM.pdf
+104,HCM,list,14,Phường Chợ Lớn,,1,0,qd104_HCM.pdf
+104,HCM,list,15,Phường Chợ Quán,,1,0,qd104_HCM.pdf
+104,HCM,list,16,Phường Diên Hồng,,1,0,qd104_HCM.pdf
+104,HCM,list,17,Phường Hòa Bình,,1,0,qd104_HCM.pdf
+104,HCM,list,18,Phường Lái Thiêu,,1,0,qd104_HCM.pdf
+104,HCM,list,19,Phường Minh Phụng,,1,0,qd104_HCM.pdf
+104,HCM,list,20,Phường Phú Định,,1,0,qd104_HCM.pdf
+104,HCM,list,21,Phường Phú Lâm,,1,0,qd104_HCM.pdf
+104,HCM,list,22,Phường Phú Thọ,,1,0,qd104_HCM.pdf
+104,HCM,list,23,Phường Tân Phú,,1,0,qd104_HCM.pdf
+104,HCM,list,24,Phường Thủ Dầu Một,,1,0,qd104_HCM.pdf
+104,HCM,list,25,Phường Vườn Lài,,1,0,qd104_HCM.pdf
+104,HN,list,1,Xã Yên Xuân,1,1,1,qd104_HN.pdf
+104,HN,list,2,Xã Mỹ Đức,1,1,0,qd104_HN.pdf
+104,HN,list,3,Xã Ba Vì,1,1,1,qd104_HN.pdf
+104,HN,list,4,Xã Suối Hai,1,1,0,qd104_HN.pdf
+104,HN,list,5,Xã Yên Bài,1,1,0,qd104_HN.pdf
+104,LSO,list,1,Phường Đông Kinh,1,1,1,qd104_LSO.pdf
+104,LSO,list,2,Phường Kỳ Lừa,1,1,1,qd104_LSO.pdf
+104,LSO,list,3,Phường Lương Văn Tri,1,1,1,qd104_LSO.pdf
+104,LSO,list,4,Phường Tam Thanh,1,1,1,qd104_LSO.pdf
+104,LSO,list,5,Xã Bắc Sơn,1,1,1,qd104_LSO.pdf
+104,LSO,list,6,Xã Bình Gia,1,1,1,qd104_LSO.pdf
+104,LSO,list,7,Xã Đồng Đăng,1,1,1,qd104_LSO.pdf
+104,LSO,list,8,Xã Chi Lăng,1,1,1,qd104_LSO.pdf
+104,LSO,list,9,Xã Đình Lập,1,1,1,qd104_LSO.pdf
+104,LSO,list,10,Xã Châu Sơn,1,1,1,qd104_LSO.pdf
+104,LSO,list,11,Xã Hữu Lũng,1,1,1,qd104_LSO.pdf
+104,LSO,list,12,Xã Lộc Bình,1,1,1,qd104_LSO.pdf
+104,LSO,list,13,Xã Thất Khê,1,1,1,qd104_LSO.pdf
+104,LSO,list,14,Xã Na Sầm,1,1,1,qd104_LSO.pdf
+104,LSO,list,15,Xã Vũ Lễ,2,1,1,qd104_LSO.pdf
+104,LSO,list,16,Xã Bằng Mạc,2,1,1,qd104_LSO.pdf
+104,LSO,list,17,Xã Vạn Linh,2,1,1,qd104_LSO.pdf
+104,LSO,list,18,Xã Kiên Mộc,2,1,1,qd104_LSO.pdf
+104,LSO,list,19,Xã Thái Bình,2,1,1,qd104_LSO.pdf
+104,LSO,list,20,Xã Cai Kinh,2,1,1,qd104_LSO.pdf
+104,LSO,list,21,Xã Tân Thành,2,1,1,qd104_LSO.pdf
+104,LSO,list,22,Xã Tuấn Sơn,2,1,1,qd104_LSO.pdf
+104,LSO,list,23,Xã Vân Nham,2,1,1,qd104_LSO.pdf
+104,LSO,list,24,Xã Na Dương,2,1,1,qd104_LSO.pdf
+104,LSO,list,25,Xã Quốc Khánh,2,1,1,qd104_LSO.pdf
+104,LSO,list,26,Xã Hoàng Văn Thụ,2,1,1,qd104_LSO.pdf
+104,LSO,list,27,Xã Văn Quan,2,1,1,qd104_LSO.pdf
+104,LSO,list,28,Xã Hưng Vũ,3,1,1,qd104_LSO.pdf
+104,LSO,list,29,Xã Nhất Hòa,3,1,1,qd104_LSO.pdf
+104,LSO,list,30,Xã Tân Tri,3,1,1,qd104_LSO.pdf
+104,LSO,list,31,Xã Vũ Lăng,3,1,1,qd104_LSO.pdf
+104,LSO,list,32,Xã Hoa Thám,3,1,1,qd104_LSO.pdf
+104,LSO,list,33,Xã Hồng Phong,3,1,1,qd104_LSO.pdf
+104,LSO,list,34,Xã Quý Hòa,3,1,1,qd104_LSO.pdf
+104,LSO,list,35,Xã Tân Văn,3,1,1,qd104_LSO.pdf
+104,LSO,list,36,Xã Thiện Hòa,3,1,1,qd104_LSO.pdf
+104,LSO,list,37,Xã Thiện Long,3,1,1,qd104_LSO.pdf
+104,LSO,list,38,Xã Thiện Thuật,3,1,1,qd104_LSO.pdf
+104,LSO,list,39,Xã Cao Lộc,3,1,1,qd104_LSO.pdf
+104,LSO,list,40,Xã Ba Sơn,3,1,1,qd104_LSO.pdf
+104,LSO,list,41,Xã Công Sơn,3,1,1,qd104_LSO.pdf
+104,LSO,list,42,Xã Chiến Thắng,3,1,1,qd104_LSO.pdf
+104,LSO,list,43,Xã Nhân Lý,3,1,1,qd104_LSO.pdf
+104,LSO,list,44,Xã Quan Sơn,3,1,1,qd104_LSO.pdf
+104,LSO,list,45,Xã Hữu Liên,3,1,1,qd104_LSO.pdf
+104,LSO,list,46,Xã Thiện Tân,3,1,1,qd104_LSO.pdf
+104,LSO,list,47,Xã Yên Bình,3,1,1,qd104_LSO.pdf
+104,LSO,list,48,Xã Khuất Xá,3,1,1,qd104_LSO.pdf
+104,LSO,list,49,Xã Lợi Bác,3,1,1,qd104_LSO.pdf
+104,LSO,list,50,Xã Mẫu Sơn,3,1,1,qd104_LSO.pdf
+104,LSO,list,51,Xã Thống Nhất,3,1,1,qd104_LSO.pdf
+104,LSO,list,52,Xã Xuân Dương,3,1,1,qd104_LSO.pdf
+104,LSO,list,53,Xã Tràng Định,3,1,1,qd104_LSO.pdf
+104,LSO,list,54,Xã Đoàn Kết,3,1,1,qd104_LSO.pdf
+104,LSO,list,55,Xã Kháng Chiến,3,1,1,qd104_LSO.pdf
+104,LSO,list,56,Xã Quốc Việt,3,1,1,qd104_LSO.pdf
+104,LSO,list,57,Xã Tân Tiến,3,1,1,qd104_LSO.pdf
+104,LSO,list,58,Xã Văn Lãng,3,1,1,qd104_LSO.pdf
+104,LSO,list,59,Xã Hội Hoan,3,1,1,qd104_LSO.pdf
+104,LSO,list,60,Xã Thụy Hùng,3,1,1,qd104_LSO.pdf
+104,LSO,list,61,Xã Điềm He,3,1,1,qd104_LSO.pdf
+104,LSO,list,62,Xã Khánh Khê,3,1,1,qd104_LSO.pdf
+104,LSO,list,63,Xã Tân Đoàn,3,1,1,qd104_LSO.pdf
+104,LSO,list,64,Xã Tri Lễ,3,1,1,qd104_LSO.pdf
+104,LSO,list,65,Xã Yên Phúc,3,1,1,qd104_LSO.pdf
+104,QTR,list,1,Xã Cam Lộ,1,0,1,qd104_QTR.pdf
+104,QTR,list,2,Hòa Trạch,2,0,1,qd104_QTR.pdf
+104,QTR,list,3,Trung Thuần,2,0,1,qd104_QTR.pdf
+104,QTR,list,4,Tân Mỹ,2,0,1,qd104_QTR.pdf
+104,QTR,list,5,Trường Phú,2,0,1,qd104_QTR.pdf
+104,QTR,list,6,Xã Dân Hóa,3,1,1,qd104_QTR.pdf
+104,QTR,list,7,Kim Điền,3,1,1,qd104_QTR.pdf
+104,QTR,list,8,Kim Phú,3,0,1,qd104_QTR.pdf
+104,QTR,list,9,Minh Hóa,3,0,1,qd104_QTR.pdf
+104,QTR,list,10,Tân Thành,3,1,1,qd104_QTR.pdf
+104,QTR,list,11,Thượng Trạch,3,1,1,qd104_QTR.pdf
+104,QTR,list,12,Tuyên Phú,3,0,1,qd104_QTR.pdf
+104,QTR,list,13,Tuyên Bình,3,0,1,qd104_QTR.pdf
+104,QTR,list,14,Tuyên Sơn,3,0,1,qd104_QTR.pdf
+104,QTR,list,15,Tuyên Lâm,3,0,1,qd104_QTR.pdf
+104,QTR,list,16,Tuyên Hóa,3,0,1,qd104_QTR.pdf
+104,QTR,list,17,Tân Gianh,3,0,1,qd104_QTR.pdf
+104,QTR,list,18,Đồng Lê,3,0,1,qd104_QTR.pdf
+104,QTR,list,19,Phong Nha,3,0,1,qd104_QTR.pdf
+104,QTR,list,20,Bắc Trạch,3,0,1,qd104_QTR.pdf
+104,QTR,list,21,Bố Trạch,3,0,1,qd104_QTR.pdf
+104,QTR,list,22,Nam Trạch,3,0,1,qd104_QTR.pdf
+104,QTR,list,23,Phú Trạch,3,0,1,qd104_QTR.pdf
+104,QTR,list,24,Trường Sơn,3,1,1,qd104_QTR.pdf
+104,QTR,list,25,Kim Ngân,3,1,1,qd104_QTR.pdf
+104,QTR,list,26,Hướng Lập,3,1,1,qd104_QTR.pdf
+104,QTR,list,27,Hướng Phùng,3,1,1,qd104_QTR.pdf
+104,QTR,list,28,Lìa,3,1,1,qd104_QTR.pdf
+104,QTR,list,29,A Dơi,3,1,1,qd104_QTR.pdf
+104,QTR,list,30,Lao Bảo,3,0,1,qd104_QTR.pdf
+104,QTR,list,31,Khe Sanh,3,1,1,qd104_QTR.pdf
+104,QTR,list,32,Tân Lập,3,1,1,qd104_QTR.pdf
+104,QTR,list,33,La Lay,3,1,1,qd104_QTR.pdf
+104,QTR,list,34,Tà Rụt,3,1,1,qd104_QTR.pdf
+104,QTR,list,35,Đakrông,3,1,1,qd104_QTR.pdf
+104,QTR,list,36,Ba Lòng,3,1,1,qd104_QTR.pdf
+104,QTR,list,37,Hướng Hiệp,3,1,1,qd104_QTR.pdf
+104,QTR,list,38,Cồn Tiên,3,1,0,qd104_QTR.pdf
+104,QTR,list,39,Bến Quan,3,1,1,qd104_QTR.pdf
+104,TNI,list,1,Tân Đông,2,1,0,qd104_TNI.pdf
+255,KHO,amend,1,Xã Đông Khánh Sơn,3,1,1,qd255_KHO.pdf
+255,NAN,list,1,Xã Tân Kỳ,1,0,1,qd255_NAN.pdf
+255,NAN,list,2,Xã Nghĩa Đàn,1,1,1,qd255_NAN.pdf
+255,NAN,list,3,Phường Thái Hòa,1,0,1,qd255_NAN.pdf
+255,NAN,list,4,Xã Anh Sơn,2,0,1,qd255_NAN.pdf
+255,NAN,list,5,Xã Yên Xuân,2,0,1,qd255_NAN.pdf
+255,NAN,list,6,Xã Nhân Hòa,2,0,1,qd255_NAN.pdf
+255,NAN,list,7,Xã Vĩnh Tường,2,0,1,qd255_NAN.pdf
+255,NAN,list,8,Xã Hạnh Lâm,2,0,1,qd255_NAN.pdf
+255,NAN,list,9,Xã Hoa Quân,2,0,1,qd255_NAN.pdf
+255,NAN,list,10,Xã Xuân Lâm,2,0,1,qd255_NAN.pdf
+255,NAN,list,11,Xã Bích Hào,2,0,1,qd255_NAN.pdf
+255,NAN,list,12,Xã Tam Đồng,2,0,1,qd255_NAN.pdf
+255,NAN,list,13,Xã Kim Bảng,2,0,1,qd255_NAN.pdf
+255,NAN,list,14,Xã Cát Ngạn,2,0,1,qd255_NAN.pdf
+255,NAN,list,15,Xã Tân An,2,1,1,qd255_NAN.pdf
+255,NAN,list,16,Xã Tân Phú,2,1,1,qd255_NAN.pdf
+255,NAN,list,17,Xã Nghĩa Đồng,2,0,1,qd255_NAN.pdf
+255,NAN,list,18,Xã Nghĩa Lâm,2,1,1,qd255_NAN.pdf
+255,NAN,list,19,Xã Nghĩa Mai,2,1,1,qd255_NAN.pdf
+255,NAN,list,20,Xã Nghĩa Hưng,2,1,1,qd255_NAN.pdf
+255,NAN,list,21,Xã Nghĩa Khánh,2,1,1,qd255_NAN.pdf
+255,NAN,list,22,Xã Nghĩa Lộc,2,1,1,qd255_NAN.pdf
+255,NAN,list,23,Phường Tây Hiếu,2,1,1,qd255_NAN.pdf
+255,NAN,list,24,Xã Đông Hiếu,2,0,1,qd255_NAN.pdf
+255,NAN,list,25,Xã Quỳnh Tam,2,0,1,qd255_NAN.pdf
+255,NAN,list,26,Xã Quang Đồng,2,0,1,qd255_NAN.pdf
+255,NAN,list,27,Xã Bạch Ngọc,2,0,1,qd255_NAN.pdf
+255,NAN,list,28,Xã Vân Du,2,0,1,qd255_NAN.pdf
+255,NAN,list,29,Xã Mường Xén,3,1,1,qd255_NAN.pdf
+255,NAN,list,30,Xã Hữu Kiệm,3,1,1,qd255_NAN.pdf
+255,NAN,list,31,Xã Nậm Cắn,3,1,1,qd255_NAN.pdf
+255,NAN,list,32,Xã Chiêu Lưu,3,1,1,qd255_NAN.pdf
+255,NAN,list,33,Xã Na Loi,3,1,1,qd255_NAN.pdf
+255,NAN,list,34,Xã Mường Típ,3,1,1,qd255_NAN.pdf
+255,NAN,list,35,Xã Na Ngoi,3,1,1,qd255_NAN.pdf
+255,NAN,list,36,Xã Mỹ Lý,3,1,1,qd255_NAN.pdf
+255,NAN,list,37,Xã Bắc Lý,3,1,1,qd255_NAN.pdf
+255,NAN,list,38,Xã Keng Đu,3,1,1,qd255_NAN.pdf
+255,NAN,list,39,Xã Huồi Tụ,3,1,1,qd255_NAN.pdf
+255,NAN,list,40,Xã Mường Lống,3,1,1,qd255_NAN.pdf
+255,NAN,list,41,Xã Tương Dương,3,1,1,qd255_NAN.pdf
+255,NAN,list,42,Xã Tam Quang,3,1,1,qd255_NAN.pdf
+255,NAN,list,43,Xã Tam Thái,3,1,1,qd255_NAN.pdf
+255,NAN,list,44,Xã Lượng Minh,3,1,1,qd255_NAN.pdf
+255,NAN,list,45,Xã Yên Hòa,3,1,1,qd255_NAN.pdf
+255,NAN,list,46,Xã Nga My,3,1,1,qd255_NAN.pdf
+255,NAN,list,47,Xã Hữu Khuông,3,1,1,qd255_NAN.pdf
+255,NAN,list,48,Xã Nhôn Mai,3,1,1,qd255_NAN.pdf
+255,NAN,list,49,Xã Con Cuông,3,1,1,qd255_NAN.pdf
+255,NAN,list,50,Xã Môn Sơn,3,1,1,qd255_NAN.pdf
+255,NAN,list,51,Xã Châu Khê,3,1,1,qd255_NAN.pdf
+255,NAN,list,52,Xã Cam Phục,3,1,1,qd255_NAN.pdf
+255,NAN,list,53,Xã Mậu Thạch,3,1,1,qd255_NAN.pdf
+255,NAN,list,54,Xã Bình Chuẩn,3,1,1,qd255_NAN.pdf
+255,NAN,list,55,Xã Anh Sơn Đông,3,0,1,qd255_NAN.pdf
+255,NAN,list,56,Xã Thành Bình Thọ,3,1,1,qd255_NAN.pdf
+255,NAN,list,57,Xã Sơn Lâm,3,1,1,qd255_NAN.pdf
+255,NAN,list,58,Xã Tiên Đồng,3,1,1,qd255_NAN.pdf
+255,NAN,list,59,Xã Giai Xuân,3,1,1,qd255_NAN.pdf
+255,NAN,list,60,Xã Nghĩa Hành,3,0,1,qd255_NAN.pdf
+255,NAN,list,61,Xã Quế Phong,3,1,1,qd255_NAN.pdf
+255,NAN,list,62,Xã Thông Thụ,3,1,1,qd255_NAN.pdf
+255,NAN,list,63,Xã Tiền Phong,3,1,1,qd255_NAN.pdf
+255,NAN,list,64,Xã Mường Quàng,3,1,1,qd255_NAN.pdf
+255,NAN,list,65,Xã Tri Lễ,3,1,1,qd255_NAN.pdf
+255,NAN,list,66,Xã Quỳ Châu,3,1,1,qd255_NAN.pdf
+255,NAN,list,67,Xã Châu Tiến,3,1,1,qd255_NAN.pdf
+255,NAN,list,68,Xã Hùng Chân,3,1,1,qd255_NAN.pdf
+255,NAN,list,69,Xã Châu Bình,3,1,1,qd255_NAN.pdf
+255,NAN,list,70,Xã Qùy Hợp,3,1,1,qd255_NAN.pdf
+255,NAN,list,71,Xã Minh Hợp,3,1,1,qd255_NAN.pdf
+255,NAN,list,72,Xã Châu Lộc,3,1,1,qd255_NAN.pdf
+255,NAN,list,73,Xã Mường Ham,3,1,1,qd255_NAN.pdf
+255,NAN,list,74,Xã Tam Hợp,3,1,1,qd255_NAN.pdf
+255,NAN,list,75,Xã Mường Chọng,3,1,1,qd255_NAN.pdf
+255,NAN,list,76,Xã Châu Hồng,3,1,1,qd255_NAN.pdf
+255,NAN,list,77,Xã Nghĩa Thọ,3,1,1,qd255_NAN.pdf
+255,NAN,list,78,Xã Quỳnh Thắng,3,1,1,qd255_NAN.pdf
+255,NAN,list,79,Xã Yên Na,3,1,1,qd255_NAN.pdf
+255,TNI,amend,1,Tân Đông,2,1,0,qd255_TNI.pdf
+60,AGI,list,1,Phường Rạch Giá,1,1,0,qd60_AGI.pdf
+60,AGI,list,2,Phường Vĩnh Thông,1,1,0,qd60_AGI.pdf
+60,AGI,list,3,Phường Hà Tiên,1,1,0,qd60_AGI.pdf
+60,AGI,list,4,Xã Kiên Lương,1,1,0,qd60_AGI.pdf
+60,AGI,list,5,Xã Giang Thành,1,1,0,qd60_AGI.pdf
+60,AGI,list,6,Xã Hòn Đất,1,1,0,qd60_AGI.pdf
+60,AGI,list,7,Xã Châu Thành,1,1,0,qd60_AGI.pdf
+60,AGI,list,8,Xã Thạnh Lộc,1,1,0,qd60_AGI.pdf
+60,AGI,list,9,Xã Giồng Riềng,1,1,0,qd60_AGI.pdf
+60,AGI,list,10,Xã Ngọc Chúc,1,1,0,qd60_AGI.pdf
+60,AGI,list,11,Xã Hòa Thuận,1,1,0,qd60_AGI.pdf
+60,AGI,list,12,Xã Gò Quao,1,1,0,qd60_AGI.pdf
+60,AGI,list,13,Xã Đông Thái,1,1,0,qd60_AGI.pdf
+60,AGI,list,14,Xã Vĩnh Phong,1,1,0,qd60_AGI.pdf
+60,AGI,list,15,Đặc khu Phú Quốc,1,1,0,qd60_AGI.pdf
+60,AGI,list,16,Xã Vĩnh Hậu,2,1,0,qd60_AGI.pdf
+60,AGI,list,17,Xã Châu Phong,2,1,0,qd60_AGI.pdf
+60,AGI,list,18,Xã Mỹ Thuận,2,1,0,qd60_AGI.pdf
+60,AGI,list,19,Xã Bình An,2,1,0,qd60_AGI.pdf
+60,AGI,list,20,Xã Định Hòa,2,1,0,qd60_AGI.pdf
+60,AGI,list,21,Xã Vĩnh Hòa Hưng,2,1,0,qd60_AGI.pdf
+60,AGI,list,22,Xã An Biên,2,1,0,qd60_AGI.pdf
+60,AGI,list,23,Xã Nhơn Hội,3,1,0,qd60_AGI.pdf
+60,AGI,list,24,Phường Chi Lăng,3,1,0,qd60_AGI.pdf
+60,AGI,list,25,Xã An Cư,3,1,0,qd60_AGI.pdf
+60,AGI,list,26,Xã Núi Cấm,3,1,1,qd60_AGI.pdf
+60,AGI,list,27,Xã Tri Tôn,3,1,1,qd60_AGI.pdf
+60,AGI,list,28,Xã Ba Chúc,3,1,1,qd60_AGI.pdf
+60,AGI,list,29,Xã Ô Lâm,3,1,1,qd60_AGI.pdf
+60,AGI,list,30,Xã Cô Tô,3,1,0,qd60_AGI.pdf
+60,AGI,list,31,Xã Óc Eo,3,1,1,qd60_AGI.pdf
+60,AGI,list,32,Xã Bình Giang,3,1,0,qd60_AGI.pdf
+60,AGI,list,33,Xã Sơn Kiên,3,1,0,qd60_AGI.pdf
+60,AGI,list,34,Xã Long Thạnh,3,1,0,qd60_AGI.pdf
+60,AGI,list,35,Xã U Minh Thượng,3,1,0,qd60_AGI.pdf
+60,BNI,list,1,Xã Lục Ngạn,1,1,1,qd60_BNI.pdf
+60,BNI,list,2,Xã Kiên Lao,1,1,1,qd60_BNI.pdf
+60,BNI,list,3,Xã Yên Thế,1,1,0,qd60_BNI.pdf
+60,BNI,list,4,Xã Đông Phú,1,1,1,qd60_BNI.pdf
+60,BNI,list,5,Xã Kép,1,1,0,qd60_BNI.pdf
+60,BNI,list,6,Xã Bảo Đài,1,1,0,qd60_BNI.pdf
+60,BNI,list,7,Phường Phượng Sơn,1,1,0,qd60_BNI.pdf
+60,BNI,list,8,Phường Chũ,1,1,0,qd60_BNI.pdf
+60,BNI,list,9,Xã Bố Hạ,1,0,1,qd60_BNI.pdf
+60,BNI,list,10,Xã Nam Dương,2,1,1,qd60_BNI.pdf
+60,BNI,list,11,Xã Nghĩa Phương,2,1,1,qd60_BNI.pdf
+60,BNI,list,12,Xã Trường Sơn,3,1,1,qd60_BNI.pdf
+60,BNI,list,13,Xã Xuân Lương,3,1,1,qd60_BNI.pdf
+60,BNI,list,14,Xã Biên Sơn,3,1,1,qd60_BNI.pdf
+60,BNI,list,15,Xã Tây Yên Tử,3,1,1,qd60_BNI.pdf
+60,BNI,list,16,Xã Sơn Hải,3,1,1,qd60_BNI.pdf
+60,BNI,list,17,Xã Lục Sơn,3,1,1,qd60_BNI.pdf
+60,BNI,list,18,Xã Tuấn Đạo,3,1,1,qd60_BNI.pdf
+60,BNI,list,19,Xã Sa Lý,3,1,1,qd60_BNI.pdf
+60,BNI,list,20,Xã Tam Tiến,3,1,1,qd60_BNI.pdf
+60,BNI,list,21,Xã Đèo Gia,3,1,1,qd60_BNI.pdf
+60,BNI,list,22,Xã Tân Sơn,3,1,1,qd60_BNI.pdf
+60,BNI,list,23,Xã Đồng Kỳ,3,1,1,qd60_BNI.pdf
+60,BNI,list,24,Xã Dương Hưu,3,1,1,qd60_BNI.pdf
+60,BNI,list,25,Xã Biển Động,3,1,1,qd60_BNI.pdf
+60,BNI,list,26,Xã Đại Sơn,3,1,1,qd60_BNI.pdf
+60,BNI,list,27,Xã An Lạc,3,1,1,qd60_BNI.pdf
+60,BNI,list,28,Xã Sơn Động,3,1,1,qd60_BNI.pdf
+60,BNI,list,29,Xã Yên Định,3,1,1,qd60_BNI.pdf
+60,BNI,list,30,Xã Vân Sơn,3,1,1,qd60_BNI.pdf
+60,CBA,list,1,Phường Thục Phán,1,1,1,qd60_CBA.pdf
+60,CBA,list,2,Phường Nùng Trí Cao,2,1,1,qd60_CBA.pdf
+60,CBA,list,3,Phường Tân Giang,2,1,1,qd60_CBA.pdf
+60,CBA,list,4,Xã Nguyễn Huệ,3,1,1,qd60_CBA.pdf
+60,CBA,list,5,Xã Trùng Khánh,3,1,1,qd60_CBA.pdf
+60,CBA,list,6,Xã Lũng Nặm,3,1,1,qd60_CBA.pdf
+60,CBA,list,7,Xã Trà Lĩnh,3,1,1,qd60_CBA.pdf
+60,CBA,list,8,Xã Bảo Lâm,3,1,1,qd60_CBA.pdf
+60,CBA,list,9,Xã Quảng Lâm,3,1,1,qd60_CBA.pdf
+60,CBA,list,10,Xã Minh Khai,3,1,1,qd60_CBA.pdf
+60,CBA,list,11,Xã Thanh Long,3,1,1,qd60_CBA.pdf
+60,CBA,list,12,Xã Đàm Thuỷ,3,1,1,qd60_CBA.pdf
+60,CBA,list,13,Xã Thành Công,3,1,1,qd60_CBA.pdf
+60,CBA,list,14,Xã Hạ Lang,3,1,1,qd60_CBA.pdf
+60,CBA,list,15,Xã Kim Đồng,3,1,1,qd60_CBA.pdf
+60,CBA,list,16,Xã Độc Lập,3,1,1,qd60_CBA.pdf
+60,CBA,list,17,Xã Phan Thanh,3,1,1,qd60_CBA.pdf
+60,CBA,list,18,Xã Phục Hòa,3,1,1,qd60_CBA.pdf
+60,CBA,list,19,Xã Quang Long,3,1,1,qd60_CBA.pdf
+60,CBA,list,20,Xã Hà Quảng,3,1,1,qd60_CBA.pdf
+60,CBA,list,21,Xã Tổng Cọt,3,1,1,qd60_CBA.pdf
+60,CBA,list,22,Xã Cô Ba,3,1,1,qd60_CBA.pdf
+60,CBA,list,23,Xã Nam Quang,3,1,1,qd60_CBA.pdf
+60,CBA,list,24,Xã Hạnh Phúc,3,1,1,qd60_CBA.pdf
+60,CBA,list,25,Xã Vinh Quý,3,1,1,qd60_CBA.pdf
+60,CBA,list,26,Xã Nguyên Bình,3,1,1,qd60_CBA.pdf
+60,CBA,list,27,Xã Tĩnh Túc,3,1,1,qd60_CBA.pdf
+60,CBA,list,28,Xã Khánh Xuân,3,1,1,qd60_CBA.pdf
+60,CBA,list,29,Xã Cốc Pàng,3,1,1,qd60_CBA.pdf
+60,CBA,list,30,Xã Xuân Trường,3,1,1,qd60_CBA.pdf
+60,CBA,list,31,Xã Thông Nông,3,1,1,qd60_CBA.pdf
+60,CBA,list,32,Xã Bế Văn Đàn,3,1,1,qd60_CBA.pdf
+60,CBA,list,33,Xã Đình Phong,3,1,1,qd60_CBA.pdf
+60,CBA,list,34,Xã Đoài Dương,3,1,1,qd60_CBA.pdf
+60,CBA,list,35,Xã Bạch Đằng,3,1,1,qd60_CBA.pdf
+60,CBA,list,36,Xã Lý Quốc,3,1,1,qd60_CBA.pdf
+60,CBA,list,37,Xã Ca Thành,3,1,1,qd60_CBA.pdf
+60,CBA,list,38,Xã Quang Hán,3,1,1,qd60_CBA.pdf
+60,CBA,list,39,Xã Huy Giáp,3,1,1,qd60_CBA.pdf
+60,CBA,list,40,Xã Đông Khê,3,1,1,qd60_CBA.pdf
+60,CBA,list,41,Xã Tam Kim,3,1,1,qd60_CBA.pdf
+60,CBA,list,42,Xã Lý Bôn,3,1,1,qd60_CBA.pdf
+60,CBA,list,43,Xã Yên Thổ,3,1,1,qd60_CBA.pdf
+60,CBA,list,44,Xã Quang Trung,3,1,1,qd60_CBA.pdf
+60,CBA,list,45,Xã Sơn Lộ,3,1,1,qd60_CBA.pdf
+60,CBA,list,46,Xã Quảng Uyên,3,1,1,qd60_CBA.pdf
+60,CBA,list,47,Xã Cần Yên,3,1,1,qd60_CBA.pdf
+60,CBA,list,48,Xã Bảo Lạc,3,1,1,qd60_CBA.pdf
+60,CBA,list,49,Xã Minh Tâm,3,1,1,qd60_CBA.pdf
+60,CBA,list,50,Xã Hưng Đạo,3,1,1,qd60_CBA.pdf
+60,CBA,list,51,Xã Canh Tân,3,1,1,qd60_CBA.pdf
+60,CBA,list,52,Xã Đức Long,3,1,1,qd60_CBA.pdf
+60,CBA,list,53,Xã Nam Tuấn,3,1,1,qd60_CBA.pdf
+60,CBA,list,54,Xã Thạch An,3,1,1,qd60_CBA.pdf
+60,CBA,list,55,Xã Trường Hà,3,1,1,qd60_CBA.pdf
+60,CBA,list,56,Xã Hoà An,3,1,1,qd60_CBA.pdf
+60,CMA,list,1,Phường An Xuyên,1,1,0,qd60_CMA.pdf
+60,CMA,list,2,Phường Bạc Liêu,1,1,0,qd60_CMA.pdf
+60,CMA,list,3,Phường Giá Rai,2,1,0,qd60_CMA.pdf
+60,CMA,list,4,Xã Hòa Bình,2,1,0,qd60_CMA.pdf
+60,CMA,list,5,Xã Hồng Dân,2,1,0,qd60_CMA.pdf
+60,CMA,list,6,Phường Hiệp Thành,3,1,0,qd60_CMA.pdf
+60,CMA,list,7,Phường Vĩnh Trạch,3,1,0,qd60_CMA.pdf
+60,CMA,list,8,Xã Hưng Hội,3,1,0,qd60_CMA.pdf
+60,CMA,list,9,Xã Khánh Lâm,3,1,0,qd60_CMA.pdf
+60,CMA,list,10,Xã Ninh Thạnh Lợi,3,1,0,qd60_CMA.pdf
+60,CMA,list,11,Xã Thanh Tùng,3,1,0,qd60_CMA.pdf
+60,CMA,list,12,Xã Vĩnh Hậu,3,1,0,qd60_CMA.pdf
+60,CTH,list,1,Phường Mỹ Xuyên,1,1,0,qd60_CTH.pdf
+60,CTH,list,2,Phường Ninh Kiều,1,1,0,qd60_CTH.pdf
+60,CTH,list,3,Phường Ô Môn,1,1,0,qd60_CTH.pdf
+60,CTH,list,4,Phường Phú Lợi,1,1,0,qd60_CTH.pdf
+60,CTH,list,5,Phường Sóc Trăng,1,1,0,qd60_CTH.pdf
+60,CTH,list,6,Xã Cờ Đỏ,1,1,0,qd60_CTH.pdf
+60,CTH,list,7,Xã Gia Hòa,1,1,0,qd60_CTH.pdf
+60,CTH,list,8,Xã Ngọc Tố,1,1,0,qd60_CTH.pdf
+60,CTH,list,9,Phường Ngã Năm,2,1,0,qd60_CTH.pdf
+60,CTH,list,10,Xã Cù Lao Dung,2,1,0,qd60_CTH.pdf
+60,CTH,list,11,Xã Hỏa Lựu,2,1,0,qd60_CTH.pdf
+60,CTH,list,12,Xã Mỹ Tú,2,1,0,qd60_CTH.pdf
+60,CTH,list,13,Xã Nhu Gia,2,1,0,qd60_CTH.pdf
+60,CTH,list,14,Xã Phú Tâm,2,1,0,qd60_CTH.pdf
+60,CTH,list,15,Xã Tân Long,2,1,0,qd60_CTH.pdf
+60,CTH,list,16,Xã Tân Thạnh,2,1,0,qd60_CTH.pdf
+60,CTH,list,17,Xã Thạnh Thới An,2,1,0,qd60_CTH.pdf
+60,CTH,list,18,Xã Trần Đề,2,1,0,qd60_CTH.pdf
+60,CTH,list,19,Xã Trường Khánh,2,1,0,qd60_CTH.pdf
+60,CTH,list,20,Xã Kế Sách,3,1,0,qd60_CTH.pdf
+60,CTH,list,21,Phường Khánh Hòa,3,1,0,qd60_CTH.pdf
+60,CTH,list,22,Phường Vĩnh Châu,3,1,0,qd60_CTH.pdf
+60,CTH,list,23,Phường Vĩnh Phước,3,1,0,qd60_CTH.pdf
+60,CTH,list,24,Xã An Ninh,3,1,0,qd60_CTH.pdf
+60,CTH,list,25,Xã Lai Hòa,3,1,0,qd60_CTH.pdf
+60,CTH,list,26,Xã Lâm Tân,3,1,0,qd60_CTH.pdf
+60,CTH,list,27,Xã Lịch Hội Thượng,3,1,0,qd60_CTH.pdf
+60,CTH,list,28,Xã Liêu Tú,3,1,0,qd60_CTH.pdf
+60,CTH,list,29,Xã Long Phú,3,1,0,qd60_CTH.pdf
+60,CTH,list,30,Xã Mỹ Hương,3,1,0,qd60_CTH.pdf
+60,CTH,list,31,Xã Tài Văn,3,1,0,qd60_CTH.pdf
+60,CTH,list,32,Xã Thới An Hội,3,1,0,qd60_CTH.pdf
+60,CTH,list,33,Xã Thuận Hòa,3,1,0,qd60_CTH.pdf
+60,CTH,list,34,Xã Vĩnh Hải,3,1,0,qd60_CTH.pdf
+60,CTH,list,35,Xã Vĩnh Lợi,3,1,0,qd60_CTH.pdf
+60,CTH,list,36,Xã Lương Tâm,3,1,0,qd60_CTH.pdf
+60,CTH,list,37,Xã Xà Phiên,3,1,0,qd60_CTH.pdf
+60,CTH,list,38,Xã Phú Lộc,3,1,0,qd60_CTH.pdf
+60,DBI,list,1,Phường Điện Biên Phủ,1,1,1,qd60_DBI.pdf
+60,DBI,list,2,Phường Mường Thanh,1,1,1,qd60_DBI.pdf
+60,DBI,list,3,Xã Thanh Nưa,2,1,1,qd60_DBI.pdf
+60,DBI,list,4,Xã Thanh An,2,1,1,qd60_DBI.pdf
+60,DBI,list,5,Xã Tuần Giáo,2,1,1,qd60_DBI.pdf
+60,DBI,list,6,Xã Mường Phăng,2,1,1,qd60_DBI.pdf
+60,DBI,list,7,Phường Mường Lay,2,1,1,qd60_DBI.pdf
+60,DBI,list,8,Xã Mường Ảng,3,1,1,qd60_DBI.pdf
+60,DBI,list,9,Xã Búng Lao,3,1,1,qd60_DBI.pdf
+60,DBI,list,10,Xã Chà Tở,3,1,1,qd60_DBI.pdf
+60,DBI,list,11,Xã Chiềng Sinh,3,1,1,qd60_DBI.pdf
+60,DBI,list,12,Xã Mường Chà,3,1,1,qd60_DBI.pdf
+60,DBI,list,13,Xã Mường Lạn,3,1,1,qd60_DBI.pdf
+60,DBI,list,14,Xã Mường Luân,3,1,1,qd60_DBI.pdf
+60,DBI,list,15,Xã Mường Mùn,3,1,1,qd60_DBI.pdf
+60,DBI,list,16,Xã Mường Nhà,3,1,1,qd60_DBI.pdf
+60,DBI,list,17,Xã Mường Nhé,3,1,1,qd60_DBI.pdf
+60,DBI,list,18,Xã Mường Pồn,3,1,1,qd60_DBI.pdf
+60,DBI,list,19,Xã Mường Toong,3,1,1,qd60_DBI.pdf
+60,DBI,list,20,Xã Mường Tùng,3,1,1,qd60_DBI.pdf
+60,DBI,list,21,Xã Nà Bủng,3,1,1,qd60_DBI.pdf
+60,DBI,list,22,Xã Nà Hỳ,3,1,1,qd60_DBI.pdf
+60,DBI,list,23,Xã Na Sang,3,1,1,qd60_DBI.pdf
+60,DBI,list,24,Xã Na Son,3,1,1,qd60_DBI.pdf
+60,DBI,list,25,Xã Nà Tấu,3,1,1,qd60_DBI.pdf
+60,DBI,list,26,Xã Nậm Kè,3,1,1,qd60_DBI.pdf
+60,DBI,list,27,Xã Nậm Nèn,3,1,1,qd60_DBI.pdf
+60,DBI,list,28,Xã Núa Ngam,3,1,1,qd60_DBI.pdf
+60,DBI,list,29,Xã Pa Ham,3,1,1,qd60_DBI.pdf
+60,DBI,list,30,Xã Phình Giàng,3,1,1,qd60_DBI.pdf
+60,DBI,list,31,Xã Pu Nhi,3,1,1,qd60_DBI.pdf
+60,DBI,list,32,Xã Pú Nhung,3,1,1,qd60_DBI.pdf
+60,DBI,list,33,Xã Quài Tở,3,1,1,qd60_DBI.pdf
+60,DBI,list,34,Xã Quảng Lâm,3,1,1,qd60_DBI.pdf
+60,DBI,list,35,Xã Sam Mứn,3,1,1,qd60_DBI.pdf
+60,DBI,list,36,Xã Sáng Nhè,3,1,1,qd60_DBI.pdf
+60,DBI,list,37,Xã Si Pa Phìn,3,1,1,qd60_DBI.pdf
+60,DBI,list,38,Xã Sín Chải,3,1,1,qd60_DBI.pdf
+60,DBI,list,39,Xã Sín Thầu,3,1,1,qd60_DBI.pdf
+60,DBI,list,40,Xã Sính Phình,3,1,1,qd60_DBI.pdf
+60,DBI,list,41,Xã Thanh Yên,3,1,1,qd60_DBI.pdf
+60,DBI,list,42,Xã Tìa Dình,3,1,1,qd60_DBI.pdf
+60,DBI,list,43,Xã Tủa Chùa,3,1,1,qd60_DBI.pdf
+60,DBI,list,44,Xã Tủa Thàng,3,1,1,qd60_DBI.pdf
+60,DBI,list,45,Xã Xa Dung,3,1,1,qd60_DBI.pdf
+60,DLA,list,1,Xã Ea H'leo,1,1,1,qd60_DLA.pdf
+60,DLA,list,2,Phường Tân Lập,1,1,1,qd60_DLA.pdf
+60,DLA,list,3,Xã Dray Bhăng,1,1,1,qd60_DLA.pdf
+60,DLA,list,4,Phường Thành Nhất,1,0,1,qd60_DLA.pdf
+60,DLA,list,5,Phường Buôn Hồ,1,1,1,qd60_DLA.pdf
+60,DLA,list,6,Xã Ea Knuếc,1,1,1,qd60_DLA.pdf
+60,DLA,list,7,Xã Ea Kly,1,1,1,qd60_DLA.pdf
+60,DLA,list,8,Xã Ea Ktur,1,1,1,qd60_DLA.pdf
+60,DLA,list,9,Xã Ea Drăng,1,1,1,qd60_DLA.pdf
+60,DLA,list,10,Xã Ea Na,1,1,1,qd60_DLA.pdf
+60,DLA,list,11,Xã Ea Kar,1,1,1,qd60_DLA.pdf
+60,DLA,list,12,Phường Ea Kao,1,1,1,qd60_DLA.pdf
+60,DLA,list,13,Phường Buôn Ma Thuột,1,1,1,qd60_DLA.pdf
+60,DLA,list,14,Phường Tân An,1,1,1,qd60_DLA.pdf
+60,DLA,list,15,Xã Krông Pắc,1,1,1,qd60_DLA.pdf
+60,DLA,list,16,Xã Quảng Phú,1,1,1,qd60_DLA.pdf
+60,DLA,list,17,Xã Krông Bông,2,0,1,qd60_DLA.pdf
+60,DLA,list,18,Xã Ea Ning,2,1,1,qd60_DLA.pdf
+60,DLA,list,19,Xã Ea Khăl,2,1,1,qd60_DLA.pdf
+60,DLA,list,20,Phường Cư Bao,2,1,1,qd60_DLA.pdf
+60,DLA,list,21,Xã Krông Năng,2,1,1,qd60_DLA.pdf
+60,DLA,list,22,Xã Ea Tul,2,1,1,qd60_DLA.pdf
+60,DLA,list,23,Xã Ea Phê,2,1,1,qd60_DLA.pdf
+60,DLA,list,24,Xã Krông Búk,2,1,1,qd60_DLA.pdf
+60,DLA,list,25,Xã Cuôr Đăng,2,1,1,qd60_DLA.pdf
+60,DLA,list,26,Xã Pơng Drang,2,0,1,qd60_DLA.pdf
+60,DLA,list,27,Xã Dur Kmăl,2,1,1,qd60_DLA.pdf
+60,DLA,list,28,Xã Hòa Phú,2,1,1,qd60_DLA.pdf
+60,DLA,list,29,Xã Krông Ana,2,1,1,qd60_DLA.pdf
+60,DLA,list,30,Xã Cư M'gar,2,1,1,qd60_DLA.pdf
+60,DLA,list,31,Xã Cư Prao,3,1,1,qd60_DLA.pdf
+60,DLA,list,32,Xã Ia Rvê,3,1,0,qd60_DLA.pdf
+60,DLA,list,33,Xã Dliê Ya,3,1,1,qd60_DLA.pdf
+60,DLA,list,34,Xã Cư Pui,3,1,1,qd60_DLA.pdf
+60,DLA,list,35,Xã Ea Bung,3,1,0,qd60_DLA.pdf
+60,DLA,list,36,Xã Vân Hòa,3,0,1,qd60_DLA.pdf
+60,DLA,list,37,Xã Krông Á,3,1,1,qd60_DLA.pdf
+60,DLA,list,38,Xã Ia Lốp,3,1,0,qd60_DLA.pdf
+60,DLA,list,39,Xã Cư M'ta,3,1,1,qd60_DLA.pdf
+60,DLA,list,40,Xã Hòa Sơn,3,1,1,qd60_DLA.pdf
+60,DLA,list,41,Xã Ea Drông,3,1,1,qd60_DLA.pdf
+60,DLA,list,42,Xã Ea Rốk,3,1,1,qd60_DLA.pdf
+60,DLA,list,43,Xã Tam Giang,3,1,1,qd60_DLA.pdf
+60,DLA,list,44,Xã Yang Mao,3,1,1,qd60_DLA.pdf
+60,DLA,list,45,Xã Tây Sơn,3,1,1,qd60_DLA.pdf
+60,DLA,list,46,Xã Liên Sơn Lắk,3,1,1,qd60_DLA.pdf
+60,DLA,list,47,Xã Vụ Bổn,3,1,1,qd60_DLA.pdf
+60,DLA,list,48,Xã Ea Knốp,3,1,1,qd60_DLA.pdf
+60,DLA,list,49,Xã Cư Yang,3,1,1,qd60_DLA.pdf
+60,DLA,list,50,Xã Ea Păl,3,1,1,qd60_DLA.pdf
+60,DLA,list,51,Xã Buôn Đôn,3,1,1,qd60_DLA.pdf
+60,DLA,list,52,Xã Ea Ô,3,1,1,qd60_DLA.pdf
+60,DLA,list,53,Xã Đồng Xuân,3,0,1,qd60_DLA.pdf
+60,DLA,list,54,Xã Ea M'Droh,3,1,1,qd60_DLA.pdf
+60,DLA,list,55,Xã Sông Hinh,3,1,1,qd60_DLA.pdf
+60,DLA,list,56,Xã Xuân Lãnh,3,1,1,qd60_DLA.pdf
+60,DLA,list,57,Xã Krông Nô,3,1,1,qd60_DLA.pdf
+60,DLA,list,58,Xã Tuy An Tây,3,0,1,qd60_DLA.pdf
+60,DLA,list,59,Xã Ea Nuôl,3,1,1,qd60_DLA.pdf
+60,DLA,list,60,Xã Ea Súp,3,1,1,qd60_DLA.pdf
+60,DLA,list,61,Xã Suối Trai,3,1,1,qd60_DLA.pdf
+60,DLA,list,62,Xã Ea Hiao,3,1,1,qd60_DLA.pdf
+60,DLA,list,63,Xã M'Drắk,3,1,1,qd60_DLA.pdf
+60,DLA,list,64,Xã Đức Bình,3,1,1,qd60_DLA.pdf
+60,DLA,list,65,Xã Đắk Phơi,3,1,1,qd60_DLA.pdf
+60,DLA,list,66,Xã Xuân Phước,3,0,1,qd60_DLA.pdf
+60,DLA,list,67,Xã Ea Ly,3,1,1,qd60_DLA.pdf
+60,DLA,list,68,Xã Ea Wer,3,1,1,qd60_DLA.pdf
+60,DLA,list,69,Xã Đắk Liêng,3,1,1,qd60_DLA.pdf
+60,DLA,list,70,Xã Ea Kiết,3,1,1,qd60_DLA.pdf
+60,DLA,list,71,Xã Ea Trang,3,1,1,qd60_DLA.pdf
+60,DLA,list,72,Xã Ea Wy,3,1,1,qd60_DLA.pdf
+60,DLA,list,73,Xã Ea Bá,3,1,1,qd60_DLA.pdf
+60,DLA,list,74,Xã Nam Ka,3,1,1,qd60_DLA.pdf
+60,DLA,list,75,Xã Dang Kang,3,1,1,qd60_DLA.pdf
+60,DLA,list,76,Xã Tân Tiến,3,1,1,qd60_DLA.pdf
+60,DLA,list,77,Xã Ea Riêng,3,0,1,qd60_DLA.pdf
+60,DLA,list,78,Xã Sơn Hòa,3,1,0,qd60_DLA.pdf
+60,DLA,list,79,Xã Cư Pơng,3,1,1,qd60_DLA.pdf
+60,DLA,list,80,Xã Phú Xuân,3,1,1,qd60_DLA.pdf
+60,DLA,list,81,Xã Phú Mỡ,3,1,1,qd60_DLA.pdf
+60,DNA,list,1,Xã Thạnh Bình,1,0,1,qd60_DNA.pdf
+60,DNA,list,2,Xã Trà My,1,1,1,qd60_DNA.pdf
+60,DNA,list,3,Xã Nông Sơn,1,0,1,qd60_DNA.pdf
+60,DNA,list,4,Xã Hiệp Đức,1,0,1,qd60_DNA.pdf
+60,DNA,list,5,Xã Thượng Đức,1,0,1,qd60_DNA.pdf
+60,DNA,list,6,Xã Lãnh Ngọc,2,0,1,qd60_DNA.pdf
+60,DNA,list,7,Xã Tiên Phước,2,0,1,qd60_DNA.pdf
+60,DNA,list,8,Xã Sơn Cẩm Hà,2,0,1,qd60_DNA.pdf
+60,DNA,list,9,Xã Quế Phước,2,0,1,qd60_DNA.pdf
+60,DNA,list,10,Xã Khâm Đức,3,1,1,qd60_DNA.pdf
+60,DNA,list,11,Xã Trà Liên,3,1,1,qd60_DNA.pdf
+60,DNA,list,12,Xã Trà Giáp,3,1,1,qd60_DNA.pdf
+60,DNA,list,13,Xã Trà Tân,3,1,1,qd60_DNA.pdf
+60,DNA,list,14,Xã Trà Đốc,3,1,1,qd60_DNA.pdf
+60,DNA,list,15,Xã Nam Trà My,3,1,1,qd60_DNA.pdf
+60,DNA,list,16,Xã Trà Tập,3,1,1,qd60_DNA.pdf
+60,DNA,list,17,Xã Trà Vân,3,1,1,qd60_DNA.pdf
+60,DNA,list,18,Xã Trà Linh,3,1,1,qd60_DNA.pdf
+60,DNA,list,19,Xã Trà Leng,3,1,1,qd60_DNA.pdf
+60,DNA,list,20,Xã Bến Giằng,3,1,1,qd60_DNA.pdf
+60,DNA,list,21,Xã Đắc Pring,3,1,1,qd60_DNA.pdf
+60,DNA,list,22,Xã La Êê,3,1,1,qd60_DNA.pdf
+60,DNA,list,23,Xã Đông Giang,3,1,1,qd60_DNA.pdf
+60,DNA,list,24,Xã Tây Giang,3,1,1,qd60_DNA.pdf
+60,DNA,list,25,Xã Hùng Sơn,3,1,1,qd60_DNA.pdf
+60,DNA,list,26,Xã Avương,3,1,1,qd60_DNA.pdf
+60,DNA,list,27,Xã Phước Năng,3,1,1,qd60_DNA.pdf
+60,DNA,list,28,Xã Phước Hiệp,3,1,1,qd60_DNA.pdf
+60,DNA,list,29,Xã Thạnh Mỹ,3,1,1,qd60_DNA.pdf
+60,DNA,list,30,Xã La Dêê,3,1,1,qd60_DNA.pdf
+60,DNA,list,31,Xã Bến Hiên,3,1,1,qd60_DNA.pdf
+60,DNA,list,32,Xã Phước Thành,3,1,1,qd60_DNA.pdf
+60,DNA,list,33,Xã Phước Trà,3,1,1,qd60_DNA.pdf
+60,DNA,list,34,Xã Phước Chánh,3,1,1,qd60_DNA.pdf
+60,DNA,list,35,Xã Sông Vàng,3,1,1,qd60_DNA.pdf
+60,DNA,list,36,Xã Nam Giang,3,1,1,qd60_DNA.pdf
+60,DNA,list,37,Xã Sông Kôn,3,1,1,qd60_DNA.pdf
+60,GLA,list,1,Xã Vĩnh Thạnh,1,0,1,qd60_GLA.pdf
+60,GLA,list,2,Phường Diên Hồng,1,0,1,qd60_GLA.pdf
+60,GLA,list,3,Phường Pleiku,1,0,1,qd60_GLA.pdf
+60,GLA,list,4,Phường An Phú,1,1,1,qd60_GLA.pdf
+60,GLA,list,5,Phường An Khê,1,0,1,qd60_GLA.pdf
+60,GLA,list,6,Xã Chư Sê,1,1,1,qd60_GLA.pdf
+60,GLA,list,7,Phường Ayun Pa,1,1,0,qd60_GLA.pdf
+60,GLA,list,8,Xã An Hòa,2,0,1,qd60_GLA.pdf
+60,GLA,list,9,Xã Vạn Đức,2,0,1,qd60_GLA.pdf
+60,GLA,list,10,Phường Thống Nhất,2,0,1,qd60_GLA.pdf
+60,GLA,list,11,Phường Hội Phú,2,1,1,qd60_GLA.pdf
+60,GLA,list,12,Phường An Bình,2,0,1,qd60_GLA.pdf
+60,GLA,list,13,Xã Cửu An,2,0,1,qd60_GLA.pdf
+60,GLA,list,14,Xã Kbang,2,1,1,qd60_GLA.pdf
+60,GLA,list,15,Xã Đak Đoa,2,1,1,qd60_GLA.pdf
+60,GLA,list,16,Xã Chư Păh,2,1,1,qd60_GLA.pdf
+60,GLA,list,17,Xã Ia Grai,2,1,1,qd60_GLA.pdf
+60,GLA,list,18,Xã Ia Hrung,2,1,1,qd60_GLA.pdf
+60,GLA,list,19,Xã Đức Cơ,2,1,1,qd60_GLA.pdf
+60,GLA,list,20,Xã Chư Prông,2,1,1,qd60_GLA.pdf
+60,GLA,list,21,Xã An Lão,3,1,1,qd60_GLA.pdf
+60,GLA,list,22,Xã An Vinh,3,1,1,qd60_GLA.pdf
+60,GLA,list,23,Xã An Toàn,3,1,1,qd60_GLA.pdf
+60,GLA,list,24,Xã Ân Tường,3,0,1,qd60_GLA.pdf
+60,GLA,list,25,Xã Kim Sơn,3,0,1,qd60_GLA.pdf
+60,GLA,list,26,Xã Vĩnh Sơn,3,1,1,qd60_GLA.pdf
+60,GLA,list,27,Xã Vĩnh Thịnh,3,1,1,qd60_GLA.pdf
+60,GLA,list,28,Xã Vĩnh Quang,3,1,1,qd60_GLA.pdf
+60,GLA,list,29,Xã Bình Phú,3,0,1,qd60_GLA.pdf
+60,GLA,list,30,Xã Hội Sơn,3,0,1,qd60_GLA.pdf
+60,GLA,list,31,Xã Vân Canh,3,1,1,qd60_GLA.pdf
+60,GLA,list,32,Xã Canh Liên,3,1,1,qd60_GLA.pdf
+60,GLA,list,33,Xã Canh Vinh,3,1,1,qd60_GLA.pdf
+60,GLA,list,34,Xã Biển Hồ,3,1,1,qd60_GLA.pdf
+60,GLA,list,35,Xã Gào,3,1,1,qd60_GLA.pdf
+60,GLA,list,36,Xã Đak Rong,3,1,1,qd60_GLA.pdf
+60,GLA,list,37,Xã Sơn Lang,3,1,1,qd60_GLA.pdf
+60,GLA,list,38,Xã Krong,3,1,1,qd60_GLA.pdf
+60,GLA,list,39,Xã Tơ Tung,3,1,1,qd60_GLA.pdf
+60,GLA,list,40,Xã Kông Bơ La,3,1,1,qd60_GLA.pdf
+60,GLA,list,41,Xã Đak Sơmei,3,1,1,qd60_GLA.pdf
+60,GLA,list,42,Xã Kon Gang,3,1,1,qd60_GLA.pdf
+60,GLA,list,43,Xã Ia Băng,3,1,1,qd60_GLA.pdf
+60,GLA,list,44,Xã KDang,3,1,1,qd60_GLA.pdf
+60,GLA,list,45,Xã Ia Khươl,3,1,1,qd60_GLA.pdf
+60,GLA,list,46,Xã Ia Ly,3,1,1,qd60_GLA.pdf
+60,GLA,list,47,Xã Ia Phí,3,1,1,qd60_GLA.pdf
+60,GLA,list,48,Xã Ia Krái,3,1,1,qd60_GLA.pdf
+60,GLA,list,49,Xã Ia O,3,1,1,qd60_GLA.pdf
+60,GLA,list,50,Xã Ia Chia,3,1,1,qd60_GLA.pdf
+60,GLA,list,51,Xã Mang Yang,3,1,1,qd60_GLA.pdf
+60,GLA,list,52,Xã Ayun,3,1,1,qd60_GLA.pdf
+60,GLA,list,53,Xã Hra,3,1,1,qd60_GLA.pdf
+60,GLA,list,54,Xã Lơ Pang,3,1,1,qd60_GLA.pdf
+60,GLA,list,55,Xã Kon Chiêng,3,1,1,qd60_GLA.pdf
+60,GLA,list,56,Xã Kông Chro,3,1,1,qd60_GLA.pdf
+60,GLA,list,57,Xã Chư Krey,3,1,1,qd60_GLA.pdf
+60,GLA,list,58,Xã Ya Ma,3,1,1,qd60_GLA.pdf
+60,GLA,list,59,Xã SRó,3,1,1,qd60_GLA.pdf
+60,GLA,list,60,Xã Đăk Song,3,1,1,qd60_GLA.pdf
+60,GLA,list,61,Xã Chơ Long,3,1,1,qd60_GLA.pdf
+60,GLA,list,62,Xã Ia Krêl,3,1,1,qd60_GLA.pdf
+60,GLA,list,63,Xã Ia Dơk,3,1,1,qd60_GLA.pdf
+60,GLA,list,64,Xã Ia Dom,3,1,1,qd60_GLA.pdf
+60,GLA,list,65,Xã Ia Pnôn,3,1,1,qd60_GLA.pdf
+60,GLA,list,66,Xã Ia Nan,3,1,1,qd60_GLA.pdf
+60,GLA,list,67,Xã Bàu Cạn,3,1,1,qd60_GLA.pdf
+60,GLA,list,68,Xã Ia Tôr,3,1,1,qd60_GLA.pdf
+60,GLA,list,69,Xã Ia Boòng,3,1,1,qd60_GLA.pdf
+60,GLA,list,70,Xã Ia Púch,3,1,1,qd60_GLA.pdf
+60,GLA,list,71,Xã Ia Pia,3,1,1,qd60_GLA.pdf
+60,GLA,list,72,Xã Ia Lâu,3,1,1,qd60_GLA.pdf
+60,GLA,list,73,Xã Ia Mơ,3,1,1,qd60_GLA.pdf
+60,GLA,list,74,Xã Chư Pưh,3,1,1,qd60_GLA.pdf
+60,GLA,list,75,Xã Bờ Ngoong,3,1,1,qd60_GLA.pdf
+60,GLA,list,76,Xã Al Bá,3,1,1,qd60_GLA.pdf
+60,GLA,list,77,Xã Ia Hrú,3,1,1,qd60_GLA.pdf
+60,GLA,list,78,Xã Ia Ko,3,1,1,qd60_GLA.pdf
+60,GLA,list,79,Xã Ia Le,3,1,1,qd60_GLA.pdf
+60,GLA,list,80,Xã Đak Pơ,3,1,1,qd60_GLA.pdf
+60,GLA,list,81,Xã Ya Hội,3,1,1,qd60_GLA.pdf
+60,GLA,list,82,Xã Pờ Tó,3,1,1,qd60_GLA.pdf
+60,GLA,list,83,Xã Ia Pa,3,1,1,qd60_GLA.pdf
+60,GLA,list,84,Xã Ia Tul,3,1,1,qd60_GLA.pdf
+60,GLA,list,85,Xã Phú Thiện,3,1,0,qd60_GLA.pdf
+60,GLA,list,86,Xã Chư A Thai,3,1,1,qd60_GLA.pdf
+60,GLA,list,87,Xã Ia Hiao,3,1,1,qd60_GLA.pdf
+60,GLA,list,88,Xã Ia Rbol,3,1,1,qd60_GLA.pdf
+60,GLA,list,89,Xã Ia Sao,3,1,1,qd60_GLA.pdf
+60,GLA,list,90,Xã Phú Túc,3,1,1,qd60_GLA.pdf
+60,GLA,list,91,Xã Ia Dreh,3,1,1,qd60_GLA.pdf
+60,GLA,list,92,Xã Uar,3,1,1,qd60_GLA.pdf
+60,GLA,list,93,Xã Ia Rsai,3,1,1,qd60_GLA.pdf
+60,HPH,list,1,Phường Nguyễn Trãi,1,1,0,qd60_HPH.pdf
+60,HTI,list,1,Xã Sơn Kim 1,2,0,1,qd60_HTI.pdf
+60,HTI,list,2,Xã Sơn Kim 2,2,0,1,qd60_HTI.pdf
+60,HTI,list,3,Xã Vũ Quang,2,0,1,qd60_HTI.pdf
+60,HTI,list,4,Xã Sơn Hồng,2,0,1,qd60_HTI.pdf
+60,HTI,list,5,Xã Sơn Tây,2,0,1,qd60_HTI.pdf
+60,HUE,list,1,Xã Khe Tre,1,0,1,qd60_HUE.pdf
+60,HUE,list,2,Xã Nam Đông,2,1,1,qd60_HUE.pdf
+60,HUE,list,3,Xã Bình Điền,2,0,1,qd60_HUE.pdf
+60,HUE,list,4,Xã A Lưới 1,3,1,1,qd60_HUE.pdf
+60,HUE,list,5,Xã A Lưới 2,3,1,1,qd60_HUE.pdf
+60,HUE,list,6,Xã A Lưới 3,3,1,1,qd60_HUE.pdf
+60,HUE,list,7,Xã A Lưới 4,3,1,1,qd60_HUE.pdf
+60,HUE,list,8,Xã A Lưới 5,3,1,1,qd60_HUE.pdf
+60,HUE,list,9,Xã Long Quảng,3,1,1,qd60_HUE.pdf
+60,KHO,list,1,Xã Đông Khánh Sơn,1,1,1,qd60_KHO.pdf
+60,KHO,list,2,Xã Ninh Phước,1,1,0,qd60_KHO.pdf
+60,KHO,list,3,Xã Thuận Nam,1,1,0,qd60_KHO.pdf
+60,KHO,list,4,Xã Xuân Hải,1,1,0,qd60_KHO.pdf
+60,KHO,list,5,Xã Suối Dầu,1,1,1,qd60_KHO.pdf
+60,KHO,list,6,Xã Khánh Vĩnh,1,1,1,qd60_KHO.pdf
+60,KHO,list,7,Xã Nam Cam Ranh,1,1,0,qd60_KHO.pdf
+60,KHO,list,8,Xã Tây Ninh Hòa,1,1,0,qd60_KHO.pdf
+60,KHO,list,9,Phường Đô Vinh,2,1,0,qd60_KHO.pdf
+60,KHO,list,10,Xã Bắc Khánh Vĩnh,2,1,1,qd60_KHO.pdf
+60,KHO,list,11,Xã Lâm Sơn,2,1,0,qd60_KHO.pdf
+60,KHO,list,12,Xã Phước Hữu,2,1,0,qd60_KHO.pdf
+60,KHO,list,13,Xã Phước Hậu,2,1,0,qd60_KHO.pdf
+60,KHO,list,14,Xã Ninh Hải,2,1,0,qd60_KHO.pdf
+60,KHO,list,15,Xã Cam Hiệp,2,1,1,qd60_KHO.pdf
+60,KHO,list,16,Xã Khánh Sơn,2,1,1,qd60_KHO.pdf
+60,KHO,list,17,Xã Thuận Bắc,3,1,0,qd60_KHO.pdf
+60,KHO,list,18,Xã Phước Hà,3,1,0,qd60_KHO.pdf
+60,KHO,list,19,Xã Công Hải,3,1,1,qd60_KHO.pdf
+60,KHO,list,20,Xã Anh Dũng,3,1,1,qd60_KHO.pdf
+60,KHO,list,21,Xã Mỹ Sơn,3,1,0,qd60_KHO.pdf
+60,KHO,list,22,Xã Bác Ái,3,1,0,qd60_KHO.pdf
+60,KHO,list,23,Xã Bác Ái Tây,3,1,1,qd60_KHO.pdf
+60,KHO,list,24,Xã Trung Khánh Vĩnh,3,1,1,qd60_KHO.pdf
+60,KHO,list,25,Xã Tây Khánh Vĩnh,3,1,1,qd60_KHO.pdf
+60,KHO,list,26,Xã Nam Khánh Vĩnh,3,1,1,qd60_KHO.pdf
+60,KHO,list,27,Xã Tây Khánh Sơn,3,1,1,qd60_KHO.pdf
+60,KHO,list,28,Xã Bác Ái Đông,3,1,1,qd60_KHO.pdf
+60,LCA,list,1,Phường Nghĩa Lộ,1,1,1,qd60_LCA.pdf
+60,LCA,list,2,Phường Trung Tâm,1,1,1,qd60_LCA.pdf
+60,LCA,list,3,Xã Xuân Ái,1,1,1,qd60_LCA.pdf
+60,LCA,list,4,Xã Lục Yên,1,1,1,qd60_LCA.pdf
+60,LCA,list,5,Xã Yên Bình,1,1,0,qd60_LCA.pdf
+60,LCA,list,6,Xã Trấn Yên,1,1,1,qd60_LCA.pdf
+60,LCA,list,7,Xã Quy Mông,1,1,0,qd60_LCA.pdf
+60,LCA,list,8,Xã Bảo Thắng,1,1,0,qd60_LCA.pdf
+60,LCA,list,9,Xã Xuân Quang,1,1,1,qd60_LCA.pdf
+60,LCA,list,10,Xã Tằng Loỏng,1,1,1,qd60_LCA.pdf
+60,LCA,list,11,Phường Cam Đường,1,1,0,qd60_LCA.pdf
+60,LCA,list,12,Phường Lào Cai,1,1,0,qd60_LCA.pdf
+60,LCA,list,13,Phường Sa Pa,2,1,1,qd60_LCA.pdf
+60,LCA,list,14,Xã Liên Sơn,2,1,1,qd60_LCA.pdf
+60,LCA,list,15,Phường Cầu Thia,2,1,1,qd60_LCA.pdf
+60,LCA,list,16,Xã Văn Chấn,2,1,1,qd60_LCA.pdf
+60,LCA,list,17,Xã Thượng Bằng La,2,1,1,qd60_LCA.pdf
+60,LCA,list,18,Xã Chấn Thịnh,2,1,1,qd60_LCA.pdf
+60,LCA,list,19,Xã Châu Quế,2,1,1,qd60_LCA.pdf
+60,LCA,list,20,Xã Lâm Giang,2,1,1,qd60_LCA.pdf
+60,LCA,list,21,Xã Đông Cuông,2,1,0,qd60_LCA.pdf
+60,LCA,list,22,Xã Mậu A,2,1,1,qd60_LCA.pdf
+60,LCA,list,23,Xã Mường Lai,2,1,0,qd60_LCA.pdf
+60,LCA,list,24,Xã Thác Bà,2,1,1,qd60_LCA.pdf
+60,LCA,list,25,Xã Bảo Ái,2,1,0,qd60_LCA.pdf
+60,LCA,list,26,Xã Hưng Khánh,2,1,1,qd60_LCA.pdf
+60,LCA,list,27,Xã Lương Thịnh,2,1,0,qd60_LCA.pdf
+60,LCA,list,28,Xã Việt Hồng,2,1,0,qd60_LCA.pdf
+60,LCA,list,29,Xã Bảo Yên,2,1,1,qd60_LCA.pdf
+60,LCA,list,30,Xã Gia Phú,2,1,0,qd60_LCA.pdf
+60,LCA,list,31,Xã Hợp Thành,2,1,1,qd60_LCA.pdf
+60,LCA,list,32,Xã Cảm Nhân,2,1,1,qd60_LCA.pdf
+60,LCA,list,33,Xã Yên Thành,2,1,1,qd60_LCA.pdf
+60,LCA,list,34,Xã Gia Hội,2,1,1,qd60_LCA.pdf
+60,LCA,list,35,Xã Nghĩa Tâm,2,1,1,qd60_LCA.pdf
+60,LCA,list,36,Xã Phong Dụ Hạ,2,1,1,qd60_LCA.pdf
+60,LCA,list,37,Xã Tân Hợp,2,1,1,qd60_LCA.pdf
+60,LCA,list,38,Phong Dụ Thượng,2,1,1,qd60_LCA.pdf
+60,LCA,list,39,Xã Tân Lĩnh,2,1,1,qd60_LCA.pdf
+60,LCA,list,40,Xã Khánh Hòa,2,1,1,qd60_LCA.pdf
+60,LCA,list,41,Xã Bắc Hà,2,1,1,qd60_LCA.pdf
+60,LCA,list,42,Xã Bản Lầu,2,1,1,qd60_LCA.pdf
+60,LCA,list,43,Xã Bát Xát,2,1,1,qd60_LCA.pdf
+60,LCA,list,44,Xã Mường Bo,2,1,1,qd60_LCA.pdf
+60,LCA,list,45,Xã Bản Hồ,2,1,1,qd60_LCA.pdf
+60,LCA,list,46,Xã Văn Bàn,2,1,1,qd60_LCA.pdf
+60,LCA,list,47,Xã Khánh Yên,2,1,1,qd60_LCA.pdf
+60,LCA,list,48,Xã Bảo Hà,2,1,1,qd60_LCA.pdf
+60,LCA,list,49,Xã Phong Hải,3,1,0,qd60_LCA.pdf
+60,LCA,list,50,Xã Khao Mang,3,1,1,qd60_LCA.pdf
+60,LCA,list,51,Xã Mù Cang Chải,3,1,1,qd60_LCA.pdf
+60,LCA,list,52,Xã Púng Luông,3,1,1,qd60_LCA.pdf
+60,LCA,list,53,Xã Chế Tạo,3,1,1,qd60_LCA.pdf
+60,LCA,list,54,Xã Lao Chải,3,1,1,qd60_LCA.pdf
+60,LCA,list,55,Xã Nậm Có,3,1,1,qd60_LCA.pdf
+60,LCA,list,56,Xã Trạm Tấu,3,1,1,qd60_LCA.pdf
+60,LCA,list,57,Xã Hạnh Phúc,3,1,1,qd60_LCA.pdf
+60,LCA,list,58,Xã Phình Hồ,3,1,1,qd60_LCA.pdf
+60,LCA,list,59,Xã Tà Xi Láng,3,1,1,qd60_LCA.pdf
+60,LCA,list,60,Xã Tú Lệ,3,1,1,qd60_LCA.pdf
+60,LCA,list,61,Xã Sơn Lương,3,1,1,qd60_LCA.pdf
+60,LCA,list,62,Xã Cát Thịnh,3,1,1,qd60_LCA.pdf
+60,LCA,list,63,Xã Mỏ Vàng,3,1,1,qd60_LCA.pdf
+60,LCA,list,64,Xã Lâm Thượng,3,1,1,qd60_LCA.pdf
+60,LCA,list,65,Xã Phúc Lợi,3,1,1,qd60_LCA.pdf
+60,LCA,list,66,Xã Si Ma Cai,3,1,1,qd60_LCA.pdf
+60,LCA,list,67,Xã Sín Chéng,3,1,1,qd60_LCA.pdf
+60,LCA,list,68,Xã Cốc Lầu,3,1,1,qd60_LCA.pdf
+60,LCA,list,69,Xã Bảo Nhai,3,1,1,qd60_LCA.pdf
+60,LCA,list,70,Xã Bản Liền,3,1,1,qd60_LCA.pdf
+60,LCA,list,71,Xã Tả Củ Tỷ,3,1,1,qd60_LCA.pdf
+60,LCA,list,72,Xã Lùng Phình,3,1,1,qd60_LCA.pdf
+60,LCA,list,73,Xã Mường Khương,3,1,1,qd60_LCA.pdf
+60,LCA,list,74,Xã Pha Long,3,1,1,qd60_LCA.pdf
+60,LCA,list,75,Xã Cao Sơn,3,1,1,qd60_LCA.pdf
+60,LCA,list,76,Xã Mường Hum,3,1,1,qd60_LCA.pdf
+60,LCA,list,77,Xã Dền Sáng,3,1,1,qd60_LCA.pdf
+60,LCA,list,78,Xã Y Tý,3,1,1,qd60_LCA.pdf
+60,LCA,list,79,Xã A Mú Sung,3,1,1,qd60_LCA.pdf
+60,LCA,list,80,Xã Trịnh Tường,3,1,1,qd60_LCA.pdf
+60,LCA,list,81,Xã Bản Xèo,3,1,1,qd60_LCA.pdf
+60,LCA,list,82,Xã Tả Phìn,3,1,1,qd60_LCA.pdf
+60,LCA,list,83,Xã Tả Van,3,1,1,qd60_LCA.pdf
+60,LCA,list,84,Xã Ngũ Chỉ Sơn,3,1,1,qd60_LCA.pdf
+60,LCA,list,85,Xã Võ Lao,3,1,1,qd60_LCA.pdf
+60,LCA,list,86,Xã Dương Quỳ,3,1,1,qd60_LCA.pdf
+60,LCA,list,87,Xã Chiềng Ken,3,1,1,qd60_LCA.pdf
+60,LCA,list,88,Xã Minh Lương,3,1,1,qd60_LCA.pdf
+60,LCA,list,89,Xã Nậm Chày,3,1,1,qd60_LCA.pdf
+60,LCA,list,90,Xã Nậm Xé,3,1,1,qd60_LCA.pdf
+60,LCA,list,91,Xã Nghĩa Đô,3,1,1,qd60_LCA.pdf
+60,LCA,list,92,Xã Thượng Hà,3,1,1,qd60_LCA.pdf
+60,LCA,list,93,Xã Xuân Hòa,3,1,1,qd60_LCA.pdf
+60,LCA,list,94,Xã Phúc Khánh,3,1,1,qd60_LCA.pdf
+60,LCA,list,95,Xã Cốc San,3,1,1,qd60_LCA.pdf
+60,LCH,list,1,Xã Than Uyên,1,1,1,qd60_LCH.pdf
+60,LCH,list,2,P. Tân Phong,1,1,1,qd60_LCH.pdf
+60,LCH,list,3,P. Đoàn Kết,1,1,1,qd60_LCH.pdf
+60,LCH,list,4,Xã Mường Than,2,1,1,qd60_LCH.pdf
+60,LCH,list,5,Xã Tân Uyên,2,1,1,qd60_LCH.pdf
+60,LCH,list,6,Xã Bình Lư,2,1,1,qd60_LCH.pdf
+60,LCH,list,7,Xã Mường Kim,3,1,1,qd60_LCH.pdf
+60,LCH,list,8,Xã Khoen On,3,1,1,qd60_LCH.pdf
+60,LCH,list,9,Xã Pắc Ta,3,1,1,qd60_LCH.pdf
+60,LCH,list,10,Xã Nậm Sỏ,3,1,1,qd60_LCH.pdf
+60,LCH,list,11,Xã Mường Khoa,3,1,1,qd60_LCH.pdf
+60,LCH,list,12,Xã Bản Bo,3,1,1,qd60_LCH.pdf
+60,LCH,list,13,Xã Tả Lèng,3,1,1,qd60_LCH.pdf
+60,LCH,list,14,Xã Khun Há,3,1,1,qd60_LCH.pdf
+60,LCH,list,15,Xã Sin Suối Hồ,3,1,1,qd60_LCH.pdf
+60,LCH,list,16,Xã Phong Thổ,3,1,1,qd60_LCH.pdf
+60,LCH,list,17,Xã Sì Lở Lầu,3,1,1,qd60_LCH.pdf
+60,LCH,list,18,Xã Dào San,3,1,1,qd60_LCH.pdf
+60,LCH,list,19,Xã Khổng Lào,3,1,1,qd60_LCH.pdf
+60,LCH,list,20,Xã Tủa Sín Chải,3,1,1,qd60_LCH.pdf
+60,LCH,list,21,Xã Sìn Hồ,3,1,1,qd60_LCH.pdf
+60,LCH,list,22,Xã Hồng Thu,3,1,1,qd60_LCH.pdf
+60,LCH,list,23,Xã Nậm Tăm,3,1,1,qd60_LCH.pdf
+60,LCH,list,24,Xã Pu Sam Cáp,3,1,1,qd60_LCH.pdf
+60,LCH,list,25,Xã Nậm Cuổi,3,1,1,qd60_LCH.pdf
+60,LCH,list,26,Xã Nậm Mạ,3,1,1,qd60_LCH.pdf
+60,LCH,list,27,Xã Lê Lợi,3,1,1,qd60_LCH.pdf
+60,LCH,list,28,Xã Nậm Hàng,3,1,1,qd60_LCH.pdf
+60,LCH,list,29,Xã  Mường Mô,3,1,1,qd60_LCH.pdf
+60,LCH,list,30,Xã Hua Bum,3,1,1,qd60_LCH.pdf
+60,LCH,list,31,Xã Pa Tần,3,1,1,qd60_LCH.pdf
+60,LCH,list,32,Xã Bum Nưa,3,1,1,qd60_LCH.pdf
+60,LCH,list,33,Xã Bum Tở,3,1,1,qd60_LCH.pdf
+60,LCH,list,34,Xã Mường Tè,3,1,1,qd60_LCH.pdf
+60,LCH,list,35,Xã Thu Lũm,3,1,1,qd60_LCH.pdf
+60,LCH,list,36,Xã Pa Ủ,3,1,1,qd60_LCH.pdf
+60,LCH,list,37,Xã Tà Tổng,3,1,1,qd60_LCH.pdf
+60,LCH,list,38,Xã Mù Cả,3,1,1,qd60_LCH.pdf
+60,LDO,list,1,Xã Bảo Lâm 1,1,1,1,qd60_LDO.pdf
+60,LDO,list,2,Xã Bảo Lâm 2,1,0,1,qd60_LDO.pdf
+60,LDO,list,3,Xã Đạ Tẻh,1,1,1,qd60_LDO.pdf
+60,LDO,list,4,Xã Đạ Tẻh 3,1,1,1,qd60_LDO.pdf
+60,LDO,list,5,Xã Đạ Huoai,1,0,1,qd60_LDO.pdf
+60,LDO,list,6,Xã Đơn Dương,1,1,1,qd60_LDO.pdf
+60,LDO,list,7,Xã Ka Đô,1,1,1,qd60_LDO.pdf
+60,LDO,list,8,Xã Đức Trọng,1,1,1,qd60_LDO.pdf
+60,LDO,list,9,Xã Tân Hội,1,1,1,qd60_LDO.pdf
+60,LDO,list,10,Xã Hiệp Thạnh,1,1,1,qd60_LDO.pdf
+60,LDO,list,11,Xã Ninh Gia,1,1,1,qd60_LDO.pdf
+60,LDO,list,12,Xã Di Linh,1,1,1,qd60_LDO.pdf
+60,LDO,list,13,Xã Hòa Ninh,1,1,1,qd60_LDO.pdf
+60,LDO,list,14,Xã Hòa Bắc,1,0,1,qd60_LDO.pdf
+60,LDO,list,15,Xã Đinh Văn Lâm Hà,1,1,1,qd60_LDO.pdf
+60,LDO,list,16,Phường Xuân Hương -,1,0,1,qd60_LDO.pdf
+60,LDO,list,17,Phường Lâm Viên -,1,0,1,qd60_LDO.pdf
+60,LDO,list,18,Phường Lang Biang,1,1,1,qd60_LDO.pdf
+60,LDO,list,19,Phường Cam Ly - Đà,1,0,1,qd60_LDO.pdf
+60,LDO,list,20,Phường Xuân Trường,1,0,1,qd60_LDO.pdf
+60,LDO,list,21,Phường 1 Bảo Lộc,1,0,1,qd60_LDO.pdf
+60,LDO,list,22,Phường 3 Bảo Lộc,1,0,1,qd60_LDO.pdf
+60,LDO,list,23,Phường B'Lao,1,0,1,qd60_LDO.pdf
+60,LDO,list,24,Xã Bắc Bình,1,1,0,qd60_LDO.pdf
+60,LDO,list,25,Xã Đức Lập,1,0,1,qd60_LDO.pdf
+60,LDO,list,26,Xã Thuận An,1,1,1,qd60_LDO.pdf
+60,LDO,list,27,Xã Kiến Đức,1,0,1,qd60_LDO.pdf
+60,LDO,list,28,Xã Cư Jút,1,1,1,qd60_LDO.pdf
+60,LDO,list,29,Xã Hàm Thuận Bắc,1,1,1,qd60_LDO.pdf
+60,LDO,list,30,Xã Hàm Thuận,1,0,1,qd60_LDO.pdf
+60,LDO,list,31,Xã Bảo Lâm 4,2,1,1,qd60_LDO.pdf
+60,LDO,list,32,Xã Cát Tiên,2,0,1,qd60_LDO.pdf
+60,LDO,list,33,Xã Cát Tiên 2,2,1,1,qd60_LDO.pdf
+60,LDO,list,34,Xã Cát Tiên 3,2,1,1,qd60_LDO.pdf
+60,LDO,list,35,Xã Đam Rông 1,2,1,1,qd60_LDO.pdf
+60,LDO,list,36,Xã Đạ Tẻh 2,2,0,1,qd60_LDO.pdf
+60,LDO,list,37,Xã Đạ Huoai 2,2,1,1,qd60_LDO.pdf
+60,LDO,list,38,Xã Đạ Huoai 3,2,1,1,qd60_LDO.pdf
+60,LDO,list,39,Xã D'Ran,2,1,1,qd60_LDO.pdf
+60,LDO,list,40,Xã Quảng Lập,2,1,1,qd60_LDO.pdf
+60,LDO,list,41,Xã Lạc Dương,2,1,1,qd60_LDO.pdf
+60,LDO,list,42,Xã Tà Hine,2,1,1,qd60_LDO.pdf
+60,LDO,list,43,Xã Đinh Trang,2,1,1,qd60_LDO.pdf
+60,LDO,list,44,Xã Bảo Thuận,2,1,1,qd60_LDO.pdf
+60,LDO,list,45,Xã Gia Hiệp,2,1,1,qd60_LDO.pdf
+60,LDO,list,46,Xã Phú Sơn Lâm Hà,2,1,1,qd60_LDO.pdf
+60,LDO,list,47,Xã Tân Hà Lâm Hà,2,0,1,qd60_LDO.pdf
+60,LDO,list,48,Phường 2 Bảo Lộc,2,0,1,qd60_LDO.pdf
+60,LDO,list,49,Xã Hải Ninh,2,1,1,qd60_LDO.pdf
+60,LDO,list,50,Xã Hồng Thái,2,1,0,qd60_LDO.pdf
+60,LDO,list,51,Xã Thuận Hạnh,2,0,1,qd60_LDO.pdf
+60,LDO,list,52,Xã Nam Dong,2,1,1,qd60_LDO.pdf
+60,LDO,list,53,Xã Đức An,2,0,1,qd60_LDO.pdf
+60,LDO,list,54,Xã Đắk Song,2,1,1,qd60_LDO.pdf
+60,LDO,list,55,Xã Đắk Mil,2,1,1,qd60_LDO.pdf
+60,LDO,list,56,Xã Nam Đà,2,1,1,qd60_LDO.pdf
+60,LDO,list,57,Xã Quảng Tín,2,1,1,qd60_LDO.pdf
+60,LDO,list,58,Xã Đắk Wil,2,1,1,qd60_LDO.pdf
+60,LDO,list,59,Phường Nam Gia,2,0,1,qd60_LDO.pdf
+60,LDO,list,60,Phường Đông Gia,2,1,1,qd60_LDO.pdf
+60,LDO,list,61,Phường Bắc Gia,2,1,1,qd60_LDO.pdf
+60,LDO,list,62,Xã Nhân Cơ,2,1,1,qd60_LDO.pdf
+60,LDO,list,63,Xã Bắc Ruộng,2,0,1,qd60_LDO.pdf
+60,LDO,list,64,Xã Liên Hương,2,1,0,qd60_LDO.pdf
+60,LDO,list,65,Xã Nghị Đức,2,1,1,qd60_LDO.pdf
+60,LDO,list,66,Xã Nam Thành,2,0,1,qd60_LDO.pdf
+60,LDO,list,67,Xã Đức Linh,2,0,1,qd60_LDO.pdf
+60,LDO,list,68,Xã Trà Tân,2,0,1,qd60_LDO.pdf
+60,LDO,list,69,Xã Tánh Linh,2,1,1,qd60_LDO.pdf
+60,LDO,list,70,Xã Hoài Đức,2,0,1,qd60_LDO.pdf
+60,LDO,list,71,Xã Sông Lũy,2,1,1,qd60_LDO.pdf
+60,LDO,list,72,Xã Bảo Lâm 3,3,1,1,qd60_LDO.pdf
+60,LDO,list,73,Xã Bảo Lâm 5,3,1,1,qd60_LDO.pdf
+60,LDO,list,74,Xã Đam Rông 2,3,1,1,qd60_LDO.pdf
+60,LDO,list,75,Xã Đam Rông 3,3,1,1,qd60_LDO.pdf
+60,LDO,list,76,Xã Đam Rông 4,3,1,1,qd60_LDO.pdf
+60,LDO,list,77,Xã Tà Năng,3,1,1,qd60_LDO.pdf
+60,LDO,list,78,Xã Sơn Điền,3,1,1,qd60_LDO.pdf
+60,LDO,list,79,Xã Nam Ban Lâm Hà,3,0,1,qd60_LDO.pdf
+60,LDO,list,80,Xã Nam Hà Lâm Hà,3,1,1,qd60_LDO.pdf
+60,LDO,list,81,Xã Phúc Thọ Lâm Hà,3,1,1,qd60_LDO.pdf
+60,LDO,list,82,Xã La Dạ,3,1,1,qd60_LDO.pdf
+60,LDO,list,83,Xã Hàm Thạnh,3,0,1,qd60_LDO.pdf
+60,LDO,list,84,Xã Phan Sơn,3,1,1,qd60_LDO.pdf
+60,LDO,list,85,Xã Đắk Sắk,3,1,1,qd60_LDO.pdf
+60,LDO,list,86,Xã Tà Đùng,3,1,1,qd60_LDO.pdf
+60,LDO,list,87,Xã Quảng Trực,3,1,1,qd60_LDO.pdf
+60,LDO,list,88,Xã Quảng Tân,3,1,1,qd60_LDO.pdf
+60,LDO,list,89,Xã Trường Xuân,3,1,1,qd60_LDO.pdf
+60,LDO,list,90,Xã Tuy Đức,3,1,1,qd60_LDO.pdf
+60,LDO,list,91,Xã Quảng Hòa,3,1,1,qd60_LDO.pdf
+60,LDO,list,92,Xã Nâm Nung,3,1,1,qd60_LDO.pdf
+60,LDO,list,93,Xã Quảng Sơn,3,1,1,qd60_LDO.pdf
+60,LDO,list,94,Xã Quảng Khê,3,1,1,qd60_LDO.pdf
+60,LDO,list,95,Xã Quảng Phú,3,1,1,qd60_LDO.pdf
+60,LDO,list,96,Xã Krông Nô,3,1,1,qd60_LDO.pdf
+60,LDO,list,97,Xã Đồng Kho,3,1,1,qd60_LDO.pdf
+60,LDO,list,98,Xã Tuy Phong,3,1,1,qd60_LDO.pdf
+60,LDO,list,99,Xã Đông Giang,3,1,1,qd60_LDO.pdf
+60,LDO,list,100,Xã Suối Kiết,3,0,1,qd60_LDO.pdf
+60,NAN,list,1,Xã Tân Kỳ,1,0,1,qd60_NAN.pdf
+60,NAN,list,2,Xã Nghĩa Đàn,1,1,1,qd60_NAN.pdf
+60,NAN,list,3,Phường Thái Hòa,1,0,1,qd60_NAN.pdf
+60,NAN,list,4,Xã Anh Sơn,2,0,1,qd60_NAN.pdf
+60,NAN,list,5,Xã Yên Xuân,2,0,1,qd60_NAN.pdf
+60,NAN,list,6,Xã Nhân Hòa,2,0,1,qd60_NAN.pdf
+60,NAN,list,7,Xã Vĩnh Tường,2,0,1,qd60_NAN.pdf
+60,NAN,list,8,Xã Hạnh Lâm,2,0,1,qd60_NAN.pdf
+60,NAN,list,9,Xã Hoa Quân,2,0,1,qd60_NAN.pdf
+60,NAN,list,10,Xã Xuân Lâm,2,0,1,qd60_NAN.pdf
+60,NAN,list,11,Xã Bích Hào,2,0,1,qd60_NAN.pdf
+60,NAN,list,12,Xã Tam Đồng,2,0,1,qd60_NAN.pdf
+60,NAN,list,13,Xã Kim Bảng,2,0,1,qd60_NAN.pdf
+60,NAN,list,14,Xã Cát Ngạn,2,0,1,qd60_NAN.pdf
+60,NAN,list,15,Xã Tân An,2,1,1,qd60_NAN.pdf
+60,NAN,list,16,Xã Tân Phú,2,1,1,qd60_NAN.pdf
+60,NAN,list,17,Xã Nghĩa Đồng,2,0,1,qd60_NAN.pdf
+60,NAN,list,18,Xã Nghĩa Lâm,2,1,1,qd60_NAN.pdf
+60,NAN,list,19,Xã Nghĩa Mai,2,1,1,qd60_NAN.pdf
+60,NAN,list,20,Xã Nghĩa Hưng,2,1,1,qd60_NAN.pdf
+60,NAN,list,21,Xã Nghĩa Khánh,2,1,1,qd60_NAN.pdf
+60,NAN,list,22,Xã Nghĩa Lộc,2,1,1,qd60_NAN.pdf
+60,NAN,list,23,Phường Tây Hiếu,2,1,1,qd60_NAN.pdf
+60,NAN,list,24,Xã Đông Hiếu,2,0,1,qd60_NAN.pdf
+60,NAN,list,25,Xã Quỳnh Tam,2,0,1,qd60_NAN.pdf
+60,NAN,list,26,Xã Quang Đồng,2,0,1,qd60_NAN.pdf
+60,NAN,list,27,Xã Bạch Ngọc,2,0,1,qd60_NAN.pdf
+60,NAN,list,28,Xã Vân Du,2,0,1,qd60_NAN.pdf
+60,NAN,list,29,Xã Mường Xén,3,1,1,qd60_NAN.pdf
+60,NAN,list,30,Xã Hữu Kiệm,3,1,1,qd60_NAN.pdf
+60,NAN,list,31,Xã Nậm Cắn,3,1,1,qd60_NAN.pdf
+60,NAN,list,32,Xã Chiêu Lưu,3,1,1,qd60_NAN.pdf
+60,NAN,list,33,Xã Na Loi,3,1,1,qd60_NAN.pdf
+60,NAN,list,34,Xã Mường Típ,3,1,1,qd60_NAN.pdf
+60,NAN,list,35,Xã Na Ngoi,3,1,1,qd60_NAN.pdf
+60,NAN,list,36,Xã Mỹ Lý,3,1,1,qd60_NAN.pdf
+60,NAN,list,37,Xã Bắc Lý,3,1,1,qd60_NAN.pdf
+60,NAN,list,38,Xã Keng Đu,3,1,1,qd60_NAN.pdf
+60,NAN,list,39,Xã Huồi Tụ,3,1,1,qd60_NAN.pdf
+60,NAN,list,40,Xã Mường Lống,3,1,1,qd60_NAN.pdf
+60,NAN,list,41,Xã Tương Dương,3,1,1,qd60_NAN.pdf
+60,NAN,list,42,Xã Tam Quang,3,1,1,qd60_NAN.pdf
+60,NAN,list,43,Xã Tam Thái,3,1,1,qd60_NAN.pdf
+60,NAN,list,44,Xã Lượng Minh,3,1,1,qd60_NAN.pdf
+60,NAN,list,45,Xã Yên Hòa,3,1,1,qd60_NAN.pdf
+60,NAN,list,46,Xã Nga My,3,1,1,qd60_NAN.pdf
+60,NAN,list,47,Xã Hữu Khuông,3,1,1,qd60_NAN.pdf
+60,NAN,list,48,Xã Nhôn Mai,3,1,1,qd60_NAN.pdf
+60,NAN,list,49,Xã Con Cuông,3,1,1,qd60_NAN.pdf
+60,NAN,list,50,Xã Môn Sơn,3,1,1,qd60_NAN.pdf
+60,NAN,list,51,Xã Châu Khê,3,1,1,qd60_NAN.pdf
+60,NAN,list,52,Xã Cam Phục,3,1,1,qd60_NAN.pdf
+60,NAN,list,53,Xã Mậu Thạch,3,1,1,qd60_NAN.pdf
+60,NAN,list,54,Xã Bình Chuẩn,3,1,1,qd60_NAN.pdf
+60,NAN,list,55,Xã Anh Sơn Đông,3,0,1,qd60_NAN.pdf
+60,NAN,list,56,Xã Thành Bình Thọ,3,1,1,qd60_NAN.pdf
+60,NAN,list,57,Xã Sơn Lâm,3,1,1,qd60_NAN.pdf
+60,NAN,list,58,Xã Tiên Đồng,3,1,1,qd60_NAN.pdf
+60,NAN,list,59,Xã Giai Xuân,3,1,1,qd60_NAN.pdf
+60,NAN,list,60,Xã Nghĩa Hành,3,0,1,qd60_NAN.pdf
+60,NAN,list,61,Xã Quế Phong,3,1,1,qd60_NAN.pdf
+60,NAN,list,62,Xã Thông Thụ,3,1,1,qd60_NAN.pdf
+60,NAN,list,63,Xã Tiền Phong,3,1,1,qd60_NAN.pdf
+60,NAN,list,64,Xã Mường Quàng,3,1,1,qd60_NAN.pdf
+60,NAN,list,65,Xã Tri Lễ,3,1,1,qd60_NAN.pdf
+60,NAN,list,66,Xã Quỳ Châu,3,1,1,qd60_NAN.pdf
+60,NAN,list,67,Xã Châu Tiến,3,1,1,qd60_NAN.pdf
+60,NAN,list,68,Xã Hùng Chân,3,1,1,qd60_NAN.pdf
+60,NAN,list,69,Xã Châu Bình,3,1,1,qd60_NAN.pdf
+60,NAN,list,70,Xã Qùy Hợp,3,1,1,qd60_NAN.pdf
+60,NAN,list,71,Xã Minh Hợp,3,1,1,qd60_NAN.pdf
+60,NAN,list,72,Xã Châu Lộc,3,1,1,qd60_NAN.pdf
+60,NAN,list,73,Xã Mường Ham,3,1,1,qd60_NAN.pdf
+60,NAN,list,74,Xã Tam Hợp,3,1,1,qd60_NAN.pdf
+60,NAN,list,75,Xã Mường Chọng,3,1,1,qd60_NAN.pdf
+60,NAN,list,76,Châu Hồng,3,1,1,qd60_NAN.pdf
+60,NAN,list,77,Xã Nghĩa Thọ,3,1,1,qd60_NAN.pdf
+60,NAN,list,78,Xã Quỳnh Thắng,3,1,1,qd60_NAN.pdf
+60,NAN,list,79,Xã Yên Na,3,1,1,qd60_NAN.pdf
+60,NBI,list,1,Phường Yên Sơn,1,1,0,qd60_NBI.pdf
+60,NBI,list,2,Xã Cúc Phương,1,1,1,qd60_NBI.pdf
+60,NBI,list,3,Xã Nho Quan,1,1,0,qd60_NBI.pdf
+60,NBI,list,4,Xã Phú Long,2,1,0,qd60_NBI.pdf
+60,NBI,list,5,Xã Phú Sơn,2,1,0,qd60_NBI.pdf
+60,PTH,list,1,Phường Tân Hoà,1,1,0,qd60_PTH.pdf
+60,PTH,list,2,Xã Cao Dương,1,1,0,qd60_PTH.pdf
+60,PTH,list,3,Xã Đạo Trù,1,1,0,qd60_PTH.pdf
+60,PTH,list,4,Xã Tu Vũ,1,1,0,qd60_PTH.pdf
+60,PTH,list,5,Xã Thanh Sơn,1,1,0,qd60_PTH.pdf
+60,PTH,list,6,Xã Lạc Thủy,1,1,0,qd60_PTH.pdf
+60,PTH,list,7,Phường Hòa Bình,1,1,0,qd60_PTH.pdf
+60,PTH,list,8,Phường Thống Nhất,1,1,0,qd60_PTH.pdf
+60,PTH,list,9,Xã Thịnh Minh,1,1,0,qd60_PTH.pdf
+60,PTH,list,10,Xã Võ Miếu,2,1,0,qd60_PTH.pdf
+60,PTH,list,11,Xã Bình Tuyền,2,1,0,qd60_PTH.pdf
+60,PTH,list,12,Xã Đại Đình,2,1,0,qd60_PTH.pdf
+60,PTH,list,13,Phường Kỳ Sơn,2,1,0,qd60_PTH.pdf
+60,PTH,list,14,Xã Lương Sơn,2,1,0,qd60_PTH.pdf
+60,PTH,list,15,Xã Yên Lãng,2,1,0,qd60_PTH.pdf
+60,PTH,list,16,Xã An Nghĩa,2,1,0,qd60_PTH.pdf
+60,PTH,list,17,Xã Liên Sơn,2,1,0,qd60_PTH.pdf
+60,PTH,list,18,Xã Yên Thủy,2,1,0,qd60_PTH.pdf
+60,PTH,list,19,Xã Tam Đảo,2,1,0,qd60_PTH.pdf
+60,PTH,list,20,Phường Xuân Hoà,2,1,0,qd60_PTH.pdf
+60,PTH,list,21,Xã Sơn Lương,3,1,0,qd60_PTH.pdf
+60,PTH,list,22,Xã Văn Miếu,3,1,1,qd60_PTH.pdf
+60,PTH,list,23,Xã Thung Nai,3,1,1,qd60_PTH.pdf
+60,PTH,list,24,Xã Mường Thàng,3,1,1,qd60_PTH.pdf
+60,PTH,list,25,Xã Pà Cò,3,1,1,qd60_PTH.pdf
+60,PTH,list,26,Xã Minh Hòa,3,1,0,qd60_PTH.pdf
+60,PTH,list,27,Xã Long Cốc,3,1,1,qd60_PTH.pdf
+60,PTH,list,28,Xã Xuân Đài,3,1,1,qd60_PTH.pdf
+60,PTH,list,29,Xã Đà Bắc,3,1,1,qd60_PTH.pdf
+60,PTH,list,30,Xã Tân Pheo,3,1,1,qd60_PTH.pdf
+60,PTH,list,31,Xã Đức Nhàn,3,1,1,qd60_PTH.pdf
+60,PTH,list,32,Xã Mường Động,3,1,1,qd60_PTH.pdf
+60,PTH,list,33,Xã Yên Trị,3,1,0,qd60_PTH.pdf
+60,PTH,list,34,Xã Mường Bi,3,1,1,qd60_PTH.pdf
+60,PTH,list,35,Xã Tiền Phong,3,1,1,qd60_PTH.pdf
+60,PTH,list,36,Xã Mường Hoa,3,1,1,qd60_PTH.pdf
+60,PTH,list,37,Xã Nhân Nghĩa,3,1,0,qd60_PTH.pdf
+60,PTH,list,38,Xã Bao La,3,1,1,qd60_PTH.pdf
+60,PTH,list,39,Xã Hợp Kim,3,1,0,qd60_PTH.pdf
+60,PTH,list,40,Xã Thượng Cốc,3,1,0,qd60_PTH.pdf
+60,PTH,list,41,Xã Quyết Thắng,3,1,0,qd60_PTH.pdf
+60,PTH,list,42,Xã Mai Hạ,3,1,1,qd60_PTH.pdf
+60,PTH,list,43,Xã Vân Sơn,3,1,1,qd60_PTH.pdf
+60,PTH,list,44,Xã Ngọc Sơn,3,1,1,qd60_PTH.pdf
+60,PTH,list,45,Xã Trung Sơn,3,1,1,qd60_PTH.pdf
+60,PTH,list,46,Xã Thượng Long,3,1,0,qd60_PTH.pdf
+60,PTH,list,47,Xã Quy Đức,3,1,1,qd60_PTH.pdf
+60,PTH,list,48,Xã Kim Bôi,3,1,0,qd60_PTH.pdf
+60,PTH,list,49,Xã Xuân Viên,3,1,0,qd60_PTH.pdf
+60,PTH,list,50,Xã Hương Cần,3,1,0,qd60_PTH.pdf
+60,PTH,list,51,Xã Nật Sơn,3,1,1,qd60_PTH.pdf
+60,PTH,list,52,Xã Cao Phong,3,1,1,qd60_PTH.pdf
+60,PTH,list,53,Xã Dũng Tiến,3,1,0,qd60_PTH.pdf
+60,PTH,list,54,Xã Thu Cúc,3,1,1,qd60_PTH.pdf
+60,PTH,list,55,Xã Yên Lập,3,1,0,qd60_PTH.pdf
+60,PTH,list,56,Xã Tân Mai,3,1,1,qd60_PTH.pdf
+60,PTH,list,57,Xã Đại Đồng,3,1,0,qd60_PTH.pdf
+60,PTH,list,58,Xã Minh Đài,3,1,0,qd60_PTH.pdf
+60,PTH,list,59,Xã An Bình,3,1,0,qd60_PTH.pdf
+60,PTH,list,60,Xã Yên Sơn,3,1,0,qd60_PTH.pdf
+60,PTH,list,61,Xã Cao Sơn,3,1,1,qd60_PTH.pdf
+60,PTH,list,62,Xã Tân Lạc,3,1,0,qd60_PTH.pdf
+60,PTH,list,63,Xã Khả Cửu,3,1,1,qd60_PTH.pdf
+60,PTH,list,64,Xã Tân Sơn,3,1,1,qd60_PTH.pdf
+60,PTH,list,65,Xã Lạc Sơn,3,1,0,qd60_PTH.pdf
+60,PTH,list,66,Xã Lai Đồng,3,1,1,qd60_PTH.pdf
+60,PTH,list,67,Xã Toàn Thắng,3,1,0,qd60_PTH.pdf
+60,PTH,list,68,Xã Mai Châu,3,1,1,qd60_PTH.pdf
+60,PTH,list,69,Xã Yên Phú,3,1,0,qd60_PTH.pdf
+60,PTH,list,70,Xã Mường Vang,3,1,1,qd60_PTH.pdf
+60,PTH,list,71,Xã Cự Đồng,3,1,0,qd60_PTH.pdf
+60,PTH,list,72,Xã Lạc Lương,3,1,0,qd60_PTH.pdf
+60,QNG,list,1,Xã Nguyễn Nghiêm,1,0,1,qd60_QNG.pdf
+60,QNG,list,2,Xã Ia Chim,1,1,1,qd60_QNG.pdf
+60,QNG,list,3,Xã Đăk Mar,1,1,1,qd60_QNG.pdf
+60,QNG,list,4,Xã Đăk Hà,1,1,1,qd60_QNG.pdf
+60,QNG,list,5,Phường Kon Tum,1,1,1,qd60_QNG.pdf
+60,QNG,list,6,Phường Đăk Cấm,1,0,1,qd60_QNG.pdf
+60,QNG,list,7,Phường Đăk Bla,1,0,1,qd60_QNG.pdf
+60,QNG,list,8,Xã Đông Trà Bồng,2,0,1,qd60_QNG.pdf
+60,QNG,list,9,Xã Ngọk Bay,2,1,1,qd60_QNG.pdf
+60,QNG,list,10,Xã Đăk Rơ Wa,2,1,1,qd60_QNG.pdf
+60,QNG,list,11,Xã Đăk Ui,2,1,1,qd60_QNG.pdf
+60,QNG,list,12,Xã Đăk Tô,2,1,1,qd60_QNG.pdf
+60,QNG,list,13,Xã Bờ Y,2,1,1,qd60_QNG.pdf
+60,QNG,list,14,Xã Sa Loong,2,1,1,qd60_QNG.pdf
+60,QNG,list,15,Xã Dục Nông,2,1,1,qd60_QNG.pdf
+60,QNG,list,16,Xã Sa Thầy,2,1,1,qd60_QNG.pdf
+60,QNG,list,17,Xã Sa Bình,2,1,1,qd60_QNG.pdf
+60,QNG,list,18,Xã Trà Bồng,3,1,1,qd60_QNG.pdf
+60,QNG,list,19,Xã Tây Trà,3,1,1,qd60_QNG.pdf
+60,QNG,list,20,Xã Thanh Bồng,3,1,1,qd60_QNG.pdf
+60,QNG,list,21,Xã Cà Đam,3,1,1,qd60_QNG.pdf
+60,QNG,list,22,Xã Tây Trà Bồng,3,1,1,qd60_QNG.pdf
+60,QNG,list,23,Xã Sơn Hạ,3,1,1,qd60_QNG.pdf
+60,QNG,list,24,Xã Sơn Linh,3,1,1,qd60_QNG.pdf
+60,QNG,list,25,Xã Sơn Hà,3,1,1,qd60_QNG.pdf
+60,QNG,list,26,Xã Sơn Thuỷ,3,1,1,qd60_QNG.pdf
+60,QNG,list,27,Xã Sơn Kỳ,3,1,1,qd60_QNG.pdf
+60,QNG,list,28,Xã Sơn Tây,3,1,1,qd60_QNG.pdf
+60,QNG,list,29,Xã Sơn Tây Thượng,3,1,1,qd60_QNG.pdf
+60,QNG,list,30,Xã Sơn Tây Hạ,3,1,1,qd60_QNG.pdf
+60,QNG,list,31,Xã Minh Long,3,1,1,qd60_QNG.pdf
+60,QNG,list,32,Xã Sơn Mai,3,1,1,qd60_QNG.pdf
+60,QNG,list,33,Xã Ba Vì,3,1,1,qd60_QNG.pdf
+60,QNG,list,34,Xã Ba Tô,3,1,1,qd60_QNG.pdf
+60,QNG,list,35,Xã Ba Dinh,3,1,1,qd60_QNG.pdf
+60,QNG,list,36,Xã Ba Tơ,3,1,1,qd60_QNG.pdf
+60,QNG,list,37,Xã Ba Vinh,3,1,1,qd60_QNG.pdf
+60,QNG,list,38,Xã Ba Động,3,1,1,qd60_QNG.pdf
+60,QNG,list,39,Xã Đặng Thuỳ Trâm,3,1,1,qd60_QNG.pdf
+60,QNG,list,40,Xã Đăk Pxi,3,1,1,qd60_QNG.pdf
+60,QNG,list,41,Xã Ngọk Réo,3,1,1,qd60_QNG.pdf
+60,QNG,list,42,Xã Ngọk Tụ,3,1,1,qd60_QNG.pdf
+60,QNG,list,43,Xã Kon Đào,3,1,1,qd60_QNG.pdf
+60,QNG,list,44,Xã Đăk Sao,3,1,1,qd60_QNG.pdf
+60,QNG,list,45,Xã Đăk Tờ Kan,3,1,1,qd60_QNG.pdf
+60,QNG,list,46,Xã Tu Mơ Rông,3,1,1,qd60_QNG.pdf
+60,QNG,list,47,Xã Măng Ri,3,1,1,qd60_QNG.pdf
+60,QNG,list,48,Xã Xốp,3,1,1,qd60_QNG.pdf
+60,QNG,list,49,Xã Ngọc Linh,3,1,1,qd60_QNG.pdf
+60,QNG,list,50,Xã Đăk Plô,3,1,1,qd60_QNG.pdf
+60,QNG,list,51,Xã Đăk Pék,3,1,1,qd60_QNG.pdf
+60,QNG,list,52,Xã Đăk Môn,3,1,1,qd60_QNG.pdf
+60,QNG,list,53,Xã Ya Ly,3,1,1,qd60_QNG.pdf
+60,QNG,list,54,Xã Ia Tơi,3,1,1,qd60_QNG.pdf
+60,QNG,list,55,Xã Đăk Kôi,3,1,1,qd60_QNG.pdf
+60,QNG,list,56,Xã Kon Braih,3,1,1,qd60_QNG.pdf
+60,QNG,list,57,Xã Đăk Rve,3,1,1,qd60_QNG.pdf
+60,QNG,list,58,Xã Măng Đen,3,1,1,qd60_QNG.pdf
+60,QNG,list,59,Xã Măng Bút,3,1,1,qd60_QNG.pdf
+60,QNG,list,60,Xã Kon Plông,3,1,1,qd60_QNG.pdf
+60,QNG,list,61,Xã Đăk Long,3,1,1,qd60_QNG.pdf
+60,QNG,list,62,Xã Ba Xa,3,1,1,qd60_QNG.pdf
+60,QNG,list,63,Xã Rờ Kơi,3,1,1,qd60_QNG.pdf
+60,QNG,list,64,Xã Mô Rai,3,1,1,qd60_QNG.pdf
+60,QNG,list,65,Xã Ia Đal,3,1,1,qd60_QNG.pdf
+60,QNI,list,1,Xã Quảng La,1,1,1,qd60_QNI.pdf
+60,QNI,list,2,Xã Thống Nhất,1,1,0,qd60_QNI.pdf
+60,QNI,list,3,Xã Hải Hòa,1,1,0,qd60_QNI.pdf
+60,QNI,list,4,Xã Tiên Yên,1,1,0,qd60_QNI.pdf
+60,QNI,list,5,Xã Quảng Hà,1,1,0,qd60_QNI.pdf
+60,QNI,list,6,Xã Lương Minh,1,1,1,qd60_QNI.pdf
+60,QNI,list,7,Xã Đông Ngũ,1,1,0,qd60_QNI.pdf
+60,QNI,list,8,Xã Kỳ Thượng,1,1,1,qd60_QNI.pdf
+60,QNI,list,9,Xã Hải Lạng,1,1,0,qd60_QNI.pdf
+60,QNI,list,10,Xã Ba Chẽ,1,1,1,qd60_QNI.pdf
+60,QNI,list,11,Xã Quảng Tân,1,1,1,qd60_QNI.pdf
+60,QNI,list,12,Xã Đường Hoa,1,1,1,qd60_QNI.pdf
+60,QNI,list,13,Xã Quảng Đức,1,1,1,qd60_QNI.pdf
+60,QNI,list,14,Xã Điền Xá,1,1,1,qd60_QNI.pdf
+60,QNI,list,15,Xã Hoành Mô,1,1,1,qd60_QNI.pdf
+60,QNI,list,16,Xã Lục Hồn,1,1,1,qd60_QNI.pdf
+60,QNI,list,17,Xã Bình Liêu,1,1,1,qd60_QNI.pdf
+60,QNI,list,18,Xã Hải Sơn,1,1,1,qd60_QNI.pdf
+60,QNI,list,19,Phường Hoành Bồ,1,1,0,qd60_QNI.pdf
+60,QNI,list,20,Xã Bình Khê,1,1,0,qd60_QNI.pdf
+60,QNI,list,21,Đặc khu Vân Đồn,1,1,1,qd60_QNI.pdf
+60,SLA,list,1,Phường Tô Hiệu,1,1,1,qd60_SLA.pdf
+60,SLA,list,2,Phường Thảo Nguyên,1,1,1,qd60_SLA.pdf
+60,SLA,list,3,Xã Mai Sơn,1,1,1,qd60_SLA.pdf
+60,SLA,list,4,Phường Mộc Châu,2,1,1,qd60_SLA.pdf
+60,SLA,list,5,Phường Mộc Sơn,2,1,1,qd60_SLA.pdf
+60,SLA,list,6,Phường Chiềng Cơi,2,1,1,qd60_SLA.pdf
+60,SLA,list,7,Phường Vân Sơn,2,1,1,qd60_SLA.pdf
+60,SLA,list,8,Phường Chiềng Sinh,2,1,1,qd60_SLA.pdf
+60,SLA,list,9,Phường Chiềng An,2,1,1,qd60_SLA.pdf
+60,SLA,list,10,Xã Chiềng Mung,3,1,1,qd60_SLA.pdf
+60,SLA,list,11,Xã Phù Yên,3,1,1,qd60_SLA.pdf
+60,SLA,list,12,Xã Quỳnh Nhai,3,1,1,qd60_SLA.pdf
+60,SLA,list,13,Xã Sông Mã,3,1,1,qd60_SLA.pdf
+60,SLA,list,14,Xã Yên Châu,3,1,1,qd60_SLA.pdf
+60,SLA,list,15,Xã Thuận Châu,3,1,1,qd60_SLA.pdf
+60,SLA,list,16,Xã Vân Hồ,3,1,1,qd60_SLA.pdf
+60,SLA,list,17,Xã Bắc Yên,3,1,1,qd60_SLA.pdf
+60,SLA,list,18,Xã Sốp Cộp,3,1,1,qd60_SLA.pdf
+60,SLA,list,19,Xã Mường La,3,1,1,qd60_SLA.pdf
+60,SLA,list,20,Xã Phiêng Khoài,3,1,1,qd60_SLA.pdf
+60,SLA,list,21,Xã Mường Cơi,3,1,1,qd60_SLA.pdf
+60,SLA,list,22,Xã Bình Thuận,3,1,1,qd60_SLA.pdf
+60,SLA,list,23,Xã Mường Sại,3,1,1,qd60_SLA.pdf
+60,SLA,list,24,Xã Chiềng Sơ,3,1,1,qd60_SLA.pdf
+60,SLA,list,25,Xã Ngọc Chiến,3,1,1,qd60_SLA.pdf
+60,SLA,list,26,Xã Tà Hộc,3,1,1,qd60_SLA.pdf
+60,SLA,list,27,Xã Pắc Ngà,3,1,1,qd60_SLA.pdf
+60,SLA,list,28,Xã Chiềng Khương,3,1,1,qd60_SLA.pdf
+60,SLA,list,29,Xã Tô Múa,3,1,1,qd60_SLA.pdf
+60,SLA,list,30,Xẫ Tân Phong,3,1,1,qd60_SLA.pdf
+60,SLA,list,31,Xã Yên Sơn,3,1,1,qd60_SLA.pdf
+60,SLA,list,32,Xã Nậm Lầu,3,1,1,qd60_SLA.pdf
+60,SLA,list,33,Xã Lóng Phiêng,3,1,1,qd60_SLA.pdf
+60,SLA,list,34,Xã Chiềng Lao,3,1,1,qd60_SLA.pdf
+60,SLA,list,35,Xã Mường Bang,3,1,1,qd60_SLA.pdf
+60,SLA,list,36,Xã Chiềng Sung,3,1,1,qd60_SLA.pdf
+60,SLA,list,37,Xã Chiềng Hặc,3,1,1,qd60_SLA.pdf
+60,SLA,list,38,Xã Mường Bú,3,1,1,qd60_SLA.pdf
+60,SLA,list,39,Xã Muổi Nọi,3,1,1,qd60_SLA.pdf
+60,SLA,list,40,Xã Chiềng La,3,1,1,qd60_SLA.pdf
+60,SLA,list,41,Xã Mường Khiêng,3,1,1,qd60_SLA.pdf
+60,SLA,list,42,Xã Chiềng Mai,3,1,1,qd60_SLA.pdf
+60,SLA,list,43,Xã Chiềng Sơn,3,1,1,qd60_SLA.pdf
+60,SLA,list,44,Xã Mường Giôn,3,1,1,qd60_SLA.pdf
+60,SLA,list,45,Xã Đoàn Kết,3,1,1,qd60_SLA.pdf
+60,SLA,list,46,Xã Tạ Khoa,3,1,1,qd60_SLA.pdf
+60,SLA,list,47,Xã Tà Xùa,3,1,1,qd60_SLA.pdf
+60,SLA,list,48,Xã Chiềng Hoa,3,1,1,qd60_SLA.pdf
+60,SLA,list,49,Xã Lóng Sập,3,1,1,qd60_SLA.pdf
+60,SLA,list,50,Xã Tường Hạ,3,1,1,qd60_SLA.pdf
+60,SLA,list,51,Xã Púng Bánh,3,1,1,qd60_SLA.pdf
+60,SLA,list,52,Xã Mường Chanh,3,1,1,qd60_SLA.pdf
+60,SLA,list,53,Xã Long Hẹ,3,1,1,qd60_SLA.pdf
+60,SLA,list,54,Xã Mường É,3,1,1,qd60_SLA.pdf
+60,SLA,list,55,Xã Tân Yên,3,1,1,qd60_SLA.pdf
+60,SLA,list,56,Xã Mường Chiên,3,1,1,qd60_SLA.pdf
+60,SLA,list,57,Xã Huổi Một,3,1,1,qd60_SLA.pdf
+60,SLA,list,58,Xã Chiềng Khoong,3,1,1,qd60_SLA.pdf
+60,SLA,list,59,Xã Mường Hung,3,1,1,qd60_SLA.pdf
+60,SLA,list,60,Xã Mường Lầm,3,1,1,qd60_SLA.pdf
+60,SLA,list,61,Xã Gia Phù,3,1,1,qd60_SLA.pdf
+60,SLA,list,62,Xã Xím Vàng,3,1,1,qd60_SLA.pdf
+60,SLA,list,63,Xã Co Mạ,3,1,1,qd60_SLA.pdf
+60,SLA,list,64,Xã Xuân Nha,3,1,1,qd60_SLA.pdf
+60,SLA,list,65,Xã Song Khủa,3,1,1,qd60_SLA.pdf
+60,SLA,list,66,Xã Phiêng Cằm,3,1,1,qd60_SLA.pdf
+60,SLA,list,67,Xã Phiêng Pằn,3,1,1,qd60_SLA.pdf
+60,SLA,list,68,Xã Nậm Ty,3,1,1,qd60_SLA.pdf
+60,SLA,list,69,Xã Bó Sinh,3,1,1,qd60_SLA.pdf
+60,SLA,list,70,Xã Suối Tọ,3,1,1,qd60_SLA.pdf
+60,SLA,list,71,Xã Kim Bon,3,1,1,qd60_SLA.pdf
+60,SLA,list,72,Xã Chiềng Sại,3,1,1,qd60_SLA.pdf
+60,SLA,list,73,Xã Mường Bám,3,1,1,qd60_SLA.pdf
+60,SLA,list,74,Xã Mường Lạn,3,1,1,qd60_SLA.pdf
+60,SLA,list,75,Xã Mường Lèo,3,1,1,qd60_SLA.pdf
+60,THO,list,1,Xã Cẩm Thủy,1,1,1,qd60_THO.pdf
+60,THO,list,2,Xã Kim Tân,1,1,0,qd60_THO.pdf
+60,THO,list,3,Xã Như Thanh,1,1,0,qd60_THO.pdf
+60,THO,list,4,Xã Sao Vàng,1,1,0,qd60_THO.pdf
+60,THO,list,5,Xã Điền Lư,2,1,1,qd60_THO.pdf
+60,THO,list,6,Xã Ngọc Lặc,2,1,1,qd60_THO.pdf
+60,THO,list,7,Xã Thạch Lập,2,1,1,qd60_THO.pdf
+60,THO,list,8,Xã Ngọc Liên,2,1,1,qd60_THO.pdf
+60,THO,list,9,Xã Minh Sơn,2,1,1,qd60_THO.pdf
+60,THO,list,10,Xã Kiên Thọ,2,1,1,qd60_THO.pdf
+60,THO,list,11,Xã Cẩm Thạch,2,1,1,qd60_THO.pdf
+60,THO,list,12,Xã Cẩm Tú,2,1,1,qd60_THO.pdf
+60,THO,list,13,Xã Cẩm Vân,2,1,1,qd60_THO.pdf
+60,THO,list,14,Xã Cẩm Tân,2,1,1,qd60_THO.pdf
+60,THO,list,15,Xã Vân Du,2,1,1,qd60_THO.pdf
+60,THO,list,16,Xã Ngọc Trạo,2,1,1,qd60_THO.pdf
+60,THO,list,17,Xã Thạch Bình,2,1,0,qd60_THO.pdf
+60,THO,list,18,Xã Xuân Du,2,1,1,qd60_THO.pdf
+60,THO,list,19,Xã Mậu Lâm,2,1,1,qd60_THO.pdf
+60,THO,list,20,Xã Yên Thọ,2,1,1,qd60_THO.pdf
+60,THO,list,21,Xã Thường Xuân,2,1,1,qd60_THO.pdf
+60,THO,list,22,Xã Mường Lát,3,1,1,qd60_THO.pdf
+60,THO,list,23,Xã Mường Chanh,3,1,1,qd60_THO.pdf
+60,THO,list,24,Xã Mường Lý,3,1,1,qd60_THO.pdf
+60,THO,list,25,Xã Nhi Sơn,3,1,1,qd60_THO.pdf
+60,THO,list,26,Xã Pù Nhi,3,1,1,qd60_THO.pdf
+60,THO,list,27,Xã Quang Chiểu,3,1,1,qd60_THO.pdf
+60,THO,list,28,Xã Tam Chung,3,1,1,qd60_THO.pdf
+60,THO,list,29,Xã Trung Lý,3,1,1,qd60_THO.pdf
+60,THO,list,30,Xã Hồi Xuân,3,1,1,qd60_THO.pdf
+60,THO,list,31,Xã Nam Xuân,3,1,1,qd60_THO.pdf
+60,THO,list,32,Xã Thiên Phủ,3,1,1,qd60_THO.pdf
+60,THO,list,33,Xã Hiền Kiệt,3,1,1,qd60_THO.pdf
+60,THO,list,34,Xã Phú Lệ,3,1,1,qd60_THO.pdf
+60,THO,list,35,Xã Trung Thành,3,1,1,qd60_THO.pdf
+60,THO,list,36,Xã Phú Xuân,3,1,1,qd60_THO.pdf
+60,THO,list,37,Xã Trung Sơn,3,1,1,qd60_THO.pdf
+60,THO,list,38,Xã Tam Lư,3,1,1,qd60_THO.pdf
+60,THO,list,39,Xã Quan Sơn,3,1,1,qd60_THO.pdf
+60,THO,list,40,Xã Trung Hạ,3,1,1,qd60_THO.pdf
+60,THO,list,41,Xã Na Mèo,3,1,1,qd60_THO.pdf
+60,THO,list,42,Xã Sơn Thủy,3,1,1,qd60_THO.pdf
+60,THO,list,43,Xã Sơn Điện,3,1,1,qd60_THO.pdf
+60,THO,list,44,Xã Mường Mìn,3,1,1,qd60_THO.pdf
+60,THO,list,45,Xã Tam Thanh,3,1,1,qd60_THO.pdf
+60,THO,list,46,Xã Linh Sơn,3,1,1,qd60_THO.pdf
+60,THO,list,47,Xã Đồng Lương,3,1,1,qd60_THO.pdf
+60,THO,list,48,Xã Văn Phú,3,1,1,qd60_THO.pdf
+60,THO,list,49,Xã Giao An,3,1,1,qd60_THO.pdf
+60,THO,list,50,Xã Yên Khương,3,1,1,qd60_THO.pdf
+60,THO,list,51,Xã Yên Thắng,3,1,1,qd60_THO.pdf
+60,THO,list,52,Xã Bá Thước,3,1,1,qd60_THO.pdf
+60,THO,list,53,Xã Thiết Ống,3,1,1,qd60_THO.pdf
+60,THO,list,54,Xã Văn Nho,3,1,1,qd60_THO.pdf
+60,THO,list,55,Xã Điền Quang,3,1,1,qd60_THO.pdf
+60,THO,list,56,Xã Quý Lương,3,1,1,qd60_THO.pdf
+60,THO,list,57,Xã Cổ Lũng,3,1,1,qd60_THO.pdf
+60,THO,list,58,Xã Pù Luông,3,1,1,qd60_THO.pdf
+60,THO,list,59,Xã Nguyệt Ấn,3,1,1,qd60_THO.pdf
+60,THO,list,60,Xã Thành Vinh,3,1,1,qd60_THO.pdf
+60,THO,list,61,Xã Thạch Quảng,3,1,1,qd60_THO.pdf
+60,THO,list,62,Xã Như Xuân,3,1,1,qd60_THO.pdf
+60,THO,list,63,Xã Thượng Ninh,3,1,1,qd60_THO.pdf
+60,THO,list,64,Xã Hóa Quỳ,3,1,1,qd60_THO.pdf
+60,THO,list,65,Xã Xuân Bình,3,1,1,qd60_THO.pdf
+60,THO,list,66,Xã Thanh Phong,3,1,1,qd60_THO.pdf
+60,THO,list,67,Xã Thanh Quân,3,1,1,qd60_THO.pdf
+60,THO,list,68,Xã Thanh Kỳ,3,1,1,qd60_THO.pdf
+60,THO,list,69,Xã Xuân Thái,3,1,1,qd60_THO.pdf
+60,THO,list,70,Xã Luận Thành,3,1,1,qd60_THO.pdf
+60,THO,list,71,Xã Tân Thành,3,1,1,qd60_THO.pdf
+60,THO,list,72,Xã Thắng Lộc,3,1,1,qd60_THO.pdf
+60,THO,list,73,Xã Xuân Chinh,3,1,1,qd60_THO.pdf
+60,THO,list,74,Xã Yên Nhân,3,1,1,qd60_THO.pdf
+60,THO,list,75,Xã Bát Mọt,3,1,1,qd60_THO.pdf
+60,THO,list,76,Xã Lương Sơn,3,1,1,qd60_THO.pdf
+60,THO,list,77,Xã Vạn Xuân,3,1,1,qd60_THO.pdf
+60,THO,list,78,Xã Thọ Bình,3,1,1,qd60_THO.pdf
+60,TNG,list,1,Xã Lam Vỹ,1,1,1,qd60_TNG.pdf
+60,TNG,list,2,Xã Bình Yên,1,1,1,qd60_TNG.pdf
+60,TNG,list,3,Xã Định Hoá,1,1,1,qd60_TNG.pdf
+60,TNG,list,4,Xã Yên Trạch,1,1,1,qd60_TNG.pdf
+60,TNG,list,5,Xã Trung Hội,1,1,1,qd60_TNG.pdf
+60,TNG,list,6,Xã Phú Đình,1,1,1,qd60_TNG.pdf
+60,TNG,list,7,Xã Bình Thành,1,1,1,qd60_TNG.pdf
+60,TNG,list,8,Xã Đức Lương,1,1,1,qd60_TNG.pdf
+60,TNG,list,9,Xã Phú Lạc,1,1,1,qd60_TNG.pdf
+60,TNG,list,10,Phường Đức Xuân,1,1,1,qd60_TNG.pdf
+60,TNG,list,11,Phường Bắc Kạn,1,1,1,qd60_TNG.pdf
+60,TNG,list,12,Phường Linh Sơn,1,1,1,qd60_TNG.pdf
+60,TNG,list,13,Xã Nam Hoà,1,1,1,qd60_TNG.pdf
+60,TNG,list,14,Xã Đồng Hỷ,1,1,1,qd60_TNG.pdf
+60,TNG,list,15,Xã Võ Nhai,1,1,1,qd60_TNG.pdf
+60,TNG,list,16,Phường Phúc Thuận,1,1,0,qd60_TNG.pdf
+60,TNG,list,17,Xã Tân Cương,1,1,1,qd60_TNG.pdf
+60,TNG,list,18,Xã Thành Công,1,1,0,qd60_TNG.pdf
+60,TNG,list,19,Xã An Khánh,1,1,1,qd60_TNG.pdf
+60,TNG,list,20,Phường Phan Đình Phùng,1,1,0,qd60_TNG.pdf
+60,TNG,list,21,Phường Tích Lương,1,1,0,qd60_TNG.pdf
+60,TNG,list,22,Phường Quyết Thắng,1,1,0,qd60_TNG.pdf
+60,TNG,list,23,Phường Quan Triều,1,1,0,qd60_TNG.pdf
+60,TNG,list,24,Xã Vô Tranh,1,1,1,qd60_TNG.pdf
+60,TNG,list,25,Xã Kim Phượng,1,1,1,qd60_TNG.pdf
+60,TNG,list,26,Xã Phượng Tiến,1,1,1,qd60_TNG.pdf
+60,TNG,list,27,Xã Tân Khánh,1,1,1,qd60_TNG.pdf
+60,TNG,list,28,Xã Tân Thành,1,1,1,qd60_TNG.pdf
+60,TNG,list,29,Xã Trại Cau,1,1,1,qd60_TNG.pdf
+60,TNG,list,30,Xã Phú Thịnh,1,1,1,qd60_TNG.pdf
+60,TNG,list,31,Xã Đại Từ,1,1,1,qd60_TNG.pdf
+60,TNG,list,32,Xã La Bằng,1,1,1,qd60_TNG.pdf
+60,TNG,list,33,Xã Phú Xuyên,1,1,1,qd60_TNG.pdf
+60,TNG,list,34,Xã Quân Chu,1,1,1,qd60_TNG.pdf
+60,TNG,list,35,Xã Vạn Phú,1,0,1,qd60_TNG.pdf
+60,TNG,list,36,Xã Đại Phúc,1,1,1,qd60_TNG.pdf
+60,TNG,list,37,Xã Phú Lương,1,1,1,qd60_TNG.pdf
+60,TNG,list,38,Xã Hợp Thành,2,1,1,qd60_TNG.pdf
+60,TNG,list,39,Xã Văn Hán,2,1,1,qd60_TNG.pdf
+60,TNG,list,40,Xã La Hiên,2,1,1,qd60_TNG.pdf
+60,TNG,list,41,Xã Quang Sơn,2,1,1,qd60_TNG.pdf
+60,TNG,list,42,Xã Văn Lăng,2,1,1,qd60_TNG.pdf
+60,TNG,list,43,Xã Chợ Rã,2,1,1,qd60_TNG.pdf
+60,TNG,list,44,Xã Thanh Thịnh,2,1,1,qd60_TNG.pdf
+60,TNG,list,45,Xã Chợ Mới,2,1,1,qd60_TNG.pdf
+60,TNG,list,46,Xã Chợ Đồn,2,1,1,qd60_TNG.pdf
+60,TNG,list,47,Xã Vĩnh Thông,3,1,1,qd60_TNG.pdf
+60,TNG,list,48,Xã Phủ Thông,3,1,1,qd60_TNG.pdf
+60,TNG,list,49,Xã Bạch Thông,3,1,1,qd60_TNG.pdf
+60,TNG,list,50,Xã Cẩm Giàng,3,1,1,qd60_TNG.pdf
+60,TNG,list,51,Xã Ngân Sơn,3,1,1,qd60_TNG.pdf
+60,TNG,list,52,Xã Bằng Vân,3,1,1,qd60_TNG.pdf
+60,TNG,list,53,Xã Thượng Quan,3,1,1,qd60_TNG.pdf
+60,TNG,list,54,Xã Nà Phặc,3,1,1,qd60_TNG.pdf
+60,TNG,list,55,Xã Phúc Lộc,3,1,1,qd60_TNG.pdf
+60,TNG,list,56,Xã Hiệp Lực,3,1,1,qd60_TNG.pdf
+60,TNG,list,57,Xã Tràng Xá,3,1,1,qd60_TNG.pdf
+60,TNG,list,58,Xã Dân Tiến,3,1,1,qd60_TNG.pdf
+60,TNG,list,59,Xã Sảng Mộc,3,1,1,qd60_TNG.pdf
+60,TNG,list,60,Xã Nghinh Tường,3,1,1,qd60_TNG.pdf
+60,TNG,list,61,Xã Thần Sa,3,1,1,qd60_TNG.pdf
+60,TNG,list,62,Xã Bằng Thành,3,1,1,qd60_TNG.pdf
+60,TNG,list,63,Xã Thượng Minh,3,1,1,qd60_TNG.pdf
+60,TNG,list,64,Xã Cao Minh,3,1,1,qd60_TNG.pdf
+60,TNG,list,65,Xã Ba Bể,3,1,1,qd60_TNG.pdf
+60,TNG,list,66,Xã Đồng Phúc,3,1,1,qd60_TNG.pdf
+60,TNG,list,67,Xã Nghiên Loan,3,1,1,qd60_TNG.pdf
+60,TNG,list,68,Xã Thanh Mai,3,1,1,qd60_TNG.pdf
+60,TNG,list,69,Xã Tân Kỳ,3,1,1,qd60_TNG.pdf
+60,TNG,list,70,Xã Nam Cường,3,1,1,qd60_TNG.pdf
+60,TNG,list,71,Xã Nghĩa Tá,3,1,1,qd60_TNG.pdf
+60,TNG,list,72,Xã Quảng Bạch,3,1,1,qd60_TNG.pdf
+60,TNG,list,73,Xã Yên Thịnh,3,1,1,qd60_TNG.pdf
+60,TNG,list,74,Xã Yên Phong,3,1,1,qd60_TNG.pdf
+60,TNG,list,75,Xã Côn Minh,3,1,1,qd60_TNG.pdf
+60,TNG,list,76,Xã Cường Lợi,3,1,1,qd60_TNG.pdf
+60,TNG,list,77,Xã Na Rì,3,1,1,qd60_TNG.pdf
+60,TNG,list,78,Xã Trần Phú,3,1,1,qd60_TNG.pdf
+60,TNG,list,79,Xã Văn Lang,3,1,1,qd60_TNG.pdf
+60,TNG,list,80,Xã Xuân Dương,3,1,1,qd60_TNG.pdf
+60,TNG,list,81,Xã Yên Bình,3,1,1,qd60_TNG.pdf
+60,TNG,list,82,Xã Phong Quang,3,1,1,qd60_TNG.pdf
+60,TQU,list,1,Xã Chiêm Hoá,1,1,1,qd60_TQU.pdf
+60,TQU,list,2,Xã Yên Nguyên,1,1,1,qd60_TQU.pdf
+60,TQU,list,3,Xã Hàm Yên,1,1,1,qd60_TQU.pdf
+60,TQU,list,4,Xã Thái Hoà,1,1,1,qd60_TQU.pdf
+60,TQU,list,5,Xã Bình Xa,1,1,1,qd60_TQU.pdf
+60,TQU,list,6,Xã Xuân Vân,1,1,1,qd60_TQU.pdf
+60,TQU,list,7,Xã Thái Bình,1,1,1,qd60_TQU.pdf
+60,TQU,list,8,Xã Yên Sơn,1,1,1,qd60_TQU.pdf
+60,TQU,list,9,Xã Phú Lương,1,1,1,qd60_TQU.pdf
+60,TQU,list,10,Xã Sơn Thuỷ,1,1,1,qd60_TQU.pdf
+60,TQU,list,11,Xã Sơn Dương,1,1,1,qd60_TQU.pdf
+60,TQU,list,12,Xã Bình Ca,1,1,1,qd60_TQU.pdf
+60,TQU,list,13,Xã Hồng Sơn,1,1,1,qd60_TQU.pdf
+60,TQU,list,14,Xã Trường Sinh,1,1,1,qd60_TQU.pdf
+60,TQU,list,15,Phường Mỹ Lâm,1,1,0,qd60_TQU.pdf
+60,TQU,list,16,Phường Minh Xuân,1,1,0,qd60_TQU.pdf
+60,TQU,list,17,Phường An Tường,1,1,0,qd60_TQU.pdf
+60,TQU,list,18,Phường Bình Thuận,1,1,0,qd60_TQU.pdf
+60,TQU,list,19,Phường Hà Giang 1,1,1,1,qd60_TQU.pdf
+60,TQU,list,20,Phường Hà Giang 2,1,1,1,qd60_TQU.pdf
+60,TQU,list,21,Xã Vị Xuyên,1,1,1,qd60_TQU.pdf
+60,TQU,list,22,Xã Bắc Quang,1,1,1,qd60_TQU.pdf
+60,TQU,list,23,Xã Nà Hang,2,1,1,qd60_TQU.pdf
+60,TQU,list,24,Xã Kim Bình,2,1,1,qd60_TQU.pdf
+60,TQU,list,25,Xã Thái Sơn,2,1,1,qd60_TQU.pdf
+60,TQU,list,26,Xã Phù Lưu,2,1,1,qd60_TQU.pdf
+60,TQU,list,27,Xã Yên Phú,2,1,1,qd60_TQU.pdf
+60,TQU,list,28,Xã Nhữ Khê,2,1,1,qd60_TQU.pdf
+60,TQU,list,29,Xã Tân Thanh,2,1,1,qd60_TQU.pdf
+60,TQU,list,30,Xã Tân Trào,2,1,1,qd60_TQU.pdf
+60,TQU,list,31,Xã Minh Thanh,2,1,1,qd60_TQU.pdf
+60,TQU,list,32,Xã Bằng Hành,2,1,1,qd60_TQU.pdf
+60,TQU,list,33,Xã Hùng An,2,1,1,qd60_TQU.pdf
+60,TQU,list,34,Xã Vĩnh Tuy,2,1,1,qd60_TQU.pdf
+60,TQU,list,35,Xã Đồng Yên,2,1,1,qd60_TQU.pdf
+60,TQU,list,36,Xã Tân Trịnh,2,1,1,qd60_TQU.pdf
+60,TQU,list,37,Xã Thượng Lâm,3,1,1,qd60_TQU.pdf
+60,TQU,list,38,Xã Lâm Bình,3,1,1,qd60_TQU.pdf
+60,TQU,list,39,Xã Bình An,3,1,1,qd60_TQU.pdf
+60,TQU,list,40,Xã Minh Quang,3,1,1,qd60_TQU.pdf
+60,TQU,list,41,Xã Côn Lôn,3,1,1,qd60_TQU.pdf
+60,TQU,list,42,Xã Hồng Thái,3,1,1,qd60_TQU.pdf
+60,TQU,list,43,Xã Yên Hoa,3,1,1,qd60_TQU.pdf
+60,TQU,list,44,Xã Thượng Nông,3,1,1,qd60_TQU.pdf
+60,TQU,list,45,Xã Hoà An,3,1,1,qd60_TQU.pdf
+60,TQU,list,46,Xã Tân An,3,1,1,qd60_TQU.pdf
+60,TQU,list,47,Xã Yên Lập,3,1,1,qd60_TQU.pdf
+60,TQU,list,48,Xã Kiên Đài,3,1,1,qd60_TQU.pdf
+60,TQU,list,49,Xã Tân Mỹ,3,1,1,qd60_TQU.pdf
+60,TQU,list,50,Xã Trung Hà,3,1,1,qd60_TQU.pdf
+60,TQU,list,51,Xã Tri Phú,3,1,1,qd60_TQU.pdf
+60,TQU,list,52,Xã Bạch Xa,3,1,1,qd60_TQU.pdf
+60,TQU,list,53,Xã Hùng Đức,3,1,1,qd60_TQU.pdf
+60,TQU,list,54,Xã Tân Long,3,1,1,qd60_TQU.pdf
+60,TQU,list,55,Xã Kiến Thiết,3,1,1,qd60_TQU.pdf
+60,TQU,list,56,Xã Lực Hành,3,1,1,qd60_TQU.pdf
+60,TQU,list,57,Xã Trung Sơn,3,1,1,qd60_TQU.pdf
+60,TQU,list,58,Xã Hùng Lợi,3,1,1,qd60_TQU.pdf
+60,TQU,list,59,Xã Đông Thọ,3,1,1,qd60_TQU.pdf
+60,TQU,list,60,Xã Lũng Cú,3,1,1,qd60_TQU.pdf
+60,TQU,list,61,Xã Đồng Văn,3,1,1,qd60_TQU.pdf
+60,TQU,list,62,Xã Sà Phìn,3,1,1,qd60_TQU.pdf
+60,TQU,list,63,Xã Phố Bảng,3,1,1,qd60_TQU.pdf
+60,TQU,list,64,Xã Lũng Phìn,3,1,1,qd60_TQU.pdf
+60,TQU,list,65,Xã Sủng Máng,3,1,1,qd60_TQU.pdf
+60,TQU,list,66,Xã Sơn Vĩ,3,1,1,qd60_TQU.pdf
+60,TQU,list,67,Xã Mèo Vạc,3,1,1,qd60_TQU.pdf
+60,TQU,list,68,Xã Khâu Vai,3,1,1,qd60_TQU.pdf
+60,TQU,list,69,Xã Niêm Sơn,3,1,1,qd60_TQU.pdf
+60,TQU,list,70,Xã Tát Ngà,3,1,1,qd60_TQU.pdf
+60,TQU,list,71,Xã Thắng Mố,3,1,1,qd60_TQU.pdf
+60,TQU,list,72,Xã Bạch Đích,3,1,1,qd60_TQU.pdf
+60,TQU,list,73,Xã Yên Minh,3,1,1,qd60_TQU.pdf
+60,TQU,list,74,Xã Mậu Duệ,3,1,1,qd60_TQU.pdf
+60,TQU,list,75,Xã Ngọc Long,3,1,1,qd60_TQU.pdf
+60,TQU,list,76,Xã Du Già,3,1,1,qd60_TQU.pdf
+60,TQU,list,77,Xã Đường Thượng,3,1,1,qd60_TQU.pdf
+60,TQU,list,78,Xã Lùng Tám,3,1,1,qd60_TQU.pdf
+60,TQU,list,79,Xã Cán Tỷ,3,1,1,qd60_TQU.pdf
+60,TQU,list,80,Xã Nghĩa Thuận,3,1,1,qd60_TQU.pdf
+60,TQU,list,81,Xã Quản Bạ,3,1,1,qd60_TQU.pdf
+60,TQU,list,82,Xã Tùng Vài,3,1,1,qd60_TQU.pdf
+60,TQU,list,83,Xã Yên Cường,3,1,1,qd60_TQU.pdf
+60,TQU,list,84,Xã Đường Hồng,3,1,1,qd60_TQU.pdf
+60,TQU,list,85,Xã Bắc Mê,3,1,1,qd60_TQU.pdf
+60,TQU,list,86,Xã Minh Ngọc,3,1,1,qd60_TQU.pdf
+60,TQU,list,87,Xã Minh Sơn,3,1,1,qd60_TQU.pdf
+60,TQU,list,88,Xã Giáp Trung,3,1,1,qd60_TQU.pdf
+60,TQU,list,89,Xã Ngọc Đường,3,1,1,qd60_TQU.pdf
+60,TQU,list,90,Xã Lao Chải,3,1,1,qd60_TQU.pdf
+60,TQU,list,91,Xã Thanh Thuỷ,3,1,1,qd60_TQU.pdf
+60,TQU,list,92,Xã Phú Linh,3,1,1,qd60_TQU.pdf
+60,TQU,list,93,Xã Linh Hồ,3,1,1,qd60_TQU.pdf
+60,TQU,list,94,Xã Bạch Ngọc,3,1,1,qd60_TQU.pdf
+60,TQU,list,95,Xã Việt Lâm,3,1,1,qd60_TQU.pdf
+60,TQU,list,96,Xã Minh Tân,3,1,1,qd60_TQU.pdf
+60,TQU,list,97,Xã Thuận Hoà,3,1,1,qd60_TQU.pdf
+60,TQU,list,98,Xã Tùng Bá,3,1,1,qd60_TQU.pdf
+60,TQU,list,99,Xã Thượng Sơn,3,1,1,qd60_TQU.pdf
+60,TQU,list,100,Xã Cao Bồ,3,1,1,qd60_TQU.pdf
+60,TQU,list,101,Xã Tân Quang,3,1,1,qd60_TQU.pdf
+60,TQU,list,102,Xã Đồng Tâm,3,1,1,qd60_TQU.pdf
+60,TQU,list,103,Xã Liên Hiệp,3,1,1,qd60_TQU.pdf
+60,TQU,list,104,Xã Tiên Yên,3,1,1,qd60_TQU.pdf
+60,TQU,list,105,Xã Xuân Giang,3,1,1,qd60_TQU.pdf
+60,TQU,list,106,Xã Bằng Lang,3,1,1,qd60_TQU.pdf
+60,TQU,list,107,Xã Yên Thành,3,1,1,qd60_TQU.pdf
+60,TQU,list,108,Xã Quang Bình,3,1,1,qd60_TQU.pdf
+60,TQU,list,109,Xã Thông Nguyên,3,1,1,qd60_TQU.pdf
+60,TQU,list,110,Xã Hồ Thầu,3,1,1,qd60_TQU.pdf
+60,TQU,list,111,Xã Nậm Dịch,3,1,1,qd60_TQU.pdf
+60,TQU,list,112,Xã Tân Tiến,3,1,1,qd60_TQU.pdf
+60,TQU,list,113,Xã Hoàng Su Phì,3,1,1,qd60_TQU.pdf
+60,TQU,list,114,Xã Thàng Tín,3,1,1,qd60_TQU.pdf
+60,TQU,list,115,Xã Bản Máy,3,1,1,qd60_TQU.pdf
+60,TQU,list,116,Xã Pờ Ly Ngài,3,1,1,qd60_TQU.pdf
+60,TQU,list,117,Xã Xín Mần,3,1,1,qd60_TQU.pdf
+60,TQU,list,118,Xã Pà Vầy Sủ,3,1,1,qd60_TQU.pdf
+60,TQU,list,119,Xã Nấm Dẩn,3,1,1,qd60_TQU.pdf
+60,TQU,list,120,Xã Trung Thịnh,3,1,1,qd60_TQU.pdf
+60,TQU,list,121,Xã Khuôn Lùng,3,1,1,qd60_TQU.pdf
+60,TQU,list,122,Xã Tiên Nguyên,3,1,1,qd60_TQU.pdf
+60,TQU,list,123,Xã Quảng Nguyên,3,1,1,qd60_TQU.pdf
+60,VLO,list,1,Phường Đông Thành,1,1,0,qd60_VLO.pdf
+60,VLO,list,2,Phường Trà Vinh,1,1,0,qd60_VLO.pdf
+60,VLO,list,3,Phường Nguyệt Hóa,1,1,0,qd60_VLO.pdf
+60,VLO,list,4,Phường Hòa Thuận,1,1,0,qd60_VLO.pdf
+60,VLO,list,5,Xã Trà Côn,1,1,0,qd60_VLO.pdf
+60,VLO,list,6,Xã Long Hiệp,1,1,0,qd60_VLO.pdf
+60,VLO,list,7,Xã Đôn Châu,1,1,0,qd60_VLO.pdf
+60,VLO,list,8,Xã Ngũ Lạc,1,1,0,qd60_VLO.pdf
+60,VLO,list,9,Xã Cầu Kè,1,1,0,qd60_VLO.pdf
+60,VLO,list,10,Xã Trà Cú,1,1,0,qd60_VLO.pdf
+60,VLO,list,11,Xã Lưu Nghiệp Anh,1,1,0,qd60_VLO.pdf
+60,VLO,list,12,Xã Cầu Ngang,1,1,0,qd60_VLO.pdf
+60,VLO,list,13,Xã Châu Thành,1,1,0,qd60_VLO.pdf
+60,VLO,list,14,Xã Tập Ngãi,1,1,0,qd60_VLO.pdf
+60,VLO,list,15,Xã Tiểu Cần,1,1,0,qd60_VLO.pdf
+60,VLO,list,16,Xã Phong Thạnh,1,1,0,qd60_VLO.pdf
+60,VLO,list,17,Xã Hùng Hòa,1,1,0,qd60_VLO.pdf
+60,VLO,list,18,Xã Hưng Mỹ,1,1,0,qd60_VLO.pdf
+60,VLO,list,19,Xã Long Vĩnh,1,1,0,qd60_VLO.pdf
+60,VLO,list,20,Xã An Phú Tân,1,1,0,qd60_VLO.pdf
+60,VLO,list,21,Xã Tân Hòa,1,1,0,qd60_VLO.pdf
+60,VLO,list,22,Xã Tập Sơn,2,1,0,qd60_VLO.pdf
+60,VLO,list,23,Xã Hàm Giang,2,1,0,qd60_VLO.pdf
+60,VLO,list,24,Xã Song Lộc,2,1,0,qd60_VLO.pdf
+60,VLO,list,25,Xã Đại An,2,1,0,qd60_VLO.pdf
+60,VLO,list,26,Xã Hiệp Mỹ,2,1,0,qd60_VLO.pdf
+60,VLO,list,27,Xã Ngãi Tứ,2,1,0,qd60_VLO.pdf
+60,VLO,list,28,Xã Bình Phú,2,1,0,qd60_VLO.pdf
+60,VLO,list,29,Xã Vinh Kim,2,1,0,qd60_VLO.pdf
+60,VLO,list,30,Xã Nhị Trường,2,1,0,qd60_VLO.pdf

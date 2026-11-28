@@ -39,6 +39,8 @@ uv run python -m pipeline serve        # http://127.0.0.1:8765 (uv installs the 
 uv run python -m pipeline all          # download (cached in data/raw/) → build web/data/*.json
 uv run python -m pipeline build lenses # rebuild one step (see pipeline/build/__init__.py for the order)
 uv run python -m pipeline package      # vnciv.zip (the site, ready to upload)
+uv run python -m pipeline refresh --check      # which sources have a newer release (the weekly check)
+uv run python -m pipeline refresh ibtracs      # update one source: download, diff, rebuild, test (docs/DATA_REFRESH.md)
 uv run python -m unittest discover -s tests   # data checks (those that read data/raw or data/interim skip until `all` has run)
 QA_LANG=vi uv run --with playwright python tools/qa.py   # every view in a browser (also QA_LANG=en)
 uv run --with playwright python tools/regress.py        # 33 fixed-bug journeys in a browser (about 5 minutes; not in CI)
@@ -52,6 +54,10 @@ Developer pages, served locally only (the deploy drops `web/dev/`): `/dev/art.ht
 The first `all` downloads about 550 MB (about 600 MB in `data/raw/`). The province statistics were parsed from NSO publications into the tidy CSVs
 in `data/stats/` by the scripts in `pipeline/nso/` (see `data/stats/SOURCES.md`); they are committed, so a rebuild does not
 need the NSO servers.
+
+**Updating the data.** A weekly workflow opens an issue when a source has a newer release, naming the command for each;
+[docs/DATA_REFRESH.md](docs/DATA_REFRESH.md) lists every source's release schedule, its `pipeline refresh` command,
+what to check and the gotchas.
 
 ## Embed this map
 
@@ -149,3 +155,5 @@ Database is © 2021 Thang Le Quoc, MIT licence. Wikidata and CHELSA are CC0; NOA
 OurAirports are public domain. NSO statistics state no licence (official figures, reused with attribution); VCCI's PCI is free
 to reuse with attribution.
 The look is inspired by turn-based 4X strategy games; every glyph and texture is drawn in code.
+Fonts (web/fonts, SIL Open Font License 1.1): Be Vietnam Pro (The Be Vietnam Pro Project Authors) and Lora (The Lora
+Project Authors), subset to Latin + Vietnamese; the Lora subset is renamed "AtlasVN Serif", as its Reserved Font Name requires.

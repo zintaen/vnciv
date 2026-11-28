@@ -330,6 +330,8 @@ export default {
   "Open source": "Mã nguồn mở",
   "Source on GitHub": "Mã nguồn trên GitHub",
   "The atlas itself is open source under the MIT licence:": "Bản thân atlas là mã nguồn mở theo giấy phép MIT:",
+  "Fonts: Be Vietnam Pro and Lora (shown as \"AtlasVN Serif\"), SIL Open Font License 1.1.": "Phông chữ: Be Vietnam Pro và Lora (mang tên \"AtlasVN Serif\"), giấy phép SIL Open Font License 1.1.",
+  "Font licences": "Giấy phép phông chữ",
   "More": "Thêm",
   "More: data, map tools, share": "Thêm: dữ liệu, công cụ trên bản đồ, chia sẻ",
   "On the map": "Trên bản đồ",

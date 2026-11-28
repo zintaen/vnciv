@@ -58,18 +58,18 @@ AT = "'#at=3119,7510,5.05'"
 # Map toggles: ON('id') → is that switch on; the default set Anh chose (the "Sinh động / Lively" preset).
 ON = "((id) => __app.ui.mapToggles().find((x) => x.id === id)?.on)"
 DEFAULT_ON = (f"['roads','rail','hubs','rivers','wonders','places','ambient','trees','homes','seasons','boats','tet','military','traffic',"
-              f"'hexlife','daynight','weather'].map({ON})")
+              f"'hexlife','daynight','weather','wind','lightning','street'].map({ON})")
 DEFAULT_OFF = (f"['resources','trade','communes','relics','worship','hospitals','universities','markets','beaches','reserves','metro','bridges',"
                f"'peaks','passes','lakes','gates','parks','crafts','battles','festivals','sealevel','growth','npc','atmos-sound','now-aq','now-quakes','now-storms',"
                f"'seasoncal','communes-density'].map({ON})")
 # The presets of "Show on the map" (app/api.js PRESETS, docs/DATA_CONTRACTS.md): the switches each one turns on, apart
 # from military and the Display settings (Effects, sound, day–night, living tiles, palette, language), which a preset
 # never touches.
-LIVELY = ["roads", "rail", "hubs", "rivers", "wonders", "places", "traffic", "ambient", "trees", "homes", "seasons", "boats", "tet", "weather"]
+LIVELY = ["roads", "rail", "hubs", "rivers", "wonders", "places", "traffic", "ambient", "trees", "homes", "seasons", "boats", "tet", "weather", "wind", "lightning", "street"]
 PRESETS = {"clean": ["roads", "rail", "rivers", "places"], "lively": LIVELY,
            "everything": LIVELY + ["peaks", "passes", "lakes", "gates", "parks", "crafts", "festivals", "battles", "relics", "worship", "hospitals",
                                    "universities", "markets", "beaches", "reserves", "metro", "bridges", "communes"]}
-ONSET = "__app.ui.mapToggles().filter((x) => x.on && !['motion', 'military', 'daynight', 'hexlife', 'atmos-sound'].includes(x.id)).map((x) => x.id).sort().join()"
+ONSET = "__app.ui.mapToggles().filter((x) => x.on && !['motion', 'military', 'daynight', 'hexlife', 'atmos-sound', 'sky'].includes(x.id)).map((x) => x.id).sort().join()"
 PRESET_STATE = (f"[{ONSET}, __app.ui.mapPreset(), [...document.querySelectorAll('.ml-preset[aria-pressed=true]')].map((b) => b.dataset.preset).join(),"
                 f" {ON}('military'), history.length - window.__h0]")
 

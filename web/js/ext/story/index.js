@@ -14,7 +14,7 @@ import { buildChapters, fmtDate } from "./chapters.js";
 import { evTitle } from "./more.js";
 
 const MODE = "story";
-const THEMES = [["history", "History and heritage"], ["growth", "Economy and cities"], ["nature", "Nature and hazards"], ["people", "People"]];
+const THEMES = [["occasion", "Occasions"], ["history", "History and heritage"], ["growth", "Economy and cities"], ["nature", "Nature and hazards"], ["people", "People"]];
 const HL = "#f2d27a";
 // chapter → the fly-along that ends it (ext/explore/fly.js JOURNEYS): the railway, the Mekong, the Red River at Thăng Long
 const FLY = { railway: "rail_ns", mekong: "mekong", thanglong: "red" };
@@ -27,7 +27,8 @@ export async function install(app) {
   const NEEDS = { expressway: { roads: "living_roads" }, hcmc: { built: "living_built" }, bacninh: { geo: "geo" }, forest: { forest: "forest_loss" },
     highlands: { ethnic: "ethnic" }, rice: { living: "living" }, unesco: { wonders: "wonders" }, thanglong: { wonders: "wonders" }, sea: { places: "places" },
     // "lens:<id>": a lens's per-hex values (they load on demand; chapters.js reads them from D.lenses)
-    mekong: { lensLow: "lens:low_lying" }, ageing: { lensAgeing: "lens:ageing_index" }, floods: { lensDD: "lens:disaster_deaths" } };
+    mekong: { lensLow: "lens:low_lying" }, ageing: { lensAgeing: "lens:ageing_index" }, floods: { lensDD: "lens:disaster_deaths" },
+    tet: { living: "living", geo: "geo", lensMig: "lens:net_migration_rate" }, quockhanh: { wonders: "wonders" }, thongnhat: { borders: "borders_history" } };
   const ready = (id) => Object.keys(NEEDS[id] || {}).every((k) => extra[k] !== undefined);
   let chapters = [], byId = new Map();
   const rebuild = () => {
@@ -37,6 +38,8 @@ export async function install(app) {
     byId = new Map(chapters.map((c) => [c.id, c]));
   };
   rebuild();
+  // the Tết dates order the Occasions group (ext/living loads the same file at start)
+  app.loadData("living").then((d) => { if (extra.living === undefined) { extra.living = d; rebuild(); } }, () => {});
   async function ensure(id) {
     const want = Object.entries(NEEDS[id] || {}).filter(([k]) => extra[k] === undefined);
     if (!want.length) return;
@@ -62,10 +65,14 @@ export async function install(app) {
   const pickBox = pick.querySelector(".story-pick");
   const focusables = (root) => [...root.querySelectorAll("button, select, input, a[href], [tabindex]:not([tabindex='-1'])")].filter((e) => !e.disabled && e.getClientRects().length);
   // chapters grouped by theme (rebuilt on each open: a chapter's step count is known once its data has loaded)
+  // Occasions: the one whose window holds today (occasions.js `soon`) first, then by the next date
+  const byNext = (a, b) => (b.soon - a.soon) || String(a.next || "9").localeCompare(String(b.next || "9"));
+  const when = (c) => (c.next ? `<em class="story-when${c.soon ? " story-soon" : ""}">${esc(t(c.soon ? "Coming up: {date}" : "Next: {date}", { date: fmtDate(c.next) }))}</em>` : "");
   const themesHtml = () => THEMES.map(([id, name]) => {
     const cs = chapters.filter((c) => c.theme === id);
-    return cs.length ? `<h3>${esc(t(name))}</h3><ul class="story-list story-grid">${cs.map((c) => `<li><button type="button" class="story-ch" data-ch="${esc(c.id)}"><b>${esc(c.title)}</b>
-      <span>${esc(c.blurb)}${ready(c.id) ? ` · ${esc(t("{n} steps", { n: c.steps.length }))}` : ""}</span></button></li>`).join("")}</ul>` : "";
+    if (id === "occasion") cs.sort(byNext);
+    return cs.length ? `<h3>${esc(t(name))}</h3><ul class="story-list story-grid">${cs.map((c) => `<li><button type="button" class="story-ch${c.soon ? " is-soon" : ""}" data-ch="${esc(c.id)}"><b>${esc(c.title)}</b>
+      ${when(c)}<span>${esc(c.blurb)}${ready(c.id) ? ` · ${esc(t("{n} steps", { n: c.steps.length }))}` : ""}</span></button></li>`).join("")}</ul>` : "";
   }).join("");
   function openPicker() {
     if (!pick.hidden) return;
@@ -242,13 +249,16 @@ export async function install(app) {
       return `<button type="button" class="btn story-fly" data-act="fly"${j ? ` title="${esc(j.title)}"` : ""}><span aria-hidden="true">✈</span> ${esc(t("Fly along the route"))}</button>`;
     }
     if (ch.id === "rice") return `<button type="button" class="btn story-fly" data-act="cal"><span aria-hidden="true">🗓</span> ${esc(t("Open the Season calendar"))}</button>`;
+    if (ch.id === "tet") return `<button type="button" class="btn story-fly" data-act="travel"><span aria-hidden="true">🚗</span> ${esc(t("Travel time from TP. Hồ Chí Minh (estimate)"))}</button>`;
+    if (ch.id === "thongnhat") return `<button type="button" class="btn story-fly" data-act="borders"><span aria-hidden="true">🗺</span> ${esc(t("See the 1976 boundaries"))}</button>`;
     return "";
   }
 
   // the History events that belong to the chapter (history.json `story`), on the last step
   function relatedHtml(ch) {
     if (view.i !== ch.steps.length - 1) return "";
-    const evs = (history?.events || []).filter((e) => (e.story || []).includes(ch.id));
+    const extraIds = new Set(ch.events || []);
+    const evs = (history?.events || []).filter((e) => (e.story || []).includes(ch.id) || extraIds.has(e.id));
     if (!evs.length) return "";
     return `<details class="story-rel"><summary>${esc(t("Related events ({n})", { n: evs.length }))}</summary><ul>${evs.map((e) => `<li>
       <span class="story-yr">${esc(fmtDate(e.date))}</span> ${e.x != null ? `<button type="button" class="tl-link story-ev" data-act="ev" data-x="${e.x}" data-y="${e.y}">${esc(evTitle(e))}</button>` : esc(evTitle(e))}</li>`).join("")}</ul></details>`;
@@ -265,6 +275,8 @@ export async function install(app) {
     else if (act === "chapters") { opener = btn; close(); openPicker(); }
     else if (act === "fly") { const id = FLY[view.ch.id]; opener = btn; close(); app.explore?.fly(id); }
     else if (act === "cal") { opener = btn; close(); app.explore?.seasons?.open(); }
+    else if (act === "travel") { const c = (D.cities || []).find((x) => x.id === "SG"); opener = btn; close(); app.travel?.open(c?.x, c?.y); }
+    else if (act === "borders") { opener = btn; close(); app.borders?.show("1976"); }
     else if (act === "ev") app.flyTo(+b.dataset.x, +b.dataset.y, Math.max(app.cam.scale, (app.cam.fitScale || app.cam.scale) * 4), 900);
   });
   function step(d) {
@@ -319,6 +331,9 @@ function injectStyle() {
   background: rgba(0,0,0,.25); border: 1px solid rgba(201,164,92,.4); border-radius: 5px; }
 .story-ch b { font: 600 14px var(--serif); color: var(--gold-bright); }
 .story-ch span { color: var(--ink-dim); font-size: 12px; }
+.story-when { font-style: normal; font-size: 11.5px; color: var(--ink-dim); }
+.story-when.story-soon { color: #f2d27a; font-weight: 600; }
+.story-ch.is-soon { border-color: var(--gold-bright); background: rgba(201,164,92,.14); }
 .story-ch:hover, .story-ch:focus-visible { background: rgba(201,164,92,.16); outline: 2px solid var(--gold-bright); outline-offset: 1px; }
 .story-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); }
 .story-rel { margin: 8px 0 0; font-size: 12px; }

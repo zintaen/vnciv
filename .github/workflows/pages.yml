@@ -31,7 +31,7 @@ jobs:
         run: |
           node tools/i18n/check_dups.mjs
           python3 tools/i18n/gen.py
-          git diff --exit-code web/js/i18n/vi-data.js # the committed dictionary is the generated one
+          git diff --exit-code web/js/i18n/vi-data.js web/js/i18n/vi-data-more.js # the committed dictionaries are the generated ones
           node tools/check_format.mjs vi
           node tools/check_format.mjs en
       - name: JS syntax

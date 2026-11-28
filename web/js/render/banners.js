@@ -24,8 +24,8 @@ import { compact, fixed, popShort } from "../format.js";
 import { isCapital } from "../world.js";
 import { cityIsDot } from "./art/city.js";
 
-const SERIF = '"Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif';
-const SANS = "-apple-system, system-ui, sans-serif";
+const SERIF = 'AtlasVN Serif, "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif';
+const SANS = "Be Vietnam Pro, -apple-system, system-ui, sans-serif";
 
 // Two layouts: the full plate, and a compact one for the national view where plates crowd each other.
 const LAYOUTS = {
@@ -501,6 +501,13 @@ function paintBanner(ctx, ox, oy, W, m, L, col, { selected, showYields, ptr = nu
 
 const SPRITE_MAX = 500;
 const sprites = new Map(); // key -> {m, canvas, cssW, cssH}
+
+/** Forget every measured width and drawn plate (main.js: the page fonts landed after the first banners were drawn). */
+export function resetBannerText() {
+  metrics.clear();
+  tabWidths.clear();
+  sprites.clear();
+}
 
 function newCanvas(w, h) {
   if (typeof OffscreenCanvas !== "undefined") return new OffscreenCanvas(w, h);

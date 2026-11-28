@@ -85,7 +85,7 @@ export function createLinker(app) {
     const inset = 22;
     const inside = cx >= area.x0 + 4 && cx <= area.x1 - 4 && cy >= area.y0 + 4 && cy <= area.y1 - 4;
     ctx.save();
-    ctx.font = "600 12px -apple-system, 'Segoe UI', system-ui, sans-serif";
+    ctx.font = "600 12px Be Vietnam Pro, -apple-system, 'Segoe UI', system-ui, sans-serif";
     ctx.textBaseline = "middle";
     ctx.lineJoin = "round";
     if (inside) {

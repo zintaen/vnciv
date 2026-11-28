@@ -124,7 +124,10 @@ const CSS = `
 `;
 
 export function install(app) {
-  if (!webglAvailable()) return; // no WebGL: no button, the 2D map is all there is
+  // No WebGL: no button, the 2D map is all there is. The probe (a throwaway WebGL context, ~20 ms) waits for idle
+  // time instead of holding up the page's start; a #view3d=1 link asks it at once.
+  let gl3 = null;
+  const has3d = () => (gl3 ??= webglAvailable());
   const w = app.w, g = w.grid, n = g.size;
   const M = app.motion;
   const perf = app.perf ? (app.perf.view3d = []) : []; // ms of CPU per 3D frame (window.__app.perf.view3d)
@@ -151,6 +154,7 @@ export function install(app) {
 
   const btn = app.ui?.addTopButton?.({ id: "btn-view3d", menu: true, icon: "🧊", label: t("3D view"), title: t("Tilted 3D view: hexes rise with elevation, or with the lens's values (Esc leaves)"), onClick: () => toggle() });
   btn?.setAttribute("aria-pressed", "false");
+  (window.requestIdleCallback || setTimeout)(() => { if (!has3d() && btn) btn.hidden = true; }, { timeout: 4000 });
 
   // --- data → GPU -------------------------------------------------------------------------------------------------
   function heightsFor(lens) {
@@ -611,7 +615,7 @@ export function install(app) {
 
 
   function enter() {
-    if (on) return;
+    if (on || !has3d()) return;
     if (!canvas && !initGL()) return;
     on = true; M?.pause?.(true);
     const map = document.getElementById("map");

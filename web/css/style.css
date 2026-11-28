@@ -1,3 +1,14 @@
+/* Fonts drawn for Vietnamese (SIL Open Font Licence, fonts/*-OFL.txt), subset to Latin + Vietnamese (WOFF2; how:
+   fonts/FONTS.txt): Be Vietnam Pro (400, 600) for the interface, and for the brand, titles and map labels "AtlasVN
+   Serif", Lora renamed (one variable file, 400-700; Lora is a Reserved Font Name, so the subset carries another).
+   index.html preloads the serif (the loading screen and the brand). Until a file lands, the "Fallback" faces stand in: a
+   local Arial / Times scaled to the same width and line metrics, so the swap moves nothing. */
+@font-face { font-family: "Be Vietnam Pro"; font-style: normal; font-weight: 100 500; font-display: swap; src: url("../fonts/be-vietnam-pro-400.woff2") format("woff2"); }
+@font-face { font-family: "Be Vietnam Pro"; font-style: normal; font-weight: 600 900; font-display: swap; src: url("../fonts/be-vietnam-pro-600.woff2") format("woff2"); }
+@font-face { font-family: "AtlasVN Serif"; font-style: normal; font-weight: 400 700; font-display: swap; src: url("../fonts/atlasvn-serif-400-700.woff2") format("woff2"); }
+@font-face { font-family: "Be Vietnam Pro Fallback"; src: local("Arial"), local("Helvetica"), local("Roboto"); size-adjust: 108.4%; ascent-override: 92.3%; descent-override: 24.5%; line-gap-override: 0%; }
+@font-face { font-family: "AtlasVN Serif Fallback"; src: local("Times New Roman"), local("Times"), local("Noto Serif"); size-adjust: 110.5%; ascent-override: 91%; descent-override: 24.8%; line-gap-override: 0%; }
+
 :root {
   --ink: #efe4c6;
   --ink-dim: #b9ab88;
@@ -6,8 +17,8 @@
   --panel: rgba(16, 25, 35, 0.98);
   --panel-2: rgba(28, 41, 56, 0.98);
   --line: rgba(201, 164, 92, 0.55);
-  --serif: "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
-  --sans: -apple-system, "Segoe UI", system-ui, sans-serif;
+  --serif: "AtlasVN Serif", "AtlasVN Serif Fallback", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+  --sans: "Be Vietnam Pro", "Be Vietnam Pro Fallback", -apple-system, "Segoe UI", system-ui, sans-serif;
   --topbar-h: 40px;
 }
 

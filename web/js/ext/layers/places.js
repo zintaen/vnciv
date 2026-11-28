@@ -3,8 +3,8 @@
 // cached map; labels never overlap each other (first placed wins, in priority order).
 import { t, lang } from "../../i18n.js";
 
-const SERIF = '"Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif';
-const SANS = '-apple-system, "Segoe UI", system-ui, sans-serif';
+const SERIF = 'AtlasVN Serif, "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif';
+const SANS = 'Be Vietnam Pro, -apple-system, "Segoe UI", system-ui, sans-serif';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const SLOGAN_W = 3600; // map units (720 km): the slogan's widest line never spans more of the sea than this
 

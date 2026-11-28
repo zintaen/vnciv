@@ -30,8 +30,8 @@ export function siteLabel() {
 export const IMG_W = 1600;
 export const IMG_H = 900;
 export const CAPTION_H = 118;
-const SERIF = '"Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif';
-const SANS = '-apple-system, "Segoe UI", system-ui, sans-serif';
+const SERIF = 'AtlasVN Serif, "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif';
+const SANS = 'Be Vietnam Pro, -apple-system, "Segoe UI", system-ui, sans-serif';
 const CREDIT = "Data: NSO Vietnam, WorldPop, ESA WorldCover, NOAA, WRI, Wikidata, Natural Earth, OCHA COD-AB, GeoNames, Wikipedia, © OpenStreetMap contributors";
 
 /** "CHELSA" / "Hansen/UMD/Google/USGS/NASA" for a lens source ({title, publisher}) that CREDIT does not already
@@ -284,7 +284,7 @@ const mark = typeof Image === "function" ? new Image() : null;
 export function makerBadge(ctx, right, bottom) {
   const text = t("{site} · by CyberSkill", { site: siteLabel() });
   ctx.save();
-  ctx.font = '600 13px -apple-system, "Segoe UI", system-ui, sans-serif';
+  ctx.font = '600 13px Be Vietnam Pro, -apple-system, "Segoe UI", system-ui, sans-serif';
   const hasMark = !!(mark?.complete && mark.naturalWidth);
   const tw = ctx.measureText(text).width, h = 26, w = tw + 18 + (hasMark ? 22 : 0), x = right - w, y = bottom - h;
   ctx.beginPath();

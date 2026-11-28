@@ -1,4 +1,4 @@
-"""python -m pipeline fetch | build [builder ...] | all | serve [port] | package"""
+"""python -m pipeline fetch | build [builder ...] | all | serve [port] | package | refresh <source> | refresh --check"""
 import sys
 
 from . import fetch, sources
@@ -17,6 +17,12 @@ def cmd_fetch():
 def cmd_build(*_):
     from .build import main
     main()
+
+
+def cmd_refresh(*args):
+    """One periodic source update: download, diff, rebuild, test (pipeline/refresh.py, docs/DATA_REFRESH.md)."""
+    from .refresh import main
+    sys.exit(main(list(args)))
 
 
 def cmd_serve(port="8765"):

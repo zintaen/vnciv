@@ -105,7 +105,7 @@ export function install(app) {
         subject: `borders-${D.frames[0].id}-${D.frames.at(-1).id}`, fit: "contain",
         segments: D.frames.map((f, i) => ({
           kicker: `${t("Historical boundaries")} · ${f.date.slice(0, 4)}`, title: VI ? f.title_vi || f.title : f.title,
-          caption: t("{n} province-level units", { n: f.count }),
+          caption: t(f.line17 ? "{n} province-level units in the North" : "{n} province-level units", { n: f.count }),
           source: (f.legal || []).map((l) => (VI ? l.text_vi || l.text : l.text)).join("; "),
           start: async () => { await app.borders.show(f.id); if (i === 0) app.home?.(0); },
         })),

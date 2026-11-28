@@ -73,8 +73,11 @@ def check(browser, base, n_ext, query, init, want_lang, want_dict):
     chunks = [u for u in urls if "/js/ext/" in u]
     if exts != n_ext or not chunks:
         fails.append(f"{exts} of {n_ext} extensions installed, {len(chunks)} extension chunks requested")
-    if any(u.endswith("/js/i18n/vi.js") for u in urls) != want_dict:
-        fails.append(f"dictionary requested: {not want_dict}, want {want_dict}")
+    for part in ("vi-core", "vi-more"):  # i18n.js: the first-screen part with the page, the rest after the first frame
+        if any(u.endswith(f"/js/i18n/{part}.js") for u in urls) != want_dict:
+            fails.append(f"dictionary {part} requested: {not want_dict}, want {want_dict}")
+    if want_lang == "vi" and (miss := pg.evaluate("[...window.__i18nMissing]")):
+        fails.append(f"untranslated after load: {miss[:5]}")
     if want_lang == "en" and pg.evaluate("document.getElementById('btn-pedia').title") != "What every number means and where it comes from":
         fails.append("English UI text missing")
     fails += [f"console: {e}" for e in errs[:5]]

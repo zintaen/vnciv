@@ -11,6 +11,7 @@ import { t, lang } from "../../i18n.js";
 import { int, fixed, pct, kindOf, yieldValue } from "../../format.js";
 import { WORLD_BANK as WB, WIKI } from "./sources.js";
 import { moreChapters, evText, evTitle } from "./more.js";
+import { occasionChapters } from "./occasions.js";
 
 const NSO = "https://www.nso.gov.vn/";
 const IBTRACS = "https://www.ncei.noaa.gov/products/international-best-track-archive";
@@ -273,5 +274,6 @@ export function buildChapters(D, { keepShort = false } = {}) {
   const fmtLens = (l, v) => (l.format === "pct" ? pct(v) : l.format === "int" ? int(v) : num1(v));
   const srcCite = (id) => { const s = (D.sources || []).find((x) => x.id === id); return s ? cite(t(s.title), s.homepage) : C_NSO(); };
   const more = moreChapters(D, { at, stAt, byAbbr, city, lens, nat, dated, fmtDate, T, raw, grid, states, provMean, fmtLens, srcCite });
-  return [doimoi, mekong, yagiCh, p34, ...more].filter((ch) => keepShort || ch.steps.length >= 4).map((ch) => ({ ...ch, steps: ch.steps.map((s) => ({ layers: [], cam: null, fit: null, hl: null, replay: null, ...s })) }));
+  const occ = occasionChapters(D, { at, stAt, byAbbr, city, nat, dated, fmtDate, T, raw, provMean, fmtLens, srcCite });
+  return [doimoi, mekong, yagiCh, p34, ...more, ...occ].filter((ch) => keepShort || ch.steps.length >= 4).map((ch) => ({ ...ch, steps: ch.steps.map((s) => ({ layers: [], cam: null, fit: null, hl: null, replay: null, ...s })) }));
 }

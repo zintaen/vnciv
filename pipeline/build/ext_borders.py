@@ -1,5 +1,6 @@
 """borders_history.json (lazy): the province map at each change since 1976, hex by hex, for the "Historical
-boundaries" mode (web/js/ext/borders).
+boundaries" mode (web/js/ext/borders); before that, the North's provinces of 1965 and 1968 (PRE_FRAMES), with the
+south of the 17th parallel left as one undivided region.
 
 Every frame before 2025 is built from the 708 districts of OCHA COD-AB 2020 (admin 2): a historical province is a set
 of 2020 districts, and a land hex takes the province of its 2020 district (the district under most of its 7 sample
@@ -33,6 +34,7 @@ from .world import LAT1, LON0, NCOL, NROW, RES, R, _key
 
 ADM2 = ("vnm_adm_gov_20201027_shp.zip", "vnm_admbnda_adm2_gov_20201027")
 CITY, PROV, ZONE = "city", "province", "zone"  # thành phố trực thuộc TW, tỉnh, đặc khu
+SOUTH = "south"  # 1954–1975 frames: everything south of the 17th parallel, one region, not split into provinces
 
 # --- the 2020 districts that the province map split differently -----------------------------------------------------
 HN_CORE = ["Quận Ba Đình", "Quận Bắc Từ Liêm", "Quận Cầu Giấy", "Huyện Đông Anh", "Quận Đống Đa", "Huyện Gia Lâm",
@@ -278,8 +280,87 @@ FRAMES = [
          ]),
 ]
 
+# --- before 1976: the North, 1965–1975 --------------------------------------------------------------------------------
+# Built backwards from the 1976 map: each frame's `ops` undo, on the frame after it, the merger that ended it (a split
+# here is the reverse of a resolution's merger). Only the North (Việt Nam Dân chủ Cộng hòa) is divided into provinces;
+# everything south of the 17th parallel is one region (SOUTH): two administrations drew different, often-changed
+# province maps there and no open source gives them at district level (see APPROX).
+WP_PC = "wp_phancap.json"
+SOUTH_NAME = "Phía nam vĩ tuyến 17"
+LINE17 = [  # shared by both frames: Bình Trị Thiên of 1976 back into Quảng Bình, Vĩnh Linh and the south side
+    ("split", "Bình Trị Thiên", [("Quảng Bình", PROV, P("Quảng Bình")),
+                                 ("Vĩnh Linh", ZONE, d("Quảng Trị", "Huyện Vĩnh Linh", "Huyện Cồn Cỏ")),
+                                 ("Bình Trị Thiên (nam)", SOUTH, [])]),
+    ("merge", ["Bình Trị Thiên (nam)"] + [n for n, _, _ in SOUTH_1976 if n != "Bình Trị Thiên"], SOUTH_NAME, SOUTH),
+]
+PRE_FRAMES = [
+    dict(id="1965", date="1965-04-21", count=28, count_note="derived", kinds={PROV: 25, CITY: 2, ZONE: 1}, line17=True,
+         title_vi="Miền Bắc (Việt Nam Dân chủ Cộng hòa): lập Bắc Thái, Nam Hà, Hà Tây",
+         title_en="The North (Democratic Republic of Vietnam): Bắc Thái, Nam Hà and Hà Tây formed",
+         legal=[("tvpl_1965.html", "Quyết định số 103-NQ-TVQH (21/4/1965) của Ủy ban Thường vụ Quốc hội nước Việt Nam Dân chủ Cộng hòa phê chuẩn việc thành lập các tỉnh Bắc Thái, Nam Hà, Hà Tây",
+                 "Decision 103-NQ-TVQH (21 Apr 1965) of the Standing Committee of the Democratic Republic of Vietnam's National Assembly approving the provinces of Bắc Thái, Nam Hà and Hà Tây")],
+         ops=[("split", "Vĩnh Phú", [("Phú Thọ", PROV, P("Phú Thọ")), ("Vĩnh Phúc", PROV, [])]),
+              ("split", "Hải Hưng", [("Hưng Yên", PROV, P("Hưng Yên")), ("Hải Dương", PROV, [])])],
+         changes=[
+             dict(vi="Hợp nhất Bắc Cạn và Thái Nguyên (Bắc Thái), Hà Nam và Nam Định (Nam Hà), Sơn Tây và Hà Đông (Hà Tây).",
+                  en="Bắc Cạn and Thái Nguyên merged (Bắc Thái), Hà Nam and Nam Định (Nam Hà), Sơn Tây and Hà Đông (Hà Tây).",
+                  cite=("tvpl_1965.html", "hợp nhất hai tỉnh Sơn Tây và Hà Đông thành một đơn vị hành chính mới lấy tên là tỉnh Hà tây")),
+             dict(vi="Miền Bắc có 27 tỉnh, thành phố trực thuộc Trung ương, cùng đặc khu Vĩnh Linh (phần huyện Vĩnh Linh phía bắc sông Bến Hải, trực thuộc Trung ương).",
+                  en="The North has 27 provinces and centrally governed cities, plus the Vĩnh Linh special zone (the part of Vĩnh Linh district north of the Bến Hải river, under the central government).",
+                  cite=(WP_PC, "Miền Bắc có 27 tỉnh thành")),
+             dict(vi="Vĩnh Phúc gồm thị xã Vĩnh Yên, Phúc Yên và các huyện Bình Xuyên, Đa Phúc, Kim Anh, Lập Thạch, Tam Dương, Vĩnh Tường, Yên Lạc, Yên Lãng (Đông Anh đã về Hà Nội năm 1961): nay là tỉnh Vĩnh Phúc năm 2020 cùng hai huyện Sóc Sơn và Mê Linh.",
+                  en="Vĩnh Phúc: the towns of Vĩnh Yên and Phúc Yên and the districts of Bình Xuyên, Đa Phúc, Kim Anh, Lập Thạch, Tam Dương, Vĩnh Tường, Yên Lạc and Yên Lãng (Đông Anh went to Hà Nội in 1961): today's Vĩnh Phúc of 2020 with Sóc Sơn and Mê Linh.",
+                  cite=("wp_vinh_phuc.json", "dân số 470.000 người, gồm 9 huyện")),
+             dict(vi="Hưng Yên gồm thị xã Hưng Yên và chín huyện Ân Thi, Khoái Châu, Kim Động, Mỹ Hào, Phù Cừ, Tiên Lữ, Văn Giang, Văn Lâm, Yên Mỹ, đúng các huyện của tỉnh Hưng Yên năm 2020; phần còn lại của Hải Hưng là Hải Dương.",
+                  en="Hưng Yên: Hưng Yên town and the nine districts of Ân Thi, Khoái Châu, Kim Động, Mỹ Hào, Phù Cừ, Tiên Lữ, Văn Giang, Văn Lâm and Yên Mỹ, the districts of Hưng Yên in 2020; the rest of Hải Hưng is Hải Dương.",
+                  cite=("wp_hung_yen.json", "Tỉnh Hưng Yên có thị xã Hưng Yên và 9 huyện: Ân Thi, Khoái Châu, Kim Động, Mỹ Hào, Phù Cừ, Tiên Lữ, Văn Giang, Văn Lâm, Yên Mỹ.")),
+         ]),
+    dict(id="1968", date="1968-01-26", count=26, count_note="derived", kinds={PROV: 23, CITY: 2, ZONE: 1}, line17=True,
+         title_vi="Miền Bắc (Việt Nam Dân chủ Cộng hòa): lập Vĩnh Phú, Hải Hưng",
+         title_en="The North (Democratic Republic of Vietnam): Vĩnh Phú and Hải Hưng formed",
+         legal=[("tvpl_1968.html", "Nghị quyết số 504-NQ/TVQH (26/1/1968) của Ủy ban Thường vụ Quốc hội nước Việt Nam Dân chủ Cộng hòa phê chuẩn việc hợp nhất tỉnh Vĩnh Phúc và Phú Thọ, tỉnh Hải Dương và Hưng Yên",
+                 "Resolution 504-NQ/TVQH (26 Jan 1968) of the Standing Committee of the Democratic Republic of Vietnam's National Assembly approving the mergers of Vĩnh Phúc with Phú Thọ and of Hải Dương with Hưng Yên")],
+         # undo the 27 Dec 1975 resolution on the 1976 map (whose northern provinces are as in December 1975)
+         ops=[("split", "Cao Lạng", [("Cao Bằng", PROV, P("Cao Bằng")), ("Lạng Sơn", PROV, [])]),
+              ("split", "Hà Tuyên", [("Hà Giang", PROV, P("Hà Giang")), ("Tuyên Quang", PROV, [])]),
+              ("split", "Hà Sơn Bình", [("Hòa Bình", PROV, P("Hòa Bình")), ("Hà Tây", PROV, [])]),
+              ("split", "Hà Nam Ninh", [("Ninh Bình", PROV, P("Ninh Bình")), ("Nam Hà", PROV, [])]),
+              ("split", "Nghệ Tĩnh", [("Nghệ An", PROV, P("Nghệ An")), ("Hà Tĩnh", PROV, [])]),
+              ("split", "Hoàng Liên Sơn", [("Lào Cai", PROV, P("Lào Cai")),
+                                           ("Nghĩa Lộ", PROV, d("Yên Bái", "Thị xã Nghĩa Lộ", "Huyện Văn Chấn", "Huyện Trạm Tấu", "Huyện Mù Cang Chải")
+                                            + d("Lai Châu", "Huyện Than Uyên", "Huyện Tân Uyên")),
+                                           ("Yên Bái", PROV, [])]),
+              ("move", d("Sơn La", "Huyện Bắc Yên", "Huyện Phù Yên"), "Sơn La", "Nghĩa Lộ")] + LINE17,
+         changes=[
+             dict(vi="Hợp nhất Vĩnh Phúc và Phú Thọ (Vĩnh Phú), Hải Dương và Hưng Yên (Hải Hưng).",
+                  en="Vĩnh Phúc and Phú Thọ merged (Vĩnh Phú), Hải Dương and Hưng Yên (Hải Hưng).",
+                  cite=("tvpl_1968.html", "Việc hợp nhất hai tỉnh Vĩnh Phúc và Phú Thọ thành một tỉnh lấy tên là tỉnh Vĩnh Phú")),
+             dict(vi="Đến năm 1975 miền Bắc có 2 thành phố trực thuộc Trung ương và 23 tỉnh, cùng đặc khu Vĩnh Linh; bản đồ này giữ nguyên đến Nghị quyết ngày 27/12/1975.",
+                  en="Until 1975 the North has 2 centrally governed cities and 23 provinces, plus the Vĩnh Linh special zone; this map holds until the resolution of 27 Dec 1975.",
+                  cite=(WP_PC, "Đến năm [[1975]], [[Việt Nam Dân chủ Cộng hòa]] có 2 thành phố trực thuộc trung ương và 23 tỉnh")),
+             dict(vi="Nghĩa Lộ gồm thị xã Nghĩa Lộ và các huyện Văn Chấn, Trạm Tấu, Mù Cang Chải, Than Uyên, Phù Yên, Bắc Yên; năm 1975 Bắc Yên và Phù Yên về Sơn La, phần còn lại vào Hoàng Liên Sơn.",
+                  en="Nghĩa Lộ: Nghĩa Lộ town and the districts of Văn Chấn, Trạm Tấu, Mù Cang Chải, Than Uyên, Phù Yên and Bắc Yên; in 1975 Bắc Yên and Phù Yên went to Sơn La and the rest into Hoàng Liên Sơn.",
+                  cite=("ws_1975_hop_nhat.json", "Hợp nhất tỉnh Yên Bái, tỉnh Lào Cai và tỉnh Nghĩa Lộ (trừ huyện Bắc Yên và huyện Phù Yên) thành một tỉnh mới, lấy tên là tỉnh Hoàng Liên Sơn")),
+             dict(vi="Đặc khu Vĩnh Linh: phần phía bắc sông Bến Hải của huyện Vĩnh Linh, trực thuộc Chính phủ Trung ương.",
+                  en="The Vĩnh Linh special zone: the part of Vĩnh Linh district north of the Bến Hải river, under the central government.",
+                  cite=("wp_vinh_linh.json", "Phần phía bắc [[sông Bến Hải]] được thành lập thành Đặc khu Vĩnh Linh, trực thuộc Chính phủ Trung ương")),
+         ]),
+]
+
 # Where the map is coarser than the law (district-level hexes, or a source that does not settle it).
 APPROX = [
+    dict(frames=["1965", "1968"],
+         vi="Phía nam vĩ tuyến 17 không được chia tỉnh trên bản đồ này. Từ 1954 đến 1975 ở đây có hai hệ thống phân chia hành chính khác nhau (của Việt Nam Cộng hòa và của Mặt trận Dân tộc Giải phóng miền Nam, sau là Chính phủ Cách mạng lâm thời), thay đổi nhiều lần; chưa có nguồn mở nêu ranh giới của chúng đến cấp huyện để vẽ lại cho đúng.",
+         en="South of the 17th parallel the map is not divided into provinces. From 1954 to 1975 two different administrative systems covered it (the Republic of Vietnam's, and that of the National Liberation Front, later the Provisional Revolutionary Government), each changed many times; no open source gives their boundaries at district level, so they are not drawn."),
+    dict(frames=["1965", "1968"],
+         vi="Đường vĩ tuyến 17 (1954–1975) được vẽ theo ranh giới năm 2020 giữa huyện Vĩnh Linh và Gio Linh (sông Bến Hải) rồi ranh giới Quảng Bình – Quảng Trị về phía tây; đường giới tuyến thật đi theo sông Bến Hải rồi một đường thẳng tới biên giới Lào. Xã Hướng Lập (nay thuộc Hướng Hóa), có nguồn tính vào đặc khu Vĩnh Linh, không được vẽ vào đặc khu.",
+         en="The 17th parallel line (1954–1975) follows the 2020 boundary between Vĩnh Linh and Gio Linh districts (the Bến Hải river), then the Quảng Bình – Quảng Trị boundary to the west; the real demarcation line followed the Bến Hải and then a straight line to the Lao border. Hướng Lập commune (now in Hướng Hóa), which some sources put in the Vĩnh Linh zone, is not drawn in it."),
+    dict(frames=["1965", "1968"],
+         vi="Đặc khu Vĩnh Linh vẽ bằng huyện Vĩnh Linh năm 2020 cùng đảo Cồn Cỏ (danh sách xã của đặc khu trong nguồn không nêu Cồn Cỏ). Hai khu tự trị Việt Bắc và Tây Bắc (cấp trên tỉnh, đến 12/1975) không được vẽ.",
+         en="The Vĩnh Linh zone is drawn as Vĩnh Linh district of 2020 plus Cồn Cỏ island (the zone's commune list in the source does not name Cồn Cỏ). The Việt Bắc and Tây Bắc autonomous regions (above the provinces, until Dec 1975) are not drawn."),
+    dict(frames=["1965", "1968"],
+         vi="Các điều chỉnh cấp xã giữa các tỉnh miền Bắc (ví dụ xã An Hòa từ Sơn Tây về Hòa Bình năm 1965; bốn xã Thường Tín và xã Hữu Hòa thuộc Hà Tây nay nằm trong huyện Thanh Trì của Hà Nội) nhỏ hơn một ô lục giác hoặc nằm trong một huyện năm 2020 và không được vẽ.",
+         en="Commune-level moves between northern provinces (e.g. An Hòa from Sơn Tây to Hòa Bình in 1965; four Thường Tín communes and Hữu Hòa, Hà Tây's then, now in Hà Nội's Thanh Trì) are smaller than a hex or inside one 2020 district and are not drawn."),
     dict(frames=["1976", "1977"], vi="Bốn xã của Thường Tín và xã Hữu Hòa (Thanh Oai) thuộc Hà Sơn Bình đến 1978 nay nằm trong huyện Thanh Trì; bản đồ vẽ cả huyện Thanh Trì thuộc Hà Nội.",
          en="Four Thường Tín communes and Hữu Hòa (Thanh Oai), Hà Sơn Bình's until 1978, now lie in Thanh Trì; the map draws all of Thanh Trì in Hà Nội."),
     dict(frames=["1978", "1979", "1982", "1989"], vi="Năm 1978 Hà Nội còn nhận một số xã của Quốc Oai, Chương Mỹ, Thanh Oai; ở cấp huyện của năm 2020, các huyện này vẫn vẽ thuộc Hà Sơn Bình.",
@@ -290,7 +371,7 @@ APPROX = [
          en="Trường Sa: the 28 Dec 1982 resolution moved Trường Sa district from Đồng Nai to Phú Khánh; frames before 1982 draw it with Đồng Nai on that basis (the district itself was set up in 1982)."),
     dict(frames=["1976", "1977", "1978", "1979", "1982", "1989", "1991-08", "1991-12"], vi="Hoàng Sa vẽ thuộc Quảng Nam – Đà Nẵng (nay Đà Nẵng) ở mọi mốc trước 1996; ngày lập huyện Hoàng Sa không có trong các nguồn trên.",
          en="Hoàng Sa is drawn with Quảng Nam – Đà Nẵng (now Đà Nẵng) in every frame before 1996; the date the Hoàng Sa district was set up is not in these sources."),
-    dict(frames=["1976", "1977", "1978", "1979", "1982", "1989", "1991-08", "1991-12", "1996", "2003"],
+    dict(frames=["1965", "1968", "1976", "1977", "1978", "1979", "1982", "1989", "1991-08", "1991-12", "1996", "2003"],
          vi="Bốn xã Đông Xuân, Tiến Xuân, Yên Bình, Yên Trung (Lương Sơn, Hòa Bình) vào Hà Nội năm 2008 nay thuộc Quốc Oai và Thạch Thất; bản đồ vẽ hai huyện này thuộc Hà Tây (hoặc Hà Nội, Hà Sơn Bình) cả trước 2008.",
          en="The four Lương Sơn communes (Đông Xuân, Tiến Xuân, Yên Bình, Yên Trung) that joined Hà Nội in 2008 now lie in Quốc Oai and Thạch Thất; before 2008 the map draws them with those districts, not with Hòa Bình."),
     dict(frames=None, vi="Các điều chỉnh cấp xã khác (ví dụ xã Đồng Nai 1981, thôn Vũng Rô 1993, xã Tân Đức và ấp C10 năm 2008) nhỏ hơn một ô lục giác và không được vẽ.",
@@ -300,6 +381,11 @@ APPROX = [
 RULES = {
     "frames": "One frame per change of the province map from 1976 to 2026, dated by the resolution (adoption; the 2008 "
               "merger and the 2026 frame by their dates in force, with the adoption date beside them). A year shows the last frame dated in or before it.",
+    "before1976": "Two earlier frames, 1965 and 1968, show the North (Democratic Republic of Vietnam) from the 21 Apr 1965 "
+                  "and 26 Jan 1968 resolutions of its National Assembly's Standing Committee; the 1968 map holds until the "
+                  "27 Dec 1975 resolution. They are built backwards from the 1976 map, undoing each merger with the "
+                  "districts its sources name. South of the 17th parallel is one region, not divided into provinces "
+                  "and not counted among them.",
     "cells": "Each frame's `cells` is a run-length list [province, run, province, run, …] over the map's land hexes in hex "
              "order (world.json owner ≥ 0), so its runs add up to `n_land`. Province is an index into the frame's `provinces`.",
     "districts": "Before 2025 a province is a set of 2020 districts (OCHA COD-AB 2020, admin 2); a land hex takes the "
@@ -311,16 +397,24 @@ RULES = {
     "2025": "The 2025 and 2026 frames are world.json's 34 provinces (OCHA COD-AB 2025) hex for hex.",
     "counts": "`count` is the number of province-level units the sources give for the end of that change "
               "(Wikipedia's year-by-year list); the 12 Aug 1991 count (49) is derived from the resolution (44 + 5 splits; "
-              "Bà Rịa – Vũng Tàu replaces the Vũng Tàu – Côn Đảo zone), as the list gives only the year-end 53.",
+              "Bà Rịa – Vũng Tàu replaces the Vũng Tàu – Côn Đảo zone), as the list gives only the year-end 53. The 1965 "
+              "(28) and 1968 (26) counts are the North's 27 and 25 provinces and cities (“Phân cấp hành chính Việt Nam”) "
+              "plus the Vĩnh Linh special zone, which that list leaves out.",
 }
 RULES_VI = {
     "frames": "Mỗi mốc là một lần bản đồ tỉnh thay đổi từ 1976 đến 2026, ghi theo ngày thông qua nghị quyết (riêng việc hợp "
               "nhất năm 2008 và mốc 2026 theo ngày có hiệu lực, kèm ngày thông qua). Một năm hiển thị mốc gần nhất trong hoặc trước năm đó.",
+    "before1976": "Hai mốc sớm hơn, 1965 và 1968, là miền Bắc (Việt Nam Dân chủ Cộng hòa) theo các văn bản ngày 21/4/1965 và "
+                  "26/1/1968 của Ủy ban Thường vụ Quốc hội; bản đồ 1968 giữ nguyên đến Nghị quyết ngày 27/12/1975. Hai mốc "
+                  "này dựng ngược từ bản đồ 1976, tách lại từng tỉnh đã hợp nhất theo các huyện mà nguồn nêu. Phía nam vĩ "
+                  "tuyến 17 là một vùng, không chia tỉnh và không tính vào số tỉnh.",
     "districts": "Trước 2025, mỗi tỉnh là một tập hợp huyện của năm 2020 (OCHA COD-AB 2020, cấp 2); mỗi ô đất thuộc tỉnh "
                  "chứa huyện của nó: huyện có nhiều trong 7 điểm mẫu của ô nhất, trong số các huyện của tỉnh cũ của ô.",
     "2025": "Mốc 2025 và 2026 là đúng 34 tỉnh, thành của bản đồ hiện tại (OCHA COD-AB 2025).",
     "counts": "Số tỉnh, thành mỗi mốc theo danh sách từng năm của Wikipedia; số 49 ngày 12/8/1991 được suy ra từ nghị quyết "
-              "(44 + 5 tỉnh tách; Bà Rịa – Vũng Tàu thay đặc khu), vì danh sách chỉ cho số cuối năm 53.",
+              "(44 + 5 tỉnh tách; Bà Rịa – Vũng Tàu thay đặc khu), vì danh sách chỉ cho số cuối năm 53. Số 28 (1965) và 26 "
+              "(1968) là 27 và 25 tỉnh, thành của miền Bắc theo “Phân cấp hành chính Việt Nam” cộng đặc khu Vĩnh Linh, "
+              "mà danh sách đó không tính.",
 }
 
 
@@ -440,7 +534,55 @@ def expand(units, by_prov, all_keys):
     return out
 
 
+def apply_ops(state, ops, fid, by_prov, all_keys):
+    """Apply one frame's operations (see FRAMES) to `state` {name: [kind, set of district keys]} in place."""
+    for op in ops:
+        kind = op[0]
+        if kind == "move":
+            _, units, src, dst = op
+            u = expand(units, by_prov, all_keys)
+            assert u <= state[src][1], f"{fid}: {sorted(u - state[src][1])} not in {src}"
+            state[src][1] -= u
+            state[dst][1] |= u
+        elif kind == "split":
+            _, old, news = op
+            rest = state.pop(old)[1]
+            for k, (name, knd, units) in enumerate(news):
+                u = rest if k == len(news) - 1 else expand(units, by_prov, all_keys)
+                assert u <= rest, f"{fid}: {name} takes units outside {old}"
+                assert name not in state, f"{fid}: {name} already exists"
+                rest = rest - u
+                state[name] = [knd, u]
+        elif kind == "new":
+            _, name, knd, parts = op
+            acc = set()
+            for src, units in parts:
+                u = expand(units, by_prov, all_keys) & state[src][1]
+                assert u, f"{fid}: nothing of {units} in {src}"
+                state[src][1] -= u
+                acc |= u
+            state[name] = [knd, acc]
+        elif kind == "drop":
+            assert not state[op[1]][1], f"{fid}: {op[1]} not empty"
+            del state[op[1]]
+        elif kind == "merge":
+            _, olds, new, knd = op
+            acc = set().union(*(state.pop(o)[1] for o in olds))
+            state.setdefault(new, [knd, set()])[1] |= acc
+            state[new][0] = knd
+        elif kind == "rename":
+            _, old, new, knd = op
+            state[new] = [knd, state.pop(old)[1]]
+        else:
+            raise ValueError(op)
+    union = set().union(*(v[1] for v in state.values()))
+    assert union == all_keys and sum(len(v[1]) for v in state.values()) == len(all_keys), f"{fid}: districts lost or doubled"
+    assert all(v[1] for v in state.values()), f"{fid}: an empty province"
+    return {n: (k, set(u)) for n, (k, u) in state.items()}
+
+
 def build_frames(dists):
+    """District sets of PRE_FRAMES + FRAMES, in that order (None for the map34 frames)."""
     all_keys = {k for k, _, _ in dists}
     by_prov = {}
     for k, p, _ in dists:
@@ -457,51 +599,13 @@ def build_frames(dists):
                 state[name][1].add(u)
     out = []
     for f in FRAMES:
-        if f.get("map34"):
-            out.append(None)
-            continue
-        for op in f.get("ops", []):
-            kind = op[0]
-            if kind == "move":
-                _, units, src, dst = op
-                u = expand(units, by_prov, all_keys)
-                assert u <= state[src][1], f"{f['id']}: {sorted(u - state[src][1])} not in {src}"
-                state[src][1] -= u
-                state[dst][1] |= u
-            elif kind == "split":
-                _, old, news = op
-                rest = state.pop(old)[1]
-                for k, (name, knd, units) in enumerate(news):
-                    u = rest if k == len(news) - 1 else expand(units, by_prov, all_keys)
-                    assert u <= rest, f"{f['id']}: {name} takes units outside {old}"
-                    rest = rest - u
-                    state[name] = [knd, u]
-            elif kind == "new":
-                _, name, knd, parts = op
-                acc = set()
-                for src, units in parts:
-                    u = expand(units, by_prov, all_keys) & state[src][1]
-                    assert u, f"{f['id']}: nothing of {units} in {src}"
-                    state[src][1] -= u
-                    acc |= u
-                state[name] = [knd, acc]
-            elif kind == "drop":
-                assert not state[op[1]][1], f"{f['id']}: {op[1]} not empty"
-                del state[op[1]]
-            elif kind == "merge":
-                _, olds, new, knd = op
-                acc = set().union(*(state.pop(o)[1] for o in olds))
-                state.setdefault(new, [knd, set()])[1] |= acc
-                state[new][0] = knd
-            elif kind == "rename":
-                _, old, new, knd = op
-                state[new] = [knd, state.pop(old)[1]]
-            else:
-                raise ValueError(op)
-        union = set().union(*(v[1] for v in state.values()))
-        assert union == all_keys and sum(len(v[1]) for v in state.values()) == len(all_keys), f"{f['id']}: districts lost or doubled"
-        out.append({n: (k, set(u)) for n, (k, u) in state.items()})
-    return out, by_prov
+        out.append(None if f.get("map34") else apply_ops(state, f.get("ops", []), f["id"], by_prov, all_keys))
+    # before 1976: backwards from the 1976 map, each frame undoing the merger that ended it
+    pre, later = [], out[0]
+    for f in reversed(PRE_FRAMES):
+        later = apply_ops({n: [k, set(u)] for n, (k, u) in later.items()}, f["ops"], f["id"], by_prov, all_keys)
+        pre.insert(0, later)
+    return pre + out, by_prov
 
 
 def members(units, by_prov):
@@ -542,7 +646,7 @@ def build():
     cite_ok = lambda name, quote: _norm(quote) in texts.setdefault(name, source_text(name))
     news = new_units()
     out = []
-    for f, st in zip(FRAMES, frames):
+    for f, st in zip(PRE_FRAMES + FRAMES, frames):
         for ch in f["changes"]:
             assert cite_ok(*ch["cite"]), f"{f['id']}: the sentence is not in {ch['cite'][0]}: {ch['cite'][1]}"
         if st is None:  # the 34 of world.json
@@ -550,7 +654,7 @@ def build():
             provs = [{"name": u["name"], "kind": CITY if u["name"] in cities else PROV, "from": sorted(u["olds"])} for u in news]
             vals = [W.owner[i] for i in land]
         else:
-            names = sorted(st, key=lambda n: (st[n][0] != CITY, n))
+            names = sorted(st, key=lambda n: (st[n][0] == SOUTH, st[n][0] != CITY, n))
             idx = {}
             for k, n in enumerate(names):
                 for u in st[n][1]:
@@ -558,15 +662,19 @@ def build():
             provs = [{"name": n, "kind": st[n][0], **members(st[n][1], by_prov)} for n in names]
             vals = [idx[dists[hd[i]][0]] for i in land]
         used = Counter(vals)
-        assert len(provs) == f["count"] == len(used), f"{f['id']}: {len(provs)} provinces, {len(used)} on the map, want {f['count']}"
-        kinds = Counter(p["kind"] for p in provs)
+        n_south = sum(p["kind"] == SOUTH for p in provs)
+        assert n_south == (1 if f.get("line17") else 0), f"{f['id']}: {n_south} south regions"
+        assert len(provs) - n_south == f["count"] and len(used) == len(provs), \
+            f"{f['id']}: {len(provs)} provinces, {len(used)} on the map, want {f['count']}"
+        kinds = Counter(p["kind"] for p in provs if p["kind"] != SOUTH)
         assert dict(kinds) == f["kinds"], f"{f['id']}: kinds {dict(kinds)} != {f['kinds']}"
         for p, k in zip(provs, range(len(provs))):
             p["hexes"] = used[k]
         out.append({
             "id": f["id"], "date": f["date"], **({"adopted": f["adopted"]} if "adopted" in f else {}),
             "count": f["count"], **({"count_note": f["count_note"]} if "count_note" in f else {}),
-            "kinds": dict(kinds), "title": f["title_en"], "title_vi": f["title_vi"],
+            "kinds": dict(kinds), **({"line17": True} if f.get("line17") else {}),
+            "title": f["title_en"], "title_vi": f["title_vi"],
             "legal": [{"text_vi": vi, "text": en, "url": page_url(src), "file": src,
                        "source": "borders_wiki" if src.startswith("wp_") else "borders_legal"} for src, vi, en in f["legal"]],
             "changes": [{"text": c["en"], "text_vi": c["vi"], "status": bool(c.get("status")), "url": page_url(c["cite"][0]),

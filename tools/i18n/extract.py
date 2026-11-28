@@ -22,10 +22,12 @@ INCLUDE={
  'wonders.json':[r'\.rules\[\]\.text',r'\.vintage\.\w+'],
  'world.json':[r'\.tables\.(cover|relief|water)\[\]\.(name|rule)',r'\.tables\.notes\.\w+'],
 }
-def candidates():
+def candidates(only=None):
     out=[]
     for f in sorted(glob.glob(D+'/*.json')):
-        b=os.path.basename(f); pats=[re.compile(p+'$') for p in INCLUDE.get(b,[])]
+        b=os.path.basename(f)
+        if only is not None and b not in only: continue
+        pats=[re.compile(p+'$') for p in INCLUDE.get(b,[])]
         def walk(x,p):
             if isinstance(x,dict):
                 for k,v in x.items(): walk(v,p+'.'+k)

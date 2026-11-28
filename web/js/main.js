@@ -4,7 +4,7 @@ import { watchApp } from "./app/telemetry.js"; // early: it reports uncaught err
 import { Camera } from "./camera.js";
 import { prepareWorld, applyLens, stateIndex } from "./world.js";
 import * as mapRender from "./render/map.js";
-import { drawBanners } from "./render/banners.js";
+import { drawBanners, resetBannerText } from "./render/banners.js";
 import { renderTopbar } from "./ui/topbar.js";
 import { showCellTooltip, showCityTooltip, showHtmlTooltip, hideTooltip } from "./ui/tooltip.js";
 import { initLensDock, formatLensValue, lensValueAt } from "./ui/lenses.js";
@@ -29,10 +29,11 @@ import { createSearchHighlight } from "./app/highlight.js";
 import { maybeWelcome } from "./app/welcome.js";
 import { initEmbed, openEmbedDialog } from "./app/embedui.js";
 import { cyberskillUrl, REPO_URL, GITHUB_SVG } from "./app/brand.js";
-import { t, lang, setLang } from "./i18n.js";
+import { t, lang, setLang, loadMore, onMore } from "./i18n.js";
 import { esc, setAirportNames } from "./format.js";
 import { decodeWorld, gunzip } from "./app/worldbin.js";
 import { initPwa } from "./app/pwa.js";
+import { prepareShore } from "./render/art/water.js";
 
 // Static text in index.html (titles, aria-labels, placeholders, the loading line, <title>, meta description) goes
 // through t() once, before anything else touches the DOM.
@@ -59,8 +60,8 @@ import { initPwa } from "./app/pwa.js";
       // cards in the left column (History, travel) end above the minimap: --minimap-h is its height, 0 while hidden
       document.documentElement.style.setProperty("--minimap-h", `${wrap.offsetHeight}px`);
     };
-    if (typeof ResizeObserver === "function") { const ro = new ResizeObserver(sync); ro.observe(wrap); ro.observe(at); } // fires on display: none too
-    sync();
+    // fires on display: none too, and once at the first layout (no forced layout while the page starts)
+    if (typeof ResizeObserver === "function") { const ro = new ResizeObserver(sync); ro.observe(wrap); ro.observe(at); } else sync();
   }
 }
 
@@ -134,6 +135,16 @@ const DOUBLE_MS = 260;
 const SELECT_ANIM_MS = 33; // ~30 fps while a state's border highlight animates
 const isMobile = () => matchMedia(PHONE_QUERY).matches; // phones, portrait or landscape (app/api.js)
 
+// The map's canvas text (banners, province names, labels) uses the page fonts (css/style.css @font-face), which canvas
+// never waits for: ask for the faces it uses now, and draw the first frame once they are in (they are small and asked
+// for first, so they normally land before the map data; FONT_WAIT caps the wait). If they come later, the banners and
+// the cached map redraw (with the startup batch when there is one).
+const FONT_WAIT = 400;
+const fontsP = document.fonts?.load ? Promise.all(['400 12px "AtlasVN Serif"', '700 12px "AtlasVN Serif"', '400 12px "Be Vietnam Pro"', '600 12px "Be Vietnam Pro"']
+  .map((f) => document.fonts.load(f))).catch(() => null) : Promise.resolve();
+let fontsIn = false;
+fontsP.then(() => { fontsIn = true; });
+
 async function main() {
   // Lenses: lenses_index.json (every lens without its per-hex values, ~35 kB) loads beside the core files and fills
   // lensFile / lensById in place (everything holds these same objects); a lens's values (data/lens/<id>.json) load
@@ -176,8 +187,15 @@ async function main() {
     if (!ref.values && lensById.get(ref.id) === ref) { const v = await fetchLensValues(ref.id); if (v && !ref.values) ref.values = v; }
     return ref.values || null;
   }
-  if (deep) { await Promise.all([lensesReady, sourcesP]); if (hashLens) await lensValues(hashLens); }
+  // (a link can open a panel or the Almanac at once: it waits for the whole dictionary too, i18n.js loadMore)
+  if (deep) { await Promise.all([lensesReady, sourcesP, loadMore()]); if (hashLens) await lensValues(hashLens); }
+  // The start is cut into tasks (decode, prepare, shoreline, first render) so no single one blocks for long on a phone.
+  const nextTask = () => new Promise((r) => setTimeout(r, 0));
+  await Promise.race([fontsP, new Promise((r) => setTimeout(r, FONT_WAIT))]); // (province names are fitted to the font)
   const w = prepareWorld(world, cities, { resources });
+  await nextTask();
+  prepareShore(w);
+  await nextTask();
   const state = {
     cities, lens: null, band: null, hoverCell: -1, selectedCity: null, selectedState: null, showResources: false, // power plants: off by default (a switch in the Map panel, R)
     highlight: null, // {cells?, cities?, states?, resources?, dimOthers?, color?} (render/overlays.js)
@@ -313,31 +331,95 @@ async function main() {
   // The first render covers only the screen (no margin: about half the pixels on a phone); the next one (the startup
   // batch below, or the first pan) has the margin. If extensions registered nothing, it comes once they are in.
   let leanFirst = true;
-  function renderStatic(lead = null) {
-    const t0 = performance.now();
+  function staticVp(lead) {
     const s = cam.scale;
     const v = cam.view();
     const margin = leanFirst ? 0 : CACHE_MARGIN;
     const m = margin / s;
     const ox = lead ? lead[0] * PAN_LEAD * m : 0, oy = lead ? lead[1] * PAN_LEAD * m : 0;
-    const vp = {
+    return {
       x0: v.x0 - m + ox, y0: v.y0 - m + oy, x1: v.x1 + m + ox, y1: v.y1 + m + oy, s, dpr,
       cssW: cam.w + 2 * margin, cssH: cam.h + 2 * margin,
     };
+  }
+  function sizeFor(cv, vp) {
     const W = Math.ceil(vp.cssW * dpr), H = Math.ceil(vp.cssH * dpr);
-    if (cache.cv.width !== W || cache.cv.height !== H) {
-      cache.cv.width = W;
-      cache.cv.height = H;
+    if (cv.width !== W || cv.height !== H) {
+      cv.width = W;
+      cv.height = H;
     }
+  }
+  const staticOpts = (hits) => ({
+    lens: state.lens, showResources: state.showResources, resourceFilter: state.resourceFilter, selectedCity: state.selectedCity, hits,
+    layers: staticLayers, app,
+  });
+  function renderStatic(lead = null) {
+    soonCancel();
+    const t0 = performance.now();
+    const vp = staticVp(lead);
+    sizeFor(cache.cv, vp);
     const hitsOut = {};
-    drawStatic(cctx, vp, w, {
-      lens: state.lens, showResources: state.showResources, resourceFilter: state.resourceFilter, selectedCity: state.selectedCity, hits: hitsOut,
-      layers: staticLayers, app,
-    });
+    drawStatic(cctx, vp, w, staticOpts(hitsOut));
     cache.hits = { resources: hitsOut.resources || [] };
     cache.vp = vp;
     cache.key = cacheKey();
+    cache.fonts = fontsIn;
     record(perf.static, performance.now() - t0);
+  }
+  // In the startup batch (below), a re-render while the cache still covers the view at this zoom is spread over
+  // several tasks: it draws into a second canvas in steps of about 8 ms (render/map.js drawStaticSteps) while the old
+  // cache stays on screen, then the two swap. As one task it was most of the page's main-thread blocking on a phone.
+  const soon = { cv: null, ctx: null, gen: null, key: null, vp: null, hits: null, timer: 0, ms: 0, cam: "" };
+  const soonCam = () => (cache.vp ? "" : `${cam.x},${cam.y},${cam.scale},${cam.w},${cam.h}`); // the first render follows the camera
+  function renderStaticSoon(lead) {
+    const key = cacheKey();
+    if (soon.gen && soon.key === key && soon.cam === soonCam()) return; // already on it
+    soonCancel();
+    soon.cv ??= document.createElement("canvas");
+    soon.ctx ??= soon.cv.getContext("2d");
+    soon.vp = staticVp(lead);
+    sizeFor(soon.cv, soon.vp);
+    soon.hits = {};
+    soon.key = key;
+    soon.fonts = fontsIn;
+    soon.cam = soonCam();
+    soon.ms = 0;
+    soon.gen = mapRender.drawStaticSteps(soon.ctx, soon.vp, w, staticOpts(soon.hits));
+    soon.timer = setTimeout(soonStep, 0);
+  }
+  function soonCancel() {
+    clearTimeout(soon.timer);
+    soon.timer = 0;
+    soon.gen = null;
+  }
+  function soonStep() {
+    soon.timer = 0;
+    if (!soon.gen) return;
+    if (soon.key !== cacheKey() || soon.cam !== soonCam() || soon.fonts !== fontsIn) { soonCancel(); requestDraw(); return; } // something changed: draw() starts over
+    const t0 = performance.now();
+    let done = false;
+    try {
+      while (!(done = soon.gen.next().done) && performance.now() - t0 < 8);
+    } catch (err) {
+      console.warn("static render failed", err);
+      soonCancel();
+      return;
+    }
+    soon.ms += performance.now() - t0;
+    if (!done) { soon.timer = setTimeout(soonStep, 0); return; }
+    soon.gen = null;
+    if (soon.key !== cacheKey()) { requestDraw(); return; }
+    [cache.cv, soon.cv] = [soon.cv, cache.cv];
+    [cctx, soon.ctx] = [soon.ctx, cctx];
+    cache.vp = soon.vp;
+    cache.key = soon.key;
+    cache.hits = { resources: soon.hits.resources || [] };
+    cache.fonts = soon.fonts;
+    soon.cv.width = soon.cv.height = 0; // free the old picture (the next one sizes it again)
+    record(perf.static, soon.ms);
+    if (!bootAt) { bootAt = performance.now(); leanFirst = false; } // (that was the first render)
+    requestDraw();
+    scheduleWarm();
   }
 
   // --- sprite warm-up ----------------------------------------------------------------------------------------
@@ -412,12 +494,21 @@ async function main() {
       // A pure pan (same layer, same zoom) that ran off an edge: lead the new cache in that direction.
       const pan = sameKey && cam.scale === c.s && !gestureZoom
         ? [v.x0 < c.x0 ? -1 : v.x1 > c.x1 ? 1 : 0, v.y0 < c.y0 ? -1 : v.y1 > c.y1 ? 1 : 0] : null;
-      renderStatic(pan);
-      if (!bootAt) { bootAt = performance.now(); leanFirst = false; } // the next render (the startup batch, a pan) adds the margin
-      if (!settling) scheduleWarm();
+      if (!settling && deferStatic(c, v, ratio)) renderStaticSoon(pan);
+      else {
+        renderStatic(pan);
+        if (!bootAt) { bootAt = performance.now(); leanFirst = false; } // the next render (the startup batch, a pan) adds the margin
+        if (!settling) scheduleWarm();
+      }
     }
 
     const vp = cache.vp;
+    if (!vp) { // the first render is still on its way (renderStaticSoon), under the loading screen
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.fillStyle = OCEAN_BG;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      return;
+    }
     const k = cam.scale / vp.s;
     const [dx, dy] = cam.toScreen(vp.x0, vp.y0);
     // (the cache is opaque: the ocean fill shows only where it does not cover the screen, e.g. while zooming out)
@@ -455,6 +546,10 @@ async function main() {
   // Panning off the cache or zooming renders at once.
   const BOOT_MS = 6000, HOLD_MS = 250;
   let bootAt = 0, holdUntil = 0, holdTimer = 0;
+  // the startup batch's render, spread over several tasks (renderStaticSoon): the cache still covers the view
+  // (and the first render, while the loading screen still covers the map)
+  const deferStatic = (c, v, ratio) => !document.hidden && (c ? !!(bootAt && performance.now() - bootAt <= BOOT_MS && cache.cv.width && !fade.vp &&
+    v.x0 >= c.x0 && v.y0 >= c.y0 && v.x1 <= c.x1 && v.y1 <= c.y1 && Math.abs(ratio - 1) <= 1e-3) : !bootAt && !!document.getElementById("loading"));
   function holdStatic(c, v, ratio) {
     const now = performance.now();
     const inside = c && cache.cv.width && v.x0 >= c.x0 && v.y0 >= c.y0 && v.x1 <= c.x1 && v.y1 <= c.y1;
@@ -1830,17 +1925,36 @@ async function main() {
   watchApp(app);
 
   // --- go --------------------------------------------------------------------------------------------------------
+  // The loading screen goes once the map is drawn, but not before it was on screen once: on a fast load the map can be
+  // ready before the loading screen was ever painted (the first paint can come mid-parse), and then the first screen's
+  // largest text (the LCP) would be some small label that arrives seconds later. Its element timing entry
+  // (elementtiming in index.html) says it was presented; browsers without Element Timing wait two frames.
+  let loadingSeen = false;
+  const canTime = typeof PerformanceObserver === "function" && PerformanceObserver.supportedEntryTypes?.includes("element");
+  if (canTime) new PerformanceObserver((l, o) => { if (l.getEntries().some((e) => e.identifier === "loading")) { loadingSeen = true; o.disconnect(); } }).observe({ type: "element", buffered: true });
+  function hideLoading() {
+    const el = document.getElementById("loading");
+    if (!el || el.dataset.going) return;
+    el.dataset.going = "1";
+    const t0 = performance.now();
+    const go = () => ((loadingSeen || !canTime) && cache.vp) || performance.now() - t0 > 3000 || document.hidden ? el.remove() : requestAnimationFrame(go);
+    requestAnimationFrame(() => requestAnimationFrame(go));
+    setTimeout(() => document.hidden && el.remove(), 600); // (no frames in a background tab)
+  }
   renderTopbar(nation);
   resize();
   setLens(null);
   dock.render(null, null);
   if (!lensFile.lenses.length) {
-    document.getElementById("loading").remove(); // the first frame paints while lenses_index.json downloads
+    hideLoading(); // the first frame paints while lenses_index.json downloads
     await lensesReady;
     dock.render(shownLens(), state.band);
   }
   url.applyCurrent(true); // after the home fit, so "at" zoom is relative to it
-  document.getElementById("loading")?.remove();
+  // anything drawn before the rest of the dictionary landed (i18n.js) redraws in Vietnamese
+  onMore(() => dock.render(shownLens(), state.band));
+  if (!fontsIn) fontsP.then(() => { resetBannerText(); if (cache.vp && !cache.fonts) cache.key = null; requestDraw(); });
+  hideLoading();
   // Small optional map-layer files load once the first frame is on screen (extensions can await app.loadData).
   // (A timer backs up the frame callback, which never fires while the page is in a background tab.)
   let eagerKicked = false;

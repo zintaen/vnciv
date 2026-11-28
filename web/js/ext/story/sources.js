@@ -61,4 +61,9 @@ export const ARTICLES = {
     quotes: ["Lâm Đồng (before were Lâm Đồng and Đắk Nông)"] },
   coffee: { raw: "story_coffee.json", rev: 1388220226, url: W("Coffee production in Vietnam"), robusta: 97,
     quotes: ["Vietnam is the second largest producer in the world after Brazil, with Robusta coffee accounting to 97 per cent of Vietnam's total output."] },
+  mausoleum: { raw: "story_mausoleum.json", rev: 1382387650, url: W("Ho Chi Minh Mausoleum"), declared: 1945, start_date: "1973-09-02", date: "1975-08-29",
+    quotes: [
+      "It is a large building located in the center of Ba Đình Square, where Ho, Chairman of the Workers' Party of Vietnam from 1951 until his death in 1969, read the Declaration of Independence on September 2, 1945, establishing the Democratic Republic of Vietnam.",
+      "Construction work began on September 2, 1973, and the mausoleum was formally inaugurated on August 29, 1975.",
+    ] },
 };

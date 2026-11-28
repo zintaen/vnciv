@@ -52,7 +52,7 @@ export function installSearchGroups(app) {
       if (app.travel) add("Tool", "travel", `${t("Measure & range")}: ${t("Travel time")}`, () => app.travel.open(), { kw: "thoi gian di bao xa travel isochrone car motorbike", icon: "🚗" });
       add("Tool", "seasoncal", t("Season calendar"), () => app.explore.seasons.open(), { kw: "lich mua month thang lua rice", icon: "🗓" });
     }
-    if (app.borders) add("Tool", "borders", t("Historical boundaries (1976–2026)"), () => app.borders.show(null), { kw: "ranh gioi tinh merger sap nhap", icon: "⌗", btn: "btn-borders" });
+    if (app.borders) add("Tool", "borders", t("Historical boundaries (1965–2026)"), () => app.borders.show(null), { kw: "ranh gioi tinh merger sap nhap", icon: "⌗", btn: "btn-borders" });
     const v3 = document.getElementById("btn-view3d"); // (no WebGL: no button, no 3D)
     if (v3 && !v3.hidden) add("Tool", "view3d", t("3D view"), () => v3.click(), { kw: "3d nghieng tilt", icon: "🧊", btn: "btn-view3d" });
     if (app.timeline) {

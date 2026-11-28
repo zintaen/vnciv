@@ -58,7 +58,8 @@ export function initPedia(data) {
       <p class="pd-maker"><img src="img/brand/cyberskill-logo-primary.svg" width="44" height="44" alt="CyberSkill">${esc(t("This atlas is made by CyberSkill, a software studio in Ho Chi Minh City founded in 2020. It builds web apps, mobile apps and internal systems, and offers AI services."))}</p>
       <p><a href="${esc(cyberskillUrl("almanac"))}" target="_blank" rel="noopener">cyberskill.world</a> ·
         <a href="https://github.com/cyberskill-official?utm_source=atlasvn&amp;utm_medium=referral&amp;utm_campaign=almanac" target="_blank" rel="noopener">github.com/cyberskill-official</a></p>
-      <p>${t("The atlas itself is open source under the MIT licence:")} <a href="${REPO_URL}" target="_blank" rel="noopener">${GITHUB_SVG} github.com/zintaen/vnciv</a></p>`;
+      <p>${t("The atlas itself is open source under the MIT licence:")} <a href="${REPO_URL}" target="_blank" rel="noopener">${GITHUB_SVG} github.com/zintaen/vnciv</a></p>
+      <p>${esc(t("Fonts: Be Vietnam Pro and Lora (shown as \"AtlasVN Serif\"), SIL Open Font License 1.1."))} <a href="fonts/FONTS.txt" target="_blank" rel="noopener">${esc(t("Font licences"))}</a></p>`;
     },
     Yields: () => `
       ${h2("y-production", "⚙️", t("Yields"))}

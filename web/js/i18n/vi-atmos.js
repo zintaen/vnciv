@@ -37,4 +37,14 @@ export default {
   "Ambient sound": "Âm thanh môi trường",
   "Quiet sound synthesised in the browser: surf near the coast, wind over the mountains, a city hum when zoomed into a city, mixed by what is on screen. Off with Effects off or when the tab is hidden.":
     "Âm thanh nhỏ, tổng hợp ngay trong trình duyệt: sóng biển gần bờ, gió trên núi, tiếng ồn phố thị khi phóng to vào thành phố, pha trộn theo những gì đang hiện trên màn hình. Tắt khi tắt Hiệu ứng hoặc khi thẻ bị ẩn.",
+  "Wind flow": "Gió",
+  "Moving trails that follow the 10 m wind of the NOAA GFS model (model data, not observations): their direction and relative speed are the model's, their pace on screen is illustrative. Short still streamlines with Effects off. Shown with the weather layer.":
+    "Những vệt chuyển động theo gió ở độ cao 10 m của mô hình GFS (NOAA) (dữ liệu mô hình, không phải quan trắc): hướng và tốc độ tương đối là của mô hình, nhịp chuyển động trên màn hình chỉ mang tính minh họa. Khi tắt Hiệu ứng, hiện các đường dòng ngắn đứng yên. Hiện cùng lớp thời tiết.",
+  "Lightning": "Sét",
+  "Brief flashes where the GFS model has heavy convective rain ({mm} mm/h or more; the file has no storm-energy (CAPE) field). Model-based and illustrative: not lightning observations. Shown with the weather layer.":
+    "Những chớp sáng ngắn ở nơi mô hình GFS có mưa đối lưu lớn (từ {mm} mm/giờ trở lên; tệp không có trường năng lượng đối lưu CAPE). Dựa trên mô hình và mang tính minh họa: không phải số liệu quan trắc sét. Hiện cùng lớp thời tiết.",
+  "Heavy convective rain in the model ({mm} mm/h or more): thunderstorms likely. The flashes are illustrative.":
+    "Mô hình cho mưa đối lưu lớn (từ {mm} mm/giờ trở lên): nhiều khả năng có dông. Các chớp sáng chỉ mang tính minh họa.",
+  "wind flow (model wind, illustrative pace)": "gió (theo mô hình, nhịp minh họa)",
+  "lightning (illustrative): rain ≥ {mm} mm/h": "sét (minh họa): mưa ≥ {mm} mm/giờ",
 };

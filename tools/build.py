@@ -4,14 +4,15 @@
 
 What it does, on a copy of web/ (web/ itself is never changed):
   * JS: esbuild bundles and minifies js/main.js with code splitting. Every extension (js/ext/<name>/index.js) and the
-    Vietnamese dictionary (js/i18n/vi.js) is its own entry, at its source path, so the extensions still load lazily
+    two parts of the Vietnamese dictionary (js/i18n/vi-core.js, vi-more.js) are entries, at their source paths, so the extensions still load lazily
     (ext/index.js's import(spec) is rewritten to literal imports esbuild can follow) and their
-    new URL("../../../css/x.css", import.meta.url) still resolve. i18n.js imports the dictionary only when the
-    language is Vietnamese (a top-level await; English loads none). Module workers (new Worker(new URL(…))) and the
-    early js/app/boot.js are built standalone; boot.js also asks for js/i18n/vi.js early when the page will be in
-    Vietnamese. No source maps are written (nothing to leak).
+    new URL("../../../css/x.css", import.meta.url) still resolve. i18n.js imports the first-screen dictionary only when
+    the language is Vietnamese (a top-level await; English loads none; vi-more.js comes from loadMore() after the first
+    frame). Module workers (new Worker(new URL(…))) and the early js/app/boot.js are built standalone; boot.js also asks
+    for js/i18n/vi-core.js early when the page will be in Vietnamese. No source maps are written (nothing to leak).
   * CSS: every stylesheet is minified; the ones index.html links (style, donate, embed) are inlined into <style>
-    (CSP style-src already allows inline styles), so nothing blocks the first paint and nothing flashes unstyled.
+    (CSP style-src already allows inline styles; their url(../x) become url(x)), so nothing blocks the first paint and
+    nothing flashes unstyled.
   * index.html's modulepreload block lists main.js and the chunks it imports statically (sw.js precaches the shell
     from index.html's links, so it follows by itself). web/dev and data/lenses.json are left out.
 The build fails if a bundled module that is not an entry uses import.meta.url (it would resolve against a chunk), or
@@ -37,7 +38,7 @@ try {
   const q = new URLSearchParams(location.search);
   let l = q.get("lang");
   if (l !== "vi" && l !== "en") l = q.get("embed") === "1" ? "vi" : localStorage.getItem("vnciv-lang");
-  if (l !== "en") document.head.append(Object.assign(document.createElement("link"), { rel: "modulepreload", href: "js/i18n/vi.js" }));
+  if (l !== "en") document.head.append(Object.assign(document.createElement("link"), { rel: "modulepreload", href: "js/i18n/vi-core.js" }));
 } catch { /* storage blocked: i18n.js still imports the dictionary */ }
 """
 
@@ -62,9 +63,9 @@ def stage(src):
     s = p.read_text()
     # esbuild keeps dependency order across chunks but not the order of sibling imports: make embed.js (which swaps
     # localStorage in an embed) a dependency of i18n.js, so it runs before detect() reads the saved language
-    s = sub_once(s, 'import { VI, CONFLICTS } from "./i18n/vi.js";\n', 'import "./app/embed.js";\n', "i18n.js")
+    s = sub_once(s, 'import { FILES, merge } from "./i18n/vi-core.js";\n', 'import "./app/embed.js";\n', "i18n.js")
     s = sub_once(s, "export const lang = detect();\n", "export const lang = detect();\n"
-                 'const { VI, CONFLICTS } = lang === "vi" ? await import("./i18n/vi.js") : { VI: Object.create(null), CONFLICTS: [] };\n',
+                 'const { FILES, merge } = lang === "vi" ? await import("./i18n/vi-core.js") : { FILES: {}, merge: null };\n',
                  "i18n.js")
     p.write_text(s)
     (src / "boot.entry.js").write_text('import "./app/boot.js";\n' + VI_HINT)
@@ -98,7 +99,7 @@ def bundle(out, js_out="js"):
         shutil.copytree(WEB / "js", src, ignore=shutil.ignore_patterns("*.test.mjs", "*.test.js"))
         exts = stage(src)
         dest = (out / js_out).resolve()
-        entries = ["main.js", "i18n/vi.js", *exts]
+        entries = ["main.js", "i18n/vi-core.js", "i18n/vi-more.js", *exts]
         esbuild(src, *entries, "--bundle", "--splitting", "--format=esm", f"--outdir={dest}", "--outbase=.",
                 "--entry-names=[dir]/[name]", "--chunk-names=chunks/[name]-[hash]", f"--metafile={tmp}/meta.json")
         meta = json.loads(Path(tmp, "meta.json").read_text())
@@ -140,6 +141,8 @@ def build(out):
         css = (out / "css" / f"{name}.css").read_text().strip()
         if "</style" in css:
             raise SystemExit(f"build: css/{name}.css contains </style; it cannot be inlined")
+        # its url(../fonts/…) are relative to css/; inlined, they resolve against index.html (the site root)
+        css = re.sub(r"""url\((["']?)\.\./""", r"url(\1", css)
         html = sub_once(html, f'<link rel="stylesheet" href="css/{name}.css">', f"<style>{css}</style>", "index.html")
     # main.js and its chunks, plus what main.js awaits through a literal import("…") before its first frame
     # (render/snapshot.js), as tools/preload.py does for the source: else that chunk and its imports load in series

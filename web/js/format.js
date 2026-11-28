@@ -4,7 +4,8 @@ import { t, lang } from "./i18n.js";
 const VI = lang === "vi";
 const LOCALE = VI ? "vi-VN" : "en-US";
 /** Vietnamese alphabetical order (a ă â b c d đ …, tones second) for place names, in either page language. */
-export const viOrder = new Intl.Collator("vi").compare;
+let coll = null; // (made on first use: building a collator is a few ms of the page's start)
+export const viOrder = (a, b) => (coll ??= new Intl.Collator("vi").compare)(a, b);
 /** A plain number string ("1.5", "-0.04") with the language's decimal mark. */
 export const dec = (x) => (VI ? String(x).replace(".", ",") : String(x));
 /** x.toFixed(d) with the language's decimal mark. */
@@ -38,7 +39,8 @@ export function compact(n) {
 
 const neg = (n, f) => (n < 0 ? "−" + f(-n) : f(n)); // "−$2", not "$-2"
 export const money = (n) => (n == null || Number.isNaN(n) ? "–" : neg(n, (v) => "$" + compact(v)));
-export const int = (n) => (n == null || Number.isNaN(n) ? "–" : Math.round(n).toLocaleString(LOCALE));
+let nf = null; // one formatter (toLocaleString builds one per call: thousands of calls while the map starts)
+export const int = (n) => (n == null || Number.isNaN(n) ? "–" : (nf ??= new Intl.NumberFormat(LOCALE)).format(Math.round(n)));
 export const dollars = (n) => (n == null || Number.isNaN(n) ? "–" : neg(Math.round(n), (v) => "$" + int(v)));
 export const pct = (x, d = 1) => (x == null ? "–" : fixed(x * 100, d) + "%");
 

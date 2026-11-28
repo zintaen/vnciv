@@ -176,7 +176,7 @@ def build():
                 prov[a] += 1
         storms["months"][str(m)] = {"count": len(rows), "strong": sum(1 for s, _ in rows if s["max_kt"] >= 64),
                                     "per_year": round(len(rows) / n_years, 2),
-                                    "top": [[a, n] for a, n in prov.most_common(3)]}
+                                    "top": [[a, n] for a, n in sorted(prov.items(), key=lambda kv: (-kv[1], kv[0]))[:3]]}  # ties broken by abbr: deterministic builds
     dis = (load_web("disasters.json") or {}).get("typhoons", {}).get("national", {}).get("storms")
     storms["total"] = total
     storms["rule"] = ("Tropical cyclones of at least tropical-storm strength (34 kt) whose IBTrACS best track passed within "

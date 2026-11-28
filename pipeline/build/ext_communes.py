@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import gzip
 import html
-import io
 import json
 import math
 import re
@@ -26,7 +25,7 @@ from ..admin import fold, new_units
 from ..fetch import RAW
 from ..geo import UNIT, ring_contains
 from ..store import load_web, write_web
-from . import communestats
+from . import communestats, communestats2
 from .common import World
 from .world import LAT1, LON0, RES
 
@@ -445,20 +444,29 @@ def build():
 
     # natural area, population and density of each unit (communestats stream), each value checked or null with a reason
     stats = communestats.attach(communes, abbr_of_name, communestats.worldpop_by_unit(units))
+    # ethnic-minority and mountain area communes 2026–2030, and schools and hospitals mapped in OpenStreetMap
+    dtts = communestats2.attach(communes, changes)
+    print(f"    ethnic-minority and mountain areas: {dtts['count']}")
+    counts_osm, osm_meta = communestats2.osm_counts(units)
+    for c in communes:
+        c["osm_schools"], c["osm_hospitals"] = counts_osm["schools"][c["id"]], counts_osm["hospitals"][c["id"]]
+    osm = {"source": "osm_poi", "rule": communestats2.OSM_RULE, "layers": osm_meta,
+           "fields": {"osm_schools": "schools mapped in OpenStreetMap within the outline",
+                      "osm_hospitals": "hospitals mapped in OpenStreetMap within the outline"}}
     print(f"    stats: {stats['count']}")
 
     total = len(communes)
     write_web("communes.json", {
         "version": 1, "year": 2025, "as_of": NSO_DATE,
         "sources": ["vn_wards_gis", "nso_dvhc", "nq_wards_2026", "vtc_communes_2025", "hdx_cod_ab_vnm",
-                    "sapnhap_bando_official", "worldpop"],
+                    "sapnhap_bando_official", "worldpop", "bdttg_dtts_2026", "osm_poi"],
         "vintage": f"Units of 1 July 2025 with the types of the NSO register of {NSO_DATE} (after Resolutions "
                    "237/NQ-UBTVQH16 and 388/NQ-UBTVQH16)",
         "rules": RULES, "kinds": KINDS, "q": Q, "unit_km": 1 / UNIT,
         "count": total, "official_2025": dict(zip(["total", "communes", "wards", "special"], national)) if national else None,
         "official_now": official_now, "changes": changes,
         "by_province": counts, "count_differences": diffs, "count_note": COUNT_NOTE,
-        "outline_check": outlines, "stats": stats,
+        "outline_check": outlines, "stats": stats, "dtts": dtts, "osm": osm,
         "arcs": enc, "communes": communes,
     })
     print(f"    {total} communes ({sum(c['k'] == 0 for c in communes)} xã, {sum(c['k'] == 1 for c in communes)} phường, "

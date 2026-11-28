@@ -28,8 +28,10 @@ WIKISOURCE = {
     "ws_1979_vung_tau.json": (105713, "Nghị quyết … về việc thành lập đặc khu Vũng Tàu - Côn Đảo trực thuộc Trung ương"),
     "ws_1982_truong_sa.json": (105736, "Nghị quyết … về việc sáp nhập huyện Trường Sa thuộc tỉnh Đồng Nai vào tỉnh Phú Khánh"),
 }
-# file name → archived official page: 1989–2008
+# file name → archived official page: 1965, 1968 (Standing Committee of the DRV National Assembly) and 1989–2008
 OFFICIAL = {
+    "tvpl_1965.html": _wb("20260104220048", TVPL + "Bo-may-hanh-chinh/Quyet-dinh-103-NQ-TVQH-phe-chuan-thanh-lap-tinh-Bac-Thai-Nam-Ha-Ha-Tay-sap-nhap-xa-An-Hoa-Thach-That-Son-Tay-vao-xa-Tien-xuan-Luong-Son-Hoa-Binh-17889.aspx"),
+    "tvpl_1968.html": _wb("20260209140515", TVPL + "Bo-may-hanh-chinh/Nghi-quyet-504-NQ-TVQH-phe-chuan-hop-nhat-hai-tinh-Vinh-Phuc-va-Phu-Tho-thanh-Vinh-Phu-va-hop-nhat-hai-tinh-Hai-Duong-va-Hung-Yen-thanh-Hai-Hung-18359.aspx"),
     "tvpl_1989.html": _wb("20260130045455", TVPL + "Bo-may-hanh-chinh/Nghi-quyet-phan-vach-dai-gioi-hanh-chinh-cua-cac-tinh-Nghia-Binh-Phu-Khanh-va-Binh-Tri-Thien-42792.aspx"),
     "tvpl_1991_08.html": _wb("20260114115927", TVPL + "Bo-may-hanh-chinh/Nghi-quyet-dieu-chinh-dia-gioi-hanh-chinh-mot-so-tinh-thanh-pho-truc-thuoc-Trung-uong-42808.aspx"),
     "tvpl_1991_12.html": _wb("20260106054001", TVPL + "Bo-may-hanh-chinh/Nghi-quyet-phan-vach-lai-dia-gioi-hanh-chinh-tinh-42812.aspx"),
@@ -46,6 +48,13 @@ WIKIPEDIA = {
     "wp_me_linh.json": (75740714, "Mê Linh (huyện)"),
     "wp_minh_hai.json": (75689793, "Minh Hải (tỉnh)"),
     "wp_cuu_long.json": (75703102, "Cửu Long (tỉnh)"),
+    # the North, 1965–1975
+    "wp_nghia_lo.json": (75665226, "Nghĩa Lộ (tỉnh)"),
+    "wp_vinh_linh.json": (75654289, "Vĩnh Linh (đặc khu)"),
+    "wp_vinh_phu.json": (75649697, "Vĩnh Phú (tỉnh)"),
+    "wp_hai_hung.json": (75828057, "Hải Hưng (tỉnh)"),
+    "wp_vinh_phuc.json": (75812884, "Vĩnh Phúc (tỉnh)"),
+    "wp_hung_yen.json": (75829675, "Hưng Yên"),
 }
 
 
@@ -59,15 +68,17 @@ def page_url(name: str) -> str:
 
 
 SOURCES = [
-    dict(id="borders_legal", title="Resolutions on province-level boundaries, 1975–2008",
+    dict(id="borders_legal", title="Resolutions on province-level boundaries, 1965–2008",
          publisher="National Assembly of Vietnam; texts from Wikisource (vi) and from thuvienphapluat.vn and vbpl.vn "
                    "(Ministry of Justice) via the Internet Archive",
          homepage="https://vi.wikisource.org/wiki/Chủ_đề:Văn_kiện_lập_pháp",
          license="Public domain (legal documents are not protected by copyright in Vietnam)",
-         description="The National Assembly resolutions that merged, split or moved provinces: 27 Dec 1975 (northern "
+         description="The resolutions that merged, split or moved provinces: 21 Apr 1965 (103-NQ-TVQH: Bắc Thái, Nam "
+                     "Hà, Hà Tây) and 26 Jan 1968 (504-NQ/TVQH: Vĩnh Phú, Hải Hưng) of the Standing Committee of the "
+                     "Democratic Republic of Vietnam's National Assembly; then the National Assembly's 27 Dec 1975 (northern "
                      "mergers), 15 Jan 1977 (Côn Đảo), 29 Dec 1978 (Hà Nội, Cao Lạng, Duyên Hải), 30 May 1979 (Vũng "
                      "Tàu – Côn Đảo), 28 Dec 1982 (Trường Sa), 30 Jun 1989, 12 Aug 1991, 26 Dec 1991, 6 Nov 1996, "
-                     "22/2003/QH11 and 15/2008/QH12. Each lists the districts of the provinces it creates.",
+                     "22/2003/QH11 and 15/2008/QH12. From 1975 on, each lists the districts of the provinces it creates.",
          used_for=["Historical province boundaries"],
          files=[(_api("vi.wikisource.org", r), n) for n, (r, _) in WIKISOURCE.items()] + [(u, n) for n, u in OFFICIAL.items()]),
     dict(id="borders_wiki", title="Vietnamese Wikipedia: province-level units year by year",
@@ -76,8 +87,10 @@ SOURCES = [
          license="CC BY-SA 4.0",
          description="The history section of “Đơn vị hành chính cấp tỉnh (Việt Nam)” (the number of province-level "
                      "units at the end of each year and the changes behind it, with references), “Phân cấp hành chính "
-                     "Việt Nam” (the 1975–1976 mergers), and the pages of Hà Đông, Hà Sơn Bình, Mê Linh, Minh Hải and "
-                     "Cửu Long for the district moves the resolutions above do not spell out. Each file is one revision.",
+                     "Việt Nam” (the 1975–1976 mergers and the North's province counts of 1965–1975), the pages of Hà Đông, Hà "
+                     "Sơn Bình, Mê Linh, Minh Hải and Cửu Long for the district moves the resolutions above do not spell "
+                     "out, and those of Nghĩa Lộ, Vĩnh Linh, Vĩnh Phú, Hải Hưng, Vĩnh Phúc and Hưng Yên for the North's districts of 1965–1975. "
+                     "Each file is one revision.",
          used_for=["Historical province boundaries"],
          files=[(_api("vi.wikipedia.org", r), n) for n, (r, _) in WIKIPEDIA.items()]),
 ]

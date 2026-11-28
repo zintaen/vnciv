@@ -55,6 +55,7 @@ export function install(app) {
     }
     queueMicrotask(() => toggle(l)); // re-registering re-applies layers=: after the current set() (see atmos relabel)
     renderBadge();
+    if (l.id === "now-storms") renderAlert();
     app.requestDraw();
   }
   function toggle(l) {
@@ -133,7 +134,7 @@ export function install(app) {
     tooltip: (p) => tip(p),
   });
   function label(ctx, s, x, y) {
-    ctx.font = `600 11px -apple-system, "Segoe UI", system-ui, sans-serif`;
+    ctx.font = `600 11px Be Vietnam Pro, -apple-system, "Segoe UI", system-ui, sans-serif`;
     ctx.textAlign = "center"; ctx.textBaseline = "middle";
     ctx.strokeStyle = "#0b1a2ae0"; ctx.lineWidth = 3; ctx.strokeText(s, x, y);
     ctx.fillStyle = "#ffffff"; ctx.fillText(s, x, y);
@@ -185,13 +186,57 @@ export function install(app) {
       + `<div class="cond-more" id="now-more"${open ? "" : " hidden"}>${rows.join("")}</div>`;
   }
 
+  // --- active-storm alert ---------------------------------------------------------------------------------------------
+  // storms.json (a few hundred bytes) is read once shortly after start even with the layer off: while JMA tracks a
+  // tropical cyclone, a chip at the front of the status row names it, with "Fly to it" (turns the storms layer on and
+  // frames the storm and its forecast track) and ✕ (hidden for that storm for the rest of the session). No storm, no
+  // file or offline: no chip.
+  const alert = document.createElement("div");
+  alert.className = "panel cond-chip now-alert";
+  alert.hidden = true;
+  alert.setAttribute("role", "status");
+  (document.getElementById("conditions") || document.body).appendChild(alert);
+  const DISMISS = "vnciv-storm-alert";
+  const dismissed = () => { try { return sessionStorage.getItem(DISMISS) || ""; } catch { return ""; } };
+  const stormKey = (list) => list.map((p) => p.id || p.name).join(",");
+  function renderAlert() {
+    const l = L["now-storms"], list = l.status === "ok" ? l.pts : [];
+    alert.hidden = !list.length || dismissed() === stormKey(list);
+    if (alert.hidden) { alert.replaceChildren(); return; }
+    const names = list.map((p) => p.name || p.number || p.id).join(", ");
+    alert.innerHTML = `<span class="na-txt"><span class="na-ic" aria-hidden="true">🌀</span>${esc(t("Active storm: {name}", { name: names }))}</span>`
+      + `<button type="button" class="na-fly">${esc(t("Fly to it"))}</button>`
+      + `<button type="button" class="na-x" aria-label="${esc(t("Dismiss"))}" title="${esc(t("Dismiss"))}">✕</button>`;
+    alert.title = t("Tropical cyclones the Japan Meteorological Agency (RSMC Tokyo) is tracking now. Updated every 3 hours.");
+    alert.querySelector(".na-fly").onclick = () => flyToStorms(list);
+    alert.querySelector(".na-x").onclick = () => {
+      try { sessionStorage.setItem(DISMISS, stormKey(list)); } catch { /* storage off: hidden until reload */ }
+      alert.hidden = true;
+      document.getElementById("map")?.focus({ preventScroll: true });
+    };
+  }
+  function flyToStorms(list) {
+    app.ui?.setMapToggle?.("now-storms", true);
+    const xs = [], ys = [];
+    for (const p of list) for (const q of [p, ...p.track]) { xs.push(q.x); ys.push(q.y); }
+    const pad = 6 * app.w.grid.R; // (room for the storm's mark and name)
+    app.fitBounds?.(Math.min(...xs) - pad, Math.min(...ys) - pad, Math.max(...xs) + pad, Math.max(...ys) + pad, { padTop: 110, padLeft: 60, padRight: 60, padBottom: 90 });
+  }
+  setTimeout(() => load(L["now-storms"]), 1500); // after the first paint; the layer itself stays off
+
   const s = document.createElement("style");
   s.id = "now-style";
   s.textContent = `
 .now-dot { color: #e0552b; font-size: 11px; }
 .now-src { color: var(--ink-dim); font-size: 10.5px; }
 .now-key { margin-left: 6px; white-space: nowrap; }
+.now-alert { order: -1; display: flex; align-items: center; gap: 6px; padding: 2px 4px 2px 10px; border-color: #c0392b; }
+.now-alert .na-txt { display: flex; align-items: center; gap: 5px; font-weight: 600; }
+.now-alert .na-ic { font-size: 13px; }
+.now-alert button { min-height: 26px; border-radius: 13px; border: 1px solid var(--line); background: none; color: var(--gold-bright); cursor: pointer; font: inherit; padding: 0 9px; }
+.now-alert button:hover { background: rgba(201,164,92,.15); }
+.now-alert .na-x { border: 0; color: var(--ink-dim); padding: 0 7px; }
 .now-key i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 2px; vertical-align: -1px; }`; /* placed by css/style.css .conditions */
   document.head.appendChild(s);
-  app.now = { layers: L, base: BASE };
+  app.now = { layers: L, base: BASE, alert };
 }

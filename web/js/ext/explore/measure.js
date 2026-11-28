@@ -181,7 +181,7 @@ export function installMeasure(app, { docked, head }) {
   // --- drawing (screen space, above the map) ---------------------------------------------------------------------
   const GOLD = "#ecd08e", INK = "#1b1408";
   function label(ctx, text, x, y) {
-    ctx.font = "600 12px -apple-system, 'Segoe UI', system-ui, sans-serif";
+    ctx.font = "600 12px Be Vietnam Pro, -apple-system, 'Segoe UI', system-ui, sans-serif";
     const tw = ctx.measureText(text).width;
     ctx.fillStyle = "rgba(16,25,35,.88)";
     ctx.fillRect(x - tw / 2 - 5, y - 9, tw + 10, 18);

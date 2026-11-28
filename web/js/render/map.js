@@ -93,7 +93,10 @@ function layerOpts(ctx, vp, w, opts, extra) {
  * and restored around it. o = {Rpx, s, dpr, lod, lens, selectedCity, showResources, snapshot, app, cells, range,
  * world(), screen(), toScreen(x, y) → css px}. An error is logged once per layer and the layer is skipped.
  */
-export function drawStatic(ctx, vp, w, opts) {
+/** drawStatic() in steps: a generator that yields after each built-in step and each layer, so a caller can spread one
+ * render over several tasks (main.js re-renders the startup batch that way while the old cache stays on screen).
+ * The canvas must not be used by anything else until it is done. */
+export function* drawStaticSteps(ctx, vp, w, opts) {
   const { grid } = w;
   const { s, dpr } = vp;
   const R = grid.R;
@@ -124,7 +127,7 @@ export function drawStatic(ctx, vp, w, opts) {
   const layers = (opts.layers || []).filter((l) => layerActive(l, Rpx)).sort((a, b) => (a.z ?? 0) - (b.z ?? 0));
   let nextLayer = 0;
   let lo = null;
-  const upTo = (z) => {
+  function* upTo(z) {
     while (nextLayer < layers.length && (layers[nextLayer].z ?? 0) < z) {
       const l = layers[nextLayer++];
       lo ??= layerOpts(ctx, vp, w, opts, { cells, range: { r0, r1, c0, c1 } });
@@ -137,10 +140,11 @@ export function drawStatic(ctx, vp, w, opts) {
       }
       ctx.restore();
       lap(`layer:${l.id}`);
+      yield;
     }
     worldT();
-  };
-  upTo(Z.WATER);
+  }
+  yield* upTo(Z.WATER);
 
   // Corners grown by ~0.7px so neighbouring fills overlap (no seams).
   const grow = (R + 0.7 / s) / R;
@@ -157,16 +161,16 @@ export function drawStatic(ctx, vp, w, opts) {
   // 1. Water tiles, then the water art (texture, per-cell decoration, coast foam).
   for (const i of cells) if (w.water[i]) tile(i);
   drawWater(ctx, vp, w, cells, { Rpx, s, lod });
-  lap("water");
+  lap("water"); yield;
 
   // 2. Land tiles.
-  upTo(Z.LAND);
+  yield* upTo(Z.LAND);
   for (const i of cells) if (!w.water[i]) tile(i);
-  lap("land");
+  lap("land"); yield;
   if (w.dim) drawBandEdge(ctx, w, r0, r1, c0, c1, s);
 
   // 3. Hex grid lines once hexes are big enough to read.
-  upTo(Z.GRID);
+  yield* upTo(Z.GRID);
   if (Rpx > 11) {
     ctx.beginPath();
     for (const i of cells) {
@@ -184,13 +188,13 @@ export function drawStatic(ctx, vp, w, opts) {
   }
 
   // 4. Biome + relief glyphs (terrain view only, readable sizes only).
-  lap("grid");
-  upTo(Z.GLYPHS);
+  lap("grid"); yield;
+  yield* upTo(Z.GLYPHS);
   if (!opts.lens && Rpx > GLYPHS_MIN_RPX) drawTerrainGlyphs(ctx, cells, w, { Rpx, s, lod });
-  lap("glyphs");
+  lap("glyphs"); yield;
 
   // 5. Rivers and borders, clipped to the world rectangle.
-  upTo(Z.RIVERS_BORDERS);
+  yield* upTo(Z.RIVERS_BORDERS);
   ctx.save();
   ctx.beginPath();
   ctx.rect(0, 0, W, H);
@@ -200,28 +204,32 @@ export function drawStatic(ctx, vp, w, opts) {
   ctx.restore();
 
   // 6. City tiles.
-  lap("rivers+borders");
-  upTo(Z.CITIES);
+  lap("rivers+borders"); yield;
+  yield* upTo(Z.CITIES);
   drawCityTiles(ctx, w, Rpx, s, lod, opts.selectedCity || null, vp);
-  lap("cities");
+  lap("cities"); yield;
 
   // 7. Sea mist around the edges of the known world.
-  upTo(Z.FOG);
+  yield* upTo(Z.FOG);
   if (opts.edgeFog !== false) drawEdgeFog(ctx, vp, W, H);
-  lap("fog");
+  lap("fog"); yield;
 
   // 8. Screen-space bits: resources, then the big state names.
-  upTo(Z.RESOURCES);
+  yield* upTo(Z.RESOURCES);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   const placed = opts.showResources && w.resources ? drawResources(ctx, vp, w, r0, r1, c0, c1, Rpx, opts.resourceFilter) : [];
   if (opts.hits) opts.hits.resources = placed;
-  lap("resources");
-  upTo(Z.LABELS);
+  lap("resources"); yield;
+  yield* upTo(Z.LABELS);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   if (opts.labels !== false) drawStateLabels(ctx, vp, w, Rpx);
-  lap("labels");
-  upTo(Infinity);
+  lap("labels"); yield;
+  yield* upTo(Infinity);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+
+export function drawStatic(ctx, vp, w, opts) {
+  for (const step = drawStaticSteps(ctx, vp, w, opts); !step.next().done;);
 }
 
 function drawCityTiles(ctx, w, Rpx, s, lod, selectedCity, vp) {
@@ -495,7 +503,7 @@ function drawResources(ctx, vp, w, r0, r1, c0, c1, Rpx, filterSpec = null) {
     ctx.globalAlpha = 1;
   }
 
-  ctx.font = "700 9px -apple-system, system-ui, sans-serif";
+  ctx.font = "700 9px Be Vietnam Pro, -apple-system, system-ui, sans-serif";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   for (const [[sx, sy, size], n] of extras) {

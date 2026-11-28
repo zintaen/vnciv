@@ -16,8 +16,9 @@
 // the last good file in place, so this only happens before its first run.)
 import { t, lang } from "../../i18n.js";
 import { esc, fixed, int } from "../../format.js";
-import { lonLatToMap, parseGfs, rainLevel } from "./geo.js";
+import { lonLatToMap, parseGfs, rainLevel, LIGHTNING_MM } from "./geo.js";
 import { createSound } from "./sound.js";
+import { createWind } from "./wind.js";
 
 export const DATA = "https://lvnzcwjxreamelewdwql.supabase.co/storage/v1/object/public/vnciv-weather/now.json";
 const GROUP = "weather"; // app/api.js GROUPS ("Weather")
@@ -36,6 +37,8 @@ export function install(app) {
   const wet0 = (x, y) => { const c = grid.cellAt(x, y); return c >= 0 && !!w.water[c]; };
 
   let on = true, status = "idle", cur = null, doc = null, spacing = 1, retry = 0;
+  let windOn = true, boltOn = true; // the wind flow and lightning switches (shown only while the weather layer is on)
+  const wind = createWind(app);
   // the badge exists before the first addMapToggle: a layers= link without "weather" calls set(false) right away
   const badge = document.createElement("div");
   badge.className = "panel at-badge cond-chip"; // a chip in the status row (css/style.css .conditions, main.js)
@@ -80,6 +83,7 @@ export function install(app) {
     for (const p of cur) if (!p.label && wet0(p.x, p.y)) p.label = vn.some((q) => Math.abs(q.i - p.i) <= 2 && Math.abs(q.j - p.j) <= 2);
     cloudMask = null;
     status = "ok";
+    wind.setDoc(d);
     buildStreaks();
     relabel();
     renderBadge();
@@ -117,7 +121,7 @@ export function install(app) {
     id: "atmos-weather", z: 87, snapshot: true,
     visible: () => on && status === "ok" && !replaying(),
     // (the view's day/night in quarters: the haze dims at night; it changes at most once a minute)
-    sig: () => `${doc?.generated}|${M?.enabled ? 1 : 0}|${app.daynight?.on ? Math.round(dayAt(app.cam.view()) * 4) : 4}`,
+    sig: () => `${doc?.generated}|${M?.enabled ? 1 : 0}|${app.daynight?.on ? Math.round(dayAt(app.cam.view()) * 4) : 4}|${windOn ? 1 : 0}${boltOn ? 1 : 0}`,
     draw(ctx, vp, _w, o) {
       cloudMask ||= makeCloudMask();
       ctx.globalAlpha = CLOUD_A_NIGHT + (CLOUD_A - CLOUD_A_NIGHT) * dayAt(vp);
@@ -125,11 +129,12 @@ export function install(app) {
       ctx.drawImage(cloudMask, 0, 0, cloudMask.width * CPX, cloudMask.height * CPX);
       ctx.globalAlpha = 1;
       if (!M?.enabled) drawRain(ctx, o.s, 0, vp); // still streaks (motion off): where it rains is still shown
+      if (!M?.enabled && windOn) { o.screen(); wind.drawStill(ctx, vp, o); if (boltOn) drawBoltMarks(ctx, vp, o); o.world(); } // still streamlines
       for (const p of cur) p.shown = false;
       if (o.Rpx < LABEL_RPX) return; // national views: no labels or arrows (hover or tap a point for its values)
       o.screen();
       const fs = 12, gap = Math.max(90, 7 * o.Rpx); // px between labels: at least ~4 hexes, and roomy
-      ctx.font = `600 ${fs}px -apple-system, "Segoe UI", system-ui, sans-serif`;
+      ctx.font = `600 ${fs}px Be Vietnam Pro, -apple-system, "Segoe UI", system-ui, sans-serif`;
       ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.lineJoin = "round";
       const placed = [], r = spacing;
       for (const p of cur) {
@@ -184,8 +189,9 @@ export function install(app) {
   function tipHtml(p) {
     const rain = p.mm >= 0.1 ? t("Rain {mm} mm/h", { mm: fixed(p.mm, 1) }) : t("No rain");
     const rh = p.rh == null ? "" : ` · ${esc(t("Humidity {pct}", { pct: `${int(p.rh)}%` }))}`;
+    const storm = p.mm >= LIGHTNING_MM ? `<br>⚡ ${esc(t("Heavy convective rain in the model ({mm} mm/h or more): thunderstorms likely. The flashes are illustrative.", { mm: LIGHTNING_MM }))}` : "";
     return `<b>${esc(t("Weather (GFS model)"))}</b> <span class="muted">${esc(fixed(p.lat, 2))}° N, ${esc(fixed(p.lon, 2))}° E</span><br>`
-      + `${esc(fixed(p.t, 1))} °C · ${esc(rain)}${rh}<br>`
+      + `${esc(fixed(p.t, 1))} °C · ${esc(rain)}${rh}${storm}<br>`
       + `${esc(t("Cloud cover {pct}", { pct: `${int(p.cloud)}%` }))} · ${esc(t("Wind {speed} km/h from {dir}", { speed: int(p.ws), dir: compass(p.wd) }))}<br>`
       + `<span class="muted">${esc(t("GFS forecast for {time} (Vietnam time), model run {run}. A model estimate for a 0.5° box, not a measurement. NOAA, public domain.", { time: fmt(doc.valid), run: fmt(doc.run) }))}</span>`;
   }
@@ -197,6 +203,7 @@ export function install(app) {
   let wet = [];
   function buildStreaks() {
     wet = cur.filter((p) => p.rain > 0);
+    bolts = storms();
     const n = wet.reduce((s, p) => s + Math.round(STREAKS * p.rain), 0);
     streaks = new Float32Array(n * 3);
     let k = 0;
@@ -250,6 +257,107 @@ export function install(app) {
     },
   });
 
+  // --- wind flow (wind.js; its still state is drawn by the static layer above) ---------------------------------------
+  const perf = app.perf ? (app.perf.wind = []) : [];
+  const wcap = M?.frameCap ? M.frameCap(1000 / 30) : { due: () => true, drew() {} };
+  let windAt = 0;
+  const windShown = () => on && windOn && status === "ok" && wind.ready && !replaying();
+  M?.register?.({
+    id: "atmos-wind", z: 89,
+    // the GFS box covers the whole map, so the flow is on screen whenever it is shown
+    active: () => windShown() && !M.idle && wcap.due(),
+    draw(ctx, cam, _a, f) {
+      if (!windShown() || f.still) { windAt = 0; return; }
+      const now = performance.now(), moving = !M.idle;
+      const dt = moving && windAt ? Math.min(now - windAt, 100) / 1000 : 0; // (a long gap: one 0.1 s step, no jump)
+      windAt = moving ? now : 0;
+      if (dt > 0) wcap.drew();
+      wind.draw(ctx, cam, f, dt);
+      if (dt > 0 && perf.push(performance.now() - now) > 240) perf.shift();
+    },
+  });
+
+  // --- lightning: brief flashes where the model rains at least LIGHTNING_MM mm/h (illustrative timing and place) -----
+  // Each such point flashes on its own deterministic cycle (6–16 s, a third of the cycles skipped), a double flicker
+  // of ~0.3 s: a soft glow, plus a small forked bolt once zoomed in. Drawn above the night shade (z 92) on the frames
+  // the rain streaks already ask for (those points always rain); nothing with Effects off (the still layer marks
+  // the points with a small bolt instead).
+  const storms = () => (boltOn && cur ? wet.filter((p) => p.mm >= LIGHTNING_MM) : []);
+  let bolts = [];
+  const glowSpr = (() => {
+    const c = document.createElement("canvas");
+    c.width = c.height = 64;
+    const g = c.getContext("2d"), rg = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    rg.addColorStop(0, "#f4f8ffff"); rg.addColorStop(0.3, "#c9dcffa0"); rg.addColorStop(1, "#9fbfff00");
+    g.fillStyle = rg; g.fillRect(0, 0, 64, 64);
+    return c;
+  })();
+  const ihash = (a, b) => ((Math.imul(a * 374761393 + b * 668265263, 2246822519) ^ (a + b * 3266489917)) >>> 0) / 4294967296;
+  // flash brightness 0..1 at time tm (s) for point q
+  function flash(q, tm) {
+    const P = 6 + 10 * ihash(q, 1), c = Math.floor((tm + P * ihash(q, 2)) / P), u = tm + P * ihash(q, 2) - c * P;
+    if (u > 0.32 || ihash(q, c + 7) < 0.34) return 0;
+    return u < 0.06 ? 1 : u < 0.11 ? 0.2 : u < 0.18 ? 0.75 : 0.75 * (1 - (u - 0.18) / 0.14);
+  }
+  M?.register?.({
+    id: "atmos-lightning", z: 92, active: () => false,
+    draw(ctx, cam, _a, f) {
+      if (!on || status !== "ok" || f.still || replaying() || !bolts.length) return;
+      const v = cam.view(), s = cam.scale, tm = clock / 1000, Rpx = app.w.grid.R * s;
+      for (let q = 0; q < bolts.length; q++) {
+        const p = bolts[q];
+        if (!near(p, v, spacing)) continue;
+        const a = flash(q, tm);
+        if (!a) continue;
+        const r = spacing * 0.75;
+        ctx.globalCompositeOperation = "lighter";
+        ctx.globalAlpha = 0.34 * a;
+        ctx.drawImage(glowSpr, p.x - r, p.y - r, 2 * r, 2 * r);
+        ctx.globalCompositeOperation = "source-over";
+        if (Rpx >= LABEL_RPX) drawBolt(ctx, cam, f.dpr, p, q, Math.floor(tm / 0.32), a);
+      }
+      ctx.globalAlpha = 1;
+    },
+  });
+  // a forked bolt (screen px, ~46 px tall) hanging over point p; its shape changes with each flash cycle
+  function drawBolt(ctx, cam, dpr, p, q, c, a) {
+    const [x, y] = cam.toScreen(p.x, p.y);
+    ctx.save();
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.lineJoin = "round"; ctx.lineCap = "round";
+    for (let pass = 0; pass < 2; pass++) {
+      ctx.strokeStyle = pass ? "#ffffff" : "#bcd4ff";
+      ctx.globalAlpha = (pass ? 0.9 : 0.3) * a;
+      ctx.lineWidth = pass ? 1.3 : 4;
+      ctx.beginPath();
+      let bx = x + (ihash(q, c) - 0.5) * 20, by = y - 46;
+      ctx.moveTo(bx, by);
+      for (let k = 1; k <= 6; k++) {
+        bx += (ihash(q * 31 + k, c) - 0.5) * 12; by += 46 / 6;
+        ctx.lineTo(bx, by);
+        if (k === 3) { ctx.lineTo(bx + 9 * (ihash(q, c + k) - 0.3), by + 10); ctx.moveTo(bx, by); } // one short fork
+      }
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+  // the still state: a small bolt glyph at each storm point (static layer, screen coordinates)
+  function drawBoltMarks(ctx, vp, o) {
+    ctx.fillStyle = "#fff6c8"; ctx.strokeStyle = "#0b1a2acc"; ctx.lineWidth = 1.5; ctx.globalAlpha = 0.9;
+    const placed = [];
+    for (const p of bolts) {
+      if (!near(p, vp, spacing)) continue;
+      const [x, y] = o.toScreen(p.x, p.y);
+      if (placed.some(([a, b]) => Math.abs(a - x) < 48 && Math.abs(b - y) < 48)) continue; // one glyph per ~48 px
+      placed.push([x, y]);
+      ctx.beginPath();
+      ctx.moveTo(x + 1, y - 8); ctx.lineTo(x - 4, y + 1); ctx.lineTo(x - 0.5, y + 1); ctx.lineTo(x - 2, y + 8);
+      ctx.lineTo(x + 4, y - 1.5); ctx.lineTo(x + 0.5, y - 1.5); ctx.closePath();
+      ctx.stroke(); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+
   // --- the switch and the badge -------------------------------------------------------------------------------------
   function setWeather(v) {
     on = !!v;
@@ -275,6 +383,21 @@ export function install(app) {
       get: () => on,
       set: setWeather,
     });
+    // (in the Lively preset with the weather; with the weather off they draw nothing anyway)
+    app.ui?.addMapToggle?.({
+      id: "wind", group: GROUP, icon: "🌬", default: true,
+      label: t("Wind flow"),
+      title: t("Moving trails that follow the 10 m wind of the NOAA GFS model (model data, not observations): their direction and relative speed are the model's, their pace on screen is illustrative. Short still streamlines with Effects off. Shown with the weather layer."),
+      get: () => windOn,
+      set: (v) => { windOn = !!v; if (!windOn) wind.clear(); renderBadge(); app.requestDraw(); },
+    });
+    app.ui?.addMapToggle?.({
+      id: "lightning", group: GROUP, icon: "⚡", default: true,
+      label: t("Lightning"),
+      title: t("Brief flashes where the GFS model has heavy convective rain ({mm} mm/h or more; the file has no storm-energy (CAPE) field). Model-based and illustrative: not lightning observations. Shown with the weather layer.", { mm: LIGHTNING_MM }),
+      get: () => boltOn,
+      set: (v) => { boltOn = !!v; bolts = storms(); renderBadge(); app.requestDraw(); },
+    });
   }
   renderToggle();
   setTimeout(() => { if (on) load(); }, 0); // ON by default: after a layers= link had its say (api.js sets toggles in a microtask)
@@ -290,6 +413,8 @@ export function install(app) {
       + `<span class="at-short"><span class="at-gfs">GFS (NOAA) · </span>${esc(fmt(doc.valid))}</span><span class="cond-caret" aria-hidden="true">▾</span></button>`
       + `<div class="cond-more" id="at-more"${open ? "" : " hidden"}><span class="at-long">${esc(t("GFS forecast/analysis (NOAA), updated {time}", { time: fmt(doc.generated) }))}</span>`
       + `<span class="at-key"><i class="at-cloud"></i>${esc(t("clouds ≥ {pct}", { pct: `${CLOUD_MIN}%` }))} <i class="at-rain"></i>${esc(t("rain ≥ {mm} mm/h", { mm: fixed(0.5, 1) }))}`
+      + `${windOn ? ` <i class="at-wind"></i>${esc(t("wind flow (model wind, illustrative pace)"))}` : ""}`
+      + `${boltOn && bolts.length ? ` ⚡ ${esc(t("lightning (illustrative): rain ≥ {mm} mm/h", { mm: LIGHTNING_MM }))}` : ""}`
       + `<span class="at-k3"> · ${esc(t("zoom in for wind and temperature, or point at the map"))}</span></span>`
       + `<span class="at-src">${esc(t("For {time} · model run {run} · NOAA, public domain", { time: fmt(doc.valid), run: fmt(doc.run) }))}</span></div>`;
   }
@@ -305,7 +430,7 @@ export function install(app) {
   });
 
   injectStyle();
-  app.atmos = { get status() { return status; }, get data() { return cur; }, get doc() { return doc; }, url: DATA, sound, get rainInView() { return rainInView; } };
+  app.atmos = { wind, get bolts() { return bolts; }, get status() { return status; }, get data() { return cur; }, get doc() { return doc; }, url: DATA, sound, get rainInView() { return rainInView; } };
 }
 
 function injectStyle() {
@@ -317,6 +442,7 @@ function injectStyle() {
 .at-key { color: var(--ink-dim); }
 .at-key i { display: inline-block; width: 11px; height: 9px; margin: 0 3px 0 6px; border-radius: 5px; vertical-align: -1px; }
 .at-key i.at-cloud { background: #dfe7f0; opacity: .8; }
+.at-key i.at-wind { background: linear-gradient(90deg, #ffffff00, #ffffff); height: 2px; width: 14px; vertical-align: 2px; border-radius: 1px; box-shadow: 0 0 0 1px #0b1a2a55; }
 .at-key i.at-rain { background: repeating-linear-gradient(100deg, #a8d4ff 0 1.5px, transparent 1.5px 4px); border-radius: 0; }
 .at-key b { margin-left: 6px; }
 .at-src { color: var(--ink-dim); font-size: 10.5px; }

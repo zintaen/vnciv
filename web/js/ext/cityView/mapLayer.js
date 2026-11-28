@@ -9,8 +9,8 @@ import { css } from "../../color.js";
 import { LAND, resourceValue } from "./model.js";
 import { t } from "../../i18n.js";
 
-const SANS = "-apple-system, 'Segoe UI', system-ui, sans-serif";
-const SERIF = '"Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif';
+const SANS = "Be Vietnam Pro, -apple-system, 'Segoe UI', system-ui, sans-serif";
+const SERIF = 'AtlasVN Serif, "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif';
 const reduced = (() => {
   try { return matchMedia("(prefers-reduced-motion: reduce)"); } catch { return { matches: false }; }
 })();

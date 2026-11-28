@@ -1,3 +1,5 @@
+import { loadMore } from "../i18n.js";
+
 // Extension loader. Each entry is a folder under web/js/ext/ whose index.js exports install(app) (sync or async).
 // `app` is the API object built in main.js (also window.__app). A missing folder is fine: it is reported with
 // console.info and skipped, so an extension can be left out without breaking the app. A failing install() is logged
@@ -7,15 +9,21 @@
 const MODULES = ["./intro/index.js", "./cityView/index.js", "./advisors/index.js", "./layers/index.js", "./communes/index.js", "./poi/index.js",
   "./environment/index.js", "./society/index.js", "./motion/index.js", "./traffic/index.js", "./view3d/index.js",
   "./daynight/index.js", "./tour/index.js",
-  "./geo/index.js", "./living/index.js", "./atmos/index.js", "./now/index.js",
+  "./geo/index.js", "./living/index.js", "./atmos/index.js", "./now/index.js", "./sky/index.js", "./street/index.js",
   // timeline and story wait for their data (timeline.json ~340 kB gzipped, history, ...), holding back every install
   // after them: so after the map's own art (ambient, day–night, weather, live layers), and before story / analysis /
   // borders, whose links set the timeline's year
   "./timeline/index.js", "./story/index.js", "./hexlife/index.js",
-  "./explore/index.js", "./borders/index.js", "./tableview/index.js", "./guide/index.js", "./video/index.js", "./analysis/index.js", "./travel/index.js", "./npc/index.js"];
+  "./explore/index.js", "./borders/index.js", "./tableview/index.js", "./guide/index.js", "./video/index.js", "./analysis/index.js", "./travel/index.js", "./npc/index.js", "./timelapse/index.js"];
 
 export async function installExtensions(app, list = MODULES) {
-  const loads = list.map((spec) => import(spec).then((m) => ({ m }), (err) => ({ err })));
+  // An extension module may call t() as it runs, so none runs before the rest of the dictionary is in (i18n.js
+  // loadMore); meanwhile <link rel=modulepreload> fetches them (and their imports) in parallel with it.
+  const more = loadMore();
+  if (typeof document !== "undefined") {
+    for (const spec of list) document.head.append(Object.assign(document.createElement("link"), { rel: "modulepreload", href: new URL(`js/ext/${spec.slice(2)}`, document.baseURI).href }));
+  }
+  const loads = list.map((spec) => more.then(() => import(spec)).then((m) => ({ m }), (err) => ({ err })));
   const installed = [];
   for (let k = 0; k < list.length; k++) {
     const spec = list[k];

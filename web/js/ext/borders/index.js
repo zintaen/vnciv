@@ -1,7 +1,8 @@
-// Historical boundaries (stream borders): the province map at each change from 1976 to 2026, from
+// Historical boundaries (stream borders): the province map at each change from 1976 to 2026, and the North's
+// provinces of 1965 and 1968 (the south of the 17th parallel one undivided, greyed region, the line dashed), from
 // data/borders_history.json (lazy; pipeline/build/ext_borders.py, docs/DATA_CONTRACTS.md "borders_history.json").
 // A mode ("borders", in the More menu, hash `borders=<frame id | year>`) with a right dock: a year slider
-// 1976 → 2026 (a year shows the last change dated in or before it), ◀ ▶ to step change by change, a caption that is
+// 1965 → 2026 (a year shows the last change dated in or before it), ◀ ▶ to step change by change, a caption that is
 // announced (aria-live), the legal basis and one card per change with its source link, the approximations of the
 // frame and its province list. The frame's outlines, band colours and names replace the map's own (world.js
 // adminBorders on the frame's hex array) while the mode is on; the previous borders come back when it ends.
@@ -18,7 +19,9 @@ const TINT = 0.14; // the changed hexes' tint once the transition is over (and w
 const VI = lang === "vi";
 const yearOf = (f) => +String(f.date).slice(0, 4);
 const tx = (o, k = "text") => (VI ? o[`${k}_vi`] || o[k] : o[k]);
-const KIND = { city: "Centrally governed city", zone: "Special zone" };
+const KIND = { city: "Centrally governed city", zone: "Special zone", south: "Not divided into provinces on this map" };
+const SOUTH = "south"; // 1954–1975 frames: everything south of the 17th parallel, one region (see the data's rules)
+const unitName = (p) => (p.kind === SOUTH ? t("South of the 17th parallel") : p.name);
 // "Province" is already in the dictionary as "Tỉnh/thành" (a province or a city); here it means a tỉnh only
 const kindName = (k) => (k === "province" ? (VI ? "Tỉnh" : "Province") : t(KIND[k] || k));
 const abbrOf = (name) => name.replace(/^TP\.\s*/, "").split(/[\s–-]+/).filter(Boolean).map((s) => s[0].toUpperCase()).join("");
@@ -82,7 +85,7 @@ export async function install(app) {
     const cells = Array.from(raw.owner, (o) => (o < 0 ? o : -1));
     let j = 0;
     for (let r = 0; r < f.cells.length; r += 2) for (let n = 0; n < f.cells[r + 1]; n++) cells[land[j++]] = f.cells[r];
-    const units = f.provinces.map((p) => ({ name: p.name, abbr: abbrOf(p.name) }));
+    const units = f.provinces.map((p) => ({ name: unitName(p), abbr: abbrOf(unitName(p)) }));
     // world.js computes outlines, band colours and labels for any hex → region array (the "63" path, on a stand-in w)
     const borders = adminBorders({ grid, raw: { county: cells, counties: units } }, "63");
     // a province's identity across frames: its hex set (count + index sum) and its name and kind
@@ -92,7 +95,28 @@ export async function install(app) {
     const label = f.provinces.map((p) => `${p.name}|${p.kind}`);
     const lines = new Path2D(), L = borders.stateLines;
     for (let k = 0; k < L.length; k += 4) { lines.moveTo(L[k], L[k + 1]); lines.lineTo(L[k + 2], L[k + 3]); }
-    const m = { cells, borders, sig, label, lines };
+    // the 17th parallel (1954–1975 frames): the edges between the south region and the North, and the region itself
+    let line17 = null, south = null, tag = null;
+    const s = f.provinces.findIndex((p) => p.kind === SOUTH);
+    if (s >= 0) {
+      line17 = new Path2D(); south = new Path2D();
+      const C = grid.corners;
+      for (const i of land) {
+        if (cells[i] !== s) continue;
+        const cx = grid.cx(i), cy = grid.cy(i);
+        south.moveTo(cx + C[0][0], cy + C[0][1]);
+        for (let d = 1; d < 6; d++) south.lineTo(cx + C[d][0], cy + C[d][1]);
+        south.closePath();
+        for (let d = 0; d < 6; d++) {
+          const j = grid.neighbour(i, d);
+          if (j < 0 || cells[j] < 0 || cells[j] === s) continue;
+          const x0 = cx + C[d][0], y0 = cy + C[d][1], x1 = cx + C[(d + 1) % 6][0], y1 = cy + C[(d + 1) % 6][1];
+          line17.moveTo(x0, y0); line17.lineTo(x1, y1);
+          if (!tag || x1 > tag.x) tag = { x: Math.max(x0, x1), y: (y0 + y1) / 2 }; // the coast end, for the label
+        }
+      }
+    }
+    const m = { cells, borders, sig, label, lines, line17, south, tag };
     model.set(k, m);
     return m;
   }
@@ -144,7 +168,29 @@ export async function install(app) {
       ctx.lineJoin = "round";
       ctx.lineWidth = 1.6 / cam.scale;
       ctx.strokeStyle = "rgba(255,226,160,0.75)";
-      ctx.stroke(frameModel(cur).lines);
+      const fm = frameModel(cur);
+      ctx.stroke(fm.lines);
+      if (fm.line17) {
+        // the undivided south: a grey wash; the line: dashed, with its name at the coast end
+        ctx.fillStyle = "rgba(60,60,66,0.45)";
+        ctx.fill(fm.south);
+        ctx.lineWidth = 2.6 / cam.scale;
+        ctx.strokeStyle = "#f2efe6";
+        ctx.setLineDash([7 / cam.scale, 5 / cam.scale]);
+        ctx.stroke(fm.line17);
+        ctx.setLineDash([]);
+        if (fm.tag) {
+          const fs = 13 / cam.scale;
+          ctx.font = `600 ${fs}px "Be Vietnam Pro", system-ui, sans-serif`;
+          ctx.textBaseline = "middle";
+          ctx.lineWidth = 3 / cam.scale;
+          ctx.strokeStyle = "rgba(20,20,24,0.85)";
+          ctx.fillStyle = "#f2efe6";
+          const txt = t("17th parallel (1954–1975)"), x = fm.tag.x + 6 / cam.scale;
+          ctx.strokeText(txt, x, fm.tag.y);
+          ctx.fillText(txt, x, fm.tag.y);
+        }
+      }
       if (!fx?.n) { ctx.restore(); return; }
       const p = f.still ? 1 : fx.p;
       ctx.fillStyle = `rgba(255,214,120,${(0.5 * (1 - p) + TINT * p).toFixed(3)})`;
@@ -172,7 +218,7 @@ export async function install(app) {
     },
     tooltip({ p }) {
       const f = D.frames[cur], pr = f.provinces[p];
-      return `<b>${esc(pr.name)}</b><br><span class="muted">${esc(kindName(pr.kind))} · ${esc(String(yearOf(f)))}</span>`;
+      return `<b>${esc(unitName(pr))}</b><br><span class="muted">${esc(kindName(pr.kind))} · ${esc(String(yearOf(f)))}</span>`;
     },
   });
 
@@ -192,7 +238,7 @@ export async function install(app) {
     q(".bd-next").disabled = cur === D.frames.length - 1;
     const fmtD = (d) => new Date(d + "T00:00:00Z").toLocaleDateString(VI ? "vi-VN" : "en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
     const date = fmtD(f.date);
-    q(".bd-cap").innerHTML = `<span class="bd-year">${esc(String(yearOf(f)))}</span><span class="bd-count">${esc(t("{n} province-level units", { n: int(f.count) }))}</span>
+    q(".bd-cap").innerHTML = `<span class="bd-year">${esc(String(yearOf(f)))}</span><span class="bd-count">${esc(t(f.line17 ? "{n} province-level units in the North" : "{n} province-level units", { n: int(f.count) }))}</span>
       <div class="bd-muted">${esc(parts.join(", "))}${f.count_note === "derived" ? ` · ${esc(t("count derived from the resolution"))}` : ""}</div>
       <div class="bd-title">${esc(tx(f, "title"))}</div><div class="bd-muted">${esc(date)}${f.adopted ? ` (${esc(t("in force; adopted {d}", { d: fmtD(f.adopted) }))})` : ""}</div>`;
     q(".bd-legal").innerHTML = `<div class="bd-muted">${esc(t("Legal basis"))}</div>` + f.legal.map((l) =>
@@ -209,9 +255,12 @@ export async function install(app) {
       if (p.from?.length) bits.push(p.from.join(", "));
       if (p.plus?.length) bits.push(`+ ${p.plus.join(", ")}`);
       if (p.minus?.length) bits.push(`− ${p.minus.join(", ")}`);
-      return `<li><b>${esc(p.name)}</b> <span class="bd-muted">${esc(kindName(p.kind))}</span><br><span class="bd-muted">${esc(t("2020 units"))}: ${esc(bits.join("; "))}</span></li>`;
+      return `<li><b>${esc(unitName(p))}</b> <span class="bd-muted">${esc(kindName(p.kind))}</span><br><span class="bd-muted">${esc(t("2020 units"))}: ${esc(bits.join("; "))}</span></li>`;
     };
     pl.querySelector("ul").innerHTML = f.provinces.map(fmt).join("");
+    const note = q(".bd-note");
+    note.hidden = !f.line17;
+    note.textContent = f.line17 ? (VI && D.rules_vi?.before1976 ? D.rules_vi : D.rules).before1976 || "" : "";
   }
   function show(k, { animate = true } = {}) {
     if (!D || k < 0 || k >= D.frames.length) return;
@@ -239,12 +288,13 @@ export async function install(app) {
     const ticks = [...new Set(D.frames.map(yearOf))].map((y) => `<i style="left:${(((y - y0) / (y1 - y0)) * 100).toFixed(2)}%"></i>`).join("");
     dock.innerHTML = `<div class="sheet-grip" aria-hidden="true"></div><div class="bd-root">
       <div class="bd-head"><h2>${esc(t("Historical boundaries"))}</h2><button type="button" class="icon-btn bd-close" aria-label="${esc(t("Close"))}" title="${esc(t("Close (Esc)"))}">✕</button></div>
-      <p class="bd-muted">${esc(t("How the provinces split and merged since reunification. Use the slider or the arrow keys; ◀ ▶ step one change at a time."))}</p>
+      <p class="bd-muted">${esc(t("How the provinces split and merged: the North from 1965, the whole country from 1976. Use the slider or the arrow keys; ◀ ▶ step one change at a time."))}</p>
       <div class="bd-step"><button type="button" class="tl-btn bd-prev" aria-label="${esc(t("Previous change"))}" title="${esc(t("Previous change"))}">◀</button>
         <input type="range" class="bd-range" min="${y0}" max="${y1}" step="1" aria-label="${esc(t("Year"))}">
         <button type="button" class="tl-btn bd-next" aria-label="${esc(t("Next change"))}" title="${esc(t("Next change"))}">▶</button></div>
       <div class="bd-ticks" aria-hidden="true">${ticks}</div>
       <div class="bd-cap" aria-live="polite" aria-atomic="true"></div>
+      <p class="bd-muted bd-note" hidden></p>
       <div class="bd-legal"></div>
       <ul class="bd-cards"></ul>
       <details class="bd-approx"><summary>${esc(t("Approximations on this map"))}</summary><ul></ul></details>
@@ -286,7 +336,7 @@ export async function install(app) {
     return true;
   }
   const btn = app.ui.addTopButton?.({ id: "btn-borders", menu: true, section: "map", icon: "⌗", label: t("Historical boundaries"),
-    title: t("Province boundaries from 1976 to 2026: how the provinces split and merged"),
+    title: t("Province boundaries from 1965 to 2026: how the provinces split and merged"),
     onClick: () => (app.mode === MODE ? app.setMode(null) : open(null)) });
   app.on?.("mode", ({ name }) => btn?.setAttribute("aria-pressed", String(name === MODE)));
 

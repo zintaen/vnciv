@@ -25,8 +25,8 @@ const BITRATE = 8e6;
 const KEY_EVERY = 60; // frames
 const MAX_STEP_MS = 40; // a frame's clock advance is cut into steps this long (app.motion caps a step at 50 ms)
 const STATIC_EVERY = 15; // frames: the static map is re-rendered at least this often (a change no key sees)
-const SERIF = '"Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif';
-const SANS = '-apple-system, "Segoe UI", system-ui, sans-serif';
+const SERIF = 'AtlasVN Serif, "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif';
+const SANS = 'Be Vietnam Pro, -apple-system, "Segoe UI", system-ui, sans-serif';
 const MARK = "img/brand/cyberskill-logo-mark-gold.svg";
 
 /** The first H.264 configuration this browser can encode at W×H, or null (no WebCodecs, no H.264). */

@@ -8,8 +8,8 @@ import { t, lang } from "../../i18n.js";
 import { esc, fixed, int } from "../../format.js";
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-const SERIF = '"Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif';
-const SANS = '-apple-system, "Segoe UI", system-ui, sans-serif';
+const SERIF = 'AtlasVN Serif, "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif';
+const SANS = 'Be Vietnam Pro, -apple-system, "Segoe UI", system-ui, sans-serif';
 const muted = (s) => `<span class="muted">${s}</span>`;
 const OSM = "OpenStreetMap (ODbL); coverage depends on volunteer mappers.";
 

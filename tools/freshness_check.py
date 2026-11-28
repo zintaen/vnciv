@@ -6,6 +6,8 @@ only (an API answer, a HEAD, a directory listing); nothing big is downloaded and
     python3 tools/freshness_check.py --out body.md   # also write the issue body; prints the number of newer sources
 
 A check that cannot reach its source reports "error" and does not count as newer. OpenStreetMap is always live: skipped.
+Each check's id is a `pipeline refresh <id>` source (pipeline/refresh.py, docs/DATA_REFRESH.md): the issue names the
+command for every newer source, and `uv run python -m pipeline refresh --check` prints this same table.
 """
 import datetime as dt
 import email.utils
@@ -24,9 +26,9 @@ TIMEOUT = 40
 SRC = {s["id"]: s for s in json.loads((DATA / "sources.json").read_text())}
 
 
-def http(url, method="GET", data=None, headers=None):
+def http(url, method="GET", data=None, headers=None, timeout=TIMEOUT):
     req = urllib.request.Request(url, data=data, method=method, headers={**UA, **(headers or {})})
-    return urllib.request.urlopen(req, timeout=TIMEOUT)
+    return urllib.request.urlopen(req, timeout=timeout)
 
 
 def get_json(url, headers=None):
@@ -34,9 +36,9 @@ def get_json(url, headers=None):
         return json.loads(r.read())
 
 
-def exists(url):
+def exists(url, timeout=TIMEOUT):
     try:
-        with http(url, "HEAD"):
+        with http(url, "HEAD", timeout=timeout):
             return True
     except urllib.error.HTTPError as e:
         if e.code in (403, 404):
@@ -57,13 +59,29 @@ def worldbank_fx():
     return str(ours), str(latest), latest > ours
 
 
+def nso_media(search):
+    """NSO's WordPress media library: the newest uploads whose name matches `search`."""
+    return get_json(f"https://www.nso.gov.vn/wp-json/wp/v2/media?search={search}&per_page=20&_fields=source_url,date",
+                    {"User-Agent": "Mozilla/5.0 (compatible; vnciv-freshness-check)"})
+
+
+def month_of(u):
+    """(year, month) of a monthly-report workbook name ("...Bieu-thang-10.2026.xlsx"), else None."""
+    m = re.search(r"thang-(\d{1,2})\.(\d{4})", u, re.I)
+    return (int(m[2]), int(m[1])) if m else None
+
+
+def nso_monthly_latest():
+    """((year, month), url) of the newest monthly statistical-tables workbook (.xlsx) NSO lists, or None."""
+    found = [(month_of(m["source_url"]), m["source_url"]) for m in nso_media("Bieu-thang")
+             if month_of(m["source_url"]) and m["source_url"].lower().endswith(".xlsx")]
+    return max(found) if found else None
+
+
 def nso_monthly():
-    month = lambda u: tuple(map(int, re.search(r"thang-(\d{1,2})\.(\d{4})", u, re.I).groups()[::-1]))  # (year, month)
-    ours = max(month(u) for u in urls("nso_monthly_2026"))
-    media = get_json("https://www.nso.gov.vn/wp-json/wp/v2/media?search=Bieu-thang&per_page=20&_fields=source_url,date",
-                     {"User-Agent": "Mozilla/5.0 (compatible; vnciv-freshness-check)"})
-    found = [month(m["source_url"]) for m in media if re.search(r"thang-\d{1,2}\.\d{4}", m["source_url"], re.I)]
-    latest = max(found) if found else ours
+    ours = max(month_of(u) for u in urls("nso_monthly_2026"))
+    found = nso_monthly_latest()
+    latest = max(ours, found[0]) if found else ours
     fmt = lambda ym: f"{ym[1]}/{ym[0]}"
     return fmt(ours), fmt(latest), latest > ours
 
@@ -147,6 +165,71 @@ def wikipedia_air_routes():
     return f"{len(arts)} article revisions", f"{len(changed)} edited since" + (f": {note}" if changed else ""), bool(changed)
 
 
+def yearbook_latest():
+    """{edition year: PDF url} of the full Statistical Yearbooks NSO's media library lists (names change every year:
+    NG-TOAN-QUOC-2025-1.pdf, NG-TONG-CUC-2024_OKIN_Final.pdf, Nien-giam-thong-ke-day-du-2019.pdf)."""
+    found = {}
+    for q in ("NG-TOAN-QUOC", "NG-TONG-CUC", "Nien-giam"):
+        for m in nso_media(q):
+            u = m["source_url"]
+            y = re.search(r"(?:NG|Nien-giam|NGTK)\D{0,30}?(20\d\d)", u.rsplit("/", 1)[-1], re.I)
+            if y and u.lower().endswith(".pdf") and "tom-tat" not in u.lower():
+                found.setdefault(int(y[1]), u)
+    return found
+
+
+def nso_yearbook():
+    ours = int(re.search(r"Yearbook (\d{4})", SRC["nso_yearbook"]["vintage"])[1])
+    found = yearbook_latest()
+    latest = max([ours, *found])
+    return str(ours), str(latest) + (f": {found[latest]}" if latest > ours else ""), latest > ours
+
+
+CUSTOMS = "https://files.customs.gov.vn/CustomsCMS/TONG_CUC/{y}/{m}/{d}/{year}-t12-4(vn-sb).pdf"
+
+
+def customs_find(year):
+    """URL of Customs' December issue for `year` (form 019.T, 12 months by province), or None. It is published in
+    January (or February) of the next year under that day's folder, so every day of both months is probed (HEAD), one
+    at a time (the server answers parallel probes with 503)."""
+    import time
+    for m in (1, 2):
+        for d in range(1, 32):
+            u = CUSTOMS.format(y=year + 1, m=m, d=d, year=year)
+            if exists(u, 15):
+                return u
+            time.sleep(0.2)
+    return None
+
+
+def customs_province_trade():
+    ours = max(int(re.search(r"/(\d{4})-t12-", u)[1]) for u in urls("customs_province_trade"))
+    nxt = ours + 1
+    if dt.date.today() < dt.date(nxt + 1, 1, 1):
+        return str(ours), f"the December {nxt} issue is due in January {nxt + 1}", False
+    u = customs_find(nxt)
+    return str(ours), f"{nxt}: {u}" if u else f"no December {nxt} issue yet", bool(u)
+
+
+def pci_latest():
+    """{year: {"Du lieu": xlsx url, "Bao cao": report pdf url}} linked from pcivietnam.vn's home page."""
+    with http("https://pcivietnam.vn/") as r:
+        page = r.read().decode("utf-8", "replace")
+    out = {}
+    for path in re.findall(r"[\"'](/data_pci_file/general_file/[^\"']+)[\"']", page):
+        m = re.search(r"(Du lieu|Bao cao) PCI (\d{4})\.(?:xlsx|pdf)$", urllib.parse.unquote(path), re.I)
+        if m:
+            out.setdefault(int(m[2]), {})[m[1].capitalize()] = "https://pcivietnam.vn" + urllib.parse.quote(path)
+    return out
+
+
+def pci():
+    ours = max(int(y) for y in re.findall(r"PCI(?:%20|_)?(\d{4})", " ".join(urls("pci"))))
+    found = {y: f for y, f in pci_latest().items() if "Du lieu" in f}
+    latest = max([ours, *found])
+    return f"PCI {ours}", f"PCI {latest}" + (f": {found[latest]['Du lieu']}" if latest > ours else ""), latest > ours
+
+
 CHECKS = [
     ("worldbank_fx", "World Bank exchange rate (PA.NUS.FCRF)", worldbank_fx),
     ("nso_monthly_2026", "NSO monthly socio-economic report", nso_monthly),
@@ -156,35 +239,56 @@ CHECKS = [
     ("worldpop", "WorldPop population", worldpop),
     ("nso_dvhc", "NSO administrative-unit register", nso_dvhc),
     ("wikipedia_air_routes", "Wikipedia airport articles (air routes)", wikipedia_air_routes),
+    ("nso_yearbook", "NSO Statistical Yearbook (annual edition)", nso_yearbook),
+    ("customs_province_trade", "Customs exports by province (December issue)", customs_province_trade),
+    ("pci", "Provincial Competitiveness Index (VCCI)", pci),
 ]
 
 
-def main():
-    out = sys.argv[sys.argv.index("--out") + 1] if "--out" in sys.argv else None
-    rows, newer = [], 0
-    for sid, title, fn in CHECKS:
+def refresh_cmd(sid):
+    return f"uv run python -m pipeline refresh {sid}"
+
+
+def run(checks=None):
+    """[(title, id, ours, latest, status)] of every check; status current | **newer** | error."""
+    rows = []
+    for sid, title, fn in checks or CHECKS:
         try:
             ours, latest, is_newer = fn()
             status = "**newer**" if is_newer else "current"
-            newer += is_newer
         except Exception as e:  # a source that cannot be reached is reported, not fatal (e.g. the NSO register from abroad)
             ours, latest, status = SRC.get(sid, {}).get("vintage") or "", f"{type(e).__name__}: {str(e)[:120]}", "error"
         rows.append((title, sid, ours, latest, status))
         print(f"{status:12} {title}: ours {ours} | latest {latest}", file=sys.stderr)
+    return rows
+
+
+def body(rows):
+    """The issue body: the table, then the exact `pipeline refresh` command of every newer source."""
     cell = lambda s: str(s).replace("|", "\\|").replace("\n", " ")
     # "Latest seen" is text fetched from the sources: a code span, so it cannot @mention, link or embed an image
     code = lambda s: "`" + cell(s).replace("`", "'") + "`"
-    run = f"{os.environ.get('GITHUB_SERVER_URL', 'https://github.com')}/{os.environ.get('GITHUB_REPOSITORY', 'zintaen/vnciv')}/actions/workflows/freshness.yml"
-    md = (f"Weekly check of {dt.date.today()} ([workflow]({run})). Nothing is updated "
-          "automatically: refresh a source with its builder (`uv run python -m pipeline build …`) and review the diff.\n\n"
-          "| Source | id | Our vintage | Latest seen | Status |\n|---|---|---|---|---|\n"
-          + "".join(f"| {' | '.join(code(c) if k == 3 else cell(c) for k, c in enumerate(r))} |\n" for r in rows)
-          + "\nOpenStreetMap layers are live data and are not checked.\n")
+    run_url = f"{os.environ.get('GITHUB_SERVER_URL', 'https://github.com')}/{os.environ.get('GITHUB_REPOSITORY', 'zintaen/vnciv')}/actions/workflows/freshness.yml"
+    newer = [r for r in rows if r[4] == "**newer**"]
+    return (f"Weekly check of {dt.date.today()} ([workflow]({run_url})). Nothing is updated automatically: refresh each "
+            "newer source with its command (it downloads, diffs, rebuilds the affected builders and runs the tests; "
+            "see docs/DATA_REFRESH.md), review the change summary and commit what it lists.\n\n"
+            "| Source | id | Our vintage | Latest seen | Status | Refresh |\n|---|---|---|---|---|---|\n"
+            + "".join(f"| {' | '.join(code(c) if k == 3 else cell(c) for k, c in enumerate(r))} | "
+                      f"{'`' + refresh_cmd(r[1]) + '`' if r[4] == '**newer**' else ''} |\n" for r in rows)
+            + ("\nTo refresh:\n\n```sh\n" + "".join(refresh_cmd(r[1]) + "\n" for r in newer) + "```\n" if newer else "")
+            + "\nOpenStreetMap layers are live data and are not checked.\n")
+
+
+def main():
+    out = sys.argv[sys.argv.index("--out") + 1] if "--out" in sys.argv else None
+    rows = run()
+    md = body(rows)
     if out:
         Path(out).write_text(md)
     else:
         print(md, file=sys.stderr)
-    print(newer)
+    print(sum(r[4] == "**newer**" for r in rows))
 
 
 if __name__ == "__main__":

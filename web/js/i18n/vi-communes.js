@@ -37,6 +37,24 @@ export default {
   "{n} of {total} units have a figure": "{n} trên {total} đơn vị có số liệu",
   "Largest communes in {province} by population": "Các xã, phường đông dân nhất {province}",
   "Open {province}": "Mở {province}",
+  // Ethnic-minority and mountain areas 2026–2030, OpenStreetMap counts (communestats 2)
+  "Ethnic-minority & mountain communes": "Xã vùng DTTS và miền núi",
+  "Colours the communes of the ethnic-minority and mountain areas by their 2026–2030 region (khu vực I, II, III; III: especially disadvantaged), as listed by the Ministry of Ethnic and Religious Affairs":
+    "Tô màu các xã, phường, đặc khu thuộc vùng đồng bào dân tộc thiểu số và miền núi theo khu vực giai đoạn 2026–2030 (khu vực I, II, III; khu vực III: đặc biệt khó khăn), theo danh sách của Bộ Dân tộc và Tôn giáo",
+  "Ethnic-minority & mountain area 2026–2030": "Vùng đồng bào DTTS và miền núi 2026–2030",
+  "Region I": "Khu vực I",
+  "Region II": "Khu vực II",
+  "Region III (especially disadvantaged)": "Khu vực III (đặc biệt khó khăn)",
+  "listed, region not stated": "có trong danh sách, không ghi khu vực",
+  "not listed (outside these areas)": "không có trong danh sách (ngoài các vùng này)",
+  "not listed": "không có trong danh sách",
+  "ethnic-minority area": "vùng đồng bào dân tộc thiểu số",
+  "mountainous": "miền núi",
+  "{n} of {total} units listed": "{n} trên {total} đơn vị có trong danh sách",
+  "Ethnic-minority and mountain areas: Decisions 60, 104 and 255/QĐ-BDTTG (2026), Ministry of Ethnic and Religious Affairs.":
+    "Vùng đồng bào DTTS và miền núi: Quyết định 60, 104 và 255/QĐ-BDTTG (2026) của Bộ Dân tộc và Tôn giáo.",
+  "Mapped in OpenStreetMap (not a full count): schools {s}, hospitals {h}":
+    "Đã vẽ trên OpenStreetMap (chưa đầy đủ): trường học {s}, bệnh viện {h}",
   // Search
   "Town": "Đô thị",
   "Island": "Đảo",

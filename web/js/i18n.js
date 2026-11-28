@@ -4,7 +4,11 @@
 //   t("{n} lenses", { n: 19 })              → "19 lớp bản đồ"   (placeholders {name} are filled after lookup)
 // The choice is kept in localStorage ("vnciv-lang"); ?lang=en|vi in the URL overrides it. Switching reloads the page
 // (the hash keeps the view), so nothing has to re-render live.
-import { VI, CONFLICTS } from "./i18n/vi.js";
+// The dictionary comes in two parts: i18n/vi-core.js (what the first screen needs) with the page, and i18n/vi-more.js
+// (the extensions' dictionaries, the rarer data strings) from loadMore(), which main.js calls after the first frame and
+// ext/index.js waits for before any extension module runs. A key looked up before then shows the English;
+// onMore(fn) runs fn once the rest is in, so whatever was drawn early can redraw.
+import { FILES, merge } from "./i18n/vi-core.js";
 
 export const LANGS = ["vi", "en"];
 const STORE = "vnciv-lang";
@@ -24,11 +28,31 @@ function detect() {
 export const lang = detect();
 if (typeof document !== "undefined") document.documentElement.lang = lang;
 
-// English keys looked up but not found while in Vietnamese (QA reads window.__i18nMissing).
-const missing = new Set();
-if (typeof window !== "undefined") window.__i18nMissing = missing;
+const VI = Object.create(null), from = Object.create(null);
 // Keys translated differently in several vi-*.js files (i18n/vi.js; tools/i18n/check_dups.mjs fails on them).
-if (typeof window !== "undefined") window.__i18nConflicts = CONFLICTS;
+const CONFLICTS = [];
+if (lang === "vi") merge(FILES, VI, from, CONFLICTS);
+// English keys looked up but not found while in Vietnamese (QA reads window.__i18nMissing); one found in the second
+// part when it lands is taken off again.
+const missing = new Set();
+if (typeof window !== "undefined") { window.__i18nMissing = missing; window.__i18nConflicts = CONFLICTS; }
+
+let more = null, moreIn = false;
+const moreFns = [];
+/** Load the second part of the dictionary (once); resolves when it is merged (at once in English, or on failure). */
+export function loadMore() {
+  return (more ??= lang !== "vi" ? Promise.resolve() : import("./i18n/vi-more.js").then((m) => {
+    merge(m.FILES, VI, from, CONFLICTS);
+    moreIn = true;
+    for (const k of missing) if (VI[k] != null) missing.delete(k);
+    for (const fn of moreFns.splice(0)) try { fn(); } catch (err) { console.error(err); }
+  }, (err) => console.warn("i18n: the rest of the dictionary did not load; those strings stay in English", err)));
+}
+// Outside a page (Node tests, workers) nothing waits for a first frame: the whole dictionary is there from the start.
+if (typeof document === "undefined") await loadMore();
+
+/** Run fn once the second part is merged (Vietnamese only; never in English, where nothing changes; never twice). */
+export const onMore = (fn) => { if (lang === "vi" && !moreIn) moreFns.push(fn); };
 
 export function t(s, vars) {
   if (s == null) return s;

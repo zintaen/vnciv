@@ -49,7 +49,7 @@ export default {
   "Measure & range": "Đo & phạm vi",
   "Travel time": "Thời gian đi",
   "3D view": "Nhìn 3D",
-  "Historical boundaries (1976–2026)": "Ranh giới lịch sử (1976–2026)",
+  "Historical boundaries (1965–2026)": "Ranh giới lịch sử (1965–2026)",
   "History list": "Danh sách sự kiện lịch sử",
   "Show the year {y}": "Xem năm {y}",
   // Help (app/help.js): getting started and the controls

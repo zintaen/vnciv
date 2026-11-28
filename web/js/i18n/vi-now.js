@@ -36,4 +36,9 @@ export default {
   "No active tropical cyclone": "Không có xoáy thuận nhiệt đới nào đang hoạt động",
   "Japan Meteorological Agency": "Cơ quan Khí tượng Nhật Bản",
   "updated {time} · {source}": "cập nhật lúc {time} · {source}",
+  "Active storm: {name}": "Bão đang hoạt động: {name}",
+  "Fly to it": "Bay tới",
+  "Dismiss": "Ẩn",
+  "Tropical cyclones the Japan Meteorological Agency (RSMC Tokyo) is tracking now. Updated every 3 hours.":
+    "Các xoáy thuận nhiệt đới mà Cơ quan Khí tượng Nhật Bản (RSMC Tokyo) đang theo dõi. Cập nhật 3 giờ một lần.",
 };

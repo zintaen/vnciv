@@ -82,9 +82,9 @@
 >   * **communes.json** (lazy): `{year, as_of (date of the NSO register the types match), sources, vintage, rules,
 >     kinds: [Xã, Phường, Đặc khu], q, unit_km, count, official_2025: {total, communes, wards, special}, official_now
 >     (same, NSO register), changes: [{id (resolution), by, province, adopted, effective, kind_from, kind_to, source,
->     ids}], by_province: {abbr: {communes, wards, special, total, official_2025, official_now}}, count_differences, count_note, outline_check, stats, arcs, communes: [{id, n (name), k (kinds index),
+>     ids}], by_province: {abbr: {communes, wards, special, total, official_2025, official_now}}, count_differences, count_note, outline_check, stats, dtts, osm, arcs, communes: [{id, n (name), k (kinds index),
 >     p (province), x, y, a (outline area computed from the boundary, km²), r (rings of arc indices), area_km2, population,
->     density, res, null_reason?}]}`.
+>     density, res, null_reason?, kv, dtts, mn, osm_schools, osm_hospitals}]}`.
 >     Commune statistics (pipeline/build/communestats.py): `area_km2` (natural area as the source states it, km²),
 >     `population` (population 2025, people, int) and `density` (population / area_km2, people/km², 1 decimal) are from
 >     the official merger map (source `sapnhap_bando_official`, retrieved 2026-11-28; the map labels the population
@@ -96,6 +96,16 @@
 >     area_km2, population, density, by_reason}, by_province: {abbr: {units, with_area, with_population, population_sum,
 >     province_population_2025, ratio, worldpop_share, ratio_vs_share, source_sum_all_units, source_sum_ratio}}}`; the
 >     build stops unless every province's `ratio_vs_share` is within 1 ± 0.2.
+>     Ethnic-minority and mountain areas 2026–2030 (pipeline/build/communestats2.py, source `bdttg_dtts_2026`: Decisions
+>     60, 104 and 255/QĐ-BDTTG, parsed once into data/stats/communes/dtts_2026.csv): each unit has `kv` (1, 2, 3 = khu vực
+>     I, II, III; 0 = not listed, i.e. outside these areas; null = listed with no region stated, only the 25 Hồ Chí Minh
+>     City wards of 104/QĐ-BDTTG), `dtts` and `mn` (0/1: marked ethnic-minority area / mountainous; both 0 when kv is 0).
+>     `dtts`: `{source, retrieved, period, decisions: [{id, date}], rules, summary_errata ({decision/province: text}),
+>     amended_255, listed_with_other_type, matched_by_spelling, matched_by_prefix, count: {units, listed, kv1, kv2, kv3,
+>     kv_not_stated, dtts, mn, provinces}, by_province: {abbr: {units, listed, kv1, kv2, kv3, kv_not_stated, dtts, mn,
+>     decisions}}}`. Schools and hospitals mapped in OpenStreetMap (source `osm_poi`, amenity=school / hospital, point in
+>     the full-resolution outline): `osm_schools`, `osm_hospitals` (int, what is mapped, not an official count); `osm:
+>     {source, rule, layers: {schools|hospitals: {mapped_in_vietnam, in_a_unit, retrieved}}, fields}`.
 >   * **poi.json** (lazy): `{vintage, sources, rules, states: [abbr], religions, cols: {layer: [column]}, points: {layer:
 >     [[row]]} (state = index into states), metro: [{name, ref, colour, route, km, state, paths}], counts}`.
 >   * **relics.json** (lazy): `{vintage, sources, rules, states, cols: [x, y, name, state, year, category, article,
@@ -872,9 +882,11 @@ the counties.json column and this file, so the three always agree.
 
 ### borders_history.json (lazy)
 
-The province map at each change from 1976 to 2026, for the Historical boundaries mode (`web/js/ext/borders`, hash
-`borders=<frame id | year>`). Built by `pipeline/build/ext_borders.py` from sources `borders_legal` (the National
-Assembly resolutions of 1975–2008: Wikisource, and thuvienphapluat.vn / vbpl.vn via the Internet Archive),
+The province map at each change from 1976 to 2026, and before that the North's provinces of 1965 and 1968, for the
+Historical boundaries mode (`web/js/ext/borders`, hash `borders=<frame id | year>`). Built by
+`pipeline/build/ext_borders.py` from sources `borders_legal` (the 1965 and 1968 texts of the DRV National Assembly's
+Standing Committee and the National Assembly resolutions of 1975–2008: Wikisource, and thuvienphapluat.vn / vbpl.vn
+via the Internet Archive),
 `borders_wiki` (Vietnamese Wikipedia revisions, chiefly the year-by-year list in "Đơn vị hành chính cấp tỉnh (Việt
 Nam)"), `hdx_cod_ab_vnm_2020` (admin 2: the 708 districts of 2020) and `hdx_cod_ab_vnm` (the 34). The builder fails when
 a frame's province count or kind split is not the stated one, when a district is lost or claimed twice, or when a
@@ -883,17 +895,18 @@ change's `evidence` sentence is not in its downloaded source file.
 ```js
 {
   version: 1, sources: [...], n_land: 5195,        // world.json hexes with owner >= 0
-  rules: {frames, cells, districts, members, 2025, counts}, rules_vi: {...},   // the selection rules, as text
+  rules: {frames, before1976, cells, districts, members, 2025, counts}, rules_vi: {...},   // the selection rules, as text
   frames: [{
-    id: "1976" | "1977" | "1978" | "1979" | "1982" | "1989" | "1991-08" | "1991-12" | "1996" | "2003" | "2008" | "2024" | "2025" | "2026",
+    id: "1965" | "1968" | "1976" | "1977" | "1978" | "1979" | "1982" | "1989" | "1991-08" | "1991-12" | "1996" | "2003" | "2008" | "2024" | "2025" | "2026",
     date: "1976-07-02",                  // the resolution's adoption (2008: in force 1 Aug; `adopted` holds 29 May)
-    count: 38, count_note?: "derived",   // province-level units; 1991-08 (49) is derived, see rules.counts
-    kinds: {province: 35, city: 3, zone?: 1},
+    count: 38, count_note?: "derived",   // province-level units; 1991-08 (49), 1965 (28), 1968 (26) derived, see rules.counts
+    kinds: {province: 35, city: 3, zone?: 1},   // the "south" region is not counted
+    line17?: true,                       // 1965, 1968: one province of kind "south" = everything south of the 17th parallel
     title, title_vi,
     legal: [{text, text_vi, url, file, source}],                   // legal basis; url = the human-readable page
     changes: [{text, text_vi, status, url, evidence}],             // one card per change; status = name/rank only
     approx: [{text, text_vi}],                                     // where the hex map is coarser than the law
-    provinces: [{name, kind: "province" | "city" | "zone", from: [2020 provinces], plus?: [...], minus?: [...], hexes}],
+    provinces: [{name, kind: "province" | "city" | "zone" | "south", from: [2020 provinces], plus?: [...], minus?: [...], hexes}],
     cells: [province, run, province, run, ...],                    // over the land hexes in hex order; runs sum to n_land
   }],
 }
@@ -905,6 +918,11 @@ change's `evidence` sentence is not in its downloaded source file.
   Uyên/Tân Uyên, the Hà Nội districts); each later frame applies its resolution's splits and moves to the one before.
 * `2008` equals world.json's 63 former provinces hex for hex; `2025` and `2026` equal its 34 (`owner`) hex for hex
   (tests/test_borders.py checks both, the counts, and that every land hex is assigned in every frame).
+* 1965 and 1968 are built backwards from the 1976 map (each undoes the merger that ended it, with the districts its
+  sources name). Only the North (Democratic Republic of Vietnam) is divided; south of the 17th parallel is one region
+  ("Phía nam vĩ tuyến 17", kind `south`), drawn greyed with the dashed line "Vĩ tuyến 17 (1954–1975)" along the 2020
+  Vĩnh Linh / Gio Linh and Quảng Bình / Quảng Trị boundaries (tests check the North of 1968 against the 1976 map and the
+  25 names of the 1975 list).
 * Province names are those of the time; `from`/`plus`/`minus` name 2020 units ("Huyện Mê Linh (Hà Nội)").
 * Browser handle `app.borders`: `show(idOrYear) → Promise<bool>`, `close()`, `frame` (current id or null),
   `frames() → Promise<[{id, date, count}]>` (e.g. a "see this year's boundaries" link from the History list).
@@ -1033,7 +1051,7 @@ role=group, hidden while empty). Ids, `click()` and `focus()` keep working; focu
 `aria-pressed` on an item becomes `menuitemcheckbox` / `aria-checked`.
 Default map layers (no `layers=` in the URL), the "Sinh động / Lively" preset: roads, rail, hubs, rivers, wonders,
 places, moving traffic, ambient, the living switches (trees, homes, seasons, boats, tet; on phones too), the GFS
-weather layer and military on (plus the Display settings day–night and living tiles); everything else off.
+weather layer with its wind flow and lightning, street life, and military on (plus the Display settings day–night and living tiles); everything else off.
 **Presets.** "Show on the map" opens with three presets (app/api.js `PRESETS`, a segmented control with
 `aria-pressed`): "Gọn / Clean" = roads, rail, rivers, places; "Sinh động / Lively" = the default set above; "Toàn cảnh /
 Everything" = Lively plus peaks, passes, lakes, gates, parks, crafts, festivals, battles, relics, worship, hospitals,
@@ -1061,12 +1079,28 @@ Search (focuses the search box) and More (opens the "Thêm" menu above it).
 resources, lenses_index) from `js/app/boot.js` (an async module, also imported first by main.js; main.js takes each
 response once: not `<link rel=preload as=fetch>`, which WebKit never matches to fetch(), so Safari fetched them twice) and modulepreloads main.js's whole static import tree (`tools/preload.py` rewrites the block
 between its markers for the unbundled source). **The deployed site is a build** (`tools/build.py`, CI only; `pipeline serve` and tools/regress.py use the source): esbuild
-bundles and minifies `js/` with code splitting (main.js, each `ext/<name>/index.js` and `i18n/vi.js` are entries at their
-source paths, shared code in `js/chunks/`; ext/index.js's `import(spec)` becomes literal imports; i18n.js imports the
-dictionary only in Vietnamese, which boot.js modulepreloads early; module workers and boot.js are standalone), the
-stylesheets index.html links are minified and inlined, the modulepreload block lists main.js's static chunks, and
+bundles and minifies `js/` with code splitting (main.js, each `ext/<name>/index.js`, `i18n/vi-core.js` and `i18n/vi-more.js`
+are entries at their source paths, shared code in `js/chunks/`; ext/index.js's `import(spec)` becomes literal imports;
+i18n.js imports the first-screen dictionary only in Vietnamese, which boot.js modulepreloads early; module workers and
+boot.js are standalone), the stylesheets index.html links are minified and inlined (their `url(../x)` become `url(x)`),
+the modulepreload block lists main.js's static chunks, and
 `tools/smoke_built.py` loads the result in Chromium under the real CSP before the upload. A module that uses
-`import.meta.url` (worker or CSS URLs) must be an entry: the build fails otherwise. The first frame renders only the screen; for 6 s after it, a
+`import.meta.url` (worker or CSS URLs) must be an entry: the build fails otherwise.
+The Vietnamese dictionary comes in two parts (i18n.js): `i18n/vi-core.js` (shell, panels, Help, Share, Effects and
+`vi-data.js`, the strings of the data files the first screen reads) loads with the page; `i18n/vi-more.js` (every
+other `vi-*.js` and `vi-data-more.js`; both data files are generated by tools/i18n/gen.py) from `loadMore()`, which
+ext/index.js awaits before any extension module runs (modulepreload fetches them meanwhile) and a deep link awaits
+before its first frame. A key looked up earlier shows its English and is dropped from `__i18nMissing` once found;
+`onMore(fn)` redraws. A new extension dictionary goes in vi-more.js (vi-core.js only if the first screen uses it);
+`i18n/vi.js` merges both for the tools and tests (Node gets the whole dictionary at import).
+The start is cut into tasks (decode, prepare, shoreline, first render) so none blocks long on a phone: the first
+render and, for 6 s after it, a re-render while the cache still covers the view are drawn in ~8 ms steps
+(`render/map.js drawStaticSteps`) into a second canvas that then swaps in. `#loading` (with `elementtiming`) goes
+only after it was presented once and the map is drawn, so it is the page's largest contentful paint.
+Fonts (`web/fonts`, OFL): Be Vietnam Pro 400/600 and "AtlasVN Serif" (Lora renamed, 400–700) in `--sans` / `--serif`,
+`font-display: swap` with metric-matched local fallbacks; index.html preloads the serif. Canvas text names them first
+in its font stacks; main.js waits up to 400 ms for them before the first frame (province names are fitted to the
+font) and, if they land later, clears the banner caches (`resetBannerText`) and redraws. The first frame renders only the screen; for 6 s after it, a
 change to the cached map (an extension's layers, data arriving) waits up to 250 ms so the next ones share one
 render (a pan off the cache or a zoom renders at once; during a camera flight in that window or in the first-visit
 intro it waits for the landing while the scaled cache covers the view at most 2× zoomed in, not during a lens fade).
@@ -1230,8 +1264,11 @@ Each lives in `web/js/ext/<name>/`, adds its toggles with `app.ui.addMapToggle` 
   the input put them (`SMOOTH`); the entry view is tilted `TILT` 0.84 and turned `YAW0` −0.32 rad (a third of it
   on portrait screens).
 - **story**: hash keys `story=<chapter id>&step=n` (doimoi, mekong, yagi, p34, bachdang, thanglong, railway, expressway, bacninh,
-  hcmc, forest, unesco, sea, ageing, floods, highlands; `app.story.chapters`), chapters grouped by `theme` (history | growth |
-  nature | people) in the picker, a chapter's data files loaded when it opens. The old links `story=split&cmp=…` and
+  hcmc, forest, unesco, sea, ageing, floods, highlands, rice, tet, quockhanh, thongnhat, bao2025; `app.story.chapters`), chapters
+  grouped by `theme` (occasion | history | growth | nature | people) in the picker; an occasion chapter (occasions.js) carries
+  `next` (its next date, Vietnam's calendar day; Tết from living.json) and `soon` (today is from 30 days before Tết to 7 after,
+  or 14 days before a fixed holiday to 3 after), and the Occasions group lists the current one first; a chapter's `events`
+  adds history.json ids to its "Related events", a chapter's data files loaded when it opens. The old links `story=split&cmp=…` and
   `story=pair&pp=A,B` open the data hub's tabs (`app.analysis.legacy`) and are rewritten as `an=`. Uses `app.timeline.replay` (`storms`, `merger`, `forest`, `close`, `kind`).
 - **atmos**: weather from the NOAA GFS model (public domain), switch `weather`, ON by default (in the Lively and
   Everything presets). The browser fetches one file, `https://lvnzcwjxreamelewdwql.supabase.co/storage/v1/object/public/vnciv-weather/now.json`
@@ -1340,3 +1377,46 @@ Each lives in `web/js/ext/<name>/`, adds its toggles with `app.ui.addMapToggle` 
   at each province's centre (switch `npc`, group living, off by default; static layer `npc-guides`, hex radius ≥ 12 px)
   open that tab. `app.npc = {open(idx), close(), province, addAction({id, label, title?, onClick({province, idx,
   lines, append})})}`: `addAction` is the extension point for a later "Hỏi thêm (AI)" button (no AI is called today).
+
+## Phase H, lively2 (wind, night sky, street life, lightning, storm alert, time-lapse)
+
+- **Wind flow** (`ext/atmos/wind.js`, switch `wind`, group weather, ON, `preset: false`; drawn only with `weather` on):
+  particles advected by now.json's 10 m `u`/`v`, bilinear from the 0.5° grid (`geo.js windAt`), resampled once onto a
+  20 km map grid turned by the projection (`windField`, `sampleField`; tested in geo.test.mjs). Each particle keeps a
+  ring of its last 8 positions in world units; a frame moves them and strokes the trails in 14 batched paths (age ×
+  slow / fast at 7 m/s). Density per css px² (1/640 desktop, 1/1100 phones, halved in lowPower), cap 3,200. Direction
+  and relative speed are the model's; the pace on screen is illustrative (2.6 px/s per m/s at every zoom). Motion item
+  `atmos-wind` z 89, frame cap 30 fps, still while `idle`. Still state (Effects off / reduced motion): short static
+  streamlines from a jittered 46 px seed grid, drawn into the cached weather layer. (A first version faded an
+  offscreen canvas and blitted it full screen: that blit cost ~⅓ of the frame rate on a 4×-throttled phone.)
+- **Lightning** (switch `lightning`, group weather, ON, `preset: false`): GFS points with `rain` ≥ `LIGHTNING_MM`
+  (10 mm/h, past the AMS "heavy rain" line of 7.6 mm/h; the file has no CAPE). Each flashes on a hashed 6–16 s cycle
+  (a third skipped), a ~0.3 s double flicker: a glow, plus a small forked bolt from hex radius 5 px. Motion item
+  `atmos-lightning` z 92 that asks for no frames (it draws on the rain streaks' frames). Still: a ⚡ glyph per point,
+  one per ~48 px. Illustrative and model-based (toggle title, tooltip, badge key).
+- **Active-storm alert** (ext/now): storms.json is read once ~1.5 s after start (the layer stays off). While it lists a
+  storm, a chip leads `#conditions`: "Bão đang hoạt động: <name>", "Bay tới" (switches `now-storms` on, `fitBounds`
+  around the storm and its forecast track) and ✕ (sessionStorage `vnciv-storm-alert` = the storm ids). Empty list,
+  missing file or offline: no chip. `app.now.alert`.
+- **sky** (`ext/sky/`, switch `sky` in `display`, ON, not in the hash): while day–night is on and it is night at the view
+  centre, the moon at its real phase and position for Vietnam time. `moon.js`: Meeus ch. 49 new moons (Hồ Ngọc Đức's
+  NewMoon) for the lunar day (UTC+7), and the Astronomical Almanac low-precision moon / sun for the phase and alt/az at
+  the view centre (drawn only while up), in screen space below `#conditions` (east left, as seen facing south). Rằm
+  (lunar day 15): brighter moon, a warm glow over the 40 biggest cities. Trung thu (seasons.json 8/15, 2025–2028,
+  checked to be lunar day 15): the brightest moon and lanterns rising from the 12 biggest cities (the only part that
+  asks for frames, 30 fps cap). Faint static stars over sea hexes. Stars, glow and lanterns are illustrative. Hidden
+  preview `?sky=t2026-09-25T20:00` (also sets `app.daynight.preview`). `app.sky`; moon.test.mjs checks living.json's
+  Tết dates (lunar day 1) and seasons.json's festival dates.
+- **street** (`ext/street/`, switch `street`, group transport, ON): illustrative motorbikes on the national roads
+  (infrastructure.json road class 1; never on class-0 expressways), following the road layer's geometry
+  (`geom.js chainRoads`, chained across hexes, keeping right, only while Roads is on), and small boats on world.json
+  rivers of rank ≤ 6. From hex radius 20 px (bikes) / 24 px (boats), denser up to 60 px, at most 600; count, speed,
+  direction and colour hashed per chain / river. Motion item z 87 (30 fps cap, still while idle, nothing with Effects
+  off) + a hover-only static layer z 94. `app.street`.
+- **timelapse** (`ext/timelapse/`): ⏩ "Tua nhanh 2010 → nay" after ▶ on the timeline bar. Sweeps the current theme
+  through the years its series has figures for from 2010 (`video/plan.js seriesYears`; never interpolated) and ends on
+  "now"; a theme without them switches to `income` (2010–2025, survey years). Each step is `app.timeline.setYear`
+  (the built-in crossfade); a merger replay started by crossing 2025 is closed. A card (bottom centre; top on phones)
+  names the theme and year with Stop, 🔈 and "Video" (ext/video's "current theme, year by year" source, unchanged).
+  Soundtrack: WebAudio pad + one pentatonic pluck per year (`sound.js`, no files), on only if Ambient sound is on or 🔈
+  is pressed. Any other click, wheel or Esc stops it. `app.timelapse = {start, stop, running, years}`.

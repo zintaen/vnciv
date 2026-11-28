@@ -4,7 +4,9 @@
 // overlaps); hovering shows name, kind, province, population, area and density (communes.json "stats"; a missing
 // value says why), a click opens a card with the province's largest communes; a search pick flies to one and outlines it.
 // "Population density by commune" (a second switch) fills every commune by its density class, from any zoom, with a
-// legend under the lens legend.
+// legend under the lens legend. "Ethnic-minority & mountain communes" (a third switch, exclusive with the density
+// view) fills them by their 2026–2030 region (khu vực I, II, III; communes.json "dtts"). The card also lists that
+// classification and the schools and hospitals mapped in OpenStreetMap within the outline (communes.json "osm").
 // Search: adds communes, towns and islands (places.json) and wonders (wonders.json) to the top-bar search through
 // app.search.addEntries(entries) when main provides it (see the stream report for the proposed hook).
 import { t, lang } from "../../i18n.js";
@@ -14,7 +16,7 @@ const KIND_EN = ["Commune", "Ward", "Special zone"];
 const BORDER_MIN_RPX = 12; // hex radius in css px from which borders are drawn (communes are ~2 hexes across)
 const NAME_MIN_RPX = 34;   // ... and names
 const STYLE = { under: "#fff8e666", line: "#2b2116c0", sel: "#d6202f", name: "#3a2e20", halo: "#fff8e6e0" };
-const SANS = '-apple-system, "Segoe UI", system-ui, sans-serif';
+const SANS = '"Be Vietnam Pro", -apple-system, "Segoe UI", system-ui, sans-serif';
 // The two archipelago special zones: their official outlines take in reefs, shoals and lagoons, so the area is not land.
 const REEF_ZONES = new Set(["Trường Sa", "Hoàng Sa"]);
 // An ISO date as 20/9/2026 (vi) or 20 September 2026 (en).
@@ -24,6 +26,15 @@ const DENSITY_FILL = ["#fff5d6", "#fde3a0", "#fdc46c", "#f99b45", "#ec6a2c", "#c
 const NO_DATA_FILL = "#9a958c";
 const FILL_ALPHA = "c0";
 const densityClass = (d) => (d == null ? -1 : DENSITY_BREAKS.findIndex((b) => d < b));
+// Ethnic-minority and mountain areas 2026–2030: khu vực I, II, III, then listed with no region stated (kv null);
+// units not listed (kv 0) are not filled.
+const KV_FILL = ["#e3c6ef", "#b071cf", "#6a2c8a", "#e9b44c"];
+const KV_LABEL = ["Region I", "Region II", "Region III (especially disadvantaged)", "listed, region not stated"];
+const kvClass = (c) => (c.kv === null ? 3 : c.kv > 0 ? c.kv - 1 : -1);
+const FILLS = {
+  density: { colours: DENSITY_FILL, none: NO_DATA_FILL, cls: (c) => densityClass(c.density) },
+  kv: { colours: KV_FILL, none: null, cls: kvClass },
+};
 // Why a figure is missing (communes.json stats.reasons, shortened for the tooltip).
 const REASON = {
   copy: "the source gives it exactly the figures of another unit",
@@ -130,19 +141,21 @@ function drawNames(ctx, vp, o, m) {
   o.world();
 }
 
-// One Path2D per density class (index 0..7, then no data), built once: a cache render fills 9 paths.
-function densityPaths(m) {
-  if (m._dpaths) return m._dpaths;
-  const paths = DENSITY_FILL.map(() => new Path2D()).concat([new Path2D()]);
+// One Path2D per class of a fill (FILLS: its colours, then "none"), built once: a cache render fills ≤ 9 paths.
+function fillPaths(m, key) {
+  m._fills ||= {};
+  if (m._fills[key]) return m._fills[key];
+  const f = FILLS[key];
+  const paths = f.colours.map(() => new Path2D()).concat([new Path2D()]);
   for (const c of m.communes) {
-    const k = densityClass(c.density), p = paths[k < 0 ? paths.length - 1 : k];
+    const k = f.cls(c), p = paths[k < 0 ? paths.length - 1 : k];
     for (const r of rings(m, c)) {
       p.moveTo(r[0], r[1]);
       for (let i = 2; i < r.length; i += 2) p.lineTo(r[i], r[i + 1]);
       p.closePath();
     }
   }
-  return (m._dpaths = paths);
+  return (m._fills[key] = paths);
 }
 
 const km2 = (a) => `${a < 10 ? fixed(a, 2) : a < 100 ? fixed(a, 1) : int(a)} km²`;
@@ -166,6 +179,27 @@ function resHtml(m, c) {
   return `<div class="cm-res">${esc(t("Formed by"))}: ${ok ? `<a href="${esc(r.link)}" target="_blank" rel="noopener">${name}</a>` : name}</div>`;
 }
 
+// The 2026–2030 ethnic-minority and mountain area classification (communes.json "dtts"): region and flags.
+function kvText(c) {
+  if (c.kv === undefined) return "";
+  if (c.kv === 0) return t("not listed (outside these areas)");
+  const flags = [c.dtts ? t("ethnic-minority area") : "", c.mn ? t("mountainous") : ""].filter(Boolean).join(", ");
+  return `${t(KV_LABEL[kvClass(c)])}${flags ? ` · ${flags}` : ""}`;
+}
+function kvHtml(c) {
+  const s = kvText(c);
+  return s ? `${esc(t("Ethnic-minority & mountain area 2026–2030"))}: <b>${esc(s)}</b><br>` : "";
+}
+// Schools and hospitals mapped in OpenStreetMap within the outline (not an official count).
+function osmHtml(c) {
+  if (c.osm_schools == null) return "";
+  return `<div class="cm-osm muted">${esc(t("Mapped in OpenStreetMap (not a full count): schools {s}, hospitals {h}",
+    { s: int(c.osm_schools), h: int(c.osm_hospitals) }))}</div>`;
+}
+function kvBasisHtml() {
+  return `<span class="muted">${esc(t("Ethnic-minority and mountain areas: Decisions 60, 104 and 255/QĐ-BDTTG (2026), Ministry of Ethnic and Religious Affairs."))}</span>`;
+}
+
 function basisHtml(m) {
   const s = m.stats;
   if (!s) return "";
@@ -176,7 +210,8 @@ function basisHtml(m) {
 // --- install --------------------------------------------------------------------------------------------------
 
 export function install(app) {
-  const state = { on: false, density: false, model: null, loading: null, sel: null };
+  const state = { on: false, density: false, kv: false, model: null, loading: null, sel: null };
+  const fillKey = () => (state.density ? "density" : state.kv ? "kv" : null);
   const provName = (abbr) => app.w?.raw?.states?.find((s) => s.abbr === abbr)?.name || abbr;
 
   function load() {
@@ -201,6 +236,7 @@ export function install(app) {
   };
   const tooltip = (c) => `<b>${esc(c.full)}</b><br>${esc(lang === "vi" ? provName(c.p) : `${t(KIND_EN[c.k])} · ${provName(c.p)}`)}<br>`
     + statsHtml(c)
+    + (state.kv ? kvHtml(c) : "")
     + (c.chg ? `${esc(t("{to} since {date} (Resolution {id}); a {from} before.", { to: t(KIND_EN[c.chg.kind_to]),
       from: t(KIND_EN[c.chg.kind_from]).toLowerCase(), date: day(c.chg.effective), id: c.chg.id }))}<br>` : "")
     + `<span class="muted">${esc(t("Units of 1 July 2025 with their types in the NSO register of {date}; outlines from the official reference map (sapnhap.bando.com.vn).",
@@ -210,14 +246,17 @@ export function install(app) {
   // The density fill: under the borders, from any zoom (9 precomputed paths; the borders stay a close-zoom layer).
   app.registerStaticLayer({
     id: "communes-density", z: 51,
-    visible: () => state.density && !!state.model,
-    sig: () => (state.model?._dpaths ? "d1" : "d0"),
+    visible: () => !!fillKey() && !!state.model,
+    sig: () => `${fillKey()}${state.model?._fills?.[fillKey()] ? 1 : 0}`,
     draw(ctx) {
       const t0 = performance.now();
-      const paths = state.model._dpaths; // built when the switch goes on (~0.1 s once), never inside a cache render
+      const key = fillKey(), f = FILLS[key];
+      const paths = state.model._fills?.[key]; // built when the switch goes on (~0.1 s once), never inside a cache render
       if (!paths) return;
       paths.forEach((p, k) => {
-        ctx.fillStyle = (DENSITY_FILL[k] || NO_DATA_FILL) + FILL_ALPHA;
+        const col = k < f.colours.length ? f.colours[k] : f.none;
+        if (!col) return;
+        ctx.fillStyle = col + FILL_ALPHA;
         ctx.fill(p);
       });
       state.msDensity = performance.now() - t0;
@@ -292,7 +331,10 @@ export function install(app) {
     set: (v) => {
       state.on = !!v;
       if (state.on) load();
-      else if (state.density) app.ui.setMapToggle("communes-density", false); // the density view is part of this layer
+      else { // the fills are part of this layer
+        if (state.density) app.ui.setMapToggle("communes-density", false);
+        if (state.kv) app.ui.setMapToggle("communes-kv", false);
+      }
       app.requestDraw();
     },
   });
@@ -303,13 +345,28 @@ export function install(app) {
     get: () => state.density,
     set: (v) => {
       state.density = !!v;
-      if (state.density) {
-        if (!state.on) app.ui.setMapToggle("communes", true);
-        load().then((m) => { if (m) densityPaths(m); legend(); app.requestDraw(); });
-      } else legend();
-      app.requestDraw();
+      fillOn("density", state.density, "communes-kv");
     },
   });
+  app.ui.addMapToggle({
+    id: "communes-kv", group: "places", icon: "terrain", default: false,
+    label: t("Ethnic-minority & mountain communes"),
+    title: t("Colours the communes of the ethnic-minority and mountain areas by their 2026–2030 region (khu vực I, II, III; III: especially disadvantaged), as listed by the Ministry of Ethnic and Religious Affairs"),
+    get: () => state.kv,
+    set: (v) => {
+      state.kv = !!v;
+      fillOn("kv", state.kv, "communes-density");
+    },
+  });
+  // One fill at a time: switching one on switches the other off and the borders on.
+  function fillOn(key, on, other) {
+    if (on) {
+      if (other === "communes-kv" ? state.kv : state.density) app.ui.setMapToggle(other, false);
+      if (!state.on) app.ui.setMapToggle("communes", true);
+      load().then((m) => { if (m) fillPaths(m, key); legend(); app.requestDraw(); });
+    } else legend();
+    app.requestDraw();
+  }
   // --- density legend (under the lens legend) and the click card ------------------------------------------------
   const style = document.createElement("style");
   style.textContent = `
@@ -323,6 +380,7 @@ export function install(app) {
 #cm-card .cm-top span:first-child { flex: 1; }
 #cm-card .cm-sub { margin-top: 7px; color: var(--ink-dim); font-size: 11px; letter-spacing: .04em; }
 #cm-card .cm-res { margin-top: 6px; }
+#cm-card .cm-osm { font-size: 11px; }
 #cm-card .cm-res a { color: var(--gold-bright); }
 #cm-card .cm-open { margin-top: 8px; padding: 4px 9px; }
 @media (max-width: 700px), (max-height: 500px) and (max-width: 1000px) { #cm-legend .lg-hint { display: none; } }
@@ -338,8 +396,18 @@ export function install(app) {
   document.getElementById("legend")?.after(leg);
   function legend() {
     const m = state.model;
-    leg.hidden = !(state.density && m);
+    leg.hidden = !(fillKey() && m);
     if (leg.hidden) return;
+    leg.setAttribute("aria-label", t(state.kv ? "Ethnic-minority & mountain communes" : "Population density by commune"));
+    if (state.kv) {
+      const n = m.communes.filter((c) => c.kv !== 0 && c.kv !== undefined).length;
+      leg.innerHTML = `<div class="lg-head"><span class="title">${esc(t("Ethnic-minority & mountain communes"))}</span></div>
+        <div class="lg-cats">${KV_FILL.map((f, k) => `<span class="lg-cat"><i style="background:${f}"></i>${esc(t(KV_LABEL[k]))}</span>`).join("")}
+          <span class="lg-cat"><i style="background:transparent;border:1px solid #9a958c"></i>${esc(t("not listed"))}</span></div>
+        <div class="lg-meta"><span>2026–2030</span><span>${esc(t("{n} of {total} units listed", { n: int(n), total: int(m.communes.length) }))}</span></div>
+        <div class="lg-hint">${kvBasisHtml()}</div>`;
+      return;
+    }
     const n = m.stats?.count?.density ?? m.communes.filter((c) => c.density != null).length;
     const lo = [0, ...DENSITY_BREAKS.slice(0, -1)];
     const label = (k) => (k === DENSITY_BREAKS.length - 1 ? `≥ ${int(lo[k])}` : `${int(lo[k])}–${int(DENSITY_BREAKS[k])}`);
@@ -384,11 +452,12 @@ export function install(app) {
       <h3>${esc(c.full)}</h3>
       <div class="muted">${esc(lang === "vi" ? provName(c.p) : `${t(KIND_EN[c.k])} · ${provName(c.p)}`)}</div>
       ${statsHtml(c)}
+      ${kvHtml(c)}${osmHtml(c)}
       ${top.length ? `<div class="cm-sub">${esc(t("Largest communes in {province} by population", { province: provName(c.p) }))}</div>
       <ol class="cm-top">${top.map((x) => `<li><button type="button" data-id="${esc(x.id)}"><span>${esc(x.full)}</span><span>${esc(int(x.population))}</span></button></li>`).join("")}</ol>` : ""}
       ${si >= 0 ? `<button type="button" class="btn cm-open">${esc(t("Open {province}", { province: provName(c.p) }))}</button>` : ""}
       ${resHtml(m, c)}
-      <div style="margin-top:6px">${basisHtml(m)}</div>`;
+      <div style="margin-top:6px">${basisHtml(m)}${c.kv !== undefined ? ` ${kvBasisHtml()}` : ""}</div>`;
     card.setAttribute("aria-label", c.full);
     card.hidden = false;
     cardAt = [c.x, c.y]; // beside the commune's label point

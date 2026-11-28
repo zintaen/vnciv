@@ -28,6 +28,8 @@ def parse(text):
 class AnalysisTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
+        from pipeline.build.pack import ensure
+        ensure()  # the per-lens files are build artefacts (gitignored); a fresh clone makes them here
         out = subprocess.run(["node", str(EXT / "analysis.test.mjs")], cwd=ROOT, capture_output=True, text=True)
         if out.returncode:
             raise AssertionError(out.stderr or out.stdout)

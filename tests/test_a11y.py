@@ -100,6 +100,8 @@ def palettes():
 class TestPalette(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
+        from pipeline.build.pack import ensure
+        ensure()  # lenses_index.json is a build artefact (gitignored); a fresh clone makes it here
         cls.P = palettes()
 
     def test_restores_default(self):

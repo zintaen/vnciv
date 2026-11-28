@@ -294,7 +294,7 @@ LINE17 = [  # shared by both frames: Bình Trị Thiên of 1976 back into Quản
     ("merge", ["Bình Trị Thiên (nam)"] + [n for n, _, _ in SOUTH_1976 if n != "Bình Trị Thiên"], SOUTH_NAME, SOUTH),
 ]
 PRE_FRAMES = [
-    dict(id="1965", date="1965-04-21", count=28, count_note="derived", kinds={PROV: 25, CITY: 2, ZONE: 1}, line17=True,
+    dict(id="1965", date="1965-04-21", count=28, count_note="north", kinds={PROV: 25, CITY: 2, ZONE: 1}, line17=True,
          title_vi="Miền Bắc (Việt Nam Dân chủ Cộng hòa): lập Bắc Thái, Nam Hà, Hà Tây",
          title_en="The North (Democratic Republic of Vietnam): Bắc Thái, Nam Hà and Hà Tây formed",
          legal=[("tvpl_1965.html", "Quyết định số 103-NQ-TVQH (21/4/1965) của Ủy ban Thường vụ Quốc hội nước Việt Nam Dân chủ Cộng hòa phê chuẩn việc thành lập các tỉnh Bắc Thái, Nam Hà, Hà Tây",
@@ -315,7 +315,7 @@ PRE_FRAMES = [
                   en="Hưng Yên: Hưng Yên town and the nine districts of Ân Thi, Khoái Châu, Kim Động, Mỹ Hào, Phù Cừ, Tiên Lữ, Văn Giang, Văn Lâm and Yên Mỹ, the districts of Hưng Yên in 2020; the rest of Hải Hưng is Hải Dương.",
                   cite=("wp_hung_yen.json", "Tỉnh Hưng Yên có thị xã Hưng Yên và 9 huyện: Ân Thi, Khoái Châu, Kim Động, Mỹ Hào, Phù Cừ, Tiên Lữ, Văn Giang, Văn Lâm, Yên Mỹ.")),
          ]),
-    dict(id="1968", date="1968-01-26", count=26, count_note="derived", kinds={PROV: 23, CITY: 2, ZONE: 1}, line17=True,
+    dict(id="1968", date="1968-01-26", count=26, count_note="north", kinds={PROV: 23, CITY: 2, ZONE: 1}, line17=True,
          title_vi="Miền Bắc (Việt Nam Dân chủ Cộng hòa): lập Vĩnh Phú, Hải Hưng",
          title_en="The North (Democratic Republic of Vietnam): Vĩnh Phú and Hải Hưng formed",
          legal=[("tvpl_1968.html", "Nghị quyết số 504-NQ/TVQH (26/1/1968) của Ủy ban Thường vụ Quốc hội nước Việt Nam Dân chủ Cộng hòa phê chuẩn việc hợp nhất tỉnh Vĩnh Phúc và Phú Thọ, tỉnh Hải Dương và Hưng Yên",

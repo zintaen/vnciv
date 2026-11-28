@@ -613,8 +613,14 @@ export function createReplay(app, T, { onClose } = {}) {
 
 function injectStyle() {
   const css = `
-.rp-bar { position: fixed; left: calc(var(--dock-left, 0px) + (100vw - var(--dock-left, 0px) - var(--dock-right, 0px)) / 2); transform: translateX(-50%); bottom: 64px; z-index: 21; width: min(540px, calc(100vw - var(--dock-left, 0px) - var(--dock-right, 0px) - 16px));
+.rp-bar { --rp-r: var(--dock-right, 0px); position: fixed; left: calc(var(--dock-left, 0px) + (100vw - var(--dock-left, 0px) - var(--rp-r)) / 2); transform: translateX(-50%); bottom: 64px; z-index: 21; width: min(540px, calc(100vw - var(--dock-left, 0px) - var(--rp-r) - 16px));
   padding: 8px 10px; font-size: 13px; color: var(--ink); box-sizing: border-box; }
+/* desktop: centred in the map that is left beside an open province panel (it ran under the panel), and right of an
+   open storms / History card (300 px at the left) instead of over its foot (1024 px with a story docked) */
+@media (min-width: 701px) and (min-height: 501px), (min-width: 1001px) {
+  body.panel-open .rp-bar { --rp-r: calc(var(--dock-right, 0px) + 382px); }
+  body:has(.tl-card:not([hidden])) .rp-bar { --rp-w: min(540px, calc(100vw - var(--dock-left, 0px) - var(--rp-r) - 332px)); width: var(--rp-w);
+    left: max(calc(var(--dock-left, 0px) + (100vw - var(--dock-left, 0px) - var(--rp-r)) / 2), calc(324px + var(--dock-left, 0px) + var(--rp-w) / 2)); } }
 .rp-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-family: var(--serif); color: var(--gold-bright); font-size: 14px; }
 .rp-read { margin: 3px 0; min-height: 18px; font-variant-numeric: tabular-nums; }
 .rp-read time { color: var(--gold-bright); font-weight: 600; }

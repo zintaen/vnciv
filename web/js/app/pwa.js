@@ -27,6 +27,10 @@ export function initPwa() {
       document.body.appendChild(el);
     };
     if (reg.waiting) offer(reg.waiting);
+    // The first visit fetched everything before the worker existed: hand it the list to keep (sw.js "message").
+    if (!navigator.serviceWorker.controller) {
+      navigator.serviceWorker.ready.then((r) => r.active?.postMessage({ cache: performance.getEntriesByType("resource").map((e) => e.name).filter((u) => u.startsWith(location.origin)) }));
+    }
     reg.addEventListener("updatefound", () => {
       const sw = reg.installing;
       sw?.addEventListener("statechange", () => { if (sw.state === "installed") offer(sw); });

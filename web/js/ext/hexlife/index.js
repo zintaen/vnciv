@@ -419,13 +419,13 @@ function injectStyle() {
 @keyframes hl-flip { from { transform: rotateY(-88deg); opacity: .2; } to { transform: none; opacity: 1; } }
 .no-motion .hl-flip .hl-in { animation: none; }
 @media (prefers-reduced-motion: reduce) { .hl-flip .hl-in { animation: none; } }
-.hl-title { font: 600 14px var(--serif); color: var(--gold-bright); padding-right: 22px; margin-bottom: 4px; }
+.hl-title { font: 600 14px var(--serif); color: var(--gold-bright); padding-right: 24px; margin-bottom: 4px; }
 .hl-card dl { display: grid; grid-template-columns: auto 1fr; gap: 2px 8px; margin: 0 0 6px; }
 .hl-card dt { color: var(--ink-dim); }
 .hl-card dd { margin: 0; }
 .hl-muted { color: var(--ink-dim); grid-column: 1 / -1; }
 .hl-sw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; border: 1px solid rgba(0,0,0,.35); }
-.hl-x { position: absolute; top: 4px; right: 4px; background: none; border: 0; color: var(--ink-dim); font-size: 17px; line-height: 1; cursor: pointer; padding: 2px 6px; }
+.hl-x { position: absolute; top: 0; right: 0; width: 30px; height: 30px; padding: 0; background: none; border: 0; color: var(--ink-dim); font-size: 17px; line-height: 1; cursor: pointer; }
 .hl-x:hover, .hl-x:focus-visible { color: var(--gold-bright); }
 .hl-open { background: none; border: 1px solid var(--line); border-radius: 4px; color: var(--gold-bright); cursor: pointer; font: inherit; padding: 3px 8px; }
 .hl-open:hover, .hl-open:focus-visible { background: rgba(201,164,92,.15); }

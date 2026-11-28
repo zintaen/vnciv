@@ -39,7 +39,17 @@ self.addEventListener("activate", (e) => {
   })());
 });
 
-self.addEventListener("message", (e) => { if (e.data === "skip") self.skipWaiting(); });
+self.addEventListener("message", (e) => {
+  if (e.data === "skip") self.skipWaiting();
+  // {cache: [url, ...]}: what the first visit loaded before this worker controlled it (app/pwa.js), so the next visit
+  // also opens offline (else the core data, the extensions and, in the build, the dictionary were missing)
+  else if (Array.isArray(e.data?.cache)) e.waitUntil(caches.open(CACHE).then((c) => Promise.all(e.data.cache.map(async (u) => {
+    const url = new URL(u, location.href), key = url.origin + url.pathname;
+    if (url.origin !== location.origin || url.pathname.endsWith("/sw.js") || key === SHELL || await c.match(key)) return;
+    const r = await fetch(key, { cache: "no-cache" }).catch(() => null);
+    if (r?.ok && r.type === "basic") await c.put(key, r);
+  }))));
+});
 
 self.addEventListener("fetch", (e) => {
   const req = e.request;

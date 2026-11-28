@@ -160,12 +160,34 @@ kbd {
 .cond-more > div { flex-basis: 100%; }
 /* an open History card sits in the same corner: the row steps to its right */
 body:has(.tl-card:not([hidden])) .conditions { left: calc(324px + var(--dock-left, 0px)); }
+@media (min-width: 701px) and (min-height: 501px), (min-width: 1001px) {
+  /* an open province panel: the row wraps beside it, not under it (the weather chip ran under the panel) */
+  body.panel-open .conditions { max-width: min(560px, calc(100vw - 20px - 382px - var(--dock-left, 0px) - var(--dock-right, 0px))); } }
+/* a right dock (a story, the borders) beside an open province panel left ~290 px of map at 1024 px (the year bar ran
+   under the panel, the legend under the storms card): on smaller desktops the panel covers the dock instead, and
+   everything that keeps clear of the dock (--dock-right) lays out as if it were closed; closing the panel shows it again */
+@media (min-width: 701px) and (max-width: 1180px) and (min-height: 501px), (min-width: 1001px) and (max-width: 1180px) {
+  body.panel-open { --dock-right: 0px !important; }
+  body.panel-open #city-panel { z-index: 13; }
+  body.dock-open.panel-open .map-attrib { right: 384px; } /* (left of the panel: the dock still fills the corner under it) */ }
+/* a docked story moves the legend to the top right: with the storms / History card at the left there is no room for the
+   row between them (1024 px, the storm stories: the weather chip covered the legend's title and ✕; up to ~1640 px with a
+   province panel open too); phones hide it the same way below */
+@media (min-width: 701px) and (max-width: 1260px) and (min-height: 501px), (min-width: 1001px) and (max-width: 1260px) {
+  body.dock-open:has(.tl-card:not([hidden])):has(#legend:not([hidden])) .conditions { display: none; } }
+@media (min-width: 701px) and (max-width: 1640px) and (min-height: 501px), (min-width: 1001px) and (max-width: 1640px) {
+  body.dock-open.panel-open:has(.tl-card:not([hidden])):has(#legend:not([hidden])) .conditions { display: none; } }
+/* 768 px tablets: a dock leaves ~430 px of map, too narrow for the row beside the docked legend even without that card */
+@media (min-width: 701px) and (max-width: 910px) and (min-height: 501px) {
+  body.dock-open:has(#legend:not([hidden])) .conditions { display: none; } }
 @media (max-width: 700px), (max-height: 500px) and (max-width: 1000px) {
   .conditions { left: 6px; top: calc(var(--topbar-h) + 6px); gap: 4px; max-width: calc(100vw - 12px); }
   /* (the © OpenStreetMap credit is at the right under the bar: the row leaves it room) */
   .conditions { max-width: calc(100vw - 112px); }
   .cond-btn { min-height: 28px; padding: 2px 8px; gap: 5px; font-size: 11.5px; }
-  body:has(.tl-card:not([hidden])) .conditions { display: none; } }
+  body:has(.tl-card:not([hidden])) .conditions { display: none; }
+  /* a replay over an open sheet (phone landscape: 55dvh up) reaches the top: the bar wins over the chips */
+  body:is(.panel-open, .dock-open):has(.rp-bar:not([hidden])) .conditions { display: none; } }
 .sr-gh { padding: 6px 8px 2px; font: 11px var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-dim); }
 .sr-emo { width: 16px; justify-content: center; font-size: 14px; }
 .sr-more .sr-main { color: var(--gold); font-size: 12.5px; }
@@ -456,6 +478,7 @@ body .rp-bar { bottom: calc(var(--bottom-ui, 56px) + 8px); }
 .lg-ic { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: #1b2838; border: 1px solid var(--gold); color: var(--gold-bright); flex: none; }
 .legend .title { font-family: var(--serif); color: var(--gold-bright); font-size: 15px; letter-spacing: .06em; flex: 1; }
 .lg-close { width: 20px; height: 20px; }
+@media (pointer: coarse) { .lg-close { width: 26px; height: 26px; } } /* a fingertip: the 20px ✕ was under the 24px target */
 .legend .desc { color: var(--ink-dim); margin-bottom: 6px; line-height: 1.4; max-height: 4.3em; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; }
 .lg-scale { position: relative; cursor: crosshair; touch-action: none; padding-top: 2px; border-radius: 3px; }
 .lg-hist { display: block; width: 100%; height: 38px; }
@@ -537,7 +560,8 @@ body .rp-bar { bottom: calc(var(--bottom-ui, 56px) + 8px); }
 
 /* ---------- minimap ---------- */
 /* The attribution strip at the bottom right (desktop), under the Map button; phones and embeds show #attrib-mini. */
-.map-attrib { position: fixed; right: calc(2px + var(--dock-right, 0px)); bottom: 0; z-index: 11; max-width: calc(100vw - 4px); overflow: hidden;
+.map-attrib { position: fixed; right: calc(2px + var(--dock-right, 0px)); bottom: 0; z-index: 11; overflow: hidden;
+  max-width: calc(100vw - 4px - var(--dock-right, 0px) - var(--dock-left, 0px)); /* (beside a 768 px dock the OSM credit began off-screen) */
   white-space: nowrap; text-overflow: ellipsis; font-size: 9.5px; line-height: 12px; padding: 0 5px; border-radius: 3px 3px 0 0;
   color: rgba(236,224,196,.75); background: rgba(13,20,28,.55); }
 html.embed .map-attrib { display: none; }
@@ -550,7 +574,9 @@ html.embed .map-attrib { display: none; }
    top right below the bar on phones (the bottom belongs to the dock and the sheet). */
 .attrib-mini { position: fixed; left: calc(4px + var(--dock-left, 0px)); bottom: 0; z-index: 11; font-size: 9.5px; line-height: 12px;
   padding: 0 4px; border-radius: 3px; color: rgba(236,224,196,.75); background: rgba(13,20,28,.55); }
-@media (max-width: 700px), (max-height: 500px) and (max-width: 1000px) { .attrib-mini { left: auto; right: 4px; bottom: auto; top: calc(var(--topbar-h, 40px) + 4px); }
+@media (max-width: 700px), (max-height: 500px) and (max-width: 1000px) { .attrib-mini { left: auto; right: 4px; bottom: auto; top: calc(var(--topbar-h, 40px) - 2px);
+    /* transparent 6px borders: a 24px tap target around the 12px line, the dark pill stays 12px */
+    border-block: 6px solid transparent; background-clip: padding-box; }
   .map-attrib { display: none; } }
 
 /* ---------- modals: civilopedia + help ---------- */
@@ -678,7 +704,9 @@ svg.gh { vertical-align: -1px; margin-right: 3px; }
 @media (min-width: 701px) and (max-width: 1200px) and (min-height: 501px), (min-width: 1001px) and (max-width: 1200px) {
   :root { --topbar-h: 74px; }
   #topbar { flex-wrap: wrap; align-content: center; row-gap: 3px; padding-top: 2px; padding-bottom: 2px; }
-  .search { flex: 0 1 300px; min-width: 112px; }
+  /* basis 0 + grow (not a 300px basis): flex-wrap breaks lines on the basis, so a 300px basis pushed the buttons onto
+     a third row below ~860 px (768 px tablets: search and buttons above the screen, the yields cut off) */
+  .search { flex: 4 1 0; max-width: 300px; min-width: 112px; }
   .yields { order: 10; flex: 0 1 100%; min-width: 0; height: 26px; }
 }
 
@@ -728,7 +756,14 @@ svg.gh { vertical-align: -1px; margin-right: 3px; }
   /* Landscape phones: short, not narrow; the year bar stays beside the dock in one bottom row. */
   @media (max-height: 500px) {
     #dock-row > .lens-dock { flex: 0 1 auto; }
-    #turn { margin: 0 4px; }
+    /* basis 0: the row breaks lines on the basis, and the year bar's content basis wrapped it onto its own row as soon
+       as the row was ~90 px narrower (a notched iPhone's side insets) */
+    #turn { margin: 0 4px; flex: 1 1 0; min-width: 250px; }
+    /* the full-width legend took ~240 of the ~260 px of map between the chips and the bottom row (any theme hid the
+       map): a compact card at the left, like the docked one; behind a sheet only its top showed, so it steps aside */
+    .legend { width: 340px; max-width: calc(100% - 16px); align-self: flex-start; }
+    .legend :is(.lg-hist, .lg-meta, .lg-hint) { display: none; }
+    body:is(.panel-open, .dock-open) #legend { display: none; }
   }
   /* A bottom sheet (panel, advisor) covers the bottom row: the year bar hides until it closes (it used to jump to
      the top of the map, over the status chips). */
@@ -787,6 +822,14 @@ svg.gh { vertical-align: -1px; margin-right: 3px; }
     border-radius: 14px 14px 0 0; border: 1px solid var(--line); border-bottom: none; border-left: none; border-right: none;
     padding-bottom: env(safe-area-inset-bottom); box-shadow: 0 -8px 30px rgba(0,0,0,.55);
   }
+  /* Notched iPhones in landscape (viewport-fit=cover): keep controls and text out of the notch / rounded corners. The
+     insets are 0 in portrait and on other phones, so nothing moves there. Sheets and full-screen cards take transparent
+     side borders: their background still runs to the edge, their content starts inside the safe area. */
+  #topbar { padding-left: calc(8px + env(safe-area-inset-left, 0px)); padding-right: calc(8px + env(safe-area-inset-right, 0px)); }
+  .conditions { left: calc(6px + env(safe-area-inset-left, 0px)); max-width: calc(100vw - 112px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)); }
+  #lens-area { left: env(safe-area-inset-left, 0px); right: env(safe-area-inset-right, 0px); }
+  .attrib-mini { right: calc(4px + env(safe-area-inset-right, 0px)); }
+  :is(#city-panel, .app-sheet, .modal-card) { border-left: env(safe-area-inset-left, 0px) solid transparent; border-right: env(safe-area-inset-right, 0px) solid transparent; }
   .sheet-grip { display: block; position: sticky; top: 0; z-index: 2; height: 18px; margin-bottom: -18px; touch-action: none; }
   .sheet-grip::before { content: ""; position: absolute; left: 50%; top: 6px; width: 44px; height: 4px; margin-left: -22px; border-radius: 2px; background: rgba(201,164,92,.6); }
   .cp-head { padding-top: 18px; touch-action: none; }

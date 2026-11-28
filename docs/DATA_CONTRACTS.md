@@ -899,7 +899,7 @@ change's `evidence` sentence is not in its downloaded source file.
   frames: [{
     id: "1965" | "1968" | "1976" | "1977" | "1978" | "1979" | "1982" | "1989" | "1991-08" | "1991-12" | "1996" | "2003" | "2008" | "2024" | "2025" | "2026",
     date: "1976-07-02",                  // the resolution's adoption (2008: in force 1 Aug; `adopted` holds 29 May)
-    count: 38, count_note?: "derived",   // province-level units; 1991-08 (49), 1965 (28), 1968 (26) derived, see rules.counts
+    count: 38, count_note?: "derived" | "north",   // province-level units; 1991-08 (49) derived from the resolution; 1965 (28), 1968 (26) "north": the North's list + Vĩnh Linh, see rules.counts
     kinds: {province: 35, city: 3, zone?: 1},   // the "south" region is not counted
     line17?: true,                       // 1965, 1968: one province of kind "south" = everything south of the 17th parallel
     title, title_vi,

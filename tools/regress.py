@@ -87,11 +87,11 @@ PRESET_EXPECT = " && ".join(
     f"S.{k}[0]==={','.join(sorted(v))!r} && S.{k}[1]==='{k}' && S.{k}[2]==='{k}' && S.{k}[3]===false && S.{k}[4]<=1" for k, v in PRESETS.items()
 ) + " && S.custom.join()===',true,0' || (console.log(JSON.stringify(S)), false)"
 # "No visible overlay overlaps" (round 16: the History chips over the list, the year label over ›, the weather badge
-# over the clock all slipped through): every visible top-level floating box (each .panel and the named overlays, not
+# over the clock all slipped through; round 17: the chips are static in the fixed #conditions row, which is what is checked): every visible top-level floating box (each .panel and the named overlays, not
 # inside another one) must not overlap another by more than 2 px, except the pairs in ALLOW (a dialog meant to sit
 # over a sheet). Transient popups (search results, menus, the tooltip, modals) are left out.
 OVERLAP = r"""((allow) => {
-  const SEL = ".panel, #topbar, .now-badge, .dn-clock, .at-badge, #attrib-mini, .toast, #toast, .gd-tip, .gd-try";
+  const SEL = ".panel, #topbar, #conditions, #attrib-mini, .toast, #toast, .gd-tip, .gd-try";
   const SKIP = "#search-results, #share-pop, .tb-menu-list, #tooltip, .modal, [aria-modal='true'], .story-pick-bg";
   const vis = (el) => {
     for (let e = el; e && e !== document.body; e = e.parentElement) {
@@ -114,11 +114,13 @@ OVERLAP = r"""((allow) => {
   }
   return out;
 })"""
-OVERLAP_ALLOW = []  # (the guide is a tab of the province panel since phase G: nothing floats over a sheet)
+# (the guide is a tab of the province panel since phase G: nothing floats over a sheet.) Round 17: on desktops up to
+# 1180 px the province panel covers a right dock (a story, the borders) instead of leaving ~290 px of map beside both.
+OVERLAP_ALLOW = [["#city-panel", ".app-dock-right"]]
 OVERLAP_STATES = [  # (name, link, js run after the load)
     ("home", "", None), ("lens", "#lens=density", None), ("year", "#lens=income&year=2019", None),
     ("history", "", "document.querySelector('#turn .tl-hist-btn').click()"), ("province", "#state=HCM", None),
-    ("story", "#story=yagi", None), ("borders", "", "__app.borders.show(null)"), ("analysis", "", "__app.analysis.open('chart')"),
+    ("story", "#story=yagi", None), ("story+province", "#state=HN&story=bao2025&step=3", None), ("borders", "", "__app.borders.show(null)"), ("analysis", "", "__app.analysis.open('chart')"),
     ("travel", "#travel=1", None), ("radius", "#measure=radius", None), ("seasons", "", "__app.explore.seasons.open()"), ("npc", "#state=HCM", "__app.npc.open(__app.state.selectedState)"),
     ("pair", "#an=pair&pp=HN,HCM", None), ("split", "#an=split&cmp=poverty~2016", None),
 ]

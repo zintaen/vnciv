@@ -134,5 +134,12 @@ def _write(p, text):
     return p
 
 
+class DownloadTest(unittest.TestCase):
+    def test_only_web_urls(self):  # a scraped link must not read local files (urllib opens file://)
+        with tempfile.TemporaryDirectory() as d, self.assertRaises(ValueError):
+            R.download(Path(d), "file:///etc/hosts", "x.pdf", [])
+
+
 if __name__ == "__main__":
     unittest.main()
+

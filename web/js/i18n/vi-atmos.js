@@ -41,10 +41,10 @@ export default {
   "Moving trails that follow the 10 m wind of the NOAA GFS model (model data, not observations): their direction and relative speed are the model's, their pace on screen is illustrative. Short still streamlines with Effects off. Shown with the weather layer.":
     "Những vệt chuyển động theo gió ở độ cao 10 m của mô hình GFS (NOAA) (dữ liệu mô hình, không phải quan trắc): hướng và tốc độ tương đối là của mô hình, nhịp chuyển động trên màn hình chỉ mang tính minh họa. Khi tắt Hiệu ứng, hiện các đường dòng ngắn đứng yên. Hiện cùng lớp thời tiết.",
   "Lightning": "Sét",
-  "Brief flashes where the GFS model has heavy convective rain ({mm} mm/h or more; the file has no storm-energy (CAPE) field). Model-based and illustrative: not lightning observations. Shown with the weather layer.":
-    "Những chớp sáng ngắn ở nơi mô hình GFS có mưa đối lưu lớn (từ {mm} mm/giờ trở lên; tệp không có trường năng lượng đối lưu CAPE). Dựa trên mô hình và mang tính minh họa: không phải số liệu quan trắc sét. Hiện cùng lớp thời tiết.",
-  "Heavy convective rain in the model ({mm} mm/h or more): thunderstorms likely. The flashes are illustrative.":
-    "Mô hình cho mưa đối lưu lớn (từ {mm} mm/giờ trở lên): nhiều khả năng có dông. Các chớp sáng chỉ mang tính minh họa.",
+  "Brief flashes where the GFS model rains heavily ({mm} mm/h or more; the file has the total rain rate only, no convective rain or storm-energy (CAPE) field). Model-based and illustrative: not lightning observations. Shown with the weather layer.":
+    "Những chớp sáng ngắn ở nơi mô hình GFS cho mưa lớn (từ {mm} mm/giờ trở lên; tệp chỉ có tổng cường độ mưa, không có trường mưa đối lưu hay năng lượng đối lưu CAPE). Dựa trên mô hình và mang tính minh họa: không phải số liệu quan trắc sét. Hiện cùng lớp thời tiết.",
+  "Heavy rain in the model ({mm} mm/h or more), the kind a thunderstorm gives. The flashes are illustrative.":
+    "Mô hình cho mưa lớn (từ {mm} mm/giờ trở lên), cỡ mưa của một cơn dông. Các chớp sáng chỉ mang tính minh họa.",
   "wind flow (model wind, illustrative pace)": "gió (theo mô hình, nhịp minh họa)",
   "lightning (illustrative): rain ≥ {mm} mm/h": "sét (minh họa): mưa ≥ {mm} mm/giờ",
 };

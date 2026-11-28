@@ -43,8 +43,8 @@ export default {
   "Press / or Ctrl K to search": "Nhấn / hoặc Ctrl K để tìm",
   "Search: places, themes, layers, stories, history, tools": "Tìm: địa danh, chủ đề, lớp bản đồ, câu chuyện, lịch sử, công cụ",
   "Resources": "Tài nguyên",
-  "Could not load the map data ({error}). Run \"uv run python -m pipeline all\" and serve web/ over HTTP.":
-    "Không tải được dữ liệu bản đồ ({error}). Hãy chạy \"uv run python -m pipeline all\" và phục vụ web/ qua HTTP.",
+  "Could not load the map data ({error}). Check the connection and reload the page.":
+    "Không tải được dữ liệu bản đồ ({error}). Hãy kiểm tra kết nối mạng và tải lại trang.",
 
   // --- Almanac (ui/pedia.js) ---
   "About this map": "Về bản đồ này",

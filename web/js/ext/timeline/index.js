@@ -291,8 +291,13 @@ export async function install(app) {
   // A storm whose 100 km reach covers only Hoàng Sa / Trường Sa hexes: the national counts (disasters.json) leave it out
   const remote = new Set(raw.remote || []);
   const offshoreOnly = (s) => s.cells.length > 0 && s.cells.every((i) => remote.has(i));
+  // Not in a story without room for it: on a phone it covered all the map between the top bar and the story sheet; on a
+  // 768 px tablet the docked story leaves ~430 px of map, where it covered the legend. (The story's storm steps replay
+  // through replay.storms, not the card.) 570 px: the 300 px card, the 230 px docked legend and their margins.
+  const storyCramped = () => app.mode === "story"
+    && (app.isMobile?.() || innerWidth - (parseFloat(getComputedStyle(document.body).getPropertyValue("--dock-right")) || 0) < 570);
   function renderCard() {
-    if (!card && year != null && lensId() === STORM_LENS && !stormsDismissed) card = { kind: "storms" };
+    if (!card && year != null && lensId() === STORM_LENS && !stormsDismissed && !storyCramped()) card = { kind: "storms" };
     if (card?.kind === "storms" && (year == null || lensId() !== STORM_LENS)) card = null;
     if (!card) { cardEl.hidden = true; return; }
     let head = "", body = "";
@@ -480,7 +485,7 @@ export async function install(app) {
   });
 
   // --- year changes ---------------------------------------------------------------------------------------------
-  function setYear(y, { fromHash = false, reclamp = false, internal = false, replace = false } = {}) {
+  function setYear(y, { fromHash = false, reclamp = false, internal = false, replace = false, noReplay = false } = {}) {
     if (!reclamp) asked = y;
     y = clamp(y);
     const changed = y !== year;
@@ -496,7 +501,9 @@ export async function install(app) {
     app.perf.timelineStep = performance.now() - t0;
     // (not in a story: its step says what the year shows, and the card would sit over the story sheet on phones)
     if (crossed && !fromHash && lensId() !== STORM_LENS && app.mode !== "story") card = { kind: "event", event: allEvents().find((e) => e.id === "merger_2025") || null };
-    if (crossed && !fromHash && !want63) replay.merger(); // 63 → 34: the merger plays (not under reduced motion / Effects off)
+    // 63 → 34: the merger plays (not under reduced motion / Effects off). noReplay: a caller that crosses for another
+    // reason (a story step, the fast-forward); replay.merger() starts after an await, so closing it afterwards misses it
+    if (crossed && !fromHash && !want63 && !noReplay) replay.merger();
     if (card?.kind === "event" && !card.event) card = null;
     updateTopbar();
     renderControl();
@@ -588,7 +595,7 @@ export async function install(app) {
     },
   });
   onLens(); // a lens picked before this extension installed (#lens=forest_loss) still gets its year range and data
-  app.timeline = { get year() { return year; }, setYear, play, data: T, replay };
+  app.timeline = { get year() { return year; }, setYear, play, data: T, replay, range };
 }
 
 function injectStyle() {

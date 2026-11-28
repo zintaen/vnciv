@@ -186,7 +186,9 @@ export async function install(app) {
     if (tl) {
       // the merger replay plays when the year crosses into 2025 (ext/timeline): start the step from 2024
       if (s.replay === "merger" && !fromHash && (tl.year == null || tl.year >= s.year)) tl.setYear(s.year - 1);
-      tl.setYear(s.year);
+      // a step from a pre-2025 year (an earlier step, the fast-forward) to 2025/now crosses the merger too: only a
+      // merger step plays it (else its bar sat over the story, e.g. Tết after a fast-forward)
+      tl.setYear(s.year, { noReplay: s.replay !== "merger" });
     }
     const idx = (s.hl || []).map((a) => stateIndex(app.w, a)).filter((i) => i >= 0);
     app.setHighlight(idx.length ? { states: new Set(idx), color: HL } : null);

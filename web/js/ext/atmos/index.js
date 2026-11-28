@@ -189,7 +189,7 @@ export function install(app) {
   function tipHtml(p) {
     const rain = p.mm >= 0.1 ? t("Rain {mm} mm/h", { mm: fixed(p.mm, 1) }) : t("No rain");
     const rh = p.rh == null ? "" : ` · ${esc(t("Humidity {pct}", { pct: `${int(p.rh)}%` }))}`;
-    const storm = p.mm >= LIGHTNING_MM ? `<br>⚡ ${esc(t("Heavy convective rain in the model ({mm} mm/h or more): thunderstorms likely. The flashes are illustrative.", { mm: LIGHTNING_MM }))}` : "";
+    const storm = p.mm >= LIGHTNING_MM ? `<br>⚡ ${esc(t("Heavy rain in the model ({mm} mm/h or more), the kind a thunderstorm gives. The flashes are illustrative.", { mm: LIGHTNING_MM }))}` : "";
     return `<b>${esc(t("Weather (GFS model)"))}</b> <span class="muted">${esc(fixed(p.lat, 2))}° N, ${esc(fixed(p.lon, 2))}° E</span><br>`
       + `${esc(fixed(p.t, 1))} °C · ${esc(rain)}${rh}${storm}<br>`
       + `${esc(t("Cloud cover {pct}", { pct: `${int(p.cloud)}%` }))} · ${esc(t("Wind {speed} km/h from {dir}", { speed: int(p.ws), dir: compass(p.wd) }))}<br>`
@@ -394,7 +394,7 @@ export function install(app) {
     app.ui?.addMapToggle?.({
       id: "lightning", group: GROUP, icon: "⚡", default: true,
       label: t("Lightning"),
-      title: t("Brief flashes where the GFS model has heavy convective rain ({mm} mm/h or more; the file has no storm-energy (CAPE) field). Model-based and illustrative: not lightning observations. Shown with the weather layer.", { mm: LIGHTNING_MM }),
+      title: t("Brief flashes where the GFS model rains heavily ({mm} mm/h or more; the file has the total rain rate only, no convective rain or storm-energy (CAPE) field). Model-based and illustrative: not lightning observations. Shown with the weather layer.", { mm: LIGHTNING_MM }),
       get: () => boltOn,
       set: (v) => { boltOn = !!v; bolts = storms(); renderBadge(); app.requestDraw(); },
     });

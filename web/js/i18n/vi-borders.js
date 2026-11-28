@@ -21,6 +21,7 @@ export default {
   "{n} centrally governed cities": "{n} thành phố trực thuộc Trung ương",
   "{n} special zone": "{n} đặc khu",
   "count derived from the resolution": "số được suy ra từ nghị quyết",
+  "count: the North's provinces and cities in the sources, plus the Vĩnh Linh zone": "số tỉnh, thành của miền Bắc theo nguồn, cộng đặc khu Vĩnh Linh",
   "in force; adopted {d}": "ngày có hiệu lực; thông qua {d}",
   "Centrally governed city": "Thành phố trực thuộc Trung ương",
 };

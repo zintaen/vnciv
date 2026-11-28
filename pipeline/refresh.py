@@ -186,6 +186,9 @@ def download(stage, url, name, dests, data=None, headers=None, note=None, local=
         shutil.copyfile(local, path)
         note = f"downloaded by hand ({Path(local).name})" + (f"; {note}" if note else "")
     else:
+        # URLs scraped from the sources' pages (yearbook, PCI): web only (urllib would also read file:// and ftp://)
+        if not re.match(r"https?://", url, re.I):
+            raise ValueError(f"not a web URL: {url!r}")
         print(f"  ↓ {url}")
         req = urllib.request.Request(url, data=data, headers={**UA, **(headers or {})})
         for attempt in range(4):  # rate limits (Wikipedia 429, busy servers 503): wait as told, then retry

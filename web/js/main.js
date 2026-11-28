@@ -35,6 +35,8 @@ import { decodeWorld, gunzip } from "./app/worldbin.js";
 import { initPwa } from "./app/pwa.js";
 import { prepareShore } from "./render/art/water.js";
 
+globalThis.__vnMain = true; // the module tree arrived (app/boot.js reports it on the loading line when it did not)
+
 // Static text in index.html (titles, aria-labels, placeholders, the loading line, <title>, meta description) goes
 // through t() once, before anything else touches the DOM.
 {
@@ -1988,9 +1990,9 @@ async function main() {
 }
 
 main().catch((err) => {
-  console.error(err);
+  console.error(err, '(a local checkout: run "uv run python -m pipeline all" and serve web/ over HTTP)');
   const el = document.getElementById("loading");
   if (!el) return;
   el.classList.add("error");
-  el.textContent = t("Could not load the map data ({error}). Run \"uv run python -m pipeline all\" and serve web/ over HTTP.", { error: err.message });
+  el.textContent = t("Could not load the map data ({error}). Check the connection and reload the page.", { error: err.message });
 });

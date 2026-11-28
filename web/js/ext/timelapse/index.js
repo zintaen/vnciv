@@ -61,8 +61,7 @@ export function install(app) {
   function go(k) {
     i = k;
     const y = k < years.length ? years[k] : null;
-    tl.setYear(y, { replace: k > 0 });
-    if (tl.replay?.kind === "merger") tl.replay.close(); // (crossing into 2025 starts the merger replay: not in a sweep)
+    tl.setYear(y, { replace: k > 0, noReplay: true }); // (crossing into 2025 starts the merger replay: not in a sweep)
     if (music) track.step(k, years.length);
     renderCard();
   }

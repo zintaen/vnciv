@@ -136,7 +136,10 @@ export function installSearchGroups(app) {
     const hits = [];
     for (const x of build()) { const s = score(x, q); if (s >= 0) hits.push([s, x]); }
     const y = raw.trim();
-    if (/^\d{4}$/.test(y) && app.timeline) hits.push([0, { cat: "Year", label: t("Show the year {y}", { y }), icon: "📅", run: () => app.timeline.setYear(+y) }]);
+    // only a year the bar can show for this lens: "1968" was offered and quietly landed on 2010 (its events, the 1968
+    // borders, still list below)
+    const yr = app.timeline?.range?.();
+    if (/^\d{4}$/.test(y) && yr && +y >= yr[0] && +y <= yr[1]) hits.push([0, { cat: "Year", label: t("Show the year {y}", { y }), icon: "📅", run: () => app.timeline.setYear(+y) }]);
     hits.sort((a, b) => a[0] - b[0] || CATS.indexOf(a[1].cat) - CATS.indexOf(b[1].cat));
     // exact: some row is named exactly what was typed ("lúa" → the Rice theme): app/search.js puts that group first
     const out = GROUPS.map(([key, label, cats]) => {

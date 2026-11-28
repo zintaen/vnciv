@@ -111,7 +111,7 @@ export function occasionChapters(D, H) {
         evStep(ev("nguyen_ends")),
         evStep(ind, { layers: ["wonders"], cam: ind?.x != null ? { x: ind.x, y: ind.y, z: 3.2 } : at(city.get("HN"), 3) }),
         evStep(ev("ho_chi_minh_dies"), { cam: at(city.get("HN"), 2.6) }),
-        lm && { title: lm.short || lm.name, lens: null, year: null, layers: ["wonders"], cam: { x: lm.x, y: lm.y, z: 3.4 },
+        lm && { title: (lang !== "vi" && lm.name_en) || lm.short || lm.name, lens: null, year: null, layers: ["wonders"], cam: { x: lm.x, y: lm.y, z: 3.4 },
           facts: [t("The mausoleum stands in the centre of Ba Đình Square, where the Declaration of Independence was read on {date}.", { date: fmtDate(`${M.declared}-09-02`) }),
             t("Building began on {a}; it was inaugurated on {b}.", { a: fmtDate(M.start_date), b: fmtDate(M.date) })],
           cite: [art("mausoleum")] },

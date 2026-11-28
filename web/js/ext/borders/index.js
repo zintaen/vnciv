@@ -182,13 +182,16 @@ export async function install(app) {
         if (fm.tag) {
           const fs = 13 / cam.scale;
           ctx.font = `600 ${fs}px "Be Vietnam Pro", system-ui, sans-serif`;
-          ctx.textBaseline = "middle";
+          // above the line, ending at the coast: out at sea it ran into the Quần đảo Hoàng Sa label at the same latitude
+          ctx.textBaseline = "bottom";
+          ctx.textAlign = "right";
           ctx.lineWidth = 3 / cam.scale;
           ctx.strokeStyle = "rgba(20,20,24,0.85)";
           ctx.fillStyle = "#f2efe6";
-          const txt = t("17th parallel (1954–1975)"), x = fm.tag.x + 6 / cam.scale;
-          ctx.strokeText(txt, x, fm.tag.y);
-          ctx.fillText(txt, x, fm.tag.y);
+          const txt = t("17th parallel (1954–1975)"), x = fm.tag.x, y = fm.tag.y - 5 / cam.scale;
+          ctx.strokeText(txt, x, y);
+          ctx.fillText(txt, x, y);
+          ctx.textAlign = "left";
         }
       }
       if (!fx?.n) { ctx.restore(); return; }
@@ -239,7 +242,7 @@ export async function install(app) {
     const fmtD = (d) => new Date(d + "T00:00:00Z").toLocaleDateString(VI ? "vi-VN" : "en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
     const date = fmtD(f.date);
     q(".bd-cap").innerHTML = `<span class="bd-year">${esc(String(yearOf(f)))}</span><span class="bd-count">${esc(t(f.line17 ? "{n} province-level units in the North" : "{n} province-level units", { n: int(f.count) }))}</span>
-      <div class="bd-muted">${esc(parts.join(", "))}${f.count_note === "derived" ? ` · ${esc(t("count derived from the resolution"))}` : ""}</div>
+      <div class="bd-muted">${esc(parts.join(", "))}${f.count_note ? ` · ${esc(t(f.count_note === "north" ? "count: the North's provinces and cities in the sources, plus the Vĩnh Linh zone" : "count derived from the resolution"))}` : ""}</div>
       <div class="bd-title">${esc(tx(f, "title"))}</div><div class="bd-muted">${esc(date)}${f.adopted ? ` (${esc(t("in force; adopted {d}", { d: fmtD(f.adopted) }))})` : ""}</div>`;
     q(".bd-legal").innerHTML = `<div class="bd-muted">${esc(t("Legal basis"))}</div>` + f.legal.map((l) =>
       `<div>${esc(tx(l))} · <a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(t("source"))}</a></div>`).join("");

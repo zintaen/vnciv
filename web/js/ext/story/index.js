@@ -515,7 +515,7 @@ function injectStyle() {
 .story-split-tag { position: absolute; top: 8px; white-space: nowrap; padding: 2px 7px; font-size: 12px; color: var(--ink); background: rgba(16,25,35,.88);
   border: 1px solid var(--line); border-radius: 4px; }
 .story-split-l { right: 10px; } .story-split-r { left: 10px; }
-@media (max-width: 700px) { .story-dock .story-root { padding: 14px 12px 12px; } .story-keys { display: none; } .story-split-tag { top: auto; bottom: 8px; font-size: 11px; } .story-split-knob { top: 78%; } }`;
+@media (max-width: 700px), (max-height: 500px) and (max-width: 1000px) { .story-dock .story-root { padding: 14px 12px 12px; } .story-keys { display: none; } .story-split-tag { top: auto; bottom: 8px; font-size: 11px; } .story-split-knob { top: 78%; } }`;
   const el = document.createElement("style");
   el.id = "story-style";
   el.textContent = css;

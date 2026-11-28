@@ -12,7 +12,10 @@ import { OCEAN_BG } from "../../render/map.js";
 import { esc, dec } from "../../format.js";
 
 const FOV = Math.PI / 4;
-const TILT = 0.92; // pitch of the tilted view (rad above the horizon; π/2 = straight down like 2D)
+const TILT = 0.84; // pitch of the tilted view (rad above the horizon; π/2 = straight down like 2D)
+const YAW0 = -0.32; // the entry view looks a little toward the north-east, so the S of the coast and the ranges read in depth
+const SMOOTH = 11; // orbit / pan / zoom ease toward where the input put them: ~90% of the way in 200 ms
+const HS_Z = 6; // hillshade: vertical exaggeration of the slopes (5 km hexes are gentle)
 const FLAT = Math.PI / 2 - 1e-3;
 const ELEV_X = 40; // vertical exaggeration of elevation (m → map units: / 200 m per unit)
 const LENS_H = 520; // map units (104 km) at the top of a lens's colour scale
@@ -21,8 +24,8 @@ const VX = [1, 2, 0.5]; // height scales the panel button steps through
 const ENTER_MS = 1000, EXIT_MS = 650, GROW_MS = 450;
 
 const VS = `
-attribute vec3 aPos; attribute vec3 aNrm; attribute vec2 aInst; attribute float aH; attribute vec4 aCol;
-uniform mat4 uVP; uniform float uK; uniform float uT;
+attribute vec3 aPos; attribute vec3 aNrm; attribute vec2 aInst; attribute float aH; attribute vec4 aCol; attribute float aS;
+uniform mat4 uVP; uniform float uK; uniform float uT; uniform float uHS;
 varying vec3 vCol;
 void main() {
   vec3 p = vec3(aInst.x + aPos.x, aPos.z * aH * uK, aInst.y + aPos.y);
@@ -30,6 +33,7 @@ void main() {
   vec3 L = normalize(vec3(-0.45, 0.85, -0.35));
   float d = 0.6 + 0.4 * max(dot(aNrm, L), 0.0);
   if (aNrm.y < 0.5 && aPos.z < 0.5) d *= 0.72; // darker foot of every wall: cheap ambient occlusion
+  if (aNrm.y > 0.5) d *= mix(1.0, aS, uHS); // tops: hillshade of the hex's real slope (terrain view only)
   vec3 c = aCol.rgb;
   if (aCol.a > 0.5) c *= 1.0 + 0.07 * sin(uT * 0.9 + aInst.x * 0.011 + aInst.y * 0.007) * sin(uT * 0.6 - aInst.x * 0.005 + aInst.y * 0.013);
   vCol = c * d;
@@ -114,7 +118,7 @@ const CSS = `
 #view3d-panel.v3-compact .v3-btns { margin: 0 auto; }
 #view3d-panel[hidden] { display: none; }
 #btn-view3d[aria-pressed="true"] { outline: 2px solid #e2b23a; outline-offset: -2px; }
-@media (max-width: 700px) { /* below the timeline bar; text full width, buttons under it */
+@media (max-width: 700px), (max-height: 500px) and (max-width: 1000px) { /* below the timeline bar; text full width, buttons under it */
   #view3d-panel { top: calc(var(--topbar-h, 48px) + 46px); font-size: 11.5px; padding: 6px 8px; flex-direction: column; gap: 6px; }
   #view3d-panel .v3-hint { display: none; } }
 `;
@@ -126,11 +130,14 @@ export function install(app) {
   const perf = app.perf ? (app.perf.view3d = []) : []; // ms of CPU per 3D frame (window.__app.perf.view3d)
 
   let on = false, canvas = null, ctxGL = null, prog = null, loc = null, labelsEl = null, panel = null, raf = 0;
-  let bufGeo, bufInst, bufH, bufCol, maxH = 1, order = null, nWater = 0, bindInst = null;
+  let bufGeo, bufInst, bufH, bufCol, bufS, maxH = 1, order = null, nWater = 0, bindInst = null;
   let vx = 1; // the user's height scale on top of ELEV_X / LENS_H (the panel's "Height ×" button cycles VX)
-  let waterT = 0, slowAvg = 16, lastNow = 0, slow = false, heights = null, lastRgb = null, lastLens = undefined, dirty = true, hover = null;
+  let prevT = 0, waterT = 0, slowAvg = 16, lastNow = 0, slow = false, heights = null, lastRgb = null, lastLens = undefined, dirty = true, hover = null;
   // camera: target on the ground (map units), distance, yaw (0 = north up), pitch; k = height factor (0 flat .. 1)
   const camS = { tx: 0, ty: 0, d: 1000, yaw: 0, pitch: FLAT, k: 0 };
+  const goal = { tx: 0, ty: 0, d: 1000, yaw: 0, pitch: FLAT }; // where the input steers: camS eases toward it (SMOOTH)
+  const KEYS = ["tx", "ty", "d", "yaw", "pitch"];
+  const syncGoal = () => { for (const k of KEYS) goal[k] = camS[k]; };
   let home = null; // the tilted framing on entry (Reset goes back to it)
   let anim = null; // {from, to, t0, ms, done}
   let leaving = false; // the exit animation is running
@@ -200,8 +207,8 @@ export function install(app) {
     gl.linkProgram(prog);
     if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
     loc = {};
-    for (const a of ["aPos", "aNrm", "aInst", "aH", "aCol"]) loc[a] = gl.getAttribLocation(prog, a);
-    for (const u of ["uVP", "uK", "uT"]) loc[u] = gl.getUniformLocation(prog, u);
+    for (const a of ["aPos", "aNrm", "aInst", "aH", "aCol", "aS"]) loc[a] = gl.getAttribLocation(prog, a);
+    for (const u of ["uVP", "uK", "uT", "uHS"]) loc[u] = gl.getUniformLocation(prog, u);
 
     // One prism: the top as 4 triangles + 6 walls (2 triangles each) = 48 vertices of [x, y, up01, nx, ny, nz].
     const cs = g.corners, geo = [];
@@ -224,6 +231,7 @@ export function install(app) {
     bufGeo = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, bufGeo); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(geo), gl.STATIC_DRAW);
     bufInst = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, bufInst); gl.bufferData(gl.ARRAY_BUFFER, inst, gl.STATIC_DRAW);
     bufH = gl.createBuffer(); bufCol = gl.createBuffer();
+    bufS = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, bufS); gl.bufferData(gl.ARRAY_BUFFER, hillshade(), gl.STATIC_DRAW);
 
     gl.useProgram(prog);
     const attr = (buf, l, size, type, norm, stride, off, div) => {
@@ -238,6 +246,7 @@ export function install(app) {
       attr(bufInst, loc.aInst, 2, gl.FLOAT, false, 8, k * 8, 1);
       attr(bufH, loc.aH, 1, gl.FLOAT, false, 4, k * 4, 1);
       attr(bufCol, loc.aCol, 4, gl.UNSIGNED_BYTE, true, 4, k * 4, 1);
+      attr(bufS, loc.aS, 1, gl.FLOAT, false, 4, k * 4, 1);
     };
     gl.enable(gl.DEPTH_TEST);
     gl.enable(gl.CULL_FACE);
@@ -266,6 +275,29 @@ export function install(app) {
     panel.className = "panel";
     panel.setAttribute("role", "note");
     return true;
+  }
+
+  // Hillshade per land hex, in instance order: the slope from the elevations of its six neighbours (water counts as
+  // 0 m), lit from the same north-west sun as the walls (the shader's L), relative to a flat top (1 = flat).
+  function hillshade() {
+    const elev = w.raw.elev, out = new Float32Array(n), L = [-0.45, 0.85, -0.35], Ll = Math.hypot(...L);
+    const ez = (i) => (i < 0 || w.water[i] ? 0 : elev[i] || 0);
+    for (let k = 0; k < n; k++) {
+      const i = order[k];
+      if (w.water[i]) { out[k] = 1; continue; }
+      let gx = 0, gy = 0, ss = 0;
+      const e0 = ez(i), x0 = g.cx(i), y0 = g.cy(i);
+      for (let d = 0; d < 6; d++) {
+        const j = g.neighbour(i, d);
+        if (j < 0) continue;
+        const dx = g.cx(j) - x0, dy = g.cy(j) - y0, de = (ez(j) - e0) / 200; // m → map units
+        gx += de * dx; gy += de * dy; ss += dx * dx;
+      }
+      if (ss) { gx = (gx / ss) * HS_Z; gy = (gy / ss) * HS_Z; } // least squares over the ring (Σdx² = Σdy², Σdx·dy = 0)
+      const nl = Math.hypot(gx, 1, gy), dot = (-gx * L[0] + L[1] - gy * L[2]) / nl / Ll, flat = L[1] / Ll;
+      out[k] = Math.min(1.3, Math.max(0.45, dot / flat));
+    }
+    return out;
   }
 
   // --- legend: what the height encodes ----------------------------------------------------------------------------
@@ -365,7 +397,22 @@ export function install(app) {
     dy = ((dy + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI;
     camS.yaw = anim.from.yaw + dy * e;
     dirty = true;
+    syncGoal();
     if (p >= 1) { const d = anim.done; anim = null; d?.(); }
+  }
+  // → true while the camera is still easing toward the goal
+  function stepSmooth(dt) {
+    if (anim) return false;
+    const a = 1 - Math.exp(-dt * SMOOTH);
+    let moving = false;
+    for (const k of KEYS) {
+      const diff = goal[k] - camS[k], eps = k === "yaw" || k === "pitch" ? 1e-4 : camS.d * 1e-4;
+      if (Math.abs(diff) <= eps) { camS[k] = goal[k]; continue; }
+      camS[k] += diff * a;
+      moving = true;
+    }
+    if (moving) dirty = true;
+    return moving;
   }
 
   // --- frame ------------------------------------------------------------------------------------------------------
@@ -376,6 +423,8 @@ export function install(app) {
     const t0 = performance.now();
     if (w.rgb !== lastRgb || (app.shownLens?.() || null) !== lastLens) { upload(); dirty = true; }
     stepAnim(now);
+    const easing = stepSmooth(prevT ? Math.min(0.1, (now - prevT) / 1000) : 1 / 60);
+    prevT = easing || anim ? now : 0;
     // A slow device (back-to-back frames over ~45 ms on average) stops the water shimmer: it then draws only when something moves.
     // ponytail: one-way switch per session; a recovery check if devices that start slow get fast later.
     if (lastNow) slowAvg = slowAvg * 0.9 + Math.min(100, now - lastNow) * 0.1; // one hitch (a lens upload) cannot trip it
@@ -389,7 +438,7 @@ export function install(app) {
     if (dirty || live) draw(waterT, gk); // still water when motion is off or idle
     dirty = false;
     if (perf.push(performance.now() - t0) > 120) perf.shift();
-    if (anim || grow || live) kick();
+    if (anim || grow || live || easing) kick();
     else lastNow = 0; // idle: the next interval is not a frame time
   }
   function resize() {
@@ -405,6 +454,7 @@ export function install(app) {
     gl.uniformMatrix4fv(loc.uVP, false, VP);
     gl.uniform1f(loc.uK, camS.k * gk * vx);
     gl.uniform1f(loc.uT, time);
+    gl.uniform1f(loc.uHS, lastLens ? 0 : 1); // a lens's colours are data: no shading on them
     gl.viewport(0, 0, canvas.width, canvas.height);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     bindInst(0);
@@ -496,7 +546,7 @@ export function install(app) {
       if (leaving) return; // the exit animation runs to its end
       try { canvas.setPointerCapture(e.pointerId); } catch { /* synthetic */ }
       pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
-      anim = null;
+      if (anim) { anim = null; syncGoal(); } // grabbed mid-flight: steer on from where it is
       hideTooltip();
       if (pts.size === 2) { mode = "pinch"; pinch0 = mid(); }
       else { mode = e.shiftKey || e.button === 2 || e.button === 1 ? "pan" : "orbit"; lx = e.clientX; ly = e.clientY; downAt = [lx, ly]; }
@@ -507,12 +557,12 @@ export function install(app) {
       pts.get(e.pointerId).x = e.clientX; pts.get(e.pointerId).y = e.clientY;
       if (mode === "pinch" && pts.size === 2) {
         const [mx, my, dist] = mid();
-        camS.d = clampD(camS.d * pinch0[2] / Math.max(1, dist));
+        goal.d = clampD(goal.d * pinch0[2] / Math.max(1, dist));
         panBy(mx - pinch0[0], my - pinch0[1]);
         pinch0 = [mx, my, dist];
       } else if (mode === "orbit") {
-        camS.yaw -= (e.clientX - lx) * 0.006;
-        camS.pitch = Math.min(FLAT, Math.max(0.28, camS.pitch + (e.clientY - ly) * 0.005));
+        goal.yaw -= (e.clientX - lx) * 0.006;
+        goal.pitch = Math.min(FLAT, Math.max(0.28, goal.pitch + (e.clientY - ly) * 0.005));
       } else if (mode === "pan") panBy(e.clientX - lx, e.clientY - ly);
       lx = e.clientX; ly = e.clientY;
       dirty = true; kick();
@@ -537,21 +587,22 @@ export function install(app) {
     canvas.addEventListener("wheel", (e) => {
       e.preventDefault();
       if (leaving) return;
-      camS.d = clampD(camS.d * Math.exp(Math.max(-60, Math.min(60, e.deltaY)) * 0.004));
-      anim = null; dirty = true; kick();
+      if (anim) { anim = null; syncGoal(); }
+      goal.d = clampD(goal.d * Math.exp(Math.max(-60, Math.min(60, e.deltaY)) * 0.004));
+      dirty = true; kick();
     }, { passive: false });
     canvas.addEventListener("dblclick", (e) => {
       e.preventDefault();
       const cell = cellUnder(e.clientX, e.clientY);
-      if (cell >= 0) animateTo({ tx: g.cx(cell), ty: g.cy(cell), d: camS.d * 0.6 }, 500);
+      if (cell >= 0) animateTo({ tx: g.cx(cell), ty: g.cy(cell), d: goal.d * 0.6 }, 500);
     });
   }
   const clampD = (d) => Math.min(25000, Math.max(250, d));
   function panBy(dx, dy) {
-    const k = (2 * camS.d * Math.tan(FOV / 2)) / innerHeight; // map units per css px at the target
-    const s = Math.sin(camS.yaw), c = Math.cos(camS.yaw), f = 1 / Math.max(0.35, Math.sin(camS.pitch));
-    camS.tx += -c * dx * k + -s * dy * k * f;
-    camS.ty += s * dx * k + -c * dy * k * f;
+    const k = (2 * goal.d * Math.tan(FOV / 2)) / innerHeight; // map units per css px at the target
+    const s = Math.sin(goal.yaw), c = Math.cos(goal.yaw), f = 1 / Math.max(0.35, Math.sin(goal.pitch));
+    goal.tx += -c * dx * k + -s * dy * k * f;
+    goal.ty += s * dx * k + -c * dy * k * f;
   }
 
   // --- on / off ---------------------------------------------------------------------------------------------------
@@ -572,7 +623,8 @@ export function install(app) {
     const c = app.cam;
     landFlight();
     Object.assign(camS, { tx: c.x, ty: c.y, d: distForScale(c.scale), yaw: 0, pitch: FLAT, k: 0 });
-    home = framing(c.x, c.y, c.scale);
+    syncGoal();
+    home = framing(c.x, c.y, c.scale, innerWidth < innerHeight ? YAW0 / 3 : YAW0); // (portrait: a smaller turn keeps the whole S on screen)
     leaving = false;
     lastLens = undefined; lastRgb = null; // force an upload (no grow animation on entry)
     btn?.setAttribute("aria-pressed", "true");
@@ -586,7 +638,7 @@ export function install(app) {
     // the 2D map takes over where the 3D camera points (where it is heading, mid-animation), at the matching zoom
     const c = app.cam;
     if (!leaving) {
-      const [x, y, s] = unframe(anim ? anim.to : camS);
+      const [x, y, s] = unframe(anim ? anim.to : goal);
       c.stop(); c.scale = c.clampScale(s); c.centerOn(x, y);
       app.markMoved?.(); // keeps this view (writes at=; a resize no longer snaps home)
     }

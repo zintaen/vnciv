@@ -1,0 +1,55 @@
+name: Weather and "Việt Nam lúc này"
+
+# Every 3 hours: NOAA GFS weather (pipeline/live/gfs.py), USGS earthquakes, JMA tropical cyclones and OpenAQ PM2.5
+# (pipeline/live/now.py) → JSON files → the Edge Function vnciv-weather-upload (pipeline/live/upload.py, a single-purpose
+# token; the shared project's service-role key never leaves Supabase) → Storage, public bucket vnciv-weather.
+# The site reads them from https://lvnzcwjxreamelewdwql.supabase.co/storage/v1/object/public/vnciv-weather/.
+# A source that fails writes nothing, so its last good file stays in the bucket; the run then ends red.
+# Setup (bucket, secrets): supabase/README.md "Live weather".
+on:
+  schedule:
+    - cron: "40 */3 * * *" # 00:40, 03:40, … UTC: a GFS cycle is on NOMADS about 3.5 h after 00/06/12/18 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: weather
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      OUT: ${{ github.workspace }}/../weather-out
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
+        with:
+          version: "0.12.17"
+          enable-cache: false
+      - name: GFS weather → now.json
+        id: gfs
+        continue-on-error: true
+        run: uv run --locked --script pipeline/live/gfs.py "$OUT"
+      - name: Earthquakes, storms, air quality
+        id: now
+        continue-on-error: true
+        env:
+          OPENAQ_API_KEY: ${{ secrets.OPENAQ_API_KEY }}
+        run: python3 pipeline/live/now.py "$OUT"
+      - name: Upload (Edge Function vnciv-weather-upload → Storage)
+        env:
+          VNCIV_WEATHER_TOKEN: ${{ secrets.VNCIV_WEATHER_TOKEN }}
+        run: |
+          if [ -z "$VNCIV_WEATHER_TOKEN" ]; then echo "::error::secret VNCIV_WEATHER_TOKEN is not set (supabase/README.md)"; exit 1; fi
+          python3 pipeline/live/upload.py "$OUT"
+      - name: Report a failed source
+        if: steps.gfs.outcome == 'failure' || steps.now.outcome == 'failure'
+        run: |
+          echo "::error::a source failed (gfs: ${{ steps.gfs.outcome }}, others: ${{ steps.now.outcome }}); its last file was kept"
+          exit 1

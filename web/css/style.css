@@ -86,7 +86,7 @@ input[type=range]::-moz-range-thumb { box-sizing: border-box; width: 14px; heigh
 .tb-menu { display: flex; flex: none; }
 .tbm-caret { font-size: 10px; opacity: .8; }
 body:has(#tb-menu-list [aria-checked="true"]) #btn-more { border-color: var(--gold-bright); box-shadow: inset 0 -2px 0 var(--gold-bright), 0 1px 2px rgba(0,0,0,.5); }
-.tb-menu-list { position: fixed; z-index: 41; display: flex; flex-direction: column; gap: 4px; min-width: 170px; padding: 6px; }
+.tb-menu-list { position: fixed; z-index: 41; display: flex; flex-direction: column; gap: 4px; min-width: 170px; padding: 6px; overflow-y: auto; }
 .tb-menu-list[hidden] { display: none; }
 .tb-menu-list .btn { flex-direction: row; justify-content: flex-start; gap: 8px; height: auto; padding: 6px 10px; font-size: 13px; line-height: 18px; width: 100%; }
 .tb-menu-list .btn .lbl { display: inline; }
@@ -219,7 +219,7 @@ kbd {
 .btn-ext.active, .btn-ext[aria-pressed="true"] { background: linear-gradient(180deg, #5a4a24, #3a2f15); border-color: var(--gold-bright); }
 /* Every top-bar button carries its name on desktop: beside the icon on wide screens, under it (a compact toolbar
    button) below 1500 px, where the brand text gives way and the yields row scrolls (its right edge fades). */
-@media (max-width: 1500px) and (min-width: 701px) {
+@media (max-width: 1500px) and (min-width: 701px) and (min-height: 501px), (max-width: 1500px) and (min-width: 1001px) {
   .brand-text { display: none; }
   .tb-more .btn, .tb-buttons .btn { flex-direction: column; justify-content: center; gap: 1px; height: 34px; padding: 1px 7px;
     font-size: 10.5px; line-height: 12px; letter-spacing: .01em; }
@@ -230,7 +230,7 @@ kbd {
   .tb-buttons, .tb-more { gap: 4px; }
 }
 /* A docked dashboard plus the minimap leave the lens dock no room on smaller desktops: drop the minimap. */
-@media (max-width: 1360px) and (min-width: 701px) {
+@media (max-width: 1360px) and (min-width: 701px) and (min-height: 501px), (max-width: 1360px) and (min-width: 1001px) {
   body.dock-open #minimap-wrap { display: none; }
   body.dock-open #lens-area { left: calc(12px + var(--dock-left, 0px)); }
 }
@@ -250,7 +250,7 @@ kbd {
   position: fixed; top: calc(var(--topbar-h) + 12px); right: calc(12px + var(--dock-right, 0px)); bottom: 12px; width: 370px; z-index: 12;
   overflow-y: auto; padding: 0 0 12px; overscroll-behavior: contain;
 }
-.sheet-grip { display: none; }
+.sheet-grip, .sheet-handle, .lens-dock .dock-ic { display: none; }
 .cp-head { padding: 12px 16px 12px 20px; border-bottom: 1px solid var(--line); position: relative; background: linear-gradient(180deg, rgba(255,235,190,.05), transparent); }
 .cp-head .stripe { position: absolute; left: 0; top: 0; bottom: 0; width: 6px; border-radius: 6px 0 0 0; box-shadow: inset -1px 0 0 rgba(0,0,0,.4); }
 .cp-kind { font-size: 10px; letter-spacing: .22em; text-transform: uppercase; color: var(--gold); line-height: 1.4; margin-bottom: 2px; padding-right: 34px; }
@@ -413,15 +413,15 @@ body .rp-bar { bottom: calc(var(--bottom-ui, 56px) + 8px); }
 .legend .ramp { position: relative; height: 11px; border-radius: 2px; border: 1px solid rgba(0,0,0,.5); box-shadow: 0 0 0 1px rgba(201,164,92,.25); }
 .band-mark { position: absolute; top: -45px; bottom: -3px; border: 1px solid var(--gold-bright); border-radius: 2px; background: rgba(255,233,168,.12); box-shadow: 0 0 6px rgba(255,214,110,.5); pointer-events: none; }
 .legend .ticks { position: relative; height: 15px; margin-top: 3px; color: var(--ink-dim); font-variant-numeric: tabular-nums; }
-.legend .ticks span { position: absolute; top: 0; white-space: nowrap; font-size: 10.5px; }
+.legend .ticks span { position: absolute; top: 0; white-space: nowrap; font-size: 12px; }
 .legend .lg-unit { display: none; margin-top: 1px; color: var(--ink-dim); font-size: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.lg-meta { display: flex; flex-wrap: wrap; gap: 2px 8px; margin-top: 5px; color: var(--ink-dim); font-size: 10.5px; }
+.lg-meta { display: flex; flex-wrap: wrap; gap: 2px 8px; margin-top: 5px; color: var(--ink-dim); font-size: 12px; }
 .hib { font-weight: 600; }
-.lg-hint { margin-top: 4px; font-size: 10.5px; color: rgba(185,171,136,.75); font-style: italic; }
+.lg-hint { margin-top: 4px; font-size: 12px; color: rgba(185,171,136,.75); font-style: italic; }
 .lg-hint.on { color: var(--gold-bright); font-style: normal; }
 /* A lens's caveat (lens.note), e.g. what a religion count does and does not measure. Shown everywhere, even on phones. */
 .lg-note { margin: -2px 0 6px; padding: 4px 7px; border-left: 2px solid var(--gold); background: rgba(201,164,92,.08);
-  color: var(--ink); font-size: 10.5px; line-height: 1.35; }
+  color: var(--ink); font-size: 12px; line-height: 1.35; }
 /* Categorical lenses: swatches instead of the histogram; click one to show only it. */
 .lg-cats { display: flex; flex-wrap: wrap; gap: 3px 4px; }
 .lg-cat { display: inline-flex; align-items: center; gap: 5px; padding: 2px 7px 2px 4px; cursor: pointer; font-size: 11px;
@@ -462,7 +462,7 @@ body .rp-bar { bottom: calc(var(--bottom-ui, 56px) + 8px); }
 /* The details toggle only matters beside a docked dashboard (advisors), where the legend is a compact strip at the
    top right of the map instead of a card over the south-east. */
 .lg-more { display: none; width: 20px; height: 20px; font-size: 14px; line-height: 1; }
-@media (min-width: 701px) {
+@media (min-width: 701px) and (min-height: 501px), (min-width: 1001px) {
   body.dock-open .lg-more { display: inline-grid; place-items: center; }
   body.dock-open #legend { position: absolute; right: 0; bottom: calc(100vh - 12px - var(--topbar-h) - 10px); transform: translateY(100%); }
   body.dock-open #legend:not(.expanded) { width: 230px; padding: 5px 8px 4px; }
@@ -485,7 +485,7 @@ body .rp-bar { bottom: calc(var(--bottom-ui, 56px) + 8px); }
    top right below the bar on phones (the bottom belongs to the dock and the sheet). */
 .attrib-mini { position: fixed; left: calc(4px + var(--dock-left, 0px)); bottom: 0; z-index: 11; font-size: 9.5px; line-height: 12px;
   padding: 0 4px; border-radius: 3px; color: rgba(236,224,196,.75); background: rgba(13,20,28,.55); }
-@media (max-width: 700px) { .attrib-mini { left: auto; right: 4px; bottom: auto; top: calc(var(--topbar-h, 40px) + 4px); } }
+@media (max-width: 700px), (max-height: 500px) and (max-width: 1000px) { .attrib-mini { left: auto; right: 4px; bottom: auto; top: calc(var(--topbar-h, 40px) + 4px); } }
 
 /* ---------- modals: civilopedia + help ---------- */
 .modal { position: fixed; inset: 0; z-index: 30; background: rgba(0,0,0,.55); display: grid; place-items: center; }
@@ -558,6 +558,11 @@ svg.gh { vertical-align: -1px; margin-right: 3px; }
 .wc-maker a { display: inline-flex; align-items: center; gap: 6px; color: var(--ink-dim); text-decoration: none; }
 .wc-maker a:hover, .wc-maker a:focus-visible { color: var(--gold-bright); text-decoration: underline; }
 
+/* "Bản mới — tải lại": a new build is ready (app/pwa.js) */
+.pwa-toast { position: fixed; left: 50%; bottom: calc(var(--bottom-ui, 56px) + 10px); transform: translateX(-50%); z-index: 45;
+  display: flex; align-items: center; gap: 6px; padding: 6px 8px 6px 12px; font-size: 13.5px; color: var(--ink); white-space: nowrap; }
+.pwa-toast .btn { min-height: 32px; padding: 4px 12px; color: var(--gold-bright); }
+
 #loading {
   position: fixed; inset: 0; display: grid; place-items: center; z-index: 50; background: #0c2238;
   font-family: var(--serif); font-size: 22px; letter-spacing: .2em; text-transform: uppercase; color: var(--gold-bright);
@@ -573,7 +578,7 @@ svg.gh { vertical-align: -1px; margin-right: 3px; }
   .yield { font-size: 13px; }
   .search { flex-basis: 180px; min-width: 130px; }
 }
-@media (max-width: 1000px) and (min-width: 701px) {
+@media (max-width: 1000px) and (min-width: 701px) and (min-height: 501px), (max-width: 1000px) and (min-width: 1001px) {
   .brand-text { display: none; }
   #topbar { gap: 10px; padding: 0 10px; }
   .yields { gap: 8px; }
@@ -585,7 +590,7 @@ svg.gh { vertical-align: -1px; margin-right: 3px; }
 }
 /* The yields row gives way first when the bar is short of room (topbar.js marks it .clipped). Phones scroll the
    whole bar instead. */
-@media (min-width: 701px) {
+@media (min-width: 701px) and (min-height: 501px), (min-width: 1001px) {
   /* padding-inline holds the first and last yield's -5px hover margins, which otherwise overflow the row by 5px and
      marked a bar with room to spare as .clipped (the last yield faded out even at 1830 px) */
   .yields { flex: 0 1 auto; min-width: 0; overflow-x: auto; scrollbar-width: none; padding-inline: 5px; }
@@ -594,11 +599,11 @@ svg.gh { vertical-align: -1px; margin-right: 3px; }
 }
 
 /* Desktop: the search box gives way before the yields (it shrinks to its min-width first). */
-@media (min-width: 701px) { .search { flex-shrink: 12; min-width: 140px; } .yields { flex-shrink: .01; } }
+@media (min-width: 701px) and (min-height: 501px), (min-width: 1001px) { .search { flex-shrink: 12; min-width: 140px; } .yields { flex-shrink: .01; } }
 /* Narrow desktops and tablets (701–1200 px): one 40 px row cannot hold every yield and button, so the bar takes two
    rows: brand, search and buttons on top, the yields across the second row. --topbar-h follows, so docks, panels and
    the map's visible area (main.js topbarH()) move down with it. */
-@media (min-width: 701px) and (max-width: 1200px) {
+@media (min-width: 701px) and (max-width: 1200px) and (min-height: 501px), (min-width: 1001px) and (max-width: 1200px) {
   :root { --topbar-h: 74px; }
   #topbar { flex-wrap: wrap; align-content: center; row-gap: 3px; padding-top: 2px; padding-bottom: 2px; }
   .search { flex: 0 1 300px; min-width: 112px; }
@@ -606,7 +611,7 @@ svg.gh { vertical-align: -1px; margin-right: 3px; }
 }
 
 /* ---------- phones ---------- */
-@media (max-width: 700px) {
+@media (max-width: 700px), (max-height: 500px) and (max-width: 1000px) {
   #topbar { gap: 10px; padding: 0 8px; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
   #topbar::-webkit-scrollbar { display: none; }
   .brand-text { display: none; }
@@ -644,6 +649,11 @@ svg.gh { vertical-align: -1px; margin-right: 3px; }
   #dock-row > .lens-dock { flex: 1 1 100%; }
   .lens-more { flex: 0 1 auto; }
   #turn { flex: 1 1 auto; margin: 0 8px; justify-content: center; min-height: 42px; }
+  /* Landscape phones: short, not narrow; the year bar stays beside the dock in one bottom row. */
+  @media (max-height: 500px) {
+    #dock-row > .lens-dock { flex: 0 1 auto; }
+    #turn { margin: 0 4px; }
+  }
   /* A bottom sheet (panel, advisor) covers the bottom row: the year bar moves to the top of the map instead
      (absolute in #lens-area, whose top is just under the top bar; the sheet takes the bottom 55%). */
   body:is(.panel-open, .dock-open) #turn { position: absolute; top: 0; left: 0; right: 0; }
@@ -662,18 +672,40 @@ svg.gh { vertical-align: -1px; margin-right: 3px; }
   body.minimap-on #minimap-wrap { display: block; z-index: 14; } /* asked for: above a legend */
   /* at the right end of the lens dock (index.html), where no legend, sea-level panel or replay bar can cover it */
   .minimap-toggle {
-    display: grid; place-items: center; flex: none; margin-left: auto; width: 36px; height: 36px; padding: 0;
+    display: grid; place-items: center; flex: none; width: 40px; height: 40px; padding: 0;
     cursor: pointer; color: var(--gold-bright); border-radius: 50%;
   }
+  /* Search and More (app/api.js) at the right end of the bottom row, beside the minimap switch: one thumb away. */
+  .lens-dock .dock-ic { display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border-radius: 50%; color: var(--gold-bright); font-size: 22px; line-height: 1; }
+  #btn-search-b { margin-left: auto; }
   body.panel-open .minimap-toggle, body.panel-open #minimap-wrap { display: none; }
 
   #city-panel {
     top: auto; left: 0; right: 0; bottom: 0; width: auto; height: 55vh; height: 55dvh; z-index: 25;
     border-radius: 14px 14px 0 0; border-left: none; border-right: none; border-bottom: none;
-    padding-bottom: calc(12px + env(safe-area-inset-bottom)); transition: transform .18s ease-out;
+    padding-bottom: calc(12px + env(safe-area-inset-bottom));
     box-shadow: 0 -8px 30px rgba(0,0,0,.55);
   }
-  #city-panel.dragging-sheet { transition: none; }
+  /* Bottom sheets (app/sheet.js sets the height: peek / half / full); the handle drags or steps it. */
+  .app-sheet { transition: height .2s cubic-bezier(.2,.8,.3,1); }
+  .app-sheet.dragging-sheet { transition: none; }
+  .app-sheet .sheet-grip { display: none; } /* the extensions' own grip bars: the handle replaces them */
+  .sheet-handle {
+    display: block; position: fixed; left: 50%; width: 120px; height: 26px; margin-left: -60px; z-index: 26; padding: 0;
+    border: 0; background: none; cursor: grab; touch-action: none; border-radius: 0 0 8px 8px;
+    transition: bottom .2s cubic-bezier(.2,.8,.3,1);
+  }
+  .sheet-handle[hidden] { display: none; }
+  .sheet-handle.dragging-sheet { transition: none; }
+  .sheet-handle::before { content: ""; position: absolute; left: 50%; top: 8px; width: 44px; height: 5px; margin-left: -22px; border-radius: 3px; background: rgba(201,164,92,.7); }
+  .sheet-handle:focus-visible { outline: 2px solid var(--gold-bright); outline-offset: -2px; }
+  .app-sheet[data-snap="peek"] { overflow: hidden; }
+  /* The season calendar (ext/explore, app.ui.sheet) docks like the other sheets. */
+  .xp-cal.app-sheet {
+    top: auto; left: 0; right: 0; bottom: 0; width: auto; max-height: none; z-index: 24; padding-top: 22px;
+    border-radius: 14px 14px 0 0; border-left: none; border-right: none; border-bottom: none;
+    padding-bottom: calc(10px + env(safe-area-inset-bottom)); box-shadow: 0 -8px 30px rgba(0,0,0,.55);
+  }
   .app-dock {
     top: auto; left: 0; right: 0; bottom: 0; width: auto; max-width: none; height: 55vh; height: 55dvh; z-index: 24;
     border-radius: 14px 14px 0 0; border: 1px solid var(--line); border-bottom: none; border-left: none; border-right: none;
@@ -718,7 +750,7 @@ svg.gh { vertical-align: -1px; margin-right: 3px; }
 /* Press feedback (translate composes with any transform a button already has). */
 :is(.yield, .lens-btn, .icon-btn, .ml-row, .chip, #topbar button):active { translate: 0 1px; filter: brightness(1.15); }
 .lens-btn, .icon-btn, .ml-row { transition: background-color .12s, border-color .12s, color .12s; }
-@media (max-width: 700px) {
+@media (max-width: 700px), (max-height: 500px) and (max-width: 1000px) {
   #city-panel:not([hidden]), .app-dock:not([hidden]) { animation: m-sheet-in .24s cubic-bezier(.2,.8,.3,1); }
 }
 html.no-motion *, html.no-motion *::before, html.no-motion *::after { animation: none !important; transition: none !important; }

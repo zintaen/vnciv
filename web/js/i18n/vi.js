@@ -21,10 +21,19 @@ import atmosDict from "./vi-atmos.js";
 import hexlifeDict from "./vi-hexlife.js";
 import exploreDict from "./vi-explore.js";
 import bordersDict from "./vi-borders.js";
+import travelDict from "./vi-travel.js";
+import npcDict from "./vi-npc.js";
+import mobileDict from "./vi-mobile.js";
+import introDict from "./vi-intro.js";
+import guideDict from "./vi-guide.js";
+import tableviewDict from "./vi-tableview.js";
+import videoDict from "./vi-video.js";
+import analysisDict from "./vi-analysis.js";
+import nowDict from "./vi-now.js";
 
 const FILES = { "vi-data": data, "vi-shell": shell, "vi-panels": panels, "vi-advisors": advisors,
   "vi-communes": communesDict, "vi-poi": poiDict, "vi-env": envDict, "vi-society": societyDict, "vi-timeline": timelineDict, "vi-donate": donateDict, "vi-motion": motionDict,
-  "vi-geo": geoDict, "vi-themes": themesDict, "vi-living": livingDict, "vi-story": storyDict, "vi-atmos": atmosDict, "vi-hexlife": hexlifeDict, "vi-explore": exploreDict, "vi-borders": bordersDict };
+  "vi-geo": geoDict, "vi-themes": themesDict, "vi-living": livingDict, "vi-story": storyDict, "vi-atmos": atmosDict, "vi-hexlife": hexlifeDict, "vi-explore": exploreDict, "vi-borders": bordersDict, "vi-intro": introDict, "vi-guide": guideDict, "vi-tableview": tableviewDict, "vi-video": videoDict, "vi-analysis": analysisDict, "vi-now": nowDict, "vi-travel": travelDict, "vi-npc": npcDict, "vi-mobile": mobileDict };
 export const VI = Object.create(null);
 const from = Object.create(null);
 /** [key, [[file, text], ...]] for every key translated differently in more than one file. */

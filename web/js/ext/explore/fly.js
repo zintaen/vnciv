@@ -270,7 +270,8 @@ export function installFly(app) {
 
   app.hash.register("fly", { get: () => (J ? J.def.id : null), set: (v) => (v ? fly(v) : stop(true)) });
   return { fly, stop, journeys: JOURNEYS, get active() { return J ? J.def.id : null; }, get progress() { return J ? s / J.L : 0; },
-    get still() { return still; }, get waypoints() { return J ? J.wps.length : 0; } };
+    get still() { return still; }, get waypoints() { return J ? J.wps.length : 0; },
+    get seconds() { return J ? J.km / (BASE_KMS * speed) : 0; } }; // the whole run at this speed (ext/video times its clip)
 }
 
 export const FLY_CSS = `
@@ -287,4 +288,4 @@ export const FLY_CSS = `
 .xp-spd { display: inline-flex; align-items: center; gap: 4px; color: var(--ink-dim); margin-left: auto; }
 .xp-spd select { background: rgba(0,0,0,.3); color: var(--ink); border: 1px solid var(--line); border-radius: 4px; font: inherit; padding: 2px; }
 body.xp-fly-on #lens-area, body.xp-fly-on #minimap-wrap, body.xp-fly-on #btn-minimap { display: none !important; }
-@media (max-width: 700px) { .xp-fly { bottom: 8px; padding: 0 10px 7px; } .xp-fly-t { font-size: 16px; } .xp-fly .xp-note { display: none; } }`;
+@media (max-width: 700px), (max-height: 500px) and (max-width: 1000px) { .xp-fly { bottom: 8px; padding: 0 10px 7px; } .xp-fly-t { font-size: 16px; } .xp-fly .xp-note { display: none; } }`;

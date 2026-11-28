@@ -6,6 +6,8 @@
   <title>vnciv — Vietnam as a strategy game</title>
   <meta name="description" content="The real Vietnam drawn like a 4X strategy map: hex terrain, provinces, cities with yields, lenses and resources, all from public data.">
   <meta name="theme-color" content="#131e2a">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="img/app/apple-touch-icon.png">
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 20'%3E%3Crect width='30' height='20' fill='%23DA251D'/%3E%3Cpolygon fill='%23FFFF00' points='15,4 16.35,8.15 20.71,8.15 17.18,10.71 18.53,14.85 15,12.29 11.47,14.85 12.82,10.71 9.29,8.15 13.65,8.15'/%3E%3C/svg%3E">
   <!-- Social cards: crawlers need absolute URLs; if you host your own copy, change https://atlasvn.online/ here and SITE_URL in js/app/share.js. -->
   <meta property="og:type" content="website">
@@ -27,7 +29,93 @@
   <meta name="twitter:description" content="Việt Nam thật, vẽ như bản đồ game chiến thuật 4X, từ dữ liệu công khai.">
   <meta name="twitter:image" content="https://atlasvn.online/og-image.png">
   <meta name="twitter:image:alt" content="Bản đồ ô lục giác của Việt Nam với biểu ngữ thành phố, theo phong cách game chiến thuật">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://upload.wikimedia.org https://thumb.wikimedia.org; connect-src 'self' https://api.open-meteo.com https://lvnzcwjxreamelewdwql.supabase.co https://commons.wikimedia.org https://www.wikidata.org; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://upload.wikimedia.org https://thumb.wikimedia.org; connect-src 'self' https://lvnzcwjxreamelewdwql.supabase.co https://commons.wikimedia.org https://www.wikidata.org; font-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <!-- The map's first frame needs these files: ask for them now, beside the scripts, not after the scripts ran. -->
+  <link rel="preload" href="data/world.bin" as="fetch" crossorigin>
+  <link rel="preload" href="data/cities.json" as="fetch" crossorigin>
+  <link rel="preload" href="data/nation.json" as="fetch" crossorigin>
+  <link rel="preload" href="data/states.json" as="fetch" crossorigin>
+  <link rel="preload" href="data/resources.json" as="fetch" crossorigin>
+  <link rel="preload" href="data/lenses_index.json" as="fetch" crossorigin>
+  <!-- modulepreload:start (tools/preload.py) -->
+  <link rel="modulepreload" href="js/main.js">
+  <link rel="modulepreload" href="js/app/embed.js">
+  <link rel="modulepreload" href="js/app/telemetry.js">
+  <link rel="modulepreload" href="js/camera.js">
+  <link rel="modulepreload" href="js/world.js">
+  <link rel="modulepreload" href="js/render/map.js">
+  <link rel="modulepreload" href="js/render/banners.js">
+  <link rel="modulepreload" href="js/ui/topbar.js">
+  <link rel="modulepreload" href="js/ui/tooltip.js">
+  <link rel="modulepreload" href="js/ui/lenses.js">
+  <link rel="modulepreload" href="js/ui/cityPanel.js">
+  <link rel="modulepreload" href="js/ui/statePanel.js">
+  <link rel="modulepreload" href="js/ui/pedia.js">
+  <link rel="modulepreload" href="js/ui/yieldReport.js">
+  <link rel="modulepreload" href="js/ui/minimap.js">
+  <link rel="modulepreload" href="js/ui/icon.js">
+  <link rel="modulepreload" href="js/app/search.js">
+  <link rel="modulepreload" href="js/app/api.js">
+  <link rel="modulepreload" href="js/app/sheet.js">
+  <link rel="modulepreload" href="js/app/urlstate.js">
+  <link rel="modulepreload" href="js/render/overlays.js">
+  <link rel="modulepreload" href="js/ext/index.js">
+  <link rel="modulepreload" href="js/app/share.js">
+  <link rel="modulepreload" href="js/app/help.js">
+  <link rel="modulepreload" href="js/app/donate.js">
+  <link rel="modulepreload" href="js/app/motion.js">
+  <link rel="modulepreload" href="js/app/highlight.js">
+  <link rel="modulepreload" href="js/app/welcome.js">
+  <link rel="modulepreload" href="js/app/embedui.js">
+  <link rel="modulepreload" href="js/app/brand.js">
+  <link rel="modulepreload" href="js/i18n.js">
+  <link rel="modulepreload" href="js/format.js">
+  <link rel="modulepreload" href="js/app/worldbin.js">
+  <link rel="modulepreload" href="js/app/pwa.js">
+  <link rel="modulepreload" href="js/render/snapshot.js">
+  <link rel="modulepreload" href="js/app/config.js">
+  <link rel="modulepreload" href="js/app/version.js">
+  <link rel="modulepreload" href="js/hex.js">
+  <link rel="modulepreload" href="js/terrain.js">
+  <link rel="modulepreload" href="js/color.js">
+  <link rel="modulepreload" href="js/icons.js">
+  <link rel="modulepreload" href="js/render/art/terrain.js">
+  <link rel="modulepreload" href="js/render/art/city.js">
+  <link rel="modulepreload" href="js/render/art/water.js">
+  <link rel="modulepreload" href="js/render/art/lod.js">
+  <link rel="modulepreload" href="js/ui/infoPanel.js">
+  <link rel="modulepreload" href="js/app/contact.js">
+  <link rel="modulepreload" href="js/i18n/vi.js">
+  <link rel="modulepreload" href="js/render/art/sprites.js">
+  <link rel="modulepreload" href="js/i18n/vi-shell.js">
+  <link rel="modulepreload" href="js/i18n/vi-panels.js">
+  <link rel="modulepreload" href="js/i18n/vi-advisors.js">
+  <link rel="modulepreload" href="js/i18n/vi-data.js">
+  <link rel="modulepreload" href="js/i18n/vi-communes.js">
+  <link rel="modulepreload" href="js/i18n/vi-poi.js">
+  <link rel="modulepreload" href="js/i18n/vi-env.js">
+  <link rel="modulepreload" href="js/i18n/vi-society.js">
+  <link rel="modulepreload" href="js/i18n/vi-timeline.js">
+  <link rel="modulepreload" href="js/i18n/vi-donate.js">
+  <link rel="modulepreload" href="js/i18n/vi-motion.js">
+  <link rel="modulepreload" href="js/i18n/vi-geo.js">
+  <link rel="modulepreload" href="js/i18n/vi-themes.js">
+  <link rel="modulepreload" href="js/i18n/vi-living.js">
+  <link rel="modulepreload" href="js/i18n/vi-story.js">
+  <link rel="modulepreload" href="js/i18n/vi-atmos.js">
+  <link rel="modulepreload" href="js/i18n/vi-hexlife.js">
+  <link rel="modulepreload" href="js/i18n/vi-explore.js">
+  <link rel="modulepreload" href="js/i18n/vi-borders.js">
+  <link rel="modulepreload" href="js/i18n/vi-travel.js">
+  <link rel="modulepreload" href="js/i18n/vi-npc.js">
+  <link rel="modulepreload" href="js/i18n/vi-mobile.js">
+  <link rel="modulepreload" href="js/i18n/vi-intro.js">
+  <link rel="modulepreload" href="js/i18n/vi-guide.js">
+  <link rel="modulepreload" href="js/i18n/vi-tableview.js">
+  <link rel="modulepreload" href="js/i18n/vi-video.js">
+  <link rel="modulepreload" href="js/i18n/vi-analysis.js">
+  <link rel="modulepreload" href="js/i18n/vi-now.js">
+  <!-- modulepreload:end -->
   <link rel="stylesheet" href="css/style.css">
   <link rel="stylesheet" href="css/donate.css">
   <link rel="stylesheet" href="css/embed.css">
@@ -40,7 +128,7 @@
     <div class="search" role="search">
       <span class="search-ic" aria-hidden="true"></span>
       <input id="search-input" type="search" placeholder="Search" autocomplete="off" spellcheck="false"
-        role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="search-results" aria-label="Search places, communes and provinces (/ or Ctrl K)">
+        role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="search-results" aria-label="Search places, communes and provinces (/)">
       <kbd class="search-kbd" aria-hidden="true">/</kbd>
     </div>
     <!-- Extension buttons, the "More ▾" menu (addTopButton({menu: true}), Share) and the Author mark scroll with the
@@ -75,6 +163,9 @@
       <button id="btn-res" class="lens-btn res-toggle" aria-pressed="true" aria-label="Resources on tiles (R)" title="Show or hide resources on tiles (R)" hidden></button>
       <div id="lens-quick" class="lens-quick"></div>
       <button id="btn-lenses" class="lens-btn lens-more" aria-haspopup="dialog" aria-expanded="false" aria-controls="lens-picker"></button>
+      <!-- phones only (CSS): search and the More menu within thumb reach (the same box and menu as the top bar's) -->
+      <button id="btn-search-b" class="lens-btn dock-ic" type="button" aria-controls="search-input" aria-label="Search places, communes and provinces" title="Search"></button>
+      <button id="btn-more-b" class="lens-btn dock-ic" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="tb-menu-list" aria-label="More: advisors, 3D view, share" title="More"></button>
       <!-- phones only (CSS): in the dock, so a legend, sea-level panel or replay bar never covers it -->
       <button id="btn-minimap" class="panel minimap-toggle" aria-pressed="false" aria-controls="minimap-wrap" aria-label="Show the minimap"></button>
     </div>

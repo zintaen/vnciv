@@ -9,3 +9,5 @@ reference/
 # made from web/data/lenses.json by pipeline/build/pack.py (any lenses.json write, `pipeline serve`, CI)
 web/data/lenses_index.json
 web/data/lens/
+# made from web/data/world.json by pipeline/build/pack.py (same triggers)
+web/data/world.bin

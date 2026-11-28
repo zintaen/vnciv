@@ -88,6 +88,8 @@ def _lens_map(fx):
         "net_migration_rate": ("net_migration_rate", lambda v, y: v),
         "fishery_production": ("fishery_production", lambda v, y: v),
         "tourism_travel_turnover": ("tourism_travel_turnover", lambda v, y: usd(v * 1e9, y)),
+        # phase F depth (ext_depth_indicators.py): Customs exports, already USD
+        "exports_customs": ("exports_customs", lambda v, y: v),
     }
 
 
@@ -104,7 +106,8 @@ def read_series(fx):
     news.update({fold(n): a for n, a in list(news.items())})
     lens_of = _lens_map(fx)
     # NSO series, plus PCI (VCCI, not an NSO series: kept apart from data/stats/series/)
-    for stem, f in [(f.stem, f) for f in sorted(d.glob("*.csv"))] + [("pci", STATS / "pci_series.csv")]:
+    for stem, f in [(f.stem, f) for f in sorted(d.glob("*.csv"))] + [("pci", STATS / "pci_series.csv"),
+                                                                         ("exports_customs", STATS / "depth" / "exports_customs.csv")]:
         rows = list(csv.DictReader(open(f, encoding="utf-8")))
         if not rows:
             continue

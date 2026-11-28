@@ -113,7 +113,9 @@ LENS_IDS = ("density urban growth income gdp_pc poverty gini fdi trained literac
             "hot_month cold_month forest_loss low_lying "
             # themes stream (ext_themes.py)
             "life_expectancy ageing_index crude_birth_rate total_fertility_rate net_migration_rate fishery_production "
-            "tourism_travel_turnover disaster_deaths elevation slope pm25").split()
+            "tourism_travel_turnover disaster_deaths elevation slope pm25 "
+            # depth stream (ext_depth_indicators.py)
+            "exports_customs budget_revenue").split()
 GROUPS = "people economy living education hazards land environment agriculture".split()
 
 

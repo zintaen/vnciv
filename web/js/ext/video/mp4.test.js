@@ -1,5 +1,5 @@
-// Self-test for mp4.js: mux a synthetic track, parse it back, check every field the muxer writes.
-// Run from the trailer page ("Self-test" button) or the console: (await import("./trailer/mp4.test.js")).runMp4SelfTest()
+// Self-test for mp4.js (used by ext/video and the dev trailer page): mux a synthetic track, parse it back, check every field the muxer writes.
+// Run from the trailer page ("Self-test" button) or the console: (await import("/js/ext/video/mp4.test.js")).runMp4SelfTest()
 import { muxMp4, parseBoxes, findBox, tracksOf } from "./mp4.js";
 
 export function runMp4SelfTest() {

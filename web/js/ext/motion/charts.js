@@ -40,18 +40,28 @@ export function installChartMotion(M) {
 
   const seen = new WeakMap(); // host → the mutation batch that first showed a chart in it
   let batch = 0;
+  // The observer watches each chart's parent: a paused wipe (clip-path) leaves the chart itself an intersection
+  // ratio of 0, so watching the chart would never fire.
+  const waiting = new Map(); // parent → its charts waiting to come into view
   const io = typeof IntersectionObserver === "function" ? new IntersectionObserver((entries) => {
     for (const e of entries) {
       if (!e.isIntersecting) continue;
+      const els = waiting.get(e.target) || [];
+      waiting.delete(e.target);
       io.unobserve(e.target);
-      e.target.classList.remove("fx-wait");
-      setTimeout(() => clear(e.target), DONE_MS);
+      for (const el of els) {
+        el.classList.remove("fx-wait");
+        setTimeout(() => clear(el), DONE_MS);
+      }
     }
-  }, { threshold: 0.1 }) : null;
+  }, { threshold: 0 }) : null;
 
   function clear(el) {
     el.classList.remove("fx", "fx-wait");
-    io?.unobserve(el);
+    const host = [...waiting].find(([, els]) => els.has(el))?.[0];
+    if (!host) return;
+    waiting.get(host).delete(el);
+    if (!waiting.get(host).size) { waiting.delete(host); io?.unobserve(host); }
   }
 
   function mark(el) {
@@ -63,7 +73,11 @@ export function installChartMotion(M) {
     const list = el.matches(STAGGER) ? el : el.querySelector(STAGGER);
     if (list) for (let k = 0; k < list.children.length; k++) list.children[k].style.setProperty("--i", k);
     el.classList.add("fx");
-    if (io) { el.classList.add("fx-wait"); io.observe(el); } else setTimeout(() => clear(el), DONE_MS);
+    if (io) {
+      el.classList.add("fx-wait");
+      if (!waiting.has(host)) { waiting.set(host, new Set()); io.observe(host); }
+      waiting.get(host).add(el);
+    } else setTimeout(() => clear(el), DONE_MS);
   }
 
   new MutationObserver((recs) => {

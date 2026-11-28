@@ -25,6 +25,9 @@ def write_web(name, obj):
     if name == "lenses.json":  # keep the browser's split copy (lenses_index.json + lens/<id>.json) in step
         from .build.pack import pack
         pack(obj)
+    if name == "world.json":  # and its packed copy (world.bin)
+        from .build.pack import pack_world
+        pack_world(obj)
 
 
 def load_web(name):

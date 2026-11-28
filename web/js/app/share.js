@@ -277,9 +277,9 @@ export function sharedUnit(a, b) {
 }
 
 // A small credit in the map's bottom-right corner: the CyberSkill mark (self-hosted, preloaded by initShare) and
-// "atlasvn.online · by CyberSkill". Without the mark loaded yet, the text alone.
+// "atlasvn.online · by CyberSkill". Without the mark loaded yet, the text alone. (ext/video stamps it on its frames.)
 const mark = typeof Image === "function" ? new Image() : null;
-function makerBadge(ctx, right, bottom) {
+export function makerBadge(ctx, right, bottom) {
   const text = t("{site} · by CyberSkill", { site: siteLabel() });
   ctx.save();
   ctx.font = '600 13px -apple-system, "Segoe UI", system-ui, sans-serif';

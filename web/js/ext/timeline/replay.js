@@ -638,7 +638,7 @@ function injectStyle() {
 .rp-go { font-size: 12px; padding: 0 2px; }
 .rp-all { display: block; margin-bottom: 6px; font-size: 12px; text-decoration: underline; }
 .rp-merge { display: block; margin-top: 8px; font-size: 13px; text-decoration: underline; }
-@media (max-width: 700px) { .rp-bar { bottom: 62px; padding: 6px 8px; } .rp-note:not(.rp-caveat) { display: none; }
+@media (max-width: 700px), (max-height: 500px) and (max-width: 1000px) { .rp-bar { bottom: 62px; padding: 6px 8px; } .rp-note:not(.rp-caveat) { display: none; }
   /* a city sheet (z 25) or a dock sheet (z 24), 55dvh tall, would cover the bar: sit just above it */
   body:is(.panel-open, .dock-open) .rp-bar { bottom: calc(55vh + 8px); bottom: calc(55dvh + 8px); } }`;
   const el = document.createElement("style");

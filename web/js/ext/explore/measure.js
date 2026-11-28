@@ -321,4 +321,4 @@ export const MEASURE_CSS = `
 .xp-tab td.xp-n { white-space: normal; }
 .xp-tab td.xp-n { color: var(--ink-dim); font-size: 10.5px; padding-left: 6px; text-align: left; }
 .xp-na { color: var(--ink-dim); font-style: italic; }
-@media (max-width: 700px) { .xp-tool { top: auto; left: 6px; right: 6px; width: auto; bottom: 8px; max-height: 46vh; } }`;
+@media (max-width: 700px), (max-height: 500px) and (max-width: 1000px) { .xp-tool { top: auto; left: 6px; right: 6px; width: auto; bottom: 8px; max-height: 46vh; } }`;

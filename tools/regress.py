@@ -29,6 +29,8 @@ from playwright.sync_api import sync_playwright
 
 WEB = Path(__file__).resolve().parent.parent / "web"
 BASE = os.environ.get("REGRESS_BASE", "http://127.0.0.1:8765/")
+WEATHER = "https://lvnzcwjxreamelewdwql.supabase.co/storage/v1/object/public/vnciv-weather/now.json"
+WEATHER_FIXTURE = WEB.parent / "tests/fixtures/weather_now.json"
 READY = "!!(window.__app && __app.timeline && __app.advisors && !document.getElementById('loading'))"
 SETTLED = "!__app.cam.moving && !__app.cam.flight"
 CAM = "[__app.cam.x|0, __app.cam.y|0, +__app.cam.scale.toFixed(4)].join()"
@@ -56,13 +58,13 @@ AT = "'#at=3119,7510,5.05'"
 # Map toggles: ON('id') → is that switch on; the default set Anh chose (the "Sống động / Lively" preset).
 ON = "((id) => __app.ui.mapToggles().find((x) => x.id === id)?.on)"
 DEFAULT_ON = (f"['roads','rail','hubs','rivers','wonders','places','ambient','trees','homes','seasons','boats','tet','military','traffic',"
-              f"'hexlife','daynight'].map({ON})")
+              f"'hexlife','daynight','weather'].map({ON})")
 DEFAULT_OFF = (f"['resources','trade','communes','relics','worship','hospitals','universities','markets','beaches','reserves','metro','bridges',"
-               f"'peaks','passes','lakes','gates','parks','crafts','battles','festivals','sealevel','growth','split','weather','atmos-sound',"
+               f"'peaks','passes','lakes','gates','parks','crafts','battles','festivals','sealevel','growth','split','atmos-sound','now-aq','now-quakes','now-storms',"
                f"'seasoncal','communes-density'].map({ON})")
 # The presets of "Show on the map" (app/api.js PRESETS, docs/DATA_CONTRACTS.md): the switches each one turns on, apart
 # from military and Effects, which a preset never touches.
-LIVELY = ["roads", "rail", "hubs", "rivers", "wonders", "places", "traffic", "ambient", "hexlife", "trees", "homes", "seasons", "boats", "tet", "daynight"]
+LIVELY = ["roads", "rail", "hubs", "rivers", "wonders", "places", "traffic", "ambient", "hexlife", "trees", "homes", "seasons", "boats", "tet", "daynight", "weather"]
 PRESETS = {"clean": ["roads", "rail", "rivers", "places"], "lively": LIVELY,
            "everything": LIVELY + ["peaks", "passes", "lakes", "gates", "parks", "crafts", "festivals", "battles", "relics", "worship", "hospitals",
                                    "universities", "markets", "beaches", "reserves", "metro", "bridges", "communes"]}
@@ -105,7 +107,7 @@ CHECKS = [
                 ("save", "b", "['culture','transport'].map((g) => document.querySelector(`.ml-sec[data-group=${g}]`).getAttribute('aria-expanded')).join()"),
                 ("js", "(() => { const f = document.querySelector('.bp-filter'); f.value = 'battle'; f.dispatchEvent(new Event('input', {bubbles: true})); })()"),
                 ("wait", 300)],
-         expect="S.a==='energy,nature,culture,history,economy,weather,places,military,Environment' && S.ctl && S.b==='true,false' "
+         expect="S.a==='energy,nature,culture,history,economy,weather,places,military,Environment,now' && S.ctl && S.b==='true,false' "
                 "&& document.querySelector('.ml-sec[data-group=history]').getAttribute('aria-expanded')==='true' "
                 "&& !!document.querySelector('.ml-row[data-toggle=battles]').getClientRects().length || (console.log(JSON.stringify(S)), false)"),
     dict(name="default layers are the Lively set; a shared layers= link overrides them and round-trips",
@@ -291,6 +293,8 @@ def run(browser, c):
     if c.get("reduced"):
         opts["reduced_motion"] = "reduce"
     ctx = browser.new_context(**opts, accept_downloads=True)
+    # The weather layer is on by default: serve the GFS fixture instead of the live bucket (deterministic, offline-safe).
+    ctx.route(WEATHER, lambda r: r.fulfill(path=str(WEATHER_FIXTURE), headers={"Access-Control-Allow-Origin": "*", "Content-Type": "application/json"}))
     saved = {}
     try:
         pg = ctx.new_page()

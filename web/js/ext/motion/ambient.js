@@ -2,7 +2,7 @@
 //   sea glints   a capped lattice of sea hexes (power-of-two stride, so zooming keeps most glints in place)
 //   surf         the land/water hex edges (w.coastLines), lapping seaward in four phase groups
 //   rivers       dashes flowing source → mouth along world.json rivers, width and speed by rank
-//   clouds       a few faint soft shadows drifting east (illustrative; off on phones)
+//   clouds       a few faint soft shadows drifting east over the land, fading out at night (illustrative; off on phones)
 // Everything is culled to the view and drawn with reused paths (no allocation per frame).
 import { hash01 } from "../../hex.js";
 
@@ -164,18 +164,49 @@ export function createAmbient(app) {
     ctx.globalAlpha = 1;
   }
 
-  function drawClouds(ctx, v, f) {
+  // Land only, by day (ext/daynight: app.daynight.daylight, 1 while day–night is off): the clouds go into a quarter-
+  // resolution screen layer, cut to the land by a mask painted once, then laid over the map in one blit.
+  const CQ = 4; // css px per cloud-layer pixel
+  let land = null, layer = null, lctx = null;
+  function makeLand() {
+    const k = 1 / (R * 1.5), c = document.createElement("canvas"); // ~one mask pixel per hex row
+    c.width = Math.ceil(W * k); c.height = Math.ceil(H * k);
+    const g = c.getContext("2d");
+    g.fillStyle = "#000";
+    for (let i = 0; i < grid.size; i++) if (!water[i]) g.fillRect((grid.cx(i) - grid.W / 2) * k, (grid.cy(i) - R) * k, grid.W * k, 2 * R * k);
+    return c;
+  }
+  function drawClouds(ctx, cam, v, f) {
     sprite ||= makeSprite();
+    const s = cam.scale, cw = Math.ceil(cam.w / CQ), ch = Math.ceil(cam.h / CQ);
+    let any = false;
     for (const c of clouds) {
       const span = W + 2 * c.size, spanY = H + 2 * c.size;
       const x = ((((c.x + c.vx * f.t) % span) + span) % span) - c.size;
       const y = ((((c.y + c.vy * f.t) % spanY) + spanY) % spanY) - c.size;
       const hw = c.size / 2, hh = c.size * 0.32;
       if (x + hw < v.x0 || x - hw > v.x1 || y + hh < v.y0 || y - hh > v.y1) continue;
-      ctx.globalAlpha = c.a;
-      ctx.drawImage(sprite, x - hw, y - hh, c.size, hh * 2);
+      const a = c.a * (app.daynight?.daylight?.(x, y) ?? 1);
+      if (a < 0.005) continue;
+      if (!any) {
+        any = true;
+        land ||= makeLand();
+        if (!layer) { layer = document.createElement("canvas"); lctx = layer.getContext("2d"); }
+        if (layer.width !== cw || layer.height !== ch) { layer.width = cw; layer.height = ch; } else lctx.clearRect(0, 0, cw, ch);
+        lctx.setTransform(s / CQ, 0, 0, s / CQ, (cam.w / 2 - cam.x * s) / CQ, (cam.h / 2 - cam.y * s) / CQ);
+      }
+      lctx.globalAlpha = a;
+      lctx.drawImage(sprite, x - hw, y - hh, c.size, hh * 2);
     }
-    ctx.globalAlpha = 1;
+    if (!any) return;
+    lctx.globalAlpha = 1;
+    lctx.globalCompositeOperation = "destination-in";
+    lctx.drawImage(land, 0, 0, W, H);
+    lctx.globalCompositeOperation = "source-over";
+    const m = ctx.getTransform(), dpr = m.a / s;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.drawImage(layer, 0, 0, cw * CQ, ch * CQ);
+    ctx.setTransform(m);
   }
 
   return {
@@ -186,7 +217,7 @@ export function createAmbient(app) {
       if (f.lowPower && f.moving) return; // over budget on this device: only the glints while a pan or zoom runs
       if (R * s >= 6) drawSurf(ctx, v, s, f);
       drawRivers(ctx, v, s, f);
-      if (this.clouds) drawClouds(ctx, v, f);
+      if (this.clouds) drawClouds(ctx, cam, v, f);
     },
   };
 }

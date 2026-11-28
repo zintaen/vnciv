@@ -1,5 +1,5 @@
 // A minimal MP4 (ISO BMFF) muxer for one H.264 video track and an optional AAC audio track, written for the trailer
-// page (no dependencies).
+// page and ext/video ("Download a 15-second video"); no dependencies.
 //
 //   muxMp4({width, height, timescale, avcC, samples: [{data: Uint8Array, duration, key}], audio?}) → Uint8Array
 //     audio     {sampleRate, channels, asc, samples: [{data, duration}], skip, duration}: see muxMp4 below

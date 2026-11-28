@@ -1,78 +1,85 @@
-// Atmosphere: today's real weather from Open-Meteo (https://open-meteo.com, CC BY 4.0) and optional ambient sound.
+// Atmosphere: the weather now from the NOAA GFS model, and optional ambient sound.
 //
-// Live weather (Map → Show on map → Weather → "Live weather", OFF by default): on first switch-on, ONE batched
-// request for the current conditions at a 0.75° grid of points over Vietnam's land (geo.js gridPoints, ~45 points),
-// cached in sessionStorage for 30 minutes. Nothing personal is sent (coordinates of the fixed grid only, no referrer,
-// no cookies). Drawn as a static layer (cloud-cover shading, wind arrows, temperatures; hover a point for its
-// conditions) plus, while Effects are on, rain streaks drifting with the wind where it is raining now (app.motion,
-// frame-capped, still after a minute without input, still streaks under reduced motion). A badge says it is live,
-// with the observation and fetch times. Offline / blocked: no layer, the switch says "unavailable".
+// Weather (Map → Show on the map → Weather → "Weather (GFS model)", ON by default): one small file, now.json, made every
+// 3 hours by .github/workflows/weather.yml (pipeline/live/gfs.py: the latest GFS 0.25° forecast for the current hour,
+// sampled every 0.5° over 7.5–24° N, 101.5–118° E) and served from the project's public Supabase Storage bucket. NOAA
+// data is public domain. It is model data (a forecast, or the analysis at hour 0), not observations, and every label
+// says so with the run and valid times. Drawn as a static layer (cloud-cover shading, wind arrows, temperatures over
+// Vietnam's land and sea; hover a point for its values) plus, while Effects are on, rain streaks drifting with the
+// wind where the model has rain (app.motion, frame-capped, still after a minute without input, still streaks under
+// reduced motion). Offline or no file: nothing drawn, the switch quietly says "unavailable", and it is tried again
+// every 10 minutes (and when the browser comes back online); nothing is thrown or logged as an error. (A 404 from
+// Storage is still listed by the browser itself as a failed resource: page code cannot hide that. The workflow keeps
+// the last good file in place, so this only happens before its first run.)
 import { t, lang } from "../../i18n.js";
 import { esc, fixed, int } from "../../format.js";
-import { lonLatToMap, gridPoints, wmoLabel, rainLevel, parseCurrent, STEP } from "./geo.js";
+import { lonLatToMap, parseGfs, rainLevel } from "./geo.js";
 import { createSound } from "./sound.js";
 
-const API = "https://api.open-meteo.com/v1/forecast";
-const VARS = "temperature_2m,precipitation,cloud_cover,weather_code,wind_speed_10m,wind_direction_10m";
-const CACHE_KEY = "vnciv-atmos-weather-v1", CACHE_MS = 30 * 60e3;
+export const DATA = "https://lvnzcwjxreamelewdwql.supabase.co/storage/v1/object/public/vnciv-weather/now.json";
 const GROUP = "weather"; // app/api.js GROUPS ("Weather")
-const STREAKS = 26; // rain streaks per rainy point at full strength
+const STREAKS = 12; // rain streaks per rainy 0.5° point at full strength
+const RETRY_MS = 10 * 60e3; // a missing / failed file is tried again this often while the layer is on
+const STALE_MS = 12 * 3600e3; // older than this (valid time): shown, but marked as old
 
 export function install(app) {
   const M = app.motion, w = app.w, grid = w.grid, raw = w.raw;
-  const phone = !!app.isMobile?.();
-  const pts = gridPoints(raw.width, raw.height, (x, y) => {
+  // label points: Vietnam's land and the sea (not neighbouring countries); clouds and rain are drawn everywhere
+  const keep = (x, y) => {
     const c = grid.cellAt(x, y);
-    return c >= 0 && !w.water[c] && raw.owner[c] >= 0;
-  });
-  const url = `${API}?latitude=${pts.map((p) => p.lat).join(",")}&longitude=${pts.map((p) => p.lon).join(",")}&current=${VARS}&wind_speed_unit=kmh&timezone=GMT`;
-  const spacing = Math.hypot(...[0, 1].map((k) => lonLatToMap(106 + STEP, 16)[k] - lonLatToMap(106, 16)[k])); // ~80 km, map units
+    return c >= 0 && (!!w.water[c] || raw.owner[c] >= 0);
+  };
 
-  let on = false, status = "idle", cur = null, fetchedAt = 0, obsTime = "";
+  let on = true, status = "idle", cur = null, doc = null, spacing = 1, retry = 0;
+  // the badge exists before the first addMapToggle: a layers= link without "weather" calls set(false) right away
+  const badge = document.createElement("div");
+  badge.className = "panel at-badge";
+  badge.hidden = true;
+  badge.setAttribute("role", "status");
+  document.body.appendChild(badge);
+  addEventListener("online", () => { if (on && status === "fail") load(); });
   // --- data ---------------------------------------------------------------------------------------------------------
-  function readCache() {
-    try {
-      const c = JSON.parse(sessionStorage.getItem(CACHE_KEY) || "null");
-      if (c && c.url === url && Date.now() - c.at < CACHE_MS && Array.isArray(c.cur) && c.cur.length === pts.length) return c;
-    } catch { /* storage blocked or bad JSON: fetch */ }
-    return null;
-  }
   async function load() {
     if (status === "loading" || status === "ok") return;
-    const c = readCache();
-    if (c) return accept(c.cur, c.at);
     status = "loading";
-    renderToggle();
+    relabel();
     try {
       if (navigator.onLine === false) throw new Error("offline");
       const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 12000);
-      const r = await fetch(url, { credentials: "omit", referrerPolicy: "no-referrer", signal: ctl.signal });
+      const r = await fetch(DATA, { credentials: "omit", referrerPolicy: "no-referrer", signal: ctl.signal });
       clearTimeout(to);
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
-      const data = parseCurrent(await r.json(), pts.length), at = Date.now();
-      try { sessionStorage.setItem(CACHE_KEY, JSON.stringify({ url, at, cur: data })); } catch { /* full / blocked */ }
-      accept(data, at);
+      const d = await r.json();
+      accept(d, parseGfs(d));
     } catch (err) {
       status = "fail";
-      console.info(`live weather unavailable (${err.message || err})`); // expected offline / blocked: not an error
-      on = false;
-      renderToggle();
+      console.debug(`weather unavailable (${err.message || err}); retry in 10 min`); // offline / not published yet: not an error
+      clearTimeout(retry);
+      retry = setTimeout(() => { if (on && status === "fail") load(); }, RETRY_MS); // a timer, not frames
+      relabel();
       renderBadge();
       app.requestDraw();
     }
   }
-  function accept(data, at) {
-    cur = data.map((d, k) => ({ ...d, ...pts[k], rain: rainLevel(d.code, d.mm) }));
-    fetchedAt = at;
-    obsTime = cur.map((d) => d.time).filter(Boolean).sort().pop() || "";
+  function accept(d, pts) {
+    doc = d;
+    const s = d.grid.step;
+    spacing = Math.hypot(...[0, 1].map((k) => lonLatToMap(106 + s, 16)[k] - lonLatToMap(106, 16)[k])); // ~55 km, map units
+    cur = [];
+    for (const p of pts) {
+      const [x, y] = lonLatToMap(p.lon, p.lat);
+      if (x < 0 || y < 0 || x > raw.width || y > raw.height) continue;
+      const e = Math.min(p.i, p.j, d.grid.nlat - 1 - p.i, d.grid.nlon - 1 - p.j); // grid steps to the box edge
+      cur.push({ ...p, x, y, rain: rainLevel(p.mm), label: keep(x, y), edge: Math.min(1, (e + 0.5) / 4) });
+    }
     status = "ok";
     buildStreaks();
-    renderToggle();
+    relabel();
     renderBadge();
     app.requestDraw();
   }
 
-  // --- static layer: clouds, wind, temperatures ---------------------------------------------------------------------
+// --- static layer: clouds, wind, temperatures ---------------------------------------------------------------------
   let cloudSprite = null;
   function makeCloud() {
     const c = document.createElement("canvas");
@@ -87,13 +94,13 @@ export function install(app) {
   app.registerStaticLayer({
     id: "atmos-weather", z: 87, snapshot: true,
     visible: () => on && status === "ok",
-    sig: () => `${fetchedAt}|${M?.enabled ? 1 : 0}`,
+    sig: () => `${doc?.generated}|${M?.enabled ? 1 : 0}`,
     draw(ctx, vp, _w, o) {
       cloudSprite ||= makeCloud();
-      const r = spacing * 0.95;
-      for (const p of cur) { // cloud cover: white shading, its opacity the cover fraction
+      const r = spacing * 1.5;
+      for (const p of cur) { // cloud cover: white shading, its opacity the cover fraction, fading out at the data's edge
         if (p.cloud < 5 || !near(p, vp, r)) continue;
-        ctx.globalAlpha = 0.5 * (p.cloud / 100);
+        ctx.globalAlpha = 0.32 * (p.cloud / 100) * p.edge;
         ctx.drawImage(cloudSprite, p.x - r, p.y - r, 2 * r, 2 * r);
       }
       ctx.globalAlpha = 1;
@@ -102,10 +109,12 @@ export function install(app) {
       const big = o.Rpx >= 3, fs = big ? 12 : 10;
       ctx.font = `600 ${fs}px -apple-system, "Segoe UI", system-ui, sans-serif`;
       ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.lineJoin = "round";
+      // label every point when they are at least ~56 px apart on screen, else every 2nd / 4th (1° / 2°)
+      const px = spacing * (o.Rpx / grid.R), stride = px >= 56 ? 1 : px >= 26 ? 2 : 4;
       for (const p of cur) {
-        if (!near(p, vp, r)) continue;
+        if (!p.label || p.i % stride || p.j % stride || !near(p, vp, r)) continue;
         const [x, y] = o.toScreen(p.x, p.y);
-        // wind: an arrow pointing downwind (Open-Meteo gives the direction it blows FROM), length by speed
+        // wind: an arrow pointing downwind (wd is the direction it blows FROM), length by speed
         const a = ((p.wd + 180) * Math.PI) / 180, L = 7 + Math.min(14, p.ws * 0.7);
         const dx = Math.sin(a) * L, dy = -Math.cos(a) * L;
         ctx.strokeStyle = "#0b1a2acc"; ctx.lineWidth = 3.2;
@@ -121,7 +130,7 @@ export function install(app) {
       o.world();
     },
     hit(x, y, Rpx) {
-      if (!cur) return null;
+      if (!cur || !on || status !== "ok") return null;
       const tol = 16 / (Rpx / grid.R);
       let best = null, bd = tol;
       for (const p of cur) { const d = Math.hypot(p.x - x, p.y - y); if (d < bd) { bd = d; best = p; } }
@@ -138,14 +147,16 @@ export function install(app) {
     ctx.lineTo(x + dx / 2 - ux * h + uy * h * 0.7, y + dy / 2 - uy * h - ux * h * 0.7);
     ctx.stroke();
   }
-  const vnTime = new Intl.DateTimeFormat(lang === "vi" ? "vi-VN" : "en-GB", { timeZone: "Asia/Ho_Chi_Minh", hour: "2-digit", minute: "2-digit", hour12: false });
-  const obsFmt = () => (obsTime ? vnTime.format(new Date(obsTime + "Z")) : "–");
+  const vnTime = new Intl.DateTimeFormat(lang === "vi" ? "vi-VN" : "en-GB", { timeZone: "Asia/Ho_Chi_Minh", hour: "2-digit", minute: "2-digit",
+    day: "numeric", month: "numeric", hour12: false });
+  const fmt = (iso) => { const d = new Date(iso); return Number.isFinite(+d) ? vnTime.format(d) : "–"; };
   function tipHtml(p) {
-    const rain = p.mm > 0 ? ` · ${esc(t("{mm} mm in the last 15 min", { mm: fixed(p.mm, 1) }))}` : "";
-    return `<b>${esc(t("Live weather"))}</b> <span class="muted">${esc(fixed(p.lat, 2))}° N, ${esc(fixed(p.lon, 2))}° E</span><br>`
-      + `${esc(fixed(p.t, 1))} °C · ${esc(t(wmoLabel(p.code)))}${rain}<br>`
+    const rain = p.mm >= 0.1 ? t("Rain {mm} mm/h", { mm: fixed(p.mm, 1) }) : t("No rain");
+    const rh = p.rh == null ? "" : ` · ${esc(t("Humidity {pct}", { pct: `${int(p.rh)}%` }))}`;
+    return `<b>${esc(t("Weather (GFS model)"))}</b> <span class="muted">${esc(fixed(p.lat, 2))}° N, ${esc(fixed(p.lon, 2))}° E</span><br>`
+      + `${esc(fixed(p.t, 1))} °C · ${esc(rain)}${rh}<br>`
       + `${esc(t("Cloud cover {pct}", { pct: `${int(p.cloud)}%` }))} · ${esc(t("Wind {speed} km/h from {dir}", { speed: int(p.ws), dir: compass(p.wd) }))}<br>`
-      + `<span class="muted">${esc(t("Observed {time} (Vietnam time) · Weather data by Open-Meteo.com (CC BY 4.0)", { time: obsFmt() }))}</span>`;
+      + `<span class="muted">${esc(t("GFS forecast for {time} (Vietnam time), model run {run}. A model estimate for a 0.5° box, not a measurement. NOAA, public domain.", { time: fmt(doc.valid), run: fmt(doc.run) }))}</span>`;
   }
   const DIRS = ["the north", "the north-east", "the east", "the south-east", "the south", "the south-west", "the west", "the north-west"];
   const compass = (deg) => t(DIRS[Math.round((((deg % 360) + 360) % 360) / 45) % 8]);
@@ -210,45 +221,43 @@ export function install(app) {
 
   // --- the switch and the badge -------------------------------------------------------------------------------------
   function setWeather(v) {
-    if (v && status === "fail") { on = false; return; } // unavailable this visit (the switch already says so)
     on = !!v;
     if (on) load();
     renderBadge();
     app.requestDraw();
   }
+  // A new label means registering the toggle again, which re-applies the URL's layers= list; so it waits for the
+  // microtask after the current set() (a preset or a link finishes updating that list synchronously first).
+  let relabelQueued = false;
+  function relabel() {
+    if (relabelQueued) return;
+    relabelQueued = true;
+    queueMicrotask(() => { relabelQueued = false; renderToggle(); });
+  }
   function renderToggle() {
     app.ui?.addMapToggle?.({
-      id: "weather", group: GROUP, icon: status === "fail" ? "⚠" : "🌦", default: false,
-      label: status === "fail" ? t("Live weather (unavailable)") : status === "loading" ? t("Live weather (loading…)") : t("Live weather"),
+      id: "weather", group: GROUP, icon: status === "fail" ? "⚠" : "🌦", default: true,
+      label: status === "fail" ? t("Weather (unavailable)") : status === "loading" ? t("Weather (loading…)") : t("Weather (GFS model)"),
       title: status === "fail"
-        ? t("Today's weather could not be loaded (offline, or the request was blocked). Reload the page to try again.")
-        : t("Today's real weather, now: cloud cover, rain and wind at a grid of points over Vietnam, with temperatures. Live data from Open-Meteo.com (CC BY 4.0), refreshed every 30 minutes at most."),
+        ? t("The weather file could not be loaded (offline, or not published yet). Reload the page to try again.")
+        : t("Clouds, rain, wind and temperature now over Vietnam and the sea, from the NOAA GFS weather model (a forecast for this hour, not observations), sampled every 0.5° and updated every 3 hours. NOAA data, public domain."),
       get: () => on,
       set: setWeather,
     });
   }
   renderToggle();
+  setTimeout(() => { if (on) load(); }, 0); // ON by default: after a layers= link had its say (api.js sets toggles in a microtask)
   M?.on?.("change", () => app.requestDraw());
 
-  const badge = document.createElement("div");
-  badge.className = "panel at-badge";
-  badge.hidden = true;
-  badge.setAttribute("role", "status");
-  document.body.appendChild(badge);
   function renderBadge() {
-    badge.hidden = !on && status !== "fail";
+    badge.hidden = !on || status !== "ok";
     if (badge.hidden) return;
-    if (status === "fail") {
-      badge.innerHTML = `<span class="at-off">${esc(t("Live weather unavailable"))}</span>`;
-      setTimeout(() => { if (status === "fail" && !on) badge.hidden = true; }, 6000);
-      return;
-    }
-    if (status !== "ok") { badge.innerHTML = `<span>${esc(t("Loading today's weather…"))}</span>`; return; }
-    const fetched = vnTime.format(fetchedAt);
-    badge.innerHTML = `<span class="at-live">${esc(t("LIVE"))}</span>`
-      + `<span>${esc(t("Weather now, observed {time}", { time: obsFmt() }))}</span>`
+    const stale = Date.now() - Date.parse(doc.valid) > STALE_MS;
+    badge.innerHTML = `<span class="at-tag${stale ? " at-old" : ""}">${esc(stale ? t("OLD") : t("MODEL"))}</span>`
+      + `<span class="at-long">${esc(t("GFS forecast/analysis (NOAA), updated {time}", { time: fmt(doc.generated) }))}</span>`
+      + `<span class="at-short">${esc(t("GFS (NOAA) · {time}", { time: fmt(doc.valid) }))}</span>`
       + `<span class="at-key"><i class="at-cloud"></i>${esc(t("clouds"))} <i class="at-rain"></i>${esc(t("rain"))} <b>→</b> ${esc(t("wind"))}</span>`
-      + `<span class="at-src">${esc(t("Fetched {time} · Weather data by Open-Meteo.com", { time: fetched }))}</span>`;
+      + `<span class="at-src">${esc(t("For {time} · model run {run} · NOAA, public domain", { time: fmt(doc.valid), run: fmt(doc.run) }))}</span>`;
   }
 
   // --- sound --------------------------------------------------------------------------------------------------------
@@ -262,29 +271,29 @@ export function install(app) {
   });
 
   injectStyle();
-  app.atmos = { get status() { return status; }, get points() { return pts; }, get data() { return cur; }, url, sound, get rainInView() { return rainInView; } };
+  app.atmos = { get status() { return status; }, get data() { return cur; }, get doc() { return doc; }, url: DATA, sound, get rainInView() { return rainInView; } };
 }
 
 function injectStyle() {
   const s = document.createElement("style");
   s.id = "atmos-style";
   s.textContent = `
-.at-badge { position: fixed; left: 50%; transform: translateX(-50%); bottom: 14px; z-index: 18; display: flex; flex-wrap: wrap; justify-content: center;
+.at-badge { position: fixed; left: 50%; transform: translateX(-50%); top: 50px; z-index: 18; /* top: the bottom holds the timeline */ display: flex; flex-wrap: wrap; justify-content: center;
   align-items: center; gap: 2px 10px; max-width: min(560px, calc(100vw - 20px)); box-sizing: border-box; padding: 5px 10px; font-size: 12px; color: var(--ink); }
 .at-badge[hidden] { display: none; }
-.at-live { font-weight: 700; font-size: 10.5px; letter-spacing: .06em; color: #fff; background: #c0392b; border-radius: 3px; padding: 1px 5px; }
-.at-live::before { content: "● "; }
+.at-tag { font-weight: 700; font-size: 10.5px; letter-spacing: .06em; color: #fff; background: #2c5f8a; border-radius: 3px; padding: 1px 5px; }
+.at-tag.at-old { background: #7a6a4a; }
 .at-key { color: var(--ink-dim); white-space: nowrap; }
 .at-key i { display: inline-block; width: 11px; height: 9px; margin: 0 3px 0 6px; border-radius: 5px; vertical-align: -1px; }
 .at-key i.at-cloud { background: #dfe7f0; opacity: .8; }
 .at-key i.at-rain { background: repeating-linear-gradient(100deg, #a8d4ff 0 1.5px, transparent 1.5px 4px); border-radius: 0; }
 .at-key b { margin-left: 6px; }
 .at-src { color: var(--ink-dim); font-size: 10.5px; }
-.at-off { color: var(--ink-dim); }
-@media (max-width: 700px) { /* phones: top right under the top bar, compact (the bottom holds the dock and timeline) */
-  .at-badge { top: 84px; bottom: auto; left: auto; right: 6px; transform: none; max-width: min(240px, calc(100vw - 12px)); justify-content: flex-start;
+.at-short { display: none; }
+@media (max-width: 700px), (max-height: 500px) and (max-width: 1000px) { /* phones: top right under the top bar, compact (the bottom holds the dock and timeline) */
+  .at-badge { top: 84px; left: auto; right: 6px; transform: none; max-width: min(240px, calc(100vw - 12px)); justify-content: flex-start;
     font-size: 11px; padding: 4px 8px; gap: 1px 6px; }
-  .at-key { display: none; }
-  body:has(.dn-clock:not([hidden])) .at-badge { top: 146px; } }`;
+  .at-key, .at-long, .at-src { display: none; }
+  .at-short { display: inline; } }`; /* compact: one line, beside the day–night clock */
   document.head.appendChild(s);
 }

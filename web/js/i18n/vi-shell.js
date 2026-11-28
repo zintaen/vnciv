@@ -7,7 +7,7 @@ export default {
   "Việt Nam": "Việt Nam",
   "National yields": "Sản lượng quốc gia",
   "Search places, communes, provinces": "Tìm địa danh, xã, tỉnh",
-  "Search places, communes and provinces (/ or Ctrl K)": "Tìm địa danh, xã phường và tỉnh (/ hoặc Ctrl K)",
+  "Search places, communes and provinces (/)": "Tìm địa danh, xã phường và tỉnh (/)",
   "Share this view": "Chia sẻ góc nhìn này",
   "Share: copy a link or download an image": "Chia sẻ: sao chép liên kết hoặc tải ảnh",
   "Language": "Ngôn ngữ",
@@ -40,7 +40,8 @@ export default {
   "{name} selected.": "Đã chọn {name}.",
   "(former province)": "(tỉnh cũ)",
   "Selection closed.": "Đã bỏ chọn.",
-  "Press / or Ctrl K to search": "Nhấn / hoặc Ctrl K để tìm",
+  "Press / to search; Ctrl K finds anything": "Nhấn / để tìm địa danh; Ctrl K: tìm mọi thứ",
+  "Find anything: themes, layers, places, tools": "Tìm mọi thứ: chủ đề, lớp bản đồ, địa danh, công cụ",
   "Resources": "Tài nguyên",
   "Could not load the map data ({error}). Run \"uv run python -m pipeline all\" and serve web/ over HTTP.":
     "Không tải được dữ liệu bản đồ ({error}). Hãy chạy \"uv run python -m pipeline all\" và phục vụ web/ qua HTTP.",

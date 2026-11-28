@@ -373,7 +373,8 @@ export function initYieldReports(opts) {
   const pop = document.getElementById("yield-report");
   const none = { open() {}, close() {}, toggle() {}, get isOpen() { return false; }, build: () => null };
   if (!bar || !pop) return none;
-  const data = { nation: opts.nation, states: opts.states, cities: opts.cities, lenses: opts.lenses, lensVintage: opts.lensVintage };
+  const data = { nation: opts.nation, states: opts.states, cities: opts.cities, lenses: opts.lenses,
+    get lensVintage() { return typeof opts.lensVintage === "function" ? opts.lensVintage() : opts.lensVintage; } }; // (a function: sources.json loads after the first frame)
   const cityById = new Map((opts.cities || []).map((c) => [String(c.id), c]));
   const cache = new Map();
   const build = (key) => {
@@ -388,7 +389,7 @@ export function initYieldReports(opts) {
   let expanded = false;
 
   const buttons = () => [...bar.querySelectorAll("[data-report]")];
-  const isMobile = () => matchMedia("(max-width: 700px)").matches;
+  const isMobile = () => matchMedia("(max-width: 700px), (max-height: 500px) and (max-width: 1000px)").matches;
 
   function position() {
     if (!current) return;

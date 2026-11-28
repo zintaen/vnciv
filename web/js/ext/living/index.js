@@ -319,7 +319,7 @@ body:has(#lens-picker:not([hidden])) .lv-card { display: none; }
 .lv-ramp { display: flex; align-items: center; gap: 1px; margin-top: 4px; font-size: 10.5px; color: var(--ink-dim); }
 .lv-ramp i { width: 18px; height: 8px; }
 .lv-ramp span:first-of-type { margin-left: 6px; } .lv-ramp span:last-of-type { margin-left: auto; }
-@media (max-width: 700px) { .lv-card { right: 6px; bottom: 178px; width: min(270px, calc(100vw - 12px)); padding: 4px 8px; font-size: 11.5px; } .lv-stages { gap: 0; margin: 2px 0 0; } .lv-card .lv-note { display: none; } .lv-month { font-size: 14px; } }`;
+@media (max-width: 700px), (max-height: 500px) and (max-width: 1000px) { .lv-card { right: 6px; bottom: 178px; width: min(270px, calc(100vw - 12px)); padding: 4px 8px; font-size: 11.5px; } .lv-stages { gap: 0; margin: 2px 0 0; } .lv-card .lv-note { display: none; } .lv-month { font-size: 14px; } }`;
   const s = document.createElement("style");
   s.id = "lv-style";
   s.textContent = css;

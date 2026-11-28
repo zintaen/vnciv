@@ -5,6 +5,7 @@
 import { t } from "../../i18n.js";
 import { esc } from "../../format.js";
 import { mapToLonLat } from "../daynight/sun.js";
+import { FOREIGN } from "../../world.js";
 import { parsePhotos, mergePhotos } from "./geom.js";
 
 const API = "https://commons.wikimedia.org/w/api.php";
@@ -71,6 +72,7 @@ export function installPhotos(app) {
   app.on("hexcard", ({ cell, el }) => {
     if (!el) return;
     ctl?.abort();
+    if (app.w.raw.owner?.[cell] === FOREIGN) { pending = null; return; } // Vietnam's land and sea only, not Laos / China / Cambodia
     const p = pending && pending.cell === cell ? pending : { cell, x: grid.cx(cell), y: grid.cy(cell), radiusM: 5000 };
     pending = null;
     const box = document.createElement("div");
@@ -165,4 +167,4 @@ export const PHOTO_CSS = `
 .xp-ph-cred a { color: var(--ink-dim); }
 .xp-ph-cred a:hover, .xp-ph-cred a:focus-visible { color: var(--gold-bright); }
 .xp-ph-src { font-size: 10px; color: var(--ink-dim); margin-top: 2px; }
-@media (max-width: 700px) { .xp-ph-row { grid-template-columns: repeat(4, 1fr); } .xp-ph-cred { max-height: 3.2em; } .xp-ph-src { display: none; } }`;
+@media (max-width: 700px), (max-height: 500px) and (max-width: 1000px) { .xp-ph-row { grid-template-columns: repeat(4, 1fr); } .xp-ph-cred { max-height: 3.2em; } .xp-ph-src { display: none; } }`;

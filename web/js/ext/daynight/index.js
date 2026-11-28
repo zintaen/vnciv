@@ -14,6 +14,9 @@ const DAY_S = 20; // "▶ 24 h" plays a day in this many seconds
 // NIGHT_A: how dark the deepest night gets (0 = no shade, 1 = the night colour). 0.6 hid the lens colours and labels;
 // at 0.38 the map stays readable and the city lights still glow.
 const NIGHT_RGB = [8, 14, 40], NIGHT_A = 0.38;
+// Golden hours: a warm tint while the sun is low (−6° … +14°, strongest near +1°), gold at dawn, orange at dusk;
+// the high sun (midday) leaves the map neutral. WARM_A: its strongest alpha.
+const DAWN_RGB = [255, 196, 92], DUSK_RGB = [255, 124, 48], WARM_A = 0.2;
 
 export function install(app) {
   const M = app.motion, raw = app.w.raw, grid = app.w.grid;
@@ -33,20 +36,33 @@ export function install(app) {
   const simg = sctx.createImageData(GX, GY), mimg = mctx.createImageData(GX, GY);
   // comp: the shade with the masked lights added, at the lights' resolution: one layer to blit per frame
   let view = null, vctx = null, small = null, sctx2 = null, viewKey = "", lastCam = "", movedAt = -1e9, restTimer = 0; // small: the css-pixel copy used while the camera moves
-  let comp = null, cctx = null, lit = null, lctx = null, maxNight = 0, shadedAt = -1, shadeSig = 0;
+  let comp = null, cctx = null, lit = null, lctx = null, maxNight = 0, maxA = 0, shadedAt = -1, shadeSig = 0;
+  const night = new Float32Array(GX * GY); // nightness per grid pixel (daylight() reads it for the cloud shadows)
+  // A fixed time instead of the clock: app.daynight.preview(ms) (the intro) or the hidden ?daynight=t2026-11-28T06:30
+  // (Vietnam time) for screenshots.
+  const dbg = /^t(\d{4}-\d\d-\d\dT\d\d:\d\d)$/.exec(new URLSearchParams(location.search).get("daynight") || "");
+  let override = dbg ? Date.parse(`${dbg[1]}:00+07:00`) : null;
 
   // → true when the shade changed (a minute of full day or deep night changes nothing: no frame is drawn for it)
   function reshade(ms) {
     const st = sunState(ms);
-    maxNight = 0;
+    maxNight = 0; maxA = 0;
     let sig = 0;
+    const d = simg.data;
     for (let k = 0; k < GX * GY; k++) {
-      const n = nightness(elevationAt(lat[k], lon[k], st));
+      const e = elevationAt(lat[k], lon[k], st), n = nightness(e);
+      night[k] = n;
       if (n > maxNight) maxNight = n;
+      // warm light: 0 below −6° and above +14°, 1 at +1°; dawn before local solar noon, dusk after
+      const up = Math.min(1, Math.max(0, (e + 6) / 7)), down = Math.min(1, Math.max(0, (14 - e) / 13));
+      const g = up * up * (3 - 2 * up) * down * down * (3 - 2 * down);
+      const warm = ((((st.utcMin + st.eqt + 4 * lon[k]) % 1440) + 1440) % 1440) < 720 ? DAWN_RGB : DUSK_RGB;
+      const an = NIGHT_A * n, aw = WARM_A * g * (1 - an), a = an + aw;
       const o = k * 4;
-      simg.data[o] = NIGHT_RGB[0]; simg.data[o + 1] = NIGHT_RGB[1]; simg.data[o + 2] = NIGHT_RGB[2];
-      simg.data[o + 3] = Math.round(255 * NIGHT_A * n);
-      sig = (sig * 31 + simg.data[o + 3]) | 0;
+      for (let c = 0; c < 3; c++) d[o + c] = a > 0 ? Math.round((NIGHT_RGB[c] * an + warm[c] * aw) / a) : 0;
+      d[o + 3] = Math.round(255 * a);
+      if (d[o + 3] > maxA) maxA = d[o + 3];
+      sig = (sig * 31 + d[o + 3] * 7 + d[o]) | 0;
       mimg.data[o + 3] = Math.round(255 * n);
     }
     if (maxNight > 0.005) ensureLights(); // (fetched the first time it is dark somewhere on the map)
@@ -102,12 +118,12 @@ export function install(app) {
   }));
 
   // --- time ---------------------------------------------------------------------------------------------------------
-  const now = () => (playing ? simMs : Date.now());
+  const now = () => override ?? (playing ? simMs : Date.now());
   // On each minute boundary (+50 ms), so the clock never shows the previous minute (an interval from the switch-on
   // time lagged up to 59 s).
   function schedule() { timer = setTimeout(() => { tick(); schedule(); }, 60050 - (Date.now() % 60000)); }
   function tick() {
-    if (!on || playing) return;
+    if (!on || playing || override != null) return;
     const changed = reshade(Date.now());
     renderClock();
     if (changed) app.requestDraw();
@@ -131,8 +147,8 @@ export function install(app) {
           reshade(simMs);
           renderClock();
         }
-      } else if (shadedAt < 0) reshade(Date.now());
-      if (maxNight > 0.005) { // (full day: the shade is clear everywhere, nothing to draw)
+      } else if (shadedAt < 0) reshade(now());
+      if (maxA > 0) { // (full day, high sun: the shade is clear everywhere, nothing to draw)
         ctx.save();
         ctx.imageSmoothingEnabled = true;
         // The shade is soft and the screen's every pixel is blended, which cost ~47 ms a frame on a 4x-throttled
@@ -217,13 +233,14 @@ export function install(app) {
   }
   function stopPlay() {
     playing = false;
-    reshade(Date.now());
+    reshade(now());
     renderClock(); renderPlay();
     app.requestDraw();
   }
   playBtn.addEventListener("click", () => {
     if (playing) return stopPlay();
     if (!M.enabled) return;
+    override = null; // (a ?daynight= preview ends: the play starts from now)
     playing = true; playStart = Date.now(); simMs = playStart; playT0 = performance.now();
     renderPlay();
     app.requestDraw();
@@ -255,7 +272,22 @@ export function install(app) {
     set,
   });
   injectStyle();
-  app.daynight = { get on() { return on; }, reshade, get maxNight() { return maxNight; }, now };
+  // preview(ms): show that time (the intro's dusk-to-now sweep); preview(null): back to the clock.
+  function preview(ms) {
+    override = ms == null ? null : +ms;
+    if (!on) return;
+    reshade(now());
+    renderClock();
+    app.requestDraw();
+  }
+  // daylight(x, y) → 0 (night) … 1 (day) at a map point, from the last shade (1 while day–night is off): the cloud
+  // shadows of ext/motion/ambient.js fade out at night.
+  function daylight(x, y) {
+    if (!on || shadedAt < 0) return 1;
+    const i = Math.min(GX - 1, Math.max(0, Math.floor((x / W) * GX))), j = Math.min(GY - 1, Math.max(0, Math.floor((y / H) * GY)));
+    return 1 - night[j * GX + i];
+  }
+  app.daynight = { get on() { return on; }, reshade, get maxNight() { return maxNight; }, now, preview, daylight };
 }
 
 function canvas(w, h) {
@@ -292,7 +324,7 @@ body:has(.tl-card:not([hidden])) .dn-clock { left: calc(324px + var(--dock-left,
   .dn-clock:not(.open) :is(.dn-tz, .dn-play, .dn-note) { display: none; }
   .dn-more { display: inline-block; background: none; border: none; color: var(--gold-bright); cursor: pointer; min-width: 24px; height: 24px; padding: 0; font: inherit; }
   .dn-clock.open .dn-more { transform: rotate(180deg); } }
-@media (max-width: 700px) { .dn-clock { top: 84px; left: 6px; padding: 3px 7px; } .dn-time { font-size: 15px; }
+@media (max-width: 700px), (max-height: 500px) and (max-width: 1000px) { .dn-clock { top: 84px; left: 6px; padding: 3px 7px; } .dn-time { font-size: 15px; }
   body:has(.tl-card:not([hidden])) .dn-clock { display: none; }
   body:is(.panel-open, .dock-open) .dn-clock { top: calc(var(--topbar-h) + 56px); } /* below the year bar, which moves up */ }`;
   const s = document.createElement("style");

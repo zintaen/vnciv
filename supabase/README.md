@@ -149,3 +149,84 @@ Logs: Dashboard → Edge Functions → vnciv-telemetry → Logs.
 
 The migration's `create or replace function public.vnciv_telemetry_purge()` block can be pasted again in the SQL
 Editor on its own; it replaces the function in place (no data is touched).
+
+# Live weather and "Việt Nam lúc này" (Supabase Storage)
+
+`.github/workflows/weather.yml` runs every 3 hours (and on demand). It makes up to five kinds of small JSON file and
+uploads them to the public Storage bucket **`vnciv-weather`**, which the site reads directly:
+
+| file | made by | source (licence) |
+|---|---|---|
+| `now.json` (+ a copy per valid hour, `runs/<YYYYMMDD>T<HH>Z.json`) | `pipeline/live/gfs.py` | NOAA GFS 0.25° via NOMADS (public domain) |
+| `quakes.json` | `pipeline/live/now.py` | USGS ComCat (public domain) |
+| `storms.json` | `pipeline/live/now.py` | Japan Meteorological Agency, RSMC Tokyo (JMA Terms of Use, CC BY 4.0-compatible) |
+| `aq.json` (only with `OPENAQ_API_KEY`) | `pipeline/live/now.py` | OpenAQ v3, each station's own licence (only reusable ones kept) |
+
+**How it writes.** The workflow never holds the project's service-role key (this project is shared with other apps,
+and that key opens all of them). It POSTs each file to the Edge Function **`vnciv-weather-upload`**
+(`functions/vnciv-weather-upload/index.ts`) with `Authorization: Bearer <VNCIV_WEATHER_TOKEN>`. The function compares
+the token in constant time, accepts only the names above (a strict regex), `application/json` bodies of at most
+1 MB that parse as JSON, and then upserts the object into `vnciv-weather` with its own service-role key (which
+Supabase injects into functions). So a leaked token can at worst overwrite these few public files. A source that
+fails writes nothing, so its last good file stays; the run then shows red in Actions. Public reads go through
+`https://lvnzcwjxreamelewdwql.supabase.co/storage/v1/object/public/vnciv-weather/<file>` (already in the CSP).
+
+Local run (no upload): `uv run --locked --script pipeline/live/gfs.py out && python3 pipeline/live/now.py out`.
+Function test (no network): `node --experimental-strip-types tests/weather_upload.mjs`.
+
+## Setup (Anh, once)
+
+1. **Create the bucket.** Supabase dashboard → project `lvnzcwjxreamelewdwql` → **Storage** (left sidebar) →
+   **New bucket** → Name `vnciv-weather` → switch **Public bucket** ON → open **Additional configuration** → **Restrict
+   file upload size** ON, `1` MB → **Allowed MIME types** `application/json` → **Create** (or **Save**).
+   Add **no** policies: a public bucket serves its files to everyone at the URL above without any policy, and with
+   no INSERT / UPDATE / DELETE policy on `storage.objects` for this bucket nobody but the service role (the function)
+   can write. Don't add a SELECT policy either; it would only let anyone *list* the bucket.
+   It worked if `vnciv-weather` is listed under Storage with a "Public" tag, and
+   `curl -s https://lvnzcwjxreamelewdwql.supabase.co/storage/v1/object/public/vnciv-weather/now.json` no longer
+   answers `"Bucket not found"` (it says the object is not found until step 5 has run).
+2. **Make the token and give it to Supabase.** In a terminal at the repo root (Supabase CLI logged in, as for the
+   contact form):
+
+   ```sh
+   TOKEN="$(openssl rand -hex 32)"; echo "$TOKEN" | pbcopy   # on the clipboard for step 3
+   supabase secrets set VNCIV_WEATHER_TOKEN="$TOKEN" --project-ref lvnzcwjxreamelewdwql
+   ```
+
+   It worked if `supabase secrets list --project-ref lvnzcwjxreamelewdwql` lists `VNCIV_WEATHER_TOKEN`.
+   (Dashboard instead: **Edge Functions** → **Secrets** → Name `VNCIV_WEATHER_TOKEN`, Value the token → **Save**.)
+3. **Give the same token to GitHub.** github.com/zintaen/vnciv → **Settings** → **Secrets and variables** →
+   **Actions** → **New repository secret** → Name `VNCIV_WEATHER_TOKEN`, Secret = paste → **Add secret**.
+   It worked if `VNCIV_WEATHER_TOKEN` is listed under "Repository secrets". No other Supabase secret goes to GitHub.
+4. **Deploy the function** (its own token is the check, so no JWT verification):
+   `supabase functions deploy vnciv-weather-upload --no-verify-jwt --project-ref lvnzcwjxreamelewdwql`
+   It worked if the output ends with "Deployed Functions on project lvnzcwjxreamelewdwql: vnciv-weather-upload", and
+
+   ```sh
+   curl -s -X POST "https://lvnzcwjxreamelewdwql.supabase.co/functions/v1/vnciv-weather-upload?name=now.json" \
+     -H "Authorization: Bearer wrong" -H "Content-Type: application/json" -d '{}'
+   # → {"ok":false,"error":"unauthorized"}
+   ```
+5. **Optional, air quality: add the OpenAQ key** (OpenAQ v3 answers 401 without one). Sign up at
+   https://explore.openaq.org/register → log in → https://explore.openaq.org/account shows your API key → copy it.
+   Then as in step 3: **New repository secret** → Name `OPENAQ_API_KEY` → **Add secret**. It stays in the workflow
+   (the browser only ever sees `aq.json`). Without it the workflow skips `aq.json` and the
+   "Chất lượng không khí (PM2.5)" switch says "không khả dụng".
+6. **Run it once by hand.** github.com/zintaen/vnciv → **Actions** → **Weather and "Việt Nam lúc này"** (left list)
+   → **Run workflow** → branch `main` → **Run workflow**. Wait about a minute and open the run.
+   It worked if the run is green and the upload step prints `now.json: 200`, `quakes.json: 200`,
+   `storms.json: 200`, `runs/…Z.json: 200` (and `aq.json: 200` with the OpenAQ key). Check from anywhere:
+
+   ```sh
+   curl -s https://lvnzcwjxreamelewdwql.supabase.co/storage/v1/object/public/vnciv-weather/now.json | head -c 300
+   # → {"schema":1,"source":"NOAA GFS (public domain)",…,"run":"…","valid":"…"
+   ```
+
+   and on https://atlasvn.online the map shows clouds, wind arrows and temperatures, with the badge
+   "MÔ HÌNH · Dự báo/phân tích GFS (NOAA), cập nhật lúc …" at the bottom.
+7. From then on it runs by itself every 3 hours (GitHub may delay scheduled runs by some minutes, and pauses them
+   after 60 days without a commit to the repo: Actions → the workflow → **Enable workflow** turns it back on).
+
+To rotate the token: repeat steps 2 and 3 with a new value. Logs: Dashboard → Edge Functions →
+vnciv-weather-upload → Logs. Storage use: about 30 kB per weather file, 8 copies a day in `runs/` (≈ 90 MB a year);
+to stop keeping copies, delete `runs/` in the dashboard and drop the `runs/` write at the end of `pipeline/live/gfs.py`.

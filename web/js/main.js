@@ -9,13 +9,13 @@ import { showCellTooltip, showCityTooltip, showHtmlTooltip, hideTooltip } from "
 import { initLensDock, formatLensValue, lensValueAt } from "./ui/lenses.js";
 import { openCityPanel, closeCityPanel } from "./ui/cityPanel.js";
 import { openStatePanel } from "./ui/statePanel.js";
-import { installSheetSwipe } from "./ui/infoPanel.js";
 import { initPedia } from "./ui/pedia.js";
 import { initYieldReports } from "./ui/yieldReport.js";
 import { Minimap } from "./ui/minimap.js";
 import { icon } from "./ui/icon.js";
 import { initSearch, norm as normName } from "./app/search.js";
-import { createEmitter, createHashState, createModes, createUi, createMapToggles } from "./app/api.js";
+import { createEmitter, createHashState, createModes, createUi, createMapToggles, PHONE_QUERY } from "./app/api.js";
+import { createSheets } from "./app/sheet.js";
 import { parseHash } from "./app/urlstate.js";
 import { drawHighlight, drawOverlays, invalidateHighlight, highlightBounds } from "./render/overlays.js";
 import { resourceFilterSig, layerActive, layerError, Z as LAYER_Z } from "./render/map.js";
@@ -30,6 +30,8 @@ import { initEmbed, openEmbedDialog } from "./app/embedui.js";
 import { cyberskillUrl, REPO_URL, GITHUB_SVG } from "./app/brand.js";
 import { t, lang, setLang } from "./i18n.js";
 import { esc, setAirportNames } from "./format.js";
+import { decodeWorld, gunzip } from "./app/worldbin.js";
+import { initPwa } from "./app/pwa.js";
 
 // Static text in index.html (titles, aria-labels, placeholders, the loading line, <title>, meta description) goes
 // through t() once, before anything else touches the DOM.
@@ -88,6 +90,18 @@ async function loadJSON(name, optional = false) {
   }
 }
 
+// world.bin: world.json packed by pipeline/build/pack.py (30% fewer bytes, no 2.3 MB JSON parse); world.json if absent.
+async function loadWorld() {
+  try {
+    const r = await fetch("data/world.bin");
+    const buf = r.ok ? await gunzip(await r.arrayBuffer()) : null;
+    if (buf) return safeColors(decodeWorld(buf));
+  } catch (err) {
+    console.warn("world.bin unreadable, loading world.json", err);
+  }
+  return loadJSON("world");
+}
+
 // Optional data files (docs/DATA_CONTRACTS.md). Small map-layer files are fetched right after the first frame; the
 // others only when something asks for them (app.loadData(name)). A missing file (404) loads as null.
 const EAGER_DATA = ["infrastructure", "military", "wonders", "trade", "places"];
@@ -105,7 +119,7 @@ const CACHE_MARGIN = 160; // css px of map rendered beyond each edge of the view
 const PAN_LEAD = 0.6; // a pan that runs off the cache re-renders it shifted this share of the margin ahead
 const DOUBLE_MS = 260;
 const SELECT_ANIM_MS = 33; // ~30 fps while a state's border highlight animates
-const isMobile = () => matchMedia("(max-width: 700px)").matches;
+const isMobile = () => matchMedia(PHONE_QUERY).matches; // phones, portrait or landscape (app/api.js)
 
 async function main() {
   // Lenses: lenses_index.json (every lens without its per-hex values, ~35 kB) loads beside the core files and fills
@@ -122,9 +136,15 @@ async function main() {
   const hashLens = parseHash(location.hash).lens;
   if (hashLens && /^[a-z0-9_]+$/.test(hashLens)) fetchLensValues(hashLens);
   const lensesP = loadJSON("lenses_index", true);
-  const [world, cities, nation, sources, resources, statesData] = await Promise.all([
-    loadJSON("world"), loadJSON("cities"), loadJSON("nation"),
-    loadJSON("sources", true), loadJSON("resources", true), loadJSON("states", true),
+  // sources.json (~70 kB) is not needed to draw: it loads after the first frame (sooner for a deep link) and fills
+  // this same array in place (the Almanac, lens notes and app.data.sources read it lazily).
+  const sources = [];
+  let sourcesP = null;
+  const loadSources = () => (sourcesP ??= loadJSON("sources", true).then((s) => { if (Array.isArray(s)) sources.push(...s); }));
+  if (deep) loadSources();
+  const [world, cities, nation, resources, statesData] = await Promise.all([
+    loadWorld(), loadJSON("cities"), loadJSON("nation"),
+    loadJSON("resources", true), loadJSON("states", true),
   ]);
   const lensFile = { vintage: "", groups: [], lenses: [] };
   const lensById = new Map();
@@ -143,7 +163,7 @@ async function main() {
     if (!ref.values && lensById.get(ref.id) === ref) { const v = await fetchLensValues(ref.id); if (v && !ref.values) ref.values = v; }
     return ref.values || null;
   }
-  if (deep) { await lensesReady; if (hashLens) await lensValues(hashLens); }
+  if (deep) { await Promise.all([lensesReady, sourcesP]); if (hashLens) await lensValues(hashLens); }
   const w = prepareWorld(world, cities, { resources });
   const state = {
     cities, lens: null, band: null, hoverCell: -1, selectedCity: null, selectedState: null, showResources: false, // power plants: off by default (a switch in the Map panel, R)
@@ -195,7 +215,7 @@ async function main() {
     requestDraw();
     url.schedule();
   });
-  const pedia = initPedia({ world, nation, lenses: lensFile, sources: sources || [], w, resources, states });
+  const pedia = initPedia({ world, nation, lenses: lensFile, sources, w, resources, states });
   const help = initHelp();
   const donate = initDonate();
 
@@ -277,15 +297,19 @@ async function main() {
 
   // lead: [-1|0|1, -1|0|1], the direction a pan ran off the cache; the new cache reaches further that way (and less
   // the other way, same size), so a steady pan re-renders less often.
+  // The first render covers only the screen (no margin: about half the pixels on a phone); the next one (the startup
+  // batch below, or the first pan) has the margin. If extensions registered nothing, it comes once they are in.
+  let leanFirst = true;
   function renderStatic(lead = null) {
     const t0 = performance.now();
     const s = cam.scale;
     const v = cam.view();
-    const m = CACHE_MARGIN / s;
+    const margin = leanFirst ? 0 : CACHE_MARGIN;
+    const m = margin / s;
     const ox = lead ? lead[0] * PAN_LEAD * m : 0, oy = lead ? lead[1] * PAN_LEAD * m : 0;
     const vp = {
       x0: v.x0 - m + ox, y0: v.y0 - m + oy, x1: v.x1 + m + ox, y1: v.y1 + m + oy, s, dpr,
-      cssW: cam.w + 2 * CACHE_MARGIN, cssH: cam.h + 2 * CACHE_MARGIN,
+      cssW: cam.w + 2 * margin, cssH: cam.h + 2 * margin,
     };
     const W = Math.ceil(vp.cssW * dpr), H = Math.ceil(vp.cssH * dpr);
     if (cache.cv.width !== W || cache.cv.height !== H) {
@@ -371,24 +395,28 @@ async function main() {
     // Re-render when the cache misses the view, when the zoom has settled, or when a zoom-in gets too blurry.
     // A pinch counts as moving: the scale changes every pointer event, and re-rendering each one would stall.
     const settling = moving || gestureZoom;
-    if (!covers || (!settling && Math.abs(ratio - 1) > 1e-3) || ratio > 2) {
+    if ((!covers || (!settling && Math.abs(ratio - 1) > 1e-3) || ratio > 2) && !holdStatic(c, v, ratio)) {
       // A pure pan (same layer, same zoom) that ran off an edge: lead the new cache in that direction.
       const pan = sameKey && cam.scale === c.s && !gestureZoom
         ? [v.x0 < c.x0 ? -1 : v.x1 > c.x1 ? 1 : 0, v.y0 < c.y0 ? -1 : v.y1 > c.y1 ? 1 : 0] : null;
       renderStatic(pan);
+      if (!bootAt) { bootAt = performance.now(); leanFirst = false; } // the next render (the startup batch, a pan) adds the margin
       if (!settling) scheduleWarm();
     }
 
     const vp = cache.vp;
     const k = cam.scale / vp.s;
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.fillStyle = OCEAN_BG;
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    const [dx, dy] = cam.toScreen(vp.x0, vp.y0);
+    // (the cache is opaque: the ocean fill shows only where it does not cover the screen, e.g. while zooming out)
+    if (dx > 0 || dy > 0 || dx + vp.cssW * k < cam.w || dy + vp.cssH * k < cam.h) {
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.fillStyle = OCEAN_BG;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+    }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.imageSmoothingEnabled = true;
-    const [dx, dy] = cam.toScreen(vp.x0, vp.y0);
-    ctx.drawImage(cache.cv, dx, dy, vp.cssW * k, vp.cssH * k);
-    if (fade.vp && fade.p < 1) drawFade();
+    if (cache.cv.width && cache.cv.height) ctx.drawImage(cache.cv, dx, dy, vp.cssW * k, vp.cssH * k);
+    if (fade.vp && fade.p < 1 && spare.cv.width && spare.cv.height) drawFade();
 
     const s = cam.scale;
     ctx.setTransform(dpr * s, 0, 0, dpr * s, dpr * (cam.w / 2 - cam.x * s), dpr * (cam.h / 2 - cam.y * s));
@@ -406,6 +434,21 @@ async function main() {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     minimap.draw();
     record(perf.frame, performance.now() - t0);
+  }
+
+  // Startup batch: for BOOT_MS after the first frame, extensions register their layers and their data lands one after
+  // another; each change would re-render the whole static map (~0.5-1 s on a slow phone). While the cache still
+  // covers the view at the same zoom, a change waits up to HOLD_MS so the ones that follow it share one render.
+  // Panning off the cache or zooming renders at once.
+  const BOOT_MS = 6000, HOLD_MS = 250;
+  let bootAt = 0, holdUntil = 0, holdTimer = 0;
+  function holdStatic(c, v, ratio) {
+    const now = performance.now();
+    if (!bootAt || now - bootAt > BOOT_MS || !c || !cache.cv.width || Math.abs(ratio - 1) > 1e-3 || v.x0 < c.x0 || v.y0 < c.y0 || v.x1 > c.x1 || v.y1 > c.y1) return false;
+    if (!holdUntil) holdUntil = now + HOLD_MS;
+    if (now >= holdUntil) { holdUntil = 0; return false; }
+    if (!holdTimer) holdTimer = setTimeout(() => { holdTimer = 0; requestDraw(); }, holdUntil - now + 1);
+    return true;
   }
 
   function frame(now) {
@@ -589,7 +632,7 @@ async function main() {
   const panelShown = () => !!panelEl && !panelEl.hidden;
   const NO_DOCKS = { l: 0, r: 0, open: false };
   const dockState = () => (ui
-    ? { l: ui.dockWidth("left") || 0, r: ui.dockWidth("right") || 0, open: !!(ui.isDockOpen("left") || ui.isDockOpen("right")) }
+    ? { l: ui.dockWidth("left") || 0, r: ui.dockWidth("right") || 0, open: !!(ui.isDockOpen("left") || ui.isDockOpen("right") || ui.sheetOpen()) }
     : NO_DOCKS);
 
   // Docks opening, closing or changing width change the usable map area. Unless something is already flying the
@@ -670,7 +713,8 @@ async function main() {
     if (isMobile()) {
       const sheet = panelOpen || d.open;
       // (a sheet sends the year bar to the top, under the top bar: css/style.css "#turn { position: absolute; top: 0 }")
-      return { x0: 0, y0: topbarH() + (sheet && !EMBED ? 52 : 0), x1: cam.w, y1: sheet ? cam.h * 0.45 : cam.h - (EMBED ? 26 : 56) }; // (embed: no dock, only the maker badge)
+      const y0 = topbarH() + (sheet && !EMBED ? 52 : 0), top = sheet ? sheets.top() ?? cam.h * 0.45 : null;
+      return { x0: 0, y0, x1: cam.w, y1: sheet ? Math.max(y0 + 120, top) : cam.h - (EMBED ? 26 : 56) }; // (embed: no dock, only the maker badge)
     }
     const dl = d.l, dr = d.r;
     const x1 = cam.w - dr - (panelOpen && cam.w > 760 ? PANEL_W : 0);
@@ -750,17 +794,21 @@ async function main() {
 
   // --- lens ------------------------------------------------------------------------------------------------------
   const dock = initLensDock({
-    lenses: lensFile, sources: sources || [], w,
+    lenses: lensFile, sources, w,
     onPick: (lens) => setLens(lens),
     onBand: (band) => setBand(band),
   });
 
-  let minimapQueued = false;
+  // The thumbnail is repainted only while the minimap shows (hidden on phones until asked for, and beside docks).
+  let minimapQueued = false, minimapStale = true;
+  const minimapShown = () => minimap.canvas.offsetWidth > 0;
   const rebuildMinimap = () => {
-    if (minimapQueued) return;
+    minimapStale = true;
+    if (minimapQueued || !minimapShown()) return;
     minimapQueued = true;
-    requestAnimationFrame(() => { minimapQueued = false; minimap.rebuild(); });
+    requestAnimationFrame(() => { minimapQueued = false; minimapStale = false; minimap.rebuild(); });
   };
+  if (typeof ResizeObserver === "function") new ResizeObserver(() => { if (minimapStale) rebuildMinimap(); }).observe(minimap.canvas);
 
   // app.setLensView(fn): fn(lens) → a lens-shaped object to colour, legend and tooltip with instead of `lens` (e.g.
   // the timeline's values for one year; give it its own id so the legend's histogram cache keeps them apart), or
@@ -876,7 +924,23 @@ async function main() {
     }
   }
 
-  installSheetSwipe(() => clearSelection());
+  // Phones: the selection panel and the docks are bottom sheets with three heights (app/sheet.js). A new height
+  // keeps whatever was in the middle of the map above the sheet in the middle.
+  let lastSheetTop = null;
+  const sheets = createSheets({
+    isPhone: isMobile, topbarH,
+    onChange() {
+      ui?._layout();
+      const top = sheets.top(), prev = lastSheetTop;
+      lastSheetTop = top;
+      if (prev == null || top == null || prev === top || cam.moving || !(cam.scale > 0)) return; // opening / closing: the selection or dock logic frames it
+      const y0 = topbarH() + 52, mid = (b) => (y0 + Math.max(y0 + 120, b)) / 2;
+      cam.flyTo(cam.x, cam.y + (mid(prev) - mid(top)) / cam.scale, cam.scale, 250);
+      requestDraw();
+      url.schedule();
+    },
+  });
+  sheets.attach(panelEl, { onClose: () => clearSelection() });
 
   // --- URL state -------------------------------------------------------------------------------------------------
   // #state= accepts a code ("01", "1"), an abbreviation ("HN", "hn") or a name ("Hà Nội", "ha noi"). Links keep the form
@@ -985,7 +1049,7 @@ async function main() {
   setBtn("btn-pedia", `${icon("pedia", "📖", { size: 16 })}<span class="lbl">${t("Almanac")}</span>`);
   const searchIc = document.querySelector(".search-ic");
   if (searchIc) searchIc.innerHTML = icon("search", "🔍", { size: 14 });
-  document.querySelector(".search-kbd")?.setAttribute("title", t("Press / or Ctrl K to search"));
+  document.querySelector(".search-kbd")?.setAttribute("title", t("Press / to search; Ctrl K finds anything"));
 
   // A search pick's marker: pin, pulsing ring, floating name; a province's outline glows (app/highlight.js).
   const searchHl = createSearchHighlight({
@@ -1023,6 +1087,7 @@ async function main() {
   };
   ui = createUi(app, {
     toast,
+    sheets,
     // A dock opened, closed or changed width: the usable map area changed.
     onLayout: () => { onDocksChanged(); requestDraw(); events.emit("resize", { w: cam.w, h: cam.h, dpr, docks: true }); },
   });
@@ -1159,7 +1224,7 @@ async function main() {
 
   // National reports under the top-bar stats.
   const reports = initYieldReports({
-    nation, states, cities, lenses: lensFile.lenses, lensVintage: (sources || []).find((s) => s.id === "nso_yearbook")?.vintage || "",
+    nation, states, cities, lenses: lensFile.lenses, lensVintage: () => sources.find((s) => s.id === "nso_yearbook")?.vintage || "",
     // A row picked from a report opens the place's panel; keyboard focus follows it there.
     onState: (idx) => { selectState(idx, { fly: true }); focusPanel(); },
     onCity: (city) => { selectCity(city, { fly: true }); focusPanel(); },
@@ -1200,6 +1265,14 @@ async function main() {
     if (row && typeof ResizeObserver === "function") new ResizeObserver(setH).observe(row);
     addEventListener("resize", setH);
   }
+  // Phones: the search box from the bottom row (the box itself stays in the top bar, where its results open).
+  {
+    const sb = document.getElementById("btn-search-b");
+    if (sb) {
+      sb.innerHTML = icon("search", "🔍", { size: 17 });
+      sb.onclick = () => document.getElementById("search-input")?.focus();
+    }
+  }
   const mmBtn = document.getElementById("btn-minimap");
   if (mmBtn) {
     mmBtn.innerHTML = icon("terrain", "🗺️", { size: 18 });
@@ -1222,6 +1295,7 @@ async function main() {
   ui.mapToggles = mapToggles.list;
   ui.setMapToggle = mapToggles.set;
   ui.mapPreset = mapToggles.preset;
+  ui.applyPreset = mapToggles.applyPreset; // "clean" | "lively" | "everything" (app/api.js PRESETS) → bool
   // Power plants (id "resources") are a switch in the Layers menu (the R key and old links still go through the hidden button).
   if (resBtn && w.resources) {
     resBtn.hidden = true;
@@ -1567,7 +1641,7 @@ async function main() {
   }
   Object.assign(app, {
     // data. Optional files arrive via loadData(name) (and the "data" event); see docs/DATA_CONTRACTS.md.
-    data: { world, cities, states, nation, lenses: lensFile, resources, sources: sources || [], counties: null },
+    data: { world, cities, states, nation, lenses: lensFile, resources, sources, counties: null },
     loadData,
     loadCounties: () => loadData("counties"),
     w, cam, state, cityById, lensById,
@@ -1594,6 +1668,7 @@ async function main() {
     registerStaticLayer,
     unregisterStaticLayer,
     staticLayers: () => [...staticLayers],
+    overlays: () => [...overlays], // the registered overlays (ext/video draws its frames off-screen)
     layerZ: LAYER_Z,
     hitLayer: (mx, my) => {
       const h = hitLayer(mx, my);
@@ -1691,7 +1766,7 @@ async function main() {
   // Small optional map-layer files load once the first frame is on screen (extensions can await app.loadData).
   // (A timer backs up the frame callback, which never fires while the page is in a background tab.)
   let eagerKicked = false;
-  const kickEager = () => { if (!eagerKicked) { eagerKicked = true; EAGER_DATA.forEach((n) => loadData(n)); } };
+  const kickEager = () => { if (!eagerKicked) { eagerKicked = true; loadSources(); EAGER_DATA.forEach((n) => loadData(n)); } };
   requestAnimationFrame(() => setTimeout(kickEager, 0));
   setTimeout(kickEager, 400);
   // Extensions load after the first frame is on its way; a missing extension folder is fine.
@@ -1704,6 +1779,8 @@ async function main() {
       dock.setTour(start);
     }
     // First visit: a welcome card (once per browser; never over a link that carries a view, nor in automated runs).
+    if (cache.vp && cache.vp.cssW === cam.w) { cache.key = null; requestDraw(); } // still the lean first render
+    initPwa(); // the service worker (offline, updates), once the map and its extensions are up
     if (EMBED) initEmbed(app);
     else if (!deep && !location.hash.length) welcome = maybeWelcome({ tour: app.tour?.start ? () => app.tour.start() : null });
   });

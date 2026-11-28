@@ -437,6 +437,6 @@ function injectStyle() {
 .hl-open { background: none; border: 1px solid var(--line); border-radius: 4px; color: var(--gold-bright); cursor: pointer; font: inherit; padding: 3px 8px; }
 .hl-open:hover, .hl-open:focus-visible { background: rgba(201,164,92,.15); }
 .hl-note { color: var(--ink-dim); font-size: 10.5px; margin-top: 5px; }
-@media (max-width: 700px) { .hl-card { width: min(230px, calc(100vw - 12px)); font-size: 11.5px; } .hl-note { display: none; } }`;
+@media (max-width: 700px), (max-height: 500px) and (max-width: 1000px) { .hl-card { width: min(230px, calc(100vw - 12px)); font-size: 11.5px; } .hl-note { display: none; } }`;
   document.head.appendChild(s);
 }

@@ -455,10 +455,10 @@ export async function install(app) {
     // One mark per year (marks of the same year would sit on top of each other, only the last one clickable): a year
     // with several events opens the History list at its first one.
     const years = [...new Set(evs.map((e) => e.year))];
-    marks.innerHTML = years.map((y) => {
+    marks.innerHTML = years.map((y, i) => {
       const p = ((y - a) / span) * 100, of = evs.filter((e) => e.year === y);
       const label = of.map((e) => `${fmtDate(e)}: ${titleOf(e)}`);
-      return `<button type="button" class="tl-mark" data-id="${esc(of[0].id)}" data-n="${of.length}" style="left:${p.toFixed(2)}%" title="${esc(label.join("\n"))}" aria-label="${esc(label.join("; "))}"></button>`;
+      return `<button type="button" class="tl-mark" data-id="${esc(of[0].id)}" data-n="${of.length}" style="left:${p.toFixed(2)}%;z-index:${years.length - i}" title="${esc(label.join("\n"))}" aria-label="${esc(label.join("; "))}"></button>`;
     }).join("");
   }
   marks.addEventListener("click", (ev) => {
@@ -596,11 +596,15 @@ function injectStyle() {
   min-width: 28px; height: 28px; padding: 0 6px; line-height: 24px; font-size: 14px; }
 #turn.tl .tl-btn:hover:not(:disabled) { background: rgba(201,164,92,.15); }
 #turn.tl .tl-btn:disabled { opacity: .35; cursor: default; }
-#turn.tl .tl-track { position: relative; display: inline-block; width: 120px; height: 24px; }
+#turn.tl .tl-track { position: relative; display: inline-block; width: 120px; height: 24px; margin-top: 14px; }
 #turn.tl .tl-range { width: 100%; margin: 0; height: 24px; accent-color: #c9a45c; cursor: pointer; }
-#turn.tl .tl-marks { position: absolute; left: 7px; right: 7px; top: 0; height: 6px; pointer-events: none; }
-#turn.tl .tl-mark { position: absolute; top: -1px; width: 7px; height: 7px; margin-left: -3px; border-radius: 50%; padding: 0;
-  border: 1px solid #17110a; background: #ecd08e; cursor: pointer; pointer-events: auto; }
+/* The marks sit in a strip above the slider (never over it); each is a 24 px tall touch target around a 7 px dot,
+   16 px wide; where years crowd, an earlier mark stays on top of the next one (z-index). */
+#turn.tl .tl-marks { position: absolute; left: 7px; right: 7px; top: -14px; height: 14px; pointer-events: none; }
+#turn.tl .tl-mark { position: absolute; top: -10px; width: 16px; height: 24px; margin-left: -8px; padding: 0; border: 0;
+  background: none; cursor: pointer; pointer-events: auto; }
+#turn.tl .tl-mark::before { content: ""; position: absolute; left: 4px; bottom: 2px; width: 7px; height: 7px; border-radius: 50%;
+  border: 1px solid #17110a; background: #ecd08e; box-sizing: border-box; }
 #yields .tl-chip { flex: none; align-self: center; font: 600 10px var(--sans); margin-right: -5px;
   color: var(--ink-dim); border: 1px solid var(--line); border-radius: 3px; padding: 0 3px; line-height: 14px; }
 #yields .yield.tl-yearly > span:nth-child(2) { text-decoration: underline dotted var(--gold-bright); text-underline-offset: 3px; }
@@ -636,7 +640,7 @@ function injectStyle() {
 .tl-story, .tl-storm, .tl-borders { display: block; margin-top: 6px; font-size: 12px; text-decoration: underline; }
 .tl-foot { margin-top: 8px; color: var(--ink-dim); font-size: 11px; line-height: 1.35; }
 /* Placement: the bottom row of the lens area (index.html #dock-row, css/style.css), centred beside the Map button. */
-@media (max-width: 700px) {
+@media (max-width: 700px), (max-height: 500px) and (max-width: 1000px) {
   #turn.tl { gap: 3px; }
   #turn.tl .tl-track { flex: 1; width: auto; min-width: 60px; }
   #turn.tl .tl-label { font-size: 18px; }

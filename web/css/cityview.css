@@ -388,19 +388,19 @@ button.cv-cmp-n:hover { color: #fff3cf; text-decoration-color: var(--gold); }
 @media (max-width: 1600px) { .cv-maplegend { top: calc(var(--topbar-h) + 46px); } }
 
 /* The quick panel's spot and the minimap give way while the City View is open. */
-@media (min-width: 701px) {
+@media (min-width: 701px) and (min-height: 501px), (min-width: 1001px) {
   body.cv-on #minimap-wrap { display: none; }
   body.cv-on #lens-area { left: calc(12px + var(--dock-left, 0px)); }
 }
 
-@media (max-width: 1100px) and (min-width: 701px) {
+@media (max-width: 1100px) and (min-width: 701px) and (min-height: 501px), (max-width: 1100px) and (min-width: 1001px) {
   .cv-name { font-size: 23px; }
   .cv-yields { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
   .cv-yield .val { font-size: 12px; }
 }
 
 /* ---------- phones: a bottom sheet ---------- */
-@media (max-width: 700px) {
+@media (max-width: 700px), (max-height: 500px) and (max-width: 1000px) {
   .app-dock.cv-dock { border-left: none; border-top: 2px solid #8a6d34; box-shadow: 0 -2px 0 #120d06, 0 -10px 30px rgba(0,0,0,.55); transition: transform .18s ease-out; }
   .app-dock.cv-dock.cv-dragging { transition: none; }
   .cv-dock .cv-grip { display: block; position: sticky; top: 0; z-index: 4; height: 16px; margin-bottom: -16px; touch-action: none; }

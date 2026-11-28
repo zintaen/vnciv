@@ -34,6 +34,7 @@ export function installSeasons(app) {
   panel.setAttribute("role", "region");
   panel.setAttribute("aria-label", t("Season calendar"));
   document.body.appendChild(panel);
+  app.ui.sheet?.(panel); // phones: a bottom sheet like the docks (the year bar moves up, the map frames above it)
 
   async function ensure() {
     loading ||= Promise.all([app.loadData("seasons"), app.loadData("living")]).then(([s, l]) => { S = s; L = l; });
@@ -209,4 +210,4 @@ export const SEASONS_CSS = `
 .xp-go small { display: block; color: var(--ink-dim); font-size: 11px; line-height: 1.35; }
 .xp-cite { display: inline-block; margin: 0 0 2px 28px; font-size: 10.5px; color: var(--ink-dim); }
 .xp-cite:hover, .xp-cite:focus-visible { color: var(--gold-bright); }
-@media (max-width: 700px) { .xp-cal { top: auto; bottom: 8px; left: 6px; right: 6px; width: auto; max-height: 48vh; } }`;
+@media (max-width: 700px), (max-height: 500px) and (max-width: 1000px) { .xp-cal { top: auto; bottom: 8px; left: 6px; right: 6px; width: auto; max-height: 48vh; } }`;

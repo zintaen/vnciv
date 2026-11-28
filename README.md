@@ -6,7 +6,7 @@
 
 A visualizer (not a game) that draws the **real** Vietnam like a turn-based strategy map: painted hex terrain from
 elevation and land cover, the 34 provinces of 2025, cities with yield banners, power plants as resources, roads,
-railways, ports, airports and wonders on the tiles, 56 lenses, map layers (communes and wards, special national relics,
+railways, ports, airports and wonders on the tiles, 58 lenses, map layers (communes and wards, special national relics,
 everyday places, sea-level rise), a timeline (statistics by year, typhoons since 1980, history), a City View, a council of
 Advisors and an Explorer. In motion: replays of typhoon tracks, the 2025 merger and forest loss, a sea-level-rise
 play, a living map (sea, rivers, clouds), moving traffic on the air routes, ports and railways, day–night shading with

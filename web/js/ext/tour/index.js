@@ -261,7 +261,7 @@ function injectStyle() {
 body.tour-on #lens-area, body.tour-on #minimap-wrap, body.tour-on #btn-minimap, body.tour-on .rp-bar { display: none !important; }
 .no-motion .tour-body { transition: none; }
 @media (prefers-reduced-motion: reduce) { .tour-body { transition: none; } }
-@media (max-width: 700px) { .tour-bar { bottom: 8px; padding: 0 10px 7px; } .tour-title { font-size: 17px; } .tour-body { min-height: 0; } .tour-src { display: none; } }`;
+@media (max-width: 700px), (max-height: 500px) and (max-width: 1000px) { .tour-bar { bottom: 8px; padding: 0 10px 7px; } .tour-title { font-size: 17px; } .tour-body { min-height: 0; } .tour-src { display: none; } }`;
   const el = document.createElement("style");
   el.id = "tour-style";
   el.textContent = css;

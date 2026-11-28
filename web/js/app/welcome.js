@@ -1,7 +1,8 @@
 // First-visit welcome card: what the map is, three pointers, and two ways in ("▶ Watch the journey" starts the camera
 // tour, "Explore on my own" closes the card). Shown once per browser (localStorage, any storage error = treat as seen
 // so a locked-down browser is never nagged), never over a link that carries a view (main.js checks the hash) and
-// never in automated runs (navigator.webdriver), so tests and the QA tours see the plain map.
+// never in automated runs (navigator.webdriver), so tests and the QA tours see the plain map. When it closes it emits
+// app "welcome:done" {tour} (window.__app), after the tour has started if that was the choice (ext/guide follows it).
 import { esc } from "../format.js";
 import { t } from "../i18n.js";
 import { cyberskillUrl } from "./brand.js";
@@ -40,15 +41,17 @@ export function maybeWelcome({ tour }) {
   document.body.appendChild(modal);
   const card = modal.querySelector(".welcome-card");
   let open = true;
-  const close = () => {
+  const close = (withTour = false) => {
     if (!open) return;
     open = false;
     modal.remove();
     document.getElementById("map")?.focus({ preventScroll: true });
+    if (withTour) tour();
+    window.__app?.emit?.("welcome:done", { tour: withTour });
   };
   modal.addEventListener("click", (e) => {
     if (e.target === modal || e.target.closest(".wc-explore")) close();
-    else if (e.target.closest(".wc-tour")) { close(); tour(); }
+    else if (e.target.closest(".wc-tour")) close(true);
   });
   modal.addEventListener("keydown", (e) => {
     if (e.key === "Escape") { e.preventDefault(); close(); return; } // (handled here: main's Esc chain sees defaultPrevented)
@@ -60,5 +63,5 @@ export function maybeWelcome({ tour }) {
     else if (!f.includes(document.activeElement)) { e.preventDefault(); first.focus(); }
   });
   (card.querySelector(".wc-tour") || card.querySelector(".wc-explore")).focus();
-  return { get isOpen() { return open; }, close };
+  return { get isOpen() { return open; }, close: () => close() };
 }

@@ -28,7 +28,8 @@
 >   `year` and `level` ("63" | "34"). Stream lenses: osm_schools, ethnic_largest, ethnic_minority, crop_rice,
 >   crop_maize, crop_cassava, crop_sugarcane, crop_tea, crop_orange, rainfall, temperature, hot_month, cold_month,
 >   forest_loss, low_lying, life_expectancy, ageing_index, crude_birth_rate, total_fertility_rate,
->   net_migration_rate, fishery_production, tourism_travel_turnover, disaster_deaths, elevation, slope, pm25. Groups (in this order): people, economy, living, education, hazards, land, environment, agriculture.
+>   net_migration_rate, fishery_production, tourism_travel_turnover, disaster_deaths, elevation, slope, pm25,
+>   exports_customs, budget_revenue. Groups (in this order): people, economy, living, education, hazards, land, environment, agriculture.
 > * **districts.json v2**: `catalog`, `rule`, `national`, `cities{id: {districts: [{id, lq|null, via, strength,
 >   value?, text}], badge}}` (location quotients of per-resident figures, plus mapped sites).
 >   **citizens.json v2**: rows residence / work / skills / households, plus `life_expectancy` and `migration`.
@@ -936,7 +937,10 @@ Extensions live in `web/js/ext/<name>/index.js` and export `install(app)`; `ext/
 **Data.**
 * `app.data.<name>`: the core files (`world`, `cities`, `states`, `nation`, `lenses`, `resources`, `sources`) are loaded
   before anything runs (`lenses` holds lenses_index.json, filled in place after the first frame on a plain visit;
-  per-hex `values` via `app.lensValues`, see lenses.json). Optional files: `undefined` until loaded, `null` when missing (404) or invalid.
+  per-hex `values` via `app.lensValues`, see lenses.json). `sources` is an array filled in place once sources.json
+  arrives, right after the first frame (before it on a deep link): read it when you need it, not at install time.
+  `world` comes from `world.bin` (world.json packed by `pipeline/build/pack.py pack_world`, decoded by
+  `app/worldbin.js` into the identical object; world.json if world.bin is missing). Optional files: `undefined` until loaded, `null` when missing (404) or invalid.
 * `app.loadData(name) → Promise<data | null>`: loads `data/<name>.json` once (cached promise; later calls return the same
   promise) and sets `app.data[name]`. Emits `"data"` `{name, data}` when it arrives. `infrastructure`, `military`,
   `wonders`, `trade`, `places` are requested automatically right after the first frame; `citizens`, `districts`, `disasters` (and
@@ -975,7 +979,7 @@ off();   // or app.unregisterStaticLayer("roads" | layer)
 * **Performance**: nothing may animate continuously (an idle map draws no frames); keep each layer under ~3 ms per cache
   render at typical zooms (time it with `drawStatic(..., {layers: app.staticLayers(), timings: T})`: it reports
   `layer:<id>`); precompute geometry once (not per draw); cull to `vp`.
-* `app.staticLayers()` lists the registered layers; `app.hitLayer(mx, my)` (screen css px) → `{layer: id, item} | null`.
+* `app.overlays()` lists the registered overlays (ext/video draws its frames with them). `app.staticLayers()` lists the registered layers; `app.hitLayer(mx, my)` (screen css px) → `{layer: id, item} | null`.
 
 **Hover and click.** The hover tooltip asks the layers (highest z first, only those drawn at the current zoom) after the
 city banners: the first non-null `hit()` wins and its `tooltip(item)` is shown (the cell tooltip otherwise). The
@@ -997,6 +1001,9 @@ it, and ids whose extension has not loaded yet stay in the URL. `app.ui.mapToggl
 `hash: false` keeps a toggle (a preference such as Effects) out of `layers=` and out of the button's count.
 `app.ui.setMapToggle(id, on) → bool` switches one from code exactly as the panel would (redraw, hash), e.g. an
 advisor's "show roads, rail and forts" button; false if no toggle has that id (yet).
+`preset: false` keeps a toggle out of the presets: applying one never changes it and it is not compared to tell which
+preset is on (the colour-blind palette, high contrast, table view). `app.ui.applyPreset("clean" | "lively" |
+"everything") → bool` applies a preset from code exactly as its button does (the guide's palette and checklist).
 
 **Top-bar buttons.** `app.ui.addTopButton({id, icon, label, onClick, title, menu?}) → button`: a button before the
 "Thêm ▾ / More ▾" menu; `menu: true` puts it in that menu instead (role=menuitem; advisors, 3D view and Share live
@@ -1004,7 +1011,7 @@ there). Ids, `click()` and `focus()` keep working; focusing an item of the close
 `aria-pressed` on an item becomes `menuitemcheckbox` / `aria-checked`.
 Default map layers (no `layers=` in the URL), the "Sống động / Lively" preset: roads, rail, hubs, rivers, wonders,
 places, moving traffic, ambient, hexlife, the living switches (trees, homes, seasons, boats, tet; on phones too),
-day–night and military on; everything else off.
+day–night, the GFS weather layer and military on; everything else off.
 **Presets.** "Show on the map" opens with three presets (app/api.js `PRESETS`, a segmented control with
 `aria-pressed`): "Gọn / Clean" = roads, rail, rivers, places; "Sống động / Lively" = the default set above; "Toàn cảnh /
 Everything" = Lively plus peaks, passes, lakes, gates, parks, crafts, festivals, battles, relics, worship, hospitals,
@@ -1014,6 +1021,31 @@ shared link still sets the switches). `app.ui.mapPreset()` → the preset the la
 Custom"; preferences such as hexlife are not compared). Groups other than display, transport, geography and living start
 collapsed (a header button with `aria-expanded`/`aria-controls`, "N đang bật" and a chevron); the user's choice per
 group is kept in localStorage `vnciv.mapGroups` (in memory in embed mode); the filter box opens the groups it matches.
+
+**Phone layout and bottom sheets.** The phone layout (`app.isMobile()`, CSS and the extensions' styles) is the media
+query `app/api.js PHONE_QUERY` = `(max-width: 700px), (max-height: 500px) and (max-width: 1000px)`: portrait phones
+and landscape phones (844×390); desktop-only rules use `(min-width: 701px) and (min-height: 501px), (min-width:
+1001px)`. On phones the selection panel, every `app.ui.dock` and any panel passed to `app.ui.sheet(el)` is a bottom
+sheet (`app/sheet.js`) with three heights, peek (the title row), half (the default on opening) and full; a handle
+button sits on its top edge, outside the element (an owner's children stay its own): drag it (or the panel's title)
+to resize, flick to the next height, drag the selection panel below its peek to close it; tap / Enter / Space steps
+peek → half → full → half, ↑ / ↓ one step, Home / End peek / full. The map's usable area (`app.visibleArea()`) ends
+at the sheet's top and follows its height. `app.ui.sheet(el)`: phones only (desktop unchanged); while `el` shows
+(`el.hidden` false) it counts as an open dock (`body.dock-open`: the year bar moves up, the map frames above it);
+`app.ui.sheetOpen()` says whether one shows. The season calendar uses it. The bottom row on phones also holds
+Search (focuses the search box) and More (opens the "Thêm" menu above it).
+
+**Loading, offline, updates.** index.html preloads the first frame's data (world.bin, cities, nation, states,
+resources, lenses_index) and modulepreloads main.js's whole static import tree (`tools/preload.py` rewrites the block
+between its markers; CI runs it before the upload). The first frame renders only the screen; for 6 s after it, a
+change to the cached map (an extension's layers, data arriving) waits up to 250 ms so the next ones share one
+render (a pan off the cache or a zoom renders at once). `manifest.webmanifest` (icons in `img/app/`, from the flag
+emblem) and `sw.js`, registered by `app/pwa.js` after the extensions (https or localhost; never in an embed; a local
+checkout, version "dev", only with `?sw=1`): one cache per build `vnciv-<BUILD>` (CI stamps `BUILD` in sw.js with
+the commit, like version.js), the app shell precached, other same-origin files cache-first, `data/` (and
+`data/lens/`) stale-while-revalidate, page loads answered with the cached index.html (offline.html when there is
+none), other origins (Supabase, Wikimedia, Open-Meteo, NOAA) never touched. A new build installs and waits; the page
+shows "Bản mới — tải lại" and its button activates the new build and reloads.
 
 **Search.** `app.search.addEntries([{name, label?, sub, kind, icon?, emoji?, pop?, pick(), at?, line?, box?}]) →
 remove()`. After `pick()` runs, main marks the place on the map (pin, pulsing ring, floating `label`) until the next
@@ -1144,13 +1176,48 @@ Each lives in `web/js/ext/<name>/`, adds its toggles with `app.ui.addMapToggle` 
   frame blits a screen-sized copy of it 1:1 (rebuilt only when the camera moves), ~3 ms instead of ~47 ms on a phone
   (390×844 @3×, CPU 4× throttled), so the Living map keeps its motion on phones at night. A minute that changes no
   shade pixel (full day, deep night) draws no frame; night_lights.json loads the first time it is dark on the map.
+  Golden hours: while the sun is between −6° and +14° the shade carries a warm tint (gold before local solar noon, orange
+  after; `WARM_A` 0.2 at most, +1° strongest); a higher sun leaves the map neutral. `app.daynight.preview(ms | null)`
+  shows a fixed time (the intro's sweep) or goes back to the clock; hidden preview `?daynight=t2026-11-28T06:30`
+  (Vietnam time). `app.daynight.daylight(x, y)` → 0 … 1 at a map point (1 while off): ext/motion's cloud shadows fade
+  by it and are cut to land (a quarter-resolution layer masked once per frame, desktop only, terrain view only).
+- **intro** (`ext/intro/`, first in the extension list): ~8 s first-visit overlay. The camera falls from 0.3× the
+  home scale to the home view (camera.js flight, 5.6 s) while `app.daynight.preview` runs a dusk → night → now sweep
+  (`clock.js`, the real sun; through dawn when it is day now), then a "Việt Nam" title card. Only on a plain visit
+  (no hash, no query but `lang`), not in an embed, not under `navigator.webdriver`, not with Effects off or reduced
+  motion; once (localStorage `vnciv-intro`; a browser that has seen the welcome card counts as seen). Any key,
+  click or tap, or "Bỏ qua / Skip", ends it. The welcome card opened meanwhile by main.js stays hidden under it
+  (`body.intro-on`) and gets its focus at the end; `app.emit("intro:done")`, `app.intro.active`. `?intro=1`
+  plays it anyway (not in an embed).
+- **view3d** polish: land tops carry a hillshade of each hex's slope (six-neighbour least squares, `HS_Z` 6×, the
+  walls' north-west light; terrain view only, lens colours stay unshaded); orbit, pan and zoom ease toward where
+  the input put them (`SMOOTH`); the entry view is tilted `TILT` 0.84 and turned `YAW0` −0.32 rad (a third of it
+  on portrait screens).
 - **story**: hash keys `story=<chapter id>&step=n` (doimoi, mekong, yagi, p34, bachdang, thanglong, railway, expressway, bacninh,
   hcmc, forest, unesco, sea, ageing, floods, highlands; `app.story.chapters`), chapters grouped by `theme` (history | growth |
   nature | people) in the picker, a chapter's data files loaded when it opens, `story=split&cmp=<lens|terrain>~<year|now>`,
   `story=pair&pp=A,B`. Uses `app.timeline.replay` (`storms`, `merger`, `forest`, `close`, `kind`).
-- **atmos**: live weather from Open-Meteo (CC BY 4.0), fetched by the browser only when the layer is switched on
-  (CSP `connect-src` allows `https://api.open-meteo.com`), cached 30 min in sessionStorage; synthesized ambient sound
-  (WebAudio, off by default, never in the hash).
+- **atmos**: weather from the NOAA GFS model (public domain), switch `weather`, ON by default (in the Lively and
+  Everything presets). The browser fetches one file, `https://lvnzcwjxreamelewdwql.supabase.co/storage/v1/object/public/vnciv-weather/now.json`
+  (CSP `connect-src` allows that origin; HTTP-cached 10 min), made every 3 hours by `.github/workflows/weather.yml` →
+  `pipeline/live/gfs.py` (NOMADS grib filter, newest cycle, the forecast hour nearest now; decoded with pygrib, pinned in
+  `gfs.py.lock`) → `pipeline/live/upload.py` → Edge Function `vnciv-weather-upload` (bearer token `VNCIV_WEATHER_TOKEN`,
+  name allow-list, JSON ≤ 1 MB; it writes with its own service-role key, which never goes to GitHub). The file:
+  `{schema: 1, source: "NOAA GFS (public domain)", model, url, note, run, fhour, valid, generated (ISO UTC),
+  grid: {lat0: 7.5, lon0: 101.5, step: 0.5, nlat: 34, nlon: 34}, t (°C 2 m), rain (mm/h), cloud (%), u, v (m/s 10 m),
+  rh (%)}`, arrays row-major from the south-west point, rows going north (`gfs.validate`, `atmos/geo.js parseGfs`).
+  A copy per valid hour goes to `runs/<YYYYMMDD>T<HH>Z.json`. Labels say "Dự báo/phân tích GFS (NOAA)" with the run,
+  valid and update times, never "live"/"observed"; a file older than 12 h is badged "CŨ / OLD". No file or offline:
+  the switch reads "(không khả dụng / unavailable)", nothing drawn, no error. Synthesized ambient sound (WebAudio, off
+  by default, never in the hash).
+- **now** ("Việt Nam lúc này / Vietnam right now", `ext/now/`, group `now`, all OFF by default, fetched on first
+  switch-on): `now-aq` ← `vnciv-weather/aq.json` (OpenAQ v3 PM2.5 stations in Vietnam, ≤ 6 h old, only licences that
+  allow commercial use and redistribution; the `OPENAQ_API_KEY` secret is used by the workflow only), `now-quakes` ←
+  `quakes.json` (USGS ComCat, M 2.5+, 30 days, 7.5–24° N 101.5–118° E), `now-storms` ← `storms.json` (JMA / RSMC Tokyo
+  `bosai/typhoon/data/targetTc.json` + each `TCxxxx/forecast.json`: analysed and forecast centres). Each file is
+  `{schema: 1, generated, source, url, rule, events | stations | storms}` (`pipeline/live/now.py`). Marks are drawn by a
+  motion item that never requests frames (z 96: above the night shade, under the banners); hover via a static layer
+  (z 99) that draws nothing. A badge lists each layer's count, update time and source.
 - **hexlife** (Living tiles / Ô sống động, `ext/hexlife/`, switch in `display`, not in the hash): mouse hover lifts the
   hex and stirs its trees, paddy or water (that hex and its 6 neighbours only, ~1.4 s). A click or tap on a province
   not open yet only selects it; inside the open province (the "mapclick" handler then consumes the click, so a tap
@@ -1162,6 +1229,16 @@ Each lives in `web/js/ext/<name>/`, adds its toggles with `app.ui.addMapToggle` 
   sit). Debug handle `app.hexlife`. Each time the card is filled it emits `"hexcard"` `{cell, el}` (`el` = the card's inner box) so other
   extensions can add to it; `app.hexlife.place()` re-positions it after its height changed, `app.hexlife.cell` is the
   open card's cell (-1 = none).
+- **video** (`ext/video/`, phase F): "Tải video 15 giây / Download a 15-second video" (More menu and the Share popover):
+  a story chapter (one segment per step), a storm replay, the 63→34 merger, the historical borders (one per frame), a
+  fly-along or the current theme year by year (2010→), at 9:16 (1080×1920) or 16:9 (1920×1080), 30 fps, 13.5 s of map plus
+  a 1.5 s end card. Drawn frame by frame off-screen (`render.js`: the map framed like `app.visibleArea()`, overlays,
+  motion items, banners, then title / caption / source / CyberSkill badge) while a virtual clock replaces
+  `performance.now()` and holds `requestAnimationFrame` (restored in a `finally`); a replay's time scale is set so it
+  ends on the segment's last frame. H.264 via WebCodecs, muxed by `ext/video/mp4.js` (also used by web/dev/trailer);
+  no WebCodecs H.264 = a message, no file. File `vietnam-<subject>-<9x16|16x9>.mp4`. The app's theme, year, mode,
+  story step and camera are put back afterwards. Hooks: `app.overlays()`, `app.explore.flyer.seconds`, share.js
+  `makerBadge`. Debug handle `app.video` (`plan(kind, opt)`, `render(plan, fmt)`).
 - **explore** (`ext/explore/`): photos in the hexlife card (Wikimedia Commons via the MediaWiki API, fetched only when a
   card opens, cached per cell / place; only CC0, public domain, CC BY and CC BY-SA files, each with author, licence and
   file-page link; CSP allows `connect-src https://commons.wikimedia.org https://www.wikidata.org` and `img-src
@@ -1171,3 +1248,36 @@ Each lives in `web/js/ext/<name>/`, adds its toggles with `app.ui.addMapToggle` 
   (`app.explore.fly("rail_ns" | "mekong" | "red")`, hash `fly=<id>`); the "Season calendar" switch (`seasoncal`, group
   `living`) reading `seasons.json` (`pipeline/build/ext_seasons.py`: storms by month, festivals' solar dates per lunar
   year, sourced flower and terrace seasons with their quotes) and `living.json`.
+
+## Phase F, guide and analysis
+
+- **Welcome → guide.** app/welcome.js emits `app.emit("welcome:done", {tour})` when the first-visit card closes
+  (`tour: true` when "Watch the journey" was picked, after the tour has started); ext/guide follows it with its
+  "3 điều nên thử / 3 things to try" checklist. `app.guide = {palette, tip(id), checklist(), hideTip}`: the command
+  palette, a feature's first-use tip, the checklist again. **Ctrl K (⌘K) opens the command palette** (themes, layers,
+  chapters, history, tools, places: "tìm mọi thứ / find anything"); `/` still focuses the search box. localStorage
+  `vnciv-guide` = `{seen: [tip ids], try: {done: [], closed}}`, `vnciv-palette-recent` = the palette's recent picks.
+- **analysis** (ext/analysis): `app.analysis = {open(view, opts), download(lensId, opts), view, themes()}`; `view` is the
+  open view (`"chart"`, `"rank"`, `"scatter"`) or null. Hash keys: `an=chart&p=<abbr | 63-iso>` (a province's series),
+  `an=rank` (uses `lens` / `year`, plus `s=<series>` when no lens), `an=scatter&x=<id>&y=<id>`, and `lv=63|34` (the 63
+  former or the 34 provinces).
+
+## Phase F, depth stream (exports, budget revenue, travel time, province guides)
+
+- **Lenses** `exports_customs` (2025, USD, Customs form 019.T/BCB-TC, preliminary, 34 provinces; timeline series
+  `exports_customs` adds 2024 by the 63 former provinces) and `budget_revenue` (2026 estimate, trillion VND, Ministry of
+  Finance Decision 4035/QĐ-BTC table 21/CK-NSNN column 1, 34 provinces; read by OCR from a scanned PDF and checked
+  against the printed total). Built by `pipeline/build/ext_depth_indicators.py` from `data/stats/depth/*.csv`
+  (its `parse` step writes those). Electricity use by province is not built: no official per-province table.
+- **travel.json** (`pipeline/build/ext_depth_travel.py`): `{bands: [30, 60, 120, 240] (min), speeds: {car|motorbike:
+  {expressway, national, local}} (km/h, null = not allowed), quotes (the source sentences the speeds were read from),
+  links, rules}`. Speeds: Circular 38/2024/TT-BGTVT legal maxima; motorbikes off expressways (Law 36/2024/QH15 Art. 25.3).
+- **travel** (`ext/travel/`): mode `travel` ("Đi được bao xa", More menu), Dijkstra over the hex graph in a module
+  worker (`iso.js`, fallback on the main thread): infrastructure.json road links at their class speed, any two
+  neighbouring Vietnamese land hexes at the local speed, never foreign land, water only along a road link. Bands drawn as
+  a static layer (`travel`, z 52). Hash `travel=x,y,car|motorbike`. `app.travel = {state, open(x, y, mode)}`.
+- **npc** (`ext/npc/`): one fictional guide per province (`lines.js`: templates filled from states.json, relics, geo,
+  seasons, living, disasters, history and the Story chapters; every line carries its source). Opened from the province
+  panel ("Trò chuyện với hướng dẫn viên") or the 💬 badge at each province's centre (static layer `npc-guides`, hex
+  radius ≥ 12 px). `app.npc = {open(idx), close(), province, addAction({id, label, title?, onClick({province, idx,
+  lines, append})})}`: `addAction` is the extension point for a later "Hỏi thêm (AI)" button (no AI is called today).

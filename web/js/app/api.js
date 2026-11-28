@@ -14,6 +14,11 @@ import { hasIcon } from "../icons.js";
 import { esc } from "../format.js";
 import { t as tr } from "../i18n.js";
 
+// The phone layout (bottom sheets, the dock row, no minimap): narrow screens, and landscape phones (short and not
+// wide). css/*.css and the extensions' styles use the same media query; desktop-only rules use its negation
+// "(min-width: 701px) and (min-height: 501px), (min-width: 1001px)".
+export const PHONE_QUERY = "(max-width: 700px), (max-height: 500px) and (max-width: 1000px)";
+
 // --- events ------------------------------------------------------------------------------------------------------
 
 /**
@@ -319,11 +324,18 @@ export function createModes(app) {
  *     keep working (focus() on a closed menu's item lands on the More button). aria-pressed on a menu item is shown
  *     as menuitemcheckbox / aria-checked.
  *   toast(msg)              a short message under the top bar
+ *   sheet(el)               phones: make an extension's own floating panel a bottom sheet like the docks (three
+ *                           heights, a drag handle; while it shows, the map's usable area ends above it and the year
+ *                           bar moves up, body.dock-open). Desktop: no change. Show / hide it with el.hidden.
+ *   sheetOpen() → bool      phones: such a panel is showing
  */
-export function createUi(app, { toast, onLayout }) {
+export function createUi(app, { toast, onLayout, sheets = null }) {
   const docks = { left: null, right: null };
   const widths = { left: 0, right: 0 };
-  const isPhone = () => matchMedia("(max-width: 700px)").matches;
+  const isPhone = () => matchMedia(PHONE_QUERY).matches;
+  const extSheets = new Set(); // app.ui.sheet(el)
+  const sheetOpen = () => isPhone() && [...extSheets].some((el) => !el.hidden && el.isConnected);
+  let wasSheet = false;
 
   const open = { left: false, right: false };
   function layout() {
@@ -338,7 +350,10 @@ export function createUi(app, { toast, onLayout }) {
       open[side] = isOpen;
       document.body.style.setProperty(`--dock-${side}`, `${wpx}px`);
     }
-    document.body.classList.toggle("dock-open", !!(docks.left && !docks.left.hidden) || !!(docks.right && !docks.right.hidden));
+    const sh = sheetOpen();
+    if (sh !== wasSheet) changed = true;
+    wasSheet = sh;
+    document.body.classList.toggle("dock-open", !!(docks.left && !docks.left.hidden) || !!(docks.right && !docks.right.hidden) || sh);
     if (changed) onLayout?.();
   }
   const ro = typeof ResizeObserver === "function" ? new ResizeObserver(() => layout()) : null;
@@ -354,6 +369,7 @@ export function createUi(app, { toast, onLayout }) {
       document.body.appendChild(el);
       docks[side] = el;
       ro?.observe(el);
+      sheets?.attach(el);
     }
     if (label) el.setAttribute("aria-label", label);
     el.style.setProperty("--dock-w", `${Math.max(200, Math.round(width))}px`);
@@ -406,6 +422,14 @@ export function createUi(app, { toast, onLayout }) {
     isDockOpen: (side) => !!(docks[side] && !docks[side].hidden),
     addTopButton,
     toast,
+    sheet(el) {
+      if (!el || extSheets.has(el)) return;
+      extSheets.add(el);
+      sheets?.attach(el);
+      if (typeof MutationObserver === "function") new MutationObserver(() => layout()).observe(el, { attributes: true, attributeFilter: ["hidden"] });
+      layout();
+    },
+    sheetOpen,
     _layout: layout,
   };
 }
@@ -420,6 +444,10 @@ function wireTopMenu() {
   const btn = document.getElementById("btn-more"), list = document.getElementById("tb-menu-list");
   if (!btn || !list) return null;
   const wrap = btn.parentElement;
+  // Phones: a second opener in the bottom row (index.html #btn-more-b); the menu then opens above it.
+  const alt = document.getElementById("btn-more-b");
+  let opener = btn;
+  if (alt) alt.innerHTML = `<span aria-hidden="true">⋯</span>`;
   // The list lives on <body>: inside the top bar (z-index 10) a city panel or dock (z-index 12) would cover it.
   document.body.appendChild(list);
   btn.innerHTML = `<span class="tbm-lbl">${esc(tr("More"))}</span><span class="tbm-caret" aria-hidden="true">▾</span>`;
@@ -427,16 +455,19 @@ function wireTopMenu() {
   const items = () => [...list.children].filter((b) => !b.hidden && /^menuitem/.test(b.getAttribute("role") || ""));
   const isOpen = () => !list.hidden;
   function position() {
-    const r = btn.getBoundingClientRect();
-    list.style.top = `${Math.round(r.bottom + 6)}px`;
+    const r = opener.getBoundingClientRect();
+    list.style.maxHeight = opener === alt ? `${Math.round(r.top - 14)}px` : ""; // (scrolls on a landscape phone)
+    list.style.top = `${Math.round(opener === alt ? Math.max(8, r.top - 6 - list.offsetHeight) : r.bottom + 6)}px`;
     list.style.left = `${Math.round(Math.max(8, Math.min(innerWidth - list.offsetWidth - 8, r.right - list.offsetWidth)))}px`;
   }
-  function open(at = 0) {
+  function open(at = 0, from = btn) {
+    opener = from;
     // Phones: the bar scrolls under the pinned Language / Help / Almanac group; bring the button out from under it.
     const pin = document.querySelector("#topbar .tb-buttons")?.getBoundingClientRect(), r = btn.getBoundingClientRect();
-    if (pin && pin.left > r.left && r.right > pin.left - 8) btn.closest("#topbar").scrollLeft += r.right - pin.left + 8;
+    if (from === btn && pin && pin.left > r.left && r.right > pin.left - 8) btn.closest("#topbar").scrollLeft += r.right - pin.left + 8;
     list.hidden = false;
     btn.setAttribute("aria-expanded", "true");
+    alt?.setAttribute("aria-expanded", "true");
     position();
     const it = items();
     if (it.length && at != null) it[at < 0 ? it.length - 1 : 0].focus();
@@ -445,13 +476,20 @@ function wireTopMenu() {
     if (!isOpen()) return;
     list.hidden = true;
     btn.setAttribute("aria-expanded", "false");
-    if (focusBtn) btn.focus();
+    alt?.setAttribute("aria-expanded", "false");
+    if (focusBtn) opener.focus();
   }
   // A keyboard click (detail 0) opens on the first item; a mouse / touch click just opens.
   btn.addEventListener("click", (e) => (isOpen() ? close() : open(e.detail === 0 ? 0 : null)));
   btn.addEventListener("keydown", (e) => {
     if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); open(e.key === "ArrowUp" ? -1 : 0); }
   });
+  alt?.addEventListener("click", (e) => (isOpen() ? close() : open(e.detail === 0 ? -1 : null, alt)));
+  alt?.addEventListener("keydown", (e) => {
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); open(e.key === "ArrowUp" ? -1 : 0, alt); }
+  });
+  // Esc on an opener (a tap opens the menu without moving focus into it) closes it too.
+  for (const b of [btn, alt]) b?.addEventListener("keydown", (e) => { if (e.key === "Escape" && isOpen()) { e.preventDefault(); e.stopPropagation(); close(); } });
   list.addEventListener("keydown", (e) => {
     const it = items(), k = it.indexOf(document.activeElement);
     const go = (i) => { e.preventDefault(); it[(i + it.length) % it.length]?.focus(); };
@@ -463,7 +501,7 @@ function wireTopMenu() {
     else if (e.key === "Tab") { e.preventDefault(); close(); }
   });
   list.addEventListener("click", (e) => { if (e.target.closest?.("[role^=menuitem]")) close(); }, true);
-  document.addEventListener("pointerdown", (e) => { if (isOpen() && !wrap.contains(e.target) && !list.contains(e.target)) close(false); }, true);
+  document.addEventListener("pointerdown", (e) => { if (isOpen() && !wrap.contains(e.target) && !list.contains(e.target) && !alt?.contains(e.target)) close(false); }, true);
   addEventListener("resize", () => close(false));
   // aria-pressed is not allowed on a menuitem: show a pressed item as a checked menuitemcheckbox instead.
   const pressed = (b) => {
@@ -502,6 +540,7 @@ function wireTopMenu() {
  *   off) and is written only while some toggle differs from its default; a toggle added after the page loaded is
  *   set from the current hash right away. Calling it again with the same id replaces the toggle.
  *   `hash: false`: a preference, not a layer (the Effects switch): never in the hash, not counted on the button.
+ *   `preset: false`: the Clean / Lively / Everything presets leave it alone (colour-blind palette, high contrast).
  * app.ui.setMapToggle(id, on) → bool       switch one from code, as the panel would (false if no such toggle)
  * app.ui.mapToggles() → [{id, label, on}]   for debugging and tests
  * app.ui.mapPreset() → "clean" | "lively" | "everything" | null    the preset the switches match (PRESETS below)
@@ -519,7 +558,7 @@ export const GROUPS = { display: "Display", transport: "Transport", energy: "Ene
 // in the URL). Preferences such as Living tiles (hash: false) follow a preset but are not compared to tell which one is
 // on, so a reloaded Clean link (Living tiles back on) still shows Clean.
 export const PRESET_KEEP = ["military", "motion"];
-const LIVELY = ["roads", "rail", "hubs", "rivers", "wonders", "places", "traffic", "ambient", "hexlife", "trees", "homes", "seasons", "boats", "tet", "daynight"];
+const LIVELY = ["roads", "rail", "hubs", "rivers", "wonders", "places", "traffic", "ambient", "hexlife", "trees", "homes", "seasons", "boats", "tet", "daynight", "weather"];
 export const PRESETS = [
   { id: "clean", label: "Clean", on: ["roads", "rail", "rivers", "places"] },
   { id: "lively", label: "Lively", on: LIVELY },
@@ -579,10 +618,10 @@ export function createMapToggles({ hash, onChange }) {
     });
   }
 
-  function add({ id, label, icon: ic = "", get, set, title = "", default: def, group = "", groupLabel = "", hash: inHash = true } = {}) {
+  function add({ id, label, icon: ic = "", get, set, title = "", default: def, group = "", groupLabel = "", hash: inHash = true, preset: inPreset = true } = {}) {
     if (!id || typeof get !== "function" || typeof set !== "function") throw new Error("addMapToggle({id, label, icon, get, set})");
     const t = { id: String(id), label: label || String(id), icon: ic, title, group: group ? String(group) : "", groupLabel: groupLabel ? String(groupLabel) : "",
-      get, set, def: false, hash: inHash !== false };
+      get, set, def: false, hash: inHash !== false, keep: inPreset === false || PRESET_KEEP.includes(String(id)) };
     t.def = def === undefined ? isOn(t) : !!def;
     toggles.set(t.id, t);
     if (wanted && t.hash) {
@@ -614,7 +653,7 @@ export function createMapToggles({ hash, onChange }) {
   function applyPreset(id) {
     const p = PRESETS.find((x) => x.id === id);
     if (!p) return false;
-    for (const t of toggles.values()) if (!PRESET_KEEP.includes(t.id)) setOn(t, p.on.includes(t.id));
+    for (const t of toggles.values()) if (!t.keep) setOn(t, p.on.includes(t.id));
     syncWanted();
     render();
     onChange?.();
@@ -622,7 +661,7 @@ export function createMapToggles({ hash, onChange }) {
     return true;
   }
   /** The preset the switches match now, or null ("Custom"). */
-  const preset = () => PRESETS.find((p) => hashed().every((t) => PRESET_KEEP.includes(t.id) || isOn(t) === p.on.includes(t.id)))?.id ?? null;
+  const preset = () => PRESETS.find((p) => hashed().every((t) => t.keep || isOn(t) === p.on.includes(t.id)))?.id ?? null;
 
   return {
     add,

@@ -44,3 +44,50 @@ export const smoothstep = (a, b, x) => {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
   return t * t * (3 - 2 * t);
 };
+
+// --- colour-blind-safe palettes (ext/tableview: the "Bản đồ" panel's palette switches) ----------------------------
+// Mode "default" keeps each lens's own ramp; "cvd" and "hc" (high contrast, which also thickens borders) swap in ramps
+// that stay ordered and distinct under deuteranopia, protanopia and tritanopia (matplotlib's viridis / cividis /
+// inferno and ColorBrewer PuOr, 6 samples; Okabe–Ito for categories). Measured in tests/test_a11y.py (ΔE2000 between
+// neighbouring stops after a Machado 2009 simulation).
+export const CVD_RAMPS = {
+  good: ["#440154", "#414487", "#2a788e", "#22a884", "#7ad151", "#fde725"], // viridis
+  neutral: ["#00224e", "#35456c", "#666970", "#948e77", "#c8b866", "#fee838"], // cividis
+  bad: ["#1e0c45", "#67166e", "#ad305d", "#e65d2f", "#fca80d", "#f5f992"], // inferno 0.12–0.98
+};
+// PuOr reversed, 11 samples: a diverging scale centred on zero (purple below, orange above)
+const DIVERGING = ["#2d004b", "#532687", "#8073ac", "#b1aad1", "#d8daeb", "#f7f7f6", "#fee0b6", "#fcb761", "#e08214", "#b25706", "#7f3b08"].map(parseHex);
+export const CVD_CATEGORIES = ["#f0e442", "#009e73", "#56b4e9", "#d55e00", "#cc79a7", "#0072b2", "#e69f00", "#000000"]; // Okabe–Ito
+
+const hex = (c) => "#" + c.map((v) => Math.round(v).toString(16).padStart(2, "0")).join("");
+
+/** The 6-stop ramp (hex) a lens gets in a palette mode; categories get their own colours (paletteCategories). */
+export function paletteRamp(lens, mode) {
+  if (mode !== "cvd" && mode !== "hc") return null;
+  const [d0, d1] = lens.domain || [0, 1];
+  if (lens.scale !== "log" && d0 < 0 && d1 > 0) {
+    // a scale through zero: diverging, zero at the centre colour; each stop at its own value along the domain
+    const m = Math.max(-d0, d1);
+    return Array.from({ length: 6 }, (_, k) => hex(rampColor(DIVERGING, 0.5 + (d0 + (k / 5) * (d1 - d0)) / (2 * m))));
+  }
+  return [...(CVD_RAMPS[lens.higher_is] || CVD_RAMPS.neutral)];
+}
+
+const originals = new WeakMap(); // lens → {ramp: [...], cats: [...]} as loaded
+/**
+ * Recolour lenses in place for a palette mode ("default" restores them). The ramp ARRAY is edited, not replaced, so
+ * every lens view spread from a lens ({...lens, values}: the timeline's years, the split view) shares the change.
+ */
+export function applyPalette(lenses, mode) {
+  for (const l of lenses) {
+    if (!Array.isArray(l?.ramp)) continue;
+    if (!originals.has(l)) originals.set(l, { ramp: [...l.ramp], cats: (l.categories || []).map((c) => c.color) });
+    const o = originals.get(l);
+    const cat = l.format === "category" && Array.isArray(l.categories);
+    const safe = mode === "cvd" || mode === "hc";
+    const next = !safe ? o.ramp : cat ? o.ramp.map((c, k) => CVD_CATEGORIES[k] || c) : paletteRamp(l, mode);
+    l.ramp.length = next.length;
+    next.forEach((c, k) => (l.ramp[k] = c));
+    if (cat) l.categories.forEach((c, k) => { if (o.cats[k] != null) c.color = safe ? CVD_CATEGORIES[k] || o.cats[k] : o.cats[k]; });
+  }
+}

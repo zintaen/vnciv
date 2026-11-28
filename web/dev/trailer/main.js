@@ -11,8 +11,8 @@
 //   blob                    the last MP4 (Download MP4 saves it)
 import { loadStage } from "./stage.js";
 import { buildStoryboard, activeShots, CONFIG, W, H } from "./storyboard.js";
-import { muxMp4, parseBoxes, findBox, tracksOf } from "./mp4.js";
-import { runMp4SelfTest } from "./mp4.test.js";
+import { muxMp4, parseBoxes, findBox, tracksOf } from "../../js/ext/video/mp4.js";
+import { runMp4SelfTest } from "../../js/ext/video/mp4.test.js";
 import { smooth, easeOut } from "./overlays.js";
 import { buildScore, toWav, SR } from "./score.js";
 

@@ -2,7 +2,7 @@
 
 .app-dock.adv-dock { padding: 0; scrollbar-width: thin; scrollbar-color: rgba(201,164,92,.45) transparent; }
 /* Smaller desktops: a narrower dashboard so the whole country still fits beside it. */
-@media (min-width: 701px) and (max-width: 1199px) { .app-dock.adv-dock { width: clamp(340px, 38vw, 460px); } }
+@media (min-width: 701px) and (max-width: 1199px) and (min-height: 501px), (min-width: 1001px) and (max-width: 1199px) { .app-dock.adv-dock { width: clamp(340px, 38vw, 460px); } }
 .adv-root { --adv: #c9a45c; min-height: 100%; font-size: 13px; line-height: 1.45; }
 .adv-root .sub { color: var(--ink-dim); font-size: 11px; font-weight: normal; }
 .adv-grip { display: none; }
@@ -329,7 +329,7 @@
 body.adv-tip-on #tooltip { display: none !important; }
 
 /* ---------- phones: the dock is a bottom sheet ---------- */
-@media (max-width: 700px) {
+@media (max-width: 700px), (max-height: 500px) and (max-width: 1000px) {
   .adv-grip { display: block; height: 14px; position: relative; }
   .adv-grip::before { content: ""; position: absolute; left: 50%; top: 5px; width: 44px; height: 4px; margin-left: -22px; border-radius: 2px; background: rgba(201,164,92,.6); }
   .adv-head { padding: 4px 8px 6px; }
@@ -368,7 +368,7 @@ body.adv-tip-on #tooltip { display: none !important; }
 .adv-framebtn { display: inline-flex; align-items: center; gap: 4px; color: var(--gold-bright); border-color: rgba(236,208,142,.55); margin-right: 4px; }
 .adv-framebtn svg { flex: none; }
 .adv-row .adv-framebtn { margin-left: 2px; }
-@media (max-width: 700px) {
+@media (max-width: 700px), (max-height: 500px) and (max-width: 1000px) {
   .adv-mappick .adv-seg button { padding: 4px 8px; }
 }
 

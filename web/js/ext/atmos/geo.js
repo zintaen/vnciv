@@ -1,4 +1,4 @@
-// Pure helpers for the live-weather layer (no DOM; tested by geo.test.mjs and tests/test_atmos.py).
+// Pure helpers for the weather layer (no DOM; tested by geo.test.mjs and tests/test_atmos.py).
 import { mapToLonLat } from "../daynight/sun.js";
 
 // lon/lat → map units: pipeline/geo.py MapProjection (Albers equal-area, lat1 11°, lat2 21°, lat0 16°, lon0 106°,
@@ -18,51 +18,28 @@ export function lonLatToMap(lon, lat) {
 }
 export { mapToLonLat };
 
-export const STEP = 0.75; // grid spacing in degrees (~80 km)
+export const SOURCE = "NOAA GFS (public domain)";
 
-/** The sample points: a STEP° lat/lon grid over the map's frame, kept where `keep(x, y)` (Vietnam's land). Rounded
- *  to 2 decimals so the request URL is short and stable (the same URL every visit). */
-export function gridPoints(W, H, keep) {
+/** The pipeline's now.json (pipeline/live/gfs.py) → points [{lat, lon, i, j, t, mm, cloud, rh, ws, wd}] (ws km/h,
+ *  wd the compass direction the wind blows FROM), or throws when the file is not a weather file. */
+export function parseGfs(doc) {
+  const g = doc?.grid, n = g?.nlat * g?.nlon;
+  if (doc?.schema !== 1 || doc.source !== SOURCE || !(n > 0) || !doc.valid || !doc.run) throw new Error("not a GFS weather file");
+  for (const k of ["t", "rain", "cloud", "u", "v"]) if (!Array.isArray(doc[k]) || doc[k].length !== n) throw new Error(`bad ${k}`);
   const pts = [];
-  for (let lat = 7.5; lat <= 23.6; lat += STEP) {
-    for (let lon = 102; lon <= 117.5; lon += STEP) {
-      const la = Math.round(lat * 100) / 100, lo = Math.round(lon * 100) / 100;
-      const [x, y] = lonLatToMap(lo, la);
-      if (x >= 0 && y >= 0 && x <= W && y <= H && keep(x, y)) pts.push({ lat: la, lon: lo, x, y });
+  for (let i = 0; i < g.nlat; i++) {
+    for (let j = 0; j < g.nlon; j++) {
+      const k = i * g.nlon + j, u = doc.u[k], v = doc.v[k];
+      if (!Number.isFinite(doc.t[k])) continue;
+      pts.push({ lat: +(g.lat0 + i * g.step).toFixed(2), lon: +(g.lon0 + j * g.step).toFixed(2), i, j, t: doc.t[k],
+        mm: doc.rain[k], cloud: doc.cloud[k], rh: doc.rh?.[k] ?? null, ws: Math.hypot(u, v) * 3.6,
+        wd: (((Math.atan2(-u, -v) * 180) / Math.PI) + 360) % 360 });
     }
   }
   return pts;
 }
 
-// WMO weather interpretation codes (Open-Meteo's "weather_code") → an English label (translated by the caller) and
-// whether it is wet. https://open-meteo.com/en/docs ("WMO Weather interpretation codes").
-const WMO = {
-  0: "Clear sky", 1: "Mainly clear", 2: "Partly cloudy", 3: "Overcast", 45: "Fog", 48: "Freezing fog",
-  51: "Light drizzle", 53: "Drizzle", 55: "Dense drizzle", 56: "Freezing drizzle", 57: "Freezing drizzle",
-  61: "Light rain", 63: "Rain", 65: "Heavy rain", 66: "Freezing rain", 67: "Freezing rain",
-  71: "Light snow", 73: "Snow", 75: "Heavy snow", 77: "Snow grains",
-  80: "Light showers", 81: "Showers", 82: "Violent showers", 85: "Snow showers", 86: "Snow showers",
-  95: "Thunderstorm", 96: "Thunderstorm with hail", 99: "Thunderstorm with hail",
-};
-export const wmoLabel = (code) => WMO[code] || "Unknown";
-export const WMO_LABELS = [...new Set([...Object.values(WMO), "Unknown"])];
-
-/** 0 = dry, else rain strength 0.3 … 1, from the code and the precipitation of the last 15 minutes (mm). */
-export function rainLevel(code, mm) {
-  const wet = (code >= 51 && code <= 67) || (code >= 80 && code <= 82) || code >= 95;
-  if (!wet && !(mm > 0)) return 0;
-  const byCode = code >= 95 || code === 65 || code === 82 ? 1 : code === 63 || code === 81 || code === 55 ? 0.65 : 0.35;
-  return Math.max(byCode, Math.min(1, (mm || 0) / 2));
-}
-
-/** Open-Meteo's array (or one object for a single point) → [{t, mm, cloud, code, ws, wd, time}] in point order. */
-export function parseCurrent(json, n) {
-  const arr = Array.isArray(json) ? json : [json];
-  if (arr.length !== n) throw new Error(`expected ${n} locations, got ${arr.length}`);
-  return arr.map((o) => {
-    const c = o?.current;
-    if (!c || !Number.isFinite(c.temperature_2m)) throw new Error("no current data");
-    return { t: c.temperature_2m, mm: c.precipitation ?? 0, cloud: c.cloud_cover ?? 0, code: c.weather_code ?? -1,
-      ws: c.wind_speed_10m ?? 0, wd: c.wind_direction_10m ?? 0, time: c.time };
-  });
+/** 0 = dry, else rain strength 0.35 / 0.65 / 1 from the precipitation rate (mm/h): under 0.1, under 1, under 4, more. */
+export function rainLevel(mm) {
+  return !(mm >= 0.1) ? 0 : mm < 1 ? 0.35 : mm < 4 ? 0.65 : 1;
 }

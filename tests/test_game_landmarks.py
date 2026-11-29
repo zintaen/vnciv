@@ -2,6 +2,7 @@
 import gzip
 import json
 import math
+import subprocess
 import unittest
 from pathlib import Path
 
@@ -48,6 +49,28 @@ class Geometry(unittest.TestCase):
         self.assertEqual(len(out), 2)
         self.assertEqual(out[0]["line"], [(0, 0), (300, 0)])
         self.assertEqual(len(out[0]["lines"]), 2)
+
+
+    def test_placement_issues(self):
+        row = dict(template="pagoda", x=5.0, y=5.0, ring=[0, 0, 10, 0, 10, 10, 0, 10],
+                   parts=[[6, 0, "", 0, "", "", 0, 0, 10, 0, 10, 10, 0, 10]])
+        self.assertEqual(G.placement_issues(row, [], [], []), [])
+        self.assertIn("on a main road", G.placement_issues(row, [(2, [(-5, 5), (15, 5)])], [], []))
+        self.assertEqual(G.placement_issues(row, [(4, [(-5, 5), (15, 5)])], [], []), [])  # (a lane: not checked)
+        self.assertIn("on a railway", G.placement_issues(row, [], [[(5, -5), (5, 15)]], []))
+        self.assertIn("across a shore", G.placement_issues(row, [], [], [[(-5, 5), (5, 5)]]))
+        self.assertEqual(G.placement_issues(row, [], [], [[(-50, -50), (50, -50), (50, 50), (-50, 50), (-50, -50)]]), [])  # islet
+        self.assertEqual(G.placement_issues(row, [], [], [[(-5, 0), (0, 0), (0, 5), (-5, 5), (-5, 0)]]), [])  # a pond beside it
+        self.assertTrue(G.placement_issues(dict(row, x=12.0), [], [], []))  # 7 m off its centroid
+        model = dict(min=[-5, 0, -5], size=[10, 9, 10])
+        self.assertEqual(G.placement_issues(row, [], [], [], model), [])
+        self.assertTrue(G.placement_issues(row, [], [], [], dict(min=[-2, 0, -5], size=[30, 9, 10])))
+        self.assertEqual(G.placement_issues(dict(row, template="bridge"), [(1, [(-5, 5), (15, 5)])], [], []), [])
+
+    def test_clip_runs(self):
+        line = [(-100, 0), (-50, 0), (0, 0), (50, 0), (100, 0), (100, 100)]
+        self.assertEqual(G.clip_runs(line, (-10, -10, 10, 10)), [[(-50, 0), (0, 0), (50, 0)]])
+        self.assertEqual(G.clip_runs([(-100, 0), (100, 0)], (-10, -10, 10, 10)), [[(-100, 0), (100, 0)]])  # (no vertex inside)
 
 
 class File(unittest.TestCase):
@@ -136,6 +159,37 @@ class File(unittest.TestCase):
             w = max(max(p[0] for p in ring) - min(p[0] for p in ring), max(p[1] for p in ring) - min(p[1] for p in ring))
             self.assertLess(max(a["size"][0], a["size"][2]), w + 12, n)
         self.assertEqual(sum(r["status"] == "modelled" for r in self.rows), len(lm))
+
+    def test_placement(self):
+        """Every tier A/B row with a place stands within 5 m of its OSM outline's centroid, and no part (nor a kit
+        model's footprint) is on a main road or railway or across a shore (the OSM ones kept with the row: near). Rows
+        outside the squares carry map (atlas map units) and x = y = 0."""
+        kit = json.loads((ROOT / "web/assets/game/kit.json").read_text())["assets"]
+        bad, n = [], 0
+        for r in self.rows:
+            if r["tier"] not in "AB" or "x" not in r:
+                continue
+            if not r["scene"]:
+                self.assertEqual((r["x"], r["y"]), (0, 0), r["name"])
+                self.assertEqual(len(r["map"]), 2, r["name"])
+            self.assertIn("near", r, r["name"])
+            nr = r["near"]
+            roads = [(rd[0], pairs(rd[1:])) for rd in nr.get("roads", [])]
+            rail, water = [pairs(t) for t in nr.get("rail", [])], [pairs(w) for w in nr.get("water", [])]
+            n += 1
+            issues = G.placement_issues(r, roads, rail, water, kit.get(r["asset"]) if r["asset"] else None)
+            if issues:
+                bad.append((r["id"], r["name"], issues))
+        self.assertGreater(n, 80)
+        self.assertEqual(bad, [])
+
+
+class Client(unittest.TestCase):
+    def test_node(self):
+        """landmarks.js (parametric forms, sites, night anchors) and lmdraw.js (night lighting) node self-tests."""
+        for t in ("landmarks.test.mjs", "lmdraw.test.mjs"):
+            out = subprocess.run(["node", f"web/js/ext/game/{t}"], cwd=ROOT, capture_output=True, text=True)
+            self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
 
 
 if __name__ == "__main__":

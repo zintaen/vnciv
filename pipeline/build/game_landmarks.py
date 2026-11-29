@@ -30,6 +30,9 @@ WD_DIR = RAW / "game_landmarks_wd"
 CACHE = ROOT / "data" / "interim" / "game_landmarks"
 OUT = ROOT / "web" / "data" / "game" / "landmarks.json"
 R_M = R_EARTH_KM * 1000
+M_UNIT = 200         # metres per atlas map unit (world.json km_per_unit 0.2; country.js M_PER_UNIT)
+SITE_M = 2000        # a site's read box: this many metres around the list point
+NEAR_M = 60          # roads, rail and water kept with a site row (for the placement check) within this of its outline
 TOP_N = 40           # tier A nationally: the top N structural candidates by fame
 SCENE_A = 6          # tier A inside a scene: fame at least this (or a curated model exists)
 SCENE_B = 3          # tier B inside a scene: fame at least this (else it stays a plain OSM building)
@@ -204,11 +207,13 @@ def structural(t, line=False):
     return t.get("building", "no") != "no" and bool(t.get("wikidata") or t.get("wikipedia"))
 
 
-def read_osm(sc):
+def read_osm(sc, extra=False):
     """One pass over the extract → per scene id: features (notable areas/ways/nodes with tags and lon/lat rings),
-    buildings (every building / building:part outline with height tags) and roads ([cls, ring])."""
+    buildings (every building / building:part outline with height tags) and roads ([cls, ring]); with extra, also rail
+    (railway=rail without a service tag) and water (natural=water / waterway=riverbank outer rings, waterway=river|canal
+    lines) as lon/lat lines."""
     import osmium
-    out = {s["id"]: dict(features=[], buildings=[], roads=[]) for s in sc}
+    out = {s["id"]: dict(features=[], buildings=[], roads=[], rail=[], water=[]) for s in sc}
     boxes = [(s["id"],) + tuple(s["bounds"]) for s in sc]
 
     def where(ll):
@@ -220,13 +225,15 @@ def read_osm(sc):
         return hit
 
     keys = ("building", "building:part", "highway", "historic", "amenity", "tourism", "man_made", "wikidata",
-            "wikipedia")
+            "wikipedia") + (("railway", "waterway", "natural") if extra else ())
+    akeys = ("building", "building:part", "historic", "amenity", "tourism", "man_made", "wikidata") + (
+        ("waterway", "natural") if extra else ())
     fp = (osmium.FileProcessor(str(PBF)).with_locations()
-          .with_areas(osmium.filter.KeyFilter("building", "building:part", "historic", "amenity", "tourism",
-                                              "man_made", "wikidata"))
+          .with_areas(osmium.filter.KeyFilter(*akeys))
           .with_filter(osmium.filter.KeyFilter(*keys)))
     for o in fp:
         t = o.tags
+        wet = extra and (t.get("natural") == "water" or t.get("waterway") == "riverbank")
         tags = {k: t.get(k) for k in KEEP_TAGS if t.get(k) is not None}
         if o.is_node():
             if not notable(tags):
@@ -240,6 +247,10 @@ def read_osm(sc):
             rings = [r[:-1] if r and r[0] == r[-1] else r for r in rings if len(r) >= 4]
             if not rings:
                 continue
+            if wet:
+                for r in rings:
+                    for sid in where(r):
+                        out[sid]["water"].append(r + r[:1])
             ring = max(rings, key=lambda r: abs(ring_area([(x * 1e5, y * 1e5) for x, y in r])))
             sids = where(ring)
             if not sids:
@@ -259,6 +270,12 @@ def read_osm(sc):
             continue
         closed = ll[0] == ll[-1]
         sids = where(ll)
+        if extra:
+            for sid in sids:
+                if t.get("railway") == "rail" and not t.get("service"):
+                    out[sid]["rail"].append(ll)
+                if t.get("waterway") in ("river", "canal"):
+                    out[sid]["water"].append(ll)
         for sid in sids:
             if hw in ROAD_CLS and not closed:
                 out[sid]["roads"].append([ROAD_CLS[hw], ll])
@@ -280,6 +297,52 @@ def osm(sc, refresh=False):
     CACHE.mkdir(parents=True, exist_ok=True)
     p.write_bytes(gzip.compress(json.dumps(d, ensure_ascii=False).encode(), 6))
     print(f"    read OSM in {time.time() - t0:.0f} s")
+    return d
+
+
+def site_boxes(rows, proj, sc):
+    """Read boxes: a SITE_M box (a pseudo scene in the atlas map frame) around the list point of each tier A/B row
+    outside the scene squares; for a scene row with an outline, its extent plus NEAR_M (frame = its scene)."""
+    out, by = [], {s["id"]: s for s in sc}
+    ky = R_M * math.pi / 180
+    for r in rows:
+        if r["tier"] not in "AB":
+            continue
+        if not r["scene"]:
+            dy = SITE_M / ky
+            dx = dy / math.cos(math.radians(r["lat"]))
+            out.append(dict(id=r["id"], lon=r["lon"], lat=r["lat"], half_m=SITE_M, proj=proj, m=proj(r["lon"], r["lat"]),
+                            bounds=[r["lon"] - dx, r["lat"] - dy, r["lon"] + dx, r["lat"] + dy]))
+            continue
+        if "x" not in r:
+            continue
+        s, xy = by[r["scene"]], extent(r)
+        out.append(dict(id=r["id"], frame=s["id"], lon=s["lon"], lat=s["lat"], bounds=[
+            s["lon"] + (xy[0] - NEAR_M) / s["kx"], s["lat"] + (xy[1] - NEAR_M) / s["ky"],
+            s["lon"] + (xy[2] + NEAR_M) / s["kx"], s["lat"] + (xy[3] + NEAR_M) / s["ky"]]))
+    return out
+
+
+def extent(r):
+    """(x0, y0, x1, y1) of a row's outline, parts and lines (its x, y when it has none)."""
+    f = (r.get("ring") or []) + [v for p in r.get("parts") or [] for v in p[6:]] + [v for ln in r.get("lines") or []
+                                                                                    for v in ln]
+    xs, ys = f[0::2] or [r["x"]], f[1::2] or [r["y"]]
+    return min(xs), min(ys), max(xs), max(ys)
+
+
+def osm_sites(boxes):
+    """read_osm(extra) of the site boxes, cached in data/interim/game_landmarks/osm_sites.json.gz for the same boxes."""
+    p, key = CACHE / "osm_sites.json.gz", sorted([b["id"], round(b["lon"], 5), round(b["lat"], 5)] for b in boxes)
+    if p.exists():
+        d = json.loads(gzip.decompress(p.read_bytes()))
+        if d["key"] == key:
+            return d["osm"]
+    t0 = time.time()
+    d = read_osm(boxes, extra=True)
+    CACHE.mkdir(parents=True, exist_ok=True)
+    p.write_bytes(gzip.compress(json.dumps(dict(key=key, osm=d), ensure_ascii=False).encode(), 6))
+    print(f"    read OSM (sites) in {time.time() - t0:.0f} s")
     return d
 
 
@@ -535,6 +598,9 @@ def height_of(tags):
 
 # --- per scene ---------------------------------------------------------------------------------------------------------
 def local(s, lon, lat):
+    if s.get("proj"):  # a site (a place outside the scene squares): metres of the atlas map frame around its point
+        mx, my = s["proj"](lon, lat)
+        return (mx - s["m"][0]) * M_UNIT, (s["m"][1] - my) * M_UNIT
     return (lon - s["lon"]) * s["kx"], (lat - s["lat"]) * s["ky"]
 
 
@@ -542,7 +608,7 @@ def in_square(s, x, y):
     return abs(x) <= s["half_m"] and abs(y) <= s["half_m"]
 
 
-def scene_items(s, raw):
+def scene_items(s, raw, keep=frozenset()):
     """OSM in one scene → [dict(name, tags, osm, ring (local m) or None, x, y, parts)] notable features, with the
     building outlines that make them (the feature's own outline when it is a building, else every building whose
     vertex mean is inside its outline, else the building holding its point, else the nearest within 15 m)."""
@@ -566,7 +632,7 @@ def scene_items(s, raw):
     for f in raw["features"]:
         t = f["tags"]
         name = t.get("name:vi") or t.get("name")
-        if not structural(t):
+        if not structural(t) and t.get("wikidata") not in keep:  # (keep: a site's own Wikidata item, whatever its tags)
             continue
         if f.get("ring"):
             ring = L(f["ring"])
@@ -658,11 +724,131 @@ def part_row(b):
             r1(float(rh.group(1)) if rh else 0), t.get("building:colour", ""), t.get("roof:colour", "")] + flat_ring(b["ring"])
 
 
+def geom_fields(o, dx=0.0, dy=0.0):
+    """A feature's placement fields (x, y, osm, ring, lines, parts, tags, axis), its coordinates less dx, dy."""
+    rel = lambda pts: [(x - dx, y - dy) for x, y in pts]  # noqa: E731
+    ring, lines = rel(o["ring"]) if o["ring"] else None, [rel(ln) for ln in o["lines"]]
+    parts = [dict(b, ring=rel(b["ring"])) for b in o["parts"][:60]]
+    f = dict(x=r1(o["x"] - dx), y=r1(o["y"] - dy), osm=o["osm"], ring=flat_ring(ring) if ring else None,
+             lines=[flat_ring(ln) for ln in lines] or None, parts=[part_row(b) for b in parts],
+             tags={k: v for k, v in o["tags"].items() if k in ("height", "building:levels", "roof:shape", "roof:colour",
+                                                               "building:colour", "building:material", "start_date",
+                                                               "denomination", "religion", "historic", "man_made",
+                                                               "amenity", "tourism", "building")})
+    ref = ring or (sum(lines, []) if lines else None) or (parts[0]["ring"] if parts else None)
+    if ref and len(ref) > 2:
+        ax, L, W = main_axis(ref)
+        f["axis"] = [round(math.degrees(ax), 1), r1(L), r1(W)]
+    return f
+
+
+def seg_in_box(a, b, box):
+    x0, y0, x1, y1 = box
+    if any(x0 <= p[0] <= x1 and y0 <= p[1] <= y1 for p in (a, b)):
+        return True
+    c = [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
+    return any(segs_cross(a, b, c[i - 1], c[i]) for i in range(4))
+
+
+def clip_runs(line, box):
+    """The runs of a polyline whose segments touch a box (x0, y0, x1, y1)."""
+    runs, cur = [], []
+    for a, b in zip(line, line[1:]):
+        if seg_in_box(a, b, box):
+            cur = cur or [a]
+            cur.append(b)
+        elif cur:
+            runs.append(cur)
+            cur = []
+    return runs + [cur] if cur else runs
+
+
+def place_sites(rows, proj, by_id, sc):
+    """Tier A/B rows outside the scene squares: the OSM feature with the row's Wikidata item (else the same name within
+    1 km of the list point, nearest first, no longer than the list's name) in a SITE_M box gives map (atlas map units
+    of its centroid), x = y = 0 and the outline, lines and parts in metres around it (x east, y north, map-aligned).
+    Every tier A/B row with a place: near = the main roads (cls ≤ 3), rail and water (outlines, river lines) of OSM
+    within NEAR_M of it, in its frame (the placement check, tests/test_game_landmarks.py)."""
+    boxes = site_boxes(rows, proj, sc)
+    if not boxes:
+        return
+    raw, by, scn = osm_sites(boxes), {r["id"]: r for r in rows}, {s["id"]: s for s in sc}
+    for b in boxes:
+        r = by[b["id"]]
+        if b.get("frame"):  # a scene row: its scene's frame
+            s = scn[b["frame"]]
+            L = lambda ll, s=s: [local(s, *p) for p in ll]  # noqa: E731
+        else:
+            items = merge_same_item(scene_items(b, raw[b["id"]], {r["wd"]} if r["wd"] else frozenset())[0])
+            # (a name match: the OSM name no longer than the list's, so "Công an phường Văn Miếu …" is not Văn Miếu)
+            hit = [o for o in items if r["wd"] and o["wd"] == r["wd"]] or sorted(
+                (o for o in items if same_name(r["name"], o["name"]) and len(norm_name(o["name"])) <= len(norm_name(
+                    r["name"])) and math.hypot(o["x"], o["y"]) < 1000),
+                key=lambda o: (o["ring"] is None and not o["lines"], math.hypot(o["x"], o["y"])))
+            if not hit:
+                continue
+            o = hit[0]
+            if not o["ring"] and not o["lines"] and o["parts"] and not inside(o["parts"][0]["ring"], o["x"], o["y"]):
+                o["parts"] = []  # (a point names a place, not the nearest house: only a building holding it is the place)
+            f = geom_fields(o, o["x"], o["y"])
+            r["template"] = template(r["name"], o["tags"], r["state"])
+            r.update(map=[round(b["m"][0] + o["x"] / M_UNIT, 5), round(b["m"][1] - o["y"] / M_UNIT, 5)], **f)
+            r["sources"] = [f"OSM {o['osm']}"] + r["sources"]
+            r["asset"] = r["asset"] or by_id.get(r["id"])
+            r["status"] = "modelled" if r["asset"] else "parametric" if f["parts"] or f["lines"] else "pending"
+            L = lambda ll, o=o, b=b: [(x - o["x"], y - o["y"]) for x, y in (local(b, *p) for p in ll)]  # noqa: E731
+        x0, y0, x1, y1 = extent(r)
+        box = (x0 - NEAR_M, y0 - NEAR_M, x1 + NEAR_M, y1 + NEAR_M)
+        rb = raw[b["id"]]
+        near = dict(roads=[[c] + flat_ring(run) for c, ll in rb["roads"] if c <= 3 for run in clip_runs(L(ll), box)],
+                    rail=[flat_ring(run) for ll in rb["rail"] for run in clip_runs(L(ll), box)],
+                    water=[flat_ring(run) for ll in rb["water"] for run in clip_runs(L(ll), box)])
+        r["near"] = {k: v for k, v in near.items() if v}
+
+
+def placement_issues(r, roads, rail, water, model=None):
+    """Where a tier A/B row stands, checked: its x, y within 5 m of its outline's area centroid; no part (and no kit
+    model's footprint rectangle, kit.json min/size, whose centre must also be within 5 m) on a main road (cls ≤ 3) or
+    a rail line (2 m either side of the centre line) or across a shore (a water outline or river line crossing it; a
+    place on an islet stands inside the lake's outline without crossing it). roads [(cls, [(x, y)…])], rail and water
+    [[(x, y)…]] in the row's frame. Bridges stand on roads and over water: only the centroid rule. → [problems]."""
+    P = lambda f: [(f[i], f[i + 1]) for i in range(0, len(f) - 1, 2)]  # noqa: E731
+
+    def cuts(a, b, c, d):  # a proper crossing (a pond or pool that only touches the outline, sharing its vertices or
+        o = lambda p, q, t: (q[0] - p[0]) * (t[1] - p[1]) - (q[1] - p[1]) * (t[0] - p[0])  # noqa: E731
+        return o(a, b, c) * o(a, b, d) < -1e-6 and o(c, d, a) * o(c, d, b) < -1e-6  # edges, is not a shore across it)
+    out = []
+    if r.get("ring"):
+        cx, cy = centroid(P(r["ring"]))
+        if math.hypot(cx - r["x"], cy - r["y"]) > 5:
+            out.append(f"x, y {math.hypot(cx - r['x'], cy - r['y']):.1f} m from the outline's centroid")
+    if r["template"] == "bridge" or r.get("lines"):
+        return out
+    shapes = [P(p[6:]) for p in r.get("parts") or []]
+    if model:
+        (x0, _, z0), (sx, _, sz) = model["min"], model["size"]
+        rect = [(r["x"] + x0, r["y"] - z0), (r["x"] + x0 + sx, r["y"] - z0), (r["x"] + x0 + sx, r["y"] - z0 - sz),
+                (r["x"] + x0, r["y"] - z0 - sz)]
+        d = math.hypot(x0 + sx / 2, z0 + sz / 2)
+        if d > 5:
+            out.append(f"model footprint centre {d:.1f} m from x, y")
+        shapes.append(rect)
+    for g in shapes:
+        if any(c <= 3 and ring_hits_line(g, ln, 2.0) for c, ln in roads):
+            out.append("on a main road")
+        if any(ring_hits_line(g, ln, 2.0) for ln in rail):
+            out.append("on a railway")
+        if any(cuts(g[i - 1], g[i], a, b) for ln in water for a, b in zip(ln, ln[1:]) for i in range(len(g))):
+            out.append("across a shore")
+    return sorted(set(out))
+
+
 def kit_models():
-    """{(scene, wd or name): asset} from kit.json assets that carry a "landmark" key (tools/blender/vnkit_lm.py)."""
+    """({(scene, wd or name): asset}, {row id: asset}) from kit.json assets that carry a "landmark" key (tools/blender/vnkit_lm.py)."""
     p = ROOT / "web/assets/game/kit.json"
     kit = json.loads(p.read_text()) if p.exists() else {"assets": {}}
-    return {(a["landmark"]["scene"], a["landmark"]["key"]): n for n, a in kit["assets"].items() if a.get("landmark")}
+    lm = {n: a["landmark"] for n, a in kit["assets"].items() if a.get("landmark")}
+    return {(m["scene"], m["key"]): n for n, m in lm.items()}, {m["id"]: n for n, m in lm.items() if m.get("id")}
 
 
 def build():
@@ -704,7 +890,7 @@ def build():
         if not c.get("wd") and c.get("title"):
             c["wd"] = by_title(c["title"], c["lon"], c["lat"], 5000)
     nat = merge_candidates([dict(c, src=" + ".join(c.pop("srcs"))) for c in nat])
-    models = kit_models()
+    models, models_by_id = kit_models()
     entries, used = [], set()
     for s in sc:
         items = per[s["id"]]
@@ -794,20 +980,11 @@ def build():
         if o and tier == "C":  # listed only: where it is, no geometry
             row.update(x=r1(o["x"]), y=r1(o["y"]), osm=o["osm"])
         elif o:
-            row.update(x=r1(o["x"]), y=r1(o["y"]), osm=o["osm"], ring=flat_ring(o["ring"]) if o["ring"] else None,
-                       lines=[flat_ring(ln) for ln in o["lines"]] or None, parts=[part_row(b) for b in o["parts"][:60]],
-                       tags={k: v for k, v in o["tags"].items() if k in ("height", "building:levels", "roof:shape",
-                                                                         "roof:colour", "building:colour",
-                                                                         "building:material", "start_date",
-                                                                         "denomination", "religion", "historic",
-                                                                         "man_made", "amenity", "tourism", "building")})
-            ref = o["ring"] or (sum(o["lines"], []) if o["lines"] else None) or (o["parts"][0]["ring"] if o["parts"] else None)
-            if ref and len(ref) > 2:
-                ax, L, W = main_axis(ref)
-                row["axis"] = [round(math.degrees(ax), 1), r1(L), r1(W)]
+            row.update(geom_fields(o))
         else:
             row.update(lon=round(en["lon"], 5), lat=round(en["lat"], 5), near_scene=en.get("near_scene"))
         rows.append(row)
+    place_sites(rows, proj, models_by_id, sc)
     ents_date = json.loads((WD_DIR / "entities.json").read_text())["retrieved"]
     stats = dict(entries=len(rows), by_tier={t: sum(r["tier"] == t for r in rows) for t in "ABC"},
                  in_scenes=sum(bool(r["scene"]) for r in rows),
@@ -845,7 +1022,7 @@ def build():
                   f"scene places with fame ≥ {SCENE_B} that have an outline; C: listed only (the scene keeps its plain "
                   f"OSM building or the passport marker).",
             status="modelled = a kit asset (tools/blender/vnkit_lm.py) stands there; parametric = drawn from its OSM "
-                   "parts with the template (world.js); pending = tier A without a model yet (drawn parametric when "
+                   "parts with the template (world.js in a scene, stream.js on the country layer outside); pending = tier A without a model yet (drawn parametric when "
                    "it has parts); listed = tier C.",
             geometry="Tier C rows carry only x, y and osm. x, y: metres from the scene origin (x east, y north, as "
                      "the scene JSON): the area centroid of "
@@ -856,7 +1033,13 @@ def build():
                      "building whose area centroid is inside it; for a point the building holding it, else the nearest "
                      "within 15 m), rows [height m (OSM height, else building:levels × 3.2; 0 = none), min_height m, "
                      "roof:shape, roof:height m, building:colour, roof:colour, x0, y0, …], at most 60. axis: [bearing "
-                     "of the long side of the minimum-area rectangle (degrees from north, 0–180), length, width].",
+                     "of the long side of the minimum-area rectangle (degrees from north, 0–180), length, width]. "
+                     "Tier A/B places outside the scene squares: the OSM feature with the row's Wikidata item (else the "
+                     "same name, no longer than the list's, within 1 km of its point) in a 2 km box; map = atlas map "
+                     "units of its centroid, x = y = 0 and ring / lines / parts in metres around it (x east, y north, "
+                     "map-aligned); a point keeps a building only when it stands inside one. near (every tier A/B row "
+                     f"with a place): the OSM main roads (cls ≤ 3), rail and water within {NEAR_M} m, in its frame, for "
+                     "the placement check (within 5 m of the centroid, off main roads, rail and shores).",
             template="Template from the name's first words (Chùa → pagoda, Đình → dinh, Đền / Miếu / Phủ / Văn Miếu → "
                      "temple, Nhà thờ → church, Tháp … in the Champa provinces → cham_tower, Thánh thất → caodai, Hội "
                      "quán → chinese, Cột cờ → flag_tower, Lăng / Mộ → tomb, Cầu → bridge, Chợ → market, Tượng / Bia / "

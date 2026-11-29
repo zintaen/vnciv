@@ -60,22 +60,50 @@ MAT = {
     "glass_lit": ("#162433", 0.1, 0.0),  # (dark blue glass: the night-window rule lights it)
 }
 USED = {}  # asset → set of material names
+# Surface class of a material → the detail texture the game lays on it (world-space triplanar, assets.js lmMaterial;
+# tools/lm_textures.py draws the atlas): COLOR_0 alpha = code / 15 in the lma packs (they carry no paint tints).
+SURF = {"plain": 0, "plaster": 1, "tiles": 2, "yinyang": 3, "brick": 4, "stone": 5, "wood": 6, "paving": 7, "moss": 8,
+        "metal": 9, "glass": 10, "lacquer": 11, "gilt": 12}
+_SURF_OF = {"plaster": "plaster", "stucco": "plaster", "stone": "stone", "granite": "stone", "marble": "stone",
+            "concrete": "stone", "laterite": "brick", "brick": "brick", "tile_yin": "yinyang", "tile_glazed": "yinyang",
+            "tile": "tiles", "slate": "tiles", "zinc": "metal", "copper": "metal", "iron": "metal", "steel": "metal",
+            "lacquer": "lacquer", "wood": "wood", "gold": "gilt", "gilt": "gilt", "glass": "glass", "paving": "paving",
+            "grass": "moss", "moss": "moss", "earth": "moss"}
 
 
-def mat_add(name, hexc, rough, metal):
+def surf_of(name):
+    """The surface class of a material: its 4th field, else guessed from its name, else plain."""
+    v = MAT[name]
+    if len(v) > 3:
+        return v[3]
+    return next((c for k, c in _SURF_OF.items() if k in name), "plain")
+
+
+def mat_add(name, hexc, rough, metal, surf=None):
+    """A named PBR material; surf: one of SURF (else guessed from the name, see surf_of)."""
     if name not in MAT:
-        MAT[name] = (hexc, rough, metal)
+        MAT[name] = (hexc, rough, metal) + ((surf,) if surf else ())
+    if surf and surf not in SURF:
+        raise SystemExit(f"vnkit_lm: {name}: unknown surface {surf} (one of {', '.join(SURF)})")
     return name
 
 
 class LmAsset(Asset):  # noqa: F821
-    """An Asset whose colours are material names (MAT); records which are used."""
+    """An Asset whose colours are material names (MAT); records which are used and stores each face's surface class
+    in the vertex alpha (tint = 2 × code / 15, since Asset writes alpha = tint / 2)."""
 
     def add(self, part, col, m=None, tint=0, flat=False, bev=0.0):
+        code = 0
         if col in MAT:
             USED.setdefault(self.name, set()).add(col)
+            code = SURF[surf_of(col)]
             col = MAT[col][0]
-        return super().add(part, col, m, tint, flat, bev)
+        return super().add(part, col, m, 2 * code / 15, flat, bev)
+
+    def build(self, collection):
+        r = super().build(collection)
+        r["tint"] = []  # (no paint tints: the alpha is the surface class)
+        return r
 
 
 def landmark(name, scene, key, note="", ao_r=None, night=None, pack=None):
@@ -186,8 +214,30 @@ def srgb_lin(c):
     return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
 
 
+_TEX = {}
+
+
+def surf_image(surf):
+    """The surface's detail texture (tools/lm_textures.py, drawn here with Blender's numpy) as a packed image."""
+    import bpy
+    import numpy as np
+    if surf not in _TEX:
+        sys.path.insert(0, os.path.join(ROOT, "tools"))  # noqa: F821
+        import lm_textures as LT
+        a, _ = LT.maps(surf)
+        n = a.shape[0]
+        im = bpy.data.images.new("lmtex_" + surf, n, n)
+        rgba = np.concatenate([a[::-1], np.ones((n, n, 1))], -1)  # (Blender's rows start at the bottom)
+        im.pixels.foreach_set(rgba.astype(np.float32).ravel())
+        im.pack()
+        _TEX[surf] = (im, LT.TILE_M[surf])
+    return _TEX[surf]
+
+
 def blend_materials(ob, A):
-    """Principled BSDF materials on the object's faces (base colour = the vertex colours with their AO, as the game)."""
+    """Principled BSDF materials on the object's faces: base colour = the vertex colours with their AO (as the game)
+    × the surface's detail texture, box-projected in object space at its tile size (as the game's triplanar), with a
+    bump from it."""
     import bpy
     by_hex = {v[0]: k for k, v in MAT.items()}
     names = []
@@ -201,12 +251,39 @@ def blend_materials(ob, A):
             m = bpy.data.materials.new("lm_" + nm)
             nt = m.node_tree
             p = nt.nodes["Principled BSDF"]
-            hexc, rough, metal = MAT.get(nm, ("#888888", 0.8, 0.0))
+            hexc, rough, metal = MAT.get(nm, ("#888888", 0.8, 0.0))[:3]
             p.inputs["Roughness"].default_value = rough
             p.inputs["Metallic"].default_value = metal
             a = nt.nodes.new("ShaderNodeVertexColor")
             a.layer_name = "Col"
-            nt.links.new(a.outputs["Color"], p.inputs["Base Color"])
+            surf = surf_of(nm) if nm in MAT else "plain"
+            if SURF[surf] in range(1, 9):
+                im, tile = surf_image(surf)
+                tc = nt.nodes.new("ShaderNodeTexCoord")
+                mp = nt.nodes.new("ShaderNodeMapping")
+                mp.inputs["Scale"].default_value = (1 / tile,) * 3
+                tx = nt.nodes.new("ShaderNodeTexImage")
+                tx.image, tx.projection, tx.projection_blend = im, "BOX", 0.25
+                mul = nt.nodes.new("ShaderNodeMix")
+                mul.data_type, mul.blend_type = "RGBA", "MULTIPLY"
+                mul.inputs["Factor"].default_value = 1.0
+                gain = nt.nodes.new("ShaderNodeMix")
+                gain.data_type, gain.blend_type = "RGBA", "MULTIPLY"
+                gain.inputs["Factor"].default_value = 1.0
+                gain.inputs[7].default_value = (1 / 0.925, 1 / 0.925, 1 / 0.925, 1)
+                bump = nt.nodes.new("ShaderNodeBump")
+                bump.inputs["Strength"].default_value = 0.35
+                bump.inputs["Distance"].default_value = 0.02
+                nt.links.new(tc.outputs["Object"], mp.inputs["Vector"])
+                nt.links.new(mp.outputs["Vector"], tx.inputs["Vector"])
+                nt.links.new(a.outputs["Color"], mul.inputs[6])
+                nt.links.new(tx.outputs["Color"], mul.inputs[7])
+                nt.links.new(mul.outputs[2], gain.inputs[6])
+                nt.links.new(gain.outputs[2], p.inputs["Base Color"])
+                nt.links.new(tx.outputs["Color"], bump.inputs["Height"])
+                nt.links.new(bump.outputs["Normal"], p.inputs["Normal"])
+            else:
+                nt.links.new(a.outputs["Color"], p.inputs["Base Color"])
             m.diffuse_color = tuple(srgb_lin(int(hexc[i:i + 2], 16) / 255) for i in (1, 3, 5)) + (1,)
         ob.data.materials.append(m)
     idx = {nm: i for i, nm in enumerate(order)}
@@ -220,7 +297,7 @@ def preview(objs, out_dir, rows):
     S = bpy.context.scene
     S.render.engine = "BLENDER_EEVEE"
     S.render.resolution_x, S.render.resolution_y = 960, 640
-    S.view_settings.view_transform = "AgX"
+    S.view_settings.view_transform = "Standard"  # (the game's plain sRGB output, closer than AgX's washed colours)
     w = bpy.data.worlds.new("sky")
     w.use_nodes = True
     w.node_tree.nodes["Background"].inputs["Color"].default_value = (0.55, 0.68, 0.85, 1)
@@ -232,7 +309,7 @@ def preview(objs, out_dir, rows):
     S.collection.objects.link(cam)
     S.camera = cam
     sun = bpy.data.objects.new("sun", bpy.data.lights.new("sun", "SUN"))
-    sun.data.energy = 4.0
+    sun.data.energy = 3.0
     sun.rotation_euler = (0.75, 0.25, -0.9)
     S.collection.objects.link(sun)
     g = bpy.data.meshes.new("ground")
@@ -316,7 +393,7 @@ def build():
                  "tint": r["tint"], "note": r["note"], "lod": 0,
                  "landmark": {"scene": None if m["scene"] == "vn" else m["scene"], "key": m["key"], "id": m["L"]["id"],
                               "front": round(m["front"], 4), **(m["place"] or {})},
-                 "materials": {k: list(MAT[k]) for k in sorted(USED.get(r["name"], ()))}}
+                 "materials": {k: list(MAT[k][:3]) + [surf_of(k)] for k in sorted(USED.get(r["name"], ()))}}
             if m["kw"]["night"]:
                 e["night"] = m["kw"]["night"]
             kit["assets"][r["name"]] = e

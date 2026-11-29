@@ -16,9 +16,9 @@
 @landmark("lma_caurong", "dn", "Q5305270", note="Dragon Bridge: golden dragon arches 128+200+128 m over the 37.5 m deck, head to the sea",
           ao_r=6.0, night="flood")
 def lma_caurong(A, L):
-    gold = mat_add("caurong_gold", "#d8981a", 0.45, 0.35)  # the painted steel body
-    fin = mat_add("caurong_fin", "#b8760e", 0.5, 0.35)
-    deck = mat_add("caurong_deck", "#55585a", 0.9, 0.0)  # asphalt
+    gold = mat_add("caurong_gold", "#d8981a", 0.45, 0.35, "metal")  # the painted steel body
+    fin = mat_add("caurong_fin", "#b8760e", 0.5, 0.35, "metal")
+    deck = mat_add("caurong_deck", "#55585a", 0.9, 0.0, "paving")  # asphalt
     walk = mat_add("caurong_walk", "#b7aa95", 0.85, 0.0)
     BEAR = radians(88.0)  # the OSM outline's long side
     F = frame(BEAR, -74.8 + 0.0, -1.25 - 1.3)  # main span centre: scene (0, -1.25), the row at (74.8, 1.3)

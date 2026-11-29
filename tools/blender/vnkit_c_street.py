@@ -5,6 +5,11 @@
 #  - thuyền thúng / thúng: woven bamboo strips, https://vi.wikipedia.org/wiki/Thuyền_thúng
 #  - QCVN 41:2019/BGTVT Art. 16 Table 1: round sign D = 70 cm (red rim 10 cm, bar 5 cm), triangle side L = 70 cm,
 #    octagon 60 cm, https://hethongphapluat.com/quy-chuan-ky-thuat-quoc-gia-qcvn-41-2019-bgtvt-ve-bao-hieu-duong-bo/dieu-16
+#  - cờ: Hiến pháp 2013 Art. 13 (red field, width 2/3 of the length, centred yellow five-pointed star); star points
+#    1/5 of the length from the centre, https://vi.wikipedia.org/wiki/Quốc_kỳ_Việt_Nam
+#  - bàn thờ: common Lỗ Ban altar size 153 x 61 x 127 cm (furniture makers' catalogues; approx.)
+#  - đèn ông sao ~0.5 m, quạt nan ~0.4 m, giếng đá ong 1.2 m inside (Đường Lâm wells), cổng làng 5-6 m wide, cây đa
+#    ~15 m: sized from photos of common examples, approx.
 # Everything else is sized from common objects and marked "approx." in ASSETS.md.
 import random as _rnd
 
@@ -403,3 +408,320 @@ def rom_ra(A):
     for _ in range(10):
         a, d = rnd.uniform(0, 6.28), rnd.uniform(1.0, 1.4)
         A.add(box(0.5, 0.02, 0.05), "straw", M(sin(a) * d, 0.02, cos(a) * d, 0, a + rnd.uniform(-0.6, 0.6), 0))
+
+
+# ======================================================== small hand props ============================================
+def s_star(R, r, n=5, a0=0.0):
+    """A star outline in a plane [(u, v)…]: n points at radius R, the inner corners at r (counter-clockwise)."""
+    return [((R if k % 2 == 0 else r) * sin(a0 + pi * k / n), (R if k % 2 == 0 else r) * cos(a0 + pi * k / n)) for k in range(2 * n)]
+
+
+@asset("quat", CP, note="quạt nan: a round hand fan of split bamboo ribs fanned from a bamboo handle and covered with paper "
+       "(paint A), ~0.42 m long; origin at the handle's end, the face upright along +y", ground=False, wear=0.15)
+def quat(A):
+    A.add(cyl(0.009, 0.011, 0.13, 6), "bamboo", M(0, 0.065, 0))
+    face = [(0.0, 0.12)] + [(0.14 * sin(a), 0.27 + 0.14 * cos(a)) for a in [-2.2 + 4.4 * k / 14 for k in range(15)]]
+    A.add(prism([(u, v) for u, v in face], 0.004, -0.002), "fabric", M(0, 0, 0, -pi / 2, 0, 0), tint=1)  # plan (x, z) -> upright
+    for k in range(9):
+        a = -1.9 + 3.8 * k / 8
+        A.add(box(0.005, 0.15, 0.006), "bamboo_old", M(0.07 * sin(a), 0.2 + 0.07 * cos(a), 0, 0, 0, -a))
+    A.add(sweep([(0.14 * sin(a), 0.27 + 0.14 * cos(a), 0) for a in [-2.2 + 4.4 * k / 14 for k in range(15)]], 0.004, 4), "bamboo")
+
+
+@asset("long_den", CP, note="đèn ông sao: the Trung thu five-pointed star lantern of a bamboo frame covered in red cellophane "
+       "(paint A), 0.5 m across, with paper tassels at two points and a candle inside, carried on a 0.9 m bamboo stick; "
+       "origin at the stick's foot", ground=False, wear=0.1)
+def long_den(A):
+    st = s_star(0.25, 0.1)
+    cy = 1.12
+    A.add(loft([[(u, cy + v, -0.045) for u, v in st], [(u, cy + v, 0.045) for u, v in st]]), "fabric", tint=1)
+    for i in range(10):  # bamboo frame along the edges, both faces
+        (u0, v0), (u1, v1) = st[i], st[(i + 1) % 10]
+        for z in (-0.047, 0.047):
+            A.add(sweep([(u0, cy + v0, z), (u1, cy + v1, z)], 0.004, 4), "bamboo")
+    for k in range(0, 10, 2):  # spokes from the hub to the points (the frame's inner bracing)
+        A.add(sweep([(0, cy, 0.05), (st[k][0] * 0.95, cy + st[k][1] * 0.95, 0.05)], 0.003, 3), "bamboo_old")
+    A.add(cyl(0.012, 0.012, 0.04, 6), "sign_white", M(0, cy - 0.02, 0))   # candle
+    A.add(sphere(0.008, 6, 3), "glass_lamp", M(0, cy + 0.01, 0))
+    for k in (4, 6):  # tassels hanging from the lower points
+        u, v = st[k]
+        for j in range(5):
+            A.add(box(0.012, 0.22, 0.002), "fabric", M(u + (j - 2) * 0.012, cy + v - 0.11, 0, 0, 0, (j - 2) * 0.06), tint=2)
+    A.add(cyl(0.011, 0.013, 0.95, 6), "bamboo", M(0, 0.475, 0.06))
+    A.add(sweep([(0, 0.92, 0.06), (0, cy + st[5][1], 0.0)], 0.006, 4), "bamboo")
+
+
+# ======================================================== Tết ==========================================================
+def s_pot(A, m, r=0.24, h=0.36, col="ceramic_glaze"):
+    """A glazed flower pot with a foot and a rolled lip, soil on top."""
+    A.add(lathe([(0, 0), (r * 0.62, 0), (r * 0.66, 0.04), (r * 0.6, 0.06), (r * 0.9, h * 0.55), (r, h * 0.92), (r * 1.06, h),
+                 (r * 0.98, h * 1.02), (r * 0.9, h * 0.95), (0, h * 0.95)], 14), col, m)
+    A.add(cyl(r * 0.88, r * 0.88, 0.01, 14), "#3a2a1c", m @ M(0, h * 0.93, 0))
+
+
+@asset("cay_quat", CP, note="cây quất Tết: a kumquat bush ~1.3 m in a glazed pot, a dense round crown hung with orange fruit "
+       "and a few red envelopes (blank) on the branches", wear=0.15)
+def cay_quat(A):
+    rnd = _rnd.Random(21)
+    s_pot(A, M(), 0.26, 0.4, "#2f4f6f")
+    for a in (0.3, 2.4, 4.4):
+        A.add(sweep([(0, 0.38, 0), (0.08 * sin(a), 0.65, 0.08 * cos(a)), (0.22 * sin(a), 0.95, 0.22 * cos(a))], [0.03, 0.02, 0.012], 5), "wood_dark")
+    crown(A, rnd, 0, 0.98, 0, 0.42, 0.33, 0.42, 14, ["#2f6a2c", "#3a7a32", "#285e28"], 0.4, 0.6)  # noqa: F821 (vnkit.py)
+    for _ in range(46):  # fruit on the crown's surface
+        th, ph = rnd.uniform(0, 6.28), rnd.uniform(-0.9, 1.2)
+        A.add(sphere(0.022, 6, 4), "#f08a1a", M(0.46 * cos(ph) * sin(th), 0.98 + 0.36 * sin(ph), 0.46 * cos(ph) * cos(th)))
+    for k in range(3):
+        th = 0.8 + k * 2.1
+        A.add(box(0.07, 0.12, 0.004), "sign_red", M(0.47 * sin(th), 0.9, 0.47 * cos(th), 0, th, 0))
+
+
+@asset("cay_dao", CP, note="cây đào Tết: a peach-blossom branch tree ~1.8 m in a glazed pot, bare dark branches with pink "
+       "blossom clusters (paint A, so bích đào / phai / bạch are paints) and a few young leaves", wear=0.1)
+def cay_dao(A):
+    rnd = _rnd.Random(22)
+    s_pot(A, M(), 0.28, 0.42, "#7a2a20")
+    tips = []
+
+    def branch(p, d, L, r, depth):
+        q = (p[0] + d[0] * L, p[1] + d[1] * L, p[2] + d[2] * L)
+        mid = (p[0] + d[0] * L / 2 + rnd.uniform(-0.04, 0.04), p[1] + d[1] * L / 2, p[2] + d[2] * L / 2 + rnd.uniform(-0.04, 0.04))
+        A.add(sweep([p, mid, q], [r, r * 0.85, r * 0.7], 5), "wood_dark")
+        if depth == 0:
+            tips.append(q); return
+        for _ in range(2 if depth > 1 else 3):
+            a, t = rnd.uniform(0, 6.28), rnd.uniform(0.35, 0.8)
+            nd = (d[0] * 0.6 + sin(a) * t, d[1] * 0.75 + 0.25, d[2] * 0.6 + cos(a) * t)
+            n = (nd[0] ** 2 + nd[1] ** 2 + nd[2] ** 2) ** 0.5
+            branch(q, (nd[0] / n, nd[1] / n, nd[2] / n), L * 0.68, r * 0.62, depth - 1)
+            tips.append(q)
+    branch((0, 0.4, 0), (0.05, 1, 0.0), 0.5, 0.045, 3)
+    for p in tips:
+        for _ in range(4):
+            A.add(sphere(rnd.uniform(0.025, 0.04), 6, 4), "fabric", M(p[0] + rnd.uniform(-0.07, 0.07), p[1] + rnd.uniform(-0.08, 0.05), p[2] + rnd.uniform(-0.07, 0.07)), tint=1)
+        A.add(sphere(0.02, 5, 3), "#6a9a3a", M(p[0] + 0.03, p[1] + 0.02, p[2], 0, 0, 0, 1.6, 0.5, 1))
+
+
+# ======================================================== ancestral altar ============================================
+def s_cau_doi(A, x, y, z, h=1.6, w=0.26, gold=True):
+    """One câu đối board: lacquer red with a gilt border, blank (no characters anywhere in the kit)."""
+    A.add(box(w, h, 0.03), "wood_lacquer_red", M(x, y, z), bev=0.006)
+    if gold:
+        for sx in (1, -1):
+            A.add(box(0.012, h - 0.04, 0.008), "gold_leaf", M(x + sx * (w / 2 - 0.02), y, z + 0.017))
+        for sy in (1, -1):
+            A.add(box(w - 0.04, 0.012, 0.008), "gold_leaf", M(x, y + sy * (h / 2 - 0.02), z + 0.017))
+
+
+@asset("cau_doi", CP, note="câu đối: a pair of vertical lacquered red boards with gilt borders, 1.6 x 0.26 m, hung 0.9 m apart "
+       "either side of an altar or a door (blank: the kit carries no characters); origin on the floor between them, "
+       "boards facing +z, against a wall at z = 0", ground=False, wear=0.1)
+def cau_doi(A):
+    for sx in (1, -1):
+        s_cau_doi(A, sx * 0.45, 1.75, 0.02)
+
+
+@asset("ban_tho", CP, note="bàn thờ gia tiên: a carved dark wood altar 1.53 x 0.61 m (a Lỗ Ban size), its top at 1.27 m on a "
+       "stepped base, with a bronze incense bowl (bát hương), two candlesticks, a five-fruit tray (mâm ngũ quả), vases of "
+       "flowers, cups and a framed board behind (blank), a blank câu đối pair either side; faces +z, back at z = -0.31",
+       wear=0.15)
+def ban_tho(A):
+    W_, D_, H = 1.53, 0.61, 1.27
+    A.add(box(W_ + 0.06, 0.05, D_ + 0.04), "wood_dark", M(0, H - 0.025, 0), bev=0.01)              # top
+    A.add(box(W_ - 0.04, 0.16, D_ - 0.06), "wood_dark", M(0, H - 0.13, 0))                           # apron with carvings
+    for k in range(5):
+        A.add(box(0.22, 0.1, 0.01), "gold_leaf", M(-0.6 + k * 0.3, H - 0.13, D_ / 2 - 0.025))
+    for sx in (1, -1):
+        for sz in (1, -1):
+            A.add(lathe([(0.05, 0), (0.045, 0.12), (0.035, 0.2), (0.035, H - 0.25), (0.045, H - 0.2), (0, H - 0.2)], 8),
+                  "wood_dark", M(sx * (W_ / 2 - 0.06), 0, sz * (D_ / 2 - 0.06)))
+    A.add(box(W_ - 0.1, 0.03, D_ - 0.1), "wood_dark", M(0, 0.35, 0))                                # lower shelf
+    A.add(box(W_ - 0.3, 0.2, D_ - 0.25), "wood_dark", M(0, H + 0.1, -0.1))                          # raised step at the back
+    Y, Y2 = H, H + 0.2
+    # bát hương (bronze), incense sticks, candlesticks, cups, vases, the fruit tray
+    A.add(lathe([(0, 0), (0.07, 0), (0.08, 0.02), (0.1, 0.06), (0.11, 0.13), (0.1, 0.14), (0.0, 0.13)], 14), "gold_leaf", M(0, Y2, -0.1))
+    for k in range(5):
+        A.add(cyl(0.002, 0.002, 0.3, 3), "#8a2a1a", M(-0.03 + 0.015 * k, Y2 + 0.27, -0.1, 0.03 * (k - 2), 0, 0.04 * (k - 2)))
+    for sx in (1, -1):
+        A.add(lathe([(0.06, 0), (0.06, 0.02), (0.015, 0.04), (0.015, 0.28), (0.05, 0.3), (0.05, 0.31), (0, 0.31)], 10), "gold_leaf", M(sx * 0.4, Y2, -0.1))
+        A.add(cyl(0.018, 0.018, 0.1, 8), "sign_red", M(sx * 0.4, Y2 + 0.36, -0.1))
+        A.add(lathe([(0, 0), (0.05, 0), (0.06, 0.08), (0.04, 0.2), (0.05, 0.26), (0, 0.24)], 10), "ceramic_glaze", M(sx * 0.62, Y, -0.12))
+        for j in range(5):  # cúc vàng in the vase
+            A.add(sphere(0.035, 6, 4), "#e8b42a", M(sx * 0.62 + 0.05 * sin(j * 1.3), Y + 0.33 + 0.03 * (j % 2), -0.12 + 0.05 * cos(j * 1.3)))
+        A.add(cyl(0.022, 0.018, 0.04, 8), "ceramic_glaze", M(sx * 0.15, Y2 + 0.02, 0.02))  # chén nước
+    A.add(lathe([(0, 0), (0.05, 0), (0.05, 0.1), (0.17, 0.14), (0.18, 0.16), (0, 0.15)], 14), "gold_leaf", M(0, Y, 0.15))  # mâm bồng
+    A.add(sphere(0.12, 10, 6, y0=0), "#e0c040", M(0, Y + 0.16, 0.15, 0, 0, 0, 1, 0.6, 1))           # bananas under (nải chuối) as a mound
+    rnd = _rnd.Random(24)
+    for i, c in enumerate(["#f08a1a", "#e8c020", "#8ab030", "#c8302a", "#f08a1a", "#6a9a2a", "#e8c020"]):
+        a = i * 0.9
+        A.add(sphere(0.045, 7, 5), c, M(0.08 * sin(a), Y + 0.25 + rnd.uniform(0, 0.04) + (0.05 if i == 6 else 0), 0.15 + 0.08 * cos(a)))
+    A.add(box(0.7, 0.5, 0.03), "wood_lacquer_red", M(0, Y + 0.75, -D_ / 2 + 0.02), bev=0.01)          # board (blank)
+    A.add(box(0.74, 0.54, 0.02), "gold_leaf", M(0, Y + 0.75, -D_ / 2 + 0.005))
+    for sx in (1, -1):
+        s_cau_doi(A, sx * 0.95, Y + 0.6, -D_ / 2 + 0.02, 1.4, 0.22)
+
+
+# ======================================================== flag ========================================================
+@asset("co", CP, note="cờ đỏ sao vàng on a 4 m pole (household / street flag): a 1.2 x 0.8 m red field (width 2/3 of the "
+       "length) with a centred yellow five-pointed star whose points lie 1/5 of the length from its centre, slightly "
+       "waved; origin at the pole foot, the flag flying toward +x", wear=0.1)
+def co(A):
+    Hp, L_, W_ = 4.0, 1.2, 0.8
+    A.add(cyl(0.018, 0.024, Hp, 8), "galv", M(0, Hp / 2, 0))
+    A.add(sphere(0.03, 8, 4), "gold_leaf", M(0, Hp + 0.02, 0))
+    A.add(cyl(0.05, 0.06, 0.08, 8), "concrete", M(0, 0.04, 0))
+    y0 = Hp - 0.05 - W_
+    nx, ny = 12, 2
+
+    def wav(x):
+        return 0.04 * sin(x / L_ * 2.5 * pi) * (x / L_)
+    V, F = [], []
+    for j in range(ny + 1):
+        for i in range(nx + 1):
+            x = 0.025 + L_ * i / nx
+            V.append((x, y0 + W_ * j / ny, wav(x - 0.025)))
+    for j in range(ny):
+        for i in range(nx):
+            a = j * (nx + 1) + i
+            F.append((a, a + 1, a + nx + 2, a + nx + 1))
+    n = len(V)
+    A.add((V + [(x, y, z - 0.003) for x, y, z in V], F + [tuple(reversed([i + n for i in f])) for f in F]), "sign_red")
+    cx, cyy = 0.025 + L_ / 2, y0 + W_ / 2
+    st = s_star(L_ / 5, L_ / 5 * 0.382)
+    for zo in (0.002, -0.005):  # both faces
+        A.add(([(cx + u, cyy + v, wav(cx + u - 0.025) + zo) for u, v in st] + [(cx, cyy, wav(cx - 0.025) + zo)],
+               [(10, k, (k + 1) % 10) if zo > 0 else (10, (k + 1) % 10, k) for k in range(10)]), "sign_yellow")
+
+
+# ======================================================== village =====================================================
+@asset("hang_rao_tre", CP, note="hàng rào tre: a 3 m x 1.2 m village bamboo fence segment: a post every 1.5 m, three split-bamboo "
+       "rails and close vertical slats tied on; tileable along x (the post at +x belongs to the next segment)", wear=0.4)
+def hang_rao_tre(A):
+    rnd = _rnd.Random(31)
+    for x in (-1.5, 0.0):
+        A.add(cyl(0.04, 0.045, 1.4, 7), "bamboo_old", M(x, 0.7, 0))
+        A.add(cyl(0.042, 0.042, 0.02, 7), "bamboo", M(x, 0.95, 0))  # node
+    for y in (0.25, 0.7, 1.1):
+        A.add(cyl(0.022, 0.022, 3.0, 5), "bamboo", M(0, y, 0.05, 0, 0, pi / 2))
+    for k in range(30):
+        x = -1.45 + k * 0.1
+        h = 1.15 + rnd.uniform(-0.05, 0.06)
+        A.add(box(0.035, h, 0.01), "bamboo" if k % 3 else "bamboo_old", M(x, h / 2 + 0.02, 0.08, 0, rnd.uniform(-0.15, 0.15), rnd.uniform(-0.03, 0.03)))
+    for x in (-1.5, 0.0):
+        for y in (0.25, 0.7, 1.1):
+            A.add(box(0.06, 0.03, 0.12), "rattan", M(x, y, 0.04))  # lashings
+
+
+@asset("gieng_lang", CP, note="giếng làng: a round village well of laterite (đá ong) blocks, 1.2 m inner diameter, wall 0.7 m "
+       "high and 0.25 m thick, water 1 m down, a paved apron, a bamboo-pole bucket (gầu) resting on the rim", wear=0.5)
+def gieng_lang(A):
+    ri, ro, h = 0.6, 0.85, 0.7
+    for k in range(4):  # block courses, staggered, alternating tone
+        A.add(lathe([(ro, k * h / 4), (ro, (k + 1) * h / 4 - 0.008), (ri, (k + 1) * h / 4 - 0.008), (ri, k * h / 4)], 12, phase=(k % 2) * pi / 12),
+              "#9a5a34" if k % 2 else "#8a4e2c")
+    A.add(lathe([(ri, -1.0), (ri, h), (ri - 0.001, h)], 12), "#5a3a24")  # inner wall
+    A.add(lathe([(ri, -1.0), (0, -1.0)], 12), "water")
+    A.add(lathe([(ro + 0.03, h - 0.01), (ro + 0.03, h + 0.05), (ri - 0.02, h + 0.05), (ri - 0.02, h - 0.01)], 12), "stone")  # cap
+    A.add(lathe([(1.3, 0.0), (1.3, 0.05), (ro, 0.05), (ro, 0.0)], 12), "stone")  # apron
+    A.add(lathe([(0, 0), (0.12, 0), (0.15, 0.22), (0.14, 0.23), (0, 0.02)], 10), "steel_dark", M(0.45, h + 0.05, 0.62, 0.3, 0, 0))  # gầu tôn
+    A.add(cyl(0.018, 0.018, 2.2, 6), "bamboo", M(-0.2, h + 0.4, 0.75, 0, 0, 1.2))
+
+
+@asset("cong_lang", CP, note="cổng làng (Northern delta): a 5.6 m wide brick-and-lime gate, an arched 2.4 m x 2.9 m passage "
+       "under a tiled double-eaved roof with curled corners, two side pillars topped by lotus finials, a blank name "
+       "plaque over the arch (no characters); faces +z, origin at the threshold centre", wear=0.55)
+def cong_lang(A):
+    Wg, Dg, Hw = 3.6, 1.2, 3.6
+    # the gate block with an arched opening: two piers + a lintel band with an arch
+    pw = (Wg - 2.4) / 2
+    for sx in (1, -1):
+        A.add(box(pw, Hw, Dg), "concrete", M(sx * (1.2 + pw / 2), Hw / 2, 0), bev=0.02)
+    arc = [(1.2 * cos(a), 2.3 + 0.6 * sin(a)) for a in [pi * k / 10 for k in range(11)]]
+    sec = [(1.2, Hw)] + arc + [(-1.2, Hw)]
+    A.add(loft([[(x, y, Dg / 2) for x, y in sec], [(x, y, -Dg / 2) for x, y in sec]]), "concrete")
+    A.add(box(Wg + 0.1, 0.12, Dg + 0.1), "stone", M(0, 0.06, 0))
+    A.add(box(1.4, 0.45, 0.04), "wood_lacquer_red", M(0, 3.25, Dg / 2 + 0.02))   # plaque (blank)
+    A.add(box(1.48, 0.53, 0.02), "gold_leaf", M(0, 3.25, Dg / 2 + 0.005))
+    # two-tier roof: gable roofs with eaves, ridge along x, curled corner tips
+    for y0, w, l, hh in ((Hw, Dg + 1.0, Wg + 0.8, 0.7), (Hw + 0.95, Dg + 0.6, Wg - 0.4, 0.6)):
+        if y0 > Hw:
+            A.add(box(Wg - 0.8, 0.95, Dg - 0.2), "concrete", M(0, Hw + 0.475, 0))
+        A.add(gable(w, l, hh, 0.0, y0), "terracotta", M(0, 0, 0, 0, pi / 2, 0))
+        A.add(box(l + 0.2, 0.12, 0.14), "concrete", M(0, y0 + hh, 0))  # ridge
+        for sx in (1, -1):
+            for sz in (1, -1):
+                A.add(sweep([(sx * l / 2, y0 + 0.05, sz * w / 2), (sx * (l / 2 + 0.2), y0 + 0.2, sz * (w / 2 + 0.1)), (sx * (l / 2 + 0.25), y0 + 0.45, sz * (w / 2 + 0.12))],
+                            [0.07, 0.05, 0.02], 5), "concrete")
+    # side wings with pillars and lotus finials
+    for sx in (1, -1):
+        A.add(box(0.8, 2.2, 0.35), "concrete", M(sx * (Wg / 2 + 0.4), 1.1, 0))
+        A.add(box(0.45, 3.2, 0.45), "concrete", M(sx * (Wg / 2 + 1.0), 1.6, 0), bev=0.02)
+        A.add(lathe([(0.2, 0), (0.25, 0.08), (0.12, 0.3), (0.05, 0.42), (0, 0.48)], 8), "concrete", M(sx * (Wg / 2 + 1.0), 3.2, 0))
+    for x in (-Wg / 2 - 1.0, Wg / 2 + 1.0, -1.5, 1.5):  # moss at the foot
+        A.add(box(0.5, 0.25, Dg * 0.3 + 0.1), "#5a6a3a", M(x * 0.98, 0.12, 0.2))
+
+
+@asset("ben_nuoc", CP, note="bến nước: a village landing: six stone steps (0.18 m rise, 0.35 m tread) down 1.1 m from the bank "
+       "to a 1.6 x 1.2 m plank platform on bamboo piles at the water line, a mooring post; origin at the top step on "
+       "the bank, steps going down toward +z (the water)", wear=0.6)
+def ben_nuoc(A):
+    W_ = 1.6
+    for k in range(6):
+        A.add(box(W_, 0.18, 0.4), "stone", M(0, -0.09 - 0.18 * k, 0.2 + 0.35 * k), bev=0.015)
+    for sx in (1, -1):  # side cheeks
+        A.add(loft([[(sx * (W_ / 2 + 0.1 * (1 + s)), y, z) for y, z in ((0.05, 0.0), (-1.1, 2.1), (-1.1, 0.0))] for s in (0, 1)]), "concrete")
+    zp = 2.1 + 0.6
+    A.add(box(W_, 0.06, 1.2), "wood_weathered", M(0, -1.1, zp))
+    for k in range(8):
+        A.add(box(W_, 0.012, 0.14), "wood" if k % 2 else "wood_weathered", M(0, -1.064, zp - 0.53 + k * 0.152))
+    for sx in (1, -1):
+        for sz in (1, -1):
+            A.add(cyl(0.05, 0.05, 1.4, 6), "bamboo_old", M(sx * 0.72, -1.7, zp + sz * 0.52))
+    A.add(cyl(0.07, 0.08, 1.2, 8), "wood_dark", M(0.72, -0.6, zp + 0.62))
+    A.add(sweep([(0.72, -0.2, zp + 0.66), (0.4, -0.9, zp + 1.2), (0.2, -1.15, zp + 1.6)], 0.012, 4), "#6a5a3a")  # mooring rope
+
+
+# ======================================================== cây đa =======================================================
+@asset("cay_da", CP, note="cây đa đầu làng: an old banyan ~15 m tall and 16 m across: a fluted, buttressed trunk, thick limbs, "
+       "aerial roots hanging and rooting as pillar trunks, a wide dark crown, and a small stone shrine (miếu) on a "
+       "laterite plinth at its foot", wear=0.3)
+def cay_da(A):
+    rnd = _rnd.Random(41)
+    bark, bark2 = "#7d6a55", "#6a5845"
+    # fluted trunk: a lathe would be round; a loft of wavy sections reads as merged stems
+    secs = []
+    for y, r, f in ((0.0, 2.0, 0.35), (0.6, 1.5, 0.28), (2.0, 1.15, 0.2), (4.0, 1.0, 0.16), (5.6, 1.1, 0.14)):
+        secs.append([((r + f * sin(7 * a + y)) * sin(a), y, (r + f * sin(7 * a + y)) * cos(a)) for a in [2 * pi * k / 28 for k in range(28)]])
+    A.add(loft(secs), bark)
+    for k in range(7):  # buttress roots
+        a = 2 * pi * k / 7 + 0.3
+        A.add(sweep([(1.2 * sin(a), 1.4, 1.2 * cos(a)), (2.2 * sin(a), 0.4, 2.2 * cos(a)), (3.0 * sin(a), -0.05, 3.0 * cos(a))], [0.4, 0.22, 0.08], 6, 0.6), bark2)
+    limbs = []
+    for k in range(6):  # main limbs
+        a = 2 * pi * k / 6 + rnd.uniform(-0.3, 0.3)
+        L = rnd.uniform(5.0, 7.0)
+        p1 = (sin(a) * L * 0.45, 7.2 + rnd.uniform(-0.5, 0.5), cos(a) * L * 0.45)
+        p2 = (sin(a) * L, 8.6 + rnd.uniform(-0.6, 0.8), cos(a) * L)
+        A.add(sweep([(0, 5.2, 0), p1, p2], [0.6, 0.35, 0.15], 7), bark)
+        limbs.append((a, L, p1, p2))
+    for a, L, p1, p2 in limbs:  # aerial roots from the limbs; some thick pillar roots reach the ground
+        for j in range(5):
+            t = rnd.uniform(0.3, 1.0)
+            x, y, z = p1[0] + (p2[0] - p1[0]) * t, p1[1] + (p2[1] - p1[1]) * t, p1[2] + (p2[2] - p1[2]) * t
+            pillar = j == 0
+            yb = 0.0 if pillar else rnd.uniform(1.5, 4.5)
+            A.add(sweep([(x, y, z), (x + rnd.uniform(-0.1, 0.1), (y + yb) / 2, z + rnd.uniform(-0.1, 0.1)), (x, yb, z)],
+                        [0.12, 0.13, 0.18] if pillar else [0.04, 0.03, 0.015], 5 if pillar else 3), bark2)
+    for _ in range(26):  # crown
+        while True:
+            u, w = rnd.uniform(-1, 1), rnd.uniform(-1, 1)
+            if u * u + w * w <= 1:
+                break
+        A.add(blob(rnd.uniform(1.8, 2.6), 7, 4), rnd.choice(["#2f5f2c", "#3a6b32", "#2a5528", "#456f36"]),
+              M(u * 6.5, 10.2 + rnd.uniform(-0.8, 1.6) - 1.2 * (u * u + w * w), w * 6.5, 0, rnd.uniform(0, 6), 0, 1, 0.6, 1))
+    # miếu: a small stone shrine on a plinth in front of the trunk (+z)
+    sz = 3.4
+    A.add(box(1.6, 0.5, 1.4), "#8a4e2c", M(0, 0.25, sz), bev=0.02)
+    A.add(box(0.9, 0.8, 0.8), "concrete", M(0, 0.9, sz))
+    A.add(box(0.4, 0.45, 0.05), "#3a2a20", M(0, 0.85, sz + 0.41))
+    A.add(gable(1.3, 1.2, 0.45, 0.0, 1.3), "terracotta", M(0, 0, sz))
+    A.add(lathe([(0, 0), (0.08, 0), (0.1, 0.08), (0, 0.08)], 8), "gold_leaf", M(0, 0.5, sz + 0.55))

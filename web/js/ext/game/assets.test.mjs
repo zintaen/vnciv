@@ -17,6 +17,14 @@ A.configure({
 });
 const kit = JSON.parse(file(new URL("assets/game/kit.json", WEB)));
 
+// culture3d triangle budgets per asset (assets authored with materials, kit.json "pbr")
+function triBudget(n) {
+  if (/^veh_(underbone|scooter|xeom|xichlo|bagac)$/.test(n)) return 5000;
+  if (/^veh_(taxi|congnong|xebo)$/.test(n)) return 6000;
+  if (/^(non_la|quat|long_den)$/.test(n)) return 1500;
+  if (n === "cay_da") return 12000;
+  return 9000;
+}
 // budgets: the whole kit ≤ 3 MB, no pack over 1 MB; every scene's landmark packs exist; core lists real packs
 const total = Object.values(kit.packs).reduce((s, p) => s + p.bytes, 0);
 assert.equal(total, kit.total_bytes);
@@ -61,6 +69,7 @@ for (const [name, m] of Object.entries(kit.assets)) {
   assert.equal(!!rm, !!m.pbr, `${name} rm vs kit.json pbr`);
   if (rm) { assert.equal(rm.itemSize, 2); assert.equal(rm.count, m.verts); for (const v of rm.array) assert.ok(v >= 0 && v <= 1, `${name} rm`); }
   for (const v of pos.array) assert.ok(Number.isFinite(v));
+  if (m.pbr) assert.ok(m.tris <= triBudget(name), `${name} ${m.tris} tris > ${triBudget(name)}`); // culture3d budgets (DATA_CONTRACTS)
 }
 // fallbacks: a missing asset uses the procedural shape (or null); a missing pack resolves empty
 const fake = { attributes: {} };

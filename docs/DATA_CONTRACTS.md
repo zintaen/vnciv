@@ -2289,6 +2289,33 @@ island ferries.
 x, y), `states` (34 new provinces → region of the former province holding the seat), `tet_months`, `rain_mm`,
 `raincoat_share`, `rules`. Tests: `node web/js/ext/street/atlas-v.test.mjs`, `tests/test_transit.py`.
 
+## Culture objects and kit materials (stream culture3d: tools/blender/vnkit_c*.py)
+
+**Kit materials** (any pack): an asset authored with named materials (`vnkit_lib.MAT`: paint, chrome, alu, rubber,
+glass, bamboo, wood, lacquer, terracotta, retro-reflective sign sheeting…) carries a per-vertex GLB attribute `_RM`
+(uint8 normalized VEC2: roughness, metalness; parts given a plain hex colour get 0.8, 0) and kit.json `"pbr": true`.
+`assets.js parsePack()` exposes it as geometry attribute `rm` (itemSize 2, 0..1); the Lambert material ignores it, the
+realistic tier (stream look) reads it. `COLOR_0` stays the albedo × baked AO; with `Asset(wear=…)` it also holds baked
+grime (road dust on the lowest 0.7 m, blotchy dirt, darker in crevices) and `_RM` gets the matching roughness rise.
+The same values are in the `.blend` as corner colour attribute `RM` (R roughness, G metalness) for baking.
+
+**Replaced ids**: vnkit_c.py's `replace(id, pack)` swaps the model behind an existing id (same pack, same paint A/B
+meaning, `lights` anchors re-measured for vehicles2 ids), so world.js, ride.js, vehicles_v.js and sacred/plan.js keep
+working. Footprints follow published dimensions (sources in each vnkit_c_*.py header).
+
+**`culture` pack** (`assets/game/culture.glb.gz`, not in kit.json `core`, nothing loads it yet): new iconic objects
+and small village / Tết / street structures (pho_stall, tra_da, non_la, ganh_hang_rong, lua_phoi, train_se,
+metro_car, boat_junk, cay_da, cong_lang, …; the list and their paints are in kit.json and ASSETS.md). Load with
+`loadPack("culture")` then `getAsset(id)` like any pack. The order they were made in and the rule that ranks them:
+`python3 tools/culture3d_rank.py` (table in ASSETS.md). Budgets (checked in assets.test.mjs): two-wheelers ≤ 5000
+tris, cars / farm vehicles ≤ 6000, buses, rail cars, gondolas, boats and stall sets ≤ 9000, hand props ≤ 1500,
+cây đa ≤ 12000; the whole kit ≤ 3 MB gzipped, no pack over 1 MB.
+
+Build: `blender -b --factory-startup -P tools/blender/vnkit.py` then `vnkit_v.py` then `vnkit_n.py` (each rewrites its
+packs' kit.json entries), then `node web/js/ext/game/assets.test.mjs`. Preview without writing packs:
+`blender -b --factory-startup -P tools/blender/vnkit_c_sheet.py -- OUT [id …]` and
+`uv run --with pillow python tools/culture3d_sheet.py OUT sheet.png`.
+
 ## Regional life (phase R: pipeline/build/ext_regions.py, web/js/ext/regions/)
 
 **regions.json** (~51 kB; sources `pipeline/sources_regions.py`: Vietnamese / English Wikipedia extracts and Wikidata

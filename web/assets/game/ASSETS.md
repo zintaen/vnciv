@@ -7,6 +7,7 @@ Low-poly models for the role-play mode ("Nhập vai"), loaded by `web/js/ext/gam
 | what | source | author | licence | date |
 |---|---|---|---|---|
 | every model below (84) | made in code by `tools/blender/vnkit.py` (+ `vnkit_lib.py`, `glb.py`); the `vehicles2` pack (phase V) by `tools/blender/vnkit_v.py`, Blender 5.3.0; the `.blend` copy is `tools/blender/vnkit.blend` | the vnciv project | the repository's licence (MIT) | 2026-11-29 |
+| the `nature` pack (55 models: crops, trees, places of worship, landscape landmarks, craft stations, fire/reef effects, Vietnamese road signs after QCVN 41:2019 with plate text slots) | made in code by `tools/blender/vnkit_n.py`, Blender 5.3.0; no third-party meshes, no brand logos | the vnciv project | the repository's licence (MIT) | 2026-11-29 |
 | GLTFLoader, BufferGeometryUtils, SkeletonUtils (loader code, not assets) | three.js r187, `examples/jsm/` via https://cdn.jsdelivr.net/npm/three@0.187.0/ (imports pointed at `../../three.module.js`), in `web/js/vendor/three/addons/` | three.js authors | MIT (`web/js/vendor/three/LICENSE`) | 2026-11-29 |
 
 The rigged characters and the drivable vehicles (G5a) are documented in [chars/CHARS.md](chars/CHARS.md).
@@ -45,7 +46,7 @@ with the landmark pack for hcm, hn and dn only (kit.json "scenes"); see "G1.7 bi
 Rebuild: `blender -b --factory-startup -P tools/blender/vnkit.py` (all packs, ~3 s; `-- trees people` for some), then
 `node web/js/ext/game/assets.test.mjs`.
 
-## Assets (mirrors kit.json; total 683 kB)
+## Assets (mirrors kit.json; total 816 kB)
 
 
 ### `animals` — animals.glb.gz, 24.1 kB (5 assets)
@@ -106,6 +107,66 @@ Rebuild: `blender -b --factory-startup -P tools/blender/vnkit.py` (all packs, ~3
 | `co_ground` | 4.0×4.6×0.5 | 228 | A | colonial-era ground floor 4 × 4.6 m: rusticated base, an arched door with a fanlight and keystone; paint A = facade |
 | `co_floor` | 4.0×4.2×0.8 | 428 | A | colonial-era upper floor 4 × 4.2 m: a tall French window with green shutters, pediment, pilasters and an iron balconette; paint A = facade |
 | `co_cornice` | 4.0×1.3×0.6 | 284 | A | colonial-era cornice 4 × 1.5 m: a moulded cornice and a balustrade; paint A = facade |
+
+### `nature` — nature.glb.gz, 133.2 kB (55 assets)
+
+| asset | size x×y×z m | tris | paints | what |
+|---|---|---|---|---|
+| `mangrove_clump` | 3.4×3.5×3.6 | 280 | — | đước/mắm clump: dark crowns on a tangle of stilt roots over mud, ~4 m |
+| `tea_bush_row` | 0.9×0.8×6.8 | 228 | — | hàng chè: a 6 m row of rounded tea bushes, flat-topped, on a low earth ridge |
+| `coffee_shrub` | 1.4×1.8×1.4 | 232 | A | cà phê: one glossy dark-green shrub with red cherries, ~1.8 m; paint A = the cherries (red ripe, white blossom) |
+| `rubber_tree_row` | 12.2×10.7×2.9 | 488 | — | cao su: a row of 4 straight pale rubber trees with small crowns and collecting cups, ~12 m |
+| `rice_paddy_patch_flooded` | 4.4×0.2×4.4 | 68 | — | ruộng lúa, stage flooded: a 4.4 m paddy tile with its dyke (water just before planting) |
+| `rice_paddy_patch_young` | 4.4×0.5×4.4 | 408 | — | ruộng lúa, stage young: a 4.4 m paddy tile with its dyke (transplanted seedlings, light green) |
+| `rice_paddy_patch_green` | 4.4×0.9×4.4 | 408 | — | ruộng lúa, stage green: a 4.4 m paddy tile with its dyke (tillering, green) |
+| `rice_paddy_patch_ripe` | 4.4×1.1×4.4 | 408 | — | ruộng lúa, stage ripe: a 4.4 m paddy tile with its dyke (ripe, gold, drooping) |
+| `rice_paddy_patch_stubble` | 4.4×0.3×4.4 | 408 | — | ruộng lúa, stage stubble: a 4.4 m paddy tile with its dyke (after harvest, stubble) |
+| `banyan_landmark` | 10.6×10.3×9.9 | 478 | — | cây đa: a huge banyan with a buttressed trunk, a skirt of aerial roots and a wide dark crown, ~14 m |
+| `blossom_tree` | 3.1×5.8×3.6 | 274 | A | hoa: a spreading flowering tree (đào, mai, phượng, bằng lăng…), ~6 m; paint A = the blossom, so white / pink / red / yellow / purple are paints |
+| `banana_plant` | 4.2×3.4×4.3 | 280 | — | chuối: a pseudo-stem with 7 broad arching leaves and a hanging bunch, ~4 m |
+| `sugarcane_clump` | 2.7×3.5×2.3 | 440 | — | mía: a dense clump of tall jointed canes with arching leaf blades, ~3.5 m |
+| `pagoda_gate_hall` | 11.3×7.5×9.4 | 332 | — | chùa Việt: a hall with red columns and a curved two-tier tiled roof, golden finials, a three-door tam quan gate in front and a small stupa, ~9 m |
+| `pagoda_small` | 5.8×4.5×4.6 | 112 | — | a small village pagoda: one hall, curved tiled roof, red doorposts, ~5 m |
+| `khmer_vihara` | 9.2×9.0×6.0 | 150 | — | chùa Khmer: a hall under three stacked orange-red roofs, golden pointed finials at the ridge ends, a yellow wall, ~11 m |
+| `cham_tower` | 6.0×15.9×7.6 | 242 | — | tháp Chăm: a kalan of three tapering brick storeys with blind niches, a lotus-bud crown and a doorway porch, ~16 m |
+| `dinh_hall` | 11.5×6.4×7.5 | 188 | — | đình làng: a wide low communal house on stilted wood columns, a huge roof with curled ridge ends, ~8 m |
+| `temple_hall` | 7.1×6.2×7.1 | 148 | — | đền / phủ / Văn Miếu hall: red walls, a double tiled roof, stone steps, two gate pillars, ~8 m |
+| `shrine_small` | 3.2×3.1×2.8 | 88 | — | miếu / am: a tiny shrine on a stone plinth with a curved tiled roof and an offering step, ~3 m |
+| `family_hall` | 8.2×5.0×5.4 | 116 | — | nhà thờ họ: a clan ancestral hall, three bays, cream walls and carved doors, tiled roof, ~6 m |
+| `assembly_hall` | 8.4×7.0×6.3 | 148 | — | hội quán (Hoa): red walls under green glazed roofs, golden ridge, curled tips, ~8 m |
+| `church_parish` | 4.6×10.4×9.1 | 182 | — | nhà thờ giáo xứ: a long nave with a front gable, a square bell tower and spire, rose window, cross, ~14 m |
+| `church_small` | 3.2×6.5×6.1 | 74 | — | a small parish chapel: one nave, a bell tower with a short spire, ~8 m |
+| `caodai_temple` | 7.3×10.2×4.0 | 226 | — | Cao Đài temple: a cream hall with two tall towers topped by gold spires, pink bands, and the divine eye on the front, ~15 m |
+| `mosque_small` | 6.2×7.8×4.7 | 204 | — | a small mosque: white block with a green dome and a minaret, ~9 m |
+| `hindu_gopuram` | 6.2×7.7×5.2 | 178 | — | a Hindu gopuram-style temple: a five-tier stepped tower on a platform with a gold finial, ~8 m |
+| `lighthouse` | 3.4×18.1×3.4 | 398 | — | hải đăng: a tapering white tower with two red bands, a gallery and a glazed lantern under a red cap, ~18 m; lights.beam = the lantern |
+| `waterfall` | 8.0×5.4×6.6 | 312 | — | thác nước: a grey rock cliff with a white sheet of falling water, a green-blue pool and mist; the water sheet is a flat plate, ~7 m |
+| `martyrs_cemetery` | 9.0×5.0×8.0 | 510 | — | nghĩa trang liệt sĩ: a gate, a tall obelisk and rows of white headstones, ~8 m wide |
+| `royal_tomb` | 8.6×4.1×8.0 | 192 | — | lăng vua: a walled court with a stele pavilion, two mandarin statues and stone horses on a stone terrace, ~6 m |
+| `flag_tower` | 5.3×19.6×5.0 | 180 | — | cột cờ: a three-step base, a tapering octagonal shaft in three stages and the red flag with a yellow star, ~24 m |
+| `old_house` | 7.2×4.4×5.4 | 116 | — | nhà cổ: a raised wooden house with a hipped tiled roof, columns and carved doors, ~6 m (not in the plan, needed by the 2D old_house sprite) |
+| `workbench` | 2.0×0.9×1.2 | 96 | — | a craftsman's bench: a thick wooden top on trestles with planks and a few tools, ~2 m |
+| `basket_pile` | 1.8×0.7×1.5 | 280 | — | a stack of woven bamboo baskets and a few strips, ~1 m |
+| `drying_rack` | 2.5×2.0×0.8 | 192 | — | giàn phơi: a bamboo frame with hanging sheets (noodles, paper, rice paper), ~2 m |
+| `incense_fan` | 3.0×0.1×1.8 | 300 | — | a fan of drying incense sticks (red and yellow) on a ground sheet, ~2 m |
+| `jar_row` | 3.1×1.0×0.6 | 530 | — | a row of five big glazed jars (fish sauce, shrimp paste) with round lids, ~1 m |
+| `kiln` | 2.6×4.0×3.4 | 162 | — | lò gạch / lò gốm: a brick kiln with a domed top, a chimney, a glowing mouth and stacked bricks, ~4 m |
+| `loom` | 1.9×1.6×1.8 | 84 | — | khung cửi: a wooden loom frame with a stretched warp, a half-woven red cloth and the bench, ~2 m |
+| `salt_heap` | 2.7×0.9×1.8 | 72 | — | muối: two white salt mounds and a wooden barrow, ~1.5 m |
+| `still` | 1.7×1.6×1.1 | 164 | — | a rice-spirit / sugar still: a copper pot on a clay stove with a condenser pipe and a jar, ~1.6 m |
+| `stone_block` | 2.1×0.8×2.2 | 156 | — | rough-cut granite blocks and a carved slab with a chisel, ~1.5 m |
+| `anvil` | 2.6×0.8×1.2 | 100 | — | a smith's anvil on a stump with a glowing forge, tongs and a hammer, ~1.2 m |
+| `fx_smoke_column` | 10.8×30.0×10.2 | 420 | — | a tall grey smoke column of stacked puffs widening and lightening upward, ~30 m: seen from far when a fire is within 15 km |
+| `reef_coral_patch` | 2.8×1.0×2.8 | 206 | — | san hô: a sandy patch with branching and round coral heads in pink, orange, purple and yellow, ~2.5 m |
+| `seagrass_tuft` | 0.4×1.1×0.4 | 144 | — | cỏ biển: a tuft of 12 long green blades, ~1 m |
+| `sign_prohibit` | 0.8×2.6×0.3 | 212 | A | biển cấm: a red-ringed white disc with a black bar on a post (QCVN 41 prohibitory, P-series); paint A = the ring, so it can be recoloured for the no-entry red disc; no lettering |
+| `sign_noentry` | 0.8×2.6×0.3 | 136 | — | cấm đi ngược chiều: a solid red disc with a white bar (QCVN 41 P.102) |
+| `sign_warn` | 1.1×2.9×0.3 | 88 | — | biển cảnh báo: a yellow triangle with a red border and a black exclamation mark on a post (QCVN 41 warning, W-series) |
+| `sign_mandatory` | 0.8×2.6×0.3 | 220 | — | biển hiệu lệnh: a blue disc with a white arrow ahead on a post (QCVN 41 mandatory, R-series) |
+| `sign_indicate` | 0.8×2.7×0.3 | 92 | — | biển chỉ dẫn: a blue square with a white rim and a one-way arrow on a post (QCVN 41 indication, I-series) |
+| `sign_street` | 1.6×2.8×0.3 | 72 | — | biển tên đường: a wide blue plate with a white rim on a post (QCVN 41 I.4xx street-name plate); texture slot plates.face = where the street name is drawn (a CanvasTexture quad facing +z), ~2.8 m |
+| `sign_ql` | 0.8×2.9×0.3 | 80 | — | biển số hiệu quốc lộ (QL): a blue shield with a white rim on a post; texture slot plates.face = where the route number is drawn (a CanvasTexture quad facing +z; the shield colour is the model's), ~2.9 m |
+| `sign_post_plate` | 1.3×2.5×0.1 | 64 | — | a generic two-post street board: a blank blue plate 1.2 x 0.4 m on two posts, plates.face = the text slot, ~2.5 m |
 
 ### `nhaong` — nhaong.glb.gz, 34.7 kB (8 assets)
 

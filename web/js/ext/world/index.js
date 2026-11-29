@@ -237,7 +237,7 @@ export async function install(app) {
   });
 
   app.ui?.addMapToggle?.({
-    id: "streets", group: "transport", icon: "🛣", default: true,
+    id: "streets", group: "transport", icon: "🛣", default: true, nature: "measured",
     label: t("Streets (OpenStreetMap)"),
     title: t("Every street, alley and footway of the 65 role-play squares (province centres and former provincial seats) when zoomed in close, from OpenStreetMap: one-way arrows and mapped traffic lights. The same road network the role-play drives on."),
     get: () => on,

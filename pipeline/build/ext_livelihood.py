@@ -202,7 +202,7 @@ def fishing(W, width, height):
             "Apparent fishing hours come from GFW's machine-learning model, not from logbooks or catch.",
             "Flags are not shown: around China many vessels broadcast invalid or other countries' identifiers "
             "(GFW README-known-issues-v3).",
-            "Satellite AIS reception improved in the East Sea (South China Sea) from 2022 (Spire dynamic AIS), so comparisons "
+            "Satellite AIS reception improved in the East Sea (Biển Đông) from 2022 (Spire dynamic AIS), so comparisons "
             "with earlier years are not like for like.",
             "The grid covers the whole map frame (including waters of neighbouring countries); no maritime boundary "
             "is drawn or implied.",

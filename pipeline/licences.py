@@ -45,7 +45,7 @@ LEGACY = {
     "nation.json": ["nso_yearbook", "worldbank_fx"],
     "world.json": ["hdx_cod_ab_vnm", "hdx_cod_ab_vnm_2020", "wikidata", "natural_earth", "etopo", "worldcover", "osm_rivers"],
     "sources.json": ["vnciv"], "sprites.json": ["vnciv"], "sprites-r.json": ["vnciv"], "sprites-v.json": ["vnciv"],
-    "sprites-w.json": ["vnciv"],
+    "sprites-w.json": ["vnciv"], "sprites-n.json": ["vnciv"],
 }
 VNCIV = dict(id="vnciv", publisher="vnciv contributors", license="Original to this repository (MIT)")
 SKIP = {"data-licences.json", "lenses_index.json"}  # (this file; a build copy of lenses.json)
@@ -129,7 +129,11 @@ def build(web=WEB) -> dict:
     reg = registry()
     files = {}
     for rel, p in data_files(web):
-        e = file_licence(rel.rsplit("/", 1)[-1], json.loads(p.read_text(encoding="utf-8")), reg)
+        doc = json.loads(p.read_text(encoding="utf-8"))
+        idx = p.parent / "index.json"  # (a folder of per-scene files, e.g. core/roads/: index.json names their sources)
+        if isinstance(doc, dict) and "sources" not in doc and "license" not in doc and p != idx and idx.exists():
+            doc = doc | {"sources": json.loads(idx.read_text(encoding="utf-8")).get("sources", [])}
+        e = file_licence(rel.rsplit("/", 1)[-1], doc, reg)
         files[rel] = e | {"site": False} if e and rel in NOT_SHIPPED else e
     return {
         "version": 1,

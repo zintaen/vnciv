@@ -103,31 +103,44 @@ export async function spawnChecks(C, core, rows, sp, kit) {
   return { spawn: { counts, worst: worst.slice(0, 8) } };
 }
 
-/** Vehicles over simulated minutes (DT steps): overlaps beyond tolerance, wrong way, red-light runs. */
+/** Vehicles over simulated minutes (DT steps): overlaps beyond tolerance (bodies on other layers, a bridge over a
+ *  street or a ramp, meet only within 15 m of a node they share), wrong way, red-light runs (over the stop line on red while it could have stopped comfortably,
+ *  not committed on yellow nor clearing a reserved junction cluster), vehicles removed from the traffic (gone but not
+ *  off the map), vehicles standing still 60 s or more at the end (gridlock). */
 export function simChecks(C, core, rows, sp, args) {
   const mins = +(args[args.indexOf("--sim-min") + 1]) || 2;
   const g = graphOf(C, core), ws = createWorldSim(g, { scene: C.id });
-  const counts = { samples: 0, overlap: 0, wrongWay: 0, redRun: 0 }, worst = [];
-  const prev = new Map();
+  const counts = { samples: 0, overlap: 0, wrongWay: 0, redRun: 0, removed: 0, stuck: 0 }, worst = [];
+  const prev = new Map(), still = new Map(), B = { bike: 3, car: 3, big: 2.5 }; // (comfortable braking, m/s²: traffic.js IDM b)
+  const layer = (e) => e.layer || 0, meets = (e, f, x, y) => layer(e) === layer(f) || [e.a, e.b].some((n) => (n === f.a || n === f.b) && Math.hypot(g.nodes[n].x - x, g.nodes[n].y - y) < 15);
+  let last = new Map(), win = null;
   const t1 = performance.now();
-  for (let t = T0 + DT; t <= T0 + mins * 60; t += DT) {
+  for (let t = T0 + DT; t < T0 + mins * 60 - 1e-6; t += DT) { // (ends before the next window's population)
     ws.advance(t);
-    const sim = ws.sim, items = [];
+    const sim = ws.sim, items = [], now = new Map();
+    if (win !== ws.window) { win = ws.window; last = new Map(); still.clear(); }
+    for (const a of sim.agents) now.set(a.id, a);
+    for (const [id, a] of last) if (!now.has(id) && a.leaving !== "map") { counts.removed++; worst.push({ what: "removed", x: Math.round(a.x), y: Math.round(a.y) }); }
+    last = now;
     for (const a of sim.agents) {
+      still.set(a.id, a.v < 0.1 ? (still.get(a.id) || 0) + DT : 0);
       if (a.alpha < 0.99) continue; // (fading in or out at the scene's edge: drawn translucent)
       counts.samples++;
       if (!allowed(a.e, a.dir)) { counts.wrongWay++; worst.push({ what: "wrongWay", x: Math.round(a.x), y: Math.round(a.y) }); }
       items.push({ x: a.x, y: a.y, h: a.h, len: a.len, w: WID[a.group], a });
-      // a red-light run: crossing the stop line (core/traffic.js stopLine, ≥ 5 m before the node) while the light is
-      // red for this approach (one that stops on the line is not over it)
       const rem = a.e.len - a.s, p = prev.get(a.id), n = a.dir > 0 ? a.e.b : a.e.a, SL = rem < 45 ? stopLine(g, n) : 0;
-      if (p && p.e === a.e && p.rem >= SL - 1e-6 && rem < SL - 1e-6) {
-        if (lightAt(g, n, a.e.id, t) === "red") { counts.redRun++; worst.push({ what: "redRun", x: Math.round(a.x), y: Math.round(a.y), t: +(t - T0).toFixed(1) }); }
+      if (p && p.e === a.e && p.rem >= SL - 1e-6 && rem < SL - 1e-6 && lightAt(g, n, a.e.id, t) === "red") {
+        const could = (p.v * p.v) / (2 * B[a.group]) <= p.rem - SL, committed = a.go === n || a.rs?.some((q) => q.n === n && q.chain);
+        if (could && !committed) { counts.redRun++; worst.push({ what: "redRun", x: Math.round(a.x), y: Math.round(a.y), t: +(t - T0).toFixed(1) }); }
       }
-      prev.set(a.id, { e: a.e, rem });
+      prev.set(a.id, { e: a.e, rem, v: a.v });
     }
-    for (const [p, q] of overlaps(items)) { counts.overlap++; if (worst.length < 40) worst.push({ what: "overlap", x: Math.round(p.x), y: Math.round(p.y), kinds: `${p.a.group}/${q.a.group}`, t: +(t - T0).toFixed(1) }); }
+    for (const [p, q] of overlaps(items)) {
+      if (!meets(p.a.e, q.a.e, p.x, p.y)) continue; // (a bridge over a street, a ramp: other layers meet only by a shared node)
+      counts.overlap++; if (worst.length < 40) worst.push({ what: "overlap", x: Math.round(p.x), y: Math.round(p.y), kinds: `${p.a.group}/${q.a.group}`, t: +(t - T0).toFixed(1) });
+    }
   }
+  for (const a of ws.sim.agents) if ((still.get(a.id) || 0) >= 60) { counts.stuck++; if (worst.length < 60) worst.push({ what: "stuck", x: Math.round(a.x), y: Math.round(a.y) }); }
   counts.msPerStep = +((performance.now() - t1) / (mins * 60 / DT)).toFixed(2);
   return { sim: { counts, worst: worst.slice(0, 10) } };
 }

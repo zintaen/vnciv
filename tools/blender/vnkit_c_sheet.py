@@ -30,7 +30,7 @@ from mathutils import Vector  # noqa: E402
 regs = []
 for f, t in (("vnkit.py", "main()"), ("vnkit_v.py", "build()"), ("vnkit_n.py", "build()")):
     ns = load(f, t)
-    ours = set(ns["OVR"]) | {n for _, n, p, _ in ns["REG"] if p == ns["CPACK"]}
+    ours = set(ns["OVR"]) | {n for _, n, p, _ in ns["REG"] if p.startswith(ns["CPACK"])}
     for fn, name, pack, kw in ns["REG"]:
         if (name in WANT) if WANT else (name in ours):
             regs.append((ns, fn, name, pack, kw))

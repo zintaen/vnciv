@@ -125,12 +125,13 @@ def veh_xebo(A):
     LIGHTS["veh_xebo"] = {"head": [], "tail": [], "left": [], "right": []}
 
 
-def load_base(A):
-    veh_underbone(A)  # noqa: F821 (an underbone with its rider; paint A = body, paint B = rider)
+def load_base(A, base=None):
+    (base or veh_underbone)(A)  # noqa: F821 (an underbone, or the lighter scooter, with its rider; paint A = body, paint B = rider)
     A.add(box(0.5, 0.04, 0.62), "#5a4a3a", M(0, 0.9, -0.66))
 
 
 UNDER_L = ([(0, 0.98, 0.65)], [(0, 0.86, -0.86)], 0.2)
+SCOOT_L = ([(0, 0.945, 0.57)], [(0, 0.74, -1.02)], 0.12)  # culture3d veh_scooter lamps (the Tết loads ride on it: ~1k fewer tris)
 
 
 @asset("veh_moto_chicken", PACK, note="motorbike carrying domed bamboo chicken cages; paint A = body, paint B = rider")
@@ -157,7 +158,7 @@ def veh_moto_foam(A):
 
 @asset("veh_moto_kumquat", PACK, note="Tết: a potted kumquat tree strapped behind the rider; paint A = body, paint B = rider")
 def veh_moto_kumquat(A):
-    load_base(A)
+    load_base(A, veh_scooter)  # noqa: F821
     A.add(cyl(0.2, 0.16, 0.32, 10), "#8a4a2e", M(0, 1.08, -0.66))
     A.add(cyl(0.03, 0.03, 0.4, 5), "#5b4636", M(0, 1.4, -0.66))
     A.add(sphere(0.48, 12, 8), "#3d7a3a", M(0, 1.95, -0.66))
@@ -165,19 +166,19 @@ def veh_moto_kumquat(A):
         a, h = k * 2.4, 1.62 + (k % 6) * 0.11
         r = 0.47 * max(0.25, 1 - ((h - 1.95) / 0.5) ** 2) ** 0.5
         A.add(sphere(0.05, 6, 4), "#ff9b1e", M(r * cos(a), h, -0.66 + r * sin(a)))
-    lit("veh_moto_kumquat", *UNDER_L)
+    lit("veh_moto_kumquat", *SCOOT_L)
 
 
 @asset("veh_moto_peach", PACK, note="Tết: a peach-blossom branch strapped behind the rider; paint A = body, paint B = rider")
 def veh_moto_peach(A):
-    load_base(A)
+    load_base(A, veh_scooter)  # noqa: F821
     A.add(cyl(0.15, 0.13, 0.3, 8), "#8a4a2e", M(0, 1.06, -0.66))
     for a, t, L in ((0.0, 0.45, 1.1), (2.1, 0.5, 0.95), (4.2, 0.35, 1.2), (1.0, 0.7, 0.8)):
         A.add(cyl(0.025, 0.035, L, 5), "#4a3426", M(0.2 * cos(a), 1.15 + L * 0.45, -0.66 + 0.2 * sin(a), t * sin(a), 0, t * cos(a)))
     for k in range(20):
         a, h = k * 2.4, 1.45 + (k % 7) * 0.12
         A.add(sphere(0.09, 6, 4), "#f2a6c0" if k % 3 else "#e87aa0", M(0.5 * cos(a) * (h - 1.1), h, -0.66 + 0.5 * sin(a) * (h - 1.1)))
-    lit("veh_moto_peach", *UNDER_L)
+    lit("veh_moto_peach", *SCOOT_L)
 
 
 def pillion(A, shirt="#e8e4da", helmet="#d8483a"):

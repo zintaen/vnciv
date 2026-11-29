@@ -1410,6 +1410,8 @@ def main():
     kit["packs"] = dict(sorted(kit["packs"].items()))
     kit["assets"] = dict(sorted(kit["assets"].items()))
     kit["total_bytes"] = sum(p["bytes"] for p in kit["packs"].values())
+    # light devices load a pack's LOD1 file instead of LOD0 when tools/lod.py made one (assets.js setLite; same names)
+    kit["lite"] = {p: f"lod/{p}-l1.glb.gz" for p in kit["packs"] if os.path.exists(os.path.join(OUT, "lod", f"{p}-l1.glb.gz"))}
     with open(kit_path, "w") as f:
         json.dump(kit, f, indent=1, ensure_ascii=False)
         f.write("\n")

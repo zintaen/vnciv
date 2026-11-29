@@ -317,15 +317,15 @@ def boat_pha(A):
     for s in (1, -1):  # ramps (raised), their hinges and lifting chains
         rm = M(0, 1.85, s * (L * 0.41 + 1.3), -s * 0.32, 0, 0)
         A.add(box(W_ * 0.82, 0.18, 3.2), "steel_dark", rm)
-        for k in range(9):
-            A.add(box(W_ * 0.8, 0.04, 0.05), "steel", rm @ M(0, 0.1, -1.45 + 2.9 * k / 8))
+        for k in range(6):
+            A.add(box(W_ * 0.8, 0.04, 0.05), "steel", rm @ M(0, 0.1, -1.45 + 2.9 * k / 5))
         for sx in (1, -1):
             A.add(box(0.25, 3.2, 0.25), "paint", M(sx * W_ * 0.44, 2.9, s * L * 0.4), tint=1)  # gantry posts
             A.add(cyl(0.02, 0.02, 2.4, 4), "steel_dark", M(sx * W_ * 0.4, 3.1, s * (L * 0.4 + 1.2), -s * 0.75, 0, 0))
         A.add(box(W_ * 0.92, 0.3, 0.3), "paint", M(0, 4.5, s * L * 0.4), tint=1)
     for sx in (1, -1):  # railings
-        for k in range(16):
-            A.add(box(0.05, 1.0, 0.05), "steel", M(sx * W_ * 0.48, 1.95, -L * 0.37 + k * L * 0.74 / 15))
+        for k in range(10):
+            A.add(box(0.05, 1.0, 0.05), "steel", M(sx * W_ * 0.48, 1.95, -L * 0.37 + k * L * 0.74 / 9))
         for y in (2.05, 2.45):
             A.add(box(0.05, 0.05, L * 0.74), "#d8d2c2", M(sx * W_ * 0.48, y, 0))
     # wheelhouse on a raised side deck (port, -x), passenger shelter under it
@@ -342,7 +342,7 @@ def boat_pha(A):
     # cars, a minibus and motorbikes on deck (fixed colours: not the instance paint)
     cols = ["#e8e4da", "#3a3f48", "#b8322a", "#4a6fa8", "#9aa3ad", "#f4f1e8", "#2f2f33"]
     k = 0
-    for i, z in enumerate((-9.0, -3.6)):
+    for i, z in enumerate((-6.5,)):  # (two cars, a minibus and ten motorbikes: the LOD0 vehicle cap is 6000 tris)
         for j, x in enumerate((-2.1, 2.1)):
             sub = Asset("_", "_")  # noqa: F821
             car(sub, 4.4, 1.8, 0.28, 0.72, (0.22, 0.32, 0.66, 0.8), 0.5)  # noqa: F821
@@ -355,10 +355,10 @@ def boat_pha(A):
     o = len(A.F)
     _graft(A, sub, M(2.0, 1.45, 3.0))  # noqa: F821
     recolor(A, o, [q for q in range(len(sub.F)) if sub.ft[q]], "#e8e4da", 0)
-    for q in range(14):  # motorbikes parked in two rows
-        x, z = -3.6 + (q % 7) * 0.75, 7.2 + (q // 7) * 2.1
-        A.add(cyl(0.28, 0.28, 0.08, 10), "tyre", M(x, 1.73, z + 0.6, 0, 0, pi / 2))
-        A.add(cyl(0.28, 0.28, 0.08, 10), "tyre", M(x, 1.73, z - 0.6, 0, 0, pi / 2))
+    for q in range(10):  # motorbikes parked in two rows
+        x, z = -3.0 + (q % 5) * 0.9, 7.2 + (q // 5) * 2.1
+        A.add(cyl(0.28, 0.28, 0.08, 6), "tyre", M(x, 1.73, z + 0.6, 0, 0, pi / 2))
+        A.add(cyl(0.28, 0.28, 0.08, 6), "tyre", M(x, 1.73, z - 0.6, 0, 0, pi / 2))
         A.add(box(0.28, 0.45, 1.25), cols[q % len(cols)], M(x, 2.05, z), bev=0.06)
         A.add(box(0.26, 0.08, 0.55), "vinyl", M(x, 2.32, z - 0.2), bev=0.03)
         A.add(box(0.55, 0.03, 0.03), "plastic_black", M(x, 2.45, z + 0.55))
@@ -366,7 +366,7 @@ def boat_pha(A):
 
 
 # ============================================================================================= Hạ Long junk (new)
-@asset("boat_junk", CPACK, wear=0.3, note="tàu du lịch Hạ Long: a 30 m wooden cruise junk, varnished planked hull with a "  # noqa: F821
+@asset("boat_junk", CPACK + "-water", wear=0.3, note="tàu du lịch Hạ Long: a 30 m wooden cruise junk, varnished planked hull with a "  # noqa: F821
        "raised stern, three decks with cabin windows and a sundeck rail, three masts with brown battened sails")
 def boat_junk(A):
     L, B = 30.0, 5.7

@@ -50,11 +50,12 @@ Rebuild: `blender -b --factory-startup -P tools/blender/vnkit.py` (all packs, ~3
 
 Iconic Vietnamese objects and small structures, made close to the real thing in `tools/blender/vnkit_c.py`
 (+ `vnkit_c_road.py`, `vnkit_c_boat.py`, `vnkit_c_street.py`; each file cites the published dimensions it uses, and
-marks estimates). They replace existing ids in place (same id, pack and paints) or join the `culture` pack (not in
-`core`). Materials are our own named values (`vnkit_lib.MAT`: colour, roughness, metalness → GLB `_RM`, kit.json
+marks estimates). They replace existing ids in place (same id, pack and paints) or join the `culture-*` packs (street,
+village, home, water, rail: loaded by need, not in `core`). Phones load the LOD1 file of the heavy packs instead
+(kit.json `lite`, `lod/<pack>-l1.glb.gz`, made by `tools/lod.py`; DATA_CONTRACTS "Culture objects"). Materials are our own named values (`vnkit_lib.MAT`: colour, roughness, metalness → GLB `_RM`, kit.json
 `pbr`), with baked AO and wear; no third-party meshes or textures, no brands, logos or text (number plates, signboards,
-câu đối and the cổng làng plaque are blank). Budgets: two-wheelers ≤ 5000 tris, cars / farm vehicles ≤ 6000, buses,
-rail cars, boats and stall sets ≤ 9000, hand props ≤ 1500, cây đa ≤ 12000 (assets.test.mjs). The QCVN 41 signs and
+câu đối and the cổng làng plaque are blank). Budgets: two-wheelers ≤ 5000 tris, other vehicles, boats and rail cars
+≤ 6000, hand props ≤ 1500, others ≤ 9000, cây đa ≤ 12000 (assets.test.mjs). The QCVN 41 signs and
 street-name plates stay the `nature` pack ones (they carry plate text slots for core data).
 
 Rank rule (`python3 tools/culture3d_rank.py`, models made in this order): score = 3 × drawn (the game already draws the
@@ -108,7 +109,7 @@ culture.json, regions.json, livelihood.json, transit.json and vehmix.json naming
 Preview: `blender -b --factory-startup -P tools/blender/vnkit_c_sheet.py -- OUT [id …]`, then
 `uv run --with pillow python tools/culture3d_sheet.py OUT sheet.png`.
 
-## Assets (mirrors kit.json; total 2040 kB)
+## Assets (mirrors kit.json; total 1998 kB)
 
 
 ### `animals` — animals.glb.gz, 24.1 kB (5 assets)
@@ -131,21 +132,10 @@ Preview: `blender -b --factory-startup -P tools/blender/vnkit_c_sheet.py -- OUT 
 | `boat_trawler` | 4.7×10.6×15.1 | 4992 | A | tàu cá: a 15 m wooden offshore fishing boat with a high flared bow, a painted hull with red and white bands, a wheelhouse aft, a foremast with the national flag, net drum and two rows of squid-attracting lamps hung along the sides; paint A = hull |
 | `boat_barge` | 6.0×4.0×26.0 | 198 | A | sà lan: river sand barge with a stern wheelhouse; paint A = hull |
 
-### `culture` — culture.glb.gz, 515.1 kB (23 assets)
+### `culture-home` — culture-home.glb.gz, 113.7 kB (7 assets)
 
 | asset | size x×y×z m | tris | paints | what |
 |---|---|---|---|---|
-| `train_se` | 2.9×4.0×20.1 | 3924 | A | tàu Thống Nhất (SE) passenger coach on metre gauge (1000 mm): ~19.8 m over the couplers, ~2.8 m wide (body size estimated, no published VNR coach drawing), side windows, end doors, gangway, two 2-axle bogies, roof A/C; paint A = livery band and skirt; origin on the rail top |
-| `metro_car` | 3.1×4.6×20.4 | 2680 | A+B | metro cab car after HCMC Line 1 (3-car sets, standard gauge 1435 mm, 1500 V DC overhead): ~20.5 m long, ~3.0 m wide (estimated), four double doors a side, a raked nose with a big windscreen, single-arm pantograph; paint A = body, paint B = livery stripe; no logo; origin on the rail top |
-| `boat_junk` | 5.9×23.2×33.2 | 4312 | — | tàu du lịch Hạ Long: a 30 m wooden cruise junk, varnished planked hull with a raised stern, three decks with cabin windows and a sundeck rail, three masts with brown battened sails |
-| `pho_stall` | 2.9×1.5×2.2 | 6562 | A+B | quán phở vỉa hè: a stainless steel cart-cabinet with a glass case (noodles, herbs, sliced beef), a big broth pot on a gas ring, a ladle, stacked bowls, two low tables and eight low stools; paint A = tables, paint B = stools |
-| `non_la` | 0.5×0.3×0.5 | 1276 | — | nón lá: a conical hat of dried palm leaf over 16 bamboo rings, 0.44 m across, with a red ribbon strap (carried, hung on a stall or worn; origin at the rim centre) |
-| `ganh_hang_rong` | 0.8×1.3×2.3 | 2792 | — | gánh hàng rong: a 1.6 m bamboo carrying pole (đòn gánh) with a quang of four cords at each end holding a round basket of fruit (front) and a flat tray on a basket (back); the pole at shoulder height 1.3 m, origin under its middle (a carrier stands there, pole along z) |
-| `market_stall` | 2.5×2.4×2.0 | 6422 | A | sạp chợ: a 2 x 1.2 m wooden stall table on posts under a tarpaulin canopy on bamboo poles, with round trays and baskets of fruit and vegetables, a dial scale and a hanging bunch of bananas; paint A = the tarpaulin |
-| `tra_da` | 1.1×0.8×1.3 | 2278 | A | góc trà đá vỉa hè: a low wooden bench-table with a big insulated tea jug, glasses of iced tea, a plate of roasted peanuts and a jar of sweets, a bamboo water pipe, and four low stools; paint A = stools |
-| `chum_vai` | 1.2×1.0×0.8 | 900 | — | chum và vại: a big unglazed clay storage jar (chum, ~0.9 m) with a wooden lid and a coconut-shell ladle, and a smaller brown-glazed vại beside it |
-| `lua_phoi` | 3.7×0.2×3.1 | 1758 | — | lúa phơi: freshly threshed rice spread to dry on a 3 x 2 m patch of yard, raked into furrows, a wooden rake and a heap at one side; origin at the patch centre |
-| `rom_ra` | 2.5×3.2×2.7 | 600 | — | đống rơm: a village straw stack built around a bamboo pole, ~2.6 m high and 2.2 m across, with a straw cap and loose straw at the foot |
 | `quat` | 0.3×0.4×0.0 | 304 | A | quạt nan: a round hand fan of split bamboo ribs fanned from a bamboo handle and covered with paper (paint A), ~0.42 m long; origin at the handle's end, the face upright along +y |
 | `long_den` | 0.5×1.4×0.1 | 512 | A+B | đèn ông sao: the Trung thu five-pointed star lantern of a bamboo frame covered in red cellophane (paint A), 0.5 m across, with paper tassels at two points and a candle inside, carried on a 0.9 m bamboo stick; origin at the stick's foot |
 | `cay_quat` | 0.9×1.4×1.0 | 2550 | — | cây quất Tết: a kumquat bush ~1.3 m in a glazed pot, a dense round crown hung with orange fruit and a few red envelopes (blank) on the branches |
@@ -153,11 +143,42 @@ Preview: `blender -b --factory-startup -P tools/blender/vnkit_c_sheet.py -- OUT 
 | `cau_doi` | 1.2×1.6×0.0 | 184 | — | câu đối: a pair of vertical lacquered red boards with gilt borders, 1.6 x 0.26 m, hung 0.9 m apart either side of an altar or a door (blank: the kit carries no characters); origin on the floor between them, boards facing +z, against a wall at z = 0 |
 | `ban_tho` | 2.1×2.6×0.7 | 2302 | — | bàn thờ gia tiên: a carved dark wood altar 1.53 x 0.61 m (a Lỗ Ban size), its top at 1.27 m on a stepped base, with a bronze incense bowl (bát hương), two candlesticks, a five-fruit tray (mâm ngũ quả), vases of flowers, cups and a framed board behind (blank), a blank câu đối pair either side; faces +z, back at z = -0.31 |
 | `co` | 1.3×4.0×0.1 | 220 | — | cờ đỏ sao vàng on a 4 m pole (household / street flag): a 1.2 x 0.8 m red field (width 2/3 of the length) with a centred yellow five-pointed star whose points lie 1/5 of the length from its centre, slightly waved; origin at the pole foot, the flag flying toward +x |
+
+### `culture-rail` — culture-rail.glb.gz, 63.7 kB (2 assets)
+
+| asset | size x×y×z m | tris | paints | what |
+|---|---|---|---|---|
+| `train_se` | 2.9×4.0×20.1 | 3924 | A | tàu Thống Nhất (SE) passenger coach on metre gauge (1000 mm): ~19.8 m over the couplers, ~2.8 m wide (body size estimated, no published VNR coach drawing), side windows, end doors, gangway, two 2-axle bogies, roof A/C; paint A = livery band and skirt; origin on the rail top |
+| `metro_car` | 3.1×4.6×20.4 | 2680 | A+B | metro cab car after HCMC Line 1 (3-car sets, standard gauge 1435 mm, 1500 V DC overhead): ~20.5 m long, ~3.0 m wide (estimated), four double doors a side, a raked nose with a big windscreen, single-arm pantograph; paint A = body, paint B = livery stripe; no logo; origin on the rail top |
+
+### `culture-street` — culture-street.glb.gz, 196.2 kB (5 assets)
+
+| asset | size x×y×z m | tris | paints | what |
+|---|---|---|---|---|
+| `pho_stall` | 2.9×1.5×2.2 | 6562 | A+B | quán phở vỉa hè: a stainless steel cart-cabinet with a glass case (noodles, herbs, sliced beef), a big broth pot on a gas ring, a ladle, stacked bowls, two low tables and eight low stools; paint A = tables, paint B = stools |
+| `non_la` | 0.5×0.3×0.5 | 1276 | — | nón lá: a conical hat of dried palm leaf over 16 bamboo rings, 0.44 m across, with a red ribbon strap (carried, hung on a stall or worn; origin at the rim centre) |
+| `ganh_hang_rong` | 0.8×1.3×2.3 | 2792 | — | gánh hàng rong: a 1.6 m bamboo carrying pole (đòn gánh) with a quang of four cords at each end holding a round basket of fruit (front) and a flat tray on a basket (back); the pole at shoulder height 1.3 m, origin under its middle (a carrier stands there, pole along z) |
+| `market_stall` | 2.5×2.4×2.0 | 6422 | A | sạp chợ: a 2 x 1.2 m wooden stall table on posts under a tarpaulin canopy on bamboo poles, with round trays and baskets of fruit and vegetables, a dial scale and a hanging bunch of bananas; paint A = the tarpaulin |
+| `tra_da` | 1.1×0.8×1.3 | 2278 | A | góc trà đá vỉa hè: a low wooden bench-table with a big insulated tea jug, glasses of iced tea, a plate of roasted peanuts and a jar of sweets, a bamboo water pipe, and four low stools; paint A = stools |
+
+### `culture-village` — culture-village.glb.gz, 87.4 kB (7 assets)
+
+| asset | size x×y×z m | tris | paints | what |
+|---|---|---|---|---|
+| `chum_vai` | 1.2×1.0×0.8 | 900 | — | chum và vại: a big unglazed clay storage jar (chum, ~0.9 m) with a wooden lid and a coconut-shell ladle, and a smaller brown-glazed vại beside it |
+| `lua_phoi` | 3.7×0.2×3.1 | 1758 | — | lúa phơi: freshly threshed rice spread to dry on a 3 x 2 m patch of yard, raked into furrows, a wooden rake and a heap at one side; origin at the patch centre |
+| `rom_ra` | 2.5×3.2×2.7 | 600 | — | đống rơm: a village straw stack built around a bamboo pole, ~2.6 m high and 2.2 m across, with a straw cap and loose straw at the foot |
 | `hang_rao_tre` | 3.0×1.4×0.1 | 576 | — | hàng rào tre: a 3 m x 1.2 m village bamboo fence segment: a post every 1.5 m, three split-bamboo rails and close vertical slats tied on; tileable along x (the post at +x belongs to the next segment) |
 | `gieng_lang` | 2.6×2.5×2.6 | 722 | — | giếng làng: a round village well of laterite (đá ong) blocks, 1.2 m inner diameter, wall 0.7 m high and 0.25 m thick, water 1 m down, a paved apron, a bamboo-pole bucket (gầu) resting on the rim |
 | `cong_lang` | 6.1×5.2×2.5 | 716 | — | cổng làng (Northern delta): a 5.6 m wide brick-and-lime gate, an arched 2.4 m x 2.9 m passage under a tiled double-eaved roof with curled corners, two side pillars topped by lotus finials, a blank name plaque over the arch (no characters); faces +z, origin at the threshold centre |
-| `ben_nuoc` | 2.0×2.5×4.3 | 516 | — | bến nước: a village landing: six stone steps (0.18 m rise, 0.35 m tread) down 1.1 m from the bank to a 1.6 x 1.2 m plank platform on bamboo piles at the water line, a mooring post; origin at the top step on the bank, steps going down toward +z (the water) |
 | `cay_da` | 14.1×12.8×15.8 | 2420 | — | cây đa đầu làng: an old banyan ~15 m tall and 16 m across: a fluted, buttressed trunk, thick limbs, aerial roots hanging and rooting as pillar trunks, a wide dark crown, and a small stone shrine (miếu) on a laterite plinth at its foot |
+
+### `culture-water` — culture-water.glb.gz, 58.1 kB (2 assets)
+
+| asset | size x×y×z m | tris | paints | what |
+|---|---|---|---|---|
+| `boat_junk` | 5.9×23.2×33.2 | 4312 | — | tàu du lịch Hạ Long: a 30 m wooden cruise junk, varnished planked hull with a raised stern, three decks with cabin windows and a sundeck rail, three masts with brown battened sails |
+| `ben_nuoc` | 2.0×2.5×4.3 | 516 | — | bến nước: a village landing: six stone steps (0.18 m rise, 0.35 m tread) down 1.1 m from the bank to a 1.6 x 1.2 m plank platform on bamboo piles at the water line, a mooring post; origin at the top step on the bank, steps going down toward +z (the water) |
 
 ### `lm-dn` — lm-dn.glb.gz, 19.9 kB (3 assets)
 
@@ -338,7 +359,7 @@ Preview: `blender -b --factory-startup -P tools/blender/vnkit_c_sheet.py -- OUT 
 | `veh_boxtruck` | 2.6×3.2×7.0 | 628 | A | box truck; paint A = cab |
 | `veh_container` | 2.8×3.5×12.6 | 1624 | A+B | container truck; paint A = cab, paint B = the container |
 
-### `vehicles2` — vehicles2.glb.gz, 528.6 kB (19 assets)
+### `vehicles2` — vehicles2.glb.gz, 482.7 kB (19 assets)
 
 | asset | size x×y×z m | tris | paints | what |
 |---|---|---|---|---|
@@ -347,8 +368,8 @@ Preview: `blender -b --factory-startup -P tools/blender/vnkit_c_sheet.py -- OUT 
 | `veh_xebo` | 1.6×2.2×4.2 | 3410 | B | xe bò: a yellow ox under a wooden yoke pulling a two-wheeled cart (1.3 m spoked wooden wheels) with a woven bamboo arched roof, the driver sitting on the front; paint B = driver's shirt |
 | `veh_moto_chicken` | 1.4×1.9×2.0 | 4934 | A+B | motorbike carrying domed bamboo chicken cages; paint A = body, paint B = rider |
 | `veh_moto_foam` | 1.3×1.9×2.0 | 4544 | A+B | motorbike with a tall stack of white styrofoam boxes; paint A = body, paint B = rider |
-| `veh_moto_kumquat` | 1.0×2.4×2.2 | 5136 | A+B | Tết: a potted kumquat tree strapped behind the rider; paint A = body, paint B = rider |
-| `veh_moto_peach` | 1.1×2.2×2.1 | 5080 | A+B | Tết: a peach-blossom branch strapped behind the rider; paint A = body, paint B = rider |
+| `veh_moto_kumquat` | 1.0×2.4×2.2 | 4192 | A+B | Tết: a potted kumquat tree strapped behind the rider; paint A = body, paint B = rider |
+| `veh_moto_peach` | 1.1×2.2×2.1 | 4136 | A+B | Tết: a peach-blossom branch strapped behind the rider; paint A = body, paint B = rider |
 | `veh_xeom` | 0.7×1.9×2.0 | 4578 | A+B | xe ôm: an underbone (xe số) with its rider (faded jacket = paint B) and a passenger; paint A = body |
 | `veh_ridehail` | 0.8×1.9×1.8 | 1588 | A+B | ride-hail scooter: rider in a plain jacket (paint B, never a brand colour, no logo) and a passenger; paint A = body |
 | `veh_courier` | 0.8×1.9×1.8 | 1322 | A+B | delivery scooter with a big insulated cube bag (paint B, plain, no logo) and a matching plain jacket; paint A = body |
@@ -356,7 +377,7 @@ Preview: `blender -b --factory-startup -P tools/blender/vnkit_c_sheet.py -- OUT 
 | `veh_brt` | 2.5×3.5×12.1 | 512 | A | BRT bus, 12 m: raised floor, doors on the left for island platforms (+x); paint A = body |
 | `veh_schoolbus` | 2.2×2.9×7.6 | 456 | A | school minibus, 7.5 m, yellow with a dark band and a plain roof sign; paint A = body |
 | `boat_ghebau` | 4.5×11.9×15.1 | 540 | A | ghe bầu: a broad Central-coast wooden sailing boat, ~15 m, three masts with battened lug sails; paint A = hull |
-| `boat_pha` | 11.0×6.9×30.3 | 8152 | A | phà: a 30 m steel river car ferry, ramps hinged at both ends, side railings, a raised wheelhouse and passenger shelter on one side, cars, a minibus and motorbikes on deck; paint A = hull |
+| `boat_pha` | 11.0×6.9×30.3 | 5128 | A | phà: a 30 m steel river car ferry, ramps hinged at both ends, side railings, a raised wheelhouse and passenger shelter on one side, cars, a minibus and motorbikes on deck; paint A = hull |
 | `boat_fastferry` | 10.1×8.2×40.0 | 388 | A | tàu cao tốc: a 40 m high-speed passenger catamaran to the islands; paint A = hulls and band |
 | `cable_gondola` | 1.8×3.7×2.0 | 620 | A | cable-car gondola: an 8-seat cabin with a wraparound glass band under a curved hanger and a detachable grip (origin = the cable); paint A = cabin |
 | `cable_tram` | 4.0×5.7×6.5 | 300 | A | aerial tramway car (large cabin under a wheeled carriage; origin = the cable); paint A = cabin |

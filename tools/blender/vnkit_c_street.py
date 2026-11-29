@@ -13,7 +13,7 @@
 # Everything else is sized from common objects and marked "approx." in ASSETS.md.
 import random as _rnd
 
-CP = CPACK  # noqa: F821
+CP, CPV, CPW, CPH = CPACK + "-street", CPACK + "-village", CPACK + "-water", CPACK + "-home"  # noqa: F821 (packs by need: city streets, villages, waterside, homes and festivals)
 
 
 def rrect_xz(w, l, r, n=3):
@@ -361,7 +361,7 @@ def tra_da(A):
 
 
 # ======================================================== chum, vại ====================================================
-@asset("chum_vai", CP, note="chum và vại: a big unglazed clay storage jar (chum, ~0.9 m) with a wooden lid and a coconut-shell "
+@asset("chum_vai", CPV, note="chum và vại: a big unglazed clay storage jar (chum, ~0.9 m) with a wooden lid and a coconut-shell "
        "ladle, and a smaller brown-glazed vại beside it", wear=0.35)
 def chum_vai(A):
     A.add(lathe([(0, 0), (0.22, 0), (0.33, 0.12), (0.4, 0.35), (0.39, 0.55), (0.31, 0.75), (0.24, 0.84), (0.25, 0.88), (0.2, 0.89), (0.19, 0.84), (0, 0.84)], 20), "terracotta", M())
@@ -373,7 +373,7 @@ def chum_vai(A):
 
 
 # ======================================================== lúa phơi, rơm ================================================
-@asset("lua_phoi", CP, note="lúa phơi: freshly threshed rice spread to dry on a 3 x 2 m patch of yard, raked into furrows, a "
+@asset("lua_phoi", CPV, note="lúa phơi: freshly threshed rice spread to dry on a 3 x 2 m patch of yard, raked into furrows, a "
        "wooden rake and a heap at one side; origin at the patch centre", wear=0.2)
 def lua_phoi(A):
     W_, L_, n = 3.0, 2.0, 14
@@ -396,7 +396,7 @@ def lua_phoi(A):
     A.add(cyl(0.015, 0.015, 1.6, 6), "bamboo", M(1.5 + 0.8 * sin(0.4 + pi / 2) * 0.0 - 0.3, 0.05, -1.3, pi / 2 - 0.03, 0.4, 0))
 
 
-@asset("rom_ra", CP, note="đống rơm: a village straw stack built around a bamboo pole, ~2.6 m high and 2.2 m across, with a "
+@asset("rom_ra", CPV, note="đống rơm: a village straw stack built around a bamboo pole, ~2.6 m high and 2.2 m across, with a "
        "straw cap and loose straw at the foot", wear=0.15)
 def rom_ra(A):
     rnd = _rnd.Random(7)
@@ -416,7 +416,7 @@ def s_star(R, r, n=5, a0=0.0):
     return [((R if k % 2 == 0 else r) * sin(a0 + pi * k / n), (R if k % 2 == 0 else r) * cos(a0 + pi * k / n)) for k in range(2 * n)]
 
 
-@asset("quat", CP, note="quạt nan: a round hand fan of split bamboo ribs fanned from a bamboo handle and covered with paper "
+@asset("quat", CPH, note="quạt nan: a round hand fan of split bamboo ribs fanned from a bamboo handle and covered with paper "
        "(paint A), ~0.42 m long; origin at the handle's end, the face upright along +y", ground=False, wear=0.15)
 def quat(A):
     A.add(cyl(0.009, 0.011, 0.13, 6), "bamboo", M(0, 0.065, 0))
@@ -428,7 +428,7 @@ def quat(A):
     A.add(sweep([(0.14 * sin(a), 0.27 + 0.14 * cos(a), 0) for a in [-2.2 + 4.4 * k / 14 for k in range(15)]], 0.004, 4), "bamboo")
 
 
-@asset("long_den", CP, note="đèn ông sao: the Trung thu five-pointed star lantern of a bamboo frame covered in red cellophane "
+@asset("long_den", CPH, note="đèn ông sao: the Trung thu five-pointed star lantern of a bamboo frame covered in red cellophane "
        "(paint A), 0.5 m across, with paper tassels at two points and a candle inside, carried on a 0.9 m bamboo stick; "
        "origin at the stick's foot", ground=False, wear=0.1)
 def long_den(A):
@@ -459,7 +459,7 @@ def s_pot(A, m, r=0.24, h=0.36, col="ceramic_glaze"):
     A.add(cyl(r * 0.88, r * 0.88, 0.01, 14), "#3a2a1c", m @ M(0, h * 0.93, 0))
 
 
-@asset("cay_quat", CP, note="cây quất Tết: a kumquat bush ~1.3 m in a glazed pot, a dense round crown hung with orange fruit "
+@asset("cay_quat", CPH, note="cây quất Tết: a kumquat bush ~1.3 m in a glazed pot, a dense round crown hung with orange fruit "
        "and a few red envelopes (blank) on the branches", wear=0.15)
 def cay_quat(A):
     rnd = _rnd.Random(21)
@@ -475,7 +475,7 @@ def cay_quat(A):
         A.add(box(0.07, 0.12, 0.004), "sign_red", M(0.47 * sin(th), 0.9, 0.47 * cos(th), 0, th, 0))
 
 
-@asset("cay_dao", CP, note="cây đào Tết: a peach-blossom branch tree ~1.8 m in a glazed pot, bare dark branches with pink "
+@asset("cay_dao", CPH, note="cây đào Tết: a peach-blossom branch tree ~1.8 m in a glazed pot, bare dark branches with pink "
        "blossom clusters (paint A, so bích đào / phai / bạch are paints) and a few young leaves", wear=0.1)
 def cay_dao(A):
     rnd = _rnd.Random(22)
@@ -512,7 +512,7 @@ def s_cau_doi(A, x, y, z, h=1.6, w=0.26, gold=True):
             A.add(box(w - 0.04, 0.012, 0.008), "gold_leaf", M(x, y + sy * (h / 2 - 0.02), z + 0.017))
 
 
-@asset("cau_doi", CP, note="câu đối: a pair of vertical lacquered red boards with gilt borders, 1.6 x 0.26 m, hung 0.9 m apart "
+@asset("cau_doi", CPH, note="câu đối: a pair of vertical lacquered red boards with gilt borders, 1.6 x 0.26 m, hung 0.9 m apart "
        "either side of an altar or a door (blank: the kit carries no characters); origin on the floor between them, "
        "boards facing +z, against a wall at z = 0", ground=False, wear=0.1)
 def cau_doi(A):
@@ -520,7 +520,7 @@ def cau_doi(A):
         s_cau_doi(A, sx * 0.45, 1.75, 0.02)
 
 
-@asset("ban_tho", CP, note="bàn thờ gia tiên: a carved dark wood altar 1.53 x 0.61 m (a Lỗ Ban size), its top at 1.27 m on a "
+@asset("ban_tho", CPH, note="bàn thờ gia tiên: a carved dark wood altar 1.53 x 0.61 m (a Lỗ Ban size), its top at 1.27 m on a "
        "stepped base, with a bronze incense bowl (bát hương), two candlesticks, a five-fruit tray (mâm ngũ quả), vases of "
        "flowers, cups and a framed board behind (blank), a blank câu đối pair either side; faces +z, back at z = -0.31",
        wear=0.15)
@@ -561,7 +561,7 @@ def ban_tho(A):
 
 
 # ======================================================== flag ========================================================
-@asset("co", CP, note="cờ đỏ sao vàng on a 4 m pole (household / street flag): a 1.2 x 0.8 m red field (width 2/3 of the "
+@asset("co", CPH, note="cờ đỏ sao vàng on a 4 m pole (household / street flag): a 1.2 x 0.8 m red field (width 2/3 of the "
        "length) with a centred yellow five-pointed star whose points lie 1/5 of the length from its centre, slightly "
        "waved; origin at the pole foot, the flag flying toward +x", wear=0.1)
 def co(A):
@@ -593,7 +593,7 @@ def co(A):
 
 
 # ======================================================== village =====================================================
-@asset("hang_rao_tre", CP, note="hàng rào tre: a 3 m x 1.2 m village bamboo fence segment: a post every 1.5 m, three split-bamboo "
+@asset("hang_rao_tre", CPV, note="hàng rào tre: a 3 m x 1.2 m village bamboo fence segment: a post every 1.5 m, three split-bamboo "
        "rails and close vertical slats tied on; tileable along x (the post at +x belongs to the next segment)", wear=0.4)
 def hang_rao_tre(A):
     rnd = _rnd.Random(31)
@@ -611,7 +611,7 @@ def hang_rao_tre(A):
             A.add(box(0.06, 0.03, 0.12), "rattan", M(x, y, 0.04))  # lashings
 
 
-@asset("gieng_lang", CP, note="giếng làng: a round village well of laterite (đá ong) blocks, 1.2 m inner diameter, wall 0.7 m "
+@asset("gieng_lang", CPV, note="giếng làng: a round village well of laterite (đá ong) blocks, 1.2 m inner diameter, wall 0.7 m "
        "high and 0.25 m thick, water 1 m down, a paved apron, a bamboo-pole bucket (gầu) resting on the rim", wear=0.5)
 def gieng_lang(A):
     ri, ro, h = 0.6, 0.85, 0.7
@@ -626,7 +626,7 @@ def gieng_lang(A):
     A.add(cyl(0.018, 0.018, 2.2, 6), "bamboo", M(-0.2, h + 0.4, 0.75, 0, 0, 1.2))
 
 
-@asset("cong_lang", CP, note="cổng làng (Northern delta): a 5.6 m wide brick-and-lime gate, an arched 2.4 m x 2.9 m passage "
+@asset("cong_lang", CPV, note="cổng làng (Northern delta): a 5.6 m wide brick-and-lime gate, an arched 2.4 m x 2.9 m passage "
        "under a tiled double-eaved roof with curled corners, two side pillars topped by lotus finials, a blank name "
        "plaque over the arch (no characters); faces +z, origin at the threshold centre", wear=0.55)
 def cong_lang(A):
@@ -660,7 +660,7 @@ def cong_lang(A):
         A.add(box(0.5, 0.25, Dg * 0.3 + 0.1), "#5a6a3a", M(x * 0.98, 0.12, 0.2))
 
 
-@asset("ben_nuoc", CP, note="bến nước: a village landing: six stone steps (0.18 m rise, 0.35 m tread) down 1.1 m from the bank "
+@asset("ben_nuoc", CPW, note="bến nước: a village landing: six stone steps (0.18 m rise, 0.35 m tread) down 1.1 m from the bank "
        "to a 1.6 x 1.2 m plank platform on bamboo piles at the water line, a mooring post; origin at the top step on "
        "the bank, steps going down toward +z (the water)", wear=0.6)
 def ben_nuoc(A):
@@ -681,7 +681,7 @@ def ben_nuoc(A):
 
 
 # ======================================================== cây đa =======================================================
-@asset("cay_da", CP, note="cây đa đầu làng: an old banyan ~15 m tall and 16 m across: a fluted, buttressed trunk, thick limbs, "
+@asset("cay_da", CPV, note="cây đa đầu làng: an old banyan ~15 m tall and 16 m across: a fluted, buttressed trunk, thick limbs, "
        "aerial roots hanging and rooting as pillar trunks, a wide dark crown, and a small stone shrine (miếu) on a "
        "laterite plinth at its foot", wear=0.3)
 def cay_da(A):

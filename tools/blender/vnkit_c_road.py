@@ -646,7 +646,7 @@ def r_bogie(A, z, gauge, wr, axle=2.2, frame_w=None):
     A.add(box(gauge + 0.2, 0.16, 0.45), "steel_dark", M(0, wr + 0.12, z))
 
 
-@asset("train_se", CPACK, wear=0.35,
+@asset("train_se", CPACK + "-rail", wear=0.35,
        note="tàu Thống Nhất (SE) passenger coach on metre gauge (1000 mm): ~19.8 m over the couplers, ~2.8 m wide (body "
             "size estimated, no published VNR coach drawing), side windows, end doors, gangway, two 2-axle bogies, roof "
             "A/C; paint A = livery band and skirt; origin on the rail top")
@@ -678,7 +678,7 @@ def train_se(A):
         A.add(loft([rrect(1.6, yr - 0.1, yr + 0.22, zz, 0.1, 2, 1.4) for zz in (z - 1.2, z + 1.2)]), "galv")
 
 
-@asset("metro_car", CPACK, wear=0.12,
+@asset("metro_car", CPACK + "-rail", wear=0.12,
        note="metro cab car after HCMC Line 1 (3-car sets, standard gauge 1435 mm, 1500 V DC overhead): ~20.5 m long, "
             "~3.0 m wide (estimated), four double doors a side, a raked nose with a big windscreen, single-arm "
             "pantograph; paint A = body, paint B = livery stripe; no logo; origin on the rail top")

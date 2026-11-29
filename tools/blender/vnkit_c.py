@@ -7,7 +7,8 @@ too. Two things happen here:
 * replace(id, pack, ...) swaps the model of an existing id (same id, same pack, same paints: world.js, ride.js and
   vehicles_v.js keep working). The function is also bound to its global name, so models that call it (veh_cargo calls
   veh_underbone) get the new one.
-* @asset(id, "culture") adds new models to the "culture" pack (loaded on demand, not in kit.json "core").
+* @asset(id, CPACK + "-street" | "-village" | "-home" | "-water" | "-rail") adds new models to the culture-* packs
+  (loaded by need, not in kit.json "core": city streets, villages, homes and festivals, waterside, rail).
 
 The models are split by group: vnkit_c_road.py (vehicles, trains, cable cars), vnkit_c_boat.py (boats),
 vnkit_c_street.py (street culture, village, Tết, signs). Order and the rule that ranks them: tools/culture3d_rank.py.

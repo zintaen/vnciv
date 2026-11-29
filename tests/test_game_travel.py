@@ -28,6 +28,7 @@ class Travel(unittest.TestCase):
             self.assertIn(s, sources.BY_ID)
         self.assertEqual(len(self.ids), len(d["nodes"]))
 
+    @unittest.skipUnless((Path(__file__).resolve().parent.parent / "data/raw/sapnhap_bando_official").is_dir(), "needs data/raw/sapnhap_bando_official (gitignored)")
     def test_nodes_cover_game_cities(self):
         from pipeline.build.game_city import city_list
         self.assertLessEqual({c["id"] for c in city_list()}, self.ids)

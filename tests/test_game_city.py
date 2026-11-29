@@ -164,6 +164,7 @@ class Helpers(unittest.TestCase):
         self.assertEqual(G.quadkey(105.85, 21.03), "132210112")  # a partition file name of the Hà Nội footprints
         self.assertEqual(len(G.quadkey(0, 0, 3)), 3)
 
+    @unittest.skipUnless((Path(__file__).resolve().parent.parent / "data/raw/sapnhap_bando_official").is_dir(), "needs data/raw/sapnhap_bando_official (gitignored)")
     def test_city_list(self):
         cl = G.city_list()
         self.assertEqual(len(cl), 65)

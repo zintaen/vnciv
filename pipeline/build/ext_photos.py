@@ -194,7 +194,7 @@ def licence(m):
         return None
     if not FREE.match(short):
         return None
-    return short, g("LicenseUrl").strip()
+    return short, g("LicenseUrl").strip().replace("http://", "https://", 1)
 
 
 def commons(names):

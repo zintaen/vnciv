@@ -397,3 +397,50 @@ export function stepCrosser(o, dt, blocked) {
   o.h = Math.atan2(P[i + 3] - P[i + 1], P[i + 2] - P[i]) + (o.dir < 0 ? Math.PI : 0);
   return o;
 }
+
+// --- zebra crossers that read the road: the signal phase and the traffic -----------------------------------------
+/** One step of a zebra crosser (crossingWalkers): walks its legs; at a kerb wait it leaves only once the leg's
+ *  minimum wait is over and canGo(o.zebra) says so (the pedestrian phase of a signal, no vehicle too close to stop).
+ *  State: o.k (leg), o.u (s into it); first call starts at o.off into the cycle. → out [x, y, heading]. */
+export function stepWalker(o, dt, canGo, out = [0, 0, 0]) {
+  const L = o.legs;
+  if (o.k == null) { let u = ((o.off % o.T) + o.T) % o.T, k = 0; while (u > L[k].d) { u -= L[k].d; k = (k + 1) % L.length; } o.k = k; o.u = u; }
+  o.u += dt;
+  for (let guard = 0; guard < L.length; guard++) {
+    const g = L[o.k];
+    if (o.u < g.d) break;
+    if (g.wait && !canGo(o.zebra)) { o.u = g.d; break; } // (keeps waiting at the kerb)
+    o.u -= g.d; o.k = (o.k + 1) % L.length;
+  }
+  const g = L[o.k];
+  if (g.wait) { out[0] = g.x; out[1] = g.y; out[2] = g.h; return out; }
+  const f = g.d ? Math.min(1, o.u / g.d) : 1;
+  out[0] = g.x0 + (g.x1 - g.x0) * f; out[1] = g.y0 + (g.y1 - g.y0) * f; out[2] = Math.atan2(g.y1 - g.y0, g.x1 - g.x0);
+  return out;
+}
+/** On the carriageway: the crosser is on a crossing leg (between the kerbs). */
+export const crossing = (o) => o.legs && o.k != null && !o.legs[o.k].wait && (o.k === 2 || o.k === 6);
+
+/** The signals for pedestrians at the zebras of a scene, from the shared road graph g (core/graph.js): for a zebra
+ *  within SIG_R m of a node with a light, walk while the light is red for the road being crossed (the graph edge at
+ *  that node running most nearly along the zebra's street) → (z, tAbs s) → true (walk) | false (wait) | null (no
+ *  signal there: the pedestrian judges the gap). */
+export const SIG_R = 35;
+export function pedSignals(g, lightAt) {
+  const lit = g.nodes.map((n, i) => (n.light ? i : -1)).filter((i) => i >= 0), cache = new Map();
+  const find = (z) => {
+    if (cache.has(z)) return cache.get(z);
+    let best = null, bd = SIG_R;
+    for (const i of lit) { const n = g.nodes[i], d = Math.hypot(n.x - z.x, n.y - z.y); if (d < bd) { bd = d; best = i; } }
+    let edge = null, ba = 0;
+    if (best != null) for (const id of g.nodes[best].e) {
+      const e = g.edges[id], p = e.pts, a = e.a === best ? 0 : p.length - 2, b = e.a === best ? 2 : p.length - 4;
+      const dx = p[b] - p[a], dy = p[b + 1] - p[a + 1], c = Math.abs(dx * z.ux + dy * z.uy) / (Math.hypot(dx, dy) || 1);
+      if (c > ba) { ba = c; edge = id; }
+    }
+    const r = best != null && edge != null ? [best, edge] : null;
+    cache.set(z, r);
+    return r;
+  };
+  return (z, t) => { const r = find(z); return r ? lightAt(g, r[0], r[1], t) === "red" : null; };
+}

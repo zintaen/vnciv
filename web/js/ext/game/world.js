@@ -22,7 +22,7 @@ export { merge, label, groundBake } from "./world/materials.js";
 import { VSIZE, box, wheel, rider, vehicleGeo, CAR_PAINT, BIKE_PAINT, SHIRT, CONTAINER, blob, shadeCrown, treeGeos } from "./world/meshes.js";
 import { HAIR, shade, avatar, preview } from "./world/avatar.js";
 import { fitScene } from "./world/streets.js";
-import { furniture, frontProps, stalls as marketStalls, crowds, sidewalkWalkers, crossingWalkers, walkAt, separate, onZebra, boatPlan, scheduled, scheduledAt, vnMin, buffaloCrossings, stepCrosser } from "./world/place.js";
+import { furniture, frontProps, stalls as marketStalls, crowds, sidewalkWalkers, crossingWalkers, walkAt, separate, onZebra, boatPlan, scheduled, scheduledAt, vnMin, buffaloCrossings, stepCrosser, stepWalker, crossing } from "./world/place.js";
 import { createSpace } from "../../core/space.js";
 export { avatar, preview } from "./world/avatar.js";
 
@@ -599,10 +599,22 @@ export function buildWorld(C, opts) {
   // positions of every walker at t, then kept apart (world/place.js separate: a push only where they stay on foot)
   const WP = new Float64Array(crowd.length * 2), WH = new Float64Array(crowd.length);
   const onFoot = (x, y) => (sp.clear(x, y) >= 0.25 || onZebra(spots, x, y)) && !sp.hit(x, y, 0.3) && !sp.wet(x, y);
+  // zebra crossers step (place.js stepWalker): they leave the kerb on the pedestrian phase where a signal stands
+  // (setSignals, from the shared road graph: live.js) and only with no vehicle too close to stop (the shared sim's
+  // within 15 m of the zebra; the f(t) ones, which do not yield, within 25 m); on the zebra they are obstacles the sim
+  // brakes for (crossers())
+  let pedSig = null, lastWT = null;
+  const canGo = (z) => {
+    if (pedSig && pedSig(z, Date.now() / 1000) === false) return false;
+    if (ext?.agents.some((a) => Math.abs(a.x - z.x) < 15 && Math.abs(a.y - z.y) < 15)) return false;
+    return !carNear(z.x, z.y, 25);
+  };
   function walkPos(t) {
-    crowd.forEach((o, i) => { walkAt(o, t, out3); WP[2 * i] = out3[0]; WP[2 * i + 1] = out3[1]; WH[i] = out3[2]; });
+    const dt = Math.min(0.5, Math.max(0, t - (lastWT ?? t))); lastWT = t;
+    crowd.forEach((o, i) => { if (o.legs) stepWalker(o, dt, canGo, out3); else walkAt(o, t, out3); WP[2 * i] = out3[0]; WP[2 * i + 1] = out3[1]; WH[i] = out3[2]; });
     separate(WP, onFoot);
   }
+  const crossers = () => { const r = []; crowd.forEach((o, i) => { if (crossing(o)) r.push({ x: WP[2 * i], y: WP[2 * i + 1], v: 0, r: 0.5 }); }); return r; };
   let lifeAt = [start.x, start.y], lifeN = 0;
   /** Re-plan the local vehicles and sidewalk walkers around (x, y) once the player is 250 m from where they were planned. */
   function relife(x, y) {
@@ -672,12 +684,12 @@ export function buildWorld(C, opts) {
     if (allB.length < 6000) for (const o of buffaloCrossings(C.roads, sp, x, y, seed + 5, phone ? 1 : 2)) add("buffalo", o);
     return out;
   }
-  let lastView = null, lastAT = null;
+  let lastView = null, lastAT = null, nowT = 0;
   /** A vehicle within 20 m of (x, y): the shared sim's near the player, or the f(t) ones (a buffalo waits for it). */
-  const carNear = (x, y) => {
-    if (ext?.agents.some((a) => Math.abs(a.x - x) < 20 && Math.abs(a.y - y) < 20)) return true;
-    const tt = lastAT ?? 0;
-    return vehicles.some((v) => { vehicleAt(v, tt, out3); return Math.abs(out3[0] - x) < 20 && Math.abs(out3[1] - y) < 20; });
+  const carNear = (x, y, R = 20) => {
+    if (ext?.agents.some((a) => Math.abs(a.x - x) < R && Math.abs(a.y - y) < R)) return true;
+    const tt = nowT, q = [0, 0, 0];
+    return vehicles.some((v) => { vehicleAt(v, tt, q); return Math.abs(q[0] - x) < R && Math.abs(q[1] - y) < R; });
   };
   /** The late kit packs (assets.js LATE: trees, vehicles, people, boats, animals arrive after the first frame): swap
    * them in where they belong; until then the procedural shapes stand in. Safe to call again. */
@@ -718,6 +730,7 @@ export function buildWorld(C, opts) {
   function setTraffic(agents, r = 250) { ext = agents ? { agents, r } : null; if (!agents) for (const p of tpools.values()) { p.far.reset(); p.far.done(); p.near?.reset(); p.near?.done(); } }
   let cutR = 0; // G5d: walkers within cutR of the player are the rigged crowd's (chars.js Crowd); these shrink away there
   function tick(t) {
+    nowT = t;
     water.t.value = t % 3600;
     rain?.tick(t);
     const R = ext ? ext.r : 0;
@@ -929,7 +942,7 @@ export function buildWorld(C, opts) {
   }
   // the player's collision: buildings, and water away from a street (a bridge's deck stays walkable)
   const walk = { ...block, hit: (x, y, r) => block.hit(x, y, r) || (wet(x, y) && roadD(x, y) > 9) };
-  return { base, follow, setTraffic, cutCrowd: (r) => { cutR = r; }, scene, camera, renderer, tick, view, ground, items, walkers, setDay, setWeather, dispose, stats, along, block: walk, start, draw, resize, setPost, post: () => !!chain, ready, inited, gpu: !!gpu, countryReady, kitLife, late: () => openGate(), kitHouses, kitBlocks, life: () => ({ vehicles, crowd, animals }) };
+  return { base, follow, setTraffic, setSignals: (f) => { pedSig = f; }, crossers, cutCrowd: (r) => { cutR = r; }, scene, camera, renderer, tick, view, ground, items, walkers, setDay, setWeather, dispose, stats, along, block: walk, start, draw, resize, setPost, post: () => !!chain, ready, inited, gpu: !!gpu, countryReady, kitLife, late: () => openGate(), kitHouses, kitBlocks, life: () => ({ vehicles, crowd, animals }) };
 }
 
 /** A copy of a line row [cls, x0, y0, …] shifted o metres to its left (rails either side of a track). */

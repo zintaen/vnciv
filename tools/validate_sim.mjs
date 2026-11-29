@@ -5,7 +5,7 @@ import { buildGraph, lightAt } from "../web/js/core/graph.js";
 import { allowed } from "../web/js/core/roads.js";
 import { createWorldSim, WINDOW, DT } from "../web/js/core/sim.js";
 import { walkerAt, vehicleAt, planVehicles, roadEnds } from "../web/js/ext/game/logic.js";
-import { crowds, sidewalkWalkers, crossingWalkers, walkAt, separate, onZebra, boatPlan, scheduled, scheduledAt } from "../web/js/ext/game/world/place.js";
+import { crowds, sidewalkWalkers, crossingWalkers, walkAt, separate, onZebra, boatPlan, scheduled, scheduledAt, stepWalker, crossing, pedSignals } from "../web/js/ext/game/world/place.js";
 import { zebraSpots } from "../web/js/ext/game/geom.js";
 import { readFileSync } from "node:fs";
 import { createSpace } from "../web/js/core/space.js";
@@ -54,9 +54,15 @@ export async function spawnChecks(C, core, rows, sp, kit) {
   const crowd = [...crowds(C, sp), ...crossingWalkers(spots, sp, 0, 0, 30, 55), ...sidewalkWalkers(rows, sp, 0, 0, 29, 165)];
   const onFoot = (x, y) => (sp.clear(x, y) >= 0.25 || onZebra(spots, x, y)) && !sp.hit(x, y, 0.3) && !sp.wet(x, y);
   const o3 = [0, 0, 0], P = new Float64Array(crowd.length * 2);
-  counts.crossers = crowd.filter((o) => o.legs).length; counts.pedOverlap = 0;
+  counts.crossers = crowd.filter((o) => o.legs).length; counts.pedOverlap = 0; counts.pedAgainstSignal = 0; counts.signalZebras = 0;
+  // the crossers step every 0.5 s and leave the kerb on the pedestrian phase where a signal stands (place.js pedSignals)
+  const sig = pedSignals(g, lightAt), seen = new Set();
+  let tNow = T0;
+  const canGo = (z) => { const w = sig(z, tNow); if (w !== null && !seen.has(z)) { seen.add(z); counts.signalZebras++; } return w !== false; };
+  const stepTo = (() => { let at = 0; return (t) => { for (; at < t; at += 0.5) { tNow = T0 + at; for (const o of crowd) if (o.legs) { const k = o.k; stepWalker(o, 0.5, canGo, o3); if (k !== o.k && crossing(o) && sig(o.zebra, tNow) === false) counts.pedAgainstSignal++; } } }; })();
   for (let t = 0; t < 120; t += 10) {
-    crowd.forEach((o, i) => { walkAt(o, t, o3); P[2 * i] = o3[0]; P[2 * i + 1] = o3[1]; });
+    stepTo(t);
+    crowd.forEach((o, i) => { if (o.legs) stepWalker(o, 0, canGo, o3); else walkAt(o, t, o3); P[2 * i] = o3[0]; P[2 * i + 1] = o3[1]; });
     separate(P, onFoot);
     for (let i = 0; i < crowd.length; i++) {
       const x = P[2 * i], y = P[2 * i + 1];

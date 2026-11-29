@@ -3,7 +3,7 @@
 // walkers on sidewalks only, boats on water only.
 import assert from "node:assert/strict";
 import { fitScene, fitRoads, snapBuildings, GAP } from "./streets.js";
-import { furniture, crowds, sidewalkWalkers, crossingWalkers, walkAt, separate, onZebra, boatPlan, scheduled, scheduledAt, buffaloCrossings, stepCrosser, MIN_GAP } from "./place.js";
+import { furniture, crowds, sidewalkWalkers, crossingWalkers, walkAt, separate, onZebra, boatPlan, scheduled, scheduledAt, buffaloCrossings, stepCrosser, MIN_GAP, stepWalker, crossing, pedSignals } from "./place.js";
 import { zebraSpots } from "../geom.js";
 import { createSpace, segPoly } from "../../../core/space.js";
 import { vehicleAt, walkerAt } from "../logic.js";
@@ -74,6 +74,22 @@ assert.ok(cw.length >= 3 && cw.every((o) => o.legs.some((g) => g.wait)));
 let onCarriage = 0;
 for (const o of cw) for (let t = 0; t < o.T; t += 0.5) { walkAt(o, t, o3); if (zsp.clear(o3[0], o3[1]) < 0.25) { onCarriage++; assert.ok(onZebra(spots, o3[0], o3[1]), "off the zebra on the street"); } }
 assert.ok(onCarriage > 0, "they do cross");
+// stepped crossers wait at the kerb while canGo says no, then cross
+{
+  const o = { ...cw[0], off: 0, k: null };
+  for (let i = 0; i < 400; i++) { stepWalker(o, 0.5, () => false, o3); assert.ok(!crossing(o), "crossed while told to wait"); }
+  let crossed = false;
+  for (let i = 0; i < 400; i++) { stepWalker(o, 0.5, () => true, o3); if (crossing(o)) crossed = true; }
+  assert.ok(crossed);
+}
+// pedestrian phase: walk while the crossed road's light is red
+{
+  const g = { nodes: [{ x: 0, y: -300, e: [0], light: {} }], edges: [{ a: 0, b: 1, pts: [0, -300, 100, -300] }] };
+  const z = { x: 10, y: -300, ux: 1, uy: 0 };
+  assert.equal(pedSignals(g, () => "red")(z, 0), true);
+  assert.equal(pedSignals(g, () => "green")(z, 0), false);
+  assert.equal(pedSignals(g, () => "red")({ x: 500, y: 500, ux: 1, uy: 0 }, 0), null, "no signal near");
+}
 // separation: walkers closer than MIN_GAP are pushed apart where they stay on foot
 const P = new Float64Array([10, 20, 10.1, 20, 10.05, 20.1]);
 separate(P, () => true);

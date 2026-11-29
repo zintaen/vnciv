@@ -396,10 +396,13 @@ def build():
         L = {"x": kw["at"][0], "y": kw["at"][1], "id": None} if kw["at"] else row(scene, key)
         A = LmAsset(name, kw["pack"], ao_r=kw["ao_r"], note=kw["note"])
         A.front, A.place, A.deck = 0.0, None, None
+        A.hide = []  # [[(x, y)…]…] map frame from the row's x, y: scene blocks whose middle lies inside are dropped
+        A.rail = None  # (height m, [(x, y)…] map frame from the row's x, y): a rail deck the world lifts rails and trains onto
+        A.site = None  # (OSM ref, width m) of the ground the model brings with it (an islet) when wider than the outline
         fn(A, L)
         if scene == "vn" and not A.place:
             raise SystemExit(f"vnkit_lm: {name} is outside the scenes: call anchor() to record where it stands")
-        rows[name] = dict(L=L, kw=kw, front=A.front, key=key, scene=scene, place=A.place, deck=A.deck)
+        rows[name] = dict(L=L, kw=kw, front=A.front, key=key, scene=scene, place=A.place, deck=A.deck, site=A.site)
         by_scene.setdefault(kw["pack"], []).append(A)
     kit_path = os.path.join(OUT, "kit.json")  # noqa: F821
     kit = json.load(open(kit_path))
@@ -410,6 +413,10 @@ def build():
         recs = []
         for A in assets:
             r = A.build(col)
+            if A.hide:  # (GLB node extras: the world reads them from the loaded asset)
+                r["hide"] = [[round(v, 2) for p in ring for v in p] for ring in A.hide]
+            if A.rail:
+                r["rail"] = [A.rail[0]] + [round(v, 2) for p in A.rail[1] for v in p]
             ob = col.objects[A.name]
             blend_materials(ob, A)
             objs.append(ob)
@@ -432,7 +439,8 @@ def build():
             where = ({"place": {"scene": sc_, "key": m["key"], "x": m["L"]["x"], "y": m["L"]["y"], "front": round(m["front"], 4)}}
                      if m["kw"]["at"] else
                      {"landmark": {"scene": sc_, "key": m["key"], "id": m["L"]["id"], "front": round(m["front"], 4),
-                                   **(m["place"] or {}), **({"deck": m["deck"]} if m["deck"] else {})}})
+                                   **(m["place"] or {}), **({"deck": m["deck"]} if m["deck"] else {}),
+                                   **({"site": [m["site"][0], round(m["site"][1], 1)]} if m["site"] else {})}})
             e = {"pack": pack, "size": r["size"], "min": r["min"], "verts": r["verts"], "tris": r["tri_count"],
                  "tint": r["tint"], "note": r["note"], "lod": 0, **where,
                  "materials": {k: list(MAT[k][:3]) + [surf_of(k)] for k in sorted(USED.get(r["name"], ()))}}

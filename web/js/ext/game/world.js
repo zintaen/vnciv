@@ -630,8 +630,9 @@ function landmarkModels(C, ground, roadD) {
     [box(4.4, 3.2, 4.4), stone, M(0, 2.3, 0)], [box(3.6, 2.6, 3.6), stone, M(0, 5.2, 0)], [box(2.6, 2.2, 2.6), stone, M(0, 7.6, 0)],
     [new ConeGeometry(2.4, 1.4, 4), roof, M(0, 9.4, 0, 0, Math.PI / 4)], [box(1.2, 1.6, 4.5), "#3c3a34", M(0, 1.6, 0)], [box(4.5, 1.6, 1.2), "#3c3a34", M(0, 1.6, 0)],
   ];
-  const tr = by(/^Tháp Rùa$/); if (tr && !kit("lm_thaprua", tr.x, tr.y, 0)) at(tr, tower("#d9cfb4", "#8e8a78"));
   const shaped = (l) => l && C.lmRows?.some((r) => r.wd && r.wd === l.wiki && !KIT_LM.has(r.wd)); // (landmarks.js draws it)
+  const tr = by(/^Tháp Rùa$/), trM = C.lmRows?.find((r) => r.wd === "Q1134533" && r.asset && getAsset(r.asset)); // (a tier-A model replaces the kit's)
+  if (tr && !trM && !kit("lm_thaprua", tr.x, tr.y, 0)) at(tr, tower("#d9cfb4", "#8e8a78"));
   const bt = by(/^Chợ Bến Thành$/);
   if (shaped(bt)) { /* its row's model or parametric shape */ } else if (bt && getAsset("lm_benthanh_tower")) { // the clock tower faces the nearest street, the hall behind it
     const f = facing(bt);
@@ -754,21 +755,51 @@ export function buildWorld(C, opts) {
     add(geo(zebras(C.roads, (c) => ROAD[c].w, ground)), flat(-6));
     add(geo(dashes(C.roads.filter((r) => r[0] <= 3), (c) => (c <= 1 ? { w: 0.25, c: "#f3d36b", dash: 4, gap: 0 } : { w: 0.18, c: "#f1efe6", dash: 3, gap: 4 }), ground)), flat(-6));
   }
+  // a tier-A rail bridge model's deck (GLB extras "rail": [h, x0, y0, x1, y1…] from the row's x, y): rails and trains ride
+  // on it, easing down to the ground over 40 m past its ends (Long Biên: the track leaves the deck at the station)
+  const decks = (C.lmRows || []).flatMap((r) => { const d = r.asset && getAsset(r.asset)?.geometry.userData?.rail; return d ? [[r.x, r.y, d]] : []; });
+  const railG = !decks.length ? ground : (x, y) => {
+    let lift = 0;
+    for (const [ox, oy, d] of decks) for (let i = 1; i + 3 < d.length; i += 2) {
+      const ax = ox + d[i], ay = oy + d[i + 1], bx = ox + d[i + 2], by = oy + d[i + 3], L2 = (bx - ax) ** 2 + (by - ay) ** 2 || 1;
+      const t = Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / L2)), e = Math.hypot(x - ax - t * (bx - ax), y - ay - t * (by - ay));
+      lift = Math.max(lift, d[0] * Math.max(0, Math.min(1, 1 - (e - 4) / 40)));
+    }
+    return ground(x, y) + lift;
+  };
   if (C.rail?.length) {
-    add(geo(ribbons(C.rail, (k) => ({ w: k ? 7 : 5, c: k ? "#9a8f84" : "#7d6e62", lift: 0.3 }), ground)), flat(-5));
-    add(geo(ribbons(C.rail.flatMap((row) => [-0.75, 0.75].map((o) => offsetRow(row, o))), () => ({ w: 0.14, c: "#cfd3d6", lift: 0.36 }), ground)), flat(-7));
+    add(geo(ribbons(C.rail, (k) => ({ w: k ? 7 : 5, c: k ? "#9a8f84" : "#7d6e62", lift: 0.3 }), railG)), flat(-5));
+    add(geo(ribbons(C.rail.flatMap((row) => [-0.75, 0.75].map((o) => offsetRow(row, o))), () => ({ w: 0.14, c: "#cfd3d6", lift: 0.36 }), railG)), flat(-7));
   }
 
   // buildings: one mesh, a material per group (facade atlases lit at night, roofs)
   // in tiles (about 500 m), so the camera and the shadow pass skip what they do not see
   const roadD = roadIndex(C.roads), tile = Math.max(500, (half * 2) / 6), tiles = new Map();
   // landmarks.json places (landmarks.js) replace the plain blocks under them; the kit's own landmark models keep theirs
-  const lmRows = (C.lmRows || []).filter((r) => !KIT_LM.has(r.wd) || (r.asset && getAsset(r.asset))), rowHide = hidden(lmRows);
+  const lmRows = (C.lmRows || []).filter((r) => !KIT_LM.has(r.wd) || (r.asset && getAsset(r.asset))), lmHide = hidden(lmRows);
   // a kit "place" model (a fountain lake: Hồ Con Rùa) clears the blocks whose middle falls within its footprint's circle
   const clear = kitPlaces(C.id).map(([, a]) => [a.place.x, a.place.y, Math.max(a.size[0], a.size[2]) / 2]);
-  const mid = (b) => { let x = 0, y = 0, n = 0; for (let i = 2; i + 1 < b.length; i += 2) { x += b[i]; y += b[i + 1]; n++; } return [x / n, y / n]; };
-  const lmHide = (b) => rowHide(b) || (clear.length > 0 && clear.some(([x, y, r]) => { const [mx, my] = mid(b); return Math.hypot(mx - x, my - y) < r; }));
-  for (const row of allB) { if (lmHide(row)) continue; const k = `${Math.floor(row[2] / tile)},${Math.floor(row[3] / tile)}`; (tiles.get(k) || tiles.set(k, []).get(k)).push(row); }
+  // a tier-A model also drops the blocks whose middle lies under its low parts (below 8 m: an islet, a bridge deck, a
+  // pier, a tower's base), on a 2 m grid; for places OSM gives as a line or a point (no outline to drop by)
+  const under = new Set();
+  for (const r of lmRows) {
+    const a = r.asset && getAsset(r.asset), g = a?.geometry; if (!g || r.ring) continue;
+    const P = g.attributes.position.array, I = g.index ? g.index.array : [...Array(P.length / 3).keys()];
+    for (let t = 0; t + 2 < I.length; t += 3) {
+      const q = [I[t], I[t + 1], I[t + 2]].map((i) => [P[i * 3] + r.x, P[i * 3 + 1], r.y - P[i * 3 + 2]]);
+      if (q.some((v) => v[1] > 8)) continue;
+      const x0 = Math.floor(Math.min(...q.map((v) => v[0])) / 2), x1 = Math.floor(Math.max(...q.map((v) => v[0])) / 2), y0 = Math.floor(Math.min(...q.map((v) => v[2])) / 2), y1 = Math.floor(Math.max(...q.map((v) => v[2])) / 2);
+      if ((x1 - x0) * (y1 - y0) > 100) continue; // (a long sliver: its box is not its footprint)
+      for (let i = x0; i <= x1; i++) for (let j = y0; j <= y1; j++) under.add(i * 65536 + j);
+    }
+  }
+  const hideR = lmRows.flatMap((r) => (r.asset && getAsset(r.asset)?.geometry.userData?.hide || []).map((f) => { const q = []; for (let i = 0; i + 1 < f.length; i += 2) q.push([r.x + f[i], r.y + f[i + 1]]); return q; }));
+  const inR = (q, x, y) => { let c = false; for (let i = 0, j = q.length - 1; i < q.length; j = i++) if ((q[i][1] > y) !== (q[j][1] > y) && x < ((q[j][0] - q[i][0]) * (y - q[i][1])) / (q[j][1] - q[i][1]) + q[i][0]) c = !c; return c; };
+  const hideAt = (b) => { if (!hideR.length) return false; let x = 0, y = 0, n = 0; for (let i = 2; i + 1 < b.length; i += 2) { x += b[i]; y += b[i + 1]; n++; } return hideR.some((q) => inR(q, x / n, y / n)); }; // (a model's own "hide" outlines: the blocks it replaces)
+  const midXY = (b) => { let x = 0, y = 0, n = 0; for (let i = 2; i + 1 < b.length; i += 2) { x += b[i]; y += b[i + 1]; n++; } return [x / n, y / n]; };
+  const mid = (b) => { const [x, y] = midXY(b); return Math.floor(x / 2) * 65536 + Math.floor(y / 2); };
+  const cleared = (b) => clear.length > 0 && clear.some(([x, y, r]) => { const [mx, my] = midXY(b); return Math.hypot(mx - x, my - y) < r; });
+  for (const row of allB) { if (lmHide(row) || (under.size && under.has(mid(row))) || hideAt(row) || cleared(row)) continue; const k = `${Math.floor(row[2] / tile)},${Math.floor(row[3] / tile)}`; (tiles.get(k) || tiles.set(k, []).get(k)).push(row); }
   const ta0 = performance.now(), grid = heightGrid(allB, half);
   // G1.7: colonial-era facades within 220 m of these French-era landmarks (by Wikidata id, when the scene lists them):
   // TP.HCM Notre-Dame cathedral, Central Post Office, Opera House, City Hall, Fine Arts Museum; Hà Nội Opera House, Bắc
@@ -835,12 +866,12 @@ export function buildWorld(C, opts) {
     for (const r of lmRows) {
       const a = r.asset && getAsset(r.asset);
       if (!a) continue;
-      const m = new Mesh(a.geometry, a.geometry.attributes.surf ? lmMaterial() : a.material); m.position.set(r.x, ground0(r.x, r.y), -r.y); m.castShadow = m.receiveShadow = true; m.name = r.asset;
+      const m = new Mesh(a.geometry, a.geometry.attributes.surf ? lmMaterial(assetMeta(r.asset)?.night) : a.material); m.position.set(r.x, ground0(r.x, r.y), -r.y); m.castShadow = m.receiveShadow = true; m.name = r.asset;
       scene.add(m); modelled.add(r.id);
     }
     for (const [n, a] of kitPlaces(C.id)) { // tier-A models of places with no registry row (kit.json "place": Hồ Con Rùa)
       const g = getAsset(n); if (!g) continue;
-      const m = new Mesh(g.geometry, lmMaterial()); m.position.set(a.place.x, ground0(a.place.x, a.place.y), -a.place.y); m.castShadow = m.receiveShadow = true; m.name = n;
+      const m = new Mesh(g.geometry, lmMaterial(a.night)); m.position.set(a.place.x, ground0(a.place.x, a.place.y), -a.place.y); m.castShadow = m.receiveShadow = true; m.name = n;
       scene.add(m);
     }
     const s = shapes(lmRows, ground, modelled), g = new BufferGeometry();
@@ -1404,7 +1435,7 @@ export function buildWorld(C, opts) {
         tmpO.p = o.p; tmpO.v = o.v; tmpO.lane = 0; tmpO.off = o.off - c * 19 * Math.sign(o.v);
         vehicleAt(tmpO, t, out3);
         tmpQ.setFromAxisAngle(UP, out3[2] + Math.PI / 2);
-        tmpM.compose(tmpP.set(out3[0], ground(out3[0], out3[1]) + 0.35, -out3[1]), tmpQ, tmpS.set(1, 1, 1));
+        tmpM.compose(tmpP.set(out3[0], railG(out3[0], out3[1]) + 0.35, -out3[1]), tmpQ, tmpS.set(1, 1, 1));
         carM.setMatrixAt(i * 3 + c, tmpM);
       }
     });

@@ -57,7 +57,7 @@ def write_glb(records, path, extras=None):
         ]
         meshes.append({"name": r["name"], "primitives": [{"attributes": {"POSITION": a0, "NORMAL": a0 + 1, "COLOR_0": a0 + 2}, "indices": a0 + 3}]})
         nodes.append({"name": r["name"], "mesh": len(meshes) - 1, "translation": ctr, "scale": [h / 32767 for h in half],
-                      "extras": {k: r[k] for k in ("size", "min", "tint", "note") if r.get(k) not in (None, "")}})
+                      "extras": {k: r[k] for k in ("size", "min", "tint", "note", "rail", "hide") if r.get(k) not in (None, "")}})
         r["verts"], r["tri_count"] = len(P), len(idx) // 3
     gl = {"asset": {"version": "2.0", "generator": "vnciv tools/blender/vnkit.py"},
           "extensionsUsed": ["KHR_mesh_quantization"], "extensionsRequired": ["KHR_mesh_quantization"],

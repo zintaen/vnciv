@@ -818,8 +818,16 @@ export function buildWorld(C, opts) {
   const { geo: lmGeo, meshes: lmKit } = landmarkModels(C, ground, roadD);
   for (const m of lmKit) scene.add(m);
   if (lmGeo) { const lm = new Mesh(lmGeo, new MeshLambertMaterial({ vertexColors: true })); lm.castShadow = lm.receiveShadow = true; scene.add(lm); }
-  if (lmRows.length) { // tier A/B places shaped from their OSM parts with a type template (flat-shaded, both sides)
-    const s = shapes(lmRows, ground), g = new BufferGeometry();
+  if (lmRows.length) { // tier A models (vnkit_lm.py, packs lma-<scene>) at the place's x, y unturned; the others shaped
+    // from their OSM parts with a type template (flat-shaded, both sides)
+    const modelled = new Set();
+    for (const r of lmRows) {
+      const a = r.asset && getAsset(r.asset);
+      if (!a) continue;
+      const m = new Mesh(a.geometry, a.material); m.position.set(r.x, ground(r.x, r.y), -r.y); m.castShadow = m.receiveShadow = true; m.name = r.asset;
+      scene.add(m); modelled.add(r.id);
+    }
+    const s = shapes(lmRows, ground, modelled), g = new BufferGeometry();
     g.setAttribute("position", new BufferAttribute(s.position, 3)); g.setAttribute("color", new BufferAttribute(s.color, 3)); g.setIndex(new BufferAttribute(s.index, 1));
     g.computeVertexNormals();
     const lm = new Mesh(g, new MeshLambertMaterial({ vertexColors: true, side: DoubleSide })); lm.castShadow = lm.receiveShadow = true; lm.name = "landmarks";

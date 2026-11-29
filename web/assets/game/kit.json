@@ -52,6 +52,22 @@
     "lm_thaprua"
    ]
   },
+  "lma-hcm": {
+   "file": "lma-hcm.glb.gz",
+   "bytes": 78576,
+   "glb_bytes": 305056,
+   "assets": [
+    "lma_dinhdoclap"
+   ]
+  },
+  "lma-hn": {
+   "file": "lma-hn.glb.gz",
+   "bytes": 43533,
+   "glb_bytes": 140372,
+   "assets": [
+    "lma_cotco_hn"
+   ]
+  },
   "midrise": {
    "file": "midrise.glb.gz",
    "bytes": 22633,
@@ -1250,6 +1266,140 @@
    "tris": 1622,
    "tint": [],
    "note": "small three-tier tower on a lake islet with arched openings (stylised, original)"
+  },
+  "lma_cotco_hn": {
+   "pack": "lma-hn",
+   "size": [
+    47.36,
+    41.75,
+    47.36
+   ],
+   "min": [
+    -23.681,
+    0.0,
+    -23.681
+   ],
+   "verts": 7111,
+   "tris": 4204,
+   "tint": [],
+   "note": "Flag Tower of Hanoi: three stepped bases, octagonal shaft, lantern, flag",
+   "lod": 0,
+   "landmark": {
+    "scene": "hn",
+    "key": "Q864752",
+    "id": "hn:q864752",
+    "front": 0.0
+   },
+   "materials": {
+    "cotco_brick": [
+     "#674a3b",
+     0.9,
+     0.0
+    ],
+    "cotco_lantern": [
+     "#685f62",
+     0.85,
+     0.0
+    ],
+    "cotco_shaft": [
+     "#9a6759",
+     0.85,
+     0.0
+    ],
+    "cotco_stone": [
+     "#686360",
+     0.9,
+     0.0
+    ],
+    "dark_opening": [
+     "#2b2622",
+     0.95,
+     0.0
+    ],
+    "flag_red": [
+     "#d02a20",
+     0.7,
+     0.0
+    ],
+    "flag_yellow": [
+     "#f5d000",
+     0.7,
+     0.0
+    ],
+    "gold": [
+     "#d4a637",
+     0.3,
+     0.9
+    ],
+    "stone_grey": [
+     "#a9a69c",
+     0.9,
+     0.0
+    ],
+    "white": [
+     "#f7f7f2",
+     0.6,
+     0.0
+    ]
+   },
+   "night": "flood"
+  },
+  "lma_dinhdoclap": {
+   "pack": "lma-hcm",
+   "size": [
+    100.63,
+    26.0,
+    101.65
+   ],
+   "min": [
+    -46.902,
+    0.0,
+    -52.928
+   ],
+   "verts": 15753,
+   "tris": 8600,
+   "tint": [],
+   "note": "Independence Palace: stone bamboo-node screens, slab floors, roof terrace",
+   "lod": 0,
+   "landmark": {
+    "scene": "hcm",
+    "key": "Q933384",
+    "id": "hcm:q933384",
+    "front": 0.0
+   },
+   "materials": {
+    "concrete": [
+     "#bcb8ae",
+     0.9,
+     0.0
+    ],
+    "ddl_stone": [
+     "#e6e2d6",
+     0.8,
+     0.0
+    ],
+    "ddl_wall": [
+     "#cfc8b6",
+     0.85,
+     0.0
+    ],
+    "glass_dark": [
+     "#1a2a36",
+     0.1,
+     0.0
+    ],
+    "stone_light": [
+     "#d4cdbd",
+     0.85,
+     0.0
+    ],
+    "white": [
+     "#f7f7f2",
+     0.6,
+     0.0
+    ]
+   },
+   "night": "flood"
   },
   "loom": {
    "pack": "nature",
@@ -3804,16 +3954,18 @@
  "format": "gzip of a GLB (KHR_mesh_quantization), one node per asset; COLOR_0 rgb = colour × baked AO, alpha = tint code / 2",
  "source": "tools/blender/vnkit.py (original models made in code; no third-party meshes)",
  "scenes": {
+  "dn": [
+   "lm-dn",
+   "midrise"
+  ],
   "hcm": [
+   "lma-hcm",
    "lm-hcm",
    "midrise"
   ],
   "hn": [
+   "lma-hn",
    "lm-hn",
-   "midrise"
-  ],
-  "dn": [
-   "lm-dn",
    "midrise"
   ]
  },
@@ -3826,5 +3978,5 @@
   "boats",
   "animals"
  ],
- "total_bytes": 835469
+ "total_bytes": 957578
 }

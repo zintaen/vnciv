@@ -36,7 +36,7 @@ for (const [p, v] of Object.entries(kit.packs)) {
 }
 for (const list of Object.values(kit.scenes)) for (const p of list) assert.ok(kit.packs[p], `scene pack ${p}`);
 for (const p of kit.core) assert.ok(kit.packs[p], `core pack ${p}`);
-assert.deepEqual(await A.packsFor("hcm"), [...kit.core, "lm-hcm", "midrise"]);
+assert.deepEqual(await A.packsFor("hcm"), [...kit.core, "lma-hcm", "lm-hcm", "midrise"]);
 assert.deepEqual(await A.packsFor("vinh"), kit.core);
 
 // every pack loads; every asset matches the manifest

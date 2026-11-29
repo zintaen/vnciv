@@ -46,7 +46,7 @@ with the landmark pack for hcm, hn and dn only (kit.json "scenes"); see "G1.7 bi
 Rebuild: `blender -b --factory-startup -P tools/blender/vnkit.py` (all packs, ~3 s; `-- trees people` for some), then
 `node web/js/ext/game/assets.test.mjs`.
 
-## Assets (mirrors kit.json; total 816 kB)
+## Assets (mirrors kit.json; total 935 kB)
 
 
 ### `animals` — animals.glb.gz, 24.1 kB (5 assets)
@@ -90,6 +90,18 @@ Rebuild: `blender -b --factory-startup -P tools/blender/vnkit.py` (all packs, ~3
 | asset | size x×y×z m | tris | paints | what |
 |---|---|---|---|---|
 | `lm_thaprua` | 17.4×12.3×17.4 | 1622 | — | small three-tier tower on a lake islet with arched openings (stylised, original) |
+
+### `lma-hcm` — lma-hcm.glb.gz, 76.7 kB (1 assets)
+
+| asset | size x×y×z m | tris | paints | what |
+|---|---|---|---|---|
+| `lma_dinhdoclap` | 100.6×26.0×101.7 | 8600 | — | Independence Palace: stone bamboo-node screens, slab floors, roof terrace |
+
+### `lma-hn` — lma-hn.glb.gz, 42.5 kB (1 assets)
+
+| asset | size x×y×z m | tris | paints | what |
+|---|---|---|---|---|
+| `lma_cotco_hn` | 47.4×41.8×47.4 | 4204 | — | Flag Tower of Hanoi: three stepped bases, octagonal shaft, lantern, flag |
 
 ### `midrise` — midrise.glb.gz, 22.1 kB (12 assets)
 

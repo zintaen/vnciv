@@ -291,6 +291,15 @@ for (let i = 0; i < 200; i++) assert.ok(PT.cleanCode(PT.newCode()));
   let last = 0;
   for (let i = 0; i < LIMITS.ask_ip[0] + 2; i++) last = (await ask({ scene: "dn", topic: "history" }, { ip: "3.3.3.9" })).status;
   assert.equal(last, 429, "per-IP limit");
+  // a cached answer does not spend the daily budget (ask_all counts provider calls only)
+  const spent = async () => (await env.DB.prepare("SELECT n FROM vnciv_rate WHERE key LIKE 'ask_all:%'").first()).n, before = await spent();
+  globalThis.caches = { default: { match: async () => Response.json({ ok: true, answer: "cached" }), put: async () => {} } };
+  try {
+    asked = null;
+    assert.equal((await ask({ scene: "hue", topic: "population" }, { ip: "3.3.4.1" })).body.answer, "cached");
+    assert.equal(asked, null, "no provider call");
+    assert.equal(await spent(), before, "the budget is unchanged");
+  } finally { delete globalThis.caches; }
   // the topics are facts from journey.json for every scene's province, each cited
   for (const c of JSON.parse(readFileSync(new URL("../web/data/game/manifest.json", import.meta.url), "utf8")).cities) {
     const q = ASK.askFacts(c.id, "population", "en");

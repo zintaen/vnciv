@@ -62,12 +62,13 @@ export async function handleAsk(req, env, ctx, now = Date.now(), providers = PRO
   const q = SCENES.has(b?.scene) && typeof b.topic === "string" ? askFacts(b.scene, b.topic, lang) : null;
   if (!q) return json({ ok: false }, 400);
   const ip = req.headers.get("CF-Connecting-IP") || "local";
-  if (!(await hit(env, "ask_ip", ip, now)) || !(await hit(env, "ask_all", "all", now))) return json({ ok: false, error: "slow" }, 429);
+  if (!(await hit(env, "ask_ip", ip, now))) return json({ ok: false, error: "slow" }, 429);
   const cache = typeof caches !== "undefined" ? caches.default : null, ck = new Request(`https://ask.vnciv/${b.scene}/${b.topic}/${lang}`);
   const hitRes = await cache?.match(ck);
   if (hitRes) return hitRes;
   let answer = null;
   if (q.facts.length) {
+    if (!(await hit(env, "ask_all", "all", now))) return json({ ok: false, error: "slow" }, 429); // the budget counts provider calls only
     try { answer = await provider(prompt(q, lang), env); } catch { answer = null; }
     if (!grounded(answer, q.facts)) answer = null; // the page shows the facts instead
   }

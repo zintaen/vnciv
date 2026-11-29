@@ -71,7 +71,7 @@ Status as of 2026-11-29, read from `git log origin/main` and the `wt/*` branches
 | B9 offline PWA for travellers | no UI | planned | N1–N4 merged |
 | C10 interiors (pagoda, đình, market, garden house, stilt house) | 🎮 | planned | core |
 | C11 seasonal activities | 🎮 | planned | core clock |
-| C12 ambient sound (CC0) | 🎮 | in branch `wt/sound` `b1074a9` | — |
+| C12 ambient sound (CC0) | 🎮 | merged | — |
 | C13 group guide mode | 🎮 | planned | G4b parties, core |
 | C14 street/house detail everywhere | 🎮 | planned | core roads + split |
 | C15 phone memory < 250 MB, fast 4G entry | 🎮 | planned | core roads + split |

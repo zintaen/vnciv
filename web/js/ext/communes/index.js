@@ -194,7 +194,7 @@ function kvHtml(c) {
 // Schools and hospitals mapped in OpenStreetMap within the outline (not an official count).
 function osmHtml(c) {
   if (c.osm_schools == null) return "";
-  return `<div class="cm-osm muted">${esc(t("Mapped in OpenStreetMap (not a full count): schools {s}, hospitals {h}",
+  return `<div class="cm-osm muted">${esc(t("Schools {s}, hospitals {h} (per OpenStreetMap: what is mapped, not a full count)",
     { s: int(c.osm_schools), h: int(c.osm_hospitals) }))}</div>`;
 }
 function kvBasisHtml() {

@@ -47,7 +47,9 @@ function frameShot(f, k) {
   const year = String(f.date).slice(0, 4);
   const count = t(f.line17 ? "{n} province-level units in the North" : "{n} province-level units", { n: int(f.count) });
   const changes = (f.changes || []).filter((c) => !c.status).slice(0, 2).map((c) => tx(c, "text"));
-  return { title: `${year} · ${tx(f, "title")}`, facts: [count, ...changes].slice(0, 3), frame: k, year,
+  // 1954–1975 frames: only the North's provinces are drawn; say so on the card (owner decision, checkpoint 2)
+  const south = f.line17 ? [t("The South's provinces of 1954–1975 are not digitised: the South is shown as one area.")] : [];
+  return { title: `${year} · ${tx(f, "title")}`, facts: [count, ...south, ...changes].slice(0, 3), frame: k, year,
     cite: [...(f.legal || []).map((l) => ({ label: tx(l, "text"), url: l.url })), ...(f.changes || []).filter((c) => c.url).slice(0, 2).map((c) => ({ label: t("Source text"), url: c.url }))] };
 }
 

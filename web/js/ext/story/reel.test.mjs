@@ -50,6 +50,8 @@ for (const j of js) {
 }
 // the borders frames keep their legal sources
 assert.ok(js[1].shots.every((s, k) => s.cite.some((c) => c.url === frames[k].legal[0].url)));
+// the 1954–1975 frames (North only) say the South is not digitised
+assert.ok(frames.some((f) => f.line17) && js[1].shots.every((s, k) => s.facts.some((x) => /not digitised|chưa được số hóa/.test(x)) === !!frames[k].line17));
 assert.equal(locate(timing(js[0].shots), 1e9).k, js[0].shots.length - 1);
 assert.equal(clock(75000), "1:15");
 assert.equal(catOf({ id: "yagi", theme: "nature" }), "hazard");

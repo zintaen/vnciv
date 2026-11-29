@@ -703,6 +703,28 @@
   "place": "Vũng Tàu"
  },
  {
+  "id": "hoang_sa_1982",
+  "date": "1982-12-09",
+  "category": "admin",
+  "title_en": "Hoàng Sa district established",
+  "title_vi": "Thành lập huyện Hoàng Sa",
+  "text_en": "On 9 December 1982 Hoàng Sa district of Quảng Nam – Đà Nẵng province was established, covering the whole Hoàng Sa (Paracel) archipelago, formerly part of Hòa Vang district; from 6 November 1996 it belonged to Đà Nẵng city.",
+  "text_vi": "Ngày 9/12/1982, thành lập huyện Hoàng Sa thuộc tỉnh Quảng Nam – Đà Nẵng, gồm toàn bộ quần đảo Hoàng Sa của Việt Nam, trước đây thuộc huyện Hòa Vang; từ ngày 6/11/1996, huyện thuộc thành phố Đà Nẵng.",
+  "raw_file": "vi_hoang_sa_dk.json",
+  "evidence": "Ngày 9 tháng 12 năm 1982, thành lập huyện Hoàng Sa bao gồm toàn bộ quần đảo Hoàng Sa trước đây thuộc huyện Hòa Vang.",
+  "also": [
+   {
+    "raw_file": "vi_hoang_sa_dk.json",
+    "evidence": "Đặc khu bao gồm quần đảo Hoàng Sa, được thành lập vào ngày 9 tháng 12 năm 1982, từng là một huyện thuộc tỉnh Quảng Nam – Đà Nẵng và sau này thuộc thành phố Đà Nẵng vào ngày 6 tháng 11 năm 1996."
+   }
+  ],
+  "at": "vi_hoang_sa_dk.json",
+  "place": "Hoàng Sa (Đà Nẵng)",
+  "story": [
+   "sea"
+  ]
+ },
+ {
   "id": "truong_sa_1982",
   "date": "1982-12-28",
   "category": "admin",
@@ -1307,6 +1329,58 @@
   "place": "An Giang",
   "story": [
    "p34"
+  ]
+ },
+ {
+  "id": "dac_khu_hoang_sa_2025",
+  "date": "2025-06-16",
+  "category": "admin",
+  "title_en": "Hoàng Sa becomes a special zone of Đà Nẵng",
+  "title_vi": "Đặc khu Hoàng Sa (Đà Nẵng)",
+  "text_en": "Resolution 1659/NQ-UBTVQH15 of the National Assembly Standing Committee, adopted 16 June 2025, made Hoàng Sa district, with its whole area and population, the special zone (đặc khu) of Hoàng Sa, one of Đà Nẵng's commune-level units; the new units' local governments began work on 1 July 2025.",
+  "text_vi": "Nghị quyết 1659/NQ-UBTVQH15 của Ủy ban Thường vụ Quốc hội (thông qua ngày 16/6/2025) sắp xếp toàn bộ diện tích tự nhiên, quy mô dân số của huyện Hoàng Sa thành đặc khu Hoàng Sa, đơn vị hành chính cấp xã của thành phố Đà Nẵng, gồm quần đảo Hoàng Sa của Việt Nam; chính quyền địa phương ở các đơn vị mới chính thức hoạt động từ ngày 1/7/2025.",
+  "raw_file": "xdcs_nq1659_da_nang.html",
+  "evidence": "Sắp xếp toàn bộ diện tích tự nhiên, quy mô dân số của huyện Hoàng Sa thành đặc khu có tên gọi là đặc khu Hoàng Sa",
+  "also": [
+   {
+    "raw_file": "xdcs_nq1659_da_nang.html",
+    "evidence": "thông qua ngày 16 tháng 6 năm 2025"
+   },
+   {
+    "raw_file": "xdcs_nq1659_da_nang.html",
+    "evidence": "chính thức hoạt động từ ngày 01 tháng 7 năm 2025"
+   }
+  ],
+  "at": "vi_hoang_sa_dk.json",
+  "place": "Hoàng Sa (Đà Nẵng)",
+  "story": [
+   "sea"
+  ]
+ },
+ {
+  "id": "dac_khu_truong_sa_2025",
+  "date": "2025-06-16",
+  "category": "admin",
+  "title_en": "Trường Sa becomes a special zone of Khánh Hòa",
+  "title_vi": "Đặc khu Trường Sa (Khánh Hòa)",
+  "text_en": "Resolution 1667/NQ-UBTVQH15 of the National Assembly Standing Committee, adopted 16 June 2025, merged Trường Sa township and the communes of Song Tử Tây and Sinh Tồn, with their whole area and population, into the special zone (đặc khu) of Trường Sa, one of Khánh Hòa's commune-level units; the new units' local governments began work on 1 July 2025.",
+  "text_vi": "Nghị quyết 1667/NQ-UBTVQH15 của Ủy ban Thường vụ Quốc hội (thông qua ngày 16/6/2025) sắp xếp toàn bộ diện tích tự nhiên, quy mô dân số của thị trấn Trường Sa, xã Song Tử Tây và xã Sinh Tồn thành đặc khu Trường Sa, đơn vị hành chính cấp xã của tỉnh Khánh Hòa, trên quần đảo Trường Sa của Việt Nam; chính quyền địa phương ở các đơn vị mới chính thức hoạt động từ ngày 1/7/2025.",
+  "raw_file": "xdcs_nq1667_khanh_hoa.html",
+  "evidence": "quy mô dân số của thị trấn Trường Sa, xã Song Tử Tây và xã Sinh Tồn thành đặc khu có tên gọi là đặc khu Trường Sa",
+  "also": [
+   {
+    "raw_file": "xdcs_nq1667_khanh_hoa.html",
+    "evidence": "thông qua ngày 16 tháng 6 năm 2025"
+   },
+   {
+    "raw_file": "xdcs_nq1667_khanh_hoa.html",
+    "evidence": "chính thức hoạt động từ ngày 01 tháng 7 năm 2025"
+   }
+  ],
+  "at": "spratly.json",
+  "place": "Trường Sa (Khánh Hòa)",
+  "story": [
+   "sea"
   ]
  }
 ]

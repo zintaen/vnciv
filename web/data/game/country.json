@@ -1,13 +1,13 @@
 {
  "version": 1,
- "built": "2026-11-29",
- "build_s": 165,
+ "built": "2026-11-30",
+ "build_s": 75,
  "archive": {
-  "file": "vnciv_country_8214bad7a8.pmtiles",
-  "url": "https://tiles.atlasvn.online/vnciv_country_8214bad7a8.pmtiles",
-  "dev_url": "dev/country/vnciv_country_8214bad7a8.pmtiles",
-  "bytes": 166059328,
-  "sha256": "8214bad7a8a92b23a0740f6959987292e93ab72707d68205e5f2261b33e05725",
+  "file": "vnciv_country_2b1e889577.pmtiles",
+  "url": "https://tiles.atlasvn.online/vnciv_country_2b1e889577.pmtiles",
+  "dev_url": "dev/country/vnciv_country_2b1e889577.pmtiles",
+  "bytes": 166064733,
+  "sha256": "2b1e8895773449695e2b5c20cc31e50ea1c538120c68907ff6b45ceac6e345b6",
   "tile_compression": "gzip",
   "internal_compression": "gzip"
  },
@@ -24,9 +24,9 @@
     "houses": 0,
     "bytes": {
      "max": 31831,
-     "mean": 10996,
-     "total": 1154622,
-     "raw_total": 1969418
+     "mean": 10999,
+     "total": 1154885,
+     "raw_total": 1969682
     }
    },
    {
@@ -37,9 +37,9 @@
     "houses": 0,
     "bytes": {
      "max": 39130,
-     "mean": 9054,
-     "total": 7550712,
-     "raw_total": 12750639
+     "mean": 9055,
+     "total": 7551567,
+     "raw_total": 12751519
     }
    },
    {
@@ -47,12 +47,12 @@
     "side": 32.0,
     "step_m": 100,
     "tiles": 9483,
-    "houses": 15802593,
+    "houses": 15802730,
     "bytes": {
      "max": 132383,
      "mean": 16591,
-     "total": 157329673,
-     "raw_total": 218925124
+     "total": 157333960,
+     "raw_total": 218929448
     }
    }
   ],
@@ -254,7 +254,8 @@
   "roads": "OpenStreetMap highway=motorway|trunk (all levels) and primary (z7, z9); links and smaller roads are left out. attr: 0 motorway, 1 trunk, 2 primary.",
   "rail": "OpenStreetMap railway=rail without a service tag and not usage=industrial|military.",
   "rivers": "z5: the atlas's rivers (world.json: OpenStreetMap's notable rivers in Vietnam, Natural Earth abroad); z7, z9: OpenStreetMap waterway=river ways; z9 also waterway=canal. attr: the width tag in metres (0 = not tagged, capped at 255).",
-  "coast": "OpenStreetMap natural=coastline (land on the left), with the Hoàng Sa and Trường Sa scenes' Overpass extract for those islands.",
+  "coast": "OpenStreetMap natural=coastline (land on the left), with the Hoàng Sa and Trường Sa scenes' Overpass extract for those islands (its roads and buildings too: the Geofabrik extract leaves them out).",
+  "occupied": "Hoàng Sa, Vietnam's archipelago under foreign occupation since 1974 (game_city.OCCUPIED): the tiles that touch the box of its islands in places.json plus 15 km carry occupied_since and occupier_built: their buildings and roads are structures built by a foreign force during the occupation since 1974, as mapped in OpenStreetMap. The client draws those houses plain grey and shows the sovereignty note over them; places there are not named (the extract has no Vietnamese name for them).",
   "flags": "1 bridge (bridge=* not no), 2 tunnel (tunnel=* not no), on roads and rail.",
   "simplify": "Douglas-Peucker at 200 m (z5), 50 m (z7), 10 m (z9); lines are cut at tile edges.",
   "points": "OpenStreetMap nodes place=city|town (z5+), village (z7+), hamlet (z9) with a name; ports = landuse=port, industrial=port or harbour=yes (node, or a way/area at its node mean; name  when untagged); ferry = amenity=ferry_terminal (z7+).",
@@ -276,7 +277,7 @@
  "attribution": "free for the general public, attribution required): produced using Copernicus WorldDEM-90 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved",
  "totals": {
   "tiles": 10422,
-  "bytes": 166059328,
+  "bytes": 166064733,
   "cells": 2843403,
   "cells_by_class": {
    "water": 124461,
@@ -293,10 +294,10 @@
    "mangrove": 17723,
    "bare": 8103
   },
-  "buildings_osm": 1278893,
+  "buildings_osm": 1279050,
   "buildings_ms": 23914950,
-  "houses_squares": 16013317,
-  "houses_kept": 15802593,
+  "houses_squares": 16013454,
+  "houses_kept": 15802730,
   "tiles_thinned": 0,
   "thinned": []
  },

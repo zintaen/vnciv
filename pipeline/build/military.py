@@ -18,14 +18,17 @@ from ..store import write_web
 from .common import World
 
 MAJOR_KM2, BASE_KM2, UNNAMED_MIN_KM2, RANGE_MIN_KM2 = 10.0, 1.0, 1.0, 5.0
-SKIP = {"trench", "bunker", "checkpoint", "office", "danger_area", "obstacle_course"}
+SKIP = {"trench", "bunker", "checkpoint", "office", "danger_area", "obstacle_course", "ammunition"}
+DEPOT = re.compile(r"^(tong |dai doi )?kho\b|\bkho (vu khi|dan|quan khi|ky thuat|vat lieu no)")  # folded name
+GENERIC = "Khu quân sự"
 COMPONENTS = [{"id": "army", "name": "Ground forces", "codes": []}, {"id": "navy", "name": "Navy", "codes": []},
               {"id": "air_force", "name": "Air Defence – Air Force", "codes": []},
               {"id": "other", "name": "Border guard, coast guard & other", "codes": []}]
 RULES = {
     "installations": "Every OpenStreetMap feature in Vietnam tagged as military land (landuse=military or a military=* "
-                     "tag), except trenches, bunkers, checkpoints, offices, danger areas and obstacle courses; unnamed ones only from "
-                     f"{UNNAMED_MIN_KM2:g} km². Several features in one hex and branch are folded into the largest (named first); its own outline sets the size.",
+                     "tag), except trenches, bunkers, checkpoints, offices, danger areas, obstacle courses and ammunition depots; unnamed ones only from "
+                     f"{UNNAMED_MIN_KM2:g} km². Several features in one hex and branch are folded into the largest (named first); its own outline sets the size. "
+                     "The folded features are not listed.",
     "tier": f"major: outline of {MAJOR_KM2:g} km² or more; base: {BASE_KM2:g} km² or more; site: smaller or no outline. "
             "By area only: no headcount is published.",
     "components": "Branch from the tags and names: naval bases, 'Hải quân', 'Quân cảng', 'Hải đoàn' → Navy; "
@@ -35,7 +38,10 @@ RULES = {
               "restricted ground on the hexes whose centre they cover.",
     "encampment": f"A city gets an Encampment when its former province holds a major installation ({MAJOR_KM2:g} km²+), "
                   "a naval base or a military airfield: a fortress with two or more of them, else a garrison.",
-    "names": "Names as mapped in OpenStreetMap (Vietnamese).",
+    "names": "Names as mapped in OpenStreetMap (Vietnamese), except depots (kho), which get the generic label "
+             f"'{GENERIC}'. Ammunition depots, depot names and the units folded into a site are left out because "
+             "information on defence installations may fall under the Law on Protection of State Secrets "
+             "(29/2018/QH14) and the Law on National Defence (22/2018/QH14).",
 }
 RULE = RULES["encampment"]
 CAVEATS = ("OpenStreetMap is a volunteer map: coverage is uneven, many military areas are unmapped or unnamed, and some "
@@ -100,7 +106,10 @@ def build():
             continue
         a = area_km2(rings)
         name = tags.get("name") or tags.get("name:vi")
-        if not name and a < UNNAMED_MIN_KM2:
+        named = bool(name)  # a depot keeps its rank when folding, not its name
+        if name and DEPOT.search(fold(name)):
+            name = None
+        if not named and a < UNNAMED_MIN_KM2:
             continue
         lon = sum(p["lon"] for p in pts) / len(pts)
         lat = sum(p["lat"] for p in pts) / len(pts)
@@ -108,7 +117,7 @@ def build():
         if cell is None or k < 0:
             continue
         x, y = W.proj(lon, lat)
-        raw.append({"osm": f"{el['type'][0]}{el['id']}", "name": name or "Khu quân sự", "named": bool(name),
+        raw.append({"osm": f"{el['type'][0]}{el['id']}", "name": name or GENERIC, "named": named,
                     "kind": tags.get("military") or "landuse", "component": component(tags), "area": a,
                     "rings": rings, "x": x, "y": y, "cell": cell, "k": k})
     # fold several features in one hex and branch into the largest (named first)
@@ -119,7 +128,7 @@ def build():
     for (cell, comp), rs in groups.items():
         rs.sort(key=lambda r: (not r["named"], -r["area"]))
         head = rs[0]
-        area = head["area"]  # the site's own outline; folded parts are listed, not added
+        area = head["area"]  # the site's own outline; folded features are neither added nor listed
         tier = "major" if area >= MAJOR_KM2 else "base" if area >= BASE_KM2 else "site"
         iso = W.counties[head["k"]]
         item = {"id": f"osm-{head['osm']}", "name": head["name"], "component": comp, "joint": False, "status": "act",
@@ -127,8 +136,6 @@ def build():
                 "kind": head["kind"], "x": round(head["x"], 1), "y": round(head["y"], 1), "cell": cell,
                 "county": iso, "cbsa": iso, "state": W.states[W.old_new[head["k"]]],
                 "state_filed": W.states[W.old_new[head["k"]]], "cells": None, "_rings": head["rings"]}
-        if len(rs) > 1:
-            item["parts"] = [r["name"] for r in rs[1:]][:8]
         inst.append(item)
     order = {"major": 0, "base": 1, "site": 2}
     inst.sort(key=lambda i: (order[i["tier"]], -(i["area_km2"] or 0)))

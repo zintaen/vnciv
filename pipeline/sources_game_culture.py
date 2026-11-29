@@ -39,6 +39,11 @@ ARCH_ARTICLES = ["Nhà rông", "Nhà dài Ê Đê", "Nhà sàn", "Nhà vườn H
 ICH_ARTICLES = ["Không gian văn hóa Cồng chiêng Tây Nguyên", "Nhã nhạc cung đình Huế", "Ca trù", "Hát then",
                 "Tín ngưỡng thờ Mẫu Việt Nam", "Kéo co", "Xòe Thái", "Bài Chòi", "Đờn ca tài tử Nam Bộ",
                 "Nghệ thuật làm gốm của người Chăm"]
+# Festivals of ethnic minorities (not in the Kinh festival list of geo.json): their Vietnamese Wikipedia articles (the
+# dates), the list of national intangible heritage (the provinces where the Ministry inscribed each) and the article on
+# the Khmer in Viet Nam (where they live, for the Khmer New Year, which that list does not carry)
+FEST_ARTICLES = ["Lễ hội Katé", "Lễ hội Ok om bok", "Lễ hội Chol Chnam Thmay", "Lễ hội gầu tào", "Lễ hội Lồng tồng",
+                 "Danh sách Di sản văn hóa phi vật thể quốc gia (Việt Nam)", "Người Khmer (Việt Nam)"]
 
 # UNESCO Intangible Cultural Heritage: the state page and one page per element of Viet Nam (the element ids are those
 # the state page lists; a new inscription shows up as an element the builder does not know and fails the build)
@@ -89,18 +94,21 @@ SOURCES = [
          files=[("https://ich.unesco.org/en/state/viet-nam-VN", "state_viet-nam.html")] +
                [(f"https://ich.unesco.org/en/{e}", e.replace("/", "_") + ".html") for e in ICH_ELEMENTS]),
     dict(id="culture_wikipedia_vi", title="Vietnamese Wikipedia: dishes, craft villages, dialects, architecture, "
-         "UNESCO heritage articles", publisher="Wikipedia (Vietnamese)", homepage="https://vi.wikipedia.org/",
+         "UNESCO heritage articles, minority festivals", publisher="Wikipedia (Vietnamese)", homepage="https://vi.wikipedia.org/",
          license="CC BY-SA 4.0",
          description="Danh sách món ăn Việt Nam (the dish tables: name, place, kind), Làng nghề Việt Nam (the craft "
          "villages listed under each province heading), Phương ngữ tiếng Việt (the pronoun and demonstrative table, "
-         "after Hoàng Thị Châu 1989), and the articles on building types and UNESCO elements. Facts (names, places, "
+         "after Hoàng Thị Châu 1989), the articles on building types and UNESCO elements, and the articles on five "
+         "minority festivals with the list of national intangible heritage (Danh sách Di sản văn hóa phi vật thể quốc "
+         "gia) and Người Khmer (Việt Nam). Facts (names, places, "
          "categories) are taken; any description is written in our own words and links the article.",
-         used_for=["Role-play culture: dishes, craft villages, regional words, architecture types"],
+         used_for=["Role-play culture: dishes, craft villages, regional words, architecture types, minority festivals"],
          files=[(raw_vi("Danh sách món ăn Việt Nam"), "danh_sach_mon_an.wiki"),
                 (raw_vi("Làng nghề Việt Nam"), "lang_nghe.wiki"),
                 (raw_vi("Phương ngữ tiếng Việt"), "phuong_ngu.wiki")] +
                [(raw_vi(t), "arch_" + t.replace(" ", "_") + ".wiki") for t in ARCH_ARTICLES] +
-               [(raw_vi(t), "ich_" + t.replace(" ", "_") + ".wiki") for t in ICH_ARTICLES]),
+               [(raw_vi(t), "ich_" + t.replace(" ", "_") + ".wiki") for t in ICH_ARTICLES] +
+               [(raw_vi(t), "fest_" + t.replace(" ", "_") + ".wiki") for t in FEST_ARTICLES]),
     dict(id="culture_wikipedia_vi_api", title="Vietnamese Wikipedia API: linked pages with Wikidata ids, short "
          "descriptions and coordinates", publisher="Wikipedia (Vietnamese) / Wikidata",
          homepage="https://vi.wikipedia.org/w/api.php", license="CC BY-SA 4.0 (Wikipedia); CC0 (Wikidata descriptions)",

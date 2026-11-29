@@ -14,6 +14,7 @@ import gzip
 import html
 import json
 import re
+import unicodedata
 import urllib.parse
 
 from ..fetch import RAW, ROOT
@@ -57,8 +58,10 @@ RULES = {
               "(5) disasters that Wikipedia names among the deadliest or costliest in Vietnam; (6) UNESCO inscriptions "
               "(world, intangible and documentary heritage, geoparks) and (7) Vietnam joining ASEAN, APEC, the WTO and "
               "the major trade agreements, normal relations with the US; (8) science and sport only for a national first "
-              "(the first Vietnamese in space, the first Olympic gold medal). Each with a sentence of the cited "
-              "Wikipedia article that states its date.",
+              "(the first Vietnamese in space, the first Olympic gold medal); (9) sovereignty and border events: the "
+              "Hoàng Sa and Trường Sa archipelagos (the 1974 and 1988 battles, their districts and the 2025 special "
+              "zones) and the border wars (1979, the Vị Xuyên front 1984–1989). Each with a sentence of the cited "
+              "Wikipedia article (or official text, for the 2025 resolutions) that states its date.",
     "date": "ISO 8601 as precise as the source: 'YYYY', 'YYYY-MM' or 'YYYY-MM-DD'. Years before the common era use "
             "astronomical numbering ('-0256' = 257 BCE); `year` is the same number as an integer.",
     "position": "x, y (map units) at the event's place: the coordinates of that place's Wikipedia article, or the UNESCO "
@@ -87,10 +90,11 @@ def wiki_url(name):
 
 
 def web_text(name):
-    """An official page (web.json) as plain text: tags dropped, entities decoded, white space collapsed."""
+    """An official page (web.json) as plain NFC text: tags dropped, entities decoded, white space collapsed (some
+    portal pages mix decomposed accents, e.g. the 2025 commune resolutions)."""
     b = (RAW / WEB_SOURCE / name).read_bytes()
     b = gzip.decompress(b) if b[:2] == b"\x1f\x8b" else b
-    return re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", b.decode("utf-8"))))
+    return re.sub(r"\s+", " ", unicodedata.normalize("NFC", html.unescape(re.sub(r"<[^>]+>", " ", b.decode("utf-8")))))
 
 
 def check_sentence(eid, name, evidence, label=None):

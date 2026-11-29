@@ -172,6 +172,10 @@ export default {
   // G1
   "Change city (C): go straight to another city": "Đổi thành phố (C): đến thẳng một thành phố khác",
   "Change city": "Đổi thành phố",
+  "Buildings: OpenStreetMap footprints, heights from OSM or the GHSL 100 m average, drawn as plain shapes.":
+    "Nhà: đường viền từ OpenStreetMap, chiều cao từ OSM hoặc mức trung bình ô 100 m của GHSL, vẽ thành khối đơn giản.",
+  "The buildings are drawn as plain shapes from footprint and height, not mapped one by one.":
+    "Các công trình được vẽ thành khối đơn giản từ đường viền và chiều cao, không phải đo vẽ từng cái.",
   "Facades, roofs, signs, trees, poles and lamps are drawn in one style from footprint and height, not mapped one by one.":
     "Mặt tiền, mái, biển hiệu, cây, cột điện và đèn đường được vẽ theo một phong cách từ đường viền và chiều cao nhà, không phải đo vẽ từng cái.",
   "Preview of your character, turning": "Xem trước nhân vật của bạn, đang xoay",
@@ -214,6 +218,7 @@ export default {
   "by ferry": "bằng phà",
   "several legs": "qua vài chặng",
   "Terrain around the city": "Địa hình quanh thành phố",
+  "Vietnam's sovereignty. The structures on the island were built by a foreign force during the occupation (since {year}).": "Chủ quyền Việt Nam. Các công trình trên đảo do nước ngoài xây dựng trong thời gian chiếm đóng (từ {year}).",
   "Settings: graphics": "Cài đặt: đồ họa",
   "Effects: miniature focus blur, soft shadows in corners, glow of the lights at night, colour grading": "Hiệu ứng: nhòe tiêu cự kiểu sa bàn, bóng mềm ở góc khuất, đèn tỏa sáng ban đêm, chỉnh màu",
   "Phones get a lighter set of effects. Turn them off if the game runs slowly.": "Điện thoại dùng bộ hiệu ứng nhẹ hơn. Tắt đi nếu trò chơi chạy chậm.",

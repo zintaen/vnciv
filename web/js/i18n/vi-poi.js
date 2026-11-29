@@ -45,7 +45,7 @@ export default {
   "Cao Đài temple": "Thánh thất Cao Đài",
   "Hòa Hảo place of worship": "Cơ sở Phật giáo Hòa Hảo",
   "Mosque": "Thánh đường Hồi giáo",
-  "Hindu temple": "Đền Ấn Độ giáo",
+  "Hindu temple": "Đền, tháp Bà-la-môn / Ấn Độ giáo",
   "Communal house, shrine or temple (folk religion)": "Đình, đền, miếu (tín ngưỡng dân gian)",
   "Place of worship": "Cơ sở thờ tự",
   // tooltips

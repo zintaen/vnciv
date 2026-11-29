@@ -27,8 +27,10 @@ OSM = dict(publisher="OpenStreetMap contributors (via Overpass API)", homepage="
 CRAFTS = ("nghề|gốm|lụa|đúc|mộc|rèn|tranh|hương|nón|chiếu|dệt|thêu|đá|mây|gỗ|sơn mài|bạc|đồng|giấy|"
           "khảm|chạm|nhang|bánh|bún|miến|nước mắm|gạch|trống|đan")
 INDUSTRIAL = "([Kk]hu [Cc]ông [Nn]ghiệp|^KCN |[Ii]ndustrial ([Pp]ark|[Zz]one|[Ee]state))"
-BOX = ('SERVICE wikibase:box { ?s wdt:P625 ?c. bd:serviceParam wikibase:cornerSouthWest "Point(102.1 8.3)"^^geo:wktLiteral. '
-       'bd:serviceParam wikibase:cornerNorthEast "Point(109.6 23.5)"^^geo:wktLiteral. }')
+# Vietnam's mainland and its seas east to the Hoàng Sa and Trường Sa archipelagos (to 117°E, from 6.5°N); the build keeps
+# only points on or near the map's land, islands included
+BOX = ('SERVICE wikibase:box { ?s wdt:P625 ?c. bd:serviceParam wikibase:cornerSouthWest "Point(102.1 6.5)"^^geo:wktLiteral. '
+       'bd:serviceParam wikibase:cornerNorthEast "Point(117.0 23.5)"^^geo:wktLiteral. }')
 Q_BATTLES = f"""SELECT ?s ?vi ?en ?c ?when ?start ?sl ?viwiki WHERE {{
   {BOX}
   ?s wdt:P31/wdt:P279* wd:Q178561; wikibase:sitelinks ?sl.

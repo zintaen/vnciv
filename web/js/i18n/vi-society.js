@@ -51,7 +51,7 @@ export default {
   "Hồ Chí Minh read the Declaration of Independence in Hà Nội.": "Ngày 2/9/1945, Hồ Chí Minh đọc Tuyên ngôn Độc lập tại Ba Đình, Hà Nội.",
   "Geneva Conference ends; partition at 17th parallel": "Hội nghị Genève kết thúc, chia cắt tại vĩ tuyến 17",
   "The Geneva Conference closed and Vietnam was provisionally divided at the 17th parallel.": "Ngày 21/7/1954, Hội nghị Genève kết thúc, Việt Nam tạm chia cắt tại vĩ tuyến 17.",
-  "Fall of Saigon": "Giải phóng Sài Gòn",
+  "Fall of Saigon": "Giải phóng Sài Gòn (Ngày Giải phóng miền Nam, thống nhất đất nước)",
   "North Vietnamese forces captured Saigon, ending the war.": "Ngày 30/4/1975, quân Giải phóng tiến vào Sài Gòn, kết thúc chiến tranh.",
   "Northern province mergers (e.g. Hà Sơn Bình)": "Hợp nhất tỉnh miền Bắc (như Hà Sơn Bình)",
   "The National Assembly merged Hà Tây and Hòa Bình into Hà Sơn Bình, one of several northern mergers.": "Ngày 27/12/1975, Quốc hội hợp nhất Hà Tây và Hòa Bình thành tỉnh Hà Sơn Bình, một trong nhiều lần hợp nhất tỉnh ở miền Bắc.",

@@ -167,7 +167,7 @@
   "category": "modern",
   "title_en": "Tết Offensive",
   "title_vi": "Tổng tiến công và nổi dậy Tết Mậu Thân",
-  "text_en": "On 30 and 31 January 1968 the PAVN and the Việt Cộng launched a surprise attack on command and control centres throughout South Vietnam.",
+  "text_en": "On 30 and 31 January 1968 the PAVN and the NLF's Liberation Army (Việt Cộng) launched a surprise attack on command and control centres throughout South Vietnam.",
   "text_vi": "Ngày 30 và 31/1/1968, Quân đội Nhân dân Việt Nam và Quân Giải phóng mở cuộc tấn công bất ngờ vào các trung tâm chỉ huy trên khắp miền Nam.",
   "raw_file": "tet_offensive.json",
   "evidence": "The North Vietnamese People's Army of Vietnam (PAVN) and the Viet Cong (VC) launched a surprise attack on 30 and 31 January 1968 against the forces of the South Vietnamese Army of the Republic of Vietnam (ARVN), the United States Armed Forces and their allies, targeting military and civilian command and control centers throughout South Vietnam.",
@@ -210,7 +210,7 @@
   "title_en": "Battle of the Paracel Islands (Hoàng Sa)",
   "title_vi": "Hải chiến Hoàng Sa",
   "text_en": "Chinese and South Vietnamese navies fought near the Paracel Islands on 19–20 January 1974; China then occupied the part South Vietnam had controlled and took full de facto control of the archipelago.",
-  "text_vi": "Ngày 19–20/1/1974, hải quân Trung Quốc và Việt Nam Cộng hòa giao chiến gần quần đảo Hoàng Sa; sau đó Trung Quốc chiếm phần do Việt Nam Cộng hòa kiểm soát và kiểm soát trên thực tế toàn bộ quần đảo.",
+  "text_vi": "Ngày 19–20/1/1974, hải quân Trung Quốc và Việt Nam Cộng hòa giao chiến gần quần đảo Hoàng Sa; sau đó Trung Quốc dùng vũ lực chiếm đóng quần đảo Hoàng Sa của Việt Nam, gồm cả phần do Việt Nam Cộng hòa kiểm soát, và kiểm soát trên thực tế toàn bộ quần đảo.",
   "raw_file": "paracel_battle.json",
   "evidence": "The Battle of the Paracel Islands (Chinese: 西沙海战; pinyin: Xisha haizhan; Vietnamese: Hải chiến Hoàng Sa) was an engagement between the Chinese and South Vietnamese navies near the Paracel Islands from 19 to 20 January 1974.",
   "also": [
@@ -230,9 +230,9 @@
   "date": "1979-02",
   "category": "modern",
   "title_en": "Sino-Vietnamese War",
-  "title_vi": "Chiến tranh biên giới Việt – Trung 1979",
+  "title_vi": "Chiến tranh bảo vệ biên giới phía Bắc (1979)",
   "text_en": "In February 1979 Chinese forces invaded northern Vietnam and captured several cities near the border; China withdrew its troops in March 1979.",
-  "text_vi": "Tháng 2/1979, quân Trung Quốc tiến công miền Bắc Việt Nam và chiếm một số thị xã gần biên giới; Trung Quốc rút quân vào tháng 3/1979.",
+  "text_vi": "Tháng 2/1979, quân Trung Quốc xâm lược miền Bắc Việt Nam và chiếm một số thị xã gần biên giới; Trung Quốc rút quân vào tháng 3/1979.",
   "raw_file": "sino_viet_war.json",
   "evidence": "In February 1979, Chinese forces launched a surprise invasion of northern Vietnam and quickly captured several cities near the border.",
   "also": [
@@ -265,13 +265,71 @@
   "date": "1978",
   "category": "modern",
   "title_en": "Vietnamese forces enter Cambodia",
-  "title_vi": "Quân đội Việt Nam vào Campuchia",
-  "text_en": "In 1978, in response to Khmer Rouge massacres of Vietnamese residents in border villages of An Giang and Kiên Giang, the Vietnamese military entered Cambodia and removed the Khmer Rouge from power after occupying Phnom Penh.",
-  "text_vi": "Năm 1978, trước việc chính quyền Khmer Đỏ thảm sát cư dân Việt Nam ở các làng biên giới thuộc An Giang và Kiên Giang, quân đội Việt Nam tiến vào Campuchia và lật đổ Khmer Đỏ sau khi chiếm Phnôm Pênh.",
+  "title_vi": "Chiến tranh biên giới Tây Nam: Quân đội Việt Nam tiến công vào Campuchia",
+  "text_en": "In 1978, in response to Khmer Rouge massacres of Vietnamese residents in border villages of An Giang and Kiên Giang, the Vietnamese military launched a full-scale offensive into Cambodia and removed the Khmer Rouge from power after occupying Phnom Penh.",
+  "text_vi": "Năm 1978, trước việc chính quyền Khmer Đỏ thảm sát cư dân Việt Nam ở các làng biên giới thuộc An Giang và Kiên Giang, quân đội Việt Nam mở cuộc tổng tiến công vào Campuchia và lật đổ Khmer Đỏ sau khi chiếm Phnôm Pênh.",
   "raw_file": "vietnam.json",
   "evidence": "In 1978, in response to the Khmer Rouge government of Cambodia ordering massacres of Vietnamese residents in the border villages in the districts of An Giang and Kiên Giang, the Vietnamese military invaded Cambodia and removed them from power after occupying Phnom Penh.",
   "at": null,
   "place": "Cambodia border (An Giang, Kiên Giang)",
   "place_vi": "Biên giới Campuchia (An Giang, Kiên Giang)"
+ },
+ {
+  "id": "vi_xuyen_1984",
+  "date": "1984",
+  "category": "modern",
+  "title_en": "Vị Xuyên front (1984–1989)",
+  "title_vi": "Mặt trận Vị Xuyên (1984–1989)",
+  "text_en": "From 1984 to 1989 the People's Army of Vietnam and China's People's Liberation Army fought in Vị Xuyên district of Hà Tuyên province (now part of Tuyên Quang), within the Sino-Vietnamese border conflict; the fighting went on until 1989, when China withdrew from the positions it held. Vietnamese commanders of the front put the Vietnamese dead at more than 4,000.",
+  "text_vi": "Từ năm 1984 đến năm 1989, Quân đội nhân dân Việt Nam chiến đấu bảo vệ biên giới trước Quân Giải phóng Nhân dân Trung Quốc tại huyện Vị Xuyên, tỉnh Hà Tuyên (nay thuộc tỉnh Tuyên Quang); giao tranh kéo dài đến năm 1989, khi Trung Quốc rút khỏi các vị trí chiếm giữ. Theo các tướng lĩnh từng chỉ huy tại mặt trận, hơn 4.000 cán bộ, chiến sĩ Việt Nam đã hy sinh.",
+  "raw_file": "vi_mat_tran_vi_xuyen.json",
+  "evidence": "Mặt trận Vị Xuyên là khu vực giao tranh giữa Quân đội nhân dân Việt Nam và Quân Giải phóng Nhân dân Trung Quốc tại huyện Vị Xuyên, tỉnh Hà Tuyên (nay thuộc tỉnh Tuyên Quang) từ năm 1984 đến năm 1989, trong khuôn khổ xung đột biên giới Việt – Trung.",
+  "also": [
+   {
+    "raw_file": "vi_mat_tran_vi_xuyen.json",
+    "evidence": "Giao tranh tiếp diễn với cường độ khác nhau cho đến năm 1989, khi Trung Quốc rút khỏi các vị trí chiếm giữ."
+   },
+   {
+    "raw_file": "vi_mat_tran_vi_xuyen.json",
+    "evidence": "Theo số liệu do các tướng lĩnh Việt Nam từng chỉ huy tại mặt trận công bố, hơn 4.000 cán bộ, chiến sĩ Việt Nam đã hy sinh tại đây."
+   }
+  ],
+  "at": "p_ha_giang.json",
+  "place": "Vị Xuyên (Hà Giang)",
+  "place_vi": "Vị Xuyên (Hà Giang)"
+ },
+ {
+  "id": "gac_ma_1988",
+  "date": "1988-03-14",
+  "category": "modern",
+  "title_en": "Johnson South Reef skirmish (Gạc Ma)",
+  "title_vi": "Hải chiến Gạc Ma (Trường Sa, 1988)",
+  "text_en": "On 14 March 1988 Chinese and Vietnamese forces clashed at Johnson South Reef (Gạc Ma) in the Spratly Islands (Trường Sa); 64 Vietnamese soldiers were killed according to Vietnamese reports, and China then occupied the reef.",
+  "text_vi": "Sáng 14/3/1988, Hải quân Trung Quốc nổ súng vào lực lượng Hải quân nhân dân Việt Nam đang bảo vệ bãi đá Gạc Ma thuộc quần đảo Trường Sa của Việt Nam; 64 chiến sĩ Việt Nam hy sinh, sau đó Trung Quốc đổ quân chiếm đóng bãi đá Gạc Ma.",
+  "raw_file": "johnson_reef_1988.json",
+  "evidence": "The Johnson South Reef skirmish took place on 14 March 1988 between military forces of China and Vietnam, on the Johnson South Reef in the Union Banks region of the Spratly Islands, in the South China Sea.",
+  "also": [
+   {
+    "raw_file": "johnson_reef_1988.json",
+    "evidence": "64 Vietnamese soldiers had been killed in the battle according to Vietnamese reports."
+   },
+   {
+    "raw_file": "johnson_reef_1988.json",
+    "evidence": "When all of the Vietnamese had been killed or wounded, the Chinese occupied the reef and began building a bunker."
+   },
+   {
+    "raw_file": "vi_hai_chien_truong_sa_1988.json",
+    "evidence": "Phía Trung Quốc cho quân đổ bộ ngăn chặn, nổ súng để giật cờ Việt Nam trên bãi đá Gạc Ma, sau đó lại dùng pháo trên chiến hạm bắn vào tàu vận tải hải quân Việt Nam (không có pháo để tự vệ), khiến cuộc chiến nổ ra vào sáng ngày 14 tháng 3 năm 1988."
+   },
+   {
+    "raw_file": "vi_hai_chien_truong_sa_1988.json",
+    "evidence": "Sau đó, Trung Quốc đổ quân chiếm đóng bãi đá Gạc Ma và hai nước cùng cho hải quân ra đóng giữ một số đá ngầm khác mà hai bên cùng tuyên bố chủ quyền."
+   }
+  ],
+  "at": "johnson_reef_1988.json",
+  "place": "Gạc Ma (Trường Sa)",
+  "story": [
+   "sea"
+  ]
  }
 ]

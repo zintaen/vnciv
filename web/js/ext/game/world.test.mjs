@@ -69,3 +69,19 @@ assert.ok(ct.length > 0 && ct.every((l) => /^CT\./.test(l.via[0])));
 assert.equal(charFor({ group: "child" }), "child"); assert.equal(charFor({ group: "adult", job: "farmer" }), "farmer");
 assert.ok(lookChar("021050").id);
 console.log(`world (G5d) ok: ${man.cities.length} scenes in ${new Set(man.cities.map((c) => cellOf(c.map.x, c.map.y))).size} cells, ${travel.legs.length} legs, ${ct.length} expressway legs`);
+
+// J9 Hoàng Sa (occupier_built): no locals, traffic or parked vehicles among the structures built under the occupation
+{
+  const { createLive } = await import("./live.js");
+  const live = createLive({ phone: false, px: 0, py: 0 });
+  const boom = () => { throw new Error("no street life on an occupier_built scene"); };
+  await live.onWorld({ cutCrowd: boom, setTraffic: boom, scene: {} }, { id: "hoang-sa", occupier_built: true, occupied_since: 1974, roads: [[1, 0, 0, 100, 0]] });
+  assert.deepEqual(live.stats(), { agents: 0, parked: 0, members: 0, skinned: 0 });
+  assert.equal(live.parked.length, 0);
+  const vi = readFileSync(new URL("../../i18n/vi-game.js", import.meta.url), "utf8");
+  assert.ok(vi.includes(`"Vietnam's sovereignty. The structures on the island were built by a foreign force during the occupation (since {year}).": "Chủ quyền Việt Nam. Các công trình trên đảo do nước ngoài xây dựng trong thời gian chiếm đóng (từ {year})."`), "the note, en and vi");
+  const src = readFileSync(new URL("./world.js", import.meta.url), "utf8");
+  for (const s of ["LOCAL_V = occ ? 0", "vehicles = occ ? []", "if (!occ) crowd.push", "kind: \"occupied\"", "if (!occ) along2([2, 3, 4]", "if (!occ) along2([0, 1, 2]"]) assert.ok(src.includes(s), s);
+  const md = readFileSync(new URL("./mode.js", import.meta.url), "utf8"); // the card and note line: only lines that apply
+  assert.ok(md.includes('this.C.occupier_built ? t("The buildings are drawn as plain shapes') && md.includes('C.occupier_built ? t("Buildings: OpenStreetMap footprints, heights from OSM or the GHSL 100 m average, drawn as plain shapes.")'));
+}

@@ -1,6 +1,7 @@
 """City dioramas (web/data/game/<id>.json, pipeline/build/game_city.py): file invariants and the geometry helpers."""
 import gzip
 import json
+import re
 import unittest
 from pathlib import Path
 
@@ -34,7 +35,15 @@ class Files(unittest.TestCase):
             with self.subTest(cid):
                 c = {"id": cid}
                 d = json.loads(txt)
-                self.assertEqual(list(d), KEYS)
+                self.assertEqual(list(d), KEYS + (["occupied_since", "occupier_built"] if cid in G.OCCUPIED else []))
+                if cid in G.OCCUPIED:  # J9: structures kept and flagged; names in Vietnamese only
+                    self.assertEqual(d["occupied_since"], G.OCCUPIED[cid])
+                    self.assertIs(d["occupier_built"], True)
+                    self.assertTrue(d["buildings"] or d["buildings_ms"], "the structures are drawn")
+                    self.assertTrue(any("occupier_built" in r and G.OCCUPIER_RULE in r for r in d["rules"]))
+                    names = [x["name"] for k in ("landmarks", "stations", "markets") for x in d[k]]
+                    self.assertFalse([n for n in names if re.search(r"[\u2e80-\u9fff\uac00-\ud7af]", n)], names)
+                    self.assertTrue(all(l.get("name_en") is None for l in d["landmarks"]))
                 self.assertEqual(d["id"], c["id"])
                 self.assertEqual(d["province"], self.states[d["state_abbr"]])
                 self.assertLessEqual(len(gzip.compress(txt.encode(), 9)), budget + 5000)  # + rules and stats

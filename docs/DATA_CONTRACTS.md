@@ -63,7 +63,10 @@
 >   * **wonders.json**: rules `world_heritage`, `national_park`, `research_university`, `landmark`; `national` is
 >     `{world_heritage, national_parks, park_visits: null, r1_universities}`; every wonder has `name_en`; `metrics` keys
 >     are among `inscribed, inscribed_date, whc_ref` (heritage), `area_km2, visits` (parks), `founded` (universities).
->   * **military.json**: installations add `kind` (the OSM military=* class) and have no `name_mirta`/`components`;
+>   * **military.json**: installations add `kind` (the OSM military=* class; never `ammunition`: ammunition depots are left
+>     out) and have no `name_mirta`/`components`/`parts` (folded features are not listed); depots (names starting
+>     "Kho", "Tổng kho" …) carry the generic name "Khu quân sự" (rules.names: Law on Protection of State Secrets
+>     29/2018/QH14, Law on National Defence 22/2018/QH14);
 >     `national` = `{personnel, spending, veterans, armed_forces_resident (all null), installations, area_km2,
 >     by_component, by_tier}`; `cities` entries have `armed_forces`/`share` null.
 >   * **trade.json**: `kind: "air"`, `units: {airlines}`, `modes` = air only; zones are `{id, name, short, kind, states,
@@ -106,6 +109,16 @@
 >     decisions}}}`. Schools and hospitals mapped in OpenStreetMap (source `osm_poi`, amenity=school / hospital, point in
 >     the full-resolution outline): `osm_schools`, `osm_hospitals` (int, what is mapped, not an official count); `osm:
 >     {source, rule, layers: {schools|hospitals: {mapped_in_vietnam, in_a_unit, retrieved}}, fields}`.
+>   * **former.json** (lazy, pipeline/build/ext_former.py; not loaded by the page yet): the 2025 arrangement read from
+>     the 34 resolutions 1654–1687/NQ-UBTVQH15 (source `nq_communes_2025`). `{version, date, sources, rules, fields,
+>     stats, report: {list name: [text]}, units: {2025 code: {r (resolution number), c (clause, 'kept' or 'renamed'),
+>     f: [[former code, share, how?] | [null, share, name as printed, district as printed]]}}, former: [[code, name,
+>     district (index into districts), province (index into provinces), [[2025 code, share, how?]], sole (2025 code or
+>     null)]], districts, provinces}`. Share: w whole, a part of the area with all its people, p part, r the rest, o
+>     area only (no residents). how: absent = exact name, s = another spelling, d = picked by the clause's district
+>     (never sole). `former` lists the NSO register of 30 June 2025 (no Bắc Giang units: those stay in `units` with a
+>     null code). The build stops unless all 3,321 units are in their resolution with the register's name and type, no
+>     unit is formed twice and every province's totals match the text.
 >   * **poi.json** (lazy): `{vintage, sources, rules, states: [abbr], religions, cols: {layer: [column]}, points: {layer:
 >     [[row]]} (state = index into states), metro: [{name, ref, colour, route, km, state, paths}], counts}`.
 >   * **relics.json** (lazy): `{vintage, sources, rules, states, cols: [x, y, name, state, year, category, article,
@@ -125,7 +138,7 @@
 >     placed (how it was placed), also?: [{cite, revid, evidence}], story?: [chapter id], storm?: {name, season} (a
 >     timeline.json storm), wonder?: (a wonders.json id)}]}`.
 >   * **places.json** (eager): `{sources, rules, archipelagos: [{id, name, owner, x, y, islands}], slogan: {text, en, x, y},
->     islands: [{name, en, group, x, y}], towns: [{name, x, y, population, kind}]}`.
+>     islands: [{name, group, x, y}] (no English label: Wikidata's are often the occupiers' names), towns: [{name, x, y, population, kind}]}`.
 >   * **timeline.json** (lazy): `{sources, years (2010 to the newest storm season: the first year with an NSO series; every
 >     pre-2025 year is drawn on the 63-province frame, which holds from 2008), fx, fx_used, provisional_seasons (IBTrACS provisional seasons, from disasters.json), merger: {date, before, after}, series: {id: {unit, source,
 >     lens, levels: {"63"|"34": {code: {year: value}}}, lens_values, status: {year: final | prel | est}, status_levels?,
@@ -1682,6 +1695,16 @@ command; `--game --check` range-reads the public URL and compares it with the lo
 
 * **Which**: the 63 former provincial seats (cities.json; ids are slugs of the seat name, `hcm`, `hn`, `dn` kept from
   G0) and two archipelago scenes, `hoang-sa` (Đảo Hoàng Sa, Đà Nẵng) and `truong-sa` (Đảo Trường Sa Lớn, Khánh Hòa).
+  `hoang-sa` carries `occupied_since: 1974` and `occupier_built: true`: its buildings and roads are structures built by
+  a foreign force during the occupation since 1974, as mapped in OpenStreetMap. They are drawn plain grey (no shop-front
+  kit, tanks, power poles, street lamps, traffic, walkers, vendors, boats or trains; the welcome card and note line
+  only describe what is drawn), names are Vietnamese only (OSM `name:vi`; none = unnamed, no
+  `name_en`), and the scene shows "Chủ quyền Việt Nam. Các công trình trên đảo do nước ngoài xây dựng trong thời gian
+  chiếm đóng (từ 1974)." on its note line and in the prompt near each building (pipeline/build/game_city.py `OCCUPIED`,
+  `OCCUPIER_RULE`). The country layer (game_country.py) keeps the structures in the Hoàng Sa box (its islands in
+  places.json + 15 km) but drops the named places there (no Vietnamese name in the extract); its tiles there carry
+  `occupied_since` and `occupier_built` in their JSON; the client draws their houses plain grey and shows the same note
+  while over them (stream.js `occupiedAt`, mode.js `occupiedHere`).
   `kind`: `centre` = the seat that is one of the 34 provinces' administrative centres (official merger map
   sapnhap.bando.com.vn, field `trungtamhc`; exactly one per province), 3 km square, ≤ 350 kB gzipped (Đà Nẵng 5 km);
   `seat` = the other 29 former seats, 2 km, ≤ 150 kB; `island`, 3 km, ≤ 120 kB. Origins: G0's OSM features for hcm/hn/dn,

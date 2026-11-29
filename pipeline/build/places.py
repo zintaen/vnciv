@@ -92,7 +92,7 @@ def build():
     mx, my = pt((lo1 + lo2) / 2 + 0.6, (la1 + la2) / 2)  # the open sea between the two groups
     slogan = {**SLOGAN, "x": mx, "y": my}
 
-    islands = [{"name": a["name"], "en": a["en"], "group": a["group"], "x": pt(a["lon"], a["lat"])[0],
+    islands = [{"name": a["name"], "group": a["group"], "x": pt(a["lon"], a["lat"])[0],
                 "y": pt(a["lon"], a["lat"])[1]} for a in arch]
     for disp, key, codes, hint in COASTAL:
         cands = [r for r in rows if r[7] in codes and fold(r[1]).endswith(key)]
@@ -101,7 +101,7 @@ def build():
             continue
         r = min(cands, key=lambda r: (codes.index(r[7]), abs(float(r[4]) - hint)))
         x, y = pt(float(r[5]), float(r[4]))
-        islands.append({"name": disp, "en": None, "group": "coastal", "x": x, "y": y})
+        islands.append({"name": disp, "group": "coastal", "x": x, "y": y})
 
     seats = [W.proj(*s) for s in seat_points(rows)]
     adm2 = {}

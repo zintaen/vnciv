@@ -117,7 +117,12 @@ RULES = {
               "z7, z9: OpenStreetMap waterway=river ways; z9 also waterway=canal. attr: the width tag in metres "
               "(0 = not tagged, capped at 255).",
     "coast": "OpenStreetMap natural=coastline (land on the left), with the Hoàng Sa and Trường Sa scenes' Overpass "
-             "extract for those islands.",
+             "extract for those islands (its roads and buildings too: the Geofabrik extract leaves them out).",
+    "occupied": "Hoàng Sa, Vietnam's archipelago under foreign occupation since 1974 (game_city.OCCUPIED): the tiles "
+                "that touch the box of its islands in places.json plus 15 km carry occupied_since and occupier_built: "
+                "their buildings and roads are " + "structures built by a foreign force during the occupation since 1974, "
+                "as mapped in OpenStreetMap" + ". The client draws those houses plain grey and shows the sovereignty "
+                "note over them; places there are not named (the extract has no Vietnamese name for them).",
     "flags": "1 bridge (bridge=* not no), 2 tunnel (tunnel=* not no), on roads and rail.",
     "simplify": "Douglas-Peucker at 200 m (z5), 50 m (z7), 10 m (z9); lines are cut at tile edges.",
     "points": "OpenStreetMap nodes place=city|town (z5+), village (z7+), hamlet (z9) with a name; ports = "
@@ -436,12 +441,54 @@ def footprint(ring):
     return lon, lat, a, ang
 
 
+OCCUPIED_MARGIN = 15 * UNIT  # map units around the islands' box
+
+
+def occupied_areas():
+    """[(x0, y0, x1, y1 map units, since)]: each occupied archipelago (game_city.OCCUPIED) as the box of its islands in
+    places.json, widened by OCCUPIED_MARGIN."""
+    from .game_city import ISLANDS, OCCUPIED
+    isl = json.loads((ROOT / "web/data/places.json").read_text())["islands"]
+    out = []
+    for group, (scene, _, _) in ISLANDS.items():
+        if scene in OCCUPIED:
+            xs, ys = [i["x"] for i in isl if i["group"] == group], [i["y"] for i in isl if i["group"] == group]
+            m = OCCUPIED_MARGIN
+            out.append((min(xs) - m, min(ys) - m, max(xs) + m, max(ys) + m, OCCUPIED[scene]))
+    return out
+
+
+def drop_occupied(osm, areas):
+    """osm without the places (named points) in an occupied area: the extract holds only their OSM `name`, not a
+    Vietnamese one, so none is shown there. Buildings, footprints and roads stay (flagged per tile: occupier_built).
+    Returns (osm, number dropped)."""
+    from .h3grid import to_map
+    if not areas:
+        return osm, 0
+
+    def inside(lon, lat):
+        x, y = to_map(np.array([lon], float), np.array([lat], float))
+        return any(x0 <= x[0] <= x1 and y0 <= y[0] <= y1 for x0, y0, x1, y1, _ in areas)
+
+    pts = [p for p in osm["points"] if not inside(p[2], p[3])]
+    return dict(osm, points=pts), len(osm["points"]) - len(pts)
+
+
+def tile_occupied(z, x, y, areas):
+    """The year of occupation of an area the tile touches, or None."""
+    s = side(z)
+    for x0, y0, x1, y1, since in areas:
+        if x * s <= x1 and (x + 1) * s >= x0 and y * s <= y1 and (y + 1) * s >= y0:
+            return since
+    return None
+
+
 def read_osm():
     """One pass over the extract → {lines: [(kind, attr, flags, [(lon, lat)])], areas: {kind: [rings]}, points:
     [(kind, name, lon, lat)], buildings: array n × 4 (lon, lat, m², angle)} (cached)."""
     cache = INTERIM / "osm.pkl"
     if cache.exists():
-        return pickle.loads(cache.read_bytes())
+        return island_structures(pickle.loads(cache.read_bytes()))
     import osmium
     from osmium.filter import KeyFilter, TagFilter
     lines, points, bld = [], [], []
@@ -507,7 +554,24 @@ def read_osm():
     out = dict(lines=lines, areas=areas, points=points, buildings=np.array(bld, dtype=np.float64).reshape(-1, 4))
     INTERIM.mkdir(parents=True, exist_ok=True)
     cache.write_bytes(pickle.dumps(out, protocol=5))
-    return out
+    return island_structures(out)
+
+
+def island_structures(osm):
+    """osm plus the roads and buildings of the archipelago scenes' Overpass extract (the Geofabrik extract leaves them
+    out; on Hoàng Sa they are flagged occupier_built per tile, RULES["occupied"]). Not cached: the extract is small."""
+    import osmium
+    lines, bld = list(osm["lines"]), [osm["buildings"]]
+    for f in sorted((BIG / "game_osm_islands").glob("*.osm")):
+        for o in osmium.FileProcessor(str(f)).with_locations():
+            if not o.is_way():
+                continue
+            t, ll = o.tags, [(n.lon, n.lat) for n in o.nodes if n.location.valid()]
+            if t.get("highway") in ROAD_CLS and len(ll) >= 2:
+                lines.append((1, ROAD_CLS[t.get("highway")], _flag(t), ll))
+            if t.get("building") not in (None, "no") and len(ll) >= 4 and ll[0] == ll[-1]:
+                bld.append(np.array([footprint(ll[:-1])]))
+    return dict(osm, lines=lines, buildings=np.vstack(bld))
 
 
 def _ms_file(path):
@@ -808,6 +872,8 @@ def build():
     osm = read_osm(); tick(f"OSM ({len(osm['lines']):,} lines, {len(osm['buildings']):,} buildings, "
                            f"{len(osm['points']):,} points)")
     ms = ms_buildings(); tick(f"Microsoft footprints ({len(ms):,})")
+    occ = occupied_areas()
+    osm, n_occ = drop_occupied(osm, occ); tick(f"occupied areas: {n_occ} places unnamed")
     cells, cls = cell_classes(osm, dem); tick(f"land use ({len(cells):,} res-9 cells)")
     mask = vn_mask()
 
@@ -862,6 +928,8 @@ def build():
                     n = len(house[0]) if cap is None else cap
                     hh = tuple(a[:n] for a in house[:4])
                 meta = {"points": tp.get((x, y), [])}
+                if (since := tile_occupied(z, x, y, occ)):
+                    meta.update(occupied_since=since, occupier_built=True)  # see RULES["occupied"]
                 if house is not None:
                     meta.update(houses_total=house[4], houses_kept=len(hh[0]))
                 b = encode_tile(z, x, y, h, grids[(z, x, y)], tl.get((x, y), []), hh, meta)

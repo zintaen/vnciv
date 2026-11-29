@@ -15,6 +15,25 @@ MAN = ROOT / "web" / "data" / "game" / "country.json"
 
 
 class Helpers(unittest.TestCase):
+    @unittest.skipUnless((ROOT / "web" / "data" / "places.json").exists(), "places.json not built")
+    def test_occupied_hoang_sa(self):
+        # J9 on the country layer: structures on Hoàng Sa kept (tiles flagged occupier_built), places there unnamed
+        areas = gc.occupied_areas()
+        self.assertEqual([a[4] for a in areas], [1974])
+        osm = {"buildings": np.array([[111.6, 16.53, 100, 0]]), "areas": {}, "lines": [(1, 0, 0, [(111.6, 16.53), (111.61, 16.54)])],
+               "points": [("hamlet", "x", 111.6, 16.53), ("village", "y", 108.2, 16.05)]}
+        o, n = gc.drop_occupied(osm, areas)
+        self.assertEqual((len(o["buildings"]), len(o["lines"]), [p[1] for p in o["points"]], n), (1, 1, ["y"], 1))
+        from pipeline.build.h3grid import to_map
+        for lon, lat, since in ((111.6, 16.53, 1974), (108.2, 16.05, None), (109.12, 15.38, None)):  # Pattle, Đà Nẵng, Lý Sơn
+            x, y = to_map(np.array([lon]), np.array([lat]))
+            s = gc.side(9)
+            self.assertEqual(gc.tile_occupied(9, int(x[0] // s), int(y[0] // s), areas), since)
+        self.assertIn("built by a foreign force during the occupation since 1974", gc.RULES["occupied"])
+        if list((gc.BIG / "game_osm_islands").glob("hoang-sa.osm")):  # the structures come from the islands' extract
+            b = gc.island_structures({"lines": [], "buildings": np.zeros((0, 4))})["buildings"]
+            self.assertGreater(((abs(b[:, 0] - 111.6) < 0.1) & (abs(b[:, 1] - 16.53) < 0.1)).sum(), 10)
+
     def test_rdp(self):
         xy = np.array([[0, 0], [1, 0.01], [2, 0], [3, 5], [4, 0]], float)
         self.assertEqual(gc.rdp(xy, 0.1).tolist(), [[0, 0], [2, 0], [3, 5], [4, 0]])

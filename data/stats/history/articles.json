@@ -343,6 +343,10 @@
   "lang": "en",
   "title": "Japanese coup d'état in French Indochina"
  },
+ "johnson_reef_1988.json": {
+  "lang": "en",
+  "title": "Johnson South Reef skirmish"
+ },
  "kalmaegi25.json": {
   "lang": "en",
   "title": "Typhoon Kalmaegi (2025)"
@@ -751,6 +755,10 @@
   "lang": "vi",
   "title": "Đơn vị hành chính cấp tỉnh (Việt Nam)"
  },
+ "vi_hai_chien_truong_sa_1988.json": {
+  "lang": "vi",
+  "title": "Hải chiến Trường Sa 1988"
+ },
  "vi_hanhchinh.json": {
   "lang": "vi",
   "title": "Phân cấp hành chính Việt Nam"
@@ -758,6 +766,14 @@
  "vi_hatay_tinh.json": {
   "lang": "vi",
   "title": "Hà Tây (tỉnh)"
+ },
+ "vi_hoang_sa_dk.json": {
+  "lang": "vi",
+  "title": "Hoàng Sa (đặc khu)"
+ },
+ "vi_mat_tran_vi_xuyen.json": {
+  "lang": "vi",
+  "title": "Mặt trận Vị Xuyên"
  },
  "vi_nhu_nguyet.json": {
   "lang": "vi",

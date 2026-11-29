@@ -63,8 +63,10 @@ RULES = {
               "miến, nước mắm, gạch, trống, đan). Not the official register of recognised craft villages; coverage is "
               "patchy.",
     "battles": f"Wikidata battles (instances of a subclass of battle, Q178561) that have their own coordinate on "
-               f"Vietnam's land (or within 2 hexes of it) and articles in at least {BATTLE_MIN_SITELINKS} Wikipedia "
-               "languages (a notability threshold). Operation Babylift (an evacuation flight that Wikidata classes as a "
+               f"Vietnam's land, the Hoàng Sa and Trường Sa islands included (or within 2 hexes of it; the query covers "
+               f"102.1–117°E, 6.5–23.5°N, and points off the map's land, such as those in China, are dropped), that have a Vietnamese Wikipedia article and at least one "
+               f"other Wikimedia sitelink, or at least {BATTLE_MIN_SITELINKS} sitelinks (a notability threshold that "
+               "does not leave out battles that only Vietnamese Wikipedia and one other language cover). Operation Babylift (an evacuation flight that Wikidata classes as a "
                "battle) is left out. Year from the item's point in time or start time.",
     "festivals": "The rows of the table \"Danh sách một số lễ hội\" of the Vietnamese Wikipedia article Lễ hội Việt Nam "
                  "that give a start day (lunar calendar, as the table states) and a place in one province, placed at the "
@@ -393,7 +395,8 @@ def battles(P):
     rows = []
     for g in by.values():
         n = g.get("viwiki") or g.get("vi") or g.get("en")
-        if g["sl"] < BATTLE_MIN_SITELINKS or g["q"] in NOT_BATTLES or not n or len(g["c"]) != 1:
+        notable = g["sl"] >= BATTLE_MIN_SITELINKS or (g.get("viwiki") and g["sl"] >= 2)
+        if not notable or g["q"] in NOT_BATTLES or not n or len(g["c"]) != 1:
             continue  # several coordinates: a campaign over a region, not one site
         lon, lat = map(float, next(iter(g["c"]))[6:-1].split())
         r = put(P, lon, lat, n=n, en=g.get("en"), year=g.get("year"), wd=g["q"], sl=g["sl"])

@@ -108,6 +108,7 @@ export const travel = {
   rideStep(dt) {
     const r = this.ride, st = r.step(dt);
     this.stream.update(st.x, st.y, r.mode === "air" ? "air" : "fast");
+    this.occupiedHere(st.x, st.y);
     this.world.tick((Date.now() / 1000) % 86400);
     this.world.draw(80);
     const txt = `${r.label} · ${int(st.km)} km`;

@@ -119,18 +119,18 @@ export function createStream(world, o) {
     // trees and houses (z9 near): cheap shapes; the kit's are for the diorama
     // (the first `cap` outside the square, picked in place: no copies, tiles stream while moving)
     const cap = phone ? 2500 : 9000, pick = (src) => { const at = []; for (let i = 0; i + 4 < src.length && at.length < cap; i += 5) if (out(src[i], src[i + 1])) at.push(i); return at; };
-    const put = (geo0, src, at, f) => {
+    const put = (geo0, src, at, f, grey = false) => {
       const cnt = at.length; if (!cnt) return;
-      const m = new MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0 }); mats.push(m);
+      const m = new MeshLambertMaterial(grey ? { color: "#a3a19c", transparent: true, opacity: 0 } : { vertexColors: true, transparent: true, opacity: 0 }); mats.push(m);
       const im = new InstancedMesh(geo0, m, cnt);
       for (let i = 0; i < cnt; i++) { f(src, at[i]); im.setMatrixAt(i, tM); }
       im.computeBoundingSphere(); g.add(im);
     };
     put(treeG, b.trees, pick(b.trees), (a, j) => tM.compose(tP.set(a[j], a[j + 2], -a[j + 1]), tQ.setFromAxisAngle(UP, j), tS.setScalar(a[j + 3])));
-    put(houseG, b.houses, pick(b.houses), (a, j) => tM.compose(tP.set(a[j], a[j + 2], -a[j + 1]), tQ.setFromAxisAngle(UP, -a[j + 4]), tS.set(Math.min(a[j + 3], 14), 4 + (j % 3) * 2, Math.min(a[j + 3], 14) * 0.8)));
+    put(houseG, b.houses, pick(b.houses), (a, j) => tM.compose(tP.set(a[j], a[j + 2], -a[j + 1]), tQ.setFromAxisAngle(UP, -a[j + 4]), tS.set(Math.min(a[j + 3], 14), 4 + (j % 3) * 2, Math.min(a[j + 3], 14) * 0.8)), !!t.meta?.occupier_built); // (Hoàng Sa: built under the occupation, plain grey)
     root.add(g);
     const old = tiles.get(key); if (old) old.died ??= now();
-    tiles.set(key + (old ? "#" + stats.builds : ""), { key, z: t.z, x0, y0, side: s, g, mats, born: now(), died: null, pos, G: t.G, ox, oy, trees: opts.trees });
+    tiles.set(key + (old ? "#" + stats.builds : ""), { key, z: t.z, x0, y0, side: s, g, mats, born: now(), died: null, pos, G: t.G, ox, oy, trees: opts.trees, occ: t.meta?.occupied_since || null });
     stats.builds++; stats.buildMs += performance.now() - c0;
   }
   const idle = globalThis.requestIdleCallback ? (f) => requestIdleCallback(f, { timeout: 400 }) : (f) => setTimeout(f, 16);
@@ -199,6 +199,11 @@ export function createStream(world, o) {
     }
     return best == null ? null : Math.max(best, -base);
   }
+  /** Year of foreign occupation (tile JSON occupied_since: Hoàng Sa, game_country.py) at map units mx, my; null = none. */
+  function occupiedAt(mx, my) {
+    for (const v of tiles.values()) if (v.died == null && v.occ && mx >= v.x0 && mx < v.x0 + v.side && my >= v.y0 && my < v.y0 + v.side) return v.occ;
+    return null;
+  }
   /** A new frame (the scene changed): every tile moves by the difference; nothing is rebuilt. */
   function setFrame(f, b2 = base, h2 = half) {
     const e0 = half ? half + 560 : 0;
@@ -221,5 +226,5 @@ export function createStream(world, o) {
   function attach(w) { w.scene.add(root); }
   /** Class colours over the manifest's ({2: "#e7b532"}: the paddies at harvest); tiles built from now on use them. */
   function setColors(c) { colors = { ...c }; if (palette) palette = { ...palette, ...colors }; }
-  return { update, heightAt, setFrame, attach, setColors, dispose, stats, attribution, root, get frame() { return frame; } };
+  return { update, heightAt, occupiedAt, setFrame, attach, setColors, dispose, stats, attribution, root, get frame() { return frame; } };
 }

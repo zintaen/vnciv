@@ -71,6 +71,68 @@
     "co_cornice"
    ]
   },
+  "nature": {
+   "file": "nature.glb.gz",
+   "bytes": 136356,
+   "glb_bytes": 485740,
+   "assets": [
+    "mangrove_clump",
+    "tea_bush_row",
+    "coffee_shrub",
+    "rubber_tree_row",
+    "rice_paddy_patch_flooded",
+    "rice_paddy_patch_young",
+    "rice_paddy_patch_green",
+    "rice_paddy_patch_ripe",
+    "rice_paddy_patch_stubble",
+    "banyan_landmark",
+    "blossom_tree",
+    "banana_plant",
+    "sugarcane_clump",
+    "pagoda_gate_hall",
+    "pagoda_small",
+    "khmer_vihara",
+    "cham_tower",
+    "dinh_hall",
+    "temple_hall",
+    "shrine_small",
+    "family_hall",
+    "assembly_hall",
+    "church_parish",
+    "church_small",
+    "caodai_temple",
+    "mosque_small",
+    "hindu_gopuram",
+    "lighthouse",
+    "waterfall",
+    "martyrs_cemetery",
+    "royal_tomb",
+    "flag_tower",
+    "old_house",
+    "workbench",
+    "basket_pile",
+    "drying_rack",
+    "incense_fan",
+    "jar_row",
+    "kiln",
+    "loom",
+    "salt_heap",
+    "still",
+    "stone_block",
+    "anvil",
+    "fx_smoke_column",
+    "reef_coral_patch",
+    "seagrass_tuft",
+    "sign_prohibit",
+    "sign_noentry",
+    "sign_warn",
+    "sign_mandatory",
+    "sign_indicate",
+    "sign_street",
+    "sign_ql",
+    "sign_post_plate"
+   ]
+  },
   "nhaong": {
    "file": "nhaong.glb.gz",
    "bytes": 35552,
@@ -223,6 +285,40 @@
    "tint": [],
    "note": "a TV antenna on a mast"
   },
+  "anvil": {
+   "pack": "nature",
+   "size": [
+    2.62,
+    0.79,
+    1.19
+   ],
+   "min": [
+    -1.7,
+    0.0,
+    -0.34
+   ],
+   "verts": 176,
+   "tris": 100,
+   "tint": [],
+   "note": "a smith's anvil on a stump with a glowing forge, tongs and a hammer, ~1.2 m"
+  },
+  "assembly_hall": {
+   "pack": "nature",
+   "size": [
+    8.36,
+    6.98,
+    6.34
+   ],
+   "min": [
+    -4.178,
+    0.0,
+    -3.168
+   ],
+   "verts": 340,
+   "tris": 148,
+   "tint": [],
+   "note": "hội quán (Hoa): red walls under green glazed roofs, golden ridge, curled tips, ~8 m"
+  },
   "bamboo_clump": {
    "pack": "trees",
    "size": [
@@ -239,6 +335,76 @@
    "tris": 1660,
    "tint": [],
    "note": "bụi tre: a clump of leaning culms with leaf clusters, ~7 m"
+  },
+  "banana_plant": {
+   "pack": "nature",
+   "size": [
+    4.25,
+    3.35,
+    4.29
+   ],
+   "min": [
+    -2.195,
+    0.0,
+    -2.178
+   ],
+   "verts": 476,
+   "tris": 280,
+   "tint": [],
+   "note": "chuối: a pseudo-stem with 7 broad arching leaves and a hanging bunch, ~4 m"
+  },
+  "banyan_landmark": {
+   "pack": "nature",
+   "size": [
+    10.64,
+    10.34,
+    9.9
+   ],
+   "min": [
+    -4.55,
+    0,
+    -4.842
+   ],
+   "verts": 789,
+   "tris": 478,
+   "tint": [],
+   "note": "cây đa: a huge banyan with a buttressed trunk, a skirt of aerial roots and a wide dark crown, ~14 m"
+  },
+  "basket_pile": {
+   "pack": "nature",
+   "size": [
+    1.84,
+    0.74,
+    1.49
+   ],
+   "min": [
+    -1.02,
+    0.0,
+    -0.52
+   ],
+   "verts": 320,
+   "tris": 280,
+   "tint": [],
+   "note": "a stack of woven bamboo baskets and a few strips, ~1 m"
+  },
+  "blossom_tree": {
+   "pack": "nature",
+   "size": [
+    3.11,
+    5.78,
+    3.62
+   ],
+   "min": [
+    -1.826,
+    0,
+    -2.014
+   ],
+   "verts": 438,
+   "tris": 274,
+   "tint": [
+    1
+   ],
+   "note": "hoa: a spreading flowering tree (đào, mai, phượng, bằng lăng…), ~6 m; paint A = the blossom, so white / pink / red / yellow / purple are paints"
   },
   "boat_barge": {
    "pack": "boats",
@@ -535,6 +701,40 @@
     "right": []
    }
   },
+  "caodai_temple": {
+   "pack": "nature",
+   "size": [
+    7.3,
+    10.2,
+    4.05
+   ],
+   "min": [
+    -3.65,
+    0.0,
+    -2.0
+   ],
+   "verts": 323,
+   "tris": 226,
+   "tint": [],
+   "note": "Cao Đài temple: a cream hall with two tall towers topped by gold spires, pink bands, and the divine eye on the front, ~15 m"
+  },
+  "cham_tower": {
+   "pack": "nature",
+   "size": [
+    6.0,
+    15.95,
+    7.6
+   ],
+   "min": [
+    -3.0,
+    0.0,
+    -3.0
+   ],
+   "verts": 480,
+   "tris": 242,
+   "tint": [],
+   "note": "tháp Chăm: a kalan of three tapering brick storeys with blind niches, a lotus-bud crown and a doorway porch, ~16 m"
+  },
   "chicken": {
    "pack": "animals",
    "size": [
@@ -551,6 +751,40 @@
    "tris": 418,
    "tint": [],
    "note": "con gà: a rooster, ~0.5 m"
+  },
+  "church_parish": {
+   "pack": "nature",
+   "size": [
+    4.64,
+    10.39,
+    9.07
+   ],
+   "min": [
+    -2.32,
+    0.0,
+    -3.4
+   ],
+   "verts": 338,
+   "tris": 182,
+   "tint": [],
+   "note": "nhà thờ giáo xứ: a long nave with a front gable, a square bell tower and spire, rose window, cross, ~14 m"
+  },
+  "church_small": {
+   "pack": "nature",
+   "size": [
+    3.2,
+    6.53,
+    6.14
+   ],
+   "min": [
+    -1.6,
+    0.0,
+    -2.6
+   ],
+   "verts": 154,
+   "tris": 74,
+   "tint": [],
+   "note": "a small parish chapel: one nave, a bell tower with a short spire, ~8 m"
   },
   "co_cornice": {
    "pack": "midrise",
@@ -609,6 +843,42 @@
    ],
    "note": "colonial-era ground floor 4 × 4.6 m: rusticated base, an arched door with a fanlight and keystone; paint A = facade"
   },
+  "coffee_shrub": {
+   "pack": "nature",
+   "size": [
+    1.41,
+    1.8,
+    1.42
+   ],
+   "min": [
+    -0.64,
+    0.0,
+    -0.701
+   ],
+   "verts": 474,
+   "tris": 232,
+   "tint": [
+    1
+   ],
+   "note": "cà phê: one glossy dark-green shrub with red cherries, ~1.8 m; paint A = the cherries (red ripe, white blossom)"
+  },
+  "dinh_hall": {
+   "pack": "nature",
+   "size": [
+    11.52,
+    6.43,
+    7.5
+   ],
+   "min": [
+    -5.759,
+    0.0,
+    -3.75
+   ],
+   "verts": 402,
+   "tris": 188,
+   "tint": [],
+   "note": "đình làng: a wide low communal house on stilted wood columns, a huge roof with curled ridge ends, ~8 m"
+  },
   "dog": {
    "pack": "animals",
    "size": [
@@ -625,6 +895,23 @@
    "tris": 560,
    "tint": [],
    "note": "chó ta: tan village dog with a curled tail, ~0.7 m"
+  },
+  "drying_rack": {
+   "pack": "nature",
+   "size": [
+    2.5,
+    2.05,
+    0.76
+   ],
+   "min": [
+    -1.25,
+    -0.046,
+    -0.723
+   ],
+   "verts": 384,
+   "tris": 192,
+   "tint": [],
+   "note": "giàn phơi: a bamboo frame with hanging sheets (noodles, paper, rice paper), ~2 m"
   },
   "duck": {
    "pack": "animals",
@@ -660,6 +947,74 @@
    "tint": [],
    "note": "con cò: white egret with long legs, ~0.9 m"
   },
+  "family_hall": {
+   "pack": "nature",
+   "size": [
+    8.22,
+    5.0,
+    5.41
+   ],
+   "min": [
+    -4.11,
+    0.0,
+    -2.705
+   ],
+   "verts": 250,
+   "tris": 116,
+   "tint": [],
+   "note": "nhà thờ họ: a clan ancestral hall, three bays, cream walls and carved doors, tiled roof, ~6 m"
+  },
+  "flag_tower": {
+   "pack": "nature",
+   "size": [
+    5.35,
+    19.6,
+    5.0
+   ],
+   "min": [
+    -2.5,
+    0.0,
+    -2.5
+   ],
+   "verts": 281,
+   "tris": 180,
+   "tint": [],
+   "note": "cột cờ: a three-step base, a tapering octagonal shaft in three stages and the red flag with a yellow star, ~24 m"
+  },
+  "fx_smoke_column": {
+   "pack": "nature",
+   "size": [
+    10.79,
+    30.0,
+    10.18
+   ],
+   "min": [
+    -2.561,
+    0.6,
+    -4.832
+   ],
+   "verts": 300,
+   "tris": 420,
+   "tint": [],
+   "note": "a tall grey smoke column of stacked puffs widening and lightening upward, ~30 m: seen from far when a fire is within 15 km"
+  },
+  "hindu_gopuram": {
+   "pack": "nature",
+   "size": [
+    6.2,
+    7.65,
+    5.2
+   ],
+   "min": [
+    -3.1,
+    0.0,
+    -2.6
+   ],
+   "verts": 360,
+   "tris": 178,
+   "tint": [],
+   "note": "a Hindu gopuram-style temple: a five-tier stepped tower on a platform with a gold finial, ~8 m"
+  },
   "horse_pack": {
    "pack": "vehicles2",
    "size": [
@@ -681,6 +1036,100 @@
     "tail": [],
     "left": [],
     "right": []
+   }
+  },
+  "incense_fan": {
+   "pack": "nature",
+   "size": [
+    2.95,
+    0.06,
+    1.8
+   ],
+   "min": [
+    -1.476,
+    0.0,
+    -0.6
+   ],
+   "verts": 600,
+   "tris": 300,
+   "tint": [],
+   "note": "a fan of drying incense sticks (red and yellow) on a ground sheet, ~2 m"
+  },
+  "jar_row": {
+   "pack": "nature",
+   "size": [
+    3.12,
+    0.97,
+    0.64
+   ],
+   "min": [
+    -1.56,
+    0.0,
+    -0.32
+   ],
+   "verts": 445,
+   "tris": 530,
+   "tint": [],
+   "note": "a row of five big glazed jars (fish sauce, shrimp paste) with round lids, ~1 m"
+  },
+  "khmer_vihara": {
+   "pack": "nature",
+   "size": [
+    9.18,
+    9.0,
+    6.0
+   ],
+   "min": [
+    -4.59,
+    0.0,
+    -3.0
+   ],
+   "verts": 332,
+   "tris": 150,
+   "tint": [],
+   "note": "chùa Khmer: a hall under three stacked orange-red roofs, golden pointed finials at the ridge ends, a yellow wall, ~11 m"
+  },
+  "kiln": {
+   "pack": "nature",
+   "size": [
+    2.6,
+    4.0,
+    3.38
+   ],
+   "min": [
+    -1.3,
+    0.0,
+    -1.331
+   ],
+   "verts": 225,
+   "tris": 162,
+   "tint": [],
+   "note": "lò gạch / lò gốm: a brick kiln with a domed top, a chimney, a glowing mouth and stacked bricks, ~4 m"
+  },
+  "lighthouse": {
+   "pack": "nature",
+   "size": [
+    3.4,
+    18.12,
+    3.4
+   ],
+   "min": [
+    -1.7,
+    0,
+    -1.7
+   ],
+   "verts": 405,
+   "tris": 398,
+   "tint": [],
+   "note": "hải đăng: a tapering white tower with two red bands, a gallery and a glazed lantern under a red cap, ~18 m; lights.beam = the lantern",
+   "lights": {
+    "beam": [
+     [
+      0,
+      16.0,
+      0
+     ]
+    ]
    }
   },
   "lm_benthanh_hall": {
@@ -801,6 +1250,74 @@
    "tris": 1622,
    "tint": [],
    "note": "small three-tier tower on a lake islet with arched openings (stylised, original)"
+  },
+  "loom": {
+   "pack": "nature",
+   "size": [
+    1.92,
+    1.65,
+    1.75
+   ],
+   "min": [
+    -0.96,
+    0.0,
+    -0.8
+   ],
+   "verts": 168,
+   "tris": 84,
+   "tint": [],
+   "note": "khung cửi: a wooden loom frame with a stretched warp, a half-woven red cloth and the bench, ~2 m"
+  },
+  "mangrove_clump": {
+   "pack": "nature",
+   "size": [
+    3.42,
+    3.53,
+    3.6
+   ],
+   "min": [
+    -1.712,
+    -0.036,
+    -1.8
+   ],
+   "verts": 456,
+   "tris": 280,
+   "tint": [],
+   "note": "đước/mắm clump: dark crowns on a tangle of stilt roots over mud, ~4 m"
+  },
+  "martyrs_cemetery": {
+   "pack": "nature",
+   "size": [
+    9.0,
+    5.0,
+    8.0
+   ],
+   "min": [
+    -4.5,
+    0.0,
+    -4.0
+   ],
+   "verts": 1120,
+   "tris": 510,
+   "tint": [],
+   "note": "nghĩa trang liệt sĩ: a gate, a tall obelisk and rows of white headstones, ~8 m wide"
+  },
+  "mosque_small": {
+   "pack": "nature",
+   "size": [
+    6.2,
+    7.75,
+    4.67
+   ],
+   "min": [
+    -2.3,
+    0.0,
+    -2.3
+   ],
+   "verts": 256,
+   "tris": 204,
+   "tint": [],
+   "note": "a small mosque: white block with a green dome and a minaret, ~9 m"
   },
   "mr_cap": {
    "pack": "midrise",
@@ -1053,6 +1570,57 @@
    ],
    "note": "ground floor shop front 4 × 3.6 m: paint A = facade, paint B = awning and sign"
   },
+  "old_house": {
+   "pack": "nature",
+   "size": [
+    7.16,
+    4.4,
+    5.36
+   ],
+   "min": [
+    -3.581,
+    0.0,
+    -2.678
+   ],
+   "verts": 242,
+   "tris": 116,
+   "tint": [],
+   "note": "nhà cổ: a raised wooden house with a hipped tiled roof, columns and carved doors, ~6 m (not in the plan, needed by the 2D old_house sprite)"
+  },
+  "pagoda_gate_hall": {
+   "pack": "nature",
+   "size": [
+    11.34,
+    7.45,
+    9.4
+   ],
+   "min": [
+    -4.539,
+    0.0,
+    -3.3
+   ],
+   "verts": 700,
+   "tris": 332,
+   "tint": [],
+   "note": "chùa Việt: a hall with red columns and a curved two-tier tiled roof, golden finials, a three-door tam quan gate in front and a small stupa, ~9 m"
+  },
+  "pagoda_small": {
+   "pack": "nature",
+   "size": [
+    5.84,
+    4.46,
+    4.63
+   ],
+   "min": [
+    -2.92,
+    0.0,
+    -2.314
+   ],
+   "verts": 234,
+   "tris": 112,
+   "tint": [],
+   "note": "a small village pagoda: one hall, curved tiled roof, red doorposts, ~5 m"
+  },
   "palm_coconut": {
    "pack": "trees",
    "size": [
@@ -1159,6 +1727,193 @@
    ],
    "note": "a tall planter with a small clipped tree (cây cảnh); paint A = pot"
   },
+  "reef_coral_patch": {
+   "pack": "nature",
+   "size": [
+    2.8,
+    1.0,
+    2.8
+   ],
+   "min": [
+    -1.4,
+    -0.025,
+    -1.4
+   ],
+   "verts": 370,
+   "tris": 206,
+   "tint": [],
+   "note": "san hô: a sandy patch with branching and round coral heads in pink, orange, purple and yellow, ~2.5 m"
+  },
+  "rice_paddy_patch_flooded": {
+   "pack": "nature",
+   "size": [
+    4.4,
+    0.22,
+    4.4
+   ],
+   "min": [
+    -2.2,
+    0.0,
+    -2.2
+   ],
+   "verts": 96,
+   "tris": 68,
+   "tint": [],
+   "note": "ruộng lúa, stage flooded: a 4.4 m paddy tile with its dyke (water just before planting)"
+  },
+  "rice_paddy_patch_green": {
+   "pack": "nature",
+   "size": [
+    4.4,
+    0.9,
+    4.4
+   ],
+   "min": [
+    -2.2,
+    0.0,
+    -2.2
+   ],
+   "verts": 1072,
+   "tris": 408,
+   "tint": [],
+   "note": "ruộng lúa, stage green: a 4.4 m paddy tile with its dyke (tillering, green)"
+  },
+  "rice_paddy_patch_ripe": {
+   "pack": "nature",
+   "size": [
+    4.4,
+    1.15,
+    4.4
+   ],
+   "min": [
+    -2.2,
+    0.0,
+    -2.2
+   ],
+   "verts": 1072,
+   "tris": 408,
+   "tint": [],
+   "note": "ruộng lúa, stage ripe: a 4.4 m paddy tile with its dyke (ripe, gold, drooping)"
+  },
+  "rice_paddy_patch_stubble": {
+   "pack": "nature",
+   "size": [
+    4.4,
+    0.34,
+    4.4
+   ],
+   "min": [
+    -2.2,
+    0.0,
+    -2.2
+   ],
+   "verts": 1072,
+   "tris": 408,
+   "tint": [],
+   "note": "ruộng lúa, stage stubble: a 4.4 m paddy tile with its dyke (after harvest, stubble)"
+  },
+  "rice_paddy_patch_young": {
+   "pack": "nature",
+   "size": [
+    4.4,
+    0.45,
+    4.4
+   ],
+   "min": [
+    -2.2,
+    0.0,
+    -2.2
+   ],
+   "verts": 1072,
+   "tris": 408,
+   "tint": [],
+   "note": "ruộng lúa, stage young: a 4.4 m paddy tile with its dyke (transplanted seedlings, light green)"
+  },
+  "royal_tomb": {
+   "pack": "nature",
+   "size": [
+    8.6,
+    4.1,
+    8.0
+   ],
+   "min": [
+    -4.3,
+    0.0,
+    -4.0
+   ],
+   "verts": 370,
+   "tris": 192,
+   "tint": [],
+   "note": "lăng vua: a walled court with a stele pavilion, two mandarin statues and stone horses on a stone terrace, ~6 m"
+  },
+  "rubber_tree_row": {
+   "pack": "nature",
+   "size": [
+    12.18,
+    10.7,
+    2.89
+   ],
+   "min": [
+    -6.155,
+    0.0,
+    -1.397
+   ],
+   "verts": 768,
+   "tris": 488,
+   "tint": [],
+   "note": "cao su: a row of 4 straight pale rubber trees with small crowns and collecting cups, ~12 m"
+  },
+  "salt_heap": {
+   "pack": "nature",
+   "size": [
+    2.69,
+    0.88,
+    1.75
+   ],
+   "min": [
+    -1.288,
+    -0.0,
+    -0.95
+   ],
+   "verts": 94,
+   "tris": 72,
+   "tint": [],
+   "note": "muối: two white salt mounds and a wooden barrow, ~1.5 m"
+  },
+  "seagrass_tuft": {
+   "pack": "nature",
+   "size": [
+    0.38,
+    1.09,
+    0.42
+   ],
+   "min": [
+    -0.198,
+    0.0,
+    -0.158
+   ],
+   "verts": 288,
+   "tris": 144,
+   "tint": [],
+   "note": "cỏ biển: a tuft of 12 long green blades, ~1 m"
+  },
+  "shrine_small": {
+   "pack": "nature",
+   "size": [
+    3.2,
+    3.1,
+    2.8
+   ],
+   "min": [
+    -1.601,
+    0.0,
+    -1.4
+   ],
+   "verts": 186,
+   "tris": 88,
+   "tint": [],
+   "note": "miếu / am: a tiny shrine on a stone plinth with a curved tiled roof and an offering step, ~3 m"
+  },
   "sign_frame_h": {
    "pack": "props",
    "size": [
@@ -1198,6 +1953,196 @@
    ],
    "note": "biển dọc: a vertical blank signboard (paint A) in a frame; no text"
   },
+  "sign_indicate": {
+   "pack": "nature",
+   "size": [
+    0.84,
+    2.67,
+    0.32
+   ],
+   "min": [
+    -0.42,
+    0.0,
+    -0.16
+   ],
+   "verts": 158,
+   "tris": 92,
+   "tint": [],
+   "note": "biển chỉ dẫn: a blue square with a white rim and a one-way arrow on a post (QCVN 41 indication, I-series)"
+  },
+  "sign_mandatory": {
+   "pack": "nature",
+   "size": [
+    0.8,
+    2.65,
+    0.32
+   ],
+   "min": [
+    -0.4,
+    0.0,
+    -0.16
+   ],
+   "verts": 270,
+   "tris": 220,
+   "tint": [],
+   "note": "biển hiệu lệnh: a blue disc with a white arrow ahead on a post (QCVN 41 mandatory, R-series)"
+  },
+  "sign_noentry": {
+   "pack": "nature",
+   "size": [
+    0.8,
+    2.65,
+    0.32
+   ],
+   "min": [
+    -0.4,
+    0.0,
+    -0.16
+   ],
+   "verts": 172,
+   "tris": 136,
+   "tint": [],
+   "note": "cấm đi ngược chiều: a solid red disc with a white bar (QCVN 41 P.102)"
+  },
+  "sign_post_plate": {
+   "pack": "nature",
+   "size": [
+    1.28,
+    2.5,
+    0.14
+   ],
+   "min": [
+    -0.64,
+    0.0,
+    -0.035
+   ],
+   "verts": 120,
+   "tris": 64,
+   "tint": [],
+   "note": "a generic two-post street board: a blank blue plate 1.2 x 0.4 m on two posts, plates.face = the text slot, ~2.5 m",
+   "plates": {
+    "face": {
+     "center": [
+      0,
+      2.2,
+      0.1
+     ],
+     "size": [
+      1.2,
+      0.42
+     ]
+    }
+   }
+  },
+  "sign_prohibit": {
+   "pack": "nature",
+   "size": [
+    0.8,
+    2.65,
+    0.32
+   ],
+   "min": [
+    -0.4,
+    0.0,
+    -0.16
+   ],
+   "verts": 252,
+   "tris": 212,
+   "tint": [
+    1
+   ],
+   "note": "biển cấm: a red-ringed white disc with a black bar on a post (QCVN 41 prohibitory, P-series); paint A = the ring, so it can be recoloured for the no-entry red disc; no lettering",
+   "plates": {
+    "face": {
+     "center": [
+      0,
+      2.25,
+      0.1
+     ],
+     "size": [
+      0.6,
+      0.6
+     ]
+    }
+   }
+  },
+  "sign_ql": {
+   "pack": "nature",
+   "size": [
+    0.84,
+    2.9,
+    0.32
+   ],
+   "min": [
+    -0.42,
+    0.0,
+    -0.16
+   ],
+   "verts": 120,
+   "tris": 80,
+   "tint": [],
+   "note": "biển số hiệu quốc lộ (QL): a blue shield with a white rim on a post; texture slot plates.face = where the route number is drawn (a CanvasTexture quad facing +z; the shield colour is the model's), ~2.9 m",
+   "plates": {
+    "face": {
+     "center": [
+      0,
+      2.55,
+      0.1
+     ],
+     "size": [
+      0.62,
+      0.56
+     ]
+    }
+   }
+  },
+  "sign_street": {
+   "pack": "nature",
+   "size": [
+    1.6,
+    2.8,
+    0.32
+   ],
+   "min": [
+    -0.8,
+    0.0,
+    -0.16
+   ],
+   "verts": 116,
+   "tris": 72,
+   "tint": [],
+   "note": "biển tên đường: a wide blue plate with a white rim on a post (QCVN 41 I.4xx street-name plate); texture slot plates.face = where the street name is drawn (a CanvasTexture quad facing +z), ~2.8 m",
+   "plates": {
+    "face": {
+     "center": [
+      0,
+      2.5,
+      0.1
+     ],
+     "size": [
+      1.52,
+      0.32
+     ]
+    }
+   }
+  },
+  "sign_warn": {
+   "pack": "nature",
+   "size": [
+    1.1,
+    2.88,
+    0.32
+   ],
+   "min": [
+    -0.55,
+    0.0,
+    -0.16
+   ],
+   "verts": 152,
+   "tris": 88,
+   "tint": [],
+   "note": "biển cảnh báo: a yellow triangle with a red border and a black exclamation mark on a post (QCVN 41 warning, W-series)"
+  },
   "stall_cart": {
    "pack": "props",
    "size": [
@@ -1216,6 +2161,40 @@
     1
    ],
    "note": "xe đẩy street-food cart with a glass case; paint A = awning"
+  },
+  "still": {
+   "pack": "nature",
+   "size": [
+    1.72,
+    1.62,
+    1.15
+   ],
+   "min": [
+    -0.5,
+    0.0,
+    -0.5
+   ],
+   "verts": 180,
+   "tris": 164,
+   "tint": [],
+   "note": "a rice-spirit / sugar still: a copper pot on a clay stove with a condenser pipe and a jar, ~1.6 m"
+  },
+  "stone_block": {
+   "pack": "nature",
+   "size": [
+    2.11,
+    0.8,
+    2.18
+   ],
+   "min": [
+    -1.25,
+    0.0,
+    -1.131
+   ],
+   "verts": 120,
+   "tris": 156,
+   "tint": [],
+   "note": "rough-cut granite blocks and a carved slab with a chisel, ~1.5 m"
   },
   "stool_plastic": {
    "pack": "props",
@@ -1273,6 +2252,23 @@
    "tint": [],
    "note": "street lamp: the arm reaches +z over the road (head at z≈1.9, y≈7.3)"
   },
+  "sugarcane_clump": {
+   "pack": "nature",
+   "size": [
+    2.72,
+    3.55,
+    2.29
+   ],
+   "min": [
+    -1.537,
+    -0.001,
+    -1.211
+   ],
+   "verts": 858,
+   "tris": 440,
+   "tint": [],
+   "note": "mía: a dense clump of tall jointed canes with arching leaf blades, ~3.5 m"
+  },
   "table_plastic": {
    "pack": "props",
    "size": [
@@ -1291,6 +2287,40 @@
     1
    ],
    "note": "bàn nhựa: low plastic table; paint A"
+  },
+  "tea_bush_row": {
+   "pack": "nature",
+   "size": [
+    0.9,
+    0.75,
+    6.83
+   ],
+   "min": [
+    -0.45,
+    0.0,
+    -3.411
+   ],
+   "verts": 366,
+   "tris": 228,
+   "tint": [],
+   "note": "hàng chè: a 6 m row of rounded tea bushes, flat-topped, on a low earth ridge"
+  },
+  "temple_hall": {
+   "pack": "nature",
+   "size": [
+    7.08,
+    6.2,
+    7.13
+   ],
+   "min": [
+    -3.539,
+    0.0,
+    -3.632
+   ],
+   "verts": 340,
+   "tris": 148,
+   "tint": [],
+   "note": "đền / phủ / Văn Miếu hall: red walls, a double tiled roof, stone steps, two gate pillars, ~8 m"
   },
   "tree_bang": {
    "pack": "trees",
@@ -2734,6 +3764,40 @@
    "tris": 218,
    "tint": [],
    "note": "a vertical water tank on a low stand"
+  },
+  "waterfall": {
+   "pack": "nature",
+   "size": [
+    7.96,
+    5.4,
+    6.6
+   ],
+   "min": [
+    -4.05,
+    0.0,
+    -3.8
+   ],
+   "verts": 484,
+   "tris": 312,
+   "tint": [],
+   "note": "thác nước: a grey rock cliff with a white sheet of falling water, a green-blue pool and mist; the water sheet is a flat plate, ~7 m"
+  },
+  "workbench": {
+   "pack": "nature",
+   "size": [
+    2.0,
+    0.88,
+    1.25
+   ],
+   "min": [
+    -1.0,
+    0.0,
+    -0.4
+   ],
+   "verts": 192,
+   "tris": 96,
+   "tint": [],
+   "note": "a craftsman's bench: a thick wooden top on trestles with planks and a few tools, ~2 m"
   }
  },
  "version": 1,
@@ -2762,5 +3826,5 @@
   "boats",
   "animals"
  ],
- "total_bytes": 699113
+ "total_bytes": 835469
 }

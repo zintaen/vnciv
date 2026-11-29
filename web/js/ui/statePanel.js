@@ -2,6 +2,7 @@ import { css } from "../color.js";
 import { t } from "../i18n.js";
 import { esc, kindOf, popShort } from "../format.js";
 import { isCapital } from "../world.js";
+import { addPhoto } from "../app/photo.js";
 import { yieldGrid, amenities, industries, economyRows, latestRows, popLine, growthSpan, showPanel, fullName } from "./infoPanel.js";
 
 // The panel's tab row under the name: "Số liệu" (the figures below) first, then the tabs extensions add, by `order`.
@@ -119,6 +120,7 @@ export function openStatePanel(idx, ctx) {
     onClose: ctx.onClose,
     wire(panel) {
       cur = { panel, idx };
+      addPhoto(panel, `states:${abbr}`, { name, put: (f) => panel.querySelector(".cp-head")?.append(f) });
       tabRow(panel, idx);
       panel.querySelectorAll("[data-city]").forEach((b) => {
         b.onclick = () => {

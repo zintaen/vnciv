@@ -29,6 +29,7 @@ const M_UNIT = 200; // metres per atlas map unit
 const LAW36 = "https://thuvienphapluat.vn/van-ban/Giao-thong-Van-tai/Luat-Trat-tu-an-toan-giao-thong-duong-bo-2024-so-36-2024-QH15-444251.aspx";
 const wrapA = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const GFX = "vnciv-game-gfx"; // this browser's graphics choice: "fx" (effects on, the default) or "plain"
+const soundSaved = () => { try { return localStorage.getItem("vnciv-game-sound") === "on"; } catch { return false; } };
 const gfxGet = () => { try { return localStorage.getItem(GFX) || "fx"; } catch { return "fx"; } };
 const PRIVACY = () => [
   t("If you create an account we keep: your email (only to send a PIN reset code), a salted hash of your PIN (never the PIN itself), your display name, home province and avatar look."),
@@ -84,6 +85,7 @@ class Session {
           <button type="button" class="gm-btn" data-act="photo" title="${esc(t("Take a photo (C)"))}" aria-label="${esc(t("Take a photo"))}">📸</button>
           <button type="button" class="gm-btn" data-act="char" data-opens="game-char" title="${esc(t("Your character"))}">🧑 <span>${esc(t("Character"))}</span></button>
           <button type="button" class="gm-btn" data-act="account" data-opens="game-account" title="${esc(t("Account (optional)"))}">🔑 <span>${esc(t("Account"))}</span></button>
+          <button type="button" class="gm-btn" data-act="sound" title="${esc(t("Ambient sound (off by default)"))}" aria-label="${esc(t("Ambient sound"))}" aria-pressed="false">🔇</button>
           <button type="button" class="gm-btn" data-act="settings" data-opens="game-settings" title="${esc(t("Settings: graphics"))}" aria-label="${esc(t("Settings"))}">⚙️</button>
         </div>
       </div>
@@ -117,6 +119,7 @@ class Session {
     import("./journey.js").then((m) => { if (S === this) this.journey = m.attach(this); }).catch((err) => console.warn("game: journey.js", err));
     // --- G5d: locals, traffic and vehicles (./live.js), culture topics (G5e), the travel journal (./journal.js) ---
     this.live = createLive(this);
+    if (soundSaved()) this.loadSound(); // (it was on last time: it still waits for a first gesture before any sound)
     this.live.init().then((ok) => { if (ok && S === this && this.world && !this.me?.userData.char) this.setLook(this.lookCode()); });
     import("./npc/culture-topics.js").then((m) => { if (S === this) this.uninstallCulture = m.installCultureTopics(m.loadCulture()); }).catch((err) => console.warn("game: culture", err));
     import("./journal.js").then((m) => { if (S !== this) return; this.journal = m.attach(this); const st = document.createElement("style"); st.textContent = m.CSS; this.el.appendChild(st); }).catch((err) => console.warn("game: journal.js", err));
@@ -297,6 +300,7 @@ class Session {
       else if (a === "ff" && this.cruise) { this.cruise.c.ff = !this.cruise.c.ff; this.toast(this.cruise.c.ff ? t("Fast-forward on") : t("Fast-forward off: real speed")); }
       else if (a === "char") this.charDialog(false);
       else if (a === "account") this.accountDialog();
+      else if (a === "sound") this.toggleSound();
       else if (a === "settings") this.settingsDialog();
       else if (a === "use") this.use();
       else if (a === "greets") this.toggleGreets();
@@ -483,6 +487,29 @@ class Session {
       s.center.y = Math.min(3, Math.max(0.5, 1 - (y - this.topPx) / h)); // anchor nearer its top: the label hangs below the point
     }
   }
+  /** C12 ambient sound (sound.js, loaded on first use; CC0 recordings with a synthesised fallback, off by default, starts only after a gesture). */
+  async loadSound() {
+    if (this.snd) return this.snd;
+    const m = await import("./sound.js");
+    if (S !== this) return null;
+    this.snd = m.createSound({ state: () => this.soundState() });
+    this.soundBtn();
+    return this.snd;
+  }
+  soundState() {
+    if (!this.C) return null;
+    const car = this.live?.car, r = this.ride;
+    const vehicle = r ? (r.mode === "road" ? "car" : r.mode) : car ? (VKINDS[car.st.kind].bike ? "bike" : "car") : "walk";
+    const d = new Date(), hour = this.hour ?? (d.getUTCHours() + 7 + d.getUTCMinutes() / 60) % 24;
+    return { C: this.C, x: this.px, y: this.py, hour, vehicle, speed: car ? Math.abs(car.st.v) : r ? 25 : 0 };
+  }
+  soundBtn() { const b = this.$("[data-act=sound]"), on = !!this.snd?.on; if (b) { b.textContent = on ? "🔊" : "🔇"; b.setAttribute("aria-pressed", String(on)); } }
+  async toggleSound() {
+    const s = await this.loadSound();
+    if (!s) return;
+    s.set(!s.on); this.soundBtn();
+    this.toast(s.on ? t("Ambient sound on") : t("Ambient sound off"));
+  }
   /** Graphics: effects (the post chain) on or off; kept in this browser. */
   settingsDialog() {
     const fx = gfxGet() !== "plain";
@@ -490,8 +517,11 @@ class Session {
       <form class="gm-form" novalidate>
         <label class="gm-check"><input type="checkbox" name="fx"${fx ? " checked" : ""}> ${esc(t("Effects: miniature focus blur, soft shadows in corners, glow of the lights at night, colour grading"))}</label>
         <p class="gm-muted">${esc(this.phone ? t("Phones get a lighter set of effects. Turn them off if the game runs slowly.") : t("Turn them off if the game runs slowly."))}</p>
+        <label class="gm-check">${esc(t("Ambient sound volume"))} <input type="range" name="vol" min="0" max="1" step="0.05" value="${this.snd?.volume ?? 0.6}"></label>
+        <p class="gm-muted">${esc(t("Ambient sound: CC0 recordings from Freesound, made in your browser where none fits. Off by default; use the speaker button."))}</p>
         <div class="gm-row"><button type="button" class="gm-btn" data-act="close-dialog">${esc(t("Close"))}</button></div>
       </form>`, "input[name=fx]");
+    d.querySelector("input[name=vol]").addEventListener("input", async (e) => (await this.loadSound())?.setVolume(e.target.value));
     d.querySelector("input[name=fx]").addEventListener("change", (e) => {
       try { localStorage.setItem(GFX, e.target.checked ? "fx" : "plain"); } catch { /* private mode: this session only */ }
       this.world?.setPost(e.target.checked); this.resize(); this.render();
@@ -1009,6 +1039,7 @@ class Session {
     this.stop();
     this.dropPreview();
     clearTimeout(this.dayT);
+    this.snd?.dispose(); this.snd = null;
     this.room?.close();
     this.topRO?.disconnect();
     removeEventListener("keydown", this.onKey, true); removeEventListener("keyup", this.onKey, true);

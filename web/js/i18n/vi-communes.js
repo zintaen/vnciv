@@ -53,8 +53,8 @@ export default {
   "{n} of {total} units listed": "{n} trên {total} đơn vị có trong danh sách",
   "Ethnic-minority and mountain areas: Decisions 60, 104 and 255/QĐ-BDTTG (2026), Ministry of Ethnic and Religious Affairs.":
     "Vùng đồng bào DTTS và miền núi: Quyết định 60, 104 và 255/QĐ-BDTTG (2026) của Bộ Dân tộc và Tôn giáo.",
-  "Mapped in OpenStreetMap (not a full count): schools {s}, hospitals {h}":
-    "Đã vẽ trên OpenStreetMap (chưa đầy đủ): trường học {s}, bệnh viện {h}",
+  "Schools {s}, hospitals {h} (per OpenStreetMap: what is mapped, not a full count)":
+    "Trường học {s}, bệnh viện {h} (theo OpenStreetMap: những gì đã được vẽ, chưa đầy đủ)",
   // Search
   "Town": "Đô thị",
   "Island": "Đảo",

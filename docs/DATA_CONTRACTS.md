@@ -2341,3 +2341,36 @@ wader, hornbill, turtle, croc, dugong, fishes, otter, elephant, gaur, primate), 
 `pack_wildlife.py`. Loaded on first need in an idle moment by `ext/wildlife/sprites.js`; vector glyphs until then (or
 if it fails). Map-panel switch `wildlife` (group nature, off by default; in the Everything preset); click → species or
 migration card (`ext/wildlife/card.js`).
+
+## Nature, livelihoods and sacred places (phase N1–N4: data only, no map layer yet)
+
+Data files plus pure planners (`web/js/ext/<s>/plan.js`, node-tested in `<s>.test.mjs`); nothing calls `install()` and
+they are not in `ext/index.js` until the world-core rendering step (ROADMAP "N1–N4 rendering"). Each file carries its
+`sources` and its selection `rules` as text (translated through `tools/i18n/vi-data-<s>.json`); tests in
+`tests/test_{flora,nature,livelihood,sacred,sacred_relics}.py`.
+
+- **flora.json** (~475 kB, 147 kB gz; `ext_flora.py`): forest per province (NSO yearbook 2025 quoting Decision
+  1106/QĐ-BNNMT), Global Mangrove Watch cells 1996/2020, NDVI by month, crop cells, seasonal sights, OSM trees and
+  landmark trees. `{version, sources, rules, notes, national, provinces, mangroves, ndvi, crops, sights, trees}`.
+- **nature_fires.json** (~169 kB; `tools/live_nature.py --snapshot`): a committed 7-day NASA FIRMS VIIRS snapshot
+  `{schema, generated, source, license, credit, rule, per_satellite, fields, fires}`; the live feed is the same script.
+- **nature_air.json / nature_lights.json / nature_quakes.json / nature_reefs.json** (`ext_nature.py`): PM2.5
+  (satellite-derived, per cell/province/nation), VIIRS night lights 2014 vs 2024, USGS ComCat events, Allen Coral Atlas
+  reef cells. Each `{version, sources, rules {…, caveat}, fields?, …}`.
+- **livelihood.json** (~330 kB, 127 kB gz; `ext_livelihood.py`): Global Fishing Watch apparent fishing effort (CC BY-NC,
+  `fishing.non_commercial` true, labelled), highland markets with quoted market days, craft villages placed per province,
+  and reused OSM counts. `{version, sources, rules, fishing, markets, market_notes, crafts, reuse, counts}`.
+- **sacred.json** (`ext_sacred.py`, `ext_sacred_osm.py`): worship types (same order as `poi.json` points.worship),
+  lunar-calendar festivals, waterfalls, cemeteries, Cham towers, flag towers, old houses, landscapes. **sacred_quotes.json**
+  (`ext_sacred_quotes.py`): quoted crowd seasons, cloud hunting, snow, beaches. **sacred_relics.json**
+  (`ext_sacred_relics.py`): listed national relics and special relics placed by province, festivals.
+  **sacred_rivers.json** (~917 kB, 306 kB gz): named rivers, canals and streams as encoded polylines (`path_encoding`).
+  All carry `vintage`, `sources`, `rules`, `counts`.
+
+## Photos on place cards (B6: pipeline/build/ext_photos.py, web/js/app/photo.js)
+
+**photos.json** (~33 kB gz, lazy: fetched the first time a card asks): `{version, built, rules, sources, coverage, items}`;
+`items` maps a place key (`wonders:<id>`, `relics:<name>`, `regions:<id>`, `species:<id>`, `sites:<id>`, `states:<abbr>`,
+`peaks:<wd or name>`, `lakes:<name>`, `passes:<name>`, `scenes:<id>`) to one Wikimedia Commons photo `{file, page, th
+{width: url}, author, lic, lic_url}` (CC0, PD, CC BY, CC BY-SA only; hot-linked, never copied). `addPhoto(host, key)`
+puts a figure with author and licence into an existing card; no new panel.

@@ -77,7 +77,7 @@ for (const id of ["hcm", "hn", "dn"]) {
 }
 
 // rules at a junction, on made-up roads (traffic.js): yellow = stop if it can stop comfortably, else go (no instant
-// stop on the line); give way to the right at an unsignalled crossing of equal roads (Law 36/2024/QH15 art. 22); a
+// stop on the line); give way to the right at an unsignalled crossing of equal roads (Law 36/2024/QH15 art. 22(2)); a
 // car behind a slow cyclo changes lane on a two-lane road
 const sedan = VEH.findIndex((k) => k.id === "sedan"), xichlo = VEH.findIndex((k) => k.id === "xichlo");
 {
@@ -113,5 +113,24 @@ const sedan = VEH.findIndex((k) => k.id === "sedan"), xichlo = VEH.findIndex((k)
   const C = sim.add({ e, dir: 1, s: 150, kind: sedan, v: 12, lane: 0 });
   for (let k = 0; k < 400; k++) sim.step(0.05, k * 0.05, { x: 0, y: 0 });
   assert.equal(C.lane, 1, "the car changed lane"); assert.ok(C.s > 260, "and passed the cyclo");
+}
+// turning left at a light (Law 36/2024/QH15 art. 15(2)–(3)): the car moves to the inner lane before the junction and
+// gives way to the oncoming car going straight on, though it reached the junction first
+{
+  const y = buildGraph([[1, -300, 0, 0, 0, 300, 0], [2, 0, -300, 0, 0, 0, 300]]);
+  const ci = y.nodes.findIndex((o) => o.x === 0 && o.y === 0), we = y.edges.find((e) => e.pts[0] === -300), ea = y.edges.find((e) => e.cls === 1 && e !== we), no = y.edges.find((e) => e.cls === 2 && e.pts[3] === 300);
+  let t0 = 0;
+  while (lightAt(y, ci, we.id, t0) !== "green" || lightAt(y, ci, we.id, t0 - 0.05) === "green") t0 += 0.05; // the start of a green
+  const sim = createTraffic(y, { seed: 5, max: 0, radius: 2000 });
+  const A = sim.add({ e: we, dir: 1, s: we.len - 110, kind: sedan, v: 9, lane: 1 }), B = sim.add({ e: ea, dir: -1, s: ea.len - 118, kind: sedan, v: 9, lane: 1 });
+  A.next = { e: no, dir: 1 }; B.next = { e: we, dir: -1 }; // (A turns left, B goes straight on)
+  let laneAtLine = null, aT = null, bT = null;
+  for (let k = 0; k < 800 && (aT === null || bT === null); k++) {
+    sim.step(0.05, t0 + k * 0.05, { x: 0, y: 0 });
+    if (A.e === we && laneAtLine === null && we.len - A.s < stopLine(y, ci) + 1) laneAtLine = A.lane;
+    if (aT === null && A.e === no) aT = k; if (bT === null && B.e === we) bT = k;
+  }
+  assert.equal(laneAtLine, 0, "in the inner lane at the line");
+  assert.ok(aT !== null && bT !== null && bT < aT, `the oncoming car first (${bT} < ${aT})`);
 }
 console.log("core/sim ok");

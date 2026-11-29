@@ -18,10 +18,13 @@
 //   a cubic turn path (CURVE m either side). One that waited REROUTE s at a line that is not red picks another way on.
 //   Nobody is ever removed from the traffic but at the map's edge. Lights: red stops; yellow stops a vehicle that can stop comfortably before the line (v² / 2b), the others go
 //   on (committed, `go`), and a committed one that can stop comfortably by red stops. Without a light the give-way rule
-//   of Law 36/2024/QH15 art. 22 (unsignalled junction: yield to vehicles coming from the right; at a roundabout: yield to
-//   those coming from the left, i.e. already in the ring) after the bigger road first (OSM has no priority-road signs:
-//   the class stands for them, a stated rule); when every conflicting approach is standing still (the right-hand rule
-//   in a circle), the longest wait goes. No body ever moves into another (boxesOverlap at where the move ends: the last
+//   of Law 36/2024/QH15 art. 22 (consolidated text 55/VBHN-VPQH, incl. Law 118/2025/QH15, which leaves art. 22
+//   unchanged): (1) the branch road gives way to the main road (OSM has no priority-road signs: the bigger class
+//   stands for the main road, a stated rule), (2) else to vehicles coming from the right, (3) at a roundabout to those
+//   coming from the left (already in the ring); when every conflicting approach is standing still (the right-hand rule
+//   in a circle), the longest wait goes. Turning (art. 15(2)–(3)): from PREP m out a vehicle moves lane by lane toward
+//   the inner lane for a left turn, the kerb lane for a right one; at a light a left-turner gives way to oncoming
+//   traffic going straight on or right. No body ever moves into another (boxesOverlap at where the move ends: the last
 //   guard); bodies on different layers (a bridge over a street, a ramp) meet only within 15 m of a node they share. Turns are picked at random with
 //   straight-ish and bigger roads likelier, a U-turn only at a dead end;
 // - spawn / despawn: kept at `max` within `radius` of the focus (the player); new agents appear in the outer ring
@@ -57,6 +60,8 @@ const LAT = { bike: 1.5, car: 1, big: 0.7 }; // m/s sideways (lane changes, filt
 const FILTER = -1.55; // m: a filtering motorbike's offset inside its lane (toward the next lane inward)
 const RETRY = 1; // s: a vehicle refused the junction asks again after this long
 const REROUTE = 15; // s: waiting that long at a stop line for the junction, a vehicle picks another way on
+const PREP = 120; // m: a vehicle picks its way on this far before the node (and its lane for a turn)
+const TURN = 0.5; // rad: a turn sharper than this is a left (+) or right (−) turn (lanes, giving way)
 const LOOK = 3; // s: a vehicle asks for the junction this far (by time) before its stop line (+ 8 m)
 
 /** The stop line of node n (m before it): clear of the widest crossing carriageway (its outer lane's edge + 1 m), at
@@ -111,10 +116,10 @@ export function createTraffic(g, { seed = 1, max = 80, radius = 250, year = null
     }
     // without a reservation: never into a path reserved through a junction (but its own approach or exit lane's)
     if (!a.rs.length && resList.length) {
-      const cx = Math.floor(probe.x / RC), cy = Math.floor(probe.y / RC);
+      const cx = Math.floor(probe.x / RC), cy = Math.floor(probe.y / RC), m = a.len / 2 + a.w / 2 + 1.5; // (m: past a path's bounding box no body reaches it)
       for (let i = cx - 1; i <= cx + 1; i++) for (let j = cy - 1; j <= cy + 1; j++) {
         const l = resGrid.get(i * 65536 + j);
-        if (l) for (const q of l) if (q.a !== a && q.ik !== a.lk && q.k !== a.lk) { const d1 = pathGap(probe, a.w, q); if (d1 < 0 && d1 < pathGap(was, a.w, q) - 1e-9) return q.a; }
+        if (l) for (const q of l) if (q.a !== a && q.ik !== a.lk && q.k !== a.lk && probe.x > q.x0 - m && probe.x < q.x1 + m && probe.y > q.y0 - m && probe.y < q.y1 + m) { const d1 = pathGap(probe, a.w, q); if (d1 < 0 && d1 < pathGap(was, a.w, q) - 1e-9) return q.a; }
       }
     }
     return null;
@@ -217,7 +222,7 @@ export function createTraffic(g, { seed = 1, max = 80, radius = 250, year = null
     pointAt(inE, inE.len - c, inDir, laneOff(inE, inDir, lane), tmp); const x0 = tmp[0], y0 = tmp[1], h0 = tmp[2];
     pointAt(nx.e, c, nx.dir, laneOff(nx.e, nx.dir, ol), tmp); const x3 = tmp[0], y3 = tmp[1], h3 = tmp[2];
     k *= Math.max(0.1, Math.cos(Math.atan2(Math.sin(h3 - h0), Math.cos(h3 - h0)) / 2) ** 2); // (shorter handles the sharper the turn: no swing wide of the road)
-    Object.assign(cv, { n, c, inE, inDir, outE: nx.e, outDir: nx.dir, lane, x0, y0, x1: x0 + Math.cos(h0) * k, y1: y0 + Math.sin(h0) * k, x2: x3 - Math.cos(h3) * k, y2: y3 - Math.sin(h3) * k, x3, y3 });
+    Object.assign(cv, { n, c, inE, inDir, outE: nx.e, outDir: nx.dir, lane, turn: Math.atan2(Math.sin(h3 - h0), Math.cos(h3 - h0)), x0, y0, x1: x0 + Math.cos(h0) * k, y1: y0 + Math.sin(h0) * k, x2: x3 - Math.cos(h3) * k, y2: y3 - Math.sin(h3) * k, x3, y3 });
     // the reservation path: the stop line, five points on the curve, the front's place on the out edge at the release
     const P = cv.P || (cv.P = new Float64Array(14)), d = SL(n);
     pointAt(inE, Math.max(0, inE.len - d), inDir, laneOff(inE, inDir, lane), tmp); P[0] = tmp[0]; P[1] = tmp[1];
@@ -256,6 +261,12 @@ export function createTraffic(g, { seed = 1, max = 80, radius = 250, year = null
    *  + 0.5 m, crossing closer than the half diagonals + 0.3 m (a body is longer than it is wide)? */
   function pathsMeet(P, a, Q, b) {
     const side = (a.w + b.w) / 2 + 0.5, cross = (Math.hypot(a.len, a.w) + Math.hypot(b.len, b.w)) / 2 + 0.3;
+    let px0 = Infinity, py0 = Infinity, px1 = -Infinity, py1 = -Infinity, qx0 = Infinity, qy0 = Infinity, qx1 = -Infinity, qy1 = -Infinity;
+    for (let i = 0; i < 14; i += 2) {
+      px0 = Math.min(px0, P[i]); px1 = Math.max(px1, P[i]); py0 = Math.min(py0, P[i + 1]); py1 = Math.max(py1, P[i + 1]);
+      qx0 = Math.min(qx0, Q[i]); qx1 = Math.max(qx1, Q[i]); qy0 = Math.min(qy0, Q[i + 1]); qy1 = Math.max(qy1, Q[i + 1]);
+    }
+    if (px0 > qx1 + cross || qx0 > px1 + cross || py0 > qy1 + cross || qy0 > py1 + cross) return false; // (bounding boxes apart)
     for (let i = 0; i < 12; i += 2) for (let j = 0; j < 12; j += 2) {
       const d = segSeg(P[i], P[i + 1], P[i + 2], P[i + 3], Q[j], Q[j + 1], Q[j + 2], Q[j + 3]);
       if (d >= cross) continue;
@@ -265,7 +276,7 @@ export function createTraffic(g, { seed = 1, max = 80, radius = 250, year = null
     return false;
   }
   const crossesP = (a, P, b, Q) => !(a.e === b.e && a.dir === b.dir && a.lane === b.lane) && pathsMeet(P, a, Q, b);
-  /** Does a yield to o at unsignalled node n (Law 36/2024/QH15 art. 22; the bigger road first)? */
+  /** Does a yield to o at unsignalled node n (Law 36/2024/QH15 art. 22(1)–(3); the bigger road as the main road)? */
   function yieldsTo(a, o, n) {
     const ra = a.e.flags & 4, ro = o.e.flags & 4; // (roads.js F.roundabout)
     let y;
@@ -297,7 +308,7 @@ export function createTraffic(g, { seed = 1, max = 80, radius = 250, year = null
   }
   const chainBuf = [];
   /** Reserve a's way through its next node (or node cluster): all or nothing (see the head). */
-  function reserve(a) {
+  function reserve(a, t) {
     const ch = chainOf(a);
     for (let k = 0; k < ch.length; k++) {
       const it = ch[k], n = it.n, P = it.cv.P, R = res.get(n);
@@ -315,10 +326,17 @@ export function createTraffic(g, { seed = 1, max = 80, radius = 250, year = null
         if (o === a || holds(o, n) || (o.e === it.e && o.dir === it.dir) || o.etaL > 4 || !o.next?.e) continue;
         if (crossesP(a, P, o, pathOf(o)) && yieldsTo(a, o, n)) { a.why = "yield"; return false; }
       }
+      // turning left at a light: give way to the oncoming traffic going straight on or right (Law 36/2024/QH15 art. 15(3))
+      if (g.nodes[n].light && it.cv.turn > TURN) for (const o of appr.get(n) || []) { // (the oncoming one at the line before a has cleared the box)
+        if (o === a || holds(o, n) || o.etaL > Math.max(0, a.e.len - a.s - SL(n)) / Math.max(a.v, 0.5) + 3 || !o.next?.e || o.e === it.e || Math.cos(o.h - a.h) > -0.7 || lightAt(g, n, o.e.id, t) === "red" || curveOf(o).turn > TURN) continue;
+        if (crossesP(a, P, o, pathOf(o))) { a.why = "left"; return false; }
+      }
       if (!sweepClear(a, it)) return false;
     }
     for (const it of ch) {
       const n = it.n, R = res.get(n) || [], q = { a, P: Float64Array.from(it.cv.P), k: lk(it.nx.e, it.nx.dir, Math.min(it.lane, lanesOf(it.nx.e, it.nx.dir) - 1)), ik: lk(it.e, it.dir, it.lane), n, out: it.nx.e, chain: it !== ch[0] };
+      q.x0 = q.y0 = Infinity; q.x1 = q.y1 = -Infinity;
+      for (let i = 0; i < 14; i += 2) { q.x0 = Math.min(q.x0, q.P[i]); q.x1 = Math.max(q.x1, q.P[i]); q.y0 = Math.min(q.y0, q.P[i + 1]); q.y1 = Math.max(q.y1, q.P[i + 1]); }
       R.push(q); res.set(n, R); resList.push(q); a.rs.push(q);
       const N = g.nodes[n], gk = Math.floor(N.x / RC) * 65536 + Math.floor(N.y / RC); (resGrid.get(gk) || resGrid.set(gk, []).get(gk)).push(q);
     }
@@ -382,7 +400,7 @@ export function createTraffic(g, { seed = 1, max = 80, radius = 250, year = null
     // who approaches which node (for giving way): eta to the stop line
     for (const a of agents) {
       const rem = a.e.len - a.s;
-      if (rem > 45) continue;
+      if (rem > 80) continue;
       const n = endNode(a.e, a.dir);
       if (!a.next) a.next = chooseNext(a); // (known to those giving way)
       a.etaL = Math.max(0, rem - SL(n)) / Math.max(a.v, 0.5);
@@ -390,13 +408,20 @@ export function createTraffic(g, { seed = 1, max = 80, radius = 250, year = null
     }
     for (const a of agents) {
       const P = IDM[a.group], e = a.e, rem = e.len - a.s, n = endNode(e, a.dir), deg = g.nodes[n].e.length;
-      if (!a.next && rem < 60) a.next = chooseNext(a);
+      if (!a.next && rem < PREP) a.next = chooseNext(a);
       if (a.next?.e && rem < 60) curveOf(a);
       if (a.cvOut && a.s >= CURVE) a.cvOut = false; // (off the curve on the out edge)
       const v0 = desired(a, e), nlan = lanesOf(e, a.dir);
       a.lcT += dt;
+      // before a turn, lane by lane toward the lane nearest it (Law 36/2024/QH15 art. 15(2)): the inner lane (0) for a
+      // left turn, the kerb lane for a right turn; when the gaps there are safe and the line is still far enough off
+      const tv = nlan > 1 && a.next?.e && rem < PREP && !holds(a, n) ? curveOf(a).turn : 0, want = tv > TURN ? 0 : tv < -TURN ? nlan - 1 : -1;
+      if (want >= 0 && a.lane !== want && rem > 35 && a.lcT > 1.5 && !a.cvOut && Math.abs(a.off - laneOff(e, a.dir, a.lane)) < 0.05) {
+        const ln = a.lane + Math.sign(want - a.lane), to = laneOff(e, a.dir, ln);
+        if (leaderNear(a, to, ln).gap > Math.max(3, a.v * 0.8)) { const bk = leaderNear(a, to, ln, true); if (!bk.q || bk.gap > Math.max(3, bk.v)) { a.lane = ln; a.lcT = 0; } }
+      }
       // lane change (cars, buses) on a multi-lane edge, away from its ends, when the next lane ahead is clearly freer
-      if (a.group !== "bike" && nlan > 1 && rem > 25 && a.s > 15 && a.lcT > 3 && a.v > 2 && Math.abs(a.off - laneOff(e, a.dir, a.lane)) < 0.05) {
+      if (want < 0 && a.group !== "bike" && nlan > 1 && rem > 25 && a.s > 15 && a.lcT > 3 && a.v > 2 && Math.abs(a.off - laneOff(e, a.dir, a.lane)) < 0.05) {
         const own = leaderNear(a, a.off, a.lane).gap;
         if (own < 30) for (const ln of [a.lane - 1, a.lane + 1]) {
           if (ln < 0 || ln >= nlan) continue;
@@ -435,7 +460,7 @@ export function createTraffic(g, { seed = 1, max = 80, radius = 250, year = null
           if (stop) { const i0 = a.rs.findIndex((q) => q.n === n); if (i0 >= 0) { for (let i = a.rs.length - 1; i >= i0; i--) release(a, a.rs[i]); a.plan = null; } }
           else if (deg >= 2 && !holds(a, n) && a.next?.e) {
             const q = lanes.get(a.lk)[a.li + 1], first = !q || q.e !== e || holds(q, n);
-            stop = !(rem - d <= a.v * LOOK + 8 && first && t >= (a.tryAt || 0) && (reserve(a) || ((a.tryAt = t + RETRY), false)));
+            stop = !(rem - d <= a.v * LOOK + 8 && first && t >= (a.tryAt || 0) && (reserve(a, t) || ((a.tryAt = t + RETRY), false)));
             // waited REROUTE s at the line with a light that is not red (its way out full, or crossed): another way on
             if (stop && first && a.wait > REROUTE && L !== "red") {
               for (let k = 0; k < 3; k++) { const alt = chooseFrom(a, e, a.dir, a.h); if (alt.e && alt.e !== a.next.e) { a.next = alt; a.plan = null; break; } }
@@ -462,13 +487,14 @@ export function createTraffic(g, { seed = 1, max = 80, radius = 250, year = null
       }
       // never into another body (a junction's crossing paths, merging lanes, the corner of a bend): where the move
       // would end, the body must not overlap one it did not overlap before; else it waits this step
+      let okX = NaN, okY = NaN, okH = NaN; // (the move's end, checked clear)
       if (a.v > 0) {
         const s1 = a.s + a.v * dt, nx = s1 < e.len ? null : a.next || (a.next = chooseNext(a));
         if (!nx) posAt(a, e, a.dir, s1, a.off, tmp);
         else if (nx.e) posAt(a, nx.e, nx.dir, s1 - e.len, laneOff(nx.e, nx.dir, outLane(a, nx)), tmp);
         else posAt(a, e, a.dir, e.len, a.off, tmp);
         probe.x = tmp[0]; probe.y = tmp[1]; probe.h = tmp[2];
-        if (blocked(a)) a.v = 0;
+        if (blocked(a)) a.v = 0; else { okX = tmp[0]; okY = tmp[1]; okH = tmp[2]; }
       }
       const sOld = a.s, was0 = [a.e, a.dir, a.lane, a.off, a.next, a.cvOut, a.cvFrom, a.sub, a.wait, a.go];
       let shifted;
@@ -487,7 +513,7 @@ export function createTraffic(g, { seed = 1, max = 80, radius = 250, year = null
         if (a.s >= a.e.len) a.s = a.e.len - 0.01;
       }
       posAt(a, a.e, a.dir, a.s, a.off, tmp);
-      if (a.s !== sOld || a.e !== e) { // where it ended (held back at its edge's end, on through a junction) must be clear too; else it stays
+      if ((a.s !== sOld || a.e !== e) && !(tmp[0] === okX && tmp[1] === okY && tmp[2] === okH)) { // where it ended (held back at its edge's end, on through a junction) must be clear too (unless that is the end already checked); else it stays
         probe.x = tmp[0]; probe.y = tmp[1]; probe.h = tmp[2];
         if (blocked(a)) {
           if (a.e !== was0[0] || a.dir !== was0[1]) { if (shifted) a.plan.unshift(shifted); [a.e, a.dir, a.lane, a.off, a.next, a.cvOut, a.cvFrom, a.sub, a.wait, a.go] = was0; }

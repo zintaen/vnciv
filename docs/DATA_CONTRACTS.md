@@ -2074,12 +2074,27 @@ Everything else is a stated game rule (illustrative), listed below.
 * Lights: nodes with 3+ roads where a secondary-or-bigger road meets another on the other axis (axes split at 45° from
   the biggest road); signalled nodes within 35 m share one controller; 60 s cycle per controller (25 s green, 3 s
   yellow, 2 s all-red per axis), offset by a hash. No signal data exists: illustrative.
-* Traffic: IDM car-following (also behind obstacles such as the player's vehicle and in front of stop lines 5 m before
-  a node); no light: the smaller road yields to the bigger one arriving within 4 s, equal roads by arrival time, a held
-  junction blocks other approaches until the holder is 7 m through; a vehicle waiting 6 s goes. Turns random (straighter
-  and bigger roads likelier, U-turn only at a dead end). Kinds by `street/mix.js` `mixFor(year)`; speed = the limit ×
-  min(1, kind's relative speed) × a driver factor 0.85–1.0: AI never speeds. Spawn in the ring 0.55–1 × radius around
-  the focus, alpha 0 → 1 over 1 s; past 1.05 × radius alpha → 0 over 1 s, then removed (`FADE`).
+* Traffic (`web/js/core/traffic.js`, run by the shared sim `core/sim.js`, in a Web Worker where the page can start
+  one: `core/simworker.js`, `core/simclient.js`): IDM car-following behind the next body in the lane, obstacles (the
+  player's vehicle or the player on foot, walkers on a zebra) and the stop line (≥ 5 m before the node, clear of the
+  widest crossing carriageway, further back where two roads merge at a sharp angle, ≤ 20 m). A vehicle crosses its line
+  only with a reservation of the junction for its path (granted when the light allows, no reserved path crosses it,
+  the exit lane has room for the whole vehicle past the box, its body is clear along the turn); nodes joined by a link
+  too short to wait on are reserved together. Red stops; yellow stops a vehicle that can stop comfortably (v² / 2b),
+  the others go on. No light: give way per Law 36/2024/QH15 art. 22 (consolidated text 55/VBHN-VPQH, incl. Law
+  118/2025/QH15, which leaves art. 22 unchanged): (1) the bigger road stands for the priority/main road (OSM has no
+  priority signs: a stated rule), (2) else to the vehicle from the right, (3) at a roundabout to the one already in the
+  ring (from the left); when every conflicting approach is standing still, the longest wait goes. Turning (art. 15(2)–
+  (3)): from 120 m before the node a vehicle moves lane by lane toward the inner lane for a left turn, the kerb lane for
+  a right turn (when the gaps are safe, until 35 m before it); at a light a left-turner gives way to oncoming traffic
+  going straight on or right that reaches the line before it could clear the box. One that waited 15 s at a line that
+  is not red picks another way on. Nobody is removed but at the map's edge; no body ever moves into another. Turns
+  random (straighter and bigger roads likelier, U-turn only at a dead end). Kinds by `street/mix.js` `mixFor(year)`;
+  speed = the limit × min(1, kind's relative speed) × a driver factor 0.85–1.0: AI never speeds. Spawn in the ring
+  0.55–1 × radius around the focus, alpha 0 → 1 over 1 s; past 1.05 × radius alpha → 0 over 1 s, then removed
+  (`FADE`). Known limit: ~2 % of vehicles stand still ≥ 60 s by the end of a 2-minute window (`validate_world`
+  `stuck`): queues spilling back round a block, and bodies on two roads mapped closer than their widths without a
+  shared node.
 * Parked vehicles: kerbside on secondary/tertiary/residential scene roads, one per ~45 m per side, 15 m clear of
   junctions, never inside any road's lanes; 3 in 4 motorbikes.
 * Cruise: planned on travel.json `road` legs (Dijkstra by `km`): the same legs as journey.js, quests and the Worker. A

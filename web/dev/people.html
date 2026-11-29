@@ -54,7 +54,7 @@
     });
     let veh = null;
     if (P.get("veh")) { veh = C.vehicle(P.get("veh")); scene.add(veh.object); C.mount(figs[0], veh, P.get("seat") || "seat"); if (P.get("seat2")) { const p2 = C.character(P.get("seat2")); scene.add(p2.object); C.mount(p2, veh, "seat2"); figs.push(p2); } }
-    const play = () => { if (lod) return; for (const f of figs) { if (veh && f.object.parent !== scene) continue; f.play(clipSel.value, 0); f.mixer.setTime(+(P.get("t") || 0)); } };
+    const play = () => { if (lod) return; for (const f of figs) { if (!veh || f.object.parent === scene) f.play(clipSel.value, 0); f.mixer.setTime(+(P.get("t") || 0)); } };
     play();
     clipSel.onchange = play;
     document.getElementById("q").onchange = (e) => C.setCharQuality(e.target.value);

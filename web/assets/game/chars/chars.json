@@ -5,8 +5,8 @@
  "files": {
   "people": {
    "file": "people.glb.gz",
-   "bytes": 820197,
-   "glb_bytes": 1664164
+   "bytes": 845868,
+   "glb_bytes": 1712164
   },
   "vehicles": {
    "file": "vehicles.glb.gz",
@@ -14,7 +14,7 @@
    "glb_bytes": 248148
   }
  },
- "total_bytes": 870924,
+ "total_bytes": 896595,
  "bones": [
   "root",
   "hips",
@@ -164,52 +164,52 @@
   "hair_short_m1": {
    "body": "m1",
    "style": "short",
-   "tris": 224
+   "tris": 325
   },
   "hair_long_m1": {
    "body": "m1",
    "style": "long",
-   "tris": 807
+   "tris": 916
   },
   "hair_bun_m1": {
    "body": "m1",
    "style": "bun",
-   "tris": 333
+   "tris": 450
   },
   "hair_curly_m1": {
    "body": "m1",
    "style": "curly",
-   "tris": 224
+   "tris": 326
   },
   "hair_shaved_m1": {
    "body": "m1",
    "style": "shaved",
-   "tris": 191
+   "tris": 309
   },
   "hair_short_f1": {
    "body": "f1",
    "style": "short",
-   "tris": 597
+   "tris": 858
   },
   "hair_long_f1": {
    "body": "f1",
    "style": "long",
-   "tris": 853
+   "tris": 1112
   },
   "hair_bun_f1": {
    "body": "f1",
    "style": "bun",
-   "tris": 436
+   "tris": 651
   },
   "hair_curly_f1": {
    "body": "f1",
    "style": "curly",
-   "tris": 313
+   "tris": 573
   },
   "hair_shaved_f1": {
    "body": "f1",
    "style": "shaved",
-   "tris": 199
+   "tris": 332
   }
  },
  "layouts": {
@@ -272,9 +272,9 @@
     0.9758
    ],
    "swap_hair": true,
-   "verts": 2664,
-   "tris": 5064,
-   "lod1_tris": 1156
+   "verts": 2669,
+   "tris": 5025,
+   "lod1_tris": 1200
   },
   "woman": {
    "note": "woman: blouse (paint A), trousers (paint B), sandals, long hair",
@@ -295,9 +295,9 @@
     0.997
    ],
    "swap_hair": true,
-   "verts": 2981,
-   "tris": 5598,
-   "lod1_tris": 1411
+   "verts": 2986,
+   "tris": 5554,
+   "lod1_tris": 1359
   },
   "aodai": {
    "note": "áo dài (paint A) with front and back panels on their own bones, white trousers, sandals",
@@ -318,9 +318,9 @@
     0.997
    ],
    "swap_hair": true,
-   "verts": 3768,
-   "tris": 6881,
-   "lod1_tris": 2058
+   "verts": 3774,
+   "tris": 6839,
+   "lod1_tris": 2005
   },
   "farmer": {
    "note": "farmer: áo bà ba (paint A), khăn rằn, loose trousers rolled to the calf (paint B), sandals, nón lá",
@@ -341,9 +341,9 @@
     0.9758
    ],
    "swap_hair": true,
-   "verts": 3807,
-   "tris": 6222,
-   "lod1_tris": 1331
+   "verts": 3813,
+   "tris": 6184,
+   "lod1_tris": 1373
   },
   "vendor": {
    "note": "street vendor: áo bà ba (paint A), black trousers (paint B), bun, nón lá; plays `vendor` with a shoulder pole",
@@ -364,9 +364,9 @@
     0.9948
    ],
    "swap_hair": false,
-   "verts": 3475,
-   "tris": 6408,
-   "lod1_tris": 1406
+   "verts": 3606,
+   "tris": 6631,
+   "lod1_tris": 1360
   },
   "office": {
    "note": "office worker: long-sleeved shirt (paint A) tucked in, tie, belt, trousers (paint B), shoes",
@@ -387,9 +387,9 @@
     0.9758
    ],
    "swap_hair": true,
-   "verts": 2805,
-   "tris": 5167,
-   "lod1_tris": 1222
+   "verts": 2811,
+   "tris": 5130,
+   "lod1_tris": 1265
   },
   "worker": {
    "note": "worker: shirt (paint A), hi-vis vest, trousers (paint B), boots, hard hat",
@@ -410,14 +410,14 @@
     0.9937
    ],
    "swap_hair": false,
-   "verts": 3854,
-   "tris": 7012,
-   "lod1_tris": 1558
+   "verts": 3898,
+   "tris": 7118,
+   "lod1_tris": 1605
   },
   "elder": {
    "note": "elderly woman: áo bà ba (paint A), trousers (paint B), grey bun, walking stick (prop_cane); stoops through `idle_old`/`walk_old`",
    "paints": [
-    "#5b4636",
+    "#4a3b4f",
     "#2e2a28"
    ],
    "skin": "#dcae84",
@@ -439,9 +439,9 @@
     0.9634
    ],
    "swap_hair": false,
-   "verts": 3508,
-   "tris": 6547,
-   "lod1_tris": 1436
+   "verts": 3681,
+   "tris": 6822,
+   "lod1_tris": 1400
   },
   "child": {
    "note": "school child: white shirt, navy trousers, red scarf, backpack (paint A)",
@@ -462,9 +462,9 @@
     1.1101
    ],
    "swap_hair": false,
-   "verts": 2953,
-   "tris": 5388,
-   "lod1_tris": 1215
+   "verts": 3005,
+   "tris": 5498,
+   "lod1_tris": 1268
   }
  },
  "clips": {

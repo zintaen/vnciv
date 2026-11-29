@@ -380,10 +380,10 @@ class Dresser:
         if bump:
             p = P * 90 + seed
             o += bump * (0.5 + 0.5 * np.sin(p[:, 0]) * np.sin(p[:, 1] * 1.3) * np.sin(p[:, 2] * 0.9))
-        P = P + self.N[ids] * o[:, None]
+        P = relax(P + self.N[ids] * o[:, None], F, 3, V[ids], self.N[ids], 0.8 * off)
         self.pieces.append(Piece(name, P, F, np.tile(hexc(col), (len(ids), 1)), np.full(len(ids), tint), B.W18[ids], ratio=ratio))
         if cover:
-            self.covered |= erode(mask, B.nbr, 2)
+            self.covered |= erode(mask, B.nbr, 4)
         return ids
 
     def add_mesh(self, name, V, F, col, bone_w, tint=0, colors=None, ratio=1.0):
@@ -406,7 +406,7 @@ class Dresser:
             out[k] = B.W18[B.body[np.argmin(((Vb - p) ** 2).sum(1))]]
         return out
 
-    def skin(self, brow="#2b211c", lips="#b0706a"):
+    def skin(self):
         """The visible skin (tint 3 = skin tone), with brows and lips coloured from MakeHuman's own face targets."""
         B = self.B
         mask = self.inbody & ~self.covered
@@ -415,10 +415,8 @@ class Dresser:
         tint = np.full(len(ids), 3)
         lip = B.lips[ids][:, None]
         C = C * (1 - lip) + lip * hexc("#d79a90")  # × skin tone: a rosy lip
-        br = B.brow[ids]
-        dark = br > 0.45
-        C[dark] = hexc(brow)
-        tint[dark] = 0
+        br = np.clip((B.brow[ids] - 0.35) * 3, 0, 1)[:, None]  # brows: a dark multiple of the skin tone (one tint
+        C = C * (1 - br) + br * 0.2                            # code everywhere: decimation interpolates the codes)
         P = self.V[ids]
         keep = np.where(P[:, 1] > self.y["neck"], 0.85, np.where((self.arm[ids] > 0.5) & (P[:, 1] < self.y["wrist"] + 0.03), 0.9, 1.0))
         self.pieces.insert(0, Piece("skin", P, F, C, tint, B.W18[ids], ratio=0.18, keep=keep))
@@ -450,8 +448,11 @@ class Dresser:
         zf, zb = V[hv, 2].max(), V[hv, 2].min()
         brow = head_top - 0.062
         t = np.clip((zf - V[:, 2]) / (zf - zb), 0, 1)  # 0 front … 1 back
-        line = (brow + front) * (1 - t) ** 0.6 + (y["neck"] + 0.06 + nape) * (1 - (1 - t) ** 0.6)
-        ear = (np.abs(V[:, 0]) > 0.055) & (V[:, 2] > zb + 0.35 * (zf - zb)) & (V[:, 1] < brow + sides)
+        side = head_top - 0.105 + sides * 0.3                  # above the ears
+        nape_y = y["neck"] + 0.06 + nape
+        line = np.where(t < 0.35, (brow + front) + (side - brow - front) * (t / 0.35) ** 0.7,
+                        np.where(t < 0.5, side, side + (nape_y - side) * np.clip((t - 0.5) / 0.3, 0, 1)))
+        ear = (np.abs(V[:, 0]) > 0.06) & (V[:, 2] > zb + 0.3 * (zf - zb)) & (V[:, 2] < zb + 0.75 * (zf - zb)) & (V[:, 1] < head_top - 0.1 + sides)
         return hv & (V[:, 1] >= line) & ~ear, head_top, zf, zb
 
 

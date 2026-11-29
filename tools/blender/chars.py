@@ -401,7 +401,7 @@ def c_worker(D):
 
 
 @char("elder", "el", "elderly woman: áo bà ba (paint A), trousers (paint B), grey bun, walking stick (prop_cane); stoops through `idle_old`/`walk_old`",
-      ("#5b4636", "#2e2a28"), skin=1, hair_style="bun", props=["prop_cane"], alias={"idle": "idle_old", "walk": "walk_old", "run": "walk_old"},
+      ("#4a3b4f", "#2e2a28"), skin=1, hair_style="bun", props=["prop_cane"], alias={"idle": "idle_old", "walk": "walk_old", "run": "walk_old"},
       role="elderly", hair_col="#b9b6ae")
 def c_elder(D):
     ao_ba_ba(D)
@@ -426,6 +426,9 @@ def dress(cid, bid, fn, meta):
     fn(D)
     if bid not in SWAP:
         hair(D, meta["hair"], meta["hair_col"], cover=True, female=BODIES[bid]["gender"] < 0.5)
+    # no skin deep under the hair (every swappable style covers the shaved scalp): decimated skin cannot poke through
+    mask, *_ = D.scalp(front=0.012, nape=0.0, sides=0.03)
+    D.covered |= HU.erode(mask, D.B.nbr, 4)
     D.skin()
     D.eyes()
     return D, scale

@@ -90,22 +90,22 @@ dismount(me, scene);                                  // keeps the world positio
 * Known limits: rigid skinning (no bending cloth; the áo dài panels are rigid boards on their own bones); the bus body is
   opaque (its driver is not visible from outside); bike passengers' shoes touch the scooter's rear body.
 
-## Contents (mirrors chars.json; total 851 kB)
+## Contents (mirrors chars.json; total 876 kB)
 
 
 ### Characters
 
 | id | body | role | scale | tris LOD0 / LOD1 | hair | hat | default props | note |
 |---|---|---|---|---|---|---|---|---|
-| `man` | m1 | adult | 1.0674 | 5064 / 1156 | short (swappable) | — | — | man: T-shirt (paint A), trousers (paint B), shoes |
-| `woman` | f1 | adult | 0.9946 | 5598 / 1411 | long (swappable) | — | — | woman: blouse (paint A), trousers (paint B), sandals, long hair |
-| `aodai` | f1 | adult | 0.9946 | 6881 / 2058 | long (swappable) | — | — | áo dài (paint A) with front and back panels on their own bones, white trousers, sandals |
-| `farmer` | m1 | adult | 1.0674 | 6222 / 1331 | short (swappable) | hat_nonla | — | farmer: áo bà ba (paint A), khăn rằn, loose trousers rolled to the calf (paint B), sandals, nón lá |
-| `vendor` | f2 | adult | 0.9555 | 6408 / 1406 | bun | hat_nonla | — | street vendor: áo bà ba (paint A), black trousers (paint B), bun, nón lá; plays `vendor` with a shoulder pole |
-| `office` | m1 | adult | 1.0674 | 5167 / 1222 | short (swappable) | — | — | office worker: long-sleeved shirt (paint A) tucked in, tie, belt, trousers (paint B), shoes |
-| `worker` | m2 | adult | 1.0195 | 7012 / 1558 | short | hat_hard | — | worker: shirt (paint A), hi-vis vest, trousers (paint B), boots, hard hat |
-| `elder` | el | elderly | 0.9598 | 6547 / 1436 | bun | — | prop_cane | elderly woman: áo bà ba (paint A), trousers (paint B), grey bun, walking stick (prop_cane); stoops through `idle_old`/`walk_old` |
-| `child` | ch | child | 0.8106 | 5388 / 1215 | short | — | — | school child: white shirt, navy trousers, red scarf, backpack (paint A) |
+| `man` | m1 | adult | 1.0674 | 5025 / 1200 | short (swappable) | — | — | man: T-shirt (paint A), trousers (paint B), shoes |
+| `woman` | f1 | adult | 0.9946 | 5554 / 1359 | long (swappable) | — | — | woman: blouse (paint A), trousers (paint B), sandals, long hair |
+| `aodai` | f1 | adult | 0.9946 | 6839 / 2005 | long (swappable) | — | — | áo dài (paint A) with front and back panels on their own bones, white trousers, sandals |
+| `farmer` | m1 | adult | 1.0674 | 6184 / 1373 | short (swappable) | hat_nonla | — | farmer: áo bà ba (paint A), khăn rằn, loose trousers rolled to the calf (paint B), sandals, nón lá |
+| `vendor` | f2 | adult | 0.9555 | 6631 / 1360 | bun | hat_nonla | — | street vendor: áo bà ba (paint A), black trousers (paint B), bun, nón lá; plays `vendor` with a shoulder pole |
+| `office` | m1 | adult | 1.0674 | 5130 / 1265 | short (swappable) | — | — | office worker: long-sleeved shirt (paint A) tucked in, tie, belt, trousers (paint B), shoes |
+| `worker` | m2 | adult | 1.0195 | 7118 / 1605 | short | hat_hard | — | worker: shirt (paint A), hi-vis vest, trousers (paint B), boots, hard hat |
+| `elder` | el | elderly | 0.9598 | 6822 / 1400 | bun | — | prop_cane | elderly woman: áo bà ba (paint A), trousers (paint B), grey bun, walking stick (prop_cane); stoops through `idle_old`/`walk_old` |
+| `child` | ch | child | 0.8106 | 5498 / 1268 | short | — | — | school child: white shirt, navy trousers, red scarf, backpack (paint A) |
 
 ### Clips
 
@@ -139,16 +139,16 @@ dismount(me, scene);                                  // keeps the world positio
 
 | id | body | style | tris |
 |---|---|---|---|
-| `hair_short_m1` | m1 | short | 224 |
-| `hair_long_m1` | m1 | long | 807 |
-| `hair_bun_m1` | m1 | bun | 333 |
-| `hair_curly_m1` | m1 | curly | 224 |
-| `hair_shaved_m1` | m1 | shaved | 191 |
-| `hair_short_f1` | f1 | short | 597 |
-| `hair_long_f1` | f1 | long | 853 |
-| `hair_bun_f1` | f1 | bun | 436 |
-| `hair_curly_f1` | f1 | curly | 313 |
-| `hair_shaved_f1` | f1 | shaved | 199 |
+| `hair_short_m1` | m1 | short | 325 |
+| `hair_long_m1` | m1 | long | 916 |
+| `hair_bun_m1` | m1 | bun | 450 |
+| `hair_curly_m1` | m1 | curly | 326 |
+| `hair_shaved_m1` | m1 | shaved | 309 |
+| `hair_short_f1` | f1 | short | 858 |
+| `hair_long_f1` | f1 | long | 1112 |
+| `hair_bun_f1` | f1 | bun | 651 |
+| `hair_curly_f1` | f1 | curly | 573 |
+| `hair_shaved_f1` | f1 | shaved | 332 |
 
 ### Props
 

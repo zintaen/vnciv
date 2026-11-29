@@ -12,7 +12,8 @@ import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 ZERO = ["bRoad", "props.road", "props.building", "props.water", "spawn.wOnRoad", "spawn.wInBuilding", "spawn.wInWater",
-        "spawn.boatDry", "spawn.pInBuilding", "sim.overlap", "sim.wrongWay", "sim.redRun"]  # 0 in every scene
+        "spawn.boatDry", "spawn.pInBuilding", "spawn.pedOverlap", "spawn.boatOverlap", "spawn.trainOffRail",
+        "spawn.trainOverlap", "spawn.ferryDry", "sim.overlap", "sim.wrongWay", "sim.redRun"]  # 0 in every scene
 CAP = {  # totals over the 65 scenes: data left as mapped (2026-11-30 counts, a little headroom)
     "bRail": 40, "bWater": 200, "bB": 900, "spawn.vInBuilding": 220, "spawn.ftInBuilding": 60,
     "spawn.vInWater": 230,  # (sim roads over a mapped water polygon without a bridge tag: causeways, coarse lagoons)
@@ -53,6 +54,8 @@ class ValidateWorld(unittest.TestCase):
     def test_people_and_boats_exist(self):
         self.assertGreater(sum(get(s, "spawn.walkers") for s in self.res["scenes"]), 100000)
         self.assertGreater(sum(get(s, "spawn.boats") for s in self.res["scenes"]), 3000)
+        self.assertGreater(sum(get(s, "spawn.crossers") for s in self.res["scenes"]), 1000)
+        self.assertGreater(sum(get(s, "spawn.trainCars") for s in self.res["scenes"]), 5000)
 
     def test_country(self):
         c = self.res.get("country")

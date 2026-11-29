@@ -225,9 +225,13 @@ export function createTraffic(g, { seed = 1, max = 80, radius = 250, year = null
     pointAt(nx.e, Math.min(nx.e.len, d + LEN[group]), nx.dir, laneOff(nx.e, nx.dir, ol), tmp); P[12] = tmp[0]; P[13] = tmp[1]; // (the front when the rear leaves the box)
     return cv;
   }
-  function curveOf(a) { // a.cv: a's next turn (a.next), built once
-    const nx = a.next, cv = a.cv;
-    if (cv && cv.inE === a.e && cv.inDir === a.dir && cv.outE === nx.e && cv.outDir === nx.dir && cv.lane === a.lane) return cv;
+  /** a's next turn (a.next), built once; two slots (a.cv, a.cvN): on a short edge the next turn is built while the
+   *  last one's out part is still being driven. */
+  function curveOf(a) {
+    const nx = a.next;
+    for (const cv of [a.cv, a.cvN]) if (cv && cv.inE === a.e && cv.inDir === a.dir && cv.outE === nx.e && cv.outDir === nx.dir && cv.lane === a.lane) return cv;
+    const busy = (cv) => cv && a.cvOut && cv.outE === a.e && cv.outDir === a.dir;
+    if (busy(a.cv)) return curveFor(a.cvN || (a.cvN = {}), a.e, a.dir, a.lane, nx, a.group);
     return curveFor(a.cv || (a.cv = {}), a.e, a.dir, a.lane, nx, a.group);
   }
   function onCurve(cv, u, out) {
@@ -239,10 +243,9 @@ export function createTraffic(g, { seed = 1, max = 80, radius = 250, year = null
   }
   /** Where a stands at (e, dir, s) with lateral offset off: on its turn's curve near the node, else on the lane. */
   function posAt(a, e, dir, s, off, out) {
-    const cv = a.cv;
-    if (cv && cv.c > 0.5) { // (an edge of almost nothing: no curve)
-      if (e === cv.inE && dir === cv.inDir && s > e.len - cv.c && a.next?.e === cv.outE) return onCurve(cv, (s - (e.len - cv.c)) / (2 * cv.c), out);
-      if (e === cv.outE && dir === cv.outDir && s < cv.c && (a.e !== e || a.cvOut)) return onCurve(cv, 0.5 + s / (2 * cv.c), out);
+    for (const cv of [a.cv, a.cvN]) if (cv && cv.c > 0.5) { // (an edge of almost nothing: no curve)
+      if (e === cv.inE && dir === cv.inDir && s > e.len - cv.c && a.next?.e === cv.outE && a.lane === cv.lane) return onCurve(cv, (s - (e.len - cv.c)) / (2 * cv.c), out);
+      if (e === cv.outE && dir === cv.outDir && s < cv.c && (a.e !== e ? cv.inE === a.e : a.cvOut && a.cvFrom === cv.inE)) return onCurve(cv, 0.5 + s / (2 * cv.c), out);
     }
     return pointAt(e, s, dir, off, out);
   }
@@ -389,7 +392,7 @@ export function createTraffic(g, { seed = 1, max = 80, radius = 250, year = null
       const P = IDM[a.group], e = a.e, rem = e.len - a.s, n = endNode(e, a.dir), deg = g.nodes[n].e.length;
       if (!a.next && rem < 60) a.next = chooseNext(a);
       if (a.next?.e && rem < 60) curveOf(a);
-      if (a.cvOut && a.s >= a.cv.c) a.cvOut = false; // (off the curve on the out edge)
+      if (a.cvOut && a.s >= CURVE) a.cvOut = false; // (off the curve on the out edge)
       const v0 = desired(a, e), nlan = lanesOf(e, a.dir);
       a.lcT += dt;
       // lane change (cars, buses) on a multi-lane edge, away from its ends, when the next lane ahead is clearly freer
@@ -462,12 +465,13 @@ export function createTraffic(g, { seed = 1, max = 80, radius = 250, year = null
       if (a.v > 0) {
         const s1 = a.s + a.v * dt, nx = s1 < e.len ? null : a.next || (a.next = chooseNext(a));
         if (!nx) posAt(a, e, a.dir, s1, a.off, tmp);
-        else if (nx.e) { a.cvOut = true; posAt(a, nx.e, nx.dir, s1 - e.len, laneOff(nx.e, nx.dir, outLane(a, nx)), tmp); a.cvOut = a.e !== e ? a.cvOut : false; }
+        else if (nx.e) posAt(a, nx.e, nx.dir, s1 - e.len, laneOff(nx.e, nx.dir, outLane(a, nx)), tmp);
         else posAt(a, e, a.dir, e.len, a.off, tmp);
         probe.x = tmp[0]; probe.y = tmp[1]; probe.h = tmp[2];
         if (blocked(a)) a.v = 0;
       }
-      const sOld = a.s;
+      const sOld = a.s, was0 = [a.e, a.dir, a.lane, a.off, a.next, a.cvOut, a.cvFrom, a.sub, a.wait, a.go];
+      let shifted;
       a.s += a.v * dt;
       if (a.s >= a.e.len && (a.next || (a.next = chooseNext(a))).out) { a.s = a.e.len - 0.01; a.v = 0; a.state = "out"; a.leaving = "map"; } // leaves the map
       if (a.s >= a.e.len) { // into the next edge, unless its lane's tail (or one that merged in this step) is too close
@@ -478,14 +482,17 @@ export function createTraffic(g, { seed = 1, max = 80, radius = 250, year = null
       }
       if (a.s >= a.e.len) {
         const nx = a.next || chooseNext(a);
-        a.s -= a.e.len; a.lane = outLane(a, nx); a.e = nx.e; a.dir = nx.dir; a.next = a.plan?.length ? a.plan.shift() : null; a.wait = 0; a.go = null;
-        a.off = laneOff(a.e, a.dir, a.lane); a.sub = 0; a.cvOut = !!a.cv && a.cv.outE === a.e && a.cv.outDir === a.dir;
+        a.s -= a.e.len; a.lane = outLane(a, nx); a.e = nx.e; a.dir = nx.dir; a.next = a.plan?.length ? (shifted = a.plan.shift()) : null; a.wait = 0; a.go = null;
+        a.off = laneOff(a.e, a.dir, a.lane); a.sub = 0; a.cvOut = true; a.cvFrom = e; // (on the out part of the turn from e)
         if (a.s >= a.e.len) a.s = a.e.len - 0.01;
       }
       posAt(a, a.e, a.dir, a.s, a.off, tmp);
-      if (a.e === e && a.s !== sOld) { // held back on its edge (the next lane's tail, the map's end): not where the guard looked
+      if (a.s !== sOld || a.e !== e) { // where it ended (held back at its edge's end, on through a junction) must be clear too; else it stays
         probe.x = tmp[0]; probe.y = tmp[1]; probe.h = tmp[2];
-        if (blocked(a)) { a.s = sOld; a.v = 0; posAt(a, a.e, a.dir, a.s, a.off, tmp); }
+        if (blocked(a)) {
+          if (a.e !== was0[0] || a.dir !== was0[1]) { if (shifted) a.plan.unshift(shifted); [a.e, a.dir, a.lane, a.off, a.next, a.cvOut, a.cvFrom, a.sub, a.wait, a.go] = was0; }
+          a.s = sOld; a.v = 0; posAt(a, a.e, a.dir, a.s, a.off, tmp);
+        }
       }
       for (let i = a.rs.length - 1; i >= 0; i--) { // (the rear left the box: on the out edge past it, or further on)
         const q = a.rs[i];

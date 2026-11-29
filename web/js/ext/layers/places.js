@@ -31,7 +31,8 @@ export function placesLayer(getData, on) {
       o.screen();
       const W = ctx.canvas.width / (o.dpr || 1), H = ctx.canvas.height / (o.dpr || 1);
       const placed = [];
-      const free = (b) => !placed.some((p) => b[0] < p[2] && p[0] < b[2] && b[1] < p[3] && p[1] < b[3]);
+      // (o.taken: a city plate may stand there, or another layer's label: render/map.js layerOpts)
+      const free = (b) => !placed.some((p) => b[0] < p[2] && p[0] < b[2] && b[1] < p[3] && p[1] < b[3]) && !o.taken?.(...b);
       const onScreen = (x, y, m = 200) => x > -m && y > -m && x < W + m && y < H + m;
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";

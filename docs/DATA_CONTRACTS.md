@@ -1225,6 +1225,15 @@ One engine for every animation, on main.js's frame loop. The cached static map i
 draws per-frame art above it. **Idle = zero frames**: the loop requests frames only while a tween runs or a
 registered item's `active()` is true, and only while motion is enabled.
 
+* **Declutter** (web/js/app/declutter.js, one API for the 2D map and the coming 2.5D entity layer): icons of different
+  layers never sit on each other. A static layer calls `o.claim(x0, y0, x1, y1[, p])` (map units) before an icon and
+  leaves it out on `false` (`o.label()` boxes claim too; one registry per static render); the granted boxes and the
+  labels seed every frame's motion registry, where an item calls `f.claim(…, p)` / `f.free(…, p)` (map units; the owner
+  is the item). A box collides only with other owners' boxes of priority ≥ its own this frame, or higher last frame (an
+  important icon drawn later still wins, one frame late). `PRIORITY`: label 100, site 90 (wonders, forts, hubs, geo
+  points; static z order wonders 65 → forts 66 → hubs 67 is their claim order), icon 70 (regional icons), crowd 50
+  (people claim each figure), moving 30 (vehicles, boats, flows: left out while under something). Soft effects (glows,
+  smoke, mist) do not claim.
 * `app.motion.enabled` (getter): the Effects switch is on AND the tab is visible. `app.motion.userEnabled`: the switch
   alone. The switch's default is the system setting: off under `prefers-reduced-motion: reduce`, on otherwise, and it
   follows that setting until the reader picks; a reader who turns Effects on gets them (Anh, 2026-11-29). Code reads
@@ -1642,6 +1651,24 @@ Anh, 2026-11-29: the 2D map drops the hex look entirely (visual only). The hex g
   `lensLevel(w, lens)`, `unitColours`). ext/basemap sets `w.admin`, fills world.js stateOutline's cache
   (`w.stateOutlines`, the selection glow on the real border) and `w.provinceAt(x, y)` (main.js click: the province
   whose outline holds the point, else the hex owner).
+- Island outlines (stream map2d): web/data/islands2d.json (pipeline/build/ext_islands2d.py; sources map2d_osm_islands
+  — an Overpass extract of every natural=coastline way of Hoàng Sa and Trường Sa, pipeline/sources_map2d.py — and
+  h3_osm_vietnam through data/interim/country/osm.pkl when present; ODbL; 339 kB, 108 kB gzipped, lazy from hex
+  radius 3 px): `{version, q, rules, sources, islands: [{a: km², p: [dx, dy, …]}]}`, closed coastline rings of 0.0005–
+  60 km² joined from the ways, Douglas–Peucker 10 m, delta-encoded ints of map units × q (20). ext/islands2d (static
+  layer `islands2d`, z 55): over each land group of at most 4 hexes it paints the sea back (base.js seaField + the
+  ocean texture, hexes grown 1.5) and draws every island whose middle lies on such a group or at sea (land in the
+  group's terrain colour, sand rim, pale waterline; under 1.5 px a dot from hex radius 8 px); islands on the mainland's
+  or a big island's hexes are left to the grid; nothing under a lens. `app.islands2d.covers(x, y)`: ext/land skips its
+  surf crests there. Drawing only: provinces and areas stay the grid's.
+- City plates and labels: main.js staticOpts.bannerBoxes places the plates exactly as the frame does (render/banners.js
+  drawBanners(…, rectsOnly)) for the camera at render time; their boxes seed the static declutter and `o.taken`, so the
+  place, commune, geo-point, river and weather labels keep off real plates and stand where no plate does.
+- Street-zoom lattices: past hex radius 200 px a city hex cross-fades (to 350 px) into a fixed lattice of tiles a
+  quarter its size (render/map.js cityLattice: the middle one the city, the others mid-rise, three cached variants);
+  past 90 px (terrain.js GROW_RPX) upright stamps stop growing and each cell's upright art cross-fades (to 180 px)
+  into a fixed, jittered lattice of copies a fifth of the cell (PLANT_SUB). Terrain glyphs are rendered into cached
+  256 css px world tiles (render/map.js drawGlyphTiles, `clearGlyphTiles()` for tools).
 - Borders: with w.admin and the map on the 34 or the 63 (adminLevel), render/map.js draws a colour band inside each
   unit along its land borders (none along the coast), the inner borders and the national land border on the real
   outlines; a historical frame of ext/borders (other hex divisions) keeps the hex-edge drawing.
@@ -2712,8 +2739,9 @@ rows when the file is missing); traffic keeps one-way streets and OSM turn restr
 street of the squares from hex radius 110 px (ext/world, switch `streets`, group transport, on by default) with
 one-way arrows and mapped lights from 250 px. Inside the squares the illustrative city tile art fades under a land-coloured veil (owner
 decision 2026-11-30): alpha 0 at hex radius 110 px rising smoothly (smoothstep, 0.05 steps, following the settled
-zoom) to 0.94 at 170 px, feathered over the square's last 160 m; the streets draw above the city tiles (z 61) and come
-in with it. Within the 5 ms cache budget: alleys and service roads from 220 px, footways from 450 px, casings where a street is
+zoom) to 0.94 at 170 px; the streets draw above the city tiles (z 61) and come in with it. Veil and streets are drawn
+on a scratch canvas and faded out together towards the square's edge (full from 650 m inside it, gone 150 m inside it,
+smoothstep; the shared traffic fades the same way, `edgeFade`), so the square never reads as a box. Within the 5 ms cache budget: alleys and service roads from 220 px, footways from 450 px, casings where a street is
 2 px wide; per tile and class the edges are chained end to end into single sub-paths and simplified to 2.5 m (under a
 pixel at the closest zoom), stroked per 500 m tile (only the tiles in view) with butt caps and bevel joins (the same
 at these widths); a street under 1.5 px is drawn at 1 px at most (canvas hairlines, ~15× faster); arrows are one fill,

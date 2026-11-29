@@ -25,9 +25,11 @@ const STYLE = [
 const ORDER = [7, 6, 5, 4, 3, 2, 1, 0];
 const SIM_RPX = 160, FULL_RPX = 400;
 // Inside the scene squares the illustrative city tile art (render/art, z 60) fades under a land-coloured veil from
-// VEIL_RPX0 to VEIL_RPX1 (owner decision 2026-11-30), so the real streets and the shared traffic read cleanly; the
-// veil's edge is feathered over the last FEATHER m (no hard border, no pop: its alpha follows the settled zoom in 0.05 steps).
-const VEIL_RPX0 = 110, VEIL_RPX1 = 170, VEIL = "#ddd5c3", VEIL_MAX = 0.94, FEATHER = 160; // m
+// VEIL_RPX0 to VEIL_RPX1 (owner decision 2026-11-30), so the real streets and the shared traffic read cleanly (no pop:
+// its alpha follows the settled zoom in 0.05 steps). Veil and streets are drawn apart and faded out together towards
+// the square's edge: fully on INSET + FEATHER m inside it, gone INSET m inside it (where the OpenStreetMap extract
+// ends), smoothly in between, so the square never shows as a box and no street ends on a hard line.
+const VEIL_RPX0 = 110, VEIL_RPX1 = 170, VEIL = "#ddd5c3", VEIL_MAX = 0.94, INSET = 150, FEATHER = 500; // m
 export const veilAlpha = (Rpx) => { const u = Math.max(0, Math.min(1, (Rpx - VEIL_RPX0) / (VEIL_RPX1 - VEIL_RPX0))); return Math.round(u * u * (3 - 2 * u) * 20) / 20; }; // the shared traffic shows from here, every vehicle from FULL_RPX (a sample before)
 const SIZE = { bike: [1.9, 0.8], car: [4.5, 1.8], big: [11, 2.5] }; // m
 const PAINT = { bike: ["#2f3a4f", "#7d3c98", "#c0392b", "#3b4f74"], car: ["#f4f1e8", "#c0392b", "#2e86c1", "#6b6357", "#e6b422"], big: ["#2f7f8f", "#f4f1e8"] };
@@ -112,6 +114,40 @@ function prepare(sc, g) {
   return { tiles: [...tiles.values()], arrows, lights, aff };
 }
 
+const smoothstep = (u) => (u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u));
+/** 1 well inside a scene square, 0 at INSET from its edge, smooth over FEATHER (x, y in map units). */
+export function edgeFade(sc, x, y) {
+  const b = sc.box, d = Math.min(x - b[0], b[2] - x, y - b[1], b[3] - y);
+  return smoothstep((d - sc.fade[0]) / sc.fade[1]);
+}
+// one scratch canvas for a square's veil and streets (allocated at street zoom only, grown as needed)
+let scratchCv = null;
+function scratch(w, h) {
+  if (!scratchCv) { scratchCv = document.createElement("canvas"); scratchCv.dataset.composite = "1"; } // (web/dev/sweep.js: not a sprite)
+  if (scratchCv.width < w || scratchCv.height < h) { scratchCv.width = Math.max(scratchCv.width, w); scratchCv.height = Math.max(scratchCv.height, h); }
+  const g = scratchCv.getContext("2d");
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  g.globalAlpha = 1;
+  g.globalCompositeOperation = "source-over";
+  g.clearRect(0, 0, w, h);
+  return g;
+}
+/** Keep what g drew inside box (device px) at full alpha from inset + feather in, fading to 0 at inset (two
+ *  destination-in gradients, one per axis: their product is the soft-cornered square). */
+function fadeEdges(g, [x0, y0, x1, y1], inset, feather, cx0, cy0, cw, ch) {
+  g.globalAlpha = 1;
+  g.globalCompositeOperation = "destination-in";
+  for (const [a, b, horiz] of [[x0, x1, true], [y0, y1, false]]) {
+    const L = b - a, gr = horiz ? g.createLinearGradient(a, 0, b, 0) : g.createLinearGradient(0, a, 0, b);
+    const p = Math.min(0.5, inset / L), q = Math.min(0.5, (inset + feather) / L);
+    for (let i = 0; i <= 6; i++) gr.addColorStop(p + ((q - p) * i) / 6, `rgba(0,0,0,${smoothstep(i / 6).toFixed(3)})`);
+    for (let i = 6; i >= 0; i--) gr.addColorStop(1 - p - ((q - p) * i) / 6, `rgba(0,0,0,${smoothstep(i / 6).toFixed(3)})`);
+    g.fillStyle = gr;
+    g.fillRect(cx0, cy0, cw, ch);
+  }
+  g.globalCompositeOperation = "source-over";
+}
+
 export async function install(app) {
   // one registry of places for both views (ids as the role-play's passport and journal store them)
   app.places = createPlaces((file) => (/^[a-z0-9_-]+$/.test(file) ? app.loadData(file) : fetch(new URL(`data/${file}.json`, document.baseURI)).then((r) => (r.ok ? r.json() : null))));
@@ -121,9 +157,10 @@ export async function install(app) {
   const ready = fetch(new URL("index.json", base)).then((r) => (r.ok ? r.json() : null)).catch(() => null).then((d) => {
     index = d;
     for (const [id, s] of Object.entries(d?.scenes || {})) {
-      const P = toMap(s.lon, s.lat), h = s.half_m + 150, a = P(-h, h), b = P(h, -h);
-      const ring = (m) => [P(-m, m), P(m, m), P(m, -m), P(-m, -m)]; // the square (inset by FEATHER steps for the veil)
-      scenes.set(id, { id, lon: s.lon, lat: s.lat, rings: [0, 1, 2, 3].map((k) => ring(h - (k * FEATHER) / 3)), box: [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1])], state: 0, art: null });
+      const P = toMap(s.lon, s.lat), h = s.half_m + INSET, a = P(-h, h), b = P(h, -h);
+      const box = [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1])];
+      const u = (box[2] - box[0]) / (2 * h); // map units per metre
+      scenes.set(id, { id, lon: s.lon, lat: s.lat, box, fade: [INSET * u, FEATHER * u], state: 0, art: null });
     }
     app.requestDraw?.();
   });
@@ -145,20 +182,23 @@ export async function install(app) {
     draw(ctx, vp, w, o) {
       const s = vp.s, k = s / M_PER_UNIT; // css px per metre
       const va = veilAlpha(o.Rpx) * VEIL_MAX;
-      // streets here are at most a few px wide: butt caps and bevel joins look the same as round ones at that size
-      // (a chain ends on the centre of the street it meets, which covers it) and rasterise far faster
-      ctx.lineCap = "butt"; ctx.lineJoin = "bevel";
+      const cache = ctx;
       for (const sc of scenes.values()) {
         const b = sc.box;
         if (b[2] < vp.x0 || b[0] > vp.x1 || b[3] < vp.y0 || b[1] > vp.y1) continue;
         if (sc.state === 0) load(sc);
         if (sc.state !== 2) continue;
-        if (va > 0) { // four nested squares at a quarter of the alpha each: full inside, feathered at the edge
-          ctx.fillStyle = VEIL;
-          ctx.globalAlpha = 1 - (1 - va) ** 0.25; // so the four overlap to exactly va inside
-          for (const r of sc.rings) { ctx.beginPath(); r.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.closePath(); ctx.fill(); }
-          ctx.globalAlpha = 1;
-        }
+        // the square's part of the cache canvas (device px), drawn on the scratch canvas, then faded at the edge
+        const m = cache.getTransform(), cv = cache.canvas;
+        const bx0 = m.a * b[0] + m.e, by0 = m.d * b[1] + m.f, bx1 = m.a * b[2] + m.e, by1 = m.d * b[3] + m.f;
+        const cx0 = Math.max(0, Math.floor(bx0)), cy0 = Math.max(0, Math.floor(by0)), cw = Math.min(cv.width, Math.ceil(bx1)) - cx0, ch = Math.min(cv.height, Math.ceil(by1)) - cy0;
+        if (cw <= 0 || ch <= 0) continue;
+        const ctx = scratch(cw, ch);
+        ctx.setTransform(m.a, m.b, m.c, m.d, m.e - cx0, m.f - cy0);
+        if (va > 0) { ctx.fillStyle = VEIL; ctx.globalAlpha = va; ctx.fillRect(b[0], b[1], b[2] - b[0], b[3] - b[1]); }
+        // streets here are at most a few px wide: butt caps and bevel joins look the same as round ones at that size
+        // (a chain ends on the centre of the street it meets, which covers it) and rasterise far faster
+        ctx.lineCap = "butt"; ctx.lineJoin = "bevel";
         const A = sc.art;
         ctx.globalAlpha = 0.35 + 0.65 * veilAlpha(o.Rpx); // the streets come in with the veil
         const T = A.tiles.filter((tl) => tl.x + 2 * TILE > vp.x0 && tl.x - TILE < vp.x1 && tl.y + 2 * TILE > vp.y0 && tl.y - TILE < vp.y1);
@@ -186,6 +226,12 @@ export async function install(app) {
           const spr = lightSprite(Math.ceil(r * 0.9 * s * (o.dpr || 1) * 2)), rr = r * 0.9;
           for (const [x, y] of A.lights) if (x >= vp.x0 && x <= vp.x1 && y >= vp.y0 && y <= vp.y1) ctx.drawImage(spr, x - rr, y - rr, 2 * rr, 2 * rr);
         }
+        ctx.setTransform(1, 0, 0, 1, -cx0, -cy0);
+        fadeEdges(ctx, [bx0, by0, bx1, by1], sc.fade[0] * m.a, sc.fade[1] * m.a, cx0, cy0, cw, ch);
+        cache.save();
+        cache.setTransform(1, 0, 0, 1, 0, 0);
+        cache.drawImage(ctx.canvas, 0, 0, cw, ch, cx0, cy0, cw, ch);
+        cache.restore();
       }
     },
   });
@@ -224,7 +270,7 @@ export async function install(app) {
         let dx = A[0] * c + A[1] * sn, dy = A[2] * c + A[3] * sn; // heading on the map (y down)
         const d = Math.hypot(dx, dy); dx /= d; dy /= d;
         const hl = Math.max(L * k, 2.2 / s) / 2, hw = Math.max(W * k, 1.1 / s) / 2, nx = -dy, ny = dx;
-        ctx.globalAlpha = a.alpha;
+        ctx.globalAlpha = a.alpha * edgeFade(sc, x, y);
         ctx.fillStyle = PAINT[a.group]?.[a.id % PAINT[a.group].length] || "#555";
         ctx.beginPath();
         ctx.moveTo(x + dx * hl + nx * hw, y + dy * hl + ny * hw); ctx.lineTo(x + dx * hl - nx * hw, y + dy * hl - ny * hw);

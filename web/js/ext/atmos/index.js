@@ -110,6 +110,17 @@ export function install(app) {
       g.globalAlpha = (0.35 + 0.65 * f) * p.edge;
       g.drawImage(spr, p.x / CPX - r, p.y / CPX - r, 2 * r, 2 * r);
     }
+    // the mask ends at the world's rectangle: fade it out over the edge fog's band (render/map.js, 260 map units) so
+    // the haze has no straight cut there
+    const m = 260 / CPX;
+    g.globalAlpha = 1;
+    g.globalCompositeOperation = "destination-in";
+    for (const [L, hz] of [[cv.width, true], [cv.height, false]]) {
+      const gr = hz ? g.createLinearGradient(0, 0, L, 0) : g.createLinearGradient(0, 0, 0, L), q = Math.min(0.5, m / L);
+      gr.addColorStop(0, "#0000"); gr.addColorStop(q, "#000f"); gr.addColorStop(1 - q, "#000f"); gr.addColorStop(1, "#0000");
+      g.fillStyle = gr;
+      g.fillRect(0, 0, cv.width, cv.height);
+    }
     return cv;
   }
   // 0 (night) … 1 (day) at the middle of the view (1 without day–night)
@@ -142,7 +153,10 @@ export function install(app) {
         if (!p.label || !near(p, vp, r)) continue;
         const [x, y] = o.toScreen(p.x, p.y);
         if (placed.some(([a, b]) => Math.abs(a - x) < gap && Math.abs(b - y) < gap)) continue; // (a dozen or two on screen)
+        const tb = [x - 16, y - fs * 1.6, x + 16, y + 12]; // the value and its arrow
+        if (o.taken?.(...tb)) continue; // (another layer's label is there: plates, place names)
         placed.push([x, y]);
+        o.label?.(...tb);
         p.shown = true;
         // wind: an arrow pointing downwind (wd is the direction it blows FROM), length by speed
         const a = ((p.wd + 180) * Math.PI) / 180, L = 7 + Math.min(14, p.ws * 0.7);
@@ -214,7 +228,9 @@ export function install(app) {
       const a = ((p.wd + 180) * Math.PI) / 180;
       p.vx = Math.sin(a); p.vy = -Math.cos(a); // downwind unit vector (map y is down = south)
       for (let j = 0; j < p.n; j++, k++) {
-        const rr = Math.sqrt(Math.random()) * spacing * 0.55, th = Math.random() * 6.283;
+        // denser at the point, thinning out past half the grid step: neighbouring rainy points blend, and a rainy
+        // patch ends softly instead of as a block of streaks with straight sides
+        const rr = Math.random() * spacing * 0.85, th = Math.random() * 6.283;
         streaks[3 * k] = Math.cos(th) * rr; streaks[3 * k + 1] = Math.sin(th) * rr; streaks[3 * k + 2] = Math.random();
       }
     }

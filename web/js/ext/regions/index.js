@@ -279,7 +279,9 @@ export function install(app) {
   function drawArch(ctx, it, icon) {
     const S = icon * px, night = it.night, sp = rspr && Rpx >= MID_RPX && hasKind(SPRITE[it.kind]);
     if (night > 0.05) glow(ctx, it.x, it.y - S * 0.3, icon * 0.9, "#ffc56a", 0.55 * night * breathe(it.ph, 3));
-    const spots = Rpx >= NEAR_RPX && (it.kind === "stilt" || it.kind === "oldtown") ? 3 : 1;
+    // a row of three (a village, a street of shophouses) only once the row (≈ 2.8 icons) is under the hex radius, so it
+    // stays smaller than its town's city tile (before that one sprite, the size of the other regional icons)
+    const spots = Rpx >= NEAR_RPX && 2.8 * icon <= Rpx && (it.kind === "stilt" || it.kind === "oldtown") ? 3 : 1;
     for (let j = 0; j < spots; j++) {
       const ox = j ? (j === 1 ? -1 : 1) * S * 0.75 : 0, oy = j ? -S * 0.25 : 0;
       if (sp) Q.push(true, SPRITE[it.kind], (it.k + j) % 2, 0, 0, NaN, it.x + ox, it.y + oy, S / 12);
@@ -366,14 +368,16 @@ export function install(app) {
     const pad = 60 * px;
     for (const g of wx) {
       if (g.lv <= 0.02) continue;
-      const kind = g.r.kind, col = WEATHER_COL[kind] || "#e6eef2", gl = glowSprite(col), rr = Math.max(26, 2.4 * R * s) * px;
+      const kind = g.r.kind, col = WEATHER_COL[kind] || "#e6eef2", gl = glowSprite(col), rr = Math.min(60, Math.max(26, 2.4 * R * s)) * px; // (capped: a glow, not a 400 px wash at region zoom)
       for (let i = 0; i < g.x.length; i++) {
         if (g.rank[i] > dens) continue;
         const x0 = g.x[i], y0 = g.y[i];
         if (x0 < v.x0 - pad || x0 > v.x1 + pad || y0 < v.y0 - pad || y0 > v.y1 + pad) continue;
         any = true;
         const ph = g.rank[i] * 17;
-        const dx = still ? 0 : (kind === "giolao" ? ((tm * 0.04 + ph) % 1 - 0.5) * rr : Math.sin(tm * 0.1 + ph) * rr * 0.15);
+        let dx = still ? 0 : (kind === "giolao" ? ((tm * 0.04 + ph) % 1 - 0.5) * rr : Math.sin(tm * 0.1 + ph) * rr * 0.15);
+        const c = grid.cellAt(x0 + dx, y0);
+        if (c < 0 || w.raw.owner[c] < 0) dx = 0; // (the drift never carries a region's weather across the border)
         ctx.globalAlpha = g.lv * (kind === "giolao" ? 0.16 : kind === "flood" ? 0.18 : 0.2) * (still ? 0.8 : 0.75 + 0.25 * Math.sin(tm * 0.4 + ph));
         ctx.drawImage(gl, x0 + dx - rr, y0 - rr, 2 * rr, 2 * rr);
         if (still) continue;
@@ -414,11 +418,17 @@ export function install(app) {
       if (it.x < v.x0 - pad || it.x > v.x1 + pad || it.y < v.y0 - pad || it.y > v.y1 + pad) continue;
       const sx = (it.x - v.x0) * s, sy = (it.y - v.y0) * s;
       if (!dc.take(sx, sy - icon * 0.3)) continue;
+      { const h = icon * px * 0.55, cy = it.y - icon * px * 0.4; // (the map's shared declutter: off the static icons and labels)
+        if (f.claim && !f.claim(it.x - h, cy - h, it.x + h, cy + h, f.PRIORITY.icon)) continue; }
       drawn++;
       let a = false;
       const far = Rpx < MID_RPX;
       if (far) { // the national and region views: a small plate per item, its glyph drawn into it (scaled about the place)
         const S = icon * px, k = 0.78;
+        // (the plate stands above its place; where that would put it over the border, it sits on the place instead)
+        const up = grid.cellAt(it.x, it.y - S * 0.5);
+        ctx.save();
+        if (up < 0 || w.raw.owner[up] < 0) ctx.translate(0, S * 0.5);
         plate(ctx, it.x, it.y - S * 0.5, S * 0.56, RING[it.cat]);
         ctx.save();
         ctx.translate(it.x * (1 - k), it.y * (1 - k) - S * 0.15);
@@ -429,7 +439,7 @@ export function install(app) {
       else if (it.cat === "market") a = drawMarket(ctx, it, icon);
       else if (it.cat === "activity") a = drawActivity(ctx, it, icon);
       else if (it.cat === "food") { a = drawFood(ctx, it, icon); if (!still) wisps(ctx, it.x, it.y - icon * px * 0.4, icon * px, it.lv, it.ph, "#fbf8f2"); }
-      if (far) ctx.restore();
+      if (far) { ctx.restore(); ctx.restore(); }
       if (a) animated++;
       hit(it.x, it.y - icon * px * 0.35, icon * px * 0.75, it.k);
     }

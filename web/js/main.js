@@ -132,6 +132,7 @@ const PANEL_W = 394; // city panel width + margins (css #city-panel)
 let topH = 0; // cached; re-read after a resize
 if (typeof addEventListener === "function") addEventListener("resize", () => { topH = 0; });
 const topbarH = () => topH || (topH = document.getElementById("topbar")?.offsetHeight || 40);
+const PREFETCH_PX = 90; // css px from the cache's edge at which a pan starts painting the next cache in the background
 const CACHE_MARGIN = 160; // css px of map rendered beyond each edge of the viewport, so short pans are a blit
 const PAN_LEAD = 0.6; // a pan that runs off the cache re-renders it shifted this share of the margin ahead
 const DOUBLE_MS = 260;
@@ -229,6 +230,10 @@ async function main() {
     cam.flyTo = (...args) => { fly(...args); if (!motion.userEnabled && cam.flight) cam.flight.ms = 1; };
   }
   let dpr = 1;
+  // The cached static map is painted at most at STATIC_DPR device px per css px (a dpr-3 phone: 2): 2.25× fewer pixels
+  // to paint per render; the frame then scales it up (one bilinear blit). The motion layers stay at the full dpr.
+  const STATIC_DPR = 2;
+  const cdpr = () => Math.min(dpr, STATIC_DPR);
   let hits = [];
   let queued = false;
   let userMoved = false;
@@ -345,26 +350,33 @@ async function main() {
     const m = margin / s;
     const ox = lead ? lead[0] * PAN_LEAD * m : 0, oy = lead ? lead[1] * PAN_LEAD * m : 0;
     return {
-      x0: v.x0 - m + ox, y0: v.y0 - m + oy, x1: v.x1 + m + ox, y1: v.y1 + m + oy, s, dpr,
+      x0: v.x0 - m + ox, y0: v.y0 - m + oy, x1: v.x1 + m + ox, y1: v.y1 + m + oy, s, dpr: cdpr(),
       cssW: cam.w + 2 * margin, cssH: cam.h + 2 * margin,
     };
   }
   function sizeFor(cv, vp) {
-    const W = Math.ceil(vp.cssW * dpr), H = Math.ceil(vp.cssH * dpr);
+    const W = Math.ceil(vp.cssW * vp.dpr), H = Math.ceil(vp.cssH * vp.dpr);
     if (cv.width !== W || cv.height !== H) {
       cv.width = W;
       cv.height = H;
     }
   }
-  const staticOpts = (hits, labelBoxes) => ({
+  const staticOpts = (hits, labelBoxes, iconBoxes) => ({
     lens: state.lens, showResources: state.showResources, resourceFilter: state.resourceFilter, selectedCity: state.selectedCity, hits,
-    layers: staticLayers, app, labelBoxes,
+    layers: staticLayers, app, labelBoxes, iconBoxes,
+    // the plates this view shows (placed as the frame places them, render/banners.js): the cached labels keep off them,
+    // and names stand where no plate does. In the static canvas's css px (toScreen maps map units to them).
+    bannerBoxes: (c, Rpx, toScreen) => drawYearBanners(c, cam, state, true).map(([x0, y0, x1, y1]) => {
+      const [wx0, wy0] = cam.toWorld(x0, y0), [wx1, wy1] = cam.toWorld(x1, y1), [a, b] = toScreen(wx0, wy0), [c2, d] = toScreen(wx1, wy1);
+      return [a, b, c2, d];
+    }),
   });
   // Place names, plaques and commune names are in the cache, under the motion sprites. Their boxes (km) become one clip
   // path, everything outside them (evenodd; overlapping boxes merged first so their overlap stays clipped), and the
   // motion items flagged belowLabels (people, vehicles, flows) are clipped to it from LABEL_CLIP_RPX (the people's
-  // zoom), so the labels read on top of them. Farther out nothing is clipped.
-  const LABEL_CLIP_RPX = 8;
+  // zoom; 5 px: the country view too, where the regional icons sat on the town names), so the labels read on top of
+  // them. Farther out (the national view) nothing is clipped.
+  const LABEL_CLIP_RPX = 5;
   function labelClipPath(boxes) {
     const out = [];
     for (let b of boxes) {
@@ -389,10 +401,11 @@ async function main() {
     const t0 = performance.now();
     const vp = staticVp(lead);
     sizeFor(cache.cv, vp);
-    const hitsOut = {}, boxes = [];
-    drawStatic(cctx, vp, w, staticOpts(hitsOut, boxes));
+    const hitsOut = {}, boxes = [], icons = [];
+    drawStatic(cctx, vp, w, staticOpts(hitsOut, boxes, icons));
     cache.hits = { resources: hitsOut.resources || [] };
     cache.labelClip = labelClipPath(boxes);
+    cache.seeds = [boxes, icons]; // (the static map's labels and icons: every frame's motion declutter starts with them)
     cache.vp = vp;
     cache.key = cacheKey();
     cache.fonts = fontsIn;
@@ -413,11 +426,12 @@ async function main() {
     sizeFor(soon.cv, soon.vp);
     soon.hits = {};
     soon.boxes = [];
+    soon.icons = [];
     soon.key = key;
     soon.fonts = fontsIn;
     soon.cam = soonCam();
     soon.ms = 0;
-    soon.gen = mapRender.drawStaticSteps(soon.ctx, soon.vp, w, staticOpts(soon.hits, soon.boxes));
+    soon.gen = mapRender.drawStaticSteps(soon.ctx, soon.vp, w, staticOpts(soon.hits, soon.boxes, soon.icons));
     soon.timer = setTimeout(soonStep, 0);
   }
   function soonCancel() {
@@ -448,6 +462,7 @@ async function main() {
     cache.key = soon.key;
     cache.hits = { resources: soon.hits.resources || [] };
     cache.labelClip = labelClipPath(soon.boxes);
+    cache.seeds = [soon.boxes, soon.icons];
     cache.fonts = soon.fonts;
     soon.cv.width = soon.cv.height = 0; // free the old picture (the next one sizes it again)
     record(perf.static, soon.ms);
@@ -482,7 +497,7 @@ async function main() {
       const hw = (cam.w / 2 + CACHE_MARGIN) / s, hh = (cam.h / 2 + CACHE_MARGIN) / s;
       const y0 = cy - hh, sh = (2 * hh) / WARM_STRIPS;
       for (let k = 0; k < WARM_STRIPS; k++) {
-        warm.jobs.push({ x0: cx - hw, x1: cx + hw, y0: y0 + k * sh, y1: y0 + (k + 1) * sh, s, dpr });
+        warm.jobs.push({ x0: cx - hw, x1: cx + hw, y0: y0 + k * sh, y1: y0 + (k + 1) * sh, s, dpr: cdpr() });
       }
     }
     if (warm.jobs.length) warm.handle = idle(runWarm);
@@ -524,6 +539,12 @@ async function main() {
     // Re-render when the cache misses the view, when the zoom has settled, or when a zoom-in gets too blurry.
     // A pinch counts as moving: the scale changes every pointer event, and re-rendering each one would stall.
     const settling = moving || gestureZoom;
+    // A pan nearing the cache's edge: the next cache (led that way) is painted in the background before it runs off.
+    if (covers && bootAt && !soon.gen && !gestureZoom && !fade.vp && Math.abs(ratio - 1) <= 1e-3) {
+      const mx = PREFETCH_PX / cam.scale;
+      const lead = [v.x0 - c.x0 < mx ? -1 : c.x1 - v.x1 < mx ? 1 : 0, v.y0 - c.y0 < mx ? -1 : c.y1 - v.y1 < mx ? 1 : 0];
+      if ((lead[0] || lead[1]) && c.cssW > cam.w) renderStaticSoon(lead);
+    }
     if ((!covers || (!settling && Math.abs(ratio - 1) > 1e-3) || ratio > 2) && !holdStatic(c, v, ratio)) {
       // A pure pan (same layer, same zoom) that ran off an edge: lead the new cache in that direction.
       const pan = sameKey && cam.scale === c.s && !gestureZoom
@@ -553,7 +574,7 @@ async function main() {
     }
     ctx.imageSmoothingEnabled = true;
     if (!cache.cv.width || !cache.cv.height) { /* (nothing rendered yet) */ }
-    else if (k === 1) {
+    else if (k === 1 && vp.dpr === dpr) {
       // At rest and while panning the cache lands 1:1 on whole device pixels: at a sub-pixel offset the browser
       // filtered every pixel (bilinear), ~22 ms a frame on a 4x-throttled phone at dpr 3 instead of ~3 ms for a copy
       // (round 22; the map may sit up to half a device pixel off the overlays).
@@ -571,7 +592,7 @@ async function main() {
     drawOverlay(ctx, cam, w, state, motion.enabled ? performance.now() : 0); // 0 = the still selection frame
     if (state.highlight) drawHighlight(ctx, cam, w, state, { resourceHits: cache.hits.resources, items: resources?.items, cityById });
     if (overlays.length) drawOverlays(ctx, cam, overlays, app, { dpr, zMax: 100 });
-    motion._draw(ctx, cam, app, { dpr, zMax: 100, moving: settling, labelClip: w.grid.R * s >= LABEL_CLIP_RPX ? cache.labelClip : null });
+    motion._draw(ctx, cam, app, { dpr, zMax: 100, moving: settling, labelClip: w.grid.R * s >= LABEL_CLIP_RPX ? cache.labelClip : null, seeds: cache.seeds });
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     // Plates of cities beside an open dock stay clear of it (desktop docks only; phones use a bottom sheet).
     const d = isMobile() ? null : dockState();
@@ -592,8 +613,11 @@ async function main() {
   let bootAt = 0, holdUntil = 0, holdTimer = 0;
   // the startup batch's render, spread over several tasks (renderStaticSoon): the cache still covers the view
   // (and the first render, while the loading screen still covers the map)
-  const deferStatic = (c, v, ratio) => !document.hidden && (c ? !!(bootAt && performance.now() - bootAt <= BOOT_MS && cache.cv.width && !fade.vp &&
-    v.x0 >= c.x0 && v.y0 >= c.y0 && v.x1 <= c.x1 && v.y1 <= c.y1 && Math.abs(ratio - 1) <= 1e-3) : !bootAt && !!document.getElementById("loading"));
+  // Progressive paint (round 3 of the 2D stream): whenever the old cache still covers the view at this zoom or a
+  // closer one (a toggle, data landing, a pan that has not run off, a zoom-in settling), the new render is spread over
+  // tasks of ~8 ms (renderStaticSoon) while the old picture stays on screen, so input is never blocked by it.
+  const deferStatic = (c, v, ratio) => !document.hidden && (c ? !!(bootAt && cache.cv.width && !fade.vp &&
+    v.x0 >= c.x0 && v.y0 >= c.y0 && v.x1 <= c.x1 && v.y1 <= c.y1 && ratio >= 1 - 1e-3 && ratio <= 2) : !bootAt && !!document.getElementById("loading"));
   function holdStatic(c, v, ratio) {
     const now = performance.now();
     const inside = c && cache.cv.width && v.x0 >= c.x0 && v.y0 >= c.y0 && v.x1 <= c.x1 && v.y1 <= c.y1;
@@ -1286,7 +1310,7 @@ async function main() {
     return c.province_old && st && c.province_old !== st.name && (st.former || []).length > 1;
   }));
   const formerTag = t("(former province)");
-  function drawYearBanners(c, camera, st) {
+  function drawYearBanners(c, camera, st, rectsOnly = false) {
     const swapped = [], named = [];
     if (typeof app.bannerPopulation === "function") {
       for (const city of cities) {
@@ -1296,7 +1320,7 @@ async function main() {
     }
     if (app.timeline?.year == null) for (const city of formerSeats) { named.push([city, city.name]); city.name = `${city.name} ${formerTag}`; }
     try {
-      return drawBanners(c, camera, w, st, nation.yields, nation);
+      return drawBanners(c, camera, w, st, nation.yields, nation, rectsOnly);
     } finally {
       for (const [city, v] of swapped) city.population = v;
       for (const [city, v] of named) city.name = v;

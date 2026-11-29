@@ -1465,7 +1465,7 @@ const MAX_SPRITE_RPX = 220; // device px; tiles up to this size share the main s
 // Bigger tiles (close zoom on a dpr-2/3 screen) get their own small cache, so panning there blits instead of
 // repainting every building, without pushing the zoomed-out sprites out. Past MAX_BIG_RPX, or when the big cache
 // is full of sprites used in the last BIG_KEEP_MS (a huge window), the tile is painted directly as before.
-const MAX_BIG_RPX = 480;
+const MAX_BIG_RPX = 800; // (a phone's street-zoom city lattice tiles, ~750 device px, stay cached: render/map.js cityLattice)
 const BUDGET_PX = 14e6; // total sprite pixels kept (~56 MB)
 const BIG_BUDGET_PX = 12e6; // ~48 MB, 10-25 close-zoom tiles
 const BIG_KEEP_MS = 500;

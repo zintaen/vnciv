@@ -21,6 +21,8 @@ import { adminLevel, lensLevel, unitColours } from "./art/admin.js";
 import { shoreRegions } from "./art/water.js";
 import { lodFor } from "./art/lod.js";
 import { reducedMotion as sysReduced } from "../app/motion.js";
+import { createDeclutter, PRIORITY } from "../app/declutter.js";
+import { hash01 } from "../core/util.js";
 
 export const OCEAN_BG = OCEAN_DEEP_CSS;
 export { cityIsDot } from "./art/city.js";
@@ -64,6 +66,20 @@ export function layerError(l, what, err) {
 // Options handed to a layer's draw() / warm(): the zoom, the visible cells and transform helpers.
 function layerOpts(ctx, vp, w, opts, extra) {
   const { s, dpr } = vp;
+  const dc = createDeclutter(); // one per render: the static layers' icons and labels
+  dc.reset(48 / s);
+  // the city plates drawn over the map each frame: labels and icons keep out of where they may stand
+  const banners = [];
+  if (opts.bannerBoxes) {
+    try {
+      const Rpx0 = w.grid.R * s;
+      for (const b of opts.bannerBoxes(ctx, Rpx0, (x, y) => [(x - vp.x0) * s, (y - vp.y0) * s]) || []) {
+        const k = [b[0] / s + vp.x0, b[1] / s + vp.y0, b[2] / s + vp.x0, b[3] / s + vp.y0];
+        banners.push(k);
+        dc.claim(k[0], k[1], k[2], k[3], PRIORITY.label, "banner");
+      }
+    } catch (err) { console.warn("banner boxes", err); }
+  }
   const Rpx = w.grid.R * s;
   return {
     Rpx, s, dpr, lod: lodFor(Rpx),
@@ -74,7 +90,26 @@ function layerOpts(ctx, vp, w, opts, extra) {
     screen: () => ctx.setTransform(dpr, 0, 0, dpr, 0, 0),
     toScreen: (x, y) => [(x - vp.x0) * s, (y - vp.y0) * s],
     // a drawn label's box in screen css px of this canvas → opts.labelBoxes in km (main.js keeps sprites out of it)
-    label: opts.labelBoxes ? (x0, y0, x1, y1) => { opts.labelBoxes.push([x0 / s + vp.x0, y0 / s + vp.y0, x1 / s + vp.x0, y1 / s + vp.y0]); } : null,
+    label: opts.labelBoxes ? (x0, y0, x1, y1) => {
+      const b = [x0 / s + vp.x0, y0 / s + vp.y0, x1 / s + vp.x0, y1 / s + vp.y0];
+      opts.labelBoxes.push(b);
+      dc.claim(b[0], b[1], b[2], b[3], PRIORITY.label, "label");
+    } : null,
+    // an icon's box (map units) before it draws: false = another layer's icon or a label is there, leave it out. The
+    // granted boxes seed every frame's motion declutter (app/declutter.js), so the moving map keeps clear of them too.
+    claim(x0, y0, x1, y1, p = PRIORITY.site) {
+      if (!dc.claim(x0, y0, x1, y1, p, this.owner)) return false;
+      opts.iconBoxes?.push([x0, y0, x1, y1]);
+      return true;
+    },
+    owner: "",
+    // does a box (screen css px of this canvas) overlap a label an earlier layer reported? (labels from different
+    // layers stay apart: a later layer skips or moves its own)
+    taken: (x0, y0, x1, y1) => {
+      const a = x0 / s + vp.x0, b = y0 / s + vp.y0, c = x1 / s + vp.x0, d = y1 / s + vp.y0;
+      for (const B of [opts.labelBoxes || [], banners]) for (const p of B) if (a < p[2] && p[0] < c && b < p[3] && p[1] < d) return true;
+      return false;
+    },
     ...extra,
   };
 }
@@ -98,7 +133,7 @@ function layerOpts(ctx, vp, w, opts, extra) {
  *
  * A layer's draw(ctx, vp, w, o) starts in world units (km; o.screen() / o.world() switch transforms) with ctx saved
  * and restored around it. o = {Rpx, s, dpr, lod, lens, selectedCity, showResources, snapshot, app, cells, range,
- * world(), screen(), toScreen(x, y) → css px, label(x0, y0, x1, y1) | null}: a label layer reports each drawn label's
+ * world(), screen(), toScreen(x, y) → css px, label(x0, y0, x1, y1) | null, taken(x0, y0, x1, y1) → bool}: a label layer reports each drawn label's
  * box (screen css px, text + halo) with o.label?.(...) so close-zoom sprites stay off it. An error is logged once per layer and the layer is skipped.
  */
 /** drawStatic() in steps: a generator that yields after each built-in step and each layer, so a caller can spread one
@@ -116,6 +151,7 @@ export function* drawStaticSteps(ctx, vp, w, opts) {
 
   const T = opts.timings; // optional {section: ms} for profiling
   let tMark = T ? performance.now() : 0;
+  const D = globalThis.__mapDebug; // set only by tools/sweep2d.py (web/dev/sweep.js): tags what each step draws
   const lap = (name) => {
     if (!T) return;
     const t = performance.now();
@@ -139,6 +175,7 @@ export function* drawStaticSteps(ctx, vp, w, opts) {
     while (nextLayer < layers.length && (layers[nextLayer].z ?? 0) < z) {
       const l = layers[nextLayer++];
       lo ??= layerOpts(ctx, vp, w, opts, { cells, range: { r0, r1, c0, c1 } });
+      lo.owner = l.id;
       ctx.save();
       lo.world();
       try {
@@ -150,6 +187,7 @@ export function* drawStaticSteps(ctx, vp, w, opts) {
       lap(`layer:${l.id}`);
       yield;
     }
+    if (D) D.layer = `step:${z}`; // (Z: the built-in step drawn next)
     worldT();
   }
   yield* upTo(Z.WATER);
@@ -188,7 +226,7 @@ export function* drawStaticSteps(ctx, vp, w, opts) {
   // 4. Biome + relief glyphs (terrain view only, readable sizes only).
   lap("grid"); yield;
   yield* upTo(Z.GLYPHS);
-  if (!opts.lens && Rpx > GLYPHS_MIN_RPX) drawTerrainGlyphs(ctx, cells, w, { Rpx, s, lod });
+  if (!opts.lens && Rpx > GLYPHS_MIN_RPX) { yield* glyphTileSteps(ctx, vp, w, { Rpx, s, lod }); worldT(); }
   lap("glyphs"); yield;
 
   // 5. Rivers and borders, clipped to the world rectangle.
@@ -204,7 +242,7 @@ export function* drawStaticSteps(ctx, vp, w, opts) {
   // 6. City tiles.
   lap("rivers+borders"); yield;
   yield* upTo(Z.CITIES);
-  drawCityTiles(ctx, w, Rpx, s, lod, opts.selectedCity || null, vp);
+  yield* cityTileSteps(ctx, w, Rpx, s, lod, opts.selectedCity || null, vp);
   lap("cities"); yield;
 
   // 7. Sea mist around the edges of the known world.
@@ -230,29 +268,140 @@ export function drawStatic(ctx, vp, w, opts) {
   for (const step = drawStaticSteps(ctx, vp, w, opts); !step.next().done;);
 }
 
-function drawCityTiles(ctx, w, Rpx, s, lod, selectedCity, vp) {
+// The terrain glyphs (textures, fields, every stamp: render/art/terrain.js) depend only on the world and the zoom, so
+// they are rendered into world-anchored tiles of GLYPH_TILE css px, cached, and blitted: a pan re-renders only the
+// tiles that come into view (country zoom: ~60 ms → a few ms per re-render; desktop, see glyphTileSteps for phones). A tile draws the cells round it with a
+// margin of 2 hex radii (the tallest stamp) clipped to itself, so neighbouring tiles meet without a seam. LRU, kept
+// under about twice the static cache's pixels.
+const GLYPH_TILE = 256;
+let GLYPH_TILES = (dpr) => dpr < 2; // (see glyphTileSteps: on a dpr-2/3 screen the tile uploads cost more than the stamps)
+export function setGlyphTiles(fn) { GLYPH_TILES = fn; }
+let glyphTiles = new WeakMap(); // world → {map: key → canvas (insertion order = LRU), px}
+/** Drop the cached glyph tiles (web/dev/sweep.js, to record what a tile draws). */
+export function clearGlyphTiles() { glyphTiles = new WeakMap(); }
+/** Glyph tiles painted / re-used since load (tools and tests). */
+export const glyphTileStats = { painted: 0, reused: 0 };
+function* glyphTileSteps(ctx, vp, w, { Rpx, s, lod }) {
+  const dpr = vp.dpr || 1, keep = GLYPH_TILES(dpr), R = w.grid.R;
+  // cached tiles on dpr < 2 screens; on a dpr-2/3 phone each tile is painted straight into the canvas under a clip (the
+  // uploads of cached tile bitmaps cost more than the stamps there), tile by tile: either way the step
+  // yields after every painted tile, so a render spread over tasks (main.js renderStaticSoon) never blocks for long
+  const css = GLYPH_TILE, T = css / s, n = Math.round(css * dpr);
+  let C = glyphTiles.get(w);
+  if (!C) glyphTiles.set(w, (C = { map: new Map(), px: 0 }));
+  const budget = 2 * ctx.canvas.width * ctx.canvas.height + 8 * n * n;
+  const ix0 = Math.floor(vp.x0 / T), ix1 = Math.floor(vp.x1 / T), iy0 = Math.floor(vp.y0 / T), iy1 = Math.floor(vp.y1 / T);
+  const base = `${s}|${dpr}|${w.smoothBase ? 1 : 0}|${lod}`;
+  const cellsAround = (ix, iy) => {
+    const { r0, r1, c0, c1 } = w.grid.range(ix * T - 2 * R, iy * T - 2 * R, (ix + 1) * T + 2 * R, (iy + 1) * T + 2 * R);
+    const cells = [];
+    for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) cells.push(r * w.grid.cols + c);
+    return cells;
+  };
+  const D = globalThis.__mapDebug; // (tools: the tag of what draws next, set again after each yield)
+  for (let iy = iy0; iy <= iy1; iy++) for (let ix = ix0; ix <= ix1; ix++) {
+    if (D) D.layer = "step:40";
+    if (!keep) { // straight into the canvas, clipped to this tile
+      ctx.save();
+      ctx.setTransform(dpr * s, 0, 0, dpr * s, -vp.x0 * dpr * s, -vp.y0 * dpr * s);
+      ctx.beginPath();
+      ctx.rect(ix * T, iy * T, T, T);
+      ctx.clip();
+      drawTerrainGlyphs(ctx, cellsAround(ix, iy), w, { Rpx, s, lod, bridges: true });
+      ctx.restore();
+      glyphTileStats.painted++;
+      yield;
+      continue;
+    }
+    const key = `${base}|${ix}|${iy}`;
+    let cv = C.map.get(key), painted = false;
+    if (cv) { C.map.delete(key); C.map.set(key, cv); glyphTileStats.reused++; } else {
+      glyphTileStats.painted++;
+      painted = true;
+      // painted on an OffscreenCanvas and kept as an ImageBitmap (rasterised and immutable: a plain canvas used as a
+      // source may keep its recorded draw list and replay it on every blit)
+      const oc = typeof OffscreenCanvas === "function" ? new OffscreenCanvas(n, n) : Object.assign(document.createElement("canvas"), { width: n, height: n });
+      const g = oc.getContext("2d");
+      g.setTransform(dpr * s, 0, 0, dpr * s, -ix * T * dpr * s, -iy * T * dpr * s);
+      drawTerrainGlyphs(g, cellsAround(ix, iy), w, { Rpx, s, lod, bridges: true });
+      cv = oc.transferToImageBitmap ? oc.transferToImageBitmap() : oc;
+      C.map.set(key, cv);
+      C.px += n * n;
+      for (const [k, old] of C.map) { if (C.px <= budget) break; C.map.delete(k); C.px -= old.width * old.height; old.close?.(); }
+    }
+    // (the tiles' device offsets share one fractional part, so rounding keeps them edge to edge)
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.drawImage(cv, Math.round((ix * T - vp.x0) * s * dpr), Math.round((iy * T - vp.y0) * s * dpr));
+    ctx.restore();
+    if (painted) yield;
+  }
+}
+
+// Past CITY_GROW_RPX a city hex cross-fades (to 1.75× that) into a lattice of tiles a quarter its size, fixed on the
+// map (the middle one the city, the others mid-rise in three variants that stay cached): at street zoom buildings keep
+// a believable size instead of 2,000 px towers, and the lattice never moves with the zoom (no pops).
+const CITY_GROW_RPX = 200, CITY_SUB = 0.25;
+function cityLattice(ctx, city, x, y, R, o) {
+  const u = smoothstep(0, 1, (o.Rpx - CITY_GROW_RPX) / (0.75 * CITY_GROW_RPX));
+  const a0 = ctx.globalAlpha;
+  if (u < 1) {
+    if (u > 0) ctx.globalAlpha = a0 * (1 - u);
+    drawCityTile(ctx, city, x, y, R, o);
+    ctx.globalAlpha = a0;
+  }
+  if (u <= 0) return;
+  ctx.globalAlpha = a0 * u;
+  const r = R * CITY_SUB, dx = r * Math.sqrt(3) * 0.86, dy = r * 1.5 * 0.86, n = Math.ceil(1.2 / CITY_SUB); // (a little closer than touching hexes: the tile art stops short of its hex)
+  // (the ring: mid-rise in two densities, towers only in the middle tile)
+  const rings = [{ ...city, population: Math.min(city.population, 4e5) }, { ...city, population: Math.min(city.population, 1.6e5) }];
+  const sub = { ...o, Rpx: o.Rpx * CITY_SUB };
+  const list = [];
+  for (let j = -n; j <= n; j++) for (let i = -n; i <= n; i++) {
+    const px = x + dx * (i + j / 2), py = y + dy * j;
+    if (Math.hypot(px - x, py - y) > R * 0.92 - r * 0.5) continue;
+    list.push([py, px, i, j]);
+  }
+  list.sort((a, b) => a[0] - b[0]); // back to front
+  // eight ring variants (two densities × four seeds) picked by a hash of the slot, so no pattern repeats in rows; few
+  // enough distinct sprites to stay cached while the map pans (render/art/city.js)
+  for (const [py, px, i, j] of list) {
+    if (!i && !j) { drawCityTile(ctx, city, px, py, r, { ...sub, seed: o.seed }); continue; }
+    const h = hash01((o.seed ?? 0) * 977 + (i + 64) * 131 + j + 64, 37);
+    drawCityTile(ctx, rings[h < 0.35 ? 1 : 0], px, py, r, { ...sub, seed: (o.seed ?? 0) * 7 + 1 + Math.floor(h * 1e4) % 4 });
+  }
+  ctx.globalAlpha = a0;
+}
+
+// (a generator: at street zoom a city hex is a lattice of tiles, so the step yields after each city hex)
+function* cityTileSteps(ctx, w, Rpx, s, lod, selectedCity, vp) {
   const { grid } = w;
   const R = grid.R;
   // Only cities near the viewport: every tile is a cached sprite, and painting sprites for the whole country at a
   // new zoom is what made the first render at each zoom slow. 3R covers the tallest skyline and the capital dome.
   const m = 3 * R;
+  const D = globalThis.__mapDebug;
   for (const [cell, city] of w.cityByCell) {
+    if (D) D.layer = "step:60";
     if (!cityTileVisible(city, Rpx)) continue;
     if (vp) {
       const x = grid.cx(cell), y = grid.cy(cell);
       if (x < vp.x0 - m || x > vp.x1 + m || y < vp.y0 - m || y > vp.y1 + m) continue;
     }
     const stateColor = w.stateColor[w.raw.owner[cell]] || [200, 200, 200];
-    drawCityTile(ctx, city, grid.cx(cell), grid.cy(cell), R, { Rpx, s, lod, stateColor, seed: cell, selected: city === selectedCity });
+    cityLattice(ctx, city, grid.cx(cell), grid.cy(cell), R, { Rpx, s, lod, stateColor, seed: cell, selected: city === selectedCity });
+    if (Rpx > CITY_GROW_RPX) yield;
   }
   // Big metros spill their mid-rise blocks into the most built-up neighbouring hexes, so a skyline reads as a
   // cluster across several hexes rather than one tower hex in a ring of suburbs.
   for (const [cell, spill] of metroSpill(w)) {
+    if (D) D.layer = "step:60";
     if (cityIsDot(spill, Rpx) || !cityTileVisible(spill.of, Rpx) || cityIsDot(spill.of, Rpx)) continue;
     const x = grid.cx(cell), y = grid.cy(cell);
     if (vp && (x < vp.x0 - m || x > vp.x1 + m || y < vp.y0 - m || y > vp.y1 + m)) continue;
     const stateColor = w.stateColor[w.raw.owner[cell]] || [200, 200, 200];
-    drawCityTile(ctx, spill, x, y, R, { Rpx, s, lod, stateColor, seed: cell });
+    cityLattice(ctx, spill, x, y, R, { Rpx, s, lod, stateColor, seed: cell });
+    if (Rpx > CITY_GROW_RPX) yield;
   }
 }
 
@@ -278,7 +427,7 @@ export function warmSprites(ctx, vp, w, opts = {}) {
     for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) cells.push(r * grid.cols + c);
     drawTerrainGlyphs(ctx, cells, w, { Rpx, s, lod });
   }
-  drawCityTiles(ctx, w, Rpx, s, lod, opts.selectedCity || null, vp);
+  for (const _ of cityTileSteps(ctx, w, Rpx, s, lod, opts.selectedCity || null, vp)); // (all at once here)
   const layers = (opts.layers || []).filter((l) => typeof l.warm === "function" && layerActive(l, Rpx));
   if (layers.length) {
     const { r0, r1, c0, c1 } = grid.range(vp.x0, vp.y0, vp.x1, vp.y1);
@@ -300,7 +449,7 @@ export function warmSprites(ctx, vp, w, opts = {}) {
 }
 
 function drawEdgeFog(ctx, vp, W, H) {
-  const band = 260;
+  const band = Math.max(260, 200 / vp.s); // map units, and at least 200 css px wide (zoomed in the edge stays soft)
   const v = vp;
   if (v.x0 > band && v.y0 > band && v.x1 < W - band && v.y1 < H - band) return;
   // Beyond the map: misty deep ocean (not grey), so tall/portrait screens read as open sea.

@@ -581,7 +581,9 @@ function popFloor(Rpx) {
  * bannerBounds (optional {x0, x1} css px): plates of cities near or just past those edges (default: the screen) are
  * slid inside them, with the pointer still aimed at the city.
  */
-export function drawBanners(ctx, cam, w, state, yields, nation = state.nation) {
+/** drawBanners(…, rectsOnly = true) places the plates exactly as a frame does and returns their boxes (css px of cam's
+ *  screen, with the collision gap) without drawing: the static map's labels keep off them (main.js staticOpts). */
+export function drawBanners(ctx, cam, w, state, yields, nation = state.nation, rectsOnly = false) {
   const { grid } = w;
   const Rpx = grid.R * cam.scale;
   const minPop = popFloor(Rpx);
@@ -648,6 +650,7 @@ export function drawBanners(ctx, cam, w, state, yields, nation = state.nation) {
     }
     if (blocked(rect)) continue;
     placed.push(rect);
+    if (rectsOnly) continue;
     const onScreen = x + width > 0 && x < cam.w && y + height > 0 && y < cam.h;
     if (!pinned && onScreen) {
       shown++;
@@ -688,5 +691,5 @@ export function drawBanners(ctx, cam, w, state, yields, nation = state.nation) {
 
     hits.push({ x, y: y - tab, w: width, h: height + tab, city, specialty: m.spec?.key ?? null });
   }
-  return hits;
+  return rectsOnly ? placed.map((r) => [r.x, r.y, r.x + r.w, r.y + r.h]) : hits;
 }

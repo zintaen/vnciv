@@ -149,8 +149,10 @@ export function install(app) {
   }
 
   // Draw one sprite centred at world (x, y), heading (dx, dy), css width wpx; ctx in screen device px for this call.
+  let F = null; // the frame (motion f): planes, ships and trains pass under icons and labels (app/declutter.js)
   function stamp(ctx, img, x, y, dx, dy, wpx, cam, dpr, alpha) {
     const s = cam.scale, L = Math.hypot(dx, dy) || 1, c = dx / L, si = dy / L;
+    if (F?.claim) { const h = wpx / 2 / s; if (!F.claim(x - h, y - h, x + h, y + h, F.PRIORITY.moving)) return; }
     const sx = dpr * (cam.w / 2 + (x - cam.x) * s), sy = dpr * (cam.h / 2 + (y - cam.y) * s);
     const h = (wpx * img.height) / img.width;
     ctx.globalAlpha = alpha;
@@ -307,6 +309,7 @@ export function install(app) {
       const now = performance.now();
       if (running()) { clock += clockAt ? Math.min(now - clockAt, 250) : 0; clockAt = now; } else clockAt = 0;
       cap.drew();
+      F = f;
       draw(ctx, cam, f, clock / 1000);
       if (!f.still && perf.push(performance.now() - now) > 240) perf.shift();
     },

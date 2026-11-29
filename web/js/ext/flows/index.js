@@ -129,7 +129,11 @@ function makeSprites() {
 function kinds() {
   SPR.ships = [SPR.ship, SPR.tanker, SPR.bulk]; SPR.barges = [SPR.barge, SPR.sand, SPR.ghe]; SPR.boats = [SPR.boat, SPR.boatG, SPR.boatW];
 }
+// the frame's place test (app/declutter.js via motion f.free): a boat or vehicle passing under an icon or a label is
+// left out while it does (device px centre, css width); set by the motion item each frame
+let clearAt = null;
 function stamp(ctx, img, sx, sy, dx, dy, wpx, dpr, alpha) {
+  if (clearAt && !clearAt(sx, sy, wpx)) return;
   const L = Math.hypot(dx, dy) || 1, c = dx / L, si = dy / L, h = (wpx * img.height) / img.width;
   ctx.globalAlpha = alpha;
   ctx.setTransform(dpr * c, dpr * si, -dpr * si, dpr * c, sx, sy);
@@ -605,6 +609,8 @@ export function install(app) {
       cap.drew();
       sky(cam);
       const Rpx = R * cam.scale, tm = clock / 1000;
+      { const s = cam.scale, d = f.dpr || 1, P = f.PRIORITY?.moving ?? 0;
+        clearAt = f.claim ? (sx, sy, wpx) => { const x = cam.x + (sx / d - cam.w / 2) / s, y = cam.y + (sy / d - cam.h / 2) / s, h = wpx / 2 / s; return f.claim(x - h, y - h, x + h, y + h, P); } : null; }
       if (on.roads) drawRoads(ctx, cam, f, Rpx);
       if (on.water) drawWater(ctx, cam, f, tm, Rpx);
       if (on.ports) drawPorts(ctx, cam, f, tm, Rpx);

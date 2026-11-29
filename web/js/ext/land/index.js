@@ -212,6 +212,7 @@ export function install(app) {
         if (segBin[k] !== b || (g >= 0 && arcs.group[k] !== g)) continue;
         const o = 4 * k;
         if (bb[o + 2] < v.x0 - pad || bb[o] > v.x1 + pad || bb[o + 3] < v.y0 - pad || bb[o + 1] > v.y1 + pad) continue;
+        if (app.islands2d?.covers((bb[o] + bb[o + 2]) / 2, (bb[o + 1] + bb[o + 3]) / 2)) continue; // (an islet drawn from its real outline)
         traceSurfArc(ctx, arcs, k, d);
         any = true;
       }
@@ -486,7 +487,7 @@ export function install(app) {
   const shows = () => any() && !app.state.lens && !app.shownLens?.(); // a lens's data comes first (as the sea and rivers)
   const running = () => shows() && seen && !M.idle;
   M.register({
-    id: "land", z: 40,
+    id: "land", z: 40, belowLabels: true, // (plumes, rotors, glints never cover a place name)
     active: () => running() && cap.due(),
     draw(ctx, cam, _a, f) {
       if (f.still || !shows()) { seen = true; return; }

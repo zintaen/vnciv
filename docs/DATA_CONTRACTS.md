@@ -2437,3 +2437,8 @@ x, y, wd, item}]})}`; `sameAs` links the same thing across sources: the same Wik
 `culture:land-Q190128` = `region:halong`). The role-play's 156 passport stamps are registry ids (places.test.mjs
 resolves each to the atlas item at its place); journal entries carry `place` (`culture:<id>`). In the 2D atlas
 `app.places` (ext/world) resolves them. N1–N4 (flora, markets, worship calendars, …) plug in with `register`.
+
+**Role-play modules by concern** (phase S): game/world.js (buildWorld) with world/materials.js, world/meshes.js,
+world/avatar.js (re-exported by world.js); game/mode.js (the session) with mode/travel.js (mixed into the session class)
+and mode/css.js; game/rain.js (weather streaks); game/drive/roads.js and traffic.js re-export core/graph.js and
+core/traffic.js.

@@ -19,7 +19,7 @@ class WorldNode(unittest.TestCase):
 
 class WorldWiring(unittest.TestCase):
     def setUp(self):
-        self.mode = (GAME / "mode.js").read_text(encoding="utf-8")
+        self.mode = "\n".join(p.read_text(encoding="utf-8") for p in [GAME / "mode.js", *sorted((GAME / "mode").glob("*.js"))])  # (and its split-out parts)
 
     def test_no_old_speeds_or_cutscene(self):
         self.assertNotIn("WALK = 6", self.mode)

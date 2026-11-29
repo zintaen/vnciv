@@ -32,14 +32,16 @@ def write_glb(records, path, extras=None):
         hi = [max(p[0][i] for p in r["loops"]) for i in range(3)]
         ctr = [(lo[i] + hi[i]) / 2 for i in range(3)]
         half = [max((hi[i] - lo[i]) / 2, 1e-4) for i in range(3)]
-        index_of, P, N, Cc, remap = {}, [], [], [], []
-        for pos, nrm, rgba in r["loops"]:
+        index_of, P, N, Cc, R, remap = {}, [], [], [], [], []
+        rm = r.get("rm") or [None] * len(r["loops"])
+        for (pos, nrm, rgba), m in zip(r["loops"], rm):
             q = tuple(max(-32767, min(32767, round((pos[i] - ctr[i]) / half[i] * 32767))) for i in range(3))
             n = tuple(max(-127, min(127, round(c * 127))) for c in nrm)
             c = tuple(max(0, min(255, round(x * 255))) for x in rgba)
-            k = (q, n, c)
+            m = m and tuple(max(0, min(255, round(x * 255))) for x in m)
+            k = (q, n, c, m)
             if k not in index_of:
-                index_of[k] = len(P); P.append(q); N.append(n); Cc.append(c)
+                index_of[k] = len(P); P.append(q); N.append(n); Cc.append(c); R.append(m)
             remap.append(index_of[k])
         idx = [remap[i] for t in r["tris"] for i in t]
         big = len(P) > 65535
@@ -55,7 +57,12 @@ def write_glb(records, path, extras=None):
             {"bufferView": cv, "componentType": UBYTE, "normalized": True, "count": len(Cc), "type": "VEC4"},
             {"bufferView": iv, "componentType": UINT if big else USHORT, "count": len(idx), "type": "SCALAR"},
         ]
-        meshes.append({"name": r["name"], "primitives": [{"attributes": {"POSITION": a0, "NORMAL": a0 + 1, "COLOR_0": a0 + 2}, "indices": a0 + 3}]})
+        attrs = {"POSITION": a0, "NORMAL": a0 + 1, "COLOR_0": a0 + 2}
+        if r.get("rm"):  # culture3d PBR inputs: _RM = (roughness, metalness) uint8, stride 4
+            rv = view(b"".join(struct.pack("<BBBB", *m, 0, 0) for m in R), 4, 34962)
+            accs.append({"bufferView": rv, "componentType": UBYTE, "normalized": True, "count": len(R), "type": "VEC2"})
+            attrs["_RM"] = len(accs) - 1
+        meshes.append({"name": r["name"], "primitives": [{"attributes": attrs, "indices": a0 + 3}]})
         nodes.append({"name": r["name"], "mesh": len(meshes) - 1, "translation": ctr, "scale": [h / 32767 for h in half],
                       "extras": {k: r[k] for k in ("size", "min", "tint", "note") if r.get(k) not in (None, "")}})
         r["verts"], r["tri_count"] = len(P), len(idx) // 3

@@ -1367,6 +1367,12 @@ def write_table(kit):
         f.write(head + "\n".join(out) + "\n")
 
 
+# culture3d: the iconic objects (vehicles, boats, street culture, signs) are made in vnkit_c.py, executed here in this
+# namespace (it uses the helpers above). It replaces models by id (same id, same pack: code keeps working) and adds the
+# "culture" pack; vnkit_v.py / vnkit_n.py run this file's text, so their replaced ids go through it too.
+exec(compile(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "vnkit_c.py")).read(), "vnkit_c.py", "exec"))  # noqa: S102
+
+
 def main():
     want = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -1394,7 +1400,7 @@ def main():
         for k in [k for k, v in kit["assets"].items() if v["pack"] == pack]:
             del kit["assets"][k]
         for r in recs:
-            kit["assets"][r["name"]] = {"pack": pack, "size": r["size"], "min": r["min"], "verts": r["verts"], "tris": r["tri_count"], "tint": r["tint"], "note": r["note"]}
+            kit["assets"][r["name"]] = {"pack": pack, "size": r["size"], "min": r["min"], "verts": r["verts"], "tris": r["tri_count"], "tint": r["tint"], "note": r["note"], **({"pbr": True} if r.get("rm") else {})}
         print(f"pack {pack}: {len(recs)} assets, glb {len(raw)} B, gz {len(gz)} B")
     kit["version"] = 1
     kit["format"] = "gzip of a GLB (KHR_mesh_quantization), one node per asset; COLOR_0 rgb = colour × baked AO, alpha = tint code / 2"

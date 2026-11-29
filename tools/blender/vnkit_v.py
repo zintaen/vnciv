@@ -420,7 +420,7 @@ def build():
         del kit["assets"][k]
     for r in recs:
         kit["assets"][r["name"]] = {"pack": PACK, "size": r["size"], "min": r["min"], "verts": r["verts"], "tris": r["tri_count"],
-                                    "tint": r["tint"], "note": r["note"], "lights": LIGHTS.get(r["name"], {})}
+                                    "tint": r["tint"], "note": r["note"], "lights": LIGHTS.get(r["name"], {}), **({"pbr": True} if r.get("rm") else {})}
     kit["packs"] = dict(sorted(kit["packs"].items()))
     kit["assets"] = dict(sorted(kit["assets"].items()))
     kit["total_bytes"] = sum(p["bytes"] for p in kit["packs"].values())

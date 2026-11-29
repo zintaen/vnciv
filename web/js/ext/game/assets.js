@@ -8,7 +8,8 @@
 //
 // Geometry matches world.js merge(): position, normal, color (sRGB palette values with baked AO) and "tint" (0 keep,
 // 1 the instance's paintA, 2 its paintB); metres, facing +z, origin on the ground. kitMaterial() multiplies tinted
-// parts by the paints (so the baked AO stays), and instanceColor (setColorAt) multiplies everything as usual.
+// parts by the paints (so the baked AO stays), and instanceColor (setColorAt) multiplies everything as usual. Assets
+// authored with materials (culture3d) also carry "rm" = (roughness, metalness) per vertex (GLB attribute _RM).
 import { BufferAttribute, BufferGeometry, MeshLambertMaterial } from "../../vendor/three/three.module.js";
 import { GLTFLoader } from "../../vendor/three/addons/loaders/GLTFLoader.js";
 import { gunzip } from "../../app/worldbin.js";
@@ -60,6 +61,7 @@ export async function parsePack(buf) {
     const tint = new Float32Array(c.count);
     for (let i = 0; i < c.count; i++) tint[i] = Math.round(c.getComponent(i, 3) * 2);
     g.setAttribute("tint", new BufferAttribute(tint, 1));
+    if (s.attributes._rm) g.setAttribute("rm", new BufferAttribute(f32(s.attributes._rm, 2), 2)); // (culture3d: roughness, metalness per vertex; the PBR tier reads it, Lambert ignores it)
     g.setIndex(new BufferAttribute(s.index.array.slice(), 1));
     g.applyMatrix4(o.matrixWorld);
     g.computeBoundingBox(); g.computeBoundingSphere();

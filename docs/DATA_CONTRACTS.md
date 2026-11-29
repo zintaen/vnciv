@@ -1739,6 +1739,37 @@ special_national_relic, state_abbr, x, y, lon, lat, scene (id of the scene holdi
 sources, file}], stats}`. Stamp keys: `city:<scene id>` (the client's own), `wonder:<wonders.json id>`,
 `relic:<name slug>`. Copied from wonders.json and relics.json (relics without a position are left out).
 
+### landmarks.json (web/data/game/landmarks.json, ~640 kB, ~106 kB gzipped; pipeline/build/game_landmarks.py)
+
+The famous built places, ranked by a published fame score, with a modelling tier. Built standalone (it needs the OSM
+extract): `uv run --group h3 python -m pipeline.build.game_landmarks` (reads `data/interim/game_landmarks/osm.json.gz`,
+Wikidata/vi.wikipedia caches in `data/raw/game_landmarks_wd/`; sources `h3_osm_vietnam`, `game_landmarks_wd`).
+`{version, built, osm_date, sources, rules: {candidates, merge, wikidata, fame, tiers, status, geometry, template,
+copyright}, stats, landmarks: [row]}`, rows by fame (descending):
+
+* `{id: "<scene or vn>:<wikidata or name slug[-osm id]>", name, name_en, wd, sitelinks, flags: [world_heritage|wonder|
+  special_relic|passport|region_architecture|sacred|culture], fame, rank (national, one per Wikidata item), tier: A|B|C,
+  template, state, scene (id or null), asset (kit asset name or null), status: modelled|parametric|pending|listed,
+  facts: {height_m: [v, unit Q], width_m, length_m, inception, style}, sources: [text]}`
+* in a scene (tier A/B): `x, y` (m from the scene origin, OSM area centroid), `osm`, `ring` (outline, flat), `lines`
+  (bridges: one flat polyline per OSM way of the item), `parts: [[h, min_h, roof:shape, roof:height, colour,
+  roof colour, x0, y0, …]]` (Simple 3D Buildings: the building:part ways when there are some), `tags`, `axis: [bearing°,
+  length, width]`; tier C rows only `x, y, osm`; outside the scenes `lon, lat, near_scene`.
+* Fame = Wikipedia sitelinks + list bonuses (rules.fame). Tier A = top 40 nationally + scene places with fame ≥ 6 +
+  every modelled place; B = other scene places with fame ≥ 3 and an outline; C = listed only.
+* Client (`web/js/ext/game/landmarks.js`, pure): `sceneRows(reg, id)`, `hidden(rows)` → a test for scene building rows
+  the landmarks replace (vertex mean inside a part or the outline), `shapes(rows, ground, modelled)` → `{position, color,
+  index}` of the parametric places (template: walls, plinth, cornice, roof by OSM roof:shape else the template's;
+  pitched roofs only over near-rectangles, capped at 6 m (9 m Vietnamese / Khmer); bridges as girders, rails, piers).
+  mode.js reads the file once (`cities.loadLandmarks()`) and sets `C.lmRows` (the scene's tier A/B rows); world.js
+  drops the blocks under them, adds kit models for rows with an `asset` (unturned at `x, y`) and one flat-shaded mesh for
+  the rest. Rows of the Wikidata items the older stylised `lm-<scene>` models draw (Đức Bà, Bến Thành, Tháp Rùa, Cầu
+  Rồng) are left to those.
+* Tier-A models: `tools/blender/vnkit_lm.py` runs `tools/blender/lm_<scene>.py` (each `@landmark(name, scene, wikidata
+  or name)`, dimensions cited in the module), packs `lma-<scene>.glb.gz` listed first in kit.json `scenes`; kit.json
+  assets carry `landmark: {scene, key, id, front}`, `materials: {name: [hex, roughness, metalness]}` (named PBR
+  materials, also in the .blend), `lod: 0`, `night` ("flood" = lit at night where the real one is).
+
 ### cities.js (client loader, ES module, no side effects until called)
 
 * `listCities() → Promise<manifest>` (cached; a failure is not).
@@ -1747,7 +1778,7 @@ sources, file}], stats}`. Stamp keys: `city:<scene id>` (the client's own), `won
   fails (or reads it first with `prefer: "json"`). Rejects on an unknown id or when nothing can be read; a server
   answering a range request with 200 is refused (the whole archive is never downloaded). The last 3 scenes are cached.
 * `archiveUrl(manifest)`: the manifest's `url`, or `dev_url` on localhost; `?game_tiles=r2|dev` overrides.
-* `loadTravel()`, `loadPassport()` → the two JSON files above (cached); `nearestCity(manifest, mapX, mapY)` →
+* `loadTravel()`, `loadPassport()`, `loadLandmarks()` → the JSON files above (cached); `nearestCity(manifest, mapX, mapY)` →
   `{city, km}`; `configure({fetch, base, search, host})` for tests (`node web/js/ext/game/cities.test.mjs`).
 * CSP: `connect-src` already lists `https://tiles.atlasvn.online` (the H3 grid).
 

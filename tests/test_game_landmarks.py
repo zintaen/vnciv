@@ -121,6 +121,22 @@ class File(unittest.TestCase):
                     ring = pairs(p[6:])
                     self.assertFalse(any(G.ring_hits_line(ring, rd, 2.0) for rd in roads), r["name"])
 
+    def test_models(self):
+        """Every tier-A kit model (kit.json assets with a landmark key) is its row's asset, in that scene's packs, and
+        no wider than its OSM outline by more than 12 m (it stands where OSM puts the place)."""
+        kit = json.loads((ROOT / "web/assets/game/kit.json").read_text())
+        by = {r["id"]: r for r in self.rows}
+        lm = {n: a for n, a in kit["assets"].items() if a.get("landmark")}
+        self.assertTrue(lm)
+        for n, a in lm.items():
+            r = by[a["landmark"]["id"]]
+            self.assertEqual((r["asset"], r["status"], r["tier"]), (n, "modelled", "A"))
+            self.assertIn(a["pack"], kit["scenes"][r["scene"]])
+            ring = pairs(r["ring"])
+            w = max(max(p[0] for p in ring) - min(p[0] for p in ring), max(p[1] for p in ring) - min(p[1] for p in ring))
+            self.assertLess(max(a["size"][0], a["size"][2]), w + 12, n)
+        self.assertEqual(sum(r["status"] == "modelled" for r in self.rows), len(lm))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -386,6 +386,7 @@ function crowdMaterial() {
       .replace("#include <color_vertex>", "#include <color_vertex>\n#ifdef USE_INSTANCING\nvColor.rgb *= tint < 0.5 ? vec3(1.0) : tint < 1.5 ? paintA : tint < 2.5 ? paintB : paintC;\n#endif");
   };
   crowdMat.customProgramCacheKey = () => "people-crowd";
+  crowdMat.userData.gm = { people: true }; // (the WebGPU path rebuilds it with the paints: gpu.js)
   return crowdMat;
 }
 

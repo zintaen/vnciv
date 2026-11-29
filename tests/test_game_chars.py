@@ -1,5 +1,6 @@
-"""G5a characters and drivable vehicles: web/assets/game/chars/ loads headless through chars.js (feet planted, seats,
-wheels, crowd tiers: chars.test.mjs), stays within the 1.5 MB budget and every file / item is documented in CHARS.md."""
+"""G5a / humans characters and drivable vehicles: web/assets/game/chars/ loads headless through chars.js (feet planted,
+seats, wheels, options, crowd tiers: chars.test.mjs), stays within the 1.5 MB budget, every file / item is documented in
+CHARS.md and the only third-party source (MakeHuman, CC0) has its row and licence text."""
 import json
 import pathlib
 import shutil
@@ -28,8 +29,11 @@ class GameChars(unittest.TestCase):
             total += n
         self.assertLessEqual(total, 1.5e6)
         md = (DIR / "CHARS.md").read_text()
-        self.assertIn("No third-party meshes or motion data", md)
-        for group in ("characters", "clips", "vehicles", "props"):
+        self.assertIn("No third-party motion data", md)
+        self.assertIn("makehumancommunity/makehuman", md)
+        self.assertTrue((DIR.parent / "LICENSES/makehuman-CC0-1.0.md").exists())
+        self.assertIn(man["source"].split("commit ")[1][:10], md)
+        for group in ("characters", "clips", "vehicles", "props", "hair"):
             for name in man[group]:
                 self.assertIn(f"`{name}`", md, f"{name}: no row in CHARS.md")
         for c in man["characters"].values():  # aliases and props point at real clips / props

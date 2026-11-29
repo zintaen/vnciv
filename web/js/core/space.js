@@ -40,13 +40,21 @@ export function segGrid(rows, hw, cell = 20) {
     }
   }
   /** Distance from (x, y) to the nearest buffered segment's edge, looking `look` m beyond the widest buffer. */
-  function clear(x, y, look = 4, filter = null) {
+  function clear(x, y, look = 4, filter = null) { // (visit inlined: no closure per query, the hot path of every placement)
     let best = Infinity;
-    visit(x, y, look, (s) => {
-      if (filter && !filter(rows[s[5]])) return;
-      const d = segDist(x, y, s[0], s[1], s[2], s[3]) - s[4];
-      if (d < best) best = d;
-    });
+    stamp++;
+    for (let a = Math.floor((x - look) / cell); a <= Math.floor((x + look) / cell); a++) for (let b = Math.floor((y - look) / cell); b <= Math.floor((y + look) / cell); b++) {
+      const l = map.get(key(a, b));
+      if (l) for (let i = 0; i < l.length; i++) {
+        const k = l[i];
+        if (seen[k] === stamp) continue;
+        seen[k] = stamp;
+        const s = segs[k];
+        if (filter && !filter(rows[s[5]])) continue;
+        const d = segDist(x, y, s[0], s[1], s[2], s[3]) - s[4];
+        if (d < best) best = d;
+      }
+    }
     return best;
   }
   function nearest(x, y, look = 30) {
@@ -61,14 +69,16 @@ export function segGrid(rows, hw, cell = 20) {
   return { clear, nearest, visit, segs, reach };
 }
 
-export function segDist(x, y, ax, ay, bx, by) {
+export function segDist(x, y, ax, ay, bx, by) { // (hot: Math.sqrt, not Math.hypot, which allocates per call in V8)
   const dx = bx - ax, dy = by - ay, L = dx * dx + dy * dy || 1, t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / L));
-  return Math.hypot(ax + dx * t - x, ay + dy * t - y);
+  const ex = ax + dx * t - x, ey = ay + dy * t - y;
+  return Math.sqrt(ex * ex + ey * ey);
 }
 
 /** Segment–segment distance (0 when they cross). */
+const orient = (px, py, qx, qy, rx, ry) => Math.sign((qx - px) * (ry - py) - (qy - py) * (rx - px));
 export function segSeg(ax, ay, bx, by, cx, cy, dx, dy) {
-  const o = (px, py, qx, qy, rx, ry) => Math.sign((qx - px) * (ry - py) - (qy - py) * (rx - px));
+  const o = orient;
   if (o(ax, ay, bx, by, cx, cy) * o(ax, ay, bx, by, dx, dy) < 0 && o(cx, cy, dx, dy, ax, ay) * o(cx, cy, dx, dy, bx, by) < 0) return 0;
   return Math.min(segDist(ax, ay, cx, cy, dx, dy), segDist(bx, by, cx, cy, dx, dy), segDist(cx, cy, ax, ay, bx, by), segDist(dx, dy, ax, ay, bx, by));
 }
@@ -123,12 +133,20 @@ export function polyGrid(rings, from = 0, cell = 20) {
       if (l) for (const k of l) if (seen[k] !== stamp) { seen[k] = stamp; const q = box[k]; if (!(x1 < q[0] || x0 > q[2] || y1 < q[1] || y0 > q[3])) f(k); }
     }
   }
-  function inside(x, y) { let hit = -1; each(x, y, x, y, (k) => { if (hit < 0 && inRing(rings[k], x, y, from)) hit = k; }); return hit; }
-  function touch(x, y, r = 0) {
-    let hit = false;
-    each(x - r, y - r, x + r, y + r, (k) => { if (!hit && (inRing(rings[k], x, y, from) || (r > 0 && ringDist(rings[k], x, y, from) < r))) hit = true; });
-    return hit;
+  // inside / touch: each() inlined (no closure per query); the first polygon found in each()'s order, as before
+  function first(x0, y0, x1, y1, x, y, r) {
+    stamp++;
+    const big = map.get("big");
+    if (big) for (let i = 0; i < big.length; i++) { const k = big[i]; seen[k] = stamp; const b = box[k]; if (!(x1 < b[0] || x0 > b[2] || y1 < b[1] || y0 > b[3]) && hits(k, x, y, r)) return k; }
+    for (let a = Math.floor(x0 / cell); a <= Math.floor(x1 / cell); a++) for (let b = Math.floor(y0 / cell); b <= Math.floor(y1 / cell); b++) {
+      const l = map.get(key(a, b));
+      if (l) for (let i = 0; i < l.length; i++) { const k = l[i]; if (seen[k] === stamp) continue; seen[k] = stamp; const q = box[k]; if (!(x1 < q[0] || x0 > q[2] || y1 < q[1] || y0 > q[3]) && hits(k, x, y, r)) return k; }
+    }
+    return -1;
   }
+  const hits = (k, x, y, r) => inRing(rings[k], x, y, from) || (r > 0 && ringDist(rings[k], x, y, from) < r);
+  const inside = (x, y) => first(x, y, x, y, x, y, 0);
+  const touch = (x, y, r = 0) => first(x - r, y - r, x + r, y + r, x, y, r) >= 0;
   return { inside, touch, each, box, rings, from };
 }
 

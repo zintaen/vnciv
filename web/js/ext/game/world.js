@@ -77,10 +77,12 @@ function landmarkModels(C, ground, roadD) {
 /**
  * Build the scene for city data C. opts: {phone (fewer and cheaper things), canvas}. Returns {scene, camera, renderer,
  * tick(t), view(px, py, pz) (shadow and see-through hole follow the player), ground(x, y), items (interactables),
- * walkers(t), setDay(hour), dispose(), stats, block (collision + camera rays)}.
+ * walkers(t), setDay(hour), dispose(), stats, block (collision + camera rays)} (a Promise). opts.pause: () → a Promise
+ * awaited between the build's stages (a phone yields to the event loop there: the garbage of one stage is collected
+ * before the next allocates; none = one run).
  */
-export function buildWorld(C, opts) {
-  const t0 = performance.now();
+export async function buildWorld(C, opts) {
+  const t0 = performance.now(), pause = opts.pause || (() => null);
   C = { ...C, ...fitScene(C) }; // the ground plan: roads fitted between the mapped buildings, ML footprints that clash dropped (world/streets.js)
   const zebraW = (c, row) => Math.min(ROAD[c].w, C.narrow.get(row) ?? Infinity);
   // trains, metro and ferries by their timetables (world/place.js scheduled; transit.json via opts), the side tracks
@@ -88,6 +90,7 @@ export function buildWorld(C, opts) {
   const sp0 = createSpace(C, { roads: C.roads, reuse: C.space }), sched = scheduled(C, opts.transit, opts.travel, sp0);
   delete C.space; // (its grids live on in sp0 where they are the same)
   if (sched.tracks.length) C = { ...C, rail: [...(C.rail || []), ...sched.tracks] };
+  await pause();
   const half = C.half_m, phone = !!opts.phone;
   // G2's optional fields: Microsoft footprints where OSM has none (buildings_ms, src 4 = own height), islands (land),
   // reefs, and a sea base (island scenes)
@@ -169,6 +172,7 @@ export function buildWorld(C, opts) {
     add(geo(ribbons(C.rail.flatMap((row) => [-0.75, 0.75].map((o) => offsetRow(row, o))), () => ({ w: 0.14, c: "#cfd3d6", lift: 0.36 }), ground)), flat(-7));
   }
 
+  await pause();
   // buildings: one mesh, a material per group (facade atlases lit at night, roofs)
   // in tiles (about 500 m), so the camera and the shadow pass skip what they do not see
   const roadD = roadIndex(C.roads), tile = Math.max(500, (half * 2) / 6), tiles = new Map();
@@ -234,6 +238,7 @@ export function buildWorld(C, opts) {
   for (const m of lmKit) scene.add(m);
   if (lmGeo) { const lm = new Mesh(lmGeo, new MeshLambertMaterial({ vertexColors: true })); lm.castShadow = lm.receiveShadow = true; scene.add(lm); }
 
+  await pause();
   // trees: in parks (illustrative placement inside the mapped parks) and along streets, kept off buildings
   const r = rng(7), tgs = treeGeos(phone), treeAt = [[], [], []];
   const sp = sched.tracks.length ? createSpace(C, { roads: C.roads, reuse: sp0 }) : sp0, F = furniture(C, C.roads, sp, r, phone); // (world/place.js: off every carriageway, building and water)
@@ -940,6 +945,7 @@ export function buildWorld(C, opts) {
     scene.traverse((o) => { o.geometry?.dispose?.(); o.shadow?.dispose?.(); o.skeleton?.dispose?.(); const m = o.material; (Array.isArray(m) ? m : m ? [m] : []).forEach((x) => { x.map?.dispose?.(); x.emissiveMap?.dispose?.(); x.dispose?.(); }); });
     for (const d of disposables) d.dispose?.();
     if (!shared && !keepRenderer) renderer.dispose();
+    scene.clear(); // (nothing kept alive through a stale reference to the scene)
   }
   // the player's collision: buildings, and water away from a street (a bridge's deck stays walkable)
   const walk = { ...block, hit: (x, y, r) => block.hit(x, y, r) || (wet(x, y) && roadD(x, y) > 9) };

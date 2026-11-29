@@ -171,6 +171,13 @@ class Session {
     const how = leg ? { rail: t("by train"), air: t("by plane"), road: t("by road"), ferry: t("by ferry") }[leg.leg.mode] : null;
     this.toast(t("You are in {here} — go to {there} with Travel", { here: this.cityName(), there: this.cityName(to) }) + (how ? ` (${how})` : ` (${t("several legs")})`));
   }
+  /** Let the shown scene go (G5d: the country stream, the locals and the renderer outlive it: nothing re-created). */
+  release() {
+    this.live.drop(); this.stream?.root.removeFromParent(); this.me?.removeFromParent();
+    this.world?.dispose(!!this.renderer && this.world.renderer === this.renderer);
+    for (const id of [...this.peers.keys()]) this.dropPeer(id);
+    this.bubbles = []; this.world = null; this.C = null; this.near = null;
+  }
   /** Keep the player's spot (resumed next time; no teleport). */
   keepPos() {
     if (!this.world || !this.cityId || this.ride || this.cruise) return; // (a trip under way: the last spot stands)
@@ -186,6 +193,13 @@ class Session {
   async enter(id, how = {}) { // how (G5d): {arrive: {x, y (map units), yaw}} the end of a trip; {car: kind} still riding
     this.$(".gm-loading").hidden = !!this.world; // (G5d: only the first entry has a loading screen; later ones cross-fade)
     if (this.world) this.el.classList.add("gm-xfade");
+    // phone (and the plain graphics tier): the old scene is let go before the new one loads and is built (never two
+    // scenes in memory at once: the 250 MB budget), behind the faded-out canvas; a desktop keeps it to the cross-fade
+    if ((this.phone || gfxGet() === "plain") && this.world) {
+      this.release();
+      await new Promise((ok) => setTimeout(ok, 120)); // (a turn of the event loop: idle-time GC)
+      if (S !== this) return false;
+    }
     const t0 = performance.now();
     let C;
     // the asset kit (assets.js: GLB models; core packs + the scene's landmarks) loads alongside; it never fails the scene.
@@ -200,6 +214,7 @@ class Session {
       if (S !== this) return false;
       this.toast(t("This city could not load. Check the connection and try again."));
       this.$(".gm-loading").hidden = !!this.world;
+      if (!this.world) this.failed(); // (a phone let the old scene go: the message stays, ← Atlas leaves)
       this.el.classList.remove("gm-xfade");
       return false;
     }
@@ -208,14 +223,12 @@ class Session {
     if (S !== this) return false;
     if (S !== this) return false; // left while it loaded (Esc during a trip or the first load): no world, no socket
     this.addStamps(C);
-    // G5d: the country stream, the locals and the renderer outlive the scene (nothing re-created, nothing pops)
-    this.live.drop(); this.stream?.root.removeFromParent(); this.me?.removeFromParent();
-    this.world?.dispose(!!this.renderer && this.world.renderer === this.renderer);
-    for (const id of [...this.peers.keys()]) this.dropPeer(id);
-    this.bubbles = [];
+    this.release();
     this.el.classList.remove("gm-intro");
     this.C = C; this.cityId = id;
-    this.world = this.W.buildWorld(C, { phone: this.phone, canvas: this.canvas, post: gfxGet() !== "plain", gpu, stream: true, renderer: this.renderer, transit: sched[0], travel: sched[1] });
+    const lean = this.phone || gfxGet() === "plain", built = await this.W.buildWorld(C, { phone: this.phone, canvas: this.canvas, post: gfxGet() !== "plain", gpu, stream: true, renderer: this.renderer, transit: sched[0], travel: sched[1], pause: lean ? () => new Promise((ok) => setTimeout(ok, 0)) : null });
+    if (S !== this) { built.dispose(!!this.renderer && built.renderer === this.renderer); return false; } // (left while it was built)
+    this.world = built;
     if (!gpu) this.renderer = this.world.renderer;
     if (!this.stream) this.stream = this.SM.createStream(this.world, { frame: C.map, base: this.world.base, half: C.half_m, phone: this.phone });
     else { this.stream.setFrame(C.map, this.world.base, C.half_m); this.stream.attach(this.world); }
@@ -515,6 +528,7 @@ class Session {
   /** Fix the hour (0–24, Vietnam time) instead of the clock; null = the clock again. */
   setHour(h) { this.hour = h == null ? null : +h; if (this.world) this.setDay(); }
   setDay() {
+    if (!this.world) return; // (between two scenes on a phone)
     const now = Date.now(), hour = this.hour ?? vnHour(now); // Vietnam time (core/clock.js)
     this.world.setDay(hour);
     this.applyClock(now);
@@ -525,6 +539,7 @@ class Session {
 
   // --- interacting ------------------------------------------------------------------------------------------------------
   checkNear(now) {
+    if (!this.world) return;
     let best = null, bd = Infinity;
     for (const it of this.world.items) {
       const d = Math.hypot(it.x - this.px, it.y - this.py);

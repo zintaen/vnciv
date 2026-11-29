@@ -35,10 +35,15 @@ export const NO_KIT = 1e7; // the "kitc" of a vertex no kit house replaces
  *  not as JS number arrays copied at the end (half the transient heap while a scene is built: the phone budget). */
 class Grow {
   constructor(T = Float32Array) { this.a = new T(1024); this.length = 0; }
-  push() {
-    const n = arguments.length;
-    if (this.length + n > this.a.length) { const b = new this.a.constructor(Math.max(this.a.length * 2, this.length + n)); b.set(this.a); this.a = b; }
-    for (let k = 0; k < n; k++) this.a[this.length++] = arguments[k];
+  push(p, q, r, s, t, u) { // (up to 6 values, never undefined; fixed parameters: no `arguments` object per call)
+    if (this.length + 6 > this.a.length) { const b = new this.a.constructor(this.a.length * 2); b.set(this.a); this.a = b; }
+    const a = this.a;
+    a[this.length++] = p;
+    if (q !== undefined) a[this.length++] = q;
+    if (r !== undefined) a[this.length++] = r;
+    if (s !== undefined) a[this.length++] = s;
+    if (t !== undefined) a[this.length++] = t;
+    if (u !== undefined) a[this.length++] = u;
     return this.length;
   }
   get v() { return this.a.subarray(0, this.length); }
@@ -130,7 +135,7 @@ export function aoAt(G, x, y, z, nx, ny) {
   for (const [c, sn] of AO_A) {
     const dx = nx * c - ny * sn, dy = nx * sn + ny * c;
     let m = 0;
-    for (const d of AO_D) { const dh = G.at(x + dx * d, y + dy * d) - z; if (dh > 0) m = Math.max(m, dh / Math.hypot(dh, d)); }
+    for (const d of AO_D) { const dh = G.at(x + dx * d, y + dy * d) - z; if (dh > 0) m = Math.max(m, dh / Math.sqrt(dh * dh + d * d)); }
     s += m;
   }
   return s / AO_A.length;

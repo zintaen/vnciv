@@ -9,7 +9,7 @@
 //   for (const t of tiles) { t.mesh.positions; t.mesh.colors; t.mesh.indices; t.trees; t.houses; t.lines; t.points }
 //   const xyz = await country.drapePath(leg.path, { mode: leg.mode, origin });  // a travel leg on the terrain
 import { openArchive, gunzip } from "../h3/pmtiles.js";
-import { segGrid } from "../../core/space.js";
+import { segDist } from "../../core/space.js";
 
 export const M_PER_UNIT = 200; // metres per atlas map unit (world.json km_per_unit 0.2)
 const WORLD = 16384, LEVELS = [5, 7, 9], MAX_TILES = 96;
@@ -116,22 +116,42 @@ export function getTile(z, x, y) {
  *  within REACH of the edge; read from the archive (a small cache of their lines only, never their houses' neighbours). */
 const REACH = 40, nLines = new Map();
 async function neighbourLines(t) {
-  const h = t.houses, q = (t.side / 65535) * M_PER_UNIT, S = 65535 * q, near = new Set();
+  const h = t.houses, q = (t.side / 65535) * M_PER_UNIT, S = 65535 * q, bit = (i, j) => 1 << ((i + 1) * 3 + j + 1);
+  let near = 0; // (the sides and corners with a house within reach: one bit each)
   for (let k = 0; k < h.x.length; k++) {
     const x = h.x[k] * q, y = h.y[k] * q, i = x < REACH ? -1 : x > S - REACH ? 1 : 0, j = y < REACH ? -1 : y > S - REACH ? 1 : 0;
-    if (i) near.add(`${i},0`); if (j) near.add(`0,${j}`); if (i && j) near.add(`${i},${j}`);
+    if (i) near |= bit(i, 0); if (j) near |= bit(0, j); if (i && j) near |= bit(i, j);
   }
   const out = [];
-  for (const d of near) { // (the neighbour's box: [0, U] in its own units, this tile beyond its side d)
-    const [dx, dy] = d.split(",").map(Number), key = `${t.x + dx}/${t.y + dy}|${d}`;
-    if (!nLines.has(key)) { // (kept: only its road / rail segments within reach of this side, one line each)
-      const P = REACH + 10, U = 65535, p = (P / S) * U, lo = (o) => (o > 0 ? -p : U - p), hi = (o) => (o > 0 ? p : U + p);
-      const x0 = dx ? lo(dx) : -p, x1 = dx ? hi(dx) : U + p, y0 = dy ? lo(dy) : -p, y1 = dy ? hi(dy) : U + p; // (this tile's box in the neighbour's units)
-      const crop = (lines) => { const out = []; for (const l of lines) { if ((l.kind !== 1 && l.kind !== 2) || l.flags & 2) continue; const a = l.xy; for (let i = 0; i + 3 < a.length; i += 2) if (!(Math.max(a[i], a[i + 2]) < x0 || Math.min(a[i], a[i + 2]) > x1 || Math.max(a[i + 1], a[i + 3]) < y0 || Math.min(a[i + 1], a[i + 3]) > y1)) out.push({ kind: l.kind, attr: l.attr, flags: l.flags, xy: [a[i], a[i + 1], a[i + 2], a[i + 3]] }); } return out; };
-      nLines.set(key, rawTile(9, t.x + dx, t.y + dy).then(async (g) => (g ? crop(decodeTile(await gunzip(g)).lines) : [])).catch(() => { nLines.delete(key); return []; }));
+  for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) {
+    if (!(near & bit(dx, dy))) continue;
+    const key = `${t.x + dx}/${t.y + dy}`;
+    if (!nLines.has(key)) { // (kept: only its road / rail segments within reach of one of its edges, one line each)
+      const p = ((REACH + 10) / S) * 65535;
+      nLines.set(key, rawTile(9, t.x + dx, t.y + dy).then(async (g) => (g ? edgeLines(await gunzip(g), p) : [])).catch(() => { nLines.delete(key); return []; }));
       while (nLines.size > MAX_TILES * 2) nLines.delete(nLines.keys().next().value);
     }
     out.push({ dx, dy, lines: await nLines.get(key) });
+  }
+  return out;
+}
+
+/** The drawn road / rail segments (no tunnels) of an encoded tile (decodeTile's layout) reaching within p tile units of
+ *  its border, one line each, read in place: a neighbour's heights, classes, houses and points are never decoded (the
+ *  phone's heap while the country streams in). */
+export function edgeLines(buf, p) {
+  const U = 65535;
+  const v = new DataView(buf);
+  if (v.getUint32(0, true) !== 0x01544356) throw new Error("not a VCT tile");
+  const G = v.getUint8(5), nl = v.getUint32(16, true);
+  const K = 32 + 2 * (G + 1) ** 2 + G * G, A = K + nl, F = A + nl, E = F + nl, XY = E + 4 * nl, out = [];
+  for (let i = 0, s = 0; i < nl; s = v.getUint32(E + 4 * i++, true)) {
+    const kind = v.getUint8(K + i), flags = v.getUint8(F + i), e = v.getUint32(E + 4 * i, true);
+    if ((kind !== 1 && kind !== 2) || flags & 2) continue;
+    for (let k = s; k + 1 < e; k++) {
+      const o = XY + 4 * k, ax = v.getUint16(o, true), ay = v.getUint16(o + 2, true), bx = v.getUint16(o + 4, true), by = v.getUint16(o + 6, true);
+      if (Math.min(ax, bx) < p || Math.max(ax, bx) > U - p || Math.min(ay, by) < p || Math.max(ay, by) > U - p) out.push({ kind, attr: v.getUint8(A + i), flags, xy: [ax, ay, bx, by] });
+    }
   }
   return out;
 }
@@ -153,28 +173,37 @@ export function rideWays() {
  *  (neighbourLines). → houses {x, y, size, angle} (a filtered copy). */
 export function clearHouses(t, ways = [], nbrs = []) {
   const q = (t.side / 65535) * M_PER_UNIT, s = t.side, x0 = t.x * s, y0 = t.y * s, pad = 40 / M_PER_UNIT, S = 65535 * q;
-  const rows = [];
-  const P = REACH + 10, far = (ax, ay, bx, by) => Math.max(ax, bx) < -P || Math.min(ax, bx) > S + P || Math.max(ay, by) < -P || Math.min(ay, by) > S + P;
+  const h = t.houses, n = h.x.length;
+  if (!n) return h;
+  // the houses in a grid of CELL m (typed arrays, counting sort); each drawn segment then visits the houses near it
+  // (no array per segment: a tile has tens of thousands of them, the phone's heap)
+  const CELL = 256, G = Math.ceil(S / CELL) + 1, cell = (v) => Math.max(0, Math.min(G - 1, Math.floor(v / CELL)));
+  const X = new Float64Array(n), Y = new Float64Array(n), R = new Float64Array(n), at = new Int32Array(G * G + 1), order = new Int32Array(n), drop = new Uint8Array(n);
+  let maxR = 0;
+  for (let k = 0; k < n; k++) { X[k] = h.x[k] * q; Y[k] = h.y[k] * q; R[k] = h.size[k] * Math.SQRT1_2; maxR = Math.max(maxR, R[k]); at[cell(Y[k]) * G + cell(X[k]) + 1]++; }
+  for (let c = 0; c < G * G; c++) at[c + 1] += at[c];
+  { const fill = at.slice(0, G * G); for (let k = 0; k < n; k++) order[fill[cell(Y[k]) * G + cell(X[k])]++] = k; }
+  let dropped = 0;
+  const seg = (hw, ax, ay, bx, by) => { // a house goes when its circle reaches into the buffered segment
+    const e = hw + maxR, i0 = cell(Math.min(ax, bx) - e), i1 = cell(Math.max(ax, bx) + e), j0 = cell(Math.min(ay, by) - e), j1 = cell(Math.max(ay, by) + e);
+    if (Math.max(ax, bx) + e < 0 || Math.min(ax, bx) - e > S || Math.max(ay, by) + e < 0 || Math.min(ay, by) - e > S) return;
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) for (let m = at[j * G + i], end = at[j * G + i + 1]; m < end; m++) {
+      const k = order[m];
+      if (!drop[k] && segDist(X[k], Y[k], ax, ay, bx, by) - hw < R[k]) { drop[k] = 1; dropped++; }
+    }
+  };
   for (const { dx = 0, dy = 0, lines } of [{ lines: t.lines }, ...nbrs]) for (const l of lines) {
     if ((l.kind !== 1 && l.kind !== 2) || l.flags & 2) continue;
-    const hw = l.kind === 1 ? ([14, 10, 8][l.attr] || 8) / 2 : 2.25, ox = dx * S, oy = dy * S;
-    if (!dx && !dy) { const r = [hw]; for (let i = 0; i < l.xy.length; i += 2) r.push(l.xy[i] * q, l.xy[i + 1] * q); rows.push(r); continue; }
-    for (let i = 0; i + 3 < l.xy.length; i += 2) { // a neighbour's line: only its segments within reach of this tile
-      const ax = l.xy[i] * q + ox, ay = l.xy[i + 1] * q + oy, bx = l.xy[i + 2] * q + ox, by = l.xy[i + 3] * q + oy;
-      if (!far(ax, ay, bx, by)) rows.push([hw, ax, ay, bx, by]);
-    }
+    const hw = l.kind === 1 ? ([14, 10, 8][l.attr] || 8) / 2 : 2.25, ox = dx * S, oy = dy * S, a = l.xy;
+    for (let i = 0; i + 3 < a.length; i += 2) seg(hw, a[i] * q + ox, a[i + 1] * q + oy, a[i + 2] * q + ox, a[i + 3] * q + oy);
   }
   for (const w of ways) for (let i = 1; i + 3 < w.length; i += 2) { // (only the segments near this tile)
-    const [ax, ay, bx, by] = [w[i], w[i + 1], w[i + 2], w[i + 3]];
+    const ax = w[i], ay = w[i + 1], bx = w[i + 2], by = w[i + 3];
     if (Math.max(ax, bx) < x0 - pad || Math.min(ax, bx) > x0 + s + pad || Math.max(ay, by) < y0 - pad || Math.min(ay, by) > y0 + s + pad) continue;
-    rows.push([w[0], (ax - x0) * M_PER_UNIT, (ay - y0) * M_PER_UNIT, (bx - x0) * M_PER_UNIT, (by - y0) * M_PER_UNIT]);
+    seg(w[0], (ax - x0) * M_PER_UNIT, (ay - y0) * M_PER_UNIT, (bx - x0) * M_PER_UNIT, (by - y0) * M_PER_UNIT);
   }
-  const h = t.houses;
-  if (!rows.length) return h;
-  const g = segGrid(rows, (r) => r[0], 40), keep = [];
-  for (let k = 0; k < h.x.length; k++) { const rad = h.size[k] * Math.SQRT1_2; if (g.clear(h.x[k] * q, h.y[k] * q, rad) >= rad) keep.push(k); }
-  if (keep.length === h.x.length) return h;
-  const pick = (a) => { const o = new a.constructor(keep.length); keep.forEach((k, i) => { o[i] = a[k]; }); return o; };
+  if (!dropped) return h;
+  const pick = (a) => { const o = new a.constructor(n - dropped); for (let k = 0, i = 0; k < n; k++) if (!drop[k]) o[i++] = a[k]; return o; };
   return { x: pick(h.x), y: pick(h.y), size: pick(h.size), angle: pick(h.angle) };
 }
 

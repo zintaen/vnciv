@@ -61,11 +61,14 @@ export function createMotion({ requestDraw }) {
   // a minute): it holds still only while the window is not focused (another app or tab in front; a hidden tab already
   // stops the loop through enabled()). An embed in someone's article counts as looked at while it is visible.
   const framed = (() => { try { return window.top !== window; } catch { return true; } })();
-  let focused = framed || (document.hasFocus?.() ?? true);
+  // Starts as looked at whenever the tab shows: right after typing the address and Enter, the focus is still in the
+  // browser's address bar (hasFocus() false), and the map stood still until the first scroll or click. Only a real
+  // blur (another app or tab in front) stops it; a hidden tab stops through enabled().
+  let focused = true;
   const wake = () => { if (!focused) { focused = true; requestDraw(); } };
   globalThis.addEventListener?.("focus", wake);
   if (!framed) globalThis.addEventListener?.("blur", () => { focused = false; });
-  for (const ev of ["pointerdown", "keydown", "wheel", "touchstart"]) globalThis.addEventListener?.(ev, wake, { passive: true, capture: true });
+  for (const ev of ["pointerdown", "pointermove", "keydown", "wheel", "touchstart"]) globalThis.addEventListener?.(ev, wake, { passive: true, capture: true });
 
   const isActive = (it) => {
     try { return !!it.active?.(); } catch (err) { warn(it, err); return false; }

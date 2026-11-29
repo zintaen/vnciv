@@ -165,6 +165,11 @@ CHECKS = [
     overlaps(844, 390),
     # --- battery ---
     idle("idle: home stops drawing when the window loses focus and wakes on focus", ""),
+    # opened from the address bar the document has no focus yet (hasFocus() false): motion still runs with no input
+    dict(name="first load moves with no input even while the address bar holds focus", url="",
+         init=CLOCK + ";Document.prototype.hasFocus = () => false",
+         steps=[("wait", 3000), ("js", f"({FRAMES})(2000).then((n) => window.__F = n)"), ("wait", 2100)],
+         expect="window.__F >= 20 || (console.log('frames', __F), false)"),
     # traffic (planes, ships, trains) is what animates over a lens (on by default)
     idle("idle: a lens stops drawing when unfocused and wakes on focus", "#lens=density&layers=traffic"),
     idle("idle: an advisor stops drawing when unfocused and wakes on focus", "#advisor=land"),

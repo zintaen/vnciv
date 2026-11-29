@@ -18,6 +18,7 @@ export default {
   "{dish}: {desc}.": "{dish}: {desc}.",
   "{festival}: day {day} of lunar month {month}, next on {date}.": "{festival}: ngày {day} tháng {month} âm lịch, lần tới vào {date}.",
   "{festival}: day {day} of lunar month {month}.": "{festival}: ngày {day} tháng {month} âm lịch.",
+  "{festival}: {when}.": "{festival}: {when}.",
   "{place} ({kind}) is worth the trip.": "{place} ({kind}) rất đáng để đi.",
   "{village}: its craft is {craft}.": "{village}: nghề {craft}.",
   "{name}: on UNESCO's list of heritage in need of urgent safeguarding since {year}.": "{name}: thuộc Danh sách di sản văn hóa phi vật thể cần bảo vệ khẩn cấp của UNESCO từ năm {year}.",

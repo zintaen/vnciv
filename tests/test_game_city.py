@@ -34,7 +34,12 @@ class Files(unittest.TestCase):
             with self.subTest(cid):
                 c = {"id": cid}
                 d = json.loads(txt)
-                self.assertEqual(list(d), KEYS)
+                self.assertEqual(list(d), KEYS + (["occupied_since"] if cid in G.OCCUPIED else []))
+                if cid in G.OCCUPIED:  # land, reefs and the island's name only (J9)
+                    self.assertEqual(d["occupied_since"], G.OCCUPIED[cid])
+                    for k in ("buildings", "buildings_ms", "roads", "rivers", "parks", "rail", "stations", "markets"):
+                        self.assertEqual(d[k], [], k)
+                    self.assertEqual({l["from"] for l in d["landmarks"]}, {"places"})
                 self.assertEqual(d["id"], c["id"])
                 self.assertEqual(d["province"], self.states[d["state_abbr"]])
                 self.assertLessEqual(len(gzip.compress(txt.encode(), 9)), budget + 5000)  # + rules and stats

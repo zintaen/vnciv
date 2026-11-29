@@ -240,7 +240,7 @@ TRUONG_SA_BOX = (6.0, 12.5, 111.0, 118.0)
 
 
 def archipelago_islands():
-    """[{name, en, lon, lat, group}] from the Wikidata archipelago query, inside each archipelago's box."""
+    """[{name, lon, lat, group}] from the Wikidata archipelago query, inside each archipelago's box."""
     from ..sources import HOANG_SA, TRUONG_SA
     d = json.loads((RAW / "wikidata" / "archipelago.json").read_text())["results"]["bindings"]
     out, seen = [], set()
@@ -252,10 +252,8 @@ def archipelago_islands():
             if name in names and a0 < lat < a1 and o0 < lon < o1 and name not in seen:
                 seen.add(name)
                 label = name if name.startswith(("Đảo", "Đá")) else ("Đảo " + name if name != "Hoàng Sa" else "Đảo Hoàng Sa")
-                en = r.get("en", {}).get("value")
-                if en:  # Wikidata's disambiguators ("Woody Island (SCS)", "Rocky Island, South China Sea"): the sea is Biển Đông
-                    en = re.sub(r"\s*\(SCS\)$|, South China Sea$", "", en)
-                out.append({"name": label, "en": en, "lon": lon, "lat": lat, "group": group})
+                # no English label: Wikidata's are often the occupiers' names (Nanshan, Taiping, Pag-asa, Quanfu...)
+                out.append({"name": label, "lon": lon, "lat": lat, "group": group})
     return out
 
 

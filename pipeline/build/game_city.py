@@ -50,6 +50,9 @@ SIZE = {"centre": dict(half_m=1500, max_gz=350_000), "seat": dict(half_m=1000, m
 KEEP_ID = {"SG": "hcm", "HN": "hn", "DN": "dn"}
 # the archipelago scenes: the island whose name the archipelago bears in Vietnamese (places.json, Wikidata position)
 ISLANDS = {"hoang_sa": ("hoang-sa", "Đảo Hoàng Sa", "DNA"), "truong_sa": ("truong-sa", "Đảo Trường Sa Lớn", "KHO")}
+# Vietnam's sovereignty under foreign occupation (scene id → since): the structures OSM maps there were built under the
+# occupation, so the scene draws land, reefs and the island's name only, with an on-screen note (occupied_since)
+OCCUPIED = {"hoang-sa": 1974}
 
 
 def slug(name):
@@ -112,7 +115,7 @@ def city_list():
         lon, lat = proj.inverse(p["x"], p["y"])
         out.append(dict(id=cid, name=arch["name"], name_en=None, kind="island", state_abbr=abbr, former=None,
                         iso=None, island=island, island_en=p.get("en"), lon=lon, lat=lat, **SIZE["island"],
-                        centre_from=f"{island} ({p.get('en')}) at its Wikidata coordinates as placed in the atlas's "
+                        centre_from=f"{island} at its Wikidata coordinates as placed in the atlas's "
                         f"places.json (map units {p['x']}, {p['y']})"))
     ids = [c["id"] for c in out]
     assert len(set(ids)) == len(ids) == 65, ids
@@ -595,6 +598,11 @@ def build_city(c, wonders, proj, islands=()):
     P = lambda ll: [((lon - c["lon"]) * c["kx"], (lat - c["lat"]) * c["ky"]) for lon, lat in ll]
     inside = lambda p: abs(p[0]) <= H and abs(p[1]) <= H
     raw = c["raw"]
+    occ = OCCUPIED.get(c["id"])
+    if occ:  # coastline (land, sea) and reefs only
+        raw = dict(raw, buildings=[], roads=[], rivers=[], rail=[], points=[],
+                   areas=[a for a in raw["areas"] if a[0].get("natural") == "reef"])
+        c["ms"] = []
 
     # buildings: every vertex inside the square; nearest first under the caps. bl rows: [dist, src, row, lonlat, ms]
     bl, n_osm, osm_rings = [], 0, []
@@ -747,6 +755,8 @@ def build_city(c, wonders, proj, islands=()):
         stations=sorted(stations, key=lambda s: s["name"]), markets=sorted(markets, key=lambda s: s["name"]),
         landmarks=landmarks, terrain=c["terrain"], stats={},
         kind=c["kind"], former=c.get("former"), base=base, land=land, reefs=reefs, buildings_ms=[])
+    if occ:
+        out["occupied_since"] = occ
     if any(l["from"] == "wonders" for l in landmarks):
         out["sources"].append("wikidata")
     if any(l["from"] == "places" for l in landmarks):
@@ -861,6 +871,11 @@ def rules(c, capped, k, n, cap_r, max_gz=MAX_GZ):
     r.append("land: closed natural=coastline rings wholly inside the square (islands), drawn as land over the water; "
              "base = 'sea' when the square has such rings and no coastline crosses its edge (an island scene: the "
              "ground is sea), else 'land'. reefs: natural=reef areas, outer rings, clipped, simplified at 1 m.")
+    if OCCUPIED.get(c["id"]):
+        r.append(f"{c['island']}: Vietnam's sovereignty, under foreign occupation since {OCCUPIED[c['id']]} "
+                 f"(occupied_since). The buildings, roads and other features OSM maps there were built under the "
+                 f"occupation, so this scene keeps only the land (natural=coastline), reefs and the island's name; "
+                 f"buildings, roads, rivers, rail, parks, water areas, stations, markets and OSM landmarks are left out.")
     r.append("OSM shows what volunteers have mapped: buildings, heights and levels are missing in places, so blank "
              "ground is not proof of no building.")
     return r

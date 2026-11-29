@@ -238,7 +238,7 @@ class Session {
     this.play?.entered(id, this.via); // G3 hook (via: the travel leg of a trip, else a switch)
     L.saveSave(globalThis.localStorage, this.save);
     this.$(".gm-city").textContent = this.cityName();
-    this.$(".gm-note").innerHTML = esc(t("Buildings: OpenStreetMap footprints, heights from OSM or the GHSL 100 m average (pale = no height known). People, vehicles, boats and trains move for illustration, not real traffic.")) + ` © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> (ODbL) · GHSL (CC BY 4.0)${C.buildings_ms?.length ? " · Microsoft Building Footprints (ODbL)" : ""}`;
+    this.$(".gm-note").innerHTML = (C.occupied_since ? `<b>${esc(this.occupiedNote())}</b> · ` : "") + esc(t("Buildings: OpenStreetMap footprints, heights from OSM or the GHSL 100 m average (pale = no height known). People, vehicles, boats and trains move for illustration, not real traffic.")) + ` © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> (ODbL) · GHSL (CC BY 4.0)${C.buildings_ms?.length ? " · Microsoft Building Footprints (ODbL)" : ""}`;
     this.stream.attribution.then((attr) => { if (attr && this.C === C) this.$(".gm-note").insertAdjacentText("beforeend", ` · ${t("Terrain around the city")}: ${attr.slice(Math.max(0, attr.indexOf("produced using")))}`); });
     this.setDay();
     this.resize();
@@ -607,6 +607,7 @@ class Session {
     if (!st) return;
     const y = String(st.years?.population ?? "").slice(0, 4);
     this.card(t("Welcome to {city}", { city: this.cityName() }), t("Province: {p}", { p: st.name }), [
+      ...(this.C.occupied_since ? [{ text: this.occupiedNote(), src: null }] : []),
       { text: t("{p}: population {n} ({y}), {d} people per km².", { p: st.name, n: int(st.population), y, d: int(st.density) }), src: { label: t("NSO Statistical Yearbook, {y}", { y }), url: "https://www.nso.gov.vn/" } },
       { text: t("This square: {b} buildings, {r} road pieces, {m} markets and {l} landmarks from OpenStreetMap.", { b: int(this.C.buildings.length), r: int(this.C.roads.length), m: int(this.C.markets.length), l: int(this.C.landmarks.filter((l) => l.from !== "passport").length) }), src: { label: "OpenStreetMap", url: "https://www.openstreetmap.org/copyright" } },
       ...(this.C.buildings_ms?.length ? [{ text: t("Plus {n} building footprints from Microsoft where OpenStreetMap has none.", { n: int(this.C.buildings_ms.length) }), src: { label: "Microsoft Building Footprints (ODbL)", url: "https://github.com/microsoft/GlobalMLBuildingFootprints" } }] : []),
@@ -615,6 +616,8 @@ class Session {
         : t("Walk with WASD or the arrow keys (Shift runs), drag to look, E to interact, Esc to go back to the atlas."), src: null },
     ]);
   }
+  /** Hoàng Sa (scene occupied_since, game_city.py OCCUPIED): drawn as land, reefs and the island's name only. */
+  occupiedNote() { return t("Vietnam's sovereignty; under foreign occupation since {year}", { year: this.C.occupied_since }); }
   card(title, sub, rows) {
     const c = this.$(".gm-card");
     c.innerHTML = `<button type="button" class="gm-x" data-act="close-card" aria-label="${esc(t("Close"))}">✕</button><h3>${esc(title)}</h3>${sub ? `<p class="gm-sub">${esc(sub)}</p>` : ""}<ul>${rows.map((r) => `<li>${esc(r.text)}${r.src ? ` <span class="gm-src">— ${/^https?:\/\//.test(r.src.url || "") ? `<a href="${esc(r.src.url)}" target="_blank" rel="noopener">${esc(r.src.label)}</a>` : esc(r.src.label)}</span>` : ""}</li>`).join("")}</ul>`;

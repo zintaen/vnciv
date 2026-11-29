@@ -126,7 +126,20 @@ def build():
                      "phổ biến ở Việt Nam\", 2022), renormalised over those 16; Hoàng / Vũ in the north, Huỳnh / Võ in "
                      "the south (one Hán character, two regional spellings; region = the province centre's side of "
                      "16.2°N, as quests.json). Middle and given names: an unweighted illustrative list of names used "
-                     "for anyone (no Văn / Thị). Any match with a real person is a coincidence.",
+                     "for anyone (no Văn / Thị). Any match with a real person is a coincidence. Limitation: the "
+                     "surnames are the most common ones nationwide, the same in every province, and ethnicity is "
+                     "deliberately not modelled, so names do not reflect the ethnic make-up of a province (in Cao "
+                     "Bằng and Hà Giang, for example, 95% and 88% of the people belong to ethnic minorities: NSO 2019 census, "
+                     "Table 2, the former provinces).",
+            "names_vi": "Họ được chọn theo tỉ lệ của 16 họ phổ biến nhất (bảng của Wikipedia tiếng Việt lấy từ \"100 "
+                        "họ phổ biến ở Việt Nam\", 2022), chuẩn hóa lại trên 16 họ đó; Hoàng / Vũ ở phía bắc, Huỳnh / "
+                        "Võ ở phía nam (cùng một chữ Hán, hai cách viết theo vùng; vùng = phía của trung tâm tỉnh so với "
+                        "vĩ tuyến 16,2°B, như quests.json). Tên đệm và tên: một danh sách minh họa, không trọng số, "
+                        "gồm những tên ai cũng có thể mang (không có Văn / Thị). Nếu trùng tên người thật thì chỉ là "
+                        "ngẫu nhiên. Hạn chế: các họ là những họ phổ biến nhất trên cả nước, giống nhau ở mọi tỉnh, và "
+                        "dân tộc cố ý không được mô phỏng, nên tên không phản ánh thành phần dân tộc của một tỉnh (ví "
+                        "dụ ở Cao Bằng và Hà Giang, 95% và 88% dân số là người dân tộc thiểu số: Tổng điều tra dân số 2019 "
+                        "của Tổng cục Thống kê, Biểu 2, theo tỉnh cũ).",
             "age": "Age groups by the province's population-weighted mean of its former provinces' shares aged 0–14 "
                    "and 65+ (NSO 2024 intercensal survey, Table 5). Children are drawn as school pupils aged 6–14, "
                    "working age 15–64, elderly 65–89 (ages inside a group are uniform: illustrative).",

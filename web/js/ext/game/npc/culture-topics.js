@@ -87,7 +87,7 @@ function topics(C) {
     } },
     { id: "culture-festival", order: 17, icon: "🏮", label: () => t("Any festivals around here?"), when: has("festivals"), answer: (ctx) => {
       const fs = itemsHere(C, ctx, "festivals").map((f) => ({ f, d: nextDate(f, ctx.now) })).sort((a, b) => (a.d || "9") < (b.d || "9") ? -1 : 1);
-      const out = fs.slice(0, 2).map(({ f, d }) => ({ text: d ? t("{festival}: day {day} of lunar month {month}, next on {date}.", { festival: f.vi, day: f.day, month: f.month, date: day(d) })
+      const out = fs.slice(0, 2).map(({ f, d }) => ({ text: f.when_vi ? t("{festival}: {when}.", { festival: nm(f), when: en() ? f.when_en : f.when_vi }) : d ? t("{festival}: day {day} of lunar month {month}, next on {date}.", { festival: f.vi, day: f.day, month: f.month, date: day(d) })
         : t("{festival}: day {day} of lunar month {month}.", { festival: f.vi, day: f.day, month: f.month }), src: srcOf(C, f) }));
       return { lines: out, follow: fs.slice(0, 1).map(({ f }) => journal("festival", f, C)) };
     } },

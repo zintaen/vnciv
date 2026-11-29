@@ -256,7 +256,7 @@ export function moreChapters(D, H) {
         { title: t("Vietnam's sea"), lens: null, year: null, layers: ["places"], cam: { x: null, y: null, z: 0 },
           facts: facts(hs && ts && t("Hoàng Sa belongs to {a} and Trường Sa to {b}.", { a: hs.owner, b: ts.owner })), cite: [cite("Wikidata", "https://www.wikidata.org/")] },
         arch(hs, E.find((e) => /Hoàng Sa|Paracel/.test(e.title + e.place))),
-        arch(ts, E.find((e) => /Trường Sa|Spratly|Gạc Ma|Johnson/.test(e.title + e.place))),
+        arch(ts, E.find((e) => /Gạc Ma|Johnson/.test(e.title + e.place)) || E.find((e) => /Trường Sa|Spratly/.test(e.title + e.place))),
         fish && { title: t("Fishing grounds"), lens: "fishery_production", year: 2025, cam: { x: null, y: null, z: 0 },
           facts: facts(t("Fishery production (catch and aquaculture): {v} in {y}.", { v: yieldValue({ unit: "tonnes" }, fish), y: 2025 }),
             ftop && t("Most: {name}, {v}.", { name: st(ftop.a)?.name || ftop.a, v: yieldValue({ unit: "tonnes" }, ftop.v) })),

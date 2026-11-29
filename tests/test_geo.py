@@ -37,7 +37,8 @@ class TestGeo(unittest.TestCase):
         self.assertTrue(all(r["ele"] >= 1500 or r.get("wd") for r in d["peaks"]))
         self.assertTrue(all(r["km2"] >= 1 for r in d["lakes"]))
         self.assertTrue(all(r["ha"] >= 20 for r in d["parks"]))
-        self.assertTrue(all(r["sl"] >= 4 for r in d["battles"]))
+        self.assertTrue(all(r["sl"] >= 2 for r in d["battles"]))
+        self.assertTrue(any(r["sl"] < 4 for r in d["battles"]), "Vietnamese article + 1 other language is enough")
         self.assertTrue(all(1 <= r["month"] <= 12 and 1 <= r["day"] <= 30 and r["cal"] == "lunar" for r in d["festivals"]))
         self.assertTrue(all(r.get("cls") in (None, "intl", "main", "minor") for r in d["gates"]))
 

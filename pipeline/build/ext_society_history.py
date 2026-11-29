@@ -14,6 +14,7 @@ import gzip
 import html
 import json
 import re
+import unicodedata
 import urllib.parse
 
 from ..fetch import RAW, ROOT
@@ -87,10 +88,11 @@ def wiki_url(name):
 
 
 def web_text(name):
-    """An official page (web.json) as plain text: tags dropped, entities decoded, white space collapsed."""
+    """An official page (web.json) as plain NFC text: tags dropped, entities decoded, white space collapsed (some
+    portal pages mix decomposed accents, e.g. the 2025 commune resolutions)."""
     b = (RAW / WEB_SOURCE / name).read_bytes()
     b = gzip.decompress(b) if b[:2] == b"\x1f\x8b" else b
-    return re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", b.decode("utf-8"))))
+    return re.sub(r"\s+", " ", unicodedata.normalize("NFC", html.unescape(re.sub(r"<[^>]+>", " ", b.decode("utf-8")))))
 
 
 def check_sentence(eid, name, evidence, label=None):

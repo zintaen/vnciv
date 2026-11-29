@@ -70,8 +70,9 @@ SOURCES = [
          publisher="Government of Vietnam (xaydungchinhsach.chinhphu.vn); National Assembly newspaper (daibieunhandan.vn)",
          homepage="https://xaydungchinhsach.chinhphu.vn/",
          license="No licence stated; official news, quoted with attribution",
-         description="Pages announcing National Assembly Standing Committee resolutions on new wards (2026), cited by "
-         "History events whose details are not yet on Wikipedia. Each event keeps the page's sentence that states them.",
+         description="Pages announcing National Assembly Standing Committee resolutions on new wards (2026), and the full "
+         "texts of the 2025 resolutions that made the special zones of Hoàng Sa (Đà Nẵng) and Trường Sa (Khánh Hòa), cited "
+         "by History events whose details are not yet on Wikipedia. Each event keeps the page's sentence that states them.",
          used_for=["History list and timeline events"],
          files=[(u, n) for n, u in json.loads(WEB.read_text(encoding="utf-8")).items()] if WEB.exists() else []),
 ]

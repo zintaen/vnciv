@@ -41,6 +41,14 @@ class TestPlacesAudit(unittest.TestCase):
             for b in towns[i + 1:]:
                 self.assertGreater(math.dist((a["x"], a["y"]), (b["x"], b["y"])), 25, (a["name"], b["name"]))
 
+    def test_archipelago_islands_have_no_english_label(self):
+        # Wikidata's English labels are often the occupiers' names (Nanshan, Taiping, Pag-asa, Quanfu, Chenhang)
+        islands = json.loads((DATA / "places.json").read_text())["islands"]
+        arch = [i for i in islands if i["group"] in ("hoang_sa", "truong_sa")]
+        self.assertTrue(arch)
+        for i in arch:
+            self.assertNotIn("en", i, i["name"])
+
 
 if __name__ == "__main__":
     unittest.main()

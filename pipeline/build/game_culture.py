@@ -418,6 +418,71 @@ def build_festivals(P, geo, seasons):
     return out
 
 
+# Festivals of ethnic minorities, which the Kinh festival list of geo.json does not carry. Names as the list of national
+# intangible heritage words them; when_vi / when_en = the timing in our own words after the festival's article, each
+# quote a phrase of that article the build checks; states = the provinces where the list inscribes it (listed = the
+# list's rows matching `listed`), or for the Khmer New Year, not on that list, the region region_quote names.
+MINORITY_FESTIVALS = [
+    dict(id="kate", vi="Lễ hội Katê của người Chăm", en="Katê festival of the Chăm people", article="Lễ hội Katé",
+         listed=r"^Lễ hội Kat[eéê]\b", cal="cham", month=7, day=1,
+         quotes=["Thường được tổ chức vào 1 tháng 7 theo lịch của người Chăm (khoảng 25/9 đến 25/10 [[dương lịch]])"],
+         when_vi="ngày 1 tháng 7 lịch Chăm (khoảng 25/9 đến 25/10 dương lịch)",
+         when_en="day 1 of month 7 of the Chăm calendar (about 25 September to 25 October)"),
+    dict(id="ok-om-bok", vi="Lễ hội Ok Om Bok của người Khmer", en="Ok Om Bok festival of the Khmer people",
+         article="Lễ hội Ok om bok", listed=r"^Lễ hội Ok Om Bok\b", cal="lunar", month=10, day=15,
+         quotes=["vào khoảng [[Rằm tháng 10]] [[Âm lịch]] hằng năm (do cách tính thời gian có sự chênh lệch)"],
+         when_vi="khoảng rằm tháng 10 âm lịch (cách tính lịch khác nhau nên ngày có thể lệch)",
+         when_en="around day 15 of lunar month 10 (calendars are reckoned differently, so the day can vary)"),
+    dict(id="chol-chnam-thmay", vi="Lễ hội Chôl Chnăm Thmây của người Khmer",
+         en="Chôl Chnăm Thmây, the Khmer New Year", article="Lễ hội Chol Chnam Thmay", listed=None, cal="khmer",
+         month=None, day=None,
+         quotes=["khoảng đầu [[tháng Chét]] của [[Phật lịch|lịch Phật giáo]] Khmer (khoảng giữa tháng 4 [[dương lịch]]",
+                 "Kéo dài trong 3 ngày, [[năm nhuận]] kéo dài 4 ngày"],
+         when_vi="đầu tháng Chét lịch Khmer (khoảng giữa tháng 4 dương lịch), 3 ngày (4 ngày vào năm nhuận)",
+         when_en="early in the Khmer month of Chét (about mid-April), 3 days (4 in a leap year)",
+         region_article="Người Khmer (Việt Nam)",
+         region_quote="Người Khmer là dân tộc thiểu số sinh sống tại vùng [[Đồng bằng Sông Cửu Long]]"),
+    dict(id="gau-tao", vi="Lễ hội Gầu Tào của người Mông", en="Gầu Tào festival of the Mông people",
+         article="Lễ hội gầu tào", listed=r"^Lễ hội gầu tào\b", cal="lunar", month=1, day=1,
+         quotes=["Thời gian mở hội thường trong khoảng từ ngày mồng một đến ngày 15 tháng giêng"],
+         when_vi="thường trong khoảng mùng 1 đến 15 tháng Giêng âm lịch",
+         when_en="usually between days 1 and 15 of the first lunar month"),
+    dict(id="long-tong", vi="Lễ hội Lồng Tồng của người Tày", en="Lồng Tồng festival of the Tày people",
+         article="Lễ hội Lồng tồng", listed=r"^Lễ hội Lồng tồng\b", cal="lunar", month=None, day=None,
+         quotes=["Tùy theo từng nơi", "tại Chiêm Hóa thường tổ chức lễ hội vào mùng 8 tháng Giêng"],
+         when_vi="ngày tùy từng nơi; ở Chiêm Hóa thường vào mùng 8 tháng Giêng âm lịch",
+         when_en="the day varies from place to place; in Chiêm Hóa usually day 8 of the first lunar month"),
+]
+NATIONAL_ICH = "Danh sách Di sản văn hóa phi vật thể quốc gia (Việt Nam)"
+
+
+def build_minority_festivals(P, wiki):
+    art = lambda t: wiki["fest_" + t.replace(" ", "_") + ".wiki"].read_text(encoding="utf-8")
+    rows = [r for _, head, rs in tables(art(NATIONAL_ICH)) if head[:3] == ["Tên di sản", "Loại hình", "Địa điểm"]
+            for r in rs]
+    assert len(rows) > 400, len(rows)
+    out = []
+    for f in MINORITY_FESTIVALS:
+        text = art(f["article"])
+        for q in f["quotes"]:
+            assert q in text, f"{f['article']}: the quoted phrase is gone, re-read the article: {q!r}"
+        if f["listed"]:
+            hits = [r for r in rows if re.search(f["listed"], strip(r[0]), re.I)]
+            listed = [dict(place=strip(r[2]), year=int(re.search(r"\d{4}", strip(r[3])).group())) for r in hits]
+            places = [h for r in hits for h in P.in_text(strip(r[2]))]
+            basis, url = "national_list", wurl(NATIONAL_ICH)
+        else:
+            assert f["region_quote"] in art(f["region_article"]), f"{f['region_article']}: region phrase gone"
+            listed, places = [], P.in_links(links(f["region_quote"]))
+            basis, url = "region", wurl(f["region_article"])
+        assert places, f["id"]
+        out.append(dict(id="fest-" + f["id"], vi=f["vi"], en=f["en"], cal=f["cal"], month=f["month"], day=f["day"],
+                        solar=None, when_vi=f["when_vi"], when_en=f["when_en"], states=sorted({h[0] for h in places}),
+                        formers=sorted({h[1] for h in places if h[1]}), at=None, approx=False, basis=basis,
+                        listed=listed, wiki=wurl(f["article"]), url=url, src=WIKI))
+    return out
+
+
 def build_landscapes(P, wd_files):
     rows = json.loads(wd_files["landscapes.json"].read_text())["results"]["bindings"]
     order = ["waterfall", "cave", "beach", "lagoon", "pass", "bay"]  # an item in two classes takes the more specific
@@ -630,7 +695,7 @@ def build():
     ich = build_ich(P, wiki)
     dishes = build_dishes(P, wiki)
     crafts = build_crafts(P, wiki, geo)
-    festivals = build_festivals(P, geo, seasons)
+    festivals = build_festivals(P, geo, seasons) + build_minority_festivals(P, wiki)
     landscapes = build_landscapes(P, wd_files)
     def core(n):  # a festival's own name: without the leading "Lễ hội / Hội" and "miếu / đền / chùa"; two words at least
         w = key(n).split()
@@ -718,7 +783,16 @@ def build():
             "festivals": "geo.json festivals (Vietnamese Wikipedia list of festivals, placed; its rule there) with "
                          "seasons.json solar dates for lunar years 2025–2028 (Hồ Ngọc Đức's calendar). approx = placed "
                          "at the most specific place named, not at the festival's own article. states = geo.json's province; "
-                         "where the point's hex lies across a border (Yên Tử), at.state is the hex's and at.former is null.",
+                         "where the point's hex lies across a border (Yên Tử), at.state is the hex's and at.former is null. "
+                         "That list holds Kinh festivals only, so five festivals of ethnic minorities are added from "
+                         "their Vietnamese Wikipedia articles (Katê, Ok Om Bok, Chôl Chnăm Thmây, Gầu Tào, Lồng Tồng; "
+                         "named as the list of national intangible heritage words them): when_vi / when_en = the timing "
+                         "in our own words after the article (a quoted phrase of it is checked by the build; cal = lunar, "
+                         "cham or khmer, month / day only where the article gives one; solar = null, as the articles "
+                         "give an approximate or local day); states = the provinces where Danh sách Di sản văn hóa phi "
+                         "vật thể quốc gia inscribes it (basis national_list; listed = those rows: place and year), or, "
+                         "for Chôl Chnăm Thmây, which that list does not carry, the region where Người Khmer (Việt Nam) "
+                         "says the Khmer live, Đồng bằng sông Cửu Long (basis region); no position.",
             "landscapes": "Wikidata items in Viet Nam with a coordinate that are instances of bay, bight, beach, "
                           "cave, waterfall, mountain pass, gap or lagoon, with a Vietnamese label, inside Viet Nam's "
                           "land or within four hexes (20 km) of it; one per item (kind: waterfall, cave, beach, lagoon, pass, bay, the first of its classes), sorted by "
@@ -742,7 +816,7 @@ def build():
                        "Nam Trung Bộ and Nam Bộ); null for Tây Nguyên, which the article does not place. Words of a "
                        "dialect, not a description of the people who speak it.",
             "people": "No person, ethnicity, religion or other sensitive attribute is attached to anyone. Ethnic "
-                      "cultures appear only as the sources name them (UNESCO elements, building types) and are "
+                      "cultures appear only as the sources name them (UNESCO elements, building types, festivals) and are "
                       "described in neutral words.",
             "activities": "act per category for the game: dishes eat, crafts visit, festivals join, ich watch (craft "
                           "elements visit), landscapes view, markets ride (a boat), architecture visit.",

@@ -5,6 +5,7 @@
 // (unless the page has ?telemetry=1), or after a request fails (a function not deployed yet costs one request).
 //  * errors: uncaught errors and unhandled rejections; at most 5 per page view, each message once.
 //  * events: an allow-list of names and props (EVENTS); at most 60 per page view. Never a search query.
+// Performance buckets go separately, once per visit, to the site's own Worker: app/perf.js (same opt-out rule).
 import { TELEMETRY_ENDPOINT } from "./config.js";
 import { VERSION } from "./version.js";
 import { EMBED } from "./embed.js";
@@ -22,9 +23,13 @@ const loc = typeof location === "object" ? location : { hostname: "", search: ""
 const local = /^(localhost|127\.0\.0\.1|\[::1\]|)$/.test(loc.hostname);
 const optIn = new URLSearchParams(loc.search).get("telemetry") === "1";
 const optOut = nav.doNotTrack === "1" || globalThis.doNotTrack === "1" || nav.globalPrivacyControl === true;
-let live = !!TELEMETRY_ENDPOINT && !optOut && (!local || optIn) && typeof fetch === "function";
+/** Do-Not-Track / GPC, or localhost without ?telemetry=1: nothing is sent (app/perf.js follows the same rule). */
+export const quiet = optOut || (local && !optIn);
+let live = !!TELEMETRY_ENDPOINT && !quiet && typeof fetch === "function";
 let errors = 0, events = 0;
 const seen = new Set();
+// ?perf=1: the on-screen frame-rate / heap meter for measuring on a real phone (app/perfhud.js; sends nothing)
+if (typeof document === "object" && new URLSearchParams(loc.search).get("perf") === "1") import("./perfhud.js").catch(() => {});
 
 let first = null; // the first request's outcome (true = delivered): later ones wait for it, so a failure costs one
 function send(body) {
@@ -36,7 +41,7 @@ function send(body) {
   else first.then((ok) => ok && live && go().then((ok2) => { if (!ok2) live = false; }));
 }
 
-const viewport = () => (innerWidth <= 700 ? "phone" : innerWidth <= 1100 ? "tablet" : "desktop");
+export const viewport = () => (innerWidth <= 700 ? "phone" : innerWidth <= 1100 ? "tablet" : "desktop");
 const host = (url) => { try { return new URL(url).hostname.toLowerCase(); } catch { return null; } };
 // a stack or file URL without the origin, query or hash (they could carry a link's state)
 const trimUrl = (s) => String(s || "").replace(/https?:\/\/[^/\s)]+/g, "").replace(/[?#][^\s):]*/g, "");
@@ -75,6 +80,8 @@ if (typeof addEventListener === "function") {
 
 /** Page view (or embed view) now; then the app's events: lens, layer, story, tour, advisor. */
 export function watchApp(app) {
+  // the once-per-visit performance buckets (app/perf.js): loaded after the first screen has settled
+  if (!quiet && typeof setTimeout === "function") setTimeout(() => import("./perf.js").then((m) => m.start()).catch(() => {}), 5000);
   if (!live) return;
   const ref = host(document.referrer);
   if (EMBED) track("embed_view", { host: ref });

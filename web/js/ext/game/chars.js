@@ -205,6 +205,7 @@ class Character {
 
   dispose() {
     this.mixer.stopAllAction(); this.mixer.uncacheRoot(this.object);
+    this.mesh.skeleton?.dispose(); // its bone texture (one per figure on the GPU; tools/perf_heap.py saw them pile up per scene)
     this.object.removeFromParent();
   }
 }

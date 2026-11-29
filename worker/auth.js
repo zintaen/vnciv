@@ -25,7 +25,10 @@ export const LIMITS = {
   party_ip: [30, 10 * 60e3], // G4b: party creates/joins from one IP (a 6-character code cannot be guessed at this rate)
   ask_ip: [10, 10 * 60e3], // G4b "Hỏi thêm" (off until a provider is chosen): questions from one IP
   ask_all: [500, 24 * 3600e3], // G4b "Hỏi thêm": questions a day for everyone together (the provider budget)
+  perf_ip: [20, 60 * 60e3], // performance beacons from one IP (worker/perf.js; one per browser session)
+  perf_read: [20, 10 * 60e3], // the owner's reads of /api/perf (a wrong key costs a try)
 };
+export const PERF_KEEP_DAYS = 180; // worker/perf.js rows (its KEEP_DAYS)
 export const SCORE_KEEP_MS = 84 * 864e5; // G3: scored rows are kept 12 weeks
 export const COOKIE = "vnciv_s";
 const enc = new TextEncoder();
@@ -135,6 +138,7 @@ export async function purge(env, now = Date.now()) {
     resets: n(await env.DB.prepare("DELETE FROM vnciv_resets WHERE expires <= ?1").bind(now).run()),
     rate: 0,
     scores: n(await env.DB.prepare("DELETE FROM vnciv_score WHERE at < ?1").bind(now - SCORE_KEEP_MS).run()),
+    perf: n(await env.DB.prepare("DELETE FROM vnciv_perf WHERE day < ?1").bind(new Date(now - PERF_KEEP_DAYS * 864e5).toISOString().slice(0, 10)).run()),
   };
   await env.DB.prepare("DELETE FROM vnciv_where WHERE at < ?1 AND at > 0").bind(now - SCORE_KEEP_MS).run();
   for (const [bucket, [, win]] of Object.entries(LIMITS)) {

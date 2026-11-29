@@ -7,6 +7,7 @@ import { DatabaseSync } from "node:sqlite";
 import * as A from "./auth.js";
 import * as P from "./presence.js";
 import worker from "./index.js";
+import * as PF from "./perf.js";
 
 // --- a D1-shaped wrapper over node:sqlite ---------------------------------------------------------------------------
 function d1() {
@@ -321,6 +322,41 @@ function sock(state) {
   const b = await call(env, "reset-request", { email: "other@example.com" }, { ip: "8.6.0.3" });
   assert.equal(a.status, 503); assert.deepEqual(a.body, b.body);
 }
+// --- field performance counts (worker/perf.js) ----------------------------------------------------------------------
+{
+  const env = { ...env0(), PERF_KEY: "owner-key-0123456789" }, db = env.DB.db;
+  const ctx = { waitUntil: (p) => p };
+  const beacon = { mem: "4", cpu: "le8", vp: "phone", page: "game", fps: "15-30", lt: "1-5", heap: "250-500", rp: "6-12" };
+  const post = (body, ip = "9.9.9.9", origin = ORIGIN) => worker.fetch(new Request(`${ORIGIN}/api/perf`, { method: "POST", body: typeof body === "string" ? body : JSON.stringify(body),
+    headers: { "Content-Type": "text/plain", Origin: origin, "CF-Connecting-IP": ip } }), env, ctx);
+  const read = (auth, q = "?days=30") => worker.fetch(new Request(`${ORIGIN}/api/perf${q}`, { headers: auth ? { Authorization: `Bearer ${auth}` } : {} }), env, ctx);
+  assert.equal((await post(beacon)).status, 204);
+  assert.equal((await post(beacon, "9.9.9.8")).status, 204);
+  // one row per field and bucket, a count per day: nothing else
+  assert.deepEqual(db.prepare("SELECT field, n FROM vnciv_perf ORDER BY field").all().map((r) => [r.field, r.n]), Object.keys(beacon).sort().map((k) => [k, 2]));
+  assert.deepEqual(Object.keys(db.prepare("SELECT * FROM vnciv_perf").get()).sort(), ["day", "field", "n", "value"]);
+  // off the list: refused, nothing counted
+  for (const bad of [{ ...beacon, fps: "60" }, { ...beacon, extra: "1" }, { ...beacon, ua: undefined, mem: undefined }, [beacon], "x", "{}", JSON.stringify(beacon).padEnd(600)]) assert.equal((await post(bad)).status, 400, JSON.stringify(bad));
+  assert.equal((await post(beacon, "9.9.9.9", "https://evil.example")).status, 403);
+  // rate limit per IP
+  let last = 0;
+  for (let i = 0; i < 25; i++) last = (await post(beacon, "7.7.7.7")).status;
+  assert.equal(last, 429);
+  // the owner's read: no key set → 404, wrong key → 401, right key → totals
+  assert.equal((await read(null)).status, 401);
+  assert.equal((await read("wrong")).status, 401);
+  const r = await read("owner-key-0123456789");
+  assert.equal(r.status, 200);
+  const j = await r.json();
+  assert.equal(j.counts.fps["15-30"], 22); assert.equal(j.counts.heap["250-500"], 22);
+  const h = await read("owner-key-0123456789", "?days=7&html=1");
+  assert.ok((await h.text()).includes("<b>22</b>"));
+  assert.equal((await worker.fetch(new Request(`${ORIGIN}/api/perf`), { ...env, PERF_KEY: "" }, ctx)).status, 404);
+  // purge: rows older than KEEP_DAYS go
+  db.prepare("INSERT INTO vnciv_perf VALUES ('2025-01-01', 'fps', 'ge50', 3)").run();
+  assert.equal((await A.purge(env, Date.now())).perf, 1);
+  assert.equal(PF.KEEP_DAYS, 180);
+}
 // --- G1: the scheduled purge removes only what is spent ---------------------------------------------------------------
 {
   const env = env0(), db = env.DB.db, now = clock;
@@ -328,7 +364,7 @@ function sock(state) {
   db.prepare("INSERT INTO vnciv_resets VALUES ('p1', 'h', ?, 0), ('p2', 'h', ?, 0)").run(now - 1, now + 1e5);
   const w10 = Math.floor(now / 600e3), w60 = Math.floor(now / 3600e3);
   db.prepare("INSERT INTO vnciv_rate VALUES ('ip:a', ?, 3), ('ip:b', ?, 3), ('signup:c', ?, 1), ('signup:d', ?, 1)").run(w10 - 1, w10, w60 - 1, w60);
-  assert.deepEqual(await A.purge(env, now), { sessions: 1, resets: 1, rate: 2, scores: 0 });
+  assert.deepEqual(await A.purge(env, now), { sessions: 1, resets: 1, rate: 2, scores: 0, perf: 0 });
   assert.deepEqual(db.prepare("SELECT id_hash FROM vnciv_sessions").all().map((r) => r.id_hash), ["live"]);
   assert.deepEqual(db.prepare("SELECT key FROM vnciv_rate ORDER BY key").all().map((r) => r.key), ["ip:b", "signup:d"]);
   const waits = [];

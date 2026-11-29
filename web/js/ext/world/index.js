@@ -23,7 +23,12 @@ const STYLE = [
   { w: 3.5, fill: "#f7f5f0", edge: "#b3ac9f" }, { w: 1.4, fill: "#c46a5a", edge: null },
 ];
 const ORDER = [7, 6, 5, 4, 3, 2, 1, 0];
-const SIM_RPX = 160, FULL_RPX = 400; // the shared traffic shows from here, every vehicle from FULL_RPX (a sample before)
+const SIM_RPX = 160, FULL_RPX = 400;
+// Inside the scene squares the illustrative city tile art (render/art, z 60) fades under a land-coloured veil from
+// VEIL_RPX0 to VEIL_RPX1 (owner decision 2026-11-30), so the real streets and the shared traffic read cleanly; the
+// veil's edge is feathered over the last FEATHER m (no hard border, no pop: its alpha follows the settled zoom in 0.05 steps).
+const VEIL_RPX0 = 110, VEIL_RPX1 = 170, VEIL = "#ddd5c3", VEIL_MAX = 0.94, FEATHER = 160; // m
+export const veilAlpha = (Rpx) => { const u = Math.max(0, Math.min(1, (Rpx - VEIL_RPX0) / (VEIL_RPX1 - VEIL_RPX0))); return Math.round(u * u * (3 - 2 * u) * 20) / 20; }; // the shared traffic shows from here, every vehicle from FULL_RPX (a sample before)
 const SIZE = { bike: [1.9, 0.8], car: [4.5, 1.8], big: [11, 2.5] }; // m
 const PAINT = { bike: ["#2f3a4f", "#7d3c98", "#c0392b", "#3b4f74"], car: ["#f4f1e8", "#c0392b", "#2e86c1", "#6b6357", "#e6b422"], big: ["#2f7f8f", "#f4f1e8"] };
 
@@ -33,12 +38,17 @@ export function toMap(lon0, lat0) {
   return (x, y) => lonLatToMap(lon0 + x / kx, lat0 + y / ky);
 }
 
-/** A decoded scene → {box, paths [Path2D per class], arrows [[x, y, angle]], lights [[x, y]]} in map units. */
+const SERVICE_RPX = 220, FOOT_RPX = 450; // hex radius css px
+const TILE = 2.5; // map units (500 m): the streets are stroked per tile, so a close view strokes only what it shows
+/** A decoded scene → {tiles [{x, y, paths [Path2D per class]}], arrows [[x, y, angle]], lights [[x, y]]} in map units
+ *  (an edge goes to the tile of its first point; a view takes the tiles around it with a one-tile margin). */
 function prepare(sc, g) {
-  const P = toMap(sc.lon, sc.lat), paths = STYLE.map(() => new Path2D()), arrows = [], lights = [];
+  const P = toMap(sc.lon, sc.lat), tiles = new Map(), arrows = [], lights = [];
   for (const e of g.edges) {
-    const p = paths[e.cls], q = e.pts;
-    const a = P(q[0], q[1]);
+    const q = e.pts, a = P(q[0], q[1]), tx = Math.floor(a[0] / TILE), ty = Math.floor(a[1] / TILE), key = tx * 100000 + ty;
+    let tl = tiles.get(key);
+    if (!tl) tiles.set(key, (tl = { x: tx * TILE, y: ty * TILE, paths: STYLE.map(() => new Path2D()) }));
+    const p = tl.paths[e.cls];
     p.moveTo(a[0], a[1]);
     for (let i = 2; i < q.length; i += 2) { const b = P(q[i], q[i + 1]); p.lineTo(b[0], b[1]); }
     if (e.oneway && e.len > 40 && e.cls <= 6) {
@@ -51,7 +61,7 @@ function prepare(sc, g) {
   // an affine fit of toMap over the square (map = A·[x, y] + b; < 1 cm off within 3 km): for the moving vehicles
   const o = P(0, 0), ex = P(1000, 0), ny = P(0, 1000);
   const aff = [(ex[0] - o[0]) / 1000, (ny[0] - o[0]) / 1000, (ex[1] - o[1]) / 1000, (ny[1] - o[1]) / 1000, o[0], o[1]];
-  return { paths, arrows, lights, aff };
+  return { tiles: [...tiles.values()], arrows, lights, aff };
 }
 
 export async function install(app) {
@@ -64,7 +74,8 @@ export async function install(app) {
     index = d;
     for (const [id, s] of Object.entries(d?.scenes || {})) {
       const P = toMap(s.lon, s.lat), h = s.half_m + 150, a = P(-h, h), b = P(h, -h);
-      scenes.set(id, { id, lon: s.lon, lat: s.lat, box: [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1])], state: 0, art: null });
+      const ring = (m) => [P(-m, m), P(m, m), P(m, -m), P(-m, -m)]; // the square (inset by FEATHER steps for the veil)
+      scenes.set(id, { id, lon: s.lon, lat: s.lat, rings: [0, 1, 2, 3].map((k) => ring(h - (k * FEATHER) / 3)), box: [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1])], state: 0, art: null });
     }
     app.requestDraw?.();
   });
@@ -80,37 +91,48 @@ export async function install(app) {
   }
 
   app.registerStaticLayer({
-    id: "streets", z: 54, minRpx: MIN_RPX,
+    id: "streets", z: 61, minRpx: MIN_RPX, // (above the city tiles, z 60: the veil covers them inside the squares)
     visible: () => on && !!index,
-    sig: () => `${ver}`,
+    sig: () => `${ver}`, // (the cache re-renders whenever the zoom settles: the veil follows o.Rpx there)
     draw(ctx, vp, w, o) {
       const s = vp.s, k = s / M_PER_UNIT; // css px per metre
+      const va = veilAlpha(o.Rpx) * VEIL_MAX;
       ctx.lineCap = "round"; ctx.lineJoin = "round";
       for (const sc of scenes.values()) {
         const b = sc.box;
         if (b[2] < vp.x0 || b[0] > vp.x1 || b[3] < vp.y0 || b[1] > vp.y1) continue;
         if (sc.state === 0) load(sc);
         if (sc.state !== 2) continue;
-        const A = sc.art;
-        for (const c of ORDER) if (STYLE[c].edge) { ctx.strokeStyle = STYLE[c].edge; ctx.lineWidth = Math.max(1.2, STYLE[c].w * k + 1.4) / s; ctx.stroke(A.paths[c]); }
-        for (const c of ORDER) {
-          ctx.strokeStyle = STYLE[c].fill; ctx.lineWidth = Math.max(c === 7 ? 0.6 : 0.8, STYLE[c].w * k) / s;
-          if (c === 7) ctx.setLineDash([2 / s, 2 / s]);
-          ctx.stroke(A.paths[c]);
-          if (c === 7) ctx.setLineDash([]);
+        if (va > 0) { // four nested squares at a quarter of the alpha each: full inside, feathered at the edge
+          ctx.fillStyle = VEIL;
+          ctx.globalAlpha = 1 - (1 - va) ** 0.25; // so the four overlap to exactly va inside
+          for (const r of sc.rings) { ctx.beginPath(); r.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.closePath(); ctx.fill(); }
+          ctx.globalAlpha = 1;
         }
+        const A = sc.art;
+        ctx.globalAlpha = 0.35 + 0.65 * veilAlpha(o.Rpx); // the streets come in with the veil
+        const T = A.tiles.filter((tl) => tl.x + 2 * TILE > vp.x0 && tl.x - TILE < vp.x1 && tl.y + 2 * TILE > vp.y0 && tl.y - TILE < vp.y1);
+        const strokeAll = (c) => { for (const tl of T) ctx.stroke(tl.paths[c]); };
+        // detail by zoom (the 3 ms budget): alleys and service roads from SERVICE_RPX, footways from FOOT_RPX (solid, thin),
+        // casings only where the street is at least 2 px wide
+        const show = (c) => (c === 7 ? o.Rpx >= FOOT_RPX : c === 6 ? o.Rpx >= SERVICE_RPX : true);
+        for (const c of ORDER) if (STYLE[c].edge && show(c) && STYLE[c].w * k >= 2) { ctx.strokeStyle = STYLE[c].edge; ctx.lineWidth = (STYLE[c].w * k + 1.4) / s; strokeAll(c); }
+        for (const c of ORDER) if (show(c)) { ctx.strokeStyle = STYLE[c].fill; ctx.lineWidth = Math.max(c === 7 ? 0.6 : 0.8, STYLE[c].w * k) / s; strokeAll(c); }
+        ctx.globalAlpha = 1;
         if (o.Rpx >= 250) { // one-way arrows and mapped lights once the streets are wide enough to carry them
           ctx.fillStyle = "#6b6357";
           const r = Math.max(2.2, 3 * k) / s;
+          ctx.beginPath(); // all arrows in one path, the lights in two (a few fills, not one per item)
           for (const [x, y, a] of A.arrows) {
             if (x < vp.x0 || x > vp.x1 || y < vp.y0 || y > vp.y1) continue;
             const c = Math.cos(a), d = Math.sin(a);
-            ctx.beginPath(); ctx.moveTo(x + c * r, y + d * r); ctx.lineTo(x - c * r * 0.6 - d * r * 0.6, y - d * r * 0.6 + c * r * 0.6); ctx.lineTo(x - c * r * 0.6 + d * r * 0.6, y - d * r * 0.6 - c * r * 0.6); ctx.fill();
+            ctx.moveTo(x + c * r, y + d * r); ctx.lineTo(x - c * r * 0.6 - d * r * 0.6, y - d * r * 0.6 + c * r * 0.6); ctx.lineTo(x - c * r * 0.6 + d * r * 0.6, y - d * r * 0.6 - c * r * 0.6); ctx.closePath();
           }
-          for (const [x, y] of A.lights) {
-            if (x < vp.x0 || x > vp.x1 || y < vp.y0 || y > vp.y1) continue;
-            ctx.fillStyle = "#2a2a2a"; ctx.beginPath(); ctx.arc(x, y, (r * 0.9), 0, 7); ctx.fill();
-            ctx.fillStyle = "#e3483c"; ctx.beginPath(); ctx.arc(x, y, r * 0.5, 0, 7); ctx.fill();
+          ctx.fill();
+          for (const [col, f] of [["#2a2a2a", 0.9], ["#e3483c", 0.5]]) {
+            ctx.fillStyle = col; ctx.beginPath();
+            for (const [x, y] of A.lights) if (x >= vp.x0 && x <= vp.x1 && y >= vp.y0 && y <= vp.y1) { ctx.moveTo(x + r * f, y); ctx.arc(x, y, r * f, 0, 7); }
+            ctx.fill();
           }
         }
       }

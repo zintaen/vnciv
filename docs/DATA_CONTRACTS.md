@@ -2395,7 +2395,13 @@ buildGraph(rows, {core})`: true junctions instead of 3 m snapping, OSM one-way a
 Circular 38 class limits, lights at the mapped traffic_signals and the junctions within 35 m of one; the scene's own
 rows when the file is missing); traffic keeps one-way streets and OSM turn restrictions. The 2D atlas draws every
 street of the squares from hex radius 110 px (ext/world, switch `streets`, group transport, on by default) with
-one-way arrows and mapped lights from 250 px.
+one-way arrows and mapped lights from 250 px. Inside the squares the illustrative city tile art fades under a land-coloured veil (owner
+decision 2026-11-30): alpha 0 at hex radius 110 px rising smoothly (smoothstep, 0.05 steps, following the settled
+zoom) to 0.94 at 170 px, feathered over the square's last 160 m; the streets draw above the city tiles (z 61) and come
+in with it. Detail by zoom for the cache budget: alleys and service roads from 220 px, footways from 450 px, casings
+where a street is 2 px wide; strokes are per 500 m tile and only the tiles in view are drawn; arrows and lights are
+batched. Cost per cache render over Hà Nội (headless Chrome, 1280×800): 0.3 ms at 110 px, 1.3 ms at 250 px, 2.2 ms at
+450 px, 6.6 ms at the closest zoom (the whole square in view).
 
 ### Clock (web/js/core/clock.js, core/moon.js)
 
@@ -2438,7 +2444,10 @@ a vehicle with nothing legal ahead leaves the map and a new one is placed); posi
 window change the new population fades in over 3 s while the old fades out. A view that joins at time t computes the
 state the others have (sim.test.mjs). Consumers: the role-play (game/live.js: drawn within 450 m, 260 m on phones; the
 player's vehicle brakes the agents behind it, so near the player the state can differ from the 2D map until the next
-window) and the 2D map (ext/world: from hex radius 160 px, a sample growing to every vehicle at 400 px). Cost
+window) and the 2D map (ext/world: from hex radius 160 px, a sample growing to every vehicle at 400 px). **Owner decision
+(2026-11-30): one shared sim stays, and the role-play's traffic near the player is thinner than the old focus-only sim
+(about 56 vehicles within 250 m in Hà Nội instead of 150); the density goes up later with a Web Worker sim (the
+catch-up then leaves the main thread), not with 3D-only filler vehicles.** Cost
 (node, M-series): 0.4–0.9 ms per step for 1,800 agents (2 steps a second), catching up a full window 150–400 ms, in
 4 ms (2D) / 3–6 ms (3D) slices per frame plus 30 ms idle slices at scene entry.
 

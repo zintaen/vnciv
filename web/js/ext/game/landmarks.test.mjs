@@ -25,6 +25,8 @@ for (const id of ["hcm", "hn", "dn"]) {
   // the replaced blocks: some, each one's vertex mean inside a landmark part, and far fewer than the scene's blocks
   const hide = hidden(rows), gone = C.buildings.filter(hide);
   assert.ok(gone.length > 0 && gone.length < C.buildings.length / 50, `${id}: ${gone.length} hidden`);
+  // a modelled outline also drops a block hugging it: the 21.5 m slab OSM maps in front of the post office's clock arch
+  if (id === "hcm") assert.ok(gone.some((b) => b[0] === 215 && Math.abs(b[2] - 205) < 2 && Math.abs(b[3] - 813) < 2), "hcm: post office front slab");
   // top of every drawn part ≥ its base (no inverted walls)
   for (const r of rows) for (const p of r.parts || []) assert.ok(p[0] >= p[1], `${r.name}: height ${p[0]} < min ${p[1]}`);
 }

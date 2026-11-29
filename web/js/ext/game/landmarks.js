@@ -57,19 +57,32 @@ function within(ring, x, y) {
  * (a model, or parts to shape) hide what is under them.
  */
 export function hidden(rows) {
-  const rings = [];
+  const rings = [], pad = []; // pad: a modelled outline also drops blocks hugging it (a porch or frontispiece mapped as its own building)
   for (const r of rows) {
-    for (const p of partsOf(r)) rings.push(p.ring);
-    if (r.ring && (r.asset || r.parts?.length)) rings.push(ringOf(r.ring)); // (the outline too: its parts may not cover every block under it)
+    for (const p of partsOf(r)) { rings.push(p.ring); pad.push(0); }
+    if (r.ring && (r.asset || r.parts?.length)) { rings.push(ringOf(r.ring)); pad.push(r.asset ? PAD : 0); } // (the outline too: its parts may not cover every block under it)
   }
-  const box = rings.map((g) => g.reduce((b, [x, y]) => [Math.min(b[0], x), Math.min(b[1], y), Math.max(b[2], x), Math.max(b[3], y)], [Infinity, Infinity, -Infinity, -Infinity]));
+  const box = rings.map((g, k) => g.reduce((b, [x, y]) => [Math.min(b[0], x - pad[k]), Math.min(b[1], y - pad[k]), Math.max(b[2], x + pad[k]), Math.max(b[3], y + pad[k])], [Infinity, Infinity, -Infinity, -Infinity]));
   return (b) => {
     let x = 0, y = 0, n = 0;
     for (let i = 2; i + 1 < b.length; i += 2) { x += b[i]; y += b[i + 1]; n++; }
     x /= n; y /= n;
-    for (let k = 0; k < rings.length; k++) { const q = box[k]; if (x >= q[0] && x <= q[2] && y >= q[1] && y <= q[3] && within(rings[k], x, y)) return true; }
+    for (let k = 0; k < rings.length; k++) {
+      const q = box[k];
+      if (x >= q[0] && x <= q[2] && y >= q[1] && y <= q[3] && (within(rings[k], x, y) || (pad[k] && edgeDist(rings[k], x, y) < pad[k]))) return true;
+    }
     return false;
   };
+}
+const PAD = 3; // m
+function edgeDist(ring, x, y) {
+  let d = Infinity;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [ax, ay] = ring[j], [bx, by] = ring[i], dx = bx - ax, dy = by - ay, L = dx * dx + dy * dy || 1;
+    const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / L));
+    d = Math.min(d, Math.hypot(ax + dx * t - x, ay + dy * t - y));
+  }
+  return d;
 }
 
 // --- a tiny flat-shaded mesh builder (scene frame: three x = east, y up, z = -north) -----------------------------------

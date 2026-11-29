@@ -1763,12 +1763,17 @@ copyright}, stats, landmarks: [row]}`, rows by fame (descending):
   pitched roofs only over near-rectangles, capped at 6 m (9 m Vietnamese / Khmer); bridges as girders, rails, piers).
   mode.js reads the file once (`cities.loadLandmarks()`) and sets `C.lmRows` (the scene's tier A/B rows); world.js
   drops the blocks under them, adds kit models for rows with an `asset` (unturned at `x, y`) and one flat-shaded mesh for
-  the rest. Rows of the Wikidata items the older stylised `lm-<scene>` models draw (Đức Bà, Bến Thành, Tháp Rùa, Cầu
-  Rồng) are left to those.
+  the rest. Rows of the Wikidata items the older stylised `lm-<scene>` models draw (Tháp Rùa, Cầu Rồng) are left to
+  those (Đức Bà and Bến Thành have tier-A models).
 * Tier-A models: `tools/blender/vnkit_lm.py` runs `tools/blender/lm_<scene>.py` (each `@landmark(name, scene, wikidata
   or name)`, dimensions cited in the module), packs `lma-<scene>.glb.gz` listed first in kit.json `scenes`; kit.json
   assets carry `landmark: {scene, key, id, front}`, `materials: {name: [hex, roughness, metalness]}` (named PBR
-  materials, also in the .blend), `lod: 0`, `night` ("flood" = lit at night where the real one is).
+  materials, also in the .blend), `lod: 0`, `night` ("flood" = lit at night where the real one is). Models also live
+  one per file in `tools/blender/lm/<id>.py`. A place with no registry row (a square, a fountain: Hồ Con Rùa) has
+  `place: {scene, key, x, y, front}` instead of `landmark`; world.js stands it at x, y (assets.js `kitPlaces(scene)`).
+  COLOR_0's alpha in `lma-*` packs is the face's surface class × 8 / 255 (vnkit_lm.py SURF_RULES: 0 none, 1 plaster,
+  2 clay tiles, 3 brick, 4 stone, 5 slate / zinc, 6 paving, 7 trim; below the kit's tint codes, so tint reads 0);
+  assets.js exposes it as the `surf` attribute and `lmsurf.js` draws each class's pattern in world space.
 
 ### cities.js (client loader, ES module, no side effects until called)
 

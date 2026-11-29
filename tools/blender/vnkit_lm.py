@@ -3,14 +3,14 @@ vnkit.py's stylised pack), built from measured facts: the OpenStreetMap outline,
 dimensions its module cites (Wikipedia / official pages); Wikimedia Commons photos are visual reference only (no
 texture is copied: the models carry their own materials).
 
-    blender -b --factory-startup -P tools/blender/vnkit_lm.py                     # every lm_*.py module → packs + kit.json
+    blender -b --factory-startup -P tools/blender/vnkit_lm.py                     # every lm_*.py + lm/*.py module → packs + kit.json
     blender -b --factory-startup -P tools/blender/vnkit_lm.py -- hcm hn           # only these scenes
-    blender -b --factory-startup -P tools/blender/vnkit_lm.py -- --preview DIR hcm  # renders only (no pack written)
+    blender -b --factory-startup -P tools/blender/vnkit_lm.py -- --preview DIR hcm  # renders only (scenes or asset names)
 
-Models live in tools/blender/lm_<scene>.py (one module per scene, executed here; each registers its assets with
-@landmark). Frame: three.js space, metres; the model's origin is the place's x, y in landmarks.json (the OSM outline's
+Models live in tools/blender/lm_<scene>.py (scene helpers and older models) and tools/blender/lm/<id>.py (one module
+per model), executed here in that order; each registers its assets with @landmark. Frame: three.js space, metres; the model's origin is the place's x, y in landmarks.json (the OSM outline's
 area centroid) on the ground, x east, z SOUTH (map north is -z), so the scene places it with no rotation. Same vertex
-format as the rest of the kit (COLOR_0 = colour × baked AO, alpha = tint / 2), so this is LOD0 for the quality-tier
+format as the rest of the kit (COLOR_0 = colour × baked AO; alpha = the surface class × 8 / 255, see SURF_RULES), so this is LOD0 for the quality-tier
 pipeline; every colour is a named PBR material (MAT: base colour, roughness, metalness) recorded per asset in
 kit.json ("materials"), and the .blend (tools/blender/vnkit_lm.blend, not in git: the artifact store keeps it) carries
 them as Principled BSDF materials on the faces, for the texture / shader tiers to build on."""
@@ -53,6 +53,7 @@ MAT = {
     "flag_yellow": ("#f5d000", 0.7, 0.0), "white": ("#f7f7f2", 0.6, 0.0), "black": ("#1c1b1a", 0.6, 0.0),
     "leaf": ("#4f8a3c", 0.9, 0.0), "leaf_dark": ("#3c6e33", 0.9, 0.0), "bark": ("#5c4430", 0.95, 0.0),
     "glass_lit": ("#162433", 0.1, 0.0),  # (dark blue glass: the night-window rule lights it)
+    "lamp_globe": ("#f4f0dc", 0.3, 0.0),
 }
 USED = {}  # asset → set of material names
 
@@ -63,21 +64,41 @@ def mat_add(name, hexc, rough, metal):
     return name
 
 
+# surface classes (web/js/ext/game/lmsurf.js draws each one's pattern in world space): 0 none (glass, paint, metal),
+# 1 lime plaster, 2 clay roof tiles, 3 brick, 4 dressed stone, 5 slate / zinc, 6 paving, 7 smooth stucco trim. A material
+# gets its class from its name; stored in COLOR_0's alpha as class × 8 / 255 (below the kit's tint codes, so tint stays 0).
+SURF_RULES = ((r"glass|glazed|clock|flag|black|white$|gold|gilt|iron|steel|opening|water|leaf|bark|grass|lacquer|wood", 0),
+              (r"trim", 7), (r"paving", 6), (r"slate|zinc|spire|vault|copper", 5),
+              (r"brick|laterite|cham|shaft", 3), (r"stone|granite|marble|plinth|concrete|base$", 4),
+              (r"tile|roof|dome", 2), (r"plaster|wall|stucco|ochre|lantern", 1))
+
+
+def surf_of(name):
+    import re
+    for pat, k in SURF_RULES:
+        if re.search(pat, name):
+            return k
+    return 0
+
+
 class LmAsset(Asset):  # noqa: F821
-    """An Asset whose colours are material names (MAT); records which are used."""
+    """An Asset whose colours are material names (MAT); records which are used and each face's surface class."""
 
     def add(self, part, col, m=None, tint=0, flat=False, bev=0.0):
+        k = 0
         if col in MAT:
             USED.setdefault(self.name, set()).add(col)
+            k = surf_of(col)
             col = MAT[col][0]
-        return super().add(part, col, m, tint, flat, bev)
+        return super().add(part, col, m, k * 16 / 255, flat, bev)
 
 
-def landmark(name, scene, key, note="", ao_r=None, night=None):
+def landmark(name, scene, key, note="", ao_r=None, night=None, at=None):
     """Register a model for the landmarks.json row of `scene` whose Wikidata id (or name when it has none) is key.
-    night: None (dark) or "flood" (lit at night: the scene floodlights it)."""
+    night: None (dark) or "flood" (lit at night: the scene floodlights it). at: (x, y) scene metres for a place with
+    no registry row (a square, a fountain): kit.json then gives it "place" instead of "landmark" (world.js places it)."""
     def deco(fn):
-        LMREG.append((fn, name, scene, key, dict(note=note, ao_r=ao_r, night=night)))
+        LMREG.append((fn, name, scene, key, dict(note=note, ao_r=ao_r, night=night, at=at)))
         return fn
     return deco
 
@@ -169,7 +190,8 @@ def blend_materials(ob, A):
 
 
 def preview(objs, out_dir, rows):
-    """A 3/4 render of every model from its front side and one from above-behind (EEVEE, sun + sky) → out_dir/<name>.png."""
+    """Renders of every model (EEVEE, sun + sky): 3/4 from its front side, from above-behind, and near its front →
+    out_dir/<name>_<view>.png."""
     import bpy
     from mathutils import Vector
     S = bpy.context.scene
@@ -206,10 +228,12 @@ def preview(objs, out_dir, rows):
         size = max((max(v[i] for v in bb) - min(v[i] for v in bb)) for i in range(3))
         f = rows.get(o.name, {}).get("front", 0.0)  # bearing the front faces
         fx, fy = sin(f), cos(f)  # Blender: x east, y north
-        for tag, (a, el, dist) in {"front": (0.55, 0.28, 1.35), "aerial": (2.4, 0.75, 1.6)}.items():
+        for tag, (a, el, dist, fwd) in {"front": (0.55, 0.22, 1.9, 0), "aerial": (2.4, 0.75, 1.8, 0),
+                                         "near": (0.35, 0.1, 0.75, 0.3)}.items():
             dx, dy = fx * cos(a) - fy * sin(a), fy * cos(a) + fx * sin(a)
             d = Vector((dx * cos(el), dy * cos(el), sin(el))).normalized()
-            cam.location = ctr + d * size * dist
+            tgt = ctr + Vector((fx, fy, 0)) * size * fwd  # (near: toward the front)
+            cam.location = tgt + d * size * dist
             cam.rotation_euler = (-d).to_track_quat("-Z", "Y").to_euler()
             S.render.filepath = os.path.join(out_dir, f"{o.name}_{tag}.png")
             bpy.ops.render.render(write_still=True)
@@ -221,14 +245,21 @@ def build():
     args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     prev = args[args.index("--preview") + 1] if "--preview" in args else None
     want = [a for a in args if a != "--preview" and a != prev]
-    for f in sorted(os.listdir(HERE)):
-        if f.startswith("lm_") and f.endswith(".py") and (not want or f[3:-3].replace("_", "-") in want):
-            exec(compile(open(os.path.join(HERE, f)).read(), f, "exec"), globals())  # noqa: S102
+    # the scene modules (lm_<scene>.py: shared helpers + models) first, then one module per model (lm/<id>.py)
+    mods = [os.path.join(HERE, f) for f in sorted(os.listdir(HERE)) if f.startswith("lm_") and f.endswith(".py")]
+    sub = os.path.join(HERE, "lm")
+    mods += [os.path.join(sub, f) for f in sorted(os.listdir(sub)) if f.endswith(".py")] if os.path.isdir(sub) else []
+    for f in mods:
+        exec(compile(open(f).read(), os.path.basename(f), "exec"), globals())  # noqa: S102
+    if want:  # scenes or asset names (asset names: renders only, a pack needs all its scene's models)
+        if any(e[1] in want for e in LMREG) and not prev:
+            raise SystemExit("vnkit_lm: asset names only with --preview")
+        LMREG[:] = [e for e in LMREG if e[1] in want or e[2] in want]
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.context.preferences.filepaths.save_version = 0
     by_scene, rows = {}, {}
     for fn, name, scene, key, kw in LMREG:
-        L = row(scene, key)
+        L = {"x": kw["at"][0], "y": kw["at"][1], "id": None} if kw["at"] else row(scene, key)
         A = LmAsset(name, f"lma-{scene}", ao_r=kw["ao_r"], note=kw["note"])
         A.front = 0.0
         fn(A, L)
@@ -244,6 +275,7 @@ def build():
         recs = []
         for A in assets:
             r = A.build(col)
+            r["tint"] = []  # (the tint slot carries the surface classes)
             ob = col.objects[A.name]
             blend_materials(ob, A)
             objs.append(ob)
@@ -262,9 +294,11 @@ def build():
             del kit["assets"][k]
         for r in recs:
             m = rows[r["name"]]
+            where = ({"place": {"scene": scene, "key": m["key"], "x": m["L"]["x"], "y": m["L"]["y"], "front": round(m["front"], 4)}}
+                     if m["kw"]["at"] else
+                     {"landmark": {"scene": scene, "key": m["key"], "id": m["L"]["id"], "front": round(m["front"], 4)}})
             e = {"pack": pack, "size": r["size"], "min": r["min"], "verts": r["verts"], "tris": r["tri_count"],
-                 "tint": r["tint"], "note": r["note"], "lod": 0,
-                 "landmark": {"scene": scene, "key": m["key"], "id": m["L"]["id"], "front": round(m["front"], 4)},
+                 "tint": r["tint"], "note": r["note"], "lod": 0, **where,
                  "materials": {k: list(MAT[k]) for k in sorted(USED.get(r["name"], ()))}}
             if m["kw"]["night"]:
                 e["night"] = m["kw"]["night"]

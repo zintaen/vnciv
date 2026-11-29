@@ -67,6 +67,12 @@ assert.equal(fb.kit, false); assert.equal(fb.geometry, fake);
 assert.equal(fb.material, A.getAsset("tree_bang").material, "one shared material");
 const g1 = A.getAsset("veh_bus").geometry, g2 = A.getAsset("veh_bus").geometry;
 assert.notEqual(g1, g2, "a new geometry per call"); assert.equal(g1.attributes.position, g2.attributes.position, "shared buffers");
+// models of places with no registry row (kit.json "place"): listed per scene, in that scene's packs and square
+for (const [n, e] of A.kitPlaces("hcm")) {
+  assert.ok(kit.scenes.hcm.includes(e.pack), n);
+  assert.ok(Math.abs(e.place.x) < 1500 && Math.abs(e.place.y) < 1500, n);
+}
+assert.ok(A.kitPlaces("hcm").some(([n]) => n === "lma_conrua"));
 const warn = console.warn; console.warn = () => {};
 assert.equal((await A.loadPack("nope")).size, 0);
 console.warn = warn;

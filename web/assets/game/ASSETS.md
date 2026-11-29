@@ -46,7 +46,7 @@ with the landmark pack for hcm, hn and dn only (kit.json "scenes"); see "G1.7 bi
 Rebuild: `blender -b --factory-startup -P tools/blender/vnkit.py` (all packs, ~3 s; `-- trees people` for some), then
 `node web/js/ext/game/assets.test.mjs`.
 
-## Assets (mirrors kit.json; total 935 kB)
+## Assets (mirrors kit.json; total 1599 kB)
 
 
 ### `animals` — animals.glb.gz, 24.1 kB (5 assets)
@@ -91,11 +91,20 @@ Rebuild: `blender -b --factory-startup -P tools/blender/vnkit.py` (all packs, ~3
 |---|---|---|---|---|
 | `lm_thaprua` | 17.4×12.3×17.4 | 1622 | — | small three-tier tower on a lake islet with arched openings (stylised, original) |
 
-### `lma-hcm` — lma-hcm.glb.gz, 76.7 kB (1 assets)
+### `lma-hcm` — lma-hcm.glb.gz, 740.3 kB (10 assets)
 
 | asset | size x×y×z m | tris | paints | what |
 |---|---|---|---|---|
 | `lma_dinhdoclap` | 100.6×26.0×101.7 | 8600 | — | Independence Palace: stone bamboo-node screens, slab floors, roof terrace |
+| `lma_baotang_mythuat` | 100.4×16.4×114.0 | 7232 | — | Fine Arts Museum: yellow colonial mansions with white trim and red tiled roofs, from the OSM parts |
+| `lma_baotang_tp` | 77.4×26.2×79.5 | 8696 | — | Gia Long Palace (City Museum): grey-white neoclassical, giant columns, rounded porch, pedimented centre |
+| `lma_benthanh` | 158.7×31.8×174.3 | 10384 | — | Ben Thanh Market: the south gate's clock tower, four gates, arcaded edge, cross-vaulted hall roofs |
+| `lma_bitexco` | 77.0×269.0×86.0 | 6320 | — | Bitexco Financial Tower (massing): podium, glass lotus-bud tower with sloping crown and helipad |
+| `lma_buudien` | 92.6×35.5×91.5 | 8204 | — | Saigon Central Post Office: yellow front with green shutters, clock arch, centre pavilion, iron-vaulted hall |
+| `lma_conrua` | 53.2×20.5×53.2 | 1356 | — | Hồ Con Rùa (Công trường Quốc tế): four tall shafts with an open lotus crown on an island in the round lake |
+| `lma_ducba` | 85.8×60.6×82.6 | 12148 | — | Notre-Dame Saigon: twin brick towers with grey spires and crosses, rose window, gable clock, nave, transept, apse |
+| `lma_nhahat` | 76.9×24.1×78.9 | 6904 | — | Saigon Opera House: great front arch with lunette and muses, paired columns, red hipped roofs, stage house |
+| `lma_ubnd` | 149.8×36.0×172.3 | 8442 | — | Saigon City Hall: clock tower with flag, orange-domed pavilions, colonnaded centre, red-roofed end pavilions |
 
 ### `lma-hn` — lma-hn.glb.gz, 42.5 kB (1 assets)
 

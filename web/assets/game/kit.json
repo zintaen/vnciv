@@ -54,10 +54,19 @@
   },
   "lma-hcm": {
    "file": "lma-hcm.glb.gz",
-   "bytes": 78576,
-   "glb_bytes": 305056,
+   "bytes": 758024,
+   "glb_bytes": 2327760,
    "assets": [
-    "lma_dinhdoclap"
+    "lma_dinhdoclap",
+    "lma_baotang_mythuat",
+    "lma_baotang_tp",
+    "lma_benthanh",
+    "lma_bitexco",
+    "lma_buudien",
+    "lma_conrua",
+    "lma_ducba",
+    "lma_nhahat",
+    "lma_ubnd"
    ]
   },
   "lma-hn": {
@@ -1267,6 +1276,424 @@
    "tint": [],
    "note": "small three-tier tower on a lake islet with arched openings (stylised, original)"
   },
+  "lma_baotang_mythuat": {
+   "pack": "lma-hcm",
+   "size": [
+    100.4,
+    16.4,
+    113.99
+   ],
+   "min": [
+    -64.108,
+    0.0,
+    -54.089
+   ],
+   "verts": 10944,
+   "tris": 7232,
+   "tint": [],
+   "note": "Fine Arts Museum: yellow colonial mansions with white trim and red tiled roofs, from the OSM parts",
+   "lod": 0,
+   "landmark": {
+    "scene": "hcm",
+    "key": "Q2756351",
+    "id": "hcm:q2756351",
+    "front": 5.5728
+   },
+   "materials": {
+    "glass_dark": [
+     "#1a2a36",
+     0.1,
+     0.0
+    ],
+    "mt_trim": [
+     "#f5efdd",
+     0.75,
+     0.0
+    ],
+    "mt_wall": [
+     "#e9c766",
+     0.85,
+     0.0
+    ],
+    "tile_red": [
+     "#a54a2c",
+     0.7,
+     0.0
+    ]
+   },
+   "night": "flood"
+  },
+  "lma_baotang_tp": {
+   "pack": "lma-hcm",
+   "size": [
+    77.39,
+    26.2,
+    79.46
+   ],
+   "min": [
+    -36.681,
+    0.0,
+    -37.946
+   ],
+   "verts": 14242,
+   "tris": 8696,
+   "tint": [],
+   "note": "Gia Long Palace (City Museum): grey-white neoclassical, giant columns, rounded porch, pedimented centre",
+   "lod": 0,
+   "landmark": {
+    "scene": "hcm",
+    "key": "Q864767",
+    "id": "hcm:q864767",
+    "front": 2.2951
+   },
+   "materials": {
+    "dark_opening": [
+     "#2b2622",
+     0.95,
+     0.0
+    ],
+    "flag_red": [
+     "#d02a20",
+     0.7,
+     0.0
+    ],
+    "flag_yellow": [
+     "#f5d000",
+     0.7,
+     0.0
+    ],
+    "gl_trim": [
+     "#f4f3ee",
+     0.7,
+     0.0
+    ],
+    "gl_wall": [
+     "#dedcd3",
+     0.8,
+     0.0
+    ],
+    "glass_dark": [
+     "#1a2a36",
+     0.1,
+     0.0
+    ],
+    "paving": [
+     "#bdb29c",
+     0.9,
+     0.0
+    ],
+    "steel": [
+     "#9aa2a8",
+     0.35,
+     0.9
+    ],
+    "stone_light": [
+     "#d4cdbd",
+     0.85,
+     0.0
+    ]
+   },
+   "night": "flood"
+  },
+  "lma_benthanh": {
+   "pack": "lma-hcm",
+   "size": [
+    158.71,
+    31.83,
+    174.28
+   ],
+   "min": [
+    -79.0,
+    -0.225,
+    -87.808
+   ],
+   "verts": 14848,
+   "tris": 10384,
+   "tint": [],
+   "note": "Ben Thanh Market: the south gate's clock tower, four gates, arcaded edge, cross-vaulted hall roofs",
+   "lod": 0,
+   "landmark": {
+    "scene": "hcm",
+    "key": "Q3232879",
+    "id": "hcm:q3232879",
+    "front": 2.611
+   },
+   "materials": {
+    "black": [
+     "#1c1b1a",
+     0.6,
+     0.0
+    ],
+    "bt_base": [
+     "#b9a27a",
+     0.9,
+     0.0
+    ],
+    "bt_clockblue": [
+     "#3b6fa8",
+     0.4,
+     0.0
+    ],
+    "bt_hallroof": [
+     "#9b6a50",
+     0.8,
+     0.1
+    ],
+    "bt_roof": [
+     "#a9553a",
+     0.75,
+     0.0
+    ],
+    "bt_trim": [
+     "#f3eddc",
+     0.8,
+     0.0
+    ],
+    "bt_wall": [
+     "#e9d9a6",
+     0.85,
+     0.0
+    ],
+    "clock_face": [
+     "#f6f3e8",
+     0.4,
+     0.0
+    ],
+    "dark_opening": [
+     "#2b2622",
+     0.95,
+     0.0
+    ],
+    "glass_dark": [
+     "#1a2a36",
+     0.1,
+     0.0
+    ],
+    "iron_dark": [
+     "#2e3236",
+     0.5,
+     0.8
+    ],
+    "lamp_globe": [
+     "#f4f0dc",
+     0.3,
+     0.0
+    ],
+    "paving": [
+     "#bdb29c",
+     0.9,
+     0.0
+    ],
+    "tile_glazed_green": [
+     "#3f7a4e",
+     0.35,
+     0.0
+    ],
+    "tile_glazed_yellow": [
+     "#d9a628",
+     0.35,
+     0.0
+    ]
+   },
+   "night": "flood"
+  },
+  "lma_bitexco": {
+   "pack": "lma-hcm",
+   "size": [
+    77.0,
+    269.0,
+    85.96
+   ],
+   "min": [
+    -35.5,
+    0.0,
+    -40.316
+   ],
+   "verts": 7165,
+   "tris": 6320,
+   "tint": [],
+   "note": "Bitexco Financial Tower (massing): podium, glass lotus-bud tower with sloping crown and helipad",
+   "lod": 0,
+   "landmark": {
+    "scene": "hcm",
+    "key": "Q638512",
+    "id": "hcm:q638512",
+    "front": 0.0
+   },
+   "materials": {
+    "bx_band": [
+     "#c3c8c9",
+     0.4,
+     0.6
+    ],
+    "bx_glass": [
+     "#4d6f86",
+     0.12,
+     0.3
+    ],
+    "concrete": [
+     "#bcb8ae",
+     0.9,
+     0.0
+    ],
+    "white": [
+     "#f7f7f2",
+     0.6,
+     0.0
+    ]
+   },
+   "night": "flood"
+  },
+  "lma_buudien": {
+   "pack": "lma-hcm",
+   "size": [
+    92.6,
+    35.5,
+    91.5
+   ],
+   "min": [
+    -48.742,
+    -0.3,
+    -43.953
+   ],
+   "verts": 12088,
+   "tris": 8204,
+   "tint": [],
+   "note": "Saigon Central Post Office: yellow front with green shutters, clock arch, centre pavilion, iron-vaulted hall",
+   "lod": 0,
+   "landmark": {
+    "scene": "hcm",
+    "key": "Q2227270",
+    "id": "hcm:q2227270",
+    "front": 3.8903
+   },
+   "materials": {
+    "bd_base": [
+     "#b86f45",
+     0.9,
+     0.0
+    ],
+    "bd_roof": [
+     "#b35e36",
+     0.75,
+     0.0
+    ],
+    "bd_shutter": [
+     "#3f6b4a",
+     0.6,
+     0.0
+    ],
+    "bd_trim": [
+     "#f2ecd9",
+     0.8,
+     0.0
+    ],
+    "bd_vault": [
+     "#7d8a86",
+     0.5,
+     0.4
+    ],
+    "bd_wall": [
+     "#e6c66e",
+     0.85,
+     0.0
+    ],
+    "black": [
+     "#1c1b1a",
+     0.6,
+     0.0
+    ],
+    "clock_face": [
+     "#f6f3e8",
+     0.4,
+     0.0
+    ],
+    "dark_opening": [
+     "#2b2622",
+     0.95,
+     0.0
+    ],
+    "flag_red": [
+     "#d02a20",
+     0.7,
+     0.0
+    ],
+    "glass_dark": [
+     "#1a2a36",
+     0.1,
+     0.0
+    ],
+    "iron_dark": [
+     "#2e3236",
+     0.5,
+     0.8
+    ],
+    "lacquer_red": [
+     "#a3221c",
+     0.4,
+     0.0
+    ],
+    "lamp_globe": [
+     "#f4f0dc",
+     0.3,
+     0.0
+    ],
+    "paving": [
+     "#bdb29c",
+     0.9,
+     0.0
+    ],
+    "steel": [
+     "#9aa2a8",
+     0.35,
+     0.9
+    ],
+    "stone_light": [
+     "#d4cdbd",
+     0.85,
+     0.0
+    ]
+   },
+   "night": "flood"
+  },
+  "lma_conrua": {
+   "pack": "lma-hcm",
+   "size": [
+    53.2,
+    20.48,
+    53.2
+   ],
+   "min": [
+    -26.6,
+    0.0,
+    -26.6
+   ],
+   "verts": 1610,
+   "tris": 1356,
+   "tint": [],
+   "note": "Hồ Con Rùa (Công trường Quốc tế): four tall shafts with an open lotus crown on an island in the round lake",
+   "lod": 0,
+   "place": {
+    "scene": "hcm",
+    "key": "Hồ Con Rùa",
+    "x": -223.0,
+    "y": 1120.0,
+    "front": 0.0
+   },
+   "materials": {
+    "cr_concrete": [
+     "#d8d4ca",
+     0.85,
+     0.0
+    ],
+    "water": [
+     "#4f7f86",
+     0.05,
+     0.0
+    ]
+   },
+   "night": "flood"
+  },
   "lma_cotco_hn": {
    "pack": "lma-hn",
    "size": [
@@ -1397,6 +1824,297 @@
      "#f7f7f2",
      0.6,
      0.0
+    ]
+   },
+   "night": "flood"
+  },
+  "lma_ducba": {
+   "pack": "lma-hcm",
+   "size": [
+    85.78,
+    60.61,
+    82.63
+   ],
+   "min": [
+    -39.477,
+    -0.11,
+    -38.312
+   ],
+   "verts": 16706,
+   "tris": 12148,
+   "tint": [],
+   "note": "Notre-Dame Saigon: twin brick towers with grey spires and crosses, rose window, gable clock, nave, transept, apse",
+   "lod": 0,
+   "landmark": {
+    "scene": "hcm",
+    "key": "Q428129",
+    "id": "hcm:q428129",
+    "front": 2.3387
+   },
+   "materials": {
+    "black": [
+     "#1c1b1a",
+     0.6,
+     0.0
+    ],
+    "clock_face": [
+     "#f6f3e8",
+     0.4,
+     0.0
+    ],
+    "dark_opening": [
+     "#2b2622",
+     0.95,
+     0.0
+    ],
+    "ducba_brick": [
+     "#b8694c",
+     0.85,
+     0.0
+    ],
+    "ducba_plinth": [
+     "#a89a88",
+     0.9,
+     0.0
+    ],
+    "ducba_roof": [
+     "#9c5638",
+     0.75,
+     0.0
+    ],
+    "ducba_spire": [
+     "#9aa1a6",
+     0.4,
+     0.55
+    ],
+    "ducba_trim": [
+     "#d39a78",
+     0.8,
+     0.0
+    ],
+    "glass_dark": [
+     "#1a2a36",
+     0.1,
+     0.0
+    ],
+    "glass_stained": [
+     "#4a5f8a",
+     0.2,
+     0.0
+    ],
+    "iron_dark": [
+     "#2e3236",
+     0.5,
+     0.8
+    ],
+    "lamp_globe": [
+     "#f4f0dc",
+     0.3,
+     0.0
+    ],
+    "paving": [
+     "#bdb29c",
+     0.9,
+     0.0
+    ],
+    "wood_dark": [
+     "#4e3322",
+     0.7,
+     0.0
+    ]
+   },
+   "night": "flood"
+  },
+  "lma_nhahat": {
+   "pack": "lma-hcm",
+   "size": [
+    76.91,
+    24.1,
+    78.93
+   ],
+   "min": [
+    -37.562,
+    0.0,
+    -40.434
+   ],
+   "verts": 9611,
+   "tris": 6904,
+   "tint": [],
+   "note": "Saigon Opera House: great front arch with lunette and muses, paired columns, red hipped roofs, stage house",
+   "lod": 0,
+   "landmark": {
+    "scene": "hcm",
+    "key": "Q1949129",
+    "id": "hcm:q1949129",
+    "front": 3.8799
+   },
+   "materials": {
+    "dark_opening": [
+     "#2b2622",
+     0.95,
+     0.0
+    ],
+    "glass_dark": [
+     "#1a2a36",
+     0.1,
+     0.0
+    ],
+    "iron_dark": [
+     "#2e3236",
+     0.5,
+     0.8
+    ],
+    "lamp_globe": [
+     "#f4f0dc",
+     0.3,
+     0.0
+    ],
+    "nh_base": [
+     "#b98c70",
+     0.9,
+     0.0
+    ],
+    "nh_roof": [
+     "#b3322a",
+     0.7,
+     0.0
+    ],
+    "nh_trim": [
+     "#f7f4ea",
+     0.7,
+     0.0
+    ],
+    "nh_wall": [
+     "#ede6d4",
+     0.8,
+     0.0
+    ],
+    "paving": [
+     "#bdb29c",
+     0.9,
+     0.0
+    ],
+    "stone_light": [
+     "#d4cdbd",
+     0.85,
+     0.0
+    ],
+    "wood_dark": [
+     "#4e3322",
+     0.7,
+     0.0
+    ]
+   },
+   "night": "flood"
+  },
+  "lma_ubnd": {
+   "pack": "lma-hcm",
+   "size": [
+    149.75,
+    36.0,
+    172.29
+   ],
+   "min": [
+    -75.609,
+    0.0,
+    -86.823
+   ],
+   "verts": 12426,
+   "tris": 8442,
+   "tint": [],
+   "note": "Saigon City Hall: clock tower with flag, orange-domed pavilions, colonnaded centre, red-roofed end pavilions",
+   "lod": 0,
+   "landmark": {
+    "scene": "hcm",
+    "key": "Q2227195",
+    "id": "hcm:q2227195",
+    "front": 2.2864
+   },
+   "materials": {
+    "black": [
+     "#1c1b1a",
+     0.6,
+     0.0
+    ],
+    "clock_face": [
+     "#f6f3e8",
+     0.4,
+     0.0
+    ],
+    "dark_opening": [
+     "#2b2622",
+     0.95,
+     0.0
+    ],
+    "flag_red": [
+     "#d02a20",
+     0.7,
+     0.0
+    ],
+    "flag_yellow": [
+     "#f5d000",
+     0.7,
+     0.0
+    ],
+    "glass_dark": [
+     "#1a2a36",
+     0.1,
+     0.0
+    ],
+    "iron_dark": [
+     "#2e3236",
+     0.5,
+     0.8
+    ],
+    "lamp_globe": [
+     "#f4f0dc",
+     0.3,
+     0.0
+    ],
+    "paving": [
+     "#bdb29c",
+     0.9,
+     0.0
+    ],
+    "slate": [
+     "#4c565e",
+     0.6,
+     0.0
+    ],
+    "steel": [
+     "#9aa2a8",
+     0.35,
+     0.9
+    ],
+    "stone_light": [
+     "#d4cdbd",
+     0.85,
+     0.0
+    ],
+    "ub_dome": [
+     "#d27238",
+     0.7,
+     0.0
+    ],
+    "ub_roof": [
+     "#c15a3a",
+     0.75,
+     0.0
+    ],
+    "ub_trim": [
+     "#f8f4e8",
+     0.75,
+     0.0
+    ],
+    "ub_wall": [
+     "#efdfb2",
+     0.85,
+     0.0
+    ],
+    "zinc": [
+     "#8d969b",
+     0.45,
+     0.6
     ]
    },
    "night": "flood"
@@ -3978,5 +4696,5 @@
   "boats",
   "animals"
  ],
- "total_bytes": 957578
+ "total_bytes": 1637026
 }

@@ -17,17 +17,22 @@ let env = null; // {fetch, base}: the browser's by default; tests pass their own
 const E = () => (env ??= { fetch: (...a) => fetch(...a), base: document.baseURI });
 const url = (p) => new URL(`assets/game/${p}`, E().base).href;
 let kit = null; // kit.json (promise)
+let kitNow = null; // kit.json once read
 const packs = new Map(); // pack → promise of Map(name → geometry)
 const ready = new Map(); // name → geometry, once its pack is in
 const mats = new Map();
 
 /** Tests (or a non-browser host) set fetch/base; resets the caches. */
-export function configure(o) { env = { fetch: (...a) => fetch(...a), base: globalThis.document?.baseURI, ...o }; kit = null; packs.clear(); ready.clear(); mats.clear(); }
+export function configure(o) { env = { fetch: (...a) => fetch(...a), base: globalThis.document?.baseURI, ...o }; kit = kitNow = null; packs.clear(); ready.clear(); mats.clear(); }
 
 /** The manifest (web/assets/game/kit.json); null when it cannot be read. */
 export function manifest() {
-  return (kit ??= E().fetch(url("kit.json")).then((r) => (r.ok ? r.json() : null)).catch(() => null));
+  return (kit ??= E().fetch(url("kit.json")).then((r) => (r.ok ? r.json() : null)).then((k) => (kitNow = k)).catch(() => null));
 }
+
+/** The kit's models of a scene's places that have no landmarks.json row (kit.json "place": {x, y}): [[name, entry]…]
+ * once the manifest is in (the mode loads it before building the scene). */
+export const kitPlaces = (scene) => Object.entries(kitNow?.assets || {}).filter(([, a]) => a.place?.scene === scene);
 
 /** Packs that can arrive after the first frame (G1.6): the scene opens with the houses, props and landmarks, and the
  * mode swaps these in when they are in (world.js kitLife); the procedural shapes stand in until then. */
@@ -60,6 +65,9 @@ export async function parsePack(buf) {
     const tint = new Float32Array(c.count);
     for (let i = 0; i < c.count; i++) tint[i] = Math.round(c.getComponent(i, 3) * 2);
     g.setAttribute("tint", new BufferAttribute(tint, 1));
+    const surf = new Float32Array(c.count); // tier-A landmarks: the surface class in the alpha below the tint codes (lmsurf.js)
+    for (let i = 0; i < c.count; i++) { const b = Math.round(c.getComponent(i, 3) * 255); surf[i] = b < 64 ? Math.round(b / 8) : 0; }
+    g.setAttribute("surf", new BufferAttribute(surf, 1));
     g.setIndex(new BufferAttribute(s.index.array.slice(), 1));
     g.applyMatrix4(o.matrixWorld);
     g.computeBoundingBox(); g.computeBoundingSphere();

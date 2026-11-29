@@ -15,6 +15,7 @@ import { esc } from "../../format.js";
 import { chainRoads, polyline, atLen, P, hash2 } from "../street/geom.js";
 import { sunState, elevationAt, mapToLonLat } from "../daynight/sun.js";
 import { vnHour, rhythm, tierOf, fishPhase, chaikin } from "./model.js";
+import { FAR, farAmount, glowSprite, phase, rings } from "./pulse.js";
 
 const MAX = 400; // hoverable sprites remembered per frame
 const ROAD_FADE_RPX = [16, 30]; // national-road lights fade (street life's motorbikes take over) between these hex radii
@@ -160,6 +161,14 @@ export function install(app) {
         chains.push({ cls, tier: tierOf(k ? sum / k : 0), path: p, x0: pl.x0, y0: pl.y0, x1: pl.x1, y1: pl.y1 });
       }
     }
+    // the North–South corridor for the far views: every expressway and national road 1 (QL.1, OpenStreetMap ref)
+    const corridor = new Path2D();
+    for (const c of chains) if (c.cls === 0) corridor.addPath(c.path);
+    for (const pl of chainRoads(grid, links.filter((l) => l[3] === "QL.1"), 1)) {
+      if (pl.n < 2) continue;
+      corridor.moveTo(pl.xy[0], pl.xy[1]);
+      for (let i = 1; i < pl.n; i++) corridor.lineTo(pl.xy[2 * i], pl.xy[2 * i + 1]);
+    }
     // buckets (class × tier): one combined path each for the wide views, the chain list for culling up close
     const buckets = [];
     for (const cls of [0, 1]) for (let tier = 0; tier < 3; tier++) {
@@ -169,7 +178,7 @@ export function install(app) {
       for (const c of list) all.addPath(c.path);
       buckets.push({ cls, tier, all, list });
     }
-    return { buckets, count: chains.length };
+    return { buckets, corridor, count: chains.length };
   }
 
   function build(flows, infra, nl, lr) {
@@ -277,6 +286,28 @@ export function install(app) {
       ctx.globalAlpha = (b.cls ? 0.3 : 0.5) * (nt ? 0.5 + 0.2 * b.tier : 1);
       ctx.lineWidth = (b.cls ? 0.9 : 1.4) * z / s;
       stroke(b);
+    }
+    // far out: the corridor (expressways + QL.1) as a soft band of light with quicker, denser lights running along it,
+    // so the country's spine reads as busy traffic at the national view (fades out as the roads themselves get drawn)
+    const far = farAmount(Rpx);
+    if (far > 0) {
+      ctx.globalCompositeOperation = nt ? "lighter" : "source-over";
+      ctx.strokeStyle = nt ? "#ffb85a" : "#fff4d6";
+      ctx.globalAlpha = far * (nt ? 0.16 : 0.3);
+      ctx.lineWidth = (nt ? 5 : 3.2) / s;
+      ctx.stroke(model.roads.corridor);
+      const dash = 2.2, gap = (12 * slow) / rush, per = (dash + gap) / s;
+      ctx.setLineDash([dash / s, gap / s]);
+      ctx.lineWidth = 2 / s;
+      ctx.strokeStyle = nt ? "#fff3c0" : "#ffffff";
+      ctx.globalAlpha = far * 0.9;
+      ctx.lineDashOffset = -((offPx * 1.6) / s) % per;
+      ctx.stroke(model.roads.corridor);
+      ctx.strokeStyle = nt ? "#ff6a3c" : "#ffb02e";
+      ctx.lineDashOffset = ((offPx * 1.6) / s + per / 2) % per;
+      ctx.stroke(model.roads.corridor);
+      ctx.setLineDash([]);
+      ctx.globalCompositeOperation = "source-over";
     }
     // colours: light specks over the terrain by day, coloured cars on the drawn road up close, head- and tail lights at night
     const cars = !nt && Rpx >= 10;
@@ -386,12 +417,20 @@ export function install(app) {
     if (lamps && night > 0.05) {
       ctx.globalCompositeOperation = "lighter";
       const gw = Math.min(26, 7 + Rpx * 0.9);
+      // far out a boat is one lamp among many: two more lamps of its fleet around it (illustrative; boats fish in
+      // groups), so the squid-lamp fields read offshore at the national view
+      const far = farAmount(Rpx), sat = far > 0 ? 2 : 0, so = 0.5 * R;
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
       for (const h of model.harbours) for (const b of h.boats) {
         if (!b.vis || !(b.lamp > 0)) continue;
-        scr(b.x, b.y);
-        ctx.globalAlpha = Math.min(1, night * 1.3) * b.lamp * (0.75 + 0.25 * Math.sin(tm * 3.1 + b.ph));
-        ctx.setTransform(1, 0, 0, 1, 0, 0);
-        ctx.drawImage(SPR.glow, SX - gw * dpr / 2, SY - gw * dpr / 2, gw * dpr, gw * dpr);
+        const a = Math.min(1, night * 1.3) * b.lamp;
+        for (let q = 0; q <= sat; q++) {
+          if (q) scr(b.x + Math.cos(b.ph + q * 2.4) * so * (1 + q * 0.5), b.y + Math.sin(b.ph + q * 2.4) * so * (1 + q * 0.5));
+          else scr(b.x, b.y);
+          const g = q ? gw * 0.7 : gw;
+          ctx.globalAlpha = a * (q ? far * 0.8 : 1) * (0.75 + 0.25 * Math.sin(tm * 3.1 + b.ph + q * 1.7));
+          ctx.drawImage(SPR.glow, SX - g * dpr / 2, SY - g * dpr / 2, g * dpr, g * dpr);
+        }
       }
       ctx.globalCompositeOperation = "source-over";
     }
@@ -426,6 +465,7 @@ export function install(app) {
         remember(P.x, P.y, (carL * 2) / 1, o);
       }
     }
+    if (Rpx < FAR[1]) portPulses(ctx, cam, f, tm, Rpx, inView);
     // cranes: legs + boom facing the sea, a trolley running along it and its hoist line
     if (Rpx >= CRANE_RPX && !f.moving) {
       const L = Math.min(22, 4 + Rpx * 0.3);
@@ -461,6 +501,35 @@ export function install(app) {
         for (let k = 0; k < nc; k++) ctx.fillRect(CR[4 * k + 2] - 1.2, CR[4 * k + 3] - 1.2, 2.4, 2.4);
       }
     }
+  }
+
+  // Far out: each seaport area glows (port lights) and sends out a slow ring every few seconds, bigger for a bigger
+  // seaport class (illustrative rhythm: the data has no ship calls); fades out as the cranes take over.
+  const PING_R = { special: 26, I: 19, II: 13, III: 9 };
+  let PX = null, PY = null, PP = null, PR = null;
+  function portPulses(ctx, cam, f, tm, Rpx, inView) {
+    const far = farAmount(Rpx), dpr = f.dpr, s = cam.scale, nt = night > 0.5;
+    if (far <= 0) return;
+    const ps = model.ports;
+    if (!PX) { PX = new Float32Array(ps.length); PY = new Float32Array(ps.length); PP = new Float32Array(ps.length); PR = new Float32Array(ps.length); }
+    const k0 = Math.min(1, Math.sqrt(cam.w / 1100)); // smaller on a phone's narrow map
+    const img = glowSprite("#ffcf7a");
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.globalCompositeOperation = "lighter";
+    let n = 0;
+    for (let k = 0; k < ps.length; k++) {
+      const p = ps[k];
+      if (!inView(p.x, p.y)) continue;
+      const x = cam.w / 2 + (p.x - cam.x) * s, y = cam.h / 2 + (p.y - cam.y) * s, Rr = (PING_R[p.class] || 9) * k0;
+      const g = Rr * 0.75;
+      if (nt) { // port lights by night; by day the ring alone
+        ctx.globalAlpha = far * 0.7 * (0.8 + 0.2 * Math.sin(tm * 1.3 + k));
+        ctx.drawImage(img, x - g, y - g, 2 * g, 2 * g);
+      }
+      PX[n] = x; PY[n] = y; PR[n] = Rr; PP[n] = phase(tm, 4.2, (k * 0.618) % 1); n++;
+    }
+    ctx.globalCompositeOperation = "source-over";
+    rings(ctx, n, PX, PY, PP, PR, nt ? "#ffe2a0" : "#ffffff", Math.sqrt(far) * 0.85, dpr);
   }
 
   const perf = app.perf ? (app.perf.flows = []) : [];
@@ -519,8 +588,12 @@ export function install(app) {
     get night() { return night; }, get rush() { return rush; },
   };
 
+  const FAR_NOTE = { // what the far-zoom pulses add (flows/pulse.js)
+    roads: t("Far out, the expressways and national road 1 glow as one busy corridor."),
+    water: t("Far out, each fishing boat shows as a small field of squid lamps (illustrative)."),
+    ports: t("Far out, each seaport area glows and sends out a slow ring (illustrative rhythm).") };
   const tg = (id, icon, label, title) => app.ui?.addMapToggle?.({
-    id: `flows-${id}`, group: "transport", icon, default: true, label: t(label), title: t(title),
+    id: `flows-${id}`, group: "transport", icon, default: true, label: t(label), title: `${t(title)} ${FAR_NOTE[id]}`,
     get: () => on[id], set: (v) => { on[id] = !!v; app.requestDraw(); },
   });
   tg("roads", "🚗", "Road traffic",

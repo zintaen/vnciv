@@ -19,4 +19,6 @@ export default {
   "Surf & flood-season rivers": "Sóng biển và sông mùa nước nổi",
   "Surf foam along the coast by the NOAA WAVEWATCH III model's wave height (when its file is available), and the Mekong's rivers running brown and full in the flood season (July–December). The pace is illustrative.":
     "Bọt sóng dọc bờ biển theo độ cao sóng của mô hình NOAA WAVEWATCH III (khi có tệp dữ liệu), và các dòng sông Cửu Long đục phù sa, đầy nước vào mùa nước nổi (tháng 7–12). Tốc độ chỉ mang tính minh họa.",
+  "Far out, the biggest parks (300 ha or more) and plants (300 MW or more) breathe with a warm glow instead (illustrative).":
+    "Nhìn xa, các khu công nghiệp lớn nhất (từ 300 ha) và nhà máy điện lớn nhất (từ 300 MW) thay bằng quầng sáng ấm phập phồng (minh họa).",
 };

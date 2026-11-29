@@ -226,11 +226,14 @@ export function install(app) {
     ctx.globalAlpha = 0.5;
     ctx.beginPath();
     const len = 9 / s, drift = spacing * 0.25;
+    // far out a 0.5° point is a few css px wide: its streaks thin with its screen area (down to a fifth), so a rainy
+    // sea at national zoom shows where it rains without a curtain of streaks (Anh: heavy streaks read as noise)
+    const thin = Math.min(1, Math.max(0.2, ((spacing * s) / 48) ** 2));
     for (const p of wet) {
       if (!near(p, vp, spacing)) continue;
       // streaks fall "down" the screen, slanted by the wind and drifting downwind as they go
       const sx = p.vx * 0.6, sy = 1 + Math.max(-0.5, p.vy * 0.6);
-      for (let j = 0; j < p.n; j++) {
+      for (let j = 0, m = Math.ceil(p.n * thin); j < m; j++) {
         const k = 3 * (p.s0 + j), ph = (streaks[k + 2] + time * (0.5 + 0.5 * p.rain)) % 1;
         const x = p.x + streaks[k] + p.vx * drift * (ph - 0.5), y = p.y + streaks[k + 1] + (p.vy * drift + spacing * 0.15) * (ph - 0.5);
         ctx.moveTo(x, y); ctx.lineTo(x + sx * len, y + sy * len);

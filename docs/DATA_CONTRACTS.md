@@ -1104,7 +1104,7 @@ font) and, if they land later, clears the banner caches (`resetBannerText`) and 
 change to the cached map (an extension's layers, data arriving) waits up to 250 ms so the next ones share one
 render (a pan off the cache or a zoom renders at once; during a camera flight in that window or in the first-visit
 intro it waits for the landing while the scaled cache covers the view at most 2× zoomed in, not during a lens fade).
-Extensions that wait for big data in `install` (timeline, story) come after the map's own art in `ext/index.js`. `manifest.webmanifest` (icons in `img/app/`, from the flag
+Extensions that wait for big data in `install` (timeline, story) come after the map's own art in `ext/index.js`. The opt-in ones (`ext/index.js` LATE: `h3`, off by default, and `game`, a menu item) are not preloaded: they install once the rest are in and the page is idle (`requestIdleCallback`, ≤ 1.5 s), unless the link names them (`layers=…h3`, `h3t=`), which loads them with the rest; their hash keys wait in the link meanwhile, `app.extensions` grows and `extensions` is emitted again. `manifest.webmanifest` (icons in `img/app/`, from the flag
 emblem) and `sw.js`, registered by `app/pwa.js` after the extensions (https or localhost; never in an embed; a local
 checkout, version "dev", only with `?sw=1`): one cache per build `vnciv-<BUILD>` (CI stamps `BUILD` in sw.js with
 the commit, like version.js), the app shell precached, other same-origin files cache-first, `data/` (and
@@ -1471,6 +1471,25 @@ Each lives in `web/js/ext/<name>/`, adds its toggles with `app.ui.addMapToggle` 
   names the theme and year with Stop, 🔈 and "Video" (ext/video's "current theme, year by year" source, unchanged).
   Soundtrack: WebAudio pad + one pentatonic pluck per year (`sound.js`, no files), on only if Ambient sound is on or 🔈
   is pressed. Any other click, wheel or Esc stops it. `app.timelapse = {start, stop, running, years}`.
+
+## Phase I, far-zoom pulses (the country alive at the national view)
+
+`ext/flows/pulse.js` (`FAR` = [5, 14] css px hex radius, `farAmount(Rpx)` 1 → 0 across it, `glowSprite(hex)`, `rings`):
+from the national view to the region view, where cranes, plumes and people are too small to read, each switch adds a
+pulse in css px that fades out as its close-up detail takes over. By day glows are tints over the map, by night added
+light (above the night shade). All illustrative in rhythm; the places and sizes come from the data, and each switch's
+title says so.
+* `flows-roads`: the corridor (every expressway + OSM ref `QL.1`) as a soft band with quicker lights along it.
+* `flows-water`: by night each fishing boat's lamp gets two more lamps of its fleet around it (squid-lamp fields).
+* `flows-ports`: each seaport area sends out a ring every 4.2 s (radius by class: special 26, I 19, II 13, III 9 px;
+  smaller on a narrow map); port lights glow by night.
+* `land-industry`: parks ≥ 300 ha and power plants ≥ 300 MW (or untagged) of land.json breathe with a warm glow
+  (motion item `land-far`, z 93, own 30 fps cap; hidden under a lens like the rest of land).
+* `people-markets`: by day each of the 63 cities glows with the market hours (radius by √ urban population), fading as
+  its own sun sets (the street lights take over).
+* `people-fields`: by day glints roll over living.json's rice hexes in the colour of the month's stage (riceStage).
+Also far out: planes only on routes with ≥ 4 airlines (≥ 6 on a map narrower than 700 px) below hex radius 6 px, one per
+route below 10 px, sprites ≤ 1.3×; rain streaks thin with a 0.5° point's screen area (down to a fifth).
 
 ## Phase I-3, detailed grid (H3 hexagons, PMTiles)
 

@@ -25,6 +25,7 @@ import { vnParts, riceStage } from "../living/calendar.js";
 import { sunState, elevationAt, mapToLonLat } from "../daynight/sun.js";
 import { lunarDay } from "../sky/moon.js";
 import { marketLevel, floatingLevel, fieldLevel, rush, WORK, festivalsOn, eraOf, hash } from "./plan.js";
+import { farAmount, glowSprite } from "../flows/pulse.js";
 import { LOOKS, LOOK_IDS, LOOK_S, LOOK_PAL, lookFor, weatherGrid, weatherAt, exerciseLevel } from "../street/mix.js";
 
 const PERSON_RPX = 8; // hex radius (css px) from which a person is drawn as a person (and can be tapped)
@@ -299,6 +300,57 @@ export function install(app) {
     if (on.festivals && T.fests.length) festivals(inV, still ? 0.35 : tm);
     flush(ctx);
     if (festShown) rings(ctx, inV, still ? 0.35 : tm, still);
+    const far = still ? 0 : farAmount(Rpx);
+    if (far > 0) {
+      if (on.fields && rice) ripples(ctx, cam, f, tm, far, inV);
+      if (on.markets) cityPulse(ctx, cam, f, tm, far);
+    }
+  }
+
+  // --- far out (national and region views): the people are specks, so the country's rhythm shows as light --------------
+  // Rice in season: glints rolling over the paddies of living.json in the colour of the month's stage (flooded at
+  // planting, green, ripening, gold at harvest; nothing while fallow), by day (the field-work hours). Illustrative wind.
+  const STAGE_COL = { plant: "#d4f1ff", grow: "#e4ff9a", ripe: "#ffe98a", harvest: "#ffd04a" };
+  function ripples(ctx, cam, f, tm, far, inV) {
+    const a0 = far * T.field;
+    if (a0 < 0.05) return;
+    const s = cam.scale, d = 2.2 / s, kk = 6.2832 / (18 * R), dens = (app.isMobile?.() ? 0.5 : 0.8) * (f.lowPower ? 0.5 : 1);
+    for (const st in STAGE_COL) {
+      ctx.fillStyle = STAGE_COL[st];
+      for (let band = 0; band < 2; band++) {
+        ctx.beginPath();
+        let any = false;
+        for (let k = 0; k < rice.n; k++) {
+          if (rice.rank[k] >= dens || T.stages[rice.reg[k]] !== st) continue;
+          const x = rice.x[k], y = rice.y[k];
+          if (!inV(x, y)) continue;
+          const wv = Math.sin(tm * 0.9 - (x * 0.8 + y * 0.6) * kk + rice.ph[k] * 0.3);
+          if (wv < 0.5 || (wv < 0.8 ? 0 : 1) !== band) continue;
+          const ox = (rice.ph[k] - 3.14) * 0.08 * R, oy = (rice.rank[k] - 0.4) * 0.5 * R;
+          ctx.rect(x + ox - d / 2, y + oy - d / 2, d, d);
+          any = true;
+        }
+        if (any) { ctx.globalAlpha = a0 * (band ? 0.9 : 0.5); ctx.fill(); shown = true; }
+      }
+    }
+    ctx.globalAlpha = 1;
+  }
+  // Cities by day: a warm glow over each of the 63 cities breathing with the market hours, bigger for more town
+  // dwellers (cities.json urban population); it hands over to the street lights as each city's own sun sets.
+  function cityPulse(ctx, cam, f, tm, far) {
+    const lvl = 0.35 + 0.65 * T.market;
+    const s = cam.scale, dpr = f.dpr, img = glowSprite("#ffc95c"), k0 = Math.min(1, Math.sqrt(cam.w / 1100)), v = cam.view();
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    for (let i = 0; i < cities.length; i++) {
+      const c = cities[i], day = Math.max(0, Math.min(1, (cityEl[i] + 2) / 8));
+      if (day <= 0 || c.x < v.x0 || c.x > v.x1 || c.y < v.y0 || c.y > v.y1) continue;
+      const g = (4 + Math.sqrt(c.population * (c.urban || 0.2)) / 160) * k0 * (0.92 + 0.12 * Math.sin(tm * 1.4 + i));
+      const x = cam.w / 2 + (c.x - cam.x) * s, y = cam.h / 2 + (c.y - cam.y) * s;
+      ctx.globalAlpha = Math.sqrt(far) * day * lvl * 0.42 * (0.7 + 0.3 * Math.sin(tm * 1.4 + i * 1.7));
+      ctx.drawImage(img, x - g, y - g, 2 * g, 2 * g);
+      shown = true;
+    }
+    ctx.globalAlpha = 1;
   }
 
   function fields(inV, tm, lp) {
@@ -591,8 +643,11 @@ export function install(app) {
     ["birds", "🕊", "Birds", "Egret flocks fly between paddies and roosts at sunrise and sunset; swiftlets swirl over Khánh Hòa's coast by day. Illustrative birds, not sightings. Off with Effects off."],
     ["festivals", "🏮", "Festivals today", "The festivals of the Vietnamese Wikipedia list held today by the lunar calendar (dates by Hồ Ngọc Đức's calendar): a ring, a crowd and flags at the festival ground; Hội An's lanterns on the night of the full moon (rằm). The crowds are illustrative."],
   ];
+  const FAR_NOTE = { // what the far-zoom pulses add (flows/pulse.js)
+    markets: t("Far out, each of the 63 cities glows by day with the market hours, bigger for more town dwellers (illustrative)."),
+    fields: t("Far out, glints roll over the paddies in the colour of the month's crop stage (illustrative wind).") };
   for (const [id, icon, lbl, title] of TOG) {
-    app.ui?.addMapToggle?.({ id: `people-${id}`, group: "living", icon, default: true, label: t(lbl), title: t(title),
+    app.ui?.addMapToggle?.({ id: `people-${id}`, group: "living", icon, default: true, label: t(lbl), title: FAR_NOTE[id] ? `${t(title)} ${FAR_NOTE[id]}` : t(title),
       get: () => on[id], set: (v) => { on[id] = !!v; anyOn = Object.values(on).some(Boolean); app.requestDraw(); } });
   }
 

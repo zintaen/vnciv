@@ -16,8 +16,15 @@ const MODULES = ["./intro/index.js", "./cityView/index.js", "./advisors/index.js
   "./timeline/index.js", "./story/index.js", "./hexlife/index.js",
   "./explore/index.js", "./borders/index.js", "./tableview/index.js", "./guide/index.js", "./video/index.js", "./analysis/index.js", "./travel/index.js", "./npc/index.js", "./timelapse/index.js",
   "./h3/index.js", "./game/index.js"]; // the detailed grid (phase I-3): off by default, loads nothing until switched on
+// Not needed for the first screens (opt-in: the detailed grid is off by default, the role-play mode is a menu item):
+// fetched only once the rest is installed and the page is idle, so they don't compete with the first load. A link
+// that names one (#layers=…h3, h3t=…) loads it with the rest; keys of a late module wait in the hash meanwhile.
+const LATE = { "./h3/index.js": /[#&](layers=[^&]*\bh3\b|h3t=)/, "./game/index.js": null };
 
-export async function installExtensions(app, list = MODULES) {
+export async function installExtensions(app, list = MODULES, done = null) {
+  const hash = typeof location === "undefined" ? "" : location.hash;
+  const late = done ? [] : list.filter((s) => s in LATE && !(LATE[s] && LATE[s].test(hash)));
+  list = list.filter((s) => !late.includes(s));
   // An extension module may call t() as it runs, so none runs before the rest of the dictionary is in (i18n.js
   // loadMore); meanwhile <link rel=modulepreload> fetches them (and their imports) in parallel with it.
   const more = loadMore();
@@ -25,7 +32,7 @@ export async function installExtensions(app, list = MODULES) {
     for (const spec of list) document.head.append(Object.assign(document.createElement("link"), { rel: "modulepreload", href: new URL(`js/ext/${spec.slice(2)}`, document.baseURI).href }));
   }
   const loads = list.map((spec) => more.then(() => import(spec)).then((m) => ({ m }), (err) => ({ err })));
-  const installed = [];
+  const installed = [...(done || [])];
   for (let k = 0; k < list.length; k++) {
     const spec = list[k];
     const { m, err } = await loads[k];
@@ -46,5 +53,9 @@ export async function installExtensions(app, list = MODULES) {
   }
   app.extensions = installed;
   app.emit?.("extensions", installed);
+  if (late.length) {
+    const idle = typeof requestIdleCallback === "function" ? (fn) => requestIdleCallback(fn, { timeout: 1500 }) : (fn) => setTimeout(fn, 200);
+    idle(() => installExtensions(app, late, installed));
+  }
   return installed;
 }

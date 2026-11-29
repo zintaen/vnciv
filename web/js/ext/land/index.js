@@ -21,6 +21,7 @@ import { mapToLonLat, sunState, elevationAt } from "../daynight/sun.js";
 import { windField, sampleField } from "../atmos/geo.js";
 import { DATA as WEATHER_URL } from "../atmos/index.js";
 import { gridAt, foam, mistAmount, rotorOmega, cluster } from "./field.js";
+import { farAmount, glowSprite } from "../flows/pulse.js";
 
 // waves.json is written by pipeline/live/waves.py; the coordinator turns this on once the weather workflow uploads it
 // (until then a fetch would only log a 404). ?land=waves tries it anyway.
@@ -502,14 +503,55 @@ export function install(app) {
     },
   });
 
-  app.land = { get data() { return D; }, get waves() { return waves; }, setWaves, drawn: () => drawn, on,
+  // Far out (national and region views) the plumes are a few px: the big industrial parks (300 ha or more) and power
+  // plants (300 MW or more, or untagged) breathe with a warm glow instead, above the night shade (z 93), each on its
+  // own slow beat (illustrative: no output data), fading out as the plumes grow (flows/pulse.js FAR).
+  const FAR_HA = 300, FAR_MW = 300;
+  const farCap = M.frameCap(1000 / 30);
+  let farN = 0, farClock = 0, farAt = 0;
+  const farPerf = app.perf ? (app.perf["land-far"] = []) : [];
+  const farOn = () => on.industry && shows() && farAmount(R * app.cam.scale) > 0 && !M.idle;
+  M.register({
+    id: "land-far", z: 93,
+    active: () => farOn() && !!D && farN > 0 && farCap.due(),
+    draw(ctx, cam, _a, f) {
+      farN = 0;
+      if (f.still || !D || !on.industry || !shows()) return;
+      const Rz = R * cam.scale, far = farAmount(Rz);
+      if (far <= 0) return;
+      farCap.drew();
+      const t0 = performance.now();
+      if (farOn()) { farClock += farAt ? Math.min(t0 - farAt, 250) : 0; farAt = t0; } else farAt = 0;
+      const tm = farClock / 1000, s = cam.scale, dpr = f.dpr, v = cam.view();
+      const nt = 1 - day(), k0 = Math.min(1, Math.sqrt(cam.w / 1100));
+      const park = glowSprite(nt > 0.5 ? "#ff9f4a" : "#ff9a3c"), plant = glowSprite(nt > 0.5 ? "#ff7a3a" : "#e0603a");
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.globalCompositeOperation = nt > 0.5 ? "lighter" : "source-over";
+      for (let k = 0; k < D.plumes.length; k++) {
+        const [x, y, size, kind] = D.plumes[k];
+        if (kind === 0 ? size < FAR_HA : size && size < FAR_MW) continue;
+        if (!inView(x, y, v, 30 / s)) continue;
+        const wt = Math.min(2.5, (size || 400) / 400), ph = hash01(k, 93) * TAU;
+        const g = (5 + 4 * wt) * k0 * Math.sqrt(Math.max(1, Rz / 4)) * (0.9 + 0.15 * Math.sin(tm * 1.1 + ph));
+        const sx = cam.w / 2 + (x - cam.x) * s, sy = cam.h / 2 + (y - cam.y) * s;
+        ctx.globalAlpha = Math.sqrt(far) * (0.42 + 0.2 * nt) * (0.6 + 0.4 * Math.sin(tm * 0.9 + ph));
+        ctx.drawImage(kind ? plant : park, sx - g, sy - g, 2 * g, 2 * g);
+        farN++;
+      }
+      ctx.globalCompositeOperation = "source-over";
+      ctx.globalAlpha = 1;
+      if (farPerf.push(performance.now() - t0) > 240) farPerf.shift();
+    },
+  });
+
+  app.land = { get data() { return D; }, get farDrawn() { return farN; }, get waves() { return waves; }, setWaves, drawn: () => drawn, on,
     get samples() { return { canopy: nCan, mist: nMist, surf: segBin.reduce((a, b) => a + (b >= 0), 0) }; } };
 
   // --- toggles ------------------------------------------------------------------------------------------------------
   const ILL = t("Off with Effects off or reduced motion.");
   const add = (id, icon, label, title) => app.ui?.addMapToggle?.({
     id: `land-${id}`, group: "living", icon, default: on[id], // farms: Everything only (small, mostly illustrative)
-    label: t(label), title: `${t(title)} ${ILL}`,
+    label: t(label), title: `${t(title)}${id === "industry" ? ` ${t("Far out, the biggest parks (300 ha or more) and plants (300 MW or more) breathe with a warm glow instead (illustrative).")}` : ""} ${ILL}`,
     get: () => on[id], set: (val) => { on[id] = !!val; key = ""; app.requestDraw(); },
   });
   add("industry", "🏭", "Factory smoke & steam",

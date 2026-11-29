@@ -1,6 +1,7 @@
 // node web/js/ext/flows/model.test.mjs: checks the flows helpers.
 import assert from "node:assert/strict";
 import { vnHour, rhythm, tierOf, fishPhase, chaikin } from "./model.js";
+import { FAR, farAmount, phase } from "./pulse.js";
 
 assert.equal(vnHour(Date.parse("2026-11-29T00:00:00Z")), 7);
 assert.equal(vnHour(Date.parse("2026-11-29T20:30:00Z")), 3.5);
@@ -23,4 +24,8 @@ last = 2;
 for (let e = -14; e <= 10; e += 0.5) { const u = at(e, true).u; assert.ok(u <= last); last = u; }
 const c = chaikin([0, 0, 10, 0, 10, 10], 1);
 assert.deepEqual(c.slice(0, 2), [0, 0]); assert.deepEqual(c.slice(-2), [10, 10]); assert.equal(c.length, 12);
+// far-zoom pulses: full below FAR[0], none from FAR[1], falling in between; phases stay in 0..1
+assert.equal(farAmount(1), 1); assert.equal(farAmount(FAR[0]), 1); assert.equal(farAmount(FAR[1]), 0); assert.equal(farAmount(40), 0);
+assert.ok(farAmount((FAR[0] + FAR[1]) / 2) > 0.4 && farAmount((FAR[0] + FAR[1]) / 2) < 0.6);
+for (const tm of [0, 1.3, 99.9, 1e5]) { const p = phase(tm, 4.2, 0.7); assert.ok(p >= 0 && p < 1); }
 console.log("flows model ok");

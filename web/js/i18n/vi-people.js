@@ -48,4 +48,8 @@ export default {
   "Morning exercise": "Tập thể dục buổi sáng",
   "At first light older people exercise together in the parks mapped in OpenStreetMap (seen from the city zoom), and a few walk round them. Illustrative people and hours. Off with Effects off.":
     "Lúc rạng sáng, người cao tuổi cùng tập thể dục ở các công viên có trên OpenStreetMap (thấy khi phóng to tới cỡ thành phố), vài người đi bộ quanh công viên. Người và giờ giấc chỉ mang tính minh họa. Tắt khi tắt Hiệu ứng.",
+  "Far out, each of the 63 cities glows by day with the market hours, bigger for more town dwellers (illustrative).":
+    "Nhìn xa, ban ngày mỗi thành phố trong 63 thành phố tỏa sáng theo giờ chợ, rộng hơn ở nơi đông dân đô thị (minh họa).",
+  "Far out, glints roll over the paddies in the colour of the month's crop stage (illustrative wind).":
+    "Nhìn xa, những ánh lấp lánh lăn trên đồng lúa theo màu của giai đoạn mùa vụ trong tháng (gió minh họa).",
 };

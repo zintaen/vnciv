@@ -32,4 +32,10 @@ export default {
   "Fishing trawler": "Tàu cá lưới kéo",
   "Wooden fishing boat": "Thuyền đánh cá bằng gỗ",
   "Fishing boat": "Tàu đánh cá",
+  "Far out, the expressways and national road 1 glow as one busy corridor.":
+    "Nhìn xa, các tuyến cao tốc và quốc lộ 1 sáng lên thành một hành lang tấp nập.",
+  "Far out, each fishing boat shows as a small field of squid lamps (illustrative).":
+    "Nhìn xa, mỗi tàu cá hiện thành một cụm đèn câu mực nhỏ (minh họa).",
+  "Far out, each seaport area glows and sends out a slow ring (illustrative rhythm).":
+    "Nhìn xa, mỗi khu cảng biển phát sáng và tỏa ra những vòng sóng chậm (nhịp minh họa).",
 };

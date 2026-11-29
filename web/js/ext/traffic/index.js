@@ -7,6 +7,7 @@ import { t } from "../../i18n.js";
 import { esc } from "../../format.js";
 
 const MAX = 200;
+const FAR_AIRLINES = 4; // out to the region view (hex radius < 6 px): planes only on routes flown by at least this many airlines
 const PLANE_PX = 13, SHIP_PX = 9, CAR_PX = 6; // css px at home zoom (scaled up a little when zoomed in)
 const SHIP_SIZE = { special: 1, I: 0.85, II: 0.72, III: 0.62 };
 const SHIP_COUNT = { special: 3, I: 2 };
@@ -134,7 +135,7 @@ export function install(app) {
     const land = (x, y) => { const c = grid.cellAt(x, y); return c >= 0 && w.water[c] === 0; };
     const sprites = [];
     for (const r of d.air || []) {
-      const n = r.international ? Math.min(2, r.airlines || 1) : Math.min(4, (r.airlines || 1) + (r.rank <= 3 ? 1 : 0)); // fewer on the international arcs
+      const n = (r.international || r.b === r.airport_b) ? Math.min(2, r.airlines || 1) : Math.min(4, (r.airlines || 1) + (r.rank <= 3 ? 1 : 0)); // fewer on the international arcs (b = the foreign IATA code: the flag is missing from the published file)
       const T = 10 + (r.dist_km || 500) / 45; // seconds per flight, illustrative
       const len = Math.hypot(r.p1[0] - r.p0[0], r.p1[1] - r.p0[1]) * 1.05;
       for (let j = 0; j < n; j++) {
@@ -205,9 +206,11 @@ export function install(app) {
     const v = cam.view(), pad = 40 / s;
     const inView = (x, y) => x > v.x0 - pad && x < v.x1 + pad && y > v.y0 - pad && y < v.y1 + pad;
     const detail = Rpx >= 3; // zoom gate: contrails, full trains
-    // Planes per route by zoom: one at the national view (all of them, ~135 in the air, read as a swarm), two at
-    // region zoom, all up close. Illustrative either way.
-    const planesPerRoute = Rpx < 3 ? 1 : Rpx < 6 ? 2 : 4;
+    // Planes per route by zoom: out to the region view one on each route flown by at least 4 airlines (20 of the 55;
+    // 6 on a phone's narrow map: 9 routes; all of them read as a swarm over the country), one per route at region
+    // zoom, two closer, all up close; drawn a little smaller far out and never more than 1.3× (they are the
+    // biggest sprites on the map and crowded out the country's own life). Illustrative either way.
+    const far = Rpx < 6, planesPerRoute = Rpx < 10 ? 1 : Rpx < 18 ? 2 : 4, minAirlines = cam.w < 700 ? 6 : FAR_AIRLINES;
     const sp = model.sprites;
     let nT = 0, drawn = 0;
     ctx.imageSmoothingEnabled = true;
@@ -215,14 +218,14 @@ export function install(app) {
       if (f.lowPower && (i & 1)) continue; // over budget on this device: half the sprites
       const o = sp[i];
       if (o.kind === "plane") {
-        if (o.j >= planesPerRoute) continue;
+        if (o.j >= planesPerRoute || (far && o.r.airlines < minAirlines)) continue;
         let u = ((tm / o.T + o.phase) % 1) * 1.12; // 12% of the cycle on the ground
         if (u > 1) continue;
         const a = Math.min(1, u / 0.04, (1 - u) / 0.04);
         if (o.back) u = 1 - u;
         bez(o.r, u);
         if (!inView(PX, PY)) continue;
-        const wpx = PLANE_PX * zoom;
+        const wpx = PLANE_PX * (Rpx < 3 ? 0.8 : Math.min(zoom, 1.3));
         stamp(ctx, SPR.plane, PX, PY, o.back ? -DX : DX, o.back ? -DY : DY, wpx, cam, dpr, a);
         remember(PX, PY, (wpx * 0.6) / s, o);
         if (detail && !f.moving && nT < MAX) { tp[nT] = i; tu[nT] = u; ta[nT] = a; nT++; }

@@ -11,7 +11,7 @@ import random as _rnd
 CP = CPACK  # noqa: F821
 
 
-def rrect(w, l, r, n=3):
+def rrect_xz(w, l, r, n=3):
     """A rounded rectangle in plan [(x, z)…] (counter-clockwise), corner radius r, n segments per corner."""
     pts = []
     for cx, cz, a0 in ((w / 2 - r, l / 2 - r, 0), (-w / 2 + r, l / 2 - r, pi / 2), (-w / 2 + r, -l / 2 + r, pi), (w / 2 - r, -l / 2 + r, 1.5 * pi)):
@@ -23,7 +23,7 @@ def rrect(w, l, r, n=3):
 
 def slab(w, l, h, r, y0=0.0, n=3, taper=1.0):
     """A rounded-rectangle slab from y0 up by h; taper scales the top outline."""
-    lo, hi = rrect(w, l, r, n), rrect(w * taper, l * taper, r * taper, n)
+    lo, hi = rrect_xz(w, l, r, n), rrect_xz(w * taper, l * taper, r * taper, n)
     return loft([[(x, y0, z) for x, z in lo], [(x, y0 + h, z) for x, z in hi]])
 
 
@@ -39,7 +39,7 @@ def stool(A, m=None, tint=1, H=0.265, T=0.29, B=0.32):
             top, bot = (sx * (T / 2 - 0.035), sz * (T / 2 - 0.035)), (sx * (B / 2 - 0.03), sz * (B / 2 - 0.03))
             A.add(sweep([(bot[0], 0.0, bot[1]), (top[0], H - 0.07, top[1])], [0.024, 0.02], 6), "paint_matte", m, tint=tint)
     # skirt band low between the legs (the stacking ring)
-    A.add(loft([[(x, 0.07, z) for x, z in rrect(B - 0.04, B - 0.04, 0.05, 2)], [(x, 0.095, z) for x, z in rrect(B - 0.045, B - 0.045, 0.05, 2)]], caps=False), "paint_matte", m, tint=tint)
+    A.add(loft([[(x, 0.07, z) for x, z in rrect_xz(B - 0.04, B - 0.04, 0.05, 2)], [(x, 0.095, z) for x, z in rrect_xz(B - 0.045, B - 0.045, 0.05, 2)]], caps=False), "paint_matte", m, tint=tint)
 
 
 def low_table(A, m=None, tint=1, W_=0.62, L_=0.62, H=0.47):

@@ -39,7 +39,8 @@ export function srcOf(C, x, own = true) {
   return { label: i ? i.publisher : x.src, url: url || i?.url || null };
 }
 const wdSrc = (x) => ({ label: "Wikidata", url: `https://www.wikidata.org/wiki/${x.wd}` });
-const journal = (kind, x, C) => ({ id: `journal-${x.id}`, label: t("Add to my travel journal"), action: { type: "journal", entry: { kind, id: x.id, name: nm(x), url: srcOf(C, x).url } } });
+// (place: the world core's registry id, core/places.js, which the 2D atlas resolves too)
+const journal = (kind, x, C) => ({ id: `journal-${x.id}`, label: t("Add to my travel journal"), action: { type: "journal", entry: { kind, id: x.id, place: `culture:${x.id}`, name: nm(x), url: srcOf(C, x).url } } });
 
 /** Items of a category in the persona's province; `local` first (one province only, then the hometown's former province). */
 export function itemsHere(C, ctx, cat) {

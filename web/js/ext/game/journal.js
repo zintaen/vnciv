@@ -19,10 +19,11 @@ export function saveJ(storage, j) {
     try { storage?.setItem(STORE, JSON.stringify(j)); return true; } catch { if (!j.photos.length) return false; j.photos.shift(); }
   }
 }
-/** A culture follow-up {kind, id, name, url} (npc/culture-topics.js) → true when it is new. */
+/** A culture follow-up {kind, id, place, name, url} (npc/culture-topics.js) → true when it is new. */
 export function addItem(j, e, city, now = Date.now()) {
   if (!e?.id || !KINDS[e.kind] || j.items[e.id]) return false;
-  j.items[e.id] = { kind: e.kind, name: String(e.name || "").slice(0, 80), url: /^https:\/\//.test(e.url || "") ? e.url : null, city, at: now };
+  j.items[e.id] = { kind: e.kind, name: String(e.name || "").slice(0, 80), url: /^https:\/\//.test(e.url || "") ? e.url : null, city, at: now,
+    place: /^[a-z]+:[\w:.,-]{1,120}$/.test(e.place || "") ? e.place : null }; // the world core's place id (core/places.js)
   const ks = Object.keys(j.items); if (ks.length > MAX_ITEMS) delete j.items[ks[0]];
   return true;
 }

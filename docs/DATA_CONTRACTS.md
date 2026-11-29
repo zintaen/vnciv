@@ -2394,7 +2394,7 @@ oneway ±1/0, lanesF/B, maxF/B, layer, name, ref, osm), `allowed(e, dir)`, `forb
 buildGraph(rows, {core})`: true junctions instead of 3 m snapping, OSM one-way and lane counts, maxspeed over the
 Circular 38 class limits, lights at the mapped traffic_signals and the junctions within 35 m of one; the scene's own
 rows when the file is missing); traffic keeps one-way streets and OSM turn restrictions. The 2D atlas draws every
-street of the squares from hex radius 110 px (ext/streets, switch `streets`, group transport, on by default) with
+street of the squares from hex radius 110 px (ext/world, switch `streets`, group transport, on by default) with
 one-way arrows and mapped lights from 250 px.
 
 ### Clock (web/js/core/clock.js, core/moon.js)
@@ -2421,6 +2421,19 @@ a vehicle with nothing legal ahead leaves the map and a new one is placed); posi
 window change the new population fades in over 3 s while the old fades out. A view that joins at time t computes the
 state the others have (sim.test.mjs). Consumers: the role-play (game/live.js: drawn within 450 m, 260 m on phones; the
 player's vehicle brakes the agents behind it, so near the player the state can differ from the 2D map until the next
-window) and the 2D map (ext/streets: from hex radius 160 px, a sample growing to every vehicle at 400 px). Cost
+window) and the 2D map (ext/world: from hex radius 160 px, a sample growing to every vehicle at 400 px). Cost
 (node, M-series): 0.4–0.9 ms per step for 1,800 agents (2 steps a second), catching up a full window 150–400 ms, in
 4 ms (2D) / 3–6 ms (3D) slices per frame plus 30 ms idle slices at scene entry.
+
+### Places (web/js/core/places.js)
+
+One registry, ids `"<kind>:<key>"` with the key taken from the source item, never its position in a list: `wonder:<id>`
+(wonders.json), `relic:<slug of the name>` (relics.json; the passport's rule), `poi:<category>:<x×10>,<y×10>`
+(poi.json), `geo:<group>:<Wikidata id or name slug>` (geo.json), `wildlife:<site|species|migration>:<id>`,
+`region:<id>` (regions.json), `culture:<id>` (game/culture.json), `place:<slug>` (places.json islands and towns).
+`createPlaces(load)` → `{resolve(id), all(kind), sameAs(id), register(kind, {file, list(doc) → [{key, name, name_en,
+x, y, wd, item}]})}`; `sameAs` links the same thing across sources: the same Wikidata id, or the same name slug within
+10 map units (2 km), a stated rule (135 links among the 3,026 non-POI places, e.g. `wonder:wh-672` Vịnh Hạ Long =
+`culture:land-Q190128` = `region:halong`). The role-play's 156 passport stamps are registry ids (places.test.mjs
+resolves each to the atlas item at its place); journal entries carry `place` (`culture:<id>`). In the 2D atlas
+`app.places` (ext/world) resolves them. N1–N4 (flora, markets, worship calendars, …) plug in with `register`.

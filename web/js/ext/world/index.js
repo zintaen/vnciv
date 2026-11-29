@@ -1,3 +1,5 @@
+// The world core in the 2D atlas (web/js/core/): app.places (the place registry both views resolve ids with) and the
+// streets with their shared traffic.
 // Streets at the closest zooms: the world core's OpenStreetMap road graph (web/data/core/roads/<scene>.json, the same
 // graph the role-play drives on) inside the 65 role-play scene squares, drawn into the cached map from hex radius
 // MIN_RPX: every street, alley and footway at its class width, one-way streets with a centre arrow, mapped traffic
@@ -8,6 +10,7 @@ import { decodeRoads } from "../../core/roads.js";
 import { buildGraph } from "../../core/graph.js";
 import { createWorldSim } from "../../core/sim.js";
 import { hash01 } from "../../core/util.js";
+import { createPlaces } from "../../core/places.js";
 import { lonLatToMap, EARTH_KM } from "../../core/util.js";
 
 const MIN_RPX = 110; // hex radius css px (≈ 45 m per css px)
@@ -52,6 +55,8 @@ function prepare(sc, g) {
 }
 
 export async function install(app) {
+  // one registry of places for both views (ids as the role-play's passport and journal store them)
+  app.places = createPlaces((file) => (/^[a-z0-9_-]+$/.test(file) ? app.loadData(file) : fetch(new URL(`data/${file}.json`, document.baseURI)).then((r) => (r.ok ? r.json() : null))));
   let on = true, index = null, ver = 0;
   const base = new URL("data/core/roads/", document.baseURI);
   const scenes = new Map(); // id → {id, lon, lat, box, state: 0 idle | 1 loading | 2 ready | 3 missing, art}

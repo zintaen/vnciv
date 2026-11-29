@@ -173,8 +173,8 @@ export function buildTile(t, origin, { palette, skirt = 40, trees = t.z === 9, h
   for (let j = 0; j < P; j++) for (let i = 0; i < P; i++) {
     const k = j * P + i, o = 3 * k;
     positions[o] = LX(x0 + i * step); positions[o + 1] = LY(y0 + j * step); positions[o + 2] = t.h[k] / 10;
-    let r = 0, g = 0, b = 0, n = 0; // vertex colour = mean of the (up to 4) cells touching it
-    for (const [ci, cj] of [[i - 1, j - 1], [i, j - 1], [i - 1, j], [i, j]]) {
+    let r = 0, g = 0, b = 0, n = 0; // vertex colour = mean of the (up to 4) cells touching it (no arrays per vertex: tiles stream while moving)
+    for (let cj = j - 1; cj <= j; cj++) for (let ci = i - 1; ci <= i; ci++) {
       if (ci < 0 || cj < 0 || ci >= G || cj >= G) continue;
       const c = pal[t.cls[cj * G + ci]]; r += c[0]; g += c[1]; b += c[2]; n++;
     }
@@ -182,12 +182,13 @@ export function buildTile(t, origin, { palette, skirt = 40, trees = t.z === 9, h
     const hl = t.h[j * P + Math.max(i - 1, 0)], hr = t.h[j * P + Math.min(i + 1, G)];
     const hu = t.h[Math.max(j - 1, 0) * P + i], hd = t.h[Math.min(j + 1, G) * P + i];
     const dx = (hr - hl) / 10 / ((Math.min(i + 1, G) - Math.max(i - 1, 0)) * step * M), dy = (hu - hd) / 10 / ((Math.min(j + 1, G) - Math.max(j - 1, 0)) * step * M);
-    const L = Math.hypot(dx, dy, 1); normals[o] = -dx / L; normals[o + 1] = -dy / L; normals[o + 2] = 1 / L;
+    const L = Math.sqrt(dx * dx + dy * dy + 1); normals[o] = -dx / L; normals[o + 1] = -dy / L; normals[o + 2] = 1 / L;
   }
-  const idx = [];
+  const idx = new Uint32Array(6 * G * G + 6 * ns);
+  let ni = 0;
   for (let j = 0; j < G; j++) for (let i = 0; i < G; i++) {
     const a = j * P + i, b = a + 1, c = a + P, d = c + 1; // Y is north, rows run south: (a, c, b) is counter-clockwise from above
-    idx.push(a, c, b, b, c, d);
+    idx[ni++] = a; idx[ni++] = c; idx[ni++] = b; idx[ni++] = b; idx[ni++] = c; idx[ni++] = d;
   }
   // skirt: the border vertices again, `skirt` m lower, joined to the border
   const ring = [];
@@ -200,7 +201,7 @@ export function buildTile(t, origin, { palette, skirt = 40, trees = t.z === 9, h
     positions[o] = positions[3 * k]; positions[o + 1] = positions[3 * k + 1]; positions[o + 2] = positions[3 * k + 2] - skirt;
     for (let q = 0; q < 3; q++) { colors[o + q] = colors[3 * k + q]; normals[o + q] = normals[3 * k + q]; }
     const k2 = ring[(n + 1) % ns], m1 = nv + n, m2 = nv + (n + 1) % ns;
-    idx.push(k, m1, k2, k2, m1, m2);
+    idx[ni++] = k; idx[ni++] = m1; idx[ni++] = k2; idx[ni++] = k2; idx[ni++] = m1; idx[ni++] = m2;
   });
 
   const at = (mx, my) => tileHeight(t, mx, my);
@@ -220,7 +221,7 @@ export function buildTile(t, origin, { palette, skirt = 40, trees = t.z === 9, h
   const hs = t.houses, nh = withHouses ? hs.x.length : 0, houses = new Float32Array(nh * 5);
   for (let k = 0; k < nh; k++) {
     const mx = x0 + hs.x[k] * q, my = y0 + hs.y[k] * q;
-    houses.set([LX(mx), LY(my), at(mx, my), hs.size[k], (hs.angle[k] * Math.PI) / 256], 5 * k);
+    houses[5 * k] = LX(mx); houses[5 * k + 1] = LY(my); houses[5 * k + 2] = at(mx, my); houses[5 * k + 3] = hs.size[k]; houses[5 * k + 4] = (hs.angle[k] * Math.PI) / 256;
   }
   const lines = t.lines.map((l) => {
     const n = l.xy.length / 2, pts = new Float32Array(3 * n), lift = l.kind === 1 || l.kind === 2 ? roadLift : 0;
@@ -231,7 +232,7 @@ export function buildTile(t, origin, { palette, skirt = 40, trees = t.z === 9, h
     return { kind: l.kind, attr: l.attr, flags: l.flags, pts };
   });
   const points = (t.meta.points || []).map(([kind, name, mx, my]) => ({ kind, name, X: LX(mx), Y: LY(my), Z: at(mx, my) }));
-  return { key: `${t.z}/${t.x}/${t.y}`, z: t.z, x: t.x, y: t.y, cls: t.cls, mesh: { positions, normals, colors, indices: new Uint32Array(idx) },
+  return { key: `${t.z}/${t.x}/${t.y}`, z: t.z, x: t.x, y: t.y, cls: t.cls, mesh: { positions, normals, colors, indices: idx },
     trees: new Float32Array(treesOut), houses, lines, points };
 }
 

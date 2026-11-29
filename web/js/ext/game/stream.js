@@ -116,19 +116,17 @@ export function createStream(world, o) {
       mats.push(m); g.add(new Mesh(stripGeo(list), m));
     }
     // trees and houses (z9 near): cheap shapes; the kit's are for the diorama
-    const tr = [], hs = [];
-    for (let i = 0; i + 4 < b.trees.length; i += 5) if (out(b.trees[i], b.trees[i + 1])) tr.push(b.trees[i], b.trees[i + 1], b.trees[i + 2], b.trees[i + 3]);
-    for (let i = 0; i + 4 < b.houses.length; i += 5) if (out(b.houses[i], b.houses[i + 1])) hs.push(b.houses[i], b.houses[i + 1], b.houses[i + 2], b.houses[i + 3], b.houses[i + 4]);
-    const cap = phone ? 2500 : 9000;
-    const put = (geo0, list, k, f) => {
-      const cnt = Math.min(cap, list.length / k); if (!cnt) return;
+    // (the first `cap` outside the square, picked in place: no copies, tiles stream while moving)
+    const cap = phone ? 2500 : 9000, pick = (src) => { const at = []; for (let i = 0; i + 4 < src.length && at.length < cap; i += 5) if (out(src[i], src[i + 1])) at.push(i); return at; };
+    const put = (geo0, src, at, f) => {
+      const cnt = at.length; if (!cnt) return;
       const m = new MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0 }); mats.push(m);
       const im = new InstancedMesh(geo0, m, cnt);
-      for (let i = 0; i < cnt; i++) { f(list, i * k); im.setMatrixAt(i, tM); }
+      for (let i = 0; i < cnt; i++) { f(src, at[i]); im.setMatrixAt(i, tM); }
       im.computeBoundingSphere(); g.add(im);
     };
-    put(treeG, tr, 4, (a, j) => tM.compose(tP.set(a[j], a[j + 2], -a[j + 1]), tQ.setFromAxisAngle(UP, j), tS.setScalar(a[j + 3])));
-    put(houseG, hs, 5, (a, j) => tM.compose(tP.set(a[j], a[j + 2], -a[j + 1]), tQ.setFromAxisAngle(UP, -a[j + 4]), tS.set(Math.min(a[j + 3], 14), 4 + (j % 3) * 2, Math.min(a[j + 3], 14) * 0.8)));
+    put(treeG, b.trees, pick(b.trees), (a, j) => tM.compose(tP.set(a[j], a[j + 2], -a[j + 1]), tQ.setFromAxisAngle(UP, j), tS.setScalar(a[j + 3])));
+    put(houseG, b.houses, pick(b.houses), (a, j) => tM.compose(tP.set(a[j], a[j + 2], -a[j + 1]), tQ.setFromAxisAngle(UP, -a[j + 4]), tS.set(Math.min(a[j + 3], 14), 4 + (j % 3) * 2, Math.min(a[j + 3], 14) * 0.8)));
     root.add(g);
     const old = tiles.get(key); if (old) old.died ??= now();
     tiles.set(key + (old ? "#" + stats.builds : ""), { key, z: t.z, x0, y0, side: s, g, mats, born: now(), died: null, pos, G: t.G, ox, oy, trees: opts.trees });

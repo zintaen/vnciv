@@ -31,13 +31,27 @@ const BAY = { tube: 3.2, house: 3.4, hall: 6, mid: 3.4, tower: 3, plain: 5 }; //
 const hsh = (k, s) => (Math.imul(k + 1, 2654435761) ^ Math.imul(s + 7, 40503)) >>> 0;
 
 export const NO_KIT = 1e7; // the "kitc" of a vertex no kit house replaces
+// (typed arrays grown by doubling: a city's buildings are ~10⁶ vertices, and plain arrays of doubles pushed one by one
+// made ~100 MB of garbage per scene on a phone, see tools/perf_heap.py)
 class Buf {
-  constructor(uv = false, kit = false) { this.p = []; this.c = []; this.i = []; this.uv = uv ? [] : null; this.k = kit ? [] : null; this.tag = null; }
-  v(x, y, z, c, u = 0, w = 0) { this.p.push(x, y, z); this.c.push(c[0], c[1], c[2]); this.uv?.push(u, w); if (this.k) this.k.push(this.tag ? this.tag[0] : NO_KIT, this.tag ? this.tag[1] : NO_KIT); return this.p.length / 3 - 1; }
+  constructor(uv = false, kit = false) { this.n = 0; this.cap = 0; this.uvOn = uv; this.kitOn = kit; this.i = []; this.tag = null; this.grow(4096); }
+  grow(cap) {
+    const g = (a, k) => { const b = new Float32Array(cap * k); if (a) b.set(a); return b; };
+    this.p = g(this.p, 3); this.c = g(this.c, 3); this.uv = this.uvOn ? g(this.uv, 2) : null; this.k = this.kitOn ? g(this.k, 2) : null; this.cap = cap;
+  }
+  v(x, y, z, c, u = 0, w = 0) {
+    const n = this.n;
+    if (n === this.cap) this.grow(this.cap * 2);
+    const p = this.p, q = this.c;
+    p[3 * n] = x; p[3 * n + 1] = y; p[3 * n + 2] = z; q[3 * n] = c[0]; q[3 * n + 1] = c[1]; q[3 * n + 2] = c[2];
+    if (this.uv) { this.uv[2 * n] = u; this.uv[2 * n + 1] = w; }
+    if (this.k) { this.k[2 * n] = this.tag ? this.tag[0] : NO_KIT; this.k[2 * n + 1] = this.tag ? this.tag[1] : NO_KIT; }
+    return this.n++;
+  }
   out() {
-    const o = { position: new Float32Array(this.p), color: new Float32Array(this.c), index: this.p.length / 3 > 65535 ? new Uint32Array(this.i) : new Uint16Array(this.i) };
-    if (this.uv) o.uv = new Float32Array(this.uv);
-    if (this.k) o.kitc = new Float32Array(this.k);
+    const n = this.n, o = { position: this.p.slice(0, 3 * n), color: this.c.slice(0, 3 * n), index: n > 65535 ? new Uint32Array(this.i) : new Uint16Array(this.i) };
+    if (this.uv) o.uv = this.uv.slice(0, 2 * n);
+    if (this.k) o.kitc = this.k.slice(0, 2 * n);
     return o;
   }
 }
@@ -115,10 +129,10 @@ const AO_D = [2, 3.5, 6, 9, 14, 21, 30], AO_A = [-0.75, 0, 0.75].map((a) => [Mat
  */
 export function aoAt(G, x, y, z, nx, ny) {
   let s = 0;
-  for (const [c, sn] of AO_A) {
-    const dx = nx * c - ny * sn, dy = nx * sn + ny * c;
+  for (let a = 0; a < AO_A.length; a++) { // (index loops and sqrt: called per wall vertex, an iterator or hypot here was ~40 MB of garbage a scene)
+    const c = AO_A[a][0], sn = AO_A[a][1], dx = nx * c - ny * sn, dy = nx * sn + ny * c;
     let m = 0;
-    for (const d of AO_D) { const dh = G.at(x + dx * d, y + dy * d) - z; if (dh > 0) m = Math.max(m, dh / Math.hypot(dh, d)); }
+    for (let k = 0; k < AO_D.length; k++) { const d = AO_D[k], dh = G.at(x + dx * d, y + dy * d) - z; if (dh > 0) m = Math.max(m, dh / Math.sqrt(dh * dh + d * d)); }
     s += m;
   }
   return s / AO_A.length;
@@ -266,7 +280,7 @@ export function buildings(rows, ground = () => 0, opts = {}) {
     const top0 = g + h;
     if (roof === "flat") {
       const rc0 = st === "tower" || st === "mid" ? [paint[0] * 0.8, paint[1] * 0.8, paint[2] * 0.8] : ROOF_FLAT[hsh(k, 6) % ROOF_FLAT.length];
-      const base = b.p.length / 3;
+      const base = b.n;
       for (const p of pts) b.v(p.x, top0, -p.y, rc0);
       for (const [a, c, d] of ShapeUtils.triangulateShape(pts, [])) idx[MAT.ROOF].push(base + a, base + c, base + d);
       if (detail && (st === "mid" || st === "tower" || st === "tube" || st === "house")) { // a parapet: outer and inner faces
@@ -345,7 +359,7 @@ export function polygons(rows, colour, lift, ground = () => 0) {
     let pts = ring(row, 0);
     if (pts.length < 3) continue;
     if (ringArea(row, 0) < 0) pts = pts.reverse();
-    const base = b.p.length / 3;
+    const base = b.n;
     for (const p of pts) b.v(p.x, ground(p.x, p.y) + lift, -p.y, c, p.x, p.y); // uv = metres (ground textures repeat in world space)
     for (const [a, d, e] of ShapeUtils.triangulateShape(pts, [])) b.i.push(base + a, base + d, base + e);
   }

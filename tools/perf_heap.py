@@ -1,0 +1,90 @@
+"""Role-play memory on the phone profile (390×844 @3×, touch, CPU 4× throttled): the JS heap after a forced GC while
+the player enters a scene, switches scenes and rides a travel leg. Prints one line per step and the peak.
+
+    uv run --no-project --with playwright==1.65.2 python tools/perf_heap.py [base] [--rides N] [--switches N] [--snapshot out.heapsnapshot]
+
+base defaults to http://127.0.0.1:8765/ (`python -m pipeline serve`: it answers byte ranges; the scenes and the country
+layer read web/dev/game and web/dev/country on localhost). Budget: 250 MB on the phone profile (the peak after GC).
+"""
+import json
+import sys
+import time
+
+from playwright.sync_api import sync_playwright
+
+args = sys.argv[1:]
+BASE = next((a for a in args if a.startswith("http")), "http://127.0.0.1:8765/")
+opt = lambda k, d: type(d)(args[args.index(k) + 1]) if k in args else d  # noqa: E731
+RIDES, SWITCHES, SNAP = opt("--rides", 2), opt("--switches", 4), opt("--snapshot", "")
+SAVE = "localStorage.setItem('vnciv-game', JSON.stringify({v: 1, char: {name: 'Lan', home: 'HN', look: '021050'}, stamps: {}, city: 'hn'}))"
+READY = "window.__game && __game.world && document.querySelector('.gm-loading').hidden && !__game.riding"
+INFO = """(() => { const g = __game, m = g.world.renderer.info.memory;
+  return { city: g.cityId, geo: m.geometries, tex: m.textures, prog: g.world.renderer.info.programs?.length | 0,
+    tiles: g.stream?.stats?.tiles ?? null }; })()"""
+
+
+def main():
+    with sync_playwright() as p:
+        b = p.chromium.launch(args=["--enable-precise-memory-info", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"])
+        ctx = b.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=3, is_mobile=True, has_touch=True, bypass_csp=True)
+        pg = ctx.new_page()
+        errs = []
+        pg.on("pageerror", lambda e: errs.append(str(e)))
+        cdp = ctx.new_cdp_session(pg)
+        cdp.send("Emulation.setCPUThrottlingRate", {"rate": 4})
+        pg.add_init_script(SAVE)
+        # the peak a phone feels: performance.memory sampled every 100 ms (garbage included), reset after each step
+        pg.add_init_script("window.__pk=[0,0];setInterval(()=>{const m=performance.memory;if(m){__pk[0]=Math.max(__pk[0],m.usedJSHeapSize);__pk[1]=Math.max(__pk[1],m.totalJSHeapSize)}},100)")
+        rows = []
+
+        def heap(step):
+            pm = pg.evaluate("(() => { const r = __pk; window.__pk = [0, 0]; return r; })()")
+            cdp.send("HeapProfiler.collectGarbage")
+            h = cdp.send("Runtime.getHeapUsage")
+            used, ext = h["usedSize"] / 2**20, h.get("backingStorageSize", 0) / 2**20
+            info = pg.evaluate(INFO)
+            rows.append((step, used + ext, info, pm[1] / 2**20))
+            print(f"{step:<30} gc'd heap {used:5.1f} + buffers {ext:5.1f} MB | step peak used {pm[0] / 2**20:5.1f} total {pm[1] / 2**20:5.1f}  {json.dumps(info)}", flush=True)
+
+        t0 = time.time()
+        pg.goto(BASE + "#game=hn")
+        pg.wait_for_function(READY, timeout=180000)
+        print(f"first entry {time.time() - t0:.1f} s (firstMs {pg.evaluate('__game.firstMs')})")
+        pg.wait_for_timeout(8000)  # the late packs, textures and the country stream
+        heap("enter hn")
+        # scene switches: neighbours in the Red River delta (enter() directly, the same path a trip ends in)
+        order = ["hn", "hai-phong", "bac-ninh", "hung-yen", "nam-dinh", "ninh-binh", "thai-binh", "hai-duong"]
+        for i in range(SWITCHES):
+            to = order[(i + 1) % len(order)]
+            pg.evaluate(f"__game.enter('{to}')")
+            pg.wait_for_function(READY + f" && __game.cityId === '{to}'", timeout=180000)
+            pg.wait_for_timeout(6000)
+            heap(f"switch {i + 1} → {to}")
+        for i in range(RIDES):
+            frm = pg.evaluate("__game.cityId")
+            ok = pg.evaluate("""(async () => { const K = await import('./js/ext/game/cities.js'), L = await import('./js/ext/game/logic.js');
+              const o = L.legsFrom((await K.loadTravel()).legs, __game.cityId, __game.man.cities).find((o) => o.leg.mode === 'rail' || o.leg.mode === 'road');
+              if (!o) return false; __game.trip(o); return o.to; })()""")
+            if not ok:
+                print("no leg from", frm)
+                break
+            pg.wait_for_function("__game.riding", timeout=60000)
+            pg.wait_for_timeout(15000)
+            heap(f"ride {i + 1} {frm} → {ok} (mid)")
+            pg.wait_for_function(READY + f" && __game.cityId === '{ok}'", timeout=300000)
+            pg.wait_for_timeout(6000)
+            heap(f"ride {i + 1} arrived {ok}")
+        if SNAP:
+            snap = []
+            cdp.on("HeapProfiler.addHeapSnapshotChunk", lambda e: snap.append(e["chunk"]))
+            cdp.send("HeapProfiler.takeHeapSnapshot", {"reportProgress": False})
+            open(SNAP, "w").write("".join(snap))
+            print("snapshot", SNAP)
+        peak, held = max(r[3] for r in rows), max(r[1] for r in rows)
+        print(f"PEAK heap (total, sampled) {peak:.1f} MB · after GC {held:.1f} MB (budget 250 for the peak)  errors: {errs[:3]}")
+        b.close()
+        return 0 if peak < 250 else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

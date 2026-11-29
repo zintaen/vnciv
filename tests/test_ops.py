@@ -53,6 +53,10 @@ class TelemetryTest(unittest.TestCase):
                              cwd=ROOT, capture_output=True, text=True)
         self.assertEqual(out.returncode, 0, out.stderr)
 
+    def test_perf_buckets(self):
+        out = subprocess.run(["node", str(ROOT / "web/js/app/perf.test.mjs")], cwd=ROOT, capture_output=True, text=True)
+        self.assertEqual(out.returncode, 0, out.stderr)
+
     def test_migration(self):
         sql = (ROOT / "supabase/migrations/20261128130000_telemetry.sql").read_text().lower()
         tables = re.findall(r"create table if not exists public\.(\w+)", sql)

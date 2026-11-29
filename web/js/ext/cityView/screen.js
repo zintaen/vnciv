@@ -419,19 +419,17 @@ function compare(m) {
       <button type="button" data-set="living" aria-pressed="false">${t("Living &amp; skills")}</button>
     </div>
     <div data-compare>${compareTable(m, "size")}</div>
-    <button type="button" class="cv-hub" data-hub>${t("Open in Data")} ›</button>
   </section>`;
 }
 
 function footer(m) {
   const nat = m.nation;
   return `<div class="cv-foot">${t("Sources: {src} and PX-Web", { src: esc(t(nat.vintage)) })}${nat.gdp_vintage ? `; GRDP: ${esc(t(nat.gdp_vintage))}` : ""}; ${esc(t(nat.currency?.note || "World Bank exchange rate"))}
-    ${t("WorldPop population; ESA WorldCover land; Wikidata sites; OpenStreetMap power plants and seaports (Decision 804/QĐ-TTg).")} ${t("Ranks are among all {n} former provinces (each shown by its seat).", { n: m.cityList.length })}
-    <a href="#" data-pedia>${t("Almanac")} ›</a></div>`;
+    ${t("WorldPop population; ESA WorldCover land; Wikidata sites; OpenStreetMap power plants and seaports (Decision 804/QĐ-TTg).")} ${t("Ranks are among all {n} former provinces (each shown by its seat).", { n: m.cityList.length })}</div>`;
 }
 
 /**
- * Fill the dock. handlers: {onClose, onState(idx), onPeer(id), onSite(site), onSiteHover(site|null), onPedia,
+ * Fill the dock. handlers: {onClose, onState(idx), onPeer(id), onSite(site), onSiteHover(site|null),
  * loadCounties() → Promise<counties.json|null>, loadData(name) → Promise<data|null>, onDistricts(list)} (the
  * city's districts once districts.json is in, for the map plaques).
  */
@@ -471,7 +469,6 @@ export function render(el, m, h) {
 
   el.querySelector("[data-close]").onclick = () => h.onClose();
   el.querySelectorAll("[data-state]").forEach((b) => (b.onclick = () => h.onState(+b.dataset.state)));
-  el.querySelector("[data-pedia]").onclick = (e) => { e.preventDefault(); h.onPedia(); };
 
   // Sites: hover lights the hex on the map, click flies there.
   el.querySelectorAll("[data-site]").forEach((b) => {
@@ -490,11 +487,6 @@ export function render(el, m, h) {
   cmp.addEventListener("click", (e) => {
     const b = e.target.closest("[data-peer]");
     if (b) h.onPeer(b.dataset.peer);
-  });
-  // The data hub's "Two provinces" tab: this city's province beside the closest peer's in another province.
-  el.querySelector("[data-hub]")?.addEventListener("click", () => {
-    const pa = m.city.states?.[0], pb = m.peers.map((c) => c.states?.[0]).find((s) => s && s !== pa) ?? null;
-    globalThis.__app?.analysis?.open("pair", { pa, pb });
   });
 
   // Tabs scroll to their section; the active tab follows the scroll position.

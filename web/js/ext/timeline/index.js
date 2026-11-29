@@ -11,7 +11,7 @@
 // Replays (replay.js): a storm along its track (▶ in the storms card), the 2025 merger (crossing into 2025 or the merger
 // card's button) and the forest loss accumulating 2001→2025 (the forest lens's ▶ button).
 import { t, lang } from "../../i18n.js";
-import { esc, compact, int } from "../../format.js";
+import { esc, int } from "../../format.js";
 import { adminBorders } from "../../world.js";
 import { createReplay } from "./replay.js";
 import { reducedMotion } from "../../app/motion.js";
@@ -166,40 +166,10 @@ export async function install(app) {
   }
 
   // --- banners + top bar ----------------------------------------------------------------------------------------
-  const popSum = (y) => {
-    const vals = Object.values(pop63).map((s) => s[String(y)]);
-    return vals.length && vals.every(Number.isFinite) ? vals.reduce((a, b) => a + b, 0) : null;
-  };
   function bannerPop(city) {
     if (year == null) return null;
     const v = pop63[city.counties?.[0]]?.[String(year)];
     return Number.isFinite(v) ? v : null;
-  }
-
-  function updateTopbar() {
-    const bar = document.getElementById("yields");
-    if (!bar) return;
-    bar.querySelectorAll(".tl-chip").forEach((c) => c.remove());
-    const sum = year == null ? null : popSum(year);
-    let firstLatest = null;
-    for (const b of bar.querySelectorAll(".yield")) {
-      const val = b.children[1];
-      if (!val) continue;
-      if (val.dataset.latest == null) val.dataset.latest = val.textContent;
-      const yearly = b.dataset.report === "population" && sum != null;
-      // app.motion.countTo counts the number to its new value (ui/topbar.js seeds data-motion-num with the latest).
-      const text = yearly ? compact(sum) : val.dataset.latest, num = yearly ? sum : parseFloat(val.dataset.latestNum ?? val.dataset.motionNum);
-      if (val.dataset.latestNum == null && val.dataset.motionNum != null) val.dataset.latestNum = val.dataset.motionNum;
-      if (app.motion && Number.isFinite(num)) app.motion.countTo(val, num, (v) => (v === num ? text : compact(v)));
-      else val.textContent = text;
-      b.classList.toggle("tl-latest", year != null && !yearly);
-      b.classList.toggle("tl-yearly", yearly);
-      if (b.dataset.title == null) b.dataset.title = b.title;
-      // (no year chip: the bar has no room for it at 1280 px; the dotted underline + tooltip mark the year value)
-      b.title = yearly ? `${t("Average population in {year} (NSO), sum of the 63 former provinces", { year })}. ${b.dataset.title}` : b.dataset.title;
-      if (!yearly && year != null && !firstLatest) firstLatest = b;
-    }
-    if (firstLatest) firstLatest.insertAdjacentHTML("beforebegin", `<span class="tl-chip" title="${esc(t("These values are the latest published, not {year}", { year }))}">${esc(t("latest"))}</span>`);
   }
 
   // --- 63 / 34 borders ------------------------------------------------------------------------------------------
@@ -263,16 +233,13 @@ export async function install(app) {
     const host = cite ? new URL(cite).hostname.replace(/^www\./, "") : "";
     // a Wikipedia citation links the revision its sentence was checked against
     const rev = (c, id) => (id && /wikipedia\.org\/wiki\//.test(c) ? `${c.split("/wiki/")[0]}/w/index.php?oldid=${encodeURIComponent(id)}` : c);
-    const chap = (e.story || []).find((id) => app.story?.chapters?.some((c) => c.id === id));
-    const by = parseInt(String(e.date || e.year || ""), 10); // admin events from 1976 open the historical-borders mode
+    // (no "Watch the story" / "See the borders" links: 🎬 Hành trình is the journeys' one opener, Anh 2026-11-30)
     const sk = e.storm ? T.storms.findIndex((x) => x.name === e.storm.name && x.season === e.storm.season) : -1;
     return `<div class="tl-ev-date">${esc(fmtDate(e))}${e.category && CATS[e.category] ? ` · ${esc(t(CATS[e.category]))}` : ""}</div><div class="tl-ev-title">${esc(evTitle(e))}</div>
       <div class="tl-ev-text">${esc(evText(e))}</div>
       ${e.place && !e.fromT ? `<div class="tl-ev-place" title="${esc(lang === "vi" && e.placed_vi ? e.placed_vi : e.placed || "")}">📍 ${esc(lang === "vi" && e.place_vi ? e.place_vi : e.place)}</div>` : ""}
       ${cite ? `<a class="tl-ev-cite" href="${esc(rev(cite, e.revid))}" target="_blank" rel="noopener noreferrer">${esc(t("Source"))}: ${esc(host)}</a>` : ""}
       ${(e.also || []).map((a) => safeUrl(a.cite) ? ` · <a class="tl-ev-cite" href="${esc(rev(a.cite, a.revid))}" target="_blank" rel="noopener noreferrer">${esc(new URL(a.cite).hostname.replace(/^www\./, ""))}</a>` : "").join("")}
-      ${chap ? `<button type="button" class="tl-link tl-story" data-story="${esc(chap)}">▶ ${esc(t("Watch the story"))}</button>` : ""}
-      ${by >= 1976 && e.category === "admin" && app.borders ? `<button type="button" class="tl-link tl-borders" data-year="${by}">📜 ${esc(t("See the borders of that year"))}</button>` : ""}
       ${sk >= 0 ? `<button type="button" class="tl-link tl-storm" data-i="${sk}" data-season="${e.storm.season}">▶ ${esc(t("Replay the track"))}</button>` : ""}
       ${e.id === "merger_2025" ? `<button type="button" class="tl-link rp-merge">▶ ${esc(t("Watch the merger"))}</button>` : ""}
       ${e.x != null ? `<button type="button" class="tl-link tl-fly" data-x="${esc(e.x)}" data-y="${esc(e.y)}">${esc(t("Show on the map"))}</button>` : ""}`;
@@ -382,10 +349,6 @@ export async function install(app) {
       cardEl.querySelectorAll(".tl-chip").forEach((c) => c.setAttribute("aria-pressed", String(c === chip)));
       return refreshList();
     }
-    const sto = ev.target.closest(".tl-story");
-    if (sto && app.story) { closeCard(); return void app.story.open({ kind: "chapter", ch: sto.dataset.story, i: 0 }); }
-    const bo = ev.target.closest(".tl-borders");
-    if (bo && app.borders) { closeCard(); return void app.borders.show(+bo.dataset.year); }
     const sr = ev.target.closest(".tl-storm");
     if (sr) {
       play(false);
@@ -414,7 +377,7 @@ export async function install(app) {
     <span class="tl-track"><input type="range" class="tl-range" step="1" aria-label="${esc(t("Year"))}"><span class="tl-marks"></span></span>
     <button type="button" class="tl-btn tl-play" aria-pressed="false"></button>
     <button type="button" class="tl-btn tl-fplay" hidden></button>
-    <button type="button" class="tl-btn tl-hist-btn" aria-label="${esc(t("History"))}" title="${esc(t("History: dated events with sources"))}">📜</button>`;
+    <button type="button" class="tl-btn tl-hist-btn" data-opens="history" aria-label="${esc(t("History"))}" title="${esc(t("History: dated events with sources"))}">📜</button>`;
   const $ = (s) => turn.querySelector(s);
   const rangeEl = $(".tl-range"), label = $(".tl-label"), playBtn = $(".tl-play"), marks = $(".tl-marks");
 
@@ -456,8 +419,8 @@ export async function install(app) {
     marksSig = sig;
     const span = b + 1 - a || 1;
     // Each mark is a 24 × 24 px target (WCAG 2.5.8) and marks never overlap: a year closer than 24 px to the previous
-    // mark joins it, so one mark can stand for several years; a mark with several events opens the History list (the
-    // 📜 button lists every event) at its first one.
+    // mark joins it, so one mark can stand for several years; a mark opens its first event's card (the 📜 button is the
+    // History list's one opener: one place per feature, Anh 2026-11-30).
     const had = marks.contains(document.activeElement) ? document.activeElement.dataset.id : null; // (L: a new range)
     const years = [...new Set(evs.map((e) => e.year))].sort((p, q) => p - q), groups = [];
     for (const y of years) {
@@ -467,9 +430,9 @@ export async function install(app) {
     marks.innerHTML = W > 0 ? groups.map((g) => {
       const of = evs.filter((e) => g.years.includes(e.year));
       const label = of.map((e) => `${fmtDate(e)}: ${titleOf(e)}`);
-      // the tooltip lists every event; the spoken name of a several-event mark stays short (it opens the list)
+      // the tooltip lists every event; the spoken name of a several-event mark stays short
       const yrs = g.years.length > 1 ? `${g.years[0]}–${g.years.at(-1)}` : String(g.years[0]);
-      const name = of.length > 1 ? t("{years}: {n} events, opens the History list", { years: yrs, n: of.length }) : label[0];
+      const name = of.length > 1 ? t("{years}: {n} events", { years: yrs, n: of.length }) : label[0];
       return `<button type="button" class="tl-mark" data-id="${esc(of[0].id)}" data-n="${of.length}" style="left:${((g.x / W) * 100).toFixed(2)}%" title="${esc(label.join("\n"))}" aria-label="${esc(name)}"></button>`;
     }).join("") : "";
     // a keyboard user on a mark keeps focus: on the same event's mark, else the slider (focus fell to <body>)
@@ -479,13 +442,9 @@ export async function install(app) {
   marks.addEventListener("click", (ev) => {
     const m = ev.target.closest(".tl-mark");
     if (!m) return;
-    const all = allEvents(), k = all.findIndex((x) => x.id === m.dataset.id), e = all[k];
+    const e = allEvents().find((x) => x.id === m.dataset.id);
     if (!e) return;
     setYear(e.year);
-    if (+m.dataset.n > 1) {
-      showHistory(k);
-      return void cardEl.querySelector(`.tl-hist-item[data-k="${k}"]`)?.parentElement.scrollIntoView({ block: "nearest" });
-    }
     showEvent(e);
     if (e.x != null) app.flyTo(e.x, e.y, Math.max(app.cam.scale, 1.2));
   });
@@ -511,7 +470,6 @@ export async function install(app) {
     // reason (a story step, the fast-forward); replay.merger() starts after an await, so closing it afterwards misses it
     if (crossed && !fromHash && !want63 && !noReplay) replay.merger();
     if (card?.kind === "event" && !card.event) card = null;
-    updateTopbar();
     renderControl();
     renderCard();
     app.requestDraw();
@@ -631,10 +589,6 @@ function injectStyle() {
    instead of running under the panel. */
 @container (max-width: 330px) { #turn.tl .tl-track { display: none; } }
 @container (max-width: 270px) { #turn.tl { flex-wrap: wrap; justify-content: center; row-gap: 4px; } }
-#yields .tl-chip { flex: none; align-self: center; font: 600 10px var(--sans); margin-right: -5px;
-  color: var(--ink-dim); border: 1px solid var(--line); border-radius: 3px; padding: 0 3px; line-height: 14px; }
-#yields .yield.tl-yearly > span:nth-child(2) { text-decoration: underline dotted var(--gold-bright); text-underline-offset: 3px; }
-#yields .yield.tl-latest { opacity: .62; }
 .tl-fade { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; opacity: 1; transition: opacity .7s ease; }
 .tl-fade.out { opacity: 0; }
 /* placed by app/layout.js (top left, under the status chips) */
@@ -667,7 +621,7 @@ function injectStyle() {
 .tl-era span { color: var(--ink-dim); font-weight: 400; }
 .tl-hist-list .tl-hist { content-visibility: auto; contain-intrinsic-size: auto 400px; }
 .tl-ev-place { margin-top: 4px; color: var(--ink-dim); font-size: 12px; }
-.tl-story, .tl-storm, .tl-borders { display: block; margin-top: 6px; font-size: 12px; text-decoration: underline; }
+.tl-storm { display: block; margin-top: 6px; font-size: 12px; text-decoration: underline; }
 .tl-foot { margin-top: 8px; color: var(--ink-dim); font-size: 11px; line-height: 1.35; }
 /* Placement: the bottom row of the lens area (index.html #dock-row, css/style.css), centred beside the Map button. */
 @media (max-width: 700px), (max-height: 500px) and (max-width: 1000px) {

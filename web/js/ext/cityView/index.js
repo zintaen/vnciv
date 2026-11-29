@@ -59,6 +59,7 @@ export async function install(app) {
     const b = document.createElement("button");
     b.type = "button";
     b.className = "cv-open";
+    b.dataset.opens = "cityview";
     b.innerHTML = `<span class="cv-open-ic" aria-hidden="true">${icon("layers", "▦", { size: 15 })}</span><span>${t("Open City View")}</span><span class="cv-open-go" aria-hidden="true">›</span>`;
     b.title = t("Open {name} in the City View: its former province on the map, citizens, districts, economy, workforce, resources and peers", { name: city.name });
     b.onclick = () => openCityView(city);
@@ -79,7 +80,6 @@ export async function install(app) {
   const fallbackCtx = () => ({
     w: app.w, nation: app.data.nation, states: app.data.states, cities: app.data.cities,
     onClose: () => app.clearSelection(),
-    onPedia: () => app.pedia?.open?.("Yields"),
     onState: (idx) => app.selectState(idx, { fly: true }),
     onCity: (c) => app.selectCity(c, { fly: true }),
   });
@@ -141,7 +141,6 @@ export async function install(app) {
         onPeer: (id) => openCityView(app.cityById.get(id)),
         onSite: (s) => flyToSite(s),
         onSiteHover: (s) => layer.focus(s ? s.item.cell ?? -1 : cv.pinned),
-        onPedia: () => app.pedia?.open?.("Yields"),
         loadCounties: () => app.loadCounties(),
         loadData: (name) => app.loadData(name),
         onDistricts: (list) => {

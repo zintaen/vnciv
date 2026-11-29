@@ -18,7 +18,7 @@ const ROWS = [
     [["Click land"], "Select that province: its panel opens"],
     [["Click again"], "Inside the open province: the card for that spot (photos, commune)"],
     [["Click city"], "Open the city's panel (City view from there)"],
-    [["/", "Ctrl K"], "Search: places, themes, layers, stories, history, tools"],
+    [["/", "Ctrl K"], "Search: places, themes, layers, history events"],
     [["L", "Shift L"], "Next / previous lens"],
     [["[", "]"], "Previous / next year on the timeline"],
     [["Legend"], "Hover or drag the scale to show only that range"],
@@ -29,9 +29,10 @@ const ROWS = [
     [["Esc"], "Close what is on top, one layer per press"],
   ]],
 ];
-// "What is where": one line per place in the new layout; `open` is the control it presses (the line hides without it)
+// "What is where": one line per place in the layout; the selector is that feature's one opener (the line hides without
+// it). Text only: each feature has one visible place that opens it (Anh, 2026-11-30), so Help names the place, no button.
 const FEATURES = [
-  ["🔍", "Search", "places, themes, layers, stories, tools (/ or Ctrl K)", "#search-input"],
+  ["🔍", "Search", "places, themes, layers, history events (/ or Ctrl K)", "#search-input"],
   ["🗺", "Map", "colour the country by a theme; switch layers and display settings", "#btn-lenses"],
   ["🎮", "Role-play", "walk a city built from open data, travel by train, plane or ferry, collect stamps", "#btn-game"],
   ["🎬", "Journeys", "short films over the map: flights, history, the provinces through the years", "#btn-journeys"],
@@ -59,15 +60,13 @@ export function initHelp() {
     <section class="help-start"><h3>${esc(t("Getting started"))}</h3>
       <div class="help-acts">${window.__app?.guide ? `<button type="button" class="btn" data-act="try">${esc(t("Show “3 things to try” again"))}</button>
         <button type="button" class="btn" data-act="tips">${esc(t("Turn the tips back on"))}</button>` : ""}</div>
-      <ul class="help-feats">${feats.map(([ic, name, what], k) => `<li><span aria-hidden="true">${ic}</span><span><b>${esc(t(name))}</b>: ${esc(t(what))}</span>
-        <button type="button" class="tl-link help-open" data-open="${k}" aria-label="${esc(`${t("Open")}: ${t(name)}`)}">${esc(t("Open"))} ›</button></li>`).join("")}</ul></section>
+      <ul class="help-feats">${feats.map(([ic, name, what]) => `<li><span aria-hidden="true">${ic}</span><span><b>${esc(t(name))}</b>: ${esc(t(what))}</span></li>`).join("")}</ul></section>
     <h3 class="help-ctl-h">${esc(t("Controls"))}</h3>
     ${ctlHtml}
     <p class="help-foot">${t("Every number traces back to public data: see <b>Data › Sources</b>. The link in the address bar always reopens this exact view.")}
       ${t("Source code: {github} (MIT; run it with uv, see its README). The map engine is {usaciv} by Andrej Karpathy (MIT), fed with Vietnam's data.", {
         github: `<a class="help-gh" href="${REPO_URL}" target="_blank" rel="noopener">${GITHUB_SVG}${t("Source on GitHub")}</a>`,
         usaciv: `<a href="https://karpathy.ai/usaciv/" target="_blank" rel="noopener">usaciv</a>` })}</p>`;
-    card.querySelectorAll("[data-open]").forEach((b) => { b._go = feats[+b.dataset.open][3]; });
   }
   render();
 
@@ -80,18 +79,13 @@ export function initHelp() {
   };
   modal.addEventListener("click", (e) => {
     if (e.target === modal || e.target.closest("[data-close]")) return close();
-    const act = e.target.closest("[data-act]")?.dataset.act, go = e.target.closest("[data-open]")?._go;
-    if (!act && !go) return;
+    const act = e.target.closest("[data-act]")?.dataset.act;
+    if (!act) return;
     restore = null; // the next thing opens: focus goes there, not back to "?"
     close();
     const G = window.__app?.guide;
     if (act === "try") G?.checklist();
     else if (act === "tips") { G?.resetTips(); window.__app?.ui?.toast?.(t("Tips are back on: each shows once, the first time you open its feature.")); }
-    else if (go) {
-      const el = target(go);
-      if (el?.matches("input")) el.focus();
-      else el?.click();
-    }
   });
   modal.addEventListener("keydown", (e) => {
     if (e.key !== "Tab") return; // keep Tab inside the dialog, cycling first <-> last (as ui/pedia.js)

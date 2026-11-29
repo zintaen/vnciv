@@ -15,15 +15,14 @@
 // an=split&cmp=<lens|terrain>~<year|now>, an=download, an=sources&pg=<page>; lv=63|34 when the frame was picked by hand.
 // Old links: an=overview opens nation; story=split / story=pair the same views; almanac=<page> / pedia=<page> the
 // sources tab. Opening pushes one history entry; changes inside replace it. Entry points: the top bar's 📊 slot
-// (#btn-data), the yields row (its stat, main.js), app.pedia.open(page) (the panels' "Sources ›" links), the province
-// panel's "Biểu đồ" and "So sánh với…" tabs, the former-province panel's charts button, one "Xếp hạng / bảng ›" link
-// under the lens legend, the Share popover's data item, app.tableView.open().
+// (#btn-data: the selected place's charts, else Toàn quốc), app.pedia.open(page) (the advisors' source links, inside the hub's own flow),
+// app.tableView.open(). (The panels' Charts / Compare tabs, the legend's rankings link and the Share popover's data
+// item were second openers: removed, Anh 2026-11-30.)
 import { t } from "../../i18n.js";
 import { esc, viOrder } from "../../format.js";
 import { norm } from "../../app/search.js";
 import { copyText } from "../../app/share.js";
 import { formatLensValue } from "../../ui/lenses.js";
-import { addStateTab } from "../../ui/statePanel.js";
 import { stateIndex } from "../../world.js";
 import { createSplit } from "../story/split.js";
 import { pairRows } from "../story/pair.js";
@@ -240,15 +239,6 @@ export async function install(app) {
     // a link that switched the view (Province charts ›, a ranked place) is gone: keyboard focus goes to the view's tab
     if (keep && !keep.isConnected && !dock.contains(document.activeElement)) q(".an-tabs [aria-pressed='true']")?.focus();
     syncMap();
-    syncYields();
-  }
-  // the yields row: the stat shown in the National tab is pressed
-  function syncYields() {
-    for (const b of document.querySelectorAll("#yields [data-report]")) {
-      const on = !!dock && S.view === "nation" && b.dataset.report === S.stat;
-      b.classList.toggle("open", on);
-      b.setAttribute("aria-pressed", String(on));
-    }
   }
   const compareSeg = () => `<div class="an-seg an-sub" role="group" aria-label="${esc(t("Compare"))}">${COMPARE.map((v) => `<button type="button" data-act="go" data-view="${v}" aria-pressed="${v === S.view}">${esc(t(TAB[v]))}</button>`).join("")}</div>`;
 
@@ -370,7 +360,7 @@ export async function install(app) {
       <div class="yr-root" style="--yc:${esc(stats.find((d) => d.key === S.stat)?.color || "var(--gold-bright)")}">${R.html(S.stat)}</div>
       ${A.length ? `<h3 class="an-h3">${esc(t("Overviews by field"))}</h3>
       <p class="an-muted">${esc(t("National overviews, one per field: each opens beside the map. The other tabs rank, chart and compare the provinces."))}</p>
-      <div class="an-adv">${A.map((a) => `<button type="button" class="an-advb" data-act="adv" data-id="${esc(a.id)}" style="--adv:${esc(a.color)}">
+      <div class="an-adv">${A.map((a) => `<button type="button" class="an-advb" data-act="adv" data-id="${esc(a.id)}" data-opens="advisor-${esc(a.id)}" style="--adv:${esc(a.color)}">
         <b>${esc(a.name)}</b> <span class="an-role">(${esc(a.role)})</span><span class="an-blurb">${esc(a.blurb)}</span></button>`).join("")}</div>
       <p><button type="button" class="an-link" data-act="adv" data-id="">${esc(t("All advisors, side by side"))} ›</button></p>` : ""}`;
   }
@@ -682,7 +672,6 @@ export async function install(app) {
       const hadFocus = !!dock?.contains(document.activeElement);
       if (dock) { dock.classList.remove("an-dock"); dock.innerHTML = ""; dock = null; app.ui.undock("left"); }
       syncMap(); // (no dock: the split closes, the pair's outline goes)
-      syncYields();
       btn?.setAttribute("aria-pressed", "false");
       if (hadFocus) (opener?.isConnected ? opener : btn)?.focus?.({ preventScroll: true });
     },
@@ -778,47 +767,8 @@ export async function install(app) {
   app.on("year", () => { if (app.mode === MODE) render(); });
   app.on("lens", () => { if (inView("split")) render(); }); // the split's left side is the map's own lens
 
-  // Province panel: the "Biểu đồ" and "So sánh với…" tabs (ui/statePanel.js) open the charts and the pair here.
-  addStateTab({ id: "chart", order: 20, icon: "📈", label: t("Charts"), title: t("Every yearly series for this place, with Vietnam's figure beside it"),
-    run: (idx) => open("chart", { p: raw.states[idx]?.abbr }) });
-  addStateTab({ id: "compare", order: 30, icon: "⇆", label: t("Compare with…"), title: t("This province beside another one: key figures side by side"),
-    run: (idx) => open("pair", { pa: raw.states[idx]?.abbr, pb: null }) });
-  // A former province's seat (the city panel): "Charts 2010–2025" under the name.
-  const panel = document.getElementById("city-panel");
-  const addPanelButton = () => {
-    const head = panel?.querySelector(".cp-head");
-    if (!head || head.querySelector(".an-open") || panel.dataset.kind === "state") return;
-    const p = app.state.selectedCity?.counties?.[0] ? `63-${app.state.selectedCity.counties[0]}` : null;
-    if (!p) return;
-    const b = document.createElement("button");
-    b.type = "button";
-    b.className = "an-open";
-    b.innerHTML = `<span aria-hidden="true">📈</span> ${esc(t("Charts 2010–2025"))}<span class="an-go" aria-hidden="true">›</span>`;
-    b.title = t("Every yearly series for this place, with Vietnam's figure beside it");
-    b.onclick = () => open("chart", { p });
-    head.appendChild(b);
-  };
-  if (panel) { new MutationObserver(addPanelButton).observe(panel, { childList: true }); addPanelButton(); }
-
-  // Lens legend: "Rank the provinces" for a province theme.
-  const legend = document.getElementById("legend");
-  const addLegendLink = () => {
-    if (!legend || legend.hidden || legend.querySelector(".an-lg") || !themes) return;
-    const id = app.state.lens?.id, th = themeOfLens(id);
-    if (!th) return;
-    const b = document.createElement("button");
-    b.type = "button";
-    b.className = "an-lg";
-    b.textContent = `${t("Rankings / table")} ›`;
-    b.title = t("Rank the provinces on this theme, as bars or a sortable table");
-    b.onclick = () => open("rank", { theme: th.id });
-    legend.appendChild(b);
-  };
-  if (legend) {
-    new MutationObserver(addLegendLink).observe(legend, { childList: true });
-    ready().then(addLegendLink); // timeline.json is already loading (ext/timeline): the theme list is cheap
-  }
-
+  // No openers in the province / city panels or under the legend: 📊 Số liệu is the hub's one entry (it opens the
+  // selected place's charts; Xếp hạng follows the map's theme). One place opens each feature (Anh, 2026-11-30).
   injectStyle();
   /** Download one lens per province (the table view's "Tải dữ liệu"): the year asked, else the timeline's year, else
    *  the latest; the frame with data that year (34 first). Same columns, sources, licence and attribution as the rank
@@ -832,22 +782,6 @@ export async function install(app) {
     save(C.rankTable(th, geo, yr, lvl, app.data.sources || []), `${th.id}_${yr}_${lvl}`, format === "json" ? "json" : "csv");
     return true;
   }
-  // Share & download: "Download the data" opens the Download tab (the selected place pre-picked) and takes focus to its
-  // first CSV button.
-  const emb = document.getElementById("share-pop")?.querySelector('[data-act="embed"]');
-  if (emb) {
-    const b = document.createElement("button");
-    b.type = "button";
-    b.className = "sp-item an-share";
-    b.innerHTML = `<span class="emoji" aria-hidden="true">⤓</span><span>${esc(t("Download the data"))} <span class="muted">CSV, JSON</span></span>`;
-    b.addEventListener("click", async () => {
-      app.share?.close?.(false);
-      const p = selectedPlace();
-      if (!(await open("download", p ? { p } : {}))) return;
-      setTimeout(() => { const d = q(".an-dl button"); d?.scrollIntoView({ block: "center" }); d?.focus({ preventScroll: true }); }, 50);
-    });
-    emb.after(b);
-  }
   // The former table view's API: the current theme as the hub's table (nothing on Terrain or a theme it cannot rank).
   app.tableView = {
     async open() { return (await ready()) && !!themeOfLens(app.state.lens?.id) && open("rank", { theme: null, tbl: true }); },
@@ -855,7 +789,7 @@ export async function install(app) {
   };
   app.analysis = { open, legacy, download: downloadLens, get view() { return app.mode === MODE ? S.view : null; }, get stat() { return app.mode === MODE && S.view === "nation" ? S.stat : null; },
     themes: () => themes, get split() { return split; } };
-  app.emit?.("analysis:ready"); // main.js replays a yields-row or Almanac click made before this
+  app.emit?.("analysis:ready"); // main.js replays an Almanac click made before this
   const sv = app.hash.value("story");
   if (sv === "split" || sv === "pair") legacy(sv);
 }
@@ -932,10 +866,6 @@ function injectStyle() {
 .an-pt:hover text, .an-pt:focus text { opacity: 1; }
 .an-pt:focus { outline: none; }
 .an-pt:focus-visible circle { stroke: #fff; stroke-width: 2; }
-.an-open { display: flex; align-items: center; gap: 6px; width: 100%; margin-top: 6px; font: inherit; font-size: 13px; color: var(--gold-bright); background: rgba(201,164,92,.1);
-  border: 1px solid rgba(201,164,92,.45); border-radius: 6px; padding: 6px 10px; cursor: pointer; text-align: left; }
-.an-open:hover { background: rgba(201,164,92,.2); }
-.an-open .an-go { margin-left: auto; }
 .an-btn { font: inherit; font-size: 12.5px; color: var(--gold-bright); background: rgba(201,164,92,.1); border: 1px solid rgba(201,164,92,.45); border-radius: 4px; padding: 4px 10px; min-height: 32px; cursor: pointer; }
 .an-btn:hover { background: rgba(201,164,92,.22); }
 .an-tscroll { max-height: min(60vh, 560px); overflow: auto; margin: 4px 0; }
@@ -972,7 +902,6 @@ function injectStyle() {
 .an-fs legend { color: var(--gold-bright); font: 600 13px var(--serif); padding: 0 4px; }
 .an-ramp { height: 10px; border-radius: 3px; margin-top: 6px; }
 .an-ramp-ends { display: flex; justify-content: space-between; font-size: 11px; color: var(--ink-dim); }
-.an-lg { display: block; margin: 6px 0 0 auto; background: none; border: 0; color: var(--gold-bright); font: inherit; font-size: 12px; cursor: pointer; text-decoration: underline; padding: 2px 0; }
 @media (max-width: 700px), (max-height: 500px) and (max-width: 1000px) { .an-root { padding: 14px 12px 16px; } .an-grid { grid-template-columns: 1fr 1fr; } .an-ctl { flex-basis: 140px; } }
 @media (max-width: 420px) { .an-grid { grid-template-columns: 1fr; } }
 .an-tabs { gap: 3px; border-bottom: 1px solid var(--line); padding-bottom: 8px; }

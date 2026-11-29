@@ -58,7 +58,6 @@ export default {
 
   // --- yield reports ---
   "People": "Dân cư",
-  "Energy & Resources": "Năng lượng & Tài nguyên",
   "Knowledge": "Tri thức",
   "Prosperity": "Thịnh vượng",
   "Population": "Dân số",
@@ -122,8 +121,6 @@ export default {
   "Ranking": "Xếp hạng",
   "Related measure, not this total:": "Chỉ số liên quan, không phải tổng này:",
   "Related map: {name} lens": "Bản đồ chủ đề: {name}",
-  "Open the {name} advisor: charts, tables and the map linked together": "Mở cố vấn {name}: biểu đồ, bảng và bản đồ liên kết với nhau",
-  "Open advisor: {name}": "Mở cố vấn: {name}",
 
   // --- City View: shell, legend, header ---
   "Open City View": "Mở Góc nhìn thành phố",

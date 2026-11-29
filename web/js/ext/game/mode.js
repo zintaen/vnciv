@@ -74,17 +74,17 @@ class Session {
     el.setAttribute("aria-label", t("Role-play (game)"));
     el.innerHTML = `<canvas class="gm-c" tabindex="0" aria-label="${esc(t("The city in 3D: arrow keys or WASD to walk, drag to look around"))}"></canvas>
       <div class="gm-top">
-        <button type="button" class="gm-btn gm-exit" data-act="exit" title="${esc(t("Back to the atlas (Esc)"))}">← ${esc(t("Atlas"))}</button>
+        <button type="button" class="gm-btn gm-exit" data-act="exit" data-opens="game-exit" title="${esc(t("Back to the atlas (Esc)"))}">← ${esc(t("Atlas"))}</button>
         <div class="gm-title"><span class="gm-tag">${esc(t("Game"))}</span> <b>${esc(t("Role-play"))}</b> · <span class="gm-city"></span></div>
         <span class="gm-online" aria-live="polite"></span>
         <div class="gm-actions">
-          <button type="button" class="gm-btn" data-act="passport" title="${esc(t("Passport (P)"))}">🛂 <span>${esc(t("Passport"))}</span></button>
-          <button type="button" class="gm-btn" data-act="travel" title="${esc(t("Travel to another city (T)"))}">🚆 <span>${esc(t("Travel"))}</span></button>
-          <button type="button" class="gm-btn" data-act="journal" title="${esc(t("Travel journal (J)"))}">📔 <span>${esc(t("Journal"))}</span></button>
+          <button type="button" class="gm-btn" data-act="passport" data-opens="game-passport" title="${esc(t("Passport (P)"))}">🛂 <span>${esc(t("Passport"))}</span></button>
+          <button type="button" class="gm-btn" data-act="travel" data-opens="game-travel" title="${esc(t("Travel to another city (T)"))}">🚆 <span>${esc(t("Travel"))}</span></button>
+          <button type="button" class="gm-btn" data-act="journal" data-opens="game-journal" title="${esc(t("Travel journal (J)"))}">📔 <span>${esc(t("Journal"))}</span></button>
           <button type="button" class="gm-btn" data-act="photo" title="${esc(t("Take a photo (C)"))}" aria-label="${esc(t("Take a photo"))}">📸</button>
-          <button type="button" class="gm-btn" data-act="char" title="${esc(t("Your character"))}">🧑 <span>${esc(t("Character"))}</span></button>
-          <button type="button" class="gm-btn" data-act="account" title="${esc(t("Account (optional)"))}">🔑 <span>${esc(t("Account"))}</span></button>
-          <button type="button" class="gm-btn" data-act="settings" title="${esc(t("Settings: graphics"))}" aria-label="${esc(t("Settings"))}">⚙️</button>
+          <button type="button" class="gm-btn" data-act="char" data-opens="game-char" title="${esc(t("Your character"))}">🧑 <span>${esc(t("Character"))}</span></button>
+          <button type="button" class="gm-btn" data-act="account" data-opens="game-account" title="${esc(t("Account (optional)"))}">🔑 <span>${esc(t("Account"))}</span></button>
+          <button type="button" class="gm-btn" data-act="settings" data-opens="game-settings" title="${esc(t("Settings: graphics"))}" aria-label="${esc(t("Settings"))}">⚙️</button>
         </div>
       </div>
       <button type="button" class="gm-btn gm-prompt" data-act="use" hidden></button>
@@ -588,10 +588,9 @@ class Session {
     this.card(title, sub, rows);
     if (it.kind === "local") import("./ask.js").then((m) => m.offer(this)).catch(() => {}); // G4b hook: "Hỏi thêm" (off until enabled)
   }
-  /** A dialogue follow-up: note it in the travel journal (G5e), or open the quests (G5b). */
+  /** A dialogue follow-up: note it in the travel journal (G5e). */
   npcAction(a) {
     if (a?.type === "journal") this.journal?.add(a.entry);
-    else if (a?.type === "quests") this.play?.dialog("today");
   }
   /** The speed chip while driving: km/h and the road's limit (Circular 38/2024/TT-BGTVT, drive/roads.js). */
   speedHud(st) {

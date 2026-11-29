@@ -293,6 +293,7 @@ export function install(app) {
     const b = document.createElement("button");
     b.type = "button";
     b.className = "sp-item vd-share";
+    b.dataset.opens = "video";
     b.innerHTML = `<span class="emoji" aria-hidden="true">🎬</span><span>${esc(t("Download a 15-second video"))} <span class="muted">MP4</span></span>`;
     b.addEventListener("click", () => { app.share?.close?.(false); open(document.getElementById("btn-more")); });
     embed.before(b);

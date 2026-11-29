@@ -1,7 +1,6 @@
 // Vietnamese translations (story, phase D). Keys are the exact English strings passed to t().
 export default {
   // entry, picker, player
-  "Stories": "Kể chuyện",
   "{n} steps": "{n} bước",
   "Figures come from this map's data and the sources each step names.": "Số liệu lấy từ dữ liệu của bản đồ và các nguồn ghi ở từng bước.",
   "Close the story (Esc)": "Đóng câu chuyện (Esc)",
@@ -16,7 +15,6 @@ export default {
   "{date}: {text}": "{date}: {text}",
   // split screen
   "Split screen": "Chia đôi màn hình",
-  "Two lenses or two years side by side, with a divider": "Hai chủ đề hoặc hai năm cạnh nhau, có thanh chia",
   "Split position": "Vị trí thanh chia",
   "Drag, or use ← → (Shift for big steps)": "Kéo, hoặc dùng ← → (giữ Shift để bước lớn)",
   "{p}% of the map shows the left side": "{p}% bản đồ hiển thị bên trái",
@@ -29,7 +27,6 @@ export default {
   "The legend at the bottom and the hover tips describe the left side.": "Chú giải phía dưới và chú thích khi rê chuột mô tả bên trái.",
   // two provinces
   "Two provinces": "Hai tỉnh/thành",
-  "Key figures of two provinces side by side": "Các chỉ tiêu chính của hai tỉnh/thành đặt cạnh nhau",
   "First province": "Tỉnh/thành thứ nhất",
   "Second province": "Tỉnh/thành thứ hai",
   "{a} and {b}: key figures": "{a} và {b}: các chỉ tiêu chính",
@@ -249,7 +246,6 @@ export default {
   "Disasters": "Thiên tai",
   // the last step of a route story / the rice story
   "Fly along the route": "Bay dọc tuyến",
-  "Open the Season calendar": "Mở Lịch mùa",
   "Stories: guided chapters, step by step": "Kể chuyện: các chương có hướng dẫn, đi từng bước",
   // occasions (phase H2): Tết, 2/9, 30/4 and the 2025 storm season; the picker's Occasions group
   "Occasions": "Theo dịp",

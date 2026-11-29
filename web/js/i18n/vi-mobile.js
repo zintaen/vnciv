@@ -10,5 +10,4 @@ export default {
   "Loading {name}…": "Đang tải {name}…",
   "Could not load this part of the map: check the connection and try again.": "Không tải được phần này của bản đồ: hãy kiểm tra kết nối mạng rồi thử lại.",
   // City View's Compare section → the data hub (phase G3)
-  "Open in Data": "Mở trong Số liệu",
 };

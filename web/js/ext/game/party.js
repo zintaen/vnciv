@@ -23,14 +23,13 @@ class Party {
     const s = this.s;
     injectCss();
     const btn = (this.btn = document.createElement("button"));
-    btn.type = "button"; btn.className = "gm-btn gm-pbtn"; btn.title = t("Party: play with up to 3 friends");
+    btn.type = "button"; btn.className = "gm-btn gm-pbtn"; btn.dataset.opens = "game-party"; btn.title = t("Party: play with up to 3 friends");
     btn.innerHTML = `👥 <span>${esc(t("Party"))}</span>`;
     btn.addEventListener("click", () => this.dialog());
     s.$(".gm-actions")?.prepend(btn);
-    const map = (this.map = document.createElement("button"));
-    map.type = "button"; map.className = "gm-pmap"; map.hidden = true;
+    const map = (this.map = document.createElement("div")); // display only: 👥 Party is the dialog's one opener
+    map.className = "gm-pmap"; map.hidden = true; map.setAttribute("aria-hidden", "true");
     map.innerHTML = `<canvas width="240" height="320"></canvas>`;
-    map.addEventListener("click", () => this.dialog());
     s.el.insertBefore(map, s.$(".gm-card")); // under the card and dialogs (phones: they overlap)
     const ask = (this.ask = document.createElement("div"));
     ask.className = "gm-pask"; ask.setAttribute("role", "alertdialog"); ask.hidden = true;
@@ -190,7 +189,7 @@ function injectCss() {
   const st = document.createElement("style");
   st.id = "gm4p-css";
   st.textContent = `
-.gm-pmap { position: absolute; right: 8px; top: max(48px, var(--gm-top, 56px)); width: 120px; height: 160px; padding: 0; border: 1px solid #c9a45c88; border-radius: 8px; overflow: hidden; background: none; cursor: pointer; }
+.gm-pmap { position: absolute; right: 8px; top: max(48px, var(--gm-top, 56px)); width: 120px; height: 160px; padding: 0; border: 1px solid #c9a45c88; border-radius: 8px; overflow: hidden; background: none; pointer-events: none; }
 .gm-pmap canvas { width: 100%; height: 100%; display: block; }
 .gm-pmap[hidden], .gm-pask[hidden] { display: none; }
 .gm-pbtn.gm-on { border-color: #f0c040; background: #3a2c10; }

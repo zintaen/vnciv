@@ -1,6 +1,6 @@
 // The one search box (top bar; "/" and Ctrl K / ⌘K focus it): places first (cities, provinces and the places and communes
 // extensions add: prefix matches first, then word-prefix, then substring; ties by population), then the groups an
-// extension supplies through setGroups (a group with a row named exactly as typed moves first, places included) (ext/guide: themes, layers, stories, history, tools and actions, a typed year).
+// extension supplies through setGroups (a group with a row named exactly as typed moves first, places included) (ext/guide: themes, layers, presets, history events, a typed year).
 // Each group shows GROUP_MAX rows and a "more" row that opens the rest. WAI-ARIA combobox + listbox (option groups).
 import { esc, kindOf, popShort, viOrder } from "../format.js";
 import { icon } from "../ui/icon.js";
@@ -27,7 +27,7 @@ export function initSearch(opts) {
   if (!input || !box) return { focus() {}, close() {}, get isOpen() { return false; } };
   // The full placeholder only fits the wide search box; narrower ones say just "Search".
   const narrow = matchMedia("(max-width: 1120px)");
-  const setPlaceholder = () => (input.placeholder = t(narrow.matches ? "Search" : "Search places, themes, stories…"));
+  const setPlaceholder = () => (input.placeholder = t(narrow.matches ? "Search" : "Search places, themes, layers…"));
   setPlaceholder();
   narrow.addEventListener?.("change", setPlaceholder);
 

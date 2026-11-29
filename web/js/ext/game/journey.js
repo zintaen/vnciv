@@ -62,7 +62,7 @@ class Journey {
     const s = this.s;
     injectCss();
     const btn = document.createElement("button");
-    btn.type = "button"; btn.className = "gm-btn gm-jbtn"; btn.title = t("Generation journey: through the decades since you were born");
+    btn.type = "button"; btn.className = "gm-btn gm-jbtn"; btn.dataset.opens = "game-journey"; btn.title = t("Generation journey: through the decades since you were born");
     btn.innerHTML = `🧭 <span>${esc(t("Journey"))}</span>`;
     btn.addEventListener("click", () => this.dialog());
     s.$(".gm-actions")?.prepend(btn);

@@ -4,7 +4,7 @@
 //
 // D = {states (states.json), raw (world.json), grid, relics, geo, seasons, living, disasters, history, chapters
 //      ([{id, title, steps: [{fit, hl}]}] from app.story, optional), sources (sources.json)}
-// A line: {text, src: {label, url}} | {text, story: chapter id} (a link into a Story chapter).
+// A line: {text, src: {label, url}} | {text, story: chapter id} (names a Story chapter; text only, 🎬 opens journeys).
 import { t, lang } from "../../i18n.js";
 import { int, fixed, pct, money, dollars } from "../../format.js";
 

@@ -1004,165 +1004,13 @@ def no_roof_terrace(A):
         crown(A, rnd, x, 0.75, z, 0.3, 0.3, 0.3, 3, LEAF, 0.6, 0.85, 0.9)
 
 
-# ======================================================== landmarks (original stylised models) ==========================
+# ======================================================== helpers (the stylised landmark models are gone: tier-A lma_* models, vnkit_lm.py)
 def arch_hole(A, x, y, w, h, z, depth=0.3, col="#2f2a26", ry=0.0, at=(0.0, 0.0)):
     """A dark arched opening (a box with a half-round top) set into a wall face; ry turns it about `at` (x, z)."""
     m = M(at[0], 0, at[1], 0, ry, 0)
     A.add(box(w, h - w / 2, depth), col, m @ M(x, y + (h - w / 2) / 2, z))
     A.add(cyl(w / 2, w / 2, depth, 10), col, m @ M(x, y + h - w / 2, z, pi / 2, 0, 0))
 
-
-@asset("lm_benthanh_tower", "lm-hcm", ao_r=3.0, note="market clock tower with its front wings (stylised, original)")
-def lm_benthanh_tower(A):
-    cream, trim, roof = "#efe2bc", "#d9c690", "#a8462a"
-    A.add(box(6.5, 14, 6.5), cream, M(0, 7, 0), bev=0.1)
-    for sx in (1, -1):
-        for sz in (1, -1):
-            A.add(box(0.9, 14.2, 0.9), trim, M(sx * 3.0, 7.1, sz * 3.0))
-    for ry in (0, pi / 2, pi, -pi / 2):
-        arch_hole(A, 0, 0, 3.2, 6.5, 3.2, 0.3, "#3a3028", ry)
-        A.add(box(4.8, 0.5, 0.4), trim, M(0, 9.4, 0) @ M(0, 0, 0, 0, ry, 0) @ M(0, 0, 3.3))
-        A.add(box(1.2, 2.0, 0.2), "#3a3028", M(0, 0, 0, 0, ry, 0) @ M(0, 11.6, 3.28))
-    A.add(box(7.4, 0.9, 7.4), trim, M(0, 14.4, 0), bev=0.1)
-    A.add(box(4.8, 4.6, 4.8), cream, M(0, 17.1, 0), bev=0.08)
-    for k in range(4):
-        a = k * pi / 2
-        A.add(cyl(1.55, 1.55, 0.18, 20), trim, M(sin(a) * 2.42, 17.1, cos(a) * 2.42, 0, a, 0) @ M(0, 0, 0, pi / 2, 0, 0))
-        A.add(cyl(1.35, 1.35, 0.22, 20), "#fbfbf2", M(sin(a) * 2.45, 17.1, cos(a) * 2.45, 0, a, 0) @ M(0, 0, 0, pi / 2, 0, 0))
-        A.add(box(0.12, 1.0, 0.06), DARK, M(0, 0, 0, 0, a, 0) @ M(0, 17.5, 2.58))
-        A.add(box(0.7, 0.12, 0.06), DARK, M(0, 0, 0, 0, a, 0) @ M(0.3, 17.1, 2.58))
-    A.add(box(5.6, 0.5, 5.6), trim, M(0, 19.6, 0))
-    A.add(cone(4.0, 3.0, 4), roof, M(0, 21.3, 0, 0, pi / 4, 0))
-    A.add(lathe([(0.25, 0), (0.18, 0.8), (0.3, 1.0), (0, 1.8)], 8), trim, M(0, 22.6, 0))
-    for sx in (1, -1):  # front wings with arched windows and a tiled eave
-        A.add(box(12, 7.5, 6), cream, M(sx * 9.2, 3.75, -0.5), bev=0.08)
-        A.add(box(12.6, 0.6, 6.6), trim, M(sx * 9.2, 7.6, -0.5))
-        A.add(hip(6.6, 12.6, 2.0, 0), roof, M(sx * 9.2, 7.9, -0.5, 0, pi / 2, 0))
-        for k in range(3):
-            arch_hole(A, sx * (5.5 + k * 3.4), 1.2, 1.6, 4.0, 2.55, 0.12)
-
-
-@asset("lm_benthanh_hall", "lm-hcm", ao_r=4.0, note="the market hall behind the tower: long nave with a raised clerestory (front at z=0)")
-def lm_benthanh_hall(A):
-    cream, trim, roof = "#efe2bc", "#d9c690", "#9c4a2c"
-    L, Wd = 70.0, 44.0
-    A.add(box(Wd, 8, L), cream, M(0, 4, -L / 2), bev=0.1)
-    A.add(box(Wd + 0.8, 0.7, L + 0.8), trim, M(0, 8.1, -L / 2))
-    A.add(gable(Wd, L, 5.0, 0.8), roof, M(0, 8.4, -L / 2))
-    A.add(box(14, 4, L - 4), cream, M(0, 12.2, -L / 2))
-    A.add(box(14.2, 2.0, L - 4.2), GLASS, M(0, 12.4, -L / 2))
-    A.add(gable(14, L - 4, 2.8, 0.6), roof, M(0, 14.2, -L / 2))
-    for side in (1, -1):
-        for k in range(10):
-            arch_hole(A, 0, 1.0, 2.2, 5.0, 0, 0.15, "#3a3028", pi / 2, (side * (Wd / 2 + 0.02), -4 - k * 6.6))
-
-
-@asset("lm_ducba", "lm-hcm", ao_r=5.0, note="red-brick cathedral with twin spired towers, rose window, apse (front at +z)")
-def lm_ducba(A):
-    brick, slate, stone = "#b8644a", "#4f5a62", "#d9cfc0"
-    L, Wd = 60.0, 22.0
-    A.add(box(Wd, 18, L), brick, M(0, 9, -L / 2 + 4), bev=0.12)
-    A.add(gable(Wd, L, 9, 0.6), slate, M(0, 18, -L / 2 + 4))
-    A.add(lathe([(11, 0), (11, 18), (0, 26)], 12), brick, M(0, 0, -L + 4, 0, 0, 0, 1, 1, 0.8))
-    A.add(box(32, 14, 12), brick, M(0, 7, -L * 0.62), bev=0.1)  # the transept
-    A.add(gable(12, 32, 6, 0.4), slate, M(0, 14, -L * 0.62, 0, pi / 2, 0))
-    for sx in (1, -1):
-        tx = sx * 9.5
-        A.add(box(8, 34, 8), brick, M(tx, 17, 5), bev=0.15)
-        for y in (12, 24, 33.5):
-            A.add(box(8.6, 0.8, 8.6), stone, M(tx, y, 5))
-        for ry in (0, pi / 2, pi, -pi / 2):
-            A.add(box(1.8, 5.5, 0.3), "#2f2a26", M(tx, 0, 5) @ M(0, 0, 0, 0, ry, 0) @ M(0, 28.5, 4.0))
-        A.add(cone(5.4, 17, 4), slate, M(tx, 42.5, 5, 0, pi / 4, 0))
-        for px in (-3.6, 3.6):
-            for pz in (-3.6, 3.6):
-                A.add(cone(0.6, 3.5, 4), slate, M(tx + px, 35.5, 5 + pz))
-        A.add(box(0.25, 2.4, 0.25), stone, M(tx, 52.2, 5))
-        A.add(box(1.3, 0.25, 0.25), stone, M(tx, 52.6, 5))
-    A.add(box(11, 20, 3), brick, M(0, 10, 5.5), bev=0.1)
-    A.add(gable(11, 3, 5, 0.2), brick, M(0, 20, 5.5))
-    A.add(cyl(2.6, 2.6, 0.3, 20), stone, M(0, 15.5, 7.0, pi / 2, 0, 0))
-    A.add(cyl(2.1, 2.1, 0.35, 20), "#5f7f9a", M(0, 15.5, 7.05, pi / 2, 0, 0))
-    for x, w, h in ((0, 3.2, 7), (-6.5, 2.2, 5.5), (6.5, 2.2, 5.5)):
-        arch_hole(A, x, 0, w, h, 7.0 if x == 0 else 9.05, 0.3)
-    for k in range(9):
-        for sx in (1, -1):
-            arch_hole(A, 0, 6, 2.0, 7, 0, 0.15, "#3f4a5a", pi / 2, (sx * (Wd / 2 + 0.02), -6 - k * 5.4))
-
-
-@asset("lm_thaprua", "lm-hn", ao_r=1.5, note="small three-tier tower on a lake islet with arched openings (stylised, original)")
-def lm_thaprua(A):
-    stone, moss, roof = "#d9cfb4", "#9a957e", "#8e8a78"
-    A.add(lathe([(8.5, -0.4), (8.2, 0.2), (6.5, 0.6), (3, 0.8), (0, 0.85)], 20), "#7f8f62")
-    A.add(lathe([(8.6, -0.4), (8.7, 0.1), (8.3, 0.25)], 20), "#8a8578")
-    for i, (w, h, y) in enumerate(((4.6, 3.4, 0.8), (3.7, 2.7, 4.2), (2.7, 2.3, 6.9))):
-        A.add(box(w, h, w), stone if i else moss, M(0, y + h / 2, 0), bev=0.06)
-        A.add(box(w + 0.4, 0.22, w + 0.4), stone, M(0, y + h + 0.11, 0))
-        for ry in (0, pi / 2, pi, -pi / 2):
-            m = M(0, 0, 0, 0, ry, 0)
-            n = 3 if i == 0 else 1
-            for k in range(n):
-                x = (k - (n - 1) / 2) * (w / 3.2)
-                bw = 0.75 if i == 0 else 0.7
-                A.add(box(bw, h * 0.55 - bw / 2, 0.2), "#3a3830", m @ M(x, y + 0.35 + (h * 0.55 - bw / 2) / 2, w / 2))
-                A.add(cyl(bw / 2, bw / 2, 0.2, 8), "#3a3830", m @ M(x, y + 0.35 + h * 0.55 - bw / 2, w / 2, pi / 2, 0, 0))
-    A.add(cone(2.3, 1.5, 4), roof, M(0, 10.2, 0, 0, pi / 4, 0))
-    A.add(lathe([(0.25, 0), (0.35, 0.3), (0.15, 0.6), (0, 1.0)], 8), stone, M(0, 10.9, 0))
-    rnd = random.Random(41)
-    for a in (2.2, 4.0):
-        crown(A, rnd, sin(a) * 6, 2.3, cos(a) * 6, 1.4, 1.5, 1.4, 4, LEAF, 0.5, 0.75, 0.9)
-        A.add(cyl(0.12, 0.16, 1.6, 6), "#6b4f35", M(sin(a) * 6, 1.4, cos(a) * 6))
-
-
-def dragon_scales(A, pts, every=2, h=0.9):
-    for i in range(1, len(pts) - 1, every):
-        p, q = pts[i - 1], pts[i + 1]
-        a = atan2(q[1] - p[1], q[2] - p[2])
-        A.add(cone(0.5, h, 4), "#c48a12", M(pts[i][0], pts[i][1] + 1.3, pts[i][2], -a, 0, 0, 0.5, 1, 1.2))
-
-
-@asset("lm_caurong_seg", "lm-dn", ao_r=3.0, note="Cầu Rồng: one 40 m hump of the golden dragon arch (tile along the bridge; deck at y=0)")
-def lm_caurong_seg(A):
-    L = 40.0
-    pts = [(0, 1.0 + 13.0 * sin(pi * k / 24), -L / 2 + L * k / 24) for k in range(25)]
-    A.add(sweep(pts, 1.6, 10), "#d9a521")
-    dragon_scales(A, pts)
-    for k in range(4, 21, 4):
-        x, y, z = pts[k]
-        A.add(cyl(0.12, 0.12, y, 5), "#8a8e93", M(0, y / 2, z))
-    A.add(box(4.0, 1.0, L), "#c9c4b8", M(0, -0.5, 0))
-
-
-@asset("lm_caurong_head", "lm-dn", ao_r=2.0, note="Cầu Rồng: the dragon's head on a rising neck (faces +z; deck at y=0)")
-def lm_caurong_head(A):
-    gold, deep = "#d9a521", "#b3801a"
-    pts = [(0, 1.0 + 10 * sin(pi * 0.5 * k / 10), -16 + 16 * k / 10) for k in range(11)]
-    A.add(sweep(pts, [1.6] * 8 + [1.8, 2.0, 2.1], 10), gold)
-    dragon_scales(A, pts)
-    hy, hz = pts[-1][1] + 1.2, 1.5
-    A.add(sphere(2.6, 12, 8), gold, M(0, hy, hz, 0, 0, 0, 1, 0.85, 1.4))
-    A.add(capsule(1.0, 2.2, 10, 6), gold, M(0, hy - 0.4, hz + 3.4, pi / 2, 0, 0, 1.3, 1, 0.8))
-    A.add(capsule(0.7, 2.0, 8, 4), deep, M(0, hy - 1.6, hz + 3.0, pi / 2 - 0.25, 0, 0, 1.2, 1, 0.6))
-    for sx in (1, -1):
-        A.add(sweep([(sx * 0.9, hy + 1.5, hz - 0.5), (sx * 1.6, hy + 3.0, hz - 1.6), (sx * 1.8, hy + 3.6, hz - 3.2)], [0.35, 0.22, 0.05], 6), deep)
-        A.add(sphere(0.45, 8, 6), "#f4f1e8", M(sx * 1.35, hy + 0.7, hz + 1.6))
-        A.add(sphere(0.24, 6, 4), DARK, M(sx * 1.52, hy + 0.75, hz + 1.85))
-        A.add(sweep([(sx * 0.8, hy - 0.5, hz + 4.2), (sx * 2.2, hy - 1.0, hz + 4.6), (sx * 3.2, hy - 0.4, hz + 3.6)], [0.14, 0.1, 0.03], 5), deep)
-    for k in range(6):
-        A.add(cone(0.35, 1.4, 4), deep, M(0, hy + 2.1 - k * 0.2, hz - 0.5 - k * 0.8, -0.6, 0, 0))
-
-
-@asset("lm_caurong_tail", "lm-dn", ao_r=2.0, note="Cầu Rồng: the tail curling up from the deck (faces +z; deck at y=0)")
-def lm_caurong_tail(A):
-    pts, rad = [], []
-    for k in range(22):
-        f = k / 21
-        a = f * 1.6 * pi
-        pts.append((0, 1.0 + 6.0 * (1 - cos(a)) * (1 - 0.35 * f), 12 * f - 6 * sin(a) * f))
-        rad.append(1.6 * (1 - 0.85 * f) + 0.1)
-    A.add(sweep(pts, rad, 10), "#d9a521")
-    dragon_scales(A, pts, 2, 0.7)
-    A.add(cone(1.0, 2.4, 6), "#b3801a", M(*pts[-1], 2.2, 0, 0))
 
 
 # ======================================================== mid-rise, towers, colonial (G1.7) ==========================
@@ -1348,7 +1196,7 @@ def co_cornice(A):
 
 
 # ======================================================== build =========================================================
-LANDMARK_PACKS = {"hcm": ["lm-hcm", "midrise"], "hn": ["lm-hn", "midrise"], "dn": ["lm-dn", "midrise"]}  # (+ G1.7 big-city facades)
+LANDMARK_PACKS = {"hcm": ["midrise"], "hn": ["midrise"], "dn": ["midrise"]}  # (+ G1.7 big-city facades)
 
 
 def write_table(kit):
@@ -1399,7 +1247,8 @@ def main():
     kit["version"] = 1
     kit["format"] = "gzip of a GLB (KHR_mesh_quantization), one node per asset; COLOR_0 rgb = colour × baked AO, alpha = tint code / 2"
     kit["source"] = "tools/blender/vnkit.py (original models made in code; no third-party meshes)"
-    kit["scenes"] = LANDMARK_PACKS
+    kit["scenes"] = {s: [p for p in kit.get("scenes", {}).get(s, []) if p.startswith("lma-")] + v  # (vnkit_lm.py's packs first)
+                     for s, v in LANDMARK_PACKS.items()}
     kit["core"] = ["trees", "vehicles", "people", "props", "nhaong", "boats", "animals"]
     kit["packs"] = dict(sorted(kit["packs"].items()))
     kit["assets"] = dict(sorted(kit["assets"].items()))

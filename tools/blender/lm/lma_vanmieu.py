@@ -34,8 +34,6 @@ def lma_vanmieu(A, L):
     lawn = mat_add("vm_lawn", "#6b8a4a", 0.95, 0.0, "moss")
     stone = mat_add("vm_stone", "#9a978e", 0.85, 0.0, "stone")
     gold = mat_add("vm_gilt", "#b8923a", 0.35, 0.8, "gilt")
-    crown = mat_add("vm_leaf", "#2f5226", 0.85, 0.0, "plain")  # the old trees' dark glossy crowns
-    crown2 = mat_add("vm_leaf_lit", "#3d6630", 0.85, 0.0, "plain")
     c = anchor(A, S, "way/1582902103")
     A.front = radians(201.3)
     F = frame(A.front)
@@ -228,16 +226,12 @@ def lma_vanmieu(A, L):
         vn_roof(A, G, w + 0.6, l + 0.6, 0.9, 3.4, tile, ridge=0.3, curl=0.4)
         A.add(box(w - 2.6, 2.2, l - 2.6), lacq, G @ M(0, 5.0, 0))
         vn_roof(A, G, w - 0.4, l - 0.4, 1.8, 6.1, tile, ridge=0.3, curl=0.5)
-    # --- trees in the lawns (old frangipani, banyan and mango: drawn as plain crowns)
+    # --- trees in the lawns (old frangipani, banyan and mango: the kit's bàng trees)
     spots = [(25, 0.95), (12, 0.93), (27, 0.9), (28, 0.76), (12, 0.74), (24, 0.71), (9, 0.64), (29, 0.6)]
     for k, (tx_, tz_) in enumerate([(s_ * x_, t_) for x_, t_ in spots for s_ in (1, -1)]):  # courtyards 1 and 2
         zz = zb + (zf - zb) * tz_
         px = kx + tx_
-        h = 6.0 + (k % 4) * 1.5
-        A.add(cyl(0.25, 0.35, h * 0.55, 5), "bark", F @ M(px, h * 0.275, zz))
-        r = 2.4 + (k % 3) * 0.6  # an old crown: two flattened lumps, dark glossy green
-        A.add(ico(r, 0), crown, F @ M(px, h * 0.55 + r * 0.7, zz, 0.3, k, 0.2, 1.1, 0.7, 1.0))
-        A.add(ico(r * 0.75, 0), crown2, F @ M(px + r * 0.5, h * 0.55 + r * 1.05, zz - r * 0.3, 0.5, k * 2, 0, 1, 0.75, 1))
+        kit_tree(A, F, px, zz, 8.0 + (k % 4) * 1.5)
 
 
 def inside_ring(r, x, y):

@@ -167,6 +167,10 @@ class File(unittest.TestCase):
             self.assertLess(max(a["size"][0], a["size"][2]), w + 12, n)
         self.assertEqual(sum(len(r.get("models") or [1]) for r in self.rows if r["status"] == "modelled"), len(lm))
 
+    # checked by eye (lm-int): the model crosses the OSM water line by design
+    SHORE_OK = {"vn:q1186292": "Chùa Một Cột's stair rises from the bank over the pond's edge",
+                "hcm:q638512": "OSM maps Bitexco's podium water feature along its curved base"}
+
     def test_placement(self):
         """Every tier A/B row with a place stands within 5 m of its OSM outline's centroid, and no part (nor a kit
         model's footprint, a site's models at their own anchors) is on a main road or railway or across a shore (the OSM
@@ -187,8 +191,10 @@ class File(unittest.TestCase):
             ms = [m for m in r.get("models") or [] if m.get("map") and m["asset"] in kit]
             issues = G.placement_issues(r, roads, rail, water, kit.get(r["asset"]) if r["asset"] and not ms else None)
             for m in ms:  # (a site's models at their own anchors, in the row's frame)
-                at = dict(template=r["template"], x=(m["map"][0] - r["map"][0]) * 200, y=(r["map"][1] - m["map"][1]) * 200)
+                at = dict(template=r["template"], tags=r.get("tags"), grounds=r.get("ring"), x=(m["map"][0] - r["map"][0]) * 200, y=(r["map"][1] - m["map"][1]) * 200)
                 issues += [f"{m['asset']}: {i}" for i in G.placement_issues(at, roads, rail, water, kit[m["asset"]])]
+            if r["id"] in self.SHORE_OK:
+                issues = [i for i in issues if not i.endswith("across a shore")]
             if issues:
                 bad.append((r["id"], r["name"], issues))
         self.assertGreater(n, 80)

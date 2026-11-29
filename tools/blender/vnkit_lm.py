@@ -68,12 +68,12 @@ USED = {}  # asset → set of material names
 SURF = {"plain": 0, "plaster": 1, "tiles": 2, "yinyang": 3, "brick": 4, "stone": 5, "wood": 6, "paving": 7, "moss": 8,
         "metal": 9, "glass": 10, "lacquer": 11, "gilt": 12, "slate": 13, "trim": 14, "grass": 15}
 # a material without an explicit class gets the first rule its name matches (else plain)
-SURF_RULES = ((r"flag|opening|black|clock|water|lamp|white$|dark$|leaf|bark|paint", "plain"), (r"glass", "glass"),
+SURF_RULES = ((r"flag|opening|black|clock|water|lamp|white$|leaf|paint", "plain"), (r"glass", "glass"),
               (r"tile_yin|tile_glazed|yinyang|yin_yang", "yinyang"), (r"lacquer", "lacquer"), (r"gold|gilt", "gilt"),
               (r"slate|zinc|copper|spire|vault", "slate"), (r"iron|steel|bronze|metal|rail", "metal"),
               (r"trim|cornice|band", "trim"), (r"paving|step|cobble|floor", "paving"),
               (r"brick|laterite|cham|shaft", "brick"), (r"stone|granite|marble|plinth|concrete|rock|pier|base$", "stone"),
-              (r"tile|roof|dome", "tiles"), (r"wood|timber|beam|teak", "wood"), (r"moss", "moss"),
+              (r"tile|roof|dome", "tiles"), (r"wood|timber|beam|teak|bark|deck|shutter|louvre|door", "wood"), (r"moss", "moss"),
               (r"grass|lawn|hedge|earth", "grass"),
               (r"plaster|wall|stucco|ochre|render|facade|lime|cream|yellow|pink|column|hall|lantern|stain|weather", "plaster"))
 
@@ -89,35 +89,64 @@ def surf_of(name):
 
 def mat_add(name, hexc, rough, metal, surf=None):
     """A named PBR material; surf: one of SURF (else from the name, see surf_of). Modules share one namespace, and a
-    face's colour names its material in the .blend: a name or a hex already taken by another material is an error."""
+    name already taken by another colour is an error."""
     if surf and surf not in SURF:
         raise SystemExit(f"vnkit_lm: {name}: unknown surface {surf} (one of {', '.join(SURF)})")
     v = (hexc, rough, metal) + ((surf,) if surf else ())
     if name in MAT and MAT[name][0] != hexc:
         raise SystemExit(f"vnkit_lm: material {name} is already {MAT[name][0]}, not {hexc}")
-    same = [k for k, w in MAT.items() if w[0] == hexc and k != name]
-    if same:
-        raise SystemExit(f"vnkit_lm: {name} {hexc} is already the colour of {same[0]}")
     MAT[name] = v
     return name
 
 
 class LmAsset(Asset):  # noqa: F821
     """An Asset whose colours are material names (MAT); records which are used and stores each face's surface class
-    in the vertex alpha (tint = 2 × code / 15, since Asset writes alpha = tint / 2)."""
+    in the vertex alpha (tint = 2 × code / 15, since Asset writes alpha = tint / 2); fm: [(first face, end, material name)]."""
 
     def add(self, part, col, m=None, tint=0, flat=False, bev=0.0):
-        code = 0
+        code, name = 0, col if col in MAT else "other"
         if col in MAT:
             USED.setdefault(self.name, set()).add(col)
             code = SURF[surf_of(col)]
             col = MAT[col][0]
-        return super().add(part, col, m, 2 * code / 15, flat, bev)
+        n0 = len(self.F)
+        super().add(part, col, m, 2 * code / 15, flat, bev)
+        self.__dict__.setdefault("fm", []).append((n0, len(self.F), name))
+        return self
+
+    def plate(self, pts, col):
+        """One flat face (three-space points in order, its front counter-clockwise) of material col, as it is."""
+        USED.setdefault(self.name, set()).add(col)
+        o = len(self.V)
+        self.V.extend(tuple(p) for p in pts)
+        self.F.append(tuple(range(o, o + len(pts))))
+        self.fc.append(tuple(int(MAT[col][0][i:i + 2], 16) / 255 for i in (1, 3, 5))); self.ft.append(2 * SURF[surf_of(col)] / 15); self.ff.append(True)
+        self.__dict__.setdefault("fm", []).append((len(self.F) - 1, len(self.F), col))
 
     def build(self, collection):
         r = super().build(collection)
         r["tint"] = []  # (no paint tints: the alpha is the surface class)
+        # the body's footprint for the placement checks: the convex hull (map frame from the origin: x east, y north) of
+        # the vertices above min(6 m, 0.4 × the height), so ground context (paving, steps, fences, lamps) is left out
+        h = r["min"][1] + min(6.0, 0.4 * r["size"][1])
+        r["foot"] = [[round(x, 1), round(y, 1)] for x, y in hull([(v[0], -v[2]) for v in self.V if v[1] > h])]
         return r
+
+
+def hull(pts):
+    """Convex hull of 2D points, counter-clockwise (monotone chain)."""
+    pts = sorted(set(pts))
+    if len(pts) < 3:
+        return pts
+
+    def half(ps):
+        out = []
+        for p in ps:
+            while len(out) > 1 and (out[-1][0] - out[-2][0]) * (p[1] - out[-2][1]) - (out[-1][1] - out[-2][1]) * (p[0] - out[-2][0]) <= 0:
+                out.pop()
+            out.append(p)
+        return out[:-1]
+    return half(pts) + half(pts[::-1])
 
 
 def landmark(name, scene, key, note="", ao_r=None, night=None, pack=None, at=None):
@@ -272,11 +301,10 @@ def blend_materials(ob, A):
     × the surface's detail texture, box-projected in object space at its tile size (as the game's triplanar), with a
     bump from it."""
     import bpy
-    by_hex = {v[0]: k for k, v in MAT.items()}
-    names = []
-    for c in A.fc:
-        h = "#%02x%02x%02x" % tuple(round(x * 255) for x in c)
-        names.append(by_hex.get(h, "other"))
+    by_hex = {v[0]: k for k, v in MAT.items()}  # (faces added other than by add / plate: named by their colour)
+    names = [by_hex.get("#%02x%02x%02x" % tuple(round(x * 255) for x in c), "other") for c in A.fc]
+    for i0, i1, nm in getattr(A, "fm", []):
+        names[i0:i1] = [nm] * (i1 - i0)
     order = sorted(set(names))
     for nm in order:
         m = bpy.data.materials.get("lm_" + nm)
@@ -399,10 +427,11 @@ def build():
         A.hide = []  # [[(x, y)…]…] map frame from the row's x, y: scene blocks whose middle lies inside are dropped
         A.rail = None  # (height m, [(x, y)…] map frame from the row's x, y): a rail deck the world lifts rails and trains onto
         A.site = None  # (OSM ref, width m) of the ground the model brings with it (an islet) when wider than the outline
+        A.trees = []  # [(x, y, z, kit tree asset, height m)]: kit trees the game stands in the model (not in its mesh)
         fn(A, L)
         if scene == "vn" and not A.place:
             raise SystemExit(f"vnkit_lm: {name} is outside the scenes: call anchor() to record where it stands")
-        rows[name] = dict(L=L, kw=kw, front=A.front, key=key, scene=scene, place=A.place, deck=A.deck, site=A.site)
+        rows[name] = dict(L=L, kw=kw, front=A.front, key=key, scene=scene, place=A.place, deck=A.deck, site=A.site, trees=A.trees)
         by_scene.setdefault(kw["pack"], []).append(A)
     kit_path = os.path.join(OUT, "kit.json")  # noqa: F821
     kit = json.load(open(kit_path))
@@ -440,8 +469,10 @@ def build():
                      if m["kw"]["at"] else
                      {"landmark": {"scene": sc_, "key": m["key"], "id": m["L"]["id"], "front": round(m["front"], 4),
                                    **(m["place"] or {}), **({"deck": m["deck"]} if m["deck"] else {}),
-                                   **({"site": [m["site"][0], round(m["site"][1], 1)]} if m["site"] else {})}})
-            e = {"pack": pack, "size": r["size"], "min": r["min"], "verts": r["verts"], "tris": r["tri_count"],
+                                   **({"site": [m["site"][0], round(m["site"][1], 1)]} if m["site"] else {}),
+                                   **({"trees": [[round(x, 2), round(y, 2), round(z, 2), k, round(h, 2)] for x, y, z, k, h in m["trees"]]}
+                                      if m["trees"] else {})}})
+            e = {"pack": pack, "size": r["size"], "min": r["min"], "foot": r["foot"], "verts": r["verts"], "tris": r["tri_count"],
                  "tint": r["tint"], "note": r["note"], "lod": 0, **where,
                  "materials": {k: list(MAT[k][:3]) + [surf_of(k)] for k in sorted(USED.get(r["name"], ()))}}
             if m["kw"]["night"]:

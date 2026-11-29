@@ -93,7 +93,9 @@ def hue_roof(A, col, w, l, h, m, eave=0.9, lift=0.45, ridge=None, tips=None, orn
 
 
 def hue_tree(A, x, z, h, m, kind="pine"):
-    """A tree at (x, z) of m, h tall: a pine (stacked cones) or a broadleaf (frangipani / banyan: clumped spheres)."""
+    """A tree at (x, z) of m, h tall: a pine (stacked cones) or a broadleaf (the kit's bàng tree, kit_tree)."""
+    if kind != "pine":
+        return kit_tree(A, m, x, z, h)
     A.add(cyl(0.12 * h / 6, 0.2 * h / 6, h * 0.55, 6), HUE_BARK, m @ M(x, h * 0.275, z))
     if kind == "pine":
         for k in range(3):

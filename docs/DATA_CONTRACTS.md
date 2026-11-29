@@ -1773,31 +1773,48 @@ copyright}, stats, landmarks: [row]}`, rows by fame (descending):
   `siteXY(row, frame)`, `footprint(row, kitAsset)`, `cutter(sites)` (map points inside what a site draws),
   `nightSpec(night)`.
   mode.js reads the file once (`cities.loadLandmarks()`) and sets `C.lmRows` (the scene's tier A/B rows); world.js
-  drops the blocks under them, adds kit models for rows with an `asset` (unturned at `x, y`) and one flat-shaded mesh for
-  the rest. Rows of the Wikidata items the older stylised `lm-<scene>` models draw (Đức Bà, Bến Thành, Tháp Rùa, Cầu
-  Rồng) are left to those, unless the row has a loaded tier-A asset (Cầu Rồng: lma_caurong replaces the stylised one).
-* Tier-A models: `tools/blender/vnkit_lm.py` runs `tools/blender/lm_<scene>.py` (each `@landmark(name, scene, wikidata
-  or name)`, dimensions cited in the module), packs `lma-<scene>.glb.gz` listed first in kit.json `scenes`; kit.json
-  assets carry `landmark: {scene, key, id, front}`, `materials: {name: [hex, roughness, metalness]}` (named PBR
-  materials, also in the .blend), `lod: 0`, `night` ("flood" = lit at night where the real one is). Models may also
-  live one per file in `tools/blender/lm/<asset>.py` (`_*.py` there are shared helpers, loaded first). Places outside
-  the scenes register with scene `"vn"` and a pack `lma-vn-<site>` that no scene lists; their frame is
-  `tools/blender/lm/sites.json` (`uv run --group h3 python tools/blender/osm_sites.py`: the OSM ways and nodes within a
-  radius of each site, metres from its lon/lat) and their kit.json `landmark` adds `osm, lon, lat` (scene null).
-  Each material has a surface class (`materials: {name: [hex, roughness, metalness, surface]}`; vnkit_lm.py SURF:
-  plain, plaster, tiles, yinyang, brick, stone, wood, paving, moss, metal, glass, lacquer, gilt), stored as the lma
-  packs' COLOR_0 alpha = code / 15 (no paint tints there); assets.js gives those geometries a `surf` attribute and
-  `lmMaterial()` (MeshStandardMaterial) lays the detail atlas `web/assets/game/tex/lm_detail_{albedo,normal}.webp`
-  (tools/lm_textures.py, 4 × 2 tiles of 256 px, codes 1–8) world-space triplanar, roughness/metalness by class.
-  A bridge with a raised deck adds `landmark.deck: {cx, cy (m from the model origin), bearing (rad), half_w, prof:
-  [[u, h]…]}` (cosine-eased profile, 0 at both ends); world.js lifts `ground()` there (landmarks.js `deckLift`), cuts
-  the roads over it every 8 m (`densify`) so streets, walkers, vehicles and the player follow the deck, and keeps the
-  terrain, water, boats and the models on the unlifted ground.
+  drops the blocks under them, adds kit models for rows with an `asset` (unturned at `x, y`, on the lowest unlifted
+  ground under the footprint) and one flat-shaded mesh for the rest. The older stylised `lm-<scene>` packs (Đức Bà,
+  Bến Thành, Tháp Rùa, Cầu Rồng) are gone; world.js still draws its primitive silhouettes for those four only where
+  landmarks.json has no row.
+* Tier-A models: `tools/blender/vnkit_lm.py` runs `tools/blender/lm_<scene>.py` and `tools/blender/lm/<asset>.py`
+  (one per model; `_*.py` there are shared helpers: `_shared.py` the building frame and facade features, `_vnroof.py`,
+  `_hue.py`, `_cham.py`), each `@landmark(name, scene, wikidata or name, night=, pack=, at=)` with its dimensions cited
+  in the module; packs `lma-<scene>.glb.gz` listed first in kit.json `scenes`. `-- hcm hn` rebuilds those scenes'
+  packs; `-- --preview DIR [--only a,b]` renders only. kit.json assets carry `landmark: {scene, key, id, front}`,
+  `materials: {name: [hex, roughness, metalness, surface]}` (named PBR materials, also in the .blend), `lod: 0`,
+  `night` (lit at night where the real one is): `"flood"` | `"windows"` | `{flood: true | "#rrggbb", windows: true,
+  accent: [[x, y, z, "#rrggbb", intensity (1)]…]}` (x, y, z in the model's frame, three.js metres). A model for a row
+  outside the scenes is found by `landmark.id` (any pack). Optional `landmark` fields: `site: [OSM ref, width m]`
+  (ground the model brings beyond its outline, an islet or a bridge: the size test allows it); `deck: {cx, cy (m from
+  the model origin), bearing (rad), half_w, prof: [[u, h]…]}` (a road bridge's raised deck, cosine-eased, 0 at both
+  ends: world.js lifts `ground()` there, landmarks.js `deckLift`, and cuts the roads over it every 8 m, `densify`, so
+  streets, walkers, vehicles and the player follow it; terrain, water, boats and the models keep the unlifted ground);
+  `trees: [[x, y, z, kit tree asset, height m]…]` (kit trees the game stands in the model from the `trees` pack instead
+  of modelled ones: lmdraw.js `modelMesh`). GLB node extras add `hide: [[x, y…]…]` (map frame from the row's x, y:
+  scene blocks whose middle lies inside are dropped) and `rail: [h, x0, y0, x1, y1…]` (a rail deck: world.js lifts the
+  rails and trains onto it, easing over 40 m past its ends; Long Biên). A place with no registry row (a square, a
+  fountain: Hồ Con Rùa) has `place: {scene, key, x, y, front}` instead of `landmark`; world.js stands it at x, y
+  (assets.js `kitPlaces(scene)`) and drops the blocks within its footprint's circle. Places outside the scenes register
+  with scene `"vn"` and a pack `lma-vn-<site>` that no scene lists; their frame is `tools/blender/lm/sites.json`
+  (`uv run --group h3 python tools/blender/osm_sites.py`: the OSM ways and nodes within a radius of each site, metres
+  from its lon/lat) and their kit.json `landmark` adds `osm, lon, lat` (scene null).
+* Surface detail (one system for every tier-A model): each material has a surface class (vnkit_lm.py `SURF`, its 4th
+  field or the first `SURF_RULES` pattern its name matches): 0 plain, 1 plaster, 2 clay tiles, 3 yin-yang tiles,
+  4 brick, 5 stone, 6 wood, 7 paving, 8 moss, 9 metal, 10 glass, 11 lacquer, 12 gilt, 13 slate / zinc, 14 trim,
+  15 grass, stored as the lma packs' COLOR_0 alpha = code / 15 (no paint tints there). assets.js gives those
+  geometries a `surf` attribute; lmdraw.js `lmMaterial(spec, top, o, surf)` (a MeshStandardMaterial for them) lays tile
+  code − 1 of the atlas `web/assets/game/tex/lm_detail_{albedo,normal}.webp` (`uv run --with numpy --with pillow
+  python tools/lm_textures.py`: original procedural art, 4 × 4 tiles of 256 px; albedo a near-neutral detail map ×
+  the vertex colour; normal map R, G = tangent x, y, B = the roughness variation) world-space triplanar at `LM_TILE`
+  metres a tile, roughness / metalness by class × the variation, and rain stains plus a darker damp foot (procedural,
+  world space) on plaster, brick, stone and trim. The .blend and `--preview` renders box-project the same tiles.
+  The WebGPU path (gpu.js) leaves this material unhinted: plain vertex colours there; no KTX2 copy of the atlas yet.
+* Budgets (assets.test.mjs) are per load, not for the whole kit: a scene opens with kit.json `core` + its `scenes`
+  packs ≤ 1.3 MB gz; each `lma-vn-*` pack (fetched by the country layer on approach, in no scene) ≤ 450 kB; no pack
+  over 1 MB; the detail atlas ≤ 250 kB.
 * Curated rows: `game_landmarks.CURATED` adds places no list names but a model stands at (flag `curated`, bonus 0):
   Chùa Thiên Mụ (Q975568), Chùa Cầu (Q1091054).
-  materials, also in the .blend), `lod: 0`, `night` (lit at night where the real one is): `"flood"` | `"windows"` |
-  `{flood: true | "#rrggbb", windows: true, accent: [[x, y, z, "#rrggbb", intensity (1)]…]}` (x, y, z in the model's
-  frame, three.js metres). A model for a row outside the scenes is found by `landmark.id` (any pack).
 * Drawing (`web/js/ext/game/lmdraw.js`, three.js): `modelMesh(asset)` / `shapeMesh(rows, ground)` each with its own
   material (crossfades); night by `LM_NIGHT` (world.setDay, the day–night clock): flood = the surface colour × the
   flood colour as emission, brightest at the base; windows = the kit's dark blue glass glows warm (world.js's rule);

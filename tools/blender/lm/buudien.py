@@ -6,7 +6,7 @@
 # gabled vault of the hall (9.5 m wide) between flat-roofed side halls, the rear range; building:colour #e1cb8c. Drawn
 # from the Commons photo "Ho Chi Minh City, Central Post Office, 2020-01 CN-01.jpg" (visual reference only), estimated:
 # the cornices (11.3 m wings, 15.8 m pavilion), the windows (two floors, 3.2 m bays, green shutters, arched upstairs),
-# the clock arch (7 m wide, 9.6 m high, clock 0.95 m radius at 6.1 m), the canopy, the lattice mast (to 32 m).
+# the clock arch (7 m wide, 9.6 m high, clock 0.95 m radius at 6.1 m), the canopy.
 @landmark("lma_buudien", "hcm", "Q2227270", ao_r=3.0, night="flood",
           note="Saigon Central Post Office: yellow front with green shutters, clock arch, centre pavilion, iron-vaulted hall")
 def lma_buudien(A, L):
@@ -87,12 +87,7 @@ def lma_buudien(A, L):
     balustrade(A, Fp, -8.6, 8.6, 15.8, white, 0.9, 0.35)
     for x in (-8.4, 8.4):  # the corner urns
         A.add(box(0.9, 1.2, 0.9), white, Fp @ M(x, 17.3, -0.2))
-    # the lattice telecom mast on the pavilion (red and white bands)
-    for k in range(6):
-        y0 = 16.0 + k * 2.7
-        r0, r1 = 1.0 - k * 0.14, 1.0 - (k + 1) * 0.14
-        add(lathe([(r0, y0), (r1, y0 + 2.7)], 4, pi / 4), "steel" if k % 2 else "flag_red", M(-0.45, 0, 17.5))
-    add(cyl(0.06, 0.1, 3.0, 6), "steel", M(-0.45, 33.7, 17.5))
+    # (no mast on the pavilion: the photos and OSM show none; an earlier red-white lattice mast here was invented)
     # ground context: the forecourt, the steps, the railings with stone posts and the globe lamps along the front
     apron(A, B, local(L, b), 4.0)
     add(prism([(x0 - 1, zf), (x1 + 1, zf), (x1 + 1, zf + 6.5), (x0 - 1, zf + 6.5)], 0.08), "paving")

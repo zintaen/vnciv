@@ -33,12 +33,7 @@ def lma_hoalo(A, L):
 
     def pw(u0, u1, w, y0, y1, col):  # a plate on a street face (looking +w): one quad, 4 vertices
         from mathutils import Vector
-        USED.setdefault(A.name, set()).add(col)
-        h = MAT[col][0]
-        o = len(A.V)
-        A.V.extend(tuple(R @ Vector(p)) for p in ((w, y0, -u0), (w, y0, -u1), (w, y1, -u1), (w, y1, -u0)))
-        A.F.append((o, o + 1, o + 2, o + 3)); A.fc.append(tuple(int(h[i:i + 2], 16) / 255 for i in (1, 3, 5)))
-        A.ft.append(0); A.ff.append(True)
+        A.plate([R @ Vector(p) for p in ((w, y0, -u0), (w, y0, -u1), (w, y1, -u1), (w, y1, -u0))], col)
 
     def weather(u0, u1, w, top):  # the damp line over the plinth and rain streaks under the parapet, every ~5 m
         pw(u0, u1, w + 0.01, 0.9, 1.25, stain)

@@ -837,9 +837,11 @@ def place_sites(rows, proj, sc):
 
 def placement_issues(r, roads, rail, water, model=None):
     """Where a tier A/B row stands, checked: its x, y within 5 m of its outline's area centroid; no part (and no kit
-    model's footprint rectangle, kit.json min/size, whose centre must also be within 5 m) on a main road (cls ≤ 3) or
+    model's body, kit.json foot, its middle within 5 m of its outline's and parts'; else its footprint rectangle, kit.json
+    min/size, whose centre must also be within 5 m of x, y) on a main road (cls ≤ 3) or
     a rail line (2 m either side of the centre line) or across a shore (a water outline or river line crossing it; a
-    place on an islet stands inside the lake's outline without crossing it). roads [(cls, [(x, y)…])], rail and water
+    place on an islet stands inside the lake's outline without crossing it; ponds inside the place's own outline, or
+    `grounds` for a model at its own anchor, do not count). roads [(cls, [(x, y)…])], rail and water
     [[(x, y)…]] in the row's frame. Bridges stand on roads and over water: only the centroid rule. → [problems]."""
     P = lambda f: [(f[i], f[i + 1]) for i in range(0, len(f) - 1, 2)]  # noqa: E731
 
@@ -851,10 +853,21 @@ def placement_issues(r, roads, rail, water, model=None):
         cx, cy = centroid(P(r["ring"]))
         if math.hypot(cx - r["x"], cy - r["y"]) > 5:
             out.append(f"x, y {math.hypot(cx - r['x'], cy - r['y']):.1f} m from the outline's centroid")
-    if r["template"] == "bridge" or r.get("lines"):
+    if r["template"] == "bridge" or r.get("lines") or (r.get("tags") or {}).get("building") == "bridge":
         return out
     shapes = [P(p[6:]) for p in r.get("parts") or []]
-    if model:
+    if model and model.get("foot"):  # (a tier-A model's body: its convex hull above the ground context, vnkit_lm.py)
+        foot = [(r["x"] + x, r["y"] + y) for x, y in model["foot"]]
+        refs = [q for q in ([q for p in r.get("parts") or [] for q in P(p[6:])], P(r["ring"]) if r.get("ring") else []) if q]
+        if refs and not (model.get("landmark") or {}).get("site"):  # its middle (bounding box) against its buildings' or its
+            # outline's (a site's outline may be its compound; a model that brings its islet, landmark.site, is wider)
+            box = lambda q: ((min(p[0] for p in q) + max(p[0] for p in q)) / 2, (min(p[1] for p in q) + max(p[1] for p in q)) / 2)  # noqa: E731
+            (ax, ay) = box(foot)
+            d = min(math.hypot(ax - bx, ay - by) for bx, by in map(box, refs))
+            if d > 5:
+                out.append(f"model body {d:.1f} m off its outline")
+        shapes.append(foot)
+    elif model:
         (x0, _, z0), (sx, _, sz) = model["min"], model["size"]
         rect = [(r["x"] + x0, r["y"] - z0), (r["x"] + x0 + sx, r["y"] - z0), (r["x"] + x0 + sx, r["y"] - z0 - sz),
                 (r["x"] + x0, r["y"] - z0 - sz)]
@@ -862,6 +875,10 @@ def placement_issues(r, roads, rail, water, model=None):
         if d > 5:
             out.append(f"model footprint centre {d:.1f} m from x, y")
         shapes.append(rect)
+    own = r.get("grounds") or r.get("ring")  # (ponds inside the place's own grounds are not a shore across it)
+    if own:
+        own = P(own)
+        water = [ln for ln in water if not all(inside(own, x, y) for x, y in ln)]
     for g in shapes:
         if any(c <= 3 and ring_hits_line(g, ln, 2.0) for c, ln in roads):
             out.append("on a main road")

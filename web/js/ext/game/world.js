@@ -616,46 +616,32 @@ export function preview(canvas) {
   };
 }
 
-/** Wikidata items the kit's own stylised landmark models draw (vnkit.py lm_*): Tháp Rùa, Cầu Rồng (Đức Bà and Bến Thành
- * have tier-A models now: landmarks.js rows with their lma_* asset). */
-const KIT_LM = new Set(["Q1134533", "Q5305270"]);
 // --- landmarks drawn from primitives where the data names them (original silhouettes, not copies of photographs) --
-function landmarkModels(C, ground, roadD) {
-  const parts = [], meshes = [], by = (re) => (C.landmarks || []).find((l) => re.test(l.name));
-  // a kit model (assets.js) when its pack is in: a Mesh of its own, its +z turned to `yaw` (0 north, east positive)
-  const kit = (name, x, y, yaw, sz = 1) => { const a = getAsset(name); if (!a) return false; const m = new Mesh(a.geometry, a.material); m.position.set(x, ground(x, y) + 0.05, -y); m.rotation.y = Math.PI - yaw; m.scale.set(1, 1, sz); m.castShadow = m.receiveShadow = true; meshes.push(m); return true; };
-  const facing = (l) => { let best = 0, bd = Infinity; for (let k = 0; k < 16; k++) { const a = (k / 16) * 6.2832, d = roadD(l.x + Math.sin(a) * 30, l.y + Math.cos(a) * 30); if (d < bd) { bd = d; best = a; } } return best; }; // toward the nearest street (yaw: 0 north)
+function landmarkModels(C, ground) {
+  const parts = [], by = (re) => (C.landmarks || []).find((l) => re.test(l.name));
   const at = (l, list) => { const g = ground(l.x, l.y); for (const [geom, c, m] of list) parts.push([geom, c, new Matrix4().makeTranslation(l.x, g, -l.y).multiply(m || new Matrix4())]); };
   const tower = (stone, roof) => [ // a small three-tier tower on a round islet
     [new CylinderGeometry(7, 8, 0.8, 18), "#7f8f62", M(0, 0.3, 0)],
     [box(4.4, 3.2, 4.4), stone, M(0, 2.3, 0)], [box(3.6, 2.6, 3.6), stone, M(0, 5.2, 0)], [box(2.6, 2.2, 2.6), stone, M(0, 7.6, 0)],
     [new ConeGeometry(2.4, 1.4, 4), roof, M(0, 9.4, 0, 0, Math.PI / 4)], [box(1.2, 1.6, 4.5), "#3c3a34", M(0, 1.6, 0)], [box(4.5, 1.6, 1.2), "#3c3a34", M(0, 1.6, 0)],
   ];
-  const shaped = (l) => l && C.lmRows?.some((r) => r.wd && r.wd === l.wiki && !KIT_LM.has(r.wd)); // (landmarks.js draws it)
-  const tr = by(/^Tháp Rùa$/), trM = C.lmRows?.find((r) => r.wd === "Q1134533" && r.asset && getAsset(r.asset)); // (a tier-A model replaces the kit's)
-  if (tr && !trM && !kit("lm_thaprua", tr.x, tr.y, 0)) at(tr, tower("#d9cfb4", "#8e8a78"));
+  // (only where landmarks.json has no row for the place: a row is drawn by its tier-A model or landmarks.js shapes)
+  const shaped = (l) => l && C.lmRows?.some((r) => r.wd && r.wd === l.wiki);
+  const tr = by(/^Tháp Rùa$/);
+  if (tr && !shaped(tr)) at(tr, tower("#d9cfb4", "#8e8a78"));
   const bt = by(/^Chợ Bến Thành$/);
-  if (shaped(bt)) { /* its row's model or parametric shape */ } else if (bt && getAsset("lm_benthanh_tower")) { // the clock tower faces the nearest street, the hall behind it
-    const f = facing(bt);
-    kit("lm_benthanh_tower", bt.x, bt.y, f); kit("lm_benthanh_hall", bt.x - Math.sin(f) * 3.75, bt.y - Math.cos(f) * 3.75, f);
-  } else if (bt) at(bt, [ // the market's clock tower
+  if (bt && !shaped(bt)) at(bt, [ // the market's clock tower
     [box(6, 14, 6), "#efe2bc", M(0, 7, 0)], [box(7, 1, 7), "#d9c690", M(0, 14.4, 0)], [box(4.6, 4.5, 4.6), "#efe2bc", M(0, 17, 0)],
     ...[0, 1, 2, 3].map((k) => [new CylinderGeometry(1.4, 1.4, 0.2, 18).rotateX(Math.PI / 2), "#fbfbf2", M(Math.sin((k * Math.PI) / 2) * 2.35, 17, Math.cos((k * Math.PI) / 2) * 2.35, 0, (k * Math.PI) / 2)]),
     [new ConeGeometry(3.6, 2.4, 4), "#a8462a", M(0, 20.4, 0, 0, Math.PI / 4)],
   ]);
   for (const re of [/^Nhà thờ Đức Bà/, /^Nhà thờ Lớn$/]) { // twin bell towers of the cathedrals
     const c = by(re);
-    if (shaped(c)) continue;
-    if (c && re.source.includes("Đức") && kit("lm_ducba", c.x, c.y, facing(c))) continue;
-    if (c) at(c, [-1, 1].flatMap((s) => [[box(6, 30, 6), re.source.includes("Đức") ? "#b8644a" : "#9a958a", M(s * 9, 15, 0)], [new ConeGeometry(4.3, 13, 4), "#4f5a62", M(s * 9, 36.5, 0, 0, Math.PI / 4)]]).concat([[box(12, 18, 7), re.source.includes("Đức") ? "#b8644a" : "#9a958a", M(0, 9, 0)]]));
+    if (c && !shaped(c)) at(c, [-1, 1].flatMap((s) => [[box(6, 30, 6), re.source.includes("Đức") ? "#b8644a" : "#9a958a", M(s * 9, 15, 0)], [new ConeGeometry(4.3, 13, 4), "#4f5a62", M(s * 9, 36.5, 0, 0, Math.PI / 4)]]).concat([[box(12, 18, 7), re.source.includes("Đức") ? "#b8644a" : "#9a958a", M(0, 9, 0)]]));
   }
   // Cầu Rồng: a golden dragon arching from the data's "Dragon's Tail" point to its "Dragon's Head" point
   const head = by(/^Dragon's Head$/), tail = by(/^Dragon's Tail$/);
-  if (C.lmRows?.some((r) => r.wd === "Q5305270" && r.asset && getAsset(r.asset))) { /* the tier-A model (lma-dn) stands there */ } else if (head && tail && getAsset("lm_caurong_seg")) { // the kit's 40 m humps tiled along the bridge, the tail and the head at the ends
-    const L = Math.hypot(head.x - tail.x, head.y - tail.y), n = Math.max(1, Math.round(L / 40)), f = Math.atan2(head.x - tail.x, head.y - tail.y);
-    for (let i = 0; i < n; i++) { const q = (i + 0.5) / n; kit("lm_caurong_seg", tail.x + (head.x - tail.x) * q, tail.y + (head.y - tail.y) * q, f, L / (n * 40)); }
-    kit("lm_caurong_tail", tail.x, tail.y, f + Math.PI); kit("lm_caurong_head", head.x, head.y, f);
-  } else if (head && tail) {
+  if (head && tail && !C.lmRows?.some((r) => r.wd === "Q5305270")) {
     const pts = [];
     for (let k = 0; k <= 60; k++) {
       const f = k / 60, x = tail.x + (head.x - tail.x) * f, y = tail.y + (head.y - tail.y) * f;
@@ -665,7 +651,7 @@ function landmarkModels(C, ground, roadD) {
     const hd = new Vector3(head.x, ground(head.x, head.y) + 14, -head.y), dir = Math.atan2(head.x - tail.x, -(head.y - tail.y));
     parts.push([new SphereGeometry(3.2, 12, 10), "#d9a521", M(hd.x, hd.y, hd.z, 0, dir, 0, 1, 0.8, 1.5)], [new ConeGeometry(0.8, 3, 6), "#b3801a", M(hd.x, hd.y + 3, hd.z, -0.5, dir)]);
   }
-  return { geo: parts.length ? merge(parts) : null, meshes };
+  return parts.length ? merge(parts) : null;
 }
 
 /**
@@ -777,7 +763,7 @@ export function buildWorld(C, opts) {
   // in tiles (about 500 m), so the camera and the shadow pass skip what they do not see
   const roadD = roadIndex(C.roads), tile = Math.max(500, (half * 2) / 6), tiles = new Map();
   // landmarks.json places (landmarks.js) replace the plain blocks under them; the kit's own landmark models keep theirs
-  const lmRows = (C.lmRows || []).filter((r) => !KIT_LM.has(r.wd) || (r.asset && getAsset(r.asset))), lmHide = hidden(lmRows);
+  const lmRows = C.lmRows || [], lmHide = hidden(lmRows);
   // a kit "place" model (a fountain lake: Hồ Con Rùa) clears the blocks whose middle falls within its footprint's circle
   const clear = kitPlaces(C.id).map(([, a]) => [a.place.x, a.place.y, Math.max(a.size[0], a.size[2]) / 2]);
   // a tier-A model also drops the blocks whose middle lies under its low parts (below 8 m: an islet, a bridge deck, a
@@ -858,8 +844,7 @@ export function buildWorld(C, opts) {
     fillTanks(); tankM.computeBoundingSphere();
     scene.add(tankM);
   }
-  const { geo: lmGeo, meshes: lmKit } = landmarkModels(C, ground, roadD);
-  for (const m of lmKit) scene.add(m);
+  const lmGeo = landmarkModels(C, ground);
   if (lmGeo) { const lm = new Mesh(lmGeo, new MeshLambertMaterial({ vertexColors: true })); lm.castShadow = lm.receiveShadow = true; scene.add(lm); }
   if (lmRows.length) { // tier A models (vnkit_lm.py, packs lma-<scene>) at the place's x, y unturned, on the lowest
     // ground under their footprint, lit at night by their kit.json `night` (lmdraw.js); the others shaped from their

@@ -23,8 +23,6 @@ def lma_nhathohamlong(A, L):
     plinth = mat_add("hl_plinth_stone", "#8f897c", 0.9, 0.0)  # the darker foot of the walls
     gate = mat_add("hl_gate_iron", "#1f3029", 0.5, 0.7)  # the dark green wrought-iron porch gate
     paving = mat_add("hl_forecourt_paving", "#aaa395", 0.9, 0.0)
-    leaf = mat_add("hl_tree_leaf", "#47703a", 0.95, 0.0)
-    bark = mat_add("hl_tree_bark", "#5a4634", 0.95, 0.0)
     roof = "tile_old"
     b = radians(L["axis"][0])
     A.front = b
@@ -78,10 +76,7 @@ def lma_nhathohamlong(A, L):
         win(0.9, 3.0, x0 + s * 6.0, 3.0, 21.4, col="glass_stained", fr=0.15)
         bx(0.7, 6.0, 0.7, tx_ + s * 4.6, 0, 24.9, trim)
         A.add(sphere(0.4, 8, 6), trim, R @ M(tx_ + s * 4.6, 6.4, 24.9))  # the finials either side of the porch
-        # a big shade tree either side of the front (the photos show them), trunk and two crowns
-        A.add(cyl(0.3, 0.4, 6.0, 6), bark, R @ M(tx_ + s * 10.0, 3.0, 27.0))
-        A.add(ico(3.6, 1), leaf, R @ M(tx_ + s * 10.0, 8.0, 27.0, 0, 0, 0, 1, 0.8, 1))
-        A.add(ico(2.6, 1), leaf, R @ M(tx_ + s * 9.0, 10.2, 26.0, 0, 0, 0, 1, 0.8, 1))
+        kit_tree(A, R, tx_ + s * 10.0, 27.0, 12.0)  # a big shade tree either side of the front (the photos show them)
 
     # --- the sanctuary end (u -19.4 … -3): wider, with a chapel either side ---------------------------------------------
     A.add(box(21.7, 8.5, 16.4), wall, R @ M(0.15, 4.25, -11.2), bev=0.08)

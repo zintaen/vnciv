@@ -94,8 +94,10 @@ for (const r of S) {
   const g = shapes([r], () => 0);
   assert.ok(g.position.every(Number.isFinite), r.name);
 }
-const lang = S.find((r) => r.wd === "Q874234"); // Lăng Chủ tịch Hồ Chí Minh: drawn from its OSM parts
-assert.ok(lang && lang.parts.length > 5);
+// Lăng Chủ tịch Hồ Chí Minh has its tier-A model (lm-central): one unit at the model's anchor, no parametric parts
+assert.ok(S.some((r) => r.wd === "Q874234" && r.asset === "lma_lang_hcm" && !r.parts.length));
+const lang = S.filter((r) => !r.asset && r.parts?.length > 5)[0]; // a place drawn from its OSM parts
+assert.ok(lang, "a parametric site");
 const cut = cutter(S), [p0] = lang.parts, [px, py] = [(p0[6] + p0[8] + p0[10]) / 3, (p0[7] + p0[9] + p0[11]) / 3];
 assert.ok(cut(lang.map[0] + px / 200, lang.map[1] - py / 200), "a house inside the mausoleum is left out");
 assert.ok(!cut(lang.map[0] + 3, lang.map[1]), "600 m away is not");

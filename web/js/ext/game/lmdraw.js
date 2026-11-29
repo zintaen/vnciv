@@ -3,9 +3,9 @@
 // kit.json `night` (landmarks.js nightSpec) lights it without shadow-casting lights: a floodlight and lit windows are
 // emissive terms in its material, and accent anchors share a small pool of point lights near the eye (none in the
 // clean look). The scene's diorama (world.js) and the country layer (stream.js) both draw with it.
-import { BufferAttribute, BufferGeometry, DoubleSide, Mesh, MeshLambertMaterial, MeshStandardMaterial, PointLight, SRGBColorSpace, TextureLoader, Vector3 } from "../../vendor/three/three.module.js";
+import { BufferAttribute, BufferGeometry, DoubleSide, InstancedMesh, Matrix4, Mesh, MeshLambertMaterial, MeshStandardMaterial, PointLight, Quaternion, SRGBColorSpace, TextureLoader, Vector3 } from "../../vendor/three/three.module.js";
 import { shapes, nightSpec } from "./landmarks.js";
-import { getAsset, assetInfo, assetURL } from "./assets.js";
+import { getAsset, assetInfo, assetURL, loadPack } from "./assets.js";
 
 /** Night 0..1, set by world.setDay from the day–night clock: every landmark material and the accent lights read it. */
 export const LM_NIGHT = { value: 0 };
@@ -102,8 +102,20 @@ export function modelMesh(name, o = {}) {
   const m = new Mesh(a.geometry, lmMaterial(spec, info.size?.[1], o, !!a.geometry.attributes.surf));
   m.name = name; m.castShadow = m.receiveShadow = true; m.userData.shared = true; // (the kit's buffers: not disposed)
   if (spec.accent.length) addAccents(m, spec.accent);
+  const T = info.landmark?.trees;
+  if (T?.length) loadPack("trees").then(() => { // kit trees standing in the model (kit.json landmark.trees: [x, y, z, asset, height m])
+    if (m.userData.dropped) return;
+    for (const k of new Set(T.map((t) => t[3]))) {
+      const t = getAsset(k), list = T.filter((q) => q[3] === k);
+      if (!t) continue;
+      const im = new InstancedMesh(t.geometry, t.material, list.length), h0 = assetInfo(k)?.size?.[1] || 10;
+      list.forEach(([x, y, z, , h], i) => im.setMatrixAt(i, tM.compose(tP.set(x, y, z), tQ.setFromAxisAngle(UP, i * 2.4), tS.setScalar(h / h0))));
+      im.castShadow = true; im.userData.shared = true; im.computeBoundingSphere(); m.add(im);
+    }
+  });
   return m;
 }
+const tM = new Matrix4(), tP = new Vector3(), tQ = new Quaternion(), tS = new Vector3(), UP = new Vector3(0, 1, 0);
 
 /** Give a mesh accent anchors (nightSpec accent: [x, y, z, [r, g, b], intensity] in its frame) for lightTick. */
 export function addAccents(m, list) { m.userData.accent = list; ACC.add(m); }
@@ -129,7 +141,7 @@ export function shapeMesh(rows, ground, modelled, o = {}) {
 
 /** Remove a landmark mesh and free what it owns. */
 export function dropMesh(m) {
-  m.removeFromParent(); ACC.delete(m);
+  m.removeFromParent(); ACC.delete(m); m.userData.dropped = true;
   m.material.dispose();
   if (!m.userData.shared) m.geometry.dispose();
 }

@@ -57,13 +57,8 @@ def lma_baotanglichsu(A, L):
 
     def plate(pts, c, T):
         """One flat face (points counter-clockwise seen from +z) on a wall facing +z after T (local)."""
-        USED.setdefault(A.name, set()).add(c)
-        hx = MAT[c][0]
-        o = len(A.V)
         W = F0 @ T
-        A.V.extend(tuple(W @ Vector(p)) for p in pts)
-        A.F.append(tuple(range(o, o + len(pts))))
-        A.fc.append(tuple(int(hx[i:i + 2], 16) / 255 for i in (1, 3, 5))); A.ft.append(0); A.ff.append(True)
+        A.plate([W @ Vector(p) for p in pts], c)
 
     def rect(x0, y0, x1, y1, d):
         return [(x0, y0, d), (x1, y0, d), (x1, y1, d), (x0, y1, d)]

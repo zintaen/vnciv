@@ -8,10 +8,11 @@
 import { t as tr } from "../../../i18n.js";
 import { fin, withAlpha } from "./util.js";
 import { mapArea, frameBox, frameIfHidden } from "./frame.js";
+import { reducedMotion } from "../../../app/motion.js";
 
 const HOVER_COLOR = "#fff3c4";
 const GOLD = "#ffd36a";
-const reduceMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+const reduceMotion = () => reducedMotion.matches;
 // The beacon pulses (1.4 s each) for a couple of rounds after the hovered thing changes, then rests on the still
 // frame (the reduced-motion one, p = 0.35), so an idle map draws nothing.
 const PULSE_MS = 1400;

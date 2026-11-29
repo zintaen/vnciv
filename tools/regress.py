@@ -133,6 +133,10 @@ OVERLAP_STATES = [  # (name, link, js run after the load)
     ("history+city", "", "document.querySelector('#turn .tl-hist-btn').click(); location.hash = 'city=DN&view=city'"),
     ("seasons+merger", "", "__app.explore.seasons.open(); __app.timeline.replay.merger({home: true})"),
     ("hub+province+seasons", "#state=HUE&an=chart", "__app.explore.seasons.open()"),
+    # round 21: History opened beside the calendar with the data hub + a province (1024–1440 px: a 26–107 px calendar)
+    ("hub+province+seasons+history", "#state=HUE&an=chart", "__app.explore.seasons.open(); document.querySelector('#turn .tl-hist-btn').click()"),
+    # round 21 (phone): the fast-forward card under the status chips when they wrap (360 px) and clear of the legend
+    ("timelapse", "", "__app.timelapse.start()"),
 ]
 
 
@@ -165,6 +169,13 @@ CHECKS = [
     overlaps(844, 390),
     # --- battery ---
     idle("idle: home stops drawing when the window loses focus and wakes on focus", ""),
+    # the system's reduced-motion setting is the Effects default (off, still map); turning Effects on is honoured
+    dict(name="reduced motion: Effects start off and still; switching Effects on brings the motion back", url="", reduced=True, init=CLOCK,
+         steps=[("wait", 3000), ("save", "off", "__app.ui.mapToggles().find((x) => x.id === 'motion').on"),
+                ("js", f"({FRAMES})(2000).then((n) => window.__R0 = n)"), ("wait", 2100),
+                ("js", "__app.ui.setMapToggle('motion', true)"), ("wait", 500),
+                ("js", f"({FRAMES})(2000).then((n) => window.__R1 = n)"), ("wait", 2100)],
+         expect="S.off === false && window.__R0 <= 1 && window.__R1 >= 20 && document.documentElement.classList.contains('no-motion') === false || (console.log(S.off, __R0, __R1), false)"),
     # opened from the address bar the document has no focus yet (hasFocus() false): motion still runs with no input
     dict(name="first load moves with no input even while the address bar holds focus", url="",
          init=CLOCK + ";Document.prototype.hasFocus = () => false",

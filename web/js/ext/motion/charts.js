@@ -28,7 +28,7 @@ const CSS = `
 .fx.cv-meter > i, .fx.cv-bar > i { transform-origin: left center; animation: fx-grow-x .7s cubic-bezier(.2,.7,.2,1) backwards; }
 .fx.cv-figs > * { animation: fx-pop .35s cubic-bezier(.2,.8,.3,1.2) backwards; animation-delay: calc(min(var(--i, 0), 100) * 7ms); }
 .fx.cv-cz-us > div { animation: fx-wipe .8s cubic-bezier(.3,.6,.2,1) backwards; animation-delay: .3s; }
-@media (prefers-reduced-motion: reduce) { .fx, .fx * { animation: none !important; } }
+html.no-motion .fx, html.no-motion .fx * { animation: none !important; }
 `;
 
 export function installChartMotion(M) {

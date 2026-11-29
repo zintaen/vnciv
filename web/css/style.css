@@ -873,7 +873,7 @@ svg.gh { vertical-align: -1px; margin-right: 3px; }
   .yr-row { padding: 7px 8px; }
 }
 
-/* ---------- motion (app/motion.js; off with the Effects switch: html.no-motion, and with reduced motion) ---------- */
+/* ---------- motion (app/motion.js; off with the Effects switch: html.no-motion, which reduced motion sets by default) ---------- */
 @keyframes m-panel-in { from { opacity: 0; translate: 24px 0; } }
 @keyframes m-sheet-in { from { translate: 0 40%; } }
 @keyframes m-dock-l { from { opacity: 0; translate: -28px 0; } }
@@ -891,8 +891,7 @@ svg.gh { vertical-align: -1px; margin-right: 3px; }
   #city-panel:not([hidden]), .app-dock:not([hidden]) { animation: m-sheet-in .24s cubic-bezier(.2,.8,.3,1); }
 }
 html.no-motion *, html.no-motion *::before, html.no-motion *::after { animation: none !important; transition: none !important; }
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation: none !important; transition: none !important; }
-  :is(.yield, .lens-btn, .icon-btn, .ml-row, .chip, #topbar button):active { translate: none; }
-}
+/* the system's reduced-motion setting is the Effects switch's default (app/motion.js), so html.no-motion covers it and a
+   reader who turns Effects on gets them */
+html.no-motion :is(.yield, .lens-btn, .icon-btn, .ml-row, .chip, #topbar button):active { translate: none; }
 #map:focus { outline: none; } /* focused only by script (a search pick hands focus to the map) */

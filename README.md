@@ -11,7 +11,7 @@ everyday places, sea-level rise), a timeline (statistics by year, typhoons since
 Advisors and an Explorer. In motion: replays of typhoon tracks, the 2025 merger and forest loss, a sea-level-rise
 play, a living map (sea, rivers, clouds), moving traffic on the air routes, ports and railways, day–night shading with
 city lights, a 2-minute camera tour (Hành trình Việt Nam) and a tilted 3D view; the **Effects** switch in the Layers
-menu (or the system's reduced-motion setting) stills the animations.
+menu stills the animations; with the system's reduced-motion setting they start off, and turning Effects on brings them back.
 Every number traces back to a public source listed in the in-app **Almanac**. The interface is in **Vietnamese** (default)
 and **English** (the EN/VI button, or `?lang=en`).
 

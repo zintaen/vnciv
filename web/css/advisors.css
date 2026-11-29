@@ -345,9 +345,7 @@ body.adv-tip-on #tooltip { display: none !important; }
   .adv-swatches { grid-template-columns: 1fr; }
   .adv-srow { grid-template-columns: 90px minmax(0, 1fr) 56px; }
 }
-@media (prefers-reduced-motion: reduce) {
-  .adv-tabs button, .adv-card { transition: none; }
-}
+html.no-motion :is(.adv-tabs button, .adv-card) { transition: none; }
 
 /* small-multiple donuts (Land) */
 .adv-mult .adv-donut { display: grid; place-items: center; }

@@ -1184,9 +1184,11 @@ One engine for every animation, on main.js's frame loop. The cached static map i
 draws per-frame art above it. **Idle = zero frames**: the loop requests frames only while a tween runs or a
 registered item's `active()` is true, and only while motion is enabled.
 
-* `app.motion.enabled` (getter): the user's Effects switch is on AND not `prefers-reduced-motion: reduce` AND the
-  tab is visible. `app.motion.userEnabled`: the switch alone.
-* `app.motion.setEnabled(bool)`: the user switch, persisted in localStorage `vnciv-motion` ("0" / "1"; default on;
+* `app.motion.enabled` (getter): the Effects switch is on AND the tab is visible. `app.motion.userEnabled`: the switch
+  alone. The switch's default is the system setting: off under `prefers-reduced-motion: reduce`, on otherwise, and it
+  follows that setting until the reader picks; a reader who turns Effects on gets them (Anh, 2026-11-29). Code reads
+  `reducedMotion.matches` (app/motion.js export: the switch is off) and CSS `html.no-motion`, never the media query.
+* `app.motion.setEnabled(bool)`: the user switch, persisted in localStorage `vnciv-motion` ("0" / "1"; none = the system default;
   storage errors ignored). The switch is "Hiệu ứng / Effects" (✨) at the top of "Show on map" in the Map panel (group `display`); it is a preference, not a map
   layer, so it is not written to the `layers=` hash (`app.ui.addMapToggle({..., hash: false})`). While the switch is
   off, `<html>` has the class `no-motion` (CSS animations and transitions of the motion work are off).

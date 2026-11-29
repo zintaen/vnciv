@@ -18,7 +18,6 @@ export default {
   "Cancel": "Hủy",
   "Progress": "Tiến độ",
   "This browser cannot make videos: it has no WebCodecs H.264 encoder. Try a recent Chrome, Edge or Safari (16.4 or newer).": "Trình duyệt này không tạo được video: thiếu bộ mã hóa H.264 của WebCodecs. Hãy thử Chrome, Edge bản mới hoặc Safari 16.4 trở lên.",
-  "Reduced motion is on in your system: the video shows each step's end state.": "Máy bạn đang bật chế độ giảm chuyển động: video sẽ chỉ hiện trạng thái cuối của mỗi bước.",
   "Preparing…": "Đang chuẩn bị…",
   "Drawing frame {n} of {m}…": "Đang vẽ khung hình {n}/{m}…",
   "Saved {file} ({mb} MB, {s} s to make)": "Đã lưu {file} ({mb} MB, tạo trong {s} giây)",

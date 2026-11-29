@@ -221,8 +221,6 @@ export function install(app) {
     if (!window.VideoEncoder) {
       status.textContent = t("This browser cannot make videos: it has no WebCodecs H.264 encoder. Try a recent Chrome, Edge or Safari (16.4 or newer).");
       go.disabled = true;
-    } else if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      status.textContent = t("Reduced motion is on in your system: the video shows each step's end state.");
     }
 
     const close = () => {

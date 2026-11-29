@@ -1,7 +1,8 @@
 // app.motion: the shared animation engine (docs/DATA_CONTRACTS.md "Motion"). main.js owns the frame loop; this
 // module keeps the registered motion items and tweens, says whether the loop must keep running, and draws the items.
 // An idle map still draws no frames: frames are requested only while a tween runs or an item's active() is true,
-// and only while motion is enabled (the user's Effects switch, prefers-reduced-motion, tab visible).
+// and only while motion is enabled (the Effects switch, tab visible). The system's reduced-motion setting is the
+// switch's default until the reader picks (Anh, 2026-11-29): Effects then start off, and turning them on is honoured.
 
 const KEY = "vnciv-motion";
 const BUDGET_MS = 6; // average motion draw time per frame above which ambient items drop to half rate (lowPower)
@@ -15,12 +16,20 @@ export const EASE = {
   inOut: (p) => (p < 0.5 ? 4 * p * p * p : 1 - (-2 * p + 2) ** 3 / 2),
 };
 
+// The Effects switch is off (the reader's choice, or by default the system's reduced-motion setting). Code that used
+// to read matchMedia("(prefers-reduced-motion: reduce)") reads this, so a reader who turns Effects on gets them.
+let off = false;
+export const reducedMotion = { get matches() { return off; } };
+
 export function createMotion({ requestDraw }) {
   const reduce = (() => {
     try { return matchMedia("(prefers-reduced-motion: reduce)"); } catch { return { matches: false }; }
   })();
-  let user = true;
-  try { user = localStorage.getItem(KEY) !== "0"; } catch { /* storage blocked: default on */ }
+  let saved = null;
+  try { saved = localStorage.getItem(KEY); } catch { /* storage blocked: the default */ }
+  let chosen = saved === "0" || saved === "1";
+  let user = chosen ? saved === "1" : !reduce.matches;
+  off = !user;
   const items = []; // sorted by z
   const tweens = new Set();
   const listeners = new Set();
@@ -30,7 +39,7 @@ export function createMotion({ requestDraw }) {
   // Reused every frame (no garbage per frame).
   const f = { t: 0, dt: 0, dpr: 1, w: null, raw: null, cssW: 0, cssH: 0, lowPower: false, moving: false, still: false, active: false };
 
-  const enabled = () => user && !reduce.matches && !document.hidden;
+  const enabled = () => user && !document.hidden;
 
   function finishAll() {
     // (an onDone may cancel or start other tweens: end only the ones still running)
@@ -42,10 +51,11 @@ export function createMotion({ requestDraw }) {
   }
   function check() {
     const on = enabled();
+    off = !user;
     document.documentElement.classList.toggle("no-motion", !user);
     // Effects off or reduced motion: every tween lands. A hidden tab only pauses them (no frames run), so a replay
     // or a fade carries on when the tab comes back (a frame advances a tween by at most MAX_STEP_MS).
-    if (!user || reduce.matches) finishAll();
+    if (!user) finishAll();
     if (on === lastOn) return;
     lastOn = on;
     lastNow = 0;
@@ -55,7 +65,7 @@ export function createMotion({ requestDraw }) {
     requestDraw();
   }
   document.addEventListener("visibilitychange", check);
-  reduce.addEventListener?.("change", check);
+  reduce.addEventListener?.("change", () => { if (!chosen) user = !reduce.matches; check(); }); // no pick yet: follow the system
 
   // Ambient motion runs for as long as the page is being looked at (Anh, 2026-11-29: no battery saving, no pause after
   // a minute): it holds still only while the window is not focused (another app or tab in front; a hidden tab already
@@ -86,6 +96,7 @@ export function createMotion({ requestDraw }) {
     get userEnabled() { return user; },
     setEnabled(on) {
       user = !!on;
+      chosen = true;
       try { localStorage.setItem(KEY, user ? "1" : "0"); } catch { /* ignore */ }
       check();
     },

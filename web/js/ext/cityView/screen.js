@@ -5,6 +5,7 @@
 import { esc, fixed, int, kindOf, pct, siteDetail, siteDetailHtml } from "../../format.js";
 import { compact, money, popShort, yieldValue } from "./fmt.js";
 import { icon, glyph } from "../../ui/icon.js";
+import { reducedMotion } from "../../app/motion.js";
 import { css } from "../../color.js";
 import { t } from "../../i18n.js";
 const tr = t; // resources() names its resource type `t`
@@ -502,7 +503,7 @@ export function render(el, m, h) {
   const secs = tabs.map((t) => el.querySelector(`[data-sec="${t.dataset.tab}"]`));
   tabs.forEach((t, k) => (t.onclick = () => {
     const top = secs[k].offsetTop - nav.offsetHeight - 4;
-    el.scrollTo({ top, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    el.scrollTo({ top, behavior: reducedMotion.matches ? "auto" : "smooth" });
   }));
   const spy = () => {
     const y = el.scrollTop + nav.offsetHeight + 24;

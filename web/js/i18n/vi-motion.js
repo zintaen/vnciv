@@ -3,8 +3,8 @@ export default {
   // motion-core (main.js Effects switch)
   "Effects": "Hiệu ứng",
   "Display": "Hiển thị",
-  "Animations and map effects. When off (or when the system asks for reduced motion) the map stays still and shows the same information.":
-    "Chuyển động và hiệu ứng bản đồ. Khi tắt (hoặc khi hệ thống yêu cầu giảm chuyển động), bản đồ đứng yên và vẫn hiển thị đầy đủ thông tin.",
+  "Animations and map effects. When off the map stays still and shows the same information. Off at first when the system asks for reduced motion; turning it on brings them back.":
+    "Hoạt ảnh và hiệu ứng bản đồ. Khi tắt, bản đồ đứng yên và vẫn hiện đủ thông tin. Mặc định tắt nếu máy bật chế độ giảm chuyển động; bật lên thì hiệu ứng chạy lại.",
   // motion-ambient
   "Living map": "Bản đồ sống động",
   "Sea shimmer, surf, flowing rivers and drifting cloud shadows. Illustrative only: not weather, currents or real-time data. Off with Effects off or reduced motion.":

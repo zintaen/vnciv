@@ -228,10 +228,10 @@ async function main() {
   const ctx = canvas.getContext("2d");
   const cam = new Camera(world.width, world.height);
   {
-    // prefers-reduced-motion or the Effects switch off: flights (up to 2.4 s of zooming out and back in) land on the
+    // Effects off (by default with the system reduced-motion setting): flights (up to 2.4 s of zooming out and back in) land on the
     // next frame instead.
-    const fly = cam.flyTo.bind(cam), reduce = matchMedia("(prefers-reduced-motion: reduce)");
-    cam.flyTo = (...args) => { fly(...args); if ((reduce.matches || !motion.userEnabled) && cam.flight) cam.flight.ms = 1; };
+    const fly = cam.flyTo.bind(cam);
+    cam.flyTo = (...args) => { fly(...args); if (!motion.userEnabled && cam.flight) cam.flight.ms = 1; };
   }
   let dpr = 1;
   let hits = [];
@@ -1458,7 +1458,7 @@ async function main() {
   // Effects switch (app.motion.setEnabled): a per-browser preference, so it stays out of the layers= hash.
   ui.addMapToggle({
     id: "motion", group: "display", label: t("Effects"), icon: "✨", hash: false,
-    title: t("Animations and map effects. When off (or when the system asks for reduced motion) the map stays still and shows the same information."),
+    title: t("Animations and map effects. When off the map stays still and shows the same information. Off at first when the system asks for reduced motion; turning it on brings them back."),
     get: () => motion.userEnabled,
     set: (v) => motion.setEnabled(v),
   });

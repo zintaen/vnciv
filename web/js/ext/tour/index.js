@@ -8,11 +8,12 @@ import { esc } from "../../format.js";
 import { zoomPath } from "../../camera.js";
 import { buildStops } from "./stops.js";
 import { cyberskillUrl } from "../../app/brand.js";
+import { reducedMotion } from "../../app/motion.js";
 
 const DWELL_MS = 5200, SLOGAN_MS = 1500;
 const easeInOut = (k) => (k < 0.5 ? 4 * k * k * k : 1 - (-2 * k + 2) ** 3 / 2);
 const smooth = (k) => k * k * (3 - 2 * k);
-const reduced = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+const reduced = () => reducedMotion.matches;
 
 export function install(app) {
   const M = app.motion, cam = app.cam;
@@ -248,7 +249,6 @@ function injectStyle() {
 .tour-maker a { color: var(--gold-bright); }
 body.tour-on #lens-area, body.tour-on #minimap-wrap, body.tour-on #btn-minimap, body.tour-on .rp-bar { display: none !important; }
 .no-motion .tour-body { transition: none; }
-@media (prefers-reduced-motion: reduce) { .tour-body { transition: none; } }
 @media (max-width: 700px), (max-height: 500px) and (max-width: 1000px) { .tour-bar { bottom: 8px; padding: 0 10px 7px; } .tour-title { font-size: 17px; } .tour-body { min-height: 0; } .tour-src { display: none; } }`;
   const el = document.createElement("style");
   el.id = "tour-style";

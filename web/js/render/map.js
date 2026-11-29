@@ -17,6 +17,7 @@ import { drawTerrainGlyphs, GLYPHS_MIN_RPX } from "./art/terrain.js";
 import { drawCityTile, cityTileVisible, cityIsDot, metroSpill } from "./art/city.js";
 import { drawWater, drawRivers, strokeSegs } from "./art/water.js";
 import { lodFor } from "./art/lod.js";
+import { reducedMotion as sysReduced } from "../app/motion.js";
 
 export const OCEAN_BG = OCEAN_DEEP_CSS;
 export { cityIsDot } from "./art/city.js";
@@ -643,13 +644,7 @@ function drawStateLabels(ctx, vp, w, Rpx) {
 
 // --- per-frame overlay ------------------------------------------------------------------------------------------
 
-const reducedMotion = (() => {
-  try {
-    return matchMedia("(prefers-reduced-motion: reduce)");
-  } catch {
-    return { matches: false };
-  }
-})();
+const reducedMotion = sysReduced; // the Effects switch (the system setting is its default)
 
 // When a state is selected a bright glint sweeps once around its border (a conic gradient turning about the
 // province's middle), then the border rests on its still frame, so an idle map draws nothing. main.js passes

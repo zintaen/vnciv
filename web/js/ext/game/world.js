@@ -897,7 +897,7 @@ export function buildWorld(C, opts) {
   /** Draw a frame; focus = the camera's distance to the player (the tilt-shift's sharp zone). */
   function draw(focus = 16) { if (chain) chain.render(scene, camera, focus); else renderer.render(scene, camera); }
   function resize(w, h) { renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); chain?.setSize(w, h); }
-  const stats = { bakeMs: Math.round(bakeMs), aoMs: Math.round(aoMs), buildings: bgeo.n, styles: bgeo.styles, vehicles: vehicles.length, boats: boats.length, trains: trains.length, walkers: crowd.length, trees: treeAt.reduce((s, a) => s + a.length, 0), poles: poles.length, lamps: lamps.length, kitHouses: kitHouses.length, kit: kitStats, buildMs: Math.round(performance.now() - t0) };
+  const stats = { msKept: C.buildings_ms.length, bakeMs: Math.round(bakeMs), aoMs: Math.round(aoMs), buildings: bgeo.n, styles: bgeo.styles, vehicles: vehicles.length, boats: boats.length, trains: trains.length, walkers: crowd.length, trees: treeAt.reduce((s, a) => s + a.length, 0), poles: poles.length, lamps: lamps.length, kitHouses: kitHouses.length, kit: kitStats, buildMs: Math.round(performance.now() - t0) };
   function dispose(keepRenderer = false) { // (G5d: keepRenderer = the session moves the renderer to the next scene)
     disposed = true;
     rain?.dispose(); rain = null;

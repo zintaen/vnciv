@@ -780,6 +780,8 @@ export function buildWorld(C, opts) {
   facadeMats[MAT.ROOF] = holed(new MeshLambertMaterial({ vertexColors: true, side: DoubleSide }), "box");
   facadeMats[MAT.PITCH] = holed(new MeshLambertMaterial({ vertexColors: true, map: rtex, side: DoubleSide }), "box");
   texUse.push([facadeMats[MAT.PITCH], "tiles", 1]);
+  // PBR hints for the real look (look/shade.js): plaster and paint rough, tiles a little less, glass keeps its own
+  for (const [k, p] of [[MAT.SHOP, 0.82], [MAT.PLAIN, 0.9], [MAT.HOUSE, 0.86], [MAT.APT, 0.8], [MAT.ROOF, 0.93], [MAT.PITCH, 0.72]]) facadeMats[k].userData.pbr = { roughness: p };
   for (const b of bgeo.tiles) {
     const bg = geo(b, false);
     for (const gr of b.groups) bg.addGroup(gr.start, gr.count, gr.mat);
@@ -1524,7 +1526,9 @@ export function buildWorld(C, opts) {
   }
   // the player's collision: buildings, and water away from a street (a bridge's deck stays walkable)
   const walk = { ...block, hit: (x, y, r) => block.hit(x, y, r) || (wet(x, y) && roadD(x, y) > 9) };
-  return { base, follow, setTraffic, cutCrowd: (r) => { cutR = r; }, scene, camera, renderer, tick, view, ground, items, walkers, setDay, dispose, stats, along, block: walk, start, draw, resize, setPost, post: () => !!chain, ready, inited, gpu: !!gpu, countryReady, kitLife, late: () => openGate(), kitHouses, kitBlocks, life: () => ({ vehicles, crowd, animals }) };
+  // the look (look/shade.js) reads these: the two lights, this hour's sky environment, the post chain
+  const look = { sun, hemi, env: () => envRT?.texture || null, chain: () => chain, facadeMats };
+  return { look, base, follow, setTraffic, cutCrowd: (r) => { cutR = r; }, scene, camera, renderer, tick, view, ground, items, walkers, setDay, dispose, stats, along, block: walk, start, draw, resize, setPost, post: () => !!chain, ready, inited, gpu: !!gpu, countryReady, kitLife, late: () => openGate(), kitHouses, kitBlocks, life: () => ({ vehicles, crowd, animals }) };
 }
 
 /** A copy of a line row [cls, x0, y0, …] shifted o metres to its left (rails either side of a track). */

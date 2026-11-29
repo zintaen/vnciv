@@ -215,7 +215,4 @@ export default {
   "several legs": "qua vài chặng",
   "Terrain around the city": "Địa hình quanh thành phố",
   "Settings: graphics": "Cài đặt: đồ họa",
-  "Effects: miniature focus blur, soft shadows in corners, glow of the lights at night, colour grading": "Hiệu ứng: nhòe tiêu cự kiểu sa bàn, bóng mềm ở góc khuất, đèn tỏa sáng ban đêm, chỉnh màu",
-  "Phones get a lighter set of effects. Turn them off if the game runs slowly.": "Điện thoại dùng bộ hiệu ứng nhẹ hơn. Tắt đi nếu trò chơi chạy chậm.",
-  "Turn them off if the game runs slowly.": "Tắt đi nếu trò chơi chạy chậm.",
 };

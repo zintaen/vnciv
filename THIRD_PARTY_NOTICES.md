@@ -44,6 +44,34 @@ drawn in code or rendered from those models. A future CC0 or CC BY asset gets a 
 The CyberSkill name and logo (`web/img/brand/`) and the donation QR code (`web/assets/donate-momo.png`) identify the
 studio and the author of the live site; a fork that runs its own site should replace them.
 
+## Sounds (`web/assets/game/sounds/`)
+
+18 ambient recordings are from [Freesound](https://freesound.org/), each released under
+[CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) (checked per item; no attribution required, credited
+anyway). They are cut, loudness-normalised and re-encoded (`.ogg` Opus, `.m4a` AAC); the rest are synthesised in code.
+Per-item details and retrieval dates: [SOUNDS.md](web/assets/game/sounds/SOUNDS.md).
+
+| Sound | Recording | Licence |
+|---|---|---|
+| `traffic` | [HCMC_traffic.WAV](https://freesound.org/people/polymorpheva/sounds/666730/) by polymorpheva | CC0 1.0 |
+| `motor` | [XSR700 tickover loop.wav](https://freesound.org/people/richwise/sounds/432304/) by richwise | CC0 1.0 |
+| `rain` | [Rain Loop 1](https://freesound.org/people/richwise/sounds/584945/) by richwise | CC0 1.0 |
+| `wind` | [Short Wind Loop](https://freesound.org/people/craigsmith/sounds/817190/) by craigsmith | CC0 1.0 |
+| `waves` | [Waves at Punggol Beach](https://freesound.org/people/madamdata/sounds/709210/) by madamdata | CC0 1.0 |
+| `river` | [Mountain River 001.wav](https://freesound.org/people/Auxide_Audio/sounds/588179/) by Auxide_Audio | CC0 1.0 |
+| `insects` | [Suburb Crickets at Night](https://freesound.org/people/PhilllChabbb/sounds/244177/) by PhilllChabbb | CC0 1.0 |
+| `boat` | [Boat 2.WAV](https://freesound.org/people/Sandermotions/sounds/328616/) by Sandermotions | CC0 1.0 |
+| `rail` | [Riding a Train](https://freesound.org/people/Ultra-Edward/sounds/825570/) by Ultra-Edward | CC0 1.0 |
+| `horn` | [Car horn beep beep two beeps honk honk](https://freesound.org/people/AmishRob/sounds/423990/) by AmishRob | CC0 1.0 |
+| `bell` | [1ring](https://freesound.org/people/iluppai/sounds/148849/) by iluppai | CC0 1.0 |
+| `gong` | [1 gong Tibetan bowl](https://freesound.org/people/pazdalma/sounds/718293/) by pazdalma | CC0 1.0 |
+| `church` | [enkhuizen catholic church.wav](https://freesound.org/people/odilonmarcenaro/sounds/120833/) by odilonmarcenaro | CC0 1.0 |
+| `thunder` | [Thunder 6](https://freesound.org/people/LukaCafuka/sounds/750667/) by LukaCafuka | CC0 1.0 |
+| `birds` | [california tropical birds outside in par](https://freesound.org/people/lblizzieb/sounds/734129/) by lblizzieb | CC0 1.0 |
+| `frogs` | [Frogs croaking](https://freesound.org/people/Uliah/sounds/745965/) by Uliah | CC0 1.0 |
+| `rooster` | [Rooster Crow 1](https://freesound.org/people/BenjaminNelan/sounds/435508/) by BenjaminNelan | CC0 1.0 |
+| `train` | [Train Passing By 15 Pitch Change Deep Ru](https://freesound.org/people/FunWithSound/sounds/591883/) by FunWithSound | CC0 1.0 |
+
 ## Build and development tools (not shipped)
 
 Fetched at build or run time, not stored here: [esbuild](https://esbuild.github.io/) 0.28.2 (MIT, `tools/build.py`),

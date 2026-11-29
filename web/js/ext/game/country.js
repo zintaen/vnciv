@@ -9,6 +9,7 @@
 //   for (const t of tiles) { t.mesh.positions; t.mesh.colors; t.mesh.indices; t.trees; t.houses; t.lines; t.points }
 //   const xyz = await country.drapePath(leg.path, { mode: leg.mode, origin });  // a travel leg on the terrain
 import { openArchive, gunzip } from "../h3/pmtiles.js";
+import { segGrid } from "../../core/space.js";
 
 export const M_PER_UNIT = 200; // metres per atlas map unit (world.json km_per_unit 0.2)
 const WORLD = 16384, LEVELS = [5, 7, 9], MAX_TILES = 96;
@@ -22,7 +23,7 @@ const url = (p) => new URL(p, E().base).href;
 export const side = (z) => WORLD / 2 ** z;
 
 /** Tests (or a non-browser host) set fetch/base/search/host, or `load(z, x, y) → ArrayBuffer (gzip) | null`. */
-export function configure(o) { env = o; man = null; arc = null; arcUrl = null; cache.clear(); }
+export function configure(o) { env = o; man = null; arc = null; arcUrl = null; rides = null; cache.clear(); }
 
 /** → Promise<web/data/game/country.json> (cached; a failure is not). */
 export function loadManifest() {
@@ -99,7 +100,7 @@ export function getTile(z, x, y) {
   if (cache.has(key)) { const p = cache.get(key); cache.delete(key); cache.set(key, p); return p; }
   const p = (async () => {
     const g = await rawTile(z, x, y);
-    if (g) return decodeTile(await gunzip(g));
+    if (g) { const t = decodeTile(await gunzip(g)); if (t.houses.x.length) t.houses = clearHouses(t, await rideWays()); return t; }
     if (z <= LEVELS[0]) return null;
     const up = await getTile(z - 2, x >> 2, y >> 2);
     return up && childOf(up, z, x, y);
@@ -108,6 +109,43 @@ export function getTile(z, x, y) {
   cache.set(key, p);
   while (cache.size > MAX_TILES) cache.delete(cache.keys().next().value);
   return p;
+}
+
+/** The road and rail travel legs (travel.json) as ways [half-width m, path (map units)…]: a cruise road strip 9 m,
+ *  a rail bed 5 m (stream.roadMesh, ride.js). Cached; none when travel.json cannot be read. */
+let rides = null;
+export function rideWays() {
+  rides ??= E().fetch(url("data/game/travel.json")).then((r) => (r.ok ? r.json() : { legs: [] }))
+    .then((j) => (j.legs || []).filter((l) => l.mode === "rail" || l.mode === "road").map((l) => [l.mode === "rail" ? 2.5 : 4.5, ...l.path]))
+    .catch(() => { rides = null; return []; });
+  return rides;
+}
+
+/** A z9 tile's houses less those whose footprint (a circle of size·√½ m) touches a drawn way: the tile's roads
+ *  ([14, 10, 8] m by attr, stream.js LINE) and rails (4.5 m), tunnels excepted, and the ride ways `ways`
+ *  ([half-width m, path map units…]). Houses are one OSM / Microsoft building per 25 m square; the drawn ways are wider
+ *  than the mapped roads, so a roadside house would stand on the strip. → houses {x, y, size, angle} (a filtered copy). */
+export function clearHouses(t, ways = []) {
+  const q = (t.side / 65535) * M_PER_UNIT, s = t.side, x0 = t.x * s, y0 = t.y * s, pad = 40 / M_PER_UNIT;
+  const rows = [];
+  for (const l of t.lines) {
+    if ((l.kind !== 1 && l.kind !== 2) || l.flags & 2) continue;
+    const r = [l.kind === 1 ? ([14, 10, 8][l.attr] || 8) / 2 : 2.25];
+    for (let i = 0; i < l.xy.length; i++) r.push(l.xy[i] * q);
+    rows.push(r);
+  }
+  for (const w of ways) for (let i = 1; i + 3 < w.length; i += 2) { // (only the segments near this tile)
+    const [ax, ay, bx, by] = [w[i], w[i + 1], w[i + 2], w[i + 3]];
+    if (Math.max(ax, bx) < x0 - pad || Math.min(ax, bx) > x0 + s + pad || Math.max(ay, by) < y0 - pad || Math.min(ay, by) > y0 + s + pad) continue;
+    rows.push([w[0], (ax - x0) * M_PER_UNIT, (ay - y0) * M_PER_UNIT, (bx - x0) * M_PER_UNIT, (by - y0) * M_PER_UNIT]);
+  }
+  const h = t.houses;
+  if (!rows.length) return h;
+  const g = segGrid(rows, (r) => r[0], 40), keep = [];
+  for (let k = 0; k < h.x.length; k++) { const rad = h.size[k] * Math.SQRT1_2; if (g.clear(h.x[k] * q, h.y[k] * q, rad) >= rad) keep.push(k); }
+  if (keep.length === h.x.length) return h;
+  const pick = (a) => { const o = new a.constructor(keep.length); keep.forEach((k, i) => { o[i] = a[k]; }); return o; };
+  return { x: pick(h.x), y: pick(h.y), size: pick(h.size), angle: pick(h.angle) };
 }
 
 const dist = (px, py, z, x, y) => {

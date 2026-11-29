@@ -189,7 +189,7 @@ async function country(man) {
   const body = readFileSync(arc);
   K.configure({ base: BASE, host: "127.0.0.1", search: "", fetch: async (u, o = {}) => {
     const p = new URL(u).pathname.slice(1);
-    if (p === "data/game/country.json") return new Response(readFileSync(WEB + p));
+    if (p.endsWith(".json")) return new Response(readFileSync(WEB + p)); // (country.json, travel.json: the ride ways)
     const m = /bytes=(\d+)-(\d+)/.exec(o.headers?.Range || "");
     return new Response(body.subarray(+m[1], +m[2] + 1), { status: 206 });
   } });

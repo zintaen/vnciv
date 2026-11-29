@@ -7,6 +7,8 @@ texture is copied: the models carry their own materials).
     blender -b --factory-startup -P tools/blender/vnkit_lm.py -- hcm hn           # only these scenes
     blender -b --factory-startup -P tools/blender/vnkit_lm.py -- --preview DIR hcm  # renders only (scenes, packs or asset names)
     blender -b --factory-startup -P tools/blender/vnkit_lm.py -- --preview DIR --only lma_a,lma_b  # these models only
+    then per pack: uv run --with pillow python tools/lod.py web/assets/game/lma-<x>.glb.gz --pack lma-<x> --class landmark
+    and last: python tools/kit_split.py   # one pack per model (lma-<scene>-<name>, LOD files too): streamed per place
 
 Models live in tools/blender/lm_<scene>.py (one module per scene) or tools/blender/lm/<asset>.py (one per model),
 executed here; each registers its assets with @landmark. A place outside the 65 scene squares (landmarks.json row with

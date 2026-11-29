@@ -1838,8 +1838,11 @@ copyright}, stats, landmarks: [row]}`, rows by fame (descending):
 * Tier-A models: `tools/blender/vnkit_lm.py` runs `tools/blender/lm_<scene>.py` and `tools/blender/lm/<asset>.py`
   (one per model; `_*.py` there are shared helpers: `_shared.py` the building frame and facade features, `_vnroof.py`,
   `_hue.py`, `_cham.py`), each `@landmark(name, scene, wikidata or name, night=, pack=, at=)` with its dimensions cited
-  in the module; packs `lma-<scene>.glb.gz` listed first in kit.json `scenes`. `-- hcm hn` rebuilds those scenes'
-  packs; `-- --preview DIR [--only a,b]` renders only. kit.json assets carry `landmark: {scene, key, id, front}`,
+  in the module; packs `lma-<scene>.glb.gz`, then `tools/lod.py` over each (`--class landmark`) and `python
+  tools/kit_split.py`, which splits every pack into one pack per model, `lma-<scene>-<name>.glb.gz` with
+  `lod/lma-<scene>-<name>-l<N>.glb.gz` (byte-identical nodes, tools/glbsplit.py), listed in kit.json `scenes`, and
+  copies the node extras the world build reads (`rail`, `hide`) into the model's kit.json `landmark`. `-- hcm hn`
+  rebuilds those scenes' packs; `-- --preview DIR [--only a,b]` renders only. kit.json assets carry `landmark: {scene, key, id, front}`,
   `materials: {name: [hex, roughness, metalness, surface]}` (named PBR materials, also in the .blend), `lod: 0`,
   `night` (lit at night where the real one is): `"flood"` | `"windows"` | `{flood: true | "#rrggbb", windows: true,
   accent: [[x, y, z, "#rrggbb", intensity (1)]…]}` (x, y, z in the model's frame, three.js metres). A model for a row
@@ -1868,9 +1871,9 @@ copyright}, stats, landmarks: [row]}`, rows by fame (descending):
   metres a tile, roughness / metalness by class × the variation, and rain stains plus a darker damp foot (procedural,
   world space) on plaster, brick, stone and trim. The .blend and `--preview` renders box-project the same tiles.
   The WebGPU path (gpu.js) leaves this material unhinted: plain vertex colours there; no KTX2 copy of the atlas yet.
-* Budgets (assets.test.mjs) are per load, not for the whole kit: a scene opens with kit.json `core` + its `scenes`
-  packs ≤ 1.3 MB gz; each `lma-vn-*` pack (fetched by the country layer on approach, in no scene) ≤ 450 kB; no pack
-  over 1 MB; the detail atlas ≤ 250 kB.
+* Budgets per file (assets.test.mjs): a pack a scene fetches before its first frame ≤ 200 kB gz, one streamed after it
+  (the tier-A models, LATE, culture, the country layer's `lma-vn-*`) ≤ 450 kB (vehicles2, not wired yet: 550 kB); one
+  tier-A model per pack; the detail atlas ≤ 250 kB. Per phase: tests/test_payload_budget.py ("Game asset streaming").
 * Curated rows: `game_landmarks.CURATED` adds places no list names but a model stands at (flag `curated`, bonus 0):
   Chùa Thiên Mụ (Q975568), Chùa Cầu (Q1091054).
 * Drawing (`web/js/ext/game/lmdraw.js`, three.js): `modelMesh(asset)` / `shapeMesh(rows, ground)` each with its own
@@ -1948,8 +1951,10 @@ copyright}, stats, landmarks: [row]}`, rows by fame (descending):
   local vehicles (phones 56) on the streets nearest the player first (spacing × 0.22), 220 sidewalk walkers (80);
   animals by a stated rule (a dog in front of ~6 % of shops, chickens by low houses ≤ 7.5 m, ducks on rivers and lakes,
   egrets on the dry edge, buffalo with an egret on open ground of towns under 6,000 buildings). The first view is built
-  from the `nhaong`, `props` and landmark packs; `assets.LATE` (trees, vehicles, people, boats, animals), the detail
-  textures and the country layer load after the first frame (`world.late()`, `world.kitLife()` swaps the kit in).
+  from the `nhaong`, `props` and `midrise` packs and the tier-A models the build reads (assets.js `scenePlan`);
+  `assets.LATE` (trees, vehicles, people, boats, animals), the other tier-A models, the coarser LOD levels, the detail
+  textures and the country layer load after the first frame (`world.late()`, `world.kitLife()` swaps the kit in;
+  "Game asset streaming").
   Starts score a street lined with kit houses ahead. Rides: the country tiles' roads, rail and rivers drawn along the
   way, kit trees (bàng, dừa, tre) within ~200 m of the track, the kit coach or fishing boat, a five-car train on rails.
 * **G1.7 big-city facades** (geom.js `buildings().blocks`, world.js, gpu.js; pack `midrise`, loaded with the landmark
@@ -2436,15 +2441,46 @@ building|landmark] [--tiers 1,2,3] [--encoder DIR]` (Blender 4.2+). kit.json nam
 - `look/lod.js`: `lodLevel(entry, {dist, fovY, viewH, tier, refViewH})` → the `lods[]` entry to draw (clean one level
   coarser); `lodBands(entry, cfg)` → `[{level, from, to}]` metres (the same rule); `lodFade(band)` → `[in0, in1, out0,
   out1]` (±10 % of each edge). Rerun tools/lod.py after changing a pack (its outputs for that pack are replaced).
-- Runtime (assets.js): a pack's coarser levels load with it as `getAsset("<name>@<level>")`; `lodEntry(name)` (null =
-  one level); `setLite(on)`: `getAsset(name)` gives LOD1, and a pack whose every asset has a LOD1 loads its
+- Runtime (assets.js): a pack loads its base level only; a coarser level is fetched when first needed,
+  `needLevel(name, level)` (false while it loads: the file of that pack and level, every asset of the pack at once;
+  `onLevels(fn)` hears each landing; `levelDone`, `levelsIdle`), then `getAsset("<name>@<level>")`; `lodEntry(name)`
+  = the levels loaded so far (null = one), `lodFull(name)` = every level (lod.json, `lodTable()`). world.js asks after
+  the first frame: kbucket for the bands its instances fall in (the finer level draws a band until its own lands),
+  kitLife for the trees' LOD1 tiles, lmLod for the tier-A models. A kit level whose file is not smaller than the finer
+  one is left out (tools/lod.py; the people pack's LOD1). `setLite(on)`: `getAsset(name)` gives LOD1, and a pack whose every asset has a LOD1 loads its
   `lod/<pack>-l1.glb.gz` in place of LOD0 (under the plain names too; LOD0 is then never downloaded). mode.js sets it
   from the ⚙️ choice (real = off, clean = on), else on for phones, else from the stored probe verdict. Crossfade: vertex attribute `lodF`
   (per instance or per vertex) read by `kitPatch` / `lodPatch` (a 4×4 ordered dither by the camera's distance to the
   model's origin; the next level draws the exact complement; an end < 1.5 m = no fade, so a mesh without it is drawn).
 - Custom vertex attributes of a pack (names starting with "_", e.g. `_RM` roughness/metalness) pass through to the
   LOD files in their accessor format (glb.py `read_kit` → `attrs`, `write_glb(records[].attrs)`).
-- Now: every kit pack (13; 1.2 MB of LOD files). No Draco/meshopt (the CSP forbids their WebAssembly).
+- Now: every kit pack and every tier-A model (5.2 MB of LOD files, fetched per level on demand). No Draco/meshopt
+  (the CSP forbids their WebAssembly).
+
+### Game asset streaming (assets.js scenePlan / needLevel, world.js lmLod, chars.js loadChar; tests/payload_phases.mjs)
+
+Rule: the first frame waits only for what it draws; everything else streams after it by proximity and need, at the
+quality it would have had up front (a level or model not in yet is stood in by a finer level, or by nothing until its
+first level fades in; never by a coarser one). Per scene visit, in order:
+
+| phase | what | when |
+|---|---|---|
+| first entry | the game feature, the scene's data (manifest, country, travel, passport, `<scene>`.json, landmarks.json, look), kit.json, lod.json, the packs `scenePlan(scene, buildModels(rows)).first` (core less LATE, `midrise`, and the tier-A models of rows with no outline, whose low parts drop the blocks under them), the people's `people-base` + `people-lod1` + `vehicles`, the player's LOD0 + its body's hair, the texture tier (`m` real / `s` clean) | before the first frame (mode.js `enter`; the people in parallel, the procedural figure until the player's LOD0 lands) |
+| late | `assets.LATE` (boats only where the scene has rivers), the world's detail textures (`detailFiles`), the landmark detail atlas | after the first frame (`world.late()`) |
+| tier-A models | each place a Group of its LOD levels (lod.json bands and the dithered crossfade, as the kit): the level of the band it is in, and while the camera closes in the next finer one within `LM_PREFETCH` (1.15) of its band; nearest place first, two files at a time; compiled off the frame, the first level fades in over 0.6 s | after the first frame, then as the camera moves |
+| coarser kit levels | L1–L3 per pack and level when an instance first falls in that band (phones in lite: their base is L1) | after the first frame, as the view needs |
+| people | a crowd member's LOD0 + hair when it comes within `nearR` (LOD1 batches meanwhile); the face tier (`faces.glb.gz` + `f` textures) on the first close face, real tier only | on approach |
+| lazy | culture packs, `vehicles2`, `nature`, the country layer's `lma-vn-*`, sounds (after a gesture, with sound on) | on need or never |
+
+Budgets (tests/test_payload_budget.py, measured through the loaders with a recording fetch, `node
+tests/payload_phases.mjs`, for hn, hcm, dn × desktop real 1080 px / phone clean lite 740 px): first entry ≤ 3,780 kB
+(3,029, hn desktop; 6,608 when every pack, level and the whole people file came up front); each file fetched before a
+first frame ≤ 200 kB, any other ≤ 450 kB (vehicles2 550: not wired; the Basis transcoder 560: only for pages whose
+CSP allows WebAssembly); the steady-state models of a camera standing at the scene's worst spot (100 m grid) ≤ 1.6 MB
+(1,471 kB, hcm desktop: the core packs and 10 tier-A models at the levels it draws; 1.3 MB was the old core + whole
+scene pack budget, before the 30 tier-A models); the coarser kit levels ≤ 1.2 MB (all of them, any can come into
+view); the people ≤ 2.2 MB (every LOD0 + hair + the face tier); everything served ≤ 22.5 MB (every data and game
+file a visitor could pull; none of it up front).
 
 ### City LOD and culling (world.js; tiers set by look/shade.js `world.setLodTier`)
 

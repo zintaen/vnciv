@@ -410,6 +410,15 @@ export function densify(roads, lift, step = 8) {
  * units of its OSM centroid) and its outline / parts / lines / walls in metres around it. Units are rows (the
  * model's own: {...row, id: "<row id>/<asset>", map, asset, parts: [], lines: null, walls: null}).
  */
+/** The tier-A models the world build reads (world.js `under`): rows given as a line or a point (no outline), whose low
+ * parts drop the blocks under them; these load before the first frame, the rest stream after it. */
+/** While the camera closes in on a tier-A place, its finer LOD level is fetched up to this factor farther than that
+ * level's band (world.js lmLod): the crossfade starts 10 % out, so the file is in before the level shows, walking or
+ * driving; a camera standing still fetches only the levels it draws. */
+export const LM_PREFETCH = 1.15;
+
+export const buildModels = (rows) => rows.filter((r) => r.asset && !r.ring).map((r) => r.asset);
+
 export function sites(reg) {
   const out = [];
   for (const r of reg?.landmarks || []) {

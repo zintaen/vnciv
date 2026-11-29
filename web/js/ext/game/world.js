@@ -10,13 +10,13 @@
 import {
   ACESFilmicToneMapping, AdditiveBlending, BackSide, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, CapsuleGeometry, CatmullRomCurve3, Color, ConeGeometry, CylinderGeometry, DirectionalLight, DoubleSide, DynamicDrawUsage, Fog, Group, HemisphereLight, IcosahedronGeometry, InstancedBufferAttribute, InstancedMesh, LineBasicMaterial, LineSegments, Matrix4, Mesh, MeshBasicMaterial, MeshLambertMaterial, OctahedronGeometry, PCFShadowMap, PerspectiveCamera, PlaneGeometry, Points, PointsMaterial, Quaternion, RepeatWrapping, SRGBColorSpace, Scene, ShaderMaterial, SphereGeometry, Sprite, SpriteMaterial, TubeGeometry, UniformsLib, UniformsUtils, Vector3, WebGLRenderer, Euler, DataTexture, LinearFilter, LinearMipmapLinearFilter, MeshStandardMaterial, PMREMGenerator, Vector2,
 } from "../../vendor/three/three.module.js"; // named imports: the build keeps only what is used
-import { lodBands, lodFade } from "./look/lod.js";
+import { lodBands, lodFade, lodLevel } from "./look/lod.js";
 import { buildings, polygons, ribbons, scatter, hex3, MAT, roadIndex, oldFabric, inside, heightGrid, zebras } from "./geom.js";
 import { postChain } from "./post.js";
 import { createRain } from "./rain.js";
-import { deckLift, densify, hidden, footprint } from "./landmarks.js";
-import { LM_NIGHT, modelMesh, shapeMesh, lightTick } from "./lmdraw.js";
-import { assetInfo, getAsset, kitMaterial, kitPatch, kitPlaces, lodEntry, lodPatch } from "./assets.js"; // the GLB kit (G1.5 assets stream); every use keeps a procedural fallback
+import { deckLift, densify, hidden, footprint, LM_PREFETCH } from "./landmarks.js";
+import { LM_NIGHT, modelMesh, modelExtras, shapeMesh, lightTick } from "./lmdraw.js";
+import { getAsset, kitMaterial, kitPatch, kitPlaces, lodEntry, lodFull, lodPatch, kitInfo, packOf, loadPack, needLevel, levelDone, onLevels } from "./assets.js"; // the GLB kit (G1.5 assets stream); every use keeps a procedural fallback
 import { rng, pathOf, planVehicles, roadEnds, vehicleAt, planCrowd, walkerAt, heightAt, decodeLook, LOOK, along, blocker, lookTags } from "./logic.js";
 import { VEH, PAL, SHIRTS, mixFor, pick } from "../street/mix.js";
 
@@ -115,7 +115,7 @@ export function buildWorld(C, opts) {
   const ground0 = relief > 15 ? (x, y) => heightAt(ter, half, x, y) - base : () => 0;
   // a modelled bridge's raised deck (landmarks.js deckLift): the streets on it, the walkers, vehicles and the player
   // follow it through ground(); the terrain, the water and the models themselves stand on ground0
-  const lift = deckLift((C.lmRows || []).filter((r) => getAsset(r.asset)), assetInfo);
+  const lift = deckLift((C.lmRows || []).filter((r) => kitInfo(r.asset)), kitInfo); // (kit.json: no need for the model itself)
   if (lift && C.roads) C.roads = densify(C.roads, lift);
   const ground = lift ? (x, y) => ground0(x, y) + lift(x, y) : ground0;
   const gpu = opts.gpu || null; // ?gpu=webgpu: three.js WebGPURenderer (gpu.js), else WebGL 2
@@ -188,7 +188,7 @@ export function buildWorld(C, opts) {
   }
   // a tier-A rail bridge model's deck (GLB extras "rail": [h, x0, y0, x1, y1…] from the row's x, y): rails and trains ride
   // on it, easing down to the ground over 40 m past its ends (Long Biên: the track leaves the deck at the station)
-  const decks = (C.lmRows || []).flatMap((r) => { const d = r.asset && getAsset(r.asset)?.geometry.userData?.rail; return d ? [[r.x, r.y, d]] : []; });
+  const decks = (C.lmRows || []).flatMap((r) => { const d = r.asset && kitInfo(r.asset)?.landmark?.rail; return d ? [[r.x, r.y, d]] : []; });
   const railG = !decks.length ? ground : (x, y) => {
     let lift = 0;
     for (const [ox, oy, d] of decks) for (let i = 1; i + 3 < d.length; i += 2) {
@@ -224,7 +224,7 @@ export function buildWorld(C, opts) {
       for (let i = x0; i <= x1; i++) for (let j = y0; j <= y1; j++) under.add(i * 65536 + j);
     }
   }
-  const hideR = lmRows.flatMap((r) => (r.asset && getAsset(r.asset)?.geometry.userData?.hide || []).map((f) => { const q = []; for (let i = 0; i + 1 < f.length; i += 2) q.push([r.x + f[i], r.y + f[i + 1]]); return q; }));
+  const hideR = lmRows.flatMap((r) => (r.asset && kitInfo(r.asset)?.landmark?.hide || []).map((f) => { const q = []; for (let i = 0; i + 1 < f.length; i += 2) q.push([r.x + f[i], r.y + f[i + 1]]); return q; }));
   const inR = (q, x, y) => { let c = false; for (let i = 0, j = q.length - 1; i < q.length; j = i++) if ((q[i][1] > y) !== (q[j][1] > y) && x < ((q[j][0] - q[i][0]) * (y - q[i][1])) / (q[j][1] - q[i][1]) + q[i][0]) c = !c; return c; };
   const hideAt = (b) => { if (!hideR.length) return false; let x = 0, y = 0, n = 0; for (let i = 2; i + 1 < b.length; i += 2) { x += b[i]; y += b[i + 1]; n++; } return hideR.some((q) => inR(q, x / n, y / n)); }; // (a model's own "hide" outlines: the blocks it replaces)
   const midXY = (b) => { let x = 0, y = 0, n = 0; for (let i = 2; i + 1 < b.length; i += 2) { x += b[i]; y += b[i + 1]; n++; } return [x / n, y / n]; };
@@ -337,22 +337,23 @@ export function buildWorld(C, opts) {
     scene.add(tankM);
   }
   const lodObjs = []; // (kit models with LOD levels: none placed here since the tier-A landmarks, lmdraw.js)
+  const lms = []; // tier-A models (lmLod): {name, x, y, r (row | null), grp, parts: Map(level → Mesh), key, want, seen}
+  const lmFades = [], LM_FADE = 0.6;
+  let levelsOn = false, lmBusy = 0; // (levelsOn: after the first frame, gate)
   const lmGeo = landmarkModels(C, ground);
   if (lmGeo) { const lm = new Mesh(lmGeo, new MeshLambertMaterial({ vertexColors: true })); lm.castShadow = lm.receiveShadow = true; scene.add(lm); }
   if (lmRows.length) { // tier A models (vnkit_lm.py, packs lma-<scene>) at the place's x, y unturned, on the lowest
     // ground under their footprint, lit at night by their kit.json `night` (lmdraw.js); the others shaped from their
     // OSM parts with a type template (flat-shaded, both sides)
     const modelled = new Set();
+    // (each a Group of the LOD levels loaded so far, lmLod; its levels stream in after the first frame)
+    const lmAt = (name, x, y, g, r) => { const grp = new Group(); grp.name = name; grp.position.set(x, g, -y); modelExtras(grp, name); scene.add(grp); const s = { name, x, y, r, grp, parts: new Map(), key: "", want: new Set(), seen: false }; lms.push(s); if (getAsset(name)) lmPart(s, 0); };
     for (const r of lmRows) {
-      const m = r.asset && modelMesh(r.asset);
-      if (!m) continue;
-      const g = Math.min(...footprint(r, assetInfo(r.asset)).map(([x, y]) => ground0(x, y))); // (the unlifted ground: a bridge stands on the river bed)
-      m.position.set(r.x, g, -r.y); scene.add(m); modelled.add(r.id);
+      if (!r.asset || !kitInfo(r.asset)) continue;
+      lmAt(r.asset, r.x, r.y, Math.min(...footprint(r, kitInfo(r.asset)).map(([x, y]) => ground0(x, y))), r); // (the unlifted ground: a bridge stands on the river bed)
+      modelled.add(r.id);
     }
-    for (const [n, a] of kitPlaces(C.id)) { // tier-A models of places with no registry row (kit.json "place": Hồ Con Rùa)
-      const m = modelMesh(n); if (!m) continue;
-      m.position.set(a.place.x, ground0(a.place.x, a.place.y), -a.place.y); scene.add(m);
-    }
+    for (const [n, a] of kitPlaces(C.id)) lmAt(n, a.place.x, a.place.y, ground0(a.place.x, a.place.y), null); // tier-A models of places with no registry row (kit.json "place": Hồ Con Rùa)
     const lm = shapeMesh(lmRows, ground, modelled);
     if (lm) scene.add(lm);
   }
@@ -556,8 +557,19 @@ export function buildWorld(C, opts) {
     kbAt[0] = cx; kbAt[1] = cz; kbAt[2] = wedgeNow();
     const used = new Set(), fovY = (camera.fov * Math.PI) / 180, viewH = renderer.domElement.clientHeight || renderer.domElement.height || 900;
     for (const o of kits.values()) {
-      const n = o.n || 0, X = o.mx, e = lodEntry(o.name);
-      const bands = e ? lodBands(e, { fovY, viewH, tier: lodTier, minD: LOD_MIN_D }) : [{ level: 0, from: 0, to: Infinity }];
+      const n = o.n || 0, X = o.mx, e = lodEntry(o.name), cfg = { fovY, viewH, tier: lodTier, minD: LOD_MIN_D };
+      const bands = e ? lodBands(e, cfg) : [{ level: 0, from: 0, to: Infinity }];
+      // a coarser level that some instance here falls in but is not loaded: fetch its file (after the first frame;
+      // until it lands the finer level covers its band: more triangles for a moment, never less detail)
+      const F = levelsOn && lodFull(o.name);
+      if (F && F.lods.length > (e?.lods.length || 1)) for (const b of lodBands(F, cfg)) {
+        if (!b.level || e?.lods.some((l) => l.level === b.level)) continue;
+        const lo = b.from * 0.9 - KB_STEP, hi = b.to * 1.1 + KB_STEP;
+        for (let i = 0; i < n; i++) {
+          const dx = X[i * 16 + 12] - cx, dz = X[i * 16 + 14] - cz, d = Math.hypot(dx, dz);
+          if (d >= lo && d < hi && inWedge(dx, dz, d)) { needLevel(o.name, b.level); break; }
+        }
+      }
       const cast = !FACADE_KIT.test(o.name); // (facades and roofs: the box casts the shadow)
       for (const b of bands) {
         const key0 = b.level ? `${o.name}@${b.level}` : o.name, fade = e ? lodFade(b) : NOFADE;
@@ -969,7 +981,7 @@ export function buildWorld(C, opts) {
     for (const k of vmesh) if (!k.near) { const a = getAsset(`veh_${k.id}`); if (a) k.near = pool(a.geometry, a.material, Math.min(k.list.length, phone ? 18 : 64)); }
     for (const n of WK) if (!wpool.has(n)) { const a = getAsset(n); if (a) wpool.set(n, pool(a.geometry, a.material, phone ? 10 : 32)); }
     for (const tt of treeTiles) {
-      const a = !tt.near && (getAsset(`${TREEK[tt.k]}@1`) || getAsset(TREEK[tt.k])); // (LOD1: these tiles reach ~240 m, past LOD0's band)
+      const a = !tt.near && needLevel(TREEK[tt.k], 1) && (getAsset(`${TREEK[tt.k]}@1`) || getAsset(TREEK[tt.k])); // (LOD1: these tiles reach ~240 m, past LOD0's band; fetched for them, kitLife runs again when it lands)
       if (!a) continue;
       const f = tt.far, m = new InstancedMesh(a.geometry, tmat, f.count);
       m.instanceMatrix.array.set(f.instanceMatrix.array);
@@ -1157,6 +1169,77 @@ export function buildWorld(C, opts) {
   let openGate = null; // late(): after the first frame (the WebGPU path waits for the textures before it, so no gate)
   const gate = new Promise((r) => { openGate = r; });
   if (gpu) openGate();
+  // after the first frame: the coarser kit levels on demand (kbucket) and the tier-A models' levels (lmLod)
+  const offLevels = onLevels(() => { if (disposed) return; kbAt[0] = Infinity; for (const s of lms) s.key = ""; if (treeTiles.some((t) => !t.near)) kitLife(); });
+  disposables.push({ dispose: offLevels });
+  gate.then(() => { levelsOn = true; kbAt[0] = Infinity; });
+  // tier-A models with their LOD levels (lod.json, the look/lod.js bands and dithered crossfade, as the kit): a level is
+  // fetched when the place falls in its band, or while the camera closes in, within LM_PREFETCH of it (nearest place
+  // first, two files at a time; the scene's first frame has only those the build read, assets.js scenePlan); until it
+  // lands the nearest loaded level draws that band (finer first); a place's first level fades in over LM_FADE s,
+  // compiled off the frame
+  const lmV = new Vector3();
+  function lmLod(cfg) {
+    const cp = camera.position;
+    const now = performance.now();
+    for (const s of lms) {
+      s.d = s.grp.getWorldPosition(lmV).distanceTo(cp);
+      if (!(now - s.tRef < 500)) { s.near = s.d < s.dRef - 0.3; s.dRef = s.d; s.tRef = now; } // (closing in: prefetch the finer level)
+    }
+    if (levelsOn) for (const s of [...lms].sort((a, b) => a.d - b.d)) {
+      if (lmBusy >= 2) break;
+      const F = lodFull(s.name) || { radius: 1, lods: [{ level: 0 }] }, lv = (d) => lodLevel(F, { ...cfg, dist: d }).level;
+      for (const l of new Set([lv(s.d), lv(s.near ? s.d / LM_PREFETCH : s.d)])) {
+        if (s.parts.has(l) || s.want.has(l) || lmBusy >= 2) continue;
+        s.want.add(l);
+        if (needLevel(s.name, l)) { lmPart(s, l); continue; }
+        lmBusy++;
+        const done = () => {
+          lmBusy--;
+          if (disposed) return;
+          lmPart(s, l);
+          if (!l && !getAsset(s.name) && !s.parts.size && s.r && !s.shape) { s.shape = shapeMesh([s.r], ground); if (s.shape) scene.add(s.shape); } // (no model after all: its parametric form)
+        };
+        (l ? levelDone(s.name, l) : loadPack(packOf(s.name))).then(done, done);
+      }
+    }
+    for (const s of lms) {
+      if (!s.parts.size) continue;
+      const key = `${cfg.key}|${[...s.parts.keys()]}`;
+      if (s.key !== key) { // which loaded level draws each band, and its crossfade
+        s.key = key;
+        const F = lodFull(s.name), have = [...s.parts.keys()].sort((a, b) => a - b), bands = F ? lodBands(F, cfg) : [{ level: 0, from: 0, to: Infinity }], use = new Map();
+        for (const b of bands) {
+          const l = s.parts.has(b.level) ? b.level : have.filter((x) => x < b.level).pop() ?? have[0], u = use.get(l);
+          if (u) u.to = b.to; else use.set(l, { level: l, from: b.from, to: b.to });
+        }
+        for (const [l, m] of s.parts) {
+          const b = (m.userData.band = use.get(l) || null);
+          if (!b) continue;
+          const f = lodFade(b), n = m.geometry.attributes.position.count, arr = new Float32Array(n * 4);
+          for (let i = 0; i < n; i++) arr.set(f, i * 4);
+          m.geometry.setAttribute("lodF", new BufferAttribute(arr, 4));
+        }
+      }
+      for (const m of s.parts.values()) { const b = m.userData.band; m.visible = !!b && s.d >= b.from * 0.9 - 1 && s.d < b.to * 1.1 + 1; }
+    }
+    for (let i = lmFades.length - 1; i >= 0; i--) {
+      const { m, t0 } = lmFades[i], f = Math.min(1, (performance.now() / 1000 - t0) / LM_FADE), mat = m.material;
+      mat.opacity = f;
+      if (f >= 1) { mat.transparent = false; mat.needsUpdate = true; lmFades.splice(i, 1); }
+    }
+  }
+  /** A loaded level of a tier-A place joins its group (the first one fades in). */
+  async function lmPart(s, l) {
+    if (s.parts.has(l) || !getAsset(l ? `${s.name}@${l}` : s.name)) return;
+    const first = !s.seen;
+    const m = modelMesh(l ? `${s.name}@${l}` : s.name, { lod: true, bare: true, ...(first ? { transparent: true, opacity: 0 } : {}) });
+    m.userData.level = l; m.visible = false; s.parts.set(l, m); s.seen = true; s.key = "";
+    if (first && levelsOn) try { s.grp.add(m); await renderer.compileAsync?.(s.grp, camera, scene); } catch { /* compiled on first draw instead */ }
+    if (disposed) return;
+    s.grp.add(m);
+    if (first) { if (levelsOn) lmFades.push({ m, t0: performance.now() / 1000 }); else { m.material.opacity = 1; m.material.transparent = false; } }
+  }
   const ready = inited.then(() => gate).then(() => loadTextures(renderer, phone)).then((T) => {
     if (disposed) return;
     for (const [m, name, mode] of texUse) {
@@ -1214,10 +1297,11 @@ export function buildWorld(C, opts) {
   /** Draw a frame; focus = the camera's distance to the player (the tilt-shift's sharp zone). */
   function draw(focus = 16) {
     kbucket(); tbucket(); tilesLod();
-    if (lodObjs.length) {
+    if (lodObjs.length || lms.length) {
       const fovY = (camera.fov * Math.PI) / 180, viewH = renderer.domElement.clientHeight || 900;
       if (lodCfg.fovY !== fovY || lodCfg.viewH !== viewH || lodCfg.tier !== lodTier) Object.assign(lodCfg, { fovY, viewH, tier: lodTier, minD: 30, key: `${fovY}|${viewH}|${lodTier}` });
       for (const o of lodObjs) lodUpdate(o, camera, lodCfg);
+      if (lms.length) lmLod(lodCfg);
     }
     if (chain) chain.render(scene, camera, focus); else renderer.render(scene, camera); }
   function resize(w, h) { renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); chain?.setSize(w, h); }

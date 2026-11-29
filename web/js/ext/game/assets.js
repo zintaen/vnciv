@@ -26,7 +26,7 @@ const ready = new Map(); // name → geometry, once its pack is in
 const mats = new Map();
 
 /** Tests (or a non-browser host) set fetch/base; resets the caches. */
-export function configure(o) { env = { fetch: (...a) => fetch(...a), base: globalThis.document?.baseURI, ...o }; kit = kitNow = null; lodMan = null; packs.clear(); ready.clear(); mats.clear(); lods.clear(); }
+export function configure(o) { env = { fetch: (...a) => fetch(...a), base: globalThis.document?.baseURI, ...o }; kit = kitNow = null; lodMan = null; packs.clear(); ready.clear(); mats.clear(); lods.clear(); full.clear(); levelP.clear(); }
 
 /** The manifest (web/assets/game/kit.json); null when it cannot be read. */
 export function manifest() {
@@ -46,6 +46,19 @@ export async function packsFor(sceneId) {
   const k = await manifest();
   return k ? [...k.core, ...(k.scenes[sceneId] || [])] : [];
 }
+
+/** What a scene's entry loads (mode.js enter; tests/test_payload_budget.py runs the same through payload.mjs):
+ * `first` before the first frame (the core packs less LATE, and the tier-A landmarks the world build reads: `early`
+ * asset names, landmarks.js buildModels), `late` right after it, `landmarks` (every other tier-A model of the scene)
+ * streamed nearest first after it (world.js lmStream). */
+export async function scenePlan(sceneId, early = []) {
+  const all = await packsFor(sceneId), keep = new Set(early.map(packOf).filter(Boolean)), lm = (p) => p.startsWith("lma-");
+  return { first: all.filter((p) => !LATE.includes(p) && (!lm(p) || keep.has(p))), late: all.filter((p) => LATE.includes(p)), landmarks: all.filter((p) => lm(p) && !keep.has(p)) };
+}
+/** kit.json's entry of an asset, loaded or not (size, min, foot, landmark: deck, rail, hide …), else null. */
+export const kitInfo = (name) => kitNow?.assets?.[name] || null;
+/** The pack an asset is in (kit.json), else null. */
+export const packOf = (name) => kitNow?.assets?.[name]?.pack || null;
 
 /** A float copy of an attribute (dequantized: getComponent applies the normalisation). */
 function f32(a, n = a.itemSize, from = 0) {
@@ -90,20 +103,20 @@ let lite = false;
  * LOD0 is never downloaded. Call before loadPack. */
 export function setLite(on) { lite = !!on; }
 
-/** Load one pack (cached); resolves to its Map, or an empty Map when it is missing or broken (logged once). */
+/** Load one pack (cached); resolves to its Map, or an empty Map when it is missing or broken (logged once). Only the
+ * pack's base level comes (LOD0; in lite LOD1 when every asset has one): coarser levels are fetched per level when an
+ * instance first needs one (needLevel), never all up front. */
 export function loadPack(pack) {
   if (!packs.has(pack)) {
     packs.set(pack, (async () => {
       const k = await manifest(), p = k?.packs?.[pack];
       if (!p) throw new Error(`no pack "${pack}" in kit.json`);
-      const man = k.lod ? await (lodMan ??= E().fetch(url(k.lod)).then((r) => (r.ok ? r.json() : null)).catch(() => null)) : null;
-      // (tier-A landmarks, lma-*: lmdraw.js draws LOD0 alone, so their coarser levels serve only the lite swap below)
-      const mine = Object.entries(man?.assets || {}).filter(([, e]) => e.pack === pack && e.kind === "kit" && (lite || !pack.startsWith("lma-")));
-      let lodsDone = null;
-      const lodsIn = () => (lodsDone ??= loadLods(pack, mine).catch((e) => console.warn("game assets: LOD", pack, e.message))); // (LOD0 alone is fine)
+      const man = await lodTable();
+      const mine = Object.entries(man?.assets || {}).filter(([, e]) => e.pack === pack && e.kind === "kit");
+      for (const [n, e] of mine) if (!lods.has(n)) lods.set(n, { ...e, lods: e.lods.filter((l) => l.level === 0 || ready.has(`${n}@${l.level}`)) });
       const byName = new Map(mine);
       if (lite && p.assets.every((n) => byName.get(n)?.lods.some((l) => l.level === 1))) {
-        await lodsIn();
+        await Promise.all(p.assets.map((n) => needLevel(n, 1) || levelP.get(byName.get(n).lods.find((l) => l.level === 1).file)));
         const m = new Map(p.assets.filter((n) => ready.has(`${n}@1`)).map((n) => [n, ready.get(`${n}@1`)]));
         if (m.size === p.assets.length) { for (const [n, g] of m) ready.set(n, g); return m; }
       }
@@ -113,29 +126,57 @@ export function loadPack(pack) {
       if (!buf) throw new Error("no DecompressionStream");
       const m = await parsePack(buf, pack.startsWith("lma-"));
       for (const [n, g] of m) ready.set(n, g);
-      await lodsIn();
       return m;
     })().catch((e) => { console.warn("game assets:", e.message); return new Map(); }));
   }
   return packs.get(pack);
 }
 
-/** The coarser levels of a pack's assets (lod.json entries `mine`), registered as "<name>@<level>". */
-async function loadLods(pack, mine) {
-  const files = new Set(mine.flatMap(([, e]) => e.lods.filter((l) => l.level > 0).map((l) => l.file)));
-  const got = new Set();
-  await Promise.all([...files].map(async (f) => {
-    const r = await E().fetch(url(f));
-    if (!r.ok) throw new Error(`${f}: HTTP ${r.status}`);
-    const lv = +f.match(/-l(\d)\.glb/)[1];
-    for (const [n, g] of await parsePack(await gunzip(await r.arrayBuffer()), pack.startsWith("lma-"))) { ready.set(`${n}@${lv}`, g); got.add(`${n}@${lv}`); }
-  }));
-  for (const [n, e] of mine) lods.set(n, { ...e, lods: e.lods.filter((l) => l.level === 0 || got.has(`${n}@${l.level}`)) });
+const full = new Map(); // name → its whole lod.json entry (every level; kit assets), once lod.json is in
+/** lod.json (promise; null when kit.json names none or it cannot be read); fills lodFull's table. */
+export async function lodTable() {
+  const k = await manifest();
+  return k?.lod ? (lodMan ??= E().fetch(url(k.lod)).then((r) => (r.ok ? r.json() : null)).catch(() => null).then((m) => {
+    for (const [n, e] of Object.entries(m?.assets || {})) if (e.kind === "kit") full.set(n, e);
+    return m;
+  })) : null;
+}
+const levelP = new Map(); // level file → promise (fetched once)
+const onLevel = new Set();
+/** fn() after each level file lands (world.js re-buckets its instances); returns the unsubscribe. */
+export function onLevels(fn) { onLevel.add(fn); return () => onLevel.delete(fn); }
+/** Whether `name`'s level lv is in; if not, starts fetching the one file that holds it (that pack's level lv, every
+ * asset of the pack at once) and returns false. Levels the asset does not have count as in. */
+export function needLevel(name, lv) {
+  if (!lv) { if (ready.has(name)) return true; const p = packOf(name); if (p) loadPack(p).then(() => { for (const f of onLevel) f(); }); return !p; } // (LOD0: the pack itself)
+  if (ready.has(`${name}@${lv}`)) return true;
+  const e = full.get(name), l = e?.lods.find((x) => x.level === lv);
+  if (!l) return true;
+  if (!levelP.has(l.file)) levelP.set(l.file, loadLevel(e.pack, l.file, lv).then(() => { for (const f of onLevel) f(); }).catch((x) => console.warn("game assets: LOD", l.file, x.message)));
+  return false;
+}
+/** Settles when `name`'s level lv has been fetched (or failed); needLevel starts it. */
+export const levelDone = (name, lv) => levelP.get(full.get(name)?.lods.find((x) => x.level === lv)?.file) || Promise.resolve();
+/** Every level fetch started so far, settled (tests, the payload count). */
+export const levelsIdle = async () => { let n; do { n = levelP.size; await Promise.all(levelP.values()); } while (levelP.size !== n); };
+/** The levels an asset has (lod.json), loaded or not: [0, 1, 2, 3] or fewer. */
+export const levelsOf = (name) => full.get(name)?.lods.map((l) => l.level) || [0];
+
+async function loadLevel(pack, f, lv) {
+  const r = await E().fetch(url(f));
+  if (!r.ok) throw new Error(`${f}: HTTP ${r.status}`);
+  for (const [n, g] of await parsePack(await gunzip(await r.arrayBuffer()), pack.startsWith("lma-"))) {
+    ready.set(`${n}@${lv}`, g);
+    const e = full.get(n);
+    if (e) lods.set(n, { ...e, lods: e.lods.filter((l) => l.level === 0 || ready.has(`${n}@${l.level}`)) });
+  }
 }
 
-/** An asset's LOD entry ({radius, lods: [{level, screen, tris, …}]}, look/lod.js reads it) or null (one level only).
- * getAsset(`${name}@${level}`) gives a coarser level. */
+/** An asset's LOD entry ({radius, lods: [{level, screen, tris, …}]}, look/lod.js reads it) cut to the levels loaded so
+ * far, or null (one level only). getAsset(`${name}@${level}`) gives a coarser level. */
 export const lodEntry = (name) => { const e = lods.get(name); return e && e.lods.length > 1 ? e : null; };
+/** The whole entry (every level the asset has, loaded or not), or null: the bands an instance should use. */
+export const lodFull = (name) => { const e = full.get(name); return e && e.lods.length > 1 ? e : null; };
 
 /** Load several packs at once (never rejects); resolves to the number of assets available. */
 export async function loadKit(list) {

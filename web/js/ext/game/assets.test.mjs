@@ -27,20 +27,22 @@ function triBudget(n) {
   if (n === "cay_da") return 12000;
   return 9000;
 }
-// budgets per load (not the whole kit): a scene opens with the core packs and its own (kit.json scenes: its lma-<scene>
-// tier-A pack first) ≤ 1.3 MB gz; the tier-A packs of places outside the scenes (lma-vn-*, no scene lists them) are
-// fetched by the country layer on approach, ≤ 450 kB each; no pack over 1 MB; the landmark detail atlas (lmdraw.js)
-// ≤ 250 kB; every scene's landmark packs exist; core lists real packs
+// budgets per file (what a scene downloads in each phase, first entry / steady state, is tests/test_payload_budget.py's,
+// through the loader itself: tests/payload_phases.mjs): a pack fetched before a scene's first frame (assets.js scenePlan
+// `first`) ≤ 200 kB gz; one streamed after it (LATE, the tier-A models, a culture pack, the country layer's lma-vn-*
+// on approach) ≤ 450 kB; the tier-A models one pack per place (tools/kit_split.py); the landmark detail atlas
+// (lmdraw.js) ≤ 250 kB; every scene's landmark packs exist; core lists real packs
 const total = Object.values(kit.packs).reduce((s, p) => s + p.bytes, 0);
 assert.equal(total, kit.total_bytes);
-const core = kit.core.reduce((s, p) => s + kit.packs[p].bytes, 0);
-for (const [sc, list] of Object.entries(kit.scenes)) {
-  const b = core + list.reduce((s, p) => s + kit.packs[p].bytes, 0);
-  assert.ok(b <= 1.3e6 * 1.04, `scene ${sc}: ${b} B on load > 1.3 MB`);
-}
-for (const [p, v] of Object.entries(kit.packs)) if (p.startsWith("lma-vn-")) {
-  assert.ok(v.bytes <= 450e3, `${p} ${v.bytes} B > 450 kB`);
-  assert.ok(!Object.values(kit.scenes).some((l) => l.includes(p)), `${p}: lazy, in no scene`);
+const early = new Set(kit.core.filter((p) => !A.LATE.includes(p)).concat(Object.values(kit.scenes).flat().filter((p) => !p.startsWith("lma-"))));
+// (vehicles2, 494 kB: nothing loads it yet, vehicles_v.js is not wired into the world; split it by model, as
+// tools/kit_split.py does the landmarks, when it is)
+const CAP = { vehicles2: 550e3 };
+for (const [p, v] of Object.entries(kit.packs)) {
+  const cap = CAP[p] || (early.has(p) ? 200e3 : 450e3);
+  assert.ok(v.bytes <= cap, `${p} ${v.bytes} B > ${cap / 1e3} kB`);
+  if (p.startsWith("lma-")) assert.equal(v.assets.length, 1, `${p}: one tier-A model per pack`);
+  if (p.startsWith("lma-vn-")) assert.ok(!Object.values(kit.scenes).some((l) => l.includes(p)), `${p}: lazy, in no scene`);
 }
 const atlas = ["albedo", "normal"].reduce((s, k) => s + file(new URL(`assets/game/tex/lm_detail_${k}.webp`, WEB)).length, 0);
 assert.ok(atlas <= 250e3, `landmark detail atlas ${atlas} B`);
@@ -59,7 +61,14 @@ for (const [p, v] of Object.entries(kit.packs)) {
 }
 for (const list of Object.values(kit.scenes)) for (const p of list) assert.ok(kit.packs[p], `scene pack ${p}`);
 for (const p of kit.core) assert.ok(kit.packs[p], `core pack ${p}`);
-assert.deepEqual(await A.packsFor("hcm"), [...kit.core, "lma-hcm", "midrise"]);
+assert.deepEqual(await A.packsFor("hcm"), [...kit.core, ...kit.scenes.hcm]);
+assert.ok(kit.scenes.hcm.includes("lma-hcm-benthanh") && kit.scenes.hcm.includes("midrise"));
+{ // the scene plan: before the first frame the core packs less LATE (+ the tier-A models the build reads), the rest after
+  const p = await A.scenePlan("hn", ["lma_longbien"]);
+  assert.deepEqual(p.first, [...kit.core.filter((x) => !A.LATE.includes(x)), "lma-hn-longbien", "midrise"]);
+  assert.deepEqual(p.late, kit.core.filter((x) => A.LATE.includes(x)));
+  assert.ok(p.landmarks.length === 17 && !p.landmarks.includes("lma-hn-longbien"));
+}
 assert.deepEqual(await A.packsFor("vinh"), kit.core);
 
 // every pack loads; every asset matches the manifest
@@ -107,10 +116,18 @@ assert.ok(A.kitPlaces("hcm").some(([n]) => n === "lma_conrua"));
 const warn = console.warn; console.warn = () => {};
 assert.equal((await A.loadPack("nope")).size, 0);
 console.warn = warn;
-// LOD levels (lod.json): coarser levels load with their pack, under "<name>@<level>"; setLite gives LOD1 by name
+// LOD levels (lod.json): a coarser level loads when asked (needLevel: its pack's file for that level, once), under
+// "<name>@<level>"; setLite gives LOD1 by name
 {
+  assert.equal(A.lodEntry("street_lamp"), null, "no coarser level before one is asked for");
+  assert.ok(A.lodFull("street_lamp").lods.length >= 2);
+  let heard = 0; const off = A.onLevels(() => heard++);
+  assert.equal(A.needLevel("street_lamp", 1), false);
+  await A.levelsIdle(); off();
+  assert.ok(A.needLevel("street_lamp", 1) && heard === 1, "fetched once, listeners told");
   const e = A.lodEntry("street_lamp");
-  assert.ok(e && e.lods.length >= 2 && e.radius > 0, "street_lamp has LOD levels");
+  assert.ok(e && e.lods.length === 2 && e.radius > 0, "street_lamp: LOD0 + LOD1 loaded");
+  assert.ok(A.needLevel("street_lamp", 9), "a level the asset lacks counts as in");
   const l1 = A.getAsset("street_lamp@1"), l0 = A.getAsset("street_lamp");
   assert.ok(l1.geometry.index.count < l0.geometry.index.count, "LOD1 is coarser");
   A.setLite(true);

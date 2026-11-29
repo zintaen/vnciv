@@ -5,7 +5,7 @@
 // clean look). The scene's diorama (world.js) and the country layer (stream.js) both draw with it.
 import { BufferAttribute, BufferGeometry, DoubleSide, InstancedMesh, Matrix4, Mesh, MeshLambertMaterial, MeshStandardMaterial, PointLight, Quaternion, SRGBColorSpace, TextureLoader, Vector3 } from "../../vendor/three/three.module.js";
 import { shapes, nightSpec } from "./landmarks.js";
-import { getAsset, assetInfo, assetURL, loadPack } from "./assets.js";
+import { getAsset, assetInfo, assetURL, loadPack, lodPatch, kitInfo } from "./assets.js";
 
 /** Night 0..1, set by world.setDay from the day–night clock: every landmark material and the accent lights read it. */
 export const LM_NIGHT = { value: 0 };
@@ -97,26 +97,42 @@ export function lmMaterial(spec = nightSpec(null), top = 20, o = {}, surf = fals
 
 const ACC = new Set(); // meshes with accent anchors (userData.accent)
 
-/** A landmark's kit model (its pack loaded) as a Mesh at the origin, lit by its kit.json `night`; null when not loaded. */
+/** A landmark's kit model (its pack loaded) as a Mesh at the origin, lit by its kit.json `night`; null when not loaded.
+ * name may be "<asset>@<level>" (a coarser level, assets.js). o: material options, plus lod: true (the LOD crossfade,
+ * assets.js lodPatch: world.js sets the mesh's "lodF") and bare: true (no accents or trees: the caller's group has them,
+ * modelExtras). */
 export function modelMesh(name, o = {}) {
   const a = getAsset(name);
   if (!a) return null;
-  const info = assetInfo(name) || {}, spec = nightSpec(info.night);
-  const m = new Mesh(a.geometry, lmMaterial(spec, info.size?.[1], o, !!a.geometry.attributes.surf));
+  const { lod, bare, ...mo } = o, info = assetInfo(name) || {}, spec = nightSpec(info.night);
+  const mat = lmMaterial(spec, info.size?.[1], mo, !!a.geometry.attributes.surf);
+  if (lod) {
+    const f = mat.onBeforeCompile, k = mat.customProgramCacheKey;
+    mat.onBeforeCompile = (s, r) => { lodPatch(s); f.call(mat, s, r); };
+    mat.customProgramCacheKey = () => `${k.call(mat)}L`;
+  }
+  const m = new Mesh(a.geometry, mat);
   m.name = name; m.castShadow = m.receiveShadow = true; m.userData.shared = true; // (the kit's buffers: not disposed)
-  if (spec.accent.length) addAccents(m, spec.accent);
+  if (!bare) modelExtras(m, name);
+  return m;
+}
+
+/** A landmark's accents (night anchors) and the kit trees standing in it (kit.json landmark.trees) on obj (its mesh, or
+ * the Group holding its LOD levels), once. */
+export function modelExtras(obj, name) {
+  const info = kitInfo(name.split("@")[0]) || {}, spec = nightSpec(info.night);
+  if (spec.accent.length) addAccents(obj, spec.accent);
   const T = info.landmark?.trees;
   if (T?.length) loadPack("trees").then(() => { // kit trees standing in the model (kit.json landmark.trees: [x, y, z, asset, height m])
-    if (m.userData.dropped) return;
+    if (obj.userData.dropped) return;
     for (const k of new Set(T.map((t) => t[3]))) {
       const t = getAsset(k), list = T.filter((q) => q[3] === k);
       if (!t) continue;
       const im = new InstancedMesh(t.geometry, t.material, list.length), h0 = assetInfo(k)?.size?.[1] || 10;
       list.forEach(([x, y, z, , h], i) => im.setMatrixAt(i, tM.compose(tP.set(x, y, z), tQ.setFromAxisAngle(UP, i * 2.4), tS.setScalar(h / h0))));
-      im.castShadow = true; im.userData.shared = true; im.computeBoundingSphere(); m.add(im);
+      im.castShadow = true; im.userData.shared = true; im.computeBoundingSphere(); obj.add(im);
     }
   });
-  return m;
 }
 const tM = new Matrix4(), tP = new Vector3(), tQ = new Quaternion(), tS = new Vector3(), UP = new Vector3(0, 1, 0);
 
@@ -162,7 +178,7 @@ export function lightTick(scene, eye, on) {
     let r = m, vis = true;
     while (r.parent) { vis &&= r.visible; r = r.parent; }
     if (r !== scene || !vis) continue;
-    const op = m.material.transparent ? m.material.opacity : 1;
+    const op = m.material?.transparent ? m.material.opacity : 1; // (a Group of LOD levels: no material of its own)
     for (const a of m.userData.accent) {
       tv.set(a[0], a[1], a[2]); m.localToWorld(tv);
       const d = tv.distanceTo(eye);

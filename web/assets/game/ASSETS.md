@@ -109,7 +109,7 @@ culture.json, regions.json, livelihood.json, transit.json and vehmix.json naming
 Preview: `blender -b --factory-startup -P tools/blender/vnkit_c_sheet.py -- OUT [id …]`, then
 `uv run --with pillow python tools/culture3d_sheet.py OUT sheet.png`.
 
-## Assets (mirrors kit.json; total 4907 kB)
+## Assets (mirrors kit.json; total 4905 kB)
 
 
 ### `animals` — animals.glb.gz, 24.1 kB (5 assets)
@@ -179,6 +179,246 @@ Preview: `blender -b --factory-startup -P tools/blender/vnkit_c_sheet.py -- OUT 
 |---|---|---|---|---|
 | `boat_junk` | 5.9×23.2×33.2 | 4312 | — | tàu du lịch Hạ Long: a 30 m wooden cruise junk, varnished planked hull with a raised stern, three decks with cabin windows and a sundeck rail, three masts with brown battened sails |
 | `ben_nuoc` | 2.0×2.5×4.3 | 516 | — | bến nước: a village landing: six stone steps (0.18 m rise, 0.35 m tread) down 1.1 m from the bank to a 1.6 x 1.2 m plank platform on bamboo piles at the water line, a mooring post; origin at the top step on the bank, steps going down toward +z (the water) |
+
+### `lma-dn-caurong` — lma-dn-caurong.glb.gz, 180.0 kB (1 assets)
+
+| asset | size x×y×z m | tris | paints | what |
+|---|---|---|---|---|
+| `lma_caurong` | 695.9×57.3×61.7 | 22154 | — | Dragon Bridge: golden dragon arches 128+200+128 m over the 37.5 m deck, head to the sea |
+
+### `lma-dn-causonghan` — lma-dn-causonghan.glb.gz, 65.4 kB (1 assets)
+
+| asset | size x×y×z m | tris | paints | what |
+|---|---|---|---|---|
+| `lma_causonghan` | 483.8×45.3×79.5 | 7310 | — | Hàn River swing bridge: 122.7 m cable-stayed swing span on a turntable pier, 11 concrete spans |
+
+### `lma-hcm-baotang_mythuat` — lma-hcm-baotang_mythuat.glb.gz, 69.8 kB (1 assets)
+
+| asset | size x×y×z m | tris | paints | what |
+|---|---|---|---|---|
+| `lma_baotang_mythuat` | 100.4×16.4×114.0 | 7232 | — | Fine Arts Museum: yellow colonial mansions with white trim and red tiled roofs, from the OSM parts |
+
+### `lma-hcm-baotang_tp` — lma-hcm-baotang_tp.glb.gz, 87.9 kB (1 assets)
+
+| asset | size x×y×z m | tris | paints | what |
+|---|---|---|---|---|
+| `lma_baotang_tp` | 77.4×26.2×79.5 | 8696 | — | Gia Long Palace (City Museum): grey-white neoclassical, giant columns, rounded porch, pedimented centre |
+
+### `lma-hcm-benthanh` — lma-hcm-benthanh.glb.gz, 99.9 kB (1 assets)
+
+| asset | size x×y×z m | tris | paints | what |
+|---|---|---|---|---|
+| `lma_benthanh` | 158.7×31.8×174.3 | 10384 | — | Ben Thanh Market: the south gate's clock tower, four gates, arcaded edge, cross-vaulted hall roofs |
+
+### `lma-hcm-bitexco` — lma-hcm-bitexco.glb.gz, 44.6 kB (1 assets)
+
+| asset | size x×y×z m | tris | paints | what |
+|---|---|---|---|---|
+| `lma_bitexco` | 77.0×269.0×86.0 | 6320 | — | Bitexco Financial Tower (massing): podium, glass lotus-bud tower with sloping crown and helipad |
+
+### `lma-hcm-buudien` — lma-hcm-buudien.glb.gz, 76.8 kB (1 assets)
+
+| asset | size x×y×z m | tris | paints | what |
+|---|---|---|---|---|
+| `lma_buudien` | 92.6×18.8×91.5 | 8112 | — | Saigon Central Post Office: yellow front with green shutters, clock arch, centre pavilion, iron-vaulted hall |
+
+### `lma-hcm-conrua` — lma-hcm-conrua.glb.gz, 14.0 kB (1 assets)
+
+| asset | size x×y×z m | tris | paints | what |
+|---|---|---|---|---|
+| `lma_conrua` | 53.2×20.5×53.2 | 1356 | — | Hồ Con Rùa (Công trường Quốc tế): four tall shafts with an open lotus crown on an island in the round lake |
+
+### `lma-hcm-dinhdoclap` — lma-hcm-dinhdoclap.glb.gz, 76.8 kB (1 assets)
+
+| asset | size x×y×z m | tris | paints | what |
+|---|---|---|---|---|
+| `lma_dinhdoclap` | 100.6×26.0×101.7 | 8600 | — | Independence Palace: stone bamboo-node screens, slab floors, roof terrace |
+
+### `lma-hcm-ducba` — lma-hcm-ducba.glb.gz, 116.0 kB (1 assets)
+
+| asset | size x×y×z m | tris | paints | what |
+|---|---|---|---|---|
+| `lma_ducba` | 85.8×60.6×82.6 | 12148 | — | Notre-Dame Saigon: twin brick towers with grey spires and crosses, rose window, gable clock, nave, transept, apse |
+
+### `lma-hcm-nhahat` — lma-hcm-nhahat.glb.gz, 66.5 kB (1 assets)
+
+| asset | size x×y×z m | tris | paints | what |
+|---|---|---|---|---|
+| `lma_nhahat` | 76.9×24.1×78.9 | 6904 | — | Saigon Opera House: great front arch with lunette and muses, paired columns, red hipped roofs, stage house |
+
+### `lma-hcm-ubnd` — lma-hcm-ubnd.glb.gz, 85.1 kB (1 assets)
+
+| asset | size x×y×z m | tris | paints | what |
+|---|---|---|---|---|
+| `lma_ubnd` | 149.8×36.0×172.3 | 8442 | — | Saigon City Hall: clock tower with flag, orange-domed pavilions, colonnaded centre, red-roofed end pavilions |
+
+### `lma-hn-bacbophu` — lma-hn-bacbophu.glb.gz, 27.9 kB (1 assets)
+
+| asset | size x×y×z m | tris | paints | what |
+|---|---|---|---|---|
+| `lma_bacbophu` | 40.3×20.8×53.5 | 1960 | — | Tonkin Palace: long yellow facade on Ngô Quyền, green windows, pediment, mansard, balustraded parapet, glazed marquise |
+
+### `lma-hn-baotangcachmang` — lma-hn-baotangcachmang.glb.gz, 27.5 kB (1 assets)
+
+| asset | size x×y×z m | tris | paints | what |
+|---|---|---|---|---|
+| `lma_baotangcachmang` | 96.7×21.4×107.1 | 2410 | — | Museum of the Revolution (old customs house): yellow two-storey perimeter block, hip roofs, pedimented entrance |
+
+### `lma-hn-baotanglichsu` — lma-hn-baotanglichsu.glb.gz, 51.8 kB (1 assets)
+
+| asset | size x×y×z m | tris | paints | what |
+|---|---|---|---|---|
+| `lma_baotanglichsu` | 81.2×29.0×136.3 | 4208 | — | National Museum of History (Louis Finot): octagonal hall with three-layer roof, two-layer gallery roofs on brackets |
+
+### `lma-hn-baotangphunu` — lma-hn-baotangphunu.glb.gz, 11.2 kB (1 assets)
+
+| asset | size x×y×z m | tris | paints | what |
+|---|---|---|---|---|
+| `lma_baotangphunu` | 52.1×22.0×55.7 | 900 | — | Vietnamese Women's Museum: five-storey white block with a glazed entrance and fins, lower rear block (massing) |
+
+### `lma-hn-cotco_hn` — lma-hn-cotco_hn.glb.gz, 42.5 kB (1 assets)
+
+| asset | size x×y×z m | tris | paints | what |
+|---|---|---|---|---|
+| `lma_cotco_hn` | 47.4×41.8×47.4 | 4204 | — | Flag Tower of Hanoi: three stepped bases, octagonal shaft, lantern, flag |
+
+### `lma-hn-dongxuan` — lma-hn-dongxuan.glb.gz, 40.8 kB (1 assets)
+
+| asset | size x×y×z m | tris | paints | what |
+|---|---|---|---|---|
+| `lma_dongxuan` | 179.7×18.1×141.0 | 3848 | — | Đồng Xuân market: the five-gable front with lattice arches and pier pavilions, tiled roofs, the 1994 halls behind with the roof sign |
+
+### `lma-hn-hoalo` — lma-hn-hoalo.glb.gz, 24.9 kB (1 assets)
+
+| asset | size x×y×z m | tris | paints | what |
+|---|---|---|---|---|
+| `lma_hoalo` | 61.3×8.7×115.3 | 1822 | — | Hỏa Lò prison relic: ochre street wall with glass shards and wire, the MAISON CENTRALE gatehouse, tiled ranges behind |
+
+### `lma-hn-longbien` — lma-hn-longbien.glb.gz, 90.1 kB (1 assets)
+
+| asset | size x×y×z m | tris | paints | what |
+|---|---|---|---|---|
+| `lma_longbien` | 662.0×22.7×290.1 | 8794 | — | Long Biên Bridge: humped steel cantilever trusses on stone piers, track in the middle, motorbike lanes outside (the part in the scene) |
+
+### `lma-hn-ngocson` — lma-hn-ngocson.glb.gz, 114.4 kB (1 assets)
+
+| asset | size x×y×z m | tris | paints | what |
+|---|---|---|---|---|
+| `lma_ngocson` | 44.0×13.8×57.1 | 10156 | — | Ngoc Son Temple: three halls with curved roofs, Đắc Nguyệt gate, on its islet |
+
+### `lma-hn-nhahatlon` — lma-hn-nhahatlon.glb.gz, 69.1 kB (1 assets)
+
+| asset | size x×y×z m | tris | paints | what |
+|---|---|---|---|---|
+| `lma_nhahatlon` | 94.1×34.4×61.4 | 5587 | — | Hanoi Opera House: domed front pavilions, giant Ionic columns, balustrades, pediment, slate mansards, stage-house gable |
+
+### `lma-hn-nhathocuabac` — lma-hn-nhathocuabac.glb.gz, 33.7 kB (1 assets)
+
+| asset | size x×y×z m | tris | paints | what |
+|---|---|---|---|---|
+| `lma_nhathocuabac` | 51.0×33.0×45.3 | 3086 | — | Cửa Bắc church: ochre gable fronts with rose windows, fluted square bell tower with a flared cap, octagonal lantern over the crossing |
+
+### `lma-hn-nhathohamlong` — lma-hn-nhathohamlong.glb.gz, 31.3 kB (1 assets)
+
+| asset | size x×y×z m | tris | paints | what |
+|---|---|---|---|---|
+| `lma_nhathohamlong` | 37.1×19.2×53.3 | 2928 | — | Hàm Long church: pale Gothic front tower with a gable, clock and lancets over the door; nave and wider sanctuary |
+
+### `lma-hn-nhatholon` — lma-hn-nhatholon.glb.gz, 73.6 kB (1 assets)
+
+| asset | size x×y×z m | tris | paints | what |
+|---|---|---|---|---|
+| `lma_nhatholon` | 70.8×33.0×51.2 | 5898 | — | St Joseph's Cathedral: twin square bell towers with arcaded tops, pointed portals, round window, clock and stone cross |
+
+### `lma-hn-oquanchuong` — lma-hn-oquanchuong.glb.gz, 19.8 kB (1 assets)
+
+| asset | size x×y×z m | tris | paints | what |
+|---|---|---|---|---|
+| `lma_oquanchuong` | 12.0×11.6×19.6 | 1516 | — | Ô Quan Chưởng city gate: three arches, brick wings with lattice parapets, the watch pavilion over the main arch |
+
+### `lma-hn-quansu` — lma-hn-quansu.glb.gz, 53.1 kB (1 assets)
+
+| asset | size x×y×z m | tris | paints | what |
+|---|---|---|---|---|
+| `lma_quansu` | 79.3×17.0×74.9 | 4464 | — | Quán Sứ pagoda: tam quan gate with the bell storey's round window, paved yard with bronze urns, square main hall on a stepped platform with a yellow-pillared gallery and two-tier curved roof |
+
+### `lma-hn-thapbut` — lma-hn-thapbut.glb.gz, 23.3 kB (1 assets)
+
+| asset | size x×y×z m | tris | paints | what |
+|---|---|---|---|---|
+| `lma_thapbut` | 45.1×12.3×25.1 | 1968 | — | Pen Tower: five-tier stone tower with a brush tip on its rock mound |
+
+### `lma-hn-thaprua` — lma-hn-thaprua.glb.gz, 49.9 kB (1 assets)
+
+| asset | size x×y×z m | tris | paints | what |
+|---|---|---|---|---|
+| `lma_thaprua` | 22.2×9.7×26.4 | 5450 | — | Turtle Tower: four-level tower with pointed arches on its islet |
+
+### `lma-hn-thehuc` — lma-hn-thehuc.glb.gz, 46.1 kB (1 assets)
+
+| asset | size x×y×z m | tris | paints | what |
+|---|---|---|---|---|
+| `lma_thehuc` | 51.2×7.2×17.4 | 4334 | — | The Huc Bridge: red arched wooden bridge of 15 spans, and the Đài Nghiên gate |
+
+### `lma-vn-bana` — lma-vn-bana.glb.gz, 151.8 kB (1 assets)
+
+| asset | size x×y×z m | tris | paints | what |
+|---|---|---|---|---|
+| `lma_cauvang` | 97.4×25.1×79.0 | 18952 | — | Golden Bridge, Ba Na: 150 m gold walkway curving along the slope, held by two giant weathered stone hands |
+
+### `lma-vn-hanoi-lang_hcm` — lma-vn-hanoi-lang_hcm.glb.gz, 17.5 kB (1 assets)
+
+| asset | size x×y×z m | tris | paints | what |
+|---|---|---|---|---|
+| `lma_lang_hcm` | 58.1×21.6×187.3 | 1832 | — | Ho Chi Minh Mausoleum: grey granite base, square colonnade, stepped roof, stands |
+
+### `lma-vn-hanoi-motcot` — lma-vn-hanoi-motcot.glb.gz, 33.8 kB (1 assets)
+
+| asset | size x×y×z m | tris | paints | what |
+|---|---|---|---|---|
+| `lma_motcot` | 22.7×10.3×22.7 | 3004 | — | One Pillar Pagoda: square shrine on one stone pillar in the Linh Chiểu pond |
+
+### `lma-vn-hoian` — lma-vn-hoian.glb.gz, 38.2 kB (1 assets)
+
+| asset | size x×y×z m | tris | paints | what |
+|---|---|---|---|---|
+| `lma_chuacau` | 25.6×8.0×31.7 | 4174 | — | Chua Cau, the Japanese covered bridge: arched wooden bridge, yin-yang tile roof, the temple on its north side |
+
+### `lma-vn-hue-kydai` — lma-vn-hue-kydai.glb.gz, 37.9 kB (1 assets)
+
+| asset | size x×y×z m | tris | paints | what |
+|---|---|---|---|---|
+| `lma_kydai` | 85.8×55.2×75.0 | 3644 | — | Kỳ Đài, Huế: three stepped brick terraces, watch huts, 37 m flagpole and flag |
+
+### `lma-vn-hue-ngomon` — lma-vn-hue-ngomon.glb.gz, 149.7 kB (1 assets)
+
+| asset | size x×y×z m | tris | paints | what |
+|---|---|---|---|---|
+| `lma_ngomon` | 77.8×16.9×73.3 | 14784 | — | Ngọ Môn, Huế: U-shaped gate base with five passages, Lầu Ngũ Phụng with nine glazed roofs |
+
+### `lma-vn-hue-thienmu` — lma-vn-hue-thienmu.glb.gz, 174.9 kB (1 assets)
+
+| asset | size x×y×z m | tris | paints | what |
+|---|---|---|---|---|
+| `lma_thienmu` | 55.7×28.0×73.8 | 17212 | — | Chùa Thiên Mụ, Huế: the 7-tier octagonal Phước Duyên tower, stele and bell pavilions, tam quan gate, forecourt and river steps |
+
+### `lma-vn-myson` — lma-vn-myson.glb.gz, 65.5 kB (1 assets)
+
+| asset | size x×y×z m | tris | paints | what |
+|---|---|---|---|---|
+| `lma_myson` | 192.4×12.2×131.4 | 5890 | — | My Son groups B, C, D and A: brick tower ruins, C1, the boat-roofed B5, the halls D1/D2, A1's mound |
+
+### `lma-vn-nhatrang` — lma-vn-nhatrang.glb.gz, 92.6 kB (1 assets)
+
+| asset | size x×y×z m | tris | paints | what |
+|---|---|---|---|---|
+| `lma_ponagar` | 86.5×26.0×51.5 | 9960 | — | Po Nagar towers: 23 m main kalan with four receding tiers, the smaller towers, the pillar hall below |
+
+### `lma-vn-vanmieu` — lma-vn-vanmieu.glb.gz, 405.2 kB (1 assets)
+
+| asset | size x×y×z m | tris | paints | what |
+|---|---|---|---|---|
+| `lma_vanmieu` | 180.4×15.5×330.6 | 37312 | — | Temple of Literature: five courtyards, Khuê Văn Các, the well, 82 stelae, halls |
 
 ### `midrise` — midrise.glb.gz, 22.1 kB (12 assets)
 
@@ -360,93 +600,3 @@ Preview: `blender -b --factory-startup -P tools/blender/vnkit_c_sheet.py -- OUT 
 | `cable_gondola` | 1.8×3.7×2.0 | 620 | A | cable-car gondola: an 8-seat cabin with a wraparound glass band under a curved hanger and a detachable grip (origin = the cable); paint A = cabin |
 | `cable_tram` | 4.0×5.7×6.5 | 300 | A | aerial tramway car (large cabin under a wheeled carriage; origin = the cable); paint A = cabin |
 | `horse_pack` | 1.3×1.8×2.1 | 702 | — | ngựa thồ: a small brown mountain pack horse with a basket each side, ~2 m |
-
-### `lma-dn` — lma-dn.glb.gz, 244.9 kB (2 assets)
-
-| asset | size x×y×z m | tris | paints | what |
-|---|---|---|---|---|
-| `lma_caurong` | 695.9×57.3×61.7 | 22154 | — | Dragon Bridge: golden dragon arches 128+200+128 m over the 37.5 m deck, head to the sea |
-| `lma_causonghan` | 483.8×45.3×79.5 | 7310 | — | Hàn River swing bridge: 122.7 m cable-stayed swing span on a turntable pier, 11 concrete spans |
-
-### `lma-hcm` — lma-hcm.glb.gz, 738.3 kB (10 assets)
-
-| asset | size x×y×z m | tris | paints | what |
-|---|---|---|---|---|
-| `lma_dinhdoclap` | 100.6×26.0×101.7 | 8600 | — | Independence Palace: stone bamboo-node screens, slab floors, roof terrace |
-| `lma_baotang_mythuat` | 100.4×16.4×114.0 | 7232 | — | Fine Arts Museum: yellow colonial mansions with white trim and red tiled roofs, from the OSM parts |
-| `lma_baotang_tp` | 77.4×26.2×79.5 | 8696 | — | Gia Long Palace (City Museum): grey-white neoclassical, giant columns, rounded porch, pedimented centre |
-| `lma_benthanh` | 158.7×31.8×174.3 | 10384 | — | Ben Thanh Market: the south gate's clock tower, four gates, arcaded edge, cross-vaulted hall roofs |
-| `lma_bitexco` | 77.0×269.0×86.0 | 6320 | — | Bitexco Financial Tower (massing): podium, glass lotus-bud tower with sloping crown and helipad |
-| `lma_buudien` | 92.6×18.8×91.5 | 8112 | — | Saigon Central Post Office: yellow front with green shutters, clock arch, centre pavilion, iron-vaulted hall |
-| `lma_conrua` | 53.2×20.5×53.2 | 1356 | — | Hồ Con Rùa (Công trường Quốc tế): four tall shafts with an open lotus crown on an island in the round lake |
-| `lma_ducba` | 85.8×60.6×82.6 | 12148 | — | Notre-Dame Saigon: twin brick towers with grey spires and crosses, rose window, gable clock, nave, transept, apse |
-| `lma_nhahat` | 76.9×24.1×78.9 | 6904 | — | Saigon Opera House: great front arch with lunette and muses, paired columns, red hipped roofs, stage house |
-| `lma_ubnd` | 149.8×36.0×172.3 | 8442 | — | Saigon City Hall: clock tower with flag, orange-domed pavilions, colonnaded centre, red-roofed end pavilions |
-
-### `lma-hn` — lma-hn.glb.gz, 833.5 kB (18 assets)
-
-| asset | size x×y×z m | tris | paints | what |
-|---|---|---|---|---|
-| `lma_cotco_hn` | 47.4×41.8×47.4 | 4204 | — | Flag Tower of Hanoi: three stepped bases, octagonal shaft, lantern, flag |
-| `lma_bacbophu` | 40.3×20.8×53.5 | 1960 | — | Tonkin Palace: long yellow facade on Ngô Quyền, green windows, pediment, mansard, balustraded parapet, glazed marquise |
-| `lma_baotangcachmang` | 96.7×21.4×107.1 | 2410 | — | Museum of the Revolution (old customs house): yellow two-storey perimeter block, hip roofs, pedimented entrance |
-| `lma_baotanglichsu` | 81.2×29.0×136.3 | 4208 | — | National Museum of History (Louis Finot): octagonal hall with three-layer roof, two-layer gallery roofs on brackets |
-| `lma_baotangphunu` | 52.1×22.0×55.7 | 900 | — | Vietnamese Women's Museum: five-storey white block with a glazed entrance and fins, lower rear block (massing) |
-| `lma_dongxuan` | 179.7×18.1×141.0 | 3848 | — | Đồng Xuân market: the five-gable front with lattice arches and pier pavilions, tiled roofs, the 1994 halls behind with the roof sign |
-| `lma_hoalo` | 61.3×8.7×115.3 | 1822 | — | Hỏa Lò prison relic: ochre street wall with glass shards and wire, the MAISON CENTRALE gatehouse, tiled ranges behind |
-| `lma_longbien` | 662.0×22.7×290.1 | 8794 | — | Long Biên Bridge: humped steel cantilever trusses on stone piers, track in the middle, motorbike lanes outside (the part in the scene) |
-| `lma_ngocson` | 44.0×13.8×57.1 | 10156 | — | Ngoc Son Temple: three halls with curved roofs, Đắc Nguyệt gate, on its islet |
-| `lma_nhahatlon` | 94.1×34.4×61.4 | 5587 | — | Hanoi Opera House: domed front pavilions, giant Ionic columns, balustrades, pediment, slate mansards, stage-house gable |
-| `lma_nhathocuabac` | 51.0×33.0×45.3 | 3086 | — | Cửa Bắc church: ochre gable fronts with rose windows, fluted square bell tower with a flared cap, octagonal lantern over the crossing |
-| `lma_nhathohamlong` | 37.1×19.2×53.3 | 2928 | — | Hàm Long church: pale Gothic front tower with a gable, clock and lancets over the door; nave and wider sanctuary |
-| `lma_nhatholon` | 70.8×33.0×51.2 | 5898 | — | St Joseph's Cathedral: twin square bell towers with arcaded tops, pointed portals, round window, clock and stone cross |
-| `lma_oquanchuong` | 12.0×11.6×19.6 | 1516 | — | Ô Quan Chưởng city gate: three arches, brick wings with lattice parapets, the watch pavilion over the main arch |
-| `lma_quansu` | 79.3×17.0×74.9 | 4464 | — | Quán Sứ pagoda: tam quan gate with the bell storey's round window, paved yard with bronze urns, square main hall on a stepped platform with a yellow-pillared gallery and two-tier curved roof |
-| `lma_thapbut` | 45.1×12.3×25.1 | 1968 | — | Pen Tower: five-tier stone tower with a brush tip on its rock mound |
-| `lma_thaprua` | 22.2×9.7×26.4 | 5450 | — | Turtle Tower: four-level tower with pointed arches on its islet |
-| `lma_thehuc` | 51.2×7.2×17.4 | 4334 | — | The Huc Bridge: red arched wooden bridge of 15 spans, and the Đài Nghiên gate |
-
-### `lma-vn-bana` — lma-vn-bana.glb.gz, 151.8 kB (1 assets)
-
-| asset | size x×y×z m | tris | paints | what |
-|---|---|---|---|---|
-| `lma_cauvang` | 97.4×25.1×79.0 | 18952 | — | Golden Bridge, Ba Na: 150 m gold walkway curving along the slope, held by two giant weathered stone hands |
-
-### `lma-vn-hanoi` — lma-vn-hanoi.glb.gz, 50.7 kB (2 assets)
-
-| asset | size x×y×z m | tris | paints | what |
-|---|---|---|---|---|
-| `lma_lang_hcm` | 58.1×21.6×187.3 | 1832 | — | Ho Chi Minh Mausoleum: grey granite base, square colonnade, stepped roof, stands |
-| `lma_motcot` | 22.7×10.3×22.7 | 3004 | — | One Pillar Pagoda: square shrine on one stone pillar in the Linh Chiểu pond |
-
-### `lma-vn-hoian` — lma-vn-hoian.glb.gz, 38.2 kB (1 assets)
-
-| asset | size x×y×z m | tris | paints | what |
-|---|---|---|---|---|
-| `lma_chuacau` | 25.6×8.0×31.7 | 4174 | — | Chua Cau, the Japanese covered bridge: arched wooden bridge, yin-yang tile roof, the temple on its north side |
-
-### `lma-vn-hue` — lma-vn-hue.glb.gz, 362.0 kB (3 assets)
-
-| asset | size x×y×z m | tris | paints | what |
-|---|---|---|---|---|
-| `lma_kydai` | 85.8×55.2×75.0 | 3644 | — | Kỳ Đài, Huế: three stepped brick terraces, watch huts, 37 m flagpole and flag |
-| `lma_ngomon` | 77.8×16.9×73.3 | 14784 | — | Ngọ Môn, Huế: U-shaped gate base with five passages, Lầu Ngũ Phụng with nine glazed roofs |
-| `lma_thienmu` | 55.7×28.0×73.8 | 17212 | — | Chùa Thiên Mụ, Huế: the 7-tier octagonal Phước Duyên tower, stele and bell pavilions, tam quan gate, forecourt and river steps |
-
-### `lma-vn-myson` — lma-vn-myson.glb.gz, 65.5 kB (1 assets)
-
-| asset | size x×y×z m | tris | paints | what |
-|---|---|---|---|---|
-| `lma_myson` | 192.4×12.2×131.4 | 5890 | — | My Son groups B, C, D and A: brick tower ruins, C1, the boat-roofed B5, the halls D1/D2, A1's mound |
-
-### `lma-vn-nhatrang` — lma-vn-nhatrang.glb.gz, 92.6 kB (1 assets)
-
-| asset | size x×y×z m | tris | paints | what |
-|---|---|---|---|---|
-| `lma_ponagar` | 86.5×26.0×51.5 | 9960 | — | Po Nagar towers: 23 m main kalan with four receding tiers, the smaller towers, the pillar hall below |
-
-### `lma-vn-vanmieu` — lma-vn-vanmieu.glb.gz, 405.2 kB (1 assets)
-
-| asset | size x×y×z m | tris | paints | what |
-|---|---|---|---|---|
-| `lma_vanmieu` | 180.4×15.5×330.6 | 37312 | — | Temple of Literature: five courtyards, Khuê Văn Các, the well, 82 stelae, halls |

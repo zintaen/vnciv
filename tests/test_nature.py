@@ -12,7 +12,7 @@ import sys  # noqa: E402
 sys.path.insert(0, str(ROOT / "tools"))
 import live_nature as L  # noqa: E402
 from pipeline import sources  # noqa: E402
-from pipeline.build.ext_nature import reef_grid  # noqa: E402
+from pipeline.build.ext_nature import reef_grid, sea_place  # noqa: E402
 
 CSV = """latitude,longitude,bright_ti4,scan,track,acq_date,acq_time,satellite,confidence,version,bright_ti5,frp,daynight
 21.1,105.2,330.1,0.4,0.5,2026-11-28,0612,N20,nominal,2.0NRT,290.1,3.456,D
@@ -76,6 +76,14 @@ class Nature(unittest.TestCase):
     def test_node(self):
         out = subprocess.run(["node", "web/js/ext/nature/nature.test.mjs"], cwd=ROOT, capture_output=True, text=True)
         self.assertEqual(out.returncode, 0, out.stderr)
+
+    def test_sea_place(self):
+        self.assertEqual(sea_place("South China Sea"), ("East Sea (Biển Đông)", "Biển Đông"))
+        self.assertEqual(sea_place("120 km NNE of South China Sea"),
+                         ("120 km NNE of East Sea (Biển Đông)", "120 km về phía Bắc Đông Bắc của Biển Đông"))
+        self.assertEqual(sea_place("7 km S of Huanggang, China"), ("7 km S of Huanggang, China", None))
+        for p in (ROOT / "web/data").glob("nature_*.json"):
+            self.assertNotIn("South China Sea", p.read_text(), p.name)
 
     def test_i18n(self):
         tr = json.loads((ROOT / "tools/i18n/vi-data-nature.json").read_text())

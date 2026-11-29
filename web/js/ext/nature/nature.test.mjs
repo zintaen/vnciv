@@ -62,6 +62,8 @@ assert.ok(air.national.every((v) => v > 0 && v < 200));
 const q = load("nature_quakes.json");
 for (const e of q.events) assert.ok(e[4] >= 4.5 && /^\d{4}-\d\d-\d\d$/.test(e[0]) && e[7], e);
 assert.ok(q.events.some((e) => e[8]), "some epicentres inside Vietnam");
+assert.ok(!JSON.stringify(q).includes("South China Sea") && q.fields[9] === "place_vi");
+for (const e of q.events) assert.equal(e[9] != null, e[6].includes("East Sea (Biển Đông)"), e);
 if (existsSync(new URL("../../../data/nature_reefs.json", import.meta.url))) {
   const reefs = load("nature_reefs.json");
   for (const c of reefs.cells) assert.ok(c.length === 4 && c[2] + c[3] > 0, c);

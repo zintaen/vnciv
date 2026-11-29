@@ -117,7 +117,7 @@ class Session {
     import("./journey.js").then((m) => { if (S === this) this.journey = m.attach(this); }).catch((err) => console.warn("game: journey.js", err));
     // --- G5d: locals, traffic and vehicles (./live.js), culture topics (G5e), the travel journal (./journal.js) ---
     this.live = createLive(this);
-    this.live.init().then((ok) => { if (ok && S === this && this.world && !this.me?.userData.char) this.setLook(this.lookCode()); });
+    this.live.init(); // (enter() swaps in the rigged figure once it has loaded)
     import("./npc/culture-topics.js").then((m) => { if (S === this) this.uninstallCulture = m.installCultureTopics(m.loadCulture()); }).catch((err) => console.warn("game: culture", err));
     import("./journal.js").then((m) => { if (S !== this) return; this.journal = m.attach(this); const st = document.createElement("style"); st.textContent = m.CSS; this.el.appendChild(st); }).catch((err) => console.warn("game: journal.js", err));
     this.app.motion?.pause?.(true, "game");
@@ -206,7 +206,7 @@ class Session {
     if (S !== this) return false; // left while it loaded (Esc during a trip or the first load): no world, no socket
     this.addStamps(C);
     // G5d: the country stream, the locals and the renderer outlive the scene (nothing re-created, nothing pops)
-    this.live.drop(); this.stream?.root.removeFromParent(); this.me?.removeFromParent();
+    this.live.drop(); this.stream?.root.removeFromParent(); this.me?.removeFromParent(); this.me?.userData.dispose?.();
     this.world?.dispose(!!this.renderer && this.world.renderer === this.renderer);
     for (const id of [...this.peers.keys()]) this.dropPeer(id);
     this.bubbles = [];
@@ -230,6 +230,8 @@ class Session {
     [this.px, this.py] = L.freeSpot(st.x, st.y, this.world.block.hit); this.camD = this.dist;
     this.yaw = st.yaw; this.ph = this.yaw;
     this.live.onWorld(this.world, C);
+    // the rigged figure as soon as the characters load (a failed load is tried again on the next scene, live.js init)
+    this.live.init().then((ok) => { if (ok && S === this && this.C === C && !this.me?.userData.char) this.setLook(this.lookCode()); });
     if (how.car) this.live.mountNew(how.car, this.me, this.px, this.py, Math.PI / 2 - this.yaw);
     if (this.guard && history.state?.gm) try { history.replaceState(history.state, "", this.url(id)); } catch { /* sandboxed */ }
     this.stateIdx = this.app.data.states.findIndex((s) => s.abbr === C.state_abbr);
@@ -307,7 +309,7 @@ class Session {
       if (S !== this) return;
       // (a capture listener: the atlas's own shortcuts, "/", "?", WASD panning, L, never see a key; Esc goes on to its stack)
       if (e.key !== "Escape") e.stopPropagation();
-      if (this.el.classList.contains("gm-away") || this.riding) return; // (a trip under way: no second trip, no dialogs)
+      if (this.el.classList.contains("gm-away") || this.riding || this.arriving) return; // (a trip under way or arriving: no second trip, no dialogs)
       const typing = e.target.closest?.("input, select, textarea");
       if (e.type === "keydown" && !typing && !this.dialogOpen()) {
         const k = e.key.toLowerCase();
@@ -545,7 +547,7 @@ class Session {
   }
   async use() {
     const it = this.near;
-    if (!it || this.cruise || this.arriving) return;
+    if (!it || this.busy()) return;
     if (it.kind === "getoff") { // G5d: only when (nearly) stopped; the vehicle stays parked there
       const out = this.live.getOff(this.me);
       if (!out) { this.toast(t("Stop first (S or ↓), then press E to get off.")); return; }
@@ -688,26 +690,32 @@ class Session {
       L.saveSave(globalThis.localStorage, this.save);
       this.mustCreate = false;
       this.setLook(this.save.char.look);
-      if (!this.world) { // a first visit: the home province's centre (every one of the 34 has a scene)
-        const home = L.homeCity(this.man.cities, this.save.char.home);
-        this.dropPreview(); this.$(".gm-dialog").hidden = true; for (const n of this.el.children) n.inert = false;
-        if (home) this.enter(home).then((ok) => { if (S !== this) return; if (ok) this.linkNote(); else if (!this.world) this.failed(); }); else this.failed();
-        return;
-      }
+      if (!this.world) return this.firstEnter();
       this.closeDialog();
       this.room ? this.room.rehello() : this.connect();
       if (this.player) net.auth("profile", { name: this.save.char.name, home: this.save.char.home, look: this.save.char.look });
     });
   }
   dropPreview() { if (this.pv) { this.pv.dispose(); this.pv = null; } }
+  /** A first visit (no scene yet): the forced dialog closes and the home province's centre opens (all 34 have a scene). */
+  firstEnter() {
+    const home = L.homeCity(this.man.cities, this.save.char.home);
+    this.mustCreate = false;
+    this.dropPreview(); this.$(".gm-dialog").hidden = true; for (const n of this.el.children) n.inert = false;
+    if (home) this.enter(home).then((ok) => { if (S !== this) return; if (ok) this.linkNote(); else if (!this.world) this.failed(); }); else this.failed();
+  }
   setLook(code) {
     if (!this.world) return;
-    this.world.scene.remove(this.me);
-    this.me.userData.dispose?.();
-    this.me = this.W.avatar(code);
-    this.world.scene.add(this.me);
+    const me = this.figure(code), car = this.live.car; // the rigged character when loaded (as enter() builds it)
+    if (car && !me.userData.char) return; // (only a rigged figure can sit on the vehicle: the old one stays)
+    me.visible = this.me.visible; me.position.copy(this.me.position); me.rotation.copy(this.me.rotation);
+    this.me.removeFromParent(); this.me.userData.dispose?.();
+    this.me = me;
+    if (car) this.live.remount(me); else this.world.scene.add(me);
     this.render();
   }
+  /** A trip (ride, cruise) is under way or its scene is still being entered: no second trip, no Travel, no E. */
+  busy() { return !!(this.riding || this.cruise || this.arriving); }
   /** The passport (passport.json): the 34 provinces, the scenes reached in each and the landmark stamps collected. */
   passport() {
     const s = this.save.stamps, c = this.save.char, P = this.pass;
@@ -732,7 +740,7 @@ class Session {
   async travelDialog() {
     let tr = null;
     try { tr = await K.loadTravel(); } catch { /* offline */ }
-    if (S !== this || !this.world) return;
+    if (S !== this || !this.world || this.busy()) return;
     const opts = L.legsFrom(tr?.legs, this.cityId, this.man.cities);
     this.trips = opts;
     // G5d: on a vehicle, road legs are driven in the world (drive/cruise.js) instead of taken by coach
@@ -747,7 +755,11 @@ class Session {
     this.$(".gm-dialog").querySelectorAll(".gm-trip").forEach((b) => b.addEventListener("click", () => (b.dataset.drive ? this.driveTrip(this.trips[+b.dataset.drive]) : this.trip(this.trips[+b.dataset.trip]))));
   }
   async trip(o) {
-    if (!o?.path?.length || this.riding || this.cruise) return;
+    if (!o?.path?.length || this.busy()) return;
+    this.riding = true; // until the next scene has settled (or the trip failed)
+    try { await this.tripGo(o); } finally { this.riding = false; }
+  }
+  async tripGo(o) {
     this.party?.trip(o); // G4b hook: the leader's party is asked to join
     this.closeDialog(); this.closeCard(); this.live.talking?.close();
     const app = this.app, mode = o.leg.mode;
@@ -757,7 +769,7 @@ class Session {
     // The atlas fly-over below is left only for when the ride cannot be built.
     if (this.world) {
       if (this.live.car) { this.live.car.st.v = 0; this.live.getOff(this.me); } // (the vehicle stays parked at the station)
-      this.riding = true; this.el.classList.add("gm-ride");
+      this.el.classList.add("gm-ride");
       const note = (this.rideNote = document.createElement("div")); note.className = "gm-trip-note"; note.setAttribute("role", "status");
       note.textContent = `${ICON[mode] || "🚆"} ${this.cityName()} → ${this.cityName(o.to)}`; document.body.appendChild(note);
       let end = null;
@@ -770,9 +782,15 @@ class Session {
         end = await new Promise((res) => { this.ride = r; this.rideDone = res; this.kick(); });
         this.ride = null; this.rideDone = null; r.dispose();
       } catch (e) { console.warn("game: ride", e); this.ride = null; }
-      note.remove(); this.riding = false; this.el.classList.remove("gm-ride");
+      note.remove(); this.el.classList.remove("gm-ride");
       if (S !== this) return;
-      if (end) { this.via = o.leg.id; await this.enter(o.to, { arrive: { x: end.x, y: end.y, yaw: toYaw(end.h) } }); this.via = null; return; } // G3 hook: play.js scores trips along a leg
+      if (end) { // G3 hook: play.js scores trips along a leg
+        this.via = o.leg.id;
+        const ok = await this.enter(o.to, { arrive: { x: end.x, y: end.y, yaw: toYaw(end.h) } }).catch(() => false);
+        this.via = null;
+        if (!ok && S === this) this.me.visible = true; // the next scene did not load: still here, seen again
+        return;
+      }
       this.me.visible = true;
     }
     this.stop();
@@ -823,14 +841,18 @@ class Session {
    * speed limit, with fast-forward on the long stretches (F); the scene at the end is built where the road arrives. */
   async driveTrip(o) {
     const car = this.live.car;
-    if (!car || !o?.path?.length || this.cruise || this.riding) return;
+    if (!car || !o?.path?.length || this.busy()) return;
     if (VKINDS[car.st.kind].bike && isExpressway(o.leg)) { this.toast(t("Motorbikes may not use expressways")); return; }
     this.party?.trip(o);
     this.closeDialog(); this.closeCard(); this.live.talking?.close(); this.keys.clear();
     const leg = orient(o.leg, this.cityId, o.to), C = this.C;
     // the road itself, draped on the terrain (as ride.js draws a coach's), and the heights the vehicle rides on
-    const CO = await import("./country.js");
-    const xyz = await Promise.race([CO.drapePath(Array.from(leg.path), { mode: "road", origin: C.map }).catch(() => null), new Promise((r) => setTimeout(() => r(null), 6000))]);
+    let xyz = null;
+    this.arriving = true; // (busy while the road is draped: no second trip meanwhile)
+    try {
+      const CO = await import("./country.js");
+      xyz = await Promise.race([CO.drapePath(Array.from(leg.path), { mode: "road", origin: C.map }).catch(() => null), new Promise((r) => setTimeout(() => r(null), 6000))]);
+    } catch { /* no draped road: the stream's heights */ } finally { this.arriving = false; }
     if (S !== this || this.C !== C || !this.live.car) return;
     const road = xyz && this.SM.roadMesh(xyz, this.world.base);
     if (road) this.world.scene.add(road);
@@ -927,7 +949,7 @@ class Session {
     this.save.char = { ...c, name: p.name, home: p.home, look: p.look, former: p.home === c.home ? c.former : "", gen: c.gen || "" };
     L.saveSave(globalThis.localStorage, this.save);
     this.setLook(p.look);
-    if (this.mustCreate) { this.mustCreate = false; this.closeDialog(); }
+    if (this.mustCreate) { if (this.world) { this.mustCreate = false; this.closeDialog(); } else this.firstEnter(); } // (a new device: the account's character, no second creation)
     this.room?.rehello();
     if (say) this.toast(t("Signed in as {name}.", { name: p.name }));
   }

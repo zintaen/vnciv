@@ -100,7 +100,7 @@ class Party {
   }
   onTrip(m) {
     const s = this.s, who = this.member(m.by);
-    if (!who || s.riding || !s.world) return;
+    if (!who || s.busy() || !s.world) return;
     if (m.from !== s.cityId) { s.toast(t("{name} is travelling from {from} to {to}. You are in {here}.", { name: who.name, from: s.cityName(m.from), to: s.cityName(m.to), here: s.cityName() })); return; }
     const a = this.ask;
     a.innerHTML = `<p>${esc(t("{name} is leaving for {to}. Join the trip?", { name: who.name, to: s.cityName(m.to) }))}</p>
@@ -114,7 +114,7 @@ class Party {
       let tr = null;
       try { tr = await K.loadTravel(); } catch { /* offline */ }
       const o = L.legsFrom(tr?.legs, s.cityId, s.man?.cities).find((x) => x.leg.id === m.leg);
-      if (o && s.cityId === m.from && !s.riding) s.trip(o); else s.toast(t("This trip could not start. Try Travel."));
+      if (o && s.cityId === m.from && !s.busy()) s.trip(o); else s.toast(t("This trip could not start. Try Travel."));
     });
     a.querySelector("[data-p=go]").focus({ preventScroll: true });
   }

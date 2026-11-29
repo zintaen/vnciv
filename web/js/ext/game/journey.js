@@ -112,7 +112,7 @@ class Journey {
   async next() {
     const s = this.s, st = this.stop();
     if (!st) return this.dialog();
-    if (s.riding || s.el.classList.contains("gm-away") || !s.world) return;
+    if (s.busy() || s.el.classList.contains("gm-away") || !s.world) return;
     if (st.scene === s.cityId) return this.arrive(st);
     const o = await this.leg(st);
     if (!o) { s.toast(t("No route from here to {city}. Try Travel.", { city: s.cityName(st.scene) })); return; }

@@ -12,6 +12,7 @@
 // Nothing here owns the loop: mode.js calls frame() inside its 30 fps update.
 import { loadChars, character, vehicle, mount, dismount, Crowd } from "./chars.js";
 import { buildGraph } from "./drive/roads.js";
+import { loadRoads } from "../../core/roads.js";
 import { createTraffic } from "./drive/traffic.js";
 import { createVehicle, stepVehicle, planParked, nearestParked, enter as enterParked, exit as exitParked, KINDS } from "./drive/vehicle.js";
 import { makePersona } from "./npc/persona.js";
@@ -59,10 +60,14 @@ export function createLive(S) {
     crowd = new Crowd(w.scene, { near: phone ? 4 : 8, nearR: phone ? 22 : 30, farR: FAR, frames: phone ? 4 : 8 });
     w.cutCrowd(FAR);
     const idle = globalThis.requestIdleCallback ? (f) => requestIdleCallback(f, { timeout: 1500 }) : (f) => setTimeout(f, 50);
+    // the world core's OSM road graph (one-way streets, turn restrictions, mapped lights, maxspeed) for the roads the
+    // scene draws (classes 0–4); the scene's own rows when the file is missing
+    const core = await loadRoads(C.id, { base: new URL("data/core/roads/", document.baseURI).href, keep: (cls) => cls <= 4 });
+    if (my !== gen) return;
     idle(() => {
       if (my !== gen) return;
       const t0 = performance.now();
-      graph = buildGraph(C.roads || [], { half: C.half_m });
+      graph = buildGraph(C.roads || [], { half: C.half_m, core });
       S.stats.graphMs = Math.round(performance.now() - t0);
       sim = createTraffic(graph, { seed: hash(C.id), max: phone ? 60 : 150, radius: R, tourist: C.id === "hn" });
       sim.populate({ x: S.px, y: S.py });

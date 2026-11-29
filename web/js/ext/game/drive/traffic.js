@@ -11,7 +11,7 @@
 //   (0.55–1 × radius) fading in over FADE s, agents past the radius fade out, then go: nothing pops;
 // - kinds by the street mix (street/mix.js mixFor: sourced shares where an open source exists), speeds by the edge's
 //   limit (roads.limitOf: Circular 38/2024) × the kind's relative speed × a driver factor 0.85–1.0.
-import { pointAt, laneOffset, lightAt, limitOf, outHeading } from "./roads.js";
+import { pointAt, laneOff, lanesOf, canGo, forbidden, lightAt, limitOf, outHeading } from "./roads.js";
 import { VEH, mixFor, pick } from "../../street/mix.js";
 import { rng } from "../../../core/util.js";
 
@@ -63,10 +63,10 @@ export function createTraffic(g, { seed = 1, max = 80, radius = 250, year = null
       const u = r() * c.tot;
       let lo = 0, hi = c.w.length - 1;
       while (lo < hi) { const m = (lo + hi) >> 1; if (c.w[m] < u) lo = m + 1; else hi = m; }
-      const e = c.list[lo], dir = r() < 0.5 ? 1 : -1, s = r() * e.len;
-      const kind = pick(cum, r()), group = VEH[kind].cls;
-      const lane = e.lanes > 1 && group !== "bike" ? 0 : e.lanes - 1; // motorbikes keep right, cars and buses inside
-      pointAt(e, s, dir, laneOffset(lane), tmp);
+      const e = c.list[lo], d0 = r() < 0.5 ? 1 : -1, dir = e.oneway || d0, s = r() * e.len;
+      const kind = pick(cum, r()), group = VEH[kind].cls, nl = lanesOf(e, dir);
+      const lane = nl > 1 && group !== "bike" ? 0 : nl - 1; // motorbikes keep right, cars and buses inside
+      pointAt(e, s, dir, laneOff(e, dir, lane), tmp);
       const d = Math.hypot(tmp[0] - f.x, tmp[1] - f.y);
       if (d > radius || d < inner) continue;
       if (e.len - s < STOP + 2) continue;
@@ -83,7 +83,10 @@ export function createTraffic(g, { seed = 1, max = 80, radius = 250, year = null
 
   function chooseNext(a) {
     const n = endNode(a.e, a.dir), node = g.nodes[n], inH = a.h;
-    const opts = node.e.filter((id) => id !== a.e.id || node.e.length === 1);
+    const all = node.e.filter((id) => id !== a.e.id || node.e.length === 1);
+    // one-way roads and OSM turn restrictions; when nothing is left (a mapping gap) any road out is taken
+    const legal = all.filter((id) => { const e = g.edges[id]; return canGo(e, e.a === n ? 1 : -1) && !forbidden(g.restr, a.e.id, n, id, a.group); });
+    const opts = legal.length ? legal : all;
     if (!opts.length) return { e: a.e, dir: -a.dir }; // dead end: turn round
     let tot = 0;
     const w = opts.map((id) => {
@@ -120,7 +123,7 @@ export function createTraffic(g, { seed = 1, max = 80, radius = 250, year = null
       const own = lanes.get(lk(e, a.dir, a.lane)), i = own.indexOf(a);
       if (i + 1 < own.length) { const b = own[i + 1]; lead(b.s - a.s, b.len, b.v); }
       else if (a.next) { // the first one on the next edge
-        const ne = a.next.e, nl = lanes.get(lk(ne, a.next.dir, Math.min(a.lane, ne.lanes - 1)));
+        const ne = a.next.e, nl = lanes.get(lk(ne, a.next.dir, Math.min(a.lane, lanesOf(ne, a.next.dir) - 1)));
         if (nl?.length) lead(rem + nl[0].s, nl[0].len, nl[0].v);
       }
       for (const o of obstacles) { // the player's vehicle (or anything else on the road) ahead in this lane
@@ -155,11 +158,11 @@ export function createTraffic(g, { seed = 1, max = 80, radius = 250, year = null
       if (a.s >= a.e.len) { // into the next edge
         const nx = a.next || chooseNext(a);
         holders.set(n, a.id); a.prevE = a.e; a.held = n;
-        a.s -= a.e.len; a.e = nx.e; a.dir = nx.dir; a.lane = Math.min(a.lane, a.e.lanes - 1); a.next = null; a.wait = 0;
+        a.s -= a.e.len; a.e = nx.e; a.dir = nx.dir; a.lane = Math.min(a.lane, lanesOf(a.e, a.dir) - 1); a.next = null; a.wait = 0;
         if (a.s >= a.e.len) a.s = a.e.len - 0.01;
       }
       if (a.held != null && (a.s > HOLD || startNode(a.e, a.dir) !== a.held)) { if (holders.get(a.held) === a.id) holders.delete(a.held); a.held = null; }
-      pointAt(a.e, a.s, a.dir, laneOffset(a.lane), tmp);
+      pointAt(a.e, a.s, a.dir, laneOff(a.e, a.dir, a.lane), tmp);
       a.x = tmp[0]; a.y = tmp[1]; a.h = tmp[2];
       // fade
       const d = Math.hypot(a.x - focus.x, a.y - focus.y);
@@ -177,8 +180,8 @@ export function createTraffic(g, { seed = 1, max = 80, radius = 250, year = null
   }
   /** Place an agent (scripted scenes, tests): {e, dir, s, kind (VEH index, default a sedan), v}. */
   function add({ e, dir = 1, s = 0, kind = VEH.findIndex((k) => k.id === "sedan"), v = 0, lane = null }) {
-    const group = VEH[kind].cls, ln = lane ?? (e.lanes > 1 && group !== "bike" ? 0 : e.lanes - 1);
-    pointAt(e, s, dir, laneOffset(ln), tmp);
+    const group = VEH[kind].cls, nl = lanesOf(e, dir), ln = lane ?? (nl > 1 && group !== "bike" ? 0 : nl - 1);
+    pointAt(e, s, dir, laneOff(e, dir, ln), tmp);
     const a = { id: nextId++, kind, group, len: LEN[group], e, dir, s, v, lane: ln, alpha: 1, x: tmp[0], y: tmp[1], h: tmp[2], state: "live", wait: 0, drv: 1, next: null, rnd: rng(seed * 7919 + nextId) };
     agents.push(a);
     return a;

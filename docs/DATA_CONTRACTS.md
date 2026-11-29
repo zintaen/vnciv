@@ -2333,3 +2333,66 @@ wader, hornbill, turtle, croc, dugong, fishes, otter, elephant, gaur, primate), 
 `pack_wildlife.py`. Loaded on first need in an idle moment by `ext/wildlife/sprites.js`; vector glyphs until then (or
 if it fails). Map-panel switch `wildlife` (group nature, off by default; in the Everything preset); click → species or
 migration card (`ext/wildlife/card.js`).
+
+## World core (phase S: web/js/core/, pipeline/build/core_*.py)
+
+One world for both views: the 2D atlas and the 3D role-play read the same modules and files, so the same place and time
+give the same roads (and, as the next steps land, the same clock, agents and places). Pure ES modules under
+`web/js/core/` (no DOM), each with a `*.test.mjs` run by `tests/test_core.py`.
+
+* `core/util.js`: the one copy of the small deterministic helpers: `hash01(i, salt)`, `hash2(a, b)`, `hashStr(s)`
+  (FNV-1a), `rng(seed)` / `rngStr(key)` (mulberry32), the map projection `lonLatToMap` / `mapToLonLat` (pipeline/geo.py
+  MapProjection + world.py frame), `haversineKm`, `EARTH_KM`, `PROJ`. The old per-module copies (hex.js, regions, wildlife,
+  people, street, game logic/quests/persona/live/traffic, layers model, sprites, sun, atmos, explore, terrain) import
+  or re-export these; outputs are bit-identical (golden values in util.test.mjs).
+
+### Roads (web/data/core/roads/<scene>.json + index.json; pipeline/build/core_roads.py)
+
+`uv run --group h3 python -m pipeline.build.core_roads [scene …]` (not an ext_ builder; `… core_roads coverage` writes
+only the tag-coverage report to data/interim/core_roads/coverage.json). One file per role-play scene of
+web/data/game/manifest.json (65; the two archipelago squares have no roads), from the OSM extract (2026-11-27), local
+metres around the scene origin (x east, y north; the scene files' frame), kept 150 m beyond the square. 7.5 MB raw,
+2.3 MB gzipped in all (hn 175 kB, hcm 170 kB, dn 241 kB gz).
+
+* `strings`: names, refs, destinations, turn-lane strings (indices below; −1 = none).
+* `nodes`: flat [x, y, …] (m): graph nodes = OSM nodes shared by two or more ways, way ends, control / sign nodes.
+* `ways`: one row per OSM way, fields `way_fields` = osm id, cls (0 motorway/trunk, 1 primary, 2 secondary, 3 tertiary,
+  4 residential/unclassified/living street/road, 5 pedestrian, 6 service, 7 footway/path/steps/cycleway), flags (bits
+  `flags`: oneway 1, reverse 2, roundabout 4, bridge 8, tunnel 16, unpaved 32, no_moto 64, no_car 128, alley 256,
+  law_no_moto 512), lanes, lanes_f, lanes_b, maxspeed, maxspeed_f, maxspeed_b (km/h; 0 = not mapped), width_dm, layer,
+  name, name_en, ref, dest, turn, turn_f, turn_b (string indices).
+* `edges`: [a, b, way, inner x, y, …] between consecutive graph nodes in the way's direction (inner vertices
+  Douglas–Peucker 1 m).
+* `ctrl`: [node, kind] with kind an index of `ctrl_kinds` (traffic_signals, stop, give_way, crossing, mini_roundabout).
+* `restrictions`: [from edge, via node, to edge, kind (no_left_turn, only_straight_on, …), scope?] (scope: the
+  restriction:conditional / restriction:<vehicle> / except tags verbatim).
+* `signs`: [code ("P.102", "P.127:50", OSM traffic_sign values), x, y, heading° (direction of the traffic that sees it,
+  atan2), edge, src (`sign_src`: 0 osm, 1 OSM data with an illustrative position, 2 law)].
+* `plates`: [name string, x, y, heading°]: blue street-name plates at junctions of 3+ ways.
+* `coverage`: the scene's tag coverage (below). `index.json`: per scene name, origin, half_m, counts, bytes and
+  coverage; the `rules` (the selection and placement rules as text) and the all-scene coverage summary.
+
+**Tag coverage** (OSM 2026-11-27, drivable ways = classes 0–4 and service inside the 65 squares, 48,509 ways, 7,148 km;
+share by length): oneway tagged 16.7 %, lanes 13.1 %, turn:lanes 0.2 %, maxspeed 7.7 %, width 0.2 %, layer/bridge/tunnel
+1.6 %, surface 30.9 %, name 53.3 %, name:en 10.1 %, ref 4.9 %, destination 0.2 %; 1,311 traffic_signals, 5,383
+crossings, 5 mini roundabouts, 0 stop / give_way nodes, 8 traffic_sign nodes, 507 turn restrictions with a via node in
+a square. Hà Nội, TP.HCM and Đà Nẵng are far better mapped (oneway 24–40 %, lanes 26–47 %, maxspeed 25–50 %, names 72 %)
+than most former seats (often < 5 % maxspeed, no signals). Untagged = the consumers' class rules, illustrative.
+
+**Signs** (QCVN 41:2024/BGTVT, source `core_qcvn41_2024`): OSM traffic_sign nodes as tagged; P.127 (maximum speed) with
+the OSM maxspeed where a way meets ways that all have another limit; P.102 (no entry) at the exit end of one-way
+streets where they meet other drivable ways (not where the street goes on as another way of the same name or class);
+P.123a / P.123b / P.124a for OSM no_left_turn / no_right_turn / no_u_turn restrictions, 8 m before the junction; P.104
+(no motorbikes) where a motorway (link) leaves roads open to motorbikes (Law 36/2024/QH15 Art. 25(3)). `core/roads.js
+signInfo(code)` gives the group and placeholder shape/colours (round red-rimmed prohibition, triangular warning, blue
+round mandatory, blue rectangular guide; fills of P/W/S illustrative until the sign art is drawn).
+
+**JS** `core/roads.js`: `decodeRoads(doc, keep?) → {nodes, edges, restr, signs, plates}` (edges carry cls, flags,
+oneway ±1/0, lanesF/B, maxF/B, layer, name, ref, osm), `allowed(e, dir)`, `forbidden(restr, from, node, to, group)`
+(time-conditional restrictions not applied; except=motorcycle honoured for motorbikes), `loadRoads(id)`, `signInfo`,
+`SIGN_GROUPS`. **Consumers**: the role-play (game/live.js) builds its drive graph from it (`drive/roads.js
+buildGraph(rows, {core})`: true junctions instead of 3 m snapping, OSM one-way and lane counts, maxspeed over the
+Circular 38 class limits, lights at the mapped traffic_signals and the junctions within 35 m of one; the scene's own
+rows when the file is missing); traffic keeps one-way streets and OSM turn restrictions. The 2D atlas draws every
+street of the squares from hex radius 110 px (ext/streets, switch `streets`, group transport, on by default) with
+one-way arrows and mapped lights from 250 px.

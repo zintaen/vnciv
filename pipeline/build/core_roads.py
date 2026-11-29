@@ -103,7 +103,7 @@ def read(sc, path=PBF):
                 continue
             ways[o.id] = ({k: t[k] for k in WAY_KEYS if k in t}, [n.ref for n in o.nodes], ll)
         elif o.is_relation() and t.get("type") == "restriction":
-            r = t.get("restriction") or next((v for k, v in t if k.startswith("restriction:")), None)
+            r = {k: v for k, v in t if k.startswith("restriction") or k == "except"}
             mem = [(m.type, m.ref, m.role) for m in o.members]
             rels.append((o.id, r, mem))
     rels = [r for r in rels if any(m[0] == "w" and m[1] in ways for m in r[2])]
@@ -186,8 +186,285 @@ def main(argv):
     build(argv)
 
 
+# --- the graph -------------------------------------------------------------------------------------------------------
+YES = ("yes", "true", "1")
+UNPAVED = {"unpaved", "dirt", "gravel", "ground", "sand", "grass", "earth", "mud", "compacted", "fine_gravel"}
+F_ONEWAY, F_REVERSE, F_ROUNDABOUT, F_BRIDGE, F_TUNNEL, F_UNPAVED, F_NO_MOTO, F_NO_CAR, F_ALLEY, F_LAW_NO_MOTO = (
+    1, 2, 4, 8, 16, 32, 64, 128, 256, 512)
+NUMRE = re.compile(r"^\s*(\d+(?:\.\d+)?)")
+SIGN = {"no_left_turn": "P.123a", "no_right_turn": "P.123b", "no_u_turn": "P.124a"}  # QCVN 41:2024 Art. 22
+RULES = [
+    "Map data © OpenStreetMap contributors, ODbL 1.0 (Geofabrik extract vietnam-261127.osm.pbf, 2026-11-27); this file "
+    "is a derived database under the ODbL.",
+    "Ways: every OSM way tagged highway=motorway…living_street/road (classes 0–4 as the scenes' roads), pedestrian (5), "
+    "service (6: driveways, alleys = hẻm/ngõ where tagged service=alley, parking aisles) and footway/path/steps/cycleway "
+    "(7: walked, not driven) with a vertex inside the scene square; kept up to 150 m beyond it so junctions just outside "
+    "connect, split where a way leaves that margin.",
+    "Topology: graph nodes are OSM nodes shared by two or more ways (true junctions; ways crossing without a shared node, "
+    "e.g. a bridge over a street, do not connect), way ends, and nodes carrying a control or sign tag. Edges run between "
+    "consecutive graph nodes along a way, in the way's direction; their inner vertices are simplified by Douglas–Peucker "
+    "at 1 m and rounded to the metre.",
+    "Tags kept as mapped: oneway (yes/true/1 forward, -1 reverse), junction=roundabout/circular (one-way), lanes, "
+    "lanes:forward/backward, turn:lanes (+ :forward/:backward), maxspeed (+ :forward/:backward, km/h; non-numeric values "
+    "dropped), width (m), layer, bridge, tunnel, surface (unpaved set: " + ", ".join(sorted(UNPAVED)) + "), name, name:en, "
+    "ref, destination, service=alley, access / motor_vehicle / motorcycle / motorcar = no. highway=motorway and "
+    "motorway_link are one-way as OSM's convention implies.",
+    "Law-derived: motorbikes may not use expressways (highway=motorway and motorway_link): Law 36/2024/QH15 on Road Traffic "
+    "Order and Safety, Art. 25(3); a P.104 (Cấm xe máy, QCVN 41:2024/BGTVT Art. 22) sign is placed where a motorway link "
+    "leaves a road open to motorbikes.",
+    "Control nodes: highway=traffic_signals, stop, give_way, crossing, mini_roundabout as mapped. Untagged junctions get "
+    "no control here; the consumers' class rules (illustrative, labelled so) decide right of way and any extra lights.",
+    "Turn restrictions: type=restriction relations whose via member is a node; from/to are the edges of the from/to "
+    "ways at that node; the scope (restriction:conditional hours, restriction:<vehicle>, except) is kept verbatim as a fifth field. Their sign (P.123a no left turn, P.123b no right turn, P.124a no U-turn; QCVN 41:2024 Art. 22) "
+    "stands 8 m before the junction on the right of the from edge: the restriction is OSM data, the sign's position is "
+    "illustrative.",
+    "Signs: OSM traffic_sign nodes as tagged (src 0); P.127 maximum speed (QCVN 41:2024 Art. 22) with the OSM maxspeed "
+    "where a way with it meets other ways that all have another limit (src 1: value from OSM, position "
+    "illustrative); P.102 no entry (Cấm đi ngược chiều) at the exit end of one-way streets where they meet other drivable ways (not where the street goes on as another way of the same name, or of the same class and one-way) (src 1); P.104 "
+    "at motorway entries (src 2, law). Sign art: placeholder shapes per QCVN 41:2024 group (Art. 12, 29, 33, 38).",
+    "Street-name plates: blue plates (QCVN 41:2024 Art. 38 guide-sign colours) with the OSM name at junctions of 3 or "
+    "more ways, one per named way at the corner on its right, at most one per name every 150 m.",
+]
+
+
+def parse_int(v):
+    m = NUMRE.match(v or "")
+    return int(float(m[1])) if m else 0
+
+
+def way_row(wid, t, strs):
+    hw = t["highway"]
+    cls = CLS[hw]
+    f = 0
+    ow = t.get("oneway")
+    if ow in YES or (t.get("junction") in ("roundabout", "circular") and ow != "no") or (
+            hw in ("motorway", "motorway_link") and ow != "no"):
+        f |= F_ONEWAY
+    elif ow in ("-1", "reverse"):
+        f |= F_ONEWAY | F_REVERSE
+    if t.get("junction") in ("roundabout", "circular"):
+        f |= F_ROUNDABOUT
+    if t.get("bridge") not in (None, "no"):
+        f |= F_BRIDGE
+    if t.get("tunnel") not in (None, "no"):
+        f |= F_TUNNEL
+    if t.get("surface") in UNPAVED:
+        f |= F_UNPAVED
+    if "no" in (t.get("access"), t.get("motor_vehicle"), t.get("motorcycle")):
+        f |= F_NO_MOTO
+    if "no" in (t.get("access"), t.get("motor_vehicle"), t.get("motorcar")):
+        f |= F_NO_CAR
+    if hw in ("motorway", "motorway_link"):
+        f |= F_NO_MOTO | F_LAW_NO_MOTO
+    if t.get("service") == "alley":
+        f |= F_ALLEY
+    w = NUMRE.match(t.get("width") or "")
+    return [wid, cls, f, parse_int(t.get("lanes")), parse_int(t.get("lanes:forward")),
+            parse_int(t.get("lanes:backward")), parse_int(t.get("maxspeed")),
+            parse_int(t.get("maxspeed:forward")), parse_int(t.get("maxspeed:backward")),
+            round(float(w[1]) * 10) if w else 0, parse_int(t.get("layer")) if re.match(r"^-?\d+$", t.get("layer", "")) else 0,
+            strs(t.get("name")), strs(t.get("name:en")), strs(t.get("ref")),
+            strs(t.get("destination") or t.get("destination:ref")), strs(t.get("turn:lanes")),
+            strs(t.get("turn:lanes:forward")), strs(t.get("turn:lanes:backward"))]
+
+
+WAY_FIELDS = ["osm", "cls", "flags", "lanes", "lanes_f", "lanes_b", "maxspeed", "maxspeed_f", "maxspeed_b", "width_dm",
+              "layer", "name", "name_en", "ref", "dest", "turn", "turn_f", "turn_b"]
+
+
+def along(pts, d, side, rev=False):
+    """The point d m along a polyline (from its end when rev), `side` m to the right of travel → (x, y, heading°)."""
+    p = pts[::-1] if rev else pts
+    for (ax, ay), (bx, by) in zip(p, p[1:]):
+        L = math.hypot(bx - ax, by - ay)
+        if L >= d or (bx, by) == p[-1]:
+            t = min(1.0, d / L) if L else 0
+            hx, hy = ((bx - ax) / L, (by - ay) / L) if L else (1, 0)
+            return (round(ax + (bx - ax) * t + hy * side, 1), round(ay + (by - ay) * t - hx * side, 1),
+                    round(math.degrees(math.atan2(hy, hx))))
+        d -= L
+    return None
+
+
+def build_scene(c, raw):
+    H, K = c["half_m"], c["half_m"] + PAD_M
+    strs_l, strs_i = [], {}
+
+    def strs(v):
+        if v is None:
+            return -1
+        if v not in strs_i:
+            strs_i[v] = len(strs_l)
+            strs_l.append(v)
+        return strs_i[v]
+
+    tagged = raw["nodes"]
+    runs = []  # (way id, [(ref, (x, y))])
+    for wid, (t, refs, ll) in raw["ways"].items():
+        cur = []
+        for r, p in zip(refs, ll):
+            q = local(c, *p) if p else None
+            if q and abs(q[0]) <= K and abs(q[1]) <= K:
+                cur.append((r, q))
+                continue
+            if len(cur) > 1:
+                runs.append((wid, cur))
+            cur = []
+        if len(cur) > 1:
+            runs.append((wid, cur))
+    runs = [(w, r) for w, r in runs if any(abs(q[0]) <= H and abs(q[1]) <= H for _, q in r)]
+    uses = Counter(ref for _, r in runs for ref, _ in r)
+    gnode = set(uses[r] > 1 and r for r in uses) - {False}
+    for _, r in runs:
+        gnode.add(r[0][0])
+        gnode.add(r[-1][0])
+        gnode.update(ref for ref, _ in r if ref in tagged)
+    nodes, nid = [], {}
+
+    def node(ref, q):
+        if ref not in nid:
+            nid[ref] = len(nodes)
+            nodes.append((round(q[0]), round(q[1])))
+        return nid[ref]
+
+    ways, wix, edges, epts, run_end = [], {}, [], [], set()  # run_end: (edge, 0 = its a end / 1 = b end)
+    for wid, r in runs:
+        if wid not in wix:
+            wix[wid] = len(ways)
+            ways.append(way_row(wid, raw["ways"][wid][0], strs))
+        seg, first = [r[0]], len(edges)
+        for ref, q in r[1:]:
+            seg.append((ref, q))
+            if ref in gnode:
+                a, b = node(*seg[0]), node(ref, q)
+                pts = [p for _, p in seg]
+                inner = rdp(pts, 1.0)[1:-1]
+                if a != b or len(pts) > 2:
+                    edges.append([a, b, wix[wid]] + [round(v) for p in inner for v in p])
+                    epts.append(pts)
+                seg = [(ref, q)]
+        if len(edges) > first:
+            run_end.add((first, 0))
+            run_end.add((len(edges) - 1, 1))
+    # adjacency for signs / plates
+    adj = [[] for _ in nodes]
+    for k, e in enumerate(edges):
+        adj[e[0]].append(k)
+        if e[1] != e[0]:
+            adj[e[1]].append(k)
+    ctrl = sorted([nid[ref], CTRL.index(t["highway"])] for ref, (_, _, t) in tagged.items()
+                  if ref in nid and t.get("highway") in CTRL)
+    signs = []
+    for ref, (_, _, t) in tagged.items():
+        if ref in nid and "traffic_sign" in t:
+            x, y = nodes[nid[ref]]
+            signs.append([t["traffic_sign"], x, y, 0, -1, 0])
+    # restrictions with a via node
+    restr = []
+    for rid, kind, mem in raw["restrictions"]:
+        via = [m[1] for m in mem if m[0] == "n" and m[2] == "via"]
+        fw = [m[1] for m in mem if m[0] == "w" and m[2] == "from"]
+        tw = [m[1] for m in mem if m[0] == "w" and m[2] == "to"]
+        if len(via) != 1 or via[0] not in nid or not fw or not tw or not kind:
+            continue
+        # kind: restriction=*, else the one restriction:conditional / restriction:<vehicle> value; scope kept as text
+        scope = ";".join(f"{k}={v}" for k, v in sorted(kind.items()) if k != "restriction")
+        kind = kind.get("restriction") or (next(iter(kind.values())) if len(kind) == 1 else None)
+        if not kind:
+            continue
+        v = nid[via[0]]
+        fe = [k for k in adj[v] if ways[edges[k][2]][0] == fw[0]]
+        te = [k for k in adj[v] if ways[edges[k][2]][0] == tw[0]]
+        if not fe or not te:
+            continue
+        kind = kind.partition(" @ ")[0].strip()
+        restr.append([fe[0], v, te[0], kind] + ([scope] if scope else []))
+        code = SIGN.get(kind.strip())
+        if code:
+            e = edges[fe[0]]
+            p = along(epts[fe[0]], 8, 3.5, rev=e[1] == v)
+            if p:
+                signs.append([code, p[0], p[1], p[2], fe[0], 1])
+    # at the ends of each way's run (where a way meets others): P.102 against a one-way's flow, P.127 when the limit
+    # differs from every other way there, P.104 where a motorway (link) leaves roads open to motorbikes
+    for k, e in enumerate(edges):
+        w = ways[e[2]]
+        fl = w[2]
+        for side, end in ((0, e[0]), (1, e[1])):
+            if (k, side) not in run_end:
+                continue
+            others = [ways[edges[j][2]] for j in adj[end] if j != k and ways[edges[j][2]][0] != w[0]]
+            if not any(o[1] <= 6 for o in others):  # only where another drivable way meets
+                continue
+            fwd = side == 0  # entering at a = travelling a→b
+            allowed = not (fl & F_ONEWAY) or (bool(fl & F_REVERSE) != fwd)
+            p = along(epts[k], 6, 3.5, rev=not fwd)  # 6 m in, on the right of whoever enters here
+            if not p:
+                continue
+            if not allowed:  # unless the street goes on as another way (same name, or same class one-way)
+                if w[1] <= 6 and not any((o[11] == w[11] >= 0) or (o[1] == w[1] and o[2] & F_ONEWAY) for o in others):
+                    signs.append(["P.102", p[0], p[1], p[2], k, 1])
+                continue
+            ms = w[6] or (w[7] if fwd else w[8])
+            if ms and w[1] <= 4 and all(o[6] != ms for o in others):
+                signs.append([f"P.127:{ms}", p[0], p[1], p[2], k, 1])
+            if fl & F_LAW_NO_MOTO and any(not (o[2] & F_NO_MOTO) for o in others):
+                signs.append(["P.104", p[0], p[1], p[2], k, 2])
+    # street-name plates
+    plates, last = [], {}
+    for v, ks in enumerate(adj):
+        if len(ks) < 3:
+            continue
+        seen = set()
+        for k in ks:
+            w = ways[edges[k][2]]
+            if w[11] < 0 or w[1] == 7 or w[11] in seen:
+                continue
+            seen.add(w[11])
+            x, y = nodes[v]
+            if any(math.hypot(x - a, y - b) < 150 for a, b in last.get(w[11], ())):
+                continue
+            p = along(epts[k], 7, 6, rev=edges[k][1] == v)
+            if p and abs(p[0]) <= H and abs(p[1]) <= H:
+                plates.append([w[11], p[0], p[1], p[2]])
+                last.setdefault(w[11], []).append((x, y))
+    signs = [s for s in signs if abs(s[1]) <= K and abs(s[2]) <= K]
+    return dict(
+        schema=1, id=c["id"], name=c["name"], origin=dict(lon=c["lon"], lat=c["lat"]), half_m=H, pad_m=PAD_M,
+        osm_date=OSM_DATE, frame="local metres, x east, y north of the origin (as web/data/game/<scene>.json)",
+        way_fields=WAY_FIELDS, flags=dict(oneway=F_ONEWAY, reverse=F_REVERSE, roundabout=F_ROUNDABOUT, bridge=F_BRIDGE,
+                                         tunnel=F_TUNNEL, unpaved=F_UNPAVED, no_moto=F_NO_MOTO, no_car=F_NO_CAR,
+                                         alley=F_ALLEY, law_no_moto=F_LAW_NO_MOTO),
+        ctrl_kinds=list(CTRL), sign_src=["osm", "osm data, illustrative position", "law"],
+        strings=strs_l, nodes=[v for p in nodes for v in p], ways=ways, edges=edges, ctrl=ctrl, restrictions=restr,
+        signs=signs, plates=plates, coverage=coverage(c, raw))
+
+
 def build(only=()):
-    raise NotImplementedError
+    sc = [c for c in scenes() if not only or c["id"] in only]
+    raw = read(scenes())
+    OUT.mkdir(parents=True, exist_ok=True)
+    index = dict(schema=1, osm_date=OSM_DATE, sources=["h3_osm_vietnam", "law36_2024", "core_qcvn41_2024"],
+                 rules=RULES, scenes={})
+    old = OUT / "index.json"
+    if only and old.exists():
+        index["scenes"] = json.loads(old.read_text())["scenes"]
+    for c in sc:
+        out = build_scene(c, raw)
+        txt = json.dumps(out, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
+        (OUT / f"{c['id']}.json").write_text(txt)
+        cv = out["coverage"]
+        index["scenes"][c["id"]] = dict(
+            name=c["name"], lon=c["lon"], lat=c["lat"], half_m=c["half_m"], nodes=len(out["nodes"]) // 2, edges=len(out["edges"]), signals=sum(1 for k in out["ctrl"] if k[1] == 0),
+            restrictions=len(out["restrictions"]), signs=len(out["signs"]), plates=len(out["plates"]), bytes=len(txt),
+            coverage=dict(ways=cv["ways"], km=cv["km"], pct_km=cv["pct_km"], traffic_signs=cv["traffic_signs"]))
+    summary, _ = coverage_report(scenes(), raw)
+    index["coverage"] = dict(note="share of drivable ways (classes 0–4 and service) inside the scene squares carrying "
+                             "each tag group, by length; untagged ways fall back to the consumers' class rules "
+                             "(illustrative)", **summary)
+    (OUT / "index.json").write_text(json.dumps(index, ensure_ascii=False, separators=(",", ":")))
+    tot = sum(s["bytes"] for s in index["scenes"].values())
+    print(f"    wrote {len(sc)} scenes, {tot // 1024} kB in all")
 
 
 if __name__ == "__main__":

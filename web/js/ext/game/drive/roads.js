@@ -16,6 +16,8 @@
 //   crosses another one (both axes, split at 45° from the biggest road's heading); nodes within 35 m share one
 //   controller (dual carriageways, big junctions); a 60 s cycle (25 s green, 3 s yellow, 2 s all red per axis),
 //   offset by a hash of the group.
+import { allowed as canGo, forbidden } from "../../../core/roads.js";
+
 export const LANE_W = 3.25; // m (illustrative)
 export const SNAP = 3; // m
 const KMH = 1 / 3.6;
@@ -33,6 +35,7 @@ const hash = (n) => { let h = Math.imul(n ^ 0x9e3779b9, 0x85ebca6b); h ^= h >>> 
 
 /** Speed limit (m/s) on an edge for a vehicle group ("bike" | "car" | "big"). */
 export function limitOf(e, group = "car") {
+  if (e.maxF || e.maxB) return (e.maxF || e.maxB) * KMH; // OSM maxspeed where mapped
   if (e.urban) return (e.dual ? LIMITS.urban.dual : LIMITS.urban.single) * KMH;
   if (e.expressway) return LIMITS.expressway * KMH;
   const t = LIMITS.rural[group === "big" ? "bus" : group === "bike" ? "bike" : "car"];
@@ -44,9 +47,9 @@ export function limitOf(e, group = "car") {
  * (Float64Array flat), cum (Float64Array), len, cls, lanes, urban, dual, expressway}], near(x, y, maxD), stats}.
  * Options: lines (country road lines), half (the scene's half_m; country lines inside are dropped).
  */
-export function buildGraph(roads = [], { lines = [], half = Infinity } = {}) {
+export function buildGraph(roads = [], { lines = [], half = Infinity, core = null } = {}) {
   const polys = []; // {cls, urban, expressway, p: [x, y, …]}
-  for (const r of roads) if (r[0] <= 4 && r.length >= 5) polys.push({ cls: r[0], urban: true, expressway: false, p: r.slice(1) });
+  if (!core) for (const r of roads) if (r[0] <= 4 && r.length >= 5) polys.push({ cls: r[0], urban: true, expressway: false, p: r.slice(1) });
   for (const l of lines) { // country roads outside the scene square, cut exactly at its edge
     if (l.kind !== 1) continue;
     let cur = [];
@@ -94,6 +97,16 @@ export function buildGraph(roads = [], { lines = [], half = Infinity } = {}) {
   const uses = new Map();
   for (const o of polys) for (let i = 0; i < o.p.length; i += 2) { const k = key(o.p[i], o.p[i + 1]); uses.set(k, (uses.get(k) || 0) + 1); }
   const nodes = [], nodeOf = new Map(), edges = [];
+  if (core) { // the world core's OSM graph (core/roads.js decodeRoads(doc, DRIVABLE)): true junctions, no snapping
+    for (const n of core.nodes) { const k = key(n.x, n.y); if (!nodeOf.has(k)) nodeOf.set(k, nodes.length); nodes.push({ x: n.x, y: n.y, e: [], ctrl: n.ctrl }); }
+    for (const c of core.edges) {
+      const cls = Math.min(4, c.cls), rule = cls <= 1 ? 2 : 1;
+      const lanesF = c.oneway < 0 ? 0 : c.lanesF || rule, lanesB = c.oneway > 0 ? 0 : c.lanesB || rule;
+      const e = { id: edges.length, a: c.a, b: c.b, pts: c.pts, cum: c.cum, len: c.len, cls, lanes: Math.max(lanesF, lanesB), lanesF, lanesB,
+        oneway: c.oneway, urban: true, dual: cls <= 1, expressway: !!(c.flags & 512), maxF: c.maxF, maxB: c.maxB, name: c.name, ref: c.ref, layer: c.layer, osm: c.osm };
+      edges.push(e); nodes[e.a].e.push(e.id); if (e.b !== e.a) nodes[e.b].e.push(e.id);
+    }
+  }
   const node = (x, y) => {
     const k = key(x, y);
     if (!nodeOf.has(k)) { nodeOf.set(k, nodes.length); nodes.push({ x: Math.round(x), y: Math.round(y), e: [] }); }
@@ -106,7 +119,8 @@ export function buildGraph(roads = [], { lines = [], half = Infinity } = {}) {
     const len = cum.at(-1);
     if (len < 0.5 || (a === b && len < 5)) return;
     pts[0] = nodes[a].x; pts[1] = nodes[a].y; pts[pts.length - 2] = nodes[b].x; pts[pts.length - 1] = nodes[b].y;
-    const e = { id: edges.length, a, b, pts: Float64Array.from(pts), cum, len, cls: o.cls, lanes: o.cls <= 1 ? 2 : 1, urban: o.urban, dual: o.cls <= 1, expressway: o.expressway };
+    const lanes = o.cls <= 1 ? 2 : 1;
+    const e = { id: edges.length, a, b, pts: Float64Array.from(pts), cum, len, cls: o.cls, lanes, lanesF: lanes, lanesB: lanes, oneway: 0, urban: o.urban, dual: o.cls <= 1, expressway: o.expressway };
     edges.push(e); nodes[a].e.push(e.id); if (b !== a) nodes[b].e.push(e.id);
   };
   for (const o of polys) {
@@ -132,7 +146,12 @@ export function buildGraph(roads = [], { lines = [], half = Infinity } = {}) {
   }
   // traffic lights: candidate nodes, grouped when within GROUP m (a dual carriageway's or a big junction's several
   // nodes): one controller per group, the axes taken from the group's biggest road
-  const cand = nodes.map((n, i) => i).filter((i) => nodes[i].e.length >= 3 && nodes[i].e.some((id) => edges[id].cls <= 2));
+  // with the core graph: OSM highway=traffic_signals nodes and the junctions within GROUP m of one (mapped lights);
+  // without: the class rule above (illustrative)
+  const osmSig = core ? nodes.map((n, i) => i).filter((i) => nodes[i].ctrl === "traffic_signals") : [];
+  const cand = core
+    ? nodes.map((n, i) => i).filter((i) => nodes[i].ctrl === "traffic_signals" || (nodes[i].e.length >= 3 && osmSig.some((j) => Math.abs(nodes[j].x - nodes[i].x) < GROUP && Math.abs(nodes[j].y - nodes[i].y) < GROUP)))
+    : nodes.map((n, i) => i).filter((i) => nodes[i].e.length >= 3 && nodes[i].e.some((id) => edges[id].cls <= 2));
   const root = new Map(cand.map((i) => [i, i])), find = (i) => (root.get(i) === i ? i : find(root.get(i)));
   for (let u = 0; u < cand.length; u++) for (let v = u + 1; v < cand.length; v++) { // ponytail: O(k²) over candidates (≤ ~1,000)
     const p = nodes[cand[u]], q = nodes[cand[v]];
@@ -146,12 +165,12 @@ export function buildGraph(roads = [], { lines = [], half = Infinity } = {}) {
     for (const i of members) for (const id of nodes[i].e) if (!refE || edges[id].cls < refE.cls) { refE = edges[id]; refH = outHeading(edges[id], i); }
     const axes = members.map((i) => new Map(nodes[i].e.map((id) => [id, Math.abs(Math.cos(outHeading(edges[id], i) - refH)) >= Math.SQRT1_2 ? 0 : 1])));
     const big = [0, 1].map((k) => members.some((i, m) => nodes[i].e.some((id) => axes[m].get(id) === k && edges[id].cls <= 2)));
-    if (!big[0] || !big[1]) continue; // secondary or bigger on both axes, else no conflict worth a light
+    if (!core && (!big[0] || !big[1])) continue; // secondary or bigger on both axes, else no conflict worth a light
     const offset = hash(r * 7919 + 13) * LIGHT.cycle;
-    members.forEach((i, m) => { if (nodes[i].e.length >= 3) { nodes[i].light = { offset, axis: axes[m], group: r }; lights++; } });
+    members.forEach((i, m) => { if (nodes[i].e.length >= 3 || nodes[i].ctrl === "traffic_signals") { nodes[i].light = { offset, axis: axes[m], group: r }; lights++; } });
     signals++;
   }
-  const g = { nodes, edges, lights, signals };
+  const g = { nodes, edges, lights, signals, restr: core?.restr || null, mapped: !!core };
   g.near = nearIndex(g);
   g.stats = { nodes: nodes.length, edges: edges.length, lights, signals, km: edges.reduce((s, e) => s + e.len, 0) / 1000 };
   return g;
@@ -191,6 +210,11 @@ export function pointAt(e, s, dir = 1, off = 0, out = [0, 0, 0]) {
 }
 /** Lateral offset (m, right of the centre line) of lane i (0 = next to the centre line). */
 export const laneOffset = (i) => (i + 0.5) * LANE_W;
+/** Lanes of edge e in direction dir (+1 a→b), at least 1. */
+export const lanesOf = (e, dir) => Math.max(1, (dir > 0 ? e.lanesF : e.lanesB) ?? e.lanes);
+/** Lateral offset of lane i on edge e in direction dir: a one-way road's lanes are centred on its centre line. */
+export const laneOff = (e, dir, i) => (i + 0.5) * LANE_W - (e.oneway ? (lanesOf(e, dir) * LANE_W) / 2 : 0);
+export { canGo, forbidden };
 
 /** A grid of segments over flat polylines: each(x, y, r, f(polyline index, flat index of the segment start)). Cells
  * are filled by stepping along each segment (not its bounding box: long diagonals stay cheap). */

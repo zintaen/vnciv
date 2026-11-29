@@ -95,12 +95,16 @@ async function bootFetch(url) {
   return (p && (await p)) || fetch(url);
 }
 
+// Called when a file could not be fetched at all (offline, connection lost; not an HTTP error): set once the map is up,
+// it tells the user why a theme or layer they picked shows nothing.
+let onNetFail = null;
 async function loadJSON(name, optional = false) {
   try {
     const r = await bootFetch(`data/${name}.json`);
     if (!r.ok) throw new Error(`data/${name}.json: HTTP ${r.status}`);
     return safeColors(await r.json());
   } catch (err) {
+    if (err instanceof TypeError) onNetFail?.(name);
     if (optional) return null;
     throw err;
   }
@@ -127,6 +131,7 @@ const DATA_NAME = /^[a-z0-9_-]+$/;
 const snapshotModule = import("./render/snapshot.js").catch(() => null);
 
 const PANEL_W = 394; // city panel width + margins (css #city-panel)
+const PANEL_OVER_DOCK = "(min-width: 701px) and (max-width: 1180px) and (min-height: 501px), (min-width: 1001px) and (max-width: 1180px)";
 // The top bar's height: 40 px, two rows (74 px) on narrow desktops and tablets (style.css).
 let topH = 0; // cached; re-read after a resize
 if (typeof addEventListener === "function") addEventListener("resize", () => { topH = 0; });
@@ -833,8 +838,10 @@ async function main() {
       const y0 = topbarH(), top = sheet ? sheets.top() ?? cam.h * 0.45 : null;
       return { x0: 0, y0, x1: cam.w, y1: sheet ? Math.max(y0 + 120, top) : cam.h - (EMBED ? 26 : 56) }; // (embed: no dock, only the maker badge)
     }
-    const dl = d.l, dr = d.r;
-    const x1 = cam.w - dr - (panelOpen && cam.w > 760 ? PANEL_W : 0);
+    // (up to 1180 px an open panel covers the right dock: css/style.css "--dock-right: 0px !important", same query)
+    const panelW = panelOpen && cam.w > 760 ? PANEL_W : 0;
+    const dl = d.l, dr = panelW && matchMedia(PANEL_OVER_DOCK).matches ? 0 : d.r;
+    const x1 = cam.w - dr - panelW;
     return { x0: Math.min(dl, x1 - 100), y0: topbarH(), x1, y1: cam.h - (EMBED ? 26 : 52) }; // above the lens dock (embed: the maker badge)
   }
 
@@ -941,7 +948,9 @@ async function main() {
   function setLens(lens) {
     if (lens && !lens.values) {
       wantLens = lens;
-      lensValues(lens).then((v) => { if (wantLens === lens) { wantLens = null; if (v) setLens(lens); else url.schedule(); } });
+      // On a slow connection the map changes only when the file lands: say so if it takes more than a moment.
+      const slow = setTimeout(() => { if (wantLens === lens) ui?.toast(t("Loading {name}…", { name: t(lens.name) })); }, 500);
+      lensValues(lens).then((v) => { clearTimeout(slow); if (wantLens === lens) { wantLens = null; if (v) setLens(lens); else url.schedule(); } });
       url.schedule();
       return;
     }
@@ -1204,6 +1213,7 @@ async function main() {
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => (toastEl.hidden = true), 1800);
   };
+  onNetFail = () => toast(t("Could not load this part of the map: check the connection and try again."));
   ui = createUi(app, {
     toast,
     sheets,
@@ -1749,7 +1759,7 @@ async function main() {
       if (hit && !cond.classList.contains("crowded")) shut();
       cond.classList.toggle("crowded", hit);
     };
-    const queue = () => { crowdQ ||= requestAnimationFrame(crowd); };
+    const queue = () => { if (!crowdQ) { crowdQ = 1; queueMicrotask(crowd); } }; // a microtask, not a frame: idle stays at 0 rAF
     new MutationObserver(queue).observe(document.body, { attributes: true, attributeFilter: ["class", "style"] }); // panel-open, dock-open, --dock-*
     new MutationObserver(queue).observe(document.body, { attributes: true, attributeFilter: ["hidden"], subtree: true }); // cards, legend
     if (typeof ResizeObserver === "function") { const ro = new ResizeObserver(queue); ro.observe(cond); const lg = document.getElementById("legend"); if (lg) ro.observe(lg); }

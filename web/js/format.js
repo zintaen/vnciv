@@ -8,8 +8,12 @@ let coll = null; // (made on first use: building a collator is a few ms of the p
 export const viOrder = (a, b) => (coll ??= new Intl.Collator("vi").compare)(a, b);
 /** A plain number string ("1.5", "-0.04") with the language's decimal mark. */
 export const dec = (x) => (VI ? String(x).replace(".", ",") : String(x));
-/** x.toFixed(d) with the language's decimal mark. */
-export const fixed = (x, d = 0) => dec(x.toFixed(d));
+/** x to d decimals, halves away from zero (4.05 → "4.1": toFixed gives "4.0", as 4.05 is stored as 4.0499…), with the
+ *  language's decimal mark. */
+export const fixed = (x, d = 0) => {
+  const k = 10 ** d, r = Math.sign(x) * Math.round(Math.abs(x) * k * (1 + Number.EPSILON)) / k;
+  return dec((Number.isFinite(r) ? r : x).toFixed(d));
+};
 
 const UNITS = [[1e12, "T"], [1e9, "B"], [1e6, "M"], [1e3, "K"]];
 // A value that rounds up to 1000 of a unit reads as 1 of the next one ("1.0M", not "1000K"; e.g. 999,600 people).
@@ -42,7 +46,13 @@ export const money = (n) => (n == null || Number.isNaN(n) ? "–" : neg(n, (v) =
 let nf = null; // one formatter (toLocaleString builds one per call: thousands of calls while the map starts)
 export const int = (n) => (n == null || Number.isNaN(n) ? "–" : (nf ??= new Intl.NumberFormat(LOCALE)).format(Math.round(n)));
 export const dollars = (n) => (n == null || Number.isNaN(n) ? "–" : neg(Math.round(n), (v) => "$" + int(v)));
-export const pct = (x, d = 1) => (x == null ? "–" : fixed(x * 100, d) + "%");
+// A non-zero share too small for d decimals reads "<0.1%" (or ">−0.1%"), never "0.0%" / "-0.0%" (a $8.5M FDI share).
+export function pct(x, d = 1) {
+  if (x == null || Number.isNaN(x)) return "–";
+  const v = x * 100, step = 10 ** -d;
+  if (v !== 0 && Math.abs(v) < step / 2) return `${v < 0 ? ">−" : "<"}${fixed(step, d)}%`;
+  return fixed(v, d) + "%";
+}
 
 export function yieldValue(y, v) {
   return y.unit === "usd" ? money(v) : y.unit === "tonnes" ? (v == null ? "–" : compact(v) + (VI ? "\u00a0tấn" : " t")) : compact(v);

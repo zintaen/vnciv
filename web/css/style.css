@@ -172,7 +172,7 @@ body:has(.tl-card:not([hidden])) .conditions { --cond-l: 324px; }
 @media (min-width: 701px) and (max-width: 1180px) and (min-height: 501px), (min-width: 1001px) and (max-width: 1180px) {
   body.panel-open { --dock-right: 0px !important; }
   body.panel-open #city-panel { z-index: 13; }
-  body.dock-open.panel-open .map-attrib { right: 384px; } /* (left of the panel: the dock still fills the corner under it) */ }
+  body.dock-open.panel-open .map-attrib { right: 384px; max-width: calc(100vw - 388px - var(--dock-left, 0px)); } /* (left of the panel: the dock still fills the corner under it; the strip, as wide as the window, began off-screen at the left: an 820 px tablet lost the OSM credit) */ }
 /* a docked story moves the legend to the top right: with the storms / History card at the left there is no room for the
    row between them (1024 px, the storm stories: the weather chip covered the legend's title and ✕; up to ~1640 px with a
    province panel open too); phones hide it the same way below */

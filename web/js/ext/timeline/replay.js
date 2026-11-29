@@ -34,7 +34,7 @@ const bandOf = (kt) => (Number.isFinite(kt) ? (kt < 34 ? 0 : kt < 64 ? 1 : 2) : 
 const colorOf = (b) => (b < 0 ? NO_WIND : BANDS[b].color);
 const smooth = (a, b, x) => { const u = Math.max(0, Math.min(1, (x - a) / (b - a))); return u * u * (3 - 2 * u); };
 
-export function createReplay(app, T, { onClose } = {}) {
+export function createReplay(app, T, { onClose, onOpen } = {}) {
   const M = app.motion, w = app.w, raw = w.raw, grid = w.grid;
   const R = grid.R, reach = REACH_KM / (raw.km_per_unit || 0.2);
   let session = null; // {kind, close(), pause?(), speed?(), follow?(on), skip?()}
@@ -65,6 +65,7 @@ export function createReplay(app, T, { onClose } = {}) {
     skipBtn.hidden = !skip; skipBtn.textContent = skip; skipBtn.title = skip;
     if (!bar.contains(document.activeElement)) opener = document.activeElement;
     bar.hidden = false;
+    onOpen?.();
   }
   function setPaused(p) {
     pauseBtn.textContent = p ? "▶" : "❚❚";
@@ -648,8 +649,13 @@ function injectStyle() {
 .rp-all { display: block; margin-bottom: 6px; font-size: 12px; text-decoration: underline; }
 .rp-merge { display: block; margin-top: 8px; font-size: 13px; text-decoration: underline; }
 @media (max-width: 700px), (max-height: 500px) and (max-width: 1000px) { .rp-bar { bottom: 62px; padding: 6px 8px; } .rp-note:not(.rp-caveat) { display: none; }
-  /* a city sheet (z 25) or a dock sheet (z 24), 55dvh tall, would cover the bar: sit just above it */
-  body:is(.panel-open, .dock-open) .rp-bar { bottom: calc(55vh + 8px); bottom: calc(55dvh + 8px); } }`;
+  /* a city sheet (z 25) or a dock sheet (z 24) would cover the bar: sit just above its top edge (app/sheet.js
+     --sheet-top: half, peek or full), without the wind legend (the reading names the band in its colour): the bar and
+     its legend covered the storm of a story step (a landscape phone: all of the map strip above the sheet) */
+  body:is(.panel-open, .dock-open) .rp-bar { bottom: calc(100vh - var(--sheet-top, 45vh) + 8px); bottom: calc(100dvh - var(--sheet-top, 45dvh) + 8px); }
+  body:is(.panel-open, .dock-open) .rp-legend { display: none; } }
+/* a landscape phone: ~150 px of map above the sheet, the bar in its right corner instead of across its middle */
+@media (max-height: 500px) and (max-width: 1000px) { body:is(.panel-open, .dock-open) .rp-bar { left: auto; right: 8px; transform: none; width: min(320px, 42vw); } }`;
   const el = document.createElement("style");
   el.id = "rp-style";
   el.textContent = css;

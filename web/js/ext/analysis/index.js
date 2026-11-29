@@ -640,7 +640,12 @@ export async function install(app) {
       if (!opts.fromHash) opener = document.activeElement;
       app.setMode(MODE);
     } else if (opts.fromHash) render();
-    else changed();
+    else {
+      // already open, under a province sheet picked since (phones: its Charts / Compare tabs did nothing visible):
+      // back above it, as app.ui.dock() puts a newly opened dock
+      document.body.classList.add("dock-front");
+      changed();
+    }
     if (!opts.fromHash) setTimeout(() => q(".an-tabs [aria-pressed=true]")?.focus({ preventScroll: true }), 0);
     return true;
   }
@@ -781,6 +786,9 @@ export async function install(app) {
 function injectStyle() {
   const css = `
 .an-dock { padding: 0; }
+/* the width follows the window like buildDock()'s (a zoom from 100 to 150 % kept the 1366 px width, 574 px of a 960 px
+   window, and left no map beside an open province panel); advisors.css does the same for its dock */
+@media (min-width: 701px) and (min-height: 501px), (min-width: 1001px) { .app-dock.an-dock { width: clamp(420px, 42vw, 620px); } }
 .an-root { padding: 10px 14px 16px; font-size: 13px; color: var(--ink); }
 .an-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .an-head h2 { margin: 0; font: 600 18px var(--serif); color: var(--gold-bright); }

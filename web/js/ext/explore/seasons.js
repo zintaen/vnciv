@@ -177,13 +177,33 @@ export function installSeasons(app) {
     tooltip: (it) => `<b>${esc(it.name)}</b><br>${esc(it.sub)}<br><span class="muted">${esc(t("Season calendar"))}</span>`,
   });
 
+  // Desktop: a dock moves the map legend to the top right of the map (style.css body.dock-open #legend), the corner the
+  // calendar sits in: the calendar starts below it (its height changes with the lens and its ▸ details).
+  const legend = document.getElementById("legend");
+  function fit() {
+    let top = "", max = "";
+    if (on && !app.isMobile?.() && legend && !legend.hidden && document.body.classList.contains("dock-open")) {
+      const l = legend.getBoundingClientRect(), p = panel.getBoundingClientRect();
+      if (l.height && Math.min(l.right, p.right) - Math.max(l.left, p.left) > 2) {
+        top = `${Math.round(l.bottom + 8)}px`;
+        max = `calc(100vh - ${Math.round(l.bottom + 8)}px - 86px)`; // (the default's 140 - 54: clear of the year bar)
+      }
+    }
+    panel.style.top = top;
+    panel.style.maxHeight = max;
+  }
+  if (legend && typeof ResizeObserver === "function") new ResizeObserver(fit).observe(legend);
+  addEventListener("resize", fit);
+
   let opener = null;
   async function setOn(v) {
-    if (!!v === on) return;
+    // asked for while open but under a province sheet picked since (phones): back above it (app/api.js dock-front)
+    if (!!v === on) { if (on) document.body.classList.add("dock-front"); return; }
     on = !!v;
     if (on) opener = document.activeElement;
     const had = panel.contains(document.activeElement);
     panel.hidden = !on;
+    fit();
     document.body.classList.toggle("xp-cal-on", on);
     app.invalidate?.();
     app.emit?.("seasoncal", on);
@@ -214,11 +234,12 @@ export function installSeasons(app) {
 }
 
 export const SEASONS_CSS = `
-.xp-cal { position: fixed; right: calc(10px + var(--dock-right, 0px)); top: calc(var(--topbar-h, 40px) + 54px); z-index: 16; width: min(340px, calc(100vw - 20px)); max-height: calc(100vh - var(--topbar-h, 40px) - 140px); overflow: auto; padding: 8px 12px 10px; font-size: 12.5px; color: var(--ink); box-sizing: border-box; }
+.xp-cal { --xp-r: calc(10px + var(--dock-right, 0px)); position: fixed; right: var(--xp-r); top: calc(var(--topbar-h, 40px) + 54px); z-index: 16; width: min(340px, calc(100vw - var(--xp-r) - 10px - var(--dock-left, 0px))); max-height: calc(100vh - var(--topbar-h, 40px) - 140px); overflow: auto; padding: 8px 12px 10px; font-size: 12.5px; color: var(--ink); box-sizing: border-box; }
 .xp-cal[hidden] { display: none; }
 /* beside an open province panel, not over it (12 + 370 + 12: like #lens-area) */
-@media (min-width: 701px) and (min-height: 501px), (min-width: 1001px) { body.panel-open .xp-cal { right: calc(394px + var(--dock-right, 0px)); }
-  body.panel-open:has(.tl-card:not([hidden])) .xp-cal { width: min(340px, calc(100vw - 728px - var(--dock-left, 0px) - var(--dock-right, 0px))); } } /* (and clear of the History card) */
+@media (min-width: 701px) and (min-height: 501px), (min-width: 1001px) { body.panel-open .xp-cal { --xp-r: calc(394px + var(--dock-right, 0px)); }
+  /* and clear of the History / storms card at the left (324 + 10), with or without a panel or a dock (150 % zoom: History + the borders) */
+  body:has(.tl-card:not([hidden])) .xp-cal { width: min(340px, calc(100vw - var(--xp-r) - 334px - var(--dock-left, 0px))); } }
 .xp-step { display: flex; align-items: center; gap: 6px; margin: 6px 0; }
 .xp-mon { font: 600 16px var(--serif); color: var(--gold-bright); min-width: 120px; text-align: center; }
 .xp-cal .tl-btn { background: none; border: 1px solid var(--line); border-radius: 4px; color: var(--gold-bright); cursor: pointer; min-width: 30px; height: 28px; padding: 0 8px; font: inherit; }

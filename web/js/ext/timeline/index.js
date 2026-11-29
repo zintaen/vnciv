@@ -40,11 +40,14 @@ export async function install(app) {
   let history = null, forest = null;
   app.loadData("history").then((h) => { history = h; renderMarks(); if (card?.kind === "history") showHistory(); });
 
-  // before the card: Esc closes a replay first. On phones the storms card steps aside while a storm replays.
+  // before the card: Esc closes a replay first. On phones the card (storms, History, an event) steps aside while a
+  // replay plays and comes back after it: above a sheet the bar rises into the card (the 2025 merger of a story step
+  // ran over an open History card).
   let cardAside = false;
-  const replay = createReplay(app, T, { onClose: (kind) => {
-    if (kind === "storms" && cardAside) { cardAside = false; cardEl.hidden = !card || (card.kind === "storms" && cramped()); }
-  } });
+  const replay = createReplay(app, T, {
+    onOpen: () => { if (app.isMobile?.() && !cardEl.hidden) { cardAside = true; cardEl.hidden = true; } },
+    onClose: () => { if (cardAside) { cardAside = false; cardEl.hidden = !card || (card.kind === "storms" && cramped()); } },
+  });
 
   let year = null; // null = now
   let asked = null; // the year last asked for (hash, slider, keys) before clamping: a lens with a wider range gets it back
@@ -332,7 +335,7 @@ export async function install(app) {
     }
     cardEl.setAttribute("aria-label", head);
     cardEl.innerHTML = `<div class="tl-card-head"><span>${esc(head)}</span><button type="button" class="icon-btn tl-card-close" aria-label="${esc(t("Close"))}">✕</button></div><div class="tl-card-body">${body}</div>`;
-    cardEl.hidden = card.kind === "storms" && cramped();
+    cardEl.hidden = cardAside || (card.kind === "storms" && cramped());
   }
   // The History list: filtered by category chip and search text, grouped by era; each era is its own <ol> that the
   // browser skips rendering while off-screen (content-visibility).
@@ -373,9 +376,8 @@ export async function install(app) {
   cardEl.addEventListener("click", (ev) => {
     if (ev.target.closest(".tl-card-close")) return closeCard();
     const go = ev.target.closest(".rp-go");
-    const aside = () => { if (app.isMobile?.()) { cardAside = true; cardEl.hidden = true; } };
-    if (go) { aside(); return void replay.storms([+go.dataset.i], year); }
-    if (ev.target.closest(".rp-all")) { aside(); return void replay.storms(stormsOf(year).map((s) => T.storms.indexOf(s)), year); }
+    if (go) return void replay.storms([+go.dataset.i], year);
+    if (ev.target.closest(".rp-all")) return void replay.storms(stormsOf(year).map((s) => T.storms.indexOf(s)), year);
     if (ev.target.closest(".rp-merge")) {
       play(false);
       if (shown63) setYear(mergerYear); // crossing into 2025 plays it
@@ -554,7 +556,12 @@ export async function install(app) {
     setYear(null, { internal: true }); // the accumulation plays over the lens as published (its last year)
     replay.forest(forest, app.state.lens);
   };
-  $(".tl-hist-btn").onclick = () => (card?.kind === "history" ? (card = null, renderCard()) : showHistory(-1));
+  $(".tl-hist-btn").onclick = () => {
+    // phones: History asked for during a replay ends it (the bar would sit over the card); a History card that stepped
+    // aside for it comes back
+    if (app.isMobile?.() && replay.kind) { const back = cardAside; replay.close(); if (back && card?.kind === "history") return; }
+    if (card?.kind === "history") { card = null; renderCard(); } else showHistory(-1);
+  };
   rangeEl.addEventListener("input", () => {
     const v = +rangeEl.value, [, b] = range(); // before play(false): its renderControl writes the old year back
     play(false);
@@ -628,6 +635,16 @@ function injectStyle() {
   background: none; cursor: pointer; pointer-events: auto; }
 #turn.tl .tl-mark::before { content: ""; position: absolute; left: 8.5px; bottom: 2px; width: 7px; height: 7px; border-radius: 50%;
   border: 1px solid #17110a; background: #ecd08e; box-sizing: border-box; }
+/* A narrow map between a left dock (the data hub, an advisor) and the province panel (1024–1180 px: ~190–280 px of
+   #lens-area, the container): the slider goes first, then the bar takes two lines, so ›, ▶ and 📜 stay on the map
+   instead of running under the panel. */
+@container (max-width: 330px) { #turn.tl .tl-track { display: none; } }
+@container (max-width: 270px) { #turn.tl { flex-wrap: wrap; justify-content: center; row-gap: 4px; } }
+@media (min-width: 701px) and (min-height: 501px), (min-width: 1001px) {
+  body.panel-open .tl-card { --tl-r: 382px; }
+  /* the History card and the docked legend (top left, top right) need 300 + 230 px and margins: in less (#lens-area
+     under 546 px, the storms card's cramped() 570 px of map) the legend steps aside while the card is open */
+  @container (max-width: 545px) { body.dock-open:has(.tl-card:not([hidden])) #legend { display: none; } } }
 #yields .tl-chip { flex: none; align-self: center; font: 600 10px var(--sans); margin-right: -5px;
   color: var(--ink-dim); border: 1px solid var(--line); border-radius: 3px; padding: 0 3px; line-height: 14px; }
 #yields .yield.tl-yearly > span:nth-child(2) { text-decoration: underline dotted var(--gold-bright); text-underline-offset: 3px; }
@@ -635,7 +652,10 @@ function injectStyle() {
 .tl-fade { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; opacity: 1; transition: opacity .7s ease; }
 .tl-fade.out { opacity: 0; }
 /* --minimap-h (main.js): the card ends above the minimap in the same corner */
-.tl-card { position: fixed; top: calc(var(--topbar-h) + 10px); left: calc(12px + var(--dock-left, 0px)); width: 300px;
+/* --tl-r: an open province panel; the card stays inside the map left between the docks and the panel (1024 px, the
+   data hub + a province: ~190 px), instead of running over the panel's title */
+.tl-card { position: fixed; top: calc(var(--topbar-h) + 10px); left: calc(12px + var(--dock-left, 0px));
+  width: min(300px, calc(100vw - 24px - var(--dock-left, 0px) - var(--dock-right, 0px) - var(--tl-r, 0px)));
   max-height: min(60vh, 460px, calc(100vh - var(--topbar-h) - 34px - var(--minimap-h, 0px))); overflow: auto;
   z-index: 20; padding: 8px 10px 10px; font-size: 13px; color: var(--ink); }
 .tl-card-head { display: flex; justify-content: space-between; align-items: center; font-family: var(--serif); color: var(--gold-bright);

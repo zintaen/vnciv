@@ -1,6 +1,6 @@
 // Lens dock: a quick row (Terrain + the 3 most recent lenses), a grouped lens picker, and a rich legend with a
 // histogram of hex values whose ramp can be hovered or dragged to highlight a band of values on the map.
-import { compact, dec, esc, fixed, int, money } from "../format.js";
+import { compact, dec, esc, fixed, int, money, pct } from "../format.js";
 import { lensScale } from "../world.js";
 import { rampColor, parseHex } from "../color.js";
 import { icon, glyph } from "./icon.js";
@@ -21,7 +21,7 @@ export function formatLensValue(lens, v) {
   switch (lens.format) {
     case "category": { const c = lens.categories?.[Math.round(v)]?.name; return c != null ? t(c) : t("no data"); }
     case "usd": return money(v);
-    case "pct": return fixed(v * 100, v < 0.1 ? 1 : 0) + "%";
+    case "pct": return pct(v, v < 0.1 ? 1 : 0);
     case "int": return intish(v) + (lens.unit?.startsWith("people") ? " /km²" : lens.unit ? " " + t(lens.unit) : "");
     case "minutes": return t("{n} min", { n: fixed(v, 0) });
     case "years": return t("{n} yrs", { n: fixed(v, 1) });
@@ -389,6 +389,7 @@ export function initLensDock(opts) {
     legend.querySelector(".lg-more").onclick = () => {
       legendExpanded = !legendExpanded;
       renderLegend();
+      legend.querySelector(".lg-more")?.focus(); // (the legend was rebuilt: keep the keyboard on the button)
     };
     legend.querySelector(".lg-cats").onclick = (e) => {
       const b = e.target.closest(".lg-cat");
@@ -451,6 +452,7 @@ export function initLensDock(opts) {
       // Beside a docked dashboard the legend is a compact strip; this expands it (and remembers it for the session).
       legendExpanded = !legendExpanded;
       renderLegend();
+      legend.querySelector(".lg-more")?.focus(); // (the legend was rebuilt: keep the keyboard on the button)
     };
     wireScale(legend.querySelector(".lg-scale"));
     drawHist();

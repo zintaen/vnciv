@@ -14,5 +14,12 @@ eq(f.money(-2.4e6), vi ? "−$2,4\u00a0tr" : "−$2.4M");
 eq(f.money(-2), "−$2");
 eq(f.dollars(-2), "−$2");
 eq(f.pct(0.1234), vi ? "12,3%" : "12.3%");
+eq(f.pct(0.00022), vi ? "<0,1%" : "<0.1%"); // a non-zero share never reads 0.0%
+eq(f.pct(-0.00041), vi ? ">−0,1%" : ">−0.1%");
+eq(f.pct(0.003, 0), "<1%");
+eq(f.pct(0), vi ? "0,0%" : "0.0%");
+eq(f.pct(0.0405), vi ? "4,1%" : "4.1%"); // NSO 4.05 rounds half up, not toFixed's 4.0
+eq(f.fixed(-14.85, 1), vi ? "-14,9" : "-14.9");
+eq(f.fixed(0, 1), vi ? "0,0" : "0.0");
 eq(f.compact(999.6e9), vi ? "1,00\u00a0nghìn\u00a0tỷ" : "1.00T");
 console.log(L, process.exitCode ? "FAILED" : "ok");

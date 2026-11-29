@@ -214,14 +214,16 @@ export function install(app) {
   }
 
   // --- toggles -----------------------------------------------------------------------------------------------------------
-  // The card shows once growth is switched on (a story's step too), or seasons in the Map panel: not for the passive
-  // default, nor when code puts that default back (a story's close or Back restoring the layers popped the rice card up
-  // over the map and the province sheet).
+  // The card shows once growth is switched on (a story's step too), or seasons by the reader (the Map panel, a preset,
+  // the search box): not for the passive default, nor inside a story (its steps, and its close or Back restoring the
+  // layers, which run before the mode ends, popped the rice card up over the map and the province sheet). What a story
+  // asks for (its growth steps, its Season-calendar months) is "story": put back when the story ends.
   let cardWanted = false;
-  const inPanel = () => document.getElementById("lens-picker")?.hidden === false;
+  const want = () => { cardWanted = app.mode === "story" ? cardWanted || "story" : true; };
+  app.on?.("mode", ({ name } = {}) => { if (name !== "story" && cardWanted === "story") { cardWanted = false; renderCard(); } });
   const set = (k, needs) => (v) => {
     on[k] = !!v;
-    if (on[k] && (k === "growth" || (k === "seasons" && inPanel()))) cardWanted = true;
+    if (on[k] && (k === "growth" || (k === "seasons" && app.mode !== "story"))) want();
     if (on[k] && needs) needs();
     if (k === "growth" && !on[k] && replayCancel) replay();
     sway.reset();
@@ -298,7 +300,7 @@ export function install(app) {
   /** The month the rice and flood layers show: 1–12, or null for this month (Vietnam time). The Season calendar's. */
   function setMonth(m) {
     monthPick = m >= 1 && m <= 12 ? m : null;
-    if (monthPick != null) cardWanted = true;
+    if (monthPick != null) want();
     sway.setMonth(month());
     renderCard();
     app.requestDraw();

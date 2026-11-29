@@ -218,6 +218,10 @@ export function install(app) {
     }
   });
   app.on("camera", place);
+  app.on("resize", place); // a rotation, a dock or sheet: the hex moves on screen without a camera change
+  // a tap on the rest of the UI (History, a lens, a story) closes it, like a popover: a panel opening over the card's
+  // place left the card on top of it (z 20 after it in the DOM)
+  document.addEventListener("pointerdown", (e) => { if (!card.hidden && !card.contains(e.target) && e.target !== canvas) hideCard(); }, true);
   app.ui.esc.register({ id: "hexcard", el: card, isOpen: () => !card.hidden, close: () => hideCard() }); // one Esc: the card only, then the province
   app.on("mode", hideCard);
   window.addEventListener("keydown", (e) => {

@@ -329,6 +329,11 @@ export function createEscStack() {
     for (const L of layers) {
       const o = openOf(L);
       if (o && !L.was) { L.at = ++seq; L.from = recent.findLast((el) => !L.el?.contains(el)) || null; }
+      // closed some other way than Esc while focus was inside its element (its ✕ from the keyboard: the province panel's
+      // left focus on <body>): the same hand-back
+      const ae = typeof document !== "undefined" ? document.activeElement : null;
+      if (!o && L.was && L.had && !shown(ae) && shown(L.from)) L.from.focus({ preventScroll: true });
+      L.had = o && !!L.el?.contains(ae);
       L.was = o;
     }
   }

@@ -231,9 +231,11 @@ async function frame1(o) {
   await rendered();
   const warmMs = ps.at(-1); // (the view was rendered once while settling: this one re-uses the cached glyph tiles)
   mapMod ??= await import(new URL("js/render/map.js", document.baseURI));
-  mapMod.clearGlyphTiles?.(); // the recorded render paints every glyph tile again, so their stamps are seen
+  // the recorded render paints the terrain glyphs straight into the cache (no cached tile bitmaps), so their stamps are seen
+  const tiles = mapMod.setGlyphTiles ? (mapMod.setGlyphTiles(() => false), true) : false;
   D.rec = [];
   await rendered();
+  if (tiles) mapMod.setGlyphTiles((dpr) => dpr < 2);
   for (let k = 0; k < (o.frames ?? 2); k++) await raf();
   const rec = D.rec;
   D.rec = null;
@@ -246,6 +248,9 @@ async function frame1(o) {
   if (!cacheCv || blit < 0) return { error: "no cache blit seen", cam: [cam.x, cam.y, cam.scale] };
   const off = rec[blit].b;
   const css = (b, o2) => [(b[0] + o2[0]) / dpr, (b[1] + o2[1]) / dpr, (b[2] + o2[0]) / dpr, (b[3] + o2[1]) / dpr];
+  // the cache may be painted at a lower dpr than the screen (main.js STATIC_DPR) and scaled up when blitted
+  const kc = (off[2] - off[0]) / cacheCv.width;
+  const cssC = (b, o2) => [(b[0] * kc + o2[0]) / dpr, (b[1] * kc + o2[1]) / dpr, (b[2] * kc + o2[0]) / dpr, (b[3] * kc + o2[1]) / dpr];
   const onScreen = (b) => b[2] > 0 && b[3] > 0 && b[0] < cam.w && b[1] < cam.h;
   const texts = [], sprites = [], large = [], seenT = new Set();
   const take = (r, b, where) => {
@@ -269,8 +274,8 @@ async function frame1(o) {
   // through the tile's blit; the tile blits themselves are not sprites
   const tileAt = new Map();
   for (const r of rec) if (r.c === cacheCv && r.op === "i" && r.l === "step:40" && r.src instanceof HTMLCanvasElement) tileAt.set(r.src, [r.b[0], r.b[1]]);
-  for (const r of rec) if (r.c === cacheCv && !tileAt.has(r.src)) take(r, css(r.b, [off[0], off[1]]), "static");
-  for (const r of rec) { const t = tileAt.get(r.c); if (t) take(r, css(r.b, [off[0] + t[0], off[1] + t[1]]), "static"); }
+  for (const r of rec) if (r.c === cacheCv && !tileAt.has(r.src)) take(r, cssC(r.b, [off[0], off[1]]), "static");
+  for (const r of rec) { const t = tileAt.get(r.c); if (t) take(r, cssC([r.b[0] + t[0], r.b[1] + t[1], r.b[2] + t[0], r.b[3] + t[1]], [off[0], off[1]]), "static"); }
   for (let i = blit + 1; i < rec.length; i++) { const r = rec[i]; if (r.c === main) take(r, css(r.b, [0, 0]), "frame"); }
 
   // overlaps

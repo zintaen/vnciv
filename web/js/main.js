@@ -133,6 +133,7 @@ const PANEL_W = 394; // city panel width + margins (css #city-panel)
 let topH = 0; // cached; re-read after a resize
 if (typeof addEventListener === "function") addEventListener("resize", () => { topH = 0; });
 const topbarH = () => topH || (topH = document.getElementById("topbar")?.offsetHeight || 40);
+const PREFETCH_PX = 90; // css px from the cache's edge at which a pan starts painting the next cache in the background
 const CACHE_MARGIN = 160; // css px of map rendered beyond each edge of the viewport, so short pans are a blit
 const PAN_LEAD = 0.6; // a pan that runs off the cache re-renders it shifted this share of the margin ahead
 const DOUBLE_MS = 260;
@@ -230,6 +231,10 @@ async function main() {
     cam.flyTo = (...args) => { fly(...args); if (!motion.userEnabled && cam.flight) cam.flight.ms = 1; };
   }
   let dpr = 1;
+  // The cached static map is painted at most at STATIC_DPR device px per css px (a dpr-3 phone: 2): 2.25× fewer pixels
+  // to paint per render; the frame then scales it up (one bilinear blit). The motion layers stay at the full dpr.
+  const STATIC_DPR = 2;
+  const cdpr = () => Math.min(dpr, STATIC_DPR);
   let hits = [];
   let queued = false;
   let userMoved = false;
@@ -346,12 +351,12 @@ async function main() {
     const m = margin / s;
     const ox = lead ? lead[0] * PAN_LEAD * m : 0, oy = lead ? lead[1] * PAN_LEAD * m : 0;
     return {
-      x0: v.x0 - m + ox, y0: v.y0 - m + oy, x1: v.x1 + m + ox, y1: v.y1 + m + oy, s, dpr,
+      x0: v.x0 - m + ox, y0: v.y0 - m + oy, x1: v.x1 + m + ox, y1: v.y1 + m + oy, s, dpr: cdpr(),
       cssW: cam.w + 2 * margin, cssH: cam.h + 2 * margin,
     };
   }
   function sizeFor(cv, vp) {
-    const W = Math.ceil(vp.cssW * dpr), H = Math.ceil(vp.cssH * dpr);
+    const W = Math.ceil(vp.cssW * vp.dpr), H = Math.ceil(vp.cssH * vp.dpr);
     if (cv.width !== W || cv.height !== H) {
       cv.width = W;
       cv.height = H;
@@ -487,7 +492,7 @@ async function main() {
       const hw = (cam.w / 2 + CACHE_MARGIN) / s, hh = (cam.h / 2 + CACHE_MARGIN) / s;
       const y0 = cy - hh, sh = (2 * hh) / WARM_STRIPS;
       for (let k = 0; k < WARM_STRIPS; k++) {
-        warm.jobs.push({ x0: cx - hw, x1: cx + hw, y0: y0 + k * sh, y1: y0 + (k + 1) * sh, s, dpr });
+        warm.jobs.push({ x0: cx - hw, x1: cx + hw, y0: y0 + k * sh, y1: y0 + (k + 1) * sh, s, dpr: cdpr() });
       }
     }
     if (warm.jobs.length) warm.handle = idle(runWarm);
@@ -529,6 +534,12 @@ async function main() {
     // Re-render when the cache misses the view, when the zoom has settled, or when a zoom-in gets too blurry.
     // A pinch counts as moving: the scale changes every pointer event, and re-rendering each one would stall.
     const settling = moving || gestureZoom;
+    // A pan nearing the cache's edge: the next cache (led that way) is painted in the background before it runs off.
+    if (covers && bootAt && !soon.gen && !gestureZoom && !fade.vp && Math.abs(ratio - 1) <= 1e-3) {
+      const mx = PREFETCH_PX / cam.scale;
+      const lead = [v.x0 - c.x0 < mx ? -1 : c.x1 - v.x1 < mx ? 1 : 0, v.y0 - c.y0 < mx ? -1 : c.y1 - v.y1 < mx ? 1 : 0];
+      if ((lead[0] || lead[1]) && c.cssW > cam.w) renderStaticSoon(lead);
+    }
     if ((!covers || (!settling && Math.abs(ratio - 1) > 1e-3) || ratio > 2) && !holdStatic(c, v, ratio)) {
       // A pure pan (same layer, same zoom) that ran off an edge: lead the new cache in that direction.
       const pan = sameKey && cam.scale === c.s && !gestureZoom
@@ -558,7 +569,7 @@ async function main() {
     }
     ctx.imageSmoothingEnabled = true;
     if (!cache.cv.width || !cache.cv.height) { /* (nothing rendered yet) */ }
-    else if (k === 1) {
+    else if (k === 1 && vp.dpr === dpr) {
       // At rest and while panning the cache lands 1:1 on whole device pixels: at a sub-pixel offset the browser
       // filtered every pixel (bilinear), ~22 ms a frame on a 4x-throttled phone at dpr 3 instead of ~3 ms for a copy
       // (round 22; the map may sit up to half a device pixel off the overlays).
@@ -597,8 +608,11 @@ async function main() {
   let bootAt = 0, holdUntil = 0, holdTimer = 0;
   // the startup batch's render, spread over several tasks (renderStaticSoon): the cache still covers the view
   // (and the first render, while the loading screen still covers the map)
-  const deferStatic = (c, v, ratio) => !document.hidden && (c ? !!(bootAt && performance.now() - bootAt <= BOOT_MS && cache.cv.width && !fade.vp &&
-    v.x0 >= c.x0 && v.y0 >= c.y0 && v.x1 <= c.x1 && v.y1 <= c.y1 && Math.abs(ratio - 1) <= 1e-3) : !bootAt && !!document.getElementById("loading"));
+  // Progressive paint (round 3 of the 2D stream): whenever the old cache still covers the view at this zoom or a
+  // closer one (a toggle, data landing, a pan that has not run off, a zoom-in settling), the new render is spread over
+  // tasks of ~8 ms (renderStaticSoon) while the old picture stays on screen, so input is never blocked by it.
+  const deferStatic = (c, v, ratio) => !document.hidden && (c ? !!(bootAt && cache.cv.width && !fade.vp &&
+    v.x0 >= c.x0 && v.y0 >= c.y0 && v.x1 <= c.x1 && v.y1 <= c.y1 && ratio >= 1 - 1e-3 && ratio <= 2) : !bootAt && !!document.getElementById("loading"));
   function holdStatic(c, v, ratio) {
     const now = performance.now();
     const inside = c && cache.cv.width && v.x0 >= c.x0 && v.y0 >= c.y0 && v.x1 <= c.x1 && v.y1 <= c.y1;

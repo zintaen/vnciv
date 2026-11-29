@@ -215,7 +215,7 @@ export function* drawStaticSteps(ctx, vp, w, opts) {
   // 4. Biome + relief glyphs (terrain view only, readable sizes only).
   lap("grid"); yield;
   yield* upTo(Z.GLYPHS);
-  if (!opts.lens && Rpx > GLYPHS_MIN_RPX) drawGlyphTiles(ctx, vp, w, { Rpx, s, lod });
+  if (!opts.lens && Rpx > GLYPHS_MIN_RPX) { yield* glyphTileSteps(ctx, vp, w, { Rpx, s, lod }); worldT(); }
   lap("glyphs"); yield;
 
   // 5. Rivers and borders, clipped to the world rectangle.
@@ -231,7 +231,7 @@ export function* drawStaticSteps(ctx, vp, w, opts) {
   // 6. City tiles.
   lap("rivers+borders"); yield;
   yield* upTo(Z.CITIES);
-  drawCityTiles(ctx, w, Rpx, s, lod, opts.selectedCity || null, vp);
+  yield* cityTileSteps(ctx, w, Rpx, s, lod, opts.selectedCity || null, vp);
   lap("cities"); yield;
 
   // 7. Sea mist around the edges of the known world.
@@ -259,42 +259,70 @@ export function drawStatic(ctx, vp, w, opts) {
 
 // The terrain glyphs (textures, fields, every stamp: render/art/terrain.js) depend only on the world and the zoom, so
 // they are rendered into world-anchored tiles of GLYPH_TILE css px, cached, and blitted: a pan re-renders only the
-// tiles that come into view (country zoom: ~60 ms → a few ms per re-render). A tile draws the cells round it with a
+// tiles that come into view (country zoom: ~60 ms → a few ms per re-render; desktop, see glyphTileSteps for phones). A tile draws the cells round it with a
 // margin of 2 hex radii (the tallest stamp) clipped to itself, so neighbouring tiles meet without a seam. LRU, kept
 // under about twice the static cache's pixels.
 const GLYPH_TILE = 256;
+let GLYPH_TILES = (dpr) => dpr < 2; // (see glyphTileSteps: on a dpr-2/3 screen the tile uploads cost more than the stamps)
+export function setGlyphTiles(fn) { GLYPH_TILES = fn; }
 let glyphTiles = new WeakMap(); // world → {map: key → canvas (insertion order = LRU), px}
 /** Drop the cached glyph tiles (web/dev/sweep.js, to record what a tile draws). */
 export function clearGlyphTiles() { glyphTiles = new WeakMap(); }
-function drawGlyphTiles(ctx, vp, w, { Rpx, s, lod }) {
-  const dpr = vp.dpr || 1, T = GLYPH_TILE / s, n = Math.round(GLYPH_TILE * dpr), R = w.grid.R;
+/** Glyph tiles painted / re-used since load (tools and tests). */
+export const glyphTileStats = { painted: 0, reused: 0 };
+function* glyphTileSteps(ctx, vp, w, { Rpx, s, lod }) {
+  const dpr = vp.dpr || 1, keep = GLYPH_TILES(dpr), R = w.grid.R;
+  // cached tiles on dpr < 2 screens; on a dpr-2/3 phone each tile is painted straight into the canvas under a clip (the
+  // uploads of cached tile bitmaps cost more than the stamps there), tile by tile: either way the step
+  // yields after every painted tile, so a render spread over tasks (main.js renderStaticSoon) never blocks for long
+  const css = GLYPH_TILE, T = css / s, n = Math.round(css * dpr);
   let C = glyphTiles.get(w);
   if (!C) glyphTiles.set(w, (C = { map: new Map(), px: 0 }));
   const budget = 2 * ctx.canvas.width * ctx.canvas.height + 8 * n * n;
   const ix0 = Math.floor(vp.x0 / T), ix1 = Math.floor(vp.x1 / T), iy0 = Math.floor(vp.y0 / T), iy1 = Math.floor(vp.y1 / T);
   const base = `${s}|${dpr}|${w.smoothBase ? 1 : 0}|${lod}`;
-  ctx.save();
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  const cellsAround = (ix, iy) => {
+    const { r0, r1, c0, c1 } = w.grid.range(ix * T - 2 * R, iy * T - 2 * R, (ix + 1) * T + 2 * R, (iy + 1) * T + 2 * R);
+    const cells = [];
+    for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) cells.push(r * w.grid.cols + c);
+    return cells;
+  };
   for (let iy = iy0; iy <= iy1; iy++) for (let ix = ix0; ix <= ix1; ix++) {
+    if (!keep) { // straight into the canvas, clipped to this tile
+      ctx.save();
+      ctx.setTransform(dpr * s, 0, 0, dpr * s, -vp.x0 * dpr * s, -vp.y0 * dpr * s);
+      ctx.beginPath();
+      ctx.rect(ix * T, iy * T, T, T);
+      ctx.clip();
+      drawTerrainGlyphs(ctx, cellsAround(ix, iy), w, { Rpx, s, lod, bridges: true });
+      ctx.restore();
+      glyphTileStats.painted++;
+      yield;
+      continue;
+    }
     const key = `${base}|${ix}|${iy}`;
-    let cv = C.map.get(key);
-    if (cv) { C.map.delete(key); C.map.set(key, cv); } else {
-      cv = document.createElement("canvas");
-      cv.width = cv.height = n;
-      const g = cv.getContext("2d");
+    let cv = C.map.get(key), painted = false;
+    if (cv) { C.map.delete(key); C.map.set(key, cv); glyphTileStats.reused++; } else {
+      glyphTileStats.painted++;
+      painted = true;
+      // painted on an OffscreenCanvas and kept as an ImageBitmap (rasterised and immutable: a plain canvas used as a
+      // source may keep its recorded draw list and replay it on every blit)
+      const oc = typeof OffscreenCanvas === "function" ? new OffscreenCanvas(n, n) : Object.assign(document.createElement("canvas"), { width: n, height: n });
+      const g = oc.getContext("2d");
       g.setTransform(dpr * s, 0, 0, dpr * s, -ix * T * dpr * s, -iy * T * dpr * s);
-      const { r0, r1, c0, c1 } = w.grid.range(ix * T - 2 * R, iy * T - 2 * R, (ix + 1) * T + 2 * R, (iy + 1) * T + 2 * R);
-      const cells = [];
-      for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) cells.push(r * w.grid.cols + c);
-      drawTerrainGlyphs(g, cells, w, { Rpx, s, lod, bridges: true });
+      drawTerrainGlyphs(g, cellsAround(ix, iy), w, { Rpx, s, lod, bridges: true });
+      cv = oc.transferToImageBitmap ? oc.transferToImageBitmap() : oc;
       C.map.set(key, cv);
       C.px += n * n;
-      for (const [k, old] of C.map) { if (C.px <= budget) break; C.map.delete(k); C.px -= old.width * old.height; }
+      for (const [k, old] of C.map) { if (C.px <= budget) break; C.map.delete(k); C.px -= old.width * old.height; old.close?.(); }
     }
     // (the tiles' device offsets share one fractional part, so rounding keeps them edge to edge)
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.drawImage(cv, Math.round((ix * T - vp.x0) * s * dpr), Math.round((iy * T - vp.y0) * s * dpr));
+    ctx.restore();
+    if (painted) yield;
   }
-  ctx.restore();
 }
 
 // Past CITY_GROW_RPX a city hex cross-fades (to 1.75× that) into a lattice of tiles a quarter its size, fixed on the
@@ -326,7 +354,8 @@ function cityLattice(ctx, city, x, y, R, o) {
   ctx.globalAlpha = a0;
 }
 
-function drawCityTiles(ctx, w, Rpx, s, lod, selectedCity, vp) {
+// (a generator: at street zoom a city hex is a lattice of tiles, so the step yields after each city hex)
+function* cityTileSteps(ctx, w, Rpx, s, lod, selectedCity, vp) {
   const { grid } = w;
   const R = grid.R;
   // Only cities near the viewport: every tile is a cached sprite, and painting sprites for the whole country at a
@@ -340,6 +369,7 @@ function drawCityTiles(ctx, w, Rpx, s, lod, selectedCity, vp) {
     }
     const stateColor = w.stateColor[w.raw.owner[cell]] || [200, 200, 200];
     cityLattice(ctx, city, grid.cx(cell), grid.cy(cell), R, { Rpx, s, lod, stateColor, seed: cell, selected: city === selectedCity });
+    if (Rpx > CITY_GROW_RPX) yield;
   }
   // Big metros spill their mid-rise blocks into the most built-up neighbouring hexes, so a skyline reads as a
   // cluster across several hexes rather than one tower hex in a ring of suburbs.
@@ -349,6 +379,7 @@ function drawCityTiles(ctx, w, Rpx, s, lod, selectedCity, vp) {
     if (vp && (x < vp.x0 - m || x > vp.x1 + m || y < vp.y0 - m || y > vp.y1 + m)) continue;
     const stateColor = w.stateColor[w.raw.owner[cell]] || [200, 200, 200];
     cityLattice(ctx, spill, x, y, R, { Rpx, s, lod, stateColor, seed: cell });
+    if (Rpx > CITY_GROW_RPX) yield;
   }
 }
 
@@ -374,7 +405,7 @@ export function warmSprites(ctx, vp, w, opts = {}) {
     for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) cells.push(r * grid.cols + c);
     drawTerrainGlyphs(ctx, cells, w, { Rpx, s, lod });
   }
-  drawCityTiles(ctx, w, Rpx, s, lod, opts.selectedCity || null, vp);
+  for (const _ of cityTileSteps(ctx, w, Rpx, s, lod, opts.selectedCity || null, vp)); // (all at once here)
   const layers = (opts.layers || []).filter((l) => typeof l.warm === "function" && layerActive(l, Rpx));
   if (layers.length) {
     const { r0, r1, c0, c1 } = grid.range(vp.x0, vp.y0, vp.x1, vp.y1);

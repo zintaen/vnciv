@@ -63,7 +63,8 @@ import { smoothRegions, patchOf } from "./base.js";
 export const GLYPHS_MIN_RPX = 7;
 /** Hex radius (css px) past which upright stamps keep their on-screen size (see drawTerrainGlyphs). */
 export const GROW_RPX = 90;
-const PLANT_SUB = 0.2; // street zoom: the size of a cell copy in the planting lattice (≈ 25 copies a cell)
+const PLANT_SUB = 0.25; // street zoom: the size of a cell copy in the planting lattice (≈ 16 copies a cell)
+const PLANT_KEEP = 0.4; // the share of a cell's stamps each copy keeps (a different share per copy)
 const AREA_ART = new Set(["suburbBuild"]);
 
 /** Sprite cache counters, for profiling ({count, pixels, hits, misses, painted ms}). */
@@ -134,7 +135,7 @@ export function drawTerrainGlyphs(ctx, cells, w, { Rpx, s, lod, bridges } = {}) 
       for (const [ox, oy] of lattice) for (let m = 0, c0 = c++; m < pl.u.length; m++) {
         const st = pl.u[m];
         if (AREA_ART.has(STAMP_KIND.get(st.spr.canvas))) continue;
-        if (hash01(i * 64 + c0, 953 + m) < 0.3) continue; // each copy leaves out a different few: no two alike
+        if (hash01(i * 64 + c0, 953 + m) > PLANT_KEEP) continue; // each copy keeps a different few: no two alike
         const x = cx + ox + (st.x - cx) * gl, y = cy + oy + (st.y - cy) * gl;
         upright.push({ spr: st.spr, x, y, k: st.k, a: st.a * fade, z: y });
       }

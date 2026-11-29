@@ -60,7 +60,10 @@ if (lmT) {
   vec3 nW = normalize(normalize(vLmN) + 0.8 * (lmW.x * vec3(0.0, nx.y, nx.x) + lmW.y * vec3(ny.x, 0.0, ny.y) + lmW.z * vec3(nz.x, nz.y, 0.0)));
   normal = normalize((viewMatrix * vec4(nW, 0.0)).xyz);
 }
-roughnessFactor = clamp(lmRough[lmS] * (0.4 + 1.2 * lmR), 0.04, 1.0); metalnessFactor = lmMetal[lmS];`;
+#ifdef STANDARD
+roughnessFactor = clamp(lmRough[lmS] * (0.4 + 1.2 * lmR), 0.04, 1.0); metalnessFactor = lmMetal[lmS];
+#endif
+`; // (the look's clean tier wears a Lambert twin: no roughness there, look/shade.js)
 
 /**
  * The landmark material: vertex colours (baked AO) and, with spec.flood (linear rgb) and/or spec.windows (the kit's dark

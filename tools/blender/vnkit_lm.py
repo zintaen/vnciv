@@ -257,7 +257,7 @@ def surf_image(surf):
     if surf not in _TEX:
         sys.path.insert(0, os.path.join(ROOT, "tools"))  # noqa: F821
         import lm_textures as LT
-        a, _ = LT.maps(surf)
+        a = LT.maps(surf)[0]
         n = a.shape[0]
         im = bpy.data.images.new("lmtex_" + surf, n, n)
         rgba = np.concatenate([a[::-1], np.ones((n, n, 1))], -1)  # (Blender's rows start at the bottom)
@@ -290,7 +290,7 @@ def blend_materials(ob, A):
             a = nt.nodes.new("ShaderNodeVertexColor")
             a.layer_name = "Col"
             surf = surf_of(nm) if nm in MAT else "plain"
-            if SURF[surf] in range(1, 9):
+            if SURF[surf] >= 1:
                 im, tile = surf_image(surf)
                 tc = nt.nodes.new("ShaderNodeTexCoord")
                 mp = nt.nodes.new("ShaderNodeMapping")

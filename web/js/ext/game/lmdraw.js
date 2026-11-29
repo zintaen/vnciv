@@ -1,0 +1,166 @@
+// Landmarks in three.js (landmarks.json rows; landmarks.js shapes them): a row's kit model (tools/blender/vnkit_lm.py)
+// or its parametric form as a Mesh with its own material, so a crossfade can set its opacity; at night the model's
+// kit.json `night` (landmarks.js nightSpec) lights it without shadow-casting lights: a floodlight and lit windows are
+// emissive terms in its material, and accent anchors share a small pool of point lights near the eye (none in the
+// clean look). The scene's diorama (world.js) and the country layer (stream.js) both draw with it.
+import { BufferAttribute, BufferGeometry, DoubleSide, Mesh, MeshLambertMaterial, MeshStandardMaterial, PointLight, SRGBColorSpace, TextureLoader, Vector3 } from "../../vendor/three/three.module.js";
+import { shapes, nightSpec } from "./landmarks.js";
+import { getAsset, assetInfo, assetURL } from "./assets.js";
+
+/** Night 0..1, set by world.setDay from the day–night clock: every landmark material and the accent lights read it. */
+export const LM_NIGHT = { value: 0 };
+/** Calibration: floodlight strength (× the surface colour), accent pool size, candela, reach (m), eye range (m). */
+export const NIGHT_LM = { flood: 0.8, lights: 3, cd: 40, reach: 45, range: 400 };
+
+// --- surface detail: one code table (tools/blender/vnkit_lm.py SURF; the lma packs' vertex alpha, assets.js "surf") --
+// 0 plain, 1 plaster, 2 clay tiles, 3 yin-yang tiles, 4 brick, 5 stone, 6 wood, 7 paving, 8 moss, 9 metal, 10 glass,
+// 11 lacquer, 12 gilt, 13 slate / zinc, 14 trim, 15 grass. Class k > 0 lays tile k - 1 of the detail atlas
+// (web/assets/game/tex/lm_detail_{albedo,normal}.webp, tools/lm_textures.py: 4 × 4 tiles; the normal map's B is the
+// roughness variation) world-space triplanar, LM_TILE[k] metres a tile, with the class's roughness / metalness; porous
+// classes (plaster, brick, stone, trim) also get rain stains and a darker damp foot (procedural, world space).
+// The WebGL path only: gpu.js leaves an unhinted material as it is, so the WebGPU path draws the plain vertex colours.
+export const LM_TILE = [1, 2.0, 1.6, 1.6, 1.0, 2.4, 1.5, 3.2, 3.0, 2.0, 3.0, 1.5, 1.0, 2.0, 2.0, 3.0]; // (lm_textures.py TILE_M)
+const LM_ROUGH = [0.85, 0.88, 0.7, 0.72, 0.9, 0.85, 0.75, 0.88, 0.95, 0.4, 0.08, 0.3, 0.3, 0.55, 0.8, 0.95];
+const LM_METAL = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0.35, 0, 0, 0.5, 0.15, 0, 0]; // (low: the scene has no environment map for them to reflect)
+const TEX = { lmAlb: { value: null }, lmNrm: { value: null }, lmOn: { value: 0 } }; // shared by every landmark material
+let texP = null;
+function loadDetail() {
+  if (texP || !globalThis.document) return;
+  const ld = new TextureLoader();
+  texP = Promise.all(["albedo", "normal"].map((k) => ld.loadAsync(assetURL(`tex/lm_detail_${k}.webp`)))).then(([a, n]) => {
+    a.colorSpace = SRGBColorSpace; a.anisotropy = n.anisotropy = 8;
+    TEX.lmAlb.value = a; TEX.lmNrm.value = n; TEX.lmOn.value = 1;
+  }).catch((e) => console.warn("game: landmark textures", e));
+}
+const DETAIL_V = ["#include <common>\nattribute float surf;\nvarying float vSurf;\nvarying vec3 vLmP;\nvarying vec3 vLmN;",
+  "#include <project_vertex>\nvSurf = surf; vLmP = (modelMatrix * vec4(transformed, 1.0)).xyz; vLmN = normalize(mat3(modelMatrix) * objectNormal);"];
+const DETAIL_F = `uniform sampler2D lmAlb; uniform sampler2D lmNrm; uniform float lmOn; uniform float lmTile[16]; uniform float lmRough[16]; uniform float lmMetal[16];
+varying float vSurf; varying vec3 vLmP; varying vec3 vLmN;
+vec3 lmTex(sampler2D t, vec2 p, float k) { vec2 sc = vec2(0.25); return textureGrad(t, (vec2(mod(k, 4.0), floor(k / 4.0)) + clamp(fract(p), 0.002, 0.998)) * sc, dFdx(p) * sc, dFdy(p) * sc).rgb; }
+float lmH(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float lmN2(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(lmH(i), lmH(i + vec2(1.0, 0.0)), f.x), mix(lmH(i + vec2(0.0, 1.0)), lmH(i + vec2(1.0, 1.0)), f.x), f.y); }
+float lmFbm(vec2 p) { return lmN2(p) * 0.55 + lmN2(p * 2.07 + 3.1) * 0.3 + lmN2(p * 4.3 + 7.7) * 0.15; }`;
+const DETAIL_COLOR = `#include <color_fragment>
+int lmS = clamp(int(vSurf + 0.5), 0, 15); bool lmT = lmOn > 0.5 && lmS >= 1; float lmR = 0.5;
+vec3 lmW = pow(abs(normalize(vLmN)), vec3(4.0)); lmW /= lmW.x + lmW.y + lmW.z;
+vec3 lmP = vLmP / lmTile[lmS]; float lmK = float(lmS - 1);
+if (lmT) diffuseColor.rgb *= (lmTex(lmAlb, lmP.zy, lmK) * lmW.x + lmTex(lmAlb, lmP.xz, lmK) * lmW.y + lmTex(lmAlb, lmP.xy, lmK) * lmW.z) / 0.925;
+if (lmS == 1 || lmS == 4 || lmS == 5 || lmS == 14) { // weathering: rain stains under ledges, a darker damp foot
+  vec3 n = normalize(vLmN); vec2 nh = length(n.xz) > 1e-3 ? normalize(n.xz) : vec2(0.0, 1.0);
+  float u = dot(vLmP, vec3(-nh.y, 0.0, nh.x));
+  float k = 0.95 + 0.08 * lmFbm(vec2(u * 0.35, vLmP.y * 0.12)) - 0.1 * smoothstep(0.55, 0.85, lmFbm(vec2(u * 1.3, vLmP.y * 0.08)));
+  diffuseColor.rgb *= k * mix(0.8, 1.0, smoothstep(0.3, 1.6, vLmH));
+}`;
+const DETAIL_N = `#include <normal_fragment_maps>
+if (lmT) {
+  vec3 nx = lmTex(lmNrm, lmP.zy, lmK), ny = lmTex(lmNrm, lmP.xz, lmK), nz = lmTex(lmNrm, lmP.xy, lmK);
+  lmR = nx.b * lmW.x + ny.b * lmW.y + nz.b * lmW.z;
+  nx.xy = nx.xy * 2.0 - 1.0; ny.xy = ny.xy * 2.0 - 1.0; nz.xy = nz.xy * 2.0 - 1.0;
+  vec3 nW = normalize(normalize(vLmN) + 0.8 * (lmW.x * vec3(0.0, nx.y, nx.x) + lmW.y * vec3(ny.x, 0.0, ny.y) + lmW.z * vec3(nz.x, nz.y, 0.0)));
+  normal = normalize((viewMatrix * vec4(nW, 0.0)).xyz);
+}
+roughnessFactor = clamp(lmRough[lmS] * (0.4 + 1.2 * lmR), 0.04, 1.0); metalnessFactor = lmMetal[lmS];`;
+
+/**
+ * The landmark material: vertex colours (baked AO) and, with spec.flood (linear rgb) and/or spec.windows (the kit's dark
+ * blue glass, as world.js lights it), their emission at night (top = the model's height, m). surf: the geometry has
+ * the "surf" attribute (a kit model of an lma pack): a MeshStandardMaterial with the surface detail above; else Lambert.
+ */
+export function lmMaterial(spec = nightSpec(null), top = 20, o = {}, surf = false) {
+  const night = !!(spec.flood || spec.windows);
+  const m = surf ? new MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, ...o }) : new MeshLambertMaterial({ vertexColors: true, ...o });
+  if (!night && !surf) return m;
+  if (surf) loadDetail();
+  const f = spec.flood || [0, 0, 0], u = { uLmN: LM_NIGHT, uLmF: { value: new Vector3(f[0], f[1], f[2]).multiplyScalar(NIGHT_LM.flood) }, uLmTop: { value: Math.max(1, top) }, uLmW: { value: spec.windows ? 1 : 0 } };
+  m.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, u);
+    s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying float vLmH;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvLmH = position.y;");
+    s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying float vLmH;\nuniform float uLmN;\nuniform float uLmTop;\nuniform float uLmW;\nuniform vec3 uLmF;");
+    if (night) s.fragmentShader = s.fragmentShader.replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
+{ float lh = clamp(vLmH / uLmTop, 0.0, 1.0); // floodlit from the ground: brightest low, fading up the walls
+  totalEmissiveRadiance += uLmF * diffuseColor.rgb * uLmN * (1.1 - 0.75 * lh);
+  float kl = dot(vColor.rgb, vec3(0.3, 0.59, 0.11));
+  totalEmissiveRadiance += vec3(1.0, 0.72, 0.42) * 0.9 * uLmN * uLmW * step(kl, 0.16) * step(vColor.r + 0.04, vColor.b); }`);
+    if (!surf) return;
+    Object.assign(s.uniforms, TEX, { lmTile: { value: LM_TILE }, lmRough: { value: LM_ROUGH }, lmMetal: { value: LM_METAL } });
+    s.vertexShader = s.vertexShader.replace("#include <common>", DETAIL_V[0]).replace("#include <project_vertex>", DETAIL_V[1]);
+    s.fragmentShader = s.fragmentShader.replace("uniform vec3 uLmF;", "uniform vec3 uLmF;\n" + DETAIL_F)
+      .replace("#include <color_fragment>", DETAIL_COLOR).replace("#include <normal_fragment_maps>", DETAIL_N);
+  };
+  m.customProgramCacheKey = () => `lm${night ? 1 : 0}${surf ? 1 : 0}`;
+  return m;
+}
+
+const ACC = new Set(); // meshes with accent anchors (userData.accent)
+
+/** A landmark's kit model (its pack loaded) as a Mesh at the origin, lit by its kit.json `night`; null when not loaded. */
+export function modelMesh(name, o = {}) {
+  const a = getAsset(name);
+  if (!a) return null;
+  const info = assetInfo(name) || {}, spec = nightSpec(info.night);
+  const m = new Mesh(a.geometry, lmMaterial(spec, info.size?.[1], o, !!a.geometry.attributes.surf));
+  m.name = name; m.castShadow = m.receiveShadow = true; m.userData.shared = true; // (the kit's buffers: not disposed)
+  if (spec.accent.length) addAccents(m, spec.accent);
+  return m;
+}
+
+/** Give a mesh accent anchors (nightSpec accent: [x, y, z, [r, g, b], intensity] in its frame) for lightTick. */
+export function addAccents(m, list) { m.userData.accent = list; ACC.add(m); }
+
+/** The parametric form of rows (landmarks.js shapes) → BufferGeometry, or null when there is nothing to draw. */
+export function shapeGeometry(rows, ground, modelled) {
+  const s = shapes(rows, ground, modelled);
+  if (!s.index.length) return null;
+  const g = new BufferGeometry();
+  g.setAttribute("position", new BufferAttribute(s.position, 3)); g.setAttribute("color", new BufferAttribute(s.color, 3)); g.setIndex(new BufferAttribute(s.index, 1));
+  g.computeVertexNormals();
+  return g;
+}
+
+/** …as a Mesh (flat-shaded, both sides), or null. */
+export function shapeMesh(rows, ground, modelled, o = {}) {
+  const g = shapeGeometry(rows, ground, modelled);
+  if (!g) return null;
+  const m = new Mesh(g, lmMaterial(undefined, 20, { side: DoubleSide, ...o }));
+  m.name = "landmarks"; m.castShadow = m.receiveShadow = true;
+  return m;
+}
+
+/** Remove a landmark mesh and free what it owns. */
+export function dropMesh(m) {
+  m.removeFromParent(); ACC.delete(m);
+  m.material.dispose();
+  if (!m.userData.shared) m.geometry.dispose();
+}
+
+const pools = new WeakMap(), tv = new Vector3();
+/**
+ * Per frame: the accent anchors nearest the eye (scene space) in this scene take the pool's point lights at night.
+ * The pool is made the first time an anchor is near (a one-off shader recompile), hidden while `on` is false (the
+ * clean look: no per-fragment lights), and costs nothing in a scene without anchors.
+ */
+export function lightTick(scene, eye, on) {
+  const near = [], N = LM_NIGHT.value;
+  if (on && N > 0.02) for (const m of ACC) {
+    if (!m.parent) { ACC.delete(m); continue; } // (a disposed world's)
+    let r = m, vis = true;
+    while (r.parent) { vis &&= r.visible; r = r.parent; }
+    if (r !== scene || !vis) continue;
+    const op = m.material.transparent ? m.material.opacity : 1;
+    for (const a of m.userData.accent) {
+      tv.set(a[0], a[1], a[2]); m.localToWorld(tv);
+      const d = tv.distanceTo(eye);
+      if (d < NIGHT_LM.range) near.push([d, tv.clone(), a[3], a[4] * op]);
+    }
+  }
+  let pool = pools.get(scene);
+  if (!pool && !near.length) return;
+  if (!pool) { pool = [...Array(NIGHT_LM.lights)].map(() => { const l = new PointLight("#ffd9a0", 0, NIGHT_LM.reach, 2); scene.add(l); return l; }); pools.set(scene, pool); }
+  near.sort((a, b) => a[0] - b[0]);
+  pool.forEach((l, i) => {
+    const n = near[i];
+    l.visible = on;
+    if (n) { l.position.copy(n[1]); l.color.setRGB(n[2][0], n[2][1], n[2][2]); l.intensity = NIGHT_LM.cd * n[3] * N; } else l.intensity = 0;
+  });
+}

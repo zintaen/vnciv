@@ -2,7 +2,7 @@
 // A/B row of the three served scenes yields finite geometry within budget, the blocks it replaces are the ones under it.
 import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
-import { sceneRows, hidden, shapes, earcut, obb, deckH, deckLift, densify } from "./landmarks.js";
+import { sceneRows, hidden, shapes, earcut, obb, deckH, deckLift, densify, colour, roofShape, nightSpec, sites, siteXY, cutter, footprint } from "./landmarks.js";
 
 const WEB = new URL("../../../", import.meta.url);
 const J = (p) => JSON.parse(readFileSync(new URL(p, WEB)));
@@ -57,4 +57,59 @@ for (const id of ["hcm", "hn", "dn"]) {
   assert.ok(on > 40, `${on} road segments on the decks`);
   assert.equal(roads.length, C.roads.length);
 }
+// OSM colours and roof shapes
+assert.equal(colour("#ABC", "#000000"), "#aabbcc");
+assert.equal(colour("Light Grey", "#000000"), "#c8c8c2");
+assert.equal(colour("#12345", "#000000"), "#000000");
+assert.equal(roofShape("Pyramid"), "pyramidal");
+const sq = (x, y, s) => [x, y, x + s, y, x + s, y + s / 2, x, y + s / 2];
+const part = (roof, extra = []) => ({ id: roof, template: "civic", parts: [[8, 0, roof, 0, "", "", ...sq(0, 0, 20)], ...extra] });
+const tris = (row) => shapes([row]).index.length / 3;
+const flat = tris(part("flat"));
+for (const r of ["gabled", "hipped", "half-hipped", "gambrel", "mansard", "skillion", "pyramidal", "dome"]) assert.ok(tris(part(r)) > flat, r);
+assert.equal(tris(part("butterfly")), flat); // (a form not drawn here: a flat top, not a guess)
+// no roof tag: the type's typical roof (church nave gabled, colonial hipped), modern types flat, a tower-like part flat
+for (const t of ["church", "colonial", "market", "pagoda"]) assert.ok(tris({ ...part(""), template: t }) > tris({ ...part(""), template: "civic" }), t);
+const towerPart = { id: "t", template: "church", parts: [[30, 0, "", 0, "", "", ...sq(0, 0, 6).slice(0, 4), 6, 6, 0, 6]] };
+assert.equal(tris(towerPart), tris({ ...towerPart, template: "civic" }));
+// the base: the lowest ground under the outline
+const ys = shapes([part("flat")], (x) => x / 10).position.filter((_, i) => i % 3 === 1);
+assert.equal(Math.min(...ys), 0);
+
+// night anchors (kit.json `night`)
+assert.deepEqual(nightSpec(null), { flood: null, windows: false, accent: [] });
+assert.ok(nightSpec("flood").flood.length === 3 && !nightSpec("flood").windows);
+const ns = nightSpec({ flood: "#ffffff", windows: true, accent: [[0, 10, 2, "#ff0000", 2], [1, "x", 2], [0, 5, 0]] });
+assert.ok(Math.abs(ns.flood[0] - 1) < 1e-9 && ns.windows && ns.accent.length === 2 && ns.accent[0][4] === 2 && ns.accent[1][4] === 1);
+assert.ok(ns.accent[0][3][0] > 0.99 && ns.accent[0][3][1] === 0);
+
+// sites: rows outside the scene squares, placed in the country layer's frame
+const S = sites(reg);
+assert.ok(S.length >= 10, `${S.length} sites`);
+for (const r of S) {
+  assert.ok(!r.scene && r.x === 0 && r.y === 0 && r.map.every(Number.isFinite), r.name);
+  const [X, Y] = siteXY(r, { x: r.map[0] - 1, y: r.map[1] + 2 });
+  assert.ok(Math.abs(X - 200) < 1e-6 && Math.abs(Y - 400) < 1e-6, r.name);
+  assert.ok(footprint(r).length >= 1);
+  const g = shapes([r], () => 0);
+  assert.ok(g.position.every(Number.isFinite), r.name);
+}
+const lang = S.find((r) => r.wd === "Q874234"); // Lăng Chủ tịch Hồ Chí Minh: drawn from its OSM parts
+assert.ok(lang && lang.parts.length > 5);
+const cut = cutter(S), [p0] = lang.parts, [px, py] = [(p0[6] + p0[8] + p0[10]) / 3, (p0[7] + p0[9] + p0[11]) / 3];
+assert.ok(cut(lang.map[0] + px / 200, lang.map[1] - py / 200), "a house inside the mausoleum is left out");
+assert.ok(!cut(lang.map[0] + 3, lang.map[1]), "600 m away is not");
+// a row with kit models (lm-central's anchors): one unit per model at its own map point, no parametric form
+const reg2 = { landmarks: [{ id: "vn:x", tier: "A", scene: null, map: [10, 10], x: 0, y: 0, parts: lang.parts, asset: "a1",
+  models: [{ asset: "a1", map: [10, 10] }, { asset: "a2", map: [10.5, 10] }] }, { id: "vn:w", tier: "A", scene: null, map: [20, 20], x: 0, y: 0, parts: [], walls: [[0, -50, 0, 50, 0]] }] };
+const U = sites(reg2);
+assert.deepEqual(U.map((u) => [u.id, u.asset, u.map[0], u.parts.length]), [["vn:x/a1", "a1", 10, 0], ["vn:x/a2", "a2", 10.5, 0], ["vn:w", undefined, 20, 0]]);
+const cutM = cutter(U, 200, (n) => (n === "a2" ? { min: [-5, 0, -5], size: [10, 5, 10] } : null));
+assert.ok(cutM(10.5, 10) && !cutM(10.5 + 0.05, 10), "inside the model's footprint only");
+// an earthen rampart along its OSM line: 12 m wide at the foot, 5 m high
+const rp = shapes([U[2]]).position, xs = rp.filter((_, i) => i % 3 === 0), hs = rp.filter((_, i) => i % 3 === 1), zs = rp.filter((_, i) => i % 3 === 2);
+assert.ok(Math.max(...hs) === 5 && Math.max(...zs) - Math.min(...zs) === 12 && Math.max(...xs) === 50);
+// a kit model's footprint around x, y
+assert.deepEqual(footprint({ x: 10, y: 20 }, { min: [-1, 0, -2], size: [2, 5, 4] }), [[10, 20], [9, 22], [11, 22], [11, 18], [9, 18]]);
+
 console.log("landmarks.test.mjs ok");

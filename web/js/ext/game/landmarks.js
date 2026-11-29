@@ -6,6 +6,8 @@
 //   const rows = sceneRows(registry, "hcm");
 //   const drop = hidden(rows, modelled);          // (building row) → true when a landmark replaces it
 //   const g = shapes(rows, ground, modelled);     // {position, color, index} of the parametric ones (flat-shaded)
+//   const S = sites(registry);                     // rows outside the scene squares (map: atlas map units), lmdraw.js
+//   nightSpec(kitAsset.night)                      // kit.json `night` → {flood, windows, accent}
 
 /** Template look: wall and trim colours, roof colour, default wall height (m, when OSM has none), roof form. */
 export const TEMPLATES = {
@@ -13,15 +15,20 @@ export const TEMPLATES = {
   temple: { wall: "#e2c48a", trim: "#a3221c", roof: "#7c4a36", h: 5.5, roof_shape: "vn" },
   dinh: { wall: "#c9a878", trim: "#7a2a1e", roof: "#7c4a36", h: 4.5, roof_shape: "vn" },
   chinese: { wall: "#d8b98a", trim: "#b3261e", roof: "#3f7a4e", h: 6, roof_shape: "vn" },
+  citadel: { wall: "#c9a878", trim: "#7a2a1e", roof: "#7c4a36", h: 4.5, roof_shape: "vn" }, // (its temples, đình, pagodas)
   palace: { wall: "#d9c6a0", trim: "#a3221c", roof: "#d9a628", h: 8, roof_shape: "vn" },
   khmer: { wall: "#f0d98a", trim: "#d4a637", roof: "#c8562a", h: 7, roof_shape: "khmer" },
   cham_tower: { wall: "#a8553a", trim: "#8a4430", roof: "#a8553a", h: 14, roof_shape: "cham" },
+  // (no roof:shape tag: the type's typical roof, a prior not a guess at detail: a church's pitched nave (no spire unless
+  // a tower part is tagged; a tower-like part keeps a flat top), a colonial building's hipped tiles, a market hall's
+  // gabled roof, a Cao Đài temple's hipped tiles; a mosque, a Hindu shrine and modern types keep a flat top (a dome
+  // only where a part is tagged dome / onion))
   church: { wall: "#e8dfcc", trim: "#c9c1ad", roof: "#7a4636", h: 12, roof_shape: "gabled" },
-  caodai: { wall: "#f2e7c4", trim: "#d98aa0", roof: "#c9a13a", h: 9, roof_shape: "hipped" },
-  mosque: { wall: "#f1eee6", trim: "#3f8a5a", roof: "#3f8a5a", h: 8, roof_shape: "dome" },
-  hindu: { wall: "#efe3c8", trim: "#c24a3a", roof: "#e0b84a", h: 8, roof_shape: "pyramidal" },
+  caodai: { wall: "#f2e7c4", trim: "#d98aa0", roof: "#a54a2c", h: 9, roof_shape: "hipped" },
+  mosque: { wall: "#f1eee6", trim: "#3f8a5a", roof: "#3f8a5a", h: 8, roof_shape: "flat" },
+  hindu: { wall: "#efe3c8", trim: "#c24a3a", roof: "#e0b84a", h: 8, roof_shape: "flat" },
   colonial: { wall: "#ecd9a0", trim: "#f4efe2", roof: "#a54a2c", h: 11, roof_shape: "hipped" },
-  market: { wall: "#e6d8b4", trim: "#c9b98a", roof: "#a54a2c", h: 8, roof_shape: "gabled" },
+  market: { wall: "#e6d8b4", trim: "#c9b98a", roof: "#8d969b", h: 8, roof_shape: "gabled" },
   tomb: { wall: "#9a958a", trim: "#6f6a60", roof: "#6f6a60", h: 3, roof_shape: "flat" },
   monument: { wall: "#c9c4b8", trim: "#a9a69c", roof: "#a9a69c", h: 4, roof_shape: "flat" },
   flag_tower: { wall: "#9a8f7a", trim: "#6f6a60", roof: "#6f6a60", h: 18, roof_shape: "flat" },
@@ -30,8 +37,23 @@ export const TEMPLATES = {
   civic: { wall: "#e4dccb", trim: "#c9c1ad", roof: "#9a958a", h: 10, roof_shape: "flat" },
   bridge: { wall: "#8d969b", trim: "#5d646a", roof: "#8d969b", h: 0, roof_shape: "flat" },
 };
-const OSM_COLOUR = { white: "#f2f0ea", red: "#a8432c", yellow: "#e8c768", brown: "#7c4a36", grey: "#9a9a94", gray: "#9a9a94", orange: "#d97a3a", green: "#4f7a52", blue: "#4f6f9a", black: "#2a2a2a", beige: "#e3d4b0", pink: "#e3a9a0", gold: "#d4a637" };
-const colour = (c, fallback) => (c && /^#[0-9a-f]{6}$/i.test(c) ? c : OSM_COLOUR[(c || "").toLowerCase()] || fallback);
+/** OSM colour words (building:colour / roof:colour) → paint; the CSS names mappers use, toned for sunlit plaster. */
+const OSM_COLOUR = {
+  white: "#f2f0ea", ivory: "#f1ecd8", cream: "#efe4c4", beige: "#e3d4b0", wheat: "#e6d3a6", tan: "#c9ad84", khaki: "#cdbf86",
+  yellow: "#e8c768", lightyellow: "#f1e5a6", gold: "#d4a637", orange: "#d97a3a", salmon: "#e0907a", pink: "#e3a9a0",
+  red: "#a8432c", darkred: "#7e2a1e", maroon: "#6e2a22", brown: "#7c4a36", sienna: "#94533a", chocolate: "#8a4d2a",
+  grey: "#9a9a94", gray: "#9a9a94", lightgrey: "#c8c8c2", lightgray: "#c8c8c2", silver: "#b9b9b4", darkgrey: "#6e6e6a",
+  darkgray: "#6e6e6a", dimgray: "#5e5e5a", black: "#2a2a2a", green: "#4f7a52", darkgreen: "#2f5a36", olive: "#6f7040",
+  teal: "#3a7a78", blue: "#4f6f9a", lightblue: "#a9c4d6", navy: "#2c3c64", purple: "#6a4a7a",
+};
+/** An OSM colour (#rgb, #rrggbb or a name) → "#rrggbb", else the fallback. */
+export function colour(c, fallback) {
+  const s = String(c || "").trim().toLowerCase().replace(/[\s_-]/g, "");
+  if (/^#[0-9a-f]{6}$/.test(s)) return s;
+  if (/^#[0-9a-f]{3}$/.test(s)) return "#" + [...s.slice(1)].map((d) => d + d).join("");
+  return OSM_COLOUR[s] || fallback;
+}
+const FLAT_TOP = "#a9a49a"; // a flat top with no roof:colour: concrete
 const lin = (c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4); // (vertex colours are linear in three.js)
 const hex = (h) => [1, 3, 5].map((i) => lin(parseInt(h.slice(i, i + 2), 16) / 255));
 
@@ -164,16 +186,20 @@ function band(B, ring, y, h, out, col) { // a projecting band (cornice / plinth)
   walls(B, r2, y, y + h, col); cap(B, r2, y + h, col);
 }
 
-/** A roof on the part's rectangle (or a flat / pyramidal cap when the outline is far from a rectangle). */
+/** OSM roof:shape values and their spellings → the forms drawn here (others: a flat top). */
+const ROOF_ALIAS = { gable: "gabled", hip: "hipped", half_hipped: "half-hipped", halfhipped: "half-hipped", pyramid: "pyramidal", cone: "pyramidal", onion: "dome", round: "gabled", saltbox: "gabled" };
+const PITCHED = { gabled: 1, hipped: 1, "half-hipped": 1, gambrel: 1, mansard: 1, skillion: 1, vn: 1, khmer: 1 }, POINTED = { pyramidal: 1, dome: 1 };
+export const roofShape = (tag) => { const t = String(tag || "").trim().toLowerCase(); return ROOF_ALIAS[t] || t; };
+
+/** A roof on the part's rectangle (or a flat / pyramidal cap when the outline is far from a rectangle). Ridges run
+ * along the long side (OSM's default roof:orientation); a skillion falls across it. */
 function roof(B, ring, y, shape, rh, col, T) {
   const o = obb(ring);
-  // only the forms drawn here; others (skillion, mansard, …) and pitched roofs over an outline far from a rectangle get a
-  // flat cap (no invented pyramid over an irregular hall)
-  const PITCHED = { gabled: 1, hipped: 1, vn: 1, khmer: 1 }, POINTED = { pyramidal: 1, dome: 1, cham: 1, onion: 1 };
-  if (!shape || (!PITCHED[shape] && !POINTED[shape]) || (PITCHED[shape] && o.fill < 0.78)) { cap(B, ring, y, col); return; }
+  // a form not drawn here, and a pitched roof over an outline far from a rectangle: a flat cap (no invented roof
+  // over an irregular hall)
+  if (!PITCHED[shape] && !POINTED[shape] || (PITCHED[shape] && o.fill < 0.78)) { cap(B, ring, y, col); return; }
   if (POINTED[shape]) {
-    if (shape === "onion") shape = "dome";
-    const h = rh || Math.min(o.W * (shape === "cham" ? 1.2 : shape === "dome" ? 0.5 : 0.45), 18), c = [o.cx, o.cy];
+    const h = rh || Math.min(o.W * (shape === "dome" ? 0.5 : 0.45), 18), c = [o.cx, o.cy];
     if (shape === "dome") { // a ring of bands closing to a point (a low-poly dome on the outline's centre)
       const r0 = o.W * 0.42, n = 12;
       let prev = null;
@@ -190,7 +216,8 @@ function roof(B, ring, y, shape, rh, col, T) {
     return;
   }
   const L = o.L / 2, W = o.W / 2, e = shape === "vn" || shape === "khmer" ? 0.9 : 0.4; // eaves
-  const h = rh || Math.min(shape === "khmer" ? o.W * 0.75 : shape === "vn" ? o.W * 0.5 : shape === "gabled" ? o.W * 0.42 : o.W * 0.35, shape === "khmer" || shape === "vn" ? 9 : 6); // (a wide hall keeps a plausible roof)
+  const k0 = { khmer: [0.75, 9], vn: [0.5, 9], gabled: [0.42, 6], gambrel: [0.5, 7], skillion: [0.25, 3], mansard: [0.4, 4] }[shape] || [0.35, 6];
+  const h = rh || Math.min(o.W * k0[0], k0[1]); // (a wide hall keeps a plausible roof)
   const P = (u, w, yy) => { const [x, z] = at(o, u, w); return [x, yy, z]; };
   if (shape === "gabled" || shape === "khmer") {
     const tiers = shape === "khmer" ? 2 : 1;
@@ -203,8 +230,30 @@ function roof(B, ring, y, shape, rh, col, T) {
     }
     return;
   }
-  // hipped, and the Vietnamese curved roof: hipped with up-turned corners, a ridge and end ornaments
-  const r = Math.max(0, L - W), lift = shape === "vn" ? 0.7 : 0;
+  if (shape === "gambrel") { // two pitches each side: steep below the knee, shallow above
+    const kn = 0.55, hk = h * 0.65;
+    for (const sg of [-1, 1]) {
+      B.poly([P(-L - e, sg * (W + e), y), P(L + e, sg * (W + e), y), P(L + e, sg * W * kn, y + hk), P(-L - e, sg * W * kn, y + hk)], col);
+      B.poly([P(-L - e, sg * W * kn, y + hk), P(L + e, sg * W * kn, y + hk), P(L + e, 0, y + h), P(-L - e, 0, y + h)], col);
+      B.poly([P(sg * L, -W, y), P(sg * L, -W * kn, y + hk), P(sg * L, 0, y + h), P(sg * L, W * kn, y + hk), P(sg * L, W, y)], T.wall);
+    }
+    return;
+  }
+  if (shape === "skillion") { // one slope, high on one long side
+    B.poly([P(-L - e, -W - e, y + h), P(L + e, -W - e, y + h), P(L + e, W + e, y), P(-L - e, W + e, y)], col);
+    B.poly([P(-L, -W, y), P(L, -W, y), P(L, -W, y + h), P(-L, -W, y + h)], T.wall);
+    for (const sg of [-1, 1]) B.poly([P(sg * L, -W, y), P(sg * L, -W, y + h), P(sg * L, W, y)], T.wall);
+    return;
+  }
+  if (shape === "mansard") { // steep slopes all round to a flat top
+    const d = W * 0.3, a = [[-L - e, -W - e], [L + e, -W - e], [L + e, W + e], [-L - e, W + e]], b = [[-L + d, -W + d], [L - d, -W + d], [L - d, W - d], [-L + d, W - d]];
+    for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; B.poly([P(a[i][0], a[i][1], y), P(a[j][0], a[j][1], y), P(b[j][0], b[j][1], y + h), P(b[i][0], b[i][1], y + h)], col); }
+    B.poly(b.map(([u, w]) => P(u, w, y + h)), col);
+    return;
+  }
+  // hipped (half-hipped: shorter hips at the ends), and the Vietnamese curved roof: hipped with up-turned corners, a
+  // ridge and end ornaments
+  const r = Math.max(0, L - W * (shape === "half-hipped" ? 0.45 : 1)), lift = shape === "vn" ? 0.7 : 0;
   const c = [P(-L - e, -W - e, y + lift), P(L + e, -W - e, y + lift), P(L + e, W + e, y + lift), P(-L - e, W + e, y + lift)];
   const m = [P(-L + W * 0.7, -W - e * 0.6, y), P(L - W * 0.7, -W - e * 0.6, y), P(L - W * 0.7, W + e * 0.6, y), P(-L + W * 0.7, W + e * 0.6, y)];
   const t = [P(-r, 0, y + h), P(r, 0, y + h)];
@@ -225,17 +274,21 @@ export function shapes(rows, ground = () => 0, modelled = new Set()) {
   for (const row of rows) {
     if (modelled.has(row.id)) continue;
     const T = TEMPLATES[row.template] || TEMPLATES.civic;
+    for (const w of row.walls || []) rampart(B, ringOf(w.slice(1)), ground, w[0] === 1);
     if (row.lines && !row.parts?.length) { for (const ln of row.lines) bridge(B, ringOf(ln), ground, row.tags?.["bridge:structure"], T); continue; }
     const one = row.parts?.length === 1 && row.facts?.height_m?.[1] === "Q11573" ? row.facts.height_m[0] : 0; // Wikidata height (m) of a one-part place
     for (const p of partsOf(row)) {
       if (p.ring.length < 3) continue;
-      const g = ground(p.ring[0][0], p.ring[0][1]), small = Math.abs(obb(p.ring).LW) < 90;
-      const h = p.h || one || (row.template === "church" && small ? 24 : T.h), y0 = g + (p.min || 0), y1 = g + h;
-      const wall = colour(p.col, T.wall), rc = colour(p.rcol, T.roof);
-      band(B, p.ring, y0, 0.5, 0.25, T.trim); // plinth
+      // standing on the lowest ground under the outline (the uphill side sits in the slope, nothing floats)
+      let g = Infinity;
+      for (const [x, y] of p.ring) g = Math.min(g, ground(x, y));
+      const h = p.h || one || T.h, y0 = g + (p.min || 0), y1 = g + h;
+      const o = obb(p.ring), tower = h >= 2 * o.W && o.L < 1.6 * o.W; // (a tower-like part: no untagged roof on it)
+      const shape = roofShape(p.roof) || (tower && T.roof_shape !== "cham" ? "flat" : T.roof_shape);
+      const wall = colour(p.col, T.wall), rc = colour(p.rcol, shape === "flat" && !p.roof ? FLAT_TOP : T.roof);
+      if (!p.min) band(B, p.ring, y0, 0.5, 0.25, T.trim); // plinth (not under a part raised on others)
       walls(B, p.ring, y0, y1, wall);
       if (h > 6 && T.roof_shape !== "cham") band(B, p.ring, y1 - 0.5, 0.5, 0.3, T.trim); // cornice
-      const shape = p.roof || (row.template === "church" && small ? "pyramidal" : T.roof_shape);
       if (T.roof_shape === "cham" && !p.roof) { // tiers of a Cham kalan: two receding storeys and a pointed top
         const o = obb(p.ring);
         let w = o.W, y = y1;
@@ -248,6 +301,20 @@ export function shapes(rows, ground = () => 0, modelled = new Set()) {
     }
   }
   return B.out();
+}
+
+/** An OSM rampart (barrier=city_wall / historic=citywalls) along its line: an earthen bank (12 m at the foot, 4 m
+ * on top, 5 m high, grassed) or, of stone / brick, a 2 m masonry wall 6 m high with a coping. */
+function rampart(B, line, ground, masonry) {
+  const [b, t, h, side, top] = masonry ? [1, 1, 6, "#8a7f6a", "#6f6a60"] : [6, 2, 5, "#8b7656", "#7f8a5e"];
+  for (let i = 0; i + 1 < line.length; i++) {
+    const [x0, y0] = line[i], [x1, y1] = line[i + 1], L = Math.hypot(x1 - x0, y1 - y0);
+    if (L < 0.5) continue;
+    const nx = -(y1 - y0) / L, ny = (x1 - x0) / L, g0 = ground(x0, y0), g1 = ground(x1, y1);
+    const P = (x, y, g, w, up) => [x + nx * w, g + up, y + ny * w];
+    for (const s of [-1, 1]) B.poly([P(x0, y0, g0, s * b, -0.5), P(x1, y1, g1, s * b, -0.5), P(x1, y1, g1, s * t, h), P(x0, y0, g0, s * t, h)], side);
+    B.poly([P(x0, y0, g0, -t, h), P(x1, y1, g1, -t, h), P(x1, y1, g1, t, h), P(x0, y0, g0, t, h)], top);
+  }
 }
 
 /** A bridge along its line: girders and railings both sides and piers every ~30 m; truss / arch sides by the tag. */
@@ -334,4 +401,72 @@ export function densify(roads, lift, step = 8) {
     }
     return out || r;
   });
+}
+
+// --- places outside the scene squares (landmarks.json rows with `map`), drawn on the streamed country layer -----------
+/**
+ * What stands outside the scene squares (tier A/B rows): one unit per kit model of a row (row.models: [{asset, map,
+ * …}], each at its own anchor, the row's parametric form left out), else the row itself with map [x, y] (atlas map
+ * units of its OSM centroid) and its outline / parts / lines / walls in metres around it. Units are rows (the
+ * model's own: {...row, id: "<row id>/<asset>", map, asset, parts: [], lines: null, walls: null}).
+ */
+export function sites(reg) {
+  const out = [];
+  for (const r of reg?.landmarks || []) {
+    if (r.scene || (r.tier !== "A" && r.tier !== "B")) continue;
+    const ms = (r.models || []).filter((m) => m.asset && m.map);
+    if (ms.length) for (const m of ms) out.push({ ...r, id: `${r.id}/${m.asset}`, map: m.map, asset: m.asset, x: 0, y: 0, ring: null, parts: [], lines: null, walls: null });
+    else if (r.map && (r.asset || r.parts?.length || r.lines?.length || r.walls?.length)) out.push(r);
+  }
+  return out;
+}
+
+/** A site's point in frame metres (X east, Y north) of a frame at map point {x, y} (stream.js frame). */
+export const siteXY = (r, frame, M = 200) => [(r.map[0] - frame.x) * M, (frame.y - r.map[1]) * M];
+
+/** Points (the row's frame: scene metres, or metres around a site) where its base is sampled on the terrain: its x, y,
+ * the corners of its parts, a kit model's footprint (kit.json min/size, around x, y) and its lines. */
+export function footprint(r, model = null) {
+  const pts = [[r.x, r.y]];
+  for (const p of partsOf(r)) pts.push(...p.ring);
+  if (model?.min && model.size) { const [x0, , z0] = model.min, [sx, , sz] = model.size; pts.push([r.x + x0, r.y - z0], [r.x + x0 + sx, r.y - z0], [r.x + x0 + sx, r.y - z0 - sz], [r.x + x0, r.y - z0 - sz]); }
+  for (const ln of r.lines || []) pts.push(...ringOf(ln));
+  return pts;
+}
+
+/**
+ * A test for map points (atlas map units) inside what a site draws (its parts, its outline when that is a building,
+ * a kit model's footprint, info(asset) → its kit.json entry): the country layer leaves its own houses and trees out
+ * there. sites(reg) → (mx, my) → bool.
+ */
+export function cutter(list, M = 200, info = () => null) {
+  const S = list.map((r) => {
+    const rings = partsOf(r).map((p) => p.ring), k = r.asset && info(r.asset);
+    if (r.ring && r.tags?.building) rings.push(ringOf(r.ring));
+    if (k?.min && k.size) rings.push(footprint({ x: 0, y: 0 }, k).slice(1)); // (a kit model's footprint)
+    const b = rings.flat().reduce((q, [x, y]) => [Math.min(q[0], x), Math.min(q[1], y), Math.max(q[2], x), Math.max(q[3], y)], [Infinity, Infinity, -Infinity, -Infinity]);
+    return { m: r.map, rings, b };
+  }).filter((s) => s.rings.length);
+  return (mx, my) => {
+    for (const s of S) {
+      const x = (mx - s.m[0]) * M, y = (s.m[1] - my) * M;
+      if (x < s.b[0] || x > s.b[2] || y < s.b[1] || y > s.b[3]) continue;
+      if (s.rings.some((g) => within(g, x, y))) return true;
+    }
+    return false;
+  };
+}
+
+/**
+ * kit.json `night` of a landmark model → {flood: [r, g, b] linear or null, windows: bool, accent: [[x, y, z, [r, g, b],
+ * intensity]…]}. Forms: "flood" | "windows" (shorthands), or {flood: true | "#rrggbb", windows: true, accent: [[x, y,
+ * z, "#rrggbb", intensity?]…]} with x, y, z in the model's frame (metres, three.js: x east, y up, z south).
+ */
+export function nightSpec(n) {
+  if (typeof n === "string") n = { [n]: true };
+  if (!n || typeof n !== "object") n = {};
+  const flood = n.flood === true ? hex("#ffd9a0") : typeof n.flood === "string" && /^#[0-9a-f]{6}$/i.test(n.flood) ? hex(n.flood) : null;
+  const accent = (Array.isArray(n.accent) ? n.accent : []).filter((a) => Array.isArray(a) && a.slice(0, 3).every(Number.isFinite))
+    .map((a) => [a[0], a[1], a[2], hex(/^#[0-9a-f]{6}$/i.test(a[3] || "") ? a[3] : "#ffd9a0"), Number.isFinite(a[4]) ? a[4] : 1]);
+  return { flood, windows: !!n.windows, accent };
 }

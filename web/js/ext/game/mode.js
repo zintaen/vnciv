@@ -218,7 +218,7 @@ class Session {
     this.C = C; this.cityId = id;
     this.world = this.W.buildWorld(C, { phone: this.phone, canvas: this.canvas, post: gfxGet() !== "plain", gpu, stream: true, renderer: this.renderer });
     if (!gpu) this.renderer = this.world.renderer;
-    if (!this.stream) this.stream = this.SM.createStream(this.world, { frame: C.map, base: this.world.base, half: C.half_m, phone: this.phone });
+    if (!this.stream) this.stream = this.SM.createStream(this.world, { frame: C.map, base: this.world.base, half: C.half_m, phone: this.phone, landmarks: K.loadLandmarks().catch(() => null) });
     else { this.stream.setFrame(C.map, this.world.base, C.half_m); this.stream.attach(this.world); }
     if (gpu) { await this.world.inited; await this.world.ready; if (S !== this) return false; }
     this.world.renderer.setClearColor(this.world.scene.background);

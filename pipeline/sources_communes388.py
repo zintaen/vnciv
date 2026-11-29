@@ -13,12 +13,14 @@ SOURCES = [
          homepage="https://danhmuchanhchinh.nso.gov.vn/",
          license="Official state register; no licence stated, used with attribution",
          description="The official register of administrative units: code, name, type (xã, phường, đặc khu) and province "
-                     "of every commune-level unit, queried for the list in force on 28 November 2026 and on 1 July 2025. "
-                     "Both lists have 3,321 units; between them 22 communes became wards (10 in Đồng Nai, 12 in Bắc Ninh) "
+                     "of every commune-level unit, queried for the list in force on 28 November 2026, on 1 July 2025 and on 30 June 2025 (the 9,843 "
+                     "units, with their districts, before the 2025 arrangement). "
+                     "The lists of 2025 and 2026 both have 3,321 units; between them 22 communes became wards (10 in Đồng Nai, 12 in Bắc Ninh) "
                      "and nothing else changed. Every unit's type and code on the map is checked against it.",
          used_for=["Communes & wards layer", "Commune count check"],
          files=[(NSO + "#DanhMucPhuongXa?DenNgay=28/11/2026", "DanhMucPhuongXa_2026-11-28.xml"),
-                (NSO + "#DanhMucPhuongXa?DenNgay=01/07/2025", "DanhMucPhuongXa_2025-07-01.xml")]),
+                (NSO + "#DanhMucPhuongXa?DenNgay=01/07/2025", "DanhMucPhuongXa_2025-07-01.xml"),
+                (NSO + "#DanhMucPhuongXa?DenNgay=30/06/2025", "DanhMucPhuongXa_2025-06-30.xml")]),
     dict(id="nq_wards_2026", title="Resolutions 237/NQ-UBTVQH16 and 388/NQ-UBTVQH16 establishing wards",
          publisher="National Assembly Standing Committee; texts as published by the Government portal (chinhphu.vn), "
                    "the National Assembly's newspaper (Đại biểu Nhân dân, via VNA), VTC News and Thương hiệu & Công luận "

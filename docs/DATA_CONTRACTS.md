@@ -106,6 +106,16 @@
 >     decisions}}}`. Schools and hospitals mapped in OpenStreetMap (source `osm_poi`, amenity=school / hospital, point in
 >     the full-resolution outline): `osm_schools`, `osm_hospitals` (int, what is mapped, not an official count); `osm:
 >     {source, rule, layers: {schools|hospitals: {mapped_in_vietnam, in_a_unit, retrieved}}, fields}`.
+>   * **former.json** (lazy, pipeline/build/ext_former.py; not loaded by the page yet): the 2025 arrangement read from
+>     the 34 resolutions 1654–1687/NQ-UBTVQH15 (source `nq_communes_2025`). `{version, date, sources, rules, fields,
+>     stats, report: {list name: [text]}, units: {2025 code: {r (resolution number), c (clause, 'kept' or 'renamed'),
+>     f: [[former code, share, how?] | [null, share, name as printed, district as printed]]}}, former: [[code, name,
+>     district (index into districts), province (index into provinces), [[2025 code, share, how?]], sole (2025 code or
+>     null)]], districts, provinces}`. Share: w whole, a part of the area with all its people, p part, r the rest, o
+>     area only (no residents). how: absent = exact name, s = another spelling, d = picked by the clause's district
+>     (never sole). `former` lists the NSO register of 30 June 2025 (no Bắc Giang units: those stay in `units` with a
+>     null code). The build stops unless all 3,321 units are in their resolution with the register's name and type, no
+>     unit is formed twice and every province's totals match the text.
 >   * **poi.json** (lazy): `{vintage, sources, rules, states: [abbr], religions, cols: {layer: [column]}, points: {layer:
 >     [[row]]} (state = index into states), metro: [{name, ref, colour, route, km, state, paths}], counts}`.
 >   * **relics.json** (lazy): `{vintage, sources, rules, states, cols: [x, y, name, state, year, category, article,

@@ -276,6 +276,7 @@ def build():
         L = row(scene, key)
         A = LmAsset(name, f"lma-{scene}", ao_r=kw["ao_r"], note=kw["note"])
         A.front = 0.0
+        A.hide = []  # [[(x, y)…]…] map frame from the row's x, y: scene blocks whose middle lies inside are dropped
         A.deck = None  # (height m, [(x, y)…] map frame from the row's x, y): a rail or road deck the world lifts onto it
         A.site = None  # (OSM ref, width m) of the ground the model brings with it (an islet) when wider than the outline
         fn(A, L)
@@ -292,6 +293,8 @@ def build():
         for A in assets:
             r = A.build(col)
             surface_groups(r, col.objects[A.name], A)
+            if A.hide:
+                r["hide"] = [[round(v, 2) for p in ring for v in p] for ring in A.hide]
             if A.deck:  # (into the GLB node's extras too: the world reads it from the loaded asset)
                 r["deck"] = [A.deck[0]] + [round(v, 2) for p in A.deck[1] for v in p]
             ob = col.objects[A.name]

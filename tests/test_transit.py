@@ -100,7 +100,7 @@ class Assets(unittest.TestCase):
         kit = load("assets/game/kit.json")
         p = kit["packs"]["vehicles2"]
         self.assertEqual(p["bytes"], (WEB / "assets/game" / p["file"]).stat().st_size)
-        self.assertLess(p["bytes"], 400_000)
+        self.assertLess(p["bytes"], 600_000)  # culture3d: detailed PBR models (was 400 kB); kit rule: pack ≤ 1 MB, kit ≤ 3 MB
         self.assertNotIn("vehicles2", kit["core"])
         for a in p["assets"]:
             self.assertIn("lights", kit["assets"][a])

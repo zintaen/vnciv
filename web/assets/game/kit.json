@@ -14,14 +14,72 @@
   },
   "boats": {
    "file": "boats.glb.gz",
-   "bytes": 27083,
-   "glb_bytes": 60664,
+   "bytes": 165761,
+   "glb_bytes": 383724,
    "assets": [
     "boat_thung",
     "boat_ghe",
     "boat_sampan",
     "boat_trawler",
     "boat_barge"
+   ]
+  },
+  "culture-home": {
+   "file": "culture-home.glb.gz",
+   "bytes": 116433,
+   "glb_bytes": 297788,
+   "assets": [
+    "quat",
+    "long_den",
+    "cay_quat",
+    "cay_dao",
+    "cau_doi",
+    "ban_tho",
+    "co"
+   ]
+  },
+  "culture-rail": {
+   "file": "culture-rail.glb.gz",
+   "bytes": 65191,
+   "glb_bytes": 180860,
+   "assets": [
+    "train_se",
+    "metro_car"
+   ]
+  },
+  "culture-street": {
+   "file": "culture-street.glb.gz",
+   "bytes": 200937,
+   "glb_bytes": 521716,
+   "assets": [
+    "pho_stall",
+    "non_la",
+    "ganh_hang_rong",
+    "market_stall",
+    "tra_da"
+   ]
+  },
+  "culture-village": {
+   "file": "culture-village.glb.gz",
+   "bytes": 89455,
+   "glb_bytes": 218156,
+   "assets": [
+    "chum_vai",
+    "lua_phoi",
+    "rom_ra",
+    "hang_rao_tre",
+    "gieng_lang",
+    "cong_lang",
+    "cay_da"
+   ]
+  },
+  "culture-water": {
+   "file": "culture-water.glb.gz",
+   "bytes": 59480,
+   "glb_bytes": 168492,
+   "assets": [
+    "boat_junk",
+    "ben_nuoc"
    ]
   },
   "lm-dn": {
@@ -165,8 +223,8 @@
   },
   "props": {
    "file": "props.glb.gz",
-   "bytes": 40425,
-   "glb_bytes": 110428,
+   "bytes": 81478,
+   "glb_bytes": 217312,
    "assets": [
     "pole_transformer",
     "street_lamp",
@@ -200,8 +258,8 @@
   },
   "vehicles": {
    "file": "vehicles.glb.gz",
-   "bytes": 149850,
-   "glb_bytes": 442472,
+   "bytes": 356670,
+   "glb_bytes": 914296,
    "assets": [
     "veh_scooter",
     "veh_underbone",
@@ -225,8 +283,8 @@
   },
   "vehicles2": {
    "file": "vehicles2.glb.gz",
-   "bytes": 201809,
-   "glb_bytes": 481424,
+   "bytes": 494267,
+   "glb_bytes": 1219284,
    "assets": [
     "veh_congnong",
     "veh_bagac",
@@ -336,6 +394,24 @@
    "tint": [],
    "note": "bụi tre: a clump of leaning culms with leaf clusters, ~7 m"
   },
+  "ban_tho": {
+   "pack": "culture-home",
+   "size": [
+    2.12,
+    2.57,
+    0.66
+   ],
+   "min": [
+    -1.06,
+    0.0,
+    -0.325
+   ],
+   "verts": 2041,
+   "tris": 2302,
+   "tint": [],
+   "note": "bàn thờ gia tiên: a carved dark wood altar 1.53 x 0.61 m (a Lỗ Ban size), its top at 1.27 m on a stepped base, with a bronze incense bowl (bát hương), two candlesticks, a five-fruit tray (mâm ngũ quả), vases of flowers, cups and a framed board behind (blank), a blank câu đối pair either side; faces +z, back at z = -0.31",
+   "pbr": true
+  },
   "banana_plant": {
    "pack": "nature",
    "size": [
@@ -386,6 +462,24 @@
    "tris": 280,
    "tint": [],
    "note": "a stack of woven bamboo baskets and a few strips, ~1 m"
+  },
+  "ben_nuoc": {
+   "pack": "culture-water",
+   "size": [
+    2.0,
+    2.45,
+    4.31
+   ],
+   "min": [
+    -1.0,
+    -2.4,
+    0.0
+   ],
+   "verts": 600,
+   "tris": 516,
+   "tint": [],
+   "note": "bến nước: a village landing: six stone steps (0.18 m rise, 0.35 m tread) down 1.1 m from the bank to a 1.6 x 1.2 m plank platform on bamboo piles at the water line, a mooring post; origin at the top step on the bank, steps going down toward +z (the water)",
+   "pbr": true
   },
   "blossom_tree": {
    "pack": "nature",
@@ -477,21 +571,22 @@
   "boat_ghe": {
    "pack": "boats",
    "size": [
-    2.21,
-    2.05,
-    8.06
+    2.45,
+    6.35,
+    11.34
    ],
    "min": [
-    -1.116,
-    0.05,
-    -4.014
+    -1.225,
+    -0.204,
+    -6.81
    ],
-   "verts": 596,
-   "tris": 512,
+   "verts": 3554,
+   "tris": 4208,
    "tint": [
     1
    ],
-   "note": "ghe (Mekong wooden boat): arched cabin, painted eyes at the bow; paint A = hull"
+   "note": "ghe of the floating markets: a 9 m planked wooden boat, painted eyes at the bow, an arched cabin roof, a long-tail engine, a load of melons and pumpkins and the cây bẹo pole with the goods on sale hung at its top; paint A = hull",
+   "pbr": true
   },
   "boat_ghebau": {
    "pack": "vehicles2",
@@ -524,103 +619,125 @@
     "right": []
    }
   },
+  "boat_junk": {
+   "pack": "culture-water",
+   "size": [
+    5.94,
+    23.2,
+    33.23
+   ],
+   "min": [
+    -2.969,
+    -0.6,
+    -15.325
+   ],
+   "verts": 6220,
+   "tris": 4312,
+   "tint": [],
+   "note": "tàu du lịch Hạ Long: a 30 m wooden cruise junk, varnished planked hull with a raised stern, three decks with cabin windows and a sundeck rail, three masts with brown battened sails",
+   "pbr": true
+  },
   "boat_pha": {
    "pack": "vehicles2",
    "size": [
-    10.8,
-    4.6,
-    29.99
+    10.96,
+    6.9,
+    30.29
    ],
    "min": [
-    -6.3,
+    -6.4,
     0.0,
-    -14.995
+    -15.147
    ],
-   "verts": 744,
-   "tris": 756,
+   "verts": 6114,
+   "tris": 5128,
    "tint": [
     1
    ],
-   "note": "phà: a 30 m river car ferry, ramps at both ends, a side wheelhouse, cars and motorbikes on deck; paint A = hull",
+   "note": "phà: a 30 m steel river car ferry, ramps hinged at both ends, side railings, a raised wheelhouse and passenger shelter on one side, cars, a minibus and motorbikes on deck; paint A = hull",
    "lights": {
     "head": [
      [
       -5.1,
-      4.8,
-      0
+      6.9,
+      0.8
      ]
     ],
     "tail": [],
     "left": [
      [
       4.5,
-      2.3,
+      2.5,
       0
      ]
     ],
     "right": [
      [
       -4.5,
-      2.3,
+      2.5,
       0
      ]
     ]
-   }
+   },
+   "pbr": true
   },
   "boat_sampan": {
    "pack": "boats",
    "size": [
-    1.3,
-    1.98,
-    5.27
+    1.49,
+    2.4,
+    5.75
    ],
    "min": [
-    -0.623,
-    -0.255,
-    -2.766
+    -0.675,
+    -0.327,
+    -3.232
    ],
-   "verts": 306,
-   "tris": 354,
+   "verts": 2416,
+   "tris": 2738,
    "tint": [
     1
    ],
-   "note": "xuồng with a woven canopy and a rower in a nón lá; paint A = hull"
+   "note": "xuồng / đò: a 5 m planked river boat with a woven bamboo canopy (mui) and a rower standing at the stern with a long oar; paint A = hull",
+   "pbr": true
   },
   "boat_thung": {
    "pack": "boats",
    "size": [
-    2.33,
-    0.65,
-    2.2
+    2.4,
+    0.73,
+    2.11
    ],
    "min": [
-    -1.06,
-    -0.068,
-    -1.06
+    -1.0,
+    -0.112,
+    -1.0
    ],
-   "verts": 404,
-   "tris": 514,
+   "verts": 2385,
+   "tris": 2066,
    "tint": [],
-   "note": "thuyền thúng: round woven basket boat, ~2 m"
+   "note": "thuyền thúng: a round basket boat 1.9 m across, woven bamboo coated in tar outside, the weave showing inside, a thick bamboo hoop rim, a seat plank and a paddle",
+   "pbr": true
   },
   "boat_trawler": {
    "pack": "boats",
    "size": [
     4.68,
-    8.35,
-    15.06
+    10.6,
+    15.09
    ],
    "min": [
-    -2.347,
-    -0.35,
-    -7.512
+    -2.339,
+    -0.4,
+    -7.525
    ],
-   "verts": 962,
-   "tris": 1024,
+   "verts": 6070,
+   "tris": 4992,
    "tint": [
     1
    ],
-   "note": "tàu cá (wooden fishing boat): wheelhouse, mast, squid-lamp racks; paint A = hull"
+   "note": "tàu cá: a 15 m wooden offshore fishing boat with a high flared bow, a painted hull with red and white bands, a wheelhouse aft, a foremast with the national flag, net drum and two rows of squid-attracting lamps hung along the sides; paint A = hull",
+   "pbr": true
   },
   "buffalo": {
    "pack": "animals",
@@ -642,21 +759,21 @@
   "cable_gondola": {
    "pack": "vehicles2",
    "size": [
-    1.82,
-    3.75,
-    2.02
+    1.81,
+    3.73,
+    2.03
    ],
    "min": [
-    -0.91,
+    -0.905,
     -3.6,
-    -1.01
+    -1.015
    ],
-   "verts": 156,
-   "tris": 176,
+   "verts": 625,
+   "tris": 620,
    "tint": [
     1
    ],
-   "note": "cable-car gondola cabin hanging under its grip (origin = the cable); paint A = cabin",
+   "note": "cable-car gondola: an 8-seat cabin with a wraparound glass band under a curved hanger and a detachable grip (origin = the cable); paint A = cabin",
    "lights": {
     "head": [
      [
@@ -668,7 +785,8 @@
     "tail": [],
     "left": [],
     "right": []
-   }
+   },
+   "pbr": true
   },
   "cable_tram": {
    "pack": "vehicles2",
@@ -718,6 +836,80 @@
    "tint": [],
    "note": "Cao Đài temple: a cream hall with two tall towers topped by gold spires, pink bands, and the divine eye on the front, ~15 m"
   },
+  "cau_doi": {
+   "pack": "culture-home",
+   "size": [
+    1.16,
+    1.6,
+    0.04
+   ],
+   "min": [
+    -0.58,
+    0.95,
+    0.005
+   ],
+   "verts": 240,
+   "tris": 184,
+   "tint": [],
+   "note": "câu đối: a pair of vertical lacquered red boards with gilt borders, 1.6 x 0.26 m, hung 0.9 m apart either side of an altar or a door (blank: the kit carries no characters); origin on the floor between them, boards facing +z, against a wall at z = 0",
+   "pbr": true
+  },
+  "cay_da": {
+   "pack": "culture-village",
+   "size": [
+    14.14,
+    12.8,
+    15.84
+   ],
+   "min": [
+    -6.437,
+    -0.086,
+    -8.364
+   ],
+   "verts": 2602,
+   "tris": 2420,
+   "tint": [],
+   "note": "cây đa đầu làng: an old banyan ~15 m tall and 16 m across: a fluted, buttressed trunk, thick limbs, aerial roots hanging and rooting as pillar trunks, a wide dark crown, and a small stone shrine (miếu) on a laterite plinth at its foot",
+   "pbr": true
+  },
+  "cay_dao": {
+   "pack": "culture-home",
+   "size": [
+    0.58,
+    1.62,
+    0.86
+   ],
+   "min": [
+    -0.289,
+    0.0,
+    -0.297
+   ],
+   "verts": 4750,
+   "tris": 5690,
+   "tint": [
+    1
+   ],
+   "note": "cây đào Tết: a peach-blossom branch tree ~1.8 m in a glazed pot, bare dark branches with pink blossom clusters (paint A, so bích đào / phai / bạch are paints) and a few young leaves",
+   "pbr": true
+  },
+  "cay_quat": {
+   "pack": "culture-home",
+   "size": [
+    0.91,
+    1.37,
+    0.97
+   ],
+   "min": [
+    -0.478,
+    0.0,
+    -0.478
+   ],
+   "verts": 2174,
+   "tris": 2550,
+   "tint": [],
+   "note": "cây quất Tết: a kumquat bush ~1.3 m in a glazed pot, a dense round crown hung with orange fruit and a few red envelopes (blank) on the branches",
+   "pbr": true
+  },
   "cham_tower": {
    "pack": "nature",
    "size": [
@@ -752,6 +944,24 @@
    "tint": [],
    "note": "con gà: a rooster, ~0.5 m"
   },
+  "chum_vai": {
+   "pack": "culture-village",
+   "size": [
+    1.25,
+    1.03,
+    0.8
+   ],
+   "min": [
+    -0.4,
+    0.0,
+    -0.4
+   ],
+   "verts": 766,
+   "tris": 900,
+   "tint": [],
+   "note": "chum và vại: a big unglazed clay storage jar (chum, ~0.9 m) with a wooden lid and a coconut-shell ladle, and a smaller brown-glazed vại beside it",
+   "pbr": true
+  },
   "church_parish": {
    "pack": "nature",
    "size": [
@@ -785,6 +995,24 @@
    "tris": 74,
    "tint": [],
    "note": "a small parish chapel: one nave, a bell tower with a short spire, ~8 m"
+  },
+  "co": {
+   "pack": "culture-home",
+   "size": [
+    1.28,
+    4.05,
+    0.12
+   ],
+   "min": [
+    -0.06,
+    0.0,
+    -0.06
+   ],
+   "verts": 190,
+   "tris": 220,
+   "tint": [],
+   "note": "cờ đỏ sao vàng on a 4 m pole (household / street flag): a 1.2 x 0.8 m red field (width 2/3 of the length) with a centred yellow five-pointed star whose points lie 1/5 of the length from its centre, slightly waved; origin at the pole foot, the flag flying toward +x",
+   "pbr": true
   },
   "co_cornice": {
    "pack": "midrise",
@@ -861,6 +1089,24 @@
     1
    ],
    "note": "cà phê: one glossy dark-green shrub with red cherries, ~1.8 m; paint A = the cherries (red ripe, white blossom)"
+  },
+  "cong_lang": {
+   "pack": "culture-village",
+   "size": [
+    6.1,
+    5.22,
+    2.49
+   ],
+   "min": [
+    -3.05,
+    -0.005,
+    -1.247
+   ],
+   "verts": 898,
+   "tris": 716,
+   "tint": [],
+   "note": "cổng làng (Northern delta): a 5.6 m wide brick-and-lime gate, an arched 2.4 m x 2.9 m passage under a tiled double-eaved roof with curled corners, two side pillars topped by lotus finials, a blank name plaque over the arch (no characters); faces +z, origin at the threshold centre",
+   "pbr": true
   },
   "dinh_hall": {
    "pack": "nature",
@@ -997,6 +1243,60 @@
    "tris": 420,
    "tint": [],
    "note": "a tall grey smoke column of stacked puffs widening and lightening upward, ~30 m: seen from far when a fire is within 15 km"
+  },
+  "ganh_hang_rong": {
+   "pack": "culture-street",
+   "size": [
+    0.77,
+    1.33,
+    2.32
+   ],
+   "min": [
+    -0.384,
+    0.02,
+    -1.17
+   ],
+   "verts": 2726,
+   "tris": 2792,
+   "tint": [],
+   "note": "gánh hàng rong: a 1.6 m bamboo carrying pole (đòn gánh) with a quang of four cords at each end holding a round basket of fruit (front) and a flat tray on a basket (back); the pole at shoulder height 1.3 m, origin under its middle (a carrier stands there, pole along z)",
+   "pbr": true
+  },
+  "gieng_lang": {
+   "pack": "culture-village",
+   "size": [
+    2.6,
+    2.51,
+    2.6
+   ],
+   "min": [
+    -1.3,
+    -1.0,
+    -1.3
+   ],
+   "verts": 759,
+   "tris": 722,
+   "tint": [],
+   "note": "giếng làng: a round village well of laterite (đá ong) blocks, 1.2 m inner diameter, wall 0.7 m high and 0.25 m thick, water 1 m down, a paved apron, a bamboo-pole bucket (gầu) resting on the rim",
+   "pbr": true
+  },
+  "hang_rao_tre": {
+   "pack": "culture-village",
+   "size": [
+    3.04,
+    1.4,
+    0.14
+   ],
+   "min": [
+    -1.544,
+    0.0,
+    -0.041
+   ],
+   "verts": 1122,
+   "tris": 576,
+   "tint": [],
+   "note": "hàng rào tre: a 3 m x 1.2 m village bamboo fence segment: a post every 1.5 m, three split-bamboo rails and close vertical slats tied on; tileable along x (the post at +x belongs to the next segment)",
+   "pbr": true
   },
   "hindu_gopuram": {
    "pack": "nature",
@@ -1251,6 +1551,27 @@
    "tint": [],
    "note": "small three-tier tower on a lake islet with arched openings (stylised, original)"
   },
+  "long_den": {
+   "pack": "culture-home",
+   "size": [
+    0.48,
+    1.37,
+    0.12
+   ],
+   "min": [
+    -0.24,
+    0.0,
+    -0.051
+   ],
+   "verts": 1004,
+   "tris": 512,
+   "tint": [
+    1,
+    2
+   ],
+   "note": "đèn ông sao: the Trung thu five-pointed star lantern of a bamboo frame covered in red cellophane (paint A), 0.5 m across, with paper tassels at two points and a candle inside, carried on a 0.9 m bamboo stick; origin at the stick's foot",
+   "pbr": true
+  },
   "loom": {
    "pack": "nature",
    "size": [
@@ -1267,6 +1588,24 @@
    "tris": 84,
    "tint": [],
    "note": "khung cửi: a wooden loom frame with a stretched warp, a half-woven red cloth and the bench, ~2 m"
+  },
+  "lua_phoi": {
+   "pack": "culture-village",
+   "size": [
+    3.69,
+    0.23,
+    3.1
+   ],
+   "min": [
+    -1.5,
+    -0.025,
+    -2.1
+   ],
+   "verts": 1183,
+   "tris": 1758,
+   "tint": [],
+   "note": "lúa phơi: freshly threshed rice spread to dry on a 3 x 2 m patch of yard, raked into furrows, a wooden rake and a heap at one side; origin at the patch centre",
+   "pbr": true
   },
   "mangrove_clump": {
    "pack": "nature",
@@ -1285,6 +1624,26 @@
    "tint": [],
    "note": "đước/mắm clump: dark crowns on a tangle of stilt roots over mud, ~4 m"
   },
+  "market_stall": {
+   "pack": "culture-street",
+   "size": [
+    2.5,
+    2.42,
+    2.04
+   ],
+   "min": [
+    -1.25,
+    0.0,
+    -0.9
+   ],
+   "verts": 6005,
+   "tris": 6422,
+   "tint": [
+    1
+   ],
+   "note": "sạp chợ: a 2 x 1.2 m wooden stall table on posts under a tarpaulin canopy on bamboo poles, with round trays and baskets of fruit and vegetables, a dial scale and a hanging bunch of bananas; paint A = the tarpaulin",
+   "pbr": true
+  },
   "martyrs_cemetery": {
    "pack": "nature",
    "size": [
@@ -1301,6 +1660,27 @@
    "tris": 510,
    "tint": [],
    "note": "nghĩa trang liệt sĩ: a gate, a tall obelisk and rows of white headstones, ~8 m wide"
+  },
+  "metro_car": {
+   "pack": "culture-rail",
+   "size": [
+    3.07,
+    4.6,
+    20.4
+   ],
+   "min": [
+    -1.535,
+    -0.025,
+    -9.95
+   ],
+   "verts": 3230,
+   "tris": 2680,
+   "tint": [
+    1,
+    2
+   ],
+   "note": "metro cab car after HCMC Line 1 (3-car sets, standard gauge 1435 mm, 1500 V DC overhead): ~20.5 m long, ~3.0 m wide (estimated), four double doors a side, a raked nose with a big windscreen, single-arm pantograph; paint A = body, paint B = livery stripe; no logo; origin on the rail top",
+   "pbr": true
   },
   "mosque_small": {
    "pack": "nature",
@@ -1570,6 +1950,24 @@
    ],
    "note": "ground floor shop front 4 × 3.6 m: paint A = facade, paint B = awning and sign"
   },
+  "non_la": {
+   "pack": "culture-street",
+   "size": [
+    0.45,
+    0.34,
+    0.45
+   ],
+   "min": [
+    -0.226,
+    -0.138,
+    -0.226
+   ],
+   "verts": 1216,
+   "tris": 1276,
+   "tint": [],
+   "note": "nón lá: a conical hat of dried palm leaf over 16 bamboo rings, 0.44 m across, with a red ribbon strap (carried, hung on a stall or worn; origin at the rim centre)",
+   "pbr": true
+  },
   "old_house": {
    "pack": "nature",
    "size": [
@@ -1655,6 +2053,27 @@
    "tint": [],
    "note": "cau vua: straight grey trunk with a bulge, green crownshaft, ~12 m"
   },
+  "pho_stall": {
+   "pack": "culture-street",
+   "size": [
+    2.93,
+    1.46,
+    2.16
+   ],
+   "min": [
+    -1.481,
+    -0.003,
+    -1.06
+   ],
+   "verts": 7272,
+   "tris": 6562,
+   "tint": [
+    1,
+    2
+   ],
+   "note": "quán phở vỉa hè: a stainless steel cart-cabinet with a glass case (noodles, herbs, sliced beef), a big broth pot on a gas ring, a ladle, stacked bowls, two low tables and eight low stools; paint A = tables, paint B = stools",
+   "pbr": true
+  },
   "planter_box": {
    "pack": "props",
    "size": [
@@ -1726,6 +2145,26 @@
     1
    ],
    "note": "a tall planter with a small clipped tree (cây cảnh); paint A = pot"
+  },
+  "quat": {
+   "pack": "culture-home",
+   "size": [
+    0.29,
+    0.41,
+    0.02
+   ],
+   "min": [
+    -0.144,
+    0.0,
+    -0.011
+   ],
+   "verts": 446,
+   "tris": 304,
+   "tint": [
+    1
+   ],
+   "note": "quạt nan: a round hand fan of split bamboo ribs fanned from a bamboo handle and covered with paper (paint A), ~0.42 m long; origin at the handle's end, the face upright along +y",
+   "pbr": true
   },
   "reef_coral_patch": {
    "pack": "nature",
@@ -1828,6 +2267,24 @@
    "tris": 408,
    "tint": [],
    "note": "ruộng lúa, stage young: a 4.4 m paddy tile with its dyke (transplanted seedlings, light green)"
+  },
+  "rom_ra": {
+   "pack": "culture-village",
+   "size": [
+    2.47,
+    3.2,
+    2.72
+   ],
+   "min": [
+    -1.126,
+    0.0,
+    -1.398
+   ],
+   "verts": 766,
+   "tris": 600,
+   "tint": [],
+   "note": "đống rơm: a village straw stack built around a bamboo pole, ~2.6 m high and 2.2 m across, with a straw cap and loose straw at the foot",
+   "pbr": true
   },
   "royal_tomb": {
    "pack": "nature",
@@ -2146,21 +2603,22 @@
   "stall_cart": {
    "pack": "props",
    "size": [
-    1.8,
-    2.87,
-    1.31
+    1.75,
+    2.11,
+    1.22
    ],
    "min": [
-    -0.9,
-    0.01,
-    -0.548
+    -0.875,
+    -0.045,
+    -0.634
    ],
-   "verts": 526,
-   "tris": 524,
+   "verts": 2402,
+   "tris": 1976,
    "tint": [
     1
    ],
-   "note": "xe đẩy street-food cart with a glass case; paint A = awning"
+   "note": "xe bánh mì: a wooden street cart on two bicycle wheels with a glass case of baguettes and fillings, a charcoal grill, a cutting board and a canvas awning on poles; paint A = awning",
+   "pbr": true
   },
   "still": {
    "pack": "nature",
@@ -2200,40 +2658,42 @@
    "pack": "props",
    "size": [
     0.3,
-    0.3,
-    0.3
+    0.27,
+    0.31
    ],
    "min": [
-    -0.15,
-    0,
-    -0.15
+    -0.151,
+    -0.003,
+    -0.154
    ],
-   "verts": 97,
-   "tris": 118,
+   "verts": 344,
+   "tris": 268,
    "tint": [
     1
    ],
-   "note": "ghế nhựa: low plastic stool; paint A"
+   "note": "ghế nhựa lùn: the low plastic stool of street eateries, 0.27 m high, rounded-square seat with a hand hole on four flared legs and a stacking ring; paint A",
+   "pbr": true
   },
   "stools_set": {
    "pack": "props",
    "size": [
-    1.45,
-    0.6,
-    1.22
+    1.46,
+    0.76,
+    1.37
    ],
    "min": [
-    -0.723,
-    0.0,
-    -0.609
+    -0.732,
+    -0.003,
+    -0.684
    ],
-   "verts": 572,
-   "tris": 556,
+   "verts": 2279,
+   "tris": 1846,
    "tint": [
     1,
     2
    ],
-   "note": "a low table (paint A) with four stools (paint B) and two glasses"
+   "note": "a low plastic table (paint A) with four low stools (paint B), two glasses of trà đá, a chopstick tube and a sauce bottle",
+   "pbr": true
   },
   "street_lamp": {
    "pack": "props",
@@ -2272,21 +2732,22 @@
   "table_plastic": {
    "pack": "props",
    "size": [
-    0.7,
-    0.5,
-    0.5
+    0.62,
+    0.47,
+    0.62
    ],
    "min": [
-    -0.35,
+    -0.31,
     0.0,
-    -0.25
+    -0.31
    ],
-   "verts": 168,
-   "tris": 124,
+   "verts": 416,
+   "tris": 344,
    "tint": [
     1
    ],
-   "note": "bàn nhựa: low plastic table; paint A"
+   "note": "bàn nhựa thấp: a low square plastic table, 0.47 m, ribbed top with a rim, four square legs and a low rail; paint A",
+   "pbr": true
   },
   "tea_bush_row": {
    "pack": "nature",
@@ -2321,6 +2782,46 @@
    "tris": 148,
    "tint": [],
    "note": "đền / phủ / Văn Miếu hall: red walls, a double tiled roof, stone steps, two gate pillars, ~8 m"
+  },
+  "tra_da": {
+   "pack": "culture-street",
+   "size": [
+    1.11,
+    0.76,
+    1.34
+   ],
+   "min": [
+    -0.487,
+    -0.003,
+    -0.68
+   ],
+   "verts": 2695,
+   "tris": 2278,
+   "tint": [
+    1
+   ],
+   "note": "góc trà đá vỉa hè: a low wooden bench-table with a big insulated tea jug, glasses of iced tea, a plate of roasted peanuts and a jar of sweets, a bamboo water pipe, and four low stools; paint A = stools",
+   "pbr": true
+  },
+  "train_se": {
+   "pack": "culture-rail",
+   "size": [
+    2.94,
+    3.97,
+    20.1
+   ],
+   "min": [
+    -1.47,
+    -0.025,
+    -10.05
+   ],
+   "verts": 3670,
+   "tris": 3924,
+   "tint": [
+    1
+   ],
+   "note": "tàu Thống Nhất (SE) passenger coach on metre gauge (1000 mm): ~19.8 m over the couplers, ~2.8 m wide (body size estimated, no published VNR coach drawing), side windows, end doors, gangway, two 2-axle bogies, roof A/C; paint A = livery band and skirt; origin on the rail top",
+   "pbr": true
   },
   "tree_bang": {
    "pack": "trees",
@@ -2454,65 +2955,66 @@
    "size": [
     1.16,
     1.9,
-    2.59
+    2.71
    ],
    "min": [
     -0.58,
-    0.013,
-    -1.28
+    0.014,
+    -1.33
    ],
-   "verts": 1331,
-   "tris": 1366,
+   "verts": 4310,
+   "tris": 4528,
    "tint": [
     1,
     2
    ],
-   "note": "xe ba gác máy: a motorbike front pulling a flat bed of water jugs on two wheels; paint A = front body, paint B = rider",
+   "note": "xe ba gác máy: an underbone front end pulling a flat steel-framed bed of 20 L water jugs on two wheels; paint A = front body, paint B = rider",
    "lights": {
     "head": [
      [
       0,
-      0.9,
-      1.1
+      0.945,
+      0.97
      ]
     ],
     "tail": [
      [
       0.45,
-      0.62,
-      -1.26
+      0.6,
+      -1.32
      ],
      [
       -0.45,
-      0.62,
-      -1.26
+      0.6,
+      -1.32
      ]
     ],
     "left": [
      [
       0.5,
-      0.9,
-      1.1
+      0.945,
+      0.97
      ],
      [
       0.5,
-      0.62,
-      -1.26
+      0.6,
+      -1.32
      ]
     ],
     "right": [
      [
       -0.5,
-      0.9,
-      1.1
+      0.945,
+      0.97
      ],
      [
       -0.5,
-      0.62,
-      -1.26
+      0.6,
+      -1.32
      ]
     ]
-   }
+   },
+   "pbr": true
   },
   "veh_bicycle": {
    "pack": "vehicles",
@@ -2625,41 +3127,43 @@
   "veh_bus": {
    "pack": "vehicles",
    "size": [
-    2.86,
-    3.3,
-    10.57
+    2.84,
+    3.41,
+    10.86
    ],
    "min": [
-    -1.43,
-    -0.0,
-    -5.25
+    -1.418,
+    -0.08,
+    -5.308
    ],
-   "verts": 656,
-   "tris": 524,
+   "verts": 4444,
+   "tris": 3884,
    "tint": [
     1
    ],
-   "note": "city bus; paint A = body; doors on the right (-x)"
+   "note": "city bus: a generic 10.5 m low-entry bus (no brand, blank destination panel), front and middle doors on the right (-x), roof air-conditioning; paint A = body",
+   "pbr": true
   },
   "veh_cargo": {
    "pack": "vehicles",
    "size": [
     1.16,
-    1.89,
-    1.87
+    1.88,
+    2.02
    ],
    "min": [
     -0.58,
-    -0.0,
-    -0.948
+    0.014,
+    -1.006
    ],
-   "verts": 1411,
-   "tris": 1746,
+   "verts": 4382,
+   "tris": 4676,
    "tint": [
     1,
     2
    ],
-   "note": "motorbike carrying goods (sacks, crates); paint A = body, paint B = rider"
+   "note": "motorbike carrying goods (sacks, crates); paint A = body, paint B = rider",
+   "pbr": true
   },
   "veh_coach": {
    "pack": "vehicles",
@@ -2683,22 +3187,22 @@
   "veh_congnong": {
    "pack": "vehicles2",
    "size": [
-    1.58,
-    2.07,
-    3.78
+    1.56,
+    2.14,
+    3.79
    ],
    "min": [
-    -0.79,
-    -0.0,
-    -1.82
+    -0.78,
+    0.01,
+    -1.89
    ],
-   "verts": 1603,
-   "tris": 1690,
+   "verts": 4294,
+   "tris": 4160,
    "tint": [
     1,
     2
    ],
-   "note": "xe công nông: exposed engine, flywheel and radiator on two small front wheels, tiller handles, an open bed of sacks on two big wheels; paint A = engine, paint B = driver's shirt",
+   "note": "xe công nông: a single-cylinder diesel with radiator, open flywheel and belt on a two-wheeled front unit steered by long tiller handles, pulling a wooden-sided bed of sacks on two big wheels; paint A = engine, paint B = driver's shirt",
    "lights": {
     "head": [
      [
@@ -2743,7 +3247,8 @@
       -1.8
      ]
     ]
-   }
+   },
+   "pbr": true
   },
   "veh_container": {
    "pack": "vehicles",
@@ -2888,16 +3393,16 @@
    "pack": "vehicles2",
    "size": [
     1.44,
-    1.89,
-    1.9
+    1.88,
+    2.02
    ],
    "min": [
     -0.72,
-    -0.0,
-    -0.97
+    0.014,
+    -1.006
    ],
-   "verts": 1718,
-   "tris": 2004,
+   "verts": 4689,
+   "tris": 4934,
    "tint": [
     1,
     2
@@ -2942,22 +3447,23 @@
       -0.86
      ]
     ]
-   }
+   },
+   "pbr": true
   },
   "veh_moto_foam": {
    "pack": "vehicles2",
    "size": [
     1.3,
-    1.92,
-    1.9
+    1.91,
+    2.02
    ],
    "min": [
     -0.65,
-    -0.0,
-    -0.97
+    0.014,
+    -1.006
    ],
-   "verts": 1361,
-   "tris": 1614,
+   "verts": 4332,
+   "tris": 4544,
    "tint": [
     1,
     2
@@ -3002,22 +3508,23 @@
       -0.86
      ]
     ]
-   }
+   },
+   "pbr": true
   },
   "veh_moto_kumquat": {
    "pack": "vehicles2",
    "size": [
     0.97,
-    2.43,
-    2.1
+    2.42,
+    2.16
    ],
    "min": [
     -0.495,
-    -0.0,
+    0.014,
     -1.176
    ],
-   "verts": 1817,
-   "tris": 2206,
+   "verts": 3750,
+   "tris": 4192,
    "tint": [
     1,
     2
@@ -3027,57 +3534,58 @@
     "head": [
      [
       0,
-      0.98,
-      0.65
+      0.945,
+      0.57
      ]
     ],
     "tail": [
      [
       0,
-      0.86,
-      -0.86
+      0.74,
+      -1.02
      ]
     ],
     "left": [
      [
-      0.2,
-      0.98,
-      0.65
+      0.12,
+      0.945,
+      0.57
      ],
      [
-      0.2,
-      0.86,
-      -0.86
+      0.12,
+      0.74,
+      -1.02
      ]
     ],
     "right": [
      [
-      -0.2,
-      0.98,
-      0.65
+      -0.12,
+      0.945,
+      0.57
      ],
      [
-      -0.2,
-      0.86,
-      -0.86
+      -0.12,
+      0.74,
+      -1.02
      ]
     ]
-   }
+   },
+   "pbr": true
   },
   "veh_moto_peach": {
    "pack": "vehicles2",
    "size": [
     1.09,
-    2.26,
-    2.0
+    2.25,
+    2.06
    ],
    "min": [
     -0.489,
-    -0.0,
+    0.014,
     -1.071
    ],
-   "verts": 1865,
-   "tris": 2150,
+   "verts": 3798,
+   "tris": 4136,
    "tint": [
     1,
     2
@@ -3087,42 +3595,43 @@
     "head": [
      [
       0,
-      0.98,
-      0.65
+      0.945,
+      0.57
      ]
     ],
     "tail": [
      [
       0,
-      0.86,
-      -0.86
+      0.74,
+      -1.02
      ]
     ],
     "left": [
      [
-      0.2,
-      0.98,
-      0.65
+      0.12,
+      0.945,
+      0.57
      ],
      [
-      0.2,
-      0.86,
-      -0.86
+      0.12,
+      0.74,
+      -1.02
      ]
     ],
     "right": [
      [
-      -0.2,
-      0.98,
-      0.65
+      -0.12,
+      0.945,
+      0.57
      ],
      [
-      -0.2,
-      0.86,
-      -0.86
+      -0.12,
+      0.74,
+      -1.02
      ]
     ]
-   }
+   },
+   "pbr": true
   },
   "veh_mpv": {
    "pack": "vehicles",
@@ -3354,22 +3863,23 @@
   "veh_scooter": {
    "pack": "vehicles",
    "size": [
-    0.78,
+    0.71,
     1.88,
-    1.81
+    2.04
    ],
    "min": [
-    -0.389,
-    0.012,
-    -0.912
+    -0.353,
+    0.014,
+    -1.053
    ],
-   "verts": 1017,
-   "tris": 1266,
+   "verts": 3102,
+   "tris": 3312,
    "tint": [
     1,
     2
    ],
-   "note": "xe tay ga; paint A = body, paint B = rider's shirt"
+   "note": "xe tay ga (Vision-class scooter, generic, no logo): flat floor, apron with indicators, headlamp in the bar cover, 14 in cast wheels, wheelbase 1.28 m, seat 0.785 m; paint A = body, paint B = rider",
+   "pbr": true
   },
   "veh_sedan": {
    "pack": "vehicles",
@@ -3432,146 +3942,151 @@
   "veh_taxi": {
    "pack": "vehicles",
    "size": [
-    1.86,
+    1.93,
     1.69,
-    4.49
+    4.47
    ],
    "min": [
-    -0.93,
-    -0.04,
-    -2.245
+    -0.965,
+    -0.06,
+    -2.238
    ],
-   "verts": 986,
-   "tris": 956,
+   "verts": 3374,
+   "tris": 3320,
    "tint": [
     1
    ],
-   "note": "taxi with a plain roof light (no text); paint A = body"
+   "note": "taxi: a generic 4.4 m B-segment sedan (no brand, no text) with a blank roof light; paint A = body",
+   "pbr": true
   },
   "veh_underbone": {
    "pack": "vehicles",
    "size": [
-    0.78,
-    1.89,
-    1.87
+    0.68,
+    1.88,
+    2.02
    ],
    "min": [
-    -0.389,
-    -0.0,
-    -0.948
+    -0.342,
+    0.014,
+    -1.006
    ],
-   "verts": 1169,
-   "tris": 1326,
+   "verts": 4140,
+   "tris": 4256,
    "tint": [
     1,
     2
    ],
-   "note": "xe số (underbone); paint A = body, paint B = rider"
+   "note": "xe số (Cub / Wave-style underbone, generic, no logo): step-through frame, curved leg shield, 17 in spoked wheels, chrome muffler and rear rack, wheelbase 1.225 m; paint A = body, paint B = rider",
+   "pbr": true
   },
   "veh_xebo": {
    "pack": "vehicles2",
    "size": [
-    1.32,
-    2.15,
-    4.12
+    1.58,
+    2.22,
+    4.19
    ],
    "min": [
-    -0.66,
-    -0.0,
-    -1.8
+    -0.8,
+    -0.012,
+    -1.85
    ],
-   "verts": 1501,
-   "tris": 1586,
+   "verts": 3783,
+   "tris": 3410,
    "tint": [
     2
    ],
-   "note": "xe bò: a yellow-brown ox pulling a two-wheeled wooden cart with a woven arched roof, the driver up front; paint B = driver's shirt",
+   "note": "xe bò: a yellow ox under a wooden yoke pulling a two-wheeled cart (1.3 m spoked wooden wheels) with a woven bamboo arched roof, the driver sitting on the front; paint B = driver's shirt",
    "lights": {
     "head": [],
     "tail": [],
     "left": [],
     "right": []
-   }
+   },
+   "pbr": true
   },
   "veh_xeom": {
    "pack": "vehicles2",
    "size": [
-    0.78,
-    1.89,
-    1.87
+    0.68,
+    1.88,
+    2.02
    ],
    "min": [
-    -0.389,
-    -0.0,
-    -0.948
+    -0.342,
+    0.014,
+    -1.006
    ],
-   "verts": 1426,
-   "tris": 1648,
+   "verts": 4397,
+   "tris": 4578,
    "tint": [
     1,
     2
    ],
-   "note": "xe ôm: an underbone with its rider (faded jacket = paint B) and a passenger; paint A = body",
+   "note": "xe ôm: an underbone (xe số) with its rider (faded jacket = paint B) and a passenger; paint A = body",
    "lights": {
     "head": [
      [
       0,
-      0.98,
-      0.65
+      0.965,
+      0.63
      ]
     ],
     "tail": [
      [
       0,
-      0.86,
-      -0.86
+      0.77,
+      -0.98
      ]
     ],
     "left": [
      [
-      0.2,
-      0.98,
-      0.65
+      0.13,
+      0.965,
+      0.63
      ],
      [
-      0.2,
-      0.86,
-      -0.86
+      0.13,
+      0.77,
+      -0.98
      ]
     ],
     "right": [
      [
-      -0.2,
-      0.98,
-      0.65
+      -0.13,
+      0.965,
+      0.63
      ],
      [
-      -0.2,
-      0.86,
-      -0.86
+      -0.13,
+      0.77,
+      -0.98
      ]
     ]
-   }
+   },
+   "pbr": true
   },
   "veh_xichlo": {
    "pack": "vehicles",
    "size": [
-    1.04,
-    2.22,
-    2.46
+    1.02,
+    2.21,
+    2.51
    ],
    "min": [
-    -0.52,
-    -0.0,
-    -1.28
+    -0.51,
+    0.01,
+    -1.306
    ],
-   "verts": 1075,
-   "tris": 1312,
+   "verts": 4214,
+   "tris": 4030,
    "tint": [
     1,
     2
    ],
-   "note": "xích lô: passenger seat in front (paint A), driver behind (paint B)"
+   "note": "xích lô: passenger tub between two front wheels (paint A), folding canvas hood, the driver pedalling behind (paint B) on a bicycle rear end",
+   "pbr": true
   },
   "walker_aobaba": {
    "pack": "people",
@@ -3826,6 +4341,6 @@
   "boats",
   "animals"
  ],
- "total_bytes": 835469,
+ "total_bytes": 2045974,
  "lod": "lod.json"
 }

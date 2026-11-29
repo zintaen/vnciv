@@ -43,6 +43,8 @@ def write_glb(records, path, extras=None):
         hi = [max(p[0][i] for p in r["loops"]) for i in range(3)]
         ctr = [(lo[i] + hi[i]) / 2 for i in range(3)]
         half = [max((hi[i] - lo[i]) / 2, 1e-4) for i in range(3)]
+        if r.get("rm") and "attrs" not in r:  # culture3d PBR inputs (vnkit_lib): _RM = (roughness, metalness) uint8
+            r["attrs"] = {"_RM": {"componentType": UBYTE, "normalized": True, "type": "VEC2", "values": r["rm"]}}
         index_of, P, N, Cc, remap = {}, [], [], [], []
         X = {k: [] for k in r.get("attrs", {})}
         for li, (pos, nrm, rgba) in enumerate(r["loops"]):

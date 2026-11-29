@@ -55,7 +55,7 @@ FILE = {
     "world.json": 310,  # 276 (only when world.bin fails)
     "sprites-w@2x.webp": 300,  # 270
     "sprites-v@2x.webp": 260,  # 236
-    # lazy packs (not in kit.json `core`); phones load their LOD1 files through kit.json `lite`
+    # lazy packs (not in kit.json `core`); phones load their LOD1 files instead (lod.json, assets.js setLite)
     "assets/vehicles2.glb.gz": 550,  # 197 (~500 with the culture3d LODs)
     "assets/vehicles.glb.gz": 400,  # 146 (~360 with the culture3d LODs)
     "world.bin": 210,  # 190

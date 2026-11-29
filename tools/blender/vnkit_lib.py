@@ -22,6 +22,77 @@ def hexc(h):
     return tuple(int(h[i:i + 2], 16) / 255 for i in (1, 3, 5))
 
 
+# --- materials (culture3d): name -> (sRGB colour, roughness, metalness). A part added with a name from MAT instead of a
+# hex colour carries its roughness / metalness; an asset with any such part also exports them per vertex (GLB attribute
+# _RM, uint8 rough, metal) and gets them as a corner colour "RM" in the .blend (the PBR inputs the look stream bakes from).
+# Values are our own (measured by eye against reference photos, not copied from any texture set).
+RM0 = (0.8, 0.0)  # a plain hex colour: matte dielectric (what the Lambert kit material shows)
+MAT = {
+    "paint": ("#ffffff", 0.32, 0.0),        # tinted car/moto paint (the instance paint multiplies the white)
+    "paint_matte": ("#ffffff", 0.6, 0.0),   # tinted plastic panels
+    "chrome": ("#d8dade", 0.12, 1.0),
+    "alu": ("#b9bdc2", 0.35, 1.0),          # brushed / cast aluminium (wheels, cases)
+    "steel": ("#8c9096", 0.45, 1.0),
+    "steel_dark": ("#3c3f44", 0.55, 0.9),
+    "rust": ("#7a4a2e", 0.9, 0.3),
+    "rubber": ("#1e1d1c", 0.92, 0.0),
+    "tyre": ("#232120", 0.88, 0.0),
+    "vinyl": ("#2a2622", 0.55, 0.0),        # seat vinyl
+    "plastic_black": ("#222428", 0.5, 0.0),
+    "glass": ("#2a3a46", 0.05, 0.0),
+    "glass_lamp": ("#f6f1dc", 0.08, 0.0),
+    "lens_red": ("#b42a24", 0.15, 0.0),
+    "lens_amber": ("#e8902a", 0.15, 0.0),
+    "bamboo": ("#c9a66b", 0.62, 0.0),
+    "bamboo_old": ("#9c8158", 0.75, 0.0),
+    "rattan": ("#b8925a", 0.7, 0.0),
+    "leaf_hat": ("#e6d5a2", 0.7, 0.0),      # dried palm leaf of a nón lá
+    "wood": ("#8a5a34", 0.7, 0.0),
+    "wood_dark": ("#5a3a22", 0.75, 0.0),
+    "wood_weathered": ("#7d6a55", 0.85, 0.0),
+    "wood_lacquer_red": ("#8e1f17", 0.3, 0.0),
+    "gold_leaf": ("#d4a63a", 0.3, 1.0),
+    "tar": ("#2b2620", 0.6, 0.0),           # dầu rái / hắc ín coating
+    "ceramic_glaze": ("#5b4a32", 0.18, 0.0),
+    "terracotta": ("#a85a36", 0.85, 0.0),
+    "plastic_red": ("#c8302a", 0.42, 0.0),
+    "plastic_blue": ("#2a62b0", 0.42, 0.0),
+    "fabric": ("#ffffff", 0.9, 0.0),
+    "canvas": ("#d8cfb8", 0.9, 0.0),
+    "straw": ("#d9bf6e", 0.95, 0.0),
+    "rice_grain": ("#d8b44a", 0.9, 0.0),
+    "concrete": ("#a8a49c", 0.92, 0.0),
+    "stone": ("#8f8c86", 0.88, 0.0),
+    "brick": ("#9c4a30", 0.9, 0.0),
+    "water": ("#3d5a5a", 0.05, 0.0),
+    "sign_red": ("#d3262a", 0.35, 0.0),    # retro-reflective sheeting
+    "sign_blue": ("#1f5fa8", 0.35, 0.0),
+    "sign_yellow": ("#f4c20d", 0.35, 0.0),
+    "sign_white": ("#f2f2ee", 0.35, 0.0),
+    "galv": ("#a9adb0", 0.5, 0.85),          # galvanised post
+}
+
+
+def _noise3(x, y, z, seed=0):
+    """Smooth value noise in 0..1 (trilinear over a hashed integer lattice); for baked wear and grime."""
+    import math as _m
+    xi, yi, zi = _m.floor(x), _m.floor(y), _m.floor(z)
+    fx, fy, fz = x - xi, y - yi, z - zi
+    fx, fy, fz = fx * fx * (3 - 2 * fx), fy * fy * (3 - 2 * fy), fz * fz * (3 - 2 * fz)
+
+    def h(i, j, k):
+        n = (i * 73856093) ^ (j * 19349663) ^ (k * 83492791) ^ (seed * 2654435761)
+        n = (n ^ (n >> 13)) * 1274126177
+        return ((n ^ (n >> 16)) & 0xFFFF) / 65535.0
+    v = 0.0
+    for dx in (0, 1):
+        for dy in (0, 1):
+            for dz in (0, 1):
+                w = (fx if dx else 1 - fx) * (fy if dy else 1 - fy) * (fz if dz else 1 - fz)
+                v += w * h(xi + dx, yi + dy, zi + dz)
+    return v
+
+
 def M(x=0, y=0, z=0, rx=0, ry=0, rz=0, sx=1, sy=None, sz=None):
     """Like world.js M(): translate @ (Rx @ Ry @ Rz, three's Euler XYZ) @ scale."""
     sy = sx if sy is None else sy
@@ -194,8 +265,11 @@ def _signed_volume(V, F):
 
 # --- an asset ------------------------------------------------------------------------------------------------------
 class Asset:
-    def __init__(self, name, pack, ground=True, ao_r=None, note=""):
+    def __init__(self, name, pack, ground=True, ao_r=None, note="", wear=0.0, pbr=False):
+        """wear (culture3d): 0..1 baked grime: dust toward the ground, blotchy dirt (value noise ~0.35 m), a touch of
+        roughness; tinted parts get it too, so every instance paint looks used. pbr: export _RM even if all matte."""
         self.name, self.pack, self.ground, self.ao_r, self.note = name, pack, ground, ao_r, note
+        self.wear, self.pbr = wear, pbr
         self.V, self.F, self.fc, self.ft, self.ff = [], [], [], [], []
 
     def add(self, part, col, m=None, tint=0, flat=False, bev=0.0):
@@ -206,7 +280,12 @@ class Asset:
             F = [tuple(reversed(f)) for f in F]
         o = len(self.V)
         self.V.extend(V)
-        c = hexc(col)
+        if col in MAT:
+            col, rough, metal = MAT[col]
+            self.pbr = True
+        else:
+            rough, metal = RM0
+        c = hexc(col) + (rough, metal)
         for f in F:
             self.F.append(tuple(i + o for i in f)); self.fc.append(c); self.ft.append(tint); self.ff.append(flat)
         return self
@@ -242,8 +321,12 @@ class Asset:
             r = math.sqrt(u)
             dirs.append(Vector((r * cos(a), r * sin(a), math.sqrt(1 - u))))
         nrm = [CI.to_3x3() @ Vector(n.vector) for n in me.corner_normals]
-        cache, loops = {}, []
+        cache, loops, rms = {}, [], []
         col_attr = me.color_attributes.new("Col", 'FLOAT_COLOR', 'CORNER')
+        self.pbr = self.pbr or any(tuple(c[3:]) != RM0 for c in self.fc)  # (grafted parts carry their material too)
+        rm_attr = me.color_attributes.new("RM", 'FLOAT_COLOR', 'CORNER') if self.pbr else None
+        seed = sum(map(ord, self.name))
+        DUST = (0.52, 0.45, 0.36)
         for p in me.polygons:
             base, tint = self.fc[p.index], self.ft[p.index]
             for li in p.loop_indices:
@@ -262,13 +345,24 @@ class Asset:
                         if hit[0] is not None:
                             occ += 1.0 - (hit[3] / R) * 0.6
                     ao = cache[key] = 1.0 - 0.62 * occ / len(dirs)
-                rgba = (base[0] * ao, base[1] * ao, base[2] * ao, tint / 2)
+                rgb, rough, metal = list(base[:3]), base[3], base[4]
+                if self.wear:
+                    x, y, z = self.V[vi]
+                    blot = _noise3(x / 0.35, y / 0.35, z / 0.35, seed)
+                    low = max(0.0, 1.0 - y / 0.7)  # road dust on the lower 0.7 m
+                    g = self.wear * min(1.0, 0.55 * low + 0.45 * max(0.0, blot - 0.45) / 0.55 + 0.35 * (1 - ao))
+                    rgb = [c * (1 - 0.55 * g) + d * 0.55 * g * (0.6 if tint else 1.0) for c, d in zip(rgb, DUST)]
+                    rough, metal = min(1.0, rough + 0.4 * g), metal * (1 - 0.5 * g)
+                rgba = (rgb[0] * ao, rgb[1] * ao, rgb[2] * ao, tint / 2)
                 col_attr.data[li].color = rgba
+                if rm_attr:
+                    rm_attr.data[li].color = (rough, metal, 0.0, 1.0)
+                    rms.append((rough, metal))
                 loops.append((tuple(self.V[vi]), tuple(n), rgba))
         me.color_attributes.active_color = col_attr
         print(f"  {self.name}: {len(self.V)} verts, AO {min(cache.values()):.2f}..{max(cache.values()):.2f}")
         me.calc_loop_triangles()
         tris = [tuple(t.loops) for t in me.loop_triangles]
-        return {"name": self.name, "pack": self.pack, "loops": loops, "tris": tris, "note": self.note,
+        return {"name": self.name, "pack": self.pack, "loops": loops, "tris": tris, "note": self.note, "rm": rms or None,
                 "size": [round(hi[i] - lo[i], 2) for i in range(3)], "min": [round(x, 3) for x in lo],
                 "tint": sorted({t for t in self.ft if t})}

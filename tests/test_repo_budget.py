@@ -12,7 +12,10 @@ MB = 1 << 20
 MAX_FILE = 5 * MB
 EXCEPT = {"web/data/lenses.json": 24 * MB}
 # per-file budgets for binaries, first match wins; about 1.5x the largest file of each kind in November 2026
-BUDGETS = [("*.webp", 600 << 10), ("*.glb.gz", 320 << 10), ("*.ktx2", 64 << 10), ("*.png", 1 * MB),
+# the two culture3d vehicle packs: the payload budgets' documented lazy-pack sizes (test_payload_budget.py FILE), and
+# vehicles2's LOD1 (tools/lod.py, 50 % of its triangles)
+BUDGETS = [("web/assets/game/vehicles.glb.gz", 400 << 10), ("web/assets/game/vehicles2.glb.gz", 550 << 10),
+           ("web/assets/game/lod/vehicles2-l1.glb.gz", 400 << 10), ("*.webp", 600 << 10), ("*.glb.gz", 320 << 10), ("*.ktx2", 64 << 10), ("*.png", 1 * MB),
            ("*.jpg", 1 * MB), ("*.wasm", 800 << 10), ("*.opus", 256 << 10), ("*.m4a", 256 << 10)]
 BINARY_TOTAL = 10 * MB  # all of the above together (4.6 MB in November 2026)
 

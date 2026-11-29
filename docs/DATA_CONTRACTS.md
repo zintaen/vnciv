@@ -2300,8 +2300,9 @@ building|landmark] [--tiers 1,2,3] [--encoder DIR]` (Blender 4.2+). kit.json nam
   coarser); `lodBands(entry, cfg)` → `[{level, from, to}]` metres (the same rule); `lodFade(band)` → `[in0, in1, out0,
   out1]` (±10 % of each edge). Rerun tools/lod.py after changing a pack (its outputs for that pack are replaced).
 - Runtime (assets.js): a pack's coarser levels load with it as `getAsset("<name>@<level>")`; `lodEntry(name)` (null =
-  one level); `setLite(on)`: `getAsset(name)` gives LOD1 (mode.js sets it from the starting tier: the ⚙️ choice, else
-  the stored probe verdict; the kit.json `lite` list of culture3d maps onto it). Crossfade: vertex attribute `lodF`
+  one level); `setLite(on)`: `getAsset(name)` gives LOD1, and a pack whose every asset has a LOD1 loads its
+  `lod/<pack>-l1.glb.gz` in place of LOD0 (under the plain names too; LOD0 is then never downloaded). mode.js sets it
+  from the ⚙️ choice (real = off, clean = on), else on for phones, else from the stored probe verdict. Crossfade: vertex attribute `lodF`
   (per instance or per vertex) read by `kitPatch` / `lodPatch` (a 4×4 ordered dither by the camera's distance to the
   model's origin; the next level draws the exact complement; an end < 1.5 m = no fade, so a mesh without it is drawn).
 - Custom vertex attributes of a pack (names starting with "_", e.g. `_RM` roughness/metalness) pass through to the
@@ -2392,7 +2393,7 @@ v2) while day–night says it is dark (`alpha` = darkness), `lightFrame` from th
 `cable[].path` (spacing illustrative) during `service` hours; ferries on their travel.json leg at the listed
 departures (routes in `ferry_routes_without_timetable` stay illustrative). Light the sprites only at close zoom.
 
-**3D kit pack** `assets/game/vehicles2.glb.gz` (~200 kB, 19 models) from `blender -b --factory-startup -P
+**3D kit pack** `assets/game/vehicles2.glb.gz` (~490 kB, 19 models; phones load its LOD1 instead, lod.json) from `blender -b --factory-startup -P
 tools/blender/vnkit_v.py [-- --sheet DIR]` (runs vnkit.py's helpers without its main(); replaces only the
 `vehicles2` entry of kit.json and its assets; a bare `vnkit.py` run rewrites kit.json, so run vnkit_v.py after it).
 Not in kit.json `core`. Each asset carries `lights: {head, tail, left, right}` (model metres, +z forward).
@@ -2423,6 +2424,41 @@ island ferries.
 `vhlss_2022_per_100_households` (sourced, VHLSS 2022 table 7.3); `former_provinces` (63, VHLSS table 1.10 region, atlas
 x, y), `states` (34 new provinces → region of the former province holding the seat), `tet_months`, `rain_mm`,
 `raincoat_share`, `rules`. Tests: `node web/js/ext/street/atlas-v.test.mjs`, `tests/test_transit.py`.
+
+## Culture objects and kit materials (stream culture3d: tools/blender/vnkit_c*.py)
+
+**Kit materials** (any pack): an asset authored with named materials (`vnkit_lib.MAT`: paint, chrome, alu, rubber,
+glass, bamboo, wood, lacquer, terracotta, retro-reflective sign sheeting…) carries a per-vertex GLB attribute `_RM`
+(uint8 normalized VEC2: roughness, metalness; parts given a plain hex colour get 0.8, 0) and kit.json `"pbr": true`.
+`assets.js parsePack()` exposes it as geometry attribute `rm` (itemSize 2, 0..1); the Lambert material ignores it, the
+realistic tier (stream look) reads it. `COLOR_0` stays the albedo × baked AO; with `Asset(wear=…)` it also holds baked
+grime (road dust on the lowest 0.7 m, blotchy dirt, darker in crevices) and `_RM` gets the matching roughness rise.
+The same values are in the `.blend` as corner colour attribute `RM` (R roughness, G metalness) for baking.
+
+**Replaced ids**: vnkit_c.py's `replace(id, pack)` swaps the model behind an existing id (same pack, same paint A/B
+meaning, `lights` anchors re-measured for vehicles2 ids), so world.js, ride.js, vehicles_v.js and sacred/plan.js keep
+working. Footprints follow published dimensions (sources in each vnkit_c_*.py header).
+
+**`culture-*` packs** (not in kit.json `core`, nothing loads them yet; split so each is loaded by need):
+`culture-street` (pho_stall, market_stall, tra_da, ganh_hang_rong, non_la: city streets), `culture-village` (lua_phoi,
+rom_ra, chum_vai, hang_rao_tre, gieng_lang, cong_lang, cay_da), `culture-home` (ban_tho, cau_doi, cay_quat, cay_dao,
+long_den, quat, co: homes and festivals), `culture-water` (boat_junk, ben_nuoc), `culture-rail` (train_se, metro_car;
+origin on the rail top). Load with `loadPack("culture-street")` then `getAsset(id)` like any pack. The order they were
+made in and the rule that ranks them: `python3 tools/culture3d_rank.py` (table in ASSETS.md). Budgets (checked in
+assets.test.mjs): two-wheelers ≤ 5000 tris, every other vehicle, boat and rail car ≤ 6000 (tools/lod.py's LOD0 cap for
+class "vehicle"), hand props ≤ 1500, others ≤ 9000, cây đa ≤ 12000; the whole kit ≤ 3 MB gzipped, no pack over 1 MB.
+
+**Lite** (phones, the clean tier): every kit pack has LOD1..3 in `lod.json` (tools/lod.py; `_RM` kept on the
+pbr assets); `assets.js setLite(true)` loads a pack's LOD1 file in place of LOD0 when every asset of the pack has a
+LOD1 (all culture3d packs do), so light devices never download LOD0. Remake after a pack changes:
+`uv run --with pillow python tools/lod.py web/assets/game/<pack>.glb.gz --pack <pack> --class vehicle|building|prop`
+(vehicle: vehicles, vehicles2, boats, culture-water, culture-rail; building: culture-street / -village / -home; prop:
+props). mode.js loads `boats` only when the scene has rivers (world.js puts boats on `C.rivers` only).
+
+Build: `blender -b --factory-startup -P tools/blender/vnkit.py` then `vnkit_v.py` then `vnkit_n.py` (each rewrites its
+packs' kit.json entries), then `node web/js/ext/game/assets.test.mjs`. Preview without writing packs:
+`blender -b --factory-startup -P tools/blender/vnkit_c_sheet.py -- OUT [id …]` and
+`uv run --with pillow python tools/culture3d_sheet.py OUT sheet.png`.
 
 ## Regional life (phase R: pipeline/build/ext_regions.py, web/js/ext/regions/)
 

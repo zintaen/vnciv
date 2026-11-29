@@ -8,15 +8,24 @@ import * as A from "./assets.js";
 
 const WEB = new URL("../../../", import.meta.url);
 const file = (u) => readFileSync(fileURLToPath(u));
-A.configure({
+const A_ENV = {
   base: WEB.href,
   fetch: async (u) => {
     try { const b = file(u); return { ok: true, status: 200, json: async () => JSON.parse(b), arrayBuffer: async () => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) }; }
     catch { return { ok: false, status: 404 }; }
   },
-});
+};
+A.configure(A_ENV);
 const kit = JSON.parse(file(new URL("assets/game/kit.json", WEB)));
 
+// culture3d triangle budgets per asset (assets authored with materials, kit.json "pbr")
+function triBudget(n) {
+  if (/^veh_(underbone|scooter|xeom|xichlo|bagac)$/.test(n)) return 5000;
+  if (/^(veh_|boat_|cable_|train_|metro_)/.test(n)) return 6000; // (tools/lod.py's LOD0 cap for class "vehicle")
+  if (/^(non_la|quat|long_den)$/.test(n)) return 1500;
+  if (n === "cay_da") return 12000;
+  return 9000;
+}
 // budgets: the whole kit ≤ 3 MB, no pack over 1 MB; every scene's landmark packs exist; core lists real packs
 const total = Object.values(kit.packs).reduce((s, p) => s + p.bytes, 0);
 assert.equal(total, kit.total_bytes);
@@ -57,7 +66,11 @@ for (const [name, m] of Object.entries(kit.assets)) {
   for (const c of codes) assert.ok(c === 0 || c === 1 || c === 2, `${name} tint ${c}`);
   assert.deepEqual([...codes].filter((c) => c).sort(), m.tint, `${name} tint codes`);
   for (const v of col.array) assert.ok(v >= 0 && v <= 1);
+  const rm = g.attributes.rm; // optional PBR inputs (culture3d): 2 per vertex, 0..1, and only on assets that have them
+  assert.equal(!!rm, !!m.pbr, `${name} rm vs kit.json pbr`);
+  if (rm) { assert.equal(rm.itemSize, 2); assert.equal(rm.count, m.verts); for (const v of rm.array) assert.ok(v >= 0 && v <= 1, `${name} rm`); }
   for (const v of pos.array) assert.ok(Number.isFinite(v));
+  if (m.pbr) assert.ok(m.tris <= triBudget(name), `${name} ${m.tris} tris > ${triBudget(name)}`); // culture3d budgets (DATA_CONTRACTS)
 }
 // fallbacks: a missing asset uses the procedural shape (or null); a missing pack resolves empty
 const fake = { attributes: {} };
@@ -80,5 +93,23 @@ console.warn = warn;
   assert.equal(A.getAsset("street_lamp").geometry.index.count, l1.geometry.index.count, "lite: LOD1");
   A.setLite(false);
   assert.ok(!A.assetNames().some((n) => n.includes("@")));
+}
+// lite (phones, the clean tier): a pack whose every asset has a LOD1 (lod.json) loads that file instead of LOD0 (never
+// fetched), under the same names with fewer triangles; the others load LOD0 and give LOD1 by name
+{
+  const lodj = JSON.parse(file(new URL(`assets/game/${kit.lod}`, WEB)));
+  const full = Object.keys(kit.packs).filter((p) => kit.packs[p].assets.every((n) => lodj.assets[n]?.lods.some((l) => l.level === 1)));
+  for (const p of ["vehicles", "vehicles2", "boats"]) assert.ok(full.includes(p), `${p} has a LOD1 for every asset`);
+  for (const p of full) {
+    const got = [];
+    A.configure({ ...A_ENV, fetch: (u, ...r) => (got.push(u), A_ENV.fetch(u, ...r)) }); A.setLite(true);
+    const m = await A.loadPack(p);
+    assert.deepEqual([...m.keys()].sort(), [...kit.packs[p].assets].sort(), `${p}: LOD1 names`);
+    assert.ok(!got.some((u) => u.endsWith(`/${kit.packs[p].file}`)), `${p}: LOD0 not fetched in lite`);
+    for (const [n, g] of m) assert.ok(g.index.count / 3 <= kit.assets[n].tris, `${n} lite tris`);
+    for (const [n, g] of m) assert.equal(!!g.attributes.rm, !!kit.assets[n].pbr, `${n} lite rm (_RM kept by tools/lod.py)`);
+    for (const n of kit.packs[p].assets) assert.equal(A.getAsset(n).geometry.index.count, m.get(n).index.count, `${n} lite by name`);
+  }
+  A.setLite(false); A.configure(A_ENV);
 }
 console.log(`assets ok: ${n} assets in ${Object.keys(kit.packs).length} packs, ${total} B`);

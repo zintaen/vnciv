@@ -32,9 +32,9 @@ const GFX = "vnciv-game-gfx"; // this browser's graphics choice: "auto" (the def
 const soundSaved = () => { try { return localStorage.getItem("vnciv-game-sound") === "on"; } catch { return false; } };
 const gfxGet = () => { try { return localStorage.getItem(GFX) || "auto"; } catch { return "auto"; } };
 const store = () => { try { return localStorage; } catch { return null; } };
-/** The tier this scene starts in (the ⚙️ choice, else this device's stored verdict, look/tier.js): the clean one
- * builds the kit from its LOD1 models (assets.js setLite). */
-const liteStart = () => { const p = gfxGet(); if (p === "clean" || p === "plain") return true; if (p === "real") return false; try { return JSON.parse(localStorage.getItem("vnciv-game-tier") || "null")?.tier === "clean"; } catch { return false; } };
+/** Whether the kit is built from its LOD1 models (assets.js setLite; phones then never download a pack's LOD0): the ⚙️
+ * choice, else a phone, else this device's stored tier verdict (look/tier.js) being the clean one. */
+const liteStart = (phone) => { const p = gfxGet(); if (p === "clean" || p === "plain") return true; if (p === "real") return false; if (phone) return true; try { return JSON.parse(localStorage.getItem("vnciv-game-tier") || "null")?.tier === "clean"; } catch { return false; } };
 const PRIVACY = () => [
   t("If you create an account we keep: your email (only to send a PIN reset code), a salted hash of your PIN (never the PIN itself), your display name, home province and avatar look."),
   t("Your generation, former home province and anything else you pick stay in this browser and are never sent. We never ask for or store age or gender."),
@@ -198,7 +198,7 @@ class Session {
     // the asset kit (assets.js: GLB models; core packs + the scene's landmarks) loads alongside; it never fails the scene.
     // G1.6: only the packs the first view is built from (houses, props, landmarks) before it; the rest (assets.js LATE)
     // and the detail textures and country layer after the first frame
-    const kitA = import("./assets.js").then((A) => { A.setLite?.(liteStart()); return A; });
+    const kitA = import("./assets.js").then((A) => { A.setLite?.(liteStart(this.phone)); return A; });
     let late = [];
     const kit = kitA.then((A) => A.packsFor(id).then((all) => { late = all.filter((p) => A.LATE.includes(p)); return A.loadKit(all.filter((p) => !A.LATE.includes(p))); })).catch((e) => console.warn("game: no asset kit", e));
     let look = null;
@@ -272,8 +272,8 @@ class Session {
     const w = this.world; // after the first frame: the late packs, textures, the country layer
     requestAnimationFrame(() => requestAnimationFrame(() => {
       if (this.world !== w) return;
-      w.late();
-      kitA.then((A) => A.loadKit(late)).then(() => { if (this.world === w) { w.kitLife(); this.kick(); } }).catch((e) => console.warn("game: late kit", e));
+      w.late(); // (boats only where the scene has rivers: world.js puts them on C.rivers, nowhere else)
+      kitA.then((A) => A.loadKit(late.filter((p) => p !== "boats" || C.rivers?.length))).then(() => { if (this.world === w) { w.kitLife(); this.kick(); } }).catch((e) => console.warn("game: late kit", e));
     }));
     return true;
   }

@@ -8,7 +8,8 @@
 //
 // Geometry matches world.js merge(): position, normal, color (sRGB palette values with baked AO) and "tint" (0 keep,
 // 1 the instance's paintA, 2 its paintB); metres, facing +z, origin on the ground. kitMaterial() multiplies tinted
-// parts by the paints (so the baked AO stays), and instanceColor (setColorAt) multiplies everything as usual.
+// parts by the paints (so the baked AO stays), and instanceColor (setColorAt) multiplies everything as usual. Assets
+// authored with materials (culture3d) also carry "rm" = (roughness, metalness) per vertex (GLB attribute _RM).
 import { BufferAttribute, BufferGeometry, MeshLambertMaterial } from "../../vendor/three/three.module.js";
 import { GLTFLoader } from "../../vendor/three/addons/loaders/GLTFLoader.js";
 import { gunzip } from "../../app/worldbin.js";
@@ -62,6 +63,7 @@ export async function parsePack(buf) {
     const tint = new Float32Array(c.count);
     for (let i = 0; i < c.count; i++) tint[i] = Math.round(c.getComponent(i, 3) * 2);
     g.setAttribute("tint", new BufferAttribute(tint, 1));
+    if (s.attributes._rm) g.setAttribute("rm", new BufferAttribute(f32(s.attributes._rm, 2), 2)); // (culture3d: roughness, metalness per vertex; the PBR tier reads it, Lambert ignores it)
     g.setIndex(new BufferAttribute(s.index.array.slice(), 1));
     g.applyMatrix4(o.matrixWorld);
     g.computeBoundingBox(); g.computeBoundingSphere();
@@ -72,30 +74,43 @@ export async function parsePack(buf) {
   return out;
 }
 
+let lite = false;
+/** Light devices (phones, the look's clean tier): getAsset(name) gives the asset's LOD1 when it has one (lod.json, tools/lod.py),
+ * and a pack whose every asset has a LOD1 loads that file in place of LOD0 (registered under the plain names too), so
+ * LOD0 is never downloaded. Call before loadPack. */
+export function setLite(on) { lite = !!on; }
+
 /** Load one pack (cached); resolves to its Map, or an empty Map when it is missing or broken (logged once). */
 export function loadPack(pack) {
   if (!packs.has(pack)) {
     packs.set(pack, (async () => {
       const k = await manifest(), p = k?.packs?.[pack];
       if (!p) throw new Error(`no pack "${pack}" in kit.json`);
+      const man = k.lod ? await (lodMan ??= E().fetch(url(k.lod)).then((r) => (r.ok ? r.json() : null)).catch(() => null)) : null;
+      const mine = Object.entries(man?.assets || {}).filter(([, e]) => e.pack === pack && e.kind === "kit");
+      let lodsDone = null;
+      const lodsIn = () => (lodsDone ??= loadLods(pack, mine).catch((e) => console.warn("game assets: LOD", pack, e.message))); // (LOD0 alone is fine)
+      const byName = new Map(mine);
+      if (lite && p.assets.every((n) => byName.get(n)?.lods.some((l) => l.level === 1))) {
+        await lodsIn();
+        const m = new Map(p.assets.filter((n) => ready.has(`${n}@1`)).map((n) => [n, ready.get(`${n}@1`)]));
+        if (m.size === p.assets.length) { for (const [n, g] of m) ready.set(n, g); return m; }
+      }
       const r = await E().fetch(url(p.file));
       if (!r.ok) throw new Error(`${p.file}: HTTP ${r.status}`);
       const buf = await gunzip(await r.arrayBuffer());
       if (!buf) throw new Error("no DecompressionStream");
       const m = await parsePack(buf);
       for (const [n, g] of m) ready.set(n, g);
-      await loadLods(k, pack).catch((e) => console.warn("game assets: LOD", pack, e.message)); // (LOD0 alone is fine)
+      await lodsIn();
       return m;
     })().catch((e) => { console.warn("game assets:", e.message); return new Map(); }));
   }
   return packs.get(pack);
 }
 
-/** The coarser levels of a pack's assets (lod.json, tools/lod.py), registered as "<name>@<level>". */
-async function loadLods(k, pack) {
-  if (!k?.lod) return;
-  const man = await (lodMan ??= E().fetch(url(k.lod)).then((r) => (r.ok ? r.json() : null)).catch(() => null));
-  const mine = Object.entries(man?.assets || {}).filter(([, e]) => e.pack === pack && e.kind === "kit");
+/** The coarser levels of a pack's assets (lod.json entries `mine`), registered as "<name>@<level>". */
+async function loadLods(pack, mine) {
   const files = new Set(mine.flatMap(([, e]) => e.lods.filter((l) => l.level > 0).map((l) => l.file)));
   const got = new Set();
   await Promise.all([...files].map(async (f) => {
@@ -106,11 +121,6 @@ async function loadLods(k, pack) {
   }));
   for (const [n, e] of mine) lods.set(n, { ...e, lods: e.lods.filter((l) => l.level === 0 || got.has(`${n}@${l.level}`)) });
 }
-
-let lite = false;
-/** The look's clean tier (weak devices): getAsset(name) gives the asset's LOD1 when it has one (lod.json); set it
- * before the scene is built. */
-export function setLite(on) { lite = !!on; }
 
 /** An asset's LOD entry ({radius, lods: [{level, screen, tris, …}]}, look/lod.js reads it) or null (one level only).
  * getAsset(`${name}@${level}`) gives a coarser level. */

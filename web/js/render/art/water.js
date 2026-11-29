@@ -62,7 +62,7 @@ export function drawWater(ctx, vp, w, cells, opts = {}) {
  *  the shallows round the coast and the islands have no hex outline. Without a DOM canvas (node), each sea cell whose
  *  colour differs from a sea neighbour spreads its own colour over its edges with a soft radial falloff. */
 function blendWaterTiles(ctx, w, cells, Rpx, vp) {
-  const F = vp?.x1 != null && Rpx >= 3 && seaField(w); // (from hex radius 3 px: at national zoom a hex is a pixel or two)
+  const F = vp?.x1 != null && seaField(w); // (at every zoom: at the national one the shelf's hex steps read as a staircase)
   if (F) { ctx.save(); blitField(ctx, F, vp); ctx.restore(); return true; }
   if (Rpx < 6 || !w.rgb) return false;
   const { grid, water, rgb } = w;

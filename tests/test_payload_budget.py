@@ -39,6 +39,9 @@ FEATURE = {
 ROLEPLAY_FIRST_ENTRY = 3780  # 3432: the game feature + the hn scene + manifests + the whole asset kit
 TOTAL = 7000  # 6328: every data file and asset a curious visitor could pull (lens/*.json included)
 FILE_DEFAULT = 200  # any served data file not listed below
+LENS_FILE = 25  # each data/lens/<id>.json, fetched when its lens is picked (largest 14 kB gz, 331 kB raw)
+LENS_INDEX = 15  # lenses_index.json, in the first paint (9 kB gz). lenses.json itself (17 MB raw, 303 kB gz) is never served
+RAW_MAX = 20 * 1024  # kB: no served file near Cloudflare Workers' 25 MiB static-asset cap
 FILE = {
     "communes.json": 510,  # 456
     "sprites@3x.webp": 420,  # 374
@@ -120,7 +123,8 @@ class Payload:
         for p in files:
             key = f"game/{p.name}" if p.parent == game else f"assets/{p.name}" if p.parent.name == "game" and p.parent.parent.name == "assets" else p.name
             self.files[key] = wire(p) / KB
-        self.total = sum(self.files.values()) + kb((packed / "lens").glob("*.json"))
+        self.lens = {f.name: wire(f) / KB for f in (packed / "lens").glob("*.json")}
+        self.total = sum(self.files.values()) + sum(self.lens.values())
 
 
 P = None
@@ -149,6 +153,27 @@ class PayloadBudget(unittest.TestCase):
 
     def test_total(self):
         self.assertLess(payload().total, TOTAL, "everything served (data + assets) over budget")
+
+    def test_lenses_split(self):
+        """lenses.json (17 MB) stays out of the site: the build skips it, no page code asks for it; the split files are small."""
+        p = payload()
+        self.assertIn('{"lenses.json"}', (ROOT / "tools/build.py").read_text())
+        for f in (WEB / "js").rglob("*.js"):
+            if "vendor" not in f.parts:
+                self.assertNotRegex(f.read_text(), r"""(?:fetch|loadJSON|loadData)\(\s*[`"'](?:data/)?lenses(?:\.json)?[`"']""", f.name)
+        self.assertLess(p.files["lenses_index.json"], LENS_INDEX)
+        self.assertGreater(len(p.lens), 20)
+        for name, v in p.lens.items():
+            with self.subTest(lens=name):
+                self.assertLess(v, LENS_FILE)
+
+    def test_raw_size_cap(self):
+        """Every file the build copies is far under the 25 MiB per-file cap of Cloudflare Workers static assets."""
+        for f in WEB.rglob("*"):
+            rel = f.relative_to(WEB).parts
+            if f.is_file() and rel[0] != "dev" and f != WEB / "data/lenses.json":
+                with self.subTest(file="/".join(rel)):
+                    self.assertLess(f.stat().st_size / KB, RAW_MAX)
 
     def test_files(self):
         p = payload()

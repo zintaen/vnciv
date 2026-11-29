@@ -5,7 +5,8 @@
 //
 //   const lv = lodLevel(man.assets.lm_ducba, {dist, fovY, viewH, tier: "clean", refViewH: man.budgets.refViewH})
 //   → the entry of lods[] to draw ({level, file, tris, …})
-//   lodBands(entry, {fovY, viewH, tier}) → [{level, from, to}] in metres from the camera (the same rule as distances)
+//   lodBands(entry, {fovY, viewH, tier, minD}) → [{level, from, to}] in metres from the camera (lodLevel's rule; no edge
+//   nearer than minD)
 //   lodFade(band, w) → [in0, in1, out0, out1]: the dithered crossfade (assets.js kitPatch reads it as "lodF")
 
 /** entry = lod.json assets[name]; dist = metres from the camera; fovY in radians; viewH in CSS px. */
@@ -17,10 +18,11 @@ export function lodLevel(entry, { dist, fovY, viewH, tier = "real", refViewH = 1
 }
 
 /** The distance bands of lodLevel: [{level, from, to}] nearest first (to = Infinity for the last). */
-export function lodBands(entry, { fovY, viewH, tier = "real", refViewH = 1080 }) {
+export function lodBands(entry, { fovY, viewH, tier = "real", refViewH = 1080, minD = 0 }) {
   const lods = entry.lods, k = Math.min(1, viewH / refViewH), t = Math.tan(fovY / 2), n = lods.length;
   // lods[j] (real) from D(j-1) to D(j): D(j) = the distance where the diameter covers lods[j].screen
-  const D = (j) => (j < 0 ? 0 : j >= n - 1 || !(lods[j].screen > 0) ? Infinity : entry.radius / (lods[j].screen * k * t));
+  // (minD: no edge nearer than this: a crossfade right in front of the camera shows its dither)
+  const D = (j) => (j < 0 ? 0 : j >= n - 1 || !(lods[j].screen > 0) ? Infinity : Math.max(minD, entry.radius / (lods[j].screen * k * t)));
   const out = [];
   for (let j = 0; j < n; j++) {
     const e = lods[Math.min(n - 1, j + (tier === "clean" ? 1 : 0))], from = D(j - 1), to = D(j);

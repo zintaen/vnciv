@@ -2244,9 +2244,9 @@ post, neutral tone mapping, pixel ratio ≤ 1.25 (phone 1). A material opts out 
 - ⚙️ Settings (the existing dialog): `localStorage["vnciv-game-gfx"]` = `auto` (default) | `real` | `clean`; the old
   values `fx` → auto, `plain` → clean. A locked choice never leaves its tier (the ladder still lowers resolution).
 - Measured 2026-11-30 (Apple M5, headless Chromium + ANGLE Metal; throughput = 30 draws then one GPU sync, since a
-  lone sync costs ~2–5 ms there): desktop 1440×900 real 2.3–3.3 ms/frame, 1.35–1.56 M triangles (shadow pass
-  included), 365–557 calls; clean 2.0–2.5 ms; phone 390×844 @3× with 4× CPU throttle, clean 2.7–4.3 ms, 327–335 k
-  triangles, 179–198 calls; JS heap 110–190 MB.
+  lone sync costs ~2–5 ms there; triangles include the shadow pass): desktop 1440×900 real 2.9–3.8 ms/frame,
+  1.38–1.48 M triangles, 392–591 calls; desktop clean 1.9–2.5 ms, 0.82–1.09 M, 306–445 calls; phone 390×844 @3× with
+  4× CPU throttle, clean 2.3–2.9 ms, 318–336 k triangles, 183–209 calls; JS heap 110–190 MB.
 
 ### LOD manifest (web/assets/game/lod.json, tools/lod.py + tools/blender/lod.py)
 
@@ -2261,8 +2261,10 @@ building|landmark] [--tiers 1,2,3] [--encoder DIR]` (Blender 4.2+). kit.json nam
 - `budgets`: `lod` (share of LOD0's triangles 1 / 0.5 / 0.2 / 0.06, `screen` = bounding-sphere diameter / view height
   0.25 / 0.10 / 0.04 / 0, `cull` small parts), `minTris`, `refViewH` 1080, class caps (triangles / texture side:
   prop 3 k / 1024, vehicle 6 k / 1024, human 10 k / 2048, building 12 k / 2048, landmark 40 k / 2048; the build fails
-  over them), `tiers` (real: lodBias 0, ≤ 2048 px textures, ≤ 1.5 M tris, ≤ 1000 calls, ≤ 256 MB textures, 8 ms;
-  clean: lodBias 1, ≤ 512 px, ≤ 300 k tris, ≤ 250 calls, ≤ 48 MB, 16 ms on a 4× throttled phone; heap < 250 MB).
+  over them), `tiers` (scene triangles include the shadow pass; real: lodBias 0, ≤ 2048 px textures, ≤ 1.6 M tris,
+  ≤ 1000 calls, ≤ 256 MB textures, 8 ms; clean: lodBias 1, ≤ 512 px, ≤ 350 k tris, ≤ 250 calls, ≤ 48 MB, 16 ms on a
+  4× throttled phone; clean_desktop: ≤ 1.1 M tris, ≤ 500 calls (a desktop's wider view); heap < 250 MB). Restated
+  2026-11-30 from the measurements below plus headroom: frame time is far under target.
 - `look/lod.js`: `lodLevel(entry, {dist, fovY, viewH, tier, refViewH})` → the `lods[]` entry to draw (clean one level
   coarser); `lodBands(entry, cfg)` → `[{level, from, to}]` metres (the same rule); `lodFade(band)` → `[in0, in1, out0,
   out1]` (±10 % of each edge). Rerun tools/lod.py after changing a pack (its outputs for that pack are replaced).
@@ -2280,12 +2282,12 @@ building|landmark] [--tiers 1,2,3] [--encoder DIR]` (Blender 4.2+). kit.json nam
 | | real (desktop) | clean / phone (phone in clean: tiles 240 / 180 m) |
 |---|---|---|
 | kit modules (nhà ống, blocks) | ≤ 170 m, 380 houses, blocks ≤ 190 m | ≤ 110 m, 120 houses (phone clean × 0.8) |
-| kit instances | per instance in their lod.json band from the camera, rebucketed every 6 m or 8° of turn, only inside the view's wedge (heading ± half the horizontal field + 25°, all within 30 m) | same, one level coarser |
-| building tiles (≈ 250 m) | near (footprints + roofs) to 460 m, details (awnings, balconies, parapets, stair heads) to 260 m, far = one oriented box + flat roof per building beyond; crossfaded per tile | 280 m / 200 m |
+| kit instances | per instance in their lod.json band from the camera (no band edge nearer than 30 m), rebucketed every 6 m or 8° of turn, only inside the view's wedge (heading ± half the horizontal field + 25°, all within 30 m) | same, one level coarser |
+| building tiles (≈ 250 m) | near (footprints + roofs) to 420 m, details (awnings, balconies, parapets, stair heads) to 240 m, far = one oriented box + flat roof per building beyond; crossfaded by each vertex's own distance (a tile is wide) | 280 m / 200 m |
 | procedural trees | full shapes to 150 m, ~20-triangle trees beyond to 1.6 × FAR_R, per instance in the wedge | 80 m |
 | people, vehicles (pools) | within 0.6 × FAR_R and the wedge | same |
-| tanks / poles / lamp posts / market stalls | 0.45 / 1 / 1 / 0.3 × FAR_R (650 m) | FAR_R 380 m |
-| shadows | as authored | buildings and landmarks only |
+| tanks / poles / lamp posts / market stalls (LOD1) | 0.45 / 1 / 1 / 0.3 × FAR_R (650 m) | FAR_R 380 m |
+| shadows | casters inside the shadow camera's box only: kit instances and near trees go to a casting mesh within 1.6 × its half-size (+10 m) of the player and to a non-casting one beyond; people/vehicle pools refit their bounds each frame so the shadow pass culls them | buildings and landmarks only |
 
 
 ### Building tags sidecar (web/data/game/look/, pipeline/build/game_look.py)

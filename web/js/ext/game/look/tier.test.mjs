@@ -68,6 +68,7 @@ for (const tier of ["real", "clean"]) {
   for (let i = 1; i < B.length; i++) { const a = lodFade(B[i - 1]), b = lodFade(B[i]); assert.deepEqual([a[2], a[3]], [b[0], b[1]]); }
 }
 assert.deepEqual(lodFade({ from: 0, to: Infinity }), [0, 0, 0, 0]);
+assert.ok(lodBands(E, { fovY: fov, viewH: 1080, minD: 30 }).every((b, i) => !i || b.from >= 30), "minD: no edge nearer");
 for (const [n, e] of Object.entries(man.assets)) {
   assert.ok(e.lods[0].level === 0 && e.lods.every((l, i) => !i || l.tris < e.lods[i - 1].tris), `${n}: levels get coarser`);
   assert.ok(e.lods[0].tris <= man.budgets.classes[e.class].tris, `${n}: LOD0 within its class cap`);

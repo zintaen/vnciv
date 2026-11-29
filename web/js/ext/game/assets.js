@@ -139,17 +139,19 @@ function lodFrag(s) { s.fragmentShader = s.fragmentShader.replace("#include <com
 // LOD crossfade (look/lod.js lodFade): attribute lodF = [in0, in1, out0, out1] metres from the camera to the model's
 // origin (per instance, or per vertex on a single mesh); a level fades in over in0..in1 and out over out0..out1 by a
 // 4×4 ordered dither, the next level the exact complement (no popping, no blending). An end below 1.5 m = no fade
-// there (a missing attribute reads 0 or 1).
+// there (a missing attribute reads 0 or 1). Negative values: the distance is each vertex's own (large meshes such as
+// world.js's building tiles, whose origin is far from their nearest parts).
 const LOD_V = "attribute vec4 lodF;\nvarying float vLodT;";
 const LOD_V2 = `{
+  bool pv = lodF.y < -1.5 || lodF.w < -1.5; vec4 lf = abs(lodF); // (negative: by each vertex's own distance)
 #ifdef USE_INSTANCING
-  vec3 lo = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+  vec3 lo = (modelMatrix * instanceMatrix * vec4(pv ? transformed : vec3(0.0), 1.0)).xyz;
 #else
-  vec3 lo = (modelMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+  vec3 lo = (modelMatrix * vec4(pv ? transformed : vec3(0.0), 1.0)).xyz;
 #endif
   float d = distance(cameraPosition, lo);
-  float fi = lodF.y > 1.5 ? clamp((d - lodF.x) / (lodF.y - lodF.x), 0.0, 1.0) : 1.0;
-  float fo = lodF.w > 1.5 ? clamp((d - lodF.z) / (lodF.w - lodF.z), 0.0, 1.0) : 0.0;
+  float fi = lf.y > 1.5 ? clamp((d - lf.x) / (lf.y - lf.x), 0.0, 1.0) : 1.0;
+  float fo = lf.w > 1.5 ? clamp((d - lf.z) / (lf.w - lf.z), 0.0, 1.0) : 0.0;
   vLodT = fo > 0.0 ? -fo : fi; }`;
 const LOD_F = `{ vec2 lp = mod(floor(gl_FragCoord.xy), 4.0);
   float g = ((mod(lp.x + lp.y * 2.0, 4.0) * 4.0 + mod(lp.y, 2.0) * 2.0 + mod(lp.x, 2.0)) + 0.5) / 16.0;

@@ -6,9 +6,10 @@ texture is copied: the models carry their own materials).
     blender -b --factory-startup -P tools/blender/vnkit_lm.py                     # every lm_*.py module → packs + kit.json
     blender -b --factory-startup -P tools/blender/vnkit_lm.py -- hcm hn           # only these scenes
     blender -b --factory-startup -P tools/blender/vnkit_lm.py -- --preview DIR hcm  # renders only (no pack written)
+    blender -b --factory-startup -P tools/blender/vnkit_lm.py -- --preview DIR --only lma_a,lma_b  # these models only
 
-Models live in tools/blender/lm_<scene>.py (one module per scene, executed here; each registers its assets with
-@landmark). Frame: three.js space, metres; the model's origin is the place's x, y in landmarks.json (the OSM outline's
+Models live in tools/blender/lm_<scene>.py (one module per scene) and tools/blender/lm/<asset>.py (one per model),
+executed here; each registers its assets with @landmark. Frame: three.js space, metres; the model's origin is the place's x, y in landmarks.json (the OSM outline's
 area centroid) on the ground, x east, z SOUTH (map north is -z), so the scene places it with no rotation. Same vertex
 format as the rest of the kit (COLOR_0 = colour × baked AO, alpha = tint / 2), so this is LOD0 for the quality-tier
 pipeline; every colour is a named PBR material (MAT: base colour, roughness, metalness) recorded per asset in
@@ -220,10 +221,18 @@ def build():
     import bpy
     args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     prev = args[args.index("--preview") + 1] if "--preview" in args else None
-    want = [a for a in args if a != "--preview" and a != prev]
+    only = args[args.index("--only") + 1].split(",") if "--only" in args else None  # asset names (renders only)
+    if only and not prev:
+        raise SystemExit("vnkit_lm: --only needs --preview (a pack built from some of its models would lose the rest)")
+    want = [a for a in args if a not in ("--preview", "--only", prev) and (not only or a != ",".join(only))]
     for f in sorted(os.listdir(HERE)):
         if f.startswith("lm_") and f.endswith(".py") and (not want or f[3:-3].replace("_", "-") in want):
             exec(compile(open(os.path.join(HERE, f)).read(), f, "exec"), globals())  # noqa: S102
+    sub = os.path.join(HERE, "lm")  # one module per model (tools/blender/lm/<asset>.py), any scene
+    for f in sorted(os.listdir(sub)) if os.path.isdir(sub) else ():
+        if f.endswith(".py") and (not only or f[:-3] in only):  # (lm/<asset>.py: --only reads just those)
+            exec(compile(open(os.path.join(sub, f)).read(), f"lm/{f}", "exec"), globals())  # noqa: S102
+    LMREG[:] = [e for e in LMREG if (not want or e[2] in want) and (not only or e[1] in only)]
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.context.preferences.filepaths.save_version = 0
     by_scene, rows = {}, {}
@@ -231,8 +240,9 @@ def build():
         L = row(scene, key)
         A = LmAsset(name, f"lma-{scene}", ao_r=kw["ao_r"], note=kw["note"])
         A.front = 0.0
+        A.site = None  # (OSM ref, width m) of the ground the model brings with it (an islet) when wider than the outline
         fn(A, L)
-        rows[name] = dict(L=L, kw=kw, front=A.front, key=key, scene=scene)
+        rows[name] = dict(L=L, kw=kw, front=A.front, key=key, scene=scene, site=A.site)
         by_scene.setdefault(scene, []).append(A)
     kit_path = os.path.join(OUT, "kit.json")  # noqa: F821
     kit = json.load(open(kit_path))
@@ -266,6 +276,8 @@ def build():
                  "tint": r["tint"], "note": r["note"], "lod": 0,
                  "landmark": {"scene": scene, "key": m["key"], "id": m["L"]["id"], "front": round(m["front"], 4)},
                  "materials": {k: list(MAT[k]) for k in sorted(USED.get(r["name"], ()))}}
+            if m["site"]:
+                e["landmark"]["site"] = [m["site"][0], round(m["site"][1], 1)]
             if m["kw"]["night"]:
                 e["night"] = m["kw"]["night"]
             kit["assets"][r["name"]] = e

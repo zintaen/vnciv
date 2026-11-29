@@ -132,8 +132,9 @@ class File(unittest.TestCase):
             r = by[a["landmark"]["id"]]
             self.assertEqual((r["asset"], r["status"], r["tier"]), (n, "modelled", "A"))
             self.assertIn(a["pack"], kit["scenes"][r["scene"]])
-            ring = pairs(r["ring"])
+            ring = pairs(r["ring"]) if r.get("ring") else [q for ln in r["lines"] for q in pairs(ln)]  # (a bridge: its line)
             w = max(max(p[0] for p in ring) - min(p[0] for p in ring), max(p[1] for p in ring) - min(p[1] for p in ring))
+            w = max(w, a["landmark"].get("site", [None, 0])[1])  # (the islet it brings, measured from OSM)
             self.assertLess(max(a["size"][0], a["size"][2]), w + 12, n)
         self.assertEqual(sum(r["status"] == "modelled" for r in self.rows), len(lm))
 

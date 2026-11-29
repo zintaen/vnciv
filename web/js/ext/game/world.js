@@ -629,7 +629,8 @@ function landmarkModels(C, ground, roadD) {
     [box(4.4, 3.2, 4.4), stone, M(0, 2.3, 0)], [box(3.6, 2.6, 3.6), stone, M(0, 5.2, 0)], [box(2.6, 2.2, 2.6), stone, M(0, 7.6, 0)],
     [new ConeGeometry(2.4, 1.4, 4), roof, M(0, 9.4, 0, 0, Math.PI / 4)], [box(1.2, 1.6, 4.5), "#3c3a34", M(0, 1.6, 0)], [box(4.5, 1.6, 1.2), "#3c3a34", M(0, 1.6, 0)],
   ];
-  const tr = by(/^Tháp Rùa$/); if (tr && !kit("lm_thaprua", tr.x, tr.y, 0)) at(tr, tower("#d9cfb4", "#8e8a78"));
+  const tr = by(/^Tháp Rùa$/), trM = C.lmRows?.find((r) => r.wd === "Q1134533" && r.asset && getAsset(r.asset)); // (a tier-A model replaces the kit's)
+  if (tr && !trM && !kit("lm_thaprua", tr.x, tr.y, 0)) at(tr, tower("#d9cfb4", "#8e8a78"));
   const bt = by(/^Chợ Bến Thành$/);
   if (bt && getAsset("lm_benthanh_tower")) { // the clock tower faces the nearest street, the hall behind it
     const f = facing(bt);
@@ -756,8 +757,23 @@ export function buildWorld(C, opts) {
   // in tiles (about 500 m), so the camera and the shadow pass skip what they do not see
   const roadD = roadIndex(C.roads), tile = Math.max(500, (half * 2) / 6), tiles = new Map();
   // landmarks.json places (landmarks.js) replace the plain blocks under them; the kit's own landmark models keep theirs
-  const lmRows = (C.lmRows || []).filter((r) => !KIT_LM.has(r.wd)), lmHide = hidden(lmRows);
-  for (const row of allB) { if (lmHide(row)) continue; const k = `${Math.floor(row[2] / tile)},${Math.floor(row[3] / tile)}`; (tiles.get(k) || tiles.set(k, []).get(k)).push(row); }
+  const lmRows = (C.lmRows || []).filter((r) => !KIT_LM.has(r.wd) || (r.asset && getAsset(r.asset))), lmHide = hidden(lmRows);
+  // a tier-A model also drops the blocks whose middle lies under its low parts (below 8 m: an islet, a bridge deck, a
+  // pier, a tower's base), on a 2 m grid; for places OSM gives as a line or a point (no outline to drop by)
+  const under = new Set();
+  for (const r of lmRows) {
+    const a = r.asset && getAsset(r.asset), g = a?.geometry; if (!g || r.ring) continue;
+    const P = g.attributes.position.array, I = g.index ? g.index.array : [...Array(P.length / 3).keys()];
+    for (let t = 0; t + 2 < I.length; t += 3) {
+      const q = [I[t], I[t + 1], I[t + 2]].map((i) => [P[i * 3] + r.x, P[i * 3 + 1], r.y - P[i * 3 + 2]]);
+      if (q.some((v) => v[1] > 8)) continue;
+      const x0 = Math.floor(Math.min(...q.map((v) => v[0])) / 2), x1 = Math.floor(Math.max(...q.map((v) => v[0])) / 2), y0 = Math.floor(Math.min(...q.map((v) => v[2])) / 2), y1 = Math.floor(Math.max(...q.map((v) => v[2])) / 2);
+      if ((x1 - x0) * (y1 - y0) > 100) continue; // (a long sliver: its box is not its footprint)
+      for (let i = x0; i <= x1; i++) for (let j = y0; j <= y1; j++) under.add(i * 65536 + j);
+    }
+  }
+  const mid = (b) => { let x = 0, y = 0, n = 0; for (let i = 2; i + 1 < b.length; i += 2) { x += b[i]; y += b[i + 1]; n++; } return Math.floor(x / n / 2) * 65536 + Math.floor(y / n / 2); };
+  for (const row of allB) { if (lmHide(row) || (under.size && under.has(mid(row)))) continue; const k = `${Math.floor(row[2] / tile)},${Math.floor(row[3] / tile)}`; (tiles.get(k) || tiles.set(k, []).get(k)).push(row); }
   const ta0 = performance.now(), grid = heightGrid(allB, half);
   // G1.7: colonial-era facades within 220 m of these French-era landmarks (by Wikidata id, when the scene lists them):
   // TP.HCM Notre-Dame cathedral, Central Post Office, Opera House, City Hall, Fine Arts Museum; Hà Nội Opera House, Bắc

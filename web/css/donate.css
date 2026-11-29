@@ -56,3 +56,4 @@ html.no-motion .coffee-steam i { animation: none; }
 .cf-status.cf-ok { color: #1d5e2c; font-weight: 600; }
 .cf-status.cf-fail { color: #8a2a12; }
 .cf-status a { color: #14243d; font-weight: 600; }
+.coffee-bmc { margin: 2px 0 8px; }

@@ -1,0 +1,43 @@
+name: Data error
+description: A number, place, name, boundary or fact on the map is wrong or out of date.
+labels: [data]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Every figure on the map comes from a public source (Số liệu › Nguồn). Please link the source that shows the
+        correct value: a fix can only be made from a downloadable, citable source.
+  - type: input
+    id: link
+    attributes:
+      label: Link to the view
+      description: Copy the address bar while the wrong value is shown.
+      placeholder: https://atlasvn.online/#lens=…
+    validations:
+      required: true
+  - type: textarea
+    id: wrong
+    attributes:
+      label: What is wrong
+      description: The value or place shown, and where (theme, layer, card, year).
+    validations:
+      required: true
+  - type: textarea
+    id: correct
+    attributes:
+      label: The correct value
+    validations:
+      required: true
+  - type: input
+    id: source
+    attributes:
+      label: Source link
+      description: A public page or file (publisher, table, page number or year if it helps).
+      placeholder: https://…
+    validations:
+      required: true
+  - type: dropdown
+    id: newer
+    attributes:
+      label: Is it a newer release of a source the atlas already uses?
+      options: ["Yes, a newer release", "No, the atlas reads its source wrongly", "No, a different source", "Not sure"]

@@ -1,7 +1,7 @@
 [project]
 name = "vnciv"
 version = "0.1.0"
-description = "Vietnam as a strategy-game map, built from real public data"
+description = "A living atlas of Vietnam and a role-play trip across it, built from real public data"
 requires-python = ">=3.12,<3.14"
 dependencies = ["numpy", "rasterio", "openpyxl", "h3>=4.5"]
 

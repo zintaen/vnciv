@@ -1941,8 +1941,8 @@ sources, file}], stats}`. Stamp keys: `city:<scene id>` (the client's own), `won
   (living_roads.json); stats = the former province's population (NSO PX-Web V02.03-07) and monthly income (yearbooks)
   in the decade's first year with data (2010 on only). `provinces` feeds "Hỏi thêm".
 * **Journey page** (`journey.js`): 🧭 Hành trình: the generation (decade of birth) is picked here and kept only in
-  `localStorage["vnciv-game-journey"] = {v: 1, gen, i, done}`; a banner names the next stop and the next leg; a press
-  rides one leg of the shortest route (km over travel.json legs between scenes; `route()`), arrival at a stop opens its
+  `localStorage["vnciv-game-journey"] = {v: 1, gen, i, done}`; a display-only banner (`div.gm-jr`, role status) names
+  the next stop and the next leg; the dialog's Start / Continue (🧭 is the one opener) rides one leg of the shortest route (km over travel.json legs between scenes; `route()`), arrival at a stop opens its
   card (each row with its source).
 * **"Hỏi thêm"** (`worker/ask.js`, flag OFF): `/api/ask` answers 503 `{ok: false, error: "chưa bật", enabled: false}`
   unless var `ASK_ENABLED` = "1" and `ASK_PROVIDER` names an entry of `PROVIDERS` (empty: no provider, no key). On:

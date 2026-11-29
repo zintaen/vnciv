@@ -74,20 +74,20 @@ export function stalls(C, sp) {
 
 // --- people and boats (the f(t) ones the 3D draws; the shared sim's vehicles are core/sim.js) ---------------------
 
-/** Circling crowds at the markets and landmarks (logic.js planCrowd), less any whose loop (±15 %, every 15°) touches a
+/** Circling crowds at the markets and landmarks (logic.js planCrowd), less any whose loop (±15 %, checked every metre or so) touches a
  *  carriageway, a building or water. */
 export function crowds(C, sp, phone = false) {
   const out = [];
   (C.markets || []).forEach((m, k) => out.push(...planCrowd(m.x, m.y, phone ? 8 : 14, 14, 100 + k)));
   for (const l of C.landmarks || []) out.push(...planCrowd(l.x, l.y, phone ? 4 : 8, 20, 300 + out.length));
-  const ok = (o) => { for (let k = 0; k < 24; k++) { const a = (k / 24) * 6.2832; for (const f of [0.85, 1, 1.15]) { const x = o.x + Math.cos(a) * o.rad * f, y = o.y + Math.sin(a) * o.rad * f; if (sp.wet(x, y) || sp.hit(x, y, 0.3) || sp.clear(x, y) < 0.3) return false; } } return true; };
+  const ok = (o) => { const n = Math.ceil(o.rad * 7.3); for (let k = 0; k < n; k++) { const a = (k / n) * 6.2832; for (const f of [0.85, 1, 1.15]) { const x = o.x + Math.cos(a) * o.rad * f, y = o.y + Math.sin(a) * o.rad * f; if (sp.wet(x, y) || sp.hit(x, y, 0.3) || sp.clear(x, y) < 0.3) return false; } } return true; };
   return out.filter(ok);
 }
 
 /** Up to n sidewalk walkers within R m of (x, y), back and forth on a stretch of a fitted street piece
  *  (world/streets.js) where it leaves `room` ≥ 1.2 m between the kerb and the houses: 0.3–1.2 m from the kerb, on the
  *  right of the way they walk (they cross at the stretch's ends), the stretch (15–80 m) clear of carriageways,
- *  buildings and water on both sides, checked every 2.5 m. Seeded. */
+ *  buildings and water on both sides, checked every metre. Seeded. */
 export function sidewalkWalkers(rows, sp, x, y, seed, n, R = 260) {
   const rr = rng(seed), out = [], q = [0, 0, 0];
   const near = rows.filter((row) => row[0] <= 4 && (row.room ?? 2) >= 1.2 && row.some((v, i) => i % 2 === 1 && Math.abs(v - x) < R && Math.abs(row[i + 1] - y) < R));
@@ -98,11 +98,11 @@ export function sidewalkWalkers(rows, sp, x, y, seed, n, R = 260) {
     const ok = (s) => { along(p, s, q); for (const sd of [1, -1]) { const wx = q[0] + Math.sin(q[2]) * lane * sd, wy = q[1] - Math.cos(q[2]) * lane * sd; if (sp.clear(wx, wy) < 0.25 || sp.hit(wx, wy, 0.3) || sp.wet(wx, wy)) return false; } return true; };
     if (!ok(s0) || Math.hypot(q[0] - x, q[1] - y) > R) continue;
     let a = s0, b = s0;
-    while (a - 2.5 >= 0 && s0 - a < 40 && ok(a - 2.5)) a -= 2.5;
-    while (b + 2.5 <= p.len && b - s0 < 40 && ok(b + 2.5)) b += 2.5;
+    while (a - 1 >= 0 && s0 - a < 40 && ok(a - 1)) a -= 1;
+    while (b + 1 <= p.len && b - s0 < 40 && ok(b + 1)) b += 1;
     if (b - a < 15) continue;
     const st = [row[0]];
-    for (let s = a; s <= b + 1e-6; s += 2.5) { along(p, s, q); st.push(q[0], q[1]); }
+    for (let s = a; s <= b + 1e-6; s += 1) { along(p, s, q); st.push(q[0], q[1]); }
     const sp2 = pathOf(st, 1);
     out.push({ p: sp2, off: rr() * sp2.len, v, lane, ph });
   }

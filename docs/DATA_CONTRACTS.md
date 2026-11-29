@@ -1824,6 +1824,26 @@ sources, file}], stats}`. Stamp keys: `city:<scene id>` (the client's own), `won
   mask (`kitc` vs `uKit`; `maskShadowNode` keeps the box's shadow). Traffic: a street under 160 m drives on through its
   junctions (logic.js `extendRow`: the straightest street meeting each end, within 60°). Road rides: the coach and a
   9 m road strip follow the drawn terrain (lifted every 10 m to the tiles' triangles under it and 5 m aside).
+* **Ground plan and placement** (world/streets.js `fitScene`, world/place.js; the same code runs in the validator):
+  a scene road row is cut into ≤ 10 m pieces, each drawn at `w` = the class width (core/space.js ROAD_W) narrowed to
+  what the mapped buildings leave (half-width ≤ distance to the nearest OSM building − 0.4 m, 0.25 m steps); a piece
+  where not even 1 m fits (the line runs under or against a building: a passage, or the data's error) is not drawn;
+  `room` = metres between the kerb and the nearest house. Outlines overlapping by 0.3–1.5 m (the 1 m simplification;
+  shared walls) are snapped apart (the smaller's corners onto the larger's wall, then back); deeper overlaps are
+  left as mapped. Microsoft ML footprints are kept only when they reach ≤ 0.3 m into a mapped building, an earlier
+  kept one, a fitted carriageway, a track bed or water. Trees, poles, lamps, shop-front things and market stalls keep
+  their radius off every carriageway, out of buildings and water (lamps may stand on bridges); circling crowds whose
+  loop (±15 %) touches any of them are left out; sidewalk walkers walk 15–80 m stretches of a piece with `room` ≥
+  1.2 m, 0.3–1.2 m from the kerb; boats run on river stretches > 200 m wet at the centre and 1.6 m to each side;
+  the f(t) vehicles use only scene rows wide enough all along (8.2 m on classes ≤ 1, 5.4 m otherwise); parked
+  vehicles never in a building. `world.stats.msKept` = the ML footprints drawn (the city card's count).
+  **Validator**: `node tools/validate_world.mjs [--scenes a,b] [--no-country | --only-country] [--no-sim] [--legacy]
+  [--json OUT]` counts per scene buildings into carriageways / track beds / water / each other, props and agents
+  on carriageways, in buildings or water, boats on dry land, sim overlaps / wrong way / red-light runs (2 simulated
+  minutes), and the country layer's houses on roads, rails and ride ways; tests/test_validate_world.py: 0 where it
+  must be, caps on what is left to the mapped data (2026-11-30: bRail 35 — houses by the tracks of train streets;
+  bWater 187 — stilt houses; bB 833 — towers and podiums mapped as two buildings; sim vehicles in a building 185 and
+  over unbridged water 211 of 70,084 — the road graph against a mapped wall, causeways, coarse lagoons).
 * **Debug**: `window.__game` (`setHour(h)`, `firstMs`, `importMs`, `loadMs`, `cost`/`costU`/`costN`); `world.stats` adds
   `bakeMs`, `aoMs`, `kitHouses`, `kit: {houses, blocks, modules, r, poles}`; `world.kitHouses`, `world.kitBlocks`,
   `world.life()` → `{vehicles, crowd, animals}`.
@@ -1993,6 +2013,8 @@ and its `data/interim/h3/res9.npz`:
   indices}` ((G+1)² vertices plus a 40 m skirt ring; counter-clockwise seen from +Z), `trees` (X, Y, Z, scale, kind:
   0 broadleaf, 1 pine at ≥ 1,600 m, 2 mangrove, 3 bush), `houses` (X, Y, Z, size m, angle rad clockwise from north),
   `lines [{kind, attr, flags, pts (X, Y, Z)}]`, `points [{kind, name, X, Y, Z}]`, `cls` (for a class texture).
+  `getTile` drops the z9 houses whose footprint circle (size·√½) touches the tile's drawn roads (14 / 10 / 8 m) or
+  rails (4.5 m, tunnels excepted) or a travel.json road / rail leg (9 / 5 m strips) (`clearHouses`; ~1 % of houses).
   **Trees are decoration, not data**: a count per 100 m cell by class (`TREES_PER_CELL`: forest 3, mangrove 3, shrub 1.5,
   urban 0.6, crop 0.5, wetland 0.4, grass 0.3, industry and unclassified land 0.2, rice 0.15) at hashed positions.
 * `around(x, y, origin, {have, treeRange = 15, houseRange = 25}) → {tiles, keys}`: select + load + build, trees on z9

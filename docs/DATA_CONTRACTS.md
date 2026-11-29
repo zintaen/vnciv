@@ -1630,6 +1630,21 @@ Anh, 2026-11-29: the 2D map drops the hex look entirely (visual only). The hex g
   `lensLevel(w, lens)`, `unitColours`). ext/basemap sets `w.admin`, fills world.js stateOutline's cache
   (`w.stateOutlines`, the selection glow on the real border) and `w.provinceAt(x, y)` (main.js click: the province
   whose outline holds the point, else the hex owner).
+- Island outlines (stream map2d): web/data/islands2d.json (pipeline/build/ext_islands2d.py; sources map2d_osm_islands
+  — an Overpass extract of every natural=coastline way of Hoàng Sa and Trường Sa, pipeline/sources_map2d.py — and
+  h3_osm_vietnam through data/interim/country/osm.pkl when present; ODbL; 339 kB, 108 kB gzipped, lazy from hex
+  radius 3 px): `{version, q, rules, sources, islands: [{a: km², p: [dx, dy, …]}]}`, closed coastline rings of 0.0005–
+  60 km² joined from the ways, Douglas–Peucker 10 m, delta-encoded ints of map units × q (20). ext/islands2d (static
+  layer `islands2d`, z 55): over each land group of at most 4 hexes it paints the sea back (base.js seaField + the
+  ocean texture, hexes grown 1.5) and draws every island whose middle lies on such a group or at sea (land in the
+  group's terrain colour, sand rim, pale waterline; under 1.5 px a dot from hex radius 8 px); islands on the mainland's
+  or a big island's hexes are left to the grid; nothing under a lens. `app.islands2d.covers(x, y)`: ext/land skips its
+  surf crests there. Drawing only: provinces and areas stay the grid's.
+- Street-zoom lattices: past hex radius 200 px a city hex cross-fades (to 350 px) into a fixed lattice of tiles a
+  quarter its size (render/map.js cityLattice: the middle one the city, the others mid-rise, three cached variants);
+  past 90 px (terrain.js GROW_RPX) upright stamps stop growing and each cell's upright art cross-fades (to 180 px)
+  into a fixed, jittered lattice of copies a fifth of the cell (PLANT_SUB). Terrain glyphs are rendered into cached
+  256 css px world tiles (render/map.js drawGlyphTiles, `clearGlyphTiles()` for tools).
 - Borders: with w.admin and the map on the 34 or the 63 (adminLevel), render/map.js draws a colour band inside each
   unit along its land borders (none along the coast), the inner borders and the national land border on the real
   outlines; a historical frame of ext/borders (other hex divisions) keeps the hex-edge drawing.

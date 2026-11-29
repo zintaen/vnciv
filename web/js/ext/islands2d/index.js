@@ -1,0 +1,137 @@
+// True island outlines on the 2D map (stream map2d). The atlas's grid draws an island group of one to SMALL land hexes
+// as smoothed hex lobes: a 5 km pill for an islet of a few hundred metres (Hoàng Sa's, Trường Sa's, Lý Sơn, the bays).
+// From hex radius MIN_RPX this static layer (z 55: after the shore, rivers and borders, before the city tiles) paints
+// the sea back over those groups' hexes (the same blurred sea field and ocean texture as the sea round them) and draws
+// the OpenStreetMap coastline of every small island (web/data/islands2d.json, pipeline/build/ext_islands2d.py) whose
+// middle is on such a group or at sea: land in the cell's terrain colour, a sand rim and a pale waterline. Islands on
+// the mainland's or a big island's hexes are left to the grid. Drawing only: the province of a place stays the grid's.
+import { seaField, blitField } from "../../render/art/base.js";
+import { drawOceanTexture } from "../../render/art/water.js";
+
+const MIN_RPX = 3, SMALL = 4;
+const LAND = [176, 184, 128];
+
+export function install(app) {
+  const w = app.w, grid = w.grid, R = grid.R;
+  let isl = null, groups = null, loading = null;
+
+  function load() {
+    loading ??= app.loadData("islands2d").then((d) => {
+      if (!d?.islands) return;
+      const q = d.q || 20;
+      isl = d.islands.map((o) => {
+        const n = o.p.length / 2, xs = new Float32Array(n), ys = new Float32Array(n);
+        let x = 0, y = 0, x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+        for (let k = 0; k < n; k++) {
+          x += o.p[2 * k]; y += o.p[2 * k + 1];
+          xs[k] = x / q; ys[k] = y / q;
+          if (xs[k] < x0) x0 = xs[k]; if (xs[k] > x1) x1 = xs[k]; if (ys[k] < y0) y0 = ys[k]; if (ys[k] > y1) y1 = ys[k];
+        }
+        return { xs, ys, box: [x0, y0, x1, y1], cell: grid.cellAt((x0 + x1) / 2, (y0 + y1) / 2) };
+      });
+      groups = smallGroups();
+      isl = isl.filter((it) => it.cell < 0 || w.water[it.cell] || groups.of.has(it.cell));
+      app.requestDraw?.();
+    }).catch(() => { loading = null; });
+  }
+
+  // land components of at most SMALL hexes: {of: Map(cell → group), list: [{cells, box, rgb}]}
+  function smallGroups() {
+    const seen = new Uint8Array(grid.size), of = new Map(), list = [];
+    for (let i = 0; i < grid.size; i++) {
+      if (seen[i] || w.water[i]) continue;
+      const comp = [i], stack = [i];
+      seen[i] = 1;
+      while (stack.length && comp.length <= SMALL) {
+        const c = stack.pop();
+        for (let d = 0; d < 6; d++) {
+          const j = grid.neighbour(c, d);
+          if (j < 0 || seen[j] || w.water[j]) continue;
+          seen[j] = 1; comp.push(j); stack.push(j);
+        }
+      }
+      if (comp.length > SMALL) { // (a big component: mark the rest seen without keeping it)
+        while (stack.length) { const c = stack.pop(); for (let d = 0; d < 6; d++) { const j = grid.neighbour(c, d); if (j >= 0 && !seen[j] && !w.water[j]) { seen[j] = 1; stack.push(j); } } }
+        continue;
+      }
+      const g = { cells: comp, box: [Infinity, Infinity, -Infinity, -Infinity], rgb: w.terrainColors?.[comp[0]] || LAND };
+      for (const c of comp) {
+        const x = grid.cx(c), y = grid.cy(c);
+        g.box = [Math.min(g.box[0], x - R), Math.min(g.box[1], y - R), Math.max(g.box[2], x + R), Math.max(g.box[3], y + R)];
+        of.set(c, g);
+      }
+      list.push(g);
+    }
+    return { of, list };
+  }
+
+  // is (x, y) on a small group drawn from its real outlines, or next to one? (ext/land skips its surf there)
+  const covers = (x, y) => {
+    if (!groups) return false;
+    const c = grid.cellAt(x, y);
+    if (c < 0) return false;
+    if (groups.of.has(c)) return true;
+    for (let d = 0; d < 6; d++) { const j = grid.neighbour(c, d); if (j >= 0 && groups.of.has(j)) return true; }
+    return false;
+  };
+  app.islands2d = { covers, get count() { return isl?.length ?? 0; } };
+  const inView = (b, vp, pad) => b[2] > vp.x0 - pad && b[0] < vp.x1 + pad && b[3] > vp.y0 - pad && b[1] < vp.y1 + pad;
+  const css = (c) => `rgb(${c[0] | 0},${c[1] | 0},${c[2] | 0})`;
+
+  app.registerStaticLayer({
+    id: "islands2d", z: 55, minRpx: MIN_RPX,
+    visible: () => { if (!isl) load(); return !!isl; },
+    sig: () => (isl ? "i1" : "i0"),
+    draw(ctx, vp, _w, o) {
+      if (o.lens) return; // (a lens colours the provinces' hexes: the grid's islands stay)
+      const s = vp.s, K = grid.corners, gr = 1.5; // (grown over the lobes' beach, shallows and surf lines)
+      // 1. the sea back over the small groups' hexes (grown a little over their shore lines)
+      const sea = new Path2D();
+      let any = false;
+      for (const g of groups.list) {
+        if (!inView(g.box, vp, R)) continue;
+        for (const c of g.cells) {
+          const x = grid.cx(c), y = grid.cy(c);
+          sea.moveTo(x + K[0][0] * gr, y + K[0][1] * gr);
+          for (let k = 1; k < 6; k++) sea.lineTo(x + K[k][0] * gr, y + K[k][1] * gr);
+          sea.closePath();
+          any = true;
+        }
+      }
+      if (any) {
+        const F = seaField(w);
+        ctx.save();
+        ctx.clip(sea);
+        if (F) blitField(ctx, F, vp);
+        drawOceanTexture(ctx, vp, { Rpx: o.Rpx });
+        ctx.restore();
+        o.world();
+      }
+      // 2. the islands: land, a sand rim, a pale waterline
+      const px = 1 / s;
+      const land = new Map(); // fill colour → Path2D
+      const rim = new Path2D(), dots = new Path2D();
+      for (const it of isl) {
+        if (!inView(it.box, vp, 2 * px)) continue;
+        const big = Math.max(it.box[2] - it.box[0], it.box[3] - it.box[1]) * s;
+        if (big < 1.5) { // smaller than a pixel and a half: a dot (from the region zoom in, where it reads)
+          if (o.Rpx >= 8) { const x = (it.box[0] + it.box[2]) / 2, y = (it.box[1] + it.box[3]) / 2; dots.moveTo(x + 0.9 * px, y); dots.arc(x, y, 0.9 * px, 0, 7); }
+          continue;
+        }
+        const g = groups.of.get(it.cell), col = css(g ? g.rgb : LAND);
+        let P = land.get(col);
+        if (!P) land.set(col, (P = new Path2D()));
+        for (const T of [P, rim]) {
+          T.moveTo(it.xs[0], it.ys[0]);
+          for (let k = 1; k < it.xs.length; k++) T.lineTo(it.xs[k], it.ys[k]);
+          T.closePath();
+        }
+      }
+      ctx.lineJoin = "round";
+      ctx.strokeStyle = "rgba(240,250,255,.55)"; ctx.lineWidth = 3 * px; ctx.stroke(rim); // the waterline
+      ctx.strokeStyle = "#e6d8a8"; ctx.lineWidth = 1.6 * px; ctx.stroke(rim); // sand
+      for (const [col, P] of land) { ctx.fillStyle = col; ctx.fill(P, "evenodd"); }
+      ctx.fillStyle = "#e6d8a8"; ctx.fill(dots);
+    },
+  });
+}

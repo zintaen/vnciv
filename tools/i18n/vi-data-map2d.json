@@ -1,0 +1,5 @@
+{
+ "OpenStreetMap coastlines of Hoàng Sa and Trường Sa (Overpass API)": "Đường bờ biển OpenStreetMap của Hoàng Sa và Trường Sa (Overpass API)",
+ "Every way tagged natural=coastline in a box round each archipelago, with its nodes, as OSM XML (the Geofabrik Vietnam extract leaves the archipelagos out). Used for the 2D map's true island outlines: the map's hex grid draws an islet of a few hundred metres as a 5 km lobe.": "Mọi đường có thẻ natural=coastline trong một khung bao quanh mỗi quần đảo, kèm các nút của chúng, dạng OSM XML (bản trích Geofabrik của Việt Nam không có hai quần đảo). Dùng cho đường viền thật của các đảo trên bản đồ 2D: lưới lục giác của bản đồ vẽ một đảo nhỏ vài trăm mét thành một khối 5 km.",
+ "2D map: island outlines (islands2d.json)": "Bản đồ 2D: đường viền các đảo (islands2d.json)"
+}

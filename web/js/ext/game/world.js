@@ -942,7 +942,7 @@ export function buildWorld(C, opts) {
     disposed = true;
     rain?.dispose(); rain = null;
     chain?.dispose(); envRT?.dispose(); pmrem?.dispose();
-    scene.traverse((o) => { o.geometry?.dispose?.(); const m = o.material; (Array.isArray(m) ? m : m ? [m] : []).forEach((x) => { x.map?.dispose?.(); x.emissiveMap?.dispose?.(); x.dispose?.(); }); });
+    scene.traverse((o) => { o.geometry?.dispose?.(); o.shadow?.dispose?.(); o.skeleton?.dispose?.(); const m = o.material; (Array.isArray(m) ? m : m ? [m] : []).forEach((x) => { x.map?.dispose?.(); x.emissiveMap?.dispose?.(); x.dispose?.(); }); });
     for (const d of disposables) d.dispose?.();
     if (!shared && !keepRenderer) renderer.dispose();
   }

@@ -94,6 +94,14 @@ assert.ok(onCarriage > 0, "they do cross");
 const P = new Float64Array([10, 20, 10.1, 20, 10.05, 20.1]);
 separate(P, () => true);
 for (let i = 0; i < 3; i++) for (let j = i + 1; j < 3; j++) assert.ok(Math.hypot(P[2 * i] - P[2 * j], P[2 * i + 1] - P[2 * j + 1]) >= MIN_GAP - 0.02);
+// two on a narrow strip (a zebra's edge) where neither can be pushed along the line between them: one steps aside
+const Q = new Float64Array([0, 0, 0.2, 0]);
+separate(Q, (x, y) => Math.abs(x - 0.1) <= 0.1 + 1e-9 && Math.abs(y) < 5);
+assert.ok(Math.hypot(Q[0] - Q[2], Q[1] - Q[3]) >= MIN_GAP - 0.02, `apart: ${[...Q]}`);
+// ten held at one kerb by the light: all apart
+const K = new Float64Array(20).map((_, i) => (i % 2 ? 0 : 0.05 * i) + Math.sin(i) * 0.03);
+separate(K, () => true);
+for (let i = 0; i < 10; i++) for (let j = i + 1; j < 10; j++) assert.ok(Math.hypot(K[2 * i] - K[2 * j], K[2 * i + 1] - K[2 * j + 1]) >= 0.45, `kerb crowd ${i} ${j}`);
 // boats keep right on a wide river: two boats going opposite ways never on the same line
 assert.ok(boats.every((b) => b.lane > 0), "the 30 m river has two lanes");
 // trains by the timetable: standing at the station from arr to dep, gone after, on the track

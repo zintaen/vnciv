@@ -126,6 +126,10 @@ export function sidewalkWalkers(rows, sp, x, y, seed, n, R = 260) {
     const st = [row[0]];
     for (let s = a; s <= b + 1e-6; s += 1) { along(p, s, q); st.push(q[0], q[1]); }
     const sp2 = pathOf(st, 1);
+    // (the walker follows the resampled path's chords, offset by its own headings: checked again as walked)
+    let walked = true;
+    for (let s = 0; s <= sp2.len && walked; s += 0.25) { along(sp2, s, q); walked = onFoot(sp, q[0] + Math.sin(q[2]) * lane * side, q[1] - Math.cos(q[2]) * lane * side); }
+    if (!walked) continue;
     out.push({ p: sp2, off: rr() * sp2.len, v, lane, side, ph });
   }
   return out;
@@ -172,7 +176,7 @@ export function onZebra(spots, x, y) {
  *  stays on foot (ok(x, y)); up to `passes` passes. Returns the pushes made. ponytail: position-based, no velocities;
  *  a dense crowd that should steer early needs an RVO step. */
 export const MIN_GAP = 0.55;
-export function separate(P, ok, passes = 4) {
+export function separate(P, ok, passes = 12) { // (stops at the first pass that moves nobody: 12 for a crowd held at a kerb by the light)
   let moved = 0;
   for (let k = 0; k < passes; k++) { const m = separate1(P, ok); moved += m; if (!m) break; }
   return moved;
@@ -195,6 +199,9 @@ function separate1(P, ok) {
       if (okB) { P[2 * m] = bx; P[2 * m + 1] = by; }
       if (okA && !okB) { P[2 * k] -= dx * e; P[2 * k + 1] -= dy * e; if (!ok(P[2 * k], P[2 * k + 1])) { P[2 * k] += dx * e; P[2 * k + 1] += dy * e; } }
       if (okB && !okA) { P[2 * m] += dx * e; P[2 * m + 1] += dy * e; if (!ok(P[2 * m], P[2 * m + 1])) { P[2 * m] -= dx * e; P[2 * m + 1] -= dy * e; } }
+      if (!okA && !okB) { // (both against an edge, e.g. two on a zebra: one steps aside, across the line between them)
+        for (const sg of [1, -1]) { const cx = P[2 * m] - dy * sg * 2 * e, cy = P[2 * m + 1] + dx * sg * 2 * e; if (ok(cx, cy)) { P[2 * m] = cx; P[2 * m + 1] = cy; break; } }
+      }
       moved++;
     }
   }
@@ -202,7 +209,7 @@ function separate1(P, ok) {
 }
 
 /** River boats: along the rivers (C.rivers rows [width m, x0, y0, …]) on the runs longer than 200 m where the water
- *  is wide enough for a hull (wet at the centre line and 1.6 m to each side, checked every 10 m). A run wide enough
+ *  is wide enough for a hull (wet at the centre line and 1.6 m to each side, checked every 2 m, 14 m inside the scene's edge). A run wide enough
  *  for two water lanes (LANES: the widest offset wet at ±(lane + 1.6) all along, checked every 5 m) carries up to 6
  *  boats keeping to the right of their way (logic.js vehicleAt), all at one speed so none catches another; a narrow
  *  run one boat on the centre line. */
@@ -210,12 +217,13 @@ export const LANES = [12, 8, 5, 3], BOAT_V = 2.4;
 export function boatPlan(C, sp) {
   const out = [], q = [0, 0, 0];
   const wetAt = (o) => sp.wet(q[0] + Math.sin(q[2]) * o, q[1] - Math.cos(q[2]) * o);
-  const ok = () => wetAt(0) && wetAt(1.6) && wetAt(-1.6);
+  const H = (C.half_m ?? Infinity) - LANES[0] - 2; // (a lane's hull stays inside the scene square: no water beyond it)
+  const ok = () => Math.abs(q[0]) < H && Math.abs(q[1]) < H && wetAt(0) && wetAt(1.6) && wetAt(-1.6);
   const runs = [];
   for (const row of C.rivers || []) {
     const p = pathOf(row, 1);
     let run = null;
-    for (let s = 0; s <= p.len; s += 10) {
+    for (let s = 0; s <= p.len; s += 2) { // (2 m: the boat drives the chords between the samples)
       along(p, s, q);
       if (ok()) (run ||= [0]).push(q[0], q[1]);
       else { if (run) runs.push(run); run = null; }

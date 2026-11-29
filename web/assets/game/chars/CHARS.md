@@ -90,54 +90,74 @@ dismount(me, scene);                                  // keeps the world positio
 * Known limits: rigid skinning (no bending cloth; the áo dài panels are rigid boards on their own bones); the bus body is
   opaque (its driver is not visible from outside); bike passengers' shoes touch the scooter's rear body.
 
-## Contents (mirrors chars.json; total 238 kB)
+## Contents (mirrors chars.json; total 851 kB)
 
 
 ### Characters
 
-| id | role | scale | tris | default props | note |
-|---|---|---|---|---|---|
-| `man` | adult | 1.0 | 1638 | — | man: short hair; paint A = shirt, paint B = trousers |
-| `woman` | adult | 1.0 | 1734 | — | woman: long hair; paint A = top, paint B = trousers |
-| `aodai` | adult | 1.0 | 1870 | — | áo dài with front/back panels on their own bones; paint A = the dress, white trousers |
-| `farmer` | adult | 1.0 | 2004 | — | farmer: nón lá, áo bà ba and khăn rằn; paint A = top, paint B = trousers |
-| `vendor` | adult | 1.0 | 1952 | — | street vendor: nón lá, bun, áo bà ba; plays `vendor` with a shoulder pole; paint A = top, B = trousers |
-| `office` | adult | 1.0 | 1694 | — | office worker: shirt (paint A), tie, trousers (paint B), belt |
-| `worker` | adult | 1.0 | 1778 | — | worker: hi-vis vest, hard hat; paint A = shirt, paint B = trousers |
-| `elder` | elderly | 1.0 | 1802 | prop_cane | elderly: grey bun, walking stick (prop_cane); stoops through `idle_old`/`walk_old`; paint A = top, B = trousers |
-| `child` | child | 0.72 | 1650 | — | school child: white shirt, navy trousers, red scarf, backpack (paint A); drawn at 0.72 scale |
+| id | body | role | scale | tris LOD0 / LOD1 | hair | hat | default props | note |
+|---|---|---|---|---|---|---|---|---|
+| `man` | m1 | adult | 1.0674 | 5064 / 1156 | short (swappable) | — | — | man: T-shirt (paint A), trousers (paint B), shoes |
+| `woman` | f1 | adult | 0.9946 | 5598 / 1411 | long (swappable) | — | — | woman: blouse (paint A), trousers (paint B), sandals, long hair |
+| `aodai` | f1 | adult | 0.9946 | 6881 / 2058 | long (swappable) | — | — | áo dài (paint A) with front and back panels on their own bones, white trousers, sandals |
+| `farmer` | m1 | adult | 1.0674 | 6222 / 1331 | short (swappable) | hat_nonla | — | farmer: áo bà ba (paint A), khăn rằn, loose trousers rolled to the calf (paint B), sandals, nón lá |
+| `vendor` | f2 | adult | 0.9555 | 6408 / 1406 | bun | hat_nonla | — | street vendor: áo bà ba (paint A), black trousers (paint B), bun, nón lá; plays `vendor` with a shoulder pole |
+| `office` | m1 | adult | 1.0674 | 5167 / 1222 | short (swappable) | — | — | office worker: long-sleeved shirt (paint A) tucked in, tie, belt, trousers (paint B), shoes |
+| `worker` | m2 | adult | 1.0195 | 7012 / 1558 | short | hat_hard | — | worker: shirt (paint A), hi-vis vest, trousers (paint B), boots, hard hat |
+| `elder` | el | elderly | 0.9598 | 6547 / 1436 | bun | — | prop_cane | elderly woman: áo bà ba (paint A), trousers (paint B), grey bun, walking stick (prop_cane); stoops through `idle_old`/`walk_old` |
+| `child` | ch | child | 0.8106 | 5388 / 1215 | short | — | — | school child: white shirt, navy trousers, red scarf, backpack (paint A) |
 
 ### Clips
 
 | clip | s | loop | speed m/s | props | ground |
 |---|---|---|---|---|---|
 | `idle` | 4.0 | yes | — | — | feet |
-| `walk` | 0.8 | yes | 1.0 | — | feet |
-| `run` | 0.5 | yes | 3.0 | — | feet |
+| `walk` | 1.0 | yes | 1.4 | — | feet |
+| `run` | 0.7 | yes | 3.8 | — | feet |
 | `talk` | 3.0 | yes | — | — | feet |
 | `sit` | 5.0 | yes | — | — | feet |
 | `ride` | 2.0 | yes | — | — | seat |
+| `pillion` | 3.0 | yes | — | — | seat |
 | `drive` | 3.0 | yes | — | — | seat |
 | `passenger` | 3.0 | yes | — | — | seat |
 | `farm` | 1.6 | yes | — | prop_hoe | feet |
-| `vendor` | 0.86 | yes | 0.7 | prop_ganh | feet |
+| `vendor` | 0.75 | yes | 1.2 | prop_ganh | feet |
 | `idle_old` | 4.0 | yes | — | — | feet |
-| `walk_old` | 1.05 | yes | 0.43 | — | feet |
+| `walk_old` | 1.3 | yes | 0.7 | — | feet |
 
 ### Vehicles
 
 | id | kind | size x×y×z m | wheelbase | wheels | seats | tris | note |
 |---|---|---|---|---|---|---|---|
-| `scooter` | bike | 0.60×1.18×1.45 | 0.99 | 2 | seat, seat2 | 1196 | xe tay ga (scooter), drivable: steering pivot (raked) with the front wheel, floorboard where the ride clip puts the feet; paint A = body |
-| `underbone` | bike | 0.60×1.18×1.62 | 1.01 | 2 | seat, seat2 | 1184 | xe số (underbone), drivable: steering pivot with the front wheel, foot pegs where the ride clip puts the feet; paint A = body |
+| `scooter` | bike | 0.71×1.32×1.71 | 1.168 | 2 | seat, seat2 | 1196 | xe tay ga (scooter), drivable: steering pivot (raked) with the front wheel, floorboard where the ride clip puts the feet; paint A = body |
+| `underbone` | bike | 0.71×1.32×1.91 | 1.192 | 2 | seat, seat2 | 1184 | xe số (underbone), drivable: steering pivot with the front wheel, foot pegs where the ride clip puts the feet; paint A = body |
 | `sedan` | car | 1.78×1.92×4.39 | 2.752 | 4 | seat, seat2 | 2048 | sedan, drivable: four wheel pivots (front ones steer), steering-wheel pivot, see-through glass node, driver seat on the left; paint A = body |
 | `suv` | car | 1.88×2.14×4.69 | 2.944 | 4 | seat, seat2 | 2072 | SUV, drivable (as sedan, taller, roof rails); paint A = body |
 | `bus` | bus | 2.54×3.52×10.57 | 6.615 | 4 | seat | 2048 | city bus, drivable: driver seat front left, steering pivot, glass node, doors on the right (-x); paint A = body |
+
+### Hair (swappable, per player body)
+
+| id | body | style | tris |
+|---|---|---|---|
+| `hair_short_m1` | m1 | short | 224 |
+| `hair_long_m1` | m1 | long | 807 |
+| `hair_bun_m1` | m1 | bun | 333 |
+| `hair_curly_m1` | m1 | curly | 224 |
+| `hair_shaved_m1` | m1 | shaved | 191 |
+| `hair_short_f1` | f1 | short | 597 |
+| `hair_long_f1` | f1 | long | 853 |
+| `hair_bun_f1` | f1 | bun | 436 |
+| `hair_curly_f1` | f1 | curly | 313 |
+| `hair_shaved_f1` | f1 | shaved | 199 |
 
 ### Props
 
 | id | bone | tris | note |
 |---|---|---|---|
-| `prop_cane` | hand_R | 52 | walking stick held in the right hand; its tip touches the ground when the hand is 0.645 m up |
+| `prop_cane` | hand_R | 52 | walking stick held in the right hand; its tip touches the ground when the wrist is 0.875 m up |
 | `prop_hoe` | hand_R | 76 | cuốc (hoe): the handle runs along the hand's +z, the blade hangs at its end |
-| `prop_ganh` | spine | 840 | đòn gánh: a bamboo pole on the right shoulder with two baskets of fruit |
+| `prop_ganh` | spine | 984 | đòn gánh: a bamboo pole on the right shoulder with two baskets of fruit |
+| `hat_nonla` | head | 608 | nón lá: conical palm-leaf hat with its chin ribbon |
+| `hat_helmet` | head | 226 | mũ bảo hiểm: half-shell motorbike helmet with a short visor and chin strap |
+| `hat_cap` | head | 154 | cap with a peak |
+| `hat_hard` | head | 198 | hard hat (worker): dome with a brim |

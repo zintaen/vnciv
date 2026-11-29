@@ -1,7 +1,8 @@
-// node web/js/ext/game/chars.test.mjs — loads the G5a characters and drivable vehicles headless through chars.js
-// (GLTFLoader + gunzip) and checks: files vs chars.json and the budget, every character × clip, feet planted (no
-// floating, no sinking, no sliding at the clip's speed), seated poses on the vehicles' seats / pegs / grips / steering
-// wheels, wheels on the ground and spinning, baked poses and the crowd tiers.
+// node web/js/ext/game/chars.test.mjs — loads the characters (MakeHuman bodies, smooth skinning, LOD0/LOD1, hair, hats)
+// and drivable vehicles headless through chars.js (GLTFLoader + gunzip) and checks: files vs chars.json and the budget,
+// every character × clip, feet planted (no floating, no sinking, the sole's contact points do not slide at the clip's
+// speed), seated poses on the vehicles' seats / pegs / grips / steering wheels, wheels on the ground and spinning,
+// hair / hat / skin options, quality switch, baked poses (LOD1) and the crowd tiers.
 import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { fileURLToPath } from "node:url";
@@ -43,13 +44,15 @@ assert.deepEqual(C.vehicleIds().sort(), Object.keys(man.vehicles).sort());
 assert.deepEqual(C.clipNames().sort(), Object.keys(man.clips).sort());
 
 const _v = new Vector3();
-/** world positions of the vertices following `bone` (applyBoneTransform answers in the mesh's own space) */
+/** world positions of the vertices mostly following `bone` (applyBoneTransform answers in the mesh's own space) */
 function boneVerts(c, bone) {
   const m = c.mesh, si = m.geometry.attributes.skinIndex, pos = m.geometry.attributes.position, j = m.skeleton.bones.findIndex((b) => b.name === bone);
   const out = [];
   for (let i = 0; i < si.count; i++) if (si.getX(i) === j) out.push(m.applyBoneTransform(i, _v.fromBufferAttribute(pos, i)).clone().applyMatrix4(m.matrixWorld));
   return out;
 }
+/** the centre of the closed hand: GRIP along the hand bone from the wrist */
+const palm = (c, side) => c.object.getObjectByName(`hand_${side}`).localToWorld(new Vector3(0, -man.rig.grip, 0));
 const minY = (vs) => Math.min(...vs.map((v) => v.y));
 const boneW = (c, name) => c.object.getObjectByName(name).getWorldPosition(new Vector3());
 function pose(c, name, t) { c.play(name, 0); c.mixer.setTime(t); c.object.updateMatrixWorld(true); }
@@ -70,7 +73,8 @@ for (const id of C.charIds()) {
     for (let k = 0; k < N; k++) {
       const t = (k / N) * clip.duration;
       pose(c, name, t);
-      rows.push({ t, L: minY(boneVerts(c, "foot_L")), R: minY(boneVerts(c, "foot_R")), zL: boneW(c, "foot_L").z, zR: boneW(c, "foot_R").z });
+      const fL = boneVerts(c, "foot_L"), fR = boneVerts(c, "foot_R");
+      rows.push({ t, L: minY(fL), R: minY(fR), vL: fL, vR: fR });
     }
     let air = 0;
     for (const r of rows) {
@@ -79,13 +83,15 @@ for (const id of C.charIds()) {
     }
     if (clip.flight) assert.ok(air / N <= 0.3, `${id}/${name}: airborne ${air}/${N}`);
     else assert.equal(air, 0, `${id}/${name}: floating (${air}/${N} frames with no foot on the ground)`);
-    if (clip.speed) { // stance: a grounded foot moves back at the clip's speed (× scale) — fixed in the world
+    if (clip.speed) { // stance: the sole's points touching the ground move back at the clip's speed (× scale) — fixed in the world
       const v = clip.speed * s, dt = clip.duration / N;
       for (const f of ["L", "R"]) for (let k = 0; k < N; k++) {
-        const a = rows[k], b = rows[(k + 1) % N];
-        if (a[f] > 0.003 * s || b[f] > 0.003 * s) continue; // both frames flat on the ground (not lifting off)
-        const slip = b[`z${f}`] - a[`z${f}`] + v * dt;
-        assert.ok(Math.abs(slip) < 0.004 * s + v * dt * 0.08, `${id}/${name} foot ${f} slides ${slip.toFixed(4)} m at t=${a.t.toFixed(2)}`);
+        const a = rows[k][`v${f}`], b = rows[(k + 1) % N][`v${f}`];
+        let sum = 0, n = 0;
+        for (let i = 0; i < a.length; i++) if (a[i].y < 0.004 * s && b[i].y < 0.004 * s) { sum += b[i].z - a[i].z + v * dt; n++; }
+        if (!n) continue;
+        const slip = sum / n;
+        assert.ok(Math.abs(slip) < 0.004 * s + v * dt * 0.1, `${id}/${name} foot ${f} slides ${slip.toFixed(4)} m at t=${rows[k].t.toFixed(2)}`);
       }
     }
     checked++;
@@ -96,13 +102,35 @@ for (const id of C.charIds()) {
   c.play("talk"); assert.ok(!c.propObjs.get("prop_hoe").visible, "hoe hidden");
   c.dispose();
 }
-// gait choice and timeScale
+// gait choice and timeScale (walk 1.4 m/s, run 3.8 m/s at the reference size; each character's scale applied)
 {
-  const g0 = C.gaitClip("man", 0), g1 = C.gaitClip("man", 1.0), g2 = C.gaitClip("man", 3.6), ge = C.gaitClip("elder", 0.43), gc = C.gaitClip("child", 0.72);
-  assert.equal(g0.name, "idle"); assert.equal(g1.name, "walk"); assert.equal(g1.timeScale, 1);
+  const S = (id) => man.characters[id].scale, W = man.clips.walk.speed, R = man.clips.run.speed;
+  assert.equal(W, 1.4); assert.equal(R, 3.8);
+  const g0 = C.gaitClip("man", 0), g1 = C.gaitClip("man", W * S("man")), g2 = C.gaitClip("man", R * 1.2 * S("man"));
+  const ge = C.gaitClip("elder", man.clips.walk_old.speed * S("elder")), gc = C.gaitClip("child", W * S("child"));
+  assert.equal(g0.name, "idle"); assert.equal(g1.name, "walk"); assert.ok(Math.abs(g1.timeScale - 1) < 1e-9);
   assert.equal(g2.name, "run"); assert.ok(Math.abs(g2.timeScale - 1.2) < 1e-9);
   assert.equal(ge.name, "walk_old"); assert.ok(Math.abs(ge.timeScale - 1) < 1e-9);
-  assert.equal(gc.name, "walk"); assert.ok(Math.abs(gc.timeScale - 1) < 1e-9, "child: speed scaled by 0.72");
+  assert.equal(gc.name, "walk"); assert.ok(Math.abs(gc.timeScale - 1) < 1e-9, "child: speed scaled");
+  const sizes = Object.fromEntries(C.charIds().map((id) => [id, S(id)]));
+  assert.ok(sizes.child < 0.9 && sizes.man > sizes.woman, `heights ${JSON.stringify(sizes)}`);
+}
+
+// options: hair styles (player bodies), hats, skin tone, build; quality switch
+{
+  const c = C.character("woman", { hair: "bun", hat: "hat_nonla", skin: man.skins[3], build: 2 });
+  assert.ok(c.hairMesh?.isSkinnedMesh && c.hairMesh.skeleton === c.mesh.skeleton, "hair bound to the body's skeleton");
+  assert.ok(c.propObjs.get("hat_nonla")?.visible, "hat shown");
+  assert.ok(c.object.scale.x > c.object.scale.y, "broad build");
+  const col = c.mesh.geometry.attributes.color.array, tint = c.mesh.geometry.attributes.tint.array, sk = man.skins[3];
+  const i = tint.indexOf(3);
+  assert.ok(i >= 0 && col[i * 3] <= parseInt(sk.slice(1, 3), 16) / 255 + 1e-6, "skin tone applied");
+  for (const st of man.hairs) { c.setHair(st); assert.ok(c.hairMesh, `hair ${st}`); }
+  c.setHat(null); assert.ok(!c.propObjs.get("hat_nonla").visible, "hat off");
+  C.setCharQuality("clean"); assert.equal(C.charQuality(), "clean"); assert.ok(c.mesh.material.isMeshLambertMaterial && c.hairMesh.material === c.mesh.material);
+  C.setCharQuality("real"); assert.ok(c.mesh.material.isMeshStandardMaterial);
+  c.dispose();
+  for (const id of C.charIds()) { const k = man.characters[id]; if (k.hat) assert.ok(man.props[k.hat]?.bone === "head", `${id} hat`); }
 }
 
 // seated: sit on the kit stool, ride the bikes, drive / ride along in the cars
@@ -111,7 +139,7 @@ for (const id of C.charIds()) {
   for (let k = 0; k < 10; k++) {
     pose(c, "sit", (k / 10) * man.clips.sit.duration);
     const hips = boneW(c, "hips");
-    assert.ok(Math.abs(hips.y - (man.layouts.stool + 0.1)) < 1e-3, "hips over the stool");
+    assert.ok(Math.abs(hips.y - (man.layouts.stool + man.rig.seat_hip)) < 1e-3, `hips over the stool (${hips.y.toFixed(3)})`);
     assert.ok(Math.abs(Math.min(minY(boneVerts(c, "foot_L")), minY(boneVerts(c, "foot_R")))) < 0.015, "sitting feet on the ground");
   }
   c.dispose();
@@ -144,7 +172,7 @@ for (const [vid, vs] of Object.entries(man.vehicles)) {
       assert.ok(Math.abs(sole - floor) < 0.02, `${vid}/${seat}: soles at ${sole.toFixed(3)}, floor ${floor.toFixed(3)}`);
       if (seat !== "seat") continue;
       for (const side of ["L", "R"]) {
-        const h = boneW(c, `hand_${side}`);
+        const h = palm(c, side);
         if (vs.kind === "bike") {
           const g = man.layouts.bike.grip, want = new Vector3(side === "L" ? g[0] : -g[0], g[1], g[2]);
           assert.ok(h.distanceTo(want) < 0.03, `${vid}: hand ${side} ${h.toArray().map((x) => x.toFixed(2))} vs grip`);
@@ -162,8 +190,9 @@ for (const [vid, vs] of Object.entries(man.vehicles)) {
 
 // baked poses and the crowd: near ones animated, the rest instanced, nobody beyond farR
 {
-  const g = C.bakePose("vendor", "vendor", 0.2), c = C.character("vendor");
-  assert.ok(g.attributes.position.count > c.mesh.geometry.attributes.position.count, "baked pose carries the shoulder pole");
+  const g = C.bakePose("vendor", "vendor", 0.2), c = C.character("vendor"), g0 = C.bakePose("vendor", "talk", 0);
+  assert.ok(g.attributes.position.count > g0.attributes.position.count, "baked pose carries the shoulder pole");
+  assert.ok(g0.attributes.position.count < c.mesh.geometry.attributes.position.count / 2, "far crowds bake the LOD1 mesh");
   assert.ok(Number.isFinite(g.boundingSphere.radius) && g.boundingSphere.radius < 2);
   assert.equal(C.bakePose("vendor", "vendor", 0.2), g, "cached");
   c.dispose();

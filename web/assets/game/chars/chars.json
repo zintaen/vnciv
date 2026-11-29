@@ -1,20 +1,20 @@
 {
- "version": 1,
- "source": "tools/blender/chars.py (original models and motion made in code; no third-party meshes or motion data)",
- "format": "gzip of a GLB (KHR_mesh_quantization); people: one skeleton, skinned figures (rigid skinning), props, clips; vehicles: pivots + anchors",
+ "version": 2,
+ "source": "tools/blender/chars.py + humans.py: bodies from MakeHuman 1.x (CC0, commit a8bc2d54ff); clothes, hair, props, vehicles and motion made in code (no third-party motion data)",
+ "format": "gzip of a GLB (KHR_mesh_quantization); people: one skeleton, skinned figures (LOD0 + LOD1, up to 4 bones per vertex, COLOR_0 alpha = tint / 4), swappable hair meshes, props and hats, clips; vehicles: pivots + anchors",
  "files": {
   "people": {
    "file": "people.glb.gz",
-   "bytes": 193228,
-   "glb_bytes": 532308
+   "bytes": 820197,
+   "glb_bytes": 1664164
   },
   "vehicles": {
    "file": "vehicles.glb.gz",
-   "bytes": 50458,
-   "glb_bytes": 248092
+   "bytes": 50727,
+   "glb_bytes": 248148
   }
  },
- "total_bytes": 243686,
+ "total_bytes": 870924,
  "bones": [
   "root",
   "hips",
@@ -35,157 +35,394 @@
   "flap_F",
   "flap_B"
  ],
+ "bones_rest": {
+  "root": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "hips": [
+   0.0,
+   0.8127,
+   0.0007
+  ],
+  "spine": [
+   0.0,
+   0.9587,
+   -0.0141
+  ],
+  "head": [
+   0.0,
+   1.3289,
+   0.0013
+  ],
+  "upperarm_L": [
+   0.16,
+   1.2393,
+   0.0149
+  ],
+  "forearm_L": [
+   0.16,
+   1.0108,
+   0.0149
+  ],
+  "hand_L": [
+   0.16,
+   0.7894,
+   0.0149
+  ],
+  "upperarm_R": [
+   -0.16,
+   1.2393,
+   0.0149
+  ],
+  "forearm_R": [
+   -0.16,
+   1.0108,
+   0.0149
+  ],
+  "hand_R": [
+   -0.16,
+   0.7894,
+   0.0149
+  ],
+  "thigh_L": [
+   0.095,
+   0.8127,
+   0.0007
+  ],
+  "shin_L": [
+   0.095,
+   0.4394,
+   0.0007
+  ],
+  "foot_L": [
+   0.095,
+   0.0647,
+   0.0007
+  ],
+  "thigh_R": [
+   -0.095,
+   0.8127,
+   0.0007
+  ],
+  "shin_R": [
+   -0.095,
+   0.4394,
+   0.0007
+  ],
+  "foot_R": [
+   -0.095,
+   0.0647,
+   0.0007
+  ],
+  "flap_F": [
+   0.0,
+   0.9187,
+   0.1395
+  ],
+  "flap_B": [
+   0.0,
+   0.9187,
+   -0.0637
+  ]
+ },
  "rig": {
   "leg": [
-   0.25,
-   0.25
+   0.3733,
+   0.3747
   ],
   "arm": [
-   0.17,
-   0.16
+   0.2284,
+   0.2215
   ],
-  "ankle": 0.06,
-  "hip": 0.5600000023841858
+  "ankle": 0.0647,
+  "hip": 0.8126999735832214,
+  "grip": 0.075,
+  "seat_hip": 0.09,
+  "head_top": 1.5654
+ },
+ "skins": [
+  "#f1c9a5",
+  "#dcae84",
+  "#b98460",
+  "#8d5a3b"
+ ],
+ "hairs": [
+  "short",
+  "long",
+  "bun",
+  "curly",
+  "shaved"
+ ],
+ "hats": [
+  "hat_nonla",
+  "hat_helmet",
+  "hat_cap"
+ ],
+ "hair": {
+  "hair_short_m1": {
+   "body": "m1",
+   "style": "short",
+   "tris": 224
+  },
+  "hair_long_m1": {
+   "body": "m1",
+   "style": "long",
+   "tris": 807
+  },
+  "hair_bun_m1": {
+   "body": "m1",
+   "style": "bun",
+   "tris": 333
+  },
+  "hair_curly_m1": {
+   "body": "m1",
+   "style": "curly",
+   "tris": 224
+  },
+  "hair_shaved_m1": {
+   "body": "m1",
+   "style": "shaved",
+   "tris": 191
+  },
+  "hair_short_f1": {
+   "body": "f1",
+   "style": "short",
+   "tris": 597
+  },
+  "hair_long_f1": {
+   "body": "f1",
+   "style": "long",
+   "tris": 853
+  },
+  "hair_bun_f1": {
+   "body": "f1",
+   "style": "bun",
+   "tris": 436
+  },
+  "hair_curly_f1": {
+   "body": "f1",
+   "style": "curly",
+   "tris": 313
+  },
+  "hair_shaved_f1": {
+   "body": "f1",
+   "style": "shaved",
+   "tris": 199
+  }
  },
  "layouts": {
   "bike": {
    "seat": [
-    0,
-    0.66,
-    -0.15
+    0.0,
+    0.7788,
+    -0.177
    ],
-   "foot_y": 0.34,
+   "foot_y": 0.3776,
    "foot": [
-    0.14,
-    0.27
+    0.1652,
+    0.354
    ],
    "grip": [
-    0.25,
-    0.96,
-    0.0
+    0.295,
+    1.062,
+    0.1888
    ],
-   "lean": 0.28
+   "lean": 0.18
   },
   "car": {
-   "seat_h": 0.17,
-   "floor": 0.1,
+   "seat_h": 0.3,
+   "floor": 0.05,
    "foot": [
     0.13,
-    0.4
+    0.6
    ],
    "grip": [
     0.15,
-    0.46,
-    0.21
+    0.42,
+    0.33
    ],
    "recline": -0.2,
    "wheel_c": [
     0.0,
-    0.46,
-    0.21
+    0.42,
+    0.33
    ]
   },
   "stool": 0.3
  },
  "characters": {
   "man": {
-   "note": "man: short hair; paint A = shirt, paint B = trousers",
+   "note": "man: T-shirt (paint A), trousers (paint B), shoes",
    "paints": [
     "#3f7cc0",
     "#2b2a33"
    ],
-   "scale": 1.0,
+   "skin": "#dcae84",
+   "hair": "short",
+   "hat": null,
    "props": [],
    "alias": {},
    "role": "adult",
-   "verts": 1107,
-   "tris": 1638
+   "body": "m1",
+   "scale": 1.0674,
+   "hat_fit": [
+    -0.0076,
+    0.9758
+   ],
+   "swap_hair": true,
+   "verts": 2664,
+   "tris": 5064,
+   "lod1_tris": 1156
   },
   "woman": {
-   "note": "woman: long hair; paint A = top, paint B = trousers",
+   "note": "woman: blouse (paint A), trousers (paint B), sandals, long hair",
    "paints": [
     "#d9667a",
     "#3b4f74"
    ],
-   "scale": 1.0,
+   "skin": "#f1c9a5",
+   "hair": "long",
+   "hat": null,
    "props": [],
    "alias": {},
    "role": "adult",
-   "verts": 1139,
-   "tris": 1734
+   "body": "f1",
+   "scale": 0.9946,
+   "hat_fit": [
+    0.0014,
+    0.997
+   ],
+   "swap_hair": true,
+   "verts": 2981,
+   "tris": 5598,
+   "lod1_tris": 1411
   },
   "aodai": {
-   "note": "áo dài with front/back panels on their own bones; paint A = the dress, white trousers",
+   "note": "áo dài (paint A) with front and back panels on their own bones, white trousers, sandals",
    "paints": [
     "#c23b4e",
     "#f7f3ea"
    ],
-   "scale": 1.0,
+   "skin": "#f1c9a5",
+   "hair": "long",
+   "hat": null,
    "props": [],
    "alias": {},
    "role": "adult",
-   "verts": 1251,
-   "tris": 1870
+   "body": "f1",
+   "scale": 0.9946,
+   "hat_fit": [
+    0.0014,
+    0.997
+   ],
+   "swap_hair": true,
+   "verts": 3768,
+   "tris": 6881,
+   "lod1_tris": 2058
   },
   "farmer": {
-   "note": "farmer: nón lá, áo bà ba and khăn rằn; paint A = top, paint B = trousers",
+   "note": "farmer: áo bà ba (paint A), khăn rằn, loose trousers rolled to the calf (paint B), sandals, nón lá",
    "paints": [
     "#4a4038",
     "#2a2622"
    ],
-   "scale": 1.0,
+   "skin": "#b98460",
+   "hair": "short",
+   "hat": "hat_nonla",
    "props": [],
    "alias": {},
    "role": "adult",
-   "verts": 1588,
-   "tris": 2004
+   "body": "m1",
+   "scale": 1.0674,
+   "hat_fit": [
+    -0.0076,
+    0.9758
+   ],
+   "swap_hair": true,
+   "verts": 3807,
+   "tris": 6222,
+   "lod1_tris": 1331
   },
   "vendor": {
-   "note": "street vendor: nón lá, bun, áo bà ba; plays `vendor` with a shoulder pole; paint A = top, B = trousers",
+   "note": "street vendor: áo bà ba (paint A), black trousers (paint B), bun, nón lá; plays `vendor` with a shoulder pole",
    "paints": [
     "#6d8f6a",
     "#2a2622"
    ],
-   "scale": 1.0,
+   "skin": "#dcae84",
+   "hair": "bun",
+   "hat": "hat_nonla",
    "props": [],
    "alias": {},
    "role": "adult",
-   "verts": 1366,
-   "tris": 1952
+   "body": "f2",
+   "scale": 0.9555,
+   "hat_fit": [
+    0.0018,
+    0.9948
+   ],
+   "swap_hair": false,
+   "verts": 3475,
+   "tris": 6408,
+   "lod1_tris": 1406
   },
   "office": {
-   "note": "office worker: shirt (paint A), tie, trousers (paint B), belt",
+   "note": "office worker: long-sleeved shirt (paint A) tucked in, tie, belt, trousers (paint B), shoes",
    "paints": [
     "#f3f1ec",
     "#2f3542"
    ],
-   "scale": 1.0,
+   "skin": "#dcae84",
+   "hair": "short",
+   "hat": null,
    "props": [],
    "alias": {},
    "role": "adult",
-   "verts": 1161,
-   "tris": 1694
+   "body": "m1",
+   "scale": 1.0674,
+   "hat_fit": [
+    -0.0076,
+    0.9758
+   ],
+   "swap_hair": true,
+   "verts": 2805,
+   "tris": 5167,
+   "lod1_tris": 1222
   },
   "worker": {
-   "note": "worker: hi-vis vest, hard hat; paint A = shirt, paint B = trousers",
+   "note": "worker: shirt (paint A), hi-vis vest, trousers (paint B), boots, hard hat",
    "paints": [
     "#3b5a7a",
     "#3a3d46"
    ],
-   "scale": 1.0,
+   "skin": "#b98460",
+   "hair": "short",
+   "hat": "hat_hard",
    "props": [],
    "alias": {},
    "role": "adult",
-   "verts": 1237,
-   "tris": 1778
+   "body": "m2",
+   "scale": 1.0195,
+   "hat_fit": [
+    -0.0039,
+    0.9937
+   ],
+   "swap_hair": false,
+   "verts": 3854,
+   "tris": 7012,
+   "lod1_tris": 1558
   },
   "elder": {
-   "note": "elderly: grey bun, walking stick (prop_cane); stoops through `idle_old`/`walk_old`; paint A = top, B = trousers",
+   "note": "elderly woman: áo bà ba (paint A), trousers (paint B), grey bun, walking stick (prop_cane); stoops through `idle_old`/`walk_old`",
    "paints": [
-    "#8a6f5a",
-    "#3a3530"
+    "#5b4636",
+    "#2e2a28"
    ],
-   "scale": 1.0,
+   "skin": "#dcae84",
+   "hair": "bun",
+   "hat": null,
    "props": [
     "prop_cane"
    ],
@@ -195,21 +432,39 @@
     "run": "walk_old"
    },
    "role": "elderly",
-   "verts": 1197,
-   "tris": 1802
+   "body": "el",
+   "scale": 0.9598,
+   "hat_fit": [
+    -0.0045,
+    0.9634
+   ],
+   "swap_hair": false,
+   "verts": 3508,
+   "tris": 6547,
+   "lod1_tris": 1436
   },
   "child": {
-   "note": "school child: white shirt, navy trousers, red scarf, backpack (paint A); drawn at 0.72 scale",
+   "note": "school child: white shirt, navy trousers, red scarf, backpack (paint A)",
    "paints": [
     "#e05a3a",
     "#24304f"
    ],
-   "scale": 0.72,
+   "skin": "#dcae84",
+   "hair": "short",
+   "hat": null,
    "props": [],
    "alias": {},
    "role": "child",
-   "verts": 1103,
-   "tris": 1650
+   "body": "ch",
+   "scale": 0.8106,
+   "hat_fit": [
+    0.0166,
+    1.1101
+   ],
+   "swap_hair": false,
+   "verts": 2953,
+   "tris": 5388,
+   "lod1_tris": 1215
   }
  },
  "clips": {
@@ -220,18 +475,18 @@
    "ground": "feet"
   },
   "walk": {
-   "duration": 0.8,
+   "duration": 1.0,
    "loop": true,
-   "speed": 1.0,
-   "stride": 0.8,
+   "speed": 1.4,
+   "stride": 1.4,
    "keepProps": true,
    "ground": "feet"
   },
   "run": {
-   "duration": 0.5,
+   "duration": 0.7,
    "loop": true,
-   "speed": 3.0,
-   "stride": 1.5,
+   "speed": 3.8,
+   "stride": 2.66,
    "keepProps": true,
    "ground": "feet",
    "flight": true
@@ -250,6 +505,12 @@
   },
   "ride": {
    "duration": 2.0,
+   "loop": true,
+   "ground": "seat",
+   "seat": "motorbike"
+  },
+  "pillion": {
+   "duration": 3.0,
    "loop": true,
    "ground": "seat",
    "seat": "motorbike"
@@ -275,10 +536,10 @@
    ]
   },
   "vendor": {
-   "duration": 0.86,
+   "duration": 0.75,
    "loop": true,
-   "speed": 0.7,
-   "stride": 0.6,
+   "speed": 1.2,
+   "stride": 0.9,
    "ground": "feet",
    "props": [
     "prop_ganh"
@@ -291,10 +552,10 @@
    "ground": "feet"
   },
   "walk_old": {
-   "duration": 1.05,
+   "duration": 1.3,
    "loop": true,
-   "speed": 0.43,
-   "stride": 0.45,
+   "speed": 0.7,
+   "stride": 0.91,
    "keepProps": true,
    "ground": "feet"
   }
@@ -302,7 +563,7 @@
  "props": {
   "prop_cane": {
    "bone": "hand_R",
-   "note": "walking stick held in the right hand; its tip touches the ground when the hand is 0.645 m up",
+   "note": "walking stick held in the right hand; its tip touches the ground when the wrist is 0.875 m up",
    "verts": 88,
    "tris": 52
   },
@@ -315,8 +576,32 @@
   "prop_ganh": {
    "bone": "spine",
    "note": "đòn gánh: a bamboo pole on the right shoulder with two baskets of fruit",
-   "verts": 602,
-   "tris": 840
+   "verts": 682,
+   "tris": 984
+  },
+  "hat_nonla": {
+   "bone": "head",
+   "note": "nón lá: conical palm-leaf hat with its chin ribbon",
+   "verts": 658,
+   "tris": 608
+  },
+  "hat_helmet": {
+   "bone": "head",
+   "note": "mũ bảo hiểm: half-shell motorbike helmet with a short visor and chin strap",
+   "verts": 197,
+   "tris": 226
+  },
+  "hat_cap": {
+   "bone": "head",
+   "note": "cap with a peak",
+   "verts": 119,
+   "tris": 154
+  },
+  "hat_hard": {
+   "bone": "head",
+   "note": "hard hat (worker): dome with a brim",
+   "verts": 169,
+   "tris": 198
   }
  },
  "vehicles": {
@@ -328,51 +613,51 @@
    "id": "scooter",
    "seats": {
     "seat": "ride",
-    "seat2": "ride"
+    "seat2": "pillion"
    },
    "wheels": [
     {
      "node": "wheel_f",
-     "r": 0.22,
+     "r": 0.2596,
      "steer": true,
      "pos": [
       0.0,
-      0.22,
-      0.47
+      0.26,
+      0.555
      ]
     },
     {
      "node": "wheel_r",
-     "r": 0.22,
+     "r": 0.2596,
      "steer": false,
      "pos": [
       0.0,
-      0.22,
-      -0.52
+      0.26,
+      -0.614
      ]
     }
    ],
    "anchors": {
     "seat": [
-     0,
-     0.66,
-     -0.15
+     0.0,
+     0.779,
+     -0.177
     ],
     "seat2": [
-     0,
-     0.66,
-     -0.57
+     0.0,
+     0.779,
+     -0.673
     ]
    },
    "steer": "steer",
    "steering": null,
    "glass": false,
    "size": [
-    0.6,
-    1.18,
-    1.45
+    0.71,
+    1.32,
+    1.71
    ],
-   "wheelbase": 0.99,
+   "wheelbase": 1.168,
    "verts": 1400,
    "tris": 1196
   },
@@ -384,51 +669,51 @@
    "id": "underbone",
    "seats": {
     "seat": "ride",
-    "seat2": "ride"
+    "seat2": "pillion"
    },
    "wheels": [
     {
      "node": "wheel_f",
-     "r": 0.25,
+     "r": 0.295,
      "steer": true,
      "pos": [
       0.0,
-      0.25,
-      0.49
+      0.295,
+      0.578
      ]
     },
     {
      "node": "wheel_r",
-     "r": 0.25,
+     "r": 0.295,
      "steer": false,
      "pos": [
       0.0,
-      0.25,
-      -0.52
+      0.295,
+      -0.614
      ]
     }
    ],
    "anchors": {
     "seat": [
-     0,
-     0.66,
-     -0.15
+     0.0,
+     0.779,
+     -0.177
     ],
     "seat2": [
-     0,
-     0.66,
-     -0.57
+     0.0,
+     0.779,
+     -0.673
     ]
    },
    "steer": "steer",
    "steering": null,
    "glass": false,
    "size": [
-    0.6,
-    1.18,
-    1.62
+    0.71,
+    1.32,
+    1.91
    ],
-   "wheelbase": 1.01,
+   "wheelbase": 1.192,
    "verts": 1496,
    "tris": 1184
   },
@@ -487,12 +772,12 @@
    "anchors": {
     "seat": [
      0.387,
-     0.45,
+     0.58,
      0.12
     ],
     "seat2": [
      -0.387,
-     0.45,
+     0.58,
      0.12
     ]
    },
@@ -563,12 +848,12 @@
    "anchors": {
     "seat": [
      0.409,
-     0.59,
+     0.72,
      0.15
     ],
     "seat2": [
      -0.409,
-     0.59,
+     0.72,
      0.15
     ]
    },
@@ -638,7 +923,7 @@
    "anchors": {
     "seat": [
      0.75,
-     0.92,
+     1.05,
      3.9
     ]
    },

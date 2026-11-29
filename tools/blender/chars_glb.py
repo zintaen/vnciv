@@ -96,6 +96,36 @@ class GLB:
         rec["verts"], rec["tri_count"] = len(P), len(idx) // 3
         return len(self.meshes) - 1, ctr, half
 
+    def skinned(self, name, m, ctr, half):
+        """A smooth-skinned mesh from arrays (humans.merge(): V, N, C, tint, J, w, T), positions normalized int16 in
+        the shared box (centre, half), COLOR_0 alpha = tint / 4, JOINTS_0 uint8 × 4, WEIGHTS_0 normalized uint8 × 4.
+        Identical quantized vertices are welded. Returns (mesh index, verts, tris)."""
+        index_of, P, N, Cc, J, Wt, remap = {}, [], [], [], [], [], []
+        for k in range(len(m["V"])):
+            q = tuple(_q((m["V"][k][i] - ctr[i]) / half) for i in range(3))
+            n = tuple(max(-127, min(127, round(c * 127))) for c in m["N"][k])
+            c = tuple(max(0, min(255, round(x * 255))) for x in (*m["C"][k], m["tint"][k] / 4))
+            w = [round(x * 255) for x in m["w"][k]]
+            w[0] += 255 - sum(w)
+            j = tuple(int(x) for x in m["J"][k])
+            key = (q, n, c, j, tuple(w))
+            if key not in index_of:
+                index_of[key] = len(P); P.append(q); N.append(n); Cc.append(c); J.append(j); Wt.append(w)
+            remap.append(index_of[key])
+        idx = [remap[int(i)] for t in m["T"] for i in t]
+        big = len(P) > 65535
+        a = {
+            "POSITION": self.acc(b"".join(struct.pack("<hhhh", *q, 0) for q in P), SHORT, len(P), "VEC3", 8, 34962,
+                                 normalized=True, mn=[min(q[i] for q in P) for i in range(3)], mx=[max(q[i] for q in P) for i in range(3)]),
+            "NORMAL": self.acc(b"".join(struct.pack("<bbbb", *n, 0) for n in N), BYTE, len(N), "VEC3", 4, 34962, normalized=True),
+            "COLOR_0": self.acc(b"".join(struct.pack("<BBBB", *c) for c in Cc), UBYTE, len(Cc), "VEC4", 4, 34962, normalized=True),
+            "JOINTS_0": self.acc(b"".join(struct.pack("<BBBB", *j) for j in J), UBYTE, len(J), "VEC4", 4, 34962),
+            "WEIGHTS_0": self.acc(b"".join(struct.pack("<BBBB", *w) for w in Wt), UBYTE, len(Wt), "VEC4", 4, 34962, normalized=True),
+        }
+        ia = self.acc(struct.pack(f"<{len(idx)}{'I' if big else 'H'}", *idx), UINT if big else USHORT, len(idx), "SCALAR", target=34963)
+        self.meshes.append({"name": "geo_" + name, "primitives": [{"attributes": a, "indices": ia}]})
+        return len(self.meshes) - 1, len(P), len(idx) // 3
+
     def leaf(self, rec, parent, name=None, extras=None):
         """A plain (unskinned) mesh in a leaf node whose translation/scale dequantize it."""
         m, ctr, half = self.mesh(rec)

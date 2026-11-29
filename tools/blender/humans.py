@@ -1,0 +1,535 @@
+"""Realistic people for the role-play mode: MakeHuman 1.x bodies (CC0, tools/blender/mh.py) dressed in code, bound to
+the shared 18-bone skeleton of chars.py, decimated in Blender to LOD0 (near, skinned) and LOD1 (far crowds).
+
+Pipeline per figure (numpy, then Blender's decimate):
+  1. MakeHuman macro body (race asian; gender, age, weight, muscle, height per figure) + a few face/body targets.
+  2. MakeHuman's 163-bone weights folded into our 18 bones (MAP), top 4 per vertex.
+  3. Straighten: arms hang down, legs vertical (linear blend skinning about MakeHuman's own joints), so the bind pose
+     is the one chars.py's clips assume (every limb bone points down -y, identity rest rotations).
+  4. Scale to the shared hip height (the figure's height comes back as its `scale`), then move each part onto the
+     shared skeleton (translation blend), so one skeleton and one set of clips drive every figure.
+  5. Dress: garments are shells of the body surface (offset along the normal, flared below the knee where loose), the
+     skin they cover is removed; hair is a shell of the scalp plus locks / bun; eyes are MakeHuman's low-poly eyes.
+  6. Decimate each piece (Blender, collapse), triangulate, read back weights and colours.
+
+Units: metres, three.js axes (y up, the figure faces +z, its left on +x), origin on the ground between the feet.
+Colours: rgb in sRGB; tint 0 = keep, 1 = paint A, 2 = paint B, 3 = skin tone (all multiply the base colour).
+"""
+import os
+import sys
+
+import numpy as np
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import mh  # noqa: E402
+
+BONES = ["root", "hips", "spine", "head", "upperarm_L", "forearm_L", "hand_L", "upperarm_R", "forearm_R", "hand_R",
+         "thigh_L", "shin_L", "foot_L", "thigh_R", "shin_R", "foot_R", "flap_F", "flap_B"]
+PARENTS = {"root": None, "hips": "root", "spine": "hips", "head": "spine", "flap_F": "hips", "flap_B": "hips"}
+for s in "LR":
+    PARENTS.update({f"upperarm_{s}": "spine", f"forearm_{s}": f"upperarm_{s}", f"hand_{s}": f"forearm_{s}",
+                    f"thigh_{s}": "hips", f"shin_{s}": f"thigh_{s}", f"foot_{s}": f"shin_{s}"})
+BI = {b: i for i, b in enumerate(BONES)}
+NB = len(BONES)
+
+
+def _map(mhbone):
+    """MakeHuman bone → our bone."""
+    side = mhbone[-1] if mhbone[-2:] in (".L", ".R") else None
+    base = mhbone[:-2] if side else mhbone
+    if base in ("root", "spine05", "spine04", "pelvis") or base.startswith("genital"):
+        return "hips"
+    if base in ("spine03", "spine02", "spine01", "clavicle", "shoulder01", "breast"):
+        return "spine"
+    if base.startswith("upperarm"):
+        return "upperarm_" + side
+    if base.startswith("lowerarm"):
+        return "forearm_" + side
+    if base in ("wrist",) or base.startswith(("finger", "metacarpal")):
+        return "hand_" + side
+    if base.startswith("upperleg"):
+        return "thigh_" + side
+    if base.startswith("lowerleg"):
+        return "shin_" + side
+    if base == "foot" or base.startswith("toe"):
+        return "foot_" + side
+    return "head"  # neck, head, jaw, eyes, face muscles, tongue
+
+
+# MakeHuman bone whose head is our joint
+JOINT = {"spine": "spine03", "head": "neck01"}
+for s in "LR":
+    JOINT.update({f"upperarm_{s}": f"upperarm01.{s}", f"forearm_{s}": f"lowerarm01.{s}", f"hand_{s}": f"wrist.{s}",
+                  f"thigh_{s}": f"upperleg01.{s}", f"shin_{s}": f"lowerleg01.{s}", f"foot_{s}": f"foot.{s}"})
+
+DOWN = np.array([0.0, -1.0, 0.0])
+
+_B = None
+
+
+def base():
+    global _B
+    if _B is None:
+        _B = mh.Base()
+        W = np.zeros((len(_B.V), NB))
+        for b, lst in _B.mh_weights.items():
+            j = BI[_map(b)]
+            for i, w in lst:
+                W[i, j] += w
+        s = W.sum(1, keepdims=True)
+        _B.W18 = np.where(s > 0, W / np.maximum(s, 1e-9), np.eye(NB)[BI["hips"]])
+        _B.body = np.array(sorted({i for f in _B.group("body") for i in f}))
+        _B.body_faces = np.array(_B.group("body"))
+        # vertex → face-adjacent vertices (for erosion of garment regions)
+        nbr = [set() for _ in range(len(_B.V))]
+        for f in _B.body_faces:
+            for a in f:
+                nbr[a].update(f)
+        _B.nbr = nbr
+        # face regions from MakeHuman's own targets: brows, lips
+        def region(rels):
+            D = sum(np.linalg.norm(_B.target(r), axis=1) for r in rels)
+            return np.clip((D / D.max() - 0.3) * 2.2, 0, 1)
+        _B.brow = region(["eyebrows/eyebrows-trans-up"])
+        _B.lips = region(["mouth/mouth-lowerlip-volume-incr", "mouth/mouth-upperlip-volume-incr"])
+        _B.eye_obj = _eyes(_B.d)
+    return _B
+
+
+def _eyes(d):
+    """MakeHuman's low-poly eyes: obj faces + the mhclo's rigid vertex → base vertex map."""
+    F, ref = [], []
+    with open(os.path.join(d, "eyes", "low-poly", "low-poly.obj")) as f:
+        for line in f:
+            if line.startswith("f "):
+                F.append(tuple(int(t.split("/")[0]) - 1 for t in line.split()[1:]))
+    on = False
+    with open(os.path.join(d, "eyes", "low-poly", "low-poly.mhclo")) as f:
+        for line in f:
+            if line.startswith("verts"):
+                on = True
+                continue
+            if on and line.strip() and not line.startswith("#"):
+                p = line.split()
+                if len(p) != 1:
+                    raise SystemExit("eyes: expected rigid mhclo vertices")
+                ref.append(int(p[0]))
+    return F, np.array(ref)
+
+
+def rot_to(a, b):
+    """Smallest rotation matrix turning direction a onto b."""
+    a = a / np.linalg.norm(a)
+    b = b / np.linalg.norm(b)
+    v, c = np.cross(a, b), float(a @ b)
+    if np.linalg.norm(v) < 1e-9:
+        return np.eye(3)
+    K = np.array([[0, -v[2], v[1]], [v[2], 0, -v[0]], [-v[1], v[0], 0]])
+    return np.eye(3) + K + K @ K / (1 + c)
+
+
+def joints(B, V):
+    J = {b: B.bone_head(V, JOINT[b]) for b in JOINT}
+    J["hips"] = (J["thigh_L"] + J["thigh_R"]) / 2
+    for b in ("hips", "spine", "head"):
+        J[b][0] = 0.0
+    J["root"] = np.array([0.0, 0.0, 0.0])
+    return J
+
+
+def straighten(V, W, J):
+    """Arms down, legs vertical (feet keep their orientation), by linear blend skinning. Returns V', J'."""
+    T = {b: (np.eye(3), np.zeros(3)) for b in BONES}  # v' = R v + t
+    J2 = {b: p.copy() for b, p in J.items()}
+    for s in "LR":
+        S, E, Wr = J[f"upperarm_{s}"], J[f"forearm_{s}"], J[f"hand_{s}"]
+        Ru = rot_to(E - S, DOWN)
+        E2 = S + Ru @ (E - S)
+        Rf = rot_to(Ru @ (Wr - E), DOWN) @ Ru
+        W2 = E2 + DOWN * np.linalg.norm(Wr - E)
+        T[f"upperarm_{s}"] = (Ru, S - Ru @ S)
+        T[f"forearm_{s}"] = (Rf, E2 - Rf @ E)
+        T[f"hand_{s}"] = (Rf, W2 - Rf @ Wr)
+        J2[f"forearm_{s}"], J2[f"hand_{s}"] = E2, W2
+        H, K, A = J[f"thigh_{s}"], J[f"shin_{s}"], J[f"foot_{s}"]
+        Rt = rot_to(K - H, DOWN)
+        K2 = H + Rt @ (K - H)
+        Rs = rot_to(Rt @ (A - K), DOWN) @ Rt
+        A2 = K2 + DOWN * np.linalg.norm(A - K)
+        T[f"thigh_{s}"] = (Rt, H - Rt @ H)
+        T[f"shin_{s}"] = (Rs, K2 - Rs @ K)
+        T[f"foot_{s}"] = (np.eye(3), A2 - A)
+        J2[f"shin_{s}"], J2[f"foot_{s}"] = K2, A2
+    out = np.zeros_like(V)
+    for b, (R, t) in T.items():
+        w = W[:, BI[b]]
+        if w.any():
+            out += w[:, None] * (V @ R.T + t)
+    return out, J2
+
+
+# ================================================= the shared skeleton ===============================================
+REF = dict(gender=0.5, age=0.5, muscle=0.5, weight=0.5, height=0.5)
+
+
+def figure_base(macro, extra=None):
+    """A straightened MakeHuman body in its own size, standing on y = 0: (V, J)."""
+    B = base()
+    V = B.macro(**macro, extra=extra)
+    J = joints(B, V)
+    V, J = straighten(V, B.W18, J)
+    y0 = V[B.body, 1].min()
+    V = V - [0, y0, 0]
+    J = {b: p - [0, y0, 0] for b, p in J.items()}
+    return V, J
+
+
+_SK = None
+
+
+def skeleton():
+    """REST (bone → position), leg/arm segment lengths, ankle height: from the reference body (MakeHuman, asian,
+    gender 0.5, age 0.5, average build)."""
+    global _SK
+    if _SK is None:
+        B = base()
+        V, J = figure_base(REF)
+        J["root"] = np.zeros(3)
+        # the áo dài panels hinge at the waist, front and back
+        waist = J["spine"][1] - 0.04
+        band = B.body[np.abs(V[B.body, 1] - waist) < 0.015]
+        band = band[np.abs(V[band, 0]) < 0.1]
+        J["flap_F"] = np.array([0.0, waist, V[band, 2].max() + 0.012])
+        J["flap_B"] = np.array([0.0, waist, V[band, 2].min() - 0.012])
+        rest = {b: tuple(float(round(c, 4)) for c in J[b]) for b in BONES}
+        L = lambda a, b: float(round(np.linalg.norm(J[a] - J[b]), 4))  # noqa: E731
+        _SK = dict(rest=rest, leg=(L("thigh_L", "shin_L"), L("shin_L", "foot_L")), arm=(L("upperarm_L", "forearm_L"), L("forearm_L", "hand_L")),
+                   ankle=float(round(J["foot_L"][1], 4)), V=V, J=J)
+    return _SK
+
+
+def fit(macro, extra=None):
+    """A body on the shared skeleton: (V, scale)."""
+    B = base()
+    SK = skeleton()
+    V, J = figure_base(macro, extra)
+    s = SK["J"]["hips"][1] / J["hips"][1]
+    V = V * s
+    J = {b: p * s for b, p in J.items()}
+    J["root"] = np.zeros(3)
+    D = np.zeros((NB, 3))
+    for b in BONES:
+        if b in J:
+            D[BI[b]] = SK["J"][b] - J[b]
+    V = V + B.W18 @ D
+    return V, 1.0 / s
+
+
+# ================================================= dressing ==========================================================
+def hexc(h):
+    return np.array([int(h[i:i + 2], 16) / 255 for i in (1, 3, 5)])
+
+
+def vnormals(V, F):
+    N = np.zeros_like(V)
+    tri = [(f[0], f[i], f[i + 1]) for f in F for i in range(1, len(f) - 1)]
+    T = np.array(tri)
+    n = np.cross(V[T[:, 1]] - V[T[:, 0]], V[T[:, 2]] - V[T[:, 0]])
+    for k in range(3):
+        np.add.at(N, T[:, k], n)
+    return N / np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-12)
+
+
+class Piece:
+    """A mesh piece: V (n×3), F (faces), C (n×3 colours), tint (n), W (n×18), ratio (LOD0 decimation)."""
+    def __init__(self, name, V, F, C, tint, W, ratio=None, keep=None):
+        self.name, self.V, self.F, self.C, self.tint, self.W = name, V, F, C, tint, W
+        self.ratio = ratio
+        self.keep = keep  # per-vertex decimation weight (Blender: 1 = decimate freely, lower = keep denser), LOD0 only
+
+
+def _sub(idx_mask, F):
+    """Faces whose vertices are all in the mask, reindexed; returns (vertex ids, faces)."""
+    keep = [f for f in F if all(idx_mask[i] for i in f)]
+    ids = np.array(sorted({i for f in keep for i in f}), dtype=int)
+    remap = {int(v): k for k, v in enumerate(ids)}
+    return ids, [tuple(remap[i] for i in f) for f in keep]
+
+
+def relax(P, F, n, base, N, dmin):
+    """n Laplacian passes (boundary fixed), then push back out to at least dmin along the body normals."""
+    nb = [set() for _ in range(len(P))]
+    edges = {}
+    for f in F:
+        for a, b in zip(f, f[1:] + f[:1]):
+            nb[a].add(b); nb[b].add(a)
+            k = (min(a, b), max(a, b))
+            edges[k] = edges.get(k, 0) + 1
+    border = np.zeros(len(P), bool)
+    for (a, b), c in edges.items():
+        if c == 1:
+            border[a] = border[b] = True
+    bnb = {}
+    for (a, b), c in edges.items():
+        if c == 1:
+            bnb.setdefault(a, []).append(b); bnb.setdefault(b, []).append(a)
+    idx = [np.array(sorted(x)) if not border[i] else np.array(bnb[i]) for i, x in enumerate(nb)]
+    P = P.copy()
+    for _ in range(n):  # (a hem line is smoothed along itself: no zigzag from the body's quads)
+        M = np.array([P[i].mean(0) if len(i) else p for i, p in zip(idx, P)])
+        P = P + 0.6 * (M - P)
+    d = ((P - base) * N).sum(1)
+    P += N * np.maximum(dmin - d, 0)[:, None]
+    return P
+
+
+def erode(mask, nbr, rings):
+    m = mask.copy()
+    for _ in range(rings):
+        bad = [i for i in np.nonzero(m)[0] if any(not m[j] for j in nbr[i])]
+        m[bad] = False
+    return m
+
+
+class Dresser:
+    """Builds one figure's pieces on the fitted body V (shared skeleton space)."""
+
+    def __init__(self, V):
+        B = base()
+        SK = skeleton()
+        self.B, self.V, self.R = B, V, {b: np.array(p) for b, p in SK["rest"].items()}
+        self.N = vnormals(V, B.body_faces)
+        W = B.W18
+        self.arm = W[:, [BI[b] for b in BONES if b.startswith(("upperarm", "forearm", "hand"))]].sum(1)
+        self.leg = W[:, [BI[b] for b in BONES if b.startswith(("thigh", "shin", "foot"))]].sum(1)
+        self.headw = W[:, BI["head"]]
+        self.inbody = np.zeros(len(V), bool)
+        self.inbody[B.body] = True
+        self.covered = np.zeros(len(V), bool)
+        self.pieces = []
+        R = self.R
+        self.y = {k: R[b][1] for k, b in (("neck", "head"), ("shoulder", "upperarm_L"), ("elbow", "forearm_L"), ("wrist", "hand_L"),
+                                          ("hip", "hips"), ("waist", "spine"), ("knee", "shin_L"), ("ankle", "foot_L"))}
+        nb = B.body[(np.abs(V[B.body, 1] - (self.y["neck"] + 0.03)) < 0.01) & (self.headw[B.body] > 0.3)]
+        self.neck_z = float((V[nb, 2].max() + V[nb, 2].min()) / 2)
+        self.neck_r = float(np.abs(V[nb, 0]).max())
+
+    # --- regions (boolean masks over the base vertices) -----------------------------------------------------------
+    def top(self, hem, sleeve, neck=0.035, front_drop=0.05):
+        """Torso from `hem` (y) to a round neckline; arms down to `sleeve` (y)."""
+        V, y = self.V, self.y
+        front = np.clip((V[:, 2] - self.neck_z) / 0.06, 0, 1)
+        line = y["neck"] - neck - front_drop * front
+        d = np.hypot(V[:, 0], V[:, 2] - self.neck_z)
+        opening = d < self.neck_r + 0.012 + 0.6 * front_drop * front  # the neck hole (wider at a scooped front)
+        trunk = (self.arm < 0.5) & (self.headw < 0.5) & (V[:, 1] >= hem) & ((V[:, 1] <= line) | ~opening)
+        arms = (self.arm >= 0.5) & (V[:, 1] >= sleeve)
+        return self.inbody & (trunk | arms)
+
+    def bottom(self, waist, cuff):
+        V = self.V
+        return self.inbody & (self.arm < 0.5) & (V[:, 1] <= waist) & (V[:, 1] >= cuff)
+
+    def feet(self, top):
+        return self.inbody & (self.leg >= 0.5) & (self.V[:, 1] <= top)
+
+    def neck_band(self, lo, hi):
+        V = self.V
+        return self.inbody & (self.arm < 0.5) & (V[:, 1] >= lo) & (V[:, 1] <= hi)
+
+    # --- pieces ---------------------------------------------------------------------------------------------------
+    def garment(self, name, mask, col, tint=0, off=0.006, flare=0.0, hem_flare=None, cover=True, shade=None, ratio=None, smooth=4, floor=None):
+        """A shell over the region: offset `off` along the normal, plus `flare` (m) growing from the knee to the
+        ankle (wide trousers) or `hem_flare` = (y_from, y_to, metres) growing toward a hem; then `smooth` Laplacian
+        passes (cloth does not follow the anatomy), never closer to the skin than 0.6 × off."""
+        B, V = self.B, self.V
+        ids, F = _sub(mask, B.body_faces)
+        if not len(ids):
+            print(f"  ({name}: empty region, skipped)")
+            return ids
+        P = V[ids]
+        o = np.full(len(ids), off)
+        if flare:
+            o += flare * np.clip((self.y["knee"] - P[:, 1]) / (self.y["knee"] - self.y["ankle"]), 0, 1) ** 1.5
+        if hem_flare:
+            a, b, m = hem_flare
+            o += m * np.clip((a - P[:, 1]) / (a - b), 0, 1) ** 1.5
+        N = self.N[ids].copy()
+        if flare or hem_flare:  # loose cloth hangs: push outward horizontally, not along a sloping normal
+            N[:, 1] *= 0.3
+            N /= np.linalg.norm(N, axis=1, keepdims=True)
+        P = P + N * o[:, None]
+        if smooth:
+            P = relax(P, F, smooth, V[ids], self.N[ids], 0.6 * off)
+        if floor is not None:  # soles stay on the ground
+            P[:, 1] = np.maximum(P[:, 1], floor)
+        C = np.tile(hexc(col), (len(ids), 1))
+        if shade is not None:
+            C *= shade(V[ids])[:, None]
+        self.pieces.append(Piece(name, P, F, C, np.full(len(ids), tint), B.W18[ids], ratio=ratio))
+        if cover:
+            self.covered |= erode(mask, B.nbr, 2)
+        return ids
+
+    def shell(self, name, mask, col, off, tint=0, cover=True, ratio=None, bump=0.0, seed=1):
+        """A shell along the normals (hair caps); `bump` adds deterministic lumpy noise (curls)."""
+        B, V = self.B, self.V
+        ids, F = _sub(mask, B.body_faces)
+        P = V[ids]
+        o = np.full(len(ids), off)
+        if bump:
+            p = P * 90 + seed
+            o += bump * (0.5 + 0.5 * np.sin(p[:, 0]) * np.sin(p[:, 1] * 1.3) * np.sin(p[:, 2] * 0.9))
+        P = P + self.N[ids] * o[:, None]
+        self.pieces.append(Piece(name, P, F, np.tile(hexc(col), (len(ids), 1)), np.full(len(ids), tint), B.W18[ids], ratio=ratio))
+        if cover:
+            self.covered |= erode(mask, B.nbr, 2)
+        return ids
+
+    def add_mesh(self, name, V, F, col, bone_w, tint=0, colors=None, ratio=1.0):
+        """Extra geometry (collars, panels, scarves, buns): bone_w = (n×18) weights or a bone name (rigid)."""
+        V = np.asarray(V, float)
+        if isinstance(bone_w, str):
+            W = np.zeros((len(V), NB))
+            W[:, BI[bone_w]] = 1
+        else:
+            W = np.asarray(bone_w, float)
+        C = np.asarray(colors, float) if colors is not None else np.tile(hexc(col), (len(V), 1))
+        self.pieces.append(Piece(name, V, F, C, np.full(len(V), tint), W, ratio=ratio))
+
+    def nearest_w(self, P):
+        """Weights of the nearest body vertex (for extra geometry hugging the body)."""
+        B = self.B
+        Vb = self.V[B.body]
+        out = np.zeros((len(P), NB))
+        for k, p in enumerate(P):
+            out[k] = B.W18[B.body[np.argmin(((Vb - p) ** 2).sum(1))]]
+        return out
+
+    def skin(self, brow="#2b211c", lips="#b0706a"):
+        """The visible skin (tint 3 = skin tone), with brows and lips coloured from MakeHuman's own face targets."""
+        B = self.B
+        mask = self.inbody & ~self.covered
+        ids, F = _sub(mask, B.body_faces)
+        C = np.ones((len(ids), 3))
+        tint = np.full(len(ids), 3)
+        lip = B.lips[ids][:, None]
+        C = C * (1 - lip) + lip * hexc("#d79a90")  # × skin tone: a rosy lip
+        br = B.brow[ids]
+        dark = br > 0.45
+        C[dark] = hexc(brow)
+        tint[dark] = 0
+        P = self.V[ids]
+        keep = np.where(P[:, 1] > self.y["neck"], 0.85, np.where((self.arm[ids] > 0.5) & (P[:, 1] < self.y["wrist"] + 0.03), 0.9, 1.0))
+        self.pieces.insert(0, Piece("skin", P, F, C, tint, B.W18[ids], ratio=0.18, keep=keep))
+
+    def eyes(self):
+        B = self.B
+        F, ref = B.eye_obj
+        P = self.V[ref]
+        C = np.tile(hexc("#ece6dc"), (len(P), 1))
+        for side in (P[:, 0] > 0, P[:, 0] <= 0):
+            Q = P[side]
+            c = Q.mean(0)
+            d = Q - c
+            d /= np.linalg.norm(d, axis=1, keepdims=True)
+            fw = d[:, 2]
+            cc = np.where(fw > 0.93, 0, np.where(fw > 0.75, 1, 2))
+            C[np.nonzero(side)[0]] = np.array([hexc("#120d0b"), hexc("#3a261a"), hexc("#ece6dc")])[cc]
+        W = np.zeros((len(P), NB))
+        W[:, BI["head"]] = 1
+        self.pieces.append(Piece("eyes", P, F, C, np.zeros(len(P)), W, ratio=1.0))
+
+    # --- hair -----------------------------------------------------------------------------------------------------
+    def scalp(self, front=0.05, nape=0.0, sides=0.03):
+        """The scalp region: head vertices above a hairline (y) that runs from the brow (+front) at the forehead
+        down to the nape at the back; temples above the ears."""
+        V, y = self.V, self.y
+        hv = self.inbody & (self.headw > 0.5)
+        head_top = V[hv, 1].max()
+        zf, zb = V[hv, 2].max(), V[hv, 2].min()
+        brow = head_top - 0.062
+        t = np.clip((zf - V[:, 2]) / (zf - zb), 0, 1)  # 0 front … 1 back
+        line = (brow + front) * (1 - t) ** 0.6 + (y["neck"] + 0.06 + nape) * (1 - (1 - t) ** 0.6)
+        ear = (np.abs(V[:, 0]) > 0.055) & (V[:, 2] > zb + 0.35 * (zf - zb)) & (V[:, 1] < brow + sides)
+        return hv & (V[:, 1] >= line) & ~ear, head_top, zf, zb
+
+
+# ================================================= Blender: decimate + read back =====================================
+def decimate(piece, ratio, collection=None, keep=True):
+    """Collapse-decimate a piece in Blender (vertex groups and point colours interpolated),
+    triangulated. Returns dict(V, N, C, tint, W, T)."""
+    import bpy
+    V, F = piece.V, piece.F
+    me = bpy.data.meshes.new(piece.name)
+    me.from_pydata([(x, -z, y) for x, y, z in V], [], [tuple(f) for f in F])  # three → Blender axes
+    me.validate()
+    ob = bpy.data.objects.new(piece.name, me)
+    (collection or bpy.context.scene.collection).objects.link(ob)
+    for k in range(NB):
+        g = ob.vertex_groups.new(name=BONES[k])
+        nz = np.nonzero(piece.W[:, k] > 1e-4)[0]
+        for i in nz:
+            g.add([int(i)], float(piece.W[i, k]), 'REPLACE')
+    col = me.color_attributes.new("col", 'FLOAT_COLOR', 'POINT')
+    col.data.foreach_set("color", np.hstack([piece.C, (piece.tint / 4.0)[:, None]]).ravel().astype(np.float32))
+    if ratio < 0.999:
+        m = ob.modifiers.new("dec", 'DECIMATE')
+        m.ratio = ratio
+        m.use_collapse_triangulate = True
+        if keep and piece.keep is not None:
+            kg = ob.vertex_groups.new(name="_keep")
+            for i, w in enumerate(piece.keep):
+                kg.add([i], float(w), 'REPLACE')
+            m.vertex_group = "_keep"
+    m2 = ob.modifiers.new("tri", 'TRIANGULATE')
+    dg = bpy.context.evaluated_depsgraph_get()
+    ev = ob.evaluated_get(dg)
+    me2 = bpy.data.meshes.new_from_object(ev, preserve_all_data_layers=True, depsgraph=dg)
+    n = len(me2.vertices)
+    P = np.zeros(n * 3)
+    me2.vertices.foreach_get("co", P)
+    P = P.reshape(-1, 3)
+    Nn = np.zeros(n * 3)
+    me2.vertex_normals.foreach_get("vector", Nn)
+    Nn = Nn.reshape(-1, 3)
+    cc = np.zeros(n * 4, dtype=np.float32)
+    me2.color_attributes["col"].data.foreach_get("color", cc)
+    cc = cc.reshape(-1, 4)
+    W = np.zeros((n, NB))
+    names = {g.index: g.name for g in ob.vertex_groups}
+    for v in me2.vertices:
+        for g in v.groups:
+            nm = names[g.group]
+            if nm in BI:
+                W[v.index, BI[nm]] = g.weight
+    T = np.zeros(len(me2.polygons) * 3, dtype=int)
+    me2.polygons.foreach_get("vertices", T)
+    T = T.reshape(-1, 3)
+    me2.name = piece.name + "_lod"
+    ob.modifiers.clear()
+    ob.data = me2
+    bpy.data.meshes.remove(me)
+    P = P[:, [0, 2, 1]] * [1, 1, -1]
+    Nn = Nn[:, [0, 2, 1]] * [1, 1, -1]
+    return dict(V=P, N=Nn, C=cc[:, :3].astype(float), tint=np.rint(cc[:, 3] * 4).astype(int), W=W, T=T)
+
+
+def top4(W):
+    """(n×18) → joints (n×4, weight-descending) and weights (n×4, summing to 1)."""
+    J = np.argsort(-W, axis=1)[:, :4]
+    w = np.take_along_axis(W, J, 1)
+    w = np.where(w < 0.02, 0, w)
+    w /= np.maximum(w.sum(1, keepdims=True), 1e-9)
+    J = np.where(w > 0, J, 0)
+    return J, w
+
+
+def merge(parts):
+    """Decimated pieces → one mesh dict."""
+    V, N, C, tint, W, T, o = [], [], [], [], [], [], 0
+    for p in parts:
+        V.append(p["V"]); N.append(p["N"]); C.append(p["C"]); tint.append(p["tint"]); W.append(p["W"]); T.append(p["T"] + o)
+        o += len(p["V"])
+    J, w = top4(np.vstack(W))
+    return dict(V=np.vstack(V), N=np.vstack(N), C=np.vstack(C), tint=np.concatenate(tint), J=J, w=w, T=np.vstack(T))

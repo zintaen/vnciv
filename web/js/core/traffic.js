@@ -36,6 +36,9 @@ export function createTraffic(g, { seed = 1, max = 80, radius = 250, year = null
   const r = rng(seed), cum = mixFor(year, { tourist }), agents = [];
   let nextId = 1, cand = null, candAt = null, holders = new Map(); // node → agent id holding it
   const tmp = [0, 0, 0];
+  const lanes = new Map(), byId = new Map(), entered = new Map(), appr = new Map(), used = []; // (per step; entered: lane key → the rear of the last one that entered it this step)
+  const put = (m, k, a) => { let l = m.get(k); if (!l) m.set(k, (l = [])); if (!l.length) used.push(l); l.push(a); };
+  const lk = (e, dir, lane) => e.id * 8 + (dir > 0 ? 4 : 0) + lane, byS = (p, q) => p.s - q.s;
   const box = g.edges.map((e) => { // [x0, y0, x1, y1]
     const b = [Infinity, Infinity, -Infinity, -Infinity];
     for (let i = 0; i < e.pts.length; i += 2) { b[0] = Math.min(b[0], e.pts[i]); b[1] = Math.min(b[1], e.pts[i + 1]); b[2] = Math.max(b[2], e.pts[i]); b[3] = Math.max(b[3], e.pts[i + 1]); }
@@ -104,18 +107,19 @@ export function createTraffic(g, { seed = 1, max = 80, radius = 250, year = null
     const ev = [];
     if (dt <= 0) return ev;
     dt = Math.min(dt, maxDt); // ponytail: one clamp; a long hitch slows the traffic instead of tunnelling through
-    // lanes: (edge, dir, lane) → agents sorted by s
-    const lanes = new Map(), lk = (e, dir, lane) => e.id * 8 + (dir > 0 ? 4 : 0) + lane;
-    const byId = new Map(), entered = new Map(); // lane key → the rear of the last one that entered it this step
-    for (const a of agents) { const k = lk(a.e, a.dir, a.lane); (lanes.get(k) || lanes.set(k, []).get(k)).push(a); byId.set(a.id, a); }
-    for (const l of lanes.values()) { l.sort((p, q) => p.s - q.s); for (let i = 0; i < l.length; i++) l[i].li = i; }
+    // lanes: (edge, dir, lane) → agents sorted by s (the maps and their lists live across steps: emptied, not rebuilt)
+    for (const l of used) l.length = 0;
+    used.length = 0;
+    byId.clear(); entered.clear();
+    for (const a of agents) { put(lanes, lk(a.e, a.dir, a.lane), a); byId.set(a.id, a); }
+    const nl = used.length;
+    for (let j = 0; j < nl; j++) { const l = used[j]; if (l.length > 1) l.sort(byS); for (let i = 0; i < l.length; i++) l[i].li = i; }
     // who approaches which node (for yielding)
-    const appr = new Map();
     for (const a of agents) {
       const rem = a.e.len - a.s;
       if (rem > 45) continue;
-      const n = endNode(a.e, a.dir);
-      (appr.get(n) || appr.set(n, []).get(n)).push({ a, eta: rem / Math.max(a.v, 0.5) });
+      a.eta = rem / Math.max(a.v, 0.5);
+      put(appr, endNode(a.e, a.dir), a);
     }
     for (const a of agents) {
       const P = IDM[a.group], e = a.e, rem = e.len - a.s;
@@ -141,11 +145,11 @@ export function createTraffic(g, { seed = 1, max = 80, radius = 250, year = null
         if (L === "red") stop = true;
         else if (L === "yellow") stop = a.v * a.v / (2 * P.b) < rem - STOP; // stop if it can, comfortably
         else if (!L && g.nodes[n].e.length > 2 && a.wait < 6) {
-          const me = { eta: rem / Math.max(a.v, 0.5) }, h = holders.get(n);
+          const me = a.eta, h = holders.get(n);
           if (h != null && h !== a.id) { const ha = byId.get(h); stop = !!ha && ha.e !== e && !(ha.prevE === e); }
-          if (!stop && me.eta < 6) for (const o of appr.get(n)) {
-            if (o.a === a || o.a.e === e || o.eta > 4) continue;
-            if (o.a.e.cls < e.cls || (o.a.e.cls === e.cls && (o.eta < me.eta || (o.eta === me.eta && o.a.id < a.id)) && o.a.wait <= a.wait + 6)) { stop = true; break; }
+          if (!stop && me < 6) for (const o of appr.get(n)) {
+            if (o === a || o.e === e || o.eta > 4) continue;
+            if (o.e.cls < e.cls || (o.e.cls === e.cls && (o.eta < me || (o.eta === me && o.id < a.id)) && o.wait <= a.wait + 6)) { stop = true; break; }
           }
         }
         if (stop) lead(rem - STOP + a.len / 2, 0, 0);

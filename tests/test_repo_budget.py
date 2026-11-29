@@ -1,0 +1,48 @@
+"""Repository growth guard: no tracked file over 5 MB (lenses.json excepted: text that git delta-compresses to under
+0.5 MB a version), binary web assets within their budgets (binaries do not delta, so every regeneration adds its full
+size to every clone), and no Blender sources in git (they live in the artifact store: tools/store.py, tools/blender/
+README.md)."""
+import fnmatch
+import subprocess
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+MB = 1 << 20
+MAX_FILE = 5 * MB
+EXCEPT = {"web/data/lenses.json": 24 * MB}
+# per-file budgets for binaries, first match wins; about 1.5x the largest file of each kind in November 2026
+BUDGETS = [("*.webp", 600 << 10), ("*.glb.gz", 320 << 10), ("*.ktx2", 64 << 10), ("*.png", 1 * MB),
+           ("*.jpg", 1 * MB), ("*.wasm", 800 << 10), ("*.opus", 256 << 10), ("*.m4a", 256 << 10)]
+BINARY_TOTAL = 10 * MB  # all of the above together (4.6 MB in November 2026)
+
+
+def tracked():
+    out = subprocess.run(["git", "ls-files", "-z"], cwd=ROOT, capture_output=True, check=True).stdout
+    for rel in out.decode().split("\0"):
+        p = ROOT / rel
+        if rel and p.is_file() and not p.is_symlink():
+            yield rel, p.stat().st_size
+
+
+class RepoBudgetTest(unittest.TestCase):
+    def test_budgets(self):
+        files = dict(tracked())
+        self.assertTrue(files)
+        big = [f"{r}: {s / MB:.1f} MB" for r, s in files.items() if s > EXCEPT.get(r, MAX_FILE)]
+        self.assertEqual(big, [], "over 5 MB: keep it out of git (artifact store) or build it in CI")
+        over, total = [], 0
+        for rel, size in files.items():
+            budget = next((b for pat, b in BUDGETS if fnmatch.fnmatch(rel, pat)), None)
+            if budget is not None:
+                total += size
+                if size > budget:
+                    over.append(f"{rel}: {size >> 10} kB > {budget >> 10} kB")
+        self.assertEqual(over, [], "binary asset over budget: shrink it, or raise the budget in this test knowingly")
+        self.assertLessEqual(total, BINARY_TOTAL, f"binary web assets total {total / MB:.1f} MB")
+        blends = [r for r in files if r.endswith(".blend")]
+        self.assertEqual(blends, [], "Blender files go to the artifact store: tools/blender/README.md")
+
+
+if __name__ == "__main__":
+    unittest.main()

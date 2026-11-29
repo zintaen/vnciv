@@ -1,5 +1,5 @@
-"""Sprite atlas (web/js/ext/street/atlas.js, data/sprites*): atlas.test.mjs in node; the Blender sources are in the repo
-and the layers keep their vector fallback."""
+"""Sprite atlas (web/js/ext/street/atlas.js, data/sprites*): atlas.test.mjs in node; the build scripts are in the repo,
+the .blend they save is in the artifact store (data/MANIFEST.json), and the layers keep their vector fallback."""
 import subprocess
 import unittest
 from pathlib import Path
@@ -14,8 +14,9 @@ class SpritesTest(unittest.TestCase):
 
     def test_sources_and_fallback(self):
         d = ROOT / "tools/blender/atlas"
-        for f in ("build_sprites.py", "pack.py", "sprites.blend"):
+        for f in ("build_sprites.py", "pack.py"):
             self.assertTrue((d / f).exists(), f)
+        self.assertIn('"tools/blender/atlas/sprites.blend"', (ROOT / "data/MANIFEST.json").read_text())
         self.assertIn("no downloaded asset", (d / "build_sprites.py").read_text())
         for ext in ("people", "street", "flows"):
             src = (ROOT / f"web/js/ext/{ext}/index.js").read_text()

@@ -3,7 +3,7 @@
 import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { useIndex, kindsV, cellV, drawSpriteV, drawLightsV, lightFrame, lightClass, pickV } from "./atlas-v.js";
-import { trainKm, trainsNow, kmToXY, daysCover, headwayAt } from "./transit-v.js";
+import { trainKm, trainsNow, kmToXY, daysCover, headwayAt, validOn, current } from "./transit-v.js";
 import { VEH } from "./mix.js";
 
 const WEB = new URL("../../../", import.meta.url);
@@ -124,4 +124,14 @@ for (const [, kind, asset] of table.matchAll(/(\w+): "(\w+)"/g)) {
 const vsrc = src.slice(src.indexOf("VARIANT_ASSET = {"), src.indexOf("};", src.indexOf("VARIANT_ASSET = {")));
 for (const [, a] of vsrc.matchAll(/"(veh_\w+)"/g)) assert.ok(kit.assets[a]?.pack === "vehicles2", a);
 assert.ok(!kit.core.includes("vehicles2"), "vehicles2 not loaded by default");
+// review fix: rows outside their validity are skipped (Bà Nà's 2026 schedule ended 2026-08-31; the builder marks it)
+assert.equal(validOn({ valid: { from: "2026-11-01", to: "2026-11-30" } }, "2026-11-30"), true);
+assert.equal(validOn({ valid: { from: "2026-11-01", to: "2026-11-30" } }, "2026-12-01"), false);
+assert.equal(validOn({ valid: { from: "2027-02-13" } }, "2026-12-01"), false);
+assert.equal(validOn({ valid_from: "2026-02-09" }, "2026-01-01"), false);
+assert.equal(validOn({ valid: "2026 (page of 2026-08-18)" }, "2026-12-01"), true);
+assert.equal(validOn({ valid: { to: "2099-01-01" }, expired: true }, "2026-12-01"), false);
+assert.ok(!current(transit.cable, "2026-12-01").some((c) => c.id === "bana"), "Bà Nà's ended schedule is skipped");
+assert.equal(trainsNow(rail, 600, "2027-03-01").length, 0, "no trains after the rail timetable's period");
+assert.equal(headwayAt(transit.metro[0], 1, 600, "2020-01-01"), null, "no headway before a line's timetable");
 console.log("atlas-v ok:", Object.keys(idx.kinds).length, "kinds,", rail.trains.length, "trains,", transit.metro.length, "metro lines");

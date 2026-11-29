@@ -22,6 +22,7 @@ from __future__ import annotations
 import json
 import math
 import re
+from datetime import datetime, timedelta, timezone
 
 from ..fetch import RAW, ROOT, manifest
 from ..geo import MapProjection
@@ -515,7 +516,21 @@ def vehmix():
     }
 
 
-def build():
+def mark_expired(doc, today):
+    """Rows whose stated validity ended before the build date get "expired": true (and a warning): the page skips them
+    (ext/street/transit-v.js validOn) until a newer timetable is fetched. Returns the ids marked."""
+    out = []
+    for r in [doc["rail"], *doc["metro"], *doc["cable"], *doc["ferry"]]:
+        v = r.get("valid")
+        to = v.get("to") if isinstance(v, dict) else None
+        if to and to < today:
+            r["expired"] = True
+            out.append(r.get("id", "rail"))
+            print(f"  ! transit: {r.get('id', 'rail')}: its timetable ended {to}, before the build date {today}: marked expired")
+    return out
+
+
+def build(today=None):
     travel = json.loads((ROOT / "web/data/game/travel.json").read_text())
     osm = osm_extract()
     ferry_rows, ferry_routes = ferries(travel)
@@ -543,8 +558,11 @@ def build():
             "Ferries: departures only where the operator or the press publishes them; the other island legs of travel.json "
             "are routes without a timetable. Air: routes only (no airline timetables, no flight tracking).",
             "Headways: minutes between trains in [from, to) of a window; null where the source does not say.",
+            "A row whose validity ended before the build date is marked expired (and not shown) until a newer timetable is fetched.",
         ],
     }
+    # (the build date in Vietnam, UTC+7)
+    mark_expired(doc, today or (datetime.now(timezone.utc) + timedelta(hours=7)).date().isoformat())
     write_web("transit.json", doc)
     write_web("vehmix.json", vehmix())
     print(f"  transit.json: {len(doc['rail']['trains'])} trains, {len(doc['metro'])} metro lines "

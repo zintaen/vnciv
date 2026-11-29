@@ -2398,10 +2398,13 @@ street of the squares from hex radius 110 px (ext/world, switch `streets`, group
 one-way arrows and mapped lights from 250 px. Inside the squares the illustrative city tile art fades under a land-coloured veil (owner
 decision 2026-11-30): alpha 0 at hex radius 110 px rising smoothly (smoothstep, 0.05 steps, following the settled
 zoom) to 0.94 at 170 px, feathered over the square's last 160 m; the streets draw above the city tiles (z 61) and come
-in with it. Detail by zoom for the cache budget: alleys and service roads from 220 px, footways from 450 px, casings
-where a street is 2 px wide; strokes are per 500 m tile and only the tiles in view are drawn; arrows and lights are
-batched. Cost per cache render over Hà Nội (headless Chrome, 1280×800): 0.3 ms at 110 px, 1.3 ms at 250 px, 2.2 ms at
-450 px, 6.6 ms at the closest zoom (the whole square in view).
+in with it. Within the 5 ms cache budget: alleys and service roads from 220 px, footways from 450 px, casings where a street is
+2 px wide; per tile and class the edges are chained end to end into single sub-paths and simplified to 2.5 m (under a
+pixel at the closest zoom), stroked per 500 m tile (only the tiles in view) with butt caps and bevel joins (the same
+at these widths); a street under 1.5 px is drawn at 1 px at most (canvas hairlines, ~15× faster); arrows are one fill,
+lights one stamped sprite each. Cost per cache render (headless Chrome, 1280×800, median of 9; hn / hcm / dn): 0.1 /
+0.2 / 0.2 ms at 110 px, 0.9 / 1.9 / 1.8 at 250 px, 1.0 / 2.0 / 2.2 at 450 px, 1.5 / 2.8 / 3.4 at 700 px, 2.1–2.4 /
+4.2–4.6 / 3.9–4.5 at the closest zoom (1000 px, the whole square in view).
 
 ### Clock (web/js/core/clock.js, core/moon.js)
 

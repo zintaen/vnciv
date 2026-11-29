@@ -42,19 +42,67 @@ const SERVICE_RPX = 220, FOOT_RPX = 450; // hex radius css px
 const TILE = 2.5; // map units (500 m): the streets are stroked per tile, so a close view strokes only what it shows
 /** A decoded scene → {tiles [{x, y, paths [Path2D per class]}], arrows [[x, y, angle]], lights [[x, y]]} in map units
  *  (an edge goes to the tile of its first point; a view takes the tiles around it with a one-tile margin). */
+// A traffic light as the map draws it: a dark disc with a red dot, d device px across (cached by size).
+const lightSprites = new Map();
+function lightSprite(d) {
+  d = Math.max(2, Math.min(64, d));
+  let c = lightSprites.get(d);
+  if (!c) {
+    c = document.createElement("canvas"); c.width = c.height = d;
+    const x = c.getContext("2d");
+    x.fillStyle = "#2a2a2a"; x.beginPath(); x.arc(d / 2, d / 2, d / 2, 0, 7); x.fill();
+    x.fillStyle = "#e3483c"; x.beginPath(); x.arc(d / 2, d / 2, (d / 2) * (0.5 / 0.9), 0, 7); x.fill();
+    lightSprites.set(d, c);
+  }
+  return c;
+}
+// The drawn lines are simplified to SIMPLIFY_M (Douglas–Peucker; at the closest zoom 1 m ≈ 0.2 css px, so 2.5 m stays
+// under a pixel): fewer segments to rasterise, the same picture. (The data and the drive graph keep their 1 m.)
+const SIMPLIFY_M = 2.5;
+function simplify(pts, eps) {
+  if (pts.length < 3) return pts;
+  const keep = new Uint8Array(pts.length); keep[0] = keep[pts.length - 1] = 1;
+  const st = [[0, pts.length - 1]];
+  while (st.length) {
+    const [i, j] = st.pop(), [ax, ay] = pts[i], [bx, by] = pts[j], dx = bx - ax, dy = by - ay, L = Math.hypot(dx, dy);
+    let m = -1, dm = eps;
+    for (let k = i + 1; k < j; k++) { const d = L ? Math.abs(dx * (ay - pts[k][1]) - dy * (ax - pts[k][0])) / L : Math.hypot(pts[k][0] - ax, pts[k][1] - ay); if (d > dm) { dm = d; m = k; } }
+    if (m > 0) { keep[m] = 1; st.push([i, m], [m, j]); }
+  }
+  return pts.filter((_, k) => keep[k]);
+}
 function prepare(sc, g) {
-  const P = toMap(sc.lon, sc.lat), tiles = new Map(), arrows = [], lights = [];
+  const P = toMap(sc.lon, sc.lat), groups = new Map(), arrows = [], lights = [];
   for (const e of g.edges) {
-    const q = e.pts, a = P(q[0], q[1]), tx = Math.floor(a[0] / TILE), ty = Math.floor(a[1] / TILE), key = tx * 100000 + ty;
-    let tl = tiles.get(key);
-    if (!tl) tiles.set(key, (tl = { x: tx * TILE, y: ty * TILE, paths: STYLE.map(() => new Path2D()) }));
-    const p = tl.paths[e.cls];
-    p.moveTo(a[0], a[1]);
-    for (let i = 2; i < q.length; i += 2) { const b = P(q[i], q[i + 1]); p.lineTo(b[0], b[1]); }
+    const q = e.pts, a = P(q[0], q[1]), tx = Math.floor(a[0] / TILE), ty = Math.floor(a[1] / TILE), key = (tx * 100000 + ty) * 8 + e.cls;
+    (groups.get(key) || groups.set(key, { tx, ty, cls: e.cls, edges: [] }).get(key)).edges.push(e);
     if (e.oneway && e.len > 40 && e.cls <= 6) {
       const m = Math.floor(q.length / 4) * 2, u = P(q[m - 2] ?? q[0], q[m - 1] ?? q[1]), v = P(q[m], q[m + 1]);
       const ang = Math.atan2(v[1] - u[1], v[0] - u[0]) + (e.oneway < 0 ? Math.PI : 0);
       arrows.push([(u[0] + v[0]) / 2, (u[1] + v[1]) / 2, ang]);
+    }
+  }
+  // per tile and class, edges that meet end to end are chained into one sub-path: far fewer line caps to rasterise
+  // (the round caps were most of the cost at the closest zoom), the same picture
+  const tiles = new Map();
+  for (const gr of groups.values()) {
+    const tk = gr.tx * 100000 + gr.ty;
+    let tl = tiles.get(tk);
+    if (!tl) tiles.set(tk, (tl = { x: gr.tx * TILE, y: gr.ty * TILE, paths: STYLE.map(() => new Path2D()) }));
+    const at = new Map(), used = new Set();
+    for (const e of gr.edges) for (const n of [e.a, e.b]) (at.get(n) || at.set(n, []).get(n)).push(e);
+    const next = (n) => at.get(n)?.find((x) => !used.has(x));
+    const ptsOf = (e, fwd) => { const out = []; for (let i = 0; i < e.pts.length; i += 2) out.push([e.pts[i], e.pts[i + 1]]); return fwd ? out : out.reverse(); };
+    for (const e0 of gr.edges) {
+      if (used.has(e0)) continue;
+      used.add(e0);
+      let line = ptsOf(e0, true);
+      for (let end = e0.b, e; (e = next(end));) { used.add(e); const fwd = e.a === end; line = line.concat(ptsOf(e, fwd).slice(1)); end = fwd ? e.b : e.a; }
+      for (let end = e0.a, e; (e = next(end));) { used.add(e); const fwd = e.b === end; line = ptsOf(e, fwd).slice(0, -1).concat(line); end = fwd ? e.a : e.b; }
+      line = simplify(line, SIMPLIFY_M);
+      const p = tl.paths[gr.cls], a = P(...line[0]);
+      p.moveTo(a[0], a[1]);
+      for (let i = 1; i < line.length; i++) { const b = P(...line[i]); p.lineTo(b[0], b[1]); }
     }
   }
   for (const n of g.nodes) if (n.ctrl === "traffic_signals") lights.push(P(n.x, n.y));
@@ -97,7 +145,9 @@ export async function install(app) {
     draw(ctx, vp, w, o) {
       const s = vp.s, k = s / M_PER_UNIT; // css px per metre
       const va = veilAlpha(o.Rpx) * VEIL_MAX;
-      ctx.lineCap = "round"; ctx.lineJoin = "round";
+      // streets here are at most a few px wide: butt caps and bevel joins look the same as round ones at that size
+      // (a chain ends on the centre of the street it meets, which covers it) and rasterise far faster
+      ctx.lineCap = "butt"; ctx.lineJoin = "bevel";
       for (const sc of scenes.values()) {
         const b = sc.box;
         if (b[2] < vp.x0 || b[0] > vp.x1 || b[3] < vp.y0 || b[1] > vp.y1) continue;
@@ -112,28 +162,29 @@ export async function install(app) {
         const A = sc.art;
         ctx.globalAlpha = 0.35 + 0.65 * veilAlpha(o.Rpx); // the streets come in with the veil
         const T = A.tiles.filter((tl) => tl.x + 2 * TILE > vp.x0 && tl.x - TILE < vp.x1 && tl.y + 2 * TILE > vp.y0 && tl.y - TILE < vp.y1);
-        const strokeAll = (c) => { for (const tl of T) ctx.stroke(tl.paths[c]); };
+        const strokeAll = (c) => { for (const tl of T) ctx.stroke(tl.paths[c]); }; // (per tile: faster than one big path even with all in view)
         // detail by zoom (the 3 ms budget): alleys and service roads from SERVICE_RPX, footways from FOOT_RPX (solid, thin),
         // casings only where the street is at least 2 px wide
         const show = (c) => (c === 7 ? o.Rpx >= FOOT_RPX : c === 6 ? o.Rpx >= SERVICE_RPX : true);
         for (const c of ORDER) if (STYLE[c].edge && show(c) && STYLE[c].w * k >= 2) { ctx.strokeStyle = STYLE[c].edge; ctx.lineWidth = (STYLE[c].w * k + 1.4) / s; strokeAll(c); }
-        for (const c of ORDER) if (show(c)) { ctx.strokeStyle = STYLE[c].fill; ctx.lineWidth = Math.max(c === 7 ? 0.6 : 0.8, STYLE[c].w * k) / s; strokeAll(c); }
+        // a street under 1.5 px is drawn at 1 px at most: canvas draws lines up to 1 px wide as hairlines, ~15× faster than
+        // a 1.3 px one (the closest zoom's residential streets: 3.7 → 0.2 ms over Đà Nẵng), and 0.3 px narrower is not seen
+        const px = (c) => { const v = STYLE[c].w * k; return Math.max(c === 7 ? 0.6 : 0.8, v < 1.5 ? Math.min(v, 1) : v); };
+        for (const c of ORDER) if (show(c)) { ctx.strokeStyle = STYLE[c].fill; ctx.lineWidth = px(c) / s; strokeAll(c); }
         ctx.globalAlpha = 1;
         if (o.Rpx >= 250) { // one-way arrows and mapped lights once the streets are wide enough to carry them
           ctx.fillStyle = "#6b6357";
           const r = Math.max(2.2, 3 * k) / s;
-          ctx.beginPath(); // all arrows in one path, the lights in two (a few fills, not one per item)
+          ctx.beginPath(); // all arrows in one path (one fill, not one per arrow)
           for (const [x, y, a] of A.arrows) {
             if (x < vp.x0 || x > vp.x1 || y < vp.y0 || y > vp.y1) continue;
             const c = Math.cos(a), d = Math.sin(a);
             ctx.moveTo(x + c * r, y + d * r); ctx.lineTo(x - c * r * 0.6 - d * r * 0.6, y - d * r * 0.6 + c * r * 0.6); ctx.lineTo(x - c * r * 0.6 + d * r * 0.6, y - d * r * 0.6 - c * r * 0.6); ctx.closePath();
           }
           ctx.fill();
-          for (const [col, f] of [["#2a2a2a", 0.9], ["#e3483c", 0.5]]) {
-            ctx.fillStyle = col; ctx.beginPath();
-            for (const [x, y] of A.lights) if (x >= vp.x0 && x <= vp.x1 && y >= vp.y0 && y <= vp.y1) { ctx.moveTo(x + r * f, y); ctx.arc(x, y, r * f, 0, 7); }
-            ctx.fill();
-          }
+          // the lights: one small drawn sprite stamped per light (arcs per light cost ~1 ms over TP.HCM's 356)
+          const spr = lightSprite(Math.ceil(r * 0.9 * s * (o.dpr || 1) * 2)), rr = r * 0.9;
+          for (const [x, y] of A.lights) if (x >= vp.x0 && x <= vp.x1 && y >= vp.y0 && y <= vp.y1) ctx.drawImage(spr, x - rr, y - rr, 2 * rr, 2 * rr);
         }
       }
     },

@@ -486,7 +486,7 @@ export function install(app) {
   const shows = () => any() && !app.state.lens && !app.shownLens?.(); // a lens's data comes first (as the sea and rivers)
   const running = () => shows() && seen && !M.idle;
   M.register({
-    id: "land", z: 40,
+    id: "land", z: 40, belowLabels: true, // (plumes, rotors, glints never cover a place name)
     active: () => running() && cap.due(),
     draw(ctx, cam, _a, f) {
       if (f.still || !shows()) { seen = true; return; }

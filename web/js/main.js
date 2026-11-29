@@ -364,8 +364,9 @@ async function main() {
   // Place names, plaques and commune names are in the cache, under the motion sprites. Their boxes (km) become one clip
   // path, everything outside them (evenodd; overlapping boxes merged first so their overlap stays clipped), and the
   // motion items flagged belowLabels (people, vehicles, flows) are clipped to it from LABEL_CLIP_RPX (the people's
-  // zoom), so the labels read on top of them. Farther out nothing is clipped.
-  const LABEL_CLIP_RPX = 8;
+  // zoom; 5 px: the country view too, where the regional icons sat on the town names), so the labels read on top of
+  // them. Farther out (the national view) nothing is clipped.
+  const LABEL_CLIP_RPX = 5;
   function labelClipPath(boxes) {
     const out = [];
     for (let b of boxes) {

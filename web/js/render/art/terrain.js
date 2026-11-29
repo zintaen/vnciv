@@ -61,6 +61,9 @@ import { smoothRegions, patchOf } from "./base.js";
 
 /** Below this hex radius (css px) no terrain art is drawn at all (map.js checks it too). */
 export const GLYPHS_MIN_RPX = 7;
+/** Hex radius (css px) past which upright stamps keep their on-screen size (see drawTerrainGlyphs). */
+export const GROW_RPX = 90;
+const AREA_ART = new Set(["suburbBuild"]);
 
 /** Sprite cache counters, for profiling ({count, pixels, hits, misses, painted ms}). */
 export const terrainArtStats = spriteStats;
@@ -108,13 +111,19 @@ export function drawTerrainGlyphs(ctx, cells, w, { Rpx, s, lod, bridges } = {}) 
   upright.sort((a, b) => a.z - b.z);
   // Stamps wholly outside the canvas are skipped (the visible range includes a margin of cells).
   const vis = visibleBounds(ctx);
+  // Upright art (trees, hills, mountains, houses) stops growing past GROW_RPX: closer in it keeps its size on screen,
+  // shrunk about its base point, so a tree never becomes a 500 px blot at street zoom. Ground art and the suburb
+  // blocks (drawn to fit their ground patch) keep scaling with the land.
+  const grow = Math.min(1, GROW_RPX / Rpx);
   let alpha = -1;
   for (const list of [ground, upright]) {
+    const shrink = list === upright && grow < 1;
     for (const st of list) {
-      const spr = st.spr, x0 = st.x + spr.x0 * st.k, y0 = st.y + spr.y0 * st.k;
-      if (vis && (x0 > vis.x1 || y0 > vis.y1 || x0 + spr.w * st.k < vis.x0 || y0 + spr.h * st.k < vis.y0)) continue;
+      const spr = st.spr, k = shrink && !AREA_ART.has(STAMP_KIND.get(spr.canvas)) ? st.k * grow : st.k;
+      const x0 = st.x + spr.x0 * k, y0 = st.y + spr.y0 * k;
+      if (vis && (x0 > vis.x1 || y0 > vis.y1 || x0 + spr.w * k < vis.x0 || y0 + spr.h * k < vis.y0)) continue;
       if (st.a !== alpha) ctx.globalAlpha = alpha = st.a;
-      drawSprite(ctx, spr, st.x, st.y, st.k);
+      drawSprite(ctx, spr, st.x, st.y, k);
     }
   }
   ctx.restore();
@@ -177,13 +186,18 @@ function drawTextures(ctx, cells, w, s, dpr, lod, Rpx) {
   // Seamless base (render/art/base.js, terrain view): each family is one region with a soft curved outline, the same
   // for every view, instead of the visible hexes' outlines (phase K).
   const smooth = w.smoothBase ? smoothRegions(w, "tex", (i) => (w.water[i] ? null : texFamily(w, i) + (owner[i] === FOREIGN ? "|f" : ""))) : null;
-  if (smooth) for (const i of cells) if (!w.water[i]) groups.set(texFamily(w, i) + (owner[i] === FOREIGN ? "|f" : ""), null);
-  else for (const i of cells) {
-    if (w.water[i] || isFieldCell(w, i, Rpx)) continue; // fields are opaque: no texture under them
-    const key = texFamily(w, i) + (owner[i] === FOREIGN ? "|f" : "");
-    let list = groups.get(key);
-    if (!list) groups.set(key, (list = []));
-    list.push(i);
+  // (braced: an unbraced `if (smooth) for … if (…) …; else for …` hangs the else on the inner if, which re-ran the
+  // whole loop once per water cell in view: ~1–3 s per render at country zoom)
+  if (smooth) {
+    for (const i of cells) if (!w.water[i]) groups.set(texFamily(w, i) + (owner[i] === FOREIGN ? "|f" : ""), null);
+  } else {
+    for (const i of cells) {
+      if (w.water[i] || isFieldCell(w, i, Rpx)) continue; // fields are opaque: no texture under them
+      const key = texFamily(w, i) + (owner[i] === FOREIGN ? "|f" : "");
+      let list = groups.get(key);
+      if (!list) groups.set(key, (list = []));
+      list.push(i);
+    }
   }
   // Pattern pixels are device pixels at the nearest power-of-two zoom, so brush strokes keep roughly the same
   // screen size at every zoom while staying anchored to the ground.

@@ -66,9 +66,9 @@ class Journey {
     btn.innerHTML = `🧭 <span>${esc(t("Journey"))}</span>`;
     btn.addEventListener("click", () => this.dialog());
     s.$(".gm-actions")?.prepend(btn);
-    this.banner = document.createElement("button");
-    this.banner.type = "button"; this.banner.className = "gm-btn gm-jr"; this.banner.hidden = true;
-    this.banner.addEventListener("click", () => this.next());
+    // display-only (one opener per feature: 🧭 is the journey's; its dialog's Start / Continue rides the next leg)
+    this.banner = document.createElement("div");
+    this.banner.className = "gm-btn gm-jr"; this.banner.setAttribute("role", "status"); this.banner.hidden = true;
     s.$(".gm-online")?.after(this.banner);
     if (this.st) { try { this.J = await loadJ(); } catch { return; } this.renderBanner(); }
   }
@@ -108,7 +108,7 @@ class Journey {
     s.card(t("The {d}s: {city}", { d: st.decade, city: s.cityName(st.scene) }), t("Generation journey, stop {n} of {m}", { n: this.stops().indexOf(st) + 1, m: this.stops().length }), rows);
   }
 
-  /** The banner: the next stop and the next leg; a press rides that leg (or shows the stop's card when already there). */
+  /** Ride the next leg (or show the stop's card when already there): the dialog's Start / Continue. */
   async next() {
     const s = this.s, st = this.stop();
     if (!st) return this.dialog();
@@ -134,8 +134,8 @@ class Journey {
     b.hidden = !st;
     if (!st) return;
     const s = this.s, here = st.scene === s.cityId;
-    b.textContent = here ? `🧭 ${t("{d}s: you are here, open the stop", { d: st.decade })}` : `🧭 ${t("{d}s → {city}", { d: st.decade, city: s.cityName(st.scene) })}`;
-    b.title = t("Generation journey: the next stop. Press to ride the next leg.");
+    b.textContent = here ? `🧭 ${t("{d}s: you are here", { d: st.decade })}` : `🧭 ${t("{d}s → {city}", { d: st.decade, city: s.cityName(st.scene) })}`;
+    b.title = t("Generation journey: the next stop and the next leg. Press 🧭 to ride it.");
     if (here || !s.cityId) return;
     const o = await this.leg(st);
     if (o && this.stop() === st && !this.dead) b.textContent += ` · ${ICON[o.leg.mode] || "🚆"} ${s.cityName(o.to)}${o.left > 1 ? ` (${t("{n} legs", { n: o.left })})` : ""}`;
@@ -161,7 +161,7 @@ class Journey {
       s.closeDialog();
       this.renderBanner();
       const st = this.stop();
-      if (st?.scene === s.cityId) this.arrive(st); else if (st) s.toast(t("First stop: the {d}s in {city}. Press 🧭 at the top to ride there.", { d: st.decade, city: s.cityName(st.scene) }));
+      if (st) this.next();
     });
     d.querySelector("[data-j=stop]")?.addEventListener("click", () => { this.st = null; saveState(globalThis.localStorage, null); this.renderBanner(); s.closeDialog(); });
   }
@@ -172,7 +172,7 @@ function injectCss() {
   const st = document.createElement("style");
   st.id = "gm4j-css";
   st.textContent = `
-.gm-jr { background: #14324ae6; border-color: #9fd3ff; font-size: 12px; padding: 5px 9px; min-height: 30px; max-width: 46vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gm-jr { cursor: default; background: #14324ae6; border-color: #9fd3ff; font-size: 12px; padding: 5px 9px; min-height: 30px; max-width: 46vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .gm-jr[hidden] { display: none; }
 .gm-jstops { padding-left: 22px; } .gm-jstops li { margin: 6px 0; } .gm-jstops .gm-got b::after { content: " ✔"; color: #6fbf73; }
 .gm-jstops .gm-jcur { border-left: 3px solid #9fd3ff; padding-left: 6px; margin-left: -9px; }

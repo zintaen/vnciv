@@ -93,7 +93,7 @@ PRESET_EXPECT = " && ".join(
 # no value may be on two visible elements at once (the phone row's 🎬 🎮 🔍 ⋯ and the ⋯ menu's 📊 are the top bar's
 # controls in the phone layout: only one of each pair is ever visible). GONE: the second openers removed that day.
 GONE = ("#yields, [data-report], .cp-share, [data-share], .an-share, .an-open, .an-lg, .help-open, .wc-tour, .cv-hub, "
-        "#city-panel [data-pedia], .tl-story, .tl-borders, .npc-story, .lv-cal, .tlx-vid, .yr-advisor, .gm-go, [data-x=acct], button.gm-pmap, "
+        "#city-panel [data-pedia], .tl-story, .tl-borders, .npc-story, .lv-cal, .tlx-vid, .yr-advisor, .gm-go, [data-x=acct], button.gm-pmap, button.gm-jr, "
         ".jr-end [data-act=video], .jr-end [data-act=cal], .ml-row[data-toggle=lang]")
 ONE_OPENER = r"""(() => {
   const vis = (el) => {
@@ -550,11 +550,11 @@ CHECKS = [
     dict(name="one opener: desktop, each data-opens value on at most one visible control; the removed second openers stay gone", url="?lang=en",
          steps=one_opener_steps(), expect=ONE_EXPECT),
     dict(name="one opener: phone, the same", url="?lang=en", vp=(390, 844), phone=True, steps=one_opener_steps(True), expect=ONE_EXPECT),
-    dict(name="one opener: role-play's top row, each dialog on one control; the quests follow-up, party map and account link are gone",
+    dict(name="one opener: role-play's top row, each dialog on one control; the quests follow-up, party map and account link are gone; the journey banner is display-only",
          url="#game=hn", init="localStorage.setItem('vnciv-game', JSON.stringify({v: 1, char: {name: 'Lan', home: 'HN', look: '021050'}, stamps: {}, city: 'hn'}))",
          steps=[("until", "window.__game && __game.world && document.querySelector('.gm-loading').hidden"), ("wait", 1200), ("save", "game", ONE_OPENER),
-                ("save", "ids", "[...document.querySelectorAll('.gm [data-opens]')].map((b) => b.dataset.opens).sort().join()"), ("js", "__game.exit()"), ("wait", 800)],
-         expect="!S.game.length && ['game-account','game-journal','game-quests','game-travel'].every((k) => S.ids.includes(k)) || (console.log(JSON.stringify(S)), false)"),
+                ("save", "ids", "[...document.querySelectorAll('.gm [data-opens]')].map((b) => b.dataset.opens).sort().join()"), ("save", "jr", "document.querySelector('.gm .gm-jr')?.tagName"), ("js", "__game.exit()"), ("wait", 800)],
+         expect="!S.game.length && S.jr === 'DIV' && ['game-account','game-journal','game-quests','game-travel'].every((k) => S.ids.includes(k)) || (console.log(JSON.stringify(S)), false)"),
     # --- panels ---
     dict(name="deep-linked province panel (phone) has the ethnic section", url="?lang=en#state=LCA", vp=(390, 844), phone=True,
          expect="!!document.querySelector('#city-panel .soc-ethnic') && /Kinh/.test(document.querySelector('#city-panel .soc-ethnic').innerText)"),

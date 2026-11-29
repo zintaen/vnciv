@@ -7,6 +7,7 @@ import { esc } from "../../format.js";
 import { mapToLonLat } from "../daynight/sun.js";
 import { FOREIGN } from "../../world.js";
 import { parsePhotos, mergePhotos } from "./geom.js";
+import { addPhoto } from "../../app/photo.js";
 
 const API = "https://commons.wikimedia.org/w/api.php";
 const WIDTH = 320;
@@ -50,6 +51,7 @@ export function installPhotos(app) {
   const grid = app.w.grid;
   const cache = new Map(); // key → Promise<photos>
   let pending = null; // {cell, name, wd, x, y} for the next card (a search pick or a site click)
+  let shown = null; // {cell, key, name} of the last place card: its built-in photo (photos.json) is re-added when the card is redrawn
   let ctl = null;
 
   function keyOf(p) { return p.name ? `n:${p.name}|${p.cell}` : `c:${p.cell}`; }
@@ -73,8 +75,12 @@ export function installPhotos(app) {
     if (!el) return;
     ctl?.abort();
     if (app.w.raw.owner?.[cell] === FOREIGN) { pending = null; return; } // Vietnam's land and sea only, not Laos / China / Cambodia
-    const p = pending && pending.cell === cell ? pending : { cell, x: grid.cx(cell), y: grid.cy(cell), radiusM: 5000 };
+    const fromPick = pending && pending.cell === cell;
+    const p = fromPick ? pending : { cell, x: grid.cx(cell), y: grid.cy(cell), radiusM: 5000 };
+    if (fromPick) shown = p.key ? { cell, key: p.key, name: p.name } : null;
     pending = null;
+    const ph = shown && shown.cell === cell ? shown : null; // the atlas's own photo of the place (photos.json) on top, with author and licence
+    if (ph) addPhoto(el, ph.key, { name: ph.name, put: (f) => (el.querySelector(".hl-title") || el.firstChild)?.before(f) }).then(() => app.hexlife?.place?.());
     const box = document.createElement("div");
     box.className = "xp-photos";
     box.setAttribute("aria-live", "polite");
@@ -100,11 +106,11 @@ export function installPhotos(app) {
   });
 
   /** Open the card for a named place at map point (x, y). */
-  function showPlace({ x, y, name, wd }) {
+  function showPlace({ x, y, name, wd, key }) {
     if (!app.hexlife?.open || !Number.isFinite(x) || !Number.isFinite(y)) return;
     let cell = grid.cellAt(x, y);
     if (!(cell >= 0 && cell < grid.size)) return;
-    pending = { cell, x, y, name: name || null, wd: wd || null, radiusM: 3000 };
+    pending = { cell, x, y, name: name || null, wd: wd || null, key: key || null, radiusM: 3000 };
     app.hexlife.open(cell);
   }
 
@@ -136,7 +142,9 @@ export function installPhotos(app) {
     const x = it.x ?? it.r?.x ?? it.data?.x, y = it.y ?? it.r?.y ?? it.data?.y;
     const name = (Array.isArray(it.row) ? it.row[2] : null) || it.r?.n || it.data?.name || null;
     const wd = it.r?.wd || it.data?.wikidata || null;
-    return Number.isFinite(x) && Number.isFinite(y) && name ? { x, y, name, wd } : null;
+    const key = l.id === "wonders" ? it.data?.id && `wonders:${it.data.id}` : /^poi-relics/.test(l.id) ? `relics:${name}`
+      : it.k?.id === "peaks" ? `peaks:${it.r?.wd || it.r?.n}` : /^(passes|lakes)$/.test(it.k?.id || "") && !it.r?.dam ? `${it.k.id}:${it.r?.n}` : null;
+    return Number.isFinite(x) && Number.isFinite(y) && name ? { x, y, name, wd, key } : null;
   };
   const wrap = () => {
     for (const l of app.staticLayers()) {

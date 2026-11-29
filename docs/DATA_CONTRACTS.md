@@ -1844,6 +1844,19 @@ sources, file}], stats}`. Stamp keys: `city:<scene id>` (the client's own), `won
   must be, caps on what is left to the mapped data (2026-11-30: bRail 35 — houses by the tracks of train streets;
   bWater 187 — stilt houses; bB 833 — towers and podiums mapped as two buildings; sim vehicles in a building 185 and
   over unbridged water 211 of 70,084 — the road graph against a mapped wall, causeways, coarse lagoons).
+* **Movers** (world/place.js): sidewalk walkers turn back on the same sidewalk; a quarter of the local walkers cross
+  at a zebra (geom.js `zebraSpots`, drawn on the scene rows at their narrowest fitted width): along one sidewalk, a
+  wait at the kerb (6–25 s, illustrative: not read from the signals), across, along the other sidewalk and back; all
+  walkers are kept ≥ 0.55 m apart each frame (`separate`, position-based, pushes only where the walker stays on foot).
+  River boats keep right on two water lanes (offset 12 / 8 / 5 / 3 m, the widest wet ± 1.6 m all along), one boat on
+  a narrow run, all at 2.4 m/s. Timetables (transit.json, via mode.js → `opts.transit`): every SE train calling at a
+  station within 3 km of the square runs on the nearest mainline track at 12 m/s, stands at the station from arr to
+  dep (20 min before the first departure / after the last arrival) on the lowest free platform track (±4.5 m, joining
+  within 250 m; the side tracks are drawn with the rail); the metro (open line of the city) one train each way per
+  service-window headway at 11 m/s on ±1.8 m; a ferry with departures (Rạch Giá – Phú Quốc) from its pier at 8 m/s
+  while in the square and on the scene's water. Days of service and Tết timetables are not read. A buffalo in a town
+  (< 6,000 buildings) walks across a village street (class 4) between open ground at 0.6 m/s and waits at the kerb
+  while a vehicle (the shared sim's or an f(t) one) is within 20 m of the crossing.
 * **Debug**: `window.__game` (`setHour(h)`, `firstMs`, `importMs`, `loadMs`, `cost`/`costU`/`costN`); `world.stats` adds
   `bakeMs`, `aoMs`, `kitHouses`, `kit: {houses, blocks, modules, r, poles}`; `world.kitHouses`, `world.kitBlocks`,
   `world.life()` → `{vehicles, crowd, animals}`.

@@ -285,13 +285,15 @@ export function install(app) {
       if (it) { it.ph = hash01(i, 820) * 6.283; life.push(it); }
     }
   }
-  function drawLife(ctx, cam, dpr, tt) {
+  function drawLife(ctx, cam, dpr, tt, f = null) {
     // (sized like the terrain's upright stamps: they stop growing past GROW_RPX, so a buffalo stays buffalo-sized up close)
     const g = Math.min(1, GROW_RPX / (R * cam.scale));
     const upx = bucketPx(R * g * dpr * cam.scale, { min: 6, max: 256 }), k = R * g;
     const spr = (kind) => getSprite(`hexlife:${kind}`, upx, LIFE_SPRITES[kind].box, LIFE_SPRITES[kind].paint);
+    const h = 0.25 * k; // (the map's shared declutter: a buffalo or a boat is left out under an icon, a label or a crowd)
     for (const it of life) {
       const p = it.ph, x = it.x, y = it.y;
+      if (f?.claim && !f.claim(x - h, y - 1.5 * h, x + h, y + 0.5 * h, f.PRIORITY.crowd)) continue;
       if (it.kind === "buffalo") drawSprite(ctx, spr("buffalo"), x + Math.sin(tt * 0.22 + p) * 0.05 * R, y, k);
       else if (it.kind === "farmer") drawSprite(ctx, spr("farmer"), x + Math.sin(tt * 0.4 + p) * 0.012 * R, y, k);
       else if (it.kind === "boat") {
@@ -327,7 +329,7 @@ export function install(app) {
       if (animate) { clock += clockAt ? Math.min(t0 - clockAt, 250) : 0; clockAt = t0; cap.drew(); } else clockAt = 0;
       const tt = clock / 1000;
       if (!f.moving) collectLife(cam);
-      if (life.length && !lensOn() && !f.moving) drawLife(ctx, cam, f.dpr, tt);
+      if (life.length && !lensOn() && !f.moving) drawLife(ctx, cam, f.dpr, tt, f);
       if (hv.cell >= 0 && !phone) {
         const te = (t0 - hv.at) / 1000;
         if (!still && !f.moving && hovering(t0)) {

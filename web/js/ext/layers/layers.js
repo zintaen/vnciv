@@ -23,8 +23,8 @@ function drawSites(ctx, vp, o, list, paint, hidden) {
   const pad = 90 / s;
   for (const it of list) {
     if (!inVp(it, vp, pad)) continue;
-    const size = siteSize(it, o.Rpx) / s, r = size * 0.5;
-    if (o.claim && !o.claim(it.x - r, it.y - r, it.x + r, it.y + r)) { hidden.add(it); continue; }
+    const size = siteSize(it, o.Rpx) / s, r = size * 0.65; // (the drawn glyph, with its plinth and shadow, is wider than its nominal size)
+    if (o.claim && !o.claim(it.x - r, it.y - 1.4 * r, it.x + r, it.y + r)) { hidden.add(it); continue; } // (the glyph stands a little above its point)
     hidden.delete(it);
     if (it.dim) ctx.globalAlpha = 0.5;
     paint(it, size);

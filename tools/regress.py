@@ -236,6 +236,12 @@ CHECKS = [
     sweep("the national view: no label on another label; the country zoom renders the static map well under a second",
           [dict(x=5921.4, y=4500, s=0.0907), dict(x=4056.6, y=3416.2, s=0.3)],
           "F.every((f) => !f.error) && F[0].overlaps.labels.length === 0 && F[1].staticMs < 600"),
+    sweep("icons of different layers never sit on each other (the shared declutter, app/declutter.js)",
+          [dict(x=4056.6, y=1248.8, s=0.3), dict(x=4131, y=1511, s=3.2), dict(x=4550, y=7199, s=3.2)],
+          "F.every((f) => !f.error) && F.reduce((n, f) => n + f.overlaps.markers.length, 0) <= 6"),
+    sweep("Hoàng Sa's islets are drawn from their OpenStreetMap outlines (islands2d), not as hex pills",
+          [dict(x=7560, y=3702, s=3.2)],
+          "!F[0].error && F[0].seams.length === 0 && (__app.islands2d?.count ?? 0) > 1000"),
     idle("idle: an advisor stops drawing when unfocused and wakes on focus", "#advisor=land"),
     # round 20: the overlay states (all 0 frames unfocused then; a running timelapse plays on, like a video)
     idle("idle: a journey stops drawing when unfocused and wakes on focus", "#journey=bao2025&js=3"),

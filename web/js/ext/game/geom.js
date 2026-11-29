@@ -352,11 +352,11 @@ export function polygons(rows, colour, lift, ground = () => 0) {
   return b.out();
 }
 
-/** Ribbons along lines: rows [cls, x0, y0, …]; style(cls) → {w (m), c ("#hex"), lift}. Quads per segment; uv in metres. */
+/** Ribbons along lines: rows [cls, x0, y0, …]; style(cls, row) → {w (m), c ("#hex"), lift}. Quads per segment; uv in metres. */
 export function ribbons(rows, style, ground = () => 0) {
   const b = new Buf(true);
   for (const row of rows) {
-    const s = style(row[0]);
+    const s = style(row[0], row);
     if (!s) continue;
     const c = hex3(s.c), hw = s.w / 2;
     for (let i = 1; i + 3 < row.length; i += 2) {
@@ -406,7 +406,7 @@ export function zebras(roads, width, ground = () => 0) {
   for (const r of roads || []) if (r[0] <= 4 && r.length >= 5) for (const i of [1, r.length - 2]) n.set(key(r[i], r[i + 1]), (n.get(key(r[i], r[i + 1])) || 0) + 1);
   for (const r of roads || []) {
     if (r[0] > 3 || r.length < 5) continue;
-    const p = pathOf(r, 1), w = width(r[0]);
+    const p = pathOf(r, 1), w = width(r[0], r);
     if (p.len < 30) continue;
     for (const [i, s] of [[1, 6 + w * 0.4], [r.length - 2, p.len - 6 - w * 0.4]]) {
       if ((n.get(key(r[i], r[i + 1])) || 0) < 2) continue;

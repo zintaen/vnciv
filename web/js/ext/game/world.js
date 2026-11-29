@@ -10,17 +10,20 @@
 import {
   ACESFilmicToneMapping, AdditiveBlending, BackSide, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, CapsuleGeometry, CatmullRomCurve3, Color, ConeGeometry, CylinderGeometry, DirectionalLight, DoubleSide, DynamicDrawUsage, Fog, Group, HemisphereLight, IcosahedronGeometry, InstancedBufferAttribute, InstancedMesh, LineBasicMaterial, LineSegments, Matrix4, Mesh, MeshBasicMaterial, MeshLambertMaterial, OctahedronGeometry, PCFShadowMap, PerspectiveCamera, PlaneGeometry, Points, PointsMaterial, Quaternion, RepeatWrapping, SRGBColorSpace, Scene, ShaderMaterial, SphereGeometry, Sprite, SpriteMaterial, TubeGeometry, UniformsLib, UniformsUtils, Vector3, WebGLRenderer, Euler, DataTexture, LinearFilter, LinearMipmapLinearFilter, MeshStandardMaterial, PMREMGenerator, Vector2,
 } from "../../vendor/three/three.module.js"; // named imports: the build keeps only what is used
-import { buildings, polygons, ribbons, scatter, hex3, MAT, roadIndex, oldFabric, inside, heightGrid, zebras } from "./geom.js";
+import { buildings, polygons, ribbons, hex3, MAT, roadIndex, oldFabric, inside, heightGrid, zebras } from "./geom.js";
 import { postChain } from "./post.js";
 import { createRain } from "./rain.js";
 import { getAsset, kitMaterial, kitPatch } from "./assets.js"; // the GLB kit (G1.5 assets stream); every use keeps a procedural fallback
-import { rng, pathOf, planVehicles, roadEnds, vehicleAt, planCrowd, walkerAt, heightAt, decodeLook, LOOK, along, blocker } from "./logic.js";
+import { rng, pathOf, planVehicles, roadEnds, vehicleAt, walkerAt, heightAt, decodeLook, LOOK, along, blocker } from "./logic.js";
 import { VEH, PAL, SHIRTS, mixFor, pick } from "../street/mix.js";
 
 import { ROAD, GROUND, WATER, PARK, WALK, KERB, tmpM, tmpQ, tmpS, tmpP, UP, tmpE, aE, out3, geo, M, merge, NIGHT, tinted, instanced, paint, label, facade, roofTex, noiseTex, COLONIAL_WIKI, FACADE_KIT, HOLE, KITU, holed, blur, groundBake, GB, grounded, TEX, loadTextures, skyDome, waterMat } from "./world/materials.js";
 export { merge, label, groundBake } from "./world/materials.js";
 import { VSIZE, box, wheel, rider, vehicleGeo, CAR_PAINT, BIKE_PAINT, SHIRT, CONTAINER, blob, shadeCrown, treeGeos } from "./world/meshes.js";
 import { HAIR, shade, avatar, preview } from "./world/avatar.js";
+import { fitScene } from "./world/streets.js";
+import { furniture, frontProps, stalls as marketStalls, crowds, sidewalkWalkers, boatPlan } from "./world/place.js";
+import { createSpace } from "../../core/space.js";
 export { avatar, preview } from "./world/avatar.js";
 
 
@@ -78,6 +81,7 @@ function landmarkModels(C, ground, roadD) {
  */
 export function buildWorld(C, opts) {
   const t0 = performance.now();
+  C = { ...C, ...fitScene(C) }; // the ground plan: roads fitted between the mapped buildings, ML footprints that clash dropped (world/streets.js)
   const half = C.half_m, phone = !!opts.phone;
   // G2's optional fields: Microsoft footprints where OSM has none (buildings_ms, src 4 = own height), islands (land),
   // reefs, and a sea base (island scenes)
@@ -147,11 +151,11 @@ export function buildWorld(C, opts) {
   if (riverRows.length) add(geo(ribbons(riverRows.map((r) => [Math.min(r[0], 400), ...r.slice(1)]), (w) => ({ w, c: WATER, lift: 0.11 }), ground)), wmat, false);
   // streets: sidewalk band, kerb line, carriageway, markings (each a merged ribbon; later ones drawn on top)
   if (C.roads?.length) {
-    const st = (c, f) => (ROAD[c] ? f(ROAD[c], c) : null);
-    texUse.push([add(geo(ribbons(C.roads, (c) => st(c, (s) => (c >= 5 ? null : { w: s.w + (c <= 1 ? 7 : 4.5), c: WALK, lift: 0.14 })), ground)), flat(-2, {}, 0.6)).material, "paving", 1]);
-    add(geo(ribbons(C.roads, (c) => st(c, (s) => (c >= 5 ? null : { w: s.w + 0.7, c: KERB, lift: 0.16 })), ground)), flat(-3, {}, 0.45));
-    texUse.push([add(geo(ribbons(C.roads, (c) => st(c, (s) => ({ ...s, lift: 0.2 + (5 - c) * 0.004 })), ground)), flat(-4, {}, 0.45)).material, "asphalt", 1]);
-    add(geo(zebras(C.roads, (c) => ROAD[c].w, ground)), flat(-6));
+    const st = (c, row, f) => (ROAD[c] ? f({ ...ROAD[c], w: row.w ?? ROAD[c].w }, c) : null); // (row.w: the fitted width)
+    texUse.push([add(geo(ribbons(C.roads, (c, row) => st(c, row, (s) => (c >= 5 ? null : { w: s.w + (c <= 1 ? 7 : 4.5), c: WALK, lift: 0.14 })), ground)), flat(-2, {}, 0.6)).material, "paving", 1]);
+    add(geo(ribbons(C.roads, (c, row) => st(c, row, (s) => (c >= 5 ? null : { w: s.w + 0.7, c: KERB, lift: 0.16 })), ground)), flat(-3, {}, 0.45));
+    texUse.push([add(geo(ribbons(C.roads, (c, row) => st(c, row, (s) => ({ ...s, lift: 0.2 + (5 - c) * 0.004 })), ground)), flat(-4, {}, 0.45)).material, "asphalt", 1]);
+    add(geo(zebras(C.roads, (c, row) => row.w ?? ROAD[c].w, ground)), flat(-6));
     add(geo(dashes(C.roads.filter((r) => r[0] <= 3), (c) => (c <= 1 ? { w: 0.25, c: "#f3d36b", dash: 4, gap: 0 } : { w: 0.18, c: "#f1efe6", dash: 3, gap: 4 }), ground)), flat(-6));
   }
   if (C.rail?.length) {
@@ -226,26 +230,11 @@ export function buildWorld(C, opts) {
 
   // trees: in parks (illustrative placement inside the mapped parks) and along streets, kept off buildings
   const r = rng(7), tgs = treeGeos(phone), treeAt = [[], [], []];
-  for (const [x, y] of scatter(C.parks || [], phone ? 300 : 180, phone ? 450 : 1400, r)) treeAt[r() < 0.6 ? 2 : 0].push([x, y]);
+  const sp = createSpace(C, { roads: C.roads }), F = furniture(C, C.roads, sp, r, phone); // (world/place.js: off every carriageway, building and water)
+  for (const [x, y, k] of F.trees) treeAt[k].push([x, y]);
   // over water (a bridge): no trees or power poles there
   const wbox = (C.water || []).map((w) => { let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity; for (let i = 0; i + 1 < w.length; i += 2) { a = Math.min(a, w[i]); c = Math.max(c, w[i]); b = Math.min(b, w[i + 1]); d = Math.max(d, w[i + 1]); } return [a, b, c, d, w]; });
   const wet = (x, y) => wbox.some(([a, b, c, d, w]) => x >= a && x <= c && y >= b && y <= d && inside(w, x, y)) !== (sea && !(C.land || []).some((l) => inside(l, x, y)));
-  const along2 = (cls, every, side, cap, fn, dry = true) => {
-    let n = 0;
-    for (const row of C.roads || []) {
-      if (!cls.includes(row[0])) continue;
-      const p = pathOf(row, 1), w = ROAD[row[0]].w / 2;
-      for (let s = every / 2; s < p.len && n < cap; s += every) {
-        along(p, s, out3);
-        for (const sd of side) {
-          const ox = Math.sin(out3[2]) * (w + 1.6) * sd, oy = -Math.cos(out3[2]) * (w + 1.6) * sd, x = out3[0] + ox, y = out3[1] + oy;
-          if (Math.abs(x) > half - 4 || Math.abs(y) > half - 4 || block.hit(x, y, 1.2) || roadD(x, y) < w - 0.5 || (dry && wet(x, y))) continue;
-          fn(x, y, out3[2], sd); n++;
-        }
-      }
-    }
-  };
-  along2([1, 2, 3, 4], phone ? 24 : 16, [1, -1], phone ? 700 : 2400, (x, y) => treeAt[r() < 0.45 ? 0 : r() < 0.6 ? 1 : 2].push([x, y]));
   const month = new Date().getMonth() + 1, redBang = month === 12 || month <= 2; // bàng leaves turn red in the cool months
   const leaf = ["#ffffff", "#e8f2d8", "#f4f8e0", "#dcebc8", "#fff3d8", "#eef6e4"];
   const tmat = holed(new MeshLambertMaterial({ vertexColors: true }));
@@ -272,7 +261,7 @@ export function buildWorld(C, opts) {
   // matching cheap one farther; the wires hang from the crossarms' insulators (lateral offset, height, sag)
   const poles = [], wires = [], lamps = [], WIRE = [[0.95, 9.55, 0.55], [-0.95, 9.55, 0.6], [0.75, 8.75, 0.75], [-0.75, 8.75, 0.8]];
   let prev = null;
-  along2([2, 3, 4], 32, [1], phone ? 500 : 1600, (x, y, hd) => {
+  for (const [x, y, hd] of F.poles) {
     poles.push([x, y, hd]);
     if (prev && Math.hypot(prev[0] - x, prev[1] - y) < 45) { // the next pole on (most likely) the same street
       const g0 = ground(prev[0], prev[1]), g1 = ground(x, y);
@@ -285,8 +274,8 @@ export function buildWorld(C, opts) {
       }
     }
     prev = [x, y, hd];
-  });
-  along2([0, 1, 2], 38, [-1], phone ? 300 : 900, (x, y, hd, sd) => lamps.push([x, y, hd, sd]), false);
+  }
+  lamps.push(...F.lamps);
   let poleFar = null;
   if (poles.length) {
     poleFar = instanced(merge([[new CylinderGeometry(0.11, 0.18, 10, 6), "#b9b4aa", M(0, 5, 0)], [box(2.2, 0.12, 0.12), "#8f8a80", M(0, 9.4, 0)], [box(1.8, 0.12, 0.12), "#8f8a80", M(0, 8.6, 0)], [box(0.9, 0.7, 0.6), "#8a8d8f", M(0, 6.9, 0.35)]]), new MeshLambertMaterial({ vertexColors: true }), poles.length);
@@ -417,17 +406,8 @@ export function buildWorld(C, opts) {
     const flatTop = o.roof === "flat" || o.roof === "terrace";
     if (flatTop && hk(o.k, 120) % 100 < 65) { const [tx, tz] = R((hk(o.k, 121) % 2 ? 1 : -1) * o.w * 0.24, o.d * 0.12); kput(hk(o.k, 122) % 2 ? "water_tank_v" : "water_tank_h", tx, top + 0.05, tz, o.yaw, 1, 1, 1); }
     if (o.roof !== "ngoi" && hk(o.k, 123) % 100 < 30) { const [tx, tz] = R((hk(o.k, 121) % 2 ? -1 : 1) * o.w * 0.28, -o.d * 0.3); kput(hk(o.k, 124) % 3 ? "antenna_tv" : "antenna_dish", tx, top + (o.roof === "ton" ? 2.85 : 0.05), tz, o.yaw, 1, 1, 1); }
-    // on the sidewalk in front of the shop (never on the carriageway, in water or in a building)
-    const mx = (o.ax + o.bx) / 2, my = (o.ay + o.by) / 2, ux = (o.bx - o.ax) / Lf, uy = (o.by - o.ay) / Lf, nx = fx, ny = -fz;
-    const put = (name, a, out, yaw, pa, pb) => { const x = mx + ux * a + nx * out, y = my + uy * a + ny * out; if (roadD(x, y) > 3.4 && !block.hit(x, y, 0.25) && !wet(x, y)) kput(name, x, ground(x, y), -y, yaw, 1, 1, 1, pa, pb); };
-    const side = hk(o.k, 114) % 2 ? 1 : -1, edge = Lf / 2 - 0.45;
-    const v = hk(o.k, 110) % 100;
-    if (v < 50) put(v < 34 ? "pot_plant" : "pot_tall", side * edge, 0.55, o.yaw + v, POTC[v % 6]);
-    if (hk(o.k, 115) % 100 < 30) put("pot_plant", -side * edge, 0.5, o.yaw + 1.3, POTC[(v + 3) % 6]);
-    if (hk(o.k, 111) % 100 < 32) put("sign_frame_v", -side * (edge - 0.1), 0.42, o.yaw, SIGNC[hk(o.k, 116) % 8]);
-    const st = hk(o.k, 112) % 100;
-    if (st < 11) { put("stall_cart", side * 0.4, 1.7, o.yaw + Math.PI / 2, o.awning); put("stools_set", -side * 1.3, 1.9, o.yaw, STOOLC[st % 4], STOOLC[(st + 1) % 4]); }
-    else if (st < 24) for (let s = 0; s < 3; s++) put("stool_plastic", -side * (0.3 + s * 0.55), 1.0 + (s % 2) * 0.35, o.yaw + s, STOOLC[(st + s) % 4]);
+    // on the sidewalk in front of the shop (never on a carriageway, in water or in a building: world/place.js)
+    for (const [name, x, y, yaw, pa, pb] of frontProps(o, sp, hk, { POTC, SIGNC, STOOLC })) kput(name, x, ground(x, y), -y, yaw, 1, 1, 1, pa, pb);
   }
   function relay(x, y) {
     if (kitAt && Math.hypot(x - kitAt[0], y - kitAt[1]) < (phone ? 25 : 40)) return;
@@ -478,7 +458,7 @@ export function buildWorld(C, opts) {
     const shops = (x, y, r = 2, full = 40) => { let n = 0; const i0 = Math.floor(x / 30), j0 = Math.floor(y / 30); for (let i = i0 - r; i <= i0 + r; i++) for (let j = j0 - r; j <= j0 + r; j++) n += shopG.get(gk(i, j)) || 0; return Math.min(1, n / full); };
     let best = null;
     for (const [d, row, i] of cands.slice(0, 90)) {
-      const hd = Math.atan2(row[i + 3] - row[i + 1], row[i + 2] - row[i]), off = ROAD[row[0]].w / 2 + 1.8;
+      const hd = Math.atan2(row[i + 3] - row[i + 1], row[i + 2] - row[i]), off = (row.w ?? ROAD[row[0]].w) / 2 + 1.8;
       for (const sd of [1, -1]) {
         const x = (row[i] + row[i + 2]) / 2 + Math.sin(hd) * off * sd, y = (row[i + 1] + row[i + 3]) / 2 - Math.cos(hd) * off * sd;
         if (Math.abs(x) > half - 60 || Math.abs(y) > half - 60 || block.hit(x, y, 0.8) || wet(x, y) || roadD(x, y) < off - 0.4) continue; // (not on the other carriageway)
@@ -509,16 +489,16 @@ export function buildWorld(C, opts) {
   // --- things that move: positions = f(t, seed) ---------------------------------------------------------------------
   // a share of the vehicles and the sidewalk walkers live near the player (planned here, re-planned when they walk far)
   const LOCAL_V = phone ? 56 : 150, LOCAL_W = phone ? 80 : 220; // (G1.6: denser near the player)
-  const nearRows = (x, y, R, maxCls) => (C.roads || []).filter((row) => { if (row[0] > maxCls) return false; for (let i = 1; i + 1 < row.length; i += 2) if (Math.abs(row[i] - x) < R && Math.abs(row[i + 1] - y) < R) return true; return false; });
+  const nearRows = (x, y, R, maxCls) => C.drive.filter((row) => { if (row[0] > maxCls) return false; for (let i = 1; i + 1 < row.length; i += 2) if (Math.abs(row[i] - x) < R && Math.abs(row[i + 1] - y) < R) return true; return false; });
   // (G1.6: the nearest streets fill first, two passes, so the street the player stands on is busy)
   const rowD = (row, x, y) => { let d = Infinity; for (let i = 1; i + 1 < row.length; i += 2) d = Math.min(d, Math.hypot(row[i] - x, row[i + 1] - y)); return d; };
-  const ends = roadEnds(C.roads); // (G1.7: short streets drive on through their junctions)
+  const ends = roadEnds(C.drive); // (G1.7: short streets drive on through their junctions)
   const localV = (x, y, seed) => {
     const near = nearRows(x, y, 260, 4).map((row) => [Math.min(row[0], 3), ...row.slice(1)]).sort((a, b) => rowD(a, x, y) - rowD(b, x, y)), out = [];
     for (let pass = 0; pass < 2; pass++) for (let i = 0; i < near.length && out.length < LOCAL_V; i++) out.push(...planVehicles([near[i]], seed + i * 7 + pass * 1009, LOCAL_V - out.length, 0.22, ends));
     return out;
   };
-  const vehicles = planVehicles(C.roads || [], 11, (phone ? 160 : 420) - LOCAL_V, 1, ends);
+  const vehicles = planVehicles(C.drive, 11, (phone ? 160 : 420) - LOCAL_V, 1, ends);
   const lv = localV(start.x, start.y, 17);
   for (let i = 0; i < LOCAL_V && lv.length; i++) vehicles.push({ ...lv[i % lv.length], off: lv[i % lv.length].off + (i >= lv.length ? 37 * i : 0), local: true });
   const relane = (v) => { v.lane = Math.sign(v.lane || 1) * (VEH[v.kind].cls === "bike" ? Math.abs(v.lane) + 0.9 : Math.abs(v.lane)); };
@@ -554,9 +534,7 @@ export function buildWorld(C, opts) {
     return { id, list, paints, far: pool(vehicleGeo(id), vmat, list.length), near: null }; // (near: the kit's model, kitLife())
   }).filter(Boolean);
   // boats: a hull with a small cabin, on rivers and canals (illustrative)
-  const boatPaths = (C.rivers || []).map((row) => pathOf(row, 1)).filter((p) => p.len > 200);
-  const boats = [];
-  boatPaths.forEach((p, k) => { const n = Math.min(6, Math.floor(p.len / 350)); for (let i = 0; i < n; i++) boats.push({ p, off: ((i + 0.5) / n) * p.len, v: (k + i) % 2 ? 2.4 : -2.4, lane: 0 }); });
+  const boats = boatPlan(C, sp); // (world/place.js: where the water is wide enough)
   const BOATK = ["boat_ghe", "boat_sampan", "boat_ghe", "boat_barge"]; // (rivers: ghe, xuồng, a sand barge now and then)
   let boatKitM = null; // (kitLife())
   const boatM = instanced(merge([[box(2.6, 0.9, 8), "#ffffff", M(0, 0.45, 0), 1], [new ConeGeometry(1.3, 2.2, 4, 1).rotateX(Math.PI / 2).rotateZ(Math.PI / 4), "#ffffff", M(0, 0.45, 5.0, 0, 0, 0, 1.4, 0.7, 1), 1], [box(2.0, 1.3, 3), "#f4efe2", M(0, 1.5, -1.2)], [box(2.2, 0.15, 3.4), "#2f6a58", M(0, 2.2, -1.2)]]), tinted(), Math.max(1, boats.length));
@@ -580,13 +558,11 @@ export function buildWorld(C, opts) {
     const lab = label(l.name, null, { color: "#ffe9a8", scale: 0.8 }); lab.position.set(l.x, g + 26, -l.y); scene.add(lab);
     items.push({ kind: "landmark", data: l, x: l.x, y: l.y, r: 45, lab });
   }
-  const crowd = [], stalls = [];
-  (C.markets || []).forEach((m, k) => {
-    for (let i = 0; i < 8; i++) { const a = (i / 8) * 6.283; stalls.push([m.x + Math.cos(a) * 8, m.y + Math.sin(a) * 8, a, i]); }
+  const crowd = crowds(C, sp, phone), stalls = marketStalls(C, sp); // (world/place.js: off carriageways, buildings and water)
+  for (const m of C.markets || []) {
     const lab = label(m.name, null); lab.position.set(m.x, ground(m.x, m.y) + 8, -m.y); scene.add(lab);
     items.push({ kind: "market", data: m, x: m.x, y: m.y, r: 16, lab });
-    crowd.push(...planCrowd(m.x, m.y, phone ? 8 : 14, 14, 100 + k));
-  });
+  }
   const cart = getAsset("stall_cart"), stools = getAsset("stools_set");
   if (stalls.length && cart && stools) { // the kit: a street-food cart and, beside it, a low table with plastic stools
     const cm = instanced(cart.geometry, cart.material, stalls.length), tm = instanced(stools.geometry, stools.material, stalls.length);
@@ -611,25 +587,9 @@ export function buildWorld(C, opts) {
     const lab = label(s.name, null, { color: "#d6ecff" }); lab.position.set(s.x, g + 7, -s.y); scene.add(lab);
     items.push({ kind: "station", data: s, x: s.x, y: s.y, r: 18, lab });
   }
-  for (const l of C.landmarks || []) crowd.push(...planCrowd(l.x, l.y, phone ? 4 : 8, 20, 300 + crowd.length));
-  // nobody walks on water or through walls: a circling walker whose loop touches either is left out
-  const okLoop = (o) => { for (let k = 0; k < 8; k++) { const a = (k / 8) * 6.2832; for (const f of [0.85, 1.15]) { const x = o.x + Math.cos(a) * o.rad * f, y = o.y + Math.sin(a) * o.rad * f; if (wet(x, y) || block.hit(x, y, 0.3)) return false; } } return true; };
-  for (let i = crowd.length - 1; i >= 0; i--) if (!okLoop(crowd[i])) crowd.splice(i, 1);
   // sidewalk walkers near the player: back and forth along the streets, on the sidewalk side of the travel direction
   const sideAt = crowd.length;
-  const localW = (x, y, seed) => {
-    const rr = rng(seed), rows = nearRows(x, y, 260, 4), out = [];
-    if (!rows.length) return out;
-    for (let k = 0; k < LOCAL_W * 3 && out.length < LOCAL_W; k++) {
-      const row = rows[Math.floor(rr() * rows.length)], p = pathOf(row, 1), lane = ROAD[row[0]].w / 2 + 1.0 + rr() * 1.4;
-      if (p.len < 20) continue;
-      const o = { p, off: rr() * p.len, v: (rr() < 0.5 ? -1 : 1) * (1.0 + rr() * 0.6), lane, ph: rr() * 6.283 };
-      const q = along(p, o.off, [0, 0, 0]), sx = q[0] + Math.sin(q[2]) * lane, sy = q[1] - Math.cos(q[2]) * lane;
-      if (Math.hypot(sx - x, sy - y) > 260 || wet(sx, sy)) continue;
-      out.push(o);
-    }
-    return out;
-  };
+  const localW = (x, y, seed) => sidewalkWalkers(C.roads, sp, x, y, seed, LOCAL_W); // (world/place.js)
   const sw = localW(start.x, start.y, 29);
   for (let i = 0; i < LOCAL_W; i++) crowd.push(sw.length ? { ...sw[i % sw.length], off: sw[i % sw.length].off + (i >= sw.length ? 11 * i : 0) } : { x: 1e5, y: 1e5, a: 0, rad: 0, w: 0, ph: 0 });
   let lifeAt = [start.x, start.y], lifeN = 0;

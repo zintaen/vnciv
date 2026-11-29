@@ -66,6 +66,21 @@ export function segDist(x, y, ax, ay, bx, by) {
   return Math.hypot(ax + dx * t - x, ay + dy * t - y);
 }
 
+/** Segment–segment distance (0 when they cross). */
+export function segSeg(ax, ay, bx, by, cx, cy, dx, dy) {
+  const o = (px, py, qx, qy, rx, ry) => Math.sign((qx - px) * (ry - py) - (qy - py) * (rx - px));
+  if (o(ax, ay, bx, by, cx, cy) * o(ax, ay, bx, by, dx, dy) < 0 && o(cx, cy, dx, dy, ax, ay) * o(cx, cy, dx, dy, bx, by) < 0) return 0;
+  return Math.min(segDist(ax, ay, cx, cy, dx, dy), segDist(bx, by, cx, cy, dx, dy), segDist(cx, cy, ax, ay, bx, by), segDist(dx, dy, ax, ay, bx, by));
+}
+/** Distance from segment s [ax, ay, bx, by] to a flat ring read from `from` (0 when the segment enters it). */
+export function segPoly(s, r, from = 0) {
+  if (inRing(r, s[0], s[1], from) || inRing(r, s[2], s[3], from)) return 0;
+  let best = Infinity;
+  const n = (r.length - from) >> 1;
+  for (let i = 0, j = n - 1; i < n; j = i++) best = Math.min(best, segSeg(s[0], s[1], s[2], s[3], r[from + j * 2], r[from + j * 2 + 1], r[from + i * 2], r[from + i * 2 + 1]));
+  return best;
+}
+
 /** Point in a flat ring [x0, y0, …] read from index `from`. */
 export function inRing(r, x, y, from = 0) {
   let c = false;

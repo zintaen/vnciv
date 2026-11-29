@@ -13,8 +13,9 @@ GAME = ROOT / "web/js/ext/game"
 class WorldNode(unittest.TestCase):
     @unittest.skipUnless(shutil.which("node"), "node not installed")
     def test_node(self):
-        out = subprocess.run(["node", "web/js/ext/game/world.test.mjs"], cwd=ROOT, capture_output=True, text=True, timeout=300)
-        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        for t in ["web/js/ext/game/world.test.mjs", "web/js/ext/game/world/streets.test.mjs"]:
+            out = subprocess.run(["node", t], cwd=ROOT, capture_output=True, text=True, timeout=300)
+            self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
 
 
 class WorldWiring(unittest.TestCase):

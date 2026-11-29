@@ -15,16 +15,20 @@ export const TEMPLATES = {
   temple: { wall: "#e2c48a", trim: "#a3221c", roof: "#7c4a36", h: 5.5, roof_shape: "vn" },
   dinh: { wall: "#c9a878", trim: "#7a2a1e", roof: "#7c4a36", h: 4.5, roof_shape: "vn" },
   chinese: { wall: "#d8b98a", trim: "#b3261e", roof: "#3f7a4e", h: 6, roof_shape: "vn" },
+  citadel: { wall: "#c9a878", trim: "#7a2a1e", roof: "#7c4a36", h: 4.5, roof_shape: "vn" }, // (its temples, đình, pagodas)
   palace: { wall: "#d9c6a0", trim: "#a3221c", roof: "#d9a628", h: 8, roof_shape: "vn" },
   khmer: { wall: "#f0d98a", trim: "#d4a637", roof: "#c8562a", h: 7, roof_shape: "khmer" },
   cham_tower: { wall: "#a8553a", trim: "#8a4430", roof: "#a8553a", h: 14, roof_shape: "cham" },
-  // (no roof:shape tag: only the traditional types keep their type's roof; the others get a flat top, not a guess)
-  church: { wall: "#e8dfcc", trim: "#c9c1ad", roof: "#7a4636", h: 12, roof_shape: "flat" },
-  caodai: { wall: "#f2e7c4", trim: "#d98aa0", roof: "#c9a13a", h: 9, roof_shape: "flat" },
+  // (no roof:shape tag: the type's typical roof, a prior not a guess at detail: a church's pitched nave (no spire unless
+  // a tower part is tagged; a tower-like part keeps a flat top), a colonial building's hipped tiles, a market hall's
+  // gabled roof, a Cao Đài temple's hipped tiles; a mosque, a Hindu shrine and modern types keep a flat top (a dome
+  // only where a part is tagged dome / onion))
+  church: { wall: "#e8dfcc", trim: "#c9c1ad", roof: "#7a4636", h: 12, roof_shape: "gabled" },
+  caodai: { wall: "#f2e7c4", trim: "#d98aa0", roof: "#a54a2c", h: 9, roof_shape: "hipped" },
   mosque: { wall: "#f1eee6", trim: "#3f8a5a", roof: "#3f8a5a", h: 8, roof_shape: "flat" },
   hindu: { wall: "#efe3c8", trim: "#c24a3a", roof: "#e0b84a", h: 8, roof_shape: "flat" },
-  colonial: { wall: "#ecd9a0", trim: "#f4efe2", roof: "#a54a2c", h: 11, roof_shape: "flat" },
-  market: { wall: "#e6d8b4", trim: "#c9b98a", roof: "#a54a2c", h: 8, roof_shape: "flat" },
+  colonial: { wall: "#ecd9a0", trim: "#f4efe2", roof: "#a54a2c", h: 11, roof_shape: "hipped" },
+  market: { wall: "#e6d8b4", trim: "#c9b98a", roof: "#8d969b", h: 8, roof_shape: "gabled" },
   tomb: { wall: "#9a958a", trim: "#6f6a60", roof: "#6f6a60", h: 3, roof_shape: "flat" },
   monument: { wall: "#c9c4b8", trim: "#a9a69c", roof: "#a9a69c", h: 4, roof_shape: "flat" },
   flag_tower: { wall: "#9a8f7a", trim: "#6f6a60", roof: "#6f6a60", h: 18, roof_shape: "flat" },
@@ -257,6 +261,7 @@ export function shapes(rows, ground = () => 0, modelled = new Set()) {
   for (const row of rows) {
     if (modelled.has(row.id)) continue;
     const T = TEMPLATES[row.template] || TEMPLATES.civic;
+    for (const w of row.walls || []) rampart(B, ringOf(w.slice(1)), ground, w[0] === 1);
     if (row.lines && !row.parts?.length) { for (const ln of row.lines) bridge(B, ringOf(ln), ground, row.tags?.["bridge:structure"], T); continue; }
     const one = row.parts?.length === 1 && row.facts?.height_m?.[1] === "Q11573" ? row.facts.height_m[0] : 0; // Wikidata height (m) of a one-part place
     for (const p of partsOf(row)) {
@@ -265,7 +270,8 @@ export function shapes(rows, ground = () => 0, modelled = new Set()) {
       let g = Infinity;
       for (const [x, y] of p.ring) g = Math.min(g, ground(x, y));
       const h = p.h || one || T.h, y0 = g + (p.min || 0), y1 = g + h;
-      const shape = roofShape(p.roof) || T.roof_shape;
+      const o = obb(p.ring), tower = h >= 2 * o.W && o.L < 1.6 * o.W; // (a tower-like part: no untagged roof on it)
+      const shape = roofShape(p.roof) || (tower && T.roof_shape !== "cham" ? "flat" : T.roof_shape);
       const wall = colour(p.col, T.wall), rc = colour(p.rcol, shape === "flat" && !p.roof ? FLAT_TOP : T.roof);
       if (!p.min) band(B, p.ring, y0, 0.5, 0.25, T.trim); // plinth (not under a part raised on others)
       walls(B, p.ring, y0, y1, wall);
@@ -282,6 +288,20 @@ export function shapes(rows, ground = () => 0, modelled = new Set()) {
     }
   }
   return B.out();
+}
+
+/** An OSM rampart (barrier=city_wall / historic=citywalls) along its line: an earthen bank (12 m at the foot, 4 m
+ * on top, 5 m high, grassed) or, of stone / brick, a 2 m masonry wall 6 m high with a coping. */
+function rampart(B, line, ground, masonry) {
+  const [b, t, h, side, top] = masonry ? [1, 1, 6, "#8a7f6a", "#6f6a60"] : [6, 2, 5, "#8b7656", "#7f8a5e"];
+  for (let i = 0; i + 1 < line.length; i++) {
+    const [x0, y0] = line[i], [x1, y1] = line[i + 1], L = Math.hypot(x1 - x0, y1 - y0);
+    if (L < 0.5) continue;
+    const nx = -(y1 - y0) / L, ny = (x1 - x0) / L, g0 = ground(x0, y0), g1 = ground(x1, y1);
+    const P = (x, y, g, w, up) => [x + nx * w, g + up, y + ny * w];
+    for (const s of [-1, 1]) B.poly([P(x0, y0, g0, s * b, -0.5), P(x1, y1, g1, s * b, -0.5), P(x1, y1, g1, s * t, h), P(x0, y0, g0, s * t, h)], side);
+    B.poly([P(x0, y0, g0, -t, h), P(x1, y1, g1, -t, h), P(x1, y1, g1, t, h), P(x0, y0, g0, t, h)], top);
+  }
 }
 
 /** A bridge along its line: girders and railings both sides and piers every ~30 m; truss / arch sides by the tag. */
@@ -315,10 +335,21 @@ function bridge(B, line, ground, structure, T) {
 }
 
 // --- places outside the scene squares (landmarks.json rows with `map`), drawn on the streamed country layer -----------
-/** Tier A/B rows outside the scene squares that have a place: map [x, y] (atlas map units of the OSM centroid), their
- * outline / parts / lines in metres around it. */
+/**
+ * What stands outside the scene squares (tier A/B rows): one unit per kit model of a row (row.models: [{asset, map,
+ * …}], each at its own anchor, the row's parametric form left out), else the row itself with map [x, y] (atlas map
+ * units of its OSM centroid) and its outline / parts / lines / walls in metres around it. Units are rows (the
+ * model's own: {...row, id: "<row id>/<asset>", map, asset, parts: [], lines: null, walls: null}).
+ */
 export function sites(reg) {
-  return (reg?.landmarks || []).filter((r) => !r.scene && (r.tier === "A" || r.tier === "B") && r.map && (r.asset || r.parts?.length || r.lines?.length));
+  const out = [];
+  for (const r of reg?.landmarks || []) {
+    if (r.scene || (r.tier !== "A" && r.tier !== "B")) continue;
+    const ms = (r.models || []).filter((m) => m.asset && m.map);
+    if (ms.length) for (const m of ms) out.push({ ...r, id: `${r.id}/${m.asset}`, map: m.map, asset: m.asset, x: 0, y: 0, ring: null, parts: [], lines: null, walls: null });
+    else if (r.map && (r.asset || r.parts?.length || r.lines?.length || r.walls?.length)) out.push(r);
+  }
+  return out;
 }
 
 /** A site's point in frame metres (X east, Y north) of a frame at map point {x, y} (stream.js frame). */
@@ -336,12 +367,14 @@ export function footprint(r, model = null) {
 
 /**
  * A test for map points (atlas map units) inside what a site draws (its parts, its outline when that is a building,
- * a kit model's footprint): the country layer leaves its own houses and trees out there. sites(reg) → (mx, my) → bool.
+ * a kit model's footprint, info(asset) → its kit.json entry): the country layer leaves its own houses and trees out
+ * there. sites(reg) → (mx, my) → bool.
  */
-export function cutter(list, M = 200) {
+export function cutter(list, M = 200, info = () => null) {
   const S = list.map((r) => {
-    const rings = partsOf(r).map((p) => p.ring);
+    const rings = partsOf(r).map((p) => p.ring), k = r.asset && info(r.asset);
     if (r.ring && r.tags?.building) rings.push(ringOf(r.ring));
+    if (k?.min && k.size) rings.push(footprint({ x: 0, y: 0 }, k).slice(1)); // (a kit model's footprint)
     const b = rings.flat().reduce((q, [x, y]) => [Math.min(q[0], x), Math.min(q[1], y), Math.max(q[2], x), Math.max(q[3], y)], [Infinity, Infinity, -Infinity, -Infinity]);
     return { m: r.map, rings, b };
   }).filter((s) => s.rings.length);

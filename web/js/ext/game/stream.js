@@ -9,9 +9,9 @@
 // A new tile fades in over FADE s (its material's opacity), and the tiles it replaces fade out after it, so nothing pops.
 // Builds run in idle time (requestIdleCallback, one tile per slot) so the frame's JS stays inside the budget.
 // Landmarks outside the scene squares (landmarks.json rows with `map`, landmarks.js sites) stand on this layer within
-// SITE_RANGE: the kit model when one exists (its pack loaded on approach), else the parametric form of its OSM parts,
-// at its OSM centroid unturned, on the lowest ground under its footprint (again when a finer tile comes in), fading
-// in like a tile; the layer's own houses and trees inside it are left out.
+// SITE_RANGE: each of its kit models at its own anchor (landmarks.json models; its pack, lma-vn-<site>, loaded on
+// approach), else the parametric form of its OSM parts at its OSM centroid; unturned, on the lowest ground under its
+// footprint (again when a finer tile comes in), fading in like a tile; the layer's houses and trees inside are left out.
 import {
   BufferAttribute, BufferGeometry, ConeGeometry, CylinderGeometry, BoxGeometry, InstancedMesh, Matrix4, Mesh, MeshLambertMaterial,
   PlaneGeometry, Quaternion, Vector3, Group,
@@ -101,7 +101,7 @@ export function createStream(world, o) {
       const asset = r.asset || byId.get(r.id) || null, info = asset ? kit.assets[asset] : null;
       return { r, asset, pack: info?.pack, foot: footprint(r, info), obj: null, z: 0, born: 0, died: null };
     });
-    cut = cutter(list);
+    cut = cutter(list, M, (n) => kit?.assets?.[n]);
   }).catch((e) => console.warn("game: landmark sites", e));
   const tM = new Matrix4(), tQ = new Quaternion(), tS = new Vector3(), tP = new Vector3(), UP = new Vector3(0, 1, 0);
 

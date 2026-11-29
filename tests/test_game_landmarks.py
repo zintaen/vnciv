@@ -162,8 +162,8 @@ class File(unittest.TestCase):
 
     def test_placement(self):
         """Every tier A/B row with a place stands within 5 m of its OSM outline's centroid, and no part (nor a kit
-        model's footprint) is on a main road or railway or across a shore (the OSM ones kept with the row: near). Rows
-        outside the squares carry map (atlas map units) and x = y = 0."""
+        model's footprint, a site's models at their own anchors) is on a main road or railway or across a shore (the OSM
+        ones kept with the row: near). Rows outside the squares carry map (atlas map units) and x = y = 0."""
         kit = json.loads((ROOT / "web/assets/game/kit.json").read_text())["assets"]
         bad, n = [], 0
         for r in self.rows:
@@ -177,7 +177,11 @@ class File(unittest.TestCase):
             roads = [(rd[0], pairs(rd[1:])) for rd in nr.get("roads", [])]
             rail, water = [pairs(t) for t in nr.get("rail", [])], [pairs(w) for w in nr.get("water", [])]
             n += 1
-            issues = G.placement_issues(r, roads, rail, water, kit.get(r["asset"]) if r["asset"] else None)
+            ms = [m for m in r.get("models") or [] if m.get("map") and m["asset"] in kit]
+            issues = G.placement_issues(r, roads, rail, water, kit.get(r["asset"]) if r["asset"] and not ms else None)
+            for m in ms:  # (a site's models at their own anchors, in the row's frame)
+                at = dict(template=r["template"], x=(m["map"][0] - r["map"][0]) * 200, y=(r["map"][1] - m["map"][1]) * 200)
+                issues += [f"{m['asset']}: {i}" for i in G.placement_issues(at, roads, rail, water, kit[m["asset"]])]
             if issues:
                 bad.append((r["id"], r["name"], issues))
         self.assertGreater(n, 80)

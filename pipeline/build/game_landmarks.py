@@ -164,6 +164,7 @@ def same_name(a, b):
 
 
 # --- the OSM extract ---------------------------------------------------------------------------------------------------
+MASONRY = {"stone", "brick", "laterite", "concrete", "granite", "masonry"}  # a wall's material: else an earthen rampart
 KEEP_TAGS = ("name", "name:en", "name:vi", "wikidata", "wikipedia", "building", "building:part", "height", "min_height",
              "building:levels", "building:min_level", "roof:shape", "roof:height", "roof:levels", "roof:colour",
              "roof:material", "building:colour", "building:material", "historic", "amenity", "tourism", "man_made",
@@ -213,7 +214,7 @@ def read_osm(sc, extra=False):
     (railway=rail without a service tag) and water (natural=water / waterway=riverbank outer rings, waterway=river|canal
     lines) as lon/lat lines."""
     import osmium
-    out = {s["id"]: dict(features=[], buildings=[], roads=[], rail=[], water=[]) for s in sc}
+    out = {s["id"]: dict(features=[], buildings=[], roads=[], rail=[], water=[], walls=[]) for s in sc}
     boxes = [(s["id"],) + tuple(s["bounds"]) for s in sc]
 
     def where(ll):
@@ -225,7 +226,7 @@ def read_osm(sc, extra=False):
         return hit
 
     keys = ("building", "building:part", "highway", "historic", "amenity", "tourism", "man_made", "wikidata",
-            "wikipedia") + (("railway", "waterway", "natural") if extra else ())
+            "wikipedia") + (("railway", "waterway", "natural", "barrier") if extra else ())
     akeys = ("building", "building:part", "historic", "amenity", "tourism", "man_made", "wikidata") + (
         ("waterway", "natural") if extra else ())
     fp = (osmium.FileProcessor(str(PBF)).with_locations()
@@ -276,6 +277,8 @@ def read_osm(sc, extra=False):
                     out[sid]["rail"].append(ll)
                 if t.get("waterway") in ("river", "canal"):
                     out[sid]["water"].append(ll)
+                if t.get("barrier") == "city_wall" or t.get("historic") == "citywalls":  # ramparts and city walls
+                    out[sid]["walls"].append([1 if t.get("material", t.get("wall", "")) in MASONRY else 0, ll])
         for sid in sids:
             if hw in ROAD_CLS and not closed:
                 out[sid]["roads"].append([ROAD_CLS[hw], ll])
@@ -327,13 +330,17 @@ def extent(r):
     """(x0, y0, x1, y1) of a row's outline, parts and lines (its x, y when it has none)."""
     f = (r.get("ring") or []) + [v for p in r.get("parts") or [] for v in p[6:]] + [v for ln in r.get("lines") or []
                                                                                     for v in ln]
+    for m in r.get("models") or []:  # (a site's kit models, 100 m around their anchors)
+        if m.get("map") and r.get("map"):
+            mx, my = (m["map"][0] - r["map"][0]) * M_UNIT, (r["map"][1] - m["map"][1]) * M_UNIT
+            f += [mx - 100, my - 100, mx + 100, my + 100]
     xs, ys = f[0::2] or [r["x"]], f[1::2] or [r["y"]]
     return min(xs), min(ys), max(xs), max(ys)
 
 
 def osm_sites(boxes):
     """read_osm(extra) of the site boxes, cached in data/interim/game_landmarks/osm_sites.json.gz for the same boxes."""
-    p, key = CACHE / "osm_sites.json.gz", sorted([b["id"], round(b["lon"], 5), round(b["lat"], 5)] for b in boxes)
+    p, key = CACHE / "osm_sites.json.gz", ["v2"] + sorted([b["id"], round(b["lon"], 5), round(b["lat"], 5)] for b in boxes)
     if p.exists():
         d = json.loads(gzip.decompress(p.read_bytes()))
         if d["key"] == key:
@@ -532,6 +539,7 @@ TYPE_NAMES = [  # (template, name regex on the folded name)
     ("hindu", r"^(den|chua) (sri|mariamman|subramaniam|thandayuthapani)"),
     ("chinese", r"^(hoi quan|mieu quan|chua ba thien hau|chua ong|ong bon)"),
     ("dinh", r"^dinh (lang |than )?(?!doc lap|thong nhat|norodom|bao dai|toan quyen|xa tay|tinh truong)"),
+    ("citadel", r"^(co loa\b|di tich thanh co loa|thanh co loa|thanh nha ho|thanh co\b|thanh luy\b|luy )"),
     ("palace", r"^(cung |dien |hoang thanh|kinh thanh|dai noi|ngo mon|doan mon|hien lam cac|the mieu)"),
     ("tomb", r"^(lang |mo |lăng )"),
     ("pagoda", r"^(chua|tinh xa|thien vien|tu vien|niem phat duong|am )"),
@@ -763,16 +771,20 @@ def clip_runs(line, box):
     return runs + [cur] if cur else runs
 
 
-def place_sites(rows, proj, by_id, sc):
+def place_sites(rows, proj, sc):
     """Tier A/B rows outside the scene squares: the OSM feature with the row's Wikidata item (else the same name within
     1 km of the list point, nearest first, no longer than the list's name) in a SITE_M box gives map (atlas map units
-    of its centroid), x = y = 0 and the outline, lines and parts in metres around it (x east, y north, map-aligned).
+    of its centroid), x = y = 0 and the outline, lines and parts in metres around it (x east, y north, map-aligned);
+    each of its kit models (models: [{asset, osm, lon, lat, front}], tools/blender/vnkit_lm.py anchor()) gets map too.
     Every tier A/B row with a place: near = the main roads (cls ≤ 3), rail and water (outlines, river lines) of OSM
     within NEAR_M of it, in its frame (the placement check, tests/test_game_landmarks.py)."""
     boxes = site_boxes(rows, proj, sc)
     if not boxes:
         return
     raw, by, scn = osm_sites(boxes), {r["id"]: r for r in rows}, {s["id"]: s for s in sc}
+    for r in rows:
+        for m in r.get("models") or []:
+            m["map"] = [round(v, 5) for v in proj(m["lon"], m["lat"])]
     for b in boxes:
         r = by[b["id"]]
         if b.get("frame"):  # a scene row: its scene's frame
@@ -786,15 +798,19 @@ def place_sites(rows, proj, by_id, sc):
                     r["name"])) and math.hypot(o["x"], o["y"]) < 1000),
                 key=lambda o: (o["ring"] is None and not o["lines"], math.hypot(o["x"], o["y"])))
             if not hit:
-                continue
-            o = hit[0]
+                if not r.get("models"):
+                    continue
+                m0 = r["models"][0]  # (no OSM feature of its own: its models stand at their anchors)
+                o = dict(x=(m0["map"][0] - b["m"][0]) * M_UNIT, y=(b["m"][1] - m0["map"][1]) * M_UNIT, ring=None,
+                         lines=[], parts=[], osm=m0["osm"], tags={})
+            else:
+                o = hit[0]
             if not o["ring"] and not o["lines"] and o["parts"] and not inside(o["parts"][0]["ring"], o["x"], o["y"]):
                 o["parts"] = []  # (a point names a place, not the nearest house: only a building holding it is the place)
             f = geom_fields(o, o["x"], o["y"])
             r["template"] = template(r["name"], o["tags"], r["state"])
             r.update(map=[round(b["m"][0] + o["x"] / M_UNIT, 5), round(b["m"][1] - o["y"] / M_UNIT, 5)], **f)
             r["sources"] = [f"OSM {o['osm']}"] + r["sources"]
-            r["asset"] = r["asset"] or by_id.get(r["id"])
             r["status"] = "modelled" if r["asset"] else "parametric" if f["parts"] or f["lines"] else "pending"
             L = lambda ll, o=o, b=b: [(x - o["x"], y - o["y"]) for x, y in (local(b, *p) for p in ll)]  # noqa: E731
         x0, y0, x1, y1 = extent(r)
@@ -804,6 +820,12 @@ def place_sites(rows, proj, by_id, sc):
                     rail=[flat_ring(run) for ll in rb["rail"] for run in clip_runs(L(ll), box)],
                     water=[flat_ring(run) for ll in rb["water"] for run in clip_runs(L(ll), box)])
         r["near"] = {k: v for k, v in near.items() if v}
+        wb = (x0 - 20, y0 - 20, x1 + 20, y1 + 20)  # ramparts / city walls of OSM on its extent: [masonry 1 | earth 0, x0, y0, …]
+        walls = [[k] + flat_ring(run) for k, ll in rb.get("walls", []) for run in clip_runs(L(ll), wb)]
+        if walls and r["template"] != "bridge":  # (a bridge passing an old wall does not own it)
+            r["walls"] = walls
+            if r["status"] == "pending":
+                r["status"] = "parametric"
 
 
 def placement_issues(r, roads, rail, water, model=None):
@@ -844,11 +866,10 @@ def placement_issues(r, roads, rail, water, model=None):
 
 
 def kit_models():
-    """({(scene, wd or name): asset}, {row id: asset}) from kit.json assets that carry a "landmark" key (tools/blender/vnkit_lm.py)."""
+    """{(scene, wd or name): asset} from kit.json assets that carry a "landmark" key (tools/blender/vnkit_lm.py)."""
     p = ROOT / "web/assets/game/kit.json"
     kit = json.loads(p.read_text()) if p.exists() else {"assets": {}}
-    lm = {n: a["landmark"] for n, a in kit["assets"].items() if a.get("landmark")}
-    return {(m["scene"], m["key"]): n for n, m in lm.items()}, {m["id"]: n for n, m in lm.items() if m.get("id")}
+    return {(a["landmark"]["scene"], a["landmark"]["key"]): n for n, a in kit["assets"].items() if a.get("landmark")}
 
 
 def build():
@@ -890,7 +911,7 @@ def build():
         if not c.get("wd") and c.get("title"):
             c["wd"] = by_title(c["title"], c["lon"], c["lat"], 5000)
     nat = merge_candidates([dict(c, src=" + ".join(c.pop("srcs"))) for c in nat])
-    models, models_by_id = kit_models()
+    models = kit_models()
     entries, used = [], set()
     for s in sc:
         items = per[s["id"]]
@@ -984,7 +1005,7 @@ def build():
         else:
             row.update(lon=round(en["lon"], 5), lat=round(en["lat"], 5), near_scene=en.get("near_scene"))
         rows.append(row)
-    place_sites(rows, proj, models_by_id, sc)
+    place_sites(rows, proj, sc)
     ents_date = json.loads((WD_DIR / "entities.json").read_text())["retrieved"]
     stats = dict(entries=len(rows), by_tier={t: sum(r["tier"] == t for r in rows) for t in "ABC"},
                  in_scenes=sum(bool(r["scene"]) for r in rows),
@@ -1044,7 +1065,7 @@ def build():
                      "temple, Nhà thờ → church, Tháp … in the Champa provinces → cham_tower, Thánh thất → caodai, Hội "
                      "quán → chinese, Cột cờ → flag_tower, Lăng / Mộ → tomb, Cầu → bridge, Chợ → market, Tượng / Bia / "
                      "Đài → monument, Nhà hát / Bưu điện / Bảo tàng / Trụ sở … → colonial; Cung / Điện / "
-                     "Hoàng thành / Ngọ Môn … → palace; a height of 60 m or more → tower_modern first), else the OSM tags (denomination=theravada → khmer; religion; "
+                     "Hoàng thành / Ngọ Môn … → palace; Cổ Loa / Thành nhà Hồ / Thành cổ / Lũy … → citadel; a height of 60 m or more → tower_modern first), else the OSM tags (denomination=theravada → khmer; religion; "
                      "man_made; amenity=marketplace; historic), else start_date before 1955 → colonial, "
                      "else civic.",
             copyright="Modern buildings under copyright (e.g. Landmark 81, Bitexco) are modelled at massing level only."),

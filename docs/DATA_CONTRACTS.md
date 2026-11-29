@@ -1759,7 +1759,12 @@ copyright}, stats, landmarks: [row]}`, rows by fame (descending):
   list's within 1 km, in a 2 km box read from the extract: cache `data/interim/game_landmarks/osm_sites.json.gz`):
   `map: [x, y]` (atlas map units of its OSM centroid, 1e-5), `x = y = 0` and `ring`, `lines`, `parts`, `tags`, `axis`
   in metres around it (x east, y north, map-aligned: the country layer's frame), status/template from it. A point
-  feature keeps a building only when it stands inside one.
+  feature keeps a building only when it stands inside one. Its kit models (`models: [{asset, osm, lon, lat, front}]`,
+  vnkit_lm.py `anchor()`, packs `lma-vn-<site>`) each get `map` (their anchor in atlas map units) and stand there on
+  the country layer instead of the parametric form.
+* `walls: [[1 masonry | 0 earth, x0, y0, …]]` (any tier A/B row with a place): OSM barrier=city_wall /
+  historic=citywalls lines on its extent (+20 m), clipped; masonry when material is stone / brick / laterite /
+  concrete, else an earthen rampart.
 * every tier A/B row with a place: `near: {roads: [[cls ≤ 3, x0, y0, …]], rail: [[…]], water: [[…]]}` = the OSM main
   roads, rail (railway=rail, no service tag) and water (natural=water / riverbank outlines, river / canal lines) within
   60 m of its extent, in its frame, clipped: `placement_issues()` (tests/test_game_landmarks.py `test_placement`)
@@ -1772,9 +1777,12 @@ copyright}, stats, landmarks: [row]}`, rows by fame (descending):
   index}` of the parametric places on the lowest ground under each outline (walls in building:colour, roof in
   roof:colour: #rgb, #rrggbb or a CSS-like name, else the template's; roof by OSM roof:shape: flat, gabled, hipped,
   half-hipped, gambrel, mansard, skillion, pyramidal / cone, dome / onion, round / saltbox as gabled, other shapes
-  flat; with no tag only the traditional templates keep their type's roof (pagoda, temple, dinh, chinese, palace:
-  Vietnamese curved; khmer; cham_tower tiers), the others a flat concrete top; pitched roofs only over
-  near-rectangles, capped at 6 m (9 m Vietnamese / Khmer); bridges as girders, rails, piers). `sites(reg)`,
+  flat; with no tag the type's typical roof: pagoda, temple, dinh, chinese, palace, citadel Vietnamese curved, khmer,
+  cham_tower tiers, church a gabled nave (a tower-like part, height ≥ 2 × width, a flat top: no invented spire),
+  colonial and caodai hipped tiles, market gabled metal; mosque, hindu and the modern types (civic, tower, monument…)
+  a flat concrete top; pitched roofs only over near-rectangles, capped at 6 m (9 m Vietnamese / Khmer); bridges as
+  girders, rails, piers; walls as earthen ramparts (12 m foot, 4 m top, 5 m, grassed) or 2 m masonry walls 6 m
+  high). `sites(reg)` (one unit per kit model at its anchor, else the row),
   `siteXY(row, frame)`, `footprint(row, kitAsset)`, `cutter(sites)` (map points inside what a site draws),
   `nightSpec(night)`.
   mode.js reads the file once (`cities.loadLandmarks()`) and sets `C.lmRows` (the scene's tier A/B rows); world.js

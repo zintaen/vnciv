@@ -188,7 +188,18 @@ async function country(man) {
   const rides = segGrid(legs, (r) => (r[0] ? 4.5 : 2.5), 200);
   const squares = man.cities.map((c) => [c.map.x * M, -c.map.y * M, c.half_m]);
   const z9 = cm.tiling.levels.find((l) => l.z === 9);
-  const o = { tiles: 0, houses: 0, road: 0, rail: 0, ride: 0, worst: [] };
+  const o = { tiles: 0, houses: 0, road: 0, rail: 0, ride: 0, edge: 0, worst: [] };
+  // the drawn road / rail lines of a z9 tile in metres (cached: each tile is also its 8 neighbours' neighbour)
+  const lineMemo = new Map();
+  const linesOf = async (x, y) => {
+    const k = `${x}/${y}`;
+    if (!lineMemo.has(k)) {
+      const t = await K.getTile(9, x, y);
+      lineMemo.set(k, !t ? [] : K.buildTile(t, { x: 0, y: 0 }, { trees: false }).lines.filter((l) => (l.kind === 1 || l.kind === 2) && !(l.flags & 2)).map((l) => { const r = [l.kind === 1 ? [14, 10, 8][l.attr] || 8 : 4.5]; for (let i = 0; i < l.pts.length; i += 3) r.push(l.pts[i], l.pts[i + 1]); r.kind = l.kind; return r; }));
+      if (lineMemo.size > 4000) lineMemo.delete(lineMemo.keys().next().value);
+    }
+    return lineMemo.get(k);
+  };
   // every z9 tile of the archive: the ones with houses (the manifest does not list them: walk the tile set by the legs
   // and the scenes' surroundings would miss most; the pmtiles directory gives all)
   const { listTiles } = await import("./pmtiles_list.mjs");
@@ -198,7 +209,8 @@ async function country(man) {
     if (!t || !t.houses.x.length) continue;
     const b = K.buildTile(t, { x: 0, y: 0 }, { trees: false });
     o.tiles++;
-    const lines = b.lines.filter((l) => (l.kind === 1 || l.kind === 2) && !(l.flags & 2)).map((l) => { const r = [l.kind === 1 ? [14, 10, 8][l.attr] || 8 : 4.5]; for (let i = 0; i < l.pts.length; i += 3) r.push(l.pts[i], l.pts[i + 1]); r.kind = l.kind; return r; });
+    const lines = [];
+    for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) for (const r of await linesOf(x + i, y + j)) { r.own = !i && !j; lines.push(r); } // (and the 8 neighbours' lines: a house by a tile edge)
     const lg = segGrid(lines, (r) => r[0] / 2);
     for (let i = 0; i < b.houses.length; i += 5) {
       const X = b.houses[i], Y = b.houses[i + 1], sz = b.houses[i + 3], a = b.houses[i + 4];
@@ -207,11 +219,12 @@ async function country(man) {
       const c = Math.cos(a), sn = Math.sin(a), hs = sz / 2, ring = [];
       for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) ring.push(X + (u * c + v * sn) * hs, Y + (-u * sn + v * c) * hs);
       for (const [g, what] of [[lg, null], [rides, "ride"]]) {
-        let depth = 0, kind = 0;
-        g.visit(X, Y, hs * 1.5, (s) => { const d = s[4] - segPoly(s, ring, 0); if (d > depth) { depth = d; kind = g === lg ? lines[s[5]].kind : 0; } });
+        let depth = 0, kind = 0, own = true;
+        g.visit(X, Y, hs * 1.5, (s) => { const d = s[4] - segPoly(s, ring, 0); if (d > depth) { depth = d; kind = g === lg ? lines[s[5]].kind : 0; own = g !== lg || lines[s[5]].own; } });
         if (depth > TOL) {
           const k = what || (kind === 2 ? "rail" : "road");
           o[k]++;
+          if (!own) o.edge++; // (of those: a neighbour tile's line)
           o.worst.push({ what: k, depth: +depth.toFixed(2), tile: `9/${x}/${y}`, X: Math.round(X), Y: Math.round(Y) });
         }
       }

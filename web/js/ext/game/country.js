@@ -23,7 +23,7 @@ const url = (p) => new URL(p, E().base).href;
 export const side = (z) => WORLD / 2 ** z;
 
 /** Tests (or a non-browser host) set fetch/base/search/host, or `load(z, x, y) → ArrayBuffer (gzip) | null`. */
-export function configure(o) { env = o; man = null; arc = null; arcUrl = null; rides = null; cache.clear(); }
+export function configure(o) { env = o; man = null; arc = null; arcUrl = null; rides = null; cache.clear(); nLines.clear(); }
 
 /** → Promise<web/data/game/country.json> (cached; a failure is not). */
 export function loadManifest() {
@@ -100,7 +100,7 @@ export function getTile(z, x, y) {
   if (cache.has(key)) { const p = cache.get(key); cache.delete(key); cache.set(key, p); return p; }
   const p = (async () => {
     const g = await rawTile(z, x, y);
-    if (g) { const t = decodeTile(await gunzip(g)); if (t.houses.x.length) t.houses = clearHouses(t, await rideWays()); return t; }
+    if (g) { const t = decodeTile(await gunzip(g)); if (t.houses.x.length) t.houses = clearHouses(t, await rideWays(), await neighbourLines(t)); return t; }
     if (z <= LEVELS[0]) return null;
     const up = await getTile(z - 2, x >> 2, y >> 2);
     return up && childOf(up, z, x, y);
@@ -109,6 +109,28 @@ export function getTile(z, x, y) {
   cache.set(key, p);
   while (cache.size > MAX_TILES) cache.delete(cache.keys().next().value);
   return p;
+}
+
+/** The drawn road / rail lines of the z9 neighbours a house of tile t could reach (a house near an edge stands by a
+ *  road of the next tile: the archive cuts lines at tile edges): [{dx, dy (tiles), lines}]. Only the sides with a house
+ *  within REACH of the edge; read from the archive (a small cache of their lines only, never their houses' neighbours). */
+const REACH = 40, nLines = new Map();
+async function neighbourLines(t) {
+  const h = t.houses, q = (t.side / 65535) * M_PER_UNIT, S = 65535 * q, near = new Set();
+  for (let k = 0; k < h.x.length; k++) {
+    const x = h.x[k] * q, y = h.y[k] * q, i = x < REACH ? -1 : x > S - REACH ? 1 : 0, j = y < REACH ? -1 : y > S - REACH ? 1 : 0;
+    if (i) near.add(`${i},0`); if (j) near.add(`0,${j}`); if (i && j) near.add(`${i},${j}`);
+  }
+  const out = [];
+  for (const d of near) {
+    const [dx, dy] = d.split(",").map(Number), key = `${t.x + dx}/${t.y + dy}`;
+    if (!nLines.has(key)) {
+      nLines.set(key, rawTile(9, t.x + dx, t.y + dy).then(async (g) => (g ? decodeTile(await gunzip(g)).lines : [])).catch(() => { nLines.delete(key); return []; }));
+      while (nLines.size > MAX_TILES * 2) nLines.delete(nLines.keys().next().value);
+    }
+    out.push({ dx, dy, lines: await nLines.get(key) });
+  }
+  return out;
 }
 
 /** The road and rail travel legs (travel.json) as ways [half-width m, path (map units)…]: a cruise road strip 9 m,
@@ -124,14 +146,15 @@ export function rideWays() {
 /** A z9 tile's houses less those whose footprint (a circle of size·√½ m) touches a drawn way: the tile's roads
  *  ([14, 10, 8] m by attr, stream.js LINE) and rails (4.5 m), tunnels excepted, and the ride ways `ways`
  *  ([half-width m, path map units…]). Houses are one OSM / Microsoft building per 25 m square; the drawn ways are wider
- *  than the mapped roads, so a roadside house would stand on the strip. → houses {x, y, size, angle} (a filtered copy). */
-export function clearHouses(t, ways = []) {
-  const q = (t.side / 65535) * M_PER_UNIT, s = t.side, x0 = t.x * s, y0 = t.y * s, pad = 40 / M_PER_UNIT;
+ *  than the mapped roads, so a roadside house would stand on the strip. nbrs: the neighbour tiles' lines [{dx, dy, lines}]
+ *  (neighbourLines). → houses {x, y, size, angle} (a filtered copy). */
+export function clearHouses(t, ways = [], nbrs = []) {
+  const q = (t.side / 65535) * M_PER_UNIT, s = t.side, x0 = t.x * s, y0 = t.y * s, pad = 40 / M_PER_UNIT, S = 65535 * q;
   const rows = [];
-  for (const l of t.lines) {
+  for (const { dx = 0, dy = 0, lines } of [{ lines: t.lines }, ...nbrs]) for (const l of lines) {
     if ((l.kind !== 1 && l.kind !== 2) || l.flags & 2) continue;
     const r = [l.kind === 1 ? ([14, 10, 8][l.attr] || 8) / 2 : 2.25];
-    for (let i = 0; i < l.xy.length; i++) r.push(l.xy[i] * q);
+    for (let i = 0; i < l.xy.length; i += 2) r.push(l.xy[i] * q + dx * S, l.xy[i + 1] * q + dy * S);
     rows.push(r);
   }
   for (const w of ways) for (let i = 1; i + 3 < w.length; i += 2) { // (only the segments near this tile)

@@ -93,6 +93,11 @@ assert.equal(C.buildTile(d, origin, { palette: PAL }).trees.length, 0); // z5: n
   assert.deepEqual([...h.y], [30000, 60000]); // on the road, beside it within 4 + 6·√½ m (30 units ≈ 2.9 m), on the ride: gone
   assert.ok(30 * q < 4 + 6 * Math.SQRT1_2 && (60000 - 50000) * q > 2.5 + 10);
   assert.equal(C.clearHouses({ ...t9, lines: [] }).x.length, 5); // nothing drawn: all kept
+  // a house by the tile's east edge and a road just across it, in the next tile (lines are cut at tile edges)
+  const edge = { ...t9, lines: [], houses: { x: Uint16Array.from([65500, 30000]), y: Uint16Array.from([20000, 20000]), size: Uint8Array.from([10, 10]), angle: new Uint8Array(2) } };
+  const across = [{ kind: 1, attr: 2, flags: 0, xy: [20, 0, 20, 65535] }]; // (x 20 units ≈ 2 m into the next tile)
+  assert.equal(C.clearHouses(edge).x.length, 2);
+  assert.deepEqual([...C.clearHouses(edge, [], [{ dx: 1, dy: 0, lines: across }]).x], [30000]);
 }
 
 // --- getTile: archive tile, a child cut from its ancestor, open sea ------------------------------------------------

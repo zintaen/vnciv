@@ -2027,7 +2027,9 @@ and its `data/interim/h3/res9.npz`:
   0 broadleaf, 1 pine at ≥ 1,600 m, 2 mangrove, 3 bush), `houses` (X, Y, Z, size m, angle rad clockwise from north),
   `lines [{kind, attr, flags, pts (X, Y, Z)}]`, `points [{kind, name, X, Y, Z}]`, `cls` (for a class texture).
   `getTile` drops the z9 houses whose footprint circle (size·√½) touches the tile's drawn roads (14 / 10 / 8 m) or
-  rails (4.5 m, tunnels excepted) or a travel.json road / rail leg (9 / 5 m strips) (`clearHouses`; ~1 % of houses).
+  rails (4.5 m, tunnels excepted) or a travel.json road / rail leg (9 / 5 m strips) (`clearHouses`; ~1 % of houses),
+  and the lines of the neighbour z9 tiles on the sides where a house stands within 40 m of the edge (the archive cuts
+  lines at tile edges; read from the archive, lines only).
   **Trees are decoration, not data**: a count per 100 m cell by class (`TREES_PER_CELL`: forest 3, mangrove 3, shrub 1.5,
   urban 0.6, crop 0.5, wetland 0.4, grass 0.3, industry and unclassified land 0.2, rice 0.15) at hashed positions.
 * `around(x, y, origin, {have, treeRange = 15, houseRange = 25}) → {tiles, keys}`: select + load + build, trees on z9

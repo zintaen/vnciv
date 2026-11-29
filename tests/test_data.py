@@ -229,3 +229,30 @@ class TestData(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestBuiltinViEn(unittest.TestCase):
+    """regions/wildlife/transit are outside tools/i18n/extract.py INCLUDE: the UI shows their own vi/en fields, so both must be there."""
+
+    def test_builtin_vi_en(self):
+        def pair(o, where):
+            self.assertTrue(o.get("vi") and o.get("en"), f"{where}: vi/en missing in {o.get('id', o)}")
+        r = json.loads((DATA / "regions.json").read_text(encoding="utf-8"))
+        for it in r["items"] + r.get("weather", []):
+            self.assertTrue(it.get("vi") or it.get("en"), f"regions {it['id']}: no name")
+        w = json.loads((DATA / "wildlife.json").read_text(encoding="utf-8"))
+        for k in ("species", "sites", "regions", "migrations"):
+            for o in w[k]:
+                pair(o, f"wildlife {k}")
+        for sp in w["species"]:
+            pair(sp["iucn"], f"wildlife iucn {sp['id']}")
+            if sp.get("behaviour"):
+                pair(sp["behaviour"], f"wildlife behaviour {sp['id']}")
+        for l in w["links"]:
+            if l.get("note"):
+                pair(l["note"], "wildlife link note")
+        pair(w["notes"], "wildlife notes")
+        t = json.loads((DATA / "transit.json").read_text(encoding="utf-8"))
+        for k in ("metro", "ferry", "cable"):
+            for o in t[k]:
+                self.assertTrue(o.get("name"), f"transit {k} {o.get('id')}: no name")

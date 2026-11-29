@@ -1,6 +1,8 @@
 """Extract user-facing English strings from web/data/*.json (patterns below); skipped: ids, codes, place names, per-item text."""
 import json,glob,os,re
 import pathlib; ROOT = pathlib.Path(__file__).resolve().parents[2]; D = str(ROOT / 'web' / 'data')
+# Not listed: regions.json, wildlife.json and transit.json carry their own vi/en pairs (or Vietnamese names) and the UI
+# shows those fields directly, never through t(); tests/test_data.py test_builtin_vi_en checks the pairs are complete.
 INCLUDE={
  'citizens.json':[r'\.cities\.\*\.migration\.unit',r'\.national\.migration\.unit',r'\.groups\.\w+\[\]\.(label|lines)',r'\.note',r'\.rows\.\w+',r'\.rule\.text',r'\.vintage'],
  'counties.json':[r'\.fields\[\]\.(description|label|unit)',r'\.vintage'],

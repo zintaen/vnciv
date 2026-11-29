@@ -581,25 +581,9 @@ function popFloor(Rpx) {
  * bannerBounds (optional {x0, x1} css px): plates of cities near or just past those edges (default: the screen) are
  * slid inside them, with the pointer still aimed at the city.
  */
-/** Where the city plates may stand at this zoom (css px of a canvas mapped by toScreen(x, y)): every city above the
- *  zoom's population floor and the selected one, each plate at its widest (with the yield row from hex radius 24), with
- *  its collision gap. The static map's labels keep out of these (render/map.js layerOpts): a name never sits under a
- *  plate, whichever plates the frame then shows. */
-export function bannerBoxes(ctx, w, state, yields, Rpx, toScreen, nation = state.nation) {
-  const L = Rpx < 8 ? LAYOUTS.compact : LAYOUTS.full, minPop = popFloor(Rpx), tiered = Rpx > 24, out = [];
-  for (const city of state.cities || []) {
-    if (city.cell == null || (city.population < minPop && city !== state.selectedCity)) continue;
-    const [sx, sy] = toScreen(w.grid.cx(city.cell), w.grid.cy(city.cell));
-    const m = measure(ctx, city, yields, nation, L);
-    const width = Math.ceil(tiered && m.parts.length ? Math.max(m.plateW, m.tierW + 12) : m.plateW);
-    const height = L.h + (tiered && m.parts.length ? L.yieldH - 2 : 0) + (tiered ? TAB_H : 0);
-    const y = sy - Math.max(10, Rpx * (cityIsDot(city, Rpx) ? 0.55 : 0.75)) - height;
-    out.push([sx - width / 2 - GAP_X, y - GAP_Y, sx + width / 2 + GAP_X, y + height + POINTER + GAP_Y]);
-  }
-  return out;
-}
-
-export function drawBanners(ctx, cam, w, state, yields, nation = state.nation) {
+/** drawBanners(…, rectsOnly = true) places the plates exactly as a frame does and returns their boxes (css px of cam's
+ *  screen, with the collision gap) without drawing: the static map's labels keep off them (main.js staticOpts). */
+export function drawBanners(ctx, cam, w, state, yields, nation = state.nation, rectsOnly = false) {
   const { grid } = w;
   const Rpx = grid.R * cam.scale;
   const minPop = popFloor(Rpx);
@@ -666,6 +650,7 @@ export function drawBanners(ctx, cam, w, state, yields, nation = state.nation) {
     }
     if (blocked(rect)) continue;
     placed.push(rect);
+    if (rectsOnly) continue;
     const onScreen = x + width > 0 && x < cam.w && y + height > 0 && y < cam.h;
     if (!pinned && onScreen) {
       shown++;
@@ -706,5 +691,5 @@ export function drawBanners(ctx, cam, w, state, yields, nation = state.nation) {
 
     hits.push({ x, y: y - tab, w: width, h: height + tab, city, specialty: m.spec?.key ?? null });
   }
-  return hits;
+  return rectsOnly ? placed.map((r) => [r.x, r.y, r.x + r.w, r.y + r.h]) : hits;
 }

@@ -4,7 +4,7 @@ import { watchApp } from "./app/telemetry.js"; // early: it reports uncaught err
 import { Camera } from "./camera.js";
 import { prepareWorld, applyLens, stateIndex } from "./world.js";
 import * as mapRender from "./render/map.js";
-import { drawBanners, resetBannerText, bannerBoxes } from "./render/banners.js";
+import { drawBanners, resetBannerText } from "./render/banners.js";
 import { renderTopbar } from "./ui/topbar.js";
 import { showCellTooltip, showCityTooltip, showHtmlTooltip, hideTooltip } from "./ui/tooltip.js";
 import { initLensDock, formatLensValue, lensValueAt } from "./ui/lenses.js";
@@ -365,8 +365,12 @@ async function main() {
   const staticOpts = (hits, labelBoxes, iconBoxes) => ({
     lens: state.lens, showResources: state.showResources, resourceFilter: state.resourceFilter, selectedCity: state.selectedCity, hits,
     layers: staticLayers, app, labelBoxes, iconBoxes,
-    // the city plates' possible places (render/banners.js bannerBoxes): the cached labels keep out of them
-    bannerBoxes: (c, Rpx, toScreen) => bannerBoxes(c, w, state, nation.yields, Rpx, toScreen, nation),
+    // the plates this view shows (placed as the frame places them, render/banners.js): the cached labels keep off them,
+    // and names stand where no plate does. In the static canvas's css px (toScreen maps map units to them).
+    bannerBoxes: (c, Rpx, toScreen) => drawYearBanners(c, cam, state, true).map(([x0, y0, x1, y1]) => {
+      const [wx0, wy0] = cam.toWorld(x0, y0), [wx1, wy1] = cam.toWorld(x1, y1), [a, b] = toScreen(wx0, wy0), [c2, d] = toScreen(wx1, wy1);
+      return [a, b, c2, d];
+    }),
   });
   // Place names, plaques and commune names are in the cache, under the motion sprites. Their boxes (km) become one clip
   // path, everything outside them (evenodd; overlapping boxes merged first so their overlap stays clipped), and the
@@ -1308,7 +1312,7 @@ async function main() {
     return c.province_old && st && c.province_old !== st.name && (st.former || []).length > 1;
   }));
   const formerTag = t("(former province)");
-  function drawYearBanners(c, camera, st) {
+  function drawYearBanners(c, camera, st, rectsOnly = false) {
     const swapped = [], named = [];
     if (typeof app.bannerPopulation === "function") {
       for (const city of cities) {
@@ -1318,7 +1322,7 @@ async function main() {
     }
     if (app.timeline?.year == null) for (const city of formerSeats) { named.push([city, city.name]); city.name = `${city.name} ${formerTag}`; }
     try {
-      return drawBanners(c, camera, w, st, nation.yields, nation);
+      return drawBanners(c, camera, w, st, nation.yields, nation, rectsOnly);
     } finally {
       for (const [city, v] of swapped) city.population = v;
       for (const [city, v] of named) city.name = v;

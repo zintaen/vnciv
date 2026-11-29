@@ -1640,6 +1640,9 @@ Anh, 2026-11-29: the 2D map drops the hex look entirely (visual only). The hex g
   group's terrain colour, sand rim, pale waterline; under 1.5 px a dot from hex radius 8 px); islands on the mainland's
   or a big island's hexes are left to the grid; nothing under a lens. `app.islands2d.covers(x, y)`: ext/land skips its
   surf crests there. Drawing only: provinces and areas stay the grid's.
+- City plates and labels: main.js staticOpts.bannerBoxes places the plates exactly as the frame does (render/banners.js
+  drawBanners(…, rectsOnly)) for the camera at render time; their boxes seed the static declutter and `o.taken`, so the
+  place, commune, geo-point, river and weather labels keep off real plates and stand where no plate does.
 - Street-zoom lattices: past hex radius 200 px a city hex cross-fades (to 350 px) into a fixed lattice of tiles a
   quarter its size (render/map.js cityLattice: the middle one the city, the others mid-rise, three cached variants);
   past 90 px (terrain.js GROW_RPX) upright stamps stop growing and each cell's upright art cross-fades (to 180 px)

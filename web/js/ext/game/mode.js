@@ -192,9 +192,9 @@ class Session {
     // the asset kit (assets.js: GLB models; core packs + the scene's landmarks) loads alongside; it never fails the scene.
     // G1.6: only the packs the first view is built from (houses, props, landmarks) before it; the rest (assets.js LATE)
     // and the detail textures and country layer after the first frame
-    const kitA = import("./assets.js");
+    const kitA = import("./assets.js"); // (phones: setLite, the LOD1 file of the heavy packs, never their LOD0)
     let late = [];
-    const kit = kitA.then((A) => A.packsFor(id).then((all) => { late = all.filter((p) => A.LATE.includes(p)); return A.loadKit(all.filter((p) => !A.LATE.includes(p))); })).catch((e) => console.warn("game: no asset kit", e));
+    const kit = kitA.then((A) => (A.setLite(this.phone), A.packsFor(id)).then((all) => { late = all.filter((p) => A.LATE.includes(p)); return A.loadKit(all.filter((p) => !A.LATE.includes(p))); })).catch((e) => console.warn("game: no asset kit", e));
     try { [C] = await Promise.all([K.loadCity(id, { prefer: this.entry(id)?.fallback ? "json" : "archive" }), kit]); } catch (err) { // the site's own copy first: one request, no archive round trips
       console.warn("game: scene", id, err);
       if (S !== this) return false;
@@ -259,8 +259,8 @@ class Session {
     const w = this.world; // after the first frame: the late packs, textures, the country layer
     requestAnimationFrame(() => requestAnimationFrame(() => {
       if (this.world !== w) return;
-      w.late();
-      kitA.then((A) => A.loadKit(late)).then(() => { if (this.world === w) { w.kitLife(); this.kick(); } }).catch((e) => console.warn("game: late kit", e));
+      w.late(); // (boats only where the scene has rivers: world.js puts them on C.rivers, nowhere else)
+      kitA.then((A) => A.loadKit(late.filter((p) => p !== "boats" || C.rivers?.length))).then(() => { if (this.world === w) { w.kitLife(); this.kick(); } }).catch((e) => console.warn("game: late kit", e));
     }));
     return true;
   }

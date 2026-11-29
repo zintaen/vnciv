@@ -72,13 +72,18 @@ export async function parsePack(buf) {
   return out;
 }
 
+let lite = false;
+/** Light devices (phones, the look stream's "clean" tier): packs with a LOD1 file (kit.json "lite", made by tools/lod.py,
+ * same asset names) load that instead of the full-detail one, so they never download LOD0. Call before loadPack. */
+export function setLite(on) { lite = !!on; }
+
 /** Load one pack (cached); resolves to its Map, or an empty Map when it is missing or broken (logged once). */
 export function loadPack(pack) {
   if (!packs.has(pack)) {
     packs.set(pack, (async () => {
       const k = await manifest(), p = k?.packs?.[pack];
       if (!p) throw new Error(`no pack "${pack}" in kit.json`);
-      const r = await E().fetch(url(p.file));
+      const r = await E().fetch(url((lite && k.lite?.[pack]) || p.file));
       if (!r.ok) throw new Error(`${p.file}: HTTP ${r.status}`);
       const buf = await gunzip(await r.arrayBuffer());
       if (!buf) throw new Error("no DecompressionStream");

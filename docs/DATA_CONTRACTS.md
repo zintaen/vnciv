@@ -2257,7 +2257,7 @@ v2) while day–night says it is dark (`alpha` = darkness), `lightFrame` from th
 `cable[].path` (spacing illustrative) during `service` hours; ferries on their travel.json leg at the listed
 departures (routes in `ferry_routes_without_timetable` stay illustrative). Light the sprites only at close zoom.
 
-**3D kit pack** `assets/game/vehicles2.glb.gz` (~540 kB, 19 models) from `blender -b --factory-startup -P
+**3D kit pack** `assets/game/vehicles2.glb.gz` (~490 kB, 19 models; phones load its ~330 kB LOD1, kit.json `lite`) from `blender -b --factory-startup -P
 tools/blender/vnkit_v.py [-- --sheet DIR]` (runs vnkit.py's helpers without its main(); replaces only the
 `vehicles2` entry of kit.json and its assets; a bare `vnkit.py` run rewrites kit.json, so run vnkit_v.py after it).
 Not in kit.json `core`. Each asset carries `lights: {head, tail, left, right}` (model metres, +z forward).
@@ -2303,13 +2303,22 @@ The same values are in the `.blend` as corner colour attribute `RM` (R roughness
 meaning, `lights` anchors re-measured for vehicles2 ids), so world.js, ride.js, vehicles_v.js and sacred/plan.js keep
 working. Footprints follow published dimensions (sources in each vnkit_c_*.py header).
 
-**`culture` pack** (`assets/game/culture.glb.gz`, not in kit.json `core`, nothing loads it yet): new iconic objects
-and small village / Tết / street structures (pho_stall, tra_da, non_la, ganh_hang_rong, lua_phoi, train_se,
-metro_car, boat_junk, cay_da, cong_lang, …; the list and their paints are in kit.json and ASSETS.md). Load with
-`loadPack("culture")` then `getAsset(id)` like any pack. The order they were made in and the rule that ranks them:
-`python3 tools/culture3d_rank.py` (table in ASSETS.md). Budgets (checked in assets.test.mjs): two-wheelers ≤ 5000
-tris, cars / farm vehicles ≤ 6000, buses, rail cars, gondolas, boats and stall sets ≤ 9000, hand props ≤ 1500,
-cây đa ≤ 12000; the whole kit ≤ 3 MB gzipped, no pack over 1 MB.
+**`culture-*` packs** (not in kit.json `core`, nothing loads them yet; split so each is loaded by need):
+`culture-street` (pho_stall, market_stall, tra_da, ganh_hang_rong, non_la: city streets), `culture-village` (lua_phoi,
+rom_ra, chum_vai, hang_rao_tre, gieng_lang, cong_lang, cay_da), `culture-home` (ban_tho, cau_doi, cay_quat, cay_dao,
+long_den, quat, co: homes and festivals), `culture-water` (boat_junk, ben_nuoc), `culture-rail` (train_se, metro_car;
+origin on the rail top). Load with `loadPack("culture-street")` then `getAsset(id)` like any pack. The order they were
+made in and the rule that ranks them: `python3 tools/culture3d_rank.py` (table in ASSETS.md). Budgets (checked in
+assets.test.mjs): two-wheelers ≤ 5000 tris, every other vehicle, boat and rail car ≤ 6000 (tools/lod.py's LOD0 cap for
+class "vehicle"), hand props ≤ 1500, others ≤ 9000, cây đa ≤ 12000; the whole kit ≤ 3 MB gzipped, no pack over 1 MB.
+
+**Lite packs** (kit.json `lite`: pack → `lod/<pack>-l1.glb.gz`): LOD1 of the heavy packs (vehicles, vehicles2, boats,
+culture-*), made by the look stream's `tools/lod.py` (collapse decimation to 50 %, same asset names and kit format,
+no `_RM`: the clean tier is Lambert). `assets.js setLite(true)` (mode.js: on phones; the look stream's clean tier at
+merge) makes `loadPack` fetch that file instead of LOD0, so light devices never download LOD0. Remake after a pack
+changes: `uv run --with pillow python tools/lod.py web/assets/game/<pack>.glb.gz --pack <pack> --class vehicle|building
+--tiers 1` (class building for culture-street / -village / -home), then any vnkit build refreshes `lite` from the
+files present. mode.js loads `boats` only when the scene has rivers (world.js puts boats on `C.rivers` only).
 
 Build: `blender -b --factory-startup -P tools/blender/vnkit.py` then `vnkit_v.py` then `vnkit_n.py` (each rewrites its
 packs' kit.json entries), then `node web/js/ext/game/assets.test.mjs`. Preview without writing packs:

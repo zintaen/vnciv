@@ -8,19 +8,20 @@ import * as A from "./assets.js";
 
 const WEB = new URL("../../../", import.meta.url);
 const file = (u) => readFileSync(fileURLToPath(u));
-A.configure({
+const A_ENV = {
   base: WEB.href,
   fetch: async (u) => {
     try { const b = file(u); return { ok: true, status: 200, json: async () => JSON.parse(b), arrayBuffer: async () => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) }; }
     catch { return { ok: false, status: 404 }; }
   },
-});
+};
+A.configure(A_ENV);
 const kit = JSON.parse(file(new URL("assets/game/kit.json", WEB)));
 
 // culture3d triangle budgets per asset (assets authored with materials, kit.json "pbr")
 function triBudget(n) {
   if (/^veh_(underbone|scooter|xeom|xichlo|bagac)$/.test(n)) return 5000;
-  if (/^veh_(taxi|congnong|xebo)$/.test(n)) return 6000;
+  if (/^(veh_|boat_|cable_|train_|metro_)/.test(n)) return 6000; // (tools/lod.py's LOD0 cap for class "vehicle")
   if (/^(non_la|quat|long_den)$/.test(n)) return 1500;
   if (n === "cay_da") return 12000;
   return 9000;
@@ -82,4 +83,14 @@ assert.notEqual(g1, g2, "a new geometry per call"); assert.equal(g1.attributes.p
 const warn = console.warn; console.warn = () => {};
 assert.equal((await A.loadPack("nope")).size, 0);
 console.warn = warn;
+// lite (light devices): each listed pack's LOD1 file has the same asset names, fewer triangles, and loads instead of LOD0
+for (const [p, f] of Object.entries(kit.lite || {})) {
+  assert.ok(kit.packs[p], `lite pack ${p}`);
+  A.configure({ ...A_ENV }); A.setLite(true);
+  const m = await A.loadPack(p);
+  assert.deepEqual([...m.keys()].sort(), [...kit.packs[p].assets].sort(), `${p}: ${f} names`);
+  for (const [n, g] of m) assert.ok(g.index.count / 3 <= kit.assets[n].tris, `${n} lite tris`);
+  assert.ok(file(new URL(`assets/game/${f}`, WEB)).length < kit.packs[p].bytes, `${f} smaller than LOD0`);
+}
+A.setLite(false);
 console.log(`assets ok: ${n} assets in ${Object.keys(kit.packs).length} packs, ${total} B`);

@@ -63,7 +63,7 @@ export async function parsePack(buf) {
     g.setIndex(new BufferAttribute(s.index.array.slice(), 1));
     g.applyMatrix4(o.matrixWorld);
     g.computeBoundingBox(); g.computeBoundingSphere();
-    g.name = o.name;
+    g.name = o.name; g.userData = { ...o.userData }; // (the node's extras: size, min, note; a landmark's deck)
     out.set(o.name, g);
     s.dispose();
   });
@@ -122,7 +122,7 @@ export function getAsset(name, fallback = null, matOpts) {
   if (src) { // a new geometry sharing the kit's buffers: instanced() may add its own paintA/paintB to it
     const g = new BufferGeometry();
     for (const k in src.attributes) g.setAttribute(k, src.attributes[k]);
-    g.setIndex(src.index); g.boundingBox = src.boundingBox; g.boundingSphere = src.boundingSphere; g.name = name;
+    g.setIndex(src.index); g.boundingBox = src.boundingBox; g.boundingSphere = src.boundingSphere; g.name = name; g.userData = src.userData;
     return { geometry: g, material: kitMaterial(matOpts), kit: true };
   }
   return fallback ? { geometry: fallback(), material: kitMaterial(matOpts), kit: false } : null;

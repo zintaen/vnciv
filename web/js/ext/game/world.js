@@ -748,9 +748,21 @@ export function buildWorld(C, opts) {
     add(geo(zebras(C.roads, (c) => ROAD[c].w, ground)), flat(-6));
     add(geo(dashes(C.roads.filter((r) => r[0] <= 3), (c) => (c <= 1 ? { w: 0.25, c: "#f3d36b", dash: 4, gap: 0 } : { w: 0.18, c: "#f1efe6", dash: 3, gap: 4 }), ground)), flat(-6));
   }
+  // a tier-A bridge model's deck (kit extras "deck": [h, x0, y0, x1, y1…] from the row's x, y): rails and trains ride
+  // on it, easing down to the ground over 40 m past its ends (Long Biên: the track leaves the deck at the station)
+  const decks = (C.lmRows || []).flatMap((r) => { const d = r.asset && getAsset(r.asset)?.geometry.userData?.deck; return d ? [[r.x, r.y, d]] : []; });
+  const railG = !decks.length ? ground : (x, y) => {
+    let lift = 0;
+    for (const [ox, oy, d] of decks) for (let i = 1; i + 3 < d.length; i += 2) {
+      const ax = ox + d[i], ay = oy + d[i + 1], bx = ox + d[i + 2], by = oy + d[i + 3], L2 = (bx - ax) ** 2 + (by - ay) ** 2 || 1;
+      const t = Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / L2)), e = Math.hypot(x - ax - t * (bx - ax), y - ay - t * (by - ay));
+      lift = Math.max(lift, d[0] * Math.max(0, Math.min(1, 1 - (e - 4) / 40)));
+    }
+    return ground(x, y) + lift;
+  };
   if (C.rail?.length) {
-    add(geo(ribbons(C.rail, (k) => ({ w: k ? 7 : 5, c: k ? "#9a8f84" : "#7d6e62", lift: 0.3 }), ground)), flat(-5));
-    add(geo(ribbons(C.rail.flatMap((row) => [-0.75, 0.75].map((o) => offsetRow(row, o))), () => ({ w: 0.14, c: "#cfd3d6", lift: 0.36 }), ground)), flat(-7));
+    add(geo(ribbons(C.rail, (k) => ({ w: k ? 7 : 5, c: k ? "#9a8f84" : "#7d6e62", lift: 0.3 }), railG)), flat(-5));
+    add(geo(ribbons(C.rail.flatMap((row) => [-0.75, 0.75].map((o) => offsetRow(row, o))), () => ({ w: 0.14, c: "#cfd3d6", lift: 0.36 }), railG)), flat(-7));
   }
 
   // buildings: one mesh, a material per group (facade atlases lit at night, roofs)
@@ -837,10 +849,25 @@ export function buildWorld(C, opts) {
   if (lmRows.length) { // tier A models (vnkit_lm.py, packs lma-<scene>) at the place's x, y unturned; the others shaped
     // from their OSM parts with a type template (flat-shaded, both sides)
     const modelled = new Set();
+    // their surfaces by class (vnkit_lm.py SURF, GLB extras "groups"): the detail textures (plaster, tiles, paving,
+    // grass, glass) × the baked paint, uv in metres by box projection; class 0 keeps the plain paint
+    const SURF = ["", "plaster", "tiles", "paving", "grass", "glass"], lmMats = SURF.map(() => new MeshLambertMaterial({ vertexColors: true }));
+    SURF.forEach((n, k) => { if (n) texUse.push([lmMats[k], n, 1]); });
     for (const r of lmRows) {
       const a = r.asset && getAsset(r.asset);
       if (!a) continue;
-      const m = new Mesh(a.geometry, a.material); m.position.set(r.x, ground(r.x, r.y), -r.y); m.castShadow = m.receiveShadow = true; m.name = r.asset;
+      const G = a.geometry.userData?.groups;
+      if (G) {
+        const P = a.geometry.attributes.position.array, N = a.geometry.attributes.normal.array, uv = new Float32Array((P.length / 3) * 2);
+        for (let i = 0; i < P.length / 3; i++) {
+          const nx = Math.abs(N[i * 3]), ny = Math.abs(N[i * 3 + 1]), nz = Math.abs(N[i * 3 + 2]);
+          uv[i * 2] = ny > nx && ny > nz ? P[i * 3] : nx > nz ? P[i * 3 + 2] : P[i * 3];
+          uv[i * 2 + 1] = ny > nx && ny > nz ? P[i * 3 + 2] : P[i * 3 + 1];
+        }
+        a.geometry.setAttribute("uv", new BufferAttribute(uv, 2));
+        for (const [s0, n, k] of G) a.geometry.addGroup(s0, n, k);
+      }
+      const m = new Mesh(a.geometry, G ? lmMats : a.material); m.position.set(r.x, ground(r.x, r.y), -r.y); m.castShadow = m.receiveShadow = true; m.name = r.asset;
       scene.add(m); modelled.add(r.id);
     }
     const s = shapes(lmRows, ground, modelled), g = new BufferGeometry();
@@ -1404,7 +1431,7 @@ export function buildWorld(C, opts) {
         tmpO.p = o.p; tmpO.v = o.v; tmpO.lane = 0; tmpO.off = o.off - c * 19 * Math.sign(o.v);
         vehicleAt(tmpO, t, out3);
         tmpQ.setFromAxisAngle(UP, out3[2] + Math.PI / 2);
-        tmpM.compose(tmpP.set(out3[0], ground(out3[0], out3[1]) + 0.35, -out3[1]), tmpQ, tmpS.set(1, 1, 1));
+        tmpM.compose(tmpP.set(out3[0], railG(out3[0], out3[1]) + 0.35, -out3[1]), tmpQ, tmpS.set(1, 1, 1));
         carM.setMatrixAt(i * 3 + c, tmpM);
       }
     });

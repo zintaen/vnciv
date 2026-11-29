@@ -1,0 +1,92 @@
+# Cầu Thê Húc (1865, rebuilt 1953) and the Đài Nghiên gate at its shore end — executed by vnkit_lm.py.
+#
+# Measured: OpenStreetMap way 9566542 (the bridge's line, 10.2, 186.0 on Đảo Ngọc → 56.2, 181.4 on the east shore:
+# 46.2 m; the model's origin is its island end, the row's x, y), way 1526333993 (deck outline, 2–2.5 m, red) and
+# 1547378101–132 (the 32 posts, 2 m: 16 pairs about 2 m apart from x 17.5 to 52.5, i.e. 15 spans of ~2.35 m);
+# vi.wikipedia "Cầu Thê Húc" / "Đền Ngọc Sơn" (read 2026-11-30): 15 spans on 32 round posts in 16 pairs, plank deck,
+# dark-red rails, an arched ('cầu vòng') profile steepened in the 1953 rebuild (concrete beams, wooden deck and rails),
+# facing east; the Đài Nghiên gate is an arched gateway carrying a stone inkslab shaped as half a peach on three frogs.
+# Đài Nghiên: OSM way 1220021892 (top 5–6 m, 8.3 m across) with two brick piers 1547380835/36 (5 m, 0.6 × 1.7 m,
+# opening 2.9 m) at x ≈ 60, and its flanking walls 1220021888/89.
+# Drawn, not measured: the deck width (3.4 m between the rails; OSM's railing parts sit 6.3 m apart, wider than its
+# posts' 2 m pairs suggest), the arch's height (deck 0.9 m at the ends, 3.0 m at the middle), the rail pattern, the
+# arch braces between posts, the gate's arch radius, its cornice and the inkslab's size (1.4 × 0.8 m), the walls' height.
+# Visual reference: https://commons.wikimedia.org/wiki/File:DGJ_1873B_-_Turtle_Tower,_Sword_Lake,_Hanoi_(3530561565).jpg
+# (the bridge in the background) and https://commons.wikimedia.org/wiki/Category:The_Huc_Bridge
+@landmark("lma_thehuc", "hn", "Q10752403", note="The Huc Bridge: red arched wooden bridge of 15 spans, and the Đài Nghiên gate",
+          ao_r=1.5, night="flood")
+def lma_thehuc(A, L):
+    red = mat_add("thehuc_red", "#8c1712", 0.45, 0.0)  # the bridge's lacquer red
+    deck_c = mat_add("thehuc_deck", "#6e4b32", 0.75, 0.0)
+    brick = mat_add("dainghien_plaster", "#b9ad94", 0.9, 0.0)  # the gate's weathered lime-washed brick
+    ex, ey = 56.2 - L["x"], 181.4 - L["y"]  # the shore end, relative
+    length = hypot(ex, ey)
+    rot = atan2(ey, ex)  # the bridge axis: local +x (island → shore) turned about +y
+    B = M(0, 0, 0, 0, rot, 0)
+    A.front = radians(90) - rot  # (it faces east, toward the sunrise)
+    W = 1.7  # half width between the rails
+    s0, s1 = 3.8, length + 0.8  # the abutments: island edge, shore edge
+    posts = [7.3 + k * (42.5 - 7.3) / 15 for k in range(16)]
+
+    def dy(s):  # the deck's top along the bridge
+        if s <= s0 or s >= s1:
+            return 0.9
+        return 0.9 + 2.1 * sin(pi * (s - s0) / (s1 - s0))
+
+    ss = [0.0] + [s0 + (s1 - s0) * k / 22 for k in range(23)] + [s1 + 3.2]
+    A.add(loft([[(s, dy(s) - 0.3, -W - 0.15), (s, dy(s) - 0.3, W + 0.15), (s, dy(s), W + 0.15), (s, dy(s), -W - 0.15)]
+                for s in ss]), deck_c, B)
+    for side in (-1, 1):  # red fascia boards on the deck's edges
+        A.add(loft([[(s, dy(s) - 0.55, side * (W + 0.15)), (s, dy(s) - 0.55, side * (W + 0.25)),
+                     (s, dy(s) + 0.05, side * (W + 0.25)), (s, dy(s) + 0.05, side * (W + 0.15))] for s in ss]), red, B)
+        # rails: handrail and middle rail (square sweeps), the bottom one the fascia's top, and slender balusters
+        for hgt, r in ((1.0, 0.07), (0.55, 0.045)):
+            A.add(sweep([(s, dy(s) + hgt, side * W) for s in ss], r, 4), red, B)
+        n = int((ss[-1] - ss[0]) / 0.42)
+        for k in range(n):  # (each baluster two flat quads back to back: 8 corners, not a 24-corner box)
+            s = ss[0] + (k + 0.5) * (ss[-1] - ss[0]) / n
+            for f in (1, -1):
+                A.add(([(-0.03, 0, 0), (0.03, 0, 0), (0.03, 0.43, 0), (-0.03, 0.43, 0)], [(0, 1, 2, 3)]), red,
+                      B @ M(s, dy(s) + 0.56, side * W + f * 0.012, 0, 0 if f * side > 0 else pi, 0))
+        for s in [0.0, s0] + posts + [s1, ss[-1]]:  # rail posts with caps over every post pair
+            A.add(box(0.16, 1.25, 0.16), red, B @ M(s, dy(s) + 0.62, side * W))
+    for s in posts:  # the post pairs, cross beams, and arch braces between them
+        top = dy(s) - 0.3
+        for side in (-1, 1):
+            A.add(cyl(0.16, 0.18, top + 0.6, 6), red, B @ M(s, (top - 0.6) / 2, side * 1.0))
+        A.add(box(0.22, 0.25, 2 * W + 0.6), red, B @ M(s, top - 0.12, 0))
+    for a, b in zip(posts, posts[1:]):
+        for side in (-1, 1):
+            arc = [(a + (b - a) * t, dy(a + (b - a) * t) - 0.3 - 0.55 * (1 - sin(pi * t)), side * (W + 0.2))
+                   for t in (0, 1 / 3, 2 / 3, 1.0)]
+            A.add(sweep(arc, 0.07, 4), red, B)
+    for s in (s0, s1):  # stone abutments at the islet and the shore
+        A.add(box(1.2, 1.0, 2 * W + 1.0), "stone_grey", B @ M(s, 0.2, 0))
+    # Đài Nghiên: the gate at the shore end (OSM 60.2, 181.65), across the path
+    g = ((60.2 - L["x"]) * cos(rot) - (-(181.65 - L["y"])) * sin(rot))  # (along the axis)
+    G = B @ M(g, 0, 0)
+    r_, spring = 1.45, 3.2
+    for side in (-1, 1):
+        A.add(box(0.7, spring, 1.75), brick, G @ M(0, spring / 2, side * (r_ + 0.875)))
+    P = [(-r_ - 1.75, spring), (-r_, spring)]
+    P += [(-r_ * cos(pi * k / 10), spring + r_ * sin(pi * k / 10)) for k in range(1, 10)]
+    P += [(r_, spring), (r_ + 1.75, spring), (r_ + 1.75, 5.0), (-r_ - 1.75, 5.0)]
+    A.add(loft([[(-0.35, y, z) for z, y in P], [(0.35, y, z) for z, y in P]]), brick, G)
+    A.add(box(1.0, 0.25, 8.3), "stone_light", G @ M(0, 5.12, 0))  # the cornice (OSM: 8.3 m across)
+    A.add(box(0.8, 0.75, 6.4), brick, G @ M(0, 5.62, 0))
+    A.add(box(1.0, 0.18, 6.8), "stone_light", G @ M(0, 6.06, 0))
+    for k in (-1, 0, 1):  # three frogs carrying the inkslab
+        A.add(sphere(0.2, 8, 5), "stone_dark", G @ M(0.15 * abs(k), 6.3, k * 0.45, 0, 0, 0, 1, 0.7, 1.2))
+    A.add(sphere(0.7, 12, 6, 0.0, 1.0), "stone_dark", G @ M(0, 6.4, 0, 0, 0, 0, 0.6, 0.35, 1.0))  # the half-peach slab
+    # the flanking walls (OSM ways 1220021888 / 1220021889), 2.4 m with a tiled cap
+    for wl in WALLS_DN:
+        q = pts([c for p in wl for c in p], L)
+        for (x0, y0), (x1, y1) in zip(q, q[1:]):
+            ln = hypot(x1 - x0, y1 - y0)
+            m = M((x0 + x1) / 2, 0, -(y0 + y1) / 2, 0, atan2(y1 - y0, x1 - x0), 0)
+            A.add(box(ln + 0.1, 2.4, 0.4), brick, m @ M(0, 1.2, 0))
+            A.add(box(ln + 0.2, 0.2, 0.7), "tile_old", m @ M(0, 2.5, 0))
+
+
+WALLS_DN = [[(54.81, 173.48), (56.84, 174.11), (58.66, 175.5), (59.86, 177.55), (60.27, 178.26)],
+            [(60.75, 185.16), (60.61, 185.85), (60.32, 187.3), (59.74, 188.78), (58.66, 190.28)]]  # OSM, scene metres

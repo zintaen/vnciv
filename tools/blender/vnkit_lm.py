@@ -59,8 +59,9 @@ USED = {}  # asset → set of material names
 
 
 def mat_add(name, hexc, rough, metal):
-    if name not in MAT:
-        MAT[name] = (hexc, rough, metal)
+    if name in MAT and MAT[name][0] != hexc:  # (modules share one namespace: a clash would recolour another model)
+        raise SystemExit(f"vnkit_lm: material {name} is already {MAT[name][0]}, not {hexc}")
+    MAT[name] = (hexc, rough, metal)
     return name
 
 
@@ -169,6 +170,41 @@ def blend_materials(ob, A):
     ob.data.polygons.foreach_set("material_index", [idx[n] for n in names])
 
 
+# --- surface classes: the game's detail textures (web/assets/game/tex, tools/game_textures.py) by material name ------
+SURF = ("", "plaster", "tiles", "paving", "grass", "glass")  # 0 = plain paint (wood, metal, gilt, openings…)
+SURF_KEYS = ((2, ("tile", "slate", "roof", "zinc")), (5, ("glass",)), (4, ("grass", "moss", "lawn", "leaf", "hedge")),
+             (3, ("stone", "granite", "paving", "brick", "laterite", "marble", "step", "rock", "pier", "cobble")),
+             (1, ("plaster", "stucco", "render", "wall", "ochre", "cream", "concrete", "facade", "lime", "yellow", "trim", "band",
+                   "stain", "column", "shade", "weather", "hall", "pink", "shaft", "lantern")))
+
+
+def surf_of(name):
+    for k, keys in SURF_KEYS:
+        if any(w in name for w in keys):
+            return k
+    return 0
+
+
+def surface_groups(r, ob, A):
+    """Sort the record's triangles by surface class (their face's material name) → r["groups"] = [[first index,
+    count, class]…] (GLB node extras): the world draws each run with its detail texture, uv in metres by box projection."""
+    by_hex = {v[0]: k for k, v in MAT.items()}
+    cls = []
+    for c in A.fc:
+        h = "#%02x%02x%02x" % tuple(round(x * 255) for x in c)
+        cls.append(surf_of(by_hex.get(h, "")))
+    tc = [cls[t.polygon_index] for t in ob.data.loop_triangles]
+    order = sorted(range(len(r["tris"])), key=lambda i: tc[i])
+    r["tris"] = [r["tris"][i] for i in order]
+    g = []
+    for i in order:
+        if g and g[-1][2] == tc[i]:
+            g[-1][1] += 3
+        else:
+            g.append([(g[-1][0] + g[-1][1]) if g else 0, 3, tc[i]])
+    r["groups"] = g
+
+
 def preview(objs, out_dir, rows):
     """A 3/4 render of every model from its front side and one from above-behind (EEVEE, sun + sky) → out_dir/<name>.png."""
     import bpy
@@ -240,9 +276,10 @@ def build():
         L = row(scene, key)
         A = LmAsset(name, f"lma-{scene}", ao_r=kw["ao_r"], note=kw["note"])
         A.front = 0.0
+        A.deck = None  # (height m, [(x, y)…] map frame from the row's x, y): a rail or road deck the world lifts onto it
         A.site = None  # (OSM ref, width m) of the ground the model brings with it (an islet) when wider than the outline
         fn(A, L)
-        rows[name] = dict(L=L, kw=kw, front=A.front, key=key, scene=scene, site=A.site)
+        rows[name] = dict(L=L, kw=kw, front=A.front, key=key, scene=scene, site=A.site, deck=A.deck)
         by_scene.setdefault(scene, []).append(A)
     kit_path = os.path.join(OUT, "kit.json")  # noqa: F821
     kit = json.load(open(kit_path))
@@ -254,6 +291,9 @@ def build():
         recs = []
         for A in assets:
             r = A.build(col)
+            surface_groups(r, col.objects[A.name], A)
+            if A.deck:  # (into the GLB node's extras too: the world reads it from the loaded asset)
+                r["deck"] = [A.deck[0]] + [round(v, 2) for p in A.deck[1] for v in p]
             ob = col.objects[A.name]
             blend_materials(ob, A)
             objs.append(ob)
@@ -276,6 +316,8 @@ def build():
                  "tint": r["tint"], "note": r["note"], "lod": 0,
                  "landmark": {"scene": scene, "key": m["key"], "id": m["L"]["id"], "front": round(m["front"], 4)},
                  "materials": {k: list(MAT[k]) for k in sorted(USED.get(r["name"], ()))}}
+            if m["deck"]:
+                e["landmark"]["deck"] = [m["deck"][0]] + [round(v, 2) for p in m["deck"][1] for v in p]
             if m["site"]:
                 e["landmark"]["site"] = [m["site"][0], round(m["site"][1], 1)]
             if m["kw"]["night"]:

@@ -62,10 +62,27 @@
   },
   "lma-hn": {
    "file": "lma-hn.glb.gz",
-   "bytes": 43533,
-   "glb_bytes": 140372,
+   "bytes": 823501,
+   "glb_bytes": 2343760,
    "assets": [
-    "lma_cotco_hn"
+    "lma_cotco_hn",
+    "lma_bacbophu",
+    "lma_baotangcachmang",
+    "lma_baotanglichsu",
+    "lma_baotangphunu",
+    "lma_dongxuan",
+    "lma_hoalo",
+    "lma_longbien",
+    "lma_ngocson",
+    "lma_nhahatlon",
+    "lma_nhathocuabac",
+    "lma_nhathohamlong",
+    "lma_nhatholon",
+    "lma_oquanchuong",
+    "lma_quansu",
+    "lma_thapbut",
+    "lma_thaprua",
+    "lma_thehuc"
    ]
   },
   "midrise": {
@@ -1267,6 +1284,254 @@
    "tint": [],
    "note": "small three-tier tower on a lake islet with arched openings (stylised, original)"
   },
+  "lma_bacbophu": {
+   "pack": "lma-hn",
+   "size": [
+    31.98,
+    20.1,
+    51.96
+   ],
+   "min": [
+    -15.604,
+    0.0,
+    -25.338
+   ],
+   "verts": 7876,
+   "tris": 5424,
+   "tint": [],
+   "note": "Tonkin Palace: mansard central pavilion, arcaded two-storey wings, porch with terrace",
+   "lod": 0,
+   "landmark": {
+    "scene": "hn",
+    "key": "Q10743330",
+    "id": "hn:q10743330",
+    "front": 5.0091
+   },
+   "materials": {
+    "bbp_roof": [
+     "#718984",
+     0.6,
+     0.2
+    ],
+    "bbp_wall": [
+     "#dfc86d",
+     0.85,
+     0.0
+    ],
+    "dark_opening": [
+     "#2b2622",
+     0.95,
+     0.0
+    ],
+    "flag_red": [
+     "#d02a20",
+     0.7,
+     0.0
+    ],
+    "stone_light": [
+     "#d4cdbd",
+     0.85,
+     0.0
+    ],
+    "stucco_trim": [
+     "#f4efe2",
+     0.75,
+     0.0
+    ],
+    "white": [
+     "#f7f7f2",
+     0.6,
+     0.0
+    ],
+    "zinc": [
+     "#8d969b",
+     0.45,
+     0.6
+    ]
+   },
+   "night": "flood"
+  },
+  "lma_baotangcachmang": {
+   "pack": "lma-hn",
+   "size": [
+    96.67,
+    21.4,
+    107.14
+   ],
+   "min": [
+    -53.84,
+    0.0,
+    -55.21
+   ],
+   "verts": 4832,
+   "tris": 2496,
+   "tint": [],
+   "note": "Museum of the Revolution (old customs house): yellow two-storey perimeter block, hip roofs, pedimented entrance",
+   "lod": 0,
+   "landmark": {
+    "scene": "hn",
+    "key": "Q5370340",
+    "id": "hn:q5370340",
+    "front": 4.4209
+   },
+   "materials": {
+    "btcm_tile": [
+     "#93492f",
+     0.75,
+     0.0
+    ],
+    "btcm_wall": [
+     "#e7c56c",
+     0.85,
+     0.0
+    ],
+    "dark_opening": [
+     "#2b2622",
+     0.95,
+     0.0
+    ],
+    "flag_red": [
+     "#d02a20",
+     0.7,
+     0.0
+    ],
+    "stone_light": [
+     "#d4cdbd",
+     0.85,
+     0.0
+    ],
+    "stucco_trim": [
+     "#f4efe2",
+     0.75,
+     0.0
+    ],
+    "white": [
+     "#f7f7f2",
+     0.6,
+     0.0
+    ]
+   },
+   "night": "flood"
+  },
+  "lma_baotanglichsu": {
+   "pack": "lma-hn",
+   "size": [
+    81.25,
+    29.0,
+    136.3
+   ],
+   "min": [
+    -30.121,
+    0.0,
+    -56.504
+   ],
+   "verts": 9146,
+   "tris": 4880,
+   "tint": [],
+   "note": "National Museum of History (Louis Finot): octagonal hall with three-layer roof, two-layer gallery roofs on brackets",
+   "lod": 0,
+   "landmark": {
+    "scene": "hn",
+    "key": "Q5370414",
+    "id": "hn:q5370414",
+    "front": 5.9638
+   },
+   "materials": {
+    "btls_tile": [
+     "#8f4a32",
+     0.75,
+     0.0
+    ],
+    "btls_trim": [
+     "#efe1c0",
+     0.8,
+     0.0
+    ],
+    "btls_wall": [
+     "#dcb56c",
+     0.85,
+     0.0
+    ],
+    "dark_opening": [
+     "#2b2622",
+     0.95,
+     0.0
+    ],
+    "gilt": [
+     "#c99a3a",
+     0.35,
+     0.8
+    ],
+    "stone_light": [
+     "#d4cdbd",
+     0.85,
+     0.0
+    ],
+    "wood_dark": [
+     "#4e3322",
+     0.7,
+     0.0
+    ]
+   },
+   "night": "flood"
+  },
+  "lma_baotangphunu": {
+   "pack": "lma-hn",
+   "size": [
+    52.1,
+    22.0,
+    55.67
+   ],
+   "min": [
+    -26.902,
+    0.0,
+    -38.318
+   ],
+   "verts": 1774,
+   "tris": 900,
+   "tint": [],
+   "note": "Vietnamese Women's Museum: five-storey white block with a glazed entrance and fins, lower rear block (massing)",
+   "lod": 0,
+   "landmark": {
+    "scene": "hn",
+    "key": "Q10743287",
+    "id": "hn:q10743287",
+    "front": 3.4313
+   },
+   "materials": {
+    "btpn_grey": [
+     "#b9b6ae",
+     0.8,
+     0.0
+    ],
+    "btpn_render": [
+     "#ebe8e1",
+     0.8,
+     0.0
+    ],
+    "concrete": [
+     "#bcb8ae",
+     0.9,
+     0.0
+    ],
+    "glass_blue": [
+     "#3d5f78",
+     0.1,
+     0.2
+    ],
+    "glass_lit": [
+     "#162433",
+     0.1,
+     0.0
+    ],
+    "steel": [
+     "#9aa2a8",
+     0.35,
+     0.9
+    ]
+   },
+   "night": "flood"
+  },
   "lma_cotco_hn": {
    "pack": "lma-hn",
    "size": [
@@ -1396,6 +1661,966 @@
     "white": [
      "#f7f7f2",
      0.6,
+     0.0
+    ]
+   },
+   "night": "flood"
+  },
+  "lma_dongxuan": {
+   "pack": "lma-hn",
+   "size": [
+    179.7,
+    18.05,
+    141.02
+   ],
+   "min": [
+    -88.3,
+    0,
+    -71.4
+   ],
+   "verts": 6672,
+   "tris": 3832,
+   "tint": [],
+   "note": "Đồng Xuân market: the five-gable front with lattice arches and pier pavilions, tiled roofs, the 1994 halls behind with the roof sign",
+   "lod": 0,
+   "landmark": {
+    "scene": "hn",
+    "key": "Q1094375",
+    "id": "hn:q1094375",
+    "front": 4.2938
+   },
+   "materials": {
+    "dark_opening": [
+     "#2b2622",
+     0.95,
+     0.0
+    ],
+    "dx_cream": [
+     "#ece3cf",
+     0.85,
+     0.0
+    ],
+    "dx_hall": [
+     "#e6ddcc",
+     0.85,
+     0.0
+    ],
+    "dx_lattice": [
+     "#a89490",
+     0.85,
+     0.0
+    ],
+    "dx_pink": [
+     "#d9b4b0",
+     0.85,
+     0.0
+    ],
+    "dx_sign": [
+     "#c0262c",
+     0.5,
+     0.0
+    ],
+    "dx_trim": [
+     "#f6f1e4",
+     0.8,
+     0.0
+    ],
+    "iron_dark": [
+     "#2e3236",
+     0.5,
+     0.8
+    ],
+    "tile_red": [
+     "#a54a2c",
+     0.7,
+     0.0
+    ]
+   },
+   "night": "flood"
+  },
+  "lma_hoalo": {
+   "pack": "lma-hn",
+   "size": [
+    61.32,
+    8.65,
+    115.34
+   ],
+   "min": [
+    -35.0,
+    0.0,
+    -61.87
+   ],
+   "verts": 4878,
+   "tris": 2192,
+   "tint": [],
+   "note": "Hỏa Lò prison relic: ochre street wall with glass shards and wire, the MAISON CENTRALE gatehouse, tiled ranges behind",
+   "lod": 0,
+   "landmark": {
+    "scene": "hn",
+    "key": "Q1359941",
+    "id": "hn:q1359941",
+    "front": 1.8745
+   },
+   "materials": {
+    "black": [
+     "#1c1b1a",
+     0.6,
+     0.0
+    ],
+    "dark_opening": [
+     "#2b2622",
+     0.95,
+     0.0
+    ],
+    "hoalo_band": [
+     "#efe3c2",
+     0.8,
+     0.0
+    ],
+    "hoalo_door": [
+     "#344a3c",
+     0.6,
+     0.0
+    ],
+    "hoalo_ochre": [
+     "#dba52c",
+     0.9,
+     0.0
+    ],
+    "hoalo_plinth": [
+     "#2b2926",
+     0.85,
+     0.0
+    ],
+    "hoalo_shards": [
+     "#3d5a46",
+     0.25,
+     0.0
+    ],
+    "hoalo_tile": [
+     "#6a3b29",
+     0.75,
+     0.0
+    ],
+    "iron_dark": [
+     "#2e3236",
+     0.5,
+     0.8
+    ],
+    "stone_grey": [
+     "#a9a69c",
+     0.9,
+     0.0
+    ]
+   },
+   "night": "flood"
+  },
+  "lma_longbien": {
+   "pack": "lma-hn",
+   "size": [
+    661.98,
+    22.7,
+    290.14
+   ],
+   "min": [
+    -5.371,
+    -1.0,
+    -284.269
+   ],
+   "verts": 13644,
+   "tris": 7954,
+   "tint": [],
+   "note": "Long Biên Bridge: humped steel cantilever trusses on stone piers, track in the middle, motorbike lanes outside (the part in the scene)",
+   "lod": 0,
+   "landmark": {
+    "scene": "hn",
+    "key": "Q2670019",
+    "id": "hn:q2670019",
+    "front": 2.744,
+    "deck": [
+     8.0,
+     -1.34,
+     3.18,
+     654.19,
+     278.51
+    ],
+    "site": [
+     "OSM way/874082896 (deck outline), way/28366870 (track)",
+     711.0
+    ]
+   },
+   "materials": {
+    "longbien_iron": [
+     "#6b4434",
+     0.65,
+     0.5
+    ],
+    "longbien_iron_dark": [
+     "#4f362b",
+     0.7,
+     0.5
+    ],
+    "longbien_lane": [
+     "#8e8a82",
+     0.9,
+     0.0
+    ],
+    "steel": [
+     "#9aa2a8",
+     0.35,
+     0.9
+    ],
+    "stone_grey": [
+     "#a9a69c",
+     0.9,
+     0.0
+    ],
+    "stone_light": [
+     "#d4cdbd",
+     0.85,
+     0.0
+    ]
+   },
+   "night": "flood"
+  },
+  "lma_ngocson": {
+   "pack": "lma-hn",
+   "size": [
+    43.96,
+    13.75,
+    55.02
+   ],
+   "min": [
+    -20.77,
+    -0.4,
+    -19.94
+   ],
+   "verts": 9252,
+   "tris": 8316,
+   "tint": [],
+   "note": "Ngoc Son Temple: three halls with curved roofs, Đắc Nguyệt gate, on its islet",
+   "lod": 0,
+   "landmark": {
+    "scene": "hn",
+    "key": "Q3517494",
+    "id": "hn:q3517494",
+    "front": 2.995,
+    "site": [
+     "OSM way/39168425",
+     55.0
+    ]
+   },
+   "materials": {
+    "bark": [
+     "#5c4430",
+     0.95,
+     0.0
+    ],
+    "dark_opening": [
+     "#2b2622",
+     0.95,
+     0.0
+    ],
+    "gilt": [
+     "#c99a3a",
+     0.35,
+     0.8
+    ],
+    "grass": [
+     "#6f9a4c",
+     0.95,
+     0.0
+    ],
+    "lacquer_red": [
+     "#a3221c",
+     0.4,
+     0.0
+    ],
+    "leaf": [
+     "#4f8a3c",
+     0.9,
+     0.0
+    ],
+    "leaf_dark": [
+     "#3c6e33",
+     0.9,
+     0.0
+    ],
+    "ngocson_ochre": [
+     "#d8b46a",
+     0.85,
+     0.0
+    ],
+    "ngocson_tile": [
+     "#5a3a2e",
+     0.75,
+     0.0
+    ],
+    "paving": [
+     "#bdb29c",
+     0.9,
+     0.0
+    ],
+    "stone_dark": [
+     "#6f6a60",
+     0.9,
+     0.0
+    ],
+    "stone_grey": [
+     "#a9a69c",
+     0.9,
+     0.0
+    ],
+    "stucco_trim": [
+     "#f4efe2",
+     0.75,
+     0.0
+    ],
+    "wood_dark": [
+     "#4e3322",
+     0.7,
+     0.0
+    ]
+   },
+   "night": "flood"
+  },
+  "lma_nhahatlon": {
+   "pack": "lma-hn",
+   "size": [
+    87.86,
+    34.4,
+    55.74
+   ],
+   "min": [
+    -43.045,
+    0.0,
+    -27.731
+   ],
+   "verts": 8617,
+   "tris": 5116,
+   "tint": [],
+   "note": "Hanoi Opera House: domed front pavilions, columned arched front, pediment, slate mansards, stage-house gable",
+   "lod": 0,
+   "landmark": {
+    "scene": "hn",
+    "key": "Q1186043",
+    "id": "hn:q1186043",
+    "front": 4.9864
+   },
+   "materials": {
+    "gilt": [
+     "#c99a3a",
+     0.35,
+     0.8
+    ],
+    "glass_lit": [
+     "#162433",
+     0.1,
+     0.0
+    ],
+    "nhl_column": [
+     "#f7f1e1",
+     0.6,
+     0.0
+    ],
+    "nhl_slate": [
+     "#5f645e",
+     0.6,
+     0.0
+    ],
+    "nhl_wall": [
+     "#efd38e",
+     0.85,
+     0.0
+    ],
+    "stone_light": [
+     "#d4cdbd",
+     0.85,
+     0.0
+    ],
+    "stucco_trim": [
+     "#f4efe2",
+     0.75,
+     0.0
+    ],
+    "zinc": [
+     "#8d969b",
+     0.45,
+     0.6
+    ]
+   },
+   "night": "flood"
+  },
+  "lma_nhathocuabac": {
+   "pack": "lma-hn",
+   "size": [
+    51.0,
+    33.0,
+    44.0
+   ],
+   "min": [
+    -27.2,
+    0.0,
+    -23.5
+   ],
+   "verts": 4455,
+   "tris": 2704,
+   "tint": [],
+   "note": "Cửa Bắc church: ochre gable fronts with rose windows, fluted square bell tower with a flared cap, octagonal lantern over the crossing",
+   "lod": 0,
+   "landmark": {
+    "scene": "hn",
+    "key": "Q1088224",
+    "id": "hn:q1088224",
+    "front": 4.7124
+   },
+   "materials": {
+    "cb_ochre": [
+     "#d99d1f",
+     0.85,
+     0.0
+    ],
+    "cb_ochre_shade": [
+     "#ad7a16",
+     0.85,
+     0.0
+    ],
+    "dark_opening": [
+     "#2b2622",
+     0.95,
+     0.0
+    ],
+    "glass_blue": [
+     "#3d5f78",
+     0.1,
+     0.2
+    ],
+    "iron_dark": [
+     "#2e3236",
+     0.5,
+     0.8
+    ],
+    "tile_red": [
+     "#a54a2c",
+     0.7,
+     0.0
+    ],
+    "wood_dark": [
+     "#4e3322",
+     0.7,
+     0.0
+    ]
+   },
+   "night": "flood"
+  },
+  "lma_nhathohamlong": {
+   "pack": "lma-hn",
+   "size": [
+    35.31,
+    19.19,
+    48.59
+   ],
+   "min": [
+    -18.532,
+    -0.09,
+    -26.288
+   ],
+   "verts": 3538,
+   "tris": 2580,
+   "tint": [],
+   "note": "Hàm Long church: pale Gothic front tower with a gable, clock and lancets over the door; nave and wider sanctuary",
+   "lod": 0,
+   "landmark": {
+    "scene": "hn",
+    "key": "Q1932222",
+    "id": "hn:q1932222",
+    "front": 0.4294
+   },
+   "materials": {
+    "black": [
+     "#1c1b1a",
+     0.6,
+     0.0
+    ],
+    "clock_face": [
+     "#f6f3e8",
+     0.4,
+     0.0
+    ],
+    "glass_stained": [
+     "#4a5f8a",
+     0.2,
+     0.0
+    ],
+    "hl_render": [
+     "#cfc8b8",
+     0.9,
+     0.0
+    ],
+    "hl_trim": [
+     "#ada594",
+     0.9,
+     0.0
+    ],
+    "iron_dark": [
+     "#2e3236",
+     0.5,
+     0.8
+    ],
+    "stone_light": [
+     "#d4cdbd",
+     0.85,
+     0.0
+    ],
+    "tile_old": [
+     "#7c4a36",
+     0.8,
+     0.0
+    ],
+    "wood_dark": [
+     "#4e3322",
+     0.7,
+     0.0
+    ]
+   },
+   "night": "flood"
+  },
+  "lma_nhatholon": {
+   "pack": "lma-hn",
+   "size": [
+    66.0,
+    32.97,
+    48.11
+   ],
+   "min": [
+    -31.878,
+    -0.066,
+    -26.282
+   ],
+   "verts": 7960,
+   "tris": 4500,
+   "tint": [],
+   "note": "St Joseph's Cathedral: twin square bell towers with arcaded tops, pointed portals, round window, clock and stone cross",
+   "lod": 0,
+   "landmark": {
+    "scene": "hn",
+    "key": "Q1923783",
+    "id": "hn:q1923783",
+    "front": 1.0367
+   },
+   "materials": {
+    "black": [
+     "#1c1b1a",
+     0.6,
+     0.0
+    ],
+    "clock_face": [
+     "#f6f3e8",
+     0.4,
+     0.0
+    ],
+    "glass_stained": [
+     "#4a5f8a",
+     0.2,
+     0.0
+    ],
+    "ntl_louvre": [
+     "#35332f",
+     0.8,
+     0.0
+    ],
+    "ntl_roof": [
+     "#b28174",
+     0.75,
+     0.0
+    ],
+    "ntl_stain": [
+     "#56534e",
+     0.95,
+     0.0
+    ],
+    "ntl_stone": [
+     "#807d77",
+     0.9,
+     0.0
+    ],
+    "ntl_trim": [
+     "#64615c",
+     0.9,
+     0.0
+    ],
+    "stone_light": [
+     "#d4cdbd",
+     0.85,
+     0.0
+    ],
+    "white": [
+     "#f7f7f2",
+     0.6,
+     0.0
+    ],
+    "wood_dark": [
+     "#4e3322",
+     0.7,
+     0.0
+    ]
+   },
+   "night": "flood"
+  },
+  "lma_oquanchuong": {
+   "pack": "lma-hn",
+   "size": [
+    12.03,
+    10.88,
+    19.56
+   ],
+   "min": [
+    -6.014,
+    0.0,
+    -9.782
+   ],
+   "verts": 2138,
+   "tris": 1224,
+   "tint": [],
+   "note": "Ô Quan Chưởng city gate: three arches, brick wings with lattice parapets, the watch pavilion over the main arch",
+   "lod": 0,
+   "landmark": {
+    "scene": "hn",
+    "key": "Ô Quan Chưởng",
+    "id": "hn:o-quan-chuong-700627452",
+    "front": 1.3352
+   },
+   "materials": {
+    "black": [
+     "#1c1b1a",
+     0.6,
+     0.0
+    ],
+    "dark_opening": [
+     "#2b2622",
+     0.95,
+     0.0
+    ],
+    "gilt": [
+     "#c99a3a",
+     0.35,
+     0.8
+    ],
+    "oqc_brick": [
+     "#8b4a36",
+     0.95,
+     0.0
+    ],
+    "oqc_lattice": [
+     "#8a8476",
+     0.9,
+     0.0
+    ],
+    "oqc_plaster": [
+     "#c4bfb2",
+     0.9,
+     0.0
+    ],
+    "oqc_trim": [
+     "#d8d3c6",
+     0.85,
+     0.0
+    ],
+    "stone_dark": [
+     "#6f6a60",
+     0.9,
+     0.0
+    ],
+    "tile_old": [
+     "#7c4a36",
+     0.8,
+     0.0
+    ]
+   },
+   "night": "flood"
+  },
+  "lma_quansu": {
+   "pack": "lma-hn",
+   "size": [
+    79.28,
+    16.0,
+    74.9
+   ],
+   "min": [
+    -39.608,
+    0.0,
+    -37.278
+   ],
+   "verts": 8173,
+   "tris": 6198,
+   "tint": [],
+   "note": "Quán Sứ pagoda: three-tier tam quan gate on the street, brick yard, square main hall on a platform with a red-columned gallery and two-tier curved roof",
+   "lod": 0,
+   "landmark": {
+    "scene": "hn",
+    "key": "Q7273080",
+    "id": "hn:q7273080",
+    "front": 5.0353
+   },
+   "materials": {
+    "dark_opening": [
+     "#2b2622",
+     0.95,
+     0.0
+    ],
+    "gilt": [
+     "#c99a3a",
+     0.35,
+     0.8
+    ],
+    "iron_green": [
+     "#3e5b4c",
+     0.55,
+     0.7
+    ],
+    "lacquer_red": [
+     "#a3221c",
+     0.4,
+     0.0
+    ],
+    "quansu_brick": [
+     "#a8644a",
+     0.9,
+     0.0
+    ],
+    "quansu_door": [
+     "#6e2a1e",
+     0.55,
+     0.0
+    ],
+    "quansu_tile": [
+     "#7a3a26",
+     0.75,
+     0.0
+    ],
+    "quansu_white": [
+     "#f1ece0",
+     0.8,
+     0.0
+    ],
+    "quansu_yellow": [
+     "#e2b443",
+     0.85,
+     0.0
+    ],
+    "stone_grey": [
+     "#a9a69c",
+     0.9,
+     0.0
+    ],
+    "stone_light": [
+     "#d4cdbd",
+     0.85,
+     0.0
+    ],
+    "wood_dark": [
+     "#4e3322",
+     0.7,
+     0.0
+    ]
+   },
+   "night": "flood"
+  },
+  "lma_thapbut": {
+   "pack": "lma-hn",
+   "size": [
+    10.3,
+    12.27,
+    10.39
+   ],
+   "min": [
+    -5.15,
+    -0.2,
+    -5.15
+   ],
+   "verts": 1782,
+   "tris": 1656,
+   "tint": [],
+   "note": "Pen Tower: five-tier stone tower with a brush tip on its rock mound",
+   "lod": 0,
+   "landmark": {
+    "scene": "hn",
+    "key": "Tháp Bút",
+    "id": "hn:thap-but-1580455261",
+    "front": 0.0
+   },
+   "materials": {
+    "dark_opening": [
+     "#2b2622",
+     0.95,
+     0.0
+    ],
+    "leaf": [
+     "#4f8a3c",
+     0.9,
+     0.0
+    ],
+    "leaf_dark": [
+     "#3c6e33",
+     0.9,
+     0.0
+    ],
+    "moss": [
+     "#7f8a5e",
+     0.95,
+     0.0
+    ],
+    "stone_dark": [
+     "#6f6a60",
+     0.9,
+     0.0
+    ],
+    "stone_grey": [
+     "#a9a69c",
+     0.9,
+     0.0
+    ],
+    "thapbut_stone": [
+     "#9d9a8f",
+     0.9,
+     0.0
+    ],
+    "thapbut_weather": [
+     "#6c6a62",
+     0.95,
+     0.0
+    ]
+   },
+   "night": "flood"
+  },
+  "lma_thaprua": {
+   "pack": "lma-hn",
+   "size": [
+    22.16,
+    9.71,
+    26.35
+   ],
+   "min": [
+    -11.19,
+    -0.4,
+    -12.23
+   ],
+   "verts": 7433,
+   "tris": 5346,
+   "tint": [],
+   "note": "Turtle Tower: four-level tower with pointed arches on its islet",
+   "lod": 0,
+   "landmark": {
+    "scene": "hn",
+    "key": "Q1134533",
+    "id": "hn:q1134533",
+    "front": 0.0,
+    "site": [
+     "OSM way/9566428",
+     26.4
+    ]
+   },
+   "materials": {
+    "dark_opening": [
+     "#2b2622",
+     0.95,
+     0.0
+    ],
+    "grass": [
+     "#6f9a4c",
+     0.95,
+     0.0
+    ],
+    "iron_dark": [
+     "#2e3236",
+     0.5,
+     0.8
+    ],
+    "stone_dark": [
+     "#6f6a60",
+     0.9,
+     0.0
+    ],
+    "thaprua_band": [
+     "#8a3a2a",
+     0.85,
+     0.0
+    ],
+    "thaprua_plaster": [
+     "#bdb6a1",
+     0.9,
+     0.0
+    ],
+    "thaprua_roof": [
+     "#6b6658",
+     0.8,
+     0.0
+    ],
+    "thaprua_stain": [
+     "#7a7565",
+     0.95,
+     0.0
+    ]
+   },
+   "night": "flood"
+  },
+  "lma_thehuc": {
+   "pack": "lma-hn",
+   "size": [
+    51.17,
+    7.25,
+    17.45
+   ],
+   "min": [
+    -0.257,
+    -0.6,
+    -4.566
+   ],
+   "verts": 7843,
+   "tris": 5070,
+   "tint": [],
+   "note": "The Huc Bridge: red arched wooden bridge of 15 spans, and the Đài Nghiên gate",
+   "lod": 0,
+   "landmark": {
+    "scene": "hn",
+    "key": "Q10752403",
+    "id": "hn:q10752403",
+    "front": 1.6705
+   },
+   "materials": {
+    "dainghien_plaster": [
+     "#b9ad94",
+     0.9,
+     0.0
+    ],
+    "stone_dark": [
+     "#6f6a60",
+     0.9,
+     0.0
+    ],
+    "stone_grey": [
+     "#a9a69c",
+     0.9,
+     0.0
+    ],
+    "stone_light": [
+     "#d4cdbd",
+     0.85,
+     0.0
+    ],
+    "thehuc_deck": [
+     "#6e4b32",
+     0.75,
+     0.0
+    ],
+    "thehuc_red": [
+     "#8c1712",
+     0.45,
+     0.0
+    ],
+    "tile_old": [
+     "#7c4a36",
+     0.8,
      0.0
     ]
    },
@@ -3978,5 +5203,5 @@
   "boats",
   "animals"
  ],
- "total_bytes": 957578
+ "total_bytes": 1737546
 }

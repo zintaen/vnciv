@@ -172,8 +172,9 @@ export function createStream(world, o) {
     if (dead) return;
     const tn = now();
     if (!busy && needSelect(last, mx, my, tn, how)) { last = { x: mx, y: my, at: tn, how }; select(mx, my, how); }
-    // retire selected-out tiles only when nothing is waiting to be built (their replacements are in)
-    if (!queue.length) for (const v of tiles.values()) if (v.retire && v.died == null) v.died = tn;
+    // retire selected-out tiles only when nothing is waiting to be built (their replacements are in), or at once past
+    // LIVE_MAX (a slow phone's queue is seldom empty: old scenes' tiles piled up to 130+, ~30 MB, tools/perf_heap.py)
+    if (!queue.length || tiles.size > (phone ? 64 : 160)) for (const v of tiles.values()) if (v.retire && v.died == null) v.died = tn;
     for (const [k, v] of tiles) {
       const f = fadeAt(v.born, v.died, tn);
       for (const m of v.mats) { m.opacity = f; m.transparent = f < 1; m.depthWrite = f > 0.5; }

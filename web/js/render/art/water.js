@@ -51,7 +51,7 @@ export function drawWater(ctx, vp, w, cells, opts = {}) {
   const Rpx = opts.Rpx ?? w.grid.R * s;
   const o = { ...opts, s, Rpx, lod: opts.lod ?? lodFor(Rpx), cells };
   worldT(ctx, vp);
-  blendWaterTiles(ctx, w, cells, Rpx, vp);
+  o.seaField = blendWaterTiles(ctx, w, cells, Rpx, vp);
   drawOceanTexture(ctx, vp, o);
   worldT(ctx, vp);
   drawWaterGlyphs(ctx, cells, w, o);
@@ -62,9 +62,9 @@ export function drawWater(ctx, vp, w, cells, opts = {}) {
  *  the shallows round the coast and the islands have no hex outline. Without a DOM canvas (node), each sea cell whose
  *  colour differs from a sea neighbour spreads its own colour over its edges with a soft radial falloff. */
 function blendWaterTiles(ctx, w, cells, Rpx, vp) {
-  const F = vp?.x1 != null && seaField(w);
-  if (F) { ctx.save(); blitField(ctx, F, vp); ctx.restore(); return; }
-  if (Rpx < 6 || !w.rgb) return;
+  const F = vp?.x1 != null && Rpx >= 3 && seaField(w); // (from hex radius 3 px: at national zoom a hex is a pixel or two)
+  if (F) { ctx.save(); blitField(ctx, F, vp); ctx.restore(); return true; }
+  if (Rpx < 6 || !w.rgb) return false;
   const { grid, water, rgb } = w;
   const R = grid.R, r1 = R * 1.25;
   for (const i of cells) {
@@ -277,7 +277,7 @@ export function drawWaterGlyphs(ctx, cells, w, opts = {}) {
       nLake++;
       if (dist[i] >= 2) deep.push(x, y, dist[i] >= 3 ? 0.22 : 0.13);
     }
-    if (wt === WATER_COAST) {
+    if (wt === WATER_COAST && !opts.seaField) { // (the blurred sea field shows the shelf edge already; along hex edges it reads as a hex ring)
       for (let d = 0; d < 6; d++) {
         const j = grid.neighbour(i, d);
         if (j < 0 || water[j] !== WATER_OCEAN) continue;

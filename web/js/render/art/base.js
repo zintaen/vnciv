@@ -16,7 +16,8 @@ import { shoreRegions } from "./water.js";
 import { makePattern } from "./sprites.js";
 
 const PX_PER_HEX = 3; // raster pixels across a hex (flat to flat)
-const BLUR_PASSES = 3, SEA_BLUR_PASSES = 6;
+const BLUR_PASSES = 3;
+const SEA_PX = 2, SEA_BLUR_PASSES = 8; // the sea's: coarser, blurred over ≈ a hex (σ 2.3 px) so depth steps lose their hex scallops; ~30 ms once
 const FIELD_RPX = [3, 5.5]; // hex radius (css px) over which the field fades in // box blur radius 1, three times: ≈ a gaussian of 1.4 px (≈ half a hex)
 const cache = new WeakMap(); // world → {cols, F}: the terrain field, and the last lens field
 
@@ -39,7 +40,7 @@ export const isSea = (w) => (i) => w.water[i] === 1 || w.water[i] === 2;
 export function seaField(w) {
   let c = cache.get(w);
   if (!c) cache.set(w, (c = { terrain: null, lens: null, lensCols: null }));
-  return c.sea === undefined ? (c.sea = buildField(w, w.terrainColors, PX_PER_HEX, isSea(w), SEA_BLUR_PASSES)) : c.sea;
+  return c.sea === undefined ? (c.sea = buildField(w, w.terrainColors, SEA_PX, isSea(w), SEA_BLUR_PASSES)) : c.sea;
 }
 
 /** Draw a field's part under the view (world transform), scaled up with bilinear smoothing. */

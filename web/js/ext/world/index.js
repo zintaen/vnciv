@@ -123,7 +123,7 @@ export function edgeFade(sc, x, y) {
 // one scratch canvas for a square's veil and streets (allocated at street zoom only, grown as needed)
 let scratchCv = null;
 function scratch(w, h) {
-  scratchCv ??= document.createElement("canvas");
+  if (!scratchCv) { scratchCv = document.createElement("canvas"); scratchCv.dataset.composite = "1"; } // (web/dev/sweep.js: not a sprite)
   if (scratchCv.width < w || scratchCv.height < h) { scratchCv.width = Math.max(scratchCv.width, w); scratchCv.height = Math.max(scratchCv.height, h); }
   const g = scratchCv.getContext("2d");
   g.setTransform(1, 0, 0, 1, 0, 0);

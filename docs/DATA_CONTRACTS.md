@@ -2397,8 +2397,9 @@ rows when the file is missing); traffic keeps one-way streets and OSM turn restr
 street of the squares from hex radius 110 px (ext/world, switch `streets`, group transport, on by default) with
 one-way arrows and mapped lights from 250 px. Inside the squares the illustrative city tile art fades under a land-coloured veil (owner
 decision 2026-11-30): alpha 0 at hex radius 110 px rising smoothly (smoothstep, 0.05 steps, following the settled
-zoom) to 0.94 at 170 px, feathered over the square's last 160 m; the streets draw above the city tiles (z 61) and come
-in with it. Within the 5 ms cache budget: alleys and service roads from 220 px, footways from 450 px, casings where a street is
+zoom) to 0.94 at 170 px; the streets draw above the city tiles (z 61) and come in with it. Veil and streets are drawn
+on a scratch canvas and faded out together towards the square's edge (full from 650 m inside it, gone 150 m inside it,
+smoothstep; the shared traffic fades the same way, `edgeFade`), so the square never reads as a box. Within the 5 ms cache budget: alleys and service roads from 220 px, footways from 450 px, casings where a street is
 2 px wide; per tile and class the edges are chained end to end into single sub-paths and simplified to 2.5 m (under a
 pixel at the closest zoom), stroked per 500 m tile (only the tiles in view) with butt caps and bevel joins (the same
 at these widths); a street under 1.5 px is drawn at 1 px at most (canvas hairlines, ~15× faster); arrows are one fill,

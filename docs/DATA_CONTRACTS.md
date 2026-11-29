@@ -1697,7 +1697,8 @@ command; `--game --check` range-reads the public URL and compares it with the lo
   G0) and two archipelago scenes, `hoang-sa` (Đảo Hoàng Sa, Đà Nẵng) and `truong-sa` (Đảo Trường Sa Lớn, Khánh Hòa).
   `hoang-sa` carries `occupied_since: 1974` and `occupier_built: true`: its buildings and roads are structures built by
   a foreign force during the occupation since 1974, as mapped in OpenStreetMap. They are drawn plain grey (no shop-front
-  kit, tanks, traffic, walkers, vendors, boats or trains), names are Vietnamese only (OSM `name:vi`; none = unnamed, no
+  kit, tanks, power poles, street lamps, traffic, walkers, vendors, boats or trains; the welcome card and note line
+  only describe what is drawn), names are Vietnamese only (OSM `name:vi`; none = unnamed, no
   `name_en`), and the scene shows "Chủ quyền Việt Nam. Các công trình trên đảo do nước ngoài xây dựng trong thời gian
   chiếm đóng (từ 1974)." on its note line and in the prompt near each building (pipeline/build/game_city.py `OCCUPIED`,
   `OCCUPIER_RULE`). The country layer (game_country.py) keeps the structures in the Hoàng Sa box (its islands in

@@ -172,6 +172,10 @@ export default {
   // G1
   "Change city (C): go straight to another city": "Đổi thành phố (C): đến thẳng một thành phố khác",
   "Change city": "Đổi thành phố",
+  "Buildings: OpenStreetMap footprints, heights from OSM or the GHSL 100 m average, drawn as plain shapes.":
+    "Nhà: đường viền từ OpenStreetMap, chiều cao từ OSM hoặc mức trung bình ô 100 m của GHSL, vẽ thành khối đơn giản.",
+  "The buildings are drawn as plain shapes from footprint and height, not mapped one by one.":
+    "Các công trình được vẽ thành khối đơn giản từ đường viền và chiều cao, không phải đo vẽ từng cái.",
   "Facades, roofs, signs, trees, poles and lamps are drawn in one style from footprint and height, not mapped one by one.":
     "Mặt tiền, mái, biển hiệu, cây, cột điện và đèn đường được vẽ theo một phong cách từ đường viền và chiều cao nhà, không phải đo vẽ từng cái.",
   "Preview of your character, turning": "Xem trước nhân vật của bạn, đang xoay",

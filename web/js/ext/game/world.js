@@ -866,7 +866,8 @@ export function buildWorld(C, opts) {
   // matching cheap one farther; the wires hang from the crossarms' insulators (lateral offset, height, sag)
   const poles = [], wires = [], lamps = [], WIRE = [[0.95, 9.55, 0.55], [-0.95, 9.55, 0.6], [0.75, 8.75, 0.75], [-0.75, 8.75, 0.8]];
   let prev = null;
-  along2([2, 3, 4], 32, [1], phone ? 500 : 1600, (x, y, hd) => {
+  // (occupier_built: no street furniture among the structures built under the occupation, like the shop fronts)
+  if (!occ) along2([2, 3, 4], 32, [1], phone ? 500 : 1600, (x, y, hd) => {
     poles.push([x, y, hd]);
     if (prev && Math.hypot(prev[0] - x, prev[1] - y) < 45) { // the next pole on (most likely) the same street
       const g0 = ground(prev[0], prev[1]), g1 = ground(x, y);
@@ -880,7 +881,7 @@ export function buildWorld(C, opts) {
     }
     prev = [x, y, hd];
   });
-  along2([0, 1, 2], 38, [-1], phone ? 300 : 900, (x, y, hd, sd) => lamps.push([x, y, hd, sd]), false);
+  if (!occ) along2([0, 1, 2], 38, [-1], phone ? 300 : 900, (x, y, hd, sd) => lamps.push([x, y, hd, sd]), false);
   let poleFar = null;
   if (poles.length) {
     poleFar = instanced(merge([[new CylinderGeometry(0.11, 0.18, 10, 6), "#b9b4aa", M(0, 5, 0)], [box(2.2, 0.12, 0.12), "#8f8a80", M(0, 9.4, 0)], [box(1.8, 0.12, 0.12), "#8f8a80", M(0, 8.6, 0)], [box(0.9, 0.7, 0.6), "#8a8d8f", M(0, 6.9, 0.35)]]), new MeshLambertMaterial({ vertexColors: true }), poles.length);

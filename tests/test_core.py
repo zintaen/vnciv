@@ -16,5 +16,15 @@ class CoreNodeTests(unittest.TestCase):
                 self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
 
 
+    def test_pure(self):
+        """The core modules run in node and in both views: no DOM, no three.js, no unseeded randomness."""
+        for p in (ROOT / "web/js/core").glob("*.js"):
+            if p.name.endswith(".test.mjs"):
+                continue
+            s = p.read_text()
+            for bad in ("document.", "window.", "vendor/three", "Math.random", "../ext/game/"):
+                self.assertNotIn(bad, s, f"{p.name}: {bad}")
+
+
 if __name__ == "__main__":
     unittest.main()

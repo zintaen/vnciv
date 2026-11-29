@@ -426,3 +426,40 @@ export function styleOf(row, box, area) {
   if (h >= 15) return "mid";
   return area > 1200 ? "hall" : "house";
 }
+
+// --- look: OSM building tags (web/data/game/look/<id>.json, DATA_CONTRACTS "Building tags sidecar") ----------------
+/** The sidecar → Map "cx,cy" → {type, roof, year, material, roofMaterial, colour} (table strings; "" / 0 = none). */
+export function lookTags(L) {
+  const m = new Map(), T = L?.tables;
+  if (!T || !Array.isArray(L.b)) return m;
+  for (const [cx, cy, ty, rf, yr, ma, rm, co] of L.b)
+    m.set(`${cx},${cy}`, { type: T.type[ty] || "", roof: T.roof[rf] || "", year: yr || 0, material: T.material[ma] || "", roofMaterial: T.roof_material[rm] || "", colour: co || "" });
+  return m;
+}
+/** A scene building row's join key: the rounded mean of its vertices (as game_look.py keys it). */
+export function lookKey(row) {
+  let sx = 0, sy = 0, n = 0;
+  for (let i = 2; i + 1 < row.length; i += 2) { sx += row[i]; sy += row[i + 1]; n++; }
+  return n ? `${Math.floor(sx / n + 0.5)},${Math.floor(sy / n + 0.5)}` : "";
+}
+/** The style a tagged building gets (styleOf's guess, corrected where the OSM type says otherwise; h in metres). */
+export function lookStyle(st, tag, h) {
+  const ty = tag?.type;
+  if (!ty || st === "plain") return st; // (no height: keep the plain box)
+  if (ty === "industrial") return h <= 24 ? "hall" : st;
+  if (ty === "office" || ty === "hotel") return h >= 24 ? "tower" : st === "tube" || st === "house" ? "mid" : st;
+  if (ty === "apt") return h >= 10 && st !== "tower" ? "mid" : st;
+  if ((ty === "house" || ty === "villa") && st === "hall") return "house";
+  return st;
+}
+/** The roof a tag asks for: "flat" | "ngoi" (gable, tiles) | "hip" | "ton" (one slope, sheet) | "tonlow" (gable,
+ * sheet) | null (no say: the guess stays). roof:material metal → sheet, roof_tiles → tiles. */
+export function lookRoof(tag) {
+  const s = tag?.roof, metal = tag?.roofMaterial === "metal";
+  if (!s) return tag?.roofMaterial === "roof_tiles" ? "hip" : null;
+  if (s === "flat") return "flat";
+  if (s === "skillion") return "ton";
+  if (s === "hipped" || s === "half-hipped" || s === "pyramidal" || s === "mansard") return metal ? "tonlow" : "hip";
+  if (s === "gabled" || s === "gambrel" || s === "saltbox") return metal ? "tonlow" : "ngoi";
+  return null; // dome, onion, round: the kit's landmarks draw those
+}

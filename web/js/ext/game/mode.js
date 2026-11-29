@@ -28,9 +28,13 @@ const FRAME_MS = 1000 / 30; // (G5d: WALK 1.4 / RUN 3.8 m/s, live.js: the chibi 
 const M_UNIT = 200; // metres per atlas map unit
 // the motorbike ban on expressways: Law 36/2024/QH15 on road traffic order and safety, Article 25(3) (in force 2025-01-01)
 const wrapA = (a) => Math.atan2(Math.sin(a), Math.cos(a));
-const GFX = "vnciv-game-gfx"; // this browser's graphics choice: "fx" (effects on, the default) or "plain"
+const GFX = "vnciv-game-gfx"; // this browser's graphics choice: "auto" (the default), "real" or "clean" (look/tier.js readPref; old "fx"/"plain" map onto it)
 const soundSaved = () => { try { return localStorage.getItem("vnciv-game-sound") === "on"; } catch { return false; } };
-const gfxGet = () => { try { return localStorage.getItem(GFX) || "fx"; } catch { return "fx"; } };
+const gfxGet = () => { try { return localStorage.getItem(GFX) || "auto"; } catch { return "auto"; } };
+const store = () => { try { return localStorage; } catch { return null; } };
+/** The tier this scene starts in (the ⚙️ choice, else this device's stored verdict, look/tier.js): the clean one
+ * builds the kit from its LOD1 models (assets.js setLite). */
+const liteStart = () => { const p = gfxGet(); if (p === "clean" || p === "plain") return true; if (p === "real") return false; try { return JSON.parse(localStorage.getItem("vnciv-game-tier") || "null")?.tier === "clean"; } catch { return false; } };
 const PRIVACY = () => [
   t("If you create an account we keep: your email (only to send a PIN reset code), a salted hash of your PIN (never the PIN itself), your display name, home province and avatar look."),
   t("Your generation, former home province and anything else you pick stay in this browser and are never sent. We never ask for or store age or gender."),
@@ -139,7 +143,7 @@ class Session {
       this.onPop = () => { this.popped = true; this.back(); if (S === this) { this.popped = false; history.pushState({ gm: 1 }, "", this.url(this.cityId)); } };
       addEventListener("popstate", this.onPop);
     } catch { /* a sandbox without history writes: Back keeps its usual meaning */ }
-    [this.W, this.man, this.pass, this.SM] = await Promise.all([import("./world.js"), K.listCities(), K.loadPassport().catch(() => null), import("./stream.js")]);
+    [this.W, this.man, this.pass, this.SM, this.LK] = await Promise.all([import("./world.js"), K.listCities(), K.loadPassport().catch(() => null), import("./stream.js"), import("./look/shade.js")]);
     this.importMs = Math.round(performance.now() - this.t0);
     if (S !== this) return;
     // no teleport (Anh, 2026-11-29): a returning player resumes their own scene and spot, a new one starts in the home
@@ -194,10 +198,11 @@ class Session {
     // the asset kit (assets.js: GLB models; core packs + the scene's landmarks) loads alongside; it never fails the scene.
     // G1.6: only the packs the first view is built from (houses, props, landmarks) before it; the rest (assets.js LATE)
     // and the detail textures and country layer after the first frame
-    const kitA = import("./assets.js");
+    const kitA = import("./assets.js").then((A) => { A.setLite?.(liteStart()); return A; });
     let late = [];
     const kit = kitA.then((A) => A.packsFor(id).then((all) => { late = all.filter((p) => A.LATE.includes(p)); return A.loadKit(all.filter((p) => !A.LATE.includes(p))); })).catch((e) => console.warn("game: no asset kit", e));
-    try { [C] = await Promise.all([K.loadCity(id, { prefer: this.entry(id)?.fallback ? "json" : "archive" }), kit]); } catch (err) { // the site's own copy first: one request, no archive round trips
+    let look = null;
+    try { [C, , look] = await Promise.all([K.loadCity(id, { prefer: this.entry(id)?.fallback ? "json" : "archive" }), kit, K.loadLook(id)]); C = { ...C, look }; } catch (err) { // the site's own copy first: one request, no archive round trips
       console.warn("game: scene", id, err);
       if (S !== this) return false;
       this.toast(t("This city could not load. Check the connection and try again."));
@@ -212,12 +217,15 @@ class Session {
     this.addStamps(C);
     // G5d: the country stream, the locals and the renderer outlive the scene (nothing re-created, nothing pops)
     this.live.drop(); this.stream?.root.removeFromParent(); this.me?.removeFromParent(); this.me?.userData.dispose?.();
+    this.look?.dispose();
     this.world?.dispose(!!this.renderer && this.world.renderer === this.renderer);
     for (const id of [...this.peers.keys()]) this.dropPeer(id);
     this.bubbles = [];
     this.el.classList.remove("gm-intro");
     this.C = C; this.cityId = id;
-    this.world = this.W.buildWorld(C, { phone: this.phone, canvas: this.canvas, post: gfxGet() !== "plain", gpu, stream: true, renderer: this.renderer });
+    this.world = this.W.buildWorld(C, { phone: this.phone, canvas: this.canvas, post: gfxGet() !== "plain" && gfxGet() !== "clean", gpu, stream: true, renderer: this.renderer });
+    // the look (look/shade.js): "real" or "clean" by the ⚙️ choice, the device's tier and the adaptive ladder
+    this.look = this.LK.attachLook(this.world, { phone: this.phone, pref: gfxGet(), store: store(), prev: this.look });
     if (!gpu) this.renderer = this.world.renderer;
     if (!this.stream) this.stream = this.SM.createStream(this.world, { frame: C.map, base: this.world.base, half: C.half_m, phone: this.phone });
     else { this.stream.setFrame(C.map, this.world.base, C.half_m); this.stream.attach(this.world); }
@@ -516,21 +524,26 @@ class Session {
     s.set(!s.on); this.soundBtn();
     this.toast(s.on ? t("Ambient sound on") : t("Ambient sound off"));
   }
-  /** Graphics: effects (the post chain) on or off; kept in this browser. */
+  /** Graphics: Tự động / Chân thực / Nhẹ (look/shade.js), kept in this browser; ambient sound volume. */
   settingsDialog() {
-    const fx = gfxGet() !== "plain";
+    const p = gfxGet() === "plain" ? "clean" : gfxGet() === "fx" ? "auto" : gfxGet(), now = this.look?.state();
+    const opt = (v, label) => `<label class="gm-check"><input type="radio" name="gfx" value="${v}"${p === v ? " checked" : ""} style="padding:0;margin:2px 0 0"> ${esc(label)}</label>`;
     const d = this.dialog(`<h2>⚙️ ${esc(t("Settings"))}</h2>
       <form class="gm-form" novalidate>
-        <label class="gm-check"><input type="checkbox" name="fx"${fx ? " checked" : ""}> ${esc(t("Effects: miniature focus blur, soft shadows in corners, glow of the lights at night, colour grading"))}</label>
-        <p class="gm-muted">${esc(this.phone ? t("Phones get a lighter set of effects. Turn them off if the game runs slowly.") : t("Turn them off if the game runs slowly."))}</p>
+        <fieldset class="gm-fs" style="border:0;margin:0;padding:0;display:grid;grid-template-columns:1fr;gap:4px"><legend style="padding:0;margin-bottom:2px">${esc(t("Graphics"))}</legend>
+        ${opt("auto", t("Automatic (by this device)"))}${opt("real", t("Realistic"))}${opt("clean", t("Light"))}</fieldset>
+        <p class="gm-muted gm-look">${esc(t("Realistic: lifelike materials, soft shadows, sky light and reflections. Light: the same city, simpler lighting, for slower devices."))}${now ? ` ${esc(t("Now: {look}", { look: now.tier === "real" ? t("Realistic") : t("Light") }))}` : ""}</p>
         <label class="gm-check">${esc(t("Ambient sound volume"))} <input type="range" name="vol" min="0" max="1" step="0.05" value="${this.snd?.volume ?? 0.6}"></label>
         <p class="gm-muted">${esc(t("Ambient sound: CC0 recordings from Freesound, made in your browser where none fits. Off by default; use the speaker button."))}</p>
         <div class="gm-row"><button type="button" class="gm-btn" data-act="close-dialog">${esc(t("Close"))}</button></div>
-      </form>`, "input[name=fx]");
+      </form>`, "input[name=gfx]:checked");
     d.querySelector("input[name=vol]").addEventListener("input", async (e) => (await this.loadSound())?.setVolume(e.target.value));
-    d.querySelector("input[name=fx]").addEventListener("change", (e) => {
-      try { localStorage.setItem(GFX, e.target.checked ? "fx" : "plain"); } catch { /* private mode: this session only */ }
-      this.world?.setPost(e.target.checked); this.resize(); this.render();
+    for (const r of d.querySelectorAll("input[name=gfx]")) r.addEventListener("change", (e) => {
+      try { localStorage.setItem(GFX, e.target.value); } catch { /* private mode: this session only */ }
+      if (this.look) this.look.set(e.target.value); else this.world?.setPost(e.target.value !== "clean");
+      this.resize(); this.render();
+      const n = this.look?.state(), el = d.querySelector(".gm-look");
+      if (n && el) el.textContent = `${t("Realistic: lifelike materials, soft shadows, sky light and reflections. Light: the same city, simpler lighting, for slower devices.")} ${t("Now: {look}", { look: n.tier === "real" ? t("Realistic") : t("Light") })}`;
     });
   }
   /** The world clock at this scene (core/clock.js worldAt, the same as the 2D atlas): the live GFS rain and cloud on
@@ -964,7 +977,7 @@ class Session {
     this.live?.drop(); this.uninstallCulture?.();
     this.stream?.dispose(); this.stream = null;
     const rr = this.world?.renderer;
-    this.world?.dispose(true); rr?.dispose(); // (the renderer is the session's, G5d)
+    this.look?.dispose(); this.world?.dispose(true); rr?.dispose(); // (the renderer is the session's, G5d)
     this.el.remove();
     for (const n of this.inert || []) n.inert = false;
     this.play?.detach(); // G3 hook

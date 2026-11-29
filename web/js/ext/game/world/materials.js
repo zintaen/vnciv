@@ -5,7 +5,7 @@ import {
 import { buildings, polygons, ribbons, scatter, hex3, MAT, roadIndex, oldFabric, inside, heightGrid, zebras } from "../geom.js";
 import { postChain } from "../post.js";
 import { createRain } from "../rain.js";
-import { getAsset, kitMaterial, kitPatch } from "../assets.js"; // the GLB kit (G1.5 assets stream); every use keeps a procedural fallback
+import { getAsset, kitMaterial, kitPatch, lodPatch } from "../assets.js"; // the GLB kit (G1.5 assets stream); every use keeps a procedural fallback
 import { rng, pathOf, planVehicles, roadEnds, vehicleAt, planCrowd, walkerAt, heightAt, decodeLook, LOOK, along, blocker } from "../logic.js";
 import { VEH, PAL, SHIRTS, mixFor, pick } from "../../street/mix.js";
 
@@ -203,6 +203,7 @@ function holed(m, tag = "") {
         .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n{ float kl = dot(vColor.rgb, vec3(0.3, 0.59, 0.11)); totalEmissiveRadiance += vec3(1.0, 0.72, 0.42) * 0.9 * uLamps * vKl * step(kl, 0.16) * step(vColor.r + 0.04, vColor.b); }");
     }
     Object.assign(s.uniforms, HOLE);
+    if (tag !== "kit") lodPatch(s); // (the building tiles' and trees' near/far crossfade; kitPatch has its own)
     if (tag === "box") {
       Object.assign(s.uniforms, KITU);
       s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute vec2 kitc;\nuniform vec3 uKit;")

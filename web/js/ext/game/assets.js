@@ -17,12 +17,14 @@ let env = null; // {fetch, base}: the browser's by default; tests pass their own
 const E = () => (env ??= { fetch: (...a) => fetch(...a), base: document.baseURI });
 const url = (p) => new URL(`assets/game/${p}`, E().base).href;
 let kit = null; // kit.json (promise)
+let lodMan = null; // lod.json (promise; null when kit.json names none)
+const lods = new Map(); // name → its lod.json entry, lods[] cut to the levels loaded
 const packs = new Map(); // pack → promise of Map(name → geometry)
 const ready = new Map(); // name → geometry, once its pack is in
 const mats = new Map();
 
 /** Tests (or a non-browser host) set fetch/base; resets the caches. */
-export function configure(o) { env = { fetch: (...a) => fetch(...a), base: globalThis.document?.baseURI, ...o }; kit = null; packs.clear(); ready.clear(); mats.clear(); }
+export function configure(o) { env = { fetch: (...a) => fetch(...a), base: globalThis.document?.baseURI, ...o }; kit = null; lodMan = null; packs.clear(); ready.clear(); mats.clear(); lods.clear(); }
 
 /** The manifest (web/assets/game/kit.json); null when it cannot be read. */
 export function manifest() {
@@ -82,24 +84,78 @@ export function loadPack(pack) {
       if (!buf) throw new Error("no DecompressionStream");
       const m = await parsePack(buf);
       for (const [n, g] of m) ready.set(n, g);
+      await loadLods(k, pack).catch((e) => console.warn("game assets: LOD", pack, e.message)); // (LOD0 alone is fine)
       return m;
     })().catch((e) => { console.warn("game assets:", e.message); return new Map(); }));
   }
   return packs.get(pack);
 }
 
+/** The coarser levels of a pack's assets (lod.json, tools/lod.py), registered as "<name>@<level>". */
+async function loadLods(k, pack) {
+  if (!k?.lod) return;
+  const man = await (lodMan ??= E().fetch(url(k.lod)).then((r) => (r.ok ? r.json() : null)).catch(() => null));
+  const mine = Object.entries(man?.assets || {}).filter(([, e]) => e.pack === pack && e.kind === "kit");
+  const files = new Set(mine.flatMap(([, e]) => e.lods.filter((l) => l.level > 0).map((l) => l.file)));
+  const got = new Set();
+  await Promise.all([...files].map(async (f) => {
+    const r = await E().fetch(url(f));
+    if (!r.ok) throw new Error(`${f}: HTTP ${r.status}`);
+    const lv = +f.match(/-l(\d)\.glb/)[1];
+    for (const [n, g] of await parsePack(await gunzip(await r.arrayBuffer()))) { ready.set(`${n}@${lv}`, g); got.add(`${n}@${lv}`); }
+  }));
+  for (const [n, e] of mine) lods.set(n, { ...e, lods: e.lods.filter((l) => l.level === 0 || got.has(`${n}@${l.level}`)) });
+}
+
+let lite = false;
+/** The look's clean tier (weak devices): getAsset(name) gives the asset's LOD1 when it has one (lod.json); set it
+ * before the scene is built. */
+export function setLite(on) { lite = !!on; }
+
+/** An asset's LOD entry ({radius, lods: [{level, screen, tris, …}]}, look/lod.js reads it) or null (one level only).
+ * getAsset(`${name}@${level}`) gives a coarser level. */
+export const lodEntry = (name) => { const e = lods.get(name); return e && e.lods.length > 1 ? e : null; };
+
 /** Load several packs at once (never rejects); resolves to the number of assets available. */
 export async function loadKit(list) {
   await Promise.all(list.map(loadPack));
-  return ready.size;
+  return assetNames().length;
 }
 
 /** The paint patch for a vertex shader: tinted parts × the instance paints (paintA/paintB attributes, as world.js
  * instanced() adds them). Chain it into another onBeforeCompile (e.g. world.js holed()) when needed. */
 export function kitPatch(s) {
-  s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute float tint;\n#ifdef USE_INSTANCING\nattribute vec3 paintA;\nattribute vec3 paintB;\n#endif")
-    .replace("#include <color_vertex>", "#include <color_vertex>\n#ifdef USE_INSTANCING\nvColor.rgb *= tint < 0.5 ? vec3(1.0) : tint < 1.5 ? paintA : paintB;\n#endif");
+  s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute float tint;\n#ifdef USE_INSTANCING\nattribute vec3 paintA;\nattribute vec3 paintB;\n#endif\n" + LOD_V)
+    .replace("#include <color_vertex>", "#include <color_vertex>\n#ifdef USE_INSTANCING\nvColor.rgb *= tint < 0.5 ? vec3(1.0) : tint < 1.5 ? paintA : paintB;\n#endif")
+    .replace("#include <project_vertex>", "#include <project_vertex>\n" + LOD_V2);
+  lodFrag(s);
 }
+/** The LOD crossfade alone (for a material without the kit's paints, e.g. world.js's building tiles). */
+export function lodPatch(s) {
+  s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\n" + LOD_V).replace("#include <project_vertex>", "#include <project_vertex>\n" + LOD_V2);
+  lodFrag(s);
+}
+function lodFrag(s) { s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying float vLodT;").replace("void main() {", "void main() {\n" + LOD_F); }
+// LOD crossfade (look/lod.js lodFade): attribute lodF = [in0, in1, out0, out1] metres from the camera to the model's
+// origin (per instance, or per vertex on a single mesh); a level fades in over in0..in1 and out over out0..out1 by a
+// 4×4 ordered dither, the next level the exact complement (no popping, no blending). An end below 1.5 m = no fade
+// there (a missing attribute reads 0 or 1). Negative values: the distance is each vertex's own (large meshes such as
+// world.js's building tiles, whose origin is far from their nearest parts).
+const LOD_V = "attribute vec4 lodF;\nvarying float vLodT;";
+const LOD_V2 = `{
+  bool pv = lodF.y < -1.5 || lodF.w < -1.5; vec4 lf = abs(lodF); // (negative: by each vertex's own distance)
+#ifdef USE_INSTANCING
+  vec3 lo = (modelMatrix * instanceMatrix * vec4(pv ? transformed : vec3(0.0), 1.0)).xyz;
+#else
+  vec3 lo = (modelMatrix * vec4(pv ? transformed : vec3(0.0), 1.0)).xyz;
+#endif
+  float d = distance(cameraPosition, lo);
+  float fi = lf.y > 1.5 ? clamp((d - lf.x) / (lf.y - lf.x), 0.0, 1.0) : 1.0;
+  float fo = lf.w > 1.5 ? clamp((d - lf.z) / (lf.w - lf.z), 0.0, 1.0) : 0.0;
+  vLodT = fo > 0.0 ? -fo : fi; }`;
+const LOD_F = `{ vec2 lp = mod(floor(gl_FragCoord.xy), 4.0);
+  float g = ((mod(lp.x + lp.y * 2.0, 4.0) * 4.0 + mod(lp.y, 2.0) * 2.0 + mod(lp.x, 2.0)) + 0.5) / 16.0;
+  if (vLodT < 0.0 ? -vLodT >= 1.0 - g : vLodT < 1.0 - g) discard; }`;
 
 /** The shared material (one per opts, e.g. {flatShading: true}): vertex colours (baked AO kept) with kitPatch. */
 export function kitMaterial(o = {}) {
@@ -118,7 +174,7 @@ export function kitMaterial(o = {}) {
  * kit: false} when a fallback (the procedural shape, a merge() geometry) is given; else null.
  */
 export function getAsset(name, fallback = null, matOpts) {
-  const src = ready.get(name);
+  const src = (lite && ready.get(`${name}@1`)) || ready.get(name);
   if (src) { // a new geometry sharing the kit's buffers: instanced() may add its own paintA/paintB to it
     const g = new BufferGeometry();
     for (const k in src.attributes) g.setAttribute(k, src.attributes[k]);
@@ -129,4 +185,4 @@ export function getAsset(name, fallback = null, matOpts) {
 }
 
 /** Names loaded so far. */
-export const assetNames = () => [...ready.keys()];
+export const assetNames = () => [...ready.keys()].filter((n) => !n.includes("@")); // (not the LOD levels)

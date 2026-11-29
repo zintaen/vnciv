@@ -124,6 +124,17 @@ near(box0.L, 15); near(box0.W, 4);
 assert.equal(L.styleOf(tubeRow, box0, 60), "tube");
 assert.equal(L.styleOf([500, 1], { L: 30, W: 30 }, 900), "tower");
 assert.equal(L.styleOf([0, 0], { L: 9, W: 9 }, 81), "plain");
+// look: OSM tags correct the guessed style and roof (the sidecar's join key is the rounded vertex mean)
+assert.equal(L.lookKey([0, 0, 0, 0, 3, 0, 3, 3]), "2,1");
+const tg = L.lookTags({ tables: { type: ["", "apt", "industrial"], roof: ["", "flat", "gabled"], material: [""], roof_material: ["", "metal"] }, b: [[2, 1, 2, 2, 1990, 0, 1, "#abc"]] }).get("2,1");
+assert.deepEqual(tg, { type: "industrial", roof: "gabled", year: 1990, material: "", roofMaterial: "metal", colour: "#abc" });
+assert.equal(L.lookStyle("house", tg, 8), "hall");
+assert.equal(L.lookStyle("tube", { type: "apt" }, 18), "mid");
+assert.equal(L.lookStyle("plain", { type: "apt" }, 18), "plain");
+assert.equal(L.lookRoof(tg), "tonlow");
+assert.equal(L.lookRoof({ roof: "hipped" }), "hip");
+assert.equal(L.lookRoof({ roof: "dome" }), null);
+assert.equal(L.lookRoof(undefined), null);
 assert.equal(L.styleOf([90, 3], { L: 60, W: 40 }, 2400), "hall");
 assert.equal(L.styleOf([200, 3], { L: 20, W: 15 }, 300), "mid");
 const rot = L.obb([0, 0, 3, 3, 1, 5, -2, 2]); // a rotated rectangle, sides √18 and √8
@@ -255,5 +266,13 @@ for (const id of L.CITIES) {
   const t1 = performance.now(), blk = L.blocker(C.buildings, C.half_m), st = L.startAt(C), free = L.freeSpot(st[0], st[1], blk.hit);
   assert.ok(!blk.hit(free[0], free[1], 0.5), `${id}: a free start`);
   console.log(`${id}: ${b.n} buildings ${JSON.stringify(b.styles)}, ${b.position.length / 3} vertices, ${Math.round(ms)} ms; blocker ${Math.round(performance.now() - t1)} ms; vehicles ${L.planVehicles(C.roads, 11, 420).length}`);
+}
+// far tiles: one oriented box per building, flat roofs, no details/kit/tanks; far fewer triangles
+{
+  const C = JSON.parse(readFileSync(new URL("../../../data/game/hn.json", import.meta.url))), rows = C.buildings.slice(0, 2000);
+  const near = buildings(rows, () => 0, {}), far = buildings(rows, () => 0, { far: true, detail: false, blocks: false });
+  assert.equal(far.n, near.n); assert.equal(far.kit.length, 0); assert.equal(far.tanks.length, 0);
+  assert.ok(!far.groups.some((g) => g.mat === MAT.DETAIL || g.mat === MAT.PITCH), "far: no details, flat roofs");
+  assert.ok(far.index.length <= near.index.length * 0.55, `far ${far.index.length / 3} vs near ${near.index.length / 3} triangles`);
 }
 console.log("game tests ok");

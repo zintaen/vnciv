@@ -108,4 +108,12 @@ function treeGeos(phone) {
   return [shadeCrown(merge(bang), 2.9, 5.8, 3), shadeCrown(merge(sao), 8.5, 14.3, 2.4), shadeCrown(merge(round), 2.8, 6.8, 2.8)];
 }
 
-export { VSIZE, box, wheel, rider, vehicleGeo, CAR_PAINT, BIKE_PAINT, SHIRT, CONTAINER, blob, shadeCrown, treeGeos };
+/** The far trees (look: beyond TREE_D of the camera): a trunk and one crown each, ~20 triangles, same sizes. */
+function lowTrees() {
+  const T = (h, r) => new CylinderGeometry(r * 0.6, r, h, 4, 1, true), C = (r, sy) => new OctahedronGeometry(r, 0).scale(1, sy, 1);
+  return [merge([[T(3.4, 0.2), "#6b4f35", M(0, 1.7, 0)], [C(2.9, 0.62), "#5f9a45", M(0, 4.2, 0)]]),
+    merge([[T(10, 0.24), "#7a6450", M(0, 5, 0)], [C(2.1, 1.25), "#588f3e", M(0, 11.2, 0)]]),
+    merge([[T(2.8, 0.22), "#6b4f35", M(0, 1.4, 0)], [C(2.6, 0.9), "#6aa64c", M(0, 4.4, 0)]])];
+}
+
+export { VSIZE, box, wheel, rider, vehicleGeo, CAR_PAINT, BIKE_PAINT, SHIRT, CONTAINER, blob, shadeCrown, treeGeos, lowTrees };

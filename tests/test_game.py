@@ -20,6 +20,11 @@ class GameNodeTests(unittest.TestCase):
         out = subprocess.run(["node", "web/js/ext/game/game.test.mjs"], cwd=ROOT, capture_output=True, text=True)
         self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
 
+    @unittest.skipUnless(shutil.which("node"), "node not installed")
+    def test_look_tiers(self):
+        out = subprocess.run(["node", "web/js/ext/game/look/tier.test.mjs"], cwd=ROOT, capture_output=True, text=True)
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+
 
 class GameWiring(unittest.TestCase):
     def test_wrangler(self):

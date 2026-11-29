@@ -70,4 +70,15 @@ assert.notEqual(g1, g2, "a new geometry per call"); assert.equal(g1.attributes.p
 const warn = console.warn; console.warn = () => {};
 assert.equal((await A.loadPack("nope")).size, 0);
 console.warn = warn;
+// LOD levels (lod.json): coarser levels load with their pack, under "<name>@<level>"; setLite gives LOD1 by name
+{
+  const e = A.lodEntry("street_lamp");
+  assert.ok(e && e.lods.length >= 2 && e.radius > 0, "street_lamp has LOD levels");
+  const l1 = A.getAsset("street_lamp@1"), l0 = A.getAsset("street_lamp");
+  assert.ok(l1.geometry.index.count < l0.geometry.index.count, "LOD1 is coarser");
+  A.setLite(true);
+  assert.equal(A.getAsset("street_lamp").geometry.index.count, l1.geometry.index.count, "lite: LOD1");
+  A.setLite(false);
+  assert.ok(!A.assetNames().some((n) => n.includes("@")));
+}
 console.log(`assets ok: ${n} assets in ${Object.keys(kit.packs).length} packs, ${total} B`);

@@ -44,7 +44,7 @@ const AO = `uniform sampler2D tDepth; uniform mat4 projInv; uniform vec2 res; un
   }`;
 const COMP = `uniform sampler2D tScene; uniform sampler2D tDepth; uniform sampler2D tAO; uniform sampler2D tH2; uniform sampler2D tH4; uniform sampler2D tBloom;
   uniform vec2 aoPx; uniform float useAO; uniform float near; uniform float far; uniform float focus; uniform float dof; uniform float bloom;
-  uniform float sat; uniform vec3 balance; uniform float vignette; varying vec2 vUv;
+  uniform float sat; uniform vec3 balance; uniform float vignette; uniform float tilt; varying vec2 vUv;
   float viewZ(float d) { float z = d * 2.0 - 1.0; return 2.0 * near * far / (far + near - z * (far - near)); }
   void main() {
     vec3 c = texture2D(tScene, vUv).rgb;
@@ -55,7 +55,7 @@ const COMP = `uniform sampler2D tScene; uniform sampler2D tDepth; uniform sample
     // tilt-shift: blur by distance from the focus (the player) in depth, and toward the top and bottom of the view
     float z = viewZ(texture2D(tDepth, vUv).x);
     float coc = max(smoothstep(focus * 1.8, focus * 7.0, z), smoothstep(focus * 0.5, focus * 0.2, z) * 0.45);
-    coc = max(coc, smoothstep(0.66, 1.0, vUv.y) * 0.8 + smoothstep(0.08, 0.0, vUv.y) * 0.35) * dof;
+    coc = max(coc, (smoothstep(0.66, 1.0, vUv.y) * 0.8 + smoothstep(0.08, 0.0, vUv.y) * 0.35) * tilt) * dof;
     c = mix(c, texture2D(tH2, vUv).rgb, smoothstep(0.0, 0.5, coc));
     c = mix(c, texture2D(tH4, vUv).rgb, smoothstep(0.45, 1.0, coc));
     c += texture2D(tBloom, vUv).rgb * bloom;
@@ -92,13 +92,22 @@ export function postChain(renderer, { phone = false } = {}) {
   const comp = mat(COMP, {
     tScene: { value: sceneRT.texture }, tDepth: { value: sceneRT.depthTexture }, tAO: { value: aoRT?.texture || null }, tH2: { value: h2.texture }, tH4: { value: h4.texture }, tBloom: { value: b8.texture },
     aoPx: { value: new Vector2() }, useAO: { value: useAO ? 0.85 : 0 }, near: { value: 0.5 }, far: { value: 1000 }, focus: { value: 16 }, dof: { value: phone ? 0.7 : 1 }, bloom: { value: 0.6 },
-    sat: { value: 1.12 }, balance: { value: new Color(1.02, 1, 0.97) }, vignette: { value: 0.28 },
+    sat: { value: 1.12 }, balance: { value: new Color(1.02, 1, 0.97) }, vignette: { value: 0.28 }, tilt: { value: 1 },
   });
   const pass = (m, target) => { quad.material = m; renderer.setRenderTarget(target); renderer.render(quad, cam); };
   const downTo = (src, target, thr = 0) => { down.uniforms.src.value = src.texture; down.uniforms.px.value.set(0.5 / src.width, 0.5 / src.height); down.uniforms.thr.value = thr; pass(down, target); };
   const upTo = (src, target) => { up.uniforms.src.value = src.texture; up.uniforms.px.value.set(1 / src.width, 1 / src.height); const a = renderer.autoClear; renderer.autoClear = false; pass(up, target); renderer.autoClear = a; };
-  let thr = 1.6;
+  let thr = 1.6, aoOn = useAO, bloomK = 1, nf = 0;
   return {
+    /** The look (look/shade.js): ao on/off (desktop only), dof strength, tilt = the miniature's top/bottom blur, bloom
+     * scale, vignette. Values left out are kept. */
+    setFx({ ao, dof, tilt, bloom, vignette } = {}) {
+      if (ao != null) { aoOn = useAO && ao; comp.uniforms.useAO.value = aoOn ? 0.85 : 0; }
+      if (dof != null) comp.uniforms.dof.value = dof;
+      if (tilt != null) comp.uniforms.tilt.value = tilt;
+      if (bloom != null) { bloomK = bloom; this.setNight(nf); }
+      if (vignette != null) comp.uniforms.vignette.value = vignette;
+    },
     setSize(w, h) {
       const pr = renderer.getPixelRatio(), W = Math.max(1, Math.round(w * pr)), H = Math.max(1, Math.round(h * pr));
       sceneRT.setSize(W, H);
@@ -108,8 +117,9 @@ export function postChain(renderer, { phone = false } = {}) {
     },
     /** f = 0 day … 1 night: bloom for the lights, a cooler balance. */
     setNight(f) {
+      nf = f;
       thr = 1.6 - f * 0.85;
-      comp.uniforms.bloom.value = 0.35 + f * 0.75;
+      comp.uniforms.bloom.value = (0.35 + f * 0.75) * bloomK;
       comp.uniforms.balance.value.setRGB(1.03 - f * 0.08, 1, 0.96 + f * 0.1);
       comp.uniforms.sat.value = 1.12 - f * 0.06;
     },
@@ -117,7 +127,7 @@ export function postChain(renderer, { phone = false } = {}) {
       const bg = scene.background;
       camera.layers.set(0);
       renderer.setRenderTarget(sceneRT); renderer.render(scene, camera);
-      if (aoRT) {
+      if (aoRT && aoOn) {
         ao.uniforms.projInv.value.copy(camera.projectionMatrixInverse); ao.uniforms.py.value = camera.projectionMatrix.elements[5];
         pass(ao, aoRT);
       }

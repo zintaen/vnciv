@@ -1,0 +1,380 @@
+{
+ "version": 1,
+ "osm_date": "2026-11-27",
+ "source": "h3_osm_vietnam",
+ "rules": [
+  "Map data © OpenStreetMap contributors, ODbL 1.0. scenes: the scene ids with a file web/data/game/look/<id>.json (n rows, osm = the scene's OSM buildings, bytes, gz); a scene not listed has no tagged building. coverage: share of the scenes' OSM buildings with each field (see a scene file's rules for the mapping)."
+ ],
+ "scenes": {
+  "ba-ria": {
+   "n": 48,
+   "osm": 265,
+   "bytes": 3583,
+   "gz": 1599
+  },
+  "bac-giang": {
+   "n": 19,
+   "osm": 92,
+   "bytes": 2839,
+   "gz": 1401
+  },
+  "bac-kan": {
+   "n": 1,
+   "osm": 46,
+   "bytes": 2404,
+   "gz": 1269
+  },
+  "bac-lieu": {
+   "n": 4,
+   "osm": 154,
+   "bytes": 2474,
+   "gz": 1295
+  },
+  "bac-ninh": {
+   "n": 90,
+   "osm": 3885,
+   "bytes": 4608,
+   "gz": 1810
+  },
+  "ben-tre": {
+   "n": 32,
+   "osm": 58,
+   "bytes": 3177,
+   "gz": 1448
+  },
+  "bien-hoa": {
+   "n": 116,
+   "osm": 688,
+   "bytes": 5263,
+   "gz": 1966
+  },
+  "buon-ma-thuot": {
+   "n": 15,
+   "osm": 264,
+   "bytes": 2757,
+   "gz": 1393
+  },
+  "ca-mau": {
+   "n": 2,
+   "osm": 95,
+   "bytes": 2429,
+   "gz": 1282
+  },
+  "can-tho": {
+   "n": 50,
+   "osm": 2277,
+   "bytes": 3673,
+   "gz": 1620
+  },
+  "cao-bang": {
+   "n": 61,
+   "osm": 390,
+   "bytes": 3915,
+   "gz": 1661
+  },
+  "cao-lanh": {
+   "n": 4,
+   "osm": 44,
+   "bytes": 2477,
+   "gz": 1303
+  },
+  "da-lat": {
+   "n": 489,
+   "osm": 1034,
+   "bytes": 15052,
+   "gz": 4089
+  },
+  "dien-bien-phu": {
+   "n": 26,
+   "osm": 165,
+   "bytes": 3046,
+   "gz": 1452
+  },
+  "dn": {
+   "n": 2197,
+   "osm": 3338,
+   "bytes": 58750,
+   "gz": 10358
+  },
+  "dong-ha": {
+   "n": 4,
+   "osm": 40,
+   "bytes": 2481,
+   "gz": 1304
+  },
+  "dong-hoi": {
+   "n": 9,
+   "osm": 188,
+   "bytes": 2612,
+   "gz": 1351
+  },
+  "gia-nghia": {
+   "n": 8,
+   "osm": 122,
+   "bytes": 2579,
+   "gz": 1337
+  },
+  "ha-giang": {
+   "n": 2,
+   "osm": 133,
+   "bytes": 2431,
+   "gz": 1286
+  },
+  "ha-long": {
+   "n": 16,
+   "osm": 190,
+   "bytes": 2772,
+   "gz": 1391
+  },
+  "ha-tinh": {
+   "n": 2910,
+   "osm": 9063,
+   "bytes": 76778,
+   "gz": 13783
+  },
+  "hai-duong": {
+   "n": 9,
+   "osm": 809,
+   "bytes": 2607,
+   "gz": 1350
+  },
+  "hai-phong": {
+   "n": 463,
+   "osm": 664,
+   "bytes": 13919,
+   "gz": 3230
+  },
+  "hcm": {
+   "n": 424,
+   "osm": 4021,
+   "bytes": 13233,
+   "gz": 3897
+  },
+  "hn": {
+   "n": 666,
+   "osm": 15833,
+   "bytes": 19199,
+   "gz": 4967
+  },
+  "hoa-binh": {
+   "n": 25,
+   "osm": 197,
+   "bytes": 2984,
+   "gz": 1441
+  },
+  "hue": {
+   "n": 145,
+   "osm": 2807,
+   "bytes": 6138,
+   "gz": 2194
+  },
+  "hung-yen": {
+   "n": 34,
+   "osm": 137,
+   "bytes": 3208,
+   "gz": 1493
+  },
+  "kon-tum": {
+   "n": 35,
+   "osm": 1452,
+   "bytes": 3257,
+   "gz": 1515
+  },
+  "lang-son": {
+   "n": 15,
+   "osm": 343,
+   "bytes": 2760,
+   "gz": 1393
+  },
+  "lao-cai": {
+   "n": 235,
+   "osm": 904,
+   "bytes": 8158,
+   "gz": 2384
+  },
+  "long-xuyen": {
+   "n": 19,
+   "osm": 1862,
+   "bytes": 2841,
+   "gz": 1394
+  },
+  "my-tho": {
+   "n": 103,
+   "osm": 234,
+   "bytes": 4945,
+   "gz": 1862
+  },
+  "nam-dinh": {
+   "n": 3,
+   "osm": 146,
+   "bytes": 2455,
+   "gz": 1294
+  },
+  "nha-trang": {
+   "n": 78,
+   "osm": 1058,
+   "bytes": 4330,
+   "gz": 1783
+  },
+  "ninh-binh": {
+   "n": 8,
+   "osm": 126,
+   "bytes": 2591,
+   "gz": 1337
+  },
+  "phan-rang-thap-cham": {
+   "n": 243,
+   "osm": 265,
+   "bytes": 8197,
+   "gz": 2483
+  },
+  "phan-thiet": {
+   "n": 3,
+   "osm": 320,
+   "bytes": 2455,
+   "gz": 1294
+  },
+  "phu-ly": {
+   "n": 22,
+   "osm": 147,
+   "bytes": 2934,
+   "gz": 1424
+  },
+  "pleiku": {
+   "n": 7,
+   "osm": 41,
+   "bytes": 2556,
+   "gz": 1325
+  },
+  "quang-ngai": {
+   "n": 38,
+   "osm": 19098,
+   "bytes": 3381,
+   "gz": 1510
+  },
+  "quy-nhon": {
+   "n": 40,
+   "osm": 152,
+   "bytes": 3382,
+   "gz": 1539
+  },
+  "rach-gia": {
+   "n": 44,
+   "osm": 276,
+   "bytes": 3481,
+   "gz": 1545
+  },
+  "soc-trang": {
+   "n": 16,
+   "osm": 114,
+   "bytes": 2775,
+   "gz": 1395
+  },
+  "son-la": {
+   "n": 9,
+   "osm": 42,
+   "bytes": 2607,
+   "gz": 1343
+  },
+  "tam-ky": {
+   "n": 356,
+   "osm": 5998,
+   "bytes": 11290,
+   "gz": 3103
+  },
+  "tan-an": {
+   "n": 17,
+   "osm": 72,
+   "bytes": 2807,
+   "gz": 1398
+  },
+  "tay-ninh": {
+   "n": 47,
+   "osm": 156,
+   "bytes": 3538,
+   "gz": 1583
+  },
+  "thai-binh": {
+   "n": 15,
+   "osm": 57,
+   "bytes": 2751,
+   "gz": 1379
+  },
+  "thai-nguyen": {
+   "n": 9,
+   "osm": 98,
+   "bytes": 2598,
+   "gz": 1341
+  },
+  "thanh-hoa": {
+   "n": 10,
+   "osm": 97,
+   "bytes": 2634,
+   "gz": 1351
+  },
+  "thu-dau-mot": {
+   "n": 8,
+   "osm": 45,
+   "bytes": 2577,
+   "gz": 1334
+  },
+  "tuy-hoa": {
+   "n": 14,
+   "osm": 99,
+   "bytes": 2732,
+   "gz": 1375
+  },
+  "tuyen-quang": {
+   "n": 7,
+   "osm": 70,
+   "bytes": 2558,
+   "gz": 1328
+  },
+  "viet-tri": {
+   "n": 67,
+   "osm": 190,
+   "bytes": 4062,
+   "gz": 1676
+  },
+  "vinh": {
+   "n": 50,
+   "osm": 219,
+   "bytes": 3658,
+   "gz": 1611
+  },
+  "vinh-long": {
+   "n": 126,
+   "osm": 237,
+   "bytes": 5573,
+   "gz": 1975
+  },
+  "vinh-yen": {
+   "n": 1,
+   "osm": 50,
+   "bytes": 2404,
+   "gz": 1270
+  },
+  "yen-bai": {
+   "n": 54,
+   "osm": 1790,
+   "bytes": 3739,
+   "gz": 1591
+  }
+ },
+ "totals": {
+  "scenes": 59,
+  "rows": 9568,
+  "osm_buildings": 82880,
+  "bytes": 383414,
+  "gz": 122105
+ },
+ "coverage": {
+  "type": 0.1113,
+  "roof": 0.0006,
+  "year": 0.0002,
+  "material": 0.0002,
+  "roof_material": 0.0001,
+  "colour": 0.0004,
+  "architecture": 0.0041
+ }
+}

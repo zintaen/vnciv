@@ -3,7 +3,7 @@
 // tiling), falling back to web/data/game/<id>.json for the three cities served with the site (hcm, hn, dn).
 // Format: docs/DATA_CONTRACTS.md "Role-play cities". Nothing here runs until the game calls it.
 //
-//   import { listCities, loadCity, loadTravel, loadPassport, nearestCity } from "./cities.js";
+//   import { listCities, loadCity, loadLook, loadTravel, loadPassport, nearestCity } from "./cities.js";
 //   const man = await listCities();            // {cities: [{id, name, kind, province, state_abbr, map, tile, ...}], ...}
 //   const city = await loadCity("vinh");       // the scene JSON (same shape as data/game/hcm.json)
 import { openArchive, gunzip } from "../h3/pmtiles.js";
@@ -106,6 +106,17 @@ const json = (name) => (once[name] ??= E().fetch(url(`data/game/${name}.json`)).
 export const loadTravel = () => json("travel");
 /** The passport (data/game/passport.json): provinces, their scenes and landmark stamps. */
 export const loadPassport = () => json("passport");
+
+/** The OSM building tags of a scene (data/game/look/<id>.json, only for the scenes look/index.json lists) → Promise<tags
+ * or null>; never rejects (the city then keeps its guessed styles). */
+export async function loadLook(id) {
+  try {
+    const ix = await json("look/index");
+    if (!ix.scenes?.[id]) return null;
+    const r = await E().fetch(url(`data/game/look/${id}.json`));
+    return r.ok ? await r.json() : null;
+  } catch { return null; }
+}
 
 /** The scene whose origin is nearest a point in atlas map units (manifest cities[].map) → {city, km} or null. */
 export function nearestCity(m, x, y, kmPerUnit = 0.2) {

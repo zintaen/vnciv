@@ -1806,7 +1806,7 @@ sources, file}], stats}`. Stamp keys: `city:<scene id>` (the client's own), `won
   water's depth gradient and shore-reflection band), built in the browser per scene (~80–150 ms, no cache needed);
   balconies with plants and roof stair heads on nhà ống fronts; zebra crossings at junctions (`geom.zebras`, a drawing
   rule). Post chain (WebGL 2 only): depth AO (desktop), tilt-shift depth of field, bloom, colour grading; lighter on
-  phones; ⚙️ Settings turns it off (`localStorage["vnciv-game-gfx"] = "plain"`). Labels are layer 1, drawn after it.
+  phones; the look ("Role-play look") switches it by tier (`localStorage["vnciv-game-gfx"]`). Labels: layer 1, after it.
   KTX2 detail textures `web/assets/game/tex/` (tools/game_textures.py, manifest.json; vendored KTX2Loader + Basis
   transcoder under `web/js/vendor/three/addons/`), loaded after the first frame. The kit models (assets.js) replace
   trees, vehicles and walkers near the player (procedural ones farther), lamps, market stalls, river boats and the
@@ -2251,6 +2251,110 @@ short canvas fade while the country layer, the renderer and the player's figure 
   📸 / C: a camera mode (UI hidden, frame overlay). 📔 / J: the journal and a 1200 × 630 PNG card (Web Share or download;
   nothing uploaded).
 * Tests: `node web/js/ext/game/world.test.mjs` (via `tests/test_game_world.py`).
+
+## Role-play look (web/js/ext/game/look/, tools/lod.py, pipeline/build/game_look.py)
+
+One asset set, two looks. **real** ("Chân thực", the default): MeshStandardMaterial twins (roughness/metalness from
+`material.userData.pbr`, default 0.88 / 0), the hour's sky as image-based light (PMREM of the sky dome, desktop;
+`scene.environmentIntensity` 0.3), 2048 px soft shadow map (1024 on phones), the post chain (depth AO, gentle depth of
+field, bloom, grading), ACES tone mapping, pixel ratio ≤ 1.75 (phone 1.25). **clean** ("Nhẹ"): the same meshes,
+textures and vertex colours (baked AO) on Lambert materials, sun + hemisphere light, 1024 / 512 px shadow map, no
+post, neutral tone mapping, pixel ratio ≤ 1.25 (phone 1). A material opts out with `userData.look = false`.
+
+- `look/shade.js` `attachLook(world, {phone, pref, store, prev})` wraps `world.draw` / `world.setDay` (world.js
+  exposes `world.look = {sun, hemi, env(), chain(), facadeMats}`); `look.set(pref)`, `look.state()` →
+  `{pref, tier, why, probe, auto, scale, ao, level, probing, twins}`, `look.force(tier, scale)` (measuring),
+  `look.dispose()` before the world's. The WebGPU path is left as it is.
+- `look/tier.js` (pure, `node web/js/ext/game/look/tier.test.mjs`): `classify({gpu, memory, cores, phone})` first
+  guess (software renderer, ≤ 2 GB, entry-level GPU string, phone < 6 GB or < 6 cores, ≤ 2 cores → clean); a capable
+  device is confirmed by a probe of ~45 frames of the real look (draw + GPU sync median ≤ 12 ms desktop / 20 ms phone
+  keeps real). Verdict stored per GPU string + devicePixelRatio: `localStorage["vnciv-game-tier"] = {sig, tier, ms}`.
+  `Adapt` ladder while playing (30 fps loop): resolution 1 → 0.85 → 0.72, then AO off, then the clean tier (clean:
+  down to 0.6); down after 2 s over 1.25× the frame, up after 6 s within 1.06× with work < 40 % of the frame; each drop
+  doubles the hold before the next step up (≤ 120 s); 3 s settle after a change; gaps > 250 ms skipped.
+- ⚙️ Settings (the existing dialog): `localStorage["vnciv-game-gfx"]` = `auto` (default) | `real` | `clean`; the old
+  values `fx` → auto, `plain` → clean. A locked choice never leaves its tier (the ladder still lowers resolution).
+- Measured 2026-11-30 (Apple M5, headless Chromium + ANGLE Metal; throughput = 30 draws then one GPU sync, since a
+  lone sync costs ~2–5 ms there; triangles include the shadow pass): desktop 1440×900 real 2.9–3.8 ms/frame,
+  1.38–1.48 M triangles, 392–591 calls; desktop clean 1.9–2.5 ms, 0.82–1.09 M, 306–445 calls; phone 390×844 @3× with
+  4× CPU throttle, clean 2.3–2.9 ms, 318–336 k triangles, 183–209 calls; JS heap 110–190 MB.
+
+### LOD manifest (web/assets/game/lod.json, tools/lod.py + tools/blender/lod.py)
+
+`uv run --with pillow python tools/lod.py SRC.glb[.gz] --pack NAME [--kind kit|textured] [--class prop|vehicle|human|
+building|landmark] [--tiers 1,2,3] [--encoder DIR]` (Blender 4.2+). kit.json names it (`"lod": "lod.json"`).
+
+- `{version: 1, format, rules, budgets, assets: {name: {pack, kind, class, radius, lods: [{level, file, tris, verts,
+  bytes, screen}], tex?}}}`; files relative to `web/assets/game/`. kit: LOD0 = the pack itself, LOD1..3 =
+  `lod/<pack>-l<N>.glb.gz` in the pack's exact format (assets.js parsePack reads them; same asset names). textured:
+  every level `lod/<pack>-l<N>.glb.gz` without images, `tex: {map: [{level, file (WebP), size, bytes, colorSpace,
+  ktx2?, ktx2Bytes?}]}` (full, ½, ¼, ⅛; maps baseColor, normal, orm, and normal_l<N> baked from the high-poly).
+- `budgets`: `lod` (share of LOD0's triangles 1 / 0.5 / 0.2 / 0.06, `screen` = bounding-sphere diameter / view height
+  0.25 / 0.10 / 0.04 / 0, `cull` small parts), `minTris`, `refViewH` 1080, class caps (triangles / texture side:
+  prop 3 k / 1024, vehicle 6 k / 1024, human 10 k / 2048, building 12 k / 2048, landmark 40 k / 2048; the build fails
+  over them), `tiers` (scene triangles include the shadow pass; real: lodBias 0, ≤ 2048 px textures, ≤ 1.6 M tris,
+  ≤ 1000 calls, ≤ 256 MB textures, 8 ms; clean: lodBias 1, ≤ 512 px, ≤ 350 k tris, ≤ 250 calls, ≤ 48 MB, 16 ms on a
+  4× throttled phone; clean_desktop: ≤ 1.1 M tris, ≤ 500 calls (a desktop's wider view); heap < 250 MB). Restated
+  2026-11-30 from the measurements below plus headroom: frame time is far under target.
+- `look/lod.js`: `lodLevel(entry, {dist, fovY, viewH, tier, refViewH})` → the `lods[]` entry to draw (clean one level
+  coarser); `lodBands(entry, cfg)` → `[{level, from, to}]` metres (the same rule); `lodFade(band)` → `[in0, in1, out0,
+  out1]` (±10 % of each edge). Rerun tools/lod.py after changing a pack (its outputs for that pack are replaced).
+- Runtime (assets.js): a pack's coarser levels load with it as `getAsset("<name>@<level>")`; `lodEntry(name)` (null =
+  one level); `setLite(on)`: `getAsset(name)` gives LOD1 (mode.js sets it from the starting tier: the ⚙️ choice, else
+  the stored probe verdict; the kit.json `lite` list of culture3d maps onto it). Crossfade: vertex attribute `lodF`
+  (per instance or per vertex) read by `kitPatch` / `lodPatch` (a 4×4 ordered dither by the camera's distance to the
+  model's origin; the next level draws the exact complement; an end < 1.5 m = no fade, so a mesh without it is drawn).
+- Custom vertex attributes of a pack (names starting with "_", e.g. `_RM` roughness/metalness) pass through to the
+  LOD files in their accessor format (glb.py `read_kit` → `attrs`, `write_glb(records[].attrs)`).
+- Now: every kit pack (13; 1.2 MB of LOD files). No Draco/meshopt (the CSP forbids their WebAssembly).
+
+### City LOD and culling (world.js; tiers set by look/shade.js `world.setLodTier`)
+
+| | real (desktop) | clean / phone (phone in clean: tiles 240 / 180 m) |
+|---|---|---|
+| kit modules (nhà ống, blocks) | ≤ 170 m, 380 houses, blocks ≤ 190 m | ≤ 110 m, 120 houses (phone clean × 0.8) |
+| kit instances | per instance in their lod.json band from the camera (no band edge nearer than 30 m), rebucketed every 6 m or 8° of turn, only inside the view's wedge (heading ± half the horizontal field + 25°, all within 30 m) | same, one level coarser |
+| building tiles (≈ 250 m) | near (footprints + roofs) to 420 m, details (awnings, balconies, parapets, stair heads) to 240 m, far = one oriented box + flat roof per building beyond; crossfaded by each vertex's own distance (a tile is wide) | 280 m / 200 m |
+| procedural trees | full shapes to 150 m, ~20-triangle trees beyond to 1.6 × FAR_R, per instance in the wedge | 80 m |
+| people, vehicles (pools) | within 0.6 × FAR_R and the wedge | same |
+| tanks / poles / lamp posts / market stalls (LOD1) | 0.45 / 1 / 1 / 0.3 × FAR_R (650 m) | FAR_R 380 m |
+| shadows | casters inside the shadow camera's box only: kit instances and near trees go to a casting mesh within 1.6 × its half-size (+10 m) of the player and to a non-casting one beyond; people/vehicle pools refit their bounds each frame so the shadow pass culls them | buildings and landmarks only |
+
+
+### Building tags sidecar (web/data/game/look/, pipeline/build/game_look.py)
+
+The OSM tags that change how a building looks in the 3D city, one file per scene, joined to the scene's building rows
+without changing the scene JSON. Built by `uv run python -m pipeline build game_look` (needs the `h3` group for
+osmium; one pass over `data/raw/big/h3_osm_vietnam/vietnam-261127.osm.pbf`, about 40 s; skips when the extract is absent).
+Source `h3_osm_vietnam`, © OpenStreetMap contributors, ODbL 1.0 (the files are derived databases under the ODbL).
+
+- `look/index.json`: `{version, osm_date, source, rules, scenes: {id: {n, osm, bytes, gz}}, totals: {scenes, rows,
+  osm_buildings, bytes, gz}, coverage: {type, roof, year, material, roof_material, colour, architecture}}`. Only the
+  scenes listed have a file (the client fetches nothing else); `osm` = the scene's OSM buildings, coverage = share of
+  all scenes' OSM buildings with that field.
+- `look/<id>.json`: `{version, osm_date, source, rules, tables: {type, roof, material, roof_material, architecture},
+  b: [[cx, cy, type, roof, year, material, roof_material, colour, architecture], …]}`, sorted by (cx, cy). Table
+  fields are indices; index 0 of every table is "" (none). `year` 0 = none; `colour` 0 or "#rrggbb".
+- Join: `cx, cy = Math.round(mean of the scene row's values at indices 2, 4, … / 3, 5, …)` of a `buildings` row
+  (OSM only, not `buildings_ms`). Rows are the same selection as game_city (closed ways building=* not no, every
+  vertex in the square, `simplify_ring(…, 1.0)`, nearest first, cut at the scene's own building count from
+  `manifest.json`), so every key matches a row; a duplicate key keeps the nearer building.
+- Mapping: type from building=* (apt, house, villa [building=villa or house=villa], office, retail, hotel,
+  industrial, civic, religious; yes/other → none); roof = roof:shape verbatim if flat, gabled, hipped, half-hipped,
+  pyramidal, skillion, dome, onion, mansard, gambrel, round or saltbox; year = first 4-digit year of start_date, else
+  building:start_date, 1600–2026; material/roof_material/architecture = building:material, roof:material,
+  building:architecture lower-cased single tokens; colour = building:colour if #rgb/#rrggbb. The full rules are text
+  in each file.
+- Rows only for buildings with at least one field; archipelago scenes (other OSM source) and Microsoft footprints
+  have none. Budget 60 kB gzipped per file (cap: nearest the origin kept, stated in rules); 2026-11-27 build:
+  59 files, 9 568 rows, 383 kB / 122 kB gz.
+- Tests: `tests/test_game_look.py` (tables, indices, years, budget, and ≥ 98 % of rows joining hcm/hn/dn; 100 % now).
+- Client: `cities.js loadLook(id)` (null for scenes not in the index); `logic.js lookTags / lookKey / lookStyle /
+  lookRoof`; `geom.buildings(rows, ground, {tags})`: the OSM type corrects the guessed style (industrial → hall ≤ 24 m;
+  office/hotel → tower ≥ 24 m, else mid over tube/house; apt ≥ 10 m → mid; house/villa over hall → house), roof:shape
+  (+ roof:material metal) picks flat / gable tiles / hip / one slope / sheet gable (dome, onion, round: no say),
+  building:colour is the paint, building:material glass → glass facade.
+
 
 ## Vehicles v2 (phase V: sprites-v atlas, vehicles2 kit pack, transit.json, vehmix.json; not wired yet)
 

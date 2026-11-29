@@ -32,6 +32,7 @@
 import { hash01 } from "../../hex.js";
 import { lodFor, atLeast } from "./lod.js";
 import { bucketPx, deviceScale, getSprite, drawSprite } from "./sprites.js";
+import { seaField, blitField } from "./base.js";
 
 export const WATER_OCEAN = 1, WATER_COAST = 2, WATER_LAKE = 3;
 
@@ -50,16 +51,19 @@ export function drawWater(ctx, vp, w, cells, opts = {}) {
   const Rpx = opts.Rpx ?? w.grid.R * s;
   const o = { ...opts, s, Rpx, lod: opts.lod ?? lodFor(Rpx), cells };
   worldT(ctx, vp);
-  blendWaterTiles(ctx, w, cells, Rpx);
+  blendWaterTiles(ctx, w, cells, Rpx, vp);
   drawOceanTexture(ctx, vp, o);
   worldT(ctx, vp);
   drawWaterGlyphs(ctx, cells, w, o);
   pendingShore = { w, cells, opts: o };
 }
 
-/** Soften the steps between sea tiles of different depth: each sea cell whose colour differs from a sea neighbour
- *  spreads its own colour over its edges with a soft radial falloff (lakes are one colour anyway). */
-function blendWaterTiles(ctx, w, cells, Rpx) {
+/** Soften the steps between sea tiles of different depth: the blurred sea field (base.js seaField) over the tiles, so
+ *  the shallows round the coast and the islands have no hex outline. Without a DOM canvas (node), each sea cell whose
+ *  colour differs from a sea neighbour spreads its own colour over its edges with a soft radial falloff. */
+function blendWaterTiles(ctx, w, cells, Rpx, vp) {
+  const F = vp?.x1 != null && seaField(w);
+  if (F) { ctx.save(); blitField(ctx, F, vp); ctx.restore(); return; }
   if (Rpx < 6 || !w.rgb) return;
   const { grid, water, rgb } = w;
   const R = grid.R, r1 = R * 1.25;

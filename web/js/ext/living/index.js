@@ -234,7 +234,7 @@ export function install(app) {
     app.requestDraw();
   };
   const tg = (id, k, icon, label, title, needs) => app.ui?.addMapToggle?.({
-    id, group: "living", icon, label: t(label), title: t(title), default: on[k], get: () => on[k], set: set(k, needs),
+    id, group: "living", nature: id === "growth" ? "measured" : "illustrative", icon, label: t(label), title: t(title), default: on[k], get: () => on[k], set: set(k, needs),
   });
   tg("trees", "trees", "🌳", "Trees in the wind",
     "Up close, trees sway gently in the wind (illustrative: the wind comes from the monsoon's side for the month, not real-time wind). Off with Effects off or reduced motion.");

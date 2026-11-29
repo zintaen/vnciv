@@ -343,7 +343,7 @@ export function install(app) {
   app.traffic = { drawn: () => nHit, at: (k) => (k < nHit ? { x: hx[k], y: hy[k], label: who[k].label, kind: who[k].kind } : null) };
 
   app.ui?.addMapToggle?.({
-    id: "traffic", group: "transport", icon: "✈️", default: true,
+    id: "traffic", group: "transport", icon: "✈️", default: true, nature: "illustrative",
     label: t("Moving traffic"),
     title: t("Planes on the air routes, ships at the seaports and trains on the railways. Illustrative, not a flight schedule; air routes from Wikipedia's airport articles (2026). Ship and train frequency are illustrative too. Off with Effects off or reduced motion.") +
       ` ${t("By night: lit train windows and headlights, ships' deck lamps, planes' blinking navigation lights.")}`,

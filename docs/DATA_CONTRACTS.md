@@ -2504,3 +2504,20 @@ resolves each to the atlas item at its place); journal entries carry `place` (`c
 world/avatar.js (re-exported by world.js); game/mode.js (the session) with mode/travel.js (mixed into the session class)
 and mode/css.js; game/rain.js (weather streaks); game/drive/roads.js and traffic.js re-export core/graph.js and
 core/traffic.js.
+
+## Provenance: licences, nature, conflicting sources
+
+- **`data-licences.json`** (`pipeline/licences.py`, written by `catalog` or `python -m pipeline.licences`):
+  `{version, rule, licences: {class: {name, url, share_alike?, non_commercial?}}, sources: {id: class},
+  files: {"<path under web/data>": {licence: [class], sources: [id], conflicts: ["odbl+by-sa" | "nc+share-alike"],
+  attribution, file_licence?, site?}}}`. Classes: `pd`, `own`, `by`, `per-item`, `odbl`, `by-sa`, `nc`; a file carries
+  every share-alike / NC class among its sources, else the strongest one. A file names its sources (registry ids) under
+  any `sources` / `source` / `*_source(s)` key, or states its own `license`. Shown in 📊 › Tải về; see LICENSE-DATA.md.
+- **`nature`**: `"measured" | "modelled" | "illustrative"` (+ `natureNote` / `nature_note`). Every
+  `app.ui.addMapToggle` layer passes it (Display settings and action rows may); a lens takes its own `nature`, else its
+  source's registry `nature` (sources may set `nature`, `nature_note`), else `"measured"` (`pack.lens_nature`, in
+  `lenses_index.json`). Rendered only by `app/provenance.js natureBadge()` (Map panel rows for modelled / illustrative
+  layers, every lens legend).
+- **`conflict`**: on any data item where sources disagree, `conflict: [{value, source, quote?}, …]` (two or more;
+  `source` a registry id). Rendered by `app/provenance.js conflictHtml(conflict, sources)` ("Nguồn chưa thống nhất").
+  `tests/test_licence.py` rejects any other shape.

@@ -453,14 +453,14 @@ export function install(app) {
   for (const k of KINDS) app.registerStaticLayer(pointLayer(app, k, st));
 
   app.ui.addMapToggle({
-    id: "rivers", group: "geography", icon: "l-wave", default: true, label: t("Rivers"),
+    id: "rivers", group: "geography", icon: "l-wave", default: true, label: t("Rivers"), nature: "measured",
     title: t("Names of the main rivers along their course (OpenStreetMap; lengths from Wikidata)"),
     get: () => st.on.rivers,
     set: (v) => { st.on.rivers = !!v; app.requestDraw(); },
   });
   for (const k of KINDS) {
     app.ui.addMapToggle({
-      id: k.id, group: k.group, icon: k.icon, default: false, label: t(k.label), title: t(k.title),
+      id: k.id, group: k.group, icon: k.icon, default: false, label: t(k.label), title: t(k.title), nature: k.nature || "measured",
       get: () => st.on[k.id],
       set: (v) => { st.on[k.id] = !!v; if (v) loadGeo(); app.requestDraw(); },
     });

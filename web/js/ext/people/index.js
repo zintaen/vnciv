@@ -892,7 +892,7 @@ export function install(app) {
     fields: t("Far out, glints roll over the paddies in the colour of the month's crop stage (illustrative wind)."),
     night: t("Far out, the cities glow warm at night and their night markets and street-food hexes pulse (illustrative).") };
   for (const [id, icon, lbl, title] of TOG) {
-    app.ui?.addMapToggle?.({ id: `people-${id}`, group: "living", icon, default: true, label: t(lbl), title: FAR_NOTE[id] ? `${t(title)} ${FAR_NOTE[id]}` : t(title),
+    app.ui?.addMapToggle?.({ id: `people-${id}`, group: "living", icon, default: true, nature: "illustrative", label: t(lbl), title: FAR_NOTE[id] ? `${t(title)} ${FAR_NOTE[id]}` : t(title),
       get: () => on[id], set: (v) => { on[id] = !!v; anyOn = Object.values(on).some(Boolean); app.requestDraw(); } });
   }
 

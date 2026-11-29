@@ -81,7 +81,7 @@ SPEC = [
     ("disasters.storm", lambda: load("disasters")["typhoons"]["national"]["strongest"], {"name", "season", "date",
      "max_kt", "strong", "hexes", "provinces", "provisional"}, set()),
     ("sources[]", lambda: load("sources"), {"id", "title", "publisher", "homepage", "license", "description", "used_for",
-     "vintage", "files"}, set()),
+     "vintage", "files", "nature", "nature_note"}, {"nature", "nature_note"}),
     ("communes", lambda: [load("communes")], V | {"year", "as_of", "sources", "vintage", "rules", "kinds", "q", "unit_km",
      "count", "official_2025", "official_now", "changes", "by_province", "count_differences", "count_note", "outline_check", "stats", "dtts", "osm", "arcs", "communes"}, set()),
     ("communes.communes[]", lambda: load("communes")["communes"], {"id", "n", "k", "p", "x", "y", "a", "r", "area_km2",

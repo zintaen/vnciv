@@ -6,7 +6,7 @@ CHELSA_BIO = "https://os.unil.cloud.switch.ch/chelsa02/chelsa/global/bioclim/{va
 GFC = "https://storage.googleapis.com/earthenginepartners-hansen/GFC-2025-v1.13/Hansen_GFC-2025-v1.13_{layer}_{tile}.tif"
 
 SOURCES = [
-    dict(id="chelsa", title="CHELSA V2.1 bioclimatic variables, 1981–2010 (30 arc-seconds)",
+    dict(id="chelsa", nature="modelled", nature_note="downscaled climate model output (climatology 1981–2010)", title="CHELSA V2.1 bioclimatic variables, 1981–2010 (30 arc-seconds)",
          publisher="WSL Swiss Federal Research Institute (Karger et al.)",
          homepage="https://www.chelsa-climate.org/datasets/chelsa_bioclim", license="CC0 1.0",
          description="Climate normals averaged over 1981–2010, downscaled from the ERA5 reanalysis with terrain-based "

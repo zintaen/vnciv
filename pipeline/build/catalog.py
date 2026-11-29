@@ -1,6 +1,7 @@
 """sources.json: the Almanac's bibliography from the source registry and download manifests."""
 from __future__ import annotations
 
+from .. import licences
 from ..fetch import manifest
 from ..sources import SOURCES
 from ..store import write_web
@@ -83,3 +84,4 @@ def build():
     for s in EXTRA:
         out.append(s | {"vintage": VINTAGE.get(s["id"]), "files": [f | {"retrieved": None, "sha256": None, "bytes": None} for f in s["files"]]})
     write_web("sources.json", out)
+    write_web("data-licences.json", licences.build())  # (after sources.json: every other file is built by now)

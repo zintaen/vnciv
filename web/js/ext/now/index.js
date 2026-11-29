@@ -60,7 +60,7 @@ export function install(app) {
   }
   function toggle(l) {
     app.ui?.addMapToggle?.({
-      id: l.id, group: GROUP, groupLabel: t("Vietnam right now"), icon: l.status === "fail" ? "⚠" : l.icon, default: false,
+      id: l.id, group: GROUP, groupLabel: t("Vietnam right now"), icon: l.status === "fail" ? "⚠" : l.icon, default: false, nature: l.nature || "measured",
       label: l.status === "fail" ? t("{layer} (unavailable)", { layer: l.label() }) : l.status === "loading" ? t("{layer} (loading…)", { layer: l.label() }) : l.label(),
       title: l.title(),
       get: () => l.on,

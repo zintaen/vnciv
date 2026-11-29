@@ -1,0 +1,44 @@
+# Data licences
+
+The code in this repository is MIT ([LICENSE](LICENSE)). The data files in `web/data/` are not all MIT: each one is
+built from public sources, and it keeps their terms. The licence of every file, with its sources and the attribution
+to show, is in [`web/data/data-licences.json`](web/data/data-licences.json). The app shows the same information in
+📊 Số liệu → Tải về.
+
+## How a file's licence is worked out
+
+`pipeline/licences.py` reads the sources each file names (registry ids from `pipeline/sources*.py`) and sorts each
+source's licence into one of these classes:
+
+| Class | Licence | What reuse requires |
+|---|---|---|
+| `pd` | Public domain / CC0: [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) (also Vietnamese legal texts, U.S. Government works) | Nothing (a credit is welcome) |
+| `own` | Original to this repository: [MIT](https://opensource.org/license/mit) (the sprite atlases, the source catalogue) | Keep the MIT notice |
+| `by` | Attribution: [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) or similar (also official statistics and cited facts reused with attribution) | Credit the sources |
+| `per-item` | Each item names its own free licence ([Commons licensing](https://commons.wikimedia.org/wiki/Commons:Licensing)), e.g. photos | Credit each item's author and licence |
+| `odbl` | [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/): anything derived from OpenStreetMap | "© OpenStreetMap contributors"; a derived database stays ODbL (share-alike) |
+| `by-sa` | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/): anything containing Wikipedia text | Credit; adaptations stay CC BY-SA (share-alike) |
+| `nc` | [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/) (e.g. Global Fishing Watch) | Credit; **non-commercial use only** |
+
+The rule: **the strongest obligation wins.** A file carries every share-alike or non-commercial licence among its
+sources; if it has none, the strongest of the rest (attribution over public domain).
+
+Two combinations cannot be resolved into one licence and are reported in the file's entry (`conflicts`):
+
+- `odbl+by-sa`: ODbL and CC BY-SA are both share-alike and not compatible with each other. Such a file is a collection:
+  its OpenStreetMap-derived parts stay under ODbL, its Wikipedia-derived text under CC BY-SA.
+- `nc+share-alike`: a file with CC BY-NC data may be reused as a whole only non-commercially; the share-alike parts
+  keep their own terms.
+
+## Attribution
+
+Show the `attribution` of each file you reuse (the publishers of its sources; "© OpenStreetMap contributors" for
+OpenStreetMap). Every source, with its homepage, licence and download date, is listed in `web/data/sources.json` and in
+📊 Số liệu → Nguồn.
+
+## For contributors
+
+A new data file names its sources under a `sources` key (a list or a dict of lists of registry ids), or states its own
+`license`. `tests/test_licence.py` fails when a file in `web/data/` has no resolvable licence, when a registry licence
+fits no class, or when `data-licences.json` is stale (`python -m pipeline.licences` refreshes it; the `catalog` builder
+writes it too).

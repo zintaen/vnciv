@@ -35,7 +35,7 @@ export function install(app) {
     },
   });
   app.ui?.addMapToggle?.({
-    id: "ambient", group: "living", icon: "🌊", default: true,
+    id: "ambient", group: "living", icon: "🌊", default: true, nature: "illustrative",
     label: t("Sea, rivers & clouds"),
     title: t("Sea shimmer, surf, flowing rivers and drifting cloud shadows. Illustrative only: not weather, currents or real-time data. Off with Effects off or reduced motion."),
     get: () => on,

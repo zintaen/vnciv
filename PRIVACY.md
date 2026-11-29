@@ -1,0 +1,75 @@
+# Privacy
+
+What https://atlasvn.online stores about visitors and players, and where in this repository each statement is
+implemented. The site shows a short version under **Số liệu › Nguồn** (Data › Sources, the atlas) and in the role-play **Account** dialog
+("Privacy: what is kept and how to delete it"). If code and this file disagree, the code is what runs; please open an
+issue.
+
+## The atlas (no account)
+
+- **No cookies, no stored ID.** Preferences (theme groups, recent themes, display settings) and anything personal you
+  make stay in your browser's local storage. The service worker caches the site's files for offline use.
+- **Anonymous error reports and usage counts** (`web/js/app/telemetry.js` →
+  `supabase/functions/vnciv-telemetry`, tables in `supabase/migrations/20261128130000_telemetry.sql`):
+  - errors: message, script path, line/column, stack (origin, query and hash removed), page path, language, viewport
+    class (phone/tablet/desktop), site version, browser family; at most 5 per page view;
+  - events: an allow-list of names with fixed fields (page view, theme chosen, layer toggled, story opened, tour
+    started, search used *by kind of result, never the text*, advisor opened, share, contact sent, embed host); at most
+    60 per page view;
+  - no IP address and no user agent is stored (only the browser family). For rate limiting, requests are counted per
+    salted hash of the IP and the day; those rows are deleted after 2 days. Error and event rows are kept.
+  - nothing is sent when the browser has **Do Not Track** or **Global Privacy Control** on, or on localhost.
+- **Performance telemetry**: _pending; this line will describe it if and when it ships._
+- **Contact form** (Author dialog; `web/js/app/contact.js` → `supabase/functions/vnciv-contact`,
+  `supabase/migrations/20261128120000_contact.sql`): stores the name (optional), email and message you send, the
+  language, the page URL, your browser's user agent and a salted hash of your IP (never the raw IP), and e-mails the
+  message to CyberSkill through Resend. At most 5 messages per hour per IP hash. No automatic deletion is set up.
+- **Other requests from your browser**: map tiles from `tiles.atlasvn.online`, live weather files and the endpoints above
+  on Supabase, and photos and facts from Wikimedia Commons and Wikidata. These services receive your IP address as part
+  of the request, under their own policies; the site sends them no identifier.
+
+## Nhập vai (role-play)
+
+Guests can play without an account; then nothing about them is stored on the server.
+
+**Account** (optional; `worker/auth.js`, tables in `worker/migrations/0001_players.sql`), stored in Cloudflare D1:
+
+- your email, lower-cased, used only to send a PIN reset code (through Resend);
+- your PIN as a salted PBKDF2-SHA256 hash with a server-side pepper, never the PIN itself;
+- your display name, home province and avatar look code; when the account was created; failed sign-in count and lock time;
+- sessions: a random token in an `HttpOnly`, `Secure`, `SameSite=Lax` cookie (`vnciv_s`, path `/api`, 90 days); the
+  database keeps only its SHA-256;
+- reset codes: an HMAC of the code, valid 10 minutes;
+- rate limits: counters keyed by an HMAC of the IP or email (never the raw value), purged daily once their window has passed.
+
+**Never stored on the server:** age, gender, generation, former home province or anything else picked in the
+character dialog: those stay in your browser. Sign-up asks for consent (Decree 13/2023/NĐ-CP).
+
+**Progress and leaderboard** (`worker/progress.js`, `worker/migrations/0002_progress.sql`): for signed-in players, the
+scene last arrived in and its time, and one row per scored item per week with the home province at that moment. Rows
+older than 12 weeks are deleted daily. The weekly board (`/api/game/board`) is public and shows display name, home
+province and points of the top 20.
+
+**Online presence** (`worker/presence.js`, Cloudflare Durable Objects): while you are connected, other players within
+about 400 m see your display name, home province, avatar and movements; there is no chat, only preset greetings and
+emotes. The connection holds your IP address in memory to cap connections per address; nothing is kept after you
+leave. The public count (`/api/presence/count`) is numbers per room and per home province only.
+
+**Co-op parties** (`worker/party.js`): members see each other's name, home province, avatar and scene while the party
+exists; nothing is stored.
+
+**Journal, photos and stamps** (`web/js/ext/game/journal.js`): kept in this browser only; nothing is uploaded unless
+you share a card yourself.
+
+**"Hỏi thêm" AI guide** (`worker/ask.js`): switched off; it answers "not enabled" and receives no free text.
+
+**Delete my account** (Account → Delete my account, confirmed with your PIN) removes your player row, sessions, reset
+code, progress and scores at once (`worker/auth.js`). Expired sessions and codes are purged daily.
+
+On failures the Worker logs the request path and an error name (for a failed reset email, the mail service's error
+message with addresses masked); never emails, PINs, codes or tokens.
+
+## Contact
+
+Questions or requests about your data: the contact form in the Author dialog of the site, or a GitHub issue (do not
+post personal data in it).

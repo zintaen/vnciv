@@ -1,0 +1,40 @@
+name: Feature idea
+description: Suggest something new for the atlas or the role-play mode.
+labels: [idea]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        The interface has a fixed budget: no new top-bar buttons and no new floating panels. Every feature lives in one
+        of the existing "homes" below (see docs/ARCHITECTURE.md, "UI budget").
+  - type: textarea
+    id: idea
+    attributes:
+      label: The idea
+      description: What would a visitor or player see or do, and why does it help?
+    validations:
+      required: true
+  - type: dropdown
+    id: home
+    attributes:
+      label: Which existing home does it belong to?
+      options:
+        - Welcome card
+        - 🎬 Hành trình (stories, year bar)
+        - 📊 Số liệu / place cards
+        - 🔍 Search
+        - 🎮 Nhập vai (contextual, in the scene)
+        - 📔 Sổ tay của tôi (personal, on-device)
+        - No UI (it is the zoom, the map itself or the data)
+        - Not sure
+    validations:
+      required: true
+  - type: textarea
+    id: data
+    attributes:
+      label: Data it needs
+      description: Which public, openly licensed source would it use (link, licence, coverage)? "None" is fine.
+  - type: textarea
+    id: alt
+    attributes:
+      label: Alternatives considered

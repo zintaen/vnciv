@@ -13,7 +13,7 @@ import {
 import { buildings, polygons, ribbons, scatter, hex3, MAT, roadIndex, oldFabric, inside, heightGrid, zebras } from "./geom.js";
 import { postChain } from "./post.js";
 import { deckLift, densify, hidden, shapes } from "./landmarks.js";
-import { assetMeta, getAsset, kitMaterial, kitPatch, lmMaterial } from "./assets.js"; // the GLB kit (G1.5 assets stream); every use keeps a procedural fallback
+import { assetMeta, getAsset, kitMaterial, kitPatch, kitPlaces, lmMaterial } from "./assets.js"; // the GLB kit (G1.5 assets stream); every use keeps a procedural fallback
 import { rng, pathOf, planVehicles, roadEnds, vehicleAt, planCrowd, walkerAt, heightAt, decodeLook, LOOK, along, blocker } from "./logic.js";
 import { VEH, PAL, SHIRTS, mixFor, pick } from "../street/mix.js";
 
@@ -615,8 +615,9 @@ export function preview(canvas) {
   };
 }
 
-/** Wikidata items the kit's own landmark models draw (vnkit.py lm_*): Đức Bà, Bến Thành, Tháp Rùa, Cầu Rồng. */
-const KIT_LM = new Set(["Q428129", "Q3232879", "Q1134533", "Q5305270"]);
+/** Wikidata items the kit's own stylised landmark models draw (vnkit.py lm_*): Tháp Rùa, Cầu Rồng (Đức Bà and Bến Thành
+ * have tier-A models now: landmarks.js rows with their lma_* asset). */
+const KIT_LM = new Set(["Q1134533", "Q5305270"]);
 // --- landmarks drawn from primitives where the data names them (original silhouettes, not copies of photographs) --
 function landmarkModels(C, ground, roadD) {
   const parts = [], meshes = [], by = (re) => (C.landmarks || []).find((l) => re.test(l.name));
@@ -630,8 +631,9 @@ function landmarkModels(C, ground, roadD) {
     [new ConeGeometry(2.4, 1.4, 4), roof, M(0, 9.4, 0, 0, Math.PI / 4)], [box(1.2, 1.6, 4.5), "#3c3a34", M(0, 1.6, 0)], [box(4.5, 1.6, 1.2), "#3c3a34", M(0, 1.6, 0)],
   ];
   const tr = by(/^Tháp Rùa$/); if (tr && !kit("lm_thaprua", tr.x, tr.y, 0)) at(tr, tower("#d9cfb4", "#8e8a78"));
+  const shaped = (l) => l && C.lmRows?.some((r) => r.wd && r.wd === l.wiki && !KIT_LM.has(r.wd)); // (landmarks.js draws it)
   const bt = by(/^Chợ Bến Thành$/);
-  if (bt && getAsset("lm_benthanh_tower")) { // the clock tower faces the nearest street, the hall behind it
+  if (shaped(bt)) { /* its row's model or parametric shape */ } else if (bt && getAsset("lm_benthanh_tower")) { // the clock tower faces the nearest street, the hall behind it
     const f = facing(bt);
     kit("lm_benthanh_tower", bt.x, bt.y, f); kit("lm_benthanh_hall", bt.x - Math.sin(f) * 3.75, bt.y - Math.cos(f) * 3.75, f);
   } else if (bt) at(bt, [ // the market's clock tower
@@ -641,7 +643,7 @@ function landmarkModels(C, ground, roadD) {
   ]);
   for (const re of [/^Nhà thờ Đức Bà/, /^Nhà thờ Lớn$/]) { // twin bell towers of the cathedrals
     const c = by(re);
-    if (c && C.lmRows?.some((r) => r.wd && r.wd === c.wiki && !KIT_LM.has(r.wd))) continue; // (landmarks.js shapes it)
+    if (shaped(c)) continue;
     if (c && re.source.includes("Đức") && kit("lm_ducba", c.x, c.y, facing(c))) continue;
     if (c) at(c, [-1, 1].flatMap((s) => [[box(6, 30, 6), re.source.includes("Đức") ? "#b8644a" : "#9a958a", M(s * 9, 15, 0)], [new ConeGeometry(4.3, 13, 4), "#4f5a62", M(s * 9, 36.5, 0, 0, Math.PI / 4)]]).concat([[box(12, 18, 7), re.source.includes("Đức") ? "#b8644a" : "#9a958a", M(0, 9, 0)]]));
   }
@@ -761,7 +763,11 @@ export function buildWorld(C, opts) {
   // in tiles (about 500 m), so the camera and the shadow pass skip what they do not see
   const roadD = roadIndex(C.roads), tile = Math.max(500, (half * 2) / 6), tiles = new Map();
   // landmarks.json places (landmarks.js) replace the plain blocks under them; the kit's own landmark models keep theirs
-  const lmRows = (C.lmRows || []).filter((r) => !KIT_LM.has(r.wd) || (r.asset && getAsset(r.asset))), lmHide = hidden(lmRows);
+  const lmRows = (C.lmRows || []).filter((r) => !KIT_LM.has(r.wd) || (r.asset && getAsset(r.asset))), rowHide = hidden(lmRows);
+  // a kit "place" model (a fountain lake: Hồ Con Rùa) clears the blocks whose middle falls within its footprint's circle
+  const clear = kitPlaces(C.id).map(([, a]) => [a.place.x, a.place.y, Math.max(a.size[0], a.size[2]) / 2]);
+  const mid = (b) => { let x = 0, y = 0, n = 0; for (let i = 2; i + 1 < b.length; i += 2) { x += b[i]; y += b[i + 1]; n++; } return [x / n, y / n]; };
+  const lmHide = (b) => rowHide(b) || (clear.length > 0 && clear.some(([x, y, r]) => { const [mx, my] = mid(b); return Math.hypot(mx - x, my - y) < r; }));
   for (const row of allB) { if (lmHide(row)) continue; const k = `${Math.floor(row[2] / tile)},${Math.floor(row[3] / tile)}`; (tiles.get(k) || tiles.set(k, []).get(k)).push(row); }
   const ta0 = performance.now(), grid = heightGrid(allB, half);
   // G1.7: colonial-era facades within 220 m of these French-era landmarks (by Wikidata id, when the scene lists them):
@@ -831,6 +837,11 @@ export function buildWorld(C, opts) {
       if (!a) continue;
       const m = new Mesh(a.geometry, a.geometry.attributes.surf ? lmMaterial() : a.material); m.position.set(r.x, ground0(r.x, r.y), -r.y); m.castShadow = m.receiveShadow = true; m.name = r.asset;
       scene.add(m); modelled.add(r.id);
+    }
+    for (const [n, a] of kitPlaces(C.id)) { // tier-A models of places with no registry row (kit.json "place": Hồ Con Rùa)
+      const g = getAsset(n); if (!g) continue;
+      const m = new Mesh(g.geometry, lmMaterial()); m.position.set(a.place.x, ground0(a.place.x, a.place.y), -a.place.y); m.castShadow = m.receiveShadow = true; m.name = n;
+      scene.add(m);
     }
     const s = shapes(lmRows, ground, modelled), g = new BufferGeometry();
     g.setAttribute("position", new BufferAttribute(s.position, 3)); g.setAttribute("color", new BufferAttribute(s.color, 3)); g.setIndex(new BufferAttribute(s.index, 1));

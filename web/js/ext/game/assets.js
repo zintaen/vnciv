@@ -17,20 +17,24 @@ let env = null; // {fetch, base}: the browser's by default; tests pass their own
 const E = () => (env ??= { fetch: (...a) => fetch(...a), base: document.baseURI });
 const url = (p) => new URL(`assets/game/${p}`, E().base).href;
 let kit = null; // kit.json (promise)
+let kitNow = null; // kit.json once read
 const packs = new Map(); // pack → promise of Map(name → geometry)
 const ready = new Map(); // name → geometry, once its pack is in
 const mats = new Map();
 
 /** Tests (or a non-browser host) set fetch/base; resets the caches. */
-export function configure(o) { env = { fetch: (...a) => fetch(...a), base: globalThis.document?.baseURI, ...o }; kit = null; packs.clear(); ready.clear(); mats.clear(); }
+export function configure(o) { env = { fetch: (...a) => fetch(...a), base: globalThis.document?.baseURI, ...o }; kit = kitNow = null; packs.clear(); ready.clear(); mats.clear(); }
 
 /** The manifest (web/assets/game/kit.json); null when it cannot be read. */
 export function manifest() {
-  return (kit ??= E().fetch(url("kit.json")).then((r) => (r.ok ? r.json() : null)).catch(() => null).then((k) => (kitJson = k)));
+  return (kit ??= E().fetch(url("kit.json")).then((r) => (r.ok ? r.json() : null)).catch(() => null).then((k) => (kitNow = k)));
 }
-let kitJson = null;
 /** An asset's kit.json entry once the manifest is in (e.g. a tier-A landmark's {landmark: {deck}}), else null. */
-export const assetMeta = (name) => kitJson?.assets?.[name] || null;
+export const assetMeta = (name) => kitNow?.assets?.[name] || null;
+
+/** The kit's models of a scene's places that have no landmarks.json row (kit.json "place": {x, y}): [[name, entry]…]
+ * once the manifest is in (the mode loads it before building the scene). */
+export const kitPlaces = (scene) => Object.entries(kitNow?.assets || {}).filter(([, a]) => a.place?.scene === scene);
 
 /** Packs that can arrive after the first frame (G1.6): the scene opens with the houses, props and landmarks, and the
  * mode swaps these in when they are in (world.js kitLife); the procedural shapes stand in until then. */

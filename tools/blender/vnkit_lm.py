@@ -3,9 +3,10 @@ vnkit.py's stylised pack), built from measured facts: the OpenStreetMap outline,
 dimensions its module cites (Wikipedia / official pages); Wikimedia Commons photos are visual reference only (no
 texture is copied: the models carry their own materials).
 
-    blender -b --factory-startup -P tools/blender/vnkit_lm.py                     # every lm_*.py module → packs + kit.json
+    blender -b --factory-startup -P tools/blender/vnkit_lm.py                     # every lm_*.py + lm/*.py module → packs + kit.json
     blender -b --factory-startup -P tools/blender/vnkit_lm.py -- hcm hn           # only these scenes
-    blender -b --factory-startup -P tools/blender/vnkit_lm.py -- --preview DIR hcm  # renders only (no pack written)
+    blender -b --factory-startup -P tools/blender/vnkit_lm.py -- --preview DIR hcm  # renders only (scenes, packs or asset names)
+    blender -b --factory-startup -P tools/blender/vnkit_lm.py -- --preview DIR --only lma_a,lma_b  # these models only
 
 Models live in tools/blender/lm_<scene>.py (one module per scene) or tools/blender/lm/<asset>.py (one per model),
 executed here; each registers its assets with @landmark. A place outside the 65 scene squares (landmarks.json row with
@@ -13,7 +14,7 @@ scene null, id "vn:…") registers with scene "vn" and its own pack (lma-vn-<sit
 country layer places it); its frame comes from tools/blender/lm/sites.json (tools/blender/osm_sites.py: the OSM ways
 around it) and anchor() records the OSM id and the lon/lat of the model's origin in kit.json (landmark.osm/lon/lat). Frame: three.js space, metres; the model's origin is the place's x, y in landmarks.json (the OSM outline's
 area centroid) on the ground, x east, z SOUTH (map north is -z), so the scene places it with no rotation. Same vertex
-format as the rest of the kit (COLOR_0 = colour × baked AO, alpha = tint / 2), so this is LOD0 for the quality-tier
+format as the rest of the kit (COLOR_0 = colour × baked AO; alpha = the surface class code / 15, see SURF), so this is LOD0 for the quality-tier
 pipeline; every colour is a named PBR material (MAT: base colour, roughness, metalness) recorded per asset in
 kit.json ("materials"), and the .blend (tools/blender/vnkit_lm.blend, not in git: the artifact store keeps it) carries
 them as Principled BSDF materials on the faces, for the texture / shader tiers to build on."""
@@ -58,33 +59,46 @@ MAT = {
     "flag_yellow": ("#f5d000", 0.7, 0.0), "white": ("#f7f7f2", 0.6, 0.0), "black": ("#1c1b1a", 0.6, 0.0),
     "leaf": ("#4f8a3c", 0.9, 0.0), "leaf_dark": ("#3c6e33", 0.9, 0.0), "bark": ("#5c4430", 0.95, 0.0),
     "glass_lit": ("#162433", 0.1, 0.0),  # (dark blue glass: the night-window rule lights it)
+    "lamp_globe": ("#f4f0dc", 0.3, 0.0),
 }
 USED = {}  # asset → set of material names
-# Surface class of a material → the detail texture the game lays on it (world-space triplanar, assets.js lmMaterial;
-# tools/lm_textures.py draws the atlas): COLOR_0 alpha = code / 15 in the lma packs (they carry no paint tints).
+# Surface classes: the one code table of the tier-A surface detail (assets.js lmMaterial lays tile code - 1 of the atlas
+# web/assets/game/tex/lm_detail_*.webp, tools/lm_textures.py, world-space triplanar, with stains and a damp foot;
+# roughness / metalness by class). Stored as the lma packs' COLOR_0 alpha = code / 15 (they carry no paint tints).
 SURF = {"plain": 0, "plaster": 1, "tiles": 2, "yinyang": 3, "brick": 4, "stone": 5, "wood": 6, "paving": 7, "moss": 8,
-        "metal": 9, "glass": 10, "lacquer": 11, "gilt": 12}
-_SURF_OF = {"plaster": "plaster", "stucco": "plaster", "stone": "stone", "granite": "stone", "marble": "stone",
-            "concrete": "stone", "laterite": "brick", "brick": "brick", "tile_yin": "yinyang", "tile_glazed": "yinyang",
-            "tile": "tiles", "slate": "tiles", "zinc": "metal", "copper": "metal", "iron": "metal", "steel": "metal",
-            "lacquer": "lacquer", "wood": "wood", "gold": "gilt", "gilt": "gilt", "glass": "glass", "paving": "paving",
-            "grass": "moss", "moss": "moss", "earth": "moss"}
+        "metal": 9, "glass": 10, "lacquer": 11, "gilt": 12, "slate": 13, "trim": 14, "grass": 15}
+# a material without an explicit class gets the first rule its name matches (else plain)
+SURF_RULES = ((r"flag|opening|black|clock|water|lamp|white$|dark$|leaf|bark|paint", "plain"), (r"glass", "glass"),
+              (r"tile_yin|tile_glazed|yinyang|yin_yang", "yinyang"), (r"lacquer", "lacquer"), (r"gold|gilt", "gilt"),
+              (r"slate|zinc|copper|spire|vault", "slate"), (r"iron|steel|bronze|metal|rail", "metal"),
+              (r"trim|cornice|band", "trim"), (r"paving|step|cobble|floor", "paving"),
+              (r"brick|laterite|cham|shaft", "brick"), (r"stone|granite|marble|plinth|concrete|rock|pier|base$", "stone"),
+              (r"tile|roof|dome", "tiles"), (r"wood|timber|beam|teak", "wood"), (r"moss", "moss"),
+              (r"grass|lawn|hedge|earth", "grass"),
+              (r"plaster|wall|stucco|ochre|render|facade|lime|cream|yellow|pink|column|hall|lantern|stain|weather", "plaster"))
 
 
 def surf_of(name):
-    """The surface class of a material: its 4th field, else guessed from its name, else plain."""
+    """The surface class of a material: its 4th field, else the first SURF_RULES pattern its name matches."""
+    import re
     v = MAT[name]
     if len(v) > 3:
         return v[3]
-    return next((c for k, c in _SURF_OF.items() if k in name), "plain")
+    return next((c for pat, c in SURF_RULES if re.search(pat, name)), "plain")
 
 
 def mat_add(name, hexc, rough, metal, surf=None):
-    """A named PBR material; surf: one of SURF (else guessed from the name, see surf_of)."""
-    if name not in MAT:
-        MAT[name] = (hexc, rough, metal) + ((surf,) if surf else ())
+    """A named PBR material; surf: one of SURF (else from the name, see surf_of). Modules share one namespace, and a
+    face's colour names its material in the .blend: a name or a hex already taken by another material is an error."""
     if surf and surf not in SURF:
         raise SystemExit(f"vnkit_lm: {name}: unknown surface {surf} (one of {', '.join(SURF)})")
+    v = (hexc, rough, metal) + ((surf,) if surf else ())
+    if name in MAT and MAT[name][0] != hexc:
+        raise SystemExit(f"vnkit_lm: material {name} is already {MAT[name][0]}, not {hexc}")
+    same = [k for k, w in MAT.items() if w[0] == hexc and k != name]
+    if same:
+        raise SystemExit(f"vnkit_lm: {name} {hexc} is already the colour of {same[0]}")
+    MAT[name] = v
     return name
 
 
@@ -106,15 +120,16 @@ class LmAsset(Asset):  # noqa: F821
         return r
 
 
-def landmark(name, scene, key, note="", ao_r=None, night=None, pack=None):
+def landmark(name, scene, key, note="", ao_r=None, night=None, pack=None, at=None):
     """Register a model for the landmarks.json row of `scene` whose Wikidata id (or name when it has none) is key
     (scene "vn": a row outside the scenes; pack is then required). night: None (dark) or "flood" (lit at night: the
-    scene floodlights it)."""
+    scene floodlights it). at: (x, y) scene metres for a place with no registry row (a square, a fountain): kit.json
+    then gives it "place" instead of "landmark" (world.js places it)."""
     if scene == "vn" and not pack:
         raise SystemExit(f"vnkit_lm: {name}: a place outside the scenes needs its own pack (lma-vn-<site>)")
 
     def deco(fn):
-        LMREG.append((fn, name, scene, key, dict(note=note, ao_r=ao_r, night=night, pack=pack or f"lma-{scene}")))
+        LMREG.append((fn, name, scene, key, dict(note=note, ao_r=ao_r, night=night, pack=pack or f"lma-{scene}", at=at)))
         return fn
     return deco
 
@@ -309,7 +324,8 @@ def blend_materials(ob, A):
 
 
 def preview(objs, out_dir, rows):
-    """A 3/4 render of every model from its front side and one from above-behind (EEVEE, sun + sky) → out_dir/<name>.png."""
+    """Renders of every model (EEVEE, sun + sky): 3/4 from its front side, from above-behind, and near its front →
+    out_dir/<name>_<view>.png."""
     import bpy
     from mathutils import Vector
     S = bpy.context.scene
@@ -346,10 +362,12 @@ def preview(objs, out_dir, rows):
         size = max((max(v[i] for v in bb) - min(v[i] for v in bb)) for i in range(3))
         f = rows.get(o.name, {}).get("front", 0.0)  # bearing the front faces
         fx, fy = sin(f), cos(f)  # Blender: x east, y north
-        for tag, (a, el, dist) in {"front": (0.55, 0.28, 1.35), "aerial": (2.4, 0.75, 1.6)}.items():
+        for tag, (a, el, dist, fwd) in {"front": (0.55, 0.22, 1.9, 0), "aerial": (2.4, 0.75, 1.8, 0),
+                                         "near": (0.35, 0.1, 0.75, 0.3)}.items():
             dx, dy = fx * cos(a) - fy * sin(a), fy * cos(a) + fx * sin(a)
             d = Vector((dx * cos(el), dy * cos(el), sin(el))).normalized()
-            cam.location = ctr + d * size * dist
+            tgt = ctr + Vector((fx, fy, 0)) * size * fwd  # (near: toward the front)
+            cam.location = tgt + d * size * dist
             cam.rotation_euler = (-d).to_track_quat("-Z", "Y").to_euler()
             S.render.filepath = os.path.join(out_dir, f"{o.name}_{tag}.png")
             bpy.ops.render.render(write_still=True)
@@ -360,19 +378,22 @@ def build():
     import bpy
     args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     prev = args[args.index("--preview") + 1] if "--preview" in args else None
-    want = [a for a in args if a != "--preview" and a != prev]  # scenes ("vn" for the places outside), packs or assets
+    only = args[args.index("--only") + 1].split(",") if "--only" in args else []  # asset names
+    want = [a for a in args if a not in ("--preview", "--only", prev) and a.split(",") != only] + only  # scenes ("vn"), packs or assets
     mods = [os.path.join(HERE, f) for f in sorted(os.listdir(HERE)) if f.startswith("lm_") and f.endswith(".py")]
     if os.path.isdir(os.path.join(HERE, "lm")):
         mods += [os.path.join(HERE, "lm", f) for f in sorted(os.listdir(os.path.join(HERE, "lm"))) if f.endswith(".py")]
     for f in mods:
         exec(compile(open(f).read(), os.path.basename(f), "exec"), globals())  # noqa: S102
-    if want:
+    if want:  # (asset names: renders only, a pack needs all its models)
+        if any(r[1] in want for r in LMREG) and not prev:
+            raise SystemExit("vnkit_lm: asset names (--only) only with --preview")
         LMREG[:] = [r for r in LMREG if r[2] in want or r[4]["pack"] in want or r[1] in want]
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.context.preferences.filepaths.save_version = 0
     by_scene, rows = {}, {}
     for fn, name, scene, key, kw in LMREG:
-        L = row(scene, key)
+        L = {"x": kw["at"][0], "y": kw["at"][1], "id": None} if kw["at"] else row(scene, key)
         A = LmAsset(name, kw["pack"], ao_r=kw["ao_r"], note=kw["note"])
         A.front, A.place, A.deck = 0.0, None, None
         fn(A, L)
@@ -407,10 +428,13 @@ def build():
             del kit["assets"][k]
         for r in recs:
             m = rows[r["name"]]
+            sc_ = None if m["scene"] == "vn" else m["scene"]
+            where = ({"place": {"scene": sc_, "key": m["key"], "x": m["L"]["x"], "y": m["L"]["y"], "front": round(m["front"], 4)}}
+                     if m["kw"]["at"] else
+                     {"landmark": {"scene": sc_, "key": m["key"], "id": m["L"]["id"], "front": round(m["front"], 4),
+                                   **(m["place"] or {}), **({"deck": m["deck"]} if m["deck"] else {})}})
             e = {"pack": pack, "size": r["size"], "min": r["min"], "verts": r["verts"], "tris": r["tri_count"],
-                 "tint": r["tint"], "note": r["note"], "lod": 0,
-                 "landmark": {"scene": None if m["scene"] == "vn" else m["scene"], "key": m["key"], "id": m["L"]["id"],
-                              "front": round(m["front"], 4), **(m["place"] or {}), **({"deck": m["deck"]} if m["deck"] else {})},
+                 "tint": r["tint"], "note": r["note"], "lod": 0, **where,
                  "materials": {k: list(MAT[k][:3]) + [surf_of(k)] for k in sorted(USED.get(r["name"], ()))}}
             if m["kw"]["night"]:
                 e["night"] = m["kw"]["night"]

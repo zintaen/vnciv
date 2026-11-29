@@ -530,7 +530,8 @@ CHECKS = [
     dict(name="game: a look change keeps the rigged character, also on a vehicle, and getting off still works",
          url="#game=hn", init="localStorage.setItem('vnciv-game', JSON.stringify({v: 1, char: {name: 'Lan', home: 'HN', look: '021050'}, stamps: {}, city: 'hn'}))",
          steps=[("until", "window.__game && __game.world && document.querySelector('.gm-loading').hidden && __game.me.userData.char"),
-                ("wait", 3000), ("js", "window.dispatchEvent(new Event('blur'))"),  # (parked vehicles planned; then no frames: software GL is slow)
+                # (parked vehicles are planned once the world core's road graph and sim exist, in idle time: wait for them)
+                ("until", "__game.live.parked.length > 0"), ("wait", 500), ("js", "window.dispatchEvent(new Event('blur'))"),  # (then no frames: software GL is slow)
                 ("js", "__game.setLook('121050')"), ("save", "rig", "!!__game.me.userData.char && __game.me.parent === __game.world.scene"),
                 ("js", "window.__on = __game.live.getOn(__game.live.parked[0], __game.me); __game.setLook('221050')"),
                 ("save", "seat", "[__on, !!__game.live.car, !!__game.me.userData.char, !!__game.me.parent && __game.me.parent !== __game.world.scene]"),

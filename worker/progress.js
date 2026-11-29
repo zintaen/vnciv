@@ -13,6 +13,7 @@
 //   the player in, and only when the time since that arrival is at least the leg at the mode's speed cap in game time
 //   (SPEED_KMH, TIME_SCALE game seconds per real second; never under TRIP_MIN_MS). A switch without a leg ("Đổi thành
 //   phố") moves the player but scores nothing. One score per direction per day; at most TRIPS_DAY a day.
+//   Only the event holding the latest number moves the player (parallel arrivals cannot share one starting scene).
 // - stamp {arg: passport stamp}: only in the stamp's scene, and only after the walk from the scene's start at run
 //   speed (quests.js walkMs); once a week per stamp.
 // - quest {arg: quest id}: only a quest of the current daily or weekly set, re-checked with quests.js questMet against
@@ -110,8 +111,15 @@ export async function handleGame(req, env, ctx, action, now = Date.now()) {
   if (e.kind === "arrive") {
     if (!ROOMS.includes(e.arg)) return fail("bad", 400, "scene");
     const leg = LEGS.get(e.via), from = where.city, to = e.arg;
-    await env.DB.prepare("UPDATE vnciv_where SET city = ?1, at = ?2 WHERE player_id = ?3").bind(to, now, p.id).run();
-    if (!leg || !((leg.a === from && leg.b === to) || (leg.b === from && leg.a === to))) reason = "teleport";
+    // move only while this event still holds the latest number: a parallel event that took the next one read the old
+    // scene too, so at most one of them moves (and scores) from it
+    // a session start (play.js: no leg, the scene the server already has) is a resume: no points, no move, so the time
+    // there keeps counting from the arrival the server saw
+    const resume = !e.via && from === to;
+    const mv = resume ? null : await env.DB.prepare("UPDATE vnciv_where SET city = ?1, at = ?2 WHERE player_id = ?3 AND seq = ?4").bind(to, now, p.id, e.seq).run();
+    if (resume) reason = "resume";
+    else if (!((mv?.meta?.changes ?? mv?.changes ?? 0) > 0)) reason = "race";
+    else if (!leg || !((leg.a === from && leg.b === to) || (leg.b === from && leg.a === to))) reason = "teleport";
     else if (now - where.at < minTripMs(leg)) reason = "too_fast";
     else {
       const today = await env.DB.prepare("SELECT COUNT(*) AS n FROM vnciv_score WHERE player_id = ?1 AND kind LIKE 'trip-%' AND at >= ?2").bind(p.id, dayStart(now)).first();

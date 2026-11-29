@@ -1061,7 +1061,9 @@ async function main() {
   // Where the floating overlays sit (app/layout.js): the map area from the top bar to the window's bottom (the sheet's
   // top on phones), the core overlays registered here, the extensions' own in their install().
   const layout = createLayout({
-    area: () => ({ ...visibleArea(), y1: (isMobile() && sheets.top()) || cam.h }),
+    // (x0: the left dock's real edge; visibleArea keeps 100 px for framing even when a dock and the panel leave less, and
+    // cards placed there sat on the dock, e.g. History beside the data hub and the province panel on an 820 px tablet)
+    area: () => { const a = visibleArea(); return { ...a, x0: isMobile() ? a.x0 : Math.max(a.x0, dockState().l), y1: (isMobile() && sheets.top()) || cam.h }; },
     isPhone: isMobile,
     onPass: () => events.emit("layout"),
   });

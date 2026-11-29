@@ -29,6 +29,10 @@ export function manifest() {
   return (kit ??= E().fetch(url("kit.json")).then((r) => (r.ok ? r.json() : null)).catch(() => null));
 }
 
+/** Packs that can arrive after the first frame (G1.6): the scene opens with the houses, props and landmarks, and the
+ * mode swaps these in when they are in (world.js kitLife); the procedural shapes stand in until then. */
+export const LATE = ["trees", "vehicles", "people", "boats", "animals"];
+
 /** The packs a scene needs: the core ones plus its landmark packs (kit.json "scenes"). */
 export async function packsFor(sceneId) {
   const k = await manifest();

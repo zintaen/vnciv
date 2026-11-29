@@ -34,6 +34,10 @@ Rules kept: original designs (no recreation of an existing game's look), no bran
   roof, origin at the roof's centre at the top of the walls; scale x/z to the footprint), `lm_benthanh_hall` (front
   wall at z = 0, the hall going back), Cầu Rồng pieces (deck level y = 0).
 
+Loading (G1.6): the mode opens a scene with `nhaong`, `props` and the scene's landmark pack; `assets.js` `LATE` (trees,
+vehicles, people, boats, animals) loads after the first frame and replaces the procedural stand-ins (world.js
+`kitLife`). The nhà ống modules draw the kit houses near the player (docs/DATA_CONTRACTS.md, "G1.6 kit streets").
+
 Rebuild: `blender -b --factory-startup -P tools/blender/vnkit.py` (all packs, ~3 s; `-- trees people` for some), then
 `node web/js/ext/game/assets.test.mjs`.
 

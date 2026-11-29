@@ -462,6 +462,7 @@ def festivals(P, W):
         r = put(P, *hit[0], n=name, day=int(d.group(1)), month=int(d.group(2)), cal="lunar", place=place, pos=hit[1],
                 article=link.group(1).strip())
         if r:
+            r["p"] = next(iter(ok))  # the province the table names: the 3 km slack can put the point over a border (Yên Tử)
             rows.append(r)
     return rows, skipped
 

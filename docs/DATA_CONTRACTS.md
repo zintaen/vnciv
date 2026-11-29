@@ -1261,7 +1261,9 @@ smaller (down to 60 px). Phones: at most one placed user card at a time (the lat
 sheets.
 **Manager rules** (not collisions, kept here so the width lives in one place): up to `PANEL_OVER_DOCK_W` (1180 px) an
 open province panel covers a right dock (`body.panel-over-dock`: `--dock-right: 0px`; `visibleArea()` agrees); the
-minimap hides (`body.mm-off`) when the bottom row has no room beside it for the year bar on one line.
+minimap hides (`body.mm-off`) when the bottom row has no room beside it for the year bar on one line, and the bottom
+row itself (`body.la-off`) when less than 120 px of map is left (a left dock beside the province panel on a tablet, where
+the dock also stops at the panel's edge). The area's left edge is the left dock's real edge, so a card never sits on it.
 **Passes** run in a microtask (never a frame: idle stays at 0 rAF) after a resize, a size change of a registered element,
 a body class / style / child change and any `hidden` change under `<body>`; each emits `app.on("layout")`.
 `app.layout.rects()` → `[{id, slot, kind, x, y, w, h}]` as last placed (tests; the hex card steers around them);
@@ -1665,8 +1667,27 @@ sources, file}], stats}`. Stamp keys: `city:<scene id>` (the client's own), `won
   note). Trips by rail, road or ferry are ridden on it (ride.js: the leg draped with `drapePath`, three ~2.4 s
   vignettes leaving / half way / arriving with the train, coach or boat; air legs, or tiles not in within ~9 s, keep
   the atlas fly-over).
+* **G1.6 kit streets** (world.js, geom.js, assets.js, ride.js): a nhà ống (or a narrow mid-rise, < 400 m², ≤ 30 m) whose
+  front wall (2.6–12 m) faces a road is a *kit house* (`buildings().kit`): near the player the asset kit draws it as
+  modules on the front line (`no_shop` with paint A = the house's paint, paint B = its awning colour; upper floors
+  `no_floor` / `no_floor_balcony` / `no_floor_cage` by a hash, scaled to the storey height; fronts over 6.5 m get two
+  modules side by side), a roof by geom.js's roof rule (ngói gable turned so it faces the street, flat or a roof
+  terrace, tôn = a flat roof with a sheet shed over its back ≤ 6 m) with water tanks and antennas, and in front of
+  some shops pot plants, a vertical sign frame, a food cart with stools or plastic stools (never on the carriageway,
+  in water or in a building). The nearest 500 (phones 120) within 220 m (phones 110) are drawn, relaid every 40 m (25 m);
+  the box's front wall, front details and roof carry `kitc` = the footprint centre and the building shader drops them
+  within `uKit.z` of the player (the box still casts the shadow). Poles: the kit's `pole_transformer` for the nearest
+  48 (14) within 160 m (70 m), a matching light pole farther; the wires hang from the crossarms' insulators. Life: 150
+  local vehicles (phones 56) on the streets nearest the player first (spacing × 0.22), 220 sidewalk walkers (80);
+  animals by a stated rule (a dog in front of ~6 % of shops, chickens by low houses ≤ 7.5 m, ducks on rivers and lakes,
+  egrets on the dry edge, buffalo with an egret on open ground of towns under 6,000 buildings). The first view is built
+  from the `nhaong`, `props` and landmark packs; `assets.LATE` (trees, vehicles, people, boats, animals), the detail
+  textures and the country layer load after the first frame (`world.late()`, `world.kitLife()` swaps the kit in).
+  Starts score a street lined with kit houses ahead. Rides: the country tiles' roads, rail and rivers drawn along the
+  way, kit trees (bàng, dừa, tre) within ~200 m of the track, the kit coach or fishing boat, a five-car train on rails.
+  The WebGPU path keeps the boxes (no drop shader there).
 * **Debug**: `window.__game` (`setHour(h)`, `firstMs`, `importMs`, `loadMs`, `cost`/`costU`/`costN`); `world.stats` adds
-  `bakeMs`, `aoMs`.
+  `bakeMs`, `aoMs`, `kitHouses`, `kit: {houses, r, poles}`; `world.kitHouses`, `world.life()` → `{vehicles, crowd, animals}`.
 * **Worker**: rooms = the manifest's scene ids (bundled); a daily cron (`triggers.crons`) runs `auth.purge`: expired
   sessions and reset codes, spent rate-limit windows.
 
@@ -1701,7 +1722,9 @@ sources, file}], stats}`. Stamp keys: `city:<scene id>` (the client's own), `won
   max(3 s, km ÷ cap × 3600 ÷ 600) s (caps km/h: rail 160, road 120, ferry 60, air 950), once per direction per day,
   ≤ 40 a day; a switch moves without points; stamp only in its scene after `walkMs`, once a week; quest only from the
   current sets, re-checked with `questMet` on the server's state; rate limits `prog` 300/h per player, `prog_ip` 900/h.
-  Reasons: teleport, too_fast, repeat, day_cap, elsewhere, unknown, not_met, plus 4xx shape / clock / sig / replay.
+  Reasons: teleport, too_fast, repeat, day_cap, elsewhere, unknown, not_met, race (an arrive overtaken by a parallel
+  event with a later seq: it neither moves nor scores), resume (an arrive without a leg in the scene the server already
+  has, as play.js sends at a session start: no points, the arrival time kept), plus 4xx shape / clock / sig / replay.
 * **Shared events** (`events.js`, pure): Tết countdown (100 days before mùng 1 to the end of mùng 3), Trung thu (3 days
   before day 15/8 to its end), a storm from the live storms.json (JMA) whose analysed or forecast centre is in
   5–24°N, 102–118°E. The presence rooms send `{t: "events", list}` after `welcome` and on a Durable Object alarm at the

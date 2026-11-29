@@ -12,21 +12,22 @@ import {
 } from "../../vendor/three/three.module.js"; // named imports: the build keeps only what is used
 import { buildings, polygons, ribbons, scatter, hex3, MAT, roadIndex, oldFabric, inside, heightGrid, zebras } from "./geom.js";
 import { postChain } from "./post.js";
-import { getAsset, kitMaterial } from "./assets.js"; // the GLB kit (G1.5 assets stream); every use keeps a procedural fallback
+import { getAsset, kitMaterial, kitPatch } from "./assets.js"; // the GLB kit (G1.5 assets stream); every use keeps a procedural fallback
 import { rng, pathOf, planVehicles, vehicleAt, planCrowd, walkerAt, heightAt, decodeLook, LOOK, along, blocker } from "./logic.js";
 import { VEH, PAL, SHIRTS, mixFor, pick } from "../street/mix.js";
 
 const ROAD = [{ w: 16, c: "#303338" }, { w: 12, c: "#33363b" }, { w: 10, c: "#383a3e" }, { w: 8, c: "#3c3e42" }, { w: 5.5, c: "#45474a" }, { w: 4, c: "#a89a80" }];
 const GROUND = "#c9c1af", WATER = "#3f8ea6", PARK = "#86b45e", WALK = "#cfc6b4", KERB = "#ece5d6";
-const tmpM = new Matrix4(), tmpQ = new Quaternion(), tmpS = new Vector3(1, 1, 1), tmpP = new Vector3(), UP = new Vector3(0, 1, 0), tmpE = new Euler();
+const tmpM = new Matrix4(), tmpQ = new Quaternion(), tmpS = new Vector3(1, 1, 1), tmpP = new Vector3(), UP = new Vector3(0, 1, 0), tmpE = new Euler(), aE = new Euler(0, 0, 0, "YXZ");
 const out3 = [0, 0, 0];
 
 /** Geometry from geom.js arrays; flat = a ground layer (normals straight up), else normals from the faces. */
-function geo({ position, color, index, uv }, flat = true) {
+function geo({ position, color, index, uv, kitc }, flat = true) {
   const g = new BufferGeometry();
   g.setAttribute("position", new BufferAttribute(position, 3));
   g.setAttribute("color", new BufferAttribute(color, 3));
   if (uv) g.setAttribute("uv", new BufferAttribute(uv, 2));
+  if (kitc) g.setAttribute("kitc", new BufferAttribute(kitc, 2));
   g.setIndex(new BufferAttribute(index, 1));
   if (flat) { const n = new Float32Array(position.length); for (let i = 1; i < n.length; i += 3) n[i] = 1; g.setAttribute("normal", new BufferAttribute(n, 3)); }
   else g.computeVertexNormals();
@@ -191,9 +192,26 @@ function noiseTex(seed, base = 238, amp = 22) {
 
 // --- building materials: a see-through hole between the camera and the player (dithered) ----------------------------
 const HOLE = { uEye: { value: new Vector3() }, uFocus: { value: new Vector3() }, uHole: { value: 1 } };
-function holed(m) {
+// G1.6: the box version of a kit house (vertices with kitc, geom.js) is dropped within uKit.z m of uKit.xy, where the
+// kit's modules draw it (the shadow pass keeps the boxes: the house's volume casts the shadow)
+const KITU = { uKit: { value: new Vector3(0, 0, 0) } };
+/** The see-through hole (and, tag "box", the kit-house drop; tag "kit", the kit paints) on a material. */
+function holed(m, tag = "") {
   m.onBeforeCompile = (s) => {
+    if (tag === "kit") { // the kit's paints; at night a seeded half of the dark glass (per instance and floor) lit warm
+      kitPatch(s);
+      Object.assign(s.uniforms, NIGHT);
+      s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying float vKl;")
+        .replace("#include <color_vertex>", "#include <color_vertex>\n#ifdef USE_INSTANCING\nvKl = step(0.5, fract(sin(dot(instanceMatrix[3].xz + floor(position.y / 3.0) * 7.31, vec2(12.9898, 78.233))) * 43758.5));\n#else\nvKl = 0.0;\n#endif");
+      s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying float vKl;\nuniform float uLamps;")
+        .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n{ float kl = dot(vColor.rgb, vec3(0.3, 0.59, 0.11)); totalEmissiveRadiance += vec3(1.0, 0.72, 0.42) * 0.9 * uLamps * vKl * step(kl, 0.16) * step(vColor.r + 0.04, vColor.b); }");
+    }
     Object.assign(s.uniforms, HOLE);
+    if (tag === "box") {
+      Object.assign(s.uniforms, KITU);
+      s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute vec2 kitc;\nuniform vec3 uKit;")
+        .replace("#include <project_vertex>", "#include <project_vertex>\nif (distance(kitc, uKit.xy) < uKit.z) gl_Position = vec4(0.0, 0.0, 2.0, 1.0);");
+    }
     s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vWp;")
       .replace("#include <project_vertex>", "#include <project_vertex>\n#ifdef USE_INSTANCING\nvWp = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;\n#else\nvWp = (modelMatrix * vec4(transformed, 1.0)).xyz;\n#endif");
     s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vWp;\nuniform vec3 uEye;\nuniform vec3 uFocus;\nuniform float uHole;")
@@ -209,7 +227,7 @@ function holed(m) {
     }
   }`);
   };
-  m.customProgramCacheKey = () => "holed";
+  m.customProgramCacheKey = () => `holed${tag}`;
   m.userData.gm = { ...m.userData.gm, holed: HOLE };
   return m;
 }
@@ -731,10 +749,11 @@ export function buildWorld(C, opts) {
   for (const row of allB) { const k = `${Math.floor(row[2] / tile)},${Math.floor(row[3] / tile)}`; (tiles.get(k) || tiles.set(k, []).get(k)).push(row); }
   const ta0 = performance.now(), grid = heightGrid(allB, half);
   const bopt = { roadD, old: oldFabric(allB, C.zones), detail: !phone, grid };
-  const bgeo = { n: 0, styles: {}, tanks: [], tiles: [] };
+  const bgeo = { n: 0, styles: {}, tanks: [], tiles: [], kit: [] };
   for (const rows of tiles.values()) {
     const b = buildings(rows, ground, bopt);
-    bgeo.n += b.n; bgeo.tanks.push(...b.tanks); bgeo.tiles.push(b);
+    bgeo.n += b.n; for (const v of b.tanks) bgeo.tanks.push(v); bgeo.tiles.push(b);
+    for (const o of b.kit) bgeo.kit.push(o);
     for (const [k, v] of Object.entries(b.styles)) bgeo.styles[k] = (bgeo.styles[k] || 0) + v;
   }
   const px = phone ? 32 : 64;
@@ -744,12 +763,12 @@ export function buildWorld(C, opts) {
   bmats[MAT.SHOP] = kinds[0]; bmats[MAT.PLAIN] = kinds[1]; bmats[MAT.HOUSE] = kinds[2]; bmats[MAT.APT] = kinds[3]; bmats[MAT.GLASS] = kinds[4];
   // glass (desktop): a light PBR surface reflecting the sky (an environment from the sky dome, setDay); the rest Lambert
   const facadeMats = bmats.map((f, k) => holed(k === MAT.GLASS && !phone ? new MeshStandardMaterial({ vertexColors: true, map: f.map, emissiveMap: f.lit, emissive: new Color("#ffffff"), emissiveIntensity: 0, roughness: 0.22, metalness: 0.45 })
-    : new MeshLambertMaterial({ vertexColors: true, map: f.map, emissiveMap: f.lit, emissive: new Color("#ffffff"), emissiveIntensity: 0 })));
+    : new MeshLambertMaterial({ vertexColors: true, map: f.map, emissiveMap: f.lit, emissive: new Color("#ffffff"), emissiveIntensity: 0 }), "box"));
   for (const k of [MAT.SHOP, MAT.PLAIN, MAT.HOUSE, MAT.APT]) texUse.push([facadeMats[k], "plaster", 2]);
   if (!phone) texUse.push([facadeMats[MAT.GLASS], "glass", 3]);
   const rtex = keep(roofTex());
-  facadeMats[MAT.ROOF] = holed(new MeshLambertMaterial({ vertexColors: true, side: DoubleSide }));
-  facadeMats[MAT.PITCH] = holed(new MeshLambertMaterial({ vertexColors: true, map: rtex, side: DoubleSide }));
+  facadeMats[MAT.ROOF] = holed(new MeshLambertMaterial({ vertexColors: true, side: DoubleSide }), "box");
+  facadeMats[MAT.PITCH] = holed(new MeshLambertMaterial({ vertexColors: true, map: rtex, side: DoubleSide }), "box");
   texUse.push([facadeMats[MAT.PITCH], "tiles", 1]);
   for (const b of bgeo.tiles) {
     const bg = geo(b, false);
@@ -762,12 +781,23 @@ export function buildWorld(C, opts) {
   const aoMs = performance.now() - ta0; // (footprints + baked AO + normals)
   const block = blocker(allB, half);
   // rooftop water tanks (stainless, on a small stand)
-  const nt = bgeo.tanks.length / 3;
+  const nt = bgeo.tanks.length / 5, TK = bgeo.tanks;
+  let tankM = null;
+  /** The procedural tanks, less those on the kit houses drawn now (within r of x, y). */
+  const fillTanks = (x = 0, y = 0, r = 0) => {
+    if (!tankM) return;
+    let n = 0;
+    for (let i = 0; i < nt; i++) {
+      if (r && Math.hypot(TK[i * 5 + 3] - x, TK[i * 5 + 4] - y) < r) continue;
+      tmpM.compose(tmpP.set(TK[i * 5], TK[i * 5 + 1], TK[i * 5 + 2]), tmpQ.setFromAxisAngle(UP, i * 1.7), tmpS.set(1, 1, 1)); tankM.setMatrixAt(n++, tmpM);
+    }
+    tankM.count = n; tankM.instanceMatrix.needsUpdate = true;
+  };
   if (nt) {
     const tg = merge([[new CylinderGeometry(0.55, 0.55, 1.3, 10), "#d9dde0", M(0, 1.15, 0, 0, 0, Math.PI / 2)], [box(1.2, 0.5, 0.9), "#8d8f90", M(0, 0.25, 0)]]);
-    const tm = instanced(tg, new MeshLambertMaterial({ vertexColors: true }), nt);
-    for (let i = 0; i < nt; i++) { tmpM.compose(tmpP.set(bgeo.tanks[i * 3], bgeo.tanks[i * 3 + 1], bgeo.tanks[i * 3 + 2]), tmpQ.setFromAxisAngle(UP, i * 1.7), tmpS.set(1, 1, 1)); tm.setMatrixAt(i, tmpM); }
-    scene.add(tm);
+    tankM = instanced(tg, new MeshLambertMaterial({ vertexColors: true }), nt);
+    fillTanks(); tankM.computeBoundingSphere();
+    scene.add(tankM);
   }
   const { geo: lmGeo, meshes: lmKit } = landmarkModels(C, ground, roadD);
   for (const m of lmKit) scene.add(m);
@@ -799,12 +829,13 @@ export function buildWorld(C, opts) {
   const leaf = ["#ffffff", "#e8f2d8", "#f4f8e0", "#dcebc8", "#fff3d8", "#eef6e4"];
   const tmat = holed(new MeshLambertMaterial({ vertexColors: true }));
   // the kit's trees (bàng, sao, dầu) in the tiles near the player, the lighter procedural ones farther (view() swaps them)
-  const treeTiles = [], kitTree = ["tree_bang", "tree_sao", "tree_dau"].map((n) => getAsset(n));
+  const treeTiles = [], TREEK = ["tree_bang", "tree_sao", "tree_dau"];
   treeAt.forEach((all, k) => {
     const byTile = new Map();
     for (const p of all) { const key = `${Math.floor(p[0] / tile)},${Math.floor(p[1] / tile)}`; (byTile.get(key) || byTile.set(key, []).get(key)).push(p); }
     for (const [key, list] of byTile) {
-      const ms = [tgs[k], kitTree[k]?.geometry].filter(Boolean).map((g) => { const m = new InstancedMesh(g, tmat, list.length); m.castShadow = true; return m; });
+      const ms = [new InstancedMesh(tgs[k], tmat, list.length)];
+      ms[0].castShadow = true;
       list.forEach(([x, y], i) => {
         const s = 0.82 + r() * 0.36, ry = r() * 6.28, sy = s * (0.9 + r() * 0.25), c = new Color(k === 0 && redBang && r() < 0.35 ? "#f0a070" : leaf[(i * 7 + k) % leaf.length]);
         tmpM.compose(tmpP.set(x, ground(x, y), -y), tmpQ.setFromAxisAngle(UP, ry), tmpS.set(s, sy, s)); // (both drawn at real sizes)
@@ -812,27 +843,33 @@ export function buildWorld(C, opts) {
       });
       for (const m of ms) { m.computeBoundingSphere(); scene.add(m); }
       const [i0, j0] = key.split(",").map(Number);
-      if (ms[1]) { ms[1].visible = false; treeTiles.push({ x: (i0 + 0.5) * tile, y: (j0 + 0.5) * tile, far: ms[0], near: ms[1] }); }
+      treeTiles.push({ x: (i0 + 0.5) * tile, y: (j0 + 0.5) * tile, far: ms[0], near: null, k });
     }
   });
   // power poles with sagging wires (one side of secondary/tertiary/residential streets) and street lamps (main roads)
-  const poles = [], wires = [], lamps = [];
+  // G1.6: the poles are the kit's concrete pole (two crossarms at 9.4 and 8.6 m, a transformer) near the player and a
+  // matching cheap one farther; the wires hang from the crossarms' insulators (lateral offset, height, sag)
+  const poles = [], wires = [], lamps = [], WIRE = [[0.95, 9.55, 0.55], [-0.95, 9.55, 0.6], [0.75, 8.75, 0.75], [-0.75, 8.75, 0.8]];
   let prev = null;
   along2([2, 3, 4], 32, [1], phone ? 500 : 1600, (x, y, hd) => {
     poles.push([x, y, hd]);
     if (prev && Math.hypot(prev[0] - x, prev[1] - y) < 45) { // the next pole on (most likely) the same street
-      for (const [hgt, sag] of [[7.7, 0.55], [7.35, 0.75], [6.9, 0.9]]) for (let k = 0; k < 4; k++) {
-        const f0 = k / 4, f1 = (k + 1) / 4, z = (f) => hgt - sag * 4 * f * (1 - f);
-        wires.push(prev[0] + (x - prev[0]) * f0, z(f0) + ground(x, y), -(prev[1] + (y - prev[1]) * f0), prev[0] + (x - prev[0]) * f1, z(f1) + ground(x, y), -(prev[1] + (y - prev[1]) * f1));
+      const g0 = ground(prev[0], prev[1]), g1 = ground(x, y);
+      for (const [o, hgt, sag] of WIRE) {
+        const ax = prev[0] + Math.sin(prev[2]) * o, ay = prev[1] - Math.cos(prev[2]) * o, bx = x + Math.sin(hd) * o, by = y - Math.cos(hd) * o;
+        for (let k = 0; k < 4; k++) {
+          const f0 = k / 4, f1 = (k + 1) / 4, z = (f) => hgt + g0 + (g1 - g0) * f - sag * 4 * f * (1 - f);
+          wires.push(ax + (bx - ax) * f0, z(f0), -(ay + (by - ay) * f0), ax + (bx - ax) * f1, z(f1), -(ay + (by - ay) * f1));
+        }
       }
     }
-    prev = [x, y];
+    prev = [x, y, hd];
   });
   along2([0, 1, 2], 38, [-1], phone ? 300 : 900, (x, y, hd, sd) => lamps.push([x, y, hd, sd]), false);
+  let poleFar = null;
   if (poles.length) {
-    const pm = instanced(merge([[new CylinderGeometry(0.1, 0.17, 8.4, 6), "#b9b4aa", M(0, 4.2, 0)], [box(1.7, 0.12, 0.12), "#8f8a80", M(0, 7.7, 0)], [box(0.35, 0.5, 0.3), "#6f6a62", M(0.25, 6.3, 0)]]), new MeshLambertMaterial({ vertexColors: true }), poles.length);
-    poles.forEach(([x, y, hd], i) => { tmpM.compose(tmpP.set(x, ground(x, y), -y), tmpQ.setFromAxisAngle(UP, hd - Math.PI / 2), tmpS.set(1, 1, 1)); pm.setMatrixAt(i, tmpM); });
-    scene.add(pm);
+    poleFar = instanced(merge([[new CylinderGeometry(0.11, 0.18, 10, 6), "#b9b4aa", M(0, 5, 0)], [box(2.2, 0.12, 0.12), "#8f8a80", M(0, 9.4, 0)], [box(1.8, 0.12, 0.12), "#8f8a80", M(0, 8.6, 0)], [box(0.9, 0.7, 0.6), "#8a8d8f", M(0, 6.9, 0.35)]]), new MeshLambertMaterial({ vertexColors: true }), poles.length);
+    scene.add(poleFar);
     if (wires.length) { const wg = new BufferGeometry(); wg.setAttribute("position", new BufferAttribute(new Float32Array(wires), 3)); scene.add(new LineSegments(wg, new LineBasicMaterial({ color: "#2a2622" }))); }
   }
   const lampHeads = [];
@@ -865,6 +902,102 @@ export function buildWorld(C, opts) {
     scene.add(pools);
   }
 
+  // --- G1.6: the kit near the player, relaid every ~40 m (25 m on phones): the modular nhà ống (shop front, upper floors
+  // by a hash: plain, balcony or window cage; the roof by geom.js's roof rule with water tanks and antennas), the things
+  // in front of the shops (pot plants, a vertical sign, a food cart with stools, plastic stools) and the kit poles. The
+  // houses are the nearest KIT_CAP within KIT_R; their box fronts and roofs are dropped by the shader within kitR.
+  const KIT_R = phone ? 110 : 220, KIT_CAP = phone ? 120 : 500, POLE_R = phone ? 70 : 160, POLE_CAP = phone ? 14 : 48;
+  const kitHouses = gpu || !getAsset("no_shop") ? [] : bgeo.kit; // (the WebGPU path has no box drop: boxes only)
+  const kmat = holed(new MeshLambertMaterial({ vertexColors: true }), "kit");
+  const kits = new Map(); // asset → {name, m, cap, buf}
+  const kput = (name, x, y, z, yaw, sx, sy, sz, a, b) => {
+    let o = kits.get(name);
+    if (!o) { if (!getAsset(name)) return; kits.set(name, (o = { name, m: null, cap: 0, buf: [] })); }
+    o.buf.push(x, y, z, yaw, sx, sy, sz, a || null, b || null);
+  };
+  const WHITE = [1, 1, 1];
+  function kflush() {
+    for (const o of kits.values()) {
+      const n = o.buf.length / 9, f = o.buf;
+      if (n > o.cap) { // grow (a new geometry over the kit's shared buffers, with room for its paints)
+        if (o.m) { scene.remove(o.m); o.m.geometry.dispose(); o.m.dispose(); }
+        o.cap = Math.ceil(n * 1.4) + 8;
+        o.m = instanced(getAsset(o.name).geometry, kmat, o.cap, !o.name.startsWith("no_")); // (facades and roofs: the box casts the shadow)
+        o.m.receiveShadow = true; scene.add(o.m);
+      }
+      const m = o.m, A = m.geometry.attributes.paintA, B = m.geometry.attributes.paintB;
+      for (let i = 0; i < n; i++) {
+        const q = i * 9;
+        tmpM.compose(tmpP.set(f[q], f[q + 1], f[q + 2]), tmpQ.setFromAxisAngle(UP, f[q + 3]), tmpS.set(f[q + 4], f[q + 5], f[q + 6]));
+        m.setMatrixAt(i, tmpM);
+        A.setXYZ(i, ...(f[q + 7] || WHITE)); B.setXYZ(i, ...(f[q + 8] || WHITE));
+      }
+      m.count = n; m.visible = n > 0;
+      m.instanceMatrix.needsUpdate = A.needsUpdate = B.needsUpdate = true;
+      if (n) m.computeBoundingSphere();
+      o.buf.length = 0;
+    }
+  }
+  const hk = (k, s) => (Math.imul(k + 1, 2654435761) ^ Math.imul(s + 7, 40503)) >>> 0;
+  const P3 = (a) => a.map(hex3);
+  const TONC = P3(["#3f6f9a", "#a8432f", "#9aa0a3", "#4f7f5a", "#5f86a8"]), POTC = P3(["#2e6db5", "#c0392b", "#e9c547", "#3d9a5b", "#8e5a3a", "#d8d2c4"]);
+  const SIGNC = P3(["#c0392b", "#f1c40f", "#2471a3", "#28b463", "#e74c3c", "#f39c12", "#1abc9c", "#8e44ad"]), STOOLC = P3(["#d8483a", "#2e86c1", "#e9c547", "#3d9a5b"]), GREY = hex3("#9a9a96");
+  let kitAt = null;
+  const kitStats = { houses: 0, r: 0, poles: 0 };
+  /** One kit house: modules on the front line, the roof over the footprint, roof things and shop-front things. */
+  function kitHouse(o) {
+    const Lf = Math.hypot(o.bx - o.ax, o.by - o.ay), nm = Lf > 6.5 ? 2 : 1, sx = Lf / (4 * nm);
+    const nf = Math.max(0, Math.round((o.h - 3.6) / 3.3)), sy = o.h / (3.6 + 3.3 * nf);
+    const fx = Math.sin(o.yaw), fz = Math.cos(o.yaw), cy = Math.cos(o.yaw);
+    for (let j = 0; j < nm; j++) {
+      const f = (j + 0.5) / nm, X = o.ax + (o.bx - o.ax) * f + fx * 0.02, Z = -(o.ay + (o.by - o.ay) * f) + fz * 0.02;
+      kput("no_shop", X, o.g, Z, o.yaw, sx, sy, 1, o.paint, o.awning);
+      for (let s = 0; s < nf; s++) { const v = hk(o.k, 90 + s * 2 + j) % 100; kput(v < 38 ? "no_floor" : v < 74 ? "no_floor_balcony" : "no_floor_cage", X, o.g + (3.6 + 3.3 * s) * sy, Z, o.yaw, sx, sy, 1, o.paint); }
+    }
+    const top = o.g + o.h, R = (lx, lz) => [o.x + lx * cy + lz * fx, -o.y - lx * fx + lz * cy]; // roof-local → three x, z
+    if (o.roof === "ngoi") kput("no_roof_ngoi", o.x, top, -o.y, o.yaw + Math.PI / 2, o.d / 4, Math.min(1.3, o.w / 4), o.w / 4, o.paint); // (the ridge runs front to back: the gable faces the street)
+    else kput(o.roof === "terrace" ? "no_roof_terrace" : "no_roof_flat", o.x, top, -o.y, o.yaw, o.w / 4, 1, o.d / 4, o.paint);
+    if (o.roof === "ton") { const dt = Math.min(o.d, 6), [tx, tz] = R(0, -(o.d - dt) / 2); kput("no_roof_ton", tx, top, tz, o.yaw, o.w / 4, 1, dt / 4, GREY, TONC[o.k % 5]); } // a sheet shed over the back of the roof
+    const flatTop = o.roof === "flat" || o.roof === "terrace";
+    if (flatTop && hk(o.k, 120) % 100 < 65) { const [tx, tz] = R((hk(o.k, 121) % 2 ? 1 : -1) * o.w * 0.24, o.d * 0.12); kput(hk(o.k, 122) % 2 ? "water_tank_v" : "water_tank_h", tx, top + 0.05, tz, o.yaw, 1, 1, 1); }
+    if (o.roof !== "ngoi" && hk(o.k, 123) % 100 < 30) { const [tx, tz] = R((hk(o.k, 121) % 2 ? -1 : 1) * o.w * 0.28, -o.d * 0.3); kput(hk(o.k, 124) % 3 ? "antenna_tv" : "antenna_dish", tx, top + (o.roof === "ton" ? 2.85 : 0.05), tz, o.yaw, 1, 1, 1); }
+    // on the sidewalk in front of the shop (never on the carriageway, in water or in a building)
+    const mx = (o.ax + o.bx) / 2, my = (o.ay + o.by) / 2, ux = (o.bx - o.ax) / Lf, uy = (o.by - o.ay) / Lf, nx = fx, ny = -fz;
+    const put = (name, a, out, yaw, pa, pb) => { const x = mx + ux * a + nx * out, y = my + uy * a + ny * out; if (roadD(x, y) > 3.4 && !block.hit(x, y, 0.25) && !wet(x, y)) kput(name, x, ground(x, y), -y, yaw, 1, 1, 1, pa, pb); };
+    const side = hk(o.k, 114) % 2 ? 1 : -1, edge = Lf / 2 - 0.45;
+    const v = hk(o.k, 110) % 100;
+    if (v < 50) put(v < 34 ? "pot_plant" : "pot_tall", side * edge, 0.55, o.yaw + v, POTC[v % 6]);
+    if (hk(o.k, 115) % 100 < 30) put("pot_plant", -side * edge, 0.5, o.yaw + 1.3, POTC[(v + 3) % 6]);
+    if (hk(o.k, 111) % 100 < 32) put("sign_frame_v", -side * (edge - 0.1), 0.42, o.yaw, SIGNC[hk(o.k, 116) % 8]);
+    const st = hk(o.k, 112) % 100;
+    if (st < 11) { put("stall_cart", side * 0.4, 1.7, o.yaw + Math.PI / 2, o.awning); put("stools_set", -side * 1.3, 1.9, o.yaw, STOOLC[st % 4], STOOLC[(st + 1) % 4]); }
+    else if (st < 24) for (let s = 0; s < 3; s++) put("stool_plastic", -side * (0.3 + s * 0.55), 1.0 + (s % 2) * 0.35, o.yaw + s, STOOLC[(st + s) % 4]);
+  }
+  function relay(x, y) {
+    if (kitAt && Math.hypot(x - kitAt[0], y - kitAt[1]) < (phone ? 25 : 40)) return;
+    kitAt = [x, y];
+    const c = [], R2 = (KIT_R + 30) ** 2;
+    for (let i = 0; i < kitHouses.length; i++) { const o = kitHouses[i], d = (o.x - x) ** 2 + (o.y - y) ** 2; if (d < R2) c.push([d, i]); }
+    c.sort((a, b) => a[0] - b[0]);
+    let n = 0;
+    while (n < c.length && n < KIT_CAP && c[n][0] < KIT_R * KIT_R) n++;
+    const r = !n ? 0 : n < c.length ? (Math.sqrt(c[n - 1][0]) + Math.sqrt(c[n][0])) / 2 : KIT_R + 30; // halfway to the first house left out
+    for (let q = 0; q < n; q++) kitHouse(kitHouses[c[q][1]]);
+    KITU.uKit.value.set(x, y, r);
+    fillTanks(x, y, r);
+    // poles: the kit's model for the nearest ones, the light one for the rest
+    let np = 0;
+    const kitPole = getAsset("pole_transformer") ? poles.map((p, i) => [(p[0] - x) ** 2 + (p[1] - y) ** 2, i]).filter((d) => d[0] < POLE_R * POLE_R).sort((a, b) => a[0] - b[0]).slice(0, POLE_CAP) : [];
+    const isKit = new Set(kitPole.map((d) => d[1]));
+    poles.forEach(([px, py, hd], i) => {
+      if (isKit.has(i)) { kput("pole_transformer", px, ground(px, py), -py, hd - Math.PI / 2, 1, 1, 1); return; }
+      tmpM.compose(tmpP.set(px, ground(px, py), -py), tmpQ.setFromAxisAngle(UP, hd - Math.PI / 2), tmpS.set(1, 1, 1)); poleFar.setMatrixAt(np++, tmpM);
+    });
+    if (poleFar) { poleFar.count = np; poleFar.instanceMatrix.needsUpdate = true; poleFar.computeBoundingSphere(); }
+    kflush();
+    Object.assign(kitStats, { houses: n, r: Math.round(r), poles: isKit.size });
+  }
+
   // --- G1.5: where the player starts: on a dry sidewalk of a main street near the scene's centre, facing the most open
   // view, with a landmark in sight when one is near (scored over 16 headings; never in water or inside a building)
   function pickStart() {
@@ -880,6 +1013,9 @@ export function buildWorld(C, opts) {
     cands.sort((a, b) => a[0] - b[0]);
     const lms = (C.landmarks || []).filter((l) => !wet(l.x, l.y) || /Dragon/.test(l.name));
     const clutter = [...treeAt.flat(), ...poles, ...lamps];
+    const shopG = new Map(), gk = (i, j) => i * 4099 + j; // G1.6: a street lined with nhà ống shops (kit houses within 60 m)
+    for (const o of bgeo.kit) { const k = gk(Math.floor(o.x / 30), Math.floor(o.y / 30)); shopG.set(k, (shopG.get(k) || 0) + 1); }
+    const shops = (x, y, r = 2, full = 40) => { let n = 0; const i0 = Math.floor(x / 30), j0 = Math.floor(y / 30); for (let i = i0 - r; i <= i0 + r; i++) for (let j = j0 - r; j <= j0 + r; j++) n += shopG.get(gk(i, j)) || 0; return Math.min(1, n / full); };
     let best = null;
     for (const [d, row, i] of cands.slice(0, 90)) {
       const hd = Math.atan2(row[i + 3] - row[i + 1], row[i + 2] - row[i]), off = ROAD[row[0]].w / 2 + 1.8;
@@ -887,10 +1023,13 @@ export function buildWorld(C, opts) {
         const x = (row[i] + row[i + 2]) / 2 + Math.sin(hd) * off * sd, y = (row[i + 1] + row[i + 3]) / 2 - Math.cos(hd) * off * sd;
         if (Math.abs(x) > half - 60 || Math.abs(y) > half - 60 || block.hit(x, y, 0.8) || wet(x, y) || roadD(x, y) < off - 0.4) continue; // (not on the other carriageway)
         if (clutter.some(([px, py]) => Math.abs(px - x) < 5 && Math.abs(py - y) < 5)) continue; // not against a pole or a trunk
-        const along0 = Math.atan2(Math.cos(hd), Math.sin(hd)); // the street's bearing as a yaw
+        const along0 = Math.atan2(Math.cos(hd), Math.sin(hd)), shop = shops(x, y); // the street's bearing as a yaw
+        const poleNear = poles.filter(([px, py]) => Math.abs(px - x) < 20 && Math.abs(py - y) < 20); // (none between the camera and the player)
         for (let k = 0; k < 16; k++) {
           const yaw = (k / 16) * 6.2832, vx = Math.sin(yaw), vy = Math.cos(yaw);
-          const open = block.ray(x, y, 3, x + vx * 140, y + vy * 140, 3), back = block.ray(x, y, 6, x - vx * 14, y - vy * 14, 9);
+          const open = block.ray(x, y, 3, x + vx * 140, y + vy * 140, 3), back = Math.min(...[-2.2, 0, 2.2].map((o) => block.ray(x + vy * o, y - vx * o, 4, x - vx * 18 + vy * o, y - vy * 18 - vx * o, 10))); // (a camera-wide corridor: kit balconies stand out of the footprints)
+          if (back < 0.95 || Math.abs(Math.cos(yaw - along0)) < 0.8) continue; // (the camera would sit in a building, or in the shop fronts' balconies, behind the player)
+          if (poleNear.some(([px, py]) => { const t = -((px - x) * vx + (py - y) * vy); return t > 2 && t < 18 && Math.abs((px - x) * vy - (py - y) * vx) < 3; })) continue;
           let see = 0;
           for (const l of lms) {
             const dl = Math.hypot(l.x - x, l.y - y);
@@ -898,7 +1037,7 @@ export function buildWorld(C, opts) {
             const da = Math.abs(((Math.atan2(l.x - x, l.y - y) - yaw + 9.4248) % 6.2832) - 3.1416);
             if (da < 0.55 && block.ray(x, y, 12, l.x, l.y, 12) > 1 - 45 / dl) see = Math.max(see, 1 - da / 0.55); // in sight (the landmark's own building aside)
           }
-          const sc = open + 0.5 * back + 1.6 * see + 0.5 * Math.abs(Math.cos(yaw - along0)) - d / 700; // (looking down a street: traffic and people in view)
+          const sc = open + 0.5 * back + 1.6 * see + 0.5 * Math.abs(Math.cos(yaw - along0)) + 0.6 * shop + 1.6 * (shops(x + vx * 35, y + vy * 35, 1, 14) + shops(x + vx * 75, y + vy * 75, 1, 14)) / 2 - d / 700; // (looking down a street: traffic and people in view; shops along it)
           if (!best || sc > best.sc) best = { x, y, yaw, sc };
         }
       }
@@ -909,9 +1048,15 @@ export function buildWorld(C, opts) {
 
   // --- things that move: positions = f(t, seed) ---------------------------------------------------------------------
   // a share of the vehicles and the sidewalk walkers live near the player (planned here, re-planned when they walk far)
-  const LOCAL_V = phone ? 36 : 90, LOCAL_W = phone ? 50 : 140;
+  const LOCAL_V = phone ? 56 : 150, LOCAL_W = phone ? 80 : 220; // (G1.6: denser near the player)
   const nearRows = (x, y, R, maxCls) => (C.roads || []).filter((row) => { if (row[0] > maxCls) return false; for (let i = 1; i + 1 < row.length; i += 2) if (Math.abs(row[i] - x) < R && Math.abs(row[i + 1] - y) < R) return true; return false; });
-  const localV = (x, y, seed) => { const near = nearRows(x, y, 320, 4).map((row) => [Math.min(row[0], 3), ...row.slice(1)]); return near.length ? planVehicles(near, seed, LOCAL_V) : []; };
+  // (G1.6: the nearest streets fill first, two passes, so the street the player stands on is busy)
+  const rowD = (row, x, y) => { let d = Infinity; for (let i = 1; i + 1 < row.length; i += 2) d = Math.min(d, Math.hypot(row[i] - x, row[i + 1] - y)); return d; };
+  const localV = (x, y, seed) => {
+    const near = nearRows(x, y, 260, 4).map((row) => [Math.min(row[0], 3), ...row.slice(1)]).sort((a, b) => rowD(a, x, y) - rowD(b, x, y)), out = [];
+    for (let pass = 0; pass < 2; pass++) for (let i = 0; i < near.length && out.length < LOCAL_V; i++) out.push(...planVehicles([near[i]], seed + i * 7 + pass * 1009, LOCAL_V - out.length, 0.22));
+    return out;
+  };
   const vehicles = planVehicles(C.roads || [], 11, (phone ? 160 : 420) - LOCAL_V);
   const lv = localV(start.x, start.y, 17);
   for (let i = 0; i < LOCAL_V && lv.length; i++) vehicles.push({ ...lv[i % lv.length], off: lv[i % lv.length].off + (i >= lv.length ? 37 * i : 0), local: true });
@@ -942,20 +1087,21 @@ export function buildWorld(C, opts) {
   const vmat = tinted();
   const vmesh = byKind.map((list, k) => {
     if (!list.length) return null;
-    const id = VEH[k].id, cls = VEH[k].cls, kv = getAsset(`veh_${id}`);
+    const id = VEH[k].id, cls = VEH[k].cls;
     const paints = list.map((_, i) => [hex3(cls === "car" ? (id === "taxi" ? "#f4f1e8" : CAR_PAINT[(i * 7) % CAR_PAINT.length]) : cls === "big" ? (id === "bus" ? "#2f7f8f" : id === "coach" ? "#f4f1e8" : "#5b5f66") : BIKE_PAINT[(i * 5) % BIKE_PAINT.length]),
       hex3(id === "container" ? CONTAINER[i % 3] : SHIRT[(i * 3) % SHIRT.length])]);
-    return { list, paints, far: pool(vehicleGeo(id), vmat, list.length), near: kv ? pool(kv.geometry, kv.material, Math.min(list.length, phone ? 14 : 48)) : null };
+    return { id, list, paints, far: pool(vehicleGeo(id), vmat, list.length), near: null }; // (near: the kit's model, kitLife())
   }).filter(Boolean);
   // boats: a hull with a small cabin, on rivers and canals (illustrative)
   const boatPaths = (C.rivers || []).map((row) => pathOf(row, 1)).filter((p) => p.len > 200);
   const boats = [];
   boatPaths.forEach((p, k) => { const n = Math.min(6, Math.floor(p.len / 350)); for (let i = 0; i < n; i++) boats.push({ p, off: ((i + 0.5) / n) * p.len, v: (k + i) % 2 ? 2.4 : -2.4, lane: 0 }); });
-  const boatKit = ["boat_ghe", "boat_sampan", "boat_ghe", "boat_barge"].map((n) => getAsset(n)); // (rivers: ghe, xuồng, a sand barge now and then)
-  const boatKitM = boatKit.every(Boolean) ? boatKit.map((a, j) => { const m = instanced(a.geometry, a.material, Math.max(1, boats.filter((_, i) => i % 4 === j).length)); m.frustumCulled = false; scene.add(m); return m; }) : null;
+  const BOATK = ["boat_ghe", "boat_sampan", "boat_ghe", "boat_barge"]; // (rivers: ghe, xuồng, a sand barge now and then)
+  let boatKitM = null; // (kitLife())
   const boatM = instanced(merge([[box(2.6, 0.9, 8), "#ffffff", M(0, 0.45, 0), 1], [new ConeGeometry(1.3, 2.2, 4, 1).rotateX(Math.PI / 2).rotateZ(Math.PI / 4), "#ffffff", M(0, 0.45, 5.0, 0, 0, 0, 1.4, 0.7, 1), 1], [box(2.0, 1.3, 3), "#f4efe2", M(0, 1.5, -1.2)], [box(2.2, 0.15, 3.4), "#2f6a58", M(0, 2.2, -1.2)]]), tinted(), Math.max(1, boats.length));
-  boatM.count = boatKitM ? 0 : boats.length; boatM.frustumCulled = false; scene.add(boatM);
-  boats.forEach((_, i) => { const c = ["#7a4e2d", "#2e5e8e", "#3d7a52", "#8e2f2a"][(i * 3) % 4]; paint(boatM, i, c); if (boatKitM) paint(boatKitM[i % 4], i >> 2, c, c); });
+  boatM.count = boats.length; boatM.frustumCulled = false; scene.add(boatM);
+  const boatC = (i) => ["#7a4e2d", "#2e5e8e", "#3d7a52", "#8e2f2a"][(i * 3) % 4];
+  boats.forEach((_, i) => paint(boatM, i, boatC(i)));
   // metro / trains: a 3-car train on every rail line, back and forth
   const trains = (C.rail || []).map((row) => ({ p: pathOf(row, 1), kind: row[0] })).filter((o) => o.p.len > 150).slice(0, 6)
     .map((o, i) => ({ ...o, off: i * 400, v: o.kind ? 14 : 12, lane: 0 }));
@@ -1034,6 +1180,7 @@ export function buildWorld(C, opts) {
     let i = 0;
     for (const v of vehicles) if (v.local && nv.length) { const o = nv[i++ % nv.length]; Object.assign(v, { p: o.p, off: o.off + 41 * i, v: o.v, lane: o.lane }); relane(v); }
     for (let k = 0; k < LOCAL_W; k++) Object.assign(crowd[sideAt + k], nw.length ? { ...nw[k % nw.length], off: nw[k % nw.length].off + 13 * k } : { p: null, x: 1e5, y: 1e5, rad: 0, w: 0, a: 0 });
+    if (apool.size) animals = planAnimals(x, y, 41 + lifeN);
   }
   // walkers: instanced chibi figures (shirt and trousers as paints), some with a nón lá; tapping near one = a local's line
   const walkerGeo = merge([
@@ -1045,11 +1192,76 @@ export function buildWorld(C, opts) {
   // far: the procedural figures (every fourth with a nón lá); near: the kit's walkers by kind (nón lá, áo dài, áo bà ba…)
   const body = pool(walkerGeo, tinted(), crowd.length), hats = pool(new ConeGeometry(0.46, 0.28, 14), new MeshLambertMaterial({ color: "#e9d8a6" }), crowd.length);
   const WK = ["walker_base", "walker_nonla", "walker_office", "walker_aodai", "walker_base", "walker_school", "walker_aobaba", "walker_nonla", "walker_elderly", "walker_hivis"];
-  const wkit = WK.map((n) => getAsset(n)), wpool = new Map();
-  WK.forEach((n, j) => { if (wkit[j] && !wpool.has(n)) wpool.set(n, pool(wkit[j].geometry, wkit[j].material, phone ? 8 : 24)); });
+  const wpool = new Map(); // (kitLife())
   const trou = ["#2f3a4f", "#3b4f74", "#24242a", "#f5f0e6", "#6b5a45"];
   const wpaint = crowd.map((_, i) => [hex3(LOOK.colour[i % LOOK.colour.length]), hex3(trou[(i * 3) % trou.length])]);
 
+  // --- G1.6 animals where the land fits (illustrative, near the player): a dog in front of a shop now and then, chickens
+  // by low houses (≤ 2 storeys), ducks on rivers and lakes, egrets at the water's edge, a buffalo with an egret on open
+  // unbuilt ground of a town (< 6,000 buildings; no building within 40 m, no street within 30 m)
+  const ANIM = { dog: phone ? 4 : 8, chicken: phone ? 8 : 18, duck: phone ? 8 : 18, egret: phone ? 4 : 10, buffalo: phone ? 2 : 4 };
+  let animals = [];
+  const apool = new Map();
+  function planAnimals(x, y, seed) {
+    const rr = rng(seed), out = [], cnt = {};
+    const add = (kind, o) => { if ((cnt[kind] = (cnt[kind] || 0) + 1) <= ANIM[kind]) out.push({ kind, ...o }); };
+    const circle = (cx, cy, rad, w) => ({ x: cx, y: cy, a: rr() * 6.283, rad, w, ph: rr() * 6.283 });
+    for (const o of kitHouses) {
+      if (Math.abs(o.x - x) > 140 || Math.abs(o.y - y) > 140) continue;
+      const mx = (o.ax + o.bx) / 2 + Math.sin(o.yaw) * 1.6, my = (o.ay + o.by) / 2 - Math.cos(o.yaw) * 1.6;
+      if (roadD(mx, my) < 3.4 || wet(mx, my)) continue;
+      if (hk(o.k, 130) % 100 < 6) add("dog", circle(mx, my, 0.8 + rr(), (rr() < 0.5 ? -1 : 1) * 0.25));
+      if (o.h <= 7.5 && hk(o.k, 131) % 100 < 18) for (let i = 0; i < 3; i++) add("chicken", circle(mx, my, 0.5 + rr(), (rr() < 0.5 ? -1 : 1) * (0.1 + rr() * 0.2)));
+    }
+    for (const row of C.rivers || []) { // ducks paddle along a river near its bank
+      if (row[0] <= 6) continue;
+      let close = false;
+      for (let i = 1; i + 1 < row.length; i += 2) if (Math.abs(row[i] - x) < 220 && Math.abs(row[i + 1] - y) < 220) { close = true; break; }
+      if (!close) continue;
+      const p = pathOf(row, 1), lane = Math.min(row[0], 400) / 2 - 4;
+      for (let i = 0; i < 4; i++) add("duck", { p, off: rr() * p.len, v: (i % 2 ? 1 : -1) * 0.35, lane, w: 0 });
+    }
+    for (const w of C.water || []) { // lakes: ducks a few metres in, egrets on the dry edge
+      for (let i = 0; i + 1 < w.length; i += 2) {
+        const vx = w[i], vy = w[i + 1];
+        if (Math.abs(vx - x) > 200 || Math.abs(vy - y) > 200 || rr() > 0.12) continue;
+        let cx = 0, cy = 0; for (let j = 0; j + 1 < w.length; j += 2) { cx += w[j]; cy += w[j + 1]; } cx /= w.length / 2; cy /= w.length / 2;
+        const L = Math.hypot(cx - vx, cy - vy) || 1, ix = vx + ((cx - vx) / L) * 6, iy = vy + ((cy - vy) / L) * 6, ox = vx - ((cx - vx) / L) * 1.5, oy = vy - ((cy - vy) / L) * 1.5;
+        if (wet(ix, iy)) for (let k = 0; k < 3; k++) add("duck", circle(ix, iy, 1.5 + rr() * 2, 0.12));
+        if (!wet(ox, oy) && roadD(ox, oy) > 5 && !block.hit(ox, oy, 0.5)) add("egret", circle(ox, oy, 0.1, 0));
+      }
+    }
+    for (let i = 0; i < 60 && allB.length < 6000 && (cnt.buffalo || 0) < ANIM.buffalo; i++) { // open ground, in towns (not the big cities' parks)
+      const bx = x + (rr() - 0.5) * 500, by = y + (rr() - 0.5) * 500;
+      if (Math.abs(bx) > half - 20 || Math.abs(by) > half - 20 || wet(bx, by) || roadD(bx, by) < 30 || block.hit(bx, by, 40)) continue;
+      add("buffalo", circle(bx, by, 2.5, 0.03)); add("egret", circle(bx + 2, by + 1, 0.4, 0.05));
+    }
+    return out;
+  }
+  let lastView = null;
+  /** The late kit packs (assets.js LATE: trees, vehicles, people, boats, animals arrive after the first frame): swap
+   * them in where they belong; until then the procedural shapes stand in. Safe to call again. */
+  function kitLife() {
+    if (disposed) return;
+    for (const k of vmesh) if (!k.near) { const a = getAsset(`veh_${k.id}`); if (a) k.near = pool(a.geometry, a.material, Math.min(k.list.length, phone ? 18 : 64)); }
+    for (const n of WK) if (!wpool.has(n)) { const a = getAsset(n); if (a) wpool.set(n, pool(a.geometry, a.material, phone ? 10 : 32)); }
+    for (const tt of treeTiles) {
+      const a = !tt.near && getAsset(TREEK[tt.k]);
+      if (!a) continue;
+      const f = tt.far, m = new InstancedMesh(a.geometry, tmat, f.count);
+      m.instanceMatrix.array.set(f.instanceMatrix.array);
+      if (f.instanceColor) m.instanceColor = f.instanceColor.clone();
+      m.castShadow = true; m.computeBoundingSphere(); m.visible = false; tt.near = m; scene.add(m);
+    }
+    if (!boatKitM && boats.length && BOATK.every((n) => getAsset(n))) {
+      boatKitM = BOATK.map((n, j) => { const a = getAsset(n), m = instanced(a.geometry, a.material, Math.max(1, boats.filter((_, i) => i % 4 === j).length)); m.frustumCulled = false; scene.add(m); return m; });
+      boats.forEach((_, i) => paint(boatKitM[i % 4], i >> 2, boatC(i), boatC(i)));
+      boatM.count = 0;
+    }
+    for (const kind of Object.keys(ANIM)) if (!apool.has(kind)) { const a = getAsset(kind); if (a) apool.set(kind, pool(a.geometry, a.material, ANIM[kind])); }
+    if (apool.size && !animals.length) animals = planAnimals(pl[0], pl[1], 41);
+    if (lastView) view(...lastView, true);
+  }
   const water = wmat.uniforms;
   function tick(t) {
     water.t.value = t % 3600;
@@ -1093,19 +1305,35 @@ export function buildWorld(C, opts) {
       if (i % 4 === 1) { tmpM.compose(tmpP.set(out3[0], g + 1.62 + bob, -out3[1]), tmpQ, tmpS); hats.put(tmpM); }
     });
     body.done(); hats.done(); for (const p of wpool.values()) p.done();
+    if (animals.length) {
+      for (const p of apool.values()) p.reset();
+      for (const o of animals) {
+        const ap = apool.get(o.kind);
+        if (!ap?.ok()) continue;
+        if (o.p) vehicleAt(o, t, out3); else walkerAt(o, t, out3);
+        const peck = o.kind === "chicken" ? Math.max(0, Math.sin(t * 3 + o.ph)) * 0.35 : 0;
+        tmpQ.setFromEuler(aE.set(peck, out3[2] + Math.PI / 2, 0));
+        tmpM.compose(tmpP.set(out3[0], ground(out3[0], out3[1]) + (o.kind === "duck" ? 0.08 : 0.16), -out3[1]), tmpQ, tmpS.set(1, 1, 1));
+        ap.put(tmpM);
+      }
+      for (const p of apool.values()) p.done();
+    }
     for (const mk of markers) mk.rotation.y = t * 0.8;
   }
   /** Follow the player: the shadow box (snapped to its texels, so edges do not shimmer), the sky, the see-through hole. */
   const sunDir = new Vector3(0.4, 0.8, 0.3);
-  function view(x, y, z) {
+  function view(x, y, z, force = false) {
+    lastView = [x, y, z];
+    if (force) kitAt = null;
     const tex = (2 * SH) / sun.shadow.mapSize.x, sx = Math.round(x / tex) * tex, sz = Math.round(-y / tex) * tex;
     sun.target.position.set(sx, z, sz);
     sun.position.set(sx + sunDir.x * 600, z + sunDir.y * 600, sz + sunDir.z * 600);
     dome.position.copy(camera.position);
     HOLE.uEye.value.copy(camera.position); HOLE.uFocus.value.set(x, z + 0.9, -y);
     relife(x, y);
+    relay(x, y);
     pl[0] = x; pl[1] = y;
-    for (const tt of treeTiles) { const n = Math.hypot(tt.x - x, tt.y - y) < tile * 0.95; tt.near.visible = n; tt.far.visible = !n; }
+    for (const tt of treeTiles) { const n = !!tt.near && Math.hypot(tt.x - x, tt.y - y) < tile * 0.95; if (tt.near) tt.near.visible = n; tt.far.visible = !n; }
   }
   /** Where walker i is now (for "talk to a local"). */
   const walkers = (t) => crowd.map((o, i) => { if (o.p) vehicleAt(o, t, out3); else walkerAt(o, t, out3); return { kind: "local", i, x: out3[0], y: out3[1] }; });
@@ -1146,7 +1374,10 @@ export function buildWorld(C, opts) {
   }
   // the KTX2 detail textures arrive after the first frame (no wait for them): then set on their materials
   const inited = gpu ? renderer.init() : Promise.resolve();
-  const ready = inited.then(() => loadTextures(renderer, phone)).then((T) => {
+  let openGate = null; // late(): after the first frame (the WebGPU path waits for the textures before it, so no gate)
+  const gate = new Promise((r) => { openGate = r; });
+  if (gpu) openGate();
+  const ready = inited.then(() => gate).then(() => loadTextures(renderer, phone)).then((T) => {
     if (disposed) return;
     for (const [m, name, mode] of texUse) {
       const t = T[name];
@@ -1161,7 +1392,7 @@ export function buildWorld(C, opts) {
   }).catch((e) => console.warn("game: textures", e)).then(() => { if (gpu && !disposed) gpu.nodeify(scene); });
   // G4 surroundings (desktop): the country layer's tiles around the scene (country.js), outside the scene's own ground;
   // trees and houses on the nearest tiles. Loaded after the first frame; a failure leaves the plain haze.
-  const countryReady = phone || !C.map ? Promise.resolve(null) : import("./country.js").then(async (K) => {
+  const countryReady = phone || !C.map ? Promise.resolve(null) : gate.then(() => import("./country.js")).then(async (K) => {
     const man = await K.loadManifest(), { tiles } = await K.around(C.map.x, C.map.y, C.map, { far: 40, split5: 25, split7: 9, treeRange: 10, houseRange: 10 });
     if (disposed) return null;
     const edge = half + 580, mat = new MeshLambertMaterial({ vertexColors: true }), tr = [], hs = [];
@@ -1193,7 +1424,7 @@ export function buildWorld(C, opts) {
   /** Draw a frame; focus = the camera's distance to the player (the tilt-shift's sharp zone). */
   function draw(focus = 16) { if (chain) chain.render(scene, camera, focus); else renderer.render(scene, camera); }
   function resize(w, h) { renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); chain?.setSize(w, h); }
-  const stats = { bakeMs: Math.round(bakeMs), aoMs: Math.round(aoMs), buildings: bgeo.n, styles: bgeo.styles, vehicles: vehicles.length, boats: boats.length, trains: trains.length, walkers: crowd.length, trees: treeAt.reduce((s, a) => s + a.length, 0), poles: poles.length, lamps: lamps.length, buildMs: Math.round(performance.now() - t0) };
+  const stats = { bakeMs: Math.round(bakeMs), aoMs: Math.round(aoMs), buildings: bgeo.n, styles: bgeo.styles, vehicles: vehicles.length, boats: boats.length, trains: trains.length, walkers: crowd.length, trees: treeAt.reduce((s, a) => s + a.length, 0), poles: poles.length, lamps: lamps.length, kitHouses: kitHouses.length, kit: kitStats, buildMs: Math.round(performance.now() - t0) };
   function dispose() {
     disposed = true;
     chain?.dispose(); envRT?.dispose(); pmrem?.dispose();
@@ -1203,7 +1434,7 @@ export function buildWorld(C, opts) {
   }
   // the player's collision: buildings, and water away from a street (a bridge's deck stays walkable)
   const walk = { ...block, hit: (x, y, r) => block.hit(x, y, r) || (wet(x, y) && roadD(x, y) > 9) };
-  return { scene, camera, renderer, tick, view, ground, items, walkers, setDay, dispose, stats, along, block: walk, start, draw, resize, setPost, post: () => !!chain, ready, inited, gpu: !!gpu, countryReady };
+  return { scene, camera, renderer, tick, view, ground, items, walkers, setDay, dispose, stats, along, block: walk, start, draw, resize, setPost, post: () => !!chain, ready, inited, gpu: !!gpu, countryReady, kitLife, late: () => openGate(), kitHouses, life: () => ({ vehicles, crowd, animals }) };
 }
 
 /** A copy of a line row [cls, x0, y0, …] shifted o metres to its left (rails either side of a track). */

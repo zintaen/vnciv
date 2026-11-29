@@ -52,7 +52,9 @@ const SCHOOL = LOOK_IDS.indexOf("school");
 // each look's sprite in the atlas (children wear the school look, the morning exercisers the older people's)
 const LOOK_SPRITE = LOOK_IDS.map((id) => ({ child: "school", exercise: "elder" })[id] || id);
 const NONLA = LOOK_IDS.indexOf("nonla"), AODAI = LOOK_IDS.indexOf("aodai");
-const PERSON_U = 1.15, VEH_U = 1.05; // sprite unit (per person size ps): a person's metre, a vehicle's unit
+// sprite units (per person size ps): a vehicle's unit (a motorbike's length, 1.9 m: street/atlas.js) and one metre on
+// the same scale, for people, animals and stalls (at 1.15 ps a metre a person stood twice a motorbike's length)
+const VEH_U = 1.05, M_U = VEH_U / 1.9;
 const HIGHLAND = ["Cao Bằng", "Điện Biên", "Lai Châu", "Lạng Sơn", "Lào Cai", "Sơn La", "Tuyên Quang"]; // northern highlands
 const HIGHLAND_M = 300; // and a market hex at least this high (ETOPO mean, m)
 const SOUTH_LAT = 12; // áo bà ba south of this latitude (illustrative)
@@ -265,7 +267,7 @@ export function install(app) {
     if (!placed && !free(x, y)) return;
     if (spr) {
       const id = lk === NONLA && kind === 2 && sd < 0.35 ? "vendor" : lk === AODAI && sd > 0.6 ? "aodai_red" : LOOK_SPRITE[lk];
-      Q.push(id, 0, dx, dy, mv && (dx || dy) ? TM * (ELDER.has(lk) ? 0.7 : 1) + sd * 5 : NaN, x, y + ps * 0.9, ps * PERSON_U, qa(a));
+      Q.push(id, 0, dx, dy, mv && (dx || dy) ? TM * (ELDER.has(lk) ? 0.7 : 1) + sd * 5 : NaN, x, y + ps * 0.9, ps * M_U, qa(a));
       hit(x, y, kind, ref);
       return;
     }
@@ -386,8 +388,8 @@ export function install(app) {
         if (nat) rect(cxh - px, cyh - px, 2 * px, 2 * px, south ? WHITE : DARK, 0.85 * a0);
         else if (spr) { // a duck flock or two buffalo, walking slowly round, and their herder
           const hdx = -Math.sin(tm * 0.05 + ph), hdy = Math.cos(tm * 0.05 + ph) * 0.71;
-          if (south) Q.push("ducks", 0, hdx, hdy, tm + ph, cxh, cyh, ps * 0.75, qa(a0));
-          else for (let j = 0; j < 2; j++) Q.push("buffalo", 0, hdx, hdy, tm * 0.6 + j * 0.4 + ph, cxh + (j ? ps * 1.6 : 0), cyh + (j ? ps * 0.5 : 0), ps * 0.9, qa(a0));
+          if (south) Q.push("ducks", 0, hdx, hdy, tm + ph, cxh, cyh, ps * M_U, qa(a0));
+          else for (let j = 0; j < 2; j++) Q.push("buffalo", 0, hdx, hdy, tm * 0.6 + j * 0.4 + ph, cxh + (j ? ps * 1.6 : 0), cyh + (j ? ps * 0.5 : 0), ps * M_U, qa(a0));
           const e = env(cxh, cyh, south);
           person(cxh + 0.1 * R, cyh + 0.06 * R, lookFor("field", hash(k, 5), hash(k, 6), e), hash(k, 7), a0, 1, k, false, hdx, hdy);
         } else {
@@ -434,9 +436,11 @@ export function install(app) {
         rect(x0 - z * px / 2, y0 - z * px / 2, z * px, z * px, fl ? ORANGE : WARM, lvl * (0.5 + 0.45 * Math.sin(tm * 1.7 + ph)));
         continue;
       }
-      if (!fl && Rpx >= 14 && mk.rank[k] < 0.5 && spr && free(x0, y0)) for (let j = 0; j < 2; j++) { // two stalls (atlas)
-        Q.push("stall", k + j, 0, 0, NaN, x0 + (j - 0.5) * ps * 1.5, y0 + ps * 0.4, ps * 0.5, 1);
-      } else if (!fl && Rpx >= 14 && mk.rank[k] < 0.5 && free(x0, y0)) for (let j = 0; j < 2; j++) { // two stall awnings (spaced like the people)
+      // two stalls at half the markets, and at about two per hex where many share one (a city centre would be a carpet of awnings)
+      const stalls = !fl && Rpx >= 14 && mk.rank[k] < Math.min(0.5, 2 * mk.share[k]) && free(x0, y0);
+      if (stalls && spr) for (let j = 0; j < 2; j++) { // (atlas)
+        Q.push("stall", k + j, 0, 0, NaN, x0 + (j - 0.5) * ps * 1.5, y0 + ps * 0.4, ps * M_U, 1);
+      } else if (stalls) for (let j = 0; j < 2; j++) { // two stall awnings (spaced like the people)
         const aw = Math.min(0.14 * R, 9 * px), sx = x0 + (j - 0.5) * aw * 1.4, sy = y0; // (never wider than 9 css px)
         rect(sx - aw / 2, sy - aw * 0.22, aw, aw * 0.44, j ? RED : BLUE, 0.85);
       }

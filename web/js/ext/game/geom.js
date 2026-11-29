@@ -29,12 +29,14 @@ const FACADE = { tube: MAT.HOUSE, house: MAT.HOUSE, hall: MAT.PLAIN, mid: MAT.AP
 const BAY = { tube: 3.2, house: 3.4, hall: 6, mid: 3.4, tower: 3, plain: 5 }; // metres per window bay
 const hsh = (k, s) => (Math.imul(k + 1, 2654435761) ^ Math.imul(s + 7, 40503)) >>> 0;
 
+export const NO_KIT = 1e7; // the "kitc" of a vertex no kit house replaces
 class Buf {
-  constructor(uv = false) { this.p = []; this.c = []; this.i = []; this.uv = uv ? [] : null; }
-  v(x, y, z, c, u = 0, w = 0) { this.p.push(x, y, z); this.c.push(c[0], c[1], c[2]); this.uv?.push(u, w); return this.p.length / 3 - 1; }
+  constructor(uv = false, kit = false) { this.p = []; this.c = []; this.i = []; this.uv = uv ? [] : null; this.k = kit ? [] : null; this.tag = null; }
+  v(x, y, z, c, u = 0, w = 0) { this.p.push(x, y, z); this.c.push(c[0], c[1], c[2]); this.uv?.push(u, w); if (this.k) this.k.push(this.tag ? this.tag[0] : NO_KIT, this.tag ? this.tag[1] : NO_KIT); return this.p.length / 3 - 1; }
   out() {
     const o = { position: new Float32Array(this.p), color: new Float32Array(this.c), index: this.p.length / 3 > 65535 ? new Uint32Array(this.i) : new Uint16Array(this.i) };
     if (this.uv) o.uv = new Float32Array(this.uv);
+    if (this.k) o.kitc = new Float32Array(this.k);
     return o;
   }
 }
@@ -129,10 +131,16 @@ export function aoAt(G, x, y, z, nx, ny) {
  * parapets, signs, awnings, balconies), grid (a heightGrid: ambient occlusion baked into the wall colours, G1.5)}.
  * G1.5 detail: balconies with rails and potted plants on nhà ống fronts, a stair head ("tum") on flat tube roofs; every
  * surface is drawn with one winding (the roof material is double-sided) so vertex normals come out right.
- * Returns {position, color, uv, index, groups [{start, count, mat}], n, tanks [x, y, z, …] (rooftop water tanks), styles}.
+ * G1.6 kit houses: a nhà ống (or a narrow mid-rise: < 400 m², ≤ 30 m) with a front 2.6–12 m wide facing a road is also listed in `kit` (the modular facade and roof of the
+ * asset kit replace its front wall, front details and roof near the player): {x, y (footprint centre), g, h, ax, ay,
+ * bx, by (the front wall, map metres), yaw (the front's outward normal as a three.js yaw), w, d (roof size across and
+ * along the front), roof: flat|terrace|ngoi|ton, paint, awning (rgb), k (seed)}; those vertices carry kitc = (x, y)
+ * (else NO_KIT) so a shader can drop them where the kit draws the house (world.js).
+ * Returns {position, color, uv, kitc, index, groups [{start, count, mat}], n, tanks [x, y, z, hx, hy, …] (rooftop water
+ * tanks; hx, hy = the kit house's centre or NO_KIT), kit, styles}.
  */
 export function buildings(rows, ground = () => 0, opts = {}) {
-  const b = new Buf(true), idx = Array.from({ length: 7 }, () => []);
+  const b = new Buf(true, true), idx = Array.from({ length: 7 }, () => []), kit = [];
   const detail = opts.detail !== false;
   const roadD = opts.roadD || (opts.roads ? roadIndex(opts.roads) : () => 99);
   const old = opts.old || oldFabric(rows, opts.zones);
@@ -157,7 +165,8 @@ export function buildings(rows, ground = () => 0, opts = {}) {
     const col = hsh(k, 2) % 8;
     // which walls face a road (nhà ống: the short wall nearest a road is the shop front)
     let front = -1;
-    if (st === "tube") {
+    const kitty = st === "tube" || (st === "mid" && Math.abs(area) < 400 && h <= 30); // G1.6: narrow mid-rise shophouses too
+    if (kitty) {
       let bd = 26;
       for (let i = 0; i < m; i++) {
         const A = pts[i], B = pts[(i + 1) % m], dx = B.x - A.x, dy = B.y - A.y, L = Math.hypot(dx, dy);
@@ -167,7 +176,15 @@ export function buildings(rows, ground = () => 0, opts = {}) {
       }
     }
     const G = opts.grid;
-    let run = 0;
+    let run = 0, kh = null;
+    if (front >= 0 && h >= 3) {
+      const A = pts[front], B = pts[(front + 1) % m], Lf = Math.hypot(B.x - A.x, B.y - A.y);
+      if (Lf >= 2.6 && Lf <= 12) {
+        const nx = (B.y - A.y) / Lf, ny = -(B.x - A.x) / Lf, along = Math.abs(nx * box.ux + ny * box.uy) > 0.7;
+        kh = { x: cx, y: cy, g, h, ax: A.x, ay: A.y, bx: B.x, by: B.y, yaw: Math.atan2(nx, -ny), w: along ? box.W : box.L, d: along ? box.L : box.W, roof: "flat", paint, awning: AWNING[hsh(k, 3) % AWNING.length], k };
+        kit.push(kh);
+      }
+    }
     for (let i = 0; i < m; i++) {
       const A = pts[i], B = pts[(i + 1) % m], L = Math.hypot(B.x - A.x, B.y - A.y);
       // baked AO: the wall's foot darker in a narrow lane than on an open street, its top lit unless a taller neighbour stands over it
@@ -180,6 +197,7 @@ export function buildings(rows, ground = () => 0, opts = {}) {
       else if (st === "tube") { mat = MAT.PLAIN; u0 = run / BAY.plain / 8; u1 = (run + L) / BAY.plain / 8; }
       else { u0 = (col + run / BAY[st]) / 8; u1 = (col + (run + L) / BAY[st]) / 8; }
       run += L;
+      b.tag = kh && i === front ? [cx, cy] : null;
       const vt = storeys / 8;
       const a = b.v(A.x, g, -A.y, foot, u0, 0), c = b.v(B.x, g, -B.y, foot, u1, 0);
       const d = b.v(B.x, g + h, -B.y, top, u1, vt), e = b.v(A.x, g + h, -A.y, top, u0, vt);
@@ -214,6 +232,7 @@ export function buildings(rows, ground = () => 0, opts = {}) {
         }
       }
     }
+    b.tag = kh ? [cx, cy] : null;
     // roof
     const rect = Math.abs(area) / Math.max(1, box.L * box.W);
     const r = hsh(k, 5) % 100, isOld = old(cx, cy);
@@ -222,6 +241,7 @@ export function buildings(rows, ground = () => 0, opts = {}) {
     else if (st === "house") roof = isOld || r < 45 ? "hip" : "flat";
     else if (st === "hall") roof = r < 70 ? "tonlow" : "flat";
     if (roof !== "flat" && (rect < 0.78 || box.W < 2.5)) roof = "flat";
+    if (kh) kh.roof = roof === "flat" && hsh(k, 14) % 100 < 25 ? "terrace" : roof;
     const top0 = g + h;
     if (roof === "flat") {
       const rc0 = st === "tower" || st === "mid" ? [paint[0] * 0.8, paint[1] * 0.8, paint[2] * 0.8] : ROOF_FLAT[hsh(k, 6) % ROOF_FLAT.length];
@@ -245,7 +265,7 @@ export function buildings(rows, ground = () => 0, opts = {}) {
       }
       if ((st === "tube" || st === "house" || st === "mid") && hsh(k, 7) % 100 < (st === "mid" ? 70 : 45)) {
         const off = Math.min(box.L * 0.3, 2.5), sgn = hsh(k, 8) % 2 ? 1 : -1;
-        tanks.push(box.cx + box.ux * off * sgn, top0, -(box.cy + box.uy * off * sgn));
+        tanks.push(box.cx + box.ux * off * sgn, top0, -(box.cy + box.uy * off * sgn), kh ? cx : NO_KIT, kh ? cy : NO_KIT);
       }
     } else {
       // pitched roof over the oriented box, eaves 0.3 m out
@@ -287,13 +307,14 @@ export function buildings(rows, ground = () => 0, opts = {}) {
         }
       }
     }
+    b.tag = null;
     n++;
   });
   const out = b.out(), groups = [];
   const all = new (out.index.constructor)(idx.reduce((s, a) => s + a.length, 0));
   let at = 0;
   idx.forEach((list, mat) => { all.set(list, at); if (list.length) groups.push({ start: at, count: list.length, mat }); at += list.length; });
-  return { ...out, index: all, groups, n, tanks, styles };
+  return { ...out, index: all, groups, n, tanks, kit, styles };
 }
 
 /** Flat polygons (water, parks): rows [x0, y0, …] lifted `lift` m above the ground, one colour; uv in metres. */

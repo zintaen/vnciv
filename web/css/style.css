@@ -293,6 +293,7 @@ body.panel-over-dock.dock-open .map-attrib { right: 384px; max-width: calc(100vw
 /* The minimap gives way when the bottom row has no room beside it for the year bar on one line (app/layout.js). */
 body.mm-off #minimap-wrap { display: none; }
 body.mm-off #lens-area { left: calc(12px + var(--dock-left, 0px)); }
+body.la-off #lens-area { visibility: hidden; }
 
 /* ---------- tooltip ---------- */
 .tooltip {
@@ -377,6 +378,11 @@ button.chip:hover { background: rgba(201,164,92,.2); }
 }
 #lens-area > * { pointer-events: auto; }
 body.panel-open #lens-area { right: calc(394px + var(--dock-right, 0px)); }
+/* a left dock beside the province panel ends where the panel begins (768 px tablets: the 420 px data hub ran 34 px under it) */
+@media (min-width: 701px) and (min-height: 501px), (min-width: 1001px) { body.panel-open .app-dock-left { max-width: calc(100vw - 394px); } } /* (not phones: sheets) */
+/* the Layers menu just opened is a dialog (focus trapped, closes on a click outside): above the cards it opened over
+   (the season calendar, History, the h3 card), under the modals; a card opened from it goes back above it (ui/lenses.js) */
+@media (min-width: 701px) and (min-height: 501px), (min-width: 1001px) { body.lp-front #lens-area { z-index: 29; } }
 #lens-area { container-type: inline-size; }
 /* A narrow dock (e.g. beside the open panel) shows icons only for the quick lenses. */
 @container (max-width: 780px) {

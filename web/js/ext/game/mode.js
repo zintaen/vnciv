@@ -161,8 +161,12 @@ class Session {
     this.$(".gm-loading").hidden = false;
     const t0 = performance.now();
     let C;
-    // the asset kit (assets.js: GLB models; core packs + the scene's landmarks) loads alongside; it never fails the scene
-    const kit = import("./assets.js").then((A) => A.packsFor(id).then(A.loadKit)).catch((e) => console.warn("game: no asset kit", e));
+    // the asset kit (assets.js: GLB models; core packs + the scene's landmarks) loads alongside; it never fails the scene.
+    // G1.6: only the packs the first view is built from (houses, props, landmarks) before it; the rest (assets.js LATE)
+    // and the detail textures and country layer after the first frame
+    const kitA = import("./assets.js");
+    let late = [];
+    const kit = kitA.then((A) => A.packsFor(id).then((all) => { late = all.filter((p) => A.LATE.includes(p)); return A.loadKit(all.filter((p) => !A.LATE.includes(p))); })).catch((e) => console.warn("game: no asset kit", e));
     try { [C] = await Promise.all([K.loadCity(id, { prefer: this.entry(id)?.fallback ? "json" : "archive" }), kit]); } catch (err) { // the site's own copy first: one request, no archive round trips
       console.warn("game: scene", id, err);
       if (S !== this) return false;
@@ -209,6 +213,12 @@ class Session {
     this.room?.close(); this.room = null;
     this.connect();
     this.kick();
+    const w = this.world; // after the first frame: the late packs, textures, the country layer
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      if (this.world !== w) return;
+      w.late();
+      kitA.then((A) => A.loadKit(late)).then(() => { if (this.world === w) { w.kitLife(); this.kick(); } }).catch((e) => console.warn("game: late kit", e));
+    }));
     return true;
   }
   /** Passport stamps (passport.json) inside this scene become landmarks to walk up to, unless the scene names one there. */
@@ -924,6 +934,7 @@ const CSS = `
 .gm-check input { min-height: 0; margin-top: 2px; }
 .gm-err { color: #ffb4a0; min-height: 1em; margin: 0; }
 .gm-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
+.gm-form > .gm-row:last-child { position: sticky; bottom: -14px; z-index: 1; margin: 4px -16px -14px; padding: 8px 16px 12px; background: var(--panel, #101923f8); border-top: 1px solid var(--line, #c9a45c44); } /* the form's buttons stay in view when the dialog scrolls (phone landscape) */
 .gm-tabs { display: flex; gap: 4px; margin: 6px 0 10px; } .gm-tabs [aria-selected=true] { border-color: #ecd08e; background: #3a2c10; }
 .gm-danger { margin-top: 14px; border-top: 1px solid #c9a45c55; padding-top: 8px; } .gm-danger h3 { margin: 0; font-size: 14px; }
 .gm-privacy { margin-top: 12px; font-size: 12px; color: var(--ink-dim, #b9ab88); } .gm-privacy summary { cursor: pointer; color: var(--ink, #efe4c6); }

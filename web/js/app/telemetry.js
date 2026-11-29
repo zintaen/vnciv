@@ -64,7 +64,9 @@ export function track(name, props = {}) {
 }
 
 if (typeof addEventListener === "function") {
-  addEventListener("error", (e) => { if (e.error || e.message) reportError(e.message, e.filename, e.lineno, e.colno, e.error?.stack); });
+  // (not Safari's "ResizeObserver loop completed with undelivered notifications": a benign notice, no error object, that
+  // app/layout.js's same-frame placement triggers on purpose; Safari reported it as an error once a session)
+  addEventListener("error", (e) => { if ((e.error || e.message) && !/^ResizeObserver loop/.test(e.message)) reportError(e.message, e.filename, e.lineno, e.colno, e.error?.stack); });
   addEventListener("unhandledrejection", (e) => {
     const r = e.reason;
     reportError(r?.message || String(r), r?.fileName, null, null, r?.stack);

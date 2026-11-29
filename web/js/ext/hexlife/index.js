@@ -220,7 +220,22 @@ export function install(app) {
     };
     const all = (app.layout?.rects() || []).filter((q) => q.kind !== "fixed" || q.id === "minimap-wrap")
       .map((q) => ({ ...q, left: q.x, top: q.y, right: q.x + q.w, bottom: q.y + q.h }));
-    for (let k = 0; k < 2; k++) all.forEach(avoid); // (twice: moved off one onto another)
+    // first a spot beside, under or over one it covers that is clear of all of them (moving off one at a time swung it
+    // between the History card and the legend on a 1024 px desktop, ending on one); else the moves one by one
+    const hits = (X, Y, m) => X < m.right && X + cw > m.left && Y < m.bottom && Y + ch > m.top;
+    const ok = ([X, Y]) => X >= a.x0 + 6 && X + cw <= a.x1 - 6 && Y >= a.y0 + 6 && Y + ch <= a.y1 - 6 && !all.some((m) => hits(X, Y, m));
+    if (!ok([x, y])) {
+      const c = [];
+      for (const m of all) {
+        if (!hits(x, y, m)) continue;
+        const L = [m.left - cw - 6, y], Rt = [m.right + 6, y], U = [x, m.bottom + 6], O = [x, m.top - ch - 6];
+        const away = m.left + m.right > 2 * x + cw ? [L, Rt] : [Rt, L];
+        c.push(...(m.slot?.[0] === "b" || m.id === "minimap-wrap" ? [O, ...away, U] : [...away, U, O]));
+      }
+      const best = c.find(ok);
+      if (best) [x, y] = best;
+      else for (let k = 0; k < 2; k++) all.forEach(avoid); // (twice: moved off one onto another)
+    }
     card.style.left = `${Math.round(x)}px`;
     card.style.top = `${Math.round(y)}px`;
   }

@@ -243,6 +243,8 @@ export function initLensDock(opts) {
     const ov = e.target.closest("[data-value]");
     if (ov) return void layers?.set(ov.dataset.toggle, ov.dataset.value);
     const r = e.target.closest("[data-toggle]");
+    // an action row opens its own card (the season calendar…): that one goes above the panel (css body.lp-front)
+    if (r?.classList.contains("ml-act")) document.body.classList.remove("lp-front");
     if (r) return void layers?.flip(r.dataset.toggle); // (onList re-renders the rows and keeps focus on this one)
     const b = e.target.closest("button[data-id]");
     if (!b) return;
@@ -302,6 +304,7 @@ export function initLensDock(opts) {
     renderPicker();
     restoreFocus = document.activeElement;
     picker.hidden = false;
+    document.body.classList.add("lp-front");
     legend.classList.add("behind");
     moreBtn.setAttribute("aria-expanded", "true");
     (picker.querySelector(".lp-tile.active") || picker.querySelector(".lp-tile"))?.focus({ preventScroll: true });
@@ -310,6 +313,7 @@ export function initLensDock(opts) {
   function closePicker(restore = true) {
     if (picker.hidden) return;
     picker.hidden = true;
+    document.body.classList.remove("lp-front");
     legend.classList.remove("behind");
     moreBtn.setAttribute("aria-expanded", "false");
     if (restore && restoreFocus && document.contains(restoreFocus) && restoreFocus !== document.body) restoreFocus.focus();

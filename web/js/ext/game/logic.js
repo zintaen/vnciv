@@ -91,13 +91,13 @@ const SPEED = [11, 9, 8, 7, 5]; // m/s
  * Vehicles on roads: [{p (path), off, v (signed speed), kind (0 motorbike, 1 car, 2 bus), lane}], capped at `cap`,
  * the busiest classes first. Deterministic for a seed.
  */
-export function planVehicles(roads, seed, cap) {
+export function planVehicles(roads, seed, cap, k = 1) { // k: spacing × k (G1.6: denser near the player)
   const r = rng(seed), out = [];
   const sorted = roads.map((row, i) => ({ row, i })).filter((o) => o.row[0] <= 4).sort((a, b) => a.row[0] - b.row[0]);
   for (const { row } of sorted) {
     const cls = row[0], p = pathOf(row, 1);
-    if (p.len < 30) continue;
-    const n = Math.floor(p.len / SPACING[cls]);
+    if (p.len < (k < 1 ? 15 : 30)) continue;
+    const n = Math.floor(p.len / (SPACING[cls] * k));
     for (let k = 0; k < n && out.length < cap; k++) {
       const dir = r() < 0.5 ? 1 : -1, x = r();
       out.push({ p, off: r() * p.len, v: dir * SPEED[cls] * (0.75 + r() * 0.5), kind: x < 0.78 ? 0 : x < 0.97 || cls > 2 ? 1 : 2, lane: dir * (cls <= 1 ? 3.2 : 1.8) });

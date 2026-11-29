@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import * as L from "./logic.js";
-import { buildings, polygons, ribbons, scatter, inside, roadIndex, oldFabric, MAT, heightGrid, aoAt, zebras } from "./geom.js";
+import { buildings, polygons, ribbons, scatter, inside, roadIndex, oldFabric, MAT, heightGrid, aoAt, zebras, NO_KIT } from "./geom.js";
 
 const near = (a, b, e = 1e-6) => assert.ok(Math.abs(a - b) < e, `${a} ≈ ${b}`);
 
@@ -129,6 +129,25 @@ assert.ok(shop.groups.some((x) => x.mat === MAT.PLAIN));
 const fy = []; const sg = shop.groups.find((x) => x.mat === MAT.SHOP);
 for (let i = sg.start; i < sg.start + sg.count; i++) fy.push(-shop.position[shop.index[i] * 3 + 2]);
 assert.ok(fy.every((y) => Math.abs(y) < 1e-6), "the front is the south wall (y = 0), next to the road at y = -3");
+// G1.6 kit houses: the tube house is listed with its front (the south wall), outward yaw facing south (three +z), its
+// front wall and roof vertices tagged with the footprint centre, side walls not; tanks carry the house centre
+{
+  assert.equal(shop.kit.length, 1);
+  const o = shop.kit[0];
+  near(o.x, 2, 1e-9); near(o.y, 7.5, 1e-9); near(o.ay, 0, 1e-9); near(o.by, 0, 1e-9); near(Math.hypot(o.bx - o.ax, 0), 4, 1e-9);
+  near(Math.sin(o.yaw), 0, 1e-9); near(Math.cos(o.yaw), 1, 1e-9); // +z in three space = south
+  assert.ok(["flat", "terrace", "ngoi", "ton"].includes(o.roof) && o.h === 10 && o.paint.length === 3 && o.awning.length === 3);
+  const tagged = (i) => shop.kitc[i * 2] !== NO_KIT;
+  const front = shop.groups.find((x) => x.mat === MAT.SHOP), side = shop.groups.find((x) => x.mat === MAT.PLAIN), roofG = shop.groups.filter((x) => x.mat === MAT.ROOF || x.mat === MAT.PITCH);
+  for (let i = front.start; i < front.start + front.count; i++) assert.ok(tagged(shop.index[i]), "front tagged");
+  for (let i = side.start; i < side.start + side.count; i++) assert.ok(!tagged(shop.index[i]), "side walls kept");
+  assert.ok(roofG.length && roofG.every((gr) => { for (let i = gr.start; i < gr.start + gr.count; i++) if (!tagged(shop.index[i])) return false; return true; }), "roof and front details tagged");
+  assert.equal(shop.tanks.length % 5, 0);
+  for (let i = 0; i < shop.tanks.length; i += 5) assert.deepEqual([shop.tanks[i + 3], shop.tanks[i + 4]], [o.x, o.y]);
+  const wide = buildings([[100, 1, 0, 0, 30, 0, 30, 20, 0, 20]], () => 0, { roads: [[4, -20, -3, 60, -3]] });
+  assert.equal(wide.kit.length, 0, "not a narrow front: no kit house");
+}
+assert.ok(L.planVehicles([[3, 0, 0, 100, 0]], 1, 99, 0.22).length >= 4 && L.planVehicles([[3, 0, 0, 100, 0]], 1, 99).length === 0, "local spacing × 0.22");
 const dist = roadIndex([[4, 0, 0, 100, 0]]);
 near(dist(50, 7), 7); near(dist(-3, 4), 5);
 // old fabric: a cell full of small low houses (or a data zone) is "old"

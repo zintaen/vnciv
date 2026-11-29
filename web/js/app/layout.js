@@ -102,6 +102,9 @@ export function createLayout({ area, isPhone, onPass }) {
     // The minimap gives way when the bottom row (the year bar on one line beside the Map button) has no room beside it.
     const dock = document.getElementById("lens-dock");
     body.classList.toggle("mm-off", !phone && A.x1 - A.x0 - MM_LEFT - M < 352 + GAP + (dock?.offsetWidth || 170));
+    // and the bottom row itself when a left dock and the province panel leave it a sliver (an 820 px tablet: 6 px of
+    // year bar, its buttons spilling under both)
+    body.classList.toggle("la-off", !phone && A.x1 - A.x0 < 120);
     const live = [];
     for (const it of items) {
       const el = elOf(it);

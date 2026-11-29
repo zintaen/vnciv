@@ -150,7 +150,9 @@ def overlaps(w, h):
     steps = []
     # phones: a sheet opened over the province sheet stacks on it on purpose (the season calendar, like a dock; its
     # handle and z-order follow, round 18), and the rice card rides above the sheet's top edge
-    allow = OVERLAP_ALLOW + ([["#city-panel", ".xp-cal.app-sheet"], ["#city-panel", ".an-dock"], [".xp-cal.app-sheet", ".an-dock"]] if w < 900 else [])  # and the data hub sheet, the same way
+    # (sheets only where the app is in its phone layout, api.js PHONE_QUERY: a 768-820 px tablet has docks and cards)
+    sheets = w <= 700 or (h <= 500 and w <= 1000)
+    allow = OVERLAP_ALLOW + ([["#city-panel", ".xp-cal.app-sheet"], ["#city-panel", ".an-dock"], [".xp-cal.app-sheet", ".an-dock"]] if sheets else [])  # and the data hub sheet, the same way
     for name, link, js in OVERLAP_STATES:
         steps += [("goto", link)] + ([("js", js), ("wait", 1500)] if js else [("wait", 800)])
         steps += [("save", name, f"{OVERLAP}({allow!r})")]
@@ -175,6 +177,9 @@ CHECKS = [
     overlaps(844, 390),
     overlaps(960, 600),
     overlaps(1280, 720),
+    # round 23: tablets in portrait, the data hub and the province panel leave History and the season calendar no room
+    overlaps(768, 1024),
+    overlaps(820, 1180),
     # --- battery ---
     idle("idle: home stops drawing when the window loses focus and wakes on focus", ""),
     # the system's reduced-motion setting is the Effects default (off, still map); turning Effects on is honoured
@@ -277,6 +282,13 @@ CHECKS = [
              ("save", "c", "[__app.explore.seasons.on, __app.lensDock.pickerOpen]"), ("key", "Escape")],
          expect="S.card0 && S.a.join()==='true,true' && S.b==null && S.c0.join()==='true,true' && S.c.join()==='false,true' "
                 "&& !__app.lensDock.pickerOpen || (console.log(JSON.stringify(S)), false)"),
+    # round 23: the Map panel opened over the season calendar ran under it (z 11 < 16; its right column unclickable)
+    dict(name="Map panel: above the season calendar opened before it, under the one opened from it", vp=(1229, 691),
+         steps=[("settle",), ("js", "__app.explore.seasons.open()"), ("wait", 600), ("click", "#btn-lenses"), ("wait", 400),
+                ("save", "a", "(() => { const r = document.querySelector('.xp-cal').getBoundingClientRect(); return !!document.elementFromPoint(r.left + 40, r.top + 80)?.closest('#lens-picker'); })()"),
+                ("key", "Escape"), ("key", "Escape"), ("click", "#btn-lenses"), ("wait", 300), ("click", ".ml-row[data-toggle=seasoncal]"), ("wait", 700),
+                ("save", "b", "(() => { const r = document.querySelector('.xp-cal').getBoundingClientRect(); return !!document.elementFromPoint(r.left + 40, r.top + 80)?.closest('.xp-cal'); })()")],
+         expect="S.a && S.b || (console.log(JSON.stringify(S)), false)"),
     dict(name="esc order: history card first, then the city", url="#city=HN",
          steps=[("click", ".tl-hist-btn"), ("click", ".tl-hist-item >> nth=3"), ("key", "Escape"),
                 ("js", "window.__a=document.querySelector('.tl-card').hidden && __app.state.selectedCity?.id==='HN'"), ("key", "Escape")],

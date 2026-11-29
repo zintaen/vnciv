@@ -104,6 +104,16 @@ assert.deepEqual([r.status, r.body.reason], [400, "clock"]);
 assert.equal((await game("event", { seq: 99, at: clock, kind: "chat", arg: "hi", sig: "0".repeat(64) }, an.cookie)).body.reason, "shape");
 r = await an.ev("arrive", "hn"); // first arrival: a switch, no leg
 assert.deepEqual([r.status, r.body.pts, r.body.reason], [200, 0, "teleport"]);
+{ // G1.6: a session start (play.js sends arrive with an empty leg in the scene the server has) is a resume: no points,
+  // the arrival time kept
+  const pid = env.DB.db.prepare("SELECT id FROM vnciv_players WHERE email_lc = 'an@example.com'").get().id, at0 = () => env.DB.db.prepare("SELECT at FROM vnciv_where WHERE player_id = ?").get(pid).at;
+  const before = at0();
+  clock += 5000;
+  r = await an.ev("arrive", "hn", "");
+  assert.deepEqual([r.status, r.body.pts, r.body.reason], [200, 0, "resume"]);
+  assert.equal(at0(), before, "the arrival time is kept");
+  clock -= 5000;
+}
 { // the same signed event twice, and two in parallel: one passes
   const e = { seq: 1000, at: clock, kind: "arrive", arg: "hn", via: "" };
   e.sig = await A.hmac(an.key, G.canon(e));
@@ -141,6 +151,20 @@ const far = [...G.LEGS.values()].find((l) => l.a !== "hn" && l.b !== "hn" && l.a
 clock += 600e3;
 r = await an.ev("arrive", far.b, far.id);
 assert.equal(r.body.reason, "teleport", "a leg that does not start where the player is");
+// parallel arrivals (consecutive numbers) must not all start from the same scene: one wait, one trip (round 23)
+{
+  const w = far.b, ls = legsFrom(w).filter((l) => l.mode !== "air").slice(0, 4);
+  assert.ok(ls.length >= 2, `legs from ${w}`);
+  clock += 600e3;
+  const prep = env.DB.prepare, tick = () => new Promise((ok) => setTimeout(ok, 0)); // a real D1 call yields: interleave
+  const slow = (st) => ({ bind: (...a) => slow(st.bind(...a)), first: async () => (await tick(), st.first()), run: async () => (await tick(), st.run()), all: async () => (await tick(), st.all()) });
+  env.DB.prepare = (sql) => slow(prep(sql));
+  const rs = await Promise.all(ls.map((l) => an.ev("arrive", other(l, w), l.id)));
+  env.DB.prepare = prep;
+  assert.ok(rs.filter((x) => x.body.pts > 0).length <= 1, `parallel trips scored: ${rs.map((x) => x.body.reason ?? x.body.pts)}`);
+  const back = rs.find((x) => x.body.pts > 0) ? null : ls[0]; // leave the player somewhere known for the tests below
+  if (back) { clock += 600e3; await an.ev("arrive", w, ""); }
+}
 assert.equal(G.minTripMs({ km: 1140, mode: "air" }), (1140 / 950) * 3600e3 / G.TIME_SCALE);
 assert.equal(G.minTripMs({ km: 5, mode: "road" }), G.TRIP_MIN_MS);
 

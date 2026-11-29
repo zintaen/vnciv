@@ -49,6 +49,13 @@ class TestGeo(unittest.TestCase):
         self.assertTrue(any("Điện Biên Phủ" in r["n"] for r in d["battles"]))
         self.assertTrue(any("Hải Vân" in r["n"] for r in d["passes"]))
 
+    def test_festival_province_is_the_named_one(self):
+        # the province the list names, not the one the point falls in (Yên Tử's summit is on the Bắc Giang side)
+        yt = next(r for r in self.geo["festivals"] if r["n"] == "Hội xuân Yên Tử")
+        self.assertEqual(self.geo["states"][yt["p"]], "QNI", yt)
+        q = json.loads((DATA / "game" / "quests.json").read_text())
+        self.assertEqual(next(f["state"] for f in q["festivals"] if f["name"] == "Hội xuân Yên Tử"), "QNI")
+
     def test_rivers(self):
         names = {s["name"] for s in self.world["rivers"]}
         rows = self.rivers["rivers"]

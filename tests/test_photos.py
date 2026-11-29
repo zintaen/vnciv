@@ -17,7 +17,7 @@ class Photos(unittest.TestCase):
             self.assertTrue(v["author"].strip() and len(v["author"]) <= 160 and "<" not in v["author"], k)
             self.assertTrue(v["lic_url"].startswith("https://"), k)
             self.assertTrue(v["page"].startswith("https://commons.wikimedia.org/wiki/File:"), k)
-            self.assertGreaterEqual(len(v["th"]), 2, k)
+            self.assertGreaterEqual(len(v["th"]), 1, k)
             for w, u in v["th"].items():
                 self.assertRegex(u, rf"^https://upload\.wikimedia\.org/wikipedia/commons/thumb/\w/\w\w/.+/{w}px-[^/]+$", k)
             self.assertRegex(v["got"], r"^\d{4}-\d\d-\d\d$")

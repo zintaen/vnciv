@@ -106,6 +106,8 @@ const json = (name) => (once[name] ??= E().fetch(url(`data/game/${name}.json`)).
 export const loadTravel = () => json("travel");
 /** The passport (data/game/passport.json): provinces, their scenes and landmark stamps. */
 export const loadPassport = () => json("passport");
+/** The landmark registry (data/game/landmarks.json): famous places, their tier and OSM parts (landmarks.js draws them). */
+export const loadLandmarks = () => json("landmarks");
 
 /** The OSM building tags of a scene (data/game/look/<id>.json, only for the scenes look/index.json lists) → Promise<tags
  * or null>; never rejects (the city then keeps its guessed styles). */

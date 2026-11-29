@@ -1865,282 +1865,1578 @@
     }
    ]
   },
-  "lm_benthanh_hall": {
-   "pack": "lm-hcm",
+  "lma_bacbophu": {
+   "pack": "lma-hn",
    "kind": "kit",
    "class": "landmark",
-   "radius": 42.133,
+   "radius": 29.684,
    "lods": [
     {
      "level": 0,
-     "file": "lm-hcm.glb.gz",
-     "tris": 1056,
+     "file": "lma-hn.glb.gz",
+     "tris": 1960,
+     "verts": 3546,
+     "bytes": 853483,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/lma-hn-l1.glb.gz",
+     "tris": 1208,
+     "verts": 2046,
+     "bytes": 483092,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/lma-hn-l2.glb.gz",
+     "tris": 625,
+     "verts": 1011,
+     "bytes": 235354,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/lma-hn-l3.glb.gz",
+     "tris": 247,
+     "verts": 435,
+     "bytes": 121912,
+     "screen": 0
+    }
+   ]
+  },
+  "lma_baotang_mythuat": {
+   "pack": "lma-hcm",
+   "kind": "kit",
+   "class": "landmark",
+   "radius": 64.031,
+   "lods": [
+    {
+     "level": 0,
+     "file": "lma-hcm.glb.gz",
+     "tris": 7232,
+     "verts": 10944,
+     "bytes": 756052,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/lma-hcm-l1.glb.gz",
+     "tris": 2744,
+     "verts": 3808,
+     "bytes": 450490,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/lma-hcm-l2.glb.gz",
+     "tris": 944,
      "verts": 1408,
-     "bytes": 39277,
+     "bytes": 199037,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/lma-hcm-l3.glb.gz",
+     "tris": 432,
+     "verts": 640,
+     "bytes": 121617,
+     "screen": 0
+    }
+   ]
+  },
+  "lma_baotang_tp": {
+   "pack": "lma-hcm",
+   "kind": "kit",
+   "class": "landmark",
+   "radius": 43.299,
+   "lods": [
+    {
+     "level": 0,
+     "file": "lma-hcm.glb.gz",
+     "tris": 8696,
+     "verts": 14242,
+     "bytes": 756052,
      "screen": 0.25
     },
     {
      "level": 1,
-     "file": "lod/lm-hcm-l1.glb.gz",
-     "tris": 552,
-     "verts": 944,
-     "bytes": 26725,
+     "file": "lod/lma-hcm-l1.glb.gz",
+     "tris": 4348,
+     "verts": 7666,
+     "bytes": 450490,
      "screen": 0.1
     },
     {
      "level": 2,
-     "file": "lod/lm-hcm-l2.glb.gz",
+     "file": "lod/lma-hcm-l2.glb.gz",
+     "tris": 1738,
+     "verts": 2766,
+     "bytes": 199037,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/lma-hcm-l3.glb.gz",
+     "tris": 520,
+     "verts": 1118,
+     "bytes": 121617,
+     "screen": 0
+    }
+   ]
+  },
+  "lma_baotangcachmang": {
+   "pack": "lma-hn",
+   "kind": "kit",
+   "class": "landmark",
+   "radius": 68.985,
+   "lods": [
+    {
+     "level": 0,
+     "file": "lma-hn.glb.gz",
+     "tris": 2410,
+     "verts": 3692,
+     "bytes": 853483,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/lma-hn-l1.glb.gz",
+     "tris": 2066,
+     "verts": 3004,
+     "bytes": 483092,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/lma-hn-l2.glb.gz",
+     "tris": 384,
+     "verts": 642,
+     "bytes": 235354,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/lma-hn-l3.glb.gz",
+     "tris": 230,
+     "verts": 430,
+     "bytes": 121912,
+     "screen": 0
+    }
+   ]
+  },
+  "lma_baotanglichsu": {
+   "pack": "lma-hn",
+   "kind": "kit",
+   "class": "landmark",
+   "radius": 76.548,
+   "lods": [
+    {
+     "level": 0,
+     "file": "lma-hn.glb.gz",
+     "tris": 4208,
+     "verts": 7866,
+     "bytes": 853483,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/lma-hn-l1.glb.gz",
+     "tris": 1394,
+     "verts": 2241,
+     "bytes": 483092,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/lma-hn-l2.glb.gz",
+     "tris": 598,
+     "verts": 923,
+     "bytes": 235354,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/lma-hn-l3.glb.gz",
+     "tris": 336,
+     "verts": 519,
+     "bytes": 121912,
+     "screen": 0
+    }
+   ]
+  },
+  "lma_baotangphunu": {
+   "pack": "lma-hn",
+   "kind": "kit",
+   "class": "landmark",
+   "radius": 36.095,
+   "lods": [
+    {
+     "level": 0,
+     "file": "lma-hn.glb.gz",
+     "tris": 900,
+     "verts": 1774,
+     "bytes": 853483,
+     "screen": 0.25
+    }
+   ]
+  },
+  "lma_benthanh": {
+   "pack": "lma-hcm",
+   "kind": "kit",
+   "class": "landmark",
+   "radius": 88.852,
+   "lods": [
+    {
+     "level": 0,
+     "file": "lma-hcm.glb.gz",
+     "tris": 10384,
+     "verts": 14848,
+     "bytes": 756052,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/lma-hcm-l1.glb.gz",
+     "tris": 3912,
+     "verts": 6692,
+     "bytes": 450490,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/lma-hcm-l2.glb.gz",
+     "tris": 824,
+     "verts": 1240,
+     "bytes": 199037,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/lma-hcm-l3.glb.gz",
+     "tris": 622,
+     "verts": 893,
+     "bytes": 121617,
+     "screen": 0
+    }
+   ]
+  },
+  "lma_bitexco": {
+   "pack": "lma-hcm",
+   "kind": "kit",
+   "class": "landmark",
+   "radius": 141.063,
+   "lods": [
+    {
+     "level": 0,
+     "file": "lma-hcm.glb.gz",
+     "tris": 6320,
+     "verts": 7165,
+     "bytes": 756052,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/lma-hcm-l1.glb.gz",
+     "tris": 3158,
+     "verts": 4364,
+     "bytes": 450490,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/lma-hcm-l2.glb.gz",
+     "tris": 1263,
+     "verts": 1967,
+     "bytes": 199037,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/lma-hcm-l3.glb.gz",
+     "tris": 971,
+     "verts": 1575,
+     "bytes": 121617,
+     "screen": 0
+    }
+   ]
+  },
+  "lma_buudien": {
+   "pack": "lma-hcm",
+   "kind": "kit",
+   "class": "landmark",
+   "radius": 48.34,
+   "lods": [
+    {
+     "level": 0,
+     "file": "lma-hcm.glb.gz",
+     "tris": 8112,
+     "verts": 11908,
+     "bytes": 756052,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/lma-hcm-l1.glb.gz",
+     "tris": 4054,
+     "verts": 7017,
+     "bytes": 450490,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/lma-hcm-l2.glb.gz",
+     "tris": 1156,
+     "verts": 1964,
+     "bytes": 199037,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/lma-hcm-l3.glb.gz",
+     "tris": 504,
+     "verts": 966,
+     "bytes": 121617,
+     "screen": 0
+    }
+   ]
+  },
+  "lma_caurong": {
+   "pack": "lma-dn",
+   "kind": "kit",
+   "class": "landmark",
+   "radius": 348.885,
+   "lods": [
+    {
+     "level": 0,
+     "file": "lma-dn.glb.gz",
+     "tris": 22154,
+     "verts": 22151,
+     "bytes": 250820,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/lma-dn-l1.glb.gz",
+     "tris": 11076,
+     "verts": 8573,
+     "bytes": 128024,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/lma-dn-l2.glb.gz",
+     "tris": 4430,
+     "verts": 3354,
+     "bytes": 63085,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/lma-dn-l3.glb.gz",
+     "tris": 1328,
+     "verts": 1623,
+     "bytes": 24662,
+     "screen": 0
+    }
+   ]
+  },
+  "lma_causonghan": {
+   "pack": "lma-dn",
+   "kind": "kit",
+   "class": "landmark",
+   "radius": 244.197,
+   "lods": [
+    {
+     "level": 0,
+     "file": "lma-dn.glb.gz",
+     "tris": 7310,
+     "verts": 9673,
+     "bytes": 250820,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/lma-dn-l1.glb.gz",
+     "tris": 3654,
+     "verts": 4310,
+     "bytes": 128024,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/lma-dn-l2.glb.gz",
+     "tris": 1462,
+     "verts": 1818,
+     "bytes": 63085,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/lma-dn-l3.glb.gz",
+     "tris": 684,
+     "verts": 820,
+     "bytes": 24662,
+     "screen": 0
+    }
+   ]
+  },
+  "lma_cauvang": {
+   "pack": "lma-vn-bana",
+   "kind": "kit",
+   "class": "landmark",
+   "radius": 63.203,
+   "lods": [
+    {
+     "level": 0,
+     "file": "lma-vn-bana.glb.gz",
+     "tris": 18952,
+     "verts": 13804,
+     "bytes": 155399,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/lma-vn-bana-l1.glb.gz",
+     "tris": 9476,
+     "verts": 7159,
+     "bytes": 97943,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/lma-vn-bana-l2.glb.gz",
+     "tris": 3790,
+     "verts": 3864,
+     "bytes": 47972,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/lma-vn-bana-l3.glb.gz",
+     "tris": 1136,
+     "verts": 2031,
+     "bytes": 19792,
+     "screen": 0
+    }
+   ]
+  },
+  "lma_chuacau": {
+   "pack": "lma-vn-hoian",
+   "kind": "kit",
+   "class": "landmark",
+   "radius": 19.321,
+   "lods": [
+    {
+     "level": 0,
+     "file": "lma-vn-hoian.glb.gz",
+     "tris": 4174,
+     "verts": 4170,
+     "bytes": 39083,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/lma-vn-hoian-l1.glb.gz",
+     "tris": 2086,
+     "verts": 2789,
+     "bytes": 27118,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/lma-vn-hoian-l2.glb.gz",
+     "tris": 834,
+     "verts": 1523,
+     "bytes": 14056,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/lma-vn-hoian-l3.glb.gz",
      "tris": 312,
-     "verts": 616,
-     "bytes": 19084,
-     "screen": 0.04
-    },
-    {
-     "level": 3,
-     "file": "lod/lm-hcm-l3.glb.gz",
-     "tris": 72,
-     "verts": 134,
-     "bytes": 9922,
+     "verts": 592,
+     "bytes": 6343,
      "screen": 0
     }
    ]
   },
-  "lm_benthanh_tower": {
-   "pack": "lm-hcm",
+  "lma_conrua": {
+   "pack": "lma-hcm",
    "kind": "kit",
    "class": "landmark",
-   "radius": 19.731,
+   "radius": 28.503,
    "lods": [
     {
      "level": 0,
-     "file": "lm-hcm.glb.gz",
-     "tris": 1652,
-     "verts": 2029,
-     "bytes": 39277,
+     "file": "lma-hcm.glb.gz",
+     "tris": 1356,
+     "verts": 1610,
+     "bytes": 756052,
      "screen": 0.25
     },
     {
      "level": 1,
-     "file": "lod/lm-hcm-l1.glb.gz",
-     "tris": 826,
-     "verts": 1360,
-     "bytes": 26725,
+     "file": "lod/lma-hcm-l1.glb.gz",
+     "tris": 678,
+     "verts": 1018,
+     "bytes": 450490,
      "screen": 0.1
     },
     {
      "level": 2,
-     "file": "lod/lm-hcm-l2.glb.gz",
-     "tris": 588,
-     "verts": 1112,
-     "bytes": 19084,
+     "file": "lod/lma-hcm-l2.glb.gz",
+     "tris": 300,
+     "verts": 549,
+     "bytes": 199037,
      "screen": 0.04
     },
     {
      "level": 3,
-     "file": "lod/lm-hcm-l3.glb.gz",
+     "file": "lod/lma-hcm-l3.glb.gz",
+     "tris": 96,
+     "verts": 142,
+     "bytes": 121617,
+     "screen": 0
+    }
+   ]
+  },
+  "lma_cotco_hn": {
+   "pack": "lma-hn",
+   "kind": "kit",
+   "class": "landmark",
+   "radius": 36.591,
+   "lods": [
+    {
+     "level": 0,
+     "file": "lma-hn.glb.gz",
+     "tris": 4204,
+     "verts": 7111,
+     "bytes": 853483,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/lma-hn-l1.glb.gz",
+     "tris": 748,
+     "verts": 1193,
+     "bytes": 483092,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/lma-hn-l2.glb.gz",
      "tris": 348,
-     "verts": 634,
-     "bytes": 9922,
-     "screen": 0
-    }
-   ]
-  },
-  "lm_caurong_head": {
-   "pack": "lm-dn",
-   "kind": "kit",
-   "class": "landmark",
-   "radius": 13.362,
-   "lods": [
-    {
-     "level": 0,
-     "file": "lm-dn.glb.gz",
-     "tris": 982,
-     "verts": 804,
-     "bytes": 20399,
-     "screen": 0.25
-    },
-    {
-     "level": 1,
-     "file": "lod/lm-dn-l1.glb.gz",
-     "tris": 490,
-     "verts": 550,
-     "bytes": 14757,
-     "screen": 0.1
-    },
-    {
-     "level": 2,
-     "file": "lod/lm-dn-l2.glb.gz",
-     "tris": 196,
-     "verts": 316,
-     "bytes": 8037,
+     "verts": 552,
+     "bytes": 235354,
      "screen": 0.04
     },
     {
      "level": 3,
-     "file": "lod/lm-dn-l3.glb.gz",
-     "tris": 58,
-     "verts": 164,
-     "bytes": 4195,
+     "file": "lod/lma-hn-l3.glb.gz",
+     "tris": 236,
+     "verts": 424,
+     "bytes": 121912,
      "screen": 0
     }
    ]
   },
-  "lm_caurong_seg": {
-   "pack": "lm-dn",
+  "lma_dinhdoclap": {
+   "pack": "lma-hcm",
    "kind": "kit",
    "class": "landmark",
-   "radius": 21.753,
+   "radius": 58.375,
    "lods": [
     {
      "level": 0,
-     "file": "lm-dn.glb.gz",
+     "file": "lma-hcm.glb.gz",
+     "tris": 8600,
+     "verts": 15753,
+     "bytes": 756052,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/lma-hcm-l1.glb.gz",
+     "tris": 7271,
+     "verts": 14412,
+     "bytes": 450490,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/lma-hcm-l2.glb.gz",
+     "tris": 6119,
+     "verts": 11837,
+     "bytes": 199037,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/lma-hcm-l3.glb.gz",
+     "tris": 5579,
+     "verts": 10491,
+     "bytes": 121617,
+     "screen": 0
+    }
+   ]
+  },
+  "lma_dongxuan": {
+   "pack": "lma-hn",
+   "kind": "kit",
+   "class": "landmark",
+   "radius": 90.864,
+   "lods": [
+    {
+     "level": 0,
+     "file": "lma-hn.glb.gz",
+     "tris": 3848,
+     "verts": 6758,
+     "bytes": 853483,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/lma-hn-l1.glb.gz",
+     "tris": 1924,
+     "verts": 3581,
+     "bytes": 483092,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/lma-hn-l2.glb.gz",
+     "tris": 768,
+     "verts": 1295,
+     "bytes": 235354,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/lma-hn-l3.glb.gz",
+     "tris": 230,
+     "verts": 326,
+     "bytes": 121912,
+     "screen": 0
+    }
+   ]
+  },
+  "lma_ducba": {
+   "pack": "lma-hcm",
+   "kind": "kit",
+   "class": "landmark",
+   "radius": 63.182,
+   "lods": [
+    {
+     "level": 0,
+     "file": "lma-hcm.glb.gz",
+     "tris": 12148,
+     "verts": 16706,
+     "bytes": 756052,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/lma-hcm-l1.glb.gz",
+     "tris": 6074,
+     "verts": 10264,
+     "bytes": 450490,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/lma-hcm-l2.glb.gz",
+     "tris": 2428,
+     "verts": 4022,
+     "bytes": 199037,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/lma-hcm-l3.glb.gz",
+     "tris": 728,
+     "verts": 1372,
+     "bytes": 121617,
+     "screen": 0
+    }
+   ]
+  },
+  "lma_hoalo": {
+   "pack": "lma-hn",
+   "kind": "kit",
+   "class": "landmark",
+   "radius": 61.543,
+   "lods": [
+    {
+     "level": 0,
+     "file": "lma-hn.glb.gz",
+     "tris": 1822,
+     "verts": 3670,
+     "bytes": 853483,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/lma-hn-l1.glb.gz",
+     "tris": 786,
+     "verts": 1189,
+     "bytes": 483092,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/lma-hn-l2.glb.gz",
+     "tris": 516,
+     "verts": 867,
+     "bytes": 235354,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/lma-hn-l3.glb.gz",
+     "tris": 406,
+     "verts": 757,
+     "bytes": 121912,
+     "screen": 0
+    }
+   ]
+  },
+  "lma_kydai": {
+   "pack": "lma-vn-hue",
+   "kind": "kit",
+   "class": "landmark",
+   "radius": 51.854,
+   "lods": [
+    {
+     "level": 0,
+     "file": "lma-vn-hue.glb.gz",
+     "tris": 3644,
+     "verts": 4451,
+     "bytes": 370663,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/lma-vn-hue-l1.glb.gz",
+     "tris": 1716,
+     "verts": 2036,
+     "bytes": 160649,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/lma-vn-hue-l2.glb.gz",
+     "tris": 728,
+     "verts": 1226,
+     "bytes": 76885,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/lma-vn-hue-l3.glb.gz",
+     "tris": 504,
+     "verts": 986,
+     "bytes": 27751,
+     "screen": 0
+    }
+   ]
+  },
+  "lma_lang_hcm": {
+   "pack": "lma-vn-hanoi",
+   "kind": "kit",
+   "class": "landmark",
+   "radius": 96.944,
+   "lods": [
+    {
+     "level": 0,
+     "file": "lma-vn-hanoi.glb.gz",
+     "tris": 1832,
+     "verts": 1872,
+     "bytes": 51877,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/lma-vn-hanoi-l1.glb.gz",
+     "tris": 934,
+     "verts": 1866,
+     "bytes": 36781,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/lma-vn-hanoi-l2.glb.gz",
      "tris": 660,
-     "verts": 588,
-     "bytes": 20399,
-     "screen": 0.25
-    },
-    {
-     "level": 1,
-     "file": "lod/lm-dn-l1.glb.gz",
-     "tris": 330,
-     "verts": 388,
-     "bytes": 14757,
-     "screen": 0.1
-    },
-    {
-     "level": 2,
-     "file": "lod/lm-dn-l2.glb.gz",
-     "tris": 132,
-     "verts": 181,
-     "bytes": 8037,
+     "verts": 1316,
+     "bytes": 19462,
      "screen": 0.04
     },
     {
      "level": 3,
-     "file": "lod/lm-dn-l3.glb.gz",
-     "tris": 38,
-     "verts": 114,
-     "bytes": 4195,
+     "file": "lod/lma-vn-hanoi-l3.glb.gz",
+     "tris": 648,
+     "verts": 1292,
+     "bytes": 14532,
      "screen": 0
     }
    ]
   },
-  "lm_caurong_tail": {
-   "pack": "lm-dn",
+  "lma_longbien": {
+   "pack": "lma-hn",
    "kind": "kit",
    "class": "landmark",
-   "radius": 10.643,
+   "radius": 357.105,
    "lods": [
     {
      "level": 0,
-     "file": "lm-dn.glb.gz",
-     "tris": 506,
-     "verts": 388,
-     "bytes": 20399,
+     "file": "lma-hn.glb.gz",
+     "tris": 8794,
+     "verts": 15036,
+     "bytes": 853483,
      "screen": 0.25
     },
     {
      "level": 1,
-     "file": "lod/lm-dn-l1.glb.gz",
-     "tris": 252,
-     "verts": 267,
-     "bytes": 14757,
+     "file": "lod/lma-hn-l1.glb.gz",
+     "tris": 3088,
+     "verts": 4014,
+     "bytes": 483092,
      "screen": 0.1
     },
     {
      "level": 2,
-     "file": "lod/lm-dn-l2.glb.gz",
-     "tris": 100,
-     "verts": 150,
-     "bytes": 8037,
+     "file": "lod/lma-hn-l2.glb.gz",
+     "tris": 1744,
+     "verts": 1902,
+     "bytes": 235354,
      "screen": 0.04
     },
     {
      "level": 3,
-     "file": "lod/lm-dn-l3.glb.gz",
-     "tris": 30,
-     "verts": 86,
-     "bytes": 4195,
+     "file": "lod/lma-hn-l3.glb.gz",
+     "tris": 526,
+     "verts": 956,
+     "bytes": 121912,
      "screen": 0
     }
    ]
   },
-  "lm_ducba": {
-   "pack": "lm-hcm",
+  "lma_motcot": {
+   "pack": "lma-vn-hanoi",
    "kind": "kit",
    "class": "landmark",
-   "radius": 47.262,
+   "radius": 13.046,
    "lods": [
     {
      "level": 0,
-     "file": "lm-hcm.glb.gz",
-     "tris": 1726,
-     "verts": 2319,
-     "bytes": 39277,
+     "file": "lma-vn-hanoi.glb.gz",
+     "tris": 3004,
+     "verts": 4608,
+     "bytes": 51877,
      "screen": 0.25
     },
     {
      "level": 1,
-     "file": "lod/lm-hcm-l1.glb.gz",
-     "tris": 946,
-     "verts": 1619,
-     "bytes": 26725,
+     "file": "lod/lma-vn-hanoi-l1.glb.gz",
+     "tris": 1656,
+     "verts": 2985,
+     "bytes": 36781,
      "screen": 0.1
     },
     {
      "level": 2,
-     "file": "lod/lm-hcm-l2.glb.gz",
+     "file": "lod/lma-vn-hanoi-l2.glb.gz",
+     "tris": 684,
+     "verts": 1161,
+     "bytes": 19462,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/lma-vn-hanoi-l3.glb.gz",
+     "tris": 360,
+     "verts": 553,
+     "bytes": 14532,
+     "screen": 0
+    }
+   ]
+  },
+  "lma_myson": {
+   "pack": "lma-vn-myson",
+   "kind": "kit",
+   "class": "landmark",
+   "radius": 106.065,
+   "lods": [
+    {
+     "level": 0,
+     "file": "lma-vn-myson.glb.gz",
+     "tris": 5890,
+     "verts": 9577,
+     "bytes": 67105,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/lma-vn-myson-l1.glb.gz",
+     "tris": 2596,
+     "verts": 3698,
+     "bytes": 29385,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/lma-vn-myson-l2.glb.gz",
+     "tris": 854,
+     "verts": 1070,
+     "bytes": 10236,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/lma-vn-myson-l3.glb.gz",
+     "tris": 352,
+     "verts": 438,
+     "bytes": 4381,
+     "screen": 0
+    }
+   ]
+  },
+  "lma_ngocson": {
+   "pack": "lma-hn",
+   "kind": "kit",
+   "class": "landmark",
+   "radius": 32.444,
+   "lods": [
+    {
+     "level": 0,
+     "file": "lma-hn.glb.gz",
+     "tris": 10156,
+     "verts": 11910,
+     "bytes": 853483,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/lma-hn-l1.glb.gz",
+     "tris": 5078,
+     "verts": 7004,
+     "bytes": 483092,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/lma-hn-l2.glb.gz",
+     "tris": 2030,
+     "verts": 3123,
+     "bytes": 235354,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/lma-hn-l3.glb.gz",
+     "tris": 1128,
+     "verts": 1996,
+     "bytes": 121912,
+     "screen": 0
+    }
+   ]
+  },
+  "lma_ngomon": {
+   "pack": "lma-vn-hue",
+   "kind": "kit",
+   "class": "landmark",
+   "radius": 41.437,
+   "lods": [
+    {
+     "level": 0,
+     "file": "lma-vn-hue.glb.gz",
+     "tris": 14784,
+     "verts": 18894,
+     "bytes": 370663,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/lma-vn-hue-l1.glb.gz",
+     "tris": 7392,
+     "verts": 8977,
+     "bytes": 160649,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/lma-vn-hue-l2.glb.gz",
+     "tris": 2810,
+     "verts": 3488,
+     "bytes": 76885,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/lma-vn-hue-l3.glb.gz",
+     "tris": 886,
+     "verts": 1438,
+     "bytes": 27751,
+     "screen": 0
+    }
+   ]
+  },
+  "lma_nhahat": {
+   "pack": "lma-hcm",
+   "kind": "kit",
+   "class": "landmark",
+   "radius": 42.162,
+   "lods": [
+    {
+     "level": 0,
+     "file": "lma-hcm.glb.gz",
+     "tris": 6904,
+     "verts": 9611,
+     "bytes": 756052,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/lma-hcm-l1.glb.gz",
+     "tris": 3452,
+     "verts": 5796,
+     "bytes": 450490,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/lma-hcm-l2.glb.gz",
+     "tris": 1380,
+     "verts": 2216,
+     "bytes": 199037,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/lma-hcm-l3.glb.gz",
      "tris": 576,
-     "verts": 1045,
-     "bytes": 19084,
-     "screen": 0.04
-    },
-    {
-     "level": 3,
-     "file": "lod/lm-hcm-l3.glb.gz",
-     "tris": 204,
-     "verts": 389,
-     "bytes": 9922,
+     "verts": 1094,
+     "bytes": 121617,
      "screen": 0
     }
    ]
   },
-  "lm_thaprua": {
-   "pack": "lm-hn",
+  "lma_nhahatlon": {
+   "pack": "lma-hn",
    "kind": "kit",
    "class": "landmark",
-   "radius": 10.573,
+   "radius": 51.467,
    "lods": [
     {
      "level": 0,
-     "file": "lm-hn.glb.gz",
-     "tris": 1622,
-     "verts": 1662,
-     "bytes": 15734,
+     "file": "lma-hn.glb.gz",
+     "tris": 5587,
+     "verts": 8594,
+     "bytes": 853483,
      "screen": 0.25
     },
     {
      "level": 1,
-     "file": "lod/lm-hn-l1.glb.gz",
-     "tris": 810,
-     "verts": 1528,
-     "bytes": 12635,
+     "file": "lod/lma-hn-l1.glb.gz",
+     "tris": 2879,
+     "verts": 4119,
+     "bytes": 483092,
      "screen": 0.1
     },
     {
      "level": 2,
-     "file": "lod/lm-hn-l2.glb.gz",
-     "tris": 480,
-     "verts": 1139,
-     "bytes": 8426,
+     "file": "lod/lma-hn-l2.glb.gz",
+     "tris": 1543,
+     "verts": 2073,
+     "bytes": 235354,
      "screen": 0.04
     },
     {
      "level": 3,
-     "file": "lod/lm-hn-l3.glb.gz",
-     "tris": 156,
-     "verts": 288,
-     "bytes": 3539,
+     "file": "lod/lma-hn-l3.glb.gz",
+     "tris": 719,
+     "verts": 1247,
+     "bytes": 121912,
+     "screen": 0
+    }
+   ]
+  },
+  "lma_nhathocuabac": {
+   "pack": "lma-hn",
+   "kind": "kit",
+   "class": "landmark",
+   "radius": 35.815,
+   "lods": [
+    {
+     "level": 0,
+     "file": "lma-hn.glb.gz",
+     "tris": 3086,
+     "verts": 4840,
+     "bytes": 853483,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/lma-hn-l1.glb.gz",
+     "tris": 2936,
+     "verts": 4637,
+     "bytes": 483092,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/lma-hn-l2.glb.gz",
+     "tris": 1368,
+     "verts": 2514,
+     "bytes": 235354,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/lma-hn-l3.glb.gz",
+     "tris": 1236,
+     "verts": 2308,
+     "bytes": 121912,
+     "screen": 0
+    }
+   ]
+  },
+  "lma_nhathohamlong": {
+   "pack": "lma-hn",
+   "kind": "kit",
+   "class": "landmark",
+   "radius": 29.461,
+   "lods": [
+    {
+     "level": 0,
+     "file": "lma-hn.glb.gz",
+     "tris": 2928,
+     "verts": 4058,
+     "bytes": 853483,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/lma-hn-l1.glb.gz",
+     "tris": 1908,
+     "verts": 3338,
+     "bytes": 483092,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/lma-hn-l2.glb.gz",
+     "tris": 1656,
+     "verts": 2824,
+     "bytes": 235354,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/lma-hn-l3.glb.gz",
+     "tris": 384,
+     "verts": 710,
+     "bytes": 121912,
+     "screen": 0
+    }
+   ]
+  },
+  "lma_nhatholon": {
+   "pack": "lma-hn",
+   "kind": "kit",
+   "class": "landmark",
+   "radius": 43.127,
+   "lods": [
+    {
+     "level": 0,
+     "file": "lma-hn.glb.gz",
+     "tris": 5898,
+     "verts": 10299,
+     "bytes": 853483,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/lma-hn-l1.glb.gz",
+     "tris": 4038,
+     "verts": 6639,
+     "bytes": 483092,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/lma-hn-l2.glb.gz",
+     "tris": 1776,
+     "verts": 3251,
+     "bytes": 235354,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/lma-hn-l3.glb.gz",
+     "tris": 756,
+     "verts": 1583,
+     "bytes": 121912,
+     "screen": 0
+    }
+   ]
+  },
+  "lma_oquanchuong": {
+   "pack": "lma-hn",
+   "kind": "kit",
+   "class": "landmark",
+   "radius": 11.382,
+   "lods": [
+    {
+     "level": 0,
+     "file": "lma-hn.glb.gz",
+     "tris": 1516,
+     "verts": 2610,
+     "bytes": 853483,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/lma-hn-l1.glb.gz",
+     "tris": 1018,
+     "verts": 2021,
+     "bytes": 483092,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/lma-hn-l2.glb.gz",
+     "tris": 864,
+     "verts": 1737,
+     "bytes": 235354,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/lma-hn-l3.glb.gz",
+     "tris": 348,
+     "verts": 735,
+     "bytes": 121912,
+     "screen": 0
+    }
+   ]
+  },
+  "lma_ponagar": {
+   "pack": "lma-vn-nhatrang",
+   "kind": "kit",
+   "class": "landmark",
+   "radius": 51.681,
+   "lods": [
+    {
+     "level": 0,
+     "file": "lma-vn-nhatrang.glb.gz",
+     "tris": 9960,
+     "verts": 12897,
+     "bytes": 94826,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/lma-vn-nhatrang-l1.glb.gz",
+     "tris": 4980,
+     "verts": 7551,
+     "bytes": 58022,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/lma-vn-nhatrang-l2.glb.gz",
+     "tris": 1992,
+     "verts": 2291,
+     "bytes": 18789,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/lma-vn-nhatrang-l3.glb.gz",
+     "tris": 520,
+     "verts": 528,
+     "bytes": 5393,
+     "screen": 0
+    }
+   ]
+  },
+  "lma_quansu": {
+   "pack": "lma-hn",
+   "kind": "kit",
+   "class": "landmark",
+   "radius": 44.259,
+   "lods": [
+    {
+     "level": 0,
+     "file": "lma-hn.glb.gz",
+     "tris": 4464,
+     "verts": 6454,
+     "bytes": 853483,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/lma-hn-l1.glb.gz",
+     "tris": 2232,
+     "verts": 3473,
+     "bytes": 483092,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/lma-hn-l2.glb.gz",
+     "tris": 892,
+     "verts": 1522,
+     "bytes": 235354,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/lma-hn-l3.glb.gz",
+     "tris": 432,
+     "verts": 777,
+     "bytes": 121912,
+     "screen": 0
+    }
+   ]
+  },
+  "lma_thapbut": {
+   "pack": "lma-hn",
+   "kind": "kit",
+   "class": "landmark",
+   "radius": 26.085,
+   "lods": [
+    {
+     "level": 0,
+     "file": "lma-hn.glb.gz",
+     "tris": 1968,
+     "verts": 2434,
+     "bytes": 853483,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/lma-hn-l1.glb.gz",
+     "tris": 1008,
+     "verts": 1756,
+     "bytes": 483092,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/lma-hn-l2.glb.gz",
+     "tris": 392,
+     "verts": 609,
+     "bytes": 235354,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/lma-hn-l3.glb.gz",
+     "tris": 144,
+     "verts": 217,
+     "bytes": 121912,
+     "screen": 0
+    }
+   ]
+  },
+  "lma_thaprua": {
+   "pack": "lma-hn",
+   "kind": "kit",
+   "class": "landmark",
+   "radius": 15.966,
+   "lods": [
+    {
+     "level": 0,
+     "file": "lma-hn.glb.gz",
+     "tris": 5450,
+     "verts": 7641,
+     "bytes": 853483,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/lma-hn-l1.glb.gz",
+     "tris": 2724,
+     "verts": 3658,
+     "bytes": 483092,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/lma-hn-l2.glb.gz",
+     "tris": 1090,
+     "verts": 1639,
+     "bytes": 235354,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/lma-hn-l3.glb.gz",
+     "tris": 326,
+     "verts": 528,
+     "bytes": 121912,
+     "screen": 0
+    }
+   ]
+  },
+  "lma_thehuc": {
+   "pack": "lma-hn",
+   "kind": "kit",
+   "class": "landmark",
+   "radius": 26.007,
+   "lods": [
+    {
+     "level": 0,
+     "file": "lma-hn.glb.gz",
+     "tris": 4334,
+     "verts": 6195,
+     "bytes": 853483,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/lma-hn-l1.glb.gz",
+     "tris": 2166,
+     "verts": 3620,
+     "bytes": 483092,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/lma-hn-l2.glb.gz",
+     "tris": 866,
+     "verts": 1415,
+     "bytes": 235354,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/lma-hn-l3.glb.gz",
+     "tris": 300,
+     "verts": 515,
+     "bytes": 121912,
+     "screen": 0
+    }
+   ]
+  },
+  "lma_thienmu": {
+   "pack": "lma-vn-hue",
+   "kind": "kit",
+   "class": "landmark",
+   "radius": 41.7,
+   "lods": [
+    {
+     "level": 0,
+     "file": "lma-vn-hue.glb.gz",
+     "tris": 17212,
+     "verts": 21898,
+     "bytes": 370663,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/lma-vn-hue-l1.glb.gz",
+     "tris": 5648,
+     "verts": 6731,
+     "bytes": 160649,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/lma-vn-hue-l2.glb.gz",
+     "tris": 2980,
+     "verts": 3057,
+     "bytes": 76885,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/lma-vn-hue-l3.glb.gz",
+     "tris": 632,
+     "verts": 563,
+     "bytes": 27751,
+     "screen": 0
+    }
+   ]
+  },
+  "lma_ubnd": {
+   "pack": "lma-hcm",
+   "kind": "kit",
+   "class": "landmark",
+   "radius": 105.354,
+   "lods": [
+    {
+     "level": 0,
+     "file": "lma-hcm.glb.gz",
+     "tris": 8442,
+     "verts": 12426,
+     "bytes": 756052,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/lma-hcm-l1.glb.gz",
+     "tris": 2948,
+     "verts": 4146,
+     "bytes": 450490,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/lma-hcm-l2.glb.gz",
+     "tris": 1178,
+     "verts": 1845,
+     "bytes": 199037,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/lma-hcm-l3.glb.gz",
+     "tris": 506,
+     "verts": 885,
+     "bytes": 121617,
+     "screen": 0
+    }
+   ]
+  },
+  "lma_vanmieu": {
+   "pack": "lma-vn-vanmieu",
+   "kind": "kit",
+   "class": "landmark",
+   "radius": 169.537,
+   "lods": [
+    {
+     "level": 0,
+     "file": "lma-vn-vanmieu.glb.gz",
+     "tris": 37312,
+     "verts": 56211,
+     "bytes": 414902,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/lma-vn-vanmieu-l1.glb.gz",
+     "tris": 11678,
+     "verts": 13465,
+     "bytes": 128367,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/lma-vn-vanmieu-l2.glb.gz",
+     "tris": 5664,
+     "verts": 6435,
+     "bytes": 61649,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/lma-vn-vanmieu-l3.glb.gz",
+     "tris": 1604,
+     "verts": 1906,
+     "bytes": 19820,
      "screen": 0
     }
    ]

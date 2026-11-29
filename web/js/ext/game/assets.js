@@ -20,17 +20,22 @@ const url = (p) => new URL(`assets/game/${p}`, E().base).href;
 let kit = null; // kit.json (promise)
 let lodMan = null; // lod.json (promise; null when kit.json names none)
 const lods = new Map(); // name → its lod.json entry, lods[] cut to the levels loaded
+let kitNow = null; // kit.json once read
 const packs = new Map(); // pack → promise of Map(name → geometry)
 const ready = new Map(); // name → geometry, once its pack is in
 const mats = new Map();
 
 /** Tests (or a non-browser host) set fetch/base; resets the caches. */
-export function configure(o) { env = { fetch: (...a) => fetch(...a), base: globalThis.document?.baseURI, ...o }; kit = null; lodMan = null; packs.clear(); ready.clear(); mats.clear(); lods.clear(); }
+export function configure(o) { env = { fetch: (...a) => fetch(...a), base: globalThis.document?.baseURI, ...o }; kit = kitNow = null; lodMan = null; packs.clear(); ready.clear(); mats.clear(); lods.clear(); }
 
 /** The manifest (web/assets/game/kit.json); null when it cannot be read. */
 export function manifest() {
-  return (kit ??= E().fetch(url("kit.json")).then((r) => (r.ok ? r.json() : null)).catch(() => null));
+  return (kit ??= E().fetch(url("kit.json")).then((r) => (r.ok ? r.json() : null)).catch(() => null).then((k) => (kitNow = k)));
 }
+
+/** The kit's models of a scene's places that have no landmarks.json row (kit.json "place": {x, y}): [[name, entry]…]
+ * once the manifest is in (the mode loads it before building the scene). */
+export const kitPlaces = (scene) => Object.entries(kitNow?.assets || {}).filter(([, a]) => a.place?.scene === scene);
 
 /** Packs that can arrive after the first frame (G1.6): the scene opens with the houses, props and landmarks, and the
  * mode swaps these in when they are in (world.js kitLife); the procedural shapes stand in until then. */
@@ -50,7 +55,7 @@ function f32(a, n = a.itemSize, from = 0) {
 }
 
 /** GLB bytes → Map(name → geometry in merge() layout, node transform applied). */
-export async function parsePack(buf) {
+export async function parsePack(buf, surf = false) {
   const gltf = await new GLTFLoader().parseAsync(buf, "");
   gltf.scene.updateMatrixWorld(true);
   const out = new Map();
@@ -64,10 +69,15 @@ export async function parsePack(buf) {
     for (let i = 0; i < c.count; i++) tint[i] = Math.round(c.getComponent(i, 3) * 2);
     g.setAttribute("tint", new BufferAttribute(tint, 1));
     if (s.attributes._rm) g.setAttribute("rm", new BufferAttribute(f32(s.attributes._rm, 2), 2)); // (culture3d: roughness, metalness per vertex; the PBR tier reads it, Lambert ignores it)
+    if (surf) { // tier-A landmark packs (lma-*): the alpha is the surface class (tools/blender/vnkit_lm.py SURF; lmdraw.js), not a tint
+      const sc = new Float32Array(c.count);
+      for (let i = 0; i < c.count; i++) { sc[i] = Math.round(c.getComponent(i, 3) * 15); tint[i] = 0; }
+      g.setAttribute("surf", new BufferAttribute(sc, 1));
+    }
     g.setIndex(new BufferAttribute(s.index.array.slice(), 1));
     g.applyMatrix4(o.matrixWorld);
     g.computeBoundingBox(); g.computeBoundingSphere();
-    g.name = o.name;
+    g.name = o.name; g.userData = { ...o.userData }; // (the node's extras: size, min, note; a landmark's deck)
     out.set(o.name, g);
     s.dispose();
   });
@@ -87,7 +97,8 @@ export function loadPack(pack) {
       const k = await manifest(), p = k?.packs?.[pack];
       if (!p) throw new Error(`no pack "${pack}" in kit.json`);
       const man = k.lod ? await (lodMan ??= E().fetch(url(k.lod)).then((r) => (r.ok ? r.json() : null)).catch(() => null)) : null;
-      const mine = Object.entries(man?.assets || {}).filter(([, e]) => e.pack === pack && e.kind === "kit");
+      // (tier-A landmarks, lma-*: lmdraw.js draws LOD0 alone, so their coarser levels serve only the lite swap below)
+      const mine = Object.entries(man?.assets || {}).filter(([, e]) => e.pack === pack && e.kind === "kit" && (lite || !pack.startsWith("lma-")));
       let lodsDone = null;
       const lodsIn = () => (lodsDone ??= loadLods(pack, mine).catch((e) => console.warn("game assets: LOD", pack, e.message))); // (LOD0 alone is fine)
       const byName = new Map(mine);
@@ -100,7 +111,7 @@ export function loadPack(pack) {
       if (!r.ok) throw new Error(`${p.file}: HTTP ${r.status}`);
       const buf = await gunzip(await r.arrayBuffer());
       if (!buf) throw new Error("no DecompressionStream");
-      const m = await parsePack(buf);
+      const m = await parsePack(buf, pack.startsWith("lma-"));
       for (const [n, g] of m) ready.set(n, g);
       await lodsIn();
       return m;
@@ -117,7 +128,7 @@ async function loadLods(pack, mine) {
     const r = await E().fetch(url(f));
     if (!r.ok) throw new Error(`${f}: HTTP ${r.status}`);
     const lv = +f.match(/-l(\d)\.glb/)[1];
-    for (const [n, g] of await parsePack(await gunzip(await r.arrayBuffer()))) { ready.set(`${n}@${lv}`, g); got.add(`${n}@${lv}`); }
+    for (const [n, g] of await parsePack(await gunzip(await r.arrayBuffer()), pack.startsWith("lma-"))) { ready.set(`${n}@${lv}`, g); got.add(`${n}@${lv}`); }
   }));
   for (const [n, e] of mine) lods.set(n, { ...e, lods: e.lods.filter((l) => l.level === 0 || got.has(`${n}@${l.level}`)) });
 }
@@ -188,11 +199,17 @@ export function getAsset(name, fallback = null, matOpts) {
   if (src) { // a new geometry sharing the kit's buffers: instanced() may add its own paintA/paintB to it
     const g = new BufferGeometry();
     for (const k in src.attributes) g.setAttribute(k, src.attributes[k]);
-    g.setIndex(src.index); g.boundingBox = src.boundingBox; g.boundingSphere = src.boundingSphere; g.name = name;
+    g.setIndex(src.index); g.boundingBox = src.boundingBox; g.boundingSphere = src.boundingSphere; g.name = name; g.userData = src.userData;
     return { geometry: g, material: kitMaterial(matOpts), kit: true };
   }
   return fallback ? { geometry: fallback(), material: kitMaterial(matOpts), kit: false } : null;
 }
 
+/** The kit.json entry of a loaded asset (size, min, landmark, night…), else null. */
+export const assetInfo = (name) => (ready.has(name) ? kitNow?.assets?.[name.split("@")[0]] || {} : null);
+
 /** Names loaded so far. */
 export const assetNames = () => [...ready.keys()].filter((n) => !n.includes("@")); // (not the LOD levels)
+
+/** URL of a file under web/assets/game (the landmark detail atlas, lmdraw.js). */
+export const assetURL = (p) => url(p);

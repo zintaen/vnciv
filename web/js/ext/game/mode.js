@@ -201,8 +201,9 @@ class Session {
     const kitA = import("./assets.js").then((A) => { A.setLite?.(liteStart(this.phone)); return A; });
     let late = [];
     const kit = kitA.then((A) => A.packsFor(id).then((all) => { late = all.filter((p) => A.LATE.includes(p)); return A.loadKit(all.filter((p) => !A.LATE.includes(p))); })).catch((e) => console.warn("game: no asset kit", e));
+    const lmReg = K.loadLandmarks().catch((e) => { console.warn("game: no landmarks", e); return null; });
     let look = null;
-    try { [C, , look] = await Promise.all([K.loadCity(id, { prefer: this.entry(id)?.fallback ? "json" : "archive" }), kit, K.loadLook(id)]); C = { ...C, look }; } catch (err) { // the site's own copy first: one request, no archive round trips
+    try { [C, , look] = await Promise.all([K.loadCity(id, { prefer: this.entry(id)?.fallback ? "json" : "archive" }), kit, K.loadLook(id)]); C = { ...C, look, lmRows: (await lmReg)?.landmarks.filter((r) => r.scene === id && r.tier !== "C") || [] }; } catch (err) { // the site's own copy first: one request, no archive round trips
       console.warn("game: scene", id, err);
       if (S !== this) return false;
       this.toast(t("This city could not load. Check the connection and try again."));
@@ -227,7 +228,7 @@ class Session {
     // the look (look/shade.js): "real" or "clean" by the ⚙️ choice, the device's tier and the adaptive ladder
     this.look = this.LK.attachLook(this.world, { phone: this.phone, pref: gfxGet(), store: store(), prev: this.look });
     if (!gpu) this.renderer = this.world.renderer;
-    if (!this.stream) this.stream = this.SM.createStream(this.world, { frame: C.map, base: this.world.base, half: C.half_m, phone: this.phone });
+    if (!this.stream) this.stream = this.SM.createStream(this.world, { frame: C.map, base: this.world.base, half: C.half_m, phone: this.phone, landmarks: K.loadLandmarks().catch(() => null) });
     else { this.stream.setFrame(C.map, this.world.base, C.half_m); this.stream.attach(this.world); }
     if (gpu) { await this.world.inited; await this.world.ready; if (S !== this) return false; }
     this.world.renderer.setClearColor(this.world.scene.background);

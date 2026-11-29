@@ -350,13 +350,14 @@
   "data/raw/bdttg_dtts_2026/qd60_TQU.pdf": ["103ce66aec641f1e28f650b3617561984edf76a6ef7fa5c737269c7dadc6401d", 1179863, 1795895949, "2026-11-29"],
   "data/raw/bdttg_dtts_2026/qd60_VLO.pdf": ["b382ed93f0de08b11d6ad399814a4980bb331c6b3c1348b9e46d87d51e6d8707", 1130987, 1795896142, "2026-11-29"]}},
  "blender": {"licence": "MIT (the project's own models, like the repository)", "files": {
-  "tools/blender/chars.blend": ["9b8a01d01eccad4f85a69085bacb45b23d28d72f99c2e5c2a11c20fd80f66d5d", 445651, 1795959083, null],
-  "tools/blender/vnkit.blend": ["3339a31b779b3bc5441928cd73f1f2df7dbd7291d289351eb0b0c9ba2a34d874", 3713161, 1795989207, null],
-  "tools/blender/atlas/regions.blend": ["f4bc1c465790e8fb43ee9031245898396d71a80d4b14bb35cb7560efb3dc94e8", 359386, 1795958799, null],
-  "tools/blender/atlas/sprites-n.blend": ["2a50fe1b74e21ec46cd53204b3af69248107c5056ae2dea2508d09316a6fa0fa", 817882, 1795973318, null],
-  "tools/blender/atlas/sprites-v.blend": ["40b2184e77c12f99a2f9e7324f9e095425dc4342c2922b284fb3e7ce5e57fcad", 515063, 1795959990, null],
-  "tools/blender/atlas/sprites.blend": ["d9969d33e358dbc4fcc4343b5a78336f4bd934a431cd535232ad8c48bed57aee", 577626, 1795957815, null],
-  "tools/blender/atlas/wildlife.blend": ["1bc0ffa4d4424afe6117ba03ced4c6482784b3f5ffba0da068adb2f7ebfee6b2", 272913, 1795960305, null]}},
+  "tools/blender/chars.blend": ["9b8a01d01eccad4f85a69085bacb45b23d28d72f99c2e5c2a11c20fd80f66d5d", 445651, 1795990610, null],
+  "tools/blender/vnkit.blend": ["3339a31b779b3bc5441928cd73f1f2df7dbd7291d289351eb0b0c9ba2a34d874", 3713161, 1795990610, null],
+  "tools/blender/vnkit_lm.blend": ["6ba8817c3b0c0747fc9598c4fb828d20e36a492eb6d0187cf8e5cfde51b14741", 9160578, 1795990610, null],
+  "tools/blender/atlas/regions.blend": ["f4bc1c465790e8fb43ee9031245898396d71a80d4b14bb35cb7560efb3dc94e8", 359386, 1795990610, null],
+  "tools/blender/atlas/sprites-n.blend": ["2a50fe1b74e21ec46cd53204b3af69248107c5056ae2dea2508d09316a6fa0fa", 817882, 1795990610, null],
+  "tools/blender/atlas/sprites-v.blend": ["40b2184e77c12f99a2f9e7324f9e095425dc4342c2922b284fb3e7ce5e57fcad", 515063, 1795990610, null],
+  "tools/blender/atlas/sprites.blend": ["d9969d33e358dbc4fcc4343b5a78336f4bd934a431cd535232ad8c48bed57aee", 577626, 1795990610, null],
+  "tools/blender/atlas/wildlife.blend": ["1bc0ffa4d4424afe6117ba03ced4c6482784b3f5ffba0da068adb2f7ebfee6b2", 272913, 1795990610, null]}},
  "borders_legal": {"licence": "Public domain (legal documents are not protected by copyright in Vietnam)", "files": {
   "data/raw/borders_legal/manifest.json": ["5370c0192f15a3ed7f6bf898b4d26fdf95ec24a0d1271a86e3f427b7593c61ee", 4443, 1795896124, null],
   "data/raw/borders_legal/tvpl_1965.html": ["3c26e9f4317b21c03adb930b3cd1b52f76b4c5b2e6dec0d5d617df7a8f5184d4", 56077, 1795896122, "2026-11-29"],
@@ -619,7 +620,7 @@
   "data/raw/big/game_ghsl_height_100m/GHS_BUILT_H_ANBH_E2018_GLOBE_R2023A_54009_100_V1_0_R8_C30.zip": ["48d9c6ed2d71918c043728d13c6b1c9f86984c4fcfae27c22a4a6f04097779d4", 3642319, 1795935920, "2026-11-29"],
   "data/raw/big/game_ghsl_height_100m/GHS_BUILT_H_ANBH_E2018_GLOBE_R2023A_54009_100_V1_0_R9_C30.zip": ["dcca174a18cf4afd8305e4f6e32c95abfe97cb3a7f84bb3472d77a2bebd260b3", 3343080, 1795935923, "2026-11-29"],
   "data/raw/big/game_ghsl_height_100m/manifest.json": ["0699269eeb9f3ca40e8d48c00706833c301302162097eafc0ba86b44d7fe195d", 2464, 1795935923, null]}},
- "game_landmarks_wd": {"licence": null, "files": {
+ "game_landmarks_wd": {"licence": "CC0 1.0 (Wikidata); CC BY-SA 4.0 (Wikipedia page metadata)", "files": {
   "data/raw/game_landmarks_wd/entities.json": ["cc7ea155e0b78bb4f97554ed8e8947a20ec0dc7768b80d9006c45ec29bd7332d", 142523, 1795984970, null],
   "data/raw/game_landmarks_wd/vi_titles.json": ["119acd7dd9162f72e5b76348c673ce07a52c19edd7d3828ea0ab6389635a2ae1", 57850, 1795974770, null]}},
  "game_osm_islands": {"licence": "ODbL 1.0 (© OpenStreetMap contributors)", "files": {

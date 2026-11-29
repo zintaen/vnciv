@@ -1,5 +1,5 @@
 // "☕ Support the author": a ⋯ menu item (main.js) and a small dialog: who made the atlas (CyberSkill, with a link) and
-// the author's MoMo / VietQR code. The site is free and ad-free; this is the only ask, never shown as a pop-up.
+// the author's MoMo / VietQR code (in Vietnam) and Buy Me a Coffee (abroad). The site is free and ad-free; this is the only ask, never shown as a pop-up.
 import { t, lang } from "../i18n.js";
 import { cyberskillUrl, REPO_URL, GITHUB_SVG } from "./brand.js";
 import { contactHtml, wireContact } from "./contact.js";
@@ -31,6 +31,7 @@ export function initDonate() {
       <p class="coffee-lead">${t("This map is free, ad-free and open source, made with love for Vietnam. If you enjoyed it, a cup of coffee keeps the next update coming.")}</p>
       <img class="coffee-qr" data-src="assets/donate-momo.png" width="300" height="575" alt="${t("MoMo / VietQR code to send a coffee to the author")}">
       <p class="coffee-how">${t("Scan with MoMo or any banking app (VietQR · Napas 247).")}</p>
+      <a class="coffee-cta coffee-bmc" href="https://buymeacoffee.com/cyberskill" target="_blank" rel="noopener">${t("Outside Vietnam? Buy me a coffee")} <span aria-hidden="true">↗</span></a>
       <p class="coffee-thanks">${t("Thank you so much!")} <span aria-hidden="true">💛🇻🇳</span></p>
     </div>`;
   document.body.appendChild(modal);

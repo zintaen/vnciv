@@ -135,6 +135,11 @@ from a downloaded, registered source, and new features live in their own files. 
 issues privately as described in [SECURITY.md](.github/SECURITY.md). What the site and the role-play accounts store:
 [PRIVACY.md](PRIVACY.md). Changes: [CHANGELOG.md](CHANGELOG.md).
 
+## Support
+
+The site is free, ad-free and open source. If you'd like to buy the author a coffee: in Vietnam, scan the MoMo / VietQR
+code in the site's ⋯ › Support the author dialog; from abroad, use [Buy Me a Coffee](https://buymeacoffee.com/cyberskill).
+
 ## Credits
 
 - [usaciv](https://karpathy.ai/usaciv/) by Andrej Karpathy (MIT): the original engine this project grew from.

@@ -508,6 +508,10 @@ CHECKS = [
                 ("click", "#map"), ("wait", 1200), ("save", "sel", "__app.state.selectedState == null ? null : __app.w.raw.states[__app.state.selectedState].name"),
                 ("save", "hex", "__app.w.raw.states[__app.w.raw.owner[__app.w.grid.cellAt(...__app.cam.toWorld(720, 450))]].name")],
          expect="S.sel === S.hex && S.tip.includes(S.hex) || (console.log(JSON.stringify(S)), false)"),
+    dict(name="links: removed keys (travel=, view3d=, measure=) leave the address on desktop; a corrected an= link adds no history entry",
+         url="#lens=income&measure=1&travel=2&view3d=1", steps=[("wait", 2500), ("save", "old", "[location.hash, history.length]"),
+                ("goto", "#an=sources&pg=bogus"), ("until", "__app.mode === 'analysis'"), ("wait", 2500), ("save", "an", "[location.hash, history.length]")],
+         expect="!/measure|travel|view3d/.test(S.old[0]) && S.old[0].includes('lens=income') && S.old[1] === 2 && S.an[1] === 4 && !S.an[0].includes('bogus') || (console.log(JSON.stringify(S)), false)"),
     # --- review fixes (live deploy): the player's figure, vehicles, trips, sign-in on a new device ---
     dict(name="game: a look change keeps the rigged character, also on a vehicle, and getting off still works",
          url="#game=hn", init="localStorage.setItem('vnciv-game', JSON.stringify({v: 1, char: {name: 'Lan', home: 'HN', look: '021050'}, stamps: {}, city: 'hn'}))",

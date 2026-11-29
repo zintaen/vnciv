@@ -28,7 +28,7 @@ export function install(app) {
   const flyer = installFly(app);
   const seasons = installSeasons(app);
   // old links of the removed tools: read, ignored, gone from the address at the next write
-  for (const k of ["measure", "travel", "view3d"]) app.hash.register(k, { get: () => null, set() {} }); // (view3d=1: the removed 3D view)
+  for (const k of ["measure", "travel", "view3d"]) app.hash.register(k, { get: () => null, set(v) { if (v) app.hash.update(true); } }); // (view3d=1: the removed 3D view; the rewrite replaces the link's entry)
   installTripLine(app);
 
   app.explore = { fly: (id) => flyer.fly(id), stopFly: () => flyer.stop(), journeys: JOURNEYS.map((j) => ({ id: j.id, title: t(j.title), sub: t(j.sub), icon: j.icon })),

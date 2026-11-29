@@ -419,7 +419,7 @@ function compare(m) {
       <button type="button" data-set="living" aria-pressed="false">${t("Living &amp; skills")}</button>
     </div>
     <div data-compare>${compareTable(m, "size")}</div>
-    <button type="button" class="cv-hub" data-hub>${t("Open in Data & compare")} ›</button>
+    <button type="button" class="cv-hub" data-hub>${t("Open in Data")} ›</button>
   </section>`;
 }
 

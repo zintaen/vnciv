@@ -6,15 +6,15 @@ import { loadMore } from "../i18n.js";
 // as an error and does not stop the others. Modules are fetched in parallel and installed in list order.
 // layers/: static map layers (roads, rail, ports, forts, wonders, trade routes) and their toggles.
 // Feature extensions (communes, everyday places, environment, society, timeline): a missing folder is skipped.
-const MODULES = ["./intro/index.js", "./cityView/index.js", "./advisors/index.js", "./layers/index.js", "./communes/index.js", "./poi/index.js",
-  "./environment/index.js", "./society/index.js", "./motion/index.js", "./traffic/index.js", "./flows/index.js", "./view3d/index.js",
+const MODULES = ["./basemap/index.js", "./intro/index.js", "./cityView/index.js", "./advisors/index.js", "./layers/index.js", "./communes/index.js", "./poi/index.js",
+  "./environment/index.js", "./society/index.js", "./motion/index.js", "./traffic/index.js", "./flows/index.js",
   "./daynight/index.js", "./tour/index.js",
-  "./geo/index.js", "./living/index.js", "./atmos/index.js", "./land/index.js", "./now/index.js", "./sky/index.js", "./street/index.js", "./people/index.js",
+  "./geo/index.js", "./living/index.js", "./atmos/index.js", "./land/index.js", "./now/index.js", "./sky/index.js", "./street/index.js", "./people/index.js", "./regions/index.js", "./wildlife/index.js",
   // timeline and story wait for their data (timeline.json ~340 kB gzipped, history, ...), holding back every install
   // after them: so after the map's own art (ambient, day–night, weather, live layers), and before story / analysis /
   // borders, whose links set the timeline's year
   "./timeline/index.js", "./story/index.js", "./hexlife/index.js",
-  "./explore/index.js", "./borders/index.js", "./tableview/index.js", "./guide/index.js", "./video/index.js", "./analysis/index.js", "./travel/index.js", "./npc/index.js", "./timelapse/index.js",
+  "./explore/index.js", "./borders/index.js", "./tableview/index.js", "./guide/index.js", "./video/index.js", "./analysis/index.js", "./npc/index.js", "./timelapse/index.js",
   "./h3/index.js", "./game/index.js"]; // the detailed grid (phase I-3): off by default, loads nothing until switched on
 // Not needed for the first screens (opt-in: the detailed grid is off by default, the role-play mode is a menu item):
 // fetched only once the rest is installed and the page is idle, so they don't compete with the first load. A link
@@ -55,7 +55,18 @@ export async function installExtensions(app, list = MODULES, done = null) {
   app.emit?.("extensions", installed);
   if (late.length) {
     const idle = typeof requestIdleCallback === "function" ? (fn) => requestIdleCallback(fn, { timeout: 1500 }) : (fn) => setTimeout(fn, 200);
-    idle(() => installExtensions(app, late, installed));
+    let go = () => { go = null; installExtensions(app, late, installed); };
+    idle(() => go?.());
+    hurry = () => go?.();
+    if (hurried) hurry();
   }
   return installed;
 }
+let hurry = null;
+/** Load the late modules now instead of at idle time (a click on 🎮 before the role-play module is in). A call made
+ *  before the first install has finished counts once it has. */
+export function hurryLate() {
+  if (hurry) hurry();
+  else hurried = true;
+}
+let hurried = false;

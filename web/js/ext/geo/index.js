@@ -361,6 +361,7 @@ function pointLayer(app, k, st) {
           const b = [sx - tw / 2 - 2, ly - fs * 0.6, sx + tw / 2 + 2, ly + fs * 0.6];
           if (labels.some((p) => b[0] < p[2] && p[0] < b[2] && b[1] < p[3] && p[1] < b[3])) continue;
           labels.push(b);
+          o.label?.(...b);
           ctx.strokeStyle = "rgba(255,248,230,.9)"; ctx.lineWidth = 3; ctx.strokeText(text, sx, ly);
           ctx.fillStyle = "#2b2116"; ctx.fillText(text, sx, ly);
         }

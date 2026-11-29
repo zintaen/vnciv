@@ -27,7 +27,8 @@ class GuideTest(unittest.TestCase):
             keys |= {g[0], *g[1].replace('"', "").split(", ")}
         shared = {"Terrain", "Season calendar", "{n} province-level units", "Year", "Two lenses or two years side by side, with a divider",
                   "Key figures of two provinces side by side", "Play the years", "Map layers", "History",
-                  "Rankings / table", "Province charts", "Two themes", "Radius", "Close"}  # translated in other vi-*.js files
+                  "Rankings / table", "Province charts", "Two themes", "Close",
+                  "Data", "Role-play", "Journeys", "Sources", "National", "Download"}  # translated in other vi-*.js files
         missing = [k for k in keys - shared if f'"{k}":' not in vi]
         self.assertEqual(missing, [])
 

@@ -1,9 +1,8 @@
 // Vietnamese translations (shell). Keys are the exact English strings passed to t().
 export default {
   // --- index.html (titles, aria-labels, placeholders, loading) ---
-  "vnciv — Vietnam as a strategy game": "vnciv — Việt Nam như một trò chơi chiến thuật",
-  "The real Vietnam drawn like a 4X strategy map: hex terrain, provinces, cities with yields, lenses and resources, all from public data.":
-    "Việt Nam thật, vẽ như bản đồ trò chơi chiến thuật 4X: địa hình ô lục giác, tỉnh, thành phố với sản lượng, bản đồ chủ đề và tài nguyên, tất cả từ dữ liệu công khai.",
+  "Atlas VN: a living atlas of Vietnam": "Atlas VN: Atlas Việt Nam sống động",
+  "A living atlas of Vietnam: data, culture, landscapes, plus a role-play trip across the country. Every number comes from public data.": "Atlas Việt Nam sống động: số liệu, văn hoá, cảnh quan, và chế độ nhập vai du lịch khắp các miền. Mọi con số đều từ dữ liệu công khai.",
   "Việt Nam": "Việt Nam",
   "National yields": "Sản lượng quốc gia",
   "Search places, themes, stories…": "Tìm địa danh, chủ đề, câu chuyện…",
@@ -13,8 +12,6 @@ export default {
   "Language": "Ngôn ngữ",
   "Keyboard and mouse help": "Trợ giúp bàn phím và chuột",
   "Help (?)": "Trợ giúp (?)",
-  "Open the Almanac": "Mở Niên giám",
-  "What every number means and where it comes from": "Ý nghĩa và nguồn gốc của mọi con số",
   "Hex map of Vietnam": "Bản đồ ô lục giác Việt Nam",
   "Details": "Chi tiết",
   "Choose a lens": "Chọn bản đồ chủ đề",
@@ -28,7 +25,13 @@ export default {
   "Search results": "Kết quả tìm kiếm",
   "Share": "Chia sẻ",
   "Almanac": "Niên giám",
-  "Close the Almanac": "Đóng Niên giám",
+  // the top bar of phase J (app/api.js SLOTS, the ⋯ menu; main.js)
+  "Role-play": "Nhập vai",
+  "Journeys": "Hành trình",
+  "More: share, help, language, the author": "Thêm: chia sẻ, trợ giúp, ngôn ngữ, tác giả",
+  "Support the author": "Ủng hộ tác giả",
+  "{n} online now": "{n} người đang chơi",
+  "Data sources": "Nguồn số liệu",
   "Almanac pages": "Các trang Niên giám",
   "Surveying the land…": "Đang khảo sát đất đai…",
 
@@ -48,8 +51,7 @@ export default {
 
   // --- Almanac (ui/pedia.js) ---
   "About this map": "Về bản đồ này",
-  "This is the real Vietnam, drawn like a strategy game. Nothing is invented: every tile, city and number comes from public data, listed under <i>Sources</i>.":
-    "Đây là Việt Nam thật, vẽ như một trò chơi chiến thuật. Không có gì bịa đặt: mọi ô, thành phố và con số đều lấy từ dữ liệu công khai, liệt kê trong mục <i>Nguồn</i>.",
+  "A living atlas of the real Vietnam. Nothing is invented: every tile, city and number comes from public data, listed under <i>Sources</i>.": "Atlas sống động về Việt Nam thật. Không có gì bịa đặt: mọi ô, thành phố và con số đều lấy từ dữ liệu công khai, liệt kê trong mục <i>Nguồn</i>.",
   "How it's built": "Cách xây dựng",
   "Vietnam is projected (Albers equal-area) and cut into {cols}×{rows} hexes, each {km} km corner to corner (about {area} km²). Each hex belongs to the province and former province under most of its sample points. Terrain comes from elevation samples and land-cover pixels inside each hex. Hoàng Sa (Paracel) and Trường Sa (Spratly) islands, far smaller than a hex, are shown by the hexes at their centres, as part of Đà Nẵng and Khánh Hòa.":
     "Việt Nam được chiếu theo phép chiếu đồng diện tích Albers và chia thành {cols}×{rows} ô lục giác, mỗi ô rộng {km} km từ góc này sang góc kia (khoảng {area} km²). Mỗi ô thuộc về tỉnh và tỉnh cũ chứa phần lớn các điểm mẫu của nó. Địa hình lấy từ các mẫu độ cao và điểm ảnh lớp phủ đất trong từng ô. Quần đảo Hoàng Sa và Trường Sa, nhỏ hơn nhiều so với một ô, được thể hiện bằng các ô tại trung tâm của chúng, thuộc Đà Nẵng và Khánh Hòa.",
@@ -158,8 +160,8 @@ export default {
   "Turn on roads, rail, communes and other map layers": "Bật đường bộ, đường sắt, xã phường và các lớp bản đồ khác",
   "Next / previous lens": "Bản đồ chủ đề tiếp theo / trước đó",
   "This help": "Trợ giúp này",
-  "Every number traces back to public data: open the <b>Almanac</b> for sources. The link in the address bar always reopens this exact view.":
-    "Mọi con số đều truy được về dữ liệu công khai: mở <b>Niên giám</b> để xem nguồn. Liên kết trên thanh địa chỉ luôn mở lại đúng góc nhìn này.",
+  "Every number traces back to public data: see <b>Data › Sources</b>. The link in the address bar always reopens this exact view.":
+    "Mọi con số đều truy được về dữ liệu công khai: xem <b>Số liệu › Nguồn</b>. Liên kết trên thanh địa chỉ luôn mở lại đúng góc nhìn này.",
   "Source code: {github} (MIT; run it with uv, see its README). The map engine is {usaciv} by Andrej Karpathy (MIT), fed with Vietnam's data.":
     "Mã nguồn: {github} (MIT; chạy bằng uv, xem README). Bộ máy bản đồ là {usaciv} của Andrej Karpathy (MIT), nạp dữ liệu Việt Nam.",
 
@@ -168,7 +170,7 @@ export default {
   "Province": "Tỉnh/thành",
 
   // --- share dialog and image ---
-  "A strategy-map atlas of the real economy": "Tập bản đồ chiến thuật về nền kinh tế thật",
+  "A living atlas of Vietnam": "Atlas Việt Nam sống động",
   "CITY": "THÀNH PHỐ",
   "Data: NSO Vietnam, WorldPop, ESA WorldCover, NOAA, WRI, Wikidata, Natural Earth, OCHA COD-AB, GeoNames, Wikipedia, © OpenStreetMap contributors":
     "Dữ liệu: Cục Thống kê, WorldPop, ESA WorldCover, NOAA, WRI, Wikidata, Natural Earth, OCHA COD-AB, GeoNames, Wikipedia, © những người đóng góp OpenStreetMap",
@@ -304,11 +306,9 @@ export default {
   "Weather": "Thời tiết",
   "Help": "Trợ giúp",
   "Fly over Vietnam": "Bay qua Việt Nam",
-  "Fly over Vietnam: a 2-minute camera tour, Lũng Cú to Cà Mau": "Bay qua Việt Nam: chuyến bay 2 phút từ Lũng Cú đến Cà Mau",
   "Timeline": "Dòng thời gian",
   "Welcome to the atlas of Vietnam": "Chào mừng đến với Atlas Việt Nam",
-  "The real Vietnam, drawn like a strategy-game map: terrain, provinces, cities, rivers and dozens of data themes, all from public sources.":
-    "Việt Nam thật, vẽ như bản đồ trò chơi chiến thuật: địa hình, tỉnh thành, sông ngòi và hàng chục chủ đề dữ liệu, tất cả từ nguồn công khai.",
+  "A living atlas of Vietnam: data, culture, landscapes, plus a role-play trip across the country. Every number comes from public sources.": "Atlas Việt Nam sống động: số liệu, văn hoá, cảnh quan, và chế độ nhập vai du lịch khắp các miền. Mọi con số đều từ nguồn công khai.",
   "Search any province, commune, island or airport (press /).": "Tìm bất kỳ tỉnh, xã phường, hòn đảo hay sân bay nào (phím /).",
   "The Map button colours the country by a theme and turns layers on.": "Nút Bản đồ tô màu cả nước theo một chủ đề và bật các lớp.",
   "The year bar steps the map through the years.": "Thanh Năm đưa bản đồ đi qua từng năm.",
@@ -333,9 +333,8 @@ export default {
   "Fonts: Be Vietnam Pro and Lora (shown as \"AtlasVN Serif\"), SIL Open Font License 1.1.": "Phông chữ: Be Vietnam Pro và Lora (mang tên \"AtlasVN Serif\"), giấy phép SIL Open Font License 1.1.",
   "Font licences": "Giấy phép phông chữ",
   "More": "Thêm",
-  "More: data, map tools, share": "Thêm: dữ liệu, công cụ trên bản đồ, chia sẻ",
   "On the map": "Trên bản đồ",
-  "Data": "Dữ liệu",
+  "Data": "Số liệu",
   "Everyday places": "Nơi chốn thường ngày",
   "Living map": "Bản đồ sống động",
   "Industrial parks": "Khu công nghiệp",

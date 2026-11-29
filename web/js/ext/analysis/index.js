@@ -1,19 +1,23 @@
-// "Dữ liệu & so sánh / Data & compare": the one hub for comparing, ranking and tables, a left dock with six views
-// over timeline.json's yearly series (and the province lenses that have none; a per-hex lens by each province's mean):
-//  * overview the advisors' national overviews (ext/advisors, opened through app.advisors)
-//  * rank     one theme, one year: the provinces as a ranked bar list, Vietnam's figure (or the provinces' mean) marked,
-//             or as a sortable table (aria-sort, filter, copy): the former "Xem dạng bảng"
-//  * chart    every series of one province 2010–2025 as small multiples, Vietnam's NSO figure dashed beside it
-//  * scatter  two themes, one year: provinces as points, Pearson r and n, "correlation is not causation"
-//  * pair     two provinces' key figures side by side (story/pair.js rows), both outlined on the map
-//  * split    the split screen (story/split.js is the engine): the live map left, another lens / year right
-// and CSV / JSON downloads (built in the browser, core.js). Hash keys: an=chart&p=<abbr | 63-<iso>>,
-// an=rank (+ the map's lens= and the timeline's year=; s=<series> for a series with no map lens; tb=1 the table),
-// an=scatter&x=&y= (+ year=), an=pair&pp=A,B, an=split&cmp=<lens|terrain>~<year|now>, an=overview; lv=63|34 when the
-// frame was picked by hand. Old links story=split / story=pair open the same views. Opening pushes one history
-// entry; changes inside replace it. Entry points: the More menu, the province panel's "Biểu đồ" and "So sánh với…"
-// tabs, the former-province panel's charts button, one "Xếp hạng / bảng ›" link under the lens legend, the Share
-// popover's data item, app.tableView.open().
+// "📊 Số liệu / Data" (phase J: the former "Dữ liệu & so sánh", the national reports under the top-bar stats and the
+// Almanac in one place), a left dock with six tabs:
+//  * nation   Toàn quốc: a national stat (population, the yields, unemployment) with its definition, breakdown and
+//             leaderboards (ui/yieldReport.js createReports, app.reports), then the advisors' national overviews
+//  * chart    Tỉnh: every series of one province 2010–2025 as small multiples, Vietnam's NSO figure dashed beside it
+//  * compare  So sánh: three views under one tab: scatter (two themes, one year: Pearson r and n, "correlation is not
+//             causation"), pair (two provinces' key figures side by side, both outlined on the map) and split (the
+//             split screen, story/split.js: the live map left, another lens / year right)
+//  * rank     Xếp hạng: one theme, one year, the provinces as a ranked bar list or a sortable table (aria-sort, filter, copy)
+//  * download Tải về: every CSV / JSON download in one list (a ranking, every year of a theme, one place's series, two
+//             themes), built in the browser (core.js)
+//  * sources  Nguồn: the Almanac's pages (ui/pedia.js pediaPages, app.pedia.pages)
+// Hash keys: an=nation&st=<stat>, an=chart&p=<abbr | 63-<iso>>, an=rank (+ the map's lens= and the timeline's year=;
+// s=<series> for a series with no map lens; tb=1 the table), an=scatter&x=&y= (+ year=), an=pair&pp=A,B,
+// an=split&cmp=<lens|terrain>~<year|now>, an=download, an=sources&pg=<page>; lv=63|34 when the frame was picked by hand.
+// Old links: an=overview opens nation; story=split / story=pair the same views; almanac=<page> / pedia=<page> the
+// sources tab. Opening pushes one history entry; changes inside replace it. Entry points: the top bar's 📊 slot
+// (#btn-data), the yields row (its stat, main.js), app.pedia.open(page) (the panels' "Sources ›" links), the province
+// panel's "Biểu đồ" and "So sánh với…" tabs, the former-province panel's charts button, one "Xếp hạng / bảng ›" link
+// under the lens legend, the Share popover's data item, app.tableView.open().
 import { t } from "../../i18n.js";
 import { esc, viOrder } from "../../format.js";
 import { norm } from "../../app/search.js";
@@ -26,7 +30,11 @@ import { pairRows } from "../story/pair.js";
 import * as C from "./core.js";
 
 const MODE = "analysis";
-const VIEWS = ["overview", "rank", "chart", "scatter", "pair", "split"];
+const VIEWS = ["nation", "chart", "rank", "scatter", "pair", "split", "download", "sources"];
+const COMPARE = ["scatter", "pair", "split"];
+// the dock's tabs (id → English label); "compare" stands for the last of its three views
+const TABS = [["nation", "National"], ["chart", "Province"], ["compare", "Compare"], ["rank", "Rankings"], ["download", "Download"], ["sources", "Sources"]];
+const tabOf = (v) => (COMPARE.includes(v) ? "compare" : v);
 const HL = "#f2d27a"; // the pair's outline (as the stories')
 const DEF = { theme: "grdp_per_capita", x: "grdp_per_capita", y: "trained_labour_share" };
 const svgId = (() => { let k = 0; return () => `an${++k}`; })();
@@ -35,7 +43,7 @@ export async function install(app) {
   const raw = app.w.raw;
   const geo = C.makeGeo(raw);
   let T = null, themes = null, themesKey = -1;
-  const S = { view: "rank", p: null, theme: null, x: DEF.x, y: DEF.y, lv: null, log: {}, q: "", tbl: false, sort: { key: "rank", dir: 1 }, tq: "",
+  const S = { view: "nation", stat: "population", page: null, cmp: "scatter", p: null, theme: null, x: DEF.x, y: DEF.y, lv: null, log: {}, q: "", tbl: false, sort: { key: "rank", dir: 1 }, tq: "",
     pa: null, pb: null, right: null };
   let dock = null, opener = null, localYear = null, split = null, pairKey = "";
   const states = app.data.states || [];
@@ -70,19 +78,20 @@ export async function install(app) {
   const q = (s) => dock?.querySelector(s);
   function buildDock() {
     const wide = Math.min(620, Math.max(420, Math.round(innerWidth * 0.42)));
-    dock = app.ui.dock("left", { width: wide, label: t("Data & compare") });
+    dock = app.ui.dock("left", { width: wide, label: t("Data") });
     dock.classList.add("an-dock");
     dock.innerHTML = `<div class="sheet-grip" aria-hidden="true"></div><div class="an-root">
-      <div class="an-head"><h2 id="an-h">${esc(t("Data & compare"))}</h2>
+      <div class="an-head"><h2 id="an-h"><span aria-hidden="true">📊</span> ${esc(t("Data"))}</h2>
         <button type="button" class="icon-btn an-close" aria-label="${esc(t("Close"))}" title="${esc(t("Close (Esc)"))}">✕</button></div>
-      <div class="an-tabs" role="group" aria-label="${esc(t("View"))}">${VIEWS.map((v) => `<button type="button" data-view="${v}">${esc(t(TAB[v]))}</button>`).join("")}</div>
+      <div class="an-tabs" role="group" aria-label="${esc(t("View"))}">${TABS.map(([v, label]) => `<button type="button" data-view="${v}">${esc(t(label))}</button>`).join("")}</div>
       <div class="an-body" aria-live="off"></div></div>`;
     q(".an-close").onclick = () => app.setMode(null);
-    q(".an-tabs").onclick = (e) => { const b = e.target.closest("[data-view]"); if (b && b.dataset.view !== S.view) go(b.dataset.view); };
+    q(".an-tabs").onclick = (e) => { const b = e.target.closest("[data-view]"); if (b && b.dataset.view !== tabOf(S.view)) go(b.dataset.view === "compare" ? S.cmp : b.dataset.view); };
     // (app.ui.dock hands back the same element on every open: named handlers, so a second open adds none)
     dock.addEventListener("change", onControl);
     dock.addEventListener("input", onInput);
     dock.addEventListener("click", onClick);
+    dock.addEventListener("keydown", onKey);
     dock.addEventListener("toggle", onToggle, true);
   }
   function onInput(e) {
@@ -90,7 +99,9 @@ export async function install(app) {
     if (e.target.matches(".an-tq")) { S.tq = e.target.value; filterRows(); }
   }
   function onToggle(e) { if (e.target.matches?.("details[data-tab]") && e.target.open) fillTable(e.target); }
-  const TAB = { overview: "Overview", rank: "Rankings / table", chart: "Province charts", scatter: "Two themes", pair: "Two provinces", split: "Split screen" };
+  const TAB = { rank: "Rankings / table", chart: "Province charts", scatter: "Two themes", pair: "Two provinces", split: "Split screen" };
+  // the national report (ui/yieldReport.js) handles its own controls; ← → between its leaderboard tabs
+  function onKey(e) { const r = e.target.closest?.(".yr-root"); if (r) app.reports?.keydown(e, r); }
 
   function onControl(e) {
     const el = e.target, k = el.dataset.k;
@@ -113,6 +124,8 @@ export async function install(app) {
     }
   }
   function onClick(e) {
+    const root = e.target.closest?.(".yr-root");
+    if (root && app.reports?.click(e, root)) return;
     const b = e.target.closest("button[data-act], button[data-lv], button[data-sort]");
     if (!b) return;
     if (b.dataset.lv) { S.lv = b.dataset.lv; return changed(); }
@@ -129,6 +142,8 @@ export async function install(app) {
     else if (a === "copy") copyTable();
     else if (a === "adv") app.advisors?.open(b.dataset.id || null);
     else if (a === "go") go(b.dataset.view);
+    else if (a === "stat") { S.stat = b.dataset.stat; changed(); }
+    else if (a === "pg") { S.page = b.dataset.pg; changed(); }
     else if (a === "pswap") { [S.pa, S.pb] = [S.pb, S.pa]; changed(); }
     else if (a === "swap") {
       const L = { lens: app.state.lens?.id || null, year: app.timeline?.year ?? null }, R = split.right;
@@ -150,13 +165,16 @@ export async function install(app) {
   }
   function go(view) {
     S.view = view;
+    if (COMPARE.includes(view)) S.cmp = view;
     defaults();
     changed();
   }
   // what a view needs before it draws: a place, a theme, two provinces, the split's right side
   function defaults(fromHash = false) {
-    if (S.view === "chart") S.p = place(S.p) ? S.p : selectedPlace() || "HN";
-    if (S.view === "rank" && !themes.has(S.theme)) S.theme = (themeOfLens(app.state.lens?.id) || themes.get(DEF.theme)).id;
+    if (S.view === "chart" || S.view === "download") S.p = place(S.p) ? S.p : selectedPlace() || "HN";
+    if (S.view === "nation" && !app.reports?.stats().some((d) => d.key === S.stat)) S.stat = "population";
+    if (S.view === "sources") S.page = app.pedia?.pages?.page(S.page) || null;
+    if ((S.view === "rank" || S.view === "download") && !themes.has(S.theme)) S.theme = (themeOfLens(app.state.lens?.id) || themes.get(DEF.theme)).id;
     if (S.view === "pair") {
       const ok = (x) => states.some((s) => s.abbr === x);
       if (!ok(S.pa)) S.pa = selectedAbbr() || "HN";
@@ -202,24 +220,37 @@ export async function install(app) {
   async function render() {
     if (!dock) return;
     const seq = ++renderSeq;
-    q(".an-tabs").querySelectorAll("[data-view]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.view === S.view)));
-    const ths = S.view === "rank" ? [themes.get(S.theme)] : S.view === "scatter" ? [themes.get(S.x), themes.get(S.y)] : [];
+    q(".an-tabs").querySelectorAll("[data-view]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.view === tabOf(S.view))));
+    const ths = S.view === "rank" ? [themes.get(S.theme)] : S.view === "scatter" ? [themes.get(S.x), themes.get(S.y)]
+      : S.view === "download" ? [themes.get(S.theme), themes.get(S.x), themes.get(S.y)] : [];
     await Promise.all(ths.filter(Boolean).map(ensure));
     if (seq !== renderSeq || !dock) return;
     const body = q(".an-body");
     const keep = document.activeElement && dock.contains(document.activeElement) ? document.activeElement : null;
     const d = keep?.dataset || {};
-    const focusSel = d.k ? `[data-k="${d.k}"]` : d.lv ? `[data-lv="${d.lv}"]` : d.sort ? `[data-sort="${d.sort}"]`
+    const focusSel = d.k ? `[data-k="${d.k}"]` : d.lv ? `[data-lv="${d.lv}"]` : d.sort ? `[data-sort="${d.sort}"]` : d.stat ? `[data-stat="${d.stat}"]`
+      : d.pg ? `[data-pg="${d.pg}"]` : d.act === "go" && COMPARE.includes(d.view) ? `.an-sub [data-view="${d.view}"]`
       : d.act ? `[data-act="${d.act}"]${d.v != null ? `[data-v="${d.v}"]` : ""}` : null;
-    const V = { overview: overviewView, rank: rankView, chart: chartView, scatter: scatterView, pair: pairView, split: splitView };
-    body.innerHTML = V[S.view]();
+    const V = { nation: nationView, rank: rankView, chart: chartView, scatter: scatterView, pair: pairView, split: splitView, download: downloadView, sources: sourcesView };
+    body.innerHTML = (COMPARE.includes(S.view) ? compareSeg() : "") + V[S.view]();
+    if (S.view === "sources") body.closest(".app-dock")?.scrollTo?.(0, 0);
     if (S.view === "chart") filterCards();
     if (S.view === "rank" && S.tbl) filterRows();
     if (focusSel) body.querySelector(focusSel)?.focus({ preventScroll: true });
     // a link that switched the view (Province charts ›, a ranked place) is gone: keyboard focus goes to the view's tab
     if (keep && !keep.isConnected && !dock.contains(document.activeElement)) q(".an-tabs [aria-pressed='true']")?.focus();
     syncMap();
+    syncYields();
   }
+  // the yields row: the stat shown in the National tab is pressed
+  function syncYields() {
+    for (const b of document.querySelectorAll("#yields [data-report]")) {
+      const on = !!dock && S.view === "nation" && b.dataset.report === S.stat;
+      b.classList.toggle("open", on);
+      b.setAttribute("aria-pressed", String(on));
+    }
+  }
+  const compareSeg = () => `<div class="an-seg an-sub" role="group" aria-label="${esc(t("Compare"))}">${COMPARE.map((v) => `<button type="button" data-act="go" data-view="${v}" aria-pressed="${v === S.view}">${esc(t(TAB[v]))}</button>`).join("")}</div>`;
 
   // --- shared bits -------------------------------------------------------------------------------------------------
   const opt = (v, label, sel) => `<option value="${esc(v)}"${sel ? " selected" : ""}>${esc(label)}</option>`;
@@ -329,15 +360,47 @@ export async function install(app) {
     if (st) st.textContent = ok ? t("Copied {n} rows", { n: tr.length - 1 }) : t("Could not copy: select the table and copy it instead");
   }
 
-  // --- overview: the advisors' national dashboards (ext/advisors) ---------------------------------------------------
-  function overviewView() {
+  // --- nation: a national report (ui/yieldReport.js) and the advisors' national dashboards (ext/advisors) ---------
+  function nationView() {
+    const R = app.reports;
+    if (!R) return `<p class="an-muted">${esc(t("No data."))}</p>`;
+    const stats = R.stats();
     const A = app.advisors?.list || [];
-    if (!A.length) return `<p class="an-muted">${esc(t("No data."))}</p>`;
-    return `<p class="an-muted">${esc(t("National overviews, one per field: each opens beside the map. The other tabs rank, chart and compare the provinces."))}</p>
+    return `<div class="an-seg an-stats" role="group" aria-label="${esc(t("National figure"))}">${stats.map((d) => `<button type="button" data-act="stat" data-stat="${esc(d.key)}" aria-pressed="${d.key === S.stat}">${esc(d.label)}</button>`).join("")}</div>
+      <div class="yr-root" style="--yc:${esc(stats.find((d) => d.key === S.stat)?.color || "var(--gold-bright)")}">${R.html(S.stat)}</div>
+      ${A.length ? `<h3 class="an-h3">${esc(t("Overviews by field"))}</h3>
+      <p class="an-muted">${esc(t("National overviews, one per field: each opens beside the map. The other tabs rank, chart and compare the provinces."))}</p>
       <div class="an-adv">${A.map((a) => `<button type="button" class="an-advb" data-act="adv" data-id="${esc(a.id)}" style="--adv:${esc(a.color)}">
         <b>${esc(a.name)}</b> <span class="an-role">(${esc(a.role)})</span><span class="an-blurb">${esc(a.blurb)}</span></button>`).join("")}</div>
-      <p><button type="button" class="an-link" data-act="adv" data-id="">${esc(t("All advisors, side by side"))} ›</button></p>
-      <div class="an-go">${["rank", "chart", "scatter", "pair", "split"].map((v) => `<button type="button" class="an-link" data-act="go" data-view="${v}">${esc(t(TAB[v]))} ›</button>`).join("")}</div>`;
+      <p><button type="button" class="an-link" data-act="adv" data-id="">${esc(t("All advisors, side by side"))} ›</button></p>` : ""}`;
+  }
+
+  // --- sources: the Almanac's pages (ui/pedia.js) --------------------------------------------------------------------
+  function sourcesView() {
+    const P = app.pedia?.pages;
+    if (!P) return `<p class="an-muted">${esc(t("No data."))}</p>`;
+    const cur = P.page(S.page);
+    return `<div class="an-seg an-pg" role="group" aria-label="${esc(t("Almanac pages"))}">${P.keys.map((k) => `<button type="button" data-act="pg" data-pg="${esc(P.slug(k))}" aria-pressed="${k === cur}">${esc(P.label(k))}</button>`).join("")}</div>
+      <article class="pd-body">${P.html(cur)}</article>`;
+  }
+
+  // --- downloads: every table the hub builds, in one list ----------------------------------------------------------------
+  function downloadView() {
+    const th = themes.get(S.theme) || themes.get(DEF.theme);
+    const { y, lvl } = rankState();
+    const P = place(S.p) || place("HN");
+    const provSel = `<label class="an-ctl"><span>${esc(t("Province"))}</span><select data-k="p">
+      <optgroup label="${esc(t("34 provinces (2025 borders)"))}">${Object.entries(geo.name34).sort((a, b) => a[1].localeCompare(b[1], "vi")).map(([a, n]) => opt(a, n, P.lvl === "34" && P.code === a)).join("")}</optgroup>
+      <optgroup label="${esc(t("63 former provinces"))}">${Object.entries(geo.name63).sort((a, b) => a[1].localeCompare(b[1], "vi")).map(([g, n]) => opt(`63-${g}`, n, P.lvl === "63" && P.code === g)).join("")}</optgroup></select></label>`;
+    return `<p class="an-muted">${esc(t("Every table is built in your browser from the atlas's own data files, with its sources, licences and attribution in the file."))}</p>
+      <section class="an-dlsec"><h3 class="an-h3">${esc(t("One theme"))}</h3>
+        ${themeSelect("theme", th.id, t("Theme"))}
+        <div class="an-row">${yearSelect(C.themeYears(th), year(), C.yearFor(th, null))}</div>
+        ${lvl ? `${dl("rank", t("The provinces ranked, {year}", { year: y }))}${dl("series", t("Every year"))}` : `<p class="an-muted">${esc(t("No data."))}</p>`}</section>
+      <section class="an-dlsec"><h3 class="an-h3">${esc(t("One place"))}</h3>
+        <div class="an-row">${provSel}</div>${dl("province", t("All series for this place"))}</section>
+      <section class="an-dlsec"><h3 class="an-h3">${esc(t("Two themes"))}</h3>
+        <div class="an-row">${themeSelect("x", S.x, t("Across (X)"))}${themeSelect("y", S.y, t("Up (Y)"))}</div>${dl("scatter", t("These points"))}</section>`;
   }
 
   // --- two provinces ------------------------------------------------------------------------------------------------
@@ -589,8 +652,9 @@ export async function install(app) {
       tab = C.scatterTable(tx, ty, geo, sc, src);
       name = `${tx.id}_x_${ty.id}_${sc.yearX}`;
     } else if (what === "province") {
-      const P = place(S.p);
-      tab = C.provinceTable(charts.filter((c) => Object.keys(c.values).length), P.name, src);
+      const P = place(S.p) || place("HN");
+      const cs = S.view === "chart" ? charts : [...themes.values()].filter((th) => th.kind === "series").map((th) => chartFor(th, P));
+      tab = C.provinceTable(cs.filter((c) => Object.keys(c.values).length), P.name, src);
       name = `province_${S.p}`;
     }
     if (tab) save(tab, name, fmtName);
@@ -618,6 +682,7 @@ export async function install(app) {
       const hadFocus = !!dock?.contains(document.activeElement);
       if (dock) { dock.classList.remove("an-dock"); dock.innerHTML = ""; dock = null; app.ui.undock("left"); }
       syncMap(); // (no dock: the split closes, the pair's outline goes)
+      syncYields();
       btn?.setAttribute("aria-pressed", "false");
       if (hadFocus) (opener?.isConnected ? opener : btn)?.focus?.({ preventScroll: true });
     },
@@ -628,7 +693,9 @@ export async function install(app) {
   async function open(view, opts = {}) {
     if (!(await ready())) return false;
     const { fromHash, ...o } = opts;
+    if (view === "overview") view = "nation"; // (an old link)
     Object.assign(S, o, { view });
+    if (COMPARE.includes(view)) S.cmp = view;
     defaults(fromHash);
     if (view === "rank") {
       const th = themes.get(S.theme);
@@ -649,17 +716,21 @@ export async function install(app) {
     if (!opts.fromHash) setTimeout(() => q(".an-tabs [aria-pressed=true]")?.focus({ preventScroll: true }), 0);
     return true;
   }
-  const btn = app.ui.addTopButton?.({ id: "btn-analysis", menu: true, section: "data", icon: "📊", label: t("Data & compare"),
-    title: t("National overviews, rankings and tables, province charts, two themes, two provinces and the split screen; CSV and JSON downloads"),
-    onClick: () => (app.mode === MODE ? app.setMode(null) : open(selectedPlace() ? "chart" : "rank", { p: selectedPlace(), theme: null })) });
+  // the top bar's 📊 slot (app/api.js SLOTS): the selected place's charts, else the national figures
+  const btn = app.ui.addTopButton?.({ id: "btn-data",
+    title: t("National figures, province charts, compare, rankings, downloads and sources"),
+    onClick: () => (app.mode === MODE ? app.setMode(null) : open(selectedPlace() ? "chart" : "nation", { p: selectedPlace(), theme: null })) });
 
   // The hash: an= opens a view; its other keys are read from the link the page was opened or navigated with.
   const linkParam = (k) => new URLSearchParams(location.hash.slice(1)).get(k);
   app.hash.register("an", {
     get: () => (app.mode === MODE ? S.view : null),
     set(v) {
+      if (v === "overview") v = "nation";
       if (!VIEWS.includes(v)) { if (app.mode === MODE) app.setMode(null); return; }
       const o = { fromHash: true, lv: linkParam("lv") };
+      if (v === "nation") o.stat = linkParam("st") || "population";
+      if (v === "sources") o.page = linkParam("pg");
       if (v === "chart") o.p = linkParam("p");
       if (v === "rank") o.theme = linkParam("s") || null;
       if (v === "rank") o.tbl = linkParam("tb") === "1";
@@ -692,6 +763,10 @@ export async function install(app) {
   app.hash.register("pp", { get: () => (inView("pair") ? `${S.pa},${S.pb}` : null), set() {} });
   app.hash.register("cmp", { get: () => (inView("split") && split?.on ? `${split.right.lens || "terrain"}~${split.right.year ?? "now"}` : null), set() {} });
   app.hash.register("lv", { get: () => ((inView("rank") || inView("scatter")) && S.lv ? S.lv : null), set() {} });
+  app.hash.register("st", { get: () => (inView("nation") ? S.stat : null), set() {} });
+  app.hash.register("pg", { get: () => (inView("sources") && app.pedia?.pages ? app.pedia.pages.slug(S.page) : null), set() {} });
+  // links of the Almanac when it was a dialog (almanac=<page>, pedia=<page>): its tab here, rewritten as an=sources
+  for (const k of ["almanac", "pedia"]) app.hash.register(k, { get: () => null, set: (v) => { if (v) open("sources", { fromHash: true, page: v }).then((ok) => ok && app.hash.update(true)); } });
 
   // the map's lens and the timeline's year drive the open view
   app.on("lens", (lens) => {
@@ -757,8 +832,8 @@ export async function install(app) {
     save(C.rankTable(th, geo, yr, lvl, app.data.sources || []), `${th.id}_${yr}_${lvl}`, format === "json" ? "json" : "csv");
     return true;
   }
-  // Share & download: "Download the data" opens the selected place's charts (its "All series" download), else the
-  // table, and takes focus to the first CSV button (under the 34-row table, it was out of sight).
+  // Share & download: "Download the data" opens the Download tab (the selected place pre-picked) and takes focus to its
+  // first CSV button.
   const emb = document.getElementById("share-pop")?.querySelector('[data-act="embed"]');
   if (emb) {
     const b = document.createElement("button");
@@ -768,7 +843,7 @@ export async function install(app) {
     b.addEventListener("click", async () => {
       app.share?.close?.(false);
       const p = selectedPlace();
-      if (!(await open(p ? "chart" : "rank", p ? { p, theme: null } : { theme: null, tbl: true }))) return;
+      if (!(await open("download", p ? { p } : {}))) return;
       setTimeout(() => { const d = q(".an-dl button"); d?.scrollIntoView({ block: "center" }); d?.focus({ preventScroll: true }); }, 50);
     });
     emb.after(b);
@@ -778,7 +853,9 @@ export async function install(app) {
     async open() { return (await ready()) && !!themeOfLens(app.state.lens?.id) && open("rank", { theme: null, tbl: true }); },
     close() { if (inView("rank")) app.setMode(null); },
   };
-  app.analysis = { open, legacy, download: downloadLens, get view() { return app.mode === MODE ? S.view : null; }, themes: () => themes, get split() { return split; } };
+  app.analysis = { open, legacy, download: downloadLens, get view() { return app.mode === MODE ? S.view : null; }, get stat() { return app.mode === MODE && S.view === "nation" ? S.stat : null; },
+    themes: () => themes, get split() { return split; } };
+  app.emit?.("analysis:ready"); // main.js replays a yields-row or Almanac click made before this
   const sv = app.hash.value("story");
   if (sv === "split" || sv === "pair") legacy(sv);
 }
@@ -897,7 +974,15 @@ function injectStyle() {
 .an-ramp-ends { display: flex; justify-content: space-between; font-size: 11px; color: var(--ink-dim); }
 .an-lg { display: block; margin: 6px 0 0 auto; background: none; border: 0; color: var(--gold-bright); font: inherit; font-size: 12px; cursor: pointer; text-decoration: underline; padding: 2px 0; }
 @media (max-width: 700px), (max-height: 500px) and (max-width: 1000px) { .an-root { padding: 14px 12px 16px; } .an-grid { grid-template-columns: 1fr 1fr; } .an-ctl { flex-basis: 140px; } }
-@media (max-width: 420px) { .an-grid { grid-template-columns: 1fr; } }`;
+@media (max-width: 420px) { .an-grid { grid-template-columns: 1fr; } }
+.an-tabs { gap: 3px; border-bottom: 1px solid var(--line); padding-bottom: 8px; }
+.an-sub, .an-stats, .an-pg { margin-top: 0; }
+.an-sub button, .an-stats button, .an-pg button { font-size: 12px; min-height: 28px; padding: 3px 10px; }
+.an-h3 { margin: 16px 0 4px; font: normal 12px var(--serif); letter-spacing: .16em; text-transform: uppercase; color: var(--gold); }
+.an-dlsec { border-top: 1px solid var(--line); margin-top: 10px; }
+.an-dlsec:first-of-type { border-top: 0; }
+.yr-root .yr-head, .yr-root .yr-total, .yr-root .yr-sec, .yr-root .yr-foot { padding-left: 14px; padding-right: 14px; }
+.yr-root .yr-def, .yr-root .yr-src { margin-left: 14px; margin-right: 14px; }`;
   const el = document.createElement("style");
   el.id = "analysis-style";
   el.textContent = css;

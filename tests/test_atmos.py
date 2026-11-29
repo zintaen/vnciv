@@ -43,8 +43,6 @@ class AtmosStatic(unittest.TestCase):
         used = set(re.findall(r'\bt\("((?:[^"\\]|\\.)*)"', src))
         # labels passed to t() indirectly: compass points
         used |= set(re.findall(r'"(the (?:north|south|east|west)[a-z-]*)"', src))
-        used |= set(re.findall(r'\bt\("((?:[^"\\]|\\.)*)"', (ROOT / "web/js/ext/view3d/index.js").read_text())) & {
-            "Height ×{n}", "Vertical exaggeration: click for taller, then flatter hexes"}
         self.assertEqual(sorted(used - keys), [])
 
     def test_network_and_audio(self):

@@ -118,3 +118,22 @@ export function mergePhotos(lists, n = 4) {
 
 /** Index of the month (1–12) n steps after m. */
 export const addMonth = (y, m, n) => { const k = y * 12 + (m - 1) + n; return [Math.floor(k / 12), (k % 12) + 1]; };
+
+/** Shortest network km from node `from` to node `to` over the travel.json legs of one mode (undirected; Dijkstra):
+ *  {km, legs} (legs = how many legs the path takes), or null when that mode does not connect them. */
+export function routeKm(legs, mode, from, to) {
+  const adj = new Map();
+  for (const l of legs || []) {
+    if (l.mode !== mode || !(l.km > 0)) continue;
+    for (const [a, b] of [[l.a, l.b], [l.b, l.a]]) (adj.get(a) || adj.set(a, []).get(a)).push([b, l.km]);
+  }
+  const dist = new Map([[from, [0, 0]]]), done = new Set();
+  for (;;) {
+    let u = null, du = Infinity;
+    for (const [k, [d]] of dist) if (!done.has(k) && d < du) { u = k; du = d; } // ponytail: O(n²) scan, ~85 nodes
+    if (u == null) return null;
+    if (u === to) return { km: du, legs: dist.get(u)[1] };
+    done.add(u);
+    for (const [v, km] of adj.get(u) || []) if (!dist.has(v) || du + km < dist.get(v)[0]) dist.set(v, [du + km, dist.get(u)[1] + 1]);
+  }
+}

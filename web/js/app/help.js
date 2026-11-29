@@ -1,6 +1,6 @@
 // Help ("?"): "Getting started" (replay "3 things to try", turn the tips back on, what is where), then the keyboard and
-// mouse controls. Round 16 coherence audit: the Almanac (ui/pedia.js) is the reference for numbers and sources; the
-// camera tour has its top-bar button and the welcome card, so Help no longer advertises it.
+// mouse controls. Phase J: "What is where" follows the four-button top bar (Role-play, Journeys, Data, ⋯); Data's
+// "Sources" tab (the Almanac's pages, ui/pedia.js) is the reference for numbers and sources.
 import { icon } from "../ui/icon.js";
 import { esc } from "../format.js";
 import { t } from "../i18n.js";
@@ -33,13 +33,11 @@ const ROWS = [
 const FEATURES = [
   ["🔍", "Search", "places, themes, layers, stories, tools (/ or Ctrl K)", "#search-input"],
   ["🗺", "Map", "colour the country by a theme; switch layers and display settings", "#btn-lenses"],
-  ["🎞", "Stories", "guided chapters; route stories end with a fly-along", "#btn-story"],
+  ["🎮", "Role-play", "walk a city built from open data, travel by train, plane or ferry, collect stamps", "#btn-game"],
+  ["🎬", "Journeys", "short films over the map: flights, history, the provinces through the years", "#btn-journeys"],
   ["📅", "Year bar", "step the map through the years; History lists the events", "#turn .tl-play"],
-  ["📊", "Data & compare", "rankings, tables, charts, two provinces, split screen", "#btn-data, #btn-analysis"],
-  ["📐", "Measure & range", "a path, a radius, or travel time from one point", "#btn-measure"],
-  ["⌗", "Historical boundaries", "the provinces from 1965 to 2026", "#btn-borders"],
+  ["📊", "Data", "national figures, province charts, compare, rankings, downloads, sources", "#btn-data"],
   ["🔗", "Share & download", "a link, an image, a 15-second video, an embed", "#btn-share"],
-  ["📖", "Almanac", "what every number means and where it comes from", "#btn-pedia"],
 ];
 
 export function initHelp() {
@@ -65,7 +63,7 @@ export function initHelp() {
         <button type="button" class="tl-link help-open" data-open="${k}" aria-label="${esc(`${t("Open")}: ${t(name)}`)}">${esc(t("Open"))} ›</button></li>`).join("")}</ul></section>
     <h3 class="help-ctl-h">${esc(t("Controls"))}</h3>
     ${ctlHtml}
-    <p class="help-foot">${t("Every number traces back to public data: open the <b>Almanac</b> for sources. The link in the address bar always reopens this exact view.")}
+    <p class="help-foot">${t("Every number traces back to public data: see <b>Data › Sources</b>. The link in the address bar always reopens this exact view.")}
       ${t("Source code: {github} (MIT; run it with uv, see its README). The map engine is {usaciv} by Andrej Karpathy (MIT), fed with Vietnam's data.", {
         github: `<a class="help-gh" href="${REPO_URL}" target="_blank" rel="noopener">${GITHUB_SVG}${t("Source on GitHub")}</a>`,
         usaciv: `<a href="https://karpathy.ai/usaciv/" target="_blank" rel="noopener">usaciv</a>` })}</p>`;

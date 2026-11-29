@@ -1,5 +1,5 @@
-// Top-bar reports: click a national stat (population, a yield, unemployment) for a Civ-style dropdown with its
-// definition, what makes it up, and province / former-province leaderboards.
+// National reports: a national stat (population, a yield, unemployment) with its definition, what makes it up, and
+// province / former-province leaderboards; shown in the "Toàn quốc / National" tab of 📊 Số liệu (ext/analysis).
 //
 // The first half is pure data (statDefs, buildReport): plain objects from nation.json, states.json, cities.json and
 // lenses.json, no DOM, so it is easy to check from the console (`window.__app.reports`). The second half renders.
@@ -340,7 +340,7 @@ function barsHtml(bd, expanded) {
         })
         .join("");
       if (!rows) return "";
-      return `${g.title ? `<h4>${esc(g.title)}</h4>` : ""}${rows}`;
+      return `${g.title ? `<h5>${esc(g.title)}</h5>` : ""}${rows}`;
     })
     .join("");
   const more = bd.collapseAfter && all.length > bd.collapseAfter
@@ -365,14 +365,13 @@ function boardHtml(rows) {
 }
 
 /**
- * Wire the top-bar buttons (rendered by topbar.js with data-report="<key>") to the dropdown #yield-report.
+ * The national reports as the "Toàn quốc / National" tab of 📊 Số liệu (ext/analysis; phase J: no longer a popover
+ * under the top bar). The yields row (topbar.js, data-report="<key>") opens that tab on its stat (main.js).
  * opts: {nation, states, cities, lenses (array), lensVintage (the NSO source's own vintage), onState(index), onCity(city), onLens(lensId)}
+ * Returns {build(key), html(key) → the report's markup (inside a .yr-root host), click(e, root) → true when it handled a
+ * click inside the report, keydown(e, root) (← → Home End between the leaderboard tabs)}.
  */
-export function initYieldReports(opts) {
-  const bar = document.getElementById("yields");
-  const pop = document.getElementById("yield-report");
-  const none = { open() {}, close() {}, toggle() {}, get isOpen() { return false; }, build: () => null };
-  if (!bar || !pop) return none;
+export function createReports(opts) {
   const data = { nation: opts.nation, states: opts.states, cities: opts.cities, lenses: opts.lenses,
     get lensVintage() { return typeof opts.lensVintage === "function" ? opts.lensVintage() : opts.lensVintage; } }; // (a function: sources.json loads after the first frame)
   const cityById = new Map((opts.cities || []).map((c) => [String(c.id), c]));
@@ -383,51 +382,38 @@ export function initYieldReports(opts) {
     if (data.lenses?.length) cache.set(key, rep); // lenses.json may land after the first paint: rebuild with its lens link
     return rep;
   };
-  let current = null; // {key, btn, rep}
+  let current = null; // {key, rep}
   let tab = opts.states?.length ? "states" : "metros"; // remembered across reports
   let mode = "abs";
   let expanded = false;
 
-  const buttons = () => [...bar.querySelectorAll("[data-report]")];
-  const isMobile = () => matchMedia("(max-width: 700px), (max-height: 500px) and (max-width: 1000px)").matches;
-
-  function position() {
-    if (!current) return;
-    const top = document.getElementById("topbar")?.getBoundingClientRect().bottom ?? 40;
-    pop.style.top = Math.round(top) + (isMobile() ? 0 : 6) + "px";
-    if (isMobile()) {
-      pop.style.left = "";
-      return;
+  function html(key) {
+    const rep = build(key);
+    if (!rep) return `<p class="muted yr-empty">${t("No data.")}</p>`;
+    if (current?.key !== key) {
+      expanded = false;
+      mode = "abs"; // each report opens on its main ranking; the Provinces / Former provinces tab is remembered
     }
-    const r = current.btn.getBoundingClientRect();
-    const w = pop.offsetWidth || 440;
-    const left = Math.max(8, Math.min(innerWidth - w - 8, r.left - 14));
-    pop.style.left = Math.round(left) + "px";
-  }
-
-  function render() {
-    const { rep } = current;
+    current = { key, rep };
     const def = rep.def;
     const modes = rep.boards.modes;
     if (!modes.some((m) => m.id === mode)) mode = modes[0]?.id || "abs";
     const m = modes.find((x) => x.id === mode);
     const hasStates = modes.some((x) => x.states.length), hasMetros = modes.some((x) => x.metros.length);
     if (tab === "states" && !hasStates && hasMetros) tab = "metros";
-    pop.style.setProperty("--yc", def.color || "var(--gold-bright)");
-    pop.innerHTML = `
-      <div class="yr-head">
+    return `
+      <div class="yr-head" style="--yc:${esc(def.color || "var(--gold-bright)")}">
         <span class="yr-ic" style="color:${esc(def.color)}">${defIcon(def, 26)}</span>
-        <div class="yr-titles"><div class="yr-kind">${t("National report")}</div><h2 id="yr-title">${esc(def.name)}</h2></div>
-        <button class="icon-btn yr-close" aria-label="${t("Close report (Esc)")}" title="${t("Close (Esc)")}">${icon("close", "✕", { size: 12 })}</button>
+        <div class="yr-titles"><div class="yr-kind">${t("National report")}</div><h3 id="yr-title">${esc(def.name)}</h3></div>
       </div>
       <div class="yr-total"><b style="color:${esc(def.color)}">${esc(rep.totalText)}</b>${rep.year ? ` <span class="muted">${esc(t("Vietnam, {y}", { y: fmtYear(rep.year) }))}</span>` : ""}
         ${rep.context.length ? `<ul class="yr-ctx">${rep.context.map((c) => `<li>${esc(c)}</li>`).join("")}</ul>` : ""}</div>
       ${rep.definition ? `<p class="yr-def">${esc(rep.definition)}</p>` : ""}
       ${rep.source ? `<div class="yr-src">${esc(t("Source: {src}", { src: rep.source }))}${rep.status ? `. ${esc(rep.status)}` : ""}</div>` : ""}
-      ${rep.breakdown ? `<section class="yr-sec"><h3>${esc(rep.breakdown.title)}</h3>
+      ${rep.breakdown ? `<section class="yr-sec"><h4>${esc(rep.breakdown.title)}</h4>
         ${rep.breakdown.note ? `<p class="yr-note">${esc(rep.breakdown.note)}</p>` : ""}
         <div class="yr-bars">${barsHtml(rep.breakdown, expanded)}</div></section>` : ""}
-      ${modes.length ? `<section class="yr-sec"><h3>${t("Leaderboards")}</h3>
+      ${modes.length ? `<section class="yr-sec"><h4>${t("Leaderboards")}</h4>
         <div class="yr-controls">
           <div class="yr-tabs" role="tablist" aria-label="${t("Areas")}">
             <button role="tab" id="yr-tab-states" data-tab="states" aria-controls="yr-board" aria-selected="${tab === "states"}" tabindex="${tab === "states" ? 0 : -1}" ${hasStates ? "" : "disabled"}>${t("Provinces")}</button>
@@ -459,170 +445,62 @@ export function initYieldReports(opts) {
   }
 
   // Re-render the leaderboard only (keeps focus on the control that changed it).
-  function renderBoard() {
+  function renderBoard(root) {
     const m = current.rep.boards.modes.find((x) => x.id === mode);
-    pop.querySelectorAll("[data-tab]").forEach((b) => {
+    root.querySelectorAll("[data-tab]").forEach((b) => {
       const on = b.dataset.tab === tab;
       b.setAttribute("aria-selected", String(on));
       b.tabIndex = on ? 0 : -1;
     });
-    pop.querySelectorAll("[data-mode]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.mode === mode)));
-    const hint = pop.querySelector(".yr-hint");
+    root.querySelectorAll("[data-mode]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.mode === mode)));
+    const hint = root.querySelector(".yr-hint");
     if (hint) hint.textContent = hintText(m);
-    const board = pop.querySelector("#yr-board");
+    const board = root.querySelector("#yr-board");
     if (board) {
       board.setAttribute("aria-labelledby", `yr-tab-${tab}`);
       board.innerHTML = boardHtml(m?.[tab]);
     }
   }
 
-  function open(key, btn) {
-    const rep = build(key);
-    if (!rep) return;
-    if (current && current.btn !== btn) current.btn.setAttribute("aria-expanded", "false");
-    if (!current || current.key !== key) {
-      expanded = false;
-      mode = "abs"; // each report opens on its main ranking; the Provinces / Former provinces tab is remembered
-    }
-    current = { key, btn, rep };
-    for (const b of buttons()) b.classList.toggle("open", b === btn);
-    btn.setAttribute("aria-expanded", "true");
-    pop.setAttribute("aria-labelledby", "yr-title");
-    render();
-    pop.hidden = false;
-    pop.scrollTop = 0;
-    position();
-    // Keep the anchor visible when the bar has scrolled (narrow screens).
-    btn.scrollIntoView?.({ block: "nearest", inline: "nearest" });
-    pop.focus({ preventScroll: true });
-  }
-
-  function close(restoreFocus = true) {
-    if (!current) return;
-    const { btn } = current;
-    btn.setAttribute("aria-expanded", "false");
-    btn.classList.remove("open");
-    current = null;
-    pop.hidden = true;
-    pop.innerHTML = "";
-    if (restoreFocus && document.contains(btn)) btn.focus();
-  }
-
-  bar.addEventListener("click", (e) => {
-    const btn = e.target.closest("[data-report]");
-    if (!btn) return;
-    if (current?.btn === btn) close();
-    else open(btn.dataset.report, btn);
-  });
-
-  pop.addEventListener("click", (e) => {
-    const t = e.target.closest("button");
-    if (!t || !current) return;
-    if (t.classList.contains("yr-close")) return close();
-    if (t.dataset.tab) {
-      tab = t.dataset.tab;
-      return renderBoard();
-    }
-    if (t.dataset.mode) {
-      mode = t.dataset.mode;
-      return renderBoard();
-    }
-    if (t.hasAttribute("data-more")) {
+  function click(e, root) {
+    const b = e.target.closest("button");
+    if (!b || !current || !root.contains(b)) return false;
+    if (b.dataset.tab) { tab = b.dataset.tab; renderBoard(root); return true; }
+    if (b.dataset.mode) { mode = b.dataset.mode; renderBoard(root); return true; }
+    if (b.hasAttribute("data-more")) {
       expanded = !expanded;
-      const bars = pop.querySelector(".yr-bars");
+      const bars = root.querySelector(".yr-bars");
       if (bars) bars.innerHTML = barsHtml(current.rep.breakdown, expanded);
-      pop.querySelector("[data-more]")?.focus();
-      return;
+      root.querySelector("[data-more]")?.focus();
+      return true;
     }
-    if (t.dataset.advisor) {
-      const app = advisorApp();
-      const params = { id: t.dataset.advisor, ...(t.dataset.industry ? { industry: t.dataset.industry } : {}) };
-      close(false);
-      return app?.setMode("advisor", params);
+    if (b.dataset.advisor) {
+      advisorApp()?.setMode("advisor", { id: b.dataset.advisor, ...(b.dataset.industry ? { industry: b.dataset.industry } : {}) });
+      return true;
     }
-    if (t.dataset.lens) {
-      const id = t.dataset.lens;
-      close();
-      return opts.onLens?.(id);
+    if (b.dataset.lens) { opts.onLens?.(b.dataset.lens); return true; }
+    if (b.dataset.kind === "state") { opts.onState?.(Number(b.dataset.ref)); return true; }
+    if (b.dataset.kind === "city") {
+      const city = cityById.get(b.dataset.ref);
+      if (city) opts.onCity?.(city);
+      return true;
     }
-    if (t.dataset.kind === "state") {
-      close(false);
-      return opts.onState?.(Number(t.dataset.ref));
-    }
-    if (t.dataset.kind === "city") {
-      const city = cityById.get(t.dataset.ref);
-      if (!city) return close();
-      close(false);
-      return opts.onCity?.(city);
-    }
-  });
-
-  // The report is a non-modal popover that logically follows its stat button: Shift+Tab from its first control
-  // goes back to the button, Tab past its last control closes it and moves on to whatever follows the button.
-  const FOCUSABLE = "button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex='-1'])";
-  const visible = (el) => el.getClientRects().length > 0 && !el.closest("[hidden]");
-  pop.addEventListener("keydown", (e) => {
-    if (e.key !== "Tab" || e.altKey || e.ctrlKey || e.metaKey || !current) return;
-    const inside = [...pop.querySelectorAll(FOCUSABLE)].filter(visible);
-    const first = inside[0], last = inside.at(-1);
-    if (e.shiftKey && (e.target === pop || e.target === first)) {
-      e.preventDefault();
-      current.btn.focus();
-    } else if (!e.shiftKey && (e.target === last || !inside.length)) {
-      const all = [...document.querySelectorAll(FOCUSABLE)].filter((el) => visible(el) && !pop.contains(el));
-      const next = all[all.indexOf(current.btn) + 1];
-      e.preventDefault();
-      close(!next);
-      next?.focus();
-    }
-  });
-  // From the button, Tab goes into the open report rather than to the next stat.
-  bar.addEventListener("keydown", (e) => {
-    if (e.key !== "Tab" || e.shiftKey || e.altKey || e.ctrlKey || e.metaKey || !current || e.target !== current.btn) return;
-    const first = [...pop.querySelectorAll(FOCUSABLE)].find(visible);
-    if (!first) return;
-    e.preventDefault();
-    first.focus();
-  });
-  // Focus moving anywhere else (search via "/" or Cmd+K, the share button, Tab elsewhere) closes the report, so
-  // only one popover is ever open.
-  document.addEventListener("focusin", (e) => {
-    if (current && !pop.contains(e.target) && e.target !== current.btn) close(false);
-  });
+    return false;
+  }
 
   // Tabs: arrow keys move between them (WAI-ARIA tabs pattern).
-  pop.addEventListener("keydown", (e) => {
-    const t = e.target.closest?.("[role=tab]");
-    if (!t || !["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) return;
-    const tabs = [...pop.querySelectorAll("[role=tab]:not([disabled])")];
-    let i = tabs.indexOf(t);
+  function keydown(e, root) {
+    const b = e.target.closest?.("[role=tab]");
+    if (!b || !current || !root.contains(b) || !["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) return;
+    const tabs = [...root.querySelectorAll("[role=tab][data-tab]:not([disabled])")];
+    let i = tabs.indexOf(b);
     if (i < 0 || tabs.length < 2) return;
     i = e.key === "Home" ? 0 : e.key === "End" ? tabs.length - 1 : (i + (e.key === "ArrowRight" ? 1 : -1) + tabs.length) % tabs.length;
     e.preventDefault();
     tab = tabs[i].dataset.tab;
-    renderBoard();
+    renderBoard(root);
     tabs[i].focus();
-  });
+  }
 
-  document.addEventListener("pointerdown", (e) => {
-    if (current && !pop.contains(e.target) && !e.target.closest?.("[data-report]")) close(false);
-  });
-  window.addEventListener("resize", position);
-  bar.addEventListener("scroll", position, { passive: true });
-  document.getElementById("topbar")?.addEventListener("scroll", position, { passive: true });
-
-  return {
-    open(key) {
-      const btn = buttons().find((b) => b.dataset.report === key);
-      if (btn) open(key, btn);
-    },
-    close,
-    toggle(key) {
-      if (current?.key === key) close();
-      else this.open(key);
-    },
-    build,
-    get isOpen() { return !!current; },
-    get key() { return current?.key ?? null; },
-  };
+  return { build, html, click, keydown, stats: () => statDefs(opts.nation) };
 }

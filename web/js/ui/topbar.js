@@ -3,14 +3,15 @@ import { icon, glyph } from "./icon.js";
 import { statDefs, fmtStat, statusNote } from "./yieldReport.js";
 import { t } from "../i18n.js";
 
-// The national stats are buttons: each opens its report (ui/yieldReport.js, wired in main.js).
+// The national stats are buttons: each opens its report in 📊 Số liệu's "Toàn quốc" tab (ui/yieldReport.js, ext/analysis;
+// wired in main.js); the stat shown there is pressed.
 export function renderTopbar(nation) {
   const items = statDefs(nation).map((d) => {
     const ic = d.yield ? glyph(d.yield, 17) : icon(d.iconId, d.emoji, { size: 17 });
     const value = fmtStat(d, d.value);
     const name = d.name; // statDefs (ui/yieldReport.js) already returns translated names and descriptions
     const tip = `${name}: ${d.description}${d.key === "gold" ? ` ${statusNote("gold")}` : ""} ${t("Click for the report.")}`; // the national GDP is not the provinces' sum
-    return `<button type="button" class="yield" data-report="${esc(d.key)}" aria-expanded="false" aria-haspopup="dialog" aria-controls="yield-report"
+    return `<button type="button" class="yield" data-report="${esc(d.key)}" aria-pressed="false"
       title="${esc(tip)}" aria-label="${esc(t("{name}: {value}. Open the report", { name, value }))}">
       <span class="ico" style="color:${esc(d.color)}">${ic}</span><span style="color:${esc(d.color)}"${Number.isFinite(d.value) ? ` data-motion-num="${d.value}"` : ""}>${esc(value)}</span><span class="caret" aria-hidden="true"></span></button>`;
   });

@@ -22,7 +22,7 @@ export default {
   "Yields · rank among provinces": "Sản lượng · thứ hạng giữa các tỉnh/thành",
   "Top industries · where people work": "Ngành hàng đầu · nơi người dân làm việc",
   "Cities · former province seats": "Thành phố · tỉnh lỵ cũ",
-  "Data": "Dữ liệu",
+  "Data": "Số liệu",
   "Province statistics are not in this data build (states.json is missing).": "Bản dữ liệu này không có số liệu tỉnh (thiếu states.json).",
   "Ranks are among the {n} provinces (1 = largest).": "Thứ hạng trong {n} tỉnh/thành (1 = lớn nhất).",
   "Rank among the {n} provinces (1 = largest)": "Thứ hạng trong {n} tỉnh/thành (1 = lớn nhất)",

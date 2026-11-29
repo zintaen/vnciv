@@ -5,8 +5,8 @@
 //     (Help → Getting started shows it again: app.guide.checklist()).
 //     It comes back on later plain visits until closed or finished; never in embed mode, on a link with state
 //     (a hash) or under navigator.webdriver.
-//   * First-use tips: one line near the control the first time the Map panel, a story, the History list, Measure /
-//     Radius, the boundaries mode or the commune layer opens. Once per feature (localStorage, errors = in memory),
+//   * First-use tips: one line near the control the first time the Map panel, a story, the History list, the
+//     boundaries mode or the commune layer opens. Once per feature (localStorage, errors = in memory),
 //     one at a time, never over a modal dialog; Esc, ✕ or 12 s close it. Not in embed mode nor under webdriver.
 //     Help → Getting started turns them all back on (app.guide.resetTips()).
 //   * The search box's groups after "Places" (palette.js: themes, layers, stories, history, tools and actions, a year);
@@ -30,10 +30,8 @@ const save = () => { try { localStorage.setItem(KEY, JSON.stringify(mem)); } cat
 // The tips: where to point (a selector, first visible wins) and the line itself.
 const TIPS = {
   map: { at: "#lens-picker .ml-presets, #lens-picker", text: "Left: colour the country by one theme. Right: turn layers on, or pick Clean / Lively / Everything." },
-  story: { at: ".story-dock .story-ctl, .story-dock", text: "Step through with Next or the ← → keys; the map follows each step. Esc closes the story." },
+  story: { at: ".jr-card .jr-ctl, .jr-card", text: "Step through with Next or the ← → keys; the map follows each step. Esc closes the story." },
   history: { at: ".tl-hist-q, .tl-card", text: "Filter by kind or type a word; click an event to read it with its source and fly to the place." },
-  measure: { at: ".xp-tool, .xp-help", text: "Click points on the map; double-click or Enter finishes the path." },
-  radius: { at: ".xp-tool, .xp-help", text: "Click the map to set the centre, then slide the radius: people, area and places inside are counted." },
   borders: { at: ".bd-step, .bd-dock", text: "Slide through the years or step with ◀ ▶: the provinces that changed light up." },
   communes: { at: '#lens-picker [data-toggle="communes"]', text: "Commune and ward borders appear when you zoom in; their names when you zoom in close." },
 };
@@ -93,7 +91,7 @@ export function install(app) {
       if (communes && !communesWas) tip("communes");
       communesWas = communes;
       if (app.mode === "story" && app.story?.view?.kind === "chapter") tip("story");
-      else if (app.mode === "measure" || app.mode === "radius" || app.mode === "borders") tip(app.mode);
+      else if (app.mode === "borders") tip(app.mode);
       else if (visible(document.querySelector(".tl-hist-q"))) tip("history");
       else if (picker && !picker.hidden) tip("map");
     }

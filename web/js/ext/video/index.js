@@ -1,9 +1,9 @@
-// "Tải video 15 giây / Download a 15-second video": a story chapter, a storm replay, the 63→34 merger, the historical
-// borders, a fly-along or a timeline sweep of the current theme, filmed frame by frame (render.js) at 9:16 (1080×1920,
+// "Tải video 15 giây / Download a 15-second video": a journey (ext/story/journeys.js: a story chapter, the flight over
+// Vietnam, the map through the years), a storm replay, the 63→34 merger, a fly-along or a timeline sweep of the current theme, filmed frame by frame (render.js) at 9:16 (1080×1920,
 // TikTok / Reels / Shorts) or 16:9 (1920×1080), with a title and caption per segment, the source line and a 1.5 s
 // end card, encoded with WebCodecs H.264 into an MP4 (mp4.js). Entry: the "Chia sẻ & tải về / Share & download" popover.
 // Without WebCodecs H.264 (older Firefox / Safari) the dialog says so instead.
-// The app's state (theme, year, mode, story step, camera) is put back after the render.
+// The app's state (theme, year, mode, journey shot, camera) is put back after the render.
 import { t, lang } from "../../i18n.js";
 import { esc } from "../../format.js";
 import { renderVideo, pickConfig, FORMATS } from "./render.js";
@@ -42,21 +42,22 @@ export function install(app) {
   /** A plan: {subject, fit, segments: [{title, kicker, caption, live, source, scale, weight, start}], done()}. */
   async function makePlan(kind, opt) {
     const oneSeg = planFrames([1])[0]; // frames of a single-segment clip
-    if (kind === "story") {
-      const ch = app.story.chapters.find((c) => c.id === opt);
-      if (!ch) return null;
-      const n = ch.steps.length, segF = planFrames(ch.steps.map(() => 1));
+    if (kind === "story" || kind === "borders") return makePlan("journey", kind === "borders" ? "borders" : opt); // (old names)
+    if (kind === "journey") {
+      const J = app.journeys, j = await J?.prepare(opt);
+      if (!j) return null;
+      const n = j.shots.length, segF = planFrames(j.shots.map(() => 1));
       // a step that starts a replay plays it whole within the step (a storm or the merger, sped up)
-      const spans = await Promise.all(ch.steps.map((s) => (s.replay === "storm" && s.storm >= 0 ? stormSeconds(s.storm) : s.replay === "merger" ? MERGE_S : 0)));
+      const spans = await Promise.all(j.shots.map(({ step: s }) => (s?.replay === "storm" && s.storm >= 0 ? stormSeconds(s.storm) : s?.replay === "merger" ? MERGE_S : 0)));
       return {
-        subject: `story-${ch.id}`, fit: "contain",
-        segments: ch.steps.map((s, i) => ({
-          kicker: `${ch.title} · ${t("{n} of {m}", { n: i + 1, m: n })}`, title: s.title, caption: (s.facts || [])[0] || "",
+        subject: j.kind === "chapter" ? `story-${j.id}` : j.id === "borders" ? "borders-1965-2026" : `journey-${j.id}`, fit: "contain",
+        segments: j.shots.map((s, i) => ({
+          kicker: `${j.title} · ${t("{n} of {m}", { n: i + 1, m: n })}`, title: s.title, caption: (s.facts || [])[0] || "",
           source: (s.cite || []).map((c) => c.label).join("; "),
           scale: spans[i] ? fitScale(spans[i] * 1.05, segF[i]) : 1,
           start: async () => {
-            app.story.open({ kind: "chapter", ch: ch.id, i });
-            await waitFor(() => app.story.view?.ch?.id === ch.id && app.story.view.i === i); // (a chapter's data may load first)
+            await J.open(j.id, { at: i, still: true });
+            await waitFor(() => J.current?.id === j.id && J.shot === i);
           },
         })),
       };
@@ -98,19 +99,6 @@ export function install(app) {
         }],
       };
     }
-    if (kind === "borders") {
-      const D = await app.loadData("borders_history");
-      if (!D?.frames?.length) return null;
-      return {
-        subject: `borders-${D.frames[0].id}-${D.frames.at(-1).id}`, fit: "contain",
-        segments: D.frames.map((f, i) => ({
-          kicker: `${t("Historical boundaries")} · ${f.date.slice(0, 4)}`, title: VI ? f.title_vi || f.title : f.title,
-          caption: t(f.line17 ? "{n} province-level units in the North" : "{n} province-level units", { n: f.count }),
-          source: (f.legal || []).map((l) => (VI ? l.text_vi || l.text : l.text)).join("; "),
-          start: async () => { await app.borders.show(f.id); if (i === 0) app.home?.(0); },
-        })),
-      };
-    }
     if (kind === "fly") {
       const j = app.explore.journeys.find((x) => x.id === opt);
       if (!j) return null;
@@ -146,21 +134,18 @@ export function install(app) {
 
   // --- save and put back ------------------------------------------------------------------------------------------
   function snapshot() {
-    const c = app.cam, v = app.story?.view;
+    const c = app.cam, J = app.journeys;
     return {
       lens: app.state.lens?.id || null, year: tl()?.year ?? null, mode: app.mode, cam: { x: c.x, y: c.y, s: c.scale },
-      story: v?.kind === "chapter" ? { ch: v.ch.id, i: v.i } : null, borders: app.mode === "borders" ? app.borders?.frame : null,
-      motion: app.motion.userEnabled,
+      journey: J?.current ? { id: J.current.id, k: Math.max(0, J.shot) } : null, motion: app.motion.userEnabled,
     };
   }
   function putBack(s) {
     tl()?.replay?.close?.();
     app.explore?.stopFly?.();
-    if (s.story) app.story.open({ kind: "chapter", ch: s.story.ch, i: s.story.i });
-    else if (s.borders) app.borders.show(s.borders);
+    if (s.journey) app.journeys.open(s.journey.id, { at: s.journey.k, still: true });
     else {
-      if (app.mode === "story") app.story.close();
-      if (app.mode === "borders") app.borders.close();
+      if (app.journeys?.current) app.journeys.close();
       if (app.mode && app.mode !== s.mode) app.setMode(null);
       app.setLens(s.lens);
       if (tl() && tl().year !== s.year) { tl().setYear(s.year); tl().replay.close(); }
@@ -175,22 +160,22 @@ export function install(app) {
   // --- the dialog -------------------------------------------------------------------------------------------------
   let busy = null; // {cancelled}
   let closeAfter = false; // the dialog was closed during a render: it goes once the render has stopped
-  function open(restore = document.activeElement) {
+  /** pre: {kind, opt} to pick (the journey player's "Tải video 15 giây": {kind: "journey", opt: id}). */
+  function open(restore = document.activeElement, pre = null) {
     if (document.querySelector(".vd-modal")) return;
     const st = stormList(), def = st.find((s) => s.name === "Yagi" && s.season === 2024) || st[0];
-    const curCh = app.story?.view?.kind === "chapter" ? app.story.view.ch.id : null;
-    const chapters = app.story?.chapters || [], lens = lensSeries(), sweep = lens ? sweepYears(lens) : [];
+    const curJ = pre?.kind === "journey" ? pre.opt : app.journeys?.current?.id || null;
+    const journeys = app.journeys?.list || [], lens = lensSeries(), sweep = lens ? sweepYears(lens) : [];
     const opts = (list, sel) => list.map(([v, l]) => `<option value="${esc(v)}"${v === sel ? " selected" : ""}>${esc(l)}</option>`).join("");
     const rows = [
-      ["story", t("A story chapter"), chapters.length ? `<select class="vd-opt" aria-label="${esc(t("Chapter"))}">${opts(chapters.map((c) => [c.id, c.title]), curCh)}</select>` : "", !chapters.length],
+      ["journey", t("A journey"), journeys.length ? `<select class="vd-opt" aria-label="${esc(t("Journey"))}">${opts(journeys.map((j) => [j.id, j.title]), curJ)}</select>` : "", !journeys.length],
       ["storm", t("A storm replay"), st.length ? `<select class="vd-opt" aria-label="${esc(t("Storm"))}">${opts(st.map((s) => [String(s.i), `${s.name} (${s.season})`]), String(def?.i))}</select>` : "", !st.length || !tl()?.replay],
       ["merger", t("1 July 2025: 63 provinces become 34"), "", !tl()?.replay],
-      ["borders", t("Historical boundaries"), `<span class="muted">1976 → 2026</span>`, !app.borders],
       ["fly", t("Fly along the route"), app.explore ? `<select class="vd-opt" aria-label="${esc(t("Route to fly"))}">${opts(app.explore.journeys.map((j) => [j.id, j.title]), "rail_ns")}</select>` : "", !app.explore],
       ["sweep", t("The current theme, year by year"), sweep.length ? `<span class="muted">${esc(t(lens.name))} · ${esc(String(sweep[0]))} → ${esc(String(sweep.at(-1)))}</span>`
         : `<span class="muted">${esc(t("Pick a theme with yearly data first"))}</span>`, !sweep.length],
     ];
-    const first = curCh ? "story" : rows.find((r) => !r[3])?.[0];
+    const first = curJ ? "journey" : rows.find((r) => !r[3])?.[0];
     const modal = document.createElement("div");
     modal.className = "modal vd-modal";
     modal.innerHTML = `<div class="vd-card panel" role="dialog" aria-modal="true" aria-labelledby="vd-title" tabindex="-1">

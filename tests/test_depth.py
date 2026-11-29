@@ -1,4 +1,4 @@
-"""Depth stream: exports / budget-revenue lenses, travel.json, and the node self-tests of ext/travel and ext/npc."""
+"""Depth stream: exports / budget-revenue lenses, travel.json, and the node self-test of ext/npc (the travel-time map was removed in phase J; travel.json's speeds label the province panel's travel line)."""
 import csv
 import json
 import shutil
@@ -78,9 +78,6 @@ class NodeSelfTests(unittest.TestCase):
     def run_node(self, *args):
         out = subprocess.run(["node", *args], cwd=ROOT, capture_output=True, text=True)
         self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
-
-    def test_isochrone(self):  # Hà Nội → Hải Phòng by car 40–80 min (expressway), motorbike 80–150 min
-        self.run_node("web/js/ext/travel/iso.test.mjs")
 
     def test_npc_templates(self):  # every line of every guide filled from data, with a source, both languages
         self.run_node("web/js/ext/npc/npc.test.mjs", "vi")

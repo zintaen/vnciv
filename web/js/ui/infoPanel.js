@@ -212,7 +212,7 @@ export function showPanel(spec) {
       ${spec.headExtra || ""}
     </div>
     ${spec.sections.filter(Boolean).map((s) => `<section class="cp-section"><h3>${s.title}</h3>${s.html}</section>`).join("")}
-    <div class="cp-foot">${spec.foot || ""} <a href="#" data-pedia>${t("Almanac")} ›</a></div>`;
+    <div class="cp-foot">${spec.foot || ""} <a href="#" data-pedia>${t("Data sources")} ›</a></div>`;
   panel.hidden = false;
   panel.scrollTop = 0;
   document.body.classList.add("panel-open");

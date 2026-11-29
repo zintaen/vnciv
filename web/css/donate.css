@@ -1,7 +1,3 @@
-/* The Author button (app/donate.js): the CyberSkill mark, after the "More ▾" menu */
-.author-btn { padding: 3px 6px; }
-.author-btn img { display: block; width: 20px; height: 20px; }
-@media (max-width: 1500px) and (min-width: 701px) and (min-height: 501px), (max-width: 1500px) and (min-width: 1001px) { .tb-more .author-btn { width: 34px; padding: 0; align-items: center; } }
 html.no-motion .coffee-steam i { animation: none; }
 
 .coffee-modal { display: grid; place-items: center; }

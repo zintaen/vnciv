@@ -44,3 +44,15 @@ const merged = mergePhotos([[{ title: "File:X - panoramio (1).jpg" }], [{ title:
 assert.deepEqual(merged.map((p) => p.title), ["File:X - panoramio (1).jpg", "File:Y.jpg"]);
 assert.deepEqual(addMonth(2026, 12, 1), [2027, 1]); assert.deepEqual(addMonth(2026, 1, -1), [2025, 12]);
 console.log(`explore geom ok (HN–HCM ${d.toFixed(1)} km)`);
+
+// routeKm: the shortest path by one mode over undirected legs; other modes never mix in; unreachable → null
+{
+  const { routeKm } = await import("./geom.js");
+  const L = [{ mode: "rail", a: "a", b: "b", km: 10 }, { mode: "rail", a: "b", b: "c", km: 5 }, { mode: "rail", a: "a", b: "c", km: 20 },
+    { mode: "air", a: "a", b: "c", km: 1 }, { mode: "rail", a: "x", b: "y", km: 3 }];
+  assert.deepEqual(routeKm(L, "rail", "c", "a"), { km: 15, legs: 2 });
+  assert.deepEqual(routeKm(L, "air", "a", "c"), { km: 1, legs: 1 });
+  assert.equal(routeKm(L, "rail", "a", "y"), null);
+  assert.equal(routeKm(L, "road", "a", "c"), null);
+  assert.deepEqual(routeKm(L, "rail", "a", "a"), { km: 0, legs: 0 });
+}

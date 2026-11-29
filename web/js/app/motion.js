@@ -204,7 +204,7 @@ export function createMotion({ requestDraw }) {
     }
   };
   /** 0 = nothing to animate, 1 = full rate (tweens, non-ambient items), 2 = ambient items only (half rate if lowPower). */
-  // pause(true) stops the loop's frame requests while another view covers the map (ext/view3d, ext/game); tweens still
+  // pause(true) stops the loop's frame requests while another view covers the map (ext/game); tweens still
   // settle. Each view pauses under its own name: the map runs again only once none covers it (the game left over 3D).
   const pausedBy = new Set();
   let paused = false;
@@ -216,8 +216,9 @@ export function createMotion({ requestDraw }) {
     for (const it of items) if (isActive(it)) { if (it.ambient === false) return 1; want = 2; }
     return want;
   };
-  /** Draw the items with zMin <= z < zMax in the world transform. */
-  motion._draw = (ctx, cam, app, { dpr, zMin = -Infinity, zMax = Infinity, moving = false }) => {
+  /** Draw the items with zMin <= z < zMax in the world transform; labelClip (Path2D in km, evenodd) clips the
+   * items flagged belowLabels so the cached map's labels show above them. */
+  motion._draw = (ctx, cam, app, { dpr, zMin = -Infinity, zMax = Infinity, moving = false, labelClip = null }) => {
     if (!items.length) return;
     const on = enabled();
     f.dpr = dpr; f.w = app.w; f.raw = app.w?.raw ?? null; f.cssW = cam.w; f.cssH = cam.h;
@@ -231,6 +232,7 @@ export function createMotion({ requestDraw }) {
       drew ||= f.active;
       ctx.save();
       ctx.setTransform(dpr * s, 0, 0, dpr * s, dpr * (cam.w / 2 - cam.x * s), dpr * (cam.h / 2 - cam.y * s));
+      if (labelClip && it.belowLabels) ctx.clip(labelClip, "evenodd"); // (world km: everything outside the map labels)
       try { it.draw(ctx, cam, app, f); } catch (err) { warn(it, err); }
       ctx.restore();
     }

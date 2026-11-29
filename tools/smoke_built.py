@@ -78,7 +78,7 @@ def check(browser, base, n_ext, query, init, want_lang, want_dict):
             fails.append(f"dictionary {part} requested: {not want_dict}, want {want_dict}")
     if want_lang == "vi" and (miss := pg.evaluate("[...window.__i18nMissing]")):
         fails.append(f"untranslated after load: {miss[:5]}")
-    if want_lang == "en" and pg.evaluate("document.getElementById('btn-pedia').title") != "What every number means and where it comes from":
+    if want_lang == "en" and pg.evaluate("document.getElementById('btn-more').title") != "More: share, help, language, the author":
         fails.append("English UI text missing")
     fails += [f"console: {e}" for e in errs[:5]]
     ctx.close()

@@ -1,24 +1,21 @@
-// Historical boundaries (stream borders): the province map at each change from 1976 to 2026, and the North's
-// provinces of 1965 and 1968 (the south of the 17th parallel one undivided, greyed region, the line dashed), from
-// data/borders_history.json (lazy; pipeline/build/ext_borders.py, docs/DATA_CONTRACTS.md "borders_history.json").
-// A mode ("borders", in the More menu, hash `borders=<frame id | year>`) with a right dock: a year slider
-// 1965 → 2026 (a year shows the last change dated in or before it), ◀ ▶ to step change by change, a caption that is
-// announced (aria-live), the legal basis and one card per change with its source link, the approximations of the
-// frame and its province list. The frame's outlines, band colours and names replace the map's own (world.js
-// adminBorders on the frame's hex array) while the mode is on; the previous borders come back when it ends.
-// The outlines are also stroked on top (app.motion item, redrawn only when the map draws) so they read from afar.
-// Stepping animates on app.motion: the hexes whose province changed glow and fade to a faint tint, the old border
-// lines fade out (Effects off / reduced motion: the tint only). Debug and link handle: app.borders.
+// Historical boundaries (stream borders; phase J: the engine behind the journey "Bản đồ qua các thời kỳ"). The province
+// map at each change from 1976 to 2026, and the North's provinces of 1965 and 1968 (the south of the 17th parallel one
+// undivided, greyed region, the line dashed), from data/borders_history.json (lazy; pipeline/build/ext_borders.py,
+// docs/DATA_CONTRACTS.md "borders_history.json"). There is no dock or mode of its own any more: the journey player
+// (ext/story/journeys.js) calls app.borders.apply(k) per shot and app.borders.clear() at the end. While a frame is
+// applied its outlines, band colours and names replace the map's own (world.js adminBorders on the frame's hex array),
+// stroked on top too (an app.motion item, redrawn only when the map draws); the previous borders come back on clear().
+// A step animates on app.motion: the hexes whose province changed glow and fade to a faint tint, the old border lines
+// fade out (Effects off / reduced motion: the tint only). Old links borders=<frame | year> open the journey there
+// (ext/story/journeys.js registers the key).
 import { t, lang } from "../../i18n.js";
-import { esc, int } from "../../format.js";
+import { esc } from "../../format.js";
 import { adminBorders } from "../../world.js";
 
-const MODE = "borders";
 const STEP_MS = 1400;
 const TINT = 0.14; // the changed hexes' tint once the transition is over (and with Effects off)
 const VI = lang === "vi";
 const yearOf = (f) => +String(f.date).slice(0, 4);
-const tx = (o, k = "text") => (VI ? o[`${k}_vi`] || o[k] : o[k]);
 const KIND = { city: "Centrally governed city", zone: "Special zone", south: "Not divided into provinces on this map" };
 const SOUTH = "south"; // 1954–1975 frames: everything south of the 17th parallel, one region (see the data's rules)
 const unitName = (p) => (p.kind === SOUTH ? t("South of the 17th parallel") : p.name);
@@ -26,40 +23,9 @@ const unitName = (p) => (p.kind === SOUTH ? t("South of the 17th parallel") : p.
 const kindName = (k) => (k === "province" ? (VI ? "Tỉnh" : "Province") : t(KIND[k] || k));
 const abbrOf = (name) => name.replace(/^TP\.\s*/, "").split(/[\s–-]+/).filter(Boolean).map((s) => s[0].toUpperCase()).join("");
 
-const CSS = `
-.bd-root { padding: 10px 14px 16px; font-size: 13px; line-height: 1.45; }
-.bd-head { display: flex; align-items: center; gap: 8px; }
-.bd-head h2 { flex: 1; margin: 0; font: 600 17px var(--serif); color: var(--gold-bright); }
-.bd-step { display: flex; align-items: center; gap: 6px; margin: 10px 0 4px; }
-.bd-step input { flex: 1; min-width: 0; accent-color: #c9a45c; }
-.bd-step button { min-width: 34px; }
-.bd-ticks { position: relative; height: 10px; margin: 0 40px 6px; }
-.bd-ticks i { position: absolute; top: 0; width: 2px; height: 8px; margin-left: -1px; background: rgba(201,164,92,.7); }
-.bd-cap { border-top: 1px solid var(--line); padding-top: 8px; }
-.bd-cap .bd-year { font: 600 26px var(--serif); color: var(--gold-bright); margin-right: 8px; }
-.bd-cap .bd-count { color: var(--ink); }
-.bd-cap .bd-title { font: 600 14px var(--serif); margin-top: 2px; }
-.bd-muted { color: var(--ink-dim); font-size: 12px; }
-.bd-legal { margin: 8px 0; padding: 6px 8px; border-left: 3px solid #c9a45c; background: rgba(201,164,92,.08); }
-.bd-cards { list-style: none; margin: 6px 0; padding: 0; display: grid; gap: 6px; }
-.bd-cards li { padding: 6px 8px; border: 1px solid rgba(201,164,92,.35); border-radius: 6px; }
-.bd-cards li.bd-status { border-style: dashed; }
-.bd-root a { color: var(--gold-bright); }
-.bd-root details { margin-top: 8px; }
-.bd-root summary { cursor: pointer; color: var(--gold); }
-.bd-provs { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 3px; max-height: 260px; overflow: auto; font-size: 12px; }
-.bd-provs b { color: var(--ink); }
-`;
-
 export async function install(app) {
   const w = app.w, grid = w.grid, raw = w.raw, M = app.motion;
   if (!grid || !Array.isArray(raw?.owner)) return;
-  if (!document.getElementById("bd-style")) {
-    const st = document.createElement("style");
-    st.id = "bd-style";
-    st.textContent = CSS;
-    document.head.appendChild(st);
-  }
   // adminBorders caches the map's own (34) borders on its first call, from whatever w holds then: seed it now, before
   // this mode ever swaps its frames in (else a later "34" from the timeline would hand back one of ours)
   adminBorders(w, "34");
@@ -68,13 +34,13 @@ export async function install(app) {
 
   let D = null, loading = null;
   const model = new Map(); // frame index → {cells: Array, borders, sig: [], label: []}
-  let cur = -1, saved = null, dock = null, opener = null;
+  let cur = -1, saved = null;
   let fx = null; // {fill: Path2D, old: Path2D, p, tween}
 
   function load() {
     loading ??= app.loadData("borders_history").then((d) => {
       if (!d && !navigator.onLine) { // offline: fetched again once back online (and shown if the borders view is still open)
-        addEventListener("online", () => { loading = null; if (app.mode === MODE && !dock) load().then((d) => { if (d && app.mode === MODE && !dock) go(); }); }, { once: true });
+        addEventListener("online", () => { loading = null; }, { once: true }); // (asked again by the next journey)
         return null;
       }
       if (!d?.frames?.length || d.n_land !== land.length) { console.warn("borders_history.json missing or out of step with world.json"); return null; }
@@ -132,7 +98,7 @@ export async function install(app) {
     app.refreshLens(); // also re-renders the cached map (borders, names)
   }
   app.on?.("year", () => { // the timeline swapped the 34/63 borders under us: keep its choice for later, show ours
-    if (app.mode !== MODE || cur < 0) return;
+    if (cur < 0) return;
     saved = keep();
     applyBorders(frameModel(cur).borders);
   });
@@ -166,13 +132,17 @@ export async function install(app) {
     id: "borders-step", z: 95, ambient: false,
     active: () => !!fx?.tween,
     draw(ctx, cam, a, f) {
-      if (app.mode !== MODE || cur < 0) return;
+      if (cur < 0) return;
       ctx.save();
       // the frame's province outlines, legible at every zoom (the base map's own borders are thin from afar)
+      // (a dark halo under the gold line: on the daylight terrain the gold alone was all but invisible)
       ctx.lineJoin = "round";
-      ctx.lineWidth = 1.6 / cam.scale;
-      ctx.strokeStyle = "rgba(255,226,160,0.75)";
       const fm = frameModel(cur);
+      ctx.lineWidth = 3.4 / cam.scale;
+      ctx.strokeStyle = "rgba(24,16,6,0.55)";
+      ctx.stroke(fm.lines);
+      ctx.lineWidth = 1.6 / cam.scale;
+      ctx.strokeStyle = "rgba(255,226,160,0.9)";
       ctx.stroke(fm.lines);
       if (fm.line17) {
         // the undivided south: a grey wash; the line: dashed, with its name at the coast end
@@ -214,7 +184,7 @@ export async function install(app) {
 
   app.registerStaticLayer?.({
     id: "borders-history", z: 89, snapshot: false,
-    visible: () => app.mode === MODE && cur >= 0,
+    visible: () => cur >= 0,
     sig: () => String(cur),
     draw() {},
     hit(x, y) {
@@ -229,58 +199,37 @@ export async function install(app) {
     },
   });
 
-  // --- the dock -----------------------------------------------------------------------------------------------------
-  const q = (s) => dock?.querySelector(s);
-  function render() {
-    const f = D.frames[cur];
-    const kinds = f.kinds || {};
-    const parts = [];
-    if (kinds.province) parts.push(t("{n} provinces", { n: int(kinds.province) }));
-    if (kinds.city) parts.push(t("{n} centrally governed cities", { n: int(kinds.city) }));
-    if (kinds.zone) parts.push(t("{n} special zone", { n: int(kinds.zone) }));
-    const range = q(".bd-range");
-    range.value = String(yearOf(f));
-    range.setAttribute("aria-valuetext", `${yearOf(f)}: ${tx(f, "title")}`);
-    q(".bd-prev").disabled = cur === 0;
-    q(".bd-next").disabled = cur === D.frames.length - 1;
-    const fmtD = (d) => new Date(d + "T00:00:00Z").toLocaleDateString(VI ? "vi-VN" : "en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
-    const date = fmtD(f.date);
-    q(".bd-cap").innerHTML = `<span class="bd-year">${esc(String(yearOf(f)))}</span><span class="bd-count">${esc(t(f.line17 ? "{n} province-level units in the North" : "{n} province-level units", { n: int(f.count) }))}</span>
-      <div class="bd-muted">${esc(parts.join(", "))}${f.count_note ? ` · ${esc(t(f.count_note === "north" ? "count: the North's provinces and cities in the sources, plus the Vĩnh Linh zone" : "count derived from the resolution"))}` : ""}</div>
-      <div class="bd-title">${esc(tx(f, "title"))}</div><div class="bd-muted">${esc(date)}${f.adopted ? ` (${esc(t("in force; adopted {d}", { d: fmtD(f.adopted) }))})` : ""}</div>`;
-    q(".bd-legal").innerHTML = `<div class="bd-muted">${esc(t("Legal basis"))}</div>` + f.legal.map((l) =>
-      `<div>${esc(tx(l))} · <a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(t("source"))}</a></div>`).join("");
-    q(".bd-cards").innerHTML = f.changes.map((c) => `<li class="${c.status ? "bd-status" : ""}">${c.status ? `<span class="bd-muted">${esc(t("Status only, same boundaries"))}</span><br>` : ""}${esc(tx(c))}
-      <div class="bd-muted"><a href="${esc(c.url)}" target="_blank" rel="noopener">${esc(t("Source text"))}</a></div></li>`).join("");
-    const ap = q(".bd-approx");
-    ap.hidden = !f.approx?.length;
-    ap.querySelector("ul").innerHTML = (f.approx || []).map((a) => `<li>${esc(tx(a))}</li>`).join("");
-    const pl = q(".bd-plist");
-    pl.querySelector("summary").textContent = t("Provinces and cities in this frame ({n})", { n: int(f.count) });
-    const fmt = (p) => {
-      const bits = [];
-      if (p.from?.length) bits.push(p.from.join(", "));
-      if (p.plus?.length) bits.push(`+ ${p.plus.join(", ")}`);
-      if (p.minus?.length) bits.push(`− ${p.minus.join(", ")}`);
-      return `<li><b>${esc(unitName(p))}</b> <span class="bd-muted">${esc(kindName(p.kind))}</span><br><span class="bd-muted">${esc(t("2020 units"))}: ${esc(bits.join("; "))}</span></li>`;
-    };
-    pl.querySelector("ul").innerHTML = f.provinces.map(fmt).join("");
-    const note = q(".bd-note");
-    note.hidden = !f.line17;
-    note.textContent = f.line17 ? (VI && D.rules_vi?.before1976 ? D.rules_vi : D.rules).before1976 || "" : "";
+    // the box of the hexes whose province changed between two frames (km), or null (a change of status only)
+  function diffBox(from, to) {
+    if (from < 0 || to < 0 || from === to) return null;
+    const a = frameModel(from), b = frameModel(to);
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const i of land) {
+      const pa = a.cells[i], pb = b.cells[i];
+      if (a.sig[pa] === b.sig[pb] && a.label[pa] === b.label[pb]) continue;
+      const x = grid.cx(i), y = grid.cy(i);
+      if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+    }
+    return x0 <= x1 ? { x0, y0, x1, y1 } : null;
   }
-  const go = (frame) => { buildDock(); show(frame ?? D.frames.length - 1, { animate: false }); };
   function show(k, { animate = true } = {}) {
     if (!D || k < 0 || k >= D.frames.length) return;
     const from = cur;
+    if (cur < 0) { saved = keep(); app.timeline?.replay?.close?.(); }
     cur = k;
     applyBorders(frameModel(k).borders);
     if (animate) transition(from, k); else { fx?.tween?.(); fx = null; }
-    if (dock) render();
-    (app.hash.soon || app.hash.update)?.();
+    app.requestDraw();
+  }
+  function clear() {
+    fx?.tween?.(); fx = null;
+    if (cur < 0) return;
+    cur = -1;
+    if (saved) { applyBorders(saved); saved = null; }
     app.requestDraw();
   }
   const byYear = (y) => { let k = 0; D.frames.forEach((f, i) => { if (yearOf(f) <= y) k = i; }); return k; };
+  /** A frame id ("1991-08") or a year (the last change dated in or before it) → frame index (the last one if neither). */
   const resolve = (v) => {
     const s = String(v ?? "");
     const byId = D.frames.findIndex((f) => f.id === s);
@@ -289,76 +238,18 @@ export async function install(app) {
     return Number.isFinite(y) ? byYear(Math.max(yearOf(D.frames[0]), y)) : D.frames.length - 1;
   };
 
-  function buildDock() {
-    dock = app.ui.dock("right", { width: 340, label: t("Historical boundaries") });
-    dock.classList.add("bd-dock");
-    const y0 = yearOf(D.frames[0]), y1 = yearOf(D.frames.at(-1));
-    const ticks = [...new Set(D.frames.map(yearOf))].map((y) => `<i style="left:${(((y - y0) / (y1 - y0)) * 100).toFixed(2)}%"></i>`).join("");
-    dock.innerHTML = `<div class="sheet-grip" aria-hidden="true"></div><div class="bd-root">
-      <div class="bd-head"><h2>${esc(t("Historical boundaries"))}</h2><button type="button" class="icon-btn bd-close" aria-label="${esc(t("Close"))}" title="${esc(t("Close (Esc)"))}">✕</button></div>
-      <p class="bd-muted">${esc(t("How the provinces split and merged: the North from 1965, the whole country from 1976. Use the slider or the arrow keys; ◀ ▶ step one change at a time."))}</p>
-      <div class="bd-step"><button type="button" class="tl-btn bd-prev" aria-label="${esc(t("Previous change"))}" title="${esc(t("Previous change"))}">◀</button>
-        <input type="range" class="bd-range" min="${y0}" max="${y1}" step="1" aria-label="${esc(t("Year"))}">
-        <button type="button" class="tl-btn bd-next" aria-label="${esc(t("Next change"))}" title="${esc(t("Next change"))}">▶</button></div>
-      <div class="bd-ticks" aria-hidden="true">${ticks}</div>
-      <div class="bd-cap" aria-live="polite" aria-atomic="true"></div>
-      <p class="bd-muted bd-note" hidden></p>
-      <div class="bd-legal"></div>
-      <ul class="bd-cards"></ul>
-      <details class="bd-approx"><summary>${esc(t("Approximations on this map"))}</summary><ul></ul></details>
-      <details class="bd-plist"><summary></summary><ul class="bd-provs"></ul></details>
-      <p class="bd-muted">${esc((VI && D.rules_vi ? D.rules_vi : D.rules).districts)}</p>
-    </div>`;
-    q(".bd-close").addEventListener("click", () => app.setMode(null));
-    q(".bd-prev").addEventListener("click", () => show(cur - 1));
-    q(".bd-next").addEventListener("click", () => show(cur + 1));
-    q(".bd-range").addEventListener("input", (e) => { const k = byYear(+e.target.value); if (k !== cur) show(k); });
-  }
-
-  app.registerMode(MODE, {
-    enter(p) {
-      app.timeline?.replay?.close?.();
-      saved = keep();
-      if (D) go(p?.frame);
-      else load().then((d) => { if (d && app.mode === MODE && !dock) go(p?.frame); });
-    },
-    exit() {
-      const hadFocus = !!dock?.contains(document.activeElement);
-      fx?.tween?.(); fx = null;
-      cur = -1;
-      if (saved) { applyBorders(saved); saved = null; }
-      if (dock) { dock.classList.remove("bd-dock"); dock.innerHTML = ""; dock = null; app.ui.undock("right"); }
-      if (hadFocus) (opener?.isConnected ? opener : btn)?.focus?.();
-    },
-  });
-
-  async function open(v, { focus = true } = {}) {
-    if (!(await load())) return false;
-    const k = resolve(v);
-    if (app.mode !== MODE) {
-      opener = document.activeElement;
-      app.setMode(MODE, { frame: k });
-    } else if (k !== cur) show(k);
-    if (focus) q(".bd-range")?.focus({ preventScroll: true });
-    return true;
-  }
-  const btn = app.ui.addTopButton?.({ id: "btn-borders", menu: true, section: "map", icon: "⌗", label: t("Historical boundaries"),
-    title: t("Province boundaries from 1965 to 2026: how the provinces split and merged"),
-    onClick: () => (app.mode === MODE ? app.setMode(null) : open(null)) });
-  app.on?.("mode", ({ name }) => btn?.setAttribute("aria-pressed", String(name === MODE)));
-
-  app.hash.register("borders", {
-    get: () => (app.mode === MODE && D && cur >= 0 ? D.frames[cur].id : null),
-    set(v) {
-      if (!v) { if (app.mode === MODE) app.setMode(null); return; }
-      open(v, { focus: false });
-    },
-  });
-
   app.borders = {
-    /** Open the mode at a frame id ("1991-08") or a year (the last change dated in or before it). */
-    show: (v) => open(v),
-    close: () => { if (app.mode === MODE) app.setMode(null); },
+    load,
+    /** Apply frame k (animated from the frame shown before, if any). */
+    apply: (k, o) => show(k, o),
+    /** Back to the map's own borders. */
+    clear,
+    diffBox,
+    resolve: (v) => (D ? resolve(v) : -1),
+    get data() { return D; },
+    /** Old entry point: the journey "Bản đồ qua các thời kỳ" at a frame id or a year (null: its first frame). */
+    show: (v) => app.journeys?.open("borders", { frame: v }),
+    close: () => { if (app.journeys?.current?.id === "borders") app.journeys.close(); },
     get frame() { return D && cur >= 0 ? D.frames[cur].id : null; },
     get changed() { return fx?.n || 0; }, // hexes lit by the last step (debugging)
     frames: async () => ((await load())?.frames || []).map((f) => ({ id: f.id, date: f.date, count: f.count })),

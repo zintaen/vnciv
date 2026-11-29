@@ -13,5 +13,5 @@ assert.equal(score(it("Ranh giới 1991-08"), norm("991")), 3); // a plain subst
 assert.equal(score(it("Dân số"), norm("xyz")), -1);
 assert.equal(score(it("Dân số"), ""), 0); // empty query: everything
 // a label prefix beats a keyword hit
-assert.ok(score(it("Measure a distance"), norm("meas")) < score(it("Radius", "measure circle"), norm("meas")));
+assert.ok(score(it("Season calendar"), norm("seas")) < score(it("Rice", "seasons calendar"), norm("seas")));
 console.log("guide palette ok");

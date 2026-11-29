@@ -883,7 +883,8 @@ the counties.json column and this file, so the three always agree.
 ### borders_history.json (lazy)
 
 The province map at each change from 1976 to 2026, and before that the North's provinces of 1965 and 1968, for the
-Historical boundaries mode (`web/js/ext/borders`, hash `borders=<frame id | year>`). Built by
+journey "Bản đồ qua các thời kỳ" (`web/js/ext/story/journeys.js`, drawn by the engine in `web/js/ext/borders`; the old
+link `borders=<frame id | year>` opens the journey at that frame). Built by
 `pipeline/build/ext_borders.py` from sources `borders_legal` (the 1965 and 1968 texts of the DRV National Assembly's
 Standing Committee and the National Assembly resolutions of 1975–2008: Wikisource, and thuvienphapluat.vn / vbpl.vn
 via the Internet Archive),
@@ -924,8 +925,11 @@ change's `evidence` sentence is not in its downloaded source file.
   Vĩnh Linh / Gio Linh and Quảng Bình / Quảng Trị boundaries (tests check the North of 1968 against the 1976 map and the
   25 names of the 1975 list).
 * Province names are those of the time; `from`/`plus`/`minus` name 2020 units ("Huyện Mê Linh (Hà Nội)").
-* Browser handle `app.borders`: `show(idOrYear) → Promise<bool>`, `close()`, `frame` (current id or null),
-  `frames() → Promise<[{id, date, count}]>` (e.g. a "see this year's boundaries" link from the History list).
+* Browser handle `app.borders` (phase J: an engine, no dock or mode of its own): `load()`, `apply(k, {animate})` (frame k
+  replaces the map's borders, outlines and names; the hexes that changed since the frame shown before glow, the old
+  lines fade), `clear()` (the map's own borders back), `diffBox(a, b)` (the box of the hexes that changed, or null),
+  `resolve(idOrYear) → k`, `frame` (current id or null), `frames() → Promise<[{id, date, count}]>`; `show(idOrYear)` /
+  `close()` open / close the journey (e.g. "see this year's boundaries" in the History list).
 
 ## sources.json
 
@@ -985,7 +989,9 @@ off();   // or app.unregisterStaticLayer("roads" | layer)
 ```
 
 * `o` = `{Rpx, s, dpr, lod, lens, selectedCity, showResources, snapshot, app, cells, range: {r0, r1, c0, c1},
-  world(), screen(), toScreen(x, y) → [css px]}`. `cells` are the visible cell indices; `o.screen()` switches ctx to
+  world(), screen(), toScreen(x, y) → [css px], label(x0, y0, x1, y1) | null}`. A layer that draws labels reports each
+  drawn label's box (screen css px, text + halo / plaque) with `o.label?.(x0, y0, x1, y1)`: from hex radius 8 px the
+  `belowLabels` motion items are clipped out of those boxes, so the label shows above them. `cells` are the visible cell indices; `o.screen()` switches ctx to
   screen css px of the cache canvas (use `o.toScreen`), `o.world()` back. Use sprites (`render/art/sprites.js`
   getSprite/drawSprite) for anything richer than a few paths.
 * Built-in z steps: `WATER 10`, `LAND 20` (land tiles), `GRID 30`, `GLYPHS 40` (terrain), `RIVERS_BORDERS 50`, `CITIES 60`
@@ -1034,8 +1040,8 @@ links). `options: [{value, label}]` makes a toggle a radio row (the palette: def
 **Esc.** `app.ui.esc.register({id, isOpen() → bool, close(), el?}) → {opened(), remove()}` (app/api.js
 `createEscStack`): Esc closes the topmost open layer only, one per press, in the order the layers opened. Every panel,
 card, dialog, sheet, mode and tool registers once; an opening is noticed from `el` (its `hidden` / `open` attribute,
-watched), by a scan after each click, key and focus change, or by calling `opened()`. Core layers: Help, the Almanac,
-search, Share, the yield reports, the Map panel, the More menu, the status chips, the active mode (`onEscape()` as
+watched), by a scan after each click, key and focus change, or by calling `opened()`. Core layers: Help,
+search, Share, the Map panel, the ⋯ menu, the status chips, the active mode (`onEscape()` as
 before) and the selection panel. `app.ui.esc.top()`, `.escape()` and `.list()` (open ids, top last) are for tests.
 Tips never take Esc (any key just puts a tip away). The focus-trapping cards (welcome, author, video, embed) handle Esc
 themselves. Legacy `app.on("escape")` handlers still run, but only when nothing on the stack is open: use the stack.
@@ -1044,18 +1050,33 @@ themselves. Legacy `app.on("escape")` handlers still run, but only when nothing 
 `<div class="panel cond-chip"><button class="cond-btn" aria-expanded>…</button><div class="cond-more" hidden>…</div>`;
 main.js opens one chip's details at a time (a click elsewhere or Esc closes them). The row is the `tl` slot's first item of the layout manager (see Layout): register a floating panel there instead of placing it by hand.
 
-**Top-bar buttons.** `app.ui.addTopButton({id, icon, label, onClick, title, menu?, section?}) → button`: a button before the
-"Thêm ▾ / More ▾" menu; `menu: true` puts it in that menu instead (role=menuitem), at the end of its labelled section
-(`section`: "data" Dữ liệu, "map" Trên bản đồ (default), "share" Chia sẻ, "app" Khác for the phone-only items; each a
-role=group, hidden while empty). Ids, `click()` and `focus()` keep working; focusing an item of the closed menu lands on `#btn-more`, and
-`aria-pressed` on an item becomes `menuitemcheckbox` / `aria-checked`.
+**Top bar (phase J).** Flag · yields row · search · four primary buttons, in this order: `#btn-game` "🎮 Nhập vai /
+Role-play" (accent colour; a badge with the live online count while `app.game.counts.total` > 0), `#btn-journeys` "🎬
+Hành trình / Journeys", `#btn-data` "📊 Số liệu / Data", `#btn-more` "⋯" (a WAI-ARIA menu: Chia sẻ & tải về, Trợ giúp,
+Ngôn ngữ, Ủng hộ / Tác giả; on phones also Số liệu and the minimap). The three slots are static in index.html
+(`.tb-primary`, space reserved from the first paint: no layout shift); main.js gives them their icon and short label.
+The Map (layers) button stays in the bottom row. Phones: the top bar keeps the flag and the yields; the bottom row is
+`#btn-lenses` 🗺 Bản đồ · `#btn-search-b` 🔍 · `#btn-journeys-b` 🎬 · `#btn-game-b` 🎮 · `#btn-more-b` ⋯ (the two middle
+ones click their top-bar slot).
+**Claiming a slot.** `app.ui.addTopButton({id: "btn-game" | "btn-journeys" | "btn-data", onClick, title})` fills that slot
+instead of adding a button (`menu`, `section`, `icon` and `label` are ignored: the bar keeps its own; `title` becomes
+the tooltip and the spoken name after the label) and returns the slot's button; a later call with the same id replaces
+the handler. A click on a slot before its extension has claimed it is held and replayed once it does (`btn-game`
+also hurries the late-loaded game module). `aria-pressed` set on a slot shows it as pressed. J1 (ext/story, "🎬 Hành
+trình") registers `btn-journeys` this way; ext/game registers `btn-game` (its `menu: true` is ignored); ext/analysis
+registers `btn-data`.
+**Other top-bar buttons.** `app.ui.addTopButton({id, icon, label, onClick, title, menu?, section?}) → button` with any
+other id goes into the ⋯ menu (role=menuitem), at the end of its labelled section (`section`: "share" Chia sẻ, "data"
+Dữ liệu, "map" Trên bản đồ (default), "app" Khác; each a role=group, hidden while empty): the bar itself never grows
+past four buttons (`menu: false` is treated like `menu: true`). Ids, `click()` and `focus()` keep working; focusing an
+item of the closed menu lands on `#btn-more`, and `aria-pressed` on an item becomes `menuitemcheckbox` / `aria-checked`.
 Default map layers (no `layers=` in the URL), the "Sinh động / Lively" preset: roads, rail, hubs, rivers, wonders,
 places, moving traffic, ambient, the living switches (trees, homes, seasons, boats, tet; on phones too), the GFS
 weather layer with its wind flow and lightning, street life, and military on (plus the Display settings day–night and living tiles); everything else off.
 **Presets.** "Show on the map" opens with three presets (app/api.js `PRESETS`, a segmented control with
 `aria-pressed`): "Gọn / Clean" = roads, rail, rivers, places; "Sinh động / Lively" = the default set above; "Toàn cảnh /
 Everything" = Lively plus peaks, passes, lakes, gates, parks, crafts, festivals, battles, relics, worship, hospitals,
-universities, markets, beaches, reserves, metro, bridges and communes. A preset turns every other switch off, never
+universities, markets, beaches, reserves, metro, bridges, communes, land-farms and wildlife. A preset turns every other switch off, never
 touches military or the Display settings (`PRESET_KEEP`, group `display`), and is one re-render and one debounced hash write (`layers=` as usual, so a
 shared link still sets the switches). `app.ui.mapPreset()` → the preset the layer switches match, or null ("Tuỳ chỉnh /
 Custom"; preferences such as hexlife are not compared). Groups other than display, transport, geography and living start
@@ -1195,7 +1216,9 @@ registered item's `active()` is true, and only while motion is enabled.
 * `app.motion.on("change", fn(enabled))` → off(): `enabled` flipped (switch, reduced-motion setting, tab hidden /
   shown). When the switch goes off or reduced motion comes on, every running tween jumps to its end first; a hidden tab
   only pauses them (they carry on when it is shown again).
-* `app.motion.register({id, z, active() → bool, draw(ctx, cam, app, f), ambient = true})` → unregister(). Same id
+* `app.motion.register({id, z, active() → bool, draw(ctx, cam, app, f), ambient = true, belowLabels = false})` → unregister().
+  `belowLabels: true` (people, street, flows, traffic sprites): from hex radius 8 px the item is clipped out of the
+  cached map's label boxes (static layers' `o.label`), so place names and plaques read above it. Same id
   again replaces the item. `draw` runs on **every** frame the map draws (whatever caused it), in the world transform
   (km, like `registerOverlay`); `z < 100` draws under the city banners, `z ≥ 100` above them. Keep `draw` cheap when
   there is nothing to show (cull to `cam.view()` first). `f` (one reused object; don't keep it):
@@ -1224,7 +1247,7 @@ gets one glint sweeping around it (1.1 s, `render/map.js isAnimating`); the sele
 slide / fade in with CSS (off under `.no-motion` and reduced motion); flights keep camera.js's ease-in-out and land
 instantly under reduced motion.
 
-- `app.motion.pause(bool)`: stop the loop's frame requests while another view covers the 2D map (the 3D view uses it); `pause(false)` resumes.
+- `app.motion.pause(bool)`: stop the loop's frame requests while another view covers the 2D map (the role-play mode uses it); `pause(false)` resumes.
 - `app.motion.idle`: true while the window is not focused (another app or tab in front); ambient items hold still then, and focus or any input asks for a frame. There is no pause after a period without input (Anh, 2026-11-29); a hidden tab stops everything through `enabled`.
 - `app.motion.frameCap(gapMs)` → `{due(), drew()}`: the shared frame cap (30 fps everywhere; Anh: no battery saving) the ambient items use; `due()` is true when a frame may be drawn, else it arms a timer that re-checks when it fires.
 
@@ -1276,7 +1299,7 @@ a body class / style / child change and any `hidden` change under `<body>`; each
 | tc | 0 3D panel (ambient 2) |
 | bl | (minimap, fixed) · 1 "3 things to try" (ambient 2) |
 | br | (legend ambient 5, rice card ambient 3, year bar and Map button fixed: #lens-area's column) · phones: 1 rice card |
-| bc | 0 replay bar (user) · 1 time-lapse card (user) |
+| bc | 0 replay bar (user) · 1 time-lapse card (user) · 0 journey card (fixed; the replay bar, minimap, and on phones the legend and timeline card, hide during a journey) |
 | — | #attrib-mini (ambient 9: out of sight under a full sheet). Not managed: transient popups (the Map panel, menus, search results, Share, the tooltip, tips), dialogs, the hex and commune cards (anchored to the map; the hex card steers around `rects()`). |
 
 ## Phase D extensions (geo, living, story, atmos)
@@ -1312,13 +1335,31 @@ Each lives in `web/js/ext/<name>/`, adds its toggles with `app.ui.addMapToggle` 
   click or tap, or "Bỏ qua / Skip", ends it. The welcome card opened meanwhile by main.js stays hidden under it
   (`body.intro-on`) and gets its focus at the end; `app.emit("intro:done")`, `app.intro.active`. `?intro=1`
   plays it anyway (not in an embed).
-- **view3d** polish: land tops carry a hillshade of each hex's slope (six-neighbour least squares, `HS_Z` 6×, the
-  walls' north-west light; terrain view only, lens colours stay unshaded); orbit, pan and zoom ease toward where
-  the input put them (`SMOOTH`); the entry view is tilted `TILT` 0.84 and turned `YAW0` −0.32 rad (a third of it
-  on portrait screens).
-- **story**: hash keys `story=<chapter id>&step=n` (doimoi, mekong, yagi, p34, bachdang, thanglong, railway, expressway, bacninh,
-  hcmc, forest, unesco, sea, ageing, floods, highlands, rice, tet, quockhanh, thongnhat, bao2025; `app.story.chapters`), chapters
-  grouped by `theme` (occasion | history | growth | nature | people) in the picker; an occasion chapter (occasions.js) carries
+- **view3d**: removed in phase J (Anh 2026-11-29: the 2D map and the role-play mode are the focus). An old
+  `view3d=1` link is read and dropped (ext/explore registers it as a dead key with `measure` and `travel`).
+- **story → journeys** (phase J, Anh 2026-11-29: Fly over Vietnam, Stories and Historical boundaries merged into "🎬 Hành
+  trình / Journeys"; `ext/story/reel.js` (pure, `reel.test.mjs`) + `journeys.js`). One journey per chapter (doimoi, mekong,
+  yagi, p34, bachdang, thanglong, railway, expressway, bacninh, hcmc, forest, unesco, sea, ageing, floods, highlands, rice,
+  tet, quockhanh, thongnhat, bao2025: a shot per step), `fly` (the tour stops of `ext/tour/stops.js`) and `borders` (the 16
+  frames). Categories (a rule in reel.js: the chapter theme, routes = Bay qua, hazards and boundaries their own): Bay qua ·
+  Lịch sử · Thiên tai · Lễ Tết · Kinh tế · Ranh giới. Length: 7.5 s a shot (a storm or merger replay counts twice), clamped to
+  60–90 s; each shot flies the camera (camera.js zoomPath, ≤ 45 % of the shot, then a slow drift), sets the step's theme,
+  year, layers, highlight and replay, and shows the card (facts + sources; layout manager `journey`, slot bc, fixed).
+  The day–night shading shows an illustrative hour (fly 16:30, Tết 19:30, other occasions 09:00 on their date, else
+  10:00; said on the card). Clock: ≤ 30 fps (a timer, then one animation frame placing the camera before the map's own
+  frame), zero frames while the window is unfocused or hidden (a running storm / merger replay is held with it, through
+  its bar's pause); Effects off = a slideshow (Next steps). Library: a dialog with a preview per journey (the map drawn
+  once at its key frame by `render/snapshot.js`, terrain, cached in localStorage `vnciv-jprev:2:<lang>:<id>:<shots>`),
+  search (accents ignored) and category chips. End: "Chơi tiếp trong Nhập vai" (`app.game.open({city})` with the role-play
+  scene nearest the journey's last framed place: the game opens where the player is and suggests the trip, no teleport),
+  "Tải video 15 giây" (`app.video.open(el, {kind: "journey", opt: id})`), again, other journeys, and the old chapter
+  endings (fly-along, Season calendar, travel times, the 1976 borders). Optional soundtrack (ext/timelapse/sound.js,
+  synthesised; off until pressed). Mode `story`; top-bar slot `btn-journeys`. Hash `journey=<id>&js=<shot, 1-based>`;
+  the old `story=<chapter>&step=n`, `tour=1` and `borders=<frame | year>` open the same place and are rewritten.
+  Handles: `app.journeys` (`list`, `byId`, `open(id, {at, frame, still})`, `close`, `openLibrary`, `prepare`, `play`,
+  `pause`, `seek(ms)`, `next`, `prev`, `current`, `shot`, `t`, `total`, `ended`), `app.story` (`chapters`,
+  `open({kind: "chapter", ch, i})`, `openPicker`, `view`), `app.tour` (`start`, `stop`, `active`). Chapters are
+  grouped by `theme` (occasion | history | growth | nature | people); an occasion chapter (occasions.js) carries
   `next` (its next date, Vietnam's calendar day; Tết from living.json) and `soon` (today is from 30 days before Tết to 7 after,
   or 14 days before a fixed holiday to 3 after), and the Occasions group lists the current one first; a chapter's `events`
   adds history.json ids to its "Related events", a chapter's data files loaded when it opens. The old links `story=split&cmp=…` and
@@ -1363,7 +1404,7 @@ Each lives in `web/js/ext/<name>/`, adds its toggles with `app.ui.addMapToggle` 
   open card's cell (-1 = none).
 - **video** (`ext/video/`, phase F): "Tải video 15 giây / Download a 15-second video" (the "Chia sẻ & tải về / Share &
   download" popover: link, image, video, embed, data):
-  a story chapter (one segment per step), a storm replay, the 63→34 merger, the historical borders (one per frame), a
+  a journey (one segment per shot: a chapter, the flight, the borders frames), a storm replay, the 63→34 merger, a
   fly-along or the current theme year by year (only the years its series has figures for: `plan.js seriesYears`,
   e.g. exports 2024–2025), at 9:16 (1080×1920) or 16:9 (1920×1080), 30 fps, 13.5 s of map plus
   a 1.5 s end card. Drawn frame by frame off-screen (`render.js`: the map framed like `app.visibleArea()`, overlays,
@@ -1371,17 +1412,22 @@ Each lives in `web/js/ext/<name>/`, adds its toggles with `app.ui.addMapToggle` 
   `performance.now()` and holds `requestAnimationFrame` (restored in a `finally`); a replay's time scale is set so it
   ends on the segment's last frame. H.264 via WebCodecs, muxed by `ext/video/mp4.js` (also used by web/dev/trailer);
   no WebCodecs H.264 = a message, no file. File `vietnam-<subject>-<9x16|16x9>.mp4`. The app's theme, year, mode,
-  story step and camera are put back afterwards. Hooks: `app.overlays()`, `app.explore.flyer.seconds`, share.js
+  journey shot and camera are put back afterwards. Hooks: `app.overlays()`, `app.explore.flyer.seconds`, share.js
   `makerBadge`. Debug handle `app.video` (`plan(kind, opt)`, `render(plan, fmt)`).
 - **explore** (`ext/explore/`): photos in the hexlife card (Wikimedia Commons via the MediaWiki API, fetched only when a
   card opens, cached per cell / place; only CC0, public domain, CC BY and CC BY-SA files, each with author, licence and
   file-page link; CSP allows `connect-src https://commons.wikimedia.org https://www.wikidata.org` and `img-src
   https://upload.wikimedia.org https://thumb.wikimedia.org`); a search pick of a point or city and a click on an everyday
-  place / geography site / wonder open the card with that place's name. "Đo & phạm vi / Measure & range" (one More-menu item,
-  `#btn-measure`): three tabs in the right dock, each an app mode: `measure` (great-circle path), `radius` (hex-level
-  counts inside a circle), with hash key `measure=x,y;x,y…` or `measure=r<km>@x,y`, and `travel` (ext/travel); the
-  radius centre and the travel origin carry over between tabs; `app.explore.toolHead(tab)` and `app.explore.dock(panel,
-  label)` give a tab its head and its dock. "Bay dọc tuyến / Fly along the route" (`app.explore.fly("rail_ns" | "mekong"
+  place / geography site / wonder open the card with that place's name. "Đo & phạm vi / Measure & range" (path,
+  radius, travel time) was removed in phase J; old `measure=…` and `travel=…` links are registered as dead keys (read,
+  ignored, dropped at the next hash write). What stays of it is the province panel's **"Đi từ đây (ước tính) / Getting
+  there (estimate)"** section (`.xp-trip`, before the panel foot, figures tab only): from the province's centre node of
+  `data/game/travel.json` (kind `centre`, `state_abbr`) to Hà Nội (`hn`) and TP. Hồ Chí Minh (`hcm`), the shortest
+  network km by rail and by road (Dijkstra over that mode's legs, `geom.js routeKm`) and a direct flight's km (an air
+  leg between the two nodes; connections are not offered), with a driving time = road km ÷ `data/travel.json`
+  `speeds.car.national` (80 km/h, Circular 38/2024 legal maximum on national roads), labelled as an optimistic
+  non-stop estimate, not a timetable. travel.json (~98 kB gzipped) is fetched the first time a province panel opens.
+  "Bay dọc tuyến / Fly along the route" (`app.explore.fly("rail_ns" | "mekong"
   | "red")`, hash `fly=<id>`): the last step of the railway, Mekong and Thăng Long stories; the "Lịch mùa / Season
   calendar" panel (`app.explore.seasons.open() / close() / setMonth(y, m)`; a Map-panel button row `seasoncal`, group
   `living`, `action: true`), whose month is the one month control (it drives the Rice seasons layer through
@@ -1396,17 +1442,29 @@ Each lives in `web/js/ext/<name>/`, adds its toggles with `app.ui.addMapToggle` 
   first-use tip, the checklist again from the top, every tip once more (Help → "Bắt đầu / Getting started" calls the last two). `palette.js` is the index behind the search box's non-place groups (see **Search**; the
   separate Ctrl K dialog and "Tìm mọi thứ" menu item were merged into the one box in round 16). localStorage
   `vnciv-guide` = `{seen: [tip ids], try: {done: [], closed}}`.
-- **analysis** = the "Dữ liệu & so sánh / Data & compare" hub (phase G; More menu, section `data`):
-  `app.analysis = {open(view, opts), legacy(v), download(lensId, opts), view, themes(), split}`; `view` is the open
-  tab: `"overview"` (the advisors, opened through `app.advisors.open`), `"rank"` (bars, or with `tbl` the sortable
-  table: aria-sort, filter, copy; CSV/JSON), `"chart"`, `"scatter"`, `"pair"` (two provinces, story/pair.js rows, both
-  outlined) or `"split"` (story/split.js is the engine), or null. A per-hex lens is a theme ranked by each province's
-  mean of its hexes (said in the UI and the CSV note); a category lens is not. Hash keys: `an=chart&p=<abbr | 63-iso>`,
-  `an=rank` (uses `lens` / `year`, plus `s=<series>` when no lens, `tb=1` the table), `an=scatter&x=<id>&y=<id>`,
-  `an=pair&pp=A,B`, `an=split&cmp=<lens|terrain>~<year|now>`, `an=overview`, and `lv=63|34`. Entry points: the More
-  menu, the province panel's "📈 Biểu đồ" / "⇆ So sánh với…" tabs, one "Xếp hạng / bảng ›" legend link (none on
-  Terrain), the Share popover's "Tải dữ liệu". `app.tableView = {open(), close()}` (the old table view) opens the rank
-  table for the current lens and returns false on Terrain. ext/tableview keeps only the palettes.
+- **analysis** = **"📊 Số liệu / Data"** (phase J: the former "Dữ liệu & so sánh" hub, the national reports that were
+  a popover under the yields row, and the Almanac that was a dialog, in one left dock; the top bar's `#btn-data` slot):
+  `app.analysis = {open(view, opts), legacy(v), download(lensId, opts), view, stat, themes(), split}`. Six tabs
+  (`.an-tabs`, buttons with `aria-pressed`): **Toàn quốc** `"nation"` (a national stat: population, the yields,
+  unemployment, `opts.stat`; ui/yieldReport.js `createReports` → `app.reports = {build, html, click, keydown, stats}`,
+  then the advisors' overviews), **Tỉnh/thành** `"chart"`, **So sánh** (three views under one tab, a sub-row `.an-sub`:
+  `"scatter"`, `"pair"` (story/pair.js rows, both outlined), `"split"` (story/split.js)), **Xếp hạng** `"rank"` (bars,
+  or with `tbl` the sortable table: aria-sort, filter, copy), **Tải về** `"download"` (every CSV / JSON in one list:
+  a theme's ranking for a year, every year of it, one place's series, two themes) and **Nguồn** `"sources"` (the
+  Almanac's pages, ui/pedia.js `pediaPages` → `app.pedia = {pages: {keys, page(k), slug(k), label(k), html(k)},
+  open(page)}`, `opts.page` a key or slug). `view` is null when closed; `stat` the National tab's stat or null. A
+  per-hex lens is a theme ranked by each province's mean of its hexes (said in the UI and the CSV note); a category lens
+  is not. Hash keys: `an=nation&st=<stat>`, `an=chart&p=<abbr | 63-iso>`, `an=rank` (uses `lens` / `year`, plus
+  `s=<series>` when no lens, `tb=1` the table), `an=scatter&x=<id>&y=<id>`, `an=pair&pp=A,B`,
+  `an=split&cmp=<lens|terrain>~<year|now>`, `an=download`, `an=sources&pg=<about|yields|provinces|terrain|lenses|resources|sources>`,
+  and `lv=63|34`. Old links: `an=overview` opens `nation`; `almanac=<page>` / `pedia=<page>` open `sources` and are
+  rewritten as `an=sources&pg=`. Entry points: `#btn-data` (the selected place's charts, else Toàn quốc), the yields
+  row (each stat opens Toàn quốc on it and shows pressed; a second click closes), `app.pedia.open(page)` (the panels'
+  "Nguồn số liệu ›" link, the advisors' source links), the province panel's "📈 Biểu đồ" / "⇆ So sánh với…" tabs, one
+  "Xếp hạng / bảng ›" legend link (none on Terrain), the Share popover's "Tải dữ liệu" (the Download tab), search.
+  A click before the extension has installed is replayed (`app.emit("analysis:ready")`). `app.tableView = {open(),
+  close()}` (the old table view) opens the rank table for the current lens and returns false on Terrain. ext/tableview
+  keeps only the palettes.
 - **Province panel tabs** (ui/statePanel.js): `addStateTab({id, order, icon, label, title?, pane?(el, idx), run?(idx)})`
   → remove; `showStateTab(id)` ("data" = the figures). "Số liệu" first, then chart (20), compare (30), ask (40).
 
@@ -1420,10 +1478,8 @@ Each lives in `web/js/ext/<name>/`, adds its toggles with `app.ui.addMapToggle` 
 - **travel.json** (`pipeline/build/ext_depth_travel.py`): `{bands: [30, 60, 120, 240] (min), speeds: {car|motorbike:
   {expressway, national, local}} (km/h, null = not allowed), quotes (the source sentences the speeds were read from),
   links, rules}`. Speeds: Circular 38/2024/TT-BGTVT legal maxima; motorbikes off expressways (Law 36/2024/QH15 Art. 25.3).
-- **travel** (`ext/travel/`): mode `travel` ("Thời gian đi" tab of "Đo & phạm vi"), Dijkstra over the hex graph in a module
-  worker (`iso.js`, fallback on the main thread): infrastructure.json road links at their class speed, any two
-  neighbouring Vietnamese land hexes at the local speed, never foreign land, water only along a road link. Bands drawn as
-  a static layer (`travel`, z 52). Hash `travel=x,y,car|motorbike`. `app.travel = {state, open(x, y, mode)}`.
+- **travel** (`ext/travel/`, the travel-time map): removed in phase J with "Đo & phạm vi"; travel.json's speeds now label
+  the province panel's travel section (ext/explore, above).
 - **npc** (`ext/npc/`): one fictional guide per province (`lines.js`: templates filled from states.json, relics, geo,
   seasons, living, disasters, history and the Story chapters; every line carries its source). The province panel's
   "💬 Hỏi hướng dẫn viên" tab; the greeting and rank lines carry no figure the "Số liệu" tab already shows. The 💬 badges
@@ -1542,6 +1598,72 @@ Every level adds up to the same totals (tests/test_h3grid.py; the JS reader read
   (≤ 3000 entries) so places seen once work offline. Hover: tooltip; touch: the same as a card (`app.layout` "h3-card",
   user; legend "h3-legend", ambient, top right). Archive URL: the manifest's `url`; on localhost `dev_url`; `?h3=r2` /
   `?h3=dev` override. CSP `connect-src` lists `https://tiles.atlasvn.online`. Debug handle `app.h3`.
+
+## Phase K, the seamless 2D map (no hex look; real boundaries)
+Anh, 2026-11-29: the 2D map drops the hex look entirely (visual only). The hex grid stays for computation, data
+(world.json, lenses' values per cell) and hit-testing; nothing on screen outlines a hex.
+- Base: render/art/base.js `baseField(w, cols)` blends the terrain colours (w.terrainColors: cover, elevation tint,
+  per-hex hill shading) into one continuous raster (3 px per hex, water filled from the nearest land, box blur ≈ half a
+  hex; ~0.5 MP, built once per world, ~50 ms desktop) drawn by render/map.js over the land tiles, cut to the smoothed
+  shore, fading in from hex radius 3 to 5.5 px (national zoom keeps the crisp tiles). Under a lens the same field is
+  built from the lens colours (w.rgb, once per lens/band). `w.smoothBase` = the field was fully drawn this render
+  (water.js drawShore then skips its land lobes; terrain.js textures/fields and living/seasons.js use smooth regions).
+- Smooth regions: base.js `regionLoops(grid, keyOf, iters, cells?)` / `smoothRegions(w, name, keyOf)` outline groups of
+  hexes with Chaikin curves through the hex-edge midpoints: land-cover texture families, field parcels (one orientation
+  per organic patch of ~7 hexes, `patchOf`), rice-season and flood fills, protected land and restricted ground
+  (sites.js prepareCellSet). The coast loops are ironed ([1 2 1] twice over the edge midpoints) before Chaikin.
+- Real outlines: web/data/admin_geo.json (pipeline/build/ext_basemap.py; sources hdx_cod_ab_vnm 2025 for the 34,
+  hdx_cod_ab_vnm_2020 for the 63; 262 kB, 89 kB gzipped, lazy after the first frame by ext/basemap):
+  `{version, q, rules, sources, "34": {arcs, units: [{i, r}]}, "63": {…}}`, TopoJSON-style shared arcs (delta-encoded
+  ints of map units × q, Douglas–Peucker 0.3 km), `i` = index into world.json states (34) / counties (63), `r` = rings
+  of signed arc refs (~k = arc k reversed); reefs east of 109.6° E left out. render/art/admin.js decodes it
+  (`decodeAdmin`, `ringPoints`, `classifyArcs`: inner / land border / coast, `prepareAdmin`, `adminLevel(w)`,
+  `lensLevel(w, lens)`, `unitColours`). ext/basemap sets `w.admin`, fills world.js stateOutline's cache
+  (`w.stateOutlines`, the selection glow on the real border) and `w.provinceAt(x, y)` (main.js click: the province
+  whose outline holds the point, else the hex owner).
+- Borders: with w.admin and the map on the 34 or the 63 (adminLevel), render/map.js draws a colour band inside each
+  unit along its land borders (none along the coast), the inner borders and the national land border on the real
+  outlines; a historical frame of ext/borders (other hex divisions) keeps the hex-edge drawing.
+- Lenses: a lens whose values are constant per province (or per former province) is filled on the real outlines (mean
+  lens colour per unit) over the lens field; any other lens is the smooth field itself (a heatmap). Legends unchanged.
+- Detailed grid (ext/h3): each tile's cells painted once per theme into a small raster (2.5 px per cell), blurred,
+  drawn scaled with bilinear smoothing and cut to the land: a smooth heatmap; the cells stay for the tooltip/card.
+- Overlay: hover = a soft round glow (main.js hover cell; ext/hexlife lift), the selected city a ring; no hex outline.
+- Terrain stamps: trees, clumps, tufts, palms, sage and rocks scatter up to ~0.4 R off their slot (terrain.js SCATTER).
+- Surf: water.js `surfArcs(w)` (cached broken crests of 5–11 smoothed points along the sea shore with water-side
+  normals) and `traceSurfArc(ctx, A, k, d)` (ends curl to the shore); ext/motion ambient and ext/land surf use them.
+- Map key (tooltips and switch titles): national parks = green dotted outline (protected areas, wonders.json natural
+  sites with cells); restricted military ground = red dashed outline with light hatching (military.json ranges ≥ 5 km²);
+  the coloured band inside a border = that province's colour (world.js colourRegions / adminBorders).
+- Checks: web/js/render/art/base.test.mjs (tests/test_basemap.py): field covers every land hex and no open sea; region
+  loops; ≥ 90% of crest points with land inland and sea seaward; admin_geo levels, closed rings, arc classes, lensLevel.
+
+### Phase K, craft on the drawn map (flows, traffic, street)
+- Every position the ambient layers animate comes from pure helpers (flows/model.js, traffic/routes.js, street/geom.js)
+  checked in node against the map as drawn (web/js/ext/flows/onroad.test.mjs, tests/test_flows.py): road lights and
+  street vehicles within 0.06 hex of the road layer's pieces (improvements.js buildPieces, recorded through a Path2D
+  stand-in); trains on the drawn rail (railLine from motion_routes.json cells, incl. the 0.2-hex shift beside a road and
+  junction spokes); barges on the world.json river points; street river boats inside the drawn river width; ships and
+  fishing boats on sea hexes except within one hex of their harbour (an inland port's land stretch is hidden and fades
+  in at the water; side offsets clamped by the lane's room). Planes unconstrained.
+- No pop: craft fade over their route's ends or turn back at a chain's / river's end, fade in by zoom at each LOD
+  threshold; street density is cut by a stable hashed rank, scaled for all when the view holds more than MAX.
+- Night: road rhythm busy 18–21 h, 0.35 after midnight (never zero; illustrative). Head- and tail-lights, deck lamps,
+  lit train windows and headlights, plane navigation lights, drawn above the night shade (motion items `street-lights`
+  and `motion-traffic-lights` z 91; flows z 92).
+
+### Phase K, sprites and night life (ext/people, tools/blender/atlas)
+- data/sprites.json + sprites@2x.webp / @3x.webp (tools/blender/atlas/build_sprites.py → pack.py, Blender 5.3.0,
+  original models): 49 kinds. Pose kinds for the living map: `buffalo_graze` (8 headings × 2 frames: head down, head
+  up), `egret_stand` (8 × 2: standing, pecking), `plant` and `reap` (8 × 2, variants 0 nón lá / 1 áo bà ba), `carry`
+  (8 × 4 walk, rice sheaves on a pole). Pose kinds have fps 1; callers pick frame f with t = f + 0.5. One device
+  downloads one image + the index: ≤ 450 kB (347 kB @2x, 441 kB @3x; atlas.test.mjs).
+- Night life (illustrative hours, plan.js; places from data): night markets 17:30–23:00 at the OSM marketplaces of
+  poi.json named /chợ đêm|night ?market|phố đêm/i (29) plus one in four marketplaces in a city's core hexes; street food
+  16:30–23:30 on the core hexes; evening walkers 17:30–22:45 on the core hexes and round OSM parks (diversity.json). A
+  city's core = the cities.json footprint hexes nearest its seat, clamp(round(sqrt(population × urban) / 150), 3, 10),
+  water excluded. Darkness from daynight/sun.js elevation (smoothstep +2° → −5°). Everything fades (fadeRank,
+  fadeCount, ramp in plan.js; cross-fades speck → figure at 8–10 px, vector → sprite at 12–15 px).
 
 ## Role-play cities (G2: every province; pipeline/build/game_city.py, game_travel.py, game_passport.py)
 
@@ -1685,9 +1807,26 @@ sources, file}], stats}`. Stamp keys: `city:<scene id>` (the client's own), `won
   textures and the country layer load after the first frame (`world.late()`, `world.kitLife()` swaps the kit in).
   Starts score a street lined with kit houses ahead. Rides: the country tiles' roads, rail and rivers drawn along the
   way, kit trees (bàng, dừa, tre) within ~200 m of the track, the kit coach or fishing boat, a five-car train on rails.
-  The WebGPU path keeps the boxes (no drop shader there).
+* **G1.7 big-city facades** (geom.js `buildings().blocks`, world.js, gpu.js; pack `midrise`, loaded with the landmark
+  pack for hcm, hn and dn): near the player the kit also draws *kit blocks*: a glass tower (style "tower", ≥ 40 m:
+  every wall ≥ 3 m) with `tw_lobby`, `tw_glass` or `tw_fins` (4 storeys per module) and a `tw_crown`; an office (style
+  "mid" over 1,500 m²) the same on its street walls; a mid-rise shophouse block (other "mid", and a narrow mid-rise kit
+  house's other street walls) with `mr_shop` (blank sign panel), `mr_floor_ac` / `mr_floor_balc` columns (a balcony
+  scheme per block) and `mr_floor_sign` on the first two floors, capped by `mr_cap`; a colonial-era facade (not a nhà
+  ống or a tower, 7–26 m, within 220 m of a listed French-era landmark by Wikidata id: TP.HCM Notre-Dame cathedral,
+  Central Post Office, Opera House, City Hall, Fine Arts Museum; Hà Nội Opera House, Bắc Bộ Phủ, St Joseph's Cathedral,
+  National Museum of Vietnamese History; a styling rule, not a heritage map) with `co_ground`, `co_floor`, `co_cornice`.
+  "Street walls" = a road centre line within 18 m of a point 4 m out from the wall's middle. Each wall is cut into
+  ~4 m bays, modules scaled to the storeys; the walls carry `kitc` like the kit houses' fronts (the roof stays a box).
+  Kit houses of 15 m and more use the `mr_` modules too. Blocks within 240 m (phones 100) are drawn nearest first up
+  to 9,000 modules (phones 2,400); the drop radius is the smaller of the houses' and the blocks' cut-offs. The WebGPU
+  path draws the kit too: gpu.js rebuilds the kit material with the paints and drops the box faces in the fragment
+  mask (`kitc` vs `uKit`; `maskShadowNode` keeps the box's shadow). Traffic: a street under 160 m drives on through its
+  junctions (logic.js `extendRow`: the straightest street meeting each end, within 60°). Road rides: the coach and a
+  9 m road strip follow the drawn terrain (lifted every 10 m to the tiles' triangles under it and 5 m aside).
 * **Debug**: `window.__game` (`setHour(h)`, `firstMs`, `importMs`, `loadMs`, `cost`/`costU`/`costN`); `world.stats` adds
-  `bakeMs`, `aoMs`, `kitHouses`, `kit: {houses, r, poles}`; `world.kitHouses`, `world.life()` → `{vehicles, crowd, animals}`.
+  `bakeMs`, `aoMs`, `kitHouses`, `kit: {houses, blocks, modules, r, poles}`; `world.kitHouses`, `world.kitBlocks`,
+  `world.life()` → `{vehicles, crowd, animals}`.
 * **Worker**: rooms = the manifest's scene ids (bundled); a daily cron (`triggers.crons`) runs `auth.purge`: expired
   sessions and reset codes, spent rate-limit windows.
 
@@ -1734,6 +1873,57 @@ sources, file}], stats}`. Stamp keys: `city:<scene id>` (the client's own), `won
   scenes (visited provinces red), the counts; Web Share with the file where the browser allows, else Save PNG.
 * **Mode hooks** (mode.js, marked "G3 hook"): `import("./play.js")` after `bind()`, `play.entered(id, via)` in
   `enter`, `this.via = leg.id` around a trip's `enter`, the room's `events` handler, `play.detach()` in `exit`.
+
+### Social and journeys (G4b: worker/party.js, ask.js, presence.js; web/js/ext/game/party.js, journey.js, ask.js)
+
+* **Room sharding** (`worker/presence.js`): a scene holds at most `ROOM_CAP` 120 sockets per Durable Object; past it
+  the scene spills into shards `"<scene>~<k>"` (k = 1…7; shard 0 keeps the G0 name, so `idFromName("hcm")` is
+  unchanged). `GET /api/presence?room=<scene>[&pref=<k>]`: the Worker asks the Counter (`POST https://counter/pick
+  {scene, pref, cap, full}`) for the shard: `pref` (a party member's shard, sent by the page; only a placement hint)
+  when that shard is open and has room, else the least full open shard, else the lowest unused one; the pick is counted
+  at once (a burst spreads before the rooms report); a room that still answers 503 "room full" is marked full and the
+  next pick is tried (3 tries). The welcome says `{shard}`. Counter reports carry the shard key; `/api/presence/count`
+  sums the shards into their scene (`rooms: {scene: n}`, same shape as before). Var `ROOM_CAP` (dev only) lowers the
+  cap (1…120) to see a spill locally.
+* **Parties** (`worker/party.js`, Durable Object class `Party`, binding `PARTY`, migration tag `g4b-party`): up to 4
+  members per 6-character code (alphabet `ABCDEFGHJKLMNPQRSTUVWXYZ23456789`). `GET /api/party?new=1` (WebSocket: the
+  Worker draws an unused code, up to 4 tries) or `?code=XXXXXX` (join: 404 no such party, 503 full); Origin-checked;
+  rate limit `party_ip` 30 per 10 min per IP (D1; no D1 → 503); the operation sent to the object is built by the
+  Worker. Nothing is stored: each member's `{name, home, look, scene, shard}` lives on its socket (a party ends when the
+  last member leaves). Client → party (≤ 300 bytes, token bucket as the rooms, nothing before `hello`): `{t: "hello",
+  name, home, look}` (the rooms' rules), `{t: "where", scene, shard}`, `{t: "emote", e: 0…7}`, `{t: "trip", leg}` (the
+  leader only = the earliest member present; a travel leg that leaves the leader's scene; ≥ 5 s apart). Party →
+  client: `{t: "party", code, you, lead, members: [{id, name, home, look, scene, shard}]}` on every change, `{t: "trip",
+  leg, from, to, by}`, `{t: "emote", id, e}`. No free text.
+* **Party page** (`party.js`): 👥 Nhóm (create, join by code, members with their scene and room, emotes, leave), a
+  mini map (the 65 scenes as dots, the members on them; drawn on change only), the "join the trip" prompt (members in
+  the leader's scene ride the same leg with `trip()`; elsewhere a toast), a joiner whose mate is in the same scene but
+  another shard reconnects with `pref`.
+* **journey.json** (`web/data/game/journey.json`, ~106 kB, 21 kB gzipped; `uv run python -m
+  pipeline.build.game_journey` after game_city / game_travel): `{version, built, sources, source_info, rules,
+  decades: [1950…2020], stops: [{decade, scene, state, why: {placed_events}, events: [{id, date, year, category, title,
+  text, title_vi, text_vi, cite, place, here}], roads: [{name, year, quote, source}], roads_total, stats: {population?,
+  income?: {year, value, unit, level: "63", area, url, label}}}], provinces: {abbr: {name, population, income, roads:
+  [{name, year, source}], events}}}`. Rules in the file: a decade's stop = the travel-connected scene nearest (≤ 60 km)
+  to most of the decade's History events placed "At …" (ties → earliest event; never the previous stop; none → Hà Nội);
+  events = that scene's then the nationwide ones (≤ 6); roads = expressways with a quoted opening year in the decade
+  (living_roads.json); stats = the former province's population (NSO PX-Web V02.03-07) and monthly income (yearbooks)
+  in the decade's first year with data (2010 on only). `provinces` feeds "Hỏi thêm".
+* **Journey page** (`journey.js`): 🧭 Hành trình: the generation (decade of birth) is picked here and kept only in
+  `localStorage["vnciv-game-journey"] = {v: 1, gen, i, done}`; a banner names the next stop and the next leg; a press
+  rides one leg of the shortest route (km over travel.json legs between scenes; `route()`), arrival at a stop opens its
+  card (each row with its source).
+* **"Hỏi thêm"** (`worker/ask.js`, flag OFF): `/api/ask` answers 503 `{ok: false, error: "chưa bật", enabled: false}`
+  unless var `ASK_ENABLED` = "1" and `ASK_PROVIDER` names an entry of `PROVIDERS` (empty: no provider, no key). On:
+  `GET` → `{ok, enabled, topics}`; `POST {scene, topic: population|income|roads|history, lang}` (no free text, ≤ 256
+  bytes) → `{answer | null, facts: [{text, url, label}], province}`; the provider sees only the facts; an answer with a
+  number not in the facts is dropped; limits `ask_ip` 10 per 10 min, `ask_all` 500 a day; one cached answer per scene,
+  topic and language; nothing logged. The page (`ask.js`) shows the topics on a local's card only when the Worker says
+  it is on (or `?ask=1`, to see the off state).
+* **Mode hooks** (mode.js, marked "G4b hook"): `import("./party.js")` and `import("./journey.js")` after the G3 one,
+  `journey.entered(id)` after `cityCard()` in `enter`, `party.trip(o)` at the start of `trip`, `party.welcome(m)` in the
+  room's welcome, `party.query(id)` as `net.presence`'s 4th argument, `ask.offer(this)` after a local's card, both
+  `detach()` in `exit`.
 
 ## Role-play country layer (G4: pipeline/build/game_country.py, web/js/ext/game/country.js)
 
@@ -1823,3 +2013,323 @@ may stack more), only for z9 tiles; lines as flat ribbons (roads ~8–20 m by at
 `attr` width or 20 m, canals 6 m) lifted 0.6 m, tunnels (flag 2) hidden; labels from `points` (villages, ports) with
 the existing label style. Cut-scene: `drapePath(leg.path, {mode: leg.mode, origin})` gives the vehicle's track; stream
 `around()` at the vehicle while it moves. Fog beyond ~60 km hides the z5 horizon edge.
+
+## Role-play driving (G5c: web/js/ext/game/drive/)
+
+Pure ES modules (no DOM, no three.js, no `Math.random`): `roads.js` (road graph), `traffic.js` (AI agents),
+`vehicle.js` (the player's vehicle, controls, parked vehicles), `cruise.js` (inter-province route + fast-forward).
+Tests: `node web/js/ext/game/drive/drive.test.mjs` (synthetic roads, the committed hcm/hn/dn scenes, travel.json),
+`tests/test_game_drive.py`. Frame everywhere: a scene's local metres (x east, y north), heading `h` = atan2 (0 = east,
+counter-clockwise); the walking code's yaw (from north, clockwise) = `vehicle.toYaw(h)` = π/2 − h.
+
+**Source**: speed limits from Circular 38/2024/TT-BGTVT (Ministry of Transport, in force 1 Jan 2025; art. 6 tables 1–2,
+art. 9; read 2026-11-29 via luatvietnam.vn's copy of the text): inside a scene ("khu vực đông dân cư") 60 km/h on a
+dual carriageway, 50 on a two-way road; outside, cars 90 / 80, buses and motorbikes 70 / 60; expressways 120.
+Everything else is a stated game rule (illustrative), listed below.
+
+**Rules** (in the file headers too):
+* Graph: scene `roads` rows of class 0–4 (5 pedestrian is not driven); nodes = row ends and vertices shared by two
+  rows (1 m); a row end within 3 m of another row's vertex or segment joins it there; crossings without a shared
+  vertex are bridges/underpasses (no junction). Country lines (`buildTile().lines`, kind 1) are cut exactly at the
+  scene square and a scene road ending at the square's edge joins the nearest country node within 60 m. Lanes per
+  direction: motorway/trunk/primary 2, else 1 (3.25 m); driving on the right. "Dual carriageway" = motorway, trunk or
+  primary (the data has no dual tag); country attr 0 (motorway) = expressway.
+* Lights: nodes with 3+ roads where a secondary-or-bigger road meets another on the other axis (axes split at 45° from
+  the biggest road); signalled nodes within 35 m share one controller; 60 s cycle per controller (25 s green, 3 s
+  yellow, 2 s all-red per axis), offset by a hash. No signal data exists: illustrative.
+* Traffic: IDM car-following (also behind obstacles such as the player's vehicle and in front of stop lines 5 m before
+  a node); no light: the smaller road yields to the bigger one arriving within 4 s, equal roads by arrival time, a held
+  junction blocks other approaches until the holder is 7 m through; a vehicle waiting 6 s goes. Turns random (straighter
+  and bigger roads likelier, U-turn only at a dead end). Kinds by `street/mix.js` `mixFor(year)`; speed = the limit ×
+  min(1, kind's relative speed) × a driver factor 0.85–1.0: AI never speeds. Spawn in the ring 0.55–1 × radius around
+  the focus, alpha 0 → 1 over 1 s; past 1.05 × radius alpha → 0 over 1 s, then removed (`FADE`).
+* Parked vehicles: kerbside on secondary/tertiary/residential scene roads, one per ~45 m per side, 15 m clear of
+  junctions, never inside any road's lanes; 3 in 4 motorbikes.
+* Cruise: planned on travel.json `road` legs (Dijkstra by `km`): the same legs as journey.js, quests and the Worker. A
+  leg is an expressway leg when `via[0]` starts with `CT.`, else national: cruise at the rural limit (expressway 120,
+  else the two-way row 80 for cars, 60 for buses; motorbikes 60 on every leg). The leg's drawn `path` is stretched to
+  its `km` (`scale`, 1.00–1.06 on HN → HCM). Fast-forward: real duration ≈ 20 s + 0.15 s/km (25–90 s), factor ≤ 150,
+  eased in over 3 s and out over the last 3 s of each leg; distance = speed × game time exactly; each leg's real time
+  is ≥ the Worker's `minTripMs` (checked in the tests).
+
+**API**
+* `roads.buildGraph(scene.roads, {lines, half})` → `{nodes [{x, y, e, light?}], edges [{id, a, b, pts, cum, len, cls,
+  lanes, urban, dual, expressway}], near(x, y, maxD) → {e, s, d, side, x, y} | null, stats}`. hcm ~15 ms, dn (5 km)
+  ~30–90 ms on desktop: build once per scene, at idle or in a worker (plain data in, plain data out except `near`).
+  `pointAt(e, s, dir, off)`, `laneOffset(i)`, `limitOf(e, group)`, `lightAt(g, node, edgeId, t)` →
+  green|yellow|red|null, `route(g, fromNode, toNode)` → `[{e, dir}]` (A* by time), `LIMITS`, `LIGHT`.
+* `traffic.createTraffic(g, {seed, max, radius, year, tourist})` → `sim`: `populate(focus)` once, then per frame
+  `step(dt, t, focus, obstacles)` → `[{type: spawn|despawn, id}]`; `sim.agents[]` carry `{id, kind (street/mix VEH
+  index), group bike|car|big, len, x, y, h, v, alpha, state}`: draw as instanced meshes (G5a's vehicle models by
+  `VEH[kind]` → nearest drivable model) with `alpha` as opacity / dither; `sim.max` is settable (device budget:
+  ~150 desktop, ~60 phones). `obstacles` = `[{x, y, v, r}]` (pass the player's vehicle, or the player on foot on the
+  carriageway). `t` = the game clock in seconds (lights). ≈ 0.06 ms per step for 120 agents in node (p99 < 0.6 ms).
+* `vehicle.createVehicle(kind, x, y, h)` (`KINDS`: scooter, underbone, sedan, suv, bus), `stepVehicle(st, input, dt,
+  {graph, hit, others})` → events `bump` (`with`: "building" | agent/parked id, `speed`) and `honk`; reads back `x, y,
+  h, v, steer, lean (bikes), spin (wheel angle), limit, onRoad, hint {dx, dy, dh, dir}` (HUD: speed, limit sign,
+  `overLimit(st)` km/h over; lane-keeping arrow from `hint`). `hit` = `logic.blocker(...).hit`; `others` = agents and
+  parked as `{id, x, y, r}`. Bumps never damage: the vehicle bounces and slows.
+* Controls: `keyInput(heldCodes)` (W/↑ throttle, S/↓ brake then reverse, A/D or ←/→ steer, Space handbrake, H honk);
+  E enter/exit, F fast-forward, C camera are edge-triggered in the mode. Touch: `touchInput({stickX, gas, brake,
+  handbrake, honk})`: the left joystick's x (`logic.stick`) steers, gas and brake pedals under the right thumb, round
+  buttons E, honk and fast-forward (the last shown only on a road leg).
+* Parked / enter / exit: `planParked(g, seed, {near, radius, cap})`, `nearestParked(list, x, y, 3)`, `enter(list, p)`
+  → vehicle state, `exit(list, st, hit)` → `{x, y, yaw}` (null while |v| ≥ 1 m/s; the vehicle stays parked).
+* Cruise: `planRoute(travel, from, to)` → `{legs [{leg, from, to, path, km, scale, cls}], km}` | null (no road to the
+  islands); `createCruise(route, {group, ff, maxFactor})` → `step(dtReal)` → `{x, y (atlas map units: logic.toLocal
+  for a scene, or the country frame), h (map frame, y north), leg, km, gameS, realS, factor, v, done, arrived [scene
+  ids]}`; `cruise.ff = false` drops to 1× (eased). `minRealS(km)` mirrors the Worker's check.
+
+**For G5d (wiring; world.js / mode.js are not touched by G5c)**: build the graph when a scene loads (plus the z9
+country lines around it when the streamer has them; rebuild when the country cover changes); one `createTraffic` per
+scene with the player as focus and obstacle; `planParked` near the start (re-plan every ~300 m like the local life);
+E near a parked vehicle → `enter`, swap the walking controller for `stepVehicle` and the camera to a chase camera;
+`bump` → a short shake + G5a's bump/honk emote; F on a road leg → `planRoute(travel, scene, next)` and
+`createCruise`: drive the vehicle from `step()` each frame, stream `country.around()` at `toLocal(x, y)` (at the top
+factor the vehicle covers up to ~3 km per real second on an expressway: draw z7 tiles only while the factor is > 20,
+z9 again as it eases out), advance the game clock by `gameS`, and call `play.entered(id, leg.id)` for each id in
+`arrived` (the Worker scores it as a road trip). Leaving fast-forward hands the vehicle back to `stepVehicle` at the
+cruise position and heading (convert with `toLocal`). Debug page used for the screenshots: scratchpad
+`phaseG5/drive/drive.html` (served with `node serve.mjs 8793`, `?city=hcm&x=&y=&r=&n=&t=`).
+
+## Role-play locals (G5b: pipeline/build/game_npc.py, web/js/ext/game/npc/)
+
+Fictional people with a life and a place: a persona drawn from the province's statistics, a daily schedule, a dialogue
+tree with preset questions (no free text) whose every line carries a source, local-only memory. Pure modules (no DOM,
+no three.js) except `ui.js`. Privacy: no real person; no ethnicity, religion, politics, health or gender field; age and
+job never leave the page.
+
+    uv run python -m pipeline.build.game_npc      # < 1 s → web/data/game/npc.json (~31 kB); after game_quests
+
+* **npc.json** `{version, built, sources, source_info, rules: {persona, names, age, jobs, hometown, schedule}, names:
+  {surnames: [[north spelling, south spelling, share %]] (16, Vietnamese Wikipedia's table from "100 họ phổ biến ở Việt
+  Nam", 2022; source `wikipedia_vi_surnames`, pipeline/sources_game_npc.py), middle, given (illustrative, gender-neutral,
+  no Văn/Thị)}, national: {factory_share}, provinces: {abbr: {name, region (quests.json, 16.2°N), scene (centre id), age:
+  {child, working, elderly}, jobs: {pupil, student, homemaker, retired, factory, office, trader, teacher, doctor, fisher,
+  farmer, worker} (sum 1), counts, years, formers: [[former province, population share]]}}}`. The weights' rules are in
+  the file (NSO appendix tables in data/stats/p34, the 2024 intercensal age table, PX-Web V02.42).
+* **persona.js** `makePersona(N, abbr, key)` → `{id, key, province, name, short, age, group, job, hometown, temperament,
+  speech, look}`; deterministic per key (G5d: key = `${scene}:${crowd slot}` or a streamed cell id). `look` is an int seed
+  for G5a's outfit/hair. `FIELDS` lists the only allowed fields.
+* **schedule.js** `daySchedule(p, dow)` → `[{from, to, place, act}]` covering 0–24; `whereAt(p, ms)`; `PLACES` = home |
+  work | market | school | leisure; `WORK_KIND[job]` = field | harbour | shop | factory | office | school | clinic |
+  street | campus (where G5d spawns "work"). School hours from hcmc_school_hours, market/field from people/plan.js,
+  boats from dusk; the rest illustrative.
+* **memory.js** `localStorage["vnciv-game-npc"] = {v: 1, npcs: {id: {met, days, day, last, topics}}}` (300 most recent);
+  `meet`, `heard`, `recall`, `relation` (= distinct days talked, ≤ 5; ≥ 2 opens the "where do you like to go" tip),
+  `forgetAll`.
+* **dialogue.js** `createTalk({persona, N, D?, idx, Q?, C?, scene?, now?, storage?, cityName?(id), questText?(q)})` →
+  `{start(), choose(id)}` (async) → turn `{lines: [{text, src: {label, url}}], choices: [{id, label, icon, asked}],
+  action?, end?}`. `D` = what ext/npc/lines.js reads (states, sources; + raw, grid, seasons, living, history, disasters
+  for the season/history topics); `C` = the scene JSON (landmarks, markets); `questText` = play.js `text(q)` bound (G3's
+  own quest text; a short fallback otherwise). Lines without a source are dropped. Built-in topics: me 10, day 20, tip
+  25, place 30, season 40, economy 60, history 70, quests 80 (follow-up action `{type: "quests", quest: id}`).
+  **Topic registry (G5e)**: `registerTopic({id, order, icon, label(ctx), when?(ctx), answer(ctx)})` → remover; answer
+  returns lines or `{lines, follow: [{id, label, action}]}`, sync or a Promise; ctx = `{persona, P (npc.json province),
+  N, D, idx, Q, C, scene, now, rec (memory), rel}`. `registerGreeting(fn(ctx) → line | null)` adds a sourced line after
+  the hello (e.g. a regional greeting). `listTopics()`, `unregisterTopic(id)`.
+* **ui.js** `mountTalk(host, talk, {onAction(action), onClose()})` → `{el, close}`: a panel at the bottom centre of host
+  (CSS injected once, `npc-*` classes), keys 1–9 and Esc (captured while open), every line with its source link.
+* **G5d wiring**: on E near a `{kind: "local", i}` walker: `p = makePersona(N, stateAbbr, cityId + ":" + i)`, `talk =
+  createTalk({persona: p, N, D: {states, sources, raw, grid, …}, idx: stateIdx, Q: play.Q, C, scene: cityId, storage:
+  localStorage, cityName: (id) => s.cityName(id), questText: (q) => play.text(q)})`, `mountTalk(s.el, talk, {onAction:
+  (a) => a.type === "quests" && play.dialog("today"), onClose: () => s.canvas.focus()})`; `whereAt(p, now)` places walkers.
+* Tests: `node web/js/ext/game/npc/npc.test.mjs [vi|en]` (tests/test_game_npc.py runs both).
+
+## Role-play culture (G5e: pipeline/build/game_culture.py, web/js/ext/game/npc/culture-topics.js)
+
+What a traveller can eat, watch, join, ride and look at in each province, every item with its source page, licence and
+retrieval date. Sources in `pipeline/sources_game_culture.py` (culture_unesco_ich, culture_wikipedia_vi,
+culture_wikipedia_vi_api, culture_wikidata); it also reads geo.json, seasons.json, wonders.json and NSO V02.09.
+
+    uv run python -m pipeline.build.game_culture      # ~15 s → web/data/game/culture.json (~440 kB, ~70 kB gzipped)
+
+* **culture.json** `{version, built, sources, source_info: {id: {title, publisher, url, license, retrieved}}, rules
+  (one text per category: places, regions, ich, dishes, crafts, festivals, landscapes, markets, architecture, phrases,
+  people, activities), acts: {category: eat|visit|join|watch|view|ride}, phrase_areas: {area: [former ISO]}, ich,
+  dishes, crafts, festivals, landscapes, markets, architecture, phrases, provinces, stats}`.
+  - Every item: `{id, vi, en?, states: [34-province abbr], formers: [former ISO], url (the row's page), wiki? (its own
+    Vietnamese Wikipedia article), src (source id)}` and, with a position, `at: {cell, x, y (atlas map units), lon, lat,
+    state, former}`. Extra per category: **ich** `kind, list (representative|urgent), year, basis, festivals`;
+    **dishes** `kind, group, regions, national, dvi/den (Wikidata description, CC0), wd`; **crafts** `kind` (craft
+    word); **festivals** `cal, month, day (lunar), solar {year: date}, approx`; **landscapes** `kind (bay, beach, cave,
+    waterfall, pass, lagoon), dvi/den, sitelinks, wd`; **markets** `kind: floating`; **architecture** `dvi/den (own
+    words), quote (checked phrase of the article), national, region, examples: [{vi, wd, at|null, states, url}],
+    own_words: true`.
+  - **phrases** `[{id, bac: [words], trung: [{words, area|null}], nam: [{words, area|null}], en, url}]`: polite rows of
+    the dialect table only.
+  - **provinces** `{abbr: {name, formers: [[ISO, name, NSO region, dialect bac|trung|nam|null]], ich, dishes, crafts,
+    festivals, landscapes, markets, architecture (item ids), sights (seasons.json ids), wonders (wonders.json World
+    Heritage and national-park ids)}}`.
+  - No person and no sensitive attribute; ethnic cultures appear only as UNESCO and the articles name them, in neutral
+    words. Descriptions are Wikidata's (CC0) or our own; Wikipedia and UNESCO text is never copied.
+* **How to use it**
+  - **NPC topics (G5b)**: `installCultureTopics(loadCulture())` from `culture-topics.js` registers six topics (food 14,
+    craft 16, festival 17, scenery 18, buildings 19, heritage 21; each shown only when the persona's province has items)
+    and a greeting hook: a local whose hometown (former province) is Central or Southern says one regional word from
+    `phrases` (area form when the hometown is in it). Items are ranked province-only first, then the hometown's former
+    province, then picked by a seed of the persona (stable per person). `remove()` unregisters; `remove.ready` resolves
+    when registered. Helpers: `itemsHere(C, ctx, cat)`, `homeFormer`, `nextDate(festival, now)`, `regionalGreeting`,
+    `srcOf(C, item)`.
+  - **Points of interest (G5d)**: items with `at` (landscapes, festivals, OSM crafts, floating markets, architecture
+    examples) are placeable in the world at `at.x/at.y` (or lon/lat); items without a position belong to the province
+    only (offer them through NPCs, a province card or the journal, not as a map pin).
+  - **Activities**: `acts[category]` names the verb: eat a dish (at a market or stall in a province listing it),
+    watch a performing-art element, join a festival on its `solar` date (± a few days), ride a boat at a floating
+    market, view a landscape (photo spot), visit a craft village or a building type's example.
+  - **Travel journal**: topic follow-ups return `{type: "journal", entry: {kind: dish|craft|festival|view|market|
+    architecture|heritage, id, name, url}}`; the journal keys entries by `id` (stable across builds while the source row
+    keeps its name) and shows `url` as the citation. Stamps stay in passport.json.
+* Tests: `tests/test_game_culture.py` (sources, licences, dates, unique ids, positions inside their province's hexes,
+  index consistency, no sensitive fields, polite phrases) and `node web/js/ext/game/npc/culture-topics.test.mjs [vi|en]`
+  (every topic of every province answers with sourced lines; run by the Python test).
+
+## Role-play seamless world (G5d: web/js/ext/game/mode.js, stream.js, live.js, journal.js, ride.js; worker/presence.js)
+
+One open world instead of scene loads: only the first entry shows a loading screen; later scenes are built under a
+short canvas fade while the country layer, the renderer and the player's figure carry on.
+* **Streaming (`stream.js`)**: the country layer (G4 tiles, `country.js`) streamed around the player on every device in
+  distance rings (`RINGS`: desk z9 within 9 map units, z7 to 25, z5 to 40; phone 5/10/16; `fast` (a ride or a cruise over ×20)
+  keeps z9 within 6 units on desktops, z7/z5 only on phones as G5c asks; `air` z7/z5). One frame per scene (`setFrame`: the scene's map point is local (0, 0), tiles keep
+  their own corner so a train 1,700 km away does not jitter). New tiles fade in over `FADE` 0.7 s, replaced ones fade out
+  after their cover is in. Builds run in idle time, one tile per slot. The scene's square (+560 m) is cut from the tiles
+  (the diorama draws its own ground). Strips (roads, rail, rivers, a cruise's road) face up (`stripGeo`). `heightAt(X, Y)` gives the ground for rides and cruises outside the square.
+* **Locals, traffic, vehicles (`live.js`)**: walkers keep `world.js`'s plan f(time, seed); within the crowd ring
+  (phone 110 m, desk 150 m) they are rigged chars.js figures scaled in at the edge (world.js shrinks its own figures
+  there: no pop). Walker slot i of scene s is persona `makePersona(npc.json, province, "s:i")`; its age group and job
+  pick the figure (`charFor`). E beside a local opens the G5b dialogue (+ G5e culture topics) and the local stops and
+  faces the player. One `drive/traffic.js` sim on the scene's road graph (built in idle time) owns the streets within
+  250 m (phone 160 m), with the player as focus and obstacle; world.js draws its agents scaled by their alpha. Parked
+  motorbikes and cars (`planParked`, re-planned every 300 m) are drawn near the player; E gets on, E (stopped) gets off.
+  Player speeds: walk 1.4 m/s, run 3.8 m/s (the chibi gait, feet planted).
+* **Travel**: every travel leg is ridden in the world (`ride.js createRide`): train, coach, ferry or plane on the
+  draped leg with a chase camera, 20 s + 0.15 s/km (25–90 s), never under the Worker's minimum for the leg; the next
+  scene is built where it stops (`enter(id, {arrive})`). On a vehicle, road legs can be driven (`drive/cruise.js`,
+  one leg, the leg's speed limit, F toggles fast-forward, eased to 1× before the end; arrival still riding).
+  Motorbikes may not use expressway legs (first `via` ref `CT.`): Law 36/2024/QH15 on road traffic order and safety,
+  Article 25(3), https://thuvienphapluat.vn/van-ban/Giao-thong-Van-tai/Luat-Trat-tu-an-toan-giao-thong-duong-bo-2024-so-36-2024-QH15-444251.aspx
+  (fetched 2026-11-29). The atlas fly-over stays only as the fallback when a ride cannot be built.
+* **Presence by region cell**: the room is `c<ix>-<iy>`, the 25.6 km cell (128 map units, one z7 tile) holding the
+  scene's centre (`net.cellOf` = `presence.cellOf`); positions are metres east / north of the cell's centre (|x|, |y| ≤
+  16,000). Scene ids stay valid room keys (older clients). Shards (`~n`) and parties work as before (a party's `where`
+  still names the scene).
+* **Saves**: `save.pos` = `{city, x, y, yaw, map: [x, y]}` (scene metres and the world point in atlas map units).
+* **Travel journal (`journal.js`, localStorage `vnciv-game-journal`, this browser only)**: `{v: 1, photos: [{src
+  (480 px JPEG data URL), city, place, at}] (last 12; the oldest go first when storage is full), items: {id: {kind, name,
+  url (https only), city, at}} (G5e follow-ups), people: {persona id: {name, province, city, at}}}` (no age, job or look).
+  📸 / C: a camera mode (UI hidden, frame overlay). 📔 / J: the journal and a 1200 × 630 PNG card (Web Share or download;
+  nothing uploaded).
+* Tests: `node web/js/ext/game/world.test.mjs` (via `tests/test_game_world.py`).
+
+## Vehicles v2 (phase V: sprites-v atlas, vehicles2 kit pack, transit.json, vehmix.json; not wired yet)
+
+Prepared for phase S (2D rule-based sim) and G5d (3D seamless world). **Nothing here is wired into street, people,
+flows, land, traffic or world.js yet**; the wiring below is what those phases do.
+
+**2D atlas** (`data/sprites-v.json` + `sprites-v@2x.webp` / `@3x.webp`, ~590 kB together; same index format as
+sprites.json): built by `blender -b --factory-startup -P tools/blender/atlas/build_v.py -- OUT` (reuses
+build_sprites.py's scene, people, wheels and hulls by executing that file up to its `# --- the kinds` marker) then
+`uv run --with pillow python tools/blender/atlas/pack_v.py OUT web/data`. Kinds (headings × frames × variants): road
+(street unit, 16 × 2): `congnong` (sacks, bricks), `bagac` (furniture, water jugs), `xebo` (ox cart, 4 frames),
+`moto_chicken`, `moto_foam`, `moto_tet` (v0 kumquat, v1 peach), `xeom` (with passenger / waiting), `ridehail` (grey
++ passenger, navy, maroon + passenger), `courier` (navy box, maroon box, parcels), `rain_bike` (blue poncho, yellow,
+a shared pink poncho for two), `brt` and `schoolbus` (16 × 1); boats (own length): `ghe_bau` (15 m, sails sway),
+`pha` (30 m car ferry), `fast_ferry` (40 m catamaran); `cabin` (gondola, 3 paints) and `cabin_big` (aerial tram), 8 × 2
+(sway), anchor = the grip on the cable (the layer draws the cable from transit.json `cable[].path`); `packhorse`
+(animal, 8 × 4, led by a walker). Night overlays `lights_bike`, `lights_car`, `lights_big` (cls `light`, no outline,
+lamps only): frame 0 head + tail lamps, 1 left indicator, 2 right indicator, 3 brake. Plain colours only: no brand
+colours, liveries or logos (ride-hail / delivery jackets and boxes grey, navy or maroon).
+
+**Adapter** `ext/street/atlas-v.js` (own loader; same idle-time loading as atlas.js): `atlasVReady(app)`,
+`drawSpriteV(ctx, id, v, dx, dy, t, x, y, unit)` (units as build_v.py: road vehicles the street unit, boats their length,
+people / animals / cabins 1 m), `drawLightsV(ctx, cls, dx, dy, x, y, unit, frame, alpha, len)` (additive; `cls` bike |
+car | big = `lightClass(VEH cls or v2 id)`, `len` = the vehicle's length in street units), `lightFrame(t, signal,
+braking)` (indicators blink at 1.5 Hz), `pickV(vehmix, region, "urban"|"rural", r, {month, rain})` → `{id, v}` | null
+(null = keep street/mix.js's kind), `useIndex(idx, img)` (tests). Schedules: `ext/street/transit-v.js` (pure):
+`trainKm(rail, train, minuteOfRun)`, `trainsNow(rail, minuteOfDay)` → `[{id, dir, km}]`, `kmToXY(rail, km)` (straight
+between stations; follow travel.json's rail leg paths for the real track), `daysCover(spec, weekday)`,
+`serviceFor(line, wd)`, `headwayAt(line, wd, minute)`.
+
+**Wiring for phase S**: street/people draw a v2 kind when `pickV` returns one (region: vehmix `states[abbr]`, or the
+nearest `former_provinces` seat; urban where the hex is built-up), with `drawLightsV` over every vehicle (base and
+v2) while day–night says it is dark (`alpha` = darkness), `lightFrame` from the sim's turn / brake state; trains from
+`trainsNow` along the rail track; metro trains every `headwayAt` minutes between OSM stations; cabins along each
+`cable[].path` (spacing illustrative) during `service` hours; ferries on their travel.json leg at the listed
+departures (routes in `ferry_routes_without_timetable` stay illustrative). Light the sprites only at close zoom.
+
+**3D kit pack** `assets/game/vehicles2.glb.gz` (~200 kB, 19 models) from `blender -b --factory-startup -P
+tools/blender/vnkit_v.py [-- --sheet DIR]` (runs vnkit.py's helpers without its main(); replaces only the
+`vehicles2` entry of kit.json and its assets; a bare `vnkit.py` run rewrites kit.json, so run vnkit_v.py after it).
+Not in kit.json `core`. Each asset carries `lights: {head, tail, left, right}` (model metres, +z forward).
+Getter `ext/game/vehicles_v.js`: `loadVehiclesV()`, `vehicleV(kindOrAsset, fallback, variant)` → `{geometry,
+material, kit, asset, lights}` (sprite kind names map through `KIND_ASSET` / `VARIANT_ASSET`), `PLAIN_JACKETS`
+(paint B), `blinkOn(t, signal)`. **Wiring for G5d**: `loadVehiclesV()` after the first frame with the other LATE packs;
+traffic agents whose kind came from `pickV` use `vehicleV(id)`; glow sprites / point lights at `lights.head` / `tail`
+at night, `left` / `right` blinking with `blinkOn`; cabins hang from the cable path (origin = grip), ferries and the
+ghe bầu on water.
+
+**transit.json** (~22 kB; `pipeline/build/ext_transit.py`, sources `pipeline/sources_transit.py`; the OSM features are
+cached in data/raw/transit_osm/osm_transit.json, extracted with `uv run --group h3` the first time): `rail` {line,
+km 1726, stations [{name, km, osm, lon, lat, x, y}] (Hà Nội, Ninh Bình, Đồng Hới, Huế, Đà Nẵng, Nha Trang, Sài Gòn),
+trains [{id SE1–SE12, SE23, SE24, dir S|N, stops [[station, arr, dep]] in minutes after 00:00 of the departure day,
+checked_official}], valid, tet_2027}; `metro` [{id hn2a | hn3 | hcm1, name, city, status, osm_relation, stations,
+stations_km, service [{days, open, close, windows [[from, to, min]] | trips, peak_min, base_min}], valid_from}];
+`cable` [{id fansipan | bana | honthom, osm, path (map units, flat), stations, service, length_m, ride_min, ...}];
+`ferry` [{id, leg (travel.json) | null, departures {out, back} | dated | trips_per_day, days, valid, sprite}],
+`ferry_routes_without_timetable`; `air` {routes [{leg, a, b, km, carriers}], frequency (one holiday-peak figure),
+domestic_per_day}. Every row has `sources`; `rules` in the file. Sources: Báo Văn hoá / SGGP / vietnamtourism.com
+(citing giotaugiave.dsvn.vn) for trains; Viet Nam News, Nhân Dân, Tiền Phong, VOV(H) for the metros; Sun World / Sun
+Paradise Land for cable cars; Phu Quoc Express (timetable images, transcribed and checked), Tuổi Trẻ, Saigon Times,
+VOV, Viet Nam News for ferries; Hà Tĩnh portal (CAAV figures) for flights. Not found: official station-by-station
+times at intermediate stations and TN train times; an everyday per-route flight frequency; timetables for most small
+island ferries.
+
+**vehmix.json** (~9 kB): `regions.<id>.urban|rural` = illustrative shares of the v2 kinds (sum 6–15 % of road vehicles, Tết trees included), plus
+`vhlss_2022_per_100_households` (sourced, VHLSS 2022 table 7.3); `former_provinces` (63, VHLSS table 1.10 region, atlas
+x, y), `states` (34 new provinces → region of the former province holding the seat), `tet_months`, `rain_mm`,
+`raincoat_share`, `rules`. Tests: `node web/js/ext/street/atlas-v.test.mjs`, `tests/test_transit.py`.
+
+## Regional life (phase R: pipeline/build/ext_regions.py, web/js/ext/regions/)
+
+**regions.json** (~51 kB; sources `pipeline/sources_regions.py`: Vietnamese / English Wikipedia extracts and Wikidata
+P625). `items` [{id, cat landscape | architecture | market | activity | food, kind (terrace, buckwheat, karst, dunes,
+lagoon, salt, basalt, coffee, floating_season, orchard, mangrove, canal | stilt, rong, ruong, oldtown, khmer, cham |
+highland, floating | thung, xichlo, horse, ghe, coffee_pick | dish), vi, en, x, y (atlas units; items sharing a place
+are drawn on a 0.7-hex ring), lon, lat (the source's), p (state index), months (1–12, null = all year), weekday (0 =
+Sunday, null), hours [from, to] (quoted, else null = typical), lunar [month, day] + solar {year: date}, stage
+(water | plant | ripe | bloom | harvest), meal ("breakfast"), quote (word for word; the build asserts it is in the
+downloaded article), source, source_title, license, place_source}], `weather` [{id, kind drizzle | giolao, vi, en,
+months, counties (63 former-province indices), quote, source, note}], `sources`, `rules` (+ `left_out`). Terraced
+fields reuse seasons.json sights (`ref`). 101 items, 2 weather records. Check: `node web/js/ext/regions/regions.test.mjs`
+(tests/test_regions_js.py); `ext_regions.check(web/data)`.
+
+**sprites-r.json + sprites-r@2x/@3x.webp**: the regional sprite sheet (stilt, rong, ruong, phoco, khmer, cham, horse,
+picker, steamer), same index format as sprites.json; rendered by `tools/blender/atlas/build_regions.py`
+(regions.blend), packed by `pack_regions.py`. Loaded on first need in an idle moment by `ext/regions/sprites.js`;
+vector glyphs until then. Map-panel switches `regions-land|arch|life|weather|food`; the culture card registers with
+app.layout (slot tl) and opens the role-play mode through `app.game.open({city})` (no teleport).
+
+## Wildlife and migration (phase W: pipeline/build/ext_wildlife.py, web/js/ext/wildlife/)
+
+**wildlife.json** (~45 kB, lazy; `uv run python -m pipeline.build.ext_wildlife`, sources `pipeline/sources_wildlife.py`:
+GBIF occurrence search (CC0 / CC BY records only), IUCN category via GBIF, Wikidata, Vietnamese / English Wikipedia,
+two VnExpress quotes). `{version, year, sources, rules {places, ebird, links, sensitive, seasons, migrations, iucn},
+notes {vi, en}, sites, regions, species, links, migrations, gbif}`:
+`sites` [{id, vi, en, kind, habitat, x, y (atlas units), r_km, wd, ramsar, world_heritage, place}] (13 protected
+areas); `regions` [{id, vi, en, provinces, x, y, cells}] (where a sensitive species is generalised to provinces);
+`species` [{id, vi, en, sci, sci_wd, wd, gbif, group bird | mammal | reptile | fish, sprite [kind, variant], act,
+iucn {code, vi, en}, sensitive, generalise site | region, behaviour? {vi, en, cite}}]; `links` [{sp, site | null,
+region | null, how "quote", cite {q, title, lang, url, source, license}, months (1–12), peak, season_cite?, gbif?
+(occurrence count in the site's circle), note?}] (every link has a word-for-word quote); `migrations` [{id eaaf |
+sarus | turtles | ca_linh, vi, en, species, sprite, cite, stops? [{site, months, how, cite}], months, paths
+(illustrative polylines through the real places, `path_note`), breeding?, hours?, peak?, level?, months_from?}];
+`gbif` {api, accessed, datasets (key, title, licence, DOI), citation, doi, doi_note}. Sensitive species (IUCN CR / EN)
+carry no GBIF points and sit only at the place their source names (or a province region). Check: `node
+web/js/ext/wildlife/wildlife.test.mjs` (tests/test_wildlife.py also checks the file's invariants).
+
+**sprites-w.json + sprites-w@2x/@3x.webp** (~630 kB together): the wildlife sprite sheet (crane, crane_fly, flock,
+wader, hornbill, turtle, croc, dugong, fishes, otter, elephant, gaur, primate), the index format of sprites.json plus
+`span` (framing half-size in metres); rendered by `tools/blender/atlas/build_wildlife.py` (wildlife.blend), packed by
+`pack_wildlife.py`. Loaded on first need in an idle moment by `ext/wildlife/sprites.js`; vector glyphs until then (or
+if it fails). Map-panel switch `wildlife` (group nature, off by default; in the Everything preset); click → species or
+migration card (`ext/wildlife/card.js`).

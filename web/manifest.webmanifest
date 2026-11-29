@@ -1,7 +1,7 @@
 {
-  "name": "Atlas Việt Nam: bản đồ chiến thuật",
+  "name": "Atlas Việt Nam sống động",
   "short_name": "Atlas VN",
-  "description": "Việt Nam thật, vẽ như bản đồ game chiến thuật 4X: địa hình ô lục giác, tỉnh, thành phố, lớp bản đồ, từ dữ liệu công khai.",
+  "description": "Atlas Việt Nam sống động: số liệu, văn hoá, cảnh quan, và chế độ nhập vai du lịch khắp các miền. Mọi con số đều từ dữ liệu công khai.",
   "lang": "vi",
   "id": "./",
   "start_url": "./",

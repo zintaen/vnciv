@@ -1,12 +1,7 @@
-// Vietnamese strings for ext/explore (place-card photos, "Đo & phạm vi", fly-along routes, season calendar).
+// Vietnamese strings for ext/explore (place-card photos, the province panel's "Đi từ đây", fly-along routes, season calendar).
 export default {
-  // top-bar "More" menu
-  "Measure & range": "Đo & phạm vi",
-  "Measure a path, draw a radius, or see how far you get in a given time": "Đo một quãng đường, vẽ vòng bán kính, hoặc xem đi được bao xa trong một khoảng thời gian",
-  "Path": "Đường đo",
-  "Radius": "Vòng bán kính",
-  "Travel time": "Thời gian đi",
   "Close (Esc)": "Đóng (Esc)",
+  "Schools": "Trường học", // (ext/h3's kinds)
 
   // photos
   "Photos of {name}": "Ảnh {name}",
@@ -18,40 +13,13 @@ export default {
   "Unknown author": "Không rõ tác giả",
   "Photos: Wikimedia Commons (free licences); not checked by the atlas.": "Ảnh: Wikimedia Commons (giấy phép tự do); atlas không kiểm duyệt.",
 
-  // measure
-  "Measure distance": "Đo khoảng cách",
-  "{n} points": "{n} điểm",
-  "finished": "đã xong",
-  "Click the map to start a new path.": "Bấm lên bản đồ để bắt đầu đường đo mới.",
-  "Click the map to add points. Double-click or Enter finishes, Backspace removes the last point, Esc closes.":
-    "Bấm lên bản đồ để thêm điểm. Nhấp đúp hoặc Enter để kết thúc, Backspace xóa điểm cuối, Esc để đóng.",
-  "+ Point at map centre": "+ Điểm ở giữa bản đồ",
-  "Undo": "Hoàn tác",
-  "Finish": "Kết thúc",
-  "Clear path": "Xóa đường đo",
-  "Great-circle distance (haversine on a 6,371 km sphere) between the points, through the map's projection.":
-    "Khoảng cách theo vòng tròn lớn (công thức haversine trên mặt cầu bán kính 6.371 km) giữa các điểm, quy đổi qua phép chiếu của bản đồ.",
-
-  // radius
-  "Radius (km)": "Bán kính (km)",
-  "Centre on map centre": "Đặt tâm ở giữa bản đồ",
-  "Click the map to move the centre, Shift-click to set the edge (the radius). Esc closes.":
-    "Bấm lên bản đồ để dời tâm, Shift + bấm để đặt mép vòng (bán kính). Esc để đóng.",
-  "Click the map to pick the centre (or use the button). Then type or slide the radius.":
-    "Bấm lên bản đồ để chọn tâm (hoặc dùng nút). Sau đó nhập hoặc kéo thanh bán kính.",
-  "Counting…": "Đang đếm…",
-  "not loaded": "chưa tải được",
-  "WorldPop 2025, by hex": "WorldPop 2025, theo ô",
-  "{n} hexes × {a} km²": "{n} ô × {a} km²",
-  "Vietnam's land in it": "Phần đất liền Việt Nam",
-  "circle πr² = {a} km²": "hình tròn πr² = {a} km²",
-  "Schools": "Trường học",
-  "OSM, per hex": "OSM, theo ô",
-  "Communes and wards": "Xã, phường",
-  "by label point": "theo điểm nhãn",
-  "Lakes and reservoirs": "Hồ và hồ chứa",
-  "Hex-level approximation: a hex (about {a} km²) is inside when its centre is within the radius (edge hexes counted by their centre); a place counts when its hex is inside. Population = WorldPop 2025 residents per hex (the Population theme's density × hex area), Vietnam's land only. Schools = the Schools theme's OpenStreetMap count per hex. Hospitals, universities, markets: OpenStreetMap points (everyday places); airports and seaports: the transport layers; communes: the 2025 communes' label points; peaks and lakes: the geography layers. OpenStreetMap coverage depends on volunteer mappers.":
-    "Ước tính theo ô lục giác: một ô (khoảng {a} km²) được tính là nằm trong vòng khi tâm ô nằm trong bán kính (ô ở mép vòng xét theo tâm ô); một địa điểm được tính khi ô chứa nó nằm trong vòng. Dân số = số dân WorldPop 2025 của từng ô (mật độ của chủ đề Dân số × diện tích ô), chỉ trên đất liền Việt Nam. Trường học = số trường OpenStreetMap theo ô của chủ đề Trường học. Bệnh viện, đại học, chợ: các điểm OpenStreetMap (địa điểm thường ngày); sân bay và cảng biển: các lớp giao thông; xã, phường: điểm nhãn của các xã, phường năm 2025; đỉnh núi và hồ: các lớp địa lý. Độ phủ OpenStreetMap tùy vào người vẽ bản đồ tình nguyện.",
+  // the province panel's travel section (phase J)
+  "Getting there (estimate)": "Đi từ đây (ước tính)",
+  "To {place}": "Tới {place}",
+  "direct flight": "bay thẳng", // ("by train", "by road": vi-game.js)
+  "≈ {h} h at {v} km/h": "≈ {h} giờ nếu chạy {v} km/h",
+  "Distances along the role-play travel network: OpenStreetMap rail and main roads, direct domestic flights (great-circle). Driving time: non-stop at the legal maximum on national roads (Circular 38/2024), so real trips take longer. Not a timetable.":
+    "Quãng đường theo mạng lưới đi lại của chế độ Nhập vai: đường sắt và đường bộ chính trên OpenStreetMap, chuyến bay thẳng nội địa (theo vòng tròn lớn). Thời gian lái xe: chạy liền ở tốc độ tối đa cho phép trên quốc lộ (Thông tư 38/2024), nên thực tế lâu hơn. Không phải lịch chạy.",
 
   // fly-along journeys
   "Fly along the route": "Bay dọc tuyến",

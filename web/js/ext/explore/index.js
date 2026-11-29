@@ -1,112 +1,87 @@
-// Explore (phase D, Anh 2026-11-28): four tools in one extension.
+// Explore (phase D, Anh 2026-11-28): three tools in one extension.
 //   photos.js   real photos (Wikimedia Commons, free licences only) in ext/hexlife's place card, also after a search
 //               pick or a click on a site (everyday places, geography, wonders)
-//   measure.js  the "Đường đo / Path" and "Vòng bán kính / Radius" tabs of "Đo & phạm vi / Measure & range"
 //   fly.js      "Bay dọc tuyến / Fly along the route" on real lines: the North–South railway, down the Mekong, down the
 //               Red River; each is the last step of its story (ext/story), and fly=<id> links still start one
 //   seasons.js  "Lịch mùa Việt Nam / Season calendar": a month-by-month panel (seasons.json + living.json); its month
 //               drives the Rice seasons layer (ext/living)
-// "Đo & phạm vi" (round 16 coherence audit, one tool for one "from here" job): three tabs, Path · Radius · Travel time
-// (ext/travel), in the right dock (a bottom sheet on phones). Each tab is its own app mode (measure, radius, travel;
-// hash keys measure=… and travel=… unchanged); the radius centre and the travel origin carry over between tabs.
-// Entry: the "More" menu's "Đo & phạm vi" (the last tab used), search.
-// API: app.explore = {fly(id), journeys, measure(), radius(p), photos, seasons, toolHead(tab)}.
+// Phase J (Anh 2026-11-29): "Đo & phạm vi" (path, radius, travel time) is gone. What was useful in it is one section
+// of the province panel, "Đi từ đây / Getting there": the network distance to Hà Nội and TP. Hồ Chí Minh by rail,
+// direct flight and road over the role-play travel network (data/game/travel.json, fetched the first time a province
+// panel opens), and a driving time at the legal national-road maximum (data/travel.json, Circular 38/2024): estimates,
+// labelled as such. Old links measure=…, travel=… and view3d=1 are dropped from the address without error.
+// API: app.explore = {fly(id), stopFly(), journeys, flyer, photos, seasons}.
 import { t } from "../../i18n.js";
-import { esc } from "../../format.js";
+import { esc, int, fixed } from "../../format.js";
 import { installPhotos, PHOTO_CSS } from "./photos.js";
-import { installMeasure, MEASURE_CSS } from "./measure.js";
 import { installFly, FLY_CSS, JOURNEYS } from "./fly.js";
 import { installSeasons, SEASONS_CSS } from "./seasons.js";
-
-export const TABS = [["measure", "📏", "Path"], ["radius", "◎", "Radius"], ["travel", "🚗", "Travel time"]];
+import { routeKm } from "./geom.js";
 
 export function install(app) {
   const st = document.createElement("style");
   st.id = "xp-style";
-  st.textContent = PHOTO_CSS + MEASURE_CSS + FLY_CSS + SEASONS_CSS + RANGE_CSS;
+  st.textContent = PHOTO_CSS + FLY_CSS + SEASONS_CSS + TRIP_CSS;
   document.head.appendChild(st);
 
-  // --- "Đo & phạm vi": the shared head and tabs, the right dock ------------------------------------------------------
-  const tabs = () => TABS.filter(([id]) => app.hasMode?.(id) ?? true);
-  let last = "measure";
-  /** The tool's head (title, ✕) and tab strip, for the panel of the tab `cur` (measure.js and ext/travel render it). */
-  function toolHead(cur) {
-    last = cur;
-    return `<div class="xp-head"><b>📐 ${esc(t("Measure & range"))}</b>
-        <button type="button" class="icon-btn xp-rclose" aria-label="${esc(t("Close (Esc)"))}" title="${esc(t("Close (Esc)"))}">✕</button></div>
-      <div class="xp-tabs" role="tablist" aria-label="${esc(t("Measure & range"))}">${tabs().map(([id, ic, name]) => `<button type="button" role="tab" class="xp-tabb" data-tab="${id}"
-        aria-selected="${id === cur}" tabindex="${id === cur ? 0 : -1}"><span aria-hidden="true">${ic}</span> ${esc(t(name))}</button>`).join("")}</div>`;
-  }
-  // the point the radius and the travel tabs share (map units), read from the tab being left
-  function here() {
-    if (app.mode === "radius" && measure.circle.c) return measure.circle.c;
-    const s = app.travel?.state;
-    if (app.mode === "travel" && s?.start != null) return [app.w.grid.cx(s.start), app.w.grid.cy(s.start)];
-    return null;
-  }
-  function openTab(id) {
-    if (id === app.mode) return;
-    const p = here();
-    if (id === "travel") app.travel?.open(...(p || []));
-    else if (id === "radius") measure.open("radius", p ? { centre: p } : undefined);
-    else measure.open("measure");
-    document.querySelector(`.xp-tabb[data-tab="${id}"]`)?.focus({ preventScroll: true });
-  }
-  document.addEventListener("click", (e) => {
-    const b = e.target.closest?.(".xp-tabb, .xp-rclose");
-    if (!b) return;
-    if (b.classList.contains("xp-rclose")) app.setMode(null);
-    else openTab(b.dataset.tab);
-  });
-  document.addEventListener("keydown", (e) => { // ← → Home End between the tabs (WAI-ARIA tabs, automatic activation)
-    const b = e.target.closest?.(".xp-tabb");
-    if (!b) return;
-    const all = [...b.parentElement.querySelectorAll(".xp-tabb")], k = all.indexOf(b);
-    const to = { ArrowRight: k + 1, ArrowLeft: k - 1, Home: 0, End: all.length - 1 }[e.key];
-    if (to == null) return;
-    e.preventDefault();
-    openTab(all[(to + all.length) % all.length].dataset.tab);
-  });
-  const MODES = TABS.map((x) => x[0]);
-  /** Puts a tab's panel in the right dock (enter); exit() takes it out unless the next mode is another tab. */
-  function docked(panel, label) {
-    return {
-      enter() {
-        const d = app.ui.dock("right", { width: 340, label });
-        d.classList.add("xp-dock");
-        d.replaceChildren(panel);
-      },
-      exit() {
-        queueMicrotask(() => { // (setMode runs the next mode's enter() right after this exit())
-          const d = panel.parentElement;
-          if (!d?.classList.contains("xp-dock") || MODES.includes(app.mode)) return;
-          d.classList.remove("xp-dock");
-          app.ui.undock("right");
-        });
-      },
-    };
-  }
-
   const photos = installPhotos(app);
-  const measure = installMeasure(app, { docked, head: toolHead });
   const flyer = installFly(app);
   const seasons = installSeasons(app);
-
-  // one menu item for the three tabs: the last one used
-  app.ui.addTopButton({ id: "btn-measure", icon: "📐", label: t("Measure & range"), section: "map", menu: true,
-    title: t("Measure a path, draw a radius, or see how far you get in a given time"),
-    onClick: () => (MODES.includes(app.mode) ? app.setMode(null) : last === "measure" || last === "radius" ? measure.open(last) : app.travel ? app.travel.open() : measure.open("measure")) });
+  // old links of the removed tools: read, ignored, gone from the address at the next write
+  for (const k of ["measure", "travel", "view3d"]) app.hash.register(k, { get: () => null, set() {} }); // (view3d=1: the removed 3D view)
+  installTripLine(app);
 
   app.explore = { fly: (id) => flyer.fly(id), stopFly: () => flyer.stop(), journeys: JOURNEYS.map((j) => ({ id: j.id, title: t(j.title), sub: t(j.sub), icon: j.icon })),
-    flyer, measure: () => measure.open("measure"), radius: (p) => measure.open("radius", p), tools: measure, photos, seasons, toolHead, dock: docked };
+    flyer, photos, seasons };
 }
 
-const RANGE_CSS = `
-.xp-dock .xp-tool, .xp-dock .tv-panel { position: static; width: auto; max-height: none; overflow: visible; background: none; border: 0; box-shadow: none; padding: 10px 14px 14px; }
-.xp-dock .xp-tool[hidden], .xp-dock .tv-panel[hidden] { display: none; }
-.xp-head .xp-rclose { flex: none; }
-.xp-tabs { display: flex; gap: 4px; margin: 8px 0 8px; border-bottom: 1px solid var(--line); }
-.xp-tabb { flex: 1; background: none; border: 1px solid transparent; border-bottom: 0; border-radius: 5px 5px 0 0; color: var(--ink-dim); cursor: pointer;
-  min-height: 32px; padding: 0 6px; font: inherit; font-size: 12.5px; white-space: nowrap; margin-bottom: -1px; }
-.xp-tabb[aria-selected=true] { color: var(--gold-bright); border-color: var(--line); background: rgba(201,164,92,.12); }
-.xp-tabb:hover, .xp-tabb:focus-visible { color: var(--gold-bright); }`;
+// --- "Đi từ đây": the province panel's travel section ------------------------------------------------------------------
+const MODES = [["rail", "🚆", "by train"], ["air", "✈", "direct flight"], ["road", "🚗", "by road"]];
+function installTripLine(app) {
+  const panel = document.getElementById("city-panel");
+  if (!panel || typeof MutationObserver !== "function") return;
+  let net = null, speeds = null;
+  const load = () => (net ??= Promise.all([
+    fetch(new URL("data/game/travel.json", document.baseURI)).then((r) => (r.ok ? r.json() : null)),
+    app.loadData("travel").catch(() => null),
+  ]).then(([g, s]) => { speeds = s?.speeds?.car || null; return g?.nodes ? g : null; }, () => { net = null; return null; }));
+  async function add() {
+    if (panel.dataset.kind !== "state" || panel.querySelector(".xp-trip") || !panel.querySelector(".cp-foot")) return;
+    const abbr = app.w.raw.states[app.state.selectedState]?.abbr;
+    if (!abbr) return;
+    const g = await load();
+    if (!g || panel.dataset.kind !== "state" || panel.querySelector(".xp-trip") || app.w.raw.states[app.state.selectedState]?.abbr !== abbr) return;
+    const html = tripHtml(g, abbr, speeds);
+    if (!html) return;
+    const sec = document.createElement("section");
+    sec.className = "cp-section xp-trip";
+    sec.innerHTML = html;
+    panel.querySelector(".cp-foot")?.before(sec);
+  }
+  new MutationObserver(add).observe(panel, { childList: true });
+}
+
+/** The section's HTML for a 2025 province (its centre node of travel.json) → to Hà Nội and TP. Hồ Chí Minh. */
+export function tripHtml(g, abbr, speeds) {
+  const from = g.nodes.find((n) => n.kind === "centre" && n.state_abbr === abbr);
+  if (!from) return "";
+  const name = (id) => g.nodes.find((n) => n.id === id)?.name || id;
+  const rows = ["hn", "hcm"].filter((id) => id !== from.id).map((to) => {
+    const parts = MODES.map(([mode, ic, label]) => {
+      const r = routeKm(g.legs, mode, from.id, to);
+      if (!r || (mode === "air" && r.legs !== 1)) return "";
+      let s = `<span aria-hidden="true">${ic}</span> ${esc(t(label))} ≈ ${esc(int(r.km))} km`;
+      const v = speeds?.national;
+      if (mode === "road" && v > 0) s += ` (${esc(t("≈ {h} h at {v} km/h", { h: fixed(r.km / v, 1), v }))})`;
+      return `<li>${s}</li>`;
+    }).filter(Boolean);
+    return parts.length ? `<p class="xp-trip-to"><b>${esc(t("To {place}", { place: name(to) }))}</b></p><ul>${parts.join("")}</ul>` : "";
+  }).join("");
+  if (!rows) return "";
+  return `<h3>${esc(t("Getting there (estimate)"))}</h3>${rows}
+    <p class="muted">${esc(t("Distances along the role-play travel network: OpenStreetMap rail and main roads, direct domestic flights (great-circle). Driving time: non-stop at the legal maximum on national roads (Circular 38/2024), so real trips take longer. Not a timetable."))}</p>`;
+}
+
+const TRIP_CSS = `
+.xp-trip .xp-trip-to { margin: 6px 0 2px; font-size: 13px; }
+.xp-trip ul { margin: 0 0 4px; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 2px 14px; font-size: 13px; font-variant-numeric: tabular-nums; }`;

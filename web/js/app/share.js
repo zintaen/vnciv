@@ -131,7 +131,7 @@ export function composeImage(info, { height = IMG_H } = {}) {
   spaced(ctx, 0);
   ctx.fillStyle = "#b9ab88";
   ctx.font = `italic 17px ${SERIF}`;
-  ctx.fillText(fit(ctx, info.note || t("A strategy-map atlas of the real economy"), 640 - 114 - 16), 114, cy + 28);
+  ctx.fillText(fit(ctx, info.note || t("A living atlas of Vietnam"), 640 - 114 - 16), 114, cy + 28);
 
   // Lens + legend ramp
   const mx = 640;

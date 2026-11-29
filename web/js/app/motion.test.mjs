@@ -51,4 +51,17 @@ assert.equal(done, 1, "effects off ends the running tween");
   M.pause(false);
   assert.ok(M._wants() > 0, "nothing covers it");
 }
+// The label clip reaches only the items flagged belowLabels (main.js: people, vehicles, flows from hex radius 8 px).
+{
+  const clips = [];
+  const ctx = { save() {}, restore() {}, setTransform() {}, clip(p, rule) { clips.push([p, rule]); } };
+  M.register({ id: "sprites", z: 92, belowLabels: true, active: () => false, draw() {} });
+  M.register({ id: "shade", z: 90, active: () => false, draw() {} });
+  const cam = { w: 100, h: 100, x: 0, y: 0, scale: 1 };
+  const app = { w: null };
+  M._draw(ctx, cam, app, { dpr: 1, labelClip: "P" });
+  assert.deepEqual(clips, [["P", "evenodd"]], "one clip, on the flagged item");
+  M._draw(ctx, cam, app, { dpr: 1 });
+  assert.equal(clips.length, 1, "no clip path (far zoom), no clip");
+}
 console.log("motion ok");

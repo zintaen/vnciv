@@ -76,17 +76,19 @@ with sync_playwright() as p:
     pg.goto(BASE + "?lang=" + LANG)
     pg.wait_for_timeout(2500)
     for key in pg.eval_on_selector_all("[data-report]", "els => els.map(e => e.dataset.report)"):
-        pg.click(f'[data-report="{key}"]')
-        pg.wait_for_timeout(500)
+        pg.click(f'[data-report="{key}"]')  # 📊 Số liệu, its National tab on that stat
+        pg.wait_for_timeout(800)
         check(pg, f"report {key}")
-        pg.keyboard.press("Escape")
+    pg.keyboard.press("Escape")
+    pg.click("#btn-more")  # Help lives in the ⋯ menu
     pg.click("#btn-help")
     pg.wait_for_timeout(300)
     check(pg, "help")
     pg.keyboard.press("Escape")
-    pg.click("#btn-pedia")
-    for name in pg.eval_on_selector_all("#pedia-nav button", "els => els.map(e => e.dataset.page)"):
-        pg.click(f'#pedia-nav button[data-page="{name}"]')
+    pg.evaluate("__app.pedia.open()")  # the Almanac's pages: 📊 Số liệu's Sources tab
+    pg.wait_for_timeout(800)
+    for name in pg.eval_on_selector_all(".an-pg button", "els => els.map(e => e.dataset.pg)"):
+        pg.click(f'.an-pg button[data-pg="{name}"]')
         pg.wait_for_timeout(200)
         check(pg, f"almanac {name}")
     pg.keyboard.press("Escape")

@@ -26,7 +26,7 @@ export function maybeWelcome({ tour }) {
   modal.className = "modal welcome";
   modal.innerHTML = `<div class="welcome-card panel" role="dialog" aria-modal="true" aria-labelledby="wc-title" aria-describedby="wc-desc" tabindex="-1">
       <h2 id="wc-title"><svg class="brand-emblem" aria-hidden="true" viewBox="0 0 30 20" width="27" height="18"><rect width="30" height="20" fill="#DA251D"/><polygon fill="#FFFF00" points="15,4 16.35,8.15 20.71,8.15 17.18,10.71 18.53,14.85 15,12.29 11.47,14.85 12.82,10.71 9.29,8.15 13.65,8.15"/></svg>${esc(t("Welcome to the atlas of Vietnam"))}</h2>
-      <p id="wc-desc">${esc(t("The real Vietnam, drawn like a strategy-game map: terrain, provinces, cities, rivers and dozens of data themes, all from public sources."))}</p>
+      <p id="wc-desc">${esc(t("A living atlas of Vietnam: data, culture, landscapes, plus a role-play trip across the country. Every number comes from public sources."))}</p>
       <ul class="wc-tips">
         <li><span aria-hidden="true">🔍</span>${esc(t("Search any province, commune, island or airport (press /)."))}</li>
         <li><span aria-hidden="true">🗺</span>${esc(t("The Map button colours the country by a theme and turns layers on."))}</li>

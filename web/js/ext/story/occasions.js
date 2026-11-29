@@ -90,7 +90,7 @@ export function occasionChapters(D, H) {
             t("Negative: more people left than arrived; moves within a former province are not counted.")],
           cite: [H.srcCite(mig.l.source)] },
         exp && evStep(exp, { layers: ["roads"], cam: at(sgc, 1.8) || home,
-          facts: [dated(exp), t("The Travel time tool estimates how far a car or motorbike gets in 30 minutes to 4 hours at the legal top speeds: an estimate, not a journey time.")],
+          facts: [dated(exp), t("Top speeds are set by law for each kind of road and vehicle (Circular 38/2024/TT-BGTVT).")],
           cite: [evCite(exp), H.srcCite("tt38_2024")] }),
       ].filter(Boolean) });
   }

@@ -1,4 +1,5 @@
-// The Almanac: what every number means and exactly where it comes from.
+// The Almanac's pages: what every number means and exactly where it comes from. Phase J: they are the "Nguồn /
+// Sources" tab of 📊 Số liệu (ext/analysis renders them; main.js's app.pedia.open(page) opens that tab on a page).
 import { resolveTables } from "../terrain.js";
 import { esc, fixed } from "../format.js";
 import { parseHex, luminance } from "../color.js";
@@ -17,14 +18,8 @@ const CATEGORY = { energy: "Energy", mineral: "Minerals", agri: "Agriculture" };
 // Almanac nav labels that differ from the page key (the key stays for links and pedia.open()).
 const PAGE_LABEL = { Resources: "Power plants" };
 
-export function initPedia(data) {
-  const modal = document.getElementById("pedia");
-  const card = modal.querySelector(".modal-card");
-  const nav = document.getElementById("pedia-nav");
-  const body = document.getElementById("pedia-body");
+export function pediaPages(data) {
   const srcName = (id) => data.sources?.find((s) => s.id === id)?.title || id || "";
-  let restoreFocus = null;
-
   const nn = data.nation.nation || {};
   const ny = (f) => fmtYear(nn.years?.[f]);
   // The province lenses NSO publishes only for the 34 provinces of 2025, with their years.
@@ -40,7 +35,7 @@ export function initPedia(data) {
       const g = data.world.grid;
       return `
       ${h2("pedia", "📖", t("About this map"))}
-      <p>${t("This is the real Vietnam, drawn like a strategy game. Nothing is invented: every tile, city and number comes from public data, listed under <i>Sources</i>.")}</p>
+      <p>${t("A living atlas of the real Vietnam. Nothing is invented: every tile, city and number comes from public data, listed under <i>Sources</i>.")}</p>
       <h4>${t("How it's built")}</h4>
       <p>${t("Vietnam is projected (Albers equal-area) and cut into {cols}×{rows} hexes, each {km} km corner to corner (about {area} km²). Each hex belongs to the province and former province under most of its sample points. Terrain comes from elevation samples and land-cover pixels inside each hex. Hoàng Sa (Paracel) and Trường Sa (Spratly) islands, far smaller than a hex, are shown by the hexes at their centres, as part of Đà Nẵng and Khánh Hòa.", {
         cols: g.cols, rows: g.rows, km: Math.round(g.radius * 2 * km), area: Math.round(2.598 * (g.radius * km) ** 2) })}</p>
@@ -139,51 +134,15 @@ export function initPedia(data) {
         <table>${(s.files || []).map((f) => `<tr><td><code>${esc(f.url)}</code></td><td class="muted" style="white-space:nowrap">${esc((f.retrieved || "").slice(0, 10))}${f.bytes ? `<br>${fixed(f.bytes / 1e6, 1)} MB` : ""}</td></tr>`).join("")}</table>`).join("")}`,
   };
 
-  const show = (name) => {
-    if (!pages[name]) name = "About this map";
-    body.innerHTML = pages[name]();
-    body.scrollTop = 0;
-    nav.querySelectorAll("button").forEach((b) => {
-      const on = b.dataset.page === name;
-      b.classList.toggle("active", on);
-      b.setAttribute("aria-current", on ? "page" : "false");
-    });
-  };
-  nav.innerHTML = `<div class="hd">${t("Almanac")}</div>` + Object.keys(pages).map((p) => `<button data-page="${esc(p)}">${esc(t(PAGE_LABEL[p] || p))}</button>`).join("");
-  nav.onclick = (e) => {
-    const b = e.target.closest("button[data-page]");
-    if (b) show(b.dataset.page);
-  };
-  const close = () => {
-    if (modal.hidden) return;
-    modal.hidden = true;
-    if (restoreFocus && document.contains(restoreFocus)) restoreFocus.focus();
-    restoreFocus = null;
-  };
-  modal.onclick = (e) => {
-    if (e.target === modal || e.target.closest("[data-close]")) close();
-  };
-  // Keep Tab inside the dialog.
-  modal.addEventListener("keydown", (e) => {
-    if (e.key !== "Tab") return;
-    const f = [...card.querySelectorAll("button, a[href], [tabindex]:not([tabindex='-1'])")].filter((x) => x.offsetParent);
-    if (!f.length) return;
-    const first = f[0], last = f[f.length - 1];
-    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
-    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
-    else if (!f.includes(document.activeElement)) { e.preventDefault(); (e.shiftKey ? last : first).focus(); } // focus on the card itself (a click on its text)
-  });
-
+  const keys = Object.keys(pages);
+  // the page asked for: its key ("Yields") or slug ("yields"), else the first page
+  const page = (k) => keys.find((x) => x === k || slug(x) === slug(k || "")) || keys[0];
   return {
-    open(page = "About this map") {
-      if (modal.hidden) restoreFocus = document.activeElement;
-      show(page);
-      modal.hidden = false;
-      (nav.querySelector("button.active") || card.querySelector("[data-close]"))?.focus();
-    },
-    close,
-    get isOpen() {
-      return !modal.hidden;
-    },
+    keys,
+    page,
+    slug: (k) => slug(page(k)),
+    label: (k) => t(PAGE_LABEL[page(k)] || page(k)),
+    html: (k) => pages[page(k)](),
   };
 }
+const slug = (k) => String(k).toLowerCase().split(" ")[0]; // "About this map" → "about"

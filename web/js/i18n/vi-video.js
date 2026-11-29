@@ -32,4 +32,5 @@ export default {
   "Share and download: a link, an image, a 15-second video, an embed or the data": "Chia sẻ và tải về: liên kết, ảnh, video 15 giây, mã nhúng hoặc dữ liệu",
   "Fly along the route": "Bay dọc tuyến",
   "Route to fly": "Tuyến bay",
+  "A journey": "Một hành trình",
 };

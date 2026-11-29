@@ -49,21 +49,6 @@ export default {
   "Illustrative train frequency, not a timetable": "Tần suất tàu minh họa, không phải lịch chạy tàu",
   "North–South railway": "Đường sắt Bắc – Nam",
   "Railway {a} – {b}": "Đường sắt {a} – {b}",
-  // motion-3d (ext/view3d: the tilted 3D view)
-  "3D view": "Nhìn 3D",
-  "Tilted 3D view: hexes rise with elevation, or with the lens's values (Esc leaves)": "Góc nhìn 3D nghiêng: các ô nhô cao theo độ cao địa hình, hoặc theo giá trị của bản đồ chủ đề (Esc để thoát)",
-  "3D view of the hex map": "Bản đồ ô lục giác nhìn 3D",
-  "Height: the mean elevation of each hex (ETOPO1), exaggerated ×{n}. Colours: terrain, as in 2D. Water is flat.":
-    "Chiều cao: độ cao trung bình của mỗi ô (ETOPO1), phóng đại ×{n}. Màu: địa hình, như bản đồ 2D. Mặt nước phẳng.",
-  "Height: none, {lens} is a category lens. Colours as in 2D.": "Chiều cao: không có, {lens} là bản đồ chủ đề dạng phân loại. Màu như bản đồ 2D.",
-  "Height: {lens}, on the legend's colour scale (logarithmic): flat at its low end, tallest at its high end. Hexes without data and neighbouring countries are flat.":
-    "Chiều cao: {lens}, theo thang màu của chú giải (thang logarit): phẳng ở đầu thấp, cao nhất ở đầu cao. Ô không có dữ liệu và các nước láng giềng để phẳng.",
-  "Height: {lens}, on the legend's colour scale (linear): flat at its low end, tallest at its high end. Hexes without data and neighbouring countries are flat.":
-    "Chiều cao: {lens}, theo thang màu của chú giải (thang tuyến tính): phẳng ở đầu thấp, cao nhất ở đầu cao. Ô không có dữ liệu và các nước láng giềng để phẳng.",
-  "Drag to orbit and tilt, Shift-drag or right-drag (two fingers) to pan, wheel or pinch to zoom, double-click to centre.":
-    "Kéo để xoay và nghiêng, Shift + kéo hoặc kéo chuột phải (hai ngón tay) để di chuyển, cuộn chuột hoặc chụm ngón để thu phóng, nhấp đúp để đưa vào giữa.",
-  "Reset view": "Đặt lại góc nhìn",
-  "2D map": "Bản đồ 2D",
   // motion-tour (ext/daynight: day–night shading and city lights; ext/tour: "Bay qua Việt Nam")
   "Day–night": "Ngày – đêm",
   "Shades the map by the real position of the sun right now, with a Vietnam-time clock. The night lights are derived from population density (WorldPop), not satellite data.":

@@ -10,8 +10,8 @@ import { showCellTooltip, showCityTooltip, showHtmlTooltip, hideTooltip } from "
 import { initLensDock, formatLensValue, lensValueAt } from "./ui/lenses.js";
 import { openCityPanel, closeCityPanel } from "./ui/cityPanel.js";
 import { openStatePanel } from "./ui/statePanel.js";
-import { initPedia } from "./ui/pedia.js";
-import { initYieldReports } from "./ui/yieldReport.js";
+import { pediaPages } from "./ui/pedia.js";
+import { createReports } from "./ui/yieldReport.js";
 import { Minimap } from "./ui/minimap.js";
 import { icon } from "./ui/icon.js";
 import { initSearch, norm as normName } from "./app/search.js";
@@ -21,7 +21,7 @@ import { createLayout, PANEL_OVER_DOCK_W } from "./app/layout.js";
 import { parseHash } from "./app/urlstate.js";
 import { drawHighlight, drawOverlays, invalidateHighlight, highlightBounds } from "./render/overlays.js";
 import { resourceFilterSig, layerActive, layerError, Z as LAYER_Z } from "./render/map.js";
-import { installExtensions } from "./ext/index.js";
+import { installExtensions, hurryLate } from "./ext/index.js";
 import { initShare } from "./app/share.js";
 import { initHelp } from "./app/help.js";
 import { initDonate } from "./app/donate.js";
@@ -31,7 +31,7 @@ import { maybeWelcome } from "./app/welcome.js";
 import { initEmbed, openEmbedDialog } from "./app/embedui.js";
 import { cyberskillUrl, REPO_URL, GITHUB_SVG } from "./app/brand.js";
 import { t, lang, setLang, loadMore, onMore } from "./i18n.js";
-import { esc, setAirportNames } from "./format.js";
+import { esc, int, setAirportNames } from "./format.js";
 import { decodeWorld, gunzip } from "./app/worldbin.js";
 import { initPwa } from "./app/pwa.js";
 import { prepareShore } from "./render/art/water.js";
@@ -250,7 +250,11 @@ async function main() {
     requestDraw();
     url.schedule();
   });
-  const pedia = initPedia({ world, nation, lenses: lensFile, sources, w, resources, states });
+  // 📊 Số liệu (ext/analysis, phase J) holds the Almanac's pages ("Nguồn" tab) and the national reports ("Toàn quốc"
+  // tab). openData(view, opts) opens it; a call made before the extension has installed is replayed once it has.
+  let dataWait = null;
+  const openData = (view, opts = {}) => (app.analysis ? app.analysis.open(view, opts) : void (dataWait = () => app.analysis?.open(view, opts)));
+  const pedia = { pages: pediaPages({ world, nation, lenses: lensFile, sources, w, resources, states }), open: (page) => openData("sources", { page }), isOpen: false };
   const help = initHelp();
   const donate = initDonate();
 
@@ -353,18 +357,43 @@ async function main() {
       cv.height = H;
     }
   }
-  const staticOpts = (hits) => ({
+  const staticOpts = (hits, labelBoxes) => ({
     lens: state.lens, showResources: state.showResources, resourceFilter: state.resourceFilter, selectedCity: state.selectedCity, hits,
-    layers: staticLayers, app,
+    layers: staticLayers, app, labelBoxes,
   });
+  // Place names, plaques and commune names are in the cache, under the motion sprites. Their boxes (km) become one clip
+  // path, everything outside them (evenodd; overlapping boxes merged first so their overlap stays clipped), and the
+  // motion items flagged belowLabels (people, vehicles, flows) are clipped to it from LABEL_CLIP_RPX (the people's
+  // zoom), so the labels read on top of them. Farther out nothing is clipped.
+  const LABEL_CLIP_RPX = 8;
+  function labelClipPath(boxes) {
+    const out = [];
+    for (let b of boxes) {
+      for (let i = out.length - 1; i >= 0; i--) {
+        const p = out[i];
+        if (b[0] < p[2] && p[0] < b[2] && b[1] < p[3] && p[1] < b[3]) {
+          b = [Math.min(b[0], p[0]), Math.min(b[1], p[1]), Math.max(b[2], p[2]), Math.max(b[3], p[3])];
+          out.splice(i, 1);
+          i = out.length; // (the grown box may overlap one already passed)
+        }
+      }
+      out.push(b);
+    }
+    if (!out.length) return null;
+    const path = new Path2D();
+    path.rect(-1e6, -1e6, 2e6, 2e6);
+    for (const b of out) path.rect(b[0], b[1], b[2] - b[0], b[3] - b[1]);
+    return path;
+  }
   function renderStatic(lead = null) {
     soonCancel();
     const t0 = performance.now();
     const vp = staticVp(lead);
     sizeFor(cache.cv, vp);
-    const hitsOut = {};
-    drawStatic(cctx, vp, w, staticOpts(hitsOut));
+    const hitsOut = {}, boxes = [];
+    drawStatic(cctx, vp, w, staticOpts(hitsOut, boxes));
     cache.hits = { resources: hitsOut.resources || [] };
+    cache.labelClip = labelClipPath(boxes);
     cache.vp = vp;
     cache.key = cacheKey();
     cache.fonts = fontsIn;
@@ -384,11 +413,12 @@ async function main() {
     soon.vp = staticVp(lead);
     sizeFor(soon.cv, soon.vp);
     soon.hits = {};
+    soon.boxes = [];
     soon.key = key;
     soon.fonts = fontsIn;
     soon.cam = soonCam();
     soon.ms = 0;
-    soon.gen = mapRender.drawStaticSteps(soon.ctx, soon.vp, w, staticOpts(soon.hits));
+    soon.gen = mapRender.drawStaticSteps(soon.ctx, soon.vp, w, staticOpts(soon.hits, soon.boxes));
     soon.timer = setTimeout(soonStep, 0);
   }
   function soonCancel() {
@@ -418,6 +448,7 @@ async function main() {
     cache.vp = soon.vp;
     cache.key = soon.key;
     cache.hits = { resources: soon.hits.resources || [] };
+    cache.labelClip = labelClipPath(soon.boxes);
     cache.fonts = soon.fonts;
     soon.cv.width = soon.cv.height = 0; // free the old picture (the next one sizes it again)
     record(perf.static, soon.ms);
@@ -541,7 +572,7 @@ async function main() {
     drawOverlay(ctx, cam, w, state, motion.enabled ? performance.now() : 0); // 0 = the still selection frame
     if (state.highlight) drawHighlight(ctx, cam, w, state, { resourceHits: cache.hits.resources, items: resources?.items, cityById });
     if (overlays.length) drawOverlays(ctx, cam, overlays, app, { dpr, zMax: 100 });
-    motion._draw(ctx, cam, app, { dpr, zMax: 100, moving: settling });
+    motion._draw(ctx, cam, app, { dpr, zMax: 100, moving: settling, labelClip: w.grid.R * s >= LABEL_CLIP_RPX ? cache.labelClip : null });
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     // Plates of cities beside an open dock stay clear of it (desktop docks only; phones use a bottom sheet).
     const d = isMobile() ? null : dockState();
@@ -897,7 +928,7 @@ async function main() {
   }
 
   // Frame a km rectangle in the visible area, with extra css-px padding on each side. Returns the target scale.
-  function fitBounds(x0, y0, x1, y1, { padLeft = 24, padRight = 24, padTop = 24, padBottom = 24, maxScale = cam.maxScale, ms = 750 } = {}) {
+  function fitBounds(x0, y0, x1, y1, { padLeft = 24, padRight = 24, padTop = 24, padBottom = 24, maxScale = cam.fitMaxScale ?? cam.maxScale, ms = 750 } = {}) {
     hideTooltip();
     updateMinScale();
     const a = visibleArea();
@@ -1179,19 +1210,20 @@ async function main() {
     return b;
   };
   setBtn("btn-share", `${icon("share", "🔗", { size: 15 })}<span class="lbl">${t("Share")}</span>`);
-  setBtn("btn-help", `${icon("help", "?", { size: 15 })}<span class="lbl">${t("Help")}</span>`);
+  setBtn("btn-help", `${icon("help", "?", { size: 15 })}<span class="lbl">${t("Help")}</span>`)?.setAttribute("aria-label", t("Help"));
   {
-    // Language switch: shows the other language; switching reloads with the same view (i18n.js).
+    // Language switch (a ⋯ menu item): names the other language; switching reloads with the same view (i18n.js).
     const b = document.getElementById("btn-lang");
     const other = lang === "vi" ? "en" : "vi";
     if (b) {
-      b.textContent = other === "en" ? "EN" : "VI";
+      const name = other === "en" ? "English" : "Tiếng Việt";
+      b.innerHTML = `<span class="emoji" aria-hidden="true">🌐</span><span class="lbl">${name}</span><span class="tbm-code" aria-hidden="true">${other.toUpperCase()}</span>`;
+      b.lang = other;
       b.title = other === "en" ? "Switch to English" : "Chuyển sang tiếng Việt";
-      b.setAttribute("aria-label", `${b.textContent} · ${b.title}`); // the visible code first (WCAG label in name)
+      b.setAttribute("aria-label", `${name} · ${b.title}`); // the visible name first (WCAG label in name)
       b.onclick = () => { url.flush(); setLang(other); };
     }
   }
-  setBtn("btn-pedia", `${icon("pedia", "📖", { size: 16 })}<span class="lbl">${t("Almanac")}</span>`);
   const searchIc = document.querySelector(".search-ic");
   if (searchIc) searchIc.innerHTML = icon("search", "🔍", { size: 14 });
   document.querySelector(".search-kbd")?.setAttribute("title", t("Press / or Ctrl K to search"));
@@ -1236,6 +1268,7 @@ async function main() {
     sheets,
     // A dock opened, closed or changed width: the usable map area changed.
     onLayout: () => { onDocksChanged(); requestDraw(); events.emit("resize", { w: cam.w, h: cam.h, dpr, docks: true }); },
+    onSlotWait: (id) => { if (id === "btn-game") hurryLate(); }, // the role-play module loads late (ext/index.js LATE): now
   });
   const byId = (id) => document.getElementById(id);
   layout.add({ id: "status", el: byId("conditions"), slot: "tl", order: 0, minW: 180, kind: "ambient", priority: 1,
@@ -1385,8 +1418,9 @@ async function main() {
     p.focus({ preventScroll: true });
   }
 
-  // National reports under the top-bar stats.
-  const reports = initYieldReports({
+  // The national reports ("Toàn quốc" tab of 📊 Số liệu): the yields row opens that tab on its stat; a second click
+  // on the stat shown closes it.
+  const reports = createReports({
     nation, states, cities, lenses: lensFile.lenses, lensVintage: () => sources.find((s) => s.id === "nso_yearbook")?.vintage || "",
     // A row picked from a report opens the place's panel; keyboard focus follows it there.
     onState: (idx) => { selectState(idx, { fly: true }); focusPanel(); },
@@ -1399,8 +1433,13 @@ async function main() {
     },
   });
 
+  document.getElementById("yields")?.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-report]");
+    if (!b) return;
+    if (app.analysis?.view === "nation" && app.analysis.stat === b.dataset.report) app.setMode(null);
+    else openData("nation", { stat: b.dataset.report });
+  });
   document.getElementById("btn-help").onclick = () => help.toggle();
-  document.getElementById("btn-pedia").onclick = () => pedia.open();
 
   // --- resources toggle + minimap toggle -------------------------------------------------------------------------
   const resBtn = document.getElementById("btn-res");
@@ -1428,6 +1467,31 @@ async function main() {
     if (row && typeof ResizeObserver === "function") new ResizeObserver(setH).observe(row);
     addEventListener("resize", setH);
   }
+  // Phones: the bottom row's 🎬 and 🎮 press their top-bar slots (the phone bar shows only the flag and the yields).
+  for (const id of ["btn-journeys", "btn-game"]) {
+    const b = document.getElementById(`${id}-b`), top = document.getElementById(id);
+    if (!b || !top) continue;
+    b.innerHTML = top.innerHTML;
+    b.setAttribute("aria-label", top.querySelector(".lbl")?.textContent || id);
+    b.title = b.getAttribute("aria-label");
+    b.onclick = () => top.click();
+  }
+  // 🎮's badge: the explorers online right now, while there are any (ext/game polls /api/presence/count where the Worker
+  // runs and re-renders its status chip in #conditions each time; app.game.counts holds the last answer).
+  {
+    const cond = document.getElementById("conditions"), game = document.getElementById("btn-game");
+    let last = 0;
+    const sync = () => {
+      const n = app.game?.counts?.total | 0;
+      if (n === last) return;
+      last = n;
+      for (const el of document.querySelectorAll("#btn-game .tb-badge, #btn-game-b .tb-badge")) { el.hidden = n <= 0; el.textContent = n > 0 ? int(n) : ""; }
+      const extra = n > 0 ? `, ${t("{n} online now", { n: int(n) })}` : "";
+      game?.setAttribute("aria-label", (game.dataset.name || "") + extra);
+      document.getElementById("btn-game-b")?.setAttribute("aria-label", (game?.querySelector(".lbl")?.textContent || "") + extra);
+    };
+    if (cond && game && typeof MutationObserver === "function") new MutationObserver(sync).observe(cond, { childList: true, subtree: true });
+  }
   // Phones: the bottom row's search opens the top bar's box (hidden there at rest: body.search-on shows it across the
   // bar, where its results open) and closes it again once it loses focus with no results showing.
   {
@@ -1438,15 +1502,15 @@ async function main() {
       input.addEventListener("blur", () => setTimeout(() => { if (document.activeElement !== input && !search.isOpen) document.body.classList.remove("search-on"); }, 250));
     }
   }
-  // Phones: the ⋯ menu also holds the tour, Help, the Almanac, the minimap and the author card (their top-bar
-  // buttons are off the phone bar), as items shown only in the phone layout (css .m-phone).
+  // The ⋯ menu's author item (app/donate.js's dialog). Phones: the menu also holds Data (its top-bar slot is off the
+  // phone bar) and the minimap, as items shown only in the phone layout (css .m-phone).
+  if (donate) ui.addTopButton({ id: "btn-coffee", icon: "☕", label: t("Support the author"), title: t("About the author, and a coffee"), onClick: () => donate.toggle() })?.setAttribute("aria-haspopup", "dialog");
   const phoneItem = (id, ic, label, onClick) => {
     const b = ui.addTopButton({ id, icon: ic, label, title: label, menu: true, onClick });
     if (b) { b.classList.add("m-phone"); b.parentNode.appendChild(b); }
     return b;
   };
-  phoneItem("btn-help-m", "help", t("Help"), () => help.toggle());
-  phoneItem("btn-pedia-m", "pedia", t("Almanac"), () => pedia.open());
+  phoneItem("btn-data-m", "📊", t("Data"), () => document.getElementById("btn-data")?.click());
   const mmBtn = phoneItem("btn-minimap", "◱", t("Minimap"), () => {
     const on = !document.body.classList.contains("minimap-on");
     document.body.classList.toggle("minimap-on", on);
@@ -1454,7 +1518,6 @@ async function main() {
     minimap.draw();
   });
   mmBtn?.setAttribute("aria-pressed", "false");
-  if (document.getElementById("btn-coffee")) phoneItem("btn-coffee-m", "☕", t("Author"), () => document.getElementById("btn-coffee").click());
 
   // Map layer switches (app.ui.addMapToggle), in the Layers menu; kept in the hash (layers=).
   const mapToggles = createMapToggles({
@@ -1653,7 +1716,8 @@ async function main() {
     const banner = hitCity(mx, my);
     const lh = banner ? null : hitLayer(mx, my); // a layer's site wins over the city tile under it, not its banner
     const city = banner || w.cityByCell.get(cell);
-    const owner = cell >= 0 ? w.raw.owner[cell] : -1;
+    // the province whose real outline holds the point (ext/basemap), else the hex's
+    const owner = cell >= 0 ? (w.provinceAt?.(...cam.toWorld(mx, my)) ?? w.raw.owner[cell]) : -1;
     const resource = hitResource(mx, my);
     clearTimeout(pendingTap);
     pendingTap = setTimeout(() => {
@@ -1731,17 +1795,15 @@ async function main() {
   };
   const typing = (t) => t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable);
   // Focus on a control (a button, the legend slider) should keep arrow keys for that control.
-  const ownsArrows = (t) => t && t !== document.body && (t.getAttribute?.("role") === "slider" || t.closest?.("#lens-picker, #share-pop, #yield-report"));
+  const ownsArrows = (t) => t && t !== document.body && (t.getAttribute?.("role") === "slider" || t.closest?.("#lens-picker, #share-pop, .an-dock"));
 
   // Esc closes the topmost layer only, one per press (app.ui.esc, app/api.js createEscStack): every panel, card,
   // dialog, sheet, mode and tool is on that stack. The two focus-trapping cards come first; app.on("escape") handlers
   // of extensions not on the stack yet, and a search pick's marker, only when nothing on it is open. → true if handled.
   const escLayer = (id, el, isOpen, close) => ui.esc.register({ id, el, isOpen, close });
   escLayer("help", document.getElementById("help"), () => help.isOpen, () => help.close());
-  escLayer("pedia", document.getElementById("pedia"), () => pedia.isOpen, () => pedia.close());
   escLayer("search", document.getElementById("search-results"), () => search.isOpen, () => search.close());
   escLayer("share", document.getElementById("share-pop"), () => share.isOpen, () => share.close());
-  escLayer("report", document.getElementById("yield-report"), () => reports.isOpen, () => reports.close());
   escLayer("map-panel", document.getElementById("lens-picker"), () => dock.pickerOpen, () => dock.closePicker());
   escLayer("selection", panelEl, () => !!state.selectedCity || state.selectedState != null, () => { searchHl.clear(); clearSelection(); });
   // The status row (index.html #conditions: the clock, the GFS weather and "right now" chips of ext/daynight,
@@ -1784,14 +1846,14 @@ async function main() {
     const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
     if ((e.metaKey || e.ctrlKey) && !e.altKey && k === "k") {
       e.preventDefault();
-      if (!help.isOpen && !pedia.isOpen && !donate?.isOpen && !welcome?.isOpen) search.focus();
+      if (!help.isOpen && !donate?.isOpen && !welcome?.isOpen) search.focus();
       return;
     }
     if (k === "Escape") { if (escape()) e.preventDefault(); return; } // (prevented: a native <dialog> must not also close)
     if (e.metaKey || e.ctrlKey || e.altKey || typing(e.target)) return;
     if (welcome?.isOpen) return; // the welcome card is up: no map shortcuts behind it
     if (k === "?") { e.preventDefault(); if (!donate?.isOpen) help.toggle(); return; }
-    if (help.isOpen || pedia.isOpen || donate?.isOpen) return; // a dialog is up: no map shortcuts behind it
+    if (help.isOpen || donate?.isOpen) return; // a dialog is up: no map shortcuts behind it
     if (k === "/") {
       e.preventDefault();
       search.focus();
@@ -1963,6 +2025,7 @@ async function main() {
   });
   window.__app = app;
   watchApp(app);
+  events.on("analysis:ready", () => { const f = dataWait; dataWait = null; f?.(); }); // (openData above)
 
   // --- go --------------------------------------------------------------------------------------------------------
   // The loading screen goes once the map is drawn, but not before it was on screen once: on a fast load the map can be
@@ -2005,22 +2068,6 @@ async function main() {
   addEventListener("online", () => { if (eagerKicked) { loadSources(); EAGER_DATA.forEach((n) => loadData(n)); } });
   // Extensions load after the first frame is on its way; a missing extension folder is fine.
   installExtensions(app).then(() => {
-    // The camera tour, one tap away: a top-bar button (and the welcome card below; search finds it too).
-    if (app.tour?.start) {
-      const start = () => app.tour.start();
-      const b = ui.addTopButton({ id: "btn-tour", icon: "▶", label: t("Fly over Vietnam"), title: t("Fly over Vietnam: a 2-minute camera tour, Lũng Cú to Cà Mau"), onClick: start });
-      b?.parentNode.insertBefore(b, b.parentNode.firstChild);
-      const m = phoneItem("btn-tour-m", "▶", t("Fly over Vietnam"), start); // phones: first in the ⋯ menu
-      m?.parentNode.insertBefore(m, m.parentNode.querySelector(".m-phone"));
-    }
-    // Phones: Stories in the bottom row (the top bar's button stays for desktop).
-    const story = document.getElementById("btn-story"), storyB = document.getElementById("btn-story-b");
-    if (story && storyB) {
-      storyB.innerHTML = `<span class="emoji" aria-hidden="true">🎞</span><span class="lbl">${esc(t("Stories"))}</span>`;
-      storyB.title = story.title;
-      storyB.hidden = false;
-      storyB.onclick = () => story.click();
-    }
     // First visit: a welcome card (once per browser; never over a link that carries a view, nor in automated runs).
     if (cache.vp && cache.vp.cssW === cam.w) { cache.key = null; requestDraw(); } // still the lean first render
     initPwa(); // the service worker (offline, updates), once the map and its extensions are up

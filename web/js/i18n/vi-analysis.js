@@ -1,5 +1,16 @@
 // Vietnamese for ext/analysis (charts, rankings, two themes, downloads) and the units of timeline.json's series.
 export default {
+  // 📊 Số liệu (phase J): the tabs, the National tab, Download
+  "National": "Toàn quốc",
+  "Download": "Tải về",
+  "National figure": "Chỉ số toàn quốc",
+  "Overviews by field": "Tổng quan theo lĩnh vực",
+  "Every table is built in your browser from the atlas's own data files, with its sources, licences and attribution in the file.":
+    "Mọi bảng được tạo ngay trong trình duyệt từ chính các tệp dữ liệu của atlas, kèm nguồn, giấy phép và ghi công trong tệp.",
+  "One theme": "Một chủ đề",
+  "The provinces ranked, {year}": "Xếp hạng các tỉnh, {year}",
+  "One place": "Một nơi",
+  "National figures, province charts, compare, rankings, downloads and sources": "Số liệu toàn quốc, biểu đồ tỉnh, so sánh, xếp hạng, tải dữ liệu và nguồn",
   // UI
   "Charts and rankings": "Biểu đồ & xếp hạng",
   "Charts of every yearly series per province, rankings, two themes compared, and downloads (CSV, JSON)": "Biểu đồ mọi chuỗi số liệu hằng năm theo tỉnh, xếp hạng, so sánh hai chủ đề và tải dữ liệu (CSV, JSON)",
@@ -198,14 +209,12 @@ export default {
   "USD (merchandise exports, 12 months)": "USD (xuất khẩu hàng hóa, 12 tháng)",
   "million VND (State budget revenue in the province, estimate)": "triệu đồng (thu ngân sách nhà nước trên địa bàn, ước tính)",
   // phase G: the "Dữ liệu & so sánh" hub (overview, rankings / table, pair, split) and the province panel tabs
-  "Data & compare": "Dữ liệu & so sánh",
   "Overview": "Tổng quan",
   "Rankings / table": "Xếp hạng / bảng",
   "Bars": "Thanh",
   "National overviews, one per field: each opens beside the map. The other tabs rank, chart and compare the provinces.": "Tổng quan cả nước theo từng lĩnh vực: mỗi mục mở bên cạnh bản đồ. Các thẻ khác xếp hạng, vẽ biểu đồ và so sánh các tỉnh.",
   "All advisors, side by side": "Tất cả cố vấn, cạnh nhau",
   "Both provinces are outlined on the map.": "Hai tỉnh được viền trên bản đồ.",
-  "National overviews, rankings and tables, province charts, two themes, two provinces and the split screen; CSV and JSON downloads": "Tổng quan cả nước, xếp hạng và bảng, biểu đồ tỉnh, hai chủ đề, hai tỉnh và chia đôi màn hình; tải CSV, JSON",
   "Charts": "Biểu đồ",
   "Compare with…": "So sánh với…",
   "This province beside another one: key figures side by side": "Đặt tỉnh này cạnh một tỉnh khác: các chỉ số chính song song",

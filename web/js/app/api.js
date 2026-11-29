@@ -387,13 +387,14 @@ export function createEscStack() {
  *     frame your own view instead.
  *   undock(side)            hide and empty that dock
  *   dockWidth(side) → px    its current width (0 when hidden)
- *   addTopButton({id, icon, label, onClick, title, menu}) → HTMLButtonElement
- *     A top-bar button before the "More ▾" menu, Help / Almanac. `icon` is an icons.js id (or a short text / emoji);
- *     the label hides on narrow screens like the other buttons'. Calling it again with the same id replaces it.
- *     `menu: true` puts it in the "More ▾" menu instead (role=menuitem, at the end of its `section`: "data", "map"
- *     (the default) or "share", MENU_SECTIONS); its id, click() and focus()
- *     keep working (focus() on a closed menu's item lands on the More button). aria-pressed on a menu item is shown
- *     as menuitemcheckbox / aria-checked.
+ *   addTopButton({id, icon, label, onClick, title, menu, section}) → HTMLButtonElement
+ *     The top bar has four buttons (phase J): the slots #btn-game, #btn-journeys, #btn-data (SLOTS below) and the ⋯
+ *     menu. An id that names a slot claims it: the slot keeps its own icon and label, takes `onClick` and `title`, and
+ *     a click made before the claim is replayed now (`menu` / `section` are ignored). Any other id becomes an item of
+ *     the ⋯ menu (role=menuitem) at the end of its `section`: "share", "data", "map" (the default) or "app"
+ *     (MENU_SECTIONS); `icon` is an icons.js id (or a short text / emoji). Calling it again with the same id replaces
+ *     the item (or the slot's handler). Ids, click() and focus() keep working (focus() on a closed menu's item lands
+ *     on the ⋯ button). aria-pressed on a menu item is shown as menuitemcheckbox / aria-checked.
  *   toast(msg)              a short message under the top bar
  *   sheet(el)               phones: make an extension's own floating panel a bottom sheet like the docks (three
  *                           heights, a drag handle; while it shows, the map's usable area ends above it and the year
@@ -401,7 +402,7 @@ export function createEscStack() {
  *   sheetOpen() → bool      phones: such a panel is showing
  *   esc                     the Esc layer stack (createEscStack above): register({id, isOpen, close, el?})
  */
-export function createUi(app, { toast, onLayout, sheets = null }) {
+export function createUi(app, { toast, onLayout, sheets = null, onSlotWait = null }) {
   const escStack = createEscStack();
   const docks = { left: null, right: null };
   const widths = { left: 0, right: 0 };
@@ -462,10 +463,33 @@ export function createUi(app, { toast, onLayout, sheets = null }) {
     layout();
   }
 
-  function addTopButton({ id, icon: ic, label = "", onClick, title = "", menu = false, section = "" } = {}) {
-    const host = document.querySelector("#topbar .tb-more");
-    const list = menu ? document.getElementById("tb-menu-list") : null;
-    if (!host || (menu && !list)) return null;
+  // The three primary slots (index.html .tb-primary): their icon and label here, their handler from the extension that
+  // claims them; a click before that is held (aria-busy) and replayed by the claim.
+  const slots = new Map();
+  for (const [id, [ic, label]] of Object.entries(SLOTS)) {
+    const b = document.getElementById(id);
+    if (!b) continue;
+    const s = { b, label: tr(label), run: null, held: null };
+    slots.set(id, s);
+    b.innerHTML = `<span class="emoji" aria-hidden="true">${ic}</span><span class="lbl">${esc(s.label)}</span><span class="tb-badge" hidden></span>`;
+    b.setAttribute("aria-label", b.dataset.name = s.label);
+    b.addEventListener("click", (e) => {
+      if (s.run) return s.run(e, b);
+      s.held = e;
+      b.setAttribute("aria-busy", "true");
+      onSlotWait?.(id);
+    });
+  }
+  function addTopButton({ id, icon: ic, label = "", onClick, title = "", section = "" } = {}) {
+    const slot = slots.get(id);
+    if (slot) {
+      slot.run = onClick || null;
+      if (title) { slot.b.title = title; slot.b.setAttribute("aria-label", slot.b.dataset.name = title.toLowerCase().startsWith(slot.label.toLowerCase()) ? title : `${slot.label}: ${title}`); }
+      if (slot.held && slot.run) { const e = slot.held; slot.held = null; slot.b.removeAttribute("aria-busy"); slot.run(e, slot.b); }
+      return slot.b;
+    }
+    const list = document.getElementById("tb-menu-list");
+    if (!list) return null;
     if (id) document.getElementById(id)?.remove();
     const b = document.createElement("button");
     if (id) b.id = id;
@@ -478,17 +502,11 @@ export function createUi(app, { toast, onLayout, sheets = null }) {
     const glyph = ic ? (hasIcon(ic) ? icon(ic, "•", { size: 15 }) : `<span class="emoji" aria-hidden="true">${esc(ic)}</span>`) : "";
     b.innerHTML = `${glyph}${label ? `<span class="lbl">${esc(label)}</span>` : ""}`;
     if (onClick) b.addEventListener("click", (e) => onClick(e, b));
-    if (menu) {
-      // Menu items go at the end of their section (MENU_SECTIONS), in the order they were added.
-      b.setAttribute("role", "menuitem");
-      const sec = list.querySelector(`.tbm-g[data-section="${section || MENU_DEFAULT[id] || "map"}"]`) || list;
-      sec.appendChild(b);
-      topMenu?.adopt(b);
-    } else {
-      // Extension buttons go before the More menu (and the Author mark), in the order they were added.
-      host.insertBefore(b, host.querySelector(".tb-menu") || host.firstChild);
-    }
-    document.body.classList.add("tb-ext");
+    // Menu items go at the end of their section (MENU_SECTIONS), in the order they were added.
+    b.setAttribute("role", "menuitem");
+    const sec = list.querySelector(`.tbm-g[data-section="${section || MENU_DEFAULT[id] || "map"}"]`) || list;
+    sec.appendChild(b);
+    topMenu?.adopt(b);
     return b;
   }
   const topMenu = wireTopMenu();
@@ -501,6 +519,7 @@ export function createUi(app, { toast, onLayout, sheets = null }) {
     dockWidth: (side) => widths[side] || 0,
     isDockOpen: (side) => !!(docks[side] && !docks[side].hidden),
     addTopButton,
+    slotClaimed: (id) => !!slots.get(id)?.run,
     toast,
     sheet(el) {
       if (!el || extSheets.has(el)) return;
@@ -518,7 +537,7 @@ export function createUi(app, { toast, onLayout, sheets = null }) {
 }
 
 /**
- * The top bar's "More ▾" (Thêm ▾) menu button (index.html #btn-more / #tb-menu-list): a WAI-ARIA menu button.
+ * The top bar's "⋯" menu button (index.html #btn-more / #tb-menu-list): a WAI-ARIA menu button.
  * Enter / Space / ↓ open it on the first item, ↑ on the last; ↑ ↓ Home End move; Esc closes it and returns focus
  * to the button; Tab or a click outside closes it. Picking an item closes the menu and focuses the button before the
  * item's own click handler runs, so a dialog it opens returns focus to the button.
@@ -533,12 +552,14 @@ function wireTopMenu() {
   if (alt) alt.innerHTML = `<span aria-hidden="true">⋯</span>`;
   // The list lives on <body>: inside the top bar (z-index 10) a city panel or dock (z-index 12) would cover it.
   document.body.appendChild(list);
-  btn.innerHTML = `<span class="tbm-lbl">${esc(tr("More"))}</span><span class="tbm-caret" aria-hidden="true">▾</span>`;
-  btn.title = tr("More: data, map tools, share");
-  alt?.setAttribute("aria-label", tr("More: data, map tools, share"));
-  // Labelled sections (round 16 IA): a role=group per MENU_SECTIONS entry, Share's static item in the last; a section
-  // with no visible item hides (syncSections, on open).
-  const share = list.querySelector("#btn-share");
+  btn.innerHTML = `<span aria-hidden="true">⋯</span>`;
+  btn.title = tr("More: share, help, language, the author");
+  btn.setAttribute("aria-label", btn.title);
+  alt?.setAttribute("aria-label", btn.title);
+  alt && (alt.title = btn.title);
+  // Labelled sections (round 16 IA): a role=group per MENU_SECTIONS entry; the static items of index.html go to their
+  // data-section. A section with no visible item hides (syncSections, on open).
+  const statics = [...list.querySelectorAll("[data-section]")];
   for (const [id, label] of MENU_SECTIONS) {
     const g = document.createElement("div");
     g.className = "tbm-g";
@@ -547,7 +568,7 @@ function wireTopMenu() {
     g.setAttribute("aria-labelledby", `tbm-h-${id}`);
     g.innerHTML = `<div class="tbm-h" id="tbm-h-${id}" aria-hidden="true">${esc(tr(label))}</div>`;
     list.appendChild(g);
-    if (id === "share" && share) g.appendChild(share);
+    for (const b of statics) if (b.dataset.section === id) g.appendChild(b);
   }
   const syncSections = () => list.querySelectorAll(".tbm-g").forEach((g) => { g.hidden = ![...g.querySelectorAll("[role^=menuitem]")].some((b) => !b.hidden && getComputedStyle(b).display !== "none"); });
   const items = () => [...list.querySelectorAll("[role^=menuitem]")].filter((b) => !b.hidden && b.getClientRects().length); // (phone-only items are display: none on desktop)
@@ -560,9 +581,6 @@ function wireTopMenu() {
   }
   function open(at = 0, from = btn) {
     opener = from;
-    // Phones: the bar scrolls under the pinned Language / Help / Almanac group; bring the button out from under it.
-    const pin = document.querySelector("#topbar .tb-buttons")?.getBoundingClientRect(), r = btn.getBoundingClientRect();
-    if (from === btn && pin && pin.left > r.left && r.right > pin.left - 8) btn.closest("#topbar").scrollLeft += r.right - pin.left + 8;
     syncSections();
     list.hidden = false;
     btn.setAttribute("aria-expanded", "true");
@@ -624,10 +642,11 @@ function wireTopMenu() {
   return { adopt, open, close, get isOpen() { return isOpen(); } };
 }
 
-// The "More" menu's sections, in order (id → English label), and where an item without a `section` goes.
-const MENU_SECTIONS = [["data", "Data"], ["map", "On the map"], ["share", "Share"], ["app", "Other"]];
-const MENU_DEFAULT = { "btn-analysis": "data", "btn-video": "share",
-  "btn-tour-m": "app", "btn-help-m": "app", "btn-pedia-m": "app", "btn-minimap": "app", "btn-coffee-m": "app" }; // (the phone-only items: main.js phoneItem)
+// The top bar's primary slots (phase J, docs/DATA_CONTRACTS.md "Top bar"): id → [emoji, English label].
+export const SLOTS = { "btn-game": ["🎮", "Role-play"], "btn-journeys": ["🎬", "Journeys"], "btn-data": ["📊", "Data"] };
+// The ⋯ menu's sections, in order (id → English label), and where an item without a `section` goes.
+const MENU_SECTIONS = [["share", "Share"], ["data", "Data"], ["map", "On the map"], ["app", "Other"]];
+const MENU_DEFAULT = { "btn-video": "share", "btn-data-m": "data", "btn-minimap": "app", "btn-coffee": "app" };
 
 // --- map layer toggles -------------------------------------------------------------------------------------------
 
@@ -678,7 +697,7 @@ export const PRESETS = [
   { id: "clean", label: "Clean", on: ["roads", "rail", "rivers", "places"] },
   { id: "lively", label: "Lively", on: LIVELY },
   { id: "everything", label: "Everything", on: [...LIVELY, "peaks", "passes", "lakes", "gates", "parks", "crafts", "festivals", "battles", "relics",
-    "worship", "hospitals", "universities", "markets", "beaches", "reserves", "metro", "bridges", "communes", "land-farms"] },
+    "worship", "hospitals", "universities", "markets", "beaches", "reserves", "metro", "bridges", "communes", "land-farms", "wildlife"] },
 ];
 
 export function createMapToggles({ hash, onChange }) {

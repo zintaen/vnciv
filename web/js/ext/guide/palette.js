@@ -44,32 +44,28 @@ export function installSearchGroups(app) {
     };
     const covered = new Set(); // top-bar / More-menu button ids an explicit entry below stands for (no second row for them)
     // explicit tools first (each names the button it stands for), then the top bar and its "More" menu for the rest
-    add("Action", "tour", t("Fly over Vietnam"), () => app.tour?.start(), { kw: t("a 2-minute camera tour, Lũng Cú to Cà Mau"), icon: "▶", btn: "btn-tour" });
-    if (app.story) add("Action", "stories", t("Stories"), () => app.story.openPicker(), { icon: "🎞", btn: "btn-story" });
-    if (app.explore) {
-      add("Tool", "measure", t("Measure & range"), () => app.explore.measure(), { kw: "ruler do khoang cach km thuoc", icon: "📐", btn: "btn-measure" });
-      add("Tool", "radius", `${t("Measure & range")}: ${t("Radius")}`, () => app.explore.radius(), { kw: "vong ban kinh circle", icon: "◎" });
-      if (app.travel) add("Tool", "travel", `${t("Measure & range")}: ${t("Travel time")}`, () => app.travel.open(), { kw: "thoi gian di bao xa travel isochrone car motorbike", icon: "🚗" });
-      add("Tool", "seasoncal", t("Season calendar"), () => app.explore.seasons.open(), { kw: "lich mua month thang lua rice", icon: "🗓" });
-    }
-    if (app.borders) add("Tool", "borders", t("Historical boundaries (1965–2026)"), () => app.borders.show(null), { kw: "ranh gioi tinh merger sap nhap", icon: "⌗", btn: "btn-borders" });
-    const v3 = document.getElementById("btn-view3d"); // (no WebGL: no button, no 3D)
-    if (v3 && !v3.hidden) add("Tool", "view3d", t("3D view"), () => v3.click(), { kw: "3d nghieng tilt", icon: "🧊", btn: "btn-view3d" });
+    // the top bar's three slots (phase J), then what the extensions behind them offer
+    add("Action", "game", t("Role-play"), () => click(document.getElementById("btn-game")), { kw: "nhap vai game tro choi choi 3d", icon: "🎮", btn: "btn-game" });
+    add("Action", "journeys", t("Journeys"), () => click(document.getElementById("btn-journeys")), { kw: "hanh trinh phim cinematic", icon: "🎬", btn: "btn-journeys" });
+    add("Action", "data", t("Data"), () => click(document.getElementById("btn-data")), { kw: "so lieu du lieu thong ke statistics", icon: "📊", btn: "btn-data" });
+    if (app.tour?.start) add("Action", "tour", t("Fly over Vietnam"), () => app.tour.start(), { kw: t("a 2-minute camera tour, Lũng Cú to Cà Mau"), icon: "▶" });
+    if (app.explore) add("Tool", "seasoncal", t("Season calendar"), () => app.explore.seasons.open(), { kw: "lich mua month thang lua rice", icon: "🗓" });
+    if (app.borders) add("Tool", "borders", t("Historical boundaries (1965–2026)"), () => app.borders.show(null), { kw: "ranh gioi tinh merger sap nhap", icon: "⌗" });
     if (app.timeline) {
       add("Tool", "history", t("History list"), () => openHistory(""), { kw: "su kien events lich su", icon: "📜" });
       add("Tool", "play", t("Play the years"), () => click(document.querySelector("#turn .tl-play")), { kw: "nam year timeline", icon: "▶" });
     }
     add("Action", "help", t("Help: getting started, keys and mouse"), () => click(document.getElementById("btn-help")), { icon: "?", btn: "btn-help" });
-    add("Action", "pedia", t("Almanac: what every number means"), () => click(document.getElementById("btn-pedia")), { icon: "📖", btn: "btn-pedia" });
+    add("Action", "sources", `${t("Data")}: ${t("Sources")}`, () => app.pedia?.open(), { kw: `${t("Almanac: what every number means")} almanac nien giam nguon sources`, icon: "📖" });
     const seen = new Set(out.map((x) => x.label)); // (the phone menu repeats some top-bar buttons under other ids)
-    for (const b of document.querySelectorAll("#tb-menu-list [role^='menuitem'], #topbar .tb-more .btn-ext")) {
+    for (const b of document.querySelectorAll("#tb-menu-list [role^='menuitem']")) {
       if (b.hidden || !b.id || covered.has(b.id)) continue;
       const label = (b.querySelector(".lbl")?.textContent || b.getAttribute("aria-label") || b.textContent || "").trim();
       if (!label || seen.has(label)) continue;
       seen.add(label);
       add("Action", b.id, label, () => document.getElementById(b.id)?.click(), { kw: b.title || "", icon: b.querySelector(".emoji")?.textContent || "" });
     }
-    add("Action", "lang", lang === "vi" ? "English version" : "Tiếng Việt", () => click(document.getElementById("btn-lang")), { kw: "language ngon ngu tieng anh tieng viet english vietnamese", icon: "🌐" });
+    add("Action", "lang", lang === "vi" ? "English version" : "Tiếng Việt", () => click(document.getElementById("btn-lang")), { kw: "language ngon ngu tieng anh tieng viet english vietnamese", icon: "🌐", btn: "btn-lang" });
     add("Action", "home", t("Whole country view"), () => app.home?.(), { kw: "home zoom out toan quoc", icon: "⌂" });
     add("Action", "map", t("Open the Map panel"), () => app.lensDock?.openPicker?.(), { kw: "layers lop theme chu de", icon: "🗺" });
     // themes (the lens picker's), the terrain base map first
@@ -83,8 +79,10 @@ export function installSearchGroups(app) {
     for (const p of PRESETS) add("Preset", p.id, t(p.label), () => applyPreset(p.id), { sub: t("a set of map layers"), kw: "preset bo lop" });
     // stories (a fly-along is the last step of its story, ext/story, and also has its own row below)
     for (const c of app.story?.chapters || []) add("Story", c.id, c.title, () => app.story.open({ kind: "chapter", ch: c.id, i: 0 }), { kw: c.blurb, icon: "🎞" });
-    // the data hub's tabs (ext/analysis "Dữ liệu & so sánh"): the compare tools, rankings / table, charts, overviews
+    // the data hub's tabs (ext/analysis "📊 Số liệu"): national figures, the compare tools, rankings / table, charts, downloads
     if (app.analysis) {
+      add("Tool", "an-nation", `${t("Data")}: ${t("National")}`, () => app.analysis.open("nation"), { kw: "toan quoc national report bao cao dan so gdp", icon: "📊" });
+      add("Tool", "an-download", `${t("Data")}: ${t("Download")}`, () => app.analysis.open("download"), { kw: "tai ve download csv json", icon: "⤓" });
       add("Story", "pair", t("Compare: two provinces"), () => app.analysis.open("pair"), { kw: t("Key figures of two provinces side by side"), icon: "⇆" });
       add("Story", "split", t("Compare: split screen"), () => app.analysis.open("split"), { kw: t("Two lenses or two years side by side, with a divider"), icon: "⇆" });
       add("Tool", "an-rank", t("Rankings / table"), () => app.analysis.open("rank"), { kw: "xep hang bang rank table csv json", icon: "📊" });

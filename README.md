@@ -1,19 +1,19 @@
-# vnciv: Vietnam as a strategy game, built from real data
+# vnciv: a living atlas of Vietnam, built from real data
 
 <p><a href="https://cyberskill.world/?utm_source=atlasvn&utm_medium=referral&utm_campaign=readme"><img src="web/img/brand/cyberskill-logo-primary.svg" alt="CyberSkill" width="40" height="40" align="left"></a>
 <b>Built by <a href="https://cyberskill.world/?utm_source=atlasvn&utm_medium=referral&utm_campaign=readme">CyberSkill</a></b>, a software studio in Ho Chi Minh City
 (web apps, mobile apps, internal systems). Live at <a href="https://atlasvn.online">atlasvn.online</a>.</p>
 
-A visualizer (not a game) that draws the **real** Vietnam like a turn-based strategy map: painted hex terrain from
+A living atlas of the **real** Vietnam (data, culture, landscapes, plus a role-play trip across the country): painted terrain from
 elevation and land cover, the 34 provinces of 2025, cities with yield banners, power plants as resources, roads,
 railways, ports, airports and wonders on the tiles, 58 lenses, map layers (communes and wards, special national relics,
 everyday places, sea-level rise), a timeline (statistics by year, typhoons since 1980, history), a City View, a council of
 Advisors and an Explorer. In motion: replays of typhoon tracks, the 2025 merger and forest loss, a sea-level-rise
 play, a living map (sea, rivers, clouds), moving traffic on the air routes, ports and railways, day–night shading with
-city lights, a 2-minute camera tour (Hành trình Việt Nam) and a tilted 3D view; the **Effects** switch in the Layers
+city lights and cinematic Journeys (Hành trình); a role-play mode (Nhập vai) walks 3D cities built from open data; the **Effects** switch in the Layers
 menu stills the animations; with the system's reduced-motion setting they start off, and turning Effects on brings them back.
-Every number traces back to a public source listed in the in-app **Almanac**. The interface is in **Vietnamese** (default)
-and **English** (the EN/VI button, or `?lang=en`).
+Every number traces back to a public source listed under **Số liệu › Nguồn** (Data › Sources). The interface is in
+**Vietnamese** (default) and **English** (the language item of the ⋯ menu, or `?lang=en`).
 
 **Live:** https://atlasvn.online/ (https://zintaen.github.io/vnciv/ redirects there)
 
@@ -147,7 +147,7 @@ they are shown by the hexes at their named islands' centres.
   real traffic, and the night lights are derived from population density (WorldPop), not satellite images.
 - **Selections are rules.** Wonders, districts and badges come from rules published in the data files.
 
-The code is MIT-licensed (see [LICENSE](LICENSE)); the data keep their publishers' terms (the Almanac lists them).
+The code is MIT-licensed (see [LICENSE](LICENSE)); the data keep their publishers' terms (Data › Sources lists them).
 Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL 1.0: the files in `web/data`
 derived from OpenStreetMap are released under the ODbL too. Text and lists from Wikipedia are
 CC BY-SA 4.0 (each history event links its article; air_routes.json records the revision of each airport article). WorldPop, ESA WorldCover, GeoNames, WRI, World Bank and Hansen /

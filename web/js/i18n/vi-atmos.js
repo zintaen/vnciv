@@ -30,9 +30,6 @@ export default {
   "the south-west": "tây nam",
   "the west": "tây",
   "the north-west": "tây bắc",
-  // 3D view (ext/view3d): the height-scale button
-  "Height ×{n}": "Độ cao ×{n}",
-  "Vertical exaggeration: click for taller, then flatter hexes": "Phóng đại chiều cao: bấm để các ô cao hơn, rồi thấp hơn",
   // sound
   "Ambient sound": "Âm thanh môi trường",
   "Quiet sound synthesised in the browser: surf near the coast, wind over the mountains, a city hum when zoomed into a city, mixed by what is on screen. Off with Effects off or when the tab is hidden.":

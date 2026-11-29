@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>vnciv — Vietnam as a strategy game</title>
-  <meta name="description" content="The real Vietnam drawn like a 4X strategy map: hex terrain, provinces, cities with yields, lenses and resources, all from public data.">
+  <title>Atlas VN: a living atlas of Vietnam</title>
+  <meta name="description" content="A living atlas of Vietnam: data, culture, landscapes, plus a role-play trip across the country. Every number comes from public data.">
   <meta name="theme-color" content="#131e2a">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="img/app/apple-touch-icon.png">
@@ -16,19 +16,19 @@
   <link rel="alternate" type="application/json+oembed" href="https://atlasvn.online/oembed.json" title="Bản đồ Việt Nam · atlasvn.online">
   <meta property="og:site_name" content="vnciv">
   <meta property="og:url" content="https://atlasvn.online/">
-  <meta property="og:title" content="Việt Nam trên bản đồ chiến thuật">
+  <meta property="og:title" content="Atlas Việt Nam sống động">
   <meta property="og:locale" content="vi_VN">
   <meta property="og:locale:alternate" content="en_US">
-  <meta property="og:description" content="Việt Nam thật, vẽ như bản đồ game chiến thuật 4X: địa hình ô lục giác, thành phố với sản lượng, lớp bản đồ và tài nguyên, tất cả từ dữ liệu công khai (Cục Thống kê, WorldPop, ESA WorldCover, NOAA).">
+  <meta property="og:description" content="Atlas Việt Nam sống động: số liệu, văn hoá, cảnh quan, và chế độ nhập vai du lịch khắp các miền. Mọi con số từ dữ liệu công khai (Cục Thống kê, WorldPop, ESA WorldCover, NOAA, OpenStreetMap).">
   <meta property="og:image" content="https://atlasvn.online/og-image.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="Atlas Việt Nam: bản đồ ô lục giác sống động của 34 tỉnh, 3.321 xã phường, dựng từ dữ liệu thật; thực hiện bởi CyberSkill">
+  <meta property="og:image:alt" content="Atlas Việt Nam: bản đồ sống động của 34 tỉnh, 3.321 xã phường, dựng từ dữ liệu thật; thực hiện bởi CyberSkill">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="Việt Nam trên bản đồ chiến thuật">
-  <meta name="twitter:description" content="Việt Nam thật, vẽ như bản đồ game chiến thuật 4X, từ dữ liệu công khai.">
+  <meta name="twitter:title" content="Atlas Việt Nam sống động">
+  <meta name="twitter:description" content="Atlas Việt Nam sống động: số liệu, văn hoá, cảnh quan, và chế độ nhập vai du lịch khắp các miền.">
   <meta name="twitter:image" content="https://atlasvn.online/og-image.png">
-  <meta name="twitter:image:alt" content="Bản đồ ô lục giác của Việt Nam với biểu ngữ thành phố, theo phong cách game chiến thuật">
+  <meta name="twitter:image:alt" content="Bản đồ Việt Nam với biểu ngữ các thành phố">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://upload.wikimedia.org https://thumb.wikimedia.org; connect-src 'self' https://lvnzcwjxreamelewdwql.supabase.co https://tiles.atlasvn.online https://commons.wikimedia.org https://www.wikidata.org wss://atlasvn.online wss://www.atlasvn.online; font-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <!-- The map's first frame needs these files: ask for them now, beside the scripts, not after the scripts ran. -->
   <!-- (js/app/boot.js starts them: Safari never matched <link rel="preload" as="fetch"> to fetch() and downloaded twice) -->
@@ -112,20 +112,21 @@
         role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="search-results" aria-label="Search places, themes, stories… (/ or Ctrl K)">
       <kbd class="search-kbd" aria-hidden="true">/</kbd>
     </div>
-    <!-- Extension buttons, the "More ▾" menu (addTopButton({menu: true}), Share) and the Author mark scroll with the
-         bar on phones; .tb-buttons stays pinned. -->
-    <div class="tb-more">
+    <!-- The four primary buttons (phase J, docs/DATA_CONTRACTS.md "Top bar"): Nhập vai, Hành trình, Số liệu (slots the
+         extensions claim with app.ui.addTopButton; main.js / app/api.js give them their icon and label) and the ⋯ menu
+         (Share & download, Help, Language, the author; other extensions' items). -->
+    <div class="tb-primary">
+      <button id="btn-game" class="btn tb-slot tb-game" type="button"></button>
+      <button id="btn-journeys" class="btn tb-slot" type="button"></button>
+      <button id="btn-data" class="btn tb-slot" type="button"></button>
       <div class="tb-menu">
         <button id="btn-more" class="btn" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="tb-menu-list"></button>
         <div id="tb-menu-list" class="panel tb-menu-list" role="menu" aria-labelledby="btn-more" hidden>
-          <button id="btn-share" class="btn" role="menuitem" aria-haspopup="dialog" aria-expanded="false" aria-label="Share this view" title="Share: copy a link or download an image"></button>
+          <button id="btn-share" class="btn" role="menuitem" data-section="share" aria-haspopup="dialog" aria-expanded="false" aria-label="Share this view" title="Share: copy a link or download an image"></button>
+          <button id="btn-help" class="btn" role="menuitem" data-section="app" aria-haspopup="dialog" aria-label="Help" title="Help (?)"></button>
+          <button id="btn-lang" class="btn" role="menuitem" data-section="app" aria-label="Language"></button>
         </div>
       </div>
-    </div>
-    <div class="tb-buttons">
-      <button id="btn-lang" class="btn" aria-label="Language"></button>
-      <button id="btn-help" class="btn btn-icon" aria-label="Keyboard and mouse help" title="Help (?)"></button>
-      <button id="btn-pedia" class="btn" aria-label="Open the Almanac" title="What every number means and where it comes from"></button>
     </div>
   </header>
 
@@ -144,11 +145,12 @@
       <button id="btn-res" class="lens-btn res-toggle" aria-pressed="true" aria-label="Resources on tiles (R)" title="Show or hide resources on tiles (R)" hidden></button>
       <div id="lens-quick" class="lens-quick"></div>
       <button id="btn-lenses" class="lens-btn lens-more" aria-haspopup="dialog" aria-expanded="false" aria-controls="lens-picker"></button>
-      <!-- phones only (CSS): the bottom row is Map · search · Stories · More (the top bar keeps only the flag, the yields
-           and EN / VI); search opens the top bar's box, More the same menu, which then also holds the tour, Help, the
-           Almanac and the minimap (main.js) -->
+      <!-- phones only (CSS): the bottom row is Map · search · Journeys · Role-play · More (the top bar keeps only the
+           flag and the yields); search opens the top bar's box, Journeys and Role-play click their top-bar slots, More
+           opens the same menu, which then also holds Data and the minimap (main.js) -->
       <button id="btn-search-b" class="lens-btn dock-ic" type="button" aria-controls="search-input" aria-label="Search places, themes, stories…" title="Search"></button>
-      <button id="btn-story-b" class="lens-btn dock-story" type="button" hidden></button>
+      <button id="btn-journeys-b" class="lens-btn dock-pill" type="button"></button>
+      <button id="btn-game-b" class="lens-btn dock-pill dock-game" type="button"></button>
       <button id="btn-more-b" class="lens-btn dock-ic" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="tb-menu-list" aria-label="More" title="More"></button>
     </div>
     <div id="turn" class="turn panel" role="group" aria-label="Timeline"></div>
@@ -163,17 +165,8 @@
   <div id="conditions" class="conditions"></div>
   <div id="search-results" class="panel search-results" role="listbox" aria-label="Search results" hidden></div>
   <div id="share-pop" class="panel share-pop" role="dialog" aria-label="Share" hidden></div>
-  <div id="yield-report" class="panel yield-report" role="dialog" aria-label="National report" tabindex="-1" hidden></div>
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
   <div id="announce" class="sr-only" aria-live="polite" aria-atomic="true"></div>
-
-  <div id="pedia" class="modal" hidden>
-    <div class="modal-card panel" tabindex="-1" role="dialog" aria-modal="true" aria-label="Almanac">
-      <button class="close icon-btn" data-close aria-label="Close the Almanac">✕</button>
-      <nav id="pedia-nav" aria-label="Almanac pages"></nav>
-      <article id="pedia-body" tabindex="0"></article>
-    </div>
-  </div>
 
   <div id="help" class="modal" hidden>
     <div class="help-card panel" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="help-title"></div>

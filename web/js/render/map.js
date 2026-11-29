@@ -116,6 +116,7 @@ export function* drawStaticSteps(ctx, vp, w, opts) {
 
   const T = opts.timings; // optional {section: ms} for profiling
   let tMark = T ? performance.now() : 0;
+  const D = globalThis.__mapDebug; // set only by tools/sweep2d.py (web/dev/sweep.js): tags what each step draws
   const lap = (name) => {
     if (!T) return;
     const t = performance.now();
@@ -150,6 +151,7 @@ export function* drawStaticSteps(ctx, vp, w, opts) {
       lap(`layer:${l.id}`);
       yield;
     }
+    if (D) D.layer = `step:${z}`; // (Z: the built-in step drawn next)
     worldT();
   }
   yield* upTo(Z.WATER);
@@ -300,7 +302,7 @@ export function warmSprites(ctx, vp, w, opts = {}) {
 }
 
 function drawEdgeFog(ctx, vp, W, H) {
-  const band = 260;
+  const band = Math.max(260, 200 / vp.s); // map units, and at least 200 css px wide (zoomed in the edge stays soft)
   const v = vp;
   if (v.x0 > band && v.y0 > band && v.x1 < W - band && v.y1 < H - band) return;
   // Beyond the map: misty deep ocean (not grey), so tall/portrait screens read as open sea.

@@ -35,7 +35,16 @@ for (const [k, f] of Object.entries(man.files)) {
   total += gz.length;
 }
 assert.equal(total, man.total_bytes);
-assert.ok(total <= 1.5e6, `chars ${total} B > 1.5 MB`);
+assert.ok(total <= 1.7e6, `chars meshes ${total} B > 1.7 MB`);
+// textures (procedural, tiered): files as listed; meshes + the "m" tier ≤ ~2 MB, phones' "s" tier ≤ 1.85 MB
+const lod = JSON.parse(file(new URL("assets/game/chars/tex/lod.json", WEB)));
+for (const [t, set] of Object.entries(lod.tiers)) {
+  let n = 0;
+  for (const f of Object.values(set)) { const b = file(new URL(`assets/game/chars/tex/${f.file}`, WEB)); assert.equal(b.length, f.bytes, f.file); assert.equal(b.subarray(8, 12).toString(), "WEBP"); n += b.length; }
+  assert.equal(n, lod.bytes[t]);
+}
+assert.ok(total + lod.bytes.m <= 2.05e6 && total + lod.bytes.s <= 1.85e6, `with textures: m ${total + lod.bytes.m}, s ${total + lod.bytes.s}`);
+assert.deepEqual(lod.fabrics.slice(0, 2), ["cotton", "silk"]);
 
 const L = await C.loadChars();
 assert.ok(L, "loaded");
@@ -102,6 +111,31 @@ for (const id of C.charIds()) {
   c.play("talk"); assert.ok(!c.propObjs.get("prop_hoe").visible, "hoe hidden");
   c.dispose();
 }
+// LOD0: UVs, fabric tiles, expression morphs (blink, smile, talk); hair cards; áo dài spring bones
+{
+  for (const id of C.charIds()) {
+    const c = C.character(id), g = c.mesh.geometry;
+    assert.ok(g.attributes.uv && g.attributes._fab && g.attributes.mat, `${id} uv/_fab/mat`);
+    assert.deepEqual(Object.keys(c.mesh.morphTargetDictionary).sort(), ["blink", "smile", "talk"], `${id} morphs`);
+    const blink = g.morphAttributes.position[c.mesh.morphTargetDictionary.blink];
+    let moved = 0;
+    for (let i = 0; i < blink.count; i++) if (Math.abs(blink.getY(i)) > 1e-4) moved++;
+    assert.ok(moved > 20 && moved < g.attributes.position.count / 4, `${id} blink moves the lids only (${moved})`);
+    c.dispose();
+  }
+  for (const k of Object.keys(man.hair).filter((k) => k.startsWith("cards_"))) assert.ok(man.hair[k].tris > 100, k);
+  for (const st of man.hairs) if (st !== "shaved") assert.ok(man.hair[`cards_${st}_m1`] && man.hair[`cards_${st}_f1`], `cards ${st}`);
+  const a = C.character("aodai");
+  a.play("walk", 0);
+  const f2 = a.object.getObjectByName("flap_F2");
+  let moved = 0;
+  for (let k = 0; k < 20; k++) { a.object.position.z += 0.05; a.update(1 / 30); moved = Math.max(moved, Math.abs(f2.rotation.x)); }
+  assert.ok(moved > 0.01, `áo dài lower panel swings (${moved.toFixed(3)})`);
+  a.expression("smile", 1); a.update(1 / 30);
+  assert.equal(a.mesh.morphTargetInfluences[a.mesh.morphTargetDictionary.smile], 1);
+  a.dispose();
+}
+
 // gait choice and timeScale (walk 1.4 m/s, run 3.8 m/s at the reference size; each character's scale applied)
 {
   const S = (id) => man.characters[id].scale, W = man.clips.walk.speed, R = man.clips.run.speed;

@@ -1,0 +1,109 @@
+{
+ "format": "webp (rgba; a = roughness for skin and fabric, coverage for hair); normals tangent-space, +y up",
+ "source": "tools/blender/chars_tex.py: procedural, own work (no photographs, scans or third-party images)",
+ "fabrics": [
+  "cotton",
+  "silk",
+  "denim",
+  "khaki",
+  "hivis",
+  "plastic",
+  "weave",
+  "leather"
+ ],
+ "fabric_grid": [
+  4,
+  2
+ ],
+ "tiers": {
+  "s": {
+   "skin": {
+    "file": "skin_s.webp",
+    "size": [
+     256,
+     256
+    ],
+    "bytes": 30814
+   },
+   "skinn": {
+    "file": "skinn_s.webp",
+    "size": [
+     256,
+     256
+    ],
+    "bytes": 536
+   },
+   "fabric": {
+    "file": "fabric_s.webp",
+    "size": [
+     512,
+     256
+    ],
+    "bytes": 23398
+   },
+   "fabricn": {
+    "file": "fabricn_s.webp",
+    "size": [
+     512,
+     256
+    ],
+    "bytes": 16452
+   },
+   "hair": {
+    "file": "hair_s.webp",
+    "size": [
+     128,
+     128
+    ],
+    "bytes": 13232
+   }
+  },
+  "m": {
+   "skin": {
+    "file": "skin_m.webp",
+    "size": [
+     512,
+     512
+    ],
+    "bytes": 108852
+   },
+   "skinn": {
+    "file": "skinn_m.webp",
+    "size": [
+     512,
+     512
+    ],
+    "bytes": 1790
+   },
+   "fabric": {
+    "file": "fabric_m.webp",
+    "size": [
+     1024,
+     512
+    ],
+    "bytes": 65196
+   },
+   "fabricn": {
+    "file": "fabricn_m.webp",
+    "size": [
+     1024,
+     512
+    ],
+    "bytes": 45542
+   },
+   "hair": {
+    "file": "hair_m.webp",
+    "size": [
+     256,
+     256
+    ],
+    "bytes": 34724
+   }
+  }
+ },
+ "bytes": {
+  "s": 84432,
+  "m": 256104
+ },
+ "ktx2": null
+}

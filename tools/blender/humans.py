@@ -25,9 +25,10 @@ import mh  # noqa: E402
 
 FINGERS = ["thumb", "index", "middle", "ring", "pinky"]  # = MakeHuman finger1 … finger5
 BONES = ["root", "hips", "spine", "head", "upperarm_L", "forearm_L", "hand_L", "upperarm_R", "forearm_R", "hand_R",
-         "thigh_L", "shin_L", "foot_L", "thigh_R", "shin_R", "foot_R", "flap_F", "flap_B", "jaw"] + \
+         "thigh_L", "shin_L", "foot_L", "thigh_R", "shin_R", "foot_R", "flap_F", "flap_B", "jaw", "flap_F2", "flap_B2"] + \
         [f"{f}_{k}_{s}" for s in "LR" for f in FINGERS for k in (1, 2)]
-PARENTS = {"root": None, "hips": "root", "spine": "hips", "head": "spine", "flap_F": "hips", "flap_B": "hips", "jaw": "head"}
+PARENTS = {"root": None, "hips": "root", "spine": "hips", "head": "spine", "flap_F": "hips", "flap_B": "hips", "jaw": "head",
+           "flap_F2": "flap_F", "flap_B2": "flap_B"}  # (the panels' lower halves: chars.js swings them with a spring)
 for s in "LR":
     PARENTS.update({f"upperarm_{s}": "spine", f"forearm_{s}": f"upperarm_{s}", f"hand_{s}": f"forearm_{s}",
                     f"thigh_{s}": "hips", f"shin_{s}": f"thigh_{s}", f"foot_{s}": f"shin_{s}"})
@@ -76,6 +77,15 @@ for s in "LR":
 JOINT["jaw"] = "jaw"
 
 DOWN = np.array([0.0, -1.0, 0.0])
+
+# fabric tiles of chars/tex/fabric_* (chars_tex.py draws them in this order, 4 × 2 tiles)
+FABRICS = ["cotton", "silk", "denim", "khaki", "hivis", "plastic", "weave", "leather"]
+# expression morphs (MakeHuman's asian expression units, CC0): name → [(target, weight)]
+MORPHS = {
+    "blink": [("expression/units/asian/eye-left-closure", 1.0), ("expression/units/asian/eye-right-closure", 1.0)],
+    "smile": [("expression/units/asian/mouth-corner-puller", 0.9), ("expression/units/asian/eye-left-slit", 0.25), ("expression/units/asian/eye-right-slit", 0.25)],
+    "talk": [("expression/units/asian/mouth-open", 0.5)],
+}
 
 _B = None
 
@@ -223,6 +233,8 @@ def skeleton():
         band = band[np.abs(V[band, 0]) < 0.1]
         J["flap_F"] = np.array([0.0, waist, V[band, 2].max() + 0.012])
         J["flap_B"] = np.array([0.0, waist, V[band, 2].min() - 0.012])
+        J["flap_F2"] = J["flap_F"] + [0, -0.3, 0.03]
+        J["flap_B2"] = J["flap_B"] + [0, -0.3, -0.03]
         rest = {b: tuple(float(round(c, 4)) for c in J[b]) for b in BONES}
         L = lambda a, b: float(round(np.linalg.norm(J[a] - J[b]), 4))  # noqa: E731
         _SK = dict(rest=rest, leg=(L("thigh_L", "shin_L"), L("shin_L", "foot_L")), arm=(L("upperarm_L", "forearm_L"), L("forearm_L", "hand_L")),
@@ -264,9 +276,12 @@ def vnormals(V, F):
 
 class Piece:
     """A mesh piece: V (n×3), F (faces), C (n×3 colours), tint (n), W (n×18), ratio (LOD0 decimation)."""
-    def __init__(self, name, V, F, C, tint, W, ratio=None, keep=None, mat=2):
-        """mat: 0 hard (eyes, buttons), 1 skin, 2 cloth, 3 hair; stored with the tint as code = tint + 4 × mat."""
+    def __init__(self, name, V, F, C, tint, W, ratio=None, keep=None, mat=2, FU=None, fab=0, src=None):
+        """mat: 0 hard (eyes, buttons), 1 skin, 2 cloth, 3 hair; stored with the tint as code = tint + 4 × mat.
+        FU: corner UVs per face (None: cylindrical ones are made); fab: the fabric tile (FABRICS); src: the MakeHuman
+        vertex each vertex came from (expression morphs follow it)."""
         self.name, self.V, self.F, self.C, self.W = name, V, F, C, W
+        self.FU, self.fab, self.src = FU, fab, src
         self.tint = np.asarray(tint) % 4 + 4 * mat
         self.ratio = ratio
         self.keep = keep  # per-vertex decimation weight (Blender: 1 = decimate freely, lower = keep denser), LOD0 only
@@ -274,10 +289,16 @@ class Piece:
 
 def _sub(idx_mask, F):
     """Faces whose vertices are all in the mask, reindexed; returns (vertex ids, faces)."""
-    keep = [f for f in F if all(idx_mask[i] for i in f)]
+    keep = [tuple(f) for f in F if all(idx_mask[i] for i in f)]
     ids = np.array(sorted({i for f in keep for i in f}), dtype=int)
     remap = {int(v): k for k, v in enumerate(ids)}
+    _sub.last = keep  # (the kept faces, in order: their MakeHuman UVs)
     return ids, [tuple(remap[i] for i in f) for f in keep]
+
+
+def body_uv():
+    """Corner UVs (MakeHuman's body layout) of the faces _sub() just kept."""
+    return [base().fuv[f] for f in _sub.last]
 
 
 def relax(P, F, n, base, N, dmin):
@@ -380,7 +401,7 @@ class Dresser:
         return self.inbody & (self.arm < 0.5) & (V[:, 1] >= lo) & (V[:, 1] <= hi)
 
     # --- pieces ---------------------------------------------------------------------------------------------------
-    def garment(self, name, mask, col, tint=0, off=0.006, flare=0.0, hem_flare=None, cover=True, shade=None, ratio=None, smooth=4, floor=None):
+    def garment(self, name, mask, col, tint=0, off=0.006, flare=0.0, hem_flare=None, cover=True, shade=None, ratio=None, smooth=4, floor=None, fab="cotton"):
         """A shell over the region: offset `off` along the normal, plus `flare` (m) growing from the knee to the
         ankle (wide trousers) or `hem_flare` = (y_from, y_to, metres) growing toward a hem; then `smooth` Laplacian
         passes (cloth does not follow the anatomy), never closer to the skin than 0.6 × off."""
@@ -408,7 +429,7 @@ class Dresser:
         C = np.tile(hexc(col), (len(ids), 1)) * folds(P, F, self.y)[:, None]
         if shade is not None:
             C *= shade(V[ids])[:, None]
-        self.pieces.append(Piece(name, P, F, C, np.full(len(ids), tint), B.W18[ids], ratio=ratio))
+        self.pieces.append(Piece(name, P, F, C, np.full(len(ids), tint), B.W18[ids], ratio=ratio, FU=body_uv(), fab=FABRICS.index(fab), src=ids))
         if cover:
             self.covered |= erode(mask, B.nbr, 2)
         return ids
@@ -423,12 +444,12 @@ class Dresser:
             p = P * 90 + seed
             o += bump * (0.5 + 0.5 * np.sin(p[:, 0]) * np.sin(p[:, 1] * 1.3) * np.sin(p[:, 2] * 0.9))
         P = relax(P + self.N[ids] * o[:, None], F, 3, V[ids], self.N[ids], 0.8 * off)
-        self.pieces.append(Piece(name, P, F, np.tile(hexc(col), (len(ids), 1)), np.full(len(ids), tint), B.W18[ids], ratio=ratio, mat=3))
+        self.pieces.append(Piece(name, P, F, np.tile(hexc(col), (len(ids), 1)), np.full(len(ids), tint), B.W18[ids], ratio=ratio, mat=3, FU=body_uv(), src=ids))
         if cover:
             self.covered |= erode(mask, B.nbr, 4)
         return ids
 
-    def add_mesh(self, name, V, F, col, bone_w, tint=0, colors=None, ratio=1.0, mat=2):
+    def add_mesh(self, name, V, F, col, bone_w, tint=0, colors=None, ratio=1.0, mat=2, fab="cotton"):
         """Extra geometry (collars, panels, scarves, buns): bone_w = (n×18) weights or a bone name (rigid)."""
         V = np.asarray(V, float)
         if isinstance(bone_w, str):
@@ -437,7 +458,7 @@ class Dresser:
         else:
             W = np.asarray(bone_w, float)
         C = np.asarray(colors, float) if colors is not None else np.tile(hexc(col), (len(V), 1))
-        self.pieces.append(Piece(name, V, F, C, np.full(len(V), tint), W, ratio=ratio, mat=mat))
+        self.pieces.append(Piece(name, V, F, C, np.full(len(V), tint), W, ratio=ratio, mat=mat, fab=FABRICS.index(fab)))
 
     def nearest_w(self, P):
         """Weights of the nearest body vertex (for extra geometry hugging the body)."""
@@ -473,16 +494,18 @@ class Dresser:
         C = mix(C, br, np.array([0.2, 0.2, 0.2]))                   # brows: a dark multiple of the skin tone
         P = self.V[ids]
         keep = np.where(P[:, 1] > self.y["neck"], 0.85, np.where((self.arm[ids] > 0.5) & (P[:, 1] < self.y["wrist"] + 0.03), 0.88, 1.0))
-        self.pieces.insert(0, Piece("skin", P, F, C, tint, B.W18[ids], ratio=0.21, keep=keep, mat=1))
+        self.pieces.insert(0, Piece("skin", P, F, C, tint, B.W18[ids], ratio=0.17, keep=keep, mat=1, FU=body_uv(), src=ids))
         # eyelashes: MakeHuman's lash helper strips, dark, on the head
         lash = np.zeros(len(self.V), bool)
         for g in ("helper-l-eyelashes-1", "helper-r-eyelashes-1", "helper-l-eyelashes-2", "helper-r-eyelashes-2"):
             for f in B.group(g):
                 lash[list(f)] = True
         lids, LF = _sub(lash, [tuple(f) for g in ("helper-l-eyelashes-1", "helper-r-eyelashes-1", "helper-l-eyelashes-2", "helper-r-eyelashes-2") for f in B.group(g)])
+        LU = body_uv()
         LV, LF = np.vstack([self.V[lids], self.V[lids]]), LF + [tuple(i + len(lids) for i in reversed(f)) for f in LF]
+        LU = LU + [tuple(reversed(u)) for u in LU]
         W = np.zeros((len(LV), NB)); W[:, BI["head"]] = 1
-        self.pieces.append(Piece("lashes", LV, LF, np.tile(hexc("#141010"), (len(LV), 1)), np.zeros(len(LV)), W, ratio=1.0, mat=0))
+        self.pieces.append(Piece("lashes", LV, LF, np.tile(hexc("#141010"), (len(LV), 1)), np.zeros(len(LV)), W, ratio=1.0, mat=0, FU=LU, src=np.concatenate([lids, lids])))
 
     def eyes(self):
         B = self.B
@@ -499,7 +522,7 @@ class Dresser:
             C[np.nonzero(side)[0]] = np.array([hexc("#120d0b"), hexc("#3a261a"), hexc("#ece6dc")])[cc]
         W = np.zeros((len(P), NB))
         W[:, BI["head"]] = 1
-        self.pieces.append(Piece("eyes", P, F, C, np.zeros(len(P)), W, ratio=1.0, mat=0))
+        self.pieces.append(Piece("eyes", P, F, C, np.zeros(len(P)), W, ratio=1.0, mat=0, src=ref))
 
     # --- hair -----------------------------------------------------------------------------------------------------
     def scalp(self, front=0.05, nape=0.0, sides=0.03):
@@ -520,7 +543,7 @@ class Dresser:
 
 
 # ================================================= Blender: decimate + read back =====================================
-def decimate(piece, ratio, collection=None, keep=True):
+def decimate(piece, ratio, collection=None, keep=True, uv=True):
     """Collapse-decimate a piece in Blender (vertex groups and point colours interpolated),
     triangulated. Returns dict(V, N, C, tint, W, T)."""
     import bpy
@@ -537,6 +560,11 @@ def decimate(piece, ratio, collection=None, keep=True):
             g.add([int(i)], float(piece.W[i, k]), 'REPLACE')
     col = me.color_attributes.new("col", 'FLOAT_COLOR', 'POINT')
     col.data.foreach_set("color", np.hstack([piece.C, (piece.tint / 16.0)[:, None]]).ravel().astype(np.float32))
+    FU = piece.FU
+    if FU is None:  # cylindrical UVs round the body axis, 1 unit = 1 m (fabric tiles repeat in the shader)
+        FU = [tuple((0.5 + np.arctan2(V[i][0], V[i][2]) / (2 * np.pi), np.clip(V[i][1] / 2, 0, 1)) for i in f) for f in F]
+    uvl = me.uv_layers.new(name="uv")
+    uvl.data.foreach_set("uv", np.array([c for f in FU for c in f], dtype=np.float32).ravel())
     if ratio < 0.999:
         m = ob.modifiers.new("dec", 'DECIMATE')
         m.ratio = ratio
@@ -570,13 +598,40 @@ def decimate(piece, ratio, collection=None, keep=True):
     T = np.zeros(len(me2.polygons) * 3, dtype=int)
     me2.polygons.foreach_get("vertices", T)
     T = T.reshape(-1, 3)
+    LV = np.zeros(len(me2.loops), dtype=int)
+    me2.loops.foreach_get("vertex_index", LV)
+    LUV = np.zeros(len(me2.loops) * 2, dtype=np.float32)
+    me2.uv_layers["uv"].data.foreach_get("uv", LUV)
+    LUV = LUV.reshape(-1, 2)
+    LS = np.zeros(len(me2.polygons), dtype=int)
+    me2.polygons.foreach_get("loop_start", LS)
+    LT = (LS[:, None] + np.arange(3)[None, :]).ravel()  # (triangulated: 3 loops each)
     me2.name = piece.name + "_lod"
     ob.modifiers.clear()
     ob.data = me2
     bpy.data.meshes.remove(me)
     P = P[:, [0, 2, 1]] * [1, 1, -1]
     Nn = Nn[:, [0, 2, 1]] * [1, 1, -1]
-    return dict(V=P, N=Nn, C=cc[:, :3].astype(float), tint=np.rint(cc[:, 3] * 16).astype(int), W=W, T=T)
+    # split vertices along UV seams: one output vertex per (vertex, uv)
+    if uv:
+        key, out, T2 = {}, [], []
+        for li in LT:
+            k = (int(LV[li]), round(float(LUV[li, 0]), 5), round(float(LUV[li, 1]), 5))
+            if k not in key:
+                key[k] = len(out); out.append((k[0], LUV[li]))
+            T2.append(key[k])
+        vi = np.array([o[0] for o in out])
+        UV = np.array([o[1] for o in out], dtype=float)
+    else:  # (far LODs: no textures, no seams)
+        vi, T2, UV = np.arange(n), T.ravel(), np.zeros((n, 2))
+    # the nearest source vertex of the piece (morphs)
+    near = np.zeros(len(vi), dtype=int)
+    Pv = P[vi]
+    for a0 in range(0, len(vi), 512):
+        d = ((Pv[a0:a0 + 512, None, :] - V[None, :, :]) ** 2).sum(2)
+        near[a0:a0 + 512] = d.argmin(1)
+    return dict(V=Pv, N=Nn[vi], C=cc[vi, :3].astype(float), tint=np.rint(cc[vi, 3] * 16).astype(int), W=W[vi],
+                T=np.array(T2).reshape(-1, 3), UV=UV, fab=np.full(len(vi), piece.fab if uv else 0), src=(piece.src[near] if piece.src is not None else None))
 
 
 def top4(W):
@@ -589,11 +644,26 @@ def top4(W):
     return J, w
 
 
-def merge(parts):
-    """Decimated pieces → one mesh dict."""
-    V, N, C, tint, W, T, o = [], [], [], [], [], [], 0
+def merge(parts, morphs=None):
+    """Decimated pieces → one mesh dict. morphs: {name: dense delta (base vertices × 3)}: each vertex takes its source
+    vertex's delta (pieces without a MakeHuman source: none)."""
+    V, N, C, tint, W, T, UV, fab, o = [], [], [], [], [], [], [], [], 0
+    M = {k: [] for k in (morphs or {})}
     for p in parts:
         V.append(p["V"]); N.append(p["N"]); C.append(p["C"]); tint.append(p["tint"]); W.append(p["W"]); T.append(p["T"] + o)
+        UV.append(p["UV"]); fab.append(p["fab"])
+        for k, d in M.items():
+            d.append(morphs[k][p["src"]] if p["src"] is not None else np.zeros((len(p["V"]), 3)))
         o += len(p["V"])
     J, w = top4(np.vstack(W))
-    return dict(V=np.vstack(V), N=np.vstack(N), C=np.vstack(C), tint=np.concatenate(tint), J=J, w=w, T=np.vstack(T))
+    out = dict(V=np.vstack(V), N=np.vstack(N), C=np.vstack(C), tint=np.concatenate(tint), J=J, w=w, T=np.vstack(T),
+               UV=np.vstack(UV), fab=np.concatenate(fab))
+    if morphs:
+        out["morphs"] = {k: np.vstack(d) for k, d in M.items()}
+    return out
+
+
+def morph_deltas(scale_k):
+    """{name: dense delta} for MORPHS, in the fitted body's units (× the fit's scale)."""
+    B = base()
+    return {k: sum(B.target(t, w) for t, w in lst) * scale_k for k, lst in MORPHS.items()}

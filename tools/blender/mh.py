@@ -54,18 +54,23 @@ class Base:
 
     def __init__(self, d=None):
         self.d = d or data_dir()
-        V, F, G, g = [], [], [], None
+        V, F, G, g, VT, FT = [], [], [], None, [], []
         with open(os.path.join(self.d, "3dobjs", "base.obj")) as f:
             for line in f:
                 if line.startswith("v "):
                     V.append([float(x) for x in line.split()[1:4]])
+                elif line.startswith("vt "):
+                    VT.append((float(line.split()[1]), float(line.split()[2])))
                 elif line.startswith("g "):
                     g = line.split()[1]
                 elif line.startswith("f "):
-                    F.append(tuple(int(t.split("/")[0]) - 1 for t in line.split()[1:]))
+                    c = [t.split("/") for t in line.split()[1:]]
+                    F.append(tuple(int(t[0]) - 1 for t in c))
+                    FT.append(tuple(VT[int(t[1]) - 1] if len(t) > 1 and t[1] else (0.0, 0.0) for t in c))
                     G.append(g)
         self.V = np.array(V) * 0.1
         self.faces, self.fgroup = F, G
+        self.fuv = dict(zip(F, FT))  # face (vertex tuple) → its corners' UVs (MakeHuman's standard body layout)
         self._t = {}
         sk = json.load(open(os.path.join(self.d, "rigs", "default.mhskel")))
         self.joint_idx = {k: np.array(v) for k, v in sk["joints"].items()}

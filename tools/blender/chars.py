@@ -169,7 +169,7 @@ def hair(D, style, col=HAIR, cover=False, long_to=None, female=False):
     front = 0.0 if style != "bun" else 0.01
     mask, top, zf, zb = D.scalp(front=front, nape=(-0.05 if female or style == "long" else 0.0), sides=(0.0 if female else 0.03))
     off = {"short": 0.01, "long": 0.012, "bun": 0.01, "curly": 0.013}[style]
-    D.shell("hair", mask, col, off, cover=cover, bump=(0.012 if style == "curly" else 0.0), ratio=0.5)
+    D.shell("hair", mask, col, off, cover=cover, bump=(0.012 if style == "curly" else 0.0), ratio=0.35)
     if style == "long":  # straight hair to below the shoulder blades, behind the shoulders
         y1 = long_to or (D.y["shoulder"] - 0.16)
         V, F = drape(D, top - 0.07, y1, -1.75, 1.75, 0.012, back=True, rows=16, cols=16, below=D.arm)
@@ -184,32 +184,100 @@ def hair(D, style, col=HAIR, cover=False, long_to=None, female=False):
         D.add_mesh("hair_bob", V, F, col, "head", ratio=0.6, mat=3)
 
 
+CARD_LEN = {"short": 0.055, "long": 0.16, "bun": 0.08, "curly": 0.045}
+
+
+def hair_cards(bid, style, col, n=80, seed=5):
+    """Hair cards for a body and style (near figures, "real" tier): alpha-tested strips (UV v along the strand, u a
+    random slice of the strand atlas) rooted on the scalp shell and combed down and back from the crown, kept just
+    outside the shell. Returns a mesh dict (humans.merge) or None (shaved)."""
+    if style not in CARD_LEN:
+        return None
+    V, _ = body(bid)
+    D = HU.Dresser(V)
+    hair(D, style, col, female=BODIES[bid]["gender"] < 0.5)
+    sh = next(p for p in D.pieces if p.name == "hair")
+    P, N = sh.V, HU.vnormals(sh.V, sh.F)
+    r = np.random.default_rng(seed)
+    roots = []
+    for i in r.permutation(len(P)):
+        if all(np.linalg.norm(P[i] - P[j]) > 0.02 for j in roots):
+            roots.append(i)
+        if len(roots) >= n:
+            break
+    crown = P[np.argmax(P[:, 1] - 0.3 * np.abs(P[:, 2] - P[:, 2].mean()))]
+    L, seg = CARD_LEN[style], 3
+    Vs, Fs, UVs, Cs = [], [], [], []
+    base_c = HU.hexc(col)
+    for i in roots:
+        p, nrm = P[i] + N[i] * 0.003, N[i]
+        pts, nrms = [p], [nrm]
+        front = P[i][2] > crown[2] + 0.04  # the fringe: short, combed down over the forehead edge only
+        Lr = L * (0.35 if front else 1.0)
+        for k in range(seg):
+            h = pts[-1] - crown
+            h[1] = 0
+            g = np.array([0.0, -1.0, -0.35]) + 1.2 * h / max(np.linalg.norm(h), 1e-3)
+            t = g - nrm * (g @ nrm)
+            t /= max(np.linalg.norm(t), 1e-6)
+            nxt = pts[-1] + t * Lr / seg
+            j = np.argmin(((P - nxt) ** 2).sum(1))
+            nxt = P[j] + N[j] * (0.004 + 0.002 * k) + (nxt - P[j]) - N[j] * ((nxt - P[j]) @ N[j])  # on the shell, just above
+            nrm = N[j]
+            pts.append(nxt); nrms.append(nrm)
+        span = sum(np.linalg.norm(pts[k + 1] - pts[k]) for k in range(seg))
+        if span < 0.4 * Lr or span > 1.6 * Lr or max(np.linalg.norm(pts[k + 1] - pts[k]) for k in range(seg)) > 0.8 * Lr:
+            continue  # (pinned at the shell's edge or jumped across it: no card)
+        if max(np.sqrt(((P - q) ** 2).sum(1)).min() for q in pts) > 0.018:
+            continue  # (left the scalp: it would stick out)
+        u0 = r.uniform(0, 0.75)
+        shade = r.uniform(0.85, 1.1)
+        o = len(Vs)
+        for k, (q, nn) in enumerate(zip(pts, nrms)):
+            tdir = pts[min(k + 1, seg)] - pts[max(k - 1, 0)]
+            side = np.cross(nn, tdir)
+            side = side / np.linalg.norm(side) if np.linalg.norm(side) > 1e-4 else np.cross(nn, [0.0, 1.0, 0.0]) / max(np.linalg.norm(np.cross(nn, [0.0, 1.0, 0.0])), 1e-6)
+            w = 0.013 * (1 - 0.45 * k / seg)
+            Vs += [q - side * w, q + side * w]
+            Cs += [base_c * shade] * 2
+        for k in range(seg):
+            a_ = o + 2 * k
+            Fs.append((a_, a_ + 1, a_ + 3, a_ + 2))
+            UVs.append(((u0, 1 - k / seg), (u0 + 0.25, 1 - k / seg), (u0 + 0.25, 1 - (k + 1) / seg), (u0, 1 - (k + 1) / seg)))
+    Vs = np.array(Vs)
+    Wt = neck_w(D, Vs) if style == "long" else "head"
+    if isinstance(Wt, str):
+        Wt = np.zeros((len(Vs), HU.NB)); Wt[:, HU.BI["head"]] = 1
+    pc = HU.Piece("cards", Vs, Fs, np.array(Cs), np.zeros(len(Vs)), Wt, ratio=1.0, mat=3, FU=UVs)
+    return HU.merge([HU.decimate(pc, 1.0)])
+
+
 # --- outfits (each a function of a Dresser; paint A / B as noted) -----------------------------------------------------
 def shoes(D, col=DARK):
-    D.garment("shoes", D.feet(ANKLE + 0.035), col, off=0.007, ratio=0.1, floor=0.0)
+    D.garment("shoes", D.feet(ANKLE + 0.035), col, off=0.007, ratio=0.1, floor=0.0, fab="leather")
 
 
 def sandals(D, col="#3b2f28"):
     m = D.feet(0.012)
-    D.garment("sandals", m, col, off=0.006, cover=False, ratio=0.15, floor=-0.001)
+    D.garment("sandals", m, col, off=0.006, cover=False, ratio=0.15, floor=-0.001, fab="leather")
     strap = D.feet(0.05) & (D.V[:, 1] > 0.035) & (D.V[:, 2] > REST["foot_L"].z + 0.02)
     if strap.sum() > 6:
-        D.garment("strap", strap, col, off=0.004, cover=False, ratio=0.5)
+        D.garment("strap", strap, col, off=0.004, cover=False, ratio=0.5, fab="leather")
 
 
-def trousers(D, tint=2, col=W, cuff=None, loose=False, waist=None):
+def trousers(D, tint=2, col=W, cuff=None, loose=False, waist=None, fab="khaki"):
     D.garment("trousers", D.bottom(waist or D.y["waist"] - 0.01, cuff or ANKLE + 0.045), col, tint=tint,
-              off=0.012 if loose else 0.009, flare=0.03 if loose else 0.0, ratio=0.22, smooth=8 if loose else 4)
+              off=0.012 if loose else 0.009, flare=0.03 if loose else 0.0, ratio=0.17, smooth=8 if loose else 4, fab=fab)
 
 
-def shirt(D, sleeve="short", tint=1, col=W, hem=None, tucked=False, neck=0.035, front_drop=0.05, off=None, smooth=5):
+def shirt(D, sleeve="short", tint=1, col=W, hem=None, tucked=False, neck=0.035, front_drop=0.05, off=None, smooth=5, fab="cotton"):
     sl = {"short": D.y["elbow"] + 0.07, "long": D.y["wrist"] + 0.025, "none": D.y["shoulder"] + 0.2}[sleeve]
     hem = hem if hem is not None else (D.y["waist"] - 0.06 if tucked else D.y["hip"] - 0.03)
-    D.garment("top", D.top(hem, sl, neck, front_drop), col, tint=tint, off=off or (0.006 if tucked else 0.012), ratio=0.22, smooth=smooth)
+    D.garment("top", D.top(hem, sl, neck, front_drop), col, tint=tint, off=off or (0.006 if tucked else 0.016), ratio=0.17, smooth=smooth, fab=fab)
 
 
-def collar(D, col=W, tint=1, h=0.035, off=0.008):
-    D.garment("collar", D.neck_band(D.y["neck"] - 0.035, D.y["neck"] - 0.035 + h), col, tint=tint, off=off, cover=False, ratio=0.5)
+def collar(D, col=W, tint=1, h=0.035, off=0.008, fab="cotton"):
+    D.garment("collar", D.neck_band(D.y["neck"] - 0.035, D.y["neck"] - 0.035 + h), col, tint=tint, off=off, cover=False, ratio=0.5, fab=fab)
 
 
 def buttons(D, n=5, col="#e9e2d2", y0=None):
@@ -275,13 +343,17 @@ def khan_ran(D):
 def aodai(D):
     """áo dài: a fitted long-sleeved top to the waist with a mandarin collar; front and back panels from the waist
     (side slits) to mid-calf on the flap bones; paint A."""
-    shirt(D, "long", hem=D.y["waist"] - 0.06, neck=-0.005, front_drop=0.0, off=0.005)
-    collar(D, h=0.045, off=0.007)
+    shirt(D, "long", hem=D.y["waist"] - 0.06, neck=-0.005, front_drop=0.0, off=0.005, fab="silk")
+    collar(D, h=0.045, off=0.007, fab="silk")
     y0 = REST["flap_F"].y
     for nm, bk, bone in (("panel_f", False, "flap_F"), ("panel_b", True, "flap_B")):
         V, F = drape(D, y0, 0.3, -0.95, 0.95, 0.014, back=bk, rows=14, cols=12, widen=0.25, below=D.arm)
         V, F = two_sided(V, F, back=0.004)
-        D.add_mesh(nm, V, F, W, bone, tint=1)
+        Wp = np.zeros((len(V), HU.NB))  # upper half on the hinge bone, the lower half on its spring bone
+        t = np.clip((REST[bone].y - 0.22 - V[:, 1]) / 0.16, 0, 1)
+        Wp[:, HU.BI[bone]] = 1 - t
+        Wp[:, HU.BI[bone + "2"]] = t
+        D.add_mesh(nm, V, F, W, Wp, tint=1, fab="silk")
 
 
 def ao_ba_ba(D, tint=1, col=W):
@@ -293,10 +365,10 @@ def ao_ba_ba(D, tint=1, col=W):
 def hi_vis(D):
     """A hi-vis vest (orange, two reflective bands) over the shirt."""
     hem = D.y["hip"] - 0.02
-    D.garment("vest", D.top(hem, 9.0, 0.06, 0.09), "#f2711c", off=0.024, cover=False, ratio=0.25, smooth=10)
+    D.garment("vest", D.top(hem, 9.0, 0.06, 0.09), "#f2711c", off=0.024, cover=False, ratio=0.25, smooth=10, fab="hivis")
     for y in (D.y["waist"] + 0.02, D.y["waist"] + 0.14):
         m = D.top(y - 0.02, 9.0, 0.06, 0.09) & (D.V[:, 1] <= y + 0.02)
-        D.garment("band", m, "#d7dde2", off=0.028, cover=False, ratio=0.4, smooth=10)
+        D.garment("band", m, "#d7dde2", off=0.028, cover=False, ratio=0.4, smooth=10, fab="plastic")
 
 
 def tie(D, col="#7a2a2a"):
@@ -317,7 +389,7 @@ def tie(D, col="#7a2a2a"):
 def belt(D, col="#2d221b"):
     y = D.y["waist"] - 0.035
     m = D.bottom(y + 0.018, y - 0.018)
-    D.garment("belt", m, col, off=0.012, cover=False, ratio=0.5)
+    D.garment("belt", m, col, off=0.012, cover=False, ratio=0.5, fab="leather")
 
 
 def red_scarf(D):
@@ -349,7 +421,7 @@ def char(cid, bid, note, paints, skin=1, hair_style="short", hat=None, props=(),
 @char("man", "m1", "man: T-shirt (paint A), trousers (paint B), shoes", ("#3f7cc0", "#2b2a33"))
 def c_man(D):
     shirt(D, "short", neck=0.03, front_drop=0.04)
-    trousers(D)
+    trousers(D, fab="denim")
     shoes(D)
 
 
@@ -363,7 +435,7 @@ def c_woman(D):
 @char("aodai", "f1", "áo dài (paint A) with front and back panels on their own bones, white trousers, sandals", ("#c23b4e", "#f7f3ea"), skin=0, hair_style="long")
 def c_aodai(D):
     aodai(D)
-    trousers(D, tint=0, col="#f7f3ea", loose=True, waist=REST["flap_F"].y + 0.02)
+    trousers(D, tint=0, col="#f7f3ea", loose=True, waist=REST["flap_F"].y + 0.02, fab="silk")
     sandals(D, "#d9c7a8")
 
 
@@ -397,7 +469,7 @@ def c_worker(D):
     shirt(D, "long", neck=0.03)
     hi_vis(D)
     trousers(D)
-    D.garment("boots", D.feet(ANKLE + 0.09), "#3a3029", off=0.009, ratio=0.3, floor=0.0)
+    D.garment("boots", D.feet(ANKLE + 0.09), "#3a3029", off=0.009, ratio=0.3, floor=0.0, fab="leather")
 
 
 @char("elder", "el", "elderly woman: áo bà ba (paint A), trousers (paint B), grey bun, walking stick (prop_cane); stoops through `idle_old`/`walk_old`",
@@ -455,7 +527,7 @@ def poncho(D):
         Wt = np.array([(Wt[i] + Wt[list(nb[i])].mean(0)) / 2 for i in range(len(V))])
     Wt /= Wt.sum(1, keepdims=True)
     V2, F2 = two_sided([tuple(v) for v in V], F, back=0.004)
-    D.add_mesh("poncho", V2, F2, W, np.vstack([Wt, Wt]), tint=1, ratio=1.0)
+    D.add_mesh("poncho", V2, F2, W, np.vstack([Wt, Wt]), tint=1, ratio=1.0, fab="plastic")
 
 
 @char("rider", "m2", "motorbike rider in a rain poncho (paint A) over shirt and trousers (paint B), helmet", ("#3f7cc0", "#3a3d46"), skin=1, hat="hat_helmet")
@@ -481,6 +553,7 @@ def dress(cid, bid, fn, meta):
     """The pieces of one character (hair included unless the body's hair is swappable)."""
     V, scale = body(bid)
     D = HU.Dresser(V)
+    D.morphs = HU.morph_deltas(1.0 / scale)
     fn(D)
     if bid not in SWAP:
         hair(D, meta["hair"], meta["hair_col"], cover=True, female=BODIES[bid]["gender"] < 0.5)
@@ -955,7 +1028,8 @@ def k_farm(u):
     up = side.cross(dh)  # the hand's +y: perpendicular to the handle, the blade hangs on -y
     rot = Matrix((side, up, dh)).transposed().to_quaternion()
     s.arm("R", grip - rot @ Vector((0, -GRIP, 0)), hand_rot=rot)
-    s.arm("L", grip + dh * 0.35 + Vector((0.04, 0, 0)), clamp=True)
+    # the left hand slides along the handle: low on it at the strike, up near the right hand when raised (in reach)
+    reach(s, "L", grip + dh * (0.36 - 0.2 * raise_k), pole=Vector((0.6, -0.3, -0.7)).normalized(), clamp=True)
     s.curl(1.0)
     return s
 
@@ -1299,7 +1373,7 @@ def quat_track(vals):
     return out
 
 
-LOD = {0: 1.0, 1: 0.16, 2: 0.035}  # LOD1 keeps ~a sixth of LOD0 (far crowds), LOD2 a few hundred triangles (very far)
+LOD = {0: 1.0, 1: 0.13, 2: 0.035}  # LOD1 keeps ~a sixth of LOD0 (far crowds), LOD2 a few hundred triangles (very far)
 
 
 def lod_mesh(D, lod, col, name):
@@ -1311,15 +1385,15 @@ def lod_mesh(D, lod, col, name):
         base = p.ratio if p.ratio is not None else 0.3
         r = base * LOD[lod] if lod else base
         if lod and p.name == "skin":
-            r = 0.035 if lod == 1 else 0.008
+            r = 0.03 if lod == 1 else 0.008
         if lod and p.name == "lashes" or lod == 2 and (len(p.V) < 400 or p.name in ("eyes", "collar", "band", "strap")):
             continue
         if lod and len(p.V) < 400:  # small parts: keep a little more of them, or drop the tiny ones
             r = min(1.0, base * 0.5)
             if p.name in ("button", "strap", "scarf_tail", "scarf_tails"):
                 continue
-        parts.append(HU.decimate(p, min(1.0, r), sub, keep=not lod))
-    return HU.merge(parts)
+        parts.append(HU.decimate(p, min(1.0, r), sub, keep=not lod, uv=not lod))
+    return HU.merge(parts, getattr(D, "morphs", None) if lod == 0 else None)
 
 
 def build_people(col_root):
@@ -1352,6 +1426,17 @@ def build_people(col_root):
             m = lod_mesh(D, 0, col, hid)
             meshes.append((hid, "hair", m))
             hair_meta[hid] = dict(body=bid, style=st, tris=int(len(m["T"])))
+    cards_meta = {}
+    want = {(bid, st) for bid in SWAP for st in HAIRS} | {(bid, meta["hair"]) for _, bid, _, meta in CHARS if bid not in SWAP}
+    cols = {bid: meta["hair_col"] for _, bid, _, meta in CHARS}
+    for bid, st in sorted(want):
+        m = hair_cards(bid, st, cols.get(bid, HAIR) if bid not in SWAP else HAIR)
+        if m is None:
+            continue
+        cid = f"cards_{st}_{bid}"
+        meshes.append((cid, "cards", m))
+        cards_meta[cid] = dict(body=bid, style=st, tris=int(len(m["T"])))
+    hair_meta.update(cards_meta)
     # one skin for every figure: IBM' = T(centre - bone rest) · S(half) folds the dequantization in
     lo = np.min([m["V"].min(0) for _, _, m in meshes], 0)
     hi = np.max([m["V"].max(0) for _, _, m in meshes], 0)

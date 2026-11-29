@@ -65,7 +65,8 @@ export function createLive(S) {
     const my = ++gen; // (after drop(): it bumps gen too)
     world = w; C = scene;
     if (!(await init()) || my !== gen) return;
-    crowd = new Crowd(w.scene, { near: phone ? 4 : 8, nearR: phone ? 22 : 30, farR: FAR, frames: phone ? 4 : 8, lod2R: phone ? 45 : 70, shadows: !phone });
+    crowd = new Crowd(w.scene, { near: phone ? 4 : 8, nearR: phone ? 22 : 30, farR: FAR, frames: phone ? 4 : 8, lod2R: phone ? 45 : 70, shadows: !phone,
+      renderer: w.renderer?.isWebGLRenderer ? w.renderer : null, cell: phone ? [32, 64] : [48, 96] }); // (impostors beyond lod2R; WebGPU: LOD2 meshes)
     w.cutCrowd(FAR);
     const idle = globalThis.requestIdleCallback ? (f) => requestIdleCallback(f, { timeout: 1500 }) : (f) => setTimeout(f, 50);
     idle(() => {

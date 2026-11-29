@@ -22,8 +22,9 @@ no brand names, logos or text. Ethnic minority costumes are not modelled yet (th
 1. MakeHuman macro body (race asian 1.0) per body: `m1` man, `f1` woman (the player's two bodies), `m2` older man,
    `f2` older woman, `el` elderly woman, `ch` child (about 10). Heights come out ~1.66 / 1.56 / 1.59 / 1.50 / 1.50 /
    1.28 m (art dimensions, not statistics).
-2. MakeHuman's 163-bone weights are folded into our 39 bones (`_map` in humans.py; up to 4 bones per vertex): the
-   body's 18, a jaw (talking) and two bones per finger and thumb on each hand (grips).
+2. MakeHuman's 163-bone weights are folded into our 41 bones (`_map` in humans.py; up to 4 bones per vertex): the
+   body's 18, a jaw (talking), two bones per finger and thumb on each hand (grips) and the áo dài panels' lower halves
+   (`flap_F2`, `flap_B2`: chars.js swings them with a damped spring).
 3. Straightened (arms down, legs vertical, by linear blend skinning about MakeHuman's own joints), scaled to the shared
    hip height and moved onto the shared skeleton (the reference body: gender 0.5, age 0.5), so one skeleton and one set
    of clips drive every figure; the figure's height comes back as its `scale`.
@@ -33,21 +34,24 @@ no brand names, logos or text. Ethnic minority costumes are not modelled yet (th
    the waist on their own bones (`flap_F`, `flap_B`); khăn rằn and khăn quàng đỏ are small meshes on the spine.
 5. Decimated in Blender per piece (collapse; the face and hands kept denser): LOD0 ~6–8.3k triangles (near, skinned),
    LOD1 ~1.1–1.9k (far crowds, baked poses), LOD2 ~200–260 (very far crowds).
-6. Look without textures: skin colour varies by MakeHuman's own face regions (cheeks, nose, ears, eye bags, lips, brows)
+6. Look (plus the textures below): skin colour varies by MakeHuman's own face regions (cheeks, nose, ears, eye bags, lips, brows)
    plus a faint mottle; eyelashes are MakeHuman's lash strips; cloth carries baked folds (hollows of the shell, creases
    at elbows, knees, waist, ankles); nón lá has 32 leaf ribs and 5 rings; the rain poncho is draped over the shoulders
    and arms and skinned like the part it rests on (the arms carry its sides).
 
 ## Format
 
-* `people.glb.gz`: gzip of a GLB 2.0 with `KHR_mesh_quantization`. One skeleton (39 bones, `chars.json` "bones" /
+* `people.glb.gz`: gzip of a GLB 2.0 with `KHR_mesh_quantization`. One skeleton (41 bones, `chars.json` "bones" /
   "bones_rest"; identity rest rotations, so a rotation track is the bone's turn relative to its parent in character
   space). Per character a skinned LOD0 node (`extras.kind = "char"`), LOD1 and LOD2 nodes (`"lod1"`, `"lod2"`, with the default hair);
   swappable hair meshes for the player's bodies (`"hair"`, id `hair_<style>_<body>`). All share one skin: positions
   normalized int16 in one box, the dequantization folded into the inverse bind matrices; normals int8; `COLOR_0` uint8
   (rgb = sRGB colour, a = (tint + 4 × material) / 16: tint 1 = paint A, 2 = paint B, 3 = skin tone, multiplied; material 0 hard,
   1 skin, 2 cloth, 3 hair); `JOINTS_0` uint8 × 4,
-  `WEIGHTS_0` normalized uint8 × 4. Props and hats are plain meshes hung on a bone (`extras.bone`; a = tint / 2 as the
+  `WEIGHTS_0` normalized uint8 × 4, `TEXCOORD_0` normalized uint16 (LOD0: MakeHuman's body UV layout for skin and
+  garments, cylindrical for added parts), `_FAB` uint8 (fabric tile), LOD0 morph targets `blink`, `smile`, `talk`
+  (MakeHuman's asian expression units, sparse, names in extras.targetNames); hair cards (`"cards"`, id
+  `cards_<style>_<body>`). Props and hats are plain meshes hung on a bone (`extras.bone`; a = tint / 2 as the
   kit). Every clip LINEAR, rotations normalized int16, hip translation float.
 * `vehicles.glb.gz`: per vehicle a root node (`extras.kind = "vehicle"`) with `<id>_body` (paint A), `<id>_glass`
   (cars: drawn see-through by chars.js), wheel pivots `<id>_wheel_*` (origin at the hub, axle = local x, so
@@ -100,9 +104,21 @@ dismount(me, scene);                                  // keeps the world positio
   (player bodies only; other bodies carry their own hair), `hat` (prop id or null; defaults per character), `build`
   0..2 (slim / medium / broad: the width only, so the stride stays true). live.js `lookChar(code)` maps the whole look
   code; locals get `skinFor(persona)` (one of the four tones by the look seed: no ethnic or regional rule).
-* "real" shading is procedural in the shader (no texture files): roughness per material, a fine woven normal ripple on
-  cloth, strand streaks on hair, a warm rim on skin; near figures get two alpha-tested strand layers over every hair part
-  (hair cards' look; none under a helmet or cap, none in "clean").
+* Textures (`tex/`, `tools/blender/chars_tex.py`, procedural, own work: no photographs or scans): skin detail in the
+  MakeHuman UV layout (albedo multiplier + roughness, normal: pores, blotches, freckles, brow hairs, lip lines; the
+  four skin tones stay in the vertex colours), a fabric atlas (cotton, silk, denim, khaki, hi-vis mesh, plastic, palm
+  weave, leather; albedo + roughness, normal), a hair strand atlas. WebP in two tiers, listed in `tex/lod.json`: "m"
+  (real: skin 512², fabric tiles 256², ~260 kB) and "s" (clean / phones: half, ~85 kB, albedo only). No KTX2 yet (no
+  encoder installed here: `toktx` / `basisu`); the look stream's tiers can map onto s / m. Loaded in the background
+  after `loadChars()`; the people draw with vertex colours until they arrive.
+* "real" shading: roughness per material, a fine woven normal ripple on
+  cloth, strand streaks on hair, a warm rim on skin; near figures get hair cards (alpha-tested strips with UVs on the strand atlas, a
+  highlight along the strand; none under a helmet or cap, none in "clean").
+* Face: blinks every 2–6 s, smiles a little while talking or selling, lips move with `talk`; `c.expression(name, v)`
+  holds one.
+* Very far crowds: billboard impostors (`Impostors`: 8 directions × 4 walk frames + standing, rendered once per
+  character into a colour atlas and a paint mask, recoloured per member) when `Crowd` gets a WebGL `renderer`; LOD2
+  meshes otherwise (WebGPU, node).
 * Hands: `Pose.curl(g)` closes the fingers (0 open … 1 fist): grips on handlebars, steering wheel, hoe, stick and pole,
   a cup in `sit`, relaxed 0.22 elsewhere. `talk` moves the jaw.
 * Child: `walk_child` (1.45 m/s at reference size), `run_child` (3.6), `play` (two hops in place), aliased for `child`.
@@ -119,30 +135,29 @@ dismount(me, scene);                                  // keeps the world positio
   paint A, paint B and skin tone (LOD2 and 4 frames beyond lod2R), scaled in over the last 10 % of farR so nobody pops. On phones use near ≈ 4, frames ≈ 4.
 * Seats: `sit` puts the hip joint `seat_hip` (0.09 m) over the kit's `stool_plastic` (0.30 m): place the character's
   origin at the stool's centre on the ground. Riding / driving are made for these vehicles' anchors only.
-* Known limits: no blendshape expressions (smile) and no blinking; rigid feet with heel / tip rockers; clothes are body
-  shells with baked folds (no cloth simulation; the áo dài panels swing with the thighs, no secondary motion); no texture
-  maps (procedural shading instead), no true hair cards; LOD2 is a decimated mesh, not a billboard impostor; the bus
-  body is opaque.
+* Known limits: rigid feet with heel / tip rockers; clothes are body shells with baked folds (no cloth simulation;
+  the áo dài's lower panels have a spring only); long hair is a sheet with cards on the scalp only; impostors carry
+  the character's default hat and hair; no KTX2 textures yet; the bus body is opaque.
 
-## Contents (mirrors chars.json; total 1374 kB)
+## Contents (mirrors chars.json; total 1571 kB)
 
 
 ### Characters
 
 | id | body | role | scale | tris LOD0 / LOD1 / LOD2 | hair | hat | default props | note |
 |---|---|---|---|---|---|---|---|---|
-| `man` | m1 | adult | 1.0674 | 6261 / 1126 / 195 | short (swappable) | — | — | man: T-shirt (paint A), trousers (paint B), shoes |
-| `woman` | f1 | adult | 0.9946 | 6923 / 1252 / 259 | long (swappable) | — | — | woman: blouse (paint A), trousers (paint B), sandals, long hair |
-| `aodai` | f1 | adult | 0.9946 | 8169 / 1891 / 255 | long (swappable) | — | — | áo dài (paint A) with front and back panels on their own bones, white trousers, sandals |
-| `farmer` | m1 | adult | 1.0674 | 7526 / 1289 / 231 | short (swappable) | hat_nonla | — | farmer: áo bà ba (paint A), khăn rằn, loose trousers rolled to the calf (paint B), sandals, nón lá |
-| `vendor` | f2 | adult | 0.9555 | 7954 / 1256 / 243 | bun | hat_nonla | — | street vendor: áo bà ba (paint A), black trousers (paint B), bun, nón lá; plays `vendor` with a shoulder pole |
-| `office` | m1 | adult | 1.0674 | 6333 / 1185 / 193 | short (swappable) | — | — | office worker: long-sleeved shirt (paint A) tucked in, tie, belt, trousers (paint B), shoes |
-| `worker` | m2 | adult | 1.0195 | 8320 / 1463 / 246 | short | hat_hard | — | worker: shirt (paint A), hi-vis vest, trousers (paint B), boots, hard hat |
-| `elder` | el | elderly | 0.9598 | 8143 / 1287 / 250 | bun | — | prop_cane | elderly woman: áo bà ba (paint A), trousers (paint B), grey bun, walking stick (prop_cane); stoops through `idle_old`/`walk_old` |
-| `farmer_f` | f1 | adult | 0.9946 | 7544 / 1283 / 252 | bun (swappable) | hat_nonla | — | farmer (woman): áo bà ba (paint A), khăn rằn, loose trousers rolled to the calf (paint B), sandals, nón lá |
-| `office_f` | f1 | adult | 0.9946 | 6210 / 1139 / 227 | long (swappable) | — | — | office worker (woman): long-sleeved blouse (paint A) tucked in, belt, trousers (paint B), shoes |
-| `rider` | m2 | adult | 1.0195 | 8338 / 1397 / 255 | short | hat_helmet | — | motorbike rider in a rain poncho (paint A) over shirt and trousers (paint B), helmet |
-| `child` | ch | child | 0.8106 | 6736 / 1194 / 195 | short | — | — | school child: white shirt, navy trousers, red scarf, backpack (paint A); own walk, run and `play` (hops) |
+| `man` | m1 | adult | 1.0674 | 5271 / 895 / 183 | short (swappable) | — | — | man: T-shirt (paint A), trousers (paint B), shoes |
+| `woman` | f1 | adult | 0.9946 | 5768 / 1002 / 242 | long (swappable) | — | — | woman: blouse (paint A), trousers (paint B), sandals, long hair |
+| `aodai` | f1 | adult | 0.9946 | 7019 / 1636 / 238 | long (swappable) | — | — | áo dài (paint A) with front and back panels on their own bones, white trousers, sandals |
+| `farmer` | m1 | adult | 1.0674 | 6332 / 1026 / 217 | short (swappable) | hat_nonla | — | farmer: áo bà ba (paint A), khăn rằn, loose trousers rolled to the calf (paint B), sandals, nón lá |
+| `vendor` | f2 | adult | 0.9555 | 6625 / 1006 / 224 | bun | hat_nonla | — | street vendor: áo bà ba (paint A), black trousers (paint B), bun, nón lá; plays `vendor` with a shoulder pole |
+| `office` | m1 | adult | 1.0674 | 5351 / 952 / 178 | short (swappable) | — | — | office worker: long-sleeved shirt (paint A) tucked in, tie, belt, trousers (paint B), shoes |
+| `worker` | m2 | adult | 1.0195 | 7233 / 1177 / 233 | short | hat_hard | — | worker: shirt (paint A), hi-vis vest, trousers (paint B), boots, hard hat |
+| `elder` | el | elderly | 0.9598 | 6797 / 1028 / 230 | bun | — | prop_cane | elderly woman: áo bà ba (paint A), trousers (paint B), grey bun, walking stick (prop_cane); stoops through `idle_old`/`walk_old` |
+| `farmer_f` | f1 | adult | 0.9946 | 6362 / 1035 / 233 | bun (swappable) | hat_nonla | — | farmer (woman): áo bà ba (paint A), khăn rằn, loose trousers rolled to the calf (paint B), sandals, nón lá |
+| `office_f` | f1 | adult | 0.9946 | 5227 / 899 / 209 | long (swappable) | — | — | office worker (woman): long-sleeved blouse (paint A) tucked in, belt, trousers (paint B), shoes |
+| `rider` | m2 | adult | 1.0195 | 7245 / 1106 / 242 | short | hat_helmet | — | motorbike rider in a rain poncho (paint A) over shirt and trousers (paint B), helmet |
+| `child` | ch | child | 0.8106 | 5651 / 967 / 182 | short | — | — | school child: white shirt, navy trousers, red scarf, backpack (paint A); own walk, run and `play` (hops) |
 
 ### Clips
 
@@ -180,16 +195,28 @@ dismount(me, scene);                                  // keeps the world positio
 
 | id | body | style | tris |
 |---|---|---|---|
-| `hair_short_m1` | m1 | short | 325 |
-| `hair_long_m1` | m1 | long | 917 |
-| `hair_bun_m1` | m1 | bun | 450 |
-| `hair_curly_m1` | m1 | curly | 326 |
+| `hair_short_m1` | m1 | short | 227 |
+| `hair_long_m1` | m1 | long | 803 |
+| `hair_bun_m1` | m1 | bun | 356 |
+| `hair_curly_m1` | m1 | curly | 228 |
 | `hair_shaved_m1` | m1 | shaved | 309 |
-| `hair_short_f1` | f1 | short | 858 |
-| `hair_long_f1` | f1 | long | 1113 |
-| `hair_bun_f1` | f1 | bun | 651 |
-| `hair_curly_f1` | f1 | curly | 573 |
+| `hair_short_f1` | f1 | short | 685 |
+| `hair_long_f1` | f1 | long | 941 |
+| `hair_bun_f1` | f1 | bun | 497 |
+| `hair_curly_f1` | f1 | curly | 400 |
 | `hair_shaved_f1` | f1 | shaved | 332 |
+| `cards_short_ch` | ch | short | 372 |
+| `cards_bun_el` | el | bun | 306 |
+| `cards_bun_f1` | f1 | bun | 324 |
+| `cards_curly_f1` | f1 | curly | 420 |
+| `cards_long_f1` | f1 | long | 204 |
+| `cards_short_f1` | f1 | short | 372 |
+| `cards_bun_f2` | f2 | bun | 294 |
+| `cards_bun_m1` | m1 | bun | 378 |
+| `cards_curly_m1` | m1 | curly | 420 |
+| `cards_long_m1` | m1 | long | 246 |
+| `cards_short_m1` | m1 | short | 414 |
+| `cards_short_m2` | m2 | short | 390 |
 
 ### Props
 

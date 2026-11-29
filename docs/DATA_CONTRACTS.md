@@ -2096,13 +2096,15 @@ cruise position and heading (convert with `toLocal`). Debug page used for the sc
 
 The contract is `web/assets/game/chars/CHARS.md` (format, options, budgets) and `chars.json` version 2. In short:
 * Bodies are MakeHuman 1.x CC0 data (pinned commit, fetched to `data/raw/big/makehuman`, licence in
-  `web/assets/game/LICENSES/`); clothes, hair, props, vehicles and every clip are made in code. One 39-bone skeleton
-  (body, jaw, two bones per finger), smooth skinning (≤ 4 bones), LOD0 (near, skinned) + LOD1 / LOD2 (far crowds, baked
+  `web/assets/game/LICENSES/`); clothes, hair, props, vehicles and every clip are made in code. One 41-bone skeleton
+  (body, jaw, two bones per finger, áo dài spring bones), LOD0 UVs + fabric ids + morphs blink/smile/talk, hair cards,
+  procedural WebP textures in two tiers (`chars/tex/lod.json`), smooth skinning (≤ 4 bones), LOD0 (near, skinned) + LOD1 / LOD2 (far crowds, baked
   poses), people `COLOR_0` alpha = (tint + 4 × material) / 16 (tint 1 paint A, 2 paint B, 3 skin tone; material 0 hard,
   1 skin, 2 cloth, 3 hair).
 * `character(id, {paints, skin, hair, hat, build})`; `setCharQuality("real" | "clean")` (auto "clean" on small devices);
-  `Crowd` members may carry `skin`; `Crowd` options `lod2R`, `shadows` (live.js: off for far figures on phones). Seated clips draw the figure at scale 1 (the seats are real size).
-* Budgets: both files ≤ 1.5 MB gzipped (test); LOD0 ≤ 10k triangles, LOD2 < 600 per character (test).
+  `Crowd` members may carry `skin`; `Crowd` options `lod2R`, `shadows` (live.js: off for far figures on phones), `renderer` (impostors beyond lod2R). Seated clips draw the figure at scale 1 (the seats are real size).
+* Budgets (test): meshes ≤ 1.7 MB gzipped; with the "m" textures ≤ 2.05 MB, with "s" ≤ 1.85 MB; LOD0 ≤ 10k
+  triangles, LOD2 < 600 per character.
 
 ## Role-play locals (G5b: pipeline/build/game_npc.py, web/js/ext/game/npc/)
 

@@ -151,10 +151,11 @@ export function createStream(world, o) {
     busy = true;
     try {
       await attribution;
-      const R = ringFor(phone, how), sel = K.select(mx, my, R), want = new Set();
+      const R = ringFor(phone, how), sel = K.select(mx, my, R), want = new Set(sel.map(({ z, x, y }) => `${z}/${x}/${y}`));
+      // queued tiles no longer selected (the player moved on, a scene switch) are not built: their decoded data goes
+      for (let i = queue.length - 1; i >= 0; i--) if (!want.has(queue[i].key)) queue.splice(i, 1);
       await Promise.all(sel.map(async ({ z, x, y, d }) => {
         const key = `${z}/${x}/${y}`, trees = z === 9 && d < R.treeRange, houses = z === 9 && d < R.houseRange;
-        want.add(key);
         const have = [...tiles.values()].find((v) => v.key === key && v.died == null && !v.stale);
         if (have && (have.trees || !trees)) return;
         if (queue.some((q) => q.key === key)) return;

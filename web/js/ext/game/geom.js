@@ -32,27 +32,31 @@ const BAY = { tube: 3.2, house: 3.4, hall: 6, mid: 3.4, tower: 3, plain: 5 }; //
 const hsh = (k, s) => (Math.imul(k + 1, 2654435761) ^ Math.imul(s + 7, 40503)) >>> 0;
 
 export const NO_KIT = 1e7; // the "kitc" of a vertex no kit house replaces
-// (typed arrays grown by doubling: a city's buildings are ~10⁶ vertices, and plain arrays of doubles pushed one by one
-// made ~100 MB of garbage per scene on a phone, see tools/perf_heap.py)
+/** A growable typed array (push / length like an Array): the vertex buffers of a scene are built at 4 bytes a value,
+ *  not as JS number arrays copied at the end (half the transient heap while a scene is built: the phone budget). */
+class Grow {
+  constructor(T = Float32Array) { this.a = new T(1024); this.length = 0; }
+  push(p, q, r, s, t, u) { // (up to 6 values, never undefined; fixed parameters: no `arguments` object per call)
+    if (this.length + 6 > this.a.length) { const b = new this.a.constructor(this.a.length * 2); b.set(this.a); this.a = b; }
+    const a = this.a;
+    a[this.length++] = p;
+    if (q !== undefined) a[this.length++] = q;
+    if (r !== undefined) a[this.length++] = r;
+    if (s !== undefined) a[this.length++] = s;
+    if (t !== undefined) a[this.length++] = t;
+    if (u !== undefined) a[this.length++] = u;
+    return this.length;
+  }
+  get v() { return this.a.subarray(0, this.length); }
+}
 class Buf {
-  constructor(uv = false, kit = false) { this.n = 0; this.cap = 0; this.uvOn = uv; this.kitOn = kit; this.i = []; this.tag = null; this.grow(4096); }
-  grow(cap) {
-    const g = (a, k) => { const b = new Float32Array(cap * k); if (a) b.set(a); return b; };
-    this.p = g(this.p, 3); this.c = g(this.c, 3); this.uv = this.uvOn ? g(this.uv, 2) : null; this.k = this.kitOn ? g(this.k, 2) : null; this.cap = cap;
-  }
-  v(x, y, z, c, u = 0, w = 0) {
-    const n = this.n;
-    if (n === this.cap) this.grow(this.cap * 2);
-    const p = this.p, q = this.c;
-    p[3 * n] = x; p[3 * n + 1] = y; p[3 * n + 2] = z; q[3 * n] = c[0]; q[3 * n + 1] = c[1]; q[3 * n + 2] = c[2];
-    if (this.uv) { this.uv[2 * n] = u; this.uv[2 * n + 1] = w; }
-    if (this.k) { this.k[2 * n] = this.tag ? this.tag[0] : NO_KIT; this.k[2 * n + 1] = this.tag ? this.tag[1] : NO_KIT; }
-    return this.n++;
-  }
+  constructor(uv = false, kit = false) { this.p = new Grow(); this.c = new Grow(); this.i = new Grow(Uint32Array); this.uv = uv ? new Grow() : null; this.k = kit ? new Grow() : null; this.tag = null; }
+  get n() { return this.p.length / 3; }
+  v(x, y, z, c, u = 0, w = 0) { this.p.push(x, y, z); this.c.push(c[0], c[1], c[2]); this.uv?.push(u, w); if (this.k) this.k.push(this.tag ? this.tag[0] : NO_KIT, this.tag ? this.tag[1] : NO_KIT); return this.p.length / 3 - 1; }
   out() {
-    const n = this.n, o = { position: this.p.slice(0, 3 * n), color: this.c.slice(0, 3 * n), index: n > 65535 ? new Uint32Array(this.i) : new Uint16Array(this.i) };
-    if (this.uv) o.uv = this.uv.slice(0, 2 * n);
-    if (this.k) o.kitc = this.k.slice(0, 2 * n);
+    const o = { position: this.p.v.slice(), color: this.c.v.slice(), index: this.p.length / 3 > 65535 ? this.i.v.slice() : new Uint16Array(this.i.v) };
+    if (this.uv) o.uv = this.uv.v.slice();
+    if (this.k) o.kitc = this.k.v.slice();
     return o;
   }
 }
@@ -161,7 +165,7 @@ export function aoAt(G, x, y, z, nx, ny) {
  * tanks; hx, hy = the kit house's centre or NO_KIT), kit, blocks, styles}.
  */
 export function buildings(rows, ground = () => 0, opts = {}) {
-  const b = new Buf(true, true), idx = Array.from({ length: 8 }, () => []), kit = [], blocks = [];
+  const b = new Buf(true, true), idx = Array.from({ length: 8 }, () => new Grow(Uint32Array)), kit = [], blocks = [];
   const detail = opts.detail !== false;
   const roadD = opts.roadD || (opts.roads ? roadIndex(opts.roads) : () => 99);
   const old = opts.old || oldFabric(rows, opts.zones);
@@ -354,7 +358,7 @@ export function buildings(rows, ground = () => 0, opts = {}) {
   const out = b.out(), groups = [];
   const all = new (out.index.constructor)(idx.reduce((s, a) => s + a.length, 0));
   let at = 0;
-  idx.forEach((list, mat) => { all.set(list, at); if (list.length) groups.push({ start: at, count: list.length, mat }); at += list.length; });
+  idx.forEach((list, mat) => { all.set(list.v, at); if (list.length) groups.push({ start: at, count: list.length, mat }); at += list.length; });
   return { ...out, index: all, groups, n, tanks, kit, blocks, styles };
 }
 
@@ -372,11 +376,11 @@ export function polygons(rows, colour, lift, ground = () => 0) {
   return b.out();
 }
 
-/** Ribbons along lines: rows [cls, x0, y0, …]; style(cls) → {w (m), c ("#hex"), lift}. Quads per segment; uv in metres. */
+/** Ribbons along lines: rows [cls, x0, y0, …]; style(cls, row) → {w (m), c ("#hex"), lift}. Quads per segment; uv in metres. */
 export function ribbons(rows, style, ground = () => 0) {
   const b = new Buf(true);
   for (const row of rows) {
-    const s = style(row[0]);
+    const s = style(row[0], row);
     if (!s) continue;
     const c = hex3(s.c), hw = s.w / 2;
     for (let i = 1; i + 3 < row.length; i += 2) {
@@ -422,23 +426,29 @@ export function inside(row, x, y) {
  * street (class ≤ 3) a few metres back from the junction. A drawing rule, not mapped crossings.
  */
 export function zebras(roads, width, ground = () => 0) {
-  const key = (x, y) => `${Math.round(x)},${Math.round(y)}`, n = new Map(), out = [], done = [];
+  const out = [];
+  for (const z of zebraSpots(roads, width)) for (let o = -z.w / 2 + 0.6; o <= z.w / 2 - 0.5; o += 1.1) {
+    const cx = z.x - z.uy * o, cy = z.y + z.ux * o;
+    out.push([z.cls, cx - z.ux * 1.5, cy - z.uy * 1.5, cx + z.ux * 1.5, cy + z.uy * 1.5]);
+  }
+  return ribbons(out, () => ({ w: 0.55, c: "#efece2", lift: 0.25 }), ground);
+}
+/** Where zebras() draws its crossings: [{x, y (the crossing's middle), ux, uy (the street's direction), w (the
+ *  carriageway's width, m), cls, row}]; width(cls, row) → m (0: none). Pedestrians cross there (world/place.js). */
+export function zebraSpots(roads, width) {
+  const key = (x, y) => `${Math.round(x)},${Math.round(y)}`, n = new Map(), out = [];
   for (const r of roads || []) if (r[0] <= 4 && r.length >= 5) for (const i of [1, r.length - 2]) n.set(key(r[i], r[i + 1]), (n.get(key(r[i], r[i + 1])) || 0) + 1);
   for (const r of roads || []) {
     if (r[0] > 3 || r.length < 5) continue;
-    const p = pathOf(r, 1), w = width(r[0]);
-    if (p.len < 30) continue;
+    const p = pathOf(r, 1), w = width(r[0], r);
+    if (p.len < 30 || !(w > 0)) continue;
     for (const [i, s] of [[1, 6 + w * 0.4], [r.length - 2, p.len - 6 - w * 0.4]]) {
       if ((n.get(key(r[i], r[i + 1])) || 0) < 2) continue;
       const a = along(p, s, [0, 0, 0]), ux = Math.cos(a[2]), uy = Math.sin(a[2]);
-      if (done.some(([x, y]) => Math.hypot(x - a[0], y - a[1]) < 14)) continue; // one crossing per spot
-      done.push([a[0], a[1]]);
-      for (let o = -w / 2 + 0.6; o <= w / 2 - 0.5; o += 1.1) {
-        const cx = a[0] - uy * o, cy = a[1] + ux * o;
-        out.push([r[0], cx - ux * 1.5, cy - uy * 1.5, cx + ux * 1.5, cy + uy * 1.5]);
-      }
+      if (out.some((z) => Math.hypot(z.x - a[0], z.y - a[1]) < 14)) continue; // one crossing per spot
+      out.push({ x: a[0], y: a[1], ux, uy, w, cls: r[0], row: r });
     }
   }
-  return ribbons(out, () => ({ w: 0.55, c: "#efece2", lift: 0.25 }), ground);
+  return out;
 }
 export { heightAt };

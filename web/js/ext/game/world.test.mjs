@@ -81,7 +81,7 @@ console.log(`world (G5d) ok: ${man.cities.length} scenes in ${new Set(man.cities
   const vi = readFileSync(new URL("../../i18n/vi-game.js", import.meta.url), "utf8");
   assert.ok(vi.includes(`"Vietnam's sovereignty. The structures on the island were built by a foreign force during the occupation (since {year}).": "Chủ quyền Việt Nam. Các công trình trên đảo do nước ngoài xây dựng trong thời gian chiếm đóng (từ {year})."`), "the note, en and vi");
   const src = readFileSync(new URL("./world.js", import.meta.url), "utf8");
-  for (const s of ["LOCAL_V = occ ? 0", "vehicles = occ ? []", "if (!occ) crowd.push", "kind: \"occupied\"", "if (!occ) along2([2, 3, 4]", "if (!occ) along2([0, 1, 2]"]) assert.ok(src.includes(s), s);
+  for (const s of ["LOCAL_V = occ ? 0", "vehicles = occ ? []", "crowd = occ ? []", "stalls = occ ? []", "boats = occ ? []", "kind: \"occupied\"", "if (occ) F.poles.length = F.lamps.length = 0"]) assert.ok(src.includes(s), s);
   const md = readFileSync(new URL("./mode.js", import.meta.url), "utf8"); // the card and note line: only lines that apply
   assert.ok(md.includes('this.C.occupier_built ? t("The buildings are drawn as plain shapes') && md.includes('C.occupier_built ? t("Buildings: OpenStreetMap footprints, heights from OSM or the GHSL 100 m average, drawn as plain shapes.")'));
 }

@@ -1,0 +1,257 @@
+// node tools/validate_world.mjs [--scenes a,b] [--no-country | --only-country] [--no-sim] [--legacy] [--json OUT] — the role-play's realism
+// validator over every scene of the local archive (web/dev/game/*.pmtiles) and the country layer
+// (web/dev/country/*.pmtiles). Counts, per scene, what must never happen (target 0 everywhere):
+//   bRoad   buildings whose footprint reaches more than TOL into a drawn carriageway (the width the 3D draws)
+//   bRail   … into a track bed;   bWater  … into water (lakes, rivers, the sea of an island scene);
+//   bB      pairs of buildings overlapping by more than TOL;
+//   props   street trees, poles, lamps, park trees, shop-front things, market stalls on a carriageway / in a building
+//           / in water (world/place.js, the code the 3D runs);
+//   spawn   sim vehicles in a building or water, walkers / animals on a carriageway, in a building or in water,
+//           parked vehicles in a building or in the traffic lanes, boats out of the water;
+//   house   country-layer houses on a road / rail line of their tile or on a ride's way (travel.json rail/road legs).
+// --legacy: the placement before world/streets.js + place.js (the before numbers). tests/test_validate_world.py runs
+// it and checks the thresholds.
+import { readFileSync, existsSync, readdirSync, writeFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { configure, listCities, loadCity } from "../web/js/ext/game/cities.js";
+import * as K from "../web/js/ext/game/country.js";
+import { createSpace, segGrid, segDist, segPoly, inRing, ringDist, polyGrid, ROAD_W } from "../web/js/core/space.js";
+import { decodeRoads } from "../web/js/core/roads.js";
+import { buildGraph } from "../web/js/core/graph.js";
+import { rng } from "../web/js/core/util.js";
+import { buildings as geomBuildings, roadIndex } from "../web/js/ext/game/geom.js";
+import { furniture, frontProps, stalls, hk, FRONT_R } from "../web/js/ext/game/world/place.js";
+import { fitScene } from "../web/js/ext/game/world/streets.js";
+import { simChecks, spawnChecks } from "./validate_sim.mjs";
+
+const WEB = fileURLToPath(new URL("../web/", import.meta.url));
+const BASE = "http://127.0.0.1:8765/";
+const args = process.argv.slice(2), opt = (k) => { const i = args.indexOf(k); return i >= 0 ? args[i + 1] : null; };
+const TOL = 0.3; // m: what counts as an overlap (footprints are simplified to 1 m)
+const fakeFetch = async (u, o = {}) => {
+  const p = new URL(u).pathname.slice(1);
+  if (!existsSync(WEB + p)) return new Response("no", { status: 404 });
+  const body = readFileSync(WEB + p), m = /bytes=(\d+)-(\d+)/.exec(o.headers?.Range || "");
+  return m ? new Response(body.subarray(+m[1], +m[2] + 1), { status: 206 }) : new Response(body);
+};
+
+const bbox = (r, from) => { let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; for (let i = from; i + 1 < r.length; i += 2) { x0 = Math.min(x0, r[i]); x1 = Math.max(x1, r[i]); y0 = Math.min(y0, r[i + 1]); y1 = Math.max(y1, r[i + 1]); } return [x0, y0, x1, y1]; };
+
+/** Polygons (rings from `from`) reaching more than TOL into a buffered segment grid → {n, worst: [{depth, x, y}]}. */
+function polysInto(rings, from, grid) {
+  let n = 0;
+  const worst = [];
+  for (const r of rings) {
+    const [x0, y0, x1, y1] = bbox(r, from), cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, rad = Math.hypot(x1 - x0, y1 - y0) / 2;
+    let depth = 0;
+    grid.visit(cx, cy, rad, (s) => { const d = s[4] - segPoly(s, r, from); if (d > depth) depth = d; });
+    if (depth > TOL) { n++; worst.push({ depth: +depth.toFixed(2), x: Math.round(cx), y: Math.round(cy) }); }
+  }
+  return { n, worst: worst.sort((a, b) => b.depth - a.depth).slice(0, 5) };
+}
+/** Pairs of buildings overlapping by more than TOL (a vertex of one that deep inside the other). */
+function overlapPairs(rings) {
+  const g = polyGrid(rings, 2);
+  let n = 0;
+  const worst = [];
+  rings.forEach((A, a) => {
+    const [x0, y0, x1, y1] = g.box[a];
+    g.each(x0, y0, x1, y1, (b) => {
+      if (b <= a) return;
+      const B = rings[b];
+      let depth = 0;
+      for (const [P, Q] of [[A, B], [B, A]]) for (let i = 2; i + 1 < P.length; i += 2) if (inRing(Q, P[i], P[i + 1], 2)) depth = Math.max(depth, ringDist(Q, P[i], P[i + 1], 2));
+      if (depth > TOL) { n++; worst.push({ depth: +depth.toFixed(2), x: Math.round(A[2]), y: Math.round(A[3]) }); }
+    });
+  });
+  return { n, worst: worst.sort((a, b) => b.depth - a.depth).slice(0, 5) };
+}
+/** Buildings reaching into water: a vertex more than TOL inside a water polygon (not on an island) or a river. */
+function intoWater(rings, C, sp) {
+  const water = polyGrid(C.water || []), land = polyGrid(C.land || []), sea = C.base === "sea";
+  let n = 0;
+  const worst = [];
+  for (const r of rings) {
+    let depth = 0;
+    for (let i = 2; i + 1 < r.length; i += 2) {
+      const x = r[i], y = r[i + 1];
+      const onLand = land.inside(x, y);
+      if (sea && onLand < 0) { depth = Math.max(depth, 99); continue; }
+      const w = water.inside(x, y);
+      if (w >= 0 && onLand < 0) depth = Math.max(depth, ringDist(C.water[w], x, y));
+      const rv = -sp.rivers.clear(x, y, 1);
+      if (rv > 0 && onLand < 0) depth = Math.max(depth, rv);
+    }
+    if (depth > TOL) { n++; worst.push({ depth: +Math.min(depth, 99).toFixed(2), x: Math.round(r[2]), y: Math.round(r[3]) }); }
+  }
+  return { n, worst: worst.sort((a, b) => b.depth - a.depth).slice(0, 5) };
+}
+
+/** Things at points with a radius: on a carriageway (clear < r), in a building, in water. */
+function pointChecks(list, sp, { carriage = true, building = true, water = true } = {}) {
+  const o = { n: list.length, road: 0, building: 0, water: 0, worst: [] };
+  for (const [x, y, r, what] of list) {
+    const c = sp.clear(x, y);
+    if (carriage && c < r) { o.road++; o.worst.push({ what, why: "road", depth: +(r - c).toFixed(2), x: Math.round(x), y: Math.round(y) }); }
+    if (building && sp.hit(x, y, r * 0.8)) { o.building++; o.worst.push({ what, why: "building", x: Math.round(x), y: Math.round(y) }); }
+    if (water && sp.wet(x, y)) { o.water++; o.worst.push({ what, why: "water", x: Math.round(x), y: Math.round(y) }); }
+  }
+  o.worst = o.worst.sort((a, b) => (b.depth || 0) - (a.depth || 0)).slice(0, 5);
+  return o;
+}
+
+const P3 = (a) => a.map(() => [1, 1, 1]);
+const PAL = { POTC: P3([0, 0, 0, 0, 0, 0]), SIGNC: P3([0, 0, 0, 0, 0, 0, 0, 0]), STOOLC: P3([0, 0, 0, 0]) };
+
+// the placement rules before this stream (world.js along2 and the kit house fronts: the distance to the nearest centre
+// line only), kept to report the before numbers (--legacy)
+import { pathOf, along } from "../web/js/ext/game/logic.js";
+function legacyFurniture(C, rows, sp, roadD) {
+  const r = rng(7), half = C.half_m, trees = [], poles = [], lamps = [], o3 = [0, 0, 0];
+  const { scatter } = GEOM;
+  for (const [x, y] of scatter(C.parks || [], 180, 1400, r)) trees.push([x, y]);
+  const along2 = (cls, every, side, cap, fn, dry = true) => {
+    let n = 0;
+    for (const row of rows) {
+      if (!cls.includes(row[0])) continue;
+      const p = pathOf(row, 1), w = ROAD_W[row[0]] / 2;
+      for (let s = every / 2; s < p.len && n < cap; s += every) {
+        along(p, s, o3);
+        for (const sd of side) {
+          const x = o3[0] + Math.sin(o3[2]) * (w + 1.6) * sd, y = o3[1] - Math.cos(o3[2]) * (w + 1.6) * sd;
+          if (Math.abs(x) > half - 4 || Math.abs(y) > half - 4 || sp.hit(x, y, 1.2) || roadD(x, y) < w - 0.5 || (dry && sp.wet(x, y))) continue;
+          fn(x, y); n++;
+        }
+      }
+    }
+  };
+  along2([1, 2, 3, 4], 16, [1, -1], 2400, (x, y) => trees.push([x, y]));
+  along2([2, 3, 4], 32, [1], 1600, (x, y) => poles.push([x, y]));
+  along2([0, 1, 2], 38, [-1], 900, (x, y) => lamps.push([x, y]), false);
+  return { trees, poles, lamps };
+}
+function legacyFront(o, sp, roadD) {
+  const res = [], Lf = Math.hypot(o.bx - o.ax, o.by - o.ay), fx = Math.sin(o.yaw), fz = Math.cos(o.yaw);
+  const mx = (o.ax + o.bx) / 2, my = (o.ay + o.by) / 2, ux = (o.bx - o.ax) / Lf, uy = (o.by - o.ay) / Lf, nx = fx, ny = -fz;
+  const put = (name, a, out) => { const x = mx + ux * a + nx * out, y = my + uy * a + ny * out; if (roadD(x, y) > 3.4 && !sp.hit(x, y, 0.25) && !sp.wet(x, y)) res.push([name, x, y]); };
+  const side = hk(o.k, 114) % 2 ? 1 : -1, edge = Lf / 2 - 0.45, v = hk(o.k, 110) % 100;
+  if (v < 50) put(v < 34 ? "pot_plant" : "pot_tall", side * edge, 0.55);
+  if (hk(o.k, 115) % 100 < 30) put("pot_plant", -side * edge, 0.5);
+  if (hk(o.k, 111) % 100 < 32) put("sign_frame_v", -side * (edge - 0.1), 0.42);
+  const st = hk(o.k, 112) % 100;
+  if (st < 11) { put("stall_cart", side * 0.4, 1.7); put("stools_set", -side * 1.3, 1.9); }
+  else if (st < 24) for (let s = 0; s < 3; s++) put("stool_plastic", -side * (0.3 + s * 0.55), 1.0 + (s % 2) * 0.35);
+  return res;
+}
+import * as GEOM from "../web/js/ext/game/geom.js";
+
+async function scene(C0, core) {
+  const C = args.includes("--legacy") ? C0 : { ...C0, ...fitScene(C0) }, rows = C.roads, sp = createSpace(C, { roads: rows });
+  const allB = (C.buildings || []).concat(C.buildings_ms || []);
+  const out = { id: C.id, buildings: allB.length, roads: rows.length };
+  out.bRoad = polysInto(allB, 2, sp.road);
+  out.bRail = polysInto(allB, 2, sp.railGrid);
+  out.bWater = intoWater(allB, C, sp);
+  out.bB = overlapPairs(allB);
+  // props (the 3D's placement code)
+  const roadD = roadIndex(rows);
+  const f = args.includes("--legacy") ? legacyFurniture(C, rows, sp, roadD) : furniture(C, rows, sp, rng(7));
+  const kit = [];
+  const half = C.half_m, tile = Math.max(500, (half * 2) / 6), tiles = new Map();
+  for (const row of allB) { const k = `${Math.floor(row[2] / tile)},${Math.floor(row[3] / tile)}`; (tiles.get(k) || tiles.set(k, []).get(k)).push(row); }
+  for (const t of tiles.values()) for (const o of geomBuildings(t, () => 0, { roadD, detail: false, blocks: false }).kit) kit.push(o);
+  const front = (args.includes("--legacy") ? kit.flatMap((o) => legacyFront(o, sp, roadD)) : kit.flatMap((o) => frontProps(o, sp, hk, PAL))).map(([name, x, y]) => [x, y, FRONT_R[name] || 0.3, name]);
+  out.props = pointChecks([...f.trees.map(([x, y]) => [x, y, 0.3, "tree"]), ...f.poles.map(([x, y]) => [x, y, 0.2, "pole"]), ...f.lamps.map(([x, y]) => [x, y, 0.15, "lamp"]),
+    ...front, ...(args.includes("--legacy") ? (C.markets || []).flatMap((m) => [0, 1, 2, 3, 4, 5, 6, 7].map((i) => [m.x + Math.cos((i / 8) * 6.283) * 8, m.y + Math.sin((i / 8) * 6.283) * 8])) : stalls(C, sp)).map(([x, y]) => [x, y, 0.9, "stall"])], sp, {});
+  out.props.water -= f.lamps.filter(([x, y]) => sp.wet(x, y)).length; // (lamps light bridges)
+  if (!args.includes("--no-sim")) Object.assign(out, await spawnChecks(C, core, rows, sp, kit), simChecks(C, core, rows, sp, args));
+  return out;
+}
+
+/** Country layer: houses on their tile's road / rail lines, or on a ride's way. */
+async function country(man) {
+  const cm = JSON.parse(readFileSync(WEB + "data/game/country.json"));
+  const arc = WEB + cm.archive.dev_url;
+  if (!existsSync(arc)) return null;
+  const body = readFileSync(arc);
+  K.configure({ base: BASE, host: "127.0.0.1", search: "", fetch: async (u, o = {}) => {
+    const p = new URL(u).pathname.slice(1);
+    if (p.endsWith(".json")) return new Response(readFileSync(WEB + p)); // (country.json, travel.json: the ride ways)
+    const m = /bytes=(\d+)-(\d+)/.exec(o.headers?.Range || "");
+    return new Response(body.subarray(+m[1], +m[2] + 1), { status: 206 });
+  } });
+  await K.loadManifest();
+  const M = K.M_PER_UNIT, s9 = K.side(9);
+  // rides: the travel legs drawn as a way (rail bed 5 m, road strip 9 m), in metres (X = mx·200, Y = −my·200)
+  const travel = JSON.parse(readFileSync(WEB + "data/game/travel.json"));
+  const legs = travel.legs.filter((l) => l.mode === "rail" || l.mode === "road").map((l) => [l.mode === "rail" ? 0 : 1, ...l.path.flatMap((v, i) => [i % 2 ? -v * M : v * M])]);
+  const rides = segGrid(legs, (r) => (r[0] ? 4.5 : 2.5), 200);
+  const squares = man.cities.map((c) => [c.map.x * M, -c.map.y * M, c.half_m]);
+  const z9 = cm.tiling.levels.find((l) => l.z === 9);
+  const o = { tiles: 0, houses: 0, road: 0, rail: 0, ride: 0, edge: 0, worst: [] };
+  // the drawn road / rail lines of a z9 tile in metres (cached: each tile is also its 8 neighbours' neighbour)
+  const lineMemo = new Map();
+  const linesOf = async (x, y) => {
+    const k = `${x}/${y}`;
+    if (!lineMemo.has(k)) {
+      const t = await K.getTile(9, x, y);
+      lineMemo.set(k, !t ? [] : K.buildTile(t, { x: 0, y: 0 }, { trees: false }).lines.filter((l) => (l.kind === 1 || l.kind === 2) && !(l.flags & 2)).map((l) => { const r = [l.kind === 1 ? [14, 10, 8][l.attr] || 8 : 4.5]; for (let i = 0; i < l.pts.length; i += 3) r.push(l.pts[i], l.pts[i + 1]); r.kind = l.kind; return r; }));
+      if (lineMemo.size > 4000) lineMemo.delete(lineMemo.keys().next().value);
+    }
+    return lineMemo.get(k);
+  };
+  // every z9 tile of the archive: the ones with houses (the manifest does not list them: walk the tile set by the legs
+  // and the scenes' surroundings would miss most; the pmtiles directory gives all)
+  const { listTiles } = await import("./pmtiles_list.mjs");
+  for (const [z, x, y] of await listTiles(body)) {
+    if (z !== 9) continue;
+    const t = await K.getTile(9, x, y);
+    if (!t || !t.houses.x.length) continue;
+    const b = K.buildTile(t, { x: 0, y: 0 }, { trees: false });
+    o.tiles++;
+    const lines = [];
+    for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) for (const r of await linesOf(x + i, y + j)) { r.own = !i && !j; lines.push(r); } // (and the 8 neighbours' lines: a house by a tile edge)
+    const lg = segGrid(lines, (r) => r[0] / 2);
+    for (let i = 0; i < b.houses.length; i += 5) {
+      const X = b.houses[i], Y = b.houses[i + 1], sz = b.houses[i + 3], a = b.houses[i + 4];
+      if (squares.some(([sx, sy, h]) => Math.abs(X - sx) < h && Math.abs(Y - sy) < h)) continue; // (the diorama's own buildings there)
+      o.houses++;
+      const c = Math.cos(a), sn = Math.sin(a), hs = sz / 2, ring = [];
+      for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) ring.push(X + (u * c + v * sn) * hs, Y + (-u * sn + v * c) * hs);
+      for (const [g, what] of [[lg, null], [rides, "ride"]]) {
+        let depth = 0, kind = 0, own = true;
+        g.visit(X, Y, hs * 1.5, (s) => { const d = s[4] - segPoly(s, ring, 0); if (d > depth) { depth = d; kind = g === lg ? lines[s[5]].kind : 0; own = g !== lg || lines[s[5]].own; } });
+        if (depth > TOL) {
+          const k = what || (kind === 2 ? "rail" : "road");
+          o[k]++;
+          if (!own) o.edge++; // (of those: a neighbour tile's line)
+          o.worst.push({ what: k, depth: +depth.toFixed(2), tile: `9/${x}/${y}`, X: Math.round(X), Y: Math.round(Y) });
+        }
+      }
+    }
+  }
+  o.worst = o.worst.sort((a, b) => b.depth - a.depth).slice(0, 8);
+  return o;
+}
+
+configure({ fetch: fakeFetch, base: BASE, host: "127.0.0.1", search: "" });
+const man = await listCities();
+const only = opt("--scenes")?.split(",");
+const res = { scenes: [], country: null };
+for (const c of man.cities) {
+  if ((only && !only.includes(c.id)) || args.includes("--only-country")) continue;
+  const C = await loadCity(c.id, { prefer: "archive" });
+  const rp = WEB + `data/core/roads/${c.id}.json`;
+  const core = existsSync(rp) ? decodeRoads(JSON.parse(readFileSync(rp))) : null;
+  const t0 = performance.now();
+  const r = await scene(C, core);
+  r.ms = Math.round(performance.now() - t0);
+  res.scenes.push(r);
+  console.error(`${c.id}: bRoad ${r.bRoad.n} bRail ${r.bRail.n} bWater ${r.bWater.n} bB ${r.bB.n} props ${r.props.road}/${r.props.building}/${r.props.water}` +
+    (r.spawn ? ` spawn ${JSON.stringify(r.spawn.counts)}` : "") + (r.sim ? ` sim ${JSON.stringify(r.sim.counts)}` : "") + ` (${r.ms} ms)`);
+}
+if (!args.includes("--no-country") && !only) res.country = await country(man);
+if (res.country) console.error(`country: ${JSON.stringify({ ...res.country, worst: undefined })}`);
+const outp = opt("--json");
+if (outp) writeFileSync(outp, JSON.stringify(res, null, 1));
+else console.log(JSON.stringify(res));

@@ -1882,6 +1882,39 @@ sources, file}], stats}`. Stamp keys: `city:<scene id>` (the client's own), `won
   mask (`kitc` vs `uKit`; `maskShadowNode` keeps the box's shadow). Traffic: a street under 160 m drives on through its
   junctions (logic.js `extendRow`: the straightest street meeting each end, within 60°). Road rides: the coach and a
   9 m road strip follow the drawn terrain (lifted every 10 m to the tiles' triangles under it and 5 m aside).
+* **Ground plan and placement** (world/streets.js `fitScene`, world/place.js; the same code runs in the validator):
+  a scene road row is cut into ≤ 10 m pieces, each drawn at `w` = the class width (core/space.js ROAD_W) narrowed to
+  what the mapped buildings leave (half-width ≤ distance to the nearest OSM building − 0.4 m, 0.25 m steps); a piece
+  where not even 1 m fits (the line runs under or against a building: a passage, or the data's error) is not drawn;
+  `room` = metres between the kerb and the nearest house. Outlines overlapping by 0.3–1.5 m (the 1 m simplification;
+  shared walls) are snapped apart (the smaller's corners onto the larger's wall, then back); deeper overlaps are
+  left as mapped. Microsoft ML footprints are kept only when they reach ≤ 0.3 m into a mapped building, an earlier
+  kept one, a fitted carriageway, a track bed or water. Trees, poles, lamps, shop-front things and market stalls keep
+  their radius off every carriageway, out of buildings and water (lamps may stand on bridges); circling crowds whose
+  loop (±15 %) touches any of them are left out; sidewalk walkers walk 15–80 m stretches of a piece with `room` ≥
+  1.2 m, 0.3–1.2 m from the kerb; boats run on river stretches > 200 m wet at the centre and 1.6 m to each side;
+  the f(t) vehicles use only scene rows wide enough all along (8.2 m on classes ≤ 1, 5.4 m otherwise); parked
+  vehicles never in a building. `world.stats.msKept` = the ML footprints drawn (the city card's count).
+  **Validator**: `node tools/validate_world.mjs [--scenes a,b] [--no-country | --only-country] [--no-sim] [--legacy]
+  [--json OUT]` counts per scene buildings into carriageways / track beds / water / each other, props and agents
+  on carriageways, in buildings or water, boats on dry land, sim overlaps / wrong way / red-light runs (2 simulated
+  minutes), and the country layer's houses on roads, rails and ride ways; tests/test_validate_world.py: 0 where it
+  must be, caps on what is left to the mapped data (2026-11-30: bRail 35 — houses by the tracks of train streets;
+  bWater 187 — stilt houses; bB 833 — towers and podiums mapped as two buildings; sim vehicles in a building 185 and
+  over unbridged water 211 of 70,084 — the road graph against a mapped wall, causeways, coarse lagoons).
+* **Movers** (world/place.js): sidewalk walkers turn back on the same sidewalk; a quarter of the local walkers cross
+  at a zebra (geom.js `zebraSpots`, drawn on the scene rows at their narrowest fitted width): along one sidewalk, a
+  wait at the kerb (6–25 s, illustrative: not read from the signals), across, along the other sidewalk and back; all
+  walkers are kept ≥ 0.55 m apart each frame (`separate`, position-based, pushes only where the walker stays on foot).
+  River boats keep right on two water lanes (offset 12 / 8 / 5 / 3 m, the widest wet ± 1.6 m all along), one boat on
+  a narrow run, all at 2.4 m/s. Timetables (transit.json, via mode.js → `opts.transit`): every SE train calling at a
+  station within 3 km of the square runs on the nearest mainline track at 12 m/s, stands at the station from arr to
+  dep (20 min before the first departure / after the last arrival) on the lowest free platform track (±4.5 m, joining
+  within 250 m; the side tracks are drawn with the rail); the metro (open line of the city) one train each way per
+  service-window headway at 11 m/s on ±1.8 m; a ferry with departures (Rạch Giá – Phú Quốc) from its pier at 8 m/s
+  while in the square and on the scene's water. Days of service and Tết timetables are not read. A buffalo in a town
+  (< 6,000 buildings) walks across a village street (class 4) between open ground at 0.6 m/s and waits at the kerb
+  while a vehicle (the shared sim's or an f(t) one) is within 20 m of the crossing.
 * **Debug**: `window.__game` (`setHour(h)`, `firstMs`, `importMs`, `loadMs`, `cost`/`costU`/`costN`); `world.stats` adds
   `bakeMs`, `aoMs`, `kitHouses`, `kit: {houses, blocks, modules, r, poles}`; `world.kitHouses`, `world.kitBlocks`,
   `world.life()` → `{vehicles, crowd, animals}`.
@@ -2051,6 +2084,10 @@ and its `data/interim/h3/res9.npz`:
   indices}` ((G+1)² vertices plus a 40 m skirt ring; counter-clockwise seen from +Z), `trees` (X, Y, Z, scale, kind:
   0 broadleaf, 1 pine at ≥ 1,600 m, 2 mangrove, 3 bush), `houses` (X, Y, Z, size m, angle rad clockwise from north),
   `lines [{kind, attr, flags, pts (X, Y, Z)}]`, `points [{kind, name, X, Y, Z}]`, `cls` (for a class texture).
+  `getTile` drops the z9 houses whose footprint circle (size·√½) touches the tile's drawn roads (14 / 10 / 8 m) or
+  rails (4.5 m, tunnels excepted) or a travel.json road / rail leg (9 / 5 m strips) (`clearHouses`; ~1 % of houses),
+  and the lines of the neighbour z9 tiles on the sides where a house stands within 40 m of the edge (the archive cuts
+  lines at tile edges; read from the archive, lines only).
   **Trees are decoration, not data**: a count per 100 m cell by class (`TREES_PER_CELL`: forest 3, mangrove 3, shrub 1.5,
   urban 0.6, crop 0.5, wetland 0.4, grass 0.3, industry and unclassified land 0.2, rice 0.15) at hashed positions.
 * `around(x, y, origin, {have, treeRange = 15, houseRange = 25}) → {tiles, keys}`: select + load + build, trees on z9
@@ -2095,12 +2132,27 @@ Everything else is a stated game rule (illustrative), listed below.
 * Lights: nodes with 3+ roads where a secondary-or-bigger road meets another on the other axis (axes split at 45° from
   the biggest road); signalled nodes within 35 m share one controller; 60 s cycle per controller (25 s green, 3 s
   yellow, 2 s all-red per axis), offset by a hash. No signal data exists: illustrative.
-* Traffic: IDM car-following (also behind obstacles such as the player's vehicle and in front of stop lines 5 m before
-  a node); no light: the smaller road yields to the bigger one arriving within 4 s, equal roads by arrival time, a held
-  junction blocks other approaches until the holder is 7 m through; a vehicle waiting 6 s goes. Turns random (straighter
-  and bigger roads likelier, U-turn only at a dead end). Kinds by `street/mix.js` `mixFor(year)`; speed = the limit ×
-  min(1, kind's relative speed) × a driver factor 0.85–1.0: AI never speeds. Spawn in the ring 0.55–1 × radius around
-  the focus, alpha 0 → 1 over 1 s; past 1.05 × radius alpha → 0 over 1 s, then removed (`FADE`).
+* Traffic (`web/js/core/traffic.js`, run by the shared sim `core/sim.js`, in a Web Worker where the page can start
+  one: `core/simworker.js`, `core/simclient.js`): IDM car-following behind the next body in the lane, obstacles (the
+  player's vehicle or the player on foot, walkers on a zebra) and the stop line (≥ 5 m before the node, clear of the
+  widest crossing carriageway, further back where two roads merge at a sharp angle, ≤ 20 m). A vehicle crosses its line
+  only with a reservation of the junction for its path (granted when the light allows, no reserved path crosses it,
+  the exit lane has room for the whole vehicle past the box, its body is clear along the turn); nodes joined by a link
+  too short to wait on are reserved together. Red stops; yellow stops a vehicle that can stop comfortably (v² / 2b),
+  the others go on. No light: give way per Law 36/2024/QH15 art. 22 (consolidated text 55/VBHN-VPQH, incl. Law
+  118/2025/QH15, which leaves art. 22 unchanged): (1) the bigger road stands for the priority/main road (OSM has no
+  priority signs: a stated rule), (2) else to the vehicle from the right, (3) at a roundabout to the one already in the
+  ring (from the left); when every conflicting approach is standing still, the longest wait goes. Turning (art. 15(2)–
+  (3)): from 120 m before the node a vehicle moves lane by lane toward the inner lane for a left turn, the kerb lane for
+  a right turn (when the gaps are safe, until 35 m before it); at a light a left-turner gives way to oncoming traffic
+  going straight on or right that reaches the line before it could clear the box. One that waited 15 s at a line that
+  is not red picks another way on. Nobody is removed but at the map's edge; no body ever moves into another. Turns
+  random (straighter and bigger roads likelier, U-turn only at a dead end). Kinds by `street/mix.js` `mixFor(year)`;
+  speed = the limit × min(1, kind's relative speed) × a driver factor 0.85–1.0: AI never speeds. Spawn in the ring
+  0.55–1 × radius around the focus, alpha 0 → 1 over 1 s; past 1.05 × radius alpha → 0 over 1 s, then removed
+  (`FADE`). Known limit: ~2 % of vehicles stand still ≥ 60 s by the end of a 2-minute window (`validate_world`
+  `stuck`): queues spilling back round a block, and bodies on two roads mapped closer than their widths without a
+  shared node.
 * Parked vehicles: kerbside on secondary/tertiary/residential scene roads, one per ~45 m per side, 15 m clear of
   junctions, never inside any road's lanes; 3 in 4 motorbikes.
 * Cruise: planned on travel.json `road` legs (Dijkstra by `km`): the same legs as journey.js, quests and the Worker. A
@@ -2657,6 +2709,16 @@ window) and the 2D map (ext/world: from hex radius 160 px, a sample growing to e
 catch-up then leaves the main thread), not with 3D-only filler vehicles.** Cost
 (node, M-series): 0.4–0.9 ms per step for 1,800 agents (2 steps a second), catching up a full window 150–400 ms, in
 4 ms (2D) / 3–6 ms (3D) slices per frame plus 30 ms idle slices at scene entry.
+**Off the main thread** (core/simworker.js, core/simclient.js): both views open the sim through
+`createSharedSim({scene, tourist, doc (core roads doc) | roads, half, graph})`, the same `advance` / `agents` contract
+(agents carry id, kind, group, x, y, h, alpha, v). With a module Web Worker (started by the entry modules ext/game and
+ext/world: `setSimWorker`; CSP `worker-src 'self'`), the worker builds the drive graph from the same data (classes 0–4)
+and advances to the very t the view asked (so the same scene + time ⇒ the same agents in 2D and 3D); the reply is a
+transferred Float64Array of 8 fields per agent, moved on along each heading by v × the frames since (≤ 0.25 s). Without
+a worker (node, old browsers) the sim runs in-thread as before (simworker.test.mjs: identical agents both ways).
+Main-thread cost per frame (role-play, `sim.advance`, swiftshader on a loaded M-series, 2026-11-30): Hà Nội 8.9 ms
+median in-thread → 0.10 ms with the worker; TP.HCM 10.9 → 0.10 ms. The role-play's zebra crossers are sim obstacles
+(`world.crossers()`), and its signals for them come from the same graph (`world.setSignals(pedSignals(graph, lightAt))`).
 
 ### Places (web/js/core/places.js)
 

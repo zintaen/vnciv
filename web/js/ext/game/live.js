@@ -13,8 +13,10 @@
 // Nothing here owns the loop: mode.js calls frame() inside its 30 fps update.
 import { loadChars, character, vehicle, mount, dismount, Crowd } from "./chars.js";
 import { buildGraph } from "./drive/roads.js";
+import { lightAt } from "../../core/graph.js";
+import { pedSignals } from "./world/place.js";
 import { loadRoads } from "../../core/roads.js";
-import { createWorldSim } from "../../core/sim.js";
+import { createSharedSim } from "../../core/simclient.js";
 import { createVehicle, stepVehicle, planParked, nearestParked, enter as enterParked, exit as exitParked, KINDS } from "./drive/vehicle.js";
 import { makePersona } from "./npc/persona.js";
 import { decodeLook, LOOK } from "./logic.js";
@@ -71,9 +73,10 @@ export function createLive(S) {
       const t0 = performance.now();
       graph = buildGraph(C.roads || [], { half: C.half_m, core });
       S.stats.graphMs = Math.round(performance.now() - t0);
+      w.setSignals?.(pedSignals(graph, lightAt)); // (zebra crossers walk on the pedestrian phase: the same graph the sim drives, worker or not)
       // the world core's shared sim (core/sim.js): the scene's whole traffic, the same as the 2D map shows at this time;
       // drawn here within DRAW_R of the player (the old illustrative background vehicles beyond)
-      sim = createWorldSim(graph, { scene: C.id, tourist: C.id === "hn" });
+      sim = createSharedSim({ scene: C.id, tourist: C.id === "hn", doc: core?.doc, roads: C.roads || [], half: C.half_m, graph }); // (a Web Worker when it can: core/simclient.js)
       w.setTraffic(nearAgents, DRAW_R);
       const warm = () => { if (my === gen && sim && !sim.advance(Date.now() / 1000, 30)) idle(warm); }; // catch up in idle slices
       warm();
@@ -87,7 +90,7 @@ export function createLive(S) {
     for (const list of pools.values()) for (const o of list) o.dispose();
     shown.clear(); pools.clear();
     if (car) { car.v.dispose(); car = null; }
-    sim = null; graph = null; parked = []; parkedAt = null;
+    sim?.close(); sim = null; graph = null; parked = []; parkedAt = null;
     world?.setTraffic?.(null);
   }
 
@@ -109,11 +112,12 @@ export function createLive(S) {
     if (!world || !crowd) return;
     const c0 = performance.now();
     if (sim) {
-      const obst = car ? [{ x: car.st.x, y: car.st.y, v: car.st.v, r: KINDS[car.st.kind].r }] : [{ x: S.px, y: S.py, v: 0, r: 0.6 }];
+      const obst = [car ? { x: car.st.x, y: car.st.y, v: car.st.v, r: KINDS[car.st.kind].r } : { x: S.px, y: S.py, v: 0, r: 0.6 }, ...(world.crossers?.() || [])]; // (and the walkers on a zebra)
       sim.advance(Date.now() / 1000, phone ? 3 : 6, obst); // (a joining view catches up in slices of a few ms)
       nearAgents.length = 0;
       for (const a of sim.agents) if (Math.abs(a.x - S.px) < DRAW_R && Math.abs(a.y - S.py) < DRAW_R) nearAgents.push(a);
-      if (!parkedAt || Math.hypot(S.px - parkedAt[0], S.py - parkedAt[1]) > 300) { parkedAt = [S.px, S.py]; parked = planParked(graph, hash(C.id) + Math.round(S.px / 300) * 31 + Math.round(S.py / 300), { near: { x: S.px, y: S.py }, radius: 260, cap: phone ? 50 : 120 }); }
+      S.stats.simMs = (S.stats.simMs || 0) * 0.95 + (performance.now() - c0) * 0.05; // (main-thread traffic ms per frame)
+      if (!parkedAt || Math.hypot(S.px - parkedAt[0], S.py - parkedAt[1]) > 300) { parkedAt = [S.px, S.py]; parked = planParked(graph, hash(C.id) + Math.round(S.px / 300) * 31 + Math.round(S.py / 300), { near: { x: S.px, y: S.py }, radius: 260, cap: phone ? 50 : 120, ok: (x, y) => !world.block.hit(x, y, 1.2) }); }
       drawParked();
     }
     // locals: positions from world.js, figures by persona

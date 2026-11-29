@@ -659,10 +659,15 @@ def part_row(b):
 
 
 def kit_models():
-    """{(scene, wd or name): asset} from kit.json assets that carry a "landmark" key (tools/blender/vnkit_lm.py)."""
+    """{(scene or None, wd or name): [(asset, landmark)]} from kit.json assets that carry a "landmark" key
+    (tools/blender/vnkit_lm.py; scene None: a place outside the scenes, landmark carrying osm, lon, lat, front)."""
     p = ROOT / "web/assets/game/kit.json"
     kit = json.loads(p.read_text()) if p.exists() else {"assets": {}}
-    return {(a["landmark"]["scene"], a["landmark"]["key"]): n for n, a in kit["assets"].items() if a.get("landmark")}
+    out = {}
+    for n, a in sorted(kit["assets"].items()):
+        if a.get("landmark"):
+            out.setdefault((a["landmark"]["scene"], a["landmark"]["key"]), []).append((n, a["landmark"]))
+    return out
 
 
 def build():
@@ -776,7 +781,8 @@ def build():
     for en in reg:
         o = en["o"]
         key = en["wd"] or en["name"]
-        asset = models.get((en["scene"], key)) if en["scene"] else None
+        mods = models.get((en["scene"], key), [])
+        asset = mods[0][0] if mods else None
         rank = nat_rank.get(id(en))
         tier = "A" if asset or (rank and rank <= TOP_N) or (o and en["fame"] >= SCENE_A) else \
             "B" if o and en["fame"] >= SCENE_B and (o["parts"] or o["line"]) else "C"
@@ -791,6 +797,8 @@ def build():
                    else "pending" if tier == "A" else "listed",
                    facts={k: e[k] for k in ("height_m", "width_m", "length_m", "inception", "style") if e.get(k)},
                    sources=en["srcs"])
+        if mods and not en["scene"]:  # outside the scenes: where each model stands (the country layer places them)
+            row["models"] = [dict(asset=n, osm=m["osm"], lon=m["lon"], lat=m["lat"], front=m["front"]) for n, m in mods]
         if o and tier == "C":  # listed only: where it is, no geometry
             row.update(x=r1(o["x"]), y=r1(o["y"]), osm=o["osm"])
         elif o:

@@ -647,7 +647,7 @@ function landmarkModels(C, ground, roadD) {
   }
   // Cầu Rồng: a golden dragon arching from the data's "Dragon's Tail" point to its "Dragon's Head" point
   const head = by(/^Dragon's Head$/), tail = by(/^Dragon's Tail$/);
-  if (head && tail && getAsset("lm_caurong_seg")) { // the kit's 40 m humps tiled along the bridge, the tail and the head at the ends
+  if (C.lmRows?.some((r) => r.wd === "Q5305270" && r.asset && getAsset(r.asset))) { /* the tier-A model (lma-dn) stands there */ } else if (head && tail && getAsset("lm_caurong_seg")) { // the kit's 40 m humps tiled along the bridge, the tail and the head at the ends
     const L = Math.hypot(head.x - tail.x, head.y - tail.y), n = Math.max(1, Math.round(L / 40)), f = Math.atan2(head.x - tail.x, head.y - tail.y);
     for (let i = 0; i < n; i++) { const q = (i + 0.5) / n; kit("lm_caurong_seg", tail.x + (head.x - tail.x) * q, tail.y + (head.y - tail.y) * q, f, L / (n * 40)); }
     kit("lm_caurong_tail", tail.x, tail.y, f + Math.PI); kit("lm_caurong_head", head.x, head.y, f);
@@ -756,7 +756,7 @@ export function buildWorld(C, opts) {
   // in tiles (about 500 m), so the camera and the shadow pass skip what they do not see
   const roadD = roadIndex(C.roads), tile = Math.max(500, (half * 2) / 6), tiles = new Map();
   // landmarks.json places (landmarks.js) replace the plain blocks under them; the kit's own landmark models keep theirs
-  const lmRows = (C.lmRows || []).filter((r) => !KIT_LM.has(r.wd)), lmHide = hidden(lmRows);
+  const lmRows = (C.lmRows || []).filter((r) => !KIT_LM.has(r.wd) || (r.asset && getAsset(r.asset))), lmHide = hidden(lmRows);
   for (const row of allB) { if (lmHide(row)) continue; const k = `${Math.floor(row[2] / tile)},${Math.floor(row[3] / tile)}`; (tiles.get(k) || tiles.set(k, []).get(k)).push(row); }
   const ta0 = performance.now(), grid = heightGrid(allB, half);
   // G1.7: colonial-era facades within 220 m of these French-era landmarks (by Wikidata id, when the scene lists them):

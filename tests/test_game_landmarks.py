@@ -130,12 +130,18 @@ class File(unittest.TestCase):
         self.assertTrue(lm)
         for n, a in lm.items():
             r = by[a["landmark"]["id"]]
+            if r["scene"] is None:  # outside the scenes: placed by the country layer from the row's models
+                m = next(m for m in r["models"] if m["asset"] == n)
+                self.assertEqual((r["status"], r["tier"], r["asset"]), ("modelled", "A", r["models"][0]["asset"]), n)
+                self.assertTrue(a["pack"].startswith("lma-vn-") and not any(a["pack"] in v for v in kit["scenes"].values()))
+                self.assertLess(math.hypot((m["lon"] - r["lon"]) * 104e3, (m["lat"] - r["lat"]) * 111e3), 6000, n)
+                continue
             self.assertEqual((r["asset"], r["status"], r["tier"]), (n, "modelled", "A"))
             self.assertIn(a["pack"], kit["scenes"][r["scene"]])
             ring = pairs(r["ring"])
             w = max(max(p[0] for p in ring) - min(p[0] for p in ring), max(p[1] for p in ring) - min(p[1] for p in ring))
             self.assertLess(max(a["size"][0], a["size"][2]), w + 12, n)
-        self.assertEqual(sum(r["status"] == "modelled" for r in self.rows), len(lm))
+        self.assertEqual(sum(len(r.get("models") or [1]) for r in self.rows if r["status"] == "modelled"), len(lm))
 
 
 if __name__ == "__main__":

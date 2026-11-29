@@ -7,8 +7,11 @@ texture is copied: the models carry their own materials).
     blender -b --factory-startup -P tools/blender/vnkit_lm.py -- hcm hn           # only these scenes
     blender -b --factory-startup -P tools/blender/vnkit_lm.py -- --preview DIR hcm  # renders only (no pack written)
 
-Models live in tools/blender/lm_<scene>.py (one module per scene, executed here; each registers its assets with
-@landmark). Frame: three.js space, metres; the model's origin is the place's x, y in landmarks.json (the OSM outline's
+Models live in tools/blender/lm_<scene>.py (one module per scene) or tools/blender/lm/<asset>.py (one per model),
+executed here; each registers its assets with @landmark. A place outside the 65 scene squares (landmarks.json row with
+scene null, id "vn:…") registers with scene "vn" and its own pack (lma-vn-<site>, not in kit.json "scenes": the
+country layer places it); its frame comes from tools/blender/lm/sites.json (tools/blender/osm_sites.py: the OSM ways
+around it) and anchor() records the OSM id and the lon/lat of the model's origin in kit.json (landmark.osm/lon/lat). Frame: three.js space, metres; the model's origin is the place's x, y in landmarks.json (the OSM outline's
 area centroid) on the ground, x east, z SOUTH (map north is -z), so the scene places it with no rotation. Same vertex
 format as the rest of the kit (COLOR_0 = colour × baked AO, alpha = tint / 2), so this is LOD0 for the quality-tier
 pipeline; every colour is a named PBR material (MAT: base colour, roughness, metalness) recorded per asset in
@@ -30,6 +33,8 @@ REG.clear()  # noqa: F821
 LMJ = os.path.join(ROOT, "web", "data", "game", "landmarks.json")  # noqa: F821
 _REG = json.load(open(LMJ))["landmarks"] if os.path.exists(LMJ) else []
 LMREG = []  # (fn, name, scene, key, kw)
+_SP = os.path.join(HERE, "lm", "sites.json")
+SITES = json.load(open(_SP)) if os.path.exists(_SP) else {}
 
 # --- named PBR materials: name → (sRGB hex, roughness, metalness). Hexes are unique (a face's colour names its
 # material in the .blend); a landmark module may add its own with mat_add().
@@ -73,20 +78,60 @@ class LmAsset(Asset):  # noqa: F821
         return super().add(part, col, m, tint, flat, bev)
 
 
-def landmark(name, scene, key, note="", ao_r=None, night=None):
-    """Register a model for the landmarks.json row of `scene` whose Wikidata id (or name when it has none) is key.
-    night: None (dark) or "flood" (lit at night: the scene floodlights it)."""
+def landmark(name, scene, key, note="", ao_r=None, night=None, pack=None):
+    """Register a model for the landmarks.json row of `scene` whose Wikidata id (or name when it has none) is key
+    (scene "vn": a row outside the scenes; pack is then required). night: None (dark) or "flood" (lit at night: the
+    scene floodlights it)."""
+    if scene == "vn" and not pack:
+        raise SystemExit(f"vnkit_lm: {name}: a place outside the scenes needs its own pack (lma-vn-<site>)")
+
     def deco(fn):
-        LMREG.append((fn, name, scene, key, dict(note=note, ao_r=ao_r, night=night)))
+        LMREG.append((fn, name, scene, key, dict(note=note, ao_r=ao_r, night=night, pack=pack or f"lma-{scene}")))
         return fn
     return deco
 
 
 def row(scene, key):
     for r in _REG:
-        if r["scene"] == scene and (r["wd"] == key or r["name"] == key):
+        if (r["scene"] or "vn") == scene and (r["wd"] == key or r["name"] == key):
             return r
     raise SystemExit(f"vnkit_lm: no landmarks.json row for {scene}:{key} (rebuild pipeline.build.game_landmarks)")
+
+
+# --- places outside the scenes: OSM ways of tools/blender/lm/sites.json (map frame, metres from the site's lon/lat) -----
+def way(site, osm):
+    """The points of OSM way `osm` in sites.json[site] (map frame, the closing point dropped)."""
+    for w in SITES[site]["ways"]:
+        if w["osm"] == osm:
+            p = list(zip(w["pts"][0::2], w["pts"][1::2]))
+            return p[:-1] if w["closed"] else p
+    raise SystemExit(f"vnkit_lm: no {osm} in sites.json[{site}] (rerun tools/blender/osm_sites.py)")
+
+
+def area_centroid(p):
+    a = cx = cy = 0.0
+    for i in range(len(p)):
+        (x0, y0), (x1, y1) = p[i - 1], p[i]
+        c = x0 * y1 - x1 * y0
+        a += c
+        cx += (x0 + x1) * c
+        cy += (y0 + y1) * c
+    return (cx / (3 * a), cy / (3 * a)) if abs(a) > 1e-9 else (sum(x for x, _ in p) / len(p), sum(y for _, y in p) / len(p))
+
+
+def anchor(A, site, osm, at=None):
+    """Put the model's origin at the area centroid of OSM way `osm` (or at=(x, y), site metres) and record it for the
+    country layer (kit.json landmark.osm / lon / lat). Returns (cx, cy): subtract it from site points (rel())."""
+    S = SITES[site]
+    cx, cy = at if at else area_centroid(way(site, osm))
+    ky = 6371008.8 * pi / 180
+    kx = ky * cos(radians(S["lat"]))
+    A.place = dict(osm=osm, lon=round(S["lon"] + cx / kx, 7), lat=round(S["lat"] + cy / ky, 7))
+    return cx, cy
+
+
+def rel(p, c):
+    return [(x - c[0], y - c[1]) for x, y in p]
 
 
 # --- footprint helpers: map frame (x east, y north) relative to the row's x, y → three (x, z = -y) --------------------
@@ -220,25 +265,30 @@ def build():
     import bpy
     args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     prev = args[args.index("--preview") + 1] if "--preview" in args else None
-    want = [a for a in args if a != "--preview" and a != prev]
-    for f in sorted(os.listdir(HERE)):
-        if f.startswith("lm_") and f.endswith(".py") and (not want or f[3:-3].replace("_", "-") in want):
-            exec(compile(open(os.path.join(HERE, f)).read(), f, "exec"), globals())  # noqa: S102
+    want = [a for a in args if a != "--preview" and a != prev]  # scenes ("vn" for the places outside), packs or assets
+    mods = [os.path.join(HERE, f) for f in sorted(os.listdir(HERE)) if f.startswith("lm_") and f.endswith(".py")]
+    if os.path.isdir(os.path.join(HERE, "lm")):
+        mods += [os.path.join(HERE, "lm", f) for f in sorted(os.listdir(os.path.join(HERE, "lm"))) if f.endswith(".py")]
+    for f in mods:
+        exec(compile(open(f).read(), os.path.basename(f), "exec"), globals())  # noqa: S102
+    if want:
+        LMREG[:] = [r for r in LMREG if r[2] in want or r[4]["pack"] in want or r[1] in want]
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.context.preferences.filepaths.save_version = 0
     by_scene, rows = {}, {}
     for fn, name, scene, key, kw in LMREG:
         L = row(scene, key)
-        A = LmAsset(name, f"lma-{scene}", ao_r=kw["ao_r"], note=kw["note"])
-        A.front = 0.0
+        A = LmAsset(name, kw["pack"], ao_r=kw["ao_r"], note=kw["note"])
+        A.front, A.place = 0.0, None
         fn(A, L)
-        rows[name] = dict(L=L, kw=kw, front=A.front, key=key, scene=scene)
-        by_scene.setdefault(scene, []).append(A)
+        if scene == "vn" and not A.place:
+            raise SystemExit(f"vnkit_lm: {name} is outside the scenes: call anchor() to record where it stands")
+        rows[name] = dict(L=L, kw=kw, front=A.front, key=key, scene=scene, place=A.place)
+        by_scene.setdefault(kw["pack"], []).append(A)
     kit_path = os.path.join(OUT, "kit.json")  # noqa: F821
     kit = json.load(open(kit_path))
     objs = []
-    for scene, assets in sorted(by_scene.items()):
-        pack = f"lma-{scene}"
+    for pack, assets in sorted(by_scene.items()):
         col = bpy.data.collections.new(pack)
         bpy.context.scene.collection.children.link(col)
         recs = []
@@ -264,14 +314,17 @@ def build():
             m = rows[r["name"]]
             e = {"pack": pack, "size": r["size"], "min": r["min"], "verts": r["verts"], "tris": r["tri_count"],
                  "tint": r["tint"], "note": r["note"], "lod": 0,
-                 "landmark": {"scene": scene, "key": m["key"], "id": m["L"]["id"], "front": round(m["front"], 4)},
+                 "landmark": {"scene": None if m["scene"] == "vn" else m["scene"], "key": m["key"], "id": m["L"]["id"],
+                              "front": round(m["front"], 4), **(m["place"] or {})},
                  "materials": {k: list(MAT[k]) for k in sorted(USED.get(r["name"], ()))}}
             if m["kw"]["night"]:
                 e["night"] = m["kw"]["night"]
             kit["assets"][r["name"]] = e
-        sc = kit["scenes"].setdefault(scene, [])
-        if pack not in sc:
-            sc.insert(0, pack)
+        scene = rows[recs[0]["name"]]["scene"]
+        if scene != "vn":
+            sc = kit["scenes"].setdefault(scene, [])
+            if pack not in sc:
+                sc.insert(0, pack)
         print(f"pack {pack}: {len(recs)} assets, glb {len(raw)} B, gz {len(gz)} B")
     if prev:
         preview(objs, prev, rows)

@@ -185,7 +185,7 @@ function holes(img, W, H, B) {
   return { transparent, flat };
 }
 
-let probe = null, shore = null, rb = null;
+let probe = null, shore = null, rb = null, mapMod = null;
 async function terrain(app) {
   if (!shore) {
     const { shoreRegions } = await import(new URL("js/render/art/water.js", document.baseURI));
@@ -229,13 +229,15 @@ async function frame1(o) {
   if (ps.__n == null) { const push = ps.push.bind(ps); ps.__n = 0; ps.push = (...a) => { ps.__n++; return push(...a); }; }
   const rendered = async () => { const n = ps.__n; app.invalidate(); const t0 = performance.now(); while (ps.__n === n && performance.now() - t0 < 5000) await raf(); await raf(); };
   await rendered();
-  const coldMs = ps.at(-1);
+  const warmMs = ps.at(-1); // (the view was rendered once while settling: this one re-uses the cached glyph tiles)
+  mapMod ??= await import(new URL("js/render/map.js", document.baseURI));
+  mapMod.clearGlyphTiles?.(); // the recorded render paints every glyph tile again, so their stamps are seen
   D.rec = [];
   await rendered();
   for (let k = 0; k < (o.frames ?? 2); k++) await raf();
   const rec = D.rec;
   D.rec = null;
-  const warmMs = ps.at(-1);
+  const coldMs = ps.at(-1);
   const main = document.getElementById("map"), dpr = main.width / cam.w;
   // the cached map: the canvas render/map.js's steps drew into; its blit onto the map canvas gives the offset
   const cacheCv = rec.find((r) => r.l && r.l.startsWith("step:") && r.c !== main)?.c;
@@ -263,7 +265,12 @@ async function frame1(o) {
       texts.push({ l: r.l || "?", b, t: r.t, where });
     }
   };
-  for (const r of rec) if (r.c === cacheCv) take(r, css(r.b, [off[0], off[1]]), "static");
+  // the terrain glyphs are drawn into cached tiles (render/map.js drawGlyphTiles) and blitted: their stamps are placed
+  // through the tile's blit; the tile blits themselves are not sprites
+  const tileAt = new Map();
+  for (const r of rec) if (r.c === cacheCv && r.op === "i" && r.l === "step:40" && r.src instanceof HTMLCanvasElement) tileAt.set(r.src, [r.b[0], r.b[1]]);
+  for (const r of rec) if (r.c === cacheCv && !tileAt.has(r.src)) take(r, css(r.b, [off[0], off[1]]), "static");
+  for (const r of rec) { const t = tileAt.get(r.c); if (t) take(r, css(r.b, [off[0] + t[0], off[1] + t[1]]), "static"); }
   for (let i = blit + 1; i < rec.length; i++) { const r = rec[i]; if (r.c === main) take(r, css(r.b, [0, 0]), "frame"); }
 
   // overlaps

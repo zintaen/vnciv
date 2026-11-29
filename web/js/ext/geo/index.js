@@ -140,6 +140,12 @@ function riversLayer(app, st) {
             // try the slot's centre, then a little either side, until one is straight enough and free
             for (const off of [0, 0.18, -0.18, 0.34, -0.34]) {
               const at = ((k + 0.5 + off) * L) / n;
+              // (zoomed in a river runs far off screen: skip the slots whose spot is not near the canvas before laying
+              // out the letters; this was most of the layer's time at street zoom)
+              let lo = 0, hi = cum.length - 1;
+              while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (cum[mid] < at) lo = mid; else hi = mid; }
+              const q = P[lo];
+              if (q[0] < -tw || q[0] > W + tw || q[1] < -tw || q[1] > H + tw) continue;
               const pl = placeAlong(ctx, P, cum, at, text, px * 0.62);
               if (!pl) continue;
               const b = pl.box, mid = pl.glyphs[pl.glyphs.length >> 1];

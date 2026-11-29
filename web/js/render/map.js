@@ -215,7 +215,7 @@ export function* drawStaticSteps(ctx, vp, w, opts) {
   // 4. Biome + relief glyphs (terrain view only, readable sizes only).
   lap("grid"); yield;
   yield* upTo(Z.GLYPHS);
-  if (!opts.lens && Rpx > GLYPHS_MIN_RPX) drawTerrainGlyphs(ctx, cells, w, { Rpx, s, lod });
+  if (!opts.lens && Rpx > GLYPHS_MIN_RPX) drawGlyphTiles(ctx, vp, w, { Rpx, s, lod });
   lap("glyphs"); yield;
 
   // 5. Rivers and borders, clipped to the world rectangle.
@@ -255,6 +255,46 @@ export function* drawStaticSteps(ctx, vp, w, opts) {
 
 export function drawStatic(ctx, vp, w, opts) {
   for (const step = drawStaticSteps(ctx, vp, w, opts); !step.next().done;);
+}
+
+// The terrain glyphs (textures, fields, every stamp: render/art/terrain.js) depend only on the world and the zoom, so
+// they are rendered into world-anchored tiles of GLYPH_TILE css px, cached, and blitted: a pan re-renders only the
+// tiles that come into view (country zoom: ~60 ms → a few ms per re-render). A tile draws the cells round it with a
+// margin of 2 hex radii (the tallest stamp) clipped to itself, so neighbouring tiles meet without a seam. LRU, kept
+// under about twice the static cache's pixels.
+const GLYPH_TILE = 256;
+let glyphTiles = new WeakMap(); // world → {map: key → canvas (insertion order = LRU), px}
+/** Drop the cached glyph tiles (web/dev/sweep.js, to record what a tile draws). */
+export function clearGlyphTiles() { glyphTiles = new WeakMap(); }
+function drawGlyphTiles(ctx, vp, w, { Rpx, s, lod }) {
+  const dpr = vp.dpr || 1, T = GLYPH_TILE / s, n = Math.round(GLYPH_TILE * dpr), R = w.grid.R;
+  let C = glyphTiles.get(w);
+  if (!C) glyphTiles.set(w, (C = { map: new Map(), px: 0 }));
+  const budget = 2 * ctx.canvas.width * ctx.canvas.height + 8 * n * n;
+  const ix0 = Math.floor(vp.x0 / T), ix1 = Math.floor(vp.x1 / T), iy0 = Math.floor(vp.y0 / T), iy1 = Math.floor(vp.y1 / T);
+  const base = `${s}|${dpr}|${w.smoothBase ? 1 : 0}|${lod}`;
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  for (let iy = iy0; iy <= iy1; iy++) for (let ix = ix0; ix <= ix1; ix++) {
+    const key = `${base}|${ix}|${iy}`;
+    let cv = C.map.get(key);
+    if (cv) { C.map.delete(key); C.map.set(key, cv); } else {
+      cv = document.createElement("canvas");
+      cv.width = cv.height = n;
+      const g = cv.getContext("2d");
+      g.setTransform(dpr * s, 0, 0, dpr * s, -ix * T * dpr * s, -iy * T * dpr * s);
+      const { r0, r1, c0, c1 } = w.grid.range(ix * T - 2 * R, iy * T - 2 * R, (ix + 1) * T + 2 * R, (iy + 1) * T + 2 * R);
+      const cells = [];
+      for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) cells.push(r * w.grid.cols + c);
+      drawTerrainGlyphs(g, cells, w, { Rpx, s, lod, bridges: true });
+      C.map.set(key, cv);
+      C.px += n * n;
+      for (const [k, old] of C.map) { if (C.px <= budget) break; C.map.delete(k); C.px -= old.width * old.height; }
+    }
+    // (the tiles' device offsets share one fractional part, so rounding keeps them edge to edge)
+    ctx.drawImage(cv, Math.round((ix * T - vp.x0) * s * dpr), Math.round((iy * T - vp.y0) * s * dpr));
+  }
+  ctx.restore();
 }
 
 // Past CITY_GROW_RPX a city tile stops growing: the hex is covered by a lattice of tiles of the same city at that size

@@ -10,9 +10,10 @@
 import {
   ACESFilmicToneMapping, AdditiveBlending, BackSide, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, CapsuleGeometry, CatmullRomCurve3, Color, ConeGeometry, CylinderGeometry, DirectionalLight, DoubleSide, DynamicDrawUsage, Fog, Group, HemisphereLight, IcosahedronGeometry, InstancedBufferAttribute, InstancedMesh, LineBasicMaterial, LineSegments, Matrix4, Mesh, MeshBasicMaterial, MeshLambertMaterial, OctahedronGeometry, PCFShadowMap, PerspectiveCamera, PlaneGeometry, Points, PointsMaterial, Quaternion, RepeatWrapping, SRGBColorSpace, Scene, ShaderMaterial, SphereGeometry, Sprite, SpriteMaterial, TubeGeometry, UniformsLib, UniformsUtils, Vector3, WebGLRenderer, Euler, DataTexture, LinearFilter, LinearMipmapLinearFilter, MeshStandardMaterial, PMREMGenerator, Vector2,
 } from "../../vendor/three/three.module.js"; // named imports: the build keeps only what is used
+import { lodBands, lodFade } from "./look/lod.js";
 import { buildings, polygons, ribbons, scatter, hex3, MAT, roadIndex, oldFabric, inside, heightGrid, zebras } from "./geom.js";
 import { postChain } from "./post.js";
-import { getAsset, kitMaterial, kitPatch } from "./assets.js"; // the GLB kit (G1.5 assets stream); every use keeps a procedural fallback
+import { getAsset, kitMaterial, kitPatch, lodEntry, lodPatch } from "./assets.js"; // the GLB kit (G1.5 assets stream); every use keeps a procedural fallback
 import { rng, pathOf, planVehicles, roadEnds, vehicleAt, planCrowd, walkerAt, heightAt, decodeLook, LOOK, along, blocker, lookTags } from "./logic.js";
 import { VEH, PAL, SHIRTS, mixFor, pick } from "../street/mix.js";
 
@@ -210,6 +211,7 @@ function holed(m, tag = "") {
         .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n{ float kl = dot(vColor.rgb, vec3(0.3, 0.59, 0.11)); totalEmissiveRadiance += vec3(1.0, 0.72, 0.42) * 0.9 * uLamps * vKl * step(kl, 0.16) * step(vColor.r + 0.04, vColor.b); }");
     }
     Object.assign(s.uniforms, HOLE);
+    if (tag !== "kit") lodPatch(s); // (the building tiles' and trees' near/far crossfade; kitPatch has its own)
     if (tag === "box") {
       Object.assign(s.uniforms, KITU);
       s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute vec2 kitc;\nuniform vec3 uKit;")
@@ -497,6 +499,14 @@ function treeGeos(phone) {
   return [shadeCrown(merge(bang), 2.9, 5.8, 3), shadeCrown(merge(sao), 8.5, 14.3, 2.4), shadeCrown(merge(round), 2.8, 6.8, 2.8)];
 }
 
+/** The far trees (look: beyond TREE_D of the camera): a trunk and one crown each, ~20 triangles, same sizes. */
+function lowTrees() {
+  const T = (h, r) => new CylinderGeometry(r * 0.6, r, h, 4, 1, true), C = (r, sy) => new OctahedronGeometry(r, 0).scale(1, sy, 1);
+  return [merge([[T(3.4, 0.2), "#6b4f35", M(0, 1.7, 0)], [C(2.9, 0.62), "#5f9a45", M(0, 4.2, 0)]]),
+    merge([[T(10, 0.24), "#7a6450", M(0, 5, 0)], [C(2.1, 1.25), "#588f3e", M(0, 11.2, 0)]]),
+    merge([[T(2.8, 0.22), "#6b4f35", M(0, 1.4, 0)], [C(2.6, 0.9), "#6aa64c", M(0, 4.4, 0)]])];
+}
+
 // --- people: chibi figures drawn in code (original) ----------------------------------------------------------------
 const HAIR = "#1d1a18";
 const shade = (h, k) => { const c = hex3(h); return `#${c.map((v) => Math.round(Math.max(0, Math.min(1, v * k)) * 255).toString(16).padStart(2, "0")).join("")}`; };
@@ -615,10 +625,39 @@ export function preview(canvas) {
 }
 
 // --- landmarks drawn from primitives where the data names them (original silhouettes, not copies of photographs) --
+/** A kit model with its LOD levels (look/lod.js; a plain Mesh when it has one level): a Group of one mesh per level,
+ * lodUpdate() shows the level(s) of the camera's distance and sets their crossfade. */
+function lodObject(name) {
+  const e = lodEntry(name), a = getAsset(name);
+  if (!e) return new Mesh(a.geometry, a.material);
+  const g = new Group();
+  const parts = e.lods.map((l) => { const x = l.level ? getAsset(`${name}@${l.level}`) : a, m = new Mesh(x.geometry, x.material); m.castShadow = m.receiveShadow = true; m.userData.level = l.level; g.add(m); return m; });
+  g.userData.lod = { e, parts, key: "" };
+  return g;
+}
+const lodV = new Vector3();
+/** cfg = {fovY, viewH, tier, key}: the bands are recomputed when the key changes. */
+function lodUpdate(o, camera, cfg) {
+  const L = o.userData.lod;
+  if (L.key !== cfg.key) {
+    L.key = cfg.key;
+    const bands = lodBands(L.e, cfg);
+    for (const m of L.parts) {
+      const b = (m.userData.band = bands.find((x) => x.level === m.userData.level) || null), n = m.geometry.attributes.position.count;
+      if (!b) continue;
+      const f = lodFade(b), arr = new Float32Array(n * 4);
+      for (let i = 0; i < n; i++) arr.set(f, i * 4);
+      m.geometry.setAttribute("lodF", new BufferAttribute(arr, 4));
+    }
+  }
+  const d = camera.position.distanceTo(o.getWorldPosition(lodV));
+  for (const m of L.parts) { const b = m.userData.band; m.visible = !!b && d >= b.from * 0.9 - 1 && d < b.to * 1.1 + 1; }
+}
+
 function landmarkModels(C, ground, roadD) {
   const parts = [], meshes = [], by = (re) => (C.landmarks || []).find((l) => re.test(l.name));
   // a kit model (assets.js) when its pack is in: a Mesh of its own, its +z turned to `yaw` (0 north, east positive)
-  const kit = (name, x, y, yaw, sz = 1) => { const a = getAsset(name); if (!a) return false; const m = new Mesh(a.geometry, a.material); m.position.set(x, ground(x, y) + 0.05, -y); m.rotation.y = Math.PI - yaw; m.scale.set(1, 1, sz); m.castShadow = m.receiveShadow = true; meshes.push(m); return true; };
+  const kit = (name, x, y, yaw, sz = 1) => { if (!getAsset(name)) return false; const m = lodObject(name); m.position.set(x, ground(x, y) + 0.05, -y); m.rotation.y = Math.PI - yaw; m.scale.set(1, 1, sz); m.castShadow = m.receiveShadow = true; meshes.push(m); return true; };
   const facing = (l) => { let best = 0, bd = Infinity; for (let k = 0; k < 16; k++) { const a = (k / 16) * 6.2832, d = roadD(l.x + Math.sin(a) * 30, l.y + Math.cos(a) * 30); if (d < bd) { bd = d; best = a; } } return best; }; // toward the nearest street (yaw: 0 north)
   const at = (l, list) => { const g = ground(l.x, l.y); for (const [geom, c, m] of list) parts.push([geom, c, new Matrix4().makeTranslation(l.x, g, -l.y).multiply(m || new Matrix4())]); };
   const tower = (stone, roof) => [ // a small three-tier tower on a round islet
@@ -750,7 +789,7 @@ export function buildWorld(C, opts) {
 
   // buildings: one mesh, a material per group (facade atlases lit at night, roofs)
   // in tiles (about 500 m), so the camera and the shadow pass skip what they do not see
-  const roadD = roadIndex(C.roads), tile = Math.max(500, (half * 2) / 6), tiles = new Map();
+  const roadD = roadIndex(C.roads), tile = Math.max(250, (half * 2) / 12), tiles = new Map(); // (≈250 m: finer culling)
   for (const row of allB) { const k = `${Math.floor(row[2] / tile)},${Math.floor(row[3] / tile)}`; (tiles.get(k) || tiles.set(k, []).get(k)).push(row); }
   const ta0 = performance.now(), grid = heightGrid(allB, half);
   // G1.7: colonial-era facades within 220 m of these French-era landmarks (by Wikidata id, when the scene lists them):
@@ -759,7 +798,8 @@ export function buildWorld(C, opts) {
   const coAt = (C.landmarks || []).filter((l) => COLONIAL_WIKI.has(l.wiki));
   const bopt = { tags: lookTags(C.look), roadD, old: oldFabric(allB, C.zones), detail: !phone, grid, blocks: !!getAsset("mr_shop"), colonial: coAt.length ? (x, y) => coAt.some((l) => (l.x - x) ** 2 + (l.y - y) ** 2 < 220 * 220) : null };
   const bgeo = { n: 0, styles: {}, tanks: [], tiles: [], kit: [], blocks: [] };
-  for (const rows of tiles.values()) {
+  const tileRows = [...tiles.values()];
+  for (const rows of tileRows) {
     const b = buildings(rows, ground, bopt);
     bgeo.n += b.n; for (const v of b.tanks) bgeo.tanks.push(v); bgeo.tiles.push(b);
     for (const o of b.kit) bgeo.kit.push(o);
@@ -782,12 +822,52 @@ export function buildWorld(C, opts) {
   texUse.push([facadeMats[MAT.PITCH], "tiles", 1]);
   // PBR hints for the real look (look/shade.js): plaster and paint rough, tiles a little less, glass keeps its own
   for (const [k, p] of [[MAT.SHOP, 0.82], [MAT.PLAIN, 0.9], [MAT.HOUSE, 0.86], [MAT.APT, 0.8], [MAT.ROOF, 0.93], [MAT.PITCH, 0.72]]) facadeMats[k].userData.pbr = { roughness: p };
-  for (const b of bgeo.tiles) {
+  // building tiles (≈250 m, frustum-culled by the camera and the shadow pass), each in three meshes crossfaded by the
+  // camera's distance to the tile's centre (assets.js lodPatch): near = the footprints with their roofs; its details
+  // (awnings, balconies, parapets, stair heads) within TILE_D[1]; far = one oriented box with a flat roof per
+  // building (geom.js far) beyond TILE_D[0]. One-instance InstancedMeshes: the fade is a per-instance attribute.
+  const tileLod = [], tileOne = (g, mat, c) => {
+    const m = new InstancedMesh(g, mat, 1);
+    m.setMatrixAt(0, tmpM.makeTranslation(c.x, 0, c.z)); m.computeBoundingSphere();
+    g.setAttribute("lodF", new InstancedBufferAttribute(new Float32Array(4), 4));
+    m.castShadow = m.receiveShadow = true; scene.add(m);
+    return m;
+  };
+  const farOpt = { ...bopt, far: true, detail: false, blocks: false };
+  bgeo.tiles.forEach((b, ti) => {
     const bg = geo(b, false);
-    for (const gr of b.groups) bg.addGroup(gr.start, gr.count, gr.mat);
-    const bmesh = new Mesh(bg, facadeMats);
-    bmesh.castShadow = bmesh.receiveShadow = true;
-    scene.add(bmesh);
+    bg.computeBoundingBox();
+    const c = bg.boundingBox.getCenter(new Vector3()).setY(0);
+    bg.translate(-c.x, 0, -c.z); // (the instance carries the centre: the shader's distance is to it)
+    for (const gr of b.groups) if (gr.mat !== MAT.DETAIL) bg.addGroup(gr.start, gr.count, gr.mat);
+    const t = { c, near: tileOne(bg, facadeMats, c), detail: null, far: null };
+    const dg = b.groups.find((gr) => gr.mat === MAT.DETAIL);
+    if (dg) {
+      const g2 = new BufferGeometry();
+      for (const k in bg.attributes) if (k !== "lodF") g2.setAttribute(k, bg.attributes[k]);
+      g2.setIndex(bg.index); g2.setDrawRange(dg.start, dg.count); bg.computeBoundingSphere(); g2.boundingSphere = bg.boundingSphere;
+      t.detail = tileOne(g2, facadeMats[MAT.ROOF], c);
+    }
+    const fb = buildings(tileRows[ti], ground, farOpt), fg = geo(fb, false);
+    fg.translate(-c.x, 0, -c.z);
+    for (const gr of fb.groups) fg.addGroup(gr.start, gr.count, gr.mat);
+    t.far = tileOne(fg, facadeMats, c);
+    tileLod.push(t);
+  });
+  let tileKey = "";
+  /** Each draw: which of a tile's meshes are in, and (on a tier change) their fades. */
+  function tilesLod() {
+    const [D, Dd] = TILE_D(), key = `${D}|${Dd}`, cp = camera.position;
+    for (const t of tileLod) {
+      if (key !== tileKey) {
+        t.near.geometry.attributes.lodF.array.set([0, 0, D * 0.9, D * 1.1]); t.far.geometry.attributes.lodF.array.set([D * 0.9, D * 1.1, 0, 0]);
+        t.detail?.geometry.attributes.lodF.array.set([0, 0, Dd * 0.9, Dd * 1.1]);
+        for (const m of [t.near, t.far, t.detail]) if (m) m.geometry.attributes.lodF.needsUpdate = true;
+      }
+      const d = Math.hypot(t.c.x - cp.x, t.c.z - cp.z);
+      t.near.visible = d < D * 1.1 + 1; t.far.visible = d > D * 0.9 - 1; if (t.detail) t.detail.visible = d < Dd * 1.1 + 1;
+    }
+    tileKey = key;
   }
   delete bgeo.tiles;
   const aoMs = performance.now() - ta0; // (footprints + baked AO + normals)
@@ -796,11 +876,12 @@ export function buildWorld(C, opts) {
   const nt = bgeo.tanks.length / 5, TK = bgeo.tanks;
   let tankM = null;
   /** The procedural tanks, less those on the kit houses drawn now (within r of x, y). */
-  const fillTanks = (x = 0, y = 0, r = 0) => {
+  const fillTanks = (x = 0, y = 0, r = 0, far = Infinity) => {
     if (!tankM) return;
     let n = 0;
     for (let i = 0; i < nt; i++) {
       if (r && Math.hypot(TK[i * 5 + 3] - x, TK[i * 5 + 4] - y) < r) continue;
+      if (Math.hypot(TK[i * 5] - x, TK[i * 5 + 2] + y) > far) continue; // (a tank is a few pixels farther off)
       tmpM.compose(tmpP.set(TK[i * 5], TK[i * 5 + 1], TK[i * 5 + 2]), tmpQ.setFromAxisAngle(UP, i * 1.7), tmpS.set(1, 1, 1)); tankM.setMatrixAt(n++, tmpM);
     }
     tankM.count = n; tankM.instanceMatrix.needsUpdate = true;
@@ -813,6 +894,7 @@ export function buildWorld(C, opts) {
   }
   const { geo: lmGeo, meshes: lmKit } = landmarkModels(C, ground, roadD);
   for (const m of lmKit) scene.add(m);
+  const lodObjs = lmKit.filter((m) => m.userData.lod);
   if (lmGeo) { const lm = new Mesh(lmGeo, new MeshLambertMaterial({ vertexColors: true })); lm.castShadow = lm.receiveShadow = true; scene.add(lm); }
 
   // trees: in parks (illustrative placement inside the mapped parks) and along streets, kept off buildings
@@ -839,7 +921,7 @@ export function buildWorld(C, opts) {
   along2([1, 2, 3, 4], phone ? 24 : 16, [1, -1], phone ? 700 : 2400, (x, y) => treeAt[r() < 0.45 ? 0 : r() < 0.6 ? 1 : 2].push([x, y]));
   const month = new Date().getMonth() + 1, redBang = month === 12 || month <= 2; // bàng leaves turn red in the cool months
   const leaf = ["#ffffff", "#e8f2d8", "#f4f8e0", "#dcebc8", "#fff3d8", "#eef6e4"];
-  const tmat = holed(new MeshLambertMaterial({ vertexColors: true }));
+  const tmat = holed(new MeshLambertMaterial({ vertexColors: true })), lowTG = lowTrees();
   // the kit's trees (bàng, sao, dầu) in the tiles near the player, the lighter procedural ones farther (view() swaps them)
   const treeTiles = [], TREEK = ["tree_bang", "tree_sao", "tree_dau"];
   treeAt.forEach((all, k) => {
@@ -853,11 +935,43 @@ export function buildWorld(C, opts) {
         tmpM.compose(tmpP.set(x, ground(x, y), -y), tmpQ.setFromAxisAngle(UP, ry), tmpS.set(s, sy, s)); // (both drawn at real sizes)
         for (const m of ms) { m.setMatrixAt(i, tmpM); m.setColorAt(i, c); }
       });
-      for (const m of ms) { m.computeBoundingSphere(); scene.add(m); }
+      for (const m of ms) { m.computeBoundingSphere(); disposables.push(m); } // (data only, not in the scene: treePools draw them)
       const [i0, j0] = key.split(",").map(Number);
-      treeTiles.push({ x: (i0 + 0.5) * tile, y: (j0 + 0.5) * tile, far: ms[0], near: null, k });
+      treeTiles.push({ x: (i0 + 0.5) * tile, y: (j0 + 0.5) * tile, far: ms[0], near: null, nearOn: false, k });
     }
   });
+  // the procedural trees outside the near kit tiles, per kind: "mid" (the full shapes) within TREE_D of the camera,
+  // "low" (lowTrees) beyond, up to the haze; rebucketed per instance every KB_STEP m (tbucket), crossfaded
+  const treePools = [0, 1, 2].map((k) => {
+    const n = Math.max(1, treeTiles.filter((t) => t.k === k).reduce((a, t) => a + t.far.count, 0));
+    const mk = (g, cast) => {
+      const m = new InstancedMesh(g.clone(), tmat, n);
+      m.instanceColor = new InstancedBufferAttribute(new Float32Array(n * 3), 3);
+      m.geometry.setAttribute("lodF", new InstancedBufferAttribute(new Float32Array(n * 4), 4));
+      m.count = 0; m.castShadow = cast; scene.add(m);
+      return m;
+    };
+    return { mid: mk(tgs[k], true), low: mk(lowTG[k], false) };
+  });
+  const tbAt = [Infinity, Infinity, 0];
+  function tbucket() {
+    const cx = camera.position.x, cz = camera.position.z;
+    if (Math.hypot(cx - tbAt[0], cz - tbAt[1]) < 6 && !turned(tbAt)) return;
+    tbAt[0] = cx; tbAt[1] = cz; tbAt[2] = wedgeNow();
+    const TD = TREE_D(), FT = FAR_R * 1.6, fm = [0, 0, TD * 0.9, TD * 1.1], fl = [TD * 0.9, TD * 1.1, 0, 0];
+    const cnt = treePools.map(() => [0, 0]);
+    for (const tt of treeTiles) {
+      if (tt.nearOn) continue;
+      const P = treePools[tt.k], X = tt.far.instanceMatrix.array, Cc = tt.far.instanceColor.array, c = cnt[tt.k];
+      for (let i = 0; i < tt.far.count; i++) {
+        const dx = X[i * 16 + 12] - cx, dz = X[i * 16 + 14] - cz, d = Math.hypot(dx, dz);
+        if (!inWedge(dx, dz, d)) continue;
+        if (d < TD * 1.1 + 6) { const j = c[0]++; P.mid.instanceMatrix.array.set(X.subarray(i * 16, i * 16 + 16), j * 16); P.mid.instanceColor.array.set(Cc.subarray(i * 3, i * 3 + 3), j * 3); P.mid.geometry.attributes.lodF.array.set(fm, j * 4); }
+        if (d > TD * 0.9 - 6 && d < FT) { const j = c[1]++; P.low.instanceMatrix.array.set(X.subarray(i * 16, i * 16 + 16), j * 16); P.low.instanceColor.array.set(Cc.subarray(i * 3, i * 3 + 3), j * 3); P.low.geometry.attributes.lodF.array.set(fl, j * 4); }
+      }
+    }
+    treePools.forEach((P, k) => { for (const [m, n] of [[P.mid, cnt[k][0]], [P.low, cnt[k][1]]]) { m.count = n; m.visible = n > 0; m.instanceMatrix.needsUpdate = m.instanceColor.needsUpdate = m.geometry.attributes.lodF.needsUpdate = true; if (n) m.computeBoundingSphere(); } });
+  }
   // power poles with sagging wires (one side of secondary/tertiary/residential streets) and street lamps (main roads)
   // G1.6: the poles are the kit's concrete pole (two crossarms at 9.4 and 8.6 m, a transformer) near the player and a
   // matching cheap one farther; the wires hang from the crossarms' insulators (lateral offset, height, sag)
@@ -918,39 +1032,118 @@ export function buildWorld(C, opts) {
   // by a hash: plain, balcony or window cage; the roof by geom.js's roof rule with water tanks and antennas), the things
   // in front of the shops (pot plants, a vertical sign, a food cart with stools, plastic stools) and the kit poles. The
   // houses are the nearest KIT_CAP within KIT_R; their box fronts and roofs are dropped by the shader within kitR.
-  const KIT_R = phone ? 110 : 220, KIT_CAP = phone ? 120 : 500, POLE_R = phone ? 70 : 160, POLE_CAP = phone ? 14 : 48;
+  // (the look's clean tier: the phone's ranges; on a phone four fifths of them)
+  let lodTier = "real", KIT_R, KIT_CAP, POLE_R, POLE_CAP, BLOCK_R, BLOCK_COST, FAR_R;
+  const ranges = () => {
+    const lite = phone || lodTier === "clean", f = phone && lodTier === "clean" ? 0.8 : 1;
+    [KIT_R, KIT_CAP, POLE_R, POLE_CAP, BLOCK_R, BLOCK_COST] = lite ? [110 * f, 120 * f, 70 * f, 14, 100 * f, 1600 * f] : [170, 380, 140, 40, 150, 3600]; // (real: the kit's facade modules to ~170 m (blocks 150 m), the textured boxes beyond)
+    FAR_R = (lite ? 380 : 650) * f; // small things (tanks, poles, lamp posts) beyond it are not drawn
+  };
+  ranges();
+  /** [far boxes beyond, details within] in metres from the camera to a tile's centre (≥ the tile's half diagonal) */
+  /** The distance (camera → tree) where the procedural trees give way to the far ones. */
+  const TREE_D = () => (phone || lodTier === "clean" ? 80 : 150);
+  function TILE_D() { const lite = phone || lodTier === "clean"; return phone && lodTier === "clean" ? [240, 180] : lite ? [280, 200] : [460, 260]; }
   // G1.7: the big-city blocks (geom.js `blocks`: shophouse blocks, glass towers, colonial-era facades) within BLOCK_R,
   // nearest first, up to BLOCK_COST facade modules
-  const BLOCK_R = phone ? 100 : 240, BLOCK_COST = phone ? 2400 : 9000;
   const hasMid = !!getAsset("mr_shop"), kitHouses = !getAsset("no_shop") ? [] : bgeo.kit, kitBlocks = hasMid ? bgeo.blocks : [];
   const kmat0 = holed(new MeshLambertMaterial({ vertexColors: true }), "kit"), kmat = gpu ? gpu.nodeOf(kmat0) : kmat0; // (WebGPU: its node version, gpu.js)
-  const kits = new Map(); // asset → {name, m, cap, buf}
+  const kits = new Map(); // asset → {name, buf}
+  const kms = new Map(); // asset@level → {m, cap} (its instanced mesh)
   const kput = (name, x, y, z, yaw, sx, sy, sz, a, b) => {
     let o = kits.get(name);
-    if (!o) { if (!getAsset(name)) return; kits.set(name, (o = { name, m: null, cap: 0, buf: [] })); }
+    if (!o) { if (!getAsset(name)) return; kits.set(name, (o = { name, buf: [] })); }
     o.buf.push(x, y, z, yaw, sx, sy, sz, a || null, b || null);
   };
-  const WHITE = [1, 1, 1];
+  const WHITE = [1, 1, 1], NOFADE = [0, 0, 0, 0];
+  // LOD (look/lod.js over lod.json): each asset's instances go to the level of their distance band from the camera,
+  // rebucketed every KB_STEP m the camera moves; within the step (+ 10 %) of a band's edge an instance is in both
+  // levels, which the shader crossfades by the camera's own distance (no popping)
+  const KB_STEP = 6, kbAt = [Infinity, Infinity, 0];
+  // the view's wedge on the ground (the camera's heading ± half the horizontal field + 25°): instances outside it (and
+  // over 30 m off) are left out of a bucket; a turn of more than 8° rebuckets
+  const wedge = { fx: 0, fz: -1, cos: -1 }, fwd = new Vector3();
+  function wedgeNow() {
+    camera.getWorldDirection(fwd); const L = Math.hypot(fwd.x, fwd.z) || 1;
+    wedge.fx = fwd.x / L; wedge.fz = fwd.z / L;
+    const hh = Math.atan(Math.tan((camera.fov * Math.PI) / 360) * camera.aspect) + (25 * Math.PI) / 180;
+    wedge.cos = hh >= Math.PI ? -1 : Math.cos(hh);
+    return Math.atan2(wedge.fx, wedge.fz);
+  }
+  const inWedge = (dx, dz, d) => d < 30 || (dx * wedge.fx + dz * wedge.fz) / d >= wedge.cos;
+  const turned = (at) => { const y = wedgeNow(); return Math.abs(Math.atan2(Math.sin(y - at[2]), Math.cos(y - at[2]))) > (8 * Math.PI) / 180; };
+  /** relay() → per asset: its instance matrices and paints (the buffers kput filled), then kbucket(). */
   function kflush() {
     for (const o of kits.values()) {
       const n = o.buf.length / 9, f = o.buf;
-      if (n > o.cap) { // grow (a new geometry over the kit's shared buffers, with room for its paints)
-        if (o.m) { scene.remove(o.m); o.m.geometry.dispose(); o.m.dispose(); }
-        o.cap = Math.ceil(n * 1.4) + 8;
-        o.m = instanced(getAsset(o.name).geometry, kmat, o.cap, !FACADE_KIT.test(o.name)); // (facades and roofs: the box casts the shadow)
-        o.m.receiveShadow = true; scene.add(o.m);
-      }
-      const m = o.m, A = m.geometry.attributes.paintA, B = m.geometry.attributes.paintB;
+      if (!o.mx || o.mx.length < n * 16) { o.mx = new Float32Array(n * 16 + 64); o.pa = new Float32Array(n * 3 + 12); o.pb = new Float32Array(n * 3 + 12); }
       for (let i = 0; i < n; i++) {
         const q = i * 9;
         tmpM.compose(tmpP.set(f[q], f[q + 1], f[q + 2]), tmpQ.setFromAxisAngle(UP, f[q + 3]), tmpS.set(f[q + 4], f[q + 5], f[q + 6]));
-        m.setMatrixAt(i, tmpM);
-        A.setXYZ(i, ...(f[q + 7] || WHITE)); B.setXYZ(i, ...(f[q + 8] || WHITE));
+        tmpM.toArray(o.mx, i * 16); o.pa.set(f[q + 7] || WHITE, i * 3); o.pb.set(f[q + 8] || WHITE, i * 3);
       }
-      m.count = n; m.visible = n > 0;
-      m.instanceMatrix.needsUpdate = A.needsUpdate = B.needsUpdate = true;
-      if (n) m.computeBoundingSphere();
-      o.buf.length = 0;
+      o.n = n; o.buf.length = 0;
+    }
+    kbAt[0] = Infinity; kbucket();
+  }
+  function kbucket() {
+    const cx = camera.position.x, cz = camera.position.z;
+    if (Math.hypot(cx - kbAt[0], cz - kbAt[1]) < KB_STEP && !turned(kbAt)) return;
+    kbAt[0] = cx; kbAt[1] = cz; kbAt[2] = wedgeNow();
+    const used = new Set(), fovY = (camera.fov * Math.PI) / 180, viewH = renderer.domElement.clientHeight || renderer.domElement.height || 900;
+    for (const o of kits.values()) {
+      const n = o.n || 0, X = o.mx, e = lodEntry(o.name);
+      const bands = e ? lodBands(e, { fovY, viewH, tier: lodTier }) : [{ level: 0, from: 0, to: Infinity }];
+      for (const b of bands) {
+        const key = b.level ? `${o.name}@${b.level}` : o.name, fade = e ? lodFade(b) : NOFADE;
+        const lo = b.from * 0.9 - KB_STEP, hi = b.to * 1.1 + KB_STEP;
+        let k = kms.get(key), cnt = 0;
+        for (let i = 0; i < n; i++) { const dx = X[i * 16 + 12] - cx, dz = X[i * 16 + 14] - cz, d = Math.hypot(dx, dz); if (d >= lo && d < hi && inWedge(dx, dz, d)) cnt++; }
+        if (!k) kms.set(key, (k = { m: null, cap: 0 }));
+        if (cnt > k.cap) { // grow (a new geometry over the kit's shared buffers, with room for its paints and fades)
+          if (k.m) { scene.remove(k.m); k.m.geometry.dispose(); k.m.dispose(); }
+          k.cap = Math.ceil(cnt * 1.4) + 8;
+          k.m = instanced(getAsset(key).geometry, kmat, k.cap, !FACADE_KIT.test(o.name)); // (facades and roofs: the box casts the shadow)
+          k.m.geometry.setAttribute("lodF", new InstancedBufferAttribute(new Float32Array(k.cap * 4), 4));
+          k.m.receiveShadow = true; k.m.userData.cast0 = k.m.castShadow; k.m.castShadow &&= lodTier !== "clean"; scene.add(k.m);
+        }
+        if (!k.m) continue;
+        const m = k.m, IM = m.instanceMatrix.array, A = m.geometry.attributes.paintA, B = m.geometry.attributes.paintB, F = m.geometry.attributes.lodF;
+        let j = 0;
+        for (let i = 0; i < n; i++) {
+          const dx = X[i * 16 + 12] - cx, dz = X[i * 16 + 14] - cz, d = Math.hypot(dx, dz);
+          if (d < lo || d >= hi || !inWedge(dx, dz, d)) continue;
+          IM.set(X.subarray(i * 16, i * 16 + 16), j * 16); A.array.set(o.pa.subarray(i * 3, i * 3 + 3), j * 3); B.array.set(o.pb.subarray(i * 3, i * 3 + 3), j * 3); F.array.set(fade, j * 4);
+          j++;
+        }
+        m.count = j; m.visible = j > 0; used.add(key);
+        m.instanceMatrix.needsUpdate = A.needsUpdate = B.needsUpdate = F.needsUpdate = true;
+        if (j) m.computeBoundingSphere();
+      }
+    }
+    for (const [key, k] of kms) if (!used.has(key) && k.m) { k.m.count = 0; k.m.visible = false; }
+  }
+  /** Instances of a static mesh within FAR_R of the player only (refilled by relay()): keeps its full set aside. */
+  const farSets = [];
+  function farSet(m, k = 1) {
+    if (!m) return;
+    const g = m.geometry, attrs = Object.entries(g.attributes).filter(([, a]) => a.isInstancedBufferAttribute).map(([k, a]) => [a, a.array.slice(0, m.count * a.itemSize)]);
+    farSets.push({ m, k, n: m.count, mx: m.instanceMatrix.array.slice(0, m.count * 16), col: m.instanceColor?.array.slice(0, m.count * 3), attrs });
+  }
+  function farFill(x, y) {
+    for (const f of farSets) {
+      const { m, mx } = f;
+      let j = 0;
+      for (let i = 0; i < f.n; i++) {
+        if (Math.hypot(mx[i * 16 + 12] - x, mx[i * 16 + 14] + y) > FAR_R * f.k) continue;
+        m.instanceMatrix.array.set(mx.subarray(i * 16, i * 16 + 16), j * 16);
+        if (f.col) m.instanceColor.array.set(f.col.subarray(i * 3, i * 3 + 3), j * 3);
+        for (const [a, src] of f.attrs) a.array.set(src.subarray(i * a.itemSize, (i + 1) * a.itemSize), j * a.itemSize);
+        j++;
+      }
+      m.count = j; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true;
+      for (const [a] of f.attrs) a.needsUpdate = true;
+      m.computeBoundingSphere();
     }
   }
   const hk = (k, s) => (Math.imul(k + 1, 2654435761) ^ Math.imul(s + 7, 40503)) >>> 0;
@@ -1034,15 +1227,17 @@ export function buildWorld(C, opts) {
     for (let q = 0; q < n && c[q][0] < r2; q++, nh++) kitHouse(kitHouses[c[q][1]]);
     for (let q = 0; q < nb && cb[q][0] < r2; q++, nbk++) kitBlock(kitBlocks[cb[q][1]]);
     KITU.uKit.value.set(x, y, r);
-    fillTanks(x, y, r);
+    fillTanks(x, y, r, FAR_R * 0.45);
     // poles: the kit's model for the nearest ones, the light one for the rest
     let np = 0;
     const kitPole = getAsset("pole_transformer") ? poles.map((p, i) => [(p[0] - x) ** 2 + (p[1] - y) ** 2, i]).filter((d) => d[0] < POLE_R * POLE_R).sort((a, b) => a[0] - b[0]).slice(0, POLE_CAP) : [];
     const isKit = new Set(kitPole.map((d) => d[1]));
     poles.forEach(([px, py, hd], i) => {
       if (isKit.has(i)) { kput("pole_transformer", px, ground(px, py), -py, hd - Math.PI / 2, 1, 1, 1); return; }
+      if (Math.hypot(px - x, py - y) > FAR_R) return;
       tmpM.compose(tmpP.set(px, ground(px, py), -py), tmpQ.setFromAxisAngle(UP, hd - Math.PI / 2), tmpS.set(1, 1, 1)); poleFar.setMatrixAt(np++, tmpM);
     });
+    farFill(x, y);
     if (poleFar) { poleFar.count = np; poleFar.instanceMatrix.needsUpdate = true; poleFar.computeBoundingSphere(); }
     const mods = [...kits.values()].reduce((s, o) => s + o.buf.length / 9, 0);
     kflush();
@@ -1131,7 +1326,10 @@ export function buildWorld(C, opts) {
     let n = 0;
     return {
       m, ok: () => n < cap, reset() { n = 0; },
-      put(mx, pa) { m.setMatrixAt(n, mx); if (A && pa) { A.setXYZ(n, pa[0][0], pa[0][1], pa[0][2]); B.setXYZ(n, pa[1][0], pa[1][1], pa[1][2]); } n++; },
+      put(mx, pa) { // (none beyond 0.6 × FAR_R of the camera or outside the view wedge: people and vehicles are dots there)
+        const dx = mx.elements[12] - camera.position.x, dz = mx.elements[14] - camera.position.z, d = Math.hypot(dx, dz);
+        if (d > FAR_R * 0.6 || !inWedge(dx, dz, d)) return;
+        m.setMatrixAt(n, mx); if (A && pa) { A.setXYZ(n, pa[0][0], pa[0][1], pa[0][2]); B.setXYZ(n, pa[1][0], pa[1][1], pa[1][2]); } n++; },
       done() { m.count = n; m.instanceMatrix.needsUpdate = true; if (A) A.needsUpdate = B.needsUpdate = true; },
     };
   }
@@ -1194,7 +1392,9 @@ export function buildWorld(C, opts) {
     const sm = instanced(merge([[box(1.8, 0.8, 1.2), "#c9a46a", M(0, 0.4, 0)], [new CylinderGeometry(0.04, 0.04, 2.4, 5), "#5f5a52", M(0, 1.2, 0)], [new ConeGeometry(1.5, 0.6, 8), "#ffffff", M(0, 2.5, 0), 1], [box(1.4, 0.25, 0.9), "#ffffff", M(0, 0.92, 0), 2]]), tinted(), stalls.length);
     stalls.forEach(([x, y, a, i], k) => { tmpM.compose(tmpP.set(x, ground(x, y), -y), tmpQ.setFromAxisAngle(UP, a), tmpS.set(1, 1, 1)); sm.setMatrixAt(k, tmpM); paint(sm, k, ["#c0392b", "#e67e22", "#2e86c1", "#27ae60", "#f4f1e8"][i % 5], ["#e8c35a", "#7bbf6a", "#d8483a", "#f2efe6"][k % 4]); });
     scene.add(sm);
+    farSet(cm, 0.3); farSet(tm, 0.3); farSet(sm, 0.3);
   }
+  farSet(lampM); // (the lamp heads and their light pools stay: the night's lights far off)
   for (const s of C.stations || []) {
     const g = ground(s.x, s.y);
     const sign = new Mesh(merge([[new CylinderGeometry(0.1, 0.1, 3.3, 6), "#555a60", M(0, 1.65, 0)], [box(1.4, 1.4, 0.3), s.kind === "metro" ? "#c0392b" : "#2e5e8e", M(0, 4, 0)], [box(0.9, 0.2, 0.32), "#ffffff", M(0, 4, 0)]]), new MeshLambertMaterial({ vertexColors: true }));
@@ -1298,7 +1498,7 @@ export function buildWorld(C, opts) {
     for (const k of vmesh) if (!k.near) { const a = getAsset(`veh_${k.id}`); if (a) k.near = pool(a.geometry, a.material, Math.min(k.list.length, phone ? 18 : 64)); }
     for (const n of WK) if (!wpool.has(n)) { const a = getAsset(n); if (a) wpool.set(n, pool(a.geometry, a.material, phone ? 10 : 32)); }
     for (const tt of treeTiles) {
-      const a = !tt.near && getAsset(TREEK[tt.k]);
+      const a = !tt.near && (getAsset(`${TREEK[tt.k]}@1`) || getAsset(TREEK[tt.k])); // (LOD1: these tiles reach ~240 m, past LOD0's band)
       if (!a) continue;
       const f = tt.far, m = new InstancedMesh(a.geometry, tmat, f.count);
       m.instanceMatrix.array.set(f.instanceMatrix.array);
@@ -1313,6 +1513,7 @@ export function buildWorld(C, opts) {
     for (const kind of Object.keys(ANIM)) if (!apool.has(kind)) { const a = getAsset(kind); if (a) apool.set(kind, pool(a.geometry, a.material, ANIM[kind])); }
     if (apool.size && !animals.length) animals = planAnimals(pl[0], pl[1], 41);
     if (gpu) scene.traverse((o) => { if (o.material?.userData?.gm?.kit) o.material = gpu.nodeOf(o.material, o); }); // (the kit's paints on the WebGPU path; no textures to wait for)
+    tbAt[0] = Infinity;
     if (lastView) view(...lastView, true);
   }
   const water = wmat.uniforms;
@@ -1416,7 +1617,11 @@ export function buildWorld(C, opts) {
     relife(x, y);
     relay(x, y);
     pl[0] = x; pl[1] = y;
-    for (const tt of treeTiles) { const n = !!tt.near && Math.hypot(tt.x - x, tt.y - y) < tile * 0.95; if (tt.near) tt.near.visible = n; tt.far.visible = !n; }
+    for (const tt of treeTiles) {
+      const n = !!tt.near && Math.hypot(tt.x - x, tt.y - y) < tile * 0.95;
+      if (tt.near) tt.near.visible = n;
+      if (n !== tt.nearOn) { tt.nearOn = n; tbAt[0] = Infinity; }
+    }
   }
   /** Where walker i is now (for "talk to a local"). */
   const walkers = (t) => crowd.map((o, i) => { if (o.p) vehicleAt(o, t, out3); else walkerAt(o, t, out3); return { kind: "local", i, x: out3[0], y: out3[1], h: out3[2], v: o.p ? Math.abs(o.v) : Math.abs(o.w * o.rad) }; });
@@ -1513,8 +1718,24 @@ export function buildWorld(C, opts) {
     if (on && !chain && !gpu) { chain = postChain(renderer, { phone }); const v = renderer.getSize(new Vector2()); chain.setSize(v.x, v.y); chain.setNight(sky3); }
   }
   setPost(opts.post !== false);
+  const lodCfg = { fovY: 0, viewH: 0, tier: "", key: "" };
+  /** The look's tier for the LOD levels and the kit's ranges (look/shade.js): "real" | "clean". */
+  function setLodTier(t) {
+    if (t === lodTier) return;
+    lodTier = t; ranges(); kitAt = null;
+    // clean: only the buildings and landmarks cast shadows (the small instanced things do not)
+    scene.traverse((o) => { if (!o.isInstancedMesh) return; o.userData.cast0 ??= o.castShadow; o.castShadow = o.userData.cast0 && t !== "clean"; });
+    if (lastView) view(...lastView, true);
+  }
   /** Draw a frame; focus = the camera's distance to the player (the tilt-shift's sharp zone). */
-  function draw(focus = 16) { if (chain) chain.render(scene, camera, focus); else renderer.render(scene, camera); }
+  function draw(focus = 16) {
+    kbucket(); tbucket(); tilesLod();
+    if (lodObjs.length) {
+      const fovY = (camera.fov * Math.PI) / 180, viewH = renderer.domElement.clientHeight || 900;
+      if (lodCfg.fovY !== fovY || lodCfg.viewH !== viewH || lodCfg.tier !== lodTier) Object.assign(lodCfg, { fovY, viewH, tier: lodTier, key: `${fovY}|${viewH}|${lodTier}` });
+      for (const o of lodObjs) lodUpdate(o, camera, lodCfg);
+    }
+    if (chain) chain.render(scene, camera, focus); else renderer.render(scene, camera); }
   function resize(w, h) { renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); chain?.setSize(w, h); }
   const stats = { bakeMs: Math.round(bakeMs), aoMs: Math.round(aoMs), buildings: bgeo.n, styles: bgeo.styles, vehicles: vehicles.length, boats: boats.length, trains: trains.length, walkers: crowd.length, trees: treeAt.reduce((s, a) => s + a.length, 0), poles: poles.length, lamps: lamps.length, kitHouses: kitHouses.length, kit: kitStats, buildMs: Math.round(performance.now() - t0) };
   function dispose(keepRenderer = false) { // (G5d: keepRenderer = the session moves the renderer to the next scene)
@@ -1528,7 +1749,7 @@ export function buildWorld(C, opts) {
   const walk = { ...block, hit: (x, y, r) => block.hit(x, y, r) || (wet(x, y) && roadD(x, y) > 9) };
   // the look (look/shade.js) reads these: the two lights, this hour's sky environment, the post chain
   const look = { sun, hemi, env: () => envRT?.texture || null, chain: () => chain, facadeMats };
-  return { look, base, follow, setTraffic, cutCrowd: (r) => { cutR = r; }, scene, camera, renderer, tick, view, ground, items, walkers, setDay, dispose, stats, along, block: walk, start, draw, resize, setPost, post: () => !!chain, ready, inited, gpu: !!gpu, countryReady, kitLife, late: () => openGate(), kitHouses, kitBlocks, life: () => ({ vehicles, crowd, animals }) };
+  return { look, setLodTier, base, follow, setTraffic, cutCrowd: (r) => { cutR = r; }, scene, camera, renderer, tick, view, ground, items, walkers, setDay, dispose, stats, along, block: walk, start, draw, resize, setPost, post: () => !!chain, ready, inited, gpu: !!gpu, countryReady, kitLife, late: () => openGate(), kitHouses, kitBlocks, life: () => ({ vehicles, crowd, animals }) };
 }
 
 /** A copy of a line row [cls, x0, y0, …] shifted o metres to its left (rails either side of a track). */

@@ -122,6 +122,7 @@ export function attachLook(world, { phone = false, pref = "auto", store = null, 
       sh.radius = M.radius[P];
       world.setPost(M.post);
       sweep(scene, next === "real");
+      world.setLodTier?.(next); // (LOD levels one coarser and the kit's shorter ranges in clean; new meshes: the next sweep)
     }
     world.look.chain()?.setFx({ ...M.fx, ao });
     lights(); resolution();

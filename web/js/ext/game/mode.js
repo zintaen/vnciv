@@ -32,6 +32,9 @@ const GFX = "vnciv-game-gfx"; // this browser's graphics choice: "auto" (the def
 const soundSaved = () => { try { return localStorage.getItem("vnciv-game-sound") === "on"; } catch { return false; } };
 const gfxGet = () => { try { return localStorage.getItem(GFX) || "auto"; } catch { return "auto"; } };
 const store = () => { try { return localStorage; } catch { return null; } };
+/** The tier this scene starts in (the ⚙️ choice, else this device's stored verdict, look/tier.js): the clean one
+ * builds the kit from its LOD1 models (assets.js setLite). */
+const liteStart = () => { const p = gfxGet(); if (p === "clean" || p === "plain") return true; if (p === "real") return false; try { return JSON.parse(localStorage.getItem("vnciv-game-tier") || "null")?.tier === "clean"; } catch { return false; } };
 const PRIVACY = () => [
   t("If you create an account we keep: your email (only to send a PIN reset code), a salted hash of your PIN (never the PIN itself), your display name, home province and avatar look."),
   t("Your generation, former home province and anything else you pick stay in this browser and are never sent. We never ask for or store age or gender."),
@@ -193,7 +196,7 @@ class Session {
     // the asset kit (assets.js: GLB models; core packs + the scene's landmarks) loads alongside; it never fails the scene.
     // G1.6: only the packs the first view is built from (houses, props, landmarks) before it; the rest (assets.js LATE)
     // and the detail textures and country layer after the first frame
-    const kitA = import("./assets.js");
+    const kitA = import("./assets.js").then((A) => { A.setLite?.(liteStart()); return A; });
     let late = [];
     const kit = kitA.then((A) => A.packsFor(id).then((all) => { late = all.filter((p) => A.LATE.includes(p)); return A.loadKit(all.filter((p) => !A.LATE.includes(p))); })).catch((e) => console.warn("game: no asset kit", e));
     let look = null;
@@ -518,10 +521,10 @@ class Session {
   /** Graphics: Tự động / Chân thực / Nhẹ (look/shade.js), kept in this browser; ambient sound volume. */
   settingsDialog() {
     const p = gfxGet() === "plain" ? "clean" : gfxGet() === "fx" ? "auto" : gfxGet(), now = this.look?.state();
-    const opt = (v, label) => `<label class="gm-check"><input type="radio" name="gfx" value="${v}"${p === v ? " checked" : ""}> ${esc(label)}</label>`;
+    const opt = (v, label) => `<label class="gm-check"><input type="radio" name="gfx" value="${v}"${p === v ? " checked" : ""} style="padding:0;margin:2px 0 0"> ${esc(label)}</label>`;
     const d = this.dialog(`<h2>⚙️ ${esc(t("Settings"))}</h2>
       <form class="gm-form" novalidate>
-        <fieldset class="gm-fs" style="border:0;margin:0;padding:0;display:grid;gap:6px"><legend style="padding:0;margin-bottom:2px">${esc(t("Graphics"))}</legend>
+        <fieldset class="gm-fs" style="border:0;margin:0;padding:0;display:grid;grid-template-columns:1fr;gap:4px"><legend style="padding:0;margin-bottom:2px">${esc(t("Graphics"))}</legend>
         ${opt("auto", t("Automatic (by this device)"))}${opt("real", t("Realistic"))}${opt("clean", t("Light"))}</fieldset>
         <p class="gm-muted gm-look">${esc(t("Realistic: lifelike materials, soft shadows, sky light and reflections. Light: the same city, simpler lighting, for slower devices."))}${now ? ` ${esc(t("Now: {look}", { look: now.tier === "real" ? t("Realistic") : t("Light") }))}` : ""}</p>
         <label class="gm-check">${esc(t("Ambient sound volume"))} <input type="range" name="vol" min="0" max="1" step="0.05" value="${this.snd?.volume ?? 0.6}"></label>

@@ -261,4 +261,12 @@ for (const id of L.CITIES) {
   assert.ok(!blk.hit(free[0], free[1], 0.5), `${id}: a free start`);
   console.log(`${id}: ${b.n} buildings ${JSON.stringify(b.styles)}, ${b.position.length / 3} vertices, ${Math.round(ms)} ms; blocker ${Math.round(performance.now() - t1)} ms; vehicles ${L.planVehicles(C.roads, 11, 420).length}`);
 }
+// far tiles: one oriented box per building, flat roofs, no details/kit/tanks; far fewer triangles
+{
+  const C = JSON.parse(readFileSync(new URL("../../../data/game/hn.json", import.meta.url))), rows = C.buildings.slice(0, 2000);
+  const near = buildings(rows, () => 0, {}), far = buildings(rows, () => 0, { far: true, detail: false, blocks: false });
+  assert.equal(far.n, near.n); assert.equal(far.kit.length, 0); assert.equal(far.tanks.length, 0);
+  assert.ok(!far.groups.some((g) => g.mat === MAT.DETAIL || g.mat === MAT.PITCH), "far: no details, flat roofs");
+  assert.ok(far.index.length <= near.index.length * 0.55, `far ${far.index.length / 3} vs near ${near.index.length / 3} triangles`);
+}
 console.log("game tests ok");

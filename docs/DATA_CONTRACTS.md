@@ -2243,8 +2243,10 @@ post, neutral tone mapping, pixel ratio ≤ 1.25 (phone 1). A material opts out 
   doubles the hold before the next step up (≤ 120 s); 3 s settle after a change; gaps > 250 ms skipped.
 - ⚙️ Settings (the existing dialog): `localStorage["vnciv-game-gfx"]` = `auto` (default) | `real` | `clean`; the old
   values `fx` → auto, `plain` → clean. A locked choice never leaves its tier (the ladder still lowers resolution).
-- Measured 2026-11-30 (Apple M5, headless Chromium + ANGLE Metal, 1440×900, draw + GPU sync median): real 7.9–10.6
-  ms, clean 7.7–9.1 ms on hcm/hn/dn; phone 390×844 @3× with 4× CPU throttle, clean 7.3 ms; JS heap 93–159 MB.
+- Measured 2026-11-30 (Apple M5, headless Chromium + ANGLE Metal; throughput = 30 draws then one GPU sync, since a
+  lone sync costs ~2–5 ms there): desktop 1440×900 real 2.3–3.3 ms/frame, 1.35–1.56 M triangles (shadow pass
+  included), 365–557 calls; clean 2.0–2.5 ms; phone 390×844 @3× with 4× CPU throttle, clean 2.7–4.3 ms, 327–335 k
+  triangles, 179–198 calls; JS heap 110–190 MB.
 
 ### LOD manifest (web/assets/game/lod.json, tools/lod.py + tools/blender/lod.py)
 
@@ -2261,9 +2263,30 @@ building|landmark] [--tiers 1,2,3] [--encoder DIR]` (Blender 4.2+). kit.json nam
   prop 3 k / 1024, vehicle 6 k / 1024, human 10 k / 2048, building 12 k / 2048, landmark 40 k / 2048; the build fails
   over them), `tiers` (real: lodBias 0, ≤ 2048 px textures, ≤ 1.5 M tris, ≤ 1000 calls, ≤ 256 MB textures, 8 ms;
   clean: lodBias 1, ≤ 512 px, ≤ 300 k tris, ≤ 250 calls, ≤ 48 MB, 16 ms on a 4× throttled phone; heap < 250 MB).
-- `look/lod.js` `lodLevel(entry, {dist, fovY, viewH, tier, refViewH})` → the `lods[]` entry to draw (the clean tier one
-  level coarser). Rerun tools/lod.py after changing a pack (its outputs for that pack are replaced).
-- Now: lm-hcm, lm-hn, lm-dn (7 landmark assets, 124 kB). No Draco/meshopt (the CSP forbids their WebAssembly).
+- `look/lod.js`: `lodLevel(entry, {dist, fovY, viewH, tier, refViewH})` → the `lods[]` entry to draw (clean one level
+  coarser); `lodBands(entry, cfg)` → `[{level, from, to}]` metres (the same rule); `lodFade(band)` → `[in0, in1, out0,
+  out1]` (±10 % of each edge). Rerun tools/lod.py after changing a pack (its outputs for that pack are replaced).
+- Runtime (assets.js): a pack's coarser levels load with it as `getAsset("<name>@<level>")`; `lodEntry(name)` (null =
+  one level); `setLite(on)`: `getAsset(name)` gives LOD1 (mode.js sets it from the starting tier: the ⚙️ choice, else
+  the stored probe verdict; the kit.json `lite` list of culture3d maps onto it). Crossfade: vertex attribute `lodF`
+  (per instance or per vertex) read by `kitPatch` / `lodPatch` (a 4×4 ordered dither by the camera's distance to the
+  model's origin; the next level draws the exact complement; an end < 1.5 m = no fade, so a mesh without it is drawn).
+- Custom vertex attributes of a pack (names starting with "_", e.g. `_RM` roughness/metalness) pass through to the
+  LOD files in their accessor format (glb.py `read_kit` → `attrs`, `write_glb(records[].attrs)`).
+- Now: every kit pack (13; 1.2 MB of LOD files). No Draco/meshopt (the CSP forbids their WebAssembly).
+
+### City LOD and culling (world.js; tiers set by look/shade.js `world.setLodTier`)
+
+| | real (desktop) | clean / phone (phone in clean: tiles 240 / 180 m) |
+|---|---|---|
+| kit modules (nhà ống, blocks) | ≤ 170 m, 380 houses, blocks ≤ 190 m | ≤ 110 m, 120 houses (phone clean × 0.8) |
+| kit instances | per instance in their lod.json band from the camera, rebucketed every 6 m or 8° of turn, only inside the view's wedge (heading ± half the horizontal field + 25°, all within 30 m) | same, one level coarser |
+| building tiles (≈ 250 m) | near (footprints + roofs) to 460 m, details (awnings, balconies, parapets, stair heads) to 260 m, far = one oriented box + flat roof per building beyond; crossfaded per tile | 280 m / 200 m |
+| procedural trees | full shapes to 150 m, ~20-triangle trees beyond to 1.6 × FAR_R, per instance in the wedge | 80 m |
+| people, vehicles (pools) | within 0.6 × FAR_R and the wedge | same |
+| tanks / poles / lamp posts / market stalls | 0.45 / 1 / 1 / 0.3 × FAR_R (650 m) | FAR_R 380 m |
+| shadows | as authored | buildings and landmarks only |
+
 
 ### Building tags sidecar (web/data/game/look/, pipeline/build/game_look.py)
 

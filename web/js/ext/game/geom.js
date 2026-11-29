@@ -25,7 +25,8 @@ const SIGN = P(["#c0392b", "#f1c40f", "#2471a3", "#28b463", "#e74c3c", "#f39c12"
 const COLONIAL = P(["#e8c25e", "#efd27e", "#f1e3bf", "#f4efe6", "#e9cf8f", "#f0dca0"]); // G1.7: ochre and cream lime washes
 const RAIL = P(["#f4f1e8", "#2f3a33", "#e9e2d2", "#3d5a4a", "#7a5a3a"]), LEAF = P(["#4f8a3c", "#5f9a45", "#3f7a34", "#6aa64c"]), BLOOM = P(["#e05a7a", "#f08a3a", "#f4d03f", "#d94f9a"]);
 /** Material slots of the building mesh (world.js gives each a material). */
-export const MAT = { SHOP: 0, PLAIN: 1, HOUSE: 2, APT: 3, GLASS: 4, ROOF: 5, PITCH: 6 };
+// DETAIL: awnings, signs, balconies, parapets and roof stair heads (drawn in the roof material; world.js draws them near only)
+export const MAT = { SHOP: 0, PLAIN: 1, HOUSE: 2, APT: 3, GLASS: 4, ROOF: 5, PITCH: 6, DETAIL: 7 };
 const FACADE = { tube: MAT.HOUSE, house: MAT.HOUSE, hall: MAT.PLAIN, mid: MAT.APT, tower: MAT.GLASS, plain: MAT.PLAIN };
 const BAY = { tube: 3.2, house: 3.4, hall: 6, mid: 3.4, tower: 3, plain: 5 }; // metres per window bay
 const hsh = (k, s) => (Math.imul(k + 1, 2654435761) ^ Math.imul(s + 7, 40503)) >>> 0;
@@ -146,7 +147,7 @@ export function aoAt(G, x, y, z, nx, ny) {
  * tanks; hx, hy = the kit house's centre or NO_KIT), kit, blocks, styles}.
  */
 export function buildings(rows, ground = () => 0, opts = {}) {
-  const b = new Buf(true, true), idx = Array.from({ length: 7 }, () => []), kit = [], blocks = [];
+  const b = new Buf(true, true), idx = Array.from({ length: 8 }, () => []), kit = [], blocks = [];
   const detail = opts.detail !== false;
   const roadD = opts.roadD || (opts.roads ? roadIndex(opts.roads) : () => 99);
   const old = opts.old || oldFabric(rows, opts.zones);
@@ -163,6 +164,8 @@ export function buildings(rows, ground = () => 0, opts = {}) {
     const tag = opts.tags?.get(lookKey(row)), h = heightOf(row);
     const box = obb(flat), st = lookStyle(styleOf(row, box, Math.abs(area)), tag, h);
     styles[st] = (styles[st] || 0) + 1;
+    // far (opts.far, world.js's distant tiles): the footprint's oriented box, a flat roof, no details, kit or tanks
+    if (opts.far) pts = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, c]) => new Vector2(box.cx + (box.ux * a * box.L - box.uy * c * box.W) / 2, box.cy + (box.uy * a * box.L + box.ux * c * box.W) / 2));
     const m = pts.length;
     let cx = 0, cy = 0;
     for (const p of pts) { cx += p.x; cy += p.y; }
@@ -173,7 +176,7 @@ export function buildings(rows, ground = () => 0, opts = {}) {
     const col = hsh(k, 2) % 8;
     // which walls face a road (nhà ống: the short wall nearest a road is the shop front)
     let front = -1;
-    const kitty = st === "tube" || (st === "mid" && Math.abs(area) < 400 && h <= 30); // G1.6: narrow mid-rise shophouses too
+    const kitty = !opts.far && (st === "tube" || (st === "mid" && Math.abs(area) < 400 && h <= 30)); // G1.6: narrow mid-rise shophouses too
     if (kitty) {
       let bd = 26;
       for (let i = 0; i < m; i++) {
@@ -230,14 +233,14 @@ export function buildings(rows, ground = () => 0, opts = {}) {
         const y0 = g + Math.min(3, fh * 0.92), out = 1.1;
         const p1 = b.v(A.x + nx * 0.05, y0, -(A.y + ny * 0.05), aw), p2 = b.v(B.x + nx * 0.05, y0, -(B.y + ny * 0.05), aw);
         const p3 = b.v(B.x + nx * out, y0 - 0.45, -(B.y + ny * out), aw), p4 = b.v(A.x + nx * out, y0 - 0.45, -(A.y + ny * out), aw);
-        idx[MAT.ROOF].push(p1, p4, p3, p1, p3, p2); // (double-sided material)
+        idx[MAT.DETAIL].push(p1, p4, p3, p1, p3, p2); // (double-sided material)
         const s0 = y0 + 0.35, s1 = Math.min(g + h - 0.3, s0 + 0.8), fA = 0.1, fB = 0.9;
         const sx = (f) => A.x + (B.x - A.x) * f + nx * inA, sy = (f) => A.y + (B.y - A.y) * f + ny * inA;
-        if (s1 > s0 + 0.3) quad(MAT.ROOF, b.v(sx(fA), s0, -sy(fA), sg), b.v(sx(fB), s0, -sy(fB), sg), b.v(sx(fB), s1, -sy(fB), sg), b.v(sx(fA), s1, -sy(fA), sg));
+        if (s1 > s0 + 0.3) quad(MAT.DETAIL, b.v(sx(fA), s0, -sy(fA), sg), b.v(sx(fB), s0, -sy(fB), sg), b.v(sx(fB), s1, -sy(fB), sg), b.v(sx(fA), s1, -sy(fA), sg));
         // balconies on the upper storeys (up to four): a slab, a rail, now and then a pot of plants or flowers
         const rc = RAIL[hsh(k, 10) % RAIL.length], slabC = [paint[0] * 0.86, paint[1] * 0.86, paint[2] * 0.86], under = [paint[0] * 0.6, paint[1] * 0.6, paint[2] * 0.6];
         const P3 = (f, o, y) => [A.x + (B.x - A.x) * f + nx * o, y, -(A.y + (B.y - A.y) * f + ny * o)];
-        const Q = (p, q, r2, s2, c) => quad(MAT.ROOF, b.v(...p, c), b.v(...q, c), b.v(...r2, c), b.v(...s2, c));
+        const Q = (p, q, r2, s2, c) => quad(MAT.DETAIL, b.v(...p, c), b.v(...q, c), b.v(...r2, c), b.v(...s2, c));
         for (let s = 1; s < Math.min(storeys, 5) && L >= 2.6; s++) {
           if (hsh(k, 20 + s) % 100 < 22) continue; // not every floor has one
           const y = g + s * fh, o = 0.85, f0 = 0.06, f1 = 0.94;
@@ -264,7 +267,7 @@ export function buildings(rows, ground = () => 0, opts = {}) {
     else if (st === "house") roof = isOld || r < 45 ? "hip" : "flat";
     else if (st === "hall") roof = r < 70 ? "tonlow" : "flat";
     roof = lookRoof(tag) ?? roof;
-    if (roof !== "flat" && (rect < 0.78 || box.W < 2.5)) roof = "flat";
+    if (opts.far || (roof !== "flat" && (rect < 0.78 || box.W < 2.5))) roof = "flat";
     if (kh) kh.roof = roof === "flat" && hsh(k, 14) % 100 < 25 ? "terrace" : roof;
     const top0 = g + h;
     if (roof === "flat") {
@@ -277,17 +280,17 @@ export function buildings(rows, ground = () => 0, opts = {}) {
         for (let i = 0; i < m; i++) {
           const A = pts[i], B = pts[(i + 1) % m];
           const a = b.v(A.x, top0, -A.y, pc), c = b.v(B.x, top0, -B.y, pc), d = b.v(B.x, top0 + ph, -B.y, pc), e = b.v(A.x, top0 + ph, -A.y, pc);
-          idx[MAT.ROOF].push(a, c, d, a, d, e);
+          idx[MAT.DETAIL].push(a, c, d, a, d, e);
         }
       }
       if (detail && st === "tube" && h >= 9 && box.L >= 7 && hsh(k, 11) % 100 < 60) { // a stair head ("tum") at the back of the roof
         const tl = Math.min(3.2, box.L * 0.3), tw = Math.min(box.W - 0.6, 3.4), th = 2.4, ax = box.cx - box.ux * (box.L / 2 - tl / 2 - 0.4) * (hsh(k, 12) % 2 ? 1 : -1), ay = box.cy - box.uy * (box.L / 2 - tl / 2 - 0.4) * (hsh(k, 12) % 2 ? 1 : -1);
         const c4 = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([s1, s2]) => [ax + box.ux * s1 * tl / 2 - box.uy * s2 * tw / 2, ay + box.uy * s1 * tl / 2 + box.ux * s2 * tw / 2]);
         const tc = [paint[0] * 0.95, paint[1] * 0.95, paint[2] * 0.95], tr = ROOF_FLAT[hsh(k, 13) % ROOF_FLAT.length];
-        for (let q = 0; q < 4; q++) { const [p0, p1] = [c4[q], c4[(q + 1) % 4]]; quad(MAT.ROOF, b.v(p0[0], top0, -p0[1], tc), b.v(p1[0], top0, -p1[1], tc), b.v(p1[0], top0 + th, -p1[1], tc), b.v(p0[0], top0 + th, -p0[1], tc)); }
-        quad(MAT.ROOF, ...c4.map((p) => b.v(p[0], top0 + th, -p[1], tr)));
+        for (let q = 0; q < 4; q++) { const [p0, p1] = [c4[q], c4[(q + 1) % 4]]; quad(MAT.DETAIL, b.v(p0[0], top0, -p0[1], tc), b.v(p1[0], top0, -p1[1], tc), b.v(p1[0], top0 + th, -p1[1], tc), b.v(p0[0], top0 + th, -p0[1], tc)); }
+        quad(MAT.DETAIL, ...c4.map((p) => b.v(p[0], top0 + th, -p[1], tr)));
       }
-      if ((st === "tube" || st === "house" || st === "mid") && hsh(k, 7) % 100 < (st === "mid" ? 70 : 45)) {
+      if (!opts.far && (st === "tube" || st === "house" || st === "mid") && hsh(k, 7) % 100 < (st === "mid" ? 70 : 45)) {
         const off = Math.min(box.L * 0.3, 2.5), sgn = hsh(k, 8) % 2 ? 1 : -1;
         tanks.push(box.cx + box.ux * off * sgn, top0, -(box.cy + box.uy * off * sgn), kh ? cx : NO_KIT, kh ? cy : NO_KIT);
       }

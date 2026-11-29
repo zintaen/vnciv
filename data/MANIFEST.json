@@ -351,7 +351,7 @@
   "data/raw/bdttg_dtts_2026/qd60_VLO.pdf": ["b382ed93f0de08b11d6ad399814a4980bb331c6b3c1348b9e46d87d51e6d8707", 1130987, 1795896142, "2026-11-29"]}},
  "blender": {"licence": "MIT (the project's own models, like the repository)", "files": {
   "tools/blender/chars.blend": ["9b8a01d01eccad4f85a69085bacb45b23d28d72f99c2e5c2a11c20fd80f66d5d", 445651, 1795959083, null],
-  "tools/blender/vnkit.blend": ["c1ce682025afb0197ea51aa3e9310512ec9f8dbc3595a6663bd64691b08a541e", 1103270, 1795956002, null],
+  "tools/blender/vnkit.blend": ["3339a31b779b3bc5441928cd73f1f2df7dbd7291d289351eb0b0c9ba2a34d874", 3713161, 1795989207, null],
   "tools/blender/atlas/regions.blend": ["f4bc1c465790e8fb43ee9031245898396d71a80d4b14bb35cb7560efb3dc94e8", 359386, 1795958799, null],
   "tools/blender/atlas/sprites-n.blend": ["2a50fe1b74e21ec46cd53204b3af69248107c5056ae2dea2508d09316a6fa0fa", 817882, 1795973318, null],
   "tools/blender/atlas/sprites-v.blend": ["40b2184e77c12f99a2f9e7324f9e095425dc4342c2922b284fb3e7ce5e57fcad", 515063, 1795959990, null],
@@ -1265,7 +1265,7 @@
   "data/interim/game/truong-sa.json": ["360860221208e313cb7a40e78572d6b703abeb7f1f68cfa31f2a82c4c5123bc0", 14032, 1795973040, null],
   "data/interim/game/vinh.json": ["3694a9423b73a599cadac4f4ec7ce4802266c9a3c78607d2b03607f0bff6845e", 58481, 1795936680, null],
   "data/interim/game_landmarks/osm.json.gz": ["ec582268cd23689c2d0be96261e054c719bd5beefc6dfdfd9a5d0927fa1ad40e", 6638852, 1795974099, null],
-  "data/interim/game_landmarks/osm_sites.json.gz": ["9e98a393ef058360e60d3c12936274c1ad311453f73bee1eb9b4e17941594349", 11243633, 1795977395, null],
+  "data/interim/game_landmarks/osm_sites.json.gz": ["825fac2d09d013892cbce57ee2aba2b4d3536d7c259a4c379adbb14bd35cf1f1", 12535492, 1795987133, null],
   "data/interim/nso_dc/NGTK2010.txt": ["fde22b7e7123b68c7bec15aaf12f6ee86835f9a642c4cfd899356d770e6ab7e8", 1604843, 1795871082, null],
   "data/interim/nso_dc/NGTK2011.txt": ["7559a4a255a9112f391b716530d56d39b4ad8cdeed0e555bf20de42d0307c765", 1518456, 1795871083, null],
   "data/interim/nso_dc/NGTK2012.txt": ["e055be4e33549df235731eaccb0aeb0323939123920c0d7d9a77dde44c0fe544", 1597248, 1795871084, null],
@@ -3012,6 +3012,10 @@
   "data/raw/big/makehuman/makehuman/data/targets/torso/images/torso-trans-in-out.png": ["c781eb13fd3c319e77ece3ded0c70c87599126bf569a431072707140cf507a7d", 4443, 1795973701, null],
   "data/raw/big/makehuman/makehuman/data/targets/torso/images/torso-vshape-decr-incr.png": ["3fe60f7de505fbc31a8f81ed5d345ac3b67585870074eff4c4e42c0119a4a1bd", 4601, 1795973701, null],
   "data/raw/big/makehuman/makehuman/data/textures/texture_notfound.png": ["63207ec57c32632c60da5bed7c130737f73007a3ebc2dbaacd3e7b97b7ae6270", 9924, 1795973701, null]}},
+ "map2d_osm_islands": {"licence": null, "files": {
+  "data/raw/map2d_osm_islands/hoang-sa.osm": ["369b11926ffe428fde8b3f2d5f795dd4475b368ce2205e58e93f410dccb6d3f7", 219001, 1795987430, "2026-11-30"],
+  "data/raw/map2d_osm_islands/manifest.json": ["e1fa4a340dc645e6a0d89f4be7bfb91151a39bd86127838778df1bee5e261298", 715, 1795987470, null],
+  "data/raw/map2d_osm_islands/truong-sa.osm": ["e15405268f41a63a23dba083e2e5f0169a356793d5e6d36ba4779af6a7b4adbc", 3569507, 1795987470, "2026-11-30"]}},
  "mapspam_2010": {"licence": "CC BY 4.0 (IFPRI terms of use)", "files": {
   "data/raw/mapspam_2010/ReadMe_v2r0_Global.txt": ["9d75acf6acbdd90c4a50cbac05a2ea6a7159496e04a236738c5370843ea9770b", 6639, 1795964137, "2026-11-29"],
   "data/raw/mapspam_2010/manifest.json": ["3a926edb6f0b0e8072172bcd462ba6006b2c272ee31a0ec0da4969658291ed68", 482, 1795964183, null],

@@ -186,10 +186,11 @@ def hair(D, style, col=HAIR, cover=False, long_to=None, female=False):
         D.add_mesh("hair_bob", V, F, col, "head", ratio=0.6, mat=3)
 
 
-CARD_LEN = {"short": 0.055, "long": 0.16, "bun": 0.08, "curly": 0.045}
+CARD_LEN = {"short": 0.055, "long": 0.16, "bun": 0.06, "curly": 0.045}
 
 
 def hair_cards(bid, style, col, n=120, seed=5):
+    n = int(n * 1.3) if BODIES[bid]["age"] >= 0.6 else n  # (older hair: finer and more cards)
     """Hair cards for a body and style (near figures, "real" tier): alpha-tested strips (UV v along the strand, u a
     random slice of the strand atlas) rooted on the scalp shell and combed down and back from the crown, kept just
     outside the shell. Returns a mesh dict (humans.merge) or None (shaved)."""
@@ -233,7 +234,7 @@ def hair_cards(bid, style, col, n=120, seed=5):
         span = sum(np.linalg.norm(pts[k + 1] - pts[k]) for k in range(seg))
         if span < 0.4 * Lr or span > 1.6 * Lr or max(np.linalg.norm(pts[k + 1] - pts[k]) for k in range(seg)) > 0.8 * Lr:
             continue  # (pinned at the shell's edge or jumped across it: no card)
-        if max(np.sqrt(((P - q) ** 2).sum(1)).min() for q in pts) > 0.018:
+        if max(np.sqrt(((P - q) ** 2).sum(1)).min() for q in pts) > 0.012:
             continue  # (left the scalp: it would stick out)
         u0 = r.uniform(0, 0.75)
         shade = r.uniform(0.7, 0.92)
@@ -242,7 +243,7 @@ def hair_cards(bid, style, col, n=120, seed=5):
             tdir = pts[min(k + 1, seg)] - pts[max(k - 1, 0)]
             side = np.cross(nn, tdir)
             side = side / np.linalg.norm(side) if np.linalg.norm(side) > 1e-4 else np.cross(nn, [0.0, 1.0, 0.0]) / max(np.linalg.norm(np.cross(nn, [0.0, 1.0, 0.0])), 1e-6)
-            w = 0.011 * (1 - 0.5 * k / seg)
+            w = (0.008 if BODIES[bid]["age"] >= 0.6 else 0.01) * (1 - 0.55 * k / seg)
             Vs += [q - side * w, q + side * w]
             Cs += [base_c * shade] * 2
         for k in range(seg):
@@ -258,7 +259,7 @@ def hair_cards(bid, style, col, n=120, seed=5):
         rows_, cols_ = 16, 16
         S = sheet.V[: rows_ * cols_].reshape(rows_, cols_, 3)
         for layer in (0, 1):
-            for c in range(cols_):
+            for c in range(2, cols_ - 2):  # (not the outermost columns: they run out sideways at the ears)
                 cc = min(cols_ - 1, c + 0.5 * layer)
                 col_pts = S[:, int(cc)] if layer == 0 else (S[:, int(cc)] + S[:, min(cols_ - 1, int(cc) + 1)]) / 2
                 z0 = 1 if layer == 0 else 3
@@ -306,10 +307,58 @@ def trousers(D, tint=2, col=W, cuff=None, loose=False, waist=None, fab="khaki"):
               off=0.012 if loose else 0.009, flare=0.03 if loose else 0.0, ratio=0.17, smooth=8 if loose else 4, fab=fab)
 
 
-def shirt(D, sleeve="short", tint=1, col=W, hem=None, tucked=False, neck=0.035, front_drop=0.05, off=None, smooth=5, fab="cotton"):
+def shirt(D, sleeve="short", tint=1, col=W, hem=None, tucked=False, neck=0.035, front_drop=0.05, off=None, smooth=5, fab="cotton", binding=False):
     sl = {"short": D.y["elbow"] + 0.07, "long": D.y["wrist"] + 0.025, "none": D.y["shoulder"] + 0.2}[sleeve]
     hem = hem if hem is not None else (D.y["waist"] - 0.06 if tucked else D.y["hip"] - 0.03)
     D.garment("top", D.top(hem, sl, neck, front_drop), col, tint=tint, off=off or (0.006 if tucked else 0.016), ratio=0.17, smooth=smooth, fab=fab)
+    if binding and not tucked:  # the neckline's binding (a narrow bias strip): a clean edge
+        ring_tube(D, neck_loop(D), 0.0045, col, tint=tint, fab=fab)
+
+
+def ring_tube(D, pts, radius, col, tint=0, fab="cotton", seg=6, name="binding"):
+    """A closed tube along a loop of points (bindings, scarves): smooth, one colour, skinned like the nearest body."""
+    pts = np.asarray(pts)
+    n = len(pts)
+    V, F = [], []
+    for i in range(n):
+        t = pts[(i + 1) % n] - pts[i - 1]
+        t /= max(np.linalg.norm(t), 1e-9)
+        up = np.array([0.0, 1.0, 0.0])
+        a = np.cross(t, up); a /= max(np.linalg.norm(a), 1e-9)
+        b = np.cross(a, t)
+        for k in range(seg):
+            ang = 2 * pi * k / seg
+            V.append(pts[i] + (a * cos(ang) + b * sin(ang)) * radius)
+    for i in range(n):
+        for k in range(seg):
+            i2, k2 = (i + 1) % n, (k + 1) % seg
+            F.append((i * seg + k, i * seg + k2, i2 * seg + k2, i2 * seg + k))
+    V = np.array(V)
+    D.add_mesh(name, V, F, col, D.nearest_w(V), tint=tint, fab=fab)
+
+
+def neck_loop(D, piece_name="top", lift=0.0, out=0.004, bins=28):
+    """The neck edge of a garment as a smooth loop: its border vertices near the neck, averaged per angle round the neck,
+    gaps filled, smoothed (hides the edge's zigzag under a binding)."""
+    p = next(q for q in reversed(D.pieces) if q.name == piece_name)
+    ring = HU.border_rings(len(p.V), p.F, 1)
+    E = p.V[(ring == 0) & (p.V[:, 1] > D.y["shoulder"] - 0.1)]
+    ang = np.arctan2(E[:, 0], E[:, 2] - D.neck_z)
+    k = ((ang + pi) / (2 * pi) * bins).astype(int) % bins
+    pts = np.full((bins, 3), np.nan)
+    for b in range(bins):
+        if (k == b).any():
+            pts[b] = E[k == b].mean(0)
+    ok = ~np.isnan(pts[:, 0])
+    for c in range(3):
+        idx = np.arange(bins)
+        pts[:, c] = np.interp(idx, idx[ok], pts[ok, c], period=bins)
+    for _ in range(3):
+        pts = (np.roll(pts, 1, 0) + 2 * pts + np.roll(pts, -1, 0)) / 4
+    ctr = np.array([0.0, pts[:, 1].mean(), D.neck_z])
+    d = pts - ctr; d[:, 1] = 0
+    pts = pts + d / np.maximum(np.linalg.norm(d, axis=1, keepdims=True), 1e-9) * out + [0, lift, 0]
+    return pts
 
 
 def collar(D, col=W, tint=1, h=0.035, off=0.008, fab="cotton"):
@@ -379,7 +428,7 @@ def khan_ran(D):
 def aodai(D):
     """áo dài: a fitted long-sleeved top to the waist with a mandarin collar; front and back panels from the waist
     (side slits) to mid-calf on the flap bones; paint A."""
-    shirt(D, "long", hem=D.y["waist"] - 0.06, neck=-0.005, front_drop=0.0, off=0.005, fab="silk")
+    shirt(D, "long", hem=D.y["waist"] - 0.06, neck=-0.005, front_drop=0.0, off=0.005, fab="silk", binding=False)
     collar(D, h=0.045, off=0.007, fab="silk")
     y0 = REST["flap_F"].y
     for nm, bk, bone in (("panel_f", False, "flap_F"), ("panel_b", True, "flap_B")):
@@ -429,11 +478,11 @@ def belt(D, col="#2d221b"):
 
 
 def red_scarf(D):
-    """khăn quàng đỏ: the red scarf of the Young Pioneers, knotted at the collar."""
-    collar(D, col="#c8262a", tint=0, h=0.03, off=0.012)
-    band = D.V[D.B.body][np.abs(D.V[D.B.body, 1] - (D.y["neck"] - 0.05)) < 0.01]
-    z = band[:, 2].max()
-    V, F = P(cone(0.035, 0.14, 3), M(0, D.y["neck"] - 0.12, z + 0.02, pi, 0, 0, 1, 1, 0.25))
+    """khăn quàng đỏ: the red scarf of the Young Pioneers, round the collar and knotted in front."""
+    pts = neck_loop(D, lift=0.004, out=0.012)
+    ring_tube(D, pts, 0.008, "#c8262a", name="scarf_red")
+    front = pts[np.argmax(pts[:, 2])]
+    V, F = P(cone(0.03, 0.11, 3), M(front[0], front[1] - 0.065, front[2] + 0.01, pi, 0, 0, 1, 1, 0.3))
     D.add_mesh("scarf_tails", V, F, "#c8262a", "spine")
 
 
@@ -578,7 +627,6 @@ def c_rider(D):
       role="child", alias={"walk": "walk_child", "run": "run_child"})
 def c_child(D):
     shirt(D, "short", tint=0, col="#f7f5ef", neck=0.0, front_drop=0.02)
-    collar(D, col="#f7f5ef", tint=0, h=0.025)
     trousers(D, tint=0, col="#24304f")
     shoes(D, "#e9e6e0")
     red_scarf(D)
@@ -591,6 +639,7 @@ def dress(cid, bid, fn, meta):
     D = HU.Dresser(V)
     D.morphs = HU.morph_deltas(1.0 / scale)
     D.beard = 0.22 if BODIES[bid]["gender"] > 0.5 and BODIES[bid]["age"] >= 0.5 else 0
+    D.aged = BODIES[bid]["age"] >= 0.8
     fn(D)
     if bid not in SWAP:
         hair(D, meta["hair"], meta["hair_col"], cover=True, female=BODIES[bid]["gender"] < 0.5)
@@ -1427,7 +1476,7 @@ def lod_mesh(D, lod, col, name):
             continue
         if lod and len(p.V) < 400:  # small parts: keep a little more of them, or drop the tiny ones
             r = min(1.0, base * 0.5)
-            if p.name in ("button", "strap", "scarf_tail", "scarf_tails"):
+            if p.name in ("button", "strap", "scarf_tail", "scarf_tails", "binding"):
                 continue
         parts.append(HU.decimate(p, min(1.0, r), sub, keep=not lod, uv=not lod))
     return HU.merge(parts, getattr(D, "morphs", None) if lod == 0 else None)
@@ -1480,6 +1529,7 @@ def build_people(col_root):
         V, scale = body(bid)
         D = HU.Dresser(V)
         D.beard = 0.22 if BODIES[bid]["gender"] > 0.5 and BODIES[bid]["age"] >= 0.5 else 0
+        D.aged = BODIES[bid]["age"] >= 0.8
         sub = bpy.data.collections.new("face_" + bid); col.children.link(sub)
         parts = [HU.decimate(p, p.ratio, sub) for p in D.face()]
         m = HU.merge(parts, HU.morph_deltas(1.0 / scale))

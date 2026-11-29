@@ -5,8 +5,8 @@
  "files": {
   "people": {
    "file": "people.glb.gz",
-   "bytes": 1590063,
-   "glb_bytes": 3489368
+   "bytes": 1581769,
+   "glb_bytes": 3477180
   },
   "vehicles": {
    "file": "vehicles.glb.gz",
@@ -15,11 +15,11 @@
   },
   "faces": {
    "file": "faces.glb.gz",
-   "bytes": 238966,
+   "bytes": 238910,
    "glb_bytes": 435852
   }
  },
- "total_bytes": 1640790,
+ "total_bytes": 1632496,
  "faces": {
   "face_m1": {
    "verts": 1455,
@@ -348,7 +348,7 @@
   "hair_curly_m1": {
    "body": "m1",
    "style": "curly",
-   "tris": 197
+   "tris": 196
   },
   "hair_shaved_m1": {
    "body": "m1",
@@ -363,12 +363,12 @@
   "hair_long_f1": {
    "body": "f1",
    "style": "long",
-   "tris": 946
+   "tris": 945
   },
   "hair_bun_f1": {
    "body": "f1",
    "style": "bun",
-   "tris": 539
+   "tris": 538
   },
   "hair_curly_f1": {
    "body": "f1",
@@ -378,67 +378,67 @@
   "hair_shaved_f1": {
    "body": "f1",
    "style": "shaved",
-   "tris": 279
+   "tris": 280
   },
   "cards_short_ch": {
    "body": "ch",
    "style": "short",
-   "tris": 612
+   "tris": 414
   },
   "cards_bun_el": {
    "body": "el",
    "style": "bun",
-   "tris": 486
+   "tris": 498
   },
   "cards_bun_f1": {
    "body": "f1",
    "style": "bun",
-   "tris": 528
+   "tris": 414
   },
   "cards_curly_f1": {
    "body": "f1",
    "style": "curly",
-   "tris": 672
+   "tris": 426
   },
   "cards_long_f1": {
    "body": "f1",
    "style": "long",
-   "tris": 842
+   "tris": 606
   },
   "cards_short_f1": {
    "body": "f1",
    "style": "short",
-   "tris": 606
+   "tris": 462
   },
   "cards_bun_f2": {
    "body": "f2",
    "style": "bun",
-   "tris": 498
+   "tris": 420
   },
   "cards_bun_m1": {
    "body": "m1",
    "style": "bun",
-   "tris": 450
+   "tris": 408
   },
   "cards_curly_m1": {
    "body": "m1",
    "style": "curly",
-   "tris": 678
+   "tris": 390
   },
   "cards_long_m1": {
    "body": "m1",
    "style": "long",
-   "tris": 812
+   "tris": 630
   },
   "cards_short_m1": {
    "body": "m1",
    "style": "short",
-   "tris": 492
+   "tris": 420
   },
   "cards_short_m2": {
    "body": "m2",
    "style": "short",
-   "tris": 516
+   "tris": 384
   }
  },
  "layouts": {
@@ -501,8 +501,8 @@
     0.9758
    ],
    "swap_hair": true,
-   "verts": 3275,
-   "tris": 5280,
+   "verts": 3336,
+   "tris": 5281,
    "lod1_tris": 882,
    "lod2_tris": 182
   },
@@ -525,9 +525,9 @@
     0.997
    ],
    "swap_hair": true,
-   "verts": 3551,
-   "tris": 5779,
-   "lod1_tris": 1004,
+   "verts": 3797,
+   "tris": 5926,
+   "lod1_tris": 1003,
    "lod2_tris": 242
   },
   "aodai": {
@@ -549,10 +549,10 @@
     0.997
    ],
    "swap_hair": true,
-   "verts": 4381,
-   "tris": 7138,
-   "lod1_tris": 1691,
-   "lod2_tris": 239
+   "verts": 4640,
+   "tris": 7287,
+   "lod1_tris": 1692,
+   "lod2_tris": 238
   },
   "farmer": {
    "note": "farmer: áo bà ba (paint A), khăn rằn, loose trousers rolled to the calf (paint B), sandals, nón lá",
@@ -573,9 +573,9 @@
     0.9758
    ],
    "swap_hair": true,
-   "verts": 4357,
-   "tris": 6344,
-   "lod1_tris": 1012,
+   "verts": 4691,
+   "tris": 6627,
+   "lod1_tris": 1011,
    "lod2_tris": 217
   },
   "vendor": {
@@ -597,8 +597,8 @@
     0.9948
    ],
    "swap_hair": false,
-   "verts": 4170,
-   "tris": 6661,
+   "verts": 4331,
+   "tris": 6671,
    "lod1_tris": 1014,
    "lod2_tris": 226
   },
@@ -621,9 +621,9 @@
     0.9758
    ],
    "swap_hair": true,
-   "verts": 3443,
-   "tris": 5433,
-   "lod1_tris": 973,
+   "verts": 3555,
+   "tris": 5470,
+   "lod1_tris": 972,
    "lod2_tris": 177
   },
   "worker": {
@@ -645,10 +645,10 @@
     0.9937
    ],
    "swap_hair": false,
-   "verts": 4510,
-   "tris": 7215,
+   "verts": 4669,
+   "tris": 7268,
    "lod1_tris": 1168,
-   "lod2_tris": 232
+   "lod2_tris": 233
   },
   "elder": {
    "note": "elderly woman: áo bà ba (paint A), trousers (paint B), grey bun, walking stick (prop_cane); stoops through `idle_old`/`walk_old`",
@@ -675,7 +675,7 @@
     0.9634
    ],
    "swap_hair": false,
-   "verts": 4246,
+   "verts": 4356,
    "tris": 6812,
    "lod1_tris": 1032,
    "lod2_tris": 228
@@ -699,9 +699,9 @@
     0.997
    ],
    "swap_hair": true,
-   "verts": 4356,
-   "tris": 6374,
-   "lod1_tris": 1042,
+   "verts": 4610,
+   "tris": 6521,
+   "lod1_tris": 1043,
    "lod2_tris": 233
   },
   "office_f": {
@@ -723,8 +723,8 @@
     0.997
    ],
    "swap_hair": true,
-   "verts": 3267,
-   "tris": 5239,
+   "verts": 3354,
+   "tris": 5263,
    "lod1_tris": 900,
    "lod2_tris": 210
   },
@@ -747,10 +747,10 @@
     0.9937
    ],
    "swap_hair": false,
-   "verts": 4357,
-   "tris": 7228,
-   "lod1_tris": 1098,
-   "lod2_tris": 242
+   "verts": 4433,
+   "tris": 7230,
+   "lod1_tris": 1097,
+   "lod2_tris": 243
   },
   "child": {
    "note": "school child: white shirt, navy trousers, red scarf, backpack (paint A); own walk, run and `play` (hops)",
@@ -774,9 +774,9 @@
     1.11
    ],
    "swap_hair": false,
-   "verts": 3621,
-   "tris": 5737,
-   "lod1_tris": 1002,
+   "verts": 3635,
+   "tris": 5819,
+   "lod1_tris": 1045,
    "lod2_tris": 181
   }
  },

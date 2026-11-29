@@ -444,7 +444,7 @@ class Dresser:
         # the neckline lies on the skin: the offset tapers to a few mm over the last rings (no gap, no visible seam)
         ring = border_rings(len(ids), F, 3)
         neck = V[ids, 1] > self.y["shoulder"] - 0.08
-        o = np.where(neck & (ring < 3), np.minimum(o, 0.002 + 0.003 * ring), o)
+        o = np.where(neck & (ring < 3), np.minimum(o, 0.0045 + 0.004 * ring), o)
         N = self.N[ids].copy()
         if flare or hem_flare:  # loose cloth hangs: push outward horizontally, not along a sloping normal
             N[:, 1] *= 0.3
@@ -452,12 +452,33 @@ class Dresser:
         P = P + N * o[:, None]
         if smooth:
             P = relax(P, F, smooth, V[ids], self.N[ids], 0.6 * o)
+        # the neckline as a smooth line: its edge vertices take the averaged height of the edge at their angle round
+        # the neck (the body's quads would otherwise leave a zigzag)
+        edge = (ring == 0) & neck
+        if edge.sum() > 8:
+            ang = np.arctan2(P[:, 0], P[:, 2] - self.neck_z)
+            bins = 24
+            k = ((ang + np.pi) / (2 * np.pi) * bins).astype(int) % bins
+            hy = np.full(bins, np.nan)
+            for b_ in range(bins):
+                sel = edge & (k == b_)
+                if sel.any():
+                    hy[b_] = P[sel, 1].mean()
+            ok = ~np.isnan(hy)
+            if ok.sum() >= 3:
+                idx = np.arange(bins)
+                hy = np.interp(idx, idx[ok], hy[ok], period=bins)
+                for _ in range(2):
+                    hy = (np.roll(hy, 1) + 2 * hy + np.roll(hy, -1)) / 4
+                t = (ang[edge] + np.pi) / (2 * np.pi) * bins - 0.5
+                P[edge, 1] = np.interp(t, np.arange(-1, bins + 1), np.concatenate([[hy[-1]], hy, [hy[0]]]))
         if floor is not None:  # soles stay on the ground
             P[:, 1] = np.maximum(P[:, 1], floor)
         C = np.tile(hexc(col), (len(ids), 1)) * folds(P, F, self.y)[:, None]
         if shade is not None:
             C *= shade(V[ids])[:, None]
-        self.pieces.append(Piece(name, P, F, C, np.full(len(ids), tint), B.W18[ids], ratio=ratio, FU=body_uv(), fab=FABRICS.index(fab), src=ids))
+        pin = np.where(border_rings(len(ids), F, 1) == 0, 0.0, 1.0)  # (the edge loop is kept out of decimation: clean hems)
+        self.pieces.append(Piece(name, P, F, C, np.full(len(ids), tint), B.W18[ids], ratio=ratio, FU=body_uv(), fab=FABRICS.index(fab), src=ids, keep=pin))
         if cover:
             self.covered |= erode(mask, B.nbr, 2)
         return ids
@@ -472,7 +493,8 @@ class Dresser:
             p = P * 90 + seed
             o += bump * (0.5 + 0.5 * np.sin(p[:, 0]) * np.sin(p[:, 1] * 1.3) * np.sin(p[:, 2] * 0.9))
         P = relax(P + self.N[ids] * o[:, None], F, 3, V[ids], self.N[ids], 0.8 * off)
-        self.pieces.append(Piece(name, P, F, np.tile(hexc(col), (len(ids), 1)), np.full(len(ids), tint), B.W18[ids], ratio=ratio, mat=3, FU=body_uv(), src=ids))
+        pin = np.where(border_rings(len(ids), F, 1) == 0, 0.0, 1.0)
+        self.pieces.append(Piece(name, P, F, np.tile(hexc(col), (len(ids), 1)), np.full(len(ids), tint), B.W18[ids], ratio=ratio, mat=3, FU=body_uv(), src=ids, keep=pin))
         if cover:
             self.covered |= erode(mask, B.nbr, 4)
         return ids
@@ -538,6 +560,8 @@ class Dresser:
             C = mix(C, jaw * self.beard, np.array([0.8, 0.8, 0.84]))
         hands = (self.arm[ids] > 0.5) & (P0[:, 1] < self.y["wrist"])
         C[hands] *= hexc("#fbefe6")
+        if getattr(self, "aged", False):  # older skin: a little darker and less rosy
+            C *= np.array([0.93, 0.91, 0.89])
         if not brows:  # (the face tier's texture draws them)
             return C
         br = self.brow_band()[ids]
@@ -613,7 +637,8 @@ class Dresser:
             region = region | np.array([any(region[j] for j in B.nbr[i]) for i in range(len(V))]) & self.inbody
         ids, F = _sub(region, B.body_faces)
         P = V[ids]
-        pieces = [Piece("face", P, F, self.skin_colors(ids, brows=False), np.full(len(ids), 3), B.W18[ids], ratio=0.34, mat=1, src=ids)]
+        aged = np.full(len(ids), 4 if getattr(self, "aged", False) else 0)  # (fab 4: the face tier's wrinkles)
+        pieces = [Piece("face", P, F, self.skin_colors(ids, brows=False), np.full(len(ids), 3), B.W18[ids], ratio=0.34, mat=1, src=ids, fabv=aged)]
         lid = self.lids()
         if lid:
             LV, LF, ls = lid

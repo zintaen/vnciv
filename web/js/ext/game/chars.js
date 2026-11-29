@@ -126,7 +126,7 @@ function texPatch(s, full, mode = "") {
     .replace("#include <begin_vertex>", "#include <begin_vertex>\nvMat = mat; vFab = _fab; vUv2 = uv;");
   s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\n" + FSH)
     .replace("#include <color_fragment>", `#include <color_fragment>
-      ${mode === "hide" ? "if (vMat > 0.5 && vMat < 1.5 && vFab > 4.0) discard;" : ""}
+      ${mode === "hide" ? "if (vMat > 0.5 && vMat < 1.5 && vFab > 6.0) discard;" : ""}
       float tRough = vMat < 0.5 ? 0.18 : vMat < 1.5 ? 0.6 : vMat < 2.5 ? 0.9 : 0.5;
       if (vMat > 0.5 && vMat < 1.5 && ${ON} > 0.5) { vec4 t = texture2D(${SK}, vUv2); diffuseColor.rgb *= t.rgb * 1.18; tRough = t.a; }
       if (uOn > 0.5) {
@@ -140,6 +140,13 @@ function texPatch(s, full, mode = "") {
     .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
       if ((vMat > 0.5 && vMat < 1.5 && ${ON} > 0.5) || (uOn > 0.5 && vMat > 1.5 && vMat < 2.5)) {
         vec3 m = (vMat < 1.5 ? texture2D(${SKN}, vUv2).xyz : fabTex(tFabN, vUv2).xyz) * 2.0 - 1.0;
+        ${mode === "face" ? `if (vFab > 2.0) { // aged faces: forehead lines, crow's feet, lines under the eyes (face UVs)
+          float fv = 1.0 - vUv2.y; // (the GLB stores 1 − v)
+          float fh = smoothstep(0.68, 0.74, fv) * (1.0 - smoothstep(0.86, 0.9, fv)) * sin(fv * 260.0);
+          vec2 ec = vec2(abs(vUv2.x - 0.5) - 0.11, fv - 0.55); float r = length(ec), a = atan(ec.y, ec.x);
+          float cf = (1.0 - smoothstep(0.02, 0.06, r)) * step(0.0, ec.x) * sin(a * 14.0);
+          float ue = (1.0 - smoothstep(0.0, 0.04, abs(fv - 0.505))) * (1.0 - smoothstep(0.05, 0.1, abs(abs(vUv2.x - 0.5) - 0.06))) * sin(fv * 400.0);
+          m.y += 0.3 * fh + 0.2 * ue; m.x += 0.25 * cf; }` : ""}
         normal = pnorm(normal, -vViewPosition, vMat < 1.5 ? vUv2 : vUv2 * ${REP}, normalize(m * vec3(1.0, 1.0, vMat < 1.5 ? 2.5 : 1.5)));
       }`)
     .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>

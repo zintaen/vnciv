@@ -130,6 +130,7 @@ def kit_object(rec):
     """A Blender object from a kit record: corners welded by position, back-to-back faces on their own layer."""
     bm = bmesh.new()
     col = bm.loops.layers.float_color.new("Col")
+    xl = {name: bm.loops.layers.float_color.new("X" + name) for name in rec.get("attrs", {})}
     verts, seen = {}, {}
     q = [tuple(round(c, 5) for c in p) for p in rec["pos"]]
     for k in range(0, len(rec["idx"]), 3):
@@ -146,6 +147,9 @@ def kit_object(rec):
         f = bm.faces.new(vs)
         for loop, i in zip(f.loops, tri):
             loop[col] = rec["rgba"][i]
+            for name, lay in xl.items():  # custom attributes ("_RM" …) ride along as corner colours (≤ 4 components)
+                v = rec["attrs"][name]["values"][i]
+                loop[lay] = tuple(v) + (0.0,) * (4 - len(v))
     me = bpy.data.meshes.new(rec["name"])
     bm.to_mesh(me)
     bm.free()
@@ -164,6 +168,11 @@ def kit_record(rec, me):
         r, g, b, a = col[li].color
         loops.append((tuple(me.vertices[lp.vertex_index].co), tuple(nrm[li].vector), (r, g, b, round(a * 2) / 2)))
     out = {"name": rec["name"], "loops": loops, "tris": [tuple(t.loops) for t in me.loop_triangles]}
+    if rec.get("attrs"):  # (decimation interpolates them like the colour)
+        w = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4}
+        out["attrs"] = {name: {**{k: m[k] for k in ("componentType", "normalized", "type")},
+                               "values": [tuple(me.color_attributes["X" + name].data[li].color)[:w[m["type"]]] for li in range(len(me.loops))]}
+                        for name, m in rec["attrs"].items()}
     out.update({k: rec["extras"][k] for k in ("size", "min", "tint", "note") if k in rec["extras"]})
     assert len(out["tris"]) == tris
     return out

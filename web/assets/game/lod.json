@@ -79,6 +79,1310 @@
   }
  },
  "assets": {
+  "antenna_dish": {
+   "pack": "props",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.695,
+   "lods": [
+    {
+     "level": 0,
+     "file": "props.glb.gz",
+     "tris": 126,
+     "verts": 121,
+     "bytes": 40425,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/props-l1.glb.gz",
+     "tris": 62,
+     "verts": 77,
+     "bytes": 34042,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/props-l2.glb.gz",
+     "tris": 36,
+     "verts": 49,
+     "bytes": 22309,
+     "screen": 0.04
+    }
+   ]
+  },
+  "antenna_tv": {
+   "pack": "props",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 1.632,
+   "lods": [
+    {
+     "level": 0,
+     "file": "props.glb.gz",
+     "tris": 100,
+     "verts": 198,
+     "bytes": 40425,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/props-l1.glb.gz",
+     "tris": 96,
+     "verts": 198,
+     "bytes": 34042,
+     "screen": 0.1
+    }
+   ]
+  },
+  "anvil": {
+   "pack": "nature",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 1.492,
+   "lods": [
+    {
+     "level": 0,
+     "file": "nature.glb.gz",
+     "tris": 100,
+     "verts": 176,
+     "bytes": 136356,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/nature-l1.glb.gz",
+     "tris": 84,
+     "verts": 148,
+     "bytes": 80096,
+     "screen": 0.1
+    }
+   ]
+  },
+  "assembly_hall": {
+   "pack": "nature",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 5.586,
+   "lods": [
+    {
+     "level": 0,
+     "file": "nature.glb.gz",
+     "tris": 148,
+     "verts": 340,
+     "bytes": 136356,
+     "screen": 0.25
+    }
+   ]
+  },
+  "bamboo_clump": {
+   "pack": "trees",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 4.976,
+   "lods": [
+    {
+     "level": 0,
+     "file": "trees.glb.gz",
+     "tris": 1660,
+     "verts": 2280,
+     "bytes": 67256,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/trees-l1.glb.gz",
+     "tris": 840,
+     "verts": 1648,
+     "bytes": 44722,
+     "screen": 0.1
+    }
+   ]
+  },
+  "banana_plant": {
+   "pack": "nature",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 2.708,
+   "lods": [
+    {
+     "level": 0,
+     "file": "nature.glb.gz",
+     "tris": 280,
+     "verts": 476,
+     "bytes": 136356,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/nature-l1.glb.gz",
+     "tris": 204,
+     "verts": 372,
+     "bytes": 80096,
+     "screen": 0.1
+    }
+   ]
+  },
+  "banyan_landmark": {
+   "pack": "nature",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 7.159,
+   "lods": [
+    {
+     "level": 0,
+     "file": "nature.glb.gz",
+     "tris": 478,
+     "verts": 789,
+     "bytes": 136356,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/nature-l1.glb.gz",
+     "tris": 300,
+     "verts": 515,
+     "bytes": 80096,
+     "screen": 0.1
+    }
+   ]
+  },
+  "basket_pile": {
+   "pack": "nature",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 1.2,
+   "lods": [
+    {
+     "level": 0,
+     "file": "nature.glb.gz",
+     "tris": 280,
+     "verts": 320,
+     "bytes": 136356,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/nature-l1.glb.gz",
+     "tris": 140,
+     "verts": 190,
+     "bytes": 80096,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/nature-l2.glb.gz",
+     "tris": 120,
+     "verts": 175,
+     "bytes": 29904,
+     "screen": 0.04
+    }
+   ]
+  },
+  "blossom_tree": {
+   "pack": "nature",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 2.972,
+   "lods": [
+    {
+     "level": 0,
+     "file": "nature.glb.gz",
+     "tris": 274,
+     "verts": 438,
+     "bytes": 136356,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/nature-l1.glb.gz",
+     "tris": 144,
+     "verts": 294,
+     "bytes": 80096,
+     "screen": 0.1
+    }
+   ]
+  },
+  "boat_barge": {
+   "pack": "boats",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 13.371,
+   "lods": [
+    {
+     "level": 0,
+     "file": "boats.glb.gz",
+     "tris": 198,
+     "verts": 187,
+     "bytes": 27083,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/boats-l1.glb.gz",
+     "tris": 98,
+     "verts": 142,
+     "bytes": 20621,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/boats-l2.glb.gz",
+     "tris": 72,
+     "verts": 121,
+     "bytes": 11135,
+     "screen": 0.04
+    }
+   ]
+  },
+  "boat_fastferry": {
+   "pack": "vehicles2",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 20.817,
+   "lods": [
+    {
+     "level": 0,
+     "file": "vehicles2.glb.gz",
+     "tris": 388,
+     "verts": 372,
+     "bytes": 201809,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/vehicles2-l1.glb.gz",
+     "tris": 194,
+     "verts": 266,
+     "bytes": 153012,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/vehicles2-l2.glb.gz",
+     "tris": 106,
+     "verts": 196,
+     "bytes": 97772,
+     "screen": 0.04
+    }
+   ]
+  },
+  "boat_ghe": {
+   "pack": "boats",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 4.161,
+   "lods": [
+    {
+     "level": 0,
+     "file": "boats.glb.gz",
+     "tris": 512,
+     "verts": 596,
+     "bytes": 27083,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/boats-l1.glb.gz",
+     "tris": 256,
+     "verts": 366,
+     "bytes": 20621,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/boats-l2.glb.gz",
+     "tris": 108,
+     "verts": 178,
+     "bytes": 11135,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/boats-l3.glb.gz",
+     "tris": 84,
+     "verts": 150,
+     "bytes": 7734,
+     "screen": 0
+    }
+   ]
+  },
+  "boat_ghebau": {
+   "pack": "vehicles2",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 9.649,
+   "lods": [
+    {
+     "level": 0,
+     "file": "vehicles2.glb.gz",
+     "tris": 540,
+     "verts": 804,
+     "bytes": 201809,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/vehicles2-l1.glb.gz",
+     "tris": 276,
+     "verts": 447,
+     "bytes": 153012,
+     "screen": 0.1
+    }
+   ]
+  },
+  "boat_pha": {
+   "pack": "vehicles2",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 15.76,
+   "lods": [
+    {
+     "level": 0,
+     "file": "vehicles2.glb.gz",
+     "tris": 756,
+     "verts": 744,
+     "bytes": 201809,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/vehicles2-l1.glb.gz",
+     "tris": 378,
+     "verts": 738,
+     "bytes": 153012,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/vehicles2-l2.glb.gz",
+     "tris": 372,
+     "verts": 732,
+     "bytes": 97772,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/vehicles2-l3.glb.gz",
+     "tris": 180,
+     "verts": 348,
+     "bytes": 71602,
+     "screen": 0
+    }
+   ]
+  },
+  "boat_sampan": {
+   "pack": "boats",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 2.832,
+   "lods": [
+    {
+     "level": 0,
+     "file": "boats.glb.gz",
+     "tris": 354,
+     "verts": 306,
+     "bytes": 27083,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/boats-l1.glb.gz",
+     "tris": 176,
+     "verts": 190,
+     "bytes": 20621,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/boats-l2.glb.gz",
+     "tris": 84,
+     "verts": 142,
+     "bytes": 11135,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/boats-l3.glb.gz",
+     "tris": 72,
+     "verts": 117,
+     "bytes": 7734,
+     "screen": 0
+    }
+   ]
+  },
+  "boat_thung": {
+   "pack": "boats",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 1.578,
+   "lods": [
+    {
+     "level": 0,
+     "file": "boats.glb.gz",
+     "tris": 514,
+     "verts": 404,
+     "bytes": 27083,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/boats-l1.glb.gz",
+     "tris": 256,
+     "verts": 266,
+     "bytes": 20621,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/boats-l2.glb.gz",
+     "tris": 102,
+     "verts": 134,
+     "bytes": 11135,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/boats-l3.glb.gz",
+     "tris": 60,
+     "verts": 102,
+     "bytes": 7734,
+     "screen": 0
+    }
+   ]
+  },
+  "boat_trawler": {
+   "pack": "boats",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 8.463,
+   "lods": [
+    {
+     "level": 0,
+     "file": "boats.glb.gz",
+     "tris": 1024,
+     "verts": 962,
+     "bytes": 27083,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/boats-l1.glb.gz",
+     "tris": 512,
+     "verts": 850,
+     "bytes": 20621,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/boats-l2.glb.gz",
+     "tris": 204,
+     "verts": 313,
+     "bytes": 11135,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/boats-l3.glb.gz",
+     "tris": 132,
+     "verts": 227,
+     "bytes": 7734,
+     "screen": 0
+    }
+   ]
+  },
+  "buffalo": {
+   "pack": "animals",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 1.54,
+   "lods": [
+    {
+     "level": 0,
+     "file": "animals.glb.gz",
+     "tris": 1030,
+     "verts": 850,
+     "bytes": 24682,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/animals-l1.glb.gz",
+     "tris": 514,
+     "verts": 555,
+     "bytes": 18427,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/animals-l2.glb.gz",
+     "tris": 206,
+     "verts": 321,
+     "bytes": 11926,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/animals-l3.glb.gz",
+     "tris": 132,
+     "verts": 229,
+     "bytes": 8824,
+     "screen": 0
+    }
+   ]
+  },
+  "cable_gondola": {
+   "pack": "vehicles2",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 2.169,
+   "lods": [
+    {
+     "level": 0,
+     "file": "vehicles2.glb.gz",
+     "tris": 176,
+     "verts": 156,
+     "bytes": 201809,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/vehicles2-l1.glb.gz",
+     "tris": 88,
+     "verts": 112,
+     "bytes": 153012,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/vehicles2-l2.glb.gz",
+     "tris": 72,
+     "verts": 106,
+     "bytes": 97772,
+     "screen": 0.04
+    }
+   ]
+  },
+  "cable_tram": {
+   "pack": "vehicles2",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 4.507,
+   "lods": [
+    {
+     "level": 0,
+     "file": "vehicles2.glb.gz",
+     "tris": 300,
+     "verts": 280,
+     "bytes": 201809,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/vehicles2-l1.glb.gz",
+     "tris": 150,
+     "verts": 246,
+     "bytes": 153012,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/vehicles2-l2.glb.gz",
+     "tris": 108,
+     "verts": 200,
+     "bytes": 97772,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/vehicles2-l3.glb.gz",
+     "tris": 60,
+     "verts": 112,
+     "bytes": 71602,
+     "screen": 0
+    }
+   ]
+  },
+  "caodai_temple": {
+   "pack": "nature",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 6.425,
+   "lods": [
+    {
+     "level": 0,
+     "file": "nature.glb.gz",
+     "tris": 226,
+     "verts": 323,
+     "bytes": 136356,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/nature-l1.glb.gz",
+     "tris": 168,
+     "verts": 267,
+     "bytes": 80096,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/nature-l2.glb.gz",
+     "tris": 156,
+     "verts": 252,
+     "bytes": 29904,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/nature-l3.glb.gz",
+     "tris": 144,
+     "verts": 239,
+     "bytes": 11978,
+     "screen": 0
+    }
+   ]
+  },
+  "cham_tower": {
+   "pack": "nature",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 9.33,
+   "lods": [
+    {
+     "level": 0,
+     "file": "nature.glb.gz",
+     "tris": 242,
+     "verts": 480,
+     "bytes": 136356,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/nature-l1.glb.gz",
+     "tris": 240,
+     "verts": 480,
+     "bytes": 80096,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/nature-l2.glb.gz",
+     "tris": 220,
+     "verts": 448,
+     "bytes": 29904,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/nature-l3.glb.gz",
+     "tris": 208,
+     "verts": 424,
+     "bytes": 11978,
+     "screen": 0
+    }
+   ]
+  },
+  "chicken": {
+   "pack": "animals",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.375,
+   "lods": [
+    {
+     "level": 0,
+     "file": "animals.glb.gz",
+     "tris": 418,
+     "verts": 449,
+     "bytes": 24682,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/animals-l1.glb.gz",
+     "tris": 208,
+     "verts": 259,
+     "bytes": 18427,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/animals-l2.glb.gz",
+     "tris": 132,
+     "verts": 197,
+     "bytes": 11926,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/animals-l3.glb.gz",
+     "tris": 120,
+     "verts": 176,
+     "bytes": 8824,
+     "screen": 0
+    }
+   ]
+  },
+  "church_parish": {
+   "pack": "nature",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 7.176,
+   "lods": [
+    {
+     "level": 0,
+     "file": "nature.glb.gz",
+     "tris": 182,
+     "verts": 338,
+     "bytes": 136356,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/nature-l1.glb.gz",
+     "tris": 168,
+     "verts": 324,
+     "bytes": 80096,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/nature-l2.glb.gz",
+     "tris": 156,
+     "verts": 300,
+     "bytes": 29904,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/nature-l3.glb.gz",
+     "tris": 144,
+     "verts": 276,
+     "bytes": 11978,
+     "screen": 0
+    }
+   ]
+  },
+  "church_small": {
+   "pack": "nature",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 4.661,
+   "lods": [
+    {
+     "level": 0,
+     "file": "nature.glb.gz",
+     "tris": 74,
+     "verts": 154,
+     "bytes": 136356,
+     "screen": 0.25
+    }
+   ]
+  },
+  "co_cornice": {
+   "pack": "midrise",
+   "kind": "kit",
+   "class": "building",
+   "radius": 2.122,
+   "lods": [
+    {
+     "level": 0,
+     "file": "midrise.glb.gz",
+     "tris": 284,
+     "verts": 438,
+     "bytes": 22633,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/midrise-l1.glb.gz",
+     "tris": 144,
+     "verts": 297,
+     "bytes": 17979,
+     "screen": 0.1
+    }
+   ]
+  },
+  "co_floor": {
+   "pack": "midrise",
+   "kind": "kit",
+   "class": "building",
+   "radius": 2.928,
+   "lods": [
+    {
+     "level": 0,
+     "file": "midrise.glb.gz",
+     "tris": 428,
+     "verts": 842,
+     "bytes": 22633,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/midrise-l1.glb.gz",
+     "tris": 372,
+     "verts": 806,
+     "bytes": 17979,
+     "screen": 0.1
+    }
+   ]
+  },
+  "co_ground": {
+   "pack": "midrise",
+   "kind": "kit",
+   "class": "building",
+   "radius": 3.057,
+   "lods": [
+    {
+     "level": 0,
+     "file": "midrise.glb.gz",
+     "tris": 228,
+     "verts": 416,
+     "bytes": 22633,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/midrise-l1.glb.gz",
+     "tris": 180,
+     "verts": 344,
+     "bytes": 17979,
+     "screen": 0.1
+    }
+   ]
+  },
+  "coffee_shrub": {
+   "pack": "nature",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 1.017,
+   "lods": [
+    {
+     "level": 0,
+     "file": "nature.glb.gz",
+     "tris": 232,
+     "verts": 474,
+     "bytes": 136356,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/nature-l1.glb.gz",
+     "tris": 192,
+     "verts": 367,
+     "bytes": 80096,
+     "screen": 0.1
+    }
+   ]
+  },
+  "dinh_hall": {
+   "pack": "nature",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 6.817,
+   "lods": [
+    {
+     "level": 0,
+     "file": "nature.glb.gz",
+     "tris": 188,
+     "verts": 402,
+     "bytes": 136356,
+     "screen": 0.25
+    }
+   ]
+  },
+  "dog": {
+   "pack": "animals",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.496,
+   "lods": [
+    {
+     "level": 0,
+     "file": "animals.glb.gz",
+     "tris": 560,
+     "verts": 495,
+     "bytes": 24682,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/animals-l1.glb.gz",
+     "tris": 280,
+     "verts": 383,
+     "bytes": 18427,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/animals-l2.glb.gz",
+     "tris": 132,
+     "verts": 224,
+     "bytes": 11926,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/animals-l3.glb.gz",
+     "tris": 120,
+     "verts": 211,
+     "bytes": 8824,
+     "screen": 0
+    }
+   ]
+  },
+  "drying_rack": {
+   "pack": "nature",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 1.636,
+   "lods": [
+    {
+     "level": 0,
+     "file": "nature.glb.gz",
+     "tris": 192,
+     "verts": 384,
+     "bytes": 136356,
+     "screen": 0.25
+    }
+   ]
+  },
+  "duck": {
+   "pack": "animals",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.339,
+   "lods": [
+    {
+     "level": 0,
+     "file": "animals.glb.gz",
+     "tris": 276,
+     "verts": 276,
+     "bytes": 24682,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/animals-l1.glb.gz",
+     "tris": 138,
+     "verts": 171,
+     "bytes": 18427,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/animals-l2.glb.gz",
+     "tris": 96,
+     "verts": 133,
+     "bytes": 11926,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/animals-l3.glb.gz",
+     "tris": 72,
+     "verts": 104,
+     "bytes": 8824,
+     "screen": 0
+    }
+   ]
+  },
+  "egret": {
+   "pack": "animals",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.559,
+   "lods": [
+    {
+     "level": 0,
+     "file": "animals.glb.gz",
+     "tris": 298,
+     "verts": 308,
+     "bytes": 24682,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/animals-l1.glb.gz",
+     "tris": 148,
+     "verts": 158,
+     "bytes": 18427,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/animals-l2.glb.gz",
+     "tris": 72,
+     "verts": 115,
+     "bytes": 11926,
+     "screen": 0.04
+    }
+   ]
+  },
+  "family_hall": {
+   "pack": "nature",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 4.878,
+   "lods": [
+    {
+     "level": 0,
+     "file": "nature.glb.gz",
+     "tris": 116,
+     "verts": 250,
+     "bytes": 136356,
+     "screen": 0.25
+    }
+   ]
+  },
+  "flag_tower": {
+   "pack": "nature",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 10.462,
+   "lods": [
+    {
+     "level": 0,
+     "file": "nature.glb.gz",
+     "tris": 180,
+     "verts": 281,
+     "bytes": 136356,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/nature-l1.glb.gz",
+     "tris": 132,
+     "verts": 208,
+     "bytes": 80096,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/nature-l2.glb.gz",
+     "tris": 120,
+     "verts": 192,
+     "bytes": 29904,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/nature-l3.glb.gz",
+     "tris": 108,
+     "verts": 172,
+     "bytes": 11978,
+     "screen": 0
+    }
+   ]
+  },
+  "fx_smoke_column": {
+   "pack": "nature",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 15.303,
+   "lods": [
+    {
+     "level": 0,
+     "file": "nature.glb.gz",
+     "tris": 420,
+     "verts": 300,
+     "bytes": 136356,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/nature-l1.glb.gz",
+     "tris": 210,
+     "verts": 303,
+     "bytes": 80096,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/nature-l2.glb.gz",
+     "tris": 120,
+     "verts": 250,
+     "bytes": 29904,
+     "screen": 0.04
+    }
+   ]
+  },
+  "hindu_gopuram": {
+   "pack": "nature",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 5.568,
+   "lods": [
+    {
+     "level": 0,
+     "file": "nature.glb.gz",
+     "tris": 178,
+     "verts": 360,
+     "bytes": 136356,
+     "screen": 0.25
+    }
+   ]
+  },
+  "horse_pack": {
+   "pack": "vehicles2",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 1.32,
+   "lods": [
+    {
+     "level": 0,
+     "file": "vehicles2.glb.gz",
+     "tris": 702,
+     "verts": 660,
+     "bytes": 201809,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/vehicles2-l1.glb.gz",
+     "tris": 350,
+     "verts": 464,
+     "bytes": 153012,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/vehicles2-l2.glb.gz",
+     "tris": 216,
+     "verts": 375,
+     "bytes": 97772,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/vehicles2-l3.glb.gz",
+     "tris": 168,
+     "verts": 302,
+     "bytes": 71602,
+     "screen": 0
+    }
+   ]
+  },
+  "incense_fan": {
+   "pack": "nature",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 1.5,
+   "lods": [
+    {
+     "level": 0,
+     "file": "nature.glb.gz",
+     "tris": 300,
+     "verts": 600,
+     "bytes": 136356,
+     "screen": 0.25
+    }
+   ]
+  },
+  "jar_row": {
+   "pack": "nature",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 1.576,
+   "lods": [
+    {
+     "level": 0,
+     "file": "nature.glb.gz",
+     "tris": 530,
+     "verts": 445,
+     "bytes": 136356,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/nature-l1.glb.gz",
+     "tris": 264,
+     "verts": 262,
+     "bytes": 80096,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/nature-l2.glb.gz",
+     "tris": 120,
+     "verts": 200,
+     "bytes": 29904,
+     "screen": 0.04
+    }
+   ]
+  },
+  "khmer_vihara": {
+   "pack": "nature",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 7.036,
+   "lods": [
+    {
+     "level": 0,
+     "file": "nature.glb.gz",
+     "tris": 150,
+     "verts": 332,
+     "bytes": 136356,
+     "screen": 0.25
+    }
+   ]
+  },
+  "kiln": {
+   "pack": "nature",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 2.906,
+   "lods": [
+    {
+     "level": 0,
+     "file": "nature.glb.gz",
+     "tris": 162,
+     "verts": 225,
+     "bytes": 136356,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/nature-l1.glb.gz",
+     "tris": 118,
+     "verts": 195,
+     "bytes": 80096,
+     "screen": 0.1
+    }
+   ]
+  },
+  "lighthouse": {
+   "pack": "nature",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 9.218,
+   "lods": [
+    {
+     "level": 0,
+     "file": "nature.glb.gz",
+     "tris": 398,
+     "verts": 405,
+     "bytes": 136356,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/nature-l1.glb.gz",
+     "tris": 198,
+     "verts": 252,
+     "bytes": 80096,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/nature-l2.glb.gz",
+     "tris": 140,
+     "verts": 170,
+     "bytes": 29904,
+     "screen": 0.04
+    }
+   ]
+  },
   "lm_benthanh_hall": {
    "pack": "lm-hcm",
    "kind": "kit",
@@ -356,6 +1660,3374 @@
      "verts": 288,
      "bytes": 3539,
      "screen": 0
+    }
+   ]
+  },
+  "loom": {
+   "pack": "nature",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 1.505,
+   "lods": [
+    {
+     "level": 0,
+     "file": "nature.glb.gz",
+     "tris": 84,
+     "verts": 168,
+     "bytes": 136356,
+     "screen": 0.25
+    }
+   ]
+  },
+  "mangrove_clump": {
+   "pack": "nature",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 2.499,
+   "lods": [
+    {
+     "level": 0,
+     "file": "nature.glb.gz",
+     "tris": 280,
+     "verts": 456,
+     "bytes": 136356,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/nature-l1.glb.gz",
+     "tris": 180,
+     "verts": 306,
+     "bytes": 80096,
+     "screen": 0.1
+    }
+   ]
+  },
+  "martyrs_cemetery": {
+   "pack": "nature",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 6.519,
+   "lods": [
+    {
+     "level": 0,
+     "file": "nature.glb.gz",
+     "tris": 510,
+     "verts": 1120,
+     "bytes": 136356,
+     "screen": 0.25
+    }
+   ]
+  },
+  "mosque_small": {
+   "pack": "nature",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 5.484,
+   "lods": [
+    {
+     "level": 0,
+     "file": "nature.glb.gz",
+     "tris": 204,
+     "verts": 256,
+     "bytes": 136356,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/nature-l1.glb.gz",
+     "tris": 108,
+     "verts": 184,
+     "bytes": 80096,
+     "screen": 0.1
+    }
+   ]
+  },
+  "mr_cap": {
+   "pack": "midrise",
+   "kind": "kit",
+   "class": "building",
+   "radius": 2.065,
+   "lods": [
+    {
+     "level": 0,
+     "file": "midrise.glb.gz",
+     "tris": 24,
+     "verts": 48,
+     "bytes": 22633,
+     "screen": 0.25
+    }
+   ]
+  },
+  "mr_floor_ac": {
+   "pack": "midrise",
+   "kind": "kit",
+   "class": "building",
+   "radius": 2.611,
+   "lods": [
+    {
+     "level": 0,
+     "file": "midrise.glb.gz",
+     "tris": 212,
+     "verts": 320,
+     "bytes": 22633,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/midrise-l1.glb.gz",
+     "tris": 132,
+     "verts": 253,
+     "bytes": 17979,
+     "screen": 0.1
+    }
+   ]
+  },
+  "mr_floor_balc": {
+   "pack": "midrise",
+   "kind": "kit",
+   "class": "building",
+   "radius": 2.669,
+   "lods": [
+    {
+     "level": 0,
+     "file": "midrise.glb.gz",
+     "tris": 334,
+     "verts": 455,
+     "bytes": 22633,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/midrise-l1.glb.gz",
+     "tris": 178,
+     "verts": 337,
+     "bytes": 17979,
+     "screen": 0.1
+    }
+   ]
+  },
+  "mr_floor_sign": {
+   "pack": "midrise",
+   "kind": "kit",
+   "class": "building",
+   "radius": 2.667,
+   "lods": [
+    {
+     "level": 0,
+     "file": "midrise.glb.gz",
+     "tris": 232,
+     "verts": 320,
+     "bytes": 22633,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/midrise-l1.glb.gz",
+     "tris": 132,
+     "verts": 260,
+     "bytes": 17979,
+     "screen": 0.1
+    }
+   ]
+  },
+  "mr_shop": {
+   "pack": "midrise",
+   "kind": "kit",
+   "class": "building",
+   "radius": 2.944,
+   "lods": [
+    {
+     "level": 0,
+     "file": "midrise.glb.gz",
+     "tris": 176,
+     "verts": 280,
+     "bytes": 22633,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/midrise-l1.glb.gz",
+     "tris": 120,
+     "verts": 252,
+     "bytes": 17979,
+     "screen": 0.1
+    }
+   ]
+  },
+  "no_floor": {
+   "pack": "nhaong",
+   "kind": "kit",
+   "class": "building",
+   "radius": 2.599,
+   "lods": [
+    {
+     "level": 0,
+     "file": "nhaong.glb.gz",
+     "tris": 480,
+     "verts": 928,
+     "bytes": 35552,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/nhaong-l1.glb.gz",
+     "tris": 408,
+     "verts": 856,
+     "bytes": 30301,
+     "screen": 0.1
+    }
+   ]
+  },
+  "no_floor_balcony": {
+   "pack": "nhaong",
+   "kind": "kit",
+   "class": "building",
+   "radius": 2.686,
+   "lods": [
+    {
+     "level": 0,
+     "file": "nhaong.glb.gz",
+     "tris": 768,
+     "verts": 1098,
+     "bytes": 35552,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/nhaong-l1.glb.gz",
+     "tris": 504,
+     "verts": 650,
+     "bytes": 30301,
+     "screen": 0.1
+    }
+   ]
+  },
+  "no_floor_cage": {
+   "pack": "nhaong",
+   "kind": "kit",
+   "class": "building",
+   "radius": 2.639,
+   "lods": [
+    {
+     "level": 0,
+     "file": "nhaong.glb.gz",
+     "tris": 576,
+     "verts": 814,
+     "bytes": 35552,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/nhaong-l1.glb.gz",
+     "tris": 372,
+     "verts": 482,
+     "bytes": 30301,
+     "screen": 0.1
+    }
+   ]
+  },
+  "no_roof_flat": {
+   "pack": "nhaong",
+   "kind": "kit",
+   "class": "building",
+   "radius": 3.113,
+   "lods": [
+    {
+     "level": 0,
+     "file": "nhaong.glb.gz",
+     "tris": 128,
+     "verts": 168,
+     "bytes": 35552,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/nhaong-l1.glb.gz",
+     "tris": 64,
+     "verts": 125,
+     "bytes": 30301,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/nhaong-l2.glb.gz",
+     "tris": 60,
+     "verts": 114,
+     "bytes": 11889,
+     "screen": 0.04
+    }
+   ]
+  },
+  "no_roof_ngoi": {
+   "pack": "nhaong",
+   "kind": "kit",
+   "class": "building",
+   "radius": 3.306,
+   "lods": [
+    {
+     "level": 0,
+     "file": "nhaong.glb.gz",
+     "tris": 204,
+     "verts": 386,
+     "bytes": 35552,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/nhaong-l1.glb.gz",
+     "tris": 192,
+     "verts": 384,
+     "bytes": 30301,
+     "screen": 0.1
+    }
+   ]
+  },
+  "no_roof_terrace": {
+   "pack": "nhaong",
+   "kind": "kit",
+   "class": "building",
+   "radius": 3.145,
+   "lods": [
+    {
+     "level": 0,
+     "file": "nhaong.glb.gz",
+     "tris": 822,
+     "verts": 849,
+     "bytes": 35552,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/nhaong-l1.glb.gz",
+     "tris": 410,
+     "verts": 701,
+     "bytes": 30301,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/nhaong-l2.glb.gz",
+     "tris": 372,
+     "verts": 642,
+     "bytes": 11889,
+     "screen": 0.04
+    }
+   ]
+  },
+  "no_roof_ton": {
+   "pack": "nhaong",
+   "kind": "kit",
+   "class": "building",
+   "radius": 3.389,
+   "lods": [
+    {
+     "level": 0,
+     "file": "nhaong.glb.gz",
+     "tris": 288,
+     "verts": 384,
+     "bytes": 35552,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/nhaong-l1.glb.gz",
+     "tris": 144,
+     "verts": 221,
+     "bytes": 30301,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/nhaong-l2.glb.gz",
+     "tris": 84,
+     "verts": 153,
+     "bytes": 11889,
+     "screen": 0.04
+    }
+   ]
+  },
+  "no_shop": {
+   "pack": "nhaong",
+   "kind": "kit",
+   "class": "building",
+   "radius": 2.705,
+   "lods": [
+    {
+     "level": 0,
+     "file": "nhaong.glb.gz",
+     "tris": 384,
+     "verts": 344,
+     "bytes": 35552,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/nhaong-l1.glb.gz",
+     "tris": 192,
+     "verts": 344,
+     "bytes": 30301,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/nhaong-l2.glb.gz",
+     "tris": 144,
+     "verts": 288,
+     "bytes": 11889,
+     "screen": 0.04
+    }
+   ]
+  },
+  "old_house": {
+   "pack": "nature",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 4.455,
+   "lods": [
+    {
+     "level": 0,
+     "file": "nature.glb.gz",
+     "tris": 116,
+     "verts": 242,
+     "bytes": 136356,
+     "screen": 0.25
+    }
+   ]
+  },
+  "pagoda_gate_hall": {
+   "pack": "nature",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 8.089,
+   "lods": [
+    {
+     "level": 0,
+     "file": "nature.glb.gz",
+     "tris": 332,
+     "verts": 700,
+     "bytes": 136356,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/nature-l1.glb.gz",
+     "tris": 326,
+     "verts": 697,
+     "bytes": 80096,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/nature-l2.glb.gz",
+     "tris": 234,
+     "verts": 473,
+     "bytes": 29904,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/nature-l3.glb.gz",
+     "tris": 210,
+     "verts": 417,
+     "bytes": 11978,
+     "screen": 0
+    }
+   ]
+  },
+  "pagoda_small": {
+   "pack": "nature",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 3.902,
+   "lods": [
+    {
+     "level": 0,
+     "file": "nature.glb.gz",
+     "tris": 112,
+     "verts": 234,
+     "bytes": 136356,
+     "screen": 0.25
+    }
+   ]
+  },
+  "palm_coconut": {
+   "pack": "trees",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 4.352,
+   "lods": [
+    {
+     "level": 0,
+     "file": "trees.glb.gz",
+     "tris": 888,
+     "verts": 772,
+     "bytes": 67256,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/trees-l1.glb.gz",
+     "tris": 444,
+     "verts": 442,
+     "bytes": 44722,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/trees-l2.glb.gz",
+     "tris": 176,
+     "verts": 338,
+     "bytes": 20074,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/trees-l3.glb.gz",
+     "tris": 132,
+     "verts": 303,
+     "bytes": 3409,
+     "screen": 0
+    }
+   ]
+  },
+  "palm_royal": {
+   "pack": "trees",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 7.499,
+   "lods": [
+    {
+     "level": 0,
+     "file": "trees.glb.gz",
+     "tris": 814,
+     "verts": 750,
+     "bytes": 67256,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/trees-l1.glb.gz",
+     "tris": 407,
+     "verts": 401,
+     "bytes": 44722,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/trees-l2.glb.gz",
+     "tris": 167,
+     "verts": 343,
+     "bytes": 20074,
+     "screen": 0.04
+    }
+   ]
+  },
+  "planter_box": {
+   "pack": "props",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.566,
+   "lods": [
+    {
+     "level": 0,
+     "file": "props.glb.gz",
+     "tris": 440,
+     "verts": 384,
+     "bytes": 40425,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/props-l1.glb.gz",
+     "tris": 220,
+     "verts": 401,
+     "bytes": 34042,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/props-l2.glb.gz",
+     "tris": 156,
+     "verts": 309,
+     "bytes": 22309,
+     "screen": 0.04
+    }
+   ]
+  },
+  "pole_transformer": {
+   "pack": "props",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 5.022,
+   "lods": [
+    {
+     "level": 0,
+     "file": "props.glb.gz",
+     "tris": 792,
+     "verts": 962,
+     "bytes": 40425,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/props-l1.glb.gz",
+     "tris": 396,
+     "verts": 681,
+     "bytes": 34042,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/props-l2.glb.gz",
+     "tris": 158,
+     "verts": 273,
+     "bytes": 22309,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/props-l3.glb.gz",
+     "tris": 72,
+     "verts": 140,
+     "bytes": 8412,
+     "screen": 0
+    }
+   ]
+  },
+  "pot_plant": {
+   "pack": "props",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.647,
+   "lods": [
+    {
+     "level": 0,
+     "file": "props.glb.gz",
+     "tris": 298,
+     "verts": 215,
+     "bytes": 40425,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/props-l1.glb.gz",
+     "tris": 148,
+     "verts": 225,
+     "bytes": 34042,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/props-l2.glb.gz",
+     "tris": 72,
+     "verts": 148,
+     "bytes": 22309,
+     "screen": 0.04
+    }
+   ]
+  },
+  "pot_tall": {
+   "pack": "props",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 1.171,
+   "lods": [
+    {
+     "level": 0,
+     "file": "props.glb.gz",
+     "tris": 296,
+     "verts": 243,
+     "bytes": 40425,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/props-l1.glb.gz",
+     "tris": 148,
+     "verts": 250,
+     "bytes": 34042,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/props-l2.glb.gz",
+     "tris": 94,
+     "verts": 186,
+     "bytes": 22309,
+     "screen": 0.04
+    }
+   ]
+  },
+  "reef_coral_patch": {
+   "pack": "nature",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 1.479,
+   "lods": [
+    {
+     "level": 0,
+     "file": "nature.glb.gz",
+     "tris": 206,
+     "verts": 370,
+     "bytes": 136356,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/nature-l1.glb.gz",
+     "tris": 180,
+     "verts": 342,
+     "bytes": 80096,
+     "screen": 0.1
+    }
+   ]
+  },
+  "rice_paddy_patch_flooded": {
+   "pack": "nature",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 3.113,
+   "lods": [
+    {
+     "level": 0,
+     "file": "nature.glb.gz",
+     "tris": 68,
+     "verts": 96,
+     "bytes": 136356,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/nature-l1.glb.gz",
+     "tris": 36,
+     "verts": 60,
+     "bytes": 80096,
+     "screen": 0.1
+    }
+   ]
+  },
+  "rice_paddy_patch_green": {
+   "pack": "nature",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 3.144,
+   "lods": [
+    {
+     "level": 0,
+     "file": "nature.glb.gz",
+     "tris": 408,
+     "verts": 1072,
+     "bytes": 136356,
+     "screen": 0.25
+    }
+   ]
+  },
+  "rice_paddy_patch_ripe": {
+   "pack": "nature",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 3.164,
+   "lods": [
+    {
+     "level": 0,
+     "file": "nature.glb.gz",
+     "tris": 408,
+     "verts": 1072,
+     "bytes": 136356,
+     "screen": 0.25
+    }
+   ]
+  },
+  "rice_paddy_patch_stubble": {
+   "pack": "nature",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 3.116,
+   "lods": [
+    {
+     "level": 0,
+     "file": "nature.glb.gz",
+     "tris": 408,
+     "verts": 1072,
+     "bytes": 136356,
+     "screen": 0.25
+    }
+   ]
+  },
+  "rice_paddy_patch_young": {
+   "pack": "nature",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 3.119,
+   "lods": [
+    {
+     "level": 0,
+     "file": "nature.glb.gz",
+     "tris": 408,
+     "verts": 1072,
+     "bytes": 136356,
+     "screen": 0.25
+    }
+   ]
+  },
+  "royal_tomb": {
+   "pack": "nature",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 6.22,
+   "lods": [
+    {
+     "level": 0,
+     "file": "nature.glb.gz",
+     "tris": 192,
+     "verts": 370,
+     "bytes": 136356,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/nature-l1.glb.gz",
+     "tris": 180,
+     "verts": 360,
+     "bytes": 80096,
+     "screen": 0.1
+    }
+   ]
+  },
+  "rubber_tree_row": {
+   "pack": "nature",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 7.831,
+   "lods": [
+    {
+     "level": 0,
+     "file": "nature.glb.gz",
+     "tris": 488,
+     "verts": 768,
+     "bytes": 136356,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/nature-l1.glb.gz",
+     "tris": 244,
+     "verts": 418,
+     "bytes": 80096,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/nature-l2.glb.gz",
+     "tris": 192,
+     "verts": 352,
+     "bytes": 29904,
+     "screen": 0.04
+    }
+   ]
+  },
+  "salt_heap": {
+   "pack": "nature",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 1.607,
+   "lods": [
+    {
+     "level": 0,
+     "file": "nature.glb.gz",
+     "tris": 72,
+     "verts": 94,
+     "bytes": 136356,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/nature-l1.glb.gz",
+     "tris": 48,
+     "verts": 77,
+     "bytes": 80096,
+     "screen": 0.1
+    }
+   ]
+  },
+  "seagrass_tuft": {
+   "pack": "nature",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.588,
+   "lods": [
+    {
+     "level": 0,
+     "file": "nature.glb.gz",
+     "tris": 144,
+     "verts": 288,
+     "bytes": 136356,
+     "screen": 0.25
+    }
+   ]
+  },
+  "shrine_small": {
+   "pack": "nature",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 2.514,
+   "lods": [
+    {
+     "level": 0,
+     "file": "nature.glb.gz",
+     "tris": 88,
+     "verts": 186,
+     "bytes": 136356,
+     "screen": 0.25
+    }
+   ]
+  },
+  "sign_frame_h": {
+   "pack": "props",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 1.852,
+   "lods": [
+    {
+     "level": 0,
+     "file": "props.glb.gz",
+     "tris": 56,
+     "verts": 48,
+     "bytes": 40425,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/props-l1.glb.gz",
+     "tris": 28,
+     "verts": 52,
+     "bytes": 34042,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/props-l2.glb.gz",
+     "tris": 24,
+     "verts": 48,
+     "bytes": 22309,
+     "screen": 0.04
+    }
+   ]
+  },
+  "sign_frame_v": {
+   "pack": "props",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 1.355,
+   "lods": [
+    {
+     "level": 0,
+     "file": "props.glb.gz",
+     "tris": 80,
+     "verts": 96,
+     "bytes": 40425,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/props-l1.glb.gz",
+     "tris": 48,
+     "verts": 96,
+     "bytes": 34042,
+     "screen": 0.1
+    }
+   ]
+  },
+  "sign_indicate": {
+   "pack": "nature",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 1.399,
+   "lods": [
+    {
+     "level": 0,
+     "file": "nature.glb.gz",
+     "tris": 92,
+     "verts": 158,
+     "bytes": 136356,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/nature-l1.glb.gz",
+     "tris": 72,
+     "verts": 120,
+     "bytes": 80096,
+     "screen": 0.1
+    }
+   ]
+  },
+  "sign_mandatory": {
+   "pack": "nature",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 1.335,
+   "lods": [
+    {
+     "level": 0,
+     "file": "nature.glb.gz",
+     "tris": 220,
+     "verts": 270,
+     "bytes": 136356,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/nature-l1.glb.gz",
+     "tris": 110,
+     "verts": 146,
+     "bytes": 80096,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/nature-l2.glb.gz",
+     "tris": 72,
+     "verts": 128,
+     "bytes": 29904,
+     "screen": 0.04
+    }
+   ]
+  },
+  "sign_noentry": {
+   "pack": "nature",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 1.335,
+   "lods": [
+    {
+     "level": 0,
+     "file": "nature.glb.gz",
+     "tris": 136,
+     "verts": 172,
+     "bytes": 136356,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/nature-l1.glb.gz",
+     "tris": 68,
+     "verts": 96,
+     "bytes": 80096,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/nature-l2.glb.gz",
+     "tris": 48,
+     "verts": 82,
+     "bytes": 29904,
+     "screen": 0.04
+    }
+   ]
+  },
+  "sign_post_plate": {
+   "pack": "nature",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 1.361,
+   "lods": [
+    {
+     "level": 0,
+     "file": "nature.glb.gz",
+     "tris": 64,
+     "verts": 120,
+     "bytes": 136356,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/nature-l1.glb.gz",
+     "tris": 48,
+     "verts": 92,
+     "bytes": 80096,
+     "screen": 0.1
+    }
+   ]
+  },
+  "sign_prohibit": {
+   "pack": "nature",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 1.335,
+   "lods": [
+    {
+     "level": 0,
+     "file": "nature.glb.gz",
+     "tris": 212,
+     "verts": 252,
+     "bytes": 136356,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/nature-l1.glb.gz",
+     "tris": 106,
+     "verts": 144,
+     "bytes": 80096,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/nature-l2.glb.gz",
+     "tris": 58,
+     "verts": 108,
+     "bytes": 29904,
+     "screen": 0.04
+    }
+   ]
+  },
+  "sign_ql": {
+   "pack": "nature",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 1.512,
+   "lods": [
+    {
+     "level": 0,
+     "file": "nature.glb.gz",
+     "tris": 80,
+     "verts": 120,
+     "bytes": 136356,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/nature-l1.glb.gz",
+     "tris": 48,
+     "verts": 86,
+     "bytes": 80096,
+     "screen": 0.1
+    }
+   ]
+  },
+  "sign_street": {
+   "pack": "nature",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 1.529,
+   "lods": [
+    {
+     "level": 0,
+     "file": "nature.glb.gz",
+     "tris": 72,
+     "verts": 116,
+     "bytes": 136356,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/nature-l1.glb.gz",
+     "tris": 48,
+     "verts": 72,
+     "bytes": 80096,
+     "screen": 0.1
+    }
+   ]
+  },
+  "sign_warn": {
+   "pack": "nature",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 1.449,
+   "lods": [
+    {
+     "level": 0,
+     "file": "nature.glb.gz",
+     "tris": 88,
+     "verts": 152,
+     "bytes": 136356,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/nature-l1.glb.gz",
+     "tris": 72,
+     "verts": 120,
+     "bytes": 80096,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/nature-l2.glb.gz",
+     "tris": 60,
+     "verts": 98,
+     "bytes": 29904,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/nature-l3.glb.gz",
+     "tris": 48,
+     "verts": 75,
+     "bytes": 11978,
+     "screen": 0
+    }
+   ]
+  },
+  "stall_cart": {
+   "pack": "props",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 1.815,
+   "lods": [
+    {
+     "level": 0,
+     "file": "props.glb.gz",
+     "tris": 524,
+     "verts": 526,
+     "bytes": 40425,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/props-l1.glb.gz",
+     "tris": 262,
+     "verts": 418,
+     "bytes": 34042,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/props-l2.glb.gz",
+     "tris": 216,
+     "verts": 358,
+     "bytes": 22309,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/props-l3.glb.gz",
+     "tris": 192,
+     "verts": 294,
+     "bytes": 8412,
+     "screen": 0
+    }
+   ]
+  },
+  "still": {
+   "pack": "nature",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 1.292,
+   "lods": [
+    {
+     "level": 0,
+     "file": "nature.glb.gz",
+     "tris": 164,
+     "verts": 180,
+     "bytes": 136356,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/nature-l1.glb.gz",
+     "tris": 82,
+     "verts": 121,
+     "bytes": 80096,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/nature-l2.glb.gz",
+     "tris": 60,
+     "verts": 108,
+     "bytes": 29904,
+     "screen": 0.04
+    }
+   ]
+  },
+  "stone_block": {
+   "pack": "nature",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 1.57,
+   "lods": [
+    {
+     "level": 0,
+     "file": "nature.glb.gz",
+     "tris": 156,
+     "verts": 120,
+     "bytes": 136356,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/nature-l1.glb.gz",
+     "tris": 78,
+     "verts": 132,
+     "bytes": 80096,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/nature-l2.glb.gz",
+     "tris": 60,
+     "verts": 114,
+     "bytes": 29904,
+     "screen": 0.04
+    }
+   ]
+  },
+  "stool_plastic": {
+   "pack": "props",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.212,
+   "lods": [
+    {
+     "level": 0,
+     "file": "props.glb.gz",
+     "tris": 118,
+     "verts": 97,
+     "bytes": 40425,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/props-l1.glb.gz",
+     "tris": 58,
+     "verts": 60,
+     "bytes": 34042,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/props-l2.glb.gz",
+     "tris": 22,
+     "verts": 38,
+     "bytes": 22309,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/props-l3.glb.gz",
+     "tris": 12,
+     "verts": 26,
+     "bytes": 8412,
+     "screen": 0
+    }
+   ]
+  },
+  "stools_set": {
+   "pack": "props",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.796,
+   "lods": [
+    {
+     "level": 0,
+     "file": "props.glb.gz",
+     "tris": 556,
+     "verts": 572,
+     "bytes": 40425,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/props-l1.glb.gz",
+     "tris": 278,
+     "verts": 395,
+     "bytes": 34042,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/props-l2.glb.gz",
+     "tris": 132,
+     "verts": 267,
+     "bytes": 22309,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/props-l3.glb.gz",
+     "tris": 108,
+     "verts": 214,
+     "bytes": 8412,
+     "screen": 0
+    }
+   ]
+  },
+  "street_lamp": {
+   "pack": "props",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 3.959,
+   "lods": [
+    {
+     "level": 0,
+     "file": "props.glb.gz",
+     "tris": 160,
+     "verts": 156,
+     "bytes": 40425,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/props-l1.glb.gz",
+     "tris": 80,
+     "verts": 115,
+     "bytes": 34042,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/props-l2.glb.gz",
+     "tris": 48,
+     "verts": 95,
+     "bytes": 22309,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/props-l3.glb.gz",
+     "tris": 36,
+     "verts": 72,
+     "bytes": 8412,
+     "screen": 0
+    }
+   ]
+  },
+  "sugarcane_clump": {
+   "pack": "nature",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 2.13,
+   "lods": [
+    {
+     "level": 0,
+     "file": "nature.glb.gz",
+     "tris": 440,
+     "verts": 858,
+     "bytes": 136356,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/nature-l1.glb.gz",
+     "tris": 396,
+     "verts": 814,
+     "bytes": 80096,
+     "screen": 0.1
+    }
+   ]
+  },
+  "table_plastic": {
+   "pack": "props",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.483,
+   "lods": [
+    {
+     "level": 0,
+     "file": "props.glb.gz",
+     "tris": 124,
+     "verts": 168,
+     "bytes": 40425,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/props-l1.glb.gz",
+     "tris": 62,
+     "verts": 132,
+     "bytes": 34042,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/props-l2.glb.gz",
+     "tris": 60,
+     "verts": 128,
+     "bytes": 22309,
+     "screen": 0.04
+    }
+   ]
+  },
+  "tea_bush_row": {
+   "pack": "nature",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 3.424,
+   "lods": [
+    {
+     "level": 0,
+     "file": "nature.glb.gz",
+     "tris": 228,
+     "verts": 366,
+     "bytes": 136356,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/nature-l1.glb.gz",
+     "tris": 120,
+     "verts": 267,
+     "bytes": 80096,
+     "screen": 0.1
+    }
+   ]
+  },
+  "temple_hall": {
+   "pack": "nature",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 5.88,
+   "lods": [
+    {
+     "level": 0,
+     "file": "nature.glb.gz",
+     "tris": 148,
+     "verts": 340,
+     "bytes": 136356,
+     "screen": 0.25
+    }
+   ]
+  },
+  "tree_bang": {
+   "pack": "trees",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 3.349,
+   "lods": [
+    {
+     "level": 0,
+     "file": "trees.glb.gz",
+     "tris": 868,
+     "verts": 987,
+     "bytes": 67256,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/trees-l1.glb.gz",
+     "tris": 434,
+     "verts": 637,
+     "bytes": 44722,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/trees-l2.glb.gz",
+     "tris": 348,
+     "verts": 562,
+     "bytes": 20074,
+     "screen": 0.04
+    }
+   ]
+  },
+  "tree_dau": {
+   "pack": "trees",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 7.874,
+   "lods": [
+    {
+     "level": 0,
+     "file": "trees.glb.gz",
+     "tris": 434,
+     "verts": 473,
+     "bytes": 67256,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/trees-l1.glb.gz",
+     "tris": 216,
+     "verts": 382,
+     "bytes": 44722,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/trees-l2.glb.gz",
+     "tris": 156,
+     "verts": 305,
+     "bytes": 20074,
+     "screen": 0.04
+    }
+   ]
+  },
+  "tree_sao": {
+   "pack": "trees",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 6.987,
+   "lods": [
+    {
+     "level": 0,
+     "file": "trees.glb.gz",
+     "tris": 416,
+     "verts": 346,
+     "bytes": 67256,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/trees-l1.glb.gz",
+     "tris": 208,
+     "verts": 366,
+     "bytes": 44722,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/trees-l2.glb.gz",
+     "tris": 144,
+     "verts": 300,
+     "bytes": 20074,
+     "screen": 0.04
+    }
+   ]
+  },
+  "tw_crown": {
+   "pack": "midrise",
+   "kind": "kit",
+   "class": "building",
+   "radius": 2.504,
+   "lods": [
+    {
+     "level": 0,
+     "file": "midrise.glb.gz",
+     "tris": 108,
+     "verts": 204,
+     "bytes": 22633,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/midrise-l1.glb.gz",
+     "tris": 84,
+     "verts": 180,
+     "bytes": 17979,
+     "screen": 0.1
+    }
+   ]
+  },
+  "tw_fins": {
+   "pack": "midrise",
+   "kind": "kit",
+   "class": "building",
+   "radius": 7.482,
+   "lods": [
+    {
+     "level": 0,
+     "file": "midrise.glb.gz",
+     "tris": 204,
+     "verts": 408,
+     "bytes": 22633,
+     "screen": 0.25
+    }
+   ]
+  },
+  "tw_glass": {
+   "pack": "midrise",
+   "kind": "kit",
+   "class": "building",
+   "radius": 7.475,
+   "lods": [
+    {
+     "level": 0,
+     "file": "midrise.glb.gz",
+     "tris": 192,
+     "verts": 384,
+     "bytes": 22633,
+     "screen": 0.25
+    }
+   ]
+  },
+  "tw_lobby": {
+   "pack": "midrise",
+   "kind": "kit",
+   "class": "building",
+   "radius": 3.759,
+   "lods": [
+    {
+     "level": 0,
+     "file": "midrise.glb.gz",
+     "tris": 96,
+     "verts": 186,
+     "bytes": 22633,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/midrise-l1.glb.gz",
+     "tris": 84,
+     "verts": 174,
+     "bytes": 17979,
+     "screen": 0.1
+    }
+   ]
+  },
+  "veh_bagac": {
+   "pack": "vehicles2",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 1.511,
+   "lods": [
+    {
+     "level": 0,
+     "file": "vehicles2.glb.gz",
+     "tris": 1366,
+     "verts": 1331,
+     "bytes": 201809,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/vehicles2-l1.glb.gz",
+     "tris": 682,
+     "verts": 1062,
+     "bytes": 153012,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/vehicles2-l2.glb.gz",
+     "tris": 384,
+     "verts": 749,
+     "bytes": 97772,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/vehicles2-l3.glb.gz",
+     "tris": 348,
+     "verts": 679,
+     "bytes": 71602,
+     "screen": 0
+    }
+   ]
+  },
+  "veh_bicycle": {
+   "pack": "vehicles",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 1.253,
+   "lods": [
+    {
+     "level": 0,
+     "file": "vehicles.glb.gz",
+     "tris": 994,
+     "verts": 973,
+     "bytes": 149850,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/vehicles-l1.glb.gz",
+     "tris": 496,
+     "verts": 735,
+     "bytes": 124691,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/vehicles-l2.glb.gz",
+     "tris": 264,
+     "verts": 454,
+     "bytes": 88951,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/vehicles-l3.glb.gz",
+     "tris": 216,
+     "verts": 360,
+     "bytes": 70885,
+     "screen": 0
+    }
+   ]
+  },
+  "veh_boxtruck": {
+   "pack": "vehicles",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 3.988,
+   "lods": [
+    {
+     "level": 0,
+     "file": "vehicles.glb.gz",
+     "tris": 628,
+     "verts": 760,
+     "bytes": 149850,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/vehicles-l1.glb.gz",
+     "tris": 314,
+     "verts": 533,
+     "bytes": 124691,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/vehicles-l2.glb.gz",
+     "tris": 228,
+     "verts": 456,
+     "bytes": 88951,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/vehicles-l3.glb.gz",
+     "tris": 180,
+     "verts": 351,
+     "bytes": 70885,
+     "screen": 0
+    }
+   ]
+  },
+  "veh_brt": {
+   "pack": "vehicles2",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 6.237,
+   "lods": [
+    {
+     "level": 0,
+     "file": "vehicles2.glb.gz",
+     "tris": 512,
+     "verts": 632,
+     "bytes": 201809,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/vehicles2-l1.glb.gz",
+     "tris": 256,
+     "verts": 417,
+     "bytes": 153012,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/vehicles2-l2.glb.gz",
+     "tris": 192,
+     "verts": 371,
+     "bytes": 97772,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/vehicles2-l3.glb.gz",
+     "tris": 144,
+     "verts": 275,
+     "bytes": 71602,
+     "screen": 0
+    }
+   ]
+  },
+  "veh_bus": {
+   "pack": "vehicles",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 5.511,
+   "lods": [
+    {
+     "level": 0,
+     "file": "vehicles.glb.gz",
+     "tris": 524,
+     "verts": 656,
+     "bytes": 149850,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/vehicles-l1.glb.gz",
+     "tris": 262,
+     "verts": 457,
+     "bytes": 124691,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/vehicles-l2.glb.gz",
+     "tris": 204,
+     "verts": 403,
+     "bytes": 88951,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/vehicles-l3.glb.gz",
+     "tris": 156,
+     "verts": 295,
+     "bytes": 70885,
+     "screen": 0
+    }
+   ]
+  },
+  "veh_cargo": {
+   "pack": "vehicles",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 1.28,
+   "lods": [
+    {
+     "level": 0,
+     "file": "vehicles.glb.gz",
+     "tris": 1746,
+     "verts": 1411,
+     "bytes": 149850,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/vehicles-l1.glb.gz",
+     "tris": 872,
+     "verts": 1077,
+     "bytes": 124691,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/vehicles-l2.glb.gz",
+     "tris": 456,
+     "verts": 821,
+     "bytes": 88951,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/vehicles-l3.glb.gz",
+     "tris": 372,
+     "verts": 708,
+     "bytes": 70885,
+     "screen": 0
+    }
+   ]
+  },
+  "veh_coach": {
+   "pack": "vehicles",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 6.322,
+   "lods": [
+    {
+     "level": 0,
+     "file": "vehicles.glb.gz",
+     "tris": 612,
+     "verts": 768,
+     "bytes": 149850,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/vehicles-l1.glb.gz",
+     "tris": 306,
+     "verts": 531,
+     "bytes": 124691,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/vehicles-l2.glb.gz",
+     "tris": 252,
+     "verts": 493,
+     "bytes": 88951,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/vehicles-l3.glb.gz",
+     "tris": 180,
+     "verts": 350,
+     "bytes": 70885,
+     "screen": 0
+    }
+   ]
+  },
+  "veh_congnong": {
+   "pack": "vehicles2",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 2.006,
+   "lods": [
+    {
+     "level": 0,
+     "file": "vehicles2.glb.gz",
+     "tris": 1690,
+     "verts": 1603,
+     "bytes": 201809,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/vehicles2-l1.glb.gz",
+     "tris": 844,
+     "verts": 1112,
+     "bytes": 153012,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/vehicles2-l2.glb.gz",
+     "tris": 504,
+     "verts": 867,
+     "bytes": 97772,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/vehicles2-l3.glb.gz",
+     "tris": 456,
+     "verts": 792,
+     "bytes": 71602,
+     "screen": 0
+    }
+   ]
+  },
+  "veh_container": {
+   "pack": "vehicles",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 6.577,
+   "lods": [
+    {
+     "level": 0,
+     "file": "vehicles.glb.gz",
+     "tris": 1624,
+     "verts": 2240,
+     "bytes": 149850,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/vehicles-l1.glb.gz",
+     "tris": 816,
+     "verts": 1440,
+     "bytes": 124691,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/vehicles-l2.glb.gz",
+     "tris": 768,
+     "verts": 1341,
+     "bytes": 88951,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/vehicles-l3.glb.gz",
+     "tris": 648,
+     "verts": 1120,
+     "bytes": 70885,
+     "screen": 0
+    }
+   ]
+  },
+  "veh_courier": {
+   "pack": "vehicles2",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 1.216,
+   "lods": [
+    {
+     "level": 0,
+     "file": "vehicles2.glb.gz",
+     "tris": 1322,
+     "verts": 1065,
+     "bytes": 201809,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/vehicles2-l1.glb.gz",
+     "tris": 660,
+     "verts": 874,
+     "bytes": 153012,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/vehicles2-l2.glb.gz",
+     "tris": 336,
+     "verts": 611,
+     "bytes": 97772,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/vehicles2-l3.glb.gz",
+     "tris": 240,
+     "verts": 440,
+     "bytes": 71602,
+     "screen": 0
+    }
+   ]
+  },
+  "veh_delivery": {
+   "pack": "vehicles",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 1.231,
+   "lods": [
+    {
+     "level": 0,
+     "file": "vehicles.glb.gz",
+     "tris": 1322,
+     "verts": 1065,
+     "bytes": 149850,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/vehicles-l1.glb.gz",
+     "tris": 660,
+     "verts": 879,
+     "bytes": 124691,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/vehicles-l2.glb.gz",
+     "tris": 336,
+     "verts": 633,
+     "bytes": 88951,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/vehicles-l3.glb.gz",
+     "tris": 240,
+     "verts": 469,
+     "bytes": 70885,
+     "screen": 0
+    }
+   ]
+  },
+  "veh_escooter": {
+   "pack": "vehicles",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 1.187,
+   "lods": [
+    {
+     "level": 0,
+     "file": "vehicles.glb.gz",
+     "tris": 1258,
+     "verts": 1005,
+     "bytes": 149850,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/vehicles-l1.glb.gz",
+     "tris": 628,
+     "verts": 813,
+     "bytes": 124691,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/vehicles-l2.glb.gz",
+     "tris": 312,
+     "verts": 564,
+     "bytes": 88951,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/vehicles-l3.glb.gz",
+     "tris": 216,
+     "verts": 399,
+     "bytes": 70885,
+     "screen": 0
+    }
+   ]
+  },
+  "veh_hatch": {
+   "pack": "vehicles",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 2.143,
+   "lods": [
+    {
+     "level": 0,
+     "file": "vehicles.glb.gz",
+     "tris": 900,
+     "verts": 938,
+     "bytes": 149850,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/vehicles-l1.glb.gz",
+     "tris": 450,
+     "verts": 619,
+     "bytes": 124691,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/vehicles-l2.glb.gz",
+     "tris": 300,
+     "verts": 507,
+     "bytes": 88951,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/vehicles-l3.glb.gz",
+     "tris": 252,
+     "verts": 420,
+     "bytes": 70885,
+     "screen": 0
+    }
+   ]
+  },
+  "veh_moto_chicken": {
+   "pack": "vehicles2",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 1.206,
+   "lods": [
+    {
+     "level": 0,
+     "file": "vehicles2.glb.gz",
+     "tris": 2004,
+     "verts": 1718,
+     "bytes": 201809,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/vehicles2-l1.glb.gz",
+     "tris": 1002,
+     "verts": 1402,
+     "bytes": 153012,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/vehicles2-l2.glb.gz",
+     "tris": 516,
+     "verts": 911,
+     "bytes": 97772,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/vehicles2-l3.glb.gz",
+     "tris": 324,
+     "verts": 538,
+     "bytes": 71602,
+     "screen": 0
+    }
+   ]
+  },
+  "veh_moto_foam": {
+   "pack": "vehicles2",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 1.431,
+   "lods": [
+    {
+     "level": 0,
+     "file": "vehicles2.glb.gz",
+     "tris": 1614,
+     "verts": 1361,
+     "bytes": 201809,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/vehicles2-l1.glb.gz",
+     "tris": 806,
+     "verts": 1145,
+     "bytes": 153012,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/vehicles2-l2.glb.gz",
+     "tris": 456,
+     "verts": 839,
+     "bytes": 97772,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/vehicles2-l3.glb.gz",
+     "tris": 370,
+     "verts": 709,
+     "bytes": 71602,
+     "screen": 0
+    }
+   ]
+  },
+  "veh_moto_kumquat": {
+   "pack": "vehicles2",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 1.48,
+   "lods": [
+    {
+     "level": 0,
+     "file": "vehicles2.glb.gz",
+     "tris": 2206,
+     "verts": 1817,
+     "bytes": 201809,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/vehicles2-l1.glb.gz",
+     "tris": 1102,
+     "verts": 1532,
+     "bytes": 153012,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/vehicles2-l2.glb.gz",
+     "tris": 440,
+     "verts": 730,
+     "bytes": 97772,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/vehicles2-l3.glb.gz",
+     "tris": 312,
+     "verts": 566,
+     "bytes": 71602,
+     "screen": 0
+    }
+   ]
+  },
+  "veh_moto_peach": {
+   "pack": "vehicles2",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 1.476,
+   "lods": [
+    {
+     "level": 0,
+     "file": "vehicles2.glb.gz",
+     "tris": 2150,
+     "verts": 1865,
+     "bytes": 201809,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/vehicles2-l1.glb.gz",
+     "tris": 1074,
+     "verts": 1756,
+     "bytes": 153012,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/vehicles2-l2.glb.gz",
+     "tris": 672,
+     "verts": 1238,
+     "bytes": 97772,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/vehicles2-l3.glb.gz",
+     "tris": 348,
+     "verts": 645,
+     "bytes": 71602,
+     "screen": 0
+    }
+   ]
+  },
+  "veh_mpv": {
+   "pack": "vehicles",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 2.497,
+   "lods": [
+    {
+     "level": 0,
+     "file": "vehicles.glb.gz",
+     "tris": 900,
+     "verts": 940,
+     "bytes": 149850,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/vehicles-l1.glb.gz",
+     "tris": 450,
+     "verts": 655,
+     "bytes": 124691,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/vehicles-l2.glb.gz",
+     "tris": 300,
+     "verts": 502,
+     "bytes": 88951,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/vehicles-l3.glb.gz",
+     "tris": 180,
+     "verts": 299,
+     "bytes": 70885,
+     "screen": 0
+    }
+   ]
+  },
+  "veh_pickup": {
+   "pack": "vehicles",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 2.745,
+   "lods": [
+    {
+     "level": 0,
+     "file": "vehicles.glb.gz",
+     "tris": 924,
+     "verts": 990,
+     "bytes": 149850,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/vehicles-l1.glb.gz",
+     "tris": 462,
+     "verts": 711,
+     "bytes": 124691,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/vehicles-l2.glb.gz",
+     "tris": 324,
+     "verts": 543,
+     "bytes": 88951,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/vehicles-l3.glb.gz",
+     "tris": 204,
+     "verts": 332,
+     "bytes": 70885,
+     "screen": 0
+    }
+   ]
+  },
+  "veh_rain_scooter": {
+   "pack": "vehicles2",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 1.225,
+   "lods": [
+    {
+     "level": 0,
+     "file": "vehicles2.glb.gz",
+     "tris": 1406,
+     "verts": 1131,
+     "bytes": 201809,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/vehicles2-l1.glb.gz",
+     "tris": 702,
+     "verts": 893,
+     "bytes": 153012,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/vehicles2-l2.glb.gz",
+     "tris": 348,
+     "verts": 615,
+     "bytes": 97772,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/vehicles2-l3.glb.gz",
+     "tris": 252,
+     "verts": 468,
+     "bytes": 71602,
+     "screen": 0
+    }
+   ]
+  },
+  "veh_ridehail": {
+   "pack": "vehicles2",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 1.207,
+   "lods": [
+    {
+     "level": 0,
+     "file": "vehicles2.glb.gz",
+     "tris": 1588,
+     "verts": 1274,
+     "bytes": 201809,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/vehicles2-l1.glb.gz",
+     "tris": 794,
+     "verts": 991,
+     "bytes": 153012,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/vehicles2-l2.glb.gz",
+     "tris": 372,
+     "verts": 698,
+     "bytes": 97772,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/vehicles2-l3.glb.gz",
+     "tris": 276,
+     "verts": 530,
+     "bytes": 71602,
+     "screen": 0
+    }
+   ]
+  },
+  "veh_schoolbus": {
+   "pack": "vehicles2",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 4.018,
+   "lods": [
+    {
+     "level": 0,
+     "file": "vehicles2.glb.gz",
+     "tris": 456,
+     "verts": 584,
+     "bytes": 201809,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/vehicles2-l1.glb.gz",
+     "tris": 228,
+     "verts": 415,
+     "bytes": 153012,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/vehicles2-l2.glb.gz",
+     "tris": 168,
+     "verts": 318,
+     "bytes": 97772,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/vehicles2-l3.glb.gz",
+     "tris": 120,
+     "verts": 224,
+     "bytes": 71602,
+     "screen": 0
+    }
+   ]
+  },
+  "veh_scooter": {
+   "pack": "vehicles",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 1.207,
+   "lods": [
+    {
+     "level": 0,
+     "file": "vehicles.glb.gz",
+     "tris": 1266,
+     "verts": 1017,
+     "bytes": 149850,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/vehicles-l1.glb.gz",
+     "tris": 632,
+     "verts": 825,
+     "bytes": 124691,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/vehicles-l2.glb.gz",
+     "tris": 312,
+     "verts": 577,
+     "bytes": 88951,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/vehicles-l3.glb.gz",
+     "tris": 216,
+     "verts": 419,
+     "bytes": 70885,
+     "screen": 0
+    }
+   ]
+  },
+  "veh_sedan": {
+   "pack": "vehicles",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 2.413,
+   "lods": [
+    {
+     "level": 0,
+     "file": "vehicles.glb.gz",
+     "tris": 900,
+     "verts": 938,
+     "bytes": 149850,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/vehicles-l1.glb.gz",
+     "tris": 450,
+     "verts": 642,
+     "bytes": 124691,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/vehicles-l2.glb.gz",
+     "tris": 300,
+     "verts": 507,
+     "bytes": 88951,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/vehicles-l3.glb.gz",
+     "tris": 204,
+     "verts": 356,
+     "bytes": 70885,
+     "screen": 0
+    }
+   ]
+  },
+  "veh_sport": {
+   "pack": "vehicles",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 1.246,
+   "lods": [
+    {
+     "level": 0,
+     "file": "vehicles.glb.gz",
+     "tris": 1408,
+     "verts": 1192,
+     "bytes": 149850,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/vehicles-l1.glb.gz",
+     "tris": 704,
+     "verts": 909,
+     "bytes": 124691,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/vehicles-l2.glb.gz",
+     "tris": 348,
+     "verts": 641,
+     "bytes": 88951,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/vehicles-l3.glb.gz",
+     "tris": 264,
+     "verts": 498,
+     "bytes": 70885,
+     "screen": 0
+    }
+   ]
+  },
+  "veh_suv": {
+   "pack": "vehicles",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 2.491,
+   "lods": [
+    {
+     "level": 0,
+     "file": "vehicles.glb.gz",
+     "tris": 924,
+     "verts": 988,
+     "bytes": 149850,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/vehicles-l1.glb.gz",
+     "tris": 462,
+     "verts": 674,
+     "bytes": 124691,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/vehicles-l2.glb.gz",
+     "tris": 324,
+     "verts": 519,
+     "bytes": 88951,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/vehicles-l3.glb.gz",
+     "tris": 252,
+     "verts": 437,
+     "bytes": 70885,
+     "screen": 0
+    }
+   ]
+  },
+  "veh_taxi": {
+   "pack": "vehicles",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 2.379,
+   "lods": [
+    {
+     "level": 0,
+     "file": "vehicles.glb.gz",
+     "tris": 956,
+     "verts": 986,
+     "bytes": 149850,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/vehicles-l1.glb.gz",
+     "tris": 478,
+     "verts": 690,
+     "bytes": 124691,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/vehicles-l2.glb.gz",
+     "tris": 324,
+     "verts": 555,
+     "bytes": 88951,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/vehicles-l3.glb.gz",
+     "tris": 276,
+     "verts": 464,
+     "bytes": 70885,
+     "screen": 0
+    }
+   ]
+  },
+  "veh_underbone": {
+   "pack": "vehicles",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 1.199,
+   "lods": [
+    {
+     "level": 0,
+     "file": "vehicles.glb.gz",
+     "tris": 1326,
+     "verts": 1169,
+     "bytes": 149850,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/vehicles-l1.glb.gz",
+     "tris": 662,
+     "verts": 937,
+     "bytes": 124691,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/vehicles-l2.glb.gz",
+     "tris": 360,
+     "verts": 673,
+     "bytes": 88951,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/vehicles-l3.glb.gz",
+     "tris": 276,
+     "verts": 534,
+     "bytes": 70885,
+     "screen": 0
+    }
+   ]
+  },
+  "veh_xebo": {
+   "pack": "vehicles2",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 2.143,
+   "lods": [
+    {
+     "level": 0,
+     "file": "vehicles2.glb.gz",
+     "tris": 1586,
+     "verts": 1501,
+     "bytes": 201809,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/vehicles2-l1.glb.gz",
+     "tris": 792,
+     "verts": 1069,
+     "bytes": 153012,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/vehicles2-l2.glb.gz",
+     "tris": 384,
+     "verts": 626,
+     "bytes": 97772,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/vehicles2-l3.glb.gz",
+     "tris": 348,
+     "verts": 572,
+     "bytes": 71602,
+     "screen": 0
+    }
+   ]
+  },
+  "veh_xeom": {
+   "pack": "vehicles2",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 1.199,
+   "lods": [
+    {
+     "level": 0,
+     "file": "vehicles2.glb.gz",
+     "tris": 1648,
+     "verts": 1426,
+     "bytes": 201809,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/vehicles2-l1.glb.gz",
+     "tris": 824,
+     "verts": 1105,
+     "bytes": 153012,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/vehicles2-l2.glb.gz",
+     "tris": 420,
+     "verts": 780,
+     "bytes": 97772,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/vehicles2-l3.glb.gz",
+     "tris": 336,
+     "verts": 642,
+     "bytes": 71602,
+     "screen": 0
+    }
+   ]
+  },
+  "veh_xichlo": {
+   "pack": "vehicles",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 1.519,
+   "lods": [
+    {
+     "level": 0,
+     "file": "vehicles.glb.gz",
+     "tris": 1312,
+     "verts": 1075,
+     "bytes": 149850,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/vehicles-l1.glb.gz",
+     "tris": 656,
+     "verts": 853,
+     "bytes": 124691,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/vehicles-l2.glb.gz",
+     "tris": 300,
+     "verts": 579,
+     "bytes": 88951,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/vehicles-l3.glb.gz",
+     "tris": 264,
+     "verts": 483,
+     "bytes": 70885,
+     "screen": 0
+    }
+   ]
+  },
+  "walker_aobaba": {
+   "pack": "people",
+   "kind": "kit",
+   "class": "human",
+   "radius": 0.864,
+   "lods": [
+    {
+     "level": 0,
+     "file": "people.glb.gz",
+     "tris": 1474,
+     "verts": 1193,
+     "bytes": 54413,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/people-l1.glb.gz",
+     "tris": 736,
+     "verts": 953,
+     "bytes": 54633,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/people-l2.glb.gz",
+     "tris": 348,
+     "verts": 503,
+     "bytes": 30690,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/people-l3.glb.gz",
+     "tris": 204,
+     "verts": 339,
+     "bytes": 23298,
+     "screen": 0
+    }
+   ]
+  },
+  "walker_aodai": {
+   "pack": "people",
+   "kind": "kit",
+   "class": "human",
+   "radius": 0.864,
+   "lods": [
+    {
+     "level": 0,
+     "file": "people.glb.gz",
+     "tris": 1366,
+     "verts": 937,
+     "bytes": 54413,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/people-l1.glb.gz",
+     "tris": 682,
+     "verts": 742,
+     "bytes": 54633,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/people-l2.glb.gz",
+     "tris": 272,
+     "verts": 440,
+     "bytes": 30690,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/people-l3.glb.gz",
+     "tris": 228,
+     "verts": 382,
+     "bytes": 23298,
+     "screen": 0
+    }
+   ]
+  },
+  "walker_base": {
+   "pack": "people",
+   "kind": "kit",
+   "class": "human",
+   "radius": 0.864,
+   "lods": [
+    {
+     "level": 0,
+     "file": "people.glb.gz",
+     "tris": 1186,
+     "verts": 801,
+     "bytes": 54413,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/people-l1.glb.gz",
+     "tris": 592,
+     "verts": 620,
+     "bytes": 54633,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/people-l2.glb.gz",
+     "tris": 236,
+     "verts": 352,
+     "bytes": 30690,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/people-l3.glb.gz",
+     "tris": 180,
+     "verts": 284,
+     "bytes": 23298,
+     "screen": 0
+    }
+   ]
+  },
+  "walker_elderly": {
+   "pack": "people",
+   "kind": "kit",
+   "class": "human",
+   "radius": 0.842,
+   "lods": [
+    {
+     "level": 0,
+     "file": "people.glb.gz",
+     "tris": 1322,
+     "verts": 905,
+     "bytes": 54413,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/people-l1.glb.gz",
+     "tris": 660,
+     "verts": 683,
+     "bytes": 54633,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/people-l2.glb.gz",
+     "tris": 264,
+     "verts": 367,
+     "bytes": 30690,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/people-l3.glb.gz",
+     "tris": 204,
+     "verts": 322,
+     "bytes": 23298,
+     "screen": 0
+    }
+   ]
+  },
+  "walker_hivis": {
+   "pack": "people",
+   "kind": "kit",
+   "class": "human",
+   "radius": 0.876,
+   "lods": [
+    {
+     "level": 0,
+     "file": "people.glb.gz",
+     "tris": 1362,
+     "verts": 971,
+     "bytes": 54413,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/people-l1.glb.gz",
+     "tris": 680,
+     "verts": 687,
+     "bytes": 54633,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/people-l2.glb.gz",
+     "tris": 272,
+     "verts": 391,
+     "bytes": 30690,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/people-l3.glb.gz",
+     "tris": 192,
+     "verts": 313,
+     "bytes": 23298,
+     "screen": 0
+    }
+   ]
+  },
+  "walker_nonla": {
+   "pack": "people",
+   "kind": "kit",
+   "class": "human",
+   "radius": 0.943,
+   "lods": [
+    {
+     "level": 0,
+     "file": "people.glb.gz",
+     "tris": 1476,
+     "verts": 1012,
+     "bytes": 54413,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/people-l1.glb.gz",
+     "tris": 738,
+     "verts": 757,
+     "bytes": 54633,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/people-l2.glb.gz",
+     "tris": 294,
+     "verts": 425,
+     "bytes": 30690,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/people-l3.glb.gz",
+     "tris": 156,
+     "verts": 268,
+     "bytes": 23298,
+     "screen": 0
+    }
+   ]
+  },
+  "walker_office": {
+   "pack": "people",
+   "kind": "kit",
+   "class": "human",
+   "radius": 0.865,
+   "lods": [
+    {
+     "level": 0,
+     "file": "people.glb.gz",
+     "tris": 1286,
+     "verts": 879,
+     "bytes": 54413,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/people-l1.glb.gz",
+     "tris": 642,
+     "verts": 701,
+     "bytes": 54633,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/people-l2.glb.gz",
+     "tris": 256,
+     "verts": 387,
+     "bytes": 30690,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/people-l3.glb.gz",
+     "tris": 216,
+     "verts": 337,
+     "bytes": 23298,
+     "screen": 0
+    }
+   ]
+  },
+  "walker_school": {
+   "pack": "people",
+   "kind": "kit",
+   "class": "human",
+   "radius": 0.78,
+   "lods": [
+    {
+     "level": 0,
+     "file": "people.glb.gz",
+     "tris": 1234,
+     "verts": 837,
+     "bytes": 54413,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/people-l1.glb.gz",
+     "tris": 616,
+     "verts": 643,
+     "bytes": 54633,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/people-l2.glb.gz",
+     "tris": 246,
+     "verts": 372,
+     "bytes": 30690,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/people-l3.glb.gz",
+     "tris": 204,
+     "verts": 330,
+     "bytes": 23298,
+     "screen": 0
+    }
+   ]
+  },
+  "water_tank_h": {
+   "pack": "props",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 1.043,
+   "lods": [
+    {
+     "level": 0,
+     "file": "props.glb.gz",
+     "tris": 320,
+     "verts": 322,
+     "bytes": 40425,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/props-l1.glb.gz",
+     "tris": 160,
+     "verts": 216,
+     "bytes": 34042,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/props-l2.glb.gz",
+     "tris": 108,
+     "verts": 142,
+     "bytes": 22309,
+     "screen": 0.04
+    }
+   ]
+  },
+  "water_tank_v": {
+   "pack": "props",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 1.007,
+   "lods": [
+    {
+     "level": 0,
+     "file": "props.glb.gz",
+     "tris": 218,
+     "verts": 205,
+     "bytes": 40425,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/props-l1.glb.gz",
+     "tris": 108,
+     "verts": 132,
+     "bytes": 34042,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/props-l2.glb.gz",
+     "tris": 48,
+     "verts": 78,
+     "bytes": 22309,
+     "screen": 0.04
+    }
+   ]
+  },
+  "waterfall": {
+   "pack": "nature",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 4.616,
+   "lods": [
+    {
+     "level": 0,
+     "file": "nature.glb.gz",
+     "tris": 312,
+     "verts": 484,
+     "bytes": 136356,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/nature-l1.glb.gz",
+     "tris": 168,
+     "verts": 328,
+     "bytes": 80096,
+     "screen": 0.1
+    }
+   ]
+  },
+  "workbench": {
+   "pack": "nature",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 1.239,
+   "lods": [
+    {
+     "level": 0,
+     "file": "nature.glb.gz",
+     "tris": 96,
+     "verts": 192,
+     "bytes": 136356,
+     "screen": 0.25
     }
    ]
   }

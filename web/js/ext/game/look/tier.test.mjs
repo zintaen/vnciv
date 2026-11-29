@@ -1,7 +1,7 @@
 // node web/js/ext/game/look/tier.test.mjs — device tiers and the adaptive quality ladder (look/tier.js).
 import assert from "node:assert/strict";
 import { classify, fromProbe, readPref, median, Adapt } from "./tier.js";
-import { lodLevel } from "./lod.js";
+import { lodLevel, lodBands, lodFade } from "./lod.js";
 import { readFileSync } from "node:fs";
 
 // the stored choice: old values map onto the three options
@@ -61,6 +61,13 @@ assert.equal(at(2000), 3);
 assert.equal(at(20, 1080, "clean"), 1); // one coarser
 assert.equal(at(2000, 1080, "clean"), 3); // (never past the last)
 assert.ok(at(60, 540) <= at(60, 1080)); // smaller views switch sooner (finer per fraction)
+// bands agree with lodLevel at every distance, both tiers; fades meet at the edges
+for (const tier of ["real", "clean"]) {
+  const B = lodBands(E, { fovY: fov, viewH: 1080, tier });
+  for (let d = 1; d < 3000; d *= 1.07) assert.equal(B.find((b) => d >= b.from && d < b.to).level, at(d, 1080, tier), `${tier} ${d}`);
+  for (let i = 1; i < B.length; i++) { const a = lodFade(B[i - 1]), b = lodFade(B[i]); assert.deepEqual([a[2], a[3]], [b[0], b[1]]); }
+}
+assert.deepEqual(lodFade({ from: 0, to: Infinity }), [0, 0, 0, 0]);
 for (const [n, e] of Object.entries(man.assets)) {
   assert.ok(e.lods[0].level === 0 && e.lods.every((l, i) => !i || l.tris < e.lods[i - 1].tris), `${n}: levels get coarser`);
   assert.ok(e.lods[0].tris <= man.budgets.classes[e.class].tris, `${n}: LOD0 within its class cap`);

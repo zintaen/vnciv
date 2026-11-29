@@ -11,8 +11,19 @@ def _pad(b, ch=b"\0"):
     return b + ch * (-len(b) % 4)
 
 
+def _quant(v, meta):
+    """A float tuple → the accessor's component values (normalized integers scaled; floats kept)."""
+    ct, s = meta["componentType"], _NORM.get(meta["componentType"]) if meta.get("normalized") else None
+    if ct == FLOAT:
+        return tuple(float(x) for x in v)
+    lo = -s if ct in (SHORT, BYTE) else 0
+    return tuple(max(lo, min(s, round(x * s))) if s else round(x) for x in v)
+
+
 def write_glb(records, path, extras=None):
-    """records: [{name, loops: [(pos, nrm, rgba)…], tris: [(a, b, c)…], …extras}] → bytes written to path."""
+    """records: [{name, loops: [(pos, nrm, rgba)…], tris: [(a, b, c)…], attrs?: {NAME: {componentType, normalized,
+    type, values: [per loop]}}, …extras}] → bytes written to path. attrs: extra vertex attributes kept as they were
+    read (e.g. a pack's "_RM" roughness/metalness), welded with the rest."""
     bin_, views, accs, meshes, nodes = bytearray(), [], [], [], []
 
     def view(data, stride=None, target=None):
@@ -33,13 +44,17 @@ def write_glb(records, path, extras=None):
         ctr = [(lo[i] + hi[i]) / 2 for i in range(3)]
         half = [max((hi[i] - lo[i]) / 2, 1e-4) for i in range(3)]
         index_of, P, N, Cc, remap = {}, [], [], [], []
-        for pos, nrm, rgba in r["loops"]:
+        X = {k: [] for k in r.get("attrs", {})}
+        for li, (pos, nrm, rgba) in enumerate(r["loops"]):
             q = tuple(max(-32767, min(32767, round((pos[i] - ctr[i]) / half[i] * 32767))) for i in range(3))
             n = tuple(max(-127, min(127, round(c * 127))) for c in nrm)
             c = tuple(max(0, min(255, round(x * 255))) for x in rgba)
-            k = (q, n, c)
+            xs = tuple(_quant(a["values"][li], a) for a in r.get("attrs", {}).values())
+            k = (q, n, c, xs)
             if k not in index_of:
                 index_of[k] = len(P); P.append(q); N.append(n); Cc.append(c)
+                for name, v in zip(X, xs):
+                    X[name].append(v)
             remap.append(index_of[k])
         idx = [remap[i] for t in r["tris"] for i in t]
         big = len(P) > 65535
@@ -55,7 +70,17 @@ def write_glb(records, path, extras=None):
             {"bufferView": cv, "componentType": UBYTE, "normalized": True, "count": len(Cc), "type": "VEC4"},
             {"bufferView": iv, "componentType": UINT if big else USHORT, "count": len(idx), "type": "SCALAR"},
         ]
-        meshes.append({"name": r["name"], "primitives": [{"attributes": {"POSITION": a0, "NORMAL": a0 + 1, "COLOR_0": a0 + 2}, "indices": a0 + 3}]})
+        attributes = {"POSITION": a0, "NORMAL": a0 + 1, "COLOR_0": a0 + 2}
+        for name, vals in X.items():
+            m = r["attrs"][name]
+            f = _FMT[m["componentType"]]
+            el = struct.calcsize(f) * _WIDTH[m["type"]]
+            stride = el + (-el % 4)  # (vertex attribute elements start on 4-byte boundaries)
+            raw = b"".join(struct.pack(f"<{len(v)}{f}", *v) + b"\0" * (stride - el) for v in vals)
+            accs.append({"bufferView": view(raw, stride, 34962), "componentType": m["componentType"], "count": len(vals),
+                         "type": m["type"], **({"normalized": True} if m.get("normalized") else {})})
+            attributes[name] = len(accs) - 1
+        meshes.append({"name": r["name"], "primitives": [{"attributes": attributes, "indices": a0 + 3}]})
         nodes.append({"name": r["name"], "mesh": len(meshes) - 1, "translation": ctr, "scale": [h / 32767 for h in half],
                       "extras": {k: r[k] for k in ("size", "min", "tint", "note") if r.get(k) not in (None, "")}})
         r["verts"], r["tri_count"] = len(P), len(idx) // 3
@@ -102,8 +127,8 @@ def accessor(js, bin_, i):
 
 
 def read_kit(data):
-    """A kit pack (as write_glb writes it) → [{name, pos, nrm, rgba, idx, extras}] in three space (node transform
-    applied)."""
+    """A kit pack (as write_glb writes it) → [{name, pos, nrm, rgba, idx, extras, attrs}] in three space (node
+    transform applied); attrs = the custom vertex attributes ("_RM" …) with their accessor format."""
     js, bin_ = read_glb(data)
     out = []
     for node in js["nodes"]:
@@ -111,7 +136,9 @@ def read_kit(data):
         at = prim["attributes"]
         t, s = node.get("translation", [0, 0, 0]), node.get("scale", [1, 1, 1])
         pos = [tuple(t[i] + s[i] * p[i] for i in range(3)) for p in accessor(js, bin_, at["POSITION"])]
+        attrs = {k: {"componentType": js["accessors"][v]["componentType"], "normalized": js["accessors"][v].get("normalized", False),
+                     "type": js["accessors"][v]["type"], "values": accessor(js, bin_, v)} for k, v in at.items() if k.startswith("_")}
         out.append({"name": node["name"], "pos": pos, "nrm": accessor(js, bin_, at["NORMAL"]),
                     "rgba": accessor(js, bin_, at["COLOR_0"]), "idx": [i[0] for i in accessor(js, bin_, prim["indices"])],
-                    "extras": node.get("extras", {})})
+                    "extras": node.get("extras", {}), "attrs": attrs})
     return out

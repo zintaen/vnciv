@@ -24,3 +24,21 @@ class GameAssetKit(unittest.TestCase):
         md = (ROOT / "web/assets/game/ASSETS.md").read_text()
         for name in kit["assets"]:
             self.assertIn(f"`{name}`", md, f"{name}: no row in ASSETS.md")
+
+
+class LodAttributes(unittest.TestCase):
+    def test_custom_attributes_round_trip(self):
+        # tools/lod.py keeps a pack's custom vertex attributes (e.g. "_RM" roughness/metalness) in its LOD files
+        import sys
+        import tempfile
+        sys.path.insert(0, str(ROOT / "tools/blender"))
+        from glb import read_kit, write_glb
+        loops = [((0, 0, 0), (0, 1, 0), (1, 0, 0, 1)), ((1, 0, 0), (0, 1, 0), (1, 0, 0, 1)), ((0, 0, 1), (0, 1, 0), (1, 0, 0, 1))]
+        rm = {"_RM": {"componentType": 5121, "normalized": True, "type": "VEC2", "values": [(0.8, 0.0), (0.2, 1.0), (0.8, 0.0)]}}
+        with tempfile.TemporaryDirectory() as d:
+            p = pathlib.Path(d) / "t.glb"
+            write_glb([{"name": "t", "loops": loops, "tris": [(0, 1, 2)], "attrs": rm}], str(p))
+            (back,) = read_kit(p.read_bytes())
+        got = back["attrs"]["_RM"]
+        self.assertEqual((got["componentType"], got["type"], got["normalized"]), (5121, "VEC2", True))
+        self.assertEqual([tuple(round(x, 2) for x in v) for v in got["values"]], [(0.8, 0.0), (0.2, 1.0), (0.8, 0.0)])

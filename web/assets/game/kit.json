@@ -52,6 +52,15 @@
     "lm_thaprua"
    ]
   },
+  "lma-dn": {
+   "file": "lma-dn.glb.gz",
+   "bytes": 111563,
+   "glb_bytes": 310008,
+   "assets": [
+    "lma_caurong",
+    "lma_causonghan"
+   ]
+  },
   "lma-hcm": {
    "file": "lma-hcm.glb.gz",
    "bytes": 78576,
@@ -66,6 +75,58 @@
    "glb_bytes": 140372,
    "assets": [
     "lma_cotco_hn"
+   ]
+  },
+  "lma-vn-bana": {
+   "file": "lma-vn-bana.glb.gz",
+   "bytes": 62349,
+   "glb_bytes": 159360,
+   "assets": [
+    "lma_cauvang"
+   ]
+  },
+  "lma-vn-hanoi": {
+   "file": "lma-vn-hanoi.glb.gz",
+   "bytes": 396438,
+   "glb_bytes": 1099728,
+   "assets": [
+    "lma_lang_hcm",
+    "lma_motcot",
+    "lma_vanmieu"
+   ]
+  },
+  "lma-vn-hoian": {
+   "file": "lma-vn-hoian.glb.gz",
+   "bytes": 30691,
+   "glb_bytes": 73016,
+   "assets": [
+    "lma_chuacau"
+   ]
+  },
+  "lma-vn-hue": {
+   "file": "lma-vn-hue.glb.gz",
+   "bytes": 112484,
+   "glb_bytes": 294420,
+   "assets": [
+    "lma_kydai",
+    "lma_ngomon",
+    "lma_thienmu"
+   ]
+  },
+  "lma-vn-myson": {
+   "file": "lma-vn-myson.glb.gz",
+   "bytes": 54895,
+   "glb_bytes": 159584,
+   "assets": [
+    "lma_myson"
+   ]
+  },
+  "lma-vn-nhatrang": {
+   "file": "lma-vn-nhatrang.glb.gz",
+   "bytes": 47976,
+   "glb_bytes": 159472,
+   "assets": [
+    "lma_ponagar"
    ]
   },
   "midrise": {
@@ -1267,6 +1328,280 @@
    "tint": [],
    "note": "small three-tier tower on a lake islet with arched openings (stylised, original)"
   },
+  "lma_caurong": {
+   "pack": "lma-dn",
+   "size": [
+    601.0,
+    51.87,
+    59.92
+   ],
+   "min": [
+    -371.3,
+    -8.07,
+    -27.547
+   ],
+   "verts": 8767,
+   "tris": 7778,
+   "tint": [],
+   "note": "Dragon Bridge: golden dragon arches 128+200+128 m over the 37.5 m deck, head to the sea",
+   "lod": 0,
+   "landmark": {
+    "scene": "dn",
+    "key": "Q5305270",
+    "id": "dn:q5305270",
+    "front": 1.5359
+   },
+   "materials": {
+    "black": [
+     "#1c1b1a",
+     0.6,
+     0.0
+    ],
+    "caurong_deck": [
+     "#55585a",
+     0.9,
+     0.0
+    ],
+    "caurong_fin": [
+     "#b8760e",
+     0.5,
+     0.35
+    ],
+    "caurong_gold": [
+     "#d8981a",
+     0.45,
+     0.35
+    ],
+    "caurong_walk": [
+     "#b7aa95",
+     0.85,
+     0.0
+    ],
+    "concrete": [
+     "#bcb8ae",
+     0.9,
+     0.0
+    ],
+    "iron_dark": [
+     "#2e3236",
+     0.5,
+     0.8
+    ],
+    "iron_grey": [
+     "#5d646a",
+     0.5,
+     0.8
+    ],
+    "lacquer_red": [
+     "#a3221c",
+     0.4,
+     0.0
+    ],
+    "steel": [
+     "#9aa2a8",
+     0.35,
+     0.9
+    ],
+    "white": [
+     "#f7f7f2",
+     0.6,
+     0.0
+    ]
+   },
+   "night": "flood"
+  },
+  "lma_causonghan": {
+   "pack": "lma-dn",
+   "size": [
+    484.71,
+    41.8,
+    79.53
+   ],
+   "min": [
+    -193.323,
+    -6.77,
+    -46.571
+   ],
+   "verts": 6137,
+   "tris": 3718,
+   "tint": [],
+   "note": "Hàn River swing bridge: 122.7 m cable-stayed swing span on a turntable pier, 11 concrete spans",
+   "lod": 0,
+   "landmark": {
+    "scene": "dn",
+    "key": "Q10752400",
+    "id": "dn:q10752400",
+    "front": 1.4329
+   },
+   "materials": {
+    "concrete": [
+     "#bcb8ae",
+     0.9,
+     0.0
+    ],
+    "iron_dark": [
+     "#2e3236",
+     0.5,
+     0.8
+    ],
+    "iron_grey": [
+     "#5d646a",
+     0.5,
+     0.8
+    ],
+    "paving": [
+     "#bdb29c",
+     0.9,
+     0.0
+    ],
+    "songhan_deck": [
+     "#58595a",
+     0.9,
+     0.0
+    ],
+    "songhan_steel": [
+     "#d9dcdc",
+     0.4,
+     0.6
+    ],
+    "steel": [
+     "#9aa2a8",
+     0.35,
+     0.9
+    ]
+   },
+   "night": "flood"
+  },
+  "lma_cauvang": {
+   "pack": "lma-vn-bana",
+   "size": [
+    109.94,
+    32.37,
+    79.03
+   ],
+   "min": [
+    -66.254,
+    -21.129,
+    -21.916
+   ],
+   "verts": 6844,
+   "tris": 8068,
+   "tint": [],
+   "note": "Golden Bridge, Ba Na: 150 m gold walkway curving along the slope, held by two giant weathered stone hands",
+   "lod": 0,
+   "landmark": {
+    "scene": null,
+    "key": "Q55954790",
+    "id": "vn:q55954790",
+    "front": 0.7451,
+    "osm": "way/683416736",
+    "lon": 107.9964184,
+    "lat": 15.9950878
+   },
+   "materials": {
+    "cv_deck": [
+     "#9a8f80",
+     0.85,
+     0.0
+    ],
+    "cv_gold": [
+     "#c48f1f",
+     0.35,
+     0.85
+    ],
+    "cv_hand_moss": [
+     "#5b6748",
+     0.95,
+     0.0
+    ],
+    "cv_hand_stone": [
+     "#857b6b",
+     0.95,
+     0.0
+    ],
+    "iron_grey": [
+     "#5d646a",
+     0.5,
+     0.8
+    ]
+   },
+   "night": "flood"
+  },
+  "lma_chuacau": {
+   "pack": "lma-vn-hoian",
+   "size": [
+    19.6,
+    7.1,
+    12.92
+   ],
+   "min": [
+    -10.134,
+    0.0,
+    -6.667
+   ],
+   "verts": 3214,
+   "tris": 3358,
+   "tint": [],
+   "note": "Chua Cau, the Japanese covered bridge: arched wooden bridge, yin-yang tile roof, the temple on its north side",
+   "lod": 0,
+   "landmark": {
+    "scene": null,
+    "key": "Q5965459",
+    "id": "vn:q5965459",
+    "front": 0.0775,
+    "osm": "way/631074476",
+    "lon": 108.3260254,
+    "lat": 15.8771458
+   },
+   "materials": {
+    "cc_lantern": [
+     "#d23a2a",
+     0.6,
+     0.0
+    ],
+    "cc_plaster": [
+     "#dcae4e",
+     0.85,
+     0.0
+    ],
+    "cc_ridge": [
+     "#8a8378",
+     0.85,
+     0.0
+    ],
+    "cc_stone": [
+     "#5f5a52",
+     0.9,
+     0.0
+    ],
+    "cc_tile": [
+     "#4a3a32",
+     0.85,
+     0.0
+    ],
+    "cc_wood": [
+     "#5a3524",
+     0.65,
+     0.0
+    ],
+    "dark_opening": [
+     "#2b2622",
+     0.95,
+     0.0
+    ],
+    "gilt": [
+     "#c99a3a",
+     0.35,
+     0.8
+    ],
+    "lacquer_red": [
+     "#a3221c",
+     0.4,
+     0.0
+    ]
+   },
+   "night": "flood"
+  },
   "lma_cotco_hn": {
    "pack": "lma-hn",
    "size": [
@@ -1395,6 +1730,650 @@
     ],
     "white": [
      "#f7f7f2",
+     0.6,
+     0.0
+    ]
+   },
+   "night": "flood"
+  },
+  "lma_kydai": {
+   "pack": "lma-vn-hue",
+   "size": [
+    85.79,
+    55.15,
+    74.93
+   ],
+   "min": [
+    -45.501,
+    0.0,
+    -40.621
+   ],
+   "verts": 2251,
+   "tris": 1648,
+   "tint": [],
+   "note": "Kỳ Đài, Huế: three stepped brick terraces, watch huts, 37 m flagpole and flag",
+   "lod": 0,
+   "landmark": {
+    "scene": null,
+    "key": "Quần thể Di tích Cố đô Huế",
+    "id": "vn:quan-the-di-tich-co-do-hue",
+    "front": 2.5045,
+    "osm": "way/218427614",
+    "lon": 107.5802707,
+    "lat": 16.4663291
+   },
+   "materials": {
+    "dark_opening": [
+     "#2b2622",
+     0.95,
+     0.0
+    ],
+    "flag_red": [
+     "#d02a20",
+     0.7,
+     0.0
+    ],
+    "flag_yellow": [
+     "#f5d000",
+     0.7,
+     0.0
+    ],
+    "gold": [
+     "#d4a637",
+     0.3,
+     0.9
+    ],
+    "hue_tile_thanh": [
+     "#3c7466",
+     0.35,
+     0.0
+    ],
+    "kydai_brick": [
+     "#665e55",
+     0.92,
+     0.0
+    ],
+    "kydai_brick_upper": [
+     "#5d554d",
+     0.92,
+     0.0
+    ],
+    "paving": [
+     "#bdb29c",
+     0.9,
+     0.0
+    ],
+    "plaster_ochre": [
+     "#e4c27a",
+     0.85,
+     0.0
+    ],
+    "stone_grey": [
+     "#a9a69c",
+     0.9,
+     0.0
+    ],
+    "white": [
+     "#f7f7f2",
+     0.6,
+     0.0
+    ],
+    "wood_red": [
+     "#8e2c22",
+     0.6,
+     0.0
+    ]
+   },
+   "night": "flood"
+  },
+  "lma_lang_hcm": {
+   "pack": "lma-vn-hanoi",
+   "size": [
+    58.13,
+    21.6,
+    187.29
+   ],
+   "min": [
+    -22.004,
+    0.0,
+    -90.576
+   ],
+   "verts": 1848,
+   "tris": 924,
+   "tint": [],
+   "note": "Ho Chi Minh Mausoleum: grey granite base, square colonnade, stepped roof, stands",
+   "lod": 0,
+   "landmark": {
+    "scene": null,
+    "key": "Q874234",
+    "id": "vn:q874234",
+    "front": 1.7698,
+    "osm": "way/37625751",
+    "lon": 105.8346951,
+    "lat": 21.0367791
+   },
+   "materials": {
+    "dark_opening": [
+     "#2b2622",
+     0.95,
+     0.0
+    ],
+    "lang_column": [
+     "#d0ccbb",
+     0.5,
+     0.0
+    ],
+    "lang_granite": [
+     "#989993",
+     0.55,
+     0.0
+    ],
+    "lang_hall_red": [
+     "#9d7261",
+     0.4,
+     0.0
+    ],
+    "lang_inscription": [
+     "#6e2a22",
+     0.35,
+     0.0
+    ],
+    "lang_stand_wall": [
+     "#5a5e60",
+     0.6,
+     0.0
+    ],
+    "stone_light": [
+     "#d4cdbd",
+     0.85,
+     0.0
+    ]
+   },
+   "night": "flood"
+  },
+  "lma_motcot": {
+   "pack": "lma-vn-hanoi",
+   "size": [
+    22.69,
+    10.5,
+    22.69
+   ],
+   "min": [
+    -11.311,
+    -0.6,
+    -11.309
+   ],
+   "verts": 4064,
+   "tris": 2432,
+   "tint": [],
+   "note": "One Pillar Pagoda: square shrine on one stone pillar in the Linh Chiểu pond",
+   "lod": 0,
+   "landmark": {
+    "scene": null,
+    "key": "Q1186292",
+    "id": "vn:q1186292",
+    "front": 3.5517,
+    "osm": "way/697326496",
+    "lon": 105.8336144,
+    "lat": 21.0358555
+   },
+   "materials": {
+    "brick_red": [
+     "#b0563b",
+     0.9,
+     0.0
+    ],
+    "dark_opening": [
+     "#2b2622",
+     0.95,
+     0.0
+    ],
+    "gilt": [
+     "#c99a3a",
+     0.35,
+     0.8
+    ],
+    "lacquer_red": [
+     "#a3221c",
+     0.4,
+     0.0
+    ],
+    "motcot_pillar": [
+     "#8e8b84",
+     0.9,
+     0.0
+    ],
+    "motcot_tile": [
+     "#4a2e24",
+     0.8,
+     0.0
+    ],
+    "motcot_wood": [
+     "#85552e",
+     0.65,
+     0.0
+    ],
+    "stone_dark": [
+     "#6f6a60",
+     0.9,
+     0.0
+    ],
+    "stone_grey": [
+     "#a9a69c",
+     0.9,
+     0.0
+    ],
+    "tile_glazed_green": [
+     "#3f7a4e",
+     0.35,
+     0.0
+    ],
+    "water": [
+     "#4f7f86",
+     0.05,
+     0.0
+    ]
+   },
+   "night": "flood"
+  },
+  "lma_myson": {
+   "pack": "lma-vn-myson",
+   "size": [
+    162.84,
+    12.17,
+    110.6
+   ],
+   "min": [
+    -24.126,
+    -0.571,
+    -15.632
+   ],
+   "verts": 8241,
+   "tris": 4382,
+   "tint": [],
+   "note": "My Son groups B, C, D and A: brick tower ruins, C1, the boat-roofed B5, the halls D1/D2, A1's mound",
+   "lod": 0,
+   "landmark": {
+    "scene": null,
+    "key": "Q391406",
+    "id": "vn:q391406",
+    "front": 0.0,
+    "osm": "way/1360680182",
+    "lon": 108.1240463,
+    "lat": 15.7632604
+   },
+   "materials": {
+    "dark_opening": [
+     "#2b2622",
+     0.95,
+     0.0
+    ],
+    "earth": [
+     "#8b7656",
+     0.95,
+     0.0
+    ],
+    "moss": [
+     "#7f8a5e",
+     0.95,
+     0.0
+    ],
+    "ms_brick": [
+     "#93492f",
+     0.95,
+     0.0
+    ],
+    "ms_brick_dark": [
+     "#5a3a2c",
+     0.95,
+     0.0
+    ],
+    "ms_moss": [
+     "#5d6b3b",
+     0.95,
+     0.0
+    ],
+    "ms_sandstone": [
+     "#a89a7c",
+     0.9,
+     0.0
+    ]
+   }
+  },
+  "lma_ngomon": {
+   "pack": "lma-vn-hue",
+   "size": [
+    57.67,
+    14.86,
+    48.98
+   ],
+   "min": [
+    -26.899,
+    0.0,
+    -21.748
+   ],
+   "verts": 6570,
+   "tris": 5032,
+   "tint": [],
+   "note": "Ngọ Môn, Huế: U-shaped gate base with five passages, Lầu Ngũ Phụng with nine glazed roofs",
+   "lod": 0,
+   "landmark": {
+    "scene": null,
+    "key": "Quần thể Di tích Cố đô Huế",
+    "id": "vn:quan-the-di-tich-co-do-hue",
+    "front": 2.5045,
+    "osm": "way/172657562",
+    "lon": 107.5791652,
+    "lat": 16.4677071
+   },
+   "materials": {
+    "dark_opening": [
+     "#2b2622",
+     0.95,
+     0.0
+    ],
+    "gilt": [
+     "#c99a3a",
+     0.35,
+     0.8
+    ],
+    "hue_base_brick": [
+     "#6e665d",
+     0.92,
+     0.0
+    ],
+    "hue_tile_hoang": [
+     "#d8a52a",
+     0.35,
+     0.0
+    ],
+    "hue_tile_thanh": [
+     "#3c7466",
+     0.35,
+     0.0
+    ],
+    "lacquer_red": [
+     "#a3221c",
+     0.4,
+     0.0
+    ],
+    "stone_grey": [
+     "#a9a69c",
+     0.9,
+     0.0
+    ],
+    "stone_light": [
+     "#d4cdbd",
+     0.85,
+     0.0
+    ],
+    "wood_dark": [
+     "#4e3322",
+     0.7,
+     0.0
+    ],
+    "wood_red": [
+     "#8e2c22",
+     0.6,
+     0.0
+    ]
+   },
+   "night": "flood"
+  },
+  "lma_ponagar": {
+   "pack": "lma-vn-nhatrang",
+   "size": [
+    86.29,
+    26.01,
+    51.0
+   ],
+   "min": [
+    -38.04,
+    -0.005,
+    -20.999
+   ],
+   "verts": 8137,
+   "tris": 4640,
+   "tint": [],
+   "note": "Po Nagar towers: 23 m main kalan with four receding tiers, the smaller towers, the pillar hall below",
+   "lod": 0,
+   "landmark": {
+    "scene": null,
+    "key": "Q600269",
+    "id": "vn:q600269",
+    "front": 1.5708,
+    "osm": "way/196896047",
+    "lon": 109.1954292,
+    "lat": 12.265409
+   },
+   "materials": {
+    "dark_opening": [
+     "#2b2622",
+     0.95,
+     0.0
+    ],
+    "moss": [
+     "#7f8a5e",
+     0.95,
+     0.0
+    ],
+    "pn_brick": [
+     "#b0502c",
+     0.92,
+     0.0
+    ],
+    "pn_brick_weathered": [
+     "#5e3a2c",
+     0.95,
+     0.0
+    ],
+    "pn_terrace": [
+     "#6f645a",
+     0.95,
+     0.0
+    ]
+   },
+   "night": "flood"
+  },
+  "lma_thienmu": {
+   "pack": "lma-vn-hue",
+   "size": [
+    41.44,
+    23.7,
+    43.76
+   ],
+   "min": [
+    -21.006,
+    0.0,
+    -25.987
+   ],
+   "verts": 5273,
+   "tris": 4180,
+   "tint": [],
+   "note": "Chùa Thiên Mụ, Huế: the 7-tier octagonal Phước Duyên tower, stele and bell pavilions, tam quan gate",
+   "lod": 0,
+   "landmark": {
+    "scene": null,
+    "key": "Quần thể Di tích Cố đô Huế",
+    "id": "vn:quan-the-di-tich-co-do-hue",
+    "front": 2.8798,
+    "osm": "way/205795043",
+    "lon": 107.5450294,
+    "lat": 16.4523927
+   },
+   "materials": {
+    "dark_opening": [
+     "#2b2622",
+     0.95,
+     0.0
+    ],
+    "gilt": [
+     "#c99a3a",
+     0.35,
+     0.8
+    ],
+    "hue_plaster_ochre": [
+     "#d9b56a",
+     0.85,
+     0.0
+    ],
+    "lacquer_red": [
+     "#a3221c",
+     0.4,
+     0.0
+    ],
+    "stone_grey": [
+     "#a9a69c",
+     0.9,
+     0.0
+    ],
+    "stone_light": [
+     "#d4cdbd",
+     0.85,
+     0.0
+    ],
+    "thienmu_brick": [
+     "#b07f55",
+     0.9,
+     0.0
+    ],
+    "thienmu_cornice": [
+     "#7c6550",
+     0.9,
+     0.0
+    ],
+    "tile_yin": [
+     "#8a3c2a",
+     0.75,
+     0.0
+    ],
+    "wood_dark": [
+     "#4e3322",
+     0.7,
+     0.0
+    ]
+   },
+   "night": "flood"
+  },
+  "lma_vanmieu": {
+   "pack": "lma-vn-hanoi",
+   "size": [
+    180.41,
+    15.17,
+    330.62
+   ],
+   "min": [
+    -90.116,
+    -0.04,
+    -157.848
+   ],
+   "verts": 48638,
+   "tris": 33852,
+   "tint": [],
+   "note": "Temple of Literature: five courtyards, Khuê Văn Các, the well, 82 stelae, halls",
+   "lod": 0,
+   "landmark": {
+    "scene": null,
+    "key": "Q1202019",
+    "id": "vn:q1202019",
+    "front": 3.5133,
+    "osm": "way/1582902103",
+    "lon": 105.8360005,
+    "lat": 21.0288668
+   },
+   "materials": {
+    "bark": [
+     "#5c4430",
+     0.95,
+     0.0
+    ],
+    "brick_red": [
+     "#b0563b",
+     0.9,
+     0.0
+    ],
+    "dark_opening": [
+     "#2b2622",
+     0.95,
+     0.0
+    ],
+    "gilt": [
+     "#c99a3a",
+     0.35,
+     0.8
+    ],
+    "grass": [
+     "#6f9a4c",
+     0.95,
+     0.0
+    ],
+    "lacquer_red": [
+     "#a3221c",
+     0.4,
+     0.0
+    ],
+    "leaf": [
+     "#4f8a3c",
+     0.9,
+     0.0
+    ],
+    "leaf_dark": [
+     "#3c6e33",
+     0.9,
+     0.0
+    ],
+    "paving": [
+     "#bdb29c",
+     0.9,
+     0.0
+    ],
+    "plaster_white": [
+     "#eeeae0",
+     0.8,
+     0.0
+    ],
+    "stone_grey": [
+     "#a9a69c",
+     0.9,
+     0.0
+    ],
+    "stone_light": [
+     "#d4cdbd",
+     0.85,
+     0.0
+    ],
+    "vm_brick": [
+     "#7a4634",
+     0.92,
+     0.0
+    ],
+    "vm_plaster": [
+     "#c9b58c",
+     0.9,
+     0.0
+    ],
+    "vm_stele": [
+     "#8a877e",
+     0.85,
+     0.0
+    ],
+    "vm_tile": [
+     "#583426",
+     0.8,
+     0.0
+    ],
+    "water": [
+     "#4f7f86",
+     0.05,
+     0.0
+    ],
+    "wood_dark": [
+     "#4e3322",
+     0.7,
+     0.0
+    ],
+    "wood_red": [
+     "#8e2c22",
      0.6,
      0.0
     ]
@@ -3955,6 +4934,7 @@
  "source": "tools/blender/vnkit.py (original models made in code; no third-party meshes)",
  "scenes": {
   "dn": [
+   "lma-dn",
    "lm-dn",
    "midrise"
   ],
@@ -3978,5 +4958,5 @@
   "boats",
   "animals"
  ],
- "total_bytes": 957578
+ "total_bytes": 1773974
 }

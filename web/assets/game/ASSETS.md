@@ -46,7 +46,7 @@ with the landmark pack for hcm, hn and dn only (kit.json "scenes"); see "G1.7 bi
 Rebuild: `blender -b --factory-startup -P tools/blender/vnkit.py` (all packs, ~3 s; `-- trees people` for some), then
 `node web/js/ext/game/assets.test.mjs`.
 
-## Assets (mirrors kit.json; total 935 kB)
+## Assets (mirrors kit.json; total 1732 kB)
 
 
 ### `animals` — animals.glb.gz, 24.1 kB (5 assets)
@@ -91,6 +91,13 @@ Rebuild: `blender -b --factory-startup -P tools/blender/vnkit.py` (all packs, ~3
 |---|---|---|---|---|
 | `lm_thaprua` | 17.4×12.3×17.4 | 1622 | — | small three-tier tower on a lake islet with arched openings (stylised, original) |
 
+### `lma-dn` — lma-dn.glb.gz, 108.9 kB (2 assets)
+
+| asset | size x×y×z m | tris | paints | what |
+|---|---|---|---|---|
+| `lma_caurong` | 601.0×51.9×59.9 | 7778 | — | Dragon Bridge: golden dragon arches 128+200+128 m over the 37.5 m deck, head to the sea |
+| `lma_causonghan` | 484.7×41.8×79.5 | 3718 | — | Hàn River swing bridge: 122.7 m cable-stayed swing span on a turntable pier, 11 concrete spans |
+
 ### `lma-hcm` — lma-hcm.glb.gz, 76.7 kB (1 assets)
 
 | asset | size x×y×z m | tris | paints | what |
@@ -102,6 +109,46 @@ Rebuild: `blender -b --factory-startup -P tools/blender/vnkit.py` (all packs, ~3
 | asset | size x×y×z m | tris | paints | what |
 |---|---|---|---|---|
 | `lma_cotco_hn` | 47.4×41.8×47.4 | 4204 | — | Flag Tower of Hanoi: three stepped bases, octagonal shaft, lantern, flag |
+
+### `lma-vn-bana` — lma-vn-bana.glb.gz, 60.9 kB (1 assets)
+
+| asset | size x×y×z m | tris | paints | what |
+|---|---|---|---|---|
+| `lma_cauvang` | 109.9×32.4×79.0 | 8068 | — | Golden Bridge, Ba Na: 150 m gold walkway curving along the slope, held by two giant weathered stone hands |
+
+### `lma-vn-hanoi` — lma-vn-hanoi.glb.gz, 387.1 kB (3 assets)
+
+| asset | size x×y×z m | tris | paints | what |
+|---|---|---|---|---|
+| `lma_lang_hcm` | 58.1×21.6×187.3 | 924 | — | Ho Chi Minh Mausoleum: grey granite base, square colonnade, stepped roof, stands |
+| `lma_motcot` | 22.7×10.5×22.7 | 2432 | — | One Pillar Pagoda: square shrine on one stone pillar in the Linh Chiểu pond |
+| `lma_vanmieu` | 180.4×15.2×330.6 | 33852 | — | Temple of Literature: five courtyards, Khuê Văn Các, the well, 82 stelae, halls |
+
+### `lma-vn-hoian` — lma-vn-hoian.glb.gz, 30.0 kB (1 assets)
+
+| asset | size x×y×z m | tris | paints | what |
+|---|---|---|---|---|
+| `lma_chuacau` | 19.6×7.1×12.9 | 3358 | — | Chua Cau, the Japanese covered bridge: arched wooden bridge, yin-yang tile roof, the temple on its north side |
+
+### `lma-vn-hue` — lma-vn-hue.glb.gz, 109.8 kB (3 assets)
+
+| asset | size x×y×z m | tris | paints | what |
+|---|---|---|---|---|
+| `lma_kydai` | 85.8×55.1×74.9 | 1648 | — | Kỳ Đài, Huế: three stepped brick terraces, watch huts, 37 m flagpole and flag |
+| `lma_ngomon` | 57.7×14.9×49.0 | 5032 | — | Ngọ Môn, Huế: U-shaped gate base with five passages, Lầu Ngũ Phụng with nine glazed roofs |
+| `lma_thienmu` | 41.4×23.7×43.8 | 4180 | — | Chùa Thiên Mụ, Huế: the 7-tier octagonal Phước Duyên tower, stele and bell pavilions, tam quan gate |
+
+### `lma-vn-myson` — lma-vn-myson.glb.gz, 53.6 kB (1 assets)
+
+| asset | size x×y×z m | tris | paints | what |
+|---|---|---|---|---|
+| `lma_myson` | 162.8×12.2×110.6 | 4382 | — | My Son groups B, C, D and A: brick tower ruins, C1, the boat-roofed B5, the halls D1/D2, A1's mound |
+
+### `lma-vn-nhatrang` — lma-vn-nhatrang.glb.gz, 46.9 kB (1 assets)
+
+| asset | size x×y×z m | tris | paints | what |
+|---|---|---|---|---|
+| `lma_ponagar` | 86.3×26.0×51.0 | 4640 | — | Po Nagar towers: 23 m main kalan with four receding tiers, the smaller towers, the pillar hall below |
 
 ### `midrise` — midrise.glb.gz, 22.1 kB (12 assets)
 

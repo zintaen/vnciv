@@ -138,7 +138,7 @@ class File(unittest.TestCase):
                 continue
             self.assertEqual((r["asset"], r["status"], r["tier"]), (n, "modelled", "A"))
             self.assertIn(a["pack"], kit["scenes"][r["scene"]])
-            ring = pairs(r["ring"])
+            ring = pairs(r["ring"]) + [q for ln in r.get("lines") or [] for q in pairs(ln)]  # (a bridge: its ways too)
             w = max(max(p[0] for p in ring) - min(p[0] for p in ring), max(p[1] for p in ring) - min(p[1] for p in ring))
             self.assertLess(max(a["size"][0], a["size"][2]), w + 12, n)
         self.assertEqual(sum(len(r.get("models") or [1]) for r in self.rows if r["status"] == "modelled"), len(lm))

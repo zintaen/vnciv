@@ -13,6 +13,9 @@ import * as L from "./logic.js";
 import * as net from "./net.js";
 import * as K from "./cities.js";
 import { EMBED } from "../../app/embed.js";
+import { WALK, RUN, createLive } from "./live.js";
+import { touchInput, toYaw, KINDS as VKINDS } from "./drive/vehicle.js";
+import { isExpressway, orient, createCruise } from "./drive/cruise.js";
 
 const EMOTES = ["👋", "😀", "❤️", "👍", "🎉", "😮", "🙏", "📸"];
 const GREETS = ["Hello!", "Nice to meet you!", "Where are you from?", "Beautiful, isn't it?", "Shall we walk together?", "Thank you!", "See you later!", "Have fun!"];
@@ -20,7 +23,11 @@ const KIND = { attraction: "Tourist attraction", museum: "Museum", monument: "Mo
 const ICON = { rail: "🚆", air: "✈️", road: "🚌", ferry: "⛴️" };
 const RULE = { world_heritage: "World Heritage site", national_park: "National park", research_university: "National or regional university", landmark: "Landmark", special_national_relic: "Special national relic" };
 const GENS = [1950, 1960, 1970, 1980, 1990, 2000, 2010];
-const WALK = 6, RUN = 14, FRAME_MS = 1000 / 30;
+const FRAME_MS = 1000 / 30; // (G5d: WALK 1.4 / RUN 3.8 m/s, live.js: the chibi gait's range, feet planted)
+const M_UNIT = 200; // metres per atlas map unit
+// the motorbike ban on expressways: Law 36/2024/QH15 on road traffic order and safety, Article 25(3) (in force 2025-01-01)
+const LAW36 = "https://thuvienphapluat.vn/van-ban/Giao-thong-Van-tai/Luat-Trat-tu-an-toan-giao-thong-duong-bo-2024-so-36-2024-QH15-444251.aspx";
+const wrapA = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const GFX = "vnciv-game-gfx"; // this browser's graphics choice: "fx" (effects on, the default) or "plain"
 const gfxGet = () => { try { return localStorage.getItem(GFX) || "fx"; } catch { return "fx"; } };
 const PRIVACY = () => [
@@ -54,6 +61,7 @@ class Session {
     this.raf = 0; this.last = 0; this.frames = 0; this.cost = 0; this.costU = 0; this.costN = 0; this.looked = true;
     this.online = null; this.player = null; this.room = null; this.inRoom = 0;
     this.lastSent = 0; this.lastPos = ""; this.near = null; this.nearT = 0;
+    this.stats = {}; this.cellOff = [0, 0];
     window.__game = this;
   }
 
@@ -72,12 +80,15 @@ class Session {
         <div class="gm-actions">
           <button type="button" class="gm-btn" data-act="passport" title="${esc(t("Passport (P)"))}">🛂 <span>${esc(t("Passport"))}</span></button>
           <button type="button" class="gm-btn" data-act="travel" title="${esc(t("Travel to another city (T)"))}">🚆 <span>${esc(t("Travel"))}</span></button>
+          <button type="button" class="gm-btn" data-act="journal" title="${esc(t("Travel journal (J)"))}">📔 <span>${esc(t("Journal"))}</span></button>
+          <button type="button" class="gm-btn" data-act="photo" title="${esc(t("Take a photo (C)"))}" aria-label="${esc(t("Take a photo"))}">📸</button>
           <button type="button" class="gm-btn" data-act="char" title="${esc(t("Your character"))}">🧑 <span>${esc(t("Character"))}</span></button>
           <button type="button" class="gm-btn" data-act="account" title="${esc(t("Account (optional)"))}">🔑 <span>${esc(t("Account"))}</span></button>
           <button type="button" class="gm-btn" data-act="settings" title="${esc(t("Settings: graphics"))}" aria-label="${esc(t("Settings"))}">⚙️</button>
         </div>
       </div>
       <button type="button" class="gm-btn gm-prompt" data-act="use" hidden></button>
+      <button type="button" class="gm-btn gm-speed" data-act="ff" title="${esc(t("F: fast-forward on / off"))}" hidden></button>
       <div class="gm-card" role="dialog" aria-modal="false" hidden></div>
       <div class="gm-social" role="group" aria-label="${esc(t("Emotes and greetings"))}">
         <div class="gm-emotes">${EMOTES.map((e, i) => `<button type="button" class="gm-btn gm-emo" data-emote="${i}" title="${esc(t("Emote"))} ${i + 1}">${e}</button>`).join("")}</div>
@@ -101,6 +112,14 @@ class Session {
     this.bind();
     // --- G3 hook: quests, achievements, province teams, shared events, share cards (./play.js) ---
     import("./play.js").then((m) => { if (S === this) this.play = m.attach(this); }).catch((err) => console.warn("game: play.js", err));
+    // --- G4b hook: co-op parties + mini map (./party.js), "Hành trình thế hệ" (./journey.js); "Hỏi thêm" in use() ---
+    import("./party.js").then((m) => { if (S === this) this.party = m.attach(this); }).catch((err) => console.warn("game: party.js", err));
+    import("./journey.js").then((m) => { if (S === this) this.journey = m.attach(this); }).catch((err) => console.warn("game: journey.js", err));
+    // --- G5d: locals, traffic and vehicles (./live.js), culture topics (G5e), the travel journal (./journal.js) ---
+    this.live = createLive(this);
+    this.live.init().then((ok) => { if (ok && S === this && this.world && !this.me?.userData.char) this.setLook(this.lookCode()); });
+    import("./npc/culture-topics.js").then((m) => { if (S === this) this.uninstallCulture = m.installCultureTopics(m.loadCulture()); }).catch((err) => console.warn("game: culture", err));
+    import("./journal.js").then((m) => { if (S !== this) return; this.journal = m.attach(this); const st = document.createElement("style"); st.textContent = m.CSS; this.el.appendChild(st); }).catch((err) => console.warn("game: journal.js", err));
     this.app.motion?.pause?.(true, "game");
     this.esc = this.app.ui?.esc?.register?.({ id: "game", isOpen: () => !!S, close: () => this.back(), el });
     this.esc?.opened?.();
@@ -115,7 +134,7 @@ class Session {
       this.onPop = () => { this.popped = true; this.back(); if (S === this) { this.popped = false; history.pushState({ gm: 1 }, "", this.url(this.cityId)); } };
       addEventListener("popstate", this.onPop);
     } catch { /* a sandbox without history writes: Back keeps its usual meaning */ }
-    [this.W, this.man, this.pass] = await Promise.all([import("./world.js"), K.listCities(), K.loadPassport().catch(() => null)]);
+    [this.W, this.man, this.pass, this.SM] = await Promise.all([import("./world.js"), K.listCities(), K.loadPassport().catch(() => null), import("./stream.js")]);
     this.importMs = Math.round(performance.now() - this.t0);
     if (S !== this) return;
     // no teleport (Anh, 2026-11-29): a returning player resumes their own scene and spot, a new one starts in the home
@@ -151,14 +170,20 @@ class Session {
     this.toast(t("You are in {here} — go to {there} with Travel", { here: this.cityName(), there: this.cityName(to) }) + (how ? ` (${how})` : ` (${t("several legs")})`));
   }
   /** Keep the player's spot (resumed next time; no teleport). */
-  keepPos() { if (this.world && this.cityId) { this.save.pos = { city: this.cityId, x: Math.round(this.px * 10) / 10, y: Math.round(this.py * 10) / 10, yaw: Math.round(this.yaw * 100) / 100 }; L.saveSave(globalThis.localStorage, this.save); } }
+  keepPos() {
+    if (!this.world || !this.cityId || this.ride || this.cruise) return; // (a trip under way: the last spot stands)
+    const [mx, my] = L.toMap(this.C, this.px, this.py); // G5d: the world point too (atlas map units), the scene for the resume
+    this.save.pos = { city: this.cityId, x: Math.round(this.px * 10) / 10, y: Math.round(this.py * 10) / 10, yaw: Math.round(this.yaw * 100) / 100, map: [Math.round(mx * 1e4) / 1e4, Math.round(my * 1e4) / 1e4] };
+    L.saveSave(globalThis.localStorage, this.save);
+  }
   /** This page's URL with game=<id> in the hash (or without it). */
   url(id) { return location.pathname + location.search + L.withGame(location.hash, id); }
   /** The manifest's entry for a scene id. */
   entry(id) { return this.man?.cities.find((c) => c.id === id) || null; }
   /** Open scene id (G2's archive or the JSON served with the site, cities.js). → true when it is shown. */
-  async enter(id) {
-    this.$(".gm-loading").hidden = false;
+  async enter(id, how = {}) { // how (G5d): {arrive: {x, y (map units), yaw}} the end of a trip; {car: kind} still riding
+    this.$(".gm-loading").hidden = !!this.world; // (G5d: only the first entry has a loading screen; later ones cross-fade)
+    if (this.world) this.el.classList.add("gm-xfade");
     const t0 = performance.now();
     let C;
     // the asset kit (assets.js: GLB models; core packs + the scene's landmarks) loads alongside; it never fails the scene.
@@ -172,6 +197,7 @@ class Session {
       if (S !== this) return false;
       this.toast(t("This city could not load. Check the connection and try again."));
       this.$(".gm-loading").hidden = !!this.world;
+      this.el.classList.remove("gm-xfade");
       return false;
     }
     // ?gpu=webgpu: the experimental WebGPU renderer (gpu.js; falls back to its WebGL 2 backend), measured, not the default
@@ -179,20 +205,32 @@ class Session {
     if (S !== this) return false;
     if (S !== this) return false; // left while it loaded (Esc during a trip or the first load): no world, no socket
     this.addStamps(C);
-    this.world?.dispose();
+    // G5d: the country stream, the locals and the renderer outlive the scene (nothing re-created, nothing pops)
+    this.live.drop(); this.stream?.root.removeFromParent(); this.me?.removeFromParent();
+    this.world?.dispose(!!this.renderer && this.world.renderer === this.renderer);
     for (const id of [...this.peers.keys()]) this.dropPeer(id);
     this.bubbles = [];
     this.el.classList.remove("gm-intro");
     this.C = C; this.cityId = id;
-    this.world = this.W.buildWorld(C, { phone: this.phone, canvas: this.canvas, post: gfxGet() !== "plain", gpu });
+    this.world = this.W.buildWorld(C, { phone: this.phone, canvas: this.canvas, post: gfxGet() !== "plain", gpu, stream: true, renderer: this.renderer });
+    if (!gpu) this.renderer = this.world.renderer;
+    if (!this.stream) this.stream = this.SM.createStream(this.world, { frame: C.map, base: this.world.base, half: C.half_m, phone: this.phone });
+    else { this.stream.setFrame(C.map, this.world.base, C.half_m); this.stream.attach(this.world); }
     if (gpu) { await this.world.inited; await this.world.ready; if (S !== this) return false; }
     this.world.renderer.setClearColor(this.world.scene.background);
-    this.me = this.W.avatar(this.lookCode());
+    this.me = this.figure(this.lookCode());
     this.world.scene.add(this.me);
-    // where they stood last time in this scene, else (G1.5) a dry sidewalk facing an open view, a landmark in sight
-    const st = this.save.pos?.city === id ? this.save.pos : this.world.start;
+    // where a trip ended (G5d), else where they stood last time in this scene, else (G1.5) a dry sidewalk facing an open view
+    let ar = how.arrive && L.toLocal(C, how.arrive.x, how.arrive.y);
+    if (ar && Math.max(Math.abs(ar[0]), Math.abs(ar[1])) > C.half_m - 60) { // the leg ends outside the square: its nearest station, else the start
+      const s = (C.stations || []).filter((x) => x.kind !== "metro" && Math.max(Math.abs(x.x), Math.abs(x.y)) < C.half_m - 60).sort((a, b) => Math.hypot(a.x - ar[0], a.y - ar[1]) - Math.hypot(b.x - ar[0], b.y - ar[1]))[0];
+      ar = s ? [s.x, s.y] : [this.world.start.x, this.world.start.y];
+    }
+    const st = ar ? { x: ar[0], y: ar[1], yaw: how.arrive.yaw ?? 0 } : this.save.pos?.city === id ? this.save.pos : this.world.start;
     [this.px, this.py] = L.freeSpot(st.x, st.y, this.world.block.hit); this.camD = this.dist;
     this.yaw = st.yaw; this.ph = this.yaw;
+    this.live.onWorld(this.world, C);
+    if (how.car) this.live.mountNew(how.car, this.me, this.px, this.py, Math.PI / 2 - this.yaw);
     if (this.guard && history.state?.gm) try { history.replaceState(history.state, "", this.url(id)); } catch { /* sandboxed */ }
     this.stateIdx = this.app.data.states.findIndex((s) => s.abbr === C.state_abbr);
     this.save.city = id; this.save.pos = null; this.keepPos();
@@ -201,7 +239,7 @@ class Session {
     L.saveSave(globalThis.localStorage, this.save);
     this.$(".gm-city").textContent = this.cityName();
     this.$(".gm-note").innerHTML = esc(t("Buildings: OpenStreetMap footprints, heights from OSM or the GHSL 100 m average (pale = no height known). People, vehicles, boats and trains move for illustration, not real traffic.")) + ` © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> (ODbL) · GHSL (CC BY 4.0)${C.buildings_ms?.length ? " · Microsoft Building Footprints (ODbL)" : ""}`;
-    this.world.countryReady?.then((attr) => { if (attr && this.C === C) this.$(".gm-note").insertAdjacentText("beforeend", ` · ${t("Terrain around the city")}: ${attr.slice(Math.max(0, attr.indexOf("produced using")))}`); });
+    this.stream.attribution.then((attr) => { if (attr && this.C === C) this.$(".gm-note").insertAdjacentText("beforeend", ` · ${t("Terrain around the city")}: ${attr.slice(Math.max(0, attr.indexOf("produced using")))}`); });
     this.setDay();
     this.resize();
     this.update(0, performance.now() / 1000); // place the camera, then compile the shaders off the main thread where the browser can
@@ -209,7 +247,9 @@ class Session {
     if (S !== this || this.C !== C) return false;
     this.loadMs = Math.round(performance.now() - t0);
     this.$(".gm-loading").hidden = true;
+    requestAnimationFrame(() => this.el.classList.remove("gm-xfade"));
     this.cityCard();
+    this.journey?.entered(id); // G4b hook (a journey stop's card replaces the welcome card)
     this.room?.close(); this.room = null;
     this.connect();
     this.kick();
@@ -237,6 +277,8 @@ class Session {
     return (lang === "en" && c?.name_en) || c?.name || id;
   }
   lookCode() { return this.save.char?.look || "021050"; }
+  /** The player's figure: the rigged character (chars.js, G5a) once loaded, else the procedural avatar. */
+  figure(code) { return this.live?.figure(code) || this.W.avatar(code); }
   provinceName(abbr) { return this.app.data.states.find((s) => s.abbr === abbr)?.name || abbr; }
 
   bind() {
@@ -250,6 +292,9 @@ class Session {
       if (a === "exit") this.exit();
       else if (a === "passport") this.passport();
       else if (a === "travel") this.travelDialog();
+      else if (a === "journal") this.journal?.dialog();
+      else if (a === "photo") this.journal?.photoMode();
+      else if (a === "ff" && this.cruise) { this.cruise.c.ff = !this.cruise.c.ff; this.toast(this.cruise.c.ff ? t("Fast-forward on") : t("Fast-forward off: real speed")); }
       else if (a === "char") this.charDialog(false);
       else if (a === "account") this.accountDialog();
       else if (a === "settings") this.settingsDialog();
@@ -269,10 +314,13 @@ class Session {
         if (k === "e" || (k === "enter" && e.target === this.canvas)) { this.use(); e.preventDefault(); return; }
         if (k === "p") { this.passport(); return; }
         if (k === "t") { this.travelDialog(); return; }
+        if (k === "j") { this.journal?.dialog(); return; }
+        if (k === "c") { this.journal?.photoMode(); return; }
+        if (k === "f" && this.cruise) { this.cruise.c.ff = !this.cruise.c.ff; this.toast(this.cruise.c.ff ? t("Fast-forward on") : t("Fast-forward off: real speed")); return; }
         if (/^[1-8]$/.test(k)) { this.emote(+k - 1); return; }
       }
       if (typing) return;
-      const code = { arrowup: "f", w: "f", arrowdown: "b", s: "b", arrowleft: "l", a: "l", arrowright: "r", d: "r", shift: "run" }[e.key.toLowerCase()];
+      const code = { arrowup: "f", w: "f", arrowdown: "b", s: "b", arrowleft: "l", a: "l", arrowright: "r", d: "r", shift: "run", h: "honk" }[e.key.toLowerCase()];
       if (!code) return;
       if (code !== "run" && e.target.closest?.("button") && e.target !== this.canvas) return;
       if (e.type === "keydown") this.keys.add(code); else this.keys.delete(code);
@@ -333,7 +381,7 @@ class Session {
 
   // --- the loop: ≤ 30 fps, nothing while unfocused or hidden -------------------------------------------------------------
   kick() {
-    if (S !== this || this.raf || this.riding || !(this.world || this.pv) || document.hidden || !this.looked) return;
+    if (S !== this || this.raf || !(this.world || this.pv) || document.hidden || !this.looked) return;
     this.raf = requestAnimationFrame((ts) => this.frame(ts));
   }
   stop() { if (this.raf) cancelAnimationFrame(this.raf); this.raf = 0; }
@@ -344,7 +392,8 @@ class Session {
       const dt = Math.min(0.1, (ts - (this.last || ts)) / 1000);
       this.last = ts;
       const c0 = performance.now();
-      if (this.world && !this.el.classList.contains("gm-away")) { this.update(dt, ts / 1000); this.costU += performance.now() - c0; this.render(); }
+      if (this.ride) this.rideStep(dt);
+      else if (this.world && !this.el.classList.contains("gm-away")) { this.update(dt, ts / 1000); this.costU += performance.now() - c0; this.render(); }
       this.pv?.render(ts / 1000, dt);
       this.cost += performance.now() - c0; this.costN++;
       if (this.world && this.firstMs == null) this.firstMs = Math.round(performance.now() - this.t0);
@@ -356,17 +405,32 @@ class Session {
     const k = this.keys;
     const ix = (k.has("r") ? 1 : 0) - (k.has("l") ? 1 : 0) + this.stickIn[0], iy = (k.has("f") ? 1 : 0) - (k.has("b") ? 1 : 0) + this.stickIn[1];
     const run = k.has("run") || Math.hypot(...this.stickIn) > 0.95;
-    const s = L.step(this.px, this.py, [ix, iy], this.yaw, run ? RUN : WALK, dt, this.C.half_m);
-    if (s) { // buildings block the way: slide along a wall, or stop (and still turn)
-      [this.px, this.py] = L.slide(this.px, this.py, s[0], s[1], this.world.block.hit);
-      this.ph = s[2];
+    const car = this.live.car;
+    let s = null, g;
+    if (this.cruise) g = this.cruiseStep(dt);
+    else if (car) { // G5d: driving (drive/vehicle.js): forward / back = gas / brake then reverse, left / right = steer
+      if (!this.arriving) for (const e of this.live.drive(dt, touchInput({ stickX: ix, gas: Math.max(0, iy), brake: Math.max(0, -iy), honk: k.has("honk") }))) if (e.type === "honk") this.bubble("me", "📯");
+      this.px = car.st.x; this.py = car.st.y; this.ph = toYaw(car.st.h);
+      if (Math.abs(car.st.v) > 2) this.yaw += wrapA(this.ph - this.yaw) * Math.min(1, dt * 1.5); // the camera swings in behind
+      g = this.world.ground(this.px, this.py);
+      this.speedHud(car.st);
+    } else {
+      if (!this.arriving) s = L.step(this.px, this.py, [ix, iy], this.yaw, run ? RUN : WALK, dt, this.C.half_m);
+      if (s) { // buildings block the way: slide along a wall, or stop (and still turn)
+        [this.px, this.py] = L.slide(this.px, this.py, s[0], s[1], this.world.block.hit);
+        this.ph = s[2];
+      }
+      g = this.world.ground(this.px, this.py);
+      this.me.position.set(this.px, g, -this.py);
+      this.me.rotation.y = Math.PI - this.ph;
+      this.speedHud(null);
     }
-    const g = this.world.ground(this.px, this.py);
-    this.me.position.set(this.px, g, -this.py);
-    this.me.rotation.y = Math.PI - this.ph;
     this.me.userData.anim?.(dt, s ? Math.min(1, Math.hypot(ix, iy)) : 0, run);
     const clock = (Date.now() / 1000) % 86400; // shared clock: every screen shows the same traffic
     this.world.tick(clock);
+    this.live.frame(dt, clock, this.world.camera.position);
+    const [mx, my] = L.toMap(this.C, this.px, this.py); // G5d: the country layer streams around the player, everywhere
+    this.stream.update(mx, my, this.cruise?.c.state.factor > 20 ? "fast" : "walk");
     // peers: ease toward their last position
     for (const p of this.peers.values()) {
       if (!p.g) continue;
@@ -387,23 +451,24 @@ class Session {
     // turn see-through in the shader instead of pulling the camera to and fro)
     const cp = Math.cos(this.pitch), sp = Math.sin(this.pitch), tx = this.px, ty = g + 1.4, tz = -this.py;
     const at = (d) => [tx - Math.sin(this.yaw) * d * cp, ty + d * sp, tz + Math.cos(this.yaw) * d * cp];
-    let want = this.dist;
+    let want = car ? Math.max(this.dist, VKINDS[car.st.kind].bike ? 7 : 10) : this.dist;
     const [wx, wy, wz] = at(want), B = this.world.block;
     if (B.ray(wx, -wz, wy - g, wx, -wz, wy - g) === 0) want = Math.max(2.5, want * B.ray(tx, this.py, ty - g, wx, -wz, wy - g) - 0.6);
     this.camD = want < (this.camD ?? want) ? want : (this.camD ?? want) + (want - this.camD) * Math.min(1, dt * 4);
     this.world.camera.position.set(...at(this.camD));
     this.world.camera.lookAt(tx, ty + 2.1, tz); // aim over the head: the skyline stays in view, below the top bar
-    this.world.view(this.px, this.py, g);
+    const hs = this.C.half_m;
+    if (Math.abs(this.px) < hs && Math.abs(this.py) < hs) this.world.view(this.px, this.py, g); else this.world.follow(this.px, this.py, g); // (out on the road: no re-planning)
     // what is near: a prompt; landmarks within reach stamp the passport
-    if (ts - this.nearT > 0.25) { this.nearT = ts; this.checkNear(clock); }
-    this.sendPos();
+    if (!this.cruise && ts - this.nearT > 0.25) { this.nearT = ts; this.checkNear(clock); }
+    if (!this.cruise) this.sendPos();
   }
   render() { if (this.world) { this.clearTop(); this.world.draw(this.camD ?? this.dist); } }
   resize() {
     if (!this.world) return;
     this.world.resize(innerWidth, innerHeight);
     if (!this.topRO) { // the top bar's height changes with its chips and on phones (wrapped rows): follow it
-      const bar = this.$(".gm-top"), set = () => { this.topPx = bar.getBoundingClientRect().bottom + 4; };
+      const bar = this.$(".gm-top"), set = () => { this.topPx = bar.getBoundingClientRect().bottom + 4; this.el.style.setProperty("--gm-top", `${Math.round(this.topPx)}px`); }; // (G4b hook: --gm-top, the card stays under the banners)
       this.topRO = new ResizeObserver(set); this.topRO.observe(bar); set();
     }
   }
@@ -457,13 +522,17 @@ class Session {
         this.toast(`🛂 ${t("Stamped: {place}", { place: it.data.name })}`);
       }
     }
+    // G5d: on a vehicle E gets off; on foot a parked motorbike or car within 3 m can be ridden
+    if (this.live.car) best = { kind: "getoff" };
+    else if (!best) { const p = this.live.nearVehicle(this.px, this.py); if (p) best = { kind: "vehicle", p, x: p.x, y: p.y }; }
     if (!best) best = L.nearest(this.world.walkers(now), this.px, this.py, 4);
-    if (best !== this.near && !(best && this.near && best.kind === "local" && this.near.kind === "local")) {
+    if (best !== this.near && !(best && this.near && best.kind === this.near.kind && (best.kind === "local" || best.kind === "getoff" || best.p === this.near.p))) {
       this.near = best;
       const pr = this.$(".gm-prompt");
       pr.hidden = !best;
       if (best) {
-        const what = best.kind === "landmark" ? t("Look: {name}", { name: best.data.name }) : best.kind === "market" ? t("Visit the market") : best.kind === "station" ? t("Station: {name}", { name: best.data.name }) : t("Talk to a local");
+        const what = best.kind === "landmark" ? t("Look: {name}", { name: best.data.name }) : best.kind === "market" ? t("Visit the market") : best.kind === "station" ? t("Station: {name}", { name: best.data.name })
+          : best.kind === "vehicle" ? (VKINDS[best.p.kind].bike ? t("Ride the motorbike") : t("Drive the car")) : best.kind === "getoff" ? t("Get off (stop first)") : t("Talk to a local");
         pr.innerHTML = `<kbd>E</kbd> ${esc(what)}`;
       }
     } else if (best) this.near = best;
@@ -476,7 +545,22 @@ class Session {
   }
   async use() {
     const it = this.near;
-    if (!it) return;
+    if (!it || this.cruise || this.arriving) return;
+    if (it.kind === "getoff") { // G5d: only when (nearly) stopped; the vehicle stays parked there
+      const out = this.live.getOff(this.me);
+      if (!out) { this.toast(t("Stop first (S or ↓), then press E to get off.")); return; }
+      this.px = out.x; this.py = out.y; this.ph = out.yaw; this.near = null; this.checkNear(0); return;
+    }
+    if (it.kind === "vehicle") {
+      if (this.live.getOn(it.p, this.me)) { this.near = null; this.checkNear(0); this.toast(this.el.classList.contains("gm-touch") ? t("Joystick up to go, down to brake, sideways to steer; E to get off.") : t("W or ↑ to go, S or ↓ to brake, A / D to steer, H to honk; E to get off.")); }
+      else this.toast(t("The vehicles could not load. Check the connection and try again."));
+      return;
+    }
+    if (it.kind === "local" && this.live.talking?.i !== it.i) { // G5b: the local's persona and dialogue (G5e culture topics), the local stops and talks
+      const D = { states: this.app.data.states, raw: this.app.w.raw, grid: this.app.w.grid, sources: this.app.data.sources };
+      const p = await this.live.talkTo(it, { D, onAction: (a) => this.npcAction(a) }).catch((e) => { console.warn("game: talk", e); return null; });
+      if (p) { this.closeCard(); this.journal?.met(p); return; }
+    }
     const C = this.C;
     const osm = { label: "OpenStreetMap", url: "https://www.openstreetmap.org/copyright" };
     let title, sub, rows = [];
@@ -502,6 +586,21 @@ class Session {
       rows.push(...(await this.lines({ kind: "commuter" })));
     }
     this.card(title, sub, rows);
+    if (it.kind === "local") import("./ask.js").then((m) => m.offer(this)).catch(() => {}); // G4b hook: "Hỏi thêm" (off until enabled)
+  }
+  /** A dialogue follow-up: note it in the travel journal (G5e), or open the quests (G5b). */
+  npcAction(a) {
+    if (a?.type === "journal") this.journal?.add(a.entry);
+    else if (a?.type === "quests") this.play?.dialog("today");
+  }
+  /** The speed chip while driving: km/h and the road's limit (Circular 38/2024/TT-BGTVT, drive/roads.js). */
+  speedHud(st) {
+    const el = this.$(".gm-speed");
+    if (!st) { if (!el.hidden) el.hidden = true; return; }
+    const v = Math.round(Math.abs(st.v) * 3.6), lim = st.limit ? Math.round(st.limit * 3.6) : null;
+    const txt = `${v} km/h${lim ? ` · ${t("limit {n}", { n: lim })}` : ""}`;
+    if (el.textContent !== txt) { el.textContent = txt; el.classList.toggle("gm-over", !!lim && v > lim); }
+    el.hidden = false;
   }
   cityCard() {
     const st = this.app.data.states[this.stateIdx];
@@ -636,28 +735,47 @@ class Session {
     if (S !== this || !this.world) return;
     const opts = L.legsFrom(tr?.legs, this.cityId, this.man.cities);
     this.trips = opts;
+    // G5d: on a vehicle, road legs are driven in the world (drive/cruise.js) instead of taken by coach
+    const car = this.live.car, bike = car && VKINDS[car.st.kind].bike;
+    const drive = (o) => (car && o.leg.mode === "road" ? `<br><button type="button" class="gm-btn gm-trip gm-drive" data-drive="${opts.indexOf(o)}"${bike && isExpressway(o.leg) ? " disabled" : ""}>${bike ? "🛵" : "🚗"} ${esc(bike && isExpressway(o.leg) ? t("Motorbikes may not use expressways") : t("Drive there yourself"))}</button>` : "");
     const how = (m, km) => ({ rail: t("by train, about {km} km", { km }), air: t("by plane, about {km} km", { km }), road: t("by road, about {km} km", { km }), ferry: t("by ferry, about {km} km", { km }) }[m] || `${km} km`);
     this.dialog(`<h2>🚆 ${esc(t("Travel"))}</h2>
-      <p class="gm-muted">${esc(t("Routes to the neighbouring cities: railways along OpenStreetMap track, the domestic air routes listed in Wikipedia's airport articles, main roads and ferries from OpenStreetMap. Distances are estimates. The trip is compressed to a few seconds. Walking and these trips are the only ways to move (no teleport)."))}</p>
-      <ul class="gm-trips">${opts.map((o, i) => `<li><button type="button" class="gm-btn gm-trip" data-trip="${i}">${ICON[o.leg.mode] || "🚆"} <b>${esc(this.cityName(o.to))}</b> · ${esc(how(o.leg.mode, int(o.leg.km)))}${o.leg.via?.length ? ` · ${esc(o.leg.via.slice(0, 2).join(", "))}` : ""}</button></li>`).join("") || `<li>${esc(t("No route found in the data."))}</li>`}</ul>
+      <p class="gm-muted">${esc(t("Routes to the neighbouring cities: railways along OpenStreetMap track, the domestic air routes listed in Wikipedia's airport articles, main roads and ferries from OpenStreetMap. Distances are estimates. You ride the whole way in the world, time compressed to about a minute. Walking, vehicles and these trips are the only ways to move (no teleport)."))}</p>
+      ${car ? `<p class="gm-muted">${esc(t("Riding or driving: on a road route you can drive there yourself, with ⏩ fast-forward (F) on the long stretches. Motorbikes may not use expressways (Law 36/2024/QH15 on road traffic order and safety, Article 25(3))."))} <a href="${LAW36}" target="_blank" rel="noopener">${esc(t("Source"))}</a></p>` : ""}
+      <ul class="gm-trips">${opts.map((o, i) => `<li><button type="button" class="gm-btn gm-trip" data-trip="${i}">${ICON[o.leg.mode] || "🚆"} <b>${esc(this.cityName(o.to))}</b> · ${esc(how(o.leg.mode, int(o.leg.km)))}${o.leg.via?.length ? ` · ${esc(o.leg.via.slice(0, 2).join(", "))}` : ""}</button>${drive(o)}</li>`).join("") || `<li>${esc(t("No route found in the data."))}</li>`}</ul>
       <div class="gm-row"><button type="button" class="gm-btn" data-act="close-dialog">${esc(t("Close"))}</button></div>`, ".gm-trip");
-    this.$(".gm-dialog").querySelectorAll(".gm-trip").forEach((b) => b.addEventListener("click", () => this.trip(this.trips[+b.dataset.trip])));
+    this.$(".gm-dialog").querySelectorAll(".gm-trip").forEach((b) => b.addEventListener("click", () => (b.dataset.drive ? this.driveTrip(this.trips[+b.dataset.drive]) : this.trip(this.trips[+b.dataset.trip]))));
   }
   async trip(o) {
-    if (!o?.path?.length) return;
-    this.closeDialog(); this.closeCard();
+    if (!o?.path?.length || this.riding || this.cruise) return;
+    this.party?.trip(o); // G4b hook: the leader's party is asked to join
+    this.closeDialog(); this.closeCard(); this.live.talking?.close();
     const app = this.app, mode = o.leg.mode;
-    this.stop(); this.keys.clear(); // (no keyup arrives while away)
-    // rail, road, ferry: ridden on the country layer (ride.js); air, or when its tiles do not come in time: the atlas fly-over
-    if (mode !== "air" && this.world && !this.world.gpu) {
+    this.keys.clear(); // (no keyup arrives while away)
+    // G5d: every mode is ridden in the world (ride.js): the train, coach, ferry or plane runs the whole leg on the
+    // streamed country layer under a chase camera, and the next scene is built where it stops (no cut, no teleport).
+    // The atlas fly-over below is left only for when the ride cannot be built.
+    if (this.world) {
+      if (this.live.car) { this.live.car.st.v = 0; this.live.getOff(this.me); } // (the vehicle stays parked at the station)
       this.riding = true; this.el.classList.add("gm-ride");
-      const note = document.createElement("div"); note.className = "gm-trip-note"; note.setAttribute("role", "status");
+      const note = (this.rideNote = document.createElement("div")); note.className = "gm-trip-note"; note.setAttribute("role", "status");
       note.textContent = `${ICON[mode] || "🚆"} ${this.cityName()} → ${this.cityName(o.to)}`; document.body.appendChild(note);
-      const ok = await import("./ride.js").then((R) => R.ride(this.world.renderer, o.path, { mode, alive: () => S === this, still: !app.motion?.enabled })).catch((e) => { console.warn("game: ride", e); return false; });
+      let end = null;
+      try {
+        const R = await import("./ride.js");
+        const r = await R.createRide({ world: this.world, stream: this.stream, C: this.C, leg: o.leg, path: o.path.flat(), still: !app.motion?.enabled });
+        if (S !== this) { r.dispose(); return; }
+        this.me.visible = false;
+        r.mode = mode; r.label = note.textContent;
+        end = await new Promise((res) => { this.ride = r; this.rideDone = res; this.kick(); });
+        this.ride = null; this.rideDone = null; r.dispose();
+      } catch (e) { console.warn("game: ride", e); this.ride = null; }
       note.remove(); this.riding = false; this.el.classList.remove("gm-ride");
       if (S !== this) return;
-      if (ok) { this.via = o.leg.id; await this.enter(o.to); this.via = null; return; } // G3 hook: play.js scores trips along a leg
+      if (end) { this.via = o.leg.id; await this.enter(o.to, { arrive: { x: end.x, y: end.y, yaw: toYaw(end.h) } }); this.via = null; return; } // G3 hook: play.js scores trips along a leg
+      this.me.visible = true;
     }
+    this.stop();
     this.el.classList.add("gm-away"); // the atlas shows through: the camera flies the route
     app.motion?.pause?.(false, "game");
     const xs = o.path.map((p) => p[0]), ys = o.path.map((p) => p[1]);
@@ -689,6 +807,59 @@ class Session {
     this.via = o.leg.id; // G3 hook: play.js scores trips along a leg
     await this.enter(o.to);
     this.via = null;
+  }
+
+  /** One step of a ride (ride.js) in the loop: the streamed country under it, the chase camera; done → trip() goes on. */
+  rideStep(dt) {
+    const r = this.ride, st = r.step(dt);
+    this.stream.update(st.x, st.y, r.mode === "air" ? "air" : "fast");
+    this.world.tick((Date.now() / 1000) % 86400);
+    this.world.draw(80);
+    const txt = `${r.label} · ${int(st.km)} km`;
+    if (this.rideNote && this.rideNote.textContent !== txt) this.rideNote.textContent = txt;
+    if (st.done) this.rideDone?.(st);
+  }
+  /** G5d: drive a road leg in the world on the current vehicle: the cruise (drive/cruise.js) runs the leg's road at its
+   * speed limit, with fast-forward on the long stretches (F); the scene at the end is built where the road arrives. */
+  async driveTrip(o) {
+    const car = this.live.car;
+    if (!car || !o?.path?.length || this.cruise || this.riding) return;
+    if (VKINDS[car.st.kind].bike && isExpressway(o.leg)) { this.toast(t("Motorbikes may not use expressways")); return; }
+    this.party?.trip(o);
+    this.closeDialog(); this.closeCard(); this.live.talking?.close(); this.keys.clear();
+    const leg = orient(o.leg, this.cityId, o.to), C = this.C;
+    // the road itself, draped on the terrain (as ride.js draws a coach's), and the heights the vehicle rides on
+    const CO = await import("./country.js");
+    const xyz = await Promise.race([CO.drapePath(Array.from(leg.path), { mode: "road", origin: C.map }).catch(() => null), new Promise((r) => setTimeout(() => r(null), 6000))]);
+    if (S !== this || this.C !== C || !this.live.car) return;
+    const road = xyz && this.SM.roadMesh(xyz, this.world.base);
+    if (road) this.world.scene.add(road);
+    this.cruise = { o, c: createCruise({ legs: [leg], km: o.leg.km }, { group: VKINDS[car.st.kind].group, ff: true }), km: o.leg.km, xyz, k: 0, road, base: this.world.base };
+    this.toast(`${VKINDS[car.st.kind].bike ? "🛵" : "🚗"} ${this.cityName()} → ${this.cityName(o.to)} · ${t("F: fast-forward on / off")}`);
+    this.kick();
+  }
+  /** One cruise step: the vehicle on the leg (local metres of this scene's frame) → the ground height under it. */
+  cruiseStep(dt) {
+    const cr = this.cruise, st = cr.c.step(dt), [X, Y] = L.toLocal(this.C, st.x, st.y), h = this.C.half_m;
+    let g = Math.abs(X) < h && Math.abs(Y) < h ? this.world.ground(X, Y) : null;
+    if (g == null && cr.xyz) { // on the draped road: the nearest of its points ahead (a pointer that only moves on)
+      const P = cr.xyz, d = (k) => (P[3 * k] - X) ** 2 + (P[3 * k + 1] - Y) ** 2;
+      while (3 * cr.k + 5 < P.length && d(cr.k + 1) <= d(cr.k)) cr.k++;
+      g = P[3 * cr.k + 2] - cr.base + 0.45;
+    }
+    g ??= this.stream.heightAt(X, Y) ?? 0;
+    this.px = X; this.py = Y; this.ph = toYaw(st.h);
+    this.live.setCar(X, Y, st.h, st.done ? 0 : st.v, dt, g);
+    this.yaw += wrapA(this.ph - this.yaw) * Math.min(1, dt * 2);
+    const el = this.$(".gm-speed"), txt = `${int(st.km)} / ${int(cr.km)} km · ${Math.round(st.v * 3.6)} km/h${st.factor > 1.5 ? ` · ⏩ ×${Math.round(st.factor)}` : ""}`;
+    if (el.textContent !== txt) el.textContent = txt;
+    el.hidden = false; el.classList.remove("gm-over"); this.el.classList.toggle("gm-cruise", !st.done);
+    if (st.done) { // the road arrives: the next scene where it ends, still riding (no swap, no jump)
+      this.cruise = null; this.arriving = true; this.via = cr.o.leg.id; this.el.classList.remove("gm-cruise");
+      if (cr.road) { cr.road.removeFromParent(); cr.road.geometry.dispose(); cr.road.material.dispose(); }
+      this.enter(cr.o.to, { arrive: { x: st.x, y: st.y, yaw: this.ph }, car: this.live.car?.st.kind }).finally(() => { this.via = null; this.arriving = false; });
+    }
+    return g;
   }
 
   // --- accounts (optional) -------------------------------------------------------------------------------------------------
@@ -764,22 +935,26 @@ class Session {
   // --- presence ------------------------------------------------------------------------------------------------------------
   connect() {
     if (S !== this || !this.online || this.room || !this.save.char || !this.cityId) return this.hud();
-    const id = this.cityId;
+    const id = this.cityId, C = this.C;
     const c = () => this.save.char;
-    this.room = net.presence(id, () => ({ name: c().name, home: c().home, look: c().look }), {
+    // G5d: the room is the scene's 25.6 km region cell (net.cellOf); positions travel as metres from the cell's centre
+    const [cx, cy] = net.cellCentre(C.map.x, C.map.y);
+    this.cellOff = [(C.map.x - cx) * M_UNIT, (cy - C.map.y) * M_UNIT];
+    this.room = net.presence(net.cellOf(C.map.x, C.map.y), () => ({ name: c().name, home: c().home, look: c().look }), { // (G4b hook: the 4th argument, a party's shard)
       state: (s) => { this.netState = s; this.hud(); },
-      welcome: (m) => { this.myId = m.id; this.inRoom = m.n; m.peers.forEach((p) => this.addPeer(p)); this.hud(); this.lastPos = ""; },
+      welcome: (m) => { this.myId = m.id; this.inRoom = m.n; m.peers.forEach((p) => this.addPeer(p)); this.hud(); this.lastPos = ""; this.party?.welcome(m); }, // G4b hook
       join: (m) => { this.inRoom = m.n; this.addPeer(m.p); this.hud(); },
       leave: (m) => { this.inRoom = m.n; this.dropPeer(m.id); this.hud(); },
-      pos: (m) => { const p = this.peers.get(m.id); if (p) { Object.assign(p, { x: m.x, y: m.y, r: m.r, seen: Date.now() }); if (!p.placed) { p.cx = m.x; p.cy = m.y; p.placed = true; } } },
+      pos: (m) => { const p = this.peers.get(m.id); if (p) { Object.assign(p, { x: m.x - this.cellOff[0], y: m.y - this.cellOff[1], r: m.r, seen: Date.now() }); if (!p.placed) { p.cx = p.x; p.cy = p.y; p.placed = true; } } },
       emote: (m) => this.bubble(m.id, EMOTES[m.e]),
       events: (m) => this.play?.events(m), // G3 hook: the room's shared events
       greet: (m) => { const p = this.peers.get(m.id); this.bubble(m.id, t(GREETS[m.g])); if (p) this.toast(`${p.name} (${this.provinceName(p.home)}): ${t(GREETS[m.g])}`); },
-    });
+    }, () => this.party?.query(id)); // G4b hook
   }
   addPeer(p) {
     if (!this.world || p.id === this.myId) return;
     this.dropPeer(p.id);
+    if (p.x || p.y) p = { ...p, x: p.x - this.cellOff[0], y: p.y - this.cellOff[1] };
     const g = this.W.avatar(p.look, true), lab = this.W.label(p.name, this.provinceName(p.home), { scale: 0.85 });
     g.visible = lab.visible = false;
     this.world.scene.add(g, lab);
@@ -797,7 +972,7 @@ class Session {
     if (!this.room) return;
     const now = Date.now(), key = `${Math.round(this.px)},${Math.round(this.py)},${this.ph.toFixed(1)}`;
     if ((key !== this.lastPos && now - this.lastSent > 250) || now - this.lastSent > 5000) {
-      this.room.send({ t: "pos", x: Math.round(this.px * 10) / 10, y: Math.round(this.py * 10) / 10, r: Math.round(this.ph * 10) / 10 });
+      this.room.send({ t: "pos", x: Math.round((this.px + this.cellOff[0]) * 10) / 10, y: Math.round((this.py + this.cellOff[1]) * 10) / 10, r: Math.round(this.ph * 10) / 10 });
       this.lastPos = key; this.lastSent = now;
     }
   }
@@ -817,11 +992,12 @@ class Session {
   hud() {
     const el = this.$(".gm-online");
     if (!el) return;
-    el.textContent = this.online === false ? t("Online play: only on atlasvn.online") : this.online == null ? "" : this.netState === "on" ? `👥 ${t("{n} in this city", { n: int(this.inRoom) })}` : t("Offline");
+    el.textContent = this.online === false ? t("Online play: only on atlasvn.online") : this.online == null ? "" : this.netState === "on" ? `👥 ${t("{n} nearby", { n: int(this.inRoom) })}` : t("Offline");
   }
 
   // --- leaving -----------------------------------------------------------------------------------------------------------
   back() { // Esc: the topmost thing first
+    if (this.journal?.photoOn) return this.journal.photoMode(false);
     if (!this.$(".gm-greets").hidden) return this.toggleGreets(false);
     if (this.dialogOpen() && this.canClose()) return this.closeDialog();
     if (!this.$(".gm-card").hidden) return this.closeCard();
@@ -850,10 +1026,15 @@ class Session {
     removeEventListener("popstate", this.onPop);
     // left by the button or Esc: drop our history entry first (its popstate re-applies the link's older view, then we place)
     if (this.guard && !this.popped) { addEventListener("popstate", place, { once: true }); history.back(); } else place();
-    this.world?.dispose();
+    this.rideDone?.(null); // (a ride under way ends without arriving)
+    this.live?.drop(); this.uninstallCulture?.();
+    this.stream?.dispose(); this.stream = null;
+    const rr = this.world?.renderer;
+    this.world?.dispose(true); rr?.dispose(); // (the renderer is the session's, G5d)
     this.el.remove();
     for (const n of this.inert || []) n.inert = false;
     this.play?.detach(); // G3 hook
+    this.party?.detach(); this.journey?.detach(); // G4b hook
     this.esc?.remove?.();
     app.motion?.pause?.(false, "game");
     app.requestDraw?.();
@@ -878,6 +1059,11 @@ const CSS = `
 .gm { position: fixed; inset: 0; z-index: 2000; background: #10161d; color: var(--ink, #efe4c6); font: 13px var(--sans, system-ui); overflow: hidden; touch-action: none; }
 .gm.gm-away { opacity: 0; pointer-events: none; transition: opacity .4s; }
 .gm.gm-ride > :not(.gm-c) { visibility: hidden; } .gm.gm-ride { pointer-events: none; }
+.gm-c { transition: opacity .35s; } .gm.gm-xfade .gm-c { opacity: 0; transition: opacity .15s; } html.no-motion .gm-c { transition: none; }
+.gm-speed { position: absolute; right: 12px; bottom: 120px; background: rgba(16,25,35,.86); color: #efe4c6; border: 1px solid #ecd08e88; border-radius: 8px; padding: 6px 10px; font: 600 14px system-ui; font-variant-numeric: tabular-nums; pointer-events: none; }
+.gm-cruise .gm-speed { pointer-events: auto; cursor: pointer; }
+.gm-speed.gm-over { border-color: #e74c3c; color: #ffb3a8; } .gm-speed[hidden] { display: none; }
+.gm-drive { margin-top: 4px; font-size: 13px; } .gm-drive[disabled] { opacity: .6; cursor: not-allowed; }
 .gm-c { position: absolute; inset: 0; width: 100%; height: 100%; display: block; outline: none; }
 .gm-btn { font: inherit; color: inherit; background: rgba(16,25,35,.86); border: 1px solid var(--line, #c9a45c88); border-radius: 8px; padding: 7px 10px; cursor: pointer; min-height: 36px; }
 .gm-btn:hover, .gm-btn:focus-visible { border-color: var(--gold-bright, #ecd08e); outline: none; box-shadow: 0 0 0 2px #ecd08e55; }
@@ -946,6 +1132,8 @@ const CSS = `
 .gm-trip-note, .gm-alert { position: fixed; top: 60px; left: 50%; transform: translateX(-50%); z-index: 2100; background: rgba(16,25,35,.95); color: #efe4c6; border: 1px solid #ecd08e; border-radius: 8px; padding: 8px 14px; font: 600 14px system-ui; }
 @media (max-width: 700px) {
   .gm-actions .gm-btn span { display: none; }
+  .gm-actions { flex-wrap: wrap; justify-content: flex-end; gap: 4px; } /* (G5d: 📔 and 📸 joined the row) */
+  .gm-speed { bottom: auto; top: calc(var(--gm-top, 140px) + 4px); right: 8px; font-size: 13px; }
   .gm-char { grid-template-columns: 1fr; gap: 6px; }
   .gm-prev { position: static; }
   .gm-pv { height: 170px; }

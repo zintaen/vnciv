@@ -1,0 +1,166 @@
+// Role-play driving (G5c): the player's vehicle (arcade handling), its controls, parked vehicles to borrow, enter/exit
+// and bumps. Pure, no DOM, no three.js. Frame: local metres, x east, y north; heading h = atan2 (0 = east, counter-
+// clockwise), as roads.js. Handling numbers are game tuning (illustrative), not vehicle data; fuel-free; a collision
+// is a bump (the vehicle bounces and slows, nothing breaks, nobody is hurt).
+import { pointAt, laneOffset, limitOf, LANE_W } from "./roads.js";
+
+/** Drivable kinds (G5a draws scooter, underbone, sedan, SUV, bus with wheels as separate nodes). vmax m/s, accel m/s²,
+ * brake m/s², wb wheelbase m, steer max rad, alat the lateral grip (m/s²) that caps the lock at speed, grip 1/s (how fast the motion follows the nose), r collision radius m. */
+export const KINDS = {
+  scooter: { alat: 6, group: "bike", vmax: 22, rev: 2, accel: 3.2, brake: 7, wb: 1.3, steer: 0.6, grip: 9, r: 0.9, bike: true },
+  underbone: { alat: 6, group: "bike", vmax: 24, rev: 2, accel: 3, brake: 7, wb: 1.25, steer: 0.6, grip: 9, r: 0.9, bike: true },
+  sedan: { alat: 7, group: "car", vmax: 42, rev: 5, accel: 3.4, brake: 8, wb: 2.7, steer: 0.55, grip: 6, r: 2.2 },
+  suv: { alat: 6.5, group: "car", vmax: 40, rev: 5, accel: 3.1, brake: 8, wb: 2.8, steer: 0.52, grip: 5.5, r: 2.3 },
+  bus: { alat: 3.5, group: "big", vmax: 27, rev: 3, accel: 1.4, brake: 5, wb: 6, steer: 0.6, grip: 4, r: 4.5 },
+};
+const OFFROAD = 0.45; // top speed share away from any road (pavements, grass): arcade
+const ROAD_D = 9; // m from a centre line still "on the road"
+
+/** A vehicle state. */
+export function createVehicle(kind = "scooter", x = 0, y = 0, h = 0) {
+  if (!KINDS[kind]) throw new Error(`unknown vehicle ${kind}`);
+  return { kind, x, y, h, mh: h, v: 0, steer: 0, lean: 0, spin: 0, honk: 0, limit: null, onRoad: false, hint: null };
+}
+
+/**
+ * One step. input {throttle 0..1, brake 0..1, steer −1 (left)..1 (right), handbrake bool, honk bool}; env {graph
+ * (roads.buildGraph), hit(x, y, r) (logic.blocker's), others [{x, y, r, id}] (traffic agents, parked vehicles)}.
+ * → events [{type: "bump", with: "building"|id, speed}, {type: "honk"}]. Updates st: x, y, h (nose), mh (motion
+ * heading: drift-lite lag), v (m/s, < 0 reversing), steer (rad), lean (rad, bikes; + leans right), spin (wheel angle,
+ * rad), limit (m/s or null), onRoad, hint {dx, dy, dh} (lane-keeping: the right-lane centre and its heading error).
+ */
+export function stepVehicle(st, input, dt, env = {}) {
+  const K = KINDS[st.kind], ev = [];
+  dt = Math.min(dt, 0.1);
+  const thr = clamp(input.throttle || 0, 0, 1), brk = clamp(input.brake || 0, 0, 1);
+  // the road under the vehicle: limit and lane hint
+  const nr = env.graph?.near(st.x, st.y, ROAD_D) || null;
+  st.onRoad = !!nr; st.limit = nr ? limitOf(nr.e, K.group) : null; st.hint = nr ? laneHint(nr, st) : null;
+  const vmax = K.vmax * (nr || !env.graph ? 1 : OFFROAD);
+  // speed
+  if (thr > 0 && st.v >= -0.2) st.v += K.accel * thr * (1 - Math.max(0, st.v) / vmax) * dt;
+  if (brk > 0) {
+    if (st.v > 0.3) st.v = Math.max(0, st.v - K.brake * brk * dt);
+    else st.v = Math.max(-K.rev, st.v - K.accel * 0.6 * brk * dt); // stopped: reverse
+  }
+  if (thr > 0 && st.v < -0.2) st.v = Math.min(0, st.v + K.brake * thr * dt);
+  if (!thr && !brk) st.v -= Math.sign(st.v) * Math.min(Math.abs(st.v), (0.4 + 0.004 * st.v * st.v) * dt * 3); // rolling drag
+  if (st.v > vmax) st.v = Math.max(vmax, st.v - K.brake * 0.5 * dt); // off the road: slows to the cap
+  if (input.handbrake) st.v -= Math.sign(st.v) * Math.min(Math.abs(st.v), 4 * dt);
+  // steering: the lock shrinks with speed so v²·tan(steer)/wb stays within the kind's lateral grip; eased
+  const lock = Math.min(K.steer, Math.atan((K.alat * K.wb) / Math.max(1, st.v * st.v)));
+  const target = clamp(input.steer || 0, -1, 1) * lock;
+  st.steer += (target - st.steer) * Math.min(1, 6 * dt);
+  const yaw = (-st.v * Math.tan(st.steer)) / K.wb; // steer right (+) turns clockwise (h decreases)
+  st.h = wrap(st.h + yaw * dt);
+  // drift-lite: the motion heading follows the nose at `grip` (the handbrake loosens it)
+  const grip = K.grip * (input.handbrake ? 0.25 : 1);
+  const slip = wrap(st.h - st.mh);
+  st.mh = wrap(st.mh + slip * Math.min(1, grip * dt));
+  st.v *= 1 - Math.min(0.5, Math.abs(Math.sin(slip)) * 0.8 * dt); // sliding scrubs speed
+  if (K.bike) st.lean += (clamp(Math.atan((st.v * -yaw) / 9.81), -0.6, 0.6) - st.lean) * Math.min(1, 5 * dt);
+  st.spin = (st.spin + (st.v * dt) / 0.3) % (2 * Math.PI);
+  // move, bumping off buildings and other vehicles
+  const mdir = st.v >= 0 ? st.mh : st.h;
+  const nx = st.x + Math.cos(mdir) * st.v * dt, ny = st.y + Math.sin(mdir) * st.v * dt;
+  if (env.hit && env.hit(nx, ny, K.r * 0.6)) {
+    ev.push({ type: "bump", with: "building", speed: Math.abs(st.v) });
+    st.v = -0.25 * st.v;
+  } else { st.x = nx; st.y = ny; }
+  for (const o of env.others || []) {
+    const dx = st.x - o.x, dy = st.y - o.y, d = Math.hypot(dx, dy), m = K.r * 0.6 + (o.r || 1);
+    if (d >= m || d === 0) continue;
+    st.x = o.x + (dx / d) * m; st.y = o.y + (dy / d) * m; // pushed out
+    if (Math.abs(st.v) > 0.5) ev.push({ type: "bump", with: o.id, speed: Math.abs(st.v) });
+    st.v *= 0.4;
+  }
+  st.honk = Math.max(0, st.honk - dt);
+  if (input.honk && st.honk <= 0) { st.honk = 1.2; ev.push({ type: "honk" }); } // ≤ one honk per 1.2 s
+  return ev;
+}
+
+/** Lane keeping: the centre of the outer lane for the direction the vehicle faces, and the heading error. */
+function laneHint(nr, st) {
+  const e = nr.e, out = [0, 0, 0], fw = pointAt(e, nr.s, 1, 0, out)[2];
+  const dir = Math.cos(st.h - fw) >= 0 ? 1 : -1, s = dir > 0 ? nr.s : e.len - nr.s;
+  pointAt(e, s, dir, laneOffset(KINDS[st.kind].bike ? e.lanes - 1 : 0), out);
+  return { dx: out[0] - st.x, dy: out[1] - st.y, dh: wrap(out[2] - st.h), dir };
+}
+
+/** Over the limit? → km/h over (0 when within it or off the road). */
+export const overLimit = (st) => (st.limit ? Math.max(0, Math.round((st.v - st.limit) * 3.6)) : 0);
+
+// --- controls -------------------------------------------------------------------------------------------------------
+/** Keyboard (KeyboardEvent.code values held) → input. W/↑ throttle, S/↓ brake then reverse, A/← D/→ steer, Space
+ * handbrake, H honk. E (enter/exit), F (fast-forward), C (camera) are edge-triggered actions the mode handles. */
+export function keyInput(held) {
+  const k = (c) => held.has(c);
+  return {
+    throttle: k("KeyW") || k("ArrowUp") ? 1 : 0,
+    brake: k("KeyS") || k("ArrowDown") ? 1 : 0,
+    steer: (k("KeyD") || k("ArrowRight") ? 1 : 0) - (k("KeyA") || k("ArrowLeft") ? 1 : 0),
+    handbrake: k("Space"), honk: k("KeyH"),
+  };
+}
+/** Touch: the left thumb's joystick x (logic.stick output, −1..1) steers; the right thumb holds the gas or brake pedal
+ * (0..1 each: pressure or 1); buttons E, honk and ⏩ are separate taps. */
+export function touchInput({ stickX = 0, gas = 0, brake = 0, handbrake = false, honk = false } = {}) {
+  return { throttle: clamp(gas, 0, 1), brake: clamp(brake, 0, 1), steer: clamp(stickX, -1, 1), handbrake, honk };
+}
+
+// --- parked vehicles, enter / exit ----------------------------------------------------------------------------------
+/**
+ * Parked vehicles at the kerb of secondary, tertiary and residential scene roads (an illustrative rule): one every
+ * `every` m on the right of each direction, 0.9 lane width outside the outer lane, not within 15 m of a junction nor in any road's lanes.
+ * Kinds: motorbikes 3 in 4, else sedan / SUV. Deterministic for a seed. → [{id, kind, x, y, h}]
+ */
+export function planParked(g, seed = 1, { every = 45, cap = 400, near = null, radius = Infinity } = {}) {
+  let a = seed >>> 0;
+  const r = () => { a = (Math.imul(a, 1664525) + 1013904223) >>> 0; return a / 4294967296; };
+  const out = [], tmp = [0, 0, 0];
+  for (const e of g.edges) {
+    if (!e.urban || e.cls < 2 || e.len < 40) continue;
+    for (const dir of [1, -1]) {
+      for (let s = 15 + r() * every; s < e.len - 15 && out.length < cap; s += every * (0.6 + 0.8 * r())) {
+        pointAt(e, s, dir, laneOffset(e.lanes - 1) + LANE_W * 0.9, tmp);
+        if (near && Math.hypot(tmp[0] - near.x, tmp[1] - near.y) > radius) continue;
+        const nr = g.near(tmp[0], tmp[1], 10);
+        if (nr && nr.d < laneOffset(nr.e.lanes - 1) + LANE_W * 0.6) continue; // in some road's lanes (another road close by)
+        const u = r();
+        out.push({ id: `p${out.length}`, kind: u < 0.4 ? "scooter" : u < 0.75 ? "underbone" : u < 0.9 ? "sedan" : "suv", x: tmp[0], y: tmp[1], h: tmp[2] });
+      }
+    }
+  }
+  return out;
+}
+/** The parked vehicle within `maxD` m of a player on foot, or null. */
+export function nearestParked(list, x, y, maxD = 3) {
+  let best = null, bd = maxD;
+  for (const p of list) { const d = Math.hypot(p.x - x, p.y - y); if (d < bd) { bd = d; best = p; } }
+  return best;
+}
+/** E on foot next to a parked vehicle: it leaves the list and becomes the player's vehicle. */
+export function enter(list, p) {
+  const i = list.indexOf(p);
+  if (i < 0) return null;
+  list.splice(i, 1);
+  return createVehicle(p.kind, p.x, p.y, p.h);
+}
+let exits = 0;
+/** Heading h (atan2, from east) → the walking code's yaw (logic.step: from north, clockwise). */
+export const toYaw = (h) => Math.PI / 2 - h;
+/** E in a vehicle (only when |v| < 1 m/s): it stays parked where it is; → the player's spot beside it (left side, else
+ * right, else behind, the first not in a building) or null when still moving. */
+export function exit(list, st, hit = null) {
+  if (Math.abs(st.v) >= 1) return null;
+  list.push({ id: `x${++exits}`, kind: st.kind, x: st.x, y: st.y, h: st.h });
+  const w = KINDS[st.kind].r * 0.6 + 0.8;
+  for (const [ox, oy] of [[0, w], [0, -w], [-w - 1, 0]]) { // in the vehicle frame: +y left
+    const x = st.x + Math.cos(st.h) * ox - Math.sin(st.h) * oy, y = st.y + Math.sin(st.h) * ox + Math.cos(st.h) * oy;
+    if (!hit || !hit(x, y, 0.4)) return { x, y, yaw: toYaw(st.h) };
+  }
+  return { x: st.x, y: st.y, yaw: toYaw(st.h) };
+}
+
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));

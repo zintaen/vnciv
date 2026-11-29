@@ -19,10 +19,15 @@
   "durable_objects": {
     "bindings": [
       { "name": "ROOM", "class_name": "Room" },
-      { "name": "COUNTER", "class_name": "Counter" }
+      { "name": "COUNTER", "class_name": "Counter" },
+      // G4b co-op parties (worker/party.js): one per 6-character code, nothing stored
+      { "name": "PARTY", "class_name": "Party" }
     ]
   },
-  "migrations": [{ "tag": "g0-presence", "new_sqlite_classes": ["Room", "Counter"] }],
+  "migrations": [
+    { "tag": "g0-presence", "new_sqlite_classes": ["Room", "Counter"] },
+    { "tag": "g4b-party", "new_sqlite_classes": ["Party"] }
+  ],
   "d1_databases": [
     { "binding": "DB", "database_name": "vnciv-game", "database_id": "c6a93d4c-f01c-4156-8ce2-4b039f942c48", "migrations_dir": "worker/migrations" }
   ],
@@ -30,8 +35,13 @@
     // extra allowed Origins for /api besides the site itself and atlasvn.online / www (comma-separated)
     "ALLOWED_ORIGINS": "",
     // the sender of PIN reset codes: an address on a domain verified in Resend (as the contact form's CONTACT_FROM)
-    "GAME_MAIL_FROM": "AtlasVN <info@cyberskill.world>"
+    "GAME_MAIL_FROM": "AtlasVN <info@cyberskill.world>",
+    // G4b "Hỏi thêm" AI NPC (worker/ask.js): OFF. Stays "" until Anh picks a provider and a budget; /api/ask answers 503
+    // "chưa bật" meanwhile. Turning it on needs ASK_ENABLED "1", ASK_PROVIDER (a key of ask.js PROVIDERS, empty today)
+    // and that provider's secret.
+    "ASK_ENABLED": ""
   }
   // secrets (wrangler secret put): PIN_PEPPER (random, 32+ bytes), RESEND_API_KEY
+  // G4b: optional var ROOM_CAP (dev only: a low test cap, e.g. "2", to see a scene spill into shards; never above 120)
   // G3: optional var STORMS_URL (dev only: a storms.json fixture for the shared storm event; unset = the live file)
 }

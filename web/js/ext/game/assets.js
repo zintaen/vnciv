@@ -108,6 +108,7 @@ export function kitMaterial(o = {}) {
   const m = new MeshLambertMaterial({ vertexColors: true, ...o });
   m.onBeforeCompile = kitPatch;
   m.customProgramCacheKey = () => "kit";
+  m.userData.gm = { kit: {} }; // (the WebGPU path rebuilds it with the paints: gpu.js)
   mats.set(key, m);
   return m;
 }

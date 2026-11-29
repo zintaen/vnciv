@@ -1,0 +1,225 @@
+// G5d: the living street around the player, wired from the finished streams.
+//   * locals (G5a + G5b): the scene's walkers (world.js plans them as f(time, seed)) are drawn as rigged characters
+//     (chars.js Crowd: the nearest few skinned and animated with planted feet, the rest baked poses, all scaled in at
+//     the edge of the ring, and world.js's figures scaled out there: no pop). Each walker slot is a persona
+//     (npc/persona.js makePersona(N, province, scene:slot)) whose job and age pick the figure; E opens the dialogue tree
+//     (npc/dialogue.js + culture topics, G5e) and the local stops, turns and talks.
+//   * traffic (G5c): one drive/traffic.js sim on the scene's road graph (built in idle time) with the player as focus and
+//     obstacle; world.js draws its agents (alpha → scale in/out) and keeps its own planned vehicles only beyond the ring.
+//   * vehicles (G5c + G5a): parked motorbikes and cars at the kerb (drive/vehicle.js planParked), drawn near the player
+//     as chars.js drivable models; E beside one gets on (the character mounts and plays ride / drive), E again (stopped)
+//     gets off and leaves it parked.
+// Nothing here owns the loop: mode.js calls frame() inside its 30 fps update.
+import { loadChars, character, vehicle, mount, dismount, Crowd } from "./chars.js";
+import { buildGraph } from "./drive/roads.js";
+import { createTraffic } from "./drive/traffic.js";
+import { createVehicle, stepVehicle, planParked, nearestParked, enter as enterParked, exit as exitParked, KINDS } from "./drive/vehicle.js";
+import { makePersona } from "./npc/persona.js";
+import { decodeLook, LOOK } from "./logic.js";
+
+export const WALK = 1.4, RUN = 3.8; // m/s: the chibi gait clips' range (G5a CHARS.md: feet stay planted)
+const PAINTS = ["#c0392b", "#e6b422", "#2e86c1", "#1e8449", "#f5f0e6", "#7d3c98", "#e67e22", "#d9667a", "#6d8f6a", "#3f7cc0"];
+const TROU = ["#2f3a4f", "#3b4f74", "#24242a", "#f5f0e6", "#6b5a45", "#2a2622"];
+
+/** The rigged figure for a persona (a stated drawing rule: age group, then job; the rest by its look seed). */
+export function charFor(p) {
+  if (!p) return "man";
+  if (p.group === "child") return "child";
+  if (p.group === "elderly") return "elder";
+  const j = { farmer: "farmer", fisher: "farmer", trader: "vendor", office: "office", teacher: "office", doctor: "office", factory: "worker", worker: "worker" }[p.job];
+  return j || (p.look % 7 === 0 ? "aodai" : p.look % 2 ? "woman" : "man");
+}
+export const paintsFor = (p) => [PAINTS[(p?.look >>> 3) % PAINTS.length], TROU[(p?.look >>> 7) % TROU.length]];
+/** The player's figure from the look code: outfit (and hair for the plain ones) → character, colour → paint A. */
+export function lookChar(code) {
+  const L = decodeLook(code);
+  const id = ["aodai", "farmer", L.hair === 1 || L.hair === 2 ? "woman" : "man", "office", L.hair === 1 || L.hair === 2 ? "woman" : "man"][L.outfit] || "man";
+  return { id, paints: [LOOK.colour[L.colour], id === "aodai" ? "#f7f3ea" : TROU[L.build % TROU.length]] };
+}
+
+export function createLive(S) {
+  let ready = null, N = null, crowd = null, sim = null, graph = null, parked = [], parkedAt = null, members = new Map(), talk = null;
+  const phone = S.phone, R = phone ? 160 : 250, FAR = phone ? 110 : 150;
+  const shown = new Map(); // parked id → {obj, kind}
+  const pools = new Map(); // kind → [vehicle objects]
+  let car = null, world = null, C = null, gen = 0;
+
+  async function init() {
+    ready ??= Promise.all([loadChars(), fetch(new URL("data/game/npc.json", document.baseURI)).then((r) => (r.ok ? r.json() : null)).catch(() => null)])
+      .then(([lib, n]) => { N = n; return !!lib; });
+    return ready;
+  }
+  /** A new scene: crowd, road graph (idle), traffic, parked vehicles. */
+  async function onWorld(w, scene) {
+    drop();
+    const my = ++gen; // (after drop(): it bumps gen too)
+    world = w; C = scene;
+    if (!(await init()) || my !== gen) return;
+    crowd = new Crowd(w.scene, { near: phone ? 4 : 8, nearR: phone ? 22 : 30, farR: FAR, frames: phone ? 4 : 8 });
+    w.cutCrowd(FAR);
+    const idle = globalThis.requestIdleCallback ? (f) => requestIdleCallback(f, { timeout: 1500 }) : (f) => setTimeout(f, 50);
+    idle(() => {
+      if (my !== gen) return;
+      const t0 = performance.now();
+      graph = buildGraph(C.roads || [], { half: C.half_m });
+      S.stats.graphMs = Math.round(performance.now() - t0);
+      sim = createTraffic(graph, { seed: hash(C.id), max: phone ? 60 : 150, radius: R, tourist: C.id === "hn" });
+      sim.populate({ x: S.px, y: S.py });
+      w.setTraffic(sim.agents, R);
+    });
+  }
+  function drop() {
+    gen++;
+    if (talk) talk.close();
+    crowd?.dispose(); crowd = null; members.clear();
+    for (const s of shown.values()) s.obj.object.removeFromParent();
+    shown.clear(); pools.clear();
+    if (car) { car.v.object.removeFromParent(); car = null; }
+    sim = null; graph = null; parked = []; parkedAt = null;
+    world?.setTraffic?.(null);
+  }
+
+  // --- the player's figure --------------------------------------------------------------------------------------------
+  /** A rigged figure with the avatar() interface (userData.anim(dt, 0..1, run), dispose), or null before loadChars(). */
+  function figure(code) {
+    const { id, paints } = lookChar(code), c = character(id, { paints });
+    if (!c) return null;
+    const o = c.object;
+    o.userData.char = c;
+    o.userData.anim = (dt, k, run) => { if (!o.userData.seated) c.move(k * (run ? RUN : WALK)); c.update(dt); };
+    o.userData.dispose = () => c.dispose();
+    return o;
+  }
+
+  // --- each frame -------------------------------------------------------------------------------------------------------
+  const ws = [];
+  function frame(dt, clock, eye) {
+    if (!world || !crowd) return;
+    const c0 = performance.now();
+    if (sim) {
+      const obst = car ? [{ x: car.st.x, y: car.st.y, v: car.st.v, r: KINDS[car.st.kind].r }] : [{ x: S.px, y: S.py, v: 0, r: 0.6 }];
+      sim.step(dt, clock, { x: S.px, y: S.py }, obst);
+      if (!parkedAt || Math.hypot(S.px - parkedAt[0], S.py - parkedAt[1]) > 300) { parkedAt = [S.px, S.py]; parked = planParked(graph, hash(C.id) + Math.round(S.px / 300) * 31 + Math.round(S.py / 300), { near: { x: S.px, y: S.py }, radius: 260, cap: phone ? 50 : 120 }); }
+      drawParked();
+    }
+    // locals: positions from world.js, figures by persona
+    const list = world.walkers(clock);
+    ws.length = 0;
+    for (const w of list) {
+      if (w.x > 9e4) continue;
+      let m = members.get(w.i);
+      if (!m) {
+        const p = N && S.C?.state_abbr ? makePersona(N, S.C.state_abbr, `${C.id}:${w.i}`) : null;
+        m = crowd.add({ char: charFor(p), paints: paintsFor(p) });
+        m.persona = p; members.set(w.i, m);
+      }
+      if (talk?.i === w.i) { // the local stops, turns to the player, talks
+        m.x = talk.x; m.z = -talk.y; m.y = world.ground(talk.x, talk.y); m.yaw = Math.atan2(S.px - talk.x, -(S.py - talk.y)); m.speed = 0; m.clip = "talk";
+      } else { m.x = w.x; m.y = world.ground(w.x, w.y); m.z = -w.y; m.yaw = w.h + Math.PI / 2; m.speed = w.v; m.clip = null; }
+      ws.push(w);
+    }
+    crowd.update(dt, eye);
+    S.costLive = (S.costLive || 0) * 0.95 + (performance.now() - c0) * 0.05;
+  }
+  function drawParked() {
+    const cap = phone ? 6 : 14, near = parked.map((p) => [Math.hypot(p.x - S.px, p.y - S.py), p]).filter((a) => a[0] < 90).sort((a, b) => a[0] - b[0]).slice(0, cap);
+    const keep = new Set(near.map((a) => a[1].id));
+    for (const [id, s] of shown) if (!keep.has(id)) { s.obj.object.removeFromParent(); (pools.get(s.kind) || pools.set(s.kind, []).get(s.kind)).push(s.obj); shown.delete(id); }
+    for (const [, p] of near) {
+      let s = shown.get(p.id);
+      if (!s) {
+        const obj = pools.get(p.kind)?.pop() || vehicle(p.kind, { paint: PAINTS[hash(p.id) % PAINTS.length] });
+        if (!obj) return;
+        s = { obj, kind: p.kind }; shown.set(p.id, s); world.scene.add(obj.object);
+      }
+      s.obj.object.position.set(p.x, world.ground(p.x, p.y), -p.y); s.obj.object.rotation.set(0, p.h + Math.PI / 2, 0);
+    }
+  }
+
+  // --- vehicles ---------------------------------------------------------------------------------------------------------
+  const nearVehicle = (x, y) => (car ? null : nearestParked(parked, x, y, 3));
+  /** Get on the parked vehicle p (E beside it): → true. me = the player's rigged figure. */
+  function getOn(p, me) {
+    const c = me?.userData.char;
+    if (!c || !p) return false;
+    const st = enterParked(parked, p);
+    if (!st) return false;
+    const s = shown.get(p.id);
+    if (s) shown.delete(p.id);
+    const obj = s?.obj || vehicle(p.kind, { paint: PAINTS[hash(p.id) % PAINTS.length] });
+    if (!s) world.scene.add(obj.object);
+    obj.object.rotation.order = "YXZ";
+    mount(c, obj); me.userData.seated = true;
+    car = { st, v: obj };
+    place();
+    return true;
+  }
+  /** On a vehicle of this kind at (x, y, h) without a parked one (arriving in a new scene still riding: no swap). */
+  function mountNew(kind, me, x, y, h) {
+    const c = me?.userData.char, obj = c && vehicle(kind, { paint: PAINTS[hash(kind + x) % PAINTS.length] });
+    if (!obj) return false;
+    world.scene.add(obj.object); obj.object.rotation.order = "YXZ";
+    mount(c, obj); me.userData.seated = true;
+    car = { st: createVehicle(kind, x, y, h), v: obj };
+    place();
+    return true;
+  }
+  /** Get off (E, only when nearly stopped): → {x, y, yaw} or null (still moving). */
+  function getOff(me) {
+    if (!car) return null;
+    const out = exitParked(parked, car.st, world.block.hit);
+    if (!out) return null;
+    dismount(me.userData.char, world.scene); me.userData.seated = false;
+    car.v.object.removeFromParent();
+    car = null;
+    return out;
+  }
+  function place(gy) {
+    const st = car.st, o = car.v.object;
+    o.position.set(st.x, gy ?? ground(st.x, st.y), -st.y);
+    o.rotation.set(0, st.h + Math.PI / 2, KINDS[st.kind].bike ? st.lean : 0);
+  }
+  let ground = (x, y) => world.ground(x, y);
+  /** One driving step (input from vehicle.keyInput / touchInput) → events. */
+  function drive(dt, input, opts = {}) {
+    if (!car) return [];
+    if (opts.ground) ground = opts.ground;
+    const ev = stepVehicle(car.st, input, dt, { graph: opts.free ? null : graph, hit: opts.hit ?? world.block.hit, others: sim ? sim.agents.map((a) => ({ id: a.id, x: a.x, y: a.y, r: a.len / 2.5 })).concat(parked.slice(0, 200).map((p) => ({ id: p.id, x: p.x, y: p.y, r: KINDS[p.kind].r }))) : [] });
+    place();
+    car.v.update(dt, car.st.v, car.st.steer);
+    return ev;
+  }
+  /** Put the vehicle at (x, y, h) (a cruise drives it; a new frame moves it). */
+  function setCar(x, y, h, v = car?.st.v || 0, dt = 0, gy = null) {
+    if (!car) return;
+    Object.assign(car.st, { x, y, h, mh: h, v });
+    place(gy);
+    car.v.update(dt, v, 0);
+  }
+  /** Move the player's vehicle into another world's scene (after a frame change). */
+  function carTo(w) { if (car) { w.scene.add(car.v.object); } }
+  /** A new parked-free vehicle under the player (the cruise needs one: the scooter or car the player rode out on). */
+  function hasCar() { return !!car; }
+
+  // --- talking -------------------------------------------------------------------------------------------------------------
+  /** E near walker i: the persona's dialogue (npc/dialogue.js) in a panel (npc/ui.js); the local stops and talks. */
+  async function talkTo(it, opts) {
+    const m = members.get(it.i), p = m?.persona;
+    if (!p) return false;
+    const [{ createTalk }, { mountTalk }] = await Promise.all([import("./npc/dialogue.js"), import("./npc/ui.js")]);
+    talk?.close();
+    const tk = createTalk({ persona: p, N, idx: S.stateIdx, Q: S.play?.Q, C: S.C, scene: S.cityId, storage: globalThis.localStorage, cityName: (id) => S.cityName(id), questText: S.play ? (q) => S.play.text(q) : undefined, D: opts.D });
+    const ui = mountTalk(S.el, tk, { onAction: opts.onAction, onClose: () => { if (talk?.ui === ui) talk = null; opts.onClose?.(); } });
+    talk = { i: it.i, x: it.x, y: it.y, ui, persona: p, close: () => ui.close() };
+    return p;
+  }
+
+  return {
+    init, onWorld, drop, figure, frame, nearVehicle, getOn, mountNew, getOff, drive, setCar, carTo, hasCar, talkTo,
+    get car() { return car; }, get talking() { return talk; }, get parked() { return parked; }, get sim() { return sim; }, get graph() { return graph; },
+    stats: () => ({ agents: sim?.agents.length || 0, parked: parked.length, members: members.size, skinned: crowd?.live || 0 }),
+  };
+}
+
+function hash(s) { let h = 2166136261; for (const ch of String(s)) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return h >>> 0; }
+export { createVehicle };

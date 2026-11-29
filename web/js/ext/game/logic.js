@@ -87,17 +87,57 @@ export function along(p, s, out = [0, 0, 0]) {
 // --- moving things (illustrative: counts from road class and length, not traffic data) -----------------------------
 const SPACING = [45, 60, 80, 110, 220]; // metres between vehicles by road class 0..4
 const SPEED = [11, 9, 8, 7, 5]; // m/s
+const ekey = (x, y) => `${Math.round(x)},${Math.round(y)}`;
+/** Road rows (classes ≤ 4) by the end points they share (rounded to 1 m): the junctions extendRow() drives through. */
+export function roadEnds(roads) {
+  const m = new Map();
+  for (const r of roads || []) if (r[0] <= 4 && r.length >= 5) for (const i of [1, r.length - 2]) { const k = ekey(r[i], r[i + 1]); (m.get(k) || m.set(k, []).get(k)).push(r); }
+  return m;
+}
+/**
+ * G1.7: a short row continued through the junctions at its ends, so a vehicle on it drives on instead of turning round
+ * after a few metres: at each end the row meeting there that goes on straightest (within 60°) is joined, again and
+ * again (up to 6 joins), until the path is `min` m long or no row goes on. → a new row [cls, x0, y0, …] (or `row`).
+ */
+export function extendRow(row, ends, min = 160) {
+  let pts = row.slice(1), len = pathOf(pts).len;
+  const used = new Set([row]);
+  for (let hop = 0; hop < 6 && len < min; hop++) {
+    let grew = false;
+    for (const back of [false, true]) {
+      if (len >= min) break;
+      const n = pts.length, [ex, ey, px, py] = back ? [pts[0], pts[1], pts[2], pts[3]] : [pts[n - 2], pts[n - 1], pts[n - 4], pts[n - 3]];
+      const dl = Math.hypot(ex - px, ey - py) || 1, dx = (ex - px) / dl, dy = (ey - py) / dl;
+      let best = null, bc = 0.5;
+      for (const r of ends.get(ekey(ex, ey)) || []) {
+        if (used.has(r)) continue;
+        const atStart = ekey(r[1], r[2]) === ekey(ex, ey), q = atStart ? r.slice(1) : reverseRow(r.slice(1));
+        const L = Math.hypot(q[2] - q[0], q[3] - q[1]) || 1, c = ((q[2] - q[0]) * dx + (q[3] - q[1]) * dy) / L;
+        if (c > bc) { bc = c; best = [r, q]; }
+      }
+      if (!best) continue;
+      used.add(best[0]); grew = true;
+      pts = back ? [...reverseRow(best[1]), ...pts.slice(2)] : [...pts, ...best[1].slice(2)];
+      len = pathOf(pts).len;
+    }
+    if (!grew) break;
+  }
+  return pts.length === row.length - 1 ? row : [row[0], ...pts];
+}
+function reverseRow(q) { const o = []; for (let i = q.length - 2; i >= 0; i -= 2) o.push(q[i], q[i + 1]); return o; }
 /**
  * Vehicles on roads: [{p (path), off, v (signed speed), kind (0 motorbike, 1 car, 2 bus), lane}], capped at `cap`,
- * the busiest classes first. Deterministic for a seed.
+ * the busiest classes first. Deterministic for a seed. `ends` (roadEnds of every road): rows under 160 m drive on
+ * through their junctions (extendRow); the count still comes from the row's own length.
  */
-export function planVehicles(roads, seed, cap, k = 1) { // k: spacing × k (G1.6: denser near the player)
+export function planVehicles(roads, seed, cap, k = 1, ends = null) { // k: spacing × k (G1.6: denser near the player)
   const r = rng(seed), out = [];
   const sorted = roads.map((row, i) => ({ row, i })).filter((o) => o.row[0] <= 4).sort((a, b) => a.row[0] - b.row[0]);
   for (const { row } of sorted) {
-    const cls = row[0], p = pathOf(row, 1);
-    if (p.len < (k < 1 ? 15 : 30)) continue;
-    const n = Math.floor(p.len / (SPACING[cls] * k));
+    const cls = row[0], own = pathOf(row, 1).len;
+    if (own < (k < 1 ? 15 : 30)) continue;
+    const p = ends && own < 160 ? pathOf(extendRow(row, ends), 1) : pathOf(row, 1);
+    const n = Math.floor(own / (SPACING[cls] * k));
     for (let k = 0; k < n && out.length < cap; k++) {
       const dir = r() < 0.5 ? 1 : -1, x = r();
       out.push({ p, off: r() * p.len, v: dir * SPEED[cls] * (0.75 + r() * 0.5), kind: x < 0.78 ? 0 : x < 0.97 || cls > 2 ? 1 : 2, lane: dir * (cls <= 1 ? 3.2 : 1.8) });

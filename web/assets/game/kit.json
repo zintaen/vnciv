@@ -52,6 +52,25 @@
     "lm_thaprua"
    ]
   },
+  "midrise": {
+   "file": "midrise.glb.gz",
+   "bytes": 22633,
+   "glb_bytes": 97468,
+   "assets": [
+    "mr_shop",
+    "mr_floor_ac",
+    "mr_floor_balc",
+    "mr_floor_sign",
+    "mr_cap",
+    "tw_lobby",
+    "tw_glass",
+    "tw_fins",
+    "tw_crown",
+    "co_ground",
+    "co_floor",
+    "co_cornice"
+   ]
+  },
   "nhaong": {
    "file": "nhaong.glb.gz",
    "bytes": 35552,
@@ -141,6 +160,32 @@
     "veh_boxtruck",
     "veh_container"
    ]
+  },
+  "vehicles2": {
+   "file": "vehicles2.glb.gz",
+   "bytes": 201809,
+   "glb_bytes": 481424,
+   "assets": [
+    "veh_congnong",
+    "veh_bagac",
+    "veh_xebo",
+    "veh_moto_chicken",
+    "veh_moto_foam",
+    "veh_moto_kumquat",
+    "veh_moto_peach",
+    "veh_xeom",
+    "veh_ridehail",
+    "veh_courier",
+    "veh_rain_scooter",
+    "veh_brt",
+    "veh_schoolbus",
+    "boat_ghebau",
+    "boat_pha",
+    "boat_fastferry",
+    "cable_gondola",
+    "cable_tram",
+    "horse_pack"
+   ]
   }
  },
  "assets": {
@@ -214,6 +259,55 @@
    ],
    "note": "sà lan: river sand barge with a stern wheelhouse; paint A = hull"
   },
+  "boat_fastferry": {
+   "pack": "vehicles2",
+   "size": [
+    10.1,
+    8.25,
+    40.0
+   ],
+   "min": [
+    -5.05,
+    0.05,
+    -20.0
+   ],
+   "verts": 372,
+   "tris": 388,
+   "tint": [
+    1
+   ],
+   "note": "tàu cao tốc: a 40 m high-speed passenger catamaran to the islands; paint A = hulls and band",
+   "lights": {
+    "head": [
+     [
+      0,
+      8.4,
+      6.4
+     ]
+    ],
+    "tail": [
+     [
+      0,
+      5.4,
+      -18.400000000000002
+     ]
+    ],
+    "left": [
+     [
+      5.0,
+      5.4,
+      4.0
+     ]
+    ],
+    "right": [
+     [
+      -5.0,
+      5.4,
+      4.0
+     ]
+    ]
+   }
+  },
   "boat_ghe": {
    "pack": "boats",
    "size": [
@@ -232,6 +326,80 @@
     1
    ],
    "note": "ghe (Mekong wooden boat): arched cabin, painted eyes at the bow; paint A = hull"
+  },
+  "boat_ghebau": {
+   "pack": "vehicles2",
+   "size": [
+    4.47,
+    11.95,
+    15.06
+   ],
+   "min": [
+    -2.244,
+    0.05,
+    -7.509
+   ],
+   "verts": 804,
+   "tris": 540,
+   "tint": [
+    1
+   ],
+   "note": "ghe bầu: a broad Central-coast wooden sailing boat, ~15 m, three masts with battened lug sails; paint A = hull",
+   "lights": {
+    "head": [
+     [
+      0,
+      11.5,
+      3.2
+     ]
+    ],
+    "tail": [],
+    "left": [],
+    "right": []
+   }
+  },
+  "boat_pha": {
+   "pack": "vehicles2",
+   "size": [
+    10.8,
+    4.6,
+    29.99
+   ],
+   "min": [
+    -6.3,
+    0.0,
+    -14.995
+   ],
+   "verts": 744,
+   "tris": 756,
+   "tint": [
+    1
+   ],
+   "note": "phà: a 30 m river car ferry, ramps at both ends, a side wheelhouse, cars and motorbikes on deck; paint A = hull",
+   "lights": {
+    "head": [
+     [
+      -5.1,
+      4.8,
+      0
+     ]
+    ],
+    "tail": [],
+    "left": [
+     [
+      4.5,
+      2.3,
+      0
+     ]
+    ],
+    "right": [
+     [
+      -4.5,
+      2.3,
+      0
+     ]
+    ]
+   }
   },
   "boat_sampan": {
    "pack": "boats",
@@ -305,6 +473,68 @@
    "tint": [],
    "note": "con trâu: grey water buffalo with swept-back horns, ~2.6 m"
   },
+  "cable_gondola": {
+   "pack": "vehicles2",
+   "size": [
+    1.82,
+    3.75,
+    2.02
+   ],
+   "min": [
+    -0.91,
+    -3.6,
+    -1.01
+   ],
+   "verts": 156,
+   "tris": 176,
+   "tint": [
+    1
+   ],
+   "note": "cable-car gondola cabin hanging under its grip (origin = the cable); paint A = cabin",
+   "lights": {
+    "head": [
+     [
+      0,
+      -2.45,
+      0
+     ]
+    ],
+    "tail": [],
+    "left": [],
+    "right": []
+   }
+  },
+  "cable_tram": {
+   "pack": "vehicles2",
+   "size": [
+    4.02,
+    5.67,
+    6.52
+   ],
+   "min": [
+    -2.01,
+    -5.2,
+    -3.26
+   ],
+   "verts": 280,
+   "tris": 300,
+   "tint": [
+    1
+   ],
+   "note": "aerial tramway car (large cabin under a wheeled carriage; origin = the cable); paint A = cabin",
+   "lights": {
+    "head": [
+     [
+      0,
+      -3.6,
+      0
+     ]
+    ],
+    "tail": [],
+    "left": [],
+    "right": []
+   }
+  },
   "chicken": {
    "pack": "animals",
    "size": [
@@ -321,6 +551,63 @@
    "tris": 418,
    "tint": [],
    "note": "con gà: a rooster, ~0.5 m"
+  },
+  "co_cornice": {
+   "pack": "midrise",
+   "size": [
+    4.0,
+    1.28,
+    0.61
+   ],
+   "min": [
+    -2.0,
+    0.0,
+    -0.16
+   ],
+   "verts": 438,
+   "tris": 284,
+   "tint": [
+    1
+   ],
+   "note": "colonial-era cornice 4 × 1.5 m: a moulded cornice and a balustrade; paint A = facade"
+  },
+  "co_floor": {
+   "pack": "midrise",
+   "size": [
+    4.0,
+    4.2,
+    0.81
+   ],
+   "min": [
+    -2.0,
+    0.0,
+    -0.25
+   ],
+   "verts": 842,
+   "tris": 428,
+   "tint": [
+    1
+   ],
+   "note": "colonial-era upper floor 4 × 4.2 m: a tall French window with green shutters, pediment, pilasters and an iron balconette; paint A = facade"
+  },
+  "co_ground": {
+   "pack": "midrise",
+   "size": [
+    4.0,
+    4.6,
+    0.48
+   ],
+   "min": [
+    -2.0,
+    0.0,
+    -0.25
+   ],
+   "verts": 416,
+   "tris": 228,
+   "tint": [
+    1
+   ],
+   "note": "colonial-era ground floor 4 × 4.6 m: rusticated base, an arched door with a fanlight and keystone; paint A = facade"
   },
   "dog": {
    "pack": "animals",
@@ -372,6 +659,29 @@
    "tris": 298,
    "tint": [],
    "note": "con cò: white egret with long legs, ~0.9 m"
+  },
+  "horse_pack": {
+   "pack": "vehicles2",
+   "size": [
+    1.32,
+    1.75,
+    2.07
+   ],
+   "min": [
+    -0.658,
+    0.0,
+    -0.878
+   ],
+   "verts": 660,
+   "tris": 702,
+   "tint": [],
+   "note": "ngựa thồ: a small brown mountain pack horse with a basket each side, ~2 m",
+   "lights": {
+    "head": [],
+    "tail": [],
+    "left": [],
+    "right": []
+   }
   },
   "lm_benthanh_hall": {
    "pack": "lm-hcm",
@@ -491,6 +801,103 @@
    "tris": 1622,
    "tint": [],
    "note": "small three-tier tower on a lake islet with arched openings (stylised, original)"
+  },
+  "mr_cap": {
+   "pack": "midrise",
+   "size": [
+    4.0,
+    0.92,
+    0.45
+   ],
+   "min": [
+    -2.0,
+    0.0,
+    -0.125
+   ],
+   "verts": 48,
+   "tris": 24,
+   "tint": [
+    1
+   ],
+   "note": "block cornice cap 4 m: a projecting slab and band over the top floor; paint A = facade"
+  },
+  "mr_floor_ac": {
+   "pack": "midrise",
+   "size": [
+    4.0,
+    3.3,
+    0.61
+   ],
+   "min": [
+    -2.0,
+    0.0,
+    -0.25
+   ],
+   "verts": 320,
+   "tris": 212,
+   "tint": [
+    1
+   ],
+   "note": "block floor 4 × 3.3 m: a wide window and an AC unit under it; paint A = facade"
+  },
+  "mr_floor_balc": {
+   "pack": "midrise",
+   "size": [
+    4.0,
+    3.3,
+    1.27
+   ],
+   "min": [
+    -2.0,
+    0.0,
+    -0.25
+   ],
+   "verts": 455,
+   "tris": 334,
+   "tint": [
+    1
+   ],
+   "note": "block floor 4 × 3.3 m: balcony with a solid parapet, glass door, AC unit and plants; paint A = facade"
+  },
+  "mr_floor_sign": {
+   "pack": "midrise",
+   "size": [
+    4.0,
+    3.3,
+    1.25
+   ],
+   "min": [
+    -2.0,
+    0.0,
+    -0.25
+   ],
+   "verts": 320,
+   "tris": 232,
+   "tint": [
+    1,
+    2
+   ],
+   "note": "block floor 4 × 3.3 m: a blank sign board on the facade and a vertical blade sign; paint A = facade, paint B = signs"
+  },
+  "mr_shop": {
+   "pack": "midrise",
+   "size": [
+    4.0,
+    4.2,
+    1.29
+   ],
+   "min": [
+    -2.0,
+    0.0,
+    -1.15
+   ],
+   "verts": 280,
+   "tris": 176,
+   "tint": [
+    1,
+    2
+   ],
+   "note": "block ground floor 4 × 4.2 m: glass shop front, roll shutter box, a blank sign panel; paint A = facade, paint B = sign"
   },
   "no_floor": {
    "pack": "nhaong",
@@ -936,6 +1343,147 @@
    "tint": [],
    "note": "cây sao: tall straight trunk, narrow oval crown, ~14 m"
   },
+  "tw_crown": {
+   "pack": "midrise",
+   "size": [
+    4.0,
+    3.0,
+    0.3
+   ],
+   "min": [
+    -2.0,
+    0.0,
+    -0.15
+   ],
+   "verts": 204,
+   "tris": 108,
+   "tint": [
+    1
+   ],
+   "note": "glass tower crown 4 × 3 m: a louvred screen over the roof plant; paint A = frame"
+  },
+  "tw_fins": {
+   "pack": "midrise",
+   "size": [
+    4.0,
+    14.4,
+    0.75
+   ],
+   "min": [
+    -2.0,
+    0.0,
+    -0.25
+   ],
+   "verts": 408,
+   "tris": 204,
+   "tint": [
+    1
+   ],
+   "note": "glass tower: 4 storeys 4 × 14.4 m with vertical sun fins and thin floor lines; paint A = fins"
+  },
+  "tw_glass": {
+   "pack": "midrise",
+   "size": [
+    4.0,
+    14.4,
+    0.37
+   ],
+   "min": [
+    -2.0,
+    0.0,
+    -0.25
+   ],
+   "verts": 384,
+   "tris": 192,
+   "tint": [
+    1
+   ],
+   "note": "glass tower: 4 storeys of curtain wall 4 × 14.4 m, spandrel bands and mullions; paint A = spandrels"
+  },
+  "tw_lobby": {
+   "pack": "midrise",
+   "size": [
+    4.0,
+    6.0,
+    2.12
+   ],
+   "min": [
+    -2.0,
+    0.0,
+    -0.325
+   ],
+   "verts": 186,
+   "tris": 96,
+   "tint": [
+    1
+   ],
+   "note": "glass tower lobby 4 × 6 m: tall glazing, stone piers and a canopy; paint A = piers and canopy"
+  },
+  "veh_bagac": {
+   "pack": "vehicles2",
+   "size": [
+    1.16,
+    1.9,
+    2.59
+   ],
+   "min": [
+    -0.58,
+    0.013,
+    -1.28
+   ],
+   "verts": 1331,
+   "tris": 1366,
+   "tint": [
+    1,
+    2
+   ],
+   "note": "xe ba gác máy: a motorbike front pulling a flat bed of water jugs on two wheels; paint A = front body, paint B = rider",
+   "lights": {
+    "head": [
+     [
+      0,
+      0.9,
+      1.1
+     ]
+    ],
+    "tail": [
+     [
+      0.45,
+      0.62,
+      -1.26
+     ],
+     [
+      -0.45,
+      0.62,
+      -1.26
+     ]
+    ],
+    "left": [
+     [
+      0.5,
+      0.9,
+      1.1
+     ],
+     [
+      0.5,
+      0.62,
+      -1.26
+     ]
+    ],
+    "right": [
+     [
+      -0.5,
+      0.9,
+      1.1
+     ],
+     [
+      -0.5,
+      0.62,
+      -1.26
+     ]
+    ]
+   }
+  },
   "veh_bicycle": {
    "pack": "vehicles",
    "size": [
@@ -974,6 +1522,75 @@
     1
    ],
    "note": "box truck; paint A = cab"
+  },
+  "veh_brt": {
+   "pack": "vehicles2",
+   "size": [
+    2.54,
+    3.5,
+    12.09
+   ],
+   "min": [
+    -1.265,
+    -0.0,
+    -6.045
+   ],
+   "verts": 632,
+   "tris": 512,
+   "tint": [
+    1
+   ],
+   "note": "BRT bus, 12 m: raised floor, doors on the left for island platforms (+x); paint A = body",
+   "lights": {
+    "head": [
+     [
+      0.85,
+      0.75,
+      6.02
+     ],
+     [
+      -0.85,
+      0.75,
+      6.02
+     ]
+    ],
+    "tail": [
+     [
+      0.95,
+      0.9,
+      -6.02
+     ],
+     [
+      -0.95,
+      0.9,
+      -6.02
+     ]
+    ],
+    "left": [
+     [
+      1.25,
+      0.75,
+      6.02
+     ],
+     [
+      1.25,
+      0.9,
+      -6.02
+     ]
+    ],
+    "right": [
+     [
+      -1.25,
+      0.75,
+      6.02
+     ],
+     [
+      -1.25,
+      0.9,
+      -6.02
+     ]
+    ]
+   }
   },
   "veh_bus": {
    "pack": "vehicles",
@@ -1033,6 +1650,71 @@
    ],
    "note": "sleeper coach (xe giường nằm): two window rows; paint A = body"
   },
+  "veh_congnong": {
+   "pack": "vehicles2",
+   "size": [
+    1.58,
+    2.07,
+    3.78
+   ],
+   "min": [
+    -0.79,
+    -0.0,
+    -1.82
+   ],
+   "verts": 1603,
+   "tris": 1690,
+   "tint": [
+    1,
+    2
+   ],
+   "note": "xe công nông: exposed engine, flywheel and radiator on two small front wheels, tiller handles, an open bed of sacks on two big wheels; paint A = engine, paint B = driver's shirt",
+   "lights": {
+    "head": [
+     [
+      0,
+      0.95,
+      1.92
+     ]
+    ],
+    "tail": [
+     [
+      0.5,
+      0.95,
+      -1.8
+     ],
+     [
+      -0.5,
+      0.95,
+      -1.8
+     ]
+    ],
+    "left": [
+     [
+      0.55,
+      0.95,
+      1.92
+     ],
+     [
+      0.55,
+      0.95,
+      -1.8
+     ]
+    ],
+    "right": [
+     [
+      -0.55,
+      0.95,
+      1.92
+     ],
+     [
+      -0.55,
+      0.95,
+      -1.8
+     ]
+    ]
+   }
+  },
   "veh_container": {
    "pack": "vehicles",
    "size": [
@@ -1052,6 +1734,66 @@
     2
    ],
    "note": "container truck; paint A = cab, paint B = the container"
+  },
+  "veh_courier": {
+   "pack": "vehicles2",
+   "size": [
+    0.78,
+    1.88,
+    1.83
+   ],
+   "min": [
+    -0.389,
+    0.012,
+    -0.935
+   ],
+   "verts": 1065,
+   "tris": 1322,
+   "tint": [
+    1,
+    2
+   ],
+   "note": "delivery scooter with a big insulated cube bag (paint B, plain, no logo) and a matching plain jacket; paint A = body",
+   "lights": {
+    "head": [
+     [
+      0,
+      0.86,
+      0.68
+     ]
+    ],
+    "tail": [
+     [
+      0,
+      0.64,
+      -0.9
+     ]
+    ],
+    "left": [
+     [
+      0.22,
+      0.86,
+      0.68
+     ],
+     [
+      0.22,
+      0.64,
+      -0.9
+     ]
+    ],
+    "right": [
+     [
+      -0.22,
+      0.86,
+      0.68
+     ],
+     [
+      -0.22,
+      0.64,
+      -0.9
+     ]
+    ]
+   }
   },
   "veh_delivery": {
    "pack": "vehicles",
@@ -1112,6 +1854,246 @@
    ],
    "note": "hatchback; paint A = body"
   },
+  "veh_moto_chicken": {
+   "pack": "vehicles2",
+   "size": [
+    1.44,
+    1.89,
+    1.9
+   ],
+   "min": [
+    -0.72,
+    -0.0,
+    -0.97
+   ],
+   "verts": 1718,
+   "tris": 2004,
+   "tint": [
+    1,
+    2
+   ],
+   "note": "motorbike carrying domed bamboo chicken cages; paint A = body, paint B = rider",
+   "lights": {
+    "head": [
+     [
+      0,
+      0.98,
+      0.65
+     ]
+    ],
+    "tail": [
+     [
+      0,
+      0.86,
+      -0.86
+     ]
+    ],
+    "left": [
+     [
+      0.2,
+      0.98,
+      0.65
+     ],
+     [
+      0.2,
+      0.86,
+      -0.86
+     ]
+    ],
+    "right": [
+     [
+      -0.2,
+      0.98,
+      0.65
+     ],
+     [
+      -0.2,
+      0.86,
+      -0.86
+     ]
+    ]
+   }
+  },
+  "veh_moto_foam": {
+   "pack": "vehicles2",
+   "size": [
+    1.3,
+    1.92,
+    1.9
+   ],
+   "min": [
+    -0.65,
+    -0.0,
+    -0.97
+   ],
+   "verts": 1361,
+   "tris": 1614,
+   "tint": [
+    1,
+    2
+   ],
+   "note": "motorbike with a tall stack of white styrofoam boxes; paint A = body, paint B = rider",
+   "lights": {
+    "head": [
+     [
+      0,
+      0.98,
+      0.65
+     ]
+    ],
+    "tail": [
+     [
+      0,
+      0.86,
+      -0.86
+     ]
+    ],
+    "left": [
+     [
+      0.2,
+      0.98,
+      0.65
+     ],
+     [
+      0.2,
+      0.86,
+      -0.86
+     ]
+    ],
+    "right": [
+     [
+      -0.2,
+      0.98,
+      0.65
+     ],
+     [
+      -0.2,
+      0.86,
+      -0.86
+     ]
+    ]
+   }
+  },
+  "veh_moto_kumquat": {
+   "pack": "vehicles2",
+   "size": [
+    0.97,
+    2.43,
+    2.1
+   ],
+   "min": [
+    -0.495,
+    -0.0,
+    -1.176
+   ],
+   "verts": 1817,
+   "tris": 2206,
+   "tint": [
+    1,
+    2
+   ],
+   "note": "Tết: a potted kumquat tree strapped behind the rider; paint A = body, paint B = rider",
+   "lights": {
+    "head": [
+     [
+      0,
+      0.98,
+      0.65
+     ]
+    ],
+    "tail": [
+     [
+      0,
+      0.86,
+      -0.86
+     ]
+    ],
+    "left": [
+     [
+      0.2,
+      0.98,
+      0.65
+     ],
+     [
+      0.2,
+      0.86,
+      -0.86
+     ]
+    ],
+    "right": [
+     [
+      -0.2,
+      0.98,
+      0.65
+     ],
+     [
+      -0.2,
+      0.86,
+      -0.86
+     ]
+    ]
+   }
+  },
+  "veh_moto_peach": {
+   "pack": "vehicles2",
+   "size": [
+    1.09,
+    2.26,
+    2.0
+   ],
+   "min": [
+    -0.489,
+    -0.0,
+    -1.071
+   ],
+   "verts": 1865,
+   "tris": 2150,
+   "tint": [
+    1,
+    2
+   ],
+   "note": "Tết: a peach-blossom branch strapped behind the rider; paint A = body, paint B = rider",
+   "lights": {
+    "head": [
+     [
+      0,
+      0.98,
+      0.65
+     ]
+    ],
+    "tail": [
+     [
+      0,
+      0.86,
+      -0.86
+     ]
+    ],
+    "left": [
+     [
+      0.2,
+      0.98,
+      0.65
+     ],
+     [
+      0.2,
+      0.86,
+      -0.86
+     ]
+    ],
+    "right": [
+     [
+      -0.2,
+      0.98,
+      0.65
+     ],
+     [
+      -0.2,
+      0.86,
+      -0.86
+     ]
+    ]
+   }
+  },
   "veh_mpv": {
    "pack": "vehicles",
    "size": [
@@ -1149,6 +2131,195 @@
     1
    ],
    "note": "pickup with an open bed; paint A = body"
+  },
+  "veh_rain_scooter": {
+   "pack": "vehicles2",
+   "size": [
+    1.0,
+    1.93,
+    1.81
+   ],
+   "min": [
+    -0.5,
+    0.012,
+    -0.912
+   ],
+   "verts": 1131,
+   "tris": 1406,
+   "tint": [
+    1,
+    2
+   ],
+   "note": "scooter rider in an áo mưa poncho (paint B) draped over the handlebar; paint A = body",
+   "lights": {
+    "head": [
+     [
+      0,
+      0.86,
+      0.68
+     ]
+    ],
+    "tail": [
+     [
+      0,
+      0.64,
+      -0.9
+     ]
+    ],
+    "left": [
+     [
+      0.22,
+      0.86,
+      0.68
+     ],
+     [
+      0.22,
+      0.64,
+      -0.9
+     ]
+    ],
+    "right": [
+     [
+      -0.22,
+      0.86,
+      0.68
+     ],
+     [
+      -0.22,
+      0.64,
+      -0.9
+     ]
+    ]
+   }
+  },
+  "veh_ridehail": {
+   "pack": "vehicles2",
+   "size": [
+    0.78,
+    1.88,
+    1.81
+   ],
+   "min": [
+    -0.389,
+    0.012,
+    -0.912
+   ],
+   "verts": 1274,
+   "tris": 1588,
+   "tint": [
+    1,
+    2
+   ],
+   "note": "ride-hail scooter: rider in a plain jacket (paint B, never a brand colour, no logo) and a passenger; paint A = body",
+   "lights": {
+    "head": [
+     [
+      0,
+      0.86,
+      0.68
+     ]
+    ],
+    "tail": [
+     [
+      0,
+      0.64,
+      -0.9
+     ]
+    ],
+    "left": [
+     [
+      0.22,
+      0.86,
+      0.68
+     ],
+     [
+      0.22,
+      0.64,
+      -0.9
+     ]
+    ],
+    "right": [
+     [
+      -0.22,
+      0.86,
+      0.68
+     ],
+     [
+      -0.22,
+      0.64,
+      -0.9
+     ]
+    ]
+   }
+  },
+  "veh_schoolbus": {
+   "pack": "vehicles2",
+   "size": [
+    2.25,
+    2.93,
+    7.59
+   ],
+   "min": [
+    -1.13,
+    -0.0,
+    -3.795
+   ],
+   "verts": 584,
+   "tris": 456,
+   "tint": [
+    1
+   ],
+   "note": "school minibus, 7.5 m, yellow with a dark band and a plain roof sign; paint A = body",
+   "lights": {
+    "head": [
+     [
+      0.85,
+      0.75,
+      3.77
+     ],
+     [
+      -0.85,
+      0.75,
+      3.77
+     ]
+    ],
+    "tail": [
+     [
+      0.95,
+      0.9,
+      -3.77
+     ],
+     [
+      -0.95,
+      0.9,
+      -3.77
+     ]
+    ],
+    "left": [
+     [
+      1.1,
+      0.75,
+      3.77
+     ],
+     [
+      1.1,
+      0.9,
+      -3.77
+     ]
+    ],
+    "right": [
+     [
+      -1.1,
+      0.75,
+      3.77
+     ],
+     [
+      -1.1,
+      0.9,
+      -3.77
+     ]
+    ]
+   }
   },
   "veh_scooter": {
    "pack": "vehicles",
@@ -1266,6 +2437,91 @@
     2
    ],
    "note": "xe số (underbone); paint A = body, paint B = rider"
+  },
+  "veh_xebo": {
+   "pack": "vehicles2",
+   "size": [
+    1.32,
+    2.15,
+    4.12
+   ],
+   "min": [
+    -0.66,
+    -0.0,
+    -1.8
+   ],
+   "verts": 1501,
+   "tris": 1586,
+   "tint": [
+    2
+   ],
+   "note": "xe bò: a yellow-brown ox pulling a two-wheeled wooden cart with a woven arched roof, the driver up front; paint B = driver's shirt",
+   "lights": {
+    "head": [],
+    "tail": [],
+    "left": [],
+    "right": []
+   }
+  },
+  "veh_xeom": {
+   "pack": "vehicles2",
+   "size": [
+    0.78,
+    1.89,
+    1.87
+   ],
+   "min": [
+    -0.389,
+    -0.0,
+    -0.948
+   ],
+   "verts": 1426,
+   "tris": 1648,
+   "tint": [
+    1,
+    2
+   ],
+   "note": "xe ôm: an underbone with its rider (faded jacket = paint B) and a passenger; paint A = body",
+   "lights": {
+    "head": [
+     [
+      0,
+      0.98,
+      0.65
+     ]
+    ],
+    "tail": [
+     [
+      0,
+      0.86,
+      -0.86
+     ]
+    ],
+    "left": [
+     [
+      0.2,
+      0.98,
+      0.65
+     ],
+     [
+      0.2,
+      0.86,
+      -0.86
+     ]
+    ],
+    "right": [
+     [
+      -0.2,
+      0.98,
+      0.65
+     ],
+     [
+      -0.2,
+      0.86,
+      -0.86
+     ]
+    ]
+   }
   },
   "veh_xichlo": {
    "pack": "vehicles",
@@ -1485,13 +2741,16 @@
  "source": "tools/blender/vnkit.py (original models made in code; no third-party meshes)",
  "scenes": {
   "hcm": [
-   "lm-hcm"
+   "lm-hcm",
+   "midrise"
   ],
   "hn": [
-   "lm-hn"
+   "lm-hn",
+   "midrise"
   ],
   "dn": [
-   "lm-dn"
+   "lm-dn",
+   "midrise"
   ]
  },
  "core": [
@@ -1503,5 +2762,5 @@
   "boats",
   "animals"
  ],
- "total_bytes": 474671
+ "total_bytes": 699113
 }

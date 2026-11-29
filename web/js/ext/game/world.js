@@ -13,7 +13,7 @@ import {
 import { buildings, polygons, ribbons, scatter, hex3, MAT, roadIndex, oldFabric, inside, heightGrid, zebras } from "./geom.js";
 import { postChain } from "./post.js";
 import { getAsset, kitMaterial, kitPatch } from "./assets.js"; // the GLB kit (G1.5 assets stream); every use keeps a procedural fallback
-import { rng, pathOf, planVehicles, vehicleAt, planCrowd, walkerAt, heightAt, decodeLook, LOOK, along, blocker } from "./logic.js";
+import { rng, pathOf, planVehicles, roadEnds, vehicleAt, planCrowd, walkerAt, heightAt, decodeLook, LOOK, along, blocker } from "./logic.js";
 import { VEH, PAL, SHIRTS, mixFor, pick } from "../street/mix.js";
 
 const ROAD = [{ w: 16, c: "#303338" }, { w: 12, c: "#33363b" }, { w: 10, c: "#383a3e" }, { w: 8, c: "#3c3e42" }, { w: 5.5, c: "#45474a" }, { w: 4, c: "#a89a80" }];
@@ -190,6 +190,9 @@ function noiseTex(seed, base = 238, amp = 22) {
   return tx;
 }
 
+const COLONIAL_WIKI = new Set(["Q428129", "Q2227270", "Q1949129", "Q2227195", "Q2756351", "Q1186043", "Q10743330", "Q1923783", "Q5370414"]);
+const FACADE_KIT = /^(no|mr|tw|co)_/; // facade and roof modules: the building's box casts their shadow
+
 // --- building materials: a see-through hole between the camera and the player (dithered) ----------------------------
 const HOLE = { uEye: { value: new Vector3() }, uFocus: { value: new Vector3() }, uHole: { value: 1 } };
 // G1.6: the box version of a kit house (vertices with kitc, geom.js) is dropped within uKit.z m of uKit.xy, where the
@@ -228,7 +231,7 @@ function holed(m, tag = "") {
   }`);
   };
   m.customProgramCacheKey = () => `holed${tag}`;
-  m.userData.gm = { ...m.userData.gm, holed: HOLE };
+  m.userData.gm = { ...m.userData.gm, holed: HOLE, ...(tag === "box" && { box: KITU }), ...(tag === "kit" && { kit: NIGHT }) }; // (hints for gpu.js)
   return m;
 }
 
@@ -673,7 +676,9 @@ export function buildWorld(C, opts) {
   // coarse elevation (ETOPO) only where the city has real relief; flat otherwise (a 1.8 km grid would only tilt streets)
   const ground = relief > 15 ? (x, y) => heightAt(ter, half, x, y) - base : () => 0;
   const gpu = opts.gpu || null; // ?gpu=webgpu: three.js WebGPURenderer (gpu.js), else WebGL 2
-  const renderer = gpu ? new gpu.WebGPURenderer({ canvas: opts.canvas, antialias: !phone, powerPreference: "high-performance" }) : new WebGLRenderer({ canvas: opts.canvas, antialias: !phone, powerPreference: "high-performance" });
+  // G5d: a session keeps one WebGL renderer across scenes (opts.renderer): a new scene never re-creates the context
+  const shared = !gpu && opts.renderer || null;
+  const renderer = shared || (gpu ? new gpu.WebGPURenderer({ canvas: opts.canvas, antialias: !phone, powerPreference: "high-performance" }) : new WebGLRenderer({ canvas: opts.canvas, antialias: !phone, powerPreference: "high-performance" }));
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, phone ? 1.25 : 1.75));
   renderer.outputColorSpace = SRGBColorSpace;
   renderer.toneMapping = ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
@@ -748,12 +753,17 @@ export function buildWorld(C, opts) {
   const roadD = roadIndex(C.roads), tile = Math.max(500, (half * 2) / 6), tiles = new Map();
   for (const row of allB) { const k = `${Math.floor(row[2] / tile)},${Math.floor(row[3] / tile)}`; (tiles.get(k) || tiles.set(k, []).get(k)).push(row); }
   const ta0 = performance.now(), grid = heightGrid(allB, half);
-  const bopt = { roadD, old: oldFabric(allB, C.zones), detail: !phone, grid };
-  const bgeo = { n: 0, styles: {}, tanks: [], tiles: [], kit: [] };
+  // G1.7: colonial-era facades within 220 m of these French-era landmarks (by Wikidata id, when the scene lists them):
+  // TP.HCM Notre-Dame cathedral, Central Post Office, Opera House, City Hall, Fine Arts Museum; Hà Nội Opera House, Bắc
+  // Bộ Phủ, St Joseph's Cathedral, National Museum of Vietnamese History. A styling rule, not a heritage map.
+  const coAt = (C.landmarks || []).filter((l) => COLONIAL_WIKI.has(l.wiki));
+  const bopt = { roadD, old: oldFabric(allB, C.zones), detail: !phone, grid, blocks: !!getAsset("mr_shop"), colonial: coAt.length ? (x, y) => coAt.some((l) => (l.x - x) ** 2 + (l.y - y) ** 2 < 220 * 220) : null };
+  const bgeo = { n: 0, styles: {}, tanks: [], tiles: [], kit: [], blocks: [] };
   for (const rows of tiles.values()) {
     const b = buildings(rows, ground, bopt);
     bgeo.n += b.n; for (const v of b.tanks) bgeo.tanks.push(v); bgeo.tiles.push(b);
     for (const o of b.kit) bgeo.kit.push(o);
+    for (const o of b.blocks) bgeo.blocks.push(o);
     for (const [k, v] of Object.entries(b.styles)) bgeo.styles[k] = (bgeo.styles[k] || 0) + v;
   }
   const px = phone ? 32 : 64;
@@ -907,8 +917,11 @@ export function buildWorld(C, opts) {
   // in front of the shops (pot plants, a vertical sign, a food cart with stools, plastic stools) and the kit poles. The
   // houses are the nearest KIT_CAP within KIT_R; their box fronts and roofs are dropped by the shader within kitR.
   const KIT_R = phone ? 110 : 220, KIT_CAP = phone ? 120 : 500, POLE_R = phone ? 70 : 160, POLE_CAP = phone ? 14 : 48;
-  const kitHouses = gpu || !getAsset("no_shop") ? [] : bgeo.kit; // (the WebGPU path has no box drop: boxes only)
-  const kmat = holed(new MeshLambertMaterial({ vertexColors: true }), "kit");
+  // G1.7: the big-city blocks (geom.js `blocks`: shophouse blocks, glass towers, colonial-era facades) within BLOCK_R,
+  // nearest first, up to BLOCK_COST facade modules
+  const BLOCK_R = phone ? 100 : 240, BLOCK_COST = phone ? 2400 : 9000;
+  const hasMid = !!getAsset("mr_shop"), kitHouses = !getAsset("no_shop") ? [] : bgeo.kit, kitBlocks = hasMid ? bgeo.blocks : [];
+  const kmat0 = holed(new MeshLambertMaterial({ vertexColors: true }), "kit"), kmat = gpu ? gpu.nodeOf(kmat0) : kmat0; // (WebGPU: its node version, gpu.js)
   const kits = new Map(); // asset → {name, m, cap, buf}
   const kput = (name, x, y, z, yaw, sx, sy, sz, a, b) => {
     let o = kits.get(name);
@@ -922,7 +935,7 @@ export function buildWorld(C, opts) {
       if (n > o.cap) { // grow (a new geometry over the kit's shared buffers, with room for its paints)
         if (o.m) { scene.remove(o.m); o.m.geometry.dispose(); o.m.dispose(); }
         o.cap = Math.ceil(n * 1.4) + 8;
-        o.m = instanced(getAsset(o.name).geometry, kmat, o.cap, !o.name.startsWith("no_")); // (facades and roofs: the box casts the shadow)
+        o.m = instanced(getAsset(o.name).geometry, kmat, o.cap, !FACADE_KIT.test(o.name)); // (facades and roofs: the box casts the shadow)
         o.m.receiveShadow = true; scene.add(o.m);
       }
       const m = o.m, A = m.geometry.attributes.paintA, B = m.geometry.attributes.paintB;
@@ -943,16 +956,48 @@ export function buildWorld(C, opts) {
   const TONC = P3(["#3f6f9a", "#a8432f", "#9aa0a3", "#4f7f5a", "#5f86a8"]), POTC = P3(["#2e6db5", "#c0392b", "#e9c547", "#3d9a5b", "#8e5a3a", "#d8d2c4"]);
   const SIGNC = P3(["#c0392b", "#f1c40f", "#2471a3", "#28b463", "#e74c3c", "#f39c12", "#1abc9c", "#8e44ad"]), STOOLC = P3(["#d8483a", "#2e86c1", "#e9c547", "#3d9a5b"]), GREY = hex3("#9a9a96");
   let kitAt = null;
-  const kitStats = { houses: 0, r: 0, poles: 0 };
+  const kitStats = { houses: 0, blocks: 0, modules: 0, r: 0, poles: 0 };
+  /** The bays of a block's walls (about 4 m each): f(x, z (three), yaw, sx, bay number). */
+  function bays(o, f) {
+    for (let i = 0, q = 0; i < o.walls.length; i += 4) {
+      const ax = o.walls[i], ay = o.walls[i + 1], bx = o.walls[i + 2], by = o.walls[i + 3], L = Math.hypot(bx - ax, by - ay), n = Math.max(1, Math.round(L / 4));
+      const nx = (by - ay) / L, ny = -(bx - ax) / L, yaw = Math.atan2(nx, -ny);
+      for (let j = 0; j < n; j++, q++) { const t = (j + 0.5) / n; f(ax + (bx - ax) * t + nx * 0.02, -(ay + (by - ay) * t + ny * 0.02), yaw, L / (4 * n), q); }
+    }
+  }
+  /** A block's storeys: [ground height, storey height, storeys above the ground floor, y scale] by kind. */
+  const rows = (o) => { const [g0, f0] = o.kind === "tower" || o.kind === "office" ? [6, 14.4] : o.kind === "colonial" ? [4.6, 4.2] : [4.2, 3.3], nf = Math.max(o.kind === "tower" || o.kind === "office" ? 1 : 0, Math.round((o.h - g0) / f0)); return [g0, f0, nf, o.h / (g0 + f0 * nf)]; };
+  const blockCost = (o) => (o.cost ??= (() => { let n = 0; bays(o, () => n++); return n * (rows(o)[2] + 2); })());
+  /** One block: per bay a ground module, the storeys and a cap (shop, AC/balcony columns and signs; tower glass;
+   * colonial arcade, shuttered windows and a cornice). */
+  function kitBlock(o) {
+    const [g0, f0, nf, sy] = rows(o), top = o.g + o.h, T = o.kind === "tower" || o.kind === "office", Co = o.kind === "colonial";
+    const glass = hk(o.k, 500) % 3 ? "tw_glass" : "tw_fins";
+    bays(o, (X, Z, yaw, sx, q) => {
+      const sb = SIGNC[hk(o.k, 400 + q) % 8];
+      kput(T ? "tw_lobby" : Co ? "co_ground" : "mr_shop", X, o.g, Z, yaw, sx, sy, 1, o.paint, sb);
+      const balc = hk(o.k, 200 + q) % 100 < [80, 45, 12][hk(o.k, 199) % 3]; // (a balcony scheme per block: most, some or few bays)
+      for (let s = 0; s < nf; s++) {
+        const name = T ? glass : Co ? "co_floor" : s < 2 && hk(o.k, 300 + q * 7 + s) % 100 < 30 ? "mr_floor_sign" : balc ? "mr_floor_balc" : "mr_floor_ac";
+        kput(name, X, o.g + (g0 + f0 * s) * sy, Z, yaw, sx, sy, 1, o.paint, SIGNC[hk(o.k, 600 + q * 7 + s) % 8]);
+      }
+      kput(T ? "tw_crown" : Co ? "co_cornice" : "mr_cap", X, top, Z, yaw, sx, 1, 1, o.paint);
+    });
+  }
   /** One kit house: modules on the front line, the roof over the footprint, roof things and shop-front things. */
   function kitHouse(o) {
     const Lf = Math.hypot(o.bx - o.ax, o.by - o.ay), nm = Lf > 6.5 ? 2 : 1, sx = Lf / (4 * nm);
-    const nf = Math.max(0, Math.round((o.h - 3.6) / 3.3)), sy = o.h / (3.6 + 3.3 * nf);
-    const fx = Math.sin(o.yaw), fz = Math.cos(o.yaw), cy = Math.cos(o.yaw);
+    const tall = o.h >= 15 && hasMid, g0 = tall ? 4.2 : 3.6; // G1.7: a narrow mid-rise (5+ storeys) takes the shophouse-block modules
+    const nf = Math.max(0, Math.round((o.h - g0) / 3.3)), sy = o.h / (g0 + 3.3 * nf);
+    const fx = Math.sin(o.yaw), fz = Math.cos(o.yaw), cy = Math.cos(o.yaw), balc = hk(o.k, 89) % 100 < 50;
     for (let j = 0; j < nm; j++) {
       const f = (j + 0.5) / nm, X = o.ax + (o.bx - o.ax) * f + fx * 0.02, Z = -(o.ay + (o.by - o.ay) * f) + fz * 0.02;
-      kput("no_shop", X, o.g, Z, o.yaw, sx, sy, 1, o.paint, o.awning);
-      for (let s = 0; s < nf; s++) { const v = hk(o.k, 90 + s * 2 + j) % 100; kput(v < 38 ? "no_floor" : v < 74 ? "no_floor_balcony" : "no_floor_cage", X, o.g + (3.6 + 3.3 * s) * sy, Z, o.yaw, sx, sy, 1, o.paint); }
+      kput(tall ? "mr_shop" : "no_shop", X, o.g, Z, o.yaw, sx, sy, 1, o.paint, tall ? SIGNC[hk(o.k, 88 + j) % 8] : o.awning);
+      for (let s = 0; s < nf; s++) {
+        const v = hk(o.k, 90 + s * 2 + j) % 100;
+        const name = tall ? (s < 2 && v < 25 ? "mr_floor_sign" : balc !== (v < 15) ? "mr_floor_balc" : "mr_floor_ac") : v < 38 ? "no_floor" : v < 74 ? "no_floor_balcony" : "no_floor_cage";
+        kput(name, X, o.g + (g0 + 3.3 * s) * sy, Z, o.yaw, sx, sy, 1, o.paint, SIGNC[(v + j) % 8]);
+      }
     }
     const top = o.g + o.h, R = (lx, lz) => [o.x + lx * cy + lz * fx, -o.y - lx * fx + lz * cy]; // roof-local → three x, z
     if (o.roof === "ngoi") kput("no_roof_ngoi", o.x, top, -o.y, o.yaw + Math.PI / 2, o.d / 4, Math.min(1.3, o.w / 4), o.w / 4, o.paint); // (the ridge runs front to back: the gable faces the street)
@@ -976,13 +1021,16 @@ export function buildWorld(C, opts) {
   function relay(x, y) {
     if (kitAt && Math.hypot(x - kitAt[0], y - kitAt[1]) < (phone ? 25 : 40)) return;
     kitAt = [x, y];
-    const c = [], R2 = (KIT_R + 30) ** 2;
-    for (let i = 0; i < kitHouses.length; i++) { const o = kitHouses[i], d = (o.x - x) ** 2 + (o.y - y) ** 2; if (d < R2) c.push([d, i]); }
-    c.sort((a, b) => a[0] - b[0]);
-    let n = 0;
+    const near = (list, R) => { const c = []; for (let i = 0; i < list.length; i++) { const o = list[i], d = (o.x - x) ** 2 + (o.y - y) ** 2; if (d < (R + 30) ** 2) c.push([d, i]); } return c.sort((a, b) => a[0] - b[0]); };
+    const cut = (c, n, R) => (n < c.length ? (n ? (Math.sqrt(c[n - 1][0]) + Math.sqrt(c[n][0])) / 2 : Math.sqrt(c[0][0]) - 0.01) : R + 30); // halfway to the first one left out
+    const c = near(kitHouses, KIT_R), cb = near(kitBlocks, BLOCK_R);
+    let n = 0, nb = 0, cost = 0;
     while (n < c.length && n < KIT_CAP && c[n][0] < KIT_R * KIT_R) n++;
-    const r = !n ? 0 : n < c.length ? (Math.sqrt(c[n - 1][0]) + Math.sqrt(c[n][0])) / 2 : KIT_R + 30; // halfway to the first house left out
-    for (let q = 0; q < n; q++) kitHouse(kitHouses[c[q][1]]);
+    while (nb < cb.length && cb[nb][0] < BLOCK_R * BLOCK_R && cost + blockCost(kitBlocks[cb[nb][1]]) <= BLOCK_COST) cost += blockCost(kitBlocks[cb[nb++][1]]);
+    const r = !getAsset("no_shop") && bgeo.kit.length ? 0 : Math.max(0, Math.min(cut(c, n, KIT_R), cut(cb, nb, BLOCK_R))), r2 = r * r; // (one drop radius: every kit house and block inside it is drawn)
+    let nh = 0, nbk = 0;
+    for (let q = 0; q < n && c[q][0] < r2; q++, nh++) kitHouse(kitHouses[c[q][1]]);
+    for (let q = 0; q < nb && cb[q][0] < r2; q++, nbk++) kitBlock(kitBlocks[cb[q][1]]);
     KITU.uKit.value.set(x, y, r);
     fillTanks(x, y, r);
     // poles: the kit's model for the nearest ones, the light one for the rest
@@ -994,8 +1042,9 @@ export function buildWorld(C, opts) {
       tmpM.compose(tmpP.set(px, ground(px, py), -py), tmpQ.setFromAxisAngle(UP, hd - Math.PI / 2), tmpS.set(1, 1, 1)); poleFar.setMatrixAt(np++, tmpM);
     });
     if (poleFar) { poleFar.count = np; poleFar.instanceMatrix.needsUpdate = true; poleFar.computeBoundingSphere(); }
+    const mods = [...kits.values()].reduce((s, o) => s + o.buf.length / 9, 0);
     kflush();
-    Object.assign(kitStats, { houses: n, r: Math.round(r), poles: isKit.size });
+    Object.assign(kitStats, { houses: nh, blocks: nbk, modules: mods, r: Math.round(r), poles: isKit.size });
   }
 
   // --- G1.5: where the player starts: on a dry sidewalk of a main street near the scene's centre, facing the most open
@@ -1052,12 +1101,13 @@ export function buildWorld(C, opts) {
   const nearRows = (x, y, R, maxCls) => (C.roads || []).filter((row) => { if (row[0] > maxCls) return false; for (let i = 1; i + 1 < row.length; i += 2) if (Math.abs(row[i] - x) < R && Math.abs(row[i + 1] - y) < R) return true; return false; });
   // (G1.6: the nearest streets fill first, two passes, so the street the player stands on is busy)
   const rowD = (row, x, y) => { let d = Infinity; for (let i = 1; i + 1 < row.length; i += 2) d = Math.min(d, Math.hypot(row[i] - x, row[i + 1] - y)); return d; };
+  const ends = roadEnds(C.roads); // (G1.7: short streets drive on through their junctions)
   const localV = (x, y, seed) => {
     const near = nearRows(x, y, 260, 4).map((row) => [Math.min(row[0], 3), ...row.slice(1)]).sort((a, b) => rowD(a, x, y) - rowD(b, x, y)), out = [];
-    for (let pass = 0; pass < 2; pass++) for (let i = 0; i < near.length && out.length < LOCAL_V; i++) out.push(...planVehicles([near[i]], seed + i * 7 + pass * 1009, LOCAL_V - out.length, 0.22));
+    for (let pass = 0; pass < 2; pass++) for (let i = 0; i < near.length && out.length < LOCAL_V; i++) out.push(...planVehicles([near[i]], seed + i * 7 + pass * 1009, LOCAL_V - out.length, 0.22, ends));
     return out;
   };
-  const vehicles = planVehicles(C.roads || [], 11, (phone ? 160 : 420) - LOCAL_V);
+  const vehicles = planVehicles(C.roads || [], 11, (phone ? 160 : 420) - LOCAL_V, 1, ends);
   const lv = localV(start.x, start.y, 17);
   for (let i = 0; i < LOCAL_V && lv.length; i++) vehicles.push({ ...lv[i % lv.length], off: lv[i % lv.length].off + (i >= lv.length ? 37 * i : 0), local: true });
   const relane = (v) => { v.lane = Math.sign(v.lane || 1) * (VEH[v.kind].cls === "bike" ? Math.abs(v.lane) + 0.9 : Math.abs(v.lane)); };
@@ -1260,20 +1310,49 @@ export function buildWorld(C, opts) {
     }
     for (const kind of Object.keys(ANIM)) if (!apool.has(kind)) { const a = getAsset(kind); if (a) apool.set(kind, pool(a.geometry, a.material, ANIM[kind])); }
     if (apool.size && !animals.length) animals = planAnimals(pl[0], pl[1], 41);
+    if (gpu) scene.traverse((o) => { if (o.material?.userData?.gm?.kit) o.material = gpu.nodeOf(o.material, o); }); // (the kit's paints on the WebGPU path; no textures to wait for)
     if (lastView) view(...lastView, true);
   }
   const water = wmat.uniforms;
+  // G5d: the shared traffic sim (drive/traffic.js) owns the streets within `ext.r` of the player: its agents are drawn
+  // here (scaled in and out with their alpha), and the planned f(t) vehicles shrink away inside that ring (no pop)
+  let ext = null;
+  const tpools = new Map(); // VEH index → {far, near}
+  const tpool = (k) => {
+    let p = tpools.get(k);
+    if (!p) { const id = VEH[k].id, a = getAsset(`veh_${id}`); p = { far: pool(vehicleGeo(id), vmat, phone ? 40 : 90), near: a ? pool(a.geometry, a.material, phone ? 24 : 60) : null }; tpools.set(k, p); }
+    return p;
+  };
+  const tpaint = (a) => { const c = VEH[a.kind].cls, id = VEH[a.kind].id; return [hex3(c === "car" ? (id === "taxi" ? "#f4f1e8" : CAR_PAINT[a.id % CAR_PAINT.length]) : c === "big" ? (id === "bus" ? "#2f7f8f" : "#f4f1e8") : BIKE_PAINT[a.id % BIKE_PAINT.length]), hex3(SHIRT[(a.id * 3) % SHIRT.length])]; };
+  /** setTraffic(agents | null, r): agents [{id, kind, x, y, h, alpha}] each frame; r = the sim's radius (m). */
+  function setTraffic(agents, r = 250) { ext = agents ? { agents, r } : null; if (!agents) for (const p of tpools.values()) { p.far.reset(); p.far.done(); p.near?.reset(); p.near?.done(); } }
+  let cutR = 0; // G5d: walkers within cutR of the player are the rigged crowd's (chars.js Crowd); these shrink away there
   function tick(t) {
     water.t.value = t % 3600;
+    const R = ext ? ext.r : 0;
     for (const k of vmesh) {
       k.far.reset(); k.near?.reset();
       k.list.forEach((v, i) => {
         vehicleAt(v, t, out3);
+        let sc = 1;
+        if (R) { const d = Math.hypot(out3[0] - pl[0], out3[1] - pl[1]); if (d < R) return; sc = Math.min(1, (d - R) / (R * 0.2)); }
         tmpQ.setFromAxisAngle(UP, out3[2] + Math.PI / 2); // path heading (x east, y north) → yaw of a +z-facing model
-        tmpM.compose(tmpP.set(out3[0], ground(out3[0], out3[1]) + 0.2, -out3[1]), tmpQ, tmpS.set(1, 1, 1));
+        tmpM.compose(tmpP.set(out3[0], ground(out3[0], out3[1]) + 0.2, -out3[1]), tmpQ, tmpS.set(sc, sc, sc));
         (k.near?.ok() && near(out3[0], out3[1], NEAR_V) ? k.near : k.far).put(tmpM, k.paints[i]);
       });
       k.far.done(); k.near?.done();
+    }
+    if (ext) {
+      for (const p of tpools.values()) { p.far.reset(); p.near?.reset(); }
+      for (const a of ext.agents) {
+        const p = tpool(a.kind), f = a.alpha < 1 ? a.alpha * a.alpha * (3 - 2 * a.alpha) : 1;
+        if (f <= 0.01) continue;
+        tmpQ.setFromAxisAngle(UP, a.h + Math.PI / 2);
+        tmpM.compose(tmpP.set(a.x, ground(a.x, a.y) + 0.2 - (1 - f) * 0.6, -a.y), tmpQ, tmpS.set(f, f, f));
+        const use = p.near?.ok() && near(a.x, a.y, NEAR_V) ? p.near : p.far;
+        if (use.ok()) use.put(tmpM, tpaint(a));
+      }
+      for (const p of tpools.values()) { p.far.done(); p.near?.done(); }
     }
     boats.forEach((b, i) => {
       vehicleAt(b, t, out3);
@@ -1296,9 +1375,11 @@ export function buildWorld(C, opts) {
     body.reset(); hats.reset(); for (const p of wpool.values()) p.reset();
     crowd.forEach((o, i) => {
       if (o.p) vehicleAt(o, t, out3); else walkerAt(o, t, out3);
+      let sc = 1;
+      if (cutR) { const d = Math.hypot(out3[0] - pl[0], out3[1] - pl[1]); if (d < cutR * 0.9) return; sc = Math.min(1, (d - cutR * 0.9) / (cutR * 0.1)); }
       const g = ground(out3[0], out3[1]), bob = Math.abs(Math.sin(t * 6 + o.ph)) * 0.06;
       tmpQ.setFromAxisAngle(UP, out3[2] + Math.PI / 2);
-      tmpM.compose(tmpP.set(out3[0], g + 0.2 + bob, -out3[1]), tmpQ, tmpS.set(1, 1, 1));
+      tmpM.compose(tmpP.set(out3[0], g + 0.2 + bob, -out3[1]), tmpQ, tmpS.set(sc, sc, sc));
       const kp = wpool.get(WK[i % WK.length]);
       if (kp?.ok() && near(out3[0], out3[1], NEAR_W)) { kp.put(tmpM, wpaint[i]); return; }
       body.put(tmpM, wpaint[i]);
@@ -1336,7 +1417,15 @@ export function buildWorld(C, opts) {
     for (const tt of treeTiles) { const n = !!tt.near && Math.hypot(tt.x - x, tt.y - y) < tile * 0.95; if (tt.near) tt.near.visible = n; tt.far.visible = !n; }
   }
   /** Where walker i is now (for "talk to a local"). */
-  const walkers = (t) => crowd.map((o, i) => { if (o.p) vehicleAt(o, t, out3); else walkerAt(o, t, out3); return { kind: "local", i, x: out3[0], y: out3[1] }; });
+  const walkers = (t) => crowd.map((o, i) => { if (o.p) vehicleAt(o, t, out3); else walkerAt(o, t, out3); return { kind: "local", i, x: out3[0], y: out3[1], h: out3[2], v: o.p ? Math.abs(o.v) : Math.abs(o.w * o.rad) }; });
+  /** G5d: follow a point without re-planning the local life (a ride or a cruise far from the player's spot). */
+  function follow(x, y, z) {
+    const tex = (2 * SH) / sun.shadow.mapSize.x, sx = Math.round(x / tex) * tex, sz = Math.round(-y / tex) * tex;
+    sun.target.position.set(sx, z, sz);
+    sun.position.set(sx + sunDir.x * 600, z + sunDir.y * 600, sz + sunDir.z * 600);
+    dome.position.copy(camera.position);
+    HOLE.uEye.value.copy(camera.position); HOLE.uFocus.value.set(x, z + 0.9, -y);
+  }
 
   // light by the hour in Vietnam (UTC+7): the sun's arc, a warm dusk, a blue night; windows, lamps and stars at night
   const C3 = (h) => new Color(h);
@@ -1392,7 +1481,8 @@ export function buildWorld(C, opts) {
   }).catch((e) => console.warn("game: textures", e)).then(() => { if (gpu && !disposed) gpu.nodeify(scene); });
   // G4 surroundings (desktop): the country layer's tiles around the scene (country.js), outside the scene's own ground;
   // trees and houses on the nearest tiles. Loaded after the first frame; a failure leaves the plain haze.
-  const countryReady = phone || !C.map ? Promise.resolve(null) : gate.then(() => import("./country.js")).then(async (K) => {
+  // (G5d: opts.stream = the session streams the country layer itself, stream.js, on every device)
+  const countryReady = opts.stream || phone || !C.map ? Promise.resolve(null) : gate.then(() => import("./country.js")).then(async (K) => {
     const man = await K.loadManifest(), { tiles } = await K.around(C.map.x, C.map.y, C.map, { far: 40, split5: 25, split7: 9, treeRange: 10, houseRange: 10 });
     if (disposed) return null;
     const edge = half + 580, mat = new MeshLambertMaterial({ vertexColors: true }), tr = [], hs = [];
@@ -1425,16 +1515,16 @@ export function buildWorld(C, opts) {
   function draw(focus = 16) { if (chain) chain.render(scene, camera, focus); else renderer.render(scene, camera); }
   function resize(w, h) { renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); chain?.setSize(w, h); }
   const stats = { bakeMs: Math.round(bakeMs), aoMs: Math.round(aoMs), buildings: bgeo.n, styles: bgeo.styles, vehicles: vehicles.length, boats: boats.length, trains: trains.length, walkers: crowd.length, trees: treeAt.reduce((s, a) => s + a.length, 0), poles: poles.length, lamps: lamps.length, kitHouses: kitHouses.length, kit: kitStats, buildMs: Math.round(performance.now() - t0) };
-  function dispose() {
+  function dispose(keepRenderer = false) { // (G5d: keepRenderer = the session moves the renderer to the next scene)
     disposed = true;
     chain?.dispose(); envRT?.dispose(); pmrem?.dispose();
     scene.traverse((o) => { o.geometry?.dispose?.(); const m = o.material; (Array.isArray(m) ? m : m ? [m] : []).forEach((x) => { x.map?.dispose?.(); x.emissiveMap?.dispose?.(); x.dispose?.(); }); });
     for (const d of disposables) d.dispose?.();
-    renderer.dispose();
+    if (!shared && !keepRenderer) renderer.dispose();
   }
   // the player's collision: buildings, and water away from a street (a bridge's deck stays walkable)
   const walk = { ...block, hit: (x, y, r) => block.hit(x, y, r) || (wet(x, y) && roadD(x, y) > 9) };
-  return { scene, camera, renderer, tick, view, ground, items, walkers, setDay, dispose, stats, along, block: walk, start, draw, resize, setPost, post: () => !!chain, ready, inited, gpu: !!gpu, countryReady, kitLife, late: () => openGate(), kitHouses, life: () => ({ vehicles, crowd, animals }) };
+  return { base, follow, setTraffic, cutCrowd: (r) => { cutR = r; }, scene, camera, renderer, tick, view, ground, items, walkers, setDay, dispose, stats, along, block: walk, start, draw, resize, setPost, post: () => !!chain, ready, inited, gpu: !!gpu, countryReady, kitLife, late: () => openGate(), kitHouses, kitBlocks, life: () => ({ vehicles, crowd, animals }) };
 }
 
 /** A copy of a line row [cls, x0, y0, …] shifted o metres to its left (rails either side of a track). */

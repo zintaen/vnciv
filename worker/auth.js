@@ -21,6 +21,9 @@ export const LIMITS = {
   reset_email: [3, 60 * 60e3], // codes mailed to one address
   prog: [300, 60 * 60e3], // G3 progress calls from one player (worker/progress.js)
   prog_ip: [900, 60 * 60e3], // G3 progress calls from one IP (CGNAT: many phones share one)
+  party_ip: [30, 10 * 60e3], // G4b: party creates/joins from one IP (a 6-character code cannot be guessed at this rate)
+  ask_ip: [10, 10 * 60e3], // G4b "Hỏi thêm" (off until a provider is chosen): questions from one IP
+  ask_all: [500, 24 * 3600e3], // G4b "Hỏi thêm": questions a day for everyone together (the provider budget)
 };
 export const SCORE_KEEP_MS = 84 * 864e5; // G3: scored rows are kept 12 weeks
 export const COOKIE = "vnciv_s";

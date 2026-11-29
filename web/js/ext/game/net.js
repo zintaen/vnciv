@@ -4,6 +4,11 @@
 const BASE = "api/";
 /** Hosts that run the Worker (atlasvn.online, workers.dev, `wrangler dev` on :8787, or ?api=1): elsewhere nothing is asked. */
 export const apiHost = (loc = location) => /(^|\.)atlasvn\.online$|\.workers\.dev$/.test(loc.hostname) || loc.port === "8787" || /[?&]api=1/.test(loc.search);
+/** G5d: the presence room of a map point: its 25.6 km region cell (worker/presence.js cellOf, the same rule). */
+export const CELL = 128;
+export const cellOf = (mx, my) => `c${Math.floor(mx / CELL)}-${Math.floor(my / CELL)}`;
+/** The cell's centre (map units): positions in a cell room are metres east / north of it. */
+export const cellCentre = (mx, my) => [(Math.floor(mx / CELL) + 0.5) * CELL, (Math.floor(my / CELL) + 0.5) * CELL];
 export const apiUrl = (p) => new URL(BASE + p, document.baseURI).href;
 
 /** JSON call to /api/auth/<action>. → {ok, status, body} (body null on a non-JSON answer: no API on this host). */
@@ -26,13 +31,13 @@ export async function available() {
 
 /**
  * Presence socket for one city room. handlers: {welcome, join, pos, leave, emote, greet, state(s: "on"|"off"|"full")}.
- * Reconnects with back-off while open. Returns {send(obj), close()}.
+ * Reconnects with back-off while open. Returns {send(obj), close()}. query() (G4b): extra "&pref=<shard>" asked on
+ * every (re)connect, so a party is kept together in a scene's shard.
  */
-export function presence(room, hello, handlers) {
+export function presence(room, hello, handlers, query = () => "") {
   let ws = null, closed = false, wait = 1000, timer = 0;
-  const url = apiUrl(`presence?room=${room}`).replace(/^http/, "ws");
   function connect() {
-    try { ws = new WebSocket(url); } catch { handlers.state?.("off"); return; }
+    try { ws = new WebSocket(apiUrl(`presence?room=${room}${query() || ""}`).replace(/^http/, "ws")); } catch { handlers.state?.("off"); return; }
     ws.onopen = () => { wait = 1000; ws.send(JSON.stringify({ t: "hello", ...hello() })); handlers.state?.("on"); };
     ws.onmessage = (e) => {
       let m;

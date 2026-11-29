@@ -1,0 +1,149 @@
+"""GLB writer for the G5a characters and drivable vehicles (tools/blender/chars.py): a node tree, quantized meshes
+(KHR_mesh_quantization, like glb.py), one shared skin and animations. Plain Python (also runs outside Blender).
+
+* Plain meshes (vehicle parts, props): positions int16 dequantized by their node's translation/scale (as glb.py), so
+  every mesh sits in a leaf node of its own under a pivot node that code may rotate (wheels, steering).
+* Skinned meshes: positions normalized int16 in a uniform box (so normals stay valid), the dequantization folded into
+  the inverse bind matrices (IBM' = IBM · T(centre) · S(half)); JOINTS_0 uint8, WEIGHTS_0 normalized uint8.
+* Animations: LINEAR samplers, times float, rotations normalized int16 (glTF core allows it), translations float.
+"""
+import json
+import struct
+
+SHORT, BYTE, UBYTE, USHORT, UINT, FLOAT = 5122, 5120, 5121, 5123, 5125, 5126
+
+
+def _pad(b, ch=b"\0"):
+    return b + ch * (-len(b) % 4)
+
+
+def _q(x):
+    return max(-32767, min(32767, round(x * 32767)))
+
+
+class GLB:
+    def __init__(self):
+        self.bin, self.views, self.accs = bytearray(), [], []
+        self.nodes, self.meshes, self.skins, self.anims = [], [], [], []
+        self.roots = []
+        self._times = {}
+
+    def view(self, data, stride=None, target=None):
+        off = len(self.bin)
+        self.bin.extend(_pad(bytes(data)))
+        v = {"buffer": 0, "byteOffset": off, "byteLength": len(data)}
+        if stride:
+            v["byteStride"] = stride
+        if target:
+            v["target"] = target
+        self.views.append(v)
+        return len(self.views) - 1
+
+    def acc(self, data, ctype, count, typ, stride=None, target=None, normalized=False, mn=None, mx=None):
+        a = {"bufferView": self.view(data, stride, target), "componentType": ctype, "count": count, "type": typ}
+        if normalized:
+            a["normalized"] = True
+        if mn is not None:
+            a["min"], a["max"] = mn, mx
+        self.accs.append(a)
+        return len(self.accs) - 1
+
+    def node(self, name, parent=None, **kw):
+        n = {"name": name, **{k: v for k, v in kw.items() if v is not None}}
+        self.nodes.append(n)
+        i = len(self.nodes) - 1
+        if parent is None:
+            self.roots.append(i)
+        else:
+            self.nodes[parent].setdefault("children", []).append(i)
+        return i
+
+    def mesh(self, rec, joints=None, box=None):
+        """rec: {name, loops: [(pos, nrm, rgba)…], tris}; joints: one joint index per loop (rigid skinning), quantized
+        in the uniform box (centre, half) given (shared by every figure, so that one skin fits them all).
+        Returns (mesh index, centre, half 3-list)."""
+        L = rec["loops"]
+        if box:
+            ctr, half = list(box[0]), [box[1]] * 3
+        else:
+            lo = [min(p[0][i] for p in L) for i in range(3)]
+            hi = [max(p[0][i] for p in L) for i in range(3)]
+            ctr = [(lo[i] + hi[i]) / 2 for i in range(3)]
+            half = [max((hi[i] - lo[i]) / 2, 1e-4) for i in range(3)]
+        index_of, P, N, Cc, J, remap = {}, [], [], [], [], []
+        for k, (pos, nrm, rgba) in enumerate(L):
+            q = tuple(_q((pos[i] - ctr[i]) / half[i]) for i in range(3))
+            n = tuple(max(-127, min(127, round(c * 127))) for c in nrm)
+            c = tuple(max(0, min(255, round(x * 255))) for x in rgba)
+            j = joints[k] if joints else 0
+            key = (q, n, c, j)
+            if key not in index_of:
+                index_of[key] = len(P); P.append(q); N.append(n); Cc.append(c); J.append(j)
+            remap.append(index_of[key])
+        idx = [remap[i] for t in rec["tris"] for i in t]
+        big = len(P) > 65535
+        a = {
+            "POSITION": self.acc(b"".join(struct.pack("<hhhh", *q, 0) for q in P), SHORT, len(P), "VEC3", 8, 34962,
+                                 normalized=bool(joints), mn=[min(q[i] for q in P) for i in range(3)], mx=[max(q[i] for q in P) for i in range(3)]),
+            "NORMAL": self.acc(b"".join(struct.pack("<bbbb", *n, 0) for n in N), BYTE, len(N), "VEC3", 4, 34962, normalized=True),
+            "COLOR_0": self.acc(b"".join(struct.pack("<BBBB", *c) for c in Cc), UBYTE, len(Cc), "VEC4", 4, 34962, normalized=True),
+        }
+        if joints:
+            a["JOINTS_0"] = self.acc(b"".join(struct.pack("<BBBB", j, 0, 0, 0) for j in J), UBYTE, len(J), "VEC4", 4, 34962)
+            a["WEIGHTS_0"] = self.acc(struct.pack("<BBBB", 255, 0, 0, 0) * len(J), UBYTE, len(J), "VEC4", 4, 34962, normalized=True)
+        ia = self.acc(struct.pack(f"<{len(idx)}{'I' if big else 'H'}", *idx), UINT if big else USHORT, len(idx), "SCALAR", target=34963)
+        self.meshes.append({"name": "geo_" + rec["name"], "primitives": [{"attributes": a, "indices": ia}]})
+        rec["verts"], rec["tri_count"] = len(P), len(idx) // 3
+        return len(self.meshes) - 1, ctr, half
+
+    def leaf(self, rec, parent, name=None, extras=None):
+        """A plain (unskinned) mesh in a leaf node whose translation/scale dequantize it."""
+        m, ctr, half = self.mesh(rec)
+        return self.node(name or rec["name"], parent, mesh=m, translation=ctr, scale=[h / 32767 for h in half], extras=extras)
+
+    def skin(self, joint_nodes, ibms):
+        """ibms: column-major 16-float lists, one per joint."""
+        acc = self.acc(b"".join(struct.pack("<16f", *m) for m in ibms), FLOAT, len(ibms), "MAT4")
+        self.skins.append({"joints": joint_nodes, "inverseBindMatrices": acc, "skeleton": joint_nodes[0]})
+        return len(self.skins) - 1
+
+    def _time_acc(self, times):
+        key = tuple(round(t, 5) for t in times)
+        if key not in self._times:
+            self._times[key] = self.acc(struct.pack(f"<{len(times)}f", *times), FLOAT, len(times), "SCALAR", mn=[min(times)], mx=[max(times)])
+        return self._times[key]
+
+    def animation(self, name, tracks, extras=None):
+        """tracks: [(node, "rotation"|"translation", times, values)] (rotation values (x, y, z, w) unit quaternions)."""
+        samplers, channels = [], []
+        for node, path, times, vals in tracks:
+            ti = self._time_acc(times)
+            if path == "rotation":
+                vi = self.acc(b"".join(struct.pack("<4h", *(_q(c) for c in v)) for v in vals), SHORT, len(vals), "VEC4", normalized=True)
+            else:
+                vi = self.acc(b"".join(struct.pack("<3f", *v) for v in vals), FLOAT, len(vals), "VEC3")
+            samplers.append({"input": ti, "output": vi, "interpolation": "LINEAR"})
+            channels.append({"sampler": len(samplers) - 1, "target": {"node": node, "path": path}})
+        a = {"name": name, "samplers": samplers, "channels": channels}
+        if extras:
+            a["extras"] = extras
+        self.anims.append(a)
+
+    def write(self, path, extras=None):
+        gl = {"asset": {"version": "2.0", "generator": "vnciv tools/blender/chars.py"},
+              "extensionsUsed": ["KHR_mesh_quantization"], "extensionsRequired": ["KHR_mesh_quantization"],
+              "scene": 0, "scenes": [{"nodes": self.roots}], "nodes": self.nodes, "meshes": self.meshes,
+              "accessors": self.accs, "bufferViews": self.views, "buffers": [{"byteLength": len(self.bin)}]}
+        if self.skins:
+            gl["skins"] = self.skins
+        if self.anims:
+            gl["animations"] = self.anims
+        if extras:
+            gl["asset"]["extras"] = extras
+        js = _pad(json.dumps(gl, separators=(",", ":")).encode(), b" ")
+        body = struct.pack("<II", len(js), 0x4E4F534A) + js + struct.pack("<II", len(self.bin), 0x004E4942) + bytes(self.bin)
+        out = struct.pack("<III", 0x46546C67, 2, 12 + len(body)) + body
+        if path:
+            with open(path, "wb") as f:
+                f.write(out)
+        return out

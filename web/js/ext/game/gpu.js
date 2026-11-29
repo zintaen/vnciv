@@ -5,27 +5,29 @@
 import { WebGPURenderer, MeshLambertNodeMaterial, MeshStandardNodeMaterial, MeshBasicNodeMaterial } from "../../vendor/three/three.webgpu.js";
 import {
   Fn, attribute, vertexColor, select, float, vec2, vec3, vec4, uniform, texture, positionWorld, positionLocal, cameraPosition, normalize, mix,
-  smoothstep, dot, pow, max, reflect, length, clamp, materialColor, screenCoordinate, mod, floor, not, normalWorld,
+  smoothstep, dot, pow, max, reflect, length, clamp, materialColor, screenCoordinate, mod, floor, not, normalWorld, fract, sin, step, bool,
 } from "../../vendor/three/three.tsl.js";
 
 export { WebGPURenderer };
 const live = (get) => uniform(get()).onRenderUpdate(get); // a float uniform read from the WebGL-side object each frame
 
+const done = new WeakMap(), solo = new WeakMap(); // WebGL-side material → its node version (world.js calls nodeify once the textures are in)
+/** The node version of a hinted material (cached), e.g. for meshes made after nodeify() (world.js kit modules); `o` =
+ * the mesh, when known: a kit material on a plain Mesh (a landmark) gets a version without the instance paints. */
+export function nodeOf(m, o = null) {
+  if (!m?.userData?.gm || m.isNodeMaterial) return m;
+  const one = !!(o && !o.isInstancedMesh && m.userData.gm.kit), map = one ? solo : done;
+  if (!map.has(m)) map.set(m, build(m, one));
+  return map.get(m);
+}
 /** Replace every hinted material of `scene` by its node version (once; again after textures arrive). */
 export function nodeify(scene) {
-  const done = new Map();
   scene.traverse((o) => {
-    if (!o.material) return;
-    const conv = (m) => {
-      if (!m?.userData?.gm || m.isNodeMaterial) return m;
-      if (!done.has(m)) done.set(m, build(m));
-      return done.get(m);
-    };
-    o.material = Array.isArray(o.material) ? o.material.map(conv) : conv(o.material);
+    if (o.material) o.material = Array.isArray(o.material) ? o.material.map((m) => nodeOf(m, o)) : nodeOf(o.material, o);
   });
 }
 
-function build(m) {
+function build(m, one = false) {
   const g = m.userData.gm;
   if (g.kind === "sky") return sky(m.uniforms);
   if (g.kind === "water") return water(m.uniforms, g);
@@ -38,6 +40,17 @@ function build(m) {
     N.colorNode = select(t.lessThan(0.5).or(t.greaterThan(2.5)), vertexColor(), select(t.lessThan(1.5), attribute("paintA", "vec3"), attribute("paintB", "vec3")));
     const lamps = live(() => g.night.uLamps.value);
     N.emissiveNode = select(t.greaterThan(3.5), vec3(2.2, 0.15, 0.1), select(t.greaterThan(2.5), vec3(3.0, 2.6, 1.8), vec3(0))).mul(lamps);
+  }
+  if (g.kit && !one) { // the kit modules (world.js holed "kit", assets.js kitPatch): tinted parts × the instance paints (the baked AO
+    // stays); at night about half the dark glass lit warm, seeded per 4 m cell and storey (the WebGL path seeds per instance)
+    const t = attribute("tint", "float"), vc = vertexColor().rgb;
+    N.vertexColors = false;
+    N.colorNode = vc.mul(select(t.lessThan(0.5), vec3(1), select(t.lessThan(1.5), attribute("paintA", "vec3"), attribute("paintB", "vec3"))));
+    if (g.kit.uLamps) {
+      const lamps = live(() => g.kit.uLamps.value), kl = dot(vc, vec3(0.3, 0.59, 0.11)), cell = floor(positionWorld.xz.div(4)).add(floor(positionWorld.y.div(3)).mul(7.31));
+      const lit = step(0.5, fract(sin(dot(cell, vec2(12.9898, 78.233))).mul(43758.5))).mul(step(kl, 0.16)).mul(step(vc.r.add(0.04), vc.b));
+      N.emissiveNode = vec3(1.0, 0.72, 0.42).mul(0.9).mul(lamps).mul(lit);
+    }
   }
   if (g.grounded) { // the ground bake: contact shadow, grass patches far from buildings
     const G = g.grounded, half = live(() => G.uni.uGHalf.value);
@@ -54,8 +67,14 @@ function build(m) {
       const a = smoothstep(R, R.mul(0.55), rr);
       const p = mod(floor(screenCoordinate.xy), 4);
       const bayer = mod(p.x.add(p.y.mul(2)), 4).mul(4).add(mod(p.y, 2).mul(2)).add(mod(p.x, 2)).div(16);
-      return not(on.greaterThan(0.5).and(tp.greaterThan(0)).and(tp.lessThan(L.sub(1))).and(a.mul(0.92).greaterThan(bayer)));
+      const hole = on.greaterThan(0.5).and(tp.greaterThan(0)).and(tp.lessThan(L.sub(1))).and(a.mul(0.92).greaterThan(bayer));
+      if (!g.box) return not(hole);
+      // G1.7: a kit house's or block's box walls and roof (attribute kitc = its centre) give way to the kit's modules
+      // within uKit.z of the player (the WebGL path drops the vertices; here the fragments)
+      const K = uniform(g.box.uKit.value), kc = attribute("kitc", "vec2");
+      return not(hole.or(length(kc.sub(K.xy)).lessThan(K.z)));
     })();
+    if (g.box) N.maskShadowNode = bool(true); // (the box still casts the house's shadow, as in the WebGL path)
   }
   return N;
 }

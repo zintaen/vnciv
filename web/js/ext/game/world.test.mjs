@@ -1,0 +1,71 @@
+// G5d seamless world: the stream's rings and fades, the travel journal, region-cell rooms, rides and cruises vs the
+// Worker's minimums, the motorbike ban on expressways, the walking speeds. Run: node web/js/ext/game/world.test.mjs
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import * as ST from "./stream.js";
+import * as J from "./journal.js";
+import { WALK, RUN, charFor, lookChar } from "./live.js";
+import { cellOf, cellCentre } from "./net.js";
+import * as P from "../../../../worker/presence.js";
+import { rideSeconds, CAP_KMH } from "./ride.js";
+import { isExpressway, orient, createCruise, minRealS } from "./drive/cruise.js";
+
+// walking: the chibi gait's range (G5a CHARS.md), feet planted
+assert.equal(WALK, 1.4); assert.equal(RUN, 3.8);
+// stream: fades never pop, the cover is selected again after moving or switching how one travels
+assert.equal(ST.fadeAt(0, null, 0), 0); assert.equal(ST.fadeAt(0, null, ST.FADE), 1); assert.ok(ST.fadeAt(0, null, ST.FADE / 2) > 0.4);
+assert.equal(ST.fadeAt(0, 10, 10), 1); assert.ok(ST.fadeAt(0, 10, 10 + ST.FADE) < 1e-9);
+assert.ok(ST.needSelect(null, 0, 0, 0, "walk"));
+const last = { x: 0, y: 0, at: 0, how: "walk" };
+assert.ok(!ST.needSelect(last, 1, 1, 100, "walk"), "walking: by distance only");
+assert.ok(ST.needSelect(last, 5, 0, 1, "walk")); assert.ok(ST.needSelect(last, 0, 0, 1, "fast"), "a new way of travel");
+assert.equal(ST.ringFor(true, "walk"), ST.RINGS.phone); assert.equal(ST.ringFor(true, "fast").split7, 0, "fast on a phone: z7/z5 only (G5c)");
+const sg = ST.stripGeo([[[[0, 0, 0], [10, 0, 0], [20, 0, 5]], 4, 0]]).attributes.normal.array;
+assert.ok(sg[1] > 0.99 && sg[4] > 0.99, "a strip (road, rail, river) faces up: not culled");
+for (const r of Object.values(ST.RINGS)) assert.ok(r.far > r.split5 && r.split5 >= r.split7);
+
+// journal: kept small, only https sources, only a persona's game name and province, photos evicted oldest first
+const j = J.loadJ(null);
+assert.ok(J.addItem(j, { kind: "dish", id: "d1", name: "Phở", url: "https://vi.wikipedia.org/wiki/Ph%E1%BB%9F" }, "hn"));
+assert.ok(!J.addItem(j, { kind: "dish", id: "d1", name: "Phở" }, "hn"), "once");
+assert.ok(!J.addItem(j, { kind: "weapon", id: "x" }, "hn"), "known kinds only");
+J.addItem(j, { kind: "craft", id: "c1", name: "Gốm", url: "javascript:alert(1)" }, "hn");
+assert.equal(j.items.c1.url, null, "no script urls");
+assert.ok(J.addPerson(j, { id: "hn:3", name: "Lan", province: "HN", age: 40, job: "teacher", look: 5 }, "hn"));
+assert.deepEqual(Object.keys(j.people["hn:3"]).sort(), ["at", "city", "name", "province"], "no age, job or look");
+assert.ok(!J.addPhoto(j, { src: "data:image/png;base64,AA" }), "jpeg only");
+for (let i = 0; i < J.MAX_PHOTOS + 3; i++) J.addPhoto(j, { src: "data:image/jpeg;base64,AA" + i, city: "hn", place: "x" });
+assert.equal(j.photos.length, J.MAX_PHOTOS); assert.ok(j.photos[0].src.endsWith("A3"));
+const n = J.counts(j, { "city:hn": 1, "ps:x": 1 });
+assert.deepEqual([n.cities, n.stamps, n.dishes, n.people, n.photos], [1, 1, 1, 1, J.MAX_PHOTOS]);
+let cap = 3; const full = { setItem() { if (j.photos.length > cap) throw new Error("quota"); }, getItem: () => null };
+assert.ok(J.saveJ(full, j)); assert.equal(j.photos.length, cap, "storage full: the oldest photos go first");
+
+// presence by region cell: the client and the Worker agree; every scene's cell is a valid room; positions fit
+const man = JSON.parse(readFileSync(new URL("../../../data/game/manifest.json", import.meta.url), "utf8"));
+for (const c of man.cities) {
+  const k = cellOf(c.map.x, c.map.y);
+  assert.equal(k, P.cellOf(c.map.x, c.map.y)); assert.ok(P.isRoom(k) && P.parseRoom(k + "~2"), k);
+  const [cx, cy] = cellCentre(c.map.x, c.map.y), ox = (c.map.x - cx) * 200, oy = (cy - c.map.y) * 200;
+  for (const s of [-1, 1]) assert.ok(P.parseClient(JSON.stringify({ t: "pos", x: ox + s * c.half_m, y: oy + s * c.half_m, r: 0 })), `${c.id}: a corner of the scene fits`);
+}
+assert.ok(!P.isRoom("c100-1") && !P.isRoom("evil") && P.isRoom("hcm"));
+assert.equal(new Set(man.cities.map((c) => cellOf(c.map.x, c.map.y))).size < man.cities.length, true, "nearby scenes share a room");
+
+// rides and cruises: never under the Worker's minimum for the leg (worker/progress.js), so an arrival always counts
+const travel = JSON.parse(readFileSync(new URL("../../../data/game/travel.json", import.meta.url), "utf8"));
+for (const l of travel.legs) assert.ok(rideSeconds(l.km, l.mode) >= Math.max(3, (l.km / CAP_KMH[l.mode]) * 3600 / 600), l.id);
+const road = travel.legs.find((l) => l.id === "road-tam-ky-dn");
+const cr = createCruise({ legs: [orient(road, "dn", "tam-ky")], km: road.km }, { group: "bike" });
+let s; for (let i = 0; i < 4000 && !(s = cr.step(1 / 30)).done; i++);
+assert.ok(s.done && Math.abs(s.km - road.km) < 1e-6 && s.realS >= minRealS(road.km), `cruise ${s.realS} s`);
+const [ex, ey] = road.a === "tam-ky" ? [road.path[0], road.path[1]] : [road.path.at(-2), road.path.at(-1)];
+assert.ok(Math.hypot(s.x - ex, s.y - ey) < 0.2, "the cruise arrives at the leg's end");
+// motorbikes may not use expressways (Law 36/2024/QH15 art. 25(3)): the expressway legs are flagged
+const ct = travel.legs.filter((l) => l.mode === "road" && isExpressway(l));
+assert.ok(ct.length > 0 && ct.every((l) => /^CT\./.test(l.via[0])));
+
+// the player's and the locals' figures
+assert.equal(charFor({ group: "child" }), "child"); assert.equal(charFor({ group: "adult", job: "farmer" }), "farmer");
+assert.ok(lookChar("021050").id);
+console.log(`world (G5d) ok: ${man.cities.length} scenes in ${new Set(man.cities.map((c) => cellOf(c.map.x, c.map.y))).size} cells, ${travel.legs.length} legs, ${ct.length} expressway legs`);

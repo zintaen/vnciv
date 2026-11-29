@@ -1,16 +1,21 @@
 // The site's Worker (wrangler.jsonc main): the static site is served from the assets binding as before; only /api/*
 // reaches this code (assets.run_worker_first). Routes:
-//   GET  /api/presence?room=hcm|hn|dn   WebSocket into that city's Room (Durable Object)
+//   GET  /api/presence?room=<cell|scene>[&pref=<shard>]   WebSocket into a shard of that region cell's Room (G5d: c<ix>-<iy>; Durable Objects;
+//        G4b: the Counter picks the shard, a party member's `pref` first when it has room; worker/presence.js)
+//   GET  /api/party?new=1 | ?code=XXXXXX   WebSocket into a co-op party (G4b, worker/party.js; rate-limited per IP)
+//   POST /api/ask                       "Hỏi thêm" NPC (G4b, worker/ask.js): 503 "chưa bật" until a provider is chosen
 //   GET  /api/presence/count            {total, rooms, provinces}: aggregated numbers only (cached 20 s per colo)
 //   /api/auth/{me,signup,login,logout,profile,delete,reset-request,reset-confirm}   worker/auth.js
 //   /api/game/{start,event} (POST, signed in), /api/game/board (GET, public)   worker/progress.js (G3 competition)
 //   scheduled (cron, wrangler.jsonc triggers)   auth.js purge: expired sessions / reset codes, spent rate windows
 // Every /api request needs an allowed Origin (the site itself, atlasvn.online, www) except the public count.
-import { Room, Counter, ROOMS, originOk } from "./presence.js";
-import { handleAuth, purge } from "./auth.js";
+import { Room, Counter, isRoom, originOk, roomKey, capOf, MAX_SHARDS } from "./presence.js";
+import { Party, cleanCode, newCode } from "./party.js";
+import { handleAsk } from "./ask.js";
+import { handleAuth, purge, hit } from "./auth.js";
 import { handleGame } from "./progress.js";
 
-export { Room, Counter };
+export { Room, Counter, Party };
 
 const SEC = { "X-Content-Type-Options": "nosniff", "Referrer-Policy": "same-origin" };
 const withSec = (res) => { const r = new Response(res.body, res); for (const [k, v] of Object.entries(SEC)) r.headers.set(k, v); return r; };
@@ -38,9 +43,11 @@ export default {
       if (!plainGet && !originOk(req, env)) return new Response("forbidden", { status: 403, headers: SEC });
       if (url.pathname === "/api/presence") {
         const room = url.searchParams.get("room");
-        if (!ROOMS.includes(room) || req.headers.get("Upgrade") !== "websocket" || !env.ROOM) return new Response("bad request", { status: 400, headers: SEC });
-        return env.ROOM.get(env.ROOM.idFromName(room)).fetch(req);
+        if (!isRoom(room) || req.headers.get("Upgrade") !== "websocket" || !env.ROOM) return new Response("bad request", { status: 400, headers: SEC });
+        return joinRoom(req, env, room, url.searchParams.get("pref"));
       }
+      if (url.pathname === "/api/party") return joinParty(req, env, url); // (a 101 answer is passed on as it is)
+      if (url.pathname === "/api/ask") return withSec(await handleAsk(req, env, ctx));
       const m = url.pathname.match(/^\/api\/auth\/([a-z-]{2,16})$/);
       if (m) return withSec(await handleAuth(req, env, ctx, m[1]));
       const g = url.pathname.match(/^\/api\/game\/(start|event|board)$/);
@@ -52,3 +59,41 @@ export default {
     }
   },
 };
+
+// G4b: a scene's shard from the Counter (a party member's shard first), then the socket; a shard that answers "full"
+// (the Counter's numbers lag the rooms by a moment) is marked full and the next pick is tried.
+async function joinRoom(req, env, scene, prefRaw) {
+  const pref = /^\d$/.test(prefRaw || "") && +prefRaw < MAX_SHARDS ? +prefRaw : null, cap = capOf(env);
+  const counter = env.COUNTER?.get(env.COUNTER.idFromName("global"));
+  let full = null;
+  for (let i = 0; i < 3; i++) {
+    let shard = 0;
+    if (counter) {
+      try { shard = (await (await counter.fetch("https://counter/pick", { method: "POST", body: JSON.stringify({ scene, pref, cap, full }) })).json()).shard; } catch { shard = 0; }
+      if (shard == null) return new Response("scene full", { status: 503, headers: SEC });
+    }
+    const u = new URL(req.url);
+    u.search = `?room=${encodeURIComponent(roomKey(scene, shard))}`;
+    const res = await env.ROOM.get(env.ROOM.idFromName(roomKey(scene, shard))).fetch(new Request(u, req));
+    if (res.status !== 503 || !counter) return res;
+    full = shard;
+  }
+  return new Response("scene full", { status: 503, headers: SEC });
+}
+
+// G4b: create (?new=1: an unused random code) or join (?code=) a party. Rate-limited per IP before any Durable Object
+// is touched; needs D1 for the limits (no limits, no parties).
+async function joinParty(req, env, url) {
+  if (req.headers.get("Upgrade") !== "websocket" || req.method !== "GET") return new Response("bad request", { status: 400, headers: SEC });
+  if (!env.PARTY || !env.DB || !env.PIN_PEPPER) return new Response("parties are off", { status: 503, headers: SEC });
+  const create = url.searchParams.get("new") === "1", code = cleanCode(url.searchParams.get("code"));
+  if (!create && !code) return new Response("bad request", { status: 400, headers: SEC });
+  if (!(await hit(env, "party_ip", req.headers.get("CF-Connecting-IP") || "local", Date.now()))) return new Response("slow down", { status: 429, headers: SEC });
+  for (let i = 0; i < (create ? 4 : 1); i++) {
+    const c = create ? newCode() : code, u = new URL("https://party/");
+    u.search = `?op=${create ? "create" : "join"}&code=${c}`; // built here: nothing the client sent reaches the op
+    const res = await env.PARTY.get(env.PARTY.idFromName(c)).fetch(new Request(u, { headers: req.headers }));
+    if (!(create && res.status === 409)) return res;
+  }
+  return new Response("try again", { status: 503, headers: SEC });
+}

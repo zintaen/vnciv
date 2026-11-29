@@ -1165,8 +1165,190 @@ def lm_caurong_tail(A):
     A.add(cone(1.0, 2.4, 6), "#b3801a", M(*pts[-1], 2.2, 0, 0))
 
 
+# ======================================================== mid-rise, towers, colonial (G1.7) ==========================
+# Facade modules for the big-city centres (pack "midrise", loaded for hcm/hn/dn): the same convention as the nhà ống
+# modules (4 m wide, origin at the bottom centre of the front wall line, the wall going back to z = -0.25, details
+# forward; world.js scales x to the wall's bays and y to the storeys). Shophouse blocks of 5–12 floors (shop, AC,
+# balcony, sign floors and a cornice cap), glass towers (lobby, a 4-storey curtain-wall module in two patterns and a
+# crown) and colonial-era facades (arcaded ground floor, shuttered French windows, cornice with a balustrade).
+MGH, MFH, TFH = 4.2, 3.3, 3.6  # block ground floor, block floor, tower floor
+TGLASS = "#182a38"  # dark enough for the night-window rule (world.js holed "kit": luminance < 0.16, blue > red)
+SILVER = "#c9d1d6"
+
+
+def ac_unit(A, x, y, z):
+    """An air-conditioner condenser on a bracket (grey box, dark fan grille)."""
+    A.add(box(0.8, 0.55, 0.32), "#d9dcde", M(x, y, z), bev=0.02)
+    A.add(cyl(0.2, 0.2, 0.03, 10), "#3a3d40", M(x - 0.12, y, z + 0.16, pi / 2, 0, 0))
+    A.add(box(0.85, 0.04, 0.4), "#6a6e73", M(x, y - 0.3, z - 0.02))
+
+
+SKYGL = "#5d7b93"  # the sky in the upper panes (the dark lower panes light up at night)
+
+
+def pane(A, x, y, w, h, z=-0.18):
+    """Glass in two tones: the sky reflected above, the dark room below."""
+    A.add(box(w, h * 0.55, 0.05), SKYGL, M(x, y + h * 0.725, z))
+    A.add(box(w, h * 0.45, 0.05), TGLASS, M(x, y + h * 0.225, z))
+
+
+def bay_frame(A, h=MFH):
+    """The block's bay rhythm: a pilaster on the left edge and a floor ledge (they catch the light and the baked AO)."""
+    A.add(box(0.3, h, 0.32), "#e4e4e4", M(-1.85, h / 2, 0.1), tint=1)
+    A.add(box(4.0, 0.18, 0.36), "#ececec", M(0, 0.09, 0.12), tint=1)
+
+
+def mwin(A, x, y, w, h):
+    """A plain aluminium window: two-tone glass, a silver frame and a sill."""
+    pane(A, x, y, w, h)
+    A.add(box(w + 0.1, 0.08, 0.22), "#e6e2d8", M(x, y - 0.03, -0.06))
+    A.add(box(0.05, h, 0.05), SILVER, M(x, y + h / 2, -0.15))
+
+
+@asset("mr_shop", "midrise", ground=True, note="block ground floor 4 × 4.2 m: glass shop front, roll shutter box, a blank sign panel; paint A = facade, paint B = sign")
+def mr_shop(A):
+    wall(A, MGH, [(0, 0, 3.4, 3.0)])
+    A.add(box(3.4, 3.0, 0.05), "#4a5862", M(0, 1.5, -0.2))
+    for x in (-0.85, 0.85):
+        A.add(box(0.05, 3.0, 0.06), SILVER, M(x, 1.5, -0.16))
+    A.add(box(3.4, 0.06, 0.06), SILVER, M(0, 2.3, -0.16))
+    A.add(box(3.5, 0.28, 0.3), "#8c9196", M(0, 3.12, -0.02))
+    A.add(box(3.9, 0.85, 0.1), W, M(0, 3.72, 0.07), tint=2, bev=0.02)
+    A.add(box(3.96, 0.05, 0.14), "#3a3d40", M(0, 3.28, 0.07))
+    for i, (x, h, c) in enumerate([(-1.2, 1.4, "#e8c35a"), (1.1, 1.1, "#d8483a")]):
+        A.add(box(0.5, h, 0.5), c, M(x, h / 2, -0.9))
+
+
+@asset("mr_floor_ac", "midrise", ground=False, note="block floor 4 × 3.3 m: a wide window and an AC unit under it; paint A = facade")
+def mr_floor_ac(A):
+    wall(A, MFH, [(-0.3, 0.95, 2.6, 1.6)])
+    mwin(A, -0.3, 0.95, 2.6, 1.6)
+    bay_frame(A)
+    ac_unit(A, 1.35, 0.55, 0.18)
+
+
+@asset("mr_floor_balc", "midrise", ground=False, note="block floor 4 × 3.3 m: balcony with a solid parapet, glass door, AC unit and plants; paint A = facade")
+def mr_floor_balc(A):
+    wall(A, MFH, [(-0.5, 0.1, 1.9, 2.4)])
+    pane(A, -0.5, 0.1, 1.9, 2.4, -0.2)
+    A.add(box(0.05, 2.4, 0.06), SILVER, M(-0.5, 1.3, -0.16))
+    A.add(box(4.0, 0.16, 1.0), "#d8d2c4", M(0, 0.08, 0.5))
+    A.add(box(4.0, 0.75, 0.1), W, M(0, 0.53, 0.95), tint=1)
+    for sx in (1, -1):
+        A.add(box(0.1, 0.75, 0.9), W, M(sx * 1.95, 0.53, 0.5), tint=1)
+    A.add(box(4.0, 0.05, 0.06), "#2f3236", M(0, 1.05, 0.95))
+    ac_unit(A, 1.2, 0.45, 0.45)
+    rnd = random.Random(41)
+    A.add(lathe([(0.13, 0), (0.18, 0.28), (0, 0.27)], 7), "#b4502e", M(-1.55, 0.16, 0.55))
+    crown(A, rnd, -1.55, 0.95, 0.55, 0.35, 0.45, 0.35, 2, LEAF, 0.7, 0.9, 0.9)
+
+
+@asset("mr_floor_sign", "midrise", ground=False, note="block floor 4 × 3.3 m: a blank sign board on the facade and a vertical blade sign; paint A = facade, paint B = signs")
+def mr_floor_sign(A):
+    wall(A, MFH, [(-0.6, 2.2, 2.2, 0.8)])
+    mwin(A, -0.6, 2.2, 2.2, 0.8)
+    bay_frame(A)
+    A.add(box(3.7, 1.5, 0.12), W, M(-0.05, 1.15, 0.1), tint=2, bev=0.02)
+    A.add(box(3.8, 1.6, 0.06), "#3a3d40", M(-0.05, 1.15, 0.02))
+    A.add(box(0.12, 2.6, 0.9), W, M(1.86, 1.6, 0.55), tint=2, bev=0.02)
+    A.add(box(0.16, 2.7, 0.06), "#3a3d40", M(1.86, 1.6, 0.08))
+
+
+@asset("mr_cap", "midrise", ground=False, note="block cornice cap 4 m: a projecting slab and band over the top floor; paint A = facade")
+def mr_cap(A):
+    A.add(box(4.0, 0.22, 0.45), W, M(0, 0.11, 0.1), tint=1)
+    A.add(box(4.0, 0.7, 0.2), "#e8e8e8", M(0, 0.57, 0.0), tint=1)
+
+
+@asset("tw_lobby", "midrise", ground=True, note="glass tower lobby 4 × 6 m: tall glazing, stone piers and a canopy; paint A = piers and canopy")
+def tw_lobby(A):
+    A.add(box(4.0, 6.0, 0.25), TGLASS, M(0, 3.0, -0.2))
+    for x in (-1.0, 0.0, 1.0):
+        A.add(box(0.06, 5.4, 0.08), SILVER, M(x, 2.7, -0.04))
+    A.add(box(4.0, 0.08, 0.08), SILVER, M(0, 3.2, -0.04))
+    A.add(box(0.36, 6.0, 0.4), W, M(-1.82, 3.0, 0.05), tint=1)
+    A.add(box(4.0, 0.6, 0.4), W, M(0, 5.7, 0.05), tint=1)
+    A.add(box(4.0, 0.2, 1.8), W, M(0, 4.3, 0.9), tint=1)
+
+
+@asset("tw_glass", "midrise", ground=False, note="glass tower: 4 storeys of curtain wall 4 × 14.4 m, spandrel bands and mullions; paint A = spandrels")
+def tw_glass(A):
+    A.add(box(4.0, 4 * TFH, 0.25), TGLASS, M(0, 2 * TFH, -0.125))
+    for k in range(4):
+        A.add(box(4.0, 0.75, 0.05), W, M(0, k * TFH + 0.375, 0.02), tint=1)
+        pane(A, 0, k * TFH + 0.75, 4.0, TFH - 0.75, 0.01)
+    A.add(box(0.14, 4 * TFH, 0.14), SILVER, M(-1.93, 2 * TFH, 0.05))
+    for x in (-0.65, 0.65):
+        A.add(box(0.06, 4 * TFH, 0.08), SILVER, M(x, 2 * TFH, 0.03))
+
+
+@asset("tw_fins", "midrise", ground=False, note="glass tower: 4 storeys 4 × 14.4 m with vertical sun fins and thin floor lines; paint A = fins")
+def tw_fins(A):
+    A.add(box(4.0, 4 * TFH, 0.25), TGLASS, M(0, 2 * TFH, -0.125))
+    for k in range(4):
+        A.add(box(4.0, 0.12, 0.08), SILVER, M(0, k * TFH + 0.06, 0.03))
+        pane(A, 0, k * TFH + 0.12, 4.0, TFH - 0.12, 0.01)
+    for x in (-1.5, -0.5, 0.5, 1.5):
+        A.add(box(0.1, 4 * TFH, 0.5), W, M(x, 2 * TFH, 0.25), tint=1)
+
+
+@asset("tw_crown", "midrise", ground=False, note="glass tower crown 4 × 3 m: a louvred screen over the roof plant; paint A = frame")
+def tw_crown(A):
+    A.add(box(4.0, 0.3, 0.3), W, M(0, 0.15, 0.0), tint=1)
+    A.add(box(4.0, 0.3, 0.3), W, M(0, 2.85, 0.0), tint=1)
+    for k in range(6):
+        A.add(box(4.0, 0.08, 0.26), SILVER, M(0, 0.6 + k * 0.38, 0.0, -0.5, 0, 0))
+    A.add(box(0.2, 3.0, 0.3), W, M(-1.9, 1.5, 0.0), tint=1)
+
+
+CO_GH, CO_FH = 4.6, 4.2  # colonial ground floor, upper floor
+
+
+@asset("co_ground", "midrise", ground=True, note="colonial-era ground floor 4 × 4.6 m: rusticated base, an arched door with a fanlight and keystone; paint A = facade")
+def co_ground(A):
+    wall(A, CO_GH, [(0, 0, 2.0, 2.6)])
+    arch_hole(A, 0, 0, 2.0, 3.6, -0.1, depth=0.22, col="#2a3a46")
+    A.add(box(0.05, 2.6, 0.06), "#5a4a3a", M(0, 1.3, -0.08))
+    for y in (0.9, 1.8, 2.7, 3.6):
+        A.add(box(0.95, 0.06, 0.04), "#d0d0d0", M(-1.52, y, 0.02), tint=1)
+        A.add(box(0.95, 0.06, 0.04), "#d0d0d0", M(1.52, y, 0.02), tint=1)
+    A.add(box(0.36, 0.5, 0.12), "#f4f4f4", M(0, 3.45, 0.04), tint=1)
+    A.add(box(4.0, 0.3, 0.3), "#f4f4f4", M(0, 4.45, 0.08), tint=1)
+    A.add(box(4.0, 0.35, 0.1), "#b8b8b8", M(0, 0.18, 0.04), tint=1)
+
+
+@asset("co_floor", "midrise", ground=False, note="colonial-era upper floor 4 × 4.2 m: a tall French window with green shutters, pediment, pilasters and an iron balconette; paint A = facade")
+def co_floor(A):
+    wall(A, CO_FH, [(0, 0.5, 1.3, 2.6)])
+    A.add(box(1.3, 2.6, 0.05), GLASS, M(0, 1.8, -0.2))
+    A.add(box(0.05, 2.6, 0.06), "#efe9dc", M(0, 1.8, -0.17))
+    for sx in (1, -1):
+        A.add(box(0.62, 2.6, 0.05), "#3d7a52", M(sx * 0.98, 1.8, 0.04))
+        for k in range(6):
+            A.add(box(0.5, 0.025, 0.03), "#2f6a45", M(sx * 0.98, 0.75 + k * 0.42, 0.07))
+        A.add(box(0.32, CO_FH, 0.14), "#fafafa", M(sx * 1.84, CO_FH / 2, 0.07), tint=1)
+    A.add(box(1.8, 0.16, 0.24), "#f4f4f4", M(0, 3.25, 0.1), tint=1)
+    A.add(gable(1.9, 0.24, 0.42), "#f4f4f4", M(0, 3.33, 0.1), tint=1)
+    A.add(box(1.7, 0.1, 0.55), "#d8d2c4", M(0, 0.45, 0.28))
+    A.add(box(1.7, 0.05, 0.05), "#2f3236", M(0, 1.45, 0.53))
+    for i in range(9):
+        A.add(box(0.025, 0.95, 0.025), "#2f3236", M(-0.8 + i * 0.2, 0.97, 0.53))
+    A.add(box(4.0, 0.14, 0.18), "#f4f4f4", M(0, 0.07, 0.05), tint=1)
+
+
+@asset("co_cornice", "midrise", ground=False, note="colonial-era cornice 4 × 1.5 m: a moulded cornice and a balustrade; paint A = facade")
+def co_cornice(A):
+    A.add(box(4.0, 0.18, 0.55), "#f4f4f4", M(0, 0.09, 0.17), tint=1)
+    A.add(box(4.0, 0.14, 0.4), "#e0e0e0", M(0, 0.25, 0.1), tint=1)
+    A.add(box(4.0, 0.12, 0.3), W, M(0, 0.38, 0.05), tint=1)
+    for i in range(8):
+        A.add(lathe([(0.07, 0), (0.1, 0.18), (0.05, 0.4), (0.08, 0.62)], 4, pi / 4), "#f4f4f4", M(-1.75 + i * 0.5, 0.44, 0.02), tint=1)
+    A.add(box(4.0, 0.14, 0.32), W, M(0, 1.15, 0.02), tint=1)
+    A.add(box(0.36, 0.84, 0.36), W, M(-1.82, 0.86, 0.02), tint=1)
+
+
 # ======================================================== build =========================================================
-LANDMARK_PACKS = {"hcm": ["lm-hcm"], "hn": ["lm-hn"], "dn": ["lm-dn"]}
+LANDMARK_PACKS = {"hcm": ["lm-hcm", "midrise"], "hn": ["lm-hn", "midrise"], "dn": ["lm-dn", "midrise"]}  # (+ G1.7 big-city facades)
 
 
 def write_table(kit):

@@ -6,8 +6,10 @@ Low-poly models for the role-play mode ("Nhập vai"), loaded by `web/js/ext/gam
 
 | what | source | author | licence | date |
 |---|---|---|---|---|
-| every model below (72) | made in code by `tools/blender/vnkit.py` (+ `vnkit_lib.py`, `glb.py`), Blender 5.3.0; the `.blend` copy is `tools/blender/vnkit.blend` | the vnciv project | the repository's licence (MIT) | 2026-11-29 |
+| every model below (84) | made in code by `tools/blender/vnkit.py` (+ `vnkit_lib.py`, `glb.py`); the `vehicles2` pack (phase V) by `tools/blender/vnkit_v.py`, Blender 5.3.0; the `.blend` copy is `tools/blender/vnkit.blend` | the vnciv project | the repository's licence (MIT) | 2026-11-29 |
 | GLTFLoader, BufferGeometryUtils, SkeletonUtils (loader code, not assets) | three.js r187, `examples/jsm/` via https://cdn.jsdelivr.net/npm/three@0.187.0/ (imports pointed at `../../three.module.js`), in `web/js/vendor/three/addons/` | three.js authors | MIT (`web/js/vendor/three/LICENSE`) | 2026-11-29 |
+
+The rigged characters and the drivable vehicles (G5a) are documented in [chars/CHARS.md](chars/CHARS.md).
 
 **No third-party meshes are used.** Anh allowed CC0 packs (Kenney, Quaternius, Poly Pizza CC0-only); they were not
 needed: the packs are texture-atlas based (a palette PNG per model) and generic in design (no xe số, xích lô, nón lá,
@@ -36,12 +38,14 @@ Rules kept: original designs (no recreation of an existing game's look), no bran
 
 Loading (G1.6): the mode opens a scene with `nhaong`, `props` and the scene's landmark pack; `assets.js` `LATE` (trees,
 vehicles, people, boats, animals) loads after the first frame and replaces the procedural stand-ins (world.js
-`kitLife`). The nhà ống modules draw the kit houses near the player (docs/DATA_CONTRACTS.md, "G1.6 kit streets").
+`kitLife`). The nhà ống modules draw the kit houses near the player (docs/DATA_CONTRACTS.md, "G1.6 kit streets"). G1.7: the
+`midrise` pack (shophouse-block, glass-tower and colonial-era facade modules, same convention as the nhà ống ones) loads
+with the landmark pack for hcm, hn and dn only (kit.json "scenes"); see "G1.7 big-city facades" there.
 
 Rebuild: `blender -b --factory-startup -P tools/blender/vnkit.py` (all packs, ~3 s; `-- trees people` for some), then
 `node web/js/ext/game/assets.test.mjs`.
 
-## Assets (mirrors kit.json; total 464 kB)
+## Assets (mirrors kit.json; total 683 kB)
 
 
 ### `animals` — animals.glb.gz, 24.1 kB (5 assets)
@@ -85,6 +89,23 @@ Rebuild: `blender -b --factory-startup -P tools/blender/vnkit.py` (all packs, ~3
 | asset | size x×y×z m | tris | paints | what |
 |---|---|---|---|---|
 | `lm_thaprua` | 17.4×12.3×17.4 | 1622 | — | small three-tier tower on a lake islet with arched openings (stylised, original) |
+
+### `midrise` — midrise.glb.gz, 22.1 kB (12 assets)
+
+| asset | size x×y×z m | tris | paints | what |
+|---|---|---|---|---|
+| `mr_shop` | 4.0×4.2×1.3 | 176 | A+B | block ground floor 4 × 4.2 m: glass shop front, roll shutter box, a blank sign panel; paint A = facade, paint B = sign |
+| `mr_floor_ac` | 4.0×3.3×0.6 | 212 | A | block floor 4 × 3.3 m: a wide window and an AC unit under it; paint A = facade |
+| `mr_floor_balc` | 4.0×3.3×1.3 | 334 | A | block floor 4 × 3.3 m: balcony with a solid parapet, glass door, AC unit and plants; paint A = facade |
+| `mr_floor_sign` | 4.0×3.3×1.2 | 232 | A+B | block floor 4 × 3.3 m: a blank sign board on the facade and a vertical blade sign; paint A = facade, paint B = signs |
+| `mr_cap` | 4.0×0.9×0.5 | 24 | A | block cornice cap 4 m: a projecting slab and band over the top floor; paint A = facade |
+| `tw_lobby` | 4.0×6.0×2.1 | 96 | A | glass tower lobby 4 × 6 m: tall glazing, stone piers and a canopy; paint A = piers and canopy |
+| `tw_glass` | 4.0×14.4×0.4 | 192 | A | glass tower: 4 storeys of curtain wall 4 × 14.4 m, spandrel bands and mullions; paint A = spandrels |
+| `tw_fins` | 4.0×14.4×0.8 | 204 | A | glass tower: 4 storeys 4 × 14.4 m with vertical sun fins and thin floor lines; paint A = fins |
+| `tw_crown` | 4.0×3.0×0.3 | 108 | A | glass tower crown 4 × 3 m: a louvred screen over the roof plant; paint A = frame |
+| `co_ground` | 4.0×4.6×0.5 | 228 | A | colonial-era ground floor 4 × 4.6 m: rusticated base, an arched door with a fanlight and keystone; paint A = facade |
+| `co_floor` | 4.0×4.2×0.8 | 428 | A | colonial-era upper floor 4 × 4.2 m: a tall French window with green shutters, pediment, pilasters and an iron balconette; paint A = facade |
+| `co_cornice` | 4.0×1.3×0.6 | 284 | A | colonial-era cornice 4 × 1.5 m: a moulded cornice and a balustrade; paint A = facade |
 
 ### `nhaong` — nhaong.glb.gz, 34.7 kB (8 assets)
 
@@ -165,3 +186,27 @@ Rebuild: `blender -b --factory-startup -P tools/blender/vnkit.py` (all packs, ~3
 | `veh_coach` | 2.5×3.6×12.1 | 612 | A | sleeper coach (xe giường nằm): two window rows; paint A = body |
 | `veh_boxtruck` | 2.6×3.2×7.0 | 628 | A | box truck; paint A = cab |
 | `veh_container` | 2.8×3.5×12.6 | 1624 | A+B | container truck; paint A = cab, paint B = the container |
+
+### `vehicles2` — vehicles2.glb.gz, 197.1 kB (19 assets)
+
+| asset | size x×y×z m | tris | paints | what |
+|---|---|---|---|---|
+| `veh_congnong` | 1.6×2.1×3.8 | 1690 | A+B | xe công nông: exposed engine, flywheel and radiator on two small front wheels, tiller handles, an open bed of sacks on two big wheels; paint A = engine, paint B = driver's shirt |
+| `veh_bagac` | 1.2×1.9×2.6 | 1366 | A+B | xe ba gác máy: a motorbike front pulling a flat bed of water jugs on two wheels; paint A = front body, paint B = rider |
+| `veh_xebo` | 1.3×2.1×4.1 | 1586 | B | xe bò: a yellow-brown ox pulling a two-wheeled wooden cart with a woven arched roof, the driver up front; paint B = driver's shirt |
+| `veh_moto_chicken` | 1.4×1.9×1.9 | 2004 | A+B | motorbike carrying domed bamboo chicken cages; paint A = body, paint B = rider |
+| `veh_moto_foam` | 1.3×1.9×1.9 | 1614 | A+B | motorbike with a tall stack of white styrofoam boxes; paint A = body, paint B = rider |
+| `veh_moto_kumquat` | 1.0×2.4×2.1 | 2206 | A+B | Tết: a potted kumquat tree strapped behind the rider; paint A = body, paint B = rider |
+| `veh_moto_peach` | 1.1×2.3×2.0 | 2150 | A+B | Tết: a peach-blossom branch strapped behind the rider; paint A = body, paint B = rider |
+| `veh_xeom` | 0.8×1.9×1.9 | 1648 | A+B | xe ôm: an underbone with its rider (faded jacket = paint B) and a passenger; paint A = body |
+| `veh_ridehail` | 0.8×1.9×1.8 | 1588 | A+B | ride-hail scooter: rider in a plain jacket (paint B, never a brand colour, no logo) and a passenger; paint A = body |
+| `veh_courier` | 0.8×1.9×1.8 | 1322 | A+B | delivery scooter with a big insulated cube bag (paint B, plain, no logo) and a matching plain jacket; paint A = body |
+| `veh_rain_scooter` | 1.0×1.9×1.8 | 1406 | A+B | scooter rider in an áo mưa poncho (paint B) draped over the handlebar; paint A = body |
+| `veh_brt` | 2.5×3.5×12.1 | 512 | A | BRT bus, 12 m: raised floor, doors on the left for island platforms (+x); paint A = body |
+| `veh_schoolbus` | 2.2×2.9×7.6 | 456 | A | school minibus, 7.5 m, yellow with a dark band and a plain roof sign; paint A = body |
+| `boat_ghebau` | 4.5×11.9×15.1 | 540 | A | ghe bầu: a broad Central-coast wooden sailing boat, ~15 m, three masts with battened lug sails; paint A = hull |
+| `boat_pha` | 10.8×4.6×30.0 | 756 | A | phà: a 30 m river car ferry, ramps at both ends, a side wheelhouse, cars and motorbikes on deck; paint A = hull |
+| `boat_fastferry` | 10.1×8.2×40.0 | 388 | A | tàu cao tốc: a 40 m high-speed passenger catamaran to the islands; paint A = hulls and band |
+| `cable_gondola` | 1.8×3.8×2.0 | 176 | A | cable-car gondola cabin hanging under its grip (origin = the cable); paint A = cabin |
+| `cable_tram` | 4.0×5.7×6.5 | 300 | A | aerial tramway car (large cabin under a wheeled carriage; origin = the cable); paint A = cabin |
+| `horse_pack` | 1.3×1.8×2.1 | 702 | — | ngựa thồ: a small brown mountain pack horse with a basket each side, ~2 m |

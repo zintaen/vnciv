@@ -1,0 +1,47 @@
+"""G5a characters and drivable vehicles: web/assets/game/chars/ loads headless through chars.js (feet planted, seats,
+wheels, crowd tiers: chars.test.mjs), stays within the 1.5 MB budget and every file / item is documented in CHARS.md."""
+import json
+import pathlib
+import shutil
+import subprocess
+import unittest
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+DIR = ROOT / "web/assets/game/chars"
+
+
+class GameChars(unittest.TestCase):
+    @unittest.skipUnless(shutil.which("node"), "node not installed")
+    def test_chars_load_and_feet_stay_planted(self):
+        out = subprocess.run(["node", "web/js/ext/game/chars.test.mjs"], cwd=ROOT, capture_output=True, text=True, timeout=300)
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+
+    def test_manifest_files_budget_and_docs(self):
+        man = json.loads((DIR / "chars.json").read_text())
+        files = {f["file"] for f in man["files"].values()}
+        for f in DIR.glob("*.gl[bt]*"):
+            self.assertIn(f.name, files, f"{f.name}: not in chars.json")
+        total = 0
+        for f in man["files"].values():
+            n = (DIR / f["file"]).stat().st_size
+            self.assertEqual(n, f["bytes"], f["file"])
+            total += n
+        self.assertLessEqual(total, 1.5e6)
+        md = (DIR / "CHARS.md").read_text()
+        self.assertIn("No third-party meshes or motion data", md)
+        for group in ("characters", "clips", "vehicles", "props"):
+            for name in man[group]:
+                self.assertIn(f"`{name}`", md, f"{name}: no row in CHARS.md")
+        for c in man["characters"].values():  # aliases and props point at real clips / props
+            for a in c["alias"].values():
+                self.assertIn(a, man["clips"])
+            for p in c["props"]:
+                self.assertIn(p, man["props"])
+        for v in man["vehicles"].values():
+            self.assertIn("seat", v["anchors"])
+            for clip in v["seats"].values():
+                self.assertIn(clip, man["clips"])
+
+
+if __name__ == "__main__":
+    unittest.main()

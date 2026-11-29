@@ -8,18 +8,39 @@ import questData from "../web/data/game/quests.json" with { type: "json" };
 import { activeEvents, nextChange, STORMS_URL } from "../web/js/ext/game/events.js";
 // one room per role-play scene (G2: the 65 scenes of web/data/game/manifest.json, bundled in at deploy)
 export const ROOMS = manifest.cities.map((c) => c.id);
+// G5d: rooms keyed by region cells: "c<ix>-<iy>", the 25.6 km cell (128 atlas map units, one z7 country tile) that holds
+// the scene's centre (web/js/ext/game/net.js cellOf), so nearby scenes share a room; positions are metres east / north of
+// the cell's centre. Scene ids stay valid (an older client's rooms).
+export const CELL = 128;
+export const cellOf = (mx, my) => `c${Math.floor(mx / CELL)}-${Math.floor(my / CELL)}`;
+/** A scene id or a region cell (0..99 each way: the atlas map is under 12,800 units). */
+export const isRoom = (id) => ROOMS.includes(id) || (typeof id === "string" && /^c\d{1,2}-\d{1,2}$/.test(id));
 // the 34 provinces of 2025 (web/data/states.json abbr; tests/test check it)
 export const PROVINCES = ["AGI", "BNI", "CMA", "CTH", "CBA", "DNA", "DLA", "DBI", "DNI", "DTH", "GLA", "HN", "HTI", "HPH", "HUE",
   "HYE", "KHO", "LCH", "LDO", "LSO", "LCA", "NAN", "NBI", "PTH", "QNG", "QNI", "QTR", "SLA", "TNI", "TNG", "THO", "HCM", "TQU", "VLO"];
 export const N_EMOTES = 8, N_GREETS = 8; // indexes into the client's lists (ext/game/data.js EMOTES, GREETS)
-export const ROOM_CAP = 120; // ponytail: one DO per city; shard rooms (hcm-1, hcm-2) if a city fills up
+export const ROOM_CAP = 120;
+// G4b sharding: a scene past ROOM_CAP spills into more Durable Objects, "hcm" (shard 0, the G0 name), "hcm~1", …
+// The Counter picks the shard (worker/index.js asks it before connecting): a party member's shard when the client names
+// one that has room, else the least full open shard, else the next new one. env.ROOM_CAP (dev only: a low test cap)
+// lowers the cap, never raises it.
+export const MAX_SHARDS = 8;
+export const capOf = (env) => { const n = parseInt(env?.ROOM_CAP, 10); return n >= 1 && n <= ROOM_CAP ? n : ROOM_CAP; };
+export const roomKey = (scene, shard) => (shard ? `${scene}~${shard}` : scene);
+/** "hcm~2" → {scene: "hcm", shard: 2}; null for anything that is not a scene id (with a shard 1..MAX_SHARDS-1). */
+export function parseRoom(key) {
+  const m = typeof key === "string" && key.match(/^([a-z0-9-]{2,40})(?:~([1-9]\d?))?$/);
+  if (!m || !isRoom(m[1])) return null;
+  const shard = m[2] ? +m[2] : 0;
+  return shard < MAX_SHARDS ? { scene: m[1], shard } : null;
+}
 // sockets per client IP in one room: one script could otherwise take all ROOM_CAP places (idle sockets never expire).
 // Not 1-2: mobile carriers put many phones behind one CGNAT address.
 export const PER_IP = 8;
 export const NEAR_M = 400; // positions are relayed only to players within this distance (interest radius)
 export const MAX_MSG = 300; // bytes
 const RATE = 8, BURST = 16; // messages per second per socket (token bucket); 3 overflows in a row close the socket
-const WORLD_M = 4000; // |x|, |y| bound of a city diorama (metres from its centre)
+const WORLD_M = 16000; // |x|, |y| bound (metres from a scene's centre, or G5d a region cell's: 12.8 km + a scene's half)
 
 // A display name: 2–20 letters, digits, spaces and . - _ ' (any script); no links, no control characters.
 export function cleanName(s) {
@@ -93,7 +114,8 @@ export function totals(rooms, now, maxAge = 5 * 60e3) {
   for (const [room, s] of Object.entries(rooms)) {
     if (!s || now - s.at > maxAge) continue;
     out.total += s.n;
-    out.rooms[room] = s.n;
+    const scene = parseRoom(room)?.scene || room; // G4b: shards add up into their scene
+    out.rooms[scene] = (out.rooms[scene] || 0) + s.n;
     for (const [h, c] of Object.entries(s.homes)) out.provinces[h] = (out.provinces[h] || 0) + c;
   }
   return out;
@@ -133,7 +155,8 @@ export class Room {
     const room = new URL(req.url).searchParams.get("room");
     const ip = await ipTag(req.headers.get("CF-Connecting-IP") || ""); // first: no await between the checks and accept
     const all = this.state.getWebSockets();
-    if (all.length >= ROOM_CAP) return new Response("room full", { status: 503 });
+    if (!parseRoom(room)) return new Response("bad room", { status: 400 });
+    if (all.length >= capOf(this.env)) return new Response("room full", { status: 503 });
     if (all.filter((s) => s.deserializeAttachment()?.ip === ip).length >= PER_IP) return new Response("too many connections", { status: 429 });
     const pair = new WebSocketPair();
     const [client, server] = Object.values(pair);
@@ -159,7 +182,7 @@ export class Room {
       Object.assign(a, { name: m.name, home: m.home, look: m.look, x: a.x ?? 0, y: a.y ?? 0, r: a.r ?? 0 });
       ws.serializeAttachment(a);
       const peers = this.others(ws).map((s) => s.deserializeAttachment()).filter((p) => p?.home).map(peer); // everyone's name and look; positions follow from nearby players
-      send(ws, { t: "welcome", id: a.id, peers, n: this.count() });
+      send(ws, { t: "welcome", id: a.id, peers, n: this.count(), shard: parseRoom(a.room)?.shard ?? 0 });
       send(ws, { t: "events", list: await eventsNow(this.env, now) });
       await this.arm(now);
       const msg = JSON.stringify({ t: "join", p: peer(a), n: this.count() });
@@ -233,7 +256,8 @@ export class Counter {
     if (req.method === "POST") {
       let b;
       try { b = await req.json(); } catch { return new Response("bad", { status: 400 }); }
-      if (!ROOMS.includes(b?.room) || !Number.isInteger(b.n) || b.n < 0 || b.n > ROOM_CAP) return new Response("bad", { status: 400 });
+      if (new URL(req.url).pathname === "/pick") return Response.json({ shard: this.pick(b, now) });
+      if (!parseRoom(b?.room) || !Number.isInteger(b.n) || b.n < 0 || b.n > ROOM_CAP) return new Response("bad", { status: 400 });
       const homes = {};
       for (const [h, c] of Object.entries(b.homes || {})) if (cleanHome(h) && Number.isInteger(c) && c > 0) homes[h] = c;
       this.rooms[b.room] = { n: b.n, homes, at: now };
@@ -241,5 +265,25 @@ export class Counter {
       return new Response("ok");
     }
     return Response.json(totals(this.rooms, now));
+  }
+  /**
+   * The shard for a new socket in scene b.scene: b.pref (a party member's shard, from the client: only a placement hint,
+   * the room still enforces its cap) when it is open and has room, else the least full open shard, else the lowest unused one; null
+   * when all MAX_SHARDS are full. b.full = a shard that just answered "room full" (counted as full until it reports).
+   * The pick is counted at once so a burst of joins spreads before the rooms report.
+   */
+  pick(b, now) {
+    const scene = b?.scene, cap = Math.min(ROOM_CAP, Math.max(1, b?.cap | 0 || ROOM_CAP));
+    if (!isRoom(scene)) return null;
+    const live = (k) => { const s = this.rooms[roomKey(scene, k)]; return s && now - s.at <= 5 * 60e3 ? s : null; };
+    if (Number.isInteger(b.full) && b.full >= 0 && b.full < MAX_SHARDS) this.rooms[roomKey(scene, b.full)] = { n: cap, homes: {}, at: now };
+    const n = (k) => live(k)?.n ?? 0;
+    let k = Number.isInteger(b.pref) && b.pref >= 0 && b.pref < MAX_SHARDS && (b.pref === 0 || live(b.pref)) && n(b.pref) < cap ? b.pref : null;
+    if (k == null) {
+      const open = [...Array(MAX_SHARDS).keys()].filter((i) => (i === 0 || live(i)) && n(i) < cap);
+      k = open.length ? open.reduce((a, i) => (n(i) < n(a) ? i : a)) : [...Array(MAX_SHARDS).keys()].find((i) => n(i) < cap) ?? null;
+    }
+    if (k != null) { const s = live(k) || { n: 0, homes: {} }; this.rooms[roomKey(scene, k)] = { ...s, n: s.n + 1, at: now }; }
+    return k;
   }
 }

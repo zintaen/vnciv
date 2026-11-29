@@ -22,6 +22,7 @@ const NGOI = P(["#b4502e", "#a8462a", "#c0613a", "#9c4a2c"]);
 const TON = P(["#3f6f9a", "#a8432f", "#9aa0a3", "#4f7f5a", "#5f86a8"]);
 const AWNING = P(["#c0392b", "#2e86c1", "#1e8449", "#e67e22", "#7d3c98", "#d4ac0d"]);
 const SIGN = P(["#c0392b", "#f1c40f", "#2471a3", "#28b463", "#e74c3c", "#f39c12", "#1abc9c", "#8e44ad"]);
+const COLONIAL = P(["#e8c25e", "#efd27e", "#f1e3bf", "#f4efe6", "#e9cf8f", "#f0dca0"]); // G1.7: ochre and cream lime washes
 const RAIL = P(["#f4f1e8", "#2f3a33", "#e9e2d2", "#3d5a4a", "#7a5a3a"]), LEAF = P(["#4f8a3c", "#5f9a45", "#3f7a34", "#6aa64c"]), BLOOM = P(["#e05a7a", "#f08a3a", "#f4d03f", "#d94f9a"]);
 /** Material slots of the building mesh (world.js gives each a material). */
 export const MAT = { SHOP: 0, PLAIN: 1, HOUSE: 2, APT: 3, GLASS: 4, ROOF: 5, PITCH: 6 };
@@ -136,11 +137,16 @@ export function aoAt(G, x, y, z, nx, ny) {
  * bx, by (the front wall, map metres), yaw (the front's outward normal as a three.js yaw), w, d (roof size across and
  * along the front), roof: flat|terrace|ngoi|ton, paint, awning (rgb), k (seed)}; those vertices carry kitc = (x, y)
  * (else NO_KIT) so a shader can drop them where the kit draws the house (world.js).
+ * G1.7 kit blocks (`blocks`, unless opts.blocks is false): a glass tower (style "tower": every wall ≥ 3 m), a colonial-era facade (opts.colonial(x, y)
+ * true, not a nhà ống or a tower, 7–26 m: the walls facing a road) or a mid-rise shophouse block (style "mid"; for a
+ * kit house, its other walls; "office" when its footprint is over 1,500 m², glass like a tower: the walls facing a road, i.e. a road centre line within 18 m of a point 4 m out from the wall's middle):
+ * {kind: tower|office|colonial|block, x, y, g, h, walls [ax, ay, bx, by, …] (map metres, counter-clockwise: the outward normal
+ * is (dy, -dx)), paint, k}; those walls carry kitc = (x, y) like the kit houses' fronts (the roof stays a box).
  * Returns {position, color, uv, kitc, index, groups [{start, count, mat}], n, tanks [x, y, z, hx, hy, …] (rooftop water
- * tanks; hx, hy = the kit house's centre or NO_KIT), kit, styles}.
+ * tanks; hx, hy = the kit house's centre or NO_KIT), kit, blocks, styles}.
  */
 export function buildings(rows, ground = () => 0, opts = {}) {
-  const b = new Buf(true, true), idx = Array.from({ length: 7 }, () => []), kit = [];
+  const b = new Buf(true, true), idx = Array.from({ length: 7 }, () => []), kit = [], blocks = [];
   const detail = opts.detail !== false;
   const roadD = opts.roadD || (opts.roads ? roadIndex(opts.roads) : () => 99);
   const old = opts.old || oldFabric(rows, opts.zones);
@@ -185,6 +191,21 @@ export function buildings(rows, ground = () => 0, opts = {}) {
         kit.push(kh);
       }
     }
+    // G1.7: a tower, a colonial-era facade or a shophouse block: the kit's facade modules on these walls near the player
+    const bk = h < 7 || opts.blocks === false ? null : kh ? (st === "mid" ? "block" : null) // (a narrow mid-rise on a corner: its other street walls)
+      : st === "tower" ? "tower" : st !== "tube" && h <= 26 && opts.colonial?.(cx, cy) ? "colonial" : st === "mid" ? (Math.abs(area) > 1500 ? "office" : "block") : null;
+    let bw = null;
+    if (bk) {
+      const walls = [];
+      bw = new Set();
+      for (let i = 0; i < m; i++) {
+        const A = pts[i], B = pts[(i + 1) % m], L = Math.hypot(B.x - A.x, B.y - A.y);
+        if (L < 3 || (kh && i === front) || (bk !== "tower" && roadD((A.x + B.x) / 2 + ((B.y - A.y) / L) * 4, (A.y + B.y) / 2 - ((B.x - A.x) / L) * 4) > 18)) continue;
+        walls.push(A.x, A.y, B.x, B.y); bw.add(i);
+      }
+      if (walls.length) blocks.push({ kind: bk, x: cx, y: cy, g, h, walls, paint: bk === "colonial" ? COLONIAL[hsh(k, 15) % COLONIAL.length] : paint, k });
+      else bw = null;
+    }
     for (let i = 0; i < m; i++) {
       const A = pts[i], B = pts[(i + 1) % m], L = Math.hypot(B.x - A.x, B.y - A.y);
       // baked AO: the wall's foot darker in a narrow lane than on an open street, its top lit unless a taller neighbour stands over it
@@ -197,7 +218,7 @@ export function buildings(rows, ground = () => 0, opts = {}) {
       else if (st === "tube") { mat = MAT.PLAIN; u0 = run / BAY.plain / 8; u1 = (run + L) / BAY.plain / 8; }
       else { u0 = (col + run / BAY[st]) / 8; u1 = (col + (run + L) / BAY[st]) / 8; }
       run += L;
-      b.tag = kh && i === front ? [cx, cy] : null;
+      b.tag = (kh && i === front) || bw?.has(i) ? [cx, cy] : null;
       const vt = storeys / 8;
       const a = b.v(A.x, g, -A.y, foot, u0, 0), c = b.v(B.x, g, -B.y, foot, u1, 0);
       const d = b.v(B.x, g + h, -B.y, top, u1, vt), e = b.v(A.x, g + h, -A.y, top, u0, vt);
@@ -314,7 +335,7 @@ export function buildings(rows, ground = () => 0, opts = {}) {
   const all = new (out.index.constructor)(idx.reduce((s, a) => s + a.length, 0));
   let at = 0;
   idx.forEach((list, mat) => { all.set(list, at); if (list.length) groups.push({ start: at, count: list.length, mat }); at += list.length; });
-  return { ...out, index: all, groups, n, tanks, kit, styles };
+  return { ...out, index: all, groups, n, tanks, kit, blocks, styles };
 }
 
 /** Flat polygons (water, parks): rows [x0, y0, …] lifted `lift` m above the ground, one colour; uv in metres. */

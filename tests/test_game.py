@@ -27,7 +27,9 @@ class GameWiring(unittest.TestCase):
         body = json.loads(re.sub(r"^\s*//.*$", "", txt, flags=re.M))
         self.assertEqual(body["main"], "worker/index.js")
         self.assertEqual(body["assets"]["run_worker_first"], ["/api/*"])
-        self.assertEqual({b["class_name"] for b in body["durable_objects"]["bindings"]}, {"Room", "Counter"})
+        classes = {b["class_name"] for b in body["durable_objects"]["bindings"]}
+        self.assertEqual(classes, {"Room", "Counter", "Party"})  # Party: G4b co-op parties
+        self.assertEqual(classes, {c for m in body["migrations"] for c in m.get("new_sqlite_classes", [])}, "every class has a migration")
         self.assertTrue(any(r.get("custom_domain") for r in body["routes"]))
         self.assertTrue((ROOT / body["d1_databases"][0]["migrations_dir"]).is_dir())
         self.assertTrue(body["triggers"]["crons"], "the daily purge (worker/index.js scheduled)")

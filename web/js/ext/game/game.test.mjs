@@ -147,6 +147,30 @@ assert.ok(fy.every((y) => Math.abs(y) < 1e-6), "the front is the south wall (y =
   const wide = buildings([[100, 1, 0, 0, 30, 0, 30, 20, 0, 20]], () => 0, { roads: [[4, -20, -3, 60, -3]] });
   assert.equal(wide.kit.length, 0, "not a narrow front: no kit house");
 }
+// G1.7 kit blocks: a mid-rise block lists only its road-facing wall (the south one, by the road at y = -3), tagged; a
+// tower lists every wall; the colonial rule wins over "mid" where it holds; a nhà ống is never a block
+{
+  const mid = buildings([[200, 1, 0, 0, 30, 0, 30, 40, 0, 40]], () => 0, { roads: [[4, -20, -3, 60, -3]] });
+  assert.equal(mid.blocks.length, 1); const o = mid.blocks[0];
+  assert.equal(o.kind, "block"); assert.deepEqual(o.walls, [0, 0, 30, 0]); assert.equal(o.h, 20);
+  let nTag = 0; for (let i = 0; i < mid.kitc.length; i += 2) if (mid.kitc[i] !== NO_KIT) { nTag++; assert.deepEqual([mid.kitc[i], mid.kitc[i + 1]], [o.x, o.y]); }
+  assert.equal(nTag, 4, "the front wall's four corners tagged, nothing else");
+  const tw = buildings([[600, 1, 0, 0, 30, 0, 30, 20, 0, 20]], () => 0, { roads: [] });
+  assert.equal(tw.blocks[0].kind, "tower"); assert.equal(tw.blocks[0].walls.length, 16);
+  const co = buildings([[200, 1, 0, 0, 30, 0, 30, 20, 0, 20]], () => 0, { roads: [[4, -20, -3, 60, -3]], colonial: () => true });
+  assert.equal(co.blocks[0].kind, "colonial");
+  assert.equal(shop.blocks.length, 0);
+  assert.equal(buildings([[200, 1, 0, 0, 30, 0, 30, 20, 0, 20]], () => 0, { roads: [] }).blocks.length, 0, "no road: no block");
+}
+{ // G1.7: a 40 m street between two junctions drives on into the straightest street at each end (not the side street)
+  const a = [3, -200, 0, 0, 0], b = [3, 0, 0, 40, 0], c = [3, 40, 0, 100, 0], side = [3, 40, 0, 40, 200], ends = L.roadEnds([a, b, c, side]);
+  const e = L.extendRow(b, ends);
+  assert.deepEqual([e[1], e[2], e.at(-2), e.at(-1)], [-200, 0, 100, 0]);
+  assert.equal(L.extendRow(a, ends), a, "long enough: unchanged");
+  const v = L.planVehicles([b], 1, 99, 0.22, ends);
+  assert.ok(v.length >= 1 && v.every((o) => o.p.len === 300), "on the joined path");
+  assert.equal(v.length, L.planVehicles([b], 1, 99, 0.22).length, "count from the street's own length");
+}
 assert.ok(L.planVehicles([[3, 0, 0, 100, 0]], 1, 99, 0.22).length >= 4 && L.planVehicles([[3, 0, 0, 100, 0]], 1, 99).length === 0, "local spacing × 0.22");
 const dist = roadIndex([[4, 0, 0, 100, 0]]);
 near(dist(50, 7), 7); near(dist(-3, 4), 5);

@@ -1,0 +1,223 @@
+// G5d seamless world: the country layer (country.js tiles) streamed around a moving point, everywhere and on every
+// device, in distance rings, plus the sea under it. One frame of reference per session step: the current scene's map
+// point (`frame`, atlas map units) is local (0, 0); every tile is built around its own corner (small float32 numbers)
+// and placed at its offset, so a train 1,700 km from the frame still draws without jitter (three.js composes the
+// matrices in float64). Rings (LOD; the scene's diorama is LOD 0–1 inside its square, world.js):
+//   LOD 2: z9 tiles (6.4 km, 100 m grid) with houses and trees within ~3 km (phones ~1 km), lines (roads, rail, rivers);
+//   LOD 3: z7 (25.6 km, 400 m) then z5 (102.4 km, 1.6 km) to the haze. Fast travel (a ride, a fast-forward cruise over a
+//   factor of 20) keeps only z7/z5 on phones (G5c's rule) and the nearest z9 on desktops; z9 again as it slows.
+// A new tile fades in over FADE s (its material's opacity), and the tiles it replaces fade out after it, so nothing pops.
+// Builds run in idle time (requestIdleCallback, one tile per slot) so the frame's JS stays inside the budget.
+import {
+  BufferAttribute, BufferGeometry, ConeGeometry, CylinderGeometry, BoxGeometry, InstancedMesh, Matrix4, Mesh, MeshLambertMaterial,
+  PlaneGeometry, Quaternion, Vector3, Group,
+} from "../../vendor/three/three.module.js";
+import * as K from "./country.js";
+import { merge } from "./world.js";
+
+export const FADE = 0.7; // s
+const M = K.M_PER_UNIT;
+/** Ring settings (map units; country.select: far, split5, split7; trees/houses on z9 within treeRange/houseRange). */
+export const RINGS = {
+  desk: { far: 40, split5: 25, split7: 9, treeRange: 12, houseRange: 14 },
+  phone: { far: 16, split5: 10, split7: 5, treeRange: 5, houseRange: 6 },
+  fast: { far: 60, split5: 40, split7: 6, treeRange: 4, houseRange: 4 }, // (desktop: the nearest z9 still, trees and villages along the road)
+  fastPhone: { far: 40, split5: 25, split7: 0, treeRange: 0, houseRange: 0 },
+  air: { far: 140, split5: 30, split7: 0, treeRange: 0, houseRange: 0 },
+};
+/** Which ring set: phone/desk while walking or driving, fast/air while travelling. */
+export const ringFor = (phone, how) => (how === "air" ? RINGS.air : how === "fast" ? (phone ? RINGS.fastPhone : RINGS.fast) : phone ? RINGS.phone : RINGS.desk);
+/** Re-select the cover after moving this far (map units) or this long (s). */
+export const RESELECT = { units: 4, s: 2.5 };
+/** Should the cover be selected again? (pure; tests) */
+export const needSelect = (last, mx, my, now, how) => !last || last.how !== how || Math.hypot(mx - last.x, my - last.y) > (how === "air" ? 12 : RESELECT.units) || (how !== "walk" && now - last.at > RESELECT.s);
+/** Fade weight 0..1 of a tile shown at `born` (s), retired at `died` (s or null), at time now. */
+export const fadeAt = (born, died, now) => Math.max(0, Math.min(1, (now - born) / FADE) * (died == null ? 1 : 1 - Math.min(1, (now - died) / FADE)));
+
+const LINE = { 1: ["#4a4c50", (a) => [14, 10, 8][a] || 8, 0.6], 2: ["#8a7f74", () => 4.5, 0.6], 3: ["#3f8ea6", (a) => a || 20, 0.3], 4: ["#4f97ad", () => 6, 0.3] };
+/** Strips of width w along point lists [[[x, y, z]…] (three space), w, lift] → one geometry. */
+export function stripGeo(list) {
+  const pos = [], idx = [];
+  for (const [P, w, lift] of list) {
+    const n = P.length, o = pos.length / 3;
+    for (let i = 0; i < n; i++) {
+      const a = P[Math.max(0, i - 1)], b = P[Math.min(n - 1, i + 1)], dx = b[0] - a[0], dz = b[2] - a[2], L = Math.hypot(dx, dz) || 1;
+      const nx = (-dz / L) * w / 2, nz = (dx / L) * w / 2;
+      pos.push(P[i][0] + nx, P[i][1] + lift, P[i][2] + nz, P[i][0] - nx, P[i][1] + lift, P[i][2] - nz);
+      if (i) idx.push(o + 2 * i - 2, o + 2 * i, o + 2 * i - 1, o + 2 * i - 1, o + 2 * i, o + 2 * i + 1); // (counter-clockwise from above: facing up)
+    }
+  }
+  const g = new BufferGeometry();
+  g.setAttribute("position", new BufferAttribute(new Float32Array(pos), 3)); g.setIndex(idx); g.computeVertexNormals();
+  return g;
+}
+
+/** G5d: the road of a cruise (a draped leg, country.drapePath: [x, y, z] frame metres, z above sea level) as a strip
+ * w m wide, `base` the scene's terrain base; dispose() with the mesh. */
+export function roadMesh(xyz, base, w = 9) {
+  const P = [];
+  for (let i = 0; i + 2 < xyz.length; i += 3) P.push([xyz[i], xyz[i + 2] - base, -xyz[i + 1]]);
+  return new Mesh(stripGeo([[P, w, 0.45]]), new MeshLambertMaterial({ color: "#45474a", polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }));
+}
+
+/**
+ * createStream(world, {frame: {x, y} map units, base (m, the scene's terrain base), half (m, the scene square: the
+ * diorama draws its own ground there), phone}) → {update(mx, my, how), heightAt(X, Y), setFrame(frame, base, half),
+ * dispose(), stats, attribution: Promise<string|null>}. how: "walk" | "fast" | "air".
+ */
+export function createStream(world, o) {
+  const scene = world.scene, root = new Group();
+  root.name = "country"; scene.add(root);
+  let frame = o.frame, base = o.base || 0, half = o.half || 0, dead = false, last = null, busy = false, palette = null;
+  const tiles = new Map(); // key → {key, z, x0, y0, side, mesh (Group), born, died, pos (Float32Array grid), G, trees, houses}
+  const queue = []; // [{key, t (raw tile), opts}]
+  const phone = !!o.phone;
+  const now = () => performance.now() / 1000;
+  const treeG = merge([[new CylinderGeometry(0.2, 0.3, 2.4, 4, 1, true), "#6b4f35", new Matrix4().makeTranslation(0, 1.2, 0)], [new ConeGeometry(2.6, 5.5, 6), "#5a9442", new Matrix4().makeTranslation(0, 4.6, 0)]]);
+  const houseG = merge([[new BoxGeometry(1, 1, 1), "#efe3cc", new Matrix4().makeTranslation(0, 0.5, 0)], [new ConeGeometry(0.78, 0.45, 4), "#b4502e", new Matrix4().makeTranslation(0, 1.2, 0, 0)]]);
+  // the sea (and any missing tile) at 0 m under everything, following the eye
+  const seaR = phone ? 9000 : 30000;
+  const sea = new Mesh(new PlaneGeometry(seaR * 2, seaR * 2).rotateX(-Math.PI / 2), new MeshLambertMaterial({ color: "#3f7fa6" }));
+  sea.position.y = -base - 0.6; sea.renderOrder = -2; root.add(sea);
+  const attribution = K.loadManifest().then((m) => { palette = Object.fromEntries(m.classes.map((c) => [c.id, c.color])); return m.attribution || null; }).catch(() => null);
+  const stats = { tiles: 0, loads: 0, builds: 0, buildMs: 0, queued: 0 };
+  const tM = new Matrix4(), tQ = new Quaternion(), tS = new Vector3(), tP = new Vector3(), UP = new Vector3(0, 1, 0);
+
+  const offset = (x0, y0) => [(x0 - frame.x) * M, (frame.y - y0) * M]; // a tile corner in frame metres (X east, Y north)
+  function build(key, t, opts) {
+    const c0 = performance.now(), s = K.side(t.z), x0 = t.x * s, y0 = t.y * s;
+    const b = K.buildTile(t, { x: x0, y: y0 }, { palette, trees: opts.trees, houses: opts.houses });
+    const [ox, oy] = offset(x0, y0), g = new Group();
+    g.position.set(ox, -base, -oy);
+    // terrain (inside the scene square pushed under the diorama's own ground)
+    const P = b.mesh.positions, n = P.length / 3, pos = new Float32Array(P.length), nor = new Float32Array(P.length), N = b.mesh.normals;
+    const edge = half ? half + 560 : 0;
+    for (let i = 0; i < n; i++) {
+      const X = P[3 * i], Y = P[3 * i + 1], inSq = edge && Math.abs(X + ox) < edge && Math.abs(Y + oy) < edge;
+      pos[3 * i] = X; pos[3 * i + 1] = inSq ? Math.min(P[3 * i + 2], base - 4) : P[3 * i + 2]; pos[3 * i + 2] = -Y;
+      nor[3 * i] = N[3 * i]; nor[3 * i + 1] = N[3 * i + 2]; nor[3 * i + 2] = -N[3 * i + 1];
+    }
+    const geo = new BufferGeometry();
+    geo.setAttribute("position", new BufferAttribute(pos, 3)); geo.setAttribute("normal", new BufferAttribute(nor, 3)); geo.setAttribute("color", new BufferAttribute(b.mesh.colors, 3));
+    geo.setIndex(new BufferAttribute(b.mesh.indices, 1));
+    const mat = new MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0 });
+    const terr = new Mesh(geo, mat); terr.receiveShadow = !phone; g.add(terr);
+    const out = (X, Y) => !edge || Math.abs(X + ox) > edge || Math.abs(Y + oy) > edge;
+    // lines: roads, rail, rivers, canals (tunnels hidden)
+    const byKind = {};
+    for (const l of b.lines) {
+      if (!LINE[l.kind] || l.flags & 2 || l.pts.length < 6 || (t.z < 9 && l.kind !== 1)) continue;
+      const Q = []; for (let i = 0; i + 2 < l.pts.length; i += 3) if (out(l.pts[i], l.pts[i + 1])) Q.push([l.pts[i], l.pts[i + 2], -l.pts[i + 1]]); else if (Q.length) break;
+      if (Q.length > 1) (byKind[l.kind] ||= []).push([Q, LINE[l.kind][1](l.attr), LINE[l.kind][2]]);
+    }
+    const mats = [mat];
+    for (const [k, list] of Object.entries(byKind)) {
+      const m = new MeshLambertMaterial({ color: LINE[k][0], transparent: true, opacity: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
+      mats.push(m); g.add(new Mesh(stripGeo(list), m));
+    }
+    // trees and houses (z9 near): cheap shapes; the kit's are for the diorama
+    const tr = [], hs = [];
+    for (let i = 0; i + 4 < b.trees.length; i += 5) if (out(b.trees[i], b.trees[i + 1])) tr.push(b.trees[i], b.trees[i + 1], b.trees[i + 2], b.trees[i + 3]);
+    for (let i = 0; i + 4 < b.houses.length; i += 5) if (out(b.houses[i], b.houses[i + 1])) hs.push(b.houses[i], b.houses[i + 1], b.houses[i + 2], b.houses[i + 3], b.houses[i + 4]);
+    const cap = phone ? 2500 : 9000;
+    const put = (geo0, list, k, f) => {
+      const cnt = Math.min(cap, list.length / k); if (!cnt) return;
+      const m = new MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0 }); mats.push(m);
+      const im = new InstancedMesh(geo0, m, cnt);
+      for (let i = 0; i < cnt; i++) { f(list, i * k); im.setMatrixAt(i, tM); }
+      im.computeBoundingSphere(); g.add(im);
+    };
+    put(treeG, tr, 4, (a, j) => tM.compose(tP.set(a[j], a[j + 2], -a[j + 1]), tQ.setFromAxisAngle(UP, j), tS.setScalar(a[j + 3])));
+    put(houseG, hs, 5, (a, j) => tM.compose(tP.set(a[j], a[j + 2], -a[j + 1]), tQ.setFromAxisAngle(UP, -a[j + 4]), tS.set(Math.min(a[j + 3], 14), 4 + (j % 3) * 2, Math.min(a[j + 3], 14) * 0.8)));
+    root.add(g);
+    const old = tiles.get(key); if (old) old.died ??= now();
+    tiles.set(key + (old ? "#" + stats.builds : ""), { key, z: t.z, x0, y0, side: s, g, mats, born: now(), died: null, pos, G: t.G, ox, oy, trees: opts.trees });
+    stats.builds++; stats.buildMs += performance.now() - c0;
+  }
+  const idle = globalThis.requestIdleCallback ? (f) => requestIdleCallback(f, { timeout: 400 }) : (f) => setTimeout(f, 16);
+  let pumping = false;
+  function pump() {
+    if (pumping || dead) return;
+    pumping = true;
+    idle((dl) => {
+      pumping = false;
+      if (dead) return;
+      // nearest first; one tile per idle slot (two when the slot is long)
+      for (let k = 0; k < 2 && queue.length; k++) { const q = queue.shift(); build(q.key, q.t, q.opts); if (!dl || dl.timeRemaining() < 12) break; }
+      stats.queued = queue.length;
+      if (queue.length) pump();
+    });
+  }
+  async function select(mx, my, how) {
+    busy = true;
+    try {
+      await attribution;
+      const R = ringFor(phone, how), sel = K.select(mx, my, R), want = new Set();
+      await Promise.all(sel.map(async ({ z, x, y, d }) => {
+        const key = `${z}/${x}/${y}`, trees = z === 9 && d < R.treeRange, houses = z === 9 && d < R.houseRange;
+        want.add(key);
+        const have = [...tiles.values()].find((v) => v.key === key && v.died == null && !v.stale);
+        if (have && (have.trees || !trees)) return;
+        if (queue.some((q) => q.key === key)) return;
+        const t = await K.getTile(z, x, y); stats.loads++;
+        if (!t || dead) return;
+        queue.push({ key, t, opts: { trees, houses }, d });
+      }));
+      queue.sort((a, b) => a.d - b.d);
+      // retire what is no longer selected once its area is covered by what replaced it (or at once if open sea)
+      for (const v of tiles.values()) if (!want.has(v.key) && v.died == null) v.retire = true;
+      pump();
+    } catch (e) { console.warn("game: country stream", e); }
+    busy = false;
+  }
+  function update(mx, my, how = "walk") {
+    if (dead) return;
+    const tn = now();
+    if (!busy && needSelect(last, mx, my, tn, how)) { last = { x: mx, y: my, at: tn, how }; select(mx, my, how); }
+    // retire selected-out tiles only when nothing is waiting to be built (their replacements are in)
+    if (!queue.length) for (const v of tiles.values()) if (v.retire && v.died == null) v.died = tn;
+    for (const [k, v] of tiles) {
+      const f = fadeAt(v.born, v.died, tn);
+      for (const m of v.mats) { m.opacity = f; m.transparent = f < 1; m.depthWrite = f > 0.5; }
+      v.g.visible = f > 0;
+      if (v.died != null && tn - v.died > FADE) { root.remove(v.g); v.g.traverse((n) => { if (n.isMesh) n.geometry !== treeG && n.geometry !== houseG && n.geometry.dispose(); }); v.mats.forEach((m) => m.dispose()); tiles.delete(k); }
+    }
+    const [sx, sy] = [(mx - frame.x) * M, (frame.y - my) * M];
+    sea.position.set(sx, -base - 0.6, -sy);
+    stats.tiles = tiles.size;
+  }
+  /** Ground height (m, less base) at frame metres (X east, Y north) from the finest built tile there; null = none. */
+  function heightAt(X, Y) {
+    let best = null, bz = -1;
+    for (const v of tiles.values()) {
+      if (v.died != null || v.z <= bz) continue;
+      const lx = X - v.ox, ly = Y - v.oy, st = v.side * M / v.G, fi = lx / st, fj = -ly / st;
+      if (!(fi >= 0 && fj >= 0 && fi < v.G && fj < v.G)) continue;
+      const i = Math.floor(fi), j = Math.floor(fj), u = fi - i, w = fj - j, P = v.pos, G1 = v.G + 1, h = (a, c) => P[3 * ((j + c) * G1 + i + a) + 1];
+      best = (u + w <= 1 ? h(0, 0) + u * (h(1, 0) - h(0, 0)) + w * (h(0, 1) - h(0, 0)) : h(1, 1) + (1 - u) * (h(0, 1) - h(1, 1)) + (1 - w) * (h(1, 0) - h(1, 1))) - base;
+      bz = v.z;
+    }
+    return best == null ? null : Math.max(best, -base);
+  }
+  /** A new frame (the scene changed): every tile moves by the difference; nothing is rebuilt. */
+  function setFrame(f, b2 = base, h2 = half) {
+    const e0 = half ? half + 560 : 0;
+    for (const v of tiles.values()) { // tiles cut around the old square are built again without the cut
+      const S = v.side * M;
+      if (e0 && v.ox < e0 && v.ox + S > -e0 && v.oy > -e0 && v.oy - S < e0) { v.stale = true; v.retire = true; }
+    }
+    frame = f; base = b2; half = h2;
+    for (const v of tiles.values()) { [v.ox, v.oy] = offset(v.x0, v.y0); v.g.position.set(v.ox, -base, -v.oy); }
+    last = null;
+  }
+  function dispose() {
+    dead = true; queue.length = 0;
+    root.traverse((n) => { if (n.isMesh) { n.geometry.dispose(); n.material.dispose?.(); } });
+    for (const v of tiles.values()) v.mats.forEach((m) => m.dispose());
+    treeG.dispose(); houseG.dispose();
+    root.removeFromParent(); tiles.clear();
+  }
+  /** Move into another world's scene (a new scene was built with the same renderer). */
+  function attach(w) { w.scene.add(root); }
+  return { update, heightAt, setFrame, attach, dispose, stats, attribution, root, get frame() { return frame; } };
+}

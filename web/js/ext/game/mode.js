@@ -640,7 +640,9 @@ class Session {
   toast(msg) {
     const el = this.$(".gm-toast");
     const d = document.createElement("div"); d.textContent = msg; el.appendChild(d);
-    setTimeout(() => d.remove(), 3500);
+    // 3.5 s from when it is on screen: a toast made just before a long first frame (shader linking on a slow GPU)
+    // is not gone before it was ever drawn
+    requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(() => d.remove(), 3500)));
   }
 
   // --- dialogs -------------------------------------------------------------------------------------------------------------

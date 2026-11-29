@@ -36,7 +36,7 @@ let wantQ = null; // the look's tier when setCharQuality came before the load
 const hex3 = (h) => [parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255];
 
 /** Tests (or a non-browser host) set fetch/base; resets the caches. */
-export function configure(o) { env = { fetch: (...a) => fetch(...a), base: globalThis.document?.baseURI, ...o }; man = null; lib = null; L = null; wantQ = null; paintedCache.clear(); }
+export function configure(o) { env = { fetch: (...a) => fetch(...a), base: globalThis.document?.baseURI, ...o }; man = null; lib = null; L = null; wantQ = null; texMan = null; facesP = null; paintedCache.clear(); }
 export const paintedCount = () => paintedCache.size;
 
 /** chars.json (promise); null when it cannot be read. */
@@ -198,7 +198,7 @@ function loadFaces() {
       for (const [n, i] of Object.entries(o.morphTargetDictionary || {})) o.geometry.morphAttributes.position[i].name = n;
       out.set(o.userData.id, { geo: o.geometry, dict: o.morphTargetDictionary });
     }
-    if (globalThis.document) E().fetch(url("tex/lod.json")).then((r) => (r.ok ? r.json() : null)).then((j) => {
+    if (globalThis.document) texLod().then((j) => {
       const t = j?.tiers?.f; if (!t) return;
       const ld = new TextureLoader(), get = (k, srgb) => new Promise((res) => ld.load(url("tex/" + t[k].file), (x) => { if (srgb) x.colorSpace = SRGBColorSpace; x.anisotropy = 8; res(x); }, undefined, () => res(null)));
       Promise.all([get("face", true), get("facen")]).then(([a, b]) => { if (a && b) { TEX.tFace.value = a; TEX.tFaceN.value = b; TEX.uFace.value = 1; } });
@@ -207,16 +207,23 @@ function loadFaces() {
   })().catch((e) => { console.warn("game chars faces:", e.message); return null; }));
 }
 
+/** The texture files of a tier ("m" real, "s" clean, "f" the face tier) as paths under web/assets/game/, from
+ * chars/tex/lod.json (what loadTex / loadFaces fetch: the payload test asks this). */
+let texMan = null;
+const texLod = () => (texMan ??= E().fetch(url("tex/lod.json")).then((r) => (r.ok ? r.json() : null)).catch(() => null).then((j) => { if (!j) texMan = null; return j; }));
+const TEX_KEYS = { m: ["skin", "skinn", "fabric", "fabricn", "hair"], s: ["skin", "skinn", "fabric", "fabricn", "hair"], f: ["face", "facen"] };
+export async function texFiles(tier) { const t = (await texLod())?.tiers?.[tier]; return t ? TEX_KEYS[tier].filter((k) => t[k]).map((k) => `chars/tex/${t[k].file}`) : []; }
+
 /** Load the textures of a tier ("m" real, "s" clean) once, in the background (the people draw without them meanwhile). */
 let texTier = null;
 function loadTex(tier) {
   if (texTier === tier || !globalThis.document) return;
   texTier = tier;
-  E().fetch(url("tex/lod.json")).then((r) => (r.ok ? r.json() : null)).then((j) => {
+  texLod().then((j) => {
     if (!j || texTier !== tier) return;
     const f = j.tiers[tier], ld = new TextureLoader();
     const get = (k, srgb) => new Promise((res) => ld.load(url("tex/" + f[k].file), (t) => { t.wrapS = t.wrapT = RepeatWrapping; if (srgb) t.colorSpace = SRGBColorSpace; t.anisotropy = 4; res(t); }, undefined, () => res(null)));
-    return Promise.all([get("skin", true), get("skinn"), get("fabric", true), get("fabricn"), get("hair", true)]).then(([a, b, c, d, e]) => {
+    return Promise.all(TEX_KEYS[tier].map((k, i) => get(k, i === 0 || i === 2 || i === 4))).then(([a, b, c, d, e]) => {
       if (!a || !c || texTier !== tier) return;
       for (const [k, t] of [["tSkin", a], ["tSkinN", b], ["tFab", c], ["tFabN", d], ["tHair", e]]) { TEX[k].value?.dispose?.(); TEX[k].value = t; }
       TEX.uOn.value = 1;
@@ -230,36 +237,48 @@ function autoQuality() {
 }
 const live = new Set(); // characters alive (their material follows setCharQuality)
 
-/** Load both files once; resolves to the library or null (logged once). */
+/** Take a people part (tools/chars_split.py) into the library: its props, hair, cards and figures, each figure cloned
+ * with this part's own copy of the skeleton (`root`), so its skin binds to bones in the same file. */
+function ingest(lb, p) {
+  for (const c of p.animations) lb.clips.set(c.name, c);
+  const root = p.scene.getObjectByName("root");
+  const kids = [...p.scene.children];
+  for (const o of kids) {
+    const u = o.userData;
+    if (u.kind === "prop") { prep(o.geometry); o.material = lb.plain; o.castShadow = true; lb.props.set(u.id, o); }
+    if (u.kind === "hair") { prep(o.geometry, true); lb.hair.set(u.id, o.geometry); }
+    if (u.kind === "cards") { prep(o.geometry, true); lb.cards.set(u.id, o.geometry); }
+  }
+  for (const o of kids) {
+    const k = o.userData.kind;
+    if (k !== "char" && k !== "lod1" && k !== "lod2") continue;
+    prep(o.geometry, true); o.material = lb.mat; o.castShadow = true;
+    for (const [n, i] of Object.entries(o.morphTargetDictionary || {})) o.geometry.morphAttributes.position[i].name = n;
+    const tmp = new Group();
+    tmp.add(root, o);
+    const t = cloneSkinned(tmp);
+    t.userData.id = o.userData.id;
+    (k === "char" ? lb.chars : k === "lod1" ? lb.lod1 : lb.lod2).set(o.userData.id, t);
+  }
+}
+
+/** The files loadChars() fetches (chars.json `files` keys): skeleton + clips + props + LOD2, LOD1, the vehicles. */
+export const BASE_FILES = ["people-base", "people-lod1", "vehicles"];
+/** The files loadChar(id) adds: that character's LOD0 and its body's hair (chars.json `files` keys). */
+export const charFiles = (m, id) => [`people-${id}`, `people-hair-${m.characters[id].body}`].filter((k) => m.files[k]);
+
+/** Load the crowd library once (BASE_FILES: every clip, props, LOD1 / LOD2 figures, vehicles); the LOD0 figures come
+ * per character with loadChar(id). Resolves to the library or null (logged once). */
 export function loadChars() {
   return (lib ??= (async () => {
     const m = await manifest();
     if (!m) throw new Error("no chars.json");
-    const [p, v] = await Promise.all([glb(m.files.people.file), glb(m.files.vehicles.file)]);
+    const [p, p1, v] = await Promise.all(BASE_FILES.map((k) => glb(m.files[k].file)));
     const quality = wantQ || autoQuality();
     const mat = charMat(quality), plain = new MeshLambertMaterial({ vertexColors: true });
     const glass = new MeshLambertMaterial({ color: 0x9fb4c4, transparent: true, opacity: 0.38, depthWrite: false });
-    const lb = { m, mat, plain, glass, quality, chars: new Map(), lod1: new Map(), lod2: new Map(), hair: new Map(), cards: new Map(), props: new Map(), clips: new Map(), vehicles: new Map() };
-    for (const c of p.animations) lb.clips.set(c.name, c);
-    const root = p.scene.getObjectByName("root");
-    const kids = [...p.scene.children];
-    for (const o of kids) {
-      const u = o.userData;
-      if (u.kind === "prop") { prep(o.geometry); o.material = plain; o.castShadow = true; lb.props.set(u.id, o); }
-      if (u.kind === "hair") { prep(o.geometry, true); lb.hair.set(u.id, o.geometry); }
-      if (u.kind === "cards") { prep(o.geometry, true); lb.cards.set(u.id, o.geometry); }
-    }
-    for (const o of kids) {
-      const k = o.userData.kind;
-      if (k !== "char" && k !== "lod1" && k !== "lod2") continue;
-      prep(o.geometry, true); o.material = mat; o.castShadow = true;
-      for (const [n, i] of Object.entries(o.morphTargetDictionary || {})) o.geometry.morphAttributes.position[i].name = n;
-      const tmp = new Group();
-      tmp.add(root, o);
-      const t = cloneSkinned(tmp);
-      t.userData.id = o.userData.id;
-      (k === "char" ? lb.chars : k === "lod1" ? lb.lod1 : lb.lod2).set(o.userData.id, t);
-    }
+    const lb = { m, mat, plain, glass, quality, chars: new Map(), lod1: new Map(), lod2: new Map(), hair: new Map(), cards: new Map(), props: new Map(), clips: new Map(), vehicles: new Map(), parts: new Map() };
+    ingest(lb, p); ingest(lb, p1);
     for (const o of v.scene.children) {
       if (o.userData.kind !== "vehicle") continue;
       o.traverse((n) => {
@@ -274,6 +293,20 @@ export function loadChars() {
     loadTex(quality === "real" ? "m" : "s");
     return lb;
   })().catch((e) => { console.warn("game chars:", e.message); lib = null; return null; })); // (a failed load is tried again on the next call)
+}
+
+/** A character's LOD0 (+ its body's hair), fetched once on first need (the player, a near crowd member); resolves
+ * true when character(id) can make its LOD0 figure. Needs loadChars() resolved (else false). */
+export function loadChar(id) {
+  if (!L) return Promise.resolve(false);
+  if (L.chars.has(id)) return Promise.resolve(true);
+  if (!L.m.characters[id]) return Promise.resolve(false);
+  const lb = L;
+  return Promise.all(charFiles(lb.m, id).map((k) => {
+    if (!lb.parts.has(k)) lb.parts.set(k, glb(lb.m.files[k].file).then((g) => { ingest(lb, g); return true; })
+      .catch((e) => { console.warn("game chars:", e.message); lb.parts.delete(k); return false; })); // (tried again next time)
+    return lb.parts.get(k);
+  })).then(() => lb.chars.has(id));
 }
 
 /** "real" or "clean" (weak devices): swaps the people's material, live characters included; before loadChars()
@@ -496,12 +529,13 @@ class Character {
  */
 export function character(id, o = {}) {
   if (!L) return null;
-  if (!L.chars.has(id)) throw new Error(`no character "${id}"`);
+  if (!L.m.characters[id]) throw new Error(`no character "${id}"`);
+  if (!(o.lod || L.chars.has(id))) { loadChar(id); return null; } // (its LOD0 streams in: loadChar(id).then(…) to retry)
   return new Character(id, o);
 }
 
 /** Character and vehicle ids, clip names. */
-export const charIds = () => (L ? [...L.chars.keys()] : []);
+export const charIds = () => (L ? Object.keys(L.m.characters) : []);
 export const vehicleIds = () => (L ? [...L.vehicles.keys()] : []);
 export const clipNames = () => (L ? [...L.clips.keys()] : []);
 
@@ -840,7 +874,8 @@ export class Crowd {
       list.push(h);
     }
     // near: the closest ones (a little stickier for those already animated, so the boundary does not flicker)
-    const cand = list.filter((h) => h.d < nearR * (h.c ? 1.1 : 1)).sort((a, b) => a.d - (a.c ? 2 : 0) - (b.d - (b.c ? 2 : 0)));
+    // (a member's LOD0 streams in on approach, loadChar: until it is in, the member stays a LOD1 batch)
+    const cand = list.filter((h) => h.d < nearR * (h.c ? 1.1 : 1) && (L.chars.has(h.char) || (!L.parts.has(`people-${h.char}`) && loadChar(h.char), false))).sort((a, b) => a.d - (a.c ? 2 : 0) - (b.d - (b.c ? 2 : 0)));
     const nearSet = new Set(cand.slice(0, near));
     for (const h of list) if (h.c && !nearSet.has(h)) this.release(h);
     this.live = 0; this.impostors = 0;

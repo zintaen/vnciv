@@ -37,6 +37,7 @@
     C.configure({ base: new URL("../", location.href).href });
     const lib = await C.loadChars();
     if (!lib) { document.getElementById("info").textContent = "no chars"; throw new Error("no chars"); }
+    await Promise.all(C.charIds().map(C.loadChar)); // (every LOD0: this page shows any of them)
     if (P.get("q")) C.setCharQuality(P.get("q"));
     document.getElementById("q").value = C.charQuality();
     const ids = P.get("ids") ? P.get("ids").split(",") : C.charIds();

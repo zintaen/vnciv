@@ -3,8 +3,9 @@
     python3 tools/blender/mh.py fetch                                  # once: MakeHuman data (CC0) → data/raw/big
     blender -b --factory-startup -P tools/blender/chars.py          # → web/assets/game/chars/
 
-Writes chars/people.glb.gz (one shared skeleton; per character a skinned LOD0 and LOD1 mesh; swappable hair meshes for
-the player's bodies; props and hats; every animation clip), chars/vehicles.glb.gz (5 drivable vehicles: body, wheel
+Writes the people (one shared skeleton; per character a skinned LOD0, LOD1 and LOD2 mesh; swappable hair meshes for
+the player's bodies; props and hats; every animation clip) split by tools/chars_split.py into chars/people-*.glb.gz
+(base, lod1, one LOD0 per character, hair per body: each <= 200 kB gz, streamed as needed), chars/vehicles.glb.gz (5 drivable vehicles: body, wheel
 pivots, steering pivot, seat anchors, glass) and chars/chars.json (the manifest web/js/ext/game/chars.js reads),
 refreshes the table in chars/CHARS.md and saves tools/blender/chars.blend.
 
@@ -1671,7 +1672,10 @@ def main():
     gp, chars_meta, props_meta, clips_meta, hair_meta, gf, faces_meta = build_people(root)
     gv, veh_meta = build_vehicles(root)
     files = {}
-    for name, g in (("people", gp), ("vehicles", gv), ("faces", gf)):
+    sys.path.insert(0, os.path.join(ROOT, "tools"))
+    from chars_split import split  # the people stream in parts (per character, per LOD), each <= 200 kB gz
+    files.update(split(gp.write(None)))
+    for name, g in (("vehicles", gv), ("faces", gf)):
         raw = g.write(None)
         gz = gzip.compress(raw, 9, mtime=0)
         with open(os.path.join(OUT, f"{name}.glb.gz"), "wb") as f:
@@ -1681,7 +1685,7 @@ def main():
     man = {
         "version": 2,
         "source": "tools/blender/chars.py + humans.py: bodies from MakeHuman 1.x (CC0, commit " + HU.mh.PIN[:10] + "); clothes, hair, props, vehicles and motion made in code (no third-party motion data)",
-        "format": "gzip of a GLB (KHR_mesh_quantization); people: one skeleton, skinned figures (LOD0 + LOD1, up to 4 bones per vertex, COLOR_0 alpha = tint / 4), swappable hair meshes, props and hats, clips; vehicles: pivots + anchors",
+        "format": "gzip of a GLB (KHR_mesh_quantization); people (tools/chars_split.py: people-base = skeleton, clips, props, LOD2; people-lod1; people-<id> = one LOD0; people-hair-<body>; each with its own copy of the skeleton): one skeleton, skinned figures (LOD0 + LOD1, up to 4 bones per vertex, COLOR_0 alpha = tint / 4), swappable hair meshes, props and hats, clips; vehicles: pivots + anchors",
         "files": files,
         "total_bytes": sum(f["bytes"] for k, f in files.items() if k != "faces"),  # (faces: the "f" tier, counted with it)
         "faces": faces_meta,

@@ -13,9 +13,11 @@ import * as C from "./chars.js";
 const WEB = new URL("../../../", import.meta.url);
 const file = (u) => readFileSync(fileURLToPath(u));
 let flaky = true; // review fix: the first load fails (a dropped connection); the next call loads again
+const got = []; // URLs fetched (the streaming checks below)
 C.configure({
   base: WEB.href,
   fetch: async (u) => {
+    got.push(String(u).split("/assets/game/")[1]);
     if (flaky && /\.glb\.gz$/.test(String(u))) return { ok: false, status: 503 };
     try { const b = file(u); return { ok: true, status: 200, json: async () => JSON.parse(b), arrayBuffer: async () => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) }; }
     catch { return { ok: false, status: 404 }; }
@@ -23,7 +25,8 @@ C.configure({
 });
 const man = JSON.parse(file(new URL("assets/game/chars/chars.json", WEB)));
 
-// files and budget (≤ 1.5 MB for the whole set)
+// files and budgets: the people stream in parts (tools/chars_split.py), each ≤ 200 kB gz (what loads before a figure
+// shows); the face tier (faces.glb.gz, "real" only, near figures, on demand) ≤ 450 kB, the lazy cap
 let total = 0;
 for (const [k, f] of Object.entries(man.files)) {
   const gz = file(new URL(`assets/game/chars/${f.file}`, WEB));
@@ -35,8 +38,10 @@ for (const [k, f] of Object.entries(man.files)) {
   assert.deepEqual(json.extensionsRequired, ["KHR_mesh_quantization"]);
   assert.ok(!json.images && !json.textures, "no textures");
   if (k !== "faces") total += gz.length;
+  assert.ok(gz.length <= (k === "faces" ? 450e3 : 200e3), `${f.file} ${gz.length} B over its cap`);
 }
 assert.equal(total, man.total_bytes);
+// the whole set (every character's LOD0 + all hair: what a long visit can pull, never all at once) stays ≤ 1.8 MB
 assert.ok(total <= 1.8e6, `chars meshes ${total} B > 1.8 MB`);
 // textures (procedural, tiered): files as listed; meshes + the "m" tier ≤ ~2 MB, phones' "s" tier ≤ 1.85 MB
 const lod = JSON.parse(file(new URL("assets/game/chars/tex/lod.json", WEB)));
@@ -54,6 +59,19 @@ assert.equal(await C.loadChars(), null, "a failed load resolves to null");
 flaky = false;
 const L = await C.loadChars();
 assert.ok(L, "loaded on the next call (not disabled until a reload)");
+// streaming: loadChars fetches only the base files; a character's LOD0 (and its body's hair) comes with loadChar
+{
+  const glbs = got.filter((u) => u.endsWith(".glb.gz")), base = C.BASE_FILES.map((k) => `chars/${man.files[k].file}`);
+  assert.deepEqual([...new Set(glbs)].sort(), base.sort(), "loadChars: the base files only");
+  got.length = 0;
+  assert.equal(C.character("man"), null, "no LOD0 yet: null (and it starts loading)");
+  assert.equal(await C.loadChar("man"), true);
+  assert.deepEqual(got.sort(), C.charFiles(man, "man").map((k) => `chars/${man.files[k].file}`).sort(), "loadChar: its LOD0 + its body's hair");
+  assert.ok(C.character("man", { lod: 1 }), "LOD1 needs no LOD0");
+  assert.deepEqual(await C.texFiles("m"), Object.values(lod.tiers.m).map((f) => `chars/tex/${f.file}`));
+  for (const id of C.charIds()) assert.equal(await C.loadChar(id), true, id);
+  assert.equal(await C.loadChar("nobody"), false);
+}
 // painted geometries are shared per (template, paints): making figures and vehicles again adds none (no GPU leak)
 {
   const vid = C.vehicleIds()[0], cid = C.charIds()[0];

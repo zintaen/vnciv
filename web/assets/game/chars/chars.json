@@ -3,11 +3,6 @@
  "source": "tools/blender/chars.py + humans.py: bodies from MakeHuman 1.x (CC0, commit a8bc2d54ff); clothes, hair, props, vehicles and motion made in code (no third-party motion data)",
  "format": "gzip of a GLB (KHR_mesh_quantization); people: one skeleton, skinned figures (LOD0 + LOD1, up to 4 bones per vertex, COLOR_0 alpha = tint / 4), swappable hair meshes, props and hats, clips; vehicles: pivots + anchors",
  "files": {
-  "people": {
-   "file": "people.glb.gz",
-   "bytes": 1581769,
-   "glb_bytes": 3477180
-  },
   "vehicles": {
    "file": "vehicles.glb.gz",
    "bytes": 50727,
@@ -17,9 +12,109 @@
    "file": "faces.glb.gz",
    "bytes": 238910,
    "glb_bytes": 435852
+  },
+  "people-base": {
+   "file": "people-base.glb.gz",
+   "bytes": 155688,
+   "glb_bytes": 519020
+  },
+  "people-lod1": {
+   "file": "people-lod1.glb.gz",
+   "bytes": 153327,
+   "glb_bytes": 364516
+  },
+  "people-man": {
+   "file": "people-man.glb.gz",
+   "bytes": 78316,
+   "glb_bytes": 156356
+  },
+  "people-woman": {
+   "file": "people-woman.glb.gz",
+   "bytes": 87377,
+   "glb_bytes": 175868
+  },
+  "people-aodai": {
+   "file": "people-aodai.glb.gz",
+   "bytes": 105223,
+   "glb_bytes": 210804
+  },
+  "people-farmer": {
+   "file": "people-farmer.glb.gz",
+   "bytes": 98374,
+   "glb_bytes": 208568
+  },
+  "people-vendor": {
+   "file": "people-vendor.glb.gz",
+   "bytes": 97552,
+   "glb_bytes": 197624
+  },
+  "people-office": {
+   "file": "people-office.glb.gz",
+   "bytes": 81870,
+   "glb_bytes": 164352
+  },
+  "people-worker": {
+   "file": "people-worker.glb.gz",
+   "bytes": 106787,
+   "glb_bytes": 210808
+  },
+  "people-elder": {
+   "file": "people-elder.glb.gz",
+   "bytes": 98365,
+   "glb_bytes": 199156
+  },
+  "people-farmer_f": {
+   "file": "people-farmer_f.glb.gz",
+   "bytes": 96759,
+   "glb_bytes": 205348
+  },
+  "people-office_f": {
+   "file": "people-office_f.glb.gz",
+   "bytes": 78179,
+   "glb_bytes": 156572
+  },
+  "people-rider": {
+   "file": "people-rider.glb.gz",
+   "bytes": 100875,
+   "glb_bytes": 203040
+  },
+  "people-child": {
+   "file": "people-child.glb.gz",
+   "bytes": 84049,
+   "glb_bytes": 169236
+  },
+  "people-hair-m1": {
+   "file": "people-hair-m1.glb.gz",
+   "bytes": 62909,
+   "glb_bytes": 158620
+  },
+  "people-hair-f1": {
+   "file": "people-hair-f1.glb.gz",
+   "bytes": 78833,
+   "glb_bytes": 192552
+  },
+  "people-hair-ch": {
+   "file": "people-hair-ch.glb.gz",
+   "bytes": 10799,
+   "glb_bytes": 28844
+  },
+  "people-hair-el": {
+   "file": "people-hair-el.glb.gz",
+   "bytes": 12971,
+   "glb_bytes": 32928
+  },
+  "people-hair-f2": {
+   "file": "people-hair-f2.glb.gz",
+   "bytes": 11119,
+   "glb_bytes": 29128
+  },
+  "people-hair-m2": {
+   "file": "people-hair-m2.glb.gz",
+   "bytes": 10306,
+   "glb_bytes": 27380
   }
  },
- "total_bytes": 1632496,
+ "total_bytes": 1660405,
  "faces": {
   "face_m1": {
    "verts": 1455,

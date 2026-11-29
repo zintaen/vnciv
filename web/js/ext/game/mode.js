@@ -126,7 +126,7 @@ class Session {
     // --- G5d: locals, traffic and vehicles (./live.js), culture topics (G5e), the travel journal (./journal.js) ---
     this.live = createLive(this);
     if (soundSaved()) this.loadSound(); // (it was on last time: it still waits for a first gesture before any sound)
-    this.live.init(); // (enter() swaps in the rigged figure once it has loaded)
+    this.live.init(this.lookCode()); // (enter() swaps in the rigged figure once it has loaded; the player's own LOD0 first)
     import("./npc/culture-topics.js").then((m) => { if (S === this) this.uninstallCulture = m.installCultureTopics(m.loadCulture()); }).catch((err) => console.warn("game: culture", err));
     import("./journal.js").then((m) => { if (S !== this) return; this.journal = m.attach(this); const st = document.createElement("style"); st.textContent = m.CSS; this.el.appendChild(st); }).catch((err) => console.warn("game: journal.js", err));
     this.app.motion?.pause?.(true, "game");
@@ -245,7 +245,7 @@ class Session {
     this.yaw = st.yaw; this.ph = this.yaw;
     this.live.onWorld(this.world, C);
     // the rigged figure as soon as the characters load (a failed load is tried again on the next scene, live.js init)
-    this.live.init().then((ok) => { if (ok && S === this && this.C === C && !this.me?.userData.char) this.setLook(this.lookCode()); });
+    this.live.init(this.lookCode()).then((ok) => { if (ok && S === this && this.C === C && !this.me?.userData.char) this.setLook(this.lookCode()); });
     if (how.car) this.live.mountNew(how.car, this.me, this.px, this.py, Math.PI / 2 - this.yaw);
     if (this.guard && history.state?.gm) try { history.replaceState(history.state, "", this.url(id)); } catch { /* sandboxed */ }
     this.stateIdx = this.app.data.states.findIndex((s) => s.abbr === C.state_abbr);
@@ -753,9 +753,10 @@ class Session {
     fillFormer();
     f.home.addEventListener("change", fillFormer);
     const lookNow = () => L.encodeLook(Object.fromEntries([...f.querySelectorAll("[data-look]")].map((s) => [s.dataset.look, +s.value])));
-    this.pv?.set(lookNow());
+    const pvSet = () => { const code = lookNow(); this.pv?.set(code); this.live.init(code).then((ok) => { if (ok && this.pv && lookNow() === code) this.pv.set(code); }); }; // (again once that figure's LOD0 is in)
+    pvSet();
     this.kick();
-    f.addEventListener("change", (e) => { if (e.target.dataset.look) { this.setLook(lookNow()); this.pv?.set(lookNow()); } });
+    f.addEventListener("change", (e) => { if (e.target.dataset.look) { this.setLook(lookNow()); pvSet(); } });
     f.addEventListener("submit", (e) => {
       e.preventDefault();
       if (!L.nameOk(f.name.value)) { d.querySelector(".gm-err").textContent = t("Check the display name (2–20 letters or digits)."); f.name.focus(); return; }
@@ -778,8 +779,10 @@ class Session {
     if (home) this.enter(home).then((ok) => { if (S !== this) return; if (ok) this.linkNote(); else if (!this.world) this.failed(); }); else this.failed();
   }
   setLook(code) {
+    this.lookWant = code;
     if (!this.world) return;
     const me = this.figure(code), car = this.live.car; // the rigged character when loaded (as enter() builds it)
+    if (!me.userData.char) this.live.init(code).then((ok) => { if (ok && S === this && this.lookWant === code) this.setLook(code); }); // (its LOD0 streams in: swapped in when it lands)
     if (car && !me.userData.char) return; // (only a rigged figure can sit on the vehicle: the old one stays)
     me.visible = this.me.visible; me.position.copy(this.me.position); me.rotation.copy(this.me.rotation);
     this.me.removeFromParent(); this.me.userData.dispose?.();

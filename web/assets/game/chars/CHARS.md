@@ -41,7 +41,11 @@ no brand names, logos or text. Ethnic minority costumes are not modelled yet (th
 
 ## Format
 
-* `people.glb.gz`: gzip of a GLB 2.0 with `KHR_mesh_quantization`. One skeleton (41 bones, `chars.json` "bones" /
+* `people-*.glb.gz`: the people, built whole by chars.py and split by `tools/chars_split.py` into parts of <= 200 kB gz that
+  stream as needed: `people-base` (skeleton, every clip, props and hats, the LOD2 figures), `people-lod1` (the LOD1
+  figures), `people-<id>` (one character's LOD0, fetched on approach or for the player) and `people-hair-<body>` (that
+  body's hair meshes and cards, with any LOD0 of the body); each part carries its own copy of the skeleton. Each is gzip
+  of a GLB 2.0 with `KHR_mesh_quantization`. One skeleton (41 bones, `chars.json` "bones" /
   "bones_rest"; identity rest rotations, so a rotation track is the bone's turn relative to its parent in character
   space). Per character a skinned LOD0 node (`extras.kind = "char"`), LOD1 and LOD2 nodes (`"lod1"`, `"lod2"`, with the default hair);
   swappable hair meshes for the player's bodies (`"hair"`, id `hair_<style>_<body>`). All share one skin: positions
@@ -86,7 +90,8 @@ pegs / car floor within 2 cm, the centre of each hand on the grips within 3 cm o
 
 ```js
 import { loadChars, character, vehicle, mount, dismount, Crowd, gaitClip, setCharQuality } from "./chars.js";
-await loadChars();                                   // 2 requests, ~0.9 MB; null when unavailable (keep avatar())
+await loadChars();                                   // base + lod1 + vehicles, ~0.35 MB; null when unavailable (keep avatar())
+await loadChar("woman");                             // its LOD0 + its body's hair (~0.16 MB); character() is null until then
 const me = character("woman", { paints: ["#d9667a", "#3b4f74"], skin: "#dcae84", hair: "bun", hat: "hat_nonla", build: 1 });
 scene.add(me.object);
 me.move(speedMetresPerSecond);                       // idle / walk / run + planted-feet timeScale (aliases: elder stoops)
@@ -154,7 +159,7 @@ dismount(me, scene);                                  // keeps the world positio
   the áo dài's lower panels have a spring only); long hair is a dark sheet under two layers of cards; impostors carry
   the character's default hat and hair; no KTX2 textures yet; the bus body is opaque.
 
-## Contents (mirrors chars.json; total 1594 kB)
+## Contents (mirrors chars.json; total 1621 kB)
 
 
 ### Characters

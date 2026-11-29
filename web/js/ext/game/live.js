@@ -11,7 +11,7 @@
 //     as chars.js drivable models; E beside one gets on (the character mounts and plays ride / drive), E again (stopped)
 //     gets off and leaves it parked.
 // Nothing here owns the loop: mode.js calls frame() inside its 30 fps update.
-import { loadChars, character, vehicle, mount, dismount, Crowd } from "./chars.js";
+import { loadChars, loadChar, character, vehicle, mount, dismount, Crowd } from "./chars.js";
 import { buildGraph } from "./drive/roads.js";
 import { loadRoads } from "../../core/roads.js";
 import { createWorldSim } from "../../core/sim.js";
@@ -57,10 +57,13 @@ export function createLive(S) {
   const pools = new Map(); // kind → [vehicle objects]
   let car = null, world = null, C = null, gen = 0;
 
-  async function init() {
+  /** The crowd library (chars.js loadChars) and npc.json; with a look code also that figure's LOD0 (loadChar), so
+   * figure(code) can make it. → true when ready. */
+  async function init(code) {
     ready ??= Promise.all([loadChars(), fetch(new URL("data/game/npc.json", document.baseURI)).then((r) => (r.ok ? r.json() : null)).catch(() => null)])
       .then(([lib, n]) => { N = n; if (!lib) ready = null; return !!lib; }); // (a failed load is tried again on the next call)
-    return ready;
+    const ok = await ready;
+    return ok && (code == null || loadChar(lookChar(code).id));
   }
   /** A new scene: crowd, road graph (idle), traffic, parked vehicles. */
   async function onWorld(w, scene) {
@@ -103,7 +106,8 @@ export function createLive(S) {
   }
 
   // --- the player's figure --------------------------------------------------------------------------------------------
-  /** A rigged figure with the avatar() interface (userData.anim(dt, 0..1, run), dispose), or null before loadChars(). */
+  /** A rigged figure with the avatar() interface (userData.anim(dt, 0..1, run), dispose), or null until init(code)
+   * resolved (its LOD0 streams in: the mode shows the procedural avatar meanwhile and asks again). */
   function figure(code) {
     const { id, ...opt } = lookChar(code), c = character(id, opt);
     if (!c) return null;

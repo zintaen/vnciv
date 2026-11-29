@@ -279,7 +279,9 @@ export function install(app) {
   function drawArch(ctx, it, icon) {
     const S = icon * px, night = it.night, sp = rspr && Rpx >= MID_RPX && hasKind(SPRITE[it.kind]);
     if (night > 0.05) glow(ctx, it.x, it.y - S * 0.3, icon * 0.9, "#ffc56a", 0.55 * night * breathe(it.ph, 3));
-    const spots = Rpx >= NEAR_RPX && (it.kind === "stilt" || it.kind === "oldtown") ? 3 : 1;
+    // a row of three (a village, a street of shophouses) only once the row (≈ 2.8 icons) is under the hex radius, so it
+    // stays smaller than its town's city tile (before that one sprite, the size of the other regional icons)
+    const spots = Rpx >= NEAR_RPX && 2.8 * icon <= Rpx && (it.kind === "stilt" || it.kind === "oldtown") ? 3 : 1;
     for (let j = 0; j < spots; j++) {
       const ox = j ? (j === 1 ? -1 : 1) * S * 0.75 : 0, oy = j ? -S * 0.25 : 0;
       if (sp) Q.push(true, SPRITE[it.kind], (it.k + j) % 2, 0, 0, NaN, it.x + ox, it.y + oy, S / 12);

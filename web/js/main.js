@@ -1534,7 +1534,7 @@ async function main() {
   if (resBtn && w.resources) {
     resBtn.hidden = true;
     ui.addMapToggle({
-      id: "resources", group: "energy", label: t("Power plants"), icon: "resources", title: t("Show or hide power plants (R)"), default: false,
+      id: "resources", group: "energy", label: t("Power plants"), icon: "resources", title: t("Show or hide power plants (R)"), default: false, nature: "measured",
       get: () => state.showResources,
       set: (v) => { if (!!v !== state.showResources) resBtn.click(); },
     });

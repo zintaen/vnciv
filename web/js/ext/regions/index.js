@@ -495,7 +495,7 @@ export function install(app) {
     ["food", "culture", "🍜", "Regional food", "Each region's dishes at their home town (quoted sources), steaming at meal hours: breakfast dishes in the morning. The hours and steam are illustrative."],
   ];
   for (const [id, group, icon, lbl, title] of TOG) {
-    app.ui?.addMapToggle?.({ id: `regions-${id}`, group, icon, default: true, label: t(lbl), title: t(title),
+    app.ui?.addMapToggle?.({ id: `regions-${id}`, group, icon, default: true, nature: "measured", label: t(lbl), title: t(title),
       get: () => on[id], set: (val) => { on[id] = !!val; if (anyOn()) ensure(); key = NaN; wasAnimated = true; app.requestDraw(); } });
   }
 

@@ -23,7 +23,7 @@ SOURCES = [
          "is added to Hà Nội).",
          used_for=["Storm and flood deaths lens"],
          files=[(DESINVENTAR_URL, "DI_export_vnm.zip")]),
-    dict(id="satpm_v6gl03", title="SatPM2.5 V6.GL.03 annual surface PM2.5, Asia, 0.01°",
+    dict(id="satpm_v6gl03", nature="modelled", nature_note="satellite + chemical-transport-model estimate of surface PM2.5, calibrated to ground monitors", title="SatPM2.5 V6.GL.03 annual surface PM2.5, Asia, 0.01°",
          publisher="Atmospheric Composition Analysis Group, Washington University in St. Louis (van Donkelaar, Martin et al.)",
          homepage="https://www.satpm.org/v6-gl-03", license="CC BY 4.0",
          description="Annual mean ground-level fine particulate matter (PM2.5, µg/m³) for 2024 at 0.01° (~1.1 km), "

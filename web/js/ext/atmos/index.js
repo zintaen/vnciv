@@ -378,7 +378,7 @@ export function install(app) {
   }
   function renderToggle() {
     app.ui?.addMapToggle?.({
-      id: "weather", group: GROUP, icon: status === "fail" ? "⚠" : "🌦", default: true,
+      id: "weather", group: GROUP, icon: status === "fail" ? "⚠" : "🌦", default: true, nature: "modelled", natureNote: "NOAA GFS model forecast",
       label: status === "fail" ? t("Weather (unavailable)") : status === "loading" ? t("Weather (loading…)") : t("Weather (GFS model)"),
       title: status === "fail"
         ? t("The weather file could not be loaded (offline, or not published yet). Reload the page to try again.")
@@ -388,14 +388,14 @@ export function install(app) {
     });
     // (in the Lively preset with the weather; with the weather off they draw nothing anyway)
     app.ui?.addMapToggle?.({
-      id: "wind", group: GROUP, icon: "🌬", default: true,
+      id: "wind", group: GROUP, icon: "🌬", default: true, nature: "modelled", natureNote: "NOAA GFS model forecast",
       label: t("Wind flow"),
       title: t("Moving trails that follow the 10 m wind of the NOAA GFS model (model data, not observations): their direction and relative speed are the model's, their pace on screen is illustrative. Short still streamlines with Effects off. Shown with the weather layer."),
       get: () => windOn,
       set: (v) => { windOn = !!v; if (!windOn) wind.clear(); renderBadge(); app.requestDraw(); },
     });
     app.ui?.addMapToggle?.({
-      id: "lightning", group: GROUP, icon: "⚡", default: true,
+      id: "lightning", group: GROUP, icon: "⚡", default: true, nature: "illustrative",
       label: t("Lightning"),
       title: t("Brief flashes where the GFS model rains heavily ({mm} mm/h or more; the file has the total rain rate only, no convective rain or storm-energy (CAPE) field). Model-based and illustrative: not lightning observations. Shown with the weather layer.", { mm: LIGHTNING_MM }),
       get: () => boltOn,
@@ -425,7 +425,7 @@ export function install(app) {
   // --- sound --------------------------------------------------------------------------------------------------------
   const sound = createSound(app);
   app.ui?.addMapToggle?.({
-    id: "atmos-sound", group: "display", icon: "🔈", default: false, hash: false, // a setting (Display), not weather
+    id: "atmos-sound", group: "display", icon: "🔈", default: false, hash: false, nature: "illustrative", // a setting (Display), not weather
     label: t("Ambient sound"),
     title: t("Quiet sound synthesised in the browser: surf near the coast, wind over the mountains, a city hum when zoomed into a city, mixed by what is on screen. Off with Effects off or when the tab is hidden."),
     get: () => sound.on,

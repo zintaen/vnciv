@@ -108,7 +108,7 @@ export function install(app) {
 
   // --- the map: a speech-bubble badge per province at close zoom (a switch, off by default: the panel's tab is the way in)
   let badges = false;
-  app.ui.addMapToggle?.({ id: "npc", group: "living", icon: "💬", default: false, label: t("Guide badges"),
+  app.ui.addMapToggle?.({ id: "npc", group: "living", icon: "💬", default: false, nature: "illustrative", natureNote: "A way to ask a province guide, not data", label: t("Guide badges"),
     title: t("A 💬 at each province's centre at close zoom: click it to ask that province's guide"), get: () => badges, set: (on) => { badges = !!on; app.requestDraw(); } });
   let spots = null; // [{idx, x, y, name}]
   const spotsOf = () => (spots ||= (app.data.states || []).map((s, idx) => {

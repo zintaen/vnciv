@@ -8,6 +8,7 @@ import { hasIcon } from "../icons.js";
 import { norm } from "../app/search.js";
 import { t } from "../i18n.js";
 import { PRESETS } from "../app/api.js";
+import { natureBadge } from "../app/provenance.js";
 
 export { glyph };
 
@@ -192,8 +193,10 @@ export function initLensDock(opts) {
     // An action row (addMapToggle action: true) opens a panel: a button, not a switch.
     const act = (x) => `<button type="button" class="ml-row ml-act${x.on ? " on" : ""}" aria-pressed="${x.on}" data-toggle="${esc(x.id)}"
         ${x.title ? `title="${esc(x.title)}"` : ""}><span class="ml-ic">${tglyph(x.icon, 16)}</span><span class="ml-lbl">${esc(x.label)}</span><span class="ml-go" aria-hidden="true">›</span></button>`;
+    // modelled / illustrative layers carry their badge (app/provenance.js); measured ones stay plain
+    const nat = (x) => (x.nature && x.nature !== "measured" ? natureBadge(x.nature, x.natureNote) : "");
     const row = (x) => x.options ? radio(x) : x.action ? act(x) : `<button type="button" class="ml-row${x.on ? " on" : ""}" role="switch" aria-checked="${x.on}" data-toggle="${esc(x.id)}"
-        ${x.title ? `title="${esc(x.title)}"` : ""}><span class="ml-ic">${tglyph(x.icon, 16)}</span><span class="ml-lbl">${esc(x.label)}</span>
+        ${x.title ? `title="${esc(x.title)}"` : ""}><span class="ml-ic">${tglyph(x.icon, 16)}</span><span class="ml-lbl">${esc(x.label)}${nat(x)}</span>
         <span class="ml-switch" aria-hidden="true"></span></button>`;
     // A group with a label has a header button that opens and closes it ("3 on" and a chevron); ungrouped rows show as is.
     const layerHtml = (layers?.sections() || []).map((g) => {
@@ -380,7 +383,7 @@ export function initLensDock(opts) {
         title="${esc(t("{name} ({n} hexes)", { name: t(c.description || c.name), n: counts[k] }))}"><i style="background:${esc(c.color || l.ramp[k] || "#888")}"></i><span>${esc(t(c.name))}</span></button>`).join("");
     legend.hidden = false;
     legend.innerHTML = `
-      <div class="lg-head"><span class="lg-ic">${glyph(l, 18)}</span><span class="title">${esc(t(l.name))}</span>
+      <div class="lg-head"><span class="lg-ic">${glyph(l, 18)}</span><span class="title">${esc(t(l.name))}</span>${natureBadge(l.nature, l.nature_note)}
         <button class="icon-btn lg-more" aria-expanded="${legendExpanded}" aria-label="${t("Show the full legend")}" title="${t("Details")}">${legendExpanded ? "−" : "+"}</button>
         <button class="icon-btn lg-close" aria-label="${t("Turn the lens off (back to terrain)")}" title="${t("Back to terrain")}">${icon("close", "✕", { size: 11 })}</button></div>
       <div class="desc">${esc(t(l.description || l.unit || ""))}</div>
@@ -436,7 +439,7 @@ export function initLensDock(opts) {
       : l.higher_is === "bad" ? `<span class="hib bad">▲ ${t("Higher is worse")}</span>` : "";
     legend.hidden = false;
     legend.innerHTML = `
-      <div class="lg-head"><span class="lg-ic">${glyph(l, 18)}</span><span class="title">${esc(t(l.name))}</span>
+      <div class="lg-head"><span class="lg-ic">${glyph(l, 18)}</span><span class="title">${esc(t(l.name))}</span>${natureBadge(l.nature, l.nature_note)}
         <button class="icon-btn lg-more" aria-expanded="${legendExpanded}" aria-label="${t("Show the full legend")}" title="${t("Details")}">${legendExpanded ? "−" : "+"}</button>
         <button class="icon-btn lg-close" aria-label="${t("Turn the lens off (back to terrain)")}" title="${t("Back to terrain")}">${icon("close", "✕", { size: 11 })}</button></div>
       <div class="desc">${esc(t(l.description || l.unit || ""))}</div>

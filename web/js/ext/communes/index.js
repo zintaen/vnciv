@@ -328,7 +328,7 @@ export function install(app) {
   app.ui.esc.register({ id: "commune", isOpen: () => !!state.sel, close: () => { state.sel = null; app.requestDraw(); } });
 
   app.ui.addMapToggle({
-    id: "communes", group: "places", icon: "pedia", default: false,
+    id: "communes", group: "places", icon: "pedia", default: false, nature: "measured",
     label: t("Communes & wards"),
     title: t("The 3,321 communes, wards and special zones, types as in the NSO register: borders when zoomed in, names when zoomed in close"),
     get: () => state.on,
@@ -343,7 +343,7 @@ export function install(app) {
     },
   });
   app.ui.addMapToggle({
-    id: "communes-density", group: "places", icon: "pop", default: false,
+    id: "communes-density", group: "places", icon: "pop", default: false, nature: "measured",
     label: t("Population density by commune"),
     title: t("Colours each commune, ward and special zone by people per km² (2025 population of the official merger map); grey: no checked figure"),
     get: () => state.density,
@@ -353,7 +353,7 @@ export function install(app) {
     },
   });
   app.ui.addMapToggle({
-    id: "communes-kv", group: "places", icon: "terrain", default: false,
+    id: "communes-kv", group: "places", icon: "terrain", default: false, nature: "measured",
     label: t("Ethnic-minority & mountain communes"),
     title: t("Colours the communes of the ethnic-minority and mountain areas by their 2026–2030 region (khu vực I, II, III; III: especially disadvantaged), as listed by the Ministry of Ethnic and Religious Affairs"),
     get: () => state.kv,

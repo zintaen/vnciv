@@ -263,7 +263,7 @@ export function install(app) {
 
   set(true); // on by default (Anh, 2026-11-28); a layers= link without it turns it off as the toggle arrives
   app.ui?.addMapToggle?.({
-    id: "daynight", group: "display", icon: "🌓", default: true,
+    id: "daynight", group: "display", icon: "🌓", default: true, nature: "modelled", natureNote: "The sun's position is computed; the night lights are derived from population, not satellite data",
     label: t("Day–night"),
     title: t("Shades the map by the real position of the sun right now, with a Vietnam-time clock. The night lights are derived from population density (WorldPop), not satellite data."),
     get: () => on,

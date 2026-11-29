@@ -32,7 +32,7 @@ export function install(app) {
 
   for (const t of TOGGLES) {
     app.ui.addMapToggle({
-      id: t.id, label: tr(t.label), icon: t.icon, title: tr(t.title), default: t.def, group: t.group,
+      id: t.id, label: tr(t.label), icon: t.icon, title: tr(t.title), default: t.def, group: t.group, nature: t.nature || "measured",
       get: () => on[t.id],
       set: (v) => {
         on[t.id] = !!v;

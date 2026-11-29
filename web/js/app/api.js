@@ -668,6 +668,8 @@ const MENU_DEFAULT = { "btn-video": "share", "btn-data-m": "data", "btn-minimap"
  *   panel's last section (in DISPLAY_ORDER), never counted on the Map button, and presets never touch it.
  *   `options: [{value, label}]` makes it a radio row instead of a switch (a setting with more than two states, such as
  *   the palette): get() → the current value, set(value); never in the hash.
+ *   `nature: "measured" | "modelled" | "illustrative"` (+ `natureNote`): what the layer shows (app/provenance.js);
+ *   every layer declares it (tests/test_licence.py); the panel shows a badge for modelled and illustrative ones.
  *   `action: true` makes it a button row that opens a panel (a switch never opens one, round 16 #18): a click calls
  *   set(!get()); get() → whether its panel is open (shown as pressed). Never in the hash, never counted, presets skip it.
  * app.ui.setMapToggle(id, on) → bool       switch one from code, as the panel would (false if no such toggle)
@@ -761,15 +763,15 @@ export function createMapToggles({ hash, onChange }) {
       const items = list.filter((t) => t.group === g);
       if (g === "display") items.sort((a, b) => drank(a) - drank(b));
       const label = !g ? "" : GROUPS[g] ? tr(GROUPS[g]) : items.find((t) => t.groupLabel)?.groupLabel || tr(g);
-      return { id: g, label, items: items.map((t) => ({ id: t.id, label: t.label, icon: t.icon, title: t.title, on: isOn(t), hash: t.hash, action: t.action,
+      return { id: g, label, items: items.map((t) => ({ id: t.id, label: t.label, icon: t.icon, title: t.title, on: isOn(t), hash: t.hash, action: t.action, nature: t.nature, natureNote: t.natureNote,
         ...(t.options ? { options: t.options, value: valueOf(t) } : {}) })) };
     });
   }
 
-  function add({ id, label, icon: ic = "", get, set, title = "", default: def, group = "", groupLabel = "", hash: inHash = true, preset: inPreset = true, options = null, action = false } = {}) {
+  function add({ id, label, icon: ic = "", get, set, title = "", default: def, group = "", groupLabel = "", hash: inHash = true, preset: inPreset = true, options = null, action = false, nature = "", natureNote = "" } = {}) {
     if (!id || typeof get !== "function" || typeof set !== "function") throw new Error("addMapToggle({id, label, icon, get, set})");
     const t = { id: String(id), label: label || String(id), icon: ic, title, group: group ? String(group) : "", groupLabel: groupLabel ? String(groupLabel) : "",
-      get, set, def: false, hash: inHash !== false && !options && !action, action: !!action,
+      get, set, def: false, hash: inHash !== false && !options && !action, action: !!action, nature: String(nature || ""), natureNote: String(natureNote || ""),
       keep: inPreset === false || !!action || group === "display" || PRESET_KEEP.includes(String(id)),
       options: Array.isArray(options) && options.length ? options.map((o) => ({ value: String(o.value), label: String(o.label ?? o.value) })) : null };
     t.def = def === undefined ? isOn(t) : !!def;
@@ -819,7 +821,7 @@ export function createMapToggles({ hash, onChange }) {
     applyPreset,
     preset,
     flip: (id) => { const t = toggles.get(String(id)); return t ? setToggle(t.id, !isOn(t)) : false; },
-    list: () => [...toggles.values()].map((t) => ({ id: t.id, label: t.label, on: isOn(t), ...(t.options ? { value: valueOf(t) } : {}) })),
+    list: () => [...toggles.values()].map((t) => ({ id: t.id, label: t.label, on: isOn(t), nature: t.nature, ...(t.options ? { value: valueOf(t) } : {}) })),
     sections,
     /** How many map layers (not preferences) are on, and how many there are. */
     count: () => { const l = hashed().filter((t) => t.group !== "display"); return { on: l.filter(isOn).length, total: l.length }; },

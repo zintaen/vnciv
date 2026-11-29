@@ -21,6 +21,15 @@ import zlib
 from ..store import WEB, load_web
 
 
+def lens_nature(l):
+    """{nature, nature_note?}: the lens's own, else its source's (registry `nature`), else "measured"."""
+    from ..sources import BY_ID
+    src = BY_ID.get(l.get("source"), {})
+    n = l.get("nature") or src.get("nature") or "measured"
+    note = l.get("nature_note") or (src.get("nature_note") if n == src.get("nature") else None)
+    return {"nature": n, **({"nature_note": note} if note else {})}
+
+
 def pack(L=None, out=WEB):
     L = L if L is not None else load_web("lenses.json")
     d = out / "lens"
@@ -33,7 +42,7 @@ def pack(L=None, out=WEB):
     for p in d.glob("*.json"):  # a lens that was removed
         if p.stem not in ids:
             p.unlink()
-    index = {**L, "lenses": [{k: v for k, v in l.items() if k != "values"} for l in L["lenses"]]}
+    index = {**L, "lenses": [{k: v for k, v in l.items() if k != "values"} | lens_nature(l) for l in L["lenses"]]}
     (out / "lenses_index.json").write_text(dump(index))
 
 

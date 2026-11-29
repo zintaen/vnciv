@@ -374,6 +374,7 @@ export function install(app) {
 
   app.ui.addMapToggle({
     id: "sealevel", label: t("Sea level rise"), icon: "l-wave", group: "Environment", groupLabel: t("Sea level rise"), default: false,
+    nature: "modelled", natureNote: "A scenario from coarse elevation, not a forecast",
     title: t("Land hexes at or below a chosen sea level (ETOPO1): an exposure indicator, not a forecast"),
     get: () => on,
     set(val) {

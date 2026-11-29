@@ -61,6 +61,11 @@ import { smoothRegions, patchOf } from "./base.js";
 
 /** Below this hex radius (css px) no terrain art is drawn at all (map.js checks it too). */
 export const GLYPHS_MIN_RPX = 7;
+/** Hex radius (css px) past which upright stamps keep their on-screen size (see drawTerrainGlyphs). */
+export const GROW_RPX = 90;
+const PLANT_SUB = 0.25; // street zoom: the size of a cell copy in the planting lattice (≈ 16 copies a cell)
+const PLANT_KEEP = 0.4; // the share of a cell's stamps each copy keeps (a different share per copy)
+const AREA_ART = new Set(["suburbBuild"]);
 
 /** Sprite cache counters, for profiling ({count, pixels, hits, misses, painted ms}). */
 export const terrainArtStats = spriteStats;
@@ -93,6 +98,23 @@ export function drawTerrainGlyphs(ctx, cells, w, { Rpx, s, lod, bridges } = {}) 
   bridges = bridges ?? !(Array.isArray(cells) && cells.length === 1);
   const env = { w, R, Rpx, lod, upx, bridges, ground: null, upright: null, memo: new Map() };
   const plans = planCache(w, `${lod}|${upx}|${Rpx}|${bridges}`);
+  // Denser planting at street zoom: past GROW_RPX the upright stamps stop growing (below), so a cell's composition
+  // would thin out to a few small stamps in a big hex. From GROW_RPX to twice that it cross-fades into a lattice of
+  // copies of the cell scaled by PLANT_SUB, fixed on the map (jittered; each copy leaves out a different few), so
+  // forests, ranges and villages keep their density and nothing moves with the zoom.
+  const u = Rpx <= GROW_RPX ? 0 : Math.min(1, (Rpx - GROW_RPX) / GROW_RPX), fade = u * u * (3 - 2 * u);
+  let lattice = null;
+  if (fade > 0 && bridges) {
+    lattice = [];
+    const r = R * PLANT_SUB, dx = r * Math.sqrt(3), dy = r * 1.5, n = Math.ceil(1 / PLANT_SUB);
+    for (let j = -n; j <= n; j++) for (let k = -n; k <= n; k++) {
+      const ox = dx * (k + j / 2), oy = dy * j;
+      // jittered, so the copies never line up into a visible grid
+      const q = lattice.length;
+      if (Math.hypot(ox, oy) <= R * (1 - PLANT_SUB * 0.5)) lattice.push([ox + (hash01(q, 951) - 0.5) * 0.7 * r, oy + (hash01(q, 952) - 0.5) * 0.6 * r]);
+    }
+  }
+  const gl = PLANT_SUB;
   for (const i of cells) {
     let pl = plans.get(i);
     if (!pl) {
@@ -103,18 +125,38 @@ export function drawTerrainGlyphs(ctx, cells, w, { Rpx, s, lod, bridges } = {}) 
       plans.set(i, pl);
     }
     for (const st of pl.g) ground.push(st);
-    for (const st of pl.u) upright.push(st);
+    if (lattice) { // street zoom: the cell's upright art again on a finer lattice, each copy scaled about the cell
+      const cx = w.grid.cx(i), cy = w.grid.cy(i);
+      for (const st of pl.u) {
+        if (AREA_ART.has(STAMP_KIND.get(st.spr.canvas))) upright.push(st);
+        else if (fade < 1) upright.push({ ...st, a: st.a * (1 - fade) });
+      }
+      let c = 0;
+      for (const [ox, oy] of lattice) for (let m = 0, c0 = c++; m < pl.u.length; m++) {
+        const st = pl.u[m];
+        if (AREA_ART.has(STAMP_KIND.get(st.spr.canvas))) continue;
+        if (hash01(i * 64 + c0, 953 + m) > PLANT_KEEP) continue; // each copy keeps a different few: no two alike
+        const x = cx + ox + (st.x - cx) * gl, y = cy + oy + (st.y - cy) * gl;
+        upright.push({ spr: st.spr, x, y, k: st.k, a: st.a * fade, z: y });
+      }
+    } else for (const st of pl.u) upright.push(st);
   }
   upright.sort((a, b) => a.z - b.z);
   // Stamps wholly outside the canvas are skipped (the visible range includes a margin of cells).
   const vis = visibleBounds(ctx);
+  // Upright art (trees, hills, mountains, houses) stops growing past GROW_RPX: closer in it keeps its size on screen,
+  // shrunk about its base point, so a tree never becomes a 500 px blot at street zoom. Ground art and the suburb
+  // blocks (drawn to fit their ground patch) keep scaling with the land.
+  const grow = Math.min(1, GROW_RPX / Rpx);
   let alpha = -1;
   for (const list of [ground, upright]) {
+    const shrink = list === upright && grow < 1;
     for (const st of list) {
-      const spr = st.spr, x0 = st.x + spr.x0 * st.k, y0 = st.y + spr.y0 * st.k;
-      if (vis && (x0 > vis.x1 || y0 > vis.y1 || x0 + spr.w * st.k < vis.x0 || y0 + spr.h * st.k < vis.y0)) continue;
+      const spr = st.spr, k = shrink && !AREA_ART.has(STAMP_KIND.get(spr.canvas)) ? st.k * grow : st.k;
+      const x0 = st.x + spr.x0 * k, y0 = st.y + spr.y0 * k;
+      if (vis && (x0 > vis.x1 || y0 > vis.y1 || x0 + spr.w * k < vis.x0 || y0 + spr.h * k < vis.y0)) continue;
       if (st.a !== alpha) ctx.globalAlpha = alpha = st.a;
-      drawSprite(ctx, spr, st.x, st.y, st.k);
+      drawSprite(ctx, spr, st.x, st.y, k);
     }
   }
   ctx.restore();
@@ -177,13 +219,18 @@ function drawTextures(ctx, cells, w, s, dpr, lod, Rpx) {
   // Seamless base (render/art/base.js, terrain view): each family is one region with a soft curved outline, the same
   // for every view, instead of the visible hexes' outlines (phase K).
   const smooth = w.smoothBase ? smoothRegions(w, "tex", (i) => (w.water[i] ? null : texFamily(w, i) + (owner[i] === FOREIGN ? "|f" : ""))) : null;
-  if (smooth) for (const i of cells) if (!w.water[i]) groups.set(texFamily(w, i) + (owner[i] === FOREIGN ? "|f" : ""), null);
-  else for (const i of cells) {
-    if (w.water[i] || isFieldCell(w, i, Rpx)) continue; // fields are opaque: no texture under them
-    const key = texFamily(w, i) + (owner[i] === FOREIGN ? "|f" : "");
-    let list = groups.get(key);
-    if (!list) groups.set(key, (list = []));
-    list.push(i);
+  // (braced: an unbraced `if (smooth) for … if (…) …; else for …` hangs the else on the inner if, which re-ran the
+  // whole loop once per water cell in view: ~1–3 s per render at country zoom)
+  if (smooth) {
+    for (const i of cells) if (!w.water[i]) groups.set(texFamily(w, i) + (owner[i] === FOREIGN ? "|f" : ""), null);
+  } else {
+    for (const i of cells) {
+      if (w.water[i] || isFieldCell(w, i, Rpx)) continue; // fields are opaque: no texture under them
+      const key = texFamily(w, i) + (owner[i] === FOREIGN ? "|f" : "");
+      let list = groups.get(key);
+      if (!list) groups.set(key, (list = []));
+      list.push(i);
+    }
   }
   // Pattern pixels are device pixels at the nearest power-of-two zoom, so brush strokes keep roughly the same
   // screen size at every zoom while staying anchored to the ground.

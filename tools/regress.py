@@ -18,6 +18,7 @@ ready (the load condition, default READY), steps, and expect (a JS expression th
 ("download", selector) (file name in window.__dl).
 """
 import http.server
+import json
 import os
 import sys
 import threading
@@ -195,6 +196,18 @@ OVERLAP_STATES = [  # (name, link, js run after the load)
 ]
 
 
+def sweep(name, frames, expect, vp=(1440, 900)):
+    """A seamless-map check (tools/sweep2d.py's probe, web/dev/sweep.js): renders each frame {x, y, s} (map units, css px
+    per unit) and records what was drawn; `expect` sees them as F[0], F[1], … (and G(f): the largest upright terrain
+    stamp of frame f, css px)."""
+    frames_js = json.dumps(frames)
+    return dict(name=f"sweep: {name}", vp=vp,
+                steps=[("js", f"import('./dev/sweep.js').then(async (m) => {{ const F = []; for (const o of {frames_js}) F.push(await m.frame(o)); window.__SW = F; }})"),
+                       ("until", "!!window.__SW", 120000)],
+                expect=f"((F) => {{ const G = (f) => Math.max(0, ...Object.entries(f.biggest || {{}}).filter(([k]) => /^step:40:/.test(k) && !/:(coffee|cracks|ice|marsh|meadow|pasture|pond|suburbGround|suburbBuild)$/.test(k)).map(([, v]) => v));"
+                       f" return ({expect}) || (console.log(JSON.stringify(F.map((f) => ({{cam: f.cam, err: f.error, seams: f.seams?.length, flat: f.holes?.flat, labels: f.overlaps?.labels.length, big: f.biggest, ms: f.staticMs}})))), false); }})(window.__SW)")
+
+
 def overlaps(w, h):
     steps = []
     # phones: a sheet opened over the province sheet stacks on it on purpose (the season calendar, like a dock; its
@@ -253,6 +266,34 @@ CHECKS = [
                 ("js", "import('./js/ext/world/index.js').then((m) => { window.__V = [100, 110, 140, 170, 1000].map(m.veilAlpha); })"), ("wait", 500)],
          expect="__app.staticLayers().find((l) => l.id === 'streets').z > 60 && __V[0] === 0 && __V[1] === 0 && __V[2] > 0 && __V[2] < 1 "
                 "&& __V[3] === 1 && __V[4] === 1 && __app.streets.shown > 100 || (console.log(JSON.stringify(window.__V), __app.streets?.shown), false)"),
+    # seamless map (tools/sweep2d.py): the scene square's veil and streets fade out (no box edge), terrain stamps and
+    # close-zoom animals stop growing past hex radius 90 px, the shallows round Hoàng Sa and the shelf have no hex outline,
+    # the national view has no label on a label, and the country-zoom render stays fast (it was 1.6 s: a dangling else)
+    sweep("the closest zooms over Hà Nội's scene square: no straight seams, no stamp or animal bigger than its zoom calls for",
+          [dict(x=4131, y=1511, s=40), dict(x=4131, y=1511, s=12), dict(x=4339.2, y=602.2, s=10)],
+          "F.every((f) => !f.error && f.seams.length === 0 && G(f) <= 220 && (f.biggest.hexlife ?? 0) <= 96)"),
+    sweep("Hoàng Sa and the shelf: no hex outline round the islands, no blank blocks on the shelf and coast (fewer than 6 flat 24 px blocks; open sea far out may be flat between wave marks); the world's edge fades",
+          [dict(x=7608, y=3571, s=3.2), dict(x=7109, y=2934, s=0.3), dict(x=4056.6, y=7751.2, s=0.3)],
+          "F.every((f) => !f.error && f.seams.length === 0) && F.slice(1).every((f) => f.holes.flat < 6)"),
+    sweep("the national view: no label on another label; the country zoom renders the static map well under a second",
+          [dict(x=5921.4, y=4500, s=0.0907), dict(x=4056.6, y=3416.2, s=0.3)],
+          "F.every((f) => !f.error) && F[0].overlaps.labels.length === 0 && F[1].staticMs < 600"),
+    sweep("icons of different layers never sit on each other (the shared declutter, app/declutter.js)",
+          [dict(x=4056.6, y=1248.8, s=0.3), dict(x=4131, y=1511, s=3.2), dict(x=4550, y=7199, s=3.2)],
+          "F.every((f) => !f.error) && F.reduce((n, f) => n + f.overlaps.markers.length, 0) <= 6"),
+    sweep("Hoàng Sa's islets are drawn from their OpenStreetMap outlines (islands2d), not as hex pills",
+          [dict(x=7560, y=3702, s=3.2)],
+          "!F[0].error && F[0].seams.length === 0 && (__app.islands2d?.count ?? 0) > 1000"),
+    # progressive static paint on a phone (main.js renderStaticSoon / pan prefetch, render/map.js glyph and city steps,
+    # STATIC_DPR 2): a fast drag over the region zoom never blocks the main thread for long (origin/main: ~340 ms)
+    dict(name="phone: a drag at region zoom never blocks the main thread for long (progressive static paint)", vp=(390, 844), phone=True,
+         url="#at=4131,1511,25",
+         steps=[("wait", 4000),
+                ("js", "(async () => { const cam = __app.cam, lt = []; new PerformanceObserver((l) => { for (const e of l.getEntries()) lt.push(e.duration); }).observe({ type: 'longtask' });"
+                       " const raf = () => new Promise((r) => requestAnimationFrame(r)); for (let k = 0; k < 24; k++) { cam.x += 50 / cam.scale; __app.requestDraw(); await raf(); await raf(); }"
+                       " await new Promise((r) => setTimeout(r, 1500)); window.__LT = Math.max(0, ...lt); })()"),
+                ("until", "window.__LT != null", 30000)],
+         expect="window.__LT < 200 || (console.log('longest task', __LT), false)"),
     idle("idle: an advisor stops drawing when unfocused and wakes on focus", "#advisor=land"),
     # round 20: the overlay states (all 0 frames unfocused then; a running timelapse plays on, like a video)
     idle("idle: a journey stops drawing when unfocused and wakes on focus", "#journey=bao2025&js=3"),
@@ -715,8 +756,8 @@ def run(browser, c):
                 pg.wait_for_timeout(250)
             elif kind == "focus":
                 pg.focus(arg)
-            elif kind == "until":
-                pg.wait_for_function(arg, timeout=15000)
+            elif kind == "until":  # ("until", expr[, ms])
+                pg.wait_for_function(arg, timeout=step[2] if len(step) > 2 else 15000)
             elif kind == "settle":
                 pg.wait_for_function(SETTLED, timeout=15000)
                 pg.wait_for_timeout(900)

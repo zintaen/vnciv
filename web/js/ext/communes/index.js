@@ -130,7 +130,7 @@ function drawNames(ctx, vp, o, m) {
     if ((c.x1 - c.x0) * o.s < wd * 0.8) continue;
     const [x, y] = o.toScreen(c.x, c.y);
     const b = [x - wd / 2 - 2, y - px * 0.6, x + wd / 2 + 2, y + px * 0.6];
-    if (placed.some((p) => b[0] < p[2] && p[0] < b[2] && b[1] < p[3] && p[1] < b[3])) continue;
+    if (placed.some((p) => b[0] < p[2] && p[0] < b[2] && b[1] < p[3] && p[1] < b[3]) || o.taken?.(...b)) continue; // (o.taken: a city plate's place)
     placed.push(b);
     o.label?.(...b);
     ctx.strokeStyle = STYLE.halo;

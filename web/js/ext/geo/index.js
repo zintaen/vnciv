@@ -116,7 +116,7 @@ function riversLayer(app, st) {
       o.screen();
       const W = ctx.canvas.width / (o.dpr || 1), H = ctx.canvas.height / (o.dpr || 1);
       const placed = boxes(st, vp);
-      const free = (b) => !placed.some((p) => b[0] < p[2] && p[0] < b[2] && b[1] < p[3] && p[1] < b[3]);
+      const free = (b) => !placed.some((p) => b[0] < p[2] && p[0] < b[2] && b[1] < p[3] && p[1] < b[3]) && !o.taken?.(...b);
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       ctx.lineJoin = "round";
@@ -140,12 +140,19 @@ function riversLayer(app, st) {
             // try the slot's centre, then a little either side, until one is straight enough and free
             for (const off of [0, 0.18, -0.18, 0.34, -0.34]) {
               const at = ((k + 0.5 + off) * L) / n;
+              // (zoomed in a river runs far off screen: skip the slots whose spot is not near the canvas before laying
+              // out the letters; this was most of the layer's time at street zoom)
+              let lo = 0, hi = cum.length - 1;
+              while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (cum[mid] < at) lo = mid; else hi = mid; }
+              const q = P[lo];
+              if (q[0] < -tw || q[0] > W + tw || q[1] < -tw || q[1] > H + tw) continue;
               const pl = placeAlong(ctx, P, cum, at, text, px * 0.62);
               if (!pl) continue;
               const b = pl.box, mid = pl.glyphs[pl.glyphs.length >> 1];
               if (!inVietnam(app, mid[1] / o.s + vp.x0, mid[2] / o.s + vp.y0)) continue; // label the river in Vietnam
               if (b[2] < 0 || b[0] > W || b[3] < 0 || b[1] > H || !free(b)) continue;
               placed.push(b);
+              o.label?.(...b);
               for (const [ch, x, y, ang] of pl.glyphs) {
                 ctx.save();
                 ctx.translate(x, y);
@@ -349,6 +356,8 @@ function pointLayer(app, k, st) {
         if (o.Rpx < k.minRpx(r)) continue;
         const px = r.x * s, py = r.y * s, gx = Math.floor(px / gap), gy = Math.floor(py / gap);
         if (near(gx, gy, px, py)) continue;
+        const hr = (size * 0.4) / s; // (the map's shared declutter: not on another layer's icon or a label)
+        if (o.claim && !o.claim(r.x - hr, r.y - hr, r.x + hr, r.y + hr)) continue;
         const key = gx * 100003 + gy;
         (grid.get(key) || grid.set(key, []).get(key)).push([px, py]);
         const [sx, sy] = o.toScreen(r.x, r.y);
@@ -359,7 +368,7 @@ function pointLayer(app, k, st) {
           ctx.font = `600 ${fs}px ${k.id === "peaks" ? SERIF : SANS}`;
           const tw = ctx.measureText(text).width, ly = sy + size / 2 + fs * 0.75;
           const b = [sx - tw / 2 - 2, ly - fs * 0.6, sx + tw / 2 + 2, ly + fs * 0.6];
-          if (labels.some((p) => b[0] < p[2] && p[0] < b[2] && b[1] < p[3] && p[1] < b[3])) continue;
+          if (labels.some((p) => b[0] < p[2] && p[0] < b[2] && b[1] < p[3] && p[1] < b[3]) || o.taken?.(...b)) continue; // (o.taken: a city plate's place)
           labels.push(b);
           o.label?.(...b);
           ctx.strokeStyle = "rgba(255,248,230,.9)"; ctx.lineWidth = 3; ctx.strokeText(text, sx, ly);

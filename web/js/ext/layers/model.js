@@ -77,7 +77,7 @@ export const SITE_RULES = {
   },
   wonder: {
     minRpx: () => 2.4,
-    size: (rank, Rpx) => clamp(Rpx * 1.3, rank <= 5 ? 15 : 13, 88),
+    size: (rank, Rpx) => clamp(Rpx * 1.3, rank <= 5 ? 15 : 13, 72), // (72: the drawn glyph, ~1.3× this, stays under ~96 px)
   },
 };
 

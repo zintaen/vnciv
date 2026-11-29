@@ -15,18 +15,23 @@ import { t, lang } from "../../i18n.js";
 
 const inVp = (it, vp, padKm) => it.x > vp.x0 - padKm && it.x < vp.x1 + padKm && it.y > vp.y0 - padKm && it.y < vp.y1 + padKm;
 
-/** Draw a list of sites with their painter (world transform, sizes from css px). */
-function drawSites(ctx, vp, o, list, paint) {
+/** Draw a list of sites with their painter (world transform, sizes from css px). Each claims its box first (the
+ *  map's shared declutter, o.claim): a site under another layer's icon or a label is left out, and `hidden` keeps it
+ *  out of the hit test too. */
+function drawSites(ctx, vp, o, list, paint, hidden) {
   const s = vp.s;
   const pad = 90 / s;
   for (const it of list) {
     if (!inVp(it, vp, pad)) continue;
-    const size = siteSize(it, o.Rpx) / s;
+    const size = siteSize(it, o.Rpx) / s, r = size * 0.65; // (the drawn glyph, with its plinth and shadow, is wider than its nominal size)
+    if (o.claim && !o.claim(it.x - r, it.y - 1.4 * r, it.x + r, it.y + r)) { hidden.add(it); continue; } // (the glyph stands a little above its point)
+    hidden.delete(it);
     if (it.dim) ctx.globalAlpha = 0.5;
     paint(it, size);
     ctx.globalAlpha = 1;
   }
 }
+const shown = (list, hidden) => (hidden.size ? list.filter((it) => !hidden.has(it)) : list);
 
 export function makeLayers(model, on, { tips = {}, app = null } = {}) {
   const m = model;
@@ -96,7 +101,7 @@ export function makeLayers(model, on, { tips = {}, app = null } = {}) {
     tooltip: (it) => tips.range?.(it.data, m) ?? null,
   };
   const hubs = {
-    id: "hubs", z: 65, minRpx: 10,
+    id: "hubs", z: 67, minRpx: 10, // (z: wonders, forts, then hubs claim their spots, render/map.js o.claim)
     visible: () => !!on.hubs && (m.ports.length > 0 || m.airports.length > 0),
     sig: ver,
     list: (Rpx) => visibleSites(m, "hubs", [...m.ports, ...m.airports], Rpx),
@@ -104,10 +109,11 @@ export function makeLayers(model, on, { tips = {}, app = null } = {}) {
       drawSites(ctx, vp, o, hubs.list(o.Rpx), (it, size) => {
         if (it.kind === "port") drawPort(ctx, it.x, it.y, size, { tier: it.tier, type: it.data.type });
         else drawAirport(ctx, it.x, it.y, size, { tier: it.tier });
-      });
+      }, hubs.hidden);
     },
     warm(ctx, vp, w, o) { hubs.draw(ctx, vp, w, o); },
-    hit: (x, y, Rpx) => hitSites(hubs.list(Rpx), x, y, Rpx, grid()),
+    hidden: new Set(),
+    hit: (x, y, Rpx) => hitSites(shown(hubs.list(Rpx), hubs.hidden), x, y, Rpx, grid()),
     tooltip: (it) => moved(it, (it.kind === "port" ? tips.port?.(it.data, m) : tips.airport?.(it.data, m)) ?? null),
   };
   const forts = {
@@ -118,24 +124,26 @@ export function makeLayers(model, on, { tips = {}, app = null } = {}) {
     draw(ctx, vp, w, o) {
       drawSites(ctx, vp, o, forts.list(o.Rpx), (it, size) => {
         drawFort(ctx, it.fort, it.x, it.y, size, { tier: it.tier, joint: !!it.data.joint, muted: !!it.muted, coastal: it.coastal, airfield: !!it.airfield });
-      });
+      }, forts.hidden);
     },
     warm(ctx, vp, w, o) { forts.draw(ctx, vp, w, o); },
-    hit: (x, y, Rpx) => hitSites(forts.list(Rpx), x, y, Rpx, grid()),
+    hidden: new Set(),
+    hit: (x, y, Rpx) => hitSites(shown(forts.list(Rpx), forts.hidden), x, y, Rpx, grid()),
     tooltip: (it) => moved(it, tips.fort?.(it.data, m) ?? null),
   };
   const wonders = {
-    id: "wonders", z: 67, minRpx: 2.4,
+    id: "wonders", z: 65, minRpx: 2.4,
     visible: () => !!on.wonders && m.wonders.length > 0,
     sig: ver,
     list: (Rpx) => visibleSites(m, "wonders", m.wonders, Rpx),
     draw(ctx, vp, w, o) {
       drawSites(ctx, vp, o, wonders.list(o.Rpx), (it, size) => {
         drawWonder(ctx, it.wkind, it.x, it.y, size, { variant: it.variant, motif: it.motif, rank: it.data.rank });
-      });
+      }, wonders.hidden);
     },
     warm(ctx, vp, w, o) { wonders.draw(ctx, vp, w, o); },
-    hit: (x, y, Rpx) => hitSites(wonders.list(Rpx), x, y, Rpx, grid()),
+    hidden: new Set(),
+    hit: (x, y, Rpx) => hitSites(shown(wonders.list(Rpx), wonders.hidden), x, y, Rpx, grid()),
     tooltip: (it) => moved(it, tips.wonder?.(it.data, m) ?? null),
   };
   const trade = {

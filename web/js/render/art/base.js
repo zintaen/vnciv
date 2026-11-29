@@ -17,6 +17,7 @@ import { makePattern } from "./sprites.js";
 
 const PX_PER_HEX = 3; // raster pixels across a hex (flat to flat)
 const BLUR_PASSES = 3;
+const SEA_PX = 2, SEA_BLUR_PASSES = 8; // the sea's: coarser, blurred over ≈ a hex (σ 2.3 px) so depth steps lose their hex scallops; ~30 ms once
 const FIELD_RPX = [3, 5.5]; // hex radius (css px) over which the field fades in // box blur radius 1, three times: ≈ a gaussian of 1.4 px (≈ half a hex)
 const cache = new WeakMap(); // world → {cols, F}: the terrain field, and the last lens field
 
@@ -31,6 +32,27 @@ export function baseField(w, cols = w.terrainColors) {
   // a lens field is rebuilt per lens and band (the legend's band drag): coarser, so a rebuild stays cheap
   if (c.lensCols !== cols) { c.lensCols = cols; c.lens = buildField(w, cols, 2); }
   return c.lens;
+}
+
+/** The same kind of raster over the sea (open sea and coastal water, not lakes), blurred over about a hex: water.js
+ *  draws it over the sea tiles so depth changes (the shallows round the coast and the islands) have no hex steps. */
+export const isSea = (w) => (i) => w.water[i] === 1 || w.water[i] === 2;
+export function seaField(w) {
+  let c = cache.get(w);
+  if (!c) cache.set(w, (c = { terrain: null, lens: null, lensCols: null }));
+  return c.sea === undefined ? (c.sea = buildField(w, w.terrainColors, SEA_PX, isSea(w), SEA_BLUR_PASSES)) : c.sea;
+}
+
+/** Draw a field's part under the view (world transform), scaled up with bilinear smoothing. */
+export function blitField(ctx, F, vp) {
+  const { canvas, k } = F, pad = 2;
+  const sx = Math.max(0, Math.floor(vp.x0 * k) - pad), sy = Math.max(0, Math.floor(vp.y0 * k) - pad);
+  const ex = Math.min(canvas.width, Math.ceil(vp.x1 * k) + pad), ey = Math.min(canvas.height, Math.ceil(vp.y1 * k) + pad);
+  if (ex <= sx || ey <= sy) return false;
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(canvas, sx, sy, ex - sx, ey - sy, sx / k, sy / k, (ex - sx) / k, (ey - sy) / k);
+  return true;
 }
 
 const GRAIN_S = [5, 16]; // css px per km over which the ground grain fades in (close zoom; the camera stops at 40)
@@ -51,8 +73,9 @@ function paintGrain(g, n) {
 }
 
 /** Pure part (tested in node): RGBA pixels of the field, width × height, at k px per map unit. */
-export function fieldPixels(w, PX = PX_PER_HEX, cols = w.terrainColors) {
+export function fieldPixels(w, PX = PX_PER_HEX, cols = w.terrainColors, keep = null, passes = BLUR_PASSES) {
   const { grid } = w, water = w.water;
+  keep ??= (i) => !water[i];
   const k = PX / grid.W;
   // the grid runs half a hex past the world's width on odd rows
   const W = Math.ceil(Math.max(w.raw.width, (grid.cols + 1) * grid.W) * k), H = Math.ceil(Math.max(w.raw.height, (grid.rows + 1) * grid.H) * k), n = W * H;
@@ -61,7 +84,7 @@ export function fieldPixels(w, PX = PX_PER_HEX, cols = w.terrainColors) {
     const my = (y + 0.5) / k;
     for (let x = 0; x < W; x++) {
       const i = grid.cellAt((x + 0.5) / k, my);
-      if (i < 0 || water[i]) continue;
+      if (i < 0 || !keep(i)) continue;
       const c = cols[i], p = y * W + x;
       r[p] = c[0]; g[p] = c[1]; b[p] = c[2]; a[p] = 1;
     }
@@ -84,10 +107,10 @@ export function fieldPixels(w, PX = PX_PER_HEX, cols = w.terrainColors) {
       }
     }
   }
-  // Box blur (radius 1) along x then y, BLUR_PASSES times, over the filled pixels only (open sea stays empty).
+  // Box blur (radius 1) along x then y, `passes` times, over the filled pixels only (open sea stays empty).
   const tmp = new Float32Array(n);
   const blur = (ch) => {
-    for (let pass = 0; pass < BLUR_PASSES; pass++) {
+    for (let pass = 0; pass < passes; pass++) {
       for (let y = 0; y < H; y++) {
         const o = y * W;
         for (let x = 0; x < W; x++) {
@@ -121,9 +144,9 @@ export function fieldPixels(w, PX = PX_PER_HEX, cols = w.terrainColors) {
   return { px, W, H, k };
 }
 
-function buildField(w, cols, PX = PX_PER_HEX) {
+function buildField(w, cols, PX = PX_PER_HEX, keep = null, passes = BLUR_PASSES) {
   if (typeof document === "undefined" || !cols) return null;
-  const { px, W, H, k } = fieldPixels(w, PX, cols);
+  const { px, W, H, k } = fieldPixels(w, PX, cols, keep, passes);
   const canvas = document.createElement("canvas");
   canvas.width = W; canvas.height = H;
   canvas.getContext("2d").putImageData(new ImageData(px, W, H), 0, 0);
@@ -138,17 +161,10 @@ export function drawBaseField(ctx, w, vp, cols = w.terrainColors) {
   if (fade <= 0) return false;
   const F = baseField(w, cols);
   if (!F) return false;
-  const { canvas, k } = F;
-  const pad = 2;
-  const sx = Math.max(0, Math.floor(vp.x0 * k) - pad), sy = Math.max(0, Math.floor(vp.y0 * k) - pad);
-  const ex = Math.min(canvas.width, Math.ceil(vp.x1 * k) + pad), ey = Math.min(canvas.height, Math.ceil(vp.y1 * k) + pad);
-  if (ex <= sx || ey <= sy) return false;
   ctx.save();
   ctx.clip(shoreRegions(w).land, "evenodd");
-  ctx.imageSmoothingEnabled = true;
-  ctx.imageSmoothingQuality = "high";
   ctx.globalAlpha = fade;
-  ctx.drawImage(canvas, sx, sy, ex - sx, ey - sy, sx / k, sy / k, (ex - sx) / k, (ey - sy) / k);
+  if (!blitField(ctx, F, vp)) { ctx.restore(); return false; }
   // Close up (to ~5 m per css px) the blended raster is many times its size: a ground grain at screen resolution
   // (specks of soil and grass, light and dark) keeps the land crisp. One pattern fill; anchored to the map.
   const grain = smooth(GRAIN_S[0], GRAIN_S[1], vp.s);

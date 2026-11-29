@@ -15,18 +15,18 @@ import * as K from "./cities.js";
 import { EMBED } from "../../app/embed.js";
 import { WALK, RUN, createLive } from "./live.js";
 import { touchInput, toYaw, KINDS as VKINDS } from "./drive/vehicle.js";
-import { isExpressway, orient, createCruise } from "./drive/cruise.js";
+import { worldAt, loadClockDocs, vnHour, rainLevel, freshWeather, STAGE_COLOR } from "../../core/clock.js";
+import { travel } from "./mode/travel.js";
+import { injectCss } from "./mode/css.js";
 
 const EMOTES = ["👋", "😀", "❤️", "👍", "🎉", "😮", "🙏", "📸"];
 const GREETS = ["Hello!", "Nice to meet you!", "Where are you from?", "Beautiful, isn't it?", "Shall we walk together?", "Thank you!", "See you later!", "Have fun!"];
 const KIND = { attraction: "Tourist attraction", museum: "Museum", monument: "Monument", memorial: "Memorial", place_of_worship: "Place of worship", landmark: "Landmark", university: "University" };
-const ICON = { rail: "🚆", air: "✈️", road: "🚌", ferry: "⛴️" };
 const RULE = { world_heritage: "World Heritage site", national_park: "National park", research_university: "National or regional university", landmark: "Landmark", special_national_relic: "Special national relic" };
 const GENS = [1950, 1960, 1970, 1980, 1990, 2000, 2010];
 const FRAME_MS = 1000 / 30; // (G5d: WALK 1.4 / RUN 3.8 m/s, live.js: the chibi gait's range, feet planted)
 const M_UNIT = 200; // metres per atlas map unit
 // the motorbike ban on expressways: Law 36/2024/QH15 on road traffic order and safety, Article 25(3) (in force 2025-01-01)
-const LAW36 = "https://thuvienphapluat.vn/van-ban/Giao-thong-Van-tai/Luat-Trat-tu-an-toan-giao-thong-duong-bo-2024-so-36-2024-QH15-444251.aspx";
 const wrapA = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const GFX = "vnciv-game-gfx"; // this browser's graphics choice: "fx" (effects on, the default) or "plain"
 const soundSaved = () => { try { return localStorage.getItem("vnciv-game-sound") === "on"; } catch { return false; } };
@@ -42,6 +42,8 @@ const PRIVACY = () => [
 let S = null; // the open session
 
 export const isOpen = () => !!S;
+/** Is this session still the open one? (for the split-out method groups, mode/*.js) */
+export const current = (s) => S === s;
 export async function open(app, opts = {}) {
   if (S) return S.focus();
   const probe = document.createElement("canvas");
@@ -529,11 +531,24 @@ class Session {
       this.world?.setPost(e.target.checked); this.resize(); this.render();
     });
   }
+  /** The world clock at this scene (core/clock.js worldAt, the same as the 2D atlas): the live GFS rain and cloud on
+   *  the sky, the month's rice stage on the country's paddies (living.json crop calendar). */
+  async applyClock(now) {
+    const docs = await loadClockDocs({ base: new URL("data/", document.baseURI).href }), C = this.C;
+    if (S !== this || !this.world || !C?.origin) return;
+    const w = worldAt(now, C.origin, docs);
+    this.clock = w;
+    const wx = freshWeather(w.weather); // missing or stale (core/clock.js): the neutral sky, no rain
+    this.world.setWeather({ rain: this.rainFix ?? (wx ? rainLevel(wx.mm) : 0), cloud: wx?.cloud ?? 0 });
+    if (w.rice) this.stream?.setColors?.({ 2: STAGE_COLOR[w.rice.stage] });
+    this.world.renderer.setClearColor(this.world.scene.background);
+  }
   /** Fix the hour (0–24, Vietnam time) instead of the clock; null = the clock again. */
   setHour(h) { this.hour = h == null ? null : +h; if (this.world) this.setDay(); }
   setDay() {
-    const d = new Date(), hour = this.hour ?? (d.getUTCHours() + 7 + d.getUTCMinutes() / 60) % 24; // Vietnam time
+    const now = Date.now(), hour = this.hour ?? vnHour(now); // Vietnam time (core/clock.js)
     this.world.setDay(hour);
+    this.applyClock(now);
     this.world.renderer.setClearColor(this.world.scene.background);
     clearTimeout(this.dayT);
     this.dayT = setTimeout(() => S && this.setDay(), 60e3);
@@ -766,154 +781,6 @@ class Session {
       <div class="gm-row"><button type="button" class="gm-btn" data-act="close-dialog">${esc(t("Close"))}</button></div>`);
   }
 
-  // --- travel: the legs of travel.json (rail along OSM track, domestic air routes, roads, ferries; distances estimated) --
-  async travelDialog() {
-    let tr = null;
-    try { tr = await K.loadTravel(); } catch { /* offline */ }
-    if (S !== this || !this.world || this.busy()) return;
-    const opts = L.legsFrom(tr?.legs, this.cityId, this.man.cities);
-    this.trips = opts;
-    // G5d: on a vehicle, road legs are driven in the world (drive/cruise.js) instead of taken by coach
-    const car = this.live.car, bike = car && VKINDS[car.st.kind].bike;
-    const drive = (o) => (car && o.leg.mode === "road" ? `<br><button type="button" class="gm-btn gm-trip gm-drive" data-drive="${opts.indexOf(o)}"${bike && isExpressway(o.leg) ? " disabled" : ""}>${bike ? "🛵" : "🚗"} ${esc(bike && isExpressway(o.leg) ? t("Motorbikes may not use expressways") : t("Drive there yourself"))}</button>` : "");
-    const how = (m, km) => ({ rail: t("by train, about {km} km", { km }), air: t("by plane, about {km} km", { km }), road: t("by road, about {km} km", { km }), ferry: t("by ferry, about {km} km", { km }) }[m] || `${km} km`);
-    this.dialog(`<h2>🚆 ${esc(t("Travel"))}</h2>
-      <p class="gm-muted">${esc(t("Routes to the neighbouring cities: railways along OpenStreetMap track, the domestic air routes listed in Wikipedia's airport articles, main roads and ferries from OpenStreetMap. Distances are estimates. You ride the whole way in the world, time compressed to about a minute. Walking, vehicles and these trips are the only ways to move (no teleport)."))}</p>
-      ${car ? `<p class="gm-muted">${esc(t("Riding or driving: on a road route you can drive there yourself, with ⏩ fast-forward (F) on the long stretches. Motorbikes may not use expressways (Law 36/2024/QH15 on road traffic order and safety, Article 25(3))."))} <a href="${LAW36}" target="_blank" rel="noopener">${esc(t("Source"))}</a></p>` : ""}
-      <ul class="gm-trips">${opts.map((o, i) => `<li><button type="button" class="gm-btn gm-trip" data-trip="${i}">${ICON[o.leg.mode] || "🚆"} <b>${esc(this.cityName(o.to))}</b> · ${esc(how(o.leg.mode, int(o.leg.km)))}${o.leg.via?.length ? ` · ${esc(o.leg.via.slice(0, 2).join(", "))}` : ""}</button>${drive(o)}</li>`).join("") || `<li>${esc(t("No route found in the data."))}</li>`}</ul>
-      <div class="gm-row"><button type="button" class="gm-btn" data-act="close-dialog">${esc(t("Close"))}</button></div>`, ".gm-trip");
-    this.$(".gm-dialog").querySelectorAll(".gm-trip").forEach((b) => b.addEventListener("click", () => (b.dataset.drive ? this.driveTrip(this.trips[+b.dataset.drive]) : this.trip(this.trips[+b.dataset.trip]))));
-  }
-  async trip(o) {
-    if (!o?.path?.length || this.busy()) return;
-    this.riding = true; // until the next scene has settled (or the trip failed)
-    try { await this.tripGo(o); } finally { this.riding = false; }
-  }
-  async tripGo(o) {
-    this.party?.trip(o); // G4b hook: the leader's party is asked to join
-    this.closeDialog(); this.closeCard(); this.live.talking?.close();
-    const app = this.app, mode = o.leg.mode;
-    this.keys.clear(); // (no keyup arrives while away)
-    // G5d: every mode is ridden in the world (ride.js): the train, coach, ferry or plane runs the whole leg on the
-    // streamed country layer under a chase camera, and the next scene is built where it stops (no cut, no teleport).
-    // The atlas fly-over below is left only for when the ride cannot be built.
-    if (this.world) {
-      if (this.live.car) { this.live.car.st.v = 0; this.live.getOff(this.me); } // (the vehicle stays parked at the station)
-      this.el.classList.add("gm-ride");
-      const note = (this.rideNote = document.createElement("div")); note.className = "gm-trip-note"; note.setAttribute("role", "status");
-      note.textContent = `${ICON[mode] || "🚆"} ${this.cityName()} → ${this.cityName(o.to)}`; document.body.appendChild(note);
-      let end = null;
-      try {
-        const R = await import("./ride.js");
-        const r = await R.createRide({ world: this.world, stream: this.stream, C: this.C, leg: o.leg, path: o.path.flat(), still: !app.motion?.enabled });
-        if (S !== this) { r.dispose(); return; }
-        this.me.visible = false;
-        r.mode = mode; r.label = note.textContent;
-        end = await new Promise((res) => { this.ride = r; this.rideDone = res; this.kick(); });
-        this.ride = null; this.rideDone = null; r.dispose();
-      } catch (e) { console.warn("game: ride", e); this.ride = null; }
-      note.remove(); this.el.classList.remove("gm-ride");
-      if (S !== this) return;
-      if (end) { // G3 hook: play.js scores trips along a leg
-        this.via = o.leg.id;
-        const ok = await this.enter(o.to, { arrive: { x: end.x, y: end.y, yaw: toYaw(end.h) } }).catch(() => false);
-        this.via = null;
-        if (!ok && S === this) this.me.visible = true; // the next scene did not load: still here, seen again
-        return;
-      }
-      this.me.visible = true;
-    }
-    this.stop();
-    this.el.classList.add("gm-away"); // the atlas shows through: the camera flies the route
-    app.motion?.pause?.(false, "game");
-    const xs = o.path.map((p) => p[0]), ys = o.path.map((p) => p[1]);
-    app.fitBounds?.(Math.min(...xs) - 30, Math.min(...ys) - 30, Math.max(...xs) + 30, Math.max(...ys) + 30, { ms: 600 });
-    const still = !app.motion?.enabled;
-    const ms = still ? 1500 : 4200, t0 = performance.now() + 600;
-    let p = 0;
-    const off = app.motion?.register?.({
-      id: "game-trip", z: 150, ambient: false, active: () => p < 1,
-      draw(ctx, cam, _a, f) {
-        p = still ? 1 : Math.max(0, Math.min(1, (performance.now() - t0) / ms));
-        ctx.save(); ctx.setTransform(f.dpr, 0, 0, f.dpr, 0, 0);
-        const sp = o.path.map(([x, y]) => cam.toScreen(x, y));
-        ctx.lineWidth = 3; ctx.strokeStyle = { rail: "#f0c040", air: "#9fd3ff", road: "#ffb070", ferry: "#7fe0d0" }[mode] || "#f0c040"; ctx.setLineDash(mode === "air" || mode === "ferry" ? [8, 6] : []);
-        ctx.beginPath(); sp.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.stroke(); ctx.setLineDash([]);
-        const P = L.pathOf(sp.flat()), at = L.along(P, P.len * p);
-        ctx.font = "26px system-ui"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(ICON[mode] || "🚆", at[0], at[1]);
-        ctx.restore();
-      },
-    });
-    app.requestDraw?.();
-    const toast = document.createElement("div"); toast.className = "gm-trip-note"; toast.setAttribute("role", "status");
-    toast.textContent = `${ICON[mode] || "🚆"} ${this.cityName()} → ${this.cityName(o.to)}`; document.body.appendChild(toast);
-    await new Promise((r) => setTimeout(r, ms + 700));
-    off?.(); toast.remove();
-    if (S !== this) return; // left during the trip: exit() already gave the atlas back
-    app.motion?.pause?.(true, "game");
-    this.el.classList.remove("gm-away");
-    this.via = o.leg.id; // G3 hook: play.js scores trips along a leg
-    await this.enter(o.to);
-    this.via = null;
-  }
-
-  /** One step of a ride (ride.js) in the loop: the streamed country under it, the chase camera; done → trip() goes on. */
-  rideStep(dt) {
-    const r = this.ride, st = r.step(dt);
-    this.stream.update(st.x, st.y, r.mode === "air" ? "air" : "fast");
-    this.world.tick((Date.now() / 1000) % 86400);
-    this.world.draw(80);
-    const txt = `${r.label} · ${int(st.km)} km`;
-    if (this.rideNote && this.rideNote.textContent !== txt) this.rideNote.textContent = txt;
-    if (st.done) this.rideDone?.(st);
-  }
-  /** G5d: drive a road leg in the world on the current vehicle: the cruise (drive/cruise.js) runs the leg's road at its
-   * speed limit, with fast-forward on the long stretches (F); the scene at the end is built where the road arrives. */
-  async driveTrip(o) {
-    const car = this.live.car;
-    if (!car || !o?.path?.length || this.busy()) return;
-    if (VKINDS[car.st.kind].bike && isExpressway(o.leg)) { this.toast(t("Motorbikes may not use expressways")); return; }
-    this.party?.trip(o);
-    this.closeDialog(); this.closeCard(); this.live.talking?.close(); this.keys.clear();
-    const leg = orient(o.leg, this.cityId, o.to), C = this.C;
-    // the road itself, draped on the terrain (as ride.js draws a coach's), and the heights the vehicle rides on
-    let xyz = null;
-    this.arriving = true; // (busy while the road is draped: no second trip meanwhile)
-    try {
-      const CO = await import("./country.js");
-      xyz = await Promise.race([CO.drapePath(Array.from(leg.path), { mode: "road", origin: C.map }).catch(() => null), new Promise((r) => setTimeout(() => r(null), 6000))]);
-    } catch { /* no draped road: the stream's heights */ } finally { this.arriving = false; }
-    if (S !== this || this.C !== C || !this.live.car) return;
-    const road = xyz && this.SM.roadMesh(xyz, this.world.base);
-    if (road) this.world.scene.add(road);
-    this.cruise = { o, c: createCruise({ legs: [leg], km: o.leg.km }, { group: VKINDS[car.st.kind].group, ff: true }), km: o.leg.km, xyz, k: 0, road, base: this.world.base };
-    this.toast(`${VKINDS[car.st.kind].bike ? "🛵" : "🚗"} ${this.cityName()} → ${this.cityName(o.to)} · ${t("F: fast-forward on / off")}`);
-    this.kick();
-  }
-  /** One cruise step: the vehicle on the leg (local metres of this scene's frame) → the ground height under it. */
-  cruiseStep(dt) {
-    const cr = this.cruise, st = cr.c.step(dt), [X, Y] = L.toLocal(this.C, st.x, st.y), h = this.C.half_m;
-    let g = Math.abs(X) < h && Math.abs(Y) < h ? this.world.ground(X, Y) : null;
-    if (g == null && cr.xyz) { // on the draped road: the nearest of its points ahead (a pointer that only moves on)
-      const P = cr.xyz, d = (k) => (P[3 * k] - X) ** 2 + (P[3 * k + 1] - Y) ** 2;
-      while (3 * cr.k + 5 < P.length && d(cr.k + 1) <= d(cr.k)) cr.k++;
-      g = P[3 * cr.k + 2] - cr.base + 0.45;
-    }
-    g ??= this.stream.heightAt(X, Y) ?? 0;
-    this.px = X; this.py = Y; this.ph = toYaw(st.h);
-    this.live.setCar(X, Y, st.h, st.done ? 0 : st.v, dt, g);
-    this.yaw += wrapA(this.ph - this.yaw) * Math.min(1, dt * 2);
-    const el = this.$(".gm-speed"), txt = `${int(st.km)} / ${int(cr.km)} km · ${Math.round(st.v * 3.6)} km/h${st.factor > 1.5 ? ` · ⏩ ×${Math.round(st.factor)}` : ""}`;
-    if (el.textContent !== txt) el.textContent = txt;
-    el.hidden = false; el.classList.remove("gm-over"); this.el.classList.toggle("gm-cruise", !st.done);
-    if (st.done) { // the road arrives: the next scene where it ends, still riding (no swap, no jump)
-      this.cruise = null; this.arriving = true; this.via = cr.o.leg.id; this.el.classList.remove("gm-cruise");
-      if (cr.road) { cr.road.removeFromParent(); cr.road.geometry.dispose(); cr.road.material.dispose(); }
-      this.enter(cr.o.to, { arrive: { x: st.x, y: st.y, yaw: this.ph }, car: this.live.car?.st.kind }).finally(() => { this.via = null; this.arriving = false; });
-    }
-    return g;
-  }
-
   // --- accounts (optional) -------------------------------------------------------------------------------------------------
   accountDialog(view) {
     if (this.online === false) return this.dialog(`<h2>🔑 ${esc(t("Account"))}</h2><p>${esc(t("Accounts and online play are only on atlasvn.online. Here you can still explore on your own; your character and stamps stay in this browser."))}</p><div class="gm-row"><button type="button" class="gm-btn" data-act="close-dialog">${esc(t("Close"))}</button></div>`);
@@ -1096,117 +963,10 @@ class Session {
   }
 }
 
+Object.assign(Session.prototype, travel);
+
 function errText(r) {
   if (r.status === 0 || !r.body) return t("No connection to the server. Try again.");
   return t(r.body.error || "Something went wrong. Try again later.");
 }
 
-function injectCss() {
-  if (document.getElementById("gm-css")) return;
-  const s = document.createElement("style");
-  s.id = "gm-css";
-  s.textContent = CSS;
-  document.head.appendChild(s);
-}
-const CSS = `
-.gm { position: fixed; inset: 0; z-index: 2000; background: #10161d; color: var(--ink, #efe4c6); font: 13px var(--sans, system-ui); overflow: hidden; touch-action: none; }
-.gm.gm-away { opacity: 0; pointer-events: none; transition: opacity .4s; }
-.gm.gm-ride > :not(.gm-c) { visibility: hidden; } .gm.gm-ride { pointer-events: none; }
-.gm-c { transition: opacity .35s; } .gm.gm-xfade .gm-c { opacity: 0; transition: opacity .15s; } html.no-motion .gm-c { transition: none; }
-.gm-speed { position: absolute; right: 12px; bottom: 120px; background: rgba(16,25,35,.86); color: #efe4c6; border: 1px solid #ecd08e88; border-radius: 8px; padding: 6px 10px; font: 600 14px system-ui; font-variant-numeric: tabular-nums; pointer-events: none; }
-.gm-cruise .gm-speed { pointer-events: auto; cursor: pointer; }
-.gm-speed.gm-over { border-color: #e74c3c; color: #ffb3a8; } .gm-speed[hidden] { display: none; }
-.gm-drive { margin-top: 4px; font-size: 13px; } .gm-drive[disabled] { opacity: .6; cursor: not-allowed; }
-.gm-c { position: absolute; inset: 0; width: 100%; height: 100%; display: block; outline: none; }
-.gm-btn { font: inherit; color: inherit; background: rgba(16,25,35,.86); border: 1px solid var(--line, #c9a45c88); border-radius: 8px; padding: 7px 10px; cursor: pointer; min-height: 36px; }
-.gm-btn:hover, .gm-btn:focus-visible { border-color: var(--gold-bright, #ecd08e); outline: none; box-shadow: 0 0 0 2px #ecd08e55; }
-.gm-primary { background: #6b4f16; border-color: #ecd08e; }
-.gm-warn { background: #6e2318; }
-.gm-top { position: absolute; top: 8px; left: 8px; right: 8px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; pointer-events: none; }
-.gm-top > * { pointer-events: auto; }
-.gm-title { background: rgba(16,25,35,.8); border-radius: 8px; padding: 7px 10px; white-space: nowrap; }
-.gm-tag { background: #ecd08e; color: #1a1408; border-radius: 4px; padding: 1px 5px; font-size: 11px; font-weight: 600; text-transform: uppercase; }
-.gm-online { background: rgba(16,25,35,.7); border-radius: 8px; padding: 5px 8px; font-size: 12px; }
-.gm-online:empty { display: none; }
-.gm-actions { margin-left: auto; display: flex; gap: 6px; }
-.gm-prompt { position: absolute; left: 50%; bottom: 120px; transform: translateX(-50%); font-weight: 600; max-width: calc(100% - 32px); }
-.gm-prompt kbd { background: #ecd08e; color: #1a1408; border-radius: 4px; padding: 0 5px; margin-right: 4px; }
-.gm-card { position: absolute; top: 60px; left: 8px; width: min(360px, calc(100% - 16px)); max-height: calc(100% - 200px); overflow: auto; background: var(--panel, #101923f5); border: 1px solid var(--line, #c9a45c88); border-radius: 10px; padding: 10px 12px; }
-.gm-card h3 { margin: 0 24px 4px 0; font: 600 16px var(--serif, Georgia); color: var(--gold-bright, #ecd08e); }
-.gm-card ul { margin: 6px 0 0; padding-left: 16px; } .gm-card li { margin: 4px 0; line-height: 1.4; }
-.gm-sub, .gm-muted { color: var(--ink-dim, #b9ab88); margin: 2px 0 6px; }
-.gm-src { color: var(--ink-dim, #b9ab88); font-size: 11px; } .gm a { color: #9fd3ff; }
-.gm-x { position: absolute; top: 6px; right: 6px; background: none; border: 0; color: inherit; font-size: 16px; cursor: pointer; padding: 6px; }
-.gm-card { position: absolute; }
-.gm-social { position: absolute; right: 8px; bottom: 34px; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; max-width: calc(100% - 16px); }
-.gm-emotes { display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
-.gm-emo { padding: 4px 7px; font-size: 16px; }
-.gm-greets { display: flex; flex-direction: column; gap: 4px; align-items: stretch; }
-.gm-stick { display: none; position: absolute; left: 20px; bottom: 50px; width: 120px; height: 120px; border-radius: 50%; background: rgba(16,25,35,.45); border: 2px solid #ecd08e66; touch-action: none; }
-.gm-touch .gm-stick { display: block; }
-.gm-knob { position: absolute; left: 35px; top: 35px; width: 50px; height: 50px; border-radius: 50%; background: #ecd08ecc; }
-.gm-toast { position: absolute; top: 56px; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; gap: 4px; align-items: center; pointer-events: none; }
-.gm-toast > div { background: rgba(16,25,35,.92); border: 1px solid #ecd08e; border-radius: 8px; padding: 6px 10px; }
-.gm-note { position: absolute; left: 8px; right: 8px; bottom: 4px; margin: 0; font-size: 10.5px; color: #f3ead2; text-shadow: 0 1px 2px #000; pointer-events: none; }
-.gm-note a { pointer-events: auto; }
-.gm-dialog { position: absolute; inset: 0; background: rgba(8,12,16,.55); display: flex; align-items: center; justify-content: center; padding: 12px; }
-.gm-dialog[hidden], .gm-card[hidden], .gm-prompt[hidden], .gm-greets[hidden], .gm-loading[hidden], .gm-former[hidden] { display: none; }
-.gm-dbox { background: var(--panel, #101923f8); border: 1px solid var(--line, #c9a45c88); border-radius: 12px; padding: 14px 16px; width: min(460px, 100%); max-height: 100%; overflow: auto; }
-.gm-intro { background: radial-gradient(ellipse at 50% 35%, #f4e2b8 0%, #d9b98a 38%, #5c4a36 100%); }
-.gm-dbox:has(.gm-char) { width: min(700px, 100%); }
-.gm-char { display: grid; grid-template-columns: 220px 1fr; gap: 14px; align-items: start; }
-.gm-prev { margin: 0; position: sticky; top: 0; text-align: center; }
-.gm-prev[hidden] { display: none; }
-.gm-pv { width: 100%; height: 280px; display: block; border-radius: 12px; background: radial-gradient(ellipse at 50% 30%, #fbf1d8, #e4cfa3 70%, #b99a6c); }
-.gm-prev figcaption { font-size: 11px; margin-top: 4px; }
-.gm-kind { margin: 10px 0 4px; font-size: 13px; color: var(--gold-bright, #ecd08e); }
-.gm-find { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--ink-dim, #b9ab88); margin-bottom: 6px; }
-.gm-find input { font: 14px var(--sans, system-ui); padding: 7px 8px; border-radius: 6px; border: 1px solid #c9a45c88; background: #0b1118; color: var(--ink, #efe4c6); min-height: 36px; }
-.gm-trips li[hidden] { display: none; }
-.gm-trip[aria-current=true] { border-color: #ecd08e; background: #3a2c10; }
-.gm-dbox h2 { margin: 0 0 6px; font: 600 18px var(--serif, Georgia); color: var(--gold-bright, #ecd08e); }
-.gm-form { display: flex; flex-direction: column; gap: 8px; }
-.gm-form label { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--ink-dim, #b9ab88); }
-.gm-form input, .gm-form select { font: 14px var(--sans, system-ui); padding: 7px 8px; border-radius: 6px; border: 1px solid #c9a45c88; background: #0b1118; color: var(--ink, #efe4c6); min-height: 36px; }
-.gm-form fieldset { border: 1px solid #c9a45c55; border-radius: 8px; display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 6px; padding: 6px 8px 8px; }
-.gm-check { flex-direction: row !important; align-items: flex-start; gap: 8px !important; color: var(--ink, #efe4c6) !important; }
-.gm-check input { min-height: 0; margin-top: 2px; }
-.gm-err { color: #ffb4a0; min-height: 1em; margin: 0; }
-.gm-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
-.gm-form > .gm-row:last-child { position: sticky; bottom: -14px; z-index: 1; margin: 4px -16px -14px; padding: 8px 16px 12px; background: var(--panel, #101923f8); border-top: 1px solid var(--line, #c9a45c44); } /* the form's buttons stay in view when the dialog scrolls (phone landscape) */
-.gm-tabs { display: flex; gap: 4px; margin: 6px 0 10px; } .gm-tabs [aria-selected=true] { border-color: #ecd08e; background: #3a2c10; }
-.gm-danger { margin-top: 14px; border-top: 1px solid #c9a45c55; padding-top: 8px; } .gm-danger h3 { margin: 0; font-size: 14px; }
-.gm-privacy { margin-top: 12px; font-size: 12px; color: var(--ink-dim, #b9ab88); } .gm-privacy summary { cursor: pointer; color: var(--ink, #efe4c6); }
-.gm-pass { list-style: none; padding: 0; } .gm-pass li { margin: 8px 0; } .gm-stamp { display: inline-grid; place-items: center; width: 26px; height: 26px; border: 2px dashed #8a7a58; border-radius: 50%; margin-right: 8px; color: #8a7a58; }
-.gm-got .gm-stamp { border: 2px solid #c0392b; color: #c0392b; background: #f5e9cf; transform: rotate(-12deg); }
-.gm-lms { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0 0 34px; } .gm-lms span { border: 1px solid #c0392b88; color: #f0b3a6; border-radius: 10px; padding: 1px 7px; font-size: 11px; }
-.gm-trips { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 6px; } .gm-trip { width: 100%; text-align: left; }
-.gm-loading { position: absolute; inset: 0; display: grid; place-items: center; font: 600 16px var(--serif, Georgia); background: #10161d; }
-.gm-trip-note, .gm-alert { position: fixed; top: 60px; left: 50%; transform: translateX(-50%); z-index: 2100; background: rgba(16,25,35,.95); color: #efe4c6; border: 1px solid #ecd08e; border-radius: 8px; padding: 8px 14px; font: 600 14px system-ui; }
-@media (max-width: 700px) {
-  .gm-actions .gm-btn span { display: none; }
-  .gm-actions { flex-wrap: wrap; justify-content: flex-end; gap: 4px; } /* (G5d: 📔 and 📸 joined the row) */
-  .gm-speed { bottom: auto; top: calc(var(--gm-top, 140px) + 4px); right: 8px; font-size: 13px; }
-  .gm-char { grid-template-columns: 1fr; gap: 6px; }
-  .gm-prev { position: static; }
-  .gm-pv { height: 170px; }
-  .gm-title { font-size: 12px; } .gm-title b { display: none; }
-  .gm-card { top: 150px; max-height: calc(100% - 420px); min-height: 120px; font-size: 12px; }
-  .gm-card h3 { font-size: 15px; }
-  .gm-prompt { bottom: 200px; }
-  .gm-social { bottom: 64px; }
-  .gm-stick { bottom: 64px; width: 110px; height: 110px; } .gm-knob { left: 30px; top: 30px; }
-  .gm-emo { padding: 3px 5px; font-size: 14px; }
-  .gm-emotes { max-width: 170px; }
-  .gm-note { font-size: 9.5px; }
-}
-/* a phone on its side: one top row (icon-only actions), the card under it ends above the joystick (≤ 174 px from
-   the bottom), the prompt sits low between the joystick and the emotes */
-@media (max-height: 500px) and (orientation: landscape) {
-  .gm-actions .gm-btn span { display: none; }
-  .gm-card { top: 52px; max-height: calc(100% - 236px); min-height: 0; }
-  .gm-prompt { bottom: 60px; }
-}
-.gm-touch .gm-prompt kbd { display: none; }
-html.no-motion .gm.gm-away { transition: none; }
-`;

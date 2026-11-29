@@ -7,6 +7,7 @@
 // An occasion chapter carries `next` (the ISO date of its next occurrence, Vietnam's calendar day) and `soon` (today is
 // inside its window: Tết from 30 days before to 7 days after mùng 1, a fixed holiday from 14 days before to 3 days
 // after), so the picker can put the current occasion first. `events`: extra history.json ids for "Related events".
+import { tetTable } from "../../core/clock.js";
 import { t, lang } from "../../i18n.js";
 import { int, fixed, pct, yieldValue } from "../../format.js";
 import { ARTICLES as A } from "./sources.js";
@@ -48,7 +49,7 @@ export function occasionChapters(D, H) {
 
   // --- Tết Nguyên Đán ----------------------------------------------------------------------------------------------
   {
-    const L = D.living, TD = L?.tet?.dates || {};
+    const L = D.living, TD = tetTable(1990, 2040); // (computed, core/clock.js: the same dates as living.json's table)
     const dates = Object.values(TD).sort();
     const occ = occasion(dates, today, 30, 7);
     const y = occ.next?.slice(0, 4);

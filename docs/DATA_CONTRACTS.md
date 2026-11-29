@@ -2366,3 +2366,141 @@ they are not in `ext/index.js` until the world-core rendering step (ROADMAP "N1�
 `peaks:<wd or name>`, `lakes:<name>`, `passes:<name>`, `scenes:<id>`) to one Wikimedia Commons photo `{file, page, th
 {width: url}, author, lic, lic_url}` (CC0, PD, CC BY, CC BY-SA only; hot-linked, never copied). `addPhoto(host, key)`
 puts a figure with author and licence into an existing card; no new panel.
+
+## World core (phase S: web/js/core/, pipeline/build/core_*.py)
+
+One world for both views: the 2D atlas and the 3D role-play read the same modules and files, so the same place and time
+give the same roads (and, as the next steps land, the same clock, agents and places). Pure ES modules under
+`web/js/core/` (no DOM), each with a `*.test.mjs` run by `tests/test_core.py`.
+
+* `core/util.js`: the one copy of the small deterministic helpers: `hash01(i, salt)`, `hash2(a, b)`, `hashStr(s)`
+  (FNV-1a), `rng(seed)` / `rngStr(key)` (mulberry32), the map projection `lonLatToMap` / `mapToLonLat` (pipeline/geo.py
+  MapProjection + world.py frame), `haversineKm`, `EARTH_KM`, `PROJ`. The old per-module copies (hex.js, regions, wildlife,
+  people, street, game logic/quests/persona/live/traffic, layers model, sprites, sun, atmos, explore, terrain) import
+  or re-export these; outputs are bit-identical (golden values in util.test.mjs).
+
+### Roads (web/data/core/roads/<scene>.json + index.json; pipeline/build/core_roads.py)
+
+`uv run --group h3 python -m pipeline.build.core_roads [scene …]` (not an ext_ builder; `… core_roads coverage` writes
+only the tag-coverage report to data/interim/core_roads/coverage.json). One file per role-play scene of
+web/data/game/manifest.json (65; the two archipelago squares have no roads), from the OSM extract (2026-11-27), local
+metres around the scene origin (x east, y north; the scene files' frame), kept 150 m beyond the square. 7.5 MB raw,
+2.3 MB gzipped in all (hn 175 kB, hcm 170 kB, dn 241 kB gz).
+
+* `strings`: names, refs, destinations, turn-lane strings (indices below; −1 = none).
+* `nodes`: flat [x, y, …] (m): graph nodes = OSM nodes shared by two or more ways, way ends, control / sign nodes.
+* `ways`: one row per OSM way, fields `way_fields` = osm id, cls (0 motorway/trunk, 1 primary, 2 secondary, 3 tertiary,
+  4 residential/unclassified/living street/road, 5 pedestrian, 6 service, 7 footway/path/steps/cycleway), flags (bits
+  `flags`: oneway 1, reverse 2, roundabout 4, bridge 8, tunnel 16, unpaved 32, no_moto 64, no_car 128, alley 256,
+  law_no_moto 512), lanes, lanes_f, lanes_b, maxspeed, maxspeed_f, maxspeed_b (km/h; 0 = not mapped), width_dm, layer,
+  name, name_en, ref, dest, turn, turn_f, turn_b (string indices).
+* `edges`: [a, b, way, inner x, y, …] between consecutive graph nodes in the way's direction (inner vertices
+  Douglas–Peucker 1 m).
+* `ctrl`: [node, kind] with kind an index of `ctrl_kinds` (traffic_signals, stop, give_way, crossing, mini_roundabout).
+* `restrictions`: [from edge, via node, to edge, kind (no_left_turn, only_straight_on, …), scope?] (scope: the
+  restriction:conditional / restriction:<vehicle> / except tags verbatim).
+* `signs`: [code ("P.102", "P.127:50", OSM traffic_sign values), x, y, heading° (direction of the traffic that sees it,
+  atan2), edge, src (`sign_src`: 0 osm, 1 OSM data with an illustrative position, 2 law)].
+* `plates`: [name string, x, y, heading°]: blue street-name plates at junctions of 3+ ways.
+* `coverage`: the scene's tag coverage (below). `index.json`: per scene name, origin, half_m, counts, bytes and
+  coverage; the `rules` (the selection and placement rules as text) and the all-scene coverage summary.
+
+**Tag coverage** (OSM 2026-11-27, drivable ways = classes 0–4 and service inside the 65 squares, 48,509 ways, 7,148 km;
+share by length): oneway tagged 16.7 %, lanes 13.1 %, turn:lanes 0.2 %, maxspeed 7.7 %, width 0.2 %, layer/bridge/tunnel
+1.6 %, surface 30.9 %, name 53.3 %, name:en 10.1 %, ref 4.9 %, destination 0.2 %; 1,311 traffic_signals, 5,383
+crossings, 5 mini roundabouts, 0 stop / give_way nodes, 8 traffic_sign nodes, 507 turn restrictions with a via node in
+a square. Hà Nội, TP.HCM and Đà Nẵng are far better mapped (oneway 24–40 %, lanes 26–47 %, maxspeed 25–50 %, names 72 %)
+than most former seats (often < 5 % maxspeed, no signals). Untagged = the consumers' class rules, illustrative.
+
+**Signs** (QCVN 41:2024/BGTVT, source `core_qcvn41_2024`): OSM traffic_sign nodes as tagged; P.127 (maximum speed) with
+the OSM maxspeed where a way meets ways that all have another limit; P.102 (no entry) at the exit end of one-way
+streets where they meet other drivable ways (not where the street goes on as another way of the same name or class);
+P.123a / P.123b / P.124a for OSM no_left_turn / no_right_turn / no_u_turn restrictions, 8 m before the junction; P.104
+(no motorbikes) where a motorway (link) leaves roads open to motorbikes (Law 36/2024/QH15 Art. 25(3)). `core/roads.js
+signInfo(code)` gives the group and placeholder shape/colours (round red-rimmed prohibition, triangular warning, blue
+round mandatory, blue rectangular guide; fills of P/W/S illustrative until the sign art is drawn).
+
+**JS** `core/roads.js`: `decodeRoads(doc, keep?) → {nodes, edges, restr, signs, plates}` (edges carry cls, flags,
+oneway ±1/0, lanesF/B, maxF/B, layer, name, ref, osm), `allowed(e, dir)`, `forbidden(restr, from, node, to, group)`
+(time-conditional restrictions not applied; except=motorcycle honoured for motorbikes), `loadRoads(id)`, `signInfo`,
+`SIGN_GROUPS`. **Consumers**: the role-play (game/live.js) builds its drive graph from it (`drive/roads.js
+buildGraph(rows, {core})`: true junctions instead of 3 m snapping, OSM one-way and lane counts, maxspeed over the
+Circular 38 class limits, lights at the mapped traffic_signals and the junctions within 35 m of one; the scene's own
+rows when the file is missing); traffic keeps one-way streets and OSM turn restrictions. The 2D atlas draws every
+street of the squares from hex radius 110 px (ext/world, switch `streets`, group transport, on by default) with
+one-way arrows and mapped lights from 250 px. Inside the squares the illustrative city tile art fades under a land-coloured veil (owner
+decision 2026-11-30): alpha 0 at hex radius 110 px rising smoothly (smoothstep, 0.05 steps, following the settled
+zoom) to 0.94 at 170 px, feathered over the square's last 160 m; the streets draw above the city tiles (z 61) and come
+in with it. Within the 5 ms cache budget: alleys and service roads from 220 px, footways from 450 px, casings where a street is
+2 px wide; per tile and class the edges are chained end to end into single sub-paths and simplified to 2.5 m (under a
+pixel at the closest zoom), stroked per 500 m tile (only the tiles in view) with butt caps and bevel joins (the same
+at these widths); a street under 1.5 px is drawn at 1 px at most (canvas hairlines, ~15× faster); arrows are one fill,
+lights one stamped sprite each. Cost per cache render (headless Chrome, 1280×800, median of 9; hn / hcm / dn): 0.1 /
+0.2 / 0.2 ms at 110 px, 0.9 / 1.9 / 1.8 at 250 px, 1.0 / 2.0 / 2.2 at 450 px, 1.5 / 2.8 / 3.4 at 700 px, 2.1–2.4 /
+4.2–4.6 / 3.9–4.5 at the closest zoom (1000 px, the whole square in view).
+
+### Clock (web/js/core/clock.js, core/moon.js)
+
+**Lunar calendar, computed** (owner rule 2026-11-29): `solarToLunar(d, m, y)` / `lunarToSolar(day, month, year, leap)`
+/ `lunarDate(ms)` / `tetDate(y)` / `lunarDateIn(y, month, day)` / `lunarTable(month, day, y0, y1)` / `solarOf(festival)`
+/ `tetTable()`: Hồ Ngọc Đức's astronomical algorithm (new moons, the sun's longitude for the major terms, month 11 =
+the winter solstice's, the leap month = the first without a major term), Vietnam time UTC+7, 1900–2100. Tested
+against every Tết of living.json (1990–2040), every festival date of seasons.json (2025–2028), the day count
+1900–2100 and the lunar-year lengths. The per-year tables in the data files (living.json tet, seasons/quests/culture
+`solar`, quests `tet` / `trung_thu`, regions `solar`) are no longer read: living/, sky/, regions/, people/, explore/,
+story/, npc/, game quests/events/culture topics call core/clock.
+**Vietnam time, labelled**: `vnTimeLabel(lang, short)` ("giờ Việt Nam (UTC+7)" / "giờ VN"; "Vietnam time …") and
+`vnTimeText(ms, lang)` ("23:30 giờ VN", whatever the device's zone): the one helper for time displays (the day–night
+chip shows "giờ VN" next to the time; the replays use it).
+**Weather freshness**: `weatherAt(doc, lon, lat, now)` → `{value, fetchedAt, validAt, stale}` (stale: no value, or the
+model's valid time more than `WEATHER_STALE_MS` = 6 h from now); `freshWeather(w)` / `freshDoc(doc)` give null when
+stale, and everything gated by the weather then takes the neutral state, never a guess from the month: the role-play's
+rain and cloud, the 2D falling rain and rain sound (atmos; its OLD-labelled shading stays), the people's rain gear and
+the land's mist and wind.
+
+One clock for both views: `vnParts(ms)` ({y, m, d, wd, h}, UTC+7), `vnHour`, `isoDate`, `lunarDay(ms)` (core/moon.js,
+Hồ Ngọc Đức's calendar; moved from ext/sky), `riceStage` / `riceAt(ms, lat, living)` (living.json crop calendar, North
+above 16.2°N) and `STAGE_COLOR`, `tetEve` / `nextTet` / `tetEveMs` (living.json tet; moved from ext/living/calendar.js,
+which re-exports them), `festivalsOn(ms, seasons)` (seasons.json solar dates), `gridAt` / `weatherAt(now, lon, lat)`
+(the live GFS file `WEATHER_URL`, the one ext/atmos draws), `rainLevel(mm/h)` (0.2 → 8 mm/h ramp, illustrative),
+`loadClockDocs()` and `worldAt(ms, {lon, lat}, {living, seasons, weather})` → {y, m, d, wd, h, lunarDay, tetEve, tetIn,
+rice, festivals, weather}. 2D: living/, regions/, flows/, land/, atmos/, explore/, people/ read it through their old
+module names. 3D: mode.js `applyClock` (each minute with the light): the scene's live rain (streaks, ext/game/rain.js)
+and cloud (a greyer sky, a weaker sun) and the month's rice stage on the country layer's paddies (stream.setColors).
+
+### Sim (web/js/core/sim.js, core/traffic.js, core/graph.js)
+
+`core/graph.js` (was ext/game/drive/roads.js) and `core/traffic.js` (was drive/traffic.js; the drive/ files re-export
+them). `createWorldSim(graph, {scene, year, tourist})` → `{advance(t Unix s, budgetMs, obstacles) → caught up?,
+agents [{id, kind, group, x, y, h, alpha, e, dir, lane, len, v}], window, max, steps}`: one seeded sim per scene, the
+same in both views. Rules: absolute time cut into WINDOW = 120 s windows; each starts from a population seeded by
+`hashStr("<scene>:<window>")`, N = 6 vehicles per lane-km of the drivable graph (classes 0–4), capped at 1,800, on
+every device; fixed steps DT = 0.5 s (IDM following, mapped lights, yielding, one-way streets, OSM turn restrictions;
+a vehicle with nothing legal ahead leaves the map and a new one is placed); positions interpolated between steps; at a
+window change the new population fades in over 3 s while the old fades out. A view that joins at time t computes the
+state the others have (sim.test.mjs). Consumers: the role-play (game/live.js: drawn within 450 m, 260 m on phones; the
+player's vehicle brakes the agents behind it, so near the player the state can differ from the 2D map until the next
+window) and the 2D map (ext/world: from hex radius 160 px, a sample growing to every vehicle at 400 px). **Owner decision
+(2026-11-30): one shared sim stays, and the role-play's traffic near the player is thinner than the old focus-only sim
+(about 56 vehicles within 250 m in Hà Nội instead of 150); the density goes up later with a Web Worker sim (the
+catch-up then leaves the main thread), not with 3D-only filler vehicles.** Cost
+(node, M-series): 0.4–0.9 ms per step for 1,800 agents (2 steps a second), catching up a full window 150–400 ms, in
+4 ms (2D) / 3–6 ms (3D) slices per frame plus 30 ms idle slices at scene entry.
+
+### Places (web/js/core/places.js)
+
+One registry, ids `"<kind>:<key>"` with the key taken from the source item, never its position in a list: `wonder:<id>`
+(wonders.json), `relic:<slug of the name>` (relics.json; the passport's rule), `poi:<category>:<x×10>,<y×10>`
+(poi.json), `geo:<group>:<Wikidata id or name slug>` (geo.json), `wildlife:<site|species|migration>:<id>`,
+`region:<id>` (regions.json), `culture:<id>` (game/culture.json), `place:<slug>` (places.json islands and towns).
+`createPlaces(load)` → `{resolve(id), all(kind), sameAs(id), register(kind, {file, list(doc) → [{key, name, name_en,
+x, y, wd, item}]})}`; `sameAs` links the same thing across sources: the same Wikidata id, or the same name slug within
+10 map units (2 km), a stated rule (135 links among the 3,026 non-POI places, e.g. `wonder:wh-672` Vịnh Hạ Long =
+`culture:land-Q190128` = `region:halong`). The role-play's 156 passport stamps are registry ids (places.test.mjs
+resolves each to the atlas item at its place); journal entries carry `place` (`culture:<id>`). In the 2D atlas
+`app.places` (ext/world) resolves them. N1–N4 (flora, markets, worship calendars, …) plug in with `register`.
+
+**Role-play modules by concern** (phase S): game/world.js (buildWorld) with world/materials.js, world/meshes.js,
+world/avatar.js (re-exported by world.js); game/mode.js (the session) with mode/travel.js (mixed into the session class)
+and mode/css.js; game/rain.js (weather streaks); game/drive/roads.js and traffic.js re-export core/graph.js and
+core/traffic.js.

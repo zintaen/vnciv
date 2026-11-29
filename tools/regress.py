@@ -204,6 +204,13 @@ CHECKS = [
     # traffic (planes, ships, trains) is what animates over a lens (on by default)
     idle("idle: a lens stops drawing when unfocused and wakes on focus", "#lens=density&layers=traffic"),
     idle("idle: wildlife (close, migrating flocks) stops drawing when unfocused and wakes on focus", "#layers=wildlife&at=4480,1940,3"),
+    idle("idle: the streets' shared traffic (world core, Hà Nội close up) stops drawing when unfocused and wakes on focus", "#at=4131.5,1511,1000"),
+    dict(name="world core: inside a scene square at street zoom the city art fades under the veil (smoothly by zoom) and the real streets and shared traffic show",
+         url="#at=4131.5,1511,1000",
+         steps=[("until", "__app.streets?.scenes.get('hn')?.state === 2 && __app.streets.shown > 0"),
+                ("js", "import('./js/ext/world/index.js').then((m) => { window.__V = [100, 110, 140, 170, 1000].map(m.veilAlpha); })"), ("wait", 500)],
+         expect="__app.staticLayers().find((l) => l.id === 'streets').z > 60 && __V[0] === 0 && __V[1] === 0 && __V[2] > 0 && __V[2] < 1 "
+                "&& __V[3] === 1 && __V[4] === 1 && __app.streets.shown > 100 || (console.log(JSON.stringify(window.__V), __app.streets?.shown), false)"),
     idle("idle: an advisor stops drawing when unfocused and wakes on focus", "#advisor=land"),
     # round 20: the overlay states (all 0 frames unfocused then; a running timelapse plays on, like a video)
     idle("idle: a journey stops drawing when unfocused and wakes on focus", "#journey=bao2025&js=3"),

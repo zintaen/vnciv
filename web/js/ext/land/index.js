@@ -14,6 +14,7 @@
 //             Mekong's rivers running brown and full in the flood season (living.json flood months)
 // LOD: far out the turbines merge into one rotor per ~30 km, small parks and dams drop out, the forest and mist samples
 // thin out to a capped lattice; the counts halve on phones and in app.motion.lowPower. Debug handle app.land.
+import { freshDoc } from "../../core/clock.js";
 import { t } from "../../i18n.js";
 import { hash01 } from "../../hex.js";
 import { COVER } from "../../terrain.js";
@@ -84,7 +85,7 @@ export function install(app) {
   let windDoc = null, field = null;
   const uv = [0, 0];
   function wind(x, y) { // → uv (m/s along map x, y); false when there is no weather file
-    const doc = app.atmos?.doc || null;
+    const doc = freshDoc(app.atmos?.doc); // stale or missing: neutral (core/clock.js)
     if (doc !== windDoc) { windDoc = doc; field = doc ? windField(doc, raw.width, raw.height, 100) : null; key = ""; }
     if (field && sampleField(field, x, y, uv)) return true;
     uv[0] = uv[1] = 0;
@@ -156,7 +157,7 @@ export function install(app) {
       const ws = Math.hypot(ux, uy) || 1;
       cdx[n] = ux / ws; cdy[n] = uy / ws; cw[n] = ws;
     }, 0.12);
-    const doc = app.atmos?.doc;
+    const doc = freshDoc(app.atmos?.doc);
     let st;
     [nMist, st] = doc?.rh ? lattice(v, Math.floor(CAP.mist * thin), high, (n, x, y) => {
       const [lon, lat] = mapToLonLat(x, y);

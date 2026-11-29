@@ -1,0 +1,49 @@
+// node web/js/core/clock.test.mjs — the world clock: Vietnam time, lunar day, rice stage, festivals, live weather.
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { vnTimeText, vnTimeLabel, freshWeather, vnParts, vnHour, riceAt, festivalsOn, weatherAt, worldAt, rainLevel, STAGE_COLOR, tetDate, lunarToSolar, solarToLunar, lunarDate, solarOf } from "./clock.js";
+import { lunarDay } from "./moon.js";
+
+const data = (f) => JSON.parse(readFileSync(new URL(`../../data/${f}`, import.meta.url)));
+const L = data("living.json"), S = data("seasons.json");
+const W = JSON.parse(readFileSync(new URL("../../../tests/fixtures/weather_now.json", import.meta.url)));
+
+const ms = Date.parse("2026-02-16T16:30:00Z"); // 23:30 on 16 Feb in Vietnam: Tết eve of 2026
+assert.deepEqual(vnParts(ms), { y: 2026, m: 2, d: 16, wd: 1, h: 23.5 });
+assert.equal(vnHour(ms), 23.5);
+assert.equal(vnTimeText(ms), "23:30 giờ VN"); assert.equal(vnTimeText(ms, "en"), "23:30 VN time"); // whatever the device's zone
+assert.equal(vnTimeLabel("vi"), "giờ Việt Nam (UTC+7)");
+const w = worldAt(ms, { lon: 105.85, lat: 21.03 }, { living: L, seasons: S, weather: W });
+assert.equal(w.tetEve, 2026);
+assert.equal(w.rice.region, "north"); assert.ok(STAGE_COLOR[w.rice.stage]);
+assert.equal(riceAt(ms, 10.03, L).region, "south");
+assert.equal(worldAt(ms + 864e5, { lon: 105.85, lat: 21.03 }, { living: L }).lunarDay, 1, "mùng 1 Tết");
+// festivals: a listed solar date gives that festival
+const f = S.festivals.find((x) => x.solar?.["2026"]);
+assert.ok(festivalsOn(Date.parse(`${f.solar["2026"]}T05:00:00+07:00`), S).some((x) => x.n === f.n));
+assert.equal(festivalsOn(ms, null).length, 0);
+// weather from the GFS fixture: a value inside Vietnam, null outside the grid
+const at = Date.parse(W.valid), hnW = weatherAt(W, 105.85, 21.03, at), hn = hnW.value;
+assert.ok(hn && Number.isFinite(hn.t) && hn.t > -10 && hn.t < 45 && hn.mm >= 0 && hn.cloud >= 0 && !hnW.stale);
+assert.equal(weatherAt(W, -40, 60, at).value, null); assert.equal(weatherAt(W, -40, 60, at).stale, true);
+// stale (the model's valid time 7 h away) or missing ⇒ the neutral state, never a guess
+assert.equal(weatherAt(W, 105.85, 21.03, at + 7 * 3600e3).stale, true);
+assert.equal(freshWeather(weatherAt(W, 105.85, 21.03, at + 7 * 3600e3)), null);
+assert.equal(freshWeather(weatherAt(null, 105.85, 21.03, at)), null);
+assert.equal(rainLevel(0), 0); assert.equal(rainLevel(20), 1);
+// same place + time ⇒ same answer (both views)
+assert.deepEqual(worldAt(ms, { lon: 106.7, lat: 10.77 }, { living: L, seasons: S, weather: W }), worldAt(ms, { lon: 106.7, lat: 10.77 }, { living: L, seasons: S, weather: W }));
+// the lunar calendar is computed (Hồ Ngọc Đức's algorithm, UTC+7): it gives every Tết of living.json (1990–2040, from
+// his tables) and every festival date of seasons.json (2025–2028), and agrees with the day count 1900–2100
+for (const [y, d] of Object.entries(L.tet.dates)) assert.equal(tetDate(+y), d, `Tết ${y}`);
+for (const f of S.festivals) assert.deepEqual(solarOf(f, 2025, 2028), f.solar, f.n);
+for (let t = Date.UTC(1900, 0, 1); t < Date.UTC(2101, 0, 1); t += 864e5 * 5) assert.equal(lunarDate(t).day, lunarDay(t));
+for (let y = 1900; y <= 2100; y++) {
+  const d = tetDate(y), [, m, dd] = d.split("-").map(Number);
+  assert.ok((m === 1 && dd >= 21) || (m === 2 && dd <= 20), `Tết ${y} between 21 Jan and 20 Feb (${d})`);
+  const [a, b, c2] = lunarToSolar(1, 1, y), back = solarToLunar(a, b, c2);
+  assert.deepEqual([back.day, back.month, back.year, back.leap], [1, 1, y, false]);
+  const len = (Date.parse(tetDate(y + 1 <= 2100 ? y + 1 : y)) - Date.parse(d)) / 864e5;
+  if (y < 2100) assert.ok([353, 354, 355, 383, 384, 385].includes(len), `lunar year ${y}: ${len} days`);
+}
+console.log("core/clock ok");

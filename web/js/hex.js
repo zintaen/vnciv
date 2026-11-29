@@ -1,5 +1,7 @@
 // Pointy-top hex grid, "odd-r" offset layout, map km with y down.
 // Mirrors pipeline/core/hexgrid.py – keep the two in sync.
+import { hash01 } from "./core/util.js";
+export { hash01 };
 
 export const SQRT3 = Math.sqrt(3);
 
@@ -48,9 +50,3 @@ export function makeGrid({ radius: R, cols, rows }) {
   };
 }
 
-// Cheap deterministic per-cell pseudo-random in [0, 1).
-export function hash01(i, salt = 0) {
-  let h = (i * 374761393 + salt * 668265263) | 0;
-  h = Math.imul(h ^ (h >>> 13), 1274126177);
-  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
-}

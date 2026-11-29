@@ -74,7 +74,7 @@ class G3Data(unittest.TestCase):
             self.assertIn(json.dumps(json.loads(f'"{k}"'), ensure_ascii=False) + ":", vi, k)
 
     def test_mode_hooks_and_lazy(self):
-        mode = (GAME / "mode.js").read_text()
+        mode = "\n".join(p.read_text() for p in [GAME / "mode.js", *sorted((GAME / "mode").glob("*.js"))])  # (mode.js and its split-out parts)
         self.assertIn('import("./play.js")', mode)
         for hook in ("this.play?.entered(id, this.via)", "this.via = o.leg.id", "this.play?.events(m)", "this.play?.detach()"):
             self.assertIn(hook, mode)
@@ -82,7 +82,7 @@ class G3Data(unittest.TestCase):
         # the pure modules stay importable by the Worker: no DOM or i18n imports
         for f in ("quests.js", "events.js"):
             imports = re.findall(r'^import .* from "([^"]+)"', (GAME / f).read_text(), re.M)
-            self.assertTrue(all(i in ("../daynight/sun.js", "./quests.js") for i in imports), (f, imports))
+            self.assertTrue(all(i in ("../daynight/sun.js", "./quests.js", "../../core/util.js", "../../core/clock.js") for i in imports), (f, imports))
 
 
 if __name__ == "__main__":

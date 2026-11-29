@@ -2,6 +2,9 @@
 // Every hour window here is ILLUSTRATIVE (a typical day, not a survey): the Map panel switches say so. The dates and
 // places come from data: festivals from seasons.json (lunar days → solar dates by Hồ Ngọc Đức's calendar), rice work
 // from living.json's crop calendar (riceStage), sunsets from daynight/sun.js.
+import { solarOf } from "../../core/clock.js";
+import { hash2 as hash } from "../../core/util.js";
+export { hash };
 
 // 0 … 1 trapezoid over the clock hour h: rises a→b, full b→c, falls c→d
 export function trap(h, a, b, c, d) {
@@ -83,7 +86,7 @@ export const vnDate = (ms) => new Date(ms + 7 * 36e5).toISOString().slice(0, 10)
 /** The festivals (seasons.json festivals) held on the Vietnam date of ms. */
 export function festivalsOn(list, ms) {
   const d = vnDate(ms); // (solar is keyed by the LUNAR year: a month-11/12 festival of 2025 falls in January 2026)
-  return (list || []).filter((f) => Object.values(f.solar || {}).includes(d));
+  return (list || []).filter((f) => Object.values(solarOf(f, null, null, Date.parse(`${d}T12:00:00+07:00`))).includes(d));
 }
 
 /** The vehicles of an era (illustrative): bicycles before 2000, motorbikes after, cars joining from 2020. year null = now. */
@@ -92,9 +95,3 @@ export function eraOf(year) {
   return y < 2000 ? "bicycle" : y < 2020 ? "motorbike" : "car";
 }
 
-/** A stable 0..1 hash of two integers. */
-export function hash(a, b) {
-  let h = Math.imul(a ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul(b + 0x632be5ab, 0xc2b2ae35);
-  h ^= h >>> 15; h = Math.imul(h, 0x2c1b3c6d); h ^= h >>> 12;
-  return (h >>> 0) / 4294967296;
-}

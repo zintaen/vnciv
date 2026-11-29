@@ -7,6 +7,7 @@
 // A line: {text, src: {label, url}} | {text, story: chapter id} (a link into a Story chapter).
 import { t, lang } from "../../i18n.js";
 import { int, fixed, pct, money, dollars } from "../../format.js";
+import { solarOf } from "../../core/clock.js";
 
 export const TOPICS = [
   { id: "highlights", q: "What stands out here?" },
@@ -149,7 +150,7 @@ function riceLine(D, idx, month) {
 
 // a festival's solar date in Gregorian year `year` (seasons.json keys solar dates by the lunar year: a month-11/12
 // festival of lunar 2025 falls in January 2026)
-const solarIn = (f, year) => Object.values(f.solar || {}).find((d) => d.startsWith(`${year}-`));
+const solarIn = (f, year) => Object.values(solarOf(f, year - 1, year)).find((d) => d.startsWith(`${year}-`));
 function season(D, idx, month, year) {
   const st = D.states[idx], out = [], mn = monthName(month);
   const fest = (D.seasons?.festivals || []).filter((f) => f.p === idx && +solarIn(f, year)?.slice(5, 7) === month);

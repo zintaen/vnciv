@@ -6,7 +6,8 @@ import { hexAt } from "../../render/art/lod.js";
 import { smoothRegions } from "../../render/art/base.js";
 import { riceStage } from "./calendar.js";
 
-export const STAGE_COLOR = { plant: "#86c2b4", grow: "#47a838", ripe: "#b9c23a", harvest: "#e7b532", fallow: "#a4855a" };
+import { STAGE_COLOR } from "../../core/clock.js";
+export { STAGE_COLOR };
 
 export function createSeasons(app, L, getMonth) {
   const grid = app.w.grid, R = grid.R;

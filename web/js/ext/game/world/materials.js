@@ -1,0 +1,395 @@
+// Role-play diorama (split from world.js by concern): shared constants, geometry merging, materials and shaders (paint, night lamps, the see-through hole, ground bake), canvas textures (facades, roofs, labels), the sky dome and the water.
+import {
+  ACESFilmicToneMapping, AdditiveBlending, BackSide, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, CapsuleGeometry, CatmullRomCurve3, Color, ConeGeometry, CylinderGeometry, DirectionalLight, DoubleSide, DynamicDrawUsage, Fog, Group, HemisphereLight, IcosahedronGeometry, InstancedBufferAttribute, InstancedMesh, LineBasicMaterial, LineSegments, Matrix4, Mesh, MeshBasicMaterial, MeshLambertMaterial, OctahedronGeometry, PCFShadowMap, PerspectiveCamera, PlaneGeometry, Points, PointsMaterial, Quaternion, RepeatWrapping, SRGBColorSpace, Scene, ShaderMaterial, SphereGeometry, Sprite, SpriteMaterial, TubeGeometry, UniformsLib, UniformsUtils, Vector3, WebGLRenderer, Euler, DataTexture, LinearFilter, LinearMipmapLinearFilter, MeshStandardMaterial, PMREMGenerator, Vector2,
+} from "../../../vendor/three/three.module.js"; // named imports: the build keeps only what is used
+import { buildings, polygons, ribbons, scatter, hex3, MAT, roadIndex, oldFabric, inside, heightGrid, zebras } from "../geom.js";
+import { postChain } from "../post.js";
+import { createRain } from "../rain.js";
+import { getAsset, kitMaterial, kitPatch } from "../assets.js"; // the GLB kit (G1.5 assets stream); every use keeps a procedural fallback
+import { rng, pathOf, planVehicles, roadEnds, vehicleAt, planCrowd, walkerAt, heightAt, decodeLook, LOOK, along, blocker } from "../logic.js";
+import { VEH, PAL, SHIRTS, mixFor, pick } from "../../street/mix.js";
+
+const ROAD = [{ w: 16, c: "#303338" }, { w: 12, c: "#33363b" }, { w: 10, c: "#383a3e" }, { w: 8, c: "#3c3e42" }, { w: 5.5, c: "#45474a" }, { w: 4, c: "#a89a80" }];
+const GROUND = "#c9c1af", WATER = "#3f8ea6", PARK = "#86b45e", WALK = "#cfc6b4", KERB = "#ece5d6";
+const tmpM = new Matrix4(), tmpQ = new Quaternion(), tmpS = new Vector3(1, 1, 1), tmpP = new Vector3(), UP = new Vector3(0, 1, 0), tmpE = new Euler(), aE = new Euler(0, 0, 0, "YXZ");
+const out3 = [0, 0, 0];
+
+/** Geometry from geom.js arrays; flat = a ground layer (normals straight up), else normals from the faces. */
+function geo({ position, color, index, uv, kitc }, flat = true) {
+  const g = new BufferGeometry();
+  g.setAttribute("position", new BufferAttribute(position, 3));
+  g.setAttribute("color", new BufferAttribute(color, 3));
+  if (uv) g.setAttribute("uv", new BufferAttribute(uv, 2));
+  if (kitc) g.setAttribute("kitc", new BufferAttribute(kitc, 2));
+  g.setIndex(new BufferAttribute(index, 1));
+  if (flat) { const n = new Float32Array(position.length); for (let i = 1; i < n.length; i += 3) n[i] = 1; g.setAttribute("normal", new BufferAttribute(n, 3)); }
+  else g.computeVertexNormals();
+  return g;
+}
+/** A matrix from position, rotation (x, y, z) and scale. */
+const M = (x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, sx = 1, sy = sx, sz = sx) => new Matrix4().compose(new Vector3(x, y, z), new Quaternion().setFromEuler(tmpE.set(rx, ry, rz)), new Vector3(sx, sy, sz));
+/**
+ * Merge parts [geometry, "#colour", matrix?, tint?] into one geometry with vertex colours, normals and a "tint"
+ * attribute (0 keep the colour, 1 the instance's first paint, 2 its second: vehicles and people, see tinted()).
+ */
+function merge(parts) {
+  const list = parts.map(([g, c, m, tint = 0]) => {
+    let x = g.index ? g.toNonIndexed() : g.clone();
+    if (m) x.applyMatrix4(m);
+    if (!x.attributes.normal) x.computeVertexNormals();
+    return [x, hex3(c), tint];
+  });
+  const n = list.reduce((s, [x]) => s + x.attributes.position.count, 0);
+  const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), col = new Float32Array(n * 3), tin = new Float32Array(n);
+  let o = 0;
+  for (const [x, c, tint] of list) {
+    const k = x.attributes.position.count;
+    pos.set(x.attributes.position.array, o * 3); nor.set(x.attributes.normal.array, o * 3);
+    for (let i = 0; i < k; i++) { col.set(c, (o + i) * 3); tin[o + i] = tint; }
+    o += k; x.dispose();
+  }
+  const g = new BufferGeometry();
+  g.setAttribute("position", new BufferAttribute(pos, 3)); g.setAttribute("normal", new BufferAttribute(nor, 3));
+  g.setAttribute("color", new BufferAttribute(col, 3)); g.setAttribute("tint", new BufferAttribute(tin, 1));
+  return g;
+}
+/**
+ * A Lambert material whose vertex colours can take per-instance paints (instance attributes paintA, paintB); tint 3 =
+ * a head lamp, 4 = a tail lamp: lit at night (G1.5, the bloom makes them glow).
+ */
+const NIGHT = { uLamps: { value: 0 } };
+function tinted(o = {}) {
+  const m = new MeshLambertMaterial({ vertexColors: true, ...o });
+  m.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, NIGHT);
+    s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute float tint;\nattribute vec3 paintA;\nattribute vec3 paintB;\nvarying float vLamp;")
+      .replace("#include <color_vertex>", "#include <color_vertex>\nvLamp = tint > 3.5 ? 2.0 : tint > 2.5 ? 1.0 : 0.0;\n#ifdef USE_INSTANCING\nvColor.rgb = tint < 0.5 || tint > 2.5 ? vColor.rgb : tint < 1.5 ? paintA : paintB;\n#endif");
+    s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying float vLamp;\nuniform float uLamps;")
+      .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\ntotalEmissiveRadiance += (vLamp > 1.5 ? vec3(2.2, 0.15, 0.1) : vec3(3.0, 2.6, 1.8)) * step(0.5, vLamp) * uLamps;");
+  };
+  m.customProgramCacheKey = () => "tinted";
+  m.userData.gm = { tinted: true, night: NIGHT }; // (hints for the WebGPU path, gpu.js)
+  return m;
+}
+/** An instanced mesh of geometry g with paints (and room for n). */
+function instanced(g, mat, n, cast = true) {
+  const m = new InstancedMesh(g, mat, Math.max(1, n));
+  m.count = n;
+  if (g.attributes.tint) {
+    g.setAttribute("paintA", new InstancedBufferAttribute(new Float32Array(Math.max(1, n) * 3).fill(1), 3));
+    g.setAttribute("paintB", new InstancedBufferAttribute(new Float32Array(Math.max(1, n) * 3).fill(1), 3));
+  }
+  m.castShadow = cast; m.receiveShadow = false;
+  return m;
+}
+const paint = (m, i, a, b) => { const A = m.geometry.attributes.paintA, B = m.geometry.attributes.paintB; if (a) A.setXYZ(i, ...hex3(a)); if (b) B.setXYZ(i, ...hex3(b)); };
+
+/** A text label drawn once into a canvas (constant size on screen). */
+function label(text, sub, { color = "#fff8e6", bg = "rgba(20,24,30,0.72)", scale = 1 } = {}) {
+  const c = document.createElement("canvas"), x = c.getContext("2d"), dpr = 2;
+  const f1 = `600 ${15 * dpr}px "Be Vietnam Pro", system-ui, sans-serif`, f2 = `${11 * dpr}px "Be Vietnam Pro", system-ui, sans-serif`;
+  x.font = f1;
+  let w = x.measureText(text).width;
+  if (sub) { x.font = f2; w = Math.max(w, x.measureText(sub).width); }
+  const H = (sub ? 40 : 24) * dpr;
+  c.width = Math.ceil(w + 16 * dpr); c.height = H;
+  x.fillStyle = bg;
+  x.beginPath(); x.roundRect(0, 0, c.width, H, 7 * dpr); x.fill();
+  x.fillStyle = color; x.font = f1; x.textBaseline = "top"; x.fillText(text, 8 * dpr, 4 * dpr);
+  if (sub) { x.font = f2; x.fillStyle = "#d8cfb8"; x.fillText(sub, 8 * dpr, 23 * dpr); }
+  const tex = new CanvasTexture(c);
+  tex.colorSpace = SRGBColorSpace;
+  const s = new Sprite(new SpriteMaterial({ map: tex, depthTest: false, transparent: true, sizeAttenuation: false }));
+  const k = 0.0016 * scale; // sizeAttenuation off: scale is a share of the view's height, so labels read the same at any distance
+  s.scale.set((c.width / dpr) * k, (H / dpr) * k, 1);
+  s.renderOrder = 10;
+  s.layers.set(1); // drawn after the post chain (sharp, not blurred or bloomed)
+  return s;
+}
+
+// --- facade atlases: 8 × 8 tiles (a window bay × a storey), row 0 = the ground floor; a second canvas holds the
+// windows lit at night (a seeded share of them, so streets do not light up in a grid) ---------------------------------
+function facade(kind, px, seed) {
+  const S = px * 8, c = document.createElement("canvas"), l = document.createElement("canvas");
+  c.width = c.height = l.width = l.height = S;
+  const x = c.getContext("2d"), y = l.getContext("2d"), r = rng(seed);
+  y.fillStyle = "#000"; y.fillRect(0, 0, S, S);
+  const q = px / 32; // drawn on a 32-unit tile
+  for (let row = 0; row < 8; row++) for (let col = 0; col < 8; col++) {
+    const X = col * px, Y = (7 - row) * px; // canvas y down; texture v up
+    const R = (a, b, w, h, f) => { x.fillStyle = f; x.fillRect(X + a * q, Y + b * q, w * q, h * q); };
+    const lit = (a, b, w, h, on) => { if (on) { y.fillStyle = r() < 0.25 ? "#ffd7a0" : "#ffbf6a"; y.fillRect(X + a * q, Y + b * q, w * q, h * q); } };
+    const night = r() < (kind === "glass" ? 0.42 : 0.5);
+    if (kind === "shop") { // a nhà ống front: one tile = the whole width of the house
+      R(0, 0, 32, 32, "#f6f1e6");
+      if (row === 0) { // the shop: an open front or a rolled shutter, under the awning line
+        const open = r() < 0.65;
+        R(2, 9, 28, 23, open ? "#3a2f28" : "#a7a29a");
+        if (open) { R(4, 14, 8, 14, ["#e8c35a", "#c0392b", "#5aa0d8", "#7bbf6a"][col % 4]); R(14, 18, 12, 10, "#d9cdb8"); lit(2, 9, 28, 23, true); }
+        else for (let k = 0; k < 7; k++) R(2, 10 + k * 3, 28, 1, "#8d887f");
+        R(0, 30, 32, 2, "#9e978a");
+      } else {
+        const style = (col + row * 3) % 4;
+        R(0, 30, 32, 2, "#00000018");
+        if (style === 0) { R(6, 6, 20, 18, "#7393a3"); R(15, 6, 2, 18, "#e9e2d2"); lit(6, 6, 20, 18, night); R(3, 21, 26, 2, "#56606a"); for (let k = 0; k < 7; k++) R(4 + k * 4, 23, 1, 7, "#56606a"); R(3, 29, 26, 2, "#c9c1b0"); } // window + balcony rail
+        else if (style === 1) { R(5, 4, 9, 20, "#2f6a58"); R(18, 4, 9, 20, "#2f6a58"); R(9, 4, 1, 20, "#24503f"); R(22, 4, 1, 20, "#24503f"); lit(14, 4, 4, 20, night); R(3, 24, 26, 2, "#b7ae9c"); } // green shutters (cửa chớp)
+        else if (style === 2) { R(4, 5, 24, 17, "#86a6b4"); R(4, 5, 24, 2, "#e9e2d2"); lit(4, 7, 24, 15, night); R(2, 22, 28, 8, "#e0d6c4"); R(4, 24, 6, 4, "#bdbdb6"); } // glass door + a parapet and an AC unit
+        else { R(8, 6, 16, 16, "#7a95a2"); R(8, 13, 16, 1, "#e9e2d2"); lit(8, 6, 16, 16, night); R(6, 4, 20, 2, "#c7bba5"); for (let k = 0; k < 5; k++) R(9 + k * 3.5, 6, 1, 16, "#2a2622"); } // window with a grille
+      }
+    } else if (kind === "plain") { // side and back walls: plaster, the odd small window, damp stains
+      R(0, 0, 32, 32, "#f3eee4");
+      if (r() < 0.4) R(r() * 20, 4 + r() * 18, 6 + r() * 6, 2 + r() * 4, "#e3dccd");
+      if (r() < 0.35) { R(12, 10, 7, 9, "#7d929c"); lit(12, 10, 7, 9, night && r() < 0.6); }
+      R(0, 31, 32, 1, "#00000012");
+    } else if (kind === "house") { // low houses and villas: shuttered windows, a door on the ground floor
+      R(0, 0, 32, 32, "#f5f0e5");
+      if (row === 0 && col % 3 === 0) { R(10, 8, 12, 24, "#6b4a2e"); R(15.5, 8, 1, 24, "#4a3220"); lit(11, 9, 10, 4, night); }
+      else { R(9, 7, 14, 16, "#7590a0"); R(9, 14, 14, 1, "#e9e2d2"); R(15.5, 7, 1, 16, "#e9e2d2"); R(5, 7, 4, 16, "#3f7a62"); R(23, 7, 4, 16, "#3f7a62"); lit(9, 7, 14, 16, night); R(8, 23, 16, 2, "#d9cfbc"); }
+      R(0, 30, 32, 2, "#00000014");
+    } else if (kind === "apt") { // apartment blocks: window bands, AC units, balconies
+      R(0, 0, 32, 32, "#efebe3");
+      if (row === 0) { R(2, 8, 28, 24, "#5f7783"); R(2, 8, 28, 3, "#d8cfbe"); lit(2, 11, 28, 21, true); }
+      else { R(3, 6, 26, 15, "#7895a5"); R(3, 6, 10, 4, "#a9c0cb"); R(15.5, 6, 1, 15, "#dcd6ca"); lit(3, 6, 26, 15, night); R(2, 21, 28, 3, "#d4ccbd"); if (r() < 0.45) R(22, 15, 6, 5, "#c8c8c2"); if (r() < 0.2) R(4, 10, 8, 6, ["#c0392b", "#2e86c1", "#e6b422"][col % 3]); }
+      R(0, 30, 32, 2, "#00000014");
+    } else { // glass: curtain wall with mullions and spandrels
+      R(0, 0, 32, 32, "#7f9db0");
+      const g = 140 + (r() * 30) | 0;
+      R(1, 1, 30, 24, `rgb(${g - 60},${g - 25},${g})`);
+      R(0, 25, 32, 7, "#b8c6cf"); R(15.5, 0, 1, 32, "#c7d2d9"); R(0, 0, 1, 32, "#c7d2d9");
+      lit(1, 1, 30, 24, night || row === 0);
+      R(3, 3, 8, 3, "#ffffff22");
+    }
+  }
+  const t = (cv) => { const tx = new CanvasTexture(cv); tx.wrapS = tx.wrapT = RepeatWrapping; tx.colorSpace = SRGBColorSpace; tx.anisotropy = 4; return tx; };
+  return { map: t(c), lit: t(l) };
+}
+/** Roof sheets: tile rows across, a faint joint along (u, v in metres; tôn swaps them so its ridges run down the slope). */
+function roofTex() {
+  const c = document.createElement("canvas"); c.width = c.height = 64;
+  const x = c.getContext("2d");
+  x.fillStyle = "#f2f2f2"; x.fillRect(0, 0, 64, 64);
+  for (let k = 0; k < 4; k++) { x.fillStyle = "#b9b9b9"; x.fillRect(0, k * 16 + 12, 64, 4); x.fillStyle = "#ffffff"; x.fillRect(0, k * 16, 64, 3); }
+  for (let k = 0; k < 4; k++) { x.fillStyle = "#d6d6d6"; x.fillRect(k * 16 + ((k % 2) * 8), 0, 2, 64); }
+  const tx = new CanvasTexture(c); tx.wrapS = tx.wrapT = RepeatWrapping; tx.colorSpace = SRGBColorSpace; tx.repeat.set(1 / 1.6, 1 / 1.2);
+  return tx;
+}
+function noiseTex(seed, base = 238, amp = 22) {
+  const c = document.createElement("canvas"); c.width = c.height = 128;
+  const x = c.getContext("2d"), r = rng(seed), img = x.createImageData(128, 128);
+  for (let i = 0; i < 128 * 128; i++) { const v = base + (r() - 0.5) * amp; img.data.set([v, v, v * 0.98, 255], i * 4); }
+  x.putImageData(img, 0, 0);
+  for (let k = 0; k < 40; k++) { x.fillStyle = `rgba(120,100,70,${0.03 + r() * 0.05})`; x.beginPath(); x.arc(r() * 128, r() * 128, 4 + r() * 14, 0, 6.3); x.fill(); }
+  const tx = new CanvasTexture(c); tx.wrapS = tx.wrapT = RepeatWrapping; tx.colorSpace = SRGBColorSpace;
+  return tx;
+}
+
+const COLONIAL_WIKI = new Set(["Q428129", "Q2227270", "Q1949129", "Q2227195", "Q2756351", "Q1186043", "Q10743330", "Q1923783", "Q5370414"]);
+const FACADE_KIT = /^(no|mr|tw|co)_/; // facade and roof modules: the building's box casts their shadow
+
+// --- building materials: a see-through hole between the camera and the player (dithered) ----------------------------
+const HOLE = { uEye: { value: new Vector3() }, uFocus: { value: new Vector3() }, uHole: { value: 1 } };
+// G1.6: the box version of a kit house (vertices with kitc, geom.js) is dropped within uKit.z m of uKit.xy, where the
+// kit's modules draw it (the shadow pass keeps the boxes: the house's volume casts the shadow)
+const KITU = { uKit: { value: new Vector3(0, 0, 0) } };
+/** The see-through hole (and, tag "box", the kit-house drop; tag "kit", the kit paints) on a material. */
+function holed(m, tag = "") {
+  m.onBeforeCompile = (s) => {
+    if (tag === "kit") { // the kit's paints; at night a seeded half of the dark glass (per instance and floor) lit warm
+      kitPatch(s);
+      Object.assign(s.uniforms, NIGHT);
+      s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying float vKl;")
+        .replace("#include <color_vertex>", "#include <color_vertex>\n#ifdef USE_INSTANCING\nvKl = step(0.5, fract(sin(dot(instanceMatrix[3].xz + floor(position.y / 3.0) * 7.31, vec2(12.9898, 78.233))) * 43758.5));\n#else\nvKl = 0.0;\n#endif");
+      s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying float vKl;\nuniform float uLamps;")
+        .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n{ float kl = dot(vColor.rgb, vec3(0.3, 0.59, 0.11)); totalEmissiveRadiance += vec3(1.0, 0.72, 0.42) * 0.9 * uLamps * vKl * step(kl, 0.16) * step(vColor.r + 0.04, vColor.b); }");
+    }
+    Object.assign(s.uniforms, HOLE);
+    if (tag === "box") {
+      Object.assign(s.uniforms, KITU);
+      s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute vec2 kitc;\nuniform vec3 uKit;")
+        .replace("#include <project_vertex>", "#include <project_vertex>\nif (distance(kitc, uKit.xy) < uKit.z) gl_Position = vec4(0.0, 0.0, 2.0, 1.0);");
+    }
+    s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vWp;")
+      .replace("#include <project_vertex>", "#include <project_vertex>\n#ifdef USE_INSTANCING\nvWp = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;\n#else\nvWp = (modelMatrix * vec4(transformed, 1.0)).xyz;\n#endif");
+    s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vWp;\nuniform vec3 uEye;\nuniform vec3 uFocus;\nuniform float uHole;")
+      .replace("void main() {", `void main() {
+  if (uHole > 0.5) {
+    vec3 ab = uFocus - uEye; float L = length(ab); vec3 d = ab / max(L, 0.001); float tp = dot(vWp - uEye, d);
+    if (tp > 0.0 && tp < L - 1.0) {
+      float rr = length(vWp - uEye - d * tp), R = 1.8 + 0.07 * tp;
+      float a = smoothstep(R, R * 0.55, rr);
+      vec2 p = mod(floor(gl_FragCoord.xy), 4.0);
+      float bayer = (mod(p.x + p.y * 2.0, 4.0) * 4.0 + mod(p.y, 2.0) * 2.0 + mod(p.x, 2.0)) / 16.0;
+      if (a * 0.92 > bayer) discard;
+    }
+  }`);
+  };
+  m.customProgramCacheKey = () => `holed${tag}`;
+  m.userData.gm = { ...m.userData.gm, holed: HOLE, ...(tag === "box" && { box: KITU }), ...(tag === "kit" && { kit: NIGHT }) }; // (hints for gpu.js)
+  return m;
+}
+
+// --- G1.5 baked ground light: one RGBA texture over the square, sampled in world space ------------------------------
+// R: a soft contact shadow around buildings (ambient occlusion, ~3 m), G: open ground far from buildings and roads
+// (grows grass patches), B: dry land (water inside the shore fades to 0 over ~20 m: the water's depth gradient and
+// the band where the shore reflects). Rasterised on a canvas, blurred here (box blur ×2), uploaded once.
+function blur(a, N, r) {
+  if (r < 1) return;
+  const t = new Float32Array(N), w = 2 * r + 1;
+  for (let pass = 0; pass < 4; pass++) { // rows, columns, rows, columns (a running sum: cost independent of r)
+    const st = pass % 2 ? N : 1, ln = pass % 2 ? 1 : N;
+    for (let l = 0; l < N; l++) {
+      const o = l * ln;
+      let s = 0;
+      for (let k = -r; k <= r; k++) s += a[o + Math.min(N - 1, Math.max(0, k)) * st];
+      for (let k = 0; k < N; k++) { t[k] = s / w; s += a[o + Math.min(N - 1, k + r + 1) * st] - a[o + Math.max(0, k - r) * st]; }
+      for (let k = 0; k < N; k++) a[o + k * st] = t[k];
+    }
+  }
+}
+function groundBake(C, rows, half, N) {
+  const m = (2 * half) / N, cv = document.createElement("canvas");
+  cv.width = cv.height = N;
+  const x = cv.getContext("2d", { willReadFrequently: true });
+  const P = (px, py) => [(px + half) / m, (half - py) / m];
+  const path = (row, from, close) => { x.beginPath(); for (let i = from; i + 1 < row.length; i += 2) { const [a, b] = P(row[i], row[i + 1]); if (i === from) x.moveTo(a, b); else x.lineTo(a, b); } if (close) x.closePath(); };
+  const layer = (draw) => { x.fillStyle = "#fff"; x.fillRect(0, 0, N, N); x.fillStyle = x.strokeStyle = "#000"; x.lineCap = x.lineJoin = "round"; draw(); const d = x.getImageData(0, 0, N, N).data, o = new Float32Array(N * N); for (let i = 0; i < o.length; i++) o[i] = d[i * 4] / 255; return o; };
+  const foot = layer(() => { for (const row of rows) { path(row, 2, true); x.fill(); } });
+  const near = layer(() => { for (const row of rows) { path(row, 2, true); x.fill(); } for (const r of C.roads || []) { x.lineWidth = ((ROAD[r[0]]?.w || 4) + 8) / m; path(r, 1, false); x.stroke(); } for (const p of C.parks || []) { path(p, 0, true); x.fill(); } });
+  const dry = layer(() => { for (const w of C.water || []) { path(w, 0, true); x.fill(); } for (const r of C.rivers || []) { if (r[0] <= 0) continue; x.lineWidth = Math.min(r[0], 400) / m; path(r, 1, false); x.stroke(); } if (C.land?.length) { x.fillStyle = "#fff"; for (const l of C.land) { path(l, 0, true); x.fill(); } } });
+  if (C.base === "sea" && !C.land?.length) dry.fill(0);
+  blur(foot, N, Math.max(1, Math.round(2.5 / m))); blur(near, N, Math.max(1, Math.round(9 / m))); blur(dry, N, Math.max(1, Math.round(14 / m)));
+  const data = new Uint8Array(N * N * 4);
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { // texture row 0 = the south edge
+    const s = (N - 1 - j) * N + i, d = (j * N + i) * 4;
+    data[d] = foot[s] * 255; data[d + 1] = near[s] * 255; data[d + 2] = dry[s] * 255; data[d + 3] = 255;
+  }
+  const tex = new DataTexture(data, N, N);
+  tex.magFilter = LinearFilter; tex.minFilter = LinearMipmapLinearFilter; tex.generateMipmaps = true; tex.needsUpdate = true;
+  return tex;
+}
+const GB = { uGB: { value: null }, uGHalf: { value: 1500 }, uGrass: { value: new Color("#7fa956") } };
+/**
+ * A flat layer that reads the ground bake: its colour darkened by the contact shadow (ao 0..1); grass = bare ground
+ * grows grass patches far from buildings and roads (a noise pattern in world space).
+ */
+function grounded(m, ao = 0.55, grass = false) {
+  const prev = m.onBeforeCompile;
+  m.onBeforeCompile = (s, r) => {
+    prev?.call(m, s, r);
+    Object.assign(s.uniforms, GB);
+    s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying vec2 vGw;")
+      .replace("#include <project_vertex>", "#include <project_vertex>\nvGw = (modelMatrix * vec4(transformed, 1.0)).xz;");
+    s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>
+varying vec2 vGw; uniform sampler2D uGB; uniform float uGHalf; uniform vec3 uGrass;
+float gh(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float gn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(gh(i), gh(i + vec2(1, 0)), f.x), mix(gh(i + vec2(0, 1)), gh(i + vec2(1, 1)), f.x), f.y); }`)
+      .replace("#include <color_fragment>", `#include <color_fragment>
+{ vec4 gb = texture2D(uGB, vec2(vGw.x + uGHalf, uGHalf - vGw.y) / (2.0 * uGHalf));
+  diffuseColor.rgb *= 1.0 - ${ao.toFixed(2)} * (1.0 - gb.r);
+  ${grass ? `float nz = gn(vGw * 0.045) * 0.65 + gn(vGw * 0.19) * 0.35, gr = smoothstep(0.35, 0.8, gb.g) * smoothstep(0.42, 0.6, nz) * gb.b;
+  diffuseColor.rgb = mix(diffuseColor.rgb, uGrass * (0.82 + 0.36 * gn(vGw * 1.3)) * (1.0 - 0.55 * (1.0 - gb.r)), gr);` : ""} }`);
+  };
+  m.customProgramCacheKey = () => `grounded${ao}${grass}${prev ? "h" : ""}`;
+  m.userData.gm = { ...m.userData.gm, grounded: { ao, grass, uni: GB } };
+  return m;
+}
+// small KTX2 detail textures (web/assets/game/tex, generated by tools/game_textures.py; manifest.json): near-white
+// albedo multiplied by the paints, tangent normals; uv in metres → repeat 1 / tile_m. Missing or unsupported: plain paints.
+const TEX = { plaster: 2, tiles: 1.6, glass: 6, asphalt: 4, paving: 3.2, grass: 3 };
+async function loadTextures(renderer, phone) {
+  // KTX2 needs the Basis transcoder (a blob: worker + WebAssembly); a page whose CSP forbids either gets the WebP twins
+  const csp = document.querySelector('meta[http-equiv="Content-Security-Policy"]')?.content || "";
+  const ktx = !csp || (/wasm-unsafe-eval/.test(csp) && /worker-src[^;]*blob:/.test(csp));
+  const base = new URL("assets/game/tex/", document.baseURI).href; // (page-relative: the built bundle moves the modules)
+  let ld;
+  if (ktx) {
+    const { KTX2Loader } = await import("../../../vendor/three/addons/loaders/KTX2Loader.js");
+    ld = new KTX2Loader().setTranscoderPath(new URL("assets/game/basis/", document.baseURI).href).detectSupport(renderer);
+  } else {
+    const { TextureLoader } = await import("../../../vendor/three/three.module.js");
+    ld = new TextureLoader();
+  }
+  const out = {}, jobs = [];
+  for (const [name, tile] of Object.entries(TEX)) for (const kind of phone || name === "glass" ? ["albedo"] : ["albedo", "normal"]) {
+    jobs.push(ld.loadAsync(`${base}${name}_${kind}.${ktx ? "ktx2" : "webp"}`).then((t) => {
+      t.wrapS = t.wrapT = RepeatWrapping; t.repeat.set(1 / tile, 1 / tile); t.anisotropy = phone ? 2 : 8;
+      if (!ktx && kind === "albedo") t.colorSpace = SRGBColorSpace;
+      (out[name] ||= {})[kind] = t;
+    }).catch((e) => console.warn("game: texture", name, kind, e)));
+  }
+  await Promise.all(jobs);
+  ld.dispose?.();
+  return out;
+}
+
+// --- sky, water ----------------------------------------------------------------------------------------------------
+function skyDome() {
+  const m = new ShaderMaterial({
+    side: BackSide, depthWrite: false, fog: false,
+    uniforms: { top: { value: new Color("#7fb2e0") }, hor: { value: new Color("#e8eef0") }, sun: { value: new Vector3(0, 1, 0) }, sunC: { value: new Color("#fff1d6") }, night: { value: 0 } },
+    vertexShader: "varying vec3 vD; void main() { vD = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
+    fragmentShader: `uniform vec3 top; uniform vec3 hor; uniform vec3 sun; uniform vec3 sunC; uniform float night; varying vec3 vD;
+      void main() {
+        float h = clamp(vD.y, -0.2, 1.0);
+        vec3 c = mix(hor, top, smoothstep(0.0, 0.55, h));
+        float s = max(dot(normalize(vD), normalize(sun)), 0.0);
+        c += sunC * (pow(s, 600.0) * 2.0 + pow(s, 12.0) * 0.25) * (1.0 - night * 0.8);
+        vec3 q = floor(vD * 260.0); float st = fract(sin(dot(q, vec3(12.99, 78.23, 37.71))) * 43758.5);
+        c += vec3(step(0.9975, st) * night * smoothstep(0.05, 0.4, h));
+        gl_FragColor = vec4(c, 1.0);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`,
+  });
+  m.userData.gm = { kind: "sky" };
+  const s = new Mesh(new SphereGeometry(900, 32, 16), m);
+  s.frustumCulled = false; s.renderOrder = -1;
+  return s;
+}
+/**
+ * Water (G1.5): shallow teal at the shore deepening to blue (the ground bake's B channel: distance inside the shore),
+ * small ripples near the eye, the sky's gradient in the reflection, a darker band where the shore's trees and
+ * buildings would reflect, a light line at the very edge, sun glints by day and a warm sheen of the city at night.
+ */
+function waterMat() {
+  return new ShaderMaterial({
+    userData: { gm: { kind: "water" } },
+    fog: true, transparent: false,
+    uniforms: UniformsUtils.merge([UniformsLib.fog, { t: { value: 0 }, deep: { value: new Color("#2a6f8f") }, shallow: { value: new Color("#5fae9f") }, sky: { value: new Color("#cfe3ee") }, skyTop: { value: new Color("#7fb2e0") }, refl: { value: new Color("#3d5a3c") }, sun: { value: new Vector3(0.3, 0.8, 0.2) }, sunC: { value: new Color("#fff1d6") }, glow: { value: 0 }, uGB: { value: null }, uGHalf: { value: 1500 } }]),
+    vertexShader: `varying vec3 vW;
+      #include <fog_pars_vertex>
+      void main() { vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vec4 mvPosition = viewMatrix * w; gl_Position = projectionMatrix * mvPosition;
+      #include <fog_vertex>
+      }`,
+    fragmentShader: `uniform float t; uniform vec3 deep; uniform vec3 shallow; uniform vec3 sky; uniform vec3 skyTop; uniform vec3 refl; uniform vec3 sun; uniform vec3 sunC; uniform float glow; uniform sampler2D uGB; uniform float uGHalf; varying vec3 vW;
+      #include <common>
+      #include <fog_pars_fragment>
+      void main() {
+        vec2 p = vW.xz;
+        float w1 = sin(p.x * 0.21 + t * 1.1) + sin(p.y * 0.17 - t * 0.9) * 0.8 + sin((p.x + p.y) * 0.53 + t * 1.7) * 0.35 + sin((p.x - p.y) * 1.3 - t * 2.3) * 0.15;
+        float dx = cos(p.x * 0.21 + t * 1.1) * 0.21 + cos((p.x + p.y) * 0.53 + t * 1.7) * 0.18 + cos((p.x - p.y) * 1.3 - t * 2.3) * 0.2;
+        float dz = cos(p.y * 0.17 - t * 0.9) * 0.14 + cos((p.x + p.y) * 0.53 + t * 1.7) * 0.18 - cos((p.x - p.y) * 1.3 - t * 2.3) * 0.2;
+        float fade = clamp(1.0 - length(cameraPosition - vW) / 260.0, 0.0, 1.0); // small ripples only near the eye (no stripes far off)
+        vec3 n = normalize(vec3(-dx * 0.12 * fade, 1.0, -dz * 0.12 * fade));
+        vec3 v = normalize(cameraPosition - vW);
+        float fr = pow(1.0 - max(dot(n, v), 0.0), 4.0);
+        float dry = texture2D(uGB, vec2(vW.x + uGHalf, uGHalf - vW.z) / (2.0 * uGHalf)).b; // 0.5 at the shore … 0 deep
+        float depth = smoothstep(0.55, 0.05, dry);
+        vec3 c = mix(shallow, deep, depth) * (1.0 + 0.05 * w1 * fade);
+        vec3 r = reflect(-v, n);
+        vec3 sk = mix(sky, skyTop, smoothstep(0.0, 0.45, r.y));
+        float band = smoothstep(0.08, 0.42, dry) * (1.0 - smoothstep(0.5, 0.62, dry)); // where the shore reflects
+        sk = mix(sk, refl, band * 0.75);
+        c = mix(c, sk, 0.12 + fr * 0.5 + band * 0.25);
+        c = mix(c, vec3(0.86, 0.9, 0.86), smoothstep(0.47, 0.56, dry) * 0.35); // a light line at the edge
+        c += sunC * pow(max(dot(r, normalize(sun)), 0.0), 90.0) * 1.6;
+        c += vec3(1.0, 0.72, 0.4) * glow * (0.05 * fr + band * 0.18 * (0.6 + 0.4 * sin(p.x * 0.9 + w1 * 2.0) * sin(p.y * 0.7 + t)));
+        gl_FragColor = vec4(c, 1.0);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+        #include <fog_fragment>
+      }`,
+  });
+}
+
+export { ROAD, GROUND, WATER, PARK, WALK, KERB, tmpM, tmpQ, tmpS, tmpP, UP, tmpE, aE, out3, geo, M, merge, NIGHT, tinted, instanced, paint, label, facade, roofTex, noiseTex, COLONIAL_WIKI, FACADE_KIT, HOLE, KITU, holed, blur, groundBake, GB, grounded, TEX, loadTextures, skyDome, waterMat };

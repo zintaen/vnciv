@@ -2,7 +2,8 @@
 import { atLen, P, sideRoom, clampSide, pastLastBad, ramp, hash2 } from "../street/geom.js";
 
 /** Vietnam local hour (UTC+7, 0..24) of a UTC time in ms. */
-export const vnHour = (ms) => (((ms / 3.6e6 + 7) % 24) + 24) % 24;
+import { vnHour } from "../../core/clock.js";
+export { vnHour };
 
 const bump = (h, c, w) => Math.exp(-(((h - c) / w) ** 2));
 /** Illustrative road traffic by local hour, 0.35 (small hours: thinner, never empty) … 1 (the 7:00 and 17:30 rush

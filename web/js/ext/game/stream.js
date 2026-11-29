@@ -62,7 +62,7 @@ export function roadMesh(xyz, base, w = 9) {
 
 /**
  * createStream(world, {frame: {x, y} map units, base (m, the scene's terrain base), half (m, the scene square: the
- * diorama draws its own ground there), phone}) → {update(mx, my, how), heightAt(X, Y), setFrame(frame, base, half),
+ * diorama draws its own ground there), phone}) → {update(mx, my, how), heightAt(X, Y), setFrame(frame, base, half), setColors({class id: colour}),
  * dispose(), stats, attribution: Promise<string|null>}. how: "walk" | "fast" | "air".
  */
 export function createStream(world, o) {
@@ -79,7 +79,8 @@ export function createStream(world, o) {
   const seaR = phone ? 9000 : 30000;
   const sea = new Mesh(new PlaneGeometry(seaR * 2, seaR * 2).rotateX(-Math.PI / 2), new MeshLambertMaterial({ color: "#3f7fa6" }));
   sea.position.y = -base - 0.6; sea.renderOrder = -2; root.add(sea);
-  const attribution = K.loadManifest().then((m) => { palette = Object.fromEntries(m.classes.map((c) => [c.id, c.color])); return m.attribution || null; }).catch(() => null);
+  let colors = {}; // class colours of the moment (setColors: the season's rice stage, core/clock.js) over the manifest's
+  const attribution = K.loadManifest().then((m) => { palette = { ...Object.fromEntries(m.classes.map((c) => [c.id, c.color])), ...colors }; return m.attribution || null; }).catch(() => null);
   const stats = { tiles: 0, loads: 0, builds: 0, buildMs: 0, queued: 0 };
   const tM = new Matrix4(), tQ = new Quaternion(), tS = new Vector3(), tP = new Vector3(), UP = new Vector3(0, 1, 0);
 
@@ -219,5 +220,7 @@ export function createStream(world, o) {
   }
   /** Move into another world's scene (a new scene was built with the same renderer). */
   function attach(w) { w.scene.add(root); }
-  return { update, heightAt, setFrame, attach, dispose, stats, attribution, root, get frame() { return frame; } };
+  /** Class colours over the manifest's ({2: "#e7b532"}: the paddies at harvest); tiles built from now on use them. */
+  function setColors(c) { colors = { ...c }; if (palette) palette = { ...palette, ...colors }; }
+  return { update, heightAt, setFrame, attach, setColors, dispose, stats, attribution, root, get frame() { return frame; } };
 }

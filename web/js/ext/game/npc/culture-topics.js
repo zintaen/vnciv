@@ -3,6 +3,7 @@
 // Usage (G5d): installCultureTopics(loadCulture()) once; remove() unregisters. Pure module: no DOM, no three.js.
 // Follow-up actions: {type: "journal", entry: {kind, id, name, url}} (the travel journal adds it) — see
 // docs/DATA_CONTRACTS.md "Role-play culture".
+import { solarOf } from "../../../core/clock.js";
 import { t, lang } from "../../../i18n.js";
 import { registerTopic, registerGreeting } from "./dialogue.js";
 import { rng } from "./persona.js";
@@ -39,7 +40,8 @@ export function srcOf(C, x, own = true) {
   return { label: i ? i.publisher : x.src, url: url || i?.url || null };
 }
 const wdSrc = (x) => ({ label: "Wikidata", url: `https://www.wikidata.org/wiki/${x.wd}` });
-const journal = (kind, x, C) => ({ id: `journal-${x.id}`, label: t("Add to my travel journal"), action: { type: "journal", entry: { kind, id: x.id, name: nm(x), url: srcOf(C, x).url } } });
+// (place: the world core's registry id, core/places.js, which the 2D atlas resolves too)
+const journal = (kind, x, C) => ({ id: `journal-${x.id}`, label: t("Add to my travel journal"), action: { type: "journal", entry: { kind, id: x.id, place: `culture:${x.id}`, name: nm(x), url: srcOf(C, x).url } } });
 
 /** Items of a category in the persona's province; `local` first (one province only, then the hometown's former province). */
 export function itemsHere(C, ctx, cat) {
@@ -63,7 +65,7 @@ const pick = (arr, seed, n) => {
 /** The next solar date (yyyy-mm-dd) of a festival on or after `now`, from its solar table (UTC+7), or null. */
 export function nextDate(f, now) {
   const today = new Date(now + 7 * 36e5).toISOString().slice(0, 10);
-  return Object.values(f.solar || {}).sort().find((d) => d >= today) || null;
+  return Object.values(f.cal && f.cal !== "lunar" ? f.solar || {} : solarOf(f, null, null, now)).sort().find((d) => d >= today) || null;
 }
 
 function topics(C) {

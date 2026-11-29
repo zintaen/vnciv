@@ -14,6 +14,7 @@
 import { prepareNetwork, prepareRoutes, portTier, airportTier } from "../../render/art/improvements.js";
 import { prepareCellSet, fortKind, isAirfieldName } from "../../render/art/sites.js";
 import { metroSpill } from "../../render/art/city.js";
+import { hashStr } from "../../core/util.js";
 
 /** International arcs of trade.json (in-frame routes marked drawn): the same arc art as the domestic routes, in their
  * own colour, never "top" (thinner and lighter than the domestic ones). */
@@ -126,11 +127,6 @@ export function createModel(w) {
 
 const okCell = (w) => (x) => x && Number.isInteger(x.cell) && x.cell >= 0 && x.cell < w.grid.size;
 
-function hashStr(s) {
-  let h = 2166136261;
-  for (const ch of String(s)) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
-  return h >>> 0;
-}
 
 // Preferred direction (deg, y down) toward the site's true position, or `def` when it sits at the centre.
 function towards(w, it, def) {

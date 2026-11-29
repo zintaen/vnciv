@@ -50,6 +50,7 @@
 // Geography: lon/lat come from the shipped grid's projection (see geo()); other worlds (the dev gallery) get no
 // regional motifs.
 import { hash01 } from "../../hex.js";
+import { mapToLonLat, PROJ } from "../../core/util.js";
 import { COVER } from "../../terrain.js";
 import { FOREIGN } from "../../world.js";
 import { css, mix, shade, parseHex } from "../../color.js";
@@ -385,17 +386,10 @@ function speckle(g, S, r, n, dark, light) {
 
 // --- geography (lon/lat of a cell) ---------------------------------------------------------------------------------
 
-// Map units → lon/lat: the inverse Albers equal-area conic of pipeline/geo.py MapProjection (lat1 11°, lat2 21°,
-// lat0 16°, lon0 106°) with pipeline/build/world.py FRAME min_x / max_y and MARGIN, 5 map units per km: the same
-// maths as ext/daynight/sun.js mapToLonLat (keep in sync). Only the shipped grid has it; other worlds (the dev
-// gallery) fall back to hash-based choices.
+// Map units → lon/lat: core/util.js mapToLonLat (pipeline/geo.py MapProjection). Only the shipped grid has it; other
+// worlds (the dev gallery) fall back to hash-based choices.
 const RAD = Math.PI / 180;
-const VN = (() => {
-  const RE = 6371.0088, p1 = 11 * RAD, p2 = 21 * RAD, p0 = 16 * RAD;
-  const n = (Math.sin(p1) + Math.sin(p2)) / 2, c = Math.cos(p1) ** 2 + 2 * n * Math.sin(p1);
-  return { RE, n, c, rho0: (RE * Math.sqrt(c - 2 * n * Math.sin(p0))) / n, lon0: 106, unit: 5, margin: 200,
-    min_x: -801.2961167935589, max_y: 822.7997851038526, grid: [25, 263, 235] };
-})();
+const VN = { margin: PROJ.margin, grid: [25, 263, 235] };
 const geoTables = new WeakMap();
 
 function geoTable(w) {
@@ -413,12 +407,7 @@ function geoTable(w) {
 function geo(w, i) {
   const t = geoTable(w);
   if (t && Number.isNaN(t.lon[i])) {
-    const { RE, n, c, rho0, lon0 } = VN;
-    const X = (w.grid.cx(i) - VN.margin) / VN.unit + VN.min_x, Y = VN.max_y - (w.grid.cy(i) - VN.margin) / VN.unit;
-    const dy = rho0 - Y, rho = Math.hypot(X, dy);
-    const s = (c - ((rho * n) / RE) ** 2) / (2 * n);
-    t.lon[i] = lon0 + Math.atan2(X, dy) / n / RAD;
-    t.lat[i] = Math.asin(Math.max(-1, Math.min(1, s))) / RAD;
+    [t.lon[i], t.lat[i]] = mapToLonLat(w.grid.cx(i), w.grid.cy(i));
   }
   return t;
 }

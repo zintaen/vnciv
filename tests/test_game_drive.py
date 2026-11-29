@@ -23,6 +23,6 @@ class DriveNode(unittest.TestCase):
             self.assertNotIn("Math.random", s, p.name)
 
     def test_limits_cited(self):
-        s = (DRIVE / "roads.js").read_text()
+        s = (ROOT / "web/js/core/graph.js").read_text()  # (the drive graph moved to the world core)
         self.assertIn("38/2024/TT-BGTVT", s)
         self.assertIn("expressway: 120", s)

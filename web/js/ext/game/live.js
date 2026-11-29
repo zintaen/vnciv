@@ -4,18 +4,21 @@
 //     the edge of the ring, and world.js's figures scaled out there: no pop). Each walker slot is a persona
 //     (npc/persona.js makePersona(N, province, scene:slot)) whose job and age pick the figure; E opens the dialogue tree
 //     (npc/dialogue.js + culture topics, G5e) and the local stops, turns and talks.
-//   * traffic (G5c): one drive/traffic.js sim on the scene's road graph (built in idle time) with the player as focus and
-//     obstacle; world.js draws its agents (alpha → scale in/out) and keeps its own planned vehicles only beyond the ring.
+//   * traffic (world core): the scene's shared sim (core/sim.js on the core/roads OSM graph; the same agents as the 2D
+//     map at this time) with the player's vehicle as an obstacle; world.js draws those within DRAW_R (alpha → scale
+//     in/out) and keeps its own planned vehicles only beyond that ring.
 //   * vehicles (G5c + G5a): parked motorbikes and cars at the kerb (drive/vehicle.js planParked), drawn near the player
 //     as chars.js drivable models; E beside one gets on (the character mounts and plays ride / drive), E again (stopped)
 //     gets off and leaves it parked.
 // Nothing here owns the loop: mode.js calls frame() inside its 30 fps update.
 import { loadChars, character, vehicle, mount, dismount, Crowd } from "./chars.js";
 import { buildGraph } from "./drive/roads.js";
-import { createTraffic } from "./drive/traffic.js";
+import { loadRoads } from "../../core/roads.js";
+import { createWorldSim } from "../../core/sim.js";
 import { createVehicle, stepVehicle, planParked, nearestParked, enter as enterParked, exit as exitParked, KINDS } from "./drive/vehicle.js";
 import { makePersona } from "./npc/persona.js";
 import { decodeLook, LOOK } from "./logic.js";
+import { hashStr as hash } from "../../core/util.js";
 
 export const WALK = 1.4, RUN = 3.8; // m/s: the chibi gait clips' range (G5a CHARS.md: feet stay planted)
 const PAINTS = ["#c0392b", "#e6b422", "#2e86c1", "#1e8449", "#f5f0e6", "#7d3c98", "#e67e22", "#d9667a", "#6d8f6a", "#3f7cc0"];
@@ -39,7 +42,7 @@ export function lookChar(code) {
 
 export function createLive(S) {
   let ready = null, N = null, crowd = null, sim = null, graph = null, parked = [], parkedAt = null, members = new Map(), talk = null;
-  const phone = S.phone, R = phone ? 160 : 250, FAR = phone ? 110 : 150;
+  const phone = S.phone, FAR = phone ? 110 : 150, DRAW_R = phone ? 260 : 450, nearAgents = [];
   const shown = new Map(); // parked id → {obj, kind}
   const pools = new Map(); // kind → [vehicle objects]
   let car = null, world = null, C = null, gen = 0;
@@ -58,14 +61,21 @@ export function createLive(S) {
     crowd = new Crowd(w.scene, { near: phone ? 4 : 8, nearR: phone ? 22 : 30, farR: FAR, frames: phone ? 4 : 8 });
     w.cutCrowd(FAR);
     const idle = globalThis.requestIdleCallback ? (f) => requestIdleCallback(f, { timeout: 1500 }) : (f) => setTimeout(f, 50);
+    // the world core's OSM road graph (one-way streets, turn restrictions, mapped lights, maxspeed) for the roads the
+    // scene draws (classes 0–4); the scene's own rows when the file is missing
+    const core = await loadRoads(C.id, { base: new URL("data/core/roads/", document.baseURI).href, keep: (cls) => cls <= 4 });
+    if (my !== gen) return;
     idle(() => {
       if (my !== gen) return;
       const t0 = performance.now();
-      graph = buildGraph(C.roads || [], { half: C.half_m });
+      graph = buildGraph(C.roads || [], { half: C.half_m, core });
       S.stats.graphMs = Math.round(performance.now() - t0);
-      sim = createTraffic(graph, { seed: hash(C.id), max: phone ? 60 : 150, radius: R, tourist: C.id === "hn" });
-      sim.populate({ x: S.px, y: S.py });
-      w.setTraffic(sim.agents, R);
+      // the world core's shared sim (core/sim.js): the scene's whole traffic, the same as the 2D map shows at this time;
+      // drawn here within DRAW_R of the player (the old illustrative background vehicles beyond)
+      sim = createWorldSim(graph, { scene: C.id, tourist: C.id === "hn" });
+      w.setTraffic(nearAgents, DRAW_R);
+      const warm = () => { if (my === gen && sim && !sim.advance(Date.now() / 1000, 30)) idle(warm); }; // catch up in idle slices
+      warm();
     });
   }
   function drop() {
@@ -99,7 +109,9 @@ export function createLive(S) {
     const c0 = performance.now();
     if (sim) {
       const obst = car ? [{ x: car.st.x, y: car.st.y, v: car.st.v, r: KINDS[car.st.kind].r }] : [{ x: S.px, y: S.py, v: 0, r: 0.6 }];
-      sim.step(dt, clock, { x: S.px, y: S.py }, obst);
+      sim.advance(Date.now() / 1000, phone ? 3 : 6, obst); // (a joining view catches up in slices of a few ms)
+      nearAgents.length = 0;
+      for (const a of sim.agents) if (Math.abs(a.x - S.px) < DRAW_R && Math.abs(a.y - S.py) < DRAW_R) nearAgents.push(a);
       if (!parkedAt || Math.hypot(S.px - parkedAt[0], S.py - parkedAt[1]) > 300) { parkedAt = [S.px, S.py]; parked = planParked(graph, hash(C.id) + Math.round(S.px / 300) * 31 + Math.round(S.py / 300), { near: { x: S.px, y: S.py }, radius: 260, cap: phone ? 50 : 120 }); }
       drawParked();
     }
@@ -191,7 +203,7 @@ export function createLive(S) {
   function drive(dt, input, opts = {}) {
     if (!car) return [];
     if (opts.ground) ground = opts.ground;
-    const ev = stepVehicle(car.st, input, dt, { graph: opts.free ? null : graph, hit: opts.hit ?? world.block.hit, others: sim ? sim.agents.map((a) => ({ id: a.id, x: a.x, y: a.y, r: a.len / 2.5 })).concat(parked.slice(0, 200).map((p) => ({ id: p.id, x: p.x, y: p.y, r: KINDS[p.kind].r }))) : [] });
+    const ev = stepVehicle(car.st, input, dt, { graph: opts.free ? null : graph, hit: opts.hit ?? world.block.hit, others: sim ? nearAgents.map((a) => ({ id: a.id, x: a.x, y: a.y, r: a.len / 2.5 })).concat(parked.slice(0, 200).map((p) => ({ id: p.id, x: p.x, y: p.y, r: KINDS[p.kind].r }))) : [] });
     place();
     car.v.update(dt, car.st.v, car.st.steer);
     return ev;
@@ -228,5 +240,4 @@ export function createLive(S) {
   };
 }
 
-function hash(s) { let h = 2166136261; for (const ch of String(s)) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return h >>> 0; }
 export { createVehicle };

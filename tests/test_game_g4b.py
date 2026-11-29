@@ -77,7 +77,7 @@ class G4bWiring(unittest.TestCase):
         self.assertIn("PROVIDERS = {}", (ROOT / "worker/ask.js").read_text())
 
     def test_mode_hooks(self):
-        mode = (GAME / "mode.js").read_text()
+        mode = "\n".join(p.read_text() for p in [GAME / "mode.js", *sorted((GAME / "mode").glob("*.js"))])  # (mode.js and its split-out parts)
         for hook in ('import("./party.js")', 'import("./journey.js")', 'import("./ask.js")', "this.party?.trip(o)",
                      "this.party?.welcome(m)", "this.party?.query(id)", "this.journey?.entered(id)", "this.party?.detach()"):
             self.assertIn(hook, mode)

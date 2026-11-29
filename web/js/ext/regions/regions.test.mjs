@@ -11,16 +11,17 @@ assert.deepEqual([c.y, c.m, c.d, c.wd, c.h], [2026, 11, 29, 0, 6.5]);
 assert.equal(isoDate(c), "2026-11-29");
 assert.equal(trap(5, 4, 6, 8, 10), 0.5);
 
-// markets: weekday, quoted hours, typical hours, lunar dates by solar table
+// markets: weekday, quoted hours, typical hours, lunar dates computed
 const sun = { kind: "highland", weekday: 0, hours: null, months: null };
 assert.equal(marketLevel(sun, { ...c, h: 8 }), 1);
 assert.equal(marketLevel(sun, { ...c, wd: 6, h: 8 }), 0);
 assert.equal(marketLevel(sun, { ...c, h: DEFAULT_HOURS.highland[1] + 1 }), 0);
 assert.equal(marketLevel({ kind: "floating", weekday: null, hours: [5, 9] }, { ...c, h: 4 }), 0);
 assert.equal(marketLevel({ kind: "floating", weekday: null, hours: [5, 9] }, { ...c, h: 6 }), 1);
-const lunarMk = { kind: "highland", lunar: [3, 27], solar: { 2026: "2026-11-29" } };
-assert.equal(marketLevel(lunarMk, { ...c, h: 8 }), 1);
-assert.equal(marketLevel(lunarMk, { ...c, d: 30, h: 8 }), 0);
+// (the lunar date is computed by core/clock.js: 27/3 of 2026 = 13 May 2026, as regions.json's old table had it)
+const lunarMk = { kind: "highland", lunar: [3, 27] };
+assert.equal(marketLevel(lunarMk, { ...c, y: 2026, m: 5, d: 13, h: 8 }), 1);
+assert.equal(marketLevel(lunarMk, { ...c, y: 2026, m: 5, d: 14, h: 8 }), 0);
 
 // food steam: breakfast dishes only in the morning, others at lunch / dinner too
 assert.equal(steamLevel({ meal: "breakfast" }, 7), 1);

@@ -1,29 +1,6 @@
 // Pure helpers of the living land (no DOM; tested by field.test.mjs and tests/test_land.py).
 
-/** A value of a GFS-grid array (now.json / waves.json: row-major from the south-west point, rows going north) at
- *  lon / lat: bilinear over the four points around it, ignoring null / non-finite ones (land points of the wave
- *  grid); if all four are empty, the mean of the ring around them (a coast hex between sea points); else null. */
-export function gridAt(doc, arr, lon, lat) {
-  const g = doc?.grid;
-  if (!g || !arr) return null;
-  const fi = (lat - g.lat0) / g.step, fj = (lon - g.lon0) / g.step;
-  if (!(fi >= -1 && fj >= -1 && fi <= g.nlat && fj <= g.nlon)) return null;
-  const i0 = Math.floor(fi), j0 = Math.floor(fj), a = fi - i0, b = fj - j0;
-  const at = (i, j) => (i < 0 || j < 0 || i >= g.nlat || j >= g.nlon ? null : arr[i * g.nlon + j]);
-  let s = 0, ws = 0;
-  for (const [di, dj, wt] of [[0, 0, (1 - a) * (1 - b)], [0, 1, (1 - a) * b], [1, 0, a * (1 - b)], [1, 1, a * b]]) {
-    const v = at(i0 + di, j0 + dj);
-    if (v != null && Number.isFinite(v)) { s += v * wt; ws += wt; }
-  }
-  if (ws > 1e-6) return s / ws;
-  let n = 0;
-  s = 0;
-  for (let di = -1; di <= 2; di++) for (let dj = -1; dj <= 2; dj++) {
-    const v = at(i0 + di, j0 + dj);
-    if (v != null && Number.isFinite(v)) { s += v; n++; }
-  }
-  return n ? s / n : null;
-}
+export { gridAt } from "../../core/clock.js";
 
 /** Surf foam for a significant wave height h (m): alpha of the crest, its period (s) and width (css px). Calm water
  *  (< 0.25 m) has none; the foam grows up to 4 m. The pace is illustrative; the height is the model's. */

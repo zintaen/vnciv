@@ -50,6 +50,13 @@ class TestSacred(unittest.TestCase):
     def test_size_budget(self):
         for f in ("sacred.json", "sacred_rivers.json", "sacred_quotes.json"):
             self.assertLess(len(gzip.compress((DATA / f).read_bytes())), 1_500_000, f)
+        # the waterway network is split so each file stays within the 200 kB gz payload budget
+        self.assertEqual(set(self.r["lines"]), {"river"})
+        for c, f in self.r["parts"].items():
+            part = json.loads((DATA / f).read_text())
+            self.assertEqual((part["class"], part["count"], part["sources"]), (c, len(part["lines"]), self.r["sources"]))
+        for f in ("sacred_rivers.json", *self.r["parts"].values()):
+            self.assertLess(len(gzip.compress((DATA / f).read_bytes())), 200_000, f)
 
     def test_quotes(self):
         p = DATA / "sacred_quotes.json"

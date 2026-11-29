@@ -1,6 +1,7 @@
 // Landscapes & sacred places (stream N4): the pure rules the 2D atlas and role-play wiring will use (no DOM, no app;
 // sacred.test.mjs). Data: sacred.json (worship types, lunar months, lights, waterfalls, cemeteries, tombs, islands,
-// ranges, ridges, ferries), sacred_rivers.json (waterway network), sacred_quotes.json (crowd calendar, cloud / snow /
+// ranges, ridges, ferries), sacred_rivers.json (waterway network: rivers + names; canal and stream
+// lines in sacred_rivers_canal.json / sacred_rivers_stream.json, loaded by riverLoader when first drawn), sacred_quotes.json (crowd calendar, cloud / snow /
 // beach seasons, each quoted or marked illustrative), sacred_relics.json (national relics). Times are Vietnam local
 // (UTC+7).
 
@@ -32,6 +33,24 @@ export function bbox(p) {
 
 /** Waterway classes drawn at this zoom (hex radius on screen, px): sacred_rivers.json rpx = {river: 4, canal: 10, stream: 18}. */
 export const riverClasses = (rpx, Rpx) => Object.keys(rpx).filter((c) => Rpx >= rpx[c]);
+
+/** Lazy waterway lines: sacred_rivers.json holds the river lines and names; canal and stream lines live in R.parts
+ *  files. The returned function gives {cls: lines} for the classes drawn at this zoom that are loaded, and starts
+ *  fetching a part (fetchJson(file) → Promise) the first time its class is needed; onLoad(cls) fires when it lands
+ *  (redraw then). A failed fetch is retried on the next call. */
+export function riverLoader(R, fetchJson, onLoad = () => {}) {
+  const lines = { ...R.lines }, pending = {};
+  return (Rpx) => {
+    const out = {};
+    for (const c of riverClasses(R.rpx, Rpx)) {
+      if (lines[c]) out[c] = lines[c];
+      else if (R.parts?.[c] && !pending[c]) {
+        pending[c] = fetchJson(R.parts[c]).then((p) => { lines[c] = p.lines; onLoad(c); }, () => { delete pending[c]; });
+      }
+    }
+    return out;
+  };
+}
 
 /** Line width (px) of a waterway class at a zoom: rivers widest; never under a hairline. */
 export function riverWidth(cls, Rpx) {

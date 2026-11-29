@@ -516,8 +516,15 @@ def build():
     write_web("sacred.json", out)
 
     rv = rivers(P, cache)
+    # canal and stream lines (drawn only from rpx 10 / 18) go to their own files, fetched when first needed, so the
+    # always-loaded file stays within the 200 kB gz payload budget; names stay here, shared by every part
+    head = {"version": 1, "built": out["built"], "vintage": out["vintage"].split(";")[0], "sources": ["h3_osm_vietnam"],
+            "rules": {"rivers": RULES["rivers"]}}
+    parts = {c: f"sacred_rivers_{c}.json" for c in RIVER_CLS if c != "river"}
+    for c, f in parts.items():
+        write_web(f, {**head, "class": c, "names_in": "sacred_rivers.json", "lines": rv["lines"].pop(c),
+                      "count": rv["counts"][c]})
     write_web("sacred_rivers.json", {
-        "version": 1, "built": out["built"], "vintage": out["vintage"].split(";")[0], "sources": ["h3_osm_vietnam"],
-        "rules": {"rivers": RULES["rivers"]}, "classes": list(RIVER_CLS), "rpx": RIVER_RPX,
+        **head, "classes": list(RIVER_CLS), "rpx": RIVER_RPX,
         "path_encoding": out["path_encoding"] + "; the first number of a line is its index in names (-1 = unnamed)",
-        **rv})
+        "parts": parts, **rv})

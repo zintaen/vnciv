@@ -2,7 +2,7 @@
 // sacred_rivers.json that the wiring relies on.
 import assert from "node:assert/strict";
 import { readFileSync, existsSync } from "node:fs";
-import { decodePath, bbox, riverClasses, vnDate, lunarOf, solarOf, ruleOn, crowdLevel, inHours, lightCycle, lightOn,
+import { decodePath, bbox, riverClasses, riverLoader, vnDate, lunarOf, solarOf, ruleOn, crowdLevel, inHours, lightCycle, lightOn,
   lightColour, beamUnits, SPRITES, KIT, nightTouch, snowShown, inSeason } from "./plan.js";
 
 const DATA = new URL("../../../data/", import.meta.url);
@@ -71,9 +71,35 @@ assert.ok(lightOn([[true, 0.5], [false, 1.5]], 0.2) && !lightOn([[true, 0.5], [f
 assert.equal(lightColour("red"), "#ff5a4a");
 assert.ok(beamUnits(25) <= 60 && beamUnits(null) >= 4);
 
-// --- sacred_rivers.json invariants
+// --- riverLoader: a part is fetched once, only when its class is first drawn
+{
+  const fetched = [], loaded = [];
+  const get = riverLoader({ rpx: { river: 4, canal: 10, stream: 18 }, lines: { river: [[0, 1, 1]] },
+    parts: { canal: "c.json", stream: "s.json" } }, (f) => { fetched.push(f); return Promise.resolve({ lines: [[-1, 2, 2]] }); },
+  (c) => loaded.push(c));
+  assert.deepEqual(Object.keys(get(5)), ["river"]);
+  assert.deepEqual(fetched, []);
+  assert.deepEqual(Object.keys(get(12)), ["river"]); // canal requested, not yet here
+  get(12);
+  assert.deepEqual(fetched, ["c.json"]);
+  await Promise.resolve();
+  assert.deepEqual(loaded, ["canal"]);
+  assert.deepEqual(Object.keys(get(12)), ["river", "canal"]);
+  let tries = 0;
+  const bad = riverLoader({ rpx: { canal: 10 }, lines: {}, parts: { canal: "c.json" } }, () => (tries++, Promise.reject(new Error("offline"))));
+  bad(12); await Promise.resolve(); await Promise.resolve(); bad(12);
+  assert.equal(tries, 2); // retried after a failure
+}
+
+// --- sacred_rivers.json (+ its parts) invariants
 const R = load("sacred_rivers.json");
 if (R) {
+  assert.deepEqual(Object.keys(R.lines), ["river"]);
+  for (const [c, f] of Object.entries(R.parts)) {
+    const part = load(f);
+    assert.ok(part && part.class === c && part.sources.length && part.count === part.lines.length, f);
+    R.lines[c] = part.lines;
+  }
   for (const c of R.classes) {
     assert.equal(R.counts[c], R.lines[c].length);
     for (const l of R.lines[c].slice(0, 500)) {

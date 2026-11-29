@@ -23,6 +23,8 @@ INCLUDE={
  'sacred_quotes.json':[r'\.rules\.\w+',r'\.vintage'],
  'sacred_relics.json':[r'\.rules\.\w+',r'\.vintage'],
  'sacred_rivers.json':[r'\.rules\.\w+',r'\.vintage'],
+ 'sacred_rivers_canal.json':[r'\.rules\.\w+',r'\.vintage'],
+ 'sacred_rivers_stream.json':[r'\.rules\.\w+',r'\.vintage'],
  'nature_air.json':[r'\.rules\.\w+'],
  'nature_fires.json':[r'\.rule',r'\.credit'],
  'nature_lights.json':[r'\.rules\.\w+'],

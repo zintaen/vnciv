@@ -2360,7 +2360,11 @@ they are not in `ext/index.js` until the world-core rendering step (ROADMAP "N1â
   lunar-calendar festivals, waterfalls, cemeteries, Cham towers, flag towers, old houses, landscapes. **sacred_quotes.json**
   (`ext_sacred_quotes.py`): quoted crowd seasons, cloud hunting, snow, beaches. **sacred_relics.json**
   (`ext_sacred_relics.py`): listed national relics and special relics placed by province, festivals.
-  **sacred_rivers.json** (~917 kB, 306 kB gz): named rivers, canals and streams as encoded polylines (`path_encoding`).
+  **sacred_rivers.json** (~501 kB, 165 kB gz): named rivers as encoded polylines (`path_encoding`), the shared `names`,
+  `rpx`, `counts` for all classes and `parts: {canal: "sacred_rivers_canal.json", stream: "sacred_rivers_stream.json"}`;
+  each part (86 / 65 kB gz) is `{version, built, vintage, sources, rules, class, names_in, lines, count}`, its name
+  indices pointing into the main file's `names`. `plan.js riverLoader` fetches a part the first time its class is
+  drawn (rpx 10 / 18), so every file stays under the 200 kB gz payload budget.
   All carry `vintage`, `sources`, `rules`, `counts`.
 
 ## Photos on place cards (B6: pipeline/build/ext_photos.py, web/js/app/photo.js)

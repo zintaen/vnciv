@@ -49,7 +49,7 @@ if (!P.__swept) {
       else if (a.length === 4) [dx, dy, dw, dh] = a;
       else [dx, dy, dw, dh] = a.slice(4);
       const k = D.layer === "step:40" && STAMP_KIND.get(img);
-      D.rec.push({ c: this.canvas, op: "i", src: img, l: k ? `step:40:${k}` : D.layer, b: box(this, dx, dy, dx + dw, dy + dh) });
+      D.rec.push({ c: this.canvas, op: "i", src: img, l: k ? `step:40:${k}` : D.layer, cl: !!D.clipped, b: box(this, dx, dy, dx + dw, dy + dh) });
     }
     return di.call(this, img, ...a);
   };
@@ -228,7 +228,7 @@ async function frame1(o) {
     if (r.op === "i") {
       const a = (b[2] - b[0]) * (b[3] - b[1]);
       if (a < 1) return;
-      const sp = { l: r.l || "?", b, where, w: b[2] - b[0], h: b[3] - b[1] };
+      const sp = { l: r.l || "?", b, where, w: b[2] - b[0], h: b[3] - b[1], cl: r.cl };
       // bigger than a fifth of the screen: a blit (day–night shade, fades, the base field, a weather raster) unless the
       // terrain glyphs or the city tiles drew it (then a huge sprite: kept for the size check and the seam mask)
       if (a > 0.2 * cam.w * cam.h) { if (/^step:(40|60)/.test(r.l || "")) large.push(sp); return; }
@@ -249,7 +249,8 @@ async function frame1(o) {
   const fore = texts.filter((t) => t.l !== "step:90");
   const tt = pairs(fore, fore, 0.3, true).filter(([a, b]) => a.t !== b.t && !(a.l === b.l && a.t.length <= 2 && b.t.length <= 2));
   const moving = sprites.filter((s) => s.where === "frame" && !s.l.startsWith("overlay:"));
-  const st = pairs(moving, fore, 0.3, false).filter(([s]) => area(s.b) > 9);
+  // (a motion item clipped to everything outside the labels this frame, main.js labelClip, never covers them)
+  const st = pairs(moving.filter((s) => !s.cl), fore, 0.3, false).filter(([s]) => area(s.b) > 9);
   // markers: icons of static layers and of motion items (not the terrain glyphs, city tiles, street lights, nor the
   // far glow that stands in for the factory plumes while they are small, ext/land "land-far")
   const isMarker = (s) => !/^(step:|layer:streets$|land-far$)/.test(s.l) && s.w >= 6 && s.w <= 96;

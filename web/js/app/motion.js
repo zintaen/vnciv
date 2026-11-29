@@ -231,14 +231,14 @@ export function createMotion({ requestDraw }) {
       if (z < zMin || z >= zMax || it.hidden) continue;
       f.active = on && isActive(it);
       drew ||= f.active;
-      if (DBG()) DBG().layer = it.id; // (tools/sweep2d.py tags what each item draws)
+      if (DBG()) { DBG().layer = it.id; DBG().clipped = !!(labelClip && it.belowLabels); } // (tools/sweep2d.py tags what each item draws)
       ctx.save();
       ctx.setTransform(dpr * s, 0, 0, dpr * s, dpr * (cam.w / 2 - cam.x * s), dpr * (cam.h / 2 - cam.y * s));
       if (labelClip && it.belowLabels) ctx.clip(labelClip, "evenodd"); // (world km: everything outside the map labels)
       try { it.draw(ctx, cam, app, f); } catch (err) { warn(it, err); }
       ctx.restore();
     }
-    if (DBG()) DBG().layer = null;
+    if (DBG()) { DBG().layer = null; DBG().clipped = false; }
     if (drew) frameMs += performance.now() - tStart || 1e-3;
   };
   return motion;

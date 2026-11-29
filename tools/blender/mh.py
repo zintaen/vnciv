@@ -37,6 +37,18 @@ def fetch(dest=DEFAULT):
     print("MakeHuman data in", os.path.join(dest, "makehuman", "data"))
 
 
+def tent(v, knots, names):
+    """Piecewise-linear weights of v over sorted knots: the two knots around v share 1 in proportion to closeness
+    (standard linear interpolation); every other knot gets 0. Returns {name: weight} (weights > 0 only)."""
+    v = min(max(v, knots[0]), knots[-1])
+    for i in range(len(knots) - 1):
+        a, b = knots[i], knots[i + 1]
+        if v <= b:
+            t = (v - a) / (b - a)
+            return {k: w for k, w in ((names[i], 1 - t), (names[i + 1], t)) if w > 0}
+    return {names[-1]: 1.0}
+
+
 class Base:
     """base.obj: V (n×3 m), faces (index tuples), face groups (body, helper-tights, helper-skirt, helper-hair, …)."""
 
@@ -81,26 +93,19 @@ class Base:
         return self._t[rel] * w
 
     def macro(self, gender=1.0, age=0.5, muscle=0.5, weight=0.5, height=0.5, proportions=0.5, race=None, extra=None):
-        """MakeHuman's macro modifiers (apps/human.py: the same interpolation weights) plus `extra` {target: weight}:
-        → vertex positions."""
+        """Vertex positions for a body: base + Σ (product of the factor weights) × target delta, plus `extra`
+        {target: weight}. Written here from first principles (see tent() below), not copied from MakeHuman's code:
+        each macro factor (gender, age, muscle, weight, height, proportions) has named endpoint targets in the CC0 data
+        (e.g. `macrodetails/universal-female-young-averagemuscle-maxweight.target`) and a value in 0..1 is split
+        between its two nearest endpoints by linear ("tent") interpolation; a combined target is weighted by the
+        product of its factors' weights (multilinear blending, as in any morph-target rig)."""
         race = race or {"asian": 1.0}
-        G = {"female": 1 - gender, "male": gender}
-        if age < 0.5:
-            young = max(0.0, (age - 0.1875) * 3.2)
-            A = {"baby": max(0.0, 1 - age * 5.333), "young": young, "child": max(0.0, min(1.0, 5.333 * age) - young), "old": 0.0}
-        else:
-            old = max(0.0, age * 2 - 1)
-            A = {"baby": 0.0, "child": 0.0, "young": 1 - old, "old": old}
-
-        def tri(v, lo, hi):
-            mx, mn = max(0.0, v * 2 - 1), max(0.0, 1 - v * 2)
-            return {lo: mn, "average": 1 - mx - mn, hi: mx}
-        Mu = {k + "muscle": x for k, x in tri(muscle, "min", "max").items()}
-        We = {k + "weight": x for k, x in tri(weight, "min", "max").items()}
-        mxh, mnh = max(0.0, height * 2 - 1), max(0.0, 1 - height * 2)
-        H = {"maxheight": mxh, "minheight": mnh}
-        ip, up = max(0.0, proportions * 2 - 1), max(0.0, 1 - proportions * 2)
-        P = {"idealproportions": ip, "uncommonproportions": up}
+        G = tent(gender, [0.0, 1.0], ["female", "male"])
+        A = tent(age, [0.0, 0.1875, 0.5, 1.0], ["baby", "child", "young", "old"])  # the data's age keys: 1, 11, 25, 90 years
+        Mu = {k + "muscle": x for k, x in tent(muscle, [0.0, 0.5, 1.0], ["min", "average", "max"]).items()}
+        We = {k + "weight": x for k, x in tent(weight, [0.0, 0.5, 1.0], ["min", "average", "max"]).items()}
+        H = {k: x for k, x in tent(height, [0.0, 0.5, 1.0], ["minheight", None, "maxheight"]).items() if k}
+        P = {k: x for k, x in tent(proportions, [0.0, 0.5, 1.0], ["uncommonproportions", None, "idealproportions"]).items() if k}
         out = self.V.copy()
         md = "macrodetails/"
         for g, gw in G.items():

@@ -65,7 +65,7 @@ export function createLive(S) {
     const my = ++gen; // (after drop(): it bumps gen too)
     world = w; C = scene;
     if (!(await init()) || my !== gen) return;
-    crowd = new Crowd(w.scene, { near: phone ? 4 : 8, nearR: phone ? 22 : 30, farR: FAR, frames: phone ? 4 : 8 });
+    crowd = new Crowd(w.scene, { near: phone ? 4 : 8, nearR: phone ? 22 : 30, farR: FAR, frames: phone ? 4 : 8, lod2R: phone ? 45 : 70, shadows: !phone });
     w.cutCrowd(FAR);
     const idle = globalThis.requestIdleCallback ? (f) => requestIdleCallback(f, { timeout: 1500 }) : (f) => setTimeout(f, 50);
     idle(() => {

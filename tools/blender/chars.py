@@ -174,14 +174,14 @@ def hair(D, style, col=HAIR, cover=False, long_to=None, female=False):
         y1 = long_to or (D.y["shoulder"] - 0.16)
         V, F = drape(D, top - 0.07, y1, -1.75, 1.75, 0.012, back=True, rows=16, cols=16, below=D.arm)
         V, F = two_sided(V, F)
-        D.add_mesh("hair_long", V, F, col, neck_w(D, V), ratio=0.6)
+        D.add_mesh("hair_long", V, F, col, neck_w(D, V), ratio=0.6, mat=3)
     if style == "bun":  # búi tóc: a knot low on the back of the head
         V, F = P(sphere(0.048, 10, 8), M(0, top - 0.075, zb - 0.025, 0, 0, 0, 1.15, 0.9, 0.9))
-        D.add_mesh("hair_bun", V, F, col, "head")
+        D.add_mesh("hair_bun", V, F, col, "head", mat=3)
     if style == "short" and female:  # a bob: a short curtain to the jaw
         V, F = drape(D, top - 0.06, D.y["neck"] + 0.01, -2.3, 2.3, 0.012, back=True, rows=8, cols=18, below=D.arm)
         V, F = two_sided(V, F)
-        D.add_mesh("hair_bob", V, F, col, "head", ratio=0.6)
+        D.add_mesh("hair_bob", V, F, col, "head", ratio=0.6, mat=3)
 
 
 # --- outfits (each a function of a Dresser; paint A / B as noted) -----------------------------------------------------
@@ -219,7 +219,7 @@ def buttons(D, n=5, col="#e9e2d2", y0=None):
         band = D.V[D.B.body][np.abs(D.V[D.B.body, 1] - y) < 0.01]
         z = band[np.abs(band[:, 0]) < 0.02, 2].max() + 0.016
         V, F = P(sphere(0.006, 6, 4), M(0, y, z, 0, 0, 0, 1, 1, 0.5))
-        D.add_mesh("button", V, F, col, "spine")
+        D.add_mesh("button", V, F, col, "spine", mat=0)
 
 
 def khan_ran(D):
@@ -423,20 +423,39 @@ def c_office_f(D):
 
 
 def poncho(D):
-    """áo mưa: a rain poncho falling from the neck over the shoulders and arms to above the knee (paint A), elliptical
-    rows widening downward; the upper part follows the spine, the hem the hips."""
+    """áo mưa: a rain poncho falling from the neck over the shoulders and arms to above the knee (paint A). Built as
+    widening elliptical rows, then draped: every vertex is pushed out of the body (shoulders, arms, chest) and skinned
+    like the body part it rests on (smoothed over the sheet), so the arms carry its sides and never cut through it."""
     yn, ys, yh = D.y["neck"] - 0.02, D.y["shoulder"] + 0.02, D.y["knee"] + 0.1
-    rows = [(yn, D.neck_r + 0.025, D.neck_r + 0.025), (yn - 0.04, 0.17, 0.12)] + \
-           [(ys + (yh - ys) * k / 7, 0.3 + 0.1 * k / 7, 0.17 + 0.13 * k / 7) for k in range(8)]
-    n = 36
-    V = [(a * sin(2 * pi * i / n), y, D.neck_z + b * cos(2 * pi * i / n)) for y, a, b in rows for i in range(n)]
-    F = [(k * n + i, k * n + (i + 1) % n, (k + 1) * n + (i + 1) % n, (k + 1) * n + i) for k in range(len(rows) - 1) for i in range(n)]
-    V, F = two_sided([tuple(v) for v in V], [tuple(reversed(f)) for f in F], back=0.004)
+    rows = [(yn, D.neck_r + 0.025, D.neck_r + 0.025), (yn - 0.04, 0.15, 0.11)] + \
+           [(ys + (yh - ys) * k / 9, 0.24 + 0.1 * k / 9, 0.15 + 0.12 * k / 9) for k in range(10)]
+    n = 40
+    V = np.array([(a * sin(2 * pi * i / n), y, D.neck_z + b * cos(2 * pi * i / n)) for y, a, b in rows for i in range(n)])
+    F = [(k * n + i, (k + 1) * n + i, (k + 1) * n + (i + 1) % n, k * n + (i + 1) % n) for k in range(len(rows) - 1) for i in range(n)]
+    B = D.B
+    Vb, Nb = D.V[B.body], D.N[B.body]
     Wt = np.zeros((len(V), HU.NB))
-    t = np.clip((V[:, 1] - yh) / (ys - yh), 0, 1)
-    Wt[:, HU.BI["spine"]] = t
-    Wt[:, HU.BI["hips"]] = 1 - t
-    D.add_mesh("poncho", V, F, W, Wt, tint=1, ratio=1.0)
+    for it in range(3):  # drape: out of the body by `off`, then let the rows hang (no closer to the axis than above)
+        for i, p in enumerate(V):
+            j = np.argmin(((Vb - p) ** 2).sum(1))
+            d = (p - Vb[j]) @ Nb[j]
+            if d < 0.025:
+                V[i] = p + Nb[j] * (0.025 - d)
+            if it == 2:
+                dist = np.linalg.norm(p - Vb[j])
+                t = np.clip((p[1] - yh) / (ys - yh), 0, 1)
+                own = np.zeros(HU.NB); own[HU.BI["spine"]] = t; own[HU.BI["hips"]] = 1 - t
+                k = np.clip((0.12 - dist) / 0.08, 0, 1)
+                Wt[i] = k * B.W18[B.body[j]] + (1 - k) * own
+    nb = [set() for _ in range(len(V))]
+    for f in F:
+        for a_, b_ in zip(f, f[1:] + f[:1]):
+            nb[a_].add(b_); nb[b_].add(a_)
+    for _ in range(4):
+        Wt = np.array([(Wt[i] + Wt[list(nb[i])].mean(0)) / 2 for i in range(len(V))])
+    Wt /= Wt.sum(1, keepdims=True)
+    V2, F2 = two_sided([tuple(v) for v in V], F, back=0.004)
+    D.add_mesh("poncho", V2, F2, W, np.vstack([Wt, Wt]), tint=1, ratio=1.0)
 
 
 @char("rider", "m2", "motorbike rider in a rain poncho (paint A) over shirt and trousers (paint B), helmet", ("#3f7cc0", "#3a3d46"), skin=1, hat="hat_helmet")
@@ -447,7 +466,8 @@ def c_rider(D):
     poncho(D)
 
 
-@char("child", "ch", "school child: white shirt, navy trousers, red scarf, backpack (paint A)", ("#e05a3a", "#24304f"), role="child")
+@char("child", "ch", "school child: white shirt, navy trousers, red scarf, backpack (paint A); own walk, run and `play` (hops)", ("#e05a3a", "#24304f"),
+      role="child", alias={"walk": "walk_child", "run": "run_child"})
 def c_child(D):
     shirt(D, "short", tint=0, col="#f7f5ef", neck=0.0, front_drop=0.02)
     collar(D, col="#f7f5ef", tint=0, h=0.025)
@@ -543,6 +563,11 @@ def p_nonla(A):
     yb = t - 0.085  # the brim, around the head
     A.add(lathe([(0.205, yb), (0.0, yb + 0.175)], 24), "#e6d3a0")
     A.add(lathe([(0.0, yb + 0.165), (0.2, yb - 0.005)], 24), "#d8c48c")  # underside (the palm leaves seen from below)
+    for k in range(32):  # the palm leaves' overlapping edges: fine ribs from the tip to the brim (the woven look)
+        a = 2 * pi * (k + 0.5) / 32
+        L = sqrt(0.205 ** 2 + 0.175 ** 2)
+        tilt = atan2(0.205, 0.175)
+        A.add(box(0.005, L, 0.002), "#c9b277" if k % 2 else "#d9c590", M(sin(a) * 0.1035, yb + 0.0885, cos(a) * 0.1035, 0, a, 0) @ M(0, 0, 0.0012, -tilt, 0, 0))
     for k in range(1, 6):  # the rings that hold the leaves
         r = 0.205 * (1 - k / 6)
         A.add(lathe([(r + 0.002, yb + 0.175 * k / 6 - 0.003), (r - 0.003, yb + 0.175 * k / 6 + 0.003)], 24), "#cdb67c")
@@ -553,7 +578,7 @@ def p_nonla(A):
 @prop("hat_helmet", "head", "mũ bảo hiểm: half-shell motorbike helmet with a short visor and chin strap")
 def p_helmet(A):
     t = HEAD_TOP
-    A.add(sphere(0.14, 16, 10, y0=-0.1), W, M(0, t - 0.1, -0.008, -0.12, 0, 0, 1, 0.95, 1.1))
+    A.add(sphere(0.148, 16, 10, y0=-0.1), W, M(0, t - 0.1, -0.01, -0.12, 0, 0, 1, 0.95, 1.1))
     A.add(cyl(0.1, 0.1, 0.008, 14), "#2a2622", M(0, t - 0.112, 0.15, 0.2, 0, 0, 1, 1, 0.45))
     for sx in (1, -1):
         A.add(cyl(0.004, 0.004, 0.13, 4), "#1c1c1c", M(sx * 0.07, t - 0.19, 0.02))
@@ -583,6 +608,20 @@ class Pose:
         self.q = {b: Quaternion() for b in BI}
         self.hip = REST["hips"].copy()
         self.wp, self.wr = {}, {}
+        self.curl(0.22)  # relaxed hands
+
+    def curl(self, g, sides="LR", thumb=None):
+        """Close the fingers: g 0 open … 1 a fist round a handle (the thumb `thumb`, default g). Fingers flex about the
+        hand's z (the palm faces the body's midline in the bind pose), the thumb across the palm."""
+        t = g if thumb is None else thumb
+        for s in sides:
+            sx = 1 if s == "L" else -1
+            for k, f in enumerate(HU.FINGERS[1:]):
+                spread = (k - 1.5) * 0.04 * (1 - g)
+                self.q[f"{f}_1_{s}"] = E(spread, 0, -sx * 1.35 * g)
+                self.q[f"{f}_2_{s}"] = E(0, 0, -sx * 1.6 * g)
+            self.q[f"thumb_1_{s}"] = E(0, -sx * 0.7 * t, -sx * 0.35 * t)
+            self.q[f"thumb_2_{s}"] = E(0, 0, -sx * 0.8 * t)
 
     def fk(self):
         for b, p, _ in BONES:
@@ -778,6 +817,8 @@ def k_talk(u):
     s.q["upperarm_R"] = E(-0.55 - 0.2 * sin(2 * w), 0.15, -0.25 - 0.08 * sin(w))
     s.q["forearm_R"] = E(-1.0 + 0.3 * sin(2 * w + 1), 0, 0)
     s.q["hand_R"] = E(0, -0.6, 0.25 * sin(2 * w))
+    s.curl(0.12, "R")
+    s.q["jaw"] = E(0.03 + 0.07 * max(0.0, sin(17 * w)) * max(0.0, sin(w * 3 + 0.5)) ** 0.3)  # speaking
     s.q["upperarm_L"] = E(-0.2 - 0.15 * smooth(sin(w + 2)), -0.08, 0.2)
     s.q["forearm_L"] = E(-0.9 - 0.25 * smooth(sin(w + 2)), 0, 0)
     return s
@@ -802,6 +843,7 @@ def k_sit(u):
             k = smooth((u - 0.45) / 0.1) * (1 - smooth((u - 0.75) / 0.1))
             tgt = tgt.lerp(s.point("head", REST["head"] + Vector((-0.04, 0.1, 0.16))), k)
         s.arm(side, tgt, clamp=True)
+    s.curl(max(0.22, 0.6 * k), "R", max(0.22, 0.4 * k))
     return s
 
 
@@ -840,6 +882,7 @@ def k_ride(u):
     grips = {"L": Vector((gx, gy - S.y, gz - S.z)), "R": Vector((-gx, gy - S.y, gz - S.z))}
     seated(s, SEAT_HIP, BIKE["lean"] + 0.01 * sin(w), bike_feet("seat"), grips)
     s.q["head"] = E(-0.1 + 0.02 * sin(2 * w), 0.15 * sin(w), 0)
+    s.curl(1.0)
     return s
 
 
@@ -855,6 +898,7 @@ def k_pillion(u):
     s.fk()
     for side, sx in (("L", 1), ("R", -1)):
         s.arm(side, s.wp["thigh_" + side].lerp(s.wp["shin_" + side], 0.6) + Vector((sx * 0.07, 0.06, 0.0)), clamp=True)
+    s.curl(0.35)
     return s
 
 
@@ -870,6 +914,7 @@ def k_drive(u):
     grips = {side: Vector((CAR["wheel_c"][0] + sx * gx * cos(a), gy - sx * gx * sin(a) * 0.94, gz)) for side, sx in (("L", 1), ("R", -1))}
     seated(s, SEAT_HIP, CAR["recline"], feet, grips)
     s.q["head"] = E(0.1, 0.12 * sin(w + 0.5), 0)
+    s.curl(0.95)
     return s
 
 
@@ -911,6 +956,7 @@ def k_farm(u):
     rot = Matrix((side, up, dh)).transposed().to_quaternion()
     s.arm("R", grip - rot @ Vector((0, -GRIP, 0)), hand_rot=rot)
     s.arm("L", grip + dh * 0.35 + Vector((0.04, 0, 0)), clamp=True)
+    s.curl(1.0)
     return s
 
 
@@ -922,6 +968,41 @@ def k_vendor(u):
     s.fk()
     x, y, z = SHOULDER_TOP
     s.arm("R", s.point("spine", (x, y + 0.03, z + 0.3)) + Vector((0, 0, 0)), pole=Vector((-0.6, -0.5, -0.6)).normalized(), clamp=True)
+    s.curl(0.9, "R")
+    return s
+
+
+@clip("walk_child", 0.85, n=85, speed=1.45, stride=1.2325, keepProps=True, ground="feet")
+def k_walk_child(u):
+    """A child's walk (made at the reference size, drawn at the child's scale): quicker steps, more bounce and arm swing."""
+    s = gait(u, 1.2325, 0.58, 0.07, HIP - 0.03, 0.02, 0.29, lean=0.03, twist=0.1, arm=0.5, elbow=0.35, z0=-0.03, heel=0.6, strike=0.25)
+    s.q["head"] = s.q["head"] @ E(0, 0, 0.04 * sin(2 * pi * u))
+    return s
+
+
+@clip("run_child", 0.6, n=100, speed=3.6, stride=2.16, keepProps=True, ground="feet", flight=True)
+def k_run_child(u):
+    return gait(u, 2.16, 0.36, 0.22, HIP - 0.06, 0.04, (0.36 + 0.5) / 2, lean=0.12, twist=0.14, arm=0.75, elbow=1.25, z0=-0.1, heel=0.7, strike=0.1)
+
+
+@clip("play", 1.6, n=96, ground="feet", flight=True)
+def k_play(u):
+    """Children's play: two hops in place (crouch, jump, land), arms thrown up, then a little turn of the head."""
+    s = Pose()
+    p = (u * 2) % 1.0  # two hops per cycle
+    crouch = smooth(p / 0.25) * (1 - smooth((p - 0.25) / 0.1)) + smooth((p - 0.75) / 0.15) * (1 - smooth((p - 0.9) / 0.1))
+    air = max(0.0, sin(pi * (p - 0.4) / 0.3)) if 0.4 <= p <= 0.7 else 0.0
+    lift = 0.12 * air
+    s.hip = Vector((0, HIP - 0.13 * crouch - 0.01, 0))
+    s.q["spine"] = E(0.25 * crouch - 0.05 * air, 0, 0)
+    s.q["head"] = E(-0.15 * crouch, 0.3 * sin(2 * pi * u), 0)
+    feet = {"L": (Vector((0.1, ANKLE + lift, 0.0)), 0.3 * air), "R": (Vector((-0.1, ANKLE + lift, 0.0)), 0.3 * air)}
+    s.hip.y += lift
+    place_legs(s, feet)
+    for side, sx in (("L", 1), ("R", -1)):
+        s.q["upperarm_" + side] = E(0.5 * crouch - 2.2 * air, 0, sx * (0.2 + 0.3 * air))
+        s.q["forearm_" + side] = E(-0.4 - 0.3 * crouch, 0, 0)
+    s.curl(0.15)
     return s
 
 
@@ -937,6 +1018,7 @@ def k_sell(u):
     pick = Vector((-0.16, 0.9, 0.32)).lerp(Vector((-0.08, 1.02, 0.45)), smooth((u - 0.3) / 0.2))
     reach(s, "R", Vector((-0.2, 0.86, 0.12)).lerp(pick, k), clamp=True)
     reach(s, "L", Vector((0.2, 0.88, 0.3)), clamp=True)
+    s.curl(0.55, "R", 0.4)
     return s
 
 
@@ -945,6 +1027,7 @@ def k_idle_old(u):
     s = stand(u, drop=0.03, sway=0.005, stoop=0.32, back=0.03)
     s.arm("R", Vector((-0.22, CANE + GRIP, 0.24)), hand_rot=Quaternion())
     s.q["upperarm_L"], s.q["forearm_L"] = E(0.3 + 0.05 * sin(2 * pi * u), 0, 0.14), E(-0.5, 0, 0)  # the free hand hangs a little behind
+    s.curl(1.0, "R")
     return s
 
 
@@ -956,6 +1039,7 @@ def k_walk_old(u):
     z, y, _ = foot_path(u, 0.91 * 0.66, 0.66, 0.05, 0.1)
     s.arm("R", Vector((-0.22, CANE + GRIP + (y - ANKLE), z)), hand_rot=Quaternion(), clamp=True)
     s.q["upperarm_L"], s.q["forearm_L"] = E(0.3 + 0.05 * sin(2 * pi * u), 0, 0.14), E(-0.5, 0, 0)
+    s.curl(1.0, "R")
     return s
 
 
@@ -1215,7 +1299,7 @@ def quat_track(vals):
     return out
 
 
-LOD = {0: 1.0, 1: 0.2}  # LOD1 keeps a fifth of LOD0's triangles (far crowds: baked poses)
+LOD = {0: 1.0, 1: 0.16, 2: 0.035}  # LOD1 keeps ~a sixth of LOD0 (far crowds), LOD2 a few hundred triangles (very far)
 
 
 def lod_mesh(D, lod, col, name):
@@ -1227,7 +1311,9 @@ def lod_mesh(D, lod, col, name):
         base = p.ratio if p.ratio is not None else 0.3
         r = base * LOD[lod] if lod else base
         if lod and p.name == "skin":
-            r = 0.035
+            r = 0.035 if lod == 1 else 0.008
+        if lod and p.name == "lashes" or lod == 2 and (len(p.V) < 400 or p.name in ("eyes", "collar", "band", "strap")):
+            continue
         if lod and len(p.V) < 400:  # small parts: keep a little more of them, or drop the tiny ones
             r = min(1.0, base * 0.5)
             if p.name in ("button", "strap", "scarf_tail", "scarf_tails"):
@@ -1250,11 +1336,12 @@ def build_people(col_root):
         if bid in SWAP:  # LOD1 carries the default hair (far crowds use the defaults)
             hair(D, meta["hair"], meta["hair_col"], cover=False, female=BODIES[bid]["gender"] < 0.5)
         m1 = lod_mesh(D, 1, col, cid + "_lod1")
-        meshes += [(cid, "char", m0), (cid, "lod1", m1)]
+        m2 = lod_mesh(D, 2, col, cid + "_lod2")
+        meshes += [(cid, "char", m0), (cid, "lod1", m1), (cid, "lod2", m2)]
         dy, hs = head_fit(bid)
         chars_meta[cid] = dict({k: v for k, v in meta.items() if k != "hair_col"}, scale=round(scale, 4), hat_fit=[round(dy, 4), round(hs, 4)],
                                swap_hair=bid in SWAP)
-        print(f"  {cid}: body {bid}, scale {scale:.3f}, LOD0 {len(m0['T'])} tris, LOD1 {len(m1['T'])} tris")
+        print(f"  {cid}: body {bid}, scale {scale:.3f}, LOD0 {len(m0['T'])} tris, LOD1 {len(m1['T'])}, LOD2 {len(m2['T'])}")
     hair_meta = {}
     for bid in SWAP:
         V, _ = body(bid)
@@ -1274,11 +1361,11 @@ def build_people(col_root):
                   [col_m(Matrix.Translation(Vector(ctr) - REST[b]) @ Matrix.Diagonal((half, half, half, 1))) for b, _, _ in BONES])
     for mid, kind, m in meshes:
         mi, verts, tris = g.skinned(mid, m, ctr, half)
-        g.node(f"{mid}_{kind}" if kind == "lod1" else mid + "_mesh", None, mesh=mi, skin=skin, extras={"kind": kind, "id": mid})
+        g.node(f"{mid}_{kind}" if kind.startswith("lod") else mid + "_mesh", None, mesh=mi, skin=skin, extras={"kind": kind, "id": mid})
         if kind == "char":
             chars_meta[mid].update(verts=verts, tris=tris)
-        elif kind == "lod1":
-            chars_meta[mid].update(lod1_tris=tris)
+        elif kind in ("lod1", "lod2"):
+            chars_meta[mid][kind + "_tris"] = tris
     props_meta = {}
     for name, bone, fn, note in PROPS:
         A = Asset(name, "people", ground=False)
@@ -1368,9 +1455,9 @@ def write_table(man):
     path = os.path.join(OUT, "CHARS.md")
     head_txt = open(path).read().split("## Contents")[0] if os.path.exists(path) else "# Characters and drivable vehicles\n\n"
     out = [f"## Contents (mirrors chars.json; total {man['total_bytes'] / 1024:.0f} kB)\n",
-           "\n### Characters\n\n| id | body | role | scale | tris LOD0 / LOD1 | hair | hat | default props | note |\n|---|---|---|---|---|---|---|---|---|"]
+           "\n### Characters\n\n| id | body | role | scale | tris LOD0 / LOD1 / LOD2 | hair | hat | default props | note |\n|---|---|---|---|---|---|---|---|---|"]
     for k, c in man["characters"].items():
-        out.append(f"| `{k}` | {c['body']} | {c['role']} | {c['scale']} | {c['tris']} / {c['lod1_tris']} | {c['hair']}{' (swappable)' if c['swap_hair'] else ''} | {c['hat'] or '—'} | {', '.join(c['props']) or '—'} | {c['note']} |")
+        out.append(f"| `{k}` | {c['body']} | {c['role']} | {c['scale']} | {c['tris']} / {c['lod1_tris']} / {c['lod2_tris']} | {c['hair']}{' (swappable)' if c['swap_hair'] else ''} | {c['hat'] or '—'} | {', '.join(c['props']) or '—'} | {c['note']} |")
     out.append("\n### Clips\n\n| clip | s | loop | speed m/s | props | ground |\n|---|---|---|---|---|---|")
     for k, c in man["clips"].items():
         out.append(f"| `{k}` | {c['duration']} | yes | {c.get('speed', '—')} | {', '.join(c.get('props', [])) or '—'} | {c['ground']} |")

@@ -98,13 +98,13 @@ class GLB:
 
     def skinned(self, name, m, ctr, half):
         """A smooth-skinned mesh from arrays (humans.merge(): V, N, C, tint, J, w, T), positions normalized int16 in
-        the shared box (centre, half), COLOR_0 alpha = tint / 4, JOINTS_0 uint8 × 4, WEIGHTS_0 normalized uint8 × 4.
+        the shared box (centre, half), COLOR_0 alpha = (tint + 4 × material) / 16, JOINTS_0 uint8 × 4, WEIGHTS_0 normalized uint8 × 4.
         Identical quantized vertices are welded. Returns (mesh index, verts, tris)."""
         index_of, P, N, Cc, J, Wt, remap = {}, [], [], [], [], [], []
         for k in range(len(m["V"])):
             q = tuple(_q((m["V"][k][i] - ctr[i]) / half) for i in range(3))
             n = tuple(max(-127, min(127, round(c * 127))) for c in m["N"][k])
-            c = tuple(max(0, min(255, round(x * 255))) for x in (*m["C"][k], m["tint"][k] / 4))
+            c = tuple(max(0, min(255, round(x * 255))) for x in (*m["C"][k], m["tint"][k] / 16))
             w = [round(x * 255) for x in m["w"][k]]
             w[0] += 255 - sum(w)
             j = tuple(int(x) for x in m["J"][k])

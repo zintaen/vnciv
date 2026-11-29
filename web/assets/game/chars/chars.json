@@ -5,8 +5,8 @@
  "files": {
   "people": {
    "file": "people.glb.gz",
-   "bytes": 1082353,
-   "glb_bytes": 2179184
+   "bytes": 1356017,
+   "glb_bytes": 2741488
   },
   "vehicles": {
    "file": "vehicles.glb.gz",
@@ -14,7 +14,7 @@
    "glb_bytes": 248148
   }
  },
- "total_bytes": 1133080,
+ "total_bytes": 1406744,
  "bones": [
   "root",
   "hips",
@@ -33,7 +33,28 @@
   "shin_R",
   "foot_R",
   "flap_F",
-  "flap_B"
+  "flap_B",
+  "jaw",
+  "thumb_1_L",
+  "thumb_2_L",
+  "index_1_L",
+  "index_2_L",
+  "middle_1_L",
+  "middle_2_L",
+  "ring_1_L",
+  "ring_2_L",
+  "pinky_1_L",
+  "pinky_2_L",
+  "thumb_1_R",
+  "thumb_2_R",
+  "index_1_R",
+  "index_2_R",
+  "middle_1_R",
+  "middle_2_R",
+  "ring_1_R",
+  "ring_2_R",
+  "pinky_1_R",
+  "pinky_2_R"
  ],
  "bones_rest": {
   "root": [
@@ -125,6 +146,111 @@
    0.0,
    0.9187,
    -0.0637
+  ],
+  "jaw": [
+   0.0,
+   1.4303,
+   0.0497
+  ],
+  "thumb_1_L": [
+   0.1548,
+   0.7571,
+   0.0411
+  ],
+  "thumb_2_L": [
+   0.1169,
+   0.7285,
+   0.0807
+  ],
+  "index_1_L": [
+   0.1508,
+   0.6953,
+   0.0487
+  ],
+  "index_2_L": [
+   0.1431,
+   0.673,
+   0.0545
+  ],
+  "middle_1_L": [
+   0.155,
+   0.6936,
+   0.0242
+  ],
+  "middle_2_L": [
+   0.1429,
+   0.6641,
+   0.0229
+  ],
+  "ring_1_L": [
+   0.1555,
+   0.6971,
+   0.0055
+  ],
+  "ring_2_L": [
+   0.1458,
+   0.6716,
+   -0.0004
+  ],
+  "pinky_1_L": [
+   0.1511,
+   0.7047,
+   -0.0125
+  ],
+  "pinky_2_L": [
+   0.1427,
+   0.6875,
+   -0.0189
+  ],
+  "thumb_1_R": [
+   -0.1548,
+   0.7571,
+   0.0411
+  ],
+  "thumb_2_R": [
+   -0.1169,
+   0.7285,
+   0.0807
+  ],
+  "index_1_R": [
+   -0.1508,
+   0.6953,
+   0.0487
+  ],
+  "index_2_R": [
+   -0.1431,
+   0.673,
+   0.0545
+  ],
+  "middle_1_R": [
+   -0.155,
+   0.6936,
+   0.0242
+  ],
+  "middle_2_R": [
+   -0.1429,
+   0.6641,
+   0.0229
+  ],
+  "ring_1_R": [
+   -0.1555,
+   0.6971,
+   0.0055
+  ],
+  "ring_2_R": [
+   -0.1458,
+   0.6716,
+   -0.0004
+  ],
+  "pinky_1_R": [
+   -0.1511,
+   0.7047,
+   -0.0125
+  ],
+  "pinky_2_R": [
+   -0.1427,
+   0.6875,
+   -0.0189
   ]
  },
  "rig": {
@@ -169,7 +295,7 @@
   "hair_long_m1": {
    "body": "m1",
    "style": "long",
-   "tris": 916
+   "tris": 917
   },
   "hair_bun_m1": {
    "body": "m1",
@@ -194,7 +320,7 @@
   "hair_long_f1": {
    "body": "f1",
    "style": "long",
-   "tris": 1112
+   "tris": 1113
   },
   "hair_bun_f1": {
    "body": "f1",
@@ -272,9 +398,10 @@
     0.9758
    ],
    "swap_hair": true,
-   "verts": 2669,
-   "tris": 5025,
-   "lod1_tris": 1200
+   "verts": 3417,
+   "tris": 6261,
+   "lod1_tris": 1126,
+   "lod2_tris": 195
   },
   "woman": {
    "note": "woman: blouse (paint A), trousers (paint B), sandals, long hair",
@@ -295,9 +422,10 @@
     0.997
    ],
    "swap_hair": true,
-   "verts": 2986,
-   "tris": 5554,
-   "lod1_tris": 1359
+   "verts": 3804,
+   "tris": 6923,
+   "lod1_tris": 1252,
+   "lod2_tris": 259
   },
   "aodai": {
    "note": "áo dài (paint A) with front and back panels on their own bones, white trousers, sandals",
@@ -318,9 +446,10 @@
     0.997
    ],
    "swap_hair": true,
-   "verts": 3774,
-   "tris": 6839,
-   "lod1_tris": 2005
+   "verts": 4572,
+   "tris": 8169,
+   "lod1_tris": 1891,
+   "lod2_tris": 255
   },
   "farmer": {
    "note": "farmer: áo bà ba (paint A), khăn rằn, loose trousers rolled to the calf (paint B), sandals, nón lá",
@@ -341,9 +470,10 @@
     0.9758
    ],
    "swap_hair": true,
-   "verts": 3813,
-   "tris": 6184,
-   "lod1_tris": 1373
+   "verts": 4617,
+   "tris": 7526,
+   "lod1_tris": 1289,
+   "lod2_tris": 231
   },
   "vendor": {
    "note": "street vendor: áo bà ba (paint A), black trousers (paint B), bun, nón lá; plays `vendor` with a shoulder pole",
@@ -364,9 +494,10 @@
     0.9948
    ],
    "swap_hair": false,
-   "verts": 3606,
-   "tris": 6631,
-   "lod1_tris": 1360
+   "verts": 4400,
+   "tris": 7954,
+   "lod1_tris": 1256,
+   "lod2_tris": 243
   },
   "office": {
    "note": "office worker: long-sleeved shirt (paint A) tucked in, tie, belt, trousers (paint B), shoes",
@@ -387,9 +518,10 @@
     0.9758
    ],
    "swap_hair": true,
-   "verts": 2811,
-   "tris": 5130,
-   "lod1_tris": 1265
+   "verts": 3547,
+   "tris": 6333,
+   "lod1_tris": 1185,
+   "lod2_tris": 193
   },
   "worker": {
    "note": "worker: shirt (paint A), hi-vis vest, trousers (paint B), boots, hard hat",
@@ -410,9 +542,10 @@
     0.9937
    ],
    "swap_hair": false,
-   "verts": 3897,
-   "tris": 7118,
-   "lod1_tris": 1605
+   "verts": 4636,
+   "tris": 8320,
+   "lod1_tris": 1463,
+   "lod2_tris": 246
   },
   "elder": {
    "note": "elderly woman: áo bà ba (paint A), trousers (paint B), grey bun, walking stick (prop_cane); stoops through `idle_old`/`walk_old`",
@@ -439,9 +572,10 @@
     0.9634
    ],
    "swap_hair": false,
-   "verts": 3681,
-   "tris": 6822,
-   "lod1_tris": 1400
+   "verts": 4474,
+   "tris": 8143,
+   "lod1_tris": 1287,
+   "lod2_tris": 250
   },
   "farmer_f": {
    "note": "farmer (woman): áo bà ba (paint A), khăn rằn, loose trousers rolled to the calf (paint B), sandals, nón lá",
@@ -462,9 +596,10 @@
     0.997
    ],
    "swap_hair": true,
-   "verts": 3808,
-   "tris": 6202,
-   "lod1_tris": 1390
+   "verts": 4611,
+   "tris": 7544,
+   "lod1_tris": 1283,
+   "lod2_tris": 252
   },
   "office_f": {
    "note": "office worker (woman): long-sleeved blouse (paint A) tucked in, belt, trousers (paint B), shoes",
@@ -485,9 +620,10 @@
     0.997
    ],
    "swap_hair": true,
-   "verts": 2699,
-   "tris": 5004,
-   "lod1_tris": 1262
+   "verts": 3435,
+   "tris": 6210,
+   "lod1_tris": 1139,
+   "lod2_tris": 227
   },
   "rider": {
    "note": "motorbike rider in a rain poncho (paint A) over shirt and trousers (paint B), helmet",
@@ -508,12 +644,13 @@
     0.9937
    ],
    "swap_hair": false,
-   "verts": 3588,
-   "tris": 6669,
-   "lod1_tris": 1454
+   "verts": 4564,
+   "tris": 8338,
+   "lod1_tris": 1397,
+   "lod2_tris": 255
   },
   "child": {
-   "note": "school child: white shirt, navy trousers, red scarf, backpack (paint A)",
+   "note": "school child: white shirt, navy trousers, red scarf, backpack (paint A); own walk, run and `play` (hops)",
    "paints": [
     "#e05a3a",
     "#24304f"
@@ -522,18 +659,22 @@
    "hair": "short",
    "hat": null,
    "props": [],
-   "alias": {},
+   "alias": {
+    "walk": "walk_child",
+    "run": "run_child"
+   },
    "role": "child",
    "body": "ch",
    "scale": 0.8106,
    "hat_fit": [
     0.0166,
-    1.1101
+    1.11
    ],
    "swap_hair": false,
-   "verts": 3005,
-   "tris": 5498,
-   "lod1_tris": 1268
+   "verts": 3758,
+   "tris": 6736,
+   "lod1_tris": 1194,
+   "lod2_tris": 195
   }
  },
  "clips": {
@@ -614,6 +755,29 @@
     "prop_ganh"
    ]
   },
+  "walk_child": {
+   "duration": 0.85,
+   "loop": true,
+   "speed": 1.45,
+   "stride": 1.2325,
+   "keepProps": true,
+   "ground": "feet"
+  },
+  "run_child": {
+   "duration": 0.6,
+   "loop": true,
+   "speed": 3.6,
+   "stride": 2.16,
+   "keepProps": true,
+   "ground": "feet",
+   "flight": true
+  },
+  "play": {
+   "duration": 1.6,
+   "loop": true,
+   "ground": "feet",
+   "flight": true
+  },
   "sell": {
    "duration": 4.0,
    "loop": true,
@@ -656,8 +820,8 @@
   "hat_nonla": {
    "bone": "head",
    "note": "nón lá: conical palm-leaf hat with its chin ribbon",
-   "verts": 658,
-   "tris": 608
+   "verts": 1426,
+   "tris": 992
   },
   "hat_helmet": {
    "bone": "head",

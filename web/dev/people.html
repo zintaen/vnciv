@@ -44,7 +44,7 @@
     for (const n of C.clipNames()) clipSel.add(new Option(n, n));
     clipSel.value = P.get("clip") || "idle";
     if (P.get("crowd")) { // perf: ?crowd=160&near=4&frames=4 → window.__perf {ms (JS per update), heapMB, live, instanced}
-      const n = +P.get("crowd"), crowd = new C.Crowd(scene, { near: +(P.get("near") || 8), nearR: 30, farR: 150, frames: +(P.get("frames") || 8) });
+      const n = +P.get("crowd"), crowd = new C.Crowd(scene, { near: +(P.get("near") || 8), nearR: 30, farR: 150, frames: +(P.get("frames") || 8), lod2R: +(P.get("lod2R") || 60), shadows: P.get("shadows") !== "0" });
       const ids2 = C.charIds(), ms = [];
       const mem = () => (performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1e6) : null), heap0 = mem();
       for (let i = 0; i < n; i++) crowd.add({ char: ids2[i % ids2.length], x: ((i % 16) - 8) * 3, z: -Math.floor(i / 16) * 9, yaw: Math.PI, speed: i % 4 ? 1.3 : 0, clip: i % 9 === 0 ? "talk" : null });

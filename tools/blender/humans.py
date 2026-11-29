@@ -23,12 +23,16 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import mh  # noqa: E402
 
+FINGERS = ["thumb", "index", "middle", "ring", "pinky"]  # = MakeHuman finger1 … finger5
 BONES = ["root", "hips", "spine", "head", "upperarm_L", "forearm_L", "hand_L", "upperarm_R", "forearm_R", "hand_R",
-         "thigh_L", "shin_L", "foot_L", "thigh_R", "shin_R", "foot_R", "flap_F", "flap_B"]
-PARENTS = {"root": None, "hips": "root", "spine": "hips", "head": "spine", "flap_F": "hips", "flap_B": "hips"}
+         "thigh_L", "shin_L", "foot_L", "thigh_R", "shin_R", "foot_R", "flap_F", "flap_B", "jaw"] + \
+        [f"{f}_{k}_{s}" for s in "LR" for f in FINGERS for k in (1, 2)]
+PARENTS = {"root": None, "hips": "root", "spine": "hips", "head": "spine", "flap_F": "hips", "flap_B": "hips", "jaw": "head"}
 for s in "LR":
     PARENTS.update({f"upperarm_{s}": "spine", f"forearm_{s}": f"upperarm_{s}", f"hand_{s}": f"forearm_{s}",
                     f"thigh_{s}": "hips", f"shin_{s}": f"thigh_{s}", f"foot_{s}": f"shin_{s}"})
+    for f in FINGERS:
+        PARENTS.update({f"{f}_1_{s}": f"hand_{s}", f"{f}_2_{s}": f"{f}_1_{s}"})
 BI = {b: i for i, b in enumerate(BONES)}
 NB = len(BONES)
 
@@ -45,7 +49,11 @@ def _map(mhbone):
         return "upperarm_" + side
     if base.startswith("lowerarm"):
         return "forearm_" + side
-    if base in ("wrist",) or base.startswith(("finger", "metacarpal")):
+    if base.startswith("finger"):  # fingerN-1 → N_1; fingerN-2, -3 → N_2 (thumb: 1-1, 1-2 → thumb_1; 1-3 → thumb_2)
+        n, k = int(base[6]), int(base[8])
+        seg = (1 if k < 3 else 2) if n == 1 else (1 if k == 1 else 2)
+        return f"{FINGERS[n - 1]}_{seg}_{side}"
+    if base in ("wrist",) or base.startswith("metacarpal"):
         return "hand_" + side
     if base.startswith("upperleg"):
         return "thigh_" + side
@@ -53,7 +61,9 @@ def _map(mhbone):
         return "shin_" + side
     if base == "foot" or base.startswith("toe"):
         return "foot_" + side
-    return "head"  # neck, head, jaw, eyes, face muscles, tongue
+    if base in ("jaw", "tongue00", "tongue01", "tongue02", "tongue03", "tongue04") or base.startswith(("tongue05", "tongue06", "tongue07")):
+        return "jaw"
+    return "head"  # neck, head, eyes, face muscles
 
 
 # MakeHuman bone whose head is our joint
@@ -61,6 +71,9 @@ JOINT = {"spine": "spine03", "head": "neck01"}
 for s in "LR":
     JOINT.update({f"upperarm_{s}": f"upperarm01.{s}", f"forearm_{s}": f"lowerarm01.{s}", f"hand_{s}": f"wrist.{s}",
                   f"thigh_{s}": f"upperleg01.{s}", f"shin_{s}": f"lowerleg01.{s}", f"foot_{s}": f"foot.{s}"})
+    for i, f in enumerate(FINGERS):
+        JOINT.update({f"{f}_1_{s}": f"finger{i + 1}-1.{s}", f"{f}_2_{s}": f"finger{i + 1}-{3 if i == 0 else 2}.{s}"})
+JOINT["jaw"] = "jaw"
 
 DOWN = np.array([0.0, -1.0, 0.0])
 
@@ -92,6 +105,10 @@ def base():
             return np.clip((D / D.max() - 0.3) * 2.2, 0, 1)
         _B.brow = region(["eyebrows/eyebrows-trans-up"])
         _B.lips = region(["mouth/mouth-lowerlip-volume-incr", "mouth/mouth-upperlip-volume-incr"])
+        _B.cheek = region(["cheek/l-cheek-volume-incr", "cheek/r-cheek-volume-incr"])
+        _B.ears = region(["ears/l-ear-scale-incr", "ears/r-ear-scale-incr"])
+        _B.eyebag = region(["eyes/l-eye-bag-incr", "eyes/r-eye-bag-incr"])
+        _B.nose = region(["nose/nose-point-width-incr", "nose/nose-nostrils-width-incr"])
         _B.eye_obj = _eyes(_B.d)
     return _B
 
@@ -131,7 +148,7 @@ def rot_to(a, b):
 def joints(B, V):
     J = {b: B.bone_head(V, JOINT[b]) for b in JOINT}
     J["hips"] = (J["thigh_L"] + J["thigh_R"]) / 2
-    for b in ("hips", "spine", "head"):
+    for b in ("hips", "spine", "head", "jaw"):
         J[b][0] = 0.0
     J["root"] = np.array([0.0, 0.0, 0.0])
     return J
@@ -151,6 +168,11 @@ def straighten(V, W, J):
         T[f"forearm_{s}"] = (Rf, E2 - Rf @ E)
         T[f"hand_{s}"] = (Rf, W2 - Rf @ Wr)
         J2[f"forearm_{s}"], J2[f"hand_{s}"] = E2, W2
+        for f in FINGERS:
+            for k in (1, 2):
+                b = f"{f}_{k}_{s}"
+                T[b] = T[f"hand_{s}"]
+                J2[b] = Rf @ J[b] + T[b][1]
         H, K, A = J[f"thigh_{s}"], J[f"shin_{s}"], J[f"foot_{s}"]
         Rt = rot_to(K - H, DOWN)
         K2 = H + Rt @ (K - H)
@@ -242,8 +264,10 @@ def vnormals(V, F):
 
 class Piece:
     """A mesh piece: V (n×3), F (faces), C (n×3 colours), tint (n), W (n×18), ratio (LOD0 decimation)."""
-    def __init__(self, name, V, F, C, tint, W, ratio=None, keep=None):
-        self.name, self.V, self.F, self.C, self.tint, self.W = name, V, F, C, tint, W
+    def __init__(self, name, V, F, C, tint, W, ratio=None, keep=None, mat=2):
+        """mat: 0 hard (eyes, buttons), 1 skin, 2 cloth, 3 hair; stored with the tint as code = tint + 4 × mat."""
+        self.name, self.V, self.F, self.C, self.W = name, V, F, C, W
+        self.tint = np.asarray(tint) % 4 + 4 * mat
         self.ratio = ratio
         self.keep = keep  # per-vertex decimation weight (Blender: 1 = decimate freely, lower = keep denser), LOD0 only
 
@@ -283,6 +307,24 @@ def relax(P, F, n, base, N, dmin):
     return P
 
 
+def folds(P, F, y):
+    """Cloth shading baked into the colour (a stand-in for a high-res cloth pass): darker in the hollows of the shell
+    (concavity against the neighbours' mean), plus soft horizontal creases where cloth bunches: inside the elbows, behind
+    the knees, at the waist and under the arms."""
+    nb = [set() for _ in range(len(P))]
+    for f in F:
+        for a, b in zip(f, f[1:] + f[:1]):
+            nb[a].add(b); nb[b].add(a)
+    M = np.array([P[list(n)].mean(0) if n else p for n, p in zip(nb, P)])
+    N = vnormals(P, F)
+    cav = ((M - P) * N).sum(1)
+    k = 1 - np.clip(cav * 60, 0, 0.18)
+    for yj, w in ((y["elbow"], 0.05), (y["knee"], 0.06), (y["waist"] - 0.03, 0.05), (y["ankle"] + 0.06, 0.05)):
+        near = np.clip(1 - np.abs(P[:, 1] - yj) / w, 0, 1)
+        k *= 1 - 0.1 * near * (0.5 + 0.5 * np.sin(P[:, 1] * 160 + np.sin(P[:, 0] * 40) * 1.5)) ** 2
+    return k
+
+
 def erode(mask, nbr, rings):
     m = mask.copy()
     for _ in range(rings):
@@ -300,9 +342,9 @@ class Dresser:
         self.B, self.V, self.R = B, V, {b: np.array(p) for b, p in SK["rest"].items()}
         self.N = vnormals(V, B.body_faces)
         W = B.W18
-        self.arm = W[:, [BI[b] for b in BONES if b.startswith(("upperarm", "forearm", "hand"))]].sum(1)
+        self.arm = W[:, [BI[b] for b in BONES if b.startswith(("upperarm", "forearm", "hand")) or b.split("_")[0] in FINGERS]].sum(1)
         self.leg = W[:, [BI[b] for b in BONES if b.startswith(("thigh", "shin", "foot"))]].sum(1)
-        self.headw = W[:, BI["head"]]
+        self.headw = W[:, BI["head"]] + W[:, BI["jaw"]]
         self.inbody = np.zeros(len(V), bool)
         self.inbody[B.body] = True
         self.covered = np.zeros(len(V), bool)
@@ -363,7 +405,7 @@ class Dresser:
             P = relax(P, F, smooth, V[ids], self.N[ids], 0.6 * off)
         if floor is not None:  # soles stay on the ground
             P[:, 1] = np.maximum(P[:, 1], floor)
-        C = np.tile(hexc(col), (len(ids), 1))
+        C = np.tile(hexc(col), (len(ids), 1)) * folds(P, F, self.y)[:, None]
         if shade is not None:
             C *= shade(V[ids])[:, None]
         self.pieces.append(Piece(name, P, F, C, np.full(len(ids), tint), B.W18[ids], ratio=ratio))
@@ -381,12 +423,12 @@ class Dresser:
             p = P * 90 + seed
             o += bump * (0.5 + 0.5 * np.sin(p[:, 0]) * np.sin(p[:, 1] * 1.3) * np.sin(p[:, 2] * 0.9))
         P = relax(P + self.N[ids] * o[:, None], F, 3, V[ids], self.N[ids], 0.8 * off)
-        self.pieces.append(Piece(name, P, F, np.tile(hexc(col), (len(ids), 1)), np.full(len(ids), tint), B.W18[ids], ratio=ratio))
+        self.pieces.append(Piece(name, P, F, np.tile(hexc(col), (len(ids), 1)), np.full(len(ids), tint), B.W18[ids], ratio=ratio, mat=3))
         if cover:
             self.covered |= erode(mask, B.nbr, 4)
         return ids
 
-    def add_mesh(self, name, V, F, col, bone_w, tint=0, colors=None, ratio=1.0):
+    def add_mesh(self, name, V, F, col, bone_w, tint=0, colors=None, ratio=1.0, mat=2):
         """Extra geometry (collars, panels, scarves, buns): bone_w = (n×18) weights or a bone name (rigid)."""
         V = np.asarray(V, float)
         if isinstance(bone_w, str):
@@ -395,7 +437,7 @@ class Dresser:
         else:
             W = np.asarray(bone_w, float)
         C = np.asarray(colors, float) if colors is not None else np.tile(hexc(col), (len(V), 1))
-        self.pieces.append(Piece(name, V, F, C, np.full(len(V), tint), W, ratio=ratio))
+        self.pieces.append(Piece(name, V, F, C, np.full(len(V), tint), W, ratio=ratio, mat=mat))
 
     def nearest_w(self, P):
         """Weights of the nearest body vertex (for extra geometry hugging the body)."""
@@ -413,13 +455,34 @@ class Dresser:
         ids, F = _sub(mask, B.body_faces)
         C = np.ones((len(ids), 3))
         tint = np.full(len(ids), 3)
-        lip = B.lips[ids][:, None]
-        C = C * (1 - lip) + lip * hexc("#d79a90")  # × skin tone: a rosy lip
-        br = np.clip((B.brow[ids] - 0.35) * 3, 0, 1)[:, None]  # brows: a dark multiple of the skin tone (one tint
-        C = C * (1 - br) + br * 0.2                            # code everywhere: decimation interpolates the codes)
+        P0 = self.V[ids]
+        # skin variation (all × the skin tone, one tint code): warmer cheeks, nose and ears, slightly darker eye bags,
+        # a rosy lip, dark brows, and a faint low-frequency mottle so it never reads as plastic
+        def mix(C, k, col):
+            k = np.clip(k, 0, 1)[:, None]
+            return C * (1 - k) + k * col
+        C = mix(C, B.cheek[ids] * 0.35, hexc("#f2c4b4"))
+        C = mix(C, B.nose[ids] * 0.3 + B.ears[ids] * 0.4, hexc("#efbcac"))
+        C = mix(C, B.eyebag[ids] * 0.45, hexc("#d9c2b8"))
+        C = mix(C, B.lips[ids] * 0.9, hexc("#c98478"))
+        q = P0 * 37.0
+        C *= (1 + 0.035 * np.sin(q[:, 0] * 1.7 + np.sin(q[:, 1] * 1.3)) * np.sin(q[:, 2] * 2.1 + q[:, 1] * 0.7))[:, None]
+        hands = (self.arm[ids] > 0.5) & (P0[:, 1] < self.y["wrist"])
+        C[hands] *= hexc("#fbefe6")  # palms and knuckles a touch lighter and pinker
+        br = np.clip((B.brow[ids] - 0.35) * 3, 0, 1)
+        C = mix(C, br, np.array([0.2, 0.2, 0.2]))                   # brows: a dark multiple of the skin tone
         P = self.V[ids]
-        keep = np.where(P[:, 1] > self.y["neck"], 0.85, np.where((self.arm[ids] > 0.5) & (P[:, 1] < self.y["wrist"] + 0.03), 0.9, 1.0))
-        self.pieces.insert(0, Piece("skin", P, F, C, tint, B.W18[ids], ratio=0.18, keep=keep))
+        keep = np.where(P[:, 1] > self.y["neck"], 0.85, np.where((self.arm[ids] > 0.5) & (P[:, 1] < self.y["wrist"] + 0.03), 0.88, 1.0))
+        self.pieces.insert(0, Piece("skin", P, F, C, tint, B.W18[ids], ratio=0.21, keep=keep, mat=1))
+        # eyelashes: MakeHuman's lash helper strips, dark, on the head
+        lash = np.zeros(len(self.V), bool)
+        for g in ("helper-l-eyelashes-1", "helper-r-eyelashes-1", "helper-l-eyelashes-2", "helper-r-eyelashes-2"):
+            for f in B.group(g):
+                lash[list(f)] = True
+        lids, LF = _sub(lash, [tuple(f) for g in ("helper-l-eyelashes-1", "helper-r-eyelashes-1", "helper-l-eyelashes-2", "helper-r-eyelashes-2") for f in B.group(g)])
+        LV, LF = np.vstack([self.V[lids], self.V[lids]]), LF + [tuple(i + len(lids) for i in reversed(f)) for f in LF]
+        W = np.zeros((len(LV), NB)); W[:, BI["head"]] = 1
+        self.pieces.append(Piece("lashes", LV, LF, np.tile(hexc("#141010"), (len(LV), 1)), np.zeros(len(LV)), W, ratio=1.0, mat=0))
 
     def eyes(self):
         B = self.B
@@ -436,7 +499,7 @@ class Dresser:
             C[np.nonzero(side)[0]] = np.array([hexc("#120d0b"), hexc("#3a261a"), hexc("#ece6dc")])[cc]
         W = np.zeros((len(P), NB))
         W[:, BI["head"]] = 1
-        self.pieces.append(Piece("eyes", P, F, C, np.zeros(len(P)), W, ratio=1.0))
+        self.pieces.append(Piece("eyes", P, F, C, np.zeros(len(P)), W, ratio=1.0, mat=0))
 
     # --- hair -----------------------------------------------------------------------------------------------------
     def scalp(self, front=0.05, nape=0.0, sides=0.03):
@@ -473,7 +536,7 @@ def decimate(piece, ratio, collection=None, keep=True):
         for i in nz:
             g.add([int(i)], float(piece.W[i, k]), 'REPLACE')
     col = me.color_attributes.new("col", 'FLOAT_COLOR', 'POINT')
-    col.data.foreach_set("color", np.hstack([piece.C, (piece.tint / 4.0)[:, None]]).ravel().astype(np.float32))
+    col.data.foreach_set("color", np.hstack([piece.C, (piece.tint / 16.0)[:, None]]).ravel().astype(np.float32))
     if ratio < 0.999:
         m = ob.modifiers.new("dec", 'DECIMATE')
         m.ratio = ratio
@@ -513,7 +576,7 @@ def decimate(piece, ratio, collection=None, keep=True):
     bpy.data.meshes.remove(me)
     P = P[:, [0, 2, 1]] * [1, 1, -1]
     Nn = Nn[:, [0, 2, 1]] * [1, 1, -1]
-    return dict(V=P, N=Nn, C=cc[:, :3].astype(float), tint=np.rint(cc[:, 3] * 4).astype(int), W=W, T=T)
+    return dict(V=P, N=Nn, C=cc[:, :3].astype(float), tint=np.rint(cc[:, 3] * 16).astype(int), W=W, T=T)
 
 
 def top4(W):

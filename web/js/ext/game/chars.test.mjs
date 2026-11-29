@@ -107,11 +107,12 @@ for (const id of C.charIds()) {
   const S = (id) => man.characters[id].scale, W = man.clips.walk.speed, R = man.clips.run.speed;
   assert.equal(W, 1.4); assert.equal(R, 3.8);
   const g0 = C.gaitClip("man", 0), g1 = C.gaitClip("man", W * S("man")), g2 = C.gaitClip("man", R * 1.2 * S("man"));
-  const ge = C.gaitClip("elder", man.clips.walk_old.speed * S("elder")), gc = C.gaitClip("child", W * S("child"));
+  const ge = C.gaitClip("elder", man.clips.walk_old.speed * S("elder")), gc = C.gaitClip("child", man.clips.walk_child.speed * S("child"));
   assert.equal(g0.name, "idle"); assert.equal(g1.name, "walk"); assert.ok(Math.abs(g1.timeScale - 1) < 1e-9);
   assert.equal(g2.name, "run"); assert.ok(Math.abs(g2.timeScale - 1.2) < 1e-9);
   assert.equal(ge.name, "walk_old"); assert.ok(Math.abs(ge.timeScale - 1) < 1e-9);
-  assert.equal(gc.name, "walk"); assert.ok(Math.abs(gc.timeScale - 1) < 1e-9, "child: speed scaled");
+  assert.equal(gc.name, "walk_child"); assert.ok(Math.abs(gc.timeScale - 1) < 1e-9, "child: its own walk, speed scaled");
+  assert.equal(C.gaitClip("child", 3.0).name, "run_child");
   const sizes = Object.fromEntries(C.charIds().map((id) => [id, S(id)]));
   assert.ok(sizes.child < 0.9 && sizes.man > sizes.woman, `heights ${JSON.stringify(sizes)}`);
 }
@@ -193,10 +194,13 @@ for (const [vid, vs] of Object.entries(man.vehicles)) {
   const g = C.bakePose("vendor", "vendor", 0.2), c = C.character("vendor"), g0 = C.bakePose("vendor", "talk", 0);
   assert.ok(g.attributes.position.count > g0.attributes.position.count, "baked pose carries the shoulder pole");
   assert.ok(g0.attributes.position.count < c.mesh.geometry.attributes.position.count / 2, "far crowds bake the LOD1 mesh");
+  const g2 = C.bakePose("vendor", "talk", 0, 2);
+  assert.ok(g2.index.count / 3 < 600 && g2.index.count < g0.index.count / 2, `LOD2 ${g2.index.count / 3} tris`);
+  for (const id of C.charIds()) assert.ok(man.characters[id].tris <= 10000 && man.characters[id].lod2_tris < 600, `${id} triangle budget`);
   assert.ok(Number.isFinite(g.boundingSphere.radius) && g.boundingSphere.radius < 2);
   assert.equal(C.bakePose("vendor", "vendor", 0.2), g, "cached");
   c.dispose();
-  const scene = new Group(), crowd = new C.Crowd(scene, { near: 4, nearR: 20, farR: 100 });
+  const scene = new Group(), crowd = new C.Crowd(scene, { near: 4, nearR: 20, farR: 100, lod2R: 50, shadows: false });
   const ids = C.charIds();
   for (let i = 0; i < 40; i++) crowd.add({ char: ids[i % ids.length], x: i * 3, z: 0, speed: i % 3 ? 1.1 : 0, clip: i % 7 === 0 ? "talk" : null });
   const eye = new Vector3(0, 1.6, 0);
@@ -204,6 +208,7 @@ for (const [vid, vs] of Object.entries(man.vehicles)) {
   const inst = [...crowd.batches.values()].reduce((s, b) => s + b.n, 0);
   assert.equal(crowd.live, 4);
   assert.equal(crowd.live + inst, 34, "members within farR (x < 100)");
+  assert.ok([...crowd.batches.keys()].some((k) => k.endsWith("|2")) && [...crowd.batches.values()].every((b) => !b.mesh || !b.mesh.castShadow), "LOD2 beyond lod2R, no far shadows");
   eye.x = 60; crowd.update(1 / 30, eye);
   assert.equal(crowd.live, 4);
   crowd.dispose();

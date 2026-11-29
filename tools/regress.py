@@ -512,6 +512,13 @@ CHECKS = [
          url="#lens=income&measure=1&travel=2&view3d=1", steps=[("wait", 2500), ("save", "old", "[location.hash, history.length]"),
                 ("goto", "#an=sources&pg=bogus"), ("until", "__app.mode === 'analysis'"), ("wait", 2500), ("save", "an", "[location.hash, history.length]")],
          expect="!/measure|travel|view3d/.test(S.old[0]) && S.old[0].includes('lens=income') && S.old[1] === 2 && S.an[1] === 4 && !S.an[0].includes('bogus') || (console.log(JSON.stringify(S)), false)"),
+    dict(name="2D: a national park's hexes give its tooltip (outline from OSM), none under a lens",
+         steps=[("until", "__app.data?.wonders"), ("js", "window.__pk = __app.data.wonders.wonders.find((w) => w.name === 'Vườn quốc gia Cát Tiên'); window.__pc = __pk.cells.find((c) => c !== __pk.cell && !__app.w.cityByCell.has(c))"),
+                ("js", "__app.flyTo(__app.w.grid.cx(__pc), __app.w.grid.cy(__pc), 5, 0)"), ("wait", 1500),
+                ("mouse", 720, 450), ("mouse", 721, 450), ("wait", 400), ("save", "tip", "document.getElementById('tooltip')?.innerText || ''"),
+                ("js", "__app.setLens('income')"), ("until", "__app.state.lens"), ("wait", 1500),
+                ("mouse", 722, 450), ("mouse", 721, 451), ("wait", 400), ("save", "lens", "document.getElementById('tooltip')?.innerText || ''")],
+         expect="/Cát Tiên/.test(S.tip) && !/Cát Tiên/.test(S.lens) || (console.log(JSON.stringify(S)), false)"),
     # --- review fixes (live deploy): the player's figure, vehicles, trips, sign-in on a new device ---
     dict(name="game: a look change keeps the rigged character, also on a vehicle, and getting off still works",
          url="#game=hn", init="localStorage.setItem('vnciv-game', JSON.stringify({v: 1, char: {name: 'Lan', home: 'HN', look: '021050'}, stamps: {}, city: 'hn'}))",

@@ -71,6 +71,7 @@ export function makeLayers(model, on, { tips = {}, app = null } = {}) {
       drawProtected(ctx, m.parks, vp, o);
     },
     hit(x, y) {
+      if (app?.state?.lens) return null; // not drawn under a lens (draw above): no tooltip either
       const cell = grid().cellAt(x, y);
       if (cell < 0) return null;
       for (const p of m.parks) if (p.cells.has(cell)) return { kind: "park", data: p.wonder };

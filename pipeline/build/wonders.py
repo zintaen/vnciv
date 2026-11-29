@@ -4,11 +4,12 @@ from __future__ import annotations
 import json
 import re
 
-from ..admin import vi_key
+from ..admin import fold, vi_key
 from ..fetch import RAW
 from ..sources import LANDMARKS
 from ..store import save_interim, write_web
 from .common import World, site_cell, wkt_point
+from .military import covered_cells, outline
 
 # Wikidata items of the national and regional universities. Which ones count comes from Wikipedia tiếng Việt's
 # article "Đại học (Việt Nam)" (national_regional_universities() below); the Law on Higher Education names none.
@@ -206,6 +207,20 @@ def build():
             add(f"lm-{r['s']['value'].rsplit('/', 1)[1]}", r["sLabel"]["value"], label, "landmark", "landmark",
                 *wkt_point(r["c"]["value"]), {}, en=r.get("enLabel", {}).get("value"), curated=True)
 
+    # natural wonders: the hexes inside their OpenStreetMap outline (osm_protected; by Wikidata item, else by name), drawn
+    # as the park's dotted outline and its hover area; fewer than 2 hexes (or no outline): none, only the site
+    outlines = json.loads((RAW / "osm_protected" / "protected.json").read_text())["elements"]
+    by_q = {e["tags"]["wikidata"]: e for e in outlines if e.get("tags", {}).get("wikidata")}
+    pname = lambda n: fold(n or "").replace("vuon quoc gia ", "").strip()
+    by_name = {pname(e["tags"].get("name")): e for e in outlines if e.get("tags", {}).get("name")}
+    for w in wonders:
+        if w["kind"] != "natural":
+            continue
+        e = by_q.get(w["id"].split("-", 1)[1]) or by_name.get(pname(w["name"]))
+        cells = sorted(set(covered_cells(W, outline(e))) | {w["cell"]}) if e else []
+        w["cells"] = cells if len(cells) > 1 else None
+    print(f"    park outlines: {sum(1 for w in wonders if w['cells'])} of {sum(1 for w in wonders if w['kind'] == 'natural')} natural wonders")
+
     order = {r["id"]: k for k, r in enumerate(RULES)}
     key = {"world_heritage": lambda w: (w["metrics"]["inscribed"] or 9999, w["name"]),
            "national_park": lambda w: (-(w["metrics"]["area_km2"] or 0), w["name"]),
@@ -219,7 +234,7 @@ def build():
     print("    " + ", ".join(f"{k} {v}" for k, v in rank.items()))
     doc = {"version": 1, "vintage": {"heritage": "UNESCO World Heritage list via Wikidata, 2025", "parks": "Wikipedia tiếng Việt list, 2026; positions Wikidata/OpenStreetMap",
                                      "universities": "Wikipedia tiếng Việt, 2026; positions Wikidata/OpenStreetMap", "landmarks": "Wikidata"},
-           "sources": ["wikidata", "wikipedia_vi_parks", "osm_parks", "wikipedia_vi_universities", "osm_poi", "osm_vnu_hcm_campus"], "rules": RULES,
+           "sources": ["wikidata", "wikipedia_vi_parks", "osm_parks", "osm_protected", "wikipedia_vi_universities", "osm_poi", "osm_vnu_hcm_campus"], "rules": RULES,
            "national": {"world_heritage": rank.get("world_heritage", 0), "national_parks": rank.get("national_park", 0),
                         "park_visits": None, "r1_universities": rank.get("research_university", 0)},
            "wonders": wonders}

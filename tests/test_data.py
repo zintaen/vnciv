@@ -100,6 +100,13 @@ class TestData(unittest.TestCase):
         parks = [w for w in wonders["wonders"] if w["rule"] == "national_park"]
         self.assertGreaterEqual(len(parks), 34)
         self.assertTrue({"Vườn quốc gia Cúc Phương", "Vườn quốc gia Vũ Quang"} <= {w["name"] for w in parks})
+        # the park outline layer (ext/layers protected) draws natural wonders' hexes: built from OSM outlines (review fix)
+        outlined = [w for w in wonders["wonders"] if w["cells"]]
+        self.assertGreaterEqual(len(outlined), 20, "parks with an outline")
+        for w in outlined:
+            self.assertEqual(w["kind"], "natural", w["name"])
+            self.assertIn(w["cell"], w["cells"], w["name"])
+            self.assertEqual(w["cells"], sorted(set(w["cells"])), w["name"])
 
     def test_power_plants(self):
         res = load("resources")

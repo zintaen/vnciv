@@ -3,7 +3,8 @@
 // walkers on sidewalks only, boats on water only.
 import assert from "node:assert/strict";
 import { fitScene, fitRoads, snapBuildings, GAP } from "./streets.js";
-import { furniture, crowds, sidewalkWalkers, boatPlan } from "./place.js";
+import { furniture, crowds, sidewalkWalkers, crossingWalkers, walkAt, separate, onZebra, boatPlan, scheduled, scheduledAt, buffaloCrossings, stepCrosser, MIN_GAP } from "./place.js";
+import { zebraSpots } from "../geom.js";
 import { createSpace, segPoly } from "../../../core/space.js";
 import { vehicleAt, walkerAt } from "../logic.js";
 import { rng } from "../../../core/util.js";
@@ -57,4 +58,43 @@ for (const o of people) for (let t = 0; t < 120; t += 5) {
 const boats = boatPlan(S, sp);
 assert.ok(boats.length > 0, "boats on the 30 m river");
 for (const b of boats) for (let t = 0; t < 120; t += 5) { vehicleAt(b, t, o3); assert.ok(sp.wet(o3[0], o3[1]), "a boat on dry land"); assert.ok(o3[1] < 0, "none on the 0-width stream"); }
+// sidewalk walkers turn back on the same sidewalk (their side of the line never changes)
+const sw = people.find((o) => o.p);
+{
+  const pts = [];
+  for (let t = 0; t < 200; t += 0.5) { walkAt(sw, t, o3); pts.push([o3[0], o3[1]]); }
+  for (let i = 1; i < pts.length; i++) assert.ok(Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]) < 1.6, "no jump across the street");
+}
+// zebra crossers: on a carriageway only on the zebra, with waits at the kerb
+const Z = { ...C, roads: [[2, -200, -300, 0, -300], [2, 0, -300, 200, -300]], buildings: [], buildings_ms: [], rivers: [] };
+const ZF = { ...Z, ...fitScene(Z) }, zsp = createSpace(ZF, { roads: ZF.roads }), spots = zebraSpots(ZF.lines, (c) => 10);
+assert.ok(spots.length >= 1);
+const cw = crossingWalkers(spots, zsp, 0, -300, 3, 6);
+assert.ok(cw.length >= 3 && cw.every((o) => o.legs.some((g) => g.wait)));
+let onCarriage = 0;
+for (const o of cw) for (let t = 0; t < o.T; t += 0.5) { walkAt(o, t, o3); if (zsp.clear(o3[0], o3[1]) < 0.25) { onCarriage++; assert.ok(onZebra(spots, o3[0], o3[1]), "off the zebra on the street"); } }
+assert.ok(onCarriage > 0, "they do cross");
+// separation: walkers closer than MIN_GAP are pushed apart where they stay on foot
+const P = new Float64Array([10, 20, 10.1, 20, 10.05, 20.1]);
+separate(P, () => true);
+for (let i = 0; i < 3; i++) for (let j = i + 1; j < 3; j++) assert.ok(Math.hypot(P[2 * i] - P[2 * j], P[2 * i + 1] - P[2 * j + 1]) >= MIN_GAP - 0.02);
+// boats keep right on a wide river: two boats going opposite ways never on the same line
+assert.ok(boats.every((b) => b.lane > 0), "the 30 m river has two lanes");
+// trains by the timetable: standing at the station from arr to dep, gone after, on the track
+const T = { ...C, map: { x: 0, y: 0, m_per_unit: 200 }, rail: [[0, -1000, 50, 1000, 50]] };
+const transit = { rail: { stations: [{ x: 0, y: -0.25 }], trains: [{ id: "SE9", dir: "S", stops: [[0, 600, 610]] }] } };
+const trs = scheduled(T, transit, null);
+assert.equal(trs.length, 1);
+assert.deepEqual(scheduledAt(trs[0], 605, 0, o3).slice(0, 2).map(Math.round), [0, 50], "at the station during its stop");
+assert.ok(scheduledAt(trs[0], 599, 0, [0, 0, 0]) && scheduledAt(trs[0], 640, 0, [0, 0, 0]) === null, "coming in before, gone 30 min after");
+// a buffalo waits at the kerb while a vehicle is near, then crosses
+const [bf] = buffaloCrossings(S.roads, sp, 0, 0, 5, 1);
+assert.ok(bf, "a buffalo walk across the residential street"); {
+  bf.s = 0; bf.dir = 1;
+  for (let i = 0; i < 400; i++) stepCrosser(bf, 0.5, () => true);
+  assert.ok(sp.clear(bf.x, bf.y) >= 0, "blocked: it never steps on the street");
+  let crossed = false;
+  for (let i = 0; i < 400; i++) { stepCrosser(bf, 0.5, () => false); if (sp.clear(bf.x, bf.y) < 0) crossed = true; }
+  assert.ok(crossed, "free: it crosses");
+}
 console.log(`streets.test: ok (${roads.length} pieces, ${people.length} walkers, ${boats.length} boats)`);

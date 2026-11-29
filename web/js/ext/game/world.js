@@ -10,7 +10,7 @@
 import {
   ACESFilmicToneMapping, AdditiveBlending, BackSide, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, CapsuleGeometry, CatmullRomCurve3, Color, ConeGeometry, CylinderGeometry, DirectionalLight, DoubleSide, DynamicDrawUsage, Fog, Group, HemisphereLight, IcosahedronGeometry, InstancedBufferAttribute, InstancedMesh, LineBasicMaterial, LineSegments, Matrix4, Mesh, MeshBasicMaterial, MeshLambertMaterial, OctahedronGeometry, PCFShadowMap, PerspectiveCamera, PlaneGeometry, Points, PointsMaterial, Quaternion, RepeatWrapping, SRGBColorSpace, Scene, ShaderMaterial, SphereGeometry, Sprite, SpriteMaterial, TubeGeometry, UniformsLib, UniformsUtils, Vector3, WebGLRenderer, Euler, DataTexture, LinearFilter, LinearMipmapLinearFilter, MeshStandardMaterial, PMREMGenerator, Vector2,
 } from "../../vendor/three/three.module.js"; // named imports: the build keeps only what is used
-import { buildings, polygons, ribbons, hex3, MAT, roadIndex, oldFabric, inside, heightGrid, zebras } from "./geom.js";
+import { buildings, polygons, ribbons, hex3, MAT, roadIndex, oldFabric, inside, heightGrid, zebras, zebraSpots } from "./geom.js";
 import { postChain } from "./post.js";
 import { createRain } from "./rain.js";
 import { getAsset, kitMaterial, kitPatch } from "./assets.js"; // the GLB kit (G1.5 assets stream); every use keeps a procedural fallback
@@ -22,7 +22,7 @@ export { merge, label, groundBake } from "./world/materials.js";
 import { VSIZE, box, wheel, rider, vehicleGeo, CAR_PAINT, BIKE_PAINT, SHIRT, CONTAINER, blob, shadeCrown, treeGeos } from "./world/meshes.js";
 import { HAIR, shade, avatar, preview } from "./world/avatar.js";
 import { fitScene } from "./world/streets.js";
-import { furniture, frontProps, stalls as marketStalls, crowds, sidewalkWalkers, boatPlan } from "./world/place.js";
+import { furniture, frontProps, stalls as marketStalls, crowds, sidewalkWalkers, crossingWalkers, walkAt, separate, onZebra, boatPlan, scheduled, scheduledAt, vnMin, buffaloCrossings, stepCrosser } from "./world/place.js";
 import { createSpace } from "../../core/space.js";
 export { avatar, preview } from "./world/avatar.js";
 
@@ -82,6 +82,11 @@ function landmarkModels(C, ground, roadD) {
 export function buildWorld(C, opts) {
   const t0 = performance.now();
   C = { ...C, ...fitScene(C) }; // the ground plan: roads fitted between the mapped buildings, ML footprints that clash dropped (world/streets.js)
+  const zebraW = (c, row) => Math.min(ROAD[c].w, C.narrow.get(row) ?? Infinity);
+  // trains, metro and ferries by their timetables (world/place.js scheduled; transit.json via opts), the side tracks
+  // the trains stand on at a station drawn with the rail
+  const sp0 = createSpace(C, { roads: C.roads }), sched = scheduled(C, opts.transit, opts.travel, sp0);
+  if (sched.tracks.length) C = { ...C, rail: [...(C.rail || []), ...sched.tracks] };
   const half = C.half_m, phone = !!opts.phone;
   // G2's optional fields: Microsoft footprints where OSM has none (buildings_ms, src 4 = own height), islands (land),
   // reefs, and a sea base (island scenes)
@@ -155,7 +160,7 @@ export function buildWorld(C, opts) {
     texUse.push([add(geo(ribbons(C.roads, (c, row) => st(c, row, (s) => (c >= 5 ? null : { w: s.w + (c <= 1 ? 7 : 4.5), c: WALK, lift: 0.14 })), ground)), flat(-2, {}, 0.6)).material, "paving", 1]);
     add(geo(ribbons(C.roads, (c, row) => st(c, row, (s) => (c >= 5 ? null : { w: s.w + 0.7, c: KERB, lift: 0.16 })), ground)), flat(-3, {}, 0.45));
     texUse.push([add(geo(ribbons(C.roads, (c, row) => st(c, row, (s) => ({ ...s, lift: 0.2 + (5 - c) * 0.004 })), ground)), flat(-4, {}, 0.45)).material, "asphalt", 1]);
-    add(geo(zebras(C.roads, (c, row) => row.w ?? ROAD[c].w, ground)), flat(-6));
+    add(geo(zebras(C.lines, zebraW, ground)), flat(-6)); // (on the scene rows: their junctions, at the row's narrowest fitted width)
     add(geo(dashes(C.roads.filter((r) => r[0] <= 3), (c) => (c <= 1 ? { w: 0.25, c: "#f3d36b", dash: 4, gap: 0 } : { w: 0.18, c: "#f1efe6", dash: 3, gap: 4 }), ground)), flat(-6));
   }
   if (C.rail?.length) {
@@ -230,7 +235,7 @@ export function buildWorld(C, opts) {
 
   // trees: in parks (illustrative placement inside the mapped parks) and along streets, kept off buildings
   const r = rng(7), tgs = treeGeos(phone), treeAt = [[], [], []];
-  const sp = createSpace(C, { roads: C.roads }), F = furniture(C, C.roads, sp, r, phone); // (world/place.js: off every carriageway, building and water)
+  const sp = sched.tracks.length ? createSpace(C, { roads: C.roads }) : sp0, F = furniture(C, C.roads, sp, r, phone); // (world/place.js: off every carriageway, building and water)
   for (const [x, y, k] of F.trees) treeAt[k].push([x, y]);
   // over water (a bridge): no trees or power poles there
   const wbox = (C.water || []).map((w) => { let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity; for (let i = 0; i + 1 < w.length; i += 2) { a = Math.min(a, w[i]); c = Math.max(c, w[i]); b = Math.min(b, w[i + 1]); d = Math.max(d, w[i + 1]); } return [a, b, c, d, w]; });
@@ -534,7 +539,7 @@ export function buildWorld(C, opts) {
     return { id, list, paints, far: pool(vehicleGeo(id), vmat, list.length), near: null }; // (near: the kit's model, kitLife())
   }).filter(Boolean);
   // boats: a hull with a small cabin, on rivers and canals (illustrative)
-  const boats = boatPlan(C, sp); // (world/place.js: where the water is wide enough)
+  const boats = [...boatPlan(C, sp), ...sched.filter((o) => o.kind === "ferry").map((o) => ({ sched: o }))]; // (world/place.js: river boats where the water is wide enough, ferries by their timetable)
   const BOATK = ["boat_ghe", "boat_sampan", "boat_ghe", "boat_barge"]; // (rivers: ghe, xuồng, a sand barge now and then)
   let boatKitM = null; // (kitLife())
   const boatM = instanced(merge([[box(2.6, 0.9, 8), "#ffffff", M(0, 0.45, 0), 1], [new ConeGeometry(1.3, 2.2, 4, 1).rotateX(Math.PI / 2).rotateZ(Math.PI / 4), "#ffffff", M(0, 0.45, 5.0, 0, 0, 0, 1.4, 0.7, 1), 1], [box(2.0, 1.3, 3), "#f4efe2", M(0, 1.5, -1.2)], [box(2.2, 0.15, 3.4), "#2f6a58", M(0, 2.2, -1.2)]]), tinted(), Math.max(1, boats.length));
@@ -542,11 +547,10 @@ export function buildWorld(C, opts) {
   const boatC = (i) => ["#7a4e2d", "#2e5e8e", "#3d7a52", "#8e2f2a"][(i * 3) % 4];
   boats.forEach((_, i) => paint(boatM, i, boatC(i)));
   // metro / trains: a 3-car train on every rail line, back and forth
-  const trains = (C.rail || []).map((row) => ({ p: pathOf(row, 1), kind: row[0] })).filter((o) => o.p.len > 150).slice(0, 6)
-    .map((o, i) => ({ ...o, off: i * 400, v: o.kind ? 14 : 12, lane: 0 }));
-  const carM = instanced(merge([[box(3, 3.2, 18), "#ffffff", M(0, 1.9, 0), 1], [box(3.04, 1.0, 16), "#22303c", M(0, 2.4, 0)], [box(3.05, 0.25, 18), "#ffffff", M(0, 1.2, 0), 2], [box(2.6, 0.5, 17), "#3a3530", M(0, 0.25, 0)]]), tinted(), Math.max(1, trains.length * 3));
-  carM.count = trains.length * 3; carM.frustumCulled = false; scene.add(carM);
-  trains.forEach((o, i) => { for (let c = 0; c < 3; c++) paint(carM, i * 3 + c, o.kind ? "#f4f6f7" : "#f0ece2", o.kind ? "#2e86c1" : "#1e5e3a"); });
+  const trains = sched.filter((o) => o.kind !== "ferry"), CARS = 4; // (up to 4 cars each; a train shows 3)
+  const carM = instanced(merge([[box(3, 3.2, 18), "#ffffff", M(0, 1.9, 0), 1], [box(3.04, 1.0, 16), "#22303c", M(0, 2.4, 0)], [box(3.05, 0.25, 18), "#ffffff", M(0, 1.2, 0), 2], [box(2.6, 0.5, 17), "#3a3530", M(0, 0.25, 0)]]), tinted(), Math.max(1, trains.length * CARS));
+  carM.count = trains.length * CARS; carM.frustumCulled = false; scene.add(carM);
+  trains.forEach((o, i) => { for (let c = 0; c < CARS; c++) paint(carM, i * CARS + c, o.kind === "metro" ? "#f4f6f7" : "#f0ece2", o.kind === "metro" ? "#2e86c1" : "#1e5e3a"); });
 
   // interactables: landmarks, markets (stalls + a crowd), stations
   const items = [];
@@ -587,11 +591,18 @@ export function buildWorld(C, opts) {
     const lab = label(s.name, null, { color: "#d6ecff" }); lab.position.set(s.x, g + 7, -s.y); scene.add(lab);
     items.push({ kind: "station", data: s, x: s.x, y: s.y, r: 18, lab });
   }
-  // sidewalk walkers near the player: back and forth along the streets, on the sidewalk side of the travel direction
-  const sideAt = crowd.length;
-  const localW = (x, y, seed) => sidewalkWalkers(C.roads, sp, x, y, seed, LOCAL_W); // (world/place.js)
+  // walkers near the player (world/place.js): back and forth on one sidewalk, and a quarter crossing at the zebras
+  const sideAt = crowd.length, spots = zebraSpots(C.lines, zebraW);
+  const localW = (x, y, seed) => { const nc = Math.round(LOCAL_W / 4), c = crossingWalkers(spots, sp, x, y, seed + 1, nc); return [...c, ...sidewalkWalkers(C.roads, sp, x, y, seed, LOCAL_W - c.length)]; };
   const sw = localW(start.x, start.y, 29);
   for (let i = 0; i < LOCAL_W; i++) crowd.push(sw.length ? { ...sw[i % sw.length], off: sw[i % sw.length].off + (i >= sw.length ? 11 * i : 0) } : { x: 1e5, y: 1e5, a: 0, rad: 0, w: 0, ph: 0 });
+  // positions of every walker at t, then kept apart (world/place.js separate: a push only where they stay on foot)
+  const WP = new Float64Array(crowd.length * 2), WH = new Float64Array(crowd.length);
+  const onFoot = (x, y) => (sp.clear(x, y) >= 0.25 || onZebra(spots, x, y)) && !sp.hit(x, y, 0.3) && !sp.wet(x, y);
+  function walkPos(t) {
+    crowd.forEach((o, i) => { walkAt(o, t, out3); WP[2 * i] = out3[0]; WP[2 * i + 1] = out3[1]; WH[i] = out3[2]; });
+    separate(WP, onFoot);
+  }
   let lifeAt = [start.x, start.y], lifeN = 0;
   /** Re-plan the local vehicles and sidewalk walkers around (x, y) once the player is 250 m from where they were planned. */
   function relife(x, y) {
@@ -600,7 +611,7 @@ export function buildWorld(C, opts) {
     const nv = localV(x, y, 17 + lifeN * 13), nw = localW(x, y, 29 + lifeN * 7);
     let i = 0;
     for (const v of vehicles) if (v.local && nv.length) { const o = nv[i++ % nv.length]; Object.assign(v, { p: o.p, off: o.off + 41 * i, v: o.v, lane: o.lane }); relane(v); }
-    for (let k = 0; k < LOCAL_W; k++) Object.assign(crowd[sideAt + k], nw.length ? { ...nw[k % nw.length], off: nw[k % nw.length].off + 13 * k } : { p: null, x: 1e5, y: 1e5, rad: 0, w: 0, a: 0 });
+    for (let k = 0; k < LOCAL_W; k++) crowd[sideAt + k] = nw.length ? { ...nw[k % nw.length], off: nw[k % nw.length].off + 13 * k } : { x: 1e5, y: 1e5, rad: 0, w: 0, a: 0, ph: 0 };
     if (apool.size) animals = planAnimals(x, y, 41 + lifeN);
   }
   // walkers: instanced chibi figures (shirt and trousers as paints), some with a nón lá; tapping near one = a local's line
@@ -657,9 +668,17 @@ export function buildWorld(C, opts) {
       if (Math.abs(bx) > half - 20 || Math.abs(by) > half - 20 || wet(bx, by) || roadD(bx, by) < 30 || block.hit(bx, by, 40)) continue;
       add("buffalo", circle(bx, by, 2.5, 0.03)); add("egret", circle(bx + 2, by + 1, 0.4, 0.05));
     }
+    // and in a town, a buffalo now and then walks across a village street, waiting at the kerb for the traffic (place.js)
+    if (allB.length < 6000) for (const o of buffaloCrossings(C.roads, sp, x, y, seed + 5, phone ? 1 : 2)) add("buffalo", o);
     return out;
   }
-  let lastView = null;
+  let lastView = null, lastAT = null;
+  /** A vehicle within 20 m of (x, y): the shared sim's near the player, or the f(t) ones (a buffalo waits for it). */
+  const carNear = (x, y) => {
+    if (ext?.agents.some((a) => Math.abs(a.x - x) < 20 && Math.abs(a.y - y) < 20)) return true;
+    const tt = lastAT ?? 0;
+    return vehicles.some((v) => { vehicleAt(v, tt, out3); return Math.abs(out3[0] - x) < 20 && Math.abs(out3[1] - y) < 20; });
+  };
   /** The late kit packs (assets.js LATE: trees, vehicles, people, boats, animals arrive after the first frame): swap
    * them in where they belong; until then the procedural shapes stand in. Safe to call again. */
   function kitLife() {
@@ -727,26 +746,26 @@ export function buildWorld(C, opts) {
       for (const p of tpools.values()) { p.far.done(); p.near?.done(); }
     }
     boats.forEach((b, i) => {
-      vehicleAt(b, t, out3);
+      const on = b.sched ? !!scheduledAt(b.sched, vnMin(t), 0, out3) : !!vehicleAt(b, t, out3), k = on ? 1 : 0, fk = b.sched ? 1.6 : 1; // (a ferry: a bigger hull)
       tmpQ.setFromAxisAngle(UP, out3[2] + Math.PI / 2);
-      tmpM.compose(tmpP.set(out3[0], ground(out3[0], out3[1]) + 0.1 + Math.sin(t * 1.3 + i) * 0.08, -out3[1]), tmpQ, tmpS.set(1, 1, 1));
+      tmpM.compose(tmpP.set(on ? out3[0] : 0, on ? ground(out3[0], out3[1]) + 0.1 + Math.sin(t * 1.3 + i) * 0.08 : -1e4, on ? -out3[1] : 0), tmpQ, tmpS.set(k * fk, k * fk, k * fk));
       if (boatKitM) boatKitM[i % 4].setMatrixAt(i >> 2, tmpM); else boatM.setMatrixAt(i, tmpM);
     });
     for (const m of boatKitM || [boatM]) m.instanceMatrix.needsUpdate = true;
-    const tmpO = { off: 0 };
+    const vm = vnMin(t);
     trains.forEach((o, i) => {
-      for (let c = 0; c < 3; c++) {
-        tmpO.p = o.p; tmpO.v = o.v; tmpO.lane = 0; tmpO.off = o.off - c * 19 * Math.sign(o.v);
-        vehicleAt(tmpO, t, out3);
-        tmpQ.setFromAxisAngle(UP, out3[2] + Math.PI / 2);
-        tmpM.compose(tmpP.set(out3[0], ground(out3[0], out3[1]) + 0.35, -out3[1]), tmpQ, tmpS.set(1, 1, 1));
-        carM.setMatrixAt(i * 3 + c, tmpM);
+      for (let c = 0; c < CARS; c++) {
+        const at = c < o.cars && scheduledAt(o, vm, c, out3);
+        tmpQ.setFromAxisAngle(UP, (at ? out3[2] : 0) + Math.PI / 2);
+        tmpM.compose(tmpP.set(at ? out3[0] : 0, at ? ground(out3[0], out3[1]) + 0.35 : -1e4, at ? -out3[1] : 0), tmpQ, tmpS.set(at ? 1 : 0, at ? 1 : 0, at ? 1 : 0));
+        carM.setMatrixAt(i * CARS + c, tmpM);
       }
     });
     carM.instanceMatrix.needsUpdate = true;
     body.reset(); hats.reset(); for (const p of wpool.values()) p.reset();
+    walkPos(t);
     crowd.forEach((o, i) => {
-      if (o.p) vehicleAt(o, t, out3); else walkerAt(o, t, out3);
+      out3[0] = WP[2 * i]; out3[1] = WP[2 * i + 1]; out3[2] = WH[i];
       let sc = 1;
       if (cutR) { const d = Math.hypot(out3[0] - pl[0], out3[1] - pl[1]); if (d < cutR * 0.9) return; sc = Math.min(1, (d - cutR * 0.9) / (cutR * 0.1)); }
       const g = ground(out3[0], out3[1]), bob = Math.abs(Math.sin(t * 6 + o.ph)) * 0.06;
@@ -760,10 +779,12 @@ export function buildWorld(C, opts) {
     body.done(); hats.done(); for (const p of wpool.values()) p.done();
     if (animals.length) {
       for (const p of apool.values()) p.reset();
+      const dtA = Math.min(0.5, Math.max(0, t - (lastAT ?? t))); lastAT = t;
       for (const o of animals) {
         const ap = apool.get(o.kind);
         if (!ap?.ok()) continue;
-        if (o.p) vehicleAt(o, t, out3); else walkerAt(o, t, out3);
+        if (o.cross) { stepCrosser(o, dtA, carNear); out3[0] = o.x; out3[1] = o.y; out3[2] = o.h; }
+        else if (o.p) vehicleAt(o, t, out3); else walkerAt(o, t, out3);
         const peck = o.kind === "chicken" ? Math.max(0, Math.sin(t * 3 + o.ph)) * 0.35 : 0;
         tmpQ.setFromEuler(aE.set(peck, out3[2] + Math.PI / 2, 0));
         tmpM.compose(tmpP.set(out3[0], ground(out3[0], out3[1]) + (o.kind === "duck" ? 0.08 : 0.16), -out3[1]), tmpQ, tmpS.set(1, 1, 1));
@@ -789,7 +810,7 @@ export function buildWorld(C, opts) {
     for (const tt of treeTiles) { const n = !!tt.near && Math.hypot(tt.x - x, tt.y - y) < tile * 0.95; if (tt.near) tt.near.visible = n; tt.far.visible = !n; }
   }
   /** Where walker i is now (for "talk to a local"). */
-  const walkers = (t) => crowd.map((o, i) => { if (o.p) vehicleAt(o, t, out3); else walkerAt(o, t, out3); return { kind: "local", i, x: out3[0], y: out3[1], h: out3[2], v: o.p ? Math.abs(o.v) : Math.abs(o.w * o.rad) }; });
+  const walkers = (t) => { walkPos(t); return crowd.map((o, i) => ({ kind: "local", i, x: WP[2 * i], y: WP[2 * i + 1], h: WH[i], v: o.v ? Math.abs(o.v) : Math.abs(o.w * o.rad) })); };
   /** G5d: follow a point without re-planning the local life (a ride or a cruise far from the player's spot). */
   function follow(x, y, z) {
     const tex = (2 * SH) / sun.shadow.mapSize.x, sx = Math.round(x / tex) * tex, sz = Math.round(-y / tex) * tex;

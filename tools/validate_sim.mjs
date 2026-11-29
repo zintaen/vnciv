@@ -5,8 +5,12 @@ import { buildGraph, lightAt } from "../web/js/core/graph.js";
 import { allowed } from "../web/js/core/roads.js";
 import { createWorldSim, WINDOW, DT } from "../web/js/core/sim.js";
 import { walkerAt, vehicleAt, planVehicles, roadEnds } from "../web/js/ext/game/logic.js";
-import { crowds, sidewalkWalkers, boatPlan } from "../web/js/ext/game/world/place.js";
-import { widthOf } from "../web/js/core/space.js";
+import { crowds, sidewalkWalkers, crossingWalkers, walkAt, separate, onZebra, boatPlan, scheduled, scheduledAt } from "../web/js/ext/game/world/place.js";
+import { zebraSpots } from "../web/js/ext/game/geom.js";
+import { readFileSync } from "node:fs";
+import { createSpace } from "../web/js/core/space.js";
+const TRANSIT = JSON.parse(readFileSync(new URL("../web/data/transit.json", import.meta.url))), TRAVEL = JSON.parse(readFileSync(new URL("../web/data/game/travel.json", import.meta.url)));
+import { widthOf, ROAD_W } from "../web/js/core/space.js";
 import { rng } from "../web/js/core/util.js";
 import { planParked } from "../web/js/ext/game/drive/vehicle.js";
 import { boxesOverlap, stopLine } from "../web/js/core/traffic.js";
@@ -44,21 +48,47 @@ export async function spawnChecks(C, core, rows, sp, kit) {
     if (sp.hit(a.x, a.y, WID[a.group] / 2)) { counts.vInBuilding++; worst.push({ what: "vehicle", why: "building", x: Math.round(a.x), y: Math.round(a.y) }); }
     if (!e?.layer && !over.has(e?.osm) && sp.wet(a.x, a.y)) { counts.vInWater++; worst.push({ what: "vehicle", why: "water", x: Math.round(a.x), y: Math.round(a.y) }); }
   }
-  // walkers (world/place.js, the 3D's plan: circling crowds at markets and landmarks, sidewalk walkers near the start)
-  const crowd = [...crowds(C, sp), ...sidewalkWalkers(rows, sp, 0, 0, 29, 220)];
-  const o3 = [0, 0, 0];
-  for (const o of crowd) for (let t = 0; t < 120; t += 10) {
-    if (o.p) vehicleAt(o, t, o3); else walkerAt(o, t, o3);
-    counts.walkers++;
-    const [x, y] = o3;
-    if (sp.clear(x, y) < 0.25) { counts.wOnRoad++; worst.push({ what: "walker", why: "road", x: Math.round(x), y: Math.round(y) }); }
-    if (sp.hit(x, y, 0.25)) { counts.wInBuilding++; worst.push({ what: "walker", why: "building", x: Math.round(x), y: Math.round(y) }); }
-    if (sp.wet(x, y)) { counts.wInWater++; worst.push({ what: "walker", why: "water", x: Math.round(x), y: Math.round(y) }); }
+  // walkers (world/place.js, the 3D's plan: circling crowds at markets and landmarks, sidewalk walkers and zebra
+  // crossers near the start), kept apart each sample like the 3D does; on a carriageway only on a zebra
+  const spots = zebraSpots(C.lines || C.roads, (c, row) => Math.min(ROAD_W[c], C.narrow?.get(row) ?? Infinity));
+  const crowd = [...crowds(C, sp), ...crossingWalkers(spots, sp, 0, 0, 30, 55), ...sidewalkWalkers(rows, sp, 0, 0, 29, 165)];
+  const onFoot = (x, y) => (sp.clear(x, y) >= 0.25 || onZebra(spots, x, y)) && !sp.hit(x, y, 0.3) && !sp.wet(x, y);
+  const o3 = [0, 0, 0], P = new Float64Array(crowd.length * 2);
+  counts.crossers = crowd.filter((o) => o.legs).length; counts.pedOverlap = 0;
+  for (let t = 0; t < 120; t += 10) {
+    crowd.forEach((o, i) => { walkAt(o, t, o3); P[2 * i] = o3[0]; P[2 * i + 1] = o3[1]; });
+    separate(P, onFoot);
+    for (let i = 0; i < crowd.length; i++) {
+      const x = P[2 * i], y = P[2 * i + 1];
+      counts.walkers++;
+      if (sp.clear(x, y) < 0.25 && !onZebra(spots, x, y)) { counts.wOnRoad++; worst.push({ what: "walker", why: "road", x: Math.round(x), y: Math.round(y) }); }
+      if (sp.hit(x, y, 0.25)) { counts.wInBuilding++; worst.push({ what: "walker", why: "building", x: Math.round(x), y: Math.round(y) }); }
+      if (sp.wet(x, y)) { counts.wInWater++; worst.push({ what: "walker", why: "water", x: Math.round(x), y: Math.round(y) }); }
+      for (let j = i + 1; j < crowd.length; j++) if (Math.abs(P[2 * j] - x) < 0.45 && Math.hypot(P[2 * j] - x, P[2 * j + 1] - y) < 0.45) { counts.pedOverlap++; worst.push({ what: "walkers", why: "overlap", x: Math.round(x), y: Math.round(y) }); }
+    }
   }
   // boats (world/place.js boatPlan)
-  for (const b of boatPlan(C, sp)) for (let t = 0; t < 120; t += 10) {
-    vehicleAt(b, t, o3); counts.boats++;
-    if (!sp.wet(o3[0], o3[1])) { counts.boatDry++; worst.push({ what: "boat", why: "dry", x: Math.round(o3[0]), y: Math.round(o3[1]) }); }
+  const boats = boatPlan(C, sp);
+  counts.boatOverlap = 0;
+  for (let t = 0; t < 120; t += 5) {
+    const items = boats.map((b) => { vehicleAt(b, t, o3); return { x: o3[0], y: o3[1], h: o3[2], len: 8, w: 2.6 }; });
+    for (const b of items) { counts.boats++; if (!sp.wet(b.x, b.y)) { counts.boatDry++; worst.push({ what: "boat", why: "dry", x: Math.round(b.x), y: Math.round(b.y) }); } }
+    for (const [p] of overlaps(items, 0.15)) { counts.boatOverlap++; worst.push({ what: "boats", why: "overlap", x: Math.round(p.x), y: Math.round(p.y) }); }
+  }
+  // trains, metro and ferries by their timetables (world/place.js scheduled), every half minute of a day: on their
+  // track (the scene's rails + the platform tracks) / on water, no two overlapping
+  const sched = scheduled(C, TRANSIT, TRAVEL, sp), rsp = sched.tracks.length ? createSpace({ ...C, rail: [...(C.rail || []), ...sched.tracks] }, { roads: rows }) : sp;
+  Object.assign(counts, { trainCars: 0, trainOffRail: 0, trainOverlap: 0, ferries: 0, ferryDry: 0 });
+  for (let m = 0; m < 1440; m += 0.5) {
+    const items = [];
+    for (const o of sched) for (let c = 0; c < (o.cars || 1); c++) {
+      if (!scheduledAt(o, m, c, o3)) continue;
+      if (o.kind === "ferry") { counts.ferries++; if (!sp.wet(o3[0], o3[1])) counts.ferryDry++; continue; }
+      counts.trainCars++;
+      if (rsp.rail(o3[0], o3[1]) > 0) { counts.trainOffRail++; worst.push({ what: "train", why: "off rail", x: Math.round(o3[0]), y: Math.round(o3[1]) }); }
+      items.push({ x: o3[0], y: o3[1], h: o3[2], len: 18, w: 3, id: o.id });
+    }
+    for (const [p, q] of overlaps(items)) if (p.id !== q.id) { counts.trainOverlap++; worst.push({ what: "trains", why: "overlap", x: Math.round(p.x), y: Math.round(p.y), m }); }
   }
   // the illustrative f(t) vehicles far from the player (logic.js planVehicles on the fitted scene's drive rows)
   counts.ftVehicles = 0; counts.ftInBuilding = 0;

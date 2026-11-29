@@ -114,12 +114,13 @@ export function keepMs(C, sp) {
   return kept;
 }
 
-/** The scene's fitted ground plan: {roads, buildings, buildings_ms, drive} (see the head); drive: the scene rows wide
+/** The scene's fitted ground plan: {roads, buildings, buildings_ms, drive, narrow, lines (the scene rows)} (see the
+ *  head; narrow: fitRoads'); drive: the scene rows wide
  *  enough all along for the illustrative f(t) vehicles (logic.js planVehicles: lanes 3.2 m out on classes ≤ 1, 1.8 m
  *  on the others, plus half a car). */
 export function fitScene(C) {
   const buildings = snapBuildings(C.buildings || []), { roads, narrow } = fitRoads(C.roads || [], buildings);
   const sp = createSpace({ ...C, buildings, buildings_ms: [] }, { roads });
   const drive = (C.roads || []).filter((r) => r[0] > 4 || (narrow.get(r) ?? Infinity) >= (r[0] <= 1 ? 8.2 : 5.4));
-  return { roads, buildings, buildings_ms: keepMs({ ...C, buildings }, sp), drive };
+  return { roads, buildings, buildings_ms: keepMs({ ...C, buildings }, sp), drive, narrow, lines: C.roads || [] };
 }

@@ -402,23 +402,29 @@ export function inside(row, x, y) {
  * street (class ≤ 3) a few metres back from the junction. A drawing rule, not mapped crossings.
  */
 export function zebras(roads, width, ground = () => 0) {
-  const key = (x, y) => `${Math.round(x)},${Math.round(y)}`, n = new Map(), out = [], done = [];
+  const out = [];
+  for (const z of zebraSpots(roads, width)) for (let o = -z.w / 2 + 0.6; o <= z.w / 2 - 0.5; o += 1.1) {
+    const cx = z.x - z.uy * o, cy = z.y + z.ux * o;
+    out.push([z.cls, cx - z.ux * 1.5, cy - z.uy * 1.5, cx + z.ux * 1.5, cy + z.uy * 1.5]);
+  }
+  return ribbons(out, () => ({ w: 0.55, c: "#efece2", lift: 0.25 }), ground);
+}
+/** Where zebras() draws its crossings: [{x, y (the crossing's middle), ux, uy (the street's direction), w (the
+ *  carriageway's width, m), cls, row}]; width(cls, row) → m (0: none). Pedestrians cross there (world/place.js). */
+export function zebraSpots(roads, width) {
+  const key = (x, y) => `${Math.round(x)},${Math.round(y)}`, n = new Map(), out = [];
   for (const r of roads || []) if (r[0] <= 4 && r.length >= 5) for (const i of [1, r.length - 2]) n.set(key(r[i], r[i + 1]), (n.get(key(r[i], r[i + 1])) || 0) + 1);
   for (const r of roads || []) {
     if (r[0] > 3 || r.length < 5) continue;
     const p = pathOf(r, 1), w = width(r[0], r);
-    if (p.len < 30) continue;
+    if (p.len < 30 || !(w > 0)) continue;
     for (const [i, s] of [[1, 6 + w * 0.4], [r.length - 2, p.len - 6 - w * 0.4]]) {
       if ((n.get(key(r[i], r[i + 1])) || 0) < 2) continue;
       const a = along(p, s, [0, 0, 0]), ux = Math.cos(a[2]), uy = Math.sin(a[2]);
-      if (done.some(([x, y]) => Math.hypot(x - a[0], y - a[1]) < 14)) continue; // one crossing per spot
-      done.push([a[0], a[1]]);
-      for (let o = -w / 2 + 0.6; o <= w / 2 - 0.5; o += 1.1) {
-        const cx = a[0] - uy * o, cy = a[1] + ux * o;
-        out.push([r[0], cx - ux * 1.5, cy - uy * 1.5, cx + ux * 1.5, cy + uy * 1.5]);
-      }
+      if (out.some((z) => Math.hypot(z.x - a[0], z.y - a[1]) < 14)) continue; // one crossing per spot
+      out.push({ x: a[0], y: a[1], ux, uy, w, cls: r[0], row: r });
     }
   }
-  return ribbons(out, () => ({ w: 0.55, c: "#efece2", lift: 0.25 }), ground);
+  return out;
 }
 export { heightAt };

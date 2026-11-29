@@ -194,7 +194,8 @@ class Session {
     const kitA = import("./assets.js");
     let late = [];
     const kit = kitA.then((A) => A.packsFor(id).then((all) => { late = all.filter((p) => A.LATE.includes(p)); return A.loadKit(all.filter((p) => !A.LATE.includes(p))); })).catch((e) => console.warn("game: no asset kit", e));
-    try { [C] = await Promise.all([K.loadCity(id, { prefer: this.entry(id)?.fallback ? "json" : "archive" }), kit]); } catch (err) { // the site's own copy first: one request, no archive round trips
+    let sched = [null, null]; // (the timetables: trains and ferries on them; offline = none)
+    try { [C, , sched] = await Promise.all([K.loadCity(id, { prefer: this.entry(id)?.fallback ? "json" : "archive" }), kit, Promise.all([K.loadTransit().catch(() => null), K.loadTravel().catch(() => null)])]); } catch (err) { // the site's own copy first: one request, no archive round trips
       console.warn("game: scene", id, err);
       if (S !== this) return false;
       this.toast(t("This city could not load. Check the connection and try again."));
@@ -214,7 +215,7 @@ class Session {
     this.bubbles = [];
     this.el.classList.remove("gm-intro");
     this.C = C; this.cityId = id;
-    this.world = this.W.buildWorld(C, { phone: this.phone, canvas: this.canvas, post: gfxGet() !== "plain", gpu, stream: true, renderer: this.renderer });
+    this.world = this.W.buildWorld(C, { phone: this.phone, canvas: this.canvas, post: gfxGet() !== "plain", gpu, stream: true, renderer: this.renderer, transit: sched[0], travel: sched[1] });
     if (!gpu) this.renderer = this.world.renderer;
     if (!this.stream) this.stream = this.SM.createStream(this.world, { frame: C.map, base: this.world.base, half: C.half_m, phone: this.phone });
     else { this.stream.setFrame(C.map, this.world.base, C.half_m); this.stream.attach(this.world); }

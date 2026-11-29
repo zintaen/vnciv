@@ -3,6 +3,8 @@
 // tables, its former provinces as hometowns, the common-surname table); the same key gives the same person on every
 // device. Privacy (organisation rules): no real person, and no ethnicity, religion, politics, health or gender field;
 // the age and job stay in the page.
+import { rngStr as rng } from "../../../core/util.js";
+export { rng };
 
 export const JOBS = ["pupil", "student", "homemaker", "retired", "factory", "office", "trader", "teacher", "doctor", "fisher", "farmer", "worker"];
 export const TEMPERAMENTS = ["cheerful", "calm", "talkative", "reserved", "witty", "practical"];
@@ -14,17 +16,6 @@ export const FIELDS = ["id", "key", "province", "name", "short", "age", "group",
 const AGES = { pupil: [6, 14], student: [18, 24], retired: [65, 89], teacher: [23, 60], doctor: [26, 60], office: [22, 60],
   factory: [18, 50], homemaker: [18, 64], trader: [20, 64], fisher: [18, 62], farmer: [18, 64], worker: [18, 60] };
 
-/** A seeded generator: rng("key")() → [0, 1). (FNV-1a seed, mulberry32 steps; the same as quests.js.) */
-export function rng(str) {
-  let a = 2166136261;
-  for (let i = 0; i < str.length; i++) a = Math.imul(a ^ str.charCodeAt(i), 16777619);
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
 /** Weighted pick from [[item, weight], …]. */
 export function weighted(r, pairs) {
   const tot = pairs.reduce((s, p) => s + p[1], 0);

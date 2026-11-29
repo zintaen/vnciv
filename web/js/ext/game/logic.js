@@ -1,6 +1,8 @@
 // Role-play mode (phase G0): the pure parts, no DOM and no three.js (game.test.mjs runs them in node).
 // Everything that moves is a function of (time, seed), like the 2D layers: the same second shows the same scene on
 // every screen, and nothing accumulates state frame to frame.
+import { rng, haversineKm } from "../../core/util.js";
+export { rng };
 
 export const CITIES = ["hcm", "hn", "dn"]; // the scenes served with the site (G2's manifest lists all 65)
 /** A scene id as the manifest writes them (a slug); checked against the manifest before use. */
@@ -56,15 +58,6 @@ export function stamp(save, k, now = Date.now()) {
 }
 
 // --- random and paths ---------------------------------------------------------------------------------------------
-export function rng(seed) {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let x = Math.imul(a ^ (a >>> 15), a | 1);
-    x ^= x + Math.imul(x ^ (x >>> 7), x | 61);
-    return ((x ^ (x >>> 14)) >>> 0) / 4294967296;
-  };
-}
 /** A flat [x0, y0, x1, y1, …] line → {pts, cum (length at each vertex), len}. */
 export function pathOf(flat, from = 0) {
   const pts = [], cum = [0];
@@ -259,11 +252,7 @@ export function simplify(pts, eps) {
 }
 export const polyLen = (pts) => pts.reduce((s, p, i) => (i ? s + Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]) : 0), 0);
 /** Great-circle distance in km between two {lat, lon}. */
-export function gcKm(a, b) {
-  const R = 6371, r = Math.PI / 180, dLa = (b.lat - a.lat) * r, dLo = (b.lon - a.lon) * r;
-  const h = Math.sin(dLa / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dLo / 2) ** 2;
-  return 2 * R * Math.asin(Math.sqrt(h));
-}
+export const gcKm = (a, b) => haversineKm(a.lon, a.lat, b.lon, b.lat);
 
 // --- building meshes ------------------------------------------------------------------------------------------------
 export const DEFAULT_H = 7; // m: a building with no height from any source (drawn lighter, stated in the legend)

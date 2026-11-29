@@ -13,6 +13,7 @@
 //   limit (roads.limitOf: Circular 38/2024) × the kind's relative speed × a driver factor 0.85–1.0.
 import { pointAt, laneOffset, lightAt, limitOf, outHeading } from "./roads.js";
 import { VEH, mixFor, pick } from "../../street/mix.js";
+import { rng } from "../../../core/util.js";
 
 export const FADE = 1; // s
 const LEN = { bike: 1.9, car: 4.5, big: 11 }; // m (illustrative)
@@ -20,7 +21,6 @@ const IDM = { bike: { a: 2.5, b: 3, s0: 1.2, T: 0.8 }, car: { a: 1.8, b: 3, s0: 
 const STOP = 5; // m before the node: the stop line
 const HOLD = 7; // m past the node that still holds the junction
 
-function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let x = Math.imul(a ^ (a >>> 15), a | 1); x ^= x + Math.imul(x ^ (x >>> 7), x | 61); return ((x ^ (x >>> 14)) >>> 0) / 4294967296; }; }
 const endNode = (e, dir) => (dir > 0 ? e.b : e.a);
 const startNode = (e, dir) => (dir > 0 ? e.a : e.b);
 

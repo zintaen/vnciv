@@ -16,6 +16,7 @@ import { createTraffic } from "./drive/traffic.js";
 import { createVehicle, stepVehicle, planParked, nearestParked, enter as enterParked, exit as exitParked, KINDS } from "./drive/vehicle.js";
 import { makePersona } from "./npc/persona.js";
 import { decodeLook, LOOK } from "./logic.js";
+import { hashStr as hash } from "../../core/util.js";
 
 export const WALK = 1.4, RUN = 3.8; // m/s: the chibi gait clips' range (G5a CHARS.md: feet stay planted)
 const PAINTS = ["#c0392b", "#e6b422", "#2e86c1", "#1e8449", "#f5f0e6", "#7d3c98", "#e67e22", "#d9667a", "#6d8f6a", "#3f7cc0"];
@@ -221,5 +222,4 @@ export function createLive(S) {
   };
 }
 
-function hash(s) { let h = 2166136261; for (const ch of String(s)) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return h >>> 0; }
 export { createVehicle };

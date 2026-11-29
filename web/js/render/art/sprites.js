@@ -1,3 +1,4 @@
+import { rng as rng32 } from "../../core/util.js";
 // Shared sprite cache for the tile-art modules (render/art/*): small offscreen canvases painted once per
 // (key, size bucket) and stamped with drawImage, so rich vector art costs one blit per use.
 //
@@ -116,16 +117,6 @@ export function wrapDraw(size, draw) {
   for (const dx of [-size, 0, size]) for (const dy of [-size, 0, size]) draw(dx, dy);
 }
 
-/** mulberry32: a small, fast, deterministic PRNG. */
-export function rng(seed) {
-  let a = (seed | 0) + 0x6d2b79f5;
-  return () => {
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
 
 export const spriteStats = () => ({ ...stats, painted: Math.round(stats.painted * 10) / 10 });
 
@@ -135,3 +126,6 @@ export function clearSprites() {
   stats.count = 0;
   stats.pixels = 0;
 }
+
+/** mulberry32 with this module's historic seeding (the core generator one step on). */
+export const rng = (seed) => rng32((seed | 0) + 0x6d2b79f5);

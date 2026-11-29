@@ -6,6 +6,8 @@
 // junction, a dead end) straight spokes from the centre to the edge midpoints. A chain runs from a junction or end
 // cell through two-link cells to the next junction or end (closed loops become one chain too), so a bike rides across
 // many hexes without popping at every hex edge.
+import { hash2 } from "../../core/util.js";
+export { hash2 };
 const H = Math.sqrt(3) / 2; // edge-midpoint distance in hex radii
 const DC = [0, 1, 2, 3, 4, 5].map((d) => Math.cos((d * Math.PI) / 3));
 const DS = [0, 1, 2, 3, 4, 5].map((d) => Math.sin((d * Math.PI) / 3));
@@ -89,12 +91,6 @@ export function atLen(pl, s) {
   return P;
 }
 
-/** A stable 0..1 hash of two integers. */
-export function hash2(a, b) {
-  let h = Math.imul(a ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul(b + 0x632be5ab, 0xc2b2ae35);
-  h ^= h >>> 15; h = Math.imul(h, 0x2c1b3c6d); h ^= h >>> 12;
-  return (h >>> 0) / 4294967296;
-}
 
 // --- staying on the drawn water (flows, traffic, street: checked by flows/onroad.test.mjs) ---------------------------
 

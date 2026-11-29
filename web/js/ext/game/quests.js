@@ -6,6 +6,7 @@
 // sunset at the scene (daynight/sun.js, NOAA's solar calculator) − 45 min … + 60 min (flows.json: the boats leave at
 // sunset, illustrative).
 import { sunElevation } from "../daynight/sun.js";
+import { rngStr as rng } from "../../core/util.js";
 
 export const VN = 7 * 36e5, DAY = 864e5, WEEK = 7 * DAY;
 export const PTS = { daily: 20, weekly: 50, trip: 10, stamp: 5 };
@@ -28,16 +29,6 @@ export function weekKey(ms) {
 /** 00:00 Vietnam time of a "YYYY-MM-DD" date. */
 export const at0 = (date) => Date.parse(`${date}T00:00:00+07:00`);
 
-function rng(str) {
-  let a = 2166136261;
-  for (let i = 0; i < str.length; i++) a = Math.imul(a ^ str.charCodeAt(i), 16777619);
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
 
 /** Sunset (sun's centre at −0.833°) on the Vietnam day starting d0, at the scene; scanned minute by minute 15:00–21:00. */
 export function sunset(sc, d0) {

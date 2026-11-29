@@ -1,15 +1,9 @@
 // Pure helpers of ext/explore (no DOM; tested by geom.test.mjs in node and tests/test_explore.py).
-import { mapToLonLat } from "../daynight/sun.js";
+import { mapToLonLat, haversineKm, EARTH_KM } from "../../core/util.js";
+export { haversineKm, EARTH_KM };
 
-export const EARTH_KM = 6371.0088; // mean radius, as pipeline/geo.py MapProjection
 const RAD = Math.PI / 180;
 
-/** Great-circle distance in km (haversine). */
-export function haversineKm(lon1, lat1, lon2, lat2) {
-  const dLat = (lat2 - lat1) * RAD, dLon = (lon2 - lon1) * RAD;
-  const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat1 * RAD) * Math.cos(lat2 * RAD) * Math.sin(dLon / 2) ** 2;
-  return 2 * EARTH_KM * Math.asin(Math.min(1, Math.sqrt(a)));
-}
 
 /** Great-circle km between two map points (map units), through the map's projection. */
 export function mapKm(ax, ay, bx, by) {

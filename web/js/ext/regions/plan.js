@@ -1,6 +1,8 @@
 // Regional life (phase R): the pure clock and LOD rules of ext/regions (no DOM, tested by regions.test.mjs).
 // Times are Vietnam local (UTC+7). The places, months, weekdays and quoted hours come from regions.json; the default
 // hours below (a market morning, breakfast) are typical and illustrative, and the map's notes say so.
+import { hash01 } from "../../core/util.js";
+export { hash01 };
 
 export const VN_MS = 7 * 3600e3;
 
@@ -79,12 +81,6 @@ export const iconPx = (Rpx) => Math.max(17, Math.min(44, 12 + Rpx * 1.3));
 /** LOD tiers by hex radius (css px): far (national: glyphs and pulses), mid (region: sprites, a few figures), near. */
 export const MID_RPX = 7, NEAR_RPX = 18;
 
-/** Deterministic 0…1 hash of an integer (and a salt). */
-export function hash01(k, salt = 0) {
-  let x = (k * 374761393 + salt * 668265263) | 0;
-  x = Math.imul(x ^ (x >>> 13), 1274126177);
-  return ((x ^ (x >>> 16)) >>> 0) / 4294967296;
-}
 
 /** Screen-space declutter: a coarse grid of cells, each taken by the first icon placed in it (callers place the most
  *  important first). Reused between frames (no allocation once sized). */

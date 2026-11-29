@@ -1,6 +1,8 @@
 // Wildlife & migration (phase W): the pure clock, season, path and LOD rules of ext/wildlife (no DOM; wildlife.test.mjs).
 // Times are Vietnam local (UTC+7). Months, places and hours come from wildlife.json; motion, flock sizes and the icon
 // scale are illustrative (the map's notes say so).
+import { hash01 } from "../../core/util.js";
+export { hash01 };
 
 const VN_MS = 7 * 3600e3;
 
@@ -103,9 +105,3 @@ export function iconPx(Rpx) {
 /** How many of a species to draw at one place: 1 far, 2 in the region view, 3 close (flocks are one sprite of seven). */
 export const crowd = (Rpx) => (Rpx < MID_RPX ? 1 : Rpx < NEAR_RPX ? 2 : 3);
 
-/** Deterministic 0…1 from two ints. */
-export function hash01(a, b = 0) {
-  let h = (Math.imul(a | 0, 374761393) + Math.imul(b | 0, 668265263)) | 0;
-  h = Math.imul(h ^ (h >>> 13), 1274126177);
-  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
-}

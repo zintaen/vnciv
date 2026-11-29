@@ -2396,3 +2396,15 @@ Circular 38 class limits, lights at the mapped traffic_signals and the junctions
 rows when the file is missing); traffic keeps one-way streets and OSM turn restrictions. The 2D atlas draws every
 street of the squares from hex radius 110 px (ext/streets, switch `streets`, group transport, on by default) with
 one-way arrows and mapped lights from 250 px.
+
+### Clock (web/js/core/clock.js, core/moon.js)
+
+One clock for both views: `vnParts(ms)` ({y, m, d, wd, h}, UTC+7), `vnHour`, `isoDate`, `lunarDay(ms)` (core/moon.js,
+Hồ Ngọc Đức's calendar; moved from ext/sky), `riceStage` / `riceAt(ms, lat, living)` (living.json crop calendar, North
+above 16.2°N) and `STAGE_COLOR`, `tetEve` / `nextTet` / `tetEveMs` (living.json tet; moved from ext/living/calendar.js,
+which re-exports them), `festivalsOn(ms, seasons)` (seasons.json solar dates), `gridAt` / `weatherAt(now, lon, lat)`
+(the live GFS file `WEATHER_URL`, the one ext/atmos draws), `rainLevel(mm/h)` (0.2 → 8 mm/h ramp, illustrative),
+`loadClockDocs()` and `worldAt(ms, {lon, lat}, {living, seasons, weather})` → {y, m, d, wd, h, lunarDay, tetEve, tetIn,
+rice, festivals, weather}. 2D: living/, regions/, flows/, land/, atmos/, explore/, people/ read it through their old
+module names. 3D: mode.js `applyClock` (each minute with the light): the scene's live rain (streaks, ext/game/rain.js)
+and cloud (a greyer sky, a weaker sun) and the month's rice stage on the country layer's paddies (stream.setColors).

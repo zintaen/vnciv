@@ -4,13 +4,9 @@
 import { hash01 } from "../../core/util.js";
 export { hash01 };
 
-export const VN_MS = 7 * 3600e3;
-
-/** Vietnam-local calendar parts: y, m (1–12), d, wd (0 = Sunday), h (decimal hours). */
-export function clock(ms) {
-  const d = new Date(ms + VN_MS);
-  return { y: d.getUTCFullYear(), m: d.getUTCMonth() + 1, d: d.getUTCDate(), wd: d.getUTCDay(), h: d.getUTCHours() + d.getUTCMinutes() / 60 };
-}
+import { VN_MS, vnParts as clock, isoDate } from "../../core/clock.js";
+/** Vietnam-local calendar parts: y, m (1–12), d, wd (0 = Sunday), h (decimal hours): core/clock.js vnParts. */
+export { VN_MS, clock, isoDate };
 
 /** 0 outside [a, d], ramps up over [a, b], 1 over [b, c], down over [c, d]. */
 export function trap(h, a, b, c, d) {
@@ -29,7 +25,6 @@ export const DEFAULT_HOURS = { highland: [6, 13], floating: [5, 9] };
 /** How busy a market is now, 0…1: its weekday (a weekly market; 0 = Sunday) or its lunar date (once a year), then its
  *  hours (quoted, else typical) with a 45-minute ramp at each end. A lunar-dated market has its solar dates per year
  *  (it.solar, from the build's lunar calendar); a year without one: not shown. */
-export const isoDate = (c) => `${c.y}-${String(c.m).padStart(2, "0")}-${String(c.d).padStart(2, "0")}`;
 export function marketLevel(it, c) {
   if (it.weekday != null && c.wd !== it.weekday) return 0;
   if (it.lunar && it.solar?.[c.y] !== isoDate(c)) return 0;

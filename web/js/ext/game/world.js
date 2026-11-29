@@ -12,6 +12,7 @@ import {
 } from "../../vendor/three/three.module.js"; // named imports: the build keeps only what is used
 import { buildings, polygons, ribbons, scatter, hex3, MAT, roadIndex, oldFabric, inside, heightGrid, zebras } from "./geom.js";
 import { postChain } from "./post.js";
+import { createRain } from "./rain.js";
 import { getAsset, kitMaterial, kitPatch } from "./assets.js"; // the GLB kit (G1.5 assets stream); every use keeps a procedural fallback
 import { rng, pathOf, planVehicles, roadEnds, vehicleAt, planCrowd, walkerAt, heightAt, decodeLook, LOOK, along, blocker } from "./logic.js";
 import { VEH, PAL, SHIRTS, mixFor, pick } from "../street/mix.js";
@@ -1329,6 +1330,7 @@ export function buildWorld(C, opts) {
   let cutR = 0; // G5d: walkers within cutR of the player are the rigged crowd's (chars.js Crowd); these shrink away there
   function tick(t) {
     water.t.value = t % 3600;
+    rain?.tick(t);
     const R = ext ? ext.r : 0;
     for (const k of vmesh) {
       k.far.reset(); k.near?.reset();
@@ -1431,7 +1433,16 @@ export function buildWorld(C, opts) {
   const C3 = (h) => new Color(h);
   const SKY = { night: [C3("#0e1830"), C3("#26324c")], dusk: [C3("#5a78a8"), C3("#f0b48a")], noon: [C3("#6fa6dc"), C3("#dfe9ee")] };
   const lerp2 = (a, b, f) => a.clone().lerp(b, f);
+  // the live weather (core/clock.js weatherAt → mode.js): rain streaks and an overcast sky
+  let rain = null, wx = { rain: 0, cloud: 0 }, lastHour = 12;
+  function setWeather({ rain: rl = 0, cloud = 0 } = {}) {
+    wx = { rain: rl, cloud: Math.max(0, Math.min(1, cloud / 100)) };
+    if (rl > 0 && !rain) rain = createRain(scene, camera, { phone });
+    rain?.set(rl);
+    return setDay(lastHour);
+  }
   function setDay(hour) {
+    lastHour = hour;
     const a = ((hour - 6) / 12) * Math.PI, el = Math.sin(a);
     const day = Math.max(0, Math.min(1, el * 2.2 + 0.25)), night = 1 - Math.min(1, day * 2.5);
     sunDir.set(Math.cos(a) * 0.75, Math.max(0.18, el), -0.45).normalize();
@@ -1444,6 +1455,8 @@ export function buildWorld(C, opts) {
     const [top, hor] = day < 0.5 ? [lerp2(SKY.night[0], SKY.dusk[0], day * 2), lerp2(SKY.night[1], SKY.dusk[1], day * 2)] : [lerp2(SKY.dusk[0], SKY.noon[0], (day - 0.5) * 2), lerp2(SKY.dusk[1], SKY.noon[1], (day - 0.5) * 2)];
     const du = domeU;
     du.top.value.copy(top); du.hor.value.copy(hor); du.sun.value.copy(sunDir); du.sunC.value.copy(sun.color); du.night.value = night;
+    const grey = Math.max(wx.rain, wx.cloud * 0.6); // overcast: a greyer sky, a weaker sun
+    if (grey > 0) { const G = new Color(el < 0 ? "#1c2230" : "#8e98a3"); top.lerp(G, grey * 0.7); hor.lerp(G, grey * 0.6); sun.intensity *= 1 - 0.55 * grey; du.top.value.copy(top); du.hor.value.copy(hor); }
     sky.copy(hor); scene.fog.color.copy(hor);
     for (const m of facadeMats) if (m.emissiveMap) m.emissiveIntensity = night * 1.15;
     if (lampHeadM) lampHeadM.material.color.set(night > 0.3 ? "#ffe2a8" : "#d8d4c8");
@@ -1517,6 +1530,7 @@ export function buildWorld(C, opts) {
   const stats = { bakeMs: Math.round(bakeMs), aoMs: Math.round(aoMs), buildings: bgeo.n, styles: bgeo.styles, vehicles: vehicles.length, boats: boats.length, trains: trains.length, walkers: crowd.length, trees: treeAt.reduce((s, a) => s + a.length, 0), poles: poles.length, lamps: lamps.length, kitHouses: kitHouses.length, kit: kitStats, buildMs: Math.round(performance.now() - t0) };
   function dispose(keepRenderer = false) { // (G5d: keepRenderer = the session moves the renderer to the next scene)
     disposed = true;
+    rain?.dispose(); rain = null;
     chain?.dispose(); envRT?.dispose(); pmrem?.dispose();
     scene.traverse((o) => { o.geometry?.dispose?.(); const m = o.material; (Array.isArray(m) ? m : m ? [m] : []).forEach((x) => { x.map?.dispose?.(); x.emissiveMap?.dispose?.(); x.dispose?.(); }); });
     for (const d of disposables) d.dispose?.();
@@ -1524,7 +1538,7 @@ export function buildWorld(C, opts) {
   }
   // the player's collision: buildings, and water away from a street (a bridge's deck stays walkable)
   const walk = { ...block, hit: (x, y, r) => block.hit(x, y, r) || (wet(x, y) && roadD(x, y) > 9) };
-  return { base, follow, setTraffic, cutCrowd: (r) => { cutR = r; }, scene, camera, renderer, tick, view, ground, items, walkers, setDay, dispose, stats, along, block: walk, start, draw, resize, setPost, post: () => !!chain, ready, inited, gpu: !!gpu, countryReady, kitLife, late: () => openGate(), kitHouses, kitBlocks, life: () => ({ vehicles, crowd, animals }) };
+  return { base, follow, setTraffic, cutCrowd: (r) => { cutR = r; }, scene, camera, renderer, tick, view, ground, items, walkers, setDay, setWeather, dispose, stats, along, block: walk, start, draw, resize, setPost, post: () => !!chain, ready, inited, gpu: !!gpu, countryReady, kitLife, late: () => openGate(), kitHouses, kitBlocks, life: () => ({ vehicles, crowd, animals }) };
 }
 
 /** A copy of a line row [cls, x0, y0, …] shifted o metres to its left (rails either side of a track). */

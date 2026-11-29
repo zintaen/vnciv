@@ -46,7 +46,7 @@ class AtmosStatic(unittest.TestCase):
         self.assertEqual(sorted(used - keys), [])
 
     def test_network_and_audio(self):
-        src = self.src()
+        src = self.src() + (ROOT / "web/js/core/clock.js").read_text()  # the URL lives in the world core's clock
         hosts = set(re.findall(r"https?://([a-z0-9.-]+)", re.sub(r"(?m)^\s*//.*$", "", src)))
         self.assertEqual(hosts, {"lvnzcwjxreamelewdwql.supabase.co"})
         self.assertIn("/storage/v1/object/public/vnciv-weather/now.json", src)

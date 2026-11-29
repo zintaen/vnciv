@@ -16,6 +16,7 @@ import { EMBED } from "../../app/embed.js";
 import { WALK, RUN, createLive } from "./live.js";
 import { touchInput, toYaw, KINDS as VKINDS } from "./drive/vehicle.js";
 import { isExpressway, orient, createCruise } from "./drive/cruise.js";
+import { worldAt, loadClockDocs, vnHour, rainLevel, STAGE_COLOR } from "../../core/clock.js";
 
 const EMOTES = ["👋", "😀", "❤️", "👍", "🎉", "😮", "🙏", "📸"];
 const GREETS = ["Hello!", "Nice to meet you!", "Where are you from?", "Beautiful, isn't it?", "Shall we walk together?", "Thank you!", "See you later!", "Have fun!"];
@@ -497,11 +498,23 @@ class Session {
       this.world?.setPost(e.target.checked); this.resize(); this.render();
     });
   }
+  /** The world clock at this scene (core/clock.js worldAt, the same as the 2D atlas): the live GFS rain and cloud on
+   *  the sky, the month's rice stage on the country's paddies (living.json crop calendar). */
+  async applyClock(now) {
+    const docs = await loadClockDocs({ base: new URL("data/", document.baseURI).href }), C = this.C;
+    if (S !== this || !this.world || !C?.origin) return;
+    const w = worldAt(now, C.origin, docs);
+    this.clock = w;
+    this.world.setWeather({ rain: this.rainFix ?? rainLevel(w.weather?.mm), cloud: w.weather?.cloud ?? 0 });
+    if (w.rice) this.stream?.setColors?.({ 2: STAGE_COLOR[w.rice.stage] });
+    this.world.renderer.setClearColor(this.world.scene.background);
+  }
   /** Fix the hour (0–24, Vietnam time) instead of the clock; null = the clock again. */
   setHour(h) { this.hour = h == null ? null : +h; if (this.world) this.setDay(); }
   setDay() {
-    const d = new Date(), hour = this.hour ?? (d.getUTCHours() + 7 + d.getUTCMinutes() / 60) % 24; // Vietnam time
+    const now = Date.now(), hour = this.hour ?? vnHour(now); // Vietnam time (core/clock.js)
     this.world.setDay(hour);
+    this.applyClock(now);
     this.world.renderer.setClearColor(this.world.scene.background);
     clearTimeout(this.dayT);
     this.dayT = setTimeout(() => S && this.setDay(), 60e3);

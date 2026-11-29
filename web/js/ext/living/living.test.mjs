@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { vnParts, riceStage, tetEve, nextTet, tetEveMs } from "./calendar.js";
 
 // Vietnam time is UTC+7 all year
-assert.deepEqual(vnParts(Date.parse("2026-12-31T17:30:00Z")), { y: 2027, m: 1, d: 1, h: 0.5 });
+assert.deepEqual(vnParts(Date.parse("2026-12-31T17:30:00Z")), { y: 2027, m: 1, d: 1, wd: 5, h: 0.5 }); // (wd: core/clock.js adds the weekday)
 
 // a season planted Jan–Feb and harvested May–Jun: grow Mar, ripe Apr; wrap-around season planted Dec
 const S = [{ plant: [1, 2], harvest: [5, 6] }];

@@ -20,7 +20,8 @@ import { lonLatToMap, parseGfs, rainLevel, LIGHTNING_MM } from "./geo.js";
 import { createSound } from "./sound.js";
 import { createWind } from "./wind.js";
 
-export const DATA = "https://lvnzcwjxreamelewdwql.supabase.co/storage/v1/object/public/vnciv-weather/now.json";
+export { WEATHER_URL as DATA } from "../../core/clock.js";
+import { WEATHER_URL as DATA } from "../../core/clock.js";
 const GROUP = "weather"; // app/api.js GROUPS ("Weather")
 const STREAKS = 12; // rain streaks per rainy 0.5° point at full strength
 const RETRY_MS = 10 * 60e3; // a missing / failed file is tried again this often while the layer is on

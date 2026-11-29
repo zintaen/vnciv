@@ -188,10 +188,11 @@ async function sendMail(env, to, code, lang) {
   const { subject, text } = resetMail(code, lang);
   const res = await fetch("https://api.resend.com/emails", {
     method: "POST",
-    headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, "Content-Type": "application/json" },
+    headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, "Content-Type": "application/json", "User-Agent": "atlasvn-worker/1" },
     body: JSON.stringify({ from: env.GAME_MAIL_FROM, to: [to], subject, text }),
   });
-  if (!res.ok) console.error("auth: mail send failed", res.status); // status only: never the address
+  // status plus Resend's error name/message (e.g. an unverified sender domain); never the address or the code
+  if (!res.ok) { let e = {}; try { e = await res.json(); } catch { /* not JSON */ } console.error("auth: mail send failed", res.status, String(e.name || ""), String(e.message || "").replace(/[^\s@]+@[^\s@]+/g, "<addr>").slice(0, 200)); }
 }
 
 // --- handlers -------------------------------------------------------------------------------------------------------

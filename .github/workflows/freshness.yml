@@ -2,7 +2,9 @@ name: Data freshness
 
 # Once a week: does any source have a newer release than the one in web/data? (tools/freshness_check.py; small
 # requests only.) If so, open or update a single issue "Data freshness: N sources have newer releases" with the
-# table. Data is never changed or committed here.
+# table. Then the link health of web/data's external URLs (tools/check_links.py: Commons photos, source pages,
+# articles; HEAD requests, polite): broken ones go to the job summary and one issue "Broken links: N". Data is never
+# changed or committed here, and this workflow never touches a deploy.
 on:
   schedule:
     - cron: "17 2 * * 1" # Mondays 02:17 UTC (09:17 in Vietnam)
@@ -19,7 +21,7 @@ concurrency:
 jobs:
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -46,4 +48,28 @@ jobs:
             gh issue edit "$num" --title "$title" --body-file body.md
           else
             gh issue create --title "$title" --body-file body.md
+          fi
+      - name: Check the links
+        id: links
+        if: always() # also when the freshness check failed
+        continue-on-error: true # a flaky host never fails the run
+        run: |
+          n=$(python3 tools/check_links.py --out links.md)
+          echo "broken=$n" >> "$GITHUB_OUTPUT"
+          cat links.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Open or update the links issue
+        if: always() && steps.links.outcome == 'success' && steps.links.outputs.broken != '0'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          N: ${{ steps.links.outputs.broken }}
+        run: |
+          title="Broken links: $N in web/data"
+          num=$(gh issue list --state open --search 'in:title "Broken links:"' --json number,title \
+            --jq '[.[] | select(.title | startswith("Broken links:"))][0].number // empty')
+          if [ -n "$num" ]; then
+            gh issue edit "$num" --title "$title" --body-file links.md
+          else
+            gh issue create --title "$title" --body-file links.md
           fi

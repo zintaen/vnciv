@@ -25,6 +25,7 @@ export const ROOM_CAP = 120;
 // one that has room, else the least full open shard, else the next new one. env.ROOM_CAP (dev only: a low test cap)
 // lowers the cap, never raises it.
 export const MAX_SHARDS = 8;
+export const PICK_MS = 30e3; // a pick not yet seen in its room's report counts this long
 export const capOf = (env) => { const n = parseInt(env?.ROOM_CAP, 10); return n >= 1 && n <= ROOM_CAP ? n : ROOM_CAP; };
 export const roomKey = (scene, shard) => (shard ? `${scene}~${shard}` : scene);
 /** "hcm~2" → {scene: "hcm", shard: 2}; null for anything that is not a scene id (with a shard 1..MAX_SHARDS-1). */
@@ -248,7 +249,7 @@ export class Room {
 const near = (a, b) => Math.hypot((a.x || 0) - (b.x || 0), (a.y || 0) - (b.y || 0)) <= NEAR_M;
 
 export class Counter {
-  constructor(state) { this.state = state; this.rooms = null; }
+  constructor(state) { this.state = state; this.rooms = null; this.pending = {}; }
   async load() { this.rooms ??= (await this.state.storage.get("rooms")) || {}; }
   async fetch(req) {
     await this.load();
@@ -261,6 +262,8 @@ export class Counter {
       const homes = {};
       for (const [h, c] of Object.entries(b.homes || {})) if (cleanHome(h) && Number.isInteger(c) && c > 0) homes[h] = c;
       this.rooms[b.room] = { n: b.n, homes, at: now };
+      delete this.pending[b.room]; // the room's own number now holds the sockets it accepted
+      for (const [k, s] of Object.entries(this.rooms)) if (!s || now - s.at > 5 * 60e3) delete this.rooms[k]; // stale rooms are not kept forever
       await this.state.storage.put("rooms", this.rooms);
       return new Response("ok");
     }
@@ -270,20 +273,26 @@ export class Counter {
    * The shard for a new socket in scene b.scene: b.pref (a party member's shard, from the client: only a placement hint,
    * the room still enforces its cap) when it is open and has room, else the least full open shard, else the lowest unused one; null
    * when all MAX_SHARDS are full. b.full = a shard that just answered "room full" (counted as full until it reports).
-   * The pick is counted at once so a burst of joins spreads before the rooms report.
+   * The pick is held as pending for PICK_MS (in memory, never in the room's reported number) so a burst of joins spreads
+   * before the rooms report; a refused or abandoned handshake simply expires, and the room's next report replaces them.
    */
   pick(b, now) {
     const scene = b?.scene, cap = Math.min(ROOM_CAP, Math.max(1, b?.cap | 0 || ROOM_CAP));
     if (!isRoom(scene)) return null;
     const live = (k) => { const s = this.rooms[roomKey(scene, k)]; return s && now - s.at <= 5 * 60e3 ? s : null; };
     if (Number.isInteger(b.full) && b.full >= 0 && b.full < MAX_SHARDS) this.rooms[roomKey(scene, b.full)] = { n: cap, homes: {}, at: now };
-    const n = (k) => live(k)?.n ?? 0;
-    let k = Number.isInteger(b.pref) && b.pref >= 0 && b.pref < MAX_SHARDS && (b.pref === 0 || live(b.pref)) && n(b.pref) < cap ? b.pref : null;
+    const held = (k) => {
+      const key = roomKey(scene, k), a = (this.pending[key] || []).filter((t) => now - t < PICK_MS);
+      if (a.length) this.pending[key] = a; else delete this.pending[key];
+      return a.length;
+    };
+    const n = (k) => (live(k)?.n ?? 0) + held(k);
+    let k = Number.isInteger(b.pref) && b.pref >= 0 && b.pref < MAX_SHARDS && (b.pref === 0 || live(b.pref) || held(b.pref)) && n(b.pref) < cap ? b.pref : null;
     if (k == null) {
-      const open = [...Array(MAX_SHARDS).keys()].filter((i) => (i === 0 || live(i)) && n(i) < cap);
+      const open = [...Array(MAX_SHARDS).keys()].filter((i) => (i === 0 || live(i) || held(i)) && n(i) < cap);
       k = open.length ? open.reduce((a, i) => (n(i) < n(a) ? i : a)) : [...Array(MAX_SHARDS).keys()].find((i) => n(i) < cap) ?? null;
     }
-    if (k != null) { const s = live(k) || { n: 0, homes: {} }; this.rooms[roomKey(scene, k)] = { ...s, n: s.n + 1, at: now }; }
+    if (k != null) (this.pending[roomKey(scene, k)] ||= []).push(now);
     return k;
   }
 }

@@ -64,6 +64,8 @@ export default {
 // (the Counter's numbers lag the rooms by a moment) is marked full and the next pick is tried.
 async function joinRoom(req, env, scene, prefRaw) {
   const pref = /^\d$/.test(prefRaw || "") && +prefRaw < MAX_SHARDS ? +prefRaw : null, cap = capOf(env);
+  // per IP before the Counter is asked: a script opening sockets cannot fill a scene's picks (none when D1 is not bound)
+  if (env.DB && env.PIN_PEPPER && !(await hit(env, "room_ip", req.headers.get("CF-Connecting-IP") || "local", Date.now()))) return new Response("slow down", { status: 429, headers: SEC });
   const counter = env.COUNTER?.get(env.COUNTER.idFromName("global"));
   let full = null;
   for (let i = 0; i < 3; i++) {

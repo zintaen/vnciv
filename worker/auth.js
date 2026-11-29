@@ -21,6 +21,7 @@ export const LIMITS = {
   reset_email: [3, 60 * 60e3], // codes mailed to one address
   prog: [300, 60 * 60e3], // G3 progress calls from one player (worker/progress.js)
   prog_ip: [900, 60 * 60e3], // G3 progress calls from one IP (CGNAT: many phones share one)
+  room_ip: [120, 10 * 60e3], // presence sockets opened from one IP (scene/cell changes reconnect; CGNAT shares an address)
   party_ip: [30, 10 * 60e3], // G4b: party creates/joins from one IP (a 6-character code cannot be guessed at this rate)
   ask_ip: [10, 10 * 60e3], // G4b "Hỏi thêm" (off until a provider is chosen): questions from one IP
   ask_all: [500, 24 * 3600e3], // G4b "Hỏi thêm": questions a day for everyone together (the provider budget)

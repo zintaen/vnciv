@@ -1,13 +1,13 @@
 {
  "version": 1,
  "built": "2026-11-30",
- "build_s": 198,
+ "build_s": 90,
  "archive": {
-  "file": "vnciv_game_50c1c25f28.pmtiles",
-  "url": "https://tiles.atlasvn.online/vnciv_game_50c1c25f28.pmtiles",
-  "dev_url": "dev/game/vnciv_game_50c1c25f28.pmtiles",
-  "bytes": 9599103,
-  "sha256": "50c1c25f2803213d67fba29f69f77748a92af670b1bd151794d0588d8242f675",
+  "file": "vnciv_game_61c973559c.pmtiles",
+  "url": "https://tiles.atlasvn.online/vnciv_game_61c973559c.pmtiles",
+  "dev_url": "dev/game/vnciv_game_61c973559c.pmtiles",
+  "bytes": 9600160,
+  "sha256": "61c973559c997abc2fccbd962b6d869a9fb5c777a4c0d18f0bd7ce947943200f",
   "tile_compression": "gzip",
   "internal_compression": "gzip"
  },
@@ -40,8 +40,8 @@
    "island": 2,
    "seat": 29
   },
-  "bytes": 27217355,
-  "gz": 9598352
+  "bytes": 27220016,
+  "gz": 9599409
  },
  "cities": [
   {
@@ -1607,13 +1607,13 @@
     1795,
     993
    ],
-   "bytes": 7690,
-   "gz": 3602,
+   "bytes": 10351,
+   "gz": 4659,
    "fallback": null,
    "counts": {
-    "buildings": 0,
+    "buildings": 47,
     "buildings_ms": 0,
-    "roads": 0,
+    "roads": 5,
     "stations": 0,
     "markets": 0,
     "landmarks": 1
@@ -1621,7 +1621,8 @@
    "sources": [
     "game_osm_islands",
     "etopo",
-    "wikidata"
+    "wikidata",
+    "game_ghsl_height_100m"
    ]
   },
   {

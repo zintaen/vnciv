@@ -17,26 +17,22 @@ MAN = ROOT / "web" / "data" / "game" / "country.json"
 class Helpers(unittest.TestCase):
     @unittest.skipUnless((ROOT / "web" / "data" / "places.json").exists(), "places.json not built")
     def test_occupied_hoang_sa(self):
-        # J9 on the country layer: no structures on Hoàng Sa, coast kept, the note's flag on the tiles there
+        # J9 on the country layer: structures on Hoàng Sa kept (tiles flagged occupier_built), places there unnamed
         areas = gc.occupied_areas()
         self.assertEqual([a[4] for a in areas], [1974])
-        isl = np.array([[111.6, 16.53, 100, 0]])          # Đảo Hoàng Sa (Pattle)
-        main = np.array([[108.2, 16.05, 100, 0], [109.12, 15.38, 100, 0]])  # Đà Nẵng, Lý Sơn
-        osm = {"buildings": np.vstack([isl, main]), "areas": {},
-               "lines": [(1, 0, 0, [(111.6, 16.53), (111.61, 16.54)]), (5, 0, 0, [(111.6, 16.53), (111.62, 16.53)]),
-                         (1, 0, 0, [(108.2, 16.05), (108.21, 16.06)])],
+        osm = {"buildings": np.array([[111.6, 16.53, 100, 0]]), "areas": {}, "lines": [(1, 0, 0, [(111.6, 16.53), (111.61, 16.54)])],
                "points": [("hamlet", "x", 111.6, 16.53), ("village", "y", 108.2, 16.05)]}
-        o, ms, n = gc.drop_occupied(osm, np.vstack([isl, main]), areas)
-        self.assertEqual(o["buildings"].tolist(), main.tolist())
-        self.assertEqual(ms.tolist(), main.tolist())
-        self.assertEqual([l[0] for l in o["lines"]], [5, 1])
-        self.assertEqual([p[1] for p in o["points"]], ["y"])
-        self.assertEqual(n, 4)
+        o, n = gc.drop_occupied(osm, areas)
+        self.assertEqual((len(o["buildings"]), len(o["lines"]), [p[1] for p in o["points"]], n), (1, 1, ["y"], 1))
         from pipeline.build.h3grid import to_map
-        for lon, lat, since in ((111.6, 16.53, 1974), (108.2, 16.05, None)):
+        for lon, lat, since in ((111.6, 16.53, 1974), (108.2, 16.05, None), (109.12, 15.38, None)):  # Pattle, Đà Nẵng, Lý Sơn
             x, y = to_map(np.array([lon]), np.array([lat]))
             s = gc.side(9)
             self.assertEqual(gc.tile_occupied(9, int(x[0] // s), int(y[0] // s), areas), since)
+        self.assertIn("built by a foreign force during the occupation since 1974", gc.RULES["occupied"])
+        if list((gc.BIG / "game_osm_islands").glob("hoang-sa.osm")):  # the structures come from the islands' extract
+            b = gc.island_structures({"lines": [], "buildings": np.zeros((0, 4))})["buildings"]
+            self.assertGreater(((abs(b[:, 0] - 111.6) < 0.1) & (abs(b[:, 1] - 16.53) < 0.1)).sum(), 10)
 
     def test_rdp(self):
         xy = np.array([[0, 0], [1, 0.01], [2, 0], [3, 5], [4, 0]], float)

@@ -1695,11 +1695,15 @@ command; `--game --check` range-reads the public URL and compares it with the lo
 
 * **Which**: the 63 former provincial seats (cities.json; ids are slugs of the seat name, `hcm`, `hn`, `dn` kept from
   G0) and two archipelago scenes, `hoang-sa` (Đảo Hoàng Sa, Đà Nẵng) and `truong-sa` (Đảo Trường Sa Lớn, Khánh Hòa).
-  `hoang-sa` carries `occupied_since: 1974` and only its coastline, reefs and name (no structures built under the
-  occupation); the scene shows "Chủ quyền Việt Nam; bị nước ngoài chiếm đóng từ 1974" (pipeline/build/game_city.py `OCCUPIED`).
-  The country layer (game_country.py) keeps only the coastline in the Hoàng Sa box (its islands in places.json + 15 km)
-  and its tiles there carry `occupied_since` in their JSON; the client shows the same note while over them (stream.js
-  `occupiedAt`, mode.js `occupiedHere`).
+  `hoang-sa` carries `occupied_since: 1974` and `occupier_built: true`: its buildings and roads are structures built by
+  a foreign force during the occupation since 1974, as mapped in OpenStreetMap. They are drawn plain grey (no shop-front
+  kit, tanks, traffic, walkers, vendors, boats or trains), names are Vietnamese only (OSM `name:vi`; none = unnamed, no
+  `name_en`), and the scene shows "Chủ quyền Việt Nam. Các công trình trên đảo do nước ngoài xây dựng trong thời gian
+  chiếm đóng (từ 1974)." on its note line and in the prompt near each building (pipeline/build/game_city.py `OCCUPIED`,
+  `OCCUPIER_RULE`). The country layer (game_country.py) keeps the structures in the Hoàng Sa box (its islands in
+  places.json + 15 km) but drops the named places there (no Vietnamese name in the extract); its tiles there carry
+  `occupied_since` and `occupier_built` in their JSON; the client draws their houses plain grey and shows the same note
+  while over them (stream.js `occupiedAt`, mode.js `occupiedHere`).
   `kind`: `centre` = the seat that is one of the 34 provinces' administrative centres (official merger map
   sapnhap.bando.com.vn, field `trungtamhc`; exactly one per province), 3 km square, ≤ 350 kB gzipped (Đà Nẵng 5 km);
   `seat` = the other 29 former seats, 2 km, ≤ 150 kB; `island`, 3 km, ≤ 120 kB. Origins: G0's OSM features for hcm/hn/dn,

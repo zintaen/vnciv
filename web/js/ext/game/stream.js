@@ -120,15 +120,15 @@ export function createStream(world, o) {
     for (let i = 0; i + 4 < b.trees.length; i += 5) if (out(b.trees[i], b.trees[i + 1])) tr.push(b.trees[i], b.trees[i + 1], b.trees[i + 2], b.trees[i + 3]);
     for (let i = 0; i + 4 < b.houses.length; i += 5) if (out(b.houses[i], b.houses[i + 1])) hs.push(b.houses[i], b.houses[i + 1], b.houses[i + 2], b.houses[i + 3], b.houses[i + 4]);
     const cap = phone ? 2500 : 9000;
-    const put = (geo0, list, k, f) => {
+    const put = (geo0, list, k, f, grey = false) => {
       const cnt = Math.min(cap, list.length / k); if (!cnt) return;
-      const m = new MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0 }); mats.push(m);
+      const m = new MeshLambertMaterial(grey ? { color: "#a3a19c", transparent: true, opacity: 0 } : { vertexColors: true, transparent: true, opacity: 0 }); mats.push(m);
       const im = new InstancedMesh(geo0, m, cnt);
       for (let i = 0; i < cnt; i++) { f(list, i * k); im.setMatrixAt(i, tM); }
       im.computeBoundingSphere(); g.add(im);
     };
     put(treeG, tr, 4, (a, j) => tM.compose(tP.set(a[j], a[j + 2], -a[j + 1]), tQ.setFromAxisAngle(UP, j), tS.setScalar(a[j + 3])));
-    put(houseG, hs, 5, (a, j) => tM.compose(tP.set(a[j], a[j + 2], -a[j + 1]), tQ.setFromAxisAngle(UP, -a[j + 4]), tS.set(Math.min(a[j + 3], 14), 4 + (j % 3) * 2, Math.min(a[j + 3], 14) * 0.8)));
+    put(houseG, hs, 5, (a, j) => tM.compose(tP.set(a[j], a[j + 2], -a[j + 1]), tQ.setFromAxisAngle(UP, -a[j + 4]), tS.set(Math.min(a[j + 3], 14), 4 + (j % 3) * 2, Math.min(a[j + 3], 14) * 0.8)), !!t.meta?.occupier_built); // (Hoàng Sa: built under the occupation, plain grey)
     root.add(g);
     const old = tiles.get(key); if (old) old.died ??= now();
     tiles.set(key + (old ? "#" + stats.builds : ""), { key, z: t.z, x0, y0, side: s, g, mats, born: now(), died: null, pos, G: t.G, ox, oy, trees: opts.trees, occ: t.meta?.occupied_since || null });

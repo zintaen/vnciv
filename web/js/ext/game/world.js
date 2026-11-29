@@ -671,6 +671,9 @@ export function buildWorld(C, opts) {
   // G2's optional fields: Microsoft footprints where OSM has none (buildings_ms, src 4 = own height), islands (land),
   // reefs, and a sea base (island scenes)
   const allB = (C.buildings || []).concat(C.buildings_ms || []), sea = C.base === "sea";
+  // Hoàng Sa (occupier_built, game_city.py OCCUPIED): the structures a foreign force built during the occupation are
+  // drawn plain grey, without the kit's Vietnamese shop fronts, tanks or street life (no traffic, walkers, vendors)
+  const occ = !!C.occupier_built;
   const ter = C.terrain, relief = ter?.z?.length ? Math.max(...ter.z) - Math.min(...ter.z) : 0;
   const base = ter?.z?.length ? Math.min(...ter.z) : 0;
   // coarse elevation (ETOPO) only where the city has real relief; flat otherwise (a 1.8 km grid would only tilt streets)
@@ -757,7 +760,7 @@ export function buildWorld(C, opts) {
   // TP.HCM Notre-Dame cathedral, Central Post Office, Opera House, City Hall, Fine Arts Museum; Hà Nội Opera House, Bắc
   // Bộ Phủ, St Joseph's Cathedral, National Museum of Vietnamese History. A styling rule, not a heritage map.
   const coAt = (C.landmarks || []).filter((l) => COLONIAL_WIKI.has(l.wiki));
-  const bopt = { roadD, old: oldFabric(allB, C.zones), detail: !phone, grid, blocks: !!getAsset("mr_shop"), colonial: coAt.length ? (x, y) => coAt.some((l) => (l.x - x) ** 2 + (l.y - y) ** 2 < 220 * 220) : null };
+  const bopt = { roadD, old: oldFabric(allB, C.zones), detail: !phone && !occ, grid, blocks: !occ && !!getAsset("mr_shop"), colonial: !occ && coAt.length ? (x, y) => coAt.some((l) => (l.x - x) ** 2 + (l.y - y) ** 2 < 220 * 220) : null };
   const bgeo = { n: 0, styles: {}, tanks: [], tiles: [], kit: [], blocks: [] };
   for (const rows of tiles.values()) {
     const b = buildings(rows, ground, bopt);
@@ -780,6 +783,7 @@ export function buildWorld(C, opts) {
   facadeMats[MAT.ROOF] = holed(new MeshLambertMaterial({ vertexColors: true, side: DoubleSide }), "box");
   facadeMats[MAT.PITCH] = holed(new MeshLambertMaterial({ vertexColors: true, map: rtex, side: DoubleSide }), "box");
   texUse.push([facadeMats[MAT.PITCH], "tiles", 1]);
+  if (occ) { const grey = holed(new MeshLambertMaterial({ color: "#a3a19c" }), "box"); for (let k = 0; k < facadeMats.length; k++) facadeMats[k] = grey; }
   for (const b of bgeo.tiles) {
     const bg = geo(b, false);
     for (const gr of b.groups) bg.addGroup(gr.start, gr.count, gr.mat);
@@ -788,6 +792,7 @@ export function buildWorld(C, opts) {
     scene.add(bmesh);
   }
   delete bgeo.tiles;
+  if (occ) { bgeo.kit.length = 0; bgeo.blocks.length = 0; bgeo.tanks.length = 0; }
   const aoMs = performance.now() - ta0; // (footprints + baked AO + normals)
   const block = blocker(allB, half);
   // rooftop water tanks (stainless, on a small stand)
@@ -1097,7 +1102,7 @@ export function buildWorld(C, opts) {
 
   // --- things that move: positions = f(t, seed) ---------------------------------------------------------------------
   // a share of the vehicles and the sidewalk walkers live near the player (planned here, re-planned when they walk far)
-  const LOCAL_V = phone ? 56 : 150, LOCAL_W = phone ? 80 : 220; // (G1.6: denser near the player)
+  const LOCAL_V = occ ? 0 : phone ? 56 : 150, LOCAL_W = occ ? 0 : phone ? 80 : 220; // (G1.6: denser near the player)
   const nearRows = (x, y, R, maxCls) => (C.roads || []).filter((row) => { if (row[0] > maxCls) return false; for (let i = 1; i + 1 < row.length; i += 2) if (Math.abs(row[i] - x) < R && Math.abs(row[i + 1] - y) < R) return true; return false; });
   // (G1.6: the nearest streets fill first, two passes, so the street the player stands on is busy)
   const rowD = (row, x, y) => { let d = Infinity; for (let i = 1; i + 1 < row.length; i += 2) d = Math.min(d, Math.hypot(row[i] - x, row[i + 1] - y)); return d; };
@@ -1107,7 +1112,7 @@ export function buildWorld(C, opts) {
     for (let pass = 0; pass < 2; pass++) for (let i = 0; i < near.length && out.length < LOCAL_V; i++) out.push(...planVehicles([near[i]], seed + i * 7 + pass * 1009, LOCAL_V - out.length, 0.22, ends));
     return out;
   };
-  const vehicles = planVehicles(C.roads || [], 11, (phone ? 160 : 420) - LOCAL_V, 1, ends);
+  const vehicles = occ ? [] : planVehicles(C.roads || [], 11, (phone ? 160 : 420) - LOCAL_V, 1, ends);
   const lv = localV(start.x, start.y, 17);
   for (let i = 0; i < LOCAL_V && lv.length; i++) vehicles.push({ ...lv[i % lv.length], off: lv[i % lv.length].off + (i >= lv.length ? 37 * i : 0), local: true });
   const relane = (v) => { v.lane = Math.sign(v.lane || 1) * (VEH[v.kind].cls === "bike" ? Math.abs(v.lane) + 0.9 : Math.abs(v.lane)); };
@@ -1143,7 +1148,7 @@ export function buildWorld(C, opts) {
     return { id, list, paints, far: pool(vehicleGeo(id), vmat, list.length), near: null }; // (near: the kit's model, kitLife())
   }).filter(Boolean);
   // boats: a hull with a small cabin, on rivers and canals (illustrative)
-  const boatPaths = (C.rivers || []).map((row) => pathOf(row, 1)).filter((p) => p.len > 200);
+  const boatPaths = (occ ? [] : C.rivers || []).map((row) => pathOf(row, 1)).filter((p) => p.len > 200);
   const boats = [];
   boatPaths.forEach((p, k) => { const n = Math.min(6, Math.floor(p.len / 350)); for (let i = 0; i < n; i++) boats.push({ p, off: ((i + 0.5) / n) * p.len, v: (k + i) % 2 ? 2.4 : -2.4, lane: 0 }); });
   const BOATK = ["boat_ghe", "boat_sampan", "boat_ghe", "boat_barge"]; // (rivers: ghe, xuồng, a sand barge now and then)
@@ -1153,7 +1158,7 @@ export function buildWorld(C, opts) {
   const boatC = (i) => ["#7a4e2d", "#2e5e8e", "#3d7a52", "#8e2f2a"][(i * 3) % 4];
   boats.forEach((_, i) => paint(boatM, i, boatC(i)));
   // metro / trains: a 3-car train on every rail line, back and forth
-  const trains = (C.rail || []).map((row) => ({ p: pathOf(row, 1), kind: row[0] })).filter((o) => o.p.len > 150).slice(0, 6)
+  const trains = (occ ? [] : C.rail || []).map((row) => ({ p: pathOf(row, 1), kind: row[0] })).filter((o) => o.p.len > 150).slice(0, 6)
     .map((o, i) => ({ ...o, off: i * 400, v: o.kind ? 14 : 12, lane: 0 }));
   const carM = instanced(merge([[box(3, 3.2, 18), "#ffffff", M(0, 1.9, 0), 1], [box(3.04, 1.0, 16), "#22303c", M(0, 2.4, 0)], [box(3.05, 0.25, 18), "#ffffff", M(0, 1.2, 0), 2], [box(2.6, 0.5, 17), "#3a3530", M(0, 0.25, 0)]]), tinted(), Math.max(1, trains.length * 3));
   carM.count = trains.length * 3; carM.frustumCulled = false; scene.add(carM);
@@ -1171,10 +1176,10 @@ export function buildWorld(C, opts) {
   }
   const crowd = [], stalls = [];
   (C.markets || []).forEach((m, k) => {
-    for (let i = 0; i < 8; i++) { const a = (i / 8) * 6.283; stalls.push([m.x + Math.cos(a) * 8, m.y + Math.sin(a) * 8, a, i]); }
+    if (!occ) for (let i = 0; i < 8; i++) { const a = (i / 8) * 6.283; stalls.push([m.x + Math.cos(a) * 8, m.y + Math.sin(a) * 8, a, i]); }
     const lab = label(m.name, null); lab.position.set(m.x, ground(m.x, m.y) + 8, -m.y); scene.add(lab);
     items.push({ kind: "market", data: m, x: m.x, y: m.y, r: 16, lab });
-    crowd.push(...planCrowd(m.x, m.y, phone ? 8 : 14, 14, 100 + k));
+    if (!occ) crowd.push(...planCrowd(m.x, m.y, phone ? 8 : 14, 14, 100 + k));
   });
   const cart = getAsset("stall_cart"), stools = getAsset("stools_set");
   if (stalls.length && cart && stools) { // the kit: a street-food cart and, beside it, a low table with plastic stools
@@ -1200,7 +1205,9 @@ export function buildWorld(C, opts) {
     const lab = label(s.name, null, { color: "#d6ecff" }); lab.position.set(s.x, g + 7, -s.y); scene.add(lab);
     items.push({ kind: "station", data: s, x: s.x, y: s.y, r: 18, lab });
   }
-  for (const l of C.landmarks || []) crowd.push(...planCrowd(l.x, l.y, phone ? 4 : 8, 20, 300 + crowd.length));
+  if (!occ) for (const l of C.landmarks || []) crowd.push(...planCrowd(l.x, l.y, phone ? 4 : 8, 20, 300 + crowd.length));
+  // near a structure built during the occupation: the note (mode.js checkNear), one item per building
+  if (occ) for (const row of allB) items.push({ kind: "occupied", data: { since: C.occupied_since }, x: row[2], y: row[3], r: 30, lab: null });
   // nobody walks on water or through walls: a circling walker whose loop touches either is left out
   const okLoop = (o) => { for (let k = 0; k < 8; k++) { const a = (k / 8) * 6.2832; for (const f of [0.85, 1.15]) { const x = o.x + Math.cos(a) * o.rad * f, y = o.y + Math.sin(a) * o.rad * f; if (wet(x, y) || block.hit(x, y, 0.3)) return false; } } return true; };
   for (let i = crowd.length - 1; i >= 0; i--) if (!okLoop(crowd[i])) crowd.splice(i, 1);

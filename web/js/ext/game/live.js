@@ -54,6 +54,7 @@ export function createLive(S) {
     drop();
     const my = ++gen; // (after drop(): it bumps gen too)
     world = w; C = scene;
+    if (C.occupier_built) return; // Hoàng Sa: no locals, traffic or parked vehicles among the structures built under the occupation
     if (!(await init()) || my !== gen) return;
     crowd = new Crowd(w.scene, { near: phone ? 4 : 8, nearR: phone ? 22 : 30, farR: FAR, frames: phone ? 4 : 8 });
     w.cutCrowd(FAR);

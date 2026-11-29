@@ -5,6 +5,9 @@
 // comes into view at that zoom (index.json first, ~5 kB).
 import { t } from "../../i18n.js";
 import { decodeRoads } from "../../core/roads.js";
+import { buildGraph } from "../../core/graph.js";
+import { createWorldSim } from "../../core/sim.js";
+import { hash01 } from "../../core/util.js";
 import { lonLatToMap, EARTH_KM } from "../../core/util.js";
 
 const MIN_RPX = 110; // hex radius css px (≈ 45 m per css px)
@@ -17,6 +20,9 @@ const STYLE = [
   { w: 3.5, fill: "#f7f5f0", edge: "#b3ac9f" }, { w: 1.4, fill: "#c46a5a", edge: null },
 ];
 const ORDER = [7, 6, 5, 4, 3, 2, 1, 0];
+const SIM_RPX = 160, FULL_RPX = 400; // the shared traffic shows from here, every vehicle from FULL_RPX (a sample before)
+const SIZE = { bike: [1.9, 0.8], car: [4.5, 1.8], big: [11, 2.5] }; // m
+const PAINT = { bike: ["#2f3a4f", "#7d3c98", "#c0392b", "#3b4f74"], car: ["#f4f1e8", "#c0392b", "#2e86c1", "#6b6357", "#e6b422"], big: ["#2f7f8f", "#f4f1e8"] };
 
 /** Local metres (x east, y north of lon0/lat0) → map units, through lon/lat and the map's projection. */
 export function toMap(lon0, lat0) {
@@ -39,7 +45,10 @@ function prepare(sc, g) {
     }
   }
   for (const n of g.nodes) if (n.ctrl === "traffic_signals") lights.push(P(n.x, n.y));
-  return { paths, arrows, lights };
+  // an affine fit of toMap over the square (map = A·[x, y] + b; < 1 cm off within 3 km): for the moving vehicles
+  const o = P(0, 0), ex = P(1000, 0), ny = P(0, 1000);
+  const aff = [(ex[0] - o[0]) / 1000, (ny[0] - o[0]) / 1000, (ex[1] - o[1]) / 1000, (ny[1] - o[1]) / 1000, o[0], o[1]];
+  return { paths, arrows, lights, aff };
 }
 
 export async function install(app) {
@@ -59,6 +68,7 @@ export async function install(app) {
     fetch(new URL(`${encodeURIComponent(sc.id)}.json`, base)).then((r) => (r.ok ? r.json() : null)).then((doc) => {
       if (!doc) { sc.state = 3; return; }
       sc.art = prepare(sc, decodeRoads(doc));
+      sc.doc = doc;
       sc.state = 2; ver++;
       app.requestDraw?.();
     }).catch(() => { sc.state = 0; }); // offline: ask again next time it is in view
@@ -102,6 +112,52 @@ export async function install(app) {
     },
   });
 
+  // the scene's shared traffic (core/sim.js: the very vehicles the role-play shows at this time), at street zoom
+  const M = app.motion, cap = M?.frameCap?.(1000 / 30);
+  let simSc = null, shown = 0;
+  const Rpx = (cam) => (app.w?.grid?.R ?? 25) * cam.scale;
+  function simFor(sc) {
+    if (simSc !== sc) {
+      simSc = sc;
+      // the role-play's drive graph: classes 0–4, no country lines (game/live.js)
+      sc.sim ??= createWorldSim(buildGraph([], { core: decodeRoads(sc.doc, (c) => c <= 4), half: sc.doc.half_m }), { scene: sc.id, tourist: sc.id === "hn" });
+    }
+    return sc.sim;
+  }
+  const inView = (v) => { for (const sc of scenes.values()) { const b = sc.box; if (sc.state === 2 && !(b[2] < v.x0 || b[0] > v.x1 || b[3] < v.y0 || b[1] > v.y1)) return sc; } return null; };
+  M?.register({
+    id: "streets-traffic", z: 86, belowLabels: true,
+    active: () => on && shown > 0 && !M.idle && (cap ? cap.due() : true),
+    draw(ctx, cam, _a, f) {
+      shown = 0;
+      if (!on || f.still || Rpx(cam) < SIM_RPX) return;
+      const v = cam.view(), sc = inView(v);
+      if (!sc) return;
+      cap?.drew();
+      const sim = simFor(sc);
+      if (!sim.advance(Date.now() / 1000, 4)) { shown = 1; return; } // catching up in 4 ms slices
+      const A = sc.art.aff, s = cam.scale, k = Math.hypot(A[0], A[2]); // map units per metre
+      const keep = Math.min(1, 0.25 + 0.75 * (Rpx(cam) - SIM_RPX) / (FULL_RPX - SIM_RPX)); // the sample shown
+      for (const a of sim.agents) {
+        if (a.alpha <= 0.02 || hash01(a.id % 1e5, 3) > keep) continue;
+        const x = A[0] * a.x + A[1] * a.y + A[4], y = A[2] * a.x + A[3] * a.y + A[5];
+        if (x < v.x0 || x > v.x1 || y < v.y0 || y > v.y1) continue;
+        const [L, W] = SIZE[a.group] || SIZE.car, c = Math.cos(a.h), sn = Math.sin(a.h);
+        let dx = A[0] * c + A[1] * sn, dy = A[2] * c + A[3] * sn; // heading on the map (y down)
+        const d = Math.hypot(dx, dy); dx /= d; dy /= d;
+        const hl = Math.max(L * k, 2.2 / s) / 2, hw = Math.max(W * k, 1.1 / s) / 2, nx = -dy, ny = dx;
+        ctx.globalAlpha = a.alpha;
+        ctx.fillStyle = PAINT[a.group]?.[a.id % PAINT[a.group].length] || "#555";
+        ctx.beginPath();
+        ctx.moveTo(x + dx * hl + nx * hw, y + dy * hl + ny * hw); ctx.lineTo(x + dx * hl - nx * hw, y + dy * hl - ny * hw);
+        ctx.lineTo(x - dx * hl - nx * hw, y - dy * hl - ny * hw); ctx.lineTo(x - dx * hl + nx * hw, y - dy * hl + ny * hw);
+        ctx.fill();
+        shown++;
+      }
+      ctx.globalAlpha = 1;
+    },
+  });
+
   app.ui?.addMapToggle?.({
     id: "streets", group: "transport", icon: "🛣", default: true,
     label: t("Streets (OpenStreetMap)"),
@@ -109,5 +165,5 @@ export async function install(app) {
     get: () => on,
     set: (v) => { on = !!v; app.requestDraw?.(); },
   });
-  app.streets = { ready, scenes, get index() { return index; } };
+  app.streets = { ready, scenes, get index() { return index; }, get shown() { return shown; }, sim: () => simSc?.sim ?? null };
 }

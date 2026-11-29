@@ -2408,3 +2408,19 @@ which re-exports them), `festivalsOn(ms, seasons)` (seasons.json solar dates), `
 rice, festivals, weather}. 2D: living/, regions/, flows/, land/, atmos/, explore/, people/ read it through their old
 module names. 3D: mode.js `applyClock` (each minute with the light): the scene's live rain (streaks, ext/game/rain.js)
 and cloud (a greyer sky, a weaker sun) and the month's rice stage on the country layer's paddies (stream.setColors).
+
+### Sim (web/js/core/sim.js, core/traffic.js, core/graph.js)
+
+`core/graph.js` (was ext/game/drive/roads.js) and `core/traffic.js` (was drive/traffic.js; the drive/ files re-export
+them). `createWorldSim(graph, {scene, year, tourist})` → `{advance(t Unix s, budgetMs, obstacles) → caught up?,
+agents [{id, kind, group, x, y, h, alpha, e, dir, lane, len, v}], window, max, steps}`: one seeded sim per scene, the
+same in both views. Rules: absolute time cut into WINDOW = 120 s windows; each starts from a population seeded by
+`hashStr("<scene>:<window>")`, N = 6 vehicles per lane-km of the drivable graph (classes 0–4), capped at 1,800, on
+every device; fixed steps DT = 0.5 s (IDM following, mapped lights, yielding, one-way streets, OSM turn restrictions;
+a vehicle with nothing legal ahead leaves the map and a new one is placed); positions interpolated between steps; at a
+window change the new population fades in over 3 s while the old fades out. A view that joins at time t computes the
+state the others have (sim.test.mjs). Consumers: the role-play (game/live.js: drawn within 450 m, 260 m on phones; the
+player's vehicle brakes the agents behind it, so near the player the state can differ from the 2D map until the next
+window) and the 2D map (ext/streets: from hex radius 160 px, a sample growing to every vehicle at 400 px). Cost
+(node, M-series): 0.4–0.9 ms per step for 1,800 agents (2 steps a second), catching up a full window 150–400 ms, in
+4 ms (2D) / 3–6 ms (3D) slices per frame plus 30 ms idle slices at scene entry.

@@ -3,8 +3,8 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { decodeRoads, allowed, forbidden, signInfo } from "./roads.js";
-import { buildGraph, lightAt } from "../ext/game/drive/roads.js";
-import { createTraffic } from "../ext/game/drive/traffic.js";
+import { buildGraph, lightAt } from "./graph.js";
+import { createTraffic } from "./traffic.js";
 
 const DIR = new URL("../../data/core/roads/", import.meta.url);
 const doc = (id) => JSON.parse(readFileSync(new URL(`${id}.json`, DIR)));

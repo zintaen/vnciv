@@ -257,6 +257,27 @@ export function drawStatic(ctx, vp, w, opts) {
   for (const step = drawStaticSteps(ctx, vp, w, opts); !step.next().done;);
 }
 
+// Past CITY_GROW_RPX a city tile stops growing: the hex is covered by a lattice of tiles of the same city at that size
+// (the middle one the city itself, the others a smaller class: mid-rise blocks), so buildings keep a believable size
+// on screen at street zoom instead of 2,000 px towers.
+const CITY_GROW_RPX = 200; // (a tile this size on a dpr-1 screen stays in the main sprite cache, MAX_SPRITE_RPX)
+function cityLattice(ctx, city, x, y, R, o) {
+  const g = Math.min(1, CITY_GROW_RPX / o.Rpx);
+  if (g >= 1) return drawCityTile(ctx, city, x, y, R, o);
+  const r = R * g, dx = r * Math.sqrt(3) * 0.86, dy = r * 1.5 * 0.86, n = Math.ceil(1.2 / g); // (a little closer than touching hexes: the tile art stops short of its hex)
+  const ring = { ...city, population: Math.min(city.population, 4e5) }; // (mid-rise: towers only in the middle tile)
+  const sub = { ...o, Rpx: o.Rpx * g, s: o.s };
+  const list = [];
+  for (let j = -n; j <= n; j++) for (let i = -n; i <= n; i++) {
+    const px = x + dx * (i + j / 2), py = y + dy * j;
+    if (Math.hypot(px - x, py - y) > R * 0.92 - r * 0.5) continue;
+    list.push([py, px, i, j]);
+  }
+  list.sort((a, b) => a[0] - b[0]); // back to front
+  // three ring variants: few distinct sprites, so they stay cached while the map pans (render/art/city.js)
+  for (const [py, px, i, j] of list) drawCityTile(ctx, i || j ? ring : city, px, py, r, { ...sub, seed: i || j ? (o.seed ?? 0) * 7 + 1 + (((i * 2 + j) % 3) + 3) % 3 : o.seed });
+}
+
 function drawCityTiles(ctx, w, Rpx, s, lod, selectedCity, vp) {
   const { grid } = w;
   const R = grid.R;
@@ -270,7 +291,7 @@ function drawCityTiles(ctx, w, Rpx, s, lod, selectedCity, vp) {
       if (x < vp.x0 - m || x > vp.x1 + m || y < vp.y0 - m || y > vp.y1 + m) continue;
     }
     const stateColor = w.stateColor[w.raw.owner[cell]] || [200, 200, 200];
-    drawCityTile(ctx, city, grid.cx(cell), grid.cy(cell), R, { Rpx, s, lod, stateColor, seed: cell, selected: city === selectedCity });
+    cityLattice(ctx, city, grid.cx(cell), grid.cy(cell), R, { Rpx, s, lod, stateColor, seed: cell, selected: city === selectedCity });
   }
   // Big metros spill their mid-rise blocks into the most built-up neighbouring hexes, so a skyline reads as a
   // cluster across several hexes rather than one tower hex in a ring of suburbs.
@@ -279,7 +300,7 @@ function drawCityTiles(ctx, w, Rpx, s, lod, selectedCity, vp) {
     const x = grid.cx(cell), y = grid.cy(cell);
     if (vp && (x < vp.x0 - m || x > vp.x1 + m || y < vp.y0 - m || y > vp.y1 + m)) continue;
     const stateColor = w.stateColor[w.raw.owner[cell]] || [200, 200, 200];
-    drawCityTile(ctx, spill, x, y, R, { Rpx, s, lod, stateColor, seed: cell });
+    cityLattice(ctx, spill, x, y, R, { Rpx, s, lod, stateColor, seed: cell });
   }
 }
 

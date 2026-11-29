@@ -37,8 +37,7 @@ export function install(app) {
 
   // a source link only for an http(s) URL (as the timeline's cite links): a data string never becomes a javascript: link
   const lineHtml = (l) => `<li class="npc-line">${esc(l.text)}${l.src ? ` <span class="npc-src">— ${/^https?:\/\//.test(l.src.url || "")
-    ? `<a href="${esc(l.src.url)}" target="_blank" rel="noopener">${esc(l.src.label)}</a>` : esc(l.src.label)}</span>` : ""}${
-    l.story ? ` <button type="button" class="npc-story" data-story="${esc(l.story)}">${esc(t("Open the story"))} ›</button>` : ""}</li>`;
+    ? `<a href="${esc(l.src.url)}" target="_blank" rel="noopener">${esc(l.src.label)}</a>` : esc(l.src.label)}</span>` : ""}}</li>`; // (no "Open the story ›": 🎬 Hành trình is the journeys' one opener)
   function say(lines, q) {
     const log = box?.querySelector(".npc-list");
     if (!log) return;
@@ -98,8 +97,6 @@ export function install(app) {
     if (b.dataset.topic) {
       const tp = TOPICS.find((x) => x.id === b.dataset.topic), now = new Date();
       say(answer(D, cur, tp.id, now.getMonth() + 1, now.getFullYear()), t(tp.q));
-    } else if (b.dataset.story) {
-      app.story?.open?.({ kind: "chapter", ch: b.dataset.story, i: 0 });
     } else if (b.dataset.act) {
       const a = actions.find((x) => x.id === b.dataset.act);
       a?.onClick({ province: D.states[cur], idx: cur, lines: [...said], append: (l) => say([l]) });
@@ -173,7 +170,6 @@ const CSS = `
 .npc-q { margin: 10px 0 6px; text-align: right; color: var(--gold-bright); font-weight: 600; }
 .npc-src { color: var(--ink-dim); font-size: 11px; }
 .npc-src a { color: var(--ink-dim); }
-.npc-story { background: none; border: 1px solid var(--line); border-radius: 4px; color: var(--gold-bright); cursor: pointer; font: inherit; font-size: 12px; padding: 2px 8px; margin-left: 4px; }
 .npc-qs { display: flex; flex-wrap: wrap; gap: 5px; padding: 8px 0 6px; border-top: 1px solid var(--line); }
 .npc-ask { background: rgba(201,164,92,.10); border: 1px solid var(--line); border-radius: 14px; color: var(--gold-bright); cursor: pointer; min-height: 30px; padding: 0 11px; font: inherit; font-size: 12.5px; }
-.npc-ask:hover, .npc-ask:focus-visible, .npc-story:focus-visible { background: rgba(201,164,92,.25); }`;
+.npc-ask:hover, .npc-ask:focus-visible { background: rgba(201,164,92,.25); }`;

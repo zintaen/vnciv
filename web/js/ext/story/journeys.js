@@ -579,7 +579,6 @@ export function installJourneys(app, S) {
     bodyEl.classList.remove("dim");
     bodyEl.innerHTML = `<h3 class="jr-title">${esc(t("End of the journey"))}</h3>
       <div class="jr-end">${app.game ? `<button type="button" class="btn jr-go jr-game" data-act="game"><span><span aria-hidden="true">🎮</span> ${esc(t("Play on in Role-play"))}</span><small class="jr-sub"></small></button>` : ""}
-        ${app.video ? `<button type="button" class="btn jr-go" data-act="video"><span aria-hidden="true">🎬</span> ${esc(t("Download a 15-second video"))}</button>` : ""}
         ${extraHtml(j)}
         <button type="button" class="btn" data-act="again">↺ ${esc(t("Watch again"))}</button>
         <button type="button" class="btn" data-act="library">☰ ${esc(t("Other journeys"))}</button></div>`;
@@ -591,10 +590,10 @@ export function installJourneys(app, S) {
     });
     app.hash.update?.(true);
   }
-  // the old chapter endings: the route's fly-along, the Season calendar, the 1976 borders
+  // the old chapter endings: the route's fly-along, the 1976 borders (no Season calendar or video button: the Map
+  // panel and Share & download are their one openers; the video dialog picks the journey on screen)
   function extraHtml(j) {
     if (FLY[j.id]) return `<button type="button" class="btn" data-act="fly"><span aria-hidden="true">✈</span> ${esc(t("Fly along the route"))}</button>`;
-    if (j.id === "rice") return `<button type="button" class="btn" data-act="cal"><span aria-hidden="true">🗓</span> ${esc(t("Open the Season calendar"))}</button>`;
     if (j.id === "thongnhat") return `<button type="button" class="btn" data-act="borders"><span aria-hidden="true">🗺</span> ${esc(t("See the 1976 boundaries"))}</button>`;
     return "";
   }
@@ -606,11 +605,9 @@ export function installJourneys(app, S) {
       const sc = await scene(j);
       close();
       app.game?.open(sc ? { city: sc.id } : {});
-    } else if (a === "video") app.video?.open(el, { kind: "journey", opt: j.id });
-    else if (a === "again") { if (P.slides) goShot(0); else { P.ended = false; P.t = 0; P.k = -1; play(); } }
+    } else if (a === "again") { if (P.slides) goShot(0); else { P.ended = false; P.t = 0; P.k = -1; play(); } }
     else if (a === "library") { close(); openLibrary(); }
     else if (a === "fly") { close(); app.explore?.fly(FLY[j.id]); }
-    else if (a === "cal") { close(); app.explore?.seasons?.open(); }
     else if (a === "borders") open("borders", { frame: "1976" });
   }
 

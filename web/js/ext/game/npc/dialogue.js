@@ -105,7 +105,7 @@ const BUILTIN = [
     if (!q) return [say(t("Nothing special today. Just wander and enjoy it."))];
     const txt = questText(ctx, q), what = txt.task ? `${txt.title}. ${txt.task}` : txt.title;
     const lines = [say(here.length ? t("Here today: {what}", { what }) : t("Not here, but today: {what}", { what })), ...txt.facts.filter((f) => f.src)];
-    return { lines, follow: [{ id: "open-quests", label: t("Open my quests"), action: { type: "quests", quest: q.id } }] };
+    return lines; // (no "Open my quests" follow-up: 🎯 Quests is their one opener)
   } },
 ];
 for (const tp of BUILTIN) registerTopic(tp);

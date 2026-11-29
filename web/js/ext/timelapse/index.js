@@ -32,6 +32,7 @@ export function install(app) {
   const btn = document.createElement("button");
   btn.type = "button";
   btn.className = "tl-btn tl-lapse";
+  btn.dataset.opens = "timelapse";
   btn.textContent = "⏩";
   btn.setAttribute("aria-label", label);
   btn.title = t("{label}: the theme year by year, with smooth transitions", { label });
@@ -53,12 +54,9 @@ export function install(app) {
       card.innerHTML = `<span class="tlx-k"></span><span class="tlx-lens"></span><b class="tlx-y"></b>`
         + `<span class="tlx-btns"><button type="button" class="tlx-stop">■ ${esc(t("Stop"))}</button>`
         + `<button type="button" class="tlx-snd" aria-label="${esc(t("Soundtrack"))}" title="${esc(t("Soundtrack (synthesised in the browser)"))}"></button>`
-        + (app.video ? `<button type="button" class="tlx-vid" title="${esc(t("Download this sweep as a 15-second video"))}">⬇ ${esc(t("Video"))}</button>` : "")
         + `</span>`;
       card.querySelector(".tlx-stop").onclick = () => stop();
       card.querySelector(".tlx-snd").onclick = () => { music = !music; music ? track.start() : track.stop(); renderCard(); };
-      const v = card.querySelector(".tlx-vid");
-      if (v) v.onclick = () => { stop(); app.video.open(btn); };
     }
     card.querySelector(".tlx-k").textContent = t("Fast-forward {from} → now", { from: years[0] ?? FROM });
     card.querySelector(".tlx-lens").textContent = t(lens?.name || "");

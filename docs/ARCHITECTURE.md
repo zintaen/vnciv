@@ -99,6 +99,10 @@ a route, they never move the player.
 
 - Top bar: 4 buttons: 🎮 Nhập vai · 🎬 Hành trình · 📊 Số liệu · ⋯. Phone bottom row: 5: 🗺 · 🔍 · 🎬 · 🎮 · ⋯.
 - No new floating panels. Every overlay registers with `app.layout`.
+- One feature, one visible opener (desktop, phone, role-play). Command-palette rows that open a feature count as
+  openers (the palette searches places, themes, layers, events only); keys, deep links and a11y twins don't. Every
+  opener carries `data-opens="<feature>"`; `tools/regress.py` "one opener" fails on a second visible one. No yields
+  row in the top bar: national figures live in 📊 Số liệu › Toàn quốc.
 - Every feature names its home: welcome card, 🎬 (year bar), 📊 / place cards, 🔍, 🎮 (contextual, no menus),
   or the single personal entry "📔 Sổ tay của tôi" (in ⋯ and the game journal). Some features have no UI (they are the zoom, the data, the PWA).
 - Contextual reveal: things appear at the right place, time and zoom (a market on market morning, snow only when cold).

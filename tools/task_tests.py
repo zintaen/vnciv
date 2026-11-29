@@ -22,9 +22,9 @@ from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
 VI = {"search": "Tìm", "map": "Bản đồ", "density": "Dân số", "stories": "Kể chuyện", "yagi": "Bão Yagi 2024", "next": "Tiếp",
-      "pair": "Hai tỉnh/thành", "prev_year": "Năm trước ([)", "explore": "Tự khám phá", "place": "Hội An"}
+      "pair": "Hai tỉnh/thành", "prev_year": "Năm trước ([)", "explore": "Bắt đầu khám phá", "place": "Hội An"}
 EN = {"search": "Search", "map": "Map", "density": "Population", "stories": "Stories", "yagi": "Typhoon Yagi, 2024", "next": "Next",
-      "pair": "Two provinces", "prev_year": "Previous year ([)", "explore": "Explore on my own", "place": "Hội An"}
+      "pair": "Two provinces", "prev_year": "Previous year ([)", "explore": "Start exploring", "place": "Hội An"}
 
 
 def serve():
@@ -118,22 +118,19 @@ def tasks(L):
 
     def watch_story(r, palette):
         if palette:
-            r.press("Control+k"); r.type("yagi"); r.press("Enter")
-            r.pg.wait_for_timeout(1500)
-        else:
-            journey(r, "yagi")
+            return None  # search no longer opens features (one opener each, Anh 2026-11-30)
+        journey(r, "yagi")
         return r.js("__app.journeys?.current?.id === 'yagi'")
 
     def compare(r, palette):
         if palette:
-            r.press("Control+k"); r.type("so sanh hai tinh" if L is VI else "compare two provinces"); r.press("Enter")
+            return None  # search no longer opens features (one opener each, Anh 2026-11-30)
+        # 📊 Số liệu (the top bar; ⋯ on phones), its "So sánh" tab, "Hai tỉnh"
+        if r.pg.locator("#btn-data:visible").count():
+            r.click(r.pg.locator("#btn-data"))
         else:
-            # 📊 Số liệu (the top bar; ⋯ on phones), its "So sánh" tab, "Hai tỉnh"
-            if r.pg.locator("#btn-data:visible").count():
-                r.click(r.pg.locator("#btn-data"))
-            else:
-                r.click(r.pg.locator("#btn-more-b")); r.click(r.pg.locator("#btn-data-m"))
-            r.click(r.pg.locator(".an-tabs [data-view=compare]")); r.click(r.pg.locator(".an-sub [data-view=pair]"))
+            r.click(r.pg.locator("#btn-more-b")); r.click(r.pg.locator("#btn-data-m"))
+        r.click(r.pg.locator(".an-tabs [data-view=compare]")); r.click(r.pg.locator(".an-sub [data-view=pair]"))
         r.pg.wait_for_timeout(800)
         return r.js("__app.analysis?.view === 'pair'")
 
@@ -149,18 +146,14 @@ def tasks(L):
 
     def fly_over(r, palette):
         if palette:
-            r.press("Control+k"); r.type("bay qua" if L is VI else "fly over"); r.press("Enter")
-            r.pg.wait_for_timeout(1500)
-        else:
-            journey(r, "fly")
+            return None  # search no longer opens features (one opener each, Anh 2026-11-30)
+        journey(r, "fly")
         return r.js("__app.journeys?.current?.id === 'fly' || !!__app.tour?.active")
 
     def fly_along(r, palette):
         if palette:
-            r.press("Control+k"); r.type("duong sat thong nhat" if L is VI else "north-south railway"); r.press("Enter")
-            r.pg.wait_for_timeout(1500)
-        else:
-            journey(r, "railway")
+            return None  # search no longer opens features (one opener each, Anh 2026-11-30)
+        journey(r, "railway")
         return r.js("__app.journeys?.current?.id === 'railway' || __app.explore.flyer.active === 'rail_ns'")
 
     def trip_line(r, palette):  # phase J: what was left of "Đo & phạm vi", the province panel's travel section
@@ -194,7 +187,11 @@ def main():
                     continue  # no hardware keyboard on a phone
                 r = Run(b, base, a.lang, a.phone)
                 try:
-                    ok = bool(fn(r, palette))
+                    ok = fn(r, palette)
+                    if ok is None:  # no search route for this task
+                        r.close()
+                        continue
+                    ok = bool(ok)
                 except Exception as e:  # a control was not there / not visible
                     ok = False
                     r.errors.append(f"{type(e).__name__}: {str(e).splitlines()[0]}")

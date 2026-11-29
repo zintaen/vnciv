@@ -89,6 +89,48 @@ def preset_steps():
 PRESET_EXPECT = " && ".join(
     f"S.{k}[0]==={','.join(sorted(v))!r} && S.{k}[1]==='{k}' && S.{k}[2]==='{k}' && S.{k}[3]===false && S.{k}[4]<=1" for k, v in PRESETS.items()
 ) + " && S.custom.join()===',true,0' || (console.log(JSON.stringify(S)), false)"
+# "One feature, one opener" (Anh, 2026-11-30): every visible control that opens a feature carries data-opens="<feature>";
+# no value may be on two visible elements at once (the phone row's 🎬 🎮 🔍 ⋯ and the ⋯ menu's 📊 are the top bar's
+# controls in the phone layout: only one of each pair is ever visible). GONE: the second openers removed that day.
+GONE = ("#yields, [data-report], .cp-share, [data-share], .an-share, .an-open, .an-lg, .help-open, .wc-tour, .cv-hub, "
+        "#city-panel [data-pedia], .tl-story, .tl-borders, .npc-story, .lv-cal, .tlx-vid, .yr-advisor, .gm-go, [data-x=acct], button.gm-pmap, "
+        ".jr-end [data-act=video], .jr-end [data-act=cal], .ml-row[data-toggle=lang]")
+ONE_OPENER = r"""(() => {
+  const vis = (el) => {
+    for (let e = el; e && e !== document.documentElement; e = e.parentElement) {
+      const cs = getComputedStyle(e);
+      if (cs.display === "none" || cs.visibility === "hidden" || +cs.opacity === 0) return false;
+    }
+    const r = el.getBoundingClientRect();
+    return r.width > 1 && r.height > 1 && r.right > 0 && r.bottom > 0 && r.left < innerWidth && r.top < innerHeight;
+  };
+  const n = {};
+  for (const el of document.querySelectorAll("[data-opens]")) if (vis(el)) (n[el.dataset.opens] ||= []).push(el.id || el.className);
+  const dup = Object.entries(n).filter(([, l]) => l.length > 1).map(([k, l]) => `${k}: ${l.join(" + ")}`);
+  const gone = [...document.querySelectorAll(%r)].map((el) => el.id || el.className);
+  return [...dup, ...gone.map((g) => "removed opener back: " + g)];
+})()""" % GONE
+ONE_STATES = [("rest", []), ("more", [("click", "#btn-more"), ("wait", 300)]), ("map", [("key", "Escape"), ("click", "#btn-lenses"), ("wait", 400)]),
+              ("data", [("key", "Escape"), ("click", "#btn-data"), ("until", "__app.mode==='analysis'"), ("wait", 600)]),
+              ("share", [("key", "Escape"), ("click", "#btn-more"), ("click", "#btn-share"), ("wait", 300)]),
+              ("help", [("key", "Escape"), ("click", "#btn-more"), ("click", "#btn-help"), ("wait", 300)]),
+              ("province", [("key", "Escape"), ("key", "Escape"), ("js", "location.hash='#state=DNA'"), ("wait", 1500)]),
+              ("city", [("js", "location.hash='#city=HN'"), ("wait", 1500)])]
+
+
+def one_opener_steps(phone=False):
+    steps = [("settle",)]
+    for name, st in ONE_STATES:
+        for x in st:
+            if phone and x[0] == "click" and x[1] in ("#btn-more", "#btn-data"):
+                steps += [("click", "#btn-more-b")] + ([("click", "#btn-data-m")] if x[1] == "#btn-data" else [])
+            else:
+                steps.append(x)
+        steps.append(("save", name, ONE_OPENER))
+    return steps
+
+
+ONE_EXPECT = "Object.values(S).every((l) => !l.length) || (console.log(JSON.stringify(S)), false)"
 # "No visible overlay overlaps" (round 16: the History chips over the list, the year label over ›, the weather badge
 # over the clock all slipped through; round 17: the chips are static in the fixed #conditions row, which is what is checked): every visible top-level floating box (each .panel and the named overlays, not
 # inside another one) must not overlap another by more than 2 px, except the pairs in ALLOW (a dialog meant to sit
@@ -376,7 +418,7 @@ CHECKS = [
          slow=["/data/lenses_index.json"], delay=8, ready="!!window.__app", steps=[
              ("save", "early", "__app.data.lenses.lenses.length"), ("js", "__app.pedia.open('Lenses')"), ("until", "!!document.querySelector('.an-dock .pd-body')"),
              ("save", "pedia", "/\\(\\)|undefined|NaN/.test(document.querySelector('.an-dock .pd-body').innerText)"),
-             ("click", '[data-report="population"]'), ("until", "!!document.querySelector('.an-dock .yr-root')"), ("save", "report", "/undefined|NaN/.test(document.querySelector('.yr-root').innerText)"), ("key", "Escape"),
+             ("key", "Escape"), ("click", "#btn-data"), ("until", "!!document.querySelector('.an-dock .yr-root')"), ("save", "report", "/undefined|NaN/.test(document.querySelector('.yr-root').innerText)"), ("key", "Escape"),
              ("js", "location.hash='#lens=poverty&city=26'"), ("wait", 1500), ("save", "hash", "location.hash.includes('lens=poverty')"),
              ("until", "__app.data.lenses.lenses.length>0"), ("wait", 1000)],
          expect="S.early===0 && !S.pedia && !S.report && S.hash && __app.state.lens?.id==='poverty' && __app.state.selectedCity?.id==='26' && !document.getElementById('legend').hidden"),
@@ -401,11 +443,11 @@ CHECKS = [
              ("goto", "#story=split&cmp=poverty~2016"), ("until", "__app.analysis?.view==='split'"), ("wait", 900)],
          expect="S.pair.join()==='analysis,true,true,false' && __app.analysis.split.on && __app.analysis.split.right.year===2016 "
                 "&& location.hash.includes('an=split') && !location.hash.includes('story=') || (console.log(JSON.stringify(S), location.hash), false)"),
-    dict(name="data hub: no compare entries left in the journeys library, the Map panel or the legend; one legend link",
+    dict(name="data hub: no compare entries left in the journeys library, the Map panel or the legend; no legend link (📊 is the one opener)",
          url="#lens=density", steps=[("settle",), ("click", "#btn-journeys"), ("wait", 300),
              ("save", "pick", "document.querySelectorAll('.jr-card-btn[data-j=split], .jr-card-btn[data-j=pair]').length"), ("key", "Escape")],
          expect="S.pick===0 && !__app.ui.mapToggles().some((x) => ['split','tableview'].includes(x.id)) "
-                "&& document.querySelectorAll('#legend .an-lg').length===1 && !document.querySelector('#legend .tv-open')"),
+                "&& !document.querySelector('#legend .an-lg, #legend .tv-open, #legend button[data-opens]')"),
     dict(name="data hub: Table view is a sortable table in the rank tab; never on Terrain",
          url="?lang=en#lens=density", steps=[("settle",), ("save", "terrain", "(__app.setLens(null), __app.tableView.open())"), ("wait", 600),
              ("save", "t0", "__app.mode"), ("js", "__app.setLens('density')"), ("js", "__app.tableView.open()"), ("until", "!!document.querySelector('.an-rt')"),
@@ -413,17 +455,19 @@ CHECKS = [
          expect="S.t0 !== 'analysis' && __app.analysis.view==='rank' && document.querySelectorAll('.an-rt tbody tr').length===34 "
                 "&& document.querySelector('.an-rt th[aria-sort]').getAttribute('aria-sort')==='ascending' && location.hash.includes('tb=1') "
                 "|| (console.log(JSON.stringify(S)), false)"),
-    dict(name="province panel tabs: Figures, Charts, Compare with… (pre-filled), Ask the guide (no figures repeated)",
+    dict(name="province panel tabs: Figures, Ask the guide (no figures repeated); no Charts / Compare / Share / Sources openers; 📊 opens its charts, Compare pre-filled",
          url="?lang=en#state=DNA", steps=[("wait", 1200), ("save", "tabs", "[...document.querySelectorAll('#city-panel .cp-tab')].map((b) => b.dataset.tab).join()"),
              ("click", "#city-panel .cp-tab[data-tab=ask]"), ("until", "!!document.querySelector('#city-panel .npc-line')"),
              ("save", "ask", "[document.querySelector('#city-panel .cp-section').getClientRects().length, /\\d/.test([...document.querySelectorAll('#city-panel .npc-line')].map((l) => l.textContent).join(' '))]"),
              ("key", "Escape"), ("wait", 300),
              ("save", "esc", "[!document.getElementById('city-panel').hidden, document.querySelector('#city-panel .cp-tab[data-tab=data]').getAttribute('aria-pressed')]"),
-             ("click", "#city-panel .cp-tab[data-tab=compare]"), ("until", "__app.analysis?.view==='pair'")],
-         expect="S.tabs==='data,chart,compare,ask' && S.ask.join()==='0,false' && S.esc.join()==='true,true' && location.hash.includes('pp=DNA') || (console.log(JSON.stringify(S)), false)"),
-    dict(name="Share & download: link, image, video, embed, data; no video item in the More menu", url="?lang=en",
+             ("save", "gone", "document.querySelectorAll('#city-panel .cp-share, #city-panel [data-pedia], #city-panel .an-open').length"),
+             ("click", "#btn-data"), ("until", "__app.analysis?.view==='chart' && location.hash.includes('an=chart')"), ("save", "chart", "location.hash.includes('p=DNA')"),
+             ("click", ".an-tabs [data-view=compare]"), ("wait", 300), ("click", ".an-sub [data-view=pair]"), ("until", "__app.analysis?.view==='pair' && location.hash.includes('pp=')")],
+         expect="S.tabs==='data,ask' && S.ask.join()==='0,false' && S.esc.join()==='true,true' && S.gone===0 && S.chart && location.hash.includes('pp=DNA') || (console.log(JSON.stringify(S)), false)"),
+    dict(name="Share & download: link, image, video, embed (data downloads: 📊 › Tải về only); no video item in the More menu", url="?lang=en",
          steps=[("settle",), ("click", "#btn-more"), ("click", "#btn-share"), ("wait", 300)],
-         expect="!document.getElementById('btn-video') && [...document.querySelectorAll('#share-pop .sp-item')].map((b) => b.dataset.act || b.className.split(' ')[1]).join()==='copy,image,vd-share,embed,an-share' "
+         expect="!document.getElementById('btn-video') && [...document.querySelectorAll('#share-pop .sp-item')].map((b) => b.dataset.act || b.className.split(' ')[1]).join()==='copy,image,vd-share,embed' "
                 "&& document.querySelector('#btn-share .lbl').textContent==='Share & download'"),
     # --- phase G: one "Đo & phạm vi" tool, grouped More menu, fly-alongs in their stories ---
     # --- phase J: the four-button top bar, 📊 Số liệu, measure / 3D gone ---
@@ -441,13 +485,13 @@ CHECKS = [
     dict(name="old measure=, travel= and view3d= links are ignored and dropped from the address; no 3D or measure modes",
          url="#state=HN&measure=r50@4000,2000&travel=4100,1500,car&view3d=1", steps=[("settle",), ("js", "__app.setLens('density')"), ("wait", 1200)],
          expect="!/measure=|travel=|view3d=/.test(location.hash) && location.hash.includes('state=HN') && __app.mode===null && !__app.hasMode('measure') && !__app.hasMode('travel') && !__app.view3d && !__app.travel"),
-    dict(name="data hub: the yields row opens the National tab on its stat (pressed); a second click closes it; Esc returns focus",
-         url="?lang=en", steps=[("settle",), ("click", '[data-report="gold"]'), ("until", "__app.mode==='analysis' && location.hash.includes('an=')"), ("wait", 400),
-             ("save", "a", "[__app.analysis.stat, document.querySelector('[data-report=gold]').getAttribute('aria-pressed'), location.hash.includes('an=nation') && location.hash.includes('st=gold'), "
-                           "document.querySelector('.an-tabs [aria-pressed=true]').dataset.view, !!document.querySelector('.yr-root .yr-row')]"),
-             ("click", '[data-report="gold"]'), ("wait", 500), ("save", "b", "[__app.mode, document.querySelector('[data-report=gold]').getAttribute('aria-pressed')]"),
+    dict(name="data hub: no yields row in the top bar; 📊 opens the National tab (pressed), a second press closes; Esc returns focus",
+         url="?lang=en", steps=[("settle",), ("click", "#btn-data"), ("until", "__app.mode==='analysis' && location.hash.includes('an=')"), ("wait", 400),
+             ("save", "a", "[__app.analysis.view, document.getElementById('btn-data').getAttribute('aria-pressed'), location.hash.includes('an=nation'), !!document.querySelector('.yr-root .yr-row')]"),
+             ("click", "#btn-data"), ("wait", 500), ("save", "b", "[__app.mode, document.getElementById('btn-data').getAttribute('aria-pressed')]"),
              ("focus", "#btn-data"), ("key", "Enter"), ("wait", 600), ("key", "Escape"), ("wait", 300)],
-         expect="S.a.join()==='gold,true,true,nation,true' && S.b.join()===',false' && __app.mode===null && document.activeElement.id==='btn-data' || (console.log(JSON.stringify(S)), false)"),
+         expect="!document.querySelector('#yields, [data-report]') && S.a.join()==='nation,true,true,true' && S.b.join()===',false' && __app.mode===null "
+                "&& document.activeElement.id==='btn-data' || (console.log(JSON.stringify(S)), false)"),
     dict(name="data hub: six tabs; Compare holds two themes, two provinces, split; old an=overview and almanac= links redirect",
          url="?lang=en#an=overview", steps=[("until", "__app.analysis?.view==='nation'"), ("wait", 300),
              ("save", "tabs", "[...document.querySelectorAll('.an-tabs [data-view]')].map((b) => b.dataset.view).join()"),
@@ -560,6 +604,15 @@ CHECKS = [
                 ("save", "first", "!!__game.me.userData.char"), ("js", "__game.live.init().then((ok) => { window.__ok = ok; })"), ("until", "window.__ok !== undefined"),
                 ("js", "__game.setLook(__game.lookCode())"), ("save", "then", "[__ok, !!__game.me.userData.char]"), ("js", "__game.exit()"), ("wait", 800)],
          expect="S.first === false && S.then.join() === 'true,true' || (console.log(JSON.stringify(S)), false)"),
+    # --- one feature, one opener (Anh, 2026-11-30) ---
+    dict(name="one opener: desktop, each data-opens value on at most one visible control; the removed second openers stay gone", url="?lang=en",
+         steps=one_opener_steps(), expect=ONE_EXPECT),
+    dict(name="one opener: phone, the same", url="?lang=en", vp=(390, 844), phone=True, steps=one_opener_steps(True), expect=ONE_EXPECT),
+    dict(name="one opener: role-play's top row, each dialog on one control; the quests follow-up, party map and account link are gone",
+         url="#game=hn", init="localStorage.setItem('vnciv-game', JSON.stringify({v: 1, char: {name: 'Lan', home: 'HN', look: '021050'}, stamps: {}, city: 'hn'}))",
+         steps=[("until", "window.__game && __game.world && document.querySelector('.gm-loading').hidden"), ("wait", 1200), ("save", "game", ONE_OPENER),
+                ("save", "ids", "[...document.querySelectorAll('.gm [data-opens]')].map((b) => b.dataset.opens).sort().join()"), ("js", "__game.exit()"), ("wait", 800)],
+         expect="!S.game.length && ['game-account','game-journal','game-quests','game-travel'].every((k) => S.ids.includes(k)) || (console.log(JSON.stringify(S)), false)"),
     # --- panels ---
     dict(name="deep-linked province panel (phone) has the ethnic section", url="?lang=en#state=LCA", vp=(390, 844), phone=True,
          expect="!!document.querySelector('#city-panel .soc-ethnic') && /Kinh/.test(document.querySelector('#city-panel .soc-ethnic').innerText)"),

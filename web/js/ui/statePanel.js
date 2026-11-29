@@ -48,7 +48,7 @@ function tabRow(panel, idx) {
   row.setAttribute("role", "group");
   row.setAttribute("aria-label", t("Province views"));
   const all = [{ id: "data", icon: "", label: t("Figures"), pane: true }, ...TABS];
-  row.innerHTML = all.map((x) => `<button type="button" class="cp-tab" data-tab="${esc(x.id)}"${x.pane ? ` aria-pressed="${x.id === "data"}"` : ""}${x.title ? ` title="${esc(x.title)}"` : ""}>${
+  row.innerHTML = all.map((x) => `<button type="button" class="cp-tab" data-tab="${esc(x.id)}" data-opens="panel-${esc(x.id)}"${x.pane ? ` aria-pressed="${x.id === "data"}"` : ""}${x.title ? ` title="${esc(x.title)}"` : ""}>${
     x.icon ? `<span aria-hidden="true">${esc(x.icon)}</span> ` : ""}${esc(x.label)}${x.pane ? "" : ' <span aria-hidden="true">›</span>'}</button>`).join("");
   const pane = document.createElement("div");
   pane.className = "cp-pane";
@@ -70,7 +70,7 @@ function tabRow(panel, idx) {
 
 /**
  * Opens the panel for province `idx` (index into world.json states / states.json; Vietnam's 34 provinces of 2025).
- * ctx: {w, nation, states (states.json or null), cities, onClose, onPedia, onCity(city)}
+ * ctx: {w, nation, states (states.json or null), cities, onClose, onCity(city)}
  */
 export function openStatePanel(idx, ctx) {
   const { w, nation } = ctx;
@@ -118,7 +118,6 @@ export function openStatePanel(idx, ctx) {
     ],
     foot: `${t("Source: {src}", { src: esc(t(nation.vintage)) })}${nation.gdp_vintage ? `; GRDP: ${esc(t(nation.gdp_vintage))}` : ""}. ${t("Rates are NSO's own figures for the 34 provinces; totals add up the former provinces. Each figure shows its year and is compared only with Vietnam's figure for the same year.")} ${t("Ranks are among the {n} provinces (1 = largest).", { n: count })} ${esc(t(nation.currency?.note || ""))}`,
     onClose: ctx.onClose,
-    onPedia: ctx.onPedia,
     wire(panel) {
       cur = { panel, idx };
       addPhoto(panel, `states:${abbr}`, { name, put: (f) => panel.querySelector(".cp-head")?.append(f) });

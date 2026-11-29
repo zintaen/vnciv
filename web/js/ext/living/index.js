@@ -274,8 +274,7 @@ export function install(app) {
       const regs = seasons.regionIds.map((id, k) => `<li><i style="background:${STAGE_COLOR[st[k]]}"></i><b>${esc(t(L.crop_calendar.regions[id].name))}</b> ${esc(t(STAGE_NAME[st[k]]))}</li>`).join("");
       // one month control (round 16): the Season calendar's ◀ ▶ (ext/explore/seasons.js) set app.living.setMonth
       h += `<div class="lv-row"><b class="lv-month">${esc(monthName(m))}</b>
-        <span class="lv-dim">${esc(monthPick != null ? t("chosen in the Season calendar") : dbgMonth != null ? t("preview") : t("this month, Vietnam time"))}</span>
-        ${app.explore?.seasons ? `<button type="button" class="lv-btn lv-cal" aria-haspopup="true">🗓 ${esc(t("Season calendar"))}</button>` : ""}</div>
+        <span class="lv-dim">${esc(monthPick != null ? t("chosen in the Season calendar") : dbgMonth != null ? t("preview") : t("this month, Vietnam time"))}</span></div>
         <ul class="lv-stages">${regs}</ul>
         ${fl > 0 ? `<div class="lv-flood"><i></i>${esc(t("Mekong flood season (mùa nước nổi): illustrative, not a forecast"))}</div>` : ""}
         <div class="lv-note">${esc(t("Rice stages from the {src} crop calendar.", { src: L.crop_calendar.short || "FAO" }))}</div>`;
@@ -293,7 +292,6 @@ export function install(app) {
   el.addEventListener("click", (e) => {
     const b = e.target.closest("button");
     if (!b) return;
-    if (b.classList.contains("lv-cal")) return void app.explore?.seasons?.open();
     if (b.classList.contains("lv-play")) return replay();
     renderCard();
     app.requestDraw();

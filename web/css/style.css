@@ -69,18 +69,6 @@ input[type=range]::-moz-range-thumb { box-sizing: border-box; width: 14px; heigh
 }
 .brand { font-family: var(--serif); font-weight: bold; letter-spacing: .14em; text-transform: uppercase; color: var(--gold-bright); white-space: nowrap; display: flex; align-items: center; flex: none; }
 .brand-emblem { display: block; width: 27px; height: 18px; flex: none; border: 1px solid var(--gold); box-sizing: content-box; margin-right: 7px; box-shadow: 0 0 0 1px rgba(0,0,0,.45); }
-.yields { display: flex; gap: 14px; flex: none; }
-.yield {
-  position: relative; display: flex; align-items: center; gap: 5px; font-weight: 600; font-size: 14px; white-space: nowrap; cursor: pointer; border-radius: 4px;
-  background: none; border: 1px solid transparent; padding: 2px 4px; margin: 0 -5px; line-height: 20px; font-variant-numeric: tabular-nums;
-}
-.yield .ico { display: inline-flex; filter: drop-shadow(0 1px 1px rgba(0,0,0,.6)); }
-/* The caret sits over the button's bottom padding (out of the flex flow), so the bar is exactly as wide as before. */
-.yield .caret { position: absolute; left: 50%; bottom: 0; margin-left: -3.5px; width: 0; height: 0; border-left: 3.5px solid transparent; border-right: 3.5px solid transparent; border-top: 3px solid var(--gold); opacity: .45; transition: transform .15s, opacity .15s; pointer-events: none; }
-.yield:hover { background: rgba(201,164,92,.12); border-color: rgba(201,164,92,.35); }
-.yield:hover .caret { opacity: 1; }
-.yield.open { background: linear-gradient(180deg, rgba(90,74,36,.85), rgba(58,47,21,.85)); border-color: var(--gold-bright); }
-.yield.open .caret { opacity: 1; transform: rotate(180deg); border-top-color: var(--gold-bright); }
 .spacer { flex: 1; min-width: 0; }
 /* The four primary buttons (phase J): 🎮 Nhập vai (the accent), 🎬 Hành trình, 📊 Số liệu, ⋯ (app/api.js SLOTS). */
 .tb-primary { display: flex; gap: 6px; flex: none; align-items: center; }
@@ -120,7 +108,7 @@ body:has(#tb-menu-list [aria-checked="true"]) #btn-more { border-color: var(--go
 .tbm-h { padding: 2px 4px 0; font: 600 10.5px var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-dim); }
 
 /* search */
-.search { position: relative; display: flex; align-items: center; flex: 0 1 230px; min-width: 150px; }
+.search { position: relative; display: flex; align-items: center; flex: 0 1 320px; min-width: 150px; }
 .search-ic { position: absolute; left: 8px; top: 50%; transform: translateY(-50%); color: var(--ink-dim); display: inline-flex; pointer-events: none; }
 #search-input {
   width: 100%; height: 28px; padding: 0 34px 0 28px; border-radius: 14px; text-overflow: ellipsis; font: 13px var(--sans); color: var(--ink);
@@ -276,13 +264,7 @@ body.panel-over-dock.dock-open .map-attrib { right: 384px; max-width: calc(100vw
 .app-dock-right { right: 0; border-right: none; }
 .btn-ext.active, .btn-ext[aria-pressed="true"] { background: linear-gradient(180deg, #5a4a24, #3a2f15); border-color: var(--gold-bright); }
 /* Every top-bar button carries its name on desktop, beside its icon in one line (one font, one height: Anh found the
-   stacked serif labels untidy); below 1500 px the brand text gives way, buttons get compact and the yields row scrolls
-   (its right edge fades); only on narrow tablets (≤ 860 px) does the name go under the icon. */
-@media (max-width: 1500px) and (min-width: 701px) and (min-height: 501px), (max-width: 1500px) and (min-width: 1001px) {
-  .brand-text { display: none; }
-  .tb-primary .btn { padding: 0 9px; gap: 5px; font-size: 12px; }
-  .tb-primary { gap: 4px; }
-}
+   stacked serif labels untidy); only on narrow tablets (≤ 860 px) does the name go under the icon. */
 @media (max-width: 860px) and (min-width: 701px) and (min-height: 501px) {
   .tb-primary .tb-slot { flex-direction: column; justify-content: center; gap: 1px; height: 34px; padding: 1px 7px;
     font-size: 10.5px; line-height: 12px; letter-spacing: .01em; }
@@ -329,7 +311,6 @@ button.chip:hover { background: rgba(201,164,92,.2); }
 .cp-pop .growth .since { color: var(--ink-dim); font-size: 12px; }
 .cp-pop .pop-year { color: var(--ink-dim); font-size: 12px; }
 .cp-close { position: absolute; top: 10px; right: 10px; }
-.cp-share { position: absolute; top: 44px; right: 10px; } /* under the close button (app/share.js data-share) */
 .cp-section { padding: 10px 16px 4px; }
 .cp-section h3 {
   margin: 4px 0 8px; font-family: var(--serif); font-weight: normal; font-size: 12px; letter-spacing: .18em;
@@ -534,8 +515,6 @@ body.panel-open #lens-area { right: calc(394px + var(--dock-right, 0px)); }
 .ml-row.on .ml-switch { background: #5a4a24; border-color: var(--gold-bright); }
 .ml-row.on .ml-switch::after { left: 14px; background: var(--gold-bright); }
 /* City View's Compare section: the link into the data hub (ext/cityView/screen.js) */
-.cv-hub { margin-top: 8px; background: none; border: 0; padding: 4px 0; min-height: 24px; color: var(--gold-bright); cursor: pointer; font-size: 12.5px; }
-.cv-hub:hover { text-decoration: underline; }
 .ml-go { color: var(--gold); font-size: 15px; line-height: 1; padding: 0 4px; }
 /* A setting with options (the palette, the language): its name, then a segmented radio group. */
 .ml-radio { padding: 5px 6px 7px; }
@@ -629,7 +608,6 @@ html.embed .map-attrib { display: none; }
 .help-feats { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 3px 22px; font-size: 13px; }
 .help-feats li { display: flex; align-items: baseline; gap: 7px; padding: 2px 0; } .help-feats li > span:nth-child(2) { flex: 1; color: var(--ink-dim); }
 .help-feats b { color: var(--ink); font-weight: 600; }
-.help-open { background: none; border: 0; padding: 0 2px; color: var(--gold-bright); cursor: pointer; font: inherit; white-space: nowrap; text-decoration: underline dotted; }
 .help-ctl-h { margin-top: 14px !important; }
 .help-foot { margin: 14px 0 0; font-size: 12px; color: var(--ink-dim); }
 .help-foot a { color: var(--gold-bright); }
@@ -646,9 +624,8 @@ svg.gh { vertical-align: -1px; margin-right: 3px; }
 .wc-tips li { display: grid; grid-template-columns: 22px 1fr; align-items: start; }
 .wc-actions { display: flex; flex-wrap: wrap; gap: 10px; }
 .wc-actions .btn { font-size: 15px; padding: 8px 14px; }
-.wc-tour { flex: 1 1 auto; justify-content: center; background: linear-gradient(180deg, #8a6c2c, #5a4a24); border-color: var(--gold-bright); color: #fff3cf; }
-.wc-tour:hover { background: linear-gradient(180deg, #9c7b34, #6a5629); }
-.wc-explore { flex: 0 1 auto; justify-content: center; }
+.wc-explore { flex: 1 1 auto; justify-content: center; background: linear-gradient(180deg, #8a6c2c, #5a4a24); border-color: var(--gold-bright); color: #fff3cf; }
+.wc-explore:hover { background: linear-gradient(180deg, #9c7b34, #6a5629); }
 .wc-maker { margin: 14px 0 0 !important; font-size: 12px !important; text-align: center; }
 .wc-maker a { display: inline-flex; align-items: center; gap: 6px; color: var(--ink-dim); text-decoration: none; }
 .wc-maker a:hover, .wc-maker a:focus-visible { color: var(--gold-bright); text-decoration: underline; }
@@ -669,68 +646,27 @@ svg.gh { vertical-align: -1px; margin-right: 3px; }
 #topbar::-webkit-scrollbar { display: none; }
 @media (max-width: 1200px) {
   #topbar { gap: 12px; }
-  .yields { gap: 10px; }
-  .yield { font-size: 13px; }
   .search { flex-basis: 180px; min-width: 130px; }
 }
 @media (max-width: 1000px) and (min-width: 701px) and (min-height: 501px), (max-width: 1000px) and (min-width: 1001px) {
   .brand-text { display: none; }
   #topbar { gap: 10px; padding: 0 10px; }
-  .yields { gap: 8px; }
-  .yield { font-size: 12.5px; gap: 4px; }
   .search { flex: 0 1 150px; min-width: 112px; }
 }
-/* The yields row gives way first when the bar is short of room (topbar.js marks it .clipped). Phones scroll the
-   whole bar instead. */
-@media (min-width: 701px) and (min-height: 501px), (min-width: 1001px) {
-  /* padding-inline holds the first and last yield's -5px hover margins, which otherwise overflow the row by 5px and
-     marked a bar with room to spare as .clipped (the last yield faded out even at 1830 px) */
-  .yields { flex: 0 1 auto; min-width: 0; overflow-x: auto; scrollbar-width: none; padding-inline: 5px; }
-  .yields::-webkit-scrollbar { display: none; }
-  .yields.clipped { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 22px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 22px), transparent); }
-}
-
-/* Desktop: the search box gives way before the yields (it shrinks to its min-width first). */
-@media (min-width: 701px) and (min-height: 501px), (min-width: 1001px) { .search { flex-shrink: 12; min-width: 140px; } .yields { flex-shrink: .01; } }
-/* Narrow desktops and tablets (701–1200 px): one 40 px row cannot hold every yield and button, so the bar takes two
-   rows: brand, search and buttons on top, the yields across the second row. --topbar-h follows, so docks, panels and
-   the map's visible area (main.js topbarH()) move down with it. */
-@media (min-width: 701px) and (max-width: 1200px) and (min-height: 501px), (min-width: 1001px) and (max-width: 1200px) {
-  :root { --topbar-h: 74px; }
-  #topbar { flex-wrap: wrap; align-content: center; row-gap: 3px; padding-top: 2px; padding-bottom: 2px; }
-  /* basis 0 + grow (not a 300px basis): flex-wrap breaks lines on the basis, so a 300px basis pushed the buttons onto
-     a third row below ~860 px (768 px tablets: search and buttons above the screen, the yields cut off) */
-  .search { flex: 4 1 0; max-width: 300px; min-width: 112px; }
-  .yields { order: 10; flex: 0 1 100%; min-width: 0; height: 26px; }
-}
-
 /* ---------- phones ---------- */
 @media (max-width: 700px), (max-height: 500px) and (max-width: 1000px) {
-  #topbar { gap: 10px; padding: 0 8px; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
-  #topbar::-webkit-scrollbar { display: none; }
-  .brand-text { display: none; }
+  #topbar { gap: 10px; padding: 0 8px; }
   .spacer { display: none; }
-  /* The phone top bar holds only the flag and the yields (phase J): search, Journeys, Role-play and the ⋯ menu (Data,
-     Share, Help, Language, the author) live in the bottom row. The search box opens across the bar from the bottom
-     row's 🔍 (body.search-on, main.js). */
+  /* The phone top bar holds only the flag and the country's name (2026-11-30: the national figures live in
+     📊 Số liệu): search, Journeys, Role-play and the ⋯ menu (Data, Share, Help, Language, the author) live in the
+     bottom row. The search box opens across the bar from the bottom row's 🔍 (body.search-on, main.js). */
   .search, .tb-primary { display: none; }
   body.search-on #topbar .search { display: flex; position: fixed; top: 0; left: 0; right: 0; height: var(--topbar-h); z-index: 3; min-width: 0;
     padding: 0 8px; background: linear-gradient(180deg, #24364a, #131e2a); border-bottom: 1px solid var(--gold); }
   body.search-on #topbar .search .search-ic { left: 16px; }
-  .brand { order: -2; }
   .search-kbd { display: none; }
   .btn .lbl { display: none; }
   .btn { padding: 4px 7px; }
-  .yields { gap: 10px; }
-  /* Fades at the ends of the scrolling bar (ui/topbar.js sets .more-l / .more-r). Sticky pseudo-elements stay at
-     the visible edges; the negative margins cancel their width and the 10px flex gap so they add no scroll width. */
-  #topbar::before, #topbar::after {
-    content: ""; position: sticky; flex: none; align-self: stretch; width: 30px; z-index: 1; pointer-events: none;
-    opacity: 0; transition: opacity .15s;
-  }
-  #topbar::before { order: -3; left: 0; margin-right: -40px; background: linear-gradient(90deg, #1b2a3a 20%, rgba(27,42,58,0)); }
-  #topbar::after { order: 99; right: 0; margin-left: -40px; background: linear-gradient(270deg, #1b2a3a 20%, rgba(27,42,58,0)); }
-  #topbar.more-l::before, #topbar.more-r::after { opacity: 1; }
 
   #lens-area { left: 0; right: 0; bottom: 0; gap: 6px; align-items: stretch; z-index: 13; }
   body.panel-open #lens-area { right: 0; }
@@ -831,7 +767,6 @@ svg.gh { vertical-align: -1px; margin-right: 3px; }
   .sheet-grip::before { content: ""; position: absolute; left: 50%; top: 6px; width: 44px; height: 4px; margin-left: -22px; border-radius: 2px; background: rgba(201,164,92,.6); }
   .cp-head { padding-top: 18px; touch-action: none; }
   .cp-close { top: 14px; width: 32px; height: 32px; }
-  .cp-share { top: 52px; width: 32px; height: 32px; }
   .cp-name { font-size: 21px; }
   .yield-tile .val { font-size: 13px; }
 
@@ -854,7 +789,7 @@ svg.gh { vertical-align: -1px; margin-right: 3px; }
 .tooltip:not([hidden]) { animation: m-fade-in .12s ease-out; }
 .welcome-card, #lens-picker:not([hidden]) { animation: m-fade-in .14s ease-out; }
 /* Press feedback (translate composes with any transform a button already has). */
-:is(.yield, .lens-btn, .icon-btn, .ml-row, .chip, #topbar button):active { translate: 0 1px; filter: brightness(1.15); }
+:is(.lens-btn, .icon-btn, .ml-row, .chip, #topbar button):active { translate: 0 1px; filter: brightness(1.15); }
 .lens-btn, .icon-btn, .ml-row { transition: background-color .12s, border-color .12s, color .12s; }
 @media (max-width: 700px), (max-height: 500px) and (max-width: 1000px) {
   #city-panel:not([hidden]), .app-dock:not([hidden]) { animation: m-sheet-in .24s cubic-bezier(.2,.8,.3,1); }
@@ -862,5 +797,5 @@ svg.gh { vertical-align: -1px; margin-right: 3px; }
 html.no-motion *, html.no-motion *::before, html.no-motion *::after { animation: none !important; transition: none !important; }
 /* the system's reduced-motion setting is the Effects switch's default (app/motion.js), so html.no-motion covers it and a
    reader who turns Effects on gets them */
-html.no-motion :is(.yield, .lens-btn, .icon-btn, .ml-row, .chip, #topbar button):active { translate: none; }
+html.no-motion :is(.lens-btn, .icon-btn, .ml-row, .chip, #topbar button):active { translate: none; }
 #map:focus { outline: none; } /* focused only by script (a search pick hands focus to the map) */

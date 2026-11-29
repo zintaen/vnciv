@@ -3,7 +3,6 @@ export default {
   "Talk to the guide": "Trò chuyện với hướng dẫn viên",
   "Guide {name} ({province})": "Hướng dẫn viên {name} ({province})",
   "A fictional guide: every answer is built from this map's data, with its source. No AI.": "Hướng dẫn viên hư cấu: mọi câu trả lời được ghép từ dữ liệu của bản đồ này, kèm nguồn. Không dùng AI.",
-  "Open the story": "Mở câu chuyện",
   "Guide of {province}: click to talk": "Hướng dẫn viên {province}: nhấn để trò chuyện",
   "Questions": "Câu hỏi",
   "What stands out here?": "Có gì nổi bật?",

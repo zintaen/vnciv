@@ -18,18 +18,6 @@ const GDP_ROWS = 8; // industries shown before "Show all"
 // A related map lens for some reports (shown only when lenses.json has it). These are related measures, not the
 // report's own total, and the button says so.
 const LENS_FOR = { population: "density", gold: "gdp_pc", food: "farmland", production: "productivity", science: "trained", unemployment: "poverty" };
-// The advisor dashboard (ext/advisors) that explores each report further. Buttons show only when the advisors
-// extension is installed.
-const ADVISOR_FOR = {
-  population: [{ id: "people", label: t("People") }],
-  gold: [{ id: "economy", label: t("Economy") }],
-  food: [{ id: "land", label: t("Land") }],
-  production: [{ id: "economy", label: t("Economy") }, { id: "energy", label: t("Energy & Resources") }],
-  science: [{ id: "knowledge", label: t("Knowledge") }],
-  culture: [{ id: "economy", label: t("Economy") }],
-  unemployment: [{ id: "prosperity", label: t("Prosperity") }],
-};
-const advisorApp = () => (typeof window !== "undefined" && window.__app?.hasMode?.("advisor") ? window.__app : null);
 
 const fin = Number.isFinite;
 const ratio = (a, b) => (fin(a) && fin(b) && b > 0 ? a / b : null);
@@ -42,7 +30,7 @@ const popIn = (o, y) => {
   return o.pop_series?.[yr] ?? (yr === yearNum(yearOf(o, "population")) ? o.population ?? null : null);
 };
 // "2025 (prel.)" or a 2025 figure → a note that it is preliminary / an estimate (NSO revises them).
-export function statusNote(key, y) {
+function statusNote(key, y) {
   if (key === "gold") return t("Vietnam's total is NSO's national GDP 2025 (estimate); each province's GRDP 2025 is NSO's GRDP per person (estimate) × average population, and they add up to slightly less. NSO revises both in the next yearbook.");
   if (/\(est\.\)/.test(y || "")) return t("{y} is an NSO estimate; NSO revises it in the next yearbook.", { y: yearNum(y) });
   if (/\(prel\.\)/.test(y || "") || yearNum(y) === "2025") return t("{y} figures are preliminary (NSO); NSO revises them in the next yearbook.", { y: yearNum(y) });
@@ -64,7 +52,7 @@ export function count3(n) {
 }
 
 // Formats a value of a stat ("usd" → $, "rate" → %, "tonnes" → t, anything else → compact count).
-export function fmtStat(def, v) {
+function fmtStat(def, v) {
   if (!fin(v)) return "–";
   if (def.unit === "usd") return money(v);
   if (def.unit === "rate") return pct(v);
@@ -73,7 +61,7 @@ export function fmtStat(def, v) {
 }
 
 // Every top-bar stat in display order: population, the yields from nation.json, unemployment.
-export function statDefs(nation) {
+function statDefs(nation) {
   const n = nation?.nation || {};
   const yields = (nation?.yields || []).map((y) => ({
     key: y.key,
@@ -366,7 +354,7 @@ function boardHtml(rows) {
 
 /**
  * The national reports as the "Toàn quốc / National" tab of 📊 Số liệu (ext/analysis; phase J: no longer a popover
- * under the top bar). The yields row (topbar.js, data-report="<key>") opens that tab on its stat (main.js).
+ * under the top bar; since 2026-11-30 there is no yields row in the top bar either).
  * opts: {nation, states, cities, lenses (array), lensVintage (the NSO source's own vintage), onState(index), onCity(city), onLens(lensId)}
  * Returns {build(key), html(key) → the report's markup (inside a .yr-root host), click(e, root) → true when it handled a
  * click inside the report, keydown(e, root) (← → Home End between the leaderboard tabs)}.
@@ -426,15 +414,7 @@ export function createReports(opts) {
         <div id="yr-board" role="tabpanel" aria-labelledby="yr-tab-${tab}">${boardHtml(m?.[tab])}</div></section>` : ""}
       ${rep.lens ? `<div class="yr-foot"><p class="yr-note yr-lens-note">${t("Related measure, not this total:")} ${esc(t(rep.lens.unit || rep.lens.name))}${rep.lens.vintage ? ` (${esc(t(rep.lens.vintage))})` : ""}.</p>
         <button class="btn yr-lens" data-lens="${esc(rep.lens.id)}">${icon("layers", "🗺️", { size: 14 })}${esc(t("Related map: {name} lens", { name: t(rep.lens.name) }))}</button></div>` : ""}
-      ${advisorButtons(rep.key)}`;
-  }
-
-  // "Open advisor" buttons (ext/advisors): a full dashboard on the report's subject.
-  function advisorButtons(key) {
-    const list = advisorApp() ? ADVISOR_FOR[key] || [] : [];
-    if (!list.length) return "";
-    return `<div class="yr-foot yr-adv">${list.map((a) => `<button class="btn yr-advisor" data-advisor="${esc(a.id)}"${a.industry ? ` data-industry="${esc(a.industry)}"` : ""}
-      title="${esc(t("Open the {name} advisor: charts, tables and the map linked together", { name: a.label.replace(/ \(.*\)$/, "") }))}">${icon("g-people", "👥", { size: 14 })}${esc(t("Open advisor: {name}", { name: a.label }))}</button>`).join("")}</div>`;
+`;
   }
 
   // The ranking's hint, plus (on the Provinces tab) which provinces are ranked.
@@ -472,10 +452,6 @@ export function createReports(opts) {
       const bars = root.querySelector(".yr-bars");
       if (bars) bars.innerHTML = barsHtml(current.rep.breakdown, expanded);
       root.querySelector("[data-more]")?.focus();
-      return true;
-    }
-    if (b.dataset.advisor) {
-      advisorApp()?.setMode("advisor", { id: b.dataset.advisor, ...(b.dataset.industry ? { industry: b.dataset.industry } : {}) });
       return true;
     }
     if (b.dataset.lens) { opts.onLens?.(b.dataset.lens); return true; }

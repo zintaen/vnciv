@@ -194,7 +194,7 @@ export const popLine = (o, extra = "") =>
 
 /**
  * Fill and show the panel.
- * spec: {kind: "city"|"state" (a province), stripe, title, sub, headExtra, sections: [{title, html}], foot, onClose, onPedia, wire(panel)}
+ * spec: {kind: "city"|"state" (a province), stripe, title, sub, headExtra, sections: [{title, html}], foot, onClose, wire(panel)} (sources: 📊 Số liệu › Nguồn, its one opener)
  */
 export function showPanel(spec) {
   const panel = panelEl();
@@ -205,22 +205,17 @@ export function showPanel(spec) {
     <div class="cp-head">
       <div class="stripe" style="background:${spec.stripe}"></div>
       <button class="icon-btn cp-close" aria-label="${t("Close panel (Esc)")}" title="${t("Close (Esc)")}">${icon("close", "✕", { size: 13 })}</button>
-      <button class="icon-btn cp-share" data-share aria-haspopup="dialog" aria-label="${t("Share & download")}" title="${t("Share & download")}">${icon("share", "🔗", { size: 14 })}</button>
       <div class="cp-kind">${spec.kindLabel ?? (spec.kind === "state" ? t("Province") : t("City"))}</div>
       <h2 class="cp-name">${spec.titleHtml ?? esc(spec.title)}</h2>
       ${spec.sub ? `<div class="cp-full">${spec.sub}</div>` : ""}
       ${spec.headExtra || ""}
     </div>
     ${spec.sections.filter(Boolean).map((s) => `<section class="cp-section"><h3>${s.title}</h3>${s.html}</section>`).join("")}
-    <div class="cp-foot">${spec.foot || ""} <a href="#" data-pedia>${t("Data sources")} ›</a></div>`;
+    <div class="cp-foot">${spec.foot || ""}</div>`;
   panel.hidden = false;
   panel.scrollTop = 0;
   document.body.classList.add("panel-open");
   panel.querySelector(".cp-close").onclick = spec.onClose;
-  panel.querySelector("[data-pedia]").onclick = (e) => {
-    e.preventDefault();
-    spec.onPedia?.();
-  };
   spec.wire?.(panel);
 }
 

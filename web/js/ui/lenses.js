@@ -185,13 +185,13 @@ export function initLensDock(opts) {
     };
     const lensHtml = sec({ id: "base", name: "Base map", icon: "terrain" }, [TERRAIN])
       + groups.map((g) => sec(g, lenses.filter((l) => (g.id === "__other" ? !known.has(l.group) : l.group === g.id)))).join("");
-    // A setting with options (app.ui.addMapToggle options: the palette, the language) is a radio row, not a switch.
+    // A setting with options (app.ui.addMapToggle options: the palette) is a radio row, not a switch.
     const radio = (x) => `<div class="ml-radio" role="radiogroup" aria-label="${esc(x.label)}"${x.title ? ` title="${esc(x.title)}"` : ""}>
         <span class="ml-radio-h"><span class="ml-ic">${tglyph(x.icon, 16)}</span><span class="ml-lbl">${esc(x.label)}</span></span>
         <span class="ml-opts">${x.options.map((o) => `<button type="button" class="ml-opt" role="radio" aria-checked="${String(x.value) === o.value}"
           data-toggle="${esc(x.id)}" data-value="${esc(o.value)}">${esc(o.label)}</button>`).join("")}</span></div>`;
     // An action row (addMapToggle action: true) opens a panel: a button, not a switch.
-    const act = (x) => `<button type="button" class="ml-row ml-act${x.on ? " on" : ""}" aria-pressed="${x.on}" data-toggle="${esc(x.id)}"
+    const act = (x) => `<button type="button" class="ml-row ml-act${x.on ? " on" : ""}" aria-pressed="${x.on}" data-toggle="${esc(x.id)}" data-opens="${esc(x.id)}"
         ${x.title ? `title="${esc(x.title)}"` : ""}><span class="ml-ic">${tglyph(x.icon, 16)}</span><span class="ml-lbl">${esc(x.label)}</span><span class="ml-go" aria-hidden="true">›</span></button>`;
     // modelled / illustrative layers carry their badge (app/provenance.js); measured ones stay plain
     const nat = (x) => (x.nature && x.nature !== "measured" ? natureBadge(x.nature, x.natureNote) : "");

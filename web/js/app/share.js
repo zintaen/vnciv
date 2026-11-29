@@ -1,6 +1,6 @@
 // "Chia sẻ & tải về / Share & download" popover: copy a link to the current view, download a 1600×900 PNG of it with a
-// caption strip, embed it; ext/video adds the 15-second video (after the image) and ext/analysis the data download
-// (CSV, JSON, after Embed).
+// caption strip, embed it; ext/video adds the 15-second video (after the image). (The data's CSV / JSON downloads are
+// 📊 Số liệu › Tải về only: one place opens each feature, Anh 2026-11-30.)
 import { drawIcon, hasIcon } from "../icons.js";
 import { icon } from "../ui/icon.js";
 import { t, lang } from "../i18n.js";
@@ -337,7 +337,7 @@ export function initShare(opts) {
     <div class="sp-title">${t("Share & download")}</div>
     <button class="sp-item" data-act="copy">${icon("share", "🔗", { size: 16 })}<span>${t("Copy link")}</span></button>
     <button class="sp-item" data-act="image">${icon("terrain", "🖼️", { size: 16 })}<span>${t("Download image")} <span class="muted">1600×900 PNG</span></span></button>
-    <button class="sp-item" data-act="embed">${icon(null, "</>", { size: 16 })}<span>${t("Embed")} <span class="muted">${t("in a website")}</span></span></button>
+    <button class="sp-item" data-act="embed" data-opens="embed">${icon(null, "</>", { size: 16 })}<span>${t("Embed")} <span class="muted">${t("in a website")}</span></span></button>
     <div class="sp-status" role="status" aria-live="polite"></div>
     <input class="sp-url" type="text" readonly hidden aria-label="${t("Link to this view")}">`;
   const status = pop.querySelector(".sp-status");
@@ -372,12 +372,7 @@ export function initShare(opts) {
     if (restoreFocus && restore && document.contains(restore)) restore.focus();
   }
   btn.addEventListener("click", () => (pop.hidden ? open() : close()));
-  // Any other button marked data-share opens it beside itself (the selection panel's head: on phones its sheet covers
-  // the bottom row's ⋯, the only other way to Share).
-  document.addEventListener("click", (e) => {
-    const b = e.target.closest?.("[data-share]");
-    if (b) pop.hidden || anchor !== b ? open(b) : close();
-  });
+  // (Share has one opener, the ⋯ menu's item: the panels' 🔗 buttons went, Anh 2026-11-30.)
   document.addEventListener("pointerdown", (e) => {
     if (!pop.hidden && !pop.contains(e.target) && !btn.contains(e.target) && !anchor?.contains(e.target)) close(false);
   });

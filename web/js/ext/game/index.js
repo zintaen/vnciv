@@ -11,7 +11,6 @@ const CSS = `
 .gm-chip .cond-btn b { color: var(--gold-bright, #f0c040); }
 .gm-chip .cond-more { min-width: 200px; }
 .gm-chip ul { margin: 4px 0 8px; padding: 0 0 0 16px; font-size: 12px; }
-.gm-chip .gm-go { width: 100%; }
 `;
 
 export function install(app) {
@@ -48,7 +47,6 @@ export function install(app) {
       chip = document.createElement("div");
       chip.className = "panel cond-chip gm-chip";
       (document.getElementById("conditions") || document.body).appendChild(chip);
-      chip.addEventListener("click", (e) => { if (e.target.closest(".gm-go")) open(); });
     }
     if (chip) {
       chip.hidden = n <= 0;
@@ -56,8 +54,7 @@ export function install(app) {
       const name = (abbr) => app.data.states.find((s) => s.abbr === abbr)?.name || abbr;
       const open0 = chip.querySelector(".cond-btn")?.getAttribute("aria-expanded") === "true";
       chip.innerHTML = `<button type="button" class="cond-btn" aria-expanded="${open0}" title="${esc(t("Players in the role-play mode right now (no names: a count per home province)"))}">👥 <b>${int(n)}</b> ${esc(t("exploring"))}</button>`
-        + `<div class="cond-more"${open0 ? "" : " hidden"}><div class="muted">${esc(t("Home provinces of the explorers online"))}</div><ul>${top.map(([a, c]) => `<li>${esc(name(a))}: ${int(c)}</li>`).join("")}</ul>`
-        + `<button type="button" class="btn gm-go">🎮 ${esc(t("Role-play (game)"))}</button></div>`;
+        + `<div class="cond-more"${open0 ? "" : " hidden"}><div class="muted">${esc(t("Home provinces of the explorers online"))}</div><ul>${top.map(([a, c]) => `<li>${esc(name(a))}: ${int(c)}</li>`).join("")}</ul></div>`; // (no 🎮 button here: the top bar's is the one way in)
     }
     placeDots();
     app.requestDraw?.();

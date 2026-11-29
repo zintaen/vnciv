@@ -1,8 +1,8 @@
-// First-visit welcome card: what the map is, three pointers, and two ways in ("▶ Fly over Vietnam" starts the camera
-// tour, "Explore on my own" closes the card). Shown once per browser (localStorage, any storage error = treat as seen
+// First-visit welcome card: what the map is, four pointers and one button that closes it. (Its "▶ Fly over Vietnam"
+// went, Anh 2026-11-30: the flight is a card in 🎬 Hành trình, each feature's one opener; the card names it instead.) Shown once per browser (localStorage, any storage error = treat as seen
 // so a locked-down browser is never nagged), never over a link that carries a view (main.js checks the hash) and
 // never in automated runs (navigator.webdriver), so tests and the QA tours see the plain map. When it closes it emits
-// app "welcome:done" {tour} (window.__app), after the tour has started if that was the choice (ext/guide follows it).
+// app "welcome:done" {tour: false} (window.__app; ext/guide follows it).
 import { esc } from "../format.js";
 import { t } from "../i18n.js";
 import { cyberskillUrl } from "./brand.js";
@@ -19,8 +19,8 @@ function seen() {
   }
 }
 
-/** Shows the card when it should; returns {isOpen, close()} while it is up, else null. tour: () => start it, or null. */
-export function maybeWelcome({ tour }) {
+/** Shows the card when it should; returns {isOpen, close()} while it is up, else null. */
+export function maybeWelcome() {
   if (navigator.webdriver || seen()) return null;
   const modal = document.createElement("div");
   modal.className = "modal welcome";
@@ -31,27 +31,25 @@ export function maybeWelcome({ tour }) {
         <li><span aria-hidden="true">🔍</span>${esc(t("Search any province, commune, island or airport (press /)."))}</li>
         <li><span aria-hidden="true">🗺</span>${esc(t("The Map button colours the country by a theme and turns layers on."))}</li>
         <li><span aria-hidden="true">📅</span>${esc(t("The year bar steps the map through the years."))}</li>
+        <li><span aria-hidden="true">🎬</span>${esc(t("Journeys: one-minute films over the map, from a flight over Vietnam to its history."))}</li>
       </ul>
       <div class="wc-actions">
-        ${tour ? `<button type="button" class="btn wc-tour"><span aria-hidden="true">▶</span> ${esc(t("Fly over Vietnam (2 min)"))}</button>` : ""}
-        <button type="button" class="btn wc-explore">${esc(t("Explore on my own"))}</button>
+        <button type="button" class="btn wc-explore">${esc(t("Start exploring"))}</button>
       </div>
       <p class="wc-maker"><a href="${esc(cyberskillUrl("welcome"))}" target="_blank" rel="noopener"><img src="img/brand/cyberskill-logo-mark-gold.svg" width="16" height="16" alt="">${esc(t("A CyberSkill product"))}</a></p>
     </div>`;
   document.body.appendChild(modal);
   const card = modal.querySelector(".welcome-card");
   let open = true;
-  const close = (withTour = false) => {
+  const close = () => {
     if (!open) return;
     open = false;
     modal.remove();
     document.getElementById("map")?.focus({ preventScroll: true });
-    if (withTour) tour();
-    window.__app?.emit?.("welcome:done", { tour: withTour });
+    window.__app?.emit?.("welcome:done", { tour: false });
   };
   modal.addEventListener("click", (e) => {
     if (e.target === modal || e.target.closest(".wc-explore")) close();
-    else if (e.target.closest(".wc-tour")) close(true);
   });
   modal.addEventListener("keydown", (e) => {
     if (e.key === "Escape") { e.preventDefault(); close(); return; } // (handled here: main's Esc chain sees defaultPrevented)
@@ -62,6 +60,6 @@ export function maybeWelcome({ tour }) {
     else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
     else if (!f.includes(document.activeElement)) { e.preventDefault(); first.focus(); }
   });
-  (card.querySelector(".wc-tour") || card.querySelector(".wc-explore")).focus();
+  card.querySelector(".wc-explore").focus();
   return { get isOpen() { return open; }, close: () => close() };
 }

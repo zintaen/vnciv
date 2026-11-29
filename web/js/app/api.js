@@ -388,7 +388,8 @@ export function createEscStack() {
  *     frame your own view instead.
  *   undock(side)            hide and empty that dock
  *   dockWidth(side) → px    its current width (0 when hidden)
- *   addTopButton({id, icon, label, onClick, title, menu, section}) → HTMLButtonElement
+ *   addTopButton({id, icon, label, onClick, title, menu, section, opens}) → HTMLButtonElement (opens: the feature id
+ *     it opens, as data-opens; each feature has one visible opener, tools/regress.py "one opener")
  *     The top bar has four buttons (phase J): the slots #btn-game, #btn-journeys, #btn-data (SLOTS below) and the ⋯
  *     menu. An id that names a slot claims it: the slot keeps its own icon and label, takes `onClick` and `title`, and
  *     a click made before the claim is replayed now (`menu` / `section` are ignored). Any other id becomes an item of
@@ -481,7 +482,7 @@ export function createUi(app, { toast, onLayout, sheets = null, onSlotWait = nul
       onSlotWait?.(id);
     });
   }
-  function addTopButton({ id, icon: ic, label = "", onClick, title = "", section = "" } = {}) {
+  function addTopButton({ id, icon: ic, label = "", onClick, title = "", section = "", opens = "" } = {}) {
     const slot = slots.get(id);
     if (slot) {
       slot.run = onClick || null;
@@ -503,6 +504,7 @@ export function createUi(app, { toast, onLayout, sheets = null, onSlotWait = nul
     const glyph = ic ? (hasIcon(ic) ? icon(ic, "•", { size: 15 }) : `<span class="emoji" aria-hidden="true">${esc(ic)}</span>`) : "";
     b.innerHTML = `${glyph}${label ? `<span class="lbl">${esc(label)}</span>` : ""}`;
     if (onClick) b.addEventListener("click", (e) => onClick(e, b));
+    if (opens) b.dataset.opens = opens;
     // Menu items go at the end of their section (MENU_SECTIONS), in the order they were added.
     b.setAttribute("role", "menuitem");
     const sec = list.querySelector(`.tbm-g[data-section="${section || MENU_DEFAULT[id] || "map"}"]`) || list;
@@ -691,7 +693,7 @@ export const GROUPS = { display: "Display", transport: "Transport", energy: "Ene
 // on, so a reloaded Clean link (Living tiles back on) still shows Clean.
 export const PRESET_KEEP = ["military", "motion"];
 // The Display settings, in this order in the panel (others registered in "display" follow).
-export const DISPLAY_ORDER = ["motion", "atmos-sound", "daynight", "hexlife", "palette", "lang"];
+export const DISPLAY_ORDER = ["motion", "atmos-sound", "daynight", "hexlife", "palette"];
 const LIVELY = ["roads", "rail", "hubs", "rivers", "wonders", "places", "traffic", "ambient", "trees", "homes", "seasons", "boats", "tet", "weather", "wind", "lightning", "street",
   // phase I "the whole country alive" (flows, land, people); land-farms stays for Everything (small, mostly illustrative)
   "flows-roads", "flows-water", "flows-ports", "land-industry", "land-power", "land-canopy", "land-mist", "land-water",

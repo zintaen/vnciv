@@ -44,7 +44,6 @@
   <link rel="modulepreload" href="js/world.js">
   <link rel="modulepreload" href="js/render/map.js">
   <link rel="modulepreload" href="js/render/banners.js">
-  <link rel="modulepreload" href="js/ui/topbar.js">
   <link rel="modulepreload" href="js/ui/tooltip.js">
   <link rel="modulepreload" href="js/ui/lenses.js">
   <link rel="modulepreload" href="js/ui/cityPanel.js">
@@ -107,27 +106,26 @@
 <body>
   <header id="topbar">
     <div class="brand" title="Việt Nam"><svg class="brand-emblem" aria-hidden="true" viewBox="0 0 30 20" width="27" height="18"><rect width="30" height="20" fill="#DA251D"/><polygon fill="#FFFF00" points="15,4 16.35,8.15 20.71,8.15 17.18,10.71 18.53,14.85 15,12.29 11.47,14.85 12.82,10.71 9.29,8.15 13.65,8.15"/></svg><span class="brand-text">Việt Nam</span></div>
-    <div id="yields" class="yields" role="group" aria-label="National yields"></div>
     <div class="spacer"></div>
     <div class="search" role="search">
       <span class="search-ic" aria-hidden="true"></span>
-      <input id="search-input" type="search" placeholder="Search" autocomplete="off" spellcheck="false"
-        role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="search-results" aria-label="Search places, themes, stories… (/ or Ctrl K)">
+      <input id="search-input" data-opens="search" type="search" placeholder="Search" autocomplete="off" spellcheck="false"
+        role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="search-results" aria-label="Search places, themes, layers… (/ or Ctrl K)">
       <kbd class="search-kbd" aria-hidden="true">/</kbd>
     </div>
     <!-- The four primary buttons (phase J, docs/DATA_CONTRACTS.md "Top bar"): Nhập vai, Hành trình, Số liệu (slots the
          extensions claim with app.ui.addTopButton; main.js / app/api.js give them their icon and label) and the ⋯ menu
          (Share & download, Help, Language, the author; other extensions' items). -->
     <div class="tb-primary">
-      <button id="btn-game" class="btn tb-slot tb-game" type="button"></button>
-      <button id="btn-journeys" class="btn tb-slot" type="button"></button>
-      <button id="btn-data" class="btn tb-slot" type="button"></button>
+      <button id="btn-game" data-opens="game" class="btn tb-slot tb-game" type="button"></button>
+      <button id="btn-journeys" data-opens="journeys" class="btn tb-slot" type="button"></button>
+      <button id="btn-data" data-opens="data" class="btn tb-slot" type="button"></button>
       <div class="tb-menu">
-        <button id="btn-more" class="btn" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="tb-menu-list"></button>
+        <button id="btn-more" data-opens="more" class="btn" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="tb-menu-list"></button>
         <div id="tb-menu-list" class="panel tb-menu-list" role="menu" aria-labelledby="btn-more" hidden>
-          <button id="btn-share" class="btn" role="menuitem" data-section="share" aria-haspopup="dialog" aria-expanded="false" aria-label="Share this view" title="Share: copy a link or download an image"></button>
-          <button id="btn-help" class="btn" role="menuitem" data-section="app" aria-haspopup="dialog" aria-label="Help" title="Help (?)"></button>
-          <button id="btn-lang" class="btn" role="menuitem" data-section="app" aria-label="Language"></button>
+          <button id="btn-share" data-opens="share" class="btn" role="menuitem" data-section="share" aria-haspopup="dialog" aria-expanded="false" aria-label="Share this view" title="Share: copy a link or download an image"></button>
+          <button id="btn-help" data-opens="help" class="btn" role="menuitem" data-section="app" aria-haspopup="dialog" aria-label="Help" title="Help (?)"></button>
+          <button id="btn-lang" data-opens="lang" class="btn" role="menuitem" data-section="app" aria-label="Language"></button>
         </div>
       </div>
     </div>
@@ -147,14 +145,14 @@
     <div id="lens-dock" class="panel lens-dock" role="toolbar" aria-label="Map lenses">
       <button id="btn-res" class="lens-btn res-toggle" aria-pressed="true" aria-label="Resources on tiles (R)" title="Show or hide resources on tiles (R)" hidden></button>
       <div id="lens-quick" class="lens-quick"></div>
-      <button id="btn-lenses" class="lens-btn lens-more" aria-haspopup="dialog" aria-expanded="false" aria-controls="lens-picker"></button>
+      <button id="btn-lenses" data-opens="map" class="lens-btn lens-more" aria-haspopup="dialog" aria-expanded="false" aria-controls="lens-picker"></button>
       <!-- phones only (CSS): the bottom row is Map · search · Journeys · Role-play · More (the top bar keeps only the
-           flag and the yields); search opens the top bar's box, Journeys and Role-play click their top-bar slots, More
+           flag); search opens the top bar's box, Journeys and Role-play click their top-bar slots, More
            opens the same menu, which then also holds Data and the minimap (main.js) -->
-      <button id="btn-search-b" class="lens-btn dock-ic" type="button" aria-controls="search-input" aria-label="Search places, themes, stories…" title="Search"></button>
-      <button id="btn-journeys-b" class="lens-btn dock-pill" type="button"></button>
-      <button id="btn-game-b" class="lens-btn dock-pill dock-game" type="button"></button>
-      <button id="btn-more-b" class="lens-btn dock-ic" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="tb-menu-list" aria-label="More" title="More"></button>
+      <button id="btn-search-b" data-opens="search" class="lens-btn dock-ic" type="button" aria-controls="search-input" aria-label="Search places, themes, layers…" title="Search"></button>
+      <button id="btn-journeys-b" data-opens="journeys" class="lens-btn dock-pill" type="button"></button>
+      <button id="btn-game-b" data-opens="game" class="lens-btn dock-pill dock-game" type="button"></button>
+      <button id="btn-more-b" data-opens="more" class="lens-btn dock-ic" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="tb-menu-list" aria-label="More" title="More"></button>
     </div>
     <div id="turn" class="turn panel" role="group" aria-label="Timeline"></div>
     </div>

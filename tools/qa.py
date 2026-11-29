@@ -71,12 +71,12 @@ with sync_playwright() as p:
         check(pg, label)
         if shots and label in ("home", "advisor military", "advisor commerce", "cityview 34", "province KHO"):
             pg.screenshot(path=str(shots / f"qa_{label.replace(' ', '_')}.png"))
-    # top-bar reports, help, Almanac pages, map toggles, search, share
+    # national reports, help, Almanac pages, map toggles, search, share
     pg.goto("about:blank")
     pg.goto(BASE + "?lang=" + LANG)
     pg.wait_for_timeout(2500)
-    for key in pg.eval_on_selector_all("[data-report]", "els => els.map(e => e.dataset.report)"):
-        pg.click(f'[data-report="{key}"]')  # 📊 Số liệu, its National tab on that stat
+    for key in pg.evaluate("__app.reports.stats().map((d) => d.key)"):  # 📊 Số liệu, its National tab on each stat
+        pg.evaluate(f"__app.analysis.open('nation', {{stat: '{key}'}})")
         pg.wait_for_timeout(800)
         check(pg, f"report {key}")
     pg.keyboard.press("Escape")

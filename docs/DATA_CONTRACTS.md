@@ -1043,9 +1043,9 @@ advisor's "show roads, rail and forts" button; false if no toggle has that id (y
 preset is on (the colour-blind palette, high contrast, table view). `app.ui.applyPreset("clean" | "lively" |
 "everything") → bool` applies a preset from code exactly as its button does (the guide's palette and checklist).
 Group `display` holds **settings, not layers** (round 16 coherence #6): Hiệu ứng / Effects, Âm thanh / Sound, Ngày – đêm,
-Ô sống động, Bảng màu / Colour palette and Ngôn ngữ / Language, in that order (`DISPLAY_ORDER`), as the panel's **last**
+Ô sống động and Bảng màu / Colour palette, in that order (Language is the ⋯ menu's item only) (`DISPLAY_ORDER`), as the panel's **last**
 section. They are never counted on the Map button and presets never touch them (day–night stays in `layers=` for old
-links). `options: [{value, label}]` makes a toggle a radio row (the palette: default / cvd / hc; the language): `get()`
+links). `options: [{value, label}]` makes a toggle a radio row (the palette: default / cvd / hc): `get()`
 → its value, `set(value)`, `app.ui.setMapToggle(id, value)`, never in the hash; `mapToggles()` adds `value`.
 `action: true` makes it a button row that opens a panel (a switch never opens one: the season calendar): a click calls
 `set(!get())`, `get()` shows it pressed; never in the hash, never counted, presets skip it.
@@ -1063,12 +1063,19 @@ themselves. Legacy `app.on("escape")` handlers still run, but only when nothing 
 `<div class="panel cond-chip"><button class="cond-btn" aria-expanded>…</button><div class="cond-more" hidden>…</div>`;
 main.js opens one chip's details at a time (a click elsewhere or Esc closes them). The row is the `tl` slot's first item of the layout manager (see Layout): register a floating panel there instead of placing it by hand.
 
-**Top bar (phase J).** Flag · yields row · search · four primary buttons, in this order: `#btn-game` "🎮 Nhập vai /
+**One feature, one opener (Anh, 2026-11-30).** Every feature has exactly one visible control that opens it; the
+phone layout's twins of a hidden top-bar control (`#btn-*-b`, `#btn-data-m`) count as that control. Openers carry
+`data-opens="<feature>"` (`app.ui.addTopButton({…, opens})`); tools/regress.py "one opener" fails when one value is on
+two visible elements (desktop, phone, role-play) or when a removed second opener comes back (`GONE`). Keyboard
+shortcuts and hash links are not openers. Search finds places and data (themes, layers, presets, history events, a
+year), never a feature. In-feature navigation (a hub tab, a journey's end card to another journey) is not an opener.
+**Top bar (phase J).** Flag · search · four primary buttons, in this order: `#btn-game` "🎮 Nhập vai /
 Role-play" (accent colour; a badge with the live online count while `app.game.counts.total` > 0), `#btn-journeys` "🎬
 Hành trình / Journeys", `#btn-data` "📊 Số liệu / Data", `#btn-more` "⋯" (a WAI-ARIA menu: Chia sẻ & tải về, Trợ giúp,
 Ngôn ngữ, Ủng hộ / Tác giả; on phones also Số liệu and the minimap). The three slots are static in index.html
 (`.tb-primary`, space reserved from the first paint: no layout shift); main.js gives them their icon and short label.
-The Map (layers) button stays in the bottom row. Phones: the top bar keeps the flag and the yields; the bottom row is
+The Map (layers) button stays in the bottom row. Phones: the top bar keeps the flag and the name (no national figures in the top bar since 2026-11-30: they are
+📊 Số liệu › Toàn quốc); the bottom row is
 `#btn-lenses` 🗺 Bản đồ · `#btn-search-b` 🔍 · `#btn-journeys-b` 🎬 · `#btn-game-b` 🎮 · `#btn-more-b` ⋯ (the two middle
 ones click their top-bar slot).
 **Claiming a slot.** `app.ui.addTopButton({id: "btn-game" | "btn-journeys" | "btn-data", onClick, title})` fills that slot
@@ -1148,8 +1155,8 @@ shows "Bản mới — tải lại" and its button activates the new build and r
 
 **Search** (one box, round 16): the top-bar box (`#search-input`; `/` and Ctrl K / ⌘K focus it) lists places first
 ("Địa danh / Place names": the entries below), then the groups `app.search.setGroups(fn)` supplies (ext/guide
-`palette.js`: Chủ đề / Themes, Lớp bản đồ / Map layers, Câu chuyện / Stories & compare, Lịch sử / History, Công cụ &
-thao tác / Tools & actions, Năm / Year; a bare 4-digit year puts its Year row first). `fn(raw) → [{key, label, items:
+`palette.js`: Chủ đề / Themes, Lớp bản đồ / Map layers, Lịch sử / History (events: fly there), Công cụ &
+thao tác / Tools & actions (whole-country view, presets), Năm / Year; no rows that open a feature; a bare 4-digit year puts its Year row first). `fn(raw) → [{key, label, items:
 [{label, sub?, icon?, run()}]}]`. Each group shows 5 rows and a "Thêm N kết quả / N more" row that opens up to 40.
 One combobox + listbox (option groups); ↑ ↓ Enter, Esc clears then closes. `app.search.addEntries([{name, label?, sub, kind, icon?, emoji?, pop?, pick(), at?, line?, box?}]) →
 remove()`. After `pick()` runs, main marks the place on the map (pin, pulsing ring, floating `label`) until the next
@@ -1365,8 +1372,8 @@ Each lives in `web/js/ext/<name>/`, adds its toggles with `app.ui.addMapToggle` 
   once at its key frame by `render/snapshot.js`, terrain, cached in localStorage `vnciv-jprev:2:<lang>:<id>:<shots>`),
   search (accents ignored) and category chips. End: "Chơi tiếp trong Nhập vai" (`app.game.open({city})` with the role-play
   scene nearest the journey's last framed place: the game opens where the player is and suggests the trip, no teleport),
-  "Tải video 15 giây" (`app.video.open(el, {kind: "journey", opt: id})`), again, other journeys, and the old chapter
-  endings (fly-along, Season calendar, travel times, the 1976 borders). Optional soundtrack (ext/timelapse/sound.js,
+  again, other journeys, and the old chapter endings (fly-along, the 1976 borders). (The video is Share & download's
+  item, which picks the journey on screen; the Season calendar is the Map panel's row.) Optional soundtrack (ext/timelapse/sound.js,
   synthesised; off until pressed). Mode `story`; top-bar slot `btn-journeys`. Hash `journey=<id>&js=<shot, 1-based>`;
   the old `story=<chapter>&step=n`, `tour=1` and `borders=<frame | year>` open the same place and are rewritten.
   Handles: `app.journeys` (`list`, `byId`, `open(id, {at, frame, still})`, `close`, `openLibrary`, `prepare`, `play`,
@@ -1449,14 +1456,14 @@ Each lives in `web/js/ext/<name>/`, adds its toggles with `app.ui.addMapToggle` 
 
 ## Phase F, guide and analysis
 
-- **Welcome → guide.** app/welcome.js emits `app.emit("welcome:done", {tour})` when the first-visit card closes
-  (`tour: true` when "Fly over Vietnam" was picked, after the tour has started); ext/guide follows it with its
+- **Welcome → guide.** app/welcome.js emits `app.emit("welcome:done", {tour: false})` when the first-visit card closes
+  (its one button, "Bắt đầu khám phá / Start exploring"; the flight is 🎬 Hành trình's card); ext/guide follows it with its
   "3 điều nên thử / 3 things to try" checklist. `app.guide = {tip(id), checklist(), resetTips(), hideTip}`: a feature's
   first-use tip, the checklist again from the top, every tip once more (Help → "Bắt đầu / Getting started" calls the last two). `palette.js` is the index behind the search box's non-place groups (see **Search**; the
   separate Ctrl K dialog and "Tìm mọi thứ" menu item were merged into the one box in round 16). localStorage
   `vnciv-guide` = `{seen: [tip ids], try: {done: [], closed}}`.
 - **analysis** = **"📊 Số liệu / Data"** (phase J: the former "Dữ liệu & so sánh" hub, the national reports that were
-  a popover under the yields row, and the Almanac that was a dialog, in one left dock; the top bar's `#btn-data` slot):
+  a popover under the top bar's yields row (gone since 2026-11-30), and the Almanac that was a dialog, in one left dock; the top bar's `#btn-data` slot):
   `app.analysis = {open(view, opts), legacy(v), download(lensId, opts), view, stat, themes(), split}`. Six tabs
   (`.an-tabs`, buttons with `aria-pressed`): **Toàn quốc** `"nation"` (a national stat: population, the yields,
   unemployment, `opts.stat`; ui/yieldReport.js `createReports` → `app.reports = {build, html, click, keydown, stats}`,
@@ -1471,15 +1478,16 @@ Each lives in `web/js/ext/<name>/`, adds its toggles with `app.ui.addMapToggle` 
   `s=<series>` when no lens, `tb=1` the table), `an=scatter&x=<id>&y=<id>`, `an=pair&pp=A,B`,
   `an=split&cmp=<lens|terrain>~<year|now>`, `an=download`, `an=sources&pg=<about|yields|provinces|terrain|lenses|resources|sources>`,
   and `lv=63|34`. Old links: `an=overview` opens `nation`; `almanac=<page>` / `pedia=<page>` open `sources` and are
-  rewritten as `an=sources&pg=`. Entry points: `#btn-data` (the selected place's charts, else Toàn quốc), the yields
-  row (each stat opens Toàn quốc on it and shows pressed; a second click closes), `app.pedia.open(page)` (the panels'
-  "Nguồn số liệu ›" link, the advisors' source links), the province panel's "📈 Biểu đồ" / "⇆ So sánh với…" tabs, one
-  "Xếp hạng / bảng ›" legend link (none on Terrain), the Share popover's "Tải dữ liệu" (the Download tab), search.
+  rewritten as `an=sources&pg=`. One entry point (2026-11-30): `#btn-data` (phones `#btn-data-m` in ⋯): the selected place's charts, else Toàn quốc;
+  So sánh › Hai tỉnh starts from the selected province, Xếp hạng from the map's theme. `app.pedia.open(page)` is
+  called from inside the hub's own flow (the advisors' source links). The yields row, the panels' "Nguồn số liệu ›",
+  "📈 Biểu đồ" / "⇆ So sánh với…" tabs and charts button, the legend's "Xếp hạng / bảng ›", City View's "Mở trong Số
+  liệu", the Share popover's "Tải dữ liệu" and the search rows were second openers and are gone.
   A click before the extension has installed is replayed (`app.emit("analysis:ready")`). `app.tableView = {open(),
   close()}` (the old table view) opens the rank table for the current lens and returns false on Terrain. ext/tableview
   keeps only the palettes.
 - **Province panel tabs** (ui/statePanel.js): `addStateTab({id, order, icon, label, title?, pane?(el, idx), run?(idx)})`
-  → remove; `showStateTab(id)` ("data" = the figures). "Số liệu" first, then chart (20), compare (30), ask (40).
+  → remove; `showStateTab(id)` ("data" = the figures). "Số liệu" first, then ask (40) (the chart / compare tabs went with the data hub's second openers).
 
 ## Phase F, depth stream (exports, budget revenue, travel time, province guides)
 

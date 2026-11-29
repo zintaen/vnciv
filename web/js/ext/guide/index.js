@@ -111,7 +111,8 @@ export function install(app) {
   // --- "3 things to try" ----------------------------------------------------------------------------------------------
   const TRY = [
     { id: "hex", text: "Click a tile on the map", go: tryHex },
-    { id: "yagi", text: "Watch Typhoon Yagi (story)", go: () => app.story?.open({ kind: "chapter", ch: "yagi", i: 0 }) },
+    // (no "Try it" here: 🎬 Hành trình is the journeys' one opener, Anh 2026-11-30; the line names it)
+    { id: "yagi", text: "Watch a journey: 🎬 Journeys, Typhoon Yagi", go: null },
     { id: "everything", text: "Try the Everything view", go: tryEverything },
   ];
   let card = null;
@@ -153,7 +154,7 @@ export function install(app) {
   function checkTry() {
     if (mem.try.closed) return;
     if (app.ui.mapPreset?.() === "everything") done("everything");
-    if (app.mode === "story" && app.story?.view?.kind === "chapter") done("yagi");
+    if ((app.mode === "story" && app.story?.view?.kind === "chapter") || app.journeys?.current) done("yagi");
   }
   app.on("hexcard", () => done("hex"));
   app.on("select", (s) => { if (s) done("hex"); });
@@ -164,7 +165,7 @@ export function install(app) {
     card.querySelector(".gd-list").innerHTML = TRY.map((x) => {
       const ok = mem.try.done.includes(x.id);
       return `<li class="${ok ? "ok" : ""}"><span class="gd-box" aria-hidden="true">${ok ? "✓" : ""}</span><span class="gd-t">${esc(t(x.text))}<span class="gd-sr">${esc(ok ? t("(done)") : "")}</span></span>
-        ${ok ? "" : `<button type="button" class="btn gd-go" data-go="${x.id}" aria-label="${esc(`${t("Try it")}: ${t(x.text)}`)}">${esc(t("Try it"))}</button>`}</li>`;
+        ${ok || !x.go ? "" : `<button type="button" class="btn gd-go" data-go="${x.id}" aria-label="${esc(`${t("Try it")}: ${t(x.text)}`)}">${esc(t("Try it"))}</button>`}</li>`;
     }).join("");
     card.querySelector(".gd-done").hidden = !all;
     if (all && !mem.try.closed) { mem.try.closed = true; save(); setTimeout(closeCard, 5000); }
@@ -187,7 +188,7 @@ export function install(app) {
     card.setAttribute("aria-labelledby", "gd-try-h");
     card.innerHTML = `<div class="gd-head"><h2 id="gd-try-h">${esc(t("3 things to try"))}</h2>
       <button type="button" class="icon-btn gd-x" aria-label="${esc(t("Hide the list (Help shows it again)"))}" title="${esc(t("Hide the list (Help shows it again)"))}">✕</button></div>
-      <ul class="gd-list"></ul><p class="gd-done" hidden>${esc(t("All done. Ctrl K finds everything else."))}</p>`;
+      <ul class="gd-list"></ul><p class="gd-done" hidden>${esc(t("All done. Search (/) finds places, themes and layers."))}</p>`;
     const map = document.getElementById("map"); // right after the map canvas (where focus is after the welcome card): the next Tab
     if (map) map.after(card); else document.body.appendChild(card);
     card.addEventListener("click", (e) => {

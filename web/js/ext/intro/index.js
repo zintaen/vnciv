@@ -143,7 +143,7 @@ export function install(app) {
     app.requestDraw();
     // The welcome card (opened by main.js meanwhile, hidden under the intro) gets the focus it asked for.
     const wc = document.querySelector(".modal.welcome");
-    (wc?.querySelector(".wc-tour") || wc?.querySelector(".wc-explore") || document.getElementById("map"))?.focus({ preventScroll: true });
+    (wc?.querySelector(".wc-explore") || document.getElementById("map"))?.focus({ preventScroll: true });
     app.emit?.("intro:done", {});
   }
 }

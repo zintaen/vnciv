@@ -5,7 +5,7 @@ import { isCapital } from "../world.js";
 import { yieldGrid, amenities, industries, economyRows, popLine, growthSpan, showPanel, hidePanel, fullName } from "./infoPanel.js";
 
 /**
- * ctx: {w, nation, onClose, onPedia, onState(stateIndex)}
+ * ctx: {w, nation, onClose, onState(stateIndex)}
  */
 export function openCityPanel(city, ctx) {
   const { w, nation } = ctx;
@@ -39,7 +39,6 @@ export function openCityPanel(city, ctx) {
     ],
     foot: `${t("The city stands for its whole former province (before the July 2025 merger).")} ${t("Each figure shows its year and is compared with Vietnam's figure for the same year (HDI and FDI 2024: NSO publishes them only for the 34 provinces since 2025). 2025 values are preliminary; GRDP 2025 is an estimate.")} ${t("Source: {src}", { src: esc(t(nation.vintage)) })}${nation.gdp_vintage ? `; GRDP: ${esc(t(nation.gdp_vintage))}` : ""}. ${esc(t(nation.currency?.note || ""))}`,
     onClose: ctx.onClose,
-    onPedia: ctx.onPedia,
     wire(panel) {
       panel.querySelectorAll("[data-state]").forEach((b) => (b.onclick = () => ctx.onState(+b.dataset.state)));
     },

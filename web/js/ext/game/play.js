@@ -71,7 +71,7 @@ class Play {
     const s = this.s;
     injectCss();
     const btn = document.createElement("button");
-    btn.type = "button"; btn.className = "gm-btn gm-qbtn"; btn.title = t("Quests, achievements and the province leaderboard (Q)");
+    btn.type = "button"; btn.className = "gm-btn gm-qbtn"; btn.dataset.opens = "game-quests"; btn.title = t("Quests, achievements and the province leaderboard (Q)");
     btn.innerHTML = `🎯 <span>${esc(t("Quests"))}</span>`;
     btn.addEventListener("click", () => this.dialog("today"));
     s.$(".gm-actions")?.prepend(btn);
@@ -265,11 +265,10 @@ class Play {
     if (!r.ok) { el.innerHTML = `<p>${esc(t("No connection to the server. Try again."))}</p>`; return; }
     const teams = r.body.teams || [], top = r.body.top || [];
     const me = s.player ? `<p>${esc(t("Your points this week: {n}, for {province}.", { n: int(this.total ?? 0), province: s.provinceName(s.player.home) }))}</p>`
-      : `<p>${esc(t("Guests play in this browser only. Sign in to earn points for your home province ({province}).", { province: home ? s.provinceName(home) : "…" }))} <button type="button" class="gm-btn" data-x="acct">🔑 ${esc(t("Account"))}</button></p>`;
+      : `<p>${esc(t("Guests play in this browser only. Sign in to earn points for your home province ({province}).", { province: home ? s.provinceName(home) : "…" }))}</p>`; // (sign in: 🔑 Account in the top row, its one opener)
     el.innerHTML = `<p class="gm-muted">${esc(t("Week {week}: teams are home provinces. Points come from trips along the travel network, landmark stamps and quests, each checked on the server (travel time, walking time, hours). Only display names and home provinces are shown.", { week: r.body.week }))}</p>${me}
       <h3 class="gm-kind">${esc(t("Province teams"))}</h3>${teams.length ? `<ol class="gm-rank">${teams.map((x) => `<li class="${x.home === home ? "gm-me" : ""}"><b>${esc(s.provinceName(x.home))}</b> · ${esc(t("{n} points", { n: int(x.pts) }))} · ${esc(t("{n} players", { n: int(x.players) }))}</li>`).join("")}</ol>` : `<p class="gm-muted">${esc(t("No points yet this week."))}</p>`}
       <h3 class="gm-kind">${esc(t("Explorers"))}</h3>${top.length ? `<ol class="gm-rank">${top.map((x) => `<li><b>${esc(x.name)}</b> (${esc(s.provinceName(x.home))}) · ${esc(t("{n} points", { n: int(x.pts) }))}</li>`).join("")}</ol>` : ""}`;
-    el.querySelector("[data-x=acct]")?.addEventListener("click", () => s.accountDialog());
   }
 
   // --- the share card -----------------------------------------------------------------------------------------------------

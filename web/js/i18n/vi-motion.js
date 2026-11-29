@@ -59,7 +59,6 @@ export default {
   "Play one day in about 20 seconds": "Xem trọn một ngày trong khoảng 20 giây",
   "Back to now": "Về hiện tại",
   "Fly over Vietnam": "Bay qua Việt Nam",
-  "a 2-minute camera tour, Lũng Cú to Cà Mau": "chuyến bay 2 phút qua bản đồ, từ Lũng Cú đến Cà Mau",
   "Facts from this map's data: see the Almanac for sources": "Số liệu lấy từ dữ liệu của bản đồ; nguồn xem trong Niên giám",
   "Previous stop (←)": "Điểm trước (←)",
   "Next stop (→)": "Điểm tiếp theo (→)",

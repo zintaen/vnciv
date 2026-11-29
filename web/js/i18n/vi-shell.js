@@ -4,9 +4,8 @@ export default {
   "Atlas VN: a living atlas of Vietnam": "Atlas VN: Atlas Việt Nam sống động",
   "A living atlas of Vietnam: data, culture, landscapes, plus a role-play trip across the country. Every number comes from public data.": "Atlas Việt Nam sống động: số liệu, văn hoá, cảnh quan, và chế độ nhập vai du lịch khắp các miền. Mọi con số đều từ dữ liệu công khai.",
   "Việt Nam": "Việt Nam",
-  "National yields": "Sản lượng quốc gia",
-  "Search places, themes, stories…": "Tìm địa danh, chủ đề, câu chuyện…",
-  "Search places, themes, stories… (/ or Ctrl K)": "Tìm địa danh, chủ đề, câu chuyện… (/ hoặc Ctrl K)",
+  "Search places, themes, layers…": "Tìm địa danh, chủ đề, lớp bản đồ…",
+  "Search places, themes, layers… (/ or Ctrl K)": "Tìm địa danh, chủ đề, lớp bản đồ… (/ hoặc Ctrl K)",
   "Share this view": "Chia sẻ góc nhìn này",
   "Share: copy a link or download an image": "Chia sẻ: sao chép liên kết hoặc tải ảnh",
   "Language": "Ngôn ngữ",
@@ -24,14 +23,12 @@ export default {
   "Hide the minimap": "Ẩn bản đồ nhỏ",
   "Search results": "Kết quả tìm kiếm",
   "Share": "Chia sẻ",
-  "Almanac": "Niên giám",
   // the top bar of phase J (app/api.js SLOTS, the ⋯ menu; main.js)
   "Role-play": "Nhập vai",
   "Journeys": "Hành trình",
   "More: share, help, language, the author": "Thêm: chia sẻ, trợ giúp, ngôn ngữ, tác giả",
   "Support the author": "Ủng hộ tác giả",
   "{n} online now": "{n} người đang chơi",
-  "Data sources": "Nguồn số liệu",
   "Almanac pages": "Các trang Niên giám",
   "Surveying the land…": "Đang khảo sát đất đai…",
 
@@ -44,7 +41,7 @@ export default {
   "(former province)": "(tỉnh cũ)",
   "Selection closed.": "Đã bỏ chọn.",
   "Press / or Ctrl K to search": "Nhấn / hoặc Ctrl K để tìm",
-  "Search: places, themes, layers, stories, history, tools": "Tìm: địa danh, chủ đề, lớp bản đồ, câu chuyện, lịch sử, công cụ",
+  "Search: places, themes, layers, history events": "Tìm: địa danh, chủ đề, lớp bản đồ, sự kiện lịch sử",
   "Resources": "Tài nguyên",
   "Could not load the map data ({error}). Check the connection and reload the page.":
     "Không tải được dữ liệu bản đồ ({error}). Hãy kiểm tra kết nối mạng và tải lại trang.",
@@ -130,8 +127,6 @@ export default {
   "all values": "mọi giá trị",
 
   // --- top bar ---
-  "Click for the report.": "Bấm để xem báo cáo.",
-  "{name}: {value}. Open the report": "{name}: {value}. Mở báo cáo",
   "Year <b>{year}</b>": "Năm <b>{year}</b>",
 
   // --- help (app/help.js) ---
@@ -287,7 +282,6 @@ export default {
   "Choose a theme and layers": "Chọn chủ đề và lớp",
   "Filter themes and layers": "Lọc chủ đề và lớp",
   "Close the Map panel": "Đóng bảng Bản đồ",
-  "Fly over Vietnam (2 min)": "Bay qua Việt Nam (2 phút)",
   "Filter this panel…": "Lọc trong bảng này…",
   "Colour by": "Tô màu theo",
   "one theme at a time": "mỗi lần một chủ đề",
@@ -312,7 +306,8 @@ export default {
   "Search any province, commune, island or airport (press /).": "Tìm bất kỳ tỉnh, xã phường, hòn đảo hay sân bay nào (phím /).",
   "The Map button colours the country by a theme and turns layers on.": "Nút Bản đồ tô màu cả nước theo một chủ đề và bật các lớp.",
   "The year bar steps the map through the years.": "Thanh Năm đưa bản đồ đi qua từng năm.",
-  "Explore on my own": "Tự khám phá",
+  "Journeys: one-minute films over the map, from a flight over Vietnam to its history.": "Hành trình: những thước phim một phút trên bản đồ, từ chuyến bay qua Việt Nam đến lịch sử.",
+  "Start exploring": "Bắt đầu khám phá",
   "Colour the map by a theme, turn on roads, rail, communes and other layers": "Tô màu bản đồ theo chủ đề, bật đường bộ, đường sắt, xã phường và các lớp khác",
   // --- CyberSkill credits (app/brand.js) ---
   "About the author, and a coffee": "Về tác giả, và một ly cà phê",

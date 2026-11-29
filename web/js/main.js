@@ -5,7 +5,6 @@ import { Camera } from "./camera.js";
 import { prepareWorld, applyLens, stateIndex } from "./world.js";
 import * as mapRender from "./render/map.js";
 import { drawBanners, resetBannerText } from "./render/banners.js";
-import { renderTopbar } from "./ui/topbar.js";
 import { showCellTooltip, showCityTooltip, showHtmlTooltip, hideTooltip } from "./ui/tooltip.js";
 import { initLensDock, formatLensValue, lensValueAt } from "./ui/lenses.js";
 import { openCityPanel, closeCityPanel } from "./ui/cityPanel.js";
@@ -129,7 +128,7 @@ const DATA_NAME = /^[a-z0-9_-]+$/;
 const snapshotModule = import("./render/snapshot.js").catch(() => null);
 
 const PANEL_W = 394; // city panel width + margins (css #city-panel)
-// The top bar's height: 40 px, two rows (74 px) on narrow desktops and tablets (style.css).
+// The top bar's height: 40 px (style.css --topbar-h).
 let topH = 0; // cached; re-read after a resize
 if (typeof addEventListener === "function") addEventListener("resize", () => { topH = 0; });
 const topbarH = () => topH || (topH = document.getElementById("topbar")?.offsetHeight || 40);
@@ -1033,7 +1032,6 @@ async function main() {
   const panelCtx = () => ({
     w, nation, states, cities,
     onClose: () => clearSelection(),
-    onPedia: () => pedia.open("Yields"),
     onState: (idx) => selectState(idx, { fly: true }),
     onCity: (city) => selectCity(city, { fly: true }),
   });
@@ -1418,8 +1416,7 @@ async function main() {
     p.focus({ preventScroll: true });
   }
 
-  // The national reports ("Toàn quốc" tab of 📊 Số liệu): the yields row opens that tab on its stat; a second click
-  // on the stat shown closes it.
+  // The national reports ("Toàn quốc" tab of 📊 Số liệu).
   const reports = createReports({
     nation, states, cities, lenses: lensFile.lenses, lensVintage: () => sources.find((s) => s.id === "nso_yearbook")?.vintage || "",
     // A row picked from a report opens the place's panel; keyboard focus follows it there.
@@ -1433,12 +1430,6 @@ async function main() {
     },
   });
 
-  document.getElementById("yields")?.addEventListener("click", (e) => {
-    const b = e.target.closest("[data-report]");
-    if (!b) return;
-    if (app.analysis?.view === "nation" && app.analysis.stat === b.dataset.report) app.setMode(null);
-    else openData("nation", { stat: b.dataset.report });
-  });
   document.getElementById("btn-help").onclick = () => help.toggle();
 
   // --- resources toggle + minimap toggle -------------------------------------------------------------------------
@@ -1467,7 +1458,7 @@ async function main() {
     if (row && typeof ResizeObserver === "function") new ResizeObserver(setH).observe(row);
     addEventListener("resize", setH);
   }
-  // Phones: the bottom row's 🎬 and 🎮 press their top-bar slots (the phone bar shows only the flag and the yields).
+  // Phones: the bottom row's 🎬 and 🎮 press their top-bar slots (the phone bar shows only the flag and the name).
   for (const id of ["btn-journeys", "btn-game"]) {
     const b = document.getElementById(`${id}-b`), top = document.getElementById(id);
     if (!b || !top) continue;
@@ -1504,14 +1495,14 @@ async function main() {
   }
   // The ⋯ menu's author item (app/donate.js's dialog). Phones: the menu also holds Data (its top-bar slot is off the
   // phone bar) and the minimap, as items shown only in the phone layout (css .m-phone).
-  if (donate) ui.addTopButton({ id: "btn-coffee", icon: "☕", label: t("Support the author"), title: t("About the author, and a coffee"), onClick: () => donate.toggle() })?.setAttribute("aria-haspopup", "dialog");
-  const phoneItem = (id, ic, label, onClick) => {
-    const b = ui.addTopButton({ id, icon: ic, label, title: label, menu: true, onClick });
+  if (donate) ui.addTopButton({ id: "btn-coffee", icon: "☕", label: t("Support the author"), title: t("About the author, and a coffee"), opens: "donate", onClick: () => donate.toggle() })?.setAttribute("aria-haspopup", "dialog");
+  const phoneItem = (id, ic, label, opens, onClick) => {
+    const b = ui.addTopButton({ id, icon: ic, label, title: label, menu: true, opens, onClick });
     if (b) { b.classList.add("m-phone"); b.parentNode.appendChild(b); }
     return b;
   };
-  phoneItem("btn-data-m", "📊", t("Data"), () => document.getElementById("btn-data")?.click());
-  const mmBtn = phoneItem("btn-minimap", "◱", t("Minimap"), () => {
+  phoneItem("btn-data-m", "📊", t("Data"), "data", () => document.getElementById("btn-data")?.click());
+  const mmBtn = phoneItem("btn-minimap", "◱", t("Minimap"), "minimap", () => {
     const on = !document.body.classList.contains("minimap-on");
     document.body.classList.toggle("minimap-on", on);
     mmBtn.setAttribute("aria-pressed", String(on)); // (shown as a checked menu item)
@@ -1547,13 +1538,7 @@ async function main() {
     get: () => motion.userEnabled,
     set: (v) => motion.setEnabled(v),
   });
-  // Language: the top-bar EN / VI button's twin in the Display settings (switching reloads with the same view).
-  ui.addMapToggle({
-    id: "lang", group: "display", label: t("Language"), icon: "🌐", hash: false,
-    options: [{ value: "vi", label: "Tiếng Việt" }, { value: "en", label: "English" }], // (each language in its own name)
-    get: () => lang,
-    set: (v) => { if (v !== lang) { url.flush(); setLang(v); } },
-  });
+  // (Language: the ⋯ menu's item is its one place; no twin in the Display settings, Anh 2026-11-30.)
 
   // --- input -----------------------------------------------------------------------------------------------------
   const hitCity = (mx, my) => hits.find((h) => mx >= h.x && mx <= h.x + h.w && my >= h.y && my <= h.y + h.h)?.city;
@@ -2044,7 +2029,12 @@ async function main() {
     requestAnimationFrame(() => requestAnimationFrame(go));
     setTimeout(() => document.hidden && el.remove(), 600); // (no frames in a background tab)
   }
-  renderTopbar(nation);
+  // the year line until ext/timeline replaces it with its control (class "tl"); the long vintage note in its tooltip
+  // (the national figures are not in the top bar: 📊 Số liệu › Toàn quốc is their one place, Anh 2026-11-30)
+  {
+    const turn = document.getElementById("turn");
+    if (!turn.classList.contains("tl")) { turn.innerHTML = t("Year <b>{year}</b>", { year: esc(nation.year ?? "") }); turn.title = t(nation.vintage || ""); }
+  }
   resize();
   setLens(null);
   dock.render(null, null);
@@ -2072,7 +2062,7 @@ async function main() {
     if (cache.vp && cache.vp.cssW === cam.w) { cache.key = null; requestDraw(); } // still the lean first render
     initPwa(); // the service worker (offline, updates), once the map and its extensions are up
     if (EMBED) initEmbed(app);
-    else if (!deep && !location.hash.length) welcome = maybeWelcome({ tour: app.tour?.start ? () => app.tour.start() : null });
+    else if (!deep && !location.hash.length) welcome = maybeWelcome();
   });
 }
 

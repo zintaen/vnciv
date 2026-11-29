@@ -37,13 +37,18 @@ MATCH_M = 250        # a national candidate takes the OSM feature with its Wikid
 
 # fame bonuses (points added to the sitelink count)
 BONUS = {"world_heritage": 40, "wonder": 30, "special_relic": 20, "passport": 10, "region_architecture": 10,
-         "sacred": 5, "culture": 5}
+         "sacred": 5, "culture": 5, "curated": 0}
+# places no list names but the role-play models (tools/blender/lm): (name, name_en, Wikidata, lon, lat, state) at the
+# OSM feature carrying that Wikidata tag (way/205794912, way/631074476)
+CURATED = [("Chùa Thiên Mụ", "Thiên Mụ Pagoda", "Q975568", 107.54503, 16.45239, "HUE"),
+           ("Chùa Cầu", "Japanese Covered Bridge", "Q1091054", 108.32603, 15.87715, "DNA")]
 BONUS_TEXT = ("fame = the number of Wikipedia language editions with an article on the place (Wikidata sitelinks, "
               "read {date}; 0 when no Wikidata item is known) + {world_heritage} if it is (a component of) a UNESCO World "
               "Heritage site in wonders.json + {wonder} if it is one of wonders.json's curated landmarks + "
               "{special_relic} if it is a special national relic (relics.json) + {passport} if it is a passport stamp + "
               "{region_architecture} if regions.json lists it as architecture + {sacred} if sacred.json lists it "
-              "(Cham tower, flag tower, old house, Huế royal tomb) + {culture} if culture.json names it as an example; "
+              "(Cham tower, flag tower, old house, Huế royal tomb) + {culture} if culture.json names it as an example "
+              "(+ {curated} for the few places curated in game_landmarks.CURATED because a model stands there); "
               "a bonus counts once per list.")
 
 # what is a built / structural landmark (national parks, universities, bays, caves and mountains are not)
@@ -425,6 +430,8 @@ def national(proj):
         out.append(dict(name=p["name"], name_en=p.get("name_en"), wd=q if re.match(r"^Q\d+$", q) else None,
                         lon=p["lon"], lat=p["lat"], state=p["state_abbr"], flags=["passport"], src=f"passport {p['stamp']}",
                         whc=q if q.isdigit() else None))
+    for name, en, q, lon, lat, st in CURATED:
+        out.append(dict(name=name, name_en=en, wd=q, lon=lon, lat=lat, state=st, flags=["curated"], src="curated"))
     return out
 
 
@@ -659,10 +666,15 @@ def part_row(b):
 
 
 def kit_models():
-    """{(scene, wd or name): asset} from kit.json assets that carry a "landmark" key (tools/blender/vnkit_lm.py)."""
+    """{(scene or None, wd or name): [(asset, landmark)]} from kit.json assets that carry a "landmark" key
+    (tools/blender/vnkit_lm.py; scene None: a place outside the scenes, landmark carrying osm, lon, lat, front)."""
     p = ROOT / "web/assets/game/kit.json"
     kit = json.loads(p.read_text()) if p.exists() else {"assets": {}}
-    return {(a["landmark"]["scene"], a["landmark"]["key"]): n for n, a in kit["assets"].items() if a.get("landmark")}
+    out = {}
+    for n, a in sorted(kit["assets"].items()):
+        if a.get("landmark"):
+            out.setdefault((a["landmark"]["scene"], a["landmark"]["key"]), []).append((n, a["landmark"]))
+    return out
 
 
 def build():
@@ -776,7 +788,8 @@ def build():
     for en in reg:
         o = en["o"]
         key = en["wd"] or en["name"]
-        asset = models.get((en["scene"], key)) if en["scene"] else None
+        mods = models.get((en["scene"], key), [])
+        asset = mods[0][0] if mods else None
         rank = nat_rank.get(id(en))
         tier = "A" if asset or (rank and rank <= TOP_N) or (o and en["fame"] >= SCENE_A) else \
             "B" if o and en["fame"] >= SCENE_B and (o["parts"] or o["line"]) else "C"
@@ -791,6 +804,8 @@ def build():
                    else "pending" if tier == "A" else "listed",
                    facts={k: e[k] for k in ("height_m", "width_m", "length_m", "inception", "style") if e.get(k)},
                    sources=en["srcs"])
+        if mods and not en["scene"]:  # outside the scenes: where each model stands (the country layer places them)
+            row["models"] = [dict(asset=n, osm=m["osm"], lon=m["lon"], lat=m["lat"], front=m["front"]) for n, m in mods]
         if o and tier == "C":  # listed only: where it is, no geometry
             row.update(x=r1(o["x"]), y=r1(o["y"]), osm=o["osm"])
         elif o:

@@ -12,8 +12,8 @@ import {
 } from "../../vendor/three/three.module.js"; // named imports: the build keeps only what is used
 import { buildings, polygons, ribbons, scatter, hex3, MAT, roadIndex, oldFabric, inside, heightGrid, zebras } from "./geom.js";
 import { postChain } from "./post.js";
-import { hidden, shapes } from "./landmarks.js";
-import { getAsset, kitMaterial, kitPatch } from "./assets.js"; // the GLB kit (G1.5 assets stream); every use keeps a procedural fallback
+import { deckLift, densify, hidden, shapes } from "./landmarks.js";
+import { assetMeta, getAsset, kitMaterial, kitPatch, lmMaterial } from "./assets.js"; // the GLB kit (G1.5 assets stream); every use keeps a procedural fallback
 import { rng, pathOf, planVehicles, roadEnds, vehicleAt, planCrowd, walkerAt, heightAt, decodeLook, LOOK, along, blocker } from "./logic.js";
 import { VEH, PAL, SHIRTS, mixFor, pick } from "../street/mix.js";
 
@@ -647,7 +647,7 @@ function landmarkModels(C, ground, roadD) {
   }
   // Cầu Rồng: a golden dragon arching from the data's "Dragon's Tail" point to its "Dragon's Head" point
   const head = by(/^Dragon's Head$/), tail = by(/^Dragon's Tail$/);
-  if (head && tail && getAsset("lm_caurong_seg")) { // the kit's 40 m humps tiled along the bridge, the tail and the head at the ends
+  if (C.lmRows?.some((r) => r.wd === "Q5305270" && r.asset && getAsset(r.asset))) { /* the tier-A model (lma-dn) stands there */ } else if (head && tail && getAsset("lm_caurong_seg")) { // the kit's 40 m humps tiled along the bridge, the tail and the head at the ends
     const L = Math.hypot(head.x - tail.x, head.y - tail.y), n = Math.max(1, Math.round(L / 40)), f = Math.atan2(head.x - tail.x, head.y - tail.y);
     for (let i = 0; i < n; i++) { const q = (i + 0.5) / n; kit("lm_caurong_seg", tail.x + (head.x - tail.x) * q, tail.y + (head.y - tail.y) * q, f, L / (n * 40)); }
     kit("lm_caurong_tail", tail.x, tail.y, f + Math.PI); kit("lm_caurong_head", head.x, head.y, f);
@@ -678,7 +678,12 @@ export function buildWorld(C, opts) {
   const ter = C.terrain, relief = ter?.z?.length ? Math.max(...ter.z) - Math.min(...ter.z) : 0;
   const base = ter?.z?.length ? Math.min(...ter.z) : 0;
   // coarse elevation (ETOPO) only where the city has real relief; flat otherwise (a 1.8 km grid would only tilt streets)
-  const ground = relief > 15 ? (x, y) => heightAt(ter, half, x, y) - base : () => 0;
+  const ground0 = relief > 15 ? (x, y) => heightAt(ter, half, x, y) - base : () => 0;
+  // a modelled bridge's raised deck (landmarks.js deckLift): the streets on it, the walkers, vehicles and the player
+  // follow it through ground(); the terrain, the water and the models themselves stand on ground0
+  const lift = deckLift((C.lmRows || []).filter((r) => getAsset(r.asset)), assetMeta);
+  if (lift && C.roads) C.roads = densify(C.roads, lift);
+  const ground = lift ? (x, y) => ground0(x, y) + lift(x, y) : ground0;
   const gpu = opts.gpu || null; // ?gpu=webgpu: three.js WebGPURenderer (gpu.js), else WebGL 2
   // G5d: a session keeps one WebGL renderer across scenes (opts.renderer): a new scene never re-creates the context
   const shared = !gpu && opts.renderer || null;
@@ -712,7 +717,7 @@ export function buildWorld(C, opts) {
   const size = half * 2 + 1200, gseg = relief > 15 ? 48 : 1;
   const gg = new PlaneGeometry(size, size, gseg, gseg);
   gg.rotateX(-Math.PI / 2);
-  if (gseg > 1) { const p = gg.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, ground(p.getX(i), -p.getZ(i)) - 0.3); gg.computeVertexNormals(); }
+  if (gseg > 1) { const p = gg.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, ground0(p.getX(i), -p.getZ(i)) - 0.3); gg.computeVertexNormals(); }
   else gg.translate(0, -0.3, 0);
   const uv = gg.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * size / 40, uv.getY(i) * size / 40);
   const gtex = keep(noiseTex(3, 236, 12)); gtex.anisotropy = aniso;
@@ -733,11 +738,11 @@ export function buildWorld(C, opts) {
     for (let i = 0; i < col.count; i++) { const k = 0.9 + r0() * 0.18; col.setXYZ(i, col.getX(i) * k, col.getY(i) * k, col.getZ(i) * k); }
     texUse.push([add(pg, flat(-1, {}, 0.45)).material, "grass", 1]);
   }
-  if (C.water?.length) add(geo(polygons(C.water, WATER, 0.12, ground)), Object.assign(wmat, { side: DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }), false);
-  if (C.land?.length) add(geo(polygons(C.land, GROUND, 0.16, ground)), flat(-3));
-  if (C.reefs?.length) add(geo(polygons(C.reefs, "#8fd3c8", 0.14, ground)), flat(-3, { transparent: true, opacity: 0.6 }), false);
+  if (C.water?.length) add(geo(polygons(C.water, WATER, 0.12, ground0)), Object.assign(wmat, { side: DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }), false);
+  if (C.land?.length) add(geo(polygons(C.land, GROUND, 0.16, ground0)), flat(-3));
+  if (C.reefs?.length) add(geo(polygons(C.reefs, "#8fd3c8", 0.14, ground0)), flat(-3, { transparent: true, opacity: 0.6 }), false);
   const riverRows = (C.rivers || []).filter((r) => r[0] > 0);
-  if (riverRows.length) add(geo(ribbons(riverRows.map((r) => [Math.min(r[0], 400), ...r.slice(1)]), (w) => ({ w, c: WATER, lift: 0.11 }), ground)), wmat, false);
+  if (riverRows.length) add(geo(ribbons(riverRows.map((r) => [Math.min(r[0], 400), ...r.slice(1)]), (w) => ({ w, c: WATER, lift: 0.11 }), ground0)), wmat, false);
   // streets: sidewalk band, kerb line, carriageway, markings (each a merged ribbon; later ones drawn on top)
   if (C.roads?.length) {
     const st = (c, f) => (ROAD[c] ? f(ROAD[c], c) : null);
@@ -756,7 +761,7 @@ export function buildWorld(C, opts) {
   // in tiles (about 500 m), so the camera and the shadow pass skip what they do not see
   const roadD = roadIndex(C.roads), tile = Math.max(500, (half * 2) / 6), tiles = new Map();
   // landmarks.json places (landmarks.js) replace the plain blocks under them; the kit's own landmark models keep theirs
-  const lmRows = (C.lmRows || []).filter((r) => !KIT_LM.has(r.wd)), lmHide = hidden(lmRows);
+  const lmRows = (C.lmRows || []).filter((r) => !KIT_LM.has(r.wd) || (r.asset && getAsset(r.asset))), lmHide = hidden(lmRows);
   for (const row of allB) { if (lmHide(row)) continue; const k = `${Math.floor(row[2] / tile)},${Math.floor(row[3] / tile)}`; (tiles.get(k) || tiles.set(k, []).get(k)).push(row); }
   const ta0 = performance.now(), grid = heightGrid(allB, half);
   // G1.7: colonial-era facades within 220 m of these French-era landmarks (by Wikidata id, when the scene lists them):
@@ -824,7 +829,7 @@ export function buildWorld(C, opts) {
     for (const r of lmRows) {
       const a = r.asset && getAsset(r.asset);
       if (!a) continue;
-      const m = new Mesh(a.geometry, a.material); m.position.set(r.x, ground(r.x, r.y), -r.y); m.castShadow = m.receiveShadow = true; m.name = r.asset;
+      const m = new Mesh(a.geometry, a.geometry.attributes.surf ? lmMaterial() : a.material); m.position.set(r.x, ground0(r.x, r.y), -r.y); m.castShadow = m.receiveShadow = true; m.name = r.asset;
       scene.add(m); modelled.add(r.id);
     }
     const s = shapes(lmRows, ground, modelled), g = new BufferGeometry();
@@ -1378,7 +1383,7 @@ export function buildWorld(C, opts) {
     boats.forEach((b, i) => {
       vehicleAt(b, t, out3);
       tmpQ.setFromAxisAngle(UP, out3[2] + Math.PI / 2);
-      tmpM.compose(tmpP.set(out3[0], ground(out3[0], out3[1]) + 0.1 + Math.sin(t * 1.3 + i) * 0.08, -out3[1]), tmpQ, tmpS.set(1, 1, 1));
+      tmpM.compose(tmpP.set(out3[0], ground0(out3[0], out3[1]) + 0.1 + Math.sin(t * 1.3 + i) * 0.08, -out3[1]), tmpQ, tmpS.set(1, 1, 1));
       if (boatKitM) boatKitM[i % 4].setMatrixAt(i >> 2, tmpM); else boatM.setMatrixAt(i, tmpM);
     });
     for (const m of boatKitM || [boatM]) m.instanceMatrix.needsUpdate = true;
@@ -1415,7 +1420,7 @@ export function buildWorld(C, opts) {
         if (o.p) vehicleAt(o, t, out3); else walkerAt(o, t, out3);
         const peck = o.kind === "chicken" ? Math.max(0, Math.sin(t * 3 + o.ph)) * 0.35 : 0;
         tmpQ.setFromEuler(aE.set(peck, out3[2] + Math.PI / 2, 0));
-        tmpM.compose(tmpP.set(out3[0], ground(out3[0], out3[1]) + (o.kind === "duck" ? 0.08 : 0.16), -out3[1]), tmpQ, tmpS.set(1, 1, 1));
+        tmpM.compose(tmpP.set(out3[0], (o.kind === "duck" ? ground0 : ground)(out3[0], out3[1]) + (o.kind === "duck" ? 0.08 : 0.16), -out3[1]), tmpQ, tmpS.set(1, 1, 1));
         ap.put(tmpM);
       }
       for (const p of apool.values()) p.done();

@@ -1754,7 +1754,9 @@ copyright}, stats, landmarks: [row]}`, rows by fame (descending):
 * in a scene (tier A/B): `x, y` (m from the scene origin, OSM area centroid), `osm`, `ring` (outline, flat), `lines`
   (bridges: one flat polyline per OSM way of the item), `parts: [[h, min_h, roof:shape, roof:height, colour,
   roof colour, x0, y0, …]]` (Simple 3D Buildings: the building:part ways when there are some), `tags`, `axis: [bearing°,
-  length, width]`; tier C rows only `x, y, osm`; outside the scenes `lon, lat, near_scene`.
+  length, width]`; tier C rows only `x, y, osm`; outside the scenes `lon, lat, near_scene`, and when modelled
+  `models: [{asset, osm, lon, lat, front}]` (each model's origin, unturned: x east, z south; front = bearing, radians;
+  `asset` is the first) for the country layer to place.
 * Fame = Wikipedia sitelinks + list bonuses (rules.fame). Tier A = top 40 nationally + scene places with fame ≥ 6 +
   every modelled place; B = other scene places with fame ≥ 3 and an outline; C = listed only.
 * Client (`web/js/ext/game/landmarks.js`, pure): `sceneRows(reg, id)`, `hidden(rows)` → a test for scene building rows
@@ -1764,11 +1766,26 @@ copyright}, stats, landmarks: [row]}`, rows by fame (descending):
   mode.js reads the file once (`cities.loadLandmarks()`) and sets `C.lmRows` (the scene's tier A/B rows); world.js
   drops the blocks under them, adds kit models for rows with an `asset` (unturned at `x, y`) and one flat-shaded mesh for
   the rest. Rows of the Wikidata items the older stylised `lm-<scene>` models draw (Đức Bà, Bến Thành, Tháp Rùa, Cầu
-  Rồng) are left to those.
+  Rồng) are left to those, unless the row has a loaded tier-A asset (Cầu Rồng: lma_caurong replaces the stylised one).
 * Tier-A models: `tools/blender/vnkit_lm.py` runs `tools/blender/lm_<scene>.py` (each `@landmark(name, scene, wikidata
   or name)`, dimensions cited in the module), packs `lma-<scene>.glb.gz` listed first in kit.json `scenes`; kit.json
   assets carry `landmark: {scene, key, id, front}`, `materials: {name: [hex, roughness, metalness]}` (named PBR
-  materials, also in the .blend), `lod: 0`, `night` ("flood" = lit at night where the real one is).
+  materials, also in the .blend), `lod: 0`, `night` ("flood" = lit at night where the real one is). Models may also
+  live one per file in `tools/blender/lm/<asset>.py` (`_*.py` there are shared helpers, loaded first). Places outside
+  the scenes register with scene `"vn"` and a pack `lma-vn-<site>` that no scene lists; their frame is
+  `tools/blender/lm/sites.json` (`uv run --group h3 python tools/blender/osm_sites.py`: the OSM ways and nodes within a
+  radius of each site, metres from its lon/lat) and their kit.json `landmark` adds `osm, lon, lat` (scene null).
+  Each material has a surface class (`materials: {name: [hex, roughness, metalness, surface]}`; vnkit_lm.py SURF:
+  plain, plaster, tiles, yinyang, brick, stone, wood, paving, moss, metal, glass, lacquer, gilt), stored as the lma
+  packs' COLOR_0 alpha = code / 15 (no paint tints there); assets.js gives those geometries a `surf` attribute and
+  `lmMaterial()` (MeshStandardMaterial) lays the detail atlas `web/assets/game/tex/lm_detail_{albedo,normal}.webp`
+  (tools/lm_textures.py, 4 × 2 tiles of 256 px, codes 1–8) world-space triplanar, roughness/metalness by class.
+  A bridge with a raised deck adds `landmark.deck: {cx, cy (m from the model origin), bearing (rad), half_w, prof:
+  [[u, h]…]}` (cosine-eased profile, 0 at both ends); world.js lifts `ground()` there (landmarks.js `deckLift`), cuts
+  the roads over it every 8 m (`densify`) so streets, walkers, vehicles and the player follow the deck, and keeps the
+  terrain, water, boats and the models on the unlifted ground.
+* Curated rows: `game_landmarks.CURATED` adds places no list names but a model stands at (flag `curated`, bonus 0):
+  Chùa Thiên Mụ (Q975568), Chùa Cầu (Q1091054).
 
 ### cities.js (client loader, ES module, no side effects until called)
 

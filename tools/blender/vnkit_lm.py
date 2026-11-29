@@ -7,8 +7,11 @@ texture is copied: the models carry their own materials).
     blender -b --factory-startup -P tools/blender/vnkit_lm.py -- hcm hn           # only these scenes
     blender -b --factory-startup -P tools/blender/vnkit_lm.py -- --preview DIR hcm  # renders only (no pack written)
 
-Models live in tools/blender/lm_<scene>.py (one module per scene, executed here; each registers its assets with
-@landmark). Frame: three.js space, metres; the model's origin is the place's x, y in landmarks.json (the OSM outline's
+Models live in tools/blender/lm_<scene>.py (one module per scene) or tools/blender/lm/<asset>.py (one per model),
+executed here; each registers its assets with @landmark. A place outside the 65 scene squares (landmarks.json row with
+scene null, id "vn:…") registers with scene "vn" and its own pack (lma-vn-<site>, not in kit.json "scenes": the
+country layer places it); its frame comes from tools/blender/lm/sites.json (tools/blender/osm_sites.py: the OSM ways
+around it) and anchor() records the OSM id and the lon/lat of the model's origin in kit.json (landmark.osm/lon/lat). Frame: three.js space, metres; the model's origin is the place's x, y in landmarks.json (the OSM outline's
 area centroid) on the ground, x east, z SOUTH (map north is -z), so the scene places it with no rotation. Same vertex
 format as the rest of the kit (COLOR_0 = colour × baked AO, alpha = tint / 2), so this is LOD0 for the quality-tier
 pipeline; every colour is a named PBR material (MAT: base colour, roughness, metalness) recorded per asset in
@@ -30,6 +33,8 @@ REG.clear()  # noqa: F821
 LMJ = os.path.join(ROOT, "web", "data", "game", "landmarks.json")  # noqa: F821
 _REG = json.load(open(LMJ))["landmarks"] if os.path.exists(LMJ) else []
 LMREG = []  # (fn, name, scene, key, kw)
+_SP = os.path.join(HERE, "lm", "sites.json")
+SITES = json.load(open(_SP)) if os.path.exists(_SP) else {}
 
 # --- named PBR materials: name → (sRGB hex, roughness, metalness). Hexes are unique (a face's colour names its
 # material in the .blend); a landmark module may add its own with mat_add().
@@ -55,38 +60,124 @@ MAT = {
     "glass_lit": ("#162433", 0.1, 0.0),  # (dark blue glass: the night-window rule lights it)
 }
 USED = {}  # asset → set of material names
+# Surface class of a material → the detail texture the game lays on it (world-space triplanar, assets.js lmMaterial;
+# tools/lm_textures.py draws the atlas): COLOR_0 alpha = code / 15 in the lma packs (they carry no paint tints).
+SURF = {"plain": 0, "plaster": 1, "tiles": 2, "yinyang": 3, "brick": 4, "stone": 5, "wood": 6, "paving": 7, "moss": 8,
+        "metal": 9, "glass": 10, "lacquer": 11, "gilt": 12}
+_SURF_OF = {"plaster": "plaster", "stucco": "plaster", "stone": "stone", "granite": "stone", "marble": "stone",
+            "concrete": "stone", "laterite": "brick", "brick": "brick", "tile_yin": "yinyang", "tile_glazed": "yinyang",
+            "tile": "tiles", "slate": "tiles", "zinc": "metal", "copper": "metal", "iron": "metal", "steel": "metal",
+            "lacquer": "lacquer", "wood": "wood", "gold": "gilt", "gilt": "gilt", "glass": "glass", "paving": "paving",
+            "grass": "moss", "moss": "moss", "earth": "moss"}
 
 
-def mat_add(name, hexc, rough, metal):
+def surf_of(name):
+    """The surface class of a material: its 4th field, else guessed from its name, else plain."""
+    v = MAT[name]
+    if len(v) > 3:
+        return v[3]
+    return next((c for k, c in _SURF_OF.items() if k in name), "plain")
+
+
+def mat_add(name, hexc, rough, metal, surf=None):
+    """A named PBR material; surf: one of SURF (else guessed from the name, see surf_of)."""
     if name not in MAT:
-        MAT[name] = (hexc, rough, metal)
+        MAT[name] = (hexc, rough, metal) + ((surf,) if surf else ())
+    if surf and surf not in SURF:
+        raise SystemExit(f"vnkit_lm: {name}: unknown surface {surf} (one of {', '.join(SURF)})")
     return name
 
 
 class LmAsset(Asset):  # noqa: F821
-    """An Asset whose colours are material names (MAT); records which are used."""
+    """An Asset whose colours are material names (MAT); records which are used and stores each face's surface class
+    in the vertex alpha (tint = 2 × code / 15, since Asset writes alpha = tint / 2)."""
 
     def add(self, part, col, m=None, tint=0, flat=False, bev=0.0):
+        code = 0
         if col in MAT:
             USED.setdefault(self.name, set()).add(col)
+            code = SURF[surf_of(col)]
             col = MAT[col][0]
-        return super().add(part, col, m, tint, flat, bev)
+        return super().add(part, col, m, 2 * code / 15, flat, bev)
+
+    def build(self, collection):
+        r = super().build(collection)
+        r["tint"] = []  # (no paint tints: the alpha is the surface class)
+        return r
 
 
-def landmark(name, scene, key, note="", ao_r=None, night=None):
-    """Register a model for the landmarks.json row of `scene` whose Wikidata id (or name when it has none) is key.
-    night: None (dark) or "flood" (lit at night: the scene floodlights it)."""
+def landmark(name, scene, key, note="", ao_r=None, night=None, pack=None):
+    """Register a model for the landmarks.json row of `scene` whose Wikidata id (or name when it has none) is key
+    (scene "vn": a row outside the scenes; pack is then required). night: None (dark) or "flood" (lit at night: the
+    scene floodlights it)."""
+    if scene == "vn" and not pack:
+        raise SystemExit(f"vnkit_lm: {name}: a place outside the scenes needs its own pack (lma-vn-<site>)")
+
     def deco(fn):
-        LMREG.append((fn, name, scene, key, dict(note=note, ao_r=ao_r, night=night)))
+        LMREG.append((fn, name, scene, key, dict(note=note, ao_r=ao_r, night=night, pack=pack or f"lma-{scene}")))
         return fn
     return deco
 
 
 def row(scene, key):
     for r in _REG:
-        if r["scene"] == scene and (r["wd"] == key or r["name"] == key):
+        if (r["scene"] or "vn") == scene and (r["wd"] == key or r["name"] == key):
             return r
     raise SystemExit(f"vnkit_lm: no landmarks.json row for {scene}:{key} (rebuild pipeline.build.game_landmarks)")
+
+
+# --- places outside the scenes: OSM ways of tools/blender/lm/sites.json (map frame, metres from the site's lon/lat) -----
+def way(site, osm):
+    """The points of OSM way `osm` in sites.json[site] (map frame, the closing point dropped)."""
+    for w in SITES[site]["ways"]:
+        if w["osm"] == osm:
+            p = list(zip(w["pts"][0::2], w["pts"][1::2]))
+            return p[:-1] if w["closed"] else p
+    raise SystemExit(f"vnkit_lm: no {osm} in sites.json[{site}] (rerun tools/blender/osm_sites.py)")
+
+
+def area_centroid(p):
+    a = cx = cy = 0.0
+    for i in range(len(p)):
+        (x0, y0), (x1, y1) = p[i - 1], p[i]
+        c = x0 * y1 - x1 * y0
+        a += c
+        cx += (x0 + x1) * c
+        cy += (y0 + y1) * c
+    return (cx / (3 * a), cy / (3 * a)) if abs(a) > 1e-9 else (sum(x for x, _ in p) / len(p), sum(y for _, y in p) / len(p))
+
+
+def anchor(A, site, osm, at=None):
+    """Put the model's origin at the area centroid of OSM way `osm` (or at=(x, y), site metres) and record it for the
+    country layer (kit.json landmark.osm / lon / lat). Returns (cx, cy): subtract it from site points (rel())."""
+    S = SITES[site]
+    cx, cy = at if at else area_centroid(way(site, osm))
+    ky = 6371008.8 * pi / 180
+    kx = ky * cos(radians(S["lat"]))
+    A.place = dict(osm=osm, lon=round(S["lon"] + cx / kx, 7), lat=round(S["lat"] + cy / ky, 7))
+    return cx, cy
+
+
+def rel(p, c):
+    return [(x - c[0], y - c[1]) for x, y in p]
+
+
+# --- bridge decks: a raised deck the scene's streets and walkers follow (kit.json landmark.deck; landmarks.js deckLift) -
+def deck_h(prof, u):
+    """Deck height at u (m along the bridge) of prof [[u, h]…] (u ascending): cosine-eased between points, 0 outside."""
+    if u <= prof[0][0] or u >= prof[-1][0]:
+        return prof[0][1] if u <= prof[0][0] else prof[-1][1]
+    for (u0, h0), (u1, h1) in zip(prof, prof[1:]):
+        if u0 <= u <= u1:
+            return h0 + (h1 - h0) * (1 - cos(pi * (u - u0) / (u1 - u0))) / 2
+    return 0.0
+
+
+def set_deck(A, cx, cy, bearing, half_w, prof):
+    """Record the deck: centre (cx, cy: map metres from the model's origin), bearing (radians) of +u, half width, the
+    height profile along u (its ends at 0: they meet the street)."""
+    A.deck = dict(cx=round(cx, 2), cy=round(cy, 2), bearing=round(bearing, 5), half_w=half_w,
+                  prof=[[round(u, 2), round(h, 2)] for u, h in prof])
 
 
 # --- footprint helpers: map frame (x east, y north) relative to the row's x, y → three (x, z = -y) --------------------
@@ -141,8 +232,30 @@ def srgb_lin(c):
     return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
 
 
+_TEX = {}
+
+
+def surf_image(surf):
+    """The surface's detail texture (tools/lm_textures.py, drawn here with Blender's numpy) as a packed image."""
+    import bpy
+    import numpy as np
+    if surf not in _TEX:
+        sys.path.insert(0, os.path.join(ROOT, "tools"))  # noqa: F821
+        import lm_textures as LT
+        a, _ = LT.maps(surf)
+        n = a.shape[0]
+        im = bpy.data.images.new("lmtex_" + surf, n, n)
+        rgba = np.concatenate([a[::-1], np.ones((n, n, 1))], -1)  # (Blender's rows start at the bottom)
+        im.pixels.foreach_set(rgba.astype(np.float32).ravel())
+        im.pack()
+        _TEX[surf] = (im, LT.TILE_M[surf])
+    return _TEX[surf]
+
+
 def blend_materials(ob, A):
-    """Principled BSDF materials on the object's faces (base colour = the vertex colours with their AO, as the game)."""
+    """Principled BSDF materials on the object's faces: base colour = the vertex colours with their AO (as the game)
+    × the surface's detail texture, box-projected in object space at its tile size (as the game's triplanar), with a
+    bump from it."""
     import bpy
     by_hex = {v[0]: k for k, v in MAT.items()}
     names = []
@@ -156,12 +269,39 @@ def blend_materials(ob, A):
             m = bpy.data.materials.new("lm_" + nm)
             nt = m.node_tree
             p = nt.nodes["Principled BSDF"]
-            hexc, rough, metal = MAT.get(nm, ("#888888", 0.8, 0.0))
+            hexc, rough, metal = MAT.get(nm, ("#888888", 0.8, 0.0))[:3]
             p.inputs["Roughness"].default_value = rough
             p.inputs["Metallic"].default_value = metal
             a = nt.nodes.new("ShaderNodeVertexColor")
             a.layer_name = "Col"
-            nt.links.new(a.outputs["Color"], p.inputs["Base Color"])
+            surf = surf_of(nm) if nm in MAT else "plain"
+            if SURF[surf] in range(1, 9):
+                im, tile = surf_image(surf)
+                tc = nt.nodes.new("ShaderNodeTexCoord")
+                mp = nt.nodes.new("ShaderNodeMapping")
+                mp.inputs["Scale"].default_value = (1 / tile,) * 3
+                tx = nt.nodes.new("ShaderNodeTexImage")
+                tx.image, tx.projection, tx.projection_blend = im, "BOX", 0.25
+                mul = nt.nodes.new("ShaderNodeMix")
+                mul.data_type, mul.blend_type = "RGBA", "MULTIPLY"
+                mul.inputs["Factor"].default_value = 1.0
+                gain = nt.nodes.new("ShaderNodeMix")
+                gain.data_type, gain.blend_type = "RGBA", "MULTIPLY"
+                gain.inputs["Factor"].default_value = 1.0
+                gain.inputs[7].default_value = (1 / 0.925, 1 / 0.925, 1 / 0.925, 1)
+                bump = nt.nodes.new("ShaderNodeBump")
+                bump.inputs["Strength"].default_value = 0.35
+                bump.inputs["Distance"].default_value = 0.02
+                nt.links.new(tc.outputs["Object"], mp.inputs["Vector"])
+                nt.links.new(mp.outputs["Vector"], tx.inputs["Vector"])
+                nt.links.new(a.outputs["Color"], mul.inputs[6])
+                nt.links.new(tx.outputs["Color"], mul.inputs[7])
+                nt.links.new(mul.outputs[2], gain.inputs[6])
+                nt.links.new(gain.outputs[2], p.inputs["Base Color"])
+                nt.links.new(tx.outputs["Color"], bump.inputs["Height"])
+                nt.links.new(bump.outputs["Normal"], p.inputs["Normal"])
+            else:
+                nt.links.new(a.outputs["Color"], p.inputs["Base Color"])
             m.diffuse_color = tuple(srgb_lin(int(hexc[i:i + 2], 16) / 255) for i in (1, 3, 5)) + (1,)
         ob.data.materials.append(m)
     idx = {nm: i for i, nm in enumerate(order)}
@@ -175,11 +315,11 @@ def preview(objs, out_dir, rows):
     S = bpy.context.scene
     S.render.engine = "BLENDER_EEVEE"
     S.render.resolution_x, S.render.resolution_y = 960, 640
-    S.view_settings.view_transform = "AgX"
+    S.view_settings.view_transform = "Standard"  # (the game's plain sRGB output, closer than AgX's washed colours)
     w = bpy.data.worlds.new("sky")
     w.use_nodes = True
     w.node_tree.nodes["Background"].inputs["Color"].default_value = (0.55, 0.68, 0.85, 1)
-    w.node_tree.nodes["Background"].inputs["Strength"].default_value = 0.9
+    w.node_tree.nodes["Background"].inputs["Strength"].default_value = 0.45
     S.world = w
     cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam"))
     cam.data.lens = 35
@@ -187,7 +327,7 @@ def preview(objs, out_dir, rows):
     S.collection.objects.link(cam)
     S.camera = cam
     sun = bpy.data.objects.new("sun", bpy.data.lights.new("sun", "SUN"))
-    sun.data.energy = 4.0
+    sun.data.energy = 2.2
     sun.rotation_euler = (0.75, 0.25, -0.9)
     S.collection.objects.link(sun)
     g = bpy.data.meshes.new("ground")
@@ -220,25 +360,30 @@ def build():
     import bpy
     args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     prev = args[args.index("--preview") + 1] if "--preview" in args else None
-    want = [a for a in args if a != "--preview" and a != prev]
-    for f in sorted(os.listdir(HERE)):
-        if f.startswith("lm_") and f.endswith(".py") and (not want or f[3:-3].replace("_", "-") in want):
-            exec(compile(open(os.path.join(HERE, f)).read(), f, "exec"), globals())  # noqa: S102
+    want = [a for a in args if a != "--preview" and a != prev]  # scenes ("vn" for the places outside), packs or assets
+    mods = [os.path.join(HERE, f) for f in sorted(os.listdir(HERE)) if f.startswith("lm_") and f.endswith(".py")]
+    if os.path.isdir(os.path.join(HERE, "lm")):
+        mods += [os.path.join(HERE, "lm", f) for f in sorted(os.listdir(os.path.join(HERE, "lm"))) if f.endswith(".py")]
+    for f in mods:
+        exec(compile(open(f).read(), os.path.basename(f), "exec"), globals())  # noqa: S102
+    if want:
+        LMREG[:] = [r for r in LMREG if r[2] in want or r[4]["pack"] in want or r[1] in want]
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.context.preferences.filepaths.save_version = 0
     by_scene, rows = {}, {}
     for fn, name, scene, key, kw in LMREG:
         L = row(scene, key)
-        A = LmAsset(name, f"lma-{scene}", ao_r=kw["ao_r"], note=kw["note"])
-        A.front = 0.0
+        A = LmAsset(name, kw["pack"], ao_r=kw["ao_r"], note=kw["note"])
+        A.front, A.place, A.deck = 0.0, None, None
         fn(A, L)
-        rows[name] = dict(L=L, kw=kw, front=A.front, key=key, scene=scene)
-        by_scene.setdefault(scene, []).append(A)
+        if scene == "vn" and not A.place:
+            raise SystemExit(f"vnkit_lm: {name} is outside the scenes: call anchor() to record where it stands")
+        rows[name] = dict(L=L, kw=kw, front=A.front, key=key, scene=scene, place=A.place, deck=A.deck)
+        by_scene.setdefault(kw["pack"], []).append(A)
     kit_path = os.path.join(OUT, "kit.json")  # noqa: F821
     kit = json.load(open(kit_path))
     objs = []
-    for scene, assets in sorted(by_scene.items()):
-        pack = f"lma-{scene}"
+    for pack, assets in sorted(by_scene.items()):
         col = bpy.data.collections.new(pack)
         bpy.context.scene.collection.children.link(col)
         recs = []
@@ -264,14 +409,17 @@ def build():
             m = rows[r["name"]]
             e = {"pack": pack, "size": r["size"], "min": r["min"], "verts": r["verts"], "tris": r["tri_count"],
                  "tint": r["tint"], "note": r["note"], "lod": 0,
-                 "landmark": {"scene": scene, "key": m["key"], "id": m["L"]["id"], "front": round(m["front"], 4)},
-                 "materials": {k: list(MAT[k]) for k in sorted(USED.get(r["name"], ()))}}
+                 "landmark": {"scene": None if m["scene"] == "vn" else m["scene"], "key": m["key"], "id": m["L"]["id"],
+                              "front": round(m["front"], 4), **(m["place"] or {}), **({"deck": m["deck"]} if m["deck"] else {})},
+                 "materials": {k: list(MAT[k][:3]) + [surf_of(k)] for k in sorted(USED.get(r["name"], ()))}}
             if m["kw"]["night"]:
                 e["night"] = m["kw"]["night"]
             kit["assets"][r["name"]] = e
-        sc = kit["scenes"].setdefault(scene, [])
-        if pack not in sc:
-            sc.insert(0, pack)
+        scene = rows[recs[0]["name"]]["scene"]
+        if scene != "vn":
+            sc = kit["scenes"].setdefault(scene, [])
+            if pack not in sc:
+                sc.insert(0, pack)
         print(f"pack {pack}: {len(recs)} assets, glb {len(raw)} B, gz {len(gz)} B")
     if prev:
         preview(objs, prev, rows)

@@ -23,7 +23,7 @@
      256,
      256
     ],
-    "bytes": 30814
+    "bytes": 8326
    },
    "skinn": {
     "file": "skinn_s.webp",
@@ -31,7 +31,7 @@
      256,
      256
     ],
-    "bytes": 536
+    "bytes": 200
    },
    "fabric": {
     "file": "fabric_s.webp",
@@ -65,7 +65,7 @@
      512,
      512
     ],
-    "bytes": 108852
+    "bytes": 32526
    },
    "skinn": {
     "file": "skinn_m.webp",
@@ -73,7 +73,7 @@
      512,
      512
     ],
-    "bytes": 1790
+    "bytes": 560
    },
    "fabric": {
     "file": "fabric_m.webp",
@@ -102,8 +102,8 @@
   }
  },
  "bytes": {
-  "s": 84432,
-  "m": 256104
+  "s": 61608,
+  "m": 178548
  },
  "ktx2": null
 }

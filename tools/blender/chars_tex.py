@@ -84,7 +84,8 @@ def region_maps(n):
     import humans as HU
     B = HU.base()
     vals = {"face": (B.W18[:, HU.BI["head"]] + B.W18[:, HU.BI["jaw"]]).clip(0, 1), "brow": B.brow, "lips": B.lips,
-            "hands": B.W18[:, [HU.BI[b] for b in HU.BONES if b.split("_")[0] in HU.FINGERS or b.startswith("hand")]].sum(1)}
+            "hands": B.W18[:, [HU.BI[b] for b in HU.BONES if b.split("_")[0] in HU.FINGERS or b.startswith("hand")]].sum(1),
+            "nose": B.nose}
     maps = {k: np.zeros((n, n)) for k in vals}
     cnt = np.zeros((n, n))
     for f in B.body_faces:
@@ -106,23 +107,28 @@ def region_maps(n):
 
 
 def skin(n, R):
-    blotch = fbm(n, 8, 4, 11)
-    fine = fbm(n, 64, 3, 21)
-    pores = dots(n, int(n * n * 0.03), 0.5, 1.0, 31)
-    freck = dots(n, int(n * n * 0.004), 0.8, 1.6, 41, mask=R["face"] * 0.8)
-    a = 1 - 0.07 * (blotch - 0.5) - 0.04 * (fine - 0.5) - 0.03 * pores - 0.1 * freck
-    col = np.stack([a, a * 0.985, a * 0.975], -1)
-    # brow hairs: short slanted strokes, dark, where MakeHuman's brow region is
-    br = R["brow"] ** 1.5
-    strokes = (np.sin(np.add.outer(np.arange(n) * 0.9, np.arange(n) * 2.6)) * 0.5 + 0.5) ** 6
-    col *= (1 - 0.55 * (br * (0.5 + 0.5 * strokes)).clip(0, 1))[..., None]
-    # lips: vertical lines and a touch more colour at the centre
-    lp = R["lips"]
-    lines = (np.sin(np.arange(n) * 2.1)[None, :] * 0.5 + 0.5) ** 3
-    col *= (1 - 0.08 * lp * lines)[..., None]
-    rough = 0.62 + 0.12 * pores - 0.18 * lp + 0.05 * (fine - 0.5)
-    h = -0.6 * pores - 0.25 * lp * lines - 0.15 * fine
-    nm = normal_from(h, 0.18)
+    """Clean, even skin: only pore-scale detail (a few % at most), soft brow strokes, a lip line, and a normal map that
+    carries pores plus the soft relief of lips and nose."""
+    fine = fbm(n, 96, 2, 21)
+    pores = dots(n, int(n * n * 0.025), 0.45, 0.8, 31)
+    a = 1 - 0.012 * (fine - 0.5) - 0.015 * pores
+    col = np.stack([a, a * 0.99, a * 0.985], -1)
+    def blur(m, k=2):
+        for _ in range(k):
+            m = sum(np.roll(np.roll(m, dy, 0), dx, 1) for dy in (-1, 0, 1) for dx in (-1, 0, 1)) / 9
+        return m
+    # brows: soft strokes (a darker multiple of the vertex colour, which already darkens the brow region)
+    br = blur(R["brow"] ** 1.3, 2)
+    strokes = blur((np.sin(np.add.outer(np.arange(n) * 0.7, np.arange(n) * 2.2)) * 0.5 + 0.5) ** 4, 1)
+    col *= (1 - 0.12 * (br * strokes).clip(0, 1))[..., None]  # (only a hint of strokes: the brow shape is in the mesh)
+    # lips: a slightly deeper edge (the mask's slope) and faint vertical lines
+    lp = blur(R["lips"], 2)
+    edge = np.clip(np.hypot(np.roll(lp, 1, 0) - np.roll(lp, -1, 0), np.roll(lp, 1, 1) - np.roll(lp, -1, 1)) * 4, 0, 1)
+    lines = (np.sin(np.arange(n) * 1.9)[None, :] * 0.5 + 0.5) ** 3
+    col *= (1 - 0.1 * edge - 0.03 * lp * lines)[..., None]
+    rough = 0.58 + 0.06 * pores - 0.2 * lp
+    h = -0.25 * pores + 0.9 * blur(lp, 3) + 0.6 * blur(R["nose"], 4) - 0.08 * lp * lines
+    nm = normal_from(h, 0.22)
     return np.concatenate([col / 1.18, rough[..., None]], -1).clip(0, 1), nm
 
 

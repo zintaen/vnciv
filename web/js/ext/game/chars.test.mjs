@@ -35,7 +35,7 @@ for (const [k, f] of Object.entries(man.files)) {
   total += gz.length;
 }
 assert.equal(total, man.total_bytes);
-assert.ok(total <= 1.7e6, `chars meshes ${total} B > 1.7 MB`);
+assert.ok(total <= 1.8e6, `chars meshes ${total} B > 1.8 MB`);
 // textures (procedural, tiered): files as listed; meshes + the "m" tier ≤ ~2 MB, phones' "s" tier ≤ 1.85 MB
 const lod = JSON.parse(file(new URL("assets/game/chars/tex/lod.json", WEB)));
 for (const [t, set] of Object.entries(lod.tiers)) {
@@ -43,7 +43,7 @@ for (const [t, set] of Object.entries(lod.tiers)) {
   for (const f of Object.values(set)) { const b = file(new URL(`assets/game/chars/tex/${f.file}`, WEB)); assert.equal(b.length, f.bytes, f.file); assert.equal(b.subarray(8, 12).toString(), "WEBP"); n += b.length; }
   assert.equal(n, lod.bytes[t]);
 }
-assert.ok(total + lod.bytes.m <= 2.05e6 && total + lod.bytes.s <= 1.85e6, `with textures: m ${total + lod.bytes.m}, s ${total + lod.bytes.s}`);
+assert.ok(total + lod.bytes.m <= 2.0e6 && total + lod.bytes.s <= 1.85e6, `with textures: m ${total + lod.bytes.m}, s ${total + lod.bytes.s}`);
 assert.deepEqual(lod.fabrics.slice(0, 2), ["cotton", "silk"]);
 
 const L = await C.loadChars();

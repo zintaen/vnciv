@@ -139,6 +139,8 @@ def drape(D, y0, y1, th0, th1, off, back=False, rows=14, cols=14, widen=0.0, bel
         for i in range(cols):  # fill gaps from the neighbours
             if r[i] == 0:
                 r[i] = r[r > 0].min() if (r > 0).any() else 0.1
+        for _ in range(3):  # smooth across the columns (no ragged edges or shards)
+            r = np.concatenate([[r[0]], (r[:-2] + 2 * r[1:-1] + r[2:]) / 4, [r[-1]]])
         r = r + off
         if prev is not None:
             r = np.maximum(r, prev)
@@ -166,7 +168,7 @@ def hair(D, style, col=HAIR, cover=False, long_to=None, female=False):
         mask, *_ = D.scalp(front=0.012, nape=0.0, sides=0.03)
         D.shell("hair", mask, "#4a423c", 0.004, cover=cover, ratio=0.5)
         return
-    front = 0.0 if style != "bun" else 0.01
+    front = (0.0 if style != "bun" else 0.01) + (0.012 if female else 0.0)  # (a woman's hairline clears the brows)
     mask, top, zf, zb = D.scalp(front=front, nape=(-0.05 if female or style == "long" else 0.0), sides=(0.0 if female else 0.03))
     off = {"short": 0.01, "long": 0.012, "bun": 0.01, "curly": 0.013}[style]
     D.shell("hair", mask, col, off, cover=cover, bump=(0.012 if style == "curly" else 0.0), ratio=0.35)
@@ -187,7 +189,7 @@ def hair(D, style, col=HAIR, cover=False, long_to=None, female=False):
 CARD_LEN = {"short": 0.055, "long": 0.16, "bun": 0.08, "curly": 0.045}
 
 
-def hair_cards(bid, style, col, n=80, seed=5):
+def hair_cards(bid, style, col, n=120, seed=5):
     """Hair cards for a body and style (near figures, "real" tier): alpha-tested strips (UV v along the strand, u a
     random slice of the strand atlas) rooted on the scalp shell and combed down and back from the crown, kept just
     outside the shell. Returns a mesh dict (humans.merge) or None (shaved)."""
@@ -201,7 +203,7 @@ def hair_cards(bid, style, col, n=80, seed=5):
     r = np.random.default_rng(seed)
     roots = []
     for i in r.permutation(len(P)):
-        if all(np.linalg.norm(P[i] - P[j]) > 0.02 for j in roots):
+        if all(np.linalg.norm(P[i] - P[j]) > 0.016 for j in roots):
             roots.append(i)
         if len(roots) >= n:
             break
@@ -231,7 +233,7 @@ def hair_cards(bid, style, col, n=80, seed=5):
         if max(np.sqrt(((P - q) ** 2).sum(1)).min() for q in pts) > 0.018:
             continue  # (left the scalp: it would stick out)
         u0 = r.uniform(0, 0.75)
-        shade = r.uniform(0.85, 1.1)
+        shade = r.uniform(0.7, 0.92)
         o = len(Vs)
         for k, (q, nn) in enumerate(zip(pts, nrms)):
             tdir = pts[min(k + 1, seg)] - pts[max(k - 1, 0)]
@@ -248,6 +250,37 @@ def hair_cards(bid, style, col, n=80, seed=5):
     Wt = neck_w(D, Vs) if style == "long" else "head"
     if isinstance(Wt, str):
         Wt = np.zeros((len(Vs), HU.NB)); Wt[:, HU.BI["head"]] = 1
+    if style == "long":  # cards down the curtain (it stays under them as the dark underlayer): 2 layers × its columns
+        sheet = next(p for p in D.pieces if p.name == "hair_long")
+        rows_, cols_ = 16, 16
+        S = sheet.V[: rows_ * cols_].reshape(rows_, cols_, 3)
+        for layer in (0, 1):
+            for c in range(cols_):
+                cc = min(cols_ - 1, c + 0.5 * layer)
+                col_pts = S[:, int(cc)] if layer == 0 else (S[:, int(cc)] + S[:, min(cols_ - 1, int(cc) + 1)]) / 2
+                z0 = 1 if layer == 0 else 3
+                pts = [col_pts[k] for k in range(z0, rows_, 2)]
+                if len(pts) < 3:
+                    continue
+                ctr = np.array([0.0, 0.0, pts[0][2] + 0.1])
+                o = len(Vs)
+                u0 = r.uniform(0, 0.75)
+                shade = r.uniform(0.85, 1.1)
+                for k, q in enumerate(pts):
+                    out = q - ctr; out[1] = 0; out /= max(np.linalg.norm(out), 1e-6)
+                    q = q + out * (0.004 + 0.004 * layer)
+                    tdir = pts[min(k + 1, len(pts) - 1)] - pts[max(k - 1, 0)]
+                    side = np.cross(out, tdir); side /= max(np.linalg.norm(side), 1e-6)
+                    w = 0.03 * (1 - 0.5 * k / (len(pts) - 1))
+                    Vs = list(Vs) + [q - side * w, q + side * w]
+                    Cs += [base_c * shade] * 2
+                for k in range(len(pts) - 1):
+                    a_ = o + 2 * k
+                    Fs.append((a_, a_ + 1, a_ + 3, a_ + 2))
+                    v0, v1 = 1 - k / (len(pts) - 1), 1 - (k + 1) / (len(pts) - 1)
+                    UVs.append(((u0, v0), (u0 + 0.25, v0), (u0 + 0.25, v1), (u0, v1)))
+        Vs = np.array(Vs)
+        Wt = neck_w(D, Vs)
     pc = HU.Piece("cards", Vs, Fs, np.array(Cs), np.zeros(len(Vs)), Wt, ratio=1.0, mat=3, FU=UVs)
     return HU.merge([HU.decimate(pc, 1.0)])
 
@@ -277,7 +310,7 @@ def shirt(D, sleeve="short", tint=1, col=W, hem=None, tucked=False, neck=0.035, 
 
 
 def collar(D, col=W, tint=1, h=0.035, off=0.008, fab="cotton"):
-    D.garment("collar", D.neck_band(D.y["neck"] - 0.035, D.y["neck"] - 0.035 + h), col, tint=tint, off=off, cover=False, ratio=0.5, fab=fab)
+    D.garment("collar", D.neck_band(D.y["neck"] - 0.035, D.y["neck"] - 0.035 + h), col, tint=tint, off=off, cover=False, ratio=0.85, fab=fab, smooth=8)
 
 
 def buttons(D, n=5, col="#e9e2d2", y0=None):

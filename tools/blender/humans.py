@@ -301,6 +301,29 @@ def body_uv():
     return [base().fuv[f] for f in _sub.last]
 
 
+def smooth01(x):
+    x = np.clip(x, 0, 1)
+    return x * x * (3 - 2 * x)
+
+
+def border_rings(n, F, k):
+    """Rings from the open border of a face set (0 on the border, k for everything deeper)."""
+    edges = {}
+    nb = [set() for _ in range(n)]
+    for f in F:
+        for a, b in zip(f, f[1:] + f[:1]):
+            e = (min(a, b), max(a, b))
+            edges[e] = edges.get(e, 0) + 1
+            nb[a].add(b); nb[b].add(a)
+    ring = np.full(n, k)
+    front = {v for (a, b), c in edges.items() if c == 1 for v in (a, b)}
+    for r in range(k):
+        for v in front:
+            ring[v] = min(ring[v], r)
+        front = {w for v in front for w in nb[v] if ring[w] == k}
+    return ring
+
+
 def relax(P, F, n, base, N, dmin):
     """n Laplacian passes (boundary fixed), then push back out to at least dmin along the body normals."""
     nb = [set() for _ in range(len(P))]
@@ -417,13 +440,17 @@ class Dresser:
         if hem_flare:
             a, b, m = hem_flare
             o += m * np.clip((a - P[:, 1]) / (a - b), 0, 1) ** 1.5
+        # the neckline lies on the skin: the offset tapers to a few mm over the last rings (no gap, no visible seam)
+        ring = border_rings(len(ids), F, 3)
+        neck = V[ids, 1] > self.y["shoulder"] - 0.08
+        o = np.where(neck & (ring < 3), np.minimum(o, 0.002 + 0.003 * ring), o)
         N = self.N[ids].copy()
         if flare or hem_flare:  # loose cloth hangs: push outward horizontally, not along a sloping normal
             N[:, 1] *= 0.3
             N /= np.linalg.norm(N, axis=1, keepdims=True)
         P = P + N * o[:, None]
         if smooth:
-            P = relax(P, F, smooth, V[ids], self.N[ids], 0.6 * off)
+            P = relax(P, F, smooth, V[ids], self.N[ids], 0.6 * o)
         if floor is not None:  # soles stay on the ground
             P[:, 1] = np.maximum(P[:, 1], floor)
         C = np.tile(hexc(col), (len(ids), 1)) * folds(P, F, self.y)[:, None]
@@ -469,6 +496,25 @@ class Dresser:
             out[k] = B.W18[B.body[np.argmin(((Vb - p) ** 2).sum(1))]]
         return out
 
+    def brow_band(self):
+        """0..1 per base vertex: a brow over each eye (a crescent 2.5–3.3 cm above the eye's centre, ±3.5 cm wide,
+        thinning toward the temple), from the fitted eye positions."""
+        if getattr(self, "_brow", None) is not None:
+            return self._brow
+        V, B = self.V, self.B
+        eye = V[B.eye_obj[1]]
+        out = np.zeros(len(V))
+        for side in (eye[:, 0] > 0, eye[:, 0] <= 0):
+            e = eye[side].mean(0)
+            dx = (V[:, 0] - e[0]) * np.sign(e[0])  # + toward the temple
+            ok = (dx > -0.02) & (dx < 0.036) & (V[:, 2] > e[2] - 0.04) & self.inbody & (self.headw > 0.5)
+            arch = 0.027 + 0.004 * np.cos(np.clip(dx / 0.036, -1, 1) * 1.4)
+            dy = V[:, 1] - e[1]
+            thick = 0.0078 * (1 - 0.4 * np.clip(dx / 0.036, 0, 1))
+            out = np.maximum(out, ok * np.clip(1 - np.abs(dy - arch) / thick, 0, 1))
+        self._brow = out
+        return out
+
     def skin(self):
         """The visible skin (tint 3 = skin tone), with brows and lips coloured from MakeHuman's own face targets."""
         B = self.B
@@ -482,19 +528,30 @@ class Dresser:
         def mix(C, k, col):
             k = np.clip(k, 0, 1)[:, None]
             return C * (1 - k) + k * col
-        C = mix(C, B.cheek[ids] * 0.35, hexc("#f2c4b4"))
-        C = mix(C, B.nose[ids] * 0.3 + B.ears[ids] * 0.4, hexc("#efbcac"))
-        C = mix(C, B.eyebag[ids] * 0.45, hexc("#d9c2b8"))
-        C = mix(C, B.lips[ids] * 0.9, hexc("#c98478"))
-        q = P0 * 37.0
-        C *= (1 + 0.035 * np.sin(q[:, 0] * 1.7 + np.sin(q[:, 1] * 1.3)) * np.sin(q[:, 2] * 2.1 + q[:, 1] * 0.7))[:, None]
+        C = mix(C, B.cheek[ids] * 0.25, hexc("#f6cdbd"))
+        C = mix(C, B.nose[ids] * 0.2 + B.ears[ids] * 0.35, hexc("#f3c3b3"))
+        C = mix(C, B.lips[ids] * 1.0, hexc("#c27670"))
+        # the lash line: a soft dark edge where the lids meet the eye
+        eyeP = self.V[B.eye_obj[1]]
+        d = np.full(len(ids), 1.0)
+        for a0 in range(0, len(ids), 2048):
+            d[a0:a0 + 2048] = np.sqrt(((P0[a0:a0 + 2048, None, :] - eyeP[None, :, :]) ** 2).sum(2)).min(1)
+        C = mix(C, np.clip(1 - (d - 0.0015) / 0.004, 0, 1) * 0.75, np.array([0.28, 0.24, 0.23]))
         hands = (self.arm[ids] > 0.5) & (P0[:, 1] < self.y["wrist"])
         C[hands] *= hexc("#fbefe6")  # palms and knuckles a touch lighter and pinker
-        br = np.clip((B.brow[ids] - 0.35) * 3, 0, 1)
-        C = mix(C, br, np.array([0.2, 0.2, 0.2]))                   # brows: a dark multiple of the skin tone
+        br = self.brow_band()[ids]
+        C = mix(C, np.clip(br * 1.1, 0, 1), np.array([0.22, 0.19, 0.18]))  # (plus the "brows" shell where the mesh is dense)             # brows: a dark multiple of the skin tone
         P = self.V[ids]
-        keep = np.where(P[:, 1] > self.y["neck"], 0.85, np.where((self.arm[ids] > 0.5) & (P[:, 1] < self.y["wrist"] + 0.03), 0.88, 1.0))
+        keep = np.where(P[:, 1] > self.y["neck"], 0.78, np.where((self.arm[ids] > 0.5) & (P[:, 1] < self.y["wrist"] + 0.03), 0.88, 1.0))
         self.pieces.insert(0, Piece("skin", P, F, C, tint, B.W18[ids], ratio=0.17, keep=keep, mat=1, FU=body_uv(), src=ids))
+        # brows: a thin dark shell over MakeHuman's brow region (crisp at any distance; hair material)
+        bm = self.inbody & (self.brow_band() > 0.3)
+        bids, BF = _sub(bm, B.body_faces)
+        if len(bids):
+            BU = body_uv()
+            BP = relax(self.V[bids] + self.N[bids] * 0.003, BF, 2, self.V[bids], self.N[bids], 0.0025)
+            W = np.zeros((len(bids), NB)); W[:, BI["head"]] = 1
+            self.pieces.append(Piece("brows", BP, BF, np.tile(hexc("#2a201a"), (len(bids), 1)), np.zeros(len(bids)), W, ratio=0.2, mat=3, FU=BU, src=bids))
         # eyelashes: MakeHuman's lash helper strips, dark, on the head
         lash = np.zeros(len(self.V), bool)
         for g in ("helper-l-eyelashes-1", "helper-r-eyelashes-1", "helper-l-eyelashes-2", "helper-r-eyelashes-2"):
@@ -531,14 +588,15 @@ class Dresser:
         V, y = self.V, self.y
         hv = self.inbody & (self.headw > 0.5)
         head_top = V[hv, 1].max()
-        zf, zb = V[hv, 2].max(), V[hv, 2].min()
-        brow = head_top - 0.062
-        t = np.clip((zf - V[:, 2]) / (zf - zb), 0, 1)  # 0 front … 1 back
-        side = head_top - 0.105 + sides * 0.3                  # above the ears
+        zf, zb = V[hv & (V[:, 1] > head_top - 0.06), 2].max(), V[hv, 2].min()  # (the forehead, not the nose tip)
+        brow = head_top - 0.045  # the front hairline (the forehead stays clear above the brows)
+        zc = (zf + zb) / 2
+        t = np.arctan2(np.abs(V[:, 0]), V[:, 2] - zc) / np.pi  # 0 front … 0.5 the sides … 1 back (angle round the head)
+        side = head_top - 0.122 + sides * 0.3                  # down to the tops of the ears
         nape_y = y["neck"] + 0.06 + nape
-        line = np.where(t < 0.35, (brow + front) + (side - brow - front) * (t / 0.35) ** 0.7,
-                        np.where(t < 0.5, side, side + (nape_y - side) * np.clip((t - 0.5) / 0.3, 0, 1)))
-        ear = (np.abs(V[:, 0]) > 0.06) & (V[:, 2] > zb + 0.3 * (zf - zb)) & (V[:, 2] < zb + 0.75 * (zf - zb)) & (V[:, 1] < head_top - 0.1 + sides)
+        line = np.where(t < 0.4, (brow + front) + (side - brow - front) * smooth01((t - 0.12) / 0.28),
+                        np.where(t < 0.62, side, side + (nape_y - side) * np.clip((t - 0.62) / 0.25, 0, 1)))
+        ear = (np.abs(V[:, 0]) > 0.064) & (V[:, 2] > zb + 0.38 * (zf - zb)) & (V[:, 2] < zb + 0.68 * (zf - zb)) & (V[:, 1] < head_top - 0.115 + sides)
         return hv & (V[:, 1] >= line) & ~ear, head_top, zf, zb
 
 

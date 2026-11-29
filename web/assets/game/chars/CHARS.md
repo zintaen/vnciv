@@ -109,15 +109,20 @@ dismount(me, scene);                                  // keeps the world positio
   four skin tones stay in the vertex colours), a fabric atlas (cotton, silk, denim, khaki, hi-vis mesh, plastic, palm
   weave, leather; albedo + roughness, normal), a hair strand atlas. WebP in two tiers, listed in `tex/lod.json`: "m"
   (real: skin 512², fabric tiles 256², ~260 kB) and "s" (clean / phones: half, ~85 kB, albedo only). No KTX2 yet (no
-  encoder installed here: `toktx` / `basisu`); the look stream's tiers can map onto s / m. Loaded in the background
+  encoder installed here: neither `toktx` nor `basisu`; documented and skipped until one is added); the look stream's
+  tiers can map onto s / m. Loaded in the background
   after `loadChars()`; the people draw with vertex colours until they arrive.
 * "real" shading: roughness per material, a fine woven normal ripple on
   cloth, strand streaks on hair, a warm rim on skin; near figures get hair cards (alpha-tested strips with UVs on the strand atlas, a
   highlight along the strand; none under a helmet or cap, none in "clean").
+* Face detail: even skin (only pore-scale texture), a soft lash line where the lids meet the eye, brows as arches over
+  each eye (`humans.Dresser.brow_band`, from the fitted eye positions), rosy lips with a soft edge, glossy eyes; a warm
+  subsurface-like lift on skin in "real". The neckline hugs the skin (the offset tapers over the last rings).
 * Face: blinks every 2–6 s, smiles a little while talking or selling, lips move with `talk`; `c.expression(name, v)`
   holds one.
-* Very far crowds: billboard impostors (`Impostors`: 8 directions × 4 walk frames + standing, rendered once per
-  character into a colour atlas and a paint mask, recoloured per member) when `Crowd` gets a WebGL `renderer`; LOD2
+* Very far crowds: billboard impostors (`Impostors`: 8 directions × 4 walk frames + standing, rendered per character
+  into a colour atlas and a paint mask in idle time, ≤ ~4 ms per slot via requestIdleCallback, LOD2 meshes until a
+  character's cells are ready; recoloured per member) when `Crowd` gets a WebGL `renderer`; LOD2
   meshes otherwise (WebGPU, node).
 * Hands: `Pose.curl(g)` closes the fingers (0 open … 1 fist): grips on handlebars, steering wheel, hoe, stick and pole,
   a cup in `sit`, relaxed 0.22 elsewhere. `talk` moves the jaw.
@@ -136,28 +141,28 @@ dismount(me, scene);                                  // keeps the world positio
 * Seats: `sit` puts the hip joint `seat_hip` (0.09 m) over the kit's `stool_plastic` (0.30 m): place the character's
   origin at the stool's centre on the ground. Riding / driving are made for these vehicles' anchors only.
 * Known limits: rigid feet with heel / tip rockers; clothes are body shells with baked folds (no cloth simulation;
-  the áo dài's lower panels have a spring only); long hair is a sheet with cards on the scalp only; impostors carry
+  the áo dài's lower panels have a spring only); long hair is a dark sheet under two layers of cards; impostors carry
   the character's default hat and hair; no KTX2 textures yet; the bus body is opaque.
 
-## Contents (mirrors chars.json; total 1571 kB)
+## Contents (mirrors chars.json; total 1615 kB)
 
 
 ### Characters
 
 | id | body | role | scale | tris LOD0 / LOD1 / LOD2 | hair | hat | default props | note |
 |---|---|---|---|---|---|---|---|---|
-| `man` | m1 | adult | 1.0674 | 5271 / 895 / 183 | short (swappable) | — | — | man: T-shirt (paint A), trousers (paint B), shoes |
-| `woman` | f1 | adult | 0.9946 | 5768 / 1002 / 242 | long (swappable) | — | — | woman: blouse (paint A), trousers (paint B), sandals, long hair |
-| `aodai` | f1 | adult | 0.9946 | 7019 / 1636 / 238 | long (swappable) | — | — | áo dài (paint A) with front and back panels on their own bones, white trousers, sandals |
-| `farmer` | m1 | adult | 1.0674 | 6332 / 1026 / 217 | short (swappable) | hat_nonla | — | farmer: áo bà ba (paint A), khăn rằn, loose trousers rolled to the calf (paint B), sandals, nón lá |
-| `vendor` | f2 | adult | 0.9555 | 6625 / 1006 / 224 | bun | hat_nonla | — | street vendor: áo bà ba (paint A), black trousers (paint B), bun, nón lá; plays `vendor` with a shoulder pole |
-| `office` | m1 | adult | 1.0674 | 5351 / 952 / 178 | short (swappable) | — | — | office worker: long-sleeved shirt (paint A) tucked in, tie, belt, trousers (paint B), shoes |
-| `worker` | m2 | adult | 1.0195 | 7233 / 1177 / 233 | short | hat_hard | — | worker: shirt (paint A), hi-vis vest, trousers (paint B), boots, hard hat |
-| `elder` | el | elderly | 0.9598 | 6797 / 1028 / 230 | bun | — | prop_cane | elderly woman: áo bà ba (paint A), trousers (paint B), grey bun, walking stick (prop_cane); stoops through `idle_old`/`walk_old` |
-| `farmer_f` | f1 | adult | 0.9946 | 6362 / 1035 / 233 | bun (swappable) | hat_nonla | — | farmer (woman): áo bà ba (paint A), khăn rằn, loose trousers rolled to the calf (paint B), sandals, nón lá |
-| `office_f` | f1 | adult | 0.9946 | 5227 / 899 / 209 | long (swappable) | — | — | office worker (woman): long-sleeved blouse (paint A) tucked in, belt, trousers (paint B), shoes |
-| `rider` | m2 | adult | 1.0195 | 7245 / 1106 / 242 | short | hat_helmet | — | motorbike rider in a rain poncho (paint A) over shirt and trousers (paint B), helmet |
-| `child` | ch | child | 0.8106 | 5651 / 967 / 182 | short | — | — | school child: white shirt, navy trousers, red scarf, backpack (paint A); own walk, run and `play` (hops) |
+| `man` | m1 | adult | 1.0674 | 5282 / 883 / 182 | short (swappable) | — | — | man: T-shirt (paint A), trousers (paint B), shoes |
+| `woman` | f1 | adult | 0.9946 | 5781 / 1005 / 242 | long (swappable) | — | — | woman: blouse (paint A), trousers (paint B), sandals, long hair |
+| `aodai` | f1 | adult | 0.9946 | 7140 / 1692 / 239 | long (swappable) | — | — | áo dài (paint A) with front and back panels on their own bones, white trousers, sandals |
+| `farmer` | m1 | adult | 1.0674 | 6346 / 1013 / 217 | short (swappable) | hat_nonla | — | farmer: áo bà ba (paint A), khăn rằn, loose trousers rolled to the calf (paint B), sandals, nón lá |
+| `vendor` | f2 | adult | 0.9555 | 6662 / 1014 / 226 | bun | hat_nonla | — | street vendor: áo bà ba (paint A), black trousers (paint B), bun, nón lá; plays `vendor` with a shoulder pole |
+| `office` | m1 | adult | 1.0674 | 5411 / 962 / 177 | short (swappable) | — | — | office worker: long-sleeved shirt (paint A) tucked in, tie, belt, trousers (paint B), shoes |
+| `worker` | m2 | adult | 1.0195 | 7216 / 1168 / 232 | short | hat_hard | — | worker: shirt (paint A), hi-vis vest, trousers (paint B), boots, hard hat |
+| `elder` | el | elderly | 0.9598 | 6813 / 1032 / 228 | bun | — | prop_cane | elderly woman: áo bà ba (paint A), trousers (paint B), grey bun, walking stick (prop_cane); stoops through `idle_old`/`walk_old` |
+| `farmer_f` | f1 | adult | 0.9946 | 6376 / 1043 / 233 | bun (swappable) | hat_nonla | — | farmer (woman): áo bà ba (paint A), khăn rằn, loose trousers rolled to the calf (paint B), sandals, nón lá |
+| `office_f` | f1 | adult | 0.9946 | 5241 / 901 / 210 | long (swappable) | — | — | office worker (woman): long-sleeved blouse (paint A) tucked in, belt, trousers (paint B), shoes |
+| `rider` | m2 | adult | 1.0195 | 7229 / 1098 / 242 | short | hat_helmet | — | motorbike rider in a rain poncho (paint A) over shirt and trousers (paint B), helmet |
+| `child` | ch | child | 0.8106 | 5741 / 1006 / 181 | short | — | — | school child: white shirt, navy trousers, red scarf, backpack (paint A); own walk, run and `play` (hops) |
 
 ### Clips
 
@@ -195,28 +200,28 @@ dismount(me, scene);                                  // keeps the world positio
 
 | id | body | style | tris |
 |---|---|---|---|
-| `hair_short_m1` | m1 | short | 227 |
-| `hair_long_m1` | m1 | long | 803 |
-| `hair_bun_m1` | m1 | bun | 356 |
-| `hair_curly_m1` | m1 | curly | 228 |
-| `hair_shaved_m1` | m1 | shaved | 309 |
-| `hair_short_f1` | f1 | short | 685 |
-| `hair_long_f1` | f1 | long | 941 |
-| `hair_bun_f1` | f1 | bun | 497 |
-| `hair_curly_f1` | f1 | curly | 400 |
-| `hair_shaved_f1` | f1 | shaved | 332 |
-| `cards_short_ch` | ch | short | 372 |
-| `cards_bun_el` | el | bun | 306 |
-| `cards_bun_f1` | f1 | bun | 324 |
-| `cards_curly_f1` | f1 | curly | 420 |
-| `cards_long_f1` | f1 | long | 204 |
-| `cards_short_f1` | f1 | short | 372 |
-| `cards_bun_f2` | f2 | bun | 294 |
-| `cards_bun_m1` | m1 | bun | 378 |
-| `cards_curly_m1` | m1 | curly | 420 |
-| `cards_long_m1` | m1 | long | 246 |
-| `cards_short_m1` | m1 | short | 414 |
-| `cards_short_m2` | m2 | short | 390 |
+| `hair_short_m1` | m1 | short | 196 |
+| `hair_long_m1` | m1 | long | 766 |
+| `hair_bun_m1` | m1 | bun | 324 |
+| `hair_curly_m1` | m1 | curly | 197 |
+| `hair_shaved_m1` | m1 | shaved | 262 |
+| `hair_short_f1` | f1 | short | 691 |
+| `hair_long_f1` | f1 | long | 946 |
+| `hair_bun_f1` | f1 | bun | 539 |
+| `hair_curly_f1` | f1 | curly | 406 |
+| `hair_shaved_f1` | f1 | shaved | 279 |
+| `cards_short_ch` | ch | short | 540 |
+| `cards_bun_el` | el | bun | 474 |
+| `cards_bun_f1` | f1 | bun | 552 |
+| `cards_curly_f1` | f1 | curly | 636 |
+| `cards_long_f1` | f1 | long | 776 |
+| `cards_short_f1` | f1 | short | 594 |
+| `cards_bun_f2` | f2 | bun | 498 |
+| `cards_bun_m1` | m1 | bun | 498 |
+| `cards_curly_m1` | m1 | curly | 636 |
+| `cards_long_m1` | m1 | long | 770 |
+| `cards_short_m1` | m1 | short | 588 |
+| `cards_short_m2` | m2 | short | 582 |
 
 ### Props
 

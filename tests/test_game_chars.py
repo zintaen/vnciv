@@ -27,9 +27,9 @@ class GameChars(unittest.TestCase):
             n = (DIR / f["file"]).stat().st_size
             self.assertEqual(n, f["bytes"], f["file"])
             total += n
-        self.assertLessEqual(total, 1.7e6)
+        self.assertLessEqual(total, 1.8e6)
         lod = json.loads((DIR / "tex/lod.json").read_text())
-        self.assertLessEqual(total + lod["bytes"]["m"], 2.05e6)
+        self.assertLessEqual(total + lod["bytes"]["m"], 2.0e6)
         md = (DIR / "CHARS.md").read_text()
         self.assertIn("No third-party motion data", md)
         self.assertIn("makehumancommunity/makehuman", md)

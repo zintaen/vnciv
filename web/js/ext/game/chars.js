@@ -120,7 +120,7 @@ function texPatch(s, full) {
     .replace("#include <begin_vertex>", "#include <begin_vertex>\nvMat = mat; vFab = _fab; vUv2 = uv;");
   s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\n" + FSH)
     .replace("#include <color_fragment>", `#include <color_fragment>
-      float tRough = vMat < 0.5 ? 0.45 : vMat < 1.5 ? 0.6 : vMat < 2.5 ? 0.9 : 0.5;
+      float tRough = vMat < 0.5 ? 0.18 : vMat < 1.5 ? 0.6 : vMat < 2.5 ? 0.9 : 0.5;
       if (uOn > 0.5) {
         if (vMat > 0.5 && vMat < 1.5) { vec4 t = texture2D(tSkin, vUv2); diffuseColor.rgb *= t.rgb * 1.18; tRough = t.a; }
         else if (vMat > 1.5 && vMat < 2.5) { vec4 t = fabTex(tFab, vUv2); diffuseColor.rgb *= t.rgb; tRough = t.a; }
@@ -135,24 +135,26 @@ function texPatch(s, full) {
         normal = pnorm(normal, -vViewPosition, vMat < 1.5 ? vUv2 : vUv2 * ${REP}, normalize(m * vec3(1.0, 1.0, vMat < 1.5 ? 2.5 : 1.5)));
       }`)
     .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
-      if (vMat > 0.5 && vMat < 1.5) { float rim = pow(1.0 - abs(dot(normalize(vViewPosition), normal)), 3.0); totalEmissiveRadiance += diffuseColor.rgb * vec3(0.16, 0.06, 0.04) * rim; }`);
+      if (vMat > 0.5 && vMat < 1.5) { // skin: light bleeding under the surface (a warm lift in the shade and at the rim)
+        float rim = pow(1.0 - abs(dot(normalize(vViewPosition), normal)), 2.5);
+        totalEmissiveRadiance += diffuseColor.rgb * (vec3(0.07, 0.03, 0.022) + vec3(0.14, 0.05, 0.035) * rim); }`);
 }
 /** Hair cards ("real", near figures): strand atlas alpha-tested, both sides, Kajiya–Kay-style highlight along the
  * strand (the tangent from the UV's v direction). */
 let cardMat = null;
 function cardMaterial() {
   if (cardMat) return cardMat;
-  cardMat = new MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0, side: DoubleSide, alphaTest: 0.4 });
+  cardMat = new MeshStandardMaterial({ vertexColors: true, roughness: 0.75, metalness: 0, side: DoubleSide, alphaTest: 0.4 });
   cardMat.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, TEX);
     s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying vec2 vUv2;\n")
       .replace("#include <begin_vertex>", "#include <begin_vertex>\nvUv2 = uv;");
     s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec2 vUv2;\nuniform sampler2D tHair; uniform float uOn;\n")
-      .replace("#include <alphatest_fragment>", `{ vec4 h = uOn > 0.5 ? texture2D(tHair, vUv2) : vec4(1.0, 1.0, 1.0, step(0.5, fract(vUv2.x * 40.0))); diffuseColor.rgb *= 0.7 + 0.4 * h.r; if (h.a < 0.4) discard; }`)
+      .replace("#include <alphatest_fragment>", `{ vec4 h = uOn > 0.5 ? texture2D(tHair, vUv2) : vec4(1.0, 1.0, 1.0, step(0.5, fract(vUv2.x * 40.0))); diffuseColor.rgb *= 0.62 + 0.3 * h.r; if (h.a < 0.4) discard; }`)
       .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
         { vec3 p = -vViewPosition; vec3 T = normalize(dFdx(p) * dFdy(vUv2).y - dFdy(p) * dFdx(vUv2).y);
           vec3 V = normalize(vViewPosition), H = normalize(V + normalize(vec3(0.3, 1.0, 0.4)));
-          float th = dot(T, H); totalEmissiveRadiance += vec3(0.55, 0.5, 0.45) * pow(sqrt(max(0.0, 1.0 - th * th)), 80.0) * 0.35; }`);
+          float th = dot(T, H); totalEmissiveRadiance += vec3(0.55, 0.5, 0.45) * pow(sqrt(max(0.0, 1.0 - th * th)), 120.0) * 0.1; }`);
   };
   cardMat.customProgramCacheKey = () => "people-cards";
   return cardMat;
@@ -544,7 +546,7 @@ const DIRS = 8, IFR = 4; // 8 directions × (4 walk frames + 1 standing) per cha
 export class Impostors {
   constructor(renderer, o = {}) {
     const [cw, ch] = o.cell || [48, 96], cols = 32, rows = 16;
-    Object.assign(this, { renderer, cw, ch, cols, rows, slots: new Map(), next: 0 });
+    Object.assign(this, { renderer, cw, ch, cols, rows, slots: new Map(), next: 0, queue: [], pending: false });
     const W = cw * cols, H = ch * rows;
     this.rt = new WebGLRenderTarget(W, H); this.mk = new WebGLRenderTarget(W, H);
     this.scene = new Scene();
@@ -583,26 +585,52 @@ export class Impostors {
     this.mesh.frustumCulled = false; this.mesh.count = 0;
   }
 
-  /** The atlas block of a character (rendered on first use). */
+  /** The atlas block of a character once rendered, else -1 (it is queued: pump() renders a few cells per idle slot,
+   * ≤ ~4 ms each, so nothing hitches; members use LOD2 meshes meanwhile). */
   slot(id) {
-    let s = this.slots.get(id);
+    const s = this.slots.get(id);
     if (s !== undefined) return s;
-    s = this.next; this.next += DIRS * (IFR + 1);
-    if (this.next > this.cols * this.rows) { this.slots.set(id, -1); return -1; }
-    this.slots.set(id, s);
+    if (!this.queue.some((q) => q.id === id)) {
+      if (this.next + DIRS * (IFR + 1) > this.cols * this.rows) { this.slots.set(id, -1); return -1; }
+      this.queue.push({ id, s: this.next, f: 0, pass: 0 }); this.next += DIRS * (IFR + 1);
+      this.schedule();
+    }
+    return -1;
+  }
+
+  schedule() {
+    if (this.pending || !this.queue.length) return;
+    this.pending = true;
+    const ric = globalThis.requestIdleCallback;
+    const run = (dl) => { this.pending = false; this.pump(dl ? Math.min(4, dl.timeRemaining()) : 4); this.schedule(); };
+    if (ric) ric(run, { timeout: 500 }); else setTimeout(() => run(null), 16);
+  }
+
+  /** Render queued cells (one pose × 8 directions per step) for up to `ms` milliseconds. */
+  pump(ms = 4) {
+    const t0 = performance.now();
+    while (this.queue.length && performance.now() - t0 < ms) {
+      const q = this.queue[0];
+      this.renderPose(q.id, q.s, q.f, q.pass);
+      if (++q.f > IFR) { q.f = 0; if (++q.pass > 1) { this.queue.shift(); this.slots.set(q.id, q.s); } }
+    }
+  }
+
+  /** One pose (frame f) of a character from 8 directions into the colour (pass 0) or mask (pass 1) atlas. */
+  renderPose(id, s, f, pass) {
     const R = this.renderer, prev = R.getRenderTarget(), cc = R.getClearColor(new Color()), ca = R.getClearAlpha();
     const sp = L.m.characters[id], gait = clipFor(id, "walk"), T = L.m.clips[gait].duration;
-    const poses = [...Array(IFR)].map((_, k) => bakePose(id, gait, (k / IFR) * T)).concat([bakePose(id, "idle", 0)]);
-    const col = new MeshLambertMaterial({ vertexColors: true }), mask = new MeshBasicMaterial({ vertexColors: true });
+    const g0 = f < IFR ? bakePose(id, gait, (f / IFR) * T) : bakePose(id, "idle", 0);
+    this.colM ??= new MeshLambertMaterial({ vertexColors: true }); this.maskM ??= new MeshBasicMaterial({ vertexColors: true });
     R.setClearColor(0x000000, 0);
-    for (const [rt, m] of [[this.rt, col], [this.mk, mask]]) {
+    for (const [rt, m] of [pass ? [this.mk, this.maskM] : [this.rt, this.colM]]) {
       rt.scissorTest = true;
-      for (let f = 0; f <= IFR; f++) {
-        const g0 = poses[f], g = new BufferGeometry();
+      {
+        const g = new BufferGeometry();
         g.setAttribute("position", g0.attributes.position); g.setAttribute("normal", g0.attributes.normal); g.setIndex(g0.index);
         const t = g0.attributes.tint.array, base = g0.attributes.color.array, c3 = new Float32Array(t.length * 3);
         for (let i = 0; i < t.length; i++) {
-          if (m === mask) { if (t[i] > 0.5) c3[i * 3 + Math.round(t[i]) - 1] = 1; }
+          if (pass) { if (t[i] > 0.5) c3[i * 3 + Math.round(t[i]) - 1] = 1; }
           else for (let k = 0; k < 3; k++) c3[i * 3 + k] = base[i * 3 + k];
         }
         g.setAttribute("color", new BufferAttribute(c3, 3));
@@ -617,9 +645,7 @@ export class Impostors {
         this.scene.remove(o); g.dispose();
       }
     }
-    col.dispose(); mask.dispose();
     R.setRenderTarget(prev); R.setClearColor(cc, ca);
-    return s;
   }
 
   begin() { this.n = 0; }
@@ -654,7 +680,7 @@ export class Impostors {
     this.mesh.parent?.add(m); this.mesh.removeFromParent(); this.mesh = m;
   }
 
-  dispose() { this.mesh.removeFromParent(); this.geo.dispose(); this.mat.dispose(); this.rt.dispose(); this.mk.dispose(); }
+  dispose() { this.queue.length = 0; this.mesh.removeFromParent(); this.geo.dispose(); this.mat.dispose(); this.rt.dispose(); this.mk.dispose(); this.colM?.dispose(); this.maskM?.dispose(); }
 }
 
 // --- crowds: a few animated figures near the eye, baked-pose instancing further out ------------------------------

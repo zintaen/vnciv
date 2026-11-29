@@ -28,6 +28,8 @@ export const quiet = optOut || (local && !optIn);
 let live = !!TELEMETRY_ENDPOINT && !quiet && typeof fetch === "function";
 let errors = 0, events = 0;
 const seen = new Set();
+// ?perf=1: the on-screen frame-rate / heap meter for measuring on a real phone (app/perfhud.js; sends nothing)
+if (typeof document === "object" && new URLSearchParams(loc.search).get("perf") === "1") import("./perfhud.js").catch(() => {});
 
 let first = null; // the first request's outcome (true = delivered): later ones wait for it, so a failure costs one
 function send(body) {

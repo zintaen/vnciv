@@ -6,6 +6,10 @@
 // total, a number per city room and a number per home province (dots on the map).
 import { t } from "../../i18n.js";
 import { int, esc } from "../../format.js";
+import { setSimWorker } from "../../core/simclient.js";
+
+// the shared traffic sim runs in a module worker (an entry module starts it: tools/build.py gives entries worker URLs)
+setSimWorker(() => new Worker(new URL("../../core/simworker.js", import.meta.url), { type: "module" }));
 
 const CSS = `
 .gm-chip .cond-btn b { color: var(--gold-bright, #f0c040); }

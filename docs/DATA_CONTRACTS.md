@@ -2490,6 +2490,16 @@ window) and the 2D map (ext/world: from hex radius 160 px, a sample growing to e
 catch-up then leaves the main thread), not with 3D-only filler vehicles.** Cost
 (node, M-series): 0.4–0.9 ms per step for 1,800 agents (2 steps a second), catching up a full window 150–400 ms, in
 4 ms (2D) / 3–6 ms (3D) slices per frame plus 30 ms idle slices at scene entry.
+**Off the main thread** (core/simworker.js, core/simclient.js): both views open the sim through
+`createSharedSim({scene, tourist, doc (core roads doc) | roads, half, graph})`, the same `advance` / `agents` contract
+(agents carry id, kind, group, x, y, h, alpha, v). With a module Web Worker (started by the entry modules ext/game and
+ext/world: `setSimWorker`; CSP `worker-src 'self'`), the worker builds the drive graph from the same data (classes 0–4)
+and advances to the very t the view asked (so the same scene + time ⇒ the same agents in 2D and 3D); the reply is a
+transferred Float64Array of 8 fields per agent, moved on along each heading by v × the frames since (≤ 0.25 s). Without
+a worker (node, old browsers) the sim runs in-thread as before (simworker.test.mjs: identical agents both ways).
+Main-thread cost per frame (role-play, `sim.advance`, swiftshader on a loaded M-series, 2026-11-30): Hà Nội 8.9 ms
+median in-thread → 0.10 ms with the worker; TP.HCM 10.9 → 0.10 ms. The role-play's zebra crossers are sim obstacles
+(`world.crossers()`), and its signals for them come from the same graph (`world.setSignals(pedSignals(graph, lightAt))`).
 
 ### Places (web/js/core/places.js)
 

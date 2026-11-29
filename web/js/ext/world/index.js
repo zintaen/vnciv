@@ -7,11 +7,13 @@
 // comes into view at that zoom (index.json first, ~5 kB).
 import { t } from "../../i18n.js";
 import { decodeRoads } from "../../core/roads.js";
-import { buildGraph } from "../../core/graph.js";
-import { createWorldSim } from "../../core/sim.js";
+import { createSharedSim, setSimWorker } from "../../core/simclient.js";
 import { hash01 } from "../../core/util.js";
 import { createPlaces } from "../../core/places.js";
 import { lonLatToMap, EARTH_KM } from "../../core/util.js";
+
+// the shared traffic sim runs in a module worker (an entry module starts it: tools/build.py gives entries worker URLs)
+setSimWorker(() => new Worker(new URL("../../core/simworker.js", import.meta.url), { type: "module" }));
 
 const MIN_RPX = 110; // hex radius css px (≈ 45 m per css px)
 const M_PER_UNIT = 200; // world.json: 1 map unit = 0.2 km
@@ -198,7 +200,7 @@ export async function install(app) {
     if (simSc !== sc) {
       simSc = sc;
       // the role-play's drive graph: classes 0–4, no country lines (game/live.js)
-      sc.sim ??= createWorldSim(buildGraph([], { core: decodeRoads(sc.doc, (c) => c <= 4), half: sc.doc.half_m }), { scene: sc.id, tourist: sc.id === "hn" });
+      sc.sim ??= createSharedSim({ scene: sc.id, tourist: sc.id === "hn", doc: sc.doc, half: sc.doc.half_m }); // (a Web Worker when it can)
     }
     return sc.sim;
   }

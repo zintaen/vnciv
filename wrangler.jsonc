@@ -33,4 +33,5 @@
     "GAME_MAIL_FROM": "AtlasVN <info@cyberskill.world>"
   }
   // secrets (wrangler secret put): PIN_PEPPER (random, 32+ bytes), RESEND_API_KEY
+  // G3: optional var STORMS_URL (dev only: a storms.json fixture for the shared storm event; unset = the live file)
 }

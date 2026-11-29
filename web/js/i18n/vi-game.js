@@ -202,7 +202,20 @@ export default {
   "by plane, about {km} km": "bằng máy bay, khoảng {km} km",
   "by road, about {km} km": "bằng đường bộ, khoảng {km} km",
   "by ferry, about {km} km": "bằng phà, khoảng {km} km",
-  "Routes to the neighbouring cities: railways along OpenStreetMap track, the domestic air routes listed in Wikipedia's airport articles, main roads and ferries from OpenStreetMap. Distances are estimates. The trip is compressed to a few seconds; Change city goes anywhere.":
-    "Tuyến đến các thành phố lân cận: đường sắt theo đường ray trên OpenStreetMap, đường bay nội địa ghi trong các bài về sân bay trên Wikipedia, đường chính và phà từ OpenStreetMap. Khoảng cách là ước tính. Chuyến đi được rút gọn còn vài giây; Đổi thành phố thì đi được mọi nơi.",
+  "Routes to the neighbouring cities: railways along OpenStreetMap track, the domestic air routes listed in Wikipedia's airport articles, main roads and ferries from OpenStreetMap. Distances are estimates. The trip is compressed to a few seconds. Walking and these trips are the only ways to move (no teleport).":
+    "Tuyến đến các thành phố lân cận: đường sắt theo đường ray trên OpenStreetMap, đường bay nội địa ghi trong các bài về sân bay trên Wikipedia, đường chính và phà từ OpenStreetMap. Khoảng cách là ước tính. Chuyến đi được rút gọn còn vài giây. Chỉ đi bộ và những chuyến này mới đưa bạn đi nơi khác (không dịch chuyển tức thời).",
   "Plus {n} building footprints from Microsoft where OpenStreetMap has none.": "Thêm {n} đường viền nhà của Microsoft ở những chỗ OpenStreetMap chưa có.",
+  // G1.5 graphics settings
+  "Settings": "Cài đặt",
+  "You are in {here} — go to {there} with Travel": "Bạn đang ở {here} — đi tới {there} bằng Đi tiếp",
+  "by train": "bằng tàu hỏa",
+  "by plane": "bằng máy bay",
+  "by road": "bằng đường bộ",
+  "by ferry": "bằng phà",
+  "several legs": "qua vài chặng",
+  "Terrain around the city": "Địa hình quanh thành phố",
+  "Settings: graphics": "Cài đặt: đồ họa",
+  "Effects: miniature focus blur, soft shadows in corners, glow of the lights at night, colour grading": "Hiệu ứng: nhòe tiêu cự kiểu sa bàn, bóng mềm ở góc khuất, đèn tỏa sáng ban đêm, chỉnh màu",
+  "Phones get a lighter set of effects. Turn them off if the game runs slowly.": "Điện thoại dùng bộ hiệu ứng nhẹ hơn. Tắt đi nếu trò chơi chạy chậm.",
+  "Turn them off if the game runs slowly.": "Tắt đi nếu trò chơi chạy chậm.",
 };

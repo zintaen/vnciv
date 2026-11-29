@@ -4,6 +4,8 @@
 // Nothing here stores or logs an identity: the counter only keeps numbers per room and per home province.
 
 import manifest from "../web/data/game/manifest.json" with { type: "json" };
+import questData from "../web/data/game/quests.json" with { type: "json" };
+import { activeEvents, nextChange, STORMS_URL } from "../web/js/ext/game/events.js";
 // one room per role-play scene (G2: the 65 scenes of web/data/game/manifest.json, bundled in at deploy)
 export const ROOMS = manifest.cities.map((c) => c.id);
 // the 34 provinces of 2025 (web/data/states.json abbr; tests/test check it)
@@ -102,6 +104,24 @@ export async function ipTag(ip) {
   const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`vnciv-room|${ip}`));
   return [...new Uint8Array(d, 0, 8)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
+// G3 shared events (web/js/ext/game/events.js): Tết countdown, Trung thu, a storm in the East Sea box. The storms
+// file (the atlas's live storms.json, JMA) is read at most every STORM_MS per room; env.STORMS_URL overrides it (dev).
+export const STORM_MS = 15 * 60e3;
+let stormCache = { at: -Infinity, feed: null };
+export async function stormFeed(env, now = Date.now()) {
+  if (now - stormCache.at < STORM_MS) return stormCache.feed;
+  let feed = null;
+  try {
+    const r = await fetch(env?.STORMS_URL || STORMS_URL, { headers: { Accept: "application/json" } });
+    const d = r.ok ? await r.json() : null;
+    feed = d?.schema === 1 && Array.isArray(d.storms) ? d : null;
+  } catch { /* offline: dates only */ }
+  stormCache = { at: now, feed };
+  return feed;
+}
+export const resetStormCache = () => { stormCache = { at: -Infinity, feed: null }; };
+export async function eventsNow(env, now = Date.now()) { return activeEvents(questData, now, await stormFeed(env, now)); }
+
 const send = (ws, obj) => { try { ws.send(typeof obj === "string" ? obj : JSON.stringify(obj)); } catch { /* closed */ } };
 const peer = (a) => ({ id: a.id, name: a.name, home: a.home, look: a.look, x: a.x, y: a.y, r: a.r });
 
@@ -140,6 +160,8 @@ export class Room {
       ws.serializeAttachment(a);
       const peers = this.others(ws).map((s) => s.deserializeAttachment()).filter((p) => p?.home).map(peer); // everyone's name and look; positions follow from nearby players
       send(ws, { t: "welcome", id: a.id, peers, n: this.count() });
+      send(ws, { t: "events", list: await eventsNow(this.env, now) });
+      await this.arm(now);
       const msg = JSON.stringify({ t: "join", p: peer(a), n: this.count() });
       for (const s of this.others(ws)) if (s.deserializeAttachment()?.home) send(s, msg); // a socket gets the list in its welcome
       if (first) await this.report();
@@ -157,6 +179,21 @@ export class Room {
       if (b?.home && near(a, b)) send(s, msg);
     }
     if (now - this.lastReport > 60e3) await this.report();
+  }
+
+  // Wake when a date-based event starts or ends (and every STORM_MS for storms) while anyone is here; push the list.
+  async arm(now) {
+    if (!this.state.storage?.setAlarm) return;
+    const next = Math.min(nextChange(questData, now) ?? Infinity, now + STORM_MS);
+    const cur = await this.state.storage.getAlarm?.();
+    if (!cur || cur > next || cur <= now) await this.state.storage.setAlarm(next);
+  }
+  async alarm() {
+    const now = Date.now(), socks = this.state.getWebSockets().filter((s) => s.deserializeAttachment()?.home);
+    if (!socks.length) return; // an empty room sleeps; the next hello arms it again
+    const msg = JSON.stringify({ t: "events", list: await eventsNow(this.env, now) });
+    for (const s of socks) send(s, msg);
+    await this.state.storage.setAlarm(Math.min(nextChange(questData, now) ?? Infinity, now + STORM_MS));
   }
 
   count(gone) { return this.state.getWebSockets().filter((s) => s !== gone && s.deserializeAttachment()?.home).length; }

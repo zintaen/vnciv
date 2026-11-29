@@ -16,9 +16,13 @@ import { chainRoads, polyline, atLen, P, hash2 } from "../street/geom.js";
 import { sunState, elevationAt, mapToLonLat } from "../daynight/sun.js";
 import { vnHour, rhythm, tierOf, fishPhase, chaikin } from "./model.js";
 import { FAR, farAmount, glowSprite, phase, rings } from "./pulse.js";
+import { atlasReady, drawSprite } from "../street/atlas.js";
 
 const MAX = 400; // hoverable sprites remembered per frame
 const ROAD_FADE_RPX = [16, 30]; // national-road lights fade (street life's motorbikes take over) between these hex radii
+const SPRITE_RPX = 8; // from here the craft are the rendered sprites (street/atlas.js) once loaded
+// their atlas kinds, in the order of SHIP_KINDS, BARGE_KINDS, BOAT_KINDS
+const SPR_SHIP = ["container_ship", "tanker", "bulk"], SPR_BARGE = ["barge", "sandbarge", "ghe"], SPR_BOAT = ["trawler", "ghe", "motorboat"];
 const BARGE_RPX = 4, METRO_RPX = 9, CRANE_RPX = 8;
 const CRANES = { special: 4, I: 3, II: 2, III: 1 };
 const SHIP_SPEED = 16, BARGE_SPEED = 5, METRO_SPEED = 6; // map units (0.2 km) per second, illustrative
@@ -369,6 +373,12 @@ export function install(app) {
 
   function drawWater(ctx, cam, f, tm, Rpx) {
     const s = cam.scale, dpr = f.dpr, v = cam.view(), pad = 30 / s;
+    const spr = Rpx >= SPRITE_RPX && atlasReady(app);
+    // a rendered sprite (len: the craft's length in css px) or, until the atlas is there, the painted one
+    const put = (img, id, sx, sy, dx, dy, wpx, len, alpha, t) => {
+      if (spr) { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = alpha; if (drawSprite(ctx, id, 0, dx, dy, t, sx, sy, len * dpr)) return; }
+      stamp(ctx, img, sx, sy, dx, dy, wpx, dpr, alpha);
+    };
     const inView = (x, y) => x > v.x0 - pad && x < v.x1 + pad && y > v.y0 - pad && y < v.y1 + pad;
     const z = Math.min(2.2, Math.max(1, Math.sqrt(Rpx / 2.3)));
     const scr = (x, y) => { SX = dpr * (cam.w / 2 + (x - cam.x) * s); SY = dpr * (cam.h / 2 + (y - cam.y) * s); };
@@ -388,7 +398,7 @@ export function install(app) {
         if (!inView(x, y)) continue;
         scr(x, y);
         const wpx = 9 * z;
-        stamp(ctx, SPR.ships[o.v], SX, SY, o.dir * P.dx, o.dir * P.dy, wpx, dpr, a * dim);
+        put(SPR.ships[o.v], SPR_SHIP[o.v], SX, SY, o.dir * P.dx, o.dir * P.dy, wpx, wpx * 0.95, a * dim, tm);
         remember(x, y, (wpx * 0.7) / s, o);
       }
     }
@@ -402,7 +412,7 @@ export function install(app) {
         if (!inView(P.x, P.y)) continue;
         scr(P.x, P.y);
         const wpx = Math.min(12, 3 + Rpx * 0.45), a = Math.min(1, Math.min(u, 1 - u) * pl.len / (4 * R) + 0.15);
-        stamp(ctx, SPR.barges[o.v], SX, SY, fwd ? P.dx : -P.dx, fwd ? P.dy : -P.dy, wpx, dpr, a * dim);
+        put(SPR.barges[o.v], SPR_BARGE[o.v], SX, SY, fwd ? P.dx : -P.dx, fwd ? P.dy : -P.dy, wpx, wpx * 0.95, a * dim, tm + o.phase * 9);
         remember(P.x, P.y, (wpx * 0.7) / s, o);
       }
     }
@@ -418,7 +428,7 @@ export function install(app) {
           const x = P.x - P.dy * (o.q - 1.5) * 0.06 * R + Math.sin(tm * 0.8 + o.ph) * 0.01 * R, y = P.y + P.dx * (o.q - 1.5) * 0.06 * R;
           if (!inView(x, y)) continue;
           scr(x, y);
-          stamp(ctx, SPR.thung, SX, SY, Math.cos(o.ph + tm * 0.1), Math.sin(o.ph + tm * 0.1), tw, dpr, dim);
+          put(SPR.thung, "thung", SX, SY, Math.cos(o.ph + tm * 0.1), Math.sin(o.ph + tm * 0.1), tw, tw * 1.3, dim, tm * 0.5 + o.ph);
           remember(x, y, Math.max(tw, 5) / s, o);
         }
       }
@@ -446,7 +456,7 @@ export function install(app) {
         b.vis = true;
         if (FP.lamp > 0) lamps++;
         scr(x, y);
-        stamp(ctx, SPR.boats[b.v], SX, SY, dx, dy, boatW, dpr, dim);
+        put(SPR.boats[b.v], SPR_BOAT[b.v], SX, SY, dx, dy, boatW, boatW * (b.v ? 1.1 : 1.25), dim, tm + b.ph);
         b.label = h.label;
         remember(x, y, Math.max(boatW, 6) / s, b);
       }

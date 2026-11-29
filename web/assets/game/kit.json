@@ -1,0 +1,1507 @@
+{
+ "packs": {
+  "animals": {
+   "file": "animals.glb.gz",
+   "bytes": 24682,
+   "glb_bytes": 59068,
+   "assets": [
+    "buffalo",
+    "duck",
+    "egret",
+    "dog",
+    "chicken"
+   ]
+  },
+  "boats": {
+   "file": "boats.glb.gz",
+   "bytes": 27083,
+   "glb_bytes": 60664,
+   "assets": [
+    "boat_thung",
+    "boat_ghe",
+    "boat_sampan",
+    "boat_trawler",
+    "boat_barge"
+   ]
+  },
+  "lm-dn": {
+   "file": "lm-dn.glb.gz",
+   "bytes": 20399,
+   "glb_bytes": 44980,
+   "assets": [
+    "lm_caurong_seg",
+    "lm_caurong_head",
+    "lm_caurong_tail"
+   ]
+  },
+  "lm-hcm": {
+   "file": "lm-hcm.glb.gz",
+   "bytes": 39277,
+   "glb_bytes": 122244,
+   "assets": [
+    "lm_benthanh_tower",
+    "lm_benthanh_hall",
+    "lm_ducba"
+   ]
+  },
+  "lm-hn": {
+   "file": "lm-hn.glb.gz",
+   "bytes": 15734,
+   "glb_bytes": 37700,
+   "assets": [
+    "lm_thaprua"
+   ]
+  },
+  "nhaong": {
+   "file": "nhaong.glb.gz",
+   "bytes": 35552,
+   "glb_bytes": 110444,
+   "assets": [
+    "no_shop",
+    "no_floor",
+    "no_floor_balcony",
+    "no_floor_cage",
+    "no_roof_flat",
+    "no_roof_ton",
+    "no_roof_ngoi",
+    "no_roof_terrace"
+   ]
+  },
+  "people": {
+   "file": "people.glb.gz",
+   "bytes": 54413,
+   "glb_bytes": 193820,
+   "assets": [
+    "walker_base",
+    "walker_nonla",
+    "walker_aodai",
+    "walker_aobaba",
+    "walker_school",
+    "walker_office",
+    "walker_hivis",
+    "walker_elderly"
+   ]
+  },
+  "props": {
+   "file": "props.glb.gz",
+   "bytes": 40425,
+   "glb_bytes": 110428,
+   "assets": [
+    "pole_transformer",
+    "street_lamp",
+    "stall_cart",
+    "stool_plastic",
+    "table_plastic",
+    "stools_set",
+    "pot_plant",
+    "pot_tall",
+    "planter_box",
+    "sign_frame_v",
+    "sign_frame_h",
+    "water_tank_h",
+    "water_tank_v",
+    "antenna_tv",
+    "antenna_dish"
+   ]
+  },
+  "trees": {
+   "file": "trees.glb.gz",
+   "bytes": 67256,
+   "glb_bytes": 127028,
+   "assets": [
+    "tree_bang",
+    "tree_sao",
+    "tree_dau",
+    "palm_coconut",
+    "palm_royal",
+    "bamboo_clump"
+   ]
+  },
+  "vehicles": {
+   "file": "vehicles.glb.gz",
+   "bytes": 149850,
+   "glb_bytes": 442472,
+   "assets": [
+    "veh_scooter",
+    "veh_underbone",
+    "veh_sport",
+    "veh_escooter",
+    "veh_delivery",
+    "veh_cargo",
+    "veh_bicycle",
+    "veh_xichlo",
+    "veh_sedan",
+    "veh_hatch",
+    "veh_suv",
+    "veh_mpv",
+    "veh_pickup",
+    "veh_taxi",
+    "veh_bus",
+    "veh_coach",
+    "veh_boxtruck",
+    "veh_container"
+   ]
+  }
+ },
+ "assets": {
+  "antenna_dish": {
+   "pack": "props",
+   "size": [
+    0.76,
+    1.33,
+    0.65
+   ],
+   "min": [
+    -0.38,
+    0.0,
+    -0.161
+   ],
+   "verts": 121,
+   "tris": 126,
+   "tint": [],
+   "note": "a small satellite dish on a bracket"
+  },
+  "antenna_tv": {
+   "pack": "props",
+   "size": [
+    1.1,
+    3.0,
+    1.4
+   ],
+   "min": [
+    -0.55,
+    0.0,
+    -0.7
+   ],
+   "verts": 198,
+   "tris": 100,
+   "tint": [],
+   "note": "a TV antenna on a mast"
+  },
+  "bamboo_clump": {
+   "pack": "trees",
+   "size": [
+    6.54,
+    7.97,
+    7.29
+   ],
+   "min": [
+    -3.289,
+    -0.009,
+    -3.734
+   ],
+   "verts": 2280,
+   "tris": 1660,
+   "tint": [],
+   "note": "bụi tre: a clump of leaning culms with leaf clusters, ~7 m"
+  },
+  "boat_barge": {
+   "pack": "boats",
+   "size": [
+    6.04,
+    3.96,
+    26.0
+   ],
+   "min": [
+    -3.02,
+    0.0,
+    -13.0
+   ],
+   "verts": 187,
+   "tris": 198,
+   "tint": [
+    1
+   ],
+   "note": "sà lan: river sand barge with a stern wheelhouse; paint A = hull"
+  },
+  "boat_ghe": {
+   "pack": "boats",
+   "size": [
+    2.21,
+    2.05,
+    8.06
+   ],
+   "min": [
+    -1.116,
+    0.05,
+    -4.014
+   ],
+   "verts": 596,
+   "tris": 512,
+   "tint": [
+    1
+   ],
+   "note": "ghe (Mekong wooden boat): arched cabin, painted eyes at the bow; paint A = hull"
+  },
+  "boat_sampan": {
+   "pack": "boats",
+   "size": [
+    1.3,
+    1.98,
+    5.27
+   ],
+   "min": [
+    -0.623,
+    -0.255,
+    -2.766
+   ],
+   "verts": 306,
+   "tris": 354,
+   "tint": [
+    1
+   ],
+   "note": "xuồng with a woven canopy and a rower in a nón lá; paint A = hull"
+  },
+  "boat_thung": {
+   "pack": "boats",
+   "size": [
+    2.33,
+    0.65,
+    2.2
+   ],
+   "min": [
+    -1.06,
+    -0.068,
+    -1.06
+   ],
+   "verts": 404,
+   "tris": 514,
+   "tint": [],
+   "note": "thuyền thúng: round woven basket boat, ~2 m"
+  },
+  "boat_trawler": {
+   "pack": "boats",
+   "size": [
+    4.68,
+    8.35,
+    15.06
+   ],
+   "min": [
+    -2.347,
+    -0.35,
+    -7.512
+   ],
+   "verts": 962,
+   "tris": 1024,
+   "tint": [
+    1
+   ],
+   "note": "tàu cá (wooden fishing boat): wheelhouse, mast, squid-lamp racks; paint A = hull"
+  },
+  "buffalo": {
+   "pack": "animals",
+   "size": [
+    1.35,
+    1.67,
+    3.03
+   ],
+   "min": [
+    -0.675,
+    0.0,
+    -1.22
+   ],
+   "verts": 850,
+   "tris": 1030,
+   "tint": [],
+   "note": "con trâu: grey water buffalo with swept-back horns, ~2.6 m"
+  },
+  "chicken": {
+   "pack": "animals",
+   "size": [
+    0.24,
+    0.61,
+    0.62
+   ],
+   "min": [
+    -0.118,
+    0.0,
+    -0.369
+   ],
+   "verts": 449,
+   "tris": 418,
+   "tint": [],
+   "note": "con gà: a rooster, ~0.5 m"
+  },
+  "dog": {
+   "pack": "animals",
+   "size": [
+    0.23,
+    0.69,
+    0.84
+   ],
+   "min": [
+    -0.114,
+    0.0,
+    -0.329
+   ],
+   "verts": 495,
+   "tris": 560,
+   "tint": [],
+   "note": "chó ta: tan village dog with a curled tail, ~0.7 m"
+  },
+  "duck": {
+   "pack": "animals",
+   "size": [
+    0.27,
+    0.49,
+    0.61
+   ],
+   "min": [
+    -0.134,
+    0.0,
+    -0.283
+   ],
+   "verts": 276,
+   "tris": 276,
+   "tint": [],
+   "note": "con vịt, ~0.45 m"
+  },
+  "egret": {
+   "pack": "animals",
+   "size": [
+    0.24,
+    1.05,
+    0.64
+   ],
+   "min": [
+    -0.119,
+    0.005,
+    -0.232
+   ],
+   "verts": 308,
+   "tris": 298,
+   "tint": [],
+   "note": "con cò: white egret with long legs, ~0.9 m"
+  },
+  "lm_benthanh_hall": {
+   "pack": "lm-hcm",
+   "size": [
+    45.6,
+    17.0,
+    70.8
+   ],
+   "min": [
+    -22.8,
+    0.0,
+    -70.4
+   ],
+   "verts": 1408,
+   "tris": 1056,
+   "tint": [],
+   "note": "the market hall behind the tower: long nave with a raised clerestory (front at z=0)"
+  },
+  "lm_benthanh_tower": {
+   "pack": "lm-hcm",
+   "size": [
+    31.0,
+    24.4,
+    7.5
+   ],
+   "min": [
+    -15.5,
+    0.0,
+    -3.8
+   ],
+   "verts": 2029,
+   "tris": 1652,
+   "tint": [],
+   "note": "market clock tower with its front wings (stylised, original)"
+  },
+  "lm_caurong_head": {
+   "pack": "lm-dn",
+   "size": [
+    6.44,
+    15.93,
+    24.06
+   ],
+   "min": [
+    -3.223,
+    -0.088,
+    -17.064
+   ],
+   "verts": 804,
+   "tris": 982,
+   "tint": [],
+   "note": "Cầu Rồng: the dragon's head on a rising neck (faces +z; deck at y=0)"
+  },
+  "lm_caurong_seg": {
+   "pack": "lm-dn",
+   "size": [
+    4.0,
+    16.63,
+    42.17
+   ],
+   "min": [
+    -2.0,
+    -1.0,
+    -21.086
+   ],
+   "verts": 588,
+   "tris": 660,
+   "tint": [],
+   "note": "Cầu Rồng: one 40 m hump of the golden dragon arch (tile along the bridge; deck at y=0)"
+  },
+  "lm_caurong_tail": {
+   "pack": "lm-dn",
+   "size": [
+    3.4,
+    12.58,
+    19.19
+   ],
+   "min": [
+    -1.7,
+    -0.534,
+    -0.512
+   ],
+   "verts": 388,
+   "tris": 506,
+   "tint": [],
+   "note": "Cầu Rồng: the tail curling up from the deck (faces +z; deck at y=0)"
+  },
+  "lm_ducba": {
+   "pack": "lm-hcm",
+   "size": [
+    32.0,
+    53.4,
+    74.1
+   ],
+   "min": [
+    -16.0,
+    0.0,
+    -64.8
+   ],
+   "verts": 2319,
+   "tris": 1726,
+   "tint": [],
+   "note": "red-brick cathedral with twin spired towers, rose window, apse (front at +z)"
+  },
+  "lm_thaprua": {
+   "pack": "lm-hn",
+   "size": [
+    17.4,
+    12.3,
+    17.4
+   ],
+   "min": [
+    -8.7,
+    -0.4,
+    -8.7
+   ],
+   "verts": 1662,
+   "tris": 1622,
+   "tint": [],
+   "note": "small three-tier tower on a lake islet with arched openings (stylised, original)"
+  },
+  "no_floor": {
+   "pack": "nhaong",
+   "size": [
+    4.0,
+    3.3,
+    0.37
+   ],
+   "min": [
+    -2.0,
+    0.0,
+    -0.25
+   ],
+   "verts": 928,
+   "tris": 480,
+   "tint": [
+    1
+   ],
+   "note": "upper floor 4 × 3.3 m with two shuttered windows; paint A = facade"
+  },
+  "no_floor_balcony": {
+   "pack": "nhaong",
+   "size": [
+    4.0,
+    3.3,
+    1.4
+   ],
+   "min": [
+    -2.0,
+    0.0,
+    -0.25
+   ],
+   "verts": 1098,
+   "tris": 768,
+   "tint": [
+    1
+   ],
+   "note": "upper floor with a balcony, railing, plants and laundry; paint A = facade"
+  },
+  "no_floor_cage": {
+   "pack": "nhaong",
+   "size": [
+    4.0,
+    3.3,
+    0.98
+   ],
+   "min": [
+    -2.0,
+    0.0,
+    -0.25
+   ],
+   "verts": 814,
+   "tris": 576,
+   "tint": [
+    1
+   ],
+   "note": "upper floor with an iron window cage (chuồng cọp) and plants; paint A = facade"
+  },
+  "no_roof_flat": {
+   "pack": "nhaong",
+   "size": [
+    4.0,
+    2.52,
+    4.05
+   ],
+   "min": [
+    -2.0,
+    0.0,
+    -2.05
+   ],
+   "verts": 168,
+   "tris": 128,
+   "tint": [
+    1
+   ],
+   "note": "flat roof 4 × 4 m (scale to the footprint): parapet and a stair hut; paint A = walls"
+  },
+  "no_roof_ngoi": {
+   "pack": "nhaong",
+   "size": [
+    4.5,
+    1.78,
+    4.67
+   ],
+   "min": [
+    -2.25,
+    0.0,
+    -2.336
+   ],
+   "verts": 386,
+   "tris": 204,
+   "tint": [
+    1
+   ],
+   "note": "clay-tile gable roof, ridge along x (4 × 4 m); paint A = gable walls"
+  },
+  "no_roof_terrace": {
+   "pack": "nhaong",
+   "size": [
+    4.0,
+    2.75,
+    4.0
+   ],
+   "min": [
+    -2.0,
+    0.0,
+    -2.0
+   ],
+   "verts": 849,
+   "tris": 822,
+   "tint": [
+    1
+   ],
+   "note": "roof terrace 4 × 4 m: parapet, pergola and potted plants; paint A = walls"
+  },
+  "no_roof_ton": {
+   "pack": "nhaong",
+   "size": [
+    4.4,
+    2.87,
+    4.37
+   ],
+   "min": [
+    -2.2,
+    0.0,
+    -2.186
+   ],
+   "verts": 384,
+   "tris": 288,
+   "tint": [
+    1,
+    2
+   ],
+   "note": "corrugated tôn shed on the roof (4 × 4 m); paint A = posts, paint B = sheets"
+  },
+  "no_shop": {
+   "pack": "nhaong",
+   "size": [
+    4.0,
+    3.61,
+    2.51
+   ],
+   "min": [
+    -2.0,
+    -0.005,
+    -1.25
+   ],
+   "verts": 344,
+   "tris": 384,
+   "tint": [
+    1,
+    2
+   ],
+   "note": "ground floor shop front 4 × 3.6 m: paint A = facade, paint B = awning and sign"
+  },
+  "palm_coconut": {
+   "pack": "trees",
+   "size": [
+    7.21,
+    8.43,
+    6.91
+   ],
+   "min": [
+    -2.706,
+    -0.006,
+    -3.456
+   ],
+   "verts": 772,
+   "tris": 888,
+   "tint": [],
+   "note": "dừa: leaning curved trunk, drooping fronds, coconuts, ~8 m"
+  },
+  "palm_royal": {
+   "pack": "trees",
+   "size": [
+    7.42,
+    14.28,
+    7.5
+   ],
+   "min": [
+    -3.619,
+    0,
+    -3.765
+   ],
+   "verts": 750,
+   "tris": 814,
+   "tint": [],
+   "note": "cau vua: straight grey trunk with a bulge, green crownshaft, ~12 m"
+  },
+  "planter_box": {
+   "pack": "props",
+   "size": [
+    1.02,
+    0.48,
+    0.3
+   ],
+   "min": [
+    -0.504,
+    0.0,
+    -0.15
+   ],
+   "verts": 384,
+   "tris": 440,
+   "tint": [],
+   "note": "a balcony flower box with flowers"
+  },
+  "pole_transformer": {
+   "pack": "props",
+   "size": [
+    2.2,
+    10,
+    1.16
+   ],
+   "min": [
+    -1.1,
+    0,
+    -0.31
+   ],
+   "verts": 962,
+   "tris": 792,
+   "tint": [],
+   "note": "concrete power pole with crossarms, insulators, a transformer platform, cable coils"
+  },
+  "pot_plant": {
+   "pack": "props",
+   "size": [
+    0.7,
+    1.19,
+    0.88
+   ],
+   "min": [
+    -0.425,
+    0,
+    -0.484
+   ],
+   "verts": 215,
+   "tris": 298,
+   "tint": [
+    1
+   ],
+   "note": "a glazed pot (paint A) with a leafy plant"
+  },
+  "pot_tall": {
+   "pack": "props",
+   "size": [
+    1.18,
+    2.23,
+    1.05
+   ],
+   "min": [
+    -0.71,
+    0,
+    -0.416
+   ],
+   "verts": 243,
+   "tris": 296,
+   "tint": [
+    1
+   ],
+   "note": "a tall planter with a small clipped tree (cây cảnh); paint A = pot"
+  },
+  "sign_frame_h": {
+   "pack": "props",
+   "size": [
+    3.6,
+    0.9,
+    0.16
+   ],
+   "min": [
+    -1.8,
+    0.0,
+    0.0
+   ],
+   "verts": 48,
+   "tris": 56,
+   "tint": [
+    1,
+    2
+   ],
+   "note": "a horizontal blank shop sign (paint A) with a frame (paint B); no text"
+  },
+  "sign_frame_v": {
+   "pack": "props",
+   "size": [
+    0.7,
+    2.6,
+    0.44
+   ],
+   "min": [
+    -0.35,
+    0.0,
+    -0.35
+   ],
+   "verts": 96,
+   "tris": 80,
+   "tint": [
+    1
+   ],
+   "note": "biển dọc: a vertical blank signboard (paint A) in a frame; no text"
+  },
+  "stall_cart": {
+   "pack": "props",
+   "size": [
+    1.8,
+    2.87,
+    1.31
+   ],
+   "min": [
+    -0.9,
+    0.01,
+    -0.548
+   ],
+   "verts": 526,
+   "tris": 524,
+   "tint": [
+    1
+   ],
+   "note": "xe đẩy street-food cart with a glass case; paint A = awning"
+  },
+  "stool_plastic": {
+   "pack": "props",
+   "size": [
+    0.3,
+    0.3,
+    0.3
+   ],
+   "min": [
+    -0.15,
+    0,
+    -0.15
+   ],
+   "verts": 97,
+   "tris": 118,
+   "tint": [
+    1
+   ],
+   "note": "ghế nhựa: low plastic stool; paint A"
+  },
+  "stools_set": {
+   "pack": "props",
+   "size": [
+    1.45,
+    0.6,
+    1.22
+   ],
+   "min": [
+    -0.723,
+    0.0,
+    -0.609
+   ],
+   "verts": 572,
+   "tris": 556,
+   "tint": [
+    1,
+    2
+   ],
+   "note": "a low table (paint A) with four stools (paint B) and two glasses"
+  },
+  "street_lamp": {
+   "pack": "props",
+   "size": [
+    0.36,
+    7.54,
+    2.42
+   ],
+   "min": [
+    -0.18,
+    0,
+    -0.16
+   ],
+   "verts": 156,
+   "tris": 160,
+   "tint": [],
+   "note": "street lamp: the arm reaches +z over the road (head at z≈1.9, y≈7.3)"
+  },
+  "table_plastic": {
+   "pack": "props",
+   "size": [
+    0.7,
+    0.5,
+    0.5
+   ],
+   "min": [
+    -0.35,
+    0.0,
+    -0.25
+   ],
+   "verts": 168,
+   "tris": 124,
+   "tint": [
+    1
+   ],
+   "note": "bàn nhựa: low plastic table; paint A"
+  },
+  "tree_bang": {
+   "pack": "trees",
+   "size": [
+    5.98,
+    6.68,
+    6.38
+   ],
+   "min": [
+    -2.992,
+    0,
+    -3.192
+   ],
+   "verts": 987,
+   "tris": 868,
+   "tint": [],
+   "note": "cây bàng: tiered flat crowns, ~8 m"
+  },
+  "tree_dau": {
+   "pack": "trees",
+   "size": [
+    6.54,
+    15.57,
+    5.08
+   ],
+   "min": [
+    -3.339,
+    0,
+    -2.088
+   ],
+   "verts": 473,
+   "tris": 434,
+   "tint": [],
+   "note": "cây dầu: very tall pale trunk, small high crown, ~16 m"
+  },
+  "tree_sao": {
+   "pack": "trees",
+   "size": [
+    5.06,
+    13.81,
+    4.43
+   ],
+   "min": [
+    -2.409,
+    0,
+    -1.461
+   ],
+   "verts": 346,
+   "tris": 416,
+   "tint": [],
+   "note": "cây sao: tall straight trunk, narrow oval crown, ~14 m"
+  },
+  "veh_bicycle": {
+   "pack": "vehicles",
+   "size": [
+    0.78,
+    2.15,
+    1.74
+   ],
+   "min": [
+    -0.39,
+    0.008,
+    -0.855
+   ],
+   "verts": 973,
+   "tris": 994,
+   "tint": [
+    1,
+    2
+   ],
+   "note": "xe đạp; paint A = frame, paint B = rider (nón lá)"
+  },
+  "veh_boxtruck": {
+   "pack": "vehicles",
+   "size": [
+    2.6,
+    3.2,
+    7.05
+   ],
+   "min": [
+    -1.3,
+    -0.0,
+    -3.5
+   ],
+   "verts": 760,
+   "tris": 628,
+   "tint": [
+    1
+   ],
+   "note": "box truck; paint A = cab"
+  },
+  "veh_bus": {
+   "pack": "vehicles",
+   "size": [
+    2.86,
+    3.3,
+    10.57
+   ],
+   "min": [
+    -1.43,
+    -0.0,
+    -5.25
+   ],
+   "verts": 656,
+   "tris": 524,
+   "tint": [
+    1
+   ],
+   "note": "city bus; paint A = body; doors on the right (-x)"
+  },
+  "veh_cargo": {
+   "pack": "vehicles",
+   "size": [
+    1.16,
+    1.89,
+    1.87
+   ],
+   "min": [
+    -0.58,
+    -0.0,
+    -0.948
+   ],
+   "verts": 1411,
+   "tris": 1746,
+   "tint": [
+    1,
+    2
+   ],
+   "note": "motorbike carrying goods (sacks, crates); paint A = body, paint B = rider"
+  },
+  "veh_coach": {
+   "pack": "vehicles",
+   "size": [
+    2.53,
+    3.6,
+    12.05
+   ],
+   "min": [
+    -1.265,
+    -0.0,
+    -6.0
+   ],
+   "verts": 768,
+   "tris": 612,
+   "tint": [
+    1
+   ],
+   "note": "sleeper coach (xe giường nằm): two window rows; paint A = body"
+  },
+  "veh_container": {
+   "pack": "vehicles",
+   "size": [
+    2.8,
+    3.55,
+    12.55
+   ],
+   "min": [
+    -1.4,
+    -0.0,
+    -6.25
+   ],
+   "verts": 2240,
+   "tris": 1624,
+   "tint": [
+    1,
+    2
+   ],
+   "note": "container truck; paint A = cab, paint B = the container"
+  },
+  "veh_delivery": {
+   "pack": "vehicles",
+   "size": [
+    0.78,
+    1.88,
+    1.88
+   ],
+   "min": [
+    -0.389,
+    0.012,
+    -0.96
+   ],
+   "verts": 1065,
+   "tris": 1322,
+   "tint": [
+    1,
+    2
+   ],
+   "note": "delivery motorbike: box and jacket share paint B (no logos)"
+  },
+  "veh_escooter": {
+   "pack": "vehicles",
+   "size": [
+    0.78,
+    1.88,
+    1.75
+   ],
+   "min": [
+    -0.389,
+    0.012,
+    -0.89
+   ],
+   "verts": 1005,
+   "tris": 1258,
+   "tint": [
+    1,
+    2
+   ],
+   "note": "xe máy điện: smooth body, LED band; paint A = body, paint B = rider"
+  },
+  "veh_hatch": {
+   "pack": "vehicles",
+   "size": [
+    1.84,
+    1.58,
+    3.99
+   ],
+   "min": [
+    -0.92,
+    -0.04,
+    -1.995
+   ],
+   "verts": 938,
+   "tris": 900,
+   "tint": [
+    1
+   ],
+   "note": "hatchback; paint A = body"
+  },
+  "veh_mpv": {
+   "pack": "vehicles",
+   "size": [
+    1.94,
+    1.87,
+    4.69
+   ],
+   "min": [
+    -0.97,
+    -0.04,
+    -2.345
+   ],
+   "verts": 940,
+   "tris": 900,
+   "tint": [
+    1
+   ],
+   "note": "MPV / minivan; paint A = body"
+  },
+  "veh_pickup": {
+   "pack": "vehicles",
+   "size": [
+    1.99,
+    1.75,
+    5.29
+   ],
+   "min": [
+    -0.995,
+    -0.04,
+    -2.645
+   ],
+   "verts": 990,
+   "tris": 924,
+   "tint": [
+    1
+   ],
+   "note": "pickup with an open bed; paint A = body"
+  },
+  "veh_scooter": {
+   "pack": "vehicles",
+   "size": [
+    0.78,
+    1.88,
+    1.81
+   ],
+   "min": [
+    -0.389,
+    0.012,
+    -0.912
+   ],
+   "verts": 1017,
+   "tris": 1266,
+   "tint": [
+    1,
+    2
+   ],
+   "note": "xe tay ga; paint A = body, paint B = rider's shirt"
+  },
+  "veh_sedan": {
+   "pack": "vehicles",
+   "size": [
+    1.89,
+    1.53,
+    4.59
+   ],
+   "min": [
+    -0.945,
+    -0.04,
+    -2.295
+   ],
+   "verts": 938,
+   "tris": 900,
+   "tint": [
+    1
+   ],
+   "note": "paint A = body"
+  },
+  "veh_sport": {
+   "pack": "vehicles",
+   "size": [
+    0.82,
+    1.95,
+    1.94
+   ],
+   "min": [
+    -0.409,
+    -0.0,
+    -0.96
+   ],
+   "verts": 1192,
+   "tris": 1408,
+   "tint": [
+    1,
+    2
+   ],
+   "note": "xe côn tay (manual motorbike); paint A = tank and fairings, paint B = rider"
+  },
+  "veh_suv": {
+   "pack": "vehicles",
+   "size": [
+    1.99,
+    1.93,
+    4.69
+   ],
+   "min": [
+    -0.995,
+    -0.04,
+    -2.345
+   ],
+   "verts": 988,
+   "tris": 924,
+   "tint": [
+    1
+   ],
+   "note": "SUV with roof rails; paint A = body"
+  },
+  "veh_taxi": {
+   "pack": "vehicles",
+   "size": [
+    1.86,
+    1.69,
+    4.49
+   ],
+   "min": [
+    -0.93,
+    -0.04,
+    -2.245
+   ],
+   "verts": 986,
+   "tris": 956,
+   "tint": [
+    1
+   ],
+   "note": "taxi with a plain roof light (no text); paint A = body"
+  },
+  "veh_underbone": {
+   "pack": "vehicles",
+   "size": [
+    0.78,
+    1.89,
+    1.87
+   ],
+   "min": [
+    -0.389,
+    -0.0,
+    -0.948
+   ],
+   "verts": 1169,
+   "tris": 1326,
+   "tint": [
+    1,
+    2
+   ],
+   "note": "xe số (underbone); paint A = body, paint B = rider"
+  },
+  "veh_xichlo": {
+   "pack": "vehicles",
+   "size": [
+    1.04,
+    2.22,
+    2.46
+   ],
+   "min": [
+    -0.52,
+    -0.0,
+    -1.28
+   ],
+   "verts": 1075,
+   "tris": 1312,
+   "tint": [
+    1,
+    2
+   ],
+   "note": "xích lô: passenger seat in front (paint A), driver behind (paint B)"
+  },
+  "walker_aobaba": {
+   "pack": "people",
+   "size": [
+    0.71,
+    1.69,
+    0.62
+   ],
+   "min": [
+    -0.355,
+    -0.0,
+    -0.327
+   ],
+   "verts": 1193,
+   "tris": 1474,
+   "tint": [
+    1,
+    2
+   ],
+   "note": "áo bà ba and a khăn rằn scarf; paint A = top, paint B = trousers"
+  },
+  "walker_aodai": {
+   "pack": "people",
+   "size": [
+    0.71,
+    1.69,
+    0.62
+   ],
+   "min": [
+    -0.355,
+    -0.0,
+    -0.327
+   ],
+   "verts": 937,
+   "tris": 1366,
+   "tint": [
+    1
+   ],
+   "note": "áo dài with front/back panels; paint A = the dress; white trousers"
+  },
+  "walker_base": {
+   "pack": "people",
+   "size": [
+    0.71,
+    1.69,
+    0.62
+   ],
+   "min": [
+    -0.355,
+    -0.0,
+    -0.327
+   ],
+   "verts": 801,
+   "tris": 1186,
+   "tint": [
+    1,
+    2
+   ],
+   "note": "paint A = top, paint B = trousers"
+  },
+  "walker_elderly": {
+   "pack": "people",
+   "size": [
+    0.68,
+    1.57,
+    0.67
+   ],
+   "min": [
+    -0.35,
+    0.0,
+    -0.15
+   ],
+   "verts": 905,
+   "tris": 1322,
+   "tint": [
+    1,
+    2
+   ],
+   "note": "elderly, stooped with a cane; paint A = top, paint B = trousers"
+  },
+  "walker_hivis": {
+   "pack": "people",
+   "size": [
+    0.78,
+    1.73,
+    0.8
+   ],
+   "min": [
+    -0.39,
+    -0.0,
+    -0.38
+   ],
+   "verts": 971,
+   "tris": 1362,
+   "tint": [
+    1,
+    2
+   ],
+   "note": "worker: hi-vis vest, hard hat; paint A = shirt, paint B = trousers"
+  },
+  "walker_nonla": {
+   "pack": "people",
+   "size": [
+    1.12,
+    1.86,
+    1.12
+   ],
+   "min": [
+    -0.56,
+    -0.0,
+    -0.56
+   ],
+   "verts": 1012,
+   "tris": 1476,
+   "tint": [
+    1,
+    2
+   ],
+   "note": "nón lá; paint A = top, paint B = trousers"
+  },
+  "walker_office": {
+   "pack": "people",
+   "size": [
+    0.73,
+    1.69,
+    0.62
+   ],
+   "min": [
+    -0.37,
+    -0.0,
+    -0.327
+   ],
+   "verts": 879,
+   "tris": 1286,
+   "tint": [
+    1,
+    2
+   ],
+   "note": "office: paint A = shirt, paint B = trousers; a tie and a briefcase"
+  },
+  "walker_school": {
+   "pack": "people",
+   "size": [
+    0.64,
+    1.52,
+    0.58
+   ],
+   "min": [
+    -0.32,
+    -0.0,
+    -0.31
+   ],
+   "verts": 837,
+   "tris": 1234,
+   "tint": [
+    1
+   ],
+   "note": "school uniform: white shirt, navy trousers, red scarf, a backpack (paint A)"
+  },
+  "water_tank_h": {
+   "pack": "props",
+   "size": [
+    1.6,
+    1.64,
+    0.94
+   ],
+   "min": [
+    -0.8,
+    0.0,
+    -0.47
+   ],
+   "verts": 322,
+   "tris": 320,
+   "tint": [],
+   "note": "bồn inox: a horizontal stainless water tank on a stand"
+  },
+  "water_tank_v": {
+   "pack": "props",
+   "size": [
+    0.92,
+    1.56,
+    0.92
+   ],
+   "min": [
+    -0.46,
+    0.0,
+    -0.46
+   ],
+   "verts": 205,
+   "tris": 218,
+   "tint": [],
+   "note": "a vertical water tank on a low stand"
+  }
+ },
+ "version": 1,
+ "format": "gzip of a GLB (KHR_mesh_quantization), one node per asset; COLOR_0 rgb = colour × baked AO, alpha = tint code / 2",
+ "source": "tools/blender/vnkit.py (original models made in code; no third-party meshes)",
+ "scenes": {
+  "hcm": [
+   "lm-hcm"
+  ],
+  "hn": [
+   "lm-hn"
+  ],
+  "dn": [
+   "lm-dn"
+  ]
+ },
+ "core": [
+  "trees",
+  "vehicles",
+  "people",
+  "props",
+  "nhaong",
+  "boats",
+  "animals"
+ ],
+ "total_bytes": 474671
+}

@@ -1464,6 +1464,18 @@ Each lives in `web/js/ext/<name>/`, adds its toggles with `app.ui.addMapToggle` 
   rivers of rank ≤ 6. From hex radius 20 px (bikes) / 24 px (boats), denser up to 60 px, at most 600; count, speed,
   direction and colour hashed per chain / river. Motion item z 87 (30 fps cap, still while idle, nothing with Effects
   off) + a hover-only static layer z 94. `app.street`.
+- **sprite atlas** (`ext/street/atlas.js`, data `sprites.json` + `sprites@2x.webp` / `sprites@3x.webp`, built by
+  `tools/blender/atlas/build_sprites.py` (Blender 5.3.0, original low-poly models, `sprites.blend`) then `pack.py`):
+  people (12 looks + vendor with gánh), 18 road vehicles with riders (variants: paints, a child on the back of a
+  scooter, a schoolchild on a bicycle), 10 boats, buffalo, a duck flock, a flying egret; three-quarter orthographic
+  view, 8 or 16 headings, 1–4 frames (walk, pedal, oar, wing flap; rigid cars and ships have 1). Index:
+  `kinds[id] = {cls, n, f, v, fps, ppu: {2, 3}, c: {2, 3}}`, `c` = 6 ints per cell (x, y, w, h, anchor x, anchor y),
+  cell `((variant·n + heading)·f + frame)`; heading 0 = moving right, clockwise in map space. Loaded on first ask in an
+  idle moment (only the image for the device's pixel ratio); `atlasReady(app)`, `drawSprite(ctx, id, v, dx, dy, t, x, y,
+  unit)`, `spriteQueue(cap)` (y-sorted, one drawImage per sprite). Used by street (all its vehicles and boats), people
+  (from hex radius 12 px: walkers, riders and cars of the rush hour, sampans of the floating markets, buffalo, ducks,
+  egrets) and flows (ships, barges, fishing boats, basket boats from 8 px). Until it loads, or if it fails, each layer
+  draws its vector shapes; dots and lights at the national zoom are unchanged.
 - **timelapse** (`ext/timelapse/`): ⏩ "Tua nhanh 2010 → nay" after ▶ on the timeline bar. Sweeps the current theme
   through the years its series has figures for from 2010 (`video/plan.js seriesYears`; never interpolated) and ends on
   "now"; a theme without them switches to `income` (2010–2025, survey years). Each step is `app.timeline.setYear`
@@ -1617,11 +1629,13 @@ sources, file}], stats}`. Stamp keys: `city:<scene id>` (the client's own), `won
 
 ### The mode (G1: web/js/ext/game/mode.js, world.js, geom.js, logic.js)
 
-* **Start**: a link's `game=<scene id>` (the hash key, kept on the mode's own history entry; `ext/index.js` LATE loads
-  `game` with the rest when a link names it, Back/Forward work as for the other layers), else the last scene played,
-  else the character's home province centre (manifest `kind: "centre"`, any of the 34); a first visit creates the
-  character first (live rotating preview) and never guesses a city from the map. Unknown ids → the picker. "Đổi thành
-  phố" (C) switches at once (filter box over the 65 scenes); "Đi tiếp" (T) lists travel.json legs from here.
+* **Start (no teleport, Anh 2026-11-29)**: a returning player resumes their saved scene and spot (`vnciv-game` save:
+  `city`, `pos: {city, x, y, yaw}`, kept on exit, when the tab is hidden and on arrival); a new player creates the
+  character first (live rotating preview) and starts in the home province's centre (manifest `kind: "centre"`, any of
+  the 34). A `game=<scene id>` link never moves the player: the mode opens on their own scene (the id written on the
+  mode's history entry is always the scene they are in, for Back and sharing), and a link to another scene shows "Bạn
+  đang ở X — đi tới Y bằng Đi tiếp" with the direct leg's mode when travel.json has one. The only ways to move are
+  walking and the travel legs ("Đi tiếp", T); there is no city picker.
 * **Drawing** (`styleOf`, a stated rule from footprint and height only): nhà ống (≤ 24 m, narrow), house, hall (large
   low), mid (15–40 m), tower (≥ 40 m), plain (no height). Roofs: flat with parapet and water tanks, ngói gable/hip,
   tôn sheets; tiled roofs likelier in "old fabric" (60 m cells mostly of small low footprints) or inside an optional
@@ -1631,6 +1645,158 @@ sources, file}], stats}`. Stamp keys: `city:<scene id>` (the client's own), `won
   it would sit inside a building, and buildings and trees between it and the player are dithered see-through.
 * **Passport stamps**: `city:<id>` per scene; `ps:<stamp>` per passport.json stamp walked up to (its scene's ones
   become landmarks, `toLocal` from map units); G0's `lm:<city>:<name>` kept for the other scene landmarks.
-* **Debug**: `window.__game` (`setHour(h)`, `firstMs`, `importMs`, `loadMs`, `cost`/`costU`/`costN`).
+* **G1.5 rendering** (world.js, geom.js, post.js, gpu.js): wall shading baked into vertex colours from a horizon AO over
+  a 3 m height grid of the footprints (`geom.heightGrid`, `aoAt`); a ground bake (one RGBA texture over the square: R
+  contact shadow around buildings, G distance from buildings/roads → grass patches, B distance inside the shore → the
+  water's depth gradient and shore-reflection band), built in the browser per scene (~80–150 ms, no cache needed);
+  balconies with plants and roof stair heads on nhà ống fronts; zebra crossings at junctions (`geom.zebras`, a drawing
+  rule). Post chain (WebGL 2 only): depth AO (desktop), tilt-shift depth of field, bloom, colour grading; lighter on
+  phones; ⚙️ Settings turns it off (`localStorage["vnciv-game-gfx"] = "plain"`). Labels are layer 1, drawn after it.
+  KTX2 detail textures `web/assets/game/tex/` (tools/game_textures.py, manifest.json; vendored KTX2Loader + Basis
+  transcoder under `web/js/vendor/three/addons/`), loaded after the first frame. The kit models (assets.js) replace
+  trees, vehicles and walkers near the player (procedural ones farther), lamps, market stalls, river boats and the
+  landmarks (Bến Thành facing its street, Đức Bà, Tháp Rùa, Cầu Rồng tiled tail → head); each keeps its procedural
+  fallback. Start (`world.start`): a dry sidewalk of a main street near the centre (not in a junction, not by a trunk),
+  the heading scored for an open view, a street ahead and a landmark in sight. Local life: ~90 vehicles and ~140
+  sidewalk walkers are planned around the player and re-planned after 250 m. `?gpu=webgpu`: three.js WebGPURenderer
+  (its WebGL 2 backend where WebGPU is missing) with node-material versions of the custom shaders (gpu.js), no post
+  chain; measured, not the default. Desktop draws the country layer (country.js) around the scene out to ~4 km of haze
+  (terrain outside the scene's ground, far trees and houses on the nearest tiles; Copernicus attribution added to the
+  note). Trips by rail, road or ferry are ridden on it (ride.js: the leg draped with `drapePath`, three ~2.4 s
+  vignettes leaving / half way / arriving with the train, coach or boat; air legs, or tiles not in within ~9 s, keep
+  the atlas fly-over).
+* **Debug**: `window.__game` (`setHour(h)`, `firstMs`, `importMs`, `loadMs`, `cost`/`costU`/`costN`); `world.stats` adds
+  `bakeMs`, `aoMs`.
 * **Worker**: rooms = the manifest's scene ids (bundled); a daily cron (`triggers.crons`) runs `auth.purge`: expired
   sessions and reset codes, spent rate-limit windows.
+
+### Gameplay loops (G3: web/js/ext/game/quests.js, events.js, play.js, cards.js; worker/progress.js)
+
+* **quests.json** (`web/data/game/quests.json`, ~42 kB, `uv run python -m pipeline.build.game_quests` after the three
+  builders above): `{version, built, sources, source_info: {id: {title, publisher, url, license}}, rules, scenes: {id:
+  {state, kind, lat, lon, map: [x, y], half_m, markets, region: north|south, harbour: {name, osm, km} | null}},
+  prov_markets: {abbr: n}, crop (living.json crop_calendar), festivals: [{name, state, scene, month, day, solar}], tet:
+  {year: date}, trung_thu: {year: date}, legs: [[id, mode, a, b, km]], stamps: [[stamp, scene, x, y, source id]], travel:
+  {legs, hn_hcm_rail_km, provinces}}`. Copied from manifest, travel, passport, living, seasons, flows (fishing), poi
+  (markets); harbour = the nearest OSM fishing harbour within 15 km of the scene centre; region by 16.2°N.
+* **Quests** (`quests.js`, pure; the Worker imports it): the daily set (3, the same for everyone, seeded by the
+  Vietnam date) from: a festival held today (always kept), a morning market 05:00–10:00 in a centre with OSM markets,
+  fishing boats at dusk (sunset at the scene − 45 / + 60 min, daynight/sun.js) in a scene with a harbour, the rice
+  harvest (crop calendar month) in a centre of that region, a landmark stamp inside a scene. Weekly (ISO week, Vietnam
+  time): 5 trips, 3 provinces reached by travel, a festival of the week (else a harvest visit), and in the 100 days
+  before Tết "home for Tết" (the player's own home province). Visits need 60 s in the scene; a market the player at a
+  market; a landmark the player at it (the Worker: the walk from the start at run speed, `walkMs`). Every quest names
+  its sources (`src`, keys of source_info) and shows a fact from them. Points: daily 20, weekly 50, trip 10, stamp 5.
+* **Achievements** (local only): first city, 5 / 17 / 34 provinces, 3 / all in-scene landmark stamps, both
+  archipelagos, 10 trips, all four modes, 10 / 50 quests, 7-day streak, a festival quest, a dusk quest.
+* **Local progress**: `localStorage["vnciv-game-play"] = {v: 1, done: {quest id: ms}, trips: [{at, mode, to, state}]
+  (last 300)}`. Guests play fully locally; only signed-in players' events reach the Worker.
+* **Worker API** (`worker/progress.js`, D1 migration `0002_progress.sql`: `vnciv_where(player_id, city, at, seq)`,
+  `vnciv_score(player_id, week, key, kind, pts, home, at)`; deleted with the account; purged after 12 weeks):
+  `POST /api/game/start` → `{key, seq, week, pts, now}` (signed in); `POST /api/game/event` `{seq, at, kind: arrive|
+  stamp|quest, arg, via, sig}` → `{pts, reason, total, seq, week}`; `GET /api/game/board[?week=YYYY-Www]` →
+  `{week, teams: [{home, pts, players}], top: [{name, home, pts}] (20)}` (public, cached 60 s). Rules: sig =
+  HMAC-SHA256(key, "seq|at|kind|arg|via"), key = HMAC(pepper, session hash); seq strictly increasing (atomic); at within
+  120 s of the server; arrive scores only along a travel.json leg from the server's last scene and after
+  max(3 s, km ÷ cap × 3600 ÷ 600) s (caps km/h: rail 160, road 120, ferry 60, air 950), once per direction per day,
+  ≤ 40 a day; a switch moves without points; stamp only in its scene after `walkMs`, once a week; quest only from the
+  current sets, re-checked with `questMet` on the server's state; rate limits `prog` 300/h per player, `prog_ip` 900/h.
+  Reasons: teleport, too_fast, repeat, day_cap, elsewhere, unknown, not_met, plus 4xx shape / clock / sig / replay.
+* **Shared events** (`events.js`, pure): Tết countdown (100 days before mùng 1 to the end of mùng 3), Trung thu (3 days
+  before day 15/8 to its end), a storm from the live storms.json (JMA) whose analysed or forecast centre is in
+  5–24°N, 102–118°E. The presence rooms send `{t: "events", list}` after `welcome` and on a Durable Object alarm at the
+  next start/end (and every 15 min for storms) while anyone is in the room; storms.json is read at most every 15 min
+  (`env.STORMS_URL` overrides it for local tests). Without the Worker the page computes the same list.
+* **Cards** (`cards.js`): PNG on a canvas, 1200 × 630 (wide: Facebook, Zalo) or 1080 × 1080; a dot map of the 65
+  scenes (visited provinces red), the counts; Web Share with the file where the browser allows, else Save PNG.
+* **Mode hooks** (mode.js, marked "G3 hook"): `import("./play.js")` after `bind()`, `play.entered(id, via)` in
+  `enter`, `this.via = leg.id` around a trip's `enter`, the room's `events` handler, `play.detach()` in `exit`.
+
+## Role-play country layer (G4: pipeline/build/game_country.py, web/js/ext/game/country.js)
+
+A continuous low-detail Vietnam between the city scenes, so a train, coach or boat ride crosses real countryside; the
+scenes stay the high-detail islands. Run by name only (never in a bare `build`); needs the H3 phase's big downloads
+and its `data/interim/h3/res9.npz`:
+
+    uv run python -m pipeline.build.game_country fetch     # Copernicus GLO-90 tiles (83, ~300 MB) → data/raw/big/game_cop_dem_90/
+    uv run --group h3 python -m pipeline.build.game_country  # ~3.5 min warm (+ ~2.5 min the first time: OSM, footprints,
+                                                              # WorldCover overviews; caches in data/interim/country/)
+    uv run python tools/tiles_upload.py --country            # → R2 (`--country --dry-run`, `--country --check`)
+
+* **Sources**: Copernicus DEM GLO-90 (`game_cop_dem_90`; attribution required: "produced using Copernicus
+  WorldDEM-90 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the
+  European Union and ESA; all rights reserved", in the manifest's `attribution`), ETOPO1 (`etopo`), ESA WorldCover
+  2021 (`worldcover`, read at 2.4″ from the tiles' overviews), the OSM extract (`h3_osm_vietnam`, plus
+  `game_osm_islands` coastlines), Microsoft footprints (`h3_ms_buildings`), GHSL built-up via the detailed grid
+  (`h3_ghsl_built_100m`), COD-AB outlines, world.json rivers. The archive is a derived database of OSM (ODbL).
+* **Tiling**: a quadtree over the atlas map units like the H3 grid (tile side 16384 / 2^z units, NOT web mercator),
+  three levels: **z5** (102.4 km, grid step 1.6 km, 105 tiles), **z7** (25.6 km, 400 m, 834), **z9** (6.4 km, 100 m,
+  9,483). z9 tiles cover Vietnam's outline (Hoàng Sa, Trường Sa and the outline's reefs included) and every rail/road
+  leg of travel.json; z7/z5 hold their parents. No tile = open sea (draw water at 0 m) or far abroad; the loader cuts a
+  missing child from its parent's grid so a cover never has holes. Every tile ≤ 150 kB gzipped (z9 max 132 kB).
+* **Tile** (`encode_tile` / `country.js decodeTile`, little-endian): `"VCT\x01"`, u8 z, u8 G (64), u16 0, u32 x,
+  u32 y, u32 nLines, u32 nPts, u32 nHouses, u32 nJson | i16 height_dm[(G+1)²] (rows from the tile's top = north in
+  map units) | u8 class[G²] | u8 kind[nLines] | u8 attr[nLines] | u8 flags[nLines] | u32 end[nLines] (cumulative
+  point counts) | u16 xy[2·nPts] | u16 hx[nH] | u16 hy[nH] | u8 size_m[nH] | u8 angle[nH] (× 180/256°, east of true
+  north) | UTF-8 JSON `{points: [[kind, name, x, y]], houses_total?, houses_kept?}` (x, y in map units). Local
+  coordinates: map units = tile origin + v / 65535 × side.
+  - **Heights** at the grid vertices: GLO-90 (a surface model: tree tops and roofs included, water flattened), block
+    means of 16 × 16 (z5) or 4 × 4 (z7) pixels, bilinear; ETOPO1 where no GLO-90 tile was read and over the sea
+    (depth below 0).
+  - **Classes** (`classes[]` in the manifest, with default colours and rules): 0 sea, 1 water, 2 rice, 3 crop, 4 forest
+    (incl. tree crops and the deltas' orchards), 5 shrub, 6 grass, 7 urban, 8 industry, 9 aqua, 10 salt, 11 wetland,
+    12 mangrove, 13 bare, 14 abroad (no land use given), 15 land with no class. One class per H3 res-9 cell (the most
+    common WorldCover pixel class, OSM industrial/aquaculture/salt_pond areas burnt over the pixels; then: kept if
+    water/industry/aqua/salt, urban if GHSL built-up ≥ 25 % of the cell, cropland ≤ 50 m high → rice). The tile grid
+    samples the cell under each z9 cell centre; z7 = the 4 × 4 mode of those samples, z5 = the 4 × 4 mode of samples
+    400 m apart (ties → the lower id).
+  - **Lines**: kind 1 road (attr 0 motorway, 1 trunk, 2 primary; z5 motorway/trunk only), 2 rail, 3 river (attr =
+    width tag in m, 0 = none; z5 = world.json rivers, z7/z9 = OSM waterway=river), 4 canal (z9), 5 coast (land on the
+    left). flags 1 bridge, 2 tunnel. Douglas–Peucker 200 m / 50 m / 10 m; cut at tile edges.
+  - **Points**: place=city|town (z5+), village (z7+), hamlet (z9) with a name; port (landuse/industrial=port,
+    harbour=yes; name may be ""); ferry (amenity=ferry_terminal, z7+).
+  - **Houses** (z9 only): OSM buildings then Microsoft footprints, one per 25 m square, ≤ 20,000 per tile (a
+    hash-ordered subset where there are more; the JSON says how many there were). Size = √area. No heights.
+* **Manifest** `web/data/game/country.json` (committed, ~24 kB): `{version, built, build_s, archive: {file, url,
+  dev_url, bytes, sha256, …}, tiling: {scheme, world, grid, levels: [{z, side, step_m, tiles, houses, bytes: {max,
+  mean, total, raw_total}}], layout, max_tile_bytes}, classes: [{id, key, name, color, rule}], lines: {kinds,
+  road_attr, flags, levels}, points, rules, osm_date, sources, attribution, totals: {tiles, bytes, cells,
+  cells_by_class, buildings_osm, buildings_ms, houses_squares, houses_kept, tiles_thinned, thinned}, provinces: [{abbr,
+  name, pixels, in_tiles, tiles_z9, cells, offshore_cells, classified, classes: {key: share}}], travel: {rail|road:
+  {legs, in_tiles_min, on_line_mean, on_line_min, lowest}}}`. `provinces` proves all 34 are covered; `travel` that
+  every rail/road leg path lies inside z9 tiles and how much of it runs within 200 m of a layer line of its kind.
+* **Archive** `web/dev/country/vnciv_country_<sha256[:10]>.pmtiles` (gitignored, served locally at `/dev/country/`),
+  for the R2 bucket `vnciv-tiles` at `https://tiles.atlasvn.online/<file>` (immutable). PMTiles v3, gzip.
+
+### country.js (client loader, ES module, no three.js, no side effects until called)
+
+* `loadManifest()`, `archiveUrl(m)` (`?country_tiles=r2|dev`), `configure({fetch, base, search, host, load?})`.
+* `getTile(z, x, y) → tile | null` (range read, LRU of 96; a missing tile is cut from its ancestor; null = open sea).
+* `select(x, y, {far = 600, split5 = 200, split7 = 20}) → [{z, x, y}]`: the quadtree cover around a map point, no
+  overlaps (z9 within ~4 km, z7 within ~40 km, z5 to ~120 km), nearest first.
+* `buildTile(tile, origin, {palette, skirt = 40, trees, treeDensity, roadLift}) →` render-ready typed arrays in local
+  metres around `origin` (map units; X = (x − origin.x) × 200 east, Y = (origin.y − y) × 200 north, Z = height up,
+  the same frame as `logic.toLocal` for a scene whose `map` is the origin): `mesh {positions, normals, colors,
+  indices}` ((G+1)² vertices plus a 40 m skirt ring; counter-clockwise seen from +Z), `trees` (X, Y, Z, scale, kind:
+  0 broadleaf, 1 pine at ≥ 1,600 m, 2 mangrove, 3 bush), `houses` (X, Y, Z, size m, angle rad clockwise from north),
+  `lines [{kind, attr, flags, pts (X, Y, Z)}]`, `points [{kind, name, X, Y, Z}]`, `cls` (for a class texture).
+  **Trees are decoration, not data**: a count per 100 m cell by class (`TREES_PER_CELL`: forest 3, mangrove 3, shrub 1.5,
+  urban 0.6, crop 0.5, wetland 0.4, grass 0.3, industry and unclassified land 0.2, rice 0.15) at hashed positions.
+* `around(x, y, origin, {have, treeRange = 15, houseRange = 25}) → {tiles, keys}`: select + load + build, trees on z9
+  tiles within 3 km, houses within 5 km (skips keys in `have`; drop what is not in `keys`). `heightAt(x, y)` → m (0 at
+  open sea). `drapePath(path, {mode, origin, step = 0.5})` → Float32Array
+  (X, Y, Z) of a travel.json leg every 100 m: rail/road on the z9 terrain, ≥ 1 m over water, grade-limited (rail
+  2.5 %, road 8 %) by cutting through ridges (a tunnel/cutting; never above the ground); ferry at 0 m.
+* Tests: `node web/js/ext/game/country.test.mjs` (synthetic tiles; with a local archive also the 34 centres and every
+  rail/road leg), `tests/test_game_country.py`.
+
+**How to render** (for the renderer stream; world.js/mode.js are not touched by G4): keep the scene diorama at its
+origin and stream the cover with `around(player.x, player.y, scene.map)` every ~1 km of movement (or each cut-scene
+step); one `BufferGeometry` per tile from `mesh` (vertex colours, flat-ish `MeshLambertMaterial`; three.js is y-up,
+so use (X, Z, −Y)); a water plane at Z = 0 under everything (open sea and missing tiles), tinted by depth from the
+heights; hide the country tiles' houses and trees inside the scene square (`half_m`) where the diorama draws its own;
+`InstancedMesh` for `trees` (by kind) and `houses` (a box of `size` × `size` × ~4–7 m, rotated by `angle`; urban cells
+may stack more), only for z9 tiles; lines as flat ribbons (roads ~8–20 m by attr, rail ~4 m with sleepers, rivers by
+`attr` width or 20 m, canals 6 m) lifted 0.6 m, tunnels (flag 2) hidden; labels from `points` (villages, ports) with
+the existing label style. Cut-scene: `drapePath(leg.path, {mode: leg.mode, origin})` gives the vehicle's track; stream
+`around()` at the vehicle while it moves. Fog beyond ~60 km hides the z5 horizon edge.

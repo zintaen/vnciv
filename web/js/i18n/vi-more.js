@@ -26,6 +26,7 @@ import landDict from "./vi-land.js";
 import timelapseDict from "./vi-timelapse.js";
 import h3Dict from "./vi-h3.js";
 import gameDict from "./vi-game.js";
+import game3Dict from "./vi-game3.js";
 import dataMore from "./vi-data-more.js";
 
-export const FILES = { "vi-data-more": dataMore, "vi-advisors": advisors, "vi-communes": communesDict, "vi-poi": poiDict, "vi-env": envDict, "vi-society": societyDict, "vi-timeline": timelineDict, "vi-geo": geoDict, "vi-living": livingDict, "vi-story": storyDict, "vi-atmos": atmosDict, "vi-hexlife": hexlifeDict, "vi-explore": exploreDict, "vi-borders": bordersDict, "vi-tableview": tableviewDict, "vi-analysis": analysisDict, "vi-now": nowDict, "vi-travel": travelDict, "vi-npc": npcDict, "vi-sky": skyDict, "vi-street": streetDict, "vi-flows": flowsDict, "vi-people": peopleDict, "vi-land": landDict, "vi-timelapse": timelapseDict, "vi-h3": h3Dict, "vi-game": gameDict };
+export const FILES = { "vi-data-more": dataMore, "vi-advisors": advisors, "vi-communes": communesDict, "vi-poi": poiDict, "vi-env": envDict, "vi-society": societyDict, "vi-timeline": timelineDict, "vi-geo": geoDict, "vi-living": livingDict, "vi-story": storyDict, "vi-atmos": atmosDict, "vi-hexlife": hexlifeDict, "vi-explore": exploreDict, "vi-borders": bordersDict, "vi-tableview": tableviewDict, "vi-analysis": analysisDict, "vi-now": nowDict, "vi-travel": travelDict, "vi-npc": npcDict, "vi-sky": skyDict, "vi-street": streetDict, "vi-flows": flowsDict, "vi-people": peopleDict, "vi-land": landDict, "vi-timelapse": timelapseDict, "vi-h3": h3Dict, "vi-game": gameDict, "vi-game3": game3Dict };

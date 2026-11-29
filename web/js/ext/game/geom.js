@@ -1,18 +1,20 @@
 // Role-play mode: plain-array geometry for the city diorama (positions, colours, indices), no WebGL, so node can test
 // it (game.test.mjs). Coordinates in: local metres, x east, y north. Out: three.js space, x east, y up, z = -north.
 import { ShapeUtils, Vector2 } from "../../vendor/three/three.core.js";
-import { heightOf, ringArea, heightAt, obb, styleOf } from "./logic.js";
+import { heightOf, ringArea, heightAt, obb, styleOf, pathOf, along } from "./logic.js";
 
 export const hex3 = (h) => [parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255];
 // G1 "sa bàn tí hon": warm paints for nhà ống fronts (lime washes, pastel paints), plaster for sides, concrete and glass
 // as buildings rise (an original palette, not taken from a photo or a game)
 const P = (a) => a.map(hex3);
+// G1.5: livelier fronts (lime yellow, ochre, mint, sky, pink, peach, turquoise), warm mid-rises, tinted glass
 const PAINT = {
-  tube: P(["#f3e3b6", "#f6d58e", "#efc3a0", "#dfe9d4", "#f7ecdc", "#cfe3e8", "#f4c9c0", "#e9d9ef", "#fbe7a1", "#d9e7c0", "#f0d2a6", "#ffffff"]),
-  house: P(["#f2e6cc", "#efd9b0", "#e6d3bd", "#f5efe3", "#dde6dc", "#f1dcc4"]),
-  hall: P(["#d9d3c6", "#cfd2cf", "#e0d6c2", "#c8cfd4"]),
-  mid: P(["#e6e0d4", "#d6dbdd", "#ece2cf", "#d3dcd6", "#e9e4dc"]),
-  tower: P(["#a9c3d6", "#93b0c6", "#b9ccd6", "#a2bcc0", "#c3d0dc"]),
+  tube: P(["#f3e3b6", "#f6d58e", "#efc3a0", "#dfe9d4", "#f7ecdc", "#cfe3e8", "#f4c9c0", "#e9d9ef", "#fbe7a1", "#d9e7c0", "#f0d2a6", "#ffffff",
+    "#f2cf6b", "#e9b85e", "#bfe0c8", "#bcd9e8", "#f2b8b0", "#f0ad8e", "#9fd3cf", "#f5cfa3", "#d4e3a8", "#fbfaf5"]),
+  house: P(["#f2e6cc", "#efd9b0", "#e6d3bd", "#f5efe3", "#dde6dc", "#f1dcc4", "#f3d08a", "#e9c9b8", "#d8e6d0"]),
+  hall: P(["#d9d3c6", "#cfd2cf", "#e0d6c2", "#c8cfd4", "#e6dcc6"]),
+  mid: P(["#e6e0d4", "#d6dbdd", "#ece2cf", "#d3dcd6", "#e9e4dc", "#efdcb4", "#e8cfa8", "#d4e4da", "#f1e0d0", "#cbdde8", "#f0d6a8", "#e2e8cf"]),
+  tower: P(["#a9c3d6", "#93b0c6", "#b9ccd6", "#a2bcc0", "#c3d0dc", "#86aec4", "#8fbab4", "#b8a98c", "#9fb8c9"]),
   plain: P(["#ddd6c8"]),
 };
 const ROOF_FLAT = P(["#b9b2a6", "#aaa49a", "#c4bdb0", "#9f9a92"]);
@@ -20,6 +22,7 @@ const NGOI = P(["#b4502e", "#a8462a", "#c0613a", "#9c4a2c"]);
 const TON = P(["#3f6f9a", "#a8432f", "#9aa0a3", "#4f7f5a", "#5f86a8"]);
 const AWNING = P(["#c0392b", "#2e86c1", "#1e8449", "#e67e22", "#7d3c98", "#d4ac0d"]);
 const SIGN = P(["#c0392b", "#f1c40f", "#2471a3", "#28b463", "#e74c3c", "#f39c12", "#1abc9c", "#8e44ad"]);
+const RAIL = P(["#f4f1e8", "#2f3a33", "#e9e2d2", "#3d5a4a", "#7a5a3a"]), LEAF = P(["#4f8a3c", "#5f9a45", "#3f7a34", "#6aa64c"]), BLOOM = P(["#e05a7a", "#f08a3a", "#f4d03f", "#d94f9a"]);
 /** Material slots of the building mesh (world.js gives each a material). */
 export const MAT = { SHOP: 0, PLAIN: 1, HOUSE: 2, APT: 3, GLASS: 4, ROOF: 5, PITCH: 6 };
 const FACADE = { tube: MAT.HOUSE, house: MAT.HOUSE, hall: MAT.PLAIN, mid: MAT.APT, tower: MAT.GLASS, plain: MAT.PLAIN };
@@ -81,11 +84,51 @@ export function oldFabric(rows, zones, cell = 60) {
 }
 
 /**
+ * Baked ambient occlusion (G1.5): the tallest building per `cell` m over the square, from the footprints (a cell whose
+ * centre is inside a footprint takes its height; a footprint smaller than a cell marks the cell of its centre).
+ * at(x, y) → metres (0 outside). Used by aoAt for the wall shading baked into vertex colours.
+ */
+export function heightGrid(rows, half, cell = 3) {
+  const n = Math.max(1, Math.ceil((2 * half) / cell)), h = new Float32Array(n * n);
+  const ix = (v) => Math.floor((v + half) / cell);
+  for (const row of rows) {
+    if (row.length < 8) continue;
+    const H = heightOf(row);
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity, cx = 0, cy = 0;
+    for (let i = 2; i + 1 < row.length; i += 2) { x0 = Math.min(x0, row[i]); x1 = Math.max(x1, row[i]); y0 = Math.min(y0, row[i + 1]); y1 = Math.max(y1, row[i + 1]); cx += row[i]; cy += row[i + 1]; }
+    const ring0 = row.slice(2);
+    let hit = false;
+    for (let j = Math.max(0, ix(y0)); j <= Math.min(n - 1, ix(y1)); j++) for (let i = Math.max(0, ix(x0)); i <= Math.min(n - 1, ix(x1)); i++) {
+      if (inside(ring0, (i + 0.5) * cell - half, (j + 0.5) * cell - half)) { h[j * n + i] = Math.max(h[j * n + i], H); hit = true; }
+    }
+    if (!hit) { const m = ring0.length >> 1, i = ix(cx / m), j = ix(cy / m); if (i >= 0 && j >= 0 && i < n && j < n) h[j * n + i] = Math.max(h[j * n + i], H); }
+  }
+  return { n, cell, half, h, at: (x, y) => { const i = ix(x), j = ix(y); return i < 0 || j < 0 || i >= n || j >= n ? 0 : h[j * n + i]; } };
+}
+const AO_D = [2, 3.5, 6, 9, 14, 21, 30], AO_A = [-0.75, 0, 0.75].map((a) => [Math.cos(a), Math.sin(a)]);
+/**
+ * Occlusion 0 (open sky) … 1 of a point on a wall z m up, facing (nx, ny) outward: the mean, over three directions in
+ * the outward half, of the sine of the highest neighbour's elevation within 30 m (a horizon-based AO, cheap and baked).
+ */
+export function aoAt(G, x, y, z, nx, ny) {
+  let s = 0;
+  for (const [c, sn] of AO_A) {
+    const dx = nx * c - ny * sn, dy = nx * sn + ny * c;
+    let m = 0;
+    for (const d of AO_D) { const dh = G.at(x + dx * d, y + dy * d) - z; if (dh > 0) m = Math.max(m, dh / Math.hypot(dh, d)); }
+    s += m;
+  }
+  return s / AO_A.length;
+}
+
+/**
  * The buildings of a city: rows [h_dm, src, x0, y0, …] → one indexed mesh with material groups (MAT): facades with
  * uv in window bays and storeys (an 8 × 8 tile atlas, world.js textures), flat or pitched roofs (gable tiles "ngói",
  * single-slope sheet "tôn", hipped), parapets, shop awnings and plain sign boards on nhà ống fronts facing a road.
  * opts: {roads (rows, to find a front) or roadD (a roadIndex), zones or old (an oldFabric), detail (false on phones: no
- * parapets, signs, awnings)}.
+ * parapets, signs, awnings, balconies), grid (a heightGrid: ambient occlusion baked into the wall colours, G1.5)}.
+ * G1.5 detail: balconies with rails and potted plants on nhà ống fronts, a stair head ("tum") on flat tube roofs; every
+ * surface is drawn with one winding (the roof material is double-sided) so vertex normals come out right.
  * Returns {position, color, uv, index, groups [{start, count, mat}], n, tanks [x, y, z, …] (rooftop water tanks), styles}.
  */
 export function buildings(rows, ground = () => 0, opts = {}) {
@@ -123,10 +166,15 @@ export function buildings(rows, ground = () => 0, opts = {}) {
         if (d < bd) { bd = d; front = i; }
       }
     }
-    const foot = [paint[0] * 0.66, paint[1] * 0.64, paint[2] * 0.62], top = paint;
+    const G = opts.grid;
     let run = 0;
     for (let i = 0; i < m; i++) {
       const A = pts[i], B = pts[(i + 1) % m], L = Math.hypot(B.x - A.x, B.y - A.y);
+      // baked AO: the wall's foot darker in a narrow lane than on an open street, its top lit unless a taller neighbour stands over it
+      const wx = (A.x + B.x) / 2, wy = (A.y + B.y) / 2, wnx = L ? (B.y - A.y) / L : 0, wny = L ? -(B.x - A.x) / L : 0;
+      const a0 = G ? aoAt(G, wx, wy, 0.5, wnx, wny) : 0.35, a1 = G ? aoAt(G, wx, wy, h - 0.5, wnx, wny) : 0;
+      const kf = 0.82 - 0.42 * a0, kt = 1.04 - 0.38 * a1;
+      const foot = [paint[0] * kf, paint[1] * kf * 0.98, paint[2] * kf * 0.96], top = [paint[0] * kt, paint[1] * kt, paint[2] * kt];
       let mat = FACADE[st], u0, u1;
       if (st === "tube" && i === front) { mat = MAT.SHOP; u0 = col / 8; u1 = (col + 1) / 8; }
       else if (st === "tube") { mat = MAT.PLAIN; u0 = run / BAY.plain / 8; u1 = (run + L) / BAY.plain / 8; }
@@ -141,10 +189,29 @@ export function buildings(rows, ground = () => 0, opts = {}) {
         const y0 = g + Math.min(3, fh * 0.92), out = 1.1;
         const p1 = b.v(A.x + nx * 0.05, y0, -(A.y + ny * 0.05), aw), p2 = b.v(B.x + nx * 0.05, y0, -(B.y + ny * 0.05), aw);
         const p3 = b.v(B.x + nx * out, y0 - 0.45, -(B.y + ny * out), aw), p4 = b.v(A.x + nx * out, y0 - 0.45, -(A.y + ny * out), aw);
-        idx[MAT.ROOF].push(p1, p4, p3, p1, p3, p2, p1, p2, p3, p1, p3, p4); // both faces
+        idx[MAT.ROOF].push(p1, p4, p3, p1, p3, p2); // (double-sided material)
         const s0 = y0 + 0.35, s1 = Math.min(g + h - 0.3, s0 + 0.8), fA = 0.1, fB = 0.9;
         const sx = (f) => A.x + (B.x - A.x) * f + nx * inA, sy = (f) => A.y + (B.y - A.y) * f + ny * inA;
         if (s1 > s0 + 0.3) quad(MAT.ROOF, b.v(sx(fA), s0, -sy(fA), sg), b.v(sx(fB), s0, -sy(fB), sg), b.v(sx(fB), s1, -sy(fB), sg), b.v(sx(fA), s1, -sy(fA), sg));
+        // balconies on the upper storeys (up to four): a slab, a rail, now and then a pot of plants or flowers
+        const rc = RAIL[hsh(k, 10) % RAIL.length], slabC = [paint[0] * 0.86, paint[1] * 0.86, paint[2] * 0.86], under = [paint[0] * 0.6, paint[1] * 0.6, paint[2] * 0.6];
+        const P3 = (f, o, y) => [A.x + (B.x - A.x) * f + nx * o, y, -(A.y + (B.y - A.y) * f + ny * o)];
+        const Q = (p, q, r2, s2, c) => quad(MAT.ROOF, b.v(...p, c), b.v(...q, c), b.v(...r2, c), b.v(...s2, c));
+        for (let s = 1; s < Math.min(storeys, 5) && L >= 2.6; s++) {
+          if (hsh(k, 20 + s) % 100 < 22) continue; // not every floor has one
+          const y = g + s * fh, o = 0.85, f0 = 0.06, f1 = 0.94;
+          Q(P3(f0, 0, y), P3(f1, 0, y), P3(f1, o, y), P3(f0, o, y), slabC); // floor (top)
+          Q(P3(f0, o, y - 0.14), P3(f1, o, y - 0.14), P3(f1, o, y), P3(f0, o, y), slabC); // its edge
+          Q(P3(f1, 0, y - 0.14), P3(f0, 0, y - 0.14), P3(f0, o, y - 0.14), P3(f1, o, y - 0.14), under); // underside (shaded)
+          Q(P3(f0, o, y), P3(f1, o, y), P3(f1, o, y + 0.95), P3(f0, o, y + 0.95), rc); // rail
+          Q(P3(f0, 0, y), P3(f0, o, y), P3(f0, o, y + 0.95), P3(f0, 0, y + 0.95), rc); Q(P3(f1, o, y), P3(f1, 0, y), P3(f1, 0, y + 0.95), P3(f1, o, y + 0.95), rc);
+          if (hsh(k, 30 + s) % 100 < 55) { // plants on the rail
+            const lc = LEAF[hsh(k, 40 + s) % LEAF.length], fl = hsh(k, 50 + s) % 100 < 30 ? BLOOM[hsh(k, 60 + s) % BLOOM.length] : lc;
+            const pa = 0.15 + (hsh(k, 70 + s) % 40) / 100, pb = pa + 0.18 + (hsh(k, 80 + s) % 30) / 100;
+            Q(P3(pa, o + 0.05, y + 0.95), P3(pb, o + 0.05, y + 0.95), P3(pb, o + 0.08, y + 1.35), P3(pa, o + 0.08, y + 1.35), lc);
+            Q(P3(pa, o + 0.08, y + 1.35), P3(pb, o + 0.08, y + 1.35), P3(pb, o - 0.35, y + 1.4), P3(pa, o - 0.35, y + 1.4), fl);
+          }
+        }
       }
     }
     // roof
@@ -166,8 +233,15 @@ export function buildings(rows, ground = () => 0, opts = {}) {
         for (let i = 0; i < m; i++) {
           const A = pts[i], B = pts[(i + 1) % m];
           const a = b.v(A.x, top0, -A.y, pc), c = b.v(B.x, top0, -B.y, pc), d = b.v(B.x, top0 + ph, -B.y, pc), e = b.v(A.x, top0 + ph, -A.y, pc);
-          idx[MAT.ROOF].push(a, c, d, a, d, e, a, d, c, a, e, d);
+          idx[MAT.ROOF].push(a, c, d, a, d, e);
         }
+      }
+      if (detail && st === "tube" && h >= 9 && box.L >= 7 && hsh(k, 11) % 100 < 60) { // a stair head ("tum") at the back of the roof
+        const tl = Math.min(3.2, box.L * 0.3), tw = Math.min(box.W - 0.6, 3.4), th = 2.4, ax = box.cx - box.ux * (box.L / 2 - tl / 2 - 0.4) * (hsh(k, 12) % 2 ? 1 : -1), ay = box.cy - box.uy * (box.L / 2 - tl / 2 - 0.4) * (hsh(k, 12) % 2 ? 1 : -1);
+        const c4 = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([s1, s2]) => [ax + box.ux * s1 * tl / 2 - box.uy * s2 * tw / 2, ay + box.uy * s1 * tl / 2 + box.ux * s2 * tw / 2]);
+        const tc = [paint[0] * 0.95, paint[1] * 0.95, paint[2] * 0.95], tr = ROOF_FLAT[hsh(k, 13) % ROOF_FLAT.length];
+        for (let q = 0; q < 4; q++) { const [p0, p1] = [c4[q], c4[(q + 1) % 4]]; quad(MAT.ROOF, b.v(p0[0], top0, -p0[1], tc), b.v(p1[0], top0, -p1[1], tc), b.v(p1[0], top0 + th, -p1[1], tc), b.v(p0[0], top0 + th, -p0[1], tc)); }
+        quad(MAT.ROOF, ...c4.map((p) => b.v(p[0], top0 + th, -p[1], tr)));
       }
       if ((st === "tube" || st === "house" || st === "mid") && hsh(k, 7) % 100 < (st === "mid" ? 70 : 45)) {
         const off = Math.min(box.L * 0.3, 2.5), sgn = hsh(k, 8) % 2 ? 1 : -1;
@@ -193,10 +267,10 @@ export function buildings(rows, ground = () => 0, opts = {}) {
         const lo = top0 - 0.1, hi = top0 + rise;
         slope(P2(-hl, -hw, lo), P2(hl, -hw, lo), P2(hl, hw, hi), P2(-hl, hw, hi), 2 * hl, Math.hypot(2 * hw, rise));
         // the gaps under the high side (wall colour)
-        const tw = (pa, pb, pc) => { const q = [pa, pb, pc].map((p) => b.v(p[0], p[2], -p[1], wallC)); idx[MAT.ROOF].push(q[0], q[1], q[2], q[0], q[2], q[1]); };
+        const tw = (pa, pb, pc) => { const q = [pa, pb, pc].map((p) => b.v(p[0], p[2], -p[1], wallC)); idx[MAT.ROOF].push(q[0], q[1], q[2]); };
         tw(P2(-hl, -hw, lo), P2(-hl, hw, hi), P2(-hl, hw, lo)); tw(P2(hl, -hw, lo), P2(hl, hw, hi), P2(hl, hw, lo));
         const q = [P2(-hl, hw, lo), P2(hl, hw, lo), P2(hl, hw, hi), P2(-hl, hw, hi)].map((p) => b.v(p[0], p[2], -p[1], wallC));
-        idx[MAT.ROOF].push(q[0], q[2], q[1], q[0], q[3], q[2], q[0], q[1], q[2], q[0], q[2], q[3]);
+        idx[MAT.ROOF].push(q[0], q[2], q[1], q[0], q[3], q[2]);
       } else if (roof === "hip") {
         const rl = Math.max(0, hl - hw), z1 = top0 + rise;
         slope(P2(-hl, -hw, top0), P2(hl, -hw, top0), P2(rl, 0, z1), P2(-rl, 0, z1), 2 * hl, run2);
@@ -209,7 +283,7 @@ export function buildings(rows, ground = () => 0, opts = {}) {
         slope(P2(hl, hw, top0), P2(-hl, hw, top0), P2(-hl, 0, z1), P2(hl, 0, z1), 2 * hl, run2);
         for (const s of [-1, 1]) {
           const q = [P2(s * (hl - 0.3), -hw + 0.3, top0), P2(s * (hl - 0.3), hw - 0.3, top0), P2(s * (hl - 0.3), 0, z1 - 0.15)].map((p) => b.v(p[0], p[2], -p[1], wallC));
-          idx[MAT.ROOF].push(q[0], q[1], q[2], q[0], q[2], q[1]);
+          idx[MAT.ROOF].push(q[0], q[1], q[2]);
         }
       }
     }
@@ -222,23 +296,23 @@ export function buildings(rows, ground = () => 0, opts = {}) {
   return { ...out, index: all, groups, n, tanks, styles };
 }
 
-/** Flat polygons (water, parks): rows [x0, y0, …] lifted `lift` m above the ground, one colour. */
+/** Flat polygons (water, parks): rows [x0, y0, …] lifted `lift` m above the ground, one colour; uv in metres. */
 export function polygons(rows, colour, lift, ground = () => 0) {
-  const b = new Buf(), c = hex3(colour);
+  const b = new Buf(true), c = hex3(colour);
   for (const row of rows) {
     let pts = ring(row, 0);
     if (pts.length < 3) continue;
     if (ringArea(row, 0) < 0) pts = pts.reverse();
     const base = b.p.length / 3;
-    for (const p of pts) b.v(p.x, ground(p.x, p.y) + lift, -p.y, c);
+    for (const p of pts) b.v(p.x, ground(p.x, p.y) + lift, -p.y, c, p.x, p.y); // uv = metres (ground textures repeat in world space)
     for (const [a, d, e] of ShapeUtils.triangulateShape(pts, [])) b.i.push(base + a, base + d, base + e);
   }
   return b.out();
 }
 
-/** Ribbons along lines: rows [cls, x0, y0, …]; style(cls) → {w (m), c ("#hex"), lift}. Quads per segment. */
+/** Ribbons along lines: rows [cls, x0, y0, …]; style(cls) → {w (m), c ("#hex"), lift}. Quads per segment; uv in metres. */
 export function ribbons(rows, style, ground = () => 0) {
-  const b = new Buf();
+  const b = new Buf(true);
   for (const row of rows) {
     const s = style(row[0]);
     if (!s) continue;
@@ -249,8 +323,9 @@ export function ribbons(rows, style, ground = () => 0) {
       if (L < 0.01) continue;
       const nx = -(y1 - y0) / L * hw, ny = (x1 - x0) / L * hw, ex = (x1 - x0) / L * hw * 0.6, ey = (y1 - y0) / L * hw * 0.6; // ends overlap a little: no gaps at bends
       const g0 = ground(x0, y0) + s.lift, g1 = ground(x1, y1) + s.lift;
-      const a = b.v(x0 - ex + nx, g0, -(y0 - ey + ny), c), d = b.v(x0 - ex - nx, g0, -(y0 - ey - ny), c);
-      const e = b.v(x1 + ex - nx, g1, -(y1 + ey - ny), c), f = b.v(x1 + ex + nx, g1, -(y1 + ey + ny), c);
+      const V = (x, y, g) => b.v(x, g, -y, c, x, y); // uv = metres
+      const a = V(x0 - ex + nx, y0 - ey + ny, g0), d = V(x0 - ex - nx, y0 - ey - ny, g0);
+      const e = V(x1 + ex - nx, y1 + ey - ny, g1), f = V(x1 + ex + nx, y1 + ey + ny, g1);
       b.i.push(a, d, e, a, e, f);
     }
   }
@@ -279,5 +354,29 @@ export function inside(row, x, y) {
     if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) c = !c;
   }
   return c;
+}
+/**
+ * Zebra crossings (G1.5): where two or more street pieces meet (shared end points, classes ≤ 4), across each main
+ * street (class ≤ 3) a few metres back from the junction. A drawing rule, not mapped crossings.
+ */
+export function zebras(roads, width, ground = () => 0) {
+  const key = (x, y) => `${Math.round(x)},${Math.round(y)}`, n = new Map(), out = [], done = [];
+  for (const r of roads || []) if (r[0] <= 4 && r.length >= 5) for (const i of [1, r.length - 2]) n.set(key(r[i], r[i + 1]), (n.get(key(r[i], r[i + 1])) || 0) + 1);
+  for (const r of roads || []) {
+    if (r[0] > 3 || r.length < 5) continue;
+    const p = pathOf(r, 1), w = width(r[0]);
+    if (p.len < 30) continue;
+    for (const [i, s] of [[1, 6 + w * 0.4], [r.length - 2, p.len - 6 - w * 0.4]]) {
+      if ((n.get(key(r[i], r[i + 1])) || 0) < 2) continue;
+      const a = along(p, s, [0, 0, 0]), ux = Math.cos(a[2]), uy = Math.sin(a[2]);
+      if (done.some(([x, y]) => Math.hypot(x - a[0], y - a[1]) < 14)) continue; // one crossing per spot
+      done.push([a[0], a[1]]);
+      for (let o = -w / 2 + 0.6; o <= w / 2 - 0.5; o += 1.1) {
+        const cx = a[0] - uy * o, cy = a[1] + ux * o;
+        out.push([r[0], cx - ux * 1.5, cy - uy * 1.5, cx + ux * 1.5, cy + uy * 1.5]);
+      }
+    }
+  }
+  return ribbons(out, () => ({ w: 0.55, c: "#efece2", lift: 0.25 }), ground);
 }
 export { heightAt };

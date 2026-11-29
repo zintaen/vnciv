@@ -2,7 +2,7 @@
 // written), the presence rooms with fake sockets, message validation, rate limits and origin checks.
 // Run: node worker/worker.test.mjs
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import * as A from "./auth.js";
 import * as P from "./presence.js";
@@ -11,7 +11,7 @@ import worker from "./index.js";
 // --- a D1-shaped wrapper over node:sqlite ---------------------------------------------------------------------------
 function d1() {
   const db = new DatabaseSync(":memory:");
-  db.exec(readFileSync(new URL("./migrations/0001_players.sql", import.meta.url), "utf8"));
+  for (const f of readdirSync(new URL("./migrations/", import.meta.url)).filter((f) => f.endsWith(".sql")).sort()) db.exec(readFileSync(new URL(`./migrations/${f}`, import.meta.url), "utf8"));
   const stmt = (sql, args = []) => ({
     bind: (...a) => stmt(sql, a),
     first: async () => db.prepare(sql).get(...args) ?? null,
@@ -328,7 +328,7 @@ function sock(state) {
   db.prepare("INSERT INTO vnciv_resets VALUES ('p1', 'h', ?, 0), ('p2', 'h', ?, 0)").run(now - 1, now + 1e5);
   const w10 = Math.floor(now / 600e3), w60 = Math.floor(now / 3600e3);
   db.prepare("INSERT INTO vnciv_rate VALUES ('ip:a', ?, 3), ('ip:b', ?, 3), ('signup:c', ?, 1), ('signup:d', ?, 1)").run(w10 - 1, w10, w60 - 1, w60);
-  assert.deepEqual(await A.purge(env, now), { sessions: 1, resets: 1, rate: 2 });
+  assert.deepEqual(await A.purge(env, now), { sessions: 1, resets: 1, rate: 2, scores: 0 });
   assert.deepEqual(db.prepare("SELECT id_hash FROM vnciv_sessions").all().map((r) => r.id_hash), ["live"]);
   assert.deepEqual(db.prepare("SELECT key FROM vnciv_rate ORDER BY key").all().map((r) => r.key), ["ip:b", "signup:d"]);
   const waits = [];

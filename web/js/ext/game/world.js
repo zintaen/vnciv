@@ -8,9 +8,11 @@
 // Draw calls stay few: one mesh with material groups for the buildings, merged ribbons, instanced trees, vehicles,
 // boats, trains, people, poles and lamps; small groups for landmarks, markers and the avatars.
 import {
-  ACESFilmicToneMapping, AdditiveBlending, BackSide, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, CapsuleGeometry, CatmullRomCurve3, Color, ConeGeometry, CylinderGeometry, DirectionalLight, DoubleSide, DynamicDrawUsage, Fog, Group, HemisphereLight, IcosahedronGeometry, InstancedBufferAttribute, InstancedMesh, LineBasicMaterial, LineSegments, Matrix4, Mesh, MeshBasicMaterial, MeshLambertMaterial, OctahedronGeometry, PCFShadowMap, PerspectiveCamera, PlaneGeometry, Points, PointsMaterial, Quaternion, RepeatWrapping, SRGBColorSpace, Scene, ShaderMaterial, SphereGeometry, Sprite, SpriteMaterial, TubeGeometry, UniformsLib, UniformsUtils, Vector3, WebGLRenderer, Euler,
+  ACESFilmicToneMapping, AdditiveBlending, BackSide, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, CapsuleGeometry, CatmullRomCurve3, Color, ConeGeometry, CylinderGeometry, DirectionalLight, DoubleSide, DynamicDrawUsage, Fog, Group, HemisphereLight, IcosahedronGeometry, InstancedBufferAttribute, InstancedMesh, LineBasicMaterial, LineSegments, Matrix4, Mesh, MeshBasicMaterial, MeshLambertMaterial, OctahedronGeometry, PCFShadowMap, PerspectiveCamera, PlaneGeometry, Points, PointsMaterial, Quaternion, RepeatWrapping, SRGBColorSpace, Scene, ShaderMaterial, SphereGeometry, Sprite, SpriteMaterial, TubeGeometry, UniformsLib, UniformsUtils, Vector3, WebGLRenderer, Euler, DataTexture, LinearFilter, LinearMipmapLinearFilter, MeshStandardMaterial, PMREMGenerator, Vector2,
 } from "../../vendor/three/three.module.js"; // named imports: the build keeps only what is used
-import { buildings, polygons, ribbons, scatter, hex3, MAT, roadIndex, oldFabric, inside } from "./geom.js";
+import { buildings, polygons, ribbons, scatter, hex3, MAT, roadIndex, oldFabric, inside, heightGrid, zebras } from "./geom.js";
+import { postChain } from "./post.js";
+import { getAsset, kitMaterial } from "./assets.js"; // the GLB kit (G1.5 assets stream); every use keeps a procedural fallback
 import { rng, pathOf, planVehicles, vehicleAt, planCrowd, walkerAt, heightAt, decodeLook, LOOK, along, blocker } from "./logic.js";
 import { VEH, PAL, SHIRTS, mixFor, pick } from "../street/mix.js";
 
@@ -19,12 +21,15 @@ const GROUND = "#c9c1af", WATER = "#3f8ea6", PARK = "#86b45e", WALK = "#cfc6b4",
 const tmpM = new Matrix4(), tmpQ = new Quaternion(), tmpS = new Vector3(1, 1, 1), tmpP = new Vector3(), UP = new Vector3(0, 1, 0), tmpE = new Euler();
 const out3 = [0, 0, 0];
 
-function geo({ position, color, index, uv }) {
+/** Geometry from geom.js arrays; flat = a ground layer (normals straight up), else normals from the faces. */
+function geo({ position, color, index, uv }, flat = true) {
   const g = new BufferGeometry();
   g.setAttribute("position", new BufferAttribute(position, 3));
   g.setAttribute("color", new BufferAttribute(color, 3));
   if (uv) g.setAttribute("uv", new BufferAttribute(uv, 2));
   g.setIndex(new BufferAttribute(index, 1));
+  if (flat) { const n = new Float32Array(position.length); for (let i = 1; i < n.length; i += 3) n[i] = 1; g.setAttribute("normal", new BufferAttribute(n, 3)); }
+  else g.computeVertexNormals();
   return g;
 }
 /** A matrix from position, rotation (x, y, z) and scale. */
@@ -54,14 +59,22 @@ export function merge(parts) {
   g.setAttribute("color", new BufferAttribute(col, 3)); g.setAttribute("tint", new BufferAttribute(tin, 1));
   return g;
 }
-/** A Lambert material whose vertex colours can take per-instance paints (instance attributes paintA, paintB). */
+/**
+ * A Lambert material whose vertex colours can take per-instance paints (instance attributes paintA, paintB); tint 3 =
+ * a head lamp, 4 = a tail lamp: lit at night (G1.5, the bloom makes them glow).
+ */
+const NIGHT = { uLamps: { value: 0 } };
 function tinted(o = {}) {
   const m = new MeshLambertMaterial({ vertexColors: true, ...o });
   m.onBeforeCompile = (s) => {
-    s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute float tint;\nattribute vec3 paintA;\nattribute vec3 paintB;")
-      .replace("#include <color_vertex>", "#include <color_vertex>\n#ifdef USE_INSTANCING\nvColor.rgb = tint < 0.5 ? vColor.rgb : tint < 1.5 ? paintA : paintB;\n#endif");
+    Object.assign(s.uniforms, NIGHT);
+    s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute float tint;\nattribute vec3 paintA;\nattribute vec3 paintB;\nvarying float vLamp;")
+      .replace("#include <color_vertex>", "#include <color_vertex>\nvLamp = tint > 3.5 ? 2.0 : tint > 2.5 ? 1.0 : 0.0;\n#ifdef USE_INSTANCING\nvColor.rgb = tint < 0.5 || tint > 2.5 ? vColor.rgb : tint < 1.5 ? paintA : paintB;\n#endif");
+    s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying float vLamp;\nuniform float uLamps;")
+      .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\ntotalEmissiveRadiance += (vLamp > 1.5 ? vec3(2.2, 0.15, 0.1) : vec3(3.0, 2.6, 1.8)) * step(0.5, vLamp) * uLamps;");
   };
   m.customProgramCacheKey = () => "tinted";
+  m.userData.gm = { tinted: true, night: NIGHT }; // (hints for the WebGPU path, gpu.js)
   return m;
 }
 /** An instanced mesh of geometry g with paints (and room for n). */
@@ -96,6 +109,7 @@ export function label(text, sub, { color = "#fff8e6", bg = "rgba(20,24,30,0.72)"
   const k = 0.0016 * scale; // sizeAttenuation off: scale is a share of the view's height, so labels read the same at any distance
   s.scale.set((c.width / dpr) * k, (H / dpr) * k, 1);
   s.renderOrder = 10;
+  s.layers.set(1); // drawn after the post chain (sharp, not blurred or bloomed)
   return s;
 }
 
@@ -196,7 +210,102 @@ function holed(m) {
   }`);
   };
   m.customProgramCacheKey = () => "holed";
+  m.userData.gm = { ...m.userData.gm, holed: HOLE };
   return m;
+}
+
+// --- G1.5 baked ground light: one RGBA texture over the square, sampled in world space ------------------------------
+// R: a soft contact shadow around buildings (ambient occlusion, ~3 m), G: open ground far from buildings and roads
+// (grows grass patches), B: dry land (water inside the shore fades to 0 over ~20 m: the water's depth gradient and
+// the band where the shore reflects). Rasterised on a canvas, blurred here (box blur ×2), uploaded once.
+function blur(a, N, r) {
+  if (r < 1) return;
+  const t = new Float32Array(N), w = 2 * r + 1;
+  for (let pass = 0; pass < 4; pass++) { // rows, columns, rows, columns (a running sum: cost independent of r)
+    const st = pass % 2 ? N : 1, ln = pass % 2 ? 1 : N;
+    for (let l = 0; l < N; l++) {
+      const o = l * ln;
+      let s = 0;
+      for (let k = -r; k <= r; k++) s += a[o + Math.min(N - 1, Math.max(0, k)) * st];
+      for (let k = 0; k < N; k++) { t[k] = s / w; s += a[o + Math.min(N - 1, k + r + 1) * st] - a[o + Math.max(0, k - r) * st]; }
+      for (let k = 0; k < N; k++) a[o + k * st] = t[k];
+    }
+  }
+}
+export function groundBake(C, rows, half, N) {
+  const m = (2 * half) / N, cv = document.createElement("canvas");
+  cv.width = cv.height = N;
+  const x = cv.getContext("2d", { willReadFrequently: true });
+  const P = (px, py) => [(px + half) / m, (half - py) / m];
+  const path = (row, from, close) => { x.beginPath(); for (let i = from; i + 1 < row.length; i += 2) { const [a, b] = P(row[i], row[i + 1]); if (i === from) x.moveTo(a, b); else x.lineTo(a, b); } if (close) x.closePath(); };
+  const layer = (draw) => { x.fillStyle = "#fff"; x.fillRect(0, 0, N, N); x.fillStyle = x.strokeStyle = "#000"; x.lineCap = x.lineJoin = "round"; draw(); const d = x.getImageData(0, 0, N, N).data, o = new Float32Array(N * N); for (let i = 0; i < o.length; i++) o[i] = d[i * 4] / 255; return o; };
+  const foot = layer(() => { for (const row of rows) { path(row, 2, true); x.fill(); } });
+  const near = layer(() => { for (const row of rows) { path(row, 2, true); x.fill(); } for (const r of C.roads || []) { x.lineWidth = ((ROAD[r[0]]?.w || 4) + 8) / m; path(r, 1, false); x.stroke(); } for (const p of C.parks || []) { path(p, 0, true); x.fill(); } });
+  const dry = layer(() => { for (const w of C.water || []) { path(w, 0, true); x.fill(); } for (const r of C.rivers || []) { if (r[0] <= 0) continue; x.lineWidth = Math.min(r[0], 400) / m; path(r, 1, false); x.stroke(); } if (C.land?.length) { x.fillStyle = "#fff"; for (const l of C.land) { path(l, 0, true); x.fill(); } } });
+  if (C.base === "sea" && !C.land?.length) dry.fill(0);
+  blur(foot, N, Math.max(1, Math.round(2.5 / m))); blur(near, N, Math.max(1, Math.round(9 / m))); blur(dry, N, Math.max(1, Math.round(14 / m)));
+  const data = new Uint8Array(N * N * 4);
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { // texture row 0 = the south edge
+    const s = (N - 1 - j) * N + i, d = (j * N + i) * 4;
+    data[d] = foot[s] * 255; data[d + 1] = near[s] * 255; data[d + 2] = dry[s] * 255; data[d + 3] = 255;
+  }
+  const tex = new DataTexture(data, N, N);
+  tex.magFilter = LinearFilter; tex.minFilter = LinearMipmapLinearFilter; tex.generateMipmaps = true; tex.needsUpdate = true;
+  return tex;
+}
+const GB = { uGB: { value: null }, uGHalf: { value: 1500 }, uGrass: { value: new Color("#7fa956") } };
+/**
+ * A flat layer that reads the ground bake: its colour darkened by the contact shadow (ao 0..1); grass = bare ground
+ * grows grass patches far from buildings and roads (a noise pattern in world space).
+ */
+function grounded(m, ao = 0.55, grass = false) {
+  const prev = m.onBeforeCompile;
+  m.onBeforeCompile = (s, r) => {
+    prev?.call(m, s, r);
+    Object.assign(s.uniforms, GB);
+    s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying vec2 vGw;")
+      .replace("#include <project_vertex>", "#include <project_vertex>\nvGw = (modelMatrix * vec4(transformed, 1.0)).xz;");
+    s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>
+varying vec2 vGw; uniform sampler2D uGB; uniform float uGHalf; uniform vec3 uGrass;
+float gh(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float gn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(gh(i), gh(i + vec2(1, 0)), f.x), mix(gh(i + vec2(0, 1)), gh(i + vec2(1, 1)), f.x), f.y); }`)
+      .replace("#include <color_fragment>", `#include <color_fragment>
+{ vec4 gb = texture2D(uGB, vec2(vGw.x + uGHalf, uGHalf - vGw.y) / (2.0 * uGHalf));
+  diffuseColor.rgb *= 1.0 - ${ao.toFixed(2)} * (1.0 - gb.r);
+  ${grass ? `float nz = gn(vGw * 0.045) * 0.65 + gn(vGw * 0.19) * 0.35, gr = smoothstep(0.35, 0.8, gb.g) * smoothstep(0.42, 0.6, nz) * gb.b;
+  diffuseColor.rgb = mix(diffuseColor.rgb, uGrass * (0.82 + 0.36 * gn(vGw * 1.3)) * (1.0 - 0.55 * (1.0 - gb.r)), gr);` : ""} }`);
+  };
+  m.customProgramCacheKey = () => `grounded${ao}${grass}${prev ? "h" : ""}`;
+  m.userData.gm = { ...m.userData.gm, grounded: { ao, grass, uni: GB } };
+  return m;
+}
+// small KTX2 detail textures (web/assets/game/tex, generated by tools/game_textures.py; manifest.json): near-white
+// albedo multiplied by the paints, tangent normals; uv in metres → repeat 1 / tile_m. Missing or unsupported: plain paints.
+const TEX = { plaster: 2, tiles: 1.6, glass: 6, asphalt: 4, paving: 3.2, grass: 3 };
+async function loadTextures(renderer, phone) {
+  // KTX2 needs the Basis transcoder (a blob: worker + WebAssembly); a page whose CSP forbids either gets the WebP twins
+  const csp = document.querySelector('meta[http-equiv="Content-Security-Policy"]')?.content || "";
+  const ktx = !csp || (/wasm-unsafe-eval/.test(csp) && /worker-src[^;]*blob:/.test(csp));
+  const base = new URL("assets/game/tex/", document.baseURI).href; // (page-relative: the built bundle moves the modules)
+  let ld;
+  if (ktx) {
+    const { KTX2Loader } = await import("../../vendor/three/addons/loaders/KTX2Loader.js");
+    ld = new KTX2Loader().setTranscoderPath(new URL("assets/game/basis/", document.baseURI).href).detectSupport(renderer);
+  } else {
+    const { TextureLoader } = await import("../../vendor/three/three.module.js");
+    ld = new TextureLoader();
+  }
+  const out = {}, jobs = [];
+  for (const [name, tile] of Object.entries(TEX)) for (const kind of phone || name === "glass" ? ["albedo"] : ["albedo", "normal"]) {
+    jobs.push(ld.loadAsync(`${base}${name}_${kind}.${ktx ? "ktx2" : "webp"}`).then((t) => {
+      t.wrapS = t.wrapT = RepeatWrapping; t.repeat.set(1 / tile, 1 / tile); t.anisotropy = phone ? 2 : 8;
+      if (!ktx && kind === "albedo") t.colorSpace = SRGBColorSpace;
+      (out[name] ||= {})[kind] = t;
+    }).catch((e) => console.warn("game: texture", name, kind, e)));
+  }
+  await Promise.all(jobs);
+  ld.dispose?.();
+  return out;
 }
 
 // --- sky, water ----------------------------------------------------------------------------------------------------
@@ -218,20 +327,27 @@ function skyDome() {
         #include <colorspace_fragment>
       }`,
   });
+  m.userData.gm = { kind: "sky" };
   const s = new Mesh(new SphereGeometry(900, 32, 16), m);
   s.frustumCulled = false; s.renderOrder = -1;
   return s;
 }
+/**
+ * Water (G1.5): shallow teal at the shore deepening to blue (the ground bake's B channel: distance inside the shore),
+ * small ripples near the eye, the sky's gradient in the reflection, a darker band where the shore's trees and
+ * buildings would reflect, a light line at the very edge, sun glints by day and a warm sheen of the city at night.
+ */
 function waterMat() {
   return new ShaderMaterial({
+    userData: { gm: { kind: "water" } },
     fog: true, transparent: false,
-    uniforms: UniformsUtils.merge([UniformsLib.fog, { t: { value: 0 }, deep: { value: new Color("#2f7f99") }, shallow: { value: new Color("#5fb3bf") }, sky: { value: new Color("#cfe3ee") }, sun: { value: new Vector3(0.3, 0.8, 0.2) }, sunC: { value: new Color("#fff1d6") }, glow: { value: 0 } }]),
+    uniforms: UniformsUtils.merge([UniformsLib.fog, { t: { value: 0 }, deep: { value: new Color("#2a6f8f") }, shallow: { value: new Color("#5fae9f") }, sky: { value: new Color("#cfe3ee") }, skyTop: { value: new Color("#7fb2e0") }, refl: { value: new Color("#3d5a3c") }, sun: { value: new Vector3(0.3, 0.8, 0.2) }, sunC: { value: new Color("#fff1d6") }, glow: { value: 0 }, uGB: { value: null }, uGHalf: { value: 1500 } }]),
     vertexShader: `varying vec3 vW;
       #include <fog_pars_vertex>
       void main() { vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vec4 mvPosition = viewMatrix * w; gl_Position = projectionMatrix * mvPosition;
       #include <fog_vertex>
       }`,
-    fragmentShader: `uniform float t; uniform vec3 deep; uniform vec3 shallow; uniform vec3 sky; uniform vec3 sun; uniform vec3 sunC; uniform float glow; varying vec3 vW;
+    fragmentShader: `uniform float t; uniform vec3 deep; uniform vec3 shallow; uniform vec3 sky; uniform vec3 skyTop; uniform vec3 refl; uniform vec3 sun; uniform vec3 sunC; uniform float glow; uniform sampler2D uGB; uniform float uGHalf; varying vec3 vW;
       #include <common>
       #include <fog_pars_fragment>
       void main() {
@@ -242,11 +358,18 @@ function waterMat() {
         float fade = clamp(1.0 - length(cameraPosition - vW) / 260.0, 0.0, 1.0); // small ripples only near the eye (no stripes far off)
         vec3 n = normalize(vec3(-dx * 0.12 * fade, 1.0, -dz * 0.12 * fade));
         vec3 v = normalize(cameraPosition - vW);
-        float fr = pow(1.0 - max(dot(n, v), 0.0), 3.0);
-        vec3 c = mix(mix(deep, shallow, 0.35 + 0.06 * w1 * fade), sky, 0.18 + fr * 0.5);
+        float fr = pow(1.0 - max(dot(n, v), 0.0), 4.0);
+        float dry = texture2D(uGB, vec2(vW.x + uGHalf, uGHalf - vW.z) / (2.0 * uGHalf)).b; // 0.5 at the shore … 0 deep
+        float depth = smoothstep(0.55, 0.05, dry);
+        vec3 c = mix(shallow, deep, depth) * (1.0 + 0.05 * w1 * fade);
         vec3 r = reflect(-v, n);
-        c += sunC * pow(max(dot(r, normalize(sun)), 0.0), 90.0) * 1.4;
-        c += vec3(1.0, 0.75, 0.45) * glow * 0.04 * fr; // a faint warm sheen of the city lights at night
+        vec3 sk = mix(sky, skyTop, smoothstep(0.0, 0.45, r.y));
+        float band = smoothstep(0.08, 0.42, dry) * (1.0 - smoothstep(0.5, 0.62, dry)); // where the shore reflects
+        sk = mix(sk, refl, band * 0.75);
+        c = mix(c, sk, 0.12 + fr * 0.5 + band * 0.25);
+        c = mix(c, vec3(0.86, 0.9, 0.86), smoothstep(0.47, 0.56, dry) * 0.35); // a light line at the edge
+        c += sunC * pow(max(dot(r, normalize(sun)), 0.0), 90.0) * 1.6;
+        c += vec3(1.0, 0.72, 0.4) * glow * (0.05 * fr + band * 0.18 * (0.6 + 0.4 * sin(p.x * 0.9 + w1 * 2.0) * sin(p.y * 0.7 + t)));
         gl_FragColor = vec4(c, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -284,6 +407,7 @@ function vehicleGeo(id) {
       p.push([wheel(0.27, 0.12), "#2a2622", M(0, 0.27, L * 0.36)], [wheel(0.27, 0.12), "#2a2622", M(0, 0.27, -L * 0.36)]);
       p.push([new CapsuleGeometry(0.22, L * 0.55, 2, 6).rotateX(Math.PI / 2), "#ffffff", M(0, 0.45, 0, 0, 0, 0, 1, 0.8, 1), 1]);
       p.push([box(0.3, 0.12, 0.6), "#2a2622", M(0, 0.7, -0.15)], [box(0.5, 0.06, 0.06), "#2a2622", M(0, 1.0, L * 0.38)], [box(0.12, 0.45, 0.1), "#ffffff", M(0, 0.78, L * 0.38, -0.3), 1]);
+      p.push([box(0.14, 0.1, 0.05), "#fff3c4", M(0, 0.95, L * 0.42), 3], [box(0.12, 0.06, 0.04), "#b8322a", M(0, 0.62, -L * 0.45), 4]);
       if (id === "delivery") p.push([box(0.5, 0.45, 0.45), ["#3d9a5b", "#d8483a", "#e9c547", "#2f6db5"][2], M(0, 1.05, -0.7)]);
       if (id === "cargo") p.push([box(1.0 * big, 0.6, 0.8), "#8a5a2e", M(0, 1.0, -0.6)], [box(0.9, 0.2, 0.7), "#c7d9d2", M(0, 1.4, -0.6)]);
       rider(-0.1, 0.72, p);
@@ -296,12 +420,13 @@ function vehicleGeo(id) {
     const cl = L * cab[1], cz = L * (cab[0] + 0.0), ch = cab[2];
     p.push([box(W * 0.86, ch, cl), "#ffffff", M(0, h0 + body + ch / 2, cz), 1]);
     p.push([box(W * 0.88, ch * 0.7, cl * 0.92), "#22303c", M(0, h0 + body + ch * 0.42, cz)], [box(W * 0.8, ch * 0.66, cl * 1.02), "#22303c", M(0, h0 + body + ch * 0.4, cz)]);
-    p.push([box(0.3, 0.12, 0.05), "#fff3c4", M(W * 0.32, h0 + body * 0.7, L / 2)], [box(0.3, 0.12, 0.05), "#fff3c4", M(-W * 0.32, h0 + body * 0.7, L / 2)]);
-    p.push([box(0.3, 0.1, 0.05), "#b8322a", M(W * 0.34, h0 + body * 0.75, -L / 2)], [box(0.3, 0.1, 0.05), "#b8322a", M(-W * 0.34, h0 + body * 0.75, -L / 2)]);
+    p.push([box(0.3, 0.12, 0.05), "#fff3c4", M(W * 0.32, h0 + body * 0.7, L / 2), 3], [box(0.3, 0.12, 0.05), "#fff3c4", M(-W * 0.32, h0 + body * 0.7, L / 2), 3]);
+    p.push([box(0.3, 0.1, 0.05), "#b8322a", M(W * 0.34, h0 + body * 0.75, -L / 2), 4], [box(0.3, 0.1, 0.05), "#b8322a", M(-W * 0.34, h0 + body * 0.75, -L / 2), 4]);
     if (id === "taxi") p.push([box(0.5, 0.18, 0.25), "#ffd85a", M(0, h0 + body + ch + 0.09, cz)]);
     if (id === "pickup") p.push([box(W * 0.9, 0.3, L * 0.38), "#3a3530", M(0, h0 + body + 0.02, -L * 0.28)]);
   } else {
     for (const [sx, sz] of [[1, 0.36], [-1, 0.36], [1, -0.3], [-1, -0.3]]) p.push([wheel(0.5, 0.35), "#22201e", M(sx * (W / 2 - 0.2), 0.5, sz * L)]);
+    for (const sx of [1, -1]) p.push([box(0.35, 0.18, 0.05), "#fff3c4", M(sx * W * 0.36, 0.9, L / 2 + 0.02), 3], [box(0.3, 0.15, 0.05), "#b8322a", M(sx * W * 0.38, 1.0, -L / 2 - 0.02), 4]);
     if (id === "bus" || id === "coach") {
       const H = id === "coach" ? 3.3 : 2.9;
       p.push([box(W, H - 0.5, L), "#ffffff", M(0, 0.45 + (H - 0.5) / 2, 0), 1]);
@@ -317,14 +442,38 @@ function vehicleGeo(id) {
 const CAR_PAINT = [1, 1, 1, 2, 2, 5, 3, 4, 6, 7].map((i) => PAL[i]), BIKE_PAINT = [2, 14, 3, 16, 4, 5].map((i) => PAL[i]);
 const SHIRT = SHIRTS.map((i) => PAL[i]), CONTAINER = [22, 23, 24].map((i) => PAL[i]);
 
-// --- trees (bàng: tiered flat crowns; sao/dầu: tall straight trunks; round crowns), poles, lamps --------------------
-function treeGeos() {
-  const trunk = "#6b4f35";
-  return [
-    merge([[new CylinderGeometry(0.16, 0.24, 3.4, 5, 1, true), trunk, M(0, 1.7, 0)], [new CylinderGeometry(2.6, 2.8, 0.5, 7), "#5f9a45", M(0, 3.3, 0)], [new CylinderGeometry(2, 2.2, 0.45, 7), "#6aa64c", M(0.2, 4.1, 0.1, 0, 0.4)], [new CylinderGeometry(1.2, 1.4, 0.4, 6), "#76b055", M(-0.1, 4.8, 0)]]),
-    merge([[new CylinderGeometry(0.2, 0.3, 9, 5, 1, true), "#7a6450", M(0, 4.5, 0)], [new IcosahedronGeometry(2, 0), "#4f8a3c", M(0, 10.4, 0, 0, 0, 0, 1, 1.6, 1)], [new IcosahedronGeometry(1.3, 0), "#5c9845", M(0.6, 12.2, 0.3)]]),
-    merge([[new CylinderGeometry(0.18, 0.28, 2.6, 5, 1, true), trunk, M(0, 1.3, 0)], [new IcosahedronGeometry(2.2, 0), "#58963f", M(0, 3.9, 0, 0, 0.5, 0, 1, 0.85, 1)], [new IcosahedronGeometry(1.5, 0), "#66a64a", M(1.1, 4.6, 0.4)], [new IcosahedronGeometry(1.3, 0), "#52903c", M(-1, 4.3, -0.5)]]),
-  ];
+// --- trees (G1.5: real street-tree sizes, crowns of several soft blobs in varied greens, shaded darker underneath and
+// inside: a baked ambient occlusion in the vertex colours). bàng: wide tiers ~7 m; sao/dầu: a tall straight trunk and a
+// narrow crown ~14 m; a round crown ~7 m. Blob normals point out from each blob's centre, so low-poly shapes light softly.
+function blob(r) {
+  const g = new IcosahedronGeometry(r, 0), p = g.attributes.position, n = g.attributes.normal;
+  for (let i = 0; i < p.count; i++) { tmpP.set(p.getX(i), p.getY(i), p.getZ(i)).normalize(); n.setXYZ(i, tmpP.x, tmpP.y, tmpP.z); }
+  return g;
+}
+/** Darken a merged tree's leaves (green-ish vertices) toward the bottom of the crown and its middle (baked AO). */
+function shadeCrown(g, y0, y1, rad) {
+  const p = g.attributes.position, c = g.attributes.color;
+  for (let i = 0; i < p.count; i++) {
+    if (c.getY(i) <= c.getX(i)) continue; // the trunk
+    const up = Math.min(1, Math.max(0, (p.getY(i) - y0) / (y1 - y0))), out = Math.min(1, Math.hypot(p.getX(i), p.getZ(i)) / rad);
+    const k = 0.62 + 0.3 * up + 0.16 * out;
+    c.setXYZ(i, c.getX(i) * k, c.getY(i) * k, c.getZ(i) * k);
+  }
+  return g;
+}
+function treeGeos(phone) {
+  const trunk = "#6b4f35", G = ["#5f9a45", "#6aa64c", "#4f8a3c", "#76b055", "#588f3e"];
+  const bang = [[new CylinderGeometry(0.13, 0.22, 3.4, 6, 1, true), trunk, M(0, 1.7, 0, 0.04, 0, 0.05)]];
+  [[3.3, 2.6, 5], [4.3, 2.0, 4], [5.2, 1.3, 3]].forEach(([y, R, n], t) => { // three tiers of flat leaf clusters
+    for (let k = 0; k < (phone ? n - 1 : n); k++) { const a = (k / n) * 6.283 + t; bang.push([blob(1.15), G[(k + t) % 5], M(Math.cos(a) * R * 0.55, y + (k % 2) * 0.15, Math.sin(a) * R * 0.55, 0, a, 0, 1.2, 0.55, 1.2)]); }
+  });
+  const sao = [[new CylinderGeometry(0.16, 0.26, 10, 6, 1, true), "#7a6450", M(0, 5, 0)]];
+  [[0, 10.4, 0, 1.6], [0.9, 11.6, 0.4, 1.3], [-0.8, 12, -0.5, 1.25], [0.2, 13.2, -0.2, 1.1], [-0.3, 9.6, 0.8, 1.15], [0.6, 9.9, -0.9, 1.1]].slice(0, phone ? 4 : 6)
+    .forEach(([x, y, z, r], k) => sao.push([blob(r), G[k % 5], M(x, y, z, 0, k, 0, 1, 1.15, 1)]));
+  const round = [[new CylinderGeometry(0.15, 0.24, 2.8, 6, 1, true), trunk, M(0, 1.4, 0)]];
+  [[0, 4.4, 0, 1.9], [1.3, 4.0, 0.5, 1.4], [-1.2, 4.1, -0.5, 1.4], [0.4, 4.0, -1.3, 1.35], [-0.5, 4.2, 1.3, 1.35], [0.2, 5.6, 0.1, 1.3]].slice(0, phone ? 4 : 6)
+    .forEach(([x, y, z, r], k) => round.push([blob(r), G[(k + 2) % 5], M(x, y, z, 0, k * 0.7, 0, 1, 0.85, 1)]));
+  return [shadeCrown(merge(bang), 2.9, 5.8, 3), shadeCrown(merge(sao), 8.5, 14.3, 2.4), shadeCrown(merge(round), 2.8, 6.8, 2.8)];
 }
 
 // --- people: chibi figures drawn in code (original) ----------------------------------------------------------------
@@ -445,27 +594,39 @@ export function preview(canvas) {
 }
 
 // --- landmarks drawn from primitives where the data names them (original silhouettes, not copies of photographs) --
-function landmarkModels(C, ground) {
-  const parts = [], by = (re) => (C.landmarks || []).find((l) => re.test(l.name));
+function landmarkModels(C, ground, roadD) {
+  const parts = [], meshes = [], by = (re) => (C.landmarks || []).find((l) => re.test(l.name));
+  // a kit model (assets.js) when its pack is in: a Mesh of its own, its +z turned to `yaw` (0 north, east positive)
+  const kit = (name, x, y, yaw, sz = 1) => { const a = getAsset(name); if (!a) return false; const m = new Mesh(a.geometry, a.material); m.position.set(x, ground(x, y) + 0.05, -y); m.rotation.y = Math.PI - yaw; m.scale.set(1, 1, sz); m.castShadow = m.receiveShadow = true; meshes.push(m); return true; };
+  const facing = (l) => { let best = 0, bd = Infinity; for (let k = 0; k < 16; k++) { const a = (k / 16) * 6.2832, d = roadD(l.x + Math.sin(a) * 30, l.y + Math.cos(a) * 30); if (d < bd) { bd = d; best = a; } } return best; }; // toward the nearest street (yaw: 0 north)
   const at = (l, list) => { const g = ground(l.x, l.y); for (const [geom, c, m] of list) parts.push([geom, c, new Matrix4().makeTranslation(l.x, g, -l.y).multiply(m || new Matrix4())]); };
   const tower = (stone, roof) => [ // a small three-tier tower on a round islet
     [new CylinderGeometry(7, 8, 0.8, 18), "#7f8f62", M(0, 0.3, 0)],
     [box(4.4, 3.2, 4.4), stone, M(0, 2.3, 0)], [box(3.6, 2.6, 3.6), stone, M(0, 5.2, 0)], [box(2.6, 2.2, 2.6), stone, M(0, 7.6, 0)],
     [new ConeGeometry(2.4, 1.4, 4), roof, M(0, 9.4, 0, 0, Math.PI / 4)], [box(1.2, 1.6, 4.5), "#3c3a34", M(0, 1.6, 0)], [box(4.5, 1.6, 1.2), "#3c3a34", M(0, 1.6, 0)],
   ];
-  const tr = by(/^Tháp Rùa$/); if (tr) at(tr, tower("#d9cfb4", "#8e8a78"));
-  const bt = by(/^Chợ Bến Thành$/); if (bt) at(bt, [ // the market's clock tower
+  const tr = by(/^Tháp Rùa$/); if (tr && !kit("lm_thaprua", tr.x, tr.y, 0)) at(tr, tower("#d9cfb4", "#8e8a78"));
+  const bt = by(/^Chợ Bến Thành$/);
+  if (bt && getAsset("lm_benthanh_tower")) { // the clock tower faces the nearest street, the hall behind it
+    const f = facing(bt);
+    kit("lm_benthanh_tower", bt.x, bt.y, f); kit("lm_benthanh_hall", bt.x - Math.sin(f) * 3.75, bt.y - Math.cos(f) * 3.75, f);
+  } else if (bt) at(bt, [ // the market's clock tower
     [box(6, 14, 6), "#efe2bc", M(0, 7, 0)], [box(7, 1, 7), "#d9c690", M(0, 14.4, 0)], [box(4.6, 4.5, 4.6), "#efe2bc", M(0, 17, 0)],
     ...[0, 1, 2, 3].map((k) => [new CylinderGeometry(1.4, 1.4, 0.2, 18).rotateX(Math.PI / 2), "#fbfbf2", M(Math.sin((k * Math.PI) / 2) * 2.35, 17, Math.cos((k * Math.PI) / 2) * 2.35, 0, (k * Math.PI) / 2)]),
     [new ConeGeometry(3.6, 2.4, 4), "#a8462a", M(0, 20.4, 0, 0, Math.PI / 4)],
   ]);
   for (const re of [/^Nhà thờ Đức Bà/, /^Nhà thờ Lớn$/]) { // twin bell towers of the cathedrals
     const c = by(re);
+    if (c && re.source.includes("Đức") && kit("lm_ducba", c.x, c.y, facing(c))) continue;
     if (c) at(c, [-1, 1].flatMap((s) => [[box(6, 30, 6), re.source.includes("Đức") ? "#b8644a" : "#9a958a", M(s * 9, 15, 0)], [new ConeGeometry(4.3, 13, 4), "#4f5a62", M(s * 9, 36.5, 0, 0, Math.PI / 4)]]).concat([[box(12, 18, 7), re.source.includes("Đức") ? "#b8644a" : "#9a958a", M(0, 9, 0)]]));
   }
   // Cầu Rồng: a golden dragon arching from the data's "Dragon's Tail" point to its "Dragon's Head" point
   const head = by(/^Dragon's Head$/), tail = by(/^Dragon's Tail$/);
-  if (head && tail) {
+  if (head && tail && getAsset("lm_caurong_seg")) { // the kit's 40 m humps tiled along the bridge, the tail and the head at the ends
+    const L = Math.hypot(head.x - tail.x, head.y - tail.y), n = Math.max(1, Math.round(L / 40)), f = Math.atan2(head.x - tail.x, head.y - tail.y);
+    for (let i = 0; i < n; i++) { const q = (i + 0.5) / n; kit("lm_caurong_seg", tail.x + (head.x - tail.x) * q, tail.y + (head.y - tail.y) * q, f, L / (n * 40)); }
+    kit("lm_caurong_tail", tail.x, tail.y, f + Math.PI); kit("lm_caurong_head", head.x, head.y, f);
+  } else if (head && tail) {
     const pts = [];
     for (let k = 0; k <= 60; k++) {
       const f = k / 60, x = tail.x + (head.x - tail.x) * f, y = tail.y + (head.y - tail.y) * f;
@@ -475,7 +636,7 @@ function landmarkModels(C, ground) {
     const hd = new Vector3(head.x, ground(head.x, head.y) + 14, -head.y), dir = Math.atan2(head.x - tail.x, -(head.y - tail.y));
     parts.push([new SphereGeometry(3.2, 12, 10), "#d9a521", M(hd.x, hd.y, hd.z, 0, dir, 0, 1, 0.8, 1.5)], [new ConeGeometry(0.8, 3, 6), "#b3801a", M(hd.x, hd.y + 3, hd.z, -0.5, dir)]);
   }
-  return parts.length ? merge(parts) : null;
+  return { geo: parts.length ? merge(parts) : null, meshes };
 }
 
 /**
@@ -493,17 +654,21 @@ export function buildWorld(C, opts) {
   const base = ter?.z?.length ? Math.min(...ter.z) : 0;
   // coarse elevation (ETOPO) only where the city has real relief; flat otherwise (a 1.8 km grid would only tilt streets)
   const ground = relief > 15 ? (x, y) => heightAt(ter, half, x, y) - base : () => 0;
-  const renderer = new WebGLRenderer({ canvas: opts.canvas, antialias: !phone, powerPreference: "high-performance" });
+  const gpu = opts.gpu || null; // ?gpu=webgpu: three.js WebGPURenderer (gpu.js), else WebGL 2
+  const renderer = gpu ? new gpu.WebGPURenderer({ canvas: opts.canvas, antialias: !phone, powerPreference: "high-performance" }) : new WebGLRenderer({ canvas: opts.canvas, antialias: !phone, powerPreference: "high-performance" });
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, phone ? 1.25 : 1.75));
   renderer.outputColorSpace = SRGBColorSpace;
   renderer.toneMapping = ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = PCFShadowMap; // (this three.js build folds PCFSoft into PCF; shadow.radius softens it)
-  const aniso = Math.min(phone ? 2 : 8, renderer.capabilities.getMaxAnisotropy());
+  const aniso = gpu ? (phone ? 2 : 8) : Math.min(phone ? 2 : 8, renderer.capabilities.getMaxAnisotropy());
   const scene = new Scene();
   const sky = new Color("#cfe0ea");
   scene.background = sky;
-  scene.fog = new Fog(sky, 160, phone ? 950 : 1500);
-  const camera = new PerspectiveCamera(50, 1, 0.5, (phone ? 950 : 1500) + 150); // nothing past the haze is drawn
+  // desktop sees past the scene to the G4 country terrain around it (hills, rice, forest) before the haze closes in
+  const FAR = phone ? 950 : 4200;
+  scene.fog = new Fog(sky, phone ? 160 : 220, FAR);
+  const camera = new PerspectiveCamera(50, 1, 0.5, FAR + 150); // nothing past the haze is drawn
+  camera.layers.enableAll(); // 0 the scene, 1 the labels (the post chain draws them last)
   const hemi = new HemisphereLight("#dfeaff", "#b49a78", 1.2);
   const sun = new DirectionalLight("#fff1d6", 2.4);
   const SH = phone ? 70 : 120;
@@ -512,7 +677,7 @@ export function buildWorld(C, opts) {
   Object.assign(sun.shadow.camera, { left: -SH, right: SH, top: SH, bottom: -SH, near: 10, far: 1400 });
   sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.5; sun.shadow.radius = phone ? 2 : 3;
   scene.add(hemi, sun, sun.target);
-  const dome = skyDome(); scene.add(dome);
+  const dome = skyDome(), domeU = dome.material.uniforms; scene.add(dome); // (uniforms kept: gpu.js swaps the material)
   const disposables = [];
   const keep = (x) => { disposables.push(x); return x; };
 
@@ -524,17 +689,22 @@ export function buildWorld(C, opts) {
   else gg.translate(0, -0.3, 0);
   const uv = gg.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * size / 40, uv.getY(i) * size / 40);
   const gtex = keep(noiseTex(3, 236, 12)); gtex.anisotropy = aniso;
-  const groundM = new Mesh(gg, new MeshLambertMaterial({ color: GROUND, map: gtex }));
+  const tb0 = performance.now();
+  GB.uGB.value = keep(groundBake(C, allB, half, phone ? 512 : 1024)); GB.uGHalf.value = half;
+  const bakeMs = performance.now() - tb0;
+  const groundM = new Mesh(gg, grounded(new MeshLambertMaterial({ color: GROUND, map: gtex }), 0.5, true));
   groundM.receiveShadow = true; scene.add(groundM);
   const wmat = waterMat();
+  wmat.uniforms.uGB.value = GB.uGB.value; wmat.uniforms.uGHalf.value = half;
   if (sea) { groundM.material.dispose(); groundM.material = wmat; groundM.receiveShadow = false; }
 
-  const flat = (c, o = {}) => new MeshLambertMaterial({ vertexColors: true, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: c, ...o });
+  const flat = (c, o = {}, ao = 0) => { const m = new MeshLambertMaterial({ vertexColors: true, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: c, ...o }); return ao ? grounded(m, ao) : m; };
+  const texUse = []; // [material, texture name, normal too] — filled in when the KTX2 files arrive
   const add = (g, m, recv = true) => { const x = new Mesh(g, m); x.receiveShadow = recv; scene.add(x); return x; };
   if (C.parks?.length) {
     const pg = geo(polygons(C.parks, PARK, 0.05, ground)), col = pg.attributes.color, r0 = rng(5);
     for (let i = 0; i < col.count; i++) { const k = 0.9 + r0() * 0.18; col.setXYZ(i, col.getX(i) * k, col.getY(i) * k, col.getZ(i) * k); }
-    add(pg, flat(-1));
+    texUse.push([add(pg, flat(-1, {}, 0.45)).material, "grass", 1]);
   }
   if (C.water?.length) add(geo(polygons(C.water, WATER, 0.12, ground)), Object.assign(wmat, { side: DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }), false);
   if (C.land?.length) add(geo(polygons(C.land, GROUND, 0.16, ground)), flat(-3));
@@ -544,9 +714,10 @@ export function buildWorld(C, opts) {
   // streets: sidewalk band, kerb line, carriageway, markings (each a merged ribbon; later ones drawn on top)
   if (C.roads?.length) {
     const st = (c, f) => (ROAD[c] ? f(ROAD[c], c) : null);
-    add(geo(ribbons(C.roads, (c) => st(c, (s) => (c >= 5 ? null : { w: s.w + (c <= 1 ? 7 : 4.5), c: WALK, lift: 0.14 })), ground)), flat(-2));
-    add(geo(ribbons(C.roads, (c) => st(c, (s) => (c >= 5 ? null : { w: s.w + 0.7, c: KERB, lift: 0.16 })), ground)), flat(-3));
-    add(geo(ribbons(C.roads, (c) => st(c, (s) => ({ ...s, lift: 0.2 + (5 - c) * 0.004 })), ground)), flat(-4));
+    texUse.push([add(geo(ribbons(C.roads, (c) => st(c, (s) => (c >= 5 ? null : { w: s.w + (c <= 1 ? 7 : 4.5), c: WALK, lift: 0.14 })), ground)), flat(-2, {}, 0.6)).material, "paving", 1]);
+    add(geo(ribbons(C.roads, (c) => st(c, (s) => (c >= 5 ? null : { w: s.w + 0.7, c: KERB, lift: 0.16 })), ground)), flat(-3, {}, 0.45));
+    texUse.push([add(geo(ribbons(C.roads, (c) => st(c, (s) => ({ ...s, lift: 0.2 + (5 - c) * 0.004 })), ground)), flat(-4, {}, 0.45)).material, "asphalt", 1]);
+    add(geo(zebras(C.roads, (c) => ROAD[c].w, ground)), flat(-6));
     add(geo(dashes(C.roads.filter((r) => r[0] <= 3), (c) => (c <= 1 ? { w: 0.25, c: "#f3d36b", dash: 4, gap: 0 } : { w: 0.18, c: "#f1efe6", dash: 3, gap: 4 }), ground)), flat(-6));
   }
   if (C.rail?.length) {
@@ -558,7 +729,8 @@ export function buildWorld(C, opts) {
   // in tiles (about 500 m), so the camera and the shadow pass skip what they do not see
   const roadD = roadIndex(C.roads), tile = Math.max(500, (half * 2) / 6), tiles = new Map();
   for (const row of allB) { const k = `${Math.floor(row[2] / tile)},${Math.floor(row[3] / tile)}`; (tiles.get(k) || tiles.set(k, []).get(k)).push(row); }
-  const bopt = { roadD, old: oldFabric(allB, C.zones), detail: !phone };
+  const ta0 = performance.now(), grid = heightGrid(allB, half);
+  const bopt = { roadD, old: oldFabric(allB, C.zones), detail: !phone, grid };
   const bgeo = { n: 0, styles: {}, tanks: [], tiles: [] };
   for (const rows of tiles.values()) {
     const b = buildings(rows, ground, bopt);
@@ -570,18 +742,24 @@ export function buildWorld(C, opts) {
   for (const f of kinds) { f.map.anisotropy = f.lit.anisotropy = aniso; keep(f.map); keep(f.lit); }
   const bmats = [];
   bmats[MAT.SHOP] = kinds[0]; bmats[MAT.PLAIN] = kinds[1]; bmats[MAT.HOUSE] = kinds[2]; bmats[MAT.APT] = kinds[3]; bmats[MAT.GLASS] = kinds[4];
-  const facadeMats = bmats.map((f) => holed(new MeshLambertMaterial({ vertexColors: true, map: f.map, emissiveMap: f.lit, emissive: new Color("#ffffff"), emissiveIntensity: 0 })));
+  // glass (desktop): a light PBR surface reflecting the sky (an environment from the sky dome, setDay); the rest Lambert
+  const facadeMats = bmats.map((f, k) => holed(k === MAT.GLASS && !phone ? new MeshStandardMaterial({ vertexColors: true, map: f.map, emissiveMap: f.lit, emissive: new Color("#ffffff"), emissiveIntensity: 0, roughness: 0.22, metalness: 0.45 })
+    : new MeshLambertMaterial({ vertexColors: true, map: f.map, emissiveMap: f.lit, emissive: new Color("#ffffff"), emissiveIntensity: 0 })));
+  for (const k of [MAT.SHOP, MAT.PLAIN, MAT.HOUSE, MAT.APT]) texUse.push([facadeMats[k], "plaster", 2]);
+  if (!phone) texUse.push([facadeMats[MAT.GLASS], "glass", 3]);
   const rtex = keep(roofTex());
   facadeMats[MAT.ROOF] = holed(new MeshLambertMaterial({ vertexColors: true, side: DoubleSide }));
   facadeMats[MAT.PITCH] = holed(new MeshLambertMaterial({ vertexColors: true, map: rtex, side: DoubleSide }));
+  texUse.push([facadeMats[MAT.PITCH], "tiles", 1]);
   for (const b of bgeo.tiles) {
-    const bg = geo(b);
+    const bg = geo(b, false);
     for (const gr of b.groups) bg.addGroup(gr.start, gr.count, gr.mat);
     const bmesh = new Mesh(bg, facadeMats);
     bmesh.castShadow = bmesh.receiveShadow = true;
     scene.add(bmesh);
   }
   delete bgeo.tiles;
+  const aoMs = performance.now() - ta0; // (footprints + baked AO + normals)
   const block = blocker(allB, half);
   // rooftop water tanks (stainless, on a small stand)
   const nt = bgeo.tanks.length / 3;
@@ -591,11 +769,12 @@ export function buildWorld(C, opts) {
     for (let i = 0; i < nt; i++) { tmpM.compose(tmpP.set(bgeo.tanks[i * 3], bgeo.tanks[i * 3 + 1], bgeo.tanks[i * 3 + 2]), tmpQ.setFromAxisAngle(UP, i * 1.7), tmpS.set(1, 1, 1)); tm.setMatrixAt(i, tmpM); }
     scene.add(tm);
   }
-  const lmGeo = landmarkModels(C, ground);
+  const { geo: lmGeo, meshes: lmKit } = landmarkModels(C, ground, roadD);
+  for (const m of lmKit) scene.add(m);
   if (lmGeo) { const lm = new Mesh(lmGeo, new MeshLambertMaterial({ vertexColors: true })); lm.castShadow = lm.receiveShadow = true; scene.add(lm); }
 
   // trees: in parks (illustrative placement inside the mapped parks) and along streets, kept off buildings
-  const r = rng(7), tgs = treeGeos(), treeAt = [[], [], []];
+  const r = rng(7), tgs = treeGeos(phone), treeAt = [[], [], []];
   for (const [x, y] of scatter(C.parks || [], phone ? 300 : 180, phone ? 450 : 1400, r)) treeAt[r() < 0.6 ? 2 : 0].push([x, y]);
   // over water (a bridge): no trees or power poles there
   const wbox = (C.water || []).map((w) => { let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity; for (let i = 0; i + 1 < w.length; i += 2) { a = Math.min(a, w[i]); c = Math.max(c, w[i]); b = Math.min(b, w[i + 1]); d = Math.max(d, w[i + 1]); } return [a, b, c, d, w]; });
@@ -615,23 +794,25 @@ export function buildWorld(C, opts) {
       }
     }
   };
-  along2([1, 2, 3, 4], phone ? 24 : 15, [1, -1], phone ? 700 : 2400, (x, y) => treeAt[r() < 0.45 ? 0 : r() < 0.6 ? 1 : 2].push([x, y]));
+  along2([1, 2, 3, 4], phone ? 24 : 16, [1, -1], phone ? 700 : 2400, (x, y) => treeAt[r() < 0.45 ? 0 : r() < 0.6 ? 1 : 2].push([x, y]));
   const month = new Date().getMonth() + 1, redBang = month === 12 || month <= 2; // bàng leaves turn red in the cool months
-  const leaf = ["#ffffff", "#f2f7ea", "#e6efd8", "#fff6e0"];
-  const tmat = holed(new MeshLambertMaterial({ vertexColors: true, flatShading: true }));
+  const leaf = ["#ffffff", "#e8f2d8", "#f4f8e0", "#dcebc8", "#fff3d8", "#eef6e4"];
+  const tmat = holed(new MeshLambertMaterial({ vertexColors: true }));
+  // the kit's trees (bàng, sao, dầu) in the tiles near the player, the lighter procedural ones farther (view() swaps them)
+  const treeTiles = [], kitTree = ["tree_bang", "tree_sao", "tree_dau"].map((n) => getAsset(n));
   treeAt.forEach((all, k) => {
     const byTile = new Map();
     for (const p of all) { const key = `${Math.floor(p[0] / tile)},${Math.floor(p[1] / tile)}`; (byTile.get(key) || byTile.set(key, []).get(key)).push(p); }
-    for (const list of byTile.values()) {
-      const m = new InstancedMesh(tgs[k], tmat, list.length);
-      m.castShadow = true;
+    for (const [key, list] of byTile) {
+      const ms = [tgs[k], kitTree[k]?.geometry].filter(Boolean).map((g) => { const m = new InstancedMesh(g, tmat, list.length); m.castShadow = true; return m; });
       list.forEach(([x, y], i) => {
-        const s = 0.62 + r() * 0.42;
-        tmpM.compose(tmpP.set(x, ground(x, y), -y), tmpQ.setFromAxisAngle(UP, r() * 6.28), tmpS.set(s, s * (0.9 + r() * 0.25), s)); m.setMatrixAt(i, tmpM);
-        m.setColorAt(i, new Color(k === 0 && redBang && r() < 0.35 ? "#f0a070" : leaf[i % 4]));
+        const s = 0.82 + r() * 0.36, ry = r() * 6.28, sy = s * (0.9 + r() * 0.25), c = new Color(k === 0 && redBang && r() < 0.35 ? "#f0a070" : leaf[(i * 7 + k) % leaf.length]);
+        tmpM.compose(tmpP.set(x, ground(x, y), -y), tmpQ.setFromAxisAngle(UP, ry), tmpS.set(s, sy, s)); // (both drawn at real sizes)
+        for (const m of ms) { m.setMatrixAt(i, tmpM); m.setColorAt(i, c); }
       });
-      m.computeBoundingSphere();
-      scene.add(m);
+      for (const m of ms) { m.computeBoundingSphere(); scene.add(m); }
+      const [i0, j0] = key.split(",").map(Number);
+      if (ms[1]) { ms[1].visible = false; treeTiles.push({ x: (i0 + 0.5) * tile, y: (j0 + 0.5) * tile, far: ms[0], near: ms[1] }); }
     }
   });
   // power poles with sagging wires (one side of secondary/tertiary/residential streets) and street lamps (main roads)
@@ -657,7 +838,8 @@ export function buildWorld(C, opts) {
   const lampHeads = [];
   let lampM = null, lampHeadM = null, glow = null, pools = null;
   if (lamps.length) {
-    lampM = instanced(merge([[new CylinderGeometry(0.07, 0.11, 7.5, 6), "#5f666b", M(0, 3.75, 0)], [box(0.08, 0.08, 2), "#5f666b", M(0, 7.4, 1)]]), new MeshLambertMaterial({ vertexColors: true }), lamps.length);
+    const kl = getAsset("street_lamp"); // (the kit's head sits where the procedural one does: z 1.9, y 7.3)
+    lampM = kl ? instanced(kl.geometry, kl.material, lamps.length) : instanced(merge([[new CylinderGeometry(0.07, 0.11, 7.5, 6), "#5f666b", M(0, 3.75, 0)], [box(0.08, 0.08, 2), "#5f666b", M(0, 7.4, 1)]]), new MeshLambertMaterial({ vertexColors: true }), lamps.length);
     lampHeadM = new InstancedMesh(box(0.35, 0.14, 0.7), new MeshBasicMaterial({ color: "#d8d4c8" }), lamps.length);
     lamps.forEach(([x, y, hd, sd], i) => {
       const yaw = Math.atan2(-Math.sin(hd) * sd, -Math.cos(hd) * sd), g0 = ground(x, y); // the arm reaches over the road
@@ -674,7 +856,7 @@ export function buildWorld(C, opts) {
     gx.fillStyle = grd; gx.fillRect(0, 0, 64, 64);
     const gtx = keep(new CanvasTexture(gc));
     const pg = new BufferGeometry(); pg.setAttribute("position", new BufferAttribute(new Float32Array(lampHeads), 3));
-    glow = new Points(pg, new PointsMaterial({ size: 9, map: gtx, transparent: true, depthWrite: false, blending: AdditiveBlending, opacity: 0, sizeAttenuation: true }));
+    glow = new Points(pg, new PointsMaterial({ size: 6, map: gtx, transparent: true, depthWrite: false, blending: AdditiveBlending, opacity: 0, sizeAttenuation: true }));
     scene.add(glow);
     // a warm pool of light on the street under each lamp (an additive disc, night only)
     pools = new InstancedMesh(new PlaneGeometry(16, 16).rotateX(-Math.PI / 2), new MeshBasicMaterial({ map: gtx, color: "#ffcf90", transparent: true, depthWrite: false, blending: AdditiveBlending, opacity: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 }), lamps.length);
@@ -683,35 +865,97 @@ export function buildWorld(C, opts) {
     scene.add(pools);
   }
 
+  // --- G1.5: where the player starts: on a dry sidewalk of a main street near the scene's centre, facing the most open
+  // view, with a landmark in sight when one is near (scored over 16 headings; never in water or inside a building)
+  function pickStart() {
+    const cands = [];
+    for (const row of C.roads || []) {
+      if (row[0] > 3) continue;
+      const len = pathOf(row, 1).len;
+      for (let i = 1, run = 0; i + 3 < row.length; run += Math.hypot(row[i + 2] - row[i], row[i + 3] - row[i + 1]), i += 2) {
+        const d = Math.hypot(row[i], row[i + 1]);
+        if (d < 500) cands.push([d + (run > 22 && len - run > 22 ? 0 : 450), row, i]); // (away from a junction first)
+      }
+    }
+    cands.sort((a, b) => a[0] - b[0]);
+    const lms = (C.landmarks || []).filter((l) => !wet(l.x, l.y) || /Dragon/.test(l.name));
+    const clutter = [...treeAt.flat(), ...poles, ...lamps];
+    let best = null;
+    for (const [d, row, i] of cands.slice(0, 90)) {
+      const hd = Math.atan2(row[i + 3] - row[i + 1], row[i + 2] - row[i]), off = ROAD[row[0]].w / 2 + 1.8;
+      for (const sd of [1, -1]) {
+        const x = (row[i] + row[i + 2]) / 2 + Math.sin(hd) * off * sd, y = (row[i + 1] + row[i + 3]) / 2 - Math.cos(hd) * off * sd;
+        if (Math.abs(x) > half - 60 || Math.abs(y) > half - 60 || block.hit(x, y, 0.8) || wet(x, y) || roadD(x, y) < off - 0.4) continue; // (not on the other carriageway)
+        if (clutter.some(([px, py]) => Math.abs(px - x) < 5 && Math.abs(py - y) < 5)) continue; // not against a pole or a trunk
+        const along0 = Math.atan2(Math.cos(hd), Math.sin(hd)); // the street's bearing as a yaw
+        for (let k = 0; k < 16; k++) {
+          const yaw = (k / 16) * 6.2832, vx = Math.sin(yaw), vy = Math.cos(yaw);
+          const open = block.ray(x, y, 3, x + vx * 140, y + vy * 140, 3), back = block.ray(x, y, 6, x - vx * 14, y - vy * 14, 9);
+          let see = 0;
+          for (const l of lms) {
+            const dl = Math.hypot(l.x - x, l.y - y);
+            if (dl < 35 || dl > 380) continue;
+            const da = Math.abs(((Math.atan2(l.x - x, l.y - y) - yaw + 9.4248) % 6.2832) - 3.1416);
+            if (da < 0.55 && block.ray(x, y, 12, l.x, l.y, 12) > 1 - 45 / dl) see = Math.max(see, 1 - da / 0.55); // in sight (the landmark's own building aside)
+          }
+          const sc = open + 0.5 * back + 1.6 * see + 0.5 * Math.abs(Math.cos(yaw - along0)) - d / 700; // (looking down a street: traffic and people in view)
+          if (!best || sc > best.sc) best = { x, y, yaw, sc };
+        }
+      }
+    }
+    return best || { x: 0, y: 0, yaw: 0, sc: 0 };
+  }
+  const start = pickStart();
+
   // --- things that move: positions = f(t, seed) ---------------------------------------------------------------------
-  const vehicles = planVehicles(C.roads || [], 11, phone ? 160 : 420);
+  // a share of the vehicles and the sidewalk walkers live near the player (planned here, re-planned when they walk far)
+  const LOCAL_V = phone ? 36 : 90, LOCAL_W = phone ? 50 : 140;
+  const nearRows = (x, y, R, maxCls) => (C.roads || []).filter((row) => { if (row[0] > maxCls) return false; for (let i = 1; i + 1 < row.length; i += 2) if (Math.abs(row[i] - x) < R && Math.abs(row[i + 1] - y) < R) return true; return false; });
+  const localV = (x, y, seed) => { const near = nearRows(x, y, 320, 4).map((row) => [Math.min(row[0], 3), ...row.slice(1)]); return near.length ? planVehicles(near, seed, LOCAL_V) : []; };
+  const vehicles = planVehicles(C.roads || [], 11, (phone ? 160 : 420) - LOCAL_V);
+  const lv = localV(start.x, start.y, 17);
+  for (let i = 0; i < LOCAL_V && lv.length; i++) vehicles.push({ ...lv[i % lv.length], off: lv[i % lv.length].off + (i >= lv.length ? 37 * i : 0), local: true });
+  const relane = (v) => { v.lane = Math.sign(v.lane || 1) * (VEH[v.kind].cls === "bike" ? Math.abs(v.lane) + 0.9 : Math.abs(v.lane)); };
   const cum = mixFor(null, { tourist: C.id === "hn" }), vr = rng(23);
   const byKind = VEH.map(() => []);
   for (const v of vehicles) {
     let k = pick(cum, vr());
     if (VEH[k].cls === "big" && (v.p.len < 120 || vehicles.indexOf(v) % 3)) k = pick(cum, vr() * 0.85); // fewer big ones in a small square (illustrative)
-    v.kind = k; v.lane = Math.sign(v.lane || 1) * (VEH[k].cls === "bike" ? Math.abs(v.lane) + 0.9 : Math.abs(v.lane));
+    v.kind = k; relane(v);
     byKind[k].push(v);
   }
+  // G1.5 kit LOD: pools of instances refilled every frame, the kit's model near the player, the procedural one farther
+  // (riders and walkers are ~1.3k triangles in the kit: a distance cut keeps phones in budget)
+  const pl = [start.x, start.y], NEAR_V = phone ? 70 : 150, NEAR_W = phone ? 45 : 90;
+  function pool(g, mat, cap) {
+    const m = instanced(g, mat, cap);
+    m.instanceMatrix.setUsage(DynamicDrawUsage); m.frustumCulled = false; scene.add(m);
+    const A = m.geometry.attributes.paintA, B = m.geometry.attributes.paintB;
+    let n = 0;
+    return {
+      m, ok: () => n < cap, reset() { n = 0; },
+      put(mx, pa) { m.setMatrixAt(n, mx); if (A && pa) { A.setXYZ(n, pa[0][0], pa[0][1], pa[0][2]); B.setXYZ(n, pa[1][0], pa[1][1], pa[1][2]); } n++; },
+      done() { m.count = n; m.instanceMatrix.needsUpdate = true; if (A) A.needsUpdate = B.needsUpdate = true; },
+    };
+  }
+  const near = (x, y, R) => Math.abs(x - pl[0]) < R && Math.abs(y - pl[1]) < R;
   const vmat = tinted();
   const vmesh = byKind.map((list, k) => {
     if (!list.length) return null;
-    const id = VEH[k].id, m = instanced(vehicleGeo(id), vmat, list.length);
-    m.instanceMatrix.setUsage(DynamicDrawUsage); m.frustumCulled = false;
-    list.forEach((_, i) => {
-      const cls = VEH[k].cls, pa = cls === "car" ? (id === "taxi" ? "#f4f1e8" : CAR_PAINT[(i * 7) % CAR_PAINT.length]) : cls === "big" ? (id === "bus" ? "#2f7f8f" : id === "coach" ? "#f4f1e8" : "#5b5f66") : BIKE_PAINT[(i * 5) % BIKE_PAINT.length];
-      paint(m, i, pa, id === "container" ? CONTAINER[i % 3] : SHIRT[(i * 3) % SHIRT.length]);
-    });
-    scene.add(m);
-    return { m, list };
+    const id = VEH[k].id, cls = VEH[k].cls, kv = getAsset(`veh_${id}`);
+    const paints = list.map((_, i) => [hex3(cls === "car" ? (id === "taxi" ? "#f4f1e8" : CAR_PAINT[(i * 7) % CAR_PAINT.length]) : cls === "big" ? (id === "bus" ? "#2f7f8f" : id === "coach" ? "#f4f1e8" : "#5b5f66") : BIKE_PAINT[(i * 5) % BIKE_PAINT.length]),
+      hex3(id === "container" ? CONTAINER[i % 3] : SHIRT[(i * 3) % SHIRT.length])]);
+    return { list, paints, far: pool(vehicleGeo(id), vmat, list.length), near: kv ? pool(kv.geometry, kv.material, Math.min(list.length, phone ? 14 : 48)) : null };
   }).filter(Boolean);
   // boats: a hull with a small cabin, on rivers and canals (illustrative)
   const boatPaths = (C.rivers || []).map((row) => pathOf(row, 1)).filter((p) => p.len > 200);
   const boats = [];
   boatPaths.forEach((p, k) => { const n = Math.min(6, Math.floor(p.len / 350)); for (let i = 0; i < n; i++) boats.push({ p, off: ((i + 0.5) / n) * p.len, v: (k + i) % 2 ? 2.4 : -2.4, lane: 0 }); });
+  const boatKit = ["boat_ghe", "boat_sampan", "boat_ghe", "boat_barge"].map((n) => getAsset(n)); // (rivers: ghe, xuồng, a sand barge now and then)
+  const boatKitM = boatKit.every(Boolean) ? boatKit.map((a, j) => { const m = instanced(a.geometry, a.material, Math.max(1, boats.filter((_, i) => i % 4 === j).length)); m.frustumCulled = false; scene.add(m); return m; }) : null;
   const boatM = instanced(merge([[box(2.6, 0.9, 8), "#ffffff", M(0, 0.45, 0), 1], [new ConeGeometry(1.3, 2.2, 4, 1).rotateX(Math.PI / 2).rotateZ(Math.PI / 4), "#ffffff", M(0, 0.45, 5.0, 0, 0, 0, 1.4, 0.7, 1), 1], [box(2.0, 1.3, 3), "#f4efe2", M(0, 1.5, -1.2)], [box(2.2, 0.15, 3.4), "#2f6a58", M(0, 2.2, -1.2)]]), tinted(), Math.max(1, boats.length));
-  boatM.count = boats.length; boatM.frustumCulled = false; scene.add(boatM);
-  boats.forEach((_, i) => paint(boatM, i, ["#7a4e2d", "#2e5e8e", "#3d7a52", "#8e2f2a"][i % 4]));
+  boatM.count = boatKitM ? 0 : boats.length; boatM.frustumCulled = false; scene.add(boatM);
+  boats.forEach((_, i) => { const c = ["#7a4e2d", "#2e5e8e", "#3d7a52", "#8e2f2a"][(i * 3) % 4]; paint(boatM, i, c); if (boatKitM) paint(boatKitM[i % 4], i >> 2, c, c); });
   // metro / trains: a 3-car train on every rail line, back and forth
   const trains = (C.rail || []).map((row) => ({ p: pathOf(row, 1), kind: row[0] })).filter((o) => o.p.len > 150).slice(0, 6)
     .map((o, i) => ({ ...o, off: i * 400, v: o.kind ? 14 : 12, lane: 0 }));
@@ -736,7 +980,19 @@ export function buildWorld(C, opts) {
     items.push({ kind: "market", data: m, x: m.x, y: m.y, r: 16, lab });
     crowd.push(...planCrowd(m.x, m.y, phone ? 8 : 14, 14, 100 + k));
   });
-  if (stalls.length) { // a table under a striped umbrella
+  const cart = getAsset("stall_cart"), stools = getAsset("stools_set");
+  if (stalls.length && cart && stools) { // the kit: a street-food cart and, beside it, a low table with plastic stools
+    const cm = instanced(cart.geometry, cart.material, stalls.length), tm = instanced(stools.geometry, stools.material, stalls.length);
+    stalls.forEach(([x, y, a, i], k) => {
+      const yaw = Math.PI / 2 - a; // facing out of the market's ring
+      tmpQ.setFromAxisAngle(UP, yaw);
+      tmpM.compose(tmpP.set(x, ground(x, y), -y), tmpQ, tmpS.set(1, 1, 1)); cm.setMatrixAt(k, tmpM);
+      const sx = x + Math.cos(a) * 2.2 - Math.sin(a) * 1.2, sy = y + Math.sin(a) * 2.2 + Math.cos(a) * 1.2;
+      tmpM.compose(tmpP.set(sx, ground(sx, sy), -sy), tmpQ, tmpS); tm.setMatrixAt(k, tmpM);
+      paint(cm, k, ["#c0392b", "#e67e22", "#2e86c1", "#27ae60", "#f4f1e8"][i % 5]); paint(tm, k, "#d8483a", ["#2e86c1", "#c0392b", "#e9c547", "#3d9a5b"][k % 4]);
+    });
+    scene.add(cm, tm);
+  } else if (stalls.length) { // a table under a striped umbrella
     const sm = instanced(merge([[box(1.8, 0.8, 1.2), "#c9a46a", M(0, 0.4, 0)], [new CylinderGeometry(0.04, 0.04, 2.4, 5), "#5f5a52", M(0, 1.2, 0)], [new ConeGeometry(1.5, 0.6, 8), "#ffffff", M(0, 2.5, 0), 1], [box(1.4, 0.25, 0.9), "#ffffff", M(0, 0.92, 0), 2]]), tinted(), stalls.length);
     stalls.forEach(([x, y, a, i], k) => { tmpM.compose(tmpP.set(x, ground(x, y), -y), tmpQ.setFromAxisAngle(UP, a), tmpS.set(1, 1, 1)); sm.setMatrixAt(k, tmpM); paint(sm, k, ["#c0392b", "#e67e22", "#2e86c1", "#27ae60", "#f4f1e8"][i % 5], ["#e8c35a", "#7bbf6a", "#d8483a", "#f2efe6"][k % 4]); });
     scene.add(sm);
@@ -749,6 +1005,36 @@ export function buildWorld(C, opts) {
     items.push({ kind: "station", data: s, x: s.x, y: s.y, r: 18, lab });
   }
   for (const l of C.landmarks || []) crowd.push(...planCrowd(l.x, l.y, phone ? 4 : 8, 20, 300 + crowd.length));
+  // nobody walks on water or through walls: a circling walker whose loop touches either is left out
+  const okLoop = (o) => { for (let k = 0; k < 8; k++) { const a = (k / 8) * 6.2832; for (const f of [0.85, 1.15]) { const x = o.x + Math.cos(a) * o.rad * f, y = o.y + Math.sin(a) * o.rad * f; if (wet(x, y) || block.hit(x, y, 0.3)) return false; } } return true; };
+  for (let i = crowd.length - 1; i >= 0; i--) if (!okLoop(crowd[i])) crowd.splice(i, 1);
+  // sidewalk walkers near the player: back and forth along the streets, on the sidewalk side of the travel direction
+  const sideAt = crowd.length;
+  const localW = (x, y, seed) => {
+    const rr = rng(seed), rows = nearRows(x, y, 260, 4), out = [];
+    if (!rows.length) return out;
+    for (let k = 0; k < LOCAL_W * 3 && out.length < LOCAL_W; k++) {
+      const row = rows[Math.floor(rr() * rows.length)], p = pathOf(row, 1), lane = ROAD[row[0]].w / 2 + 1.0 + rr() * 1.4;
+      if (p.len < 20) continue;
+      const o = { p, off: rr() * p.len, v: (rr() < 0.5 ? -1 : 1) * (1.0 + rr() * 0.6), lane, ph: rr() * 6.283 };
+      const q = along(p, o.off, [0, 0, 0]), sx = q[0] + Math.sin(q[2]) * lane, sy = q[1] - Math.cos(q[2]) * lane;
+      if (Math.hypot(sx - x, sy - y) > 260 || wet(sx, sy)) continue;
+      out.push(o);
+    }
+    return out;
+  };
+  const sw = localW(start.x, start.y, 29);
+  for (let i = 0; i < LOCAL_W; i++) crowd.push(sw.length ? { ...sw[i % sw.length], off: sw[i % sw.length].off + (i >= sw.length ? 11 * i : 0) } : { x: 1e5, y: 1e5, a: 0, rad: 0, w: 0, ph: 0 });
+  let lifeAt = [start.x, start.y], lifeN = 0;
+  /** Re-plan the local vehicles and sidewalk walkers around (x, y) once the player is 250 m from where they were planned. */
+  function relife(x, y) {
+    if (Math.hypot(x - lifeAt[0], y - lifeAt[1]) < 250) return;
+    lifeAt = [x, y]; lifeN++;
+    const nv = localV(x, y, 17 + lifeN * 13), nw = localW(x, y, 29 + lifeN * 7);
+    let i = 0;
+    for (const v of vehicles) if (v.local && nv.length) { const o = nv[i++ % nv.length]; Object.assign(v, { p: o.p, off: o.off + 41 * i, v: o.v, lane: o.lane }); relane(v); }
+    for (let k = 0; k < LOCAL_W; k++) Object.assign(crowd[sideAt + k], nw.length ? { ...nw[k % nw.length], off: nw[k % nw.length].off + 13 * k } : { p: null, x: 1e5, y: 1e5, rad: 0, w: 0, a: 0 });
+  }
   // walkers: instanced chibi figures (shirt and trousers as paints), some with a nón lá; tapping near one = a local's line
   const walkerGeo = merge([
     [new CapsuleGeometry(0.17, 0.22, 2, 7), "#ffffff", M(0, 0.78, 0, 0, 0, 0, 1, 1, 0.82), 1],
@@ -756,34 +1042,34 @@ export function buildWorld(C, opts) {
     [new SphereGeometry(0.25, 9, 7), "#e2b48c", M(0, 1.22, 0)], [new SphereGeometry(0.262, 9, 5, 0, Math.PI * 2, 0, Math.PI * 0.55), HAIR, M(0, 1.24, -0.02, -0.25)],
     [new SphereGeometry(0.035, 6, 5), "#241c18", M(0.09, 1.22, 0.23)], [new SphereGeometry(0.035, 6, 5), "#241c18", M(-0.09, 1.22, 0.23)],
   ]);
-  const bodyM = instanced(walkerGeo, tinted(), crowd.length);
-  const hatIdx = crowd.map((_, i) => i).filter((i) => i % 4 === 1);
-  const hatM = new InstancedMesh(new ConeGeometry(0.46, 0.28, 14), new MeshLambertMaterial({ color: "#e9d8a6" }), Math.max(1, hatIdx.length));
-  hatM.count = hatIdx.length;
-  bodyM.frustumCulled = hatM.frustumCulled = false;
+  // far: the procedural figures (every fourth with a nón lá); near: the kit's walkers by kind (nón lá, áo dài, áo bà ba…)
+  const body = pool(walkerGeo, tinted(), crowd.length), hats = pool(new ConeGeometry(0.46, 0.28, 14), new MeshLambertMaterial({ color: "#e9d8a6" }), crowd.length);
+  const WK = ["walker_base", "walker_nonla", "walker_office", "walker_aodai", "walker_base", "walker_school", "walker_aobaba", "walker_nonla", "walker_elderly", "walker_hivis"];
+  const wkit = WK.map((n) => getAsset(n)), wpool = new Map();
+  WK.forEach((n, j) => { if (wkit[j] && !wpool.has(n)) wpool.set(n, pool(wkit[j].geometry, wkit[j].material, phone ? 8 : 24)); });
   const trou = ["#2f3a4f", "#3b4f74", "#24242a", "#f5f0e6", "#6b5a45"];
-  crowd.forEach((_, i) => paint(bodyM, i, LOOK.colour[i % LOOK.colour.length], trou[(i * 3) % trou.length]));
-  scene.add(bodyM, hatM);
+  const wpaint = crowd.map((_, i) => [hex3(LOOK.colour[i % LOOK.colour.length]), hex3(trou[(i * 3) % trou.length])]);
 
   const water = wmat.uniforms;
   function tick(t) {
     water.t.value = t % 3600;
     for (const k of vmesh) {
+      k.far.reset(); k.near?.reset();
       k.list.forEach((v, i) => {
         vehicleAt(v, t, out3);
         tmpQ.setFromAxisAngle(UP, out3[2] + Math.PI / 2); // path heading (x east, y north) → yaw of a +z-facing model
         tmpM.compose(tmpP.set(out3[0], ground(out3[0], out3[1]) + 0.2, -out3[1]), tmpQ, tmpS.set(1, 1, 1));
-        k.m.setMatrixAt(i, tmpM);
+        (k.near?.ok() && near(out3[0], out3[1], NEAR_V) ? k.near : k.far).put(tmpM, k.paints[i]);
       });
-      k.m.instanceMatrix.needsUpdate = true;
+      k.far.done(); k.near?.done();
     }
     boats.forEach((b, i) => {
       vehicleAt(b, t, out3);
       tmpQ.setFromAxisAngle(UP, out3[2] + Math.PI / 2);
       tmpM.compose(tmpP.set(out3[0], ground(out3[0], out3[1]) + 0.1 + Math.sin(t * 1.3 + i) * 0.08, -out3[1]), tmpQ, tmpS.set(1, 1, 1));
-      boatM.setMatrixAt(i, tmpM);
+      if (boatKitM) boatKitM[i % 4].setMatrixAt(i >> 2, tmpM); else boatM.setMatrixAt(i, tmpM);
     });
-    boatM.instanceMatrix.needsUpdate = true;
+    for (const m of boatKitM || [boatM]) m.instanceMatrix.needsUpdate = true;
     const tmpO = { off: 0 };
     trains.forEach((o, i) => {
       for (let c = 0; c < 3; c++) {
@@ -795,15 +1081,18 @@ export function buildWorld(C, opts) {
       }
     });
     carM.instanceMatrix.needsUpdate = true;
-    let h = 0;
+    body.reset(); hats.reset(); for (const p of wpool.values()) p.reset();
     crowd.forEach((o, i) => {
-      walkerAt(o, t, out3);
+      if (o.p) vehicleAt(o, t, out3); else walkerAt(o, t, out3);
       const g = ground(out3[0], out3[1]), bob = Math.abs(Math.sin(t * 6 + o.ph)) * 0.06;
       tmpQ.setFromAxisAngle(UP, out3[2] + Math.PI / 2);
-      tmpM.compose(tmpP.set(out3[0], g + 0.2 + bob, -out3[1]), tmpQ, tmpS.set(1, 1, 1)); bodyM.setMatrixAt(i, tmpM);
-      if (hatIdx[h] === i) { tmpM.compose(tmpP.set(out3[0], g + 1.62 + bob, -out3[1]), tmpQ, tmpS); hatM.setMatrixAt(h++, tmpM); }
+      tmpM.compose(tmpP.set(out3[0], g + 0.2 + bob, -out3[1]), tmpQ, tmpS.set(1, 1, 1));
+      const kp = wpool.get(WK[i % WK.length]);
+      if (kp?.ok() && near(out3[0], out3[1], NEAR_W)) { kp.put(tmpM, wpaint[i]); return; }
+      body.put(tmpM, wpaint[i]);
+      if (i % 4 === 1) { tmpM.compose(tmpP.set(out3[0], g + 1.62 + bob, -out3[1]), tmpQ, tmpS); hats.put(tmpM); }
     });
-    bodyM.instanceMatrix.needsUpdate = hatM.instanceMatrix.needsUpdate = true;
+    body.done(); hats.done(); for (const p of wpool.values()) p.done();
     for (const mk of markers) mk.rotation.y = t * 0.8;
   }
   /** Follow the player: the shadow box (snapped to its texels, so edges do not shimmer), the sky, the see-through hole. */
@@ -814,9 +1103,12 @@ export function buildWorld(C, opts) {
     sun.position.set(sx + sunDir.x * 600, z + sunDir.y * 600, sz + sunDir.z * 600);
     dome.position.copy(camera.position);
     HOLE.uEye.value.copy(camera.position); HOLE.uFocus.value.set(x, z + 0.9, -y);
+    relife(x, y);
+    pl[0] = x; pl[1] = y;
+    for (const tt of treeTiles) { const n = Math.hypot(tt.x - x, tt.y - y) < tile * 0.95; tt.near.visible = n; tt.far.visible = !n; }
   }
   /** Where walker i is now (for "talk to a local"). */
-  const walkers = (t) => crowd.map((o, i) => { walkerAt(o, t, out3); return { kind: "local", i, x: out3[0], y: out3[1] }; });
+  const walkers = (t) => crowd.map((o, i) => { if (o.p) vehicleAt(o, t, out3); else walkerAt(o, t, out3); return { kind: "local", i, x: out3[0], y: out3[1] }; });
 
   // light by the hour in Vietnam (UTC+7): the sun's arc, a warm dusk, a blue night; windows, lamps and stars at night
   const C3 = (h) => new Color(h);
@@ -830,28 +1122,88 @@ export function buildWorld(C, opts) {
     const lo = Math.max(0, 1 - Math.abs(el) * 2.2); // a low sun: warm light
     sun.color.set(el < 0 ? "#9fb4e8" : "#fff1d6").lerp(new Color("#ffb070"), el < 0 ? 0 : lo * 0.7);
     sun.intensity = el < 0 ? 0.3 : 0.45 + 1.55 * day;
-    hemi.intensity = 0.55 + 0.45 * day;
+    hemi.intensity = 0.75 + 0.25 * day;
     hemi.color.set(el < 0 ? "#7d90c0" : "#dfeaff"); hemi.groundColor.set(el < 0 ? "#3a3440" : "#b49a78");
     const [top, hor] = day < 0.5 ? [lerp2(SKY.night[0], SKY.dusk[0], day * 2), lerp2(SKY.night[1], SKY.dusk[1], day * 2)] : [lerp2(SKY.dusk[0], SKY.noon[0], (day - 0.5) * 2), lerp2(SKY.dusk[1], SKY.noon[1], (day - 0.5) * 2)];
-    const du = dome.material.uniforms;
+    const du = domeU;
     du.top.value.copy(top); du.hor.value.copy(hor); du.sun.value.copy(sunDir); du.sunC.value.copy(sun.color); du.night.value = night;
     sky.copy(hor); scene.fog.color.copy(hor);
     for (const m of facadeMats) if (m.emissiveMap) m.emissiveIntensity = night * 1.15;
     if (lampHeadM) lampHeadM.material.color.set(night > 0.3 ? "#ffe2a8" : "#d8d4c8");
-    if (glow) glow.material.opacity = night;
+    if (glow) glow.material.opacity = night * (chain ? 0.4 : 1); // (the bloom adds its own halo)
     if (pools) { pools.visible = night > 0.05; pools.material.opacity = night * 0.85; }
-    water.sky.value.copy(hor); water.sun.value.copy(sunDir); water.sunC.value.copy(sun.color).multiplyScalar(el < 0 ? 0.3 : 1); water.glow.value = night;
-    water.deep.value.set(el < 0 ? "#0f2a3a" : "#2f7f99"); water.shallow.value.set(el < 0 ? "#1e4a5a" : "#5fb3bf");
-    renderer.toneMappingExposure = 1.0 + night * 0.25;
+    NIGHT.uLamps.value = night;
+    water.sky.value.copy(hor); water.skyTop.value.copy(top); water.refl.value.set(el < 0 ? "#141a20" : "#3d5a3c"); water.sun.value.copy(sunDir); water.sunC.value.copy(sun.color).multiplyScalar(el < 0 ? 0.3 : 1); water.glow.value = night;
+    water.deep.value.set(el < 0 ? "#0c2433" : "#2a6f8f"); water.shallow.value.set(el < 0 ? "#173f48" : "#5fae9f");
+    renderer.toneMappingExposure = 1.0 + night * 0.45;
+    chain?.setNight(night);
+    sky3 = night;
+    if (pmrem) { // the glass towers reflect this hour's sky
+      envRT?.dispose(); envRT = pmrem.fromScene(envScene, 0, 1, 1200);
+      facadeMats[MAT.GLASS].envMap = envRT.texture; facadeMats[MAT.GLASS].envMapIntensity = 0.9 - night * 0.6;
+    }
     return day;
   }
-  const stats = { buildings: bgeo.n, styles: bgeo.styles, vehicles: vehicles.length, boats: boats.length, trains: trains.length, walkers: crowd.length, trees: treeAt.reduce((s, a) => s + a.length, 0), poles: poles.length, lamps: lamps.length, buildMs: Math.round(performance.now() - t0) };
+  // the KTX2 detail textures arrive after the first frame (no wait for them): then set on their materials
+  const inited = gpu ? renderer.init() : Promise.resolve();
+  const ready = inited.then(() => loadTextures(renderer, phone)).then((T) => {
+    if (disposed) return;
+    for (const [m, name, mode] of texUse) {
+      const t = T[name];
+      if (!t?.albedo) continue;
+      const own = (x, rep2) => { const c = keep(x.clone()); if (rep2) c.repeat.set(rep2, rep2); return c; };
+      if (mode === 1) { m.map = own(t.albedo); if (t.normal) { m.normalMap = own(t.normal); m.normalScale.set(0.8, 0.8); } }
+      else if (mode === 2 && t.normal) { m.normalMap = own(t.normal, 13); m.normalScale.set(0.6, 0.6); } // facade uv: one unit ≈ 26 m
+      else if (mode === 3) m.roughnessMap = own(t.albedo, 4.4);
+      m.needsUpdate = true;
+    }
+    for (const t of Object.values(T)) for (const x of Object.values(t)) x.dispose();
+  }).catch((e) => console.warn("game: textures", e)).then(() => { if (gpu && !disposed) gpu.nodeify(scene); });
+  // G4 surroundings (desktop): the country layer's tiles around the scene (country.js), outside the scene's own ground;
+  // trees and houses on the nearest tiles. Loaded after the first frame; a failure leaves the plain haze.
+  const countryReady = phone || !C.map ? Promise.resolve(null) : import("./country.js").then(async (K) => {
+    const man = await K.loadManifest(), { tiles } = await K.around(C.map.x, C.map.y, C.map, { far: 40, split5: 25, split7: 9, treeRange: 10, houseRange: 10 });
+    if (disposed) return null;
+    const edge = half + 580, mat = new MeshLambertMaterial({ vertexColors: true }), tr = [], hs = [];
+    for (const t of tiles) {
+      const m = new Mesh(terrainGeo(t, base, edge), mat); m.receiveShadow = false; scene.add(m);
+      const out = (X, Y) => Math.abs(X) > edge || Math.abs(Y) > edge;
+      for (let i = 0; i + 4 < t.trees.length; i += 5) if (out(t.trees[i], t.trees[i + 1])) tr.push(t.trees[i], t.trees[i + 1], t.trees[i + 2] - base, t.trees[i + 3]);
+      for (let i = 0; i + 4 < t.houses.length; i += 5) if (out(t.houses[i], t.houses[i + 1])) hs.push(t.houses[i], t.houses[i + 1], t.houses[i + 2] - base, t.houses[i + 3], t.houses[i + 4]);
+    }
+    const put = (geo, m0, list, k, f) => { const n = list.length / k; if (!n) return; const im = new InstancedMesh(geo, m0, n); for (let i = 0; i < n; i++) { f(list, i * k); im.setMatrixAt(i, tmpM); } im.computeBoundingSphere(); scene.add(im); };
+    const far = merge([[new CylinderGeometry(0.2, 0.3, 2.4, 4, 1, true), "#6b4f35", M(0, 1.2, 0)], [new ConeGeometry(2.6, 5.5, 6), "#5a9442", M(0, 4.6, 0)]]); // (8 m, 16 triangles: far off, in the haze)
+    put(far, new MeshLambertMaterial({ vertexColors: true }), tr.slice(0, 4 * 15000), 4, (a, o) => tmpM.compose(tmpP.set(a[o], a[o + 2], -a[o + 1]), tmpQ.setFromAxisAngle(UP, o), tmpS.set(a[o + 3], a[o + 3], a[o + 3])));
+    put(merge([[box(1, 1, 1), "#efe3cc", M(0, 0.5, 0)], [new ConeGeometry(0.78, 0.45, 4), "#b4502e", M(0, 1.2, 0, 0, Math.PI / 4)]]), new MeshLambertMaterial({ vertexColors: true }), hs.slice(0, 5 * 30000), 5,
+      (a, o) => tmpM.compose(tmpP.set(a[o], a[o + 2], -a[o + 1]), tmpQ.setFromAxisAngle(UP, -a[o + 4]), tmpS.set(Math.min(a[o + 3], 14), 4 + (o % 3) * 2, Math.min(a[o + 3], 14) * 0.8)));
+    stats.country = { tiles: tiles.length, trees: Math.min(tr.length / 4, 15000), houses: Math.min(hs.length / 5, 30000) };
+    return man.attribution;
+  }).catch((e) => { console.warn("game: country layer", e); return null; });
+
+  // the post chain (G1.5): on unless the player turned it off; the light variant on phones
+  let chain = null, sky3 = 0, disposed = false;
+  const pmrem = phone || gpu ? null : new PMREMGenerator(renderer), envScene = new Scene();
+  let envRT = null;
+  if (pmrem) envScene.add(new Mesh(dome.geometry, dome.material));
+  function setPost(on) {
+    if (!on && chain) { chain.dispose(); chain = null; }
+    if (on && !chain && !gpu) { chain = postChain(renderer, { phone }); const v = renderer.getSize(new Vector2()); chain.setSize(v.x, v.y); chain.setNight(sky3); }
+  }
+  setPost(opts.post !== false);
+  /** Draw a frame; focus = the camera's distance to the player (the tilt-shift's sharp zone). */
+  function draw(focus = 16) { if (chain) chain.render(scene, camera, focus); else renderer.render(scene, camera); }
+  function resize(w, h) { renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); chain?.setSize(w, h); }
+  const stats = { bakeMs: Math.round(bakeMs), aoMs: Math.round(aoMs), buildings: bgeo.n, styles: bgeo.styles, vehicles: vehicles.length, boats: boats.length, trains: trains.length, walkers: crowd.length, trees: treeAt.reduce((s, a) => s + a.length, 0), poles: poles.length, lamps: lamps.length, buildMs: Math.round(performance.now() - t0) };
   function dispose() {
+    disposed = true;
+    chain?.dispose(); envRT?.dispose(); pmrem?.dispose();
     scene.traverse((o) => { o.geometry?.dispose?.(); const m = o.material; (Array.isArray(m) ? m : m ? [m] : []).forEach((x) => { x.map?.dispose?.(); x.emissiveMap?.dispose?.(); x.dispose?.(); }); });
     for (const d of disposables) d.dispose?.();
     renderer.dispose();
   }
-  return { scene, camera, renderer, tick, view, ground, items, walkers, setDay, dispose, stats, along, block };
+  // the player's collision: buildings, and water away from a street (a bridge's deck stays walkable)
+  const walk = { ...block, hit: (x, y, r) => block.hit(x, y, r) || (wet(x, y) && roadD(x, y) > 9) };
+  return { scene, camera, renderer, tick, view, ground, items, walkers, setDay, dispose, stats, along, block: walk, start, draw, resize, setPost, post: () => !!chain, ready, inited, gpu: !!gpu, countryReady };
 }
 
 /** A copy of a line row [cls, x0, y0, …] shifted o metres to its left (rails either side of a track). */
@@ -879,3 +1231,20 @@ export function dashes(rows, style, ground = () => 0) {
   }
   return ribbons(out, (c) => ({ ...style(c), lift: 0.24 }), ground);
 }
+
+
+/** A country.js tile's mesh in three space (x east, y up, z south), heights less `base`; inside ±edge (the scene's own
+ * ground) pushed under it. */
+export function terrainGeo(t, base = 0, edge = 0) {
+  const P = t.mesh.positions, n = P.length / 3, pos = new Float32Array(P.length), nor = new Float32Array(P.length), N = t.mesh.normals;
+  for (let i = 0; i < n; i++) {
+    const X = P[3 * i], Y = P[3 * i + 1], inSq = Math.abs(X) < edge && Math.abs(Y) < edge;
+    pos[3 * i] = X; pos[3 * i + 1] = inSq ? Math.min(P[3 * i + 2] - base, -4) : P[3 * i + 2] - base; pos[3 * i + 2] = -Y;
+    nor[3 * i] = N[3 * i]; nor[3 * i + 1] = N[3 * i + 2]; nor[3 * i + 2] = -N[3 * i + 1];
+  }
+  const g = new BufferGeometry();
+  g.setAttribute("position", new BufferAttribute(pos, 3)); g.setAttribute("normal", new BufferAttribute(nor, 3)); g.setAttribute("color", new BufferAttribute(t.mesh.colors, 3));
+  g.setIndex(new BufferAttribute(t.mesh.indices, 1));
+  return g;
+}
+export { vehicleGeo, skyDome };

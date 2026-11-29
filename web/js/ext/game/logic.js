@@ -39,12 +39,14 @@ export function nameOk(s) {
 export function loadSave(storage) {
   try {
     const s = JSON.parse(storage?.getItem(STORE) || "null");
-    if (s && s.v === 1) return { char: s.char || null, stamps: s.stamps || {}, city: cityId(s.city) };
+    if (s && s.v === 1) return { char: s.char || null, stamps: s.stamps || {}, city: cityId(s.city), pos: posOk(s.pos, cityId(s.city)) };
   } catch { /* blocked or broken: start fresh */ }
-  return { char: null, stamps: {}, city: null };
+  return { char: null, stamps: {}, city: null, pos: null };
 }
+/** Where the player stood in their scene ({x, y, yaw} in local metres), kept only when it belongs to `city`. */
+const posOk = (p, city) => (p && city && p.city === city && [p.x, p.y, p.yaw].every(Number.isFinite) && Math.abs(p.x) < 1e5 && Math.abs(p.y) < 1e5 ? { city, x: p.x, y: p.y, yaw: p.yaw } : null);
 export function saveSave(storage, s) {
-  try { storage?.setItem(STORE, JSON.stringify({ v: 1, char: s.char, stamps: s.stamps, city: s.city })); } catch { /* private mode */ }
+  try { storage?.setItem(STORE, JSON.stringify({ v: 1, char: s.char, stamps: s.stamps, city: s.city, pos: s.pos || null })); } catch { /* private mode */ }
 }
 /** Stamp key k once; true when it is new. */
 export function stamp(save, k, now = Date.now()) {
@@ -247,9 +249,8 @@ export function homeCity(cities, abbr) {
  * Which scene to open (cities = manifest.cities): a link's game=<id> first, then the last scene played, then the
  * character's home province centre; null = ask (a picker). A first visit (no character yet) never guesses from the map.
  */
-export function startCity({ link, save, cities }) {
+export function startCity({ save, cities }) { // (no teleport: a game= link never moves the player, Anh 2026-11-29)
   const ok = (id) => !!id && (cities || []).some((c) => c.id === id);
-  if (ok(link)) return link;
   if (!save?.char) return null;
   if (ok(save.city)) return save.city;
   return homeCity(cities, save.char.home);

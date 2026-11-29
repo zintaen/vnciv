@@ -6,6 +6,8 @@
     uv run python tools/tiles_upload.py --check     # range-read the public URL and compare it with the local file
     uv run python tools/tiles_upload.py --game ...  # the same for the role-play scenes: web/dev/game/<archive>, named
                                                     # in web/data/game/manifest.json (pipeline/build/game_city.py)
+    uv run python tools/tiles_upload.py --country ...  # the role-play country layer: web/dev/country/<archive>, named
+                                                       # in web/data/game/country.json (pipeline/build/game_country.py)
 
 It runs Cloudflare's wrangler CLI through npx (pinned below). Credentials never touch the repo: either run
 `npx wrangler@4.169.0 login` once (OAuth, stored in your home folder), or export CLOUDFLARE_API_TOKEN (a token with
@@ -33,6 +35,14 @@ CORS = {"rules": [{"allowed": {"origins": ORIGINS, "methods": ["GET", "HEAD"], "
                    "exposeHeaders": ["ETag", "Content-Range", "Content-Length", "Accept-Ranges"],
                    "maxAgeSeconds": 86400}]}
 
+# archive kind → (manifest naming it, local folder, the command that builds it)
+ARCHIVES = {
+    "h3": ("data/stats/h3/manifest.json", "web/dev/h3", "`uv run --group h3 python -m pipeline build h3grid`"),
+    "game": ("web/data/game/manifest.json", "web/dev/game", "`uv run --group h3 python -m pipeline.build.game_city`"),
+    "country": ("web/data/game/country.json", "web/dev/country",
+                "`uv run --group h3 python -m pipeline.build.game_country`"),
+}
+
 
 def run(cmd, dry):
     print("$", " ".join(cmd))
@@ -42,12 +52,11 @@ def run(cmd, dry):
 
 def main(args):
     dry = "--dry-run" in args
-    game = "--game" in args
-    man = json.loads((ROOT / ("web/data/game/manifest.json" if game else "data/stats/h3/manifest.json")).read_text())
+    kind = "country" if "--country" in args else "game" if "--game" in args else "h3"
+    manifest, folder, build = ARCHIVES[kind]
+    man = json.loads((ROOT / manifest).read_text())
     arc = man["archive"]
-    path = ROOT / ("web/dev/game" if game else "web/dev/h3") / arc["file"]
-    build = ("`uv run --group h3 python -m pipeline.build.game_city`" if game else
-             "`uv run --group h3 python -m pipeline build h3grid`")
+    path = ROOT / folder / arc["file"]
     if "--cors" in args:
         with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False) as f:
             json.dump(CORS, f, indent=1)

@@ -1,0 +1,1121 @@
+{
+ "version": 1,
+ "built": "2026-11-29",
+ "build_s": 165,
+ "archive": {
+  "file": "vnciv_country_8214bad7a8.pmtiles",
+  "url": "https://tiles.atlasvn.online/vnciv_country_8214bad7a8.pmtiles",
+  "dev_url": "dev/country/vnciv_country_8214bad7a8.pmtiles",
+  "bytes": 166059328,
+  "sha256": "8214bad7a8a92b23a0740f6959987292e93ab72707d68205e5f2261b33e05725",
+  "tile_compression": "gzip",
+  "internal_compression": "gzip"
+ },
+ "tiling": {
+  "scheme": "quadtree z/x/y over the atlas map units (world.json: 5 per km, origin top-left, y down); tile side = world / 2^z map units; NOT web mercator",
+  "world": 16384.0,
+  "grid": 64,
+  "levels": [
+   {
+    "z": 5,
+    "side": 512.0,
+    "step_m": 1600,
+    "tiles": 105,
+    "houses": 0,
+    "bytes": {
+     "max": 31831,
+     "mean": 10996,
+     "total": 1154622,
+     "raw_total": 1969418
+    }
+   },
+   {
+    "z": 7,
+    "side": 128.0,
+    "step_m": 400,
+    "tiles": 834,
+    "houses": 0,
+    "bytes": {
+     "max": 39130,
+     "mean": 9054,
+     "total": 7550712,
+     "raw_total": 12750639
+    }
+   },
+   {
+    "z": 9,
+    "side": 32.0,
+    "step_m": 100,
+    "tiles": 9483,
+    "houses": 15802593,
+    "bytes": {
+     "max": 132383,
+     "mean": 16591,
+     "total": 157329673,
+     "raw_total": 218925124
+    }
+   }
+  ],
+  "layout": "\"VCT\\x01\", u8 z, u8 G, u16 0, u32 x, u32 y, u32 nLines, u32 nPts, u32 nHouses, u32 nJson | i16 height_dm[(G+1)²] (rows from the tile's top, i.e. north in map units) | u8 class[G²] | u8 kind[nLines] | u8 attr[nLines] | u8 flags[nLines] | u32 end[nLines] (cumulative point counts) | u16 xy[2 nPts] | u16 hx[nHouses] | u16 hy[nHouses] | u8 size_m[nHouses] | u8 angle[nHouses] (× 180/256 °) | UTF-8 JSON {points: [[kind, name, x, y]], houses_total, ...}. Local coordinates: map units = tile origin + v / 65535 × side.",
+  "max_tile_bytes": 150000
+ },
+ "classes": [
+  {
+   "id": 0,
+   "key": "sea",
+   "name": "Sea",
+   "color": "#3f7fa6",
+   "rule": "No H3 land cell here and the terrain is at or below 0 m (or inside Vietnam's outline with no land cell): the sea, the reefs and banks inside the official outline."
+  },
+  {
+   "id": 1,
+   "key": "water",
+   "name": "River, lake",
+   "color": "#4a8fb8",
+   "rule": "WorldCover permanent water (80) is the most common pixel class of the cell."
+  },
+  {
+   "id": 2,
+   "key": "rice",
+   "name": "Rice paddies",
+   "color": "#b9c75a",
+   "rule": "WorldCover cropland (40) is the most common class and the cell centre is at most 50 m high (GLO-90): the deltas and coastal plains, where cropland is mostly paddy (the rule of the atlas's rice layer)."
+  },
+  {
+   "id": 3,
+   "key": "crop",
+   "name": "Fields",
+   "color": "#c8b46a",
+   "rule": "WorldCover cropland (40) is the most common class, above 50 m (maize, cassava, upland fields; perennial tree crops are often tree cover)."
+  },
+  {
+   "id": 4,
+   "key": "forest",
+   "name": "Forest, tree crops",
+   "color": "#3f7a3c",
+   "rule": "WorldCover tree cover (10) is the most common class (coffee, rubber and cashew plantations and the deltas' orchards and coconut groves are often classed as tree cover)."
+  },
+  {
+   "id": 5,
+   "key": "shrub",
+   "name": "Shrubland",
+   "color": "#8fa257",
+   "rule": "WorldCover shrubland (20)."
+  },
+  {
+   "id": 6,
+   "key": "grass",
+   "name": "Grassland",
+   "color": "#a6b864",
+   "rule": "WorldCover grassland (30), moss and lichen (100) or snow (70)."
+  },
+  {
+   "id": 7,
+   "key": "urban",
+   "name": "Built-up",
+   "color": "#a39a8c",
+   "rule": "GHSL built-up surface 2020 covers at least 25% of the cell, or WorldCover built-up (50) is its most common class (unless a class above applies)."
+  },
+  {
+   "id": 8,
+   "key": "industry",
+   "name": "Industrial zone",
+   "color": "#9c8f9e",
+   "rule": "Inside OpenStreetMap landuse=industrial areas (the most common class of the cell's pixels)."
+  },
+  {
+   "id": 9,
+   "key": "aqua",
+   "name": "Aquaculture ponds",
+   "color": "#5e9fa0",
+   "rule": "Inside OpenStreetMap landuse=aquaculture areas (most common class). Few ponds are mapped: most of the Mekong delta's shrimp ponds read as water or wetland in WorldCover."
+  },
+  {
+   "id": 10,
+   "key": "salt",
+   "name": "Salt fields",
+   "color": "#d9d6cc",
+   "rule": "Inside OpenStreetMap landuse=salt_pond areas (most common class)."
+  },
+  {
+   "id": 11,
+   "key": "wetland",
+   "name": "Wetland",
+   "color": "#6d9a78",
+   "rule": "WorldCover herbaceous wetland (90)."
+  },
+  {
+   "id": 12,
+   "key": "mangrove",
+   "name": "Mangrove",
+   "color": "#2f6b52",
+   "rule": "WorldCover mangroves (95)."
+  },
+  {
+   "id": 13,
+   "key": "bare",
+   "name": "Bare, sand, rock",
+   "color": "#cdb994",
+   "rule": "WorldCover bare or sparse vegetation (60)."
+  },
+  {
+   "id": 14,
+   "key": "abroad",
+   "name": "Outside Vietnam",
+   "color": "#b8b2a2",
+   "rule": "Land outside Vietnam's outline (terrain above 0 m): no land use is given (the land-use sources are read for Vietnam only)."
+  },
+  {
+   "id": 15,
+   "key": "land",
+   "name": "Land (no class)",
+   "color": "#b0a98f",
+   "rule": "Inside Vietnam's outline with terrain above 0 m but no WorldCover pixel in the cell."
+  }
+ ],
+ "lines": {
+  "kinds": {
+   "1": "road",
+   "2": "rail",
+   "3": "river",
+   "4": "canal",
+   "5": "coast"
+  },
+  "road_attr": {
+   "0": "motorway",
+   "1": "trunk",
+   "2": "primary"
+  },
+  "flags": {
+   "1": "bridge",
+   "2": "tunnel"
+  },
+  "levels": {
+   "5": {
+    "road": [
+     0,
+     1
+    ],
+    "rail": true,
+    "river": "world",
+    "canal": false,
+    "coast": true
+   },
+   "7": {
+    "road": [
+     0,
+     1,
+     2
+    ],
+    "rail": true,
+    "river": "osm",
+    "canal": false,
+    "coast": true
+   },
+   "9": {
+    "road": [
+     0,
+     1,
+     2
+    ],
+    "rail": true,
+    "river": "osm",
+    "canal": true,
+    "coast": true
+   }
+  }
+ },
+ "points": {
+  "5": [
+   "city",
+   "port",
+   "town"
+  ],
+  "7": [
+   "city",
+   "ferry",
+   "port",
+   "town",
+   "village"
+  ],
+  "9": [
+   "city",
+   "ferry",
+   "hamlet",
+   "port",
+   "town",
+   "village"
+  ]
+ },
+ "rules": {
+  "tiles": "A tile exists at z9 where Vietnam's outline (COD-AB 2025, rasterised at 0.002°) has a pixel or a rail or road leg of travel.json passes; z7 and z5 hold the parents of those tiles. No tile = open sea (or abroad, far from Vietnam): draw water at 0 m.",
+  "terrain": "Heights (decimetres) at the (G+1)² grid vertices: Copernicus GLO-90 (a surface model: forests and buildings included, water flattened), block means of 16 × 16 (z5) or 4 × 4 (z7) pixels or the pixels themselves (z9), sampled bilinearly; where no GLO-90 tile was read (the sea, far abroad), and where GLO-90 is at or below 0 m while ETOPO1 is below 0 (the sea inside a GLO-90 tile), ETOPO1 (1 arc-minute, sea depth below 0). Sampled near a 1° tile edge the nearest row is used (up to 90 m off).",
+  "landuse": "One class per H3 res-9 cell (about 0.1 km²): the most common class of its WorldCover 2021 pixels (read at 2.4″ ≈ 74 m from the tiles' overviews) with OpenStreetMap landuse=industrial|aquaculture|salt_pond areas burnt over the pixels; then the rules of each class (classes). A tile's G² cells take the class of the H3 cell under their centre (z9, 100 m), the most common of 4 × 4 such samples (z7) or of 4 × 4 samples 400 m apart (z5); ties go to the lower class id.",
+  "roads": "OpenStreetMap highway=motorway|trunk (all levels) and primary (z7, z9); links and smaller roads are left out. attr: 0 motorway, 1 trunk, 2 primary.",
+  "rail": "OpenStreetMap railway=rail without a service tag and not usage=industrial|military.",
+  "rivers": "z5: the atlas's rivers (world.json: OpenStreetMap's notable rivers in Vietnam, Natural Earth abroad); z7, z9: OpenStreetMap waterway=river ways; z9 also waterway=canal. attr: the width tag in metres (0 = not tagged, capped at 255).",
+  "coast": "OpenStreetMap natural=coastline (land on the left), with the Hoàng Sa and Trường Sa scenes' Overpass extract for those islands.",
+  "flags": "1 bridge (bridge=* not no), 2 tunnel (tunnel=* not no), on roads and rail.",
+  "simplify": "Douglas-Peucker at 200 m (z5), 50 m (z7), 10 m (z9); lines are cut at tile edges.",
+  "points": "OpenStreetMap nodes place=city|town (z5+), village (z7+), hamlet (z9) with a name; ports = landuse=port, industrial=port or harbour=yes (node, or a way/area at its node mean; name  when untagged); ferry = amenity=ferry_terminal (z7+).",
+  "houses": "z9 only. OpenStreetMap building=* ways and Microsoft Global ML Building Footprints, one per 25 m square (OSM first): position = the outline's vertex mean, size = √area (m, capped at 255), angle = the longest edge's direction in degrees east of true north (map north differs by the grid convergence, a few degrees). Over 20,000 in a tile (cities): a hash-ordered subset is kept and the tile says how many it had. Heights are not given (the client chooses a house height)."
+ },
+ "osm_date": "2026-11-27",
+ "sources": [
+  "game_cop_dem_90",
+  "etopo",
+  "worldcover",
+  "h3_osm_vietnam",
+  "h3_ms_buildings",
+  "h3_ghsl_built_100m",
+  "game_osm_islands",
+  "hdx_cod_ab_vnm",
+  "osm_rivers",
+  "natural_earth"
+ ],
+ "attribution": "free for the general public, attribution required): produced using Copernicus WorldDEM-90 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved",
+ "totals": {
+  "tiles": 10422,
+  "bytes": 166059328,
+  "cells": 2843403,
+  "cells_by_class": {
+   "water": 124461,
+   "rice": 341420,
+   "crop": 95791,
+   "forest": 1955422,
+   "shrub": 115,
+   "grass": 225627,
+   "urban": 62884,
+   "industry": 9467,
+   "aqua": 429,
+   "salt": 203,
+   "wetland": 1758,
+   "mangrove": 17723,
+   "bare": 8103
+  },
+  "buildings_osm": 1278893,
+  "buildings_ms": 23914950,
+  "houses_squares": 16013317,
+  "houses_kept": 15802593,
+  "tiles_thinned": 0,
+  "thinned": []
+ },
+ "provinces": [
+  {
+   "abbr": "AGI",
+   "name": "An Giang",
+   "pixels": 202995,
+   "in_tiles": 1.0,
+   "tiles_z9": 346,
+   "cells": 81323,
+   "offshore_cells": 0,
+   "classified": 1.0,
+   "classes": {
+    "water": 0.1,
+    "rice": 0.678,
+    "forest": 0.164,
+    "shrub": 0.0,
+    "grass": 0.015,
+    "urban": 0.024,
+    "industry": 0.001,
+    "aqua": 0.001,
+    "wetland": 0.005,
+    "mangrove": 0.009,
+    "bare": 0.001
+   }
+  },
+  {
+   "abbr": "BNI",
+   "name": "Bắc Ninh",
+   "pixels": 102587,
+   "in_tiles": 1.0,
+   "tiles_z9": 154,
+   "cells": 41724,
+   "offshore_cells": 0,
+   "classified": 1.0,
+   "classes": {
+    "water": 0.02,
+    "rice": 0.272,
+    "crop": 0.008,
+    "forest": 0.615,
+    "grass": 0.013,
+    "urban": 0.054,
+    "industry": 0.016,
+    "wetland": 0.0,
+    "bare": 0.002
+   }
+  },
+  {
+   "abbr": "CMA",
+   "name": "Cà Mau",
+   "pixels": 156025,
+   "in_tiles": 1.0,
+   "tiles_z9": 233,
+   "cells": 62619,
+   "offshore_cells": 0,
+   "classified": 1.0,
+   "classes": {
+    "water": 0.356,
+    "rice": 0.307,
+    "forest": 0.163,
+    "shrub": 0.001,
+    "grass": 0.004,
+    "urban": 0.014,
+    "industry": 0.0,
+    "aqua": 0.001,
+    "wetland": 0.015,
+    "mangrove": 0.137,
+    "bare": 0.002
+   }
+  },
+  {
+   "abbr": "CTH",
+   "name": "Cần Thơ",
+   "pixels": 130868,
+   "in_tiles": 1.0,
+   "tiles_z9": 203,
+   "cells": 52681,
+   "offshore_cells": 0,
+   "classified": 1.0,
+   "classes": {
+    "water": 0.084,
+    "rice": 0.622,
+    "forest": 0.245,
+    "shrub": 0.0,
+    "grass": 0.007,
+    "urban": 0.029,
+    "industry": 0.002,
+    "aqua": 0.0,
+    "mangrove": 0.01,
+    "bare": 0.001
+   }
+  },
+  {
+   "abbr": "CBA",
+   "name": "Cao Bằng",
+   "pixels": 147349,
+   "in_tiles": 1.0,
+   "tiles_z9": 210,
+   "cells": 59968,
+   "offshore_cells": 0,
+   "classified": 1.0,
+   "classes": {
+    "water": 0.0,
+    "crop": 0.056,
+    "forest": 0.887,
+    "grass": 0.055,
+    "urban": 0.001,
+    "industry": 0.0,
+    "bare": 0.0
+   }
+  },
+  {
+   "abbr": "DNA",
+   "name": "Đà Nẵng",
+   "pixels": 258716,
+   "in_tiles": 1.0,
+   "tiles_z9": 425,
+   "cells": 105940,
+   "offshore_cells": 6869,
+   "classified": 1.0,
+   "classes": {
+    "water": 0.063,
+    "rice": 0.047,
+    "crop": 0.002,
+    "forest": 0.817,
+    "shrub": 0.0,
+    "grass": 0.044,
+    "urban": 0.02,
+    "industry": 0.003,
+    "aqua": 0.0,
+    "bare": 0.004
+   }
+  },
+  {
+   "abbr": "DLA",
+   "name": "Đắk Lắk",
+   "pixels": 376888,
+   "in_tiles": 1.0,
+   "tiles_z9": 527,
+   "cells": 154292,
+   "offshore_cells": 0,
+   "classified": 1.0,
+   "classes": {
+    "water": 0.016,
+    "rice": 0.025,
+    "crop": 0.119,
+    "forest": 0.694,
+    "grass": 0.133,
+    "urban": 0.011,
+    "industry": 0.0,
+    "bare": 0.001
+   }
+  },
+  {
+   "abbr": "DBI",
+   "name": "Điện Biên",
+   "pixels": 208429,
+   "in_tiles": 1.0,
+   "tiles_z9": 302,
+   "cells": 82687,
+   "offshore_cells": 0,
+   "classified": 1.0,
+   "classes": {
+    "water": 0.004,
+    "crop": 0.029,
+    "forest": 0.707,
+    "grass": 0.258,
+    "urban": 0.002,
+    "industry": 0.0,
+    "bare": 0.0
+   }
+  },
+  {
+   "abbr": "DNI",
+   "name": "Đồng Nai",
+   "pixels": 263731,
+   "in_tiles": 1.0,
+   "tiles_z9": 386,
+   "cells": 106856,
+   "offshore_cells": 0,
+   "classified": 1.0,
+   "classes": {
+    "water": 0.04,
+    "rice": 0.01,
+    "crop": 0.035,
+    "forest": 0.834,
+    "grass": 0.034,
+    "urban": 0.029,
+    "industry": 0.011,
+    "wetland": 0.0,
+    "mangrove": 0.005,
+    "bare": 0.002
+   }
+  },
+  {
+   "abbr": "DTH",
+   "name": "Đồng Tháp",
+   "pixels": 119360,
+   "in_tiles": 1.0,
+   "tiles_z9": 191,
+   "cells": 48091,
+   "offshore_cells": 0,
+   "classified": 1.0,
+   "classes": {
+    "water": 0.065,
+    "rice": 0.553,
+    "forest": 0.337,
+    "shrub": 0.0,
+    "grass": 0.012,
+    "urban": 0.027,
+    "industry": 0.003,
+    "wetland": 0.0,
+    "mangrove": 0.001,
+    "bare": 0.001
+   }
+  },
+  {
+   "abbr": "GLA",
+   "name": "Gia Lai",
+   "pixels": 451173,
+   "in_tiles": 1.0,
+   "tiles_z9": 609,
+   "cells": 184180,
+   "offshore_cells": 0,
+   "classified": 1.0,
+   "classes": {
+    "water": 0.015,
+    "rice": 0.034,
+    "crop": 0.143,
+    "forest": 0.635,
+    "grass": 0.156,
+    "urban": 0.013,
+    "industry": 0.001,
+    "mangrove": 0.0,
+    "bare": 0.003
+   }
+  },
+  {
+   "abbr": "HN",
+   "name": "Hà Nội",
+   "pixels": 72960,
+   "in_tiles": 1.0,
+   "tiles_z9": 116,
+   "cells": 29499,
+   "offshore_cells": 0,
+   "classified": 1.0,
+   "classes": {
+    "water": 0.047,
+    "rice": 0.41,
+    "crop": 0.002,
+    "forest": 0.337,
+    "grass": 0.016,
+    "urban": 0.17,
+    "industry": 0.015,
+    "wetland": 0.0,
+    "bare": 0.002
+   }
+  },
+  {
+   "abbr": "HTI",
+   "name": "Hà Tĩnh",
+   "pixels": 127458,
+   "in_tiles": 1.0,
+   "tiles_z9": 191,
+   "cells": 51025,
+   "offshore_cells": 0,
+   "classified": 1.0,
+   "classes": {
+    "water": 0.035,
+    "rice": 0.172,
+    "crop": 0.001,
+    "forest": 0.737,
+    "grass": 0.016,
+    "urban": 0.031,
+    "industry": 0.005,
+    "aqua": 0.0,
+    "mangrove": 0.0,
+    "bare": 0.003
+   }
+  },
+  {
+   "abbr": "HPH",
+   "name": "Hải Phòng",
+   "pixels": 66886,
+   "in_tiles": 1.0,
+   "tiles_z9": 119,
+   "cells": 27441,
+   "offshore_cells": 0,
+   "classified": 1.0,
+   "classes": {
+    "water": 0.09,
+    "rice": 0.441,
+    "forest": 0.247,
+    "shrub": 0.0,
+    "grass": 0.039,
+    "urban": 0.144,
+    "industry": 0.022,
+    "aqua": 0.0,
+    "wetland": 0.0,
+    "mangrove": 0.01,
+    "bare": 0.006
+   }
+  },
+  {
+   "abbr": "HUE",
+   "name": "Huế",
+   "pixels": 104414,
+   "in_tiles": 1.0,
+   "tiles_z9": 156,
+   "cells": 42375,
+   "offshore_cells": 0,
+   "classified": 1.0,
+   "classes": {
+    "water": 0.074,
+    "rice": 0.074,
+    "crop": 0.004,
+    "forest": 0.777,
+    "grass": 0.027,
+    "urban": 0.022,
+    "industry": 0.003,
+    "wetland": 0.005,
+    "bare": 0.014
+   }
+  },
+  {
+   "abbr": "HYE",
+   "name": "Hưng Yên",
+   "pixels": 55693,
+   "in_tiles": 1.0,
+   "tiles_z9": 95,
+   "cells": 22630,
+   "offshore_cells": 0,
+   "classified": 1.0,
+   "classes": {
+    "water": 0.07,
+    "rice": 0.598,
+    "forest": 0.146,
+    "grass": 0.013,
+    "urban": 0.14,
+    "industry": 0.017,
+    "mangrove": 0.014,
+    "bare": 0.002
+   }
+  },
+  {
+   "abbr": "KHO",
+   "name": "Khánh Hòa",
+   "pixels": 247522,
+   "in_tiles": 1.0,
+   "tiles_z9": 807,
+   "cells": 108325,
+   "offshore_cells": 38845,
+   "classified": 1.0,
+   "classes": {
+    "water": 0.181,
+    "rice": 0.063,
+    "crop": 0.026,
+    "forest": 0.602,
+    "grass": 0.092,
+    "urban": 0.025,
+    "industry": 0.001,
+    "aqua": 0.0,
+    "salt": 0.001,
+    "bare": 0.008
+   }
+  },
+  {
+   "abbr": "LCH",
+   "name": "Lai Châu",
+   "pixels": 198739,
+   "in_tiles": 1.0,
+   "tiles_z9": 280,
+   "cells": 79019,
+   "offshore_cells": 0,
+   "classified": 1.0,
+   "classes": {
+    "water": 0.013,
+    "crop": 0.029,
+    "forest": 0.846,
+    "grass": 0.11,
+    "urban": 0.001,
+    "industry": 0.0,
+    "bare": 0.0
+   }
+  },
+  {
+   "abbr": "LDO",
+   "name": "Lâm Đồng",
+   "pixels": 502437,
+   "in_tiles": 1.0,
+   "tiles_z9": 684,
+   "cells": 204905,
+   "offshore_cells": 0,
+   "classified": 1.0,
+   "classes": {
+    "water": 0.012,
+    "rice": 0.016,
+    "crop": 0.052,
+    "forest": 0.769,
+    "grass": 0.135,
+    "urban": 0.011,
+    "industry": 0.001,
+    "aqua": 0.0,
+    "salt": 0.0,
+    "wetland": 0.0,
+    "bare": 0.003
+   }
+  },
+  {
+   "abbr": "LSO",
+   "name": "Lạng Sơn",
+   "pixels": 181428,
+   "in_tiles": 1.0,
+   "tiles_z9": 250,
+   "cells": 73878,
+   "offshore_cells": 0,
+   "classified": 1.0,
+   "classes": {
+    "water": 0.001,
+    "rice": 0.005,
+    "crop": 0.037,
+    "forest": 0.934,
+    "grass": 0.021,
+    "urban": 0.003,
+    "industry": 0.0,
+    "bare": 0.001
+   }
+  },
+  {
+   "abbr": "LCA",
+   "name": "Lào Cai",
+   "pixels": 289972,
+   "in_tiles": 1.0,
+   "tiles_z9": 389,
+   "cells": 115876,
+   "offshore_cells": 0,
+   "classified": 1.0,
+   "classes": {
+    "water": 0.016,
+    "rice": 0.002,
+    "crop": 0.024,
+    "forest": 0.88,
+    "grass": 0.075,
+    "urban": 0.003,
+    "industry": 0.001,
+    "bare": 0.001
+   }
+  },
+  {
+   "abbr": "NAN",
+   "name": "Nghệ An",
+   "pixels": 354110,
+   "in_tiles": 1.0,
+   "tiles_z9": 472,
+   "cells": 140653,
+   "offshore_cells": 0,
+   "classified": 1.0,
+   "classes": {
+    "water": 0.014,
+    "rice": 0.082,
+    "crop": 0.017,
+    "forest": 0.851,
+    "grass": 0.019,
+    "urban": 0.015,
+    "industry": 0.001,
+    "wetland": 0.0,
+    "mangrove": 0.0,
+    "bare": 0.001
+   }
+  },
+  {
+   "abbr": "NBI",
+   "name": "Ninh Bình",
+   "pixels": 84060,
+   "in_tiles": 1.0,
+   "tiles_z9": 133,
+   "cells": 33985,
+   "offshore_cells": 0,
+   "classified": 1.0,
+   "classes": {
+    "water": 0.071,
+    "rice": 0.552,
+    "crop": 0.003,
+    "forest": 0.21,
+    "grass": 0.019,
+    "urban": 0.114,
+    "industry": 0.013,
+    "aqua": 0.003,
+    "wetland": 0.0,
+    "mangrove": 0.01,
+    "bare": 0.007
+   }
+  },
+  {
+   "abbr": "PTH",
+   "name": "Phú Thọ",
+   "pixels": 203100,
+   "in_tiles": 1.0,
+   "tiles_z9": 291,
+   "cells": 81563,
+   "offshore_cells": 0,
+   "classified": 1.0,
+   "classes": {
+    "water": 0.025,
+    "rice": 0.093,
+    "crop": 0.025,
+    "forest": 0.814,
+    "grass": 0.016,
+    "urban": 0.02,
+    "industry": 0.004,
+    "aqua": 0.0,
+    "wetland": 0.0,
+    "bare": 0.002
+   }
+  },
+  {
+   "abbr": "QNG",
+   "name": "Quảng Ngãi",
+   "pixels": 311123,
+   "in_tiles": 1.0,
+   "tiles_z9": 443,
+   "cells": 126807,
+   "offshore_cells": 0,
+   "classified": 1.0,
+   "classes": {
+    "water": 0.012,
+    "rice": 0.028,
+    "crop": 0.021,
+    "forest": 0.758,
+    "grass": 0.167,
+    "urban": 0.01,
+    "industry": 0.001,
+    "salt": 0.0,
+    "wetland": 0.0,
+    "bare": 0.001
+   }
+  },
+  {
+   "abbr": "QNI",
+   "name": "Quảng Ninh",
+   "pixels": 127241,
+   "in_tiles": 1.0,
+   "tiles_z9": 251,
+   "cells": 53576,
+   "offshore_cells": 0,
+   "classified": 0.9987,
+   "classes": {
+    "water": 0.098,
+    "rice": 0.048,
+    "crop": 0.004,
+    "forest": 0.755,
+    "grass": 0.025,
+    "urban": 0.021,
+    "industry": 0.005,
+    "wetland": 0.0,
+    "mangrove": 0.031,
+    "bare": 0.013
+   }
+  },
+  {
+   "abbr": "QTR",
+   "name": "Quảng Trị",
+   "pixels": 269449,
+   "in_tiles": 1.0,
+   "tiles_z9": 381,
+   "cells": 108246,
+   "offshore_cells": 0,
+   "classified": 1.0,
+   "classes": {
+    "water": 0.019,
+    "rice": 0.066,
+    "crop": 0.007,
+    "forest": 0.854,
+    "grass": 0.027,
+    "urban": 0.014,
+    "industry": 0.001,
+    "aqua": 0.0,
+    "wetland": 0.0,
+    "bare": 0.012
+   }
+  },
+  {
+   "abbr": "SLA",
+   "name": "Sơn La",
+   "pixels": 306852,
+   "in_tiles": 1.0,
+   "tiles_z9": 419,
+   "cells": 122004,
+   "offshore_cells": 0,
+   "classified": 1.0,
+   "classes": {
+    "water": 0.016,
+    "crop": 0.046,
+    "forest": 0.655,
+    "grass": 0.282,
+    "urban": 0.002,
+    "bare": 0.0
+   }
+  },
+  {
+   "abbr": "TNI",
+   "name": "Tây Ninh",
+   "pixels": 176356,
+   "in_tiles": 1.0,
+   "tiles_z9": 276,
+   "cells": 71048,
+   "offshore_cells": 0,
+   "classified": 1.0,
+   "classes": {
+    "water": 0.03,
+    "rice": 0.495,
+    "crop": 0.005,
+    "forest": 0.395,
+    "shrub": 0.0,
+    "grass": 0.031,
+    "urban": 0.03,
+    "industry": 0.011,
+    "wetland": 0.001,
+    "bare": 0.002
+   }
+  },
+  {
+   "abbr": "TNG",
+   "name": "Thái Nguyên",
+   "pixels": 183125,
+   "in_tiles": 1.0,
+   "tiles_z9": 252,
+   "cells": 74053,
+   "offshore_cells": 0,
+   "classified": 1.0,
+   "classes": {
+    "water": 0.003,
+    "rice": 0.025,
+    "crop": 0.021,
+    "forest": 0.934,
+    "grass": 0.007,
+    "urban": 0.007,
+    "industry": 0.002,
+    "bare": 0.001
+   }
+  },
+  {
+   "abbr": "THO",
+   "name": "Thanh Hóa",
+   "pixels": 239401,
+   "in_tiles": 1.0,
+   "tiles_z9": 337,
+   "cells": 95708,
+   "offshore_cells": 0,
+   "classified": 1.0,
+   "classes": {
+    "water": 0.021,
+    "rice": 0.153,
+    "crop": 0.011,
+    "forest": 0.771,
+    "grass": 0.014,
+    "urban": 0.026,
+    "industry": 0.002,
+    "wetland": 0.0,
+    "mangrove": 0.001,
+    "bare": 0.002
+   }
+  },
+  {
+   "abbr": "HCM",
+   "name": "TP. Hồ Chí Minh",
+   "pixels": 138378,
+   "in_tiles": 1.0,
+   "tiles_z9": 241,
+   "cells": 56348,
+   "offshore_cells": 0,
+   "classified": 1.0,
+   "classes": {
+    "water": 0.075,
+    "rice": 0.061,
+    "crop": 0.021,
+    "forest": 0.54,
+    "shrub": 0.0,
+    "grass": 0.064,
+    "urban": 0.133,
+    "industry": 0.035,
+    "aqua": 0.0,
+    "salt": 0.001,
+    "wetland": 0.0,
+    "mangrove": 0.064,
+    "bare": 0.005
+   }
+  },
+  {
+   "abbr": "TQU",
+   "name": "Tuyên Quang",
+   "pixels": 302670,
+   "in_tiles": 1.0,
+   "tiles_z9": 406,
+   "cells": 121788,
+   "offshore_cells": 0,
+   "classified": 1.0,
+   "classes": {
+    "water": 0.006,
+    "rice": 0.007,
+    "crop": 0.02,
+    "forest": 0.89,
+    "grass": 0.076,
+    "urban": 0.001,
+    "industry": 0.0,
+    "aqua": 0.0,
+    "bare": 0.0
+   }
+  },
+  {
+   "abbr": "VLO",
+   "name": "Vĩnh Long",
+   "pixels": 125509,
+   "in_tiles": 1.0,
+   "tiles_z9": 190,
+   "cells": 50661,
+   "offshore_cells": 0,
+   "classified": 1.0,
+   "classes": {
+    "water": 0.157,
+    "rice": 0.301,
+    "forest": 0.478,
+    "shrub": 0.0,
+    "grass": 0.022,
+    "urban": 0.022,
+    "industry": 0.002,
+    "wetland": 0.0,
+    "mangrove": 0.013,
+    "bare": 0.006
+   }
+  }
+ ],
+ "travel": {
+  "rail": {
+   "legs": 39,
+   "in_tiles_min": 1.0,
+   "on_line_mean": 1.0,
+   "on_line_min": 1.0,
+   "lowest": [
+    {
+     "id": "rail-bac-giang-bac-ninh",
+     "mode": "rail",
+     "km": 20,
+     "in_tiles": 1.0,
+     "on_line": 1.0
+    },
+    {
+     "id": "rail-bac-giang-ha-long",
+     "mode": "rail",
+     "km": 126,
+     "in_tiles": 1.0,
+     "on_line": 1.0
+    },
+    {
+     "id": "rail-bac-giang-lang-son",
+     "mode": "rail",
+     "km": 98,
+     "in_tiles": 1.0,
+     "on_line": 1.0
+    },
+    {
+     "id": "rail-hai-duong-bac-ninh",
+     "mode": "rail",
+     "km": 74,
+     "in_tiles": 1.0,
+     "on_line": 1.0
+    },
+    {
+     "id": "rail-hn-bac-ninh",
+     "mode": "rail",
+     "km": 29,
+     "in_tiles": 1.0,
+     "on_line": 1.0
+    }
+   ]
+  },
+  "road": {
+   "legs": 162,
+   "in_tiles_min": 1.0,
+   "on_line_mean": 0.9996,
+   "on_line_min": 0.985,
+   "lowest": [
+    {
+     "id": "road-phan-thiet-phan-rang-thap-cham",
+     "mode": "road",
+     "km": 144,
+     "in_tiles": 1.0,
+     "on_line": 0.985
+    },
+    {
+     "id": "road-viet-tri-tuyen-quang",
+     "mode": "road",
+     "km": 74,
+     "in_tiles": 1.0,
+     "on_line": 0.9921
+    },
+    {
+     "id": "road-ha-giang-yen-bai",
+     "mode": "road",
+     "km": 193,
+     "in_tiles": 1.0,
+     "on_line": 0.9944
+    },
+    {
+     "id": "road-cao-lanh-can-tho",
+     "mode": "road",
+     "km": 77,
+     "in_tiles": 1.0,
+     "on_line": 0.995
+    },
+    {
+     "id": "road-tan-an-ba-ria",
+     "mode": "road",
+     "km": 121,
+     "in_tiles": 1.0,
+     "on_line": 0.996
+    }
+   ]
+  }
+ }
+}

@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import * as L from "./logic.js";
-import { buildings, polygons, ribbons, scatter, inside, roadIndex, oldFabric, MAT } from "./geom.js";
+import { buildings, polygons, ribbons, scatter, inside, roadIndex, oldFabric, MAT, heightGrid, aoAt, zebras } from "./geom.js";
 
 const near = (a, b, e = 1e-6) => assert.ok(Math.abs(a - b) < e, `${a} ≈ ${b}`);
 
@@ -20,10 +20,12 @@ for (const n of ["Lan", "Nguyễn Văn A", "a", "x".repeat(21), "<b>", "www.x", 
 // save / stamps
 const mem = new Map(), store = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, v) };
 const s = L.loadSave(store);
-assert.deepEqual(s, { char: null, stamps: {}, city: null });
+assert.deepEqual(s, { char: null, stamps: {}, city: null, pos: null });
 assert.ok(L.stamp(s, "city:hn", 1)); assert.ok(!L.stamp(s, "city:hn", 2));
 s.city = "hn"; L.saveSave(store, s);
 assert.deepEqual(L.loadSave(store).stamps, { "city:hn": 1 });
+s.pos = { city: "hn", x: 12.5, y: -3, yaw: 1 }; L.saveSave(store, s); assert.deepEqual(L.loadSave(store).pos, s.pos);
+s.pos = { city: "dn", x: 1, y: 2, yaw: 0 }; L.saveSave(store, s); assert.equal(L.loadSave(store).pos, null, "a position in another scene is dropped");
 assert.equal(L.loadSave({ getItem: () => "{bad" }).city, null);
 assert.equal(L.loadSave({ getItem: () => { throw new Error("blocked"); } }).city, null);
 
@@ -147,7 +149,8 @@ assert.ok(!B.hit(fs[0], fs[1], 0.5));
 // G1: where a session starts, and the link key
 const MAN = JSON.parse(readFileSync(new URL("../../../data/game/manifest.json", import.meta.url)));
 const cities = MAN.cities;
-assert.equal(L.startCity({ link: "dn", save: { char: null }, cities }), "dn");
+assert.equal(L.startCity({ link: "dn", save: { char: null }, cities }), null, "a link never moves the player (no teleport)");
+assert.equal(L.startCity({ link: "dn", save: { char: { home: "HCM" }, city: "hn" }, cities }), "hn", "a link: the player's own scene");
 assert.equal(L.startCity({ link: null, save: { char: null, city: "hn" }, cities }), null, "a first visit never guesses a city");
 assert.equal(L.startCity({ link: null, save: { char: { home: "HCM" }, city: null }, cities }), "hcm", "the home city");
 assert.equal(L.startCity({ link: null, save: { char: { home: "NAN" }, city: null }, cities }), "vinh", "any province: its centre");
@@ -179,6 +182,17 @@ assert.ok(inside(sq, 5, 5) && !inside(sq, 15, 5));
 const pts = scatter([sq], 10, 100, L.rng(1));
 assert.equal(pts.length, 10);
 assert.ok(pts.every(([x, y]) => inside(sq, x, y)));
+
+// G1.5 baked AO: a wall facing a tall neighbour across a lane is darker than one facing open ground; zebra crossings
+const HG = heightGrid([[300, 1, 0, 0, 10, 0, 10, 10, 0, 10], [300, 1, 14, 0, 24, 0, 24, 10, 14, 10]], 100);
+near(HG.at(5, 5), 30); assert.equal(HG.at(-50, 5), 0);
+const shut = aoAt(HG, 10, 5, 0.5, 1, 0), open = aoAt(HG, 0, 5, 0.5, -1, 0), top = aoAt(HG, 10, 5, 29.5, 1, 0);
+assert.ok(shut > 0.5 && open === 0 && top < 0.1, `${shut} ${open} ${top}`);
+const zb = zebras([[2, -100, 0, 0, 0], [2, 0, 0, 100, 0], [4, 0, 0, 0, 80]], () => 10);
+assert.ok(zb.index.length > 0 && zb.index.length % 6 === 0, "crossings at the junction");
+assert.equal(zebras([[2, -100, 0, 0, 0]], () => 10).index.length, 0, "no junction, no crossing");
+const dbl = buildings([tubeRow], () => 0, { roads: [[4, -20, -3, 20, -3]], detail: true, grid: HG });
+assert.equal(dbl.index.length % 3, 0);
 
 // the shipped city files load into geometry within budget
 for (const id of L.CITIES) {

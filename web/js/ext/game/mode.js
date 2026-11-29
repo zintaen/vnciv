@@ -5,7 +5,7 @@
 // (other players as translucent avatars; emotes and preset greetings only, no free text) where the Worker API exists.
 // The loop draws at most 30 frames a second and none while the window is not focused; Esc leaves at the same place.
 // G1: the first visit creates the character first (with a live preview) and opens the home city (or asks which city);
-// "Change city" switches at once; buildings block the way; the camera keeps the player in sight (it moves in when it
+// no teleport (G1.5, Anh): only walking and travel legs move the player, who resumes where they stood; buildings block the way; the camera keeps the player in sight (it moves in when it
 // would sit inside a building, and buildings between it and the player turn see-through); the link carries game=<city>.
 import { t, lang } from "../../i18n.js";
 import { esc, int } from "../../format.js";
@@ -21,6 +21,8 @@ const ICON = { rail: "🚆", air: "✈️", road: "🚌", ferry: "⛴️" };
 const RULE = { world_heritage: "World Heritage site", national_park: "National park", research_university: "National or regional university", landmark: "Landmark", special_national_relic: "Special national relic" };
 const GENS = [1950, 1960, 1970, 1980, 1990, 2000, 2010];
 const WALK = 6, RUN = 14, FRAME_MS = 1000 / 30;
+const GFX = "vnciv-game-gfx"; // this browser's graphics choice: "fx" (effects on, the default) or "plain"
+const gfxGet = () => { try { return localStorage.getItem(GFX) || "fx"; } catch { return "fx"; } };
 const PRIVACY = () => [
   t("If you create an account we keep: your email (only to send a PIN reset code), a salted hash of your PIN (never the PIN itself), your display name, home province and avatar look."),
   t("Your generation, former home province and anything else you pick stay in this browser and are never sent. We never ask for or store age or gender."),
@@ -46,7 +48,7 @@ class Session {
     this.app = app; this.opts = opts; this.t0 = performance.now(); this.firstMs = null;
     this.save = L.loadSave(globalThis.localStorage);
     this.keys = new Set(); this.input = [0, 0]; this.stickIn = [0, 0];
-    this.yaw = 0; this.pitch = 0.4; this.dist = 16; // a diorama view over the player's shoulder, above the shop signs; wheel or pinch to come closer
+    this.yaw = 0; this.pitch = 0.34; this.dist = 16; // a diorama view over the player's shoulder, above the shop signs; wheel or pinch to come closer
     this.px = 0; this.py = 0; this.ph = 0;
     this.peers = new Map(); this.bubbles = [];
     this.raf = 0; this.last = 0; this.frames = 0; this.cost = 0; this.costU = 0; this.costN = 0; this.looked = true;
@@ -69,10 +71,10 @@ class Session {
         <span class="gm-online" aria-live="polite"></span>
         <div class="gm-actions">
           <button type="button" class="gm-btn" data-act="passport" title="${esc(t("Passport (P)"))}">🛂 <span>${esc(t("Passport"))}</span></button>
-          <button type="button" class="gm-btn" data-act="city" title="${esc(t("Change city (C): go straight to another city"))}">🏙️ <span>${esc(t("Change city"))}</span></button>
           <button type="button" class="gm-btn" data-act="travel" title="${esc(t("Travel to another city (T)"))}">🚆 <span>${esc(t("Travel"))}</span></button>
           <button type="button" class="gm-btn" data-act="char" title="${esc(t("Your character"))}">🧑 <span>${esc(t("Character"))}</span></button>
           <button type="button" class="gm-btn" data-act="account" title="${esc(t("Account (optional)"))}">🔑 <span>${esc(t("Account"))}</span></button>
+          <button type="button" class="gm-btn" data-act="settings" title="${esc(t("Settings: graphics"))}" aria-label="${esc(t("Settings"))}">⚙️</button>
         </div>
       </div>
       <button type="button" class="gm-btn gm-prompt" data-act="use" hidden></button>
@@ -97,6 +99,8 @@ class Session {
     el.classList.toggle("gm-touch", matchMedia("(pointer: coarse)").matches);
     if (this.phone) this.dist = 15;
     this.bind();
+    // --- G3 hook: quests, achievements, province teams, shared events, share cards (./play.js) ---
+    import("./play.js").then((m) => { if (S === this) this.play = m.attach(this); }).catch((err) => console.warn("game: play.js", err));
     this.app.motion?.pause?.(true, "game");
     this.esc = this.app.ui?.esc?.register?.({ id: "game", isOpen: () => !!S, close: () => this.back(), el });
     this.esc?.opened?.();
@@ -114,14 +118,17 @@ class Session {
     [this.W, this.man, this.pass] = await Promise.all([import("./world.js"), K.listCities(), K.loadPassport().catch(() => null)]);
     this.importMs = Math.round(performance.now() - this.t0);
     if (S !== this) return;
-    const city = L.startCity({ link, save: this.save, cities: this.man.cities });
+    // no teleport (Anh, 2026-11-29): a returning player resumes their own scene and spot, a new one starts in the home
+    // province's centre after creating the character; a game= link never moves anyone (it only says how to get there)
+    this.link = L.cityId(link);
+    const city = L.startCity({ save: this.save, cities: this.man.cities });
     if (city && await this.enter(city)) {
       if (S !== this) return; // left while the city loaded
-      if (!this.save.char) this.charDialog(true);
-    } else if (S === this && !this.world) { // a first visit: the character first, then its home city (or a choice); no city is guessed from the map
+      this.linkNote();
+    } else if (S === this && !this.world) {
       this.$(".gm-loading").hidden = true;
       this.el.classList.add("gm-intro");
-      if (!this.save.char) this.charDialog(true); else this.cityDialog(true);
+      if (!this.save.char) this.charDialog(true); else this.failed();
     }
     (net.apiHost() ? net.available() : Promise.resolve(null)).then((r) => {
       this.online = !!r;
@@ -130,6 +137,21 @@ class Session {
       this.hud();
     });
   }
+  /** The first scene could not open: say so; the top bar's ← Atlas stays. */
+  failed() { const l = this.$(".gm-loading"); l.textContent = t("This city could not load. Check the connection and try again."); l.hidden = false; }
+  /** A link named another scene than the player's: where they are, and the trip that leads there (travel.json). */
+  async linkNote() {
+    const to = this.link;
+    if (!to || to === this.cityId || !this.entry(to)) return;
+    let tr = null;
+    try { tr = await K.loadTravel(); } catch { /* offline */ }
+    if (S !== this) return;
+    const leg = L.legsFrom(tr?.legs, this.cityId, this.man.cities).find((o) => o.to === to);
+    const how = leg ? { rail: t("by train"), air: t("by plane"), road: t("by road"), ferry: t("by ferry") }[leg.leg.mode] : null;
+    this.toast(t("You are in {here} — go to {there} with Travel", { here: this.cityName(), there: this.cityName(to) }) + (how ? ` (${how})` : ` (${t("several legs")})`));
+  }
+  /** Keep the player's spot (resumed next time; no teleport). */
+  keepPos() { if (this.world && this.cityId) { this.save.pos = { city: this.cityId, x: Math.round(this.px * 10) / 10, y: Math.round(this.py * 10) / 10, yaw: Math.round(this.yaw * 100) / 100 }; L.saveSave(globalThis.localStorage, this.save); } }
   /** This page's URL with game=<id> in the hash (or without it). */
   url(id) { return location.pathname + location.search + L.withGame(location.hash, id); }
   /** The manifest's entry for a scene id. */
@@ -139,13 +161,18 @@ class Session {
     this.$(".gm-loading").hidden = false;
     const t0 = performance.now();
     let C;
-    try { C = await K.loadCity(id, { prefer: this.entry(id)?.fallback ? "json" : "archive" }); } catch (err) { // the site's own copy first: one request, no archive round trips
+    // the asset kit (assets.js: GLB models; core packs + the scene's landmarks) loads alongside; it never fails the scene
+    const kit = import("./assets.js").then((A) => A.packsFor(id).then(A.loadKit)).catch((e) => console.warn("game: no asset kit", e));
+    try { [C] = await Promise.all([K.loadCity(id, { prefer: this.entry(id)?.fallback ? "json" : "archive" }), kit]); } catch (err) { // the site's own copy first: one request, no archive round trips
       console.warn("game: scene", id, err);
       if (S !== this) return false;
       this.toast(t("This city could not load. Check the connection and try again."));
       this.$(".gm-loading").hidden = !!this.world;
       return false;
     }
+    // ?gpu=webgpu: the experimental WebGPU renderer (gpu.js; falls back to its WebGL 2 backend), measured, not the default
+    const gpu = /[?&]gpu=webgpu\b/.test(location.search) ? await import("./gpu.js").catch((e) => { console.warn("game: no WebGPU path", e); return null; }) : null;
+    if (S !== this) return false;
     if (S !== this) return false; // left while it loaded (Esc during a trip or the first load): no world, no socket
     this.addStamps(C);
     this.world?.dispose();
@@ -153,25 +180,28 @@ class Session {
     this.bubbles = [];
     this.el.classList.remove("gm-intro");
     this.C = C; this.cityId = id;
-    this.world = this.W.buildWorld(C, { phone: this.phone, canvas: this.canvas });
+    this.world = this.W.buildWorld(C, { phone: this.phone, canvas: this.canvas, post: gfxGet() !== "plain", gpu });
+    if (gpu) { await this.world.inited; await this.world.ready; if (S !== this) return false; }
     this.world.renderer.setClearColor(this.world.scene.background);
     this.me = this.W.avatar(this.lookCode());
     this.world.scene.add(this.me);
-    const [sx, sy] = L.startAt(C);
-    [this.px, this.py] = L.freeSpot(sx, sy, this.world.block.hit); this.camD = this.dist;
-    const lm = L.nearest(C.landmarks || [], this.px, this.py, 1e9); // first look: toward the nearest landmark
-    this.yaw = lm ? Math.atan2(lm.x - this.px, lm.y - this.py) : 0; this.ph = this.yaw;
+    // where they stood last time in this scene, else (G1.5) a dry sidewalk facing an open view, a landmark in sight
+    const st = this.save.pos?.city === id ? this.save.pos : this.world.start;
+    [this.px, this.py] = L.freeSpot(st.x, st.y, this.world.block.hit); this.camD = this.dist;
+    this.yaw = st.yaw; this.ph = this.yaw;
     if (this.guard && history.state?.gm) try { history.replaceState(history.state, "", this.url(id)); } catch { /* sandboxed */ }
     this.stateIdx = this.app.data.states.findIndex((s) => s.abbr === C.state_abbr);
-    this.save.city = id;
+    this.save.city = id; this.save.pos = null; this.keepPos();
     if (L.stamp(this.save, `city:${id}`)) this.toast(`🛂 ${t("Stamped: {place}", { place: this.cityName() })}`);
+    this.play?.entered(id, this.via); // G3 hook (via: the travel leg of a trip, else a switch)
     L.saveSave(globalThis.localStorage, this.save);
     this.$(".gm-city").textContent = this.cityName();
     this.$(".gm-note").innerHTML = esc(t("Buildings: OpenStreetMap footprints, heights from OSM or the GHSL 100 m average (pale = no height known). People, vehicles, boats and trains move for illustration, not real traffic.")) + ` © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> (ODbL) · GHSL (CC BY 4.0)${C.buildings_ms?.length ? " · Microsoft Building Footprints (ODbL)" : ""}`;
+    this.world.countryReady?.then((attr) => { if (attr && this.C === C) this.$(".gm-note").insertAdjacentText("beforeend", ` · ${t("Terrain around the city")}: ${attr.slice(Math.max(0, attr.indexOf("produced using")))}`); });
     this.setDay();
     this.resize();
     this.update(0, performance.now() / 1000); // place the camera, then compile the shaders off the main thread where the browser can
-    if (this.world.renderer.extensions.has("KHR_parallel_shader_compile")) try { await this.world.renderer.compileAsync(this.world.scene, this.world.camera); } catch { /* compiled on first draw instead */ }
+    if (this.world.renderer.extensions?.has("KHR_parallel_shader_compile")) try { await this.world.renderer.compileAsync(this.world.scene, this.world.camera); } catch { /* compiled on first draw instead */ }
     if (S !== this || this.C !== C) return false;
     this.loadMs = Math.round(performance.now() - t0);
     this.$(".gm-loading").hidden = true;
@@ -206,14 +236,13 @@ class Session {
       if (!b) return;
       if (b.dataset.emote) return this.emote(+b.dataset.emote);
       if (b.dataset.greet) { this.greet(+b.dataset.greet); this.toggleGreets(false); return; }
-      if (b.dataset.city) return this.pickCity(b.dataset.city);
       const a = b.dataset.act;
       if (a === "exit") this.exit();
       else if (a === "passport") this.passport();
       else if (a === "travel") this.travelDialog();
-      else if (a === "city") this.cityDialog(false);
       else if (a === "char") this.charDialog(false);
       else if (a === "account") this.accountDialog();
+      else if (a === "settings") this.settingsDialog();
       else if (a === "use") this.use();
       else if (a === "greets") this.toggleGreets();
       else if (a === "close-card") this.closeCard();
@@ -223,14 +252,13 @@ class Session {
       if (S !== this) return;
       // (a capture listener: the atlas's own shortcuts, "/", "?", WASD panning, L, never see a key; Esc goes on to its stack)
       if (e.key !== "Escape") e.stopPropagation();
-      if (this.el.classList.contains("gm-away")) return; // (a trip under way: no second trip, no dialogs)
+      if (this.el.classList.contains("gm-away") || this.riding) return; // (a trip under way: no second trip, no dialogs)
       const typing = e.target.closest?.("input, select, textarea");
       if (e.type === "keydown" && !typing && !this.dialogOpen()) {
         const k = e.key.toLowerCase();
         if (k === "e" || (k === "enter" && e.target === this.canvas)) { this.use(); e.preventDefault(); return; }
         if (k === "p") { this.passport(); return; }
         if (k === "t") { this.travelDialog(); return; }
-        if (k === "c" && this.world) { this.cityDialog(false); return; }
         if (/^[1-8]$/.test(k)) { this.emote(+k - 1); return; }
       }
       if (typing) return;
@@ -245,7 +273,7 @@ class Session {
     addEventListener("keyup", this.onKey, true);
     this.onBlur = () => { this.looked = false; this.keys.clear(); this.stop(); };
     this.onFocus = () => { this.looked = true; this.kick(); };
-    this.onVis = () => (document.hidden ? this.stop() : this.kick());
+    this.onVis = () => { if (document.hidden) { this.stop(); this.keepPos(); } else this.kick(); }; // (a closed tab resumes where it stood)
     this.onResize = () => { this.resize(); this.render(); };
     addEventListener("blur", this.onBlur);
     addEventListener("focus", this.onFocus);
@@ -295,7 +323,7 @@ class Session {
 
   // --- the loop: ≤ 30 fps, nothing while unfocused or hidden -------------------------------------------------------------
   kick() {
-    if (S !== this || this.raf || !(this.world || this.pv) || document.hidden || !this.looked) return;
+    if (S !== this || this.raf || this.riding || !(this.world || this.pv) || document.hidden || !this.looked) return;
     this.raf = requestAnimationFrame((ts) => this.frame(ts));
   }
   stop() { if (this.raf) cancelAnimationFrame(this.raf); this.raf = 0; }
@@ -354,18 +382,45 @@ class Session {
     if (B.ray(wx, -wz, wy - g, wx, -wz, wy - g) === 0) want = Math.max(2.5, want * B.ray(tx, this.py, ty - g, wx, -wz, wy - g) - 0.6);
     this.camD = want < (this.camD ?? want) ? want : (this.camD ?? want) + (want - this.camD) * Math.min(1, dt * 4);
     this.world.camera.position.set(...at(this.camD));
-    this.world.camera.lookAt(tx, ty + 1.1, tz); // aim a little over the head: the skyline stays in view
+    this.world.camera.lookAt(tx, ty + 2.1, tz); // aim over the head: the skyline stays in view, below the top bar
     this.world.view(this.px, this.py, g);
     // what is near: a prompt; landmarks within reach stamp the passport
     if (ts - this.nearT > 0.25) { this.nearT = ts; this.checkNear(clock); }
     this.sendPos();
   }
-  render() { if (this.world) this.world.renderer.render(this.world.scene, this.world.camera); }
+  render() { if (this.world) { this.clearTop(); this.world.draw(this.camD ?? this.dist); } }
   resize() {
     if (!this.world) return;
-    const w = innerWidth, h = innerHeight;
-    this.world.renderer.setSize(w, h, false);
-    this.world.camera.aspect = w / h; this.world.camera.updateProjectionMatrix();
+    this.world.resize(innerWidth, innerHeight);
+    if (!this.topRO) { // the top bar's height changes with its chips and on phones (wrapped rows): follow it
+      const bar = this.$(".gm-top"), set = () => { this.topPx = bar.getBoundingClientRect().bottom + 4; };
+      this.topRO = new ResizeObserver(set); this.topRO.observe(bar); set();
+    }
+  }
+  /** Labels never sit under the top bar (phones): one whose top would be under it hangs lower from its point. */
+  clearTop() {
+    const cam = this.world.camera, H = innerHeight, v = this.tmpV ||= cam.position.clone();
+    for (const it of this.world.items) {
+      const s = it.lab;
+      if (!s?.visible) continue;
+      v.copy(s.position).project(cam);
+      const y = (1 - v.y) / 2 * H, h = s.scale.y * cam.projectionMatrix.elements[5] * H / 2; // label height in px (sizeAttenuation off)
+      s.center.y = Math.min(3, Math.max(0.5, 1 - (y - this.topPx) / h)); // anchor nearer its top: the label hangs below the point
+    }
+  }
+  /** Graphics: effects (the post chain) on or off; kept in this browser. */
+  settingsDialog() {
+    const fx = gfxGet() !== "plain";
+    const d = this.dialog(`<h2>⚙️ ${esc(t("Settings"))}</h2>
+      <form class="gm-form" novalidate>
+        <label class="gm-check"><input type="checkbox" name="fx"${fx ? " checked" : ""}> ${esc(t("Effects: miniature focus blur, soft shadows in corners, glow of the lights at night, colour grading"))}</label>
+        <p class="gm-muted">${esc(this.phone ? t("Phones get a lighter set of effects. Turn them off if the game runs slowly.") : t("Turn them off if the game runs slowly."))}</p>
+        <div class="gm-row"><button type="button" class="gm-btn" data-act="close-dialog">${esc(t("Close"))}</button></div>
+      </form>`, "input[name=fx]");
+    d.querySelector("input[name=fx]").addEventListener("change", (e) => {
+      try { localStorage.setItem(GFX, e.target.checked ? "fx" : "plain"); } catch { /* private mode: this session only */ }
+      this.world?.setPost(e.target.checked); this.resize(); this.render();
+    });
   }
   /** Fix the hour (0–24, Vietnam time) instead of the clock; null = the clock again. */
   setHour(h) { this.hour = h == null ? null : +h; if (this.world) this.setDay(); }
@@ -524,9 +579,10 @@ class Session {
       L.saveSave(globalThis.localStorage, this.save);
       this.mustCreate = false;
       this.setLook(this.save.char.look);
-      if (!this.world) { // a first visit: the home city when it has a diorama, else a choice
+      if (!this.world) { // a first visit: the home province's centre (every one of the 34 has a scene)
         const home = L.homeCity(this.man.cities, this.save.char.home);
-        if (home) { this.dropPreview(); this.$(".gm-dialog").hidden = true; for (const n of this.el.children) n.inert = false; this.enter(home).then((ok) => { if (!ok && S === this && !this.world) this.cityDialog(true); }); } else this.cityDialog(true);
+        this.dropPreview(); this.$(".gm-dialog").hidden = true; for (const n of this.el.children) n.inert = false;
+        if (home) this.enter(home).then((ok) => { if (S !== this) return; if (ok) this.linkNote(); else if (!this.world) this.failed(); }); else this.failed();
         return;
       }
       this.closeDialog();
@@ -535,31 +591,6 @@ class Session {
     });
   }
   dropPreview() { if (this.pv) { this.pv.dispose(); this.pv = null; } }
-  /** Pick a city: the three dioramas, the home one first and marked; switching is instant (Travel is the trip). */
-  /** Pick a scene (manifest): province centres, former seats, islands; the home province first; a filter box. */
-  cityDialog(first) {
-    const home = L.homeCity(this.man.cities, this.save.char?.home);
-    const KINDS = [["centre", t("Province centres")], ["seat", t("Former provincial seats")], ["island", t("Islands")]];
-    const row = (c) => `<li data-q="${esc(`${c.name} ${c.province} ${c.former || ""}`.toLowerCase())}"><button type="button" class="gm-btn gm-trip" data-city="${esc(c.id)}"${c.id === this.cityId ? ' aria-current="true"' : ""}><b>${esc(this.cityName(c.id))}</b> · ${esc(c.province)}${c.id === home ? ` · ${esc(t("your home province"))}` : ""}${c.id === this.cityId ? ` · ${esc(t("you are here"))}` : ""}${this.save.stamps[`city:${c.id}`] ? " · 🛂" : ""}</button></li>`;
-    const homeC = this.entry(home);
-    const intro = first ? t("Pick a city to start. Every province has its centre; the former provincial seats and two islands are here too.") : t("Go straight to another city (no trip). Your stamps and character stay.");
-    const d = this.dialog(`<h2>🏙️ ${esc(first ? t("Choose a city") : t("Change city"))}</h2>
-      <p class="gm-muted">${esc(intro)}</p>
-      <label class="gm-find">${esc(t("Find a city or province"))}<input type="search" class="gm-q" autocomplete="off"></label>
-      ${homeC ? `<ul class="gm-trips">${row(homeC)}</ul>` : ""}
-      ${KINDS.map(([k, label]) => `<h3 class="gm-kind">${esc(label)}</h3><ul class="gm-trips">${this.man.cities.filter((c) => c.kind === k && c.id !== home).sort((a, b) => a.name.localeCompare(b.name, "vi")).map(row).join("")}</ul>`).join("")}
-      <div class="gm-row">${first ? `<button type="button" class="gm-btn" data-act="exit">← ${esc(t("Atlas"))}</button>` : `<button type="button" class="gm-btn" data-act="close-dialog">${esc(t("Close"))}</button>`}</div>`, homeC ? ".gm-trip" : ".gm-q");
-    const q = d.querySelector(".gm-q");
-    q.addEventListener("input", () => { const v = q.value.trim().toLowerCase(); d.querySelectorAll("li[data-q]").forEach((li) => { li.hidden = !!v && !li.dataset.q.includes(v); }); });
-  }
-  pickCity(id) {
-    if (!this.entry(id) || this.el.classList.contains("gm-away")) return;
-    this.dropPreview();
-    this.$(".gm-dialog").hidden = true;
-    for (const n of this.el.children) n.inert = false;
-    this.closeCard();
-    if (id !== this.cityId) this.enter(id).then((ok) => { if (!ok && S === this && !this.world) this.cityDialog(true); });
-  }
   setLook(code) {
     if (!this.world) return;
     this.world.scene.remove(this.me);
@@ -597,7 +628,7 @@ class Session {
     this.trips = opts;
     const how = (m, km) => ({ rail: t("by train, about {km} km", { km }), air: t("by plane, about {km} km", { km }), road: t("by road, about {km} km", { km }), ferry: t("by ferry, about {km} km", { km }) }[m] || `${km} km`);
     this.dialog(`<h2>🚆 ${esc(t("Travel"))}</h2>
-      <p class="gm-muted">${esc(t("Routes to the neighbouring cities: railways along OpenStreetMap track, the domestic air routes listed in Wikipedia's airport articles, main roads and ferries from OpenStreetMap. Distances are estimates. The trip is compressed to a few seconds; Change city goes anywhere."))}</p>
+      <p class="gm-muted">${esc(t("Routes to the neighbouring cities: railways along OpenStreetMap track, the domestic air routes listed in Wikipedia's airport articles, main roads and ferries from OpenStreetMap. Distances are estimates. The trip is compressed to a few seconds. Walking and these trips are the only ways to move (no teleport)."))}</p>
       <ul class="gm-trips">${opts.map((o, i) => `<li><button type="button" class="gm-btn gm-trip" data-trip="${i}">${ICON[o.leg.mode] || "🚆"} <b>${esc(this.cityName(o.to))}</b> · ${esc(how(o.leg.mode, int(o.leg.km)))}${o.leg.via?.length ? ` · ${esc(o.leg.via.slice(0, 2).join(", "))}` : ""}</button></li>`).join("") || `<li>${esc(t("No route found in the data."))}</li>`}</ul>
       <div class="gm-row"><button type="button" class="gm-btn" data-act="close-dialog">${esc(t("Close"))}</button></div>`, ".gm-trip");
     this.$(".gm-dialog").querySelectorAll(".gm-trip").forEach((b) => b.addEventListener("click", () => this.trip(this.trips[+b.dataset.trip])));
@@ -607,6 +638,16 @@ class Session {
     this.closeDialog(); this.closeCard();
     const app = this.app, mode = o.leg.mode;
     this.stop(); this.keys.clear(); // (no keyup arrives while away)
+    // rail, road, ferry: ridden on the country layer (ride.js); air, or when its tiles do not come in time: the atlas fly-over
+    if (mode !== "air" && this.world && !this.world.gpu) {
+      this.riding = true; this.el.classList.add("gm-ride");
+      const note = document.createElement("div"); note.className = "gm-trip-note"; note.setAttribute("role", "status");
+      note.textContent = `${ICON[mode] || "🚆"} ${this.cityName()} → ${this.cityName(o.to)}`; document.body.appendChild(note);
+      const ok = await import("./ride.js").then((R) => R.ride(this.world.renderer, o.path, { mode, alive: () => S === this, still: !app.motion?.enabled })).catch((e) => { console.warn("game: ride", e); return false; });
+      note.remove(); this.riding = false; this.el.classList.remove("gm-ride");
+      if (S !== this) return;
+      if (ok) { this.via = o.leg.id; await this.enter(o.to); this.via = null; return; } // G3 hook: play.js scores trips along a leg
+    }
     this.el.classList.add("gm-away"); // the atlas shows through: the camera flies the route
     app.motion?.pause?.(false, "game");
     const xs = o.path.map((p) => p[0]), ys = o.path.map((p) => p[1]);
@@ -635,7 +676,9 @@ class Session {
     if (S !== this) return; // left during the trip: exit() already gave the atlas back
     app.motion?.pause?.(true, "game");
     this.el.classList.remove("gm-away");
+    this.via = o.leg.id; // G3 hook: play.js scores trips along a leg
     await this.enter(o.to);
+    this.via = null;
   }
 
   // --- accounts (optional) -------------------------------------------------------------------------------------------------
@@ -720,6 +763,7 @@ class Session {
       leave: (m) => { this.inRoom = m.n; this.dropPeer(m.id); this.hud(); },
       pos: (m) => { const p = this.peers.get(m.id); if (p) { Object.assign(p, { x: m.x, y: m.y, r: m.r, seen: Date.now() }); if (!p.placed) { p.cx = m.x; p.cy = m.y; p.placed = true; } } },
       emote: (m) => this.bubble(m.id, EMOTES[m.e]),
+      events: (m) => this.play?.events(m), // G3 hook: the room's shared events
       greet: (m) => { const p = this.peers.get(m.id); this.bubble(m.id, t(GREETS[m.g])); if (p) this.toast(`${p.name} (${this.provinceName(p.home)}): ${t(GREETS[m.g])}`); },
     });
   }
@@ -781,10 +825,11 @@ class Session {
     this.dropPreview();
     clearTimeout(this.dayT);
     this.room?.close();
+    this.topRO?.disconnect();
     removeEventListener("keydown", this.onKey, true); removeEventListener("keyup", this.onKey, true);
     removeEventListener("blur", this.onBlur); removeEventListener("focus", this.onFocus);
     document.removeEventListener("visibilitychange", this.onVis); removeEventListener("resize", this.onResize);
-    if (this.save.char) L.saveSave(globalThis.localStorage, this.save);
+    if (this.save.char) this.keepPos();
     const app = this.app;
     const place = () => { // back to the atlas over the spot where the player stood
       if (!this.C) return;
@@ -798,6 +843,7 @@ class Session {
     this.world?.dispose();
     this.el.remove();
     for (const n of this.inert || []) n.inert = false;
+    this.play?.detach(); // G3 hook
     this.esc?.remove?.();
     app.motion?.pause?.(false, "game");
     app.requestDraw?.();
@@ -821,6 +867,7 @@ function injectCss() {
 const CSS = `
 .gm { position: fixed; inset: 0; z-index: 2000; background: #10161d; color: var(--ink, #efe4c6); font: 13px var(--sans, system-ui); overflow: hidden; touch-action: none; }
 .gm.gm-away { opacity: 0; pointer-events: none; transition: opacity .4s; }
+.gm.gm-ride > :not(.gm-c) { visibility: hidden; } .gm.gm-ride { pointer-events: none; }
 .gm-c { position: absolute; inset: 0; width: 100%; height: 100%; display: block; outline: none; }
 .gm-btn { font: inherit; color: inherit; background: rgba(16,25,35,.86); border: 1px solid var(--line, #c9a45c88); border-radius: 8px; padding: 7px 10px; cursor: pointer; min-height: 36px; }
 .gm-btn:hover, .gm-btn:focus-visible { border-color: var(--gold-bright, #ecd08e); outline: none; box-shadow: 0 0 0 2px #ecd08e55; }

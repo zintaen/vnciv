@@ -3,10 +3,12 @@
 //   GET  /api/presence?room=hcm|hn|dn   WebSocket into that city's Room (Durable Object)
 //   GET  /api/presence/count            {total, rooms, provinces}: aggregated numbers only (cached 20 s per colo)
 //   /api/auth/{me,signup,login,logout,profile,delete,reset-request,reset-confirm}   worker/auth.js
+//   /api/game/{start,event} (POST, signed in), /api/game/board (GET, public)   worker/progress.js (G3 competition)
 //   scheduled (cron, wrangler.jsonc triggers)   auth.js purge: expired sessions / reset codes, spent rate windows
 // Every /api request needs an allowed Origin (the site itself, atlasvn.online, www) except the public count.
 import { Room, Counter, ROOMS, originOk } from "./presence.js";
 import { handleAuth, purge } from "./auth.js";
+import { handleGame } from "./progress.js";
 
 export { Room, Counter };
 
@@ -41,6 +43,8 @@ export default {
       }
       const m = url.pathname.match(/^\/api\/auth\/([a-z-]{2,16})$/);
       if (m) return withSec(await handleAuth(req, env, ctx, m[1]));
+      const g = url.pathname.match(/^\/api\/game\/(start|event|board)$/);
+      if (g) return withSec(await handleGame(req, env, ctx, g[1]));
       return new Response("not found", { status: 404, headers: SEC });
     } catch (err) {
       console.error("api error", url.pathname, err?.name || "error"); // no request data in logs

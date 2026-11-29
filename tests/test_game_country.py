@@ -1,0 +1,216 @@
+"""The role-play country layer (pipeline/build/game_country.py, web/data/game/country.json, web/js/ext/game/country.js)."""
+import gzip
+import json
+import math
+import subprocess
+import unittest
+from pathlib import Path
+
+import numpy as np
+
+from pipeline.build import game_country as gc
+
+ROOT = Path(__file__).resolve().parent.parent
+MAN = ROOT / "web" / "data" / "game" / "country.json"
+
+
+class Helpers(unittest.TestCase):
+    def test_rdp(self):
+        xy = np.array([[0, 0], [1, 0.01], [2, 0], [3, 5], [4, 0]], float)
+        self.assertEqual(gc.rdp(xy, 0.1).tolist(), [[0, 0], [2, 0], [3, 5], [4, 0]])
+        self.assertEqual(len(gc.rdp(xy[:2], 1)), 2)
+
+    def test_cut(self):
+        xy = np.array([[0.5, 0.5], [2.5, 0.5], [2.5, 3.5]])
+        parts = gc.cut(xy, 1.0)
+        self.assertEqual([(a, b) for a, b, _ in parts], [(0, 0), (1, 0), (2, 0), (2, 1), (2, 2), (2, 3)])
+        for tx, ty, pts in parts:  # each piece inside its tile
+            for x, y in pts:
+                self.assertTrue(tx - 1e-9 <= x <= tx + 1 + 1e-9 and ty - 1e-9 <= y <= ty + 1 + 1e-9)
+        length = sum(math.dist(p, q) for _, _, pts in parts for p, q in zip(pts, pts[1:]))
+        self.assertAlmostEqual(length, 5.0)
+
+    def test_block_mode(self):
+        a = np.array([[1, 1, 2, 3], [1, 2, 2, 3], [0, 0, 5, 5], [7, 7, 5, 6]], np.uint8)
+        self.assertEqual(gc.block_mode(a, 2).tolist(), [[1, 2], [0, 5]])  # a 2–2 tie goes to the lower id (0)
+
+    def test_cell_rule(self):
+        maj = np.array([3, 3, 3, 1, 4, 9, 4], np.uint8)
+        built = np.array([0, 0, 0.3, 0.9, 0.3, 0.5, 0.1])
+        elev = np.array([10, 80, 10, 0, 500, 0, 0])
+        self.assertEqual(gc.cell_rule(maj, built, elev).tolist(), [2, 3, 7, 1, 7, 9, 4])
+
+    def test_footprint(self):
+        # 20 m × 10 m rectangle, long side pointing east (90° from north)
+        ky = 111_194.9
+        kx = ky * math.cos(math.radians(16))
+        ring = [(106, 16), (106 + 20 / kx, 16), (106 + 20 / kx, 16 + 10 / ky), (106, 16 + 10 / ky)]
+        lon, lat, a, ang = gc.footprint(ring)
+        self.assertAlmostEqual(a, 200, delta=0.5)
+        self.assertAlmostEqual(ang, 90, delta=0.1)
+
+    def test_tile_roundtrip(self):
+        G = gc.G
+        h = (np.arange((G + 1) ** 2) % 3000 - 100).reshape(G + 1, G + 1)
+        cls = (np.arange(G * G) % 16).reshape(G, G).astype(np.uint8)
+        s = gc.side(9)
+        lines = [(2, 0, 2, np.array([[0, 0], [65535, 65535]], np.uint16)),
+                 (3, 40, 0, np.array([[5, 6], [7, 8], [9, 10]], np.uint16))]
+        hs = (np.array([100 * s + 1.0]), np.array([50 * s + 2.0]), np.array([144.0]), np.array([45.0]))
+        b = gc.encode_tile(9, 100, 50, h, cls, lines, hs, {"points": [["village", "Thôn", 1.5, 2.5]]})
+        d = gc.decode_tile(b)
+        self.assertEqual((d["z"], d["x"], d["y"], d["G"]), (9, 100, 50, G))
+        self.assertTrue((d["h"] == h).all() and (d["cls"] == cls).all())
+        self.assertEqual(d["end"].tolist(), [2, 5])
+        self.assertEqual(d["xy"].tolist(), [[0, 0], [65535, 65535], [5, 6], [7, 8], [9, 10]])
+        self.assertEqual((d["kind"].tolist(), d["attr"].tolist(), d["flags"].tolist()), ([2, 3], [0, 40], [2, 0]))
+        self.assertEqual(d["hsize"].tolist(), [12])
+        self.assertEqual(d["hangle"].tolist(), [64])
+        self.assertEqual(d["hx"].tolist(), [round(65535 / s)])
+        self.assertEqual(d["meta"]["points"][0][1], "Thôn")
+
+    def test_houses_dedupe_and_cap(self):
+        s = gc.side(9)
+        # three footprints in one 25 m square (OSM first wins) and one apart, all in one z9 tile
+        from pipeline.build.h3grid import to_map
+        lon0, lat0 = 106.0, 16.0
+        x0, y0 = to_map(np.array([lon0]), np.array([lat0]))
+        osm = np.array([[lon0, lat0, 100.0, 10.0]])
+        ms = np.array([[lon0 + 1e-6, lat0, 400.0, 20.0], [lon0 + 2e-6, lat0, 400.0, 20.0], [lon0 + 0.01, lat0, 50.0, 0.0]])
+        key = (int(x0[0] // s), int(y0[0] // s))
+        if (int(to_map(np.array([lon0 + 0.01]), np.array([lat0]))[0][0] // s), key[1]) != key:
+            self.skipTest("test points straddle a tile")
+        out, n = gc.houses(osm, ms, {key})
+        self.assertEqual(n, 2)
+        x, y, area, ang, total = out[key]
+        self.assertEqual(total, 2)
+        self.assertIn(100.0, area.tolist())  # the OSM building, not the Microsoft one on top of it
+        self.assertNotIn(400.0, area.tolist())
+        old = gc.MAX_HOUSES
+        try:
+            gc.MAX_HOUSES = 1
+            out, _ = gc.houses(osm, ms, {key})
+            self.assertEqual((len(out[key][0]), out[key][4]), (1, 2))
+        finally:
+            gc.MAX_HOUSES = old
+
+    def test_to_lonlat_inverts_to_map(self):
+        from pipeline.build.h3grid import to_map
+        lon, lat = np.array([102.2, 106.0, 109.5, 111.6]), np.array([22.8, 10.8, 12.2, 16.5])
+        x, y = to_map(lon, lat)
+        lo, la = gc.to_lonlat(x, y)
+        self.assertTrue(np.allclose(lo, lon, atol=1e-9) and np.allclose(la, lat, atol=1e-9))
+
+    def test_bilinear(self):
+        a = np.array([[0, 10], [20, 30]], np.float32)
+        self.assertAlmostEqual(float(gc.bilinear(a, np.array([0.5]), np.array([0.5]))[0]), 15)
+        self.assertAlmostEqual(float(gc.bilinear(a, np.array([5.0]), np.array([-3.0]))[0]), 10, places=3)  # clamped
+
+
+@unittest.skipUnless(MAN.exists(), "country layer manifest not built")
+class Manifest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.m = json.loads(MAN.read_text())
+
+    def test_shape_and_sizes(self):
+        m = self.m
+        self.assertEqual([l["z"] for l in m["tiling"]["levels"]], gc.LEVELS)
+        for lv in m["tiling"]["levels"]:
+            self.assertLessEqual(lv["bytes"]["max"], gc.MAX_TILE, lv)
+            self.assertGreater(lv["tiles"], 0)
+        self.assertEqual(m["totals"]["tiles"], sum(l["tiles"] for l in m["tiling"]["levels"]))
+        self.assertEqual([c["id"] for c in m["classes"]], list(range(16)))
+        self.assertTrue(all(c["color"].startswith("#") and len(c["color"]) == 7 for c in m["classes"]))
+        self.assertIn("Copernicus WorldDEM-90", m["attribution"])
+        from pipeline import sources
+        for s in m["sources"]:
+            self.assertIn(s, sources.BY_ID)
+
+    def test_every_province(self):
+        p = self.m["provinces"]
+        self.assertEqual(len(p), 34)
+        self.assertEqual(len({x["abbr"] for x in p}), 34)
+        for x in p:
+            self.assertEqual(x["in_tiles"], 1.0, x["name"])
+            self.assertGreater(x["tiles_z9"], 0, x["name"])
+            self.assertGreaterEqual(x["classified"], 0.98, x["name"])
+            self.assertAlmostEqual(sum(x["classes"].values()), 1.0, delta=0.02)
+
+    def test_land_use_totals(self):
+        t = self.m["totals"]
+        self.assertEqual(sum(t["cells_by_class"].values()), t["cells"])
+        # every class the rules can give from WorldCover is present somewhere in Vietnam
+        for k in ("water", "rice", "crop", "forest", "urban", "industry", "aqua", "salt", "mangrove"):
+            self.assertGreater(t["cells_by_class"].get(k, 0), 0, k)
+
+    def test_travel_legs_are_drivable(self):
+        tr = self.m["travel"]
+        self.assertEqual(tr["rail"]["in_tiles_min"], 1.0)
+        self.assertEqual(tr["road"]["in_tiles_min"], 1.0)
+        self.assertGreaterEqual(tr["rail"]["on_line_mean"], 0.95)
+        self.assertGreaterEqual(tr["road"]["on_line_mean"], 0.9)
+        legs = json.loads((ROOT / "web/data/game/travel.json").read_text())["legs"]
+        self.assertEqual(tr["rail"]["legs"], sum(l["mode"] == "rail" for l in legs))
+        self.assertEqual(tr["road"]["legs"], sum(l["mode"] == "road" for l in legs))
+
+
+@unittest.skipUnless(MAN.exists() and (ROOT / "web" / json.loads(MAN.read_text())["archive"]["dev_url"]).exists()
+                     if MAN.exists() else False, "country layer archive not built (fresh clone)")
+class Archive(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        from pmtiles.reader import MmapSource, Reader
+        cls.m = json.loads(MAN.read_text())
+        cls.f = open(ROOT / "web" / cls.m["archive"]["dev_url"], "rb")
+        cls.r = Reader(MmapSource(cls.f))
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.f.close()
+
+    def tile(self, z, x, y):
+        g = self.r.get(z, x, y)
+        return gc.decode_tile(gzip.decompress(g)) if g else None
+
+    def test_hash(self):
+        import hashlib
+        data = (ROOT / "web" / self.m["archive"]["dev_url"]).read_bytes()
+        self.assertEqual(hashlib.sha256(data).hexdigest(), self.m["archive"]["sha256"])
+        self.assertEqual(len(data), self.m["archive"]["bytes"])
+
+    def test_scenes_and_aggregation(self):
+        """Each scene's z9 tile exists; a z7 tile's classes are the 4 × 4 modes of its 16 children's samples."""
+        scenes = json.loads((ROOT / "web/data/game/manifest.json").read_text())["cities"]
+        s9, s7 = gc.side(9), gc.side(7)
+        checked = 0
+        for c in scenes:
+            t = self.tile(9, int(c["map"]["x"] // s9), int(c["map"]["y"] // s9))
+            self.assertIsNotNone(t, c["id"])
+            self.assertEqual(t["h"].shape, (gc.G + 1, gc.G + 1))
+            x7, y7 = int(c["map"]["x"] // s7), int(c["map"]["y"] // s7)
+            kids = [[self.tile(9, x7 * 4 + i, y7 * 4 + j) for i in range(4)] for j in range(4)]
+            if checked < 8 and all(k for row in kids for k in row):
+                full = np.block([[k["cls"] for k in row] for row in kids])
+                self.assertTrue((gc.block_mode(full, 4) == self.tile(7, x7, y7)["cls"]).all(), c["id"])
+                checked += 1
+        self.assertGreater(checked, 0)
+
+    def test_node_loader(self):
+        out = subprocess.run(["node", str(ROOT / "web/js/ext/game/country.test.mjs")], cwd=ROOT, capture_output=True,
+                             text=True, timeout=600)
+        self.assertEqual(out.returncode, 0, out.stderr + out.stdout)
+        self.assertIn("archive ok", out.stdout)
+
+
+class NodeSynthetic(unittest.TestCase):
+    @unittest.skipIf(MAN.exists() and (ROOT / "web" / json.loads(MAN.read_text())["archive"]["dev_url"]).exists(),
+                     "covered by Archive.test_node_loader")
+    def test_node_loader_synthetic(self):
+        out = subprocess.run(["node", str(ROOT / "web/js/ext/game/country.test.mjs")], cwd=ROOT, capture_output=True,
+                             text=True, timeout=120)
+        self.assertEqual(out.returncode, 0, out.stderr + out.stdout)
+
+
+if __name__ == "__main__":
+    unittest.main()

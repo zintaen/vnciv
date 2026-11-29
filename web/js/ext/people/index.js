@@ -27,9 +27,11 @@ import { lunarDay } from "../sky/moon.js";
 import { marketLevel, floatingLevel, fieldLevel, rush, WORK, festivalsOn, eraOf, hash } from "./plan.js";
 import { farAmount, glowSprite } from "../flows/pulse.js";
 import { LOOKS, LOOK_IDS, LOOK_S, LOOK_PAL, lookFor, weatherGrid, weatherAt, exerciseLevel } from "../street/mix.js";
+import { atlasReady, spriteQueue } from "../street/atlas.js";
 
 const PERSON_RPX = 8; // hex radius (css px) from which a person is drawn as a person (and can be tapped)
 const DETAIL_RPX = 18; // stalls, flags, sheaves, drying mats
+const SPRITE_RPX = 12; // from here people, riders, boats and animals are the rendered sprites (street/atlas.js) once loaded
 const LOOK_RPX = 48; // every part of a look (scarves, backpacks, bands): only from here are they bigger than a pixel
 const CAP = 9000; // rects per frame at most
 const HITS = 2000;
@@ -47,6 +49,10 @@ const LK = LOOK_IDS.map((id) => ({ scale: LOOKS[id].scale, rects: LOOKS[id].rect
   s: LOOK_S[id].map((c) => LO + c) }));
 const ELDER = new Set(["elder", "exercise"].map((id) => LOOK_IDS.indexOf(id)));
 const SCHOOL = LOOK_IDS.indexOf("school");
+// each look's sprite in the atlas (children wear the school look, the morning exercisers the older people's)
+const LOOK_SPRITE = LOOK_IDS.map((id) => ({ child: "school", exercise: "elder" })[id] || id);
+const NONLA = LOOK_IDS.indexOf("nonla"), AODAI = LOOK_IDS.indexOf("aodai");
+const PERSON_U = 1.15, VEH_U = 1.05; // sprite unit (per person size ps): a person's metre, a vehicle's unit
 const HIGHLAND = ["Cao Bằng", "Điện Biên", "Lai Châu", "Lạng Sơn", "Lào Cai", "Sơn La", "Tuyên Quang"]; // northern highlands
 const HIGHLAND_M = 300; // and a market hex at least this high (ETOPO mean, m)
 const SOUTH_LAT = 12; // áo bà ba south of this latitude (illustrative)
@@ -253,9 +259,16 @@ export function install(app) {
   }
   // a person in look lk (LK index) with colour draw sd (0..1); far: a nón lá speck; between PERSON_RPX and DETAIL_RPX
   // only the body and the head
-  function person(x, y, lk, sd, a, kind, ref, placed = false) {
+  // (dx, dy): the way they walk (0, 0 = standing, facing the viewer; mv false = standing facing that way)
+  function person(x, y, lk, sd, a, kind, ref, placed = false, dx = 0, dy = 0, mv = true) {
     if (Rpx < PERSON_RPX) { rect(x - px * 0.6, y - px * 0.6, px * 1.2, px * 1.2, HAT, 0.8 * a); return; }
     if (!placed && !free(x, y)) return;
+    if (spr) {
+      const id = lk === NONLA && kind === 2 && sd < 0.35 ? "vendor" : lk === AODAI && sd > 0.6 ? "aodai_red" : LOOK_SPRITE[lk];
+      Q.push(id, 0, dx, dy, mv && (dx || dy) ? TM * (ELDER.has(lk) ? 0.7 : 1) + sd * 5 : NaN, x, y + ps * 0.9, ps * PERSON_U, qa(a));
+      hit(x, y, kind, ref);
+      return;
+    }
     const L = LK[lk], q = ps * L.scale, sc = L.s[Math.floor(sd * L.s.length) % L.s.length], R0 = L.rects, nr = R0.length;
     const y0 = y + ps - q; // feet on the same line whatever the height
     const mid = Rpx < DETAIL_RPX ? 0 : Rpx < LOOK_RPX ? 1 : 9; // LOD: body and head, then one more part, then all of them
@@ -269,8 +282,11 @@ export function install(app) {
 
   // --- the frame ------------------------------------------------------------------------------------------------------------
   let shown = false, festShown = false;
+  const Q = spriteQueue(4000);
+  let spr = false, TM = 0; // sprites this frame; the clock
+  const qa = (a) => Math.min(1, Math.ceil(a * 8 - 0.01) / 4); // alpha in 4 bands, twice the level (a sprite half seen through reads as murky), so the queue rarely switches
   function frame(ctx, cam, f, tm) {
-    n = 0; nh = 0; head.fill(-1);
+    n = 0; nh = 0; head.fill(-1); Q.clear(); TM = tm;
     shown = false; festShown = false;
     if (!anyOn) return;
     ensure();
@@ -278,6 +294,7 @@ export function install(app) {
     s = cam.scale; Rpx = R * s; px = 1 / s;
     ps = Math.min(9, Math.max(2.4, Rpx * 0.12)) * px;
     hitR = Math.max(ps, 7 * px);
+    spr = Rpx >= SPRITE_RPX && atlasReady(app);
     const v = cam.view(), pad = R;
     B = Math.max(12, ps * s * 3); ox = v.x0; oy = v.y0;
     bw = Math.ceil(f.cssW / B) + 1; bh = Math.ceil(f.cssH / B) + 1;
@@ -299,6 +316,7 @@ export function install(app) {
     }
     if (on.festivals && T.fests.length) festivals(inV, still ? 0.35 : tm);
     flush(ctx);
+    Q.flush(ctx);
     if (festShown) rings(ctx, inV, still ? 0.35 : tm, still);
     const far = still ? 0 : farAmount(Rpx);
     if (far > 0) {
@@ -366,7 +384,13 @@ export function install(app) {
       if (herd && rice.rank[k] < 0.3 * lp) {
         const south = reg === 1, cxh = x0 + Math.cos(tm * 0.05 + ph) * 0.35 * R, cyh = y0 + Math.sin(tm * 0.05 + ph) * 0.25 * R;
         if (nat) rect(cxh - px, cyh - px, 2 * px, 2 * px, south ? WHITE : DARK, 0.85 * a0);
-        else {
+        else if (spr) { // a duck flock or two buffalo, walking slowly round, and their herder
+          const hdx = -Math.sin(tm * 0.05 + ph), hdy = Math.cos(tm * 0.05 + ph) * 0.71;
+          if (south) Q.push("ducks", 0, hdx, hdy, tm + ph, cxh, cyh, ps * 0.75, qa(a0));
+          else for (let j = 0; j < 2; j++) Q.push("buffalo", 0, hdx, hdy, tm * 0.6 + j * 0.4 + ph, cxh + (j ? ps * 1.6 : 0), cyh + (j ? ps * 0.5 : 0), ps * 0.9, qa(a0));
+          const e = env(cxh, cyh, south);
+          person(cxh + 0.1 * R, cyh + 0.06 * R, lookFor("field", hash(k, 5), hash(k, 6), e), hash(k, 7), a0, 1, k, false, hdx, hdy);
+        } else {
           const m = south ? 9 : 2;
           for (let j = 0; j < m; j++) {
             const ang = hash(k, j) * 6.283, rr = (south ? 0.12 : 0.06) * R * Math.sqrt(hash(j, k));
@@ -385,14 +409,14 @@ export function install(app) {
         // a row of workers moving slowly along the field (transplanters walk backwards, reapers forwards)
         const bx = x0 + (j - (m - 1) / 2) * 0.17 * R + Math.sin(tm * 0.12 + ph + j * 0.4) * 0.12 * R;
         const by = ry0 + Math.sin(tm * 1.6 + j * 1.3 + ph) * 0.012 * R;
-        person(bx, by, lookFor("field", hash(k, j + 8), hash(j + 8, k), env(bx, by, reg === 1)), hash(k * 3, j), a0, 0, k);
+        person(bx, by, lookFor("field", hash(k, j + 8), hash(j + 8, k), env(bx, by, reg === 1)), hash(k * 3, j), a0, 0, k, false, Math.cos(tm * 0.12 + ph + j * 0.4), 0.4, false);
       }
       if (work === "harvest" && Rpx >= DETAIL_RPX) {
         for (let j = 0; j < 3; j++) rect(x0 + (hash(k, j + 20) - 0.5) * 0.9 * R, y0 + (hash(j + 20, k) - 0.3) * 0.6 * R, 0.05 * R, 0.07 * R, GOLD, 0.95); // sheaves
         if (rice.rank[k] > 0.35) continue;
         const dx = x0 + (hash(k, 31) - 0.7) * 0.6 * R, dy = y0 + (hash(31, k) - 0.5) * 0.7 * R; // rice drying on a yard
         rect(dx, dy, Math.min(0.4 * R, 26 * px), Math.min(0.12 * R, 8 * px), GOLD, 0.9);
-        person(dx + 0.2 * R + Math.sin(tm * 0.9 + ph) * 0.15 * R, dy - 0.02 * R, lookFor("field", hash(k, 33), hash(33, k), env(dx, dy, reg === 1)), hash(k, 34), a0, 0, k);
+        person(dx + 0.2 * R + Math.sin(tm * 0.9 + ph) * 0.15 * R, dy - 0.02 * R, lookFor("field", hash(k, 33), hash(33, k), env(dx, dy, reg === 1)), hash(k, 34), a0, 0, k, false, Math.cos(tm * 0.9 + ph), 0);
       }
     }
   }
@@ -410,7 +434,9 @@ export function install(app) {
         rect(x0 - z * px / 2, y0 - z * px / 2, z * px, z * px, fl ? ORANGE : WARM, lvl * (0.5 + 0.45 * Math.sin(tm * 1.7 + ph)));
         continue;
       }
-      if (!fl && Rpx >= 14 && mk.rank[k] < 0.5 && free(x0, y0)) for (let j = 0; j < 2; j++) { // two stall awnings (spaced like the people)
+      if (!fl && Rpx >= 14 && mk.rank[k] < 0.5 && spr && free(x0, y0)) for (let j = 0; j < 2; j++) { // two stalls (atlas)
+        Q.push("stall", k + j, 0, 0, NaN, x0 + (j - 0.5) * ps * 1.5, y0 + ps * 0.4, ps * 0.5, 1);
+      } else if (!fl && Rpx >= 14 && mk.rank[k] < 0.5 && free(x0, y0)) for (let j = 0; j < 2; j++) { // two stall awnings (spaced like the people)
         const aw = Math.min(0.14 * R, 9 * px), sx = x0 + (j - 0.5) * aw * 1.4, sy = y0; // (never wider than 9 css px)
         rect(sx - aw / 2, sy - aw * 0.22, aw, aw * 0.44, j ? RED : BLUE, 0.85);
       }
@@ -419,11 +445,13 @@ export function install(app) {
         const lk = fl ? 0 : lookFor("market", hash(k, j + 40), hash(j + 40, k), env(x0, y0, mk.south[k], mk.high[k]));
         const rr = (0.1 + 0.25 * hash(k, j)) * R, sp = (0.08 + 0.12 * hash(j, k)) * (j & 1 ? 1 : -1) * (ELDER.has(lk) ? 0.55 : 1), a = ph + j * 2.4 + tm * sp;
         const x = x0 + Math.cos(a) * rr, y = y0 + Math.sin(a) * rr * 0.7;
-        if (fl) { // a sampan with its produce
+        const mdx = -Math.sin(a) * sp, mdy = Math.cos(a) * 0.7 * sp;
+        if (fl && spr) { Q.push("sampan", j, mdx, mdy, tm + j, x, y, ps * 2.6, qa(lvl)); if (Rpx >= PERSON_RPX) hit(x, y, 8, k); }
+        else if (fl) { // a sampan with its produce
           rect(x - ps * 1.1, y - ps * 0.25, ps * 2.2, ps * 0.5, HULL, lvl);
           rect(x - ps * 0.3, y - ps * 0.6, ps * 0.6, ps * 0.4, j % 2 ? GRN : YEL, lvl);
           if (Rpx >= PERSON_RPX) hit(x, y, 8, k);
-        } else person(x, y, lk, hash(j, k + 42), lvl, 2, k);
+        } else person(x, y, lk, hash(j, k + 42), lvl, 2, k, false, mdx, mdy);
       }
     }
   }
@@ -439,6 +467,19 @@ export function install(app) {
       const a = Math.min(1, p * 6, (1 - p) * 3);
       if (nat) { rect(x - px * 0.7, y - px * 0.7, px * 1.4, px * 1.4, HAT, a); continue; }
       if (!free(x, y)) continue;
+      if (spr) { // the vehicle and its rider(s) from the atlas
+        const cdx = (C.ex[k] - C.sx[k]) * T.dir, cdy = (C.ey[k] - C.sy[k]) * T.dir, ck = C.rank[k] * 997 | 0;
+        let id, vv = ck;
+        if (car && C.rank[k] < 0.15) id = C.rank[k] < 0.012 ? "bus" : C.rank[k] < 0.05 ? "suv" : C.rank[k] < 0.07 ? "taxi" : "sedan";
+        else {
+          const kid = lookFor("commute", hash(k, 201), hash(k, 202), env(x, y, C.south[k], false, true)) === SCHOOL;
+          if (bike) { id = "bicycle"; vv = kid ? 1 : 0; }
+          else if (kid) { id = hash(k, 203) < 0.55 ? "scooter" : "bicycle"; vv = id === "scooter" ? 3 : 1; } // on a parent's motorbike, or cycling
+          else { id = hash(k, 207) < 0.5 ? "scooter" : "underbone"; vv = ck % 3; }
+        }
+        Q.push(id, vv, cdx, cdy, tm + C.ph[k] * 7, x, y + ps * 0.5, ps * VEH_U, qa(a));
+        hit(x, y, 3, C.city[k]); continue;
+      }
       if (car && C.rank[k] < 0.15) { // a car in one of a few plain paints, its windows dark; now and then a city bus
         const bus = C.rank[k] < 0.012, cl = bus ? 3.4 : 1.8;
         rect(x - ps * cl / 2, y - ps * 0.5, ps * cl, ps, bus ? YEL : CARP[k % CARP.length], a);
@@ -469,12 +510,13 @@ export function install(app) {
       for (let j = 0; j < m; j++) {
         const a = (j / m) * 6.283 + hash(k, 90), sway = Math.sin(tm * 0.7 + j * 0.3) * ps * 0.25; // all moving together, slowly
         const x = x0 + Math.cos(a) * ring + sway, y = y0 + Math.sin(a) * ring * 0.6;
-        person(x, y, lookFor("exercise", hash(k, j + 91), hash(j + 91, k), env(x, y, false)), hash(k, j + 92), lvl, 9, k, true);
+        person(x, y, lookFor("exercise", hash(k, j + 91), hash(j + 91, k), env(x, y, false)), hash(k, j + 92), lvl, 9, k, true, x0 - x, y0 - y, false);
       }
       for (let j = 0; j < Math.min(3, m - 1); j++) { // walkers on the path round it
         const a = tm * 0.04 * (j & 1 ? 1 : -1) + j * 2.1 + hash(k, j + 95) * 6.283, rr = ring * 2.1;
         const x = x0 + Math.cos(a) * rr, y = y0 + Math.sin(a) * rr * 0.6;
-        person(x, y, lookFor("exercise", hash(k, j + 96), hash(j + 96, k), env(x, y, false)), hash(k, j + 97), lvl, 9, k);
+        const wd = j & 1 ? 1 : -1;
+        person(x, y, lookFor("exercise", hash(k, j + 96), hash(j + 96, k), env(x, y, false)), hash(k, j + 97), lvl, 9, k, false, -Math.sin(a) * wd, Math.cos(a) * 0.6 * wd);
       }
     }
   }
@@ -509,6 +551,7 @@ export function install(app) {
         const back = Math.abs(i - 3) * gap, side = (i - 3) * gap * 0.8;
         const bx = x - ux * back - uy * side, by = y - uy * back + ux * side;
         if (!strokes) { rect(bx - px * 0.6, by - px * 0.6, px * 1.2, px * 1.2, WHITE, 0.9 * fa); continue; }
+        if (spr) { Q.push("egret", 0, ux, uy, tm + i * 0.23, bx, by, Math.max(2.5 * px, 0.05 * R) * 1.5, qa(0.95 * fa)); hit(bx, by, 6, 0); any = true; continue; }
         const wz = Math.max(2.5 * px, 0.05 * R), flap = Math.sin(tm * 7 + i) * wz * 0.6;
         ctx.moveTo(bx - wz, by - flap); ctx.lineTo(bx, by); ctx.lineTo(bx + wz, by - flap);
         hit(bx, by, 6, 0);
@@ -562,7 +605,8 @@ export function install(app) {
       for (let j = 0; j < 18; j++) { // the crowd, milling
         const rr = (0.12 + 0.3 * hash(fi, j)) * R, a = hash(j, fi) * 6.283 + tm * 0.1 * (j & 1 ? 1 : -1);
         const fx = fe.x + Math.cos(a) * rr, fy = fe.y + Math.sin(a) * rr * 0.7;
-        person(fx, fy, lookFor("festival", hash(fi, j + 60), hash(j + 60, fi), env(fx, fy, false)), hash(fi, j + 61), 1, 4, fi);
+        const fd = j & 1 ? 1 : -1;
+        person(fx, fy, lookFor("festival", hash(fi, j + 60), hash(j + 60, fi), env(fx, fy, false)), hash(fi, j + 61), 1, 4, fi, false, -Math.sin(a) * fd, Math.cos(a) * 0.7 * fd);
       }
       if (Rpx < DETAIL_RPX) return;
       for (let j = 0; j < 5; j++) { // flags on poles, waving
@@ -587,7 +631,7 @@ export function install(app) {
       if (running()) { clock += clockAt ? Math.min(t0 - clockAt, 250) : 0; clockAt = t0; } else clockAt = 0;
       cap.drew();
       frame(ctx, cam, f, clock / 1000);
-      if (n && perf.push(performance.now() - t0) > 240) perf.shift();
+      if ((n || nh) && perf.push(performance.now() - t0) > 240) perf.shift();
     },
   });
 

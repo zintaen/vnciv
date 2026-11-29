@@ -17,6 +17,7 @@ import { t } from "../../i18n.js";
 import { chainRoads, polyline, atLen, P, hash2 } from "./geom.js";
 import { eraOf } from "../people/plan.js";
 import { VEH, PAL, KINDS, SHIRTS, compile, mixFor, pick, setMix } from "./mix.js";
+import { atlasReady, spriteQueue } from "./atlas.js";
 
 const MAX = 600; // sprites drawn at most per frame
 const BIKE_RPX = 20, BOAT_RPX = 24; // hex radius (css px) from which they show; density rises up to FULL_RPX
@@ -33,6 +34,7 @@ const BOATS = [ // river boats, units of the boat's length
 ];
 const BOAT_LABEL = ["Sampan", "Ghe (wooden river boat)", "Small motorboat"];
 const BOAT0 = 100; // sprite kind ≥ this: a boat
+const BOAT_SPRITE = ["sampan", "ghe", "motorboat"]; // their sprites in the atlas (atlas.js)
 const TOURIST = ["Hà Nội", "Huế", "TP. Hồ Chí Minh"]; // cyclos ride in these old quarters (and Hội An), illustrative
 const TOURIST_R = 2.5; // hex radii around the seat
 
@@ -172,6 +174,7 @@ export function install(app) {
     ctx.globalAlpha = 1;
   }
 
+  const Q = spriteQueue(MAX);
   let era = "motorbike";
   function draw(ctx, cam, f, tm) {
     n = 0; nBike = 0;
@@ -193,6 +196,15 @@ export function install(app) {
     // sizes in css px → world: a motorbike's length, a boat's length
     const bl = Math.min(9, Math.max(3.4, Rpx * 0.1)) / s, ol = Math.min(13, Math.max(5.5, Rpx * 0.16)) / s;
     hitR = Math.max(bl, ol);
+    if (atlasReady(app)) { // the rendered sprites (atlas.js): one drawImage each, y-sorted; the vector shapes are the fallback
+      for (let k = 0; k < n; k++) {
+        const boat = kind[k] >= BOAT0;
+        Q.push(boat ? BOAT_SPRITE[kind[k] - BOAT0] : VEH[kind[k]].id, col[k], hx[k], hy[k], tm + col[k] * 0.13, sx[k], sy[k],
+          boat ? ol * BOATS[kind[k] - BOAT0].len : bl);
+      }
+      Q.flush(ctx);
+      return;
+    }
     nq = 0; qhead.fill(-1);
     const edge = 0.6 / s; // outline width (world)
     const np = Rpx < DETAIL_RPX ? 2 : 9;

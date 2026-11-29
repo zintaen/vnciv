@@ -19,7 +19,10 @@ export const LIMITS = {
   signup: [5, 60 * 60e3], // new accounts from one IP
   reset_ip: [10, 60 * 60e3],
   reset_email: [3, 60 * 60e3], // codes mailed to one address
+  prog: [300, 60 * 60e3], // G3 progress calls from one player (worker/progress.js)
+  prog_ip: [900, 60 * 60e3], // G3 progress calls from one IP (CGNAT: many phones share one)
 };
+export const SCORE_KEEP_MS = 84 * 864e5; // G3: scored rows are kept 12 weeks
 export const COOKIE = "vnciv_s";
 const enc = new TextEncoder();
 const MSG = {
@@ -127,7 +130,9 @@ export async function purge(env, now = Date.now()) {
     sessions: n(await env.DB.prepare("DELETE FROM vnciv_sessions WHERE expires <= ?1").bind(now).run()),
     resets: n(await env.DB.prepare("DELETE FROM vnciv_resets WHERE expires <= ?1").bind(now).run()),
     rate: 0,
+    scores: n(await env.DB.prepare("DELETE FROM vnciv_score WHERE at < ?1").bind(now - SCORE_KEEP_MS).run()),
   };
+  await env.DB.prepare("DELETE FROM vnciv_where WHERE at < ?1 AND at > 0").bind(now - SCORE_KEEP_MS).run();
   for (const [bucket, [, win]] of Object.entries(LIMITS)) {
     out.rate += n(await env.DB.prepare("DELETE FROM vnciv_rate WHERE key LIKE ?1 AND win < ?2").bind(`${bucket}:%`, Math.floor(now / win)).run());
   }
@@ -234,6 +239,8 @@ export async function handleAuth(req, env, ctx, action, now = Date.now()) {
     await env.DB.batch([
       env.DB.prepare("DELETE FROM vnciv_sessions WHERE player_id = ?1").bind(cur.id),
       env.DB.prepare("DELETE FROM vnciv_resets WHERE player_id = ?1").bind(cur.id),
+      env.DB.prepare("DELETE FROM vnciv_where WHERE player_id = ?1").bind(cur.id), // G3 progress (0002 migration)
+      env.DB.prepare("DELETE FROM vnciv_score WHERE player_id = ?1").bind(cur.id),
       env.DB.prepare("DELETE FROM vnciv_players WHERE id = ?1").bind(cur.id),
     ]);
     return json({ ok: true }, 200, { "Set-Cookie": cookie(req, "", 0) });

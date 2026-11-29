@@ -13,6 +13,7 @@ from pipeline.sources_livelihood import SOURCES, wiki_file
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / "web/data/livelihood.json"
+FISH = ROOT / "web/data/livelihood_fishing.json"
 
 
 class LivelihoodTest(unittest.TestCase):
@@ -41,9 +42,20 @@ class LivelihoodTest(unittest.TestCase):
             self.assertIn(m["q"], p["extract"], m["id"])
 
     def test_data_and_size(self):
-        d = json.loads(DATA.read_text())
-        self.assertTrue(d["fishing"]["non_commercial"])
-        self.assertLess(len(gzip.compress(DATA.read_bytes())), 1_500_000)
+        d, f = json.loads(DATA.read_text()), json.loads(FISH.read_text())
+        self.assertTrue(f["non_commercial"])
+        self.assertEqual(f["sources"], ["gfw_fishing_effort"])
+        self.assertNotIn("fishing", d)
+        self.assertNotIn("gfw_fishing_effort", json.dumps(d))
+        for p in (DATA, FISH):
+            self.assertLess(len(gzip.compress(p.read_bytes())), 1_500_000)
+
+    def test_licences(self):
+        """The fishing grid alone is non-commercial; livelihood.json is not."""
+        from pipeline import licences as L
+        reg = L.registry()
+        self.assertEqual(L.file_licence("livelihood_fishing.json", json.loads(FISH.read_text()), reg)["licence"], ["nc"])
+        self.assertNotIn("nc", L.file_licence("livelihood.json", json.loads(DATA.read_text()), reg)["licence"])
 
     @unittest.skipUnless(shutil.which("node"), "node not installed")
     def test_plan_and_data(self):

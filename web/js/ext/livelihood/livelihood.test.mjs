@@ -1,9 +1,11 @@
 // node web/js/ext/livelihood/livelihood.test.mjs: the livelihood plan's clock, market, fishing and craft rules (plan.js)
-// and livelihood.json's invariants (sources and licence on every part, days from quotes, cells inside the map).
+// and the invariants of livelihood.json + livelihood_fishing.json (sources and licence on every part, days from quotes,
+// cells inside the map, conflicts structured, the CC BY-NC fishing grid kept out of livelihood.json).
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { clock, marketState, marketCrowd, monthWeight, heatClass, HEAT_RAMP, isNight, boatsIn, craftState, neededAssets,
   MARKET_HOURS, MID_RPX, NEAR_RPX } from "./plan.js";
+import { isConflict } from "../../app/provenance.js";
 
 const J = (p) => JSON.parse(readFileSync(new URL(p, import.meta.url)));
 
@@ -41,9 +43,11 @@ assert.equal(craftState(rack, { dow: 2, h: 12 }), "dry");
 assert.equal(craftState(rack, { dow: 2, h: 12 }, true), "rest");
 
 // --- livelihood.json -------------------------------------------------------------------------------------------------
-const D = J("../../../data/livelihood.json"), W = J("../../../data/world.json");
-for (const k of ["fishing", "markets", "crafts", "reuse"]) assert.ok(D.rules[k], k);
-const F = D.fishing;
+const D = J("../../../data/livelihood.json"), W = J("../../../data/world.json"), F = J("../../../data/livelihood_fishing.json");
+for (const k of ["markets", "crafts", "reuse"]) assert.ok(D.rules[k], k);
+assert.ok(!D.fishing && !D.rules.fishing && !JSON.stringify(D).includes("gfw_fishing_effort")); // NC data lives apart
+assert.deepEqual(F.sources, ["gfw_fishing_effort"]);
+assert.ok(F.rules.fishing && F.license_label.includes("non-commercial"));
 assert.equal(F.license, "CC BY-NC 4.0");
 assert.ok(F.non_commercial && F.attribution.includes("Global Fishing Watch") && F.caveats.length >= 3);
 assert.equal(F.months.length, 12);
@@ -65,7 +69,14 @@ for (const mk of D.markets) {
     assert.deepEqual(mk.days, named, mk.id);
   } else assert.ok(mk.src.includes("osm_poi") && mk.osm, mk.id);
   if (mk.at) assert.ok(mk.at.x > 0 && mk.at.y > 0, mk.id);
+  if (mk.conflict) { // structured: Wikipedia's days (quoted) vs OpenStreetMap's (its opening_hours)
+    assert.ok(isConflict(mk.conflict), mk.id);
+    assert.deepEqual(mk.conflict.map((c) => c.source), ["wikipedia_livelihood", "osm_poi"], mk.id);
+    assert.deepEqual([mk.conflict[0].value, mk.conflict[1].value], [mk.days, mk.osm_days], mk.id);
+    assert.equal(mk.conflict[0].quote, mk.quote, mk.id);
+  }
 }
+assert.ok(D.markets.some((m) => m.conflict)); // Sín Chéng: Wikipedia Wednesday, OpenStreetMap Tuesday
 assert.ok(D.markets.filter((m) => m.quote).length >= 5);
 const placed = D.crafts.placed;
 assert.ok(D.crafts.total > 1000 && placed.length > 20);

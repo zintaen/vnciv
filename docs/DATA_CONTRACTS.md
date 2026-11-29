@@ -2349,9 +2349,13 @@ they are not in `ext/index.js` until the world-core rendering step (ROADMAP "N1�
 - **nature_air.json / nature_lights.json / nature_quakes.json / nature_reefs.json** (`ext_nature.py`): PM2.5
   (satellite-derived, per cell/province/nation), VIIRS night lights 2014 vs 2024, USGS ComCat events, Allen Coral Atlas
   reef cells. Each `{version, sources, rules {…, caveat}, fields?, …}`.
-- **livelihood.json** (~330 kB, 127 kB gz; `ext_livelihood.py`): Global Fishing Watch apparent fishing effort (CC BY-NC,
-  `fishing.non_commercial` true, labelled), highland markets with quoted market days, craft villages placed per province,
-  and reused OSM counts. `{version, sources, rules, fishing, markets, market_notes, crafts, reuse, counts}`.
+- **livelihood.json** (~19 kB; `ext_livelihood.py`): highland markets with quoted market days (where Wikipedia and
+  OpenStreetMap disagree, `conflict: [{value: days, source, quote}]`, see Provenance), craft villages placed per
+  province, and reused OSM counts. `{version, sources, rules, markets, market_notes, crafts, reuse, counts}`. Not NC.
+- **livelihood_fishing.json** (~311 kB, 123 kB gz; same builder): Global Fishing Watch apparent fishing effort in its
+  own file so its CC BY-NC licence does not spread to the rest: `{version, built, sources: ["gfw_fishing_effort"],
+  rules {fishing}, year, unit, license, license_label, non_commercial: true, attribution, retrieved, cell_deg,
+  cell_units, coarse_deg, total_hours, months, gear_share, cells, coarse, caveats, counts}`.
 - **sacred.json** (`ext_sacred.py`, `ext_sacred_osm.py`): worship types (same order as `poi.json` points.worship),
   lunar-calendar festivals, waterfalls, cemeteries, Cham towers, flag towers, old houses, landscapes. **sacred_quotes.json**
   (`ext_sacred_quotes.py`): quoted crowd seasons, cloud hunting, snow, beaches. **sacred_relics.json**

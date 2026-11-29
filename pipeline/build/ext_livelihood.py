@@ -1,6 +1,6 @@
-"""livelihood.json: people at work (phase N3; data + plan only, drawn later by the wiring stream).
+"""livelihood.json + livelihood_fishing.json: people at work (phase N3; data + plan only, drawn later by the wiring stream).
 
-* fishing: Global Fishing Watch apparent fishing hours of 2024 (CC BY-NC 4.0, non-commercial), summed over flags and gears
+* fishing (livelihood_fishing.json, its own file so the CC BY-NC licence stays with it): Global Fishing Watch apparent fishing hours of 2024 (CC BY-NC 4.0, non-commercial), summed over flags and gears
   per 0.1° cell inside the atlas's map box (a yearly grid), a coarser 0.5° grid with the month profile, the month totals
   and the gear shares. No vessel, MMSI or flag is kept (flags around China are unreliable: GFW's known-issues README).
 * markets: markets that meet on given days (weekly, or once a year), the day quoted from Vietnamese Wikipedia (the day is
@@ -186,7 +186,8 @@ def fishing(W, width, height):
     x1, y1 = W.proj(106.1, 16.1)
     man = manifest("gfw_fishing_effort").get(f"fleet-monthly-csvs-10-v3-{GFW_YEAR}.zip", {})
     return {
-        "year": GFW_YEAR, "unit": "apparent fishing hours", "license": "CC BY-NC 4.0", "non_commercial": True,
+        "year": GFW_YEAR, "unit": "apparent fishing hours", "license": "CC BY-NC 4.0",
+        "license_label": "CC BY-NC 4.0: non-commercial use only", "non_commercial": True,
         "attribution": "Global Fishing Watch. 2025. Global AIS-based Apparent Fishing Effort Dataset, Version 3.0. "
                        "https://doi.org/10.5281/zenodo.14982712",
         "retrieved": man.get("retrieved"),
@@ -243,7 +244,8 @@ def markets(W):
             if oh:
                 it["osm_days"], it["hours"] = oh
                 if it.get("days") and oh[0] != it["days"]:
-                    it["conflict"] = "Wikipedia and OpenStreetMap give different days; both are shown."
+                    it["conflict"] = [{"value": it["days"], "source": "wikipedia_livelihood", "quote": m["q"]},
+                                      {"value": oh[0], "source": "osm_poi", "quote": e["tags"]["opening_hours"]}]
         elif m.get("wd"):
             p = wd[m["wd"]]["claims"].get("P625")
             if p:
@@ -311,7 +313,7 @@ RULES = {
                 f"rule naming at most {WEEKLY_MAX_DAYS} weekdays (e.g. 'Su 07:00-14:00'), one per place (same days within 0.5 km = one market); weekly_night when it opens at "
                 "15:00 or later. days are ISO weekdays (1 = Monday, 7 = Sunday); hours [open, close] from "
                 "OpenStreetMap, else none (the article says 'từ sáng sớm đến quá trưa' at most). Where Wikipedia and "
-                "OpenStreetMap disagree both are kept (conflict). Annual markets carry the lunar day and its solar dates "
+                "OpenStreetMap disagree both are kept (conflict: [{value: days, source, quote}], the OpenStreetMap quote being its opening_hours). Annual markets carry the lunar day and its solar dates "
                 "(Hồ Ngọc Đức's calendar, as seasons.json)."),
     "crafts": ("The craft villages of game/culture.json (its rule: Vietnamese Wikipedia list Làng nghề Việt Nam by "
                "province plus OpenStreetMap craft villages; not the official register). acts maps each craft word to "
@@ -326,16 +328,19 @@ def build():
     W = World()
     world = load_web("world.json")
     fish = fishing(W, world["width"], world["height"])
+    write_web("livelihood_fishing.json", {
+        "version": 1, "built": dt.date.today().isoformat(), "sources": ["gfw_fishing_effort"],
+        "rules": {"fishing": RULES["fishing"]}, **fish,
+        "counts": {"fishing_cells": len(fish["cells"]), "coarse_cells": len(fish["coarse"])}})
     mk, notes = markets(W)
     cr = crafts()
     land = load_web("land.json")
     flows = load_web("flows.json")
     out = {
         "version": 1, "built": dt.date.today().isoformat(),
-        "sources": {"fishing": ["gfw_fishing_effort"], "markets": ["wikipedia_livelihood", "osm_poi", "wikidata_livelihood"],
+        "sources": {"markets": ["wikipedia_livelihood", "osm_poi", "wikidata_livelihood"],
                     "crafts": ["culture_wikipedia_vi", "osm_geo"]},
-        "rules": RULES,
-        "fishing": fish,
+        "rules": {k: v for k, v in RULES.items() if k != "fishing"},
         "markets": mk, "market_notes": notes,
         "crafts": cr,
         "reuse": {
@@ -350,7 +355,7 @@ def build():
                                                                     "shrimp_aquaculture", "fishery_production"],
                                  "sources": ["nso_yearbook"]},
         },
-        "counts": {"fishing_cells": len(fish["cells"]), "coarse_cells": len(fish["coarse"]), "markets": len(mk),
+        "counts": {"markets": len(mk),
                    "craft_villages": cr["total"], "craft_placed": len(cr["placed"])},
     }
     write_web("livelihood.json", out)

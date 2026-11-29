@@ -61,7 +61,10 @@ export function install(app) {
       const an = NIGHT_A * n, aw = WARM_A * g * (1 - an), a = an + aw;
       const o = k * 4;
       for (let c = 0; c < 3; c++) d[o + c] = a > 0 ? Math.round((NIGHT_RGB[c] * an + warm[c] * aw) / a) : 0;
-      d[o + 3] = Math.round(255 * a);
+      // the raster ends at the world's rectangle: its outer ring is left clear, so the scaled-up shade fades out
+      // towards the edge (under the edge fog) instead of ending there on a straight line (dawn and dusk showed it)
+      const rim = k % GX === 0 || k % GX === GX - 1 || k < GX || k >= GX * (GY - 1);
+      d[o + 3] = rim ? 0 : Math.round(255 * a);
       if (d[o + 3] > maxA) maxA = d[o + 3];
       sig = (sig * 31 + d[o + 3] * 7 + d[o]) | 0;
       mimg.data[o + 3] = Math.round(255 * n);

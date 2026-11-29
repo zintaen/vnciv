@@ -110,6 +110,7 @@ for o in objs:
     lo = Vector([min(v[i] for v in bb) for i in range(3)])
     hi = Vector([max(v[i] for v in bb) for i in range(3)])
     ctr, size = (lo + hi) / 2, (hi - lo).length
+    ground.location.z = min(0.0, lo.z - 0.01)  # hanging models (gondola) and ones below their origin (well, landing)
     for view, d in (("", Vector((-1.0, -1.25, 0.75))), ("_front", Vector((-0.35, -1.0, 0.28)))):
         d = d.normalized()
         dist = size * 1.05 / (2 * 0.36) + 0.5

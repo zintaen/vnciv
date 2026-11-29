@@ -115,6 +115,25 @@ export async function hit(env, bucket, raw, now) {
   return (row?.n ?? 1) <= limit;
 }
 
+/**
+ * The daily clean-up (worker/index.js scheduled, cron in wrangler.jsonc): expired sessions and reset codes, and rate
+ * rows whose window has passed (a row only counts within its own window, so an old one is dead weight). Returns the
+ * rows removed per table.
+ */
+export async function purge(env, now = Date.now()) {
+  if (!env.DB) return null;
+  const n = (r) => r?.meta?.changes ?? r?.changes ?? 0;
+  const out = {
+    sessions: n(await env.DB.prepare("DELETE FROM vnciv_sessions WHERE expires <= ?1").bind(now).run()),
+    resets: n(await env.DB.prepare("DELETE FROM vnciv_resets WHERE expires <= ?1").bind(now).run()),
+    rate: 0,
+  };
+  for (const [bucket, [, win]] of Object.entries(LIMITS)) {
+    out.rate += n(await env.DB.prepare("DELETE FROM vnciv_rate WHERE key LIKE ?1 AND win < ?2").bind(`${bucket}:%`, Math.floor(now / win)).run());
+  }
+  return out;
+}
+
 // --- sessions -------------------------------------------------------------------------------------------------------
 async function startSession(env, req, playerId, now) {
   const token = randHex(32);

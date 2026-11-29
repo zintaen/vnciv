@@ -11,8 +11,8 @@ The builder also reads sources registered elsewhere: the OpenStreetMap extract "
 GHSL_H_100M = ("https://jeodpp.jrc.ec.europa.eu/ftp/jrc-opendata/GHSL/GHS_BUILT_H_GLOBE_R2023A/"
                "GHS_BUILT_H_ANBH_E2018_GLOBE_R2023A_54009_100/V1-0/tiles/"
                "GHS_BUILT_H_ANBH_E2018_GLOBE_R2023A_54009_100_V1_0_{t}.zip")
-# the 1000 km Mollweide tiles holding the three diorama cities: Hà Nội R7_C29; Đà Nẵng and TP. Hồ Chí Minh R8_C29
-GHSL_H_TILES = ["R7_C29", "R8_C29"]
+# the 1000 km Mollweide tiles over Vietnam (the same six as the built-up surface in sources_h3.py)
+GHSL_H_TILES = ["R7_C28", "R7_C29", "R7_C30", "R8_C29", "R8_C30", "R9_C30"]
 
 SOURCES = [
     dict(id="game_ghsl_height_100m", title="GHS-BUILT-H R2023A: average net building height 2018, 100 m (Mollweide)",
@@ -29,3 +29,33 @@ SOURCES = [
          files=[(GHSL_H_100M.format(t=t), f"GHS_BUILT_H_ANBH_E2018_GLOBE_R2023A_54009_100_V1_0_{t}.zip")
                 for t in GHSL_H_TILES]),
 ]
+
+# The archipelago scenes: the Geofabrik extract has the Hoàng Sa / Trường Sa features only partly (its clipping polygon
+# leaves the islands' outlines out), so the two scene squares are read from the live OpenStreetMap database through the
+# Overpass API (nodes and ways in the box and the nodes of those ways; relations are left out), saved as OSM XML.
+ISLAND_BOXES = {"hoang-sa": (16.5172, 111.5861, 16.5572, 111.6277), "truong-sa": (8.6247, 111.8998, 8.6647, 111.9402)}
+_OVERPASS = "https://overpass-api.de/api/interpreter?data="
+SOURCES.append(dict(
+    id="game_osm_islands", title="OpenStreetMap around Đảo Hoàng Sa and Đảo Trường Sa Lớn (Overpass API)",
+    publisher="OpenStreetMap contributors (via Overpass API)", homepage="https://www.openstreetmap.org/",
+    license="ODbL 1.0 (© OpenStreetMap contributors)",
+    description="Every OpenStreetMap node and way in a box about 4 km across around Đảo Hoàng Sa (Pattle Island) and "
+    "Đảo Trường Sa Lớn (Spratly Island), with the nodes of those ways, as OSM XML: coastline, reefs, buildings, "
+    "roads, landmarks. Relations (multipolygons) are not fetched. Used only for the two archipelago scenes of the "
+    "role-play mode, built with the same rules as the city dioramas.",
+    used_for=["Role-play mode: Hoàng Sa and Trường Sa island scenes"],
+    files=[(_OVERPASS + "[out:xml][timeout:180];(node({0},{1},{2},{3});way({0},{1},{2},{3}););(._;>;);out;"
+            .format(*b), f"{k}.osm") for k, b in ISLAND_BOXES.items()]))
+
+# Đại học Quốc gia TP.HCM: Wikidata's point (Q943759, 10.7828 N 106.695 E) is its old office in Quận 3; the university's
+# executive office and main campus are in Linh Trung, Thủ Đức (round 22). The OSM outline of that campus, operated by
+# the university, places it in wonders.json.
+SOURCES.append(dict(
+    id="osm_vnu_hcm_campus", title="OpenStreetMap: Khu đô thị Đại học Quốc gia Thành phố Hồ Chí Minh (way 1420728808)",
+    publisher="OpenStreetMap contributors (via Overpass API)", homepage="https://www.openstreetmap.org/way/1420728808",
+    license="ODbL 1.0 (© OpenStreetMap contributors)",
+    description="The outline of the main campus of Đại học Quốc gia TP.HCM in Thủ Đức (landuse=residential, operator="
+    "Đại học Quốc gia Thành phố Hồ Chí Minh), with its centre as Overpass computes it. Used to place the university in "
+    "the wonders list instead of Wikidata's point, which is its former office in Quận 3.",
+    used_for=["Wonders: position of Đại học Quốc gia TP.HCM"],
+    files=[(_OVERPASS + "[out:json][timeout:60];way(1420728808);out%20center%20tags;", "vnu_hcm_campus.json")]))

@@ -321,4 +321,21 @@ function sock(state) {
   const b = await call(env, "reset-request", { email: "other@example.com" }, { ip: "8.6.0.3" });
   assert.equal(a.status, 503); assert.deepEqual(a.body, b.body);
 }
+// --- G1: the scheduled purge removes only what is spent ---------------------------------------------------------------
+{
+  const env = env0(), db = env.DB.db, now = clock;
+  db.prepare("INSERT INTO vnciv_sessions VALUES ('old', 'p1', ?), ('live', 'p1', ?)").run(now - 1, now + 1e6);
+  db.prepare("INSERT INTO vnciv_resets VALUES ('p1', 'h', ?, 0), ('p2', 'h', ?, 0)").run(now - 1, now + 1e5);
+  const w10 = Math.floor(now / 600e3), w60 = Math.floor(now / 3600e3);
+  db.prepare("INSERT INTO vnciv_rate VALUES ('ip:a', ?, 3), ('ip:b', ?, 3), ('signup:c', ?, 1), ('signup:d', ?, 1)").run(w10 - 1, w10, w60 - 1, w60);
+  assert.deepEqual(await A.purge(env, now), { sessions: 1, resets: 1, rate: 2 });
+  assert.deepEqual(db.prepare("SELECT id_hash FROM vnciv_sessions").all().map((r) => r.id_hash), ["live"]);
+  assert.deepEqual(db.prepare("SELECT key FROM vnciv_rate ORDER BY key").all().map((r) => r.key), ["ip:b", "signup:d"]);
+  const waits = [];
+  await worker.scheduled({}, env, { waitUntil: (p) => waits.push(p) }); await Promise.all(waits);
+  assert.equal(await A.purge({}, now), null, "no database: nothing to do");
+}
+// G1: a room per scene of the manifest, nothing else
+assert.equal(P.ROOMS.length, JSON.parse(readFileSync(new URL("../web/data/game/manifest.json", import.meta.url), "utf8")).cities.length);
+assert.ok(P.ROOMS.includes("hcm") && P.ROOMS.includes("vinh") && !P.ROOMS.includes("evil"));
 console.log("worker tests ok");

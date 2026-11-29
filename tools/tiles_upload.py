@@ -4,6 +4,8 @@
     uv run python tools/tiles_upload.py --cors      # once: let the site read the bucket by range (CORS rules)
     uv run python tools/tiles_upload.py             # upload web/dev/h3/<archive> (name from data/stats/h3/manifest.json)
     uv run python tools/tiles_upload.py --check     # range-read the public URL and compare it with the local file
+    uv run python tools/tiles_upload.py --game ...  # the same for the role-play scenes: web/dev/game/<archive>, named
+                                                    # in web/data/game/manifest.json (pipeline/build/game_city.py)
 
 It runs Cloudflare's wrangler CLI through npx (pinned below). Credentials never touch the repo: either run
 `npx wrangler@4.169.0 login` once (OAuth, stored in your home folder), or export CLOUDFLARE_API_TOKEN (a token with
@@ -40,9 +42,12 @@ def run(cmd, dry):
 
 def main(args):
     dry = "--dry-run" in args
-    man = json.loads((ROOT / "data/stats/h3/manifest.json").read_text())
+    game = "--game" in args
+    man = json.loads((ROOT / ("web/data/game/manifest.json" if game else "data/stats/h3/manifest.json")).read_text())
     arc = man["archive"]
-    path = ROOT / "web/dev/h3" / arc["file"]
+    path = ROOT / ("web/dev/game" if game else "web/dev/h3") / arc["file"]
+    build = ("`uv run --group h3 python -m pipeline.build.game_city`" if game else
+             "`uv run --group h3 python -m pipeline build h3grid`")
     if "--cors" in args:
         with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False) as f:
             json.dump(CORS, f, indent=1)
@@ -61,10 +66,10 @@ def main(args):
         print("OK" if ok else "MISMATCH")
         sys.exit(0 if ok else 1)
     if not path.exists():
-        sys.exit(f"{path} is missing: build it with `uv run --group h3 python -m pipeline build h3grid`")
+        sys.exit(f"{path} is missing: build it with {build}")
     data = path.read_bytes()
     if hashlib.sha256(data).hexdigest() != arc["sha256"] or len(data) != arc["bytes"]:
-        sys.exit("the archive does not match data/stats/h3/manifest.json: rebuild h3grid")
+        sys.exit(f"the archive does not match its manifest: rebuild it with {build}")
     print(f"{arc['file']}: {len(data) / 1e6:.1f} MB → r2://{BUCKET}/{arc['file']} ({arc['url']})")
     run(WRANGLER + ["r2", "object", "put", f"{BUCKET}/{arc['file']}", "--file", str(path), "--remote",
                     "--content-type", "application/vnd.pmtiles",

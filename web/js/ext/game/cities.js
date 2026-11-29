@@ -1,0 +1,118 @@
+// Role-play scenes for every province (G2): the list of scenes (web/data/game/manifest.json) and one scene's data, read
+// by HTTP range from the PMTiles archive on R2 (tiles.atlasvn.online; one gzip tile per scene, see the manifest's
+// tiling), falling back to web/data/game/<id>.json for the three cities served with the site (hcm, hn, dn).
+// Format: docs/DATA_CONTRACTS.md "Role-play cities". Nothing here runs until the game calls it.
+//
+//   import { listCities, loadCity, loadTravel, loadPassport, nearestCity } from "./cities.js";
+//   const man = await listCities();            // {cities: [{id, name, kind, province, state_abbr, map, tile, ...}], ...}
+//   const city = await loadCity("vinh");       // the scene JSON (same shape as data/game/hcm.json)
+import { openArchive, gunzip } from "../h3/pmtiles.js";
+
+const LOCAL = /^(localhost|127\.0\.0\.1|\[::1\])$/;
+let env = null; // {fetch, base, search, host}: the browser's by default; tests pass their own with configure()
+let man = null, arc = null, arcUrl = null;
+const cache = new Map(); // id → Promise<scene>, the last few scenes only
+let once = {}; // travel/passport promises
+const MAX_CACHED = 3;
+
+const E = () => env || {
+  fetch: (...a) => fetch(...a), base: document.baseURI, search: location.search, host: location.hostname,
+};
+const url = (p) => new URL(p, E().base).href;
+
+/** Tests (or a non-browser host) set fetch/base/search/host; resets the caches. */
+export function configure(o) { env = o; man = null; arc = null; arcUrl = null; cache.clear(); once = {}; }
+
+/** → Promise<manifest>; rejects when the manifest cannot be read. */
+export function listCities() {
+  if (!man) {
+    man = E().fetch(url("data/game/manifest.json")).then((r) => {
+      if (!r.ok) throw new Error(`data/game/manifest.json: HTTP ${r.status}`);
+      return r.json();
+    }).then((m) => {
+      if (!m || !Array.isArray(m.cities) || !m.archive) throw new Error("data/game/manifest.json: bad format");
+      return m;
+    }).catch((e) => { man = null; throw e; });
+  }
+  return man;
+}
+
+/** The archive URL: R2 in production; the local copy (web/dev/game, gitignored) on localhost; ?game_tiles=r2|dev forces one. */
+export function archiveUrl(m) {
+  const q = new URLSearchParams(E().search || "").get("game_tiles");
+  const local = LOCAL.test(E().host || "");
+  return q === "r2" || (!local && q !== "dev") ? m.archive.url : url(m.archive.dev_url);
+}
+
+async function read(offset, length) {
+  const r = await E().fetch(arcUrl, { headers: { Range: `bytes=${offset}-${offset + length - 1}` } });
+  if (r.status !== 206) { r.body?.cancel?.(); throw new Error(`range request: HTTP ${r.status}`); } // never the whole archive
+  return r.arrayBuffer();
+}
+
+function archive(m) {
+  const u = archiveUrl(m);
+  if (!arc || arcUrl !== u) {
+    arcUrl = u;
+    arc = openArchive(read);
+    arc.header().catch(() => { arc = null; }); // offline or blocked: try again on the next call
+  }
+  return arc;
+}
+
+async function fromArchive(m, c) {
+  const buf = await archive(m).tile(...c.tile);
+  if (!buf) throw new Error(`${c.id}: not in the archive`);
+  const d = JSON.parse(new TextDecoder().decode(await gunzip(buf)));
+  if (d.id !== c.id) throw new Error(`${c.id}: the archive tile holds ${d.id}`);
+  return d;
+}
+
+async function fromJson(c) {
+  const r = await E().fetch(url(c.fallback));
+  if (!r.ok) throw new Error(`${c.fallback}: HTTP ${r.status}`);
+  return r.json();
+}
+
+/**
+ * One scene by id → Promise<scene JSON>. From the archive; for a scene with a `fallback` (hcm, hn, dn) the JSON file
+ * served with the site is used when the archive fails (or first, with {prefer: "json"}). Rejects for an unknown id or
+ * when no copy can be read.
+ */
+export function loadCity(id, { prefer = "archive" } = {}) {
+  const key = `${id}|${prefer}`;
+  if (cache.has(key)) return cache.get(key);
+  const p = (async () => {
+    const m = await listCities();
+    const c = m.cities.find((x) => x.id === id);
+    if (!c) throw new Error(`unknown city ${id}`);
+    if (c.fallback && prefer === "json") return fromJson(c);
+    try { return await fromArchive(m, c); } catch (e) {
+      if (!c.fallback) throw e;
+      return fromJson(c);
+    }
+  })();
+  p.catch(() => cache.delete(key)); // a failure is not remembered
+  cache.set(key, p);
+  while (cache.size > MAX_CACHED) cache.delete(cache.keys().next().value);
+  return p;
+}
+
+const json = (name) => (once[name] ??= E().fetch(url(`data/game/${name}.json`)).then((r) => {
+  if (!r.ok) throw new Error(`data/game/${name}.json: HTTP ${r.status}`);
+  return r.json();
+}).catch((e) => { delete once[name]; throw e; }));
+/** The travel network (data/game/travel.json): nodes (scene ids + island ports) and legs by rail, air, road, ferry. */
+export const loadTravel = () => json("travel");
+/** The passport (data/game/passport.json): provinces, their scenes and landmark stamps. */
+export const loadPassport = () => json("passport");
+
+/** The scene whose origin is nearest a point in atlas map units (manifest cities[].map) → {city, km} or null. */
+export function nearestCity(m, x, y, kmPerUnit = 0.2) {
+  let best = null, bd = Infinity;
+  for (const c of m?.cities || []) {
+    const d = Math.hypot(c.map.x - x, c.map.y - y);
+    if (d < bd) { bd = d; best = c; }
+  }
+  return best ? { city: best, km: bd * kmPerUnit } : null;
+}

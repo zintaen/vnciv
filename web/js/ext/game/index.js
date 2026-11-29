@@ -23,6 +23,9 @@ export function install(app) {
   app.ui?.addTopButton?.({ id: "btn-game", menu: true, section: "map", icon: "🎮", label: t("Role-play (game)"),
     title: t("Nhập vai: walk a 3D city built from open data, collect passport stamps, meet other explorers (Esc leaves)"), onClick: () => open() });
   app.game = { open, get mode() { return mode; }, get counts() { return counts; } };
+  // a link with game=<scene id> (#…&game=hn) opens the mode in that scene (an unknown id: the picker); so does Forward onto a game entry
+  const fromLink = () => { const m = /[#&]game=([a-z0-9][a-z0-9-]{1,39})(?:&|$)/.exec(location.hash); if (m && !mode?.isOpen?.()) open({ city: m[1] }); };
+  if (typeof location !== "undefined") { fromLink(); addEventListener("popstate", fromLink); addEventListener("hashchange", fromLink); }
 
   // --- the presence chip and province dots ----------------------------------------------------------------------------
   // only where the Worker runs (as net.js apiHost: atlasvn.online, workers.dev, `wrangler dev` :8787, ?api=1); never in an embed

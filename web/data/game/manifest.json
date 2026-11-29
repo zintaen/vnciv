@@ -1,0 +1,2902 @@
+{
+ "version": 1,
+ "built": "2026-11-29",
+ "build_s": 78,
+ "archive": {
+  "file": "vnciv_game_ebd6da85f2.pmtiles",
+  "url": "https://tiles.atlasvn.online/vnciv_game_ebd6da85f2.pmtiles",
+  "dev_url": "dev/game/vnciv_game_ebd6da85f2.pmtiles",
+  "bytes": 9599978,
+  "sha256": "ebd6da85f219254d10b029dd6f690fa0aa1cc28a0972fcc8489fe9bfd6c5e4bc",
+  "tile_compression": "gzip",
+  "internal_compression": "gzip"
+ },
+ "tiling": {
+  "scheme": "one tile per scene: z/x/y of the scene origin over the atlas map units (world.json: 5 per km, origin top-left, y down; tile side = world / 2^z map units; NOT web mercator)",
+  "world": 16384.0,
+  "z": 12,
+  "tile": "the scene's JSON (format of web/data/game/hcm.json, docs/DATA_CONTRACTS.md 'Role-play cities'), gzip-compressed"
+ },
+ "rules": {
+  "cities": "The 63 former provincial seats (cities.json) and the 2 archipelago scenes. kind centre = the seat that is one of the 34 provinces' administrative centres (official merger map sapnhap.bando.com.vn, province table field trungtamhc); seat = the other former seats; island = Đảo Hoàng Sa and Đảo Trường Sa Lớn for the archipelagos Hoàng Sa (Đà Nẵng) and Trường Sa (Khánh Hòa).",
+  "sizes": "centre 3000 m square, ≤ 350 kB gzipped (Đà Nẵng 5000 m, set in G0); seat 2000 m, ≤ 150 kB; island 3000 m, ≤ 120 kB.",
+  "bounds": "[west, south, east, north] degrees of the scene square (equirectangular about the origin).",
+  "fallback": "hcm, hn and dn are also served as web/data/game/<id>.json with the site (the same content)."
+ },
+ "sources": [
+  "etopo",
+  "game_ghsl_height_100m",
+  "game_osm_islands",
+  "geonames",
+  "h3_ms_buildings",
+  "h3_osm_vietnam",
+  "sapnhap_bando_official",
+  "wikidata"
+ ],
+ "totals": {
+  "scenes": 65,
+  "by_kind": {
+   "centre": 34,
+   "island": 2,
+   "seat": 29
+  },
+  "bytes": 27219625,
+  "gz": 9599227
+ },
+ "cities": [
+  {
+   "id": "rach-gia",
+   "name": "Rạch Giá",
+   "name_en": null,
+   "kind": "centre",
+   "province": "An Giang",
+   "state_abbr": "AGI",
+   "former": "Kiên Giang",
+   "lat": 10.0124539,
+   "lon": 105.0809782,
+   "half_m": 1500,
+   "bounds": [
+    105.06728,
+    9.99896,
+    105.09468,
+    10.02594
+   ],
+   "map": {
+    "x": 3702.5,
+    "y": 7648.4
+   },
+   "tile": [
+    12,
+    925,
+    1912
+   ],
+   "bytes": 645718,
+   "gz": 237589,
+   "fallback": null,
+   "counts": {
+    "buildings": 276,
+    "buildings_ms": 11090,
+    "roads": 560,
+    "stations": 0,
+    "markets": 6,
+    "landmarks": 2
+   },
+   "sources": [
+    "h3_osm_vietnam",
+    "etopo",
+    "h3_ms_buildings",
+    "game_ghsl_height_100m"
+   ]
+  },
+  {
+   "id": "bac-giang",
+   "name": "Bắc Giang",
+   "name_en": null,
+   "kind": "centre",
+   "province": "Bắc Ninh",
+   "state_abbr": "BNI",
+   "former": "Bắc Giang",
+   "lat": 21.2731473,
+   "lon": 106.1945119,
+   "half_m": 1500,
+   "bounds": [
+    106.18004,
+    21.25966,
+    106.20899,
+    21.28664
+   ],
+   "map": {
+    "x": 4307.3,
+    "y": 1375.1
+   },
+   "tile": [
+    12,
+    1076,
+    343
+   ],
+   "bytes": 555720,
+   "gz": 201502,
+   "fallback": null,
+   "counts": {
+    "buildings": 92,
+    "buildings_ms": 9221,
+    "roads": 687,
+    "stations": 1,
+    "markets": 1,
+    "landmarks": 2
+   },
+   "sources": [
+    "h3_osm_vietnam",
+    "etopo",
+    "h3_ms_buildings",
+    "game_ghsl_height_100m"
+   ]
+  },
+  {
+   "id": "cao-bang",
+   "name": "Cao Bằng",
+   "name_en": null,
+   "kind": "centre",
+   "province": "Cao Bằng",
+   "state_abbr": "CBA",
+   "former": "Cao Bằng",
+   "lat": 22.6656215,
+   "lon": 106.2578999,
+   "half_m": 1500,
+   "bounds": [
+    106.24328,
+    22.65213,
+    106.27252,
+    22.67911
+   ],
+   "map": {
+    "x": 4339.2,
+    "y": 602.2
+   },
+   "tile": [
+    12,
+    1084,
+    150
+   ],
+   "bytes": 96444,
+   "gz": 36798,
+   "fallback": null,
+   "counts": {
+    "buildings": 390,
+    "buildings_ms": 836,
+    "roads": 454,
+    "stations": 0,
+    "markets": 4,
+    "landmarks": 4
+   },
+   "sources": [
+    "h3_osm_vietnam",
+    "etopo",
+    "h3_ms_buildings",
+    "game_ghsl_height_100m"
+   ]
+  },
+  {
+   "id": "ca-mau",
+   "name": "Cà Mau",
+   "name_en": null,
+   "kind": "centre",
+   "province": "Cà Mau",
+   "state_abbr": "CMA",
+   "former": "Cà Mau",
+   "lat": 9.1769081,
+   "lon": 105.1524288,
+   "half_m": 1500,
+   "bounds": [
+    105.13876,
+    9.16342,
+    105.16609,
+    9.1904
+   ],
+   "map": {
+    "x": 3739.8,
+    "y": 8112.0
+   },
+   "tile": [
+    12,
+    934,
+    2028
+   ],
+   "bytes": 822823,
+   "gz": 291769,
+   "fallback": null,
+   "counts": {
+    "buildings": 95,
+    "buildings_ms": 15119,
+    "roads": 521,
+    "stations": 0,
+    "markets": 1,
+    "landmarks": 0
+   },
+   "sources": [
+    "h3_osm_vietnam",
+    "etopo",
+    "h3_ms_buildings",
+    "game_ghsl_height_100m"
+   ]
+  },
+  {
+   "id": "can-tho",
+   "name": "Cần Thơ",
+   "name_en": null,
+   "kind": "centre",
+   "province": "Cần Thơ",
+   "state_abbr": "CTH",
+   "former": "Cần Thơ",
+   "lat": 10.0370461,
+   "lon": 105.7882994,
+   "half_m": 1500,
+   "bounds": [
+    105.7746,
+    10.02356,
+    105.802,
+    10.05054
+   ],
+   "map": {
+    "x": 4090.4,
+    "y": 7635.8
+   },
+   "tile": [
+    12,
+    1022,
+    1908
+   ],
+   "bytes": 897225,
+   "gz": 302987,
+   "fallback": null,
+   "counts": {
+    "buildings": 2277,
+    "buildings_ms": 14068,
+    "roads": 578,
+    "stations": 0,
+    "markets": 11,
+    "landmarks": 8
+   },
+   "sources": [
+    "h3_osm_vietnam",
+    "etopo",
+    "h3_ms_buildings",
+    "game_ghsl_height_100m"
+   ]
+  },
+  {
+   "id": "quy-nhon",
+   "name": "Quy Nhơn",
+   "name_en": null,
+   "kind": "centre",
+   "province": "Gia Lai",
+   "state_abbr": "GLA",
+   "former": "Bình Định",
+   "lat": 13.7764832,
+   "lon": 109.2237174,
+   "half_m": 1500,
+   "bounds": [
+    109.20983,
+    13.76299,
+    109.23761,
+    13.78997
+   ],
+   "map": {
+    "x": 5941.9,
+    "y": 5541.2
+   },
+   "tile": [
+    12,
+    1485,
+    1385
+   ],
+   "bytes": 685688,
+   "gz": 240043,
+   "fallback": null,
+   "counts": {
+    "buildings": 152,
+    "buildings_ms": 11237,
+    "roads": 583,
+    "stations": 1,
+    "markets": 5,
+    "landmarks": 6
+   },
+   "sources": [
+    "h3_osm_vietnam",
+    "etopo",
+    "h3_ms_buildings",
+    "game_ghsl_height_100m"
+   ]
+  },
+  {
+   "id": "hue",
+   "name": "Huế",
+   "name_en": null,
+   "kind": "centre",
+   "province": "Huế",
+   "state_abbr": "HUE",
+   "former": "Thừa Thiên Huế",
+   "lat": 16.4618554,
+   "lon": 107.5954007,
+   "half_m": 1500,
+   "bounds": [
+    107.58133,
+    16.44837,
+    107.60947,
+    16.47535
+   ],
+   "map": {
+    "x": 5053.9,
+    "y": 4053.0
+   },
+   "tile": [
+    12,
+    1263,
+    1013
+   ],
+   "bytes": 1007176,
+   "gz": 347567,
+   "fallback": null,
+   "counts": {
+    "buildings": 2807,
+    "buildings_ms": 15686,
+    "roads": 683,
+    "stations": 0,
+    "markets": 6,
+    "landmarks": 17
+   },
+   "sources": [
+    "h3_osm_vietnam",
+    "etopo",
+    "h3_ms_buildings",
+    "game_ghsl_height_100m"
+   ]
+  },
+  {
+   "id": "hn",
+   "name": "Hà Nội",
+   "name_en": "Hanoi",
+   "kind": "centre",
+   "province": "Hà Nội",
+   "state_abbr": "HN",
+   "former": "Hà Nội",
+   "lat": 21.0291176,
+   "lon": 105.8524622,
+   "half_m": 1500,
+   "bounds": [
+    105.83801,
+    21.01563,
+    105.86691,
+    21.04261
+   ],
+   "map": {
+    "x": 4129.91,
+    "y": 1510.76
+   },
+   "tile": [
+    12,
+    1032,
+    377
+   ],
+   "bytes": 1050333,
+   "gz": 348736,
+   "fallback": "data/game/hn.json",
+   "counts": {
+    "buildings": 15833,
+    "buildings_ms": 3340,
+    "roads": 1668,
+    "stations": 2,
+    "markets": 7,
+    "landmarks": 25
+   },
+   "sources": [
+    "h3_osm_vietnam",
+    "etopo",
+    "wikidata",
+    "h3_ms_buildings",
+    "game_ghsl_height_100m"
+   ]
+  },
+  {
+   "id": "ha-tinh",
+   "name": "Hà Tĩnh",
+   "name_en": null,
+   "kind": "centre",
+   "province": "Hà Tĩnh",
+   "state_abbr": "HTI",
+   "former": "Hà Tĩnh",
+   "lat": 18.3428212,
+   "lon": 105.9057654,
+   "half_m": 1500,
+   "bounds": [
+    105.89155,
+    18.32933,
+    105.91998,
+    18.35631
+   ],
+   "map": {
+    "x": 4156.9,
+    "y": 3006.8
+   },
+   "tile": [
+    12,
+    1039,
+    751
+   ],
+   "bytes": 455846,
+   "gz": 163701,
+   "fallback": null,
+   "counts": {
+    "buildings": 9063,
+    "buildings_ms": 0,
+    "roads": 642,
+    "stations": 0,
+    "markets": 1,
+    "landmarks": 0
+   },
+   "sources": [
+    "h3_osm_vietnam",
+    "etopo",
+    "game_ghsl_height_100m"
+   ]
+  },
+  {
+   "id": "hung-yen",
+   "name": "Hưng Yên",
+   "name_en": null,
+   "kind": "centre",
+   "province": "Hưng Yên",
+   "state_abbr": "HYE",
+   "former": "Hưng Yên",
+   "lat": 20.6464356,
+   "lon": 106.0511922,
+   "half_m": 1500,
+   "bounds": [
+    106.03678,
+    20.63295,
+    106.06561,
+    20.65993
+   ],
+   "map": {
+    "x": 4233.1,
+    "y": 1723.6
+   },
+   "tile": [
+    12,
+    1058,
+    430
+   ],
+   "bytes": 263525,
+   "gz": 94602,
+   "fallback": null,
+   "counts": {
+    "buildings": 137,
+    "buildings_ms": 4728,
+    "roads": 320,
+    "stations": 0,
+    "markets": 0,
+    "landmarks": 3
+   },
+   "sources": [
+    "h3_osm_vietnam",
+    "etopo",
+    "h3_ms_buildings",
+    "game_ghsl_height_100m"
+   ]
+  },
+  {
+   "id": "hai-phong",
+   "name": "Hải Phòng",
+   "name_en": null,
+   "kind": "centre",
+   "province": "Hải Phòng",
+   "state_abbr": "HPH",
+   "former": "Hải Phòng",
+   "lat": 20.8647485,
+   "lon": 106.6835088,
+   "half_m": 1500,
+   "bounds": [
+    106.66907,
+    20.85126,
+    106.69795,
+    20.87824
+   ],
+   "map": {
+    "x": 4561.5,
+    "y": 1601.6
+   },
+   "tile": [
+    12,
+    1140,
+    400
+   ],
+   "bytes": 730956,
+   "gz": 240799,
+   "fallback": null,
+   "counts": {
+    "buildings": 664,
+    "buildings_ms": 11744,
+    "roads": 348,
+    "stations": 1,
+    "markets": 4,
+    "landmarks": 5
+   },
+   "sources": [
+    "h3_osm_vietnam",
+    "etopo",
+    "h3_ms_buildings",
+    "game_ghsl_height_100m"
+   ]
+  },
+  {
+   "id": "nha-trang",
+   "name": "Nha Trang",
+   "name_en": null,
+   "kind": "centre",
+   "province": "Khánh Hòa",
+   "state_abbr": "KHO",
+   "former": "Khánh Hòa",
+   "lat": 12.245081,
+   "lon": 109.1942452,
+   "half_m": 1500,
+   "bounds": [
+    109.18044,
+    12.23159,
+    109.20805,
+    12.25857
+   ],
+   "map": {
+    "x": 5939.1,
+    "y": 6394.8
+   },
+   "tile": [
+    12,
+    1484,
+    1598
+   ],
+   "bytes": 611193,
+   "gz": 208098,
+   "fallback": null,
+   "counts": {
+    "buildings": 1058,
+    "buildings_ms": 8584,
+    "roads": 629,
+    "stations": 1,
+    "markets": 4,
+    "landmarks": 5
+   },
+   "sources": [
+    "h3_osm_vietnam",
+    "etopo",
+    "h3_ms_buildings",
+    "game_ghsl_height_100m"
+   ]
+  },
+  {
+   "id": "lai-chau",
+   "name": "Lai Châu",
+   "name_en": null,
+   "kind": "centre",
+   "province": "Lai Châu",
+   "state_abbr": "LCH",
+   "former": "Lai Châu",
+   "lat": 22.3965227,
+   "lon": 103.4583084,
+   "half_m": 1500,
+   "bounds": [
+    103.44372,
+    22.38303,
+    103.4729,
+    22.41001
+   ],
+   "map": {
+    "x": 2896.7,
+    "y": 743.5
+   },
+   "tile": [
+    12,
+    724,
+    185
+   ],
+   "bytes": 168175,
+   "gz": 64340,
+   "fallback": null,
+   "counts": {
+    "buildings": 93,
+    "buildings_ms": 2927,
+    "roads": 280,
+    "stations": 0,
+    "markets": 3,
+    "landmarks": 2
+   },
+   "sources": [
+    "h3_osm_vietnam",
+    "etopo",
+    "h3_ms_buildings",
+    "game_ghsl_height_100m"
+   ]
+  },
+  {
+   "id": "yen-bai",
+   "name": "Yên Bái",
+   "name_en": null,
+   "kind": "centre",
+   "province": "Lào Cai",
+   "state_abbr": "LCA",
+   "former": "Yên Bái",
+   "lat": 21.7229591,
+   "lon": 104.9113159,
+   "half_m": 1500,
+   "bounds": [
+    104.89679,
+    21.70947,
+    104.92584,
+    21.73645
+   ],
+   "map": {
+    "x": 3643.5,
+    "y": 1123.8
+   },
+   "tile": [
+    12,
+    910,
+    280
+   ],
+   "bytes": 114242,
+   "gz": 44763,
+   "fallback": null,
+   "counts": {
+    "buildings": 1790,
+    "buildings_ms": 0,
+    "roads": 310,
+    "stations": 0,
+    "markets": 0,
+    "landmarks": 2
+   },
+   "sources": [
+    "h3_osm_vietnam",
+    "etopo",
+    "game_ghsl_height_100m"
+   ]
+  },
+  {
+   "id": "da-lat",
+   "name": "Đà Lạt",
+   "name_en": null,
+   "kind": "centre",
+   "province": "Lâm Đồng",
+   "state_abbr": "LDO",
+   "former": "Lâm Đồng",
+   "lat": 11.946403,
+   "lon": 108.4419345,
+   "half_m": 1500,
+   "bounds": [
+    108.42815,
+    11.93291,
+    108.45572,
+    11.95989
+   ],
+   "map": {
+    "x": 5533.0,
+    "y": 6566.6
+   },
+   "tile": [
+    12,
+    1383,
+    1641
+   ],
+   "bytes": 438445,
+   "gz": 157317,
+   "fallback": null,
+   "counts": {
+    "buildings": 1034,
+    "buildings_ms": 5020,
+    "roads": 479,
+    "stations": 0,
+    "markets": 2,
+    "landmarks": 8
+   },
+   "sources": [
+    "h3_osm_vietnam",
+    "etopo",
+    "h3_ms_buildings",
+    "game_ghsl_height_100m"
+   ]
+  },
+  {
+   "id": "lang-son",
+   "name": "Lạng Sơn",
+   "name_en": null,
+   "kind": "centre",
+   "province": "Lạng Sơn",
+   "state_abbr": "LSO",
+   "former": "Lạng Sơn",
+   "lat": 21.8527271,
+   "lon": 106.7611021,
+   "half_m": 1500,
+   "bounds": [
+    106.74657,
+    21.83924,
+    106.77564,
+    21.86622
+   ],
+   "map": {
+    "x": 4599.8,
+    "y": 1052.5
+   },
+   "tile": [
+    12,
+    1149,
+    263
+   ],
+   "bytes": 443803,
+   "gz": 158011,
+   "fallback": null,
+   "counts": {
+    "buildings": 343,
+    "buildings_ms": 7419,
+    "roads": 652,
+    "stations": 1,
+    "markets": 1,
+    "landmarks": 1
+   },
+   "sources": [
+    "h3_osm_vietnam",
+    "etopo",
+    "h3_ms_buildings",
+    "game_ghsl_height_100m"
+   ]
+  },
+  {
+   "id": "vinh",
+   "name": "Vinh",
+   "name_en": null,
+   "kind": "centre",
+   "province": "Nghệ An",
+   "state_abbr": "NAN",
+   "former": "Nghệ An",
+   "lat": 18.6733403,
+   "lon": 105.6923777,
+   "half_m": 1500,
+   "bounds": [
+    105.67814,
+    18.65985,
+    105.70662,
+    18.68683
+   ],
+   "map": {
+    "x": 4044.9,
+    "y": 2822.4
+   },
+   "tile": [
+    12,
+    1011,
+    705
+   ],
+   "bytes": 58481,
+   "gz": 23106,
+   "fallback": null,
+   "counts": {
+    "buildings": 219,
+    "buildings_ms": 0,
+    "roads": 1156,
+    "stations": 0,
+    "markets": 0,
+    "landmarks": 0
+   },
+   "sources": [
+    "h3_osm_vietnam",
+    "etopo",
+    "game_ghsl_height_100m"
+   ]
+  },
+  {
+   "id": "ninh-binh",
+   "name": "Ninh Bình",
+   "name_en": null,
+   "kind": "centre",
+   "province": "Ninh Bình",
+   "state_abbr": "NBI",
+   "former": "Ninh Bình",
+   "lat": 20.2580676,
+   "lon": 105.9796928,
+   "half_m": 1500,
+   "bounds": [
+    105.96531,
+    20.24458,
+    105.99407,
+    20.27156
+   ],
+   "map": {
+    "x": 4195.9,
+    "y": 1939.7
+   },
+   "tile": [
+    12,
+    1048,
+    484
+   ],
+   "bytes": 736353,
+   "gz": 249908,
+   "fallback": null,
+   "counts": {
+    "buildings": 126,
+    "buildings_ms": 12819,
+    "roads": 743,
+    "stations": 0,
+    "markets": 2,
+    "landmarks": 7
+   },
+   "sources": [
+    "h3_osm_vietnam",
+    "etopo",
+    "h3_ms_buildings",
+    "game_ghsl_height_100m"
+   ]
+  },
+  {
+   "id": "viet-tri",
+   "name": "Việt Trì",
+   "name_en": null,
+   "kind": "centre",
+   "province": "Phú Thọ",
+   "state_abbr": "PTH",
+   "former": "Phú Thọ",
+   "lat": 21.322819,
+   "lon": 105.401991,
+   "half_m": 1500,
+   "bounds": [
+    105.38751,
+    21.30933,
+    105.41647,
+    21.33631
+   ],
+   "map": {
+    "x": 3896.6,
+    "y": 1347.1
+   },
+   "tile": [
+    12,
+    974,
+    336
+   ],
+   "bytes": 64374,
+   "gz": 25987,
+   "fallback": null,
+   "counts": {
+    "buildings": 190,
+    "buildings_ms": 0,
+    "roads": 947,
+    "stations": 0,
+    "markets": 1,
+    "landmarks": 2
+   },
+   "sources": [
+    "h3_osm_vietnam",
+    "etopo",
+    "game_ghsl_height_100m"
+   ]
+  },
+  {
+   "id": "quang-ngai",
+   "name": "Quảng Ngãi",
+   "name_en": null,
+   "kind": "centre",
+   "province": "Quảng Ngãi",
+   "state_abbr": "QNG",
+   "former": "Quảng Ngãi",
+   "lat": 15.1205594,
+   "lon": 108.7922311,
+   "half_m": 1500,
+   "bounds": [
+    108.77826,
+    15.10707,
+    108.8062,
+    15.13405
+   ],
+   "map": {
+    "x": 5699.6,
+    "y": 4794.8
+   },
+   "tile": [
+    12,
+    1424,
+    1198
+   ],
+   "bytes": 1020577,
+   "gz": 348267,
+   "fallback": null,
+   "counts": {
+    "buildings": 19098,
+    "buildings_ms": 2199,
+    "roads": 883,
+    "stations": 1,
+    "markets": 2,
+    "landmarks": 0
+   },
+   "sources": [
+    "h3_osm_vietnam",
+    "etopo",
+    "h3_ms_buildings",
+    "game_ghsl_height_100m"
+   ]
+  },
+  {
+   "id": "ha-long",
+   "name": "Hạ Long",
+   "name_en": null,
+   "kind": "centre",
+   "province": "Quảng Ninh",
+   "state_abbr": "QNI",
+   "former": "Quảng Ninh",
+   "lat": 20.9504386,
+   "lon": 107.0732734,
+   "half_m": 1500,
+   "bounds": [
+    107.05883,
+    20.93695,
+    107.08772,
+    20.96393
+   ],
+   "map": {
+    "x": 4763.7,
+    "y": 1553.1
+   },
+   "tile": [
+    12,
+    1190,
+    388
+   ],
+   "bytes": 304912,
+   "gz": 109134,
+   "fallback": null,
+   "counts": {
+    "buildings": 190,
+    "buildings_ms": 5416,
+    "roads": 488,
+    "stations": 0,
+    "markets": 0,
+    "landmarks": 1
+   },
+   "sources": [
+    "h3_osm_vietnam",
+    "etopo",
+    "h3_ms_buildings",
+    "game_ghsl_height_100m"
+   ]
+  },
+  {
+   "id": "dong-hoi",
+   "name": "Đồng Hới",
+   "name_en": null,
+   "kind": "centre",
+   "province": "Quảng Trị",
+   "state_abbr": "QTR",
+   "former": "Quảng Bình",
+   "lat": 17.4688929,
+   "lon": 106.622204,
+   "half_m": 1500,
+   "bounds": [
+    106.60806,
+    17.4554,
+    106.63635,
+    17.48238
+   ],
+   "map": {
+    "x": 4535.3,
+    "y": 3493.8
+   },
+   "tile": [
+    12,
+    1133,
+    873
+   ],
+   "bytes": 422140,
+   "gz": 149298,
+   "fallback": null,
+   "counts": {
+    "buildings": 188,
+    "buildings_ms": 7194,
+    "roads": 699,
+    "stations": 0,
+    "markets": 4,
+    "landmarks": 10
+   },
+   "sources": [
+    "h3_osm_vietnam",
+    "etopo",
+    "h3_ms_buildings",
+    "game_ghsl_height_100m"
+   ]
+  },
+  {
+   "id": "son-la",
+   "name": "Sơn La",
+   "name_en": null,
+   "kind": "centre",
+   "province": "Sơn La",
+   "state_abbr": "SLA",
+   "former": "Sơn La",
+   "lat": 21.3256376,
+   "lon": 103.9188741,
+   "half_m": 1500,
+   "bounds": [
+    103.90439,
+    21.31215,
+    103.93336,
+    21.33913
+   ],
+   "map": {
+    "x": 3128.1,
+    "y": 1340.6
+   },
+   "tile": [
+    12,
+    782,
+    335
+   ],
+   "bytes": 30838,
+   "gz": 12735,
+   "fallback": null,
+   "counts": {
+    "buildings": 42,
+    "buildings_ms": 0,
+    "roads": 408,
+    "stations": 0,
+    "markets": 0,
+    "landmarks": 2
+   },
+   "sources": [
+    "h3_osm_vietnam",
+    "etopo",
+    "game_ghsl_height_100m"
+   ]
+  },
+  {
+   "id": "hcm",
+   "name": "TP. Hồ Chí Minh",
+   "name_en": "Ho Chi Minh City",
+   "kind": "centre",
+   "province": "TP. Hồ Chí Minh",
+   "state_abbr": "HCM",
+   "former": "TP. Hồ Chí Minh",
+   "lat": 10.7725368,
+   "lon": 106.6979748,
+   "half_m": 1500,
+   "bounds": [
+    106.68424,
+    10.75905,
+    106.71171,
+    10.78603
+   ],
+   "map": {
+    "x": 4587.83,
+    "y": 7226.69
+   },
+   "tile": [
+    12,
+    1146,
+    1806
+   ],
+   "bytes": 525651,
+   "gz": 191084,
+   "fallback": "data/game/hcm.json",
+   "counts": {
+    "buildings": 4021,
+    "buildings_ms": 3528,
+    "roads": 1402,
+    "stations": 3,
+    "markets": 10,
+    "landmarks": 25
+   },
+   "sources": [
+    "h3_osm_vietnam",
+    "etopo",
+    "wikidata",
+    "h3_ms_buildings",
+    "game_ghsl_height_100m"
+   ]
+  },
+  {
+   "id": "thanh-hoa",
+   "name": "Thanh Hóa",
+   "name_en": null,
+   "kind": "centre",
+   "province": "Thanh Hóa",
+   "state_abbr": "THO",
+   "former": "Thanh Hóa",
+   "lat": 19.7999173,
+   "lon": 105.7666232,
+   "half_m": 1500,
+   "bounds": [
+    105.75229,
+    19.78643,
+    105.78096,
+    19.81341
+   ],
+   "map": {
+    "x": 4084.6,
+    "y": 2194.7
+   },
+   "tile": [
+    12,
+    1021,
+    548
+   ],
+   "bytes": 674976,
+   "gz": 230019,
+   "fallback": null,
+   "counts": {
+    "buildings": 97,
+    "buildings_ms": 11524,
+    "roads": 851,
+    "stations": 1,
+    "markets": 0,
+    "landmarks": 1
+   },
+   "sources": [
+    "h3_osm_vietnam",
+    "etopo",
+    "h3_ms_buildings",
+    "game_ghsl_height_100m"
+   ]
+  },
+  {
+   "id": "thai-nguyen",
+   "name": "Thái Nguyên",
+   "name_en": null,
+   "kind": "centre",
+   "province": "Thái Nguyên",
+   "state_abbr": "TNG",
+   "former": "Thái Nguyên",
+   "lat": 21.5942864,
+   "lon": 105.8481432,
+   "half_m": 1500,
+   "bounds": [
+    105.83364,
+    21.5808,
+    105.86265,
+    21.60778
+   ],
+   "map": {
+    "x": 4127.9,
+    "y": 1196.7
+   },
+   "tile": [
+    12,
+    1031,
+    299
+   ],
+   "bytes": 40754,
+   "gz": 17288,
+   "fallback": null,
+   "counts": {
+    "buildings": 98,
+    "buildings_ms": 0,
+    "roads": 609,
+    "stations": 0,
+    "markets": 2,
+    "landmarks": 1
+   },
+   "sources": [
+    "h3_osm_vietnam",
+    "etopo",
+    "game_ghsl_height_100m"
+   ]
+  },
+  {
+   "id": "tuyen-quang",
+   "name": "Tuyên Quang",
+   "name_en": null,
+   "kind": "centre",
+   "province": "Tuyên Quang",
+   "state_abbr": "TQU",
+   "former": "Tuyên Quang",
+   "lat": 21.8236425,
+   "lon": 105.2143216,
+   "half_m": 1500,
+   "bounds": [
+    105.19979,
+    21.81015,
+    105.22885,
+    21.83713
+   ],
+   "map": {
+    "x": 3800.4,
+    "y": 1068.6
+   },
+   "tile": [
+    12,
+    950,
+    267
+   ],
+   "bytes": 464583,
+   "gz": 164407,
+   "fallback": null,
+   "counts": {
+    "buildings": 70,
+    "buildings_ms": 8230,
+    "roads": 422,
+    "stations": 0,
+    "markets": 1,
+    "landmarks": 5
+   },
+   "sources": [
+    "h3_osm_vietnam",
+    "etopo",
+    "h3_ms_buildings",
+    "game_ghsl_height_100m"
+   ]
+  },
+  {
+   "id": "tan-an",
+   "name": "Tân An",
+   "name_en": null,
+   "kind": "centre",
+   "province": "Tây Ninh",
+   "state_abbr": "TNI",
+   "former": "Long An",
+   "lat": 10.5358991,
+   "lon": 106.4137494,
+   "half_m": 1500,
+   "bounds": [
+    106.40003,
+    10.52241,
+    106.42747,
+    10.54939
+   ],
+   "map": {
+    "x": 4432.8,
+    "y": 7358.6
+   },
+   "tile": [
+    12,
+    1108,
+    1839
+   ],
+   "bytes": 831164,
+   "gz": 296789,
+   "fallback": null,
+   "counts": {
+    "buildings": 72,
+    "buildings_ms": 15544,
+    "roads": 524,
+    "stations": 0,
+    "markets": 4,
+    "landmarks": 1
+   },
+   "sources": [
+    "h3_osm_vietnam",
+    "etopo",
+    "h3_ms_buildings",
+    "game_ghsl_height_100m"
+   ]
+  },
+  {
+   "id": "vinh-long",
+   "name": "Vĩnh Long",
+   "name_en": null,
+   "kind": "centre",
+   "province": "Vĩnh Long",
+   "state_abbr": "VLO",
+   "former": "Vĩnh Long",
+   "lat": 10.253645,
+   "lon": 105.9722855,
+   "half_m": 1500,
+   "bounds": [
+    105.95858,
+    10.24016,
+    105.98599,
+    10.26713
+   ],
+   "map": {
+    "x": 4191.3,
+    "y": 7515.6
+   },
+   "tile": [
+    12,
+    1047,
+    1878
+   ],
+   "bytes": 637115,
+   "gz": 224769,
+   "fallback": null,
+   "counts": {
+    "buildings": 237,
+    "buildings_ms": 11023,
+    "roads": 511,
+    "stations": 0,
+    "markets": 4,
+    "landmarks": 4
+   },
+   "sources": [
+    "h3_osm_vietnam",
+    "etopo",
+    "h3_ms_buildings",
+    "game_ghsl_height_100m"
+   ]
+  },
+  {
+   "id": "dien-bien-phu",
+   "name": "Điện Biên Phủ",
+   "name_en": null,
+   "kind": "centre",
+   "province": "Điện Biên",
+   "state_abbr": "DBI",
+   "former": "Điện Biên",
+   "lat": 21.3860657,
+   "lon": 103.023021,
+   "half_m": 1500,
+   "bounds": [
+    103.00853,
+    21.37258,
+    103.03751,
+    21.39956
+   ],
+   "map": {
+    "x": 2664.4,
+    "y": 1301.4
+   },
+   "tile": [
+    12,
+    666,
+    325
+   ],
+   "bytes": 417813,
+   "gz": 150188,
+   "fallback": null,
+   "counts": {
+    "buildings": 165,
+    "buildings_ms": 7057,
+    "roads": 540,
+    "stations": 0,
+    "markets": 1,
+    "landmarks": 8
+   },
+   "sources": [
+    "h3_osm_vietnam",
+    "etopo",
+    "h3_ms_buildings",
+    "game_ghsl_height_100m"
+   ]
+  },
+  {
+   "id": "dn",
+   "name": "Đà Nẵng",
+   "name_en": "Da Nang",
+   "kind": "centre",
+   "province": "Đà Nẵng",
+   "state_abbr": "DNA",
+   "former": "Đà Nẵng",
+   "lat": 16.0611553,
+   "lon": 108.2272151,
+   "half_m": 2500,
+   "bounds": [
+    108.20382,
+    16.03867,
+    108.25061,
+    16.08364
+   ],
+   "map": {
+    "x": 5391.87,
+    "y": 4273.54
+   },
+   "tile": [
+    12,
+    1347,
+    1068
+   ],
+   "bytes": 1039363,
+   "gz": 346758,
+   "fallback": "data/game/dn.json",
+   "counts": {
+    "buildings": 3338,
+    "buildings_ms": 15033,
+    "roads": 2704,
+    "stations": 1,
+    "markets": 22,
+    "landmarks": 20
+   },
+   "sources": [
+    "h3_osm_vietnam",
+    "etopo",
+    "wikidata",
+    "h3_ms_buildings",
+    "game_ghsl_height_100m"
+   ]
+  },
+  {
+   "id": "buon-ma-thuot",
+   "name": "Buôn Ma Thuột",
+   "name_en": null,
+   "kind": "centre",
+   "province": "Đắk Lắk",
+   "state_abbr": "DLA",
+   "former": "Đắk Lắk",
+   "lat": 12.6674704,
+   "lon": 108.0377076,
+   "half_m": 1500,
+   "bounds": [
+    108.02388,
+    12.65398,
+    108.05153,
+    12.68096
+   ],
+   "map": {
+    "x": 5309.5,
+    "y": 6167.4
+   },
+   "tile": [
+    12,
+    1327,
+    1541
+   ],
+   "bytes": 884727,
+   "gz": 297502,
+   "fallback": null,
+   "counts": {
+    "buildings": 264,
+    "buildings_ms": 15666,
+    "roads": 706,
+    "stations": 0,
+    "markets": 3,
+    "landmarks": 5
+   },
+   "sources": [
+    "h3_osm_vietnam",
+    "etopo",
+    "h3_ms_buildings",
+    "game_ghsl_height_100m"
+   ]
+  },
+  {
+   "id": "bien-hoa",
+   "name": "Biên Hòa",
+   "name_en": null,
+   "kind": "centre",
+   "province": "Đồng Nai",
+   "state_abbr": "DNI",
+   "former": "Đồng Nai",
+   "lat": 10.9447769,
+   "lon": 106.8243529,
+   "half_m": 1500,
+   "bounds": [
+    106.81061,
+    10.93129,
+    106.83809,
+    10.95827
+   ],
+   "map": {
+    "x": 4656.5,
+    "y": 7130.7
+   },
+   "tile": [
+    12,
+    1164,
+    1782
+   ],
+   "bytes": 865978,
+   "gz": 304842,
+   "fallback": null,
+   "counts": {
+    "buildings": 688,
+    "buildings_ms": 14179,
+    "roads": 1002,
+    "stations": 1,
+    "markets": 2,
+    "landmarks": 1
+   },
+   "sources": [
+    "h3_osm_vietnam",
+    "etopo",
+    "h3_ms_buildings",
+    "game_ghsl_height_100m"
+   ]
+  },
+  {
+   "id": "my-tho",
+   "name": "Mỹ Tho",
+   "name_en": null,
+   "kind": "centre",
+   "province": "Đồng Tháp",
+   "state_abbr": "DTH",
+   "former": "Tiền Giang",
+   "lat": 10.3601178,
+   "lon": 106.3598762,
+   "half_m": 1500,
+   "bounds": [
+    106.34616,
+    10.34663,
+    106.37359,
+    10.37361
+   ],
+   "map": {
+    "x": 4403.5,
+    "y": 7456.3
+   },
+   "tile": [
+    12,
+    1100,
+    1864
+   ],
+   "bytes": 1027820,
+   "gz": 347314,
+   "fallback": null,
+   "counts": {
+    "buildings": 234,
+    "buildings_ms": 19692,
+    "roads": 663,
+    "stations": 0,
+    "markets": 4,
+    "landmarks": 5
+   },
+   "sources": [
+    "h3_osm_vietnam",
+    "etopo",
+    "h3_ms_buildings",
+    "game_ghsl_height_100m"
+   ]
+  },
+  {
+   "id": "truong-sa",
+   "name": "Quần đảo Trường Sa",
+   "name_en": null,
+   "kind": "island",
+   "province": "Khánh Hòa",
+   "state_abbr": "KHO",
+   "former": null,
+   "lat": 8.6446731,
+   "lon": 111.9199593,
+   "half_m": 1500,
+   "bounds": [
+    111.90631,
+    8.63118,
+    111.9336,
+    8.65816
+   ],
+   "map": {
+    "x": 7474.0,
+    "y": 8361.4
+   },
+   "tile": [
+    12,
+    1868,
+    2090
+   ],
+   "bytes": 14078,
+   "gz": 6269,
+   "fallback": null,
+   "counts": {
+    "buildings": 110,
+    "buildings_ms": 0,
+    "roads": 2,
+    "stations": 0,
+    "markets": 0,
+    "landmarks": 4
+   },
+   "sources": [
+    "game_osm_islands",
+    "etopo",
+    "wikidata",
+    "game_ghsl_height_100m"
+   ]
+  },
+  {
+   "id": "hoang-sa",
+   "name": "Quần đảo Hoàng Sa",
+   "name_en": null,
+   "kind": "island",
+   "province": "Đà Nẵng",
+   "state_abbr": "DNA",
+   "former": null,
+   "lat": 16.5371914,
+   "lon": 111.6068905,
+   "half_m": 1500,
+   "bounds": [
+    111.59282,
+    16.5237,
+    111.62096,
+    16.55068
+   ],
+   "map": {
+    "x": 7183.2,
+    "y": 3974.2
+   },
+   "tile": [
+    12,
+    1795,
+    993
+   ],
+   "bytes": 9914,
+   "gz": 4464,
+   "fallback": null,
+   "counts": {
+    "buildings": 47,
+    "buildings_ms": 0,
+    "roads": 5,
+    "stations": 0,
+    "markets": 0,
+    "landmarks": 1
+   },
+   "sources": [
+    "game_osm_islands",
+    "etopo",
+    "wikidata",
+    "game_ghsl_height_100m"
+   ]
+  },
+  {
+   "id": "long-xuyen",
+   "name": "Long Xuyên",
+   "name_en": null,
+   "kind": "seat",
+   "province": "An Giang",
+   "state_abbr": "AGI",
+   "former": "An Giang",
+   "lat": 10.3863165,
+   "lon": 105.4351775,
+   "half_m": 1000,
+   "bounds": [
+    105.42603,
+    10.37732,
+    105.44432,
+    10.39531
+   ],
+   "map": {
+    "x": 3897.3,
+    "y": 7441.5
+   },
+   "tile": [
+    12,
+    974,
+    1860
+   ],
+   "bytes": 292872,
+   "gz": 105624,
+   "fallback": null,
+   "counts": {
+    "buildings": 1862,
+    "buildings_ms": 3210,
+    "roads": 247,
+    "stations": 0,
+    "markets": 1,
+    "landmarks": 2
+   },
+   "sources": [
+    "h3_osm_vietnam",
+    "etopo",
+    "h3_ms_buildings",
+    "game_ghsl_height_100m"
+   ]
+  },
+  {
+   "id": "bac-ninh",
+   "name": "Bắc Ninh",
+   "name_en": null,
+   "kind": "seat",
+   "province": "Bắc Ninh",
+   "state_abbr": "BNI",
+   "former": "Bắc Ninh",
+   "lat": 21.1861325,
+   "lon": 106.076404,
+   "half_m": 1000,
+   "bounds": [
+    106.06676,
+    21.17714,
+    106.08605,
+    21.19513
+   ],
+   "map": {
+    "x": 4246.1,
+    "y": 1423.5
+   },
+   "tile": [
+    12,
+    1061,
+    355
+   ],
+   "bytes": 209722,
+   "gz": 72068,
+   "fallback": null,
+   "counts": {
+    "buildings": 3885,
+    "buildings_ms": 0,
+    "roads": 397,
+    "stations": 1,
+    "markets": 3,
+    "landmarks": 3
+   },
+   "sources": [
+    "h3_osm_vietnam",
+    "etopo",
+    "game_ghsl_height_100m"
+   ]
+  },
+  {
+   "id": "bac-lieu",
+   "name": "Bạc Liêu",
+   "name_en": null,
+   "kind": "seat",
+   "province": "Cà Mau",
+   "state_abbr": "CMA",
+   "former": "Bạc Liêu",
+   "lat": 9.2940892,
+   "lon": 105.7278198,
+   "half_m": 1000,
+   "bounds": [
+    105.71871,
+    9.2851,
+    105.73693,
+    9.30308
+   ],
+   "map": {
+    "x": 4056.7,
+    "y": 8047.9
+   },
+   "tile": [
+    12,
+    1014,
+    2011
+   ],
+   "bytes": 321366,
+   "gz": 118795,
+   "fallback": null,
+   "counts": {
+    "buildings": 154,
+    "buildings_ms": 5354,
+    "roads": 338,
+    "stations": 0,
+    "markets": 3,
+    "landmarks": 0
+   },
+   "sources": [
+    "h3_osm_vietnam",
+    "etopo",
+    "h3_ms_buildings",
+    "game_ghsl_height_100m"
+   ]
+  },
+  {
+   "id": "soc-trang",
+   "name": "Sóc Trăng",
+   "name_en": null,
+   "kind": "seat",
+   "province": "Cần Thơ",
+   "state_abbr": "CTH",
+   "former": "Sóc Trăng",
+   "lat": 9.599944,
+   "lon": 105.9720092,
+   "half_m": 1000,
+   "bounds": [
+    105.96289,
+    9.59095,
+    105.98113,
+    9.60894
+   ],
+   "map": {
+    "x": 4191.1,
+    "y": 7878.4
+   },
+   "tile": [
+    12,
+    1047,
+    1969
+   ],
+   "bytes": 341876,
+   "gz": 126292,
+   "fallback": null,
+   "counts": {
+    "buildings": 114,
+    "buildings_ms": 6003,
+    "roads": 256,
+    "stations": 0,
+    "markets": 2,
+    "landmarks": 0
+   },
+   "sources": [
+    "h3_osm_vietnam",
+    "etopo",
+    "h3_ms_buildings",
+    "game_ghsl_height_100m"
+   ]
+  },
+  {
+   "id": "vi-thanh",
+   "name": "Vị Thanh",
+   "name_en": null,
+   "kind": "seat",
+   "province": "Cần Thơ",
+   "state_abbr": "CTH",
+   "former": "Hậu Giang",
+   "lat": 9.7844057,
+   "lon": 105.4701588,
+   "half_m": 1000,
+   "bounds": [
+    105.46103,
+    9.77541,
+    105.47928,
+    9.7934
+   ],
+   "map": {
+    "x": 3915.6,
+    "y": 7775.7
+   },
+   "tile": [
+    12,
+    978,
+    1943
+   ],
+   "bytes": 207436,
+   "gz": 76473,
+   "fallback": null,
+   "counts": {
+    "buildings": 1,
+    "buildings_ms": 3855,
+    "roads": 142,
+    "stations": 0,
+    "markets": 0,
+    "landmarks": 0
+   },
+   "sources": [
+    "h3_osm_vietnam",
+    "etopo",
+    "h3_ms_buildings",
+    "game_ghsl_height_100m"
+   ]
+  },
+  {
+   "id": "pleiku",
+   "name": "Pleiku",
+   "name_en": null,
+   "kind": "seat",
+   "province": "Gia Lai",
+   "state_abbr": "GLA",
+   "former": "Gia Lai",
+   "lat": 13.9833171,
+   "lon": 108.000077,
+   "half_m": 1000,
+   "bounds": [
+    107.99081,
+    13.97432,
+    108.00934,
+    13.99231
+   ],
+   "map": {
+    "x": 5282.1,
+    "y": 5434.1
+   },
+   "tile": [
+    12,
+    1320,
+    1358
+   ],
+   "bytes": 358791,
+   "gz": 128256,
+   "fallback": null,
+   "counts": {
+    "buildings": 41,
+    "buildings_ms": 5946,
+    "roads": 387,
+    "stations": 0,
+    "markets": 1,
+    "landmarks": 5
+   },
+   "sources": [
+    "h3_osm_vietnam",
+    "etopo",
+    "h3_ms_buildings",
+    "game_ghsl_height_100m"
+   ]
+  },
+  {
+   "id": "thai-binh",
+   "name": "Thái Bình",
+   "name_en": null,
+   "kind": "seat",
+   "province": "Hưng Yên",
+   "state_abbr": "HYE",
+   "former": "Thái Bình",
+   "lat": 20.4500825,
+   "lon": 106.3400862,
+   "half_m": 1000,
+   "bounds": [
+    106.33049,
+    20.44109,
+    106.34968,
+    20.45908
+   ],
+   "map": {
+    "x": 4383.5,
+    "y": 1832.7
+   },
+   "tile": [
+    12,
+    1095,
+    458
+   ],
+   "bytes": 223237,
+   "gz": 84363,
+   "fallback": null,
+   "counts": {
+    "buildings": 57,
+    "buildings_ms": 3110,
+    "roads": 339,
+    "stations": 0,
+    "markets": 1,
+    "landmarks": 2
+   },
+   "sources": [
+    "h3_osm_vietnam",
+    "etopo",
+    "h3_ms_buildings",
+    "game_ghsl_height_100m"
+   ]
+  },
+  {
+   "id": "hai-duong",
+   "name": "Hải Dương",
+   "name_en": null,
+   "kind": "seat",
+   "province": "Hải Phòng",
+   "state_abbr": "HPH",
+   "former": "Hải Dương",
+   "lat": 20.9410775,
+   "lon": 106.3330468,
+   "half_m": 1000,
+   "bounds": [
+    106.32342,
+    20.93208,
+    106.34268,
+    20.95007
+   ],
+   "map": {
+    "x": 4379.4,
+    "y": 1559.6
+   },
+   "tile": [
+    12,
+    1094,
+    389
+   ],
+   "bytes": 349804,
+   "gz": 123384,
+   "fallback": null,
+   "counts": {
+    "buildings": 809,
+    "buildings_ms": 4998,
+    "roads": 330,
+    "stations": 1,
+    "markets": 2,
+    "landmarks": 2
+   },
+   "sources": [
+    "h3_osm_vietnam",
+    "etopo",
+    "h3_ms_buildings",
+    "game_ghsl_height_100m"
+   ]
+  },
+  {
+   "id": "phan-rang-thap-cham",
+   "name": "Phan Rang–Tháp Chàm",
+   "name_en": null,
+   "kind": "seat",
+   "province": "Khánh Hòa",
+   "state_abbr": "KHO",
+   "former": "Ninh Thuận",
+   "lat": 11.5642551,
+   "lon": 108.9886185,
+   "half_m": 1000,
+   "bounds": [
+    108.97944,
+    11.55526,
+    108.9978,
+    11.57325
+   ],
+   "map": {
+    "x": 5833.0,
+    "y": 6775.4
+   },
+   "tile": [
+    12,
+    1458,
+    1693
+   ],
+   "bytes": 372466,
+   "gz": 134709,
+   "fallback": null,
+   "counts": {
+    "buildings": 265,
+    "buildings_ms": 7026,
+    "roads": 347,
+    "stations": 0,
+    "markets": 2,
+    "landmarks": 1
+   },
+   "sources": [
+    "h3_osm_vietnam",
+    "etopo",
+    "h3_ms_buildings",
+    "game_ghsl_height_100m"
+   ]
+  },
+  {
+   "id": "lao-cai",
+   "name": "Lào Cai",
+   "name_en": null,
+   "kind": "seat",
+   "province": "Lào Cai",
+   "state_abbr": "LCA",
+   "former": "Lào Cai",
+   "lat": 22.485597,
+   "lon": 103.9706692,
+   "half_m": 1000,
+   "bounds": [
+    103.96094,
+    22.4766,
+    103.9804,
+    22.49459
+   ],
+   "map": {
+    "x": 3161.2,
+    "y": 697.0
+   },
+   "tile": [
+    12,
+    790,
+    174
+   ],
+   "bytes": 218587,
+   "gz": 82079,
+   "fallback": null,
+   "counts": {
+    "buildings": 904,
+    "buildings_ms": 3171,
+    "roads": 214,
+    "stations": 1,
+    "markets": 1,
+    "landmarks": 2
+   },
+   "sources": [
+    "h3_osm_vietnam",
+    "etopo",
+    "h3_ms_buildings",
+    "game_ghsl_height_100m"
+   ]
+  },
+  {
+   "id": "gia-nghia",
+   "name": "Gia Nghĩa",
+   "name_en": null,
+   "kind": "seat",
+   "province": "Lâm Đồng",
+   "state_abbr": "LDO",
+   "former": "Đắk Nông",
+   "lat": 12.0043184,
+   "lon": 107.6907728,
+   "half_m": 1000,
+   "bounds": [
+    107.68158,
+    11.99533,
+    107.69997,
+    12.01331
+   ],
+   "map": {
+    "x": 5124.7,
+    "y": 6538.4
+   },
+   "tile": [
+    12,
+    1281,
+    1634
+   ],
+   "bytes": 154833,
+   "gz": 58441,
+   "fallback": null,
+   "counts": {
+    "buildings": 122,
+    "buildings_ms": 2587,
+    "roads": 158,
+    "stations": 0,
+    "markets": 1,
+    "landmarks": 0
+   },
+   "sources": [
+    "h3_osm_vietnam",
+    "etopo",
+    "h3_ms_buildings",
+    "game_ghsl_height_100m"
+   ]
+  },
+  {
+   "id": "phan-thiet",
+   "name": "Phan Thiết",
+   "name_en": null,
+   "kind": "seat",
+   "province": "Lâm Đồng",
+   "state_abbr": "LDO",
+   "former": "Bình Thuận",
+   "lat": 10.9289621,
+   "lon": 108.1020957,
+   "half_m": 1000,
+   "bounds": [
+    108.09294,
+    10.91997,
+    108.11126,
+    10.93796
+   ],
+   "map": {
+    "x": 5354.1,
+    "y": 7134.6
+   },
+   "tile": [
+    12,
+    1338,
+    1783
+   ],
+   "bytes": 419771,
+   "gz": 151357,
+   "fallback": null,
+   "counts": {
+    "buildings": 320,
+    "buildings_ms": 7014,
+    "roads": 360,
+    "stations": 0,
+    "markets": 3,
+    "landmarks": 13
+   },
+   "sources": [
+    "h3_osm_vietnam",
+    "etopo",
+    "h3_ms_buildings",
+    "game_ghsl_height_100m"
+   ]
+  },
+  {
+   "id": "nam-dinh",
+   "name": "Nam Định",
+   "name_en": null,
+   "kind": "seat",
+   "province": "Ninh Bình",
+   "state_abbr": "NBI",
+   "former": "Nam Định",
+   "lat": 20.4339171,
+   "lon": 106.1773475,
+   "half_m": 1000,
+   "bounds": [
+    106.16775,
+    20.42492,
+    106.18694,
+    20.44291
+   ],
+   "map": {
+    "x": 4298.8,
+    "y": 1841.8
+   },
+   "tile": [
+    12,
+    1074,
+    460
+   ],
+   "bytes": 393209,
+   "gz": 143711,
+   "fallback": null,
+   "counts": {
+    "buildings": 146,
+    "buildings_ms": 5980,
+    "roads": 274,
+    "stations": 0,
+    "markets": 3,
+    "landmarks": 1
+   },
+   "sources": [
+    "h3_osm_vietnam",
+    "etopo",
+    "h3_ms_buildings",
+    "game_ghsl_height_100m"
+   ]
+  },
+  {
+   "id": "phu-ly",
+   "name": "Phủ Lý",
+   "name_en": null,
+   "kind": "seat",
+   "province": "Ninh Bình",
+   "state_abbr": "NBI",
+   "former": "Hà Nam",
+   "lat": 20.545222,
+   "lon": 105.9121966,
+   "half_m": 1000,
+   "bounds": [
+    105.90259,
+    20.53623,
+    105.9218,
+    20.55422
+   ],
+   "map": {
+    "x": 4160.8,
+    "y": 1779.9
+   },
+   "tile": [
+    12,
+    1040,
+    444
+   ],
+   "bytes": 333537,
+   "gz": 118426,
+   "fallback": null,
+   "counts": {
+    "buildings": 147,
+    "buildings_ms": 6183,
+    "roads": 349,
+    "stations": 1,
+    "markets": 2,
+    "landmarks": 1
+   },
+   "sources": [
+    "h3_osm_vietnam",
+    "etopo",
+    "h3_ms_buildings",
+    "game_ghsl_height_100m"
+   ]
+  },
+  {
+   "id": "hoa-binh",
+   "name": "Hòa Bình",
+   "name_en": null,
+   "kind": "seat",
+   "province": "Phú Thọ",
+   "state_abbr": "PTH",
+   "former": "Hòa Bình",
+   "lat": 20.8171593,
+   "lon": 105.3375207,
+   "half_m": 1000,
+   "bounds": [
+    105.3279,
+    20.80817,
+    105.34714,
+    20.82615
+   ],
+   "map": {
+    "x": 3862.3,
+    "y": 1628.1
+   },
+   "tile": [
+    12,
+    965,
+    407
+   ],
+   "bytes": 85757,
+   "gz": 35108,
+   "fallback": null,
+   "counts": {
+    "buildings": 197,
+    "buildings_ms": 1178,
+    "roads": 157,
+    "stations": 0,
+    "markets": 1,
+    "landmarks": 2
+   },
+   "sources": [
+    "h3_osm_vietnam",
+    "etopo",
+    "h3_ms_buildings",
+    "game_ghsl_height_100m"
+   ]
+  },
+  {
+   "id": "vinh-yen",
+   "name": "Vĩnh Yên",
+   "name_en": null,
+   "kind": "seat",
+   "province": "Phú Thọ",
+   "state_abbr": "PTH",
+   "former": "Vĩnh Phúc",
+   "lat": 21.3088726,
+   "lon": 105.6048421,
+   "half_m": 1000,
+   "bounds": [
+    105.59519,
+    21.29988,
+    105.6145,
+    21.31787
+   ],
+   "map": {
+    "x": 4001.7,
+    "y": 1355.1
+   },
+   "tile": [
+    12,
+    1000,
+    338
+   ],
+   "bytes": 229364,
+   "gz": 85702,
+   "fallback": null,
+   "counts": {
+    "buildings": 50,
+    "buildings_ms": 3845,
+    "roads": 328,
+    "stations": 1,
+    "markets": 1,
+    "landmarks": 1
+   },
+   "sources": [
+    "h3_osm_vietnam",
+    "etopo",
+    "h3_ms_buildings",
+    "game_ghsl_height_100m"
+   ]
+  },
+  {
+   "id": "kon-tum",
+   "name": "Kon Tum",
+   "name_en": null,
+   "kind": "seat",
+   "province": "Quảng Ngãi",
+   "state_abbr": "QNG",
+   "former": "Kon Tum",
+   "lat": 14.3545481,
+   "lon": 108.0075005,
+   "half_m": 1000,
+   "bounds": [
+    107.99822,
+    14.34555,
+    108.01678,
+    14.36354
+   ],
+   "map": {
+    "x": 5284.1,
+    "y": 5227.0
+   },
+   "tile": [
+    12,
+    1321,
+    1306
+   ],
+   "bytes": 431220,
+   "gz": 145019,
+   "fallback": null,
+   "counts": {
+    "buildings": 1452,
+    "buildings_ms": 6708,
+    "roads": 294,
+    "stations": 0,
+    "markets": 2,
+    "landmarks": 3
+   },
+   "sources": [
+    "h3_osm_vietnam",
+    "etopo",
+    "h3_ms_buildings",
+    "game_ghsl_height_100m"
+   ]
+  },
+  {
+   "id": "dong-ha",
+   "name": "Đông Hà",
+   "name_en": null,
+   "kind": "seat",
+   "province": "Quảng Trị",
+   "state_abbr": "QTR",
+   "former": "Quảng Trị",
+   "lat": 16.8162937,
+   "lon": 107.1003372,
+   "half_m": 1000,
+   "bounds": [
+    107.09094,
+    16.8073,
+    107.10973,
+    16.82529
+   ],
+   "map": {
+    "x": 4789.9,
+    "y": 3856.9
+   },
+   "tile": [
+    12,
+    1197,
+    964
+   ],
+   "bytes": 417212,
+   "gz": 151342,
+   "fallback": null,
+   "counts": {
+    "buildings": 40,
+    "buildings_ms": 7865,
+    "roads": 400,
+    "stations": 0,
+    "markets": 1,
+    "landmarks": 3
+   },
+   "sources": [
+    "h3_osm_vietnam",
+    "etopo",
+    "h3_ms_buildings",
+    "game_ghsl_height_100m"
+   ]
+  },
+  {
+   "id": "ba-ria",
+   "name": "Bà Rịa",
+   "name_en": null,
+   "kind": "seat",
+   "province": "TP. Hồ Chí Minh",
+   "state_abbr": "HCM",
+   "former": "Bà Rịa–Vũng Tàu",
+   "lat": 10.4961807,
+   "lon": 107.1685613,
+   "half_m": 1000,
+   "bounds": [
+    107.15942,
+    10.48719,
+    107.17771,
+    10.50517
+   ],
+   "map": {
+    "x": 4845.8,
+    "y": 7379.1
+   },
+   "tile": [
+    12,
+    1211,
+    1844
+   ],
+   "bytes": 285483,
+   "gz": 108285,
+   "fallback": null,
+   "counts": {
+    "buildings": 265,
+    "buildings_ms": 5049,
+    "roads": 336,
+    "stations": 0,
+    "markets": 3,
+    "landmarks": 4
+   },
+   "sources": [
+    "h3_osm_vietnam",
+    "etopo",
+    "h3_ms_buildings",
+    "game_ghsl_height_100m"
+   ]
+  },
+  {
+   "id": "thu-dau-mot",
+   "name": "Thủ Dầu Một",
+   "name_en": null,
+   "kind": "seat",
+   "province": "TP. Hồ Chí Minh",
+   "state_abbr": "HCM",
+   "former": "Bình Dương",
+   "lat": 10.9804515,
+   "lon": 106.6519087,
+   "half_m": 1000,
+   "bounds": [
+    106.64275,
+    10.97146,
+    106.66107,
+    10.98944
+   ],
+   "map": {
+    "x": 4562.3,
+    "y": 7111.2
+   },
+   "tile": [
+    12,
+    1140,
+    1777
+   ],
+   "bytes": 428049,
+   "gz": 151778,
+   "fallback": null,
+   "counts": {
+    "buildings": 45,
+    "buildings_ms": 8591,
+    "roads": 409,
+    "stations": 0,
+    "markets": 2,
+    "landmarks": 2
+   },
+   "sources": [
+    "h3_osm_vietnam",
+    "etopo",
+    "h3_ms_buildings",
+    "game_ghsl_height_100m"
+   ]
+  },
+  {
+   "id": "bac-kan",
+   "name": "Bắc Kạn",
+   "name_en": null,
+   "kind": "seat",
+   "province": "Thái Nguyên",
+   "state_abbr": "TNG",
+   "former": "Bắc Kạn",
+   "lat": 22.1469252,
+   "lon": 105.8347258,
+   "half_m": 1000,
+   "bounds": [
+    105.82502,
+    22.13793,
+    105.84444,
+    22.15592
+   ],
+   "map": {
+    "x": 4121.2,
+    "y": 889.9
+   },
+   "tile": [
+    12,
+    1030,
+    222
+   ],
+   "bytes": 176986,
+   "gz": 65950,
+   "fallback": null,
+   "counts": {
+    "buildings": 46,
+    "buildings_ms": 3160,
+    "roads": 219,
+    "stations": 0,
+    "markets": 2,
+    "landmarks": 0
+   },
+   "sources": [
+    "h3_osm_vietnam",
+    "etopo",
+    "h3_ms_buildings",
+    "game_ghsl_height_100m"
+   ]
+  },
+  {
+   "id": "ha-giang",
+   "name": "Hà Giang",
+   "name_en": null,
+   "kind": "seat",
+   "province": "Tuyên Quang",
+   "state_abbr": "TQU",
+   "former": "Hà Giang",
+   "lat": 22.8233492,
+   "lon": 104.9834978,
+   "half_m": 1000,
+   "bounds": [
+    104.97374,
+    22.81436,
+    104.99325,
+    22.83234
+   ],
+   "map": {
+    "x": 3683.8,
+    "y": 513.6
+   },
+   "tile": [
+    12,
+    920,
+    128
+   ],
+   "bytes": 24757,
+   "gz": 10926,
+   "fallback": null,
+   "counts": {
+    "buildings": 133,
+    "buildings_ms": 0,
+    "roads": 220,
+    "stations": 0,
+    "markets": 3,
+    "landmarks": 5
+   },
+   "sources": [
+    "h3_osm_vietnam",
+    "etopo",
+    "game_ghsl_height_100m"
+   ]
+  },
+  {
+   "id": "tay-ninh",
+   "name": "Tây Ninh",
+   "name_en": null,
+   "kind": "seat",
+   "province": "Tây Ninh",
+   "state_abbr": "TNI",
+   "former": "Tây Ninh",
+   "lat": 11.3099704,
+   "lon": 106.0982126,
+   "half_m": 1000,
+   "bounds": [
+    106.08904,
+    11.30098,
+    106.10738,
+    11.31896
+   ],
+   "map": {
+    "x": 4260.0,
+    "y": 6928.5
+   },
+   "tile": [
+    12,
+    1065,
+    1732
+   ],
+   "bytes": 278582,
+   "gz": 105001,
+   "fallback": null,
+   "counts": {
+    "buildings": 156,
+    "buildings_ms": 4775,
+    "roads": 251,
+    "stations": 0,
+    "markets": 0,
+    "landmarks": 2
+   },
+   "sources": [
+    "h3_osm_vietnam",
+    "etopo",
+    "h3_ms_buildings",
+    "game_ghsl_height_100m"
+   ]
+  },
+  {
+   "id": "ben-tre",
+   "name": "Bến Tre",
+   "name_en": null,
+   "kind": "seat",
+   "province": "Vĩnh Long",
+   "state_abbr": "VLO",
+   "former": "Bến Tre",
+   "lat": 10.2414275,
+   "lon": 106.3759161,
+   "half_m": 1000,
+   "bounds": [
+    106.36678,
+    10.23243,
+    106.38505,
+    10.25042
+   ],
+   "map": {
+    "x": 4412.4,
+    "y": 7522.2
+   },
+   "tile": [
+    12,
+    1103,
+    1880
+   ],
+   "bytes": 398478,
+   "gz": 139559,
+   "fallback": null,
+   "counts": {
+    "buildings": 58,
+    "buildings_ms": 7498,
+    "roads": 396,
+    "stations": 0,
+    "markets": 4,
+    "landmarks": 5
+   },
+   "sources": [
+    "h3_osm_vietnam",
+    "etopo",
+    "h3_ms_buildings",
+    "game_ghsl_height_100m"
+   ]
+  },
+  {
+   "id": "tra-vinh",
+   "name": "Trà Vinh",
+   "name_en": null,
+   "kind": "seat",
+   "province": "Vĩnh Long",
+   "state_abbr": "VLO",
+   "former": "Trà Vinh",
+   "lat": 9.9471551,
+   "lon": 106.3422019,
+   "half_m": 1000,
+   "bounds": [
+    106.33307,
+    9.93816,
+    106.35133,
+    9.95615
+   ],
+   "map": {
+    "x": 4394.2,
+    "y": 7685.6
+   },
+   "tile": [
+    12,
+    1098,
+    1921
+   ],
+   "bytes": 285239,
+   "gz": 99914,
+   "fallback": null,
+   "counts": {
+    "buildings": 1,
+    "buildings_ms": 5394,
+    "roads": 170,
+    "stations": 0,
+    "markets": 0,
+    "landmarks": 0
+   },
+   "sources": [
+    "h3_osm_vietnam",
+    "etopo",
+    "h3_ms_buildings",
+    "game_ghsl_height_100m"
+   ]
+  },
+  {
+   "id": "tam-ky",
+   "name": "Tam Kỳ",
+   "name_en": null,
+   "kind": "seat",
+   "province": "Đà Nẵng",
+   "state_abbr": "DNA",
+   "former": "Quảng Nam",
+   "lat": 15.5736774,
+   "lon": 108.4741137,
+   "half_m": 1000,
+   "bounds": [
+    108.46478,
+    15.56468,
+    108.48345,
+    15.58267
+   ],
+   "map": {
+    "x": 5526.5,
+    "y": 4544.1
+   },
+   "tile": [
+    12,
+    1381,
+    1136
+   ],
+   "bytes": 290096,
+   "gz": 104033,
+   "fallback": null,
+   "counts": {
+    "buildings": 5998,
+    "buildings_ms": 0,
+    "roads": 235,
+    "stations": 0,
+    "markets": 0,
+    "landmarks": 2
+   },
+   "sources": [
+    "h3_osm_vietnam",
+    "etopo",
+    "game_ghsl_height_100m"
+   ]
+  },
+  {
+   "id": "tuy-hoa",
+   "name": "Tuy Hòa",
+   "name_en": null,
+   "kind": "seat",
+   "province": "Đắk Lắk",
+   "state_abbr": "DLA",
+   "former": "Phú Yên",
+   "lat": 13.0954831,
+   "lon": 109.320985,
+   "half_m": 1000,
+   "bounds": [
+    109.31175,
+    13.08649,
+    109.33022,
+    13.10448
+   ],
+   "map": {
+    "x": 6000.3,
+    "y": 5920.0
+   },
+   "tile": [
+    12,
+    1500,
+    1480
+   ],
+   "bytes": 163537,
+   "gz": 58133,
+   "fallback": null,
+   "counts": {
+    "buildings": 99,
+    "buildings_ms": 2279,
+    "roads": 127,
+    "stations": 0,
+    "markets": 1,
+    "landmarks": 1
+   },
+   "sources": [
+    "h3_osm_vietnam",
+    "etopo",
+    "h3_ms_buildings",
+    "game_ghsl_height_100m"
+   ]
+  },
+  {
+   "id": "dong-xoai",
+   "name": "Đồng Xoài",
+   "name_en": null,
+   "kind": "seat",
+   "province": "Đồng Nai",
+   "state_abbr": "DNI",
+   "former": "Bình Phước",
+   "lat": 11.5350152,
+   "lon": 106.8833188,
+   "half_m": 1000,
+   "bounds": [
+    106.87414,
+    11.52602,
+    106.8925,
+    11.54401
+   ],
+   "map": {
+    "x": 4687.3,
+    "y": 6802.3
+   },
+   "tile": [
+    12,
+    1171,
+    1700
+   ],
+   "bytes": 187759,
+   "gz": 71117,
+   "fallback": null,
+   "counts": {
+    "buildings": 28,
+    "buildings_ms": 3406,
+    "roads": 186,
+    "stations": 0,
+    "markets": 0,
+    "landmarks": 0
+   },
+   "sources": [
+    "h3_osm_vietnam",
+    "etopo",
+    "h3_ms_buildings",
+    "game_ghsl_height_100m"
+   ]
+  },
+  {
+   "id": "cao-lanh",
+   "name": "Cao Lãnh",
+   "name_en": null,
+   "kind": "seat",
+   "province": "Đồng Tháp",
+   "state_abbr": "DTH",
+   "former": "Đồng Tháp",
+   "lat": 10.4602028,
+   "lon": 105.6328923,
+   "half_m": 1000,
+   "bounds": [
+    105.62375,
+    10.45121,
+    105.64204,
+    10.4692
+   ],
+   "map": {
+    "x": 4005.6,
+    "y": 7400.7
+   },
+   "tile": [
+    12,
+    1001,
+    1850
+   ],
+   "bytes": 280676,
+   "gz": 104632,
+   "fallback": null,
+   "counts": {
+    "buildings": 44,
+    "buildings_ms": 5105,
+    "roads": 247,
+    "stations": 0,
+    "markets": 4,
+    "landmarks": 1
+   },
+   "sources": [
+    "h3_osm_vietnam",
+    "etopo",
+    "h3_ms_buildings",
+    "game_ghsl_height_100m"
+   ]
+  }
+ ]
+}

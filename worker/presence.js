@@ -3,7 +3,9 @@
 // greetings are small integers. Rooms use the hibernatable WebSocket API (a sleeping room costs nothing).
 // Nothing here stores or logs an identity: the counter only keeps numbers per room and per home province.
 
-export const ROOMS = ["hcm", "hn", "dn"];
+import manifest from "../web/data/game/manifest.json" with { type: "json" };
+// one room per role-play scene (G2: the 65 scenes of web/data/game/manifest.json, bundled in at deploy)
+export const ROOMS = manifest.cities.map((c) => c.id);
 // the 34 provinces of 2025 (web/data/states.json abbr; tests/test check it)
 export const PROVINCES = ["AGI", "BNI", "CMA", "CTH", "CBA", "DNA", "DLA", "DBI", "DNI", "DTH", "GLA", "HN", "HTI", "HPH", "HUE",
   "HYE", "KHO", "LCH", "LDO", "LSO", "LCA", "NAN", "NBI", "PTH", "QNG", "QNI", "QTR", "SLA", "TNI", "TNG", "THO", "HCM", "TQU", "VLO"];

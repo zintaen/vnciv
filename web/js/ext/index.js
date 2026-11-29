@@ -18,8 +18,8 @@ const MODULES = ["./intro/index.js", "./cityView/index.js", "./advisors/index.js
   "./h3/index.js", "./game/index.js"]; // the detailed grid (phase I-3): off by default, loads nothing until switched on
 // Not needed for the first screens (opt-in: the detailed grid is off by default, the role-play mode is a menu item):
 // fetched only once the rest is installed and the page is idle, so they don't compete with the first load. A link
-// that names one (#layers=…h3, h3t=…) loads it with the rest; keys of a late module wait in the hash meanwhile.
-const LATE = { "./h3/index.js": /[#&](layers=[^&]*\bh3\b|h3t=)/, "./game/index.js": null };
+// that names one (#layers=…h3, h3t=…, game=…) loads it with the rest; keys of a late module wait in the hash meanwhile.
+const LATE = { "./h3/index.js": /[#&](layers=[^&]*\bh3\b|h3t=)/, "./game/index.js": /[#&]game=/ };
 
 export async function installExtensions(app, list = MODULES, done = null) {
   const hash = typeof location === "undefined" ? "" : location.hash.replace(/%2C/gi, ","); // (the app writes layers=a%2Cb)

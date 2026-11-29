@@ -2,7 +2,9 @@
 // Everything that moves is a function of (time, seed), like the 2D layers: the same second shows the same scene on
 // every screen, and nothing accumulates state frame to frame.
 
-export const CITIES = ["hcm", "hn", "dn"];
+export const CITIES = ["hcm", "hn", "dn"]; // the scenes served with the site (G2's manifest lists all 65)
+/** A scene id as the manifest writes them (a slug); checked against the manifest before use. */
+export const cityId = (v) => (typeof v === "string" && /^[a-z0-9][a-z0-9-]{1,39}$/.test(v) ? v : null);
 export const STORE = "vnciv-game";
 
 // --- the avatar look: 6 hex digits [hair, outfit, hat, skin, colour, build] ----------------------------------------
@@ -37,7 +39,7 @@ export function nameOk(s) {
 export function loadSave(storage) {
   try {
     const s = JSON.parse(storage?.getItem(STORE) || "null");
-    if (s && s.v === 1) return { char: s.char || null, stamps: s.stamps || {}, city: CITIES.includes(s.city) ? s.city : null };
+    if (s && s.v === 1) return { char: s.char || null, stamps: s.stamps || {}, city: cityId(s.city) };
   } catch { /* blocked or broken: start fresh */ }
   return { char: null, stamps: {}, city: null };
 }
@@ -234,4 +236,162 @@ export function ringArea(flat, from = 0) {
     a += flat[from + i * 2] * flat[from + j * 2 + 1] - flat[from + j * 2] * flat[from + i * 2 + 1];
   }
   return a / 2;
+}
+
+// --- G1: where to start, the link key -------------------------------------------------------------------------------
+/** The scene of a home province (states.json abbr): its administrative centre in the manifest (kind "centre"). */
+export function homeCity(cities, abbr) {
+  return (cities || []).find((c) => c.kind === "centre" && c.state_abbr === abbr)?.id || null;
+}
+/**
+ * Which scene to open (cities = manifest.cities): a link's game=<id> first, then the last scene played, then the
+ * character's home province centre; null = ask (a picker). A first visit (no character yet) never guesses from the map.
+ */
+export function startCity({ link, save, cities }) {
+  const ok = (id) => !!id && (cities || []).some((c) => c.id === id);
+  if (ok(link)) return link;
+  if (!save?.char) return null;
+  if (ok(save.city)) return save.city;
+  return homeCity(cities, save.char.home);
+}
+/** game=<id> in a location hash (#…&game=hn), or null. */
+export function hashCity(hash) {
+  return cityId(new URLSearchParams(String(hash || "").replace(/^#/, "")).get("game"));
+}
+/** Travel legs from scene `from` (travel.json legs, undirected) to other scenes in `cities`: [{leg, to, path [[x, y], …]}]. */
+export function legsFrom(legs, from, cities) {
+  const ids = new Set((cities || []).map((c) => c.id)), order = { rail: 0, road: 1, ferry: 2, air: 3 };
+  return (legs || []).filter((l) => (l.a === from || l.b === from) && ids.has(l.a === from ? l.b : l.a))
+    .map((leg) => {
+      const pts = [];
+      for (let i = 0; i + 1 < (leg.path || []).length; i += 2) pts.push([leg.path[i], leg.path[i + 1]]);
+      if (leg.b === from) pts.reverse();
+      return { leg, to: leg.a === from ? leg.b : leg.a, path: pts };
+    })
+    .sort((a, b) => (order[a.leg.mode] ?? 9) - (order[b.leg.mode] ?? 9) || a.leg.km - b.leg.km);
+}
+/** Map units (atlas, y south) → a scene's local metres (x east, y north). */
+export function toLocal(city, x, y) {
+  const m = city.map.m_per_unit || 200;
+  return [(x - city.map.x) * m, (city.map.y - y) * m];
+}
+/** The hash with game=<id> set (id) or removed (null); other keys kept in their order. */
+export function withGame(hash, id) {
+  const p = new URLSearchParams(String(hash || "").replace(/^#/, ""));
+  if (id) p.set("game", id); else p.delete("game");
+  const s = p.toString().replace(/%2C/gi, ",");
+  return s ? `#${s}` : "";
+}
+
+// --- G1: buildings as obstacles (walking) and as occluders (the camera) ---------------------------------------------
+/**
+ * A grid over the footprints rows [h_dm, src, x0, y0, …] (cell m): hit(x, y, r) → does a circle of radius r touch a
+ * building; ray(ax, ay, az, bx, by, bz) → the share 0..1 of the segment before it first enters a building below its
+ * roof (1 = clear). Heights from heightOf, so the default-height ones block too.
+ */
+export function blocker(rows, half, cell = 10) {
+  const n = Math.max(1, Math.ceil((2 * half + 2 * cell) / cell)), o = half + cell;
+  const grid = Array.from({ length: n * n }, () => []);
+  const B = [];
+  const ci = (v) => Math.max(0, Math.min(n - 1, Math.floor((v + o) / cell)));
+  rows.forEach((row) => {
+    if (row.length < 8) return;
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (let i = 2; i + 1 < row.length; i += 2) { x0 = Math.min(x0, row[i]); x1 = Math.max(x1, row[i]); y0 = Math.min(y0, row[i + 1]); y1 = Math.max(y1, row[i + 1]); }
+    const k = B.length;
+    B.push({ ring: row.slice(2), h: heightOf(row), x0, y0, x1, y1 });
+    for (let j = ci(y0); j <= ci(y1); j++) for (let i = ci(x0); i <= ci(x1); i++) grid[j * n + i].push(k);
+  });
+  const inRing = (r, x, y) => {
+    let c = false;
+    for (let i = 0, m = r.length >> 1, j = m - 1; i < m; j = i++) {
+      const xi = r[i * 2], yi = r[i * 2 + 1], xj = r[j * 2], yj = r[j * 2 + 1];
+      if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) c = !c;
+    }
+    return c;
+  };
+  const edgeD2 = (r, x, y) => {
+    let best = Infinity;
+    for (let i = 0, m = r.length >> 1, j = m - 1; i < m; j = i++) {
+      const ax = r[j * 2], ay = r[j * 2 + 1], dx = r[i * 2] - ax, dy = r[i * 2 + 1] - ay, L = dx * dx + dy * dy || 1;
+      const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / L)), ex = ax + dx * t - x, ey = ay + dy * t - y;
+      best = Math.min(best, ex * ex + ey * ey);
+    }
+    return best;
+  };
+  let stamp = 0;
+  const seen = new Uint32Array(B.length);
+  function hit(x, y, r = 0.4) {
+    stamp++;
+    for (let j = ci(y - r); j <= ci(y + r); j++) for (let i = ci(x - r); i <= ci(x + r); i++) for (const k of grid[j * n + i]) {
+      if (seen[k] === stamp) continue;
+      seen[k] = stamp;
+      const b = B[k];
+      if (x + r < b.x0 || x - r > b.x1 || y + r < b.y0 || y - r > b.y1) continue;
+      if (inRing(b.ring, x, y) || edgeD2(b.ring, x, y) < r * r) return true;
+    }
+    return false;
+  }
+  function ray(ax, ay, az, bx, by, bz, stepM = 0.8) {
+    const L = Math.hypot(bx - ax, by - ay), steps = Math.max(1, Math.ceil(L / stepM));
+    for (let s = 1; s <= steps; s++) {
+      const f = s / steps, x = ax + (bx - ax) * f, y = ay + (by - ay) * f, z = az + (bz - az) * f;
+      for (const k of grid[ci(y) * n + ci(x)]) {
+        const b = B[k];
+        if (z < b.h && x >= b.x0 && x <= b.x1 && y >= b.y0 && y <= b.y1 && inRing(b.ring, x, y)) return (s - 1) / steps;
+      }
+    }
+    return 1;
+  }
+  return { hit, ray, count: B.length };
+}
+/** Move from (x0, y0) toward (x1, y1) without entering a building: the whole step, else slide along x or y, else stay. */
+export function slide(x0, y0, x1, y1, hit, r = 0.4) {
+  if (!hit(x1, y1, r)) return [x1, y1];
+  if (!hit(x1, y0, r)) return [x1, y0];
+  if (!hit(x0, y1, r)) return [x0, y1];
+  return [x0, y0];
+}
+/** The free point nearest (x, y) on a growing spiral (a start that falls inside a building), else (x, y). */
+export function freeSpot(x, y, hit, r = 0.5) {
+  if (!hit(x, y, r)) return [x, y];
+  for (let d = 1.5; d < 120; d += 1.5) for (let a = 0; a < 16; a++) {
+    const px = x + Math.cos((a / 16) * 6.2832) * d, py = y + Math.sin((a / 16) * 6.2832) * d;
+    if (!hit(px, py, r)) return [px, py];
+  }
+  return [x, y];
+}
+
+// --- G1: building styles (drawn from footprint and height only: OSM here has no use, roof or facade tags) ------------
+/** Oriented box of a ring (flat [x0, y0, …]) by its longest edge: {cx, cy, ux, uy (long axis), L (long), W (short)}. */
+export function obb(ring) {
+  const m = ring.length >> 1;
+  let best = 0, ux = 1, uy = 0;
+  for (let i = 0; i < m; i++) {
+    const j = (i + 1) % m, dx = ring[j * 2] - ring[i * 2], dy = ring[j * 2 + 1] - ring[i * 2 + 1], d = Math.hypot(dx, dy);
+    if (d > best) { best = d; ux = dx / d; uy = dy / d; }
+  }
+  let a0 = Infinity, a1 = -Infinity, b0 = Infinity, b1 = -Infinity;
+  for (let i = 0; i < m; i++) {
+    const x = ring[i * 2], y = ring[i * 2 + 1], a = x * ux + y * uy, b = -x * uy + y * ux;
+    a0 = Math.min(a0, a); a1 = Math.max(a1, a); b0 = Math.min(b0, b); b1 = Math.max(b1, b);
+  }
+  let L = a1 - a0, W = b1 - b0, am = (a0 + a1) / 2, bm = (b0 + b1) / 2;
+  const cx = am * ux - bm * uy, cy = am * uy + bm * ux;
+  if (W > L) { [L, W] = [W, L]; [ux, uy] = [-uy, ux]; }
+  return { cx, cy, ux, uy, L, W };
+}
+/**
+ * The drawing style of a building row: "tube" (nhà ống: narrow, low to mid), "house" (other low), "hall" (a big low
+ * footprint: market, warehouse, school block), "mid" (15–40 m), "tower" (40 m and up), "plain" (no height known).
+ * A styling rule from the footprint and height, not a claim about the building's use.
+ */
+export function styleOf(row, box, area) {
+  if (row[0] <= 0) return "plain";
+  const h = heightOf(row);
+  if (h >= 40) return "tower";
+  if (h <= 24 && box.W <= 8.5 && box.L >= box.W * 1.3 && area < 400) return "tube";
+  if (h <= 24 && area < 70) return "tube";
+  if (h >= 15) return "mid";
+  return area > 1200 ? "hall" : "house";
 }

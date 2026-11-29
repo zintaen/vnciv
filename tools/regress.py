@@ -409,6 +409,25 @@ CHECKS = [
                 ("click", "[data-toggle=seasoncal]"), ("wait", 1500), ("click", ".xp-cal .xp-nm"), ("wait", 300),
                 ("save", "m", "[__app.living.month(), __app.explore.seasons.month[1], !!document.querySelector('.lv-card .lv-next, .lv-card .lv-prev')]")],
          expect="S.row!=='switch' && S.m[0]===S.m[1] && S.m[2]===false && !__app.explore.seasons.panel.hidden || (console.log(JSON.stringify(S)), false)"),
+    # --- role-play (G1) ---
+    dict(name="game: a game= link opens the mode in that scene; Back closes the card, then leaves to the atlas the link showed",
+         url="#at=4588,7227,2&game=hn", init="localStorage.setItem('vnciv-game', JSON.stringify({v: 1, char: {name: 'Lan', home: 'HCM', look: '021050'}, stamps: {}}))",
+         steps=[("until", "window.__game && __game.world && document.querySelector('.gm-loading').hidden && __game.cityId === 'hn'"),
+                ("save", "h", "location.hash"), ("js", "history.back()"), ("wait", 600), ("save", "card", "!!document.querySelector('.gm') && document.querySelector('.gm-card').hidden"),
+                ("js", "history.back()"), ("wait", 1200), ("save", "out", "[!!document.querySelector('.gm'), location.hash.includes('game=')]")],
+         expect="/game=hn/.test(S.h) && S.card === true && S.out.join() === 'false,false' || (console.log(JSON.stringify(S)), false)"),
+    dict(name="game: a first visit asks for the character before any city, then opens the home province centre (Nghệ An → Vinh)",
+         steps=[("js", "localStorage.removeItem('vnciv-game')"), ("until", "__app.game"), ("js", "__app.game.open()"), ("until", "document.querySelector('.gm-dialog input[name=name]')"),
+                ("save", "w0", "!!__game.world"), ("js", "const f = document.querySelector('.gm-form'); f.name.value = 'Lan'; f.home.value = 'NAN'; f.requestSubmit()"),
+                ("until", "__game.world && __game.cityId && document.querySelector('.gm-loading').hidden"), ("save", "c", "__game.cityId"), ("js", "__game.exit()"), ("wait", 800)],
+         expect="S.w0 === false && S.c === 'vinh' && !document.querySelector('.gm') || (console.log(JSON.stringify(S)), false)"),
+    dict(name="game: no frames while the window is unfocused, frames again on focus; walking 4 s never ends inside a building",
+         url="#game=hn", init=CLOCK + ";localStorage.setItem('vnciv-game', JSON.stringify({v: 1, char: {name: 'Lan', home: 'HN', look: '021050'}, stamps: {}}))",
+         steps=[("until", "window.__game && __game.world && document.querySelector('.gm-loading').hidden"), ("wait", 1000),
+                ("js", "window.dispatchEvent(new Event('blur'))"), ("wait", 500), ("js", f"({FRAMES})(2000).then((n) => window.__I = n)"), ("wait", 2100),
+                ("js", "window.dispatchEvent(new Event('focus'))"), ("wait", 300), ("js", f"({FRAMES})(1500).then((n) => window.__W = n)"), ("wait", 1600),
+                ("js", "__game.keys.add('f'); __game.kick()"), ("wait", 4000), ("js", "__game.keys.clear()"), ("save", "wall", "!__game.world.block.hit(__game.px, __game.py, 0.39)")],
+         expect="window.__I <= 1 && window.__W >= 2 && S.wall || (console.log(__I, __W, S.wall), false)"),  # software GL: a few frames a second
     # --- panels ---
     dict(name="deep-linked province panel (phone) has the ethnic section", url="?lang=en#state=LCA", vp=(390, 844), phone=True,
          expect="!!document.querySelector('#city-panel .soc-ethnic') && /Kinh/.test(document.querySelector('#city-panel .soc-ethnic').innerText)"),
@@ -456,7 +475,11 @@ _slow_base = None
 def slow_base():
     global _slow_base
     if not _slow_base:
-        srv = Server(("127.0.0.1", 0), SlowHandler)
+        # with byte ranges (pipeline serve's handler): the detailed grid and the role-play scenes read PMTiles archives
+        sys.path.insert(0, str(WEB.parent))
+        from pipeline.__main__ import _range_handler
+        handler = type("SlowRangeHandler", (SlowHandler, _range_handler()), {})
+        srv = Server(("127.0.0.1", 0), handler)
         threading.Thread(target=srv.serve_forever, daemon=True).start()
         _slow_base = f"http://127.0.0.1:{srv.server_address[1]}/"
     return _slow_base
@@ -477,7 +500,9 @@ def run(browser, c):
         pg = ctx.new_page()
         errs = []
         pg.on("pageerror", lambda e: errs.append(f"pageerror: {e}"))
-        pg.on("console", lambda m: errs.append(f"console {m.type}: {m.text}") if m.type in ("error", "warning") else None)
+        # (Chromium's software GL prints "GL Driver Message … GPU stall due to ReadPixels" for any WebGL page it
+        # composites headless: a driver performance note, not a page error)
+        pg.on("console", lambda m: errs.append(f"console {m.type}: {m.text}") if m.type in ("error", "warning") and "GL Driver Message" not in m.text else None)
         base = BASE
         if c.get("slow"):
             SlowHandler.SLOW = {k: c.get("delay", 1.5) for k in c["slow"]}

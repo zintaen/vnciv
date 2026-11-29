@@ -3,9 +3,10 @@
 //   GET  /api/presence?room=hcm|hn|dn   WebSocket into that city's Room (Durable Object)
 //   GET  /api/presence/count            {total, rooms, provinces}: aggregated numbers only (cached 20 s per colo)
 //   /api/auth/{me,signup,login,logout,profile,delete,reset-request,reset-confirm}   worker/auth.js
+//   scheduled (cron, wrangler.jsonc triggers)   auth.js purge: expired sessions / reset codes, spent rate windows
 // Every /api request needs an allowed Origin (the site itself, atlasvn.online, www) except the public count.
 import { Room, Counter, ROOMS, originOk } from "./presence.js";
-import { handleAuth } from "./auth.js";
+import { handleAuth, purge } from "./auth.js";
 
 export { Room, Counter };
 
@@ -13,6 +14,9 @@ const SEC = { "X-Content-Type-Options": "nosniff", "Referrer-Policy": "same-orig
 const withSec = (res) => { const r = new Response(res.body, res); for (const [k, v] of Object.entries(SEC)) r.headers.set(k, v); return r; };
 
 export default {
+  async scheduled(_ev, env, ctx) {
+    ctx.waitUntil(purge(env).catch((err) => console.error("purge failed", err?.name || "error")));
+  },
   async fetch(req, env, ctx) {
     const url = new URL(req.url);
     if (!url.pathname.startsWith("/api/")) return env.ASSETS.fetch(req);

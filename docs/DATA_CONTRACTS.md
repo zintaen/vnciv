@@ -1104,7 +1104,7 @@ font) and, if they land later, clears the banner caches (`resetBannerText`) and 
 change to the cached map (an extension's layers, data arriving) waits up to 250 ms so the next ones share one
 render (a pan off the cache or a zoom renders at once; during a camera flight in that window or in the first-visit
 intro it waits for the landing while the scaled cache covers the view at most 2× zoomed in, not during a lens fade).
-Extensions that wait for big data in `install` (timeline, story) come after the map's own art in `ext/index.js`. The opt-in ones (`ext/index.js` LATE: `h3`, off by default, and `game`, a menu item) are not preloaded: they install once the rest are in and the page is idle (`requestIdleCallback`, ≤ 1.5 s), unless the link names them (`layers=…h3`, `h3t=`), which loads them with the rest; their hash keys wait in the link meanwhile, `app.extensions` grows and `extensions` is emitted again. `manifest.webmanifest` (icons in `img/app/`, from the flag
+Extensions that wait for big data in `install` (timeline, story) come after the map's own art in `ext/index.js`. The opt-in ones (`ext/index.js` LATE: `h3`, off by default, and `game`, a menu item) are not preloaded: they install once the rest are in and the page is idle (`requestIdleCallback`, ≤ 1.5 s), unless the link names them (`layers=…h3`, `h3t=`, `game=`), which loads them with the rest; their hash keys wait in the link meanwhile, `app.extensions` grows and `extensions` is emitted again. `manifest.webmanifest` (icons in `img/app/`, from the flag
 emblem) and `sw.js`, registered by `app/pwa.js` after the extensions (https or localhost; never in an embed; a local
 checkout, version "dev", only with `?sw=1`): one cache per build `vnciv-<BUILD>` (CI stamps `BUILD` in sw.js with
 the commit, like version.js), the app shell precached, other same-origin files cache-first, `data/` (and
@@ -1528,3 +1528,109 @@ Every level adds up to the same totals (tests/test_h3grid.py; the JS reader read
   (≤ 3000 entries) so places seen once work offline. Hover: tooltip; touch: the same as a card (`app.layout` "h3-card",
   user; legend "h3-legend", ambient, top right). Archive URL: the manifest's `url`; on localhost `dev_url`; `?h3=r2` /
   `?h3=dev` override. CSP `connect-src` lists `https://tiles.atlasvn.online`. Debug handle `app.h3`.
+
+## Role-play cities (G2: every province; pipeline/build/game_city.py, game_travel.py, game_passport.py)
+
+Three builders run by name only (never in a bare `build`), in this order; all need the big downloads of the H3 phase
+(`data/raw/big/`, gitignored) and the `h3` dependency group:
+
+    uv run --group h3 python -m pipeline.build.game_city          # ~80 s: 65 scenes → archive + manifest + 3 JSON files
+    uv run --group h3 python -m pipeline.build.game_city vinh hn  # partial run → data/interim/game/<id>.json only
+    uv run --group h3 python -m pipeline.build.game_travel        # ~17 s → web/data/game/travel.json
+    uv run python -m pipeline.build.game_passport                 # < 1 s → web/data/game/passport.json (reads the manifest)
+
+Then `uv run python tools/tiles_upload.py --game` puts the archive on R2 (`--game --dry-run` prints the wrangler
+command; `--game --check` range-reads the public URL and compares it with the local file). Client entry point: **`web/js/ext/game/cities.js`**.
+
+### Scenes
+
+* **Which**: the 63 former provincial seats (cities.json; ids are slugs of the seat name, `hcm`, `hn`, `dn` kept from
+  G0) and two archipelago scenes, `hoang-sa` (Đảo Hoàng Sa, Đà Nẵng) and `truong-sa` (Đảo Trường Sa Lớn, Khánh Hòa).
+  `kind`: `centre` = the seat that is one of the 34 provinces' administrative centres (official merger map
+  sapnhap.bando.com.vn, field `trungtamhc`; exactly one per province), 3 km square, ≤ 350 kB gzipped (Đà Nẵng 5 km);
+  `seat` = the other 29 former seats, 2 km, ≤ 150 kB; `island`, 3 km, ≤ 120 kB. Origins: G0's OSM features for hcm/hn/dn,
+  the GeoNames seat of cities.json for the other seats, the Wikidata position of places.json for the islands.
+* **Scene JSON** (one per scene; the G0 shape plus six keys at the end; integer metres from `origin`, x east, y north):
+  `{id, name, name_en, province, state_abbr, origin: {lat, lon, from}, half_m, map: {x, y, m_per_unit}, osm_date,
+  sources, rules: [text], buildings: [[h_dm, src, x0, y0, …]], roads: [[cls, x0, y0, …]], water: [[x0, y0, …]],
+  rivers: [[w_m, …]], parks, rail: [[0 rail | 1 metro, …]], stations: [{name, kind: rail|metro, x, y}],
+  markets: [{name, x, y}], landmarks: [{name, name_en, kind, x, y, from: wonders|osm|places, wiki}],
+  terrain: {n, step_m, z[n²]}, stats, kind, former, base: land|sea, land: [[x0, y0, …]], reefs: [[…]],
+  buildings_ms: [[h_dm, src, x0, y0, …]]}`.
+  - `buildings` are OSM (src 1 height tag, 2 levels × 3.2 m, 3 GHSL 2018 cell height, 0 none → draw at a labelled
+    default). `buildings_ms` are Microsoft footprints that overlap no OSM building (they fill the places where OSM is
+    thin; in many provincial towns they are most of the buildings): src 4 = the footprint's own height, 3 GHSL, 0 none.
+    Both share one nearest-first cap, so a client should draw both.
+  - `land` = islands (closed coastlines inside the square) drawn over `water`; `base: "sea"` = the ground is sea
+    (island scenes); `reefs` = natural=reef areas.
+  - Metro stations are kept only next to an operating metro track (Ga Hà Nội of metro line 3 is mapped in OSM ahead of
+    its underground section: dropped, listed in `stats.metro_stations_without_track`).
+  - `stats`: `buildings_osm, buildings_kept, with_height, with_levels, with_ghsl, no_height, ms_in_square,
+    ms_overlap_osm, ms_kept, ms_with_height, ms_with_ghsl, ms_no_height, metro_stations_without_track`.
+* **Archive** `web/dev/game/vnciv_game_<sha256[:10]>.pmtiles` (gitignored; served locally under `/dev/game/`), for the R2
+  bucket `vnciv-tiles` at `https://tiles.atlasvn.online/<file>` (immutable name). PMTiles v3, gzip directory and tiles,
+  tile type unknown. **One tile per scene**: the scene JSON, gzip-compressed, at z = 12, x/y = its origin in atlas map
+  units (`world` 16384 / 2^12 = 4 units per tile side; not web mercator). The three fallback scenes are byte-identical
+  to `web/data/game/{hcm,hn,dn}.json` (served with the site).
+* **Manifest** `web/data/game/manifest.json` (committed, ~49 kB, 9 kB gzipped): `{version, built, build_s, archive:
+  {file, url, dev_url, bytes, sha256, tile_compression, internal_compression}, tiling: {scheme, world, z, tile}, rules:
+  {cities, sizes, bounds, fallback}, sources, totals: {scenes, by_kind, bytes, gz}, cities: [{id, name, name_en, kind,
+  province, state_abbr, former, lat, lon, half_m, bounds: [w, s, e, n], map: {x, y}, tile: [z, x, y], bytes, gz,
+  fallback: "data/game/<id>.json" | null, counts: {buildings, buildings_ms, roads, stations, markets, landmarks},
+  sources}]}` (centres first, then islands, then seats; each by province).
+
+### travel.json (web/data/game/travel.json, ~380 kB, 98 kB gzipped)
+
+`{version, built, osm_date, sources, rules: {nodes, rail, air, road, ferry, distances}, nodes, legs, lines, stats}`.
+* `nodes: [{id, name, kind: centre|seat|island|island_port, state_abbr, lon, lat, x, y, rail_station?: {name, osm,
+  km_from_node}, airport?: IATA}]`: the 65 scene ids plus `island_port` nodes (islands reached by an OSM ferry; no scene).
+* `legs: [{id, mode: rail|air|road|ferry, a, b, km, estimated, basis: osm_track|great_circle|osm_road|osm_ferry, via:
+  [names/refs/airlines], ends: {a: {name, osm|iata, lon, lat}, b: {…}}, path: [x0, y0, x1, y1, …] (flat, atlas map
+  units, for the cut-scene; G0's trip() took [[x, y], …]), sources, osm? (ferry way/relation refs)}]`. Undirected:
+  a client builds a graph and finds routes (sum `km` along the legs). Rail legs join served cities adjacent on the
+  network (station within 15 km); HN → TP.HCM along them is 1,727 km. Air = the domestic routes of air_routes.json;
+  road = each city's 4 nearest neighbours plus a spanning tree, along motorway/trunk/primary (not a timetable route);
+  ferry = OSM ferry routes from a mainland city to an island (none to Hoàng Sa or Trường Sa in the data).
+  Every `km` is computed (`estimated: true`); rounded to 1 km (rail, road, ferry) or 10 km (air). Say "about".
+* `lines: [{name, ref, osm, route, osm_km, member_ways, rail_ways_measured, official_km, wikidata}]`: the named railway
+  lines with their OSM length and Wikidata's published length (P2043) where it has one.
+
+### passport.json (web/data/game/passport.json, ~69 kB)
+
+`{version, built, sources, rules, provinces: [{abbr, name, former, centre (scene id), scenes: [ids], stamps: [keys]}],
+stamps: [{stamp, name, short, name_en, kind, rule: world_heritage|national_park|research_university|landmark|
+special_national_relic, state_abbr, x, y, lon, lat, scene (id of the scene holding it, or null), year, category?,
+sources, file}], stats}`. Stamp keys: `city:<scene id>` (the client's own), `wonder:<wonders.json id>`,
+`relic:<name slug>`. Copied from wonders.json and relics.json (relics without a position are left out).
+
+### cities.js (client loader, ES module, no side effects until called)
+
+* `listCities() → Promise<manifest>` (cached; a failure is not).
+* `loadCity(id, {prefer: "archive" | "json"}) → Promise<scene JSON>`: range-reads the scene's tile (via
+  `ext/h3/pmtiles.js`), gunzips, parses, checks the id; for hcm/hn/dn falls back to the JSON file when the archive
+  fails (or reads it first with `prefer: "json"`). Rejects on an unknown id or when nothing can be read; a server
+  answering a range request with 200 is refused (the whole archive is never downloaded). The last 3 scenes are cached.
+* `archiveUrl(manifest)`: the manifest's `url`, or `dev_url` on localhost; `?game_tiles=r2|dev` overrides.
+* `loadTravel()`, `loadPassport()` → the two JSON files above (cached); `nearestCity(manifest, mapX, mapY)` →
+  `{city, km}`; `configure({fetch, base, search, host})` for tests (`node web/js/ext/game/cities.test.mjs`).
+* CSP: `connect-src` already lists `https://tiles.atlasvn.online` (the H3 grid).
+
+### The mode (G1: web/js/ext/game/mode.js, world.js, geom.js, logic.js)
+
+* **Start**: a link's `game=<scene id>` (the hash key, kept on the mode's own history entry; `ext/index.js` LATE loads
+  `game` with the rest when a link names it, Back/Forward work as for the other layers), else the last scene played,
+  else the character's home province centre (manifest `kind: "centre"`, any of the 34); a first visit creates the
+  character first (live rotating preview) and never guesses a city from the map. Unknown ids → the picker. "Đổi thành
+  phố" (C) switches at once (filter box over the 65 scenes); "Đi tiếp" (T) lists travel.json legs from here.
+* **Drawing** (`styleOf`, a stated rule from footprint and height only): nhà ống (≤ 24 m, narrow), house, hall (large
+  low), mid (15–40 m), tower (≥ 40 m), plain (no height). Roofs: flat with parapet and water tanks, ngói gable/hip,
+  tôn sheets; tiled roofs likelier in "old fabric" (60 m cells mostly of small low footprints) or inside an optional
+  scene key `zones: [{kind: "old_quarter", ring: [x0, y0, …]}]`. `buildings_ms`, `land`, `reefs`, `base: "sea"` are
+  drawn. Facades are canvas atlases (lit windows at night); signs are plain colour blocks, no text or logos.
+* **Collision / camera**: `logic.blocker(rows, half)` (10 m grid; `hit(x, y, r)`, `ray(…)`); the camera moves in when
+  it would sit inside a building, and buildings and trees between it and the player are dithered see-through.
+* **Passport stamps**: `city:<id>` per scene; `ps:<stamp>` per passport.json stamp walked up to (its scene's ones
+  become landmarks, `toLocal` from map units); G0's `lm:<city>:<name>` kept for the other scene landmarks.
+* **Debug**: `window.__game` (`setHour(h)`, `firstMs`, `importMs`, `loadMs`, `cost`/`costU`/`costN`).
+* **Worker**: rooms = the manifest's scene ids (bundled); a daily cron (`triggers.crons`) runs `auth.purge`: expired
+  sessions and reset codes, spent rate-limit windows.

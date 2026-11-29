@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import * as L from "./logic.js";
-import { buildings, polygons, ribbons, scatter, inside } from "./geom.js";
+import { buildings, polygons, ribbons, scatter, inside, roadIndex, oldFabric, MAT } from "./geom.js";
 
 const near = (a, b, e = 1e-6) => assert.ok(Math.abs(a - b) < e, `${a} ≈ ${b}`);
 
@@ -85,14 +85,17 @@ for (const id of Object.values(L.AIRPORT)) assert.ok(infra.airports.some((a) => 
 // geometry
 const sq = [0, 0, 10, 0, 10, 10, 0, 10]; // counter-clockwise
 near(L.ringArea(sq), 100); near(L.ringArea([...sq].reverse().flatMap((_, i, r) => (i % 2 ? [] : [r[i + 1], r[i]]))), -100);
-const g = buildings([[200, 1, ...sq], [0, 0, 0, 0, 0, 10, 10, 10, 10, 0], [50, 1, 0, 0, 1, 1]]);
+const g = buildings([[200, 1, ...sq], [0, 0, 0, 0, 0, 10, 10, 10, 10, 0], [50, 1, 0, 0, 1, 1]], () => 0, { detail: false });
 assert.equal(g.n, 2, "a 2-vertex footprint is dropped");
-assert.equal(g.position.length / 3, 24); // foot ring, top ring, roof ring
-assert.equal(g.index.length, 2 * (4 * 6 + 2 * 3));
+assert.equal(g.groups.reduce((s, x) => s + x.count, 0), g.index.length, "groups cover every index");
+assert.ok(g.index.every((i) => i < g.position.length / 3));
+assert.equal(g.uv.length / 2, g.position.length / 3);
 const ys = []; for (let i = 1; i < g.position.length; i += 3) ys.push(g.position[i]);
-assert.equal(Math.max(...ys.slice(0, 12)), 20); // 200 dm
-assert.equal(Math.max(...ys.slice(12)), L.DEFAULT_H); // no height known → the stated default
-// roof triangles face up, walls face out (both footprints, whatever their winding)
+assert.equal(Math.max(...ys), 20); // 200 dm (flat roof: a 10 m square 20 m tall is "mid")
+const g0 = buildings([[0, 0, ...sq]], () => 0, { detail: false });
+const ys0 = []; for (let i = 1; i < g0.position.length; i += 3) ys0.push(g0.position[i]);
+assert.equal(Math.max(...ys0), L.DEFAULT_H); // no height known → the stated default
+// flat roof triangles face up, wall triangles face out (both footprints, whatever their winding)
 const P = g.position, I = g.index;
 const vtx = (k) => [P[k * 3], P[k * 3 + 1], P[k * 3 + 2]];
 const normal = (i) => {
@@ -106,6 +109,68 @@ for (let i = 0; i < I.length; i += 3) {
   if (Math.abs(n[1]) > 1e-9 && Math.abs(n[0]) < 1e-9 && Math.abs(n[2]) < 1e-9) assert.ok(n[1] > 0, "roof up");
   else assert.ok(n[0] * (mid[0] - 5) + n[2] * (mid[1] + 5) > 0, "wall out"); // centre (5, -5) in three space
 }
+// styles from footprint and height (a drawing rule)
+const tubeRow = [100, 1, 0, 0, 4, 0, 4, 15, 0, 15];
+const box0 = L.obb(tubeRow.slice(2));
+near(box0.L, 15); near(box0.W, 4);
+assert.equal(L.styleOf(tubeRow, box0, 60), "tube");
+assert.equal(L.styleOf([500, 1], { L: 30, W: 30 }, 900), "tower");
+assert.equal(L.styleOf([0, 0], { L: 9, W: 9 }, 81), "plain");
+assert.equal(L.styleOf([90, 3], { L: 60, W: 40 }, 2400), "hall");
+assert.equal(L.styleOf([200, 3], { L: 20, W: 15 }, 300), "mid");
+const rot = L.obb([0, 0, 3, 3, 1, 5, -2, 2]); // a rotated rectangle, sides √18 and √8
+near(rot.L, Math.sqrt(18), 1e-9); near(rot.W, Math.sqrt(8), 1e-9);
+// a nhà ống front: the short wall facing the road gets the shop facade (group SHOP), the long ones are plain walls
+const shop = buildings([tubeRow], () => 0, { roads: [[4, -20, -3, 20, -3]], detail: true });
+assert.ok(shop.groups.some((x) => x.mat === MAT.SHOP && x.count === 6), "one shop front quad");
+assert.ok(shop.groups.some((x) => x.mat === MAT.PLAIN));
+const fy = []; const sg = shop.groups.find((x) => x.mat === MAT.SHOP);
+for (let i = sg.start; i < sg.start + sg.count; i++) fy.push(-shop.position[shop.index[i] * 3 + 2]);
+assert.ok(fy.every((y) => Math.abs(y) < 1e-6), "the front is the south wall (y = 0), next to the road at y = -3");
+const dist = roadIndex([[4, 0, 0, 100, 0]]);
+near(dist(50, 7), 7); near(dist(-3, 4), 5);
+// old fabric: a cell full of small low houses (or a data zone) is "old"
+const small = []; for (let i = 0; i < 14; i++) small.push([60, 1, i * 4, 0, i * 4 + 3, 0, i * 4 + 3, 8, i * 4, 8]);
+assert.ok(oldFabric(small)(2, 2)); assert.ok(!oldFabric(small)(500, 500));
+assert.ok(oldFabric([], [{ kind: "old_quarter", ring: [0, 0, 10, 0, 10, 10, 0, 10] }])(5, 5));
+
+// G1: collision and camera rays against the footprints
+const B = L.blocker([[100, 1, ...sq], [0, 0, 30, 0, 40, 0, 40, 10, 30, 10]], 100);
+assert.ok(B.hit(5, 5) && !B.hit(20, 5) && B.hit(10.3, 5, 0.4) && !B.hit(10.5, 5, 0.4));
+near(B.ray(20, 5, 2, -10, 5, 2), 10 / 30, 0.05); // enters the 10 m square at x = 10
+assert.equal(B.ray(20, 5, 12, -10, 5, 12), 1, "over the roof (10 m)");
+assert.equal(B.ray(35, 5, 6, 35, 5, 6), 0, "inside the default-height block (7 m)");
+assert.deepEqual(L.slide(12, 5, 9, 5, B.hit), [12, 5]); // straight into the wall: stays
+assert.deepEqual(L.slide(12, 5, 10.2, 7, B.hit, 0.4), [12, 7]); // slides along it (y only)
+const fs = L.freeSpot(5, 5, B.hit);
+assert.ok(!B.hit(fs[0], fs[1], 0.5));
+// G1: where a session starts, and the link key
+const MAN = JSON.parse(readFileSync(new URL("../../../data/game/manifest.json", import.meta.url)));
+const cities = MAN.cities;
+assert.equal(L.startCity({ link: "dn", save: { char: null }, cities }), "dn");
+assert.equal(L.startCity({ link: null, save: { char: null, city: "hn" }, cities }), null, "a first visit never guesses a city");
+assert.equal(L.startCity({ link: null, save: { char: { home: "HCM" }, city: null }, cities }), "hcm", "the home city");
+assert.equal(L.startCity({ link: null, save: { char: { home: "NAN" }, city: null }, cities }), "vinh", "any province: its centre");
+assert.equal(L.startCity({ link: null, save: { char: { home: "HCM" }, city: "dn" }, cities }), "dn", "the last city played");
+assert.equal(L.startCity({ link: "nowhere", save: { char: { home: "XX" }, city: "gone" }, cities }), null, "unknown everything: ask");
+// every one of the 34 provinces has exactly one centre scene
+const states = JSON.parse(readFileSync(new URL("../../../data/states.json", import.meta.url)));
+for (const st of states) assert.equal(cities.filter((c) => c.kind === "centre" && c.state_abbr === st.abbr).length, 1, st.abbr);
+assert.equal(L.hashCity("#at=1,2,3&game=hn"), "hn"); assert.equal(L.hashCity("#game=buon-ma-thuot"), "buon-ma-thuot");
+assert.equal(L.hashCity("#game=<x>"), null); assert.equal(L.hashCity(""), null);
+// travel legs from a scene: the other end, the path turned to start here, rail first
+const legs = [{ mode: "air", a: "hn", b: "hcm", km: 1140, path: [1, 1, 9, 9] }, { mode: "rail", a: "vinh", b: "hn", km: 290, path: [5, 5, 1, 1] }, { mode: "ferry", a: "hn", b: "island-port", km: 3, path: [0, 0, 1, 1] }];
+const lf = L.legsFrom(legs, "hn", cities);
+assert.deepEqual(lf.map((o) => o.to), ["vinh", "hcm"]);
+assert.deepEqual(lf[0].path, [[1, 1], [5, 5]]);
+const tr = JSON.parse(readFileSync(new URL("../../../data/game/travel.json", import.meta.url)));
+assert.ok(L.legsFrom(tr.legs, "hn", cities).some((o) => o.to === "hcm" && o.leg.mode === "air"));
+assert.ok(L.legsFrom(tr.legs, "hcm", cities).length >= 2);
+assert.deepEqual(L.toLocal({ map: { x: 100, y: 200, m_per_unit: 200 } }, 102, 199), [400, 200]);
+assert.equal(L.withGame("#lens=pop&at=1,2,0", "dn"), "#lens=pop&at=1,2,0&game=dn");
+assert.equal(L.withGame("#lens=pop&game=dn", null), "#lens=pop");
+assert.equal(L.withGame("#game=dn", null), "");
+
 const pg = polygons([sq], "#3f8ea6", 0.1);
 assert.equal(pg.index.length, 6);
 const rb = ribbons([[1, 0, 0, 100, 0], [9, 0, 0, 1, 1]], (c) => (c === 1 ? { w: 10, c: "#555555", lift: 0.2 } : null));
@@ -118,11 +183,14 @@ assert.ok(pts.every(([x, y]) => inside(sq, x, y)));
 // the shipped city files load into geometry within budget
 for (const id of L.CITIES) {
   const C = JSON.parse(readFileSync(new URL(`game/${id}.json`, W)));
-  const t0 = performance.now(), b = buildings(C.buildings);
+  assert.equal(L.homeCity(cities, C.state_abbr), id, `${id}: the centre scene of its province`);
+  const t0 = performance.now(), b = buildings(C.buildings, () => 0, { roads: C.roads });
   const ms = performance.now() - t0;
   assert.ok(b.n > 1000, `${id}: ${b.n} buildings`);
   assert.ok(ms < 3000, `${id}: buildings in ${ms} ms`);
   assert.ok(C.map.m_per_unit > 0 && C.state_abbr && C.half_m > 0);
-  console.log(`${id}: ${b.n} buildings, ${b.position.length / 3} vertices, ${Math.round(ms)} ms; vehicles ${L.planVehicles(C.roads, 11, 420).length}`);
+  const t1 = performance.now(), blk = L.blocker(C.buildings, C.half_m), st = L.startAt(C), free = L.freeSpot(st[0], st[1], blk.hit);
+  assert.ok(!blk.hit(free[0], free[1], 0.5), `${id}: a free start`);
+  console.log(`${id}: ${b.n} buildings ${JSON.stringify(b.styles)}, ${b.position.length / 3} vertices, ${Math.round(ms)} ms; blocker ${Math.round(performance.now() - t1)} ms; vehicles ${L.planVehicles(C.roads, 11, 420).length}`);
 }
 console.log("game tests ok");

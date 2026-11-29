@@ -16,6 +16,9 @@ UNI_QID = {"Đại học Quốc gia Hà Nội": "Q1076729", "Đại học Quốc
            "Đại học Huế": "Q1310048", "Đại học Đà Nẵng": "Q945839", "Đại học Cần Thơ": "Q5029090",
            "Đại học Thái Nguyên": "Q10841229"}
 # Plaque names: (Vietnamese, English) where the full name is too long
+# where Wikidata's coordinates are an office away from the main campus: the campus outline in OpenStreetMap
+# (Q943759 ĐHQG TP.HCM: Wikidata has its former office in Quận 3; the campus and executive office are in Thủ Đức)
+UNI_CAMPUS = {"Q943759": "osm_vnu_hcm_campus/vnu_hcm_campus.json"}
 UNI_SHORT = {"Đại học Quốc gia Hà Nội": ("ĐHQG Hà Nội", "VNU Hà Nội"),
              "Đại học Quốc gia Thành phố Hồ Chí Minh": ("ĐHQG TP.HCM", "VNU TP.HCM")}
 RULES = [
@@ -34,7 +37,9 @@ RULES = [
      "text": "The national universities and the regional universities (đại học vùng), the multi-campus university "
              "systems, as listed by Wikipedia tiếng Việt's article \"Đại học (Việt Nam)\" (2 national, 4 regional in "
              "2026); the Law on Higher Education defines the type but names none. Placed at their Wikidata coordinates, "
-             "or at the campus OpenStreetMap maps under the same name where Wikidata has none. Ranked national first, "
+             "or at the campus OpenStreetMap maps under the same name where Wikidata has none; Đại học Quốc gia TP.HCM "
+             "at the centre of its main campus in Thủ Đức as OpenStreetMap outlines it (way 1420728808, Khu đô thị Đại "
+             "học Quốc gia), because Wikidata's point is its former office in Quận 3. Ranked national first, "
              "then in the article's order."},
     {"id": "landmark", "kind": "landmark", "kinds": ["landmark"], "curated": True,
      "text": "Hand-picked by this project: famous monuments not already covered by the World Heritage list, placed at "
@@ -172,7 +177,13 @@ def build():
         if not q:
             raise SystemExit(f"wonders: no Wikidata item for {name!r}: add it to UNI_QID")
         r = unis.get(q, {})
-        if r.get("c"):
+        if q in UNI_CAMPUS:  # Wikidata's point is not the main campus: the OSM outline of the campus
+            f = RAW / UNI_CAMPUS[q]
+            el = json.loads(f.read_text())["elements"]
+            if len(el) != 1 or "center" not in el[0]:
+                raise SystemExit(f"wonders: {f} does not hold one way with a centre")
+            lonlat = (el[0]["center"]["lon"], el[0]["center"]["lat"])
+        elif r.get("c"):
             lonlat = wkt_point(r["c"]["value"])
         else:  # no coordinates in Wikidata: the OpenStreetMap campus of exactly that name
             hit = next((e for e in osm_unis if e["tags"].get("name") == name), None)
@@ -208,7 +219,7 @@ def build():
     print("    " + ", ".join(f"{k} {v}" for k, v in rank.items()))
     doc = {"version": 1, "vintage": {"heritage": "UNESCO World Heritage list via Wikidata, 2025", "parks": "Wikipedia tiếng Việt list, 2026; positions Wikidata/OpenStreetMap",
                                      "universities": "Wikipedia tiếng Việt, 2026; positions Wikidata/OpenStreetMap", "landmarks": "Wikidata"},
-           "sources": ["wikidata", "wikipedia_vi_parks", "osm_parks", "wikipedia_vi_universities", "osm_poi"], "rules": RULES,
+           "sources": ["wikidata", "wikipedia_vi_parks", "osm_parks", "wikipedia_vi_universities", "osm_poi", "osm_vnu_hcm_campus"], "rules": RULES,
            "national": {"world_heritage": rank.get("world_heritage", 0), "national_parks": rank.get("national_park", 0),
                         "park_visits": None, "r1_universities": rank.get("research_university", 0)},
            "wonders": wonders}

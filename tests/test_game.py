@@ -30,6 +30,7 @@ class GameWiring(unittest.TestCase):
         self.assertEqual({b["class_name"] for b in body["durable_objects"]["bindings"]}, {"Room", "Counter"})
         self.assertTrue(any(r.get("custom_domain") for r in body["routes"]))
         self.assertTrue((ROOT / body["d1_databases"][0]["migrations_dir"]).is_dir())
+        self.assertTrue(body["triggers"]["crons"], "the daily purge (worker/index.js scheduled)")
 
     def test_three_licence_and_lazy(self):
         self.assertIn("MIT License", (ROOT / "web/js/vendor/three/LICENSE").read_text())

@@ -297,16 +297,23 @@ function drawGlyphTiles(ctx, vp, w, { Rpx, s, lod }) {
   ctx.restore();
 }
 
-// Past CITY_GROW_RPX a city tile stops growing: the hex is covered by a lattice of tiles of the same city at that size
-// (the middle one the city itself, the others a smaller class: mid-rise blocks), so buildings keep a believable size
-// on screen at street zoom instead of 2,000 px towers.
-const CITY_GROW_RPX = 200; // (a tile this size on a dpr-1 screen stays in the main sprite cache, MAX_SPRITE_RPX)
+// Past CITY_GROW_RPX a city hex cross-fades (to 1.75× that) into a lattice of tiles a quarter its size, fixed on the
+// map (the middle one the city, the others mid-rise in three variants that stay cached): at street zoom buildings keep
+// a believable size instead of 2,000 px towers, and the lattice never moves with the zoom (no pops).
+const CITY_GROW_RPX = 200, CITY_SUB = 0.25;
 function cityLattice(ctx, city, x, y, R, o) {
-  const g = Math.min(1, CITY_GROW_RPX / o.Rpx);
-  if (g >= 1) return drawCityTile(ctx, city, x, y, R, o);
-  const r = R * g, dx = r * Math.sqrt(3) * 0.86, dy = r * 1.5 * 0.86, n = Math.ceil(1.2 / g); // (a little closer than touching hexes: the tile art stops short of its hex)
+  const u = smoothstep(0, 1, (o.Rpx - CITY_GROW_RPX) / (0.75 * CITY_GROW_RPX));
+  const a0 = ctx.globalAlpha;
+  if (u < 1) {
+    if (u > 0) ctx.globalAlpha = a0 * (1 - u);
+    drawCityTile(ctx, city, x, y, R, o);
+    ctx.globalAlpha = a0;
+  }
+  if (u <= 0) return;
+  ctx.globalAlpha = a0 * u;
+  const r = R * CITY_SUB, dx = r * Math.sqrt(3) * 0.86, dy = r * 1.5 * 0.86, n = Math.ceil(1.2 / CITY_SUB); // (a little closer than touching hexes: the tile art stops short of its hex)
   const ring = { ...city, population: Math.min(city.population, 4e5) }; // (mid-rise: towers only in the middle tile)
-  const sub = { ...o, Rpx: o.Rpx * g, s: o.s };
+  const sub = { ...o, Rpx: o.Rpx * CITY_SUB };
   const list = [];
   for (let j = -n; j <= n; j++) for (let i = -n; i <= n; i++) {
     const px = x + dx * (i + j / 2), py = y + dy * j;
@@ -316,6 +323,7 @@ function cityLattice(ctx, city, x, y, R, o) {
   list.sort((a, b) => a[0] - b[0]); // back to front
   // three ring variants: few distinct sprites, so they stay cached while the map pans (render/art/city.js)
   for (const [py, px, i, j] of list) drawCityTile(ctx, i || j ? ring : city, px, py, r, { ...sub, seed: i || j ? (o.seed ?? 0) * 7 + 1 + (((i * 2 + j) % 3) + 3) % 3 : o.seed });
+  ctx.globalAlpha = a0;
 }
 
 function drawCityTiles(ctx, w, Rpx, s, lod, selectedCity, vp) {

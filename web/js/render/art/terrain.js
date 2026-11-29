@@ -63,6 +63,7 @@ import { smoothRegions, patchOf } from "./base.js";
 export const GLYPHS_MIN_RPX = 7;
 /** Hex radius (css px) past which upright stamps keep their on-screen size (see drawTerrainGlyphs). */
 export const GROW_RPX = 90;
+const PLANT_SUB = 0.2; // street zoom: the size of a cell copy in the planting lattice (≈ 25 copies a cell)
 const AREA_ART = new Set(["suburbBuild"]);
 
 /** Sprite cache counters, for profiling ({count, pixels, hits, misses, painted ms}). */
@@ -97,20 +98,22 @@ export function drawTerrainGlyphs(ctx, cells, w, { Rpx, s, lod, bridges } = {}) 
   const env = { w, R, Rpx, lod, upx, bridges, ground: null, upright: null, memo: new Map() };
   const plans = planCache(w, `${lod}|${upx}|${Rpx}|${bridges}`);
   // Denser planting at street zoom: past GROW_RPX the upright stamps stop growing (below), so a cell's composition
-  // would thin out to a few small trees in a big hex. Instead it repeats on a lattice of copies of the cell scaled by
-  // gl (at most ~12 copies: gl ≥ 0.3), so forests, ranges and villages keep their look.
-  const gl = Math.max(0.15, Math.min(1, GROW_RPX / Rpx));
+  // would thin out to a few small stamps in a big hex. From GROW_RPX to twice that it cross-fades into a lattice of
+  // copies of the cell scaled by PLANT_SUB, fixed on the map (jittered; each copy leaves out a different few), so
+  // forests, ranges and villages keep their density and nothing moves with the zoom.
+  const u = Rpx <= GROW_RPX ? 0 : Math.min(1, (Rpx - GROW_RPX) / GROW_RPX), fade = u * u * (3 - 2 * u);
   let lattice = null;
-  if (gl < 1 && bridges) {
+  if (fade > 0 && bridges) {
     lattice = [];
-    const r = R * gl, dx = r * Math.sqrt(3), dy = r * 1.5, n = Math.ceil(1 / gl);
+    const r = R * PLANT_SUB, dx = r * Math.sqrt(3), dy = r * 1.5, n = Math.ceil(1 / PLANT_SUB);
     for (let j = -n; j <= n; j++) for (let k = -n; k <= n; k++) {
       const ox = dx * (k + j / 2), oy = dy * j;
       // jittered, so the copies never line up into a visible grid
       const q = lattice.length;
-      if (Math.hypot(ox, oy) <= R * (1 - gl * 0.5)) lattice.push([ox + (hash01(q, 951) - 0.5) * 0.7 * r, oy + (hash01(q, 952) - 0.5) * 0.6 * r]);
+      if (Math.hypot(ox, oy) <= R * (1 - PLANT_SUB * 0.5)) lattice.push([ox + (hash01(q, 951) - 0.5) * 0.7 * r, oy + (hash01(q, 952) - 0.5) * 0.6 * r]);
     }
   }
+  const gl = PLANT_SUB;
   for (const i of cells) {
     let pl = plans.get(i);
     if (!pl) {
@@ -123,13 +126,17 @@ export function drawTerrainGlyphs(ctx, cells, w, { Rpx, s, lod, bridges } = {}) 
     for (const st of pl.g) ground.push(st);
     if (lattice) { // street zoom: the cell's upright art again on a finer lattice, each copy scaled about the cell
       const cx = w.grid.cx(i), cy = w.grid.cy(i);
+      for (const st of pl.u) {
+        if (AREA_ART.has(STAMP_KIND.get(st.spr.canvas))) upright.push(st);
+        else if (fade < 1) upright.push({ ...st, a: st.a * (1 - fade) });
+      }
       let c = 0;
       for (const [ox, oy] of lattice) for (let m = 0, c0 = c++; m < pl.u.length; m++) {
         const st = pl.u[m];
-        if (AREA_ART.has(STAMP_KIND.get(st.spr.canvas))) { if (!c0) upright.push(st); continue; }
-        if (c0 && hash01(i * 64 + c0, 953 + m) < 0.3) continue; // each copy leaves out a different few: no two alike
+        if (AREA_ART.has(STAMP_KIND.get(st.spr.canvas))) continue;
+        if (hash01(i * 64 + c0, 953 + m) < 0.3) continue; // each copy leaves out a different few: no two alike
         const x = cx + ox + (st.x - cx) * gl, y = cy + oy + (st.y - cy) * gl;
-        upright.push({ spr: st.spr, x, y, k: st.k, a: st.a, z: y });
+        upright.push({ spr: st.spr, x, y, k: st.k, a: st.a * fade, z: y });
       }
     } else for (const st of pl.u) upright.push(st);
   }

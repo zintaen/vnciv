@@ -214,7 +214,9 @@ export function install(app) {
       const a = ((p.wd + 180) * Math.PI) / 180;
       p.vx = Math.sin(a); p.vy = -Math.cos(a); // downwind unit vector (map y is down = south)
       for (let j = 0; j < p.n; j++, k++) {
-        const rr = Math.sqrt(Math.random()) * spacing * 0.55, th = Math.random() * 6.283;
+        // denser at the point, thinning out past half the grid step: neighbouring rainy points blend, and a rainy
+        // patch ends softly instead of as a block of streaks with straight sides
+        const rr = Math.random() * spacing * 0.85, th = Math.random() * 6.283;
         streaks[3 * k] = Math.cos(th) * rr; streaks[3 * k + 1] = Math.sin(th) * rr; streaks[3 * k + 2] = Math.random();
       }
     }

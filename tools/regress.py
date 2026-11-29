@@ -502,6 +502,12 @@ CHECKS = [
                 ("js", "window.dispatchEvent(new Event('focus'))"), ("wait", 300), ("js", f"({FRAMES})(1500).then((n) => window.__W = n)"), ("wait", 1600),
                 ("js", "__game.keys.add('f'); __game.kick()"), ("wait", 4000), ("js", "__game.keys.clear()"), ("save", "wall", "!__game.world.block.hit(__game.px, __game.py, 0.39)")],
          expect="window.__I <= 1 && window.__W >= 2 && S.wall || (console.log(__I, __W, S.wall), false)"),  # software GL: a few frames a second
+    dict(name="2D: a click opens the province the tooltip names, also where the real outline and the hex disagree (border cells)",
+         steps=[("until", "__app.w.admin"), ("js", "__app.flyTo(__app.w.grid.cx(3507), __app.w.grid.cy(3507), 4, 0)"), ("wait", 1500),
+                ("mouse", 720, 450), ("mouse", 721, 450), ("wait", 400), ("save", "tip", "document.getElementById('tooltip')?.innerText || ''"),
+                ("click", "#map"), ("wait", 1200), ("save", "sel", "__app.state.selectedState == null ? null : __app.w.raw.states[__app.state.selectedState].name"),
+                ("save", "hex", "__app.w.raw.states[__app.w.raw.owner[__app.w.grid.cellAt(...__app.cam.toWorld(720, 450))]].name")],
+         expect="S.sel === S.hex && S.tip.includes(S.hex) || (console.log(JSON.stringify(S)), false)"),
     # --- review fixes (live deploy): the player's figure, vehicles, trips, sign-in on a new device ---
     dict(name="game: a look change keeps the rigged character, also on a vehicle, and getting off still works",
          url="#game=hn", init="localStorage.setItem('vnciv-game', JSON.stringify({v: 1, char: {name: 'Lan', home: 'HN', look: '021050'}, stamps: {}, city: 'hn'}))",

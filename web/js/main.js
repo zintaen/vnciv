@@ -1716,8 +1716,8 @@ async function main() {
     const banner = hitCity(mx, my);
     const lh = banner ? null : hitLayer(mx, my); // a layer's site wins over the city tile under it, not its banner
     const city = banner || w.cityByCell.get(cell);
-    // the province whose real outline holds the point (ext/basemap), else the hex's
-    const owner = cell >= 0 ? (w.provinceAt?.(...cam.toWorld(mx, my)) ?? w.raw.owner[cell]) : -1;
+    // the hex's province, as the tooltip and hover say (admin_geo.json rules.use: outlines are for drawing only)
+    const owner = cell >= 0 ? w.raw.owner[cell] : -1;
     const resource = hitResource(mx, my);
     clearTimeout(pendingTap);
     pendingTap = setTimeout(() => {

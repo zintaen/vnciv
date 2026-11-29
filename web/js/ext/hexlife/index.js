@@ -18,7 +18,7 @@
 import { t } from "../../i18n.js";
 import { esc, int } from "../../format.js";
 import { lodFor } from "../../render/art/lod.js";
-import { STAMP_KIND, drawTerrainGlyphs, isFieldCell } from "../../render/art/terrain.js";
+import { STAMP_KIND, drawTerrainGlyphs, isFieldCell, GROW_RPX } from "../../render/art/terrain.js";
 import { bucketPx, getSprite, drawSprite } from "../../render/art/sprites.js";
 import { hash01 } from "../../hex.js";
 import { lifeAt, riverSpots, LIFE_SPRITES } from "./life.js";
@@ -286,7 +286,9 @@ export function install(app) {
     }
   }
   function drawLife(ctx, cam, dpr, tt) {
-    const upx = bucketPx(R * dpr * cam.scale, { min: 6, max: 256 }), k = R;
+    // (sized like the terrain's upright stamps: they stop growing past GROW_RPX, so a buffalo stays buffalo-sized up close)
+    const g = Math.min(1, GROW_RPX / (R * cam.scale));
+    const upx = bucketPx(R * g * dpr * cam.scale, { min: 6, max: 256 }), k = R * g;
     const spr = (kind) => getSprite(`hexlife:${kind}`, upx, LIFE_SPRITES[kind].box, LIFE_SPRITES[kind].paint);
     for (const it of life) {
       const p = it.ph, x = it.x, y = it.y;

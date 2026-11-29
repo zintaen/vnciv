@@ -242,6 +242,16 @@ CHECKS = [
     sweep("Hoàng Sa's islets are drawn from their OpenStreetMap outlines (islands2d), not as hex pills",
           [dict(x=7560, y=3702, s=3.2)],
           "!F[0].error && F[0].seams.length === 0 && (__app.islands2d?.count ?? 0) > 1000"),
+    # progressive static paint on a phone (main.js renderStaticSoon / pan prefetch, render/map.js glyph and city steps,
+    # STATIC_DPR 2): a fast drag over the region zoom never blocks the main thread for long (origin/main: ~340 ms)
+    dict(name="phone: a drag at region zoom never blocks the main thread for long (progressive static paint)", vp=(390, 844), phone=True,
+         url="#at=4131,1511,25",
+         steps=[("wait", 4000),
+                ("js", "(async () => { const cam = __app.cam, lt = []; new PerformanceObserver((l) => { for (const e of l.getEntries()) lt.push(e.duration); }).observe({ type: 'longtask' });"
+                       " const raf = () => new Promise((r) => requestAnimationFrame(r)); for (let k = 0; k < 24; k++) { cam.x += 50 / cam.scale; __app.requestDraw(); await raf(); await raf(); }"
+                       " await new Promise((r) => setTimeout(r, 1500)); window.__LT = Math.max(0, ...lt); })()"),
+                ("until", "window.__LT != null", 30000)],
+         expect="window.__LT < 200 || (console.log('longest task', __LT), false)"),
     idle("idle: an advisor stops drawing when unfocused and wakes on focus", "#advisor=land"),
     # round 20: the overlay states (all 0 frames unfocused then; a running timelapse plays on, like a video)
     idle("idle: a journey stops drawing when unfocused and wakes on focus", "#journey=bao2025&js=3"),

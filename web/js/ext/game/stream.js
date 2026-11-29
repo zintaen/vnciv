@@ -8,12 +8,19 @@
 //   factor of 20) keeps only z7/z5 on phones (G5c's rule) and the nearest z9 on desktops; z9 again as it slows.
 // A new tile fades in over FADE s (its material's opacity), and the tiles it replaces fade out after it, so nothing pops.
 // Builds run in idle time (requestIdleCallback, one tile per slot) so the frame's JS stays inside the budget.
+// Landmarks outside the scene squares (landmarks.json rows with `map`, landmarks.js sites) stand on this layer within
+// SITE_RANGE: the kit model when one exists (its pack loaded on approach), else the parametric form of its OSM parts,
+// at its OSM centroid unturned, on the lowest ground under its footprint (again when a finer tile comes in), fading
+// in like a tile; the layer's own houses and trees inside it are left out.
 import {
   BufferAttribute, BufferGeometry, ConeGeometry, CylinderGeometry, BoxGeometry, InstancedMesh, Matrix4, Mesh, MeshLambertMaterial,
   PlaneGeometry, Quaternion, Vector3, Group,
 } from "../../vendor/three/three.module.js";
 import * as K from "./country.js";
 import { merge } from "./world.js";
+import { sites as lmSites, siteXY, footprint, cutter } from "./landmarks.js";
+import { modelMesh, shapeGeometry, shapeMesh, dropMesh } from "./lmdraw.js";
+import { loadPack, manifest as kitManifest } from "./assets.js";
 
 export const FADE = 0.7; // s
 const M = K.M_PER_UNIT;
@@ -27,6 +34,8 @@ export const RINGS = {
 };
 /** Which ring set: phone/desk while walking or driving, fast/air while travelling. */
 export const ringFor = (phone, how) => (how === "air" ? RINGS.air : how === "fast" ? (phone ? RINGS.fastPhone : RINGS.fast) : phone ? RINGS.phone : RINGS.desk);
+/** Landmark sites are drawn within this many map units (desk 5 km, phone 2 km) and dropped past 1.2 × that. */
+export const SITE_RANGE = { desk: 25, phone: 10 };
 /** Re-select the cover after moving this far (map units) or this long (s). */
 export const RESELECT = { units: 4, s: 2.5 };
 /** Should the cover be selected again? (pure; tests) */
@@ -62,10 +71,12 @@ export function roadMesh(xyz, base, w = 9) {
 
 /**
  * createStream(world, {frame: {x, y} map units, base (m, the scene's terrain base), half (m, the scene square: the
- * diorama draws its own ground there), phone}) → {update(mx, my, how), heightAt(X, Y), setFrame(frame, base, half),
- * dispose(), stats, attribution: Promise<string|null>}. how: "walk" | "fast" | "air".
+ * diorama draws its own ground there), phone, landmarks (Promise of landmarks.json, optional)}) → {update(mx, my,
+ * how), heightAt(X, Y), setFrame(frame, base, half), dispose(), stats, attribution: Promise<string|null>}. how: "walk"
+ * | "fast" | "air".
  */
 export function createStream(world, o) {
+  let W = world; // (attach: the world whose diorama ground is used near its square)
   const scene = world.scene, root = new Group();
   root.name = "country"; scene.add(root);
   let frame = o.frame, base = o.base || 0, half = o.half || 0, dead = false, last = null, busy = false, palette = null;
@@ -80,7 +91,18 @@ export function createStream(world, o) {
   const sea = new Mesh(new PlaneGeometry(seaR * 2, seaR * 2).rotateX(-Math.PI / 2), new MeshLambertMaterial({ color: "#3f7fa6" }));
   sea.position.y = -base - 0.6; sea.renderOrder = -2; root.add(sea);
   const attribution = K.loadManifest().then((m) => { palette = Object.fromEntries(m.classes.map((c) => [c.id, c.color])); return m.attribution || null; }).catch(() => null);
-  const stats = { tiles: 0, loads: 0, builds: 0, buildMs: 0, queued: 0 };
+  const stats = { tiles: 0, loads: 0, builds: 0, buildMs: 0, queued: 0, sites: 0 };
+  // landmark sites: [{r (row), asset, pack, info, foot, obj, z, born, died}]
+  let S = [], cut = () => false, siteT = 0;
+  Promise.all([o.landmarks || null, kitManifest()]).then(([reg, kit]) => {
+    const byId = new Map(Object.entries(kit?.assets || {}).filter(([, a]) => a.landmark?.id).map(([n, a]) => [a.landmark.id, n]));
+    const list = lmSites(reg);
+    S = list.map((r) => {
+      const asset = r.asset || byId.get(r.id) || null, info = asset ? kit.assets[asset] : null;
+      return { r, asset, pack: info?.pack, foot: footprint(r, info), obj: null, z: 0, born: 0, died: null };
+    });
+    cut = cutter(list);
+  }).catch((e) => console.warn("game: landmark sites", e));
   const tM = new Matrix4(), tQ = new Quaternion(), tS = new Vector3(), tP = new Vector3(), UP = new Vector3(0, 1, 0);
 
   const offset = (x0, y0) => [(x0 - frame.x) * M, (frame.y - y0) * M]; // a tile corner in frame metres (X east, Y north)
@@ -117,8 +139,9 @@ export function createStream(world, o) {
     }
     // trees and houses (z9 near): cheap shapes; the kit's are for the diorama
     const tr = [], hs = [];
-    for (let i = 0; i + 4 < b.trees.length; i += 5) if (out(b.trees[i], b.trees[i + 1])) tr.push(b.trees[i], b.trees[i + 1], b.trees[i + 2], b.trees[i + 3]);
-    for (let i = 0; i + 4 < b.houses.length; i += 5) if (out(b.houses[i], b.houses[i + 1])) hs.push(b.houses[i], b.houses[i + 1], b.houses[i + 2], b.houses[i + 3], b.houses[i + 4]);
+    const free = (X, Y) => out(X, Y) && !cut(x0 + X / M, y0 - Y / M); // (not inside a landmark site)
+    for (let i = 0; i + 4 < b.trees.length; i += 5) if (free(b.trees[i], b.trees[i + 1])) tr.push(b.trees[i], b.trees[i + 1], b.trees[i + 2], b.trees[i + 3]);
+    for (let i = 0; i + 4 < b.houses.length; i += 5) if (free(b.houses[i], b.houses[i + 1])) hs.push(b.houses[i], b.houses[i + 1], b.houses[i + 2], b.houses[i + 3], b.houses[i + 4]);
     const cap = phone ? 2500 : 9000;
     const put = (geo0, list, k, f) => {
       const cnt = Math.min(cap, list.length / k); if (!cnt) return;
@@ -185,6 +208,52 @@ export function createStream(world, o) {
     const [sx, sy] = [(mx - frame.x) * M, (frame.y - my) * M];
     sea.position.set(sx, -base - 0.6, -sy);
     stats.tiles = tiles.size;
+    if (tn - siteT > 0.5) { siteT = tn; sitesTick(mx, my, tn); }
+    for (const s of S) {
+      if (!s.obj) continue;
+      const f = fadeAt(s.born, s.died, tn), m = s.obj.material;
+      m.opacity = f; m.transparent = f < 1; m.depthWrite = f > 0.5; s.obj.visible = f > 0;
+      if (s.died != null && tn - s.died > FADE) { dropMesh(s.obj); s.obj = null; s.died = null; s.z = 0; }
+    }
+  }
+  /** Ground (m, less base) and the tile level it came from at frame metres: the diorama's own ground near its square
+   * (the layer is pushed under it there), else the finest built tile; null = none yet. */
+  function groundAt(X, Y) {
+    if (half && Math.abs(X) < half + 560 && Math.abs(Y) < half + 560) return [W.ground(X, Y), 9];
+    let z = 0;
+    for (const v of tiles.values()) if (v.died == null && v.z > z) { const lx = X - v.ox, ly = v.oy - Y, S2 = v.side * M; if (lx >= 0 && ly >= 0 && lx < S2 && ly < S2) z = v.z; }
+    const h = z ? heightAt(X, Y) : null;
+    return h == null ? null : [h, z];
+  }
+  /** Place, refine or drop the landmark sites around (mx, my). */
+  function sitesTick(mx, my, tn) {
+    const R = phone ? SITE_RANGE.phone : SITE_RANGE.desk;
+    let n = 0;
+    for (const s of S) {
+      const d = Math.hypot(s.r.map[0] - mx, s.r.map[1] - my);
+      if (d > R) { if (s.obj && s.died == null && d > R * 1.2) s.died = tn; continue; }
+      if (s.died != null) continue; // (fading out: placed again once gone)
+      n++;
+      if (s.obj && s.z >= 9) continue; // (on the finest ground there is)
+      if (s.pack && !s.packP) s.packP = loadPack(s.pack).then((m) => { if (!m.has(s.asset)) s.asset = null; }); // (no model after all: its parametric form)
+      const [X, Y] = siteXY(s.r, frame, M);
+      let g = Infinity, z = 9;
+      for (const [x, y] of s.foot) { const q = groundAt(X + x, Y + y); if (!q) { g = null; break; } g = Math.min(g, q[0]); z = Math.min(z, q[1]); }
+      if (g == null || (s.obj && z <= s.z)) continue; // no ground yet, or nothing finer than what it stands on
+      const rel = (x, y) => (groundAt(X + x, Y + y)?.[0] ?? g) - g;
+      if (s.obj) { // a finer tile came in: stand on it
+        s.obj.position.set(X, g, -Y);
+        if (!s.asset) { const geo = shapeGeometry([s.r], rel); if (geo) { s.obj.geometry.dispose(); s.obj.geometry = geo; } }
+        s.z = z;
+        continue;
+      }
+      const obj = s.asset ? modelMesh(s.asset, { transparent: true, opacity: 0 }) : shapeMesh([s.r], rel, undefined, { transparent: true, opacity: 0 });
+      if (!obj) continue; // (the model's pack is still loading)
+      obj.position.set(X, g, -Y); obj.name = s.r.id;
+      root.add(obj);
+      Object.assign(s, { obj, z, born: tn, died: null });
+    }
+    stats.sites = n;
   }
   /** Ground height (m, less base) at frame metres (X east, Y north) from the finest built tile there; null = none. */
   function heightAt(X, Y) {
@@ -208,16 +277,19 @@ export function createStream(world, o) {
     }
     frame = f; base = b2; half = h2;
     for (const v of tiles.values()) { [v.ox, v.oy] = offset(v.x0, v.y0); v.g.position.set(v.ox, -base, -v.oy); }
+    for (const s of S) if (s.obj) { dropMesh(s.obj); s.obj = null; s.died = null; s.z = 0; } // (placed again on the new ground)
     last = null;
   }
   function dispose() {
     dead = true; queue.length = 0;
+    for (const s of S) if (s.obj) dropMesh(s.obj);
+    S = [];
     root.traverse((n) => { if (n.isMesh) { n.geometry.dispose(); n.material.dispose?.(); } });
     for (const v of tiles.values()) v.mats.forEach((m) => m.dispose());
     treeG.dispose(); houseG.dispose();
     root.removeFromParent(); tiles.clear();
   }
   /** Move into another world's scene (a new scene was built with the same renderer). */
-  function attach(w) { w.scene.add(root); }
+  function attach(w) { W = w; w.scene.add(root); }
   return { update, heightAt, setFrame, attach, dispose, stats, attribution, root, get frame() { return frame; } };
 }

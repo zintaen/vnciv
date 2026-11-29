@@ -20,9 +20,10 @@ let kit = null; // kit.json (promise)
 const packs = new Map(); // pack → promise of Map(name → geometry)
 const ready = new Map(); // name → geometry, once its pack is in
 const mats = new Map();
+const infos = new Map(); // name → its kit.json entry, once its pack is in
 
 /** Tests (or a non-browser host) set fetch/base; resets the caches. */
-export function configure(o) { env = { fetch: (...a) => fetch(...a), base: globalThis.document?.baseURI, ...o }; kit = null; packs.clear(); ready.clear(); mats.clear(); }
+export function configure(o) { env = { fetch: (...a) => fetch(...a), base: globalThis.document?.baseURI, ...o }; kit = null; packs.clear(); ready.clear(); mats.clear(); infos.clear(); }
 
 /** The manifest (web/assets/game/kit.json); null when it cannot be read. */
 export function manifest() {
@@ -81,7 +82,7 @@ export function loadPack(pack) {
       const buf = await gunzip(await r.arrayBuffer());
       if (!buf) throw new Error("no DecompressionStream");
       const m = await parsePack(buf);
-      for (const [n, g] of m) ready.set(n, g);
+      for (const [n, g] of m) { ready.set(n, g); infos.set(n, k.assets?.[n] || {}); }
       return m;
     })().catch((e) => { console.warn("game assets:", e.message); return new Map(); }));
   }
@@ -127,6 +128,9 @@ export function getAsset(name, fallback = null, matOpts) {
   }
   return fallback ? { geometry: fallback(), material: kitMaterial(matOpts), kit: false } : null;
 }
+
+/** The kit.json entry of a loaded asset (size, min, landmark, night…), else null. */
+export const assetInfo = (name) => infos.get(name) || null;
 
 /** Names loaded so far. */
 export const assetNames = () => [...ready.keys()];

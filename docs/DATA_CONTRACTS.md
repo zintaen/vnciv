@@ -1739,7 +1739,7 @@ special_national_relic, state_abbr, x, y, lon, lat, scene (id of the scene holdi
 sources, file}], stats}`. Stamp keys: `city:<scene id>` (the client's own), `wonder:<wonders.json id>`,
 `relic:<name slug>`. Copied from wonders.json and relics.json (relics without a position are left out).
 
-### landmarks.json (web/data/game/landmarks.json, ~640 kB, ~106 kB gzipped; pipeline/build/game_landmarks.py)
+### landmarks.json (web/data/game/landmarks.json, ~720 kB, ~140 kB gzipped; pipeline/build/game_landmarks.py)
 
 The famous built places, ranked by a published fame score, with a modelling tier. Built standalone (it needs the OSM
 extract): `uv run --group h3 python -m pipeline.build.game_landmarks` (reads `data/interim/game_landmarks/osm.json.gz`,
@@ -1754,13 +1754,29 @@ copyright}, stats, landmarks: [row]}`, rows by fame (descending):
 * in a scene (tier A/B): `x, y` (m from the scene origin, OSM area centroid), `osm`, `ring` (outline, flat), `lines`
   (bridges: one flat polyline per OSM way of the item), `parts: [[h, min_h, roof:shape, roof:height, colour,
   roof colour, x0, y0, …]]` (Simple 3D Buildings: the building:part ways when there are some), `tags`, `axis: [bearing°,
-  length, width]`; tier C rows only `x, y, osm`; outside the scenes `lon, lat, near_scene`.
+  length, width]`; tier C rows only `x, y, osm`; outside the scenes `lon, lat, near_scene` (the list's point).
+* outside the scenes (tier A/B, the OSM feature with the row's Wikidata item, else the same name no longer than the
+  list's within 1 km, in a 2 km box read from the extract: cache `data/interim/game_landmarks/osm_sites.json.gz`):
+  `map: [x, y]` (atlas map units of its OSM centroid, 1e-5), `x = y = 0` and `ring`, `lines`, `parts`, `tags`, `axis`
+  in metres around it (x east, y north, map-aligned: the country layer's frame), status/template from it. A point
+  feature keeps a building only when it stands inside one.
+* every tier A/B row with a place: `near: {roads: [[cls ≤ 3, x0, y0, …]], rail: [[…]], water: [[…]]}` = the OSM main
+  roads, rail (railway=rail, no service tag) and water (natural=water / riverbank outlines, river / canal lines) within
+  60 m of its extent, in its frame, clipped: `placement_issues()` (tests/test_game_landmarks.py `test_placement`)
+  checks every row: x, y within 5 m of its outline's centroid; no part and no kit model footprint (min/size, centre
+  within 5 m of x, y) within 2 m of a main road or rail line, nor crossing a shore (bridges: centroid only).
 * Fame = Wikipedia sitelinks + list bonuses (rules.fame). Tier A = top 40 nationally + scene places with fame ≥ 6 +
   every modelled place; B = other scene places with fame ≥ 3 and an outline; C = listed only.
 * Client (`web/js/ext/game/landmarks.js`, pure): `sceneRows(reg, id)`, `hidden(rows)` → a test for scene building rows
   the landmarks replace (vertex mean inside a part or the outline), `shapes(rows, ground, modelled)` → `{position, color,
-  index}` of the parametric places (template: walls, plinth, cornice, roof by OSM roof:shape else the template's;
-  pitched roofs only over near-rectangles, capped at 6 m (9 m Vietnamese / Khmer); bridges as girders, rails, piers).
+  index}` of the parametric places on the lowest ground under each outline (walls in building:colour, roof in
+  roof:colour: #rgb, #rrggbb or a CSS-like name, else the template's; roof by OSM roof:shape: flat, gabled, hipped,
+  half-hipped, gambrel, mansard, skillion, pyramidal / cone, dome / onion, round / saltbox as gabled, other shapes
+  flat; with no tag only the traditional templates keep their type's roof (pagoda, temple, dinh, chinese, palace:
+  Vietnamese curved; khmer; cham_tower tiers), the others a flat concrete top; pitched roofs only over
+  near-rectangles, capped at 6 m (9 m Vietnamese / Khmer); bridges as girders, rails, piers). `sites(reg)`,
+  `siteXY(row, frame)`, `footprint(row, kitAsset)`, `cutter(sites)` (map points inside what a site draws),
+  `nightSpec(night)`.
   mode.js reads the file once (`cities.loadLandmarks()`) and sets `C.lmRows` (the scene's tier A/B rows); world.js
   drops the blocks under them, adds kit models for rows with an `asset` (unturned at `x, y`) and one flat-shaded mesh for
   the rest. Rows of the Wikidata items the older stylised `lm-<scene>` models draw (Đức Bà, Bến Thành, Tháp Rùa, Cầu
@@ -1768,7 +1784,19 @@ copyright}, stats, landmarks: [row]}`, rows by fame (descending):
 * Tier-A models: `tools/blender/vnkit_lm.py` runs `tools/blender/lm_<scene>.py` (each `@landmark(name, scene, wikidata
   or name)`, dimensions cited in the module), packs `lma-<scene>.glb.gz` listed first in kit.json `scenes`; kit.json
   assets carry `landmark: {scene, key, id, front}`, `materials: {name: [hex, roughness, metalness]}` (named PBR
-  materials, also in the .blend), `lod: 0`, `night` ("flood" = lit at night where the real one is).
+  materials, also in the .blend), `lod: 0`, `night` (lit at night where the real one is): `"flood"` | `"windows"` |
+  `{flood: true | "#rrggbb", windows: true, accent: [[x, y, z, "#rrggbb", intensity (1)]…]}` (x, y, z in the model's
+  frame, three.js metres). A model for a row outside the scenes is found by `landmark.id` (any pack).
+* Drawing (`web/js/ext/game/lmdraw.js`, three.js): `modelMesh(asset)` / `shapeMesh(rows, ground)` each with its own
+  material (crossfades); night by `LM_NIGHT` (world.setDay, the day–night clock): flood = the surface colour × the
+  flood colour as emission, brightest at the base; windows = the kit's dark blue glass glows warm (world.js's rule);
+  accents = a pool of 3 point lights (no shadows) on the anchors nearest the eye, made the first time one is near,
+  hidden in the clean look (no post chain). `NIGHT_LM` holds the knobs.
+* Country layer (stream.js): rows outside the scenes stand within `SITE_RANGE` (desk 25 map units = 5 km, phone 10):
+  the kit model when kit.json has one (its pack loaded on approach; none in it → the parametric form), else the
+  parametric form; unturned at `map`, on the lowest ground under the footprint (the diorama's ground within its
+  square + 560 m, else the finest built tile, raised again when a finer one arrives), fading in/out over `FADE`; the
+  layer's houses and trees inside it are left out (tiles built before the registry arrived keep theirs).
 
 ### cities.js (client loader, ES module, no side effects until called)
 

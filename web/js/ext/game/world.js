@@ -12,8 +12,9 @@ import {
 } from "../../vendor/three/three.module.js"; // named imports: the build keeps only what is used
 import { buildings, polygons, ribbons, scatter, hex3, MAT, roadIndex, oldFabric, inside, heightGrid, zebras } from "./geom.js";
 import { postChain } from "./post.js";
-import { hidden, shapes } from "./landmarks.js";
-import { getAsset, kitMaterial, kitPatch } from "./assets.js"; // the GLB kit (G1.5 assets stream); every use keeps a procedural fallback
+import { hidden, footprint } from "./landmarks.js";
+import { LM_NIGHT, modelMesh, shapeMesh, lightTick } from "./lmdraw.js";
+import { getAsset, kitMaterial, kitPatch, assetInfo } from "./assets.js"; // the GLB kit (G1.5 assets stream); every use keeps a procedural fallback
 import { rng, pathOf, planVehicles, roadEnds, vehicleAt, planCrowd, walkerAt, heightAt, decodeLook, LOOK, along, blocker } from "./logic.js";
 import { VEH, PAL, SHIRTS, mixFor, pick } from "../street/mix.js";
 
@@ -818,20 +819,18 @@ export function buildWorld(C, opts) {
   const { geo: lmGeo, meshes: lmKit } = landmarkModels(C, ground, roadD);
   for (const m of lmKit) scene.add(m);
   if (lmGeo) { const lm = new Mesh(lmGeo, new MeshLambertMaterial({ vertexColors: true })); lm.castShadow = lm.receiveShadow = true; scene.add(lm); }
-  if (lmRows.length) { // tier A models (vnkit_lm.py, packs lma-<scene>) at the place's x, y unturned; the others shaped
-    // from their OSM parts with a type template (flat-shaded, both sides)
+  if (lmRows.length) { // tier A models (vnkit_lm.py, packs lma-<scene>) at the place's x, y unturned, on the lowest
+    // ground under their footprint, lit at night by their kit.json `night` (lmdraw.js); the others shaped from their
+    // OSM parts with a type template (flat-shaded, both sides)
     const modelled = new Set();
     for (const r of lmRows) {
-      const a = r.asset && getAsset(r.asset);
-      if (!a) continue;
-      const m = new Mesh(a.geometry, a.material); m.position.set(r.x, ground(r.x, r.y), -r.y); m.castShadow = m.receiveShadow = true; m.name = r.asset;
-      scene.add(m); modelled.add(r.id);
+      const m = r.asset && modelMesh(r.asset);
+      if (!m) continue;
+      const g = Math.min(...footprint(r, assetInfo(r.asset)).map(([x, y]) => ground(x, y)));
+      m.position.set(r.x, g, -r.y); scene.add(m); modelled.add(r.id);
     }
-    const s = shapes(lmRows, ground, modelled), g = new BufferGeometry();
-    g.setAttribute("position", new BufferAttribute(s.position, 3)); g.setAttribute("color", new BufferAttribute(s.color, 3)); g.setIndex(new BufferAttribute(s.index, 1));
-    g.computeVertexNormals();
-    const lm = new Mesh(g, new MeshLambertMaterial({ vertexColors: true, side: DoubleSide })); lm.castShadow = lm.receiveShadow = true; lm.name = "landmarks";
-    scene.add(lm);
+    const lm = shapeMesh(lmRows, ground, modelled);
+    if (lm) scene.add(lm);
   }
 
   // trees: in parks (illustrative placement inside the mapped parks) and along streets, kept off buildings
@@ -1350,6 +1349,7 @@ export function buildWorld(C, opts) {
   let cutR = 0; // G5d: walkers within cutR of the player are the rigged crowd's (chars.js Crowd); these shrink away there
   function tick(t) {
     water.t.value = t % 3600;
+    lightTick(scene, camera.position, !!chain); // landmark accent lights at night (none in the clean look)
     const R = ext ? ext.r : 0;
     for (const k of vmesh) {
       k.far.reset(); k.near?.reset();
@@ -1470,7 +1470,7 @@ export function buildWorld(C, opts) {
     if (lampHeadM) lampHeadM.material.color.set(night > 0.3 ? "#ffe2a8" : "#d8d4c8");
     if (glow) glow.material.opacity = night * (chain ? 0.4 : 1); // (the bloom adds its own halo)
     if (pools) { pools.visible = night > 0.05; pools.material.opacity = night * 0.85; }
-    NIGHT.uLamps.value = night;
+    NIGHT.uLamps.value = night; LM_NIGHT.value = night;
     water.sky.value.copy(hor); water.skyTop.value.copy(top); water.refl.value.set(el < 0 ? "#141a20" : "#3d5a3c"); water.sun.value.copy(sunDir); water.sunC.value.copy(sun.color).multiplyScalar(el < 0 ? 0.3 : 1); water.glow.value = night;
     water.deep.value.set(el < 0 ? "#0c2433" : "#2a6f8f"); water.shallow.value.set(el < 0 ? "#173f48" : "#5fae9f");
     renderer.toneMappingExposure = 1.0 + night * 0.45;

@@ -178,7 +178,8 @@ export function stick(dx, dy, R) {
   if (m > 1) { x /= m; y /= m; }
   return [x, y];
 }
-/** One step: input [right, forward] in -1..1 relative to the camera yaw → new [x, y, heading], kept inside ±half. */
+/** One step: input [right, forward] in -1..1 relative to the camera yaw → new [x, y, heading], kept inside ±half. A player
+ * already outside (got off a vehicle beyond the square) is never pulled in: an axis only may not go further out. */
 export function step(x, y, input, yaw, speed, dt, half) {
   const [ix, iy] = input;
   if (!ix && !iy) return null;
@@ -187,8 +188,8 @@ export function step(x, y, input, yaw, speed, dt, half) {
   let vx = fx * iy + rx * ix, vy = fy * iy + ry * ix;
   const m = Math.hypot(vx, vy) || 1;
   if (m > 1) { vx /= m; vy /= m; }
-  const lim = half - 5;
-  return [Math.max(-lim, Math.min(lim, x + vx * speed * dt)), Math.max(-lim, Math.min(lim, y + vy * speed * dt)), Math.atan2(vx, vy)];
+  const lx = Math.max(half - 5, Math.abs(x)), ly = Math.max(half - 5, Math.abs(y));
+  return [Math.max(-lx, Math.min(lx, x + vx * speed * dt)), Math.max(-ly, Math.min(ly, y + vy * speed * dt)), Math.atan2(vx, vy)];
 }
 /** The nearest of items [{x, y}] within maxD of (x, y), or null. */
 export function nearest(items, x, y, maxD) {

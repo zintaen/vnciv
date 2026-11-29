@@ -172,8 +172,8 @@ class Session {
   /** Keep the player's spot (resumed next time; no teleport). */
   keepPos() {
     if (!this.world || !this.cityId || this.ride || this.cruise) return; // (a trip under way: the last spot stands)
-    const [mx, my] = L.toMap(this.C, this.px, this.py); // G5d: the world point too (atlas map units), the scene for the resume
-    this.save.pos = { city: this.cityId, x: Math.round(this.px * 10) / 10, y: Math.round(this.py * 10) / 10, yaw: Math.round(this.yaw * 100) / 100, map: [Math.round(mx * 1e4) / 1e4, Math.round(my * 1e4) / 1e4] };
+    // (local metres of the saved scene, also off the square: enter() resumes exactly there, logic.js posOk)
+    this.save.pos = { city: this.cityId, x: Math.round(this.px * 10) / 10, y: Math.round(this.py * 10) / 10, yaw: Math.round(this.yaw * 100) / 100 };
     L.saveSave(globalThis.localStorage, this.save);
   }
   /** This page's URL with game=<id> in the hash (or without it). */

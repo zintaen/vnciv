@@ -241,3 +241,33 @@ run `uv run python -m pipeline fetch`, then rebuild that layer's builder.
 - **README counts** (lenses, communes, routes, storm seasons) and `docs/DATA_CONTRACTS.md` when a file's shape changes.
 - **Review `git diff web/data`** against the change summary. A refresh changes only what its source feeds.
 - `data/raw` is not committed. `sources.json` records each file's URL and retrieved date.
+
+## Backups and artifact store
+
+`data/raw` (the downloads), the slow-to-redo part of `data/interim` (not `country/` or `h3/`, which the builders
+rebuild) and the Blender sources (`tools/blender/**/*.blend`) are not in git. `tools/store.py` backs them up to the
+private R2 bucket `vnciv-raw` (never the public `vnciv-tiles`). `data/MANIFEST.json` (committed, ~400 kB, one line
+per file) lists every file by source: sha256, bytes, mtime, retrieved date, licence. Objects are stored once per
+content (`objects/<sha[:2]>/<sha>`), so a rename or a re-download of the same bytes costs nothing; text is gzipped.
+
+- **After a refresh or a new source**: `uv run python tools/store.py push`, then commit `data/MANIFEST.json` with the
+  rebuilt data. Push rescans first (only changed files are re-hashed) and uploads only what the bucket lacks. An
+  interrupted push resumes where it stopped.
+- **Fresh machine**: `npx wrangler@4.169.0 login` (or the R2 keys below), then
+  `uv run python tools/store.py pull` (everything, ~4.8 GB) or `pull <source-id> ...` / `pull data/raw/<folder>/`.
+  `pull ... --to DIR` restores somewhere else. Every file is checked against its sha256.
+- **Check**: `tools/store.py status` (changes since the manifest, MB per source, what the bucket lacks, bucket size
+  against the 10 GB free tier) and `tools/store.py verify [source]` (re-hashes local files).
+- **Growth**: each push saves the manifest as a snapshot. A source's vintages are its distinct file sets across
+  snapshots. `tools/store.py gc --keep N [--dry-run]` deletes the objects that neither the current manifest nor the
+  newest 1+N vintages of any source use (default N = 2). Run it when `status` shows the bucket past ~8 GB.
+- **Transport**: wrangler by default (one `r2 bulk put` per batch; files over 300 MiB are split into 256 MiB parts).
+  The S3 API is faster for pulls and needs no Node: create the keys once.
+  1. Cloudflare dashboard → R2 → Manage R2 API tokens (right side of the R2 overview) → Create API token.
+  2. Name `vnciv-raw local`, Permissions **Object Read & Write**, Specify bucket(s) → **Apply to specific buckets
+     only** → `vnciv-raw`, TTL as you like → Create. The page shows the Access Key ID, the Secret Access Key and the
+     account's S3 endpoint `https://<ACCOUNT_ID>.r2.cloudflarestorage.com`; the secret is shown only once.
+  3. In a terminal: `mkdir -p ~/.config/vnciv && touch ~/.config/vnciv/r2.env && chmod 600 ~/.config/vnciv/r2.env`,
+     then open the file in an editor and write three lines: `R2_ACCOUNT_ID=…`, `R2_ACCESS_KEY_ID=…`,
+     `R2_SECRET_ACCESS_KEY=…` (never in the repo, never in a shell history).
+  4. `uv run python tools/store.py status` must print the bucket line without starting wrangler (no "npm notice").

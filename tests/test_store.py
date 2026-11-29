@@ -1,0 +1,167 @@
+"""The artifact store (tools/store.py): manifest, hashing, dedupe, compression, split parts, gc vintages and the S3
+signature, against a temp folder and an in-memory bucket (no network)."""
+import datetime as dt
+import hashlib
+import importlib.util
+import json
+import os
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+spec = importlib.util.spec_from_file_location("store", ROOT / "tools/store.py")
+store = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(store)
+store.print = lambda *a, **k: None  # quiet progress lines
+
+
+class Mem:
+    """A bucket in a dict, with the transports' interface."""
+    def __init__(self):
+        self.o = {}
+
+    def put_many(self, pairs):
+        for k, p in pairs:
+            self.o[k] = Path(p).read_bytes()
+
+    def get(self, key):
+        return self.o.get(key)
+
+    def delete(self, keys):
+        for k in keys:
+            del self.o[k]
+
+
+def put(root, rel, data, mtime=1_700_000_000):
+    p = root / rel
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_bytes(data)
+    os.utime(p, (mtime, mtime))
+    return p
+
+
+class StoreTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+        r = self.root
+        put(r, "data/raw/natural_earth/a.geojson", b'{"x": 1}' * 500)
+        put(r, "data/raw/natural_earth/manifest.json", json.dumps({"a.geojson": {"retrieved": "2026-11-27"}}).encode())
+        put(r, "data/raw/big/h3_osm/v.osm.pbf", os.urandom(3000))
+        put(r, "data/raw/other/copy.geojson", b'{"x": 1}' * 500)  # same bytes as a.geojson
+        put(r, "data/raw/wb_fx.json", b"[]")
+        put(r, "data/interim/nso_dc/NGTK.txt", b"text " * 100)
+        put(r, "data/interim/country/huge.npy", b"skip me")
+        put(r, "tools/blender/vnkit.blend", os.urandom(500))
+        put(r, "tools/blender/vnkit.py", b"code stays in git")
+        put(r, "data/raw/natural_earth/b.json.part", b"half a download")
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def scan(self):
+        return store.scan(self.root, reg={"natural_earth": {"license": "Public domain"}}, quiet=True)
+
+    def test_manifest(self):
+        man = self.scan()
+        src = man["sources"]
+        self.assertEqual(sorted(src), ["blender", "h3_osm", "interim", "natural_earth", "other", "raw"])
+        ne = src["natural_earth"]
+        self.assertEqual(ne["licence"], "Public domain")
+        sha, size, mtime, retrieved = ne["files"]["data/raw/natural_earth/a.geojson"]
+        self.assertEqual(sha, hashlib.sha256(b'{"x": 1}' * 500).hexdigest())
+        self.assertEqual((size, mtime, retrieved), (4000, 1_700_000_000, "2026-11-27"))
+        paths = set(store.entries(man))
+        self.assertNotIn("data/interim/country/huge.npy", paths)  # derived cache
+        self.assertNotIn("tools/blender/vnkit.py", paths)  # only .blend from tools/blender
+        self.assertNotIn("data/raw/natural_earth/b.json.part", paths)
+        self.assertEqual(json.loads((self.root / store.MANIFEST).read_text()), man)  # the line-per-file dump is JSON
+
+    def test_rescan_reuses_hash_unless_changed(self):
+        self.scan()
+        man = json.loads((self.root / store.MANIFEST).read_text())
+        man["sources"]["other"]["files"]["data/raw/other/copy.geojson"][0] = "stale"
+        (self.root / store.MANIFEST).write_text(json.dumps(man))
+        self.assertEqual(store.entries(self.scan())["data/raw/other/copy.geojson"][0], "stale")  # size+mtime same
+        put(self.root, "data/raw/other/copy.geojson", b"new", mtime=1_800_000_000)
+        self.assertEqual(store.entries(self.scan())["data/raw/other/copy.geojson"][0],
+                         hashlib.sha256(b"new").hexdigest())
+
+    def test_encode(self):
+        text = b"abc " * 1000
+        body, enc = store.encode(Path("x.json"), text)
+        self.assertEqual(enc, "gz")
+        self.assertEqual(store.decode(body, enc), text)
+        self.assertEqual(store.encode(Path("y.json"), text)[0], body)  # deterministic (no timestamp)
+        self.assertEqual(store.encode(Path("x.csv.gz"), text), (text, ""))  # compressed formats are left alone
+        noise = os.urandom(5000)
+        self.assertEqual(store.encode(Path("x.bin"), noise), (noise, ""))  # gzip did not help
+
+    def test_push_dedupe_pull_roundtrip(self):
+        be = Mem()
+        man = self.scan()
+        sent, _ = store.push(be, self.root, man)
+        self.assertEqual(sent, len(store.entries(man)) - 1)  # a.geojson and copy.geojson share one object
+        idx = json.loads(be.o["index.json"])
+        self.assertEqual(len(idx["snapshots"]), 1)
+        self.assertEqual(store.push(be, self.root, man)[0], 0)  # nothing new: nothing sent
+        out = self.root / "restore"
+        self.assertEqual(store.pull(be, self.root, ["natural_earth"], out), 2)
+        self.assertEqual((out / "data/raw/natural_earth/a.geojson").read_bytes(), b'{"x": 1}' * 500)
+        self.assertEqual(int((out / "data/raw/natural_earth/a.geojson").stat().st_mtime), 1_700_000_000)
+        self.assertFalse((out / "data/raw/other").exists())  # one source alone
+        self.assertEqual(store.pull(be, self.root, ["data/raw/big/"], out), 1)
+        self.assertEqual(store.verify(self.root), [])
+        (self.root / "data/raw/wb_fx.json").write_bytes(b"[1]")
+        self.assertEqual(store.verify(self.root, ["raw"]), ["changed  data/raw/wb_fx.json"])
+
+    def test_split_parts(self):
+        be = Mem()
+        old = store.PART
+        store.PART = 1000
+        try:
+            man = self.scan()
+            store.push(be, self.root, man)
+            sha = store.entries(man)["data/raw/big/h3_osm/v.osm.pbf"][0]
+            self.assertEqual(json.loads(be.o["index.json"])["objects"][sha][3], 3)
+            self.assertIn(store.obj_key(sha) + ".p2", be.o)
+            out = self.root / "restore"
+            store.pull(be, self.root, ["h3_osm"], out)
+            self.assertEqual(store.sha256_file(out / "data/raw/big/h3_osm/v.osm.pbf"), sha)
+        finally:
+            store.PART = old
+
+    def test_gc_keeps_newest_vintages(self):
+        def snap(ver):
+            return {"sources": {"s": {"files": {"data/raw/s/f": [f"v{ver}", 1, 0, None]}},
+                                "t": {"files": {"data/raw/t/g": ["t1", 1, 0, None]}}}}
+        snaps = [snap(1), snap(2), snap(2), snap(3), snap(1)]  # v1 came back: it is the newest again
+        self.assertEqual(store.keep_set(snaps, 0), {"v1", "t1"})
+        self.assertEqual(store.keep_set(snaps, 1), {"v1", "v3", "t1"})
+        self.assertEqual(store.keep_set(snaps, 5), {"v1", "v2", "v3", "t1"})
+
+    def test_gc_deletes_remote(self):
+        be = Mem()
+        store.push(be, self.root, self.scan())
+        put(self.root, "data/raw/wb_fx.json", b"[2]", mtime=1_800_000_000)
+        store.push(be, self.root, self.scan())
+        put(self.root, "data/raw/wb_fx.json", b"[3]", mtime=1_900_000_000)
+        store.push(be, self.root, self.scan())
+        old = hashlib.sha256(b"[]").hexdigest()
+        self.assertEqual(store.gc(be, 1, root=self.root), [old])
+        self.assertNotIn(store.obj_key(old), be.o)
+        self.assertIn(store.obj_key(hashlib.sha256(b"[2]").hexdigest()), be.o)
+
+    def test_sigv4_matches_aws_example(self):
+        # the GET example of the AWS S3 "Signature Version 4: header-based auth" documentation
+        h = store.sigv4("GET", "examplebucket.s3.amazonaws.com", "/test.txt",
+                        hashlib.sha256(b"").hexdigest(), "AKIAIOSFODNN7EXAMPLE",
+                        "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY", "us-east-1",
+                        dt.datetime(2013, 5, 24, tzinfo=dt.timezone.utc), {"Range": "bytes=0-9"})
+        self.assertTrue(h["authorization"].endswith(
+            "Signature=f0e8bdb87c964420e857bd35b5d6ed310bd44f0170aba48dd91039c6036bdb41"))
+
+
+if __name__ == "__main__":
+    unittest.main()

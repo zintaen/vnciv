@@ -469,7 +469,7 @@ TYPE_NAMES = [  # (template, name regex on the folded name)
     ("hindu", r"^(den|chua) (sri|mariamman|subramaniam|thandayuthapani)"),
     ("chinese", r"^(hoi quan|mieu quan|chua ba thien hau|chua ong|ong bon)"),
     ("dinh", r"^dinh (lang |than )?(?!doc lap|thong nhat|norodom|bao dai|toan quyen|xa tay|tinh truong)"),
-    ("palace", r"^(dinh |cung |dien |hoang thanh|kinh thanh|dai noi|ngo mon|doan mon|hien lam cac|the mieu)"),
+    ("palace", r"^(cung |dien |hoang thanh|kinh thanh|dai noi|ngo mon|doan mon|hien lam cac|the mieu)"),
     ("tomb", r"^(lang |mo |lăng )"),
     ("pagoda", r"^(chua|tinh xa|thien vien|tu vien|niem phat duong|am )"),
     ("temple", r"^(den|mieu|mieu|phu |van mieu|van thanh|van chi|nha tho ho|tu duong|lang ong)"),
@@ -581,10 +581,11 @@ def scene_items(s, raw):
             continue
         parts = []
         if ring and (t.get("building", "no") != "no"):
-            parts = [dict(osm=f["osm"], tags=t, ring=ring)]
             x0, x1 = min(p[0] for p in ring), max(p[0] for p in ring)
             r_ = max(1, int((x1 - x0) // 200) + 1)
-            parts += [b for b in near(x, y, r_) if b["part"] and inside(ring, *b["c"])]
+            # Simple 3D Buildings: an outline with building:part ways inside is drawn by its parts only
+            parts = [b for b in near(x, y, r_) if b["part"] and inside(ring, *b["c"])] or [dict(osm=f["osm"], tags=t,
+                                                                                                 ring=ring)]
         elif ring:
             if abs(ring_area(ring)) < 60_000:  # a compound up to 6 ha: its buildings
                 x0, x1 = min(p[0] for p in ring), max(p[0] for p in ring)
@@ -598,7 +599,7 @@ def scene_items(s, raw):
                 hold = [min(d, key=lambda p: p[0])[1]] if d else []
             if hold:
                 b = min(hold, key=lambda b: abs(ring_area(b["ring"])))
-                parts = [b] + [p for p in near(x, y) if p["part"] and inside(b["ring"], *p["c"])]
+                parts = [p for p in near(x, y) if p["part"] and inside(b["ring"], *p["c"])] or [b]
         out.append(dict(name=name, name_en=t.get("name:en"), tags=t, osm=f["osm"], ring=ring, x=x, y=y, parts=parts,
                         line=line if f.get("line") else None,
                         wd=t.get("wikidata") if re.match(r"^Q\d+$", t.get("wikidata", "")) else None,
@@ -790,7 +791,9 @@ def build():
                    else "pending" if tier == "A" else "listed",
                    facts={k: e[k] for k in ("height_m", "width_m", "length_m", "inception", "style") if e.get(k)},
                    sources=en["srcs"])
-        if o:
+        if o and tier == "C":  # listed only: where it is, no geometry
+            row.update(x=r1(o["x"]), y=r1(o["y"]), osm=o["osm"])
+        elif o:
             row.update(x=r1(o["x"]), y=r1(o["y"]), osm=o["osm"], ring=flat_ring(o["ring"]) if o["ring"] else None,
                        lines=[flat_ring(ln) for ln in o["lines"]] or None, parts=[part_row(b) for b in o["parts"][:60]],
                        tags={k: v for k, v in o["tags"].items() if k in ("height", "building:levels", "roof:shape",
@@ -844,11 +847,12 @@ def build():
             status="modelled = a kit asset (tools/blender/vnkit_lm.py) stands there; parametric = drawn from its OSM "
                    "parts with the template (world.js); pending = tier A without a model yet (drawn parametric when "
                    "it has parts); listed = tier C.",
-            geometry="x, y: metres from the scene origin (x east, y north, as the scene JSON): the area centroid of "
+            geometry="Tier C rows carry only x, y and osm. x, y: metres from the scene origin (x east, y north, as "
+                     "the scene JSON): the area centroid of "
                      "the OSM outline, else the middle vertex of a bridge line, else the node. ring / lines: the "
                      "outline, or the bridge's lines (its OSM ways with the same Wikidata item, longest first), same "
                      "frame, 0.1 m. parts: the building outlines that make the place (the outline "
-                     "itself when it is a building, with its building:part ways; for a compound up to 6 ha every "
+                     "itself when it is a building, or its building:part ways when it has some (Simple 3D Buildings); for a compound up to 6 ha every "
                      "building whose area centroid is inside it; for a point the building holding it, else the nearest "
                      "within 15 m), rows [height m (OSM height, else building:levels × 3.2; 0 = none), min_height m, "
                      "roof:shape, roof:height m, building:colour, roof:colour, x0, y0, …], at most 60. axis: [bearing "
@@ -856,10 +860,10 @@ def build():
             template="Template from the name's first words (Chùa → pagoda, Đình → dinh, Đền / Miếu / Phủ / Văn Miếu → "
                      "temple, Nhà thờ → church, Tháp … in the Champa provinces → cham_tower, Thánh thất → caodai, Hội "
                      "quán → chinese, Cột cờ → flag_tower, Lăng / Mộ → tomb, Cầu → bridge, Chợ → market, Tượng / Bia / "
-                     "Đài → monument, Nhà hát / Bưu điện / Bảo tàng / Trụ sở … → colonial; Dinh / Cung / Điện / "
-                     "Hoàng thành / Ngọ Môn … → palace), else the OSM tags (denomination=theravada → khmer; religion; "
-                     "man_made; amenity=marketplace; historic), else start_date before 1955 → colonial, height ≥ 60 m "
-                     "→ tower_modern, else civic.",
+                     "Đài → monument, Nhà hát / Bưu điện / Bảo tàng / Trụ sở … → colonial; Cung / Điện / "
+                     "Hoàng thành / Ngọ Môn … → palace; a height of 60 m or more → tower_modern first), else the OSM tags (denomination=theravada → khmer; religion; "
+                     "man_made; amenity=marketplace; historic), else start_date before 1955 → colonial, "
+                     "else civic.",
             copyright="Modern buildings under copyright (e.g. Landmark 81, Bitexco) are modelled at massing level only."),
         stats=stats, landmarks=rows)
     OUT.write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")) + "\n")

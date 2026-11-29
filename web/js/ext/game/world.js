@@ -12,6 +12,7 @@ import {
 } from "../../vendor/three/three.module.js"; // named imports: the build keeps only what is used
 import { buildings, polygons, ribbons, scatter, hex3, MAT, roadIndex, oldFabric, inside, heightGrid, zebras } from "./geom.js";
 import { postChain } from "./post.js";
+import { hidden, shapes } from "./landmarks.js";
 import { getAsset, kitMaterial, kitPatch } from "./assets.js"; // the GLB kit (G1.5 assets stream); every use keeps a procedural fallback
 import { rng, pathOf, planVehicles, roadEnds, vehicleAt, planCrowd, walkerAt, heightAt, decodeLook, LOOK, along, blocker } from "./logic.js";
 import { VEH, PAL, SHIRTS, mixFor, pick } from "../street/mix.js";
@@ -614,6 +615,8 @@ export function preview(canvas) {
   };
 }
 
+/** Wikidata items the kit's own landmark models draw (vnkit.py lm_*): Đức Bà, Bến Thành, Tháp Rùa, Cầu Rồng. */
+const KIT_LM = new Set(["Q428129", "Q3232879", "Q1134533", "Q5305270"]);
 // --- landmarks drawn from primitives where the data names them (original silhouettes, not copies of photographs) --
 function landmarkModels(C, ground, roadD) {
   const parts = [], meshes = [], by = (re) => (C.landmarks || []).find((l) => re.test(l.name));
@@ -638,6 +641,7 @@ function landmarkModels(C, ground, roadD) {
   ]);
   for (const re of [/^Nhà thờ Đức Bà/, /^Nhà thờ Lớn$/]) { // twin bell towers of the cathedrals
     const c = by(re);
+    if (c && C.lmRows?.some((r) => r.wd && r.wd === c.wiki && !KIT_LM.has(r.wd))) continue; // (landmarks.js shapes it)
     if (c && re.source.includes("Đức") && kit("lm_ducba", c.x, c.y, facing(c))) continue;
     if (c) at(c, [-1, 1].flatMap((s) => [[box(6, 30, 6), re.source.includes("Đức") ? "#b8644a" : "#9a958a", M(s * 9, 15, 0)], [new ConeGeometry(4.3, 13, 4), "#4f5a62", M(s * 9, 36.5, 0, 0, Math.PI / 4)]]).concat([[box(12, 18, 7), re.source.includes("Đức") ? "#b8644a" : "#9a958a", M(0, 9, 0)]]));
   }
@@ -751,7 +755,9 @@ export function buildWorld(C, opts) {
   // buildings: one mesh, a material per group (facade atlases lit at night, roofs)
   // in tiles (about 500 m), so the camera and the shadow pass skip what they do not see
   const roadD = roadIndex(C.roads), tile = Math.max(500, (half * 2) / 6), tiles = new Map();
-  for (const row of allB) { const k = `${Math.floor(row[2] / tile)},${Math.floor(row[3] / tile)}`; (tiles.get(k) || tiles.set(k, []).get(k)).push(row); }
+  // landmarks.json places (landmarks.js) replace the plain blocks under them; the kit's own landmark models keep theirs
+  const lmRows = (C.lmRows || []).filter((r) => !KIT_LM.has(r.wd)), lmHide = hidden(lmRows);
+  for (const row of allB) { if (lmHide(row)) continue; const k = `${Math.floor(row[2] / tile)},${Math.floor(row[3] / tile)}`; (tiles.get(k) || tiles.set(k, []).get(k)).push(row); }
   const ta0 = performance.now(), grid = heightGrid(allB, half);
   // G1.7: colonial-era facades within 220 m of these French-era landmarks (by Wikidata id, when the scene lists them):
   // TP.HCM Notre-Dame cathedral, Central Post Office, Opera House, City Hall, Fine Arts Museum; Hà Nội Opera House, Bắc
@@ -812,6 +818,13 @@ export function buildWorld(C, opts) {
   const { geo: lmGeo, meshes: lmKit } = landmarkModels(C, ground, roadD);
   for (const m of lmKit) scene.add(m);
   if (lmGeo) { const lm = new Mesh(lmGeo, new MeshLambertMaterial({ vertexColors: true })); lm.castShadow = lm.receiveShadow = true; scene.add(lm); }
+  if (lmRows.length) { // tier A/B places shaped from their OSM parts with a type template (flat-shaded, both sides)
+    const s = shapes(lmRows, ground), g = new BufferGeometry();
+    g.setAttribute("position", new BufferAttribute(s.position, 3)); g.setAttribute("color", new BufferAttribute(s.color, 3)); g.setIndex(new BufferAttribute(s.index, 1));
+    g.computeVertexNormals();
+    const lm = new Mesh(g, new MeshLambertMaterial({ vertexColors: true, side: DoubleSide })); lm.castShadow = lm.receiveShadow = true; lm.name = "landmarks";
+    scene.add(lm);
+  }
 
   // trees: in parks (illustrative placement inside the mapped parks) and along streets, kept off buildings
   const r = rng(7), tgs = treeGeos(phone), treeAt = [[], [], []];

@@ -85,7 +85,8 @@ export function buildWorld(C, opts) {
   const zebraW = (c, row) => Math.min(ROAD[c].w, C.narrow.get(row) ?? Infinity);
   // trains, metro and ferries by their timetables (world/place.js scheduled; transit.json via opts), the side tracks
   // the trains stand on at a station drawn with the rail
-  const sp0 = createSpace(C, { roads: C.roads }), sched = scheduled(C, opts.transit, opts.travel, sp0);
+  const sp0 = createSpace(C, { roads: C.roads, reuse: C.space }), sched = scheduled(C, opts.transit, opts.travel, sp0);
+  delete C.space; // (its grids live on in sp0 where they are the same)
   if (sched.tracks.length) C = { ...C, rail: [...(C.rail || []), ...sched.tracks] };
   const half = C.half_m, phone = !!opts.phone;
   // G2's optional fields: Microsoft footprints where OSM has none (buildings_ms, src 4 = own height), islands (land),
@@ -235,7 +236,7 @@ export function buildWorld(C, opts) {
 
   // trees: in parks (illustrative placement inside the mapped parks) and along streets, kept off buildings
   const r = rng(7), tgs = treeGeos(phone), treeAt = [[], [], []];
-  const sp = sched.tracks.length ? createSpace(C, { roads: C.roads }) : sp0, F = furniture(C, C.roads, sp, r, phone); // (world/place.js: off every carriageway, building and water)
+  const sp = sched.tracks.length ? createSpace(C, { roads: C.roads, reuse: sp0 }) : sp0, F = furniture(C, C.roads, sp, r, phone); // (world/place.js: off every carriageway, building and water)
   for (const [x, y, k] of F.trees) treeAt[k].push([x, y]);
   // over water (a bridge): no trees or power poles there
   const wbox = (C.water || []).map((w) => { let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity; for (let i = 0; i + 1 < w.length; i += 2) { a = Math.min(a, w[i]); c = Math.max(c, w[i]); b = Math.min(b, w[i + 1]); d = Math.max(d, w[i + 1]); } return [a, b, c, d, w]; });

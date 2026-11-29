@@ -135,21 +135,24 @@ export function polyGrid(rings, from = 0, cell = 20) {
 /**
  * createSpace(scene C, {roads}) → {clear(x, y) (m to the nearest carriageway edge, < 0 inside), road (segGrid),
  * hit(x, y, r) (a building), wet(x, y) (water, not on an island), rail(x, y) (m to the nearest track bed edge),
- * buildings (polyGrid)}. `roads`: the rows to use (default C.roads); a row may carry its own width `w` (m).
+ * buildings (polyGrid)}. `roads`: the rows to use (default C.roads); a row may carry its own width `w` (m). `reuse`: an
+ * earlier space whose grids are kept where they were built from the very same arrays (a scene builds its space in steps).
  * Carriageways are classes 0–4 and 6 (service); pedestrian streets (5) and footways (7) are walkable, not carriageways.
  */
-export function createSpace(C, { roads = C.roads || [] } = {}) {
-  const sea = C.base === "sea";
-  const road = segGrid(roads, (r) => (r[0] <= 4 || r[0] === 6 ? widthOf(r) / 2 : 0));
-  const walkway = segGrid(roads, (r) => (r[0] === 5 || r[0] === 7 ? widthOf(r) / 2 : 0));
-  const rail = segGrid(C.rail || [], (r) => (r[0] ? 3.5 : 2.5));
-  const rivers = segGrid((C.rivers || []).filter((r) => r[0] > 0), (r) => Math.min(r[0], 400) / 2);
-  const buildings = polyGrid((C.buildings || []).concat(C.buildings_ms || []), 2);
-  const water = polyGrid(C.water || []), land = polyGrid(C.land || []);
-  const wet = (x, y) => (water.inside(x, y) >= 0 || rivers.clear(x, y, 1) < 0) !== (sea && land.inside(x, y) < 0); // (sea scene: the ground is sea, islands are land)
+export function createSpace(C, { roads = C.roads || [], reuse = null } = {}) {
+  const sea = C.base === "sea", was = reuse?.inputs || {}, inputs = { roads, rail: C.rail, rivers: C.rivers, b: C.buildings, ms: C.buildings_ms, water: C.water, land: C.land, sea };
+  const same = (...ks) => !!reuse && ks.every((k) => was[k] === inputs[k]); // (a grid of `reuse` built from the very same arrays)
+  const road = same("roads") ? reuse.road : segGrid(roads, (r) => (r[0] <= 4 || r[0] === 6 ? widthOf(r) / 2 : 0));
+  const walkway = same("roads") ? reuse.walkway : segGrid(roads, (r) => (r[0] === 5 || r[0] === 7 ? widthOf(r) / 2 : 0));
+  const rail = same("rail") ? reuse.railGrid : segGrid(C.rail || [], (r) => (r[0] ? 3.5 : 2.5));
+  const rivers = same("rivers") ? reuse.rivers : segGrid((C.rivers || []).filter((r) => r[0] > 0), (r) => Math.min(r[0], 400) / 2);
+  const buildings = same("b", "ms") ? reuse.buildings : polyGrid((C.buildings || []).concat(C.buildings_ms || []), 2);
+  const wet = same("water", "land", "rivers", "sea") ? reuse.wet : wetOf(polyGrid(C.water || []), polyGrid(C.land || []), rivers, sea);
   return {
     clear: (x, y, look) => road.clear(x, y, look), road, walkway, rivers,
     hit: (x, y, r = 0.4) => buildings.touch(x, y, r), buildings,
-    wet, rail: (x, y) => rail.clear(x, y), railGrid: rail,
+    wet, rail: (x, y) => rail.clear(x, y), railGrid: rail, inputs,
   };
 }
+// (sea scene: the ground is sea, islands are land)
+const wetOf = (water, land, rivers, sea) => (x, y) => (water.inside(x, y) >= 0 || rivers.clear(x, y, 1) < 0) !== (sea && land.inside(x, y) < 0);

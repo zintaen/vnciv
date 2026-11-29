@@ -46,6 +46,15 @@ assert.ok(!F.drive.includes(C.roads[1]) && F.drive.includes(C.roads[0]) === fals
 
 // placement: furniture, crowds, sidewalk walkers and boats never on a carriageway / in a building / in water
 const S = { ...C, ...F }, sp = createSpace(S, { roads: S.roads });
+// a space built in steps keeps the grids made from the very same arrays, and answers as a fresh one does
+{
+  const re = createSpace(S, { roads: S.roads, reuse: F.space }), fresh = createSpace(S, { roads: S.roads });
+  assert.equal(re.road, F.space.road, "same roads: the road grid kept");
+  assert.notEqual(re.buildings, F.space.buildings, "the ML footprints added: buildings rebuilt");
+  const T = { ...S, rail: [[1, -50, 0, 50, 0]] }, rt = createSpace(T, { roads: S.roads, reuse: re });
+  assert.notEqual(rt.railGrid, re.railGrid); assert.equal(rt.buildings, re.buildings);
+  for (let k = 0; k < 200; k++) { const x = (k * 37) % 300 - 150, y = (k * 53) % 300 - 150; assert.deepEqual([re.clear(x, y), re.hit(x, y, 1), re.wet(x, y), re.rail(x, y)], [fresh.clear(x, y), fresh.hit(x, y, 1), fresh.wet(x, y), fresh.rail(x, y)]); }
+}
 const f = furniture(S, S.roads, sp, rng(7));
 for (const [x, y] of [...f.trees, ...f.poles]) assert.ok(sp.clear(x, y) >= 0.25 && !sp.hit(x, y, 0.2) && !sp.wet(x, y));
 const o3 = [0, 0, 0];

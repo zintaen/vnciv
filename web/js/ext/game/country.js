@@ -122,10 +122,13 @@ async function neighbourLines(t) {
     if (i) near.add(`${i},0`); if (j) near.add(`0,${j}`); if (i && j) near.add(`${i},${j}`);
   }
   const out = [];
-  for (const d of near) {
-    const [dx, dy] = d.split(",").map(Number), key = `${t.x + dx}/${t.y + dy}`;
-    if (!nLines.has(key)) {
-      nLines.set(key, rawTile(9, t.x + dx, t.y + dy).then(async (g) => (g ? decodeTile(await gunzip(g)).lines : [])).catch(() => { nLines.delete(key); return []; }));
+  for (const d of near) { // (the neighbour's box: [0, U] in its own units, this tile beyond its side d)
+    const [dx, dy] = d.split(",").map(Number), key = `${t.x + dx}/${t.y + dy}|${d}`;
+    if (!nLines.has(key)) { // (kept: only its road / rail segments within reach of this side, one line each)
+      const P = REACH + 10, U = 65535, p = (P / S) * U, lo = (o) => (o > 0 ? -p : U - p), hi = (o) => (o > 0 ? p : U + p);
+      const x0 = dx ? lo(dx) : -p, x1 = dx ? hi(dx) : U + p, y0 = dy ? lo(dy) : -p, y1 = dy ? hi(dy) : U + p; // (this tile's box in the neighbour's units)
+      const crop = (lines) => { const out = []; for (const l of lines) { if ((l.kind !== 1 && l.kind !== 2) || l.flags & 2) continue; const a = l.xy; for (let i = 0; i + 3 < a.length; i += 2) if (!(Math.max(a[i], a[i + 2]) < x0 || Math.min(a[i], a[i + 2]) > x1 || Math.max(a[i + 1], a[i + 3]) < y0 || Math.min(a[i + 1], a[i + 3]) > y1)) out.push({ kind: l.kind, attr: l.attr, flags: l.flags, xy: [a[i], a[i + 1], a[i + 2], a[i + 3]] }); } return out; };
+      nLines.set(key, rawTile(9, t.x + dx, t.y + dy).then(async (g) => (g ? crop(decodeTile(await gunzip(g)).lines) : [])).catch(() => { nLines.delete(key); return []; }));
       while (nLines.size > MAX_TILES * 2) nLines.delete(nLines.keys().next().value);
     }
     out.push({ dx, dy, lines: await nLines.get(key) });
@@ -151,11 +154,15 @@ export function rideWays() {
 export function clearHouses(t, ways = [], nbrs = []) {
   const q = (t.side / 65535) * M_PER_UNIT, s = t.side, x0 = t.x * s, y0 = t.y * s, pad = 40 / M_PER_UNIT, S = 65535 * q;
   const rows = [];
+  const P = REACH + 10, far = (ax, ay, bx, by) => Math.max(ax, bx) < -P || Math.min(ax, bx) > S + P || Math.max(ay, by) < -P || Math.min(ay, by) > S + P;
   for (const { dx = 0, dy = 0, lines } of [{ lines: t.lines }, ...nbrs]) for (const l of lines) {
     if ((l.kind !== 1 && l.kind !== 2) || l.flags & 2) continue;
-    const r = [l.kind === 1 ? ([14, 10, 8][l.attr] || 8) / 2 : 2.25];
-    for (let i = 0; i < l.xy.length; i += 2) r.push(l.xy[i] * q + dx * S, l.xy[i + 1] * q + dy * S);
-    rows.push(r);
+    const hw = l.kind === 1 ? ([14, 10, 8][l.attr] || 8) / 2 : 2.25, ox = dx * S, oy = dy * S;
+    if (!dx && !dy) { const r = [hw]; for (let i = 0; i < l.xy.length; i += 2) r.push(l.xy[i] * q, l.xy[i + 1] * q); rows.push(r); continue; }
+    for (let i = 0; i + 3 < l.xy.length; i += 2) { // a neighbour's line: only its segments within reach of this tile
+      const ax = l.xy[i] * q + ox, ay = l.xy[i + 1] * q + oy, bx = l.xy[i + 2] * q + ox, by = l.xy[i + 3] * q + oy;
+      if (!far(ax, ay, bx, by)) rows.push([hw, ax, ay, bx, by]);
+    }
   }
   for (const w of ways) for (let i = 1; i + 3 < w.length; i += 2) { // (only the segments near this tile)
     const [ax, ay, bx, by] = [w[i], w[i + 1], w[i + 2], w[i + 3]];

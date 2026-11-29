@@ -31,13 +31,25 @@ const BAY = { tube: 3.2, house: 3.4, hall: 6, mid: 3.4, tower: 3, plain: 5 }; //
 const hsh = (k, s) => (Math.imul(k + 1, 2654435761) ^ Math.imul(s + 7, 40503)) >>> 0;
 
 export const NO_KIT = 1e7; // the "kitc" of a vertex no kit house replaces
+/** A growable typed array (push / length like an Array): the vertex buffers of a scene are built at 4 bytes a value,
+ *  not as JS number arrays copied at the end (half the transient heap while a scene is built: the phone budget). */
+class Grow {
+  constructor(T = Float32Array) { this.a = new T(1024); this.length = 0; }
+  push() {
+    const n = arguments.length;
+    if (this.length + n > this.a.length) { const b = new this.a.constructor(Math.max(this.a.length * 2, this.length + n)); b.set(this.a); this.a = b; }
+    for (let k = 0; k < n; k++) this.a[this.length++] = arguments[k];
+    return this.length;
+  }
+  get v() { return this.a.subarray(0, this.length); }
+}
 class Buf {
-  constructor(uv = false, kit = false) { this.p = []; this.c = []; this.i = []; this.uv = uv ? [] : null; this.k = kit ? [] : null; this.tag = null; }
+  constructor(uv = false, kit = false) { this.p = new Grow(); this.c = new Grow(); this.i = new Grow(Uint32Array); this.uv = uv ? new Grow() : null; this.k = kit ? new Grow() : null; this.tag = null; }
   v(x, y, z, c, u = 0, w = 0) { this.p.push(x, y, z); this.c.push(c[0], c[1], c[2]); this.uv?.push(u, w); if (this.k) this.k.push(this.tag ? this.tag[0] : NO_KIT, this.tag ? this.tag[1] : NO_KIT); return this.p.length / 3 - 1; }
   out() {
-    const o = { position: new Float32Array(this.p), color: new Float32Array(this.c), index: this.p.length / 3 > 65535 ? new Uint32Array(this.i) : new Uint16Array(this.i) };
-    if (this.uv) o.uv = new Float32Array(this.uv);
-    if (this.k) o.kitc = new Float32Array(this.k);
+    const o = { position: this.p.v.slice(), color: this.c.v.slice(), index: this.p.length / 3 > 65535 ? this.i.v.slice() : new Uint16Array(this.i.v) };
+    if (this.uv) o.uv = this.uv.v.slice();
+    if (this.k) o.kitc = this.k.v.slice();
     return o;
   }
 }
@@ -146,7 +158,7 @@ export function aoAt(G, x, y, z, nx, ny) {
  * tanks; hx, hy = the kit house's centre or NO_KIT), kit, blocks, styles}.
  */
 export function buildings(rows, ground = () => 0, opts = {}) {
-  const b = new Buf(true, true), idx = Array.from({ length: 7 }, () => []), kit = [], blocks = [];
+  const b = new Buf(true, true), idx = Array.from({ length: 7 }, () => new Grow(Uint32Array)), kit = [], blocks = [];
   const detail = opts.detail !== false;
   const roadD = opts.roadD || (opts.roads ? roadIndex(opts.roads) : () => 99);
   const old = opts.old || oldFabric(rows, opts.zones);
@@ -334,7 +346,7 @@ export function buildings(rows, ground = () => 0, opts = {}) {
   const out = b.out(), groups = [];
   const all = new (out.index.constructor)(idx.reduce((s, a) => s + a.length, 0));
   let at = 0;
-  idx.forEach((list, mat) => { all.set(list, at); if (list.length) groups.push({ start: at, count: list.length, mat }); at += list.length; });
+  idx.forEach((list, mat) => { all.set(list.v, at); if (list.length) groups.push({ start: at, count: list.length, mat }); at += list.length; });
   return { ...out, index: all, groups, n, tanks, kit, blocks, styles };
 }
 

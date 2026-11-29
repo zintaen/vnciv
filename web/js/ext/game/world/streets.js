@@ -100,7 +100,8 @@ function nearestOn(r, x, y) {
 export function keepMs(C, sp) {
   const osm = polyGrid(C.buildings || [], 2), kept = [], keptG = { rings: kept, each: null };
   const grid = new Map(), cell = 20, key = (a, b) => a * 100003 + b;
-  keptG.each = (x0, y0, x1, y1, f) => { const seen = new Set(); for (let a = Math.floor(x0 / cell); a <= Math.floor(x1 / cell); a++) for (let b = Math.floor(y0 / cell); b <= Math.floor(y1 / cell); b++) for (const k of grid.get(key(a, b)) || []) if (!seen.has(k)) { seen.add(k); f(k); } };
+  const seen = new Uint32Array((C.buildings_ms || []).length); let stamp = 0; // (no Set per query: a scene asks once per ML footprint)
+  keptG.each = (x0, y0, x1, y1, f) => { stamp++; for (let a = Math.floor(x0 / cell); a <= Math.floor(x1 / cell); a++) for (let b = Math.floor(y0 / cell); b <= Math.floor(y1 / cell); b++) { const l = grid.get(key(a, b)); if (l) for (const k of l) if (seen[k] !== stamp) { seen[k] = stamp; f(k); } } };
   for (const r of C.buildings_ms || []) {
     if (intoAny(r, osm) || intoAny(r, keptG)) continue;
     const [x0, y0, x1, y1] = bbox(r, 2), cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, rad = Math.hypot(x1 - x0, y1 - y0) / 2;
@@ -122,5 +123,5 @@ export function fitScene(C) {
   const buildings = snapBuildings(C.buildings || []), { roads, narrow } = fitRoads(C.roads || [], buildings);
   const sp = createSpace({ ...C, buildings, buildings_ms: [] }, { roads });
   const drive = (C.roads || []).filter((r) => r[0] > 4 || (narrow.get(r) ?? Infinity) >= (r[0] <= 1 ? 8.2 : 5.4));
-  return { roads, buildings, buildings_ms: keepMs({ ...C, buildings }, sp), drive, narrow, lines: C.roads || [] };
+  return { roads, buildings, buildings_ms: keepMs({ ...C, buildings }, sp), drive, narrow, lines: C.roads || [], space: sp };
 }

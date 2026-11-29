@@ -356,6 +356,9 @@ function sock(state) {
   db.prepare("INSERT INTO vnciv_perf VALUES ('2025-01-01', 'fps', 'ge50', 3)").run();
   assert.equal((await A.purge(env, Date.now())).perf, 1);
   assert.equal(PF.KEEP_DAYS, 180);
+  // before migration 0003 is applied: no vnciv_perf table, the rest of the purge still runs
+  db.prepare("DROP TABLE vnciv_perf").run();
+  assert.equal((await A.purge(env, Date.now())).perf, 0);
 }
 // --- G1: the scheduled purge removes only what is spent ---------------------------------------------------------------
 {

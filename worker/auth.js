@@ -138,7 +138,8 @@ export async function purge(env, now = Date.now()) {
     resets: n(await env.DB.prepare("DELETE FROM vnciv_resets WHERE expires <= ?1").bind(now).run()),
     rate: 0,
     scores: n(await env.DB.prepare("DELETE FROM vnciv_score WHERE at < ?1").bind(now - SCORE_KEEP_MS).run()),
-    perf: n(await env.DB.prepare("DELETE FROM vnciv_perf WHERE day < ?1").bind(new Date(now - PERF_KEEP_DAYS * 864e5).toISOString().slice(0, 10)).run()),
+    // (vnciv_perf comes with migration 0003: until it is applied the rest of the purge still runs)
+    perf: n(await env.DB.prepare("DELETE FROM vnciv_perf WHERE day < ?1").bind(new Date(now - PERF_KEEP_DAYS * 864e5).toISOString().slice(0, 10)).run().catch(() => null)),
   };
   await env.DB.prepare("DELETE FROM vnciv_where WHERE at < ?1 AND at > 0").bind(now - SCORE_KEEP_MS).run();
   for (const [bucket, [, win]] of Object.entries(LIMITS)) {

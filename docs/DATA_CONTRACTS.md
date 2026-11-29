@@ -2358,3 +2358,11 @@ they are not in `ext/index.js` until the world-core rendering step (ROADMAP "N1â
   (`ext_sacred_relics.py`): listed national relics and special relics placed by province, festivals.
   **sacred_rivers.json** (~917 kB, 306 kB gz): named rivers, canals and streams as encoded polylines (`path_encoding`).
   All carry `vintage`, `sources`, `rules`, `counts`.
+
+## Photos on place cards (B6: pipeline/build/ext_photos.py, web/js/app/photo.js)
+
+**photos.json** (~33 kB gz, lazy: fetched the first time a card asks): `{version, built, rules, sources, coverage, items}`;
+`items` maps a place key (`wonders:<id>`, `relics:<name>`, `regions:<id>`, `species:<id>`, `sites:<id>`, `states:<abbr>`,
+`peaks:<wd or name>`, `lakes:<name>`, `passes:<name>`, `scenes:<id>`) to one Wikimedia Commons photo `{file, page, th
+{width: url}, author, lic, lic_url}` (CC0, PD, CC BY, CC BY-SA only; hot-linked, never copied). `addPhoto(host, key)`
+puts a figure with author and licence into an existing card; no new panel.

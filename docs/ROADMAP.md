@@ -65,7 +65,7 @@ Status as of 2026-11-29, read from `git log origin/main` and the `wt/*` branches
 | A3 time machine (hour → year) | 🎬 year bar | planned | core clock |
 | B4 "Mùa nào đi đâu" | 📊 tab | planned | N1–N4 merged |
 | B5 itinerary planner + play it | 📔 Sổ tay | planned | core places |
-| B6 Commons photos on place cards | 📊 + place cards | in branch `wt/photos` `d36f6f9` | — |
+| B6 Commons photos on place cards | 📊 + place cards | merged | — |
 | B7 unified search over places | 🔍 | planned | core places |
 | B8 live data on a schedule (fires, air, quakes) | no UI | planned | N1–N4 merged |
 | B9 offline PWA for travellers | no UI | planned | N1–N4 merged |

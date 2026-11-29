@@ -36,6 +36,10 @@ jobs:
         id: gfs
         continue-on-error: true
         run: uv run --locked --script pipeline/live/gfs.py "$OUT"
+      - name: GFS-Wave wave height → waves.json (the land layer's surf foam)
+        id: waves
+        continue-on-error: true
+        run: uv run --locked --script pipeline/live/waves.py "$OUT"
       - name: Earthquakes, storms, air quality
         id: now
         continue-on-error: true
@@ -49,7 +53,7 @@ jobs:
           if [ -z "$VNCIV_WEATHER_TOKEN" ]; then echo "::error::secret VNCIV_WEATHER_TOKEN is not set (supabase/README.md)"; exit 1; fi
           python3 pipeline/live/upload.py "$OUT"
       - name: Report a failed source
-        if: steps.gfs.outcome == 'failure' || steps.now.outcome == 'failure'
+        if: steps.gfs.outcome == 'failure' || steps.now.outcome == 'failure' || steps.waves.outcome == 'failure'
         run: |
-          echo "::error::a source failed (gfs: ${{ steps.gfs.outcome }}, others: ${{ steps.now.outcome }}); its last file was kept"
+          echo "::error::a source failed (gfs: ${{ steps.gfs.outcome }}, waves: ${{ steps.waves.outcome }}, others: ${{ steps.now.outcome }}); its last file was kept"
           exit 1

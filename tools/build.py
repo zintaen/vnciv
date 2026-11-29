@@ -26,6 +26,9 @@ import sys
 import tempfile
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from pipeline.licences import NOT_SHIPPED  # noqa: E402  (data files left out of the site)
+
 ESBUILD = ["npx", "--yes", "esbuild@0.28.2"]
 ROOT = Path(__file__).resolve().parent.parent
 WEB = ROOT / "web"
@@ -133,7 +136,7 @@ def build(out):
     if out.exists():
         shutil.rmtree(out)
     shutil.copytree(WEB, out, ignore=lambda d, names: {"js", "dev"} & set(names) if Path(d) == WEB else
-                    ({"lenses.json"} & set(names) if Path(d) == WEB / "data" else set()))
+                    (NOT_SHIPPED & set(names) if Path(d) == WEB / "data" else set()))
     meta = bundle(out)
     esbuild(out / "css", *[p.name for p in (WEB / "css").glob("*.css")], f"--outdir={out / 'css'}", "--allow-overwrite")
     html = (out / "index.html").read_text()

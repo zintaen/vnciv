@@ -15,6 +15,7 @@ When a budget fails: make the payload smaller (lazy-load, split, trim), or raise
 reason in its message.
 """
 import gzip
+import json
 import re
 import sys
 import tempfile
@@ -54,7 +55,9 @@ FILE = {
     "world.json": 310,  # 276 (only when world.bin fails)
     "sprites-w@2x.webp": 300,  # 270
     "sprites-v@2x.webp": 260,  # 236
-    "assets/vehicles2.glb.gz": 220,  # 197
+    # lazy packs (not in kit.json `core`); phones load their LOD1 files through kit.json `lite`
+    "assets/vehicles2.glb.gz": 550,  # 197 (~500 with the culture3d LODs)
+    "assets/vehicles.glb.gz": 400,  # 146 (~360 with the culture3d LODs)
     "world.bin": 210,  # 190
     "poi.json": 210,  # 188
     "game/hcm.json": 210,  # 188
@@ -114,9 +117,16 @@ class Payload:
         base = self.first | startup  # (a feature's own lazy part: what it adds to what every visit loads)
         self.features = {d.name: kb(closure([d / "index.js"], dynamic=True) - base) for d in sorted((js / "ext").iterdir()) if (d / "index.js").exists()}
         game = WEB / "data/game"
-        kit = [p for p in (WEB / "assets/game").rglob("*") if p.is_file() and p.suffix not in {".md", ""} and p.name != "LICENSES"]
+        # the kit packs a first entry loads (kit.json `core` + the scene's own), the characters, textures and transcoder;
+        # not the lazy packs (nature, vehicles2, ...) nor the sounds (after a gesture, only with sound on)
+        A = WEB / "assets/game"
+        K = json.loads((A / "kit.json").read_text())
+        kit = [A / "kit.json"] + [A / K["packs"][n]["file"] for n in K["core"] + K["scenes"].get("hn", [])]
+        kit += [p for d in ("chars", "tex", "basis") for p in (A / d).rglob("*") if p.is_file() and p.suffix not in {".md", ""}]
         self.roleplay = self.features["game"] + kb([game / n for n in ("manifest.json", "country.json", "travel.json", "passport.json", "hn.json")] + kit)
-        files = [p for p in (WEB / "data").glob("*") if p.is_file() and p.name != "lenses.json"]  # (lenses.json is not deployed)
+        from pipeline.licences import NOT_SHIPPED
+
+        files = [p for p in (WEB / "data").glob("*") if p.is_file() and p.name not in NOT_SHIPPED]  # (tools/build.py leaves these out)
         files += [p for p in (packed.glob("*")) if p.is_file()] + list(game.glob("*.json"))
         files += [p for p in (WEB / "assets/game").glob("*.gz")]
         self.files = {}
@@ -154,10 +164,19 @@ class PayloadBudget(unittest.TestCase):
     def test_total(self):
         self.assertLess(payload().total, TOTAL, "everything served (data + assets) over budget")
 
+    def test_unshipped_data_unused(self):
+        """The N1–N4 files left out of the site (pipeline/licences.py NOT_SHIPPED) only while no installed module reads them."""
+        idx = (WEB / "js/ext/index.js").read_text()
+        for m in ("flora", "nature", "livelihood", "sacred"):
+            self.assertNotIn(f'"./{m}/index.js"', idx, f"ext/{m} is installed: take its files out of NOT_SHIPPED")
+
     def test_lenses_split(self):
         """lenses.json (17 MB) stays out of the site: the build skips it, no page code asks for it; the split files are small."""
         p = payload()
-        self.assertIn('{"lenses.json"}', (ROOT / "tools/build.py").read_text())
+        self.assertIn("NOT_SHIPPED & set(names)", (ROOT / "tools/build.py").read_text())
+        from pipeline.licences import NOT_SHIPPED
+
+        self.assertIn("lenses.json", NOT_SHIPPED)
         for f in (WEB / "js").rglob("*.js"):
             if "vendor" not in f.parts:
                 self.assertNotRegex(f.read_text(), r"""(?:fetch|loadJSON|loadData)\(\s*[`"'](?:data/)?lenses(?:\.json)?[`"']""", f.name)

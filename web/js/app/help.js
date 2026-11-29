@@ -76,7 +76,8 @@ export function initHelp() {
   const close = () => {
     if (modal.hidden) return;
     modal.hidden = true;
-    if (restore && document.contains(restore)) restore.focus();
+    // (back where it was, or to the Help button when that has gone meanwhile: a Share item, the popup closed under Help)
+    (restore?.isConnected && restore.getClientRects().length ? restore : document.getElementById("btn-help"))?.focus();
     restore = null;
   };
   modal.addEventListener("click", (e) => {

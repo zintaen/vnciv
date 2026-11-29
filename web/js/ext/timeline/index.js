@@ -14,6 +14,7 @@ import { t, lang } from "../../i18n.js";
 import { esc, compact, int } from "../../format.js";
 import { adminBorders } from "../../world.js";
 import { createReplay } from "./replay.js";
+import { reducedMotion } from "../../app/motion.js";
 
 const PLAY_MS = 1200;
 const STORM_LENS = "disasters";
@@ -24,7 +25,7 @@ const CATS = { dynasty: "Founding and dynasties", modern: "Modern and contempora
   disaster: "Disasters", culture: "Culture and heritage", economy: "Economy and integration", science: "Science and sport" };
 const ERAS = [[-1e4, 938, "To 938: legend and the northern rule"], [938, 1858, "938–1857: the dynasties"], [1858, 1945, "1858–1944: the French period"],
   [1945, 1976, "1945–1975: independence and war"], [1976, 1986, "1976–1985: reunification"], [1986, 1e4, "1986 to today: Đổi Mới"]];
-const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+const reduced = () => reducedMotion.matches; // the Effects switch (the system setting is its default)
 
 export async function install(app) {
   const T = await app.loadData("timeline");
@@ -374,6 +375,8 @@ export async function install(app) {
   app.on("tour", () => { replay.close(); if (!cardEl.hidden) closeCard(); });
   // Esc closes the card like its ✕ when it is the topmost layer (app.ui.esc).
   app.ui.esc.register({ id: "timeline-card", el: cardEl, isOpen: () => !cardEl.hidden, close: () => closeCard() });
+  // a category chip reached by Tab, half past the end of its scrolling row: Chrome scrolls only a hidden one into view
+  cardEl.addEventListener("focusin", (ev) => { if (ev.target.matches(".tl-chip")) ev.target.scrollIntoView({ block: "nearest", inline: "nearest" }); });
   cardEl.addEventListener("click", (ev) => {
     if (ev.target.closest(".tl-card-close")) return closeCard();
     const go = ev.target.closest(".rp-go");

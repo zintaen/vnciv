@@ -56,7 +56,7 @@ export async function install(app) {
   const pick = document.createElement("div");
   pick.className = "story-pick-bg";
   pick.hidden = true;
-  pick.innerHTML = `<div class="panel story-pick" role="dialog" aria-modal="true" aria-labelledby="story-pick-h">
+  pick.innerHTML = `<div class="panel story-pick" role="dialog" aria-modal="true" aria-labelledby="story-pick-h" tabindex="-1">
     <div class="story-head"><h2 id="story-pick-h">${esc(t("Stories"))}</h2>
       <button type="button" class="icon-btn story-x" aria-label="${esc(t("Close"))}" title="${esc(t("Close (Esc)"))}">✕</button></div>
     <div class="story-themes"></div>
@@ -179,6 +179,9 @@ export async function install(app) {
 
   // A chapter step: layers, lens, year (and the replays it starts), outline, camera. Synchronous.
   function applyStep(s, { fromHash }) {
+    // a replay is for the step that started it: the storm of step 2 ran on over step 1 after ‹ Back (same year, so the
+    // timeline kept it); this step starts its own below
+    app.timeline?.replay?.close();
     const on = new Set(s.layers);
     for (const id of toggleIds()) app.ui.setMapToggle?.(id, on.has(id));
     app.setLens(s.lens);
@@ -209,10 +212,12 @@ export async function install(app) {
     monthSet = true;
   }
   // ext/living's growth ▶ and ext/timeline's forest ▶ (their own buttons, shown once their data has loaded): a few tries
-  function clickWhenThere(sel, n = 20) {
+  // (only while the step that asked is still shown: a retry that fired after Next started the forest replay on step 4)
+  function clickWhenThere(sel, n = 20, v = view) {
+    if (view !== v) return;
     const b = document.querySelector(sel);
     if (b && !/Stop|Dừng/.test(b.textContent)) return void b.click();
-    if (!b && n > 0) setTimeout(() => clickWhenThere(sel, n - 1), 150);
+    if (!b && n > 0) setTimeout(() => clickWhenThere(sel, n - 1, v), 150);
   }
   // ext/timeline's storm replay: its API if the timeline exposes it, else the ▶ of the storms card it shows for a
   // typhoon-lens year (the same handler).
@@ -324,6 +329,7 @@ function injectStyle() {
   const css = `
 .story-pick-bg { position: fixed; inset: 0; z-index: 40; background: rgba(4,8,14,.55); display: grid; place-items: center; padding: 16px; }
 .story-pick-bg[hidden] { display: none; }
+.story-pick:focus { outline: none; } /* tabindex=-1: a tap on its blank space keeps focus (and Esc) in the dialog */
 .story-pick { width: min(680px, 100%); max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px); overflow: auto; padding: 12px 14px; box-sizing: border-box; color: var(--ink); font-size: 13px; }
 .story-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .story-head h2, .story-pick h2 { margin: 0; font: 600 18px var(--serif); color: var(--gold-bright); }

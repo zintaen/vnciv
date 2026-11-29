@@ -15,14 +15,15 @@
 import { windField, sampleField } from "./geo.js";
 
 const CELL = 100; // map units (20 km) between wind-field nodes; the GFS points are ~55 km apart
-const DENSITY = 1 / 640, DENSITY_PHONE = 1 / 1100; // particles per css px² of the view
+// sparse, long, faint lines: dense short white dashes read as drizzle over the whole country (Anh, 2026-11-29)
+const DENSITY = 1 / 2600, DENSITY_PHONE = 1 / 3400; // particles per css px² of the view
 const P_MAX = 3200;
 const SPEED = 2.6; // css px per second per m/s: illustrative pace
-const TRAIL = 8; // positions kept per particle (7 segments)
-const LIFE0 = 1.4, LIFE1 = 3.4; // s
-const TRAIL_A = 0.6; // the newest segment's alpha
+const TRAIL = 16; // positions kept per particle (15 segments)
+const LIFE0 = 2.5, LIFE1 = 5; // s
+const TRAIL_A = 0.38; // the newest segment's alpha
 const FAST = 7; // m/s: faster particles are drawn brighter
-const GAP = 46; // css px between the still streamlines' seeds
+const GAP = 84; // css px between the still streamlines' seeds
 
 export function createWind(app) {
   const raw = app.w.raw;

@@ -86,7 +86,7 @@ input[type=range]::-moz-range-thumb { box-sizing: border-box; width: 14px; heigh
 .btn {
   display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; flex: none;
   background: linear-gradient(180deg, #3a5068, #223244); border: 1px solid var(--gold); border-radius: 4px;
-  padding: 4px 10px; cursor: pointer; font-family: var(--serif); font-size: 13px; color: var(--gold-bright); line-height: 18px;
+  padding: 4px 10px; cursor: pointer; font-family: var(--sans); font-size: 12.5px; font-weight: 500; color: var(--gold-bright); line-height: 18px;
   box-shadow: inset 0 1px 0 rgba(255,235,190,.15), 0 1px 2px rgba(0,0,0,.5);
 }
 .btn:hover { background: linear-gradient(180deg, #4a6584, #2b4057); }
@@ -291,10 +291,16 @@ body:has(.tl-card:not([hidden])) .conditions { --cond-l: 324px; }
 .app-dock-left { left: 0; border-left: none; }
 .app-dock-right { right: 0; border-right: none; }
 .btn-ext.active, .btn-ext[aria-pressed="true"] { background: linear-gradient(180deg, #5a4a24, #3a2f15); border-color: var(--gold-bright); }
-/* Every top-bar button carries its name on desktop: beside the icon on wide screens, under it (a compact toolbar
-   button) below 1500 px, where the brand text gives way and the yields row scrolls (its right edge fades). */
+/* Every top-bar button carries its name on desktop, beside its icon in one line (one font, one height: Anh found the
+   stacked serif labels untidy); below 1500 px the brand text gives way, buttons get compact and the yields row scrolls
+   (its right edge fades); only on narrow tablets (≤ 860 px) does the name go under the icon. */
 @media (max-width: 1500px) and (min-width: 701px) and (min-height: 501px), (max-width: 1500px) and (min-width: 1001px) {
   .brand-text { display: none; }
+  .tb-more .btn, .tb-buttons .btn { height: 32px; padding: 0 8px; gap: 5px; font-size: 12px; }
+  .tb-more .btn svg, .tb-buttons .btn svg { width: 14px; height: 14px; }
+  .tb-buttons, .tb-more { gap: 4px; }
+}
+@media (max-width: 860px) and (min-width: 701px) and (min-height: 501px) {
   .tb-more .btn, .tb-buttons .btn { flex-direction: column; justify-content: center; gap: 1px; height: 34px; padding: 1px 7px;
     font-size: 10.5px; line-height: 12px; letter-spacing: .01em; }
   .tb-more .btn svg, .tb-buttons .btn svg { width: 14px; height: 14px; }

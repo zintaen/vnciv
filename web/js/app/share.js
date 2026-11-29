@@ -381,6 +381,10 @@ export function initShare(opts) {
   document.addEventListener("pointerdown", (e) => {
     if (!pop.hidden && !pop.contains(e.target) && !btn.contains(e.target) && !anchor?.contains(e.target)) close(false);
   });
+  // and when the focus moves elsewhere (Tab on, or ? / Enter opening Help or the Almanac, which it stayed on top of: z 40 > 30)
+  document.addEventListener("focusin", (e) => {
+    if (!pop.hidden && !pop.contains(e.target) && !btn.contains(e.target) && !anchor?.contains(e.target)) close(false);
+  });
   window.addEventListener("resize", () => !pop.hidden && position());
 
   pop.addEventListener("click", async (e) => {

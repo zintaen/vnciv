@@ -660,7 +660,10 @@ function injectStyle() {
      --sheet-top: half, peek or full), without the wind legend (the reading names the band in its colour): the bar and
      its legend covered the storm of a story step (a landscape phone: all of the map strip above the sheet) */
   body:is(.panel-open, .dock-open) .rp-bar { bottom: calc(100vh - var(--sheet-top, 45vh) + 8px); bottom: calc(100dvh - var(--sheet-top, 45dvh) + 8px); }
-  body:is(.panel-open, .dock-open) .rp-legend { display: none; } }
+  body:is(.panel-open, .dock-open) .rp-legend { display: none; }
+  /* and no taller than the map strip above that sheet: the forest replay's caveat (kept on phones) ran its ✕ off the
+     top of a landscape phone, over the top bar (it scrolls instead; clear of the OSM credit under the top bar) */
+  body:is(.panel-open, .dock-open) .rp-bar { max-height: calc(var(--sheet-top, 45dvh) - var(--topbar-h, 40px) - 34px); overflow-y: auto; overscroll-behavior: contain; } }
 /* a landscape phone: ~150 px of map above the sheet, the bar in its right corner instead of across its middle */
 @media (max-height: 500px) and (max-width: 1000px) { body:is(.panel-open, .dock-open) .rp-bar { left: auto; right: 8px; transform: none; width: min(320px, 42vw); } }`;
   const el = document.createElement("style");

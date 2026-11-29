@@ -191,6 +191,9 @@ export function install(app) {
     const [sx, sy] = cam.toScreen(grid.cx(cardCell), grid.cy(cardCell));
     if (sx < a.x0 || sx > a.x1 || sy < a.y0 || sy > a.y1) { card.style.visibility = "hidden"; return; }
     card.style.visibility = "";
+    // no taller than that free part (it scrolls): a landscape phone's ~155 px strip above the province sheet left the
+    // 220 px card's foot under the sheet
+    card.style.maxHeight = `${Math.max(80, Math.floor(a.y1 - a.y0 - 12))}px`;
     const cw = card.offsetWidth, ch = card.offsetHeight, r = R * cam.scale;
     let x = sx + r + 10;
     if (x + cw > a.x1 - 6) x = sx - r - 10 - cw;
@@ -205,14 +208,21 @@ export function install(app) {
     // carried the hex under the History card, 1024x768; the I card in a province covered the calendar, 1180x800)
     const avoid = (el, above) => {
       const m = el?.getBoundingClientRect();
-      if (!m?.width || !(x < m.right && x + cw > m.left && y < m.bottom && y + ch > m.top)) return;
+      const hit = () => x < m.right && x + cw > m.left && y < m.bottom && y + ch > m.top;
+      if (!m?.width || !hit()) return;
       if (above && m.top - ch - 6 >= a.y0 + 6) y = m.top - ch - 6;
       else if (m.left + m.right > 2 * x + cw) x = Math.max(a.x0 + 6, m.left - cw - 6); // (it is to the right)
       else x = Math.min(m.right + 6, a.x1 - cw - 6);
+      // no room beside it (the full-width History card of a landscape phone): under it, else over it
+      if (hit()) {
+        if (m.bottom + 6 + ch <= a.y1 - 6) y = m.bottom + 6;
+        else if (m.top - ch - 6 >= a.y0 + 6) y = m.top - ch - 6;
+      }
     };
     const mm = document.getElementById("minimap-wrap");
     avoid(mm, true);
     avoid(document.querySelector(".tl-card:not([hidden])"), false);
+    avoid(document.querySelector(".gd-try"), false); // ("3 things to try": its "Try it" opens this card under it, 1024x768)
     avoid(document.querySelector(".xp-cal:not([hidden])"), false);
     avoid(mm, true); // (moved left of the calendar onto it)
     card.style.left = `${Math.round(x)}px`;
@@ -426,13 +436,12 @@ function injectStyle() {
   const s = document.createElement("style");
   s.id = "hl-style";
   s.textContent = `
-.hl-card { position: fixed; z-index: 20; width: min(250px, calc(100vw - 20px)); padding: 0; font-size: 12px; color: var(--ink); box-sizing: border-box; perspective: 600px; }
+.hl-card { position: fixed; z-index: 20; width: min(250px, calc(100vw - 20px)); overflow-y: auto; overscroll-behavior: contain; padding: 0; font-size: 12px; color: var(--ink); box-sizing: border-box; perspective: 600px; }
 .hl-card[hidden] { display: none; }
 .hl-in { position: relative; padding: 8px 10px 7px; }
 .hl-flip .hl-in { animation: hl-flip .32s cubic-bezier(.2,.8,.3,1) both; transform-origin: left center; }
 @keyframes hl-flip { from { transform: rotateY(-88deg); opacity: .2; } to { transform: none; opacity: 1; } }
 .no-motion .hl-flip .hl-in { animation: none; }
-@media (prefers-reduced-motion: reduce) { .hl-flip .hl-in { animation: none; } }
 .hl-title { font: 600 14px var(--serif); color: var(--gold-bright); padding-right: 24px; margin-bottom: 4px; }
 .hl-card dl { display: grid; grid-template-columns: auto 1fr; gap: 2px 8px; margin: 0 0 6px; }
 .hl-card dt { color: var(--ink-dim); }

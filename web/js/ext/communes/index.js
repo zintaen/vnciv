@@ -447,6 +447,7 @@ export function install(app) {
   // The clicked commune (outlined), its figures, and the province's five largest communes by population.
   function showCard(c) {
     const m = state.model;
+    app.hexlife?.hideCard?.(); // (a search pick's place card, for another spot, stayed open beside this one)
     state.sel = c;
     app.requestDraw();
     const top = m.communes.filter((x) => x.p === c.p && x.population != null).sort((a, b) => b.population - a.population).slice(0, 5);

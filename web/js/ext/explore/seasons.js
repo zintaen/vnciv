@@ -204,6 +204,14 @@ export function installSeasons(app) {
     if (!on || app.isMobile?.()) return;
     const bar = document.querySelector(".rp-bar");
     if (bar && ro && !seen.has(bar)) { seen.add(bar); ro.observe(bar); } // (shown or hidden: its size changes)
+    // History / an event card at the left and the calendar beside it with no room for both (the data hub + a province
+    // panel, 1024–1440 px: a 26–107 px sliver of calendar): the one opened last stays, the other closes
+    const card = document.querySelector(".tl-card");
+    if (card && ro && !seen.has(card)) { seen.add(card); ro.observe(card); } // (its opening re-fits)
+    if (card && !card.hidden && panel.getBoundingClientRect().width < 240) {
+      if (!opening) return void setOn(false);
+      card.querySelector(".tl-card-close")?.click();
+    }
     const p = panel.getBoundingClientRect();
     for (const el of [row, bar]) {
       const r = el?.getBoundingClientRect();
@@ -218,7 +226,7 @@ export function installSeasons(app) {
   if (row) ro?.observe(row);
   addEventListener("resize", fit);
 
-  let opener = null;
+  let opener = null, opening = false;
   async function setOn(v) {
     // asked for while open but under a province sheet picked since (phones): back above it (app/api.js dock-front)
     if (!!v === on) { if (on) document.body.classList.add("dock-front"); return; }
@@ -226,7 +234,7 @@ export function installSeasons(app) {
     if (on) opener = document.activeElement;
     const had = panel.contains(document.activeElement);
     panel.hidden = !on;
-    fit();
+    opening = on; fit(); opening = false;
     document.body.classList.toggle("xp-cal-on", on);
     app.invalidate?.();
     app.emit?.("seasoncal", on);

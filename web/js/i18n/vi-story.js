@@ -259,7 +259,7 @@ export default {
   "The lunar new year: its date, the fields, spring festivals and the way home": "Năm mới âm lịch: ngày Tết, đồng ruộng, lễ hội mùa xuân và đường về quê",
   "Tết {y}": "Tết {y}",
   "Mùng 1 Tết {y} falls on {date}.": "Mùng 1 Tết {y} rơi vào ngày {date}.",
-  "On Tết eve, from 21:00 to 1:00 Vietnam time, the Tết fireworks layer lights up Hà Nội, TP. Hồ Chí Minh, Hải Phòng, Đà Nẵng, Cần Thơ and Huế; add ?living=tet to the link to preview it.": "Đêm giao thừa, từ 21:00 đến 1:00 giờ Việt Nam, lớp Pháo hoa Tết bắn pháo hoa trên Hà Nội, TP. Hồ Chí Minh, Hải Phòng, Đà Nẵng, Cần Thơ và Huế; thêm ?living=tet vào đường dẫn để xem trước.",
+  "On Tết eve, from 21:00 to 1:00 Vietnam time, the Tết fireworks layer lights up Hà Nội, TP. Hồ Chí Minh, Hải Phòng, Đà Nẵng, Cần Thơ and Huế.": "Đêm giao thừa, từ 21:00 đến 1:00 giờ Việt Nam, lớp Pháo hoa Tết bắn pháo hoa trên Hà Nội, TP. Hồ Chí Minh, Hải Phòng, Đà Nẵng, Cần Thơ và Huế.",
   "A date that moves": "Ngày Tết xê dịch",
   "From {y0} to {y1}, mùng 1 Tết falls between {a} and {b} in the solar calendar.": "Từ {y0} đến {y1}, mùng 1 Tết rơi vào khoảng từ {a} đến {b} dương lịch.",
   "Vietnam's calendar is reckoned for UTC+7: in {list} its Tết falls a day before China's.": "Âm lịch Việt Nam tính theo múi giờ UTC+7: năm {list}, Tết Việt Nam sớm hơn Tết Trung Quốc một ngày.",

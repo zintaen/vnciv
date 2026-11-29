@@ -70,7 +70,7 @@ export function occasionChapters(D, H) {
       steps: !occ.next ? [] : [
         { title: t("Tết {y}", { y }), lens: null, year: null, layers: ["tet"], cam: home,
           facts: [t("Mùng 1 Tết {y} falls on {date}.", { y, date: fmtDate(occ.next) }),
-            t("On Tết eve, from 21:00 to 1:00 Vietnam time, the Tết fireworks layer lights up Hà Nội, TP. Hồ Chí Minh, Hải Phòng, Đà Nẵng, Cần Thơ and Huế; add ?living=tet to the link to preview it.")],
+            t("On Tết eve, from 21:00 to 1:00 Vietnam time, the Tết fireworks layer lights up Hà Nội, TP. Hồ Chí Minh, Hải Phòng, Đà Nẵng, Cần Thơ and Huế.")],
           cite: CAL },
         { title: t("A date that moves"), lens: null, year: null, layers: ["tet"], cam: home,
           facts: facts(t("From {y0} to {y1}, mùng 1 Tết falls between {a} and {b} in the solar calendar.", { y0: dates[0].slice(0, 4), y1: dates.at(-1).slice(0, 4), a: dm(md[0]), b: dm(md.at(-1)) }),

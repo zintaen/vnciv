@@ -37,13 +37,18 @@ MATCH_M = 250        # a national candidate takes the OSM feature with its Wikid
 
 # fame bonuses (points added to the sitelink count)
 BONUS = {"world_heritage": 40, "wonder": 30, "special_relic": 20, "passport": 10, "region_architecture": 10,
-         "sacred": 5, "culture": 5}
+         "sacred": 5, "culture": 5, "curated": 0}
+# places no list names but the role-play models (tools/blender/lm): (name, name_en, Wikidata, lon, lat, state) at the
+# OSM feature carrying that Wikidata tag (way/205794912, way/631074476)
+CURATED = [("Chùa Thiên Mụ", "Thiên Mụ Pagoda", "Q975568", 107.54503, 16.45239, "HUE"),
+           ("Chùa Cầu", "Japanese Covered Bridge", "Q1091054", 108.32603, 15.87715, "DNA")]
 BONUS_TEXT = ("fame = the number of Wikipedia language editions with an article on the place (Wikidata sitelinks, "
               "read {date}; 0 when no Wikidata item is known) + {world_heritage} if it is (a component of) a UNESCO World "
               "Heritage site in wonders.json + {wonder} if it is one of wonders.json's curated landmarks + "
               "{special_relic} if it is a special national relic (relics.json) + {passport} if it is a passport stamp + "
               "{region_architecture} if regions.json lists it as architecture + {sacred} if sacred.json lists it "
-              "(Cham tower, flag tower, old house, Huế royal tomb) + {culture} if culture.json names it as an example; "
+              "(Cham tower, flag tower, old house, Huế royal tomb) + {culture} if culture.json names it as an example "
+              "(+ {curated} for the few places curated in game_landmarks.CURATED because a model stands there); "
               "a bonus counts once per list.")
 
 # what is a built / structural landmark (national parks, universities, bays, caves and mountains are not)
@@ -425,6 +430,8 @@ def national(proj):
         out.append(dict(name=p["name"], name_en=p.get("name_en"), wd=q if re.match(r"^Q\d+$", q) else None,
                         lon=p["lon"], lat=p["lat"], state=p["state_abbr"], flags=["passport"], src=f"passport {p['stamp']}",
                         whc=q if q.isdigit() else None))
+    for name, en, q, lon, lat, st in CURATED:
+        out.append(dict(name=name, name_en=en, wd=q, lon=lon, lat=lat, state=st, flags=["curated"], src="curated"))
     return out
 
 

@@ -18,13 +18,24 @@
 # Triangle budget: ~30k (above the 25k default): 82 stelae with their tortoises, eight shelters and some twenty halls and
 # gates make one hero site 330 m long.
 @landmark("lma_vanmieu", "vn", "Q1202019", note="Temple of Literature: five courtyards, Khuê Văn Các, the well, 82 stelae, halls",
-          ao_r=3.0, night="flood", pack="lma-vn-hanoi")
+          ao_r=3.0, night="flood", pack="lma-vn-vanmieu")
 def lma_vanmieu(A, L):
     S = "vanmieu"
-    tile = mat_add("vm_tile", "#583426", 0.8, 0.0)  # weathered mũi hài tiles
-    plaster = mat_add("vm_plaster", "#c9b58c", 0.9, 0.0)  # the gates' and halls' limewashed brick
-    brick = mat_add("vm_brick", "#7a4634", 0.92, 0.0)  # gạch vồ walls
-    stele = mat_add("vm_stele", "#8a877e", 0.85, 0.0)  # blue-grey stone of the stelae
+    tile = mat_add("vm_tile", "#4a3a32", 0.8, 0.0, "tiles")  # weathered dark mũi hài tiles, lichen in the laps
+    ridge = mat_add("vm_ridge", "#857c70", 0.85, 0.0, "plaster")  # the stucco ridges, hips and their dragons
+    plaster = mat_add("vm_plaster", "#c7b48a", 0.9, 0.0, "plaster")  # the gates' and halls' ochre lime on brick
+    damp = mat_add("vm_plaster_damp", "#8e8466", 0.95, 0.0, "plaster")  # the dark, mouldy foot of the plastered walls
+    brick = mat_add("vm_brick", "#7a4634", 0.92, 0.0, "brick")  # gạch vồ walls
+    brick_moss = mat_add("vm_brick_moss", "#5d5240", 0.95, 0.0, "moss")  # their damp foot
+    stele = mat_add("vm_stele", "#8a877e", 0.85, 0.0, "stone")  # blue-grey stone of the stelae and tortoises
+    lacq = mat_add("vm_lacquer", "#8c2a1d", 0.45, 0.0, "lacquer")  # the red-lacquered columns and timber
+    door = mat_add("vm_door", "#5a3524", 0.6, 0.0, "wood")  # the plank doors
+    pave = mat_add("vm_paving", "#9c8e7c", 0.85, 0.0, "paving")  # Bát Tràng brick paving of the walks
+    lawn = mat_add("vm_lawn", "#6b8a4a", 0.95, 0.0, "moss")
+    stone = mat_add("vm_stone", "#9a978e", 0.85, 0.0, "stone")
+    gold = mat_add("vm_gilt", "#b8923a", 0.35, 0.8, "gilt")
+    crown = mat_add("vm_leaf", "#2f5226", 0.85, 0.0, "plain")  # the old trees' dark glossy crowns
+    crown2 = mat_add("vm_leaf_lit", "#3d6630", 0.85, 0.0, "plain")
     c = anchor(A, S, "way/1582902103")
     A.front = radians(201.3)
     F = frame(A.front)
@@ -37,11 +48,11 @@ def lma_vanmieu(A, L):
 
     # --- the ground: lawn inside the outline, a paved walk on the axis
     ring_ = rel(way(S, "way/1582902103"), c)
-    A.add(prism(to3(ring_), 0.05, 0.0), "grass")
+    A.add(prism(to3(ring_), 0.05, 0.0), lawn)
     kx = LB("way/702185155")[0]  # the axis (Khuê Văn Các's middle)
     zs = [tolocal(F, p)[1] for p in ring_]
     zf, zb = max(zs), min(zs)
-    A.add(box(3.2, 0.06, zf - zb - 4), "paving", F @ M(kx, 0.05, (zf + zb) / 2))
+    A.add(box(3.2, 0.06, zf - zb - 4), pave, F @ M(kx, 0.05, (zf + zb) / 2))
     # --- walls (gạch vồ, 2.6 m, tiled coping): every barrier=wall way inside the outline, and the long side walls
     walls = ["way/702241286", "way/702241313"]
     for w in SITES[S]["ways"]:
@@ -57,13 +68,15 @@ def lma_vanmieu(A, L):
             if ln < 0.5:
                 continue
             m = F @ M((x0 + x1) / 2, 0, (z0 + z1) / 2, 0, atan2(-(z1 - z0), x1 - x0), 0)
-            A.add(box(ln, 2.6, 0.5), brick, m @ M(0, 1.3, 0))
+            A.add(box(ln, 2.0, 0.5), brick, m @ M(0, 1.6, 0))
+            A.add(box(ln, 0.6, 0.52), brick_moss, m @ M(0, 0.3, 0))
             A.add(box(ln + 0.3, 0.25, 0.9), tile, m @ M(0, 2.72, 0))
     # --- Văn Miếu Môn: the two-storey middle door between two lower side doors; the four pillars before it
     x, z, w, l = LB("way/702185143")
     g = at(x, z)
-    A.add(box(w, 0.4, l), "stone_grey", g @ M(0, 0.2, 0))
+    A.add(box(w, 0.4, l), stone, g @ M(0, 0.2, 0))
     A.add(box(4.4, 5.2, l - 1.0), plaster, g @ M(0, 2.6, 0))
+    A.add(box(4.44, 0.7, l - 0.96), damp, g @ M(0, 0.75, 0))
     for s in (1, -1):
         A.add(box(2.8, 3.6, l - 1.6), plaster, g @ M(s * 3.4, 1.8, 0))
         A.add(box(1.4, 2.4, l - 1.2), "dark_opening", g @ M(s * 3.4, 1.4, 0))
@@ -71,8 +84,8 @@ def lma_vanmieu(A, L):
     A.add(box(2.0, 3.2, l - 0.8), "dark_opening", g @ M(0, 1.8, 0))
     vn_roof(A, g, 5.6, l + 0.2, 1.0, 5.2, tile, ridge=3.4, curl=0.45)  # the lower roof of the middle door
     A.add(box(3.0, 2.2, 2.6), plaster, g @ M(0, 6.1, 0))  # the upper storey
-    A.add(box(1.6, 0.5, 0.08), "gilt", g @ M(0, 6.4, 1.32))  # its name board
-    vn_roof(A, g @ M(0, 0, 0), 4.6, 3.8, 1.5, 7.2, tile, ridge=2.4, curl=0.45)
+    A.add(box(1.6, 0.5, 0.08), gold, g @ M(0, 6.4, 1.32))  # its name board
+    vn_roof(A, g @ M(0, 0, 0), 4.6, 3.8, 1.5, 7.2, tile, ridge=2.4, curl=0.45, ridge_col=ridge, orn="dragons")
     for osm in ("way/702241280", "way/702241281"):  # Tả Môn, Hữu Môn
         sx, sz, sw, sl = LB(osm)
         A.add(box(2.2, 2.8, 1.4), plaster, at(sx, sz) @ M(0, 1.4, 0))
@@ -83,6 +96,12 @@ def lma_vanmieu(A, L):
         A.add(box(1.4, 0.3, 1.4), plaster, F @ M(kx + px, h - 1.2, pz))
         A.add(box(0.9, 0.8, 0.9), plaster, F @ M(kx + px, h + 0.4, pz))  # the lantern head
         A.add(cone(0.55, 0.9, 4, pi / 4), tile, F @ M(kx + px, h + 1.25, pz))
+        sd = 1 if px < 0 else -1  # the phoenix on top (tứ trụ: a bird facing the axis, wings folded, tail raised)
+        P = F @ M(kx + px, h + 1.75, pz, 0, 0 if sd > 0 else pi, 0)
+        A.add(sphere(0.26, 6, 3), ridge, P @ M(0, 0.12, 0, 0, 0, 0, 1.5, 0.8, 0.8))  # body
+        A.add(sphere(0.11, 4, 2), ridge, P @ M(0.42, 0.38, 0))  # head, on a short neck
+        A.add(cyl(0.05, 0.08, 0.28, 4), ridge, P @ M(0.33, 0.25, 0, 0, 0, -0.6))
+        A.add(cone(0.16, 0.6, 4), ridge, P @ M(-0.42, 0.32, 0, 0, 0, 1.1, 1, 1, 0.4))  # the tail fan
     # --- the three-bay gates: Đại Trung Môn, Đại Thành Môn (on brick bases), Cửa Thái Học (two storeys, rebuilt)
     for osm, two in (("way/702185144", False), ("way/702185176", False), ("way/702241331", True)):
         gx, gz, gw, gl = LB(osm)
@@ -94,13 +113,13 @@ def lma_vanmieu(A, L):
             A.add(box(1.5, 2.6, gl - 1.4), "dark_opening", G @ M(bx_, 2.1, 0))
         for i in range(4):
             for s in (1, -1):
-                A.add(cyl(0.16, 0.18, 3.4, 6), "lacquer_red", G @ M(-gw / 2 + 0.5 + (gw - 1.0) * i / 3, 2.5, s * (gl / 2 - 0.4)))
+                A.add(cyl(0.16, 0.18, 3.4, 6), lacq, G @ M(-gw / 2 + 0.5 + (gw - 1.0) * i / 3, 2.5, s * (gl / 2 - 0.4)))
         if two:
             vn_roof(A, G, gw + 1.8, gl + 1.8, 1.1, 4.2, tile, curl=0.5)
-            A.add(box(gw - 2.4, 2.2, gl - 2.0), "lacquer_red", G @ M(0, 6.0, 0))
-            vn_roof(A, G, gw + 0.8, gl + 0.8, 1.9, 7.0, tile, curl=0.5)
+            A.add(box(gw - 2.4, 2.2, gl - 2.0), lacq, G @ M(0, 6.0, 0))
+            vn_roof(A, G, gw + 0.8, gl + 0.8, 1.9, 7.0, tile, curl=0.5, ridge_col=ridge, orn="dragons")
         else:
-            vn_roof(A, G, gw + 2.0, gl + 2.0, 2.2, 4.2, tile, curl=0.5)
+            vn_roof(A, G, gw + 2.0, gl + 2.0, 2.2, 4.2, tile, curl=0.5, ridge_col=ridge, orn="dragons")
     # --- the small side gates in the cross walls (Thành Đức, Đạt Tài, Bi Văn, Súc Văn)
     for osm in ("way/702241362", "way/702241363", "way/702185149", "way/702185150"):
         sx, sz, sw, sl = LB(osm)
@@ -110,26 +129,26 @@ def lma_vanmieu(A, L):
     # --- Khuê Văn Các
     x, z, w, l = LB("way/702185155")
     K = at(x, z)
-    A.add(box(6.8, 0.6, 6.8), "brick_red", K @ M(0, 0.3, 0))
+    A.add(box(6.8, 0.6, 6.8), brick, K @ M(0, 0.3, 0))
     for s in (1, -1):  # three steps front and back
         for i in range(3):
-            A.add(box(2.4, 0.2 * (i + 1), 0.35), "stone_grey", K @ M(0, 0.1 * (i + 1), s * (3.4 + 1.05 - 0.35 * i - 0.17)))
+            A.add(box(2.4, 0.2 * (i + 1), 0.35), stone, K @ M(0, 0.1 * (i + 1), s * (3.4 + 1.05 - 0.35 * i - 0.17)))
     for sx in (1, -1):
         for sz in (1, -1):
-            A.add(box(1.0, 3.2, 1.0), "plaster_white", K @ M(sx * 1.9, 2.2, sz * 1.9))
+            A.add(box(1.0, 3.2, 1.0), plaster, K @ M(sx * 1.9, 2.2, sz * 1.9))
     vn_roof(A, K, 6.6, 6.6, 0.9, 3.5, tile, ridge=0.2, curl=0.45)  # the four lower roofs
     A.add(box(4.6, 0.25, 4.6), "wood_dark", K @ M(0, 4.25, 0))
-    A.add(box(4.0, 2.4, 4.0), "lacquer_red", K @ M(0, 5.5, 0))
+    A.add(box(4.0, 2.4, 4.0), lacq, K @ M(0, 5.5, 0))
     for k in range(4):  # the balcony rail and the round windows of the upper storey
         R = K @ M(0, 0, 0, 0, k * pi / 2, 0)
-        A.add(box(4.6, 0.08, 0.08), "lacquer_red", R @ M(0, 4.95, 2.28))
+        A.add(box(4.6, 0.08, 0.08), lacq, R @ M(0, 4.95, 2.28))
         for i in range(9):
-            A.add(box(0.05, 0.55, 0.05), "lacquer_red", R @ M(-2.25 + 0.5625 * i, 4.65, 2.28))
-        A.add(cyl(0.72, 0.72, 0.1, 16), "gilt", R @ M(0, 5.55, 2.0, pi / 2, 0, 0))
+            A.add(box(0.05, 0.55, 0.05), lacq, R @ M(-2.25 + 0.5625 * i, 4.65, 2.28))
+        A.add(cyl(0.72, 0.72, 0.1, 16), gold, R @ M(0, 5.55, 2.0, pi / 2, 0, 0))
         A.add(cyl(0.6, 0.6, 0.12, 16), "dark_opening", R @ M(0, 5.55, 2.03, pi / 2, 0, 0))
         for j in range(4):  # the star's rays
-            A.add(box(1.15, 0.06, 0.05), "gilt", R @ M(0, 5.55, 2.1, 0, 0, j * pi / 4))
-        A.add(box(1.5, 0.35, 0.06), "gilt", R @ M(0, 6.45, 2.03))  # the name board / couplets
+            A.add(box(1.15, 0.06, 0.05), gold, R @ M(0, 5.55, 2.1, 0, 0, j * pi / 4))
+        A.add(box(1.5, 0.35, 0.06), gold, R @ M(0, 6.45, 2.03))  # the name board / couplets
     vn_roof(A, K, 5.8, 5.8, 1.9, 6.7, tile, ridge=0.6, curl=0.5)  # the four upper roofs
     # --- Thiên Quang Tỉnh: the OSM water in a stone kerb with a low balustrade
     wp = rel(way(S, "way/37934144"), c)
@@ -139,8 +158,8 @@ def lma_vanmieu(A, L):
         R = F @ M(tx, 0, tz, 0, k * pi / 2, 0)
         e = (tw if k % 2 == 0 else tl) / 2 + 0.4
         a = (tl if k % 2 == 0 else tw)
-        A.add(box(a + 1.2, 0.35, 0.6), "stone_light", R @ M(0, 0.17, e))
-        A.add(box(a + 1.2, 0.5, 0.25), "stone_light", R @ M(0, 0.6, e))
+        A.add(box(a + 1.2, 0.35, 0.6), stone, R @ M(0, 0.17, e))
+        A.add(box(a + 1.2, 0.5, 0.25), stone, R @ M(0, 0.6, e))
     # --- the eight stele shelters (each ~10 doctors' stelae on tortoises, facing the well) and the two pavilions
     shelters = ["way/702185157", "way/702185158", "way/702185159", "way/702185160", "way/702185163", "way/702185164",
                 "way/702185165", "way/702185166"]
@@ -149,22 +168,22 @@ def lma_vanmieu(A, L):
         sx, sz, sw, sl = LB(osm)
         G = at(sx, sz)
         face = 1 if sx < tx else -1  # toward the well
-        A.add(box(sw, 0.25, sl), "stone_grey", G @ M(0, 0.12, 0))
+        A.add(box(sw, 0.25, sl), stone, G @ M(0, 0.12, 0))
         for i in range(5):
             for s in (1, -1):
-                A.add(cyl(0.12, 0.13, 2.6, 6), "lacquer_red", G @ M(s * (sw / 2 - 0.3), 1.55, -sl / 2 + 0.3 + (sl - 0.6) * i / 4))
+                A.add(cyl(0.12, 0.13, 2.6, 4), lacq, G @ M(s * (sw / 2 - 0.3), 1.55, -sl / 2 + 0.3 + (sl - 0.6) * i / 4))
         vn_roof(A, G @ M(0, 0, 0, 0, pi / 2, 0), sl + 1.2, sw + 1.2, 1.4, 2.85, tile, curl=0.35)
         for i in range(n):
             zz = -sl / 2 + 0.8 + (sl - 1.6) * (i + 0.5) / n
             T = G @ M(0, 0, zz, 0, 0 if face > 0 else pi, 0)
-            A.add(sphere(0.55, 6, 4, 0.0), stele, T @ M(0, 0.25, 0, 0, 0, 0, 1.5, 0.7, 0.8))  # the tortoise
-            A.add(sphere(0.16, 5, 3), stele, T @ M(0.85, 0.42, 0))  # its head
+            A.add(sphere(0.55, 6, 2, 0.0), stele, T @ M(0, 0.25, 0, 0, 0, 0, 1.5, 0.7, 0.8))  # the tortoise
+            A.add(sphere(0.16, 4, 2), stele, T @ M(0.85, 0.42, 0))  # its head
             A.add(box(0.16, 1.4, 0.85), stele, T @ M(0.05, 1.3, 0))  # the stele
-            A.add(box(0.2, 0.22, 0.95), stele, T @ M(0.05, 2.08, 0))
+            A.add(cyl(0.46, 0.46, 0.2, 6), stele, T @ M(0.05, 1.95, 0, 0, 0, pi / 2, 1, 1, 1))  # the rounded crown
     for osm in ("way/702185156", "way/702185162"):
         sx, sz, sw, sl = LB(osm)
         G = at(sx, sz)
-        A.add(box(sw, 0.3, sl), "stone_grey", G @ M(0, 0.15, 0))
+        A.add(box(sw, 0.3, sl), stone, G @ M(0, 0.15, 0))
         for px in (1, -1):
             for pz2 in (1, -1):
                 A.add(box(0.4, 2.8, 0.4), plaster, G @ M(px * (sw / 2 - 0.5), 1.7, pz2 * (sl / 2 - 0.5)))
@@ -179,11 +198,13 @@ def lma_vanmieu(A, L):
     for osm, (eave, rh, op) in halls.items():
         hx, hz, hw, hl = LB(osm)
         if hw >= hl:
-            hall(A, at(hx, hz), hw - 1.4, hl - 1.4, eave, rh, plaster, tile, open_front=op, overhang=0.9)
+            hall(A, at(hx, hz), hw - 1.4, hl - 1.4, eave, rh, plaster, tile, open_front=op, overhang=0.9, plinth=stone, col=lacq,
+                 damp=damp, doors=door, orn="dragons" if osm in ("way/702185189", "way/702185190") else None)
         else:
-            hall(A, at(hx, hz, pi / 2), hl - 1.4, hw - 1.4, eave, rh, plaster, tile, overhang=0.9)
+            hall(A, at(hx, hz, pi / 2), hl - 1.4, hw - 1.4, eave, rh, plaster, tile, overhang=0.9, plinth=stone, col=lacq,
+                 damp=damp, doors=door)
     x, z, w, l = LB("way/702185186")  # the little pavilion joining them
-    A.add(box(max(w, 3.0), 4.6, max(l, 3.0)), "lacquer_red", at(x, z) @ M(0, 2.3, 0))
+    A.add(box(max(w, 3.0), 4.6, max(l, 3.0)), lacq, at(x, z) @ M(0, 2.3, 0))
     vn_roof(A, at(x, z), max(w, 3.0) + 1.0, max(l, 3.0) + 2.0, 1.4, 4.6, tile, ridge=0.3, curl=0.3)
     # Đền Khải Thánh: the two-storey rear hall and its two wings round a front court (the OSM U outline)
     kp = [tolocal(F, p) for p in rel(way(S, "way/702241326"), c)]
@@ -191,20 +212,21 @@ def lma_vanmieu(A, L):
     kz0, kz1 = min(p[1] for p in kp), max(p[1] for p in kp)
     rd = 13.0  # the rear hall's depth
     R = F @ M((kx0 + kx1) / 2, 0, kz0 + rd / 2, 0, 0, 0)
-    hall(A, R, kx1 - kx0 - 1.0, rd - 1.0, 5.6, 1.2, plaster, tile, bays=9, overhang=1.2)
+    hall(A, R, kx1 - kx0 - 1.0, rd - 1.0, 5.6, 1.2, plaster, tile, bays=9, overhang=1.2, plinth=stone, col=lacq, damp=damp,
+         doors=door)
     A.add(box(kx1 - kx0 - 6.0, 4.0, rd - 4.5), "wood_red", R @ M(0, 6.3 + 2.0, 0))
-    vn_roof(A, R, kx1 - kx0 - 3.0, rd - 2.0, 3.6, 10.3, tile, curl=0.6)
+    vn_roof(A, R, kx1 - kx0 - 3.0, rd - 2.0, 3.6, 10.3, tile, curl=0.6, ridge_col=ridge, orn="dragons")
     for s in (1, -1):
         wx = (kx0 + 4.5) if s > 0 else (kx1 - 4.5)
         hall(A, F @ M(wx, 0, (kz0 + rd + kz1) / 2, 0, pi / 2, 0), kz1 - kz0 - rd - 0.5, 8.0, 4.2, 3.0, plaster, tile,
-             overhang=0.9)
+             overhang=0.9, plinth=stone, col=lacq, damp=damp, doors=door)
     for osm in ("way/702241324", "way/702241325"):  # the drum and bell towers: two storeys, square
         x, z, w, l = LB(osm)
         G = at(x, z)
         A.add(box(w - 1.0, 3.4, l - 1.0), plaster, G @ M(0, 1.7, 0))
         A.add(box(1.4, 2.4, l - 0.8), "dark_opening", G @ M(0, 1.2, 0))
         vn_roof(A, G, w + 0.6, l + 0.6, 0.9, 3.4, tile, ridge=0.3, curl=0.4)
-        A.add(box(w - 2.6, 2.2, l - 2.6), "lacquer_red", G @ M(0, 5.0, 0))
+        A.add(box(w - 2.6, 2.2, l - 2.6), lacq, G @ M(0, 5.0, 0))
         vn_roof(A, G, w - 0.4, l - 0.4, 1.8, 6.1, tile, ridge=0.3, curl=0.5)
     # --- trees in the lawns (old frangipani, banyan and mango: drawn as plain crowns)
     spots = [(25, 0.95), (12, 0.93), (27, 0.9), (28, 0.76), (12, 0.74), (24, 0.71), (9, 0.64), (29, 0.6)]
@@ -212,8 +234,10 @@ def lma_vanmieu(A, L):
         zz = zb + (zf - zb) * tz_
         px = kx + tx_
         h = 6.0 + (k % 4) * 1.5
-        A.add(cyl(0.25, 0.35, h * 0.55, 6), "bark", F @ M(px, h * 0.275, zz))
-        A.add(ico(2.4 + (k % 3) * 0.6, 1), "leaf" if k % 2 else "leaf_dark", F @ M(px, h * 0.55 + 2.0, zz, 0, k, 0, 1, 0.8, 1))
+        A.add(cyl(0.25, 0.35, h * 0.55, 5), "bark", F @ M(px, h * 0.275, zz))
+        r = 2.4 + (k % 3) * 0.6  # an old crown: two flattened lumps, dark glossy green
+        A.add(ico(r, 0), crown, F @ M(px, h * 0.55 + r * 0.7, zz, 0.3, k, 0.2, 1.1, 0.7, 1.0))
+        A.add(ico(r * 0.75, 0), crown2, F @ M(px + r * 0.5, h * 0.55 + r * 1.05, zz - r * 0.3, 0.5, k * 2, 0, 1, 0.75, 1))
 
 
 def inside_ring(r, x, y):

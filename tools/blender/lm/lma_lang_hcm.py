@@ -14,11 +14,13 @@
 @landmark("lma_lang_hcm", "vn", "Q874234", note="Ho Chi Minh Mausoleum: grey granite base, square colonnade, stepped roof, stands",
           ao_r=4.0, night="flood", pack="lma-vn-hanoi")
 def lma_lang_hcm(A, L):
-    grey = mat_add("lang_granite", "#989993", 0.55, 0.0)  # OSM building:colour
-    colm = mat_add("lang_column", "#d0ccbb", 0.5, 0.0)
-    hallc = mat_add("lang_hall_red", "#9d7261", 0.4, 0.0)  # the polished dark red stone behind the columns
-    script = mat_add("lang_inscription", "#6e2a22", 0.35, 0.0)  # đá đỏ (Cao Bằng)
-    standw = mat_add("lang_stand_wall", "#5a5e60", 0.6, 0.0)
+    grey = mat_add("lang_granite", "#989993", 0.5, 0.0, "stone")  # OSM building:colour; dressed grey granite
+    colm = mat_add("lang_column", "#bdb9aa", 0.45, 0.0, "stone")  # OSM #d0ccbb, the columns' paler granite
+    hallc = mat_add("lang_hall_red", "#8a6152", 0.3, 0.0, "stone")  # OSM #9d7261: the polished red stone behind them
+    script = mat_add("lang_inscription", "#6e2a22", 0.3, 0.0, "stone")  # đá đỏ (Cao Bằng)
+    standw = mat_add("lang_stand_wall", "#7f817c", 0.55, 0.0, "stone")
+    seatc = mat_add("lang_stand_seat", "#a4a49c", 0.6, 0.0, "stone")
+    pave = mat_add("lang_paving", "#a7a49a", 0.75, 0.0, "paving")
     S = "badinh"
     c = anchor(A, S, "way/37625751")
     A.front = radians(101.4)  # the east face's normal (its edge 1092549150 runs 11.4° off north)
@@ -26,7 +28,7 @@ def lma_lang_hcm(A, L):
 
     def bx(osm, y0, y1, col, shrink=0.0):
         x, z, w, l = lbox(F, rel(way(S, osm), c))
-        A.add(box(w - shrink, y1 - y0, l - shrink), col, F @ M(x, (y0 + y1) / 2, z))
+        A.add(box(w - shrink, y1 - y0, l - shrink), col, F @ M(x, (y0 + y1) / 2, z), bev=0.05)
         return x, z, w, l
 
     # --- the base: the outline (a rear block and the full-width front), stepped back twice, 7.8 m
@@ -53,6 +55,8 @@ def lma_lang_hcm(A, L):
     cx = (fx0 + fx1) / 2
     A.add(box(4.0, 2.5, dz + 0.1), "dark_opening", F @ M(cx, 1.25, fz - dz / 2))  # a passage through the low tier
     A.add(box(3.2, 2.5, 0.1), "dark_opening", F @ M(cx, 1.25, fz - dz + 0.02))  # the door in the next
+    # the granite-paved forecourt between the front and the square's lawns (12 m deep, the front's width)
+    A.add(box(fx1 - fx0 + 8.0, 0.04, 12.0), pave, F @ M((fx0 + fx1) / 2, 0.02, fz + 6.0))
     # --- the two narrower steps above the base (OSM parts to 9.4 m and 10.4 m)
     bx("way/1092549150", 7.8, 9.4, grey)
     bx("way/1092549154", 9.4, 10.4, grey)
@@ -63,7 +67,7 @@ def lma_lang_hcm(A, L):
     for w in SITES[S]["ways"]:
         if w["osm"].startswith("way/10929442") and w["osm"] != "way/1092944281" and w["tags"].get("height") == "18.25":
             x, z, cw, cl = lbox(F, rel(way(S, w["osm"]), c))
-            A.add(box(1.35, 7.85, 1.35), colm, F @ M(x, 10.4 + 7.85 / 2, z))
+            A.add(box(1.35, 7.85, 1.35), colm, F @ M(x, 10.4 + 7.85 / 2, z), bev=0.04)
     # --- the stepped roof (18.25–21.6 m) and the inscription panel on its front face
     rx, rz, rw, rl = bx("way/1092549151", 18.25, 20.5, grey)
     bx("way/1092549152", 20.5, 20.9, grey)
@@ -78,4 +82,4 @@ def lma_lang_hcm(A, L):
             t = i / n
             h = 5.2 - 3.4 * t  # the skillion from 5.2 m at the back to 1.8 m at the front
             A.add(box(w, h, l / n + 0.02), grey, F @ M(x, h / 2, z - l / 2 + l * (t + 0.5 / n)))
-            A.add(box(w + 0.1, 0.12, l / n * 0.55), "stone_light", F @ M(x, h + 0.06, z - l / 2 + l * (t + 0.3 / n)))
+            A.add(box(w + 0.1, 0.12, l / n * 0.55), seatc, F @ M(x, h + 0.06, z - l / 2 + l * (t + 0.3 / n)))

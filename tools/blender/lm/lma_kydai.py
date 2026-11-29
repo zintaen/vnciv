@@ -7,6 +7,8 @@
 # OpenStreetMap: way/218427614 (the lowest terrace: the bastion's five-sided outline, 80 × 50 m) and way/531031593 (the
 # middle terrace, 35 × 18 m); the axis of the citadel runs to Ngọ Môn at bearing 143.5° (the flag tower faces it out).
 # Visual reference only: https://commons.wikimedia.org/wiki/Category:Flag_Tower_of_Huế
+# Colours read from the photos: dark grey-brown old brick, rain-dark feet and run-off bands, lichen on the parapets,
+# stone copings, the watch huts' ochre plaster, red doors and blue-green glazed tile roofs, a white steel pole.
 # Drawn, not measured: the heights 5.5 / 6.0 / 6.0 m, the batter (0.6 m a side), the top terrace (the middle one less
 # 4 m a side), the parapets, the arched embrasures' number and places, the watch huts' size (4 × 4 m) and places, the pole's taper and the flag
 # (5 × 7.5 m, the legal 2:3). The ramps and stairs are left out.
@@ -14,9 +16,17 @@
           ao_r=4.0, night="flood", pack="lma-vn-hue")
 def lma_kydai(A, L):
     F, uv = hue_frame("hue", "way/218427614", 143.5)(A)
-    brick = mat_add("kydai_brick", "#665e55", 0.92, 0.0)
-    brick2 = mat_add("kydai_brick_upper", "#5d554d", 0.92, 0.0)
-    green = mat_add("hue_tile_thanh", "#3c7466", 0.35, 0.0)
+    brick = mat_add("kydai_brick", "#5f574e", 0.92, 0.0, "brick")  # the old gạch vồ, grey-brown with age
+    brick2 = mat_add("kydai_brick_upper", "#6b5e51", 0.92, 0.0, "brick")
+    damp = mat_add("kydai_brick_damp", "#433d37", 0.95, 0.0, "brick")  # rain-dark foot and run-off below the parapets
+    moss = mat_add("hue_base_moss", "#44463a", 0.95, 0.0, "moss")
+    coping = mat_add("hue_coping", "#6f6a61", 0.9, 0.0, "stone")
+    green = mat_add("hue_tile_thanh", "#3c7466", 0.35, 0.0, "yinyang")
+    plaster = mat_add("hue_plaster_ochre", "#d9b56a", 0.85, 0.0, "plaster")
+    red = mat_add("hue_lacquer_red", "#8e2a20", 0.45, 0.0, "lacquer")
+    slab = mat_add("hue_court_slab", "#9c968a", 0.9, 0.0, "paving")
+    opening = mat_add("hue_dark_opening", "#2b2622", 0.95, 0.0, "plain")
+    pole = mat_add("kydai_pole", "#e8e8e4", 0.5, 0.3, "metal")
     t1 = uv(way("hue", "way/218427614"))
     t2 = uv(way("hue", "way/531031593"))
 
@@ -30,13 +40,20 @@ def lma_kydai(A, L):
 
     def terrace(p, y, h, col):
         A.add(loft([[(x, y, z) for x, z in p], [(x, y + h, z) for x, z in shrink(p, 0.6)]]), col, F)
+        # weathering: a rain-dark foot (0.9 m) and a darker band of run-off under the parapet, just proud of the face
+        f = 0.9 / h
+        A.add(loft([[(x, y - 0.01, z) for x, z in shrink(p, -0.03)],
+                    [(x, y + 0.9, z) for x, z in shrink(p, 0.6 * f - 0.03)]]), damp, F)
+        A.add(loft([[(x, y + h - 1.2, z) for x, z in shrink(p, 0.6 * (1 - 1.2 / h) - 0.03)],
+                    [(x, y + h - 0.45, z) for x, z in shrink(p, 0.6 * (1 - 0.45 / h) - 0.03)]]), damp, F)
         top = shrink(p, 0.6)
         for i in range(len(top)):  # parapet on the edge
             (x0, z0), (x1, z1) = top[i - 1], top[i]
             ln = hypot(x1 - x0, z1 - z0)
-            A.add(box(0.5, 0.9, ln), col, F @ M((x0 + x1) / 2, y + h + 0.45, (z0 + z1) / 2, 0, atan2(x1 - x0, z1 - z0), 0))
-        A.add(prism(shrink(top, 0.3), 0.08, y + h), "paving", F)
-        A.add(loft([[(x, y + h - 0.45, z) for x, z in shrink(p, 0.5)], [(x, y + h, z) for x, z in shrink(p, 0.6)]]), "stone_grey", F)
+            A.add(box(0.5, 0.9, ln), col, F @ M((x0 + x1) / 2, y + h + 0.45, (z0 + z1) / 2, 0, atan2(x1 - x0, z1 - z0), 0), bev=0.04)
+            A.add(box(0.56, 0.1, ln), moss, F @ M((x0 + x1) / 2, y + h + 0.92, (z0 + z1) / 2, 0, atan2(x1 - x0, z1 - z0), 0))
+        A.add(prism(shrink(top, 0.3), 0.08, y + h), slab, F)
+        A.add(loft([[(x, y + h - 0.45, z) for x, z in shrink(p, 0.5)], [(x, y + h, z) for x, z in shrink(p, 0.6)]]), coping, F)
         return y + h
 
     def embrasures(p, y, h, every, front_only=True):
@@ -55,8 +72,8 @@ def lma_kydai(A, L):
                 t = (j + 0.5) / k
                 px, pz = x0 + (x1 - x0) * t + nx * 0.32, z0 + (z1 - z0) * t + nz * 0.32
                 a = atan2(nx, nz)
-                A.add(box(1.4, h - 0.7, 0.3), "dark_opening", F @ M(px, y + (h - 0.7) / 2, pz, 0, a, 0))
-                A.add(cyl(0.7, 0.7, 0.3, 10), "dark_opening", F @ M(px, y + h - 0.7, pz, 0, a, 0) @ M(0, 0, 0, pi / 2, 0, 0))
+                A.add(box(1.4, h - 0.7, 0.3), opening, F @ M(px, y + (h - 0.7) / 2, pz, 0, a, 0))
+                A.add(cyl(0.7, 0.7, 0.3, 10), opening, F @ M(px, y + h - 0.7, pz, 0, a, 0) @ M(0, 0, 0, pi / 2, 0, 0))
 
     y = terrace(t1, 0.0, 5.5, brick)
     embrasures(t1, 1.0, 2.6, 9.0)
@@ -72,13 +89,14 @@ def lma_kydai(A, L):
     ry = atan2(ux, uz)
     for s in (1, -1):
         hx, hz = cx + s * ux * 8.0, cz + s * uz * 8.0
-        A.add(box(4.0, 2.6, 4.0), "plaster_ochre", F @ M(hx, y + 1.3, hz, 0, ry, 0))
-        A.add(box(1.0, 1.8, 4.1), "wood_red", F @ M(hx, y + 1.0, hz, 0, ry, 0))
-        hue_roof(A, green, 4.0, 4.0, 1.5, F @ M(hx, y + 2.6, hz, 0, ry, 0), eave=0.6, lift=0.3)
+        A.add(box(4.0, 2.6, 4.0), plaster, F @ M(hx, y + 1.3, hz, 0, ry, 0))
+        A.add(box(1.0, 1.8, 4.1), red, F @ M(hx, y + 1.0, hz, 0, ry, 0))
+        hue_roof(A, green, 4.0, 4.0, 1.5, F @ M(hx, y + 2.6, hz, 0, ry, 0), eave=0.6, lift=0.3,
+                 ridge=mat_add("hue_ridge_thanh", "#2f5a50", 0.4, 0.0, "plain"))
     # the flagpole (37 m, tapering) with a gilt cap, and the flag flying along the terraces' long side
     P = 37.0
-    A.add(cyl(0.9, 0.9, 0.6, 12), "stone_grey", F @ M(cx, y + 0.3, cz))
-    A.add(cyl(0.18, 0.38, P, 12), "white", F @ M(cx, y + P / 2, cz))
+    A.add(cyl(0.9, 0.9, 0.6, 12), coping, F @ M(cx, y + 0.3, cz))
+    A.add(cyl(0.18, 0.38, P, 12), pole, F @ M(cx, y + P / 2, cz))
     A.add(sphere(0.35), "gold", F @ M(cx, y + P + 0.3, cz))
     fw, fh = 7.5, 5.0
     top = y + P - 0.5 - fh / 2

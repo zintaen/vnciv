@@ -1775,6 +1775,17 @@ copyright}, stats, landmarks: [row]}`, rows by fame (descending):
   the scenes register with scene `"vn"` and a pack `lma-vn-<site>` that no scene lists; their frame is
   `tools/blender/lm/sites.json` (`uv run --group h3 python tools/blender/osm_sites.py`: the OSM ways and nodes within a
   radius of each site, metres from its lon/lat) and their kit.json `landmark` adds `osm, lon, lat` (scene null).
+  Each material has a surface class (`materials: {name: [hex, roughness, metalness, surface]}`; vnkit_lm.py SURF:
+  plain, plaster, tiles, yinyang, brick, stone, wood, paving, moss, metal, glass, lacquer, gilt), stored as the lma
+  packs' COLOR_0 alpha = code / 15 (no paint tints there); assets.js gives those geometries a `surf` attribute and
+  `lmMaterial()` (MeshStandardMaterial) lays the detail atlas `web/assets/game/tex/lm_detail_{albedo,normal}.webp`
+  (tools/lm_textures.py, 4 × 2 tiles of 256 px, codes 1–8) world-space triplanar, roughness/metalness by class.
+  A bridge with a raised deck adds `landmark.deck: {cx, cy (m from the model origin), bearing (rad), half_w, prof:
+  [[u, h]…]}` (cosine-eased profile, 0 at both ends); world.js lifts `ground()` there (landmarks.js `deckLift`), cuts
+  the roads over it every 8 m (`densify`) so streets, walkers, vehicles and the player follow the deck, and keeps the
+  terrain, water, boats and the models on the unlifted ground.
+* Curated rows: `game_landmarks.CURATED` adds places no list names but a model stands at (flag `curated`, bonus 0):
+  Chùa Thiên Mụ (Q975568), Chùa Cầu (Q1091054).
 
 ### cities.js (client loader, ES module, no side effects until called)
 

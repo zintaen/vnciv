@@ -54,8 +54,8 @@
   },
   "lma-dn": {
    "file": "lma-dn.glb.gz",
-   "bytes": 111563,
-   "glb_bytes": 310008,
+   "bytes": 250820,
+   "glb_bytes": 688548,
    "assets": [
     "lma_caurong",
     "lma_causonghan"
@@ -63,7 +63,7 @@
   },
   "lma-hcm": {
    "file": "lma-hcm.glb.gz",
-   "bytes": 78576,
+   "bytes": 78612,
    "glb_bytes": 305056,
    "assets": [
     "lma_dinhdoclap"
@@ -71,7 +71,7 @@
   },
   "lma-hn": {
    "file": "lma-hn.glb.gz",
-   "bytes": 43533,
+   "bytes": 43551,
    "glb_bytes": 140372,
    "assets": [
     "lma_cotco_hn"
@@ -79,34 +79,33 @@
   },
   "lma-vn-bana": {
    "file": "lma-vn-bana.glb.gz",
-   "bytes": 62349,
-   "glb_bytes": 159360,
+   "bytes": 155399,
+   "glb_bytes": 336028,
    "assets": [
     "lma_cauvang"
    ]
   },
   "lma-vn-hanoi": {
    "file": "lma-vn-hanoi.glb.gz",
-   "bytes": 396438,
-   "glb_bytes": 1099728,
+   "bytes": 51877,
+   "glb_bytes": 135232,
    "assets": [
     "lma_lang_hcm",
-    "lma_motcot",
-    "lma_vanmieu"
+    "lma_motcot"
    ]
   },
   "lma-vn-hoian": {
    "file": "lma-vn-hoian.glb.gz",
-   "bytes": 30691,
-   "glb_bytes": 73016,
+   "bytes": 39083,
+   "glb_bytes": 93208,
    "assets": [
     "lma_chuacau"
    ]
   },
   "lma-vn-hue": {
    "file": "lma-vn-hue.glb.gz",
-   "bytes": 112484,
-   "glb_bytes": 294420,
+   "bytes": 377880,
+   "glb_bytes": 957372,
    "assets": [
     "lma_kydai",
     "lma_ngomon",
@@ -115,18 +114,26 @@
   },
   "lma-vn-myson": {
    "file": "lma-vn-myson.glb.gz",
-   "bytes": 54895,
-   "glb_bytes": 159584,
+   "bytes": 156629,
+   "glb_bytes": 391120,
    "assets": [
     "lma_myson"
    ]
   },
   "lma-vn-nhatrang": {
    "file": "lma-vn-nhatrang.glb.gz",
-   "bytes": 47976,
-   "glb_bytes": 159472,
+   "bytes": 94826,
+   "glb_bytes": 267556,
    "assets": [
     "lma_ponagar"
+   ]
+  },
+  "lma-vn-vanmieu": {
+   "file": "lma-vn-vanmieu.glb.gz",
+   "bytes": 427992,
+   "glb_bytes": 1150552,
+   "assets": [
+    "lma_vanmieu"
    ]
   },
   "midrise": {
@@ -1331,17 +1338,17 @@
   "lma_caurong": {
    "pack": "lma-dn",
    "size": [
-    601.0,
-    51.87,
-    59.92
+    695.89,
+    57.3,
+    61.73
    ],
    "min": [
-    -371.3,
-    -8.07,
-    -27.547
+    -380.269,
+    -6.0,
+    -29.799
    ],
-   "verts": 8767,
-   "tris": 7778,
+   "verts": 22151,
+   "tris": 22154,
    "tint": [],
    "note": "Dragon Bridge: golden dragon arches 128+200+128 m over the 37.5 m deck, head to the sea",
    "lod": 0,
@@ -1349,63 +1356,104 @@
     "scene": "dn",
     "key": "Q5305270",
     "id": "dn:q5305270",
-    "front": 1.5359
+    "front": 1.5359,
+    "deck": {
+     "cx": -74.8,
+     "cy": -2.55,
+     "bearing": 1.53589,
+     "half_w": 18.75,
+     "prof": [
+      [
+       -305.0,
+       0.0
+      ],
+      [
+       -175.0,
+       7.5
+      ],
+      [
+       175.0,
+       7.5
+      ],
+      [
+       390.0,
+       0.0
+      ]
+     ]
+    }
    },
    "materials": {
     "black": [
      "#1c1b1a",
      0.6,
-     0.0
+     0.0,
+     "plain"
+    ],
+    "caurong_belly": [
+     "#a5650c",
+     0.55,
+     0.0,
+     "lacquer"
     ],
     "caurong_deck": [
      "#55585a",
      0.9,
-     0.0
+     0.0,
+     "paving"
     ],
     "caurong_fin": [
      "#b8760e",
      0.5,
-     0.35
+     0.0,
+     "lacquer"
     ],
     "caurong_gold": [
      "#d8981a",
      0.45,
-     0.35
+     0.0,
+     "lacquer"
     ],
     "caurong_walk": [
      "#b7aa95",
      0.85,
-     0.0
+     0.0,
+     "plain"
     ],
     "concrete": [
      "#bcb8ae",
      0.9,
-     0.0
+     0.0,
+     "stone"
     ],
     "iron_dark": [
      "#2e3236",
      0.5,
-     0.8
+     0.8,
+     "metal"
     ],
     "iron_grey": [
      "#5d646a",
      0.5,
-     0.8
+     0.8,
+     "metal"
     ],
     "lacquer_red": [
      "#a3221c",
      0.4,
-     0.0
+     0.0,
+     "lacquer"
     ],
     "steel": [
      "#9aa2a8",
      0.35,
-     0.9
+     0.9,
+     "metal"
     ],
     "white": [
      "#f7f7f2",
      0.6,
-     0.0
+     0.0,
+     "plain"
     ]
    },
    "night": "flood"
@@ -1413,17 +1461,17 @@
   "lma_causonghan": {
    "pack": "lma-dn",
    "size": [
-    484.71,
-    41.8,
+    483.79,
+    45.28,
     79.53
    ],
    "min": [
-    -193.323,
-    -6.77,
+    -192.402,
+    -4.25,
     -46.571
    ],
-   "verts": 6137,
-   "tris": 3718,
+   "verts": 9673,
+   "tris": 7310,
    "tint": [],
    "note": "Hàn River swing bridge: 122.7 m cable-stayed swing span on a turntable pier, 11 concrete spans",
    "lod": 0,
@@ -1431,43 +1479,74 @@
     "scene": "dn",
     "key": "Q10752400",
     "id": "dn:q10752400",
-    "front": 1.4329
+    "front": 1.4329,
+    "deck": {
+     "cx": 0.0,
+     "cy": 0.0,
+     "bearing": 1.43292,
+     "half_w": 6.45,
+     "prof": [
+      [
+       -193.35,
+       0.0
+      ],
+      [
+       -61.35,
+       6.0
+      ],
+      [
+       61.35,
+       6.0
+      ],
+      [
+       292.35,
+       0.0
+      ]
+     ]
+    }
    },
    "materials": {
     "concrete": [
      "#bcb8ae",
      0.9,
-     0.0
+     0.0,
+     "stone"
     ],
     "iron_dark": [
      "#2e3236",
      0.5,
-     0.8
+     0.8,
+     "metal"
     ],
     "iron_grey": [
      "#5d646a",
      0.5,
-     0.8
+     0.8,
+     "metal"
     ],
     "paving": [
      "#bdb29c",
      0.9,
-     0.0
+     0.0,
+     "paving"
     ],
     "songhan_deck": [
      "#58595a",
      0.9,
-     0.0
+     0.0,
+     "paving"
     ],
     "songhan_steel": [
      "#d9dcdc",
      0.4,
-     0.6
+     0.6,
+     "metal"
     ],
     "steel": [
      "#9aa2a8",
      0.35,
-     0.9
+     0.9,
+     "metal"
     ]
    },
    "night": "flood"
@@ -1475,17 +1554,17 @@
   "lma_cauvang": {
    "pack": "lma-vn-bana",
    "size": [
-    109.94,
-    32.37,
+    97.42,
+    25.08,
     79.03
    ],
    "min": [
     -66.254,
-    -21.129,
+    -14.0,
     -21.916
    ],
-   "verts": 6844,
-   "tris": 8068,
+   "verts": 13804,
+   "tris": 18952,
    "tint": [],
    "note": "Golden Bridge, Ba Na: 150 m gold walkway curving along the slope, held by two giant weathered stone hands",
    "lod": 0,
@@ -1500,29 +1579,52 @@
    },
    "materials": {
     "cv_deck": [
-     "#9a8f80",
-     0.85,
-     0.0
+     "#8a7660",
+     0.8,
+     0.0,
+     "wood"
     ],
     "cv_gold": [
      "#c48f1f",
      0.35,
-     0.85
+     0.85,
+     "gilt"
+    ],
+    "cv_hand_crack": [
+     "#4e4a42",
+     0.95,
+     0.0,
+     "plaster"
     ],
     "cv_hand_moss": [
-     "#5b6748",
+     "#56623f",
      0.95,
-     0.0
+     0.0,
+     "moss"
     ],
     "cv_hand_stone": [
-     "#857b6b",
+     "#6c675c",
      0.95,
-     0.0
+     0.0,
+     "plaster"
     ],
-    "iron_grey": [
+    "cv_rock": [
+     "#6a645a",
+     0.95,
+     0.0,
+     "stone"
+    ],
+    "cv_steel": [
      "#5d646a",
      0.5,
-     0.8
+     0.7,
+     "metal"
+    ],
+    "white": [
+     "#f7f7f2",
+     0.6,
+     0.0,
+     "plain"
     ]
    },
    "night": "flood"
@@ -1530,74 +1632,107 @@
   "lma_chuacau": {
    "pack": "lma-vn-hoian",
    "size": [
-    19.6,
-    7.1,
-    12.92
+    25.65,
+    8.01,
+    31.72
    ],
    "min": [
-    -10.134,
+    -13.154,
     0.0,
-    -6.667
+    -13.43
    ],
-   "verts": 3214,
-   "tris": 3358,
+   "verts": 4170,
+   "tris": 4174,
    "tint": [],
    "note": "Chua Cau, the Japanese covered bridge: arched wooden bridge, yin-yang tile roof, the temple on its north side",
    "lod": 0,
    "landmark": {
     "scene": null,
-    "key": "Q5965459",
-    "id": "vn:q5965459",
+    "key": "Q1091054",
+    "id": "vn:q1091054",
     "front": 0.0775,
     "osm": "way/631074476",
     "lon": 108.3260254,
     "lat": 15.8771458
    },
    "materials": {
+    "cc_bank": [
+     "#55504a",
+     0.9,
+     0.0,
+     "stone"
+    ],
+    "cc_lacquer": [
+     "#8e2a1e",
+     0.45,
+     0.0,
+     "lacquer"
+    ],
     "cc_lantern": [
-     "#d23a2a",
+     "#b01e12",
      0.6,
-     0.0
+     0.0,
+     "plain"
     ],
     "cc_plaster": [
-     "#dcae4e",
+     "#d6a845",
      0.85,
-     0.0
+     0.0,
+     "plaster"
+    ],
+    "cc_plaster_damp": [
+     "#9a7a3e",
+     0.9,
+     0.0,
+     "plaster"
     ],
     "cc_ridge": [
-     "#8a8378",
+     "#6a645a",
      0.85,
-     0.0
+     0.0,
+     "plaster"
     ],
     "cc_stone": [
      "#5f5a52",
      0.9,
-     0.0
+     0.0,
+     "stone"
     ],
     "cc_tile": [
-     "#4a3a32",
+     "#5e4a3e",
      0.85,
-     0.0
+     0.0,
+     "yinyang"
+    ],
+    "cc_tile_moss": [
+     "#574c3e",
+     0.9,
+     0.0,
+     "yinyang"
+    ],
+    "cc_water": [
+     "#3d5649",
+     0.08,
+     0.0,
+     "plain"
     ],
     "cc_wood": [
      "#5a3524",
      0.65,
-     0.0
+     0.0,
+     "wood"
     ],
     "dark_opening": [
      "#2b2622",
      0.95,
-     0.0
+     0.0,
+     "plain"
     ],
     "gilt": [
      "#c99a3a",
      0.35,
-     0.8
-    ],
-    "lacquer_red": [
-     "#a3221c",
-     0.4,
-     0.0
+     0.8,
+     "gilt"
     ]
    },
    "night": "flood"
@@ -1629,52 +1764,62 @@
     "cotco_brick": [
      "#674a3b",
      0.9,
-     0.0
+     0.0,
+     "brick"
     ],
     "cotco_lantern": [
      "#685f62",
      0.85,
-     0.0
+     0.0,
+     "plain"
     ],
     "cotco_shaft": [
      "#9a6759",
      0.85,
-     0.0
+     0.0,
+     "plain"
     ],
     "cotco_stone": [
      "#686360",
      0.9,
-     0.0
+     0.0,
+     "stone"
     ],
     "dark_opening": [
      "#2b2622",
      0.95,
-     0.0
+     0.0,
+     "plain"
     ],
     "flag_red": [
      "#d02a20",
      0.7,
-     0.0
+     0.0,
+     "plain"
     ],
     "flag_yellow": [
      "#f5d000",
      0.7,
-     0.0
+     0.0,
+     "plain"
     ],
     "gold": [
      "#d4a637",
      0.3,
-     0.9
+     0.9,
+     "gilt"
     ],
     "stone_grey": [
      "#a9a69c",
      0.9,
-     0.0
+     0.0,
+     "stone"
     ],
     "white": [
      "#f7f7f2",
      0.6,
-     0.0
+     0.0,
+     "plain"
     ]
    },
    "night": "flood"
@@ -1706,32 +1851,38 @@
     "concrete": [
      "#bcb8ae",
      0.9,
-     0.0
+     0.0,
+     "stone"
     ],
     "ddl_stone": [
      "#e6e2d6",
      0.8,
-     0.0
+     0.0,
+     "stone"
     ],
     "ddl_wall": [
      "#cfc8b6",
      0.85,
-     0.0
+     0.0,
+     "plain"
     ],
     "glass_dark": [
      "#1a2a36",
      0.1,
-     0.0
+     0.0,
+     "glass"
     ],
     "stone_light": [
      "#d4cdbd",
      0.85,
-     0.0
+     0.0,
+     "stone"
     ],
     "white": [
      "#f7f7f2",
      0.6,
-     0.0
+     0.0,
+     "plain"
     ]
    },
    "night": "flood"
@@ -1739,17 +1890,17 @@
   "lma_kydai": {
    "pack": "lma-vn-hue",
    "size": [
-    85.79,
-    55.15,
-    74.93
+    85.85,
+    55.16,
+    74.98
    ],
    "min": [
-    -45.501,
-    0.0,
-    -40.621
+    -45.531,
+    -0.01,
+    -40.648
    ],
-   "verts": 2251,
-   "tris": 1648,
+   "verts": 4451,
+   "tris": 3644,
    "tint": [],
    "note": "Kỳ Đài, Huế: three stepped brick terraces, watch huts, 37 m flagpole and flag",
    "lod": 0,
@@ -1763,65 +1914,113 @@
     "lat": 16.4663291
    },
    "materials": {
-    "dark_opening": [
-     "#2b2622",
-     0.95,
-     0.0
-    ],
     "flag_red": [
      "#d02a20",
      0.7,
-     0.0
+     0.0,
+     "plain"
     ],
     "flag_yellow": [
      "#f5d000",
      0.7,
-     0.0
+     0.0,
+     "plain"
+    ],
+    "gilt": [
+     "#c99a3a",
+     0.35,
+     0.8,
+     "gilt"
     ],
     "gold": [
      "#d4a637",
      0.3,
-     0.9
+     0.9,
+     "gilt"
+    ],
+    "hue_base_moss": [
+     "#44463a",
+     0.95,
+     0.0,
+     "moss"
+    ],
+    "hue_coping": [
+     "#6f6a61",
+     0.9,
+     0.0,
+     "stone"
+    ],
+    "hue_court_slab": [
+     "#9c968a",
+     0.9,
+     0.0,
+     "paving"
+    ],
+    "hue_dark_opening": [
+     "#2b2622",
+     0.95,
+     0.0,
+     "plain"
+    ],
+    "hue_lacquer_red": [
+     "#8e2a20",
+     0.45,
+     0.0,
+     "lacquer"
+    ],
+    "hue_plaster_ochre": [
+     "#d9b56a",
+     0.85,
+     0.0,
+     "plaster"
+    ],
+    "hue_ridge_thanh": [
+     "#2f5a50",
+     0.4,
+     0.0,
+     "plain"
+    ],
+    "hue_roof_moss": [
+     "#4b4a3c",
+     0.95,
+     0.0,
+     "moss"
+    ],
+    "hue_shard_inlay": [
+     "#5f8c7a",
+     0.4,
+     0.0,
+     "plain"
     ],
     "hue_tile_thanh": [
      "#3c7466",
      0.35,
-     0.0
+     0.0,
+     "yinyang"
     ],
     "kydai_brick": [
-     "#665e55",
+     "#5f574e",
      0.92,
-     0.0
+     0.0,
+     "brick"
+    ],
+    "kydai_brick_damp": [
+     "#433d37",
+     0.95,
+     0.0,
+     "brick"
     ],
     "kydai_brick_upper": [
-     "#5d554d",
+     "#6b5e51",
      0.92,
-     0.0
+     0.0,
+     "brick"
     ],
-    "paving": [
-     "#bdb29c",
-     0.9,
-     0.0
-    ],
-    "plaster_ochre": [
-     "#e4c27a",
-     0.85,
-     0.0
-    ],
-    "stone_grey": [
-     "#a9a69c",
-     0.9,
-     0.0
-    ],
-    "white": [
-     "#f7f7f2",
-     0.6,
-     0.0
-    ],
-    "wood_red": [
-     "#8e2c22",
-     0.6,
-     0.0
+    "kydai_pole": [
+     "#e8e8e4",
+     0.5,
+     0.3,
+     "metal"
     ]
    },
    "night": "flood"
@@ -1838,8 +2037,8 @@
     0.0,
     -90.576
    ],
-   "verts": 1848,
-   "tris": 924,
+   "verts": 1872,
+   "tris": 1832,
    "tint": [],
    "note": "Ho Chi Minh Mausoleum: grey granite base, square colonnade, stepped roof, stands",
    "lod": 0,
@@ -1856,37 +2055,50 @@
     "dark_opening": [
      "#2b2622",
      0.95,
-     0.0
+     0.0,
+     "plain"
     ],
     "lang_column": [
-     "#d0ccbb",
-     0.5,
-     0.0
+     "#bdb9aa",
+     0.45,
+     0.0,
+     "stone"
     ],
     "lang_granite": [
      "#989993",
-     0.55,
-     0.0
+     0.5,
+     0.0,
+     "stone"
     ],
     "lang_hall_red": [
-     "#9d7261",
-     0.4,
-     0.0
+     "#8a6152",
+     0.3,
+     0.0,
+     "stone"
     ],
     "lang_inscription": [
      "#6e2a22",
-     0.35,
-     0.0
+     0.3,
+     0.0,
+     "stone"
+    ],
+    "lang_paving": [
+     "#a7a49a",
+     0.75,
+     0.0,
+     "paving"
+    ],
+    "lang_stand_seat": [
+     "#a4a49c",
+     0.6,
+     0.0,
+     "stone"
     ],
     "lang_stand_wall": [
-     "#5a5e60",
-     0.6,
-     0.0
-    ],
-    "stone_light": [
-     "#d4cdbd",
-     0.85,
-     0.0
+     "#7f817c",
+     0.55,
+     0.0,
+     "stone"
     ]
    },
    "night": "flood"
@@ -1894,17 +2106,17 @@
   "lma_motcot": {
    "pack": "lma-vn-hanoi",
    "size": [
-    22.69,
-    10.5,
-    22.69
+    22.67,
+    10.33,
+    22.67
    ],
    "min": [
-    -11.311,
+    -11.299,
     -0.6,
-    -11.309
+    -11.297
    ],
-   "verts": 4064,
-   "tris": 2432,
+   "verts": 4608,
+   "tris": 3004,
    "tint": [],
    "note": "One Pillar Pagoda: square shrine on one stone pillar in the Linh Chiểu pond",
    "lod": 0,
@@ -1918,60 +2130,89 @@
     "lat": 21.0358555
    },
    "materials": {
-    "brick_red": [
-     "#b0563b",
-     0.9,
-     0.0
-    ],
     "dark_opening": [
      "#2b2622",
      0.95,
-     0.0
+     0.0,
+     "plain"
     ],
     "gilt": [
      "#c99a3a",
      0.35,
-     0.8
+     0.8,
+     "gilt"
     ],
-    "lacquer_red": [
-     "#a3221c",
-     0.4,
-     0.0
+    "motcot_brick": [
+     "#8e4a34",
+     0.9,
+     0.0,
+     "brick"
+    ],
+    "motcot_coping": [
+     "#a29d92",
+     0.85,
+     0.0,
+     "stone"
+    ],
+    "motcot_gilt": [
+     "#c39a3e",
+     0.35,
+     0.8,
+     "gilt"
+    ],
+    "motcot_glaze": [
+     "#3f7a5a",
+     0.3,
+     0.0,
+     "plain"
+    ],
+    "motcot_lacquer": [
+     "#8a2a1c",
+     0.45,
+     0.0,
+     "lacquer"
+    ],
+    "motcot_lotus": [
+     "#4d7a3a",
+     0.8,
+     0.0,
+     "plain"
     ],
     "motcot_pillar": [
-     "#8e8b84",
+     "#8a8780",
      0.9,
-     0.0
+     0.0,
+     "stone"
+    ],
+    "motcot_pillar_moss": [
+     "#5f6455",
+     0.95,
+     0.0,
+     "moss"
+    ],
+    "motcot_ridge": [
+     "#6a5a4c",
+     0.75,
+     0.0,
+     "plaster"
     ],
     "motcot_tile": [
-     "#4a2e24",
+     "#3d2f27",
      0.8,
-     0.0
+     0.0,
+     "tiles"
+    ],
+    "motcot_water": [
+     "#3c5a4e",
+     0.05,
+     0.0,
+     "plain"
     ],
     "motcot_wood": [
-     "#85552e",
-     0.65,
-     0.0
-    ],
-    "stone_dark": [
-     "#6f6a60",
-     0.9,
-     0.0
-    ],
-    "stone_grey": [
-     "#a9a69c",
-     0.9,
-     0.0
-    ],
-    "tile_glazed_green": [
-     "#3f7a4e",
-     0.35,
-     0.0
-    ],
-    "water": [
-     "#4f7f86",
-     0.05,
-     0.0
+     "#6b4129",
+     0.6,
+     0.0,
+     "wood"
     ]
    },
    "night": "flood"
@@ -1979,17 +2220,17 @@
   "lma_myson": {
    "pack": "lma-vn-myson",
    "size": [
-    162.84,
-    12.17,
-    110.6
+    221.18,
+    16.5,
+    157.9
    ],
    "min": [
-    -24.126,
+    -74.053,
     -0.571,
-    -15.632
+    -60.478
    ],
-   "verts": 8241,
-   "tris": 4382,
+   "verts": 18831,
+   "tris": 14730,
    "tint": [],
    "note": "My Son groups B, C, D and A: brick tower ruins, C1, the boat-roofed B5, the halls D1/D2, A1's mound",
    "lod": 0,
@@ -2003,57 +2244,94 @@
     "lat": 15.7632604
    },
    "materials": {
+    "cham_bark": [
+     "#5a4a3a",
+     0.95,
+     0.0,
+     "wood"
+    ],
+    "cham_fern": [
+     "#4a6b2e",
+     0.9,
+     0.0,
+     "plain"
+    ],
+    "cham_leaf": [
+     "#3f6a2c",
+     0.9,
+     0.0,
+     "plain"
+    ],
+    "cham_moss": [
+     "#4e5a33",
+     0.95,
+     0.0,
+     "moss"
+    ],
+    "cham_sandstone": [
+     "#8a7458",
+     0.9,
+     0.0,
+     "stone"
+    ],
     "dark_opening": [
      "#2b2622",
      0.95,
-     0.0
-    ],
-    "earth": [
-     "#8b7656",
-     0.95,
-     0.0
-    ],
-    "moss": [
-     "#7f8a5e",
-     0.95,
-     0.0
+     0.0,
+     "plain"
     ],
     "ms_brick": [
-     "#93492f",
+     "#7a4634",
      0.95,
-     0.0
+     0.0,
+     "brick"
     ],
     "ms_brick_dark": [
-     "#5a3a2c",
+     "#3f2f27",
      0.95,
-     0.0
+     0.0,
+     "brick"
+    ],
+    "ms_earth": [
+     "#6e6046",
+     0.95,
+     0.0,
+     "moss"
+    ],
+    "ms_lawn": [
+     "#4f6431",
+     0.95,
+     0.0,
+     "moss"
     ],
     "ms_moss": [
-     "#5d6b3b",
+     "#556436",
      0.95,
-     0.0
+     0.0,
+     "moss"
     ],
     "ms_sandstone": [
-     "#a89a7c",
+     "#9a8a6c",
      0.9,
-     0.0
+     0.0,
+     "stone"
     ]
    }
   },
   "lma_ngomon": {
    "pack": "lma-vn-hue",
    "size": [
-    57.67,
-    14.86,
-    48.98
+    77.81,
+    16.9,
+    73.33
    ],
    "min": [
-    -26.899,
-    0.0,
-    -21.748
+    -26.941,
+    -0.02,
+    -21.79
    ],
-   "verts": 6570,
-   "tris": 5032,
+   "verts": 18894,
+   "tris": 14784,
    "tint": [],
    "note": "Ngọ Môn, Huế: U-shaped gate base with five passages, Lầu Ngũ Phụng with nine glazed roofs",
    "lod": 0,
@@ -2067,55 +2345,107 @@
     "lat": 16.4677071
    },
    "materials": {
-    "dark_opening": [
-     "#2b2622",
-     0.95,
-     0.0
-    ],
     "gilt": [
      "#c99a3a",
      0.35,
-     0.8
+     0.8,
+     "gilt"
     ],
-    "hue_base_brick": [
-     "#6e665d",
+    "hue_base_damp": [
+     "#383531",
+     0.95,
+     0.0,
+     "stone"
+    ],
+    "hue_base_moss": [
+     "#44463a",
+     0.95,
+     0.0,
+     "moss"
+    ],
+    "hue_base_stone": [
+     "#4f4b45",
      0.92,
-     0.0
+     0.0,
+     "stone"
+    ],
+    "hue_coping": [
+     "#6f6a61",
+     0.9,
+     0.0,
+     "stone"
+    ],
+    "hue_court_slab": [
+     "#9c968a",
+     0.9,
+     0.0,
+     "paving"
+    ],
+    "hue_dark_opening": [
+     "#2b2622",
+     0.95,
+     0.0,
+     "plain"
+    ],
+    "hue_gilt": [
+     "#b8913c",
+     0.35,
+     0.8,
+     "gilt"
+    ],
+    "hue_lacquer_red": [
+     "#8e2a20",
+     0.45,
+     0.0,
+     "lacquer"
+    ],
+    "hue_lattice": [
+     "#6e2a1e",
+     0.6,
+     0.0,
+     "wood"
+    ],
+    "hue_ridge_hoang": [
+     "#a8741a",
+     0.4,
+     0.0,
+     "plain"
+    ],
+    "hue_ridge_thanh": [
+     "#2f5a50",
+     0.4,
+     0.0,
+     "plain"
+    ],
+    "hue_roof_moss": [
+     "#4b4a3c",
+     0.95,
+     0.0,
+     "moss"
+    ],
+    "hue_shard_inlay": [
+     "#5f8c7a",
+     0.4,
+     0.0,
+     "plain"
     ],
     "hue_tile_hoang": [
-     "#d8a52a",
+     "#c98f1e",
      0.35,
-     0.0
+     0.0,
+     "yinyang"
     ],
     "hue_tile_thanh": [
      "#3c7466",
      0.35,
-     0.0
+     0.0,
+     "yinyang"
     ],
-    "lacquer_red": [
-     "#a3221c",
-     0.4,
-     0.0
-    ],
-    "stone_grey": [
-     "#a9a69c",
-     0.9,
-     0.0
-    ],
-    "stone_light": [
-     "#d4cdbd",
-     0.85,
-     0.0
-    ],
-    "wood_dark": [
-     "#4e3322",
-     0.7,
-     0.0
-    ],
-    "wood_red": [
-     "#8e2c22",
-     0.6,
-     0.0
+    "hue_wood_dark": [
+     "#4a3427",
+     0.75,
+     0.0,
+     "wood"
     ]
    },
    "night": "flood"
@@ -2123,17 +2453,17 @@
   "lma_ponagar": {
    "pack": "lma-vn-nhatrang",
    "size": [
-    86.29,
-    26.01,
-    51.0
+    86.52,
+    26.03,
+    51.45
    ],
    "min": [
-    -38.04,
-    -0.005,
-    -20.999
+    -38.265,
+    -0.028,
+    -21.224
    ],
-   "verts": 8137,
-   "tris": 4640,
+   "verts": 12897,
+   "tris": 9960,
    "tint": [],
    "note": "Po Nagar towers: 23 m main kalan with four receding tiers, the smaller towers, the pillar hall below",
    "lod": 0,
@@ -2147,30 +2477,71 @@
     "lat": 12.265409
    },
    "materials": {
+    "cham_bark": [
+     "#5a4a3a",
+     0.95,
+     0.0,
+     "wood"
+    ],
+    "cham_bloom": [
+     "#f1ead6",
+     0.8,
+     0.0,
+     "plain"
+    ],
+    "cham_leaf": [
+     "#3f6a2c",
+     0.9,
+     0.0,
+     "plain"
+    ],
+    "cham_moss": [
+     "#4e5a33",
+     0.95,
+     0.0,
+     "moss"
+    ],
+    "cham_sandstone": [
+     "#8a7458",
+     0.9,
+     0.0,
+     "stone"
+    ],
     "dark_opening": [
      "#2b2622",
      0.95,
-     0.0
+     0.0,
+     "plain"
     ],
     "moss": [
      "#7f8a5e",
      0.95,
-     0.0
+     0.0,
+     "moss"
     ],
     "pn_brick": [
-     "#b0502c",
+     "#93503a",
      0.92,
-     0.0
+     0.0,
+     "brick"
     ],
     "pn_brick_weathered": [
-     "#5e3a2c",
+     "#5a3d31",
      0.95,
-     0.0
+     0.0,
+     "brick"
+    ],
+    "pn_paving": [
+     "#857b6c",
+     0.9,
+     0.0,
+     "paving"
     ],
     "pn_terrace": [
-     "#6f645a",
+     "#575249",
      0.95,
-     0.0
+     0.0,
+     "stone"
     ]
    },
    "night": "flood"
@@ -2178,88 +2549,158 @@
   "lma_thienmu": {
    "pack": "lma-vn-hue",
    "size": [
-    41.44,
-    23.7,
-    43.76
+    55.67,
+    27.97,
+    73.78
    ],
    "min": [
-    -21.006,
-    0.0,
-    -25.987
+    -27.522,
+    -3.865,
+    -25.754
    ],
-   "verts": 5273,
-   "tris": 4180,
+   "verts": 22522,
+   "tris": 18188,
    "tint": [],
-   "note": "Chùa Thiên Mụ, Huế: the 7-tier octagonal Phước Duyên tower, stele and bell pavilions, tam quan gate",
+   "note": "Chùa Thiên Mụ, Huế: the 7-tier octagonal Phước Duyên tower, stele and bell pavilions, tam quan gate, forecourt and river steps",
    "lod": 0,
    "landmark": {
     "scene": null,
-    "key": "Quần thể Di tích Cố đô Huế",
-    "id": "vn:quan-the-di-tich-co-do-hue",
+    "key": "Q975568",
+    "id": "vn:q975568",
     "front": 2.8798,
     "osm": "way/205795043",
     "lon": 107.5450294,
     "lat": 16.4523927
    },
    "materials": {
-    "dark_opening": [
-     "#2b2622",
-     0.95,
-     0.0
-    ],
     "gilt": [
      "#c99a3a",
      0.35,
-     0.8
+     0.8,
+     "gilt"
+    ],
+    "hue_bark": [
+     "#55443a",
+     0.95,
+     0.0,
+     "wood"
+    ],
+    "hue_bronze": [
+     "#5d4a2c",
+     0.45,
+     0.8,
+     "metal"
+    ],
+    "hue_court_slab": [
+     "#9c968a",
+     0.9,
+     0.0,
+     "paving"
+    ],
+    "hue_dark_opening": [
+     "#2b2622",
+     0.95,
+     0.0,
+     "plain"
+    ],
+    "hue_gilt": [
+     "#b8913c",
+     0.35,
+     0.8,
+     "gilt"
+    ],
+    "hue_lacquer_red": [
+     "#8e2a20",
+     0.45,
+     0.0,
+     "lacquer"
+    ],
+    "hue_leaf": [
+     "#3b5530",
+     0.9,
+     0.0,
+     "plain"
     ],
     "hue_plaster_ochre": [
      "#d9b56a",
      0.85,
-     0.0
+     0.0,
+     "plaster"
     ],
-    "lacquer_red": [
-     "#a3221c",
+    "hue_plinth_damp": [
+     "#8f7f66",
+     0.92,
+     0.0,
+     "stone"
+    ],
+    "hue_ridge_plaster": [
+     "#cfc3a8",
+     0.8,
+     0.0,
+     "plaster"
+    ],
+    "hue_roof_moss": [
+     "#4b4a3c",
+     0.95,
+     0.0,
+     "moss"
+    ],
+    "hue_shard_inlay": [
+     "#5f8c7a",
      0.4,
-     0.0
+     0.0,
+     "plain"
     ],
-    "stone_grey": [
-     "#a9a69c",
-     0.9,
-     0.0
-    ],
-    "stone_light": [
-     "#d4cdbd",
+    "hue_stele_stone": [
+     "#6d6a63",
      0.85,
-     0.0
+     0.0,
+     "stone"
     ],
-    "thienmu_brick": [
-     "#b07f55",
+    "hue_stone_step": [
+     "#857f74",
      0.9,
-     0.0
+     0.0,
+     "stone"
+    ],
+    "hue_tile_yin_old": [
+     "#6f5a4c",
+     0.8,
+     0.0,
+     "yinyang"
+    ],
+    "hue_wood_dark": [
+     "#4a3427",
+     0.75,
+     0.0,
+     "wood"
     ],
     "thienmu_cornice": [
-     "#7c6550",
+     "#cbb79a",
+     0.85,
+     0.0,
+     "plaster"
+    ],
+    "thienmu_plaster": [
+     "#b67d58",
      0.9,
-     0.0
+     0.0,
+     "plaster"
     ],
-    "tile_yin": [
-     "#8a3c2a",
-     0.75,
-     0.0
-    ],
-    "wood_dark": [
-     "#4e3322",
-     0.7,
-     0.0
+    "thienmu_plaster_stained": [
+     "#86604a",
+     0.92,
+     0.0,
+     "plaster"
     ]
    },
    "night": "flood"
   },
   "lma_vanmieu": {
-   "pack": "lma-vn-hanoi",
+   "pack": "lma-vn-vanmieu",
    "size": [
     180.41,
-    15.17,
+    15.48,
     330.62
    ],
    "min": [
@@ -2267,8 +2708,8 @@
     -0.04,
     -157.848
    ],
-   "verts": 48638,
-   "tris": 33852,
+   "verts": 57491,
+   "tris": 38208,
    "tint": [],
    "note": "Temple of Literature: five courtyards, Khuê Văn Các, the well, 82 stelae, halls",
    "lod": 0,
@@ -2285,97 +2726,128 @@
     "bark": [
      "#5c4430",
      0.95,
-     0.0
-    ],
-    "brick_red": [
-     "#b0563b",
-     0.9,
-     0.0
+     0.0,
+     "plain"
     ],
     "dark_opening": [
      "#2b2622",
      0.95,
-     0.0
+     0.0,
+     "plain"
     ],
     "gilt": [
      "#c99a3a",
      0.35,
-     0.8
-    ],
-    "grass": [
-     "#6f9a4c",
-     0.95,
-     0.0
-    ],
-    "lacquer_red": [
-     "#a3221c",
-     0.4,
-     0.0
-    ],
-    "leaf": [
-     "#4f8a3c",
-     0.9,
-     0.0
-    ],
-    "leaf_dark": [
-     "#3c6e33",
-     0.9,
-     0.0
-    ],
-    "paving": [
-     "#bdb29c",
-     0.9,
-     0.0
-    ],
-    "plaster_white": [
-     "#eeeae0",
      0.8,
-     0.0
-    ],
-    "stone_grey": [
-     "#a9a69c",
-     0.9,
-     0.0
-    ],
-    "stone_light": [
-     "#d4cdbd",
-     0.85,
-     0.0
+     "gilt"
     ],
     "vm_brick": [
      "#7a4634",
      0.92,
-     0.0
+     0.0,
+     "brick"
+    ],
+    "vm_brick_moss": [
+     "#5d5240",
+     0.95,
+     0.0,
+     "moss"
+    ],
+    "vm_door": [
+     "#5a3524",
+     0.6,
+     0.0,
+     "wood"
+    ],
+    "vm_gilt": [
+     "#b8923a",
+     0.35,
+     0.8,
+     "gilt"
+    ],
+    "vm_lacquer": [
+     "#8c2a1d",
+     0.45,
+     0.0,
+     "lacquer"
+    ],
+    "vm_lawn": [
+     "#6b8a4a",
+     0.95,
+     0.0,
+     "moss"
+    ],
+    "vm_leaf": [
+     "#2f5226",
+     0.85,
+     0.0,
+     "plain"
+    ],
+    "vm_leaf_lit": [
+     "#3d6630",
+     0.85,
+     0.0,
+     "plain"
+    ],
+    "vm_paving": [
+     "#9c8e7c",
+     0.85,
+     0.0,
+     "paving"
     ],
     "vm_plaster": [
-     "#c9b58c",
+     "#c7b48a",
      0.9,
-     0.0
+     0.0,
+     "plaster"
+    ],
+    "vm_plaster_damp": [
+     "#8e8466",
+     0.95,
+     0.0,
+     "plaster"
+    ],
+    "vm_ridge": [
+     "#857c70",
+     0.85,
+     0.0,
+     "plaster"
     ],
     "vm_stele": [
      "#8a877e",
      0.85,
-     0.0
+     0.0,
+     "stone"
+    ],
+    "vm_stone": [
+     "#9a978e",
+     0.85,
+     0.0,
+     "stone"
     ],
     "vm_tile": [
-     "#583426",
+     "#4a3a32",
      0.8,
-     0.0
+     0.0,
+     "tiles"
     ],
     "water": [
      "#4f7f86",
      0.05,
-     0.0
+     0.0,
+     "plain"
     ],
     "wood_dark": [
      "#4e3322",
      0.7,
-     0.0
+     0.0,
+     "wood"
     ],
     "wood_red": [
      "#8e2c22",
      0.6,
-     0.0
+     0.0,
+     "wood"
     ]
    },
    "night": "flood"
@@ -4958,5 +5430,5 @@
   "boats",
   "animals"
  ],
- "total_bytes": 1773974
+ "total_bytes": 2512138
 }

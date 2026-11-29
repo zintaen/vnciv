@@ -266,3 +266,59 @@ function bridge(B, line, ground, structure, T) {
     }
   }
 }
+
+// --- raised bridge decks (tier-A bridge models: kit.json landmark.deck, tools/blender/vnkit_lm.py set_deck) -----------
+/** Deck height of prof [[u, h]…] at u: cosine-eased between the points (as vnkit_lm.py deck_h), the end values outside. */
+export function deckH(prof, u) {
+  if (u <= prof[0][0]) return prof[0][1];
+  for (let i = 1; i < prof.length; i++) {
+    const [u0, h0] = prof[i - 1], [u1, h1] = prof[i];
+    if (u <= u1) return h0 + ((h1 - h0) * (1 - Math.cos((Math.PI * (u - u0)) / (u1 - u0)))) / 2;
+  }
+  return prof[prof.length - 1][1];
+}
+
+/**
+ * The lift over the scene's ground where a modelled bridge's deck stands: (x, y) → metres (0 off every deck), or null
+ * when no row has a deck. meta(asset) → the kit.json asset entry. The function's .boxes are the decks' bounding boxes.
+ */
+export function deckLift(rows, meta) {
+  const decks = [];
+  for (const r of rows) {
+    const d = r.asset && meta(r.asset)?.landmark?.deck;
+    if (!d) continue;
+    const cx = r.x + d.cx, cy = r.y + d.cy, s = Math.sin(d.bearing), c = Math.cos(d.bearing), u0 = d.prof[0][0], u1 = d.prof[d.prof.length - 1][0];
+    const ends = [u0, u1].flatMap((u) => [-1, 1].map((k) => [cx + s * u + c * d.half_w * k, cy + c * u - s * d.half_w * k]));
+    decks.push({ cx, cy, s, c, w: d.half_w + 0.5, prof: d.prof, u0, u1,
+      box: [Math.min(...ends.map((p) => p[0])), Math.min(...ends.map((p) => p[1])), Math.max(...ends.map((p) => p[0])), Math.max(...ends.map((p) => p[1]))] });
+  }
+  if (!decks.length) return null;
+  const f = (x, y) => {
+    let h = 0;
+    for (const d of decks) {
+      if (x < d.box[0] || x > d.box[2] || y < d.box[1] || y > d.box[3]) continue;
+      const dx = x - d.cx, dy = y - d.cy, u = dx * d.s + dy * d.c, v = dx * d.c - dy * d.s;
+      if (Math.abs(v) <= d.w && u >= d.u0 && u <= d.u1) h = Math.max(h, deckH(d.prof, u));
+    }
+    return h;
+  };
+  f.boxes = decks.map((d) => d.box);
+  return f;
+}
+
+/** Road rows ([cls, x0, y0, …]) with the segments over a deck's box cut every ≤ step m, so ribbons and walkers that
+ * sample the ground at the vertices follow the deck's profile (rows elsewhere are returned as they are). */
+export function densify(roads, lift, step = 8) {
+  const hit = (x0, y0, x1, y1) => lift.boxes.some((b) => Math.max(x0, x1) >= b[0] && Math.min(x0, x1) <= b[2] && Math.max(y0, y1) >= b[1] && Math.min(y0, y1) <= b[3]);
+  return roads.map((r) => {
+    let out = null;
+    for (let i = 3; i + 1 < r.length; i += 2) {
+      const x0 = r[i - 2], y0 = r[i - 1], x1 = r[i], y1 = r[i + 1], L = Math.hypot(x1 - x0, y1 - y0);
+      if (!out && hit(x0, y0, x1, y1) && L > step) out = r.slice(0, i);
+      if (!out) continue;
+      const n = hit(x0, y0, x1, y1) ? Math.ceil(L / step) : 1;
+      for (let k = 1; k <= n; k++) out.push(x0 + ((x1 - x0) * k) / n, y0 + ((y1 - y0) * k) / n);
+    }
+    return out || r;
+  });
+}

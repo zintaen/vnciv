@@ -162,6 +162,24 @@ def rel(p, c):
     return [(x - c[0], y - c[1]) for x, y in p]
 
 
+# --- bridge decks: a raised deck the scene's streets and walkers follow (kit.json landmark.deck; landmarks.js deckLift) -
+def deck_h(prof, u):
+    """Deck height at u (m along the bridge) of prof [[u, h]…] (u ascending): cosine-eased between points, 0 outside."""
+    if u <= prof[0][0] or u >= prof[-1][0]:
+        return prof[0][1] if u <= prof[0][0] else prof[-1][1]
+    for (u0, h0), (u1, h1) in zip(prof, prof[1:]):
+        if u0 <= u <= u1:
+            return h0 + (h1 - h0) * (1 - cos(pi * (u - u0) / (u1 - u0))) / 2
+    return 0.0
+
+
+def set_deck(A, cx, cy, bearing, half_w, prof):
+    """Record the deck: centre (cx, cy: map metres from the model's origin), bearing (radians) of +u, half width, the
+    height profile along u (its ends at 0: they meet the street)."""
+    A.deck = dict(cx=round(cx, 2), cy=round(cy, 2), bearing=round(bearing, 5), half_w=half_w,
+                  prof=[[round(u, 2), round(h, 2)] for u, h in prof])
+
+
 # --- footprint helpers: map frame (x east, y north) relative to the row's x, y → three (x, z = -y) --------------------
 def pts(flat, L):
     return [(flat[i] - L["x"], flat[i + 1] - L["y"]) for i in range(0, len(flat) - 1, 2)]
@@ -301,7 +319,7 @@ def preview(objs, out_dir, rows):
     w = bpy.data.worlds.new("sky")
     w.use_nodes = True
     w.node_tree.nodes["Background"].inputs["Color"].default_value = (0.55, 0.68, 0.85, 1)
-    w.node_tree.nodes["Background"].inputs["Strength"].default_value = 0.9
+    w.node_tree.nodes["Background"].inputs["Strength"].default_value = 0.45
     S.world = w
     cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam"))
     cam.data.lens = 35
@@ -309,7 +327,7 @@ def preview(objs, out_dir, rows):
     S.collection.objects.link(cam)
     S.camera = cam
     sun = bpy.data.objects.new("sun", bpy.data.lights.new("sun", "SUN"))
-    sun.data.energy = 3.0
+    sun.data.energy = 2.2
     sun.rotation_euler = (0.75, 0.25, -0.9)
     S.collection.objects.link(sun)
     g = bpy.data.meshes.new("ground")
@@ -356,11 +374,11 @@ def build():
     for fn, name, scene, key, kw in LMREG:
         L = row(scene, key)
         A = LmAsset(name, kw["pack"], ao_r=kw["ao_r"], note=kw["note"])
-        A.front, A.place = 0.0, None
+        A.front, A.place, A.deck = 0.0, None, None
         fn(A, L)
         if scene == "vn" and not A.place:
             raise SystemExit(f"vnkit_lm: {name} is outside the scenes: call anchor() to record where it stands")
-        rows[name] = dict(L=L, kw=kw, front=A.front, key=key, scene=scene, place=A.place)
+        rows[name] = dict(L=L, kw=kw, front=A.front, key=key, scene=scene, place=A.place, deck=A.deck)
         by_scene.setdefault(kw["pack"], []).append(A)
     kit_path = os.path.join(OUT, "kit.json")  # noqa: F821
     kit = json.load(open(kit_path))
@@ -392,7 +410,7 @@ def build():
             e = {"pack": pack, "size": r["size"], "min": r["min"], "verts": r["verts"], "tris": r["tri_count"],
                  "tint": r["tint"], "note": r["note"], "lod": 0,
                  "landmark": {"scene": None if m["scene"] == "vn" else m["scene"], "key": m["key"], "id": m["L"]["id"],
-                              "front": round(m["front"], 4), **(m["place"] or {})},
+                              "front": round(m["front"], 4), **(m["place"] or {}), **({"deck": m["deck"]} if m["deck"] else {})},
                  "materials": {k: list(MAT[k][:3]) + [surf_of(k)] for k in sorted(USED.get(r["name"], ()))}}
             if m["kw"]["night"]:
                 e["night"] = m["kw"]["night"]

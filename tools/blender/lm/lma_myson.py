@@ -17,10 +17,12 @@
 @landmark("lma_myson", "vn", "Q391406", note="My Son groups B, C, D and A: brick tower ruins, C1, the boat-roofed "
           "B5, the halls D1/D2, A1's mound", ao_r=3.0, night=None, pack="lma-vn-myson")
 def lma_myson(A, L):
-    brick = mat_add("ms_brick", "#93492f", 0.95, 0.0)  # old red brick
-    dark = mat_add("ms_brick_dark", "#5a3a2c", 0.95, 0.0)  # weathered, lichen-black
-    moss = mat_add("ms_moss", "#5d6b3b", 0.95, 0.0)
-    sand = mat_add("ms_sandstone", "#a89a7c", 0.9, 0.0)
+    brick = mat_add("ms_brick", "#7a4634", 0.95, 0.0, "brick")  # old red brick
+    dark = mat_add("ms_brick_dark", "#3f2f27", 0.95, 0.0, "brick")  # weathered, lichen-black
+    moss = mat_add("ms_moss", "#556436", 0.95, 0.0, "moss")
+    sand = mat_add("ms_sandstone", "#9a8a6c", 0.9, 0.0, "stone")
+    earth = mat_add("ms_earth", "#6e6046", 0.95, 0.0, "moss")
+    lawn = mat_add("ms_lawn", "#4f6431", 0.95, 0.0, "moss")
     c = anchor(A, "myson", "way/1360680182")  # C1
     B = radians(105)  # the doors' bearing (east, the valley's axis)
     nodes = {n["tags"].get("name"): (n["x"], n["y"]) for n in SITES["myson"]["nodes"]}
@@ -41,6 +43,13 @@ def lma_myson(A, L):
             A.add(box(w * 0.9, 0.1, 0.7), moss, T(p) @ M(0, 0, 0, 0, k * pi / 2, 0) @ M(0, 0.6 + hh + 0.05, w / 2 - 0.4))
         A.add(box(w - 1.4, 0.4, w - 1.4), moss, T(p, 0.8))
 
+    # the cleared, grassed ground of the groups and the jungle round them (the valley under Mỹ Sơn mountain)
+    for p, r in ((wc("way/1360680182"), 34), (nodes["B1"], 30), (wc("way/198804453"), 26), (wc("way/198804448"), 28)):
+        A.add(cyl(r, r, 0.08, 20), lawn, T(p, 0.04))
+    rnd = __import__("random").Random(7)
+    for k in range(26):  # tall forest trees on the edges (illustrative places)
+        a, d = rnd.random() * 2 * pi, 45 + rnd.random() * 40
+        cham_tree(A, cos(a) * d, 0.0, sin(a) * d * 0.8, 11 + rnd.random() * 6, 4.5, 100 + k, bloom=False)
     # C1: the kalan of group C, its body standing, the roof fallen
     cham_kalan(A, T(c), 6.0, 9.0, [], brick, dark, 0, vest=0.8, ruin=8.5)
     # B5: the storehouse, a long body with false windows and its boat-shaped roof (long axis along the OSM outline)
@@ -95,7 +104,7 @@ def lma_myson(A, L):
         poly = rel(way("myson", osm), c)
         px, py = area_centroid(poly)
         A.add(loft([[(x, 0, -y) for x, y in poly], [(px + (x - px) * 0.55, h, -(py + (y - py) * 0.55)) for x, y in poly]]),
-              "earth")
+              earth)
         rnd = __import__("random").Random(len(osm))
         for k in range(9):
             x, y = poly[rnd.randrange(len(poly))]

@@ -10,37 +10,50 @@
 # Drawn, not measured: the arch rises (main crown 40 m above the deck, the side arches 21 m, springing 2 m below it),
 # the body's radius (2.3 m, tapering to the tail), the dorsal fins, the head and tail (Lý-dynasty dragon read from photos),
 # the hangers' 8 m pitch, the lamp posts' 25 m pitch, the girder depth (2.2 m).
-# The role-play scene is flat (streets at ground level over the river), so the deck top sits at street level (y 0.13,
-# under the road ribbons) instead of 7 m over the water; the arches keep their height above the deck.
+# The scene is flat (the river at street level): the deck rises from the street at both ends (z −305 / +390 m from the
+# main span's centre, inside the OSM outline's ramps) to 7.5 m over the arch spans (estimated from the 7 m clearance),
+# and the scene's streets and walkers follow it (set_deck → kit.json landmark.deck).
 # Visual reference (not copied): https://commons.wikimedia.org/wiki/File:Dragon_Bridge,_Da_Nang,_Vietnam.jpg
 @landmark("lma_caurong", "dn", "Q5305270", note="Dragon Bridge: golden dragon arches 128+200+128 m over the 37.5 m deck, head to the sea",
           ao_r=6.0, night="flood")
 def lma_caurong(A, L):
-    gold = mat_add("caurong_gold", "#d8981a", 0.45, 0.35, "metal")  # the painted steel body
-    fin = mat_add("caurong_fin", "#b8760e", 0.5, 0.35, "metal")
+    gold = mat_add("caurong_gold", "#d8981a", 0.45, 0.0, "lacquer")  # the painted steel body
+    fin = mat_add("caurong_fin", "#b8760e", 0.5, 0.0, "lacquer")
+    belly = mat_add("caurong_belly", "#a5650c", 0.55, 0.0, "lacquer")
     deck = mat_add("caurong_deck", "#55585a", 0.9, 0.0, "paving")  # asphalt
     walk = mat_add("caurong_walk", "#b7aa95", 0.85, 0.0)
     BEAR = radians(88.0)  # the OSM outline's long side
     F = frame(BEAR, -74.8 + 0.0, -1.25 - 1.3)  # main span centre: scene (0, -1.25), the row at (74.8, 1.3)
     A.front = BEAR
     TOP = 0.13
-    z0, z1 = -296.0, 304.0
+    z0, z1 = -305.0, 390.0
+    # the deck's profile: street level at both ends, 7.5 m up over the three arch spans (7 m navigation clearance);
+    # the street and the walkers follow it (kit.json landmark.deck → landmarks.js deckLift)
+    PROF = [(z0, 0.0), (-175.0, 7.5), (175.0, 7.5), (z1, 0.0)]
+    set_deck(A, -74.8, -2.55, BEAR, 18.75, PROF)
+
+    def D(z):
+        return TOP + deck_h(PROF, z)
+
+    ST = [z0 + (z1 - z0) * k / 90 for k in range(91)]
+
+    def strip(x0, x1, y0, y1, col):  # a band of the deck's cross-section, following the profile
+        A.add(loft([[(x0, D(z) + y0, z), (x1, D(z) + y0, z), (x1, D(z) + y1, z), (x0, D(z) + y1, z)] for z in ST]), col, F)
     # deck: girder, carriageway, median, walkways with kerbs and railings, lamp posts
-    A.add(box(37.5, 2.2, z1 - z0), "concrete", F @ M(0, TOP - 1.1 - 0.02, (z0 + z1) / 2))
-    A.add(box(37.0, 0.04, z1 - z0), deck, F @ M(0, TOP, (z0 + z1) / 2))
-    A.add(box(6.0, 0.35, z1 - z0), "concrete", F @ M(0, TOP + 0.17, (z0 + z1) / 2))
+    strip(-18.75, 18.75, -2.2, -0.02, "concrete")
+    strip(-18.5, 18.5, -0.02, 0.0, deck)
+    strip(-3.0, 3.0, 0.0, 0.35, "concrete")
     for s in (1, -1):
-        A.add(box(5.0, 0.25, z1 - z0), walk, F @ M(s * 16.25, TOP + 0.12, (z0 + z1) / 2))
-        A.add(box(0.12, 0.1, z1 - z0), "iron_grey", F @ M(s * 18.6, TOP + 1.25, (z0 + z1) / 2))
-        A.add(box(0.3, 0.5, z1 - z0), "concrete", F @ M(s * 18.6, TOP + 0.5, (z0 + z1) / 2))
-        A.add(box(0.03, 0.7, z1 - z0), "iron_dark", F @ M(s * 18.6, TOP + 0.9, (z0 + z1) / 2))  # (the balusters as one panel)
+        strip(s * 13.75, s * 18.75, 0.0, 0.25, walk)
+        strip(s * 18.45, s * 18.75, 0.25, 0.7, "concrete")
+        strip(s * 18.585, s * 18.615, 0.7, 1.2, "iron_dark")  # (the balusters as one panel)
+        strip(s * 18.54, s * 18.66, 1.2, 1.3, "iron_grey")
         for zz in range(int(z0) + 10, int(z1), 25):
-            A.add(cyl(0.1, 0.14, 9.0, 6), "iron_grey", F @ M(s * 14.0, TOP + 4.6, zz))
-            A.add(box(1.4, 0.2, 0.4), "iron_grey", F @ M(s * 13.4, TOP + 9.0, zz))
-    for zp in (-228.0, -100.0, 100.0, 228.0):  # river piers under the deck
-        A.add(box(30.0, 6.0, 5.0), "concrete", F @ M(0, TOP - 2.2 - 3.0, zp))
-    for ze in (z0 + 4, z1 - 4):  # abutments
-        A.add(box(39.0, 5.0, 8.0), "concrete", F @ M(0, TOP - 2.6, ze))
+            A.add(cyl(0.1, 0.14, 9.0, 6), "iron_grey", F @ M(s * 14.0, D(zz) + 4.6, zz))
+            A.add(box(1.4, 0.2, 0.4), "iron_grey", F @ M(s * 13.4, D(zz) + 9.0, zz))
+    for zp in (-292.0, -228.0, -100.0, 100.0, 228.0, 300.0):  # piers from the river bed to the girder
+        h = D(zp) - 2.2 + 6.0
+        A.add(box(30.0, h, 5.0), "concrete", F @ M(0, D(zp) - 2.2 - h / 2, zp))
 
     # the dragon's body: (z, y) along the median, deck-relative
     def arch(za, zb, rise, n):
@@ -65,8 +78,16 @@ def lma_caurong(A, L):
     R0 = 2.3
     rad = [0.35 + (R0 - 0.35) * min(1, i / i_tail) ** 0.8 if i < i_tail else R0 for i in range(n)]
     rad[-4:] = [2.3, 2.3, 2.2, 2.1]
-    P = [(0.0, TOP + y, z) for z, y in pts2]
+    P = [(0.0, D(z) + y, z) for z, y in pts2]
     A.add(sweep(P, rad, 12), gold, F)
+    # the belly: a darker band along the underside, and the scale rings every ~3 m (the steel box's segments)
+    A.add(sweep([(0.0, y - r * 0.3, z) for (_, y, z), r in zip(P, rad)], [r * 0.82 for r in rad], 10), belly, F)
+    for i in range(2, n - 6):
+        (za, ya), (zb, yb) = pts2[i - 1], pts2[i + 1]
+        if (i % 2) or pts2[i][1] < -1.0:
+            continue
+        a = atan2(yb - ya, zb - za)
+        A.add(cyl(rad[i] * 1.05, rad[i] * 1.05, 0.35, 12), fin, F @ M(0, D(pts2[i][0]) + pts2[i][1], pts2[i][0], pi / 2 - a, 0, 0))
     # dorsal fins along the top, every ~5 m (none where the body is under the deck)
     for i in range(1, n - 3, 2):
         (za, ya), (zb, yb) = pts2[i - 1], pts2[i + 1]
@@ -75,17 +96,17 @@ def lma_caurong(A, L):
             continue
         a = atan2(yb - ya, zb - za)
         h = 1.0 + 1.4 * rad[i] / R0
-        A.add(cone(0.8 * rad[i] / R0 + 0.15, h, 4), fin, F @ M(0, TOP + y + rad[i] * 0.8 + h * 0.35, z, -a - 0.5, 0, 0, 0.3, 1, 1))
+        A.add(cone(0.8 * rad[i] / R0 + 0.15, h, 4), fin, F @ M(0, D(z) + y + rad[i] * 0.8 + h * 0.35, z, -a - 0.5, 0, 0, 0.3, 1, 1))
     # hangers from the arches to the median (8 m pitch where the body clears the deck by 3 m)
     bz = pts2[i_tail:]
     for zz in range(-224, 228, 8):
         y = next((ya + (yb - ya) * (zz - za) / (zb - za) for (za, ya), (zb, yb) in zip(bz, bz[1:]) if za <= zz < zb), None)
         if y is not None and y > 3.5:
-            A.add(cyl(0.12, 0.12, y - 0.4, 5), "steel", F @ M(0, TOP + 0.35 + (y - 0.4) / 2, zz))
+            A.add(cyl(0.12, 0.12, y - 0.4, 5), "steel", F @ M(0, D(zz) + 0.35 + (y - 0.4) / 2, zz))
     # the head (Lý-dynasty dragon, read from photos): a long skull, the open jaws, the trunk-like curl of the upper
     # lip, fangs, eyes under heavy brows, two long horns and the flame mane swept back along the neck, the beard
     zh, yh = pts2[-1]
-    H = F @ M(0, TOP + yh + 0.4, zh + 1.0, 0.1, 0, 0)  # head frame: +z forward (east), slightly down
+    H = F @ M(0, D(zh) + yh + 0.4, zh + 1.0, 0.1, 0, 0)  # head frame: +z forward (east), slightly down
 
     def sec(z, w, h, y):
         return [(w / 2 * cos(k * pi / 4 + pi / 8) * 1.08, y + h / 2 * sin(k * pi / 4 + pi / 8) * 1.08, z) for k in range(8)]
@@ -115,4 +136,4 @@ def lma_caurong(A, L):
     # the tail tip: a flame of three fins
     zt, yt = pts2[0]
     for a in (-0.6, 0.0, 0.6):
-        A.add(cone(0.7, 3.6, 4), fin, F @ M(0, TOP + yt - 1.2, zt + 0.8, pi + a, 0, 0, 0.4, 1, 1))
+        A.add(cone(0.7, 3.6, 4), fin, F @ M(0, D(zt) + yt - 1.2, zt + 0.8, pi + a, 0, 0, 0.4, 1, 1))

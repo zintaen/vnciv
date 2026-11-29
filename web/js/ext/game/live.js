@@ -111,7 +111,7 @@ export function createLive(S) {
       sim.advance(Date.now() / 1000, phone ? 3 : 6, obst); // (a joining view catches up in slices of a few ms)
       nearAgents.length = 0;
       for (const a of sim.agents) if (Math.abs(a.x - S.px) < DRAW_R && Math.abs(a.y - S.py) < DRAW_R) nearAgents.push(a);
-      if (!parkedAt || Math.hypot(S.px - parkedAt[0], S.py - parkedAt[1]) > 300) { parkedAt = [S.px, S.py]; parked = planParked(graph, hash(C.id) + Math.round(S.px / 300) * 31 + Math.round(S.py / 300), { near: { x: S.px, y: S.py }, radius: 260, cap: phone ? 50 : 120 }); }
+      if (!parkedAt || Math.hypot(S.px - parkedAt[0], S.py - parkedAt[1]) > 300) { parkedAt = [S.px, S.py]; parked = planParked(graph, hash(C.id) + Math.round(S.px / 300) * 31 + Math.round(S.py / 300), { near: { x: S.px, y: S.py }, radius: 260, cap: phone ? 50 : 120, ok: (x, y) => !world.block.hit(x, y, 1.2) }); }
       drawParked();
     }
     // locals: positions from world.js, figures by persona

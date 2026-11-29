@@ -1,4 +1,4 @@
-// node tools/validate_world.mjs [--scenes a,b] [--no-country] [--no-sim] [--json OUT] — the role-play's realism
+// node tools/validate_world.mjs [--scenes a,b] [--no-country | --only-country] [--no-sim] [--legacy] [--json OUT] — the role-play's realism
 // validator over every scene of the local archive (web/dev/game/*.pmtiles) and the country layer
 // (web/dev/country/*.pmtiles). Counts, per scene, what must never happen (target 0 everywhere):
 //   bRoad   buildings whose footprint reaches more than TOL into a drawn carriageway (the width the 3D draws)
@@ -9,18 +9,19 @@
 //   spawn   sim vehicles in a building or water, walkers / animals on a carriageway, in a building or in water,
 //           parked vehicles in a building or in the traffic lanes, boats out of the water;
 //   house   country-layer houses on a road / rail line of their tile or on a ride's way (travel.json rail/road legs).
-// tools/validate_world.py runs it and checks the thresholds (tests/test_validate_world.py).
+// --legacy: the placement before world/streets.js + place.js (the before numbers). tests/test_validate_world.py runs
+// it and checks the thresholds.
 import { readFileSync, existsSync, readdirSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { configure, listCities, loadCity } from "../web/js/ext/game/cities.js";
 import * as K from "../web/js/ext/game/country.js";
-import { createSpace, segGrid, segDist, inRing, ringDist, polyGrid, ROAD_W } from "../web/js/core/space.js";
+import { createSpace, segGrid, segDist, segPoly, inRing, ringDist, polyGrid, ROAD_W } from "../web/js/core/space.js";
 import { decodeRoads } from "../web/js/core/roads.js";
 import { buildGraph } from "../web/js/core/graph.js";
 import { rng } from "../web/js/core/util.js";
 import { buildings as geomBuildings, roadIndex } from "../web/js/ext/game/geom.js";
 import { furniture, frontProps, stalls, hk, FRONT_R } from "../web/js/ext/game/world/place.js";
-import { sceneRoads } from "../web/js/ext/game/world/streets.js";
+import { fitScene } from "../web/js/ext/game/world/streets.js";
 import { simChecks, spawnChecks } from "./validate_sim.mjs";
 
 const WEB = fileURLToPath(new URL("../web/", import.meta.url));
@@ -34,20 +35,6 @@ const fakeFetch = async (u, o = {}) => {
   return m ? new Response(body.subarray(+m[1], +m[2] + 1), { status: 206 }) : new Response(body);
 };
 
-/** Segment–segment distance. */
-function segSeg(ax, ay, bx, by, cx, cy, dx, dy) {
-  const o = (px, py, qx, qy, rx, ry) => Math.sign((qx - px) * (ry - py) - (qy - py) * (rx - px));
-  if (o(ax, ay, bx, by, cx, cy) * o(ax, ay, bx, by, dx, dy) < 0 && o(cx, cy, dx, dy, ax, ay) * o(cx, cy, dx, dy, bx, by) < 0) return 0;
-  return Math.min(segDist(ax, ay, cx, cy, dx, dy), segDist(bx, by, cx, cy, dx, dy), segDist(cx, cy, ax, ay, bx, by), segDist(dx, dy, ax, ay, bx, by));
-}
-/** Distance from a segment to a polygon (0 when it enters it). */
-function segPoly(s, r, from) {
-  if (inRing(r, s[0], s[1], from) || inRing(r, s[2], s[3], from)) return 0;
-  let best = Infinity;
-  const n = (r.length - from) >> 1;
-  for (let i = 0, j = n - 1; i < n; j = i++) best = Math.min(best, segSeg(s[0], s[1], s[2], s[3], r[from + j * 2], r[from + j * 2 + 1], r[from + i * 2], r[from + i * 2 + 1]));
-  return best;
-}
 const bbox = (r, from) => { let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; for (let i = from; i + 1 < r.length; i += 2) { x0 = Math.min(x0, r[i]); x1 = Math.max(x1, r[i]); y0 = Math.min(y0, r[i + 1]); y1 = Math.max(y1, r[i + 1]); } return [x0, y0, x1, y1]; };
 
 /** Polygons (rings from `from`) reaching more than TOL into a buffered segment grid → {n, worst: [{depth, x, y}]}. */
@@ -158,8 +145,8 @@ function legacyFront(o, sp, roadD) {
 }
 import * as GEOM from "../web/js/ext/game/geom.js";
 
-async function scene(C, core) {
-  const rows = sceneRoads(C, core), sp = createSpace(C, { roads: rows });
+async function scene(C0, core) {
+  const C = args.includes("--legacy") ? C0 : { ...C0, ...fitScene(C0) }, rows = C.roads, sp = createSpace(C, { roads: rows });
   const allB = (C.buildings || []).concat(C.buildings_ms || []);
   const out = { id: C.id, buildings: allB.length, roads: rows.length };
   out.bRoad = polysInto(allB, 2, sp.road);
@@ -239,7 +226,7 @@ const man = await listCities();
 const only = opt("--scenes")?.split(",");
 const res = { scenes: [], country: null };
 for (const c of man.cities) {
-  if (only && !only.includes(c.id)) continue;
+  if ((only && !only.includes(c.id)) || args.includes("--only-country")) continue;
   const C = await loadCity(c.id, { prefer: "archive" });
   const rp = WEB + `data/core/roads/${c.id}.json`;
   const core = existsSync(rp) ? decodeRoads(JSON.parse(readFileSync(rp))) : null;

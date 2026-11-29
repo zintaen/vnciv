@@ -4,7 +4,8 @@
 import { buildGraph, lightAt } from "../web/js/core/graph.js";
 import { allowed } from "../web/js/core/roads.js";
 import { createWorldSim, WINDOW, DT } from "../web/js/core/sim.js";
-import { pathOf, along, planCrowd, walkerAt, vehicleAt } from "../web/js/ext/game/logic.js";
+import { walkerAt, vehicleAt, planVehicles, roadEnds } from "../web/js/ext/game/logic.js";
+import { crowds, sidewalkWalkers, boatPlan } from "../web/js/ext/game/world/place.js";
 import { widthOf } from "../web/js/core/space.js";
 import { rng } from "../web/js/core/util.js";
 import { planParked } from "../web/js/ext/game/drive/vehicle.js";
@@ -35,25 +36,16 @@ export function overlaps(items, tol = 0.15) {
 export async function spawnChecks(C, core, rows, sp, kit) {
   const counts = { vehicles: 0, vInBuilding: 0, vInWater: 0, walkers: 0, wOnRoad: 0, wInBuilding: 0, wInWater: 0, boats: 0, boatDry: 0, parked: 0, pInBuilding: 0 }, worst = [];
   const g = graphOf(C, core), ws = createWorldSim(g, { scene: C.id });
+  const over = new Set((core?.edges || []).filter((e) => e.flags & 24).map((e) => e.osm)); // (bridges, tunnels: 8 | 16)
   ws.advance(T0);
   for (const a of ws.agents) {
     counts.vehicles++;
     const e = ws.sim.agents.find((q) => q.id === a.id % 1e5)?.e;
     if (sp.hit(a.x, a.y, WID[a.group] / 2)) { counts.vInBuilding++; worst.push({ what: "vehicle", why: "building", x: Math.round(a.x), y: Math.round(a.y) }); }
-    if (!(e?.layer > 0) && sp.wet(a.x, a.y)) { counts.vInWater++; worst.push({ what: "vehicle", why: "water", x: Math.round(a.x), y: Math.round(a.y) }); }
+    if (!e?.layer && !over.has(e?.osm) && sp.wet(a.x, a.y)) { counts.vInWater++; worst.push({ what: "vehicle", why: "water", x: Math.round(a.x), y: Math.round(a.y) }); }
   }
-  // walkers (legacy world.js plan: circling crowds at markets and landmarks, sidewalk walkers near the centre)
-  const crowd = [];
-  (C.markets || []).forEach((m, k) => crowd.push(...planCrowd(m.x, m.y, 14, 14, 100 + k)));
-  for (const l of C.landmarks || []) crowd.push(...planCrowd(l.x, l.y, 8, 20, 300 + crowd.length));
-  const okLoop = (o) => { for (let k = 0; k < 8; k++) { const a = (k / 8) * 6.2832; for (const f of [0.85, 1.15]) { const x = o.x + Math.cos(a) * o.rad * f, y = o.y + Math.sin(a) * o.rad * f; if (sp.wet(x, y) || sp.hit(x, y, 0.3)) return false; } } return true; };
-  for (let i = crowd.length - 1; i >= 0; i--) if (!okLoop(crowd[i])) crowd.splice(i, 1);
-  const rr = rng(29), near = rows.filter((r) => r[0] <= 4 && r.some((v, i) => i && i % 2 && Math.abs(v) < 260 && Math.abs(r[i + 1]) < 260));
-  for (let k = 0; k < 660 && near.length && crowd.length < 400; k++) {
-    const row = near[Math.floor(rr() * near.length)], p = pathOf(row, 1), lane = widthOf(row) / 2 + 1.0 + rr() * 1.4;
-    if (p.len < 20) continue;
-    crowd.push({ p, off: rr() * p.len, v: (rr() < 0.5 ? -1 : 1) * (1.0 + rr() * 0.6), lane });
-  }
+  // walkers (world/place.js, the 3D's plan: circling crowds at markets and landmarks, sidewalk walkers near the start)
+  const crowd = [...crowds(C, sp), ...sidewalkWalkers(rows, sp, 0, 0, 29, 220)];
   const o3 = [0, 0, 0];
   for (const o of crowd) for (let t = 0; t < 120; t += 10) {
     if (o.p) vehicleAt(o, t, o3); else walkerAt(o, t, o3);
@@ -63,18 +55,18 @@ export async function spawnChecks(C, core, rows, sp, kit) {
     if (sp.hit(x, y, 0.25)) { counts.wInBuilding++; worst.push({ what: "walker", why: "building", x: Math.round(x), y: Math.round(y) }); }
     if (sp.wet(x, y)) { counts.wInWater++; worst.push({ what: "walker", why: "water", x: Math.round(x), y: Math.round(y) }); }
   }
-  // boats (legacy: rivers longer than 200 m, back and forth on the centre line)
-  for (const row of C.rivers || []) {
-    const p = pathOf(row, 1);
-    if (p.len <= 200) continue;
-    const n = Math.min(6, Math.floor(p.len / 350));
-    for (let i = 0; i < n; i++) for (let t = 0; t < 120; t += 10) {
-      const b = { p, off: ((i + 0.5) / n) * p.len, v: i % 2 ? 2.4 : -2.4, lane: 0 };
-      vehicleAt(b, t, o3); counts.boats++;
-      if (!sp.wet(o3[0], o3[1])) { counts.boatDry++; worst.push({ what: "boat", why: "dry", x: Math.round(o3[0]), y: Math.round(o3[1]) }); }
-    }
+  // boats (world/place.js boatPlan)
+  for (const b of boatPlan(C, sp)) for (let t = 0; t < 120; t += 10) {
+    vehicleAt(b, t, o3); counts.boats++;
+    if (!sp.wet(o3[0], o3[1])) { counts.boatDry++; worst.push({ what: "boat", why: "dry", x: Math.round(o3[0]), y: Math.round(o3[1]) }); }
   }
-  for (const p of planParked(g, 5, { cap: 400 })) {
+  // the illustrative f(t) vehicles far from the player (logic.js planVehicles on the fitted scene's drive rows)
+  counts.ftVehicles = 0; counts.ftInBuilding = 0;
+  for (const v of planVehicles(C.drive || C.roads || [], 11, 420, 1, roadEnds(C.drive || C.roads || []))) for (let t = 0; t < 120; t += 10) {
+    vehicleAt(v, t, o3); counts.ftVehicles++;
+    if (sp.hit(o3[0], o3[1], 0.9)) { counts.ftInBuilding++; worst.push({ what: "ftVehicle", why: "building", x: Math.round(o3[0]), y: Math.round(o3[1]) }); }
+  }
+  for (const p of planParked(g, 5, { cap: 400, ok: (x, y) => !sp.hit(x, y, 1.2) })) {
     counts.parked++;
     if (sp.hit(p.x, p.y, 0.5)) { counts.pInBuilding++; worst.push({ what: "parked", why: "building", x: Math.round(p.x), y: Math.round(p.y) }); }
   }

@@ -75,6 +75,15 @@ function layerOpts(ctx, vp, w, opts, extra) {
     toScreen: (x, y) => [(x - vp.x0) * s, (y - vp.y0) * s],
     // a drawn label's box in screen css px of this canvas → opts.labelBoxes in km (main.js keeps sprites out of it)
     label: opts.labelBoxes ? (x0, y0, x1, y1) => { opts.labelBoxes.push([x0 / s + vp.x0, y0 / s + vp.y0, x1 / s + vp.x0, y1 / s + vp.y0]); } : null,
+    // does a box (screen css px of this canvas) overlap a label an earlier layer reported? (labels from different
+    // layers stay apart: a later layer skips or moves its own)
+    taken: (x0, y0, x1, y1) => {
+      const B = opts.labelBoxes;
+      if (!B) return false;
+      const a = x0 / s + vp.x0, b = y0 / s + vp.y0, c = x1 / s + vp.x0, d = y1 / s + vp.y0;
+      for (const p of B) if (a < p[2] && p[0] < c && b < p[3] && p[1] < d) return true;
+      return false;
+    },
     ...extra,
   };
 }
@@ -98,7 +107,7 @@ function layerOpts(ctx, vp, w, opts, extra) {
  *
  * A layer's draw(ctx, vp, w, o) starts in world units (km; o.screen() / o.world() switch transforms) with ctx saved
  * and restored around it. o = {Rpx, s, dpr, lod, lens, selectedCity, showResources, snapshot, app, cells, range,
- * world(), screen(), toScreen(x, y) → css px, label(x0, y0, x1, y1) | null}: a label layer reports each drawn label's
+ * world(), screen(), toScreen(x, y) → css px, label(x0, y0, x1, y1) | null, taken(x0, y0, x1, y1) → bool}: a label layer reports each drawn label's
  * box (screen css px, text + halo) with o.label?.(...) so close-zoom sprites stay off it. An error is logged once per layer and the layer is skipped.
  */
 /** drawStatic() in steps: a generator that yields after each built-in step and each layer, so a caller can spread one

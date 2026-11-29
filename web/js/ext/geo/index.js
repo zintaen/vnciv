@@ -116,7 +116,7 @@ function riversLayer(app, st) {
       o.screen();
       const W = ctx.canvas.width / (o.dpr || 1), H = ctx.canvas.height / (o.dpr || 1);
       const placed = boxes(st, vp);
-      const free = (b) => !placed.some((p) => b[0] < p[2] && p[0] < b[2] && b[1] < p[3] && p[1] < b[3]);
+      const free = (b) => !placed.some((p) => b[0] < p[2] && p[0] < b[2] && b[1] < p[3] && p[1] < b[3]) && !o.taken?.(...b);
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       ctx.lineJoin = "round";
@@ -146,6 +146,7 @@ function riversLayer(app, st) {
               if (!inVietnam(app, mid[1] / o.s + vp.x0, mid[2] / o.s + vp.y0)) continue; // label the river in Vietnam
               if (b[2] < 0 || b[0] > W || b[3] < 0 || b[1] > H || !free(b)) continue;
               placed.push(b);
+              o.label?.(...b);
               for (const [ch, x, y, ang] of pl.glyphs) {
                 ctx.save();
                 ctx.translate(x, y);

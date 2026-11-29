@@ -153,7 +153,10 @@ export function install(app) {
         if (!p.label || !near(p, vp, r)) continue;
         const [x, y] = o.toScreen(p.x, p.y);
         if (placed.some(([a, b]) => Math.abs(a - x) < gap && Math.abs(b - y) < gap)) continue; // (a dozen or two on screen)
+        const tb = [x - 16, y - fs * 1.6, x + 16, y + 12]; // the value and its arrow
+        if (o.taken?.(...tb)) continue; // (another layer's label is there: plates, place names)
         placed.push([x, y]);
+        o.label?.(...tb);
         p.shown = true;
         // wind: an arrow pointing downwind (wd is the direction it blows FROM), length by speed
         const a = ((p.wd + 180) * Math.PI) / 180, L = 7 + Math.min(14, p.ws * 0.7);

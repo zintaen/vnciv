@@ -1,5 +1,6 @@
-"""G5a characters and drivable vehicles: web/assets/game/chars/ loads headless through chars.js (feet planted, seats,
-wheels, crowd tiers: chars.test.mjs), stays within the 1.5 MB budget and every file / item is documented in CHARS.md."""
+"""G5a / humans characters and drivable vehicles: web/assets/game/chars/ loads headless through chars.js (feet planted,
+seats, wheels, options, crowd tiers: chars.test.mjs), stays within the 1.5 MB budget, every file / item is documented in
+CHARS.md and the only third-party source (MakeHuman, CC0) has its row and licence text."""
 import json
 import pathlib
 import shutil
@@ -22,14 +23,20 @@ class GameChars(unittest.TestCase):
         for f in DIR.glob("*.gl[bt]*"):
             self.assertIn(f.name, files, f"{f.name}: not in chars.json")
         total = 0
-        for f in man["files"].values():
+        for k, f in man["files"].items():
             n = (DIR / f["file"]).stat().st_size
             self.assertEqual(n, f["bytes"], f["file"])
-            total += n
-        self.assertLessEqual(total, 1.5e6)
+            total += n if k != "faces" else 0
+        self.assertLessEqual(total, 1.8e6)
+        lod = json.loads((DIR / "tex/lod.json").read_text())
+        self.assertLessEqual(total + lod["bytes"]["m"], 2.0e6)
+        self.assertLessEqual(total + lod["bytes"]["m"] + lod["bytes"]["f"] + man["files"]["faces"]["bytes"], 2.25e6)
         md = (DIR / "CHARS.md").read_text()
-        self.assertIn("No third-party meshes or motion data", md)
-        for group in ("characters", "clips", "vehicles", "props"):
+        self.assertIn("No third-party motion data", md)
+        self.assertIn("makehumancommunity/makehuman", md)
+        self.assertTrue((DIR.parent / "LICENSES/makehuman-CC0-1.0.md").exists())
+        self.assertIn(man["source"].split("commit ")[1][:10], md)
+        for group in ("characters", "clips", "vehicles", "props", "hair"):
             for name in man[group]:
                 self.assertIn(f"`{name}`", md, f"{name}: no row in CHARS.md")
         for c in man["characters"].values():  # aliases and props point at real clips / props

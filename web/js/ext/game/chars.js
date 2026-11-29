@@ -1,9 +1,11 @@
-// G5a: rigged characters with skeletal animation and drivable vehicles for the role-play mode, made in
-// tools/blender/chars.py and shipped as web/assets/game/chars/{people,vehicles}.glb.gz (gzip of KHR_mesh_quantization
-// GLBs, no wasm decoder, so no CSP change) with the manifest chars/chars.json. Nothing loads until loadChars().
+// G5a / humans: rigged, near-realistic people (MakeHuman CC0 bodies, smooth skinning, LOD0 + LOD1) and drivable vehicles
+// for the role-play mode, made in tools/blender/chars.py + humans.py and shipped as
+// web/assets/game/chars/{people,vehicles}.glb.gz (gzip of KHR_mesh_quantization GLBs, no wasm decoder, so no CSP
+// change) with the manifest chars/chars.json. Nothing loads until loadChars().
 //
 //   await loadChars();                                   // both files (never throws; null when unavailable)
-//   const c = character("farmer", { paints: ["#4a4038", "#2a2622"] });
+//   const c = character("farmer", { paints: ["#4a4038", "#2a2622"], skin: "#b98460", hair: "short", hat: "hat_nonla" });
+//   setCharQuality("clean");                             // "real" (PBR-ish) or "clean" (Lambert) for weak devices
 //   scene.add(c.object); c.move(1.2);                    // idle / walk / run picked by speed (m/s), feet stay planted
 //   c.play("talk"); c.play("farm");                      // any clip; props (hoe, shoulder pole, stick) follow the clip
 //   frame: c.update(dt);                                 // = c.mixer.update(dt)
@@ -17,22 +19,24 @@
 // stool_plastic (clip "sit", 0.30 m) on the ground.
 import {
   AnimationMixer, BufferAttribute, BufferGeometry, Group, InstancedBufferAttribute, InstancedMesh, LoopRepeat, Matrix3,
-  Matrix4, MeshLambertMaterial, Quaternion, Vector3,
+  Matrix4, MeshLambertMaterial, MeshStandardMaterial, Quaternion, SkinnedMesh, Vector3, DoubleSide, TextureLoader,
+  RepeatWrapping, SRGBColorSpace, WebGLRenderTarget, OrthographicCamera, Scene, Mesh, MeshBasicMaterial,
+  HemisphereLight, DirectionalLight, PlaneGeometry, ShaderMaterial, InstancedBufferGeometry, Color,
 } from "../../vendor/three/three.module.js";
 import { GLTFLoader } from "../../vendor/three/addons/loaders/GLTFLoader.js";
 import { clone as cloneSkinned } from "../../vendor/three/addons/utils/SkeletonUtils.js";
 import { mergeGeometries } from "../../vendor/three/addons/utils/BufferGeometryUtils.js";
 import { gunzip } from "../../app/worldbin.js";
-import { kitMaterial } from "./assets.js";
 
 let env = null; // {fetch, base}
 const E = () => (env ??= { fetch: (...a) => fetch(...a), base: document.baseURI });
 const url = (p) => new URL(`assets/game/chars/${p}`, E().base).href;
 let man = null, lib = null, L = null; // L: the loaded library (sync access once loadChars() resolved)
+let wantQ = null; // the look's tier when setCharQuality came before the load
 const hex3 = (h) => [parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255];
 
 /** Tests (or a non-browser host) set fetch/base; resets the caches. */
-export function configure(o) { env = { fetch: (...a) => fetch(...a), base: globalThis.document?.baseURI, ...o }; man = null; lib = null; L = null; paintedCache.clear(); }
+export function configure(o) { env = { fetch: (...a) => fetch(...a), base: globalThis.document?.baseURI, ...o }; man = null; lib = null; L = null; wantQ = null; paintedCache.clear(); }
 export const paintedCount = () => paintedCache.size;
 
 /** chars.json (promise); null when it cannot be read. */
@@ -55,32 +59,39 @@ function f32(a, n = a.itemSize) {
   return out;
 }
 
-/** COLOR_0 (rgb = colour × AO, a = tint / 2) → "color" (3 floats) + "tint", as the kit's merge() layout. */
-function prep(g) {
-  const c = g.attributes.color, tint = new Float32Array(c.count);
-  for (let i = 0; i < c.count; i++) tint[i] = Math.round(c.getComponent(i, 3) * 2);
+/** COLOR_0 → "color" (3 floats) + "tint" (0 keep, 1 paint A, 2 paint B, 3 skin tone), as the kit's merge() layout.
+ * Props and vehicles: a = tint / 2 (as the kit). People (people = true): a = (tint + 4 × mat) / 16, mat 0 hard,
+ * 1 skin, 2 cloth, 3 hair → also a "mat" attribute (the real-quality shading). */
+function prep(g, people = false) {
+  const c = g.attributes.color, tint = new Float32Array(c.count), mat = new Float32Array(c.count);
+  for (let i = 0; i < c.count; i++) {
+    const v = Math.round(c.getComponent(i, 3) * (people ? 16 : 2));
+    tint[i] = v & 3; mat[i] = v >> 2;
+  }
   g.setAttribute("color", new BufferAttribute(f32(c, 3), 3));
   g.setAttribute("tint", new BufferAttribute(tint, 1));
+  if (people) g.setAttribute("mat", new BufferAttribute(mat, 1));
   return g;
 }
 
-/** A shallow geometry copy whose colours carry paints A/B (sRGB hex) on the tinted parts. One per (geometry, paints):
- * the copies share the template's attributes, so none is ever disposed (that would drop the shared GPU buffers) and
- * the cache keeps their number bounded by the paint palettes instead of growing with every figure or vehicle made. */
+/** A shallow geometry copy whose colours carry paints A/B and the skin tone (sRGB hex) on the tinted parts. One per
+ * (geometry, paints, skin): the copies share the template's attributes, so none is ever disposed (that would drop the
+ * shared GPU buffers) and the cache keeps their number bounded by the palettes instead of growing with every figure. */
 const paintedCache = new Map();
-function painted(g, a, b) {
-  const key = `${g.uuid}|${a}|${b}`;
+function painted(g, a, b, skin) {
+  const key = `${g.uuid}|${a}|${b}|${skin}`;
   let out = paintedCache.get(key);
-  if (!out) paintedCache.set(key, (out = paint(g, a, b)));
+  if (!out) paintedCache.set(key, (out = paint(g, a, b, skin)));
   return out;
 }
-function paint(g, a, b) {
+function paint(g, a, b, skin) {
   const out = new BufferGeometry();
   for (const k in g.attributes) out.setAttribute(k, g.attributes[k]);
   out.setIndex(g.index); out.boundingBox = g.boundingBox; out.boundingSphere = g.boundingSphere;
-  if (!a && !b) return out;
+  out.morphAttributes = g.morphAttributes; out.morphTargetsRelative = g.morphTargetsRelative;
+  if (!a && !b && !skin) return out;
   const base = g.attributes.color.array, t = g.attributes.tint.array, col = new Float32Array(base.length);
-  const P = [null, a && hex3(a), b && hex3(b)];
+  const P = [null, a && hex3(a), b && hex3(b), skin && hex3(skin)];
   for (let i = 0; i < t.length; i++) {
     const p = P[t[i]];
     for (let k = 0; k < 3; k++) col[i * 3 + k] = p ? base[i * 3 + k] * p[k] : base[i * 3 + k];
@@ -89,44 +100,196 @@ function paint(g, a, b) {
   return out;
 }
 
+/** The character material for a quality: "real" (standard + the texture tier "m") or "clean" (Lambert + tier "s"
+ * albedo only). Without textures (before they arrive, or in node) both fall back to vertex colours. */
+function charMat(q, mode = "") {
+  const m = q === "clean" ? new MeshLambertMaterial({ vertexColors: true }) : new MeshStandardMaterial({ vertexColors: true, roughness: 0.82, metalness: 0 });
+  m.onBeforeCompile = (s) => texPatch(s, q === "real", mode);
+  m.customProgramCacheKey = () => "people-" + q + mode;
+  if (mode === "face") { m.polygonOffset = true; m.polygonOffsetFactor = -1; m.polygonOffsetUnits = -2; } // (wins the overlap band)
+  return m;
+}
+// Shared texture uniforms (chars/tex, procedural, tools/blender/chars_tex.py): skin detail in MakeHuman's UV layout,
+// the fabric atlas (4 × 2 tiles, humans.FABRICS), the hair strand atlas. uOn = 0 until they are loaded.
+const TEX = { tSkin: { value: null }, tSkinN: { value: null }, tFab: { value: null }, tFabN: { value: null }, tHair: { value: null }, uOn: { value: 0 },
+  tFace: { value: null }, tFaceN: { value: null }, uFace: { value: 0 } };
+const REP = "10.0"; // fabric repeats per UV unit
+const VSH = "attribute float mat;\nattribute float _fab;\nvarying float vMat;\nvarying float vFab;\nvarying vec2 vUv2;\n";
+const FSH = `varying float vMat;\nvarying float vFab;\nvarying vec2 vUv2;
+uniform sampler2D tSkin; uniform sampler2D tSkinN; uniform sampler2D tFab; uniform sampler2D tFabN; uniform sampler2D tHair; uniform float uOn;
+uniform sampler2D tFace; uniform sampler2D tFaceN; uniform float uFace;
+vec3 pnorm(vec3 n, vec3 p, vec2 uv, vec3 m) { // a tangent frame from screen derivatives (no tangent attribute)
+  vec3 dp1 = dFdx(p), dp2 = dFdy(p); vec2 du1 = dFdx(uv), du2 = dFdy(uv);
+  vec3 a = cross(dp2, n), b = cross(n, dp1);
+  vec3 T = a * du1.x + b * du2.x, B = a * du1.y + b * du2.y;
+  float k = inversesqrt(max(max(dot(T, T), dot(B, B)), 1e-12));
+  return normalize(mat3(T * k, B * k, n) * m);
+}
+vec2 fabUv(vec2 uv) { float t = floor(vFab + 0.5); return (fract(uv * ${REP}) + vec2(mod(t, 4.0), floor(t / 4.0))) / vec2(4.0, 2.0); }
+vec4 fabTex(sampler2D tx, vec2 uv) { return textureGrad(tx, fabUv(uv), dFdx(uv * ${REP}) / vec2(4.0, 2.0), dFdy(uv * ${REP}) / vec2(4.0, 2.0)); }
+`;
+/** mode "": LOD0 as is; "hide": LOD0 without its head skin (fab 8: the face tier draws it); "face": the face tier
+ * (head UVs: tFace / tFaceN instead of the body's skin maps). */
+function texPatch(s, full, mode = "") {
+  Object.assign(s.uniforms, TEX);
+  const SK = mode === "face" ? "tFace" : "tSkin", SKN = mode === "face" ? "tFaceN" : "tSkinN", ON = mode === "face" ? "uFace" : "uOn";
+  s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\n" + VSH)
+    .replace("#include <begin_vertex>", "#include <begin_vertex>\nvMat = mat; vFab = _fab; vUv2 = uv;");
+  s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\n" + FSH)
+    .replace("#include <color_fragment>", `#include <color_fragment>
+      ${mode === "hide" ? "if (vMat > 0.5 && vMat < 1.5 && vFab > 6.0) discard;" : ""}
+      float tRough = vMat < 0.5 ? 0.18 : vMat < 1.5 ? 0.6 : vMat < 2.5 ? 0.9 : 0.5;
+      if (vMat > 0.5 && vMat < 1.5 && ${ON} > 0.5) { vec4 t = texture2D(${SK}, vUv2); diffuseColor.rgb *= t.rgb * 1.18; tRough = t.a; }
+      if (uOn > 0.5) {
+        if (vMat > 0.5 && vMat < 1.5) { }
+        else if (vMat > 1.5 && vMat < 2.5) { vec4 t = fabTex(tFab, vUv2); diffuseColor.rgb *= t.rgb; tRough = t.a; }
+        else if (vMat > 2.5) { diffuseColor.rgb *= 0.75 + 0.35 * texture2D(tHair, vec2(fract(vUv2.x * 6.0), vUv2.y * 3.0)).r; }
+      }`);
+  if (!full) return;
+  s.fragmentShader = s.fragmentShader
+    .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\nroughnessFactor = tRough;")
+    .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
+      if ((vMat > 0.5 && vMat < 1.5 && ${ON} > 0.5) || (uOn > 0.5 && vMat > 1.5 && vMat < 2.5)) {
+        vec3 m = (vMat < 1.5 ? texture2D(${SKN}, vUv2).xyz : fabTex(tFabN, vUv2).xyz) * 2.0 - 1.0;
+        ${mode === "face" ? `if (vFab > 2.0) { // aged faces: forehead lines, crow's feet, lines under the eyes (face UVs)
+          float fv = 1.0 - vUv2.y; // (the GLB stores 1 − v)
+          float fh = smoothstep(0.68, 0.74, fv) * (1.0 - smoothstep(0.86, 0.9, fv)) * sin(fv * 260.0);
+          vec2 ec = vec2(abs(vUv2.x - 0.5) - 0.11, fv - 0.55); float r = length(ec), a = atan(ec.y, ec.x);
+          float cf = (1.0 - smoothstep(0.02, 0.06, r)) * step(0.0, ec.x) * sin(a * 14.0);
+          float ue = (1.0 - smoothstep(0.0, 0.04, abs(fv - 0.505))) * (1.0 - smoothstep(0.05, 0.1, abs(abs(vUv2.x - 0.5) - 0.06))) * sin(fv * 400.0);
+          m.y += 0.3 * fh + 0.2 * ue; m.x += 0.25 * cf; }` : ""}
+        normal = pnorm(normal, -vViewPosition, vMat < 1.5 ? vUv2 : vUv2 * ${REP}, normalize(m * vec3(1.0, 1.0, vMat < 1.5 ? 2.5 : 1.5)));
+      }`)
+    .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
+      if (vMat > 0.5 && vMat < 1.5) { // skin: light bleeding under the surface (a warm lift in the shade and at the rim)
+        float rim = pow(1.0 - abs(dot(normalize(vViewPosition), normal)), 2.5);
+        totalEmissiveRadiance += diffuseColor.rgb * (vec3(0.07, 0.03, 0.022) + vec3(0.14, 0.05, 0.035) * rim); }`);
+}
+/** Hair cards ("real", near figures): strand atlas alpha-tested, both sides, Kajiya–Kay-style highlight along the
+ * strand (the tangent from the UV's v direction). */
+let cardMat = null;
+function cardMaterial() {
+  if (cardMat) return cardMat;
+  cardMat = new MeshStandardMaterial({ vertexColors: true, roughness: 0.75, metalness: 0, side: DoubleSide, alphaTest: 0.4 });
+  cardMat.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, TEX);
+    s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying vec2 vUv2;\n")
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvUv2 = uv;");
+    s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec2 vUv2;\nuniform sampler2D tHair; uniform float uOn;\n")
+      .replace("#include <alphatest_fragment>", `{ vec4 h = uOn > 0.5 ? texture2D(tHair, vUv2) : vec4(1.0, 1.0, 1.0, step(0.5, fract(vUv2.x * 40.0))); diffuseColor.rgb *= 0.62 + 0.3 * h.r; if (h.a < 0.4) discard; }`)
+      .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
+        { vec3 p = -vViewPosition; vec3 T = normalize(dFdx(p) * dFdy(vUv2).y - dFdy(p) * dFdx(vUv2).y);
+          vec3 V = normalize(vViewPosition), H = normalize(V + normalize(vec3(0.3, 1.0, 0.4)));
+          float th = dot(T, H); totalEmissiveRadiance += vec3(0.55, 0.5, 0.45) * pow(sqrt(max(0.0, 1.0 - th * th)), 120.0) * 0.1; }`);
+  };
+  cardMat.customProgramCacheKey = () => "people-cards";
+  return cardMat;
+}
+/** The face tier ("f": denser heads with lids, close-range face textures), loaded on the first face(true) in "real".
+ * Resolves to Map(id → geometry) or null. */
+let facesP = null;
+function loadFaces() {
+  return (facesP ??= (async () => {
+    const f = L.m.files.faces;
+    if (!f) return null;
+    const g = await glb(f.file), out = new Map();
+    for (const o of g.scene.children) if (o.userData.kind === "face") {
+      prep(o.geometry, true);
+      for (const [n, i] of Object.entries(o.morphTargetDictionary || {})) o.geometry.morphAttributes.position[i].name = n;
+      out.set(o.userData.id, { geo: o.geometry, dict: o.morphTargetDictionary });
+    }
+    if (globalThis.document) E().fetch(url("tex/lod.json")).then((r) => (r.ok ? r.json() : null)).then((j) => {
+      const t = j?.tiers?.f; if (!t) return;
+      const ld = new TextureLoader(), get = (k, srgb) => new Promise((res) => ld.load(url("tex/" + t[k].file), (x) => { if (srgb) x.colorSpace = SRGBColorSpace; x.anisotropy = 8; res(x); }, undefined, () => res(null)));
+      Promise.all([get("face", true), get("facen")]).then(([a, b]) => { if (a && b) { TEX.tFace.value = a; TEX.tFaceN.value = b; TEX.uFace.value = 1; } });
+    }).catch(() => {});
+    return out;
+  })().catch((e) => { console.warn("game chars faces:", e.message); return null; }));
+}
+
+/** Load the textures of a tier ("m" real, "s" clean) once, in the background (the people draw without them meanwhile). */
+let texTier = null;
+function loadTex(tier) {
+  if (texTier === tier || !globalThis.document) return;
+  texTier = tier;
+  E().fetch(url("tex/lod.json")).then((r) => (r.ok ? r.json() : null)).then((j) => {
+    if (!j || texTier !== tier) return;
+    const f = j.tiers[tier], ld = new TextureLoader();
+    const get = (k, srgb) => new Promise((res) => ld.load(url("tex/" + f[k].file), (t) => { t.wrapS = t.wrapT = RepeatWrapping; if (srgb) t.colorSpace = SRGBColorSpace; t.anisotropy = 4; res(t); }, undefined, () => res(null)));
+    return Promise.all([get("skin", true), get("skinn"), get("fabric", true), get("fabricn"), get("hair", true)]).then(([a, b, c, d, e]) => {
+      if (!a || !c || texTier !== tier) return;
+      for (const [k, t] of [["tSkin", a], ["tSkinN", b], ["tFab", c], ["tFabN", d], ["tHair", e]]) { TEX[k].value?.dispose?.(); TEX[k].value = t; }
+      TEX.uOn.value = 1;
+    });
+  }).catch(() => {});
+}
+/** The device's default quality: "clean" on small / weak devices (the look stream's benchmark may call setCharQuality). */
+function autoQuality() {
+  const n = globalThis.navigator;
+  return n && ((n.deviceMemory && n.deviceMemory <= 4) || (n.hardwareConcurrency && n.hardwareConcurrency <= 4) || /Mobi|Android/i.test(n.userAgent || "")) ? "clean" : "real";
+}
+const live = new Set(); // characters alive (their material follows setCharQuality)
+
 /** Load both files once; resolves to the library or null (logged once). */
 export function loadChars() {
   return (lib ??= (async () => {
     const m = await manifest();
     if (!m) throw new Error("no chars.json");
     const [p, v] = await Promise.all([glb(m.files.people.file), glb(m.files.vehicles.file)]);
-    const mat = new MeshLambertMaterial({ vertexColors: true });
+    const quality = wantQ || autoQuality();
+    const mat = charMat(quality), plain = new MeshLambertMaterial({ vertexColors: true });
     const glass = new MeshLambertMaterial({ color: 0x9fb4c4, transparent: true, opacity: 0.38, depthWrite: false });
-    const lb = { m, mat, glass, chars: new Map(), props: new Map(), clips: new Map(), vehicles: new Map() };
+    const lb = { m, mat, plain, glass, quality, chars: new Map(), lod1: new Map(), lod2: new Map(), hair: new Map(), cards: new Map(), props: new Map(), clips: new Map(), vehicles: new Map() };
     for (const c of p.animations) lb.clips.set(c.name, c);
     const root = p.scene.getObjectByName("root");
     const kids = [...p.scene.children];
     for (const o of kids) {
       const u = o.userData;
-      if (u.kind === "prop") { prep(o.geometry); o.material = mat; o.castShadow = true; lb.props.set(u.id, o); }
+      if (u.kind === "prop") { prep(o.geometry); o.material = plain; o.castShadow = true; lb.props.set(u.id, o); }
+      if (u.kind === "hair") { prep(o.geometry, true); lb.hair.set(u.id, o.geometry); }
+      if (u.kind === "cards") { prep(o.geometry, true); lb.cards.set(u.id, o.geometry); }
     }
     for (const o of kids) {
-      if (o.userData.kind !== "char") continue;
-      prep(o.geometry); o.material = mat; o.castShadow = true;
+      const k = o.userData.kind;
+      if (k !== "char" && k !== "lod1" && k !== "lod2") continue;
+      prep(o.geometry, true); o.material = mat; o.castShadow = true;
+      for (const [n, i] of Object.entries(o.morphTargetDictionary || {})) o.geometry.morphAttributes.position[i].name = n;
       const tmp = new Group();
       tmp.add(root, o);
       const t = cloneSkinned(tmp);
       t.userData.id = o.userData.id;
-      lb.chars.set(o.userData.id, t);
+      (k === "char" ? lb.chars : k === "lod1" ? lb.lod1 : lb.lod2).set(o.userData.id, t);
     }
     for (const o of v.scene.children) {
       if (o.userData.kind !== "vehicle") continue;
       o.traverse((n) => {
         if (!n.isMesh) return;
         prep(n.geometry);
-        n.material = /_glass$/.test(n.name) ? glass : mat;
+        n.material = /_glass$/.test(n.name) ? glass : plain;
         n.castShadow = !/_glass$/.test(n.name);
       });
       lb.vehicles.set(o.userData.id, o);
     }
-    return (L = lb);
+    L = lb;
+    loadTex(quality === "real" ? "m" : "s");
+    return lb;
   })().catch((e) => { console.warn("game chars:", e.message); lib = null; return null; })); // (a failed load is tried again on the next call)
 }
+
+/** "real" or "clean" (weak devices): swaps the people's material, live characters included; before loadChars()
+ * resolved, the quality it loads with (look/shade.js's tier, through mode.js). */
+export function setCharQuality(q) {
+  if (q !== "real" && q !== "clean") return;
+  wantQ = q;
+  if (!L || q === L.quality) return;
+  const old = L.mat;
+  L.mat = charMat(q); L.quality = q;
+  L.matHide?.dispose(); L.matFace?.dispose(); L.matHide = L.matFace = null;
+  loadTex(q === "real" ? "m" : "s");
+  for (const c of live) { const f = c.faceOn; c.face(false); for (const m of c.meshes) m.material = L.mat; c.layers(); if (f) c.face(true); }
+  old.dispose();
+}
+export const charQuality = () => L?.quality || null;
 
 /** Clip name for a character after its aliases (the elder stoops: idle → idle_old …). */
 export function clipFor(id, name) {
@@ -137,27 +300,76 @@ export function clipFor(id, name) {
 /** idle / walk / run for a speed in m/s (the character's scale applied) and the timeScale that keeps feet planted. */
 export function gaitClip(id, speed) {
   const s = L.m.characters[id], v = Math.abs(speed) / s.scale;
-  const base = v < 0.15 ? "idle" : v < 1.9 ? "walk" : "run", name = clipFor(id, base), c = L.m.clips[name];
+  const base = v < 0.15 ? "idle" : v < 2.3 ? "walk" : "run", name = clipFor(id, base), c = L.m.clips[name];
   return { name, timeScale: c.speed ? Math.min(3, Math.max(0.4, v / c.speed)) : 1 };
 }
 
+const BUILD = [0.93, 1, 1.07]; // logic.js LOOK.build: slim, medium, broad (width only: the stride stays true)
+
 class Character {
-  constructor(id, o) {
+  /** o: {paints: [A, B], skin: "#hex", hair: style (player bodies), hat: prop id | null, build: 0..2, lod: 0 | 1} */
+  constructor(id, o = {}) {
     const s = L.m.characters[id];
-    this.id = id; this.spec = s;
-    this.object = cloneSkinned(L.chars.get(id));
+    this.id = id; this.spec = s; this.lod = o.lod || 0;
+    this.object = cloneSkinned(this.tpl().get(id));
     this.object.scale.setScalar(s.scale);
+    if (o.build != null) this.object.scale.x *= BUILD[o.build] || 1;
     this.object.traverse((n) => { if (n.isSkinnedMesh) this.mesh = n; });
     this.mesh.frustumCulled = false; // (clips move limbs outside the bind-pose bounds; the figure is small)
+    this.mesh.material = L.mat;
+    this.meshes = [this.mesh];
+    this.hairMesh = null;
+    if (!this.lod && s.swap_hair) this.setHair(o.hair || s.hair);
+    this.hat = o.hat === undefined ? s.hat : o.hat;
+    this.skin = o.skin || s.skin;
     this.paints(...(o.paints || s.paints));
     this.mixer = new AnimationMixer(this.object);
     this.actions = new Map(); this.current = null; this.name = null; this.propObjs = new Map();
+    if (this.hat) this.showProps(null);
+    live.add(this);
   }
 
-  /** Repaint (paint A, paint B as #rrggbb). */
-  paints(a, b) {
-    this.mesh.geometry = painted(L.chars.get(this.id).children.find((n) => n.isSkinnedMesh).geometry, a, b);
+  tpl() { return [L.chars, L.lod1, L.lod2][this.lod]; }
+
+  /** Repaint (paint A, paint B as #rrggbb; the skin tone stays unless given). */
+  paints(a, b, skin = this.skin) {
+    this.pa = [a, b]; this.skin = skin;
+    this.mesh.geometry = painted(this.tpl().get(this.id).children.find((n) => n.isSkinnedMesh).geometry, a, b, skin);
+    if (this.faceMesh && this.faceSkin !== skin) { const on = true; this.face(false); this.face(on); }
+    this.faceSkin = skin;
+    this.layers();
   }
+
+  /** "real" quality, near figures: hair cards for the current style (none under a helmet, cap or hard hat; none in clean). */
+  layers() {
+    const style = this.spec.swap_hair ? this.hairStyle : this.spec.hair;
+    const key = !this.lod && L.quality === "real" && !(this.hat && this.hat !== "hat_nonla") ? `cards_${style}_${this.spec.body}` : null;
+    if (key === this.cardsKey) return;
+    this.cards?.removeFromParent(); this.cards = null; this.cardsKey = key;
+    const g = key && L.cards.get(key);
+    if (!g) return;
+    const h = new SkinnedMesh(g, cardMaterial());
+    h.bind(this.mesh.skeleton, this.mesh.bindMatrix);
+    h.frustumCulled = false; h.castShadow = true;
+    this.mesh.parent.add(h); this.cards = h;
+  }
+
+  /** A hair style from the manifest's `hairs` (the player's bodies only), or null for none. */
+  setHair(style) {
+    this.hairStyle = style;
+    if (this.hairMesh) { this.hairMesh.removeFromParent(); this.meshes = [this.mesh]; this.hairMesh = null; }
+    const g = style && L.hair.get(`hair_${style}_${this.spec.body}`);
+    if (!g) return;
+    const h = new SkinnedMesh(g, L.mat);
+    h.bind(this.mesh.skeleton, this.mesh.bindMatrix);
+    h.frustumCulled = false; h.castShadow = true;
+    this.mesh.parent.add(h);
+    this.hairMesh = h; this.meshes = [this.mesh, h];
+    if (this.cardsKey !== undefined) this.layers();
+  }
+
+  /** A hat prop id (manifest `hats` or the character's own) or null. */
+  setHat(id) { this.hat = id || null; this.showProps(this.name); this.layers(); }
 
   action(name) {
     let a = this.actions.get(name);
@@ -180,6 +392,9 @@ class Character {
     a.play();
     this.current = a; this.name = name;
     this.showProps(name);
+    // seated clips are made for the vehicles' and the stool's real seats: drawn at the reference size (scale 1)
+    const k = L.m.clips[name].seat ? 1 : this.spec.scale, bx = this.object.scale.x / this.object.scale.y;
+    this.object.scale.set(k * bx, k, k);
     return a;
   }
 
@@ -192,25 +407,93 @@ class Character {
   }
 
   showProps(name) {
-    const c = L.m.clips[name], want = new Set([...(c.props || []), ...(c.keepProps ? this.spec.props : [])]);
+    const c = name ? L.m.clips[name] : {}, want = new Set([...(c.props || []), ...(c.keepProps ? this.spec.props : [])]);
+    if (this.hat) want.add(this.hat);
     for (const p of want) {
       if (this.propObjs.has(p)) continue;
-      const t = L.props.get(p), bone = this.object.getObjectByName(L.m.props[p].bone), o = t.clone();
+      const t = L.props.get(p);
+      if (!t) continue;
+      const bone = this.object.getObjectByName(L.m.props[p].bone), o = t.clone();
+      if (L.m.props[p].bone === "head") { // hats are made for the reference head: fit this body's
+        const [dy, hs] = this.spec.hat_fit, top = L.m.rig.head_top - L.m.bones_rest.head[1];
+        o.scale.multiplyScalar(hs); o.position.multiplyScalar(hs); o.position.y += top + dy - top * hs;
+      }
       bone.add(o); this.propObjs.set(p, o);
     }
     for (const [p, o] of this.propObjs) o.visible = want.has(p);
   }
 
-  update(dt) { this.mixer.update(dt); }
+  /** Mixer, then the face (blinks every 2–6 s; smile and lips while talking: `expression(name, v)` sets one by hand)
+   * and the áo dài panels' lower halves (a damped spring that lags the hinge and leans back with speed). */
+  update(dt) {
+    this.mixer.update(dt);
+    const m = this.mesh, d = m.morphTargetDictionary;
+    if (d && m.morphTargetInfluences) {
+      const I = m.morphTargetInfluences;
+      this.blinkT = (this.blinkT ?? Math.random() * 3) - dt;
+      if (this.blinkT < 0) this.blinkT = 2 + Math.random() * 4;
+      if (d.blink !== undefined) I[d.blink] = this.blinkT < 0.14 ? Math.sin((this.blinkT / 0.14) * Math.PI) : 0;
+      const talking = this.name === "talk", tt = this.mixer.time;
+      if (d.talk !== undefined && !this.expr?.talk) I[d.talk] = talking ? Math.max(0, Math.sin(tt * 11)) * Math.max(0, Math.sin(tt * 2.3 + 1)) * 0.8 : 0;
+      if (d.smile !== undefined && !this.expr?.smile) I[d.smile] += ((talking || this.name === "sell" ? 0.45 : 0.08) - I[d.smile]) * Math.min(1, dt * 2);
+      for (const k in this.expr || {}) if (d[k] !== undefined) I[d[k]] = this.expr[k];
+      const fm = this.faceMesh;
+      if (fm?.morphTargetDictionary) for (const k in d) { const j = fm.morphTargetDictionary[k]; if (j !== undefined) fm.morphTargetInfluences[j] = I[d[k]]; }
+    }
+    if (this.panels === undefined) this.panels = ["flap_F", "flap_B"].map((b) => ({ a: this.object.getObjectByName(b), b: this.object.getObjectByName(b + "2"), x: 0, v: 0, prev: null })).filter((p) => p.a && p.b && this.id === "aodai");
+    if (this.panels.length && dt > 0) {
+      const pos = this.object.getWorldPosition(_v), sp = this.lastPos ? pos.distanceTo(this.lastPos) / dt : 0;
+      this.lastPos = (this.lastPos || new Vector3()).copy(pos);
+      for (const p of this.panels) {
+        const ang = p.a.rotation.x, w = p.prev === null ? 0 : (ang - p.prev) / dt;
+        p.prev = ang;
+        const sgn = p.a.name === "flap_F" ? 1 : -1, target = -w * 0.05 + sgn * Math.min(0.35, sp * 0.08);
+        p.v += (60 * (target - p.x) - 9 * p.v) * dt; p.x += p.v * dt;
+        p.x = Math.max(-0.6, Math.min(0.6, p.x));
+        p.b.rotation.x += p.x;
+      }
+    }
+  }
+
+  /** The face tier for this figure (real quality only; the player, the character dialog and locals within ~6 m):
+   * a denser head with lids and close-range textures replaces LOD0's head skin. Loads on first use. */
+  face(on) {
+    on = !!on && !this.lod && L.quality === "real";
+    this.faceOn = on;
+    if (!on) {
+      if (this.faceMesh) { this.faceMesh.removeFromParent(); this.faceMesh = null; this.mesh.material = L.mat; }
+      return;
+    }
+    if (this.faceMesh) return;
+    loadFaces().then((F) => {
+      const f = F?.get(`face_${this.spec.body}`);
+      if (!f || !this.faceOn || this.faceMesh || L.quality !== "real") return;
+      L.matHide ??= charMat("real", "hide"); L.matFace ??= charMat("real", "face");
+      const g = painted(f.geo, null, null, this.skin), m = new SkinnedMesh(g, L.matFace);
+      m.morphTargetDictionary = f.dict; m.morphTargetInfluences = new Array(Object.keys(f.dict || {}).length).fill(0);
+      m.bind(this.mesh.skeleton, this.mesh.bindMatrix);
+      m.frustumCulled = false; m.castShadow = true;
+      this.mesh.parent.add(m); this.faceMesh = m;
+      this.mesh.material = L.matHide;
+    });
+  }
+
+  /** Hold a face expression ("smile", "talk", "blink": 0..1), or release it with null. */
+  expression(name, v) { (this.expr ||= {}); if (v == null) delete this.expr[name]; else this.expr[name] = v; }
 
   dispose() {
+    this.face(false);
+    live.delete(this);
     this.mixer.stopAllAction(); this.mixer.uncacheRoot(this.object);
     this.mesh.skeleton?.dispose(); // its bone texture (one per figure on the GPU; tools/perf_heap.py saw them pile up per scene)
     this.object.removeFromParent();
   }
 }
 
-/** A new animated character (needs loadChars() resolved): {object, mesh, mixer, play, move, paints, update, dispose}. */
+/**
+ * A new animated character (needs loadChars() resolved): {object, mesh, mixer, play, move, paints, setHair, setHat,
+ * update, dispose}. o: {paints, skin, hair, hat, build} (see Character).
+ */
 export function character(id, o = {}) {
   if (!L) return null;
   if (!L.chars.has(id)) throw new Error(`no character "${id}"`);
@@ -276,29 +559,36 @@ export function dismount(c, parent) {
 const baked = new Map();
 const _v = new Vector3(), _m = new Matrix4(), _n3 = new Matrix3();
 
-/** The figure (with the clip's props) posed at time t, as a static geometry in the kit layout (position, normal,
- * color, tint), unscaled. Cached per (id, clip, t). */
-export function bakePose(id, name, t = 0) {
+/** The LOD1 (or LOD2: a few hundred triangles) figure (default hair and hat, the clip's props) posed at time t, as a
+ * static geometry (position, normal, color, tint: 1/2/3 = paint A/B/skin), unscaled. Cached per (id, clip, t, lod). */
+export function bakePose(id, name, t = 0, lod = 1) {
   name = clipFor(id, name);
-  const key = `${id}|${name}|${t.toFixed(3)}`;
+  const key = `${id}|${name}|${t.toFixed(3)}|${lod}`;
   if (baked.has(key)) return baked.get(key);
-  const c = new Character(id, { paints: [null, null] });
+  const c = new Character(id, { lod });
+  c.paints(null, null, null);
   c.object.scale.setScalar(1);
   c.play(name, 0); c.mixer.setTime(t);
   c.object.updateMatrixWorld(true);
-  const m = c.mesh, g = m.geometry, pos = g.attributes.position, nrm = g.attributes.normal, si = g.attributes.skinIndex;
+  const m = c.mesh, g = m.geometry, pos = g.attributes.position, nrm = g.attributes.normal, si = g.attributes.skinIndex, sw = g.attributes.skinWeight;
   const P = new Float32Array(pos.count * 3), N = new Float32Array(pos.count * 3), mats = [];
-  m.skeleton.bones.forEach((b, j) => { mats[j] = _n3.clone().getNormalMatrix(_m.multiplyMatrices(b.matrixWorld, m.skeleton.boneInverses[j])); });
+  m.skeleton.bones.forEach((b, j) => { mats[j] = new Matrix4().multiplyMatrices(b.matrixWorld, m.skeleton.boneInverses[j]); });
+  const _a = new Vector3(), M3 = new Matrix3();
   for (let i = 0; i < pos.count; i++) {
     _v.fromBufferAttribute(pos, i); m.applyBoneTransform(i, _v); _v.toArray(P, i * 3);
-    _v.fromBufferAttribute(nrm, i).applyMatrix3(mats[si.getX(i)]).normalize(); _v.toArray(N, i * 3);
+    _a.set(0, 0, 0);
+    for (let k = 0; k < 4; k++) {
+      const w = sw.getComponent(i, k);
+      if (w) _a.addScaledVector(_v.fromBufferAttribute(nrm, i).applyMatrix3(M3.getNormalMatrix(mats[si.getComponent(i, k)])), w);
+    }
+    _a.normalize().toArray(N, i * 3);
   }
   const body = new BufferGeometry();
   body.setAttribute("position", new BufferAttribute(P, 3)); body.setAttribute("normal", new BufferAttribute(N, 3));
   body.setAttribute("color", g.attributes.color); body.setAttribute("tint", g.attributes.tint); body.setIndex(g.index);
   const parts = [body];
   for (const o of c.propObjs.values()) {
-    if (!o.visible) continue;
+    if (!o.visible || (lod > 1 && o.geometry.index.count > 900)) continue; // (LOD2: no fine props)
     const s = o.geometry, pg = new BufferGeometry();
     pg.setAttribute("position", new BufferAttribute(f32(s.attributes.position), 3));
     pg.setAttribute("normal", new BufferAttribute(f32(s.attributes.normal), 3));
@@ -312,25 +602,192 @@ export function bakePose(id, name, t = 0) {
   return out;
 }
 
+/** Instanced far-crowd material: tinted parts × the instance's paintA / paintB / skin (paintC). */
+let crowdMat = null;
+function crowdMaterial() {
+  if (crowdMat) return crowdMat;
+  crowdMat = new MeshLambertMaterial({ vertexColors: true });
+  crowdMat.onBeforeCompile = (s) => {
+    s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute float tint;\n#ifdef USE_INSTANCING\nattribute vec3 paintA;\nattribute vec3 paintB;\nattribute vec3 paintC;\n#endif")
+      .replace("#include <color_vertex>", "#include <color_vertex>\n#ifdef USE_INSTANCING\nvColor.rgb *= tint < 0.5 ? vec3(1.0) : tint < 1.5 ? paintA : tint < 2.5 ? paintB : paintC;\n#endif");
+  };
+  crowdMat.customProgramCacheKey = () => "people-crowd";
+  crowdMat.userData.gm = { people: true }; // (the WebGPU path rebuilds it with the paints: gpu.js)
+  return crowdMat;
+}
+
+// --- impostors: very far figures as camera-facing cards from a pre-rendered atlas ----------------------------------
+const DIRS = 8, IFR = 4; // 8 directions × (4 walk frames + 1 standing) per character
+/**
+ * new Impostors(renderer, {cell: [48, 96]}): renders, once per character id when first asked, its LOD1 figure walking
+ * (4 frames) and standing, from 8 directions, into two atlases (lit colour with white paints, and a mask: paint A in
+ * red, paint B green, skin blue), then draws members as cylindrical billboards that pick the cell for their view
+ * angle and frame and recolour themselves with their own paints (one InstancedMesh, one draw call).
+ */
+export class Impostors {
+  constructor(renderer, o = {}) {
+    const [cw, ch] = o.cell || [48, 96], cols = 32, rows = 16;
+    Object.assign(this, { renderer, cw, ch, cols, rows, slots: new Map(), next: 0, queue: [], pending: false });
+    const W = cw * cols, H = ch * rows;
+    this.rt = new WebGLRenderTarget(W, H); this.mk = new WebGLRenderTarget(W, H);
+    this.scene = new Scene();
+    const sun = new DirectionalLight("#fff4e6", 2.4); sun.position.set(0.4, 1, 0.8);
+    this.scene.add(new HemisphereLight("#e6eeff", "#8a7a64", 1.3), sun);
+    this.cam = new OrthographicCamera(-0.5, 0.5, 2, 0, -5, 5);
+    this.cap = 64; this.n = 0;
+    const g = new InstancedBufferGeometry().copy(new PlaneGeometry(1, 2).translate(0, 1, 0));
+    this.rect = new InstancedBufferAttribute(new Float32Array(this.cap * 4), 4);
+    this.pA = new InstancedBufferAttribute(new Float32Array(this.cap * 3), 3);
+    this.pB = new InstancedBufferAttribute(new Float32Array(this.cap * 3), 3);
+    this.pC = new InstancedBufferAttribute(new Float32Array(this.cap * 3), 3);
+    g.setAttribute("rect", this.rect); g.setAttribute("pA", this.pA); g.setAttribute("pB", this.pB); g.setAttribute("pC", this.pC);
+    this.mat = new ShaderMaterial({
+      uniforms: { tCol: { value: this.rt.texture }, tMask: { value: this.mk.texture } },
+      vertexShader: `attribute vec4 rect; attribute vec3 pA; attribute vec3 pB; attribute vec3 pC; varying vec2 vUv; varying vec3 vA; varying vec3 vB; varying vec3 vC;
+        void main() {
+          vec3 c = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz; float sc = length(instanceMatrix[0].xyz);
+          vec3 right = normalize(vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]) * vec3(1.0, 0.0, 1.0));
+          vec3 wp = c + right * position.x * sc + vec3(0.0, position.y * sc, 0.0);
+          vUv = rect.xy + uv * rect.zw; vA = pA; vB = pB; vC = pC;
+          gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.0);
+        }`,
+      fragmentShader: `uniform sampler2D tCol; uniform sampler2D tMask; varying vec2 vUv; varying vec3 vA; varying vec3 vB; varying vec3 vC;
+        void main() {
+          vec4 c = texture2D(tCol, vUv); if (c.a < 0.5) discard;
+          vec3 m = texture2D(tMask, vUv).rgb;
+          vec3 k = mix(vec3(1.0), vA, m.r) * mix(vec3(1.0), vB, m.g) * mix(vec3(1.0), vC, m.b);
+          gl_FragColor = vec4(c.rgb * k, 1.0);
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+        }`,
+    });
+    this.geo = g;
+    this.mesh = new InstancedMesh(g, this.mat, this.cap);
+    this.mesh.frustumCulled = false; this.mesh.count = 0;
+  }
+
+  /** The atlas block of a character once rendered, else -1 (it is queued: pump() renders a few cells per idle slot,
+   * ≤ ~4 ms each, so nothing hitches; members use LOD2 meshes meanwhile). */
+  slot(id) {
+    const s = this.slots.get(id);
+    if (s !== undefined) return s;
+    if (!this.queue.some((q) => q.id === id)) {
+      if (this.next + DIRS * (IFR + 1) > this.cols * this.rows) { this.slots.set(id, -1); return -1; }
+      this.queue.push({ id, s: this.next, f: 0, pass: 0 }); this.next += DIRS * (IFR + 1);
+      this.schedule();
+    }
+    return -1;
+  }
+
+  schedule() {
+    if (this.pending || !this.queue.length) return;
+    this.pending = true;
+    const ric = globalThis.requestIdleCallback;
+    const run = (dl) => { this.pending = false; this.pump(dl ? Math.min(4, dl.timeRemaining()) : 4); this.schedule(); };
+    if (ric) ric(run, { timeout: 500 }); else setTimeout(() => run(null), 16);
+  }
+
+  /** Render queued cells (one pose × 8 directions per step) for up to `ms` milliseconds. */
+  pump(ms = 4) {
+    const t0 = performance.now();
+    while (this.queue.length && performance.now() - t0 < ms) {
+      const q = this.queue[0];
+      this.renderPose(q.id, q.s, q.f, q.pass);
+      if (++q.f > IFR) { q.f = 0; if (++q.pass > 1) { this.queue.shift(); this.slots.set(q.id, q.s); } }
+    }
+  }
+
+  /** One pose (frame f) of a character from 8 directions into the colour (pass 0) or mask (pass 1) atlas. */
+  renderPose(id, s, f, pass) {
+    const R = this.renderer, prev = R.getRenderTarget(), cc = R.getClearColor(new Color()), ca = R.getClearAlpha();
+    const sp = L.m.characters[id], gait = clipFor(id, "walk"), T = L.m.clips[gait].duration;
+    const g0 = f < IFR ? bakePose(id, gait, (f / IFR) * T) : bakePose(id, "idle", 0);
+    this.colM ??= new MeshLambertMaterial({ vertexColors: true }); this.maskM ??= new MeshBasicMaterial({ vertexColors: true });
+    R.setClearColor(0x000000, 0);
+    for (const [rt, m] of [pass ? [this.mk, this.maskM] : [this.rt, this.colM]]) {
+      rt.scissorTest = true;
+      {
+        const g = new BufferGeometry();
+        g.setAttribute("position", g0.attributes.position); g.setAttribute("normal", g0.attributes.normal); g.setIndex(g0.index);
+        const t = g0.attributes.tint.array, base = g0.attributes.color.array, c3 = new Float32Array(t.length * 3);
+        for (let i = 0; i < t.length; i++) {
+          if (pass) { if (t[i] > 0.5) c3[i * 3 + Math.round(t[i]) - 1] = 1; }
+          else for (let k = 0; k < 3; k++) c3[i * 3 + k] = base[i * 3 + k];
+        }
+        g.setAttribute("color", new BufferAttribute(c3, 3));
+        const o = new Mesh(g, m); o.scale.setScalar(sp.scale);
+        this.scene.add(o);
+        for (let d = 0; d < DIRS; d++) {
+          o.rotation.y = -(d / DIRS) * Math.PI * 2; // (the cell seen from angle d/DIRS·2π off the figure's front)
+          const cell = s + d * (IFR + 1) + f, x = (cell % this.cols) * this.cw, y = Math.floor(cell / this.cols) * this.ch;
+          rt.viewport.set(x, y, this.cw, this.ch); rt.scissor.set(x, y, this.cw, this.ch); // (a target's own viewport)
+          R.setRenderTarget(rt); R.clear(); R.render(this.scene, this.cam);
+        }
+        this.scene.remove(o); g.dispose();
+      }
+    }
+    R.setRenderTarget(prev); R.setClearColor(cc, ca);
+  }
+
+  begin() { this.n = 0; }
+
+  /** One figure: position, yaw, scale, the frame (0..3 walking, 4 standing), paints and skin, seen from `eye`. */
+  add(id, x, y, z, yaw, scale, frame, pa, pb, skin, eye) {
+    const s = this.slot(id);
+    if (s < 0) return false;
+    if (this.n >= this.cap) this.grow();
+    const view = Math.atan2(eye.x - x, eye.z - z) - yaw, d = ((Math.round((view / (Math.PI * 2)) * DIRS) % DIRS) + DIRS) % DIRS;
+    const cell = s + d * (IFR + 1) + frame, W = this.cw * this.cols, H = this.ch * this.rows;
+    this.rect.setXYZW(this.n, ((cell % this.cols) * this.cw) / W, (Math.floor(cell / this.cols) * this.ch) / H, this.cw / W, this.ch / H);
+    this.pA.setXYZ(this.n, ...hex3(pa)); this.pB.setXYZ(this.n, ...hex3(pb)); this.pC.setXYZ(this.n, ...hex3(skin));
+    this.mesh.setMatrixAt(this.n, _m.compose(_v.set(x, y, z), _q.identity(), _s.set(scale, scale, scale)));
+    this.n++;
+    return true;
+  }
+
+  end() {
+    this.mesh.count = this.n;
+    for (const a of [this.rect, this.pA, this.pB, this.pC, this.mesh.instanceMatrix]) a.needsUpdate = true;
+  }
+
+  grow() {
+    this.cap *= 2;
+    for (const k of ["rect", "pA", "pB", "pC"]) {
+      const a = this[k], b = new InstancedBufferAttribute(new Float32Array(this.cap * a.itemSize), a.itemSize);
+      b.array.set(a.array); this[k] = b; this.geo.setAttribute(k, b);
+    }
+    const m = new InstancedMesh(this.geo, this.mat, this.cap);
+    m.instanceMatrix.array.set(this.mesh.instanceMatrix.array); m.frustumCulled = false;
+    this.mesh.parent?.add(m); this.mesh.removeFromParent(); this.mesh = m;
+  }
+
+  dispose() { this.queue.length = 0; this.mesh.removeFromParent(); this.geo.dispose(); this.mat.dispose(); this.rt.dispose(); this.mk.dispose(); this.colM?.dispose(); this.maskM?.dispose(); }
+}
+
 // --- crowds: a few animated figures near the eye, baked-pose instancing further out ------------------------------
 /**
- * new Crowd(parent, {near: 8, nearR: 30, farR: 150, frames: 8}). Each frame: set each member's x, y, z, yaw (radians,
+ * new Crowd(parent, {near: 8, nearR: 30, farR: 150, frames: 8, lod2R: 60, shadows: true, renderer, cell}). Beyond lod2R
+ * the figures are billboard impostors (class Impostors) when a renderer is given, else LOD2 meshes. Each frame: set each
+ * member's x, y, z, yaw (radians,
  * 0 = facing +z), speed (m/s) and optional clip, then crowd.update(dt, eye). The `near` members closest to `eye`
- * within nearR are real skinned characters (a pooled AnimationMixer each); the others within farR are drawn as
- * InstancedMeshes of baked poses (one per character × clip × frame, frames spread over a gait cycle), shrinking in
- * over the last 10 % of farR so nobody pops. Members keep their gait phase across the switch.
+ * within nearR are real skinned characters (LOD0, a pooled AnimationMixer each, GPU skinning); the others within
+ * farR are drawn as InstancedMeshes of baked LOD1 poses (one per character × clip × frame, frames spread over a gait
+ * cycle; beyond lod2R the LOD2 meshes, 4 frames), shrinking in over the last 10 % of farR so nobody pops. Members keep
+ * their gait phase across the switch. shadows: false keeps the instanced (far) figures out of the shadow map (phones).
+ * A member may carry paints [A, B] and skin "#hex" (else the character's defaults).
  */
 export class Crowd {
   constructor(parent, o = {}) {
     this.parent = parent;
-    this.o = { near: 8, nearR: 30, farR: 150, frames: 8, ...o };
+    this.o = { near: 8, nearR: 30, farR: 150, frames: 8, lod2R: 60, shadows: true, ...o };
     this.members = new Set(); this.pool = new Map(); this.batches = new Map();
     this.live = 0;
   }
 
   add(m) {
-    const h = { char: "man", paints: null, x: 0, y: 0, z: 0, yaw: 0, speed: 0, clip: null, phase: Math.random(), c: null, ...m };
+    const h = { char: "man", paints: null, skin: null, x: 0, y: 0, z: 0, yaw: 0, speed: 0, clip: null, phase: Math.random(), c: null, ...m };
     h.paints ||= L.m.characters[h.char].paints;
+    h.skin ||= L.m.characters[h.char].skin;
     this.members.add(h);
     return h;
   }
@@ -339,26 +796,29 @@ export class Crowd {
 
   release(h) {
     if (!h.c) return;
+    h.c.face(false);
     h.c.object.removeFromParent();
     (this.pool.get(h.char) || this.pool.set(h.char, []).get(h.char)).push(h.c);
     h.c = null;
   }
 
-  batch(id, name, frame, t) {
-    const key = `${id}|${name}|${frame}`;
+  batch(id, name, frame, t, lod = 1) {
+    const key = `${id}|${name}|${frame}|${lod}`;
     let b = this.batches.get(key);
-    if (!b) { b = { geo: bakePose(id, name, t).clone(), mesh: null, cap: 0, n: 0 }; this.batches.set(key, b); }
+    if (!b) { b = { geo: bakePose(id, name, t, lod).clone(), mesh: null, cap: 0, n: 0 }; this.batches.set(key, b); }
     if (b.n >= b.cap) this.grow(b);
     return b;
   }
 
   grow(b) {
     const cap = Math.max(16, b.cap * 2), old = b.mesh;
-    const A = new InstancedBufferAttribute(new Float32Array(cap * 3).fill(1), 3), B = new InstancedBufferAttribute(new Float32Array(cap * 3).fill(1), 3);
-    if (old) { A.array.set(b.geo.attributes.paintA.array); B.array.set(b.geo.attributes.paintB.array); }
-    b.geo.setAttribute("paintA", A); b.geo.setAttribute("paintB", B);
-    const mesh = new InstancedMesh(b.geo, kitMaterial(), cap);
-    mesh.castShadow = true; mesh.frustumCulled = false;
+    for (const k of ["paintA", "paintB", "paintC"]) {
+      const A = new InstancedBufferAttribute(new Float32Array(cap * 3).fill(1), 3);
+      if (old) A.array.set(b.geo.attributes[k].array);
+      b.geo.setAttribute(k, A);
+    }
+    const mesh = new InstancedMesh(b.geo, crowdMaterial(), cap);
+    mesh.castShadow = this.o.shadows; mesh.frustumCulled = false;
     if (old) { mesh.instanceMatrix.array.set(old.instanceMatrix.array); old.removeFromParent(); old.dispose(); }
     this.parent.add(mesh);
     b.mesh = mesh; b.cap = cap;
@@ -376,42 +836,50 @@ export class Crowd {
       h.ts = ts;
       h.phase = (h.phase + (dt * ts) / c.duration) % 1;
       h.d = Math.hypot(h.x - eye.x, h.y - eye.y, h.z - eye.z);
-      h.s = s.scale;
+      h.s = c.seat ? 1 : s.scale;
       list.push(h);
     }
     // near: the closest ones (a little stickier for those already animated, so the boundary does not flicker)
     const cand = list.filter((h) => h.d < nearR * (h.c ? 1.1 : 1)).sort((a, b) => a.d - (a.c ? 2 : 0) - (b.d - (b.c ? 2 : 0)));
     const nearSet = new Set(cand.slice(0, near));
     for (const h of list) if (h.c && !nearSet.has(h)) this.release(h);
-    this.live = 0;
+    this.live = 0; this.impostors = 0;
+    if (this.o.renderer && !this.imp) { this.imp = new Impostors(this.o.renderer, { cell: this.o.cell }); this.parent.add(this.imp.mesh); }
+    this.imp?.begin();
     for (const b of this.batches.values()) b.n = 0;
     for (const h of list) {
       if (nearSet.has(h)) {
         let fresh = false;
-        if (!h.c) { h.c = this.pool.get(h.char)?.pop() || new Character(h.char, {}); h.c.paints(...h.paints); h.c.name = null; fresh = true; }
+        if (!h.c) { h.c = this.pool.get(h.char)?.pop() || new Character(h.char, {}); h.c.paints(...h.paints, h.skin); h.c.name = null; fresh = true; }
         const c = h.c;
         if (!c.object.parent) this.parent.add(c.object);
         c.object.position.set(h.x, h.y, h.z); c.object.rotation.set(0, h.yaw, 0);
+        c.face(h.d < (this.o.faceR ?? 6));
         const a = c.play(h.name, fresh ? 0 : 0.25);
         a.timeScale = h.ts;
         if (fresh) a.time = h.phase * a.getClip().duration;
         c.update(dt);
         this.live++;
+      } else if (h.d < farR && h.d > this.o.lod2R && this.imp && this.imp.add(h.char, h.x, h.y, h.z, h.yaw, Math.min(1, (farR - h.d) / (farR * 0.1)),
+        L.m.clips[h.name].speed ? Math.floor(h.phase * IFR) % IFR : IFR, h.paints[0], h.paints[1], h.skin, eye)) {
+        this.impostors++;
       } else if (h.d < farR) {
-        const c = L.m.clips[h.name], k = c.speed ? Math.floor(h.phase * frames) % frames : 0;
-        const b = this.batch(h.char, h.name, k, c.speed ? (k / frames) * c.duration : 0);
+        const lod = h.d > this.o.lod2R ? 2 : 1, fr = lod === 2 ? Math.min(4, frames) : frames;
+        const c = L.m.clips[h.name], k = c.speed ? Math.floor(h.phase * fr) % fr : 0;
+        const b = this.batch(h.char, h.name, k, c.speed ? (k / fr) * c.duration : 0, lod);
         const f = Math.min(1, (farR - h.d) / (farR * 0.1)) * h.s;
         _m.compose(_v.set(h.x, h.y, h.z), _q.setFromAxisAngle(_up, h.yaw), _s.set(f, f, f));
         b.mesh.setMatrixAt(b.n, _m);
-        const pa = hex3(h.paints[0]), pb = hex3(h.paints[1]);
-        b.geo.attributes.paintA.setXYZ(b.n, ...pa); b.geo.attributes.paintB.setXYZ(b.n, ...pb);
+        b.geo.attributes.paintA.setXYZ(b.n, ...hex3(h.paints[0])); b.geo.attributes.paintB.setXYZ(b.n, ...hex3(h.paints[1]));
+        b.geo.attributes.paintC.setXYZ(b.n, ...hex3(h.skin));
         b.n++;
       }
     }
+    if (this.imp) { this.imp.end(); if (!this.imp.mesh.parent) this.parent.add(this.imp.mesh); }
     for (const b of this.batches.values()) {
       if (!b.mesh) continue;
       b.mesh.count = b.n; b.mesh.visible = b.n > 0;
-      if (b.n) { b.mesh.instanceMatrix.needsUpdate = true; b.geo.attributes.paintA.needsUpdate = true; b.geo.attributes.paintB.needsUpdate = true; }
+      if (b.n) { b.mesh.instanceMatrix.needsUpdate = true; for (const k of ["paintA", "paintB", "paintC"]) b.geo.attributes[k].needsUpdate = true; }
     }
   }
 
@@ -419,6 +887,7 @@ export class Crowd {
     for (const h of this.members) this.release(h);
     for (const cs of this.pool.values()) for (const c of cs) c.dispose();
     for (const b of this.batches.values()) { b.mesh?.removeFromParent(); b.mesh?.dispose(); b.geo.dispose(); }
+    this.imp?.dispose(); this.imp = null;
     this.members.clear(); this.pool.clear(); this.batches.clear();
   }
 }

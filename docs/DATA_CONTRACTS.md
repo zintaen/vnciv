@@ -2210,6 +2210,21 @@ z9 again as it eases out), advance the game clock by `gameS`, and call `play.ent
 cruise position and heading (convert with `toLocal`). Debug page used for the screenshots: scratchpad
 `phaseG5/drive/drive.html` (served with `node serve.mjs 8793`, `?city=hcm&x=&y=&r=&n=&t=`).
 
+## Role-play people (G5a / humans: tools/blender/chars.py, humans.py, mh.py; web/js/ext/game/chars.js)
+
+The contract is `web/assets/game/chars/CHARS.md` (format, options, budgets) and `chars.json` version 2. In short:
+* Bodies are MakeHuman 1.x CC0 data (pinned commit, fetched to `data/raw/big/makehuman`, licence in
+  `web/assets/game/LICENSES/`); clothes, hair, props, vehicles and every clip are made in code. One 41-bone skeleton
+  (body, jaw, two bones per finger, áo dài spring bones), LOD0 UVs + fabric ids + morphs blink/smile/talk, hair cards,
+  procedural WebP textures in tiers s / m and the face tier f (`chars/tex/lod.json`; `faces.glb.gz` + face textures,
+  real quality, near figures only, `Character.face(on)`), smooth skinning (≤ 4 bones), LOD0 (near, skinned) + LOD1 / LOD2 (far crowds, baked
+  poses), people `COLOR_0` alpha = (tint + 4 × material) / 16 (tint 1 paint A, 2 paint B, 3 skin tone; material 0 hard,
+  1 skin, 2 cloth, 3 hair).
+* `character(id, {paints, skin, hair, hat, build})`; `setCharQuality("real" | "clean")` (auto "clean" on small devices);
+  `Crowd` members may carry `skin`; `Crowd` options `lod2R`, `shadows` (live.js: off for far figures on phones), `renderer` (impostors beyond lod2R). Seated clips draw the figure at scale 1 (the seats are real size).
+* Budgets (test): meshes ≤ 1.7 MB gzipped; with the "m" textures ≤ 2.05 MB, with "s" ≤ 1.85 MB; LOD0 ≤ 10k
+  triangles, LOD2 < 600 per character; meshes + m + the face tier ≤ 2.25 MB.
+
 ## Role-play locals (G5b: pipeline/build/game_npc.py, web/js/ext/game/npc/)
 
 Fictional people with a life and a place: a persona drawn from the province's statistics, a daily schedule, a dialogue
@@ -2319,7 +2334,8 @@ short canvas fade while the country layer, the renderer and the player's figure 
   faces the player. One `drive/traffic.js` sim on the scene's road graph (built in idle time) owns the streets within
   250 m (phone 160 m), with the player as focus and obstacle; world.js draws its agents scaled by their alpha. Parked
   motorbikes and cars (`planParked`, re-planned every 300 m) are drawn near the player; E gets on, E (stopped) gets off.
-  Player speeds: walk 1.4 m/s, run 3.8 m/s (the chibi gait, feet planted).
+  Player speeds: walk 1.4 m/s, run 3.8 m/s (the gait clips' own speeds, feet planted). The player's figure takes the
+  whole look code (`lookChar`: outfit → character, colour, hair, hat, skin tone, build); locals' skin tone `skinFor`.
 * **Travel**: every travel leg is ridden in the world (`ride.js createRide`): train, coach, ferry or plane on the
   draped leg with a chase camera, 20 s + 0.15 s/km (25–90 s), never under the Worker's minimum for the leg; the next
   scene is built where it stops (`enter(id, {arrive})`). On a vehicle, road legs can be driven (`drive/cruise.js`,

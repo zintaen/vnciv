@@ -52,6 +52,11 @@ function build(m, one = false) {
       N.emissiveNode = vec3(1.0, 0.72, 0.42).mul(0.9).mul(lamps).mul(lit);
     }
   }
+  if (g.people) { // chars.js far crowds: tinted parts × the instance's paint A / paint B / skin tone (paintC)
+    const t = attribute("tint", "float");
+    N.vertexColors = false;
+    N.colorNode = vertexColor().rgb.mul(select(t.lessThan(0.5), vec3(1), select(t.lessThan(1.5), attribute("paintA", "vec3"), select(t.lessThan(2.5), attribute("paintB", "vec3"), attribute("paintC", "vec3")))));
+  }
   if (g.grounded) { // the ground bake: contact shadow, grass patches far from buildings
     const G = g.grounded, half = live(() => G.uni.uGHalf.value);
     const gb = texture(G.uni.uGB.value, vec2(positionWorld.x.add(half), half.sub(positionWorld.z)).div(half.mul(2)));

@@ -96,6 +96,72 @@ class GLB:
         rec["verts"], rec["tri_count"] = len(P), len(idx) // 3
         return len(self.meshes) - 1, ctr, half
 
+    def skinned(self, name, m, ctr, half):
+        """A smooth-skinned mesh from arrays (humans.merge(): V, N, C, tint, J, w, T, UV, fab[, morphs]), positions
+        normalized int16 in the shared box (centre, half), COLOR_0 alpha = (tint + 4 × material) / 16, JOINTS_0 uint8 × 4,
+        WEIGHTS_0 normalized uint8 × 4, TEXCOORD_0 normalized uint16 (0..1), _FAB uint8 (fabric tile), morph targets
+        (POSITION deltas in the box's normalized units, sparse float) named in extras.targetNames.
+        Identical quantized vertices are welded. Returns (mesh index, verts, tris)."""
+        morphs = m.get("morphs") or {}
+        names = list(morphs)
+        index_of, P, N, Cc, J, Wt, U, Fb, Md, remap = {}, [], [], [], [], [], [], [], [], []
+        for k in range(len(m["V"])):
+            q = tuple(_q((m["V"][k][i] - ctr[i]) / half) for i in range(3))
+            n = tuple(max(-127, min(127, round(c * 127))) for c in m["N"][k])
+            c = tuple(max(0, min(255, round(x * 255))) for x in (*m["C"][k], m["tint"][k] / 16))
+            w = [round(x * 255) for x in m["w"][k]]
+            w[0] += 255 - sum(w)
+            j = tuple(int(x) for x in m["J"][k])
+            uv = tuple(max(0, min(65535, round(x * 65535))) for x in (m["UV"][k][0], 1 - m["UV"][k][1]))
+            fb = int(m["fab"][k])
+            md = tuple(tuple(round(float(x) / half, 5) for x in morphs[nm][k]) for nm in names)
+            key = (q, n, c, j, tuple(w), uv, fb, md)
+            if key not in index_of:
+                index_of[key] = len(P); P.append(q); N.append(n); Cc.append(c); J.append(j); Wt.append(w); U.append(uv); Fb.append(fb); Md.append(md)
+            remap.append(index_of[key])
+        idx = [remap[int(i)] for t in m["T"] for i in t]
+        # vertices in first-use order (indices then climb slowly: much better gzip), triangles kept in order
+        order, seen = [], {}
+        for i in idx:
+            if i not in seen:
+                seen[i] = len(order); order.append(i)
+        idx = [seen[i] for i in idx]
+        P, N, Cc, J, Wt, U, Fb, Md = ([X[i] for i in order] for X in (P, N, Cc, J, Wt, U, Fb, Md))
+        big = len(P) > 65535
+        a = {
+            "POSITION": self.acc(b"".join(struct.pack("<hhhh", *q, 0) for q in P), SHORT, len(P), "VEC3", 8, 34962,
+                                 normalized=True, mn=[min(q[i] for q in P) for i in range(3)], mx=[max(q[i] for q in P) for i in range(3)]),
+            "NORMAL": self.acc(b"".join(struct.pack("<bbbb", *n, 0) for n in N), BYTE, len(N), "VEC3", 4, 34962, normalized=True),
+            "COLOR_0": self.acc(b"".join(struct.pack("<BBBB", *c) for c in Cc), UBYTE, len(Cc), "VEC4", 4, 34962, normalized=True),
+            "JOINTS_0": self.acc(b"".join(struct.pack("<BBBB", *j) for j in J), UBYTE, len(J), "VEC4", 4, 34962),
+            "WEIGHTS_0": self.acc(b"".join(struct.pack("<BBBB", *w) for w in Wt), UBYTE, len(Wt), "VEC4", 4, 34962, normalized=True),
+            "TEXCOORD_0": self.acc(b"".join(struct.pack("<HH", *u) for u in U), USHORT, len(U), "VEC2", 4, 34962, normalized=True),
+            "_FAB": self.acc(b"".join(struct.pack("<Bxxx", f) for f in Fb), UBYTE, len(Fb), "SCALAR", 4, 34962),
+        }
+        prim = {"attributes": a}
+        if names:
+            prim["targets"] = []
+            for t, nm in enumerate(names):
+                nz = [i for i, d in enumerate(Md) if any(abs(x) > 1e-6 for x in d[t])] or [0]
+                lo = [min(Md[i][t][c] for i in nz) for c in range(3)]
+                hi = [max(Md[i][t][c] for i in nz) for c in range(3)]
+                small = len(P) < 65536  # (KHR_mesh_quantization: morph deltas as normalized int16 of the box units)
+                acc = {"componentType": SHORT, "normalized": True, "count": len(P), "type": "VEC3",
+                       "min": [_q(x) / 32767 for x in lo], "max": [_q(x) / 32767 for x in hi],
+                       "sparse": {"count": len(nz),
+                                  "indices": {"bufferView": self.view(struct.pack(f"<{len(nz)}{'H' if small else 'I'}", *nz)), "componentType": USHORT if small else UINT},
+                                  "values": {"bufferView": self.view(b"".join(struct.pack("<3h", *(_q(x) for x in Md[i][t])) for i in nz))}}}
+                self.accs.append(acc)
+                prim["targets"].append({"POSITION": len(self.accs) - 1})
+        ia = self.acc(struct.pack(f"<{len(idx)}{'I' if big else 'H'}", *idx), UINT if big else USHORT, len(idx), "SCALAR", target=34963)
+        prim["indices"] = ia
+        mesh = {"name": "geo_" + name, "primitives": [prim]}
+        if names:
+            mesh["extras"] = {"targetNames": names}
+            mesh["weights"] = [0.0] * len(names)
+        self.meshes.append(mesh)
+        return len(self.meshes) - 1, len(P), len(idx) // 3
+
     def leaf(self, rec, parent, name=None, extras=None):
         """A plain (unskinned) mesh in a leaf node whose translation/scale dequantize it."""
         m, ctr, half = self.mesh(rec)

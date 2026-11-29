@@ -350,7 +350,7 @@
   "data/raw/bdttg_dtts_2026/qd60_TQU.pdf": ["103ce66aec641f1e28f650b3617561984edf76a6ef7fa5c737269c7dadc6401d", 1179863, 1795895949, "2026-11-29"],
   "data/raw/bdttg_dtts_2026/qd60_VLO.pdf": ["b382ed93f0de08b11d6ad399814a4980bb331c6b3c1348b9e46d87d51e6d8707", 1130987, 1795896142, "2026-11-29"]}},
  "blender": {"licence": "MIT (the project's own models, like the repository)", "files": {
-  "tools/blender/chars.blend": ["9b8a01d01eccad4f85a69085bacb45b23d28d72f99c2e5c2a11c20fd80f66d5d", 445651, 1795990610, null],
+  "tools/blender/chars.blend": ["7515b95f75fc8aceae4f9b068bd67250b209ad24c0927385430c255a8c9c4ce2", 4509589, 1795990717, null],
   "tools/blender/vnkit.blend": ["3339a31b779b3bc5441928cd73f1f2df7dbd7291d289351eb0b0c9ba2a34d874", 3713161, 1795990610, null],
   "tools/blender/vnkit_lm.blend": ["6ba8817c3b0c0747fc9598c4fb828d20e36a492eb6d0187cf8e5cfde51b14741", 9160578, 1795990610, null],
   "tools/blender/atlas/regions.blend": ["f4bc1c465790e8fb43ee9031245898396d71a80d4b14bb35cb7560efb3dc94e8", 359386, 1795990610, null],

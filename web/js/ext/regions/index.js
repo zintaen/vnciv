@@ -368,14 +368,16 @@ export function install(app) {
     const pad = 60 * px;
     for (const g of wx) {
       if (g.lv <= 0.02) continue;
-      const kind = g.r.kind, col = WEATHER_COL[kind] || "#e6eef2", gl = glowSprite(col), rr = Math.max(26, 2.4 * R * s) * px;
+      const kind = g.r.kind, col = WEATHER_COL[kind] || "#e6eef2", gl = glowSprite(col), rr = Math.min(60, Math.max(26, 2.4 * R * s)) * px; // (capped: a glow, not a 400 px wash at region zoom)
       for (let i = 0; i < g.x.length; i++) {
         if (g.rank[i] > dens) continue;
         const x0 = g.x[i], y0 = g.y[i];
         if (x0 < v.x0 - pad || x0 > v.x1 + pad || y0 < v.y0 - pad || y0 > v.y1 + pad) continue;
         any = true;
         const ph = g.rank[i] * 17;
-        const dx = still ? 0 : (kind === "giolao" ? ((tm * 0.04 + ph) % 1 - 0.5) * rr : Math.sin(tm * 0.1 + ph) * rr * 0.15);
+        let dx = still ? 0 : (kind === "giolao" ? ((tm * 0.04 + ph) % 1 - 0.5) * rr : Math.sin(tm * 0.1 + ph) * rr * 0.15);
+        const c = grid.cellAt(x0 + dx, y0);
+        if (c < 0 || w.raw.owner[c] < 0) dx = 0; // (the drift never carries a region's weather across the border)
         ctx.globalAlpha = g.lv * (kind === "giolao" ? 0.16 : kind === "flood" ? 0.18 : 0.2) * (still ? 0.8 : 0.75 + 0.25 * Math.sin(tm * 0.4 + ph));
         ctx.drawImage(gl, x0 + dx - rr, y0 - rr, 2 * rr, 2 * rr);
         if (still) continue;

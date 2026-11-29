@@ -176,7 +176,11 @@ async function terrain(app) {
   const w = app.w;
   return (x, y) => {
     const c = w.grid.cellAt(x, y);
-    return { land: probe.isPointInPath(shore.land, x, y, "evenodd"), water: c >= 0 ? w.raw.water[c] : null, cover: c >= 0 ? w.raw.cover[c] : null, owner: c >= 0 ? w.raw.owner[c] : null };
+    // (the hex grid's border is coarse, ~5 km: a town on the line, Lào Cai, can sit in a cell given to the neighbour;
+    // a sprite counts as abroad only with no Vietnamese cell next to it)
+    let vnNear = false;
+    if (c >= 0) for (let d = 0; d < 6 && !vnNear; d++) { const j = w.grid.neighbour(c, d); vnNear = j >= 0 && w.raw.owner[j] >= 0; }
+    return { land: probe.isPointInPath(shore.land, x, y, "evenodd"), water: c >= 0 ? w.raw.water[c] : null, cover: c >= 0 ? w.raw.cover[c] : null, owner: c >= 0 ? w.raw.owner[c] : null, vnNear };
   };
 }
 

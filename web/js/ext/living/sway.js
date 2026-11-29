@@ -179,7 +179,7 @@ export function createSway(app, { phone }) {
       const H = hk[k];
       for (let j = 0; j < 4; j++) {
         const p = (t * 0.16 + hp[k] + j * 0.25) % 1; // each puff rises for ~6 s
-        const r = H * (0.07 + p * 0.36);
+        const r = Math.min(40 / s, H * (0.07 + p * 0.36)); // (css px cap: smoke puffs, not clouds, over big stamps)
         const x = hx[k] + windX * p * p * H * 0.5 + Math.sin(t * 0.7 + hp[k] * 9 + p * 4) * H * 0.03;
         const y = hy[k] - p * H * 1.3;
         ctx.globalAlpha = amount * 0.8 * (1 - p) * Math.min(1, p * 5);
@@ -194,7 +194,7 @@ export function createSway(app, { phone }) {
     const px = 1 / cam.scale;
     ctx.globalCompositeOperation = "lighter";
     for (let k = 0; k < nh; k++) {
-      const r = Math.max(3 * px, hk[k] * 0.16);
+      const r = Math.min(24 * px, Math.max(3 * px, hk[k] * 0.16)); // (a window's glow, not a blot over a suburb block)
       ctx.globalAlpha = amount * (0.55 + 0.45 * hp[k]);
       ctx.drawImage(glow, hx[k] - r, hy[k] + hk[k] * 0.25 - r, 2 * r, 2 * r);
     }

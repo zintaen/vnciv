@@ -277,7 +277,7 @@ def analyse(frames, pops):
             box = [e["sx"] - 12, e["sy"] - 12, e["sx"] + 12, e["sy"] + 12]
             if not e["land"] and e["water"] == 1:
                 cats["entity-sea"].append(dict(where, what=f"{base_l} at sea ({e['x']}, {e['y']})", box=box, score=1))
-            elif e["land"] and e["owner"] == -2:
+            elif e["land"] and e["owner"] == -2 and not e.get("vnNear"):
                 cats["entity-abroad"].append(dict(where, what=f"{base_l} in a neighbour country ({e['x']}, {e['y']})", box=box, score=1))
         if f.get("staticMs", 0) > 5 * (1 if j["view"] == "desktop" else 1.5):
             cats["slow-static"].append(dict(where, what=f"static {f['staticMs']} ms (cold {f.get('staticColdMs')})", score=f["staticMs"]))

@@ -140,6 +140,7 @@ LOOKS = {
     "elder": dict(top="#7f9fbf", bottom="#3d3a36", hat="grey", stoop=14, cane=True),
     "office": dict(top="#f6f4ee", bottom="#2c3a5a", hat="hair", bag="#3a2a1e"),
     "vendor": dict(top="#3d5a3a", bottom="#2a2622", hat="nonla", ganh=True),
+    "farmer_carry": dict(top="#4a7fc0", bottom="#2c3a5a", hat="nonla", ganh="sheaves"),  # rice sheaves home on a pole
     "worker": dict(top="#ff8a1e", bottom="#3a3f48", hat="hardhat", vis=True),
     "rain": dict(top="#2f7fd8", bottom="#2c3a5a", hat="hood", poncho="#2f7fd8"),
     "winter": dict(top="#b8433a", bottom="#2c3a5a", hat="woolly", scarf="#e8b84a", bulky=True),
@@ -231,12 +232,22 @@ def person(root, look, pose="walk", at=(0, 0, 0)):
         g = empty("ganh", torso, (0, -0.16, 0.6))
         part("box", (1.3, 0.035, 0.035), "#a87a3e", parent=g)
         for x, c in ((0.62, "#7fae3a"), (-0.62, "#e8b84a")):
+            if L["ganh"] == "sheaves":  # a bundle of cut rice hanging from each end, tied at the middle
+                part("cyl", (0.3, 0.3, 0.62), "#e3c25a", loc=(x, -0.02, -0.34), parent=g, verts=8)
+                part("cyl", (0.32, 0.32, 0.05), "#8a6a2e", loc=(x, -0.02, -0.3), parent=g, verts=8)
+                continue
             part("cyl", (0.34, 0.34, 0.2), "#a87a3e", loc=(x, -0.02, -0.55), parent=g, verts=10)
             part("sph", (0.3, 0.3, 0.12), c, loc=(x, -0.02, -0.44), parent=g, verts=8)
             for dy in (0.12, -0.12):
                 part("box", (0.012, 0.012, 0.42), "#5b4636", loc=(x, -0.02 + dy, -0.25), parent=g)
         extras["ganh"] = g
         arms[1].rotation_euler = (R(-15), R(-150), 0)
+    if pose == "plant":  # a bundle of seedlings in the left hand
+        part("cyl", (0.09, 0.09, 0.2), "#7fc24a", loc=(0, 0, -0.58), parent=arms[1], verts=6)
+    if pose == "reap":  # a sickle in the right hand, a handful of cut stalks in the left
+        part("box", (0.03, 0.03, 0.14), "#8a5a2e", loc=(0, 0, -0.6), parent=arms[0])
+        part("box", (0.2, 0.03, 0.03), "#c9c6bf", loc=(0.09, 0, -0.67), rot=(0, R(-20), 0), parent=arms[0])
+        part("cyl", (0.1, 0.1, 0.3), "#e3c25a", loc=(0.03, 0, -0.6), parent=arms[1], verts=6)
 
     def walk(fi, nf, speed=1.0):
         ph = 2 * math.pi * fi / nf
@@ -283,7 +294,27 @@ def person(root, look, pose="walk", at=(0, 0, 0)):
             th.rotation_euler = (0, 0, 0)
             sh.rotation_euler = (0, 0, 0)
 
-    poses = {"walk": walk, "sit": sit, "pedal": pedal, "row": row,
+    def plant(fi, nf):  # bent double in the paddy, pushing seedlings into the mud and straightening the arm again
+        body.location = (at[0], at[1], at[2] - 0.05)
+        for k, (th, sh) in enumerate(legs):
+            th.rotation_euler = (0, R(-12 if k else 6), 0)
+            sh.rotation_euler = (0, R(14), 0)
+        torso.rotation_euler = (0, R(72), 0)
+        head.rotation_euler = (0, R(-25), 0)
+        arms[0].rotation_euler = (0, R(-40 if fi % 2 == 0 else -88), 0)
+        arms[1].rotation_euler = (R(-12), R(-62), 0)
+
+    def reap(fi, nf):  # bent over the stalks, the sickle sweeping in, the left hand gathering
+        body.location = (at[0], at[1], at[2] - 0.04)
+        for k, (th, sh) in enumerate(legs):
+            th.rotation_euler = (0, R(-14 if k else 10), 0)
+            sh.rotation_euler = (0, R(16), 0)
+        torso.rotation_euler = (0, R(52), 0)
+        head.rotation_euler = (0, R(-20), 0)
+        arms[0].rotation_euler = (R(-35), R(-45), 0) if fi % 2 == 0 else (R(15), R(-75), 0)
+        arms[1].rotation_euler = (R(10), R(-55 if fi % 2 == 0 else -40), 0)
+
+    poses = {"walk": walk, "sit": sit, "pedal": pedal, "row": row, "plant": plant, "reap": reap,
              "sitlow": lambda fi, nf: sit(fi, nf, lean=0, reach=-20)}
     return poses[pose]
 
@@ -519,13 +550,16 @@ def boat(kind):
 # --- animals ------------------------------------------------------------------------------------------------------------
 
 
-def buffalo():
+def buffalo(graze=False):
     def build(root):
         body = empty("b", root, (0, 0, 0))
         part("box", (1.8, 0.8, 0.75), "#4a4644", loc=(0, 0, 1.0), parent=body)
-        part("box", (0.5, 0.45, 0.45), "#3d3a36", loc=(1.1, 0, 1.0), rot=(0, R(25), 0), parent=body)
+        neck = empty("neck", body, (0.85, 0, 1.15))  # the head pivots at the neck (grazing: down to the grass)
+        part("box", (0.5, 0.45, 0.45), "#3d3a36", loc=(0.25, 0, -0.15), rot=(0, R(25), 0), parent=neck)
+        if graze:
+            part("box", (0.45, 0.36, 0.36), "#433f3c", loc=(0.0, 0, 0.0), parent=neck)  # the neck, seen when the head is down
         for s in (1, -1):  # swept-back horns
-            part("box", (0.08, 0.55, 0.08), "#c9c2b0", loc=(1.05, s * 0.3, 1.32), rot=(R(s * 20), 0, R(s * 30)), parent=body)
+            part("box", (0.08, 0.55, 0.08), "#c9c2b0", loc=(0.2, s * 0.3, 0.17), rot=(R(s * 20), 0, R(s * 30)), parent=neck)
         legs = []
         for x in (0.65, -0.65):
             for y in (0.28, -0.28):
@@ -533,6 +567,10 @@ def buffalo():
         part("box", (0.04, 0.04, 0.5), "#3d3a36", loc=(-0.92, 0, 1.0), off=(0, 0, -0.25), rot=(0, R(-15), 0), parent=body)
 
         def pose(fi, nf):
+            if graze:  # frame 0 head down cropping the grass, frame 1 head up chewing
+                neck.location = (1.05, 0, 0.78) if fi == 0 else (0.85, 0, 1.15)
+                neck.rotation_euler = (0, R(50 if fi == 0 else 0), R(8 if fi == 0 else -6))
+                return
             ph = 2 * math.pi * fi / nf
             for k, l in enumerate(legs):
                 l.rotation_euler = (0, R(18) * math.sin(ph + (k in (0, 3)) * math.pi), 0)
@@ -593,6 +631,24 @@ def egret():
     return build
 
 
+def egret_stand():
+    def build(root):  # landed in the paddy on long legs; frame 0 neck up, frame 1 head down to feed
+        b = empty("b", root, (0, 0, 0.55))
+        part("sph", (0.42, 0.2, 0.22), "#f8f6f0", parent=b, verts=8)
+        part("box", (0.22, 0.08, 0.12), "#f8f6f0", loc=(-0.25, 0, 0.0), rot=(0, R(15), 0), parent=b)  # folded wing tips
+        for s in (1, -1):
+            part("box", (0.03, 0.03, 0.55), "#2a2622", loc=(0.0, s * 0.05, -0.28), parent=b)
+        neck = empty("n", b, (0.16, 0, 0.06))
+        part("box", (0.06, 0.06, 0.34), "#f8f6f0", loc=(0, 0, 0.17), parent=neck)
+        part("sph", (0.11, 0.09, 0.09), "#f8f6f0", loc=(0.03, 0, 0.36), parent=neck, verts=6)
+        part("box", (0.16, 0.025, 0.025), "#e8b84a", loc=(0.15, 0, 0.35), parent=neck)
+
+        def pose(fi, nf):
+            neck.rotation_euler = (0, R(10 if fi == 0 else 115), 0)
+        return pose, None
+    return build
+
+
 # --- the kinds ----------------------------------------------------------------------------------------------------------
 # id, builder, headings, frames, fps (frames per second of motion), ppu (px per unit at 3x), unit (m), span (m, framing)
 WALKERS = ["nonla", "aodai", "aodai_red", "baba", "school", "elder", "office", "vendor", "worker", "rain", "winter", "pattern"]
@@ -631,6 +687,15 @@ K += [
     dict(id="buffalo", cls="animal", build=buffalo(), n=8, f=4, fps=3, ppu=21, unit=1.0, span=1.6, shadow=(2.2, 1.0)),
     dict(id="ducks", cls="animal", build=ducks(), n=8, f=2, fps=4, ppu=21, unit=1.0, span=1.4),
     dict(id="egret", cls="animal", build=egret(), n=8, f=4, fps=7, ppu=21, unit=1.0, span=1.3),
+    # posed frames for living animation (people/index.js picks the frame: fps 1, t = frame index + 0.5)
+    dict(id="buffalo_graze", cls="animal", build=buffalo(graze=True), n=8, f=2, fps=1, ppu=21, unit=1.0, span=1.6, shadow=(2.2, 1.0)),
+    dict(id="egret_stand", cls="animal", build=egret_stand(), n=8, f=2, fps=1, ppu=21, unit=1.0, span=1.0),
+    dict(id="plant", cls="people", build=lambda root: (person(root, "nonla", "plant"), None),
+         variants=[lambda root: (person(root, "baba", "plant"), None)], n=8, f=2, fps=1, ppu=21, unit=1.0, span=1.25, shadow=(0.6, 0.45)),
+    dict(id="reap", cls="people", build=lambda root: (person(root, "nonla", "reap"), None),
+         variants=[lambda root: (person(root, "baba", "reap"), None)], n=8, f=2, fps=1, ppu=21, unit=1.0, span=1.25, shadow=(0.6, 0.45)),
+    dict(id="carry", cls="people", build=lambda root: (person(root, "farmer_carry", "walk"), None), n=8, f=4, fps=6, ppu=21, unit=1.0,
+         span=1.5, shadow=(0.55, 0.45)),
     dict(id="stall", cls="prop", build=stall(("#2f6db5", "#f2efe6")), variants=[stall(("#d8302a", "#f2efe6")), stall(("#3d9a5b", "#e9c547"))],
          n=1, f=1, fps=0, ppu=21, unit=1.0, span=2.1, shadow=(1.6, 1.1)),
 ]

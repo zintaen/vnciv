@@ -61,7 +61,11 @@ export const tips = {
       `<b>${esc(r.name)}</b> ${muted(esc(prov(m, r.state)))}`,
       `${t("Restricted ground")} · ${esc(t(comp?.name || ""))} · ${int(r.area_km2)} km²`,
       muted(t("A mapped military area of 5 km² or more (OpenStreetMap), drawn on the hexes it covers.")),
+      muted(t("Map key: the red dashed outline with light hatching marks restricted military ground.")),
     ].join("<br>");
+  },
+  park(x, m) {
+    return [this.wonder(x, m), muted(t("Map key: the green dotted outline marks a national park (protected area).")) ].join("<br>");
   },
   wonder(x, m) {
     const k = t(WONDER_KINDS[x.kind]?.name || "Wonder");

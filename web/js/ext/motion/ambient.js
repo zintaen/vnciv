@@ -1,10 +1,11 @@
 // Ambient map motion, drawn every frame in world space over the cached static map (which is never redrawn for it):
 //   sea glints   a capped lattice of sea hexes (power-of-two stride, so zooming keeps most glints in place)
-//   surf         the land/water hex edges (w.coastLines), lapping seaward in four phase groups
+//   surf         soft broken crests along the smoothed sea shore (render/art/water.js surfArcs), lapping in four phase groups
 //   rivers       dashes flowing source → mouth along world.json rivers, width and speed by rank
 //   clouds       a few faint soft shadows drifting east over the land, fading out at night (illustrative; off on phones)
 // Everything is culled to the view and drawn with reused paths (no allocation per frame).
 import { hash01 } from "../../hex.js";
+import { surfArcs, traceSurfArc } from "../../render/art/water.js";
 
 const GLINTS = 260; // most glints drawn in a frame (halved in lowPower)
 const CLOUDS = 10;
@@ -13,17 +14,7 @@ export function createAmbient(app) {
   const w = app.w, grid = w.grid, water = w.water, R = grid.R;
   const W = w.raw.width, H = w.raw.height;
 
-  // Coast edges with their seaward unit normal (edges run clockwise around the land hex: normal = (dy, -dx)).
-  const cl = w.coastLines || [];
-  const nSeg = cl.length / 4;
-  const seg = new Float32Array(nSeg * 6), segGroup = new Uint8Array(nSeg);
-  for (let k = 0; k < nSeg; k++) {
-    const x0 = cl[4 * k], y0 = cl[4 * k + 1], x1 = cl[4 * k + 2], y1 = cl[4 * k + 3];
-    const L = Math.hypot(x1 - x0, y1 - y0) || 1;
-    seg.set([x0, y0, x1, y1, (y1 - y0) / L, -(x1 - x0) / L], 6 * k);
-    // Neighbouring edges share a phase over ~3 hexes so the surf reads as waves along the shore, not noise.
-    segGroup[k] = (Math.floor(x0 / (R * 5)) + Math.floor(y0 / (R * 5)) * 7 + (hash01(k, 3) < 0.2 ? 1 : 0)) & 3;
-  }
+  const arcs = surfArcs(w); // the smoothed coast's crests (built once per world)
 
   // Rivers, oriented source → mouth (the lower end is the mouth), as in render/art/water.js.
   const height = (x, y) => {
@@ -104,25 +95,29 @@ export function createAmbient(app) {
   }
 
   function drawSurf(ctx, v, s, f) {
-    const pad = R;
+    const pad = R, A = arcs, bb = A.bbox;
     ctx.strokeStyle = "#f4fbff";
-    ctx.lineWidth = 1.2 / s;
     ctx.lineCap = "round";
+    ctx.lineJoin = "round";
     for (let gph = 0; gph < 4; gph++) {
       const p = (Math.sin(f.t * 0.9 + gph * 1.571) + 1) / 2; // 0 → 1 → 0, ~7 s a cycle
       const d = R * (0.06 + 0.22 * p);
-      ctx.globalAlpha = 0.28 * (1 - p) + 0.04;
       ctx.beginPath();
-      for (let k = 0; k < nSeg; k++) {
-        if (segGroup[k] !== gph) continue;
-        const o = 6 * k, x0 = seg[o], y0 = seg[o + 1];
-        if (x0 < v.x0 - pad || x0 > v.x1 + pad || y0 < v.y0 - pad || y0 > v.y1 + pad) continue;
-        const nx = seg[o + 4] * d, ny = seg[o + 5] * d;
-        // Shortened a little so neighbouring edges read as separate crests.
-        const ex = (seg[o + 2] - x0) * 0.15, ey = (seg[o + 3] - y0) * 0.15;
-        ctx.moveTo(x0 + nx + ex, y0 + ny + ey);
-        ctx.lineTo(seg[o + 2] + nx - ex, seg[o + 3] + ny - ey);
+      let any = false;
+      for (let k = 0; k < A.n; k++) {
+        if (A.group[k] !== gph) continue;
+        const o = 4 * k;
+        if (bb[o + 2] < v.x0 - pad || bb[o] > v.x1 + pad || bb[o + 3] < v.y0 - pad || bb[o + 1] > v.y1 + pad) continue;
+        traceSurfArc(ctx, A, k, d);
+        any = true;
       }
+      if (!any) continue;
+      // soft: a wide faint halo, then the thin crest
+      ctx.globalAlpha = 0.1 * (1 - p) + 0.02;
+      ctx.lineWidth = 3 / s;
+      ctx.stroke();
+      ctx.globalAlpha = 0.26 * (1 - p) + 0.04;
+      ctx.lineWidth = 1.1 / s;
       ctx.stroke();
     }
     ctx.globalAlpha = 1;

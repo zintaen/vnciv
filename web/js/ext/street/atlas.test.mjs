@@ -8,13 +8,14 @@ import { VEH, LOOK_IDS } from "./mix.js";
 const url = (f) => new URL(`../../../data/${f}`, import.meta.url);
 const A = JSON.parse(readFileSync(url("sprites.json")));
 const need = [...VEH.map((v) => v.id), ...LOOK_IDS.filter((id) => id !== "child" && id !== "exercise"), "vendor", "aodai_red",
-  "stall", "sampan", "ghe", "motorboat", "thung", "trawler", "barge", "sandbarge", "container_ship", "tanker", "bulk", "buffalo", "ducks", "egret"];
+  "stall", "sampan", "ghe", "motorboat", "thung", "trawler", "barge", "sandbarge", "container_ship", "tanker", "bulk", "buffalo", "ducks", "egret",
+  "buffalo_graze", "egret_stand", "plant", "reap", "carry"]; // (pose frames for the living animation: people/index.js)
 for (const id of need) assert.ok(A.kinds[id], `atlas has ${id}`);
 const json = statSync(url("sprites.json")).size;
 let bytes = 0;
 for (const s of ["2", "3"]) {
   const dev = json + statSync(url(`sprites@${s}x.webp`)).size; // what one device downloads (one image + the index)
-  assert.ok(dev < 410 * 1024, `@${s}x + index ${dev} B ≤ ~400 kB`);
+  assert.ok(dev < 450 * 1024, `@${s}x + index ${dev} B ≤ ~450 kB`); // (phase K pose frames: 400 → 431 kB at @3x)
   bytes = Math.max(bytes, dev);
   for (const [id, K] of Object.entries(A.kinds)) {
     assert.ok([1, 8, 16].includes(K.n) && K.f >= 1 && K.f <= 4 && K.v >= 1, id);
@@ -27,6 +28,14 @@ for (const s of ["2", "3"]) {
   }
 }
 assert.ok(A.kinds.scooter.v >= 4 && A.kinds.nonla.f === 4 && A.kinds.egret.f === 4, "variants and walk / wing frames");
+// pose kinds: two frames at fps 1, picked by t = frame + 0.5 (people/index.js); plant / reap in nón lá and áo bà ba
+for (const id of ["buffalo_graze", "egret_stand", "plant", "reap"]) {
+  const K = A.kinds[id];
+  assert.ok(K.f === 2 && K.fps === 1 && K.n === 8, id);
+  assert.equal(frameOf(K.f, K.fps, 0.5), 0);
+  assert.equal(frameOf(K.f, K.fps, 1.5), 1);
+}
+assert.ok(A.kinds.plant.v === 2 && A.kinds.reap.v === 2 && A.kinds.carry.f === 4, "farmer variants, carrier walk");
 assert.match(A.note, /Original/);
 
 // headings: 0 = right, clockwise in map space (y down); still = facing the viewer

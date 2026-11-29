@@ -70,6 +70,13 @@ export function makeLayers(model, on, { tips = {}, app = null } = {}) {
       if (o.lens) return; // a lens owns the hex colours
       drawProtected(ctx, m.parks, vp, o);
     },
+    hit(x, y) {
+      const cell = grid().cellAt(x, y);
+      if (cell < 0) return null;
+      for (const p of m.parks) if (p.cells.has(cell)) return { kind: "park", data: p.wonder };
+      return null;
+    },
+    tooltip: (it) => tips.park?.(it.data, m) ?? null,
   };
   const restricted = {
     id: "restricted", z: 58, minRpx: 3,
@@ -234,6 +241,7 @@ export function makeLayers(model, on, { tips = {}, app = null } = {}) {
       if (placed.some((p) => box[0] < p[2] && p[0] < box[2] && box[1] < p[3] && p[1] < box[3])) continue;
       placed.push(box);
       drawPlaque(ctx, text, sx, y, { kind, scale });
+      o.label?.(...box);
     }
     o.world();
   }

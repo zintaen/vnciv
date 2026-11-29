@@ -447,6 +447,19 @@ function shoreGeom(w) {
     if (es.length < 3) continue;
     let xs = es.map((e) => (ex0[e] + ex1[e]) / 2), ys = es.map((e) => (ey0[e] + ey1[e]) / 2);
     let at = es.map((e) => eAttr[e]);
+    // Iron out the hex staircase first (phase K, no hex look): two [1 2 1] passes over the edge midpoints, so the
+    // coast no longer scallops at the hex spacing. Small loops (a lone islet hex) keep their shape.
+    if (xs.length >= 12) {
+      for (let pass = 0; pass < 2; pass++) {
+        const m = xs.length, nx = new Array(m), ny = new Array(m);
+        for (let k = 0; k < m; k++) {
+          const a = (k + m - 1) % m, b = (k + 1) % m;
+          nx[k] = (xs[a] + 2 * xs[k] + xs[b]) / 4;
+          ny[k] = (ys[a] + 2 * ys[k] + ys[b]) / 4;
+        }
+        xs = nx; ys = ny;
+      }
+    }
     for (let it = 0; it < CHAIKIN_ITERS; it++) {
       const m = xs.length;
       const nx = new Array(2 * m), ny = new Array(2 * m), na = new Array(2 * m);
@@ -560,6 +573,7 @@ export function drawShore(ctx, w, cells, opts = {}) {
   const view = visibleRect(ctx);
 
   // 1. Lobes: wedges (cell centre → shore edge) in the neighbour's colour, clipped to the region they change to.
+  const field = !!w.smoothBase; // render/art/base.js painted the land side already (render/map.js)
   if (Rpx >= 4) {
     const toLand = new Map(), toWater = new Map();
     const gr = 1.03;
@@ -579,7 +593,7 @@ export function drawShore(ctx, w, cells, opts = {}) {
       for (let d = 0; d < 6; d++) {
         if (!(m & (1 << d))) continue;
         const j = grid.neighbour(i, d);
-        if (water[i]) wedge(toLand, w.colors[j], x, y, d);
+        if (water[i]) { if (!field) wedge(toLand, w.colors[j], x, y, d); }
         else wedge(toWater, waterFill(w, j), x, y, d);
       }
     }
@@ -714,6 +728,59 @@ export function drawShore(ctx, w, cells, opts = {}) {
 export function shoreRegions(w) {
   const G = shoreGeom(w);
   return { water: G.waterRegion, land: G.landRegion };
+}
+
+/** Surf crests along the smoothed SEA shore (not lakes, not the grid edge), for the animated surf (ext/motion,
+ *  ext/land): broken arcs of 5–11 smoothed points (~3–7 km) with 2–5 point gaps, so the foam follows the real coast
+ *  as soft curves instead of hex edges. Cached per world. Points: x, y and the water-side unit normal nx, ny; arc k
+ *  covers points start[k] .. start[k] + len[k] - 1, with bbox[4k..4k+3] and a phase group 0–3 shared over ~5 hexes. */
+export function surfArcs(w) {
+  const G = shoreGeom(w);
+  if (G.arcs) return G.arcs;
+  const R = w.grid.R;
+  const X = [], Y = [], NX = [], NY = [], start = [], len = [], group = [], bbox = [];
+  for (const L of G.loops) {
+    const m = L.x.length;
+    let k = Math.floor(hash01(m, 61) * 5);
+    while (k < m) {
+      const n = 5 + Math.floor(hash01(k + m, 62) * 7);
+      if (k + n > m) break;
+      let ok = true;
+      for (let q = k; q < k + n; q++) if (L.at[q]) { ok = false; break; } // lake shore or grid edge
+      if (ok) {
+        start.push(X.length); len.push(n);
+        let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+        for (let q = k; q < k + n; q++) {
+          const x = L.x[q], y = L.y[q];
+          X.push(x); Y.push(y); NX.push(L.nx[q]); NY.push(L.ny[q]);
+          if (x < x0) x0 = x;
+          if (x > x1) x1 = x;
+          if (y < y0) y0 = y;
+          if (y > y1) y1 = y;
+        }
+        bbox.push(x0, y0, x1, y1);
+        const mx = L.x[k + (n >> 1)], my = L.y[k + (n >> 1)];
+        group.push((Math.floor(mx / (R * 5)) + Math.floor(my / (R * 5)) * 7 + (hash01(k, 63) < 0.2 ? 1 : 0)) & 3);
+      }
+      k += n + 2 + Math.floor(hash01(k, 64) * 4);
+    }
+  }
+  G.arcs = {
+    n: start.length, x: Float32Array.from(X), y: Float32Array.from(Y), nx: Float32Array.from(NX), ny: Float32Array.from(NY),
+    start: Uint32Array.from(start), len: Uint8Array.from(len), group: Uint8Array.from(group), bbox: Float32Array.from(bbox),
+  };
+  return G.arcs;
+}
+
+/** Add surf arc k to the current path of ctx, pushed d toward the water; the ends curl back toward the shore (a crest,
+ *  not a ruled line). */
+export function traceSurfArc(ctx, A, k, d) {
+  const s0 = A.start[k], n = A.len[k];
+  for (let q = 0; q < n; q++) {
+    const p = s0 + q, u = q / (n - 1), off = d * (0.7 + 0.3 * Math.sin(u * Math.PI));
+    const x = A.x[p] + A.nx[p] * off, y = A.y[p] + A.ny[p] * off;
+    q ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+  }
 }
 
 /** Older name of the shore pass (it used to stroke the hex edges before the land); same as drawShore(). */

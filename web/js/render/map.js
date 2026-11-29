@@ -16,6 +16,9 @@ import { drawIcon, hasIcon } from "../icons.js";
 import { drawTerrainGlyphs, GLYPHS_MIN_RPX } from "./art/terrain.js";
 import { drawCityTile, cityTileVisible, cityIsDot, metroSpill } from "./art/city.js";
 import { drawWater, drawRivers, strokeSegs } from "./art/water.js";
+import { drawBaseField, regionLoops } from "./art/base.js";
+import { adminLevel, lensLevel, unitColours } from "./art/admin.js";
+import { shoreRegions } from "./art/water.js";
 import { lodFor } from "./art/lod.js";
 import { reducedMotion as sysReduced } from "../app/motion.js";
 
@@ -70,6 +73,8 @@ function layerOpts(ctx, vp, w, opts, extra) {
     world: () => ctx.setTransform(dpr * s, 0, 0, dpr * s, -vp.x0 * dpr * s, -vp.y0 * dpr * s),
     screen: () => ctx.setTransform(dpr, 0, 0, dpr, 0, 0),
     toScreen: (x, y) => [(x - vp.x0) * s, (y - vp.y0) * s],
+    // a drawn label's box in screen css px of this canvas → opts.labelBoxes in km (main.js keeps sprites out of it)
+    label: opts.labelBoxes ? (x0, y0, x1, y1) => { opts.labelBoxes.push([x0 / s + vp.x0, y0 / s + vp.y0, x1 / s + vp.x0, y1 / s + vp.y0]); } : null,
     ...extra,
   };
 }
@@ -89,10 +94,12 @@ function layerOpts(ctx, vp, w, opts, extra) {
  *                   app.registerStaticLayer in main.js), drawn at their z among the steps below (see Z)
  *   app             handed to the layers as o.app
  *   snapshot        true when drawing a share image (layers see o.snapshot)
+ *   labelBoxes      optional array; gets [x0, y0, x1, y1] in km for each label a layer reports with o.label()
  *
  * A layer's draw(ctx, vp, w, o) starts in world units (km; o.screen() / o.world() switch transforms) with ctx saved
  * and restored around it. o = {Rpx, s, dpr, lod, lens, selectedCity, showResources, snapshot, app, cells, range,
- * world(), screen(), toScreen(x, y) → css px}. An error is logged once per layer and the layer is skipped.
+ * world(), screen(), toScreen(x, y) → css px, label(x0, y0, x1, y1) | null}: a label layer reports each drawn label's
+ * box (screen css px, text + halo) with o.label?.(...) so close-zoom sprites stay off it. An error is logged once per layer and the layer is skipped.
  */
 /** drawStatic() in steps: a generator that yields after each built-in step and each layer, so a caller can spread one
  * render over several tasks (main.js re-renders the startup batch that way while the old cache stays on screen).
@@ -167,26 +174,16 @@ export function* drawStaticSteps(ctx, vp, w, opts) {
   // 2. Land tiles.
   yield* upTo(Z.LAND);
   for (const i of cells) if (!w.water[i]) tile(i);
+  // No hex look (phase K): the land is one seamless, softly blended surface over the tiles (render/art/base.js), from
+  // the terrain colours or the lens's; a lens constant per province / former province is then filled on the real
+  // outlines (render/art/admin.js, ext/basemap). The smoothed shore skips its land lobes once the field covers them.
+  w.smoothBase = drawBaseField(ctx, w, vp, opts.lens && w.rgb ? w.rgb : w.terrainColors);
+  if (opts.lens && w.admin) drawLensUnits(ctx, w, opts.lens);
   lap("land"); yield;
-  if (w.dim) drawBandEdge(ctx, w, r0, r1, c0, c1, s);
+  if (w.dim) drawBandEdge(ctx, w, s);
 
-  // 3. Hex grid lines once hexes are big enough to read.
+  // 3. (No hex grid: the cells stay for computation and hit-testing only.)
   yield* upTo(Z.GRID);
-  if (Rpx > 11) {
-    ctx.beginPath();
-    for (const i of cells) {
-      if (w.water[i]) continue; // open water and lakes read as one surface, without the grid
-      const x = grid.cx(i), y = grid.cy(i);
-      // Each cell draws its NE, E-side and SE edges (corners 5→0→1→2); together they cover every edge once.
-      ctx.moveTo(x + grid.corners[5][0], y + grid.corners[5][1]);
-      for (const k of [0, 1, 2]) ctx.lineTo(x + grid.corners[k][0], y + grid.corners[k][1]);
-    }
-    ctx.lineJoin = "miter";
-    ctx.lineCap = "butt";
-    ctx.strokeStyle = `rgba(0,0,0,${Math.min(0.14, (Rpx - 11) * 0.012)})`;
-    ctx.lineWidth = 1 / s;
-    ctx.stroke();
-  }
 
   // 4. Biome + relief glyphs (terrain view only, readable sizes only).
   lap("grid"); yield;
@@ -328,10 +325,79 @@ function drawEdgeFog(ctx, vp, W, H) {
 }
 
 
+// A province band only between provinces and along the land border: the coast has the smoothed shoreline, and a band
+// along its hex edges brought back coloured hex outlines round every coastal and island hex (phase K).
+const inlandBands = new WeakMap();
+function inlandBand(w, segs) {
+  let out = inlandBands.get(segs);
+  if (out) return out;
+  const keep = [];
+  for (let k = 0; k < segs.length; k += 8) {
+    // the point just beyond the outer edge's middle, away from the band's inner edge
+    const mx = (segs[k] + segs[k + 2]) / 2, my = (segs[k + 1] + segs[k + 3]) / 2;
+    const ix = (segs[k + 4] + segs[k + 6]) / 2, iy = (segs[k + 5] + segs[k + 7]) / 2;
+    const j = w.grid.cellAt(mx + (mx - ix) * 2, my + (my - iy) * 2);
+    if (j >= 0 && w.water[j]) continue;
+    for (let q = 0; q < 8; q++) keep.push(segs[k + q]);
+  }
+  inlandBands.set(segs, (out = keep));
+  return out;
+}
+
+// A lens whose value is constant over each province (or former province): one fill per real outline, over the lens
+// field, cut to the smoothed shore. Colours: each unit's mean lens colour (w.rgb), cached per colour array.
+const unitFills = new WeakMap();
+function drawLensUnits(ctx, w, lens) {
+  const level = lensLevel(w, lens), A = w.admin[level];
+  if (!A) return;
+  let c = unitFills.get(w.rgb);
+  if (!c || c.level !== level) unitFills.set(w.rgb, (c = { level, cols: unitColours(w, level) }));
+  ctx.save();
+  ctx.clip(shoreRegions(w).land, "evenodd");
+  for (const [u, P] of A.unitPath) {
+    const col = c.cols.get(u);
+    if (!col) continue;
+    ctx.fillStyle = col;
+    ctx.fill(P, "evenodd");
+  }
+  ctx.restore();
+}
+
+// Borders on the real outlines (ext/basemap loaded admin_geo.json and the map shows the 34 or the 63): a colour band
+// inside each unit along its land borders (no band on the coast), the inner borders and the national land border.
+function drawAdminBorders(ctx, w, A, s, Rpx, lens) {
+  const bandColor = w.bandColor || w.stateColor;
+  const bandAlpha = lens ? 0.4 : 0.42 - 0.14 * smoothstep(12, 40, Rpx);
+  const band = Math.max(1.4 / s, w.grid.R * 0.15) * 2; // stroked on the outline, clipped inside: half shows
+  ctx.lineJoin = "round";
+  ctx.lineCap = "round";
+  ctx.lineWidth = band;
+  for (const [u, E] of w.showBands === false ? [] : A.bandEdge) {
+    const col = bandColor[u];
+    if (!col) continue;
+    ctx.save();
+    ctx.clip(A.unitPath.get(u), "evenodd");
+    ctx.strokeStyle = css(col, bandAlpha);
+    ctx.stroke(E);
+    ctx.restore();
+  }
+  ctx.strokeStyle = "rgba(15,10,5,.55)";
+  ctx.lineWidth = Math.max(0.8, Math.min(2, Rpx * 0.08)) / s;
+  ctx.stroke(A.inner);
+  ctx.strokeStyle = "rgba(255,232,160,.85)";
+  ctx.lineWidth = Math.max(1.2, Math.min(3, Rpx * 0.12)) / s;
+  ctx.stroke(A.nation);
+}
+
 function drawBorders(ctx, w, s, Rpx, lens) {
+  const level = w.admin ? adminLevel(w) : null;
+  if (level && w.admin[level]) return drawAdminBorders(ctx, w, w.admin[level], s, Rpx, lens);
+  // (Before admin_geo.json is in, or a historical frame of ext/borders: the hex-edge borders.)
   // Inner colour band per state (Civ-style), then the edge lines.
   const bandColor = w.bandColor || w.stateColor; // world.js adminBorders: the 63 former provinces have their own
-  for (const [st, segs] of w.bands) {
+  const bandAlpha = lens ? 0.4 : 0.42 - 0.14 * smoothstep(12, 40, Rpx);
+  for (const [st, all] of w.showBands === false ? [] : w.bands) {
+    const segs = inlandBand(w, all);
     ctx.beginPath();
     for (let k = 0; k < segs.length; k += 8) {
       ctx.moveTo(segs[k], segs[k + 1]);
@@ -340,7 +406,7 @@ function drawBorders(ctx, w, s, Rpx, lens) {
       ctx.lineTo(segs[k + 4], segs[k + 5]);
       ctx.closePath();
     }
-    ctx.fillStyle = css(bandColor[st], lens ? 0.45 : 0.62);
+    ctx.fillStyle = css(bandColor[st], bandAlpha); // phase K: softer (at 0.62 they read as coloured hex outlines)
     ctx.fill();
   }
   // The smoothed shore (render/art/water.js drawShore) draws the waterline; a stroke along the hex edges here would
@@ -537,32 +603,35 @@ function pill(ctx, x, y, w, h) {
 
 // --- lens band edge ------------------------------------------------------------------------------------------------
 
-// A thin bright line where in-band cells meet dimmed US cells, so the selected range reads as a region.
-function drawBandEdge(ctx, w, r0, r1, c0, c1, s) {
-  const { grid, dim } = w;
-  const owner = w.raw.owner;
-  ctx.beginPath();
-  for (let r = r0; r <= r1; r++) {
-    for (let c = c0; c <= c1; c++) {
-      const i = r * grid.cols + c;
-      if (owner[i] < 0 || dim[i]) continue;
-      const x = grid.cx(i), y = grid.cy(i);
-      for (let d = 0; d < 6; d++) {
-        const j = grid.neighbour(i, d);
-        if (j < 0 || owner[j] < 0 || !dim[j]) continue;
-        const [ax, ay] = grid.corners[d], [bx, by] = grid.corners[(d + 1) % 6];
-        ctx.moveTo(x + ax, y + ay);
-        ctx.lineTo(x + bx, y + by);
-      }
+// The legend band's edge: a soft curve round the dimmed land (phase K: no hex edges). The loops are those of
+// everything that is not dimmed land (water and foreign land included), so the coast gets no line; the part along
+// the grid's frame is clipped off. Cached per dim array (one per band drag).
+const bandEdges = new WeakMap();
+function drawBandEdge(ctx, w, s) {
+  const { grid, dim } = w, owner = w.raw.owner;
+  let P = bandEdges.get(dim);
+  if (!P) {
+    P = new Path2D();
+    for (const L of regionLoops(grid, (i) => (owner[i] >= 0 && dim[i] ? null : 1)).get(1) || []) {
+      P.moveTo(L.x[0], L.y[0]);
+      for (let q = 1; q < L.x.length; q++) P.lineTo(L.x[q], L.y[q]);
+      P.closePath();
     }
+    bandEdges.set(dim, P);
   }
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(grid.W, grid.H, w.raw.width - 2 * grid.W, w.raw.height - 2 * grid.H);
+  ctx.clip();
+  ctx.lineJoin = "round";
   ctx.lineCap = "round";
   ctx.strokeStyle = "rgba(10,8,4,.55)";
   ctx.lineWidth = 3 / s;
-  ctx.stroke();
+  ctx.stroke(P);
   ctx.strokeStyle = "rgba(255,236,170,.85)";
   ctx.lineWidth = 1.3 / s;
-  ctx.stroke();
+  ctx.stroke(P);
+  ctx.restore();
 }
 
 // --- state names (screen space) ------------------------------------------------------------------------------------
@@ -672,7 +741,8 @@ export function drawOverlay(ctx, cam, w, state, now = performance.now()) {
   if (si >= 0) drawSelectedState(ctx, cam, w, si, t);
   if (state.selectedCity && state.selectedCity.cell != null) {
     const i = state.selectedCity.cell;
-    hexPath(ctx, grid, i, 1.0);
+    ctx.beginPath(); // a ring, not the hex (phase K: no hex look)
+    ctx.arc(grid.cx(i), grid.cy(i), grid.R * 0.92, 0, Math.PI * 2);
     ctx.lineJoin = "round";
     ctx.strokeStyle = `rgba(255,214,110,.5)`;
     ctx.lineWidth = Math.max(5 / s, grid.R * 0.16);
@@ -683,13 +753,14 @@ export function drawOverlay(ctx, cam, w, state, now = performance.now()) {
   }
   if (state.hoverCell >= 0) {
     // state.hoverFade (0..1, main.js) fades the hover highlight in: a faint lift of the hex, then its outline.
-    const a = state.hoverFade ?? 1;
-    hexPath(ctx, grid, state.hoverCell);
-    ctx.fillStyle = `rgba(255,240,200,${0.09 * a})`;
-    ctx.fill();
-    ctx.strokeStyle = `rgba(255,240,200,${0.9 * a})`;
-    ctx.lineWidth = 2 / s;
-    ctx.stroke();
+    // A soft round light under the pointer, not a hex outline (phase K: no hex look).
+    const a = state.hoverFade ?? 1, x = grid.cx(state.hoverCell), y = grid.cy(state.hoverCell), r = grid.R * 1.1;
+    const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+    g.addColorStop(0, `rgba(255,240,200,${0.16 * a})`);
+    g.addColorStop(0.7, `rgba(255,240,200,${0.07 * a})`);
+    g.addColorStop(1, "rgba(255,240,200,0)");
+    ctx.fillStyle = g;
+    ctx.fillRect(x - r, y - r, 2 * r, 2 * r);
   }
 }
 

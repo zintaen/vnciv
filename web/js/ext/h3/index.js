@@ -6,6 +6,7 @@
 // old one out (app.motion, 350 ms), a missing tile shows its coarser parent meanwhile. Hover: a tooltip; tap (touch):
 // the same as a small card (app.layout "h3-card"). Theme ("Mật độ chi tiết"): a radio row; hash keys layers=h3, h3t.
 // Archive: tiles.atlasvn.online (Cloudflare R2); on localhost the local build (web/dev/h3/), `?h3=r2|dev` overrides.
+import { shoreRegions } from "../../render/art/water.js";
 import { t } from "../../i18n.js";
 import { esc, int, fixed, pct } from "../../format.js";
 import { h3Index } from "./decode.js";
@@ -16,7 +17,7 @@ const THEMES = [ // ids, labels as in h3grid.py THEMES (breaks and ramps come fr
 ];
 const KINDS = { school: "Schools", health: "Health facilities", market: "Markets", port: "Ports", factory: "Factories",
   power: "Power plants", wind: "Wind turbines", solar: "Solar plants", salt: "Salt fields", aqua: "Aquaculture areas" };
-const ALPHA = 0.82, FADE_MS = 350, MAX_TILES = 160, CONCURRENT = 6, DEEP_SCALE = 14, CH = 4; // css px per map unit; chunks per tile side
+const ALPHA = 0.82, FADE_MS = 350, MAX_TILES = 160, CONCURRENT = 6, DEEP_SCALE = 14; // css px per map unit
 
 export function install(app) {
   const st = { on: false, theme: "density", man: null, lv: null, drawnRes: null, ver: 0, fade: null, card: null, maxScale: null };
@@ -54,29 +55,6 @@ export function install(app) {
     v /= tl.area[i];
     return th.id === "built" ? (v / 1e6) * 100 : th.id === "roads" ? v / 1000 : v;
   }
-  // Paths per tile and theme, built once: the tile is cut into CH × CH chunks (by cell centre), each with one Path2D
-  // per ramp step, so a render fills only the chunks in view (a phone sees a small part of a tile).
-  function paths(tl, th) {
-    tl.g ??= Object.create(null);
-    if (tl.g[th.id]) return tl.g[th.id];
-    const s = st.man.tiling.world / 2 ** tl.z, cs = s / CH, x0 = tl.x * s, y0 = tl.y * s, v = tl.verts, xy = tl.xy;
-    const chunks = [];
-    for (let i = 0; i < tl.n; i++) {
-      const val = themeValue(tl, i, th);
-      if (!(val > 0)) continue;
-      let b = 0;
-      while (b < 5 && val >= th.breaks[b]) b++;
-      const cx = Math.min(CH - 1, Math.max(0, Math.floor((xy[2 * i] - x0) / cs)));
-      const cy = Math.min(CH - 1, Math.max(0, Math.floor((xy[2 * i + 1] - y0) / cs)));
-      const c = (chunks[cy * CH + cx] ??= { x0: x0 + cx * cs, y0: y0 + cy * cs, p: [] });
-      const p = (c.p[b] ??= new Path2D()), o = 12 * i;
-      p.moveTo(v[o], v[o + 1]);
-      for (let j = 2; j < 12; j += 2) p.lineTo(v[o + j], v[o + j + 1]);
-      p.closePath();
-    }
-    return (tl.g[th.id] = { cs, chunks: chunks.filter(Boolean) });
-  }
-
   function pickLevel() {
     const m = st.man, cam = app.cam;
     if (!m || !(cam.scale > 0)) return null;
@@ -147,17 +125,76 @@ export function install(app) {
   };
 
   // --- drawing ----------------------------------------------------------------------------------------------------
-  function drawTile(ctx, tl, th, edges, box) {
-    const { cs, chunks } = paths(tl, th), m = cs * 0.25; // cells reach a little past their chunk
-    for (let b = 0; b < 6; b++) {
-      ctx.fillStyle = th.ramp[b];
-      for (const c of chunks) {
-        const p = c.p[b];
-        if (!p || c.x0 - m > box[2] || c.y0 - m > box[3] || c.x0 + cs + m < box[0] || c.y0 + cs + m < box[1]) continue;
-        ctx.fill(p);
-        if (edges) ctx.stroke(p);
-      }
+  // A smooth heatmap, not hexagons (phase K: no hex look on the 2D map): each tile's cells are painted once per theme
+  // into a small raster (HEAT_PX pixels per cell spacing), softened, and drawn scaled up with bilinear smoothing.
+  // The cells stay for the tooltip and the card (hit-testing).
+  const HEAT_PX = 2.5;
+  function heat(tl, th) {
+    tl.h ??= Object.create(null);
+    if (tl.h[th.id] !== undefined) return tl.h[th.id];
+    const s = st.man.tiling.world / 2 ** tl.z, x0 = tl.x * s, y0 = tl.y * s, v = tl.verts;
+    let a = 0;
+    for (let i = 0; i < tl.n; i++) a += tl.area[i];
+    const cell = Math.sqrt((a / Math.max(1, tl.n)) * 25); // map units between cell centres (about)
+    const N = Math.max(16, Math.min(1024, Math.ceil((s / cell) * HEAT_PX)));
+    const c = document.createElement("canvas");
+    c.width = c.height = N;
+    const g = c.getContext("2d");
+    g.setTransform(N / s, 0, 0, N / s, -x0 * N / s, -y0 * N / s);
+    const byStep = [[], [], [], [], [], []];
+    for (let i = 0; i < tl.n; i++) {
+      const val = themeValue(tl, i, th);
+      if (!(val > 0)) continue;
+      let b = 0;
+      while (b < 5 && val >= th.breaks[b]) b++;
+      byStep[b].push(i);
     }
+    for (let b = 0; b < 6; b++) {
+      if (!byStep[b].length) continue;
+      g.fillStyle = th.ramp[b];
+      g.beginPath();
+      for (const i of byStep[b]) {
+        const o = 12 * i;
+        g.moveTo(v[o], v[o + 1]);
+        for (let j = 2; j < 12; j += 2) g.lineTo(v[o + j], v[o + j + 1]);
+        g.closePath();
+      }
+      g.fill();
+    }
+    // Cells whose centre is in the next tile leave a zigzag of clear pixels along the edge: grow the painted area by
+    // two pixels under itself (the shore clip trims it at the coast).
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.globalCompositeOperation = "destination-over";
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [2, 0], [-2, 0], [0, 2], [0, -2]]) g.drawImage(c, dx, dy);
+    g.globalCompositeOperation = "source-over";
+    let out = c, pad = 0;
+    if ("filter" in g) { // soften the cell steps (where canvas filters exist; elsewhere the scaling alone smooths)
+      // The tile's edge pixels are stretched P px outward first, so the blur does not fade to clear at the tile's
+      // border (a seam between neighbouring tiles).
+      const P = 4, e = document.createElement("canvas");
+      e.width = e.height = N + 2 * P;
+      const ge = e.getContext("2d");
+      ge.drawImage(c, P, P);
+      ge.drawImage(c, 0, 0, 1, N, 0, P, P, N);
+      ge.drawImage(c, N - 1, 0, 1, N, N + P, P, P, N);
+      ge.drawImage(c, 0, 0, N, 1, P, 0, N, P);
+      ge.drawImage(c, 0, N - 1, N, 1, P, N + P, N, P);
+      // one extended pixel kept round the result: the scaled-up draw samples it instead of clear at the tile's edge
+      const c2 = document.createElement("canvas");
+      c2.width = c2.height = N + 2;
+      const g2 = c2.getContext("2d");
+      g2.filter = `blur(${(HEAT_PX * 0.45).toFixed(2)}px)`;
+      g2.drawImage(e, 1 - P, 1 - P);
+      out = c2; pad = 1;
+    }
+    return (tl.h[th.id] = { img: out, pad, N, x0, y0, s });
+  }
+  function drawTile(ctx, tl, th, edges, box) {
+    const H = heat(tl, th);
+    if (H.x0 > box[2] || H.y0 > box[3] || H.x0 + H.s < box[0] || H.y0 + H.s < box[1]) return;
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(H.img, H.pad, H.pad, H.N, H.N, H.x0, H.y0, H.s, H.s);
   }
   function visibleTiles(lv, vp) {
     const r = tileRange(lv, vp.x0, vp.y0, vp.x1, vp.y1), out = [];
@@ -172,9 +209,9 @@ export function install(app) {
     if (!o.snapshot) st.drawnRes = lv.res;
     const box = [vp.x0, vp.y0, vp.x1, vp.y1];
     ctx.save();
+    ctx.clip(shoreRegions(w).land, "evenodd"); // the heatmap's soft edge stays on the map's land
     ctx.globalAlpha = ALPHA;
-    const edges = (lv.avg_cell_km2 ** 0.5) * 5 * o.s > 28; // big enough on screen: thin outlines
-    if (edges) { ctx.strokeStyle = "rgba(30,24,16,.28)"; ctx.lineWidth = 1 / o.s; }
+    const edges = false; // (no cell outlines: a smooth heatmap)
     for (const [z, x, y, s] of visibleTiles(lv, vp)) {
       const e = o.snapshot ? tiles.get(`${z}/${x}/${y}`) : request(z, x, y);
       if (e?.state === "ok") { drawTile(ctx, e.tile, th, edges, box); continue; }

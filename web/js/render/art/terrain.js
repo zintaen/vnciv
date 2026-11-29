@@ -56,6 +56,7 @@ import { css, mix, shade, parseHex } from "../../color.js";
 import { cityIsDot, metroSpill, SUBURB_ART, INDUSTRIAL_CELLS } from "./city.js";
 import { lodFor, atLeast, hexAt } from "./lod.js";
 import { bucketPx, deviceScale, getSprite, drawSprite, makePattern, wrapDraw, rng, spriteStats } from "./sprites.js";
+import { smoothRegions, patchOf } from "./base.js";
 
 /** Below this hex radius (css px) no terrain art is drawn at all (map.js checks it too). */
 export const GLYPHS_MIN_RPX = 7;
@@ -68,6 +69,7 @@ export const terrainArtStats = spriteStats;
 export const STAMP_KIND = new WeakMap();
 
 const TAU = Math.PI * 2;
+const SCATTER = new Set(["tree", "clump", "tuft", "palm", "sage", "rocks"]);
 const FOREIGN_ALPHA = 0.4;
 const C = parseHex;
 const WARM = [255, 241, 196], COOL = [38, 52, 86];
@@ -171,7 +173,11 @@ function texFamily(w, i) {
 function drawTextures(ctx, cells, w, s, dpr, lod, Rpx) {
   const owner = w.raw.owner;
   const groups = new Map(); // family key → cells
-  for (const i of cells) {
+  // Seamless base (render/art/base.js, terrain view): each family is one region with a soft curved outline, the same
+  // for every view, instead of the visible hexes' outlines (phase K).
+  const smooth = w.smoothBase ? smoothRegions(w, "tex", (i) => (w.water[i] ? null : texFamily(w, i) + (owner[i] === FOREIGN ? "|f" : ""))) : null;
+  if (smooth) for (const i of cells) if (!w.water[i]) groups.set(texFamily(w, i) + (owner[i] === FOREIGN ? "|f" : ""), null);
+  else for (const i of cells) {
     if (w.water[i] || isFieldCell(w, i, Rpx)) continue; // fields are opaque: no texture under them
     const key = texFamily(w, i) + (owner[i] === FOREIGN ? "|f" : "");
     let list = groups.get(key);
@@ -190,7 +196,8 @@ function drawTextures(ctx, cells, w, s, dpr, lod, Rpx) {
     pat.setTransform(m);
     ctx.globalAlpha = f ? FOREIGN_ALPHA : 1;
     ctx.fillStyle = pat;
-    ctx.fill(hexRunsPath(w.grid, list));
+    if (smooth) ctx.fill(smooth.get(key), "evenodd");
+    else ctx.fill(hexRunsPath(w.grid, list));
   }
   ctx.globalAlpha = 1;
 }
@@ -472,10 +479,30 @@ export function fieldArt(w, i) {
   return terraceLand(w, i) ? "terrace" : coffeeLand(w, i) ? "rows" : "paddy";
 }
 
+// Seamless fields (terrain view with the base field): parcels of one orientation over organic patches of ~7 hexes,
+// outlined by soft curves (render/art/base.js smoothRegions), so neighbouring field hexes run into each other. City
+// hexes keep their fields (a city tile is drawn over them; leaving them out cut hexagonal holes round small towns), so
+// the regions are the same in every view.
+const smoothFieldKey = (w, i) => {
+  if (w.cover[i] !== COVER.CROP || w.relief[i] > 1 || w.water[i]) return null;
+  const dir = Math.floor(hash01(patchOf(w.grid, i, 7, hash01), 509) * 6);
+  return `${fieldArt(w, i)}|${dir}|${w.raw.owner[i] === FOREIGN ? 1 : 0}`;
+};
+
 function drawFields(ctx, cells, w, s, dpr, lod, Rpx) {
   const { grid } = w, R = grid.R;
   const groups = new Map(), all = [];
-  for (const i of cells) {
+  const smooth = w.smoothBase ? smoothRegions(w, "fields", (i) => smoothFieldKey(w, i)) : null;
+  if (smooth) {
+    for (const i of cells) {
+      const key = smoothFieldKey(w, i);
+      if (key === null || groups.has(key)) continue;
+      const [art, dir, f] = key.split("|");
+      groups.set(key, { art, dir: +dir, f: f === "1", path: smooth.get(key) });
+      all.push(i);
+    }
+  }
+  if (!smooth) for (const i of cells) {
     if (!isFieldCell(w, i, Rpx)) continue;
     const art = fieldArt(w, i), dir = Math.floor(hash01(i, 509) * 6), f = w.raw.owner[i] === FOREIGN;
     const key = `${art}|${dir}|${f ? 1 : 0}`;
@@ -501,11 +528,24 @@ function drawFields(ctx, cells, w, s, dpr, lod, Rpx) {
     pat.setTransform(new DOMMatrix().translateSelf(ox, oy).rotateSelf(F.ang[dir] / RAD).scaleSelf(1 / dpx));
     ctx.globalAlpha = f ? FOREIGN_ALPHA : 1;
     ctx.fillStyle = pat;
-    ctx.fill(path);
+    ctx.fill(path, smooth ? "evenodd" : "nonzero");
   }
   ctx.globalAlpha = 1;
-  // The soft hex edge: a wide, faint earthy rim just inside the hex, then a thin light dike.
   if (Rpx < 9) return;
+  if (smooth) {
+    // the parcel edges: a faint earthy rim and a thin light dike along the soft outlines
+    ctx.lineJoin = "round";
+    for (const { path } of groups.values()) {
+      ctx.strokeStyle = "rgba(70,54,24,.16)";
+      ctx.lineWidth = R * 0.06;
+      ctx.stroke(path);
+      ctx.strokeStyle = "rgba(238,226,182,.28)";
+      ctx.lineWidth = Math.max(R * 0.018, 0.8 / s);
+      ctx.stroke(path);
+    }
+    return;
+  }
+  // The soft hex edge: a wide, faint earthy rim just inside the hex, then a thin light dike.
   const rim = new Path2D(), dike = new Path2D();
   for (const i of all) {
     const x = grid.cx(i), y = grid.cy(i);
@@ -760,8 +800,16 @@ function planCell(env, i) {
   const elev = w.raw.elev[i];
   const h = (salt) => hash01(i, salt);
   const vary = (salt, n) => Math.floor(h(salt) * n) % n;
-  const put = (list, name, arg, v, px, py, f = 1, z = py) =>
+  // Vegetation and rocks are scattered a little further (phase K, no hex look): up to ~0.4 R off their slot, so the
+  // clumps no longer line up on the hex lattice. Deterministic per cell and stamp.
+  const put = (list, name, arg, v, px, py, f = 1, z = py) => {
+    if (SCATTER.has(name)) {
+      const q = i * 64 + list.length;
+      const dx = (hash01(q, 911) - 0.5) * 0.8, dy = (hash01(q, 912) - 0.5) * 0.64;
+      px += dx; py += dy; z += dy;
+    }
     list.push({ spr: sprite(env, name, arg, v), x: x + px * R, y: y + py * R, k: R * f, a, z: y + z * R });
+  };
   const up = (name, arg, v, px, py, f, z) => put(env.upright, name, arg, v, px, py, f, z);
   const flat = (name, arg, v, px = 0, py = 0, f = 1) => put(env.ground, name, arg, v, px, py, f);
   if (tiled) {

@@ -12,7 +12,16 @@
 //              twinkle through the night
 //   birds      egret flocks fly between paddies and roosts at sunrise and sunset; swiftlets swirl over Khánh Hòa's coast
 //   festivals  the festivals of seasons.json on their day (lunar date → solar date): a ring, a crowd and flags; Hội An's
-//              lanterns on the night of rằm (lunar day 15, sky/moon.js)
+//              lanterns on the night of rằm (lunar day 15, sky/moon.js); lanterns round the crowd where it is dark
+//   night      night markets 17:30–23:00 (the OSM marketplaces named "chợ đêm" / "night market" / "phố đêm", and one
+//              in three marketplaces in a city's core hexes), street food under lamps on the core hexes 16:30–23:30,
+//              evening walkers along their streets and round the OSM parks 17:30–22:45 (plan.js hour windows). A city's
+//              core: the hexes of its footprint nearest its seat, 3–10 by its urban population (cities.json)
+// Living animation (sprite atlas pose frames, street/atlas.js; the vector fallback bobs): transplanters bend and reach,
+// reapers swing sickles, carriers take the sheaves to the drying yard; buffalo graze head down, lift their heads to chew
+// and walk a few steps along the dyke; egret flocks stand in the paddy, take off in turn, fly in a V and land again.
+// Nothing pops: levels, caps and LOD thresholds fade (plan.js fadeRank / fadeCount / ramp / smooth; the 8 px person and
+// 12 px sprite switches cross-fade, and the atlas fades in when it arrives).
 // LOD: at national zoom each is a sparse field of dots (markets pulse, specks in the paddies, streams into the cities),
 // people take shape from hex radius 8 px and get hats, stalls, flags and boats closer in. Tap a person (from 8 px): the
 // province's guide opens and passes on what they would say, built from the map's data (ext/npc personLines).
@@ -24,7 +33,8 @@ import { esc } from "../../format.js";
 import { vnParts, riceStage } from "../living/calendar.js";
 import { sunState, elevationAt, mapToLonLat } from "../daynight/sun.js";
 import { lunarDay } from "../sky/moon.js";
-import { marketLevel, floatingLevel, fieldLevel, rush, WORK, festivalsOn, eraOf, hash } from "./plan.js";
+import { marketLevel, floatingLevel, fieldLevel, rush, WORK, festivalsOn, eraOf, hash, nightMarketLevel, streetFoodLevel, eveningWalkLevel,
+  smooth, fadeRank, fadeCount, ramp, grazeState, grazeWalk, pingPong, workFrame, flock } from "./plan.js";
 import { farAmount, glowSprite } from "../flows/pulse.js";
 import { LOOKS, LOOK_IDS, LOOK_S, LOOK_PAL, lookFor, weatherGrid, weatherAt, exerciseLevel } from "../street/mix.js";
 import { atlasReady, spriteQueue } from "../street/atlas.js";
@@ -51,7 +61,7 @@ const ELDER = new Set(["elder", "exercise"].map((id) => LOOK_IDS.indexOf(id)));
 const SCHOOL = LOOK_IDS.indexOf("school");
 // each look's sprite in the atlas (children wear the school look, the morning exercisers the older people's)
 const LOOK_SPRITE = LOOK_IDS.map((id) => ({ child: "school", exercise: "elder" })[id] || id);
-const NONLA = LOOK_IDS.indexOf("nonla"), AODAI = LOOK_IDS.indexOf("aodai");
+const NONLA = LOOK_IDS.indexOf("nonla"), AODAI = LOOK_IDS.indexOf("aodai"), BABA = LOOK_IDS.indexOf("baba");
 // sprite units (per person size ps): a vehicle's unit (a motorbike's length, 1.9 m: street/atlas.js) and one metre on
 // the same scale, for people, animals and stalls (at 1.15 ps a metre a person stood twice a motorbike's length)
 const VEH_U = 1.05, M_U = VEH_U / 1.9;
@@ -66,12 +76,13 @@ const NOTE = {
   birds: "Illustrative birds, not sightings.",
   lantern: "Illustrative lanterns on the night of the full moon (rằm, computed).",
   exercise: "Illustrative: older people exercising at first light in an OpenStreetMap park.",
+  night: "Illustrative evening crowd: the places are OpenStreetMap night markets, city-centre hexes and parks; the hours are typical, not counts.",
 };
 
 export function install(app) {
   const M = app.motion, w = app.w, grid = w.grid, R = grid.R;
   if (!M?.register) return;
-  const on = { markets: true, fields: true, commute: true, lamps: true, birds: true, festivals: true, exercise: true };
+  const on = { markets: true, fields: true, commute: true, lamps: true, birds: true, festivals: true, exercise: true, night: true };
   let anyOn = true;
   const now = () => app.daynight?.now?.() ?? Date.now();
 
@@ -95,7 +106,7 @@ export function install(app) {
     if (!rows) { if (!navigator.onLine) addEventListener("online", () => { mkLoading = null; }, { once: true }); return; }
     const n = rows.length, perProv = new Map();
     mk = { n, x: new Float32Array(n), y: new Float32Array(n), rank: new Float32Array(n), ph: new Float32Array(n), float: new Uint8Array(n), name: [], idx: new Int16Array(n),
-      south: new Uint8Array(n), high: new Uint8Array(n) };
+      south: new Uint8Array(n), high: new Uint8Array(n), night: new Uint8Array(n) };
     const hiProv = new Set(HIGHLAND.map((nm) => (app.data.states || []).findIndex((st) => st.name === nm)).filter((i) => i >= 0));
     rows.forEach((r, k) => {
       mk.x[k] = r[0]; mk.y[k] = r[1]; mk.rank[k] = hash(k, 71); mk.ph[k] = hash(k, 72) * 6.283;
@@ -105,6 +116,8 @@ export function install(app) {
       mk.idx[k] = o;
       mk.south[k] = mapToLonLat(r[0], r[1])[1] < SOUTH_LAT ? 1 : 0;
       mk.high[k] = hiProv.has(o) && (w.raw.elev?.[c] ?? 0) >= HIGHLAND_M ? 1 : 0;
+      // night markets: named so in OSM (1), or one in four marketplaces of a city's core hexes (2, illustrative)
+      mk.night[k] = NIGHT_RE.test(r[2] || "") ? 1 : coreCells.has(c) && hash(k, 73) < 0.25 ? 2 : 0;
       perProv.set(o, (perProv.get(o) || 0) + 1);
     });
     mk.per = perProv;
@@ -125,6 +138,7 @@ export function install(app) {
     parks = { n: one.length, x: Float32Array.from(one, (r) => r[0]), y: Float32Array.from(one, (r) => r[1]), name: one.map((r) => r[2]) };
     app.requestDraw();
   }, () => null));
+  const NIGHT_RE = /chợ đêm|night ?market|phố đêm/i;
   // lon/lat of a map point (for its own sun), stored on o
   function lonlatOf(x, y, o = {}) { const [lo, la] = mapToLonLat(x, y); o.lon = lo; o.lat = la; return o; }
 
@@ -158,14 +172,23 @@ export function install(app) {
     swifts = spots.slice(0, 14).map((s) => lonlatOf(s.x, s.y, { ...s, el: 0 }));
   }
   // commuters and lamps from the 63 cities: start points on the city's footprint (its former province's hexes)
-  const cityEl = new Float32Array(cities.length), cityLL = cities.map((c) => lonlatOf(c.x, c.y));
+  const cityEl = new Float32Array(cities.length), cityDark = new Float32Array(cities.length), cityLL = cities.map((c) => lonlatOf(c.x, c.y));
+  const coreCells = new Set();
+  let core = null; // a city's core hexes {n, x, y, city, rank, cell}: night street food and evening walkers
   function buildCities() {
     const cx = [], cy = [], ex = [], ey = [], ph = [], sp = [], ci = [], rk = [];
+    const kx = [], ky = [], kc = [], kr = [], kcell = [];
     const lx = [], ly = [], lth = [], lph = [], lc = [], lrk = [];
     cities.forEach((c, i) => {
       const urb = c.population * (c.urban || 0.2);
       const fp = (c.footprint || []).filter((k) => k >= 0).sort((a, b) => Math.hypot(grid.cx(a) - c.x, grid.cy(a) - c.y) - Math.hypot(grid.cx(b) - c.x, grid.cy(b) - c.y));
       if (!fp.length) fp.push(c.cell);
+      const ncore = Math.max(3, Math.min(10, Math.round(Math.sqrt(urb) / 150)));
+      for (let j = 0; j < Math.min(ncore, fp.length); j++) {
+        const h = fp[j];
+        if (h < 0 || coreCells.has(h) || w.water[h]) continue;
+        coreCells.add(h); kx.push(grid.cx(h)); ky.push(grid.cy(h)); kc.push(i); kr.push(hash(h, 301)); kcell.push(h);
+      }
       const nc = Math.max(3, Math.min(36, Math.round(Math.sqrt(urb) / 60)));
       for (let j = 0; j < nc; j++) {
         const s = fp[Math.min(fp.length - 1, Math.floor(hash(i, j * 3) ** 1.6 * Math.min(fp.length, 60)))];
@@ -185,26 +208,33 @@ export function install(app) {
     commuters = { n: cx.length, sx: F(cx), sy: F(cy), ex: F(ex), ey: F(ey), ph: F(ph), sp: F(sp), city: Uint8Array.from(ci), rank: F(rk),
       south: Uint8Array.from(ci, (i) => (cityLL[i].lat < SOUTH_LAT ? 1 : 0)) };
     lamps = { n: lx.length, x: F(lx), y: F(ly), thr: F(lth), ph: F(lph), city: Uint8Array.from(lc), rank: F(lrk) };
+    core = { n: kx.length, x: F(kx), y: F(ky), city: Uint8Array.from(kc), rank: F(kr), cell: Int32Array.from(kcell),
+      south: Uint8Array.from(kc, (i) => (cityLL[i].lat < SOUTH_LAT ? 1 : 0)) };
   }
   buildCities();
 
 
   // --- the clock: recomputed when the (simulated) minute changes ---------------------------------------------------------
   let key = NaN;
-  const T = { h: 12, exercise: 0, m: 1, y: 2026, ms: 0, market: 0, floating: 0, field: 0, rush: 0, dir: 1, stages: [], fests: [], ram: false, hoiAnNight: 0, era: "car" };
+  const T = { h: 12, exercise: 0, m: 1, y: 2026, ms: 0, market: 0, floating: 0, field: 0, rush: 0, dir: 1, stages: [], fests: [], ram: false, hoiAnNight: 0, era: "car",
+    night: 0, food: 0, walk: 0 };
+  const festDark = new Float32Array(64);
   function update() {
     const ms = now(), k = Math.floor(ms / 6e4);
     T.era = eraOf(app.timeline?.year);
     if (k === key) return;
     key = k;
     const p = vnParts(ms);
-    Object.assign(T, { ms, h: p.h, m: p.m, y: p.y, exercise: exerciseLevel(p.h), market: marketLevel(p.h), floating: floatingLevel(p.h), field: fieldLevel(p.h) });
-    const r = rush(p.h); T.rush = r.level; T.dir = r.dir;
+    const hf = p.h; // (with its minutes)
+    Object.assign(T, { ms, h: p.h, m: p.m, y: p.y, exercise: exerciseLevel(hf), market: marketLevel(hf), floating: floatingLevel(hf), field: fieldLevel(hf),
+      night: nightMarketLevel(hf), food: streetFoodLevel(hf), walk: eveningWalkLevel(hf) });
+    const r = rush(hf); T.rush = r.level; T.dir = r.dir;
     T.stages = rice ? rice.regions.map((g) => riceStage(g.seasons, p.m)) : [];
     T.fests = festivalsOn(S?.festivals, ms);
     T.ram = lunarDay(ms) === 15;
     const st = sunState(ms);
-    cityLL.forEach((c, i) => { cityEl[i] = elevationAt(c.lat, c.lon, st); });
+    cityLL.forEach((c, i) => { cityEl[i] = elevationAt(c.lat, c.lon, st); cityDark[i] = smooth(2, -5, cityEl[i]); });
+    T.fests.forEach((fe, i) => { if (i < 64) { const [lo, la] = mapToLonLat(fe.x, fe.y); festDark[i] = smooth(2, -5, elevationAt(la, lo, st)); } });
     for (const b of birds || []) b.el = elevationAt(b.lat, b.lon, st);
     for (const s of swifts || []) s.el = elevationAt(s.lat, s.lon, st);
     T.hoiAnNight = hoiAn ? Math.max(0, Math.min(1, (-elevationAt(hoiAn.lat, hoiAn.lon, st) - 1) / 5)) : 0;
@@ -232,10 +262,20 @@ export function install(app) {
     }
     ctx.globalAlpha = 1;
   }
+  // soft lamp light (radial glow sprite, flows/pulse.js) under the stalls and people: preallocated, drawn before the rects
+  const GCAP = 800, glx = new Float32Array(GCAP), gly = new Float32Array(GCAP), glr = new Float32Array(GCAP), gla = new Float32Array(GCAP);
+  let ng = 0;
+  const glow = (x, y, r, a) => { if (ng < GCAP && a > 0.03) { glx[ng] = x; gly[ng] = y; glr[ng] = r; gla[ng++] = a; } };
+  function flushGlow(ctx) {
+    if (!ng) return;
+    const img = glowSprite("#ffc95c");
+    for (let i = 0; i < ng; i++) { ctx.globalAlpha = Math.min(1, gla[i]); ctx.drawImage(img, glx[i] - glr[i], gly[i] - glr[i], 2 * glr[i], 2 * glr[i]); }
+    ctx.globalAlpha = 1;
+  }
   // hit targets of the last frame
   const hx = new Float32Array(HITS), hy = new Float32Array(HITS), hk = new Uint8Array(HITS), hr = new Int32Array(HITS);
   let nh = 0, hitR = 0;
-  const KIND = ["farmer", "herder", "trader", "commuter", "festival", "lantern", "egret", "swift", "floating", "exercise"];
+  const KIND = ["farmer", "herder", "trader", "commuter", "festival", "lantern", "egret", "swift", "floating", "exercise", "nightmarket", "streetfood", "walker"];
   const hit = (x, y, kind, ref) => { if (nh < HITS) { hx[nh] = x; hy[nh] = y; hk[nh] = kind; hr[nh++] = ref; } };
 
   // --- sprites --------------------------------------------------------------------------------------------------------------
@@ -262,33 +302,44 @@ export function install(app) {
   // a person in look lk (LK index) with colour draw sd (0..1); far: a nón lá speck; between PERSON_RPX and DETAIL_RPX
   // only the body and the head
   // (dx, dy): the way they walk (0, 0 = standing, facing the viewer; mv false = standing facing that way)
-  function person(x, y, lk, sd, a, kind, ref, placed = false, dx = 0, dy = 0, mv = true) {
-    if (Rpx < PERSON_RPX) { rect(x - px * 0.6, y - px * 0.6, px * 1.2, px * 1.2, HAT, 0.8 * a); return; }
+  // pose: an atlas pose kind ("plant", "reap": variant 0 nón lá, 1 áo bà ba) shown in frame pf when the look has it; the
+  // vector figure bobs with the frame instead. The speck and the figure cross-fade over 8–10 px, vector and sprite over
+  // 12–15 px.
+  function person(x, y, lk, sd, a, kind, ref, placed = false, dx = 0, dy = 0, mv = true, pose = null, pf = 0) {
+    if (lodU < 1) {
+      rect(x - px * 0.6, y - px * 0.6, px * 1.2, px * 1.2, HAT, 0.8 * a * (1 - lodU));
+      if (lodU <= 0) return;
+      a *= lodU;
+    }
     if (!placed && !free(x, y)) return;
+    hit(x, y, kind, ref);
     if (spr) {
-      const id = lk === NONLA && kind === 2 && sd < 0.35 ? "vendor" : lk === AODAI && sd > 0.6 ? "aodai_red" : LOOK_SPRITE[lk];
-      Q.push(id, 0, dx, dy, mv && (dx || dy) ? TM * (ELDER.has(lk) ? 0.7 : 1) + sd * 5 : NaN, x, y + ps * 0.9, ps * M_U, qa(a));
-      hit(x, y, kind, ref);
-      return;
+      const pv = pose && (lk === NONLA || lk === BABA) ? (lk === BABA ? 1 : 0) : -1;
+      const id = pv >= 0 ? pose : lk === NONLA && kind === 2 && sd < 0.35 ? "vendor" : lk === AODAI && sd > 0.6 ? "aodai_red" : LOOK_SPRITE[lk];
+      const tt = pv >= 0 ? pf + 0.5 : mv && (dx || dy) ? TM * (ELDER.has(lk) ? 0.7 : 1) + sd * 5 : NaN;
+      qp(id, pv >= 0 ? pv : 0, dx, dy, tt, x, y + ps * (pv >= 0 ? 0.9 + 0.1 * pf : 0.9), ps * M_U, a * sprU); // (a worker dips with the stroke: reads at 10 px)
+      if (sprU >= 1) return;
+      a *= 1 - sprU;
     }
     const L = LK[lk], q = ps * L.scale, sc = L.s[Math.floor(sd * L.s.length) % L.s.length], R0 = L.rects, nr = R0.length;
-    const y0 = y + ps - q; // feet on the same line whatever the height
+    const y0 = y + ps - q + (pose ? pf * q * 0.18 : 0); // feet on the same line whatever the height (a bending worker dips)
     const mid = Rpx < DETAIL_RPX ? 0 : Rpx < LOOK_RPX ? 1 : 9; // LOD: body and head, then one more part, then all of them
     for (let i = 0; i < nr; i++) {
       if (i && i < nr - 1 && i > mid) continue;
       const r = R0[i];
       rect(x + r[0] * q, y0 + r[1] * q, r[2] * q, r[3] * q, r[4] < 0 ? sc : r[4], a);
     }
-    hit(x, y, kind, ref);
   }
 
   // --- the frame ------------------------------------------------------------------------------------------------------------
   let shown = false, festShown = false;
   const Q = spriteQueue(4000);
   let spr = false, TM = 0; // sprites this frame; the clock
-  const qa = (a) => Math.min(1, Math.ceil(a * 8 - 0.01) / 4); // alpha in 4 bands, twice the level (a sprite half seen through reads as murky), so the queue rarely switches
+  let lodU = 1, sprU = 1, atlasT0 = -1; // cross-fades: speck → figure (8–10 px), vector → sprite (12–15 px, and as the atlas arrives)
+  const qa = (a) => Math.min(1, Math.ceil(a * 16 - 0.01) / 8); // alpha in 8 bands, twice the level (a sprite half seen through reads as murky), so the queue rarely switches
+  const qp = (id, v, dx, dy, t, x, y, u, a) => { if (a > 0.03) Q.push(id, v, dx, dy, t, x, y, u, qa(a)); };
   function frame(ctx, cam, f, tm) {
-    n = 0; nh = 0; head.fill(-1); Q.clear(); TM = tm;
+    n = 0; nh = 0; ng = 0; head.fill(-1); Q.clear(); TM = tm;
     shown = false; festShown = false;
     if (!anyOn) return;
     ensure();
@@ -297,6 +348,9 @@ export function install(app) {
     ps = Math.min(9, Math.max(2.4, Rpx * 0.12)) * px;
     hitR = Math.max(ps, 7 * px);
     spr = Rpx >= SPRITE_RPX && atlasReady(app);
+    if (spr && atlasT0 < 0) atlasT0 = tm;
+    lodU = smooth(PERSON_RPX, PERSON_RPX + 2, Rpx);
+    sprU = spr ? smooth(SPRITE_RPX, SPRITE_RPX + 3, Rpx) * Math.min(1, (tm - atlasT0) / 0.8) : 0;
     const v = cam.view(), pad = R;
     B = Math.max(12, ps * s * 3); ox = v.x0; oy = v.y0;
     bw = Math.ceil(f.cssW / B) + 1; bh = Math.ceil(f.cssH / B) + 1;
@@ -309,7 +363,8 @@ export function install(app) {
     if (!still) {
       if (on.exercise && T.exercise > 0.02 && Rpx >= DETAIL_RPX) { ensureParks(); if (parks) exercise(inV, tm); }
       if (on.fields && rice && T.field > 0.02) fields(inV, tm, lp);
-      if (on.markets && (T.market > 0.02 || T.floating > 0.02)) { ensureMarkets(); if (mk) markets(inV, tm, lp); }
+      if ((on.markets && (T.market > 0.02 || T.floating > 0.02)) || (on.night && T.night > 0.02)) { ensureMarkets(); if (mk) markets(inV, tm, lp); }
+      if (on.night && (T.food > 0.02 || T.walk > 0.02)) { if (T.walk > 0.02 && Rpx >= DETAIL_RPX) ensureParks(); nightLife(inV, tm, lp); }
       if (on.commute && T.rush > 0.02) commute(inV, tm, lp);
       if (on.lamps) lampsDraw(inV, tm, lp);
       if (on.birds) birdsDraw(ctx, inV, tm);
@@ -317,13 +372,14 @@ export function install(app) {
       shown = n > 0;
     }
     if (on.festivals && T.fests.length) festivals(inV, still ? 0.35 : tm);
+    flushGlow(ctx);
     flush(ctx);
     Q.flush(ctx);
     if (festShown) rings(ctx, inV, still ? 0.35 : tm, still);
     const far = still ? 0 : farAmount(Rpx);
     if (far > 0) {
       if (on.fields && rice) ripples(ctx, cam, f, tm, far, inV);
-      if (on.markets) cityPulse(ctx, cam, f, tm, far);
+      if (on.markets || on.night) cityPulse(ctx, cam, f, tm, far);
     }
   }
 
@@ -358,104 +414,206 @@ export function install(app) {
   // Cities by day: a warm glow over each of the 63 cities breathing with the market hours, bigger for more town
   // dwellers (cities.json urban population); it hands over to the street lights as each city's own sun sets.
   function cityPulse(ctx, cam, f, tm, far) {
-    const lvl = 0.35 + 0.65 * T.market;
+    const lvl = on.markets ? 0.35 + 0.65 * T.market : 0, nl = on.night ? Math.max(T.food, T.night) : 0; // by day the markets, by night the night life
     const s = cam.scale, dpr = f.dpr, img = glowSprite("#ffc95c"), k0 = Math.min(1, Math.sqrt(cam.w / 1100)), v = cam.view();
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     for (let i = 0; i < cities.length; i++) {
-      const c = cities[i], day = Math.max(0, Math.min(1, (cityEl[i] + 2) / 8));
-      if (day <= 0 || c.x < v.x0 || c.x > v.x1 || c.y < v.y0 || c.y > v.y1) continue;
+      const c = cities[i], day = Math.max(0, Math.min(1, (cityEl[i] + 2) / 8)), amt = Math.max(day * lvl, cityDark[i] * nl * 0.9);
+      if (amt <= 0.01 || c.x < v.x0 || c.x > v.x1 || c.y < v.y0 || c.y > v.y1) continue;
       const g = (4 + Math.sqrt(c.population * (c.urban || 0.2)) / 160) * k0 * (0.92 + 0.12 * Math.sin(tm * 1.4 + i));
       const x = cam.w / 2 + (c.x - cam.x) * s, y = cam.h / 2 + (c.y - cam.y) * s;
-      ctx.globalAlpha = Math.sqrt(far) * day * lvl * 0.42 * (0.7 + 0.3 * Math.sin(tm * 1.4 + i * 1.7));
+      ctx.globalAlpha = Math.sqrt(far) * amt * 0.42 * (0.7 + 0.3 * Math.sin(tm * 1.4 + i * 1.7));
       ctx.drawImage(img, x - g, y - g, 2 * g, 2 * g);
       shown = true;
     }
     ctx.globalAlpha = 1;
   }
 
+  // a buffalo (vector fallback): body, and the head down at the grass or up
+  function buffaloVec(x, y, down, a) {
+    rect(x - ps * 0.9, y - ps * 0.35, ps * 1.8, ps * 0.8, DARK, a);
+    rect(x + ps * 0.8, y - ps * (down ? -0.15 : 0.55), ps * 0.5, ps * 0.45, DARK, a);
+  }
+  const PP = { p: 0, d: 1 }, FL = { leg: 0, p: 0, fly: false, alt: 0 }; // (written in place, no allocation per frame)
   function fields(inV, tm, lp) {
-    const nat = Rpx < PERSON_RPX, dens = (nat ? 0.3 : Rpx < DETAIL_RPX ? 0.7 : 1) * lp, per = nat ? 1 : Rpx < DETAIL_RPX ? 2 : 4;
+    const dens = ramp(Rpx, 6, 18, 0.3, 1) * lp, per = ramp(Rpx, 6, 20, 1, 4), dA = smooth(DETAIL_RPX - 3, DETAIL_RPX, Rpx);
     const a0 = T.field;
     for (let k = 0; k < rice.n; k++) {
-      if (rice.rank[k] >= dens) continue;
+      const fr = fadeRank(rice.rank[k], dens, 0.08);
+      if (fr <= 0) continue;
       const x0 = rice.x[k], y0 = rice.y[k];
       if (!inV(x0, y0)) continue;
-      const reg = rice.reg[k], work = WORK[T.stages[reg]] || "fallow", ph = rice.ph[k];
+      const reg = rice.reg[k], work = WORK[T.stages[reg]] || "fallow", ph = rice.ph[k], af = a0 * fr;
       // between crops: duck herds on the southern stubble, buffalo on the northern dykes (and ploughing at planting)
       const herd = reg === 1 ? work === "fallow" || work === "harvest" : work === "fallow" || work === "planting";
-      if (herd && rice.rank[k] < 0.3 * lp) {
-        const south = reg === 1, cxh = x0 + Math.cos(tm * 0.05 + ph) * 0.35 * R, cyh = y0 + Math.sin(tm * 0.05 + ph) * 0.25 * R;
-        if (nat) rect(cxh - px, cyh - px, 2 * px, 2 * px, south ? WHITE : DARK, 0.85 * a0);
-        else if (spr) { // a duck flock or two buffalo, walking slowly round, and their herder
-          const hdx = -Math.sin(tm * 0.05 + ph), hdy = Math.cos(tm * 0.05 + ph) * 0.71;
-          if (south) Q.push("ducks", 0, hdx, hdy, tm + ph, cxh, cyh, ps * M_U, qa(a0));
-          else for (let j = 0; j < 2; j++) Q.push("buffalo", 0, hdx, hdy, tm * 0.6 + j * 0.4 + ph, cxh + (j ? ps * 1.6 : 0), cyh + (j ? ps * 0.5 : 0), ps * M_U, qa(a0));
-          const e = env(cxh, cyh, south);
-          person(cxh + 0.1 * R, cyh + 0.06 * R, lookFor("field", hash(k, 5), hash(k, 6), e), hash(k, 7), a0, 1, k, false, hdx, hdy);
-        } else {
-          const m = south ? 9 : 2;
-          for (let j = 0; j < m; j++) {
-            const ang = hash(k, j) * 6.283, rr = (south ? 0.12 : 0.06) * R * Math.sqrt(hash(j, k));
-            const bx = cxh + Math.cos(ang) * rr + Math.sin(tm * 2 + j) * 0.01 * R, by = cyh + Math.sin(ang) * rr;
-            if (south) rect(bx - ps * 0.22, by - ps * 0.18, ps * 0.44, ps * 0.36, WHITE, a0);
-            else rect(bx - ps * 0.9, by - ps * 0.35, ps * 1.8, ps * 0.8, DARK, a0);
+      const ha = herd ? af * fadeRank(rice.rank[k], 0.3 * lp, 0.04) : 0;
+      if (ha > 0) {
+        const south = reg === 1;
+        if (lodU < 1) rect(x0 - px, y0 - px, 2 * px, 2 * px, south ? WHITE : DARK, 0.85 * ha * (1 - lodU));
+        if (lodU > 0 && south) { // a duck flock walking slowly round, and its herder
+          const cxh = x0 + Math.cos(tm * 0.05 + ph) * 0.35 * R, cyh = y0 + Math.sin(tm * 0.05 + ph) * 0.25 * R;
+          const hdx = -Math.sin(tm * 0.05 + ph), hdy = Math.cos(tm * 0.05 + ph) * 0.71, al = ha * lodU;
+          if (spr) qp("ducks", 0, hdx, hdy, tm + ph, cxh, cyh, ps * M_U, al * sprU);
+          const va = spr ? al * (1 - sprU) : al;
+          if (va > 0.02) for (let j = 0; j < 9; j++) {
+            const ang = hash(k, j) * 6.283, rr = 0.12 * R * Math.sqrt(hash(j, k));
+            const bx = cxh + Math.cos(ang) * rr + Math.sin(tm * 2 + j) * 0.01 * R, by = cyh + Math.sin(ang) * rr + Math.abs(Math.sin(tm * 3 + j)) * 0.006 * R;
+            rect(bx - ps * 0.22, by - ps * 0.18, ps * 0.44, ps * 0.36, WHITE, va);
           }
-          const e = env(cxh, cyh, south);
-          person(cxh + 0.1 * R, cyh + 0.06 * R, lookFor("field", hash(k, 5), hash(k, 6), e), hash(k, 7), a0, 1, k);
+          person(cxh + 0.1 * R, cyh + 0.06 * R, lookFor("field", hash(k, 5), hash(k, 6), env(cxh, cyh, true)), hash(k, 7), ha, 1, k, false, hdx, hdy);
+        } else if (lodU > 0) { // two buffalo grazing along a dyke: head down, up to chew, a few steps on (and back)
+          const th = ph, ux = Math.cos(th), uy = Math.sin(th) * 0.6, Ld = 0.5 * R, al = ha * lodU;
+          let fx = 0, fy = 0;
+          for (let j = 0; j < 2; j++) {
+            const tj = tm + ph * 16 + j * 5.3, st = grazeState(tj);
+            pingPong(grazeWalk(tj) * 0.05 * R, Ld, PP);
+            const bx = x0 + (PP.p - 0.5) * Ld * ux - uy * j * ps * 1.3, by = y0 + 0.15 * R + (PP.p - 0.5) * Ld * uy + ux * j * ps * 0.6;
+            const hdx = ux * PP.d, hdy = uy * PP.d;
+            if (spr) {
+              if (st === 2) qp("buffalo", 0, hdx, hdy, tm * 0.6 + j * 0.4 + ph, bx, by, ps * M_U, al * sprU);
+              else qp("buffalo_graze", 0, hdx, hdy, st + 0.5, bx, by, ps * M_U, al * sprU);
+            }
+            const va = spr ? al * (1 - sprU) : al;
+            if (va > 0.02) buffaloVec(bx, by, st === 0, va);
+            if (!j) { fx = bx; fy = by; }
+          }
+          // the herder (often a child in the stories; here any field look) standing by, facing the herd
+          person(fx - uy * 0.12 * R, fy + ux * 0.08 * R, lookFor("field", hash(k, 5), hash(k, 6), env(fx, fy, false)), hash(k, 7), ha, 1, k, false, uy, -ux, false);
         }
       }
       if (work === "fallow") continue;
-      const m = work === "tending" ? (rice.rank[k] < 0.4 ? 1 : 0) : per;
+      const tending = work === "tending", m = tending ? (rice.rank[k] < 0.4 ? 1 : 0) : Math.ceil(per);
       const ry0 = y0 + (hash(k, 3) - 0.5) * 0.7 * R;
+      // transplanters bend and reach (walking slowly backwards), reapers swing sickles; tending: weeding, bent, or walking the dyke
+      const pose = work === "planting" ? "plant" : work === "harvest" ? "reap" : hash(k, 9) < 0.5 ? "plant" : null;
       for (let j = 0; j < m; j++) {
-        // a row of workers moving slowly along the field (transplanters walk backwards, reapers forwards)
-        const bx = x0 + (j - (m - 1) / 2) * 0.17 * R + Math.sin(tm * 0.12 + ph + j * 0.4) * 0.12 * R;
-        const by = ry0 + Math.sin(tm * 1.6 + j * 1.3 + ph) * 0.012 * R;
-        person(bx, by, lookFor("field", hash(k, j + 8), hash(j + 8, k), env(bx, by, reg === 1)), hash(k * 3, j), a0, 0, k, false, Math.cos(tm * 0.12 + ph + j * 0.4), 0.4, false);
+        const aj = af * (tending ? 1 : fadeCount(j, per));
+        const bx = x0 + (j - (m - 1) / 2) * 0.17 * R + Math.sin(tm * 0.05 + ph + j * 0.4) * 0.1 * R;
+        const by = ry0 + (pose ? 0 : Math.sin(tm * 1.6 + j * 1.3 + ph) * 0.012 * R);
+        person(bx, by, lookFor("field", hash(k, j + 8), hash(j + 8, k), env(bx, by, reg === 1)), hash(k * 3, j), aj, 0, k, false,
+          pose ? (work === "planting" ? -1 : 1) : Math.cos(tm * 0.05 + ph + j * 0.4), 0.4, false, pose, workFrame(tm, hash(k, j + 50), work === "harvest" ? 1.6 : 1.1));
       }
-      if (work === "harvest" && Rpx >= DETAIL_RPX) {
-        for (let j = 0; j < 3; j++) rect(x0 + (hash(k, j + 20) - 0.5) * 0.9 * R, y0 + (hash(j + 20, k) - 0.3) * 0.6 * R, 0.05 * R, 0.07 * R, GOLD, 0.95); // sheaves
+      if (work === "harvest" && dA > 0) {
+        for (let j = 0; j < 3; j++) rect(x0 + (hash(k, j + 20) - 0.5) * 0.9 * R, y0 + (hash(j + 20, k) - 0.3) * 0.6 * R, 0.05 * R, 0.07 * R, GOLD, 0.95 * dA * fr); // sheaves
         if (rice.rank[k] > 0.35) continue;
         const dx = x0 + (hash(k, 31) - 0.7) * 0.6 * R, dy = y0 + (hash(31, k) - 0.5) * 0.7 * R; // rice drying on a yard
-        rect(dx, dy, Math.min(0.4 * R, 26 * px), Math.min(0.12 * R, 8 * px), GOLD, 0.9);
-        person(dx + 0.2 * R + Math.sin(tm * 0.9 + ph) * 0.15 * R, dy - 0.02 * R, lookFor("field", hash(k, 33), hash(33, k), env(dx, dy, reg === 1)), hash(k, 34), a0, 0, k, false, Math.cos(tm * 0.9 + ph), 0);
+        rect(dx, dy, Math.min(0.4 * R, 26 * px), Math.min(0.12 * R, 8 * px), GOLD, 0.9 * dA * fr);
+        person(dx + 0.2 * R + Math.sin(tm * 0.9 + ph) * 0.15 * R, dy - 0.02 * R, lookFor("field", hash(k, 33), hash(33, k), env(dx, dy, reg === 1)), hash(k, 34), af * dA, 0, k, false, Math.cos(tm * 0.9 + ph), 0);
+        // a carrier taking sheaves on a pole from the reapers to the yard, and walking back for more
+        const cx0 = x0, cy0 = ry0, Lc = Math.hypot(dx - cx0, dy - cy0) || 1;
+        pingPong(tm * 0.03 * R + ph * R, Lc, PP);
+        const cx = cx0 + (dx - cx0) * PP.p, cy = cy0 + (dy - cy0) * PP.p, cdx = (dx - cx0) * PP.d, cdy = (dy - cy0) * PP.d, ca = af * dA;
+        if (PP.d > 0) { // loaded on the way to the yard: the carrier sprite, or the vector figure with a sheaf each side
+          if (spr) qp("carry", 0, cdx, cdy, tm + ph, cx, cy + ps * 0.9, ps * M_U, ca * sprU * lodU);
+          const sv = spr, va = sv ? ca * (1 - sprU) : ca;
+          spr = false;
+          person(cx, cy, NONLA, 0.2, va, 0, k, false, cdx, cdy);
+          spr = sv;
+          if (va * lodU > 0.08) { rect(cx - ps * 0.9, cy + ps * 0.1, ps * 0.35, ps * 0.6, GOLD, va * lodU); rect(cx + ps * 0.55, cy + ps * 0.1, ps * 0.35, ps * 0.6, GOLD, va * lodU); }
+        } else person(cx, cy, NONLA, 0.2, ca, 0, k, false, cdx, cdy);
       }
     }
   }
 
   function markets(inV, tm, lp) {
-    const nat = Rpx < 6, per = Rpx < 14 ? 2 : Rpx < 30 ? 4 : 6, dens = (nat || Rpx < 14 ? 0.5 : 1) * lp;
+    const per = ramp(Rpx, 10, 30, 2, 6), dens = ramp(Rpx, 10, 16, 0.5, 1) * lp, dotA = 1 - smooth(5, 7, Rpx), stA = smooth(13, 16, Rpx);
     for (let k = 0; k < mk.n; k++) {
-      const fl = mk.float[k], lvl = fl ? T.floating : T.market;
-      if (lvl < 0.02 || (!fl && mk.rank[k] >= dens)) continue;
+      const fl = mk.float[k], nm = mk.night[k];
+      const day = !on.markets ? 0 : fl ? T.floating : nm === 1 ? 0 : T.market, nite = on.night && nm ? T.night : 0;
+      const lvl = Math.max(day, nite);
+      if (lvl < 0.02) continue;
+      const fr = fl || nm === 1 ? 1 : fadeRank(mk.rank[k], dens, 0.08);
+      if (fr <= 0) continue;
       const x0 = mk.x[k], y0 = mk.y[k];
       if (!inV(x0, y0)) continue;
-      const ph = mk.ph[k];
-      if (nat) { // a warm dot breathing with the crowd
-        const z = fl ? 2.4 : 1.6;
-        rect(x0 - z * px / 2, y0 - z * px / 2, z * px, z * px, fl ? ORANGE : WARM, lvl * (0.5 + 0.45 * Math.sin(tm * 1.7 + ph)));
-        continue;
+      const ph = mk.ph[k], night = nite > day, la = lvl * fr;
+      if (dotA > 0) { // far: a warm dot breathing with the crowd
+        const z = fl || night ? 2.4 : 1.6;
+        rect(x0 - z * px / 2, y0 - z * px / 2, z * px, z * px, fl || night ? ORANGE : WARM, la * dotA * (0.5 + 0.45 * Math.sin(tm * 1.7 + ph)));
+        if (dotA >= 1) continue;
       }
-      // two stalls at half the markets, and at about two per hex where many share one (a city centre would be a carpet of awnings)
-      const stalls = !fl && Rpx >= 14 && mk.rank[k] < Math.min(0.5, 2 * mk.share[k]) && free(x0, y0);
-      if (stalls && spr) for (let j = 0; j < 2; j++) { // (atlas)
-        Q.push("stall", k + j, 0, 0, NaN, x0 + (j - 0.5) * ps * 1.5, y0 + ps * 0.4, ps * M_U, 1);
-      } else if (stalls) for (let j = 0; j < 2; j++) { // two stall awnings (spaced like the people)
-        const aw = Math.min(0.14 * R, 9 * px), sx = x0 + (j - 0.5) * aw * 1.4, sy = y0; // (never wider than 9 css px)
-        rect(sx - aw / 2, sy - aw * 0.22, aw, aw * 0.44, j ? RED : BLUE, 0.85);
+      const pa = 1 - dotA;
+      // two stalls at half the markets (every night market), and at about two per hex where many share one (a city
+      // centre would be a carpet of awnings); at night under a lamp
+      const share = night ? Math.max(mk.share[k], 0.5) : mk.share[k];
+      const stalls = !fl && stA > 0 && (night || mk.rank[k] < Math.min(0.5, 2 * mk.share[k])) && free(x0, y0);
+      if (stalls) {
+        const sa = la * pa * stA;
+        if (night) glow(x0, y0, Math.min(0.35 * R, 22 * px), 0.55 * nite * sa);
+        for (let j = 0; j < 2; j++) {
+          if (spr) qp("stall", k + j, 0, 0, NaN, x0 + (j - 0.5) * ps * 1.5, y0 + ps * 0.4, ps * M_U, sa * sprU);
+          const va = spr ? sa * (1 - sprU) : sa;
+          const aw = Math.min(0.14 * R, 9 * px), sx = x0 + (j - 0.5) * aw * 1.4, sy = y0; // two awnings, spaced like the people (never wider than 9 css px)
+          if (va > 0.02) rect(sx - aw / 2, sy - aw * 0.22, aw, aw * 0.44, j ? RED : BLUE, 0.85 * va);
+          if (night) rect(sx - aw * 0.12, sy - aw * 0.6, aw * 0.24, aw * 0.3, j ? LRED : LAMP, sa * (0.8 + 0.2 * Math.sin(tm * 2.2 + j + ph))); // a lantern
+        }
       }
-      const m = Math.ceil(per * lvl * mk.share[k]);
-      for (let j = 0; j < m; j++) {
+      const xn = per * lvl * share;
+      for (let j = 0; j < Math.ceil(xn); j++) {
         const lk = fl ? 0 : lookFor("market", hash(k, j + 40), hash(j + 40, k), env(x0, y0, mk.south[k], mk.high[k]));
         const rr = (0.1 + 0.25 * hash(k, j)) * R, sp = (0.08 + 0.12 * hash(j, k)) * (j & 1 ? 1 : -1) * (ELDER.has(lk) ? 0.55 : 1), a = ph + j * 2.4 + tm * sp;
         const x = x0 + Math.cos(a) * rr, y = y0 + Math.sin(a) * rr * 0.7;
-        const mdx = -Math.sin(a) * sp, mdy = Math.cos(a) * 0.7 * sp;
-        if (fl && spr) { Q.push("sampan", j, mdx, mdy, tm + j, x, y, ps * 2.6, qa(lvl)); if (Rpx >= PERSON_RPX) hit(x, y, 8, k); }
-        else if (fl) { // a sampan with its produce
-          rect(x - ps * 1.1, y - ps * 0.25, ps * 2.2, ps * 0.5, HULL, lvl);
-          rect(x - ps * 0.3, y - ps * 0.6, ps * 0.6, ps * 0.4, j % 2 ? GRN : YEL, lvl);
+        const mdx = -Math.sin(a) * sp, mdy = Math.cos(a) * 0.7 * sp, aj = fr * pa * Math.min(1, lvl * 1.5) * fadeCount(j, xn);
+        if (fl) { // a sampan with its produce
+          if (spr) qp("sampan", j, mdx, mdy, tm + j, x, y, ps * 2.6, aj * sprU);
+          const va = spr ? aj * (1 - sprU) : aj;
+          if (va > 0.02) { rect(x - ps * 1.1, y - ps * 0.25, ps * 2.2, ps * 0.5, HULL, va); rect(x - ps * 0.3, y - ps * 0.6, ps * 0.6, ps * 0.4, j % 2 ? GRN : YEL, va); }
           if (Rpx >= PERSON_RPX) hit(x, y, 8, k);
-        } else person(x, y, lk, hash(j, k + 42), lvl, 2, k, false, mdx, mdy);
+        } else person(x, y, lk, hash(j, k + 42), aj, night ? 10 : 2, k, false, mdx, mdy);
+      }
+    }
+  }
+
+  // the evening in a city's core hexes: street food under lamps, people strolling along the street and round the parks
+  function nightLife(inV, tm, lp) {
+    const Cc = core, food = T.food, walk = T.walk, dotA = 1 - smooth(5, 7, Rpx), stA = smooth(13, 16, Rpx), nw = ramp(Rpx, 8, 24, 2, 5) * walk * lp;
+    for (let k = 0; k < Cc.n; k++) {
+      const x0 = Cc.x[k], y0 = Cc.y[k];
+      if (!inV(x0, y0)) continue;
+      const ci = Cc.city[k], dark = cityDark[ci], fa = food * fadeRank(Cc.rank[k], 0.85 * lp, 0.1), ph = Cc.rank[k] * 6.283;
+      if (dotA > 0 && fa > 0) rect(x0 - 0.8 * px, y0 - 0.8 * px, 1.6 * px, 1.6 * px, ORANGE, fa * dotA * (0.35 + 0.5 * dark) * (0.6 + 0.4 * Math.sin(tm * 1.5 + ph)));
+      if (dotA >= 1) continue;
+      const pa = 1 - dotA;
+      if (fa > 0.02) { // a street-food stall with its lamp, people round its low tables
+        const sx = x0 + (hash(k, 302) - 0.5) * 0.5 * R, sy = y0 + (hash(302, k) - 0.5) * 0.4 * R, sa = fa * pa;
+        const g = Math.min(0.22 * R, 14 * px);
+        if (dark > 0.05) glow(sx, sy, g * 1.3, 0.5 * sa * dark);
+        if (stA > 0 && free(sx, sy)) {
+          if (spr) qp("stall", k, 0, 0, NaN, sx, sy + ps * 0.4, ps * M_U, sa * stA * sprU);
+          const aw = Math.min(0.14 * R, 9 * px), va = spr ? sa * stA * (1 - sprU) : sa * stA;
+          if (va > 0.02) rect(sx - aw / 2, sy - aw * 0.22, aw, aw * 0.44, k & 1 ? RED : BLUE, 0.85 * va);
+          rect(sx - aw * 0.1, sy - aw * 0.62, aw * 0.2, aw * 0.26, LAMP, sa * stA * Math.max(0.4, dark) * (0.85 + 0.15 * Math.sin(tm * 3 + ph))); // the bulb
+        }
+        const nd = 4 * fa;
+        for (let j = 0; j < Math.ceil(nd); j++) { // diners and the cook, still, turning now and then
+          const an = hash(k, j + 310) * 6.283, rr = (0.07 + 0.06 * hash(j, k + 310)) * R;
+          const x = sx + Math.cos(an) * rr, y = sy + 0.04 * R + Math.sin(an) * rr * 0.6, turn = Math.sin(tm * 0.3 + j * 2 + ph) > 0.6 ? 1 : 0;
+          person(x, y, lookFor("market", hash(k, j + 320), hash(j + 320, k), env(x, y, Cc.south[k], false, true)), hash(j, k + 330), sa * fadeCount(j, nd), 11, ci, false,
+            turn ? 1 : sx - x, turn ? 0.3 : sy - y, false);
+        }
+      }
+      if (nw > 0.02) { // strollers along the hex's street, back and forth
+        const th = hash(k, 340) * Math.PI, ux = Math.cos(th), uy = Math.sin(th) * 0.6, Ls = 0.7 * R, off = (hash(340, k) - 0.5) * 0.3 * R;
+        for (let j = 0; j < Math.ceil(nw); j++) {
+          const sp = (0.012 + 0.008 * hash(k, j + 350)) * R;
+          pingPong(tm * sp + hash(j + 350, k) * 2 * Ls, Ls, PP);
+          const side = (j & 1 ? 1 : -1) * 0.03 * R;
+          const x = x0 + (PP.p - 0.5) * Ls * ux - uy * (off + side), y = y0 + (PP.p - 0.5) * Ls * uy + ux * (off + side);
+          person(x, y, lookFor("festival", hash(k, j + 360), hash(j + 360, k), env(x, y, Cc.south[k], false, true)), hash(j, k + 370), pa * fadeCount(j, nw) * Math.min(1, walk * 1.4), 12, ci, false, ux * PP.d, uy * PP.d);
+        }
+      }
+    }
+    if (!parks || walk < 0.02 || Rpx < DETAIL_RPX) return;
+    let np = 0;
+    for (let k = 0; k < parks.n && np < 60; k++) { // and round the OSM parks
+      const x0 = parks.x[k], y0 = parks.y[k];
+      if (!inV(x0, y0)) continue;
+      np++;
+      const rr = Math.max(0.1 * R, ps * 2.2) * 2.1, nj = 4 * walk;
+      for (let j = 0; j < Math.ceil(nj); j++) {
+        const wd = j & 1 ? 1 : -1, a = tm * 0.035 * wd + j * 1.7 + hash(k, j + 380) * 6.283;
+        const x = x0 + Math.cos(a) * rr, y = y0 + Math.sin(a) * rr * 0.6;
+        person(x, y, lookFor("festival", hash(k, j + 390), hash(j + 390, k), env(x, y, false, false, true)), hash(k, j + 391), fadeCount(j, nj) * Math.min(1, walk * 1.4), 12, -1, false, -Math.sin(a) * wd, Math.cos(a) * 0.6 * wd);
       }
     }
   }
@@ -463,13 +621,14 @@ export function install(app) {
   function commute(inV, tm, lp) {
     const C = commuters, nat = Rpx < PERSON_RPX, lvl = T.rush, car = T.era === "car", bike = T.era === "bicycle";
     for (let k = 0; k < C.n; k++) {
-      if (C.rank[k] >= lvl * lp) continue;
+      const fr = fadeRank(C.rank[k], lvl * lp, 0.08);
+      if (fr <= 0) continue;
       let p = (C.ph[k] + tm * C.sp[k]) % 1;
       if (T.dir < 0) p = 1 - p;
       const x = C.sx[k] + (C.ex[k] - C.sx[k]) * p, y = C.sy[k] + (C.ey[k] - C.sy[k]) * p;
       if (!inV(x, y)) continue;
-      const a = Math.min(1, p * 6, (1 - p) * 3);
-      if (nat) { rect(x - px * 0.7, y - px * 0.7, px * 1.4, px * 1.4, HAT, a); continue; }
+      const a = fr * Math.min(1, p * 6, (1 - p) * 3);
+      if (nat) { rect(x - px * 0.7, y - px * 0.7, px * 1.4, px * 1.4, HAT, a); continue; } // (from 8 px person() cross-fades its own speck)
       if (!free(x, y)) continue;
       if (spr) { // the vehicle and its rider(s) from the atlas
         const cdx = (C.ex[k] - C.sx[k]) * T.dir, cdy = (C.ey[k] - C.sy[k]) * T.dir, ck = C.rank[k] * 997 | 0;
@@ -481,23 +640,28 @@ export function install(app) {
           else if (kid) { id = hash(k, 203) < 0.55 ? "scooter" : "bicycle"; vv = id === "scooter" ? 3 : 1; } // on a parent's motorbike, or cycling
           else { id = hash(k, 207) < 0.5 ? "scooter" : "underbone"; vv = ck % 3; }
         }
-        Q.push(id, vv, cdx, cdy, tm + C.ph[k] * 7, x, y + ps * 0.5, ps * VEH_U, qa(a));
-        hit(x, y, 3, C.city[k]); continue;
+        qp(id, vv, cdx, cdy, tm + C.ph[k] * 7, x, y + ps * 0.5, ps * VEH_U, a * sprU);
+        hit(x, y, 3, C.city[k]);
+        if (sprU >= 1) continue;
       }
+      const av = spr ? a * (1 - sprU) * lodU : a * lodU;
       if (car && C.rank[k] < 0.15) { // a car in one of a few plain paints, its windows dark; now and then a city bus
         const bus = C.rank[k] < 0.012, cl = bus ? 3.4 : 1.8;
-        rect(x - ps * cl / 2, y - ps * 0.5, ps * cl, ps, bus ? YEL : CARP[k % CARP.length], a);
-        rect(x - ps * cl * 0.36, y - ps * 0.42, ps * cl * (bus ? 0.72 : 0.5), ps * 0.3, DARK, a);
+        rect(x - ps * cl / 2, y - ps * 0.5, ps * cl, ps, bus ? YEL : CARP[k % CARP.length], av);
+        rect(x - ps * cl * 0.36, y - ps * 0.42, ps * cl * (bus ? 0.72 : 0.5), ps * 0.3, DARK, av);
         hit(x, y, 3, C.city[k]); continue;
       }
       const lk = lookFor("commute", hash(k, 201), hash(k, 202), env(x, y, C.south[k], false, true));
       const kid = lk === SCHOOL, pillion = kid && !bike && Rpx >= DETAIL_RPX && hash(k, 203) < 0.55; // a child on the back of a parent's motorbike
       const cyc = bike || (kid && !pillion); // children ride bicycles to school
-      rect(x - ps * (cyc ? 0.5 : 0.6), y + ps * 0.55, ps * (cyc ? 1 : 1.2), ps * (cyc ? 0.18 : 0.32), DARK, a); // the bike under the rider
+      rect(x - ps * (cyc ? 0.5 : 0.6), y + ps * 0.55, ps * (cyc ? 1 : 1.2), ps * (cyc ? 0.18 : 0.32), DARK, av); // the bike under the rider
+      const sv = spr; spr = false; // (the vector rider only: its sprite is the vehicle's)
+      const ar = sv ? a * (1 - sprU) : a;
       if (pillion) {
-        person(x - ps * 0.45, y, lk, hash(k, 204), a, 3, C.city[k], true);
-        person(x + ps * 0.15, y, lookFor("commute", 0.5 + hash(k, 205) * 0.5, hash(k, 202), E), hash(k, 206), a, 3, C.city[k], true);
-      } else person(x, y, lk, hash(k, 204), a, 3, C.city[k], true);
+        person(x - ps * 0.45, y, lk, hash(k, 204), ar, 3, C.city[k], true);
+        person(x + ps * 0.15, y, lookFor("commute", 0.5 + hash(k, 205) * 0.5, hash(k, 202), E), hash(k, 206), ar, 3, C.city[k], true);
+      } else person(x, y, lk, hash(k, 204), ar, 3, C.city[k], true);
+      spr = sv;
     }
   }
 
@@ -509,18 +673,18 @@ export function install(app) {
       const x0 = parks.x[k], y0 = parks.y[k];
       if (!inV(x0, y0)) continue;
       shownP++;
-      const m = Math.ceil(9 * lvl);
+      const xm = 9 * lvl, m = Math.ceil(xm);
       const ring = Math.max(0.1 * R, ps * 2.2);
       for (let j = 0; j < m; j++) {
-        const a = (j / m) * 6.283 + hash(k, 90), sway = Math.sin(tm * 0.7 + j * 0.3) * ps * 0.25; // all moving together, slowly
+        const a = (j / 9) * 6.283 + hash(k, 90), sway = Math.sin(tm * 0.7 + j * 0.3) * ps * 0.25; // all moving together, slowly
         const x = x0 + Math.cos(a) * ring + sway, y = y0 + Math.sin(a) * ring * 0.6;
-        person(x, y, lookFor("exercise", hash(k, j + 91), hash(j + 91, k), env(x, y, false)), hash(k, j + 92), lvl, 9, k, true, x0 - x, y0 - y, false);
+        person(x, y, lookFor("exercise", hash(k, j + 91), hash(j + 91, k), env(x, y, false)), hash(k, j + 92), lvl * fadeCount(j, xm), 9, k, true, x0 - x, y0 - y, false);
       }
       for (let j = 0; j < Math.min(3, m - 1); j++) { // walkers on the path round it
         const a = tm * 0.04 * (j & 1 ? 1 : -1) + j * 2.1 + hash(k, j + 95) * 6.283, rr = ring * 2.1;
         const x = x0 + Math.cos(a) * rr, y = y0 + Math.sin(a) * rr * 0.6;
         const wd = j & 1 ? 1 : -1;
-        person(x, y, lookFor("exercise", hash(k, j + 96), hash(j + 96, k), env(x, y, false)), hash(k, j + 97), lvl, 9, k, false, -Math.sin(a) * wd, Math.cos(a) * 0.6 * wd);
+        person(x, y, lookFor("exercise", hash(k, j + 96), hash(j + 96, k), env(x, y, false)), hash(k, j + 97), lvl * fadeCount(j, xm - 1), 9, k, false, -Math.sin(a) * wd, Math.cos(a) * 0.6 * wd);
       }
     }
   }
@@ -529,49 +693,68 @@ export function install(app) {
     const Lm = lamps, z = (Rpx < 6 ? 1.3 : Rpx < 20 ? 1.8 : 2.4) * px, dens = (Rpx < 6 ? 0.6 : 1) * lp;
     for (let k = 0; k < Lm.n; k++) {
       const d = Lm.thr[k] - cityEl[Lm.city[k]]; // degrees the sun is below this lamp's switch-on point
-      if (d < 0 || Lm.rank[k] >= dens) continue;
+      if (d < 0 || Lm.rank[k] >= dens) continue; // (dens moves only with the zoom: 0.6 far out, 1 from 6 px)
       const x = Lm.x[k], y = Lm.y[k];
       if (!inV(x, y)) continue;
-      const flash = d < 0.35; // just switched on
+      const flash = d < 0.35 && T.h >= 12; // just switched on (in the evening; at dawn they fade out)
       const zz = flash ? z * 1.8 : z;
-      rect(x - zz / 2, y - zz / 2, zz, zz, LAMP, flash ? 1 : 0.55 + 0.4 * Math.sin(tm * 1.3 + Lm.ph[k]));
+      rect(x - zz / 2, y - zz / 2, zz, zz, LAMP, flash ? 1 : (0.55 + 0.4 * Math.sin(tm * 1.3 + Lm.ph[k])) * (T.h < 12 ? smooth(0, 0.8, d) : 1) * fadeRank(Lm.rank[k], dens, 0.06));
     }
   }
 
   function birdsDraw(ctx, inV, tm) {
-    // egrets: morning out to the paddies, evening back to the roost (while the sun is low at that flock)
-    const strokes = Rpx >= PERSON_RPX;
-    if (strokes) { ctx.beginPath(); }
+    // egret flocks by day: standing in the paddy, taking off in turn, a V across the sky, landing at the other end (a
+    // roost and a feeding paddy, back and forth, a leg every 30 s); they fade in at dawn and out at dusk at each flock
+    const strokes = Rpx >= PERSON_RPX, wz = Math.max(2.5 * px, 0.05 * R), gap = Math.max(0.09 * R, 4 * px);
+    if (strokes) ctx.beginPath();
     let any = false;
-    for (const b of birds || []) {
-      const morning = T.h < 12;
-      if (morning ? b.el < -1 || b.el > 14 : b.el < -3 || b.el > 12) continue;
-      const p = (b.ph + tm * 0.02) % 1, fa = Math.min(1, p * 8, (1 - p) * 8);
-      const [x0, y0, x1, y1] = morning ? [b.ax, b.ay, b.bx, b.by] : [b.bx, b.by, b.ax, b.ay];
-      const x = x0 + (x1 - x0) * p, y = y0 + (y1 - y0) * p - Math.sin(p * Math.PI) * 0.8 * R;
-      if (!inV(x, y)) continue;
-      const L = Math.hypot(x1 - x0, y1 - y0) || 1, ux = (x1 - x0) / L, uy = (y1 - y0) / L, gap = Math.max(0.09 * R, 4 * px);
+    for (let fi = 0; fi < (birds?.length || 0); fi++) {
+      const b = birds[fi], vis = smooth(-4, -1, b.el);
+      if (vis < 0.02) continue;
+      const L = Math.hypot(b.bx - b.ax, b.by - b.ay) || 1;
+      if (!inV((b.ax + b.bx) / 2, (b.ay + b.by) / 2) && !inV(b.ax, b.ay) && !inV(b.bx, b.by)) continue;
+      const u = tm / 30 + b.ph * 2;
       for (let i = 0; i < 7; i++) {
+        flock(u, i, FL);
+        const fwd = FL.leg === 0, x0 = fwd ? b.ax : b.bx, y0 = fwd ? b.ay : b.by, x1 = fwd ? b.bx : b.ax, y1 = fwd ? b.by : b.ay;
+        const ux = (x1 - x0) / L, uy = (y1 - y0) / L;
+        // the V in the air, scattered on the ground: blended over take-off and landing
+        const vf = smooth(0, 0.12, FL.p) * (1 - smooth(0.88, 1, FL.p));
         const back = Math.abs(i - 3) * gap, side = (i - 3) * gap * 0.8;
-        const bx = x - ux * back - uy * side, by = y - uy * back + ux * side;
-        if (!strokes) { rect(bx - px * 0.6, by - px * 0.6, px * 1.2, px * 1.2, WHITE, 0.9 * fa); continue; }
-        if (spr) { Q.push("egret", 0, ux, uy, tm + i * 0.23, bx, by, Math.max(2.5 * px, 0.05 * R) * 1.5, qa(0.95 * fa)); hit(bx, by, 6, 0); any = true; continue; }
-        const wz = Math.max(2.5 * px, 0.05 * R), flap = Math.sin(tm * 7 + i) * wz * 0.6;
-        ctx.moveTo(bx - wz, by - flap); ctx.lineTo(bx, by); ctx.lineTo(bx + wz, by - flap);
-        hit(bx, by, 6, 0);
+        const ga = hash(fi, i) * 6.283, gr = (0.05 + 0.1 * hash(i, fi)) * R, gx = Math.cos(ga) * gr, gy = Math.sin(ga) * gr * 0.6;
+        const ox = (-ux * back - uy * side) * vf + gx * (1 - vf), oy = (-uy * back + ux * side) * vf + gy * (1 - vf);
+        const bx = x0 + (x1 - x0) * FL.p + ox, by = y0 + (y1 - y0) * FL.p + oy - FL.alt * 0.8 * R;
+        if (!inV(bx, by)) continue;
+        if (!strokes) { if (FL.fly) rect(bx - px * 0.6, by - px * 0.6, px * 1.2, px * 1.2, WHITE, 0.9 * vis * vf); continue; }
+        const al = 0.95 * vis * lodU;
+        if (FL.fly) {
+          const glide = FL.alt > 0.6 && Math.sin(tm * 0.8 + i) > 0.3; // flapping, with glides high up; wings set for landing
+          if (spr) qp("egret", 0, ux, uy, glide || FL.p > 0.9 ? NaN : tm + i * 0.23, bx, by, wz * 1.5, al * sprU);
+          if (!spr || sprU < 1) {
+            const flap = glide ? -wz * 0.15 : Math.sin(tm * 7 + i) * wz * 0.6;
+            ctx.moveTo(bx - wz, by - flap); ctx.lineTo(bx, by); ctx.lineTo(bx + wz, by - flap);
+          }
+        } else { // standing, feeding now and then
+          const peck = Math.sin(tm * (0.9 + 0.4 * hash(i, fi + 7)) + i * 1.9) > 0.4 ? 1 : 0, dir = hash(fi, i + 9) < 0.5 ? 1 : -1;
+          if (spr) qp("egret_stand", 0, dir, 0.3, peck + 0.5, bx, by, wz * 1.5, al * sprU);
+          const va = spr ? al * (1 - sprU) : al;
+          if (va > 0.02) { rect(bx - px, by - wz * 0.6, 2 * px, wz * 0.6, WHITE, va); rect(bx + dir * px * (peck ? 1.5 : 0.5), by - wz * (peck ? 0.4 : 1), px, px * 1.2, WHITE, va); }
+        }
+        hit(bx, by, 6, FL.fly ? FL.leg : 2);
         any = true;
       }
     }
-    if (strokes && any) { ctx.strokeStyle = "#f6f2ea"; ctx.lineWidth = 1.2 * px; ctx.globalAlpha = 0.9; ctx.stroke(); ctx.globalAlpha = 1; }
+    if (strokes && any && (!spr || sprU < 1)) { ctx.strokeStyle = "#f6f2ea"; ctx.lineWidth = 1.2 * px; ctx.globalAlpha = 0.9 * lodU * (spr ? 1 - sprU : 1); ctx.stroke(); ctx.globalAlpha = 1; }
     if (any) shown = true;
     // swiftlets: a swirl over Khánh Hòa's coast while it is light
     for (const sw of swifts || []) {
-      if (sw.el < -4 || !inV(sw.x, sw.y)) continue;
+      const sa = 0.85 * smooth(-6, -3, sw.el);
+      if (sa < 0.02 || !inV(sw.x, sw.y)) continue;
       for (let i = 0; i < 12; i++) {
         const rr = (0.4 + 0.7 * hash(i, 3)) * R, a = tm * (0.8 + 0.6 * hash(i, 5)) + i * 0.52;
         const x = sw.x + Math.cos(a) * rr, y = sw.y + Math.sin(a * 1.3) * rr * 0.6;
         const z = (Rpx < PERSON_RPX ? 1.1 : 1.8) * px;
-        rect(x - z / 2, y - z / 2, z, z, Rpx < PERSON_RPX ? GREY : DARK, 0.85);
+        rect(x - z / 2, y - z / 2, z, z, Rpx < PERSON_RPX ? GREY : DARK, sa);
         if (Rpx >= PERSON_RPX) hit(x, y, 7, 0);
       }
     }
@@ -605,6 +788,12 @@ export function install(app) {
       if (!inV(fe.x, fe.y)) return;
       festShown = true;
       rect(fe.x - 2.5 * px, fe.y - 2.5 * px, 5 * px, 5 * px, LRED, 1);
+      const dk = fi < 64 ? festDark[fi] : 0;
+      if (dk > 0.05) for (let j = 0; j < 10; j++) { // after dark: lanterns strung round the festival ground, glowing
+        const a = j * 0.628 + hash(fi, j + 70), z = Math.max(1.6 * px, 0.04 * R), lx = fe.x + Math.cos(a) * 0.45 * R, ly = fe.y + Math.sin(a) * 0.3 * R - 0.08 * R + Math.sin(tm * 0.9 + j) * 0.01 * R;
+        glow(lx, ly, z * 2.2, 0.35 * dk);
+        rect(lx - z / 2, ly - z / 2, z, z * 1.2, j % 3 ? LRED : YEL, dk * (0.8 + 0.2 * Math.sin(tm * 2 + j)));
+      }
       if (Rpx < 6) return;
       for (let j = 0; j < 18; j++) { // the crowd, milling
         const rr = (0.12 + 0.3 * hash(fi, j)) * R, a = hash(j, fi) * 6.283 + tm * 0.1 * (j & 1 ? 1 : -1);
@@ -628,7 +817,7 @@ export function install(app) {
   let clock = 0, clockAt = 0;
   const running = () => (shown || festShown) && !M.idle && M.enabled;
   M.register({
-    id: "people", z: 92, // above the night shade (90) and the sky (91), under the guide badges (95) and the banners
+    id: "people", z: 92, belowLabels: true, // above the night shade (90) and the sky (91), under the guide badges (95) and the banners
     active: () => running() && cap.due(),
     draw(ctx, cam, _a, f) {
       const t0 = performance.now();
@@ -654,11 +843,15 @@ export function install(app) {
     if (k === "festival") { const f = T.fests[o.ref]; return f ? `${f.n} · ${t("lunar day {d}/{m}", { d: f.day, m: f.month })}` : ""; }
     if (k === "lantern") return t("Hội An lanterns on the night of rằm");
     if (k === "exercise") return `${t("Morning exercise in the park")} · ${parks?.name[o.ref] || ""}`;
-    if (k === "egret") return T.h < 12 ? t("Egrets flying out to the paddies") : t("Egrets flying home to roost");
+    if (k === "egret") return o.ref === 2 ? t("Egrets feeding in the paddy") : o.ref === 0 ? t("Egrets flying out to the paddies") : t("Egrets flying home to roost");
+    if (k === "nightmarket") return mk.name[o.ref] || t("Night market");
+    if (k === "streetfood") return `${t("Street food in the evening")} · ${cities[o.ref]?.name || ""}`;
+    if (k === "walker") return o.ref >= 0 ? `${t("Evening stroll")} · ${cities[o.ref]?.name || ""}` : t("Evening stroll");
     return t("Swiftlets over Khánh Hòa's coast");
   }
-  const noteOf = (k) => NOTE[k === "farmer" || k === "herder" ? "fields" : k === "trader" || k === "floating" ? "markets" : k === "egret" || k === "swift" ? "birds" : k === "commuter" ? "commute" : k === "festival" ? "festivals" : k === "exercise" ? "exercise" : "lantern"];
-  const TALK = new Set(["farmer", "herder", "trader", "floating", "commuter", "festival", "lantern"]);
+  const noteOf = (k) => NOTE[k === "nightmarket" || k === "streetfood" || k === "walker" ? "night" : k === "farmer" || k === "herder" ? "fields" : k === "trader" || k === "floating" ? "markets" : k === "egret" || k === "swift" ? "birds" : k === "commuter" ? "commute" : k === "festival" ? "festivals" : k === "exercise" ? "exercise" : "lantern"];
+  const TALK = new Set(["farmer", "herder", "trader", "floating", "commuter", "festival", "lantern", "nightmarket", "streetfood", "walker"]);
+  const NPC_KIND = { floating: "trader", nightmarket: "trader", streetfood: "trader", walker: "commuter" }; // (who they talk as: ext/npc kinds)
   app.registerStaticLayer({
     id: "people", z: 95, snapshot: false, minRpx: PERSON_RPX,
     visible: () => anyOn,
@@ -672,10 +865,11 @@ export function install(app) {
     tooltip: (o) => `<b>${esc(label(o))}</b><br><span class="muted">${esc(t(noteOf(o.kind)))}</span>${TALK.has(o.kind) && app.npc?.tell ? `<br>${esc(t("Click: hear what they say"))}` : ""}`,
     click(o) {
       if (!TALK.has(o.kind) || !app.npc?.tell) return false;
-      const idx = o.kind === "trader" || o.kind === "floating" ? mk.idx[o.ref] : ownerAt(o.x, o.y);
+      const byMk = o.kind === "trader" || o.kind === "floating" || o.kind === "nightmarket";
+      const idx = byMk ? mk.idx[o.ref] : ownerAt(o.x, o.y);
       if (idx < 0) return false;
-      const who = { kind: o.kind === "floating" ? "trader" : o.kind };
-      if (who.kind === "trader") { who.name = mk.name[o.ref] || ""; who.n = mk.per.get(idx) || 0; }
+      const who = { kind: NPC_KIND[o.kind] || o.kind };
+      if (who.kind === "trader") { who.name = byMk ? mk.name[o.ref] || "" : ""; who.n = mk?.per.get(idx) || 0; }
       if (o.kind === "festival") who.fest = T.fests[o.ref];
       return app.npc.tell(idx, who);
     },
@@ -684,16 +878,18 @@ export function install(app) {
   // --- switches (Map → Living map) -----------------------------------------------------------------------------------------
   const TOG = [
     ["markets", "🧺", "Market life", "People fill the OpenStreetMap marketplaces in the morning (and a small afternoon market); boats crowd the floating markets of the Mekong delta at dawn. Illustrative crowds and typical hours. Off with Effects off."],
-    ["fields", "🌾", "Field work", "People in the rice fields by the month's crop stage (USDA FAS crop calendar): transplanting, tending, harvest and rice drying; buffalo on the northern dykes and duck herds in the Mekong between crops. Illustrative people and a typical working day. Off with Effects off."],
+    ["fields", "🌾", "Field work", "People in the rice fields by the month's crop stage (USDA FAS crop calendar): bent over transplanting, weeding, reaping with sickles, carrying the sheaves to the drying yard; buffalo grazing along the northern dykes and duck herds in the Mekong between crops. Illustrative people, motion and a typical working day. Off with Effects off."],
     ["commute", "🚲", "Rush hour", "Around 6:30 and 16:30 people stream into the 63 cities and home again, more from cities with more town dwellers (NSO urban population); bicycles before 2000, motorbikes after, cars joining from 2020, following the timeline's year. Illustrative, not traffic data. Off with Effects off."],
     ["exercise", "🧘", "Morning exercise", "At first light older people exercise together in the parks mapped in OpenStreetMap (seen from the city zoom), and a few walk round them. Illustrative people and hours. Off with Effects off."],
     ["lamps", "💡", "City lights at dusk", "Street lights switch on in each city as its own sun goes down (computed sun position: east before west) and twinkle through the night. The lamps' places are illustrative. Off with Effects off."],
-    ["birds", "🕊", "Birds", "Egret flocks fly between paddies and roosts at sunrise and sunset; swiftlets swirl over Khánh Hòa's coast by day. Illustrative birds, not sightings. Off with Effects off."],
+    ["birds", "🕊", "Birds", "Egret flocks by day: they feed in the paddies, take off in turn, fly in a V to their roost or another paddy and land again; swiftlets swirl over Khánh Hòa's coast. Illustrative birds and flights, not sightings. Off with Effects off."],
+    ["night", "🌙", "Night life", "From dusk: night markets at the OpenStreetMap marketplaces named “chợ đêm” / “night market” / “phố đêm” and at one in four marketplaces in each city's core hexes (about 18:00–22:30); street food under lamps on the core hexes (17:00–23:00); evening walkers along their streets and round the OpenStreetMap parks (18:00–22:00, fewer after). A city's core: the 3–10 hexes nearest its seat, more for more town dwellers (NSO). Illustrative people and typical hours. Off with Effects off."],
     ["festivals", "🏮", "Festivals today", "The festivals of the Vietnamese Wikipedia list held today by the lunar calendar (dates by Hồ Ngọc Đức's calendar): a ring, a crowd and flags at the festival ground; Hội An's lanterns on the night of the full moon (rằm). The crowds are illustrative."],
   ];
   const FAR_NOTE = { // what the far-zoom pulses add (flows/pulse.js)
     markets: t("Far out, each of the 63 cities glows by day with the market hours, bigger for more town dwellers (illustrative)."),
-    fields: t("Far out, glints roll over the paddies in the colour of the month's crop stage (illustrative wind).") };
+    fields: t("Far out, glints roll over the paddies in the colour of the month's crop stage (illustrative wind)."),
+    night: t("Far out, the cities glow warm at night and their night markets and street-food hexes pulse (illustrative).") };
   for (const [id, icon, lbl, title] of TOG) {
     app.ui?.addMapToggle?.({ id: `people-${id}`, group: "living", icon, default: true, label: t(lbl), title: FAR_NOTE[id] ? `${t(title)} ${FAR_NOTE[id]}` : t(title),
       get: () => on[id], set: (v) => { on[id] = !!v; anyOn = Object.values(on).some(Boolean); app.requestDraw(); } });

@@ -15,6 +15,12 @@ class FlowsTest(unittest.TestCase):
         out = subprocess.run(["node", str(WEB / "js/ext/flows/model.test.mjs")], cwd=ROOT, capture_output=True, text=True)
         self.assertEqual(out.returncode, 0, out.stderr)
 
+    @unittest.skipUnless(shutil.which("node"), "node not installed")
+    def test_on_the_drawn_map(self):
+        """Every craft flows, traffic and street animate stays on the drawn roads, rail, rivers and sea."""
+        out = subprocess.run(["node", str(WEB / "js/ext/flows/onroad.test.mjs")], cwd=ROOT, capture_output=True, text=True, timeout=60)
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+
     def test_flows_json(self):
         p = WEB / "data/flows.json"
         if not p.exists():

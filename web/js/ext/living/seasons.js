@@ -3,6 +3,7 @@
 //   the Mekong flood season (mùa nước nổi) spreads water over the delta's low-lying hexes (living.json flood):
 //   illustrative of the season, not a forecast or a flood map.
 import { hexAt } from "../../render/art/lod.js";
+import { smoothRegions } from "../../render/art/base.js";
 import { riceStage } from "./calendar.js";
 
 export const STAGE_COLOR = { plant: "#86c2b4", grow: "#47a838", ripe: "#b9c23a", harvest: "#e7b532", fallow: "#a4855a" };
@@ -18,9 +19,30 @@ export function createSeasons(app, L, getMonth) {
   const floodLevel = (m) => flood.months?.[String(m)] ?? 0;
 
   const inView = (o) => o.cells; // visible cells (the map's own culling)
+  // With the seamless base map (render/art/base.js, terrain view) each region × band is one soft-edged area instead of
+  // a mosaic of hexes (phase K); keys depend only on the data, so the outlines are built once.
+  const riceKey = (i) => { const k = riceIdx.get(i); return k == null ? null : `${rice.region[k]}|${rice.share[k] >= 60 ? 1 : 0}`; };
+  const floodKey = (i) => { const k = floodIdx.get(i); if (k == null) return null; const d = flood.share[k]; return d >= 60 ? 2 : d >= 30 ? 1 : 0; };
+  function smoothFill(ctx, w, o, name, keyOf, style) {
+    const P = smoothRegions(w, name, keyOf), seen = new Set();
+    for (const i of inView(o)) { const k = keyOf(i); if (k != null) seen.add(k); }
+    for (const k of seen) {
+      const st = style(k);
+      if (!st) continue;
+      ctx.globalAlpha = st[1];
+      ctx.fillStyle = st[0];
+      ctx.fill(P.get(k), "evenodd");
+    }
+    ctx.globalAlpha = 1;
+  }
   function drawRice(ctx, vp, w, o) {
     const st = stageOf(getMonth());
     ctx.globalCompositeOperation = "color";
+    if (w.smoothBase) {
+      smoothFill(ctx, w, o, "rice", riceKey, (k) => { const [r, band] = k.split("|"), c = STAGE_COLOR[st[r]]; return c ? [c, band === "1" ? 0.62 : 0.4] : null; });
+      ctx.globalCompositeOperation = "source-over";
+      return;
+    }
     for (const stage of Object.keys(STAGE_COLOR)) {
       // two alpha bands (share of the hex in cropland) keep it to a few fills
       for (const band of [0, 1]) {
@@ -45,6 +67,7 @@ export function createSeasons(app, L, getMonth) {
   function drawFlood(ctx, vp, w, o) {
     const lv = floodLevel(getMonth());
     if (!lv) return;
+    if (w.smoothBase) return smoothFill(ctx, w, o, "flood", floodKey, (band) => ["#5f95ad", lv * [0.22, 0.36, 0.5][band]]);
     for (const band of [0, 1, 2]) {
       ctx.beginPath();
       let any = false;

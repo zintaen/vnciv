@@ -82,6 +82,7 @@ export function placesLayer(getData, on) {
         placed.push([x - wd / 2 - 4, ly - px * 0.7, x + wd / 2 + 4, ly + px * 1.4]);
       }
 
+      for (const b of placed) o.label?.(...b);
       if (!on.places) { o.world(); return; }
 
       // 3. Islands and towns, by priority, when zoomed in enough, without overlaps.
@@ -102,6 +103,7 @@ export function placesLayer(getData, on) {
         const box = [x - wd / 2 - 3, ly - px * 0.65, x + wd / 2 + 3, ly + px * 0.65];
         if (!free(box)) continue;
         placed.push(box);
+        o.label?.(box[0], island ? box[1] : Math.min(box[1], y - px * 0.2 - 2), box[2], box[3]); // (a town: its dot too)
         if (!island) {  // a town dot
           ctx.beginPath();
           ctx.arc(x, y, Math.max(2, px * 0.2), 0, Math.PI * 2);

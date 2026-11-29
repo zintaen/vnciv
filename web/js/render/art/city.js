@@ -886,14 +886,7 @@ function paintTile(g, city, R, Rpx, dev, detail, col, seed, capital, old) {
   for (const it of items) it.draw();
 
   // No hex rim: the built-up area fades into the land around it, and the state shows only through accents (crowns
-  // on the towers). Up close a faint hairline keeps the city hex findable.
-  if (detail >= 2 && !cls.village) {
-    hexPath(g, 0, 0, R, 0.95);
-    g.lineJoin = "round";
-    g.strokeStyle = css(shade(col, 0.1), 0.25);
-    g.lineWidth = p.px(1);
-    g.stroke();
-  }
+  // on the towers). (Phase K: no hex hairline either; the banner marks the city.)
 }
 
 /** Town and bigger: pale base, paved street grid, block fills; returns the standing items. */
@@ -1336,18 +1329,19 @@ function paintSuburbGround(g, upx, v, kind) {
   const plan = suburbPlan(v, kind);
   const px = 1 / upx;
   const small = kind !== ""; // a patch (hill houses, a factory estate) on the cell's own land, not the whole cell
+  // Ground: a soft round patch fading into the land around it (phase K, seamless base map: a hex-shaped plate showed
+  // the grid again), overlapping its urban neighbours so built-up land merges; then soft tone variation.
+  const r1 = Math.min(0.92, small ? plan.lim + 0.12 : 0.92); // the sprite box is ±0.92 across
+  const gg = g.createRadialGradient(0, 0, 0, 0, 0, r1);
+  gg.addColorStop(0, css(plan.ground, 0.9));
+  gg.addColorStop(small ? 0.7 : 0.62, css(plan.ground, 0.88));
+  gg.addColorStop(1, css(plan.ground, 0));
+  g.fillStyle = gg;
+  g.fillRect(-r1, -r1, 2 * r1, 2 * r1);
   g.save();
-  hexPath(g, 0, 0, 1, small ? plan.lim + 0.1 : 1.01);
+  g.beginPath();
+  g.arc(0, 0, small ? plan.lim + 0.04 : 0.86, 0, Math.PI * 2);
   g.clip();
-  // Ground over the cell (edge to edge, so neighbouring cells merge instead of showing a hex mosaic) with a
-  // feathered edge, then soft tone variation.
-  g.save();
-  g.shadowColor = css(plan.ground, 0.85);
-  g.shadowBlur = Math.max(1, 0.07 * upx);
-  hexPath(g, 0, 0, 1, small ? plan.lim + 0.05 : 0.97);
-  g.fillStyle = css(plan.ground, 0.9);
-  g.fill();
-  g.restore();
   const rr = rng(v * 131 + 7);
   for (let k = 0; k < 5; k++) {
     const mx = (rr() - 0.5) * 1.3 * plan.lim, my = (rr() - 0.5) * 1.3 * plan.lim, mr = 0.18 + rr() * 0.2;

@@ -10,6 +10,7 @@
 //   drawProtected(ctx, set, vp, o)                               protected land: soft green wash + dotted boundary
 //   WONDER_KINDS, WONDER_MOTIFS, MOTIF_LABELS, drawWonder(ctx, kind, x, y, size, {rank, motif, variant})
 //   drawPlaque(ctx, text, x, y, {kind, sub, scale})              screen-space name plate (css px)
+import { regionLoops } from "./base.js";
 import { bucketPx, deviceScale, getSprite, drawSprite, makePattern } from "./sprites.js";
 
 const TAU = Math.PI * 2;
@@ -303,29 +304,26 @@ function paintAirBase(g, upx, pal, tier, emblem = "star") {
 
 // --- restricted ground and protected land ------------------------------------------------------------------------
 
-/** A set of hexes as a fill path and its outer boundary (edges whose neighbour is outside the set), world km. */
+/** A set of hexes as a fill path and its outer boundary, world km: soft curves through the hex-edge midpoints
+ *  (render/art/base.js regionLoops; phase K, no hex look), so path and edges are the same closed loops. */
 export function prepareCellSet(w, cells) {
   const { grid } = w;
   const set = new Set(cells);
-  const path = new Path2D(), edges = new Path2D();
+  const path = new Path2D();
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-  const C = grid.corners;
   for (const i of set) {
     const x = grid.cx(i), y = grid.cy(i);
-    path.moveTo(x + C[0][0], y + C[0][1]);
-    for (let k = 1; k < 6; k++) path.lineTo(x + C[k][0], y + C[k][1]);
-    path.closePath();
-    for (let d = 0; d < 6; d++) {
-      const j = grid.neighbour(i, d);
-      if (j >= 0 && set.has(j)) continue;
-      // edge d runs from corner d to corner d+1
-      edges.moveTo(x + C[d][0], y + C[d][1]);
-      edges.lineTo(x + C[(d + 1) % 6][0], y + C[(d + 1) % 6][1]);
-    }
     x0 = Math.min(x0, x - grid.R); y0 = Math.min(y0, y - grid.R);
     x1 = Math.max(x1, x + grid.R); y1 = Math.max(y1, y + grid.R);
   }
-  return { path, edges, bbox: [x0, y0, x1, y1], cells: set };
+  // only the cells near the set are looked at (regionLoops walks the grid once)
+  const loops = regionLoops(grid, (i) => (set.has(i) ? 1 : null), 3, set).get(1) || [];
+  for (const L of loops) {
+    path.moveTo(L.x[0], L.y[0]);
+    for (let k = 1; k < L.x.length; k++) path.lineTo(L.x[k], L.y[k]);
+    path.closePath();
+  }
+  return { path, edges: path, bbox: [x0, y0, x1, y1], cells: set };
 }
 
 const inView = (b, vp, pad) => !(b[2] < vp.x0 - pad || b[0] > vp.x1 + pad || b[3] < vp.y0 - pad || b[1] > vp.y1 + pad);
@@ -355,40 +353,37 @@ export function drawRestricted(ctx, sets, vp, o) {
   const pad = 2 * (o.Rpx / s);
   const vis = sets.filter((st) => inView(st.bbox, vp, pad));
   if (!vis.length) return;
-  ctx.fillStyle = "rgba(150,60,40,.12)";
+  // Phase K: softer than before (Anh: the red outlined hexes read as an alarm): a faint wash, light hatching and a
+  // thin dashed rose line; the tooltip and the Military switch explain it.
+  ctx.fillStyle = "rgba(150,60,40,.06)";
   for (const st of vis) ctx.fill(st.path);
   if (o.Rpx >= 5) {
+    ctx.globalAlpha = 0.45;
     ctx.fillStyle = hatchPattern(ctx, vp.dpr, s);
     for (const st of vis) ctx.fill(st.path);
+    ctx.globalAlpha = 1;
   }
   ctx.lineJoin = "round";
   ctx.lineCap = "round";
-  ctx.strokeStyle = "rgba(40,10,6,.45)";
-  ctx.lineWidth = Math.max(1.6, Math.min(3.4, o.Rpx * 0.1)) / s;
-  for (const st of vis) ctx.stroke(st.edges);
-  ctx.strokeStyle = "rgba(214,92,62,.9)";
-  ctx.lineWidth = Math.max(1, Math.min(2.2, o.Rpx * 0.06)) / s;
-  ctx.setLineDash([5 / s, 3.5 / s]);
+  ctx.strokeStyle = "rgba(196,96,74,.55)";
+  ctx.lineWidth = Math.max(0.8, Math.min(1.6, o.Rpx * 0.045)) / s;
+  ctx.setLineDash([5 / s, 4 / s]);
   for (const st of vis) ctx.stroke(st.edges);
   ctx.setLineDash([]);
 }
 
-/** Protected land (big national parks): a soft green wash and a dotted pale-green boundary. */
+/** Protected land (big national parks): a faint green wash and a soft dotted pale-green boundary. */
 export function drawProtected(ctx, sets, vp, o) {
   const s = vp.s;
   const pad = 2 * (o.Rpx / s);
   const vis = sets.filter((st) => inView(st.bbox, vp, pad));
   if (!vis.length) return;
-  ctx.fillStyle = "rgba(90,170,90,.14)";
+  ctx.fillStyle = "rgba(90,170,90,.07)";
   for (const st of vis) ctx.fill(st.path);
   ctx.lineCap = "round";
-  ctx.strokeStyle = "rgba(10,40,10,.35)";
-  ctx.lineWidth = Math.max(1.4, Math.min(3, o.Rpx * 0.09)) / s;
-  for (const st of vis) ctx.stroke(st.edges);
-  ctx.strokeStyle = "rgba(170,230,150,.9)";
-  ctx.lineWidth = Math.max(1, Math.min(2.2, o.Rpx * 0.06)) / s;
-  ctx.setLineDash([0.1 / s, 4 / s]);
-  ctx.lineWidth = Math.max(1.8, Math.min(3.2, o.Rpx * 0.08)) / s;
+  ctx.strokeStyle = "rgba(190,236,170,.6)";
+  ctx.setLineDash([0.1 / s, 4.5 / s]);
+  ctx.lineWidth = Math.max(1.4, Math.min(2.4, o.Rpx * 0.06)) / s;
   for (const st of vis) ctx.stroke(st.edges);
   ctx.setLineDash([]);
 }

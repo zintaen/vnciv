@@ -1,6 +1,6 @@
 // Living tiles: per-hex life and interaction, drawn as app.motion items above the cached static map (which is never
 // redrawn for them).
-//   hover     (mouse only) the hex under the pointer lifts: a raised edge and a glow, still once it has faded in.
+//   hover     (mouse only) a soft round glow under the pointer (no hex outline: phase K), still once it has faded in.
 //             Its content reacts for ~1.4 s: trees rustle, paddies ripple, water rings. Only that hex is drawn: its
 //             neighbours stay still (Anh, round 16).
 //   click     a click on a province not open yet selects it as before (no card). A click inside the open province,
@@ -17,7 +17,7 @@
 // motion: the lift and the life are drawn still, no rustle, ripples or ring.
 import { t } from "../../i18n.js";
 import { esc, int } from "../../format.js";
-import { hexAt, lodFor } from "../../render/art/lod.js";
+import { lodFor } from "../../render/art/lod.js";
 import { STAMP_KIND, drawTerrainGlyphs, isFieldCell } from "../../render/art/terrain.js";
 import { bucketPx, getSprite, drawSprite } from "../../render/art/sprites.js";
 import { hash01 } from "../../hex.js";
@@ -339,34 +339,15 @@ export function install(app) {
     },
   });
 
-  const K = grid.corners;
-  function edges(ctx, x, y, from, n, f = 1, dx = 0, dy = 0) {
-    ctx.beginPath();
-    for (let q = 0; q <= n; q++) {
-      const c = K[(from + q) % 6];
-      const px = x + c[0] * f + dx, py = y + c[1] * f + dy;
-      q ? ctx.lineTo(px, py) : ctx.moveTo(px, py);
-    }
-  }
-  /** The raised hex: a glow, a shadow under the lower-right edges, a lit rim on the upper-left ones. */
+  /** The spot under the pointer: a soft warm glow, round (phase K: no hex look on the 2D map). */
   function lift(ctx, cam, i, p) {
-    const x = grid.cx(i), y = grid.cy(i), s = cam.scale;
-    ctx.lineJoin = "round";
-    ctx.lineCap = "round";
-    ctx.beginPath();
-    hexAt(ctx, x, y, R, 1);
-    ctx.strokeStyle = `rgba(255,222,140,${0.22 * p})`;
-    ctx.lineWidth = Math.max(6 / s, R * 0.16);
-    ctx.stroke();
-    // corners: 0 upper right, 1 lower right, 2 bottom, 3 lower left, 4 upper left, 5 top
-    edges(ctx, x, y, 0, 3, 1.02, R * 0.03, R * 0.05);
-    ctx.strokeStyle = `rgba(20,16,8,${0.4 * p})`;
-    ctx.lineWidth = Math.max(3 / s, R * 0.07);
-    ctx.stroke();
-    edges(ctx, x, y, 3, 3, 0.95);
-    ctx.strokeStyle = `rgba(255,250,226,${0.75 * p})`;
-    ctx.lineWidth = Math.max(1.5 / s, R * 0.035);
-    ctx.stroke();
+    const x = grid.cx(i), y = grid.cy(i), r = R * 1.15;
+    const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+    g.addColorStop(0, `rgba(255,236,170,${0.2 * p})`);
+    g.addColorStop(0.65, `rgba(255,222,140,${0.1 * p})`);
+    g.addColorStop(1, "rgba(255,222,140,0)");
+    ctx.fillStyle = g;
+    ctx.fillRect(x - r, y - r, 2 * r, 2 * r);
   }
   /** Trees rustle, paddies ripple, water rings: the hovered hex only. */
   function react(ctx, cam, f, te) {
@@ -390,7 +371,7 @@ export function install(app) {
       const x = grid.cx(i), y = grid.cy(i);
       ctx.save();
       ctx.beginPath();
-      hexAt(ctx, x, y, R, 0.97);
+      ctx.arc(x, y, R * 0.9, 0, Math.PI * 2);
       ctx.clip();
       ctx.lineWidth = R * (water ? 0.025 : 0.1);
       if (field) {
@@ -425,7 +406,7 @@ export function install(app) {
       const q = Math.max(0, Math.min(1, (p - d) / (1 - d)));
       if (q <= 0 || q >= 1) continue;
       ctx.beginPath();
-      hexAt(ctx, x, y, R, 0.6 + q * 2.6);
+      ctx.arc(x, y, R * (0.6 + q * 2.6), 0, Math.PI * 2);
       ctx.strokeStyle = `rgba(255,236,170,${a * (1 - q)})`;
       ctx.lineWidth = Math.max(2 / cam.scale, R * 0.06 * (1 - q * 0.6));
       ctx.stroke();
@@ -436,7 +417,7 @@ export function install(app) {
   app.ui?.addMapToggle?.({
     id: "hexlife", group: "display", icon: "⬡", hash: false, default: true,
     label: t("Living tiles"),
-    title: t("The hex under the pointer lifts and its trees, paddies or water stir; a click or tap inside the open province (or I for the middle of the map) shows a card about the hex. Up close, a few buffaloes, farmers, boats and ducks: illustrative, not real data."),
+    title: t("The spot under the pointer glows and its trees, paddies or water stir; a click or tap inside the open province (or I for the middle of the map) shows a card about the place. Up close, a few buffaloes, farmers, boats and ducks: illustrative, not real data."),
     get: () => on,
     set: (v) => { on = !!v; if (!on) { hideCard(); setHover(-1); } lifeKey = ""; app.requestDraw(); },
   });

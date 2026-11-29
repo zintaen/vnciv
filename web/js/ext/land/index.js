@@ -22,6 +22,7 @@ import { windField, sampleField } from "../atmos/geo.js";
 import { DATA as WEATHER_URL } from "../atmos/index.js";
 import { gridAt, foam, mistAmount, rotorOmega, cluster } from "./field.js";
 import { farAmount, glowSprite } from "../flows/pulse.js";
+import { surfArcs, traceSurfArc } from "../../render/art/water.js";
 
 // waves.json is written by pipeline/live/waves.py; the coordinator turns this on once the weather workflow uploads it
 // (until then a fetch would only log a 404). ?land=waves tries it anyway.
@@ -111,14 +112,8 @@ export function install(app) {
   const cx = new Float32Array(nC), cy = new Float32Array(nC), cdx = new Float32Array(nC), cdy = new Float32Array(nC), cw = new Float32Array(nC);
   const mx = new Float32Array(nMi), my = new Float32Array(nMi), mrh = new Float32Array(nMi), mph = new Float32Array(nMi);
   let nCan = 0, nMist = 0, mistR = 0, key = "";
-  // coast: segments with their seaward normal (edges run clockwise round the land hex: normal = (dy, -dx))
-  const cl = w.coastLines || [], nSeg = cl.length / 4;
-  const seg = new Float32Array(nSeg * 6), segPh = new Uint8Array(nSeg), segBin = new Int8Array(nSeg).fill(-1);
-  for (let k = 0; k < nSeg; k++) {
-    const x0 = cl[4 * k], y0 = cl[4 * k + 1], x1 = cl[4 * k + 2], y1 = cl[4 * k + 3], L = Math.hypot(x1 - x0, y1 - y0) || 1;
-    seg.set([x0, y0, x1, y1, (y1 - y0) / L, -(x1 - x0) / L], 6 * k);
-    segPh[k] = (Math.floor(x0 / (R * 5)) + Math.floor(y0 / (R * 5)) * 7) & 3;
-  }
+  // coast: the smoothed sea shore's broken crests (render/art/water.js surfArcs), each with its wave-height bin
+  const arcs = surfArcs(w), nSeg = arcs.n, segBin = new Int8Array(nSeg).fill(-1);
   const BINS = [0.6, 1.5, 2.7, 4].map(foam); // foam by wave height: < 1 m, < 2 m, < 3.5 m, more
   const binOf = (h) => (h == null || h < 0.25 ? -1 : h < 1 ? 0 : h < 2 ? 1 : h < 3.5 ? 2 : 3);
   let wavesKeyed = null;
@@ -172,7 +167,7 @@ export function install(app) {
       wavesKeyed = waves;
       for (let q = 0; q < nSeg; q++) {
         if (!waves) { segBin[q] = -1; continue; }
-        const o = 6 * q, [lon, lat] = mapToLonLat((seg[o] + seg[o + 2]) / 2 + seg[o + 4] * R, (seg[o + 1] + seg[o + 3]) / 2 + seg[o + 5] * R);
+        const p = arcs.start[q] + (arcs.len[q] >> 1), [lon, lat] = mapToLonLat(arcs.x[p] + arcs.nx[p] * R, arcs.y[p] + arcs.ny[p] * R);
         segBin[q] = binOf(gridAt(waves, waves.h, lon, lat));
       }
     }
@@ -207,16 +202,16 @@ export function install(app) {
     ctx.lineCap = "round";
     ctx.strokeStyle = "#ffffff";
     const pad = R * 2;
+    ctx.lineJoin = "round";
+    const bb = arcs.bbox;
     const path = (b, g, d) => {
       ctx.beginPath();
       let any = false;
       for (let k = 0; k < nSeg; k++) {
-        if (segBin[k] !== b || (g >= 0 && segPh[k] !== g)) continue;
-        const o = 6 * k, x0 = seg[o], y0 = seg[o + 1];
-        if (!inView(x0, y0, v, pad)) continue;
-        const nx = seg[o + 4] * d, ny = seg[o + 5] * d;
-        ctx.moveTo(x0 + nx, y0 + ny);
-        ctx.lineTo(seg[o + 2] + nx, seg[o + 3] + ny);
+        if (segBin[k] !== b || (g >= 0 && arcs.group[k] !== g)) continue;
+        const o = 4 * k;
+        if (bb[o + 2] < v.x0 - pad || bb[o] > v.x1 + pad || bb[o + 3] < v.y0 - pad || bb[o + 1] > v.y1 + pad) continue;
+        traceSurfArc(ctx, arcs, k, d);
         any = true;
       }
       if (any) { ctx.stroke(); drawn++; }

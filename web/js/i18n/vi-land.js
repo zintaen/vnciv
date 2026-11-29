@@ -21,4 +21,16 @@ export default {
     "Bọt sóng dọc bờ biển theo độ cao sóng của mô hình NOAA WAVEWATCH III (khi có tệp dữ liệu), và các dòng sông Cửu Long đục phù sa, đầy nước vào mùa nước nổi (tháng 7–12). Tốc độ chỉ mang tính minh họa.",
   "Far out, the biggest parks (300 ha or more) and plants (300 MW or more) breathe with a warm glow instead (illustrative).":
     "Nhìn xa, các khu công nghiệp lớn nhất (từ 300 ha) và nhà máy điện lớn nhất (từ 300 MW) thay bằng quầng sáng ấm phập phồng (minh họa).",
+  // phase K: map key for the coloured outlines
+  "People's Army sites mapped in OpenStreetMap as forts; the largest as restricted ground (red dashed outline, light hatching)":
+    "Các địa điểm của Quân đội nhân dân trên OpenStreetMap, vẽ thành pháo đài; nơi lớn nhất vẽ thành khu vực cấm (viền đứt nét đỏ, gạch chéo nhạt)",
+  "UNESCO World Heritage sites, national parks (green dotted outline), the national and regional universities, landmarks":
+    "Di sản thế giới UNESCO, vườn quốc gia (viền chấm xanh lá), các đại học quốc gia và vùng, địa danh tiêu biểu",
+  "Map key: the red dashed outline with light hatching marks restricted military ground.":
+    "Chú giải: viền đứt nét đỏ với gạch chéo nhạt là khu vực quân sự cấm.",
+  "Map key: the green dotted outline marks a national park (protected area).":
+    "Chú giải: viền chấm xanh lá đánh dấu một vườn quốc gia (khu bảo tồn).",
+  "Province colours": "Màu tỉnh",
+  "A soft band of colour inside each province border, so neighbouring provinces never share a colour (12 colours: red, blue, yellow, green, purple, orange …). The colour carries no data.":
+    "Một dải màu nhạt bên trong đường ranh giới mỗi tỉnh, để hai tỉnh liền kề không bao giờ trùng màu (12 màu: đỏ, lam, vàng, lục, tím, cam…). Màu này không mang dữ liệu.",
 };

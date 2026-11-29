@@ -9,7 +9,6 @@
 //   * highlighted cities and resources get a ring in `color`
 // The derived geometry is cached per highlight object; replace the object (or call app.invalidate()) after
 // mutating its sets.
-import { hexPath } from "./map.js";
 
 const DEFAULT_COLOR = "#ffe08a";
 const cacheByHighlight = new WeakMap();
@@ -109,8 +108,9 @@ export function drawHighlight(ctx, cam, w, state, opts = {}) {
       const city = byId ? byId.get(id) : null;
       if (!city || city.cell == null) continue;
       if (h.dimOthers && !g.mask[city.cell]) {
-        // Lift the city's own hex out of the dimming.
-        hexPath(ctx, w.grid, city.cell, 1);
+        // Lift the city's spot out of the dimming (round, phase K: no hex look).
+        ctx.beginPath();
+        ctx.arc(w.grid.cx(city.cell), w.grid.cy(city.cell), w.grid.R, 0, Math.PI * 2);
         ctx.fillStyle = "rgba(255,240,200,.08)";
         ctx.fill();
       }

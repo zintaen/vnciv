@@ -29,4 +29,6 @@ export default {
   "Sampan": "Xuồng ba lá",
   "Ghe (wooden river boat)": "Ghe gỗ",
   "Small motorboat": "Xuồng máy",
+  "By night: headlights and tail-lights on the road, a lamp on each boat; fewer vehicles after midnight (illustrative).":
+    "Ban đêm: xe bật đèn pha và đèn hậu, thuyền thắp đèn; sau nửa đêm xe thưa hơn (minh họa).",
 };

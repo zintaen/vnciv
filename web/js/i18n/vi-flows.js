@@ -38,4 +38,9 @@ export default {
     "Nhìn xa, mỗi tàu cá hiện thành một cụm đèn câu mực nhỏ (minh họa).",
   "Far out, each seaport area glows and sends out a slow ring (illustrative rhythm).":
     "Nhìn xa, mỗi khu cảng biển phát sáng và tỏa ra những vòng sóng chậm (nhịp minh họa).",
+  "Busy through the evening (18–21 h), thinner after midnight but never empty (illustrative rhythm); by night white headlights one way and red tail-lights the other.":
+    "Đông suốt buổi tối (18–21 giờ), thưa hơn sau nửa đêm nhưng không bao giờ vắng hẳn (nhịp minh họa); ban đêm đèn pha trắng một chiều và đèn hậu đỏ chiều kia.",
+  "By night every ship and barge carries a deck lamp.": "Ban đêm mỗi con tàu và sà lan đều thắp đèn trên boong.",
+  "By night: lit train windows and headlights, ships' deck lamps, planes' blinking navigation lights.":
+    "Ban đêm: tàu hỏa sáng đèn cửa sổ và đèn pha, tàu biển thắp đèn boong, máy bay nhấp nháy đèn hàng không.",
 };

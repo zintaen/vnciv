@@ -132,6 +132,7 @@ function drawNames(ctx, vp, o, m) {
     const b = [x - wd / 2 - 2, y - px * 0.6, x + wd / 2 + 2, y + px * 0.6];
     if (placed.some((p) => b[0] < p[2] && p[0] < b[2] && b[1] < p[3] && p[1] < b[3])) continue;
     placed.push(b);
+    o.label?.(...b);
     ctx.strokeStyle = STYLE.halo;
     ctx.lineWidth = 3;
     ctx.strokeText(c.n, x, y);

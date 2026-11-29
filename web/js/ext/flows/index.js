@@ -10,11 +10,16 @@
 // Everything is drawn through app.motion (one item, 30 fps cap, still while the window is unfocused), culled to the
 // view, from preallocated arrays and sprites painted once; nothing with Effects off (the static layers already show
 // the roads, ports, rivers and rail). Geometry: flows.json (pipeline/build/ext_flows.py, rules in the file).
+// On the map as drawn (onroad.test.mjs checks it): the lights ride the road layer's own curves (street/geom.js
+// chainRoads), barges the drawn river line itself, ships keep to the sea (the lane's side offsets shrink off a headland:
+// model.js laneRoom), fishing boats from a harbour up a river fade out on leaving the quay and back in at the sea.
+// Nothing pops: craft fade in and out at their route's ends and as the zoom crosses their threshold; by night every
+// craft carries a lamp and the road lights turn into head- and tail-lights.
 import { t } from "../../i18n.js";
 import { esc } from "../../format.js";
-import { chainRoads, polyline, atLen, P, hash2 } from "../street/geom.js";
+import { chainRoads, polyline, atLen, P, hash2, ramp } from "../street/geom.js";
 import { sunState, elevationAt, mapToLonLat } from "../daynight/sun.js";
-import { vnHour, rhythm, tierOf, fishPhase, chaikin } from "./model.js";
+import { vnHour, rhythm, tierOf, chaikin, laneRoom, coastalShips, shipAt, bargeAt, fishPath, fishAt } from "./model.js";
 import { FAR, farAmount, glowSprite, phase, rings } from "./pulse.js";
 import { atlasReady, drawSprite } from "../street/atlas.js";
 
@@ -195,20 +200,20 @@ export function install(app) {
     makeSprites();
     kinds();
     const m = { roads: buildRoads(app.timeline?.year ?? null) };
+    const wt = app.w.water, sea = (x, y) => { const c = grid.cellAt(x, y); return c >= 0 && (wt[c] === 1 || wt[c] === 2); };
     // coastal ships: spread along the lane, half each way
     const lane = flows.coastal?.pts?.length > 1 ? polyline(chaikin(flows.coastal.pts.flat(), 2)) : null;
     m.ships = [];
     if (lane) {
-      const n = Math.max(4, Math.round(lane.len / 450));
-      for (let j = 0; j < n; j++) m.ships.push({ kind: "ship", dir: j % 2 ? -1 : 1, phase: (j + hash2(j, 3)) / n, speed: 0.8 + 0.4 * hash2(j, 5),
-        side: (hash2(j, 7) - 0.5) * 1.4 * R, v: j % 3, label: t(SHIP_KINDS[j % 3]) });
+      m.ships = coastalShips(lane, R).map((o, j) => Object.assign(o, { kind: "ship", v: j % 3, label: t(SHIP_KINDS[j % 3]) }));
       m.lane = lane;
+      m.laneRoom = laneRoom(lane, sea, R);
       m.laneNote = (flows.coastal.stops || []).join(" · ");
     }
-    // barges: ping-pong on each lowland stretch
+    // barges: ping-pong on each lowland stretch, on the river's own points (the line the river layer draws)
     m.barges = [];
     for (const b of flows.barges || []) {
-      const pl = polyline(chaikin(b.pts, 1));
+      const pl = polyline(b.pts);
       const n = Math.max(1, Math.round(pl.len / 380));
       for (let j = 0; j < n; j++) m.barges.push({ kind: "barge", pl, T: pl.len / (BARGE_SPEED * (0.7 + 0.6 * hash2(pl.n, j))), phase: (j / n) * 2 + hash2(j, pl.n), v: Math.floor(hash2(pl.n + 5, j) * 3), label: b.name });
     }
@@ -219,14 +224,17 @@ export function install(app) {
       const thung = lat >= THUNG_LAT[0] && lat <= THUNG_LAT[1] && h.paths.length
         ? [0, 1, 2, 3].map((q) => ({ kind: "thung", label, q, ph: hash2(i, q + 30) * 6.283 })) : [];
       return { ...h, lon, lat, elev: 0, rising: false, label, thung,
-        boats: h.paths.map((p, j) => ({ kind: "fish", pl: polyline(chaikin(p.flat(), 2)), j: (hash2(i, j) - 0.5) * 6, ph: hash2(j, i + 1) * 6.283, k: j, v: Math.floor(hash2(i + 9, j) * 3) })) };
+        boats: h.paths.map((p, j) => ({ kind: "fish", fp: fishPath(polyline(chaikin(p.flat(), 2)), sea, R), j: (hash2(i, j) - 0.5) * 6, ph: hash2(j, i + 1) * 6.283, k: j, v: Math.floor(hash2(i + 9, j) * 3) })) };
     });
-    // metro trains
+    // metro trains, and their track (drawn under them: the Urban rail layer that draws the lines is off by default)
     m.trains = [];
+    m.track = new Path2D();
     for (const line of flows.metro || []) {
       for (const p of line.paths) {
         const pl = polyline(p);
         if (pl.len < 10) continue;
+        m.track.moveTo(p[0], p[1]);
+        for (let k = 2; k < p.length; k += 2) m.track.lineTo(p[k], p[k + 1]);
         const n = Math.max(2, Math.round(pl.len / 18));
         for (let j = 0; j < n; j++) m.trains.push({ kind: "metro", pl, T: pl.len / METRO_SPEED, phase: (j / n) * 2, colour: line.colour || "#d8402e", label: line.name || line.ref });
       }
@@ -265,7 +273,9 @@ export function install(app) {
 
   // --- drawing -------------------------------------------------------------------------------------------------------
   let offPx = 0; // the road lights' travelled distance (css px)
-  const FP = { u: 0, lamp: 0 };
+  const FP = { u: 0, lamp: 0, drift: 0 };
+  const LX = new Float32Array(MAX), LY = new Float32Array(MAX), LA = new Float32Array(MAX); // lamps of ships and barges
+  let nL = 0;
   let still = null, lastKey = ""; // the faint roads' screen-sized copy {cv, key} (drawRoads)
   function drawRoads(ctx, cam, f, Rpx) {
     const yr = app.timeline?.year ?? null;
@@ -317,19 +327,20 @@ export function install(app) {
       const copy = (paint) => {
         const o = still ||= { cv: document.createElement("canvas"), key: "" }, cv = o.cv;
         if (o.key !== key) {
-          if (cv.width !== ctx.canvas.width || cv.height !== ctx.canvas.height) { cv.width = ctx.canvas.width; cv.height = ctx.canvas.height; }
+          // at half the device resolution (faint lines: a quarter of the pixels to blit each frame)
+          const W2 = Math.ceil(ctx.canvas.width / 2), H2 = Math.ceil(ctx.canvas.height / 2);
+          if (cv.width !== W2 || cv.height !== H2) { cv.width = W2; cv.height = H2; }
           const c = cv.getContext("2d");
           c.setTransform(1, 0, 0, 1, 0, 0);
           c.clearRect(0, 0, cv.width, cv.height);
-          c.setTransform(ctx.getTransform());
+          c.setTransform(dpr * s / 2, 0, 0, dpr * s / 2, dpr * (cam.w / 2 - cam.x * s) / 2, dpr * (cam.h / 2 - cam.y * s) / 2);
           paint(c);
           o.key = key;
         }
-        ctx.save();
         ctx.setTransform(1, 0, 0, 1, 0, 0);
         ctx.globalAlpha = 1;
-        ctx.drawImage(cv, 0, 0);
-        ctx.restore();
+        ctx.drawImage(cv, 0, 0, cv.width * 2, cv.height * 2);
+        ctx.setTransform(dpr * s, 0, 0, dpr * s, dpr * (cam.w / 2 - cam.x * s), dpr * (cam.h / 2 - cam.y * s));
       };
       copy((c) => { faint(c); if (far > 0 && !nt) band(c); });
       if (far > 0 && nt) band(ctx);
@@ -384,36 +395,36 @@ export function install(app) {
     const scr = (x, y) => { SX = dpr * (cam.w / 2 + (x - cam.x) * s); SY = dpr * (cam.h / 2 + (y - cam.y) * s); };
     let SX = 0, SY = 0;
     const dim = 1 - 0.55 * night; // sprites drawn above the night shade, dimmed by hand
+    nL = 0;
+    const lamp = (x, y, a) => { if (nL < MAX) { LX[nL] = x; LY[nL] = y; LA[nL] = a; nL++; } };
     // coastal ships
     const lane = model.lane;
     if (lane) {
       for (let i = 0; i < model.ships.length; i++) {
         if (f.lowPower && (i & 1)) continue;
         const o = model.ships[i];
-        let u = (o.phase + (tm * SHIP_SPEED * o.speed) / lane.len) % 1;
-        const a = Math.min(1, u / 0.02, (1 - u) / 0.02);
-        if (o.dir < 0) u = 1 - u;
-        atLen(lane, u * lane.len);
-        const x = P.x - P.dy * o.side, y = P.y + P.dx * o.side;
+        const a = shipAt(lane, model.laneRoom, o, tm, SHIP_SPEED), x = P.x, y = P.y;
         if (!inView(x, y)) continue;
         scr(x, y);
         const wpx = 9 * z;
         put(SPR.ships[o.v], SPR_SHIP[o.v], SX, SY, o.dir * P.dx, o.dir * P.dy, wpx, wpx * 0.95, a * dim, tm);
         remember(x, y, (wpx * 0.7) / s, o);
+        lamp(x, y, a);
       }
     }
-    // barges
-    if (Rpx >= BARGE_RPX) {
+    // barges (fading in over the zoom where they start)
+    const bz = ramp(Rpx, BARGE_RPX, BARGE_RPX + 1.5);
+    if (bz > 0) {
       for (const o of model.barges) {
         const pl = o.pl;
         if (pl.x1 < v.x0 - pad || pl.x0 > v.x1 + pad || pl.y1 < v.y0 - pad || pl.y0 > v.y1 + pad) continue;
-        const c = (tm / o.T + o.phase) % 2, fwd = c < 1, u = fwd ? c : 2 - c;
-        atLen(pl, u * pl.len);
+        const a = bargeAt(o, tm, R) * bz;
         if (!inView(P.x, P.y)) continue;
         scr(P.x, P.y);
-        const wpx = Math.min(12, 3 + Rpx * 0.45), a = Math.min(1, Math.min(u, 1 - u) * pl.len / (4 * R) + 0.15);
-        put(SPR.barges[o.v], SPR_BARGE[o.v], SX, SY, fwd ? P.dx : -P.dx, fwd ? P.dy : -P.dy, wpx, wpx * 0.95, a * dim, tm + o.phase * 9);
+        const wpx = Math.min(12, 3 + Rpx * 0.45);
+        put(SPR.barges[o.v], SPR_BARGE[o.v], SX, SY, P.dx, P.dy, wpx, wpx * 0.95, a * dim, tm + o.phase * 9);
         remember(P.x, P.y, (wpx * 0.7) / s, o);
+        lamp(P.x, P.y, a * 0.7);
       }
     }
     // fishing boats (positions first, then the lamps in one 'lighter' pass)
@@ -421,48 +432,41 @@ export function install(app) {
     let lamps = 0;
     for (const h of model.harbours) {
       if (!inView(h.x, h.y) && (h.x < v.x0 - 120 || h.x > v.x1 + 120 || h.y < v.y0 - 120 || h.y > v.y1 + 120)) continue;
-      if (h.thung.length && Rpx >= 6) { // basket boats in a cluster off the quay, bobbing
-        const pl = h.boats[0].pl, tw = Math.min(5, 1.6 + Rpx * 0.12);
+      const tz = ramp(Rpx, 6, 7.5);
+      if (h.thung.length && tz > 0) { // basket boats in a cluster off the quay, bobbing
+        const fp = h.boats[0].fp, pl = fp.pl, tw = Math.min(5, 1.6 + Rpx * 0.12);
         for (const o of h.thung) {
-          atLen(pl, Math.min(pl.len, (0.12 + 0.07 * o.q) * R));
+          atLen(pl, Math.min(pl.len, fp.moor + (0.12 + 0.07 * o.q) * R));
           const x = P.x - P.dy * (o.q - 1.5) * 0.06 * R + Math.sin(tm * 0.8 + o.ph) * 0.01 * R, y = P.y + P.dx * (o.q - 1.5) * 0.06 * R;
           if (!inView(x, y)) continue;
           scr(x, y);
-          put(SPR.thung, "thung", SX, SY, Math.cos(o.ph + tm * 0.1), Math.sin(o.ph + tm * 0.1), tw, tw * 1.3, dim, tm * 0.5 + o.ph);
+          put(SPR.thung, "thung", SX, SY, Math.cos(o.ph + tm * 0.1), Math.sin(o.ph + tm * 0.1), tw, tw * 1.3, dim * tz, tm * 0.5 + o.ph);
           remember(x, y, Math.max(tw, 5) / s, o);
         }
       }
       for (const b of h.boats) {
-        fishPhase(h.elev, h.rising, b.j, FP);
-        const pl = b.pl, u = FP.u;
-        let x, y, dx, dy;
-        if (u <= 0) { // moored: a row off the quay, bobbing
-          atLen(pl, Math.min(pl.len, (0.25 + 0.18 * b.k) * R));
-          x = P.x + Math.sin(tm * 0.9 + b.ph) * 0.03 * R; y = P.y; dx = -P.dx; dy = -P.dy;
-          b.state = 0;
-        } else if (u >= 1) { // on the ground: drifting in a slow circle with the lamps on
-          atLen(pl, pl.len);
-          const ang = tm * 0.05 + b.ph;
-          x = P.x + Math.cos(ang) * 0.5 * R; y = P.y + Math.sin(ang) * 0.5 * R; dx = -Math.sin(ang); dy = Math.cos(ang);
-          b.state = 2;
-        } else {
-          atLen(pl, u * pl.len);
-          const out = !h.rising;
-          x = P.x; y = P.y; dx = out ? P.dx : -P.dx; dy = out ? P.dy : -P.dy;
-          b.state = out ? 1 : 3;
-        }
-        b.x = x; b.y = y; b.lamp = FP.lamp;
-        if (!inView(x, y)) { b.vis = false; continue; }
+        // moored in a row off the quay, out along the path, drifting round the ground with the lamps on, home at dawn
+        const a = fishAt(b.fp, b, h.elev, h.rising, tm, R, FP), x = P.x, y = P.y;
+        b.x = x; b.y = y; b.lamp = FP.lamp * a;
+        if (a <= 0 || !inView(x, y)) { b.vis = false; continue; }
         b.vis = true;
-        if (FP.lamp > 0) lamps++;
+        if (b.lamp > 0) lamps++;
         scr(x, y);
-        put(SPR.boats[b.v], SPR_BOAT[b.v], SX, SY, dx, dy, boatW, boatW * (b.v ? 1.1 : 1.25), dim, tm + b.ph);
+        put(SPR.boats[b.v], SPR_BOAT[b.v], SX, SY, P.dx, P.dy, boatW, boatW * (b.v ? 1.1 : 1.25), dim * a, tm + b.ph);
         b.label = h.label;
         remember(x, y, Math.max(boatW, 6) / s, b);
       }
     }
-    if (lamps && night > 0.05) {
+    if ((lamps || nL) && night > 0.05) {
       ctx.globalCompositeOperation = "lighter";
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      // a deck lamp on every ship and barge
+      const lw = Math.min(10, 3 + Rpx * 0.3) * dpr;
+      for (let k = 0; k < nL; k++) {
+        scr(LX[k], LY[k]);
+        ctx.globalAlpha = Math.min(1, night * 1.3) * LA[k] * 0.8;
+        ctx.drawImage(SPR.glow, SX - lw / 2, SY - lw / 2, lw, lw);
+      }
       const gw = Math.min(26, 7 + Rpx * 0.9);
       // far out a boat is one lamp among many: two more lamps of its fleet around it (illustrative; boats fish in
       // groups), so the squid-lamp fields read offshore at the national view
@@ -488,10 +492,13 @@ export function install(app) {
     const s = cam.scale, dpr = f.dpr, v = cam.view(), pad = 40 / s;
     const inView = (x, y) => x > v.x0 - pad && x < v.x1 + pad && y > v.y0 - pad && y < v.y1 + pad;
     // metro trains: three cars in the line colour
-    if (Rpx >= METRO_RPX) {
+    const mz = ramp(Rpx, METRO_RPX, METRO_RPX + 2);
+    if (mz > 0) {
       ctx.setTransform(dpr * s, 0, 0, dpr * s, dpr * (cam.w / 2 - cam.x * s), dpr * (cam.h / 2 - cam.y * s));
       ctx.lineCap = "butt";
       const carL = Math.min(9, 2.5 + Rpx * 0.12) / s, wid = Math.min(4, 1.5 + Rpx * 0.05) / s;
+      ctx.globalAlpha = 0.45 * mz; ctx.strokeStyle = "#3a3630"; ctx.lineWidth = wid * 0.45; ctx.lineJoin = "round";
+      ctx.stroke(model.track);
       for (const o of model.trains) {
         const pl = o.pl;
         if (pl.x1 < v.x0 - pad || pl.x0 > v.x1 + pad || pl.y1 < v.y0 - pad || pl.y0 > v.y1 + pad) continue;
@@ -505,7 +512,7 @@ export function install(app) {
           atLen(pl, head - sg * k * carL * 1.15); const ax = P.x, ay = P.y;
           atLen(pl, head - sg * (k * carL * 1.15 + carL)); ctx.moveTo(ax, ay); ctx.lineTo(P.x, P.y);
         }
-        ctx.globalAlpha = 1;
+        ctx.globalAlpha = mz;
         ctx.strokeStyle = "#1d2a36"; ctx.lineWidth = wid + 1.2 / s; ctx.stroke();
         ctx.strokeStyle = night > 0.5 ? "#fff3c0" : o.colour; ctx.lineWidth = wid; ctx.stroke();
         atLen(pl, head);
@@ -586,7 +593,7 @@ export function install(app) {
   const visible = () => { const v = app.cam.view(); return v.x1 > 0 && v.x0 < app.w.raw.width && v.y1 > 0 && v.y0 < app.w.raw.height; };
   const running = () => any() && (!model || visible()) && !M.idle;
   M.register({
-    id: "flows", z: 92, // above the night shade (90) so the lights glow; sprites dim themselves by night
+    id: "flows", z: 92, belowLabels: true, // above the night shade (90) so the lights glow; sprites dim themselves by night
     active: () => running() && cap.due(),
     draw(ctx, cam, a, f) {
       nHit = 0;
@@ -635,9 +642,9 @@ export function install(app) {
     get night() { return night; }, get rush() { return rush; },
   };
 
-  const FAR_NOTE = { // what the far-zoom pulses add (flows/pulse.js)
-    roads: t("Far out, the expressways and national road 1 glow as one busy corridor."),
-    water: t("Far out, each fishing boat shows as a small field of squid lamps (illustrative)."),
+  const FAR_NOTE = { // what the far-zoom pulses add (flows/pulse.js) and the night
+    roads: `${t("Far out, the expressways and national road 1 glow as one busy corridor.")} ${t("Busy through the evening (18–21 h), thinner after midnight but never empty (illustrative rhythm); by night white headlights one way and red tail-lights the other.")}`,
+    water: `${t("Far out, each fishing boat shows as a small field of squid lamps (illustrative).")} ${t("By night every ship and barge carries a deck lamp.")}`,
     ports: t("Far out, each seaport area glows and sends out a slow ring (illustrative rhythm).") };
   const tg = (id, icon, label, title) => app.ui?.addMapToggle?.({
     id: `flows-${id}`, group: "transport", icon, default: true, label: t(label), title: `${t(title)} ${FAR_NOTE[id]}`,

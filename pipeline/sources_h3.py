@@ -11,7 +11,7 @@ GHSL_TILES = ["R7_C28", "R7_C29", "R7_C30", "R8_C29", "R8_C30", "R9_C30"]
 OSM_PBF = "https://download.geofabrik.de/asia/vietnam-261127.osm.pbf"
 
 SOURCES = [
-    dict(id="h3_worldpop_100m", title="WorldPop population 2025, 100 m (R2025A, constrained)",
+    dict(id="h3_worldpop_100m", nature="modelled", nature_note="model-based estimate of residents per pixel (census totals spread by covariates)", title="WorldPop population 2025, 100 m (R2025A, constrained)",
          publisher="WorldPop, University of Southampton", homepage="https://www.worldpop.org/", license="CC BY 4.0",
          description="Estimated people per ~100 m pixel (3 arc-seconds) in 2025, constrained to built-up areas, "
          "release R2025A v1 (Global_2015_2030 series, file dated 4 Aug 2025). Summed into H3 cells by pixel centre. "

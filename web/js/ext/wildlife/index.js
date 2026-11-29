@@ -314,7 +314,7 @@ export function install(app) {
   });
 
   app.ui?.addMapToggle?.({
-    id: "wildlife", group: "nature", icon: "🦜", default: false, label: t("Wildlife"),
+    id: "wildlife", group: "nature", icon: "🦜", default: false, label: t("Wildlife"), nature: "measured",
     title: t("Flagship species at the protected areas their sources name (Wikipedia, park interviews, GBIF CC0 / CC BY records; IUCN category via GBIF), in their months, and seasonal migrations: the East Asian–Australasian Flyway, sarus cranes at Tràm Chim, sea turtles nesting on Côn Đảo, cá linh with the Mekong flood. Animals are drawn far larger than life (symbolic); motion, numbers and the routes between the places are illustrative. Sensitive species are never placed precisely."),
     get: () => on,
     set: (val) => { on = !!val; if (on) ensure(); else card.close(); key = NaN; wasAnimated = true; app.requestDraw(); },

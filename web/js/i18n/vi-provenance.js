@@ -1,0 +1,38 @@
+// Vietnamese for app/provenance.js (the nature badge, "Sources disagree", licence lines), the layers' and lenses'
+// nature notes, and the data-file licences in 📊 Số liệu › Tải về. In the first-screen part: legends show the badge.
+export default {
+  "measured": "đo đạc",
+  "modelled": "mô hình",
+  "illustrative": "minh họa",
+  "Measured: observed or official figures from the source": "Đo đạc: số liệu quan sát hoặc số liệu chính thức của nguồn",
+  "Modelled: an estimate computed by a model from other data, not a direct measurement": "Mô hình: ước tính do một mô hình tính từ dữ liệu khác, không phải đo trực tiếp",
+  "Illustrative: drawn to suggest everyday life; not data about any real place or moment": "Minh họa: vẽ để gợi không khí đời sống; không phải dữ liệu về một nơi hay thời điểm có thật",
+  "Sources disagree": "Nguồn chưa thống nhất",
+  // nature notes: map layers (app.ui.addMapToggle natureNote) and lenses (registry nature_note)
+  "Population is WorldPop's model estimate; built-up area, buildings, roads and places are mapped": "Dân số là ước tính mô hình của WorldPop; diện tích xây dựng, công trình, đường và địa điểm là dữ liệu bản đồ",
+  "NOAA GFS model forecast": "Dự báo mô hình NOAA GFS",
+  "The sun's position is computed; the night lights are derived from population, not satellite data": "Vị trí mặt trời được tính toán; ánh đèn ban đêm suy từ dân số, không phải ảnh vệ tinh",
+  "Vehicle mix from survey shares (VHLSS); the vehicles themselves are drawn, not tracked": "Tỉ lệ các loại xe theo khảo sát (VHLSS); bản thân các xe là hình vẽ, không phải theo dõi thật",
+  "A scenario from coarse elevation, not a forecast": "Một kịch bản từ độ cao thô, không phải dự báo",
+  "A way to ask a province guide, not data": "Lối vào để hỏi hướng dẫn viên của tỉnh, không phải dữ liệu",
+  "model-based estimate of residents per pixel (census totals spread by covariates)": "ước tính bằng mô hình số người ở mỗi ô ảnh (tổng điều tra dân số được phân bổ theo các biến phụ trợ)",
+  "downscaled climate model output (climatology 1981–2010)": "kết quả mô hình khí hậu chi tiết hóa (trung bình khí hậu 1981–2010)",
+  "satellite + chemical-transport-model estimate of surface PM2.5, calibrated to ground monitors": "ước tính PM2.5 sát mặt đất từ vệ tinh và mô hình vận chuyển hóa học, hiệu chỉnh theo trạm quan trắc",
+  "fishing hours inferred by a machine-learning model from AIS vessel tracks; only AIS-equipped vessels": "số giờ đánh bắt do mô hình học máy suy ra từ hành trình AIS của tàu; chỉ gồm tàu có AIS",
+  "index computed from satellite reflectance, composited over each month; not a ground measurement of vegetation": "chỉ số tính từ phản xạ ảnh vệ tinh, tổng hợp theo từng tháng; không phải đo thảm thực vật trên mặt đất",
+  // licences (data-licences.json, LICENSE-DATA.md)
+  "Licence": "Giấy phép",
+  "Attribution": "Ghi công",
+  "Public domain / CC0": "Phạm vi công cộng / CC0",
+  "MIT (original to this repository)": "MIT (tác phẩm gốc của kho mã này)",
+  "Attribution (CC BY 4.0 or similar)": "Ghi công (CC BY 4.0 hoặc tương tự)",
+  "Per item (each item names its own free licence)": "Theo từng mục (mỗi mục ghi giấy phép tự do riêng)",
+  "ODbL 1.0": "ODbL 1.0",
+  "CC BY-SA 4.0": "CC BY-SA 4.0",
+  "CC BY-NC 4.0 (non-commercial)": "CC BY-NC 4.0 (phi thương mại)",
+  "ODbL and CC BY-SA do not mix: the OpenStreetMap-derived parts stay under ODbL, the Wikipedia-derived text under CC BY-SA.": "ODbL và CC BY-SA không gộp được: phần lấy từ OpenStreetMap giữ giấy phép ODbL, phần chữ lấy từ Wikipedia giữ CC BY-SA.",
+  "Contains non-commercial data: the file as a whole may be reused only non-commercially.": "Có dữ liệu phi thương mại: cả tệp chỉ được dùng lại cho mục đích phi thương mại.",
+  "vnciv contributors": "những người đóng góp vnciv",
+  "The atlas's data files (JSON)": "Các tệp dữ liệu của bản đồ (JSON)",
+  "Each file's licence follows from its sources: share-alike (ODbL, CC BY-SA) and non-commercial terms carry over. The code is MIT.": "Giấy phép của mỗi tệp theo các nguồn của nó: điều khoản chia sẻ tương tự (ODbL, CC BY-SA) và phi thương mại được giữ nguyên. Mã nguồn theo giấy phép MIT.",
+};

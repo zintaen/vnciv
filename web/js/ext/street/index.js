@@ -329,7 +329,7 @@ export function install(app) {
   };
 
   app.ui?.addMapToggle?.({
-    id: "street", group: "transport", icon: "🛵", default: true,
+    id: "street", group: "transport", icon: "🛵", default: true, nature: "illustrative", natureNote: "Vehicle mix from survey shares (VHLSS); the vehicles themselves are drawn, not tracked",
     label: t("Street life"),
     title: t("Vehicles on the national roads and boats on the rivers when zoomed in close: scooters, underbones, manual and electric motorbikes, delivery and goods-laden bikes, bicycles, cyclos in the old quarters, cars of every body type, taxis, buses, sleeper coaches and trucks; sampans, wooden boats and motorboats. The mix follows the timeline's year: bicycles in the 1990s, few cars before 2010, no electric scooters before 2018. Generic shapes, no brands. Illustrative, not traffic data: the shares follow registration and sales statistics where they exist (see the sources), the roads are OpenStreetMap's national roads (no motorbikes on expressways). Off with Effects off or reduced motion.") +
       ` ${t("By night: headlights and tail-lights on the road, a lamp on each boat; fewer vehicles after midnight (illustrative).")}`,

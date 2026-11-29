@@ -647,7 +647,7 @@ export function install(app) {
     water: `${t("Far out, each fishing boat shows as a small field of squid lamps (illustrative).")} ${t("By night every ship and barge carries a deck lamp.")}`,
     ports: t("Far out, each seaport area glows and sends out a slow ring (illustrative rhythm).") };
   const tg = (id, icon, label, title) => app.ui?.addMapToggle?.({
-    id: `flows-${id}`, group: "transport", icon, default: true, label: t(label), title: `${t(title)} ${FAR_NOTE[id]}`,
+    id: `flows-${id}`, group: "transport", icon, default: true, nature: "illustrative", label: t(label), title: `${t(title)} ${FAR_NOTE[id]}`,
     get: () => on[id], set: (v) => { on[id] = !!v; app.requestDraw(); },
   });
   tg("roads", "🚗", "Road traffic",

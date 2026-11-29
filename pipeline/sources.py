@@ -92,7 +92,7 @@ SOURCES = [
          description="Global land cover from Sentinel-1 and -2. Read from the cloud-optimised tiles' overviews "
          "(about 280 m pixels) and sampled on a lattice inside each hex.",
          used_for=["Land cover (forest, cropland, rice paddies' cropland, wetland, urban)"], files=[]),
-    dict(id="worldpop", title="WorldPop population 2025, 1 km (R2025A, constrained, UN-adjusted)",
+    dict(id="worldpop", nature="modelled", nature_note="model-based estimate of residents per pixel (census totals spread by covariates)", title="WorldPop population 2025, 1 km (R2025A, constrained, UN-adjusted)",
          publisher="WorldPop, University of Southampton", homepage="https://www.worldpop.org/", license="CC BY 4.0",
          description="Estimated people per 1 km pixel, constrained to built-up areas and adjusted to UN national totals.",
          used_for=["Population density lens"],

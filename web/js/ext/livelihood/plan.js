@@ -1,6 +1,6 @@
 // Livelihoods (phase N3): the pure clock, market-day, fishing-season and craft-work rules for the wiring stream (no DOM,
-// no install(); livelihood.test.mjs). Times are Vietnam local (UTC+7). Days, places and fishing hours come from
-// livelihood.json; work hours, crowd sizes and motion are illustrative display conventions (the layer's notes say so).
+// no install(); livelihood.test.mjs). Times are Vietnam local (UTC+7). Days and places come from
+// livelihood.json, fishing hours from livelihood_fishing.json (CC BY-NC); work hours, crowd sizes and motion are illustrative display conventions (the layer's notes say so).
 
 const VN_MS = 7 * 3600e3;
 

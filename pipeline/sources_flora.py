@@ -66,7 +66,7 @@ SOURCES = [
                 (ZEN + "gmw_v3_1996_gtiff.zip?download=1", "gmw_v3_1996_gtiff.zip"),
                 (ZEN + "gmw_v3_country_statistics_ha.xlsx?download=1", "gmw_v3_country_statistics_ha.xlsx"),
                 (ZEN + "README.txt?download=1", "README.txt")]),
-    dict(id="gibs_modis_ndvi", title="MODIS Terra L3 NDVI monthly (MOD13C2), via NASA GIBS", publisher="NASA LP DAAC / "
+    dict(id="gibs_modis_ndvi", nature="modelled", nature_note="index computed from satellite reflectance, composited over each month; not a ground measurement of vegetation", title="MODIS Terra L3 NDVI monthly (MOD13C2), via NASA GIBS", publisher="NASA LP DAAC / "
          "NASA Global Imagery Browse Services (GIBS)", homepage="https://www.earthdata.nasa.gov/data/tools/gibs",
          license="Public domain (NASA data, no restrictions; cite NASA GIBS and the MODIS NDVI product)",
          description=f"Monthly NDVI images for {NDVI_YEARS[0]}–{NDVI_YEARS[-1]} over {NDVI_BBOX[1]:g}–{NDVI_BBOX[3]:g}°E, "

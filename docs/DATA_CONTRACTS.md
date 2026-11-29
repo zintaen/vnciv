@@ -2349,14 +2349,22 @@ they are not in `ext/index.js` until the world-core rendering step (ROADMAP "N1�
 - **nature_air.json / nature_lights.json / nature_quakes.json / nature_reefs.json** (`ext_nature.py`): PM2.5
   (satellite-derived, per cell/province/nation), VIIRS night lights 2014 vs 2024, USGS ComCat events, Allen Coral Atlas
   reef cells. Each `{version, sources, rules {…, caveat}, fields?, …}`.
-- **livelihood.json** (~330 kB, 127 kB gz; `ext_livelihood.py`): Global Fishing Watch apparent fishing effort (CC BY-NC,
-  `fishing.non_commercial` true, labelled), highland markets with quoted market days, craft villages placed per province,
-  and reused OSM counts. `{version, sources, rules, fishing, markets, market_notes, crafts, reuse, counts}`.
+- **livelihood.json** (~19 kB; `ext_livelihood.py`): highland markets with quoted market days (where Wikipedia and
+  OpenStreetMap disagree, `conflict: [{value: days, source, quote}]`, see Provenance), craft villages placed per
+  province, and reused OSM counts. `{version, sources, rules, markets, market_notes, crafts, reuse, counts}`. Not NC.
+- **livelihood_fishing.json** (~311 kB, 123 kB gz; same builder): Global Fishing Watch apparent fishing effort in its
+  own file so its CC BY-NC licence does not spread to the rest: `{version, built, sources: ["gfw_fishing_effort"],
+  rules {fishing}, year, unit, license, license_label, non_commercial: true, attribution, retrieved, cell_deg,
+  cell_units, coarse_deg, total_hours, months, gear_share, cells, coarse, caveats, counts}`.
 - **sacred.json** (`ext_sacred.py`, `ext_sacred_osm.py`): worship types (same order as `poi.json` points.worship),
   lunar-calendar festivals, waterfalls, cemeteries, Cham towers, flag towers, old houses, landscapes. **sacred_quotes.json**
   (`ext_sacred_quotes.py`): quoted crowd seasons, cloud hunting, snow, beaches. **sacred_relics.json**
   (`ext_sacred_relics.py`): listed national relics and special relics placed by province, festivals.
-  **sacred_rivers.json** (~917 kB, 306 kB gz): named rivers, canals and streams as encoded polylines (`path_encoding`).
+  **sacred_rivers.json** (~501 kB, 165 kB gz): named rivers as encoded polylines (`path_encoding`), the shared `names`,
+  `rpx`, `counts` for all classes and `parts: {canal: "sacred_rivers_canal.json", stream: "sacred_rivers_stream.json"}`;
+  each part (86 / 65 kB gz) is `{version, built, vintage, sources, rules, class, names_in, lines, count}`, its name
+  indices pointing into the main file's `names`. `plan.js riverLoader` fetches a part the first time its class is
+  drawn (rpx 10 / 18), so every file stays under the 200 kB gz payload budget.
   All carry `vintage`, `sources`, `rules`, `counts`.
 
 ## Photos on place cards (B6: pipeline/build/ext_photos.py, web/js/app/photo.js)
@@ -2504,3 +2512,20 @@ resolves each to the atlas item at its place); journal entries carry `place` (`c
 world/avatar.js (re-exported by world.js); game/mode.js (the session) with mode/travel.js (mixed into the session class)
 and mode/css.js; game/rain.js (weather streaks); game/drive/roads.js and traffic.js re-export core/graph.js and
 core/traffic.js.
+
+## Provenance: licences, nature, conflicting sources
+
+- **`data-licences.json`** (`pipeline/licences.py`, written by `catalog` or `python -m pipeline.licences`):
+  `{version, rule, licences: {class: {name, url, share_alike?, non_commercial?}}, sources: {id: class},
+  files: {"<path under web/data>": {licence: [class], sources: [id], conflicts: ["odbl+by-sa" | "nc+share-alike"],
+  attribution, file_licence?, site?}}}`. Classes: `pd`, `own`, `by`, `per-item`, `odbl`, `by-sa`, `nc`; a file carries
+  every share-alike / NC class among its sources, else the strongest one. A file names its sources (registry ids) under
+  any `sources` / `source` / `*_source(s)` key, or states its own `license`. Shown in 📊 › Tải về; see LICENSE-DATA.md.
+- **`nature`**: `"measured" | "modelled" | "illustrative"` (+ `natureNote` / `nature_note`). Every
+  `app.ui.addMapToggle` layer passes it (Display settings and action rows may); a lens takes its own `nature`, else its
+  source's registry `nature` (sources may set `nature`, `nature_note`), else `"measured"` (`pack.lens_nature`, in
+  `lenses_index.json`). Rendered only by `app/provenance.js natureBadge()` (Map panel rows for modelled / illustrative
+  layers, every lens legend).
+- **`conflict`**: on any data item where sources disagree, `conflict: [{value, source, quote?}, …]` (two or more;
+  `source` a registry id). Rendered by `app/provenance.js conflictHtml(conflict, sources)` ("Nguồn chưa thống nhất").
+  `tests/test_licence.py` rejects any other shape.

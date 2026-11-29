@@ -546,7 +546,7 @@ export function install(app) {
   // --- toggles ------------------------------------------------------------------------------------------------------
   const ILL = t("Off with Effects off or reduced motion.");
   const add = (id, icon, label, title) => app.ui?.addMapToggle?.({
-    id: `land-${id}`, group: "living", icon, default: on[id], // farms: Everything only (small, mostly illustrative)
+    id: `land-${id}`, group: "living", icon, default: on[id], nature: "illustrative", // farms: Everything only (small, mostly illustrative)
     label: t(label), title: `${t(title)}${id === "industry" ? ` ${t("Far out, the biggest parks (300 ha or more) and plants (300 MW or more) breathe with a warm glow instead (illustrative).")}` : ""} ${ILL}`,
     get: () => on[id], set: (val) => { on[id] = !!val; key = ""; app.requestDraw(); },
   });

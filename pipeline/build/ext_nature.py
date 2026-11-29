@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import datetime as dt
 import json
+import re
 
 import numpy as np
 
@@ -150,6 +151,24 @@ def air(W):
 
 
 # --- earthquakes in history --------------------------------------------------------------------------------------------
+SEA_EN, SEA_VI = "East Sea (Biển Đông)", "Biển Đông"
+_DIR_VI = {"N": "Bắc", "S": "Nam", "E": "Đông", "W": "Tây", "NE": "Đông Bắc", "NW": "Tây Bắc", "SE": "Đông Nam", "SW": "Tây Nam"}
+
+
+def sea_place(place):
+    """USGS place text → (en, vi): 'South China Sea' is written East Sea (Biển Đông), the distance/direction kept
+    ('12 km NNE of …' → '12 km về phía Bắc Đông Bắc của …'); vi is None for a place that does not name the sea."""
+    if "South China Sea" not in place:
+        return place, None
+    en = place.replace("South China Sea", SEA_EN)
+    m = re.match(r"(\d+) km ([NSEW]{1,3}) of (.*)$", place)
+    if not m:
+        return en, place.replace("South China Sea", SEA_VI)
+    d = m[2]
+    dv = _DIR_VI.get(d) or f"{_DIR_VI[d[0]]} {_DIR_VI[d[1:]]}"
+    return en, f"{m[1]} km về phía {dv} của {m[3].replace('South China Sea', SEA_VI)}"
+
+
 def quakes(W):
     from .ext_env import provinces_of
     gj = json.loads((RAW / "usgs_comcat_history" / "quakes_m45_1900_2026.geojson").read_text())
@@ -160,13 +179,14 @@ def quakes(W):
             continue
         lon, lat, depth = f["geometry"]["coordinates"][:3]
         t = dt.datetime(1970, 1, 1) + dt.timedelta(milliseconds=p["time"])
+        en, vi = sea_place(p.get("place") or "")
         ev.append([t.strftime("%Y-%m-%d"), round(lat, 3), round(lon, 3), None if depth is None else round(depth, 1),
-                   round(p["mag"], 1), p.get("magType") or "", p.get("place") or "", f["id"]])
+                   round(p["mag"], 1), p.get("magType") or "", en, f["id"], vi])
     lon = np.array([e[2] for e in ev])
     lat = np.array([e[1] for e in ev])
     pv = provinces_of(W, lon, lat)
     for e, k in zip(ev, pv):
-        e.append(W.states[k] if k >= 0 else None)
+        e.insert(8, W.states[k] if k >= 0 else None)  # province stays at index 8; place_vi is last
     ev.sort(key=lambda e: e[0])
     early = sum(e[0] < "1970" for e in ev)
     return dict(
@@ -177,8 +197,10 @@ def quakes(W):
                    "text, event id). 'province' is the 2025 province whose outline holds the epicentre, else null "
                    "(sea or a neighbouring country).",
             caveat=f"Early events are far fewer in the catalogue ({early} before 1970, {len(ev) - early} from 1970 on): "
-                   "a gap in recording, not in earthquakes. Place texts are USGS's English descriptions."),
-        fields=["date", "lat", "lon", "depth", "mag", "mag_type", "place", "id", "province"],
+                   "a gap in recording, not in earthquakes. Place texts are USGS's English descriptions, except that "
+                   "USGS's name for the sea off Vietnam's coast is written East Sea (Biển Đông) (distance and direction "
+                   "kept); place_vi is the Vietnamese for those, null elsewhere."),
+        fields=["date", "lat", "lon", "depth", "mag", "mag_type", "place", "id", "province", "place_vi"],
         events=ev)
 
 

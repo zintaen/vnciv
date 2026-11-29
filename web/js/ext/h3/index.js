@@ -349,6 +349,7 @@ export function install(app) {
   function redraw() { legendSig = ""; legendRender(); app.requestDraw(); }
   app.ui.addMapToggle({
     id: "h3", group: "h3", groupLabel: t("Detailed grid"), icon: "pop", default: false, label: t("Detailed grid"),
+    nature: "modelled", natureNote: "Population is WorldPop's model estimate; built-up area, buildings, roads and places are mapped",
     title: t("Small H3 hexagons that appear as you zoom in: population (WorldPop 2025), built-up area (GHSL 2020), buildings (Microsoft, OpenStreetMap), roads and places (OpenStreetMap)"),
     get: () => st.on,
     set(v) {

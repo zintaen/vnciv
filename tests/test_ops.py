@@ -10,7 +10,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from pipeline.build.pack import pack
+from pipeline.build.pack import lens_nature, pack
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / "web" / "data"
@@ -27,7 +27,7 @@ class PackTest(unittest.TestCase):
         self.assertEqual([l["id"] for l in index["lenses"]], [l["id"] for l in self.L["lenses"]])
         for meta, full in zip(index["lenses"], self.L["lenses"]):
             self.assertNotIn("values", meta)
-            self.assertEqual(meta, {k: v for k, v in full.items() if k != "values"})
+            self.assertEqual(meta, {k: v for k, v in full.items() if k != "values"} | lens_nature(full))  # (+ its nature)
             self.assertEqual(json.loads((out / "lens" / f"{full['id']}.json").read_text()), full["values"], full["id"])
         self.assertEqual(sorted(p.stem for p in (out / "lens").glob("*.json")), sorted(l["id"] for l in self.L["lenses"]))
 

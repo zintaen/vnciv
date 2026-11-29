@@ -350,7 +350,7 @@ export function install(app) {
 
   for (const k of KINDS) {
     app.ui.addMapToggle({
-      id: k.id, label: t(k.label), icon: k.icon, title: t(k.title), default: k.def, group: k.group,
+      id: k.id, label: t(k.label), icon: k.icon, title: t(k.title), default: k.def, group: k.group, nature: k.nature || "measured",
       get: () => on[k.id],
       set: (v) => {
         on[k.id] = !!v;

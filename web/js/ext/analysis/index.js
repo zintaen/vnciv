@@ -28,6 +28,7 @@ import { stateIndex } from "../../world.js";
 import { createSplit } from "../story/split.js";
 import { pairRows } from "../story/pair.js";
 import * as C from "./core.js";
+import { classesOf, licenceHtml, licenceOf } from "../../app/provenance.js";
 
 const MODE = "analysis";
 const VIEWS = ["nation", "chart", "rank", "scatter", "pair", "split", "download", "sources"];
@@ -385,7 +386,24 @@ export async function install(app) {
   }
 
   // --- downloads: every table the hub builds, in one list ----------------------------------------------------------------
+  // Licences (web/data/data-licences.json, pipeline/licences.py): a table's from the sources it draws on, a data file's as built.
+  let LIC; // undefined: not asked yet; null: missing
+  const licFor = (ids) => {
+    if (!LIC) return "";
+    const pubs = [...new Set(C.sourceList(ids, app.data.sources || []).map((s) => s.publisher).filter(Boolean))];
+    return `<p class="an-src">${licenceHtml({ licence: licenceOf(classesOf(ids, LIC), LIC), attribution: pubs.join(" · ") }, LIC)}</p>`;
+  };
+  const seriesIds = (ths) => [...new Set(ths.flatMap((th) => (th ? C.sourceIds(th, C.themeYears(th), app.data.sources || []) : [])))];
+  function filesHtml() {
+    if (!LIC?.files) return "";
+    const rows = Object.entries(LIC.files).filter(([, e]) => e).map(([f, e]) => `<li>${e.site === false ? `<code>${esc(f)}</code>`
+      : `<a href="data/${esc(f)}" download><code>${esc(f)}</code></a>`} ${licenceHtml(e, LIC)}</li>`).join("");
+    return `<section class="an-dlsec"><details class="an-files"><summary class="an-h3">${esc(t("The atlas's data files (JSON)"))}</summary>
+      <p class="an-muted">${esc(t("Each file's licence follows from its sources: share-alike (ODbL, CC BY-SA) and non-commercial terms carry over. The code is MIT."))}</p>
+      <ul class="an-flist">${rows}</ul></details></section>`;
+  }
   function downloadView() {
+    if (LIC === undefined) { LIC = null; app.loadData("data-licences").then((x) => { LIC = x || null; if (LIC && S.view === "download") render(); }, () => {}); }
     const th = themes.get(S.theme) || themes.get(DEF.theme);
     const { y, lvl } = rankState();
     const P = place(S.p) || place("HN");
@@ -396,11 +414,12 @@ export async function install(app) {
       <section class="an-dlsec"><h3 class="an-h3">${esc(t("One theme"))}</h3>
         ${themeSelect("theme", th.id, t("Theme"))}
         <div class="an-row">${yearSelect(C.themeYears(th), year(), C.yearFor(th, null))}</div>
-        ${lvl ? `${dl("rank", t("The provinces ranked, {year}", { year: y }))}${dl("series", t("Every year"))}` : `<p class="an-muted">${esc(t("No data."))}</p>`}</section>
+        ${lvl ? `${dl("rank", t("The provinces ranked, {year}", { year: y }))}${dl("series", t("Every year"))}${licFor(seriesIds([th]))}` : `<p class="an-muted">${esc(t("No data."))}</p>`}</section>
       <section class="an-dlsec"><h3 class="an-h3">${esc(t("One place"))}</h3>
-        <div class="an-row">${provSel}</div>${dl("province", t("All series for this place"))}</section>
+        <div class="an-row">${provSel}</div>${dl("province", t("All series for this place"))}${licFor(seriesIds([...themes.values()].filter((x) => x.kind === "series")))}</section>
       <section class="an-dlsec"><h3 class="an-h3">${esc(t("Two themes"))}</h3>
-        <div class="an-row">${themeSelect("x", S.x, t("Across (X)"))}${themeSelect("y", S.y, t("Up (Y)"))}</div>${dl("scatter", t("These points"))}</section>`;
+        <div class="an-row">${themeSelect("x", S.x, t("Across (X)"))}${themeSelect("y", S.y, t("Up (Y)"))}</div>${dl("scatter", t("These points"))}${licFor(seriesIds([themes.get(S.x), themes.get(S.y)]))}</section>
+      ${filesHtml()}`;
   }
 
   // --- two provinces ------------------------------------------------------------------------------------------------
@@ -896,6 +915,13 @@ function injectStyle() {
 .an-mk-k { display: inline-block; width: 2px; height: 14px; background: #7fd0ff; }
 .an-dl { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 8px 0 2px; font-size: 12px; color: var(--ink-dim); }
 .an-dl span { margin-right: 2px; }
+.an-lic a { color: var(--gold-bright); }
+.an-lic .lic-sa, .an-lic .lic-nc { font-weight: 600; }
+.an-lic .lic-note { display: block; color: #f2c98a; }
+.an-files summary { cursor: pointer; min-height: 32px; display: flex; align-items: center; }
+.an-flist { list-style: none; padding: 0; margin: 4px 0; }
+.an-flist li { font-size: 11.5px; color: var(--ink-dim); line-height: 1.4; padding: 5px 0; border-top: 1px solid rgba(201,164,92,.18); word-break: break-word; }
+.an-flist code { color: var(--ink); font-size: 12px; }
 .an-key { font-size: 11.5px; color: var(--ink-dim); display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; }
 .an-key i { display: inline-block; width: 16px; height: 0; border-top: 2px solid #ecd08e; margin-right: -4px; }
 .an-key i.k-n { border-top: 2px dashed #7fd0ff; }

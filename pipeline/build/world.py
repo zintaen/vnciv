@@ -10,6 +10,7 @@ from __future__ import annotations
 import csv
 import json
 import math
+import re
 from collections import Counter
 
 import numpy as np
@@ -251,7 +252,10 @@ def archipelago_islands():
             if name in names and a0 < lat < a1 and o0 < lon < o1 and name not in seen:
                 seen.add(name)
                 label = name if name.startswith(("Đảo", "Đá")) else ("Đảo " + name if name != "Hoàng Sa" else "Đảo Hoàng Sa")
-                out.append({"name": label, "en": r.get("en", {}).get("value"), "lon": lon, "lat": lat, "group": group})
+                en = r.get("en", {}).get("value")
+                if en:  # Wikidata's disambiguators ("Woody Island (SCS)", "Rocky Island, South China Sea"): the sea is Biển Đông
+                    en = re.sub(r"\s*\(SCS\)$|, South China Sea$", "", en)
+                out.append({"name": label, "en": en, "lon": lon, "lat": lat, "group": group})
     return out
 
 

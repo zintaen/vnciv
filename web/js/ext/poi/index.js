@@ -11,8 +11,8 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 // Religion index (poi.json "religions") → [label, colour, glyph]
 const RELIGION = {
   buddhist: ["Buddhist pagoda or temple", "#c98a1b", "pagoda"], christian: ["Church", "#6a4fb3", "cross"],
-  caodaism: ["Cao Đài temple", "#2e8b57", "eye"], hoahaoism: ["Hòa Hảo place of worship", "#3f7f9f", "eye"],
-  muslim: ["Mosque", "#1f8a70", "crescent"], hindu: ["Hindu temple", "#d0632a", "pagoda"],
+  caodaism: ["Cao Đài temple", "#2e8b57", "eye"], hoahaoism: ["Hòa Hảo place of worship", "#3f7f9f", "roof"], // the eye (Thiên Nhãn) is Cao Đài's emblem only
+  muslim: ["Mosque", "#1f8a70", "crescent"], hindu: ["Hindu temple", "#d0632a", "roof"], // not the Buddhist pagoda roof
   folk: ["Communal house, shrine or temple (folk religion)", "#9a4f2a", "roof"], other: ["Place of worship", "#6f6a64", "roof"],
 };
 

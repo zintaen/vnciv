@@ -93,7 +93,7 @@ Status as of 2026-11-29, read from `git log origin/main` and the `wt/*` branches
 | N2 nature now (fires, reefs, air, quakes, night lights) | merged | API keys for live feeds | `tools/live_nature.py` |
 | N3 livelihoods (fishing effort, highland markets, craft villages) | merged | — | Fishing effort CC BY-NC, labelled |
 | N4 landscapes & sacred places (`sacred*.json`) | merged | — | |
-| N-sprites + nature kit pack (QCVN 41 signs, worship, crafts) | in branch `wt/assets` `6bb2bc1` | — | |
+| N-sprites + nature kit pack (QCVN 41 signs, worship, crafts) | merged | — | |
 | Licence declaration per file, "illustrative" badges, source-conflict display, Commons link check | planned | checkpoint 2 | |
 | Sensitive-content pass, 2025 merger mapping verification | planned | checkpoint 2 | |
 | Commune poverty | planned | more provinces publishing | |

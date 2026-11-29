@@ -1,0 +1,431 @@
+{
+ "version": 1,
+ "built": "2026-11-29",
+ "archive": {
+  "file": "vnciv_h3_8441ff7706.pmtiles",
+  "url": "https://tiles.atlasvn.online/vnciv_h3_8441ff7706.pmtiles",
+  "dev_url": "dev/h3/vnciv_h3_8441ff7706.pmtiles",
+  "bytes": 27486038,
+  "sha256": "8441ff77062512a53a8b5c5b988d94b26517d377ed6853b52a0170bdf3772505",
+  "tile_compression": "gzip",
+  "internal_compression": "gzip"
+ },
+ "tiling": {
+  "scheme": "z/x/y over the atlas map units (world.json: 5 per km, origin top-left, y down); tile side = world / 2^z map units; NOT web mercator",
+  "world": 16384.0,
+  "layout": "\"VH3\\x01\", u32 n, u8 res, u8 nattr, u16 0, u32 0 | u32 h3_hi[n] | u32 h3_lo[n] | u16 cx[n] | u16 cy[n] | i16 dv[n × 12] | u32 attr[nattr][n] (column by column, ATTRS order). With s = 16384 / 2^z and k = 65535 / s: centre = tile origin + c / k; vertex j = tile origin + (c + dv[2j], c + dv[2j+1]) / k."
+ },
+ "levels": [
+  {
+   "res": 6,
+   "z": 3,
+   "tile_side": 2048.0,
+   "cells": 8809,
+   "tiles": 12,
+   "avg_cell_km2": 36.1291,
+   "max_cells_tile": 2178,
+   "tile_bytes": {
+    "max": 45326,
+    "mean": 16320,
+    "total": 195839,
+    "raw_total": 845856
+   }
+  },
+  {
+   "res": 7,
+   "z": 5,
+   "tile_side": 512.0,
+   "cells": 54195,
+   "tiles": 76,
+   "avg_cell_km2": 5.1613,
+   "max_cells_tile": 1857,
+   "tile_bytes": {
+    "max": 36735,
+    "mean": 13326,
+    "total": 1012757,
+    "raw_total": 5203936
+   }
+  },
+  {
+   "res": 8,
+   "z": 6,
+   "tile_side": 256.0,
+   "cells": 311656,
+   "tiles": 221,
+   "avg_cell_km2": 0.7373,
+   "max_cells_tile": 3256,
+   "tile_bytes": {
+    "max": 59005,
+    "mean": 22061,
+    "total": 4875494,
+    "raw_total": 29922512
+   }
+  },
+  {
+   "res": 9,
+   "z": 7,
+   "tile_side": 128.0,
+   "cells": 1590828,
+   "tiles": 685,
+   "avg_cell_km2": 0.1053,
+   "max_cells_tile": 5653,
+   "tile_bytes": {
+    "max": 90314,
+    "mean": 31239,
+    "total": 21399006,
+    "raw_total": 152730448
+   }
+  }
+ ],
+ "attrs": [
+  {
+   "id": "pop",
+   "scale": 10,
+   "unit": "people",
+   "rule": "WorldPop R2025A 100 m constrained, 2025: the pixels whose centre lies in the cell, summed (people)."
+  },
+  {
+   "id": "built",
+   "scale": 1,
+   "unit": "m² built-up",
+   "rule": "GHS-BUILT-S R2023A 100 m, epoch 2020: built-up m² of the pixels whose centre lies in the cell, summed."
+  },
+  {
+   "id": "bldg",
+   "scale": 1,
+   "unit": "buildings",
+   "rule": "OpenStreetMap ways tagged building=* (not building=no), counted at the centroid of their nodes (multipolygon relations are not counted)."
+  },
+  {
+   "id": "road",
+   "scale": 1,
+   "unit": "m of road",
+   "rule": "OpenStreetMap ways tagged highway=living_street|motorway|motorway_link|primary|primary_link|residential|road|secondary|secondary_link|service|tertiary|tertiary_link|trunk|trunk_link|unclassified, cut into pieces of at most 50 m, each piece's length counted in the cell of its midpoint (metres)."
+  },
+  {
+   "id": "school",
+   "scale": 1,
+   "unit": "schools",
+   "rule": "amenity=school|kindergarten|college|university"
+  },
+  {
+   "id": "health",
+   "scale": 1,
+   "unit": "health facilities",
+   "rule": "amenity=hospital|clinic|doctors, or healthcare=hospital|clinic|doctor|centre"
+  },
+  {
+   "id": "market",
+   "scale": 1,
+   "unit": "markets",
+   "rule": "amenity=marketplace"
+  },
+  {
+   "id": "port",
+   "scale": 1,
+   "unit": "ports",
+   "rule": "landuse=port, industrial=port or harbour=yes"
+  },
+  {
+   "id": "factory",
+   "scale": 1,
+   "unit": "factories",
+   "rule": "man_made=works or industrial=factory"
+  },
+  {
+   "id": "power",
+   "scale": 1,
+   "unit": "power plants",
+   "rule": "power=plant whose plant:source is not solar or wind"
+  },
+  {
+   "id": "wind",
+   "scale": 1,
+   "unit": "wind turbines",
+   "rule": "power=generator with generator:source=wind (one per turbine)"
+  },
+  {
+   "id": "solar",
+   "scale": 1,
+   "unit": "solar plants",
+   "rule": "power=plant with plant:source=solar"
+  },
+  {
+   "id": "salt",
+   "scale": 1,
+   "unit": "salt fields",
+   "rule": "landuse=salt_pond"
+  },
+  {
+   "id": "aqua",
+   "scale": 1,
+   "unit": "aquaculture areas",
+   "rule": "landuse=aquaculture"
+  },
+  {
+   "id": "msb",
+   "scale": 1,
+   "unit": "building footprints (Microsoft)",
+   "rule": "Microsoft Global ML Building Footprints (RegionName=Vietnam partitions of the release listed in dataset-links.csv), one per footprint at the mean of its outer ring's vertices. Detected by machine learning from Bing Maps imagery: misses and false detections exist; the imagery dates vary by place."
+  }
+ ],
+ "themes": [
+  {
+   "id": "density",
+   "label": "Population density",
+   "unit": "people/km²",
+   "attrs": [
+    "pop"
+   ],
+   "per_km2": true,
+   "ramp": [
+    "#1b1035",
+    "#4b2377",
+    "#9a3b8a",
+    "#e0645e",
+    "#f9b24a",
+    "#fff3a8"
+   ],
+   "breaks": [
+    9.3,
+    43,
+    140,
+    410,
+    1600
+   ],
+   "breaks_rule": "quantiles [0.2, 0.4, 0.6, 0.8, 0.95] of the resolution-8 cells with a value above 0, 2 significant digits; a break equal to the one before is raised to 1.5 times it"
+  },
+  {
+   "id": "built",
+   "label": "Built-up share",
+   "unit": "%",
+   "attrs": [
+    "built"
+   ],
+   "per_km2": true,
+   "ramp": [
+    "#121218",
+    "#2c2c3c",
+    "#4b4b66",
+    "#727294",
+    "#a3a3c2",
+    "#e2e2f0"
+   ],
+   "breaks": [
+    0.073,
+    0.44,
+    1.5,
+    4.2,
+    12
+   ],
+   "breaks_rule": "quantiles [0.2, 0.4, 0.6, 0.8, 0.95] of the resolution-8 cells with a value above 0, 2 significant digits; a break equal to the one before is raised to 1.5 times it"
+  },
+  {
+   "id": "buildings",
+   "label": "Buildings",
+   "unit": "buildings/km²",
+   "attrs": [
+    "msb"
+   ],
+   "per_km2": true,
+   "ramp": [
+    "#3a1c0b",
+    "#7a4413",
+    "#b8781f",
+    "#e3b23c",
+    "#f6e27f",
+    "#fffbe0"
+   ],
+   "breaks": [
+    7.3,
+    31,
+    88,
+    230,
+    660
+   ],
+   "breaks_rule": "quantiles [0.2, 0.4, 0.6, 0.8, 0.95] of the resolution-8 cells with a value above 0, 2 significant digits; a break equal to the one before is raised to 1.5 times it"
+  },
+  {
+   "id": "roads",
+   "label": "Road density",
+   "unit": "km/km²",
+   "attrs": [
+    "road"
+   ],
+   "per_km2": true,
+   "ramp": [
+    "#2b0b1e",
+    "#5e1742",
+    "#93275f",
+    "#c84f7c",
+    "#ea8fa8",
+    "#fbd9e1"
+   ],
+   "breaks": [
+    0.99,
+    1.8,
+    3.1,
+    5.4,
+    10
+   ],
+   "breaks_rule": "quantiles [0.2, 0.4, 0.6, 0.8, 0.95] of the resolution-8 cells with a value above 0, 2 significant digits; a break equal to the one before is raised to 1.5 times it"
+  },
+  {
+   "id": "services",
+   "label": "Schools, health and markets",
+   "unit": "per km²",
+   "attrs": [
+    "school",
+    "health",
+    "market"
+   ],
+   "per_km2": true,
+   "ramp": [
+    "#08203e",
+    "#0f4c81",
+    "#2a7fc1",
+    "#5fa8e0",
+    "#a6d1f2",
+    "#eaf5ff"
+   ],
+   "breaks": [
+    1.2,
+    1.8,
+    2.4,
+    3.6,
+    7.1
+   ],
+   "breaks_rule": "quantiles [0.2, 0.4, 0.6, 0.8, 0.95] of the resolution-8 cells with a value above 0, 2 significant digits; a break equal to the one before is raised to 1.5 times it"
+  }
+ ],
+ "rules": {
+  "cells": "H3 cells (Uber H3 v4) with a value above 0. Only source pixels (by their centre) and OSM features inside Vietnam's outline count: the 34 provinces of 2025 in OCHA COD-AB (hdx_cod_ab_vnm), islands included, rasterised at 0.002°. Resolution 9 is summed from the sources, 8–6 from their children (H3 parents).",
+  "places": "Nodes and ways (a way at the centroid of its nodes) of the OSM extract; a feature counts once per kind; features outside Vietnam's outline (offshore, abroad) are left out. What is mapped, not an official count."
+ },
+ "years": {
+  "pop": 2025,
+  "built": 2020,
+  "osm": "2026-11-27"
+ },
+ "sources": [
+  "h3_worldpop_100m",
+  "h3_ghsl_built_100m",
+  "h3_osm_vietnam",
+  "h3_ms_buildings"
+ ],
+ "totals": {
+  "sources": {
+   "worldpop_total": 101300080.6169266,
+   "worldpop_left_out": 51285.530691621185,
+   "worldpop_in_cells": 101248795.08623497,
+   "worldpop_pixels": 12811650,
+   "ghsl_m2_in_cells": 5083952056.0,
+   "ghsl_m2_left_out": 16237993183.0,
+   "osm_in_cells": {
+    "road": 654386809.0900085,
+    "bldg": 1271070,
+    "school": 11811,
+    "health": 2820,
+    "market": 1875,
+    "port": 95,
+    "factory": 2114,
+    "power": 466,
+    "wind": 930,
+    "solar": 1207,
+    "salt": 129,
+    "aqua": 542
+   },
+   "osm_left_out": {
+    "road": 10015059.665539896,
+    "bldg": 7832,
+    "school": 39,
+    "health": 16,
+    "market": 11,
+    "port": 8,
+    "factory": 0,
+    "power": 4,
+    "wind": 582,
+    "solar": 2,
+    "salt": 0,
+    "aqua": 36
+   },
+   "ms_in_cells": 23900309,
+   "ms_left_out": 14641
+  },
+  "levels": {
+   "6": {
+    "pop": 101248795.08623484,
+    "built": 5083952056.0,
+    "bldg": 1271070.0,
+    "road": 654386809.0900089,
+    "school": 11811.0,
+    "health": 2820.0,
+    "market": 1875.0,
+    "port": 95.0,
+    "factory": 2114.0,
+    "power": 466.0,
+    "wind": 930.0,
+    "solar": 1207.0,
+    "salt": 129.0,
+    "aqua": 542.0,
+    "msb": 23900309.0
+   },
+   "7": {
+    "pop": 101248795.0862344,
+    "built": 5083952056.0,
+    "bldg": 1271070.0,
+    "road": 654386809.0900112,
+    "school": 11811.0,
+    "health": 2820.0,
+    "market": 1875.0,
+    "port": 95.0,
+    "factory": 2114.0,
+    "power": 466.0,
+    "wind": 930.0,
+    "solar": 1207.0,
+    "salt": 129.0,
+    "aqua": 542.0,
+    "msb": 23900309.0
+   },
+   "8": {
+    "pop": 101248795.08623548,
+    "built": 5083952056.0,
+    "bldg": 1271070.0,
+    "road": 654386809.090009,
+    "school": 11811.0,
+    "health": 2820.0,
+    "market": 1875.0,
+    "port": 95.0,
+    "factory": 2114.0,
+    "power": 466.0,
+    "wind": 930.0,
+    "solar": 1207.0,
+    "salt": 129.0,
+    "aqua": 542.0,
+    "msb": 23900309.0
+   },
+   "9": {
+    "pop": 101248795.08623624,
+    "built": 5083952056.0,
+    "bldg": 1271070.0,
+    "road": 654386809.0900265,
+    "school": 11811.0,
+    "health": 2820.0,
+    "market": 1875.0,
+    "port": 95.0,
+    "factory": 2114.0,
+    "power": 466.0,
+    "wind": 930.0,
+    "solar": 1207.0,
+    "salt": 129.0,
+    "aqua": 542.0,
+    "msb": 23900309.0
+   }
+  }
+ },
+ "budget": {
+  "max_cells": 6000,
+  "max_cells_phone": 2500,
+  "note": "the client draws the finest level whose cells in view (screen area / average cell area) stay under max_cells (max_cells_phone in the phone layout: a render costs about 7 ms per 1,000 cells on a 4x-throttled phone); nothing is fetched before the grid is switched on and the first level fits"
+ }
+}

@@ -207,6 +207,8 @@ export function install(app) {
   if (plain && mem.try.shown) setTimeout(ready, 0);
 
   app.ui.esc?.register({ id: "guide-try", isOpen: () => !!card, close: () => closeCard() }); // Esc puts the card away (Help shows it again)
+  // bottom left, above the minimap; informational, so out of sight while another overlay needs the room (app/layout.js)
+  app.layout?.add({ id: "guide-try", el: () => card, slot: "bl", order: 1, minH: 100, kind: "ambient", priority: 2 });
   app.guide = {
     tip: (id) => tip(id, true), hideTip,
     // Help → Getting started: the card again, from the top (its ticks cleared), and every tip once more
@@ -222,7 +224,7 @@ const GUIDE_CSS = `
 .gd-tip-t { flex: 1; }
 .gd-tip .gd-x { background: none; border: 0; color: var(--ink-dim); cursor: pointer; font-size: 13px; padding: 0 2px; min-width: 24px; min-height: 24px; }
 .gd-tip .gd-x:hover { color: var(--gold-bright); }
-.gd-try { position: fixed; z-index: 26; bottom: 256px; left: calc(12px + var(--dock-left, 0px)); width: min(290px, calc(100vw - 24px));
+.gd-try { position: fixed; z-index: 26; bottom: 256px; left: calc(12px + var(--dock-left, 0px)); width: 290px; max-width: calc(100vw - 24px); overflow-y: auto;
   padding: 8px 10px 10px; box-sizing: border-box; font-size: 13px; color: var(--ink); }
 .gd-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .gd-head h2 { margin: 0; font: normal 12.5px var(--serif); letter-spacing: .14em; text-transform: uppercase; color: var(--gold-bright); }
@@ -235,8 +237,5 @@ const GUIDE_CSS = `
 .gd-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 .gd-go { flex: none; padding: 2px 8px; font-size: 12px; }
 .gd-done { margin: 6px 0 0; color: var(--gold-bright); font-size: 12px; }
-/* (it stays above the minimap's place with a dock or a province open too: at 40px it covered the minimap and, at 1024px, the year bar's ‹) */
 .no-motion .gd-try, .no-motion .gd-tip { transition: none; }
-@media (max-width: 700px), (max-height: 500px) and (max-width: 1000px) { .gd-try { top: auto; bottom: calc(var(--bottom-ui, 56px) + 8px); left: 8px; width: calc(100vw - 16px); }
-  body.dock-open .gd-try, body.panel-open .gd-try { display: none; }
-  body:has(#legend:not([hidden])) .gd-try { display: none; } /* (it sat on the theme legend, which shares the bottom: back when the legend goes) */ }`;
+@media (max-width: 700px), (max-height: 500px) and (max-width: 1000px) { .gd-try { width: calc(100vw - 16px); max-width: none; } }`;

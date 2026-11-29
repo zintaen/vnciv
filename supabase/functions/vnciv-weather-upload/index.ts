@@ -6,12 +6,12 @@
 // SUPABASE_SERVICE_ROLE_KEY are provided by Supabase.
 //
 // Request (server to server, no CORS): POST ?name=<object> with `Authorization: Bearer <VNCIV_WEATHER_TOKEN>`,
-// `Content-Type: application/json` and a JSON body of at most 1 MB. Allowed names (NAME): now.json, aq.json,
+// `Content-Type: application/json` and a JSON body of at most 1 MB. Allowed names (NAME): now.json, waves.json, aq.json,
 // quakes.json and storms.json only (per-run copies are off since 2026-11-29: a leaked token can then replace four
 // small public files, never fill the shared project's storage with new ones). The object is replaced (upsert) and served with a 10-minute
 // cache. Response: 200 {ok: true, name}, or {ok: false, error} with 401 / 400 / 405 / 413 / 415 / 500 / 502.
 
-export const NAME = /^(?:now|aq|quakes|storms)\.json$/;
+export const NAME = /^(?:now|aq|quakes|storms|waves)\.json$/;
 export const MAX_BYTES = 1_000_000;
 const BUCKET = "vnciv-weather";
 

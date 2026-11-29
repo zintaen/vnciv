@@ -1,0 +1,268 @@
+// Optional player accounts for the role-play mode (phase G0). Guests can play without one.
+// Login = email + a 6-digit PIN. The PIN is stored as PBKDF2-SHA256 (WebCrypto, 100,000 iterations: the Workers
+// maximum) over pepper + PIN with a random 16-byte salt per player; the pepper is a Worker secret (PIN_PEPPER), so a
+// copy of the database alone is not enough to test PINs. 5 wrong PINs lock the account for 15 minutes; requests are
+// rate-limited per IP and per email (keys are HMACs, never the raw address); every failure answers with one generic
+// message, and an unknown email costs the same PBKDF2 work as a known one. Sessions: a random 256-bit token in an
+// HttpOnly Secure SameSite=Lax cookie (90 days); the database keeps only its SHA-256. Reset: a 6-digit code by email
+// (Resend), valid 10 minutes, 5 tries. Nothing here logs an email, a PIN, a code or a token.
+import { cleanName, cleanHome, cleanLook } from "./presence.js";
+
+export const ITER = 100000;
+export const LOCK_AFTER = 5, LOCK_MS = 15 * 60e3;
+export const SESSION_S = 90 * 24 * 3600;
+export const CODE_MS = 10 * 60e3, CODE_TRIES = 5;
+// [limit, window ms] per bucket
+export const LIMITS = {
+  ip: [30, 10 * 60e3], // any auth POST from one IP
+  email: [10, 10 * 60e3], // sign-in / sign-up / delete attempts on one email
+  signup: [5, 60 * 60e3], // new accounts from one IP
+  reset_ip: [10, 60 * 60e3],
+  reset_email: [3, 60 * 60e3], // codes mailed to one address
+};
+export const COOKIE = "vnciv_s";
+const enc = new TextEncoder();
+const MSG = {
+  login: "Sign-in failed. Check the email and PIN, or try again in 15 minutes.",
+  code: "The code is wrong or has expired. Ask for a new one.",
+  input: "Check the email (name@example.com) and the PIN (6 digits).",
+  weak: "Pick a PIN that is not a run or a repeat (like 123456 or 111111).",
+  consent: "Tick the box to agree to how your details are kept.",
+  profile: "Check the display name (2–20 letters or digits) and home province.",
+  slow: "Too many tries. Wait a few minutes and try again.",
+  off: "Accounts are not available right now.",
+  auth: "Sign in first.",
+};
+
+// --- helpers ------------------------------------------------------------------------------------------------------
+const hex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
+const unhex = (s) => new Uint8Array(s.match(/../g).map((h) => parseInt(h, 16)));
+export function randHex(n) { const b = new Uint8Array(n); crypto.getRandomValues(b); return hex(b); }
+export function randCode() { const b = new Uint32Array(1); crypto.getRandomValues(b); return String(b[0] % 1e6).padStart(6, "0"); } // ponytail: modulo bias 1e6/2^32 ≈ 0.02 %, negligible
+/** Constant-time comparison of two equal-format hex strings. */
+export function sameHex(a, b) {
+  if (typeof a !== "string" || typeof b !== "string" || a.length !== b.length) return false;
+  let d = 0;
+  for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return d === 0;
+}
+export async function hashPin(pin, saltHex, pepper) {
+  const key = await crypto.subtle.importKey("raw", enc.encode(`${pepper}:${pin}`), "PBKDF2", false, ["deriveBits"]);
+  const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt: unhex(saltHex), iterations: ITER }, key, 256);
+  return hex(bits);
+}
+export async function hmac(secret, msg) {
+  const key = await crypto.subtle.importKey("raw", enc.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  return hex(await crypto.subtle.sign("HMAC", key, enc.encode(msg)));
+}
+export const sha256 = async (s) => hex(await crypto.subtle.digest("SHA-256", enc.encode(s)));
+
+export function cleanEmail(s) {
+  if (typeof s !== "string") return null;
+  const e = s.trim().toLowerCase();
+  return e.length <= 254 && /^[^\s@]{1,64}@[^\s@]+\.[a-z0-9-]{2,}$/.test(e) ? e : null;
+}
+export const cleanPin = (s) => (typeof s === "string" && /^\d{6}$/.test(s) ? s : null);
+/** A run (123456, 987654) or a single repeated digit (000000) is refused at sign-up and reset. */
+export function weakPin(p) {
+  if (/^(\d)\1{5}$/.test(p)) return true;
+  const d = [...p].map(Number);
+  const step = d[1] - d[0];
+  return Math.abs(step) === 1 && d.every((v, i) => i === 0 || v - d[i - 1] === step);
+}
+/** "a•••@gmail.com": the account panel shows this, never the whole address. */
+export const maskEmail = (e) => e.replace(/^(.)[^@]*/, "$1•••");
+
+const json = (obj, status = 200, headers = {}) => new Response(JSON.stringify(obj), {
+  status, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", ...headers },
+});
+const fail = (key, status = 400) => json({ ok: false, error: MSG[key] }, status);
+
+export function readCookie(req, name = COOKIE) {
+  const m = (req.headers.get("Cookie") || "").match(new RegExp(`(?:^|;\\s*)${name}=([0-9a-f]{64})`));
+  return m ? m[1] : null;
+}
+function cookie(req, token, maxAge) {
+  // Secure everywhere but plain-http local development (wrangler dev on localhost), where browsers would drop it
+  const u = new URL(req.url), secure = u.protocol === "https:" ? "; Secure" : "";
+  return `${COOKIE}=${token}; Path=/api; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${secure}`;
+}
+
+// --- rate limits (fixed windows in D1; keys are HMACs) --------------------------------------------------------------
+export async function hit(env, bucket, raw, now) {
+  const [limit, win] = LIMITS[bucket];
+  const key = `${bucket}:${await hmac(env.PIN_PEPPER, `${bucket}|${raw}`)}`;
+  const w = Math.floor(now / win);
+  const row = await env.DB.prepare(
+    "INSERT INTO vnciv_rate (key, win, n) VALUES (?1, ?2, 1) ON CONFLICT(key) DO UPDATE SET n = CASE WHEN win = ?2 THEN n + 1 ELSE 1 END, win = ?2 RETURNING n",
+  ).bind(key, w).first();
+  return (row?.n ?? 1) <= limit;
+}
+
+// --- sessions -------------------------------------------------------------------------------------------------------
+async function startSession(env, req, playerId, now) {
+  const token = randHex(32);
+  await env.DB.prepare("INSERT INTO vnciv_sessions (id_hash, player_id, expires) VALUES (?1, ?2, ?3)")
+    .bind(await sha256(token), playerId, now + SESSION_S * 1000).run();
+  return cookie(req, token, SESSION_S);
+}
+export async function currentPlayer(env, req, now = Date.now()) {
+  const token = readCookie(req);
+  if (!token || !env.DB) return null;
+  return env.DB.prepare(
+    "SELECT p.id, p.email_lc, p.display_name, p.home, p.look, s.id_hash FROM vnciv_sessions s JOIN vnciv_players p ON p.id = s.player_id WHERE s.id_hash = ?1 AND s.expires > ?2",
+  ).bind(await sha256(token), now).first();
+}
+const pub = (p) => ({ name: p.display_name, home: p.home, look: p.look, email: maskEmail(p.email_lc) });
+
+// A failed PIN on a known account: count it, lock at LOCK_AFTER.
+async function wrongPin(env, p, now) {
+  const n = (p.failed_count || 0) + 1;
+  const lock = n >= LOCK_AFTER ? now + LOCK_MS : p.locked_until || 0;
+  await env.DB.prepare("UPDATE vnciv_players SET failed_count = ?1, locked_until = ?2 WHERE id = ?3")
+    .bind(n >= LOCK_AFTER ? 0 : n, lock, p.id).run();
+}
+// Check email + PIN; the same work and the same answer whether the email exists, the PIN is wrong or it is locked.
+async function verify(env, email, pin, now) {
+  const p = await env.DB.prepare("SELECT * FROM vnciv_players WHERE email_lc = ?1").bind(email).first();
+  const h = await hashPin(pin, p?.pin_salt || "00".repeat(16), env.PIN_PEPPER);
+  if (!p) return { p: null, ok: false };
+  if ((p.locked_until || 0) > now) return { p, ok: false };
+  const ok = sameHex(h, p.pin_hash);
+  if (!ok) await wrongPin(env, p, now);
+  else if (p.failed_count) await env.DB.prepare("UPDATE vnciv_players SET failed_count = 0, locked_until = 0 WHERE id = ?1").bind(p.id).run();
+  return { p, ok };
+}
+
+// --- mail -----------------------------------------------------------------------------------------------------------
+export function resetMail(code, lang) {
+  const vi = lang === "vi";
+  return {
+    subject: vi ? `Mã đặt lại PIN atlasvn: ${code}` : `atlasvn PIN reset code: ${code}`,
+    text: vi
+      ? `Mã của bạn là ${code}. Mã dùng được trong 10 phút. Nếu bạn không yêu cầu, hãy bỏ qua thư này.\n\natlasvn.online · Nhập vai`
+      : `Your code is ${code}. It works for 10 minutes. If you did not ask for it, ignore this email.\n\natlasvn.online · Role-play`,
+  };
+}
+async function sendMail(env, to, code, lang) {
+  if (!env.RESEND_API_KEY || !env.GAME_MAIL_FROM) { console.error("auth: mail not configured"); return; }
+  const { subject, text } = resetMail(code, lang);
+  const res = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ from: env.GAME_MAIL_FROM, to: [to], subject, text }),
+  });
+  if (!res.ok) console.error("auth: mail send failed", res.status); // status only: never the address
+}
+
+// --- handlers -------------------------------------------------------------------------------------------------------
+/**
+ * Route /api/auth/<action>. `ctx.waitUntil` sends mail after the answer, so a known and an unknown address take the
+ * same time. Returns a Response.
+ */
+export async function handleAuth(req, env, ctx, action, now = Date.now()) {
+  if (!env.DB || !env.PIN_PEPPER) return fail("off", 503);
+  if (action === "me" && req.method === "GET") {
+    const p = await currentPlayer(env, req, now);
+    return json({ ok: true, player: p ? pub(p) : null });
+  }
+  if (req.method !== "POST") return json({ ok: false }, 405);
+  if (!(req.headers.get("Content-Type") || "").startsWith("application/json")) return json({ ok: false }, 415);
+  const text = await req.text();
+  if (text.length > 2048) return json({ ok: false }, 413);
+  let b;
+  try { b = JSON.parse(text); } catch { return fail("input"); }
+  if (!b || typeof b !== "object") return fail("input");
+  const ip = req.headers.get("CF-Connecting-IP") || "local";
+  if (!(await hit(env, "ip", ip, now))) return fail("slow", 429);
+
+  if (action === "logout") {
+    const token = readCookie(req);
+    if (token) await env.DB.prepare("DELETE FROM vnciv_sessions WHERE id_hash = ?1").bind(await sha256(token)).run();
+    return json({ ok: true }, 200, { "Set-Cookie": cookie(req, "", 0) });
+  }
+  if (action === "profile") {
+    const p = await currentPlayer(env, req, now);
+    if (!p) return fail("auth", 401);
+    const name = cleanName(b.name), home = cleanHome(b.home), look = cleanLook(b.look);
+    if (!name || !home || !look) return fail("profile");
+    await env.DB.prepare("UPDATE vnciv_players SET display_name = ?1, home = ?2, look = ?3 WHERE id = ?4").bind(name, home, look, p.id).run();
+    return json({ ok: true, player: pub({ ...p, display_name: name, home, look }) });
+  }
+
+  if (action === "delete") { // "delete my account": the signed-in player re-enters the PIN; the row goes, nothing is kept
+    const cur = await currentPlayer(env, req, now), pin = cleanPin(b.pin);
+    if (!cur) return fail("auth", 401);
+    if (!pin) return fail("input");
+    if (!(await hit(env, "email", cur.email_lc, now))) return fail("slow", 429);
+    const { ok } = await verify(env, cur.email_lc, pin, now);
+    if (!ok) return fail("login", 401);
+    await env.DB.batch([
+      env.DB.prepare("DELETE FROM vnciv_sessions WHERE player_id = ?1").bind(cur.id),
+      env.DB.prepare("DELETE FROM vnciv_resets WHERE player_id = ?1").bind(cur.id),
+      env.DB.prepare("DELETE FROM vnciv_players WHERE id = ?1").bind(cur.id),
+    ]);
+    return json({ ok: true }, 200, { "Set-Cookie": cookie(req, "", 0) });
+  }
+
+  const email = cleanEmail(b.email);
+  if (action === "reset-request") {
+    if (!email) return fail("input");
+    const okIp = await hit(env, "reset_ip", ip, now), okEm = await hit(env, "reset_email", email, now);
+    // same answer in every case (known or unknown address, limited or not)
+    if (okIp && okEm) {
+      const p = await env.DB.prepare("SELECT id FROM vnciv_players WHERE email_lc = ?1").bind(email).first();
+      if (p) {
+        const code = randCode();
+        await env.DB.prepare("INSERT INTO vnciv_resets (player_id, code_hash, expires, tries) VALUES (?1, ?2, ?3, 0) ON CONFLICT(player_id) DO UPDATE SET code_hash = ?2, expires = ?3, tries = 0")
+          .bind(p.id, await hmac(env.PIN_PEPPER, `${p.id}|${code}`), now + CODE_MS).run();
+        const job = sendMail(env, email, code, b.lang === "en" ? "en" : "vi");
+        if (ctx?.waitUntil) ctx.waitUntil(job); else await job;
+      }
+    }
+    return json({ ok: true });
+  }
+
+  const pin = cleanPin(b.pin);
+  if (!email || !pin) return fail("input");
+  if (!(await hit(env, "email", email, now))) return fail("slow", 429);
+
+  if (action === "reset-confirm") {
+    const p = await env.DB.prepare("SELECT p.id, p.email_lc, p.display_name, p.home, p.look, r.code_hash, r.expires, r.tries FROM vnciv_players p JOIN vnciv_resets r ON r.player_id = p.id WHERE p.email_lc = ?1").bind(email).first();
+    const code = typeof b.code === "string" && /^\d{6}$/.test(b.code) ? b.code : "";
+    const want = await hmac(env.PIN_PEPPER, `${p?.id || "none"}|${code}`);
+    if (!p || p.expires <= now || p.tries >= CODE_TRIES || !code) return fail("code");
+    if (!sameHex(want, p.code_hash)) {
+      await env.DB.prepare("UPDATE vnciv_resets SET tries = tries + 1 WHERE player_id = ?1").bind(p.id).run();
+      return fail("code");
+    }
+    if (weakPin(pin)) return fail("weak");
+    const salt = randHex(16);
+    await env.DB.batch([
+      env.DB.prepare("UPDATE vnciv_players SET pin_hash = ?1, pin_salt = ?2, failed_count = 0, locked_until = 0 WHERE id = ?3").bind(await hashPin(pin, salt, env.PIN_PEPPER), salt, p.id),
+      env.DB.prepare("DELETE FROM vnciv_resets WHERE player_id = ?1").bind(p.id),
+      env.DB.prepare("DELETE FROM vnciv_sessions WHERE player_id = ?1").bind(p.id), // sign out every other device
+    ]);
+    return json({ ok: true, player: pub(p) }, 200, { "Set-Cookie": await startSession(env, req, p.id, now) });
+  }
+
+  if (action === "login" || action === "signup") {
+    const { p, ok } = await verify(env, email, pin, now);
+    if (ok) return json({ ok: true, player: pub(p) }, 200, { "Set-Cookie": await startSession(env, req, p.id, now) });
+    // sign-up on an address that has an account behaves exactly like a failed sign-in (no "already registered")
+    if (p || action === "login") return fail("login", 401);
+    if (b.consent !== true) return fail("consent");
+    if (weakPin(pin)) return fail("weak");
+    const name = cleanName(b.name), home = cleanHome(b.home), look = cleanLook(b.look);
+    if (!name || !home || !look) return fail("profile");
+    if (!(await hit(env, "signup", ip, now))) return fail("slow", 429);
+    const id = crypto.randomUUID(), salt = randHex(16);
+    try {
+      await env.DB.prepare("INSERT INTO vnciv_players (id, email_lc, pin_hash, pin_salt, created, failed_count, locked_until, display_name, home, look) VALUES (?1, ?2, ?3, ?4, ?5, 0, 0, ?6, ?7, ?8)")
+        .bind(id, email, await hashPin(pin, salt, env.PIN_PEPPER), salt, now, name, home, look).run();
+    } catch { return fail("login", 401); } // a race on the same address
+    return json({ ok: true, created: true, player: { name, home, look, email: maskEmail(email) } }, 200, { "Set-Cookie": await startSession(env, req, id, now) });
+  }
+
+  return json({ ok: false }, 404);
+}

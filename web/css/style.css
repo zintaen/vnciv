@@ -139,12 +139,12 @@ kbd {
 /* The status row (round 16 coherence #8): one row of small chips at the top left, [☾ time] [MODEL GFS] [● right now],
    from ext/daynight, ext/atmos and ext/now. Each chip is a button; a click shows its details under the row (main.js
    opens one at a time). Their own CSS only styles their content; this places them. */
-/* --cond-l: its left offset (a History card moves it), --cond-r: room kept at the right (a province panel): the
-   width follows both, so the row wraps instead of running under the panel (1024 px, History + a province) */
-.conditions { --cond-l: 10px; --cond-r: 0px; position: fixed; z-index: 19; left: calc(var(--cond-l) + var(--dock-left, 0px)); top: calc(var(--topbar-h) + 10px); display: flex; flex-wrap: wrap;
-  align-items: flex-start; gap: 6px; max-width: min(560px, calc(100vw - var(--cond-l) - 10px - var(--cond-r) - var(--dock-left, 0px) - var(--dock-right, 0px))); pointer-events: none; }
+/* app/layout.js places the row (top left of the map, narrower or out of sight when a neighbour needs the room) */
+.conditions { position: fixed; z-index: 19; left: calc(10px + var(--dock-left, 0px)); top: calc(var(--topbar-h) + 10px); display: flex; flex-wrap: wrap;
+  align-items: flex-start; gap: 6px; max-width: 560px; pointer-events: none; }
 .conditions:empty { display: none; }
-.conditions.crowded { visibility: hidden; } /* (main.js: it would run into the docked legend, a card or the panel) */
+/* app/layout.js: an informational overlay out of room steps out of sight (it keeps its box, to measure) */
+.lo-off { visibility: hidden !important; pointer-events: none !important; }
 .conditions > * { pointer-events: auto; max-width: 100%; }
 #conditions > .dn-clock { order: 0; }
 #conditions > .at-badge { order: 1; }
@@ -161,36 +161,15 @@ kbd {
   align-items: center; gap: 4px 8px; padding: 7px 10px; font-size: 12px; line-height: 1.4; color: var(--ink);
   background: linear-gradient(180deg, var(--panel-2), var(--panel)); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 8px 24px rgba(0,0,0,.45); }
 .cond-more > div { flex-basis: 100%; }
-/* an open History card sits in the same corner: the row steps to its right */
-body:has(.tl-card:not([hidden])) .conditions { --cond-l: 324px; }
-@media (min-width: 701px) and (min-height: 501px), (min-width: 1001px) {
-  /* an open province panel: the row wraps beside it, not under it (the weather chip ran under the panel) */
-  body.panel-open .conditions { --cond-r: 382px; } }
-/* a right dock (a story, the borders) beside an open province panel left ~290 px of map at 1024 px (the year bar ran
-   under the panel, the legend under the storms card): on smaller desktops the panel covers the dock instead, and
-   everything that keeps clear of the dock (--dock-right) lays out as if it were closed; closing the panel shows it again */
-@media (min-width: 701px) and (max-width: 1180px) and (min-height: 501px), (min-width: 1001px) and (max-width: 1180px) {
-  body.panel-open { --dock-right: 0px !important; }
-  body.panel-open #city-panel { z-index: 13; }
-  body.dock-open.panel-open .map-attrib { right: 384px; max-width: calc(100vw - 388px - var(--dock-left, 0px)); } /* (left of the panel: the dock still fills the corner under it; the strip, as wide as the window, began off-screen at the left: an 820 px tablet lost the OSM credit) */ }
-/* a docked story moves the legend to the top right: with the storms / History card at the left there is no room for the
-   row between them (1024 px, the storm stories: the weather chip covered the legend's title and ✕; up to ~1640 px with a
-   province panel open too); phones hide it the same way below */
-@media (min-width: 701px) and (max-width: 1260px) and (min-height: 501px), (min-width: 1001px) and (max-width: 1260px) {
-  body.dock-open:has(.tl-card:not([hidden])):has(#legend:not([hidden])) .conditions { display: none; } }
-@media (min-width: 701px) and (max-width: 1640px) and (min-height: 501px), (min-width: 1001px) and (max-width: 1640px) {
-  body.dock-open.panel-open:has(.tl-card:not([hidden])):has(#legend:not([hidden])) .conditions { display: none; } }
-/* 768 px tablets: a dock leaves ~430 px of map, too narrow for the row beside the docked legend even without that card */
-@media (min-width: 701px) and (max-width: 910px) and (min-height: 501px) {
-  body.dock-open:has(#legend:not([hidden])) .conditions { display: none; } }
+/* a right dock (a story, the borders) beside an open province panel left ~290 px of map at 1024 px: on smaller desktops
+   (app/layout.js PANEL_OVER_DOCK_W) the panel covers the dock instead, and everything that keeps clear of the dock
+   (--dock-right) lays out as if it were closed; closing the panel shows it again */
+body.panel-over-dock { --dock-right: 0px !important; }
+body.panel-over-dock #city-panel { z-index: 13; }
+body.panel-over-dock.dock-open .map-attrib { right: 384px; max-width: calc(100vw - 388px - var(--dock-left, 0px)); } /* (left of the panel: the dock still fills the corner under it) */
 @media (max-width: 700px), (max-height: 500px) and (max-width: 1000px) {
   .conditions { left: 6px; top: calc(var(--topbar-h) + 6px); gap: 4px; max-width: calc(100vw - 12px); }
-  /* (the © OpenStreetMap credit is at the right under the bar: the row leaves it room) */
-  .conditions { max-width: calc(100vw - 112px); }
-  .cond-btn { min-height: 28px; padding: 2px 8px; gap: 5px; font-size: 11.5px; }
-  body:has(.tl-card:not([hidden])) .conditions { display: none; }
-  /* a replay over an open sheet (phone landscape: 55dvh up) reaches the top: the bar wins over the chips */
-  body:is(.panel-open, .dock-open):has(.rp-bar:not([hidden])) .conditions { display: none; } }
+  .cond-btn { min-height: 28px; padding: 2px 8px; gap: 5px; font-size: 11.5px; } }
 .sr-gh { padding: 6px 8px 2px; font: 11px var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-dim); }
 .sr-emo { width: 16px; justify-content: center; font-size: 14px; }
 .sr-more .sr-main { color: var(--gold); font-size: 12.5px; }
@@ -309,17 +288,9 @@ body:has(.tl-card:not([hidden])) .conditions { --cond-l: 324px; }
   .tb-more #btn-more { flex-direction: row; gap: 4px; font-size: 12px; }
   .tb-buttons, .tb-more { gap: 4px; }
 }
-/* A docked dashboard plus the minimap leave the lens dock no room on smaller desktops: drop the minimap. */
-@media (max-width: 1360px) and (min-width: 701px) and (min-height: 501px), (max-width: 1360px) and (min-width: 1001px) {
-  body.dock-open #minimap-wrap { display: none; }
-  body.dock-open #lens-area { left: calc(12px + var(--dock-left, 0px)); }
-}
-/* the same with a province panel too, 382 px wider (1440 px, the data hub + a province: a 450 px map where the minimap
-   left the year bar 175 px, on two rows, and the season calendar ran down over the minimap) */
-@media (max-width: 1742px) and (min-width: 701px) and (min-height: 501px), (max-width: 1742px) and (min-width: 1001px) {
-  body.dock-open.panel-open #minimap-wrap { display: none; }
-  body.dock-open.panel-open #lens-area { left: calc(12px + var(--dock-left, 0px)); }
-}
+/* The minimap gives way when the bottom row has no room beside it for the year bar on one line (app/layout.js). */
+body.mm-off #minimap-wrap { display: none; }
+body.mm-off #lens-area { left: calc(12px + var(--dock-left, 0px)); }
 
 /* ---------- tooltip ---------- */
 .tooltip {
@@ -484,7 +455,6 @@ body.panel-open #lens-area { right: calc(394px + var(--dock-right, 0px)); }
 #turn:not(.tl) { min-width: min(352px, 100%); justify-content: center; }
 #turn b { color: var(--gold-bright); }
 #turn.tl .tl-track { flex: 1 1 170px; min-width: 50px; }
-body .rp-bar { bottom: calc(var(--bottom-ui, 56px) + 8px); }
 /* On short screens the legend gives way (scrolls) before anything runs up over the top bar. */
 #legend { min-height: 0; overflow-y: auto; flex-shrink: 1; }
 
@@ -698,9 +668,6 @@ svg.gh { vertical-align: -1px; margin-right: 3px; }
   .yields { gap: 8px; }
   .yield { font-size: 12.5px; gap: 4px; }
   .search { flex: 0 1 150px; min-width: 112px; }
-  /* With a panel open there is no room for the dock beside the minimap: hide the minimap, give the dock the width. */
-  body.panel-open #minimap-wrap { display: none; }
-  body.panel-open #lens-area { left: calc(12px + var(--dock-left, 0px)); }
 }
 /* The yields row gives way first when the bar is short of room (topbar.js marks it .clipped). Phones scroll the
    whole bar instead. */
@@ -849,7 +816,7 @@ svg.gh { vertical-align: -1px; margin-right: 3px; }
      insets are 0 in portrait and on other phones, so nothing moves there. Sheets and full-screen cards take transparent
      side borders: their background still runs to the edge, their content starts inside the safe area. */
   #topbar { padding-left: calc(8px + env(safe-area-inset-left, 0px)); padding-right: calc(8px + env(safe-area-inset-right, 0px)); }
-  .conditions { left: calc(6px + env(safe-area-inset-left, 0px)); max-width: calc(100vw - 112px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)); }
+  .conditions { left: calc(6px + env(safe-area-inset-left, 0px)); }
   #lens-area { left: env(safe-area-inset-left, 0px); right: env(safe-area-inset-right, 0px); }
   .attrib-mini { right: calc(4px + env(safe-area-inset-right, 0px)); }
   :is(#city-panel, .app-sheet, .modal-card) { border-left: env(safe-area-inset-left, 0px) solid transparent; border-right: env(safe-area-inset-right, 0px) solid transparent; }

@@ -1,0 +1,195 @@
+// Online presence for the role-play mode (phase G0): one Durable Object per city room (Room) and one global counter
+// (Counter). No free text: a player is {display name, home province, avatar look code}, moves, emotes and preset
+// greetings are small integers. Rooms use the hibernatable WebSocket API (a sleeping room costs nothing).
+// Nothing here stores or logs an identity: the counter only keeps numbers per room and per home province.
+
+export const ROOMS = ["hcm", "hn", "dn"];
+// the 34 provinces of 2025 (web/data/states.json abbr; tests/test check it)
+export const PROVINCES = ["AGI", "BNI", "CMA", "CTH", "CBA", "DNA", "DLA", "DBI", "DNI", "DTH", "GLA", "HN", "HTI", "HPH", "HUE",
+  "HYE", "KHO", "LCH", "LDO", "LSO", "LCA", "NAN", "NBI", "PTH", "QNG", "QNI", "QTR", "SLA", "TNI", "TNG", "THO", "HCM", "TQU", "VLO"];
+export const N_EMOTES = 8, N_GREETS = 8; // indexes into the client's lists (ext/game/data.js EMOTES, GREETS)
+export const ROOM_CAP = 120; // ponytail: one DO per city; shard rooms (hcm-1, hcm-2) if a city fills up
+export const NEAR_M = 400; // positions are relayed only to players within this distance (interest radius)
+export const MAX_MSG = 300; // bytes
+const RATE = 8, BURST = 16; // messages per second per socket (token bucket); 3 overflows in a row close the socket
+const WORLD_M = 4000; // |x|, |y| bound of a city diorama (metres from its centre)
+
+// A display name: 2–20 letters, digits, spaces and . - _ ' (any script); no links, no control characters.
+export function cleanName(s) {
+  if (typeof s !== "string") return null;
+  const n = s.normalize("NFC").replace(/\s+/g, " ").trim();
+  if ([...n].length < 2 || [...n].length > 20) return null;
+  if (!/^[\p{L}\p{M}\p{N} .'_-]+$/u.test(n)) return null;
+  if (/https?|www\.|\.(com|net|vn|org)\b/i.test(n)) return null;
+  return n;
+}
+// The avatar look: up to 6 small integers (hair, outfit, hat, skin, colour, body), each 0..15, as a short string.
+export function cleanLook(s) {
+  return typeof s === "string" && /^[0-9a-f]{1,6}$/.test(s) ? s : null;
+}
+export const cleanHome = (s) => (PROVINCES.includes(s) ? s : null);
+
+/** Validate one client message (already JSON-parsed). Returns a normalised copy or null. */
+export function parseClient(raw) {
+  if (typeof raw !== "string" || raw.length > MAX_MSG) return null;
+  let m;
+  try { m = JSON.parse(raw); } catch { return null; }
+  if (!m || typeof m !== "object" || Array.isArray(m)) return null;
+  const num = (v, lim) => (typeof v === "number" && Number.isFinite(v) && Math.abs(v) <= lim ? Math.round(v * 10) / 10 : null);
+  const idx = (v, n) => (Number.isInteger(v) && v >= 0 && v < n ? v : null);
+  switch (m.t) {
+    case "hello": {
+      const name = cleanName(m.name), home = cleanHome(m.home), look = cleanLook(m.look);
+      return name && home && look ? { t: "hello", name, home, look } : null;
+    }
+    case "pos": {
+      const x = num(m.x, WORLD_M), y = num(m.y, WORLD_M), r = num(m.r, 7);
+      return x == null || y == null || r == null ? null : { t: "pos", x, y, r };
+    }
+    case "emote": { const e = idx(m.e, N_EMOTES); return e == null ? null : { t: "emote", e }; }
+    case "greet": { const g = idx(m.g, N_GREETS); return g == null ? null : { t: "greet", g }; }
+    default: return null;
+  }
+}
+
+/** Token bucket per socket; returns false when the message must be dropped. Mutates `a` (the socket's attachment). */
+export function allow(a, now) {
+  const dt = Math.max(0, (now - (a.rt || now)) / 1000);
+  a.tok = Math.min(BURST, (a.tok ?? BURST) + dt * RATE);
+  a.rt = now;
+  if (a.tok < 1) { a.over = (a.over || 0) + 1; return false; }
+  a.tok -= 1; a.over = 0;
+  return true;
+}
+export const tooMuch = (a) => (a.over || 0) >= 3 * BURST;
+
+const ALLOWED = ["https://atlasvn.online", "https://www.atlasvn.online"];
+/** Origin check: the site itself (same origin: workers.dev, local wrangler dev) or the listed hosts. */
+export function originOk(req, env) {
+  const o = req.headers.get("Origin");
+  if (!o) return false;
+  if (o === new URL(req.url).origin) return true;
+  const extra = String(env?.ALLOWED_ORIGINS || "").split(",").map((s) => s.trim()).filter(Boolean);
+  return ALLOWED.includes(o) || extra.includes(o);
+}
+
+/** Per-room snapshot the counter keeps: {n, homes: {abbr: count}}. */
+export function snapshot(attachments) {
+  const homes = {};
+  let n = 0;
+  for (const a of attachments) if (a?.home) { n++; homes[a.home] = (homes[a.home] || 0) + 1; }
+  return { n, homes };
+}
+/** Sum fresh room snapshots: {total, rooms: {room: n}, provinces: {abbr: n}}. Stale = older than maxAge ms. */
+export function totals(rooms, now, maxAge = 5 * 60e3) {
+  const out = { total: 0, rooms: {}, provinces: {} };
+  for (const [room, s] of Object.entries(rooms)) {
+    if (!s || now - s.at > maxAge) continue;
+    out.total += s.n;
+    out.rooms[room] = s.n;
+    for (const [h, c] of Object.entries(s.homes)) out.provinces[h] = (out.provinces[h] || 0) + c;
+  }
+  return out;
+}
+
+const send = (ws, obj) => { try { ws.send(typeof obj === "string" ? obj : JSON.stringify(obj)); } catch { /* closed */ } };
+const peer = (a) => ({ id: a.id, name: a.name, home: a.home, look: a.look, x: a.x, y: a.y, r: a.r });
+
+export class Room {
+  constructor(state, env) { this.state = state; this.env = env; this.lastReport = 0; }
+
+  async fetch(req) {
+    if (req.headers.get("Upgrade") !== "websocket") return new Response("expected websocket", { status: 426 });
+    const room = new URL(req.url).searchParams.get("room");
+    if (this.state.getWebSockets().length >= ROOM_CAP) return new Response("room full", { status: 503 });
+    const pair = new WebSocketPair();
+    const [client, server] = Object.values(pair);
+    this.state.acceptWebSocket(server);
+    server.serializeAttachment({ id: crypto.randomUUID().slice(0, 8), room, tok: BURST, rt: Date.now() });
+    return new Response(null, { status: 101, webSocket: client });
+  }
+
+  others(ws) { return this.state.getWebSockets().filter((s) => s !== ws); }
+
+  async webSocketMessage(ws, raw) {
+    const a = ws.deserializeAttachment() || {};
+    const now = Date.now();
+    if (!allow(a, now)) {
+      ws.serializeAttachment(a);
+      if (tooMuch(a)) ws.close(1008, "rate");
+      return;
+    }
+    const m = parseClient(typeof raw === "string" ? raw : "");
+    if (!m) { ws.serializeAttachment(a); return; } // invalid: dropped silently
+    if (m.t === "hello") {
+      const first = !a.home;
+      Object.assign(a, { name: m.name, home: m.home, look: m.look, x: a.x ?? 0, y: a.y ?? 0, r: a.r ?? 0 });
+      ws.serializeAttachment(a);
+      const peers = this.others(ws).map((s) => s.deserializeAttachment()).filter((p) => p?.home).map(peer); // everyone's name and look; positions follow from nearby players
+      send(ws, { t: "welcome", id: a.id, peers, n: this.count() });
+      const msg = JSON.stringify({ t: "join", p: peer(a), n: this.count() });
+      for (const s of this.others(ws)) if (s.deserializeAttachment()?.home) send(s, msg); // a socket gets the list in its welcome
+      if (first) await this.report();
+      return;
+    }
+    if (!a.home) { ws.serializeAttachment(a); return; } // nothing before hello
+    let out;
+    if (m.t === "pos") { a.x = m.x; a.y = m.y; a.r = m.r; out = { t: "pos", id: a.id, x: m.x, y: m.y, r: m.r }; }
+    else if (m.t === "emote") out = { t: "emote", id: a.id, e: m.e };
+    else out = { t: "greet", id: a.id, g: m.g };
+    ws.serializeAttachment(a);
+    const msg = JSON.stringify(out);
+    for (const s of this.others(ws)) {
+      const b = s.deserializeAttachment();
+      if (b?.home && near(a, b)) send(s, msg);
+    }
+    if (now - this.lastReport > 60e3) await this.report();
+  }
+
+  count(gone) { return this.state.getWebSockets().filter((s) => s !== gone && s.deserializeAttachment()?.home).length; }
+
+  async webSocketClose(ws) { await this.left(ws); }
+  async webSocketError(ws) { await this.left(ws); }
+  async left(ws) {
+    const a = ws.deserializeAttachment();
+    try { ws.close(1000, "bye"); } catch { /* already closed */ }
+    if (!a?.home) return;
+    const msg = JSON.stringify({ t: "leave", id: a.id, n: this.count(ws) });
+    for (const s of this.others(ws)) send(s, msg);
+    await this.report(ws);
+  }
+
+  // Tell the counter this room's numbers (names never leave the room).
+  async report(gone) {
+    this.lastReport = Date.now();
+    const all = this.state.getWebSockets();
+    const room = all.map((s) => s.deserializeAttachment()?.room).find(Boolean);
+    const atts = all.filter((s) => s !== gone).map((s) => s.deserializeAttachment());
+    if (!room || !this.env.COUNTER) return;
+    const stub = this.env.COUNTER.get(this.env.COUNTER.idFromName("global"));
+    try {
+      await stub.fetch("https://counter/report", { method: "POST", body: JSON.stringify({ room, ...snapshot(atts) }) });
+    } catch { /* the counter is best effort */ }
+  }
+}
+const near = (a, b) => Math.hypot((a.x || 0) - (b.x || 0), (a.y || 0) - (b.y || 0)) <= NEAR_M;
+
+export class Counter {
+  constructor(state) { this.state = state; this.rooms = null; }
+  async load() { this.rooms ??= (await this.state.storage.get("rooms")) || {}; }
+  async fetch(req) {
+    await this.load();
+    const now = Date.now();
+    if (req.method === "POST") {
+      let b;
+      try { b = await req.json(); } catch { return new Response("bad", { status: 400 }); }
+      if (!ROOMS.includes(b?.room) || !Number.isInteger(b.n) || b.n < 0 || b.n > ROOM_CAP) return new Response("bad", { status: 400 });
+      const homes = {};
+      for (const [h, c] of Object.entries(b.homes || {})) if (cleanHome(h) && Number.isInteger(c) && c > 0) homes[h] = c;
+      this.rooms[b.room] = { n: b.n, homes, at: now };
+      await this.state.storage.put("rooms", this.rooms);
+      return new Response("ok");
+    }
+    return Response.json(totals(this.rooms, now));
+  }
+}

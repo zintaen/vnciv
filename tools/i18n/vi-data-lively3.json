@@ -1,0 +1,12 @@
+{
+  "OpenStreetMap fishing harbours of Vietnam": "Cảng cá của Việt Nam trên OpenStreetMap",
+  "Features mapped in Vietnam as fishing harbours (harbour=fishing, port=fishing, harbour:category or seamark:harbour:category=fishing) or named as one (a name starting Cảng cá, Bến cá or Khu neo đậu), with their centres and tags. Coverage depends on mappers; boat numbers are not in the data.": "Các đối tượng ở Việt Nam được vẽ là cảng cá (harbour=fishing, port=fishing, harbour:category hoặc seamark:harbour:category=fishing) hoặc có tên như cảng cá (tên bắt đầu bằng Cảng cá, Bến cá hay Khu neo đậu), kèm tâm và thẻ của chúng. Độ phủ tuỳ người vẽ bản đồ; dữ liệu không có số tàu thuyền.",
+  "Fishing fleets (where the boats leave from)": "Đội ghe cá (nơi thuyền xuất bến)",
+  "OpenStreetMap salt fields, aquaculture ponds, wind turbines and solar farms of Vietnam": "Ruộng muối, đầm nuôi trồng thuỷ sản, tuabin gió và trang trại điện mặt trời của Việt Nam trên OpenStreetMap",
+  "Salt evaporation fields (landuse=salt_pond), aquaculture ponds (landuse=aquaculture), single wind turbines (power=generator + generator:source=wind) and solar power plants (power=plant + plant:source=solar) mapped in Vietnam, with their centres and bounding boxes. Coverage depends on mappers: many shrimp ponds of the Mekong Delta and many turbines are not mapped.": "Ruộng muối (landuse=salt_pond), đầm nuôi trồng thuỷ sản (landuse=aquaculture), từng tuabin gió (power=generator + generator:source=wind) và nhà máy điện mặt trời (power=plant + plant:source=solar) được vẽ ở Việt Nam, kèm tâm và khung bao. Độ phủ tuỳ người vẽ bản đồ: nhiều đầm tôm ở đồng bằng sông Cửu Long và nhiều tuabin chưa được vẽ.",
+  "Living land: salt fields, shrimp ponds, wind turbines, solar glints": "Đất sống động: ruộng muối, đầm tôm, tuabin gió, điện mặt trời loé nắng",
+  "NOAA GFS-Wave (WAVEWATCH III) global 0.25° forecast": "Dự báo sóng toàn cầu NOAA GFS-Wave (WAVEWATCH III), 0,25°",
+  "NOAA National Centers for Environmental Prediction (NOMADS)": "Trung tâm Dự báo Môi trường Quốc gia NOAA (NOMADS)",
+  "Significant wave height (HTSGW) of the newest GFS-Wave cycle for the current hour, read every 3 hours by pipeline/live/waves.py over the same box as the GFS weather. A model forecast, not observations.": "Độ cao sóng có nghĩa (HTSGW) của chu kỳ GFS-Wave mới nhất cho giờ hiện tại, pipeline/live/waves.py đọc mỗi 3 giờ trên cùng vùng với thời tiết GFS. Đây là dự báo của mô hình, không phải số đo.",
+  "Living land: surf foam by wave height": "Đất sống động: bọt sóng theo độ cao sóng"
+}

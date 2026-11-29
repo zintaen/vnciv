@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 
 const L = process.argv[2] === "en" ? "en" : "vi", verbose = process.argv.includes("-v");
 globalThis.localStorage = { getItem: () => L, setItem() {} };
-const { answer, intro, TOPICS, guideOf, centreOf } = await import("./lines.js");
+const { answer, intro, TOPICS, guideOf, centreOf, personLines, PERSON } = await import("./lines.js");
 const { makeGrid } = await import("../../hex.js");
 const { buildChapters } = await import("../story/chapters.js");
 const load = (n) => JSON.parse(readFileSync(new URL(`../../../data/${n}.json`, import.meta.url)));
@@ -34,6 +34,16 @@ for (let idx = 0; idx < D.states.length; idx++) {
       if (l.src?.url) assert.match(l.src.url, /^https:\/\//);
     }
     if (verbose && idx % 11 === 0) console.log(`[${D.states[idx].name} ${id}]\n  ` + lines.map((l) => `${l.text}${l.src ? `  — ${l.src.label}` : l.story ? "  → story" : ""}`).join("\n  "));
+  }
+}
+// what a tapped tiny person says (ext/people): every kind, every province, filled and sourced
+const fest = D.seasons.festivals[0];
+for (let idx = 0; idx < D.states.length; idx++) for (const kind of Object.keys(PERSON)) for (const m of [1, 6, 11]) {
+  const who = { kind, name: "Chợ X", n: 12, fest };
+  for (const l of personLines(D, idx, who, m, 2026)) {
+    n++;
+    assert.ok(!/\{\w+\}|undefined|NaN|null|\[object/.test(l.text), `${kind}: ${l.text}`);
+    if (/\d/.test(l.text)) assert.ok(l.src?.label, `no source: ${l.text}`);
   }
 }
 if (L === "vi") assert.ok(intro(D, 0)[0].text.startsWith("Xin chào"), intro(D, 0)[0].text);

@@ -180,53 +180,10 @@ export function installSeasons(app) {
     tooltip: (it) => `<b>${esc(it.name)}</b><br>${esc(it.sub)}<br><span class="muted">${esc(t("Season calendar"))}</span>`,
   });
 
-  // Desktop: the calendar shares the right edge with the map legend. A dock moves the legend to the top right of the
-  // map (style.css body.dock-open #legend): the calendar starts below it; otherwise the legend sits at the bottom right
-  // (the lens dock) and the calendar ends above it (a 900 px tall window: its title and scale were under the calendar).
-  // Both change height with the lens and its ▸ details.
-  const legend = document.getElementById("legend");
-  function fit() {
-    let top = "", max = "";
-    panel.style.top = ""; // (measured from its own place)
-    if (on && !app.isMobile?.() && legend && !legend.hidden) {
-      const l = legend.getBoundingClientRect(), p = panel.getBoundingClientRect();
-      if (l.height && Math.min(l.right, p.right) - Math.max(l.left, p.left) > 2) {
-        if (document.body.classList.contains("dock-open")) {
-          top = `${Math.round(l.bottom + 8)}px`;
-          max = `calc(100vh - ${Math.round(l.bottom + 8)}px - 86px)`; // (the default's 140 - 54: clear of the year bar)
-        } else if (l.top - 8 - p.top >= 160) max = `${Math.round(l.top - 8 - p.top)}px`; // (less: the calendar wins)
-      }
-    }
-    panel.style.top = top;
-    panel.style.maxHeight = max;
-    // and above the year bar and a replay bar: a narrow map (1440 px, the data hub + a province) wraps the year bar onto
-    // a second row, under the calendar; the merger replay's bar (centred at the bottom, 1180 px) ran under it
-    if (!on || app.isMobile?.()) return;
-    const bar = document.querySelector(".rp-bar");
-    if (bar && ro && !seen.has(bar)) { seen.add(bar); ro.observe(bar); } // (shown or hidden: its size changes)
-    // History / an event card at the left and the calendar beside it with no room for both (the data hub + a province
-    // panel, 1024–1440 px: a 26–107 px sliver of calendar): the one opened last stays, the other closes
-    const card = document.querySelector(".tl-card");
-    if (card && ro && !seen.has(card)) { seen.add(card); ro.observe(card); } // (its opening re-fits)
-    if (card && !card.hidden && panel.getBoundingClientRect().width < 240) {
-      if (!opening) return void setOn(false);
-      card.querySelector(".tl-card-close")?.click();
-    }
-    const p = panel.getBoundingClientRect();
-    for (const el of [row, bar]) {
-      const r = el?.getBoundingClientRect();
-      if (!r?.height || Math.min(r.right, p.right) - Math.max(r.left, p.left) <= 2) continue;
-      const cap = Math.round(r.top - 8 - p.top);
-      if (cap < parseFloat(getComputedStyle(panel).maxHeight)) panel.style.maxHeight = `${Math.max(120, cap)}px`;
-    }
-  }
-  const row = document.getElementById("dock-row"), seen = new WeakSet();
-  const ro = typeof ResizeObserver === "function" ? new ResizeObserver(fit) : null;
-  if (legend) ro?.observe(legend);
-  if (row) ro?.observe(row);
-  addEventListener("resize", fit);
-
-  let opener = null, opening = false;
+  // Desktop: the top-right slot of the map, under a docked legend and above the bottom-right one (app/layout.js);
+  // phones: a bottom sheet (app.ui.sheet).
+  app.layout?.add({ id: "seasoncal", el: panel, slot: "tr", order: 1, minW: 240, minH: 160, kind: "user", phone: false, close: () => setOn(false) });
+  let opener = null;
   async function setOn(v) {
     // asked for while open but under a province sheet picked since (phones): back above it (app/api.js dock-front)
     if (!!v === on) { if (on) document.body.classList.add("dock-front"); return; }
@@ -234,7 +191,6 @@ export function installSeasons(app) {
     if (on) opener = document.activeElement;
     const had = panel.contains(document.activeElement);
     panel.hidden = !on;
-    opening = on; fit(); opening = false;
     document.body.classList.toggle("xp-cal-on", on);
     app.invalidate?.();
     app.emit?.("seasoncal", on);
@@ -265,12 +221,8 @@ export function installSeasons(app) {
 }
 
 export const SEASONS_CSS = `
-.xp-cal { --xp-r: calc(10px + var(--dock-right, 0px)); position: fixed; right: var(--xp-r); top: calc(var(--topbar-h, 40px) + 54px); z-index: 16; width: min(340px, calc(100vw - var(--xp-r) - 10px - var(--dock-left, 0px))); max-height: calc(100vh - var(--topbar-h, 40px) - 140px); overflow: auto; padding: 8px 12px 10px; font-size: 12.5px; color: var(--ink); box-sizing: border-box; }
+.xp-cal { position: fixed; right: calc(10px + var(--dock-right, 0px)); top: calc(var(--topbar-h, 40px) + 54px); z-index: 16; width: 340px; max-width: calc(100vw - 20px); max-height: calc(100vh - var(--topbar-h, 40px) - 140px); overflow: auto; padding: 8px 12px 10px; font-size: 12.5px; color: var(--ink); box-sizing: border-box; }
 .xp-cal[hidden] { display: none; }
-/* beside an open province panel, not over it (12 + 370 + 12: like #lens-area) */
-@media (min-width: 701px) and (min-height: 501px), (min-width: 1001px) { body.panel-open .xp-cal { --xp-r: calc(394px + var(--dock-right, 0px)); }
-  /* and clear of the History / storms card at the left (324 + 10), with or without a panel or a dock (150 % zoom: History + the borders) */
-  body:has(.tl-card:not([hidden])) .xp-cal { width: min(340px, calc(100vw - var(--xp-r) - 334px - var(--dock-left, 0px))); } }
 .xp-step { display: flex; align-items: center; gap: 6px; margin: 6px 0; }
 .xp-mon { font: 600 16px var(--serif); color: var(--gold-bright); min-width: 120px; text-align: center; }
 .xp-cal .tl-btn { background: none; border: 1px solid var(--line); border-radius: 4px; color: var(--gold-bright); cursor: pointer; min-width: 30px; height: 28px; padding: 0 8px; font: inherit; }

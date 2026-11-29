@@ -355,7 +355,7 @@ button.cv-cmp-n:hover { color: #fff3cf; text-decoration-color: var(--gold); }
 
 /* ---------- map legend ---------- */
 .cv-maplegend {
-  /* below the status chips (#conditions: clock, weather), which sit at the top left on every width */
+  /* placed by app/layout.js: top left, below the status chips and a History card */
   position: fixed; z-index: 11; top: calc(var(--topbar-h) + 46px); left: calc(12px + var(--dock-left, 0px));
   width: max-content; max-width: 250px; padding: 5px 6px 5px 9px; font-size: 11px; color: var(--ink); pointer-events: none;
 }
@@ -390,12 +390,7 @@ button.cv-cmp-n:hover { color: #fff3cf; text-decoration-color: var(--gold); }
 @media (min-width: 701px) and (min-height: 501px), (min-width: 1001px) {
   body.cv-on #minimap-wrap { display: none; }
   body.cv-on #lens-area { left: calc(12px + var(--dock-left, 0px)); }
-  /* an open History / storms card has the same corner: the map legend steps to its right, like the status chips */
-  body:has(.tl-card:not([hidden])) .cv-maplegend { left: calc(324px + var(--dock-left, 0px)); }
 }
-/* where the chips wrap onto a second row there (≤ 1260 px, as with the docked legend: style.css) they give way */
-@media (min-width: 701px) and (max-width: 1260px) and (min-height: 501px), (min-width: 1001px) and (max-width: 1260px) {
-  body.cv-on:has(.tl-card:not([hidden])) .conditions { display: none; } }
 
 @media (max-width: 1100px) and (min-width: 701px) and (min-height: 501px), (max-width: 1100px) and (min-width: 1001px) {
   .cv-name { font-size: 23px; }
@@ -427,11 +422,9 @@ button.cv-cmp-n:hover { color: #fff3cf; text-decoration-color: var(--gold); }
   .cv-top-r { grid-template-columns: minmax(0, 1fr) 42px 36px 42px 42px; gap: 4px; font-size: 11px; }
   .cv-cz-chip b { font-size: 15px; }
   .cv-cmp-r { grid-template-columns: minmax(0, 1.1fr) repeat(4, minmax(0, 1fr)); gap: 5px; font-size: 11px; }
-  .cv-maplegend { top: calc(var(--topbar-h) + 46px); left: 6px; max-width: calc(100vw - 12px); padding: 4px 5px 4px 8px; }
+  .cv-maplegend { max-width: calc(100vw - 12px); padding: 4px 5px 4px 8px; }
   .cv-ml-sch { display: none; }
   .cv-ml-body { width: min(228px, calc(100vw - 30px)); }
-  /* the History card spans the phone's top: the map legend waits under it until the card closes */
-  body:has(.tl-card:not([hidden])) .cv-maplegend { display: none; }
   .cv-ml-i { width: 22px; height: 22px; font-size: 12px; line-height: 20px; } /* a finger-sized target */
   body.cv-on .minimap-toggle { display: none; }
 }

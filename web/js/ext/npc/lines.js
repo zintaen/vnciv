@@ -134,24 +134,30 @@ function riceStages(cal, m) {
   return out;
 }
 
+// rice: the province's rice hexes (living.json) and their calendar region → one line, or null (no rice hexes)
+function riceLine(D, idx, month) {
+  const L = D.living, own = D.raw.owner, mn = monthName(month);
+  if (!L?.rice?.cells) return null;
+  const regions = Object.keys(L.crop_calendar.regions), cnt = regions.map(() => 0);
+  L.rice.cells.forEach((c, k) => { if (own[c] === idx) cnt[L.rice.region[k]]++; });
+  const n = cnt.reduce((a, b) => a + b, 0);
+  if (!n) return null;
+  const reg = regions[cnt.indexOf(Math.max(...cnt))], stages = riceStages(L.crop_calendar.regions[reg], month);
+  return { text: stages.length ? t("Rice in {month}: {stages} ({n} rice hexes here, {region} calendar).", { month: mn, stages: list(stages), n, region: t(L.crop_calendar.regions[reg].name) })
+    : t("Rice in {month}: the fields rest between seasons ({region} calendar).", { month: mn, region: t(L.crop_calendar.regions[reg].name) }), src: srcOf(D, "usda_ipad_cropcal", "USDA FAS") };
+}
+
+// a festival's solar date in Gregorian year `year` (seasons.json keys solar dates by the lunar year: a month-11/12
+// festival of lunar 2025 falls in January 2026)
+const solarIn = (f, year) => Object.values(f.solar || {}).find((d) => d.startsWith(`${year}-`));
 function season(D, idx, month, year) {
   const st = D.states[idx], out = [], mn = monthName(month);
-  const fest = (D.seasons?.festivals || []).filter((f) => f.p === idx && f.solar?.[year] && +f.solar[year].slice(5, 7) === month);
-  if (fest.length) out.push({ text: t("In {month} {year}: {names} ({date}).", { month: mn, year, names: list(fest.slice(0, 2).map((f) => f.n)), date: fmtDay(fest[0].solar[year]) }), src: srcOf(D, "wikipedia_vi_festivals", "Wikipedia") });
+  const fest = (D.seasons?.festivals || []).filter((f) => f.p === idx && +solarIn(f, year)?.slice(5, 7) === month);
+  if (fest.length) out.push({ text: t("In {month} {year}: {names} ({date}).", { month: mn, year, names: list(fest.slice(0, 2).map((f) => f.n)), date: fmtDay(solarIn(fest[0], year)) }), src: srcOf(D, "wikipedia_vi_festivals", "Wikipedia") });
   const sights = (D.seasons?.sights || []).filter((s) => s.months?.includes(month) && ownerAt(D, s.x, s.y) === idx);
   for (const s of sights.slice(0, 2)) out.push({ text: t("Now is the time for {sight}.", { sight: lang === "vi" ? s.vi : s.en }), src: { label: `Wikipedia: ${s.source_title}`, url: s.source } });
-  // rice: the province's rice hexes (living.json) and their calendar region
-  const L = D.living, own = D.raw.owner;
-  if (L?.rice?.cells) {
-    const regions = Object.keys(L.crop_calendar.regions), cnt = regions.map(() => 0);
-    L.rice.cells.forEach((c, k) => { if (own[c] === idx) cnt[L.rice.region[k]]++; });
-    const n = cnt.reduce((a, b) => a + b, 0);
-    if (n) {
-      const reg = regions[cnt.indexOf(Math.max(...cnt))], stages = riceStages(L.crop_calendar.regions[reg], month);
-      out.push({ text: stages.length ? t("Rice in {month}: {stages} ({n} rice hexes here, {region} calendar).", { month: mn, stages: list(stages), n, region: t(L.crop_calendar.regions[reg].name) })
-        : t("Rice in {month}: the fields rest between seasons ({region} calendar).", { month: mn, region: t(L.crop_calendar.regions[reg].name) }), src: srcOf(D, "usda_ipad_cropcal", "USDA FAS") });
-    }
-  }
+  const rice = riceLine(D, idx, month);
+  if (rice) out.push(rice);
   const sm = D.seasons?.storms?.months?.[month];
   if (sm) {
     const top = (sm.top || []).some(([a]) => a === st.abbr);
@@ -198,4 +204,26 @@ export function centreOf(D, idx) {
   let best = c[0], bd = Infinity;
   for (const i of c) { const d = Math.hypot(D.grid.cx(i) - mx, D.grid.cy(i) - my); if (d < bd) { bd = d; best = i; } }
   return [D.grid.cx(best), D.grid.cy(best)];
+}
+
+// --- tiny people on the map (ext/people): what one says when tapped ---------------------------------------------------
+// who = {kind: "farmer" | "herder" | "trader" | "commuter" | "festival" | "lantern", name? (market), n? (markets mapped in
+// the province), fest? (a seasons.json festival)}. The person is illustrative; every line is the province's data.
+export const PERSON = { farmer: "A farmer in the paddy", herder: "A herder on the dyke", trader: "A trader at the market",
+  commuter: "Someone on the way to school or work", festival: "Someone at the festival", lantern: "A lantern by the river" };
+const rankOf = (D, idx, k) => { const r = RANKED.find((x) => x.k === k), x = rank(D, r, idx); return x && rankLine(D, idx, r, x); };
+export function personLines(D, idx, who, month, year) {
+  const st = D.states[idx], out = [];
+  const push = (l) => { if (l) out.push(l); };
+  if (who.kind === "farmer" || who.kind === "herder") { push(riceLine(D, idx, month)); push(rankOf(D, idx, "paddy")); }
+  else if (who.kind === "trader") {
+    if (who.name && who.n) push({ text: t("{name} is one of {n} marketplaces OpenStreetMap maps in {province}.", { name: who.name, n: int(who.n), province: st.name }), src: srcOf(D, "osm_poi", "OpenStreetMap") });
+    push(rankOf(D, idx, "income_worker"));
+  } else if (who.kind === "commuter") { push(rankOf(D, idx, "urban")); push(rankOf(D, idx, "density")); }
+  else if (who.kind === "festival" && who.fest) {
+    const f = who.fest, d = solarIn(f, year);
+    push({ text: t("{name} is held on day {d} of lunar month {m}.", { name: f.n, d: f.day, m: f.month }) + (d ? ` ${t("This year that is {date}.", { date: fmtDay(d) })}` : ""), src: srcOf(D, "wikipedia_vi_festivals", "Wikipedia") });
+  } else if (who.kind === "lantern") push({ text: t("Tonight is the 15th of the lunar month (rằm), by the Vietnamese lunar calendar."), src: srcOf(D, "hnd_amlich", "Hồ Ngọc Đức") });
+  if (!out.length) out.push(...intro(D, idx).slice(1));
+  return out;
 }

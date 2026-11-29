@@ -203,14 +203,13 @@ export function install(app) {
     // pin and label (which sit above the hex).
     if (x < sx + r + 4 && x + cw > sx - r - 4) y = sy + r + 14 + ch <= a.y1 - 6 ? sy + r + 14 : sy - r - 40 - ch;
     y = Math.max(a.y0 + 6, Math.min(y, a.y1 - ch - 6));
-    // visibleArea() leaves the minimap corner, the History / storms card (top left) and the season calendar (right) in:
-    // keep the card off them (lift it above the minimap, or beside each, on the side away from it: a resize or a pan
-    // carried the hex under the History card, 1024x768; the I card in a province covered the calendar, 1180x800)
-    const avoid = (el, above) => {
-      const m = el?.getBoundingClientRect();
+    // visibleArea() leaves the overlays of the map's corners in (app/layout.js: the minimap, the status chips, History,
+    // the calendar, the checklist...): keep the card off each, beside it on the side away from it (above the bottom
+    // corners' ones), else under or over it
+    const avoid = (m) => {
       const hit = () => x < m.right && x + cw > m.left && y < m.bottom && y + ch > m.top;
-      if (!m?.width || !hit()) return;
-      if (above && m.top - ch - 6 >= a.y0 + 6) y = m.top - ch - 6;
+      if (!hit()) return;
+      if (m.slot?.[0] === "b" || m.id === "minimap-wrap") { if (m.top - ch - 6 >= a.y0 + 6) y = m.top - ch - 6; }
       else if (m.left + m.right > 2 * x + cw) x = Math.max(a.x0 + 6, m.left - cw - 6); // (it is to the right)
       else x = Math.min(m.right + 6, a.x1 - cw - 6);
       // no room beside it (the full-width History card of a landscape phone): under it, else over it
@@ -219,12 +218,9 @@ export function install(app) {
         else if (m.top - ch - 6 >= a.y0 + 6) y = m.top - ch - 6;
       }
     };
-    const mm = document.getElementById("minimap-wrap");
-    avoid(mm, true);
-    avoid(document.querySelector(".tl-card:not([hidden])"), false);
-    avoid(document.querySelector(".gd-try"), false); // ("3 things to try": its "Try it" opens this card under it, 1024x768)
-    avoid(document.querySelector(".xp-cal:not([hidden])"), false);
-    avoid(mm, true); // (moved left of the calendar onto it)
+    const all = (app.layout?.rects() || []).filter((q) => q.kind !== "fixed" || q.id === "minimap-wrap")
+      .map((q) => ({ ...q, left: q.x, top: q.y, right: q.x + q.w, bottom: q.y + q.h }));
+    for (let k = 0; k < 2; k++) all.forEach(avoid); // (twice: moved off one onto another)
     card.style.left = `${Math.round(x)}px`;
     card.style.top = `${Math.round(y)}px`;
   }
@@ -239,6 +235,7 @@ export function install(app) {
   });
   app.on("camera", place);
   app.on("resize", place); // a rotation, a dock or sheet: the hex moves on screen without a camera change
+  app.on("layout", place); // an overlay opened, closed or moved
   // a tap on the rest of the UI (History, a lens, a story) closes it, like a popover: a panel opening over the card's
   // place left the card on top of it (z 20 after it in the DOM)
   document.addEventListener("pointerdown", (e) => { if (!card.hidden && !card.contains(e.target) && e.target !== canvas) hideCard(); }, true);

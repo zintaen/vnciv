@@ -33,12 +33,6 @@ export function createSheets({ isPhone, topbarH, onChange }) {
     s.handle.style.bottom = `${px - HANDLE_H}px`;
   };
 
-  // --sheet-top on <html>: the highest open sheet's top edge (100vh without one), so a floating card can end above it
-  // (ext/timeline .tl-card on phones)
-  const publish = () => { const y = top(); document.documentElement.style.setProperty("--sheet-top", y == null ? "100vh" : `${Math.round(y)}px`); };
-  function apply(el, s) {
-    try { place(el, s); } finally { publish(); }
-  }
   function place(el, s) {
     if (el.isConnected && s.handle.previousElementSibling !== el) el.after(s.handle); // (an owner that moved its element)
     if (!isPhone()) {
@@ -59,7 +53,7 @@ export function createSheets({ isPhone, topbarH, onChange }) {
     if (!s || !SNAPS.includes(snap)) return;
     const changed = s.snap !== snap;
     s.snap = snap;
-    apply(el, s);
+    place(el, s);
     if (changed) onChange?.(el);
   }
 
@@ -72,14 +66,14 @@ export function createSheets({ isPhone, topbarH, onChange }) {
     const s = { snap: "half", onClose, handle, open: shown(el) };
     sheets.set(el, s);
     el.classList.add("app-sheet");
-    apply(el, s);
+    place(el, s);
     if (typeof MutationObserver === "function") {
       new MutationObserver(() => {
         const open = shown(el);
         if (open === s.open) return;
         s.open = open;
         if (open) s.snap = "half";
-        apply(el, s);
+        place(el, s);
         onChange?.(el);
       }).observe(el, { attributes: true, attributeFilter: ["hidden"] });
     }
@@ -127,12 +121,12 @@ export function createSheets({ isPhone, topbarH, onChange }) {
       el.classList.remove("dragging-sheet");
       handle.classList.remove("dragging-sheet");
       const h = el.getBoundingClientRect().height, hs = SNAPS.map(heightOf);
-      if (s.onClose && (h < hs[0] - CLOSE_PX || (d.v > 0.5 && h < hs[0] + 10))) { apply(el, s); s.onClose(); return; }
+      if (s.onClose && (h < hs[0] - CLOSE_PX || (d.v > 0.5 && h < hs[0] + 10))) { place(el, s); s.onClose(); return; }
       // A flick (> 0.5 px/ms) goes to the next height in its direction; otherwise to the nearest height.
       let k = hs.reduce((b, x, i) => (Math.abs(x - h) < Math.abs(hs[b] - h) ? i : b), 0);
       if (d.v < -0.5) { const i = hs.findIndex((x) => x > h + 4); k = i < 0 ? 2 : i; }
       else if (d.v > 0.5) k = Math.max(0, hs.findLastIndex((x) => x < h - 4));
-      if (SNAPS[k] === s.snap) apply(el, s);
+      if (SNAPS[k] === s.snap) place(el, s);
       else setSnap(el, SNAPS[k]);
     };
     for (const x of [el, handle]) {
@@ -151,7 +145,7 @@ export function createSheets({ isPhone, topbarH, onChange }) {
     return y;
   }
 
-  const layout = () => { for (const [el, s] of sheets) apply(el, s); };
+  const layout = () => { for (const [el, s] of sheets) place(el, s); };
   addEventListener("resize", layout);
   return { attach, top, snap: (el, name) => (name ? setSnap(el, name) : sheets.get(el)?.snap ?? null), layout };
 }

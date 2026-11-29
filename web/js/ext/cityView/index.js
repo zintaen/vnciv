@@ -209,6 +209,8 @@ export async function install(app) {
     if (v === "1" || v === "0") legendOpen = v === "1";
   } catch { /* storage blocked */ }
 
+  // the map legend: top left of the map, under the status chips and a History card (app/layout.js)
+  app.layout?.add({ id: "city-legend", el: () => cv.legend, slot: "tl", order: 2, kind: "ambient", priority: 4 });
   function updateLegend(m) {
     if (!cv.legend) {
       cv.legend = document.createElement("div");

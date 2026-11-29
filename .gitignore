@@ -13,3 +13,7 @@ web/data/lens/
 web/data/world.bin
 # the production build (tools/build.py, CI)
 /dist/
+# Phase I-3 (H3 grid): big downloads (WorldPop 100 m, GHSL 100 m, the OSM extract) and the PMTiles archive
+data/raw/big/
+data/interim/h3/
+web/dev/h3/

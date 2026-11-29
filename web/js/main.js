@@ -17,6 +17,7 @@ import { icon } from "./ui/icon.js";
 import { initSearch, norm as normName } from "./app/search.js";
 import { createEmitter, createHashState, createModes, createUi, createMapToggles, PHONE_QUERY } from "./app/api.js";
 import { createSheets } from "./app/sheet.js";
+import { createLayout, PANEL_OVER_DOCK_W } from "./app/layout.js";
 import { parseHash } from "./app/urlstate.js";
 import { drawHighlight, drawOverlays, invalidateHighlight, highlightBounds } from "./render/overlays.js";
 import { resourceFilterSig, layerActive, layerError, Z as LAYER_Z } from "./render/map.js";
@@ -57,11 +58,7 @@ globalThis.__vnMain = true; // the module tree arrived (app/boot.js reports it o
   const mini = document.getElementById("attrib-mini"), wrap = document.getElementById("minimap-wrap");
   if (mini && wrap && at) {
     mini.title = t("© OpenStreetMap contributors") + " · Natural Earth · OCHA COD-AB";
-    const sync = () => { // (offsetParent is null for a fixed element)
-      mini.hidden = at.offsetWidth > 0;
-      // cards in the left column (History, travel) end above the minimap: --minimap-h is its height, 0 while hidden
-      document.documentElement.style.setProperty("--minimap-h", `${wrap.offsetHeight}px`);
-    };
+    const sync = () => { mini.hidden = at.offsetWidth > 0; }; // (offsetParent is null for a fixed element)
     // fires on display: none too, and once at the first layout (no forced layout while the page starts)
     if (typeof ResizeObserver === "function") { const ro = new ResizeObserver(sync); ro.observe(wrap); ro.observe(at); } else sync();
   }
@@ -132,7 +129,6 @@ const DATA_NAME = /^[a-z0-9_-]+$/;
 const snapshotModule = import("./render/snapshot.js").catch(() => null);
 
 const PANEL_W = 394; // city panel width + margins (css #city-panel)
-const PANEL_OVER_DOCK = "(min-width: 701px) and (max-width: 1180px) and (min-height: 501px), (min-width: 1001px) and (max-width: 1180px)";
 // The top bar's height: 40 px, two rows (74 px) on narrow desktops and tablets (style.css).
 let topH = 0; // cached; re-read after a resize
 if (typeof addEventListener === "function") addEventListener("resize", () => { topH = 0; });
@@ -839,9 +835,9 @@ async function main() {
       const y0 = topbarH(), top = sheet ? sheets.top() ?? cam.h * 0.45 : null;
       return { x0: 0, y0, x1: cam.w, y1: sheet ? Math.max(y0 + 120, top) : cam.h - (EMBED ? 26 : 56) }; // (embed: no dock, only the maker badge)
     }
-    // (up to 1180 px an open panel covers the right dock: css/style.css "--dock-right: 0px !important", same query)
+    // (up to PANEL_OVER_DOCK_W an open panel covers the right dock: app/layout.js, css body.panel-over-dock)
     const panelW = panelOpen && cam.w > 760 ? PANEL_W : 0;
-    const dl = d.l, dr = panelW && matchMedia(PANEL_OVER_DOCK).matches ? 0 : d.r;
+    const dl = d.l, dr = panelW && cam.w <= PANEL_OVER_DOCK_W ? 0 : d.r;
     const x1 = cam.w - dr - panelW;
     return { x0: Math.min(dl, x1 - 100), y0: topbarH(), x1, y1: cam.h - (EMBED ? 26 : 52) }; // above the lens dock (embed: the maker badge)
   }
@@ -1052,6 +1048,13 @@ async function main() {
     }
   }
 
+  // Where the floating overlays sit (app/layout.js): the map area from the top bar to the window's bottom (the sheet's
+  // top on phones), the core overlays registered here, the extensions' own in their install().
+  const layout = createLayout({
+    area: () => ({ ...visibleArea(), y1: (isMobile() && sheets.top()) || cam.h }),
+    isPhone: isMobile,
+    onPass: () => events.emit("layout"),
+  });
   // Phones: the selection panel and the docks are bottom sheets with three heights (app/sheet.js). A new height
   // keeps whatever was in the middle of the map above the sheet in the middle.
   let lastSheetTop = null;
@@ -1059,6 +1062,7 @@ async function main() {
     isPhone: isMobile, topbarH,
     onChange() {
       ui?._layout();
+      layout.schedule(); // (the cards above the sheet follow its top)
       const top = sheets.top(), prev = lastSheetTop;
       lastSheetTop = top;
       if (prev == null || top == null || prev === top || cam.moving || !(cam.scale > 0)) return; // opening / closing: the selection or dock logic frames it
@@ -1221,6 +1225,12 @@ async function main() {
     // A dock opened, closed or changed width: the usable map area changed.
     onLayout: () => { onDocksChanged(); requestDraw(); events.emit("resize", { w: cam.w, h: cam.h, dpr, docks: true }); },
   });
+  const byId = (id) => document.getElementById(id);
+  layout.add({ id: "status", el: byId("conditions"), slot: "tl", order: 0, minW: 180, kind: "ambient", priority: 1,
+    hide: (v) => { byId("conditions")?.classList.toggle("lo-off", v); if (v) for (const b of byId("conditions")?.querySelectorAll(".cond-btn[aria-expanded='true']") || []) b.click(); } });
+  layout.add({ id: "legend", el: byId("legend"), kind: "ambient", priority: 5 });
+  for (const id of ["turn", "lens-dock", "minimap-wrap"]) layout.add({ id, el: byId(id), kind: "fixed" });
+  layout.add({ id: "attrib-mini", el: byId("attrib-mini"), kind: "ambient", priority: 9 }); // (out of sight under a full sheet)
 
   // app.bannerPopulation(city) → a number to show on the banner instead of city.population (the timeline's year),
   // or null; swapped in for this draw only (the screen and the share image alike).
@@ -1746,25 +1756,6 @@ async function main() {
     });
     document.addEventListener("pointerdown", (e) => { if (!cond.contains(e.target)) shut(); }, true);
     ui.esc.register({ id: "status", isOpen: () => !!cond.querySelector(".cond-btn[aria-expanded='true']"), close: () => shut() });
-    // Desktop, last resort for what the width rules in style.css cannot foresee (a wide left dock with the storms card
-    // and the docked legend, the season calendar beside History and a province): a row that would run into one of
-    // these steps out of sight (visibility: it keeps its box to measure) until there is room again.
-    let crowdQ = 0;
-    const crowd = () => {
-      crowdQ = 0;
-      const r = cond.getBoundingClientRect();
-      const hit = !isMobile() && r.width > 0 && [...document.querySelectorAll("#legend, .tl-card, #city-panel, .xp-cal")].some((el) => {
-        const o = el.getBoundingClientRect();
-        return o.width > 0 && Math.min(r.right, o.right) - Math.max(r.left, o.left) > 2 && Math.min(r.bottom, o.bottom) - Math.max(r.top, o.top) > 2;
-      });
-      if (hit && !cond.classList.contains("crowded")) shut();
-      cond.classList.toggle("crowded", hit);
-    };
-    const queue = () => { if (!crowdQ) { crowdQ = 1; queueMicrotask(crowd); } }; // a microtask, not a frame: idle stays at 0 rAF
-    new MutationObserver(queue).observe(document.body, { attributes: true, attributeFilter: ["class", "style"] }); // panel-open, dock-open, --dock-*
-    new MutationObserver(queue).observe(document.body, { attributes: true, attributeFilter: ["hidden"], subtree: true }); // cards, legend
-    if (typeof ResizeObserver === "function") { const ro = new ResizeObserver(queue); ro.observe(cond); const lg = document.getElementById("legend"); if (lg) ro.observe(lg); }
-    addEventListener("resize", queue);
   }
   const modeLayer = ui.esc.register({ id: "mode", isOpen: () => !!modes.mode, close: () => modes.escape() });
   events.on("mode", (e) => { if (e?.name) modeLayer.opened(); });
@@ -1945,6 +1936,7 @@ async function main() {
     hash: { register: url.register, update: url.schedule, soon: url.soon, flush: url.flush, value: url.value, get applying() { return url.applying; } },
     // DOM hosts; panels can be replaced by an extension (e.g. the City view)
     ui,
+    layout, // where the floating overlays sit (app/layout.js)
     panels: { city: openCityPanel, state: openStatePanel, close: closeCityPanel, element: panelEl },
     // the built-in modules, for poking at things from the console
     search, share, help, lensDock: dock, reports, pedia, minimap, shareInfo, url, perf, searchMark: searchHl,

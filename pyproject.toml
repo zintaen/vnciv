@@ -3,4 +3,8 @@ name = "vnciv"
 version = "0.1.0"
 description = "Vietnam as a strategy-game map, built from real public data"
 requires-python = ">=3.12,<3.14"
-dependencies = ["numpy", "rasterio", "openpyxl"]
+dependencies = ["numpy", "rasterio", "openpyxl", "h3>=4.5"]
+
+[dependency-groups]
+# the detailed grid's build (pipeline/build/h3grid.py) and upload only: `uv run --group h3 ...`
+h3 = ["osmium>=4.3", "pmtiles>=3.8"]

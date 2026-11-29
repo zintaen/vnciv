@@ -109,17 +109,17 @@ const CSS = `
 #view3d-labels span { position: absolute; left: 0; top: 0; white-space: nowrap; font: 600 11.5px/1.2 system-ui, sans-serif; color: #fff;
   padding: 1px 5px; border-radius: 4px; background: rgba(12, 24, 38, .72); transform-origin: 50% 100%; will-change: transform; }
 #view3d-labels span.cap { background: rgba(150, 30, 30, .85); }
-#view3d-panel { position: fixed; top: calc(var(--topbar-h, 48px) + 8px); left: 50%; transform: translateX(-50%); z-index: 11;
-  width: min(560px, calc(100vw - 32px)); padding: 8px 10px; display: flex; gap: 10px; align-items: flex-start; font-size: 12.5px; line-height: 1.35; }
+#view3d-panel { position: fixed; top: calc(var(--topbar-h, 48px) + 8px); left: 50%; transform: translateX(-50%); z-index: 11; container-type: inline-size;
+  width: 560px; max-width: calc(100vw - 32px); padding: 8px 10px; font-size: 12.5px; line-height: 1.35; }
+#view3d-panel .v3-in { display: flex; gap: 10px; align-items: flex-start; }
 #view3d-panel .v3-text { flex: 1; min-width: 0; }
 #view3d-panel .v3-hint { opacity: .7; font-size: 11.5px; margin-top: 2px; }
 #view3d-panel .v3-btns { display: flex; gap: 6px; flex: none; }
-#view3d-panel.v3-compact .v3-text { display: none; }
-#view3d-panel.v3-compact .v3-btns { margin: 0 auto; }
+@container (max-width: 419px) { #view3d-panel .v3-text { display: none; } #view3d-panel .v3-btns { margin: 0 auto; } }
 #view3d-panel[hidden] { display: none; }
 #btn-view3d[aria-pressed="true"] { outline: 2px solid #e2b23a; outline-offset: -2px; }
 @media (max-width: 700px), (max-height: 500px) and (max-width: 1000px) { /* below the timeline bar; text full width, buttons under it */
-  #view3d-panel { top: calc(var(--topbar-h, 48px) + 46px); font-size: 11.5px; padding: 6px 8px; flex-direction: column; gap: 6px; }
+  #view3d-panel { font-size: 11.5px; padding: 6px 8px; } #view3d-panel .v3-in { flex-direction: column; gap: 6px; }
   #view3d-panel .v3-hint { display: none; } }
 `;
 
@@ -318,55 +318,16 @@ export function install(app) {
           ? "Height: {lens}, on the legend's colour scale (logarithmic): flat at its low end, tallest at its high end. Hexes without data and neighbouring countries are flat."
           : "Height: {lens}, on the legend's colour scale (linear): flat at its low end, tallest at its high end. Hexes without data and neighbouring countries are flat.", { lens: name });
     }
-    panel.innerHTML = `<div class="v3-text"><div>${esc(what)}</div><div class="v3-hint">${esc(t("Drag to orbit and tilt, Shift-drag or right-drag (two fingers) to pan, wheel or pinch to zoom, double-click to centre."))}</div></div>
-      <div class="v3-btns"><button type="button" class="btn v3-vx" title="${esc(t("Vertical exaggeration: click for taller, then flatter hexes"))}">${esc(t("Height ×{n}", { n: dec(vx) }))}</button><button type="button" class="btn v3-reset">${esc(t("Reset view"))}</button><button type="button" class="btn v3-exit">${esc(t("2D map"))}</button></div>`;
+    panel.innerHTML = `<div class="v3-in"><div class="v3-text"><div>${esc(what)}</div><div class="v3-hint">${esc(t("Drag to orbit and tilt, Shift-drag or right-drag (two fingers) to pan, wheel or pinch to zoom, double-click to centre."))}</div></div>
+      <div class="v3-btns"><button type="button" class="btn v3-vx" title="${esc(t("Vertical exaggeration: click for taller, then flatter hexes"))}">${esc(t("Height ×{n}", { n: dec(vx) }))}</button><button type="button" class="btn v3-reset">${esc(t("Reset view"))}</button><button type="button" class="btn v3-exit">${esc(t("2D map"))}</button></div></div>`;
     panel.querySelector(".v3-vx").onclick = () => { vx = VX[(VX.indexOf(vx) + 1) % VX.length]; dirty = true; renderPanel(); panel.querySelector(".v3-vx")?.focus(); kick(); };
     panel.querySelector(".v3-reset").onclick = () => animateTo(home, 600);
     panel.querySelector(".v3-exit").onclick = () => exit();
-    place();
   }
-  // Above 700 px the panel sits in the top band between the timeline (and a card under it) and whatever is on the
-  // right (a dock, the docked legend, a city panel), centred in that gap. With less room it drops its text, and with
-  // none it hides (the top-bar 3D button still leaves 3D, double-click still centres).
-  const box = (sel) => [...document.querySelectorAll(sel)].map((e) => e.getBoundingClientRect()).filter((r) => r.width > 0 && r.height > 0); // (hidden: 0 × 0)
-  function place() {
-    if (!on || !panel) return;
-    const st = panel.style;
-    st.left = st.width = st.transform = st.top = "";
-    panel.hidden = false;
-    panel.classList.remove("v3-compact");
-    if (innerWidth <= 700) { // phone: full width under what sits at the top (a card, the city legend), not the bottom year bar
-      const under = box("#turn, .tl-card, .cv-maplegend").filter((q) => q.top < innerHeight / 2).reduce((m, q) => Math.max(m, q.bottom), 0);
-      if (under > panel.getBoundingClientRect().top) st.top = `${Math.round(under + 6)}px`;
-      return;
-    }
-    const px = (v) => parseFloat(getComputedStyle(document.body).getPropertyValue(v)) || 0;
-    const band = panel.getBoundingClientRect();
-    const inBand = (r) => r.top < band.bottom && r.bottom > band.top;
-    let l = px("--dock-left") + 12, r = innerWidth - px("--dock-right") - 12;
-    for (const q of box("#turn, .tl-card, .cv-maplegend")) if (inBand(q) && q.left < innerWidth / 2) l = Math.max(l, q.right + 10);
-    for (const q of box("#conditions:not(.crowded) > *")) if (inBand(q)) l = Math.max(l, q.right + 10); // the status chips, always left-anchored (a tablet's ran over the text)
-    for (const q of box("#legend, #city-panel")) if (inBand(q) && q.left > l) r = Math.min(r, q.left - 10);
-    const room = r - l;
-    if (room < 230) { panel.hidden = true; return; }
-    if (room < 420) panel.classList.add("v3-compact");
-    const wd = Math.min(560, room);
-    st.left = `${Math.round(l + (room - wd) / 2)}px`; st.width = `${Math.round(wd)}px`; st.transform = "none";
-  }
-  // On the next frame: a window resize reaches here before the docks and the legend have moved (and the
-  // ResizeObserver sees sizes, not moves).
-  let placeRaf = 0;
-  const placeSoon = () => { cancelAnimationFrame(placeRaf); placeRaf = requestAnimationFrame(() => { placeRaf = 0; place(); }); };
-  const ro = typeof ResizeObserver === "function" ? new ResizeObserver(placeSoon) : null;
-  let cardTries = 0;
-  function observe() { // what place() steers around; a card or legend showing, hiding or resizing re-places the panel
-    if (!ro) return;
-    ro.disconnect();
-    document.querySelectorAll("#turn, .tl-card, .cv-maplegend, #legend, #city-panel").forEach((e) => ro.observe(e));
-    // a #view3d=1 link enters before the timeline has built its card: look again until it is there
-    // (up to ~20 s: a timeline that never loads stops the look)
-    if (on && !document.querySelector(".tl-card") && ++cardTries < 14) setTimeout(() => on && observe(), 1500);
-  }
+  // The top-centre slot of the map, between the status chips / a card and whatever is on the right (app/layout.js);
+  // phones: full width under the top-left ones. With less room it drops its text (a container query), with none it
+  // hides (the top-bar 3D button still leaves 3D, double-click still centres).
+  app.layout?.add({ id: "view3d", el: () => panel, slot: "tc", order: 0, minW: 230, kind: "ambient", priority: 2, phone: { slot: "tl", order: 3 } });
 
   // --- camera -----------------------------------------------------------------------------------------------------
   const distForScale = (scale) => (app.cam.h / scale) / 2 / Math.tan(FOV / 2);
@@ -471,16 +432,6 @@ export function install(app) {
     bindInst(nWater);
     ctxGL.drawInst(gl.TRIANGLES, 0, 48, n - nWater); // land: top + 6 walls
     placeLabels(camS.k * gk * vx);
-    placePanel();
-  }
-  // Desktop: centre the legend over the map area left free by an advisor / City View panel or a dock, not the window.
-  let panelAt = "";
-  function placePanel() {
-    const a = innerWidth > 700 && app.visibleArea?.();
-    const at = a ? `${Math.round((a.x0 + a.x1) / 2)}px|${Math.round(Math.min(560, a.x1 - a.x0 - 32))}px` : "|";
-    if (at === panelAt) return;
-    panelAt = at;
-    [panel.style.left, panel.style.width] = at.split("|");
   }
 
   // Picking: walk the ray from the eye through the pixel, hex column by hex column (each step goes to where the ray
@@ -638,7 +589,6 @@ export function install(app) {
     lastLens = undefined; lastRgb = null; // force an upload (no grow animation on entry)
     btn?.setAttribute("aria-pressed", "true");
     document.body.classList.add("view3d-on");
-    observe(); place();
     animateTo(home, ENTER_MS);
     (app.hash?.flush || app.hash?.update)?.();
   }
@@ -658,7 +608,7 @@ export function install(app) {
       on = false; M?.pause?.(false); anim = null;
       cancelAnimationFrame(raf); raf = 0;
       if (panel?.contains(document.activeElement)) btn?.focus(); // (its Reset and 2D map buttons go with the panel)
-      canvas?.remove(); labelsEl?.remove(); panel?.remove(); ro?.disconnect();
+      canvas?.remove(); labelsEl?.remove(); panel?.remove();
       btn?.setAttribute("aria-pressed", "false");
       document.body.classList.remove("view3d-on");
       app.requestDraw(); // resume the 2D loop (motion frames were paused)
@@ -670,10 +620,6 @@ export function install(app) {
   const toggle = () => (on ? exit() : enter());
 
   addEventListener("resize", () => { if (on) { dirty = true; kick(); } });
-  app.on?.("resize", placeSoon); // also when a dock opens or closes
-  addEventListener("resize", placeSoon);
-  document.addEventListener("transitionend", (e) => { if (on && e.target?.id === "city-panel") placeSoon(); }); // it slides in
-  app.on?.("mode", () => { if (on) { observe(); placeSoon(); } }); // City View brings its map legend
   app.ui.esc.register({ id: "view3d", isOpen: () => on, close: () => exit() });
   app.on?.("lens", () => { if (on) { dirty = true; kick(); } });
   M?.on?.("change", () => { if (on) { dirty = true; kick(); } });

@@ -670,12 +670,15 @@ export const GROUPS = { display: "Display", transport: "Transport", energy: "Ene
 export const PRESET_KEEP = ["military", "motion"];
 // The Display settings, in this order in the panel (others registered in "display" follow).
 export const DISPLAY_ORDER = ["motion", "atmos-sound", "daynight", "hexlife", "palette", "lang"];
-const LIVELY = ["roads", "rail", "hubs", "rivers", "wonders", "places", "traffic", "ambient", "trees", "homes", "seasons", "boats", "tet", "weather", "wind", "lightning", "street"];
+const LIVELY = ["roads", "rail", "hubs", "rivers", "wonders", "places", "traffic", "ambient", "trees", "homes", "seasons", "boats", "tet", "weather", "wind", "lightning", "street",
+  // phase I "the whole country alive" (flows, land, people); land-farms stays for Everything (small, mostly illustrative)
+  "flows-roads", "flows-water", "flows-ports", "land-industry", "land-power", "land-canopy", "land-mist", "land-water",
+  "people-markets", "people-fields", "people-commute", "people-lamps", "people-birds", "people-festivals", "people-exercise"];
 export const PRESETS = [
   { id: "clean", label: "Clean", on: ["roads", "rail", "rivers", "places"] },
   { id: "lively", label: "Lively", on: LIVELY },
   { id: "everything", label: "Everything", on: [...LIVELY, "peaks", "passes", "lakes", "gates", "parks", "crafts", "festivals", "battles", "relics",
-    "worship", "hospitals", "universities", "markets", "beaches", "reserves", "metro", "bridges", "communes"] },
+    "worship", "hospitals", "universities", "markets", "beaches", "reserves", "metro", "bridges", "communes", "land-farms"] },
 ];
 
 export function createMapToggles({ hash, onChange }) {

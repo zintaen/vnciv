@@ -11,13 +11,13 @@
 import { t } from "../../i18n.js";
 import { esc } from "../../format.js";
 import { addStateTab, showStateTab } from "../../ui/statePanel.js";
-import { TOPICS, guideOf, intro, answer, centreOf } from "./lines.js";
+import { TOPICS, guideOf, intro, answer, centreOf, personLines, PERSON } from "./lines.js";
 
 const FILES = ["relics", "geo", "seasons", "living", "disasters", "history"];
 
 export function install(app) {
   const w = app.w, grid = w.grid;
-  let D = null, loading = null, cur = -1, said = [], box = null;
+  let D = null, loading = null, cur = -1, said = [], box = null, told = null; // told: a tiny person's words waiting for the pane
   const actions = [];
 
   const style = document.createElement("style");
@@ -68,6 +68,11 @@ export function install(app) {
         ${actions.map((a) => `<button type="button" class="npc-ask npc-act" data-act="${esc(a.id)}"${a.title ? ` title="${esc(a.title)}"` : ""}>${esc(a.label)}</button>`).join("")}</div>`;
     el.onclick = onClick;
     say(intro(D, idx));
+    if (told?.idx === idx) { // a tapped tiny person (ext/people) speaks after the greeting
+      const now = new Date();
+      say(personLines(D, idx, told.who, now.getMonth() + 1, now.getFullYear()), `${t(PERSON[told.who.kind] || PERSON.farmer)} (${t("illustrative")})`);
+    }
+    told = null;
     el.querySelector(".npc-ask")?.focus({ preventScroll: true });
   }
   // Esc on the guide tab goes back to the figures (one layer); the next Esc closes the panel (app.ui.esc)
@@ -147,6 +152,8 @@ export function install(app) {
 
   app.npc = {
     open,
+    /** A tiny person on the map was tapped (ext/people): open province idx's guide, which passes on what they say. */
+    tell(idx, who) { told = { idx, who }; if (!open(idx)) told = null; return !!told; },
     close,
     get province() { return cur; },
     addAction(a) { actions.push(a); return () => { const k = actions.indexOf(a); if (k >= 0) actions.splice(k, 1); }; },

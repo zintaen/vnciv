@@ -58,17 +58,20 @@ AT = "'#at=3119,7510,5.05'"
 # Map toggles: ON('id') → is that switch on; the default set Anh chose (the "Sinh động / Lively" preset).
 ON = "((id) => __app.ui.mapToggles().find((x) => x.id === id)?.on)"
 DEFAULT_ON = (f"['roads','rail','hubs','rivers','wonders','places','ambient','trees','homes','seasons','boats','tet','military','traffic',"
-              f"'hexlife','daynight','weather','wind','lightning','street'].map({ON})")
+              f"'hexlife','daynight','weather','wind','lightning','street','flows-roads','flows-water','flows-ports','land-industry','land-power',"
+              f"'land-canopy','land-mist','land-water','people-markets','people-fields','people-commute','people-lamps','people-birds','people-festivals','people-exercise'].map({ON})")
 DEFAULT_OFF = (f"['resources','trade','communes','relics','worship','hospitals','universities','markets','beaches','reserves','metro','bridges',"
                f"'peaks','passes','lakes','gates','parks','crafts','battles','festivals','sealevel','growth','npc','atmos-sound','now-aq','now-quakes','now-storms',"
-               f"'seasoncal','communes-density'].map({ON})")
+               f"'seasoncal','communes-density','land-farms','h3'].map({ON})")
 # The presets of "Show on the map" (app/api.js PRESETS, docs/DATA_CONTRACTS.md): the switches each one turns on, apart
 # from military and the Display settings (Effects, sound, day–night, living tiles, palette, language), which a preset
 # never touches.
-LIVELY = ["roads", "rail", "hubs", "rivers", "wonders", "places", "traffic", "ambient", "trees", "homes", "seasons", "boats", "tet", "weather", "wind", "lightning", "street"]
+LIVELY = ["roads", "rail", "hubs", "rivers", "wonders", "places", "traffic", "ambient", "trees", "homes", "seasons", "boats", "tet", "weather", "wind", "lightning", "street",
+          "flows-roads", "flows-water", "flows-ports", "land-industry", "land-power", "land-canopy", "land-mist", "land-water",
+          "people-markets", "people-fields", "people-commute", "people-lamps", "people-birds", "people-festivals", "people-exercise"]
 PRESETS = {"clean": ["roads", "rail", "rivers", "places"], "lively": LIVELY,
            "everything": LIVELY + ["peaks", "passes", "lakes", "gates", "parks", "crafts", "festivals", "battles", "relics", "worship", "hospitals",
-                                   "universities", "markets", "beaches", "reserves", "metro", "bridges", "communes"]}
+                                   "universities", "markets", "beaches", "reserves", "metro", "bridges", "communes", "land-farms"]}
 ONSET = "__app.ui.mapToggles().filter((x) => x.on && !['motion', 'military', 'daynight', 'hexlife', 'atmos-sound', 'sky'].includes(x.id)).map((x) => x.id).sort().join()"
 PRESET_STATE = (f"[{ONSET}, __app.ui.mapPreset(), [...document.querySelectorAll('.ml-preset[aria-pressed=true]')].map((b) => b.dataset.preset).join(),"
                 f" {ON}('military'), history.length - window.__h0]")
@@ -137,6 +140,9 @@ OVERLAP_STATES = [  # (name, link, js run after the load)
     ("hub+province+seasons+history", "#state=HUE&an=chart", "__app.explore.seasons.open(); document.querySelector('#turn .tl-hist-btn').click()"),
     # round 21 (phone): the fast-forward card under the status chips when they wrap (360 px) and clear of the legend
     ("timelapse", "", "__app.timelapse.start()"),
+    # phase I (app/layout.js): History under the chips with a replay bar, the rice card and the checklist in play
+    ("history+merger", "", "document.querySelector('#turn .tl-hist-btn').click(); __app.timeline.replay.merger({home: true})"),
+    ("rice+history+guide", "#lens=density", "__app.living.setMonth(8); __app.guide.checklist(); document.querySelector('#turn .tl-hist-btn').click()"),
 ]
 
 
@@ -167,6 +173,8 @@ CHECKS = [
     overlaps(1920, 1080),
     overlaps(390, 844),
     overlaps(844, 390),
+    overlaps(960, 600),
+    overlaps(1280, 720),
     # --- battery ---
     idle("idle: home stops drawing when the window loses focus and wakes on focus", ""),
     # the system's reduced-motion setting is the Effects default (off, still map); turning Effects on is honoured
@@ -204,7 +212,7 @@ CHECKS = [
                 ("save", "b", "['culture','transport'].map((g) => document.querySelector(`.ml-sec[data-group=${g}]`).getAttribute('aria-expanded')).join()"),
                 ("js", "(() => { const f = document.querySelector('.bp-filter'); f.value = 'battle'; f.dispatchEvent(new Event('input', {bubbles: true})); })()"),
                 ("wait", 300)],
-         expect="S.a==='energy,nature,culture,history,everyday,economy,weather,places,military,Environment,now' && S.ctl && S.b==='true,false' "
+         expect="S.a==='energy,nature,culture,history,everyday,economy,weather,places,military,Environment,now,h3' && S.ctl && S.b==='true,false' "
                 "&& document.querySelector('.ml-sec[data-group=history]').getAttribute('aria-expanded')==='true' "
                 "&& !!document.querySelector('.ml-row[data-toggle=battles]').getClientRects().length || (console.log(JSON.stringify(S)), false)"),
     dict(name="default layers are the Lively set; a shared layers= link overrides them and round-trips",

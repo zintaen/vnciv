@@ -1042,7 +1042,7 @@ themselves. Legacy `app.on("escape")` handlers still run, but only when nothing 
 
 **Status row.** `#conditions` holds one row of chips at the top left (clock, GFS weather, "lúc này"): a chip is
 `<div class="panel cond-chip"><button class="cond-btn" aria-expanded>…</button><div class="cond-more" hidden>…</div>`;
-main.js opens one chip's details at a time (a click elsewhere or Esc closes them). Tool panels must not sit on it.
+main.js opens one chip's details at a time (a click elsewhere or Esc closes them). The row is the `tl` slot's first item of the layout manager (see Layout): register a floating panel there instead of placing it by hand.
 
 **Top-bar buttons.** `app.ui.addTopButton({id, icon, label, onClick, title, menu?, section?}) → button`: a button before the
 "Thêm ▾ / More ▾" menu; `menu: true` puts it in that menu instead (role=menuitem), at the end of its labelled section
@@ -1227,6 +1227,55 @@ instantly under reduced motion.
 - `app.motion.pause(bool)`: stop the loop's frame requests while another view covers the 2D map (the 3D view uses it); `pause(false)` resumes.
 - `app.motion.idle`: true while the window is not focused (another app or tab in front); ambient items hold still then, and focus or any input asks for a frame. There is no pause after a period without input (Anh, 2026-11-29); a hidden tab stops everything through `enabled`.
 - `app.motion.frameCap(gapMs)` → `{due(), drew()}`: the shared frame cap (30 fps everywhere; Anh: no battery saving) the ambient items use; `due()` is true when a frame may be drawn, else it arms a timer that re-checks when it fires.
+
+## Layout (app.layout; web/js/app/layout.js, wired in main.js)
+
+One placement pass decides where every floating overlay sits, desktop and phone, so that no two visible overlays
+overlap. An overlay never positions itself against another one (no width media queries, no "if that card is open move
+left"): it registers once and keeps only its own styling (width, padding, a CSS max-height cap).
+
+`app.layout.add({id, el, slot, order = 0, minW, minH, kind = "ambient", priority = 0, close, hide, phone}) → remove()`
+* `el`: the element, or a function returning it (for one created later or re-created); `hidden`, `display: none` or
+  not in the document = not shown. Its CSS `width` / `max-height` are its natural size; the manager sets inline
+  `left` / `top` (px), `max-width` / `max-height` when it has to be smaller, and `transform: none` (so a CSS
+  `translateX(-50%)` default is fine). Give it `overflow: auto` if it may be shortened.
+* `slot`: `"tl" | "tr" | "bl" | "br" | "tc" | "bc"`: the corner (or centre band) of the map area it starts from; `null` =
+  placed by its own CSS (measured, never moved: the legend, the year bar, the Map button, the minimap). `order`: its
+  place in the slot's stack (0 in the corner, the next one beside it, away from the corner).
+* `minW` / `minH`: the least it accepts beside / under a neighbour (default: its natural size).
+* `kind`: `"fixed"` (never gives way) | `"user"` (opened by the reader: a card, a bar, a dialog-like panel) | `"ambient"`
+  (informational: it hides while there is no room); may be a function (the storms card is ambient, History is user).
+  `priority` orders ambient overlays (higher stays). `close()`: how a user overlay closes (its own close, so the Esc
+  stack and focus stay right). `hide(bool)`: replaces the default `lo-off` class (visibility hidden).
+* `phone`: `false` = not managed on phones (a bottom sheet there), or an object overriding `slot`, `order`, ... .
+
+**Map area**: `app.visibleArea()` (docks, the province panel and phone sheets left out) from the top bar to the
+window's bottom (the sheet's top on phones). Overlays outside it (behind a sheet or panel) are no obstacles.
+**Placement**: bottom slots first, then top slots, each in `order`; an item starts at its corner (10 px in), stacks
+past what sits on its anchor (its `minW` from the corner), takes its natural width or less if a neighbour in its band
+leaves less, and its natural height or less if something across its column leaves less.
+**Eviction rule** (the only one): when an item cannot get `minW` / `minH`, the conflicting overlay with the lower rank
+gives way: fixed > user (the most recently opened first) > ambient (by priority). A user overlay `close()`s; an ambient
+one hides and comes back as soon as a pass finds room. A user card with nobody to blame (just a narrow map) still opens,
+smaller (down to 60 px). Phones: at most one placed user card at a time (the latest), besides the year bar, legend and
+sheets.
+**Manager rules** (not collisions, kept here so the width lives in one place): up to `PANEL_OVER_DOCK_W` (1180 px) an
+open province panel covers a right dock (`body.panel-over-dock`: `--dock-right: 0px`; `visibleArea()` agrees); the
+minimap hides (`body.mm-off`) when the bottom row has no room beside it for the year bar on one line.
+**Passes** run in a microtask (never a frame: idle stays at 0 rAF) after a resize, a size change of a registered element,
+a body class / style / child change and any `hidden` change under `<body>`; each emits `app.on("layout")`.
+`app.layout.rects()` → `[{id, slot, kind, x, y, w, h}]` as last placed (tests; the hex card steers around them);
+`app.layout.schedule()` asks for a pass (e.g. after a change the observers cannot see).
+
+| slot | order: overlay (kind) |
+| --- | --- |
+| tl | 0 status chips (ambient 1) · 1 storms / History / event card (ambient 4 / user) · 2 City View map legend (ambient 4) · phones: 2 time-lapse card (user), 3 3D panel (ambient 2) |
+| tr | (docked legend, CSS) · 1 season calendar (user; phones: a sheet) |
+| tc | 0 3D panel (ambient 2) |
+| bl | (minimap, fixed) · 1 "3 things to try" (ambient 2) |
+| br | (legend ambient 5, rice card ambient 3, year bar and Map button fixed: #lens-area's column) · phones: 1 rice card |
+| bc | 0 replay bar (user) · 1 time-lapse card (user) |
+| — | #attrib-mini (ambient 9: out of sight under a full sheet). Not managed: transient popups (the Map panel, menus, search results, Share, the tooltip, tips), dialogs, the hex and commune cards (anchored to the map; the hex card steers around `rects()`). |
 
 ## Phase D extensions (geo, living, story, atmos)
 
@@ -1422,3 +1471,41 @@ Each lives in `web/js/ext/<name>/`, adds its toggles with `app.ui.addMapToggle` 
   names the theme and year with Stop, 🔈 and "Video" (ext/video's "current theme, year by year" source, unchanged).
   Soundtrack: WebAudio pad + one pentatonic pluck per year (`sound.js`, no files), on only if Ambient sound is on or 🔈
   is pressed. Any other click, wheel or Esc stops it. `app.timelapse = {start, stop, running, years}`.
+
+## Phase I-3, detailed grid (H3 hexagons, PMTiles)
+
+`pipeline/build/h3grid.py` (run by name only: `uv run python -m pipeline.build.h3grid fetch` downloads ~2.3 GB into
+`data/raw/big/`, gitignored; `uv run --group h3 python -m pipeline build h3grid` builds in ~2 min; the `h3` dependency
+group adds osmium and pmtiles) sums four sources into H3 cells (`h3` v4) of resolution 9 and their parents 8, 7, 6:
+WorldPop 2025 100 m (`h3_worldpop_100m`), GHS-BUILT-S 2020 100 m (`h3_ghsl_built_100m`), the Geofabrik OpenStreetMap
+extract of 27 Nov 2026 (`h3_osm_vietnam`) and Microsoft's Global ML Building Footprints (`h3_ms_buildings`). Only
+pixels (by centre) and features inside the COD-AB 2025 outline count; cells whose every value is 0 are left out.
+Every level adds up to the same totals (tests/test_h3grid.py; the JS reader reads every tile back in
+`web/js/ext/h3/h3.test.mjs`).
+
+* **Archive** `web/dev/h3/vnciv_h3_<sha256[:10]>.pmtiles` (gitignored; served locally under `/dev/h3/`, which the
+  deploy drops), uploaded to the R2 bucket `vnciv-tiles` behind `https://tiles.atlasvn.online/` by
+  `tools/tiles_upload.py` (wrangler; `--cors` once, `--check` after). PMTiles v3, gzip directories and tiles, tile type
+  unknown. **Tiling is not web mercator**: z/x/y over the atlas map units (world.json; 5 per km), tile side
+  16384 / 2^z, one zoom per resolution (res 6 → z3, 7 → z5, 8 → z6, 9 → z7).
+* **Tile** (`encode_tile` / `decode.js`): `"VH3\x01"`, u32 n, u8 res, u8 nattr, u16 0, u32 0 | u32 h3_hi[n] |
+  u32 h3_lo[n] | u16 cx[n] | u16 cy[n] | i16 dv[n × 12] | u32 attr[nattr][n], little-endian. With s = 16384 / 2^z and
+  k = 65535 / s, a centre is the tile origin + c / k and vertex j the origin + (c + dv) / k (map units; the client
+  computes no H3 geometry). Attributes in `attrs` order, stored as round(value × scale).
+* **Manifest** `data/stats/h3/manifest.json` = `web/data/h3.json` (lazy, ~8 kB): `{version, built, archive: {file,
+  url, dev_url, bytes, sha256}, tiling: {scheme, world, layout}, levels: [{res, z, tile_side, cells, tiles,
+  avg_cell_km2, max_cells_tile, tile_bytes: {max, mean, total, raw_total}}], attrs: [{id, scale, unit, rule}] (pop,
+  built, bldg, road, school, health, market, port, factory, power, wind, solar, salt, aqua, msb), themes: [{id, label,
+  unit, attrs, per_km2, ramp (6), breaks (5), breaks_rule}], rules, years: {pop, built, osm}, sources, totals:
+  {sources (raster totals, what was left out), levels: {res: {attr: sum}}}, budget: {max_cells, max_cells_phone}}`.
+* **Client** `web/js/ext/h3/` ("Lưới chi tiết"): switch `h3` (group `h3`, off by default; hash `layers=h3`) and the
+  radio row `h3-theme` ("Mật độ chi tiết": density, built, buildings, roads, services; hash `h3t`). Nothing is loaded
+  before the switch is on; tiles only once a level fits: the finest level whose cells in view (screen area / average
+  cell area) stay under `max_cells` (`max_cells_phone` in the phone layout). While the switch is on the camera may zoom
+  to 14 css px per map unit (res 9 needs about 9 on a desktop). Static layer `h3`, z 45 (over the terrain art, under
+  rivers, borders and cities); per tile and theme one Path2D per colour step and 4 × 4 chunk; a missing tile shows its
+  coarser parent; a level change fades the old one out (motion item `h3-fade`, 350 ms, none when Effects are off).
+  `worker.js` (module worker) range-reads, unzips and decodes; every range read is cached in the Cache API `atlas-h3`
+  (≤ 3000 entries) so places seen once work offline. Hover: tooltip; touch: the same as a card (`app.layout` "h3-card",
+  user; legend "h3-legend", ambient, top right). Archive URL: the manifest's `url`; on localhost `dev_url`; `?h3=r2` /
+  `?h3=dev` override. CSP `connect-src` lists `https://tiles.atlasvn.online`. Debug handle `app.h3`.

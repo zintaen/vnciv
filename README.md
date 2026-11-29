@@ -130,6 +130,7 @@ they are shown by the hexes at their named islands' centres.
 | Di tích quốc gia đặc biệt; Wikipedia articles on capitals, dynasties and provinces | Wikipedia tiếng Việt; Wikipedia | Special national relics; history events on the timeline |
 | Vietnamese Provinces Database (wards GIS) | Thang Le Quoc, from the official reference map | Communes and wards layer |
 | VTC News (16 June 2025) | VTC News | Commune count check |
+| WorldPop 2025 (100 m), GHS-BUILT-S R2023A 2020 (100 m), OpenStreetMap extract of 27 Nov 2026 (Geofabrik), Global ML Building Footprints | University of Southampton; EC JRC; OpenStreetMap contributors; Microsoft | **Lưới chi tiết / Detailed grid**: H3 hexagons (resolutions 6–9) of population, built-up share, buildings, roads and places, read from a PMTiles archive (`pipeline/build/h3grid.py`, `data/stats/h3/manifest.json`) |
 
 ### Reading the map honestly
 
@@ -151,7 +152,8 @@ Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright
 derived from OpenStreetMap are released under the ODbL too. Text and lists from Wikipedia are
 CC BY-SA 4.0 (each history event links its article; air_routes.json records the revision of each airport article). WorldPop, ESA WorldCover, GeoNames, WRI, World Bank and Hansen /
 UMD / Google / USGS / NASA Global Forest Change are CC BY 4.0; OCHA COD-AB is CC BY-IGO; the Vietnamese Provinces
-Database is © 2021 Thang Le Quoc, MIT licence. Wikidata and CHELSA are CC0; NOAA (ETOPO1, IBTrACS), Natural Earth and
+Database is © 2021 Thang Le Quoc, MIT licence. GHSL is © European Union, CC BY 4.0; Microsoft's Global ML Building Footprints are CDLA Permissive 2.0; the
+detailed grid's tiles (counts from OpenStreetMap) are a derived database under the ODbL. Wikidata and CHELSA are CC0; NOAA (ETOPO1, IBTrACS), Natural Earth and
 OurAirports are public domain. NSO statistics state no licence (official figures, reused with attribution); VCCI's PCI is free
 to reuse with attribution.
 The look is inspired by turn-based 4X strategy games; every glyph and texture is drawn in code.

@@ -1,12 +1,34 @@
 // Cloudflare: the built site (tools/build.py dist) served as Workers static assets. CI deploys it after the smoke test
 // (.github/workflows/pages.yml, job build, step "Deploy to Cloudflare"); GitHub Pages stays as the fallback host (zintaen.github.io/vnciv).
+// Phase G0 (role-play mode): worker/index.js answers /api/* only (presence WebSockets, accounts); every other path is
+// served from the assets as before. Before the first deploy with these bindings: create the D1 database and put its id
+// below, apply worker/migrations, set the secrets PIN_PEPPER and RESEND_API_KEY and the var GAME_MAIL_FROM.
+// Local: `npx wrangler@4.169.0 dev --assets web` (D1 and Durable Objects run locally in miniflare).
 {
   "name": "vnciv",
   "account_id": "f056c11bfc45c7f512b5163a53b88d54",
   "compatibility_date": "2026-11-27",
-  "assets": { "directory": "dist" },
+  "main": "worker/index.js",
+  "assets": { "directory": "dist", "binding": "ASSETS", "run_worker_first": ["/api/*"] },
   "routes": [
     { "pattern": "atlasvn.online", "custom_domain": true },
     { "pattern": "www.atlasvn.online", "custom_domain": true }
-  ]
+  ],
+  "durable_objects": {
+    "bindings": [
+      { "name": "ROOM", "class_name": "Room" },
+      { "name": "COUNTER", "class_name": "Counter" }
+    ]
+  },
+  "migrations": [{ "tag": "g0-presence", "new_sqlite_classes": ["Room", "Counter"] }],
+  "d1_databases": [
+    { "binding": "DB", "database_name": "vnciv-game", "database_id": "c6a93d4c-f01c-4156-8ce2-4b039f942c48", "migrations_dir": "worker/migrations" }
+  ],
+  "vars": {
+    // extra allowed Origins for /api besides the site itself and atlasvn.online / www (comma-separated)
+    "ALLOWED_ORIGINS": "",
+    // the sender of PIN reset codes: an address on a domain verified in Resend (as the contact form's CONTACT_FROM)
+    "GAME_MAIL_FROM": ""
+  }
+  // secrets (wrangler secret put): PIN_PEPPER (random, 32+ bytes), RESEND_API_KEY
 }

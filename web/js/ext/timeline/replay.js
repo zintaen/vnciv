@@ -51,6 +51,8 @@ export function createReplay(app, T, { onClose, onOpen } = {}) {
       <label class="rp-follow"><input type="checkbox"> <span>${esc(t("Follow the eye"))}</span></label>
       <button type="button" class="tl-btn rp-skip"></button></div>`;
   document.body.appendChild(bar);
+  // bottom centre of the map, above the year bar and between whatever sits in the bottom corners (app/layout.js)
+  app.layout?.add({ id: "replay", el: bar, slot: "bc", order: 0, minW: 240, minH: 70, kind: "user", close: () => close() });
   const q = (s) => bar.querySelector(s);
   const titleEl = q(".rp-title"), readEl = q(".rp-read"), subEl = q(".rp-sub"), pauseBtn = q(".rp-pause"), speedBtn = q(".rp-speed"),
     followEl = q(".rp-follow"), followBox = q(".rp-follow input"), skipBtn = q(".rp-skip");
@@ -614,18 +616,8 @@ export function createReplay(app, T, { onClose, onOpen } = {}) {
 
 function injectStyle() {
   const css = `
-.rp-bar { --rp-r: var(--dock-right, 0px); position: fixed; left: calc(var(--dock-left, 0px) + (100vw - var(--dock-left, 0px) - var(--rp-r)) / 2); transform: translateX(-50%); bottom: 64px; z-index: 21; width: min(540px, calc(100vw - var(--dock-left, 0px) - var(--rp-r) - 16px));
-  padding: 8px 10px; font-size: 13px; color: var(--ink); box-sizing: border-box; }
-/* desktop: centred in the map that is left beside an open province panel (it ran under the panel), and right of an
-   open storms / History card (300 px at the left) instead of over its foot (1024 px with a story docked) */
-@media (min-width: 701px) and (min-height: 501px), (min-width: 1001px) {
-  /* and right of the minimap (bottom left, 254 px wide; --minimap-h is 0 while it is hidden: main.js): at 1024 px the
-     centred 540 px bar ran 12 px over it */
-  .rp-bar { --rp-l: calc(var(--dock-left, 0px) + min(var(--minimap-h, 0px), 1px) * 254); left: calc(var(--rp-l) + (100vw - var(--rp-l) - var(--rp-r)) / 2);
-    width: min(540px, calc(100vw - var(--rp-l) - var(--rp-r) - 16px)); }
-  body.panel-open .rp-bar { --rp-r: calc(var(--dock-right, 0px) + 382px); }
-  body:has(.tl-card:not([hidden])) .rp-bar { --rp-w: min(540px, calc(100vw - var(--dock-left, 0px) - var(--rp-r) - 332px)); width: var(--rp-w);
-    left: max(calc(var(--dock-left, 0px) + (100vw - var(--dock-left, 0px) - var(--rp-r)) / 2), calc(324px + var(--dock-left, 0px) + var(--rp-w) / 2)); } }
+.rp-bar { position: fixed; left: 50%; transform: translateX(-50%); bottom: 64px; z-index: 21; width: 540px; max-width: calc(100vw - 16px); overflow-y: auto;
+  overscroll-behavior: contain; padding: 8px 10px; font-size: 13px; color: var(--ink); box-sizing: border-box; }
 .rp-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-family: var(--serif); color: var(--gold-bright); font-size: 14px; }
 .rp-read { margin: 3px 0; min-height: 18px; font-variant-numeric: tabular-nums; }
 .rp-read time { color: var(--gold-bright); font-weight: 600; }
@@ -639,12 +631,6 @@ function injectStyle() {
 .rp-legend i { display: inline-block; width: 14px; height: 4px; border-radius: 2px; margin-right: 4px; vertical-align: middle; }
 .rp-legend i.rp-nw { background: repeating-linear-gradient(90deg, #9aa0a6 0 4px, transparent 4px 7px); }
 .rp-note { display: block; }
-/* squeezed beside the storms card on a short desktop (1440x900 at 150 %: a ~250 px bar) the wrapped note made it tall
-   enough to cover the docked legend; the phone layout drops it the same way */
-@media (min-width: 701px) and (min-height: 501px) and (max-height: 700px) { body:has(.tl-card:not([hidden])) .rp-note:not(.rp-caveat) { display: none; }
-  /* with a province panel too (960x600: the bar in the ~250 px column under the docked legend) the wind legend goes as
-     on phones (the reading names the band in its colour): the bar ran 8 px up over the docked legend */
-  body.panel-open:has(.tl-card:not([hidden])) .rp-legend { display: none; } }
 .rp-ctl { display: flex; align-items: center; gap: 6px; margin-top: 6px; flex-wrap: wrap; }
 .rp-ctl:not(:has(> :not([hidden]))) { display: none; }
 .rp-bar [hidden] { display: none !important; }
@@ -655,17 +641,8 @@ function injectStyle() {
 .rp-go { font-size: 12px; padding: 0 2px; }
 .rp-all { display: block; margin-bottom: 6px; font-size: 12px; text-decoration: underline; }
 .rp-merge { display: block; margin-top: 8px; font-size: 13px; text-decoration: underline; }
-@media (max-width: 700px), (max-height: 500px) and (max-width: 1000px) { .rp-bar { bottom: 62px; padding: 6px 8px; } .rp-note:not(.rp-caveat) { display: none; }
-  /* a city sheet (z 25) or a dock sheet (z 24) would cover the bar: sit just above its top edge (app/sheet.js
-     --sheet-top: half, peek or full), without the wind legend (the reading names the band in its colour): the bar and
-     its legend covered the storm of a story step (a landscape phone: all of the map strip above the sheet) */
-  body:is(.panel-open, .dock-open) .rp-bar { bottom: calc(100vh - var(--sheet-top, 45vh) + 8px); bottom: calc(100dvh - var(--sheet-top, 45dvh) + 8px); }
-  body:is(.panel-open, .dock-open) .rp-legend { display: none; }
-  /* and no taller than the map strip above that sheet: the forest replay's caveat (kept on phones) ran its ✕ off the
-     top of a landscape phone, over the top bar (it scrolls instead; clear of the OSM credit under the top bar) */
-  body:is(.panel-open, .dock-open) .rp-bar { max-height: calc(var(--sheet-top, 45dvh) - var(--topbar-h, 40px) - 34px); overflow-y: auto; overscroll-behavior: contain; } }
-/* a landscape phone: ~150 px of map above the sheet, the bar in its right corner instead of across its middle */
-@media (max-height: 500px) and (max-width: 1000px) { body:is(.panel-open, .dock-open) .rp-bar { left: auto; right: 8px; transform: none; width: min(320px, 42vw); } }`;
+@media (max-width: 700px), (max-height: 500px) and (max-width: 1000px) { .rp-bar { padding: 6px 8px; } .rp-note:not(.rp-caveat) { display: none; }
+  body:is(.panel-open, .dock-open) .rp-legend { display: none; } /* (the reading names the band in its colour: a shorter bar above the sheet) */ }`;
   const el = document.createElement("style");
   el.id = "rp-style";
   el.textContent = css;

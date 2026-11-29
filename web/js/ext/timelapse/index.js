@@ -42,6 +42,8 @@ export function install(app) {
   card.className = "panel tlx-card";
   card.hidden = true;
   document.body.appendChild(card);
+  // bottom centre on desktop; phones: under the status chips, the legend keeps the bottom (app/layout.js)
+  app.layout?.add({ id: "timelapse", el: card, slot: "bc", order: 1, kind: "user", close: () => stop(), phone: { slot: "tl", order: 2 } });
 
   // Built once per sweep and then only updated: re-rendering each year would drop keyboard focus from its buttons.
   // (No live region of its own: the year bar's label already announces each year.)
@@ -61,10 +63,6 @@ export function install(app) {
     card.querySelector(".tlx-k").textContent = t("Fast-forward {from} → now", { from: years[0] ?? FROM });
     card.querySelector(".tlx-lens").textContent = t(lens?.name || "");
     card.querySelector(".tlx-y").textContent = y == null ? t("Now") : String(y);
-    // up to 900 px the card sits just under the status chips (CSS): they wrap onto two rows on a 360 px phone and the
-    // card covered the second; on a portrait tablet the bottom centre is taken by the legend and the minimap
-    const cond = document.getElementById("conditions"), cr = cond?.getClientRects().length && getComputedStyle(cond).visibility !== "hidden" ? cond.getBoundingClientRect() : null;
-    card.style.setProperty("--tlx-top", `${Math.round(cr && cr.height ? cr.bottom : document.getElementById("topbar")?.getBoundingClientRect().bottom || 56) + 8}px`);
     const snd = card.querySelector(".tlx-snd");
     snd.setAttribute("aria-pressed", String(music));
     snd.textContent = music ? "🔊" : "🔈";
@@ -127,10 +125,7 @@ export function install(app) {
 .tlx-card .tlx-y { grid-row: 2 / 4; grid-column: 2; font: 600 30px var(--serif); color: var(--gold-bright); font-variant-numeric: tabular-nums; text-align: right; }
 .tlx-card .tlx-btns { display: flex; gap: 6px; }
 .tlx-card button { min-height: 28px; border: 1px solid var(--line); border-radius: 6px; background: none; color: var(--gold-bright); cursor: pointer; font: 12px var(--sans); padding: 0 8px; }
-.tlx-card button:hover { background: rgba(201,164,92,.15); }
-/* phones and portrait tablets: the legend (a sheet on phones) and the minimap take the bottom, so the card sits under
-   the status chips (--tlx-top: renderCard) */
-@media (max-width: 900px) { .tlx-card { bottom: auto; top: var(--tlx-top, calc(var(--topbar-h) + 50px)); } }`;
+.tlx-card button:hover { background: rgba(201,164,92,.15); }`;
   document.head.appendChild(st);
   app.timelapse = { start, stop, get running() { return running; }, get years() { return years; }, track };
 }

@@ -7,18 +7,34 @@
 // data: the switch and the tooltips say so. Only from hex radius BIKE_RPX / BOAT_RPX (street zoom), only what is in
 // view, at most MAX at once. Drawn through app.motion (30 fps cap, still while the window is unfocused) as a few
 // batched strokes per frame from preallocated arrays; nothing with Effects off or reduced motion (the roads and
-// rivers are on the map anyway).
+// rivers are on the map anyway). Variety (mix.js): scooters, underbones, manual bikes, electric scooters, delivery and
+// goods-laden motorbikes, bicycles, cyclos in the old quarters, sedans, hatchbacks, SUVs, minivans, pickups, taxis, city
+// buses, sleeper coaches, box and container trucks; sampans, ghe and small motorboats on the rivers. Generic shapes and
+// plain paints only: no brand names, logos or liveries. The mix follows the timeline's year (mixFor: bicycles in the
+// 1990s, few cars before 2010, no electric scooters before 2018) and its shares are cited or marked illustrative in
+// diversity.json. Each vehicle is a few quads batched by paint (one fill per paint and layer per frame).
 import { t } from "../../i18n.js";
 import { chainRoads, polyline, atLen, P, hash2 } from "./geom.js";
+import { eraOf } from "../people/plan.js";
+import { VEH, PAL, KINDS, SHIRTS, compile, mixFor, pick, setMix } from "./mix.js";
 
 const MAX = 600; // sprites drawn at most per frame
 const BIKE_RPX = 20, BOAT_RPX = 24; // hex radius (css px) from which they show; density rises up to FULL_RPX
 const FULL_RPX = 60;
+const DETAIL_RPX = 55; // from here each vehicle gets all its parts (cabins, helmets, roof signs, cargo)
 const BIKE_GAP = 0.5, BOAT_GAP = 2.5; // hex radii of road / river per bike / boat at full density
 const BIKE_SPEED = 0.45, BOAT_SPEED = 0.1; // hex radii per second (illustrative)
 const BOAT_RANK = 6; // rivers of rank ≤ this (1 = biggest) carry boats
-const SHIRTS = ["#d8483a", "#2f6db5", "#e9c547", "#3d9a5b", "#f2efe6"]; // riders' raincoats / shirts
-const NOTE = { bike: "Illustrative motorbike, not traffic data", boat: "Illustrative boat, not traffic data" };
+const NOTE = "Illustrative, not traffic data: the mix of kinds follows registrations and sales where data exists (diversity.json), the rest is illustrative";
+const BOATS = [ // river boats, units of the boat's length
+  compile({ len: 1, wid: 0.32 }, [[-0.5, 0.5, 1, 18, 1], [-0.25, 0.08, 0.85, 19, 2]], [18], [0]),
+  compile({ len: 1.3, wid: 0.26 }, [[-0.5, 0.5, 1, 7, 1], [0.38, 0.5, 0.7, 3, 2], [-0.3, 0.2, 0.7, 19, 2]], [7], [0]),
+  compile({ len: 0.8, wid: 0.34 }, [[-0.5, 0.5, 1, 16, 1], [-0.1, 0.25, 0.7, 4, 2], [0.12, 0.24, 0.55, 15, 3]], [16], [0]),
+];
+const BOAT_LABEL = ["Sampan", "Ghe (wooden river boat)", "Small motorboat"];
+const BOAT0 = 100; // sprite kind ≥ this: a boat
+const TOURIST = ["Hà Nội", "Huế", "TP. Hồ Chí Minh"]; // cyclos ride in these old quarters (and Hội An), illustrative
+const TOURIST_R = 2.5; // hex radii around the seat
 
 export function install(app) {
   const M = app.motion;
@@ -26,18 +42,19 @@ export function install(app) {
   const grid = app.w.grid, R = grid.R;
   let on = true, model = null, loading = false, seen = false;
 
-  // per drawn sprite: position, heading, kind (0 bike, 1 boat), colour index — for the batched strokes and hover
+  // per drawn sprite: position, heading, kind (VEH index, or BOAT0 + boat index), paint / shirt / cargo draws
   const sx = new Float32Array(MAX), sy = new Float32Array(MAX), hx = new Float32Array(MAX), hy = new Float32Array(MAX);
-  const kind = new Uint8Array(MAX), col = new Uint8Array(MAX);
+  const kind = new Uint8Array(MAX), col = new Uint8Array(MAX), shirt = new Uint8Array(MAX), cargo = new Uint8Array(MAX);
   let n = 0, nBike = 0, hitR = 0;
 
   // Movers: chain index, phase (0..1 of the chain), speed factor, direction (+1 / −1), rank (0..1: shown when below
-  // the zoom's density), colour. One flat set for bikes, one for boats.
+  // the zoom's density), kind draw, paints. One flat set for vehicles, one for boats.
   function movers(lines, gap, salt) {
     let total = 0;
     const per = lines.map((pl) => { const k = Math.max(1, Math.round(pl.len / (gap * R))); total += k; return k; });
     const m = { lines, first: new Int32Array(lines.length + 1), phase: new Float32Array(total), speed: new Float32Array(total),
-      dir: new Int8Array(total), rank: new Float32Array(total), col: new Uint8Array(total) };
+      dir: new Int8Array(total), rank: new Float32Array(total), kr: new Float32Array(total), col: new Uint8Array(total),
+      sh: new Uint8Array(total), cg: new Uint8Array(total), tourist: new Uint8Array(lines.length) };
     let k = 0;
     lines.forEach((pl, i) => {
       m.first[i] = k;
@@ -46,111 +63,144 @@ export function install(app) {
         m.speed[k] = 0.7 + 0.6 * hash2(i, j * 7 + salt);
         m.dir[k] = hash2(i + salt, j * 3) < 0.5 ? 1 : -1;
         m.rank[k] = hash2(j + salt, i * 5);
-        m.col[k] = Math.floor(hash2(i * 13, j + salt) * SHIRTS.length);
+        m.kr[k] = hash2(i * 17 + salt, j * 11 + 3);
+        m.col[k] = Math.floor(hash2(i * 13, j + salt) * 251);
+        m.sh[k] = Math.floor(hash2(j * 19 + salt, i) * 251);
+        m.cg[k] = Math.floor(hash2(i + 7, j * 23 + salt) * 251);
       }
     });
     m.first[lines.length] = k;
     return m;
   }
-  function build(infra) {
+  function build(infra, places) {
     const roads = chainRoads(grid, infra?.roads || [], 1);
     const rivers = (app.w.raw.rivers || []).filter((r) => r.rank <= BOAT_RANK && r.pts?.length >= 4).map((r) => polyline(r.pts));
     model = { bikes: movers(roads, BIKE_GAP, 1), boats: movers(rivers, BOAT_GAP, 2) };
+    // chains that pass through an old quarter carry cyclos too
+    const centres = (app.data.cities || []).filter((c) => TOURIST.includes(c.name) && c.x != null).map((c) => [c.x, c.y]);
+    const ha = (places?.towns || []).find((x) => x.name === "Hội An");
+    if (ha) centres.push([ha.x, ha.y]);
+    const r2 = (TOURIST_R * R) ** 2;
+    roads.forEach((pl, i) => {
+      for (let q = 0; q < pl.n && !model.bikes.tourist[i]; q++) for (const [cx, cy] of centres) {
+        if ((pl.xy[2 * q] - cx) ** 2 + (pl.xy[2 * q + 1] - cy) ** 2 < r2) { model.bikes.tourist[i] = 1; break; }
+      }
+    });
     app.requestDraw();
   }
   function ensure() {
     if (model || loading) return;
     loading = true;
-    app.loadData("infrastructure").then(build, (e) => console.warn("street: infrastructure failed to load", e));
+    const opt = (nm) => app.loadData(nm).catch(() => null);
+    Promise.all([app.loadData("infrastructure"), opt("places"), opt("diversity")]).then(([infra, places, div]) => {
+      setMix(div?.mix);
+      mixYear = NaN;
+      build(infra, places);
+    }, (e) => console.warn("street: infrastructure failed to load", e));
+  }
+
+  // the mix of the timeline's year (cumulative shares over VEH), recomputed when the year changes
+  let mixYear = NaN, cum = null, cumT = null;
+  function mixes(year) {
+    const y = year ?? new Date().getFullYear();
+    if (y === mixYear) return;
+    mixYear = y; cum = mixFor(y); cumT = mixFor(y, { tourist: true });
   }
 
   // One set of movers into the sprite arrays; returns false when MAX is reached.
-  function place(m, v, pad, density, speed, side, tm, k0) {
+  function place(m, v, pad, density, speed, side, tm, boats) {
     const L = m.lines;
     for (let i = 0; i < L.length; i++) {
       const pl = L[i];
       if (pl.x1 < v.x0 - pad || pl.x0 > v.x1 + pad || pl.y1 < v.y0 - pad || pl.y0 > v.y1 + pad) continue;
+      const c = m.tourist[i] ? cumT : cum;
       for (let k = m.first[i], e = m.first[i + 1]; k < e; k++) {
         if (m.rank[k] >= density) continue;
-        let s = (m.phase[k] * pl.len + m.dir[k] * m.speed[k] * speed * tm) % pl.len;
+        const kd = boats ? BOAT0 + Math.floor(m.kr[k] * BOATS.length) : pick(c, m.kr[k]);
+        const vs = boats ? 1 : VEH[kd].speed;
+        let s = (m.phase[k] * pl.len + m.dir[k] * m.speed[k] * vs * speed * tm) % pl.len;
         if (s < 0) s += pl.len;
         atLen(pl, s);
         const dx = P.dx * m.dir[k], dy = P.dy * m.dir[k];
         const x = P.x - dy * side, y = P.y + dx * side; // keep right (map y points down)
         if (x < v.x0 - pad || x > v.x1 + pad || y < v.y0 - pad || y > v.y1 + pad) continue;
-        sx[n] = x; sy[n] = y; hx[n] = dx; hy[n] = dy; kind[n] = k0; col[n] = m.col[k];
+        sx[n] = x; sy[n] = y; hx[n] = dx; hy[n] = dy; kind[n] = kd; col[n] = m.col[k]; shirt[n] = m.sh[k]; cargo[n] = m.cg[k];
         if (++n >= MAX) return false;
       }
     }
     return true;
   }
 
+  // --- quads batched by layer × paint (linked lists, preallocated) -----------------------------------------------------
+  const NQ = MAX * 6, NP = PAL.length;
+  const qv = new Float32Array(NQ * 8), qnext = new Int32Array(NQ), qhead = new Int32Array(4 * NP);
+  let nq = 0;
+  function quad(x, y, dx, dy, a0, a1, hw, paint, layer) {
+    if (nq >= NQ) return;
+    const nx = -dy * hw, ny = dx * hw, o = nq * 8;
+    const fx = x + dx * a1, fy = y + dy * a1, bx = x + dx * a0, by = y + dy * a0;
+    qv[o] = fx + nx; qv[o + 1] = fy + ny; qv[o + 2] = fx - nx; qv[o + 3] = fy - ny;
+    qv[o + 4] = bx - nx; qv[o + 5] = by - ny; qv[o + 6] = bx + nx; qv[o + 7] = by + ny;
+    const b = layer * NP + paint;
+    qnext[nq] = qhead[b]; qhead[b] = nq++;
+  }
+  // np: how many parts to draw (LOD: under DETAIL_RPX only the body and the next part, the rest is under a pixel)
+  function sprite(K, x, y, dx, dy, u, ol, p, sh, cg, np) {
+    const h = K.len / 2, P0 = K.parts, m = Math.min(np, P0.length);
+    quad(x, y, dx, dy, (-h - ol) * u, (h + ol) * u, (K.wid / 2 + ol) * u, 0, 0); // outline / shadow
+    for (let i = 0; i < m; i++) {
+      const q = P0[i], c = q[3];
+      const paint = c >= 0 ? c : c === -1 ? K.paints[p % K.paints.length] : c === -2 ? SHIRTS[sh % SHIRTS.length] : K.cargo[cg % K.cargo.length];
+      quad(x, y, dx, dy, q[0] * u, q[1] * u, q[2] * u, paint, q[4]);
+    }
+  }
+  function flush(ctx) {
+    for (let layer = 0; layer < 4; layer++) {
+      ctx.globalAlpha = layer ? 0.95 : 0.55;
+      for (let c = 0; c < NP; c++) {
+        let q = qhead[layer * NP + c];
+        if (q < 0) continue;
+        ctx.beginPath();
+        for (; q >= 0; q = qnext[q]) {
+          const o = q * 8;
+          ctx.moveTo(qv[o], qv[o + 1]); ctx.lineTo(qv[o + 2], qv[o + 3]); ctx.lineTo(qv[o + 4], qv[o + 5]); ctx.lineTo(qv[o + 6], qv[o + 7]); ctx.closePath();
+        }
+        ctx.fillStyle = PAL[c];
+        ctx.fill();
+      }
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  let era = "motorbike";
   function draw(ctx, cam, f, tm) {
     n = 0; nBike = 0;
+    era = eraOf(app.timeline?.year); // (kept for app.street.era; the mix itself comes from mixFor)
     const Rpx = R * cam.scale;
     seen = false;
     if (!on || f.still || Rpx < BIKE_RPX) return;
     ensure();
     if (!model) return;
-    const s = cam.scale, v = cam.view(), pad = 12 / s;
+    mixes(app.timeline?.year);
+    const s = cam.scale, v = cam.view(), pad = 20 / s;
     const density = Math.min(1, 0.3 + 0.7 * (Rpx - BIKE_RPX) / (FULL_RPX - BIKE_RPX));
     const roadW = Math.min(5.5, Math.max(1.1, Rpx * 0.06)) / s; // the national road's width (improvements.js roadWidths)
-    if (app.mapArt?.on?.roads !== false) place(model.bikes, v, pad, density, BIKE_SPEED * R, roadW * 0.28, tm, 0);
+    if (app.mapArt?.on?.roads !== false) place(model.bikes, v, pad, density, BIKE_SPEED * R, roadW * 0.28, tm, false);
     nBike = n;
-    if (Rpx >= BOAT_RPX && n < MAX) place(model.boats, v, pad, density, BOAT_SPEED * R, 0.9 / s, tm, 1);
+    if (Rpx >= BOAT_RPX && n < MAX) place(model.boats, v, pad, density, BOAT_SPEED * R, 0.9 / s, tm, true);
     if (!n) return;
     seen = true;
-    // sizes in css px → world
-    const bl = Math.min(8, Math.max(3.4, Rpx * 0.1)) / s, bw = Math.min(3.6, Math.max(1.9, Rpx * 0.05)) / s;
-    const ol = Math.min(13, Math.max(5.5, Rpx * 0.16)) / s, ow = Math.min(4, Math.max(2.2, Rpx * 0.055)) / s;
+    // sizes in css px → world: a motorbike's length, a boat's length
+    const bl = Math.min(9, Math.max(3.4, Rpx * 0.1)) / s, ol = Math.min(13, Math.max(5.5, Rpx * 0.16)) / s;
     hitR = Math.max(bl, ol);
-    ctx.lineCap = "round";
-    // shadow / outline under every sprite, then the bodies, then the riders' helmets and the boats' awnings
-    ctx.globalAlpha = 0.55;
-    ctx.strokeStyle = "#1f1810";
-    ctx.lineWidth = bw + 1.1 / s;
-    capsules(ctx, 0, nBike, bl);
-    ctx.lineWidth = ow + 1.1 / s;
-    capsules(ctx, nBike, n, ol);
-    ctx.globalAlpha = 0.95;
-    ctx.lineWidth = bw;
-    for (let c = 0; c < SHIRTS.length; c++) {
-      ctx.strokeStyle = SHIRTS[c];
-      capsules(ctx, 0, nBike, bl, c);
+    nq = 0; qhead.fill(-1);
+    const edge = 0.6 / s; // outline width (world)
+    const np = Rpx < DETAIL_RPX ? 2 : 9;
+    for (let k = 0; k < n; k++) {
+      const boat = kind[k] >= BOAT0, K = boat ? BOATS[kind[k] - BOAT0] : KINDS[kind[k]], u = boat ? ol : bl;
+      sprite(K, sx[k], sy[k], hx[k], hy[k], u, edge / u, col[k], shirt[k], cargo[k], np);
     }
-    ctx.strokeStyle = "#8a5a2e"; // wooden hulls
-    ctx.lineWidth = ow;
-    capsules(ctx, nBike, n, ol);
-    ctx.strokeStyle = "#2a2622"; // helmets: a dot a little ahead of the middle
-    ctx.lineWidth = bw * 0.8;
-    dots(ctx, 0, nBike, bl * 0.12);
-    ctx.strokeStyle = "#d9c79a"; // the boat's woven awning, a little aft
-    ctx.lineWidth = ow * 0.75;
-    ctx.beginPath();
-    for (let k = nBike; k < n; k++) {
-      ctx.moveTo(sx[k] - hx[k] * ol * 0.2, sy[k] - hy[k] * ol * 0.2);
-      ctx.lineTo(sx[k] + hx[k] * ol * 0.05, sy[k] + hy[k] * ol * 0.05);
-    }
-    ctx.stroke();
-    ctx.globalAlpha = 1;
-  }
-  function capsules(ctx, a, b, len, c = -1) {
-    ctx.beginPath();
-    const h = len / 2;
-    for (let k = a; k < b; k++) {
-      if (c >= 0 && col[k] !== c) continue;
-      ctx.moveTo(sx[k] - hx[k] * h, sy[k] - hy[k] * h);
-      ctx.lineTo(sx[k] + hx[k] * h, sy[k] + hy[k] * h);
-    }
-    ctx.stroke();
-  }
-  function dots(ctx, a, b, ahead) {
-    ctx.beginPath();
-    for (let k = a; k < b; k++) {
-      const x = sx[k] + hx[k] * ahead, y = sy[k] + hy[k] * ahead;
-      ctx.moveTo(x, y); ctx.lineTo(x + hx[k] * 0.01, y + hy[k] * 0.01);
-    }
-    ctx.stroke();
+    flush(ctx);
   }
 
   const perf = app.perf ? (app.perf.street = []) : [];
@@ -169,6 +219,7 @@ export function install(app) {
     },
   });
 
+  const labelOf = (k) => (k >= BOAT0 ? BOAT_LABEL[k - BOAT0] : VEH[k].label);
   // Hover: a static layer that draws nothing and hit-tests the sprites drawn last frame.
   app.registerStaticLayer({
     id: "street", z: 94, snapshot: false,
@@ -181,21 +232,25 @@ export function install(app) {
         const d = (x - sx[k]) ** 2 + (y - sy[k]) ** 2;
         if (d < bd) { bd = d; best = k; }
       }
-      return best < 0 ? null : { kind: kind[best] ? "boat" : "bike" };
+      return best < 0 ? null : { kind: kind[best] };
     },
-    tooltip: (o) => `<b>${t(o.kind === "boat" ? "Boat" : "Motorbike")}</b><br><span class="muted">${t(NOTE[o.kind])}</span>`,
+    tooltip: (o) => `<b>${t(labelOf(o.kind))}</b><br><span class="muted">${t(NOTE)}</span>`,
   });
 
+  const kindName = (k) => (k >= BOAT0 ? "boat" : VEH[k].cls === "bike" ? (VEH[k].id === "bicycle" ? "bicycle" : "bike") : "car");
   app.street = {
     drawn: () => n,
-    at: (k) => (k < n ? { x: sx[k], y: sy[k], kind: kind[k] ? "boat" : "bike" } : null),
+    at: (k) => (k < n ? { x: sx[k], y: sy[k], kind: kindName(kind[k]), type: k < n && kind[k] >= BOAT0 ? ["sampan", "ghe", "motorboat"][kind[k] - BOAT0] : VEH[kind[k]].id } : null),
+    /** Count of each kind drawn last frame ({scooter: 12, sedan: 3, sampan: 1, …}). */
+    census() { const o = {}; for (let k = 0; k < n; k++) { const id = this.at(k).type; o[id] = (o[id] || 0) + 1; } return o; },
+    get era() { return era; },
     get model() { return model; },
   };
 
   app.ui?.addMapToggle?.({
     id: "street", group: "transport", icon: "🛵", default: true,
     label: t("Street life"),
-    title: t("Motorbikes on the national roads and small boats on the rivers when zoomed in close. Illustrative, not traffic data: the roads are OpenStreetMap's national roads (no motorbikes on expressways), the rivers those of the base map. Off with Effects off or reduced motion."),
+    title: t("Vehicles on the national roads and boats on the rivers when zoomed in close: scooters, underbones, manual and electric motorbikes, delivery and goods-laden bikes, bicycles, cyclos in the old quarters, cars of every body type, taxis, buses, sleeper coaches and trucks; sampans, wooden boats and motorboats. The mix follows the timeline's year: bicycles in the 1990s, few cars before 2010, no electric scooters before 2018. Generic shapes, no brands. Illustrative, not traffic data: the shares follow registration and sales statistics where they exist (see the sources), the roads are OpenStreetMap's national roads (no motorbikes on expressways). Off with Effects off or reduced motion."),
     get: () => on,
     set: (v) => { on = !!v; app.requestDraw(); },
   });

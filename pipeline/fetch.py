@@ -36,4 +36,6 @@ def download(source: str, url: str, name: str, force: bool = False) -> Path:
 
 def manifest(source: str) -> dict:
     p = RAW / source / "manifest.json"
+    if not p.exists():  # big downloads (the H3 grid's rasters and OSM extract) live in data/raw/big/<source>/
+        p = RAW / "big" / source / "manifest.json"
     return json.loads(p.read_text()) if p.exists() else {}

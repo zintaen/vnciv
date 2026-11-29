@@ -1,0 +1,92 @@
+// "Nhập vai / Role-play" (phase G0): a game mode, separate from the 3D view. This file is all the atlas loads at start
+// (the menu item, and later the "N exploring" chip): three.js, the city data and the mode's code come only when the
+// mode opens (./mode.js). The chip asks the Worker for the aggregated count once the first screen has settled (not
+// before 6 s after load, in idle time), then every 60 s while the page is shown and focused; a host without the API
+// (GitHub Pages, `pipeline serve`) answers with no JSON and the chip never appears. The count has no identities: a
+// total, a number per city room and a number per home province (dots on the map).
+import { t } from "../../i18n.js";
+import { int, esc } from "../../format.js";
+
+const CSS = `
+.gm-chip .cond-btn b { color: var(--gold-bright, #f0c040); }
+.gm-chip .cond-more { min-width: 200px; }
+.gm-chip ul { margin: 4px 0 8px; padding: 0 0 0 16px; font-size: 12px; }
+.gm-chip .gm-go { width: 100%; }
+`;
+
+export function install(app) {
+  let mode = null, counts = null, dots = [], loadingMode = null;
+  function open(opts) {
+    loadingMode ||= import("./mode.js").then((m) => (mode = m));
+    return loadingMode.then((m) => m.open(app, { counts, ...opts })).catch((err) => { loadingMode = null; console.error("game: the mode did not load", err); });
+  }
+  app.ui?.addTopButton?.({ id: "btn-game", menu: true, section: "map", icon: "🎮", label: t("Role-play (game)"),
+    title: t("Nhập vai: walk a 3D city built from open data, collect passport stamps, meet other explorers (Esc leaves)"), onClick: () => open() });
+  app.game = { open, get mode() { return mode; }, get counts() { return counts; } };
+
+  // --- the presence chip and province dots ----------------------------------------------------------------------------
+  // only where the Worker runs (as net.js apiHost: atlasvn.online, workers.dev, `wrangler dev` :8787, ?api=1); never in an embed
+  if (typeof location === "undefined" || !(/(^|\.)atlasvn\.online$|\.workers\.dev$/.test(location.hostname) || location.port === "8787" || /[?&]api=1/.test(location.search))
+    || new URLSearchParams(location.search).has("embed")) return;
+  let chip = null, timer = 0, dead = false;
+  async function poll() {
+    if (dead || document.hidden) return;
+    try {
+      const res = await fetch(new URL("api/presence/count", document.baseURI), { credentials: "omit" });
+      if (!(res.headers.get("Content-Type") || "").includes("application/json")) { dead = true; return; }
+      counts = await res.json();
+      render();
+    } catch { /* offline: try at the next tick */ }
+  }
+  function render() {
+    const n = counts?.total | 0;
+    if (!chip && n > 0) {
+      const st = document.createElement("style"); st.textContent = CSS; document.head.appendChild(st);
+      chip = document.createElement("div");
+      chip.className = "panel cond-chip gm-chip";
+      (document.getElementById("conditions") || document.body).appendChild(chip);
+      chip.addEventListener("click", (e) => { if (e.target.closest(".gm-go")) open(); });
+    }
+    if (chip) {
+      chip.hidden = n <= 0;
+      const top = Object.entries(counts.provinces || {}).sort((a, b) => b[1] - a[1]).slice(0, 5);
+      const name = (abbr) => app.data.states.find((s) => s.abbr === abbr)?.name || abbr;
+      const open0 = chip.querySelector(".cond-btn")?.getAttribute("aria-expanded") === "true";
+      chip.innerHTML = `<button type="button" class="cond-btn" aria-expanded="${open0}" title="${esc(t("Players in the role-play mode right now (no names: a count per home province)"))}">👥 <b>${int(n)}</b> ${esc(t("exploring"))}</button>`
+        + `<div class="cond-more"${open0 ? "" : " hidden"}><div class="muted">${esc(t("Home provinces of the explorers online"))}</div><ul>${top.map(([a, c]) => `<li>${esc(name(a))}: ${int(c)}</li>`).join("")}</ul>`
+        + `<button type="button" class="btn gm-go">🎮 ${esc(t("Role-play (game)"))}</button></div>`;
+    }
+    placeDots();
+    app.requestDraw?.();
+  }
+  async function placeDots() {
+    const prov = counts?.provinces || {};
+    if (!Object.keys(prov).length) { dots = []; return; }
+    const { centreOf } = await import("../npc/lines.js");
+    const D = { states: app.data.states, raw: app.w.raw, grid: app.w.grid };
+    dots = Object.entries(prov).map(([abbr, c]) => {
+      const idx = app.data.states.findIndex((s) => s.abbr === abbr), at = idx >= 0 ? centreOf(D, idx) : null;
+      return at && { x: at[0], y: at[1], c };
+    }).filter(Boolean);
+    app.requestDraw?.();
+  }
+  // a motion item that never asks for frames: drawn on whatever frame the map draws
+  app.motion?.register?.({
+    id: "game-dots", z: 97, active: () => false,
+    draw(ctx, cam, _a, f) {
+      if (!dots.length) return;
+      ctx.save();
+      ctx.setTransform(f.dpr, 0, 0, f.dpr, 0, 0);
+      for (const d of dots) {
+        const [x, y] = cam.toScreen(d.x, d.y), r = 4 + Math.min(10, Math.sqrt(d.c) * 2.2);
+        ctx.beginPath(); ctx.arc(x, y, r, 0, 6.2832);
+        ctx.fillStyle = "#f0c04099"; ctx.fill();
+        ctx.lineWidth = 1.5; ctx.strokeStyle = "#fff8e6"; ctx.stroke();
+      }
+      ctx.restore();
+    },
+  });
+  const start = () => setTimeout(() => (window.requestIdleCallback || setTimeout)(() => { poll(); timer = setInterval(() => { if (document.hasFocus()) poll(); }, 60e3); }), 6000);
+  if (document.readyState === "complete") start(); else addEventListener("load", start, { once: true });
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && timer) poll(); });
+}

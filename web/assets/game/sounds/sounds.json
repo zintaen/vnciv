@@ -1,0 +1,160 @@
+{
+ "version": 1,
+ "note": "Every sound is synthesised at run time with WebAudio (web/js/ext/game/sound.js). No recordings are bundled, so there are no files, no third-party material and no licence to carry; the code is the project's own. A recorded file added later must be CC0 and list file, source_url, author, licence and retrieved here (tests/test_sounds.py checks).",
+ "budget_bytes": 1500000,
+ "retrieved": "2026-11-29",
+ "sounds": [
+  {
+   "id": "traffic",
+   "kind": "bed",
+   "source": "synthesised",
+   "licence": "CC0-1.0 (no third-party material)",
+   "file": null,
+   "how": "filtered noise, 0.25 Hz swell"
+  },
+  {
+   "id": "market",
+   "kind": "bed",
+   "source": "synthesised",
+   "licence": "CC0-1.0 (no third-party material)",
+   "file": null,
+   "how": "band-passed noise murmur (no voices)"
+  },
+  {
+   "id": "motor",
+   "kind": "bed",
+   "source": "synthesised",
+   "licence": "CC0-1.0 (no third-party material)",
+   "file": null,
+   "how": "sawtooth 46 Hz, low-passed, 13 Hz pulse"
+  },
+  {
+   "id": "rain",
+   "kind": "bed",
+   "source": "synthesised",
+   "licence": "CC0-1.0 (no third-party material)",
+   "file": null,
+   "how": "high-passed noise; light to heavy by level"
+  },
+  {
+   "id": "wind",
+   "kind": "bed",
+   "source": "synthesised",
+   "licence": "CC0-1.0 (no third-party material)",
+   "file": null,
+   "how": "band-passed noise, slow gusts"
+  },
+  {
+   "id": "waves",
+   "kind": "bed",
+   "source": "synthesised",
+   "licence": "CC0-1.0 (no third-party material)",
+   "file": null,
+   "how": "low-passed noise, 9 s swell"
+  },
+  {
+   "id": "river",
+   "kind": "bed",
+   "source": "synthesised",
+   "licence": "CC0-1.0 (no third-party material)",
+   "file": null,
+   "how": "band-passed noise, 6 Hz ripple"
+  },
+  {
+   "id": "insects",
+   "kind": "bed",
+   "source": "synthesised",
+   "licence": "CC0-1.0 (no third-party material)",
+   "file": null,
+   "how": "narrow band noise, 38 Hz pulse"
+  },
+  {
+   "id": "boat",
+   "kind": "bed",
+   "source": "synthesised",
+   "licence": "CC0-1.0 (no third-party material)",
+   "file": null,
+   "how": "sawtooth 38 Hz, low-passed, 8 Hz pulse"
+  },
+  {
+   "id": "rail",
+   "kind": "bed",
+   "source": "synthesised",
+   "licence": "CC0-1.0 (no third-party material)",
+   "file": null,
+   "how": "low-passed noise, 4.5 Hz clatter"
+  },
+  {
+   "id": "horn",
+   "kind": "event",
+   "source": "synthesised",
+   "licence": "CC0-1.0 (no third-party material)",
+   "file": null,
+   "how": "two square tones"
+  },
+  {
+   "id": "bell",
+   "kind": "event",
+   "source": "synthesised",
+   "licence": "CC0-1.0 (no third-party material)",
+   "file": null,
+   "how": "temple bell: inharmonic sine partials, 5 s decay"
+  },
+  {
+   "id": "gong",
+   "kind": "event",
+   "source": "synthesised",
+   "licence": "CC0-1.0 (no third-party material)",
+   "file": null,
+   "how": "gong: sine partials, 7 s decay"
+  },
+  {
+   "id": "church",
+   "kind": "event",
+   "source": "synthesised",
+   "licence": "CC0-1.0 (no third-party material)",
+   "file": null,
+   "how": "three strikes of a bright bell"
+  },
+  {
+   "id": "thunder",
+   "kind": "event",
+   "source": "synthesised",
+   "licence": "CC0-1.0 (no third-party material)",
+   "file": null,
+   "how": "low-passed noise swell"
+  },
+  {
+   "id": "birds",
+   "kind": "event",
+   "source": "synthesised",
+   "licence": "CC0-1.0 (no third-party material)",
+   "file": null,
+   "how": "rising sine chirps"
+  },
+  {
+   "id": "frogs",
+   "kind": "event",
+   "source": "synthesised",
+   "licence": "CC0-1.0 (no third-party material)",
+   "file": null,
+   "how": "four triangle-wave croaks"
+  },
+  {
+   "id": "rooster",
+   "kind": "event",
+   "source": "synthesised",
+   "licence": "CC0-1.0 (no third-party material)",
+   "file": null,
+   "how": "three falling-and-rising sawtooth calls"
+  },
+  {
+   "id": "train",
+   "kind": "event",
+   "source": "synthesised",
+   "licence": "CC0-1.0 (no third-party material)",
+   "file": null,
+   "how": "noise rumble and a two-tone horn"
+  }
+ ]
+}

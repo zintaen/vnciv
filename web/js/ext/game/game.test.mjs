@@ -60,6 +60,12 @@ m = L.step(0, 0, [0, 1], Math.PI / 2, 6, 1, 1500); near(m[0], 6); near(m[1], 0);
 m = L.step(0, 0, [1, 0], 0, 6, 1, 1500); near(m[0], 6); // strafe right
 m = L.step(1494, 0, [0, 1], Math.PI / 2, 6, 10, 1500); assert.equal(m[0], 1495); // stays inside
 assert.equal(L.step(0, 0, [0, 0], 0, 6, 1, 1500), null);
+// review fix: off the square (got off a vehicle out there) a step never pulls the player in (no teleport); outward is held
+m = L.step(2300, -1800, [0, 1], 0, 1.4, 0.1, 1500); near(m[0], 2300); near(m[1], -1800 + 0.14);
+m = L.step(2300, 0, [0, 1], Math.PI / 2, 1.4, 0.1, 1500); assert.equal(m[0], 2300, "no further out");
+m = L.step(2300, 0, [0, 1], -Math.PI / 2, 1.4, 0.1, 1500); near(m[0], 2300 - 0.14);
+// …and that spot is what a resume reads back (local metres of its scene)
+s.pos = { city: "hn", x: 2300, y: -1799.9, yaw: 0.5 }; L.saveSave(store, s); assert.deepEqual(L.loadSave(store).pos, s.pos, "an off-square spot round-trips");
 m = L.step(0, 0, [1, 1], 0, 6, 1, 1500); near(Math.hypot(m[0], m[1]), 6); // diagonal not faster
 assert.equal(L.nearest([{ x: 0, y: 5 }, { x: 0, y: 2 }], 0, 0, 10).y, 2);
 assert.equal(L.nearest([{ x: 0, y: 50 }], 0, 0, 10), null);

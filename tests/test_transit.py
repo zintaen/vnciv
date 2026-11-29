@@ -57,6 +57,17 @@ class Transit(unittest.TestCase):
                     self.assertTrue(2 <= h <= 30)
             self.assertGreaterEqual(len(line["stations"]), 8, line["id"])
 
+    def test_expired_rows_marked(self):
+        # review fix: a timetable whose validity ended before the build date is marked expired (the page skips it)
+        from pipeline.build.ext_transit import mark_expired
+        doc = {"rail": {"valid": {"from": "2026-08-17", "to": "2026-12-30"}}, "metro": [{"id": "m", "valid_from": "2026-01-02"}],
+               "cable": [{"id": "c", "valid": {"from": "2026-04-10", "to": "2026-08-31"}}, {"id": "f", "valid": "2026"}],
+               "ferry": [{"id": "x", "valid": {"from": "2026-11-01", "to": "2026-11-30"}}]}
+        self.assertEqual(mark_expired(doc, "2026-12-01"), ["c", "x"])
+        self.assertTrue(doc["cable"][0]["expired"] and "expired" not in doc["rail"])
+        built = {c["id"]: c for c in self.t["cable"]}
+        self.assertTrue(built["bana"].get("expired"), "Bà Nà's 2026 festival schedule ended 2026-08-31")
+
     def test_ferries_and_air(self):
         for f in self.t["ferry"]:
             self.assertTrue(f["valid"], f["id"])

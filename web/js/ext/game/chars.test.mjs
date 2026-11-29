@@ -11,9 +11,11 @@ import * as C from "./chars.js";
 
 const WEB = new URL("../../../", import.meta.url);
 const file = (u) => readFileSync(fileURLToPath(u));
+let flaky = true; // review fix: the first load fails (a dropped connection); the next call loads again
 C.configure({
   base: WEB.href,
   fetch: async (u) => {
+    if (flaky && /\.glb\.gz$/.test(String(u))) return { ok: false, status: 503 };
     try { const b = file(u); return { ok: true, status: 200, json: async () => JSON.parse(b), arrayBuffer: async () => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) }; }
     catch { return { ok: false, status: 404 }; }
   },
@@ -36,8 +38,18 @@ for (const [k, f] of Object.entries(man.files)) {
 assert.equal(total, man.total_bytes);
 assert.ok(total <= 1.5e6, `chars ${total} B > 1.5 MB`);
 
+assert.equal(await C.loadChars(), null, "a failed load resolves to null");
+flaky = false;
 const L = await C.loadChars();
-assert.ok(L, "loaded");
+assert.ok(L, "loaded on the next call (not disabled until a reload)");
+// painted geometries are shared per (template, paints): making figures and vehicles again adds none (no GPU leak)
+{
+  const vid = C.vehicleIds()[0], cid = C.charIds()[0];
+  C.vehicle(vid, { paint: "#c0392b" }).dispose(); C.character(cid, { paints: ["#c0392b", "#2f3a4f"] }).dispose();
+  const n = C.paintedCount();
+  for (let i = 0; i < 20; i++) { C.vehicle(vid, { paint: "#c0392b" }).dispose(); C.character(cid, { paints: ["#c0392b", "#2f3a4f"] }).dispose(); }
+  assert.equal(C.paintedCount(), n, "no new painted geometry per figure");
+}
 assert.deepEqual(C.charIds().sort(), Object.keys(man.characters).sort());
 assert.deepEqual(C.vehicleIds().sort(), Object.keys(man.vehicles).sort());
 assert.deepEqual(C.clipNames().sort(), Object.keys(man.clips).sort());

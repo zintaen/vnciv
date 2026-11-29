@@ -16,9 +16,21 @@ export function trainKm(rail, tr, m) {
   return km(st[st.length - 1][0]);
 }
 
-/** Trains on the line at minute m (0–1439) of a day: [{id, dir, km}] (runs that left today or up to 3 days before). */
-export function trainsNow(rail, m) {
+/** Whether a schedule row (rail, a metro line, a cable car or ferry) holds on day (YYYY-MM-DD, Vietnam time): inside its
+ *  valid {from, to} / valid_from, and not marked expired by the builder. Free-text validity (a year, a season) holds. */
+export function validOn(row, day) {
+  if (row?.expired) return false;
+  const v = row?.valid && typeof row.valid === "object" ? row.valid : {}, from = v.from ?? row?.valid_from, to = v.to;
+  return !(day && from && day < from) && !(day && to && day > to);
+}
+/** The rows of a list (transit.json cable, ferry, metro) that hold on day. */
+export const current = (rows, day) => rows.filter((r) => validOn(r, day));
+
+/** Trains on the line at minute m (0–1439) of a day: [{id, dir, km}] (runs that left today or up to 3 days before);
+ *  none on a day (YYYY-MM-DD) outside the timetable's validity. */
+export function trainsNow(rail, m, day) {
   const out = [];
+  if (!validOn(rail, day)) return out;
   for (const tr of rail.trains) for (let d = 0; d <= 3; d++) {
     const k = trainKm(rail, tr, m + 1440 * d);
     if (k != null) { out.push({ id: tr.id, dir: tr.dir, km: k }); break; }
@@ -55,10 +67,10 @@ export function daysCover(spec, wd) {
 /** The service row of a metro line (transit.json metro[i]) for weekday wd, or null. */
 export const serviceFor = (line, wd) => line.service.find((s) => daysCover(s.days, wd)) || null;
 
-/** Headway (minutes) at minute m of weekday wd: a stated window's, else the row's base headway, else the middle of its
+/** Headway (minutes) at minute m of weekday wd (on day, YYYY-MM-DD, when given: null outside the line's validity): a stated window's, else the row's base headway, else the middle of its
  *  peak range during the usual peaks (illustrative 6:30–9:00, 16:30–19:30); null when closed or not stated. */
-export function headwayAt(line, wd, m) {
-  const s = serviceFor(line, wd);
+export function headwayAt(line, wd, m, day) {
+  const s = validOn(line, day) ? serviceFor(line, wd) : null;
   if (!s || m < hm(s.open) || m >= hm(s.close)) return null;
   if (s.windows) {
     const w = s.windows.find(([a, b]) => m >= hm(a) && m < hm(b));

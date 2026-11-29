@@ -124,6 +124,7 @@ export function createHashState(opts) {
     const hash = format(core, [...ex, ...waiting]);
     if (hash === location.hash || (!hash && !location.hash)) {
       lastWritten = location.hash;
+      replaceNext = false; // (nothing to replace: the next real change pushes its entry as usual)
       return;
     }
     const url = location.pathname + location.search + (hash || "");

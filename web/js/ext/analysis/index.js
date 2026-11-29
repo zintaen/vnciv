@@ -736,7 +736,7 @@ export async function install(app) {
       if (v === "rank") o.tbl = linkParam("tb") === "1";
       if (v === "scatter") { o.x = linkParam("x") || DEF.x; o.y = linkParam("y") || DEF.y; }
       Object.assign(o, linked(v));
-      open(v, o);
+      open(v, o).then((ok) => { if (ok) app.hash.update(true); }); // a corrected link (pg=bogus) rewrites its own entry, no new one
     },
   });
   // a link's two provinces (pp=A,B) and split's right side (cmp=<lens|terrain>~<year|now>)

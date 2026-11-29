@@ -46,7 +46,7 @@ export function createLive(S) {
 
   async function init() {
     ready ??= Promise.all([loadChars(), fetch(new URL("data/game/npc.json", document.baseURI)).then((r) => (r.ok ? r.json() : null)).catch(() => null)])
-      .then(([lib, n]) => { N = n; return !!lib; });
+      .then(([lib, n]) => { N = n; if (!lib) ready = null; return !!lib; }); // (a failed load is tried again on the next call)
     return ready;
   }
   /** A new scene: crowd, road graph (idle), traffic, parked vehicles. */
@@ -72,9 +72,10 @@ export function createLive(S) {
     gen++;
     if (talk) talk.close();
     crowd?.dispose(); crowd = null; members.clear();
-    for (const s of shown.values()) s.obj.object.removeFromParent();
+    for (const s of shown.values()) s.obj.dispose();
+    for (const list of pools.values()) for (const o of list) o.dispose();
     shown.clear(); pools.clear();
-    if (car) { car.v.object.removeFromParent(); car = null; }
+    if (car) { car.v.dispose(); car = null; }
     sim = null; graph = null; parked = []; parkedAt = null;
     world?.setTraffic?.(null);
   }
@@ -169,10 +170,16 @@ export function createLive(S) {
     if (!car) return null;
     const out = exitParked(parked, car.st, world.block.hit);
     if (!out) return null;
-    dismount(me.userData.char, world.scene); me.userData.seated = false;
-    car.v.object.removeFromParent();
+    if (me?.userData.char) { dismount(me.userData.char, world.scene); me.userData.seated = false; }
+    car.v.dispose();
     car = null;
     return out;
+  }
+  /** A new figure for the player while on the vehicle (a look change): it takes the seat. */
+  function remount(me) {
+    if (!car || !me?.userData.char) return false;
+    mount(me.userData.char, car.v); me.userData.seated = true;
+    return true;
   }
   function place(gy) {
     const st = car.st, o = car.v.object;
@@ -215,7 +222,7 @@ export function createLive(S) {
   }
 
   return {
-    init, onWorld, drop, figure, frame, nearVehicle, getOn, mountNew, getOff, drive, setCar, carTo, hasCar, talkTo,
+    init, onWorld, drop, figure, frame, nearVehicle, getOn, mountNew, getOff, remount, drive, setCar, carTo, hasCar, talkTo,
     get car() { return car; }, get talking() { return talk; }, get parked() { return parked; }, get sim() { return sim; }, get graph() { return graph; },
     stats: () => ({ agents: sim?.agents.length || 0, parked: parked.length, members: members.size, skinned: crowd?.live || 0 }),
   };

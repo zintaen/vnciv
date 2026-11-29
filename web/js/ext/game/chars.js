@@ -32,11 +32,12 @@ let man = null, lib = null, L = null; // L: the loaded library (sync access once
 const hex3 = (h) => [parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255];
 
 /** Tests (or a non-browser host) set fetch/base; resets the caches. */
-export function configure(o) { env = { fetch: (...a) => fetch(...a), base: globalThis.document?.baseURI, ...o }; man = null; lib = null; L = null; }
+export function configure(o) { env = { fetch: (...a) => fetch(...a), base: globalThis.document?.baseURI, ...o }; man = null; lib = null; L = null; paintedCache.clear(); }
+export const paintedCount = () => paintedCache.size;
 
 /** chars.json (promise); null when it cannot be read. */
 export function manifest() {
-  return (man ??= E().fetch(url("chars.json")).then((r) => (r.ok ? r.json() : null)).catch(() => null));
+  return (man ??= E().fetch(url("chars.json")).then((r) => (r.ok ? r.json() : null)).catch(() => null).then((m) => { if (!m) man = null; return m; })); // (null: asked again next time)
 }
 
 async function glb(file) {
@@ -63,8 +64,17 @@ function prep(g) {
   return g;
 }
 
-/** A shallow geometry copy whose colours carry paints A/B (sRGB hex) on the tinted parts. */
+/** A shallow geometry copy whose colours carry paints A/B (sRGB hex) on the tinted parts. One per (geometry, paints):
+ * the copies share the template's attributes, so none is ever disposed (that would drop the shared GPU buffers) and
+ * the cache keeps their number bounded by the paint palettes instead of growing with every figure or vehicle made. */
+const paintedCache = new Map();
 function painted(g, a, b) {
+  const key = `${g.uuid}|${a}|${b}`;
+  let out = paintedCache.get(key);
+  if (!out) paintedCache.set(key, (out = paint(g, a, b)));
+  return out;
+}
+function paint(g, a, b) {
   const out = new BufferGeometry();
   for (const k in g.attributes) out.setAttribute(k, g.attributes[k]);
   out.setIndex(g.index); out.boundingBox = g.boundingBox; out.boundingSphere = g.boundingSphere;
@@ -115,7 +125,7 @@ export function loadChars() {
       lb.vehicles.set(o.userData.id, o);
     }
     return (L = lb);
-  })().catch((e) => { console.warn("game chars:", e.message); return null; }));
+  })().catch((e) => { console.warn("game chars:", e.message); lib = null; return null; })); // (a failed load is tried again on the next call)
 }
 
 /** Clip name for a character after its aliases (the elder stoops: idle → idle_old …). */

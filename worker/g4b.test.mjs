@@ -127,6 +127,34 @@ for (const v of ["0", "500", "x", "-3"]) assert.equal(P.capOf({ ROOM_CAP: v }), 
   assert.ok(seen.length >= 1 && seen.every(([k]) => P.parseRoom(k)), "a bad pref is ignored");
   assert.equal((await worker.fetch(new Request(`${ORIGIN}/api/presence?room=hcm`, { headers: { Upgrade: "websocket", Origin: "https://evil.example" } }), env, {})).status, 403);
 }
+{
+  // review fix: refused handshakes never fill a scene. Picks are pending (30 s), a report replaces them, and the Worker
+  // limits sockets per IP before it asks the Counter.
+  const counter = new P.Counter(fakeState()), db = d1();
+  await counter.load();
+  const pick = async (b = {}, now) => counter.pick({ scene: "c50-50", cap: 120, ...b }, now ?? Date.now());
+  for (let i = 0; i < 8 * 120; i++) await pick({}, 1000);
+  assert.equal(await pick({}, 1000), null, "a burst of picks still fills the shards for a moment");
+  assert.equal(await pick({}, 1000 + P.PICK_MS), 0, "abandoned picks expire");
+  await counter.fetch(new Request("https://counter/r", { method: "POST", body: msg({ room: "c50-50", n: 3, homes: { HN: 3 } }) }));
+  assert.equal(counter.pending["c50-50"], undefined, "a report replaces the room's pending picks");
+  const env = {
+    DB: db, PIN_PEPPER: PEPPER,
+    COUNTER: { idFromName: () => "g", get: () => ({ fetch: (u, i) => counter.fetch(new Request(u, i)) }) },
+    ROOM: { idFromName: (k) => k, get: () => ({ fetch: async () => new Response("too many connections", { status: 429 }) }) },
+  };
+  const req = (ip) => new Request(`${ORIGIN}/api/presence?room=c50-50`, { headers: { Upgrade: "websocket", Origin: ORIGIN, "CF-Connecting-IP": ip } });
+  let last;
+  for (let i = 0; i < 8 * 120; i++) last = await worker.fetch(req("6.6.6.1"), env, {});
+  assert.equal(last.status, 429, "one IP is limited before the Counter");
+  assert.equal(Object.values(counter.pending).flat().length, LIMITS.room_ip[0], "only the allowed sockets were picked");
+  env.ROOM.get = () => ({ fetch: async () => new Response("ok") });
+  assert.equal((await worker.fetch(req("7.7.7.7"), env, {})).status, 200, "a real player still gets in");
+  // stale rooms are pruned when any room reports
+  counter.rooms["hn~3"] = { n: 5, homes: {}, at: Date.now() - 6 * 60e3 };
+  await counter.fetch(new Request("https://counter/r", { method: "POST", body: msg({ room: "hn", n: 1, homes: { HN: 1 } }) }));
+  assert.equal(counter.rooms["hn~3"], undefined, "a room silent for over 5 min is dropped");
+}
 
 // --- parties: messages ------------------------------------------------------------------------------------------------------
 const leg = Q.legs.find((l) => l[2] === "hn" || l[3] === "hn"), legTo = leg[2] === "hn" ? leg[3] : leg[2];
@@ -263,6 +291,15 @@ for (let i = 0; i < 200; i++) assert.ok(PT.cleanCode(PT.newCode()));
   let last = 0;
   for (let i = 0; i < LIMITS.ask_ip[0] + 2; i++) last = (await ask({ scene: "dn", topic: "history" }, { ip: "3.3.3.9" })).status;
   assert.equal(last, 429, "per-IP limit");
+  // a cached answer does not spend the daily budget (ask_all counts provider calls only)
+  const spent = async () => (await env.DB.prepare("SELECT n FROM vnciv_rate WHERE key LIKE 'ask_all:%'").first()).n, before = await spent();
+  globalThis.caches = { default: { match: async () => Response.json({ ok: true, answer: "cached" }), put: async () => {} } };
+  try {
+    asked = null;
+    assert.equal((await ask({ scene: "hue", topic: "population" }, { ip: "3.3.4.1" })).body.answer, "cached");
+    assert.equal(asked, null, "no provider call");
+    assert.equal(await spent(), before, "the budget is unchanged");
+  } finally { delete globalThis.caches; }
   // the topics are facts from journey.json for every scene's province, each cited
   for (const c of JSON.parse(readFileSync(new URL("../web/data/game/manifest.json", import.meta.url), "utf8")).cities) {
     const q = ASK.askFacts(c.id, "population", "en");

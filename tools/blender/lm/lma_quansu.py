@@ -5,22 +5,36 @@
 # Quán Sứ (way 617308704, bearing 18.5°; the pagoda faces the street, bearing 288.5°): the main hall 24.6 × 26.2 m
 # (u -11..13.6 along the street, w -19.5..6.7 from it), the two front wings either side of the yard (u -25.6..-13.3 and
 # 13.8..27.3) and the long range behind. vi.wikipedia "Chùa Quán Sứ" (read 2026-11-30): the three-entrance gate (tam
-# quan) has three tiers of roof with the bell tower in the middle; past it a wide brick-paved yard, 11 steps up to the
-# high, square main hall with a gallery around it.
-# Drawn, not measured (OSM has no heights): the platform (1.8 m: 11 steps of 0.16 m), the hall's walls (to 6.6 m), its
-# two-tier roof (lower skirt to 8.8 m, clerestory to 10.4 m, ridge 14.6 m), the gate's size (20 m wide, its three
-# tiers at 6.6 / 9.8 / 12.6 m), the wings' two storeys (7 m), the colours (yellow plaster, white archivolts, red
-# lacquered columns, brown tiles: Commons Category:Quán Sứ Temple, e.g. "The Prime Minister, Shri Narendra Modi visiting
-# the Quan Su Pagoda, in Hanoi, Vietnam on September 03, 2016 (1).jpg" for the gate). The ridge carries only a plain
-# moon disc and end curls (no dragons drawn).
-@landmark("lma_quansu", "hn", "Q7273080", note="Quán Sứ pagoda: three-tier tam quan gate on the street, brick yard, "
-          "square main hall on a platform with a red-columned gallery and two-tier curved roof", ao_r=3.0, night="flood")
+# quan) has three tiers of roof with the bell tower in the middle; past it a wide paved yard, 11 steps up to the high,
+# square main hall with a gallery around it.
+# Drawn from the Commons photos (visual reference only), not measured: File:Cổng chùa Quán Sứ.jpg (the gate: a round-
+# headed arch with dark wooden doors and turned bars, white couplet panels either side, a name board, the round window
+# of the bell storey with its red ring and the white panel "Chùa Quán Sứ" above it, tiled roofs on wooden brackets);
+# File:Hanoi - Quán Sứ Temple - 1.jpg and File:Pagode Quán Sứ (2).jpg (the hall: grey stone steps the width of the
+# front, square yellow pillars of the gallery under a yellow frieze, orange-red tiles, the clerestory's small grilled
+# windows, a wheel-and-rays ornament in the ridge's middle and curled ends; three bronze incense urns on the grey paved
+# yard, bonsai in stone planters). Estimated: every height (platform 1.8 m = 11 steps of 0.164 m, hall walls 6.6 m,
+# ridge 14.4 m, gate 9.4 m to its eave, side entrances 5.6 m, wings 7 m), the tile tones and the weathering. The ridge
+# carries the dharma wheel only (no dragons drawn).
+@landmark("lma_quansu", "hn", "Q7273080", note="Quán Sứ pagoda: tam quan gate with the bell storey's round window, paved "
+          "yard with bronze urns, square main hall on a stepped platform with a yellow-pillared gallery and two-tier "
+          "curved roof", ao_r=3.0, night="flood")
 def lma_quansu(A, L):
     yel = mat_add("quansu_yellow", "#e2b443", 0.85, 0.0)
-    white = mat_add("quansu_white", "#f1ece0", 0.8, 0.0)
-    tile = mat_add("quansu_tile", "#7a3a26", 0.75, 0.0)
-    yard = mat_add("quansu_brick", "#a8644a", 0.9, 0.0)
-    door = mat_add("quansu_door", "#6e2a1e", 0.55, 0.0)
+    trim = mat_add("quansu_trim_stucco", "#f1ece0", 0.8, 0.0)
+    stain = mat_add("quansu_stain", "#b48c38", 0.9, 0.0)
+    plinth = mat_add("quansu_plinth_stone", "#8b877e", 0.9, 0.0)
+    tile1 = mat_add("quansu_roof_tile", "#9c4a2d", 0.7, 0.0)  # newer, orange-red (the hall's front skirt, the gate)
+    tile2 = mat_add("quansu_roof_tile_old", "#844029", 0.75, 0.0)  # weathered (the upper roof, the wings)
+    tile3 = mat_add("quansu_ridge_tile", "#6b3323", 0.75, 0.0)
+    pave = mat_add("quansu_yard_paving", "#a7a399", 0.85, 0.0)
+    step = mat_add("quansu_step_stone", "#8f8c86", 0.85, 0.0)
+    door = mat_add("quansu_door", "#5a2c1c", 0.55, 0.0)
+    bars = mat_add("quansu_door_bars", "#7a4a2a", 0.55, 0.0)
+    board = mat_add("quansu_board", "#6a1f18", 0.5, 0.0)
+    letter = mat_add("quansu_letter", "#a82a22", 0.6, 0.0)
+    bronze = mat_add("quansu_bronze", "#3e3a33", 0.5, 0.7)
+    planter = mat_add("quansu_planter_stone", "#9b968b", 0.85, 0.0)
     a = radians(18.5)
     A.front = radians(288.5)
     R = M(0, 0, 0, 0, -a, 0)  # local x = w (away from the street, ESE), local -z = u (along the street, NNE)
@@ -31,7 +45,28 @@ def lma_quansu(A, L):
     def blk(u0, u1, w0, w1, y0, y1, col, **kw):
         A.add(box(w1 - w0, y1 - y0, u1 - u0), col, P((u0 + u1) / 2, (w0 + w1) / 2, (y0 + y1) / 2), **kw)
 
-    def vroof(uc, wc, hu, hw, tu, tw, y0, h, lift, col=tile, n=6, th=0.3):
+    def quad(pts, col):  # one face (local points, in order round its front): a plate on a wall costs 4 vertices
+        from mathutils import Vector
+        USED.setdefault(A.name, set()).add(col)
+        h = MAT[col][0]
+        o = len(A.V)
+        A.V.extend(tuple(R @ Vector(p)) for p in pts)
+        A.F.append(tuple(range(o, o + len(pts)))); A.fc.append(tuple(int(h[i:i + 2], 16) / 255 for i in (1, 3, 5)))
+        A.ft.append(0); A.ff.append(True)
+
+    def pw(u0, u1, w, y0, y1, col, s=-1):  # a plate on a face at w, looking +w (s=1) or -w
+        q = [(w, y0, -u0), (w, y0, -u1), (w, y1, -u1), (w, y1, -u0)]
+        quad(q if s > 0 else q[::-1], col)
+
+    def pu(w0, w1, u, y0, y1, col, s=1):  # a plate on a face at u, looking +u (s=1) or -u
+        q = [(w0, y0, -u), (w1, y0, -u), (w1, y1, -u), (w0, y1, -u)]
+        quad(q[::-1] if s > 0 else q, col)
+
+    def disc(u, w, y, r, col, s=-1, n=16):  # a round plate looking ±w
+        pts = [(w, y + r * cos(2 * pi * k / n), -(u + r * sin(2 * pi * k / n))) for k in range(n)]
+        quad(pts if s < 0 else pts[::-1], col)
+
+    def vroof(uc, wc, hu, hw, tu, tw, y0, h, lift, col=tile1, n=6, th=0.3):
         """A Vietnamese hipped roof (or a skirt when tu, tw > 0) over the rectangle (half sizes hu along u, hw along w),
         its corners swept up by `lift` (the đao), rising h to the top rectangle (tu, tw; 0 makes a ridge)."""
         base = []
@@ -64,110 +99,164 @@ def lma_quansu(A, L):
                 F.append([tt[i], tt[j], tb[j], tb[i]])
         A.add((V, F), col, P(uc, wc), flat=True)
 
-    def ridge(uc, wc, half, y, along_u=True):  # ridge beam, end curls, and a plain moon disc in the middle
-        if along_u:
-            blk(uc - half, uc + half, wc - 0.2, wc + 0.2, y - 0.1, y + 0.45, tile)
+    def ridge(uc, wc, half, y, wheel=False):  # ridge beam along u, its curled ends, the dharma wheel in the middle
+        blk(uc - half, uc + half, wc - 0.2, wc + 0.2, y - 0.1, y + 0.45, tile3)
+        for s in (-1, 1):
+            A.add(box(0.3, 0.9, 0.5), tile3, P(uc + s * half, wc, y + 0.5) @ M(0, 0, 0, s * -0.45, 0, 0))
+        if wheel:  # a gilt wheel on a low lotus base, eight rays round it (both faces)
+            A.add(box(0.5, 0.5, 1.1), tile3, P(uc, wc, y + 0.65))
             for s in (-1, 1):
-                A.add(box(0.3, 0.9, 0.5), tile, P(uc + s * half, wc, y + 0.5) @ M(0, 0, 0, s * -0.45, 0, 0))
+                disc(uc, wc + s * 0.06, y + 1.6, 0.55, "gilt", s)
+                for k in range(8):
+                    t = 2 * pi * k / 8
+                    cu, cy, du, dy = sin(t), cos(t), cos(t) * 0.07, -sin(t) * 0.07
+                    quad([(wc + s * 0.07, y + 1.6 + cy * r + sg * dy, -(uc + cu * r + sg * du))
+                          for r, sg in ((0.6, -1), (1.0, -1), (1.0, 1), (0.6, 1))][::(1 if s < 0 else -1)], "gilt")
         else:
-            blk(uc - 0.2, uc + 0.2, wc - half, wc + half, y - 0.1, y + 0.45, tile)
-            for s in (-1, 1):
-                A.add(box(0.5, 0.9, 0.3), tile, P(uc, wc + s * half, y + 0.5) @ M(0, 0, 0, 0, 0, s * 0.45))
-        A.add(cyl(0.55, 0.55, 0.12, 16), "gilt", P(uc, wc, y + 1.05, rz=pi / 2) if along_u else P(uc, wc, y + 1.05, rx=pi / 2))
+            A.add(cyl(0.4, 0.4, 0.12, 12), "gilt", P(uc, wc, y + 0.95, rz=pi / 2))
 
-    def arch(u, w, y, wd, ht, face=-1):  # a dark round-headed opening on a face looking -w, a white archivolt round it
-        for d, rr, col in ((0.03, 0.3, white), (0.06, 0.0, "dark_opening")):
-            ww, hh = wd + 2 * rr, ht + rr
-            A.add(box(0.05, hh - ww / 2, ww), col, P(u, w + face * d, y + (hh - ww / 2) / 2))
-            A.add(cyl(ww / 2, ww / 2, 0.05, 18), col, P(u, w + face * d, y + hh - ww / 2, rz=pi / 2))
+    def arch(u, w, y, wd, ht, face=-1, doors=True):  # round-headed opening on a face looking ±w: white archivolt,
+        f = face  # dark wooden doors with turned bars in their upper half
+        for d, rr, col in ((0.02, 0.3, trim), (0.04, 0.0, "dark_opening")):
+            ww = wd + 2 * rr
+            pw(u - ww / 2, u + ww / 2, w + f * d, y, y + ht + rr - ww / 2, col, f)
+            pts = [(w + f * d, y + ht + rr - ww / 2 + ww / 2 * sin(t), -(u + ww / 2 * cos(t)))
+                   for t in (pi * k / 10 for k in range(11))]
+            quad(pts[::-1] if f < 0 else pts, col)
+        if doors:
+            pw(u - wd / 2 + 0.1, u + wd / 2 - 0.1, w + f * 0.06, y, y + ht - wd / 2, door, f)
+            for k in range(7):
+                uu = u - wd / 2 + 0.35 + k * (wd - 0.7) / 6
+                pw(uu - 0.04, uu + 0.04, w + f * 0.08, y + (ht - wd / 2) * 0.45, y + ht - wd / 2 - 0.15, bars, f)
 
     # --- the main hall on its platform --------------------------------------------------------------------------------
     hu0, hu1, hw0, hw1 = -11.0, 13.6, -19.5, 6.7
     uc, wc = (hu0 + hu1) / 2, (hw0 + hw1) / 2
-    blk(hu0, hu1, hw0, hw1, 0, 1.8, "stone_grey")
-    blk(hu0 - 0.1, hu1 + 0.1, hw0 - 0.1, hw1 + 0.1, 1.65, 1.85, "stone_light")
-    for k in range(11):  # the 11 steps up to it
-        blk(uc - 4.0, uc + 4.0, hw0 - 2.6 + k * 0.24, hw0, 0, (k + 1) * 0.164, "stone_light")
-    for s in (-1, 1):
-        blk(uc + s * 4.3 - 0.3, uc + s * 4.3 + 0.3, hw0 - 2.7, hw0, 0, 2.6, "stone_light")
+    blk(hu0, hu1, hw0, hw1, 0, 1.8, step, bev=0.05)
+    pw(hu0, hu1, hw0 - 0.01, 0, 0.35, plinth)  # its darker, damp foot
+    for k in range(11):  # 11 steps the width of the front
+        blk(hu0 + 0.6, hu1 - 0.6, hw0 - 3.3 + k * 0.3, hw0, 0, (k + 1) * 0.164, step)
     bu, bw = 9.4, 10.3  # the walled body (half sizes) inside the gallery
     blk(uc - bu, uc + bu, wc - bw, wc + bw, 1.8, 6.6, yel)
-    for k in range(5):  # the five doors of the front
+    for k in range(5):  # the five doors of the front, a gilt board over the middle one
         u = uc + (k - 2) * 3.4
-        blk(u - 0.9, u + 0.9, wc - bw - 0.05, wc - bw, 1.8, 5.0, door)
-        blk(u - 1.0, u + 1.0, wc - bw - 0.08, wc - bw, 5.0, 5.25, white)
-    for s in (-1, 1):  # windows on the sides
+        pw(u - 1.0, u + 1.0, wc - bw - 0.02, 1.8, 5.3, trim)
+        pw(u - 0.85, u + 0.85, wc - bw - 0.04, 1.8, 5.0, door)
+    pw(uc - 1.6, uc + 1.6, wc - bw - 0.05, 5.3, 6.1, "gilt")
+    for s in (-1, 1):  # side windows
         for k in range(4):
             w = wc - 6.0 + k * 4.0
-            blk(uc + s * bu - 0.05, uc + s * bu + 0.05, w - 0.8, w + 0.8, 3.0, 4.8, "dark_opening")
-    cu, cw = 12.3 - 0.9, 13.1 - 0.9  # the gallery's columns
+            pu(w - 0.8, w + 0.8, uc + s * bu + s * 0.02, 3.0, 4.8, "dark_opening", s)
+    cu, cw = 12.3 - 0.9, 13.1 - 0.9  # the gallery's square yellow pillars, white capitals on the front row
+    spots = {(round(uc - cu + k * 2 * cu / 8, 2), round(wc + s * cw, 2)) for k in range(9) for s in (-1, 1)}
+    spots |= {(round(uc + s * cu, 2), round(wc - cw + k * 2 * cw / 8, 2)) for k in range(9) for s in (-1, 1)}
+    for pu_, pw_ in sorted(spots):
+        blk(pu_ - 0.3, pu_ + 0.3, pw_ - 0.3, pw_ + 0.3, 1.8, 6.4, yel)
     for k in range(9):
-        for s in (-1, 1):
-            A.add(cyl(0.22, 0.24, 4.8, 10), "lacquer_red", P(uc - cu + k * 2 * cu / 8, wc + s * cw, 4.2))
-            A.add(cyl(0.22, 0.24, 4.8, 10), "lacquer_red", P(uc + s * cu, wc - cw + k * 2 * cw / 8, 4.2))
-    blk(uc - cu - 0.3, uc + cu + 0.3, wc - cw - 0.3, wc + cw + 0.3, 6.5, 6.8, "wood_dark")  # the gallery beam
-    vroof(uc, wc, 13.4, 14.2, bu - 2.2, bw - 2.2, 6.7, 2.2, 0.9)  # lower tier (the gallery's skirt roof)
+        u = uc - cu + k * 2 * cu / 8
+        blk(u - 0.38, u + 0.38, wc - cw - 0.38, wc - cw + 0.38, 6.0, 6.25, trim)
+        blk(u - 0.36, u + 0.36, wc - cw - 0.36, wc - cw + 0.36, 1.8, 2.15, plinth)
+    blk(uc - cu - 0.35, uc + cu + 0.35, wc - cw - 0.35, wc + cw + 0.35, 6.4, 7.0, yel)  # the frieze
+    pw(uc - cu - 0.35, uc + cu + 0.35, wc - cw - 0.36, 6.4, 6.55, stain)  # a damp line under it
+    vroof(uc, wc, 13.4, 14.2, bu - 2.2, bw - 2.2, 6.9, 2.0, 0.9, tile1)  # lower tier (the gallery's skirt roof)
     blk(uc - (bu - 2.2), uc + (bu - 2.2), wc - (bw - 2.2), wc + (bw - 2.2), 8.6, 10.4, yel)  # clerestory
-    for s in (-1, 1):
-        for k in range(3):
-            w = wc - 3.0 + k * 3.0
-            blk(uc + s * (bu - 2.2) - 0.05, uc + s * (bu - 2.2) + 0.05, w - 0.5, w + 0.5, 9.0, 10.0, "dark_opening")
-        for k in range(3):
-            u = uc - 3.0 + k * 3.0
-            blk(u - 0.5, u + 0.5, wc + s * (bw - 2.2) - 0.05, wc + s * (bw - 2.2) + 0.05, 9.0, 10.0, "dark_opening")
-    vroof(uc, wc, bu - 0.4, bw - 0.4, 3.5, 0.0, 10.3, 4.1, 0.9)  # upper tier, ridge along u at 14.4 m
-    ridge(uc, wc, 3.5, 14.4)
+    pw(uc - (bu - 2.2), uc + (bu - 2.2), wc - (bw - 2.2) - 0.01, 8.6, 8.9, stain)
+    for k in range(4):  # its small grilled windows
+        u = uc - 5.1 + k * 3.4
+        pw(u - 0.7, u + 0.7, wc - (bw - 2.2) - 0.02, 9.1, 9.9, "dark_opening")
+        pw(u - 0.7, u + 0.7, wc + (bw - 2.2) + 0.02, 9.1, 9.9, "dark_opening", 1)
+    vroof(uc, wc, bu - 0.4, bw - 0.4, 3.5, 0.0, 10.3, 4.1, 0.9, tile2)  # upper tier, ridge along u at 14.4 m
+    ridge(uc, wc, 3.5, 14.4, wheel=True)
 
-    # --- the brick yard and the three-entrance gate with its bell tower ---------------------------------------------
-    blk(-13.0, 13.6, -31.5, hw0 - 2.6, 0, 0.06, yard)
-    gu, gw0, gw1 = uc, -35.0, -31.0  # gate centre along u, its front and back faces
+    # --- the paved yard: three bronze incense urns before the steps, bonsai in stone planters --------------------------
+    quad([(-31.5, 0.04, 13.0), (-31.5, 0.04, -13.6), (hw0 - 3.3, 0.04, -13.6), (hw0 - 3.3, 0.04, 13.0)][::-1], pave)
+    uprof = [(0.36, 0), (0.36, 0.22), (0.16, 0.3), (0.16, 0.42), (0.5, 0.6), (0.58, 0.85), (0.46, 1.02), (0.3, 1.06),
+             (0.34, 1.2), (0.14, 1.5), (0.0, 1.72)]
+    for k in (-1, 0, 1):
+        u, w = uc + k * 3.4, hw0 - 5.4
+        A.add(box(0.9, 0.3, 0.9), step, P(u, w, 0.15))
+        A.add(lathe(uprof, 8, pi / 8), bronze, P(u, w, 0.3))
+        for s in (-1, 1):  # the handles
+            A.add(box(0.1, 0.45, 0.16), bronze, P(u + s * 0.62, w, 1.2) @ M(0, 0, 0, s * 0.3, 0, 0))
+    for s in (-1, 1):
+        u, w = uc + s * 8.5, hw0 - 5.0
+        blk(u - 0.9, u + 0.9, w - 0.9, w + 0.9, 0, 0.8, planter)
+        A.add(sphere(1.0, 7, 4), "leaf_dark", P(u, w, 1.9, sx=1.1, sy=0.55, sz=1.1))
+        A.add(sphere(0.7, 7, 4), "leaf", P(u + 0.3, w, 2.7, sx=1.0, sy=0.5, sz=1.0))
+        A.add(cyl(0.1, 0.16, 1.2, 6), "bark", P(u, w, 1.3))
+
+    # --- the tam quan: the middle entrance carries the bell storey (its round window), the side ones lower ---------------
+    gu, gw0, gw1 = uc, -35.0, -31.0  # gate centre along u, its front (street) and back faces
     gwc = (gw0 + gw1) / 2
     for s in (-1, 1):  # the side entrances
-        su = gu + s * 7.0
-        blk(su - 3.0, su + 3.0, gw0, gw1, 0, 5.0, yel)
-        blk(su - 3.1, su + 3.1, gw0 - 0.1, gw1 + 0.1, 0, 0.6, "stone_grey")
-        blk(su - 3.2, su + 3.2, gw0 - 0.15, gw1 + 0.15, 4.8, 5.05, white)
-        arch(su, gw0, 0, 2.2, 3.4)
-        arch(su, gw1, 0, 2.2, 3.4, face=1)
-        vroof(su, gwc, 3.6, 2.9, 1.6, 0.0, 5.0, 1.6, 0.45)
-        ridge(su, gwc, 1.6, 6.6)
-    blk(gu - 4.0, gu + 4.0, gw0 - 0.3, gw1 + 0.3, 0, 6.5, yel)  # the middle entrance
-    blk(gu - 4.1, gu + 4.1, gw0 - 0.4, gw1 + 0.4, 0, 0.6, "stone_grey")
-    blk(gu - 4.2, gu + 4.2, gw0 - 0.45, gw1 + 0.45, 6.3, 6.55, white)
-    for s in (-1, 1):
-        blk(gu + s * 3.8 - 0.3, gu + s * 3.8 + 0.3, gw0 - 0.45, gw0 - 0.3, 0.6, 6.3, white)  # pilasters
-    blk(gu - 2.2, gu + 2.2, gw0 - 0.36, gw0 - 0.3, 5.1, 6.0, white)  # the name board
-    arch(gu, gw0 - 0.3, 0, 3.4, 4.8)
-    arch(gu, gw1 + 0.3, 0, 3.4, 4.8, face=1)
-    vroof(gu, gwc, 4.7, 3.3, 2.6, 1.7, 6.5, 1.1, 0.5)  # tier 1 (a skirt round the bell storey)
-    blk(gu - 2.6, gu + 2.6, gwc - 1.7, gwc + 1.7, 7.4, 9.8, yel)  # the bell storey
-    for face in (-1, 1):
-        arch(gu, gwc + face * 1.7, 7.7, 1.4, 1.8, face=face)
-    A.add(lathe([(0.35, 0), (0.55, 0.9), (0.6, 1.2), (0, 1.25)], 10), "iron_green", P(gu, gwc, 7.8))  # the bell
-    vroof(gu, gwc, 3.7, 2.7, 1.5, 1.0, 9.8, 0.9, 0.45)  # tier 2
-    blk(gu - 1.5, gu + 1.5, gwc - 1.0, gwc + 1.0, 10.6, 11.3, yel)
-    vroof(gu, gwc, 2.6, 1.9, 1.0, 0.0, 11.3, 1.3, 0.4)  # tier 3, ridge at 12.6 m
-    ridge(gu, gwc, 1.0, 12.6)
+        su = gu + s * 7.2
+        blk(su - 3.0, su + 3.0, gw0, gw1, 0, 5.6, yel)
+        blk(su - 3.05, su + 3.05, gw0 - 0.05, gw1 + 0.05, 0, 0.6, plinth)
+        blk(su - 3.2, su + 3.2, gw0 - 0.15, gw1 + 0.15, 5.4, 5.65, trim)
+        pw(su - 3.0, su + 3.0, gw0 - 0.01, 4.9, 5.4, stain)
+        for f, wf in ((-1, gw0), (1, gw1)):
+            arch(su, wf, 0.6, 2.2, 3.4, f)
+            pw(su - s * 2.3 - 0.35, su - s * 2.3 + 0.35, wf + f * 0.02, 1.0, 4.6, trim, f)  # couplet panel
+            for k in range(6):
+                pw(su - s * 2.3 - 0.12, su - s * 2.3 + 0.12, wf + f * 0.04, 1.3 + k * 0.55, 1.6 + k * 0.55, letter, f)
+        vroof(su, gwc, 3.7, 3.0, 1.6, 0.0, 5.65, 1.6, 0.45, tile1)
+        ridge(su, gwc, 1.6, 7.25)
+        for f in (-1, 1):  # wooden brackets under the eave
+            for k in (-1, 1):
+                A.add(box(0.2, 0.5, 0.7), "wood_dark", P(su + k * 2.6, gwc + f * 2.25, 5.3) @ M(0, 0, 0, 0, 0, f * 0.5))
+    bw0, bw1 = gw0 - 0.3, gw1 + 0.3  # the middle entrance and bell storey, proud of the side ones
+    blk(gu - 4.0, gu + 4.0, bw0, bw1, 0, 9.4, yel)
+    blk(gu - 4.05, gu + 4.05, bw0 - 0.05, bw1 + 0.05, 0, 0.6, plinth)
+    blk(gu - 4.2, gu + 4.2, bw0 - 0.15, bw1 + 0.15, 9.2, 9.45, trim)
+    for f, wf in ((-1, bw0), (1, bw1)):
+        pw(gu - 4.0, gu + 4.0, wf + f * 0.01, 8.7, 9.2, stain, f)
+        arch(gu, wf, 0.6, 3.4, 4.6, f)
+        for s in (-1, 1):  # the couplet panels either side of the arch, red characters on white
+            pw(gu + s * 3.1 - 0.4, gu + s * 3.1 + 0.4, wf + f * 0.02, 0.9, 4.9, trim, f)
+            for k in range(7):
+                pw(gu + s * 3.1 - 0.15, gu + s * 3.1 + 0.15, wf + f * 0.04, 1.15 + k * 0.52, 1.45 + k * 0.52, letter, f)
+            pw(gu + s * 1.9 - 0.3, gu + s * 1.9 + 0.3, wf + f * 0.02, 6.4, 8.4, trim, f)  # the upper pair
+        pw(gu - 2.9, gu + 2.9, wf + f * 0.03, 5.4, 6.2, board, f)  # the name board over the arch
+        for k in range(8):
+            pw(gu - 2.5 + k * 0.7 - 0.2, gu - 2.5 + k * 0.7 + 0.2, wf + f * 0.05, 5.6, 6.0, "gilt", f)
+        disc(gu, wf + f * 0.02, 7.4, 1.25, "lacquer_red", f, 20)  # the round window, its red ring
+        disc(gu, wf + f * 0.04, 7.4, 1.0, "dark_opening", f, 20)
+        pw(gu - 1.6, gu + 1.6, wf + f * 0.02, 8.75, 9.15, trim, f)  # the white panel 'Chùa Quán Sứ'
+        for k in range(3):
+            pw(gu - 1.0 + k * 1.0 - 0.25, gu - 1.0 + k * 1.0 + 0.25, wf + f * 0.04, 8.82, 9.08, letter, f)
+    A.add(lathe([(0.35, 0), (0.5, 0.8), (0.55, 1.1), (0, 1.15)], 8), bronze, P(gu, gwc, 6.8))  # the bell behind it
+    vroof(gu, gwc, 4.8, 3.4, 2.4, 1.6, 9.45, 1.0, 0.5, tile1)  # tier: a skirt round the top storey
+    blk(gu - 2.4, gu + 2.4, gwc - 1.6, gwc + 1.6, 10.2, 11.0, yel)
+    vroof(gu, gwc, 3.3, 2.4, 1.2, 0.0, 11.0, 1.4, 0.45, tile2)  # the top roof, ridge at 12.4 m
+    ridge(gu, gwc, 1.2, 12.4)
+    for f in (-1, 1):
+        for k in (-1, 1):
+            A.add(box(0.2, 0.6, 0.8), "wood_dark", P(gu + k * 3.4, gwc + f * 2.4, 9.0) @ M(0, 0, 0, 0, 0, f * 0.5))
 
     # --- the wings round the yard and the range behind (two storeys, tiled hipped roofs) -----------------------------
     def wing(u0, u1, w0, w1, wins=()):
         blk(u0, u1, w0, w1, 0, 7.0, yel)
-        blk(u0 - 0.1, u1 + 0.1, w0 - 0.1, w1 + 0.1, 3.4, 3.6, white)
+        blk(u0 - 0.04, u1 + 0.04, w0 - 0.04, w1 + 0.04, 0, 0.5, plinth)
+        blk(u0 - 0.1, u1 + 0.1, w0 - 0.1, w1 + 0.1, 3.4, 3.6, trim)
         hu, hw = (u1 - u0) / 2, (w1 - w0) / 2
         long_u = hu >= hw
         vroof((u0 + u1) / 2, (w0 + w1) / 2, hu + 0.6, hw + 0.6, hu - hw if long_u else 0.0,
-              0.0 if long_u else hw - hu, 7.0, 2.6, 0.35)
-        for face, fixed, lo, hi in wins:  # rows of windows on the faces that look on the yard or the street
+              0.0 if long_u else hw - hu, 7.0, 2.6, 0.35, tile2)
+        for face, fixed, lo, hi, s in wins:  # windows (with a stain line under the eave) on the faces on view
+            if face == "u":
+                pu(lo, hi, fixed + s * 0.01, 6.4, 6.9, stain, s)
+            else:
+                pw(lo, hi, fixed + s * 0.01, 6.4, 6.9, stain, s)
             n = int((hi - lo) / 3.0)
             for k in range(n):
                 t = lo + (k + 0.5) * (hi - lo) / n
                 for y in (1.4, 4.6):
                     if face == "u":
-                        blk(fixed - 0.05, fixed + 0.05, t - 0.6, t + 0.6, y, y + 1.6, "dark_opening")
+                        pu(t - 0.6, t + 0.6, fixed + s * 0.02, y, y + 1.6, "dark_opening", s)
                     else:
-                        blk(t - 0.6, t + 0.6, fixed - 0.05, fixed + 0.05, y, y + 1.6, "dark_opening")
+                        pw(t - 0.6, t + 0.6, fixed + s * 0.02, y, y + 1.6, "dark_opening", s)
 
-    wing(-25.6, -13.3, -32.4, -6.0, [("u", -13.3, -31.0, -8.0), ("w", -32.4, -24.5, -14.5)])
-    wing(13.8, 27.3, -33.5, 5.9, [("u", 13.8, -32.0, 4.0), ("w", -33.5, 15.0, 26.0)])
+    wing(-25.6, -13.3, -32.4, -6.0, [("u", -13.3, -31.0, -8.0, 1), ("w", -32.4, -24.5, -14.5, -1)])
+    wing(13.8, 27.3, -33.5, 5.9, [("u", 13.8, -32.0, 4.0, -1), ("w", -33.5, 15.0, 26.0, -1)])
     wing(-26.2, -14.1, -4.3, 8.2)
-    wing(-28.0, 25.5, 8.2, 32.5, [("w", 8.2, -12.0, 13.0)])
+    wing(-28.0, 25.5, 8.2, 32.5, [("w", 8.2, -12.0, 13.0, -1)])

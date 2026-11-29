@@ -14,9 +14,10 @@
 def lma_dongxuan(A, L):
     cream = mat_add("dx_cream", "#ece3cf", 0.85, 0.0)
     trim = mat_add("dx_trim", "#f6f1e4", 0.8, 0.0)
-    lattice = mat_add("dx_lattice", "#a89490", 0.85, 0.0)  # the grey-pink trellis inside the arches
+    lattice = mat_add("dx_lattice_wall", "#a89490", 0.85, 0.0)  # the grey-pink trellis inside the arches
     hall = mat_add("dx_hall", "#e6ddcc", 0.85, 0.0)
     pink = mat_add("dx_pink", "#d9b4b0", 0.85, 0.0)
+    foot = mat_add("dx_pier_stone_foot", "#a39a88", 0.9, 0.0)
     sign = mat_add("dx_sign", "#c0262c", 0.5, 0.0)
     R = ring(L)
     (ax, ay), (bx, by) = R[6], R[0]  # the west edge: (-52.4, -72.0) → (-88.3, 8.7)
@@ -26,7 +27,6 @@ def lma_dongxuan(A, L):
     # the 1994 halls (OSM parts), behind the front
     P = parts(L)
     extrude(A, P[0][6], 0, 16.0, hall)
-    extrude(A, P[0][6], 13.2, 1.0, pink)  # a pink band under the parapet (the facade's diamond pattern, simplified)
     extrude(A, P[5][6], 0, 12.0, hall)
     for k in (3, 7, 8, 9, 10, 11):
         extrude(A, P[k][6], 0, 8.0, hall)
@@ -63,11 +63,30 @@ def lma_dongxuan(A, L):
         A.add(box(BAY, 5.8, 9.0), cream, F @ M(cx, 7.7, -5.1))  # its hall's upper walls
     for x in xs:  # the piers with their small pavilions
         A.add(box(PW, 10.5, PW + 0.4), cream, F @ M(x, 5.25, -0.6))
+        A.add(box(PW + 0.2, 0.9, PW + 0.6), foot, F @ M(x, 0.45, -0.6))  # a darker stone foot
         A.add(box(PW + 0.4, 0.4, PW + 0.8), trim, F @ M(x, 10.7, -0.6))
         A.add(box(1.6, 1.6, 1.6), cream, F @ M(x, 11.7, -0.6))
         A.add(box(0.6, 1.0, 0.05), "dark_opening", F @ M(x, 11.7, 0.22))
         A.add(box(2.0, 0.3, 2.0), trim, F @ M(x, 12.65, -0.6))
         A.add(cone(1.0, 0.9, 4, pi / 4), trim, F @ M(x, 13.25, -0.6))
+    # the 1994 hall's street face: big pink diamonds on its upper wall and a dark window band under them (the
+    # pattern simplified from the photo: one row of 9 m diamonds)
+    (px0, py0), (px1, py1) = P[0][6][0], P[0][6][4]  # its west edge, (-76.7, -7.6) → (-52.7, -62.5)
+    el = hypot(px1 - px0, py1 - py0)
+    ex, ey = (px1 - px0) / el, (py1 - py0) / el
+    nx, ny = sin(face), cos(face)  # outward
+    glass = mat_add("dx_glass", "#3e5a63", 0.15, 0.1)
+
+    def plate(pts, col, off):
+        """A thin plate on the wall (both faces), pts [(t along the edge, y)…]."""
+        q = [(px0 + ex * t + nx * off, y, -(py0 + ey * t + ny * off)) for t, y in pts]
+        m = len(q)
+        A.add((q + q, [tuple(range(m)), tuple(reversed(range(m, 2 * m)))]), col)
+    n = int(el // 9.0)
+    for k in range(n):
+        t = (el - n * 9.0) / 2 + 4.5 + k * 9.0
+        plate([(t - 4.5, 12.6), (t, 9.4), (t + 4.5, 12.6), (t, 15.8)], pink, 0.15)
+    plate([(2.0, 6.0), (el - 2.0, 6.0), (el - 2.0, 8.4), (2.0, 8.4)], glass, 0.15)
     # the roof sign over the 1994 hall's front
     for k in range(12):
         if k in (3, 8):

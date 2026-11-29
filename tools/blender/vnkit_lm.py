@@ -61,6 +61,9 @@ USED = {}  # asset → set of material names
 def mat_add(name, hexc, rough, metal):
     if name in MAT and MAT[name][0] != hexc:  # (modules share one namespace: a clash would recolour another model)
         raise SystemExit(f"vnkit_lm: material {name} is already {MAT[name][0]}, not {hexc}")
+    same = [k for k, v in MAT.items() if v[0] == hexc and k != name]
+    if same:  # (a face's colour names its material: two names on one hex would mislabel faces)
+        raise SystemExit(f"vnkit_lm: {name} {hexc} is already the colour of {same[0]}")
     MAT[name] = (hexc, rough, metal)
     return name
 
@@ -293,6 +296,8 @@ def build():
         for A in assets:
             r = A.build(col)
             surface_groups(r, col.objects[A.name], A)
+            if rows[A.name]["kw"]["night"]:
+                r["night"] = rows[A.name]["kw"]["night"]
             if A.hide:
                 r["hide"] = [[round(v, 2) for p in ring for v in p] for ring in A.hide]
             if A.deck:  # (into the GLB node's extras too: the world reads it from the loaded asset)

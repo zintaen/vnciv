@@ -10,9 +10,10 @@
 # opening 2.9 m) at x ≈ 60, and its flanking walls 1220021888/89.
 # Drawn, not measured: the deck width (3.4 m between the rails; OSM's railing parts sit 6.3 m apart, wider than its
 # posts' 2 m pairs suggest), the arch's height (deck 0.9 m at the ends, 3.0 m at the middle), the rail pattern, the
-# arch braces between posts, the gate's arch radius, its cornice and the inkslab's size (1.4 × 0.8 m), the walls' height.
+# arch braces between posts, the rails' diagonal lattice and the 棲旭橋 board (Commons photos), the gate's arch
+# radius, its cornice and the inkslab's size (1.4 × 0.8 m), the walls' height.
 # Visual reference: https://commons.wikimedia.org/wiki/File:DGJ_1873B_-_Turtle_Tower,_Sword_Lake,_Hanoi_(3530561565).jpg
-# (the bridge in the background) and https://commons.wikimedia.org/wiki/Category:The_Huc_Bridge
+# (the bridge in the background) and https://commons.wikimedia.org/wiki/File:C%E1%BA%A7u_Th%C3%AA_H%C3%BAc.jpg (rails, board)
 @landmark("lma_thehuc", "hn", "Q10752403", note="The Huc Bridge: red arched wooden bridge of 15 spans, and the Đài Nghiên gate",
           ao_r=1.5, night="flood")
 def lma_thehuc(A, L):
@@ -39,15 +40,29 @@ def lma_thehuc(A, L):
     for side in (-1, 1):  # red fascia boards on the deck's edges
         A.add(loft([[(s, dy(s) - 0.55, side * (W + 0.15)), (s, dy(s) - 0.55, side * (W + 0.25)),
                      (s, dy(s) + 0.05, side * (W + 0.25)), (s, dy(s) + 0.05, side * (W + 0.15))] for s in ss]), red, B)
-        # rails: handrail and middle rail (square sweeps), the bottom one the fascia's top, and slender balusters
-        for hgt, r in ((1.0, 0.07), (0.55, 0.045)):
-            A.add(sweep([(s, dy(s) + hgt, side * W) for s in ss], r, 4), red, B)
-        n = int((ss[-1] - ss[0]) / 0.42)
-        for k in range(n):  # (each baluster two flat quads back to back: 8 corners, not a 24-corner box)
-            s = ss[0] + (k + 0.5) * (ss[-1] - ss[0]) / n
-            for f in (1, -1):
-                A.add(([(-0.03, 0, 0), (0.03, 0, 0), (0.03, 0.43, 0), (-0.03, 0.43, 0)], [(0, 1, 2, 3)]), red,
-                      B @ M(s, dy(s) + 0.56, side * W + f * 0.012, 0, 0 if f * side > 0 else pi, 0))
+        # rails: the handrail (a square sweep) over a diagonal lattice, two crossed strips per half bay (each strip two
+        # faces back to back), the fascia's top as the bottom rail; the 棲旭橋 board in the middle bay
+        A.add(sweep([(s, dy(s) + 1.0, side * W) for s in ss], 0.07, 4), red, B)
+        st = [0.0, s0] + posts + [s1, ss[-1]]
+        mid = min(range(len(st) - 1), key=lambda i: abs((st[i] + st[i + 1]) / 2 - (s0 + s1) / 2))
+        for i, (a_, b_) in enumerate(zip(st, st[1:])):
+            if i == mid:
+                c = (a_ + b_) / 2
+                for f in (1, -1):
+                    R_ = B @ M(c, dy(c) + 0.15, side * (W + f * 0.03), 0, 0 if f * side > 0 else pi, 0)
+                    A.add(([(-0.95, 0, 0), (0.95, 0, 0), (0.95, 0.75, 0), (-0.95, 0.75, 0)], [(0, 1, 2, 3)]), red, R_)
+                    for k in (-1, 0, 1):  # the three gilt characters
+                        A.add(([(-0.2, 0, 0), (0.2, 0, 0), (0.2, 0.4, 0), (-0.2, 0.4, 0)], [(0, 1, 2, 3)]), "gilt",
+                              R_ @ M(k * 0.55, 0.18, 0.01))
+                continue
+            for h0 in range(2):
+                u0, u1 = a_ + (b_ - a_) * h0 / 2, a_ + (b_ - a_) * (h0 + 1) / 2
+                for (sa, ya), (sb, yb) in (((u0, 0.12), (u1, 0.95)), ((u0, 0.95), (u1, 0.12))):
+                    y0_, y1_ = dy(sa) + ya, dy(sb) + yb
+                    for f in (1, -1):
+                        z = side * W + f * 0.015
+                        q = [(sa, y0_ - 0.035, z), (sb, y1_ - 0.035, z), (sb, y1_ + 0.035, z), (sa, y0_ + 0.035, z)]
+                        A.add((q, [(0, 1, 2, 3) if f * side > 0 else (3, 2, 1, 0)]), red, B)
         for s in [0.0, s0] + posts + [s1, ss[-1]]:  # rail posts with caps over every post pair
             A.add(box(0.16, 1.25, 0.16), red, B @ M(s, dy(s) + 0.62, side * W))
     for s in posts:  # the post pairs, cross beams, and arch braces between them

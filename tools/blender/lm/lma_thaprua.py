@@ -14,17 +14,30 @@
 @landmark("lma_thaprua", "hn", "Q1134533", note="Turtle Tower: four-level tower with pointed arches on its islet",
           ao_r=1.6, night="flood")
 def lma_thaprua(A, L):
-    wall = mat_add("thaprua_plaster", "#bdb6a1", 0.9, 0.0)  # weathered lime plaster
-    stain = mat_add("thaprua_stain", "#7a7565", 0.95, 0.0)  # the dark, damp lower walls
+    wall = mat_add("thaprua_plaster", "#d3caaf", 0.9, 0.0)  # weathered grey-ochre lime plaster
+    stain = mat_add("thaprua_stain", "#968e78", 0.95, 0.0)  # rain streaks under the cornices, the damp base
+    moss = mat_add("thaprua_moss", "#6f7650", 0.95, 0.0)  # moss and damp on the lower storey
+    import random as _r
+    rnd = _r.Random(23)
+
+    def plate(w, h, m, col):  # one face on a wall (a stain, a moss patch): 4 corners, no box
+        A.add(([(-w / 2, 0, 0), (w / 2, 0, 0), (w / 2, h, 0), (-w / 2, h, 0)], [(0, 1, 2, 3)]), col, m)
+
+    def streaks(w, d, y, n, hmax, col):
+        """Dark streaks hanging from height y on the four faces of a w × d level."""
+        for ry, off, span in ((0, d / 2, w), (pi / 2, w / 2, d), (pi, d / 2, w), (-pi / 2, w / 2, d)):
+            for k in range(n):
+                h = rnd.uniform(0.25, hmax)
+                plate(rnd.uniform(0.12, 0.35), h, M(0, 0, 0, 0, ry, 0) @ M(rnd.uniform(-0.45, 0.45) * span, y - h, off + 0.012), col)
     band = mat_add("thaprua_band", "#8a3a2a", 0.85, 0.0)  # the red frieze panels
     roof = mat_add("thaprua_roof", "#6b6658", 0.8, 0.0)
     dark = "dark_opening"
     isle = [(x, y) for x, y in pts([c for p in ISLE_RUA for c in p], L)]
     # the islet: a low stone edge, grass on top
-    extrude(A, isle, -0.4, 0.75, "stone_dark")
+    extrude(A, isle, -0.4, 0.75, mat_add("thaprua_edge_stone", "#8c887d", 0.9, 0.0))
     cx = sum(p[0] for p in isle) / len(isle)
     cy = sum(p[1] for p in isle) / len(isle)
-    extrude(A, [(cx + (x - cx) * 0.96, cy + (y - cy) * 0.96) for x, y in isle], 0.35, 0.12, "grass")
+    extrude(A, [(cx + (x - cx) * 0.96, cy + (y - cy) * 0.96) for x, y in isle], 0.35, 0.12, mat_add("thaprua_grass", "#879050", 0.95, 0.0))
     xs, ys = [p[0] for p in isle], [p[1] for p in isle]
     A.site = ("OSM way/9566428", max(max(xs) - min(xs), max(ys) - min(ys)))
     y0 = 0.47
@@ -45,7 +58,7 @@ def lma_thaprua(A, L):
         a share of each bay)."""
         A.add(box(w, yb - ya, d), col, M(0, (ya + yb) / 2, 0), bev=0.03)
         if lower:  # the damp band low on the walls
-            A.add(box(w + 0.02, lower, d + 0.02), stain, M(0, ya + lower / 2, 0))
+            A.add(box(w + 0.02, lower, d + 0.02), moss, M(0, ya + lower / 2, 0))
         for face, n, span in (("e", arches_ew, d), ("w", arches_ew, d), ("n", arches_ns, w), ("s", arches_ns, w)):
             ry = {"s": 0, "e": pi / 2, "n": pi, "w": -pi / 2}[face]
             off = (w if face in "ew" else d) / 2
@@ -79,12 +92,15 @@ def lma_thaprua(A, L):
     t1 = y1 + 2.6
     level(4.54, 6.28, y1, t1, 3, 2, 0.55, lower=0.9)
     ledge(4.54, 6.28, t1)
+    streaks(4.54, 6.28, t1 - 0.36, 5, 1.4, stain)
+    streaks(4.54, 6.28, y1 + 0.9, 4, 0.7, moss)  # moss creeping up from the damp band
     balustrade(4.54 + 0.2, 6.28 + 0.2, t1 + 0.18)
     # level 2 (3.64 × 4.80)
     y2 = t1 + 0.18
     t2 = y2 + 1.85
     level(3.64, 4.8, y2, t2, 3, 2, 0.5)
     ledge(3.64, 4.8, t2)
+    streaks(3.64, 4.8, t2 - 0.36, 4, 1.0, stain)
     balustrade(3.64 + 0.2, 4.8 + 0.2, t2 + 0.18, 0.45)
     # level 3 (1.90 × 2.97): the round window on the east face, an arched one north and south
     y3 = t2 + 0.18

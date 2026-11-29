@@ -16,7 +16,7 @@ def lma_oquanchuong(A, L):
     plaster = mat_add("oqc_plaster", "#c4bfb2", 0.9, 0.0)  # old lime plaster, grey with age
     trim = mat_add("oqc_trim", "#d8d3c6", 0.85, 0.0)
     brick = mat_add("oqc_brick", "#8b4a36", 0.95, 0.0)  # the bare old brick of the wings
-    lattice = mat_add("oqc_lattice", "#8a8476", 0.9, 0.0)  # the grey openwork of the tile-lattice parapets
+    lattice = mat_add("oqc_lattice_wall", "#8a8476", 0.9, 0.0)  # the grey openwork of the tile-lattice parapets
     B = radians(76.5)  # the gate's face (east)
     F = frame(B)  # x along the wall (south when facing east), z through the gate (the 0.2 m offset is left out)
     A.front = B
@@ -67,6 +67,17 @@ def lma_oquanchuong(A, L):
         parapet(x0, x1, HC + 0.35, z)
     for x in (-2.85, 2.85):
         A.add(box(0.35, 0.9, D), plaster, F @ M(x, HC + 0.8, 0))
+    # weathering: a darker damp foot on the brick wings, rain stains under the central block's cornice
+    foot = mat_add("oqc_brick_foot", "#6b3a2c", 0.95, 0.0)
+    stain = mat_add("oqc_plaster_stain", "#9e978a", 0.9, 0.0)
+    for x0, x1 in ((-9.0, -2.75), (2.75, 9.0)):
+        for r, cx in (((-5.6 if x0 < 0 else 5.9), (x0 + x1) / 2),):
+            for z in (-1, 1):
+                for a0, a1 in ((x0, r - 1.5), (r + 1.5, x1)):
+                    A.add(box(a1 - a0, 0.7, 0.04), foot, F @ M((a0 + a1) / 2, 0.35, z * (D / 2 + 0.02)))
+    for z in (-1, 1):
+        for x in (-2.2, -1.95, 1.9, 2.25):
+            A.add(box(0.18, 1.4, 0.04), stain, F @ M(x, HC - 0.75, z * (D / 2 + 0.27)))
     # the stele (1881) on the wall left of the main arch, on the outer (east) face
     A.add(box(0.9, 1.6, 0.25), "stone_dark", F @ M(-3.9, 1.6, D / 2 + 0.13))
     # the watch pavilion: a 2.6 m square room with an arched opening each side, a heavy cornice with upturned corners
@@ -78,7 +89,19 @@ def lma_oquanchuong(A, L):
         A.add(cyl(0.5, 0.5, 0.05, 10), "dark_opening", R @ M(0, P0 + 2.05, PS / 2 + 0.01, pi / 2, 0, 0, 1, 1, 1))
     A.add(box(PS + 0.7, 0.35, PS + 0.7), trim, F @ M(0, P0 + PH + 0.17, 0))
     A.add(box(PS + 0.3, 0.3, PS + 0.3), plaster, F @ M(0, P0 + PH + 0.5, 0))
-    A.add(hip(PS - 0.2, PS - 0.2, 0.35, P0 + PH + 0.65), "tile_old", F)
+    # the pavilion's small tiled roof: its four corners curl up (đao), a gilt gourd on top
+    roof = mat_add("oqc_roof_tile", "#6e4a3a", 0.8, 0.0)
+    y0, c0 = P0 + PH + 0.65, (PS + 0.5) / 2
+
+    def sq(c, y, lift):
+        out = []
+        for k in range(4):
+            a = k * pi / 2
+            ca, sa = cos(a), sin(a)
+            out += [(c * (ca - sa), y + lift, c * (sa + ca)), (c * ca, y, c * sa)]  # a corner, then a mid-edge
+        return out
+    A.add(loft([sq(c0, y0, 0.45), sq(c0 * 0.75, y0 + 0.3, 0.2), sq(c0 * 0.25, y0 + 0.8, 0.0)]), roof, F, flat=True)
+    A.add(sphere(0.18, 8, 5), "gilt", F @ M(0, y0 + 0.98, 0))
     for sx in (-1, 1):  # the corner horns
         for sz in (-1, 1):
             c = (PS + 0.7) / 2

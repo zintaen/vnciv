@@ -20,8 +20,12 @@ from mathutils import Vector
 @landmark("lma_nhathocuabac", "hn", "Q1088224", note="Cửa Bắc church: ochre gable fronts with rose windows, fluted "
           "square bell tower with a flared cap, octagonal lantern over the crossing", ao_r=3.0, night="flood")
 def lma_nhathocuabac(A, L):
-    ochre = mat_add("cb_ochre", "#d99d1f", 0.85, 0.0)
-    ochre_d = mat_add("cb_ochre_shade", "#ad7a16", 0.85, 0.0)  # recesses, ribs, cornices
+    ochre = mat_add("cb_wall_ochre", "#d99d1f", 0.85, 0.0)  # (plaster detail in game)
+    ochre_d = mat_add("cb_trim_shade", "#ad7a16", 0.85, 0.0)  # recesses, ribs, cornices
+    roof_old = mat_add("cb_roof_tile_old", "#94452b", 0.8, 0.0)  # a second, older tile tone (nave, tower porch)
+    roof_dark = mat_add("cb_roof_tile_dark", "#7f3d27", 0.8, 0.0)  # the apse and the octagon's roofs
+    plinth = mat_add("cb_plinth_stone", "#8a8274", 0.9, 0.0)  # the grey granite-wash foot of the walls
+    court = mat_add("cb_courtyard_paving", "#b5ac99", 0.9, 0.0)
     roof = "tile_red"
     A.front = 3 * pi / 2  # the west front
 
@@ -47,9 +51,9 @@ def lma_nhathocuabac(A, L):
     def bx(w, h, d, x, y0, ym, col):  # a box: w along map x, d along map y, bottom at y0, centred on map x, ym
         A.add(box(w, h, d), col, M(x, y0 + h / 2, -ym))
 
-    def ridge(x0, x1, y0, y1, eave, top, ew=0.5, along_x=True):  # a gabled roof over a map rectangle
+    def ridge(x0, x1, y0, y1, eave, top, ew=0.5, along_x=True, col=None):  # a gabled roof over a map rectangle
         if along_x:
-            A.add(gable(y1 - y0, x1 - x0 + 2 * ew * 0.6, top - eave, ew, eave), roof, M((x0 + x1) / 2, 0, -(y0 + y1) / 2, 0, pi / 2, 0))
+            A.add(gable(y1 - y0, x1 - x0 + 2 * ew * 0.6, top - eave, ew, eave), col or roof, M((x0 + x1) / 2, 0, -(y0 + y1) / 2, 0, pi / 2, 0))
         else:
             A.add(gable(x1 - x0, y1 - y0 + 2 * ew * 0.6, top - eave, ew, eave), roof, M((x0 + x1) / 2, 0, -(y0 + y1) / 2))
 
@@ -98,14 +102,16 @@ def lma_nhathocuabac(A, L):
 
     # --- nave (west, x -25 … 0) with lean-to aisles; clerestory arcade -----------------------------------------------
     NX0, NX1, NH, NR = -25.0, 0.5, 13.0, 16.5
-    bx(NX1 - NX0, NH, 11.0, (NX0 + NX1) / 2, 0, 0.0, ochre)
-    ridge(NX0, NX1, -5.5, 5.5, NH, NR)
+    A.add(box(NX1 - NX0, NH, 11.0), ochre, M((NX0 + NX1) / 2, NH / 2, 0.0), bev=0.1)
+    ridge(NX0, NX1, -5.5, 5.5, NH, NR, col=roof_old)
     for s, yo in ((1, 8.6), (-1, -8.6)):
         bx(NX1 - NX0 - 1.0, 6.0, 3.1, (NX0 + NX1) / 2 + 0.5, 0, s * 7.05, ochre)
+        bx(NX1 - NX0 - 1.0, 0.9, 3.3, (NX0 + NX1) / 2 + 0.5, 0, s * 7.15, plinth)
         sec = [(s * 5.5, 8.6), (s * (yo + 0.6), 5.9), (s * (yo + 0.6), 6.2), (s * 5.5, 8.9)]
         A.add(loft([[(x, y, -yy) for yy, y in sec] for x in (NX0 + 0.5, NX1)]), roof)
         for k in range(10):  # the clerestory's small round-headed windows and the aisle windows below
             x = NX0 + 2.0 + k * 2.3
+            plate(arch(1.2, 2.5, 0.04), ochre_d, M(x, 9.15, -(s * 5.5), 0, side(s), 0))  # its surround
             plate(arch(0.8, 2.1), "dark_opening", M(x, 9.35, -(s * 5.5), 0, side(s), 0))
             if k % 2 == 0:
                 plate(arch(1.0, 2.6), "glass_blue", M(x + 1.0, 1.4, -(s * (yo - 0.02)), 0, side(s), 0))
@@ -116,7 +122,8 @@ def lma_nhathocuabac(A, L):
         bx(0.6, 6.4, 3.1, NX0 - 0.1, 0, s * 7.05, ochre_d)
 
     # --- the transept arms: south (gable onto the courtyard) and north; the chancel and apse --------------------------
-    bx(14.4, NH - 1.0, 32.3, 7.2, 0, 0.35, ochre)  # the crossing block between the arms (x 0 … 14.4)
+    A.add(box(14.4, NH - 1.0, 32.3), ochre, M(7.2, (NH - 1.0) / 2, -0.35), bev=0.1)  # the crossing block (x 0 … 14.4)
+    bx(14.6, 0.9, 32.5, 7.2, 0, 0.35, plinth)
     ridge(0.0, 14.4, -15.8, 16.5, NH - 1.0, 17.0, along_x=False)
     front(pi, 7.2, -15.8, 14.4, NH - 1.0, 17.0)
     front(0.0, 7.2, 16.5, 14.4, NH - 1.0, 17.0)
@@ -128,8 +135,9 @@ def lma_nhathocuabac(A, L):
     A.add(hip(7.0 + 1.0, 9.0 + 1.0, 2.5, 8.0), roof, M(16.6, 0, -19.5, 0, pi / 2, 0))
     ap = [(14.4, -9.4), (19.2, -9.4), (23.4, -2.6), (23.4, 2.1), (19.2, 6.0), (14.4, 6.0)]  # OSM's chancel and apse
     A.add(loft([[(x, 0.0, -y) for x, y in ap], [(x, 11.0, -y) for x, y in ap]]), ochre)
+    A.add(loft([[(x + 0.15 * (x > 15), 0.0, -y * 1.02) for x, y in ap], [(x + 0.15 * (x > 15), 0.9, -y * 1.02) for x, y in ap]]), plinth)
     A.add(loft([[(x + (0.4 if x > 15 else 0), 11.0, -y * 1.06) for x, y in ap],
-                [(14.4 + (x - 14.4) * 0.3, 14.5, -(-1.7 + (y + 1.7) * 0.2)) for x, y in ap]]), roof)
+                [(14.4 + (x - 14.4) * 0.3, 14.5, -(-1.7 + (y + 1.7) * 0.2)) for x, y in ap]]), roof_dark)
     for (x0, y0), (x1, y1) in zip(ap[1:4], ap[2:5]):
         xm, ym = (x0 + x1) / 2, (y0 + y1) / 2
         A.add(box(1.0, 3.0, 0.3), "glass_blue", M(xm, 4.5, -ym, 0, atan2(y1 - y0, x1 - x0), 0))
@@ -151,8 +159,16 @@ def lma_nhathocuabac(A, L):
 
     # --- the bell tower (OSM way/1286978679): a porch base, a tapering fluted shaft, the mid hood, belfry, flared cap
     tx, ty = -16.95, -14.2
-    bx(11.2, 5.0, 11.2, tx, 0, ty, ochre)
-    A.add(hip(12.6, 12.6, 1.6, 5.0), roof, M(tx, 0, -ty))
+    A.add(box(11.2, 5.0, 11.2), ochre, M(tx, 2.5, -ty), bev=0.1)
+    bx(11.4, 0.9, 11.4, tx, 0, ty, plinth)
+    A.add(hip(12.6, 12.6, 1.6, 5.0), roof_old, M(tx, 0, -ty))
+    # the paved courtyard south of the nave (as the photos show) and the white statue of Our Lady on its dark
+    # pedestal there (a simple, respectful form; placed by eye)
+    bx(24.0, 0.08, 6.0, 1.5, 0, -18.8, court)
+    bx(1.3, 2.4, 1.3, -3.0, 0, -19.5, "stone_dark")
+    A.add(cone(0.55, 1.5, 8), "white", M(-3.0, 3.15, 19.5))
+    A.add(capsule(0.3, 0.9, 8, 2), "white", M(-3.0, 4.2, 19.5))
+    A.add(sphere(0.22, 8, 4), "white", M(-3.0, 5.05, 19.5))
     for a in (0.0, pi / 2, pi, 3 * pi / 2):  # an arched porch opening on each face
         plate(arch(2.2, 3.9, 5.66, 5), "dark_opening", M(tx, 0, -ty, 0, a, 0))
     w0, w1, yb, yt = 7.0, 5.8, 5.0, 29.0

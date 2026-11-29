@@ -12,6 +12,7 @@
 # a tall blind arch), the side buttresses and windows, the pale grey render (the photo; not red brick) and the tile
 # colour (not visible in the photos used).
 from math import pi, radians
+from mathutils import Vector
 
 
 @landmark("lma_nhathohamlong", "hn", "Q1932222", note="Hàm Long church: pale Gothic front tower with a gable, clock "
@@ -19,6 +20,11 @@ from math import pi, radians
 def lma_nhathohamlong(A, L):
     wall = mat_add("hl_render", "#cfc8b8", 0.9, 0.0)
     trim = mat_add("hl_trim", "#ada594", 0.9, 0.0)
+    plinth = mat_add("hl_plinth_stone", "#8f897c", 0.9, 0.0)  # the darker foot of the walls
+    gate = mat_add("hl_gate_iron", "#1f3029", 0.5, 0.7)  # the dark green wrought-iron porch gate
+    paving = mat_add("hl_forecourt_paving", "#aaa395", 0.9, 0.0)
+    leaf = mat_add("hl_tree_leaf", "#47703a", 0.95, 0.0)
+    bark = mat_add("hl_tree_bark", "#5a4634", 0.95, 0.0)
     roof = "tile_old"
     b = radians(L["axis"][0])
     A.front = b
@@ -33,6 +39,15 @@ def lma_nhathohamlong(A, L):
         right = [(-w / 2 + w * cos(t), h - a + w * sin(t)) for t in (pi / 3 * k / n for k in range(n + 1))]
         return [(-w / 2, 0.0), (w / 2, 0.0)] + right + [(-x, y) for x, y in reversed(right[:-1])]
 
+    def plate(pts, col, T):
+        """One flat face (x-y points, counter-clockwise seen from +z) facing +z after T: no sides, no back."""
+        USED.setdefault(A.name, set()).add(col)
+        h = MAT[col][0]
+        o = len(A.V)
+        A.V.extend(tuple(T @ Vector((px, py, pz))) for px, py, pz in pts)
+        A.F.append(tuple(range(o, o + len(pts))))
+        A.fc.append(tuple(int(h[i:i + 2], 16) / 255 for i in (1, 3, 5))); A.ft.append(0); A.ff.append(True)
+
     def win(w, h, x, y, z, ry=0.0, col="glass_stained", fr=0.18):
         T = R @ M(x, y, z, 0, ry, 0)
         if fr:
@@ -44,7 +59,8 @@ def lma_nhathohamlong(A, L):
     x0 = -0.15  # the nave's middle (w 0.15)
     tx_ = 0.55  # the tower's middle (OSM: w -3.5 … 4.6)
     # --- nave (u -3 … 21.3), its side buttresses and lancets -----------------------------------------------------------
-    bx(16.1, 8.5, 24.3, x0, 0, 9.15, wall)
+    A.add(box(16.1, 8.5, 24.3), wall, R @ M(x0, 4.25, 9.15), bev=0.08)
+    bx(16.3, 0.9, 24.3, x0, 0, 9.15, plinth)
     A.add(gable(16.1, 24.3, 4.0, 0.5, 8.5), roof, R @ M(x0, 0, 9.15))
     for s in (-1, 1):
         for k in range(6):
@@ -62,9 +78,14 @@ def lma_nhathohamlong(A, L):
         win(0.9, 3.0, x0 + s * 6.0, 3.0, 21.4, col="glass_stained", fr=0.15)
         bx(0.7, 6.0, 0.7, tx_ + s * 4.6, 0, 24.9, trim)
         A.add(sphere(0.4, 8, 6), trim, R @ M(tx_ + s * 4.6, 6.4, 24.9))  # the finials either side of the porch
+        # a big shade tree either side of the front (the photos show them), trunk and two crowns
+        A.add(cyl(0.3, 0.4, 6.0, 6), bark, R @ M(tx_ + s * 10.0, 3.0, 27.0))
+        A.add(ico(3.6, 1), leaf, R @ M(tx_ + s * 10.0, 8.0, 27.0, 0, 0, 0, 1, 0.8, 1))
+        A.add(ico(2.6, 1), leaf, R @ M(tx_ + s * 9.0, 10.2, 26.0, 0, 0, 0, 1, 0.8, 1))
 
     # --- the sanctuary end (u -19.4 … -3): wider, with a chapel either side ---------------------------------------------
-    bx(21.7, 8.5, 16.4, 0.15, 0, -11.2, wall)
+    A.add(box(21.7, 8.5, 16.4), wall, R @ M(0.15, 4.25, -11.2), bev=0.08)
+    bx(21.9, 0.9, 16.6, 0.15, 0, -11.2, plinth)
     A.add(gable(21.7, 16.4, 4.6, 0.5, 8.5), roof, R @ M(0.15, 0, -11.2))
     for s, half in ((-1, 13.9), (1, 12.9)):
         cw = half - 10.8
@@ -78,7 +99,8 @@ def lma_nhathohamlong(A, L):
     # --- the front tower: door, three lancets, belfry, clock in a tall blind arch, gable and cross -------------------
     TZ0, TZ1, TW = 17.0, 24.6, 8.1
     tx = 0.55  # (OSM: w -3.5 … 4.6)
-    bx(TW, 14.5, TZ1 - TZ0, tx, 0, (TZ0 + TZ1) / 2, wall)
+    A.add(box(TW, 14.5, TZ1 - TZ0), wall, R @ M(tx, 7.25, (TZ0 + TZ1) / 2), bev=0.08)
+    bx(TW + 0.2, 0.9, TZ1 - TZ0 + 0.2, tx, 0, (TZ0 + TZ1) / 2, plinth)
     for s in (-1, 1):  # corner pilasters
         bx(0.8, 14.5, 0.4, tx + s * (TW / 2 - 0.4), 0, TZ1 + 0.2, trim)
     gab = [(-TW / 2 - 0.2, 14.5), (TW / 2 + 0.2, 14.5), (0.0, 17.0)]  # the gable: apex 17 m (Wikipedia's height)
@@ -104,3 +126,22 @@ def lma_nhathohamlong(A, L):
         win(0.8, 2.4, tx + s * (TW / 2 + 0.01), 10.5, (TZ0 + TZ1) / 2 + 1.5, ry=s * pi / 2, col="iron_dark", fr=0.12)
     bx(TW + 0.3, 0.35, TZ1 - TZ0 + 0.3, tx, 14.3, (TZ0 + TZ1) / 2, trim)
     bx(9.0, 0.3, 2.0, tx, 0, TZ1 + 1.0, "stone_light")  # the step
+    bx(14.0, 0.08, 6.0, tx, 0, TZ1 + 3.0, paving)
+    # the wrought-iron porch gate before the door (the photo's signature): posts with lantern tops, a cresting beam,
+    # an arched middle and close bars, all flat plates on both faces where thin
+    GZ = TZ1 + 1.9
+    for xp in (-4.0, -1.7, 1.7, 4.0):
+        bx(0.45, 5.6, 0.45, tx + xp, 0, GZ, gate)
+        A.add(cone(0.4, 0.9, 6), gate, R @ M(tx + xp, 6.05, GZ))
+    bx(8.4, 0.35, 0.2, tx, 5.2, GZ, gate)
+    for ry, dz in ((0.0, 0.11), (pi, -0.11)):
+        T = R @ M(tx, 0, GZ + dz, 0, ry, 0)
+        for k in range(23):
+            x = -3.85 + 7.7 * k / 22
+            if abs(x) < 1.5:
+                top = 3.6 + 1.0 * (1 - (x / 1.5) ** 2) ** 0.5
+            else:
+                top = 5.2
+            plate([(x - 0.03, 0.15, 0), (x + 0.03, 0.15, 0), (x + 0.03, top, 0), (x - 0.03, top, 0)], gate, T)
+        for y in (1.2, 2.6, 4.4):
+            plate([(-3.9, y, 0.01), (3.9, y, 0.01), (3.9, y + 0.08, 0.01), (-3.9, y + 0.08, 0.01)], gate, T)

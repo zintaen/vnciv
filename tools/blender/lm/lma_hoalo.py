@@ -14,11 +14,13 @@
           "MAISON CENTRALE gatehouse, tiled ranges behind", ao_r=2.5, night="flood")
 def lma_hoalo(A, L):
     ochre = mat_add("hoalo_ochre", "#dba52c", 0.9, 0.0)
-    plinth = mat_add("hoalo_plinth", "#2b2926", 0.85, 0.0)
+    plinth = mat_add("hoalo_plinth_render", "#2b2926", 0.85, 0.0)  # (a tarred, painted render, not stone)
+    stain = mat_add("hoalo_stain", "#9e7524", 0.95, 0.0)  # rain streaks and the damp line over the plinth
     band = mat_add("hoalo_band", "#efe3c2", 0.8, 0.0)
-    shard = mat_add("hoalo_shards", "#3d5a46", 0.25, 0.0)  # bottle glass
+    shard = mat_add("hoalo_shard_glass", "#3d5a46", 0.25, 0.0)  # bottle glass
     door = mat_add("hoalo_door", "#344a3c", 0.6, 0.0)
-    tile = mat_add("hoalo_tile", "#6a3b29", 0.75, 0.0)
+    tile = mat_add("hoalo_roof_tile", "#6a3b29", 0.75, 0.0)
+    tile_old = mat_add("hoalo_roof_tile_old", "#57342a", 0.8, 0.0)  # older, darker ranges
     a = radians(17.4)
     A.front = radians(107.4)
     R = M(0, 0, 0, 0, -a, 0)  # local x = w (toward the street, ESE), local -z = u (along the street, NNE)
@@ -26,11 +28,29 @@ def lma_hoalo(A, L):
     def blk(u0, u1, w0, w1, y0, y1, col, **kw):
         A.add(box(w1 - w0, y1 - y0, u1 - u0), col, R @ M((w0 + w1) / 2, (y0 + y1) / 2, -(u0 + u1) / 2), **kw)
 
-    def roof(u0, u1, w0, w1, y0, h):  # a hipped roof, ridge along u
-        A.add(hip(w1 - w0 + 0.8, u1 - u0 + 0.8, h, 0), tile, R @ M((w0 + w1) / 2, y0, -(u0 + u1) / 2))
+    def roof(u0, u1, w0, w1, y0, h, col=tile):  # a hipped roof, ridge along u
+        A.add(hip(w1 - w0 + 0.8, u1 - u0 + 0.8, h, 0), col, R @ M((w0 + w1) / 2, y0, -(u0 + u1) / 2))
+
+    def pw(u0, u1, w, y0, y1, col):  # a plate on a street face (looking +w): one quad, 4 vertices
+        from mathutils import Vector
+        USED.setdefault(A.name, set()).add(col)
+        h = MAT[col][0]
+        o = len(A.V)
+        A.V.extend(tuple(R @ Vector(p)) for p in ((w, y0, -u0), (w, y0, -u1), (w, y1, -u1), (w, y1, -u0)))
+        A.F.append((o, o + 1, o + 2, o + 3)); A.fc.append(tuple(int(h[i:i + 2], 16) / 255 for i in (1, 3, 5)))
+        A.ft.append(0); A.ff.append(True)
+
+    def weather(u0, u1, w, top):  # the damp line over the plinth and rain streaks under the parapet, every ~5 m
+        pw(u0, u1, w + 0.01, 0.9, 1.25, stain)
+        k = 0
+        while u0 + 1.3 + k * 4.7 < u1 - 0.8:
+            u = u0 + 1.3 + k * 4.7
+            wd = 0.35 + 0.25 * ((k * 7) % 3) / 2
+            pw(u, u + wd, w + 0.01, top - 0.9 - 0.5 * (k % 3), top, stain)
+            k += 1
 
     def shards(u0, u1, w, y):  # the glass shards along a parapet top and the wire on posts above them
-        n = max(1, int((u1 - u0) / 0.6))
+        n = max(1, int((u1 - u0) / 0.9))
         for k in range(n):
             u = u0 + (k + 0.5) * (u1 - u0) / n
             A.add(cone(0.12, 0.28, 3, k * 0.7), shard, R @ M(w, y + 0.12, -u))
@@ -39,23 +59,25 @@ def lma_hoalo(A, L):
         for dy in (0.45, 0.65):
             A.add(box(0.03, 0.03, u1 - u0), "iron_dark", R @ M(w, y + dy, -(u0 + u1) / 2))
 
-    def ranged(u0, u1, w0, w1, front=True):  # a two-storey range: ochre walls, black plinth, hipped roof to 6.4 m
+    def ranged(u0, u1, w0, w1, front=True, col=tile):  # two storeys: ochre walls, black plinth, hipped roof to 6.4 m
         blk(u0, u1, w0, w1, 0, 4.6, ochre)
         blk(u0 - 0.04, u1 + 0.04, w0 - 0.04, w1 + 0.04, 0, 0.9, plinth)
         blk(u0 - 0.15, u1 + 0.15, w0 - 0.15, w1 + 0.15, 4.45, 4.6, band)  # eave band
-        roof(u0, u1, w0, w1, 4.6, 1.8)  # top at 6.4 m (OSM)
+        roof(u0, u1, w0, w1, 4.6, 1.8, col)  # top at 6.4 m (OSM)
         if front:  # the street face carries the perimeter wall line: a parapet to 5.2 m, its shards and wire
             blk(u0, u1, w1 - 0.5, w1, 4.6, 5.2, ochre)
             blk(u0, u1, w1 - 0.55, w1 + 0.05, 5.2, 5.3, "stone_grey")
             shards(u0 + 0.3, u1 - 0.3, w1 - 0.25, 5.3)
-            for k in range(int((u1 - u0) / 4.0)):  # small high barred windows of the cells
+            weather(u0, u1, w1 + 0.04, 4.45)
+            for k in range(int((u1 - u0) / 4.0)):  # small high barred windows of the cells, a sill under each
                 u = u0 + 2.0 + k * 4.0
-                blk(u - 0.35, u + 0.35, w1, w1 + 0.04, 3.0, 3.8, "dark_opening")
+                pw(u - 0.35, u + 0.35, w1 + 0.06, 3.0, 3.8, "dark_opening")
+                pw(u - 0.45, u + 0.45, w1 + 0.05, 2.88, 3.0, band)
 
     ranged(-53.5, -15.1, -2.3, 6.4)  # the street range
-    ranged(3.5, 54.3, -2.0, 8.2)  # the long range north of the gatehouse
+    ranged(3.5, 54.3, -2.0, 8.2, col=tile_old)  # the long range north of the gatehouse
     ranged(54.3, 62.4, -6.1, 7.5)
-    ranged(-28.5, -16.8, -11.7, -2.3, front=False)  # the small west wing
+    ranged(-28.5, -16.8, -11.7, -2.3, front=False, col=tile_old)  # the small west wing
     ranged(3.5, 17.6, -6.7, -2.0, front=False)
     # the diagonal south-west wing (a parallelogram from the outline): extruded, a low hipped cap
     sw = [(-18.4, -51.0), (-35.0, -31.8), (-30.4, -28.4), (-16.3, -44.2)]
@@ -71,16 +93,20 @@ def lma_hoalo(A, L):
     blk(gu0 - 0.04, gu1 + 0.04, -6.24, 9.04, 0, 0.9, plinth)
     blk(gu0 - 0.2, gu1 + 0.2, -6.4, 9.2, 6.4, 6.75, band)  # cornice
     roof(gu0, gu1, -6.2, 6.0, 6.75, 1.9)
-    blk(gc - 4.6, gc + 4.6, 7.6, 9.4, 0, 7.0, ochre)  # the gate frontispiece, proud of the wall
+    weather(gu0, gc - 4.7, 9.04, 6.4)
+    weather(gc + 4.7, gu1, 9.04, 6.4)
+    blk(gc - 4.6, gc + 4.6, 7.6, 9.4, 0, 7.0, ochre, bev=0.06)  # the gate frontispiece, proud of the wall
     blk(gc - 4.7, gc + 4.7, 7.55, 9.45, 0, 1.0, plinth)
     for s in (-1, 1):  # its pilasters
-        blk(gc + s * 4.1 - 0.4, gc + s * 4.1 + 0.4, 9.4, 9.6, 0.9, 6.6, band)
+        blk(gc + s * 4.1 - 0.4, gc + s * 4.1 + 0.4, 9.4, 9.6, 0.9, 6.6, band, bev=0.04)
+        pw(gc + s * 4.1 - 0.4, gc + s * 4.1 + 0.4, 9.61, 0.9, 1.4, stain)  # splash dirt on the pilaster foot
     blk(gc - 3.3, gc + 3.3, 9.4, 9.62, 5.15, 6.05, band)  # the band lettered MAISON CENTRALE
     for k, ch in enumerate("MAISON CENTRALE"):  # the letters as plain dark blocks (no glyphs)
         if ch != " ":
             u = gc - 2.9 + k * 5.8 / 14
-            blk(u - 0.13, u + 0.13, 9.62, 9.66, 5.35, 5.85, "black")
-    blk(gc - 4.9, gc + 4.9, 7.4, 9.75, 7.0, 7.3, band)  # cornice
+            pw(u - 0.13, u + 0.13, 9.63, 5.35, 5.85, "black")
+    blk(gc - 4.9, gc + 4.9, 7.4, 9.75, 7.0, 7.3, band, bev=0.05)  # cornice
+    pw(gc - 4.6, gc + 4.6, 9.41, 6.6, 7.0, stain)  # the dark band of run-off under it
     blk(gc - 2.6, gc + 2.6, 7.6, 9.5, 7.3, 7.6, ochre)  # the stepped pediment
     blk(gc - 1.4, gc + 1.4, 7.6, 9.5, 7.6, 7.9, ochre)
     gw, gh = 3.6, 4.6
@@ -92,5 +118,7 @@ def lma_hoalo(A, L):
         blk(gc + s * (gw / 2 + 0.15) - 0.15, gc + s * (gw / 2 + 0.15) + 0.15, 9.4, 9.6, gh - gw / 2 - 0.25, gh - gw / 2, band)
     for s in (-1, 1):  # the gatehouse's barred windows either side of the frontispiece
         for u in (gc + s * 6.6,):
-            blk(u - 0.5, u + 0.5, 9.0, 9.04, 2.4, 3.9, "dark_opening")
-            blk(u - 0.5, u + 0.5, 9.0, 9.04, 4.6, 5.6, "dark_opening")
+            pw(u - 0.5, u + 0.5, 9.06, 2.4, 3.9, "dark_opening")
+            pw(u - 0.5, u + 0.5, 9.06, 4.6, 5.6, "dark_opening")
+            for k in range(4):  # their bars
+                pw(u - 0.36 + k * 0.24 - 0.025, u - 0.36 + k * 0.24 + 0.025, 9.08, 2.4, 3.9, "iron_dark")

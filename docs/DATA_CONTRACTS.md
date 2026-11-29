@@ -1768,7 +1768,14 @@ copyright}, stats, landmarks: [row]}`, rows by fame (descending):
 * Tier-A models: `tools/blender/vnkit_lm.py` runs `tools/blender/lm_<scene>.py` (each `@landmark(name, scene, wikidata
   or name)`, dimensions cited in the module), packs `lma-<scene>.glb.gz` listed first in kit.json `scenes`; kit.json
   assets carry `landmark: {scene, key, id, front}`, `materials: {name: [hex, roughness, metalness]}` (named PBR
-  materials, also in the .blend), `lod: 0`, `night` ("flood" = lit at night where the real one is).
+  materials, also in the .blend), `lod: 0`, `night` ("flood" = lit at night where the real one is). Models may also
+  live one per file in `tools/blender/lm/<asset>.py`. Optional `landmark.site: [OSM ref, width m]` (ground the model
+  brings beyond its outline, an islet or a bridge inside the square: the size test allows it) and
+  `landmark.deck: [h, x0, y0, x1, y1…]`. GLB node extras carry `groups: [[first index, count, class]…]` (triangles
+  sorted by surface class: 0 plain, 1 plaster, 2 tiles, 3 paving, 4 grass, 5 glass, from the material name; the world
+  draws each with that detail texture, uv in metres by box projection), `hide: [[x, y…]…]` (scene blocks whose middle
+  lies inside are dropped), `deck` (the world lifts rails and trains onto it, easing 40 m past its ends) and `night`.
+  The Tháp Rùa row's model replaces the kit's stylised `lm_thaprua`.
 
 ### cities.js (client loader, ES module, no side effects until called)
 

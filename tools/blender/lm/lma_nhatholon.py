@@ -21,11 +21,20 @@ from mathutils import Vector
 @landmark("lma_nhatholon", "hn", "Q1923783", note="St Joseph's Cathedral: twin square bell towers with arcaded tops, "
           "pointed portals, round window, clock and stone cross", ao_r=3.0, night="flood")
 def lma_nhatholon(A, L):
-    stone = mat_add("ntl_stone", "#807d77", 0.9, 0.0)  # the weathered grey render
-    trim = mat_add("ntl_trim", "#64615c", 0.9, 0.0)  # bands, frames, buttresses (darker with age)
+    stone = mat_add("ntl_wall_render", "#807d77", 0.9, 0.0)  # the weathered grey render (plaster detail in game)
+    trim = mat_add("ntl_trim_band", "#64615c", 0.9, 0.0)  # bands, frames, buttresses (darker with age)
     stain = mat_add("ntl_stain", "#56534e", 0.95, 0.0)  # the dark weathering streaks under the bands
     louvre = mat_add("ntl_louvre", "#35332f", 0.8, 0.0)
-    roof = mat_add("ntl_roof", "#b28174", 0.75, 0.0)  # OSM roof:colour
+    slat = mat_add("ntl_louvre_slat", "#57534c", 0.8, 0.0)  # the belfry louvres' boards
+    roof = mat_add("ntl_roof_tile", "#b28174", 0.75, 0.0)  # OSM roof:colour
+    roof_old = mat_add("ntl_roof_tile_old", "#8c6458", 0.8, 0.0)  # older, darker tile runs
+    ridge_t = mat_add("ntl_roof_tile_ridge", "#6e4c42", 0.8, 0.0)
+    plinth = mat_add("ntl_plinth_stone", "#5b5852", 0.9, 0.0)  # the darker, damp foot of the walls
+    paving = mat_add("ntl_forecourt_paving", "#a29c90", 0.9, 0.0)
+    door = mat_add("ntl_door_wood", "#4a2f20", 0.65, 0.0)
+    panel = mat_add("ntl_door_panel_wood", "#61402b", 0.65, 0.0)
+    iron = mat_add("ntl_fence_iron", "#24272a", 0.5, 0.7)
+    hedge = mat_add("ntl_hedge", "#3f6a35", 0.95, 0.0)
     b = radians(L["axis"][0])
     A.front = b
     R = frame(b)  # local: +z = toward the facade (u), x = -w (w: right of the bearing)
@@ -67,19 +76,53 @@ def lma_nhatholon(A, L):
     def pin(r, h, x, y, z, col=trim):  # a small square pinnacle
         A.add(cone(r, h, 4, pi / 4), col, R @ M(x, y + h / 2, z))
 
+    def louvres(w, h, x, y, z, ry, storey):
+        """A lancet's stone mullion, and in the two belfry storeys four louvre boards across it (flat plates)."""
+        T = R @ M(x, y, z, 0, ry, 0)
+        hs = h - w * 0.87  # (the arch springs here)
+        plate([(-0.06, 0.0, 0.1), (0.06, 0.0, 0.1), (0.06, hs + 0.3, 0.1), (-0.06, hs + 0.3, 0.1)], trim, T)
+        if storey >= 2:
+            for k in range(4):
+                yy = 0.5 + k * (hs - 0.6) / 3.5
+                plate([(-w / 2, yy, 0.09), (w / 2, yy, 0.09), (w / 2, yy + 0.16, 0.09), (-w / 2, yy + 0.16, 0.09)], slat, T)
+
     ZF, ZB = 30.8, 25.1  # the towers' front and back (OSM)
+    NW, AW = 4.9, 10.4  # nave half width, aisle outer half width
     TW, CW = 6.6, 7.6  # tower and middle widths
     TH, BANDS = 29.3, (6.6, 12.8, 18.3, 24.0, 29.3)
 
     # --- front steps ----------------------------------------------------------------------------------------------
     for k in range(3):
         bx(2 * TW + CW + 1.0 - k * 0.6, 0.3 * (k + 1), 2.4 - k * 0.7, 0, 0, ZF + 1.2 - k * 0.35, "stone_light")
+    # the forecourt: paving to the railing, the iron railing with its gate gap, two clipped bushes by the steps, and
+    # the white Regina Pacis statue on its dark pedestal to the right of the portal (as the photos show; placed by eye)
+    FZ = ZF + 7.5
+    bx(2 * AW + 2.0, 0.08, FZ - ZF - 2.4, 0, 0, (ZF + 2.4 + FZ) / 2, paving)
+    for s in (-1, 1):
+        x0, x1 = s * 2.2, s * (AW + 1.0)
+        bx(abs(x1 - x0), 0.08, 0.08, (x0 + x1) / 2, 1.1, FZ, iron)
+        bx(abs(x1 - x0), 0.08, 0.08, (x0 + x1) / 2, 0.25, FZ, iron)
+        bx(abs(x1 - x0), 0.35, 0.3, (x0 + x1) / 2, 0, FZ, plinth)
+        n = int(abs(x1 - x0) / 0.45)
+        for k in range(n + 1):  # the railing's bars (flat plates, both faces)
+            x = x0 + (x1 - x0) * k / n
+            for ry in (0.0, pi):
+                plate([(-0.025, 0.35, 0), (0.025, 0.35, 0), (0.025, 1.45, 0), (-0.025, 1.45, 0)], iron, R @ M(x, 0, FZ, 0, ry, 0))
+        bx(0.5, 1.7, 0.5, s * 2.2, 0, FZ, plinth)  # the gate piers
+        A.add(ico(1.0, 1), hedge, R @ M(s * 5.6, 1.0, ZF + 3.3, 0, 0, 0, 1, 0.85, 1))
+        A.add(cyl(0.55, 0.45, 0.6, 8), "stone_light", R @ M(s * 5.6, 0.3, ZF + 3.3))
+    bx(1.5, 3.4, 1.5, 4.4, 0, ZF + 4.2, plinth)
+    bx(1.8, 0.3, 1.8, 4.4, 3.4, ZF + 4.2, "stone_light")
+    A.add(cone(0.65, 1.7, 8), "white", R @ M(4.4, 4.55, ZF + 4.2))
+    A.add(capsule(0.34, 1.1, 8, 2), "white", R @ M(4.4, 5.9, ZF + 4.2))
+    A.add(sphere(0.24, 8, 4), "white", R @ M(4.4, 6.85, ZF + 4.2))
 
     # --- the two towers -----------------------------------------------------------------------------------------------
     for s in (-1, 1):
         cx = s * (CW / 2 + TW / 2)
         zc, dz = (ZF + ZB) / 2, ZF - ZB
-        bx(TW, TH, dz, cx, 0, zc, stone)
+        A.add(box(TW, TH, dz), stone, R @ M(cx, TH / 2, zc), bev=0.08)
+        bx(TW + 0.24, 1.1, dz + 0.24, cx, 0, zc, plinth)
         for yb in BANDS[:-1]:  # string courses
             bx(TW + 0.3, 0.35, dz + 0.3, cx, yb - 0.15, zc, trim)
         bx(TW + 0.5, 0.45, dz + 0.5, cx, TH - 0.2, zc, trim)  # cornice
@@ -115,7 +158,9 @@ def lma_nhatholon(A, L):
                 bx(dep, y1 - y0, 0.9, sx + s * dep / 2, y0, bzp, trim)
         # windows: the side door and a lancet below, three lancets on each storey above (front and outer side); on all
         # four faces in the two belfry storeys
-        win(1.9, 4.8, cx + s * 0.6, 0.0, ZF, col="wood_dark")
+        win(1.9, 4.8, cx + s * 0.6, 0.0, ZF, col=door)
+        for py in (0.5, 2.1):
+            plate([(-0.75, py, 0.1), (0.75, py, 0.1), (0.75, py + 1.2, 0.1), (-0.75, py + 1.2, 0.1)], panel, R @ M(cx + s * 0.6, 0, ZF))
         win(0.8, 3.2, cx - s * 1.9, 2.0, ZF)
         for i, (y0, y1) in enumerate(zip(BANDS[:-1], BANDS[1:])):
             h = (y1 - y0) - 1.6
@@ -128,11 +173,14 @@ def lma_nhatholon(A, L):
                     t = k * span / 3.4
                     if ry == 0.0:
                         win(w, h, cx + t, y0 + 0.8, ZF)
+                        louvres(w, h, cx + t, y0 + 0.8, ZF, 0.0, i)
                     elif ry == pi:
                         win(w, h, cx - t, y0 + 0.8, ZB, ry=pi)
+                        louvres(w, h, cx - t, y0 + 0.8, ZB, pi, i)
                     else:  # a side face: x = cx ± TW/2, along z
                         sgn = 1 if ry > 0 else -1
                         win(w * 0.9, h, cx + sgn * TW / 2, y0 + 0.8, zc - sgn * 0 + t, ry=ry)
+                        louvres(w * 0.9, h, cx + sgn * TW / 2, y0 + 0.8, zc + t, ry, i)
 
     # --- weathering: dark streaks running down from each band (the grey, rain-stained render is the signature look)
     import random
@@ -155,9 +203,10 @@ def lma_nhatholon(A, L):
 
     # --- the middle bay: portal, arcade, round window, niche row, clock, gable and cross -----------------------------
     zc = (ZF + ZB) / 2
-    bx(CW, 19.0, ZF - ZB, 0, 0, zc, stone)
+    A.add(box(CW, 19.0, ZF - ZB), stone, R @ M(0, 9.5, zc), bev=0.08)
     for yb in (8.4, 11.4, 15.0, 18.8):
         bx(CW, 0.3, ZF - ZB + 0.2, 0, yb, zc, trim)
+    bx(CW + 0.2, 1.1, ZF - ZB + 0.2, 0, 0, zc, plinth)
     gab = [(-CW / 2, 19.0), (CW / 2, 19.0), (0.0, 22.5)]  # the front gable, stepped back on the wall
     A.add(loft([[(x, y, ZF - 0.6) for x, y in gab], [(x, y, ZF) for x, y in gab]]), stone, R)
     A.add(loft([[(x * 1.06, y + 0.25, ZF - 0.7) for x, y in gab], [(x * 1.06, y + 0.25, ZF + 0.1) for x, y in gab]]), trim,
@@ -170,7 +219,17 @@ def lma_nhatholon(A, L):
     # the portal: a deep stepped arch (two frames) and the wooden doors
     win(5.6, 8.6, 0, 0.0, ZF + 0.05, col=trim, frame_w=0.0, d=0.35)
     win(4.6, 8.0, 0, 0.0, ZF + 0.2, col=stone, frame_w=0.0, d=0.3)
-    win(3.4, 7.2, 0, 0.0, ZF + 0.35, col="wood_dark", frame_w=0.0, d=0.25)
+    win(3.4, 7.2, 0, 0.0, ZF + 0.35, col=door, frame_w=0.0, d=0.25)
+    for sx_ in (-0.85, 0.85):  # the portal's two leaves: raised panels, and the carved tympanum
+        for py in (0.6, 2.4):
+            plate([(sx_ - 0.6, py, ZF + 0.66), (sx_ + 0.6, py, ZF + 0.66), (sx_ + 0.6, py + 1.5, ZF + 0.66), (sx_ - 0.6, py + 1.5, ZF + 0.66)], panel, R)
+    disc(0.75, 0, 5.6, ZF + 0.6, panel, d=0.06, seg=10)
+    for k in range(6):
+        a = k * pi / 3
+        disc(0.32, sin(a) * 0.7, 5.6 + cos(a) * 0.7, ZF + 0.6, panel, d=0.07, seg=6)
+    for sx_ in (-1, 1):  # slim columns in the portal's jambs
+        A.add(cyl(0.16, 0.16, 5.2, 6), trim, R @ M(sx_ * 2.55, 2.6, ZF + 0.32))
+        A.add(cyl(0.16, 0.16, 4.6, 6), trim, R @ M(sx_ * 2.05, 2.3, ZF + 0.45))
     for k in range(7):  # the arcade over the portal
         win(0.55, 2.0, -2.7 + k * 0.9, 8.9, ZF, frame_w=0.12)
     disc(1.75, 0, 13.1, ZF, trim, d=0.08)  # the round window: frame, dark glass, tracery hub
@@ -190,16 +249,30 @@ def lma_nhatholon(A, L):
 
     # --- nave, aisles, transept, apse ---------------------------------------------------------------------------------
     NZ0, NZ1 = -24.0, ZB  # the nave from the apse to the towers
-    NW, AW = 4.9, 10.4  # nave half width, aisle outer half width
     nl = NZ1 - NZ0
     nz = (NZ0 + NZ1) / 2
     bx(2 * NW, 15.0, nl, 0, 0, nz, stone)
     A.add(gable(2 * NW, nl, 3.9, 0.4, 15.0), roof, R @ M(0, 0, nz))
+    bx(0.45, 0.3, nl, 0, 18.85, nz, ridge_t)  # the ridge tiles
+    for s in (-1, 1):  # older tile runs on the nave roof
+        for f0, f1 in ((0.05, 0.22), (0.4, 0.5), (0.72, 0.9)):
+            za, zb = NZ0 + nl * f0, NZ0 + nl * f1
+            e, t = (s * (NW + 0.4), 15.0 + 0.04), (s * 0.3, 18.9 - 0.3 * 3.9 / (NW + 0.4) + 0.04)
+            pts = [(e[0], e[1], za), (e[0], e[1], zb), (t[0], t[1], zb), (t[0], t[1], za)]
+            plate(pts if s < 0 else pts[::-1], roof_old, R)
     for s in (-1, 1):
         for z0, z1 in ((NZ0, -4.5), (1.3, NZ1)):  # the aisles either side of the transept
             zl, zm = z1 - z0, (z0 + z1) / 2
             xm = s * (NW + AW) / 2
             bx(AW - NW, 8.5, zl, xm, 0, zm, stone)
+            bx(AW - NW + 0.2, 1.0, zl, xm + s * 0.1, 0, zm, plinth)
+            # two or three runs of older tile along the aisle roof
+            for k, (f0, f1) in enumerate(((0.1, 0.3), (0.55, 0.7))):
+                za, zb = z0 + zl * f0, z0 + zl * f1
+                top = lambda x: 12.9 - (x - NW) / (AW + 0.4 - NW) * 4.4 + 0.05  # noqa: E731 (the aisle roof's top)
+                p0, p1 = (s * (NW + 0.3), top(NW + 0.3)), (s * (AW + 0.3), top(AW + 0.3))
+                pts = [(p1[0], p1[1], za), (p1[0], p1[1], zb), (p0[0], p0[1] + 0.1, zb), (p0[0], p0[1] + 0.1, za)]
+                plate(pts if s < 0 else pts[::-1], roof_old, R)
             sec = [(s * NW, 12.6), (s * (AW + 0.4), 8.2), (s * (AW + 0.4), 8.5), (s * NW, 12.9)]
             A.add(loft([[(x, y, z0) for x, y in sec], [(x, y, z1) for x, y in sec]]), roof, R)
             nb = max(2, round(zl / 5.0))
@@ -215,6 +288,7 @@ def lma_nhatholon(A, L):
     # the transept: across the nave, gabled ends with a tall window
     TZ0, TZ1 = -4.5, 1.3
     bx(2 * AW + 0.2, 15.0, TZ1 - TZ0, 0, 0, (TZ0 + TZ1) / 2, stone)
+    bx(2 * AW + 0.4, 1.0, TZ1 - TZ0 + 0.2, 0, 0, (TZ0 + TZ1) / 2, plinth)
     A.add(gable(TZ1 - TZ0, 2 * AW + 0.2, 3.9, 0.4, 15.0), roof, R @ M(0, 0, (TZ0 + TZ1) / 2, 0, pi / 2, 0))
     for s in (-1, 1):
         win(2.0, 7.5, s * (AW + 0.12), 3.0, (TZ0 + TZ1) / 2, ry=s * pi / 2, col="glass_stained", frame_w=0.3)
@@ -226,6 +300,7 @@ def lma_nhatholon(A, L):
     # the apse: a half-polygon behind the nave (OSM outline), walls to 12 m and a hipped roof
     ap = [(7.6, -24.0), (7.1, -29.4), (3.6, -34.5), (-3.6, -34.5), (-7.1, -29.4), (-7.6, -24.0)]
     A.add(loft([[(x, 0, z) for x, z in ap], [(x, 12.0, z) for x, z in ap]]), stone, R)
+    A.add(loft([[(x * 1.03, 0, z - 0.1 * (z < -24.5)) for x, z in ap], [(x * 1.03, 1.0, z - 0.1 * (z < -24.5)) for x, z in ap]]), plinth, R)
     A.add(loft([[(x * 1.05, 12.0, z - 0.3 * (z < -24.5)) for x, z in ap],
                 [(x * 0.08, 17.6, -24.0 + (z + 24.0) * 0.12) for x, z in ap]]), roof, R)
     bx(2 * 0.9 * 7.6, 0.4, 0.6, 0, 11.8, -24.0, trim)

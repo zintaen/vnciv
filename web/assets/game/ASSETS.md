@@ -46,7 +46,7 @@ with the landmark pack for hcm, hn and dn only (kit.json "scenes"); see "G1.7 bi
 Rebuild: `blender -b --factory-startup -P tools/blender/vnkit.py` (all packs, ~3 s; `-- trees people` for some), then
 `node web/js/ext/game/assets.test.mjs`.
 
-## Assets (mirrors kit.json; total 1697 kB)
+## Assets (mirrors kit.json; total 1727 kB)
 
 
 ### `animals` — animals.glb.gz, 24.1 kB (5 assets)
@@ -97,28 +97,28 @@ Rebuild: `blender -b --factory-startup -P tools/blender/vnkit.py` (all packs, ~3
 |---|---|---|---|---|
 | `lma_dinhdoclap` | 100.6×26.0×101.7 | 8600 | — | Independence Palace: stone bamboo-node screens, slab floors, roof terrace |
 
-### `lma-hn` — lma-hn.glb.gz, 804.2 kB (18 assets)
+### `lma-hn` — lma-hn.glb.gz, 834.5 kB (18 assets)
 
 | asset | size x×y×z m | tris | paints | what |
 |---|---|---|---|---|
 | `lma_cotco_hn` | 47.4×41.8×47.4 | 4204 | — | Flag Tower of Hanoi: three stepped bases, octagonal shaft, lantern, flag |
-| `lma_bacbophu` | 32.0×20.1×52.0 | 5424 | — | Tonkin Palace: mansard central pavilion, arcaded two-storey wings, porch with terrace |
-| `lma_baotangcachmang` | 96.7×21.4×107.1 | 2496 | — | Museum of the Revolution (old customs house): yellow two-storey perimeter block, hip roofs, pedimented entrance |
-| `lma_baotanglichsu` | 81.2×29.0×136.3 | 4880 | — | National Museum of History (Louis Finot): octagonal hall with three-layer roof, two-layer gallery roofs on brackets |
+| `lma_bacbophu` | 40.3×20.8×53.5 | 1960 | — | Tonkin Palace: long yellow facade on Ngô Quyền, green windows, pediment, mansard, balustraded parapet, glazed marquise |
+| `lma_baotangcachmang` | 96.7×21.4×107.1 | 2410 | — | Museum of the Revolution (old customs house): yellow two-storey perimeter block, hip roofs, pedimented entrance |
+| `lma_baotanglichsu` | 81.2×29.0×136.3 | 4208 | — | National Museum of History (Louis Finot): octagonal hall with three-layer roof, two-layer gallery roofs on brackets |
 | `lma_baotangphunu` | 52.1×22.0×55.7 | 900 | — | Vietnamese Women's Museum: five-storey white block with a glazed entrance and fins, lower rear block (massing) |
-| `lma_dongxuan` | 179.7×18.1×141.0 | 3832 | — | Đồng Xuân market: the five-gable front with lattice arches and pier pavilions, tiled roofs, the 1994 halls behind with the roof sign |
-| `lma_hoalo` | 61.3×8.7×115.3 | 2192 | — | Hỏa Lò prison relic: ochre street wall with glass shards and wire, the MAISON CENTRALE gatehouse, tiled ranges behind |
-| `lma_longbien` | 662.0×22.7×290.1 | 7954 | — | Long Biên Bridge: humped steel cantilever trusses on stone piers, track in the middle, motorbike lanes outside (the part in the scene) |
-| `lma_ngocson` | 44.0×13.8×55.0 | 8316 | — | Ngoc Son Temple: three halls with curved roofs, Đắc Nguyệt gate, on its islet |
-| `lma_nhahatlon` | 87.9×34.4×55.7 | 5116 | — | Hanoi Opera House: domed front pavilions, columned arched front, pediment, slate mansards, stage-house gable |
-| `lma_nhathocuabac` | 51.0×33.0×44.0 | 2704 | — | Cửa Bắc church: ochre gable fronts with rose windows, fluted square bell tower with a flared cap, octagonal lantern over the crossing |
-| `lma_nhathohamlong` | 35.3×19.2×48.6 | 2580 | — | Hàm Long church: pale Gothic front tower with a gable, clock and lancets over the door; nave and wider sanctuary |
-| `lma_nhatholon` | 66.0×33.0×48.1 | 4500 | — | St Joseph's Cathedral: twin square bell towers with arcaded tops, pointed portals, round window, clock and stone cross |
-| `lma_oquanchuong` | 12.0×10.9×19.6 | 1224 | — | Ô Quan Chưởng city gate: three arches, brick wings with lattice parapets, the watch pavilion over the main arch |
-| `lma_quansu` | 79.3×16.0×74.9 | 6198 | — | Quán Sứ pagoda: three-tier tam quan gate on the street, brick yard, square main hall on a platform with a red-columned gallery and two-tier curved roof |
-| `lma_thapbut` | 10.3×12.3×10.4 | 1656 | — | Pen Tower: five-tier stone tower with a brush tip on its rock mound |
-| `lma_thaprua` | 22.2×9.7×26.4 | 5346 | — | Turtle Tower: four-level tower with pointed arches on its islet |
-| `lma_thehuc` | 51.2×7.2×17.4 | 5070 | — | The Huc Bridge: red arched wooden bridge of 15 spans, and the Đài Nghiên gate |
+| `lma_dongxuan` | 179.7×18.1×141.0 | 3848 | — | Đồng Xuân market: the five-gable front with lattice arches and pier pavilions, tiled roofs, the 1994 halls behind with the roof sign |
+| `lma_hoalo` | 61.3×8.7×115.3 | 1822 | — | Hỏa Lò prison relic: ochre street wall with glass shards and wire, the MAISON CENTRALE gatehouse, tiled ranges behind |
+| `lma_longbien` | 662.0×22.7×290.1 | 8794 | — | Long Biên Bridge: humped steel cantilever trusses on stone piers, track in the middle, motorbike lanes outside (the part in the scene) |
+| `lma_ngocson` | 44.0×13.8×57.1 | 10156 | — | Ngoc Son Temple: three halls with curved roofs, Đắc Nguyệt gate, on its islet |
+| `lma_nhahatlon` | 94.1×34.4×61.4 | 5587 | — | Hanoi Opera House: domed front pavilions, giant Ionic columns, balustrades, pediment, slate mansards, stage-house gable |
+| `lma_nhathocuabac` | 51.0×33.0×45.3 | 3086 | — | Cửa Bắc church: ochre gable fronts with rose windows, fluted square bell tower with a flared cap, octagonal lantern over the crossing |
+| `lma_nhathohamlong` | 41.5×19.2×54.4 | 3048 | — | Hàm Long church: pale Gothic front tower with a gable, clock and lancets over the door; nave and wider sanctuary |
+| `lma_nhatholon` | 70.8×33.0×51.2 | 5898 | — | St Joseph's Cathedral: twin square bell towers with arcaded tops, pointed portals, round window, clock and stone cross |
+| `lma_oquanchuong` | 12.0×11.6×19.6 | 1516 | — | Ô Quan Chưởng city gate: three arches, brick wings with lattice parapets, the watch pavilion over the main arch |
+| `lma_quansu` | 79.3×17.0×74.9 | 4464 | — | Quán Sứ pagoda: tam quan gate with the bell storey's round window, paved yard with bronze urns, square main hall on a stepped platform with a yellow-pillared gallery and two-tier curved roof |
+| `lma_thapbut` | 45.1×12.3×25.1 | 1968 | — | Pen Tower: five-tier stone tower with a brush tip on its rock mound |
+| `lma_thaprua` | 22.2×9.7×26.4 | 5450 | — | Turtle Tower: four-level tower with pointed arches on its islet |
+| `lma_thehuc` | 51.2×7.2×17.4 | 4334 | — | The Huc Bridge: red arched wooden bridge of 15 spans, and the Đài Nghiên gate |
 
 ### `midrise` — midrise.glb.gz, 22.1 kB (12 assets)
 

@@ -26,7 +26,7 @@
 def lma_longbien(A, L):
     iron = mat_add("longbien_iron", "#6b4434", 0.65, 0.5)  # rust-brown over old grey paint
     iron_d = mat_add("longbien_iron_dark", "#4f362b", 0.7, 0.5)
-    lane = mat_add("longbien_lane", "#8e8a82", 0.9, 0.0)  # the concrete road decks (OSM surface=concrete)
+    lane = mat_add("longbien_lane_concrete", "#8e8a82", 0.9, 0.0)  # the concrete road decks (OSM surface=concrete)
     B = radians(67.2173)  # the axis bearing (OSM)
     S_MAX = 711.0  # the square's north edge (y 1500) at the deck's outer corner
     G = M(0, 0, 0, 0, pi / 2 - B, 0) @ M(0, 0, -3.45)  # local: x along the axis, z to its right, centred on the track
@@ -127,16 +127,27 @@ def lma_longbien(A, L):
         while u < u1:  # posts (every 10 m: the mesh panels between them are left out)
             A.add(rod(1.15, 0.1, 0.1), iron, G @ M(u, DECK + 0.5, zr, 0, 0, pi / 2))
             u += 10.0
+        u = u0 + 20.0
+        while u < u1:  # lamp posts on the lanes' outer rail, every 50 m, staggered (estimated spacing)
+            A.add(rod(5.0, 0.14, 0.14), iron_d, G @ M(u + sd * 12, DECK + 2.5, zr, 0, 0, pi / 2))
+            A.add(rod(0.6, 0.35, 0.35), "white", G @ M(u + sd * 12, DECK + 5.2, zr, 0, 0, pi / 2))  # the lantern
+            u += 50.0
     # stone piers with cutwaters (pointed up- and downstream, across the bridge) up to the bottom chord
+    pier_s = mat_add("longbien_pier_stone", "#9d978a", 0.9, 0.0)  # grey ashlar
+    pier_d = mat_add("longbien_pier_stone_dark", "#6f695f", 0.95, 0.0)
+    pier_c = mat_add("longbien_pier_stone_cap", "#c2bcae", 0.85, 0.0)
     py = DECK - 1.2
     for p in piers:
         if p > S_MAX:
             break
         h, w = 2.5, 7.5
         plan = [(-h, -w), (-h * 0.2, -w - 2.4), (h * 0.2, -w - 2.4), (h, -w), (h, w), (h * 0.2, w + 2.4), (-h * 0.2, w + 2.4), (-h, w)]
-        A.add(prism(plan, py + 1.0, -1.0), "stone_grey", G @ M(p, 0, 0))
+        A.add(prism(plan, py + 1.0, -1.0), pier_s, G @ M(p, 0, 0))
+        base = [(x * 1.06, z * 1.02) for x, z in plan]
+        A.add(prism(base, 2.6, -1.0), pier_d, G @ M(p, 0, 0))  # the darker, water-stained foot course
+        A.add(prism(base, 0.25, py * 0.55), pier_d, G @ M(p, 0, 0))  # a string course
         top = [(x * 1.12, z * 1.04) for x, z in plan]
-        A.add(prism(top, 0.6, py), "stone_light", G @ M(p, 0, 0))  # the cap stone
+        A.add(prism(top, 0.6, py), pier_c, G @ M(p, 0, 0))  # the cap stone
     A.site = ("OSM way/874082896 (deck outline), way/28366870 (track)", S_MAX)
     x0, y0 = -cos(B) * 3.45, sin(B) * 3.45  # the track (map frame, from the row's x, y): trains and rails ride the deck
     A.deck = (DECK, [(x0, y0), (x0 + sin(B) * S_MAX, y0 + cos(B) * S_MAX)])

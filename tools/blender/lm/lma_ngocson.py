@@ -5,12 +5,14 @@
 # here because the scene's lake has no islands cut out) and way 9566542 (Cầu Thê Húc, which lands on the islet's east
 # shore at 10.2, 186.0). vi.wikipedia "Đền Ngọc Sơn" (read 2026-11-30): the main temple is two buildings joined, the
 # gate on the islet is Đắc Nguyệt lâu (a two-storey gate tower) under an old banyan; Đình Trấn Ba stands south (a
-# scene block of its own at -4, 152, left clear here).
+# pavilion drawn here, OSM way 178995271, its scene block dropped).
 # Drawn, not measured: the three halls inside the outline (front hall, joining hall, rear sanctuary with the outline's
 # north bump), wall and eave heights (4 m walls on a 0.6 m stone platform, ridges 8–10 m under the OSM 12 m), the curved
 # roofs' sweep, the ridge dragons, the doors and columns, the gate tower's size (6 × 4 m, 9 m), the islet's height
-# (0.5 m above the water) and the trees.
-# Visual reference: https://commons.wikimedia.org/wiki/Category:Temple_of_the_Jade_Mountain (OSM wikimedia_commons tag).
+# (0.5 m above the water), the trees, the white balustrade of the south shore and the gate's ornaments.
+# Visual reference: https://commons.wikimedia.org/wiki/File:Hanoi_-_Ngoc_Son_Temple.jpg (the islet from the lake),
+# https://commons.wikimedia.org/wiki/File:C%E1%BB%95ng_%C4%91%E1%BB%81n_Ng%E1%BB%8Dc_S%C6%A1n.jpg and
+# https://commons.wikimedia.org/wiki/File:Entrance_to_Den_Ngoc_Son_(25397100067).jpg (Đắc Nguyệt lâu).
 
 
 def ns_roof(A, w, l, h, col, m, over=0.9, lift=0.55, ridge=None, orn=True):
@@ -54,15 +56,17 @@ def ns_roof(A, w, l, h, col, m, over=0.9, lift=0.55, ridge=None, orn=True):
             A.add(sweep(d, [0.1, 0.14, 0.13, 0.11, 0.07], 4), rc, m)
 
 
-def ns_canopy(A, rnd, x, z, r, h, cols=("leaf", "leaf_dark")):
-    """A tree: trunk and a few leaf blobs (map-relative x, model z)."""
-    A.add(cyl(0.16 + r * 0.04, 0.28 + r * 0.05, h * 0.5, 5), "bark", M(x, h * 0.25, z))
-    A.add(sphere(r * 0.75, 7, 4), cols[1], M(x, h * 0.62, z, 0, 0, 0, 1, 0.7, 1))
+def ns_canopy(A, rnd, x, z, r, h, cols=("ngocson_leaf", "ngocson_leaf_dark", "leaf_dark")):
+    """A broad old tree: a short trunk under a wide, low canopy of a few leaf masses (x, z in the model frame)."""
+    mat_add("ngocson_leaf", "#4f7a3a", 0.9, 0.0)
+    mat_add("ngocson_leaf_dark", "#38592c", 0.9, 0.0)
+    A.add(cyl(0.18 + r * 0.05, 0.3 + r * 0.06, h * 0.55, 5), "bark", M(x, h * 0.27, z))
+    A.add(sphere(r, 7, 4), cols[1], M(x, h * 0.62, z, 0, rnd.uniform(0, 3), 0, 1, 0.55, 1))
     for k in range(3):
         a = k * 2.1 + rnd.uniform(0, 0.8)
-        rr = r * rnd.uniform(0.5, 0.62)
-        A.add(sphere(rr, 6, 4), rnd.choice(cols), M(x + sin(a) * r * 0.55, h * 0.55 + rnd.uniform(0, r * 0.55),
-                                                    z + cos(a) * r * 0.55, 0, a, 0, 1, 0.75, 1))
+        rr = r * rnd.uniform(0.55, 0.7)
+        A.add(sphere(rr, 6, 4), rnd.choice(cols), M(x + sin(a) * r * 0.5, h * 0.66 + rnd.uniform(0, r * 0.3),
+                                                    z + cos(a) * r * 0.5, 0, a, 0, 1, 0.75, 1))
 
 
 @landmark("lma_ngocson", "hn", "Q3517494", note="Ngoc Son Temple: three halls with curved roofs, Đắc Nguyệt gate, on its islet",
@@ -78,6 +82,17 @@ def lma_ngocson(A, L):
     cx = sum(p[0] for p in isle) / len(isle)
     cy = sum(p[1] for p in isle) / len(isle)
     extrude(A, [(cx + (x - cx) * 0.965, cy + (y - cy) * 0.965) for x, y in isle], 0.4, 0.1, "grass")
+    bal = mat_add("ngocson_balustrade_stucco", "#e4e0d4", 0.8, 0.0)
+    for (x0, y0), (x1, y1) in zip(isle, isle[1:] + isle[:1]):  # the white balustrade round the south shore (Trấn Ba)
+        if y0 > 166 - L["y"] or y1 > 166 - L["y"]:
+            continue
+        ln = hypot(x1 - x0, y1 - y0)
+        m = M((x0 + x1) / 2 + (cx - (x0 + x1) / 2) * 0.03, 0, -((y0 + y1) / 2 + (cy - (y0 + y1) / 2) * 0.03), 0,
+              atan2(y1 - y0, x1 - x0), 0)
+        A.add(box(ln, 0.55, 0.22), bal, m @ M(0, 0.77, 0))
+        A.add(box(ln + 0.1, 0.1, 0.32), bal, m @ M(0, 1.1, 0))
+        for k in range(int(ln / 2.2) + 1):
+            A.add(box(0.3, 0.8, 0.3), bal, m @ M(-ln / 2 + k * ln / max(1, int(ln / 2.2)), 0.9, 0))
     xs, ys = [p[0] for p in isle], [p[1] for p in isle]
     A.site = ("OSM way/39168425", max(max(xs) - min(xs), max(ys) - min(ys)))
     g = 0.5  # the islet's top
@@ -119,7 +134,9 @@ def lma_ngocson(A, L):
     for k in range(5):
         A.add(cyl(0.16, 0.18, 3.3, 8), red, F @ M(-6.0 + k * 3.0, p + 1.65, 11.95))
     ns_roof(A, 12.6, 3.0, 1.2, roof, F @ M(0, p + 3.5, 10.7), over=0.6, lift=0.35, orn=False)
+    roof = mat_add("ngocson_roof_tile_old", "#4c3a31", 0.8, 0.0)  # the joining hall's older, mossier tiles
     hall(20.0, 6.0, -0.4, 4.4, 4.8, tiers=2, doors=False)  # the joining hall, highest roof (OSM 12 m crest)
+    roof = mat_add("ngocson_tile", "#5a3a2e", 0.75, 0.0)
     hall(23.4, 6.4, -6.4, 3.8, 3.4, doors=False)  # the rear sanctuary
     A.add(box(7.0, 3.6, 3.6), ochre, F @ M(-0.2, p + 1.8, -11.3))
     ns_roof(A, 7.4, 3.8, 1.5, roof, F @ M(-0.2, p + 3.7, -11.3), over=0.5, lift=0.3, orn=False)
@@ -127,26 +144,68 @@ def lma_ngocson(A, L):
     bx, by = 10.2 - L["x"], 186.0 - L["y"]
     gb = radians(95.7)
     G = frame(gb, bx - 3.0 * sin(gb), by - 3.0 * cos(gb), g)
+    # (Commons 'Cổng đền Ngọc Sơn.jpg' / 'Entrance to Den Ngoc Son': dark-grey plaster, couplets on white boards, a
+    # blue upper storey with a moon window and painted dragons toward the bridge, two tiers of terracotta roof with
+    # grey curled crests, lotus finials on the corner pillars, low wing walls with small roofs and blue panels)
+    gp = mat_add("ngocson_gate_plaster", "#6d6b67", 0.9, 0.0)
+    blue = mat_add("ngocson_gate_blue_plaster", "#8cc2cc", 0.85, 0.0)
+    gtile = mat_add("ngocson_gate_roof_tile", "#a8593a", 0.75, 0.0)
+    crest = mat_add("ngocson_crest_stucco", "#8f8d88", 0.85, 0.0)
+
+    def plate(w, h, m, col):
+        A.add(([(-w / 2, 0, 0), (w / 2, 0, 0), (w / 2, h, 0), (-w / 2, h, 0)], [(0, 1, 2, 3)]), col, m)
+
     A.add(box(6.2, 0.4, 4.6), "stone_grey", G @ M(0, 0.2, 0))
-    A.add(box(5.8, 4.2, 4.0), ochre, G @ M(0, 0.4 + 2.1, 0), bev=0.04)
-    for s in (1, -1):  # the arched passage through it, front and back
-        A.add(box(2.0, 2.2, 0.2), "dark_opening", G @ M(0, 1.5, s * 2.0))
-        A.add(cyl(1.0, 1.0, 0.2, 12), "dark_opening", G @ M(0, 2.6, s * 2.0, pi / 2, 0, 0))
-    A.add(box(2.6, 0.55, 0.12), red, G @ M(0, 3.95, 2.06))  # the name board (得月樓)
-    A.add(box(6.4, 0.3, 4.6), "stucco_trim", G @ M(0, 4.75, 0))
-    for sx in (1, -1):
+    A.add(box(5.8, 4.4, 4.0), gp, G @ M(0, 0.4 + 2.2, 0), bev=0.04)
+    for s_ in (1, -1):  # front (bridge side, +z) and back
+        R_ = G @ M(0, 0, 0, 0, 0 if s_ > 0 else pi, 0)
+        A.add(box(2.0, 2.3, 0.2), "dark_opening", R_ @ M(0, 1.55, 2.0))  # the round-headed passage
+        A.add(cyl(1.0, 1.0, 0.2, 12), "dark_opening", R_ @ M(0, 2.7, 2.0, pi / 2, 0, 0))
+        for u in (-1.75, 1.75):  # the couplet boards
+            plate(0.45, 2.4, R_ @ M(u, 1.2, 2.012), "white")
+        for k in range(5):  # the pierced vents of the frieze
+            plate(0.36, 0.2, R_ @ M(-1.6 + k * 0.8, 4.2, 2.012), "stucco_trim")
+        up = blue if s_ > 0 else gp
+        A.add(box(4.2, 1.9, 0.05), up, R_ @ M(0, 4.8 + 0.95, 1.45))  # the upper storey's face
+        A.add(cyl(0.62, 0.62, 0.08, 14), "white", R_ @ M(0, 5.75, 1.49, pi / 2, 0, 0))  # the moon window, its ring
+        A.add(cyl(0.5, 0.5, 0.1, 14), "dark_opening", R_ @ M(0, 5.75, 1.5, pi / 2, 0, 0))
+        for u in (-1, 1):  # the two painted dragons (blue side) / white reliefs (inner side)
+            plate(1.0, 0.9, R_ @ M(u * 1.3, 5.4, 1.49), "gilt" if s_ > 0 else "white")
+            plate(0.3, 1.5, R_ @ M(u * 1.95, 5.0, 1.49), "white")
+    for sx in (1, -1):  # corner pillars rising to lotus finials
         for sz in (1, -1):
-            A.add(box(0.5, 0.9, 0.5), "stucco_trim", G @ M(sx * 2.9, 5.35, sz * 2.0))
-    A.add(box(4.4, 2.3, 3.0), ochre, G @ M(0, 4.9 + 1.15, 0))  # the upper storey (the moon pavilion)
-    for s in (1, -1):
-        A.add(box(1.6, 1.3, 0.1), red, G @ M(0, 5.9, s * 1.52))
-    ns_roof(A, 4.8, 3.4, 2.0, roof, G @ M(0, 7.2, 0), over=0.7, lift=0.5)
+            A.add(box(0.55, 6.6, 0.55), gp, G @ M(sx * 2.85, 3.3 + 0.4, sz * 1.95))
+            A.add(lathe([(0.34, 0), (0.38, 0.25), (0.22, 0.5), (0.3, 0.7), (0, 1.0)], 8), "flag_red",
+                  G @ M(sx * 2.85, 7.0, sz * 1.95))
+    A.add(box(6.0, 0.25, 4.2), "stucco_trim", G @ M(0, 4.75, 0))
+    A.add(box(4.2, 2.5, 2.9), gp, G @ M(0, 4.85 + 1.25, 0))  # the upper storey (the moon pavilion)
+    ns_roof(A, 4.4, 3.1, 0.9, gtile, G @ M(0, 6.9, 0), over=0.7, lift=0.4, ridge=crest, orn=False)
+    A.add(box(3.0, 0.8, 2.0), "wood_dark", G @ M(0, 7.9, 0))
+    ns_roof(A, 3.6, 2.6, 1.5, gtile, G @ M(0, 8.3, 0), over=0.6, lift=0.45, ridge=crest)
+    for sx in (1, -1):  # the wing walls with their small roofs and blue panels
+        x0 = sx * 4.6
+        A.add(box(3.0, 2.6, 0.5), gp, G @ M(x0, 1.3, 0.6))
+        A.add(gable(0.9, 3.2, 0.35), gtile, G @ M(x0, 2.6, 0.6, 0, pi / 2, 0))
+        plate(2.2, 1.3, G @ M(x0, 0.7, 0.862), blue)
+        A.add(box(0.5, 3.3, 0.5), gp, G @ M(sx * 6.2, 1.65, 0.6))
+        A.add(lathe([(0.3, 0), (0.33, 0.2), (0.18, 0.45), (0, 0.75)], 8), "flag_red", G @ M(sx * 6.2, 3.3, 0.6))
+    # Đình Trấn Ba (OSM way 178995271, 8.5 × 9.8 m, south of the temple at the shore): an open pavilion, its stone
+    # floor, columns and a curved tiled roof with lifted corners; the scene's block for it is dropped
+    tr = pts([c for q in TRANBA for c in q], L)
+    A.hide = [tr]
+    tcx, tcy = sum(q[0] for q in tr) / 4, sum(q[1] for q in tr) / 4
+    T = frame(radians(L["axis"][0]), tcx, tcy, g)
+    A.add(box(8.0, 0.45, 9.2), "stone_grey", T @ M(0, 0.22, 0))
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            A.add(box(0.32, 3.0, 0.32), red, T @ M(sx * 3.2, 0.45 + 1.5, sz * 3.8))
+    ns_roof(A, 7.0, 8.2, 2.4, roof, T @ M(0, 3.45, 0, 0, pi / 2, 0), over=0.8, lift=0.5, orn=False)
     # trees: the old banyan by the gate and a ring round the temple, clear of the halls and of Đình Trấn Ba
     mx, mz = bx - 3.0 * sin(gb), -(by - 3.0 * cos(gb))
-    ns_canopy(A, rnd, mx - 1.0, mz - 6.0, 4.5, 9.0)
+    ns_canopy(A, rnd, mx - 1.0, mz - 6.5, 6.0, 14.0)
     tb = (-8.6 - L["x"], 1.5 - L["x"], 147.0 - L["y"], 158.2 - L["y"])  # Đình Trấn Ba's box (OSM way 178995271)
     hb = ring(L)
-    for k in range(30):
+    for k in range(23):
         q = isle[(k * 7) % len(isle)]
         t = rnd.uniform(0.12, 0.3)
         x, y = q[0] + (cx - q[0]) * t, q[1] + (cy - q[1]) * t
@@ -154,9 +213,9 @@ def lma_ngocson(A, L):
             continue
         if min(hypot(x - a, y - b) for a, b in hb) < 4.0 or inside_xy(hb, x, y):
             continue
-        if hypot(x - (bx - 3.0 * sin(gb)), y - (by - 3.0 * cos(gb))) < 5.0:
+        if hypot(x - (bx - 3.0 * sin(gb)), y - (by - 3.0 * cos(gb))) < 7.5:
             continue
-        ns_canopy(A, rnd, x, -y, rnd.uniform(1.8, 2.8), rnd.uniform(5.5, 8.0))
+        ns_canopy(A, rnd, x, -y, rnd.uniform(3.5, 5.0), rnd.uniform(10.0, 14.0))
 
 
 def inside_xy(r, x, y):
@@ -168,6 +227,7 @@ def inside_xy(r, x, y):
     return c
 
 
+TRANBA = [(-8.54, 156.8), (-0.09, 158.12), (1.42, 148.41), (-7.03, 147.09)]  # OSM way 178995271, scene metres
 ISLE_NGOC = [(-27.29, 164.84), (-29.23, 170.27), (-29.77, 174.7), (-29.37, 182.1), (-28.39, 185.11), (-26.34, 189.15),
              (-24.44, 191.74), (-21.61, 193.59), (-15.14, 196.43), (-6.6, 197.96), (-2.36, 198.74), (2.21, 198.32),
              (6.58, 196.6), (9.49, 195.05), (12.36, 191.11), (13.46, 189.02), (13.92, 187.57), (13.87, 185.7),

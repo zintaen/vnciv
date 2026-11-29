@@ -11,12 +11,19 @@
 # commons.wikimedia.org/wiki/Category:National_Museum_of_Vietnamese_History): every height (walls 10 m, roof layers,
 # the top at 27 m with its finial), the overhangs, the bracket and column rhythm, the window sizes, the colours (ochre
 # walls, brown-red tiles as photographed).
+from mathutils import Vector  # noqa: E402
+
+
 @landmark("lma_baotanglichsu", "hn", "Q5370414", note="National Museum of History (Louis Finot): octagonal hall with "
           "three-layer roof, two-layer gallery roofs on brackets", ao_r=3.5, night="flood")
 def lma_baotanglichsu(A, L):
-    wall = mat_add("btls_wall", "#dcb56c", 0.85, 0.0)  # ochre
-    tile = mat_add("btls_tile", "#8f4a32", 0.75, 0.0)  # brown-red tiles
-    trim = mat_add("btls_trim", "#efe1c0", 0.8, 0.0)
+    wall = mat_add("btls_wall", "#e8c47e", 0.85, 0.0)  # ochre (lightened for the game's textures and AO)
+    tile = mat_add("btls_roof_tile", "#97503a", 0.75, 0.0)  # brown-red tiles
+    tile_u = mat_add("btls_roof_tile_upper", "#7f4331", 0.8, 0.0)  # the upper layers, older and darker
+    trim = mat_add("btls_trim", "#f4ead2", 0.8, 0.0)
+    win = mat_add("btls_window_wood", "#6a4a32", 0.7, 0.0)  # the brown wooden leaves
+    gap = mat_add("btls_gap_shade", "#8a7356", 0.9, 0.0)
+    plinth = mat_add("btls_plinth_stone", "#a0988a", 0.9, 0.0)
     wood = "wood_dark"
     F0 = frame(radians(341.7))  # local +z = the entrance side (NNW)
     A.front = radians(341.7)
@@ -34,9 +41,9 @@ def lma_baotanglichsu(A, L):
         add(loft([[(x0 - o, y, z0 - o), (x1 + o, y, z0 - o), (x1 + o, y, z1 + o), (x0 - o, y, z1 + o)],
                   [(x0 + 1.2, y + 1.8, z0 + 1.2), (x1 - 1.2, y + 1.8, z0 + 1.2), (x1 - 1.2, y + 1.8, z1 - 1.2),
                    (x0 + 1.2, y + 1.8, z1 - 1.2)]]), tile, flat=True)
-        blk(x0 + 1.4, x1 - 1.4, z0 + 1.4, z1 - 1.4, y + 1.8, y + 2.7, trim)  # the ventilating gap's wall
+        blk(x0 + 1.4, x1 - 1.4, z0 + 1.4, z1 - 1.4, y + 1.8, y + 2.7, gap)  # the ventilating gap (in shade)
         hw, hl = (l - 1.0, w - 1.0) if along_x else (w - 1.0, l - 1.0)
-        add(hip(hw, hl, 3.2, y + 2.7), tile, M(cx, 0, cz, 0, pi / 2 if along_x else 0, 0), flat=True)
+        add(hip(hw, hl, 3.2, y + 2.7), tile_u, M(cx, 0, cz, 0, pi / 2 if along_x else 0, 0), flat=True)
         # brackets under the overhang, every ~2.4 m along the long sides
         for side in ((z0, z1) if along_x else (x0, x1)):
             span = (x0, x1) if along_x else (z0, z1)
@@ -48,38 +55,52 @@ def lma_baotanglichsu(A, L):
                 else:
                     add(box(1.9, 0.35, 0.25), wood, M(side + (0.95 if side == x1 else -0.95), y - 0.25, u))
 
-    def windows(x0, x1, z, y0, h, n, ry=0.0):
+    def plate(pts, c, T):
+        """One flat face (points counter-clockwise seen from +z) on a wall facing +z after T (local)."""
+        USED.setdefault(A.name, set()).add(c)
+        hx = MAT[c][0]
+        o = len(A.V)
+        W = F0 @ T
+        A.V.extend(tuple(W @ Vector(p)) for p in pts)
+        A.F.append(tuple(range(o, o + len(pts))))
+        A.fc.append(tuple(int(hx[i:i + 2], 16) / 255 for i in (1, 3, 5))); A.ft.append(0); A.ff.append(True)
+
+    def rect(x0, y0, x1, y1, d):
+        return [(x0, y0, d), (x1, y0, d), (x1, y1, d), (x0, y1, d)]
+
+    def windows(x0, x1, z, y0, h, n, ry=0.0, s=1):
+        """n framed wooden windows (light frame, brown leaves with a parting) on the face at z (x when ry), facing s."""
         bay = (x1 - x0) / n
+        w = bay * 0.45
         for k in range(n):
             u = x0 + bay * (k + 0.5)
-            if ry:
-                add(box(bay * 0.45, h, 0.2), wood, M(z, y0 + h / 2, u, 0, ry, 0))
-            else:
-                add(box(bay * 0.45, h, 0.2), wood, M(u, y0 + h / 2, z))
+            T = M(z, 0, u, 0, s * pi / 2, 0) if ry else M(u, 0, z, 0, 0 if s > 0 else pi, 0)
+            plate(rect(-w / 2 - 0.22, y0 - 0.22, w / 2 + 0.22, y0 + h + 0.22, 0.03), trim, T)
+            plate(rect(-w / 2, y0, -0.04, y0 + h, 0.06), win, T)
+            plate(rect(0.04, y0, w / 2, y0 + h, 0.06), win, T)
 
     # --- the plinth (1 m) under the main building
     add(prism([(-38.2, 26.1), (-38.2, 36.5), (-22.1, 36.5), (-22.1, 51.1), (-11.7, 51.1), (-11.7, 36.5),
                    (14.3, 36.5), (14.3, 25.3), (-8.0, 25.3), (-8.0, -50.5), (-27.5, -50.5), (-27.5, 26.1)], 1.0),
-          "stone_light")
+          plinth)
     for k in range(4):  # the entrance steps
         blk(-20.0, -13.8, 50.6, 51.4 + 0.5 * (3 - k), 0, 0.25 * (k + 1), "stone_light")
 
     # --- the gallery behind the hall (x -27…-8.5, z -46.5…13), two storeys under a two-layer roof
     blk(-26.8, -8.6, -46.3, 20.0, 1.0, 10.0, wall)
-    for x in (-26.82, -8.58):
-        ry = pi / 2
-        windows(-44.0, 12.0, x, 2.0, 3.0, 14, ry)
-        windows(-44.0, 12.0, x, 6.0, 2.6, 14, ry)
+    for x, s in ((-26.8, -1), (-8.6, 1)):
+        windows(-44.0, 12.0, x, 2.0, 3.0, 14, 1, s)
+        windows(-44.0, 12.0, x, 6.0, 2.6, 14, 1, s)
         blk(x - 0.25, x + 0.25, -46.3, 20.0, 5.2, 5.6, trim)
     roof2(-26.8, -8.6, -46.3, 16.0, 10.0, False)
     # --- the east and west arms
     blk(-6.3, 13.8, 25.8, 34.2, 1.0, 9.0, wall)
     blk(-37.7, -29.2, 26.6, 36.0, 1.0, 9.0, wall)
-    for z in (34.22, 25.78):
-        windows(-5.0, 13.0, z, 2.0, 2.8, 5)
-        windows(-5.0, 13.0, z, 5.6, 2.4, 5)
-    windows(26.9, 35.7, 13.82, 2.0, 2.8, 2, pi / 2)
-    windows(27.0, 35.6, -37.72, 2.0, 2.8, 2, pi / 2)
+    for z, s in ((34.2, 1), (25.8, -1)):
+        windows(-5.0, 13.0, z, 2.0, 2.8, 5, 0, s)
+        windows(-5.0, 13.0, z, 5.6, 2.4, 5, 0, s)
+    windows(26.9, 35.7, 13.8, 2.0, 2.8, 2, 1, 1)
+    windows(27.0, 35.6, -37.7, 2.0, 2.8, 2, 1, -1)
     roof2(-6.3, 13.8, 25.8, 34.2, 9.0, True)
     roof2(-37.7, -29.2, 26.6, 36.0, 9.0, False)
 
@@ -102,6 +123,10 @@ def lma_baotanglichsu(A, L):
         add(box(0.3, 0.4, 2.8), wood, M(cx, 0, cz, 0, a, 0) @ M(0, 10.8, ap + 1.4))
     oct_(r * 0.78, 13.0, 15.6, wall)
     oct_(r * 0.78 + 2.4, 15.6, 17.2, tile, r * 0.55)  # middle roof
+    for k in range(8):  # the roof corners' upturned tips (the Indochinese hint of the đao)
+        a = pi / 8 + k * pi / 4
+        for rr, y in ((r + 3.0, 11.0), (r * 0.78 + 2.4, 15.6)):
+            add(cone(0.32, 1.5, 4), tile_u, M(cx, 0, cz, 0, a, 0) @ M(0, y + 0.25, rr - 0.2) @ M(0, 0, 0, 1.0, 0, 0))
     oct_(r * 0.55, 17.2, 19.6, trim)  # the clerestory band
     for k in range(8):
         a = k * pi / 4
@@ -109,7 +134,7 @@ def lma_baotanglichsu(A, L):
     for k in range(24):  # the continuous brackets under the top roof
         a = k * pi / 12
         add(box(0.28, 0.35, 1.6), wood, M(cx, 0, cz, 0, a, 0) @ M(0, 19.8, r * 0.55 * cos(pi / 8) + 0.6))
-    add(lathe([(r * 0.55 + 1.6, 19.9), (r * 0.42, 22.0), (r * 0.18, 25.4), (0.0, 26.6)], 8, pi / 8), tile,
+    add(lathe([(r * 0.55 + 1.6, 19.9), (r * 0.42, 22.0), (r * 0.18, 25.4), (0.0, 26.6)], 8, pi / 8), tile_u,
         M(cx, 0, cz), flat=True)  # the steep top roof
     add(lathe([(0.35, 26.4), (0.5, 27.2), (0.2, 28.0), (0.0, 29.0)], 8), "gilt", M(cx, 0, cz))
     # --- the entrance porch (x -21.6…-12.2, z 41.1…50.6): paired columns, a gabled tiled roof facing the street
@@ -125,8 +150,8 @@ def lma_baotanglichsu(A, L):
     # --- the southern annexes (separate OSM buildings): two storeys, tiled hip roofs
     blk(-5.6, 45.4, -66.1, -50.2, 0.0, 8.0, wall)
     roof2(-5.6, 45.4, -66.1, -50.2, 8.0, True)
-    for z in (-50.18, -66.12):
-        windows(-4.0, 44.0, z, 1.2, 2.6, 12)
-        windows(-4.0, 44.0, z, 4.6, 2.4, 12)
+    for z, s in ((-50.2, 1), (-66.1, -1)):
+        windows(-4.0, 44.0, z, 1.2, 2.6, 12, 0, s)
+        windows(-4.0, 44.0, z, 4.6, 2.4, 12, 0, s)
     blk(-29.2, -8.6, -65.7, -54.5, 0.0, 7.5, wall)
     roof2(-29.2, -8.6, -65.7, -54.5, 7.5, True)

@@ -13,7 +13,7 @@
           "entrance and fins, lower rear block (massing)", ao_r=3.0, night="flood")
 def lma_baotangphunu(A, L):
     render = mat_add("btpn_render", "#ebe8e1", 0.8, 0.0)
-    grey = mat_add("btpn_grey", "#b9b6ae", 0.8, 0.0)
+    grey = mat_add("btpn_band_render", "#b9b6ae", 0.8, 0.0)
     a = radians(16.6)
     A.front = radians(196.6)
     R = M(0, 0, 0, 0, -a, 0)  # local x = w (ESE), local -z = u (NNE, away from Lý Thường Kiệt)

@@ -855,7 +855,10 @@ export function buildWorld(C, opts) {
     // their surfaces by class (vnkit_lm.py SURF, GLB extras "groups"): the detail textures (plaster, tiles, paving,
     // grass, glass) × the baked paint, uv in metres by box projection; class 0 keeps the plain paint
     const SURF = ["", "plaster", "tiles", "paving", "grass", "glass"], lmMats = SURF.map(() => new MeshLambertMaterial({ vertexColors: true }));
-    SURF.forEach((n, k) => { if (n) texUse.push([lmMats[k], n, 1]); });
+    // night "flood" (kit extras): a warm wash of the paint at night, as the floodlit monuments (the WebGL path)
+    const flood = (m) => { m.onBeforeCompile = (s) => { s.uniforms.uLamps = NIGHT.uLamps; s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nuniform float uLamps;").replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\ntotalEmissiveRadiance += vColor.rgb * vec3(1.0, 0.82, 0.55) * 0.55 * uLamps;"); }; m.customProgramCacheKey = () => "lmflood"; return m; };
+    const lmFlood = SURF.map(() => flood(new MeshLambertMaterial({ vertexColors: true })));
+    SURF.forEach((n, k) => { if (n) texUse.push([lmMats[k], n, 1], [lmFlood[k], n, 1]); });
     for (const r of lmRows) {
       const a = r.asset && getAsset(r.asset);
       if (!a) continue;
@@ -870,7 +873,7 @@ export function buildWorld(C, opts) {
         a.geometry.setAttribute("uv", new BufferAttribute(uv, 2));
         for (const [s0, n, k] of G) a.geometry.addGroup(s0, n, k);
       }
-      const m = new Mesh(a.geometry, G ? lmMats : a.material); m.position.set(r.x, ground(r.x, r.y), -r.y); m.castShadow = m.receiveShadow = true; m.name = r.asset;
+      const m = new Mesh(a.geometry, G ? (a.geometry.userData.night === "flood" ? lmFlood : lmMats) : a.material); m.position.set(r.x, ground(r.x, r.y), -r.y); m.castShadow = m.receiveShadow = true; m.name = r.asset;
       scene.add(m); modelled.add(r.id);
     }
     const s = shapes(lmRows, ground, modelled), g = new BufferGeometry();

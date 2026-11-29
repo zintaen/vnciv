@@ -44,6 +44,8 @@ jobs:
   build:
     needs: test
     runs-on: ubuntu-latest
+    env:
+      HAS_CF: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }} # a flag only: the token itself goes to the deploy step alone
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -70,6 +72,13 @@ jobs:
         run: |
           uv run --no-project --with playwright==1.65.2 playwright install --with-deps chromium
           uv run --no-project --with playwright==1.65.2 python tools/smoke_built.py dist
+      # Cloudflare (wrangler.jsonc): the same dist/ as Workers static assets. Skipped until the CLOUDFLARE_API_TOKEN
+      # secret exists (a token from the "Edit Cloudflare Workers" template), and on pull requests.
+      - name: Deploy to Cloudflare
+        if: github.event_name != 'pull_request' && env.HAS_CF == 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: npx --yes wrangler@4.169.0 deploy
       - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3
         if: github.event_name != 'pull_request'
         with:

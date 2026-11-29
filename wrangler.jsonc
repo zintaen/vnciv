@@ -1,0 +1,8 @@
+// Cloudflare: the built site (tools/build.py dist) served as Workers static assets. CI deploys it after the smoke test
+// (.github/workflows/pages.yml, job build, step "Deploy to Cloudflare"); GitHub Pages stays as the fallback host.
+{
+  "name": "vnciv",
+  "account_id": "f056c11bfc45c7f512b5163a53b88d54",
+  "compatibility_date": "2026-11-27",
+  "assets": { "directory": "dist" }
+}

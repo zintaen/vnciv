@@ -2257,7 +2257,7 @@ v2) while day–night says it is dark (`alpha` = darkness), `lightFrame` from th
 `cable[].path` (spacing illustrative) during `service` hours; ferries on their travel.json leg at the listed
 departures (routes in `ferry_routes_without_timetable` stay illustrative). Light the sprites only at close zoom.
 
-**3D kit pack** `assets/game/vehicles2.glb.gz` (~200 kB, 19 models) from `blender -b --factory-startup -P
+**3D kit pack** `assets/game/vehicles2.glb.gz` (~540 kB, 19 models) from `blender -b --factory-startup -P
 tools/blender/vnkit_v.py [-- --sheet DIR]` (runs vnkit.py's helpers without its main(); replaces only the
 `vehicles2` entry of kit.json and its assets; a bare `vnkit.py` run rewrites kit.json, so run vnkit_v.py after it).
 Not in kit.json `core`. Each asset carries `lights: {head, tail, left, right}` (model metres, +z forward).

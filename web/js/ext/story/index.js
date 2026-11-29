@@ -44,7 +44,7 @@ export async function install(app) {
     const want = Object.entries(NEEDS[id] || {}).filter(([k]) => extra[k] === undefined);
     if (!want.length) return;
     const got = await Promise.all(want.map(([, f]) => (f.startsWith("lens:") ? Promise.resolve(app.lensValues?.(f.slice(5))) : app.loadData(f)).catch(() => null)));
-    want.forEach(([k], j) => { extra[k] = got[j]; });
+    want.forEach(([k], j) => { if (got[j] !== null || navigator.onLine) extra[k] = got[j]; }); // (offline: asked again next time)
     rebuild();
   }
   let view = null; // {kind: "chapter", ch, i}
@@ -361,7 +361,7 @@ function injectStyle() {
 .story-yr { color: var(--ink-dim); font-size: 10.5px; }
 @media (max-width: 700px), (max-height: 500px) and (max-width: 1000px) { .story-dock .story-root { padding: 14px 12px 12px; } .story-keys { display: none; } }
 /* a landscape phone's half sheet (~195 px) put Back / Next below the fold on 71 of 101 steps: they stay pinned at its foot */
-@media (max-height: 500px) and (max-width: 1000px) { .story-dock .story-ctl { position: sticky; bottom: 0; z-index: 1; margin-top: 6px; padding: 6px 0 10px; background: var(--panel); } }`;
+@media (max-height: 500px) and (max-width: 1000px) { .story-dock .story-ctl { position: sticky; bottom: 0; z-index: 1; margin-top: 6px; padding: 6px 0 10px; background: rgb(16, 25, 35); } /* opaque: --panel's 2 % let the scrolled text ghost through */ }`;
   const el = document.createElement("style");
   el.id = "story-style";
   el.textContent = css;

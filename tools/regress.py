@@ -128,6 +128,11 @@ OVERLAP_STATES = [  # (name, link, js run after the load)
     ("history+province", "#state=HN", "document.querySelector('#turn .tl-hist-btn').click()"),
     ("seasons+province", "#state=HN", "__app.explore.seasons.open()"), ("rice+province", "#lens=density&state=HN", "__app.living.setMonth(8)"),
     ("city", "#city=HN&view=city", None), ("storms+analysis", "#lens=disasters&year=2024", "__app.analysis.open('chart')"),
+    # round 20: the city view's map legend under the History card, the merger replay bar under the season calendar and
+    # over the minimap (1024 px), the calendar over the minimap and the wrapped year bar beside the data hub + a province
+    ("history+city", "", "document.querySelector('#turn .tl-hist-btn').click(); location.hash = 'city=DN&view=city'"),
+    ("seasons+merger", "", "__app.explore.seasons.open(); __app.timeline.replay.merger({home: true})"),
+    ("hub+province+seasons", "#state=HUE&an=chart", "__app.explore.seasons.open()"),
 ]
 
 
@@ -135,7 +140,7 @@ def overlaps(w, h):
     steps = []
     # phones: a sheet opened over the province sheet stacks on it on purpose (the season calendar, like a dock; its
     # handle and z-order follow, round 18), and the rice card rides above the sheet's top edge
-    allow = OVERLAP_ALLOW + ([["#city-panel", ".xp-cal.app-sheet"]] if w < 900 else [])
+    allow = OVERLAP_ALLOW + ([["#city-panel", ".xp-cal.app-sheet"], ["#city-panel", ".an-dock"], [".xp-cal.app-sheet", ".an-dock"]] if w < 900 else [])  # and the data hub sheet, the same way
     for name, link, js in OVERLAP_STATES:
         steps += [("goto", link)] + ([("js", js), ("wait", 1500)] if js else [("wait", 800)])
         steps += [("save", name, f"{OVERLAP}({allow!r})")]
@@ -163,6 +168,10 @@ CHECKS = [
     # traffic (planes, ships, trains) is what animates over a lens (on by default)
     idle("idle: a lens stops drawing when unfocused and wakes on focus", "#lens=density&layers=traffic"),
     idle("idle: an advisor stops drawing when unfocused and wakes on focus", "#advisor=land"),
+    # round 20: the overlay states (all 0 frames unfocused then; a running timelapse plays on, like a video)
+    idle("idle: a story stops drawing when unfocused and wakes on focus", "#story=bao2025&step=3"),
+    idle("idle: the borders view stops drawing when unfocused and wakes on focus", "#borders=1976"),
+    idle("idle: city view stops drawing when unfocused and wakes on focus", "#city=HN&view=city"),
     # --- map layers in the link ---
     dict(name="empty layers= means the defaults, layers=none turns every layer off", url="#layers=",
          steps=[("settle",), ("save", "empty", f"[{ON}('roads'), location.hash.includes('layers'), __app.state.showResources]"),
@@ -361,6 +370,15 @@ CHECKS = [
                 ("key", "Escape"), ("goto", "#fly=mekong"), ("wait", 2500), ("save", "b", "__app.explore.flyer.active"),
                 ("key", "Escape"), ("js", "__app.story.openPicker()"), ("wait", 300)],
          expect="S.a.join()==='rail_ns,' && S.b==='mekong' && !document.querySelector('.story-ch[data-fly]') || (console.log(JSON.stringify(S)), false)"),
+    dict(name="season calendar ends above the lens legend at the bottom right (no dock), below it beside the data hub",
+         url="#lens=density", steps=[("settle",), ("until", "!!__app.explore?.seasons && !!__app.analysis"), ("js", "__app.explore.seasons.open()"), ("wait", 1200),
+             ("save", "home", "(() => { const c = document.querySelector('.xp-cal').getBoundingClientRect(), l = document.getElementById('legend').getBoundingClientRect(); return c.bottom <= l.top; })()"),
+             ("js", "__app.analysis.open('rank')"), ("wait", 1500)],
+         expect="S.home && document.querySelector('.xp-cal').getBoundingClientRect().top >= document.getElementById('legend').getBoundingClientRect().bottom || (console.log(JSON.stringify(S)), false)"),
+    dict(name="Back to the default layers does not pop up the rice card (only the reader's switch does)",
+         steps=[("settle",), ("js", "location.hash='#layers=none'"), ("wait", 1200), ("js", "history.back()"), ("wait", 1500),
+                ("save", "back", "[__app.living.on.seasons, document.querySelector('.lv-card').hidden]")],
+         expect="S.back.join()==='true,true' || (console.log(JSON.stringify(S)), false)"),
     dict(name="season calendar: a button row, not a switch; its month drives the rice layer (one stepper)",
          steps=[("click", "#btn-lenses"), ("wait", 300), ("js", "document.querySelector('.ml-sec[data-group=living][aria-expanded=false]')?.click()"),
                 ("save", "row", "document.querySelector('[data-toggle=seasoncal]')?.getAttribute('role')"),

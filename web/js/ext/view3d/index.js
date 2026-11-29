@@ -335,8 +335,8 @@ export function install(app) {
     st.left = st.width = st.transform = st.top = "";
     panel.hidden = false;
     panel.classList.remove("v3-compact");
-    if (innerWidth <= 700) { // phone: full width under the timeline, and under a card opened there
-      const under = box("#turn, .tl-card, .cv-maplegend").reduce((m, q) => Math.max(m, q.bottom), 0);
+    if (innerWidth <= 700) { // phone: full width under what sits at the top (a card, the city legend), not the bottom year bar
+      const under = box("#turn, .tl-card, .cv-maplegend").filter((q) => q.top < innerHeight / 2).reduce((m, q) => Math.max(m, q.bottom), 0);
       if (under > panel.getBoundingClientRect().top) st.top = `${Math.round(under + 6)}px`;
       return;
     }
@@ -345,6 +345,7 @@ export function install(app) {
     const inBand = (r) => r.top < band.bottom && r.bottom > band.top;
     let l = px("--dock-left") + 12, r = innerWidth - px("--dock-right") - 12;
     for (const q of box("#turn, .tl-card, .cv-maplegend")) if (inBand(q) && q.left < innerWidth / 2) l = Math.max(l, q.right + 10);
+    for (const q of box("#conditions:not(.crowded) > *")) if (inBand(q)) l = Math.max(l, q.right + 10); // the status chips, always left-anchored (a tablet's ran over the text)
     for (const q of box("#legend, #city-panel")) if (inBand(q) && q.left > l) r = Math.min(r, q.left - 10);
     const room = r - l;
     if (room < 230) { panel.hidden = true; return; }
@@ -357,10 +358,14 @@ export function install(app) {
   let placeRaf = 0;
   const placeSoon = () => { cancelAnimationFrame(placeRaf); placeRaf = requestAnimationFrame(() => { placeRaf = 0; place(); }); };
   const ro = typeof ResizeObserver === "function" ? new ResizeObserver(placeSoon) : null;
+  let cardTries = 0;
   function observe() { // what place() steers around; a card or legend showing, hiding or resizing re-places the panel
     if (!ro) return;
     ro.disconnect();
     document.querySelectorAll("#turn, .tl-card, .cv-maplegend, #legend, #city-panel").forEach((e) => ro.observe(e));
+    // a #view3d=1 link enters before the timeline has built its card: look again until it is there
+    // (up to ~20 s: a timeline that never loads stops the look)
+    if (on && !document.querySelector(".tl-card") && ++cardTries < 14) setTimeout(() => on && observe(), 1500);
   }
 
   // --- camera -----------------------------------------------------------------------------------------------------

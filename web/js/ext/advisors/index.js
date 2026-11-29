@@ -67,7 +67,10 @@ export function install(app) {
   const tip = createMapTip();
   const canvas = document.getElementById("map");
 
-  const ensureData = () => (dataP ??= app.loadCounties().catch(() => null).then(() => (data = buildData(app))));
+  const ensureData = () => (dataP ??= app.loadCounties().catch(() => null).then((c) => {
+    if (!c && !navigator.onLine) addEventListener("online", () => { dataP = null; }, { once: true }); // offline: rebuilt with them next time
+    return (data = buildData(app));
+  }));
 
   // No menu item of its own (round 16 coherence IA): the data hub's "Tổng quan" tab (ext/analysis) opens the advisors.
   const btn = null;
@@ -175,7 +178,9 @@ export function install(app) {
       [mod] = await Promise.all([adv.load(), ensureData()]);
     } catch (err) {
       console.error(err);
-      if (my === token) main.querySelector(".adv-body").innerHTML = `<p class="adv-empty pad">${esc(tr("This advisor could not load ({err}).", { err: err.message || err }))}</p>`;
+      // offline (a view never opened before): the connection message, not the browser's "Failed to fetch … module: <url>"
+      const msg = !navigator.onLine ? tr("Could not load this part of the map: check the connection and try again.") : tr("This advisor could not load ({err}).", { err: err.message || err });
+      if (my === token) main.querySelector(".adv-body").innerHTML = `<p class="adv-empty pad">${esc(msg)}</p>`;
       return;
     }
     if (my !== token || app.mode !== "advisor") return;

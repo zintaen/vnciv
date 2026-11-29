@@ -73,6 +73,10 @@ export async function install(app) {
 
   function load() {
     loading ??= app.loadData("borders_history").then((d) => {
+      if (!d && !navigator.onLine) { // offline: fetched again once back online (and shown if the borders view is still open)
+        addEventListener("online", () => { loading = null; if (app.mode === MODE && !dock) load().then((d) => { if (d && app.mode === MODE && !dock) go(); }); }, { once: true });
+        return null;
+      }
       if (!d?.frames?.length || d.n_land !== land.length) { console.warn("borders_history.json missing or out of step with world.json"); return null; }
       D = d;
       return d;
@@ -265,6 +269,7 @@ export async function install(app) {
     note.hidden = !f.line17;
     note.textContent = f.line17 ? (VI && D.rules_vi?.before1976 ? D.rules_vi : D.rules).before1976 || "" : "";
   }
+  const go = (frame) => { buildDock(); show(frame ?? D.frames.length - 1, { animate: false }); };
   function show(k, { animate = true } = {}) {
     if (!D || k < 0 || k >= D.frames.length) return;
     const from = cur;
@@ -314,9 +319,8 @@ export async function install(app) {
     enter(p) {
       app.timeline?.replay?.close?.();
       saved = keep();
-      const go = () => { buildDock(); show(p?.frame ?? D.frames.length - 1, { animate: false }); };
-      if (D) go();
-      else load().then((d) => { if (d && app.mode === MODE && !dock) go(); });
+      if (D) go(p?.frame);
+      else load().then((d) => { if (d && app.mode === MODE && !dock) go(p?.frame); });
     },
     exit() {
       const hadFocus = !!dock?.contains(document.activeElement);

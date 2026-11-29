@@ -39,7 +39,10 @@ export function installSeasons(app) {
   app.ui.sheet?.(panel); // phones: a bottom sheet like the docks (the year bar moves up, the map frames above it)
 
   async function ensure() {
-    loading ||= Promise.all([app.loadData("seasons"), app.loadData("living")]).then(([s, l]) => { S = s; L = l; });
+    loading ||= Promise.all([app.loadData("seasons"), app.loadData("living")]).then(([s, l]) => {
+      S = s; L = l;
+      if (!(s && l) && !navigator.onLine) addEventListener("online", () => { loading = null; if (!panel.hidden) ensure().then(() => !panel.hidden && render()); }, { once: true });
+    });
     await loading;
   }
   const range = () => {
@@ -177,22 +180,42 @@ export function installSeasons(app) {
     tooltip: (it) => `<b>${esc(it.name)}</b><br>${esc(it.sub)}<br><span class="muted">${esc(t("Season calendar"))}</span>`,
   });
 
-  // Desktop: a dock moves the map legend to the top right of the map (style.css body.dock-open #legend), the corner the
-  // calendar sits in: the calendar starts below it (its height changes with the lens and its ▸ details).
+  // Desktop: the calendar shares the right edge with the map legend. A dock moves the legend to the top right of the
+  // map (style.css body.dock-open #legend): the calendar starts below it; otherwise the legend sits at the bottom right
+  // (the lens dock) and the calendar ends above it (a 900 px tall window: its title and scale were under the calendar).
+  // Both change height with the lens and its ▸ details.
   const legend = document.getElementById("legend");
   function fit() {
     let top = "", max = "";
-    if (on && !app.isMobile?.() && legend && !legend.hidden && document.body.classList.contains("dock-open")) {
+    panel.style.top = ""; // (measured from its own place)
+    if (on && !app.isMobile?.() && legend && !legend.hidden) {
       const l = legend.getBoundingClientRect(), p = panel.getBoundingClientRect();
       if (l.height && Math.min(l.right, p.right) - Math.max(l.left, p.left) > 2) {
-        top = `${Math.round(l.bottom + 8)}px`;
-        max = `calc(100vh - ${Math.round(l.bottom + 8)}px - 86px)`; // (the default's 140 - 54: clear of the year bar)
+        if (document.body.classList.contains("dock-open")) {
+          top = `${Math.round(l.bottom + 8)}px`;
+          max = `calc(100vh - ${Math.round(l.bottom + 8)}px - 86px)`; // (the default's 140 - 54: clear of the year bar)
+        } else if (l.top - 8 - p.top >= 160) max = `${Math.round(l.top - 8 - p.top)}px`; // (less: the calendar wins)
       }
     }
     panel.style.top = top;
     panel.style.maxHeight = max;
+    // and above the year bar and a replay bar: a narrow map (1440 px, the data hub + a province) wraps the year bar onto
+    // a second row, under the calendar; the merger replay's bar (centred at the bottom, 1180 px) ran under it
+    if (!on || app.isMobile?.()) return;
+    const bar = document.querySelector(".rp-bar");
+    if (bar && ro && !seen.has(bar)) { seen.add(bar); ro.observe(bar); } // (shown or hidden: its size changes)
+    const p = panel.getBoundingClientRect();
+    for (const el of [row, bar]) {
+      const r = el?.getBoundingClientRect();
+      if (!r?.height || Math.min(r.right, p.right) - Math.max(r.left, p.left) <= 2) continue;
+      const cap = Math.round(r.top - 8 - p.top);
+      if (cap < parseFloat(getComputedStyle(panel).maxHeight)) panel.style.maxHeight = `${Math.max(120, cap)}px`;
+    }
   }
-  if (legend && typeof ResizeObserver === "function") new ResizeObserver(fit).observe(legend);
+  const row = document.getElementById("dock-row"), seen = new WeakSet();
+  const ro = typeof ResizeObserver === "function" ? new ResizeObserver(fit) : null;
+  if (legend) ro?.observe(legend);
+  if (row) ro?.observe(row);
   addEventListener("resize", fit);
 
   let opener = null;

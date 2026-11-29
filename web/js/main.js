@@ -97,14 +97,15 @@ async function bootFetch(url) {
 
 // Called when a file could not be fetched at all (offline, connection lost; not an HTTP error): set once the map is up,
 // it tells the user why a theme or layer they picked shows nothing.
+// `onNet(name)` runs too (loadData drops its cached null then, so the next ask fetches again once back online).
 let onNetFail = null;
-async function loadJSON(name, optional = false) {
+async function loadJSON(name, optional = false, onNet = null) {
   try {
     const r = await bootFetch(`data/${name}.json`);
     if (!r.ok) throw new Error(`data/${name}.json: HTTP ${r.status}`);
     return safeColors(await r.json());
   } catch (err) {
-    if (err instanceof TypeError) onNetFail?.(name);
+    if (err instanceof TypeError) { onNetFail?.(name); onNet?.(name); }
     if (optional) return null;
     throw err;
   }
@@ -171,7 +172,7 @@ async function main() {
   // this same array in place (the Almanac, lens notes and app.data.sources read it lazily).
   const sources = [];
   let sourcesP = null;
-  const loadSources = () => (sourcesP ??= loadJSON("sources", true).then((s) => { if (Array.isArray(s)) sources.push(...s); }));
+  const loadSources = () => (sourcesP ??= loadJSON("sources", true, () => { sourcesP = null; }).then((s) => { if (Array.isArray(s)) sources.push(...s); }));
   if (deep) loadSources();
   const [world, cities, nation, resources, statesData] = await Promise.all([
     loadWorld(), loadJSON("cities"), loadJSON("nation"),
@@ -1818,7 +1819,8 @@ async function main() {
   function loadData(name) {
     if (!DATA_NAME.test(String(name))) return Promise.reject(new Error(`loadData: bad name "${name}"`));
     if (!dataLoads.has(name)) {
-      dataLoads.set(name, loadJSON(name, true).then((d) => {
+      // a fetch that failed (offline) is not kept: the next ask retries (an HTTP error, e.g. 404, stays null)
+      dataLoads.set(name, loadJSON(name, true, () => dataLoads.delete(name)).then((d) => {
         app.data[name] = d ?? null;
         if (name === "infrastructure") setAirportNames(d?.airports);
         events.emit("data", { name, data: app.data[name] });
@@ -1940,7 +1942,7 @@ async function main() {
     registerMode: modes.registerMode,
     setMode: modes.setMode,
     hasMode: modes.hasMode,
-    hash: { register: url.register, update: url.schedule, soon: url.soon, flush: url.flush, value: url.value },
+    hash: { register: url.register, update: url.schedule, soon: url.soon, flush: url.flush, value: url.value, get applying() { return url.applying; } },
     // DOM hosts; panels can be replaced by an extension (e.g. the City view)
     ui,
     panels: { city: openCityPanel, state: openStatePanel, close: closeCityPanel, element: panelEl },
@@ -1995,6 +1997,8 @@ async function main() {
   const kickEager = () => { if (!eagerKicked) { eagerKicked = true; loadSources(); EAGER_DATA.forEach((n) => loadData(n)); } };
   requestAnimationFrame(() => setTimeout(kickEager, 0));
   setTimeout(kickEager, 400);
+  // back online: fetch again what failed (loadData kept no copy of it; ext/layers takes it from the "data" event)
+  addEventListener("online", () => { if (eagerKicked) { loadSources(); EAGER_DATA.forEach((n) => loadData(n)); } });
   // Extensions load after the first frame is on its way; a missing extension folder is fine.
   installExtensions(app).then(() => {
     // The camera tour, one tap away: a top-bar button (and the welcome card below; search finds it too).

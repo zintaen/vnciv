@@ -113,6 +113,7 @@ export function install(app) {
   }
   const ensureLights = () => (loading ||= app.loadData("night_lights").then((NL) => {
     if (NL?.values) paintLights(NL);
+    else if (!NL && !navigator.onLine) addEventListener("online", () => { loading = null; }, { once: true }); // asked again at the next shade
     else console.warn("night_lights.json missing: day–night shows the shade only");
     app.requestDraw();
   }));

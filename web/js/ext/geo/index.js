@@ -444,6 +444,7 @@ export function install(app) {
   let asked = null;
   const loadGeo = () => (asked ??= app.loadData("geo").then((d) => {
     if (d) { st.geo = d; addSearch(d); app.requestDraw(); }
+    else if (!navigator.onLine) addEventListener("online", () => { asked = null; if (KINDS.some((k) => st.on[k.id])) loadGeo(); }, { once: true });
     return d;
   }, (err) => { console.warn("geo: geo.json failed to load", err); return null; }));
 

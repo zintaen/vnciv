@@ -619,6 +619,10 @@ function injectStyle() {
 /* desktop: centred in the map that is left beside an open province panel (it ran under the panel), and right of an
    open storms / History card (300 px at the left) instead of over its foot (1024 px with a story docked) */
 @media (min-width: 701px) and (min-height: 501px), (min-width: 1001px) {
+  /* and right of the minimap (bottom left, 254 px wide; --minimap-h is 0 while it is hidden: main.js): at 1024 px the
+     centred 540 px bar ran 12 px over it */
+  .rp-bar { --rp-l: calc(var(--dock-left, 0px) + min(var(--minimap-h, 0px), 1px) * 254); left: calc(var(--rp-l) + (100vw - var(--rp-l) - var(--rp-r)) / 2);
+    width: min(540px, calc(100vw - var(--rp-l) - var(--rp-r) - 16px)); }
   body.panel-open .rp-bar { --rp-r: calc(var(--dock-right, 0px) + 382px); }
   body:has(.tl-card:not([hidden])) .rp-bar { --rp-w: min(540px, calc(100vw - var(--dock-left, 0px) - var(--rp-r) - 332px)); width: var(--rp-w);
     left: max(calc(var(--dock-left, 0px) + (100vw - var(--dock-left, 0px) - var(--rp-r)) / 2), calc(324px + var(--dock-left, 0px) + var(--rp-w) / 2)); } }
@@ -637,7 +641,10 @@ function injectStyle() {
 .rp-note { display: block; }
 /* squeezed beside the storms card on a short desktop (1440x900 at 150 %: a ~250 px bar) the wrapped note made it tall
    enough to cover the docked legend; the phone layout drops it the same way */
-@media (min-width: 701px) and (min-height: 501px) and (max-height: 700px) { body:has(.tl-card:not([hidden])) .rp-note:not(.rp-caveat) { display: none; } }
+@media (min-width: 701px) and (min-height: 501px) and (max-height: 700px) { body:has(.tl-card:not([hidden])) .rp-note:not(.rp-caveat) { display: none; }
+  /* with a province panel too (960x600: the bar in the ~250 px column under the docked legend) the wind legend goes as
+     on phones (the reading names the band in its colour): the bar ran 8 px up over the docked legend */
+  body.panel-open:has(.tl-card:not([hidden])) .rp-legend { display: none; } }
 .rp-ctl { display: flex; align-items: center; gap: 6px; margin-top: 6px; flex-wrap: wrap; }
 .rp-ctl:not(:has(> :not([hidden]))) { display: none; }
 .rp-bar [hidden] { display: none !important; }

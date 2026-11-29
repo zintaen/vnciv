@@ -308,6 +308,12 @@ body:has(.tl-card:not([hidden])) .conditions { --cond-l: 324px; }
   body.dock-open #minimap-wrap { display: none; }
   body.dock-open #lens-area { left: calc(12px + var(--dock-left, 0px)); }
 }
+/* the same with a province panel too, 382 px wider (1440 px, the data hub + a province: a 450 px map where the minimap
+   left the year bar 175 px, on two rows, and the season calendar ran down over the minimap) */
+@media (max-width: 1742px) and (min-width: 701px) and (min-height: 501px), (max-width: 1742px) and (min-width: 1001px) {
+  body.dock-open.panel-open #minimap-wrap { display: none; }
+  body.dock-open.panel-open #lens-area { left: calc(12px + var(--dock-left, 0px)); }
+}
 
 /* ---------- tooltip ---------- */
 .tooltip {

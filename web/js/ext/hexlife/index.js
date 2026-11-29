@@ -200,11 +200,21 @@ export function install(app) {
     // pin and label (which sit above the hex).
     if (x < sx + r + 4 && x + cw > sx - r - 4) y = sy + r + 14 + ch <= a.y1 - 6 ? sy + r + 14 : sy - r - 40 - ch;
     y = Math.max(a.y0 + 6, Math.min(y, a.y1 - ch - 6));
-    // visibleArea() leaves the minimap corner in: keep the card off it (lift it above, or beside it if no room)
-    const mm = document.getElementById("minimap-wrap")?.getBoundingClientRect();
-    if (mm && mm.width && x < mm.right && x + cw > mm.left && y < mm.bottom && y + ch > mm.top) {
-      if (mm.top - ch - 6 >= a.y0 + 6) y = mm.top - ch - 6; else x = Math.min(mm.right + 6, a.x1 - cw - 6);
-    }
+    // visibleArea() leaves the minimap corner, the History / storms card (top left) and the season calendar (right) in:
+    // keep the card off them (lift it above the minimap, or beside each, on the side away from it: a resize or a pan
+    // carried the hex under the History card, 1024x768; the I card in a province covered the calendar, 1180x800)
+    const avoid = (el, above) => {
+      const m = el?.getBoundingClientRect();
+      if (!m?.width || !(x < m.right && x + cw > m.left && y < m.bottom && y + ch > m.top)) return;
+      if (above && m.top - ch - 6 >= a.y0 + 6) y = m.top - ch - 6;
+      else if (m.left + m.right > 2 * x + cw) x = Math.max(a.x0 + 6, m.left - cw - 6); // (it is to the right)
+      else x = Math.min(m.right + 6, a.x1 - cw - 6);
+    };
+    const mm = document.getElementById("minimap-wrap");
+    avoid(mm, true);
+    avoid(document.querySelector(".tl-card:not([hidden])"), false);
+    avoid(document.querySelector(".xp-cal:not([hidden])"), false);
+    avoid(mm, true); // (moved left of the calendar onto it)
     card.style.left = `${Math.round(x)}px`;
     card.style.top = `${Math.round(y)}px`;
   }

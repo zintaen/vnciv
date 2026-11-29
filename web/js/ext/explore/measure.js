@@ -143,7 +143,11 @@ export function installMeasure(app, { docked, head }) {
       app.lensValues ? app.lensValues("density") : Promise.resolve(app.lensById?.get("density")?.values || null),
       app.lensValues ? app.lensValues("osm_schools") : Promise.resolve(app.lensById?.get("osm_schools")?.values || null),
       app.loadData("poi"), app.loadData("infrastructure"), app.loadData("communes"), app.loadData("geo"),
-    ]).then(([density, schools]) => ({ density, schools }));
+    ]).then(([density, schools, ...files]) => {
+      // offline: fetched again once back online (and the circle recounted)
+      if (!navigator.onLine && [density, schools, ...files].includes(null)) addEventListener("online", () => { loads = null; recount(); }, { once: true });
+      return { density, schools };
+    });
     return loads;
   }
   function recount() {

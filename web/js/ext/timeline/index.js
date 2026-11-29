@@ -254,7 +254,8 @@ export async function install(app) {
     if (e.year <= 0) return t("{n} BCE", { n: 1 - e.year });
     const [Y, M, D] = s.split("-").map(Number);
     if (!M) return String(Y);
-    const d = new Date(Date.UTC(Y, M - 1, D || 1));
+    const d = new Date(Date.UTC(2000, M - 1, D || 1));
+    d.setUTCFullYear(Y); // Date.UTC reads years 0–99 as 1900–1999 (March 40 showed as March 1940)
     return new Intl.DateTimeFormat(lang === "vi" ? "vi-VN" : "en-GB", { timeZone: "UTC", year: "numeric", month: D ? "numeric" : "long", ...(D ? { day: "numeric" } : {}) }).format(d);
   }
   // A list row names the site: nine rows of a bare "UNESCO World Heritage" told the sites apart only when opened
@@ -467,6 +468,7 @@ export async function install(app) {
     // Each mark is a 24 × 24 px target (WCAG 2.5.8) and marks never overlap: a year closer than 24 px to the previous
     // mark joins it, so one mark can stand for several years; a mark with several events opens the History list (the
     // 📜 button lists every event) at its first one.
+    const had = marks.contains(document.activeElement) ? document.activeElement.dataset.id : null; // (L: a new range)
     const years = [...new Set(evs.map((e) => e.year))].sort((p, q) => p - q), groups = [];
     for (const y of years) {
       const x = ((y - a) / span) * W, g = groups.at(-1);
@@ -480,6 +482,8 @@ export async function install(app) {
       const name = of.length > 1 ? t("{years}: {n} events, opens the History list", { years: yrs, n: of.length }) : label[0];
       return `<button type="button" class="tl-mark" data-id="${esc(of[0].id)}" data-n="${of.length}" style="left:${((g.x / W) * 100).toFixed(2)}%" title="${esc(label.join("\n"))}" aria-label="${esc(name)}"></button>`;
     }).join("") : "";
+    // a keyboard user on a mark keeps focus: on the same event's mark, else the slider (focus fell to <body>)
+    if (had != null) [marks.querySelector(`.tl-mark[data-id="${CSS.escape(had)}"]`), rangeEl, playBtn].find((e) => e?.getClientRects().length)?.focus({ preventScroll: true });
   }
   if (typeof ResizeObserver === "function") new ResizeObserver(() => renderMarks()).observe(marks); // (the track's width sets how many marks fit)
   marks.addEventListener("click", (ev) => {

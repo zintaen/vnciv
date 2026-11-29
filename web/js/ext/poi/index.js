@@ -333,7 +333,12 @@ export function install(app) {
   const loadPoi = () => {
     if (asked) return;
     asked = true;
-    app.loadData("poi").then((d) => { poi = d; app.requestDraw(); }, (err) => console.warn("poi: poi.json failed to load", err));
+    app.loadData("poi").then((d) => {
+      poi = d;
+      app.requestDraw();
+      // offline: fetched again once back online, if a point layer is still on
+      if (!d && !navigator.onLine) addEventListener("online", () => { asked = false; if (KINDS.some((k) => on[k.id] && k.kind !== "relic")) loadPoi(); }, { once: true });
+    }, (err) => console.warn("poi: poi.json failed to load", err));
   };
   app.loadData("relics").then((d) => { relics = d; app.requestDraw(); }, (err) => console.warn("poi: relics.json failed to load", err));
 

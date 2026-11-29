@@ -67,6 +67,7 @@ export function install(app) {
 
   function ensure() {
     return (loading ||= app.loadData("living").then((d) => {
+      if (!d && !navigator.onLine) { addEventListener("online", () => { loading = null; if (on.seasons || on.sea || on.tet) ensure(); }, { once: true }); return; }
       if (!d?.rice) { console.warn("living.json missing: seasons, boats and Tết are off"); return; }
       L = d;
       if (dbgTet && dbgMs == null) dbgMs = tetEveMs(nextTet(Date.now(), L.tet.dates)?.year, L.tet.dates); // the preview lands at 23:59:30 on the eve
@@ -215,7 +216,7 @@ export function install(app) {
 
   // --- toggles -----------------------------------------------------------------------------------------------------------
   // The card shows once growth is switched on (a story's step too), or seasons by the reader (the Map panel, a preset,
-  // the search box): not for the passive default, nor inside a story (its steps, and its close or Back restoring the
+  // the search box): not for the passive default, nor a link or Back putting it back (app.hash.applying), nor inside a story (its steps, and its close or Back restoring the
   // layers, which run before the mode ends, popped the rice card up over the map and the province sheet). What a story
   // asks for (its growth steps, its Season-calendar months) is "story": put back when the story ends.
   let cardWanted = false;
@@ -223,7 +224,7 @@ export function install(app) {
   app.on?.("mode", ({ name } = {}) => { if (name !== "story" && cardWanted === "story") { cardWanted = false; renderCard(); } });
   const set = (k, needs) => (v) => {
     on[k] = !!v;
-    if (on[k] && (k === "growth" || (k === "seasons" && app.mode !== "story"))) want();
+    if (on[k] && (k === "growth" || (k === "seasons" && app.mode !== "story" && !app.hash?.applying))) want();
     if (on[k] && needs) needs();
     if (k === "growth" && !on[k] && replayCancel) replay();
     sway.reset();

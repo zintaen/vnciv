@@ -590,7 +590,10 @@ export function initLensDock(opts) {
       band = b;
       renderQuick();
       if (!picker.hidden) renderBody();
+      // L / Shift L with the keyboard on the legend: it is rebuilt, focus stays on the same control (it fell to <body>)
+      const f = legend.contains(document.activeElement) && [...document.activeElement.classList].find((c) => c.startsWith("lg-"));
       renderLegend();
+      if (f) (legend.querySelector(`.${f}`) || legend.querySelector(".lg-scale, .lg-cat"))?.focus({ preventScroll: true }); // (a categorical lens: no scale)
       showBand();
     },
     remember(id) {

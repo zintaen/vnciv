@@ -222,6 +222,8 @@ export function createHashState(opts) {
     },
     applyCurrent,
     register,
+    /** True while a link (load, Back / Forward, a pasted hash) is being applied: its set()s are not the reader's. */
+    get applying() { return applying; },
     flush() {
       clearTimeout(timer);
       write(true);

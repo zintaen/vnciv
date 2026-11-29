@@ -45,10 +45,15 @@ export function install(app) {
     model.setData(name, data);
     app.requestDraw();
   };
-  for (const name of ["infrastructure", "military", "wonders", "trade"]) {
+  const FILES = ["infrastructure", "military", "wonders", "trade"];
+  for (const name of FILES) {
     if (app.data[name] !== undefined) apply(name, app.data[name]);
-    else app.loadData(name).then((d) => apply(name, d), (err) => console.warn(`map layers: ${name} failed to load`, err));
+    else app.loadData(name).catch((err) => console.warn(`map layers: ${name} failed to load`, err));
   }
+  // every arrival, also a file fetched again after the connection came back (main.js)
+  app.on("data", ({ name, data }) => {
+    if (name === "places") { places = data; app.requestDraw(); } else if (FILES.includes(name)) apply(name, data);
+  });
 
   // For debugging and the gallery: the model and switches.
   app.mapArt = { model, on, layers };

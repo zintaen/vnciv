@@ -221,7 +221,10 @@ export function install(app) {
           state.model = decode(d);
           addSearch();
           app.requestDraw();
-        }
+        } else if (!d && !navigator.onLine) addEventListener("online", () => {
+          state.loading = null;
+          if (state.on) load().then((m) => { if (m && fillKey()) fillPaths(m, fillKey()); legend(); app.requestDraw(); });
+        }, { once: true });
         return state.model;
       }, (err) => { console.warn("communes: communes.json failed to load", err); return null; });
     }

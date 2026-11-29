@@ -26,6 +26,7 @@ export function install(app) {
 
   function data() {
     loading ||= Promise.all(FILES.map((f) => app.loadData(f).catch(() => null))).then((got) => {
+      if (got.includes(null) && !navigator.onLine) addEventListener("online", () => { loading = null; }, { once: true }); // the next ask fetches again
       D = { states: app.data.states, raw: w.raw, grid, sources: app.data.sources };
       FILES.forEach((f, k) => { D[f] = got[k]; });
       return D;

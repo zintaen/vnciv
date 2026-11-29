@@ -5,21 +5,51 @@
 //   the agent turns into), behind obstacles (the player's vehicle) and in front of a stop line;
 // - junctions: red / yellow lights stop (roads.lightAt); without a light a vehicle on the smaller road yields to one on
 //   the bigger road arriving within 4 s, equal roads by arrival time, and nobody enters while another approach holds the
-//   junction; a vehicle that has waited 6 s goes (no gridlock); turns are picked at random with straight-ish and
+//   junction; a vehicle that has waited 6 s goes (no gridlock); stop lines sit clear of the widest crossing carriageway
+//   (stopLine); no body ever moves into another (boxesOverlap: junction paths, merges, bend corners), one boxed in for
+//   BOXED s leaves the traffic; turns are picked at random with straight-ish and
 //   bigger roads likelier, a U-turn only at a dead end;
 // - spawn / despawn: kept at `max` within `radius` of the focus (the player); new agents appear in the outer ring
 //   (0.55–1 × radius) fading in over FADE s, agents past the radius fade out, then go: nothing pops;
 // - kinds by the street mix (street/mix.js mixFor: sourced shares where an open source exists), speeds by the edge's
 //   limit (roads.limitOf: Circular 38/2024) × the kind's relative speed × a driver factor 0.85–1.0.
-import { pointAt, laneOff, lanesOf, canGo, forbidden, lightAt, limitOf, outHeading } from "./graph.js";
+import { pointAt, laneOff, lanesOf, LANE_W, canGo, forbidden, lightAt, limitOf, outHeading } from "./graph.js";
 import { VEH, mixFor, pick } from "../ext/street/mix.js";
 import { rng } from "./util.js";
 
 export const FADE = 1; // s
 const LEN = { bike: 1.9, car: 4.5, big: 11 }; // m (illustrative)
+export const WIDTH = { bike: 0.7, car: 1.8, big: 2.5 }; // m (illustrative)
+const GAP = 0.1; // m: the margin each body keeps (boxes shrunk by less than the validator's 0.15 m tolerance)
+
+/** Do two oriented bodies {x, y, h (heading), len, w} overlap, each shrunk by tol (separating axis test)? */
+export function boxesOverlap(a, b, tol = 0.15) {
+  const dx = b.x - a.x, dy = b.y - a.y, R = (a.len + a.w + b.len + b.w) / 2; // (half-diagonals ≤ (len + w) / 2)
+  if (dx * dx + dy * dy > R * R) return false;
+  const A0 = a.len / 2 - tol, A1 = a.w / 2 - tol, B0 = b.len / 2 - tol, B1 = b.w / 2 - tol;
+  const ca = Math.cos(a.h), sa = Math.sin(a.h), cb = Math.cos(b.h), sb = Math.sin(b.h);
+  for (let k = 0; k < 4; k++) {
+    const ux = k === 0 ? ca : k === 1 ? -sa : k === 2 ? cb : -sb, uy = k === 0 ? sa : k === 1 ? ca : k === 2 ? sb : cb;
+    const ra = Math.abs(ca * ux + sa * uy) * A0 + Math.abs(-sa * ux + ca * uy) * A1, rb = Math.abs(cb * ux + sb * uy) * B0 + Math.abs(-sb * ux + cb * uy) * B1;
+    if (Math.abs(dx * ux + dy * uy) > ra + rb) return false;
+  }
+  return true;
+}
 const IDM = { bike: { a: 2.5, b: 3, s0: 1.2, T: 0.8 }, car: { a: 1.8, b: 3, s0: 2, T: 1.2 }, big: { a: 1, b: 2.5, s0: 2.5, T: 1.5 } };
-const STOP = 5; // m before the node: the stop line
-const HOLD = 7; // m past the node that still holds the junction
+const STOP = 5; // m before the node: the stop line, at least (stopLine)
+const BOXED = 8; // s: boxed in that long, a vehicle leaves the traffic (step)
+const HOLD = 2; // m past the stop line's distance that still holds the junction
+
+/** The stop line of node n (m before it): clear of the widest crossing carriageway (its outer lane's edge + 1 m), at
+ *  least STOP. A vehicle waiting there never reaches into a lane of the cross street. */
+export function stopLine(g, n) {
+  let d = STOP;
+  for (const id of g.nodes[n].e) {
+    const e = g.edges[id], hw = e.oneway ? (lanesOf(e, e.oneway) * LANE_W) / 2 : Math.max(lanesOf(e, 1), lanesOf(e, -1)) * LANE_W;
+    if (hw + 1 > d) d = hw + 1;
+  }
+  return d;
+}
 
 const endNode = (e, dir) => (dir > 0 ? e.b : e.a);
 const startNode = (e, dir) => (dir > 0 ? e.a : e.b);
@@ -35,7 +65,21 @@ const startNode = (e, dir) => (dir > 0 ? e.a : e.b);
 export function createTraffic(g, { seed = 1, max = 80, radius = 250, year = null, tourist = false, maxDt = 0.1 } = {}) {
   const r = rng(seed), cum = mixFor(year, { tourist }), agents = [];
   let nextId = 1, cand = null, candAt = null, holders = new Map(); // node → agent id holding it
-  const tmp = [0, 0, 0];
+  const tmp = [0, 0, 0], probe = { x: 0, y: 0, h: 0, len: 0, w: 0 }, was = { x: 0, y: 0, h: 0, len: 0, w: 0 };
+  const cells = new Map(), usedC = [], CELL = 10, REACH = 6.75; // (REACH: the largest half-diagonal, a bus's)
+  const cellOf = (a) => { const k = Math.floor(a.x / CELL) * 65536 + Math.floor(a.y / CELL); let l = cells.get(k); if (!l) cells.set(k, (l = [])); if (!l.length) usedC.push(l); l.push(a); a.ck = k; };
+  const recell = (a) => { if (Math.floor(a.x / CELL) * 65536 + Math.floor(a.y / CELL) === a.ck) return; const l = cells.get(a.ck), i = l.indexOf(a); l[i] = l[l.length - 1]; l.pop(); cellOf(a); };
+  /** Would agent a's body at probe overlap another's that it does not overlap already (cells: where everyone is now,
+   *  kept as they move)? → the one in the way, or null */
+  function blocked(a) {
+    was.x = a.x; was.y = a.y; was.h = a.h; was.len = probe.len = a.len; was.w = probe.w = a.w;
+    const rr = (a.len + a.w) / 2 + REACH;
+    for (let i = Math.floor((probe.x - rr) / CELL), i1 = Math.floor((probe.x + rr) / CELL); i <= i1; i++) for (let j = Math.floor((probe.y - rr) / CELL), j1 = Math.floor((probe.y + rr) / CELL); j <= j1; j++) {
+      const l = cells.get(i * 65536 + j);
+      if (l) for (const q of l) if (q !== a && boxesOverlap(probe, q, GAP) && !boxesOverlap(was, q, GAP)) return q;
+    }
+    return null;
+  }
   const lanes = new Map(), byId = new Map(), entered = new Map(), appr = new Map(), used = []; // (per step; entered: lane key → the rear of the last one that entered it this step)
   const put = (m, k, a) => { let l = m.get(k); if (!l) m.set(k, (l = [])); if (!l.length) used.push(l); l.push(a); };
   const lk = (e, dir, lane) => e.id * 8 + (dir > 0 ? 4 : 0) + lane, byS = (p, q) => p.s - q.s;
@@ -72,10 +116,12 @@ export function createTraffic(g, { seed = 1, max = 80, radius = 250, year = null
       pointAt(e, s, dir, laneOff(e, dir, lane), tmp);
       const d = Math.hypot(tmp[0] - f.x, tmp[1] - f.y);
       if (d > radius || d < inner) continue;
-      if (e.len - s < STOP + 2) continue;
+      if (e.len - s < stopLine(g, endNode(e, dir)) + 2) continue;
       if (agents.some((a) => a.e === e && a.dir === dir && a.lane === lane && Math.abs(a.s - s) < 12)) continue;
+      probe.x = tmp[0]; probe.y = tmp[1]; probe.h = tmp[2]; probe.len = LEN[group]; probe.w = WIDTH[group];
+      if (agents.some((a) => boxesOverlap(probe, a, GAP))) continue; // (never born inside another)
       const drv = 0.85 + 0.15 * r();
-      const a = { id: nextId++, kind, group, len: LEN[group], e, dir, s, v: 0.8 * limitOf(e, group) * Math.min(1, VEH[kind].speed) * drv, lane, alpha: 0, x: tmp[0], y: tmp[1], h: tmp[2],
+      const a = { id: nextId++, kind, group, len: LEN[group], w: WIDTH[group], e, dir, s, v: 0.8 * limitOf(e, group) * Math.min(1, VEH[kind].speed) * drv, lane, alpha: 0, x: tmp[0], y: tmp[1], h: tmp[2],
         state: "in", wait: 0, drv, next: null, rnd: rng(seed * 7919 + nextId) };
       agents.push(a);
       return a;
@@ -110,6 +156,9 @@ export function createTraffic(g, { seed = 1, max = 80, radius = 250, year = null
     // lanes: (edge, dir, lane) → agents sorted by s (the maps and their lists live across steps: emptied, not rebuilt)
     for (const l of used) l.length = 0;
     used.length = 0;
+    for (const l of usedC) l.length = 0;
+    usedC.length = 0;
+    for (const a of agents) cellOf(a);
     byId.clear(); entered.clear();
     for (const a of agents) { put(lanes, lk(a.e, a.dir, a.lane), a); byId.set(a.id, a); }
     const nl = used.length;
@@ -137,13 +186,13 @@ export function createTraffic(g, { seed = 1, max = 80, radius = 250, year = null
         const dx = o.x - a.x, dy = o.y - a.y, f = dx * Math.cos(a.h) + dy * Math.sin(a.h), l = -dx * Math.sin(a.h) + dy * Math.cos(a.h);
         if (f > 0 && f < 40 && Math.abs(l) < (o.r || 1) + 1.2) lead(f, 2 * (o.r || 1), o.v || 0);
       }
-      // junction: a stop line STOP m before the node
-      const n = endNode(e, a.dir);
+      // junction: a stop line SL m before the node
+      const n = endNode(e, a.dir), SL = rem < 45 ? stopLine(g, n) : STOP;
       let stop = false;
-      if (rem < 45 && rem > STOP - 1) {
+      if (rem < 45 && rem > SL - 1) {
         const L = lightAt(g, n, e.id, t);
         if (L === "red") stop = true;
-        else if (L === "yellow") stop = a.v * a.v / (2 * P.b) < rem - STOP; // stop if it can, comfortably
+        else if (L === "yellow") stop = a.v * a.v / (2 * P.b) < rem - SL; // stop if it can, comfortably
         else if (!L && g.nodes[n].e.length > 2 && a.wait < 6) {
           const me = a.eta, h = holders.get(n);
           if (h != null && h !== a.id) { const ha = byId.get(h); stop = !!ha && ha.e !== e && !(ha.prevE === e); }
@@ -152,7 +201,7 @@ export function createTraffic(g, { seed = 1, max = 80, radius = 250, year = null
             if (o.e.cls < e.cls || (o.e.cls === e.cls && (o.eta < me || (o.eta === me && o.id < a.id)) && o.wait <= a.wait + 6)) { stop = true; break; }
           }
         }
-        if (stop) lead(rem - STOP + a.len / 2, 0, 0);
+        if (stop) lead(rem - SL + a.len / 2, 0, 0);
       }
       // IDM
       const ss = P.s0 + Math.max(0, a.v * P.T + (a.v * dv) / (2 * Math.sqrt(P.a * P.b)));
@@ -161,6 +210,22 @@ export function createTraffic(g, { seed = 1, max = 80, radius = 250, year = null
       a.v = Math.max(0, a.v + acc * dt);
       if (gap < Infinity) a.v = Math.min(a.v, Math.max(0, gap) / dt); // never through the one in front
       a.wait = a.v < 0.3 && stop ? a.wait + dt : stop ? a.wait : 0;
+      // never into another body (a junction's crossing paths, merging lanes, the corner of a bend): where the move
+      // would end, the body must not overlap one it did not overlap before; else it waits this step
+      if (a.v > 0) {
+        const s1 = a.s + a.v * dt, nx = s1 < e.len ? null : a.next || (a.next = chooseNext(a));
+        if (!nx) pointAt(e, s1, a.dir, laneOff(e, a.dir, a.lane), tmp);
+        else if (nx.e) pointAt(nx.e, s1 - e.len, nx.dir, laneOff(nx.e, nx.dir, Math.min(a.lane, lanesOf(nx.e, nx.dir) - 1)), tmp);
+        else pointAt(e, e.len, a.dir, laneOff(e, a.dir, a.lane), tmp);
+        probe.x = tmp[0]; probe.y = tmp[1]; probe.h = tmp[2];
+        a.by = blocked(a); if (a.by) a.v = 0;
+      }
+      // boxed in (two noses in one junction, each waiting for the other): after BOXED s the vehicle leaves the traffic
+      // (fades out like one leaving the map; a new one is born elsewhere). ponytail: no junction reservation or turn
+      // paths; reserve the junction box if the fades show
+      a.boxed = a.by ? (a.boxed || 0) + dt : 0;
+      if (a.boxed > BOXED && a.state !== "out") { a.state = "out"; a.leaving = true; }
+      const sOld = a.s;
       a.s += a.v * dt;
       if (a.s >= a.e.len && (a.next || (a.next = chooseNext(a))).out) { a.s = a.e.len - 0.01; a.v = 0; a.state = "out"; a.leaving = true; } // leaves the map
       if (a.s >= a.e.len) { // into the next edge, unless its lane's tail (or one that merged in this step) is too close
@@ -175,9 +240,14 @@ export function createTraffic(g, { seed = 1, max = 80, radius = 250, year = null
         a.s -= a.e.len; a.e = nx.e; a.dir = nx.dir; a.lane = Math.min(a.lane, lanesOf(a.e, a.dir) - 1); a.next = null; a.wait = 0;
         if (a.s >= a.e.len) a.s = a.e.len - 0.01;
       }
-      if (a.held != null && (a.s > HOLD || startNode(a.e, a.dir) !== a.held)) { if (holders.get(a.held) === a.id) holders.delete(a.held); a.held = null; }
+      if (a.held != null && (a.s > stopLine(g, a.held) + HOLD || startNode(a.e, a.dir) !== a.held)) { if (holders.get(a.held) === a.id) holders.delete(a.held); a.held = null; }
       pointAt(a.e, a.s, a.dir, laneOff(a.e, a.dir, a.lane), tmp);
+      if (a.e === e && a.s !== sOld) { // held back on its edge (the next lane's tail, the map's end): not where the guard looked
+        probe.x = tmp[0]; probe.y = tmp[1]; probe.h = tmp[2];
+        if (blocked(a)) { a.s = sOld; a.v = 0; pointAt(a.e, a.s, a.dir, laneOff(a.e, a.dir, a.lane), tmp); }
+      }
       a.x = tmp[0]; a.y = tmp[1]; a.h = tmp[2];
+      recell(a);
       // fade
       const d = Math.hypot(a.x - focus.x, a.y - focus.y);
       if (a.state !== "out" && d > radius * 1.05) a.state = "out";
@@ -196,7 +266,7 @@ export function createTraffic(g, { seed = 1, max = 80, radius = 250, year = null
   function add({ e, dir = 1, s = 0, kind = VEH.findIndex((k) => k.id === "sedan"), v = 0, lane = null }) {
     const group = VEH[kind].cls, nl = lanesOf(e, dir), ln = lane ?? (nl > 1 && group !== "bike" ? 0 : nl - 1);
     pointAt(e, s, dir, laneOff(e, dir, ln), tmp);
-    const a = { id: nextId++, kind, group, len: LEN[group], e, dir, s, v, lane: ln, alpha: 1, x: tmp[0], y: tmp[1], h: tmp[2], state: "live", wait: 0, drv: 1, next: null, rnd: rng(seed * 7919 + nextId) };
+    const a = { id: nextId++, kind, group, len: LEN[group], w: WIDTH[group], e, dir, s, v, lane: ln, alpha: 1, x: tmp[0], y: tmp[1], h: tmp[2], state: "live", wait: 0, drv: 1, next: null, rnd: rng(seed * 7919 + nextId) };
     agents.push(a);
     return a;
   }

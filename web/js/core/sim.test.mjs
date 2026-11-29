@@ -5,6 +5,8 @@ import { readFileSync } from "node:fs";
 import { decodeRoads, allowed } from "./roads.js";
 import { buildGraph } from "./graph.js";
 import { createWorldSim, populationOf, WINDOW, DT, MAX_AGENTS } from "./sim.js";
+import { boxesOverlap, stopLine } from "./traffic.js";
+import { lightAt } from "./graph.js";
 
 const D = JSON.parse(readFileSync(new URL("../../data/core/roads/hcm.json", import.meta.url)));
 const g = buildGraph([], { core: decodeRoads(D, (c) => c <= 4), half: D.half_m });
@@ -41,4 +43,29 @@ A.advance(T0 + WINDOW + 1);
 assert.ok(A.agents.some((a) => a.alpha < 1) && A.agents.length > A.max * 1.5);
 A.advance(T0 + WINDOW + 10);
 assert.ok(full(A)); assert.ok(A.agents.filter((a) => a.alpha < 1).length < A.max * 0.03);
+
+// invariants over simulated minutes (tools/validate_sim.mjs checks all 65 scenes the same way): no two bodies
+// overlapping (> 0.15 m), nobody the wrong way, nobody over a stop line on red
+for (const id of ["hcm", "hn", "dn"]) {
+  const R = JSON.parse(readFileSync(new URL(`../../data/core/roads/${id}.json`, import.meta.url)));
+  const gg = buildGraph([], { core: decodeRoads(R, (c) => c <= 4), half: R.half_m }), ws = createWorldSim(gg, { scene: id }), prev = new Map();
+  let overlap = 0, wrong = 0, red = 0, n = 0;
+  for (let t = T0 + DT; t < T0 + 2 * 60; t += DT) {
+    ws.advance(t);
+    const cells = new Map();
+    for (const a of ws.sim.agents) {
+      if (a.alpha < 0.99) continue; // (fading in or out)
+      n++;
+      if (!allowed(a.e, a.dir)) wrong++;
+      const node = a.dir > 0 ? a.e.b : a.e.a, rem = a.e.len - a.s, SL = stopLine(gg, node), p = prev.get(a.id);
+      if (p && p.e === a.e && p.rem >= SL - 1e-6 && rem < SL - 1e-6 && lightAt(gg, node, a.e.id, t) === "red") red++;
+      prev.set(a.id, { e: a.e, rem });
+      const cx = Math.floor(a.x / 15), cy = Math.floor(a.y / 15);
+      for (let i = cx - 1; i <= cx + 1; i++) for (let j = cy - 1; j <= cy + 1; j++) for (const b of cells.get(i * 65536 + j) || []) if (boxesOverlap(a, b, 0.15)) overlap++;
+      const k = cx * 65536 + cy; (cells.get(k) || cells.set(k, []).get(k)).push(a);
+    }
+  }
+  assert.ok(n > 10000, `${id}: enough samples`);
+  assert.deepEqual({ overlap, wrong, red }, { overlap: 0, wrong: 0, red: 0 }, `${id}: sim invariants`);
+}
 console.log("core/sim ok");

@@ -8,22 +8,13 @@ import { pathOf, along, planCrowd, walkerAt, vehicleAt } from "../web/js/ext/gam
 import { widthOf } from "../web/js/core/space.js";
 import { rng } from "../web/js/core/util.js";
 import { planParked } from "../web/js/ext/game/drive/vehicle.js";
+import { boxesOverlap, stopLine } from "../web/js/core/traffic.js";
 
 export const T0 = 1764000000 - (1764000000 % WINDOW); // a window start (the tests' fixed time)
 const WID = { bike: 0.7, car: 1.8, big: 2.5 };
 const graphOf = (C, core) => (core ? buildGraph([], { core: { ...core, edges: core.edges.filter((e) => e.cls <= 4) }, half: C.half_m }) : buildGraph(C.roads || [], { half: C.half_m }));
 
-/** Oriented boxes overlapping by more than tol (separating axis test on shrunk boxes). */
-export function boxesOverlap(a, b, tol = 0.15) {
-  const A = [a.x, a.y, a.h, a.len / 2 - tol, a.w / 2 - tol], B = [b.x, b.y, b.h, b.len / 2 - tol, b.w / 2 - tol];
-  for (const [ang] of [[A[2]], [A[2] + Math.PI / 2], [B[2]], [B[2] + Math.PI / 2]]) {
-    const ux = Math.cos(ang), uy = Math.sin(ang);
-    const proj = (o) => { const c = o[0] * ux + o[1] * uy, r = Math.abs(Math.cos(o[2]) * ux + Math.sin(o[2]) * uy) * o[3] + Math.abs(-Math.sin(o[2]) * ux + Math.cos(o[2]) * uy) * o[4]; return [c - r, c + r]; };
-    const [p0, p1] = proj(A), [q0, q1] = proj(B);
-    if (p1 < q0 || q1 < p0) return false;
-  }
-  return true;
-}
+export { boxesOverlap }; // (the sim's own test: core/traffic.js)
 /** Pairs of overlapping boxes among items [{x, y, h, len, w}] (grid of 8 m). */
 export function overlaps(items, tol = 0.15) {
   const grid = new Map(), out = [];
@@ -105,10 +96,10 @@ export function simChecks(C, core, rows, sp, args) {
       counts.samples++;
       if (!allowed(a.e, a.dir)) { counts.wrongWay++; worst.push({ what: "wrongWay", x: Math.round(a.x), y: Math.round(a.y) }); }
       items.push({ x: a.x, y: a.y, h: a.h, len: a.len, w: WID[a.group], a });
-      // a red-light run: crossing the stop line (5 m before the node) while the light is red for this approach
-      const rem = a.e.len - a.s, p = prev.get(a.id);
-      if (p && p.e === a.e && p.rem > 5 && rem <= 5) {
-        const n = a.dir > 0 ? a.e.b : a.e.a;
+      // a red-light run: crossing the stop line (core/traffic.js stopLine, ≥ 5 m before the node) while the light is
+      // red for this approach (one that stops on the line is not over it)
+      const rem = a.e.len - a.s, p = prev.get(a.id), n = a.dir > 0 ? a.e.b : a.e.a, SL = rem < 45 ? stopLine(g, n) : 0;
+      if (p && p.e === a.e && p.rem >= SL - 1e-6 && rem < SL - 1e-6) {
         if (lightAt(g, n, a.e.id, t) === "red") { counts.redRun++; worst.push({ what: "redRun", x: Math.round(a.x), y: Math.round(a.y), t: +(t - T0).toFixed(1) }); }
       }
       prev.set(a.id, { e: a.e, rem });

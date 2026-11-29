@@ -28,6 +28,7 @@
 // One app.motion item (z 92, above the night shade), 30 fps cap, still while the window is unfocused, nothing with
 // Effects off (festival markers stay, still). Sprites are coloured rects batched per colour and alpha band (no
 // allocation per frame). Hidden preview: the day–night ?daynight=t2026-02-21T07:00 sets the clock for this too.
+import { freshDoc } from "../../core/clock.js";
 import { t } from "../../i18n.js";
 import { esc } from "../../format.js";
 import { vnParts, riceStage } from "../living/calendar.js";
@@ -358,7 +359,7 @@ export function install(app) {
     const inV = (x, y) => x > v.x0 - pad && x < v.x1 + pad && y > v.y0 - pad && y < v.y1 + pad;
     const lp = f.lowPower ? 0.5 : 1;
     const still = f.still;
-    const doc = app.atmos?.doc || null;
+    const doc = freshDoc(app.atmos?.doc); // stale or missing: neutral, no rain gear (core/clock.js)
     if (doc !== wgDoc) { wgDoc = doc; wg = weatherGrid(doc, w.raw.width, w.raw.height, 100, mapToLonLat); }
     if (!still) {
       if (on.exercise && T.exercise > 0.02 && Rpx >= DETAIL_RPX) { ensureParks(); if (parks) exercise(inV, tm); }

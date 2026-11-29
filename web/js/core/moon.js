@@ -73,3 +73,81 @@ export function moonState(ms, lat, lon, out = {}) {
   out.az = ((Math.atan2(-Math.sin(H), Math.tan(dec) * Math.cos(p) - Math.sin(p) * Math.cos(H)) / RAD) % 360 + 360) % 360;
   return out;
 }
+
+// --- the Vietnamese lunar calendar, computed (Hồ Ngọc Đức's algorithm, "Âm lịch Việt Nam": new moons as above, the
+// sun's longitude for the major solar terms, month 11 = the month holding the winter solstice, the leap month = the
+// first month without a major term; Vietnam time UTC+7). Valid 1900–2100 (tested against the Tết and festival dates of
+// living.json / seasons.json and the day count above). Replaces the per-year tables for every consumer (core/clock.js).
+/** Julian day number of a Gregorian date. */
+export function jdFromDate(d, m, y) {
+  const a = Math.floor((14 - m) / 12), yy = y + 4800 - a, mm = m + 12 * a - 3;
+  return d + Math.floor((153 * mm + 2) / 5) + 365 * yy + Math.floor(yy / 4) - Math.floor(yy / 100) + Math.floor(yy / 400) - 32045;
+}
+/** Gregorian [d, m, y] of a Julian day number. */
+export function jdToDate(jd) {
+  const t = new Date((jd - 2440588) * 864e5);
+  return [t.getUTCDate(), t.getUTCMonth() + 1, t.getUTCFullYear()];
+}
+function sunLongitude(jdn) { // radians, 0 … 2π (low precision)
+  const T = (jdn - 2451545.0) / 36525, T2 = T * T;
+  const M = 357.5291 + 35999.0503 * T - 0.0001559 * T2 - 0.00000048 * T * T2;
+  const L0 = 280.46645 + 36000.76983 * T + 0.0003032 * T2;
+  const DL = (1.9146 - 0.004817 * T - 0.000014 * T2) * Math.sin(RAD * M) + (0.019993 - 0.000101 * T) * Math.sin(RAD * 2 * M) + 0.00029 * Math.sin(RAD * 3 * M);
+  const L = (L0 + DL) * RAD;
+  return L - 2 * Math.PI * Math.floor(L / (2 * Math.PI));
+}
+const sunTerm = (day) => Math.floor((sunLongitude(day - 0.5 - TZ / 24) / Math.PI) * 6); // 0 … 11
+function month11(y) {
+  const k = Math.floor((jdFromDate(31, 12, y) - 2415021) / 29.530588853);
+  const nm = newMoonDay(k);
+  return sunTerm(nm) >= 9 ? newMoonDay(k - 1) : nm;
+}
+function leapOffset(a11) {
+  const k = Math.floor((a11 - 2415021.076998695) / 29.530588853 + 0.5);
+  let i = 1, arc = sunTerm(newMoonDay(k + i)), last;
+  do { last = arc; i++; arc = sunTerm(newMoonDay(k + i)); } while (arc !== last && i < 14);
+  return i - 1;
+}
+/** Gregorian date (Vietnam) → {day, month, year, leap} of the Vietnamese lunar calendar. */
+export function solarToLunar(d, m, y) {
+  const dn = jdFromDate(d, m, y), k = Math.floor((dn - 2415021.076998695) / 29.530588853);
+  let start = newMoonDay(k + 1);
+  if (start > dn) start = newMoonDay(k);
+  let a11 = month11(y), b11 = a11, year;
+  if (a11 >= start) { year = y; a11 = month11(y - 1); } else { year = y + 1; b11 = month11(y + 1); }
+  const day = dn - start + 1, diff = Math.floor((start - a11) / 29);
+  let leap = false, month = diff + 11;
+  if (b11 - a11 > 365) {
+    const lo = leapOffset(a11);
+    if (diff >= lo) { month = diff + 10; if (diff === lo) leap = true; }
+  }
+  if (month > 12) month -= 12;
+  if (month >= 11 && diff < 4) year -= 1;
+  return { day, month, year, leap };
+}
+/** Lunar date → Gregorian [d, m, y], or null when that leap month does not exist. */
+export function lunarToSolar(day, month, year, leap = false) {
+  let a11, b11;
+  if (month < 11) { a11 = month11(year - 1); b11 = month11(year); } else { a11 = month11(year); b11 = month11(year + 1); }
+  const k = Math.floor(0.5 + (a11 - 2415021.076998695) / 29.530588853);
+  let off = month - 11;
+  if (off < 0) off += 12;
+  if (b11 - a11 > 365) {
+    const lo = leapOffset(a11);
+    let lm = lo - 2;
+    if (lm < 0) lm += 12;
+    if (leap && month !== lm) return null;
+    if (leap || off >= lo) off += 1;
+  } else if (leap) return null;
+  return jdToDate(newMoonDay(k + off) + day - 1);
+}
+/** The lunar date at time ms (Vietnam time). */
+export function lunarDate(ms) {
+  const t = new Date(ms + TZ * 36e5);
+  return solarToLunar(t.getUTCDate(), t.getUTCMonth() + 1, t.getUTCFullYear());
+}
+/** "YYYY-MM-DD" of mùng 1 Tết of lunar year y. */
+export function tetDate(y) {
+  const [d, m, yy] = lunarToSolar(1, 1, y);
+  return `${yy}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+}

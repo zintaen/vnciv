@@ -8,6 +8,7 @@
 // the waxing moon lit on the right). Cost: a few hundred rects and sprites per frame, drawn on frames the map draws
 // anyway; only the Trung thu lanterns ask for frames (30 fps cap, not while the window is unfocused).
 // Hidden preview: ?sky=t2026-09-25T20:00 (Vietnam time; also sets the day–night shade to that time).
+import { solarOf } from "../../core/clock.js";
 import { t } from "../../i18n.js";
 import { mapToLonLat } from "../daynight/sun.js";
 import { lunarDay, moonState } from "./moon.js";
@@ -45,7 +46,7 @@ export function install(app) {
   let key = NaN, day = 0, trungThu = false, ttDates = null;
   app.loadData("seasons").then((s) => {
     const f = (s?.festivals || []).find((x) => x.month === 8 && x.day === 15);
-    ttDates = new Set(Object.values(f?.solar || {}));
+    ttDates = new Set(Object.values(f ? solarOf(f) : {})); // (computed: core/clock.js)
     for (const d of ttDates) if (lunarDay(Date.parse(`${d}T20:00:00+07:00`)) !== 15) console.warn(`sky: Trung thu ${d} is not lunar day 15 here`);
     key = NaN;
     app.requestDraw();

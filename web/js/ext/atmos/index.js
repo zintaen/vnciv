@@ -21,7 +21,7 @@ import { createSound } from "./sound.js";
 import { createWind } from "./wind.js";
 
 export { WEATHER_URL as DATA } from "../../core/clock.js";
-import { WEATHER_URL as DATA } from "../../core/clock.js";
+import { WEATHER_URL as DATA, freshDoc } from "../../core/clock.js";
 const GROUP = "weather"; // app/api.js GROUPS ("Weather")
 const STREAKS = 12; // rain streaks per rainy 0.5° point at full strength
 const RETRY_MS = 10 * 60e3; // a missing / failed file is tried again this often while the layer is on
@@ -250,7 +250,9 @@ export function install(app) {
     id: "atmos-rain", z: 88,
     active: () => running() && cap.due(),
     draw(ctx, cam, _a, f) {
-      if (!on || status !== "ok" || f.still || replaying()) { rainInView = false; return; } // still: the static layer draws them
+      // still: the static layer draws them; a stale file (core/clock.js freshDoc): the map keeps its OLD-labelled
+      // shading, but no falling rain and no rain sound (the neutral state, never a guess)
+      if (!on || status !== "ok" || f.still || replaying() || !freshDoc(doc)) { rainInView = false; return; }
       const v = cam.view();
       rainInView = wet.some((p) => near(p, v, spacing));
       if (!rainInView) return;

@@ -15,7 +15,7 @@ import * as K from "./cities.js";
 import { EMBED } from "../../app/embed.js";
 import { WALK, RUN, createLive } from "./live.js";
 import { touchInput, toYaw, KINDS as VKINDS } from "./drive/vehicle.js";
-import { worldAt, loadClockDocs, vnHour, rainLevel, STAGE_COLOR } from "../../core/clock.js";
+import { worldAt, loadClockDocs, vnHour, rainLevel, freshWeather, STAGE_COLOR } from "../../core/clock.js";
 import { travel } from "./mode/travel.js";
 import { injectCss } from "./mode/css.js";
 
@@ -506,7 +506,8 @@ class Session {
     if (S !== this || !this.world || !C?.origin) return;
     const w = worldAt(now, C.origin, docs);
     this.clock = w;
-    this.world.setWeather({ rain: this.rainFix ?? rainLevel(w.weather?.mm), cloud: w.weather?.cloud ?? 0 });
+    const wx = freshWeather(w.weather); // missing or stale (core/clock.js): the neutral sky, no rain
+    this.world.setWeather({ rain: this.rainFix ?? (wx ? rainLevel(wx.mm) : 0), cloud: wx?.cloud ?? 0 });
     if (w.rice) this.stream?.setColors?.({ 2: STAGE_COLOR[w.rice.stage] });
     this.world.renderer.setClearColor(this.world.scene.background);
   }

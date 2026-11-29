@@ -3,11 +3,14 @@
 //   vnParts(ms)            Vietnam wall-clock parts (UTC+7, no daylight saving): {y, m (1-12), d, wd (0 = Sunday), h}
 //   lunarDay(ms)           day of the Vietnamese lunar month (core/moon.js: Hồ Ngọc Đức's calendar)
 //   rice stage of a month  from a region's seasons (living.json crop_calendar: USDA FAS IPAD), riceAt(ms, lat, L)
-//   Tết eve / next Tết     from living.json tet (Gregorian date of mùng 1 Tết per year, Vietnam's calendar)
-//   festivalsOn(ms, S)     seasons.json festivals whose solar date (lunar → solar, Hồ Ngọc Đức) is that Vietnam day
+//   lunarDate(ms)          the full lunar date, computed (core/moon.js: Hồ Ngọc Đức's algorithm, UTC+7, 1900–2100)
+//   Tết eve / next Tết     computed (tetDate); the old per-year table argument is ignored (kept for callers)
+//   festivalsOn(ms, S)     seasons.json festivals whose lunar day (computed) is that Vietnam day
 //   weatherAt(doc, lon, lat)  the live GFS weather (ext/atmos now.json) at a place
 //   worldAt(ms, place, docs)  all of it at once: what both views ask
-import { lunarDay } from "./moon.js";
+import { lunarDay, lunarDate, lunarToSolar, solarToLunar, tetDate } from "./moon.js";
+export { lunarDay, lunarDate, lunarToSolar, solarToLunar, tetDate };
+const T = (y) => (y >= 1900 && y <= 2100 ? tetDate(y) : null); // mùng 1 Tết of lunar year y (computed)
 
 const VN_OFFSET_MS = 7 * 3600e3;
 
@@ -17,6 +20,18 @@ export function vnParts(ms) {
   return { y: d.getUTCFullYear(), m: d.getUTCMonth() + 1, d: d.getUTCDate(), wd: d.getUTCDay(), h: d.getUTCHours() + d.getUTCMinutes() / 60 };
 }
 export const VN_MS = VN_OFFSET_MS;
+// Every time shown anywhere is Vietnam time, whatever the reader's own time zone, and says so through this one helper.
+const VN_LABEL = { vi: ["giờ Việt Nam", "giờ VN"], en: ["Vietnam time", "VN time"] };
+/** The label of Vietnam time in a language ("vi" | "en"); short = the chip form ("giờ VN"). With UTC+7 when long. */
+export const vnTimeLabel = (lang = "vi", short = false) => {
+  const L = VN_LABEL[lang] || VN_LABEL.en;
+  return short ? L[1] : `${L[0]} (UTC+7)`;
+};
+/** "HH:MM giờ VN" (or "HH:MM VN time") of time ms in Vietnam, whatever the device's time zone. */
+export function vnTimeText(ms, lang = "vi") {
+  const p = vnParts(ms), h = Math.floor(p.h), m = Math.floor((p.h - h) * 60 + 1e-6);
+  return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")} ${vnTimeLabel(lang, true)}`;
+}
 /** Vietnam clock hour (fractional, 0 … 24). */
 export const vnHour = (ms) => (((ms / 3.6e6 + 7) % 24) + 24) % 24;
 /** "YYYY-MM-DD" of vnParts. */
@@ -55,8 +70,8 @@ export function tetEve(ms, tet) {
   const day = `${p.y}-${String(p.m).padStart(2, "0")}-${String(p.d).padStart(2, "0")}`;
   const next = vnParts(ms + 864e5);
   const dayNext = `${next.y}-${String(next.m).padStart(2, "0")}-${String(next.d).padStart(2, "0")}`;
-  if (tet?.[p.y] === dayNext && p.h >= 21) return p.y;
-  if (tet?.[p.y] === day && p.h < 1) return p.y;
+  if (T(p.y) === dayNext && p.h >= 21) return p.y;
+  if (T(p.y) === day && p.h < 1) return p.y;
   return 0;
 }
 
@@ -64,13 +79,13 @@ export function tetEve(ms, tet) {
 export function nextTet(ms, tet) {
   const p = vnParts(ms);
   const today = `${p.y}-${String(p.m).padStart(2, "0")}-${String(p.d).padStart(2, "0")}`;
-  for (const y of [p.y, p.y + 1]) if (tet?.[y] && tet[y] >= today) return { year: y, date: tet[y] };
+  for (const y of [p.y, p.y + 1]) if (T(y) && T(y) >= today) return { year: y, date: T(y) };
   return null;
 }
 
 /** UTC ms of 23:59:30 Vietnam time on Tết eve of a year (the debug preview lands just before midnight). */
 export function tetEveMs(year, tet) {
-  const d = tet?.[year];
+  const d = T(year);
   if (!d) return null;
   return Date.parse(`${d}T00:00:00Z`) - VN_OFFSET_MS - 30e3;
 }
@@ -88,11 +103,29 @@ export function riceAt(ms, lat, L) {
 }
 
 // --- festivals -------------------------------------------------------------------------------------------------------
-/** seasons.json festivals on the Vietnam date of ms: [{n, x, y, p, month, day, date}] (only years the file lists). */
+/** Festivals (seasons.json: {month, day} of the lunar calendar) on the Vietnam date of ms, any year:
+ *  [{…festival, date}]. The lunar date is computed (no per-year table). */
 export function festivalsOn(ms, S) {
-  const c = vnParts(ms), day = isoDate(c), out = [];
-  for (const f of S?.festivals || []) if (f.solar?.[c.y] === day || f.solar?.[c.y - 1] === day) out.push({ ...f, date: day });
+  const c = vnParts(ms), L = solarToLunar(c.d, c.m, c.y), out = [];
+  if (L.leap) return out; // a festival keeps the regular month, never the leap one (seasons.json rule)
+  for (const f of S?.festivals || []) if ((f.cal ?? "lunar") === "lunar" && f.month === L.month && f.day === L.day) out.push({ ...f, date: isoDate(c) });
   return out;
+}
+/** {lunar year: "YYYY-MM-DD"} of a lunar month / day for the lunar years y0 … y1 (default: the Vietnam year of now − 2 …
+ *  + 3): the shape the data files' old `solar` tables had, now computed for any year 1900–2100. */
+export function lunarTable(month, day, y0 = null, y1 = null, now = Date.now()) {
+  const y = vnParts(now).y, out = {};
+  for (let k = y0 ?? y - 2; k <= (y1 ?? y + 3); k++) { const d = lunarDateIn(k, month, day); if (d) out[k] = d; }
+  return out;
+}
+/** A festival {month, day} (lunar) → its table of solar dates (lunarTable). */
+export const solarOf = (f, y0, y1, now) => (f && f.month && f.day ? lunarTable(f.month, f.day, y0, y1, now) : {});
+/** {year: date of mùng 1 Tết} for y0 … y1 (computed). */
+export const tetTable = (y0, y1, now) => lunarTable(1, 1, y0, y1, now);
+/** "YYYY-MM-DD" of a lunar day / month in the lunar year that starts in Gregorian year y (regular month). */
+export function lunarDateIn(y, month, day) {
+  const r = lunarToSolar(day, month, y);
+  return r && `${r[2]}-${String(r[1]).padStart(2, "0")}-${String(r[0]).padStart(2, "0")}`;
 }
 
 // --- weather -----------------------------------------------------------------------------------------------------------
@@ -120,16 +153,27 @@ export function gridAt(doc, arr, lon, lat) {
   }
   return n ? s / n : null;
 }
-/** The live GFS weather at lon / lat from now.json (pipeline/live/gfs.py): {t °C, mm (rain, mm/h), cloud %, rh %, ws km/h,
- *  wd (from, °), valid, source} or null without a file / outside its grid. */
-export function weatherAt(doc, lon, lat) {
+export const WEATHER_STALE_MS = 6 * 3600e3; // GFS runs every 6 h: a valid time further than this from now is stale
+/** The live GFS weather at lon / lat from now.json (pipeline/live/gfs.py) → {value, fetchedAt, validAt, stale}:
+ *  value {t °C, mm (rain, mm/h), cloud %, rh %, ws km/h, wd (from, °), source} or null (no file / outside its grid);
+ *  stale when there is no value or the model's valid time is more than WEATHER_STALE_MS from now. Anything gated by
+ *  the weather (rain, snow, drying) must treat stale as the neutral state (no rain, no snow): never guess from the
+ *  month. */
+export function weatherAt(doc, lon, lat, now = Date.now()) {
+  const validAt = doc?.valid ? Date.parse(doc.valid) : null, fetchedAt = doc?.fetchedAt ?? null;
   const t = gridAt(doc, doc?.t, lon, lat);
-  if (t == null) return null;
-  const u = gridAt(doc, doc.u, lon, lat) ?? 0, v = gridAt(doc, doc.v, lon, lat) ?? 0;
-  return { t, mm: Math.max(0, gridAt(doc, doc.rain, lon, lat) ?? 0), cloud: gridAt(doc, doc.cloud, lon, lat) ?? 0,
-    rh: gridAt(doc, doc.rh, lon, lat), ws: Math.hypot(u, v) * 3.6, wd: ((Math.atan2(-u, -v) * 180) / Math.PI + 360) % 360,
-    valid: doc.valid ?? null, source: doc.source ?? null };
+  let value = null;
+  if (t != null) {
+    const u = gridAt(doc, doc.u, lon, lat) ?? 0, v = gridAt(doc, doc.v, lon, lat) ?? 0;
+    value = { t, mm: Math.max(0, gridAt(doc, doc.rain, lon, lat) ?? 0), cloud: gridAt(doc, doc.cloud, lon, lat) ?? 0,
+      rh: gridAt(doc, doc.rh, lon, lat), ws: Math.hypot(u, v) * 3.6, wd: ((Math.atan2(-u, -v) * 180) / Math.PI + 360) % 360, source: doc.source ?? null };
+  }
+  return { value, fetchedAt, validAt, stale: !value || !(Math.abs(now - validAt) <= WEATHER_STALE_MS) };
 }
+/** The weather file to act on: the doc when its valid time is within WEATHER_STALE_MS of now, else null (neutral). */
+export const freshDoc = (doc, now = Date.now()) => (doc?.valid && Math.abs(now - Date.parse(doc.valid)) <= WEATHER_STALE_MS ? doc : null);
+/** The weather to act on: the value when fresh, else null (= the neutral state: no rain, no snow). */
+export const freshWeather = (w) => (w && !w.stale ? w.value : null);
 /** The live weather file both views read (pipeline/live/gfs.py, refreshed by the weather workflow). */
 export const WEATHER_URL = "https://lvnzcwjxreamelewdwql.supabase.co/storage/v1/object/public/vnciv-weather/now.json";
 const DOCS_TTL = 30 * 60e3;
@@ -141,7 +185,7 @@ export function loadClockDocs({ base = "data/", fetch: f = globalThis.fetch, now
     const prev = docs;
     docsAt = now;
     docs = Promise.all([prev ? prev.then((d) => d.living) : get(`${base}living.json`), prev ? prev.then((d) => d.seasons) : get(`${base}seasons.json`),
-      get(WEATHER_URL, { credentials: "omit", referrerPolicy: "no-referrer" })]).then(([living, seasons, weather]) => ({ living, seasons, weather }));
+      get(WEATHER_URL, { credentials: "omit", referrerPolicy: "no-referrer" }).then((d) => (d ? { ...d, fetchedAt: now } : null))]).then(([living, seasons, weather]) => ({ living, seasons, weather }));
   }
   return docs;
 }
@@ -152,9 +196,8 @@ export const rainLevel = (mm) => Math.max(0, Math.min(1, ((mm ?? 0) - 0.2) / 7.8
 /** What both views read for a place {lon, lat} at time ms. docs: {living (living.json), seasons (seasons.json),
  *  weather (now.json)}, each optional. */
 export function worldAt(ms, { lon, lat }, { living = null, seasons = null, weather = null } = {}) {
-  const c = vnParts(ms), tet = living?.tet?.dates;
-  const next = tet ? nextTet(ms, tet) : null;
-  return { ms, ...c, lunarDay: lunarDay(ms), tetEve: tet ? tetEve(ms, tet) : 0,
+  const c = vnParts(ms), next = nextTet(ms);
+  return { ms, ...c, lunarDay: lunarDay(ms), lunar: lunarDate(ms), tetEve: tetEve(ms),
     tetIn: next ? Math.round((Date.parse(`${next.date}T00:00:00+07:00`) - ms) / 864e5) : null,
-    rice: riceAt(ms, lat, living), festivals: festivalsOn(ms, seasons), weather: weatherAt(weather, lon, lat) };
+    rice: riceAt(ms, lat, living), festivals: festivalsOn(ms, seasons), weather: weatherAt(weather, lon, lat, ms) };
 }

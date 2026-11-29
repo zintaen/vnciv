@@ -9,6 +9,7 @@
 // the rice story's last step, search. While it is open the month's places show on the map. The month starts at the
 // current month in Vietnam time; ◀ ▶ step it, and it is the one month control: it drives the Rice seasons layer
 // (app.living.setMonth). Clicking an item flies to its place. Esc or ✕ closes it.
+import { solarOf } from "../../core/clock.js";
 import { t, lang } from "../../i18n.js";
 import { esc, int, fixed } from "../../format.js";
 import { vnParts, riceStage } from "../living/calendar.js";
@@ -52,7 +53,7 @@ export function installSeasons(app) {
 
   function festivalsOf(y, m) {
     const key = `${y}-${String(m).padStart(2, "0")}`, out = [];
-    for (const f of S?.festivals || []) for (const d of Object.values(f.solar || {})) if (d.startsWith(key)) out.push({ ...f, date: d });
+    for (const f of S?.festivals || []) for (const d of Object.values(solarOf(f, +key.slice(0, 4) - 1, +key.slice(0, 4)))) if (d.startsWith(key)) out.push({ ...f, date: d });
     return out.sort((a, b) => a.date.localeCompare(b.date) || a.n.localeCompare(b.n));
   }
 

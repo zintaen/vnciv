@@ -6,6 +6,7 @@
 import { t, lang } from "../../i18n.js";
 import { esc } from "../../format.js";
 import { mapToLonLat, sunState, elevationAt, nightness } from "./sun.js";
+import { vnTimeLabel } from "../../core/clock.js";
 
 const GX = 48, GY = 38; // shade grid (one sun computation per pixel)
 const LPX = 12.5; // map units per lights-canvas pixel (half a hex radius)
@@ -210,8 +211,8 @@ export function install(app) {
   // A chip in the status row (css/style.css .conditions; main.js opens one chip at a time): the icon and the time;
   // a click shows the rest (time zone, ▶ 24 h, the data note).
   el.innerHTML = `<button type="button" class="cond-btn" aria-expanded="false" aria-controls="dn-more"><span class="dn-ic" aria-hidden="true"></span><time class="dn-time"></time>
-    <span class="sr-only">${esc(t("Vietnam time (UTC+7)"))}</span><span class="cond-caret" aria-hidden="true">▾</span></button>
-    <div class="cond-more" id="dn-more" hidden><span class="dn-tz">${esc(t("Vietnam time (UTC+7)"))}</span>
+    <span class="dn-tzs" title="${esc(vnTimeLabel(lang))}">${esc(vnTimeLabel(lang, true))}</span><span class="cond-caret" aria-hidden="true">▾</span></button>
+    <div class="cond-more" id="dn-more" hidden><span class="dn-tz">${esc(vnTimeLabel(lang))}</span>
     <button type="button" class="dn-play"></button>
     <span class="dn-note">${esc(t("Lights derived from population, not satellite data"))}</span></div>`;
   (document.getElementById("conditions") || document.body).appendChild(el);
@@ -307,6 +308,7 @@ function injectStyle() {
 .dn-ic { color: var(--gold-bright); font-size: 15px; }
 .dn-time { font: 600 16px var(--serif); color: var(--gold-bright); font-variant-numeric: tabular-nums; }
 .dn-tz { color: var(--ink-dim); }
+.dn-tzs { margin-left: 4px; font-size: 11px; color: var(--ink-dim); white-space: nowrap; }
 .dn-play { background: none; border: 1px solid var(--line); border-radius: 4px; color: var(--gold-bright); cursor: pointer; height: 24px; padding: 0 7px; font: inherit; }
 .dn-play:hover { background: rgba(201,164,92,.15); }
 .dn-play[hidden] { display: none; }

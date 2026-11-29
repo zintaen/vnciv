@@ -2399,6 +2399,23 @@ one-way arrows and mapped lights from 250 px.
 
 ### Clock (web/js/core/clock.js, core/moon.js)
 
+**Lunar calendar, computed** (owner rule 2026-11-29): `solarToLunar(d, m, y)` / `lunarToSolar(day, month, year, leap)`
+/ `lunarDate(ms)` / `tetDate(y)` / `lunarDateIn(y, month, day)` / `lunarTable(month, day, y0, y1)` / `solarOf(festival)`
+/ `tetTable()`: Hồ Ngọc Đức's astronomical algorithm (new moons, the sun's longitude for the major terms, month 11 =
+the winter solstice's, the leap month = the first without a major term), Vietnam time UTC+7, 1900–2100. Tested
+against every Tết of living.json (1990–2040), every festival date of seasons.json (2025–2028), the day count
+1900–2100 and the lunar-year lengths. The per-year tables in the data files (living.json tet, seasons/quests/culture
+`solar`, quests `tet` / `trung_thu`, regions `solar`) are no longer read: living/, sky/, regions/, people/, explore/,
+story/, npc/, game quests/events/culture topics call core/clock.
+**Vietnam time, labelled**: `vnTimeLabel(lang, short)` ("giờ Việt Nam (UTC+7)" / "giờ VN"; "Vietnam time …") and
+`vnTimeText(ms, lang)` ("23:30 giờ VN", whatever the device's zone): the one helper for time displays (the day–night
+chip shows "giờ VN" next to the time; the replays use it).
+**Weather freshness**: `weatherAt(doc, lon, lat, now)` → `{value, fetchedAt, validAt, stale}` (stale: no value, or the
+model's valid time more than `WEATHER_STALE_MS` = 6 h from now); `freshWeather(w)` / `freshDoc(doc)` give null when
+stale, and everything gated by the weather then takes the neutral state, never a guess from the month: the role-play's
+rain and cloud, the 2D falling rain and rain sound (atmos; its OLD-labelled shading stays), the people's rain gear and
+the land's mist and wind.
+
 One clock for both views: `vnParts(ms)` ({y, m, d, wd, h}, UTC+7), `vnHour`, `isoDate`, `lunarDay(ms)` (core/moon.js,
 Hồ Ngọc Đức's calendar; moved from ext/sky), `riceStage` / `riceAt(ms, lat, living)` (living.json crop calendar, North
 above 16.2°N) and `STAGE_COLOR`, `tetEve` / `nextTet` / `tetEveMs` (living.json tet; moved from ext/living/calendar.js,

@@ -82,7 +82,7 @@ class G3Data(unittest.TestCase):
         # the pure modules stay importable by the Worker: no DOM or i18n imports
         for f in ("quests.js", "events.js"):
             imports = re.findall(r'^import .* from "([^"]+)"', (GAME / f).read_text(), re.M)
-            self.assertTrue(all(i in ("../daynight/sun.js", "./quests.js", "../../core/util.js") for i in imports), (f, imports))
+            self.assertTrue(all(i in ("../daynight/sun.js", "./quests.js", "../../core/util.js", "../../core/clock.js") for i in imports), (f, imports))
 
 
 if __name__ == "__main__":

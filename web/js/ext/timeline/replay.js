@@ -15,6 +15,7 @@ import { esc, int, pct } from "../../format.js";
 import { adminBorders, LABEL_FONT, LABEL_SPACING, lensScale, stateOutline } from "../../world.js";
 import { css, parseHex, rampColor, shade } from "../../color.js";
 import { stateLabelAlpha } from "../../render/map.js";
+import { vnTimeLabel } from "../../core/clock.js";
 
 const SEC_PER_DAY = 1.5; // replay seconds per day of storm time at ×1
 const SPEEDS = [1, 2, 4];
@@ -185,7 +186,7 @@ export function createReplay(app, T, { onClose, onOpen } = {}) {
       if (h === hour) return; // the DOM changes once per storm hour
       hour = h;
       const kt = tr.kt[j], b = tr.band[j];
-      readEl.innerHTML = `<time>${esc(fmtTime.format(new Date(tr.t0 + clock * 1000)))}</time> <span class="rp-tz">${esc(t("Vietnam time (UTC+7)"))}</span>
+      readEl.innerHTML = `<time>${esc(fmtTime.format(new Date(tr.t0 + clock * 1000)))}</time> <span class="rp-tz">${esc(vnTimeLabel(lang))}</span>
         <span class="rp-wind" style="--c:${colorOf(b)}">${b < 0 ? esc(t("wind: no estimate")) : `${esc(int(kt))} kt · ${esc(t(BANDS[b].label))}`}</span>`;
     }
     const next = () => { k++; clock = 0; j = 0; hour = -1; setTitle(); };
@@ -231,7 +232,7 @@ export function createReplay(app, T, { onClose, onOpen } = {}) {
       still = true;
       k = tracks.length - 1; clock = tracks[k].end; locate();
       const a = tracks[0], b = tracks[k], d = (tr, tt) => fmtTime.format(new Date(tr.t0 + tt * 1000));
-      readEl.innerHTML = `<time>${esc(d(a, 0))} – ${esc(d(b, b.end))}</time> <span class="rp-tz">${esc(t("Vietnam time (UTC+7)"))}</span>`;
+      readEl.innerHTML = `<time>${esc(d(a, 0))} – ${esc(d(b, b.end))}</time> <span class="rp-tz">${esc(vnTimeLabel(lang))}</span>`;
       titleEl.textContent = many ? t("Storms of {year}", { year }) : `${b.name} · ${b.st.season}`;
       pauseBtn.hidden = speedBtn.hidden = skipBtn.hidden = followEl.hidden = true;
       app.requestDraw();

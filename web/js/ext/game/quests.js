@@ -5,6 +5,8 @@
 // Hour windows: markets = the morning market of people/plan.js marketLevel (typical hours, illustrative); dusk =
 // sunset at the scene (daynight/sun.js, NOAA's solar calculator) − 45 min … + 60 min (flows.json: the boats leave at
 // sunset, illustrative).
+import { solarOf, tetTable } from "../../core/clock.js"; // (festival and Tết dates computed: no per-year tables)
+const ms0 = (day) => Date.parse(`${day}T12:00:00+07:00`);
 import { sunElevation } from "../daynight/sun.js";
 import { rngStr as rng } from "../../core/util.js";
 
@@ -49,7 +51,7 @@ export function daily(Q, ms) {
   const centres = ids.filter((id) => Q.scenes[id].kind === "centre");
   const mk = (kind, scene, from, to, extra) => ({ id: `d:${day}:${kind}:${scene}`, set: "daily", kind, scene, from, to, pts: PTS.daily, ...extra });
   const fixed = [], pool = [];
-  const fest = Q.festivals.filter((f) => Object.values(f.solar).includes(day));
+  const fest = Q.festivals.filter((f) => Object.values(solarOf(f, null, null, ms0(day))).includes(day));
   if (fest.length) { const f = pick(fest); fixed.push(mk("festival", f.scene, d0, d0 + DAY, { festival: f.name, state: f.state, lunar: [f.day, f.month], date: day, src: ["wikipedia_vi_festivals", "hnd_amlich"] })); }
   const markets = centres.filter((id) => Q.scenes[id].markets > 0);
   if (markets.length) { const s = pick(markets); pool.push(mk("market", s, d0 + MARKET_H[0] * 36e5, d0 + MARKET_H[1] * 36e5, { n: Q.scenes[s].markets, prov: Q.prov_markets[Q.scenes[s].state], src: ["osm_poi"] })); }
@@ -67,7 +69,7 @@ export function daily(Q, ms) {
 
 /** The next Tết (mùng 1, 00:00 Vietnam time) still to come or under way (its first 3 days) at ms, or null. */
 export function nextTet(Q, ms) {
-  const list = Object.entries(Q.tet || {}).map(([y, d]) => ({ year: +y, at: at0(d) })).sort((a, b) => a.at - b.at);
+  const list = Object.entries(tetTable(null, null, ms)).map(([y, d]) => ({ year: +y, at: at0(d) })).sort((a, b) => a.at - b.at);
   return list.find((x) => ms < x.at + 3 * DAY) || null;
 }
 export const TET_DAYS = 100; // the countdown (event and the weekly home quest) runs this many days before Tết
@@ -79,9 +81,9 @@ export function weekly(Q, ms) {
   const mk = (kind, extra) => ({ id: `w:${wk}:${kind}${extra.scene ? `:${extra.scene}` : ""}`, set: "weekly", kind, from: w0, to: w1, pts: PTS.weekly, ...extra });
   const out = [mk("trips", { n: TRIPS_N, src: ["h3_osm_vietnam", "wikipedia_air_routes"] }), mk("provinces", { n: PROVINCES_N, src: ["sapnhap_bando_official"] })];
   const days = Array.from({ length: 7 }, (_, i) => vnDay(w0 + i * DAY + 12 * 36e5));
-  const fest = Q.festivals.filter((f) => Object.values(f.solar).some((d) => days.includes(d)));
+  const fest = Q.festivals.filter((f) => Object.values(solarOf(f, null, null, ms0(days[0]))).some((d) => days.includes(d)));
   if (fest.length) {
-    const f = fest[Math.floor(r() * fest.length)], date = Object.values(f.solar).find((d) => days.includes(d));
+    const f = fest[Math.floor(r() * fest.length)], date = Object.values(solarOf(f, null, null, ms0(days[0]))).find((d) => days.includes(d));
     out.push(mk("festival", { scene: f.scene, festival: f.name, state: f.state, lunar: [f.day, f.month], date, src: ["wikipedia_vi_festivals", "hnd_amlich"] }));
   } else {
     const hv = harvests(Q, +vnDay(w0 + 3 * DAY).slice(5, 7));

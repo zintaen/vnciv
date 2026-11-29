@@ -118,6 +118,10 @@ RULES = {
               "(0 = not tagged, capped at 255).",
     "coast": "OpenStreetMap natural=coastline (land on the left), with the Hoàng Sa and Trường Sa scenes' Overpass "
              "extract for those islands.",
+    "occupied": "Hoàng Sa, Vietnam's archipelago under foreign occupation since 1974 (game_city.OCCUPIED): within "
+                "the box of its islands in places.json plus 15 km, only the coastline is kept (no buildings, roads, "
+                "rivers or places: the structures mapped there were built under the occupation), and the tiles that "
+                "touch it carry occupied_since in their JSON, which the client shows as a sovereignty note.",
     "flags": "1 bridge (bridge=* not no), 2 tunnel (tunnel=* not no), on roads and rail.",
     "simplify": "Douglas-Peucker at 200 m (z5), 50 m (z7), 10 m (z9); lines are cut at tile edges.",
     "points": "OpenStreetMap nodes place=city|town (z5+), village (z7+), hamlet (z9) with a name; ports = "
@@ -434,6 +438,60 @@ def footprint(ring):
         if d > best:
             best, ang = d, math.degrees(math.atan2(dx, dy)) % 180
     return lon, lat, a, ang
+
+
+OCCUPIED_MARGIN = 15 * UNIT  # map units around the islands' box
+
+
+def occupied_areas():
+    """[(x0, y0, x1, y1 map units, since)]: each occupied archipelago (game_city.OCCUPIED) as the box of its islands in
+    places.json, widened by OCCUPIED_MARGIN."""
+    from .game_city import ISLANDS, OCCUPIED
+    isl = json.loads((ROOT / "web/data/places.json").read_text())["islands"]
+    out = []
+    for group, (scene, _, _) in ISLANDS.items():
+        if scene in OCCUPIED:
+            xs, ys = [i["x"] for i in isl if i["group"] == group], [i["y"] for i in isl if i["group"] == group]
+            m = OCCUPIED_MARGIN
+            out.append((min(xs) - m, min(ys) - m, max(xs) + m, max(ys) + m, OCCUPIED[scene]))
+    return out
+
+
+def drop_occupied(osm, ms, areas):
+    """osm and ms without what lies in an occupied area: buildings, Microsoft footprints, places and every line but
+    the coastline (kind 5) with a vertex inside. Returns (osm, ms, number dropped)."""
+    from .h3grid import to_map
+
+    def inside(lon, lat):
+        x, y = to_map(np.asarray(lon, float), np.asarray(lat, float))
+        hit = np.zeros(np.shape(x), bool)
+        for x0, y0, x1, y1, _ in areas:
+            hit |= (x >= x0) & (x <= x1) & (y >= y0) & (y <= y1)
+        return hit
+
+    if not areas:
+        return osm, ms, 0
+    # a lon/lat box around the areas (0.1° slack: the map box's edges are not parallels and meridians) to test first
+    corners = [(X, Y) for x0, y0, x1, y1, _ in areas for X in (x0, x1) for Y in (y0, y1)]
+    lo, la = to_lonlat(np.array([c[0] for c in corners]), np.array([c[1] for c in corners]))
+    lo0, lo1, la0, la1 = lo.min() - 0.1, lo.max() + 0.1, la.min() - 0.1, la.max() + 0.1
+    near = lambda pts: any(lo0 <= p[0] <= lo1 and la0 <= p[1] <= la1 for p in pts)
+    b, n = osm["buildings"], 0
+    keep_b = ~inside(b[:, 0], b[:, 1]) if len(b) else np.ones(0, bool)
+    keep_m = ~inside(ms[:, 0], ms[:, 1]) if len(ms) else np.ones(0, bool)
+    lines = [l for l in osm["lines"] if l[0] == 5 or not near(l[3]) or not inside(*zip(*l[3])).any()]
+    pts = [p for p in osm["points"] if not inside([p[2]], [p[3]])[0]]
+    n = int((~keep_b).sum() + (~keep_m).sum()) + len(osm["lines"]) - len(lines) + len(osm["points"]) - len(pts)
+    return dict(osm, buildings=b[keep_b], lines=lines, points=pts), ms[keep_m], n
+
+
+def tile_occupied(z, x, y, areas):
+    """The year of occupation of an area the tile touches, or None."""
+    s = side(z)
+    for x0, y0, x1, y1, since in areas:
+        if x * s <= x1 and (x + 1) * s >= x0 and y * s <= y1 and (y + 1) * s >= y0:
+            return since
+    return None
 
 
 def read_osm():
@@ -808,6 +866,8 @@ def build():
     osm = read_osm(); tick(f"OSM ({len(osm['lines']):,} lines, {len(osm['buildings']):,} buildings, "
                            f"{len(osm['points']):,} points)")
     ms = ms_buildings(); tick(f"Microsoft footprints ({len(ms):,})")
+    occ = occupied_areas()
+    osm, ms, n_occ = drop_occupied(osm, ms, occ); tick(f"occupied areas: {n_occ} features dropped")
     cells, cls = cell_classes(osm, dem); tick(f"land use ({len(cells):,} res-9 cells)")
     mask = vn_mask()
 
@@ -862,6 +922,8 @@ def build():
                     n = len(house[0]) if cap is None else cap
                     hh = tuple(a[:n] for a in house[:4])
                 meta = {"points": tp.get((x, y), [])}
+                if (since := tile_occupied(z, x, y, occ)):
+                    meta["occupied_since"] = since
                 if house is not None:
                     meta.update(houses_total=house[4], houses_kept=len(hh[0]))
                 b = encode_tile(z, x, y, h, grids[(z, x, y)], tl.get((x, y), []), hh, meta)

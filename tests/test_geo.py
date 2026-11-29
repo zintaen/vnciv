@@ -48,6 +48,9 @@ class TestGeo(unittest.TestCase):
         self.assertIn("Phan Xi", top["n"])
         self.assertTrue(3100 <= top["ele"] <= 3160, top)
         self.assertTrue(any("Điện Biên Phủ" in r["n"] for r in d["battles"]))
+        wd = {r["wd"] for r in d["battles"]}
+        self.assertTrue({"Q784397", "Q175767"} <= wd, "Hoàng Sa 1974 and Gạc Ma 1988 (archipelago points)")
+        self.assertFalse(wd & {"Q697059", "Q1078359"}, "battles in China (Hong Kong, Yamen) stay out")
         self.assertTrue(any("Hải Vân" in r["n"] for r in d["passes"]))
 
     def test_festival_province_is_the_named_one(self):

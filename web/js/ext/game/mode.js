@@ -238,6 +238,7 @@ class Session {
     this.play?.entered(id, this.via); // G3 hook (via: the travel leg of a trip, else a switch)
     L.saveSave(globalThis.localStorage, this.save);
     this.$(".gm-city").textContent = this.cityName();
+    this._occ = undefined; // the note line is rewritten: occupiedHere() adds the country layer's note again if needed
     this.$(".gm-note").innerHTML = (C.occupied_since ? `<b>${esc(this.occupiedNote())}</b> · ` : "") + esc(t("Buildings: OpenStreetMap footprints, heights from OSM or the GHSL 100 m average (pale = no height known). People, vehicles, boats and trains move for illustration, not real traffic.")) + ` © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> (ODbL) · GHSL (CC BY 4.0)${C.buildings_ms?.length ? " · Microsoft Building Footprints (ODbL)" : ""}`;
     this.stream.attribution.then((attr) => { if (attr && this.C === C) this.$(".gm-note").insertAdjacentText("beforeend", ` · ${t("Terrain around the city")}: ${attr.slice(Math.max(0, attr.indexOf("produced using")))}`); });
     this.setDay();
@@ -431,6 +432,7 @@ class Session {
     this.live.frame(dt, clock, this.world.camera.position);
     const [mx, my] = L.toMap(this.C, this.px, this.py); // G5d: the country layer streams around the player, everywhere
     this.stream.update(mx, my, this.cruise?.c.state.factor > 20 ? "fast" : "walk");
+    this.occupiedHere(mx, my);
     // peers: ease toward their last position
     for (const p of this.peers.values()) {
       if (!p.g) continue;
@@ -617,6 +619,14 @@ class Session {
     ]);
   }
   /** Hoàng Sa (scene occupied_since, game_city.py OCCUPIED): drawn as land, reefs and the island's name only. */
+  /** On the streamed country layer: the same sovereignty note while over an occupied area's tiles (Hoàng Sa). */
+  occupiedHere(mx, my) {
+    const occ = this.C?.occupied_since ? null : this.stream.occupiedAt?.(mx, my) || null;
+    if (occ === this._occ) return;
+    this._occ = occ;
+    this.$(".gm-occ")?.remove();
+    if (occ) this.$(".gm-note")?.insertAdjacentHTML("afterbegin", `<b class="gm-occ">${esc(t("Vietnam's sovereignty; under foreign occupation since {year}", { year: occ }))} · </b>`);
+  }
   occupiedNote() { return t("Vietnam's sovereignty; under foreign occupation since {year}", { year: this.C.occupied_since }); }
   card(title, sub, rows) {
     const c = this.$(".gm-card");
@@ -816,6 +826,7 @@ class Session {
   rideStep(dt) {
     const r = this.ride, st = r.step(dt);
     this.stream.update(st.x, st.y, r.mode === "air" ? "air" : "fast");
+    this.occupiedHere(st.x, st.y);
     this.world.tick((Date.now() / 1000) % 86400);
     this.world.draw(80);
     const txt = `${r.label} · ${int(st.km)} km`;

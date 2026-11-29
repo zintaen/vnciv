@@ -1697,6 +1697,9 @@ command; `--game --check` range-reads the public URL and compares it with the lo
   G0) and two archipelago scenes, `hoang-sa` (Đảo Hoàng Sa, Đà Nẵng) and `truong-sa` (Đảo Trường Sa Lớn, Khánh Hòa).
   `hoang-sa` carries `occupied_since: 1974` and only its coastline, reefs and name (no structures built under the
   occupation); the scene shows "Chủ quyền Việt Nam; bị nước ngoài chiếm đóng từ 1974" (pipeline/build/game_city.py `OCCUPIED`).
+  The country layer (game_country.py) keeps only the coastline in the Hoàng Sa box (its islands in places.json + 15 km)
+  and its tiles there carry `occupied_since` in their JSON; the client shows the same note while over them (stream.js
+  `occupiedAt`, mode.js `occupiedHere`).
   `kind`: `centre` = the seat that is one of the 34 provinces' administrative centres (official merger map
   sapnhap.bando.com.vn, field `trungtamhc`; exactly one per province), 3 km square, ≤ 350 kB gzipped (Đà Nẵng 5 km);
   `seat` = the other 29 former seats, 2 km, ≤ 150 kB; `island`, 3 km, ≤ 120 kB. Origins: G0's OSM features for hcm/hn/dn,

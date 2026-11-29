@@ -131,7 +131,7 @@ export function createStream(world, o) {
     put(houseG, hs, 5, (a, j) => tM.compose(tP.set(a[j], a[j + 2], -a[j + 1]), tQ.setFromAxisAngle(UP, -a[j + 4]), tS.set(Math.min(a[j + 3], 14), 4 + (j % 3) * 2, Math.min(a[j + 3], 14) * 0.8)));
     root.add(g);
     const old = tiles.get(key); if (old) old.died ??= now();
-    tiles.set(key + (old ? "#" + stats.builds : ""), { key, z: t.z, x0, y0, side: s, g, mats, born: now(), died: null, pos, G: t.G, ox, oy, trees: opts.trees });
+    tiles.set(key + (old ? "#" + stats.builds : ""), { key, z: t.z, x0, y0, side: s, g, mats, born: now(), died: null, pos, G: t.G, ox, oy, trees: opts.trees, occ: t.meta?.occupied_since || null });
     stats.builds++; stats.buildMs += performance.now() - c0;
   }
   const idle = globalThis.requestIdleCallback ? (f) => requestIdleCallback(f, { timeout: 400 }) : (f) => setTimeout(f, 16);
@@ -199,6 +199,11 @@ export function createStream(world, o) {
     }
     return best == null ? null : Math.max(best, -base);
   }
+  /** Year of foreign occupation (tile JSON occupied_since: Hoàng Sa, game_country.py) at map units mx, my; null = none. */
+  function occupiedAt(mx, my) {
+    for (const v of tiles.values()) if (v.died == null && v.occ && mx >= v.x0 && mx < v.x0 + v.side && my >= v.y0 && my < v.y0 + v.side) return v.occ;
+    return null;
+  }
   /** A new frame (the scene changed): every tile moves by the difference; nothing is rebuilt. */
   function setFrame(f, b2 = base, h2 = half) {
     const e0 = half ? half + 560 : 0;
@@ -219,5 +224,5 @@ export function createStream(world, o) {
   }
   /** Move into another world's scene (a new scene was built with the same renderer). */
   function attach(w) { w.scene.add(root); }
-  return { update, heightAt, setFrame, attach, dispose, stats, attribution, root, get frame() { return frame; } };
+  return { update, heightAt, occupiedAt, setFrame, attach, dispose, stats, attribution, root, get frame() { return frame; } };
 }

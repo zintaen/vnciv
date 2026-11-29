@@ -63,7 +63,8 @@ RULES = {
               "miến, nước mắm, gạch, trống, đan). Not the official register of recognised craft villages; coverage is "
               "patchy.",
     "battles": f"Wikidata battles (instances of a subclass of battle, Q178561) that have their own coordinate on "
-               f"Vietnam's land (or within 2 hexes of it) that have a Vietnamese Wikipedia article and at least one "
+               f"Vietnam's land, the Hoàng Sa and Trường Sa islands included (or within 2 hexes of it; the query covers "
+               f"102.1–117°E, 6.5–23.5°N, and points off the map's land, such as those in China, are dropped), that have a Vietnamese Wikipedia article and at least one "
                f"other Wikimedia sitelink, or at least {BATTLE_MIN_SITELINKS} sitelinks (a notability threshold that "
                "does not leave out battles that only Vietnamese Wikipedia and one other language cover). Operation Babylift (an evacuation flight that Wikidata classes as a "
                "battle) is left out. Year from the item's point in time or start time.",

@@ -1,0 +1,106 @@
+# Architecture
+
+vnciv is a living atlas of Vietnam built only from public, cited data, plus a role-play mode that turns the same
+data into a self-guided cultural trip across the country. Two products, one world:
+
+- **2D atlas** = the all-round atlas: breadth and accuracy of sourced data, alive at every zoom.
+- **Role-play (Nhập vai)** = travel, not action: culture, food, crafts, architecture, landscapes, people. No violence,
+  no crime, original look (not a clone of any game), no free chat, no teleport.
+
+Shapes of every file and API are in [DATA_CONTRACTS.md](DATA_CONTRACTS.md); this page is the map, not the reference.
+
+## The stack, top to bottom
+
+```
+sources (open data, licences recorded)
+  └─ pipeline/            Python via uv: fetch → data/raw (gitignored) → builders → web/data/*.json
+       ├─ pipeline/live/  weather (NOAA GFS, GFS-Wave), "now" feeds; GitHub Action every 3 h → public bucket
+       └─ tiles           H3 grid + role-play scenes as PMTiles on R2 (tiles.atlasvn.online, range requests)
+web/                      static site, plain ES modules + Canvas 2D, no framework, no build step needed
+  ├─ main.js, app/, render/, ui/   the atlas shell (layout, motion, search, url state, sheets, PWA)
+  ├─ ext/<name>/          features as extensions: install(app), listed in ext/index.js
+  └─ ext/game/            role-play: three.js (vendored), loaded only when the mode opens
+worker/                   Cloudflare Worker: static assets + /api (presence, auth, parties, progress, ask)
+web/js/core/              world core: roads, sim, clock, places, util (in branch wt/core, see below)
+```
+
+| Layer | Where | Notes |
+|---|---|---|
+| Source registry | `pipeline/sources*.py` (`SOURCES = [dict(id, title, publisher, homepage, license, …, files)]`) | Auto-loaded; feeds the Sources tab (`web/data/sources.json`) |
+| Builders | `pipeline/build/*.py`, order in `pipeline/build/__init__.py`; `ext_*` run after `places`, before `timeline`/`catalog` | Each writes its own `web/data/<file>.json`; selection rules published as text in the file |
+| Statistics | `data/stats/` tidy CSVs parsed from NSO publications (`pipeline/nso/`) | Committed, so rebuilds don't need NSO servers |
+| Live data | `pipeline/live/` + `.github/workflows/weather.yml` (cron 3 h) | Client falls back to safe defaults when stale |
+| Freshness | `.github/workflows/freshness.yml` (weekly) | Opens an issue per newer source; see DATA_REFRESH |
+| Atlas shell | `web/js/main.js`, `app/api.js` (extension API), `app/layout.js`, `app/motion.js` | One layout manager places every floating overlay; one motion loop |
+| Atlas features | `web/js/ext/*` | Lazy-load their data on first need |
+| Role-play client | `web/js/ext/game/` (`mode.js`, `world.js`, `stream.js`, `drive/`, `npc/`, `journal.js`, …), `web/assets/game/` (Blender kit, gzip GLB) | 65 scenes (34 province centres, 29 former seats, Hoàng Sa, Trường Sa) + a country layer, streamed |
+| Backend | `worker/` (Durable Objects for presence rooms/parties, D1 for accounts/progress), `wrangler.jsonc`, `worker/migrations/` | Same origin on atlasvn.online; GitHub Pages is a static fallback (game shows "only on atlasvn.online") |
+| Build + deploy | `.github/workflows/pages.yml`: test → build (`tools/build.py`, smoke test) → deploy (Cloudflare + Pages) | Tests and i18n checks gate the deploy |
+
+## World core: 2D and 3D are two views of one world
+
+Same place + same time ⇒ same roads, vehicles, people, weather, season, festival and places in both views.
+
+| Module | One source of truth for | Used by |
+|---|---|---|
+| `core/util` | rng, hash, projection (replaces 4 copies) | everything |
+| `core/roads` | one OSM road graph: true node topology, oneway, lanes, turn lanes, maxspeed, roundabouts, signals/stop/give-way, turn restrictions, bridges/tunnels/layers, names/refs, alleys in cities; QCVN 41 signs and street-name plates as data; tiled by scene | 2D streets/traffic drawing, 3D driving and traffic |
+| `core/sim` | one seeded entity sim (vehicles, people, boats, trains, animals), fixed steps in absolute-time windows, `transit.json` timetables, `vehmix.json` | 3D near the player (full agents), 2D sampled at street zoom |
+| `core/clock` | Vietnam time, lunar calendar, seasons/rice stage, live weather, festivals, market days, worship calendar | 2D living/regions/flows/land/atmos, 3D sky/rain/events |
+| `core/places` | one place registry with stable ids (wonders, relics, POI, geo, wildlife, regions, culture, N1–N4), cross-linked by Wikidata id or same name within 2 km | 2D cards, 3D NPC topics, quests, passport, journal |
+
+Core modules are pure (no DOM, no three.js, no unseeded randomness, no game imports), node-tested, builders in
+`pipeline/build/core_*.py`. The same branch splits `game/world.js` and `game/mode.js` by concern.
+
+### Gaps on `main` today (closed by wt/core once merged)
+
+| Area | 2D | 3D |
+|---|---|---|
+| Roads | `ext_living_roads.py` (motorways snapped to the grid) | `game_city.py` / `game_country.py` own classes |
+| Moving things | `ext/flows`, `ext/traffic`, `ext/people` | `game/drive/traffic.js` |
+| Time | `ext/living` (seasons, growth, night) + live weather | `game/events.js` (Tết, Trung thu, storms) only |
+| Places | poi, geo, relics, wildlife, regions | `web/data/game/*`; 2D does not read `game/culture.json` |
+| Code size | — | `game/world.js` ~1.6k lines, `game/mode.js` ~1.2k lines |
+
+Still open after the core: N1–N4 rendering through the core, vehicles v2 wiring, seamless 2D→3D zoom (A1).
+
+## Performance budgets
+
+| Scope | Budget |
+|---|---|
+| Atlas first screen | first map draw < 2 s on Fast 4G; Lighthouse mobile not lower than now (≥ 95, currently high 90s); nothing from the role-play, H3 or big layers loads before needed |
+| Atlas frames | true 30 fps cap (20 on phones via `frameCap`), 0 rAF when unfocused or idle (ambient stops after 60 s without input); the cached static map is never redrawn per frame |
+| Atlas ambient | all ambient layers together < ~4 ms/frame on a 4×-throttled phone; drop density by LOD/`lowPower`, never features; static layer cache render < ~5 ms; shared sim < ~1.5 ms |
+| Data files | each new JSON < ~1.5 MB gzipped; big vectors simplified, zoom-gated, lazy-loaded |
+| H3 / tiles | nothing fetched before the first H3 zoom; ~2–6k cells on screen; tiles 20–100 KB; a pan/zoom costs a few hundred KB |
+| Role-play | first entry ≤ 3 s on Fast 4G, then no loading screens; JS ≤ 5 ms/frame on a 4×-throttled phone, 30 fps; memory ≤ ~400 MB desktop, ≤ ~250 MB phone; kit ≤ ~3 MB extra, characters ≤ ~1.5 MB; 0 rAF unfocused |
+
+## Privacy
+
+- Accounts are optional; guests can play. Server keeps only: email (lower-cased, for PIN reset only), display name,
+  home province, avatar look code, game progress. Age, gender and "generation" never leave the device.
+- Login = email + a self-set 6-digit PIN: PBKDF2-SHA256 with per-user salt + server pepper, constant-time compare,
+  lockout after 5 wrong PINs, per-IP and per-email rate limits, generic errors (no account enumeration), HttpOnly
+  session cookie, "delete my account" deletes the row. Consent at sign-up (Decree 13/2023/NĐ-CP). Never log emails or PINs.
+- Presence is aggregated (counts per region, no identities on the atlas); in game only name + home province show.
+  Preset greetings and emotes only, no free text.
+- Personal features (journal, memory map, own photos with EXIF GPS) stay on-device; nothing uploaded.
+- The AI "Hỏi thêm" endpoint is off (503) until a provider and budget are chosen; when on it answers only from atlas
+  data with citations and logs no PII.
+- Telemetry is anonymous. Sensitive species are generalised to region level. Personas never carry sensitive attributes.
+
+## Movement rule: no teleport
+
+Players move only by walking, driving and real travel legs (rail, air, coach, ferry, with time compression on long
+stretches). New players start at their home province centre; `game=` links and "play it in Nhập vai" buttons suggest
+a route, they never move the player.
+
+## UI budget (hard rule; merges that break it are rejected)
+
+- Top bar: 4 buttons: 🎮 Nhập vai · 🎬 Hành trình · 📊 Số liệu · ⋯. Phone bottom row: 5: 🗺 · 🔍 · 🎬 · 🎮 · ⋯.
+- No new floating panels. Every overlay registers with `app.layout`.
+- Every feature names its home: welcome card, 🎬 (year bar), 📊 / place cards, 🔍, 🎮 (contextual, no menus),
+  or the single personal entry "📔 Sổ tay của tôi" (in ⋯ and the game journal). Some features have no UI (they are the zoom, the data, the PWA).
+- Contextual reveal: things appear at the right place, time and zoom (a market on market morning, snow only when cold).
+- Default clean: first open = the map + one card; personal features are opt-in.
+- Effects off or reduced motion gives a still, fully informative state. Illustrative motion is labelled as such.

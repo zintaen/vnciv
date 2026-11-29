@@ -23,6 +23,8 @@ Trường Sa under Khánh Hòa), named on the map with the slogan in the sea bet
 It is a fork of [usaciv](https://karpathy.ai/usaciv/) by Andrej Karpathy (MIT): the browser engine (plain ES modules
 and Canvas 2D, no framework, no build step) is reused, and a new data pipeline feeds it Vietnam's data.
 
+**Docs:** [docs/README.md](docs/README.md) indexes the architecture, roadmap, decision log, contributing rules and data contracts.
+
 ## Quick start
 
 You need [git](https://git-scm.com/) and [uv](https://docs.astral.sh/uv/). The built data (`web/data/`) is included,

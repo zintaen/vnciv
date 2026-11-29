@@ -3,6 +3,7 @@
 // opens the role-play mode with a trip to the nearest scene suggested (app.game.open({city}): the game starts where the
 // player is, never a teleport). One card at a time; app.layout places it (slot tl, a user card), Esc closes it.
 import { t, lang } from "../../i18n.js";
+import { addPhoto } from "../../app/photo.js";
 import { esc } from "../../format.js";
 import { monthRuns, DEFAULT_HOURS } from "./plan.js";
 
@@ -139,6 +140,7 @@ export function createCard(app) {
       cur = it;
       card.innerHTML = html(it);
       card.hidden = false;
+      addPhoto(card, `regions:${it.id}`, { name: itemName(it), put: (f) => card.querySelector(".rg-h")?.after(f) }).then(() => app.layout?.schedule?.());
       app.layout?.schedule?.();
       card.querySelector(".rg-game")?.focus({ preventScroll: true });
       scene(it).then((sc) => {

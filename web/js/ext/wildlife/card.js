@@ -7,6 +7,7 @@
 import { t, lang } from "../../i18n.js";
 import { esc, int } from "../../format.js";
 import { monthRuns } from "./plan.js";
+import { addPhoto } from "../../app/photo.js";
 
 const CSS = `
 .wl-card { position: fixed; z-index: 30; top: 120px; left: 12px; width: 320px; max-width: calc(100vw - 24px); max-height: 72vh; overflow: auto;
@@ -213,7 +214,11 @@ export function createCard(app, D, month) {
     });
   }
   return {
-    openSpecies(sp, at) { cur = { kind: "species", sp, at }; show(speciesHtml(sp, at)); },
+    openSpecies(sp, at) {
+      cur = { kind: "species", sp, at };
+      show(speciesHtml(sp, at));
+      addPhoto(card, `species:${sp.id}`, { name: nameOf(sp), put: (f) => card.querySelector(".wl-h")?.after(f) }).then(() => app.layout?.schedule?.());
+    },
     openMigration(m, phaseText) { cur = { kind: "migration", m }; show(migrationHtml(m, phaseText)); },
     close,
     get item() { return cur; },

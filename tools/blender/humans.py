@@ -276,12 +276,13 @@ def vnormals(V, F):
 
 class Piece:
     """A mesh piece: V (n×3), F (faces), C (n×3 colours), tint (n), W (n×18), ratio (LOD0 decimation)."""
-    def __init__(self, name, V, F, C, tint, W, ratio=None, keep=None, mat=2, FU=None, fab=0, src=None):
+    def __init__(self, name, V, F, C, tint, W, ratio=None, keep=None, mat=2, FU=None, fab=0, src=None, fabv=None):
         """mat: 0 hard (eyes, buttons), 1 skin, 2 cloth, 3 hair; stored with the tint as code = tint + 4 × mat.
         FU: corner UVs per face (None: cylindrical ones are made); fab: the fabric tile (FABRICS); src: the MakeHuman
         vertex each vertex came from (expression morphs follow it)."""
         self.name, self.V, self.F, self.C, self.W = name, V, F, C, W
         self.FU, self.fab, self.src = FU, fab, src
+        self.fabv = fabv  # per-vertex fab (skin: 8 = the head part the face tier replaces), interpolated by decimation
         self.tint = np.asarray(tint) % 4 + 4 * mat
         self.ratio = ratio
         self.keep = keep  # per-vertex decimation weight (Blender: 1 = decimate freely, lower = keep denser), LOD0 only
@@ -515,43 +516,82 @@ class Dresser:
         self._brow = out
         return out
 
-    def skin(self):
-        """The visible skin (tint 3 = skin tone), with brows and lips coloured from MakeHuman's own face targets."""
+    def skin_colors(self, ids, brows=True):
+        """Skin vertex colours (all × the skin tone, one tint code): warmer cheeks, nose and ears, rosy lips, a soft lash
+        line, brows, a man's faint beard shadow, lighter palms."""
         B = self.B
-        mask = self.inbody & ~self.covered
-        ids, F = _sub(mask, B.body_faces)
-        C = np.ones((len(ids), 3))
-        tint = np.full(len(ids), 3)
         P0 = self.V[ids]
-        # skin variation (all × the skin tone, one tint code): warmer cheeks, nose and ears, slightly darker eye bags,
-        # a rosy lip, dark brows, and a faint low-frequency mottle so it never reads as plastic
+        C = np.ones((len(ids), 3))
         def mix(C, k, col):
             k = np.clip(k, 0, 1)[:, None]
             return C * (1 - k) + k * col
         C = mix(C, B.cheek[ids] * 0.25, hexc("#f6cdbd"))
         C = mix(C, B.nose[ids] * 0.2 + B.ears[ids] * 0.35, hexc("#f3c3b3"))
         C = mix(C, B.lips[ids] * 1.0, hexc("#c27670"))
-        # the lash line: a soft dark edge where the lids meet the eye
         eyeP = self.V[B.eye_obj[1]]
         d = np.full(len(ids), 1.0)
         for a0 in range(0, len(ids), 2048):
             d[a0:a0 + 2048] = np.sqrt(((P0[a0:a0 + 2048, None, :] - eyeP[None, :, :]) ** 2).sum(2)).min(1)
         C = mix(C, np.clip(1 - (d - 0.0015) / 0.004, 0, 1) * 0.75, np.array([0.28, 0.24, 0.23]))
+        if getattr(self, "beard", 0):  # jaw, chin and upper lip a touch grey-blue (shaved)
+            jaw = B.W18[ids, BI["jaw"]] * (1 - B.lips[ids]) * (P0[:, 2] > self.neck_z)
+            C = mix(C, jaw * self.beard, np.array([0.8, 0.8, 0.84]))
         hands = (self.arm[ids] > 0.5) & (P0[:, 1] < self.y["wrist"])
-        C[hands] *= hexc("#fbefe6")  # palms and knuckles a touch lighter and pinker
+        C[hands] *= hexc("#fbefe6")
+        if not brows:  # (the face tier's texture draws them)
+            return C
         br = self.brow_band()[ids]
-        C = mix(C, np.clip(br * 1.1, 0, 1), np.array([0.22, 0.19, 0.18]))  # (plus the "brows" shell where the mesh is dense)             # brows: a dark multiple of the skin tone
+        return mix(C, np.clip(br * 1.1, 0, 1), np.array([0.22, 0.19, 0.18]))
+
+    def head_cut(self):
+        """Base vertices drawn by the face tier instead of LOD0 (the head above the neck's base)."""
+        return self.inbody & (self.headw > 0.5) & (self.V[:, 1] > self.y["neck"] + 0.02)
+
+    def lids(self):
+        """Lid thickness: the rim of each eye opening (the body mesh's border round the eye) turned in toward the eye
+        by 2.5 mm, so the lids have an edge instead of a paper-thin hole. Returns (V, F, src) or None."""
+        B = self.B
+        eye = self.V[B.eye_obj[1]]
+        edges = {}
+        for f in B.body_faces:
+            for a, b in zip(f, list(f[1:]) + [f[0]]):
+                e = (min(a, b), max(a, b))
+                edges[e] = edges.get(e, 0) + 1
+        rim = [e for e, c in edges.items() if c == 1 and min(np.linalg.norm(self.V[e[0]] - eye, axis=1)) < 0.006]
+        if not rim:
+            return None
+        V, F, src = [], [], []
+        for a, b in rim:
+            o = len(V)
+            for v in (a, b):
+                c = eye[np.argmin(np.linalg.norm(eye - self.V[v], axis=1))]
+                V.append(self.V[v]); src.append(v)
+            for v in (a, b):
+                ctr = eye[np.linalg.norm(eye - self.V[v], axis=1) < 0.02].mean(0)
+                dvec = ctr - self.V[v]
+                V.append(self.V[v] + dvec / max(np.linalg.norm(dvec), 1e-6) * 0.0025); src.append(v)
+            F.append((o, o + 1, o + 3, o + 2))
+        V = np.array(V)
+        F = F + [tuple(reversed(f)) for f in F]
+        return V, F, np.array(src)
+
+    def skin(self):
+        """The visible skin (tint 3 = skin tone); the head part is flagged (fab 8) for the face tier to replace."""
+        B = self.B
+        mask = self.inbody & ~self.covered
+        ids, F = _sub(mask, B.body_faces)
+        tint = np.full(len(ids), 3)
+        C = self.skin_colors(ids)
         P = self.V[ids]
         keep = np.where(P[:, 1] > self.y["neck"], 0.78, np.where((self.arm[ids] > 0.5) & (P[:, 1] < self.y["wrist"] + 0.03), 0.88, 1.0))
-        self.pieces.insert(0, Piece("skin", P, F, C, tint, B.W18[ids], ratio=0.17, keep=keep, mat=1, FU=body_uv(), src=ids))
-        # brows: a thin dark shell over MakeHuman's brow region (crisp at any distance; hair material)
-        bm = self.inbody & (self.brow_band() > 0.3)
-        bids, BF = _sub(bm, B.body_faces)
-        if len(bids):
-            BU = body_uv()
-            BP = relax(self.V[bids] + self.N[bids] * 0.003, BF, 2, self.V[bids], self.N[bids], 0.0025)
-            W = np.zeros((len(bids), NB)); W[:, BI["head"]] = 1
-            self.pieces.append(Piece("brows", BP, BF, np.tile(hexc("#2a201a"), (len(bids), 1)), np.zeros(len(bids)), W, ratio=0.2, mat=3, FU=BU, src=bids))
+        flag = erode(self.head_cut(), B.nbr, 1)[ids] * 8
+        self.pieces.insert(0, Piece("skin", P, F, C, tint, B.W18[ids], ratio=0.17, keep=keep, mat=1, FU=body_uv(), src=ids, fabv=flag))
+        lid = self.lids()
+        if lid:
+            LV, LF, ls = lid
+            W = np.zeros((len(LV), NB)); W[:, BI["head"]] = 1
+            self.pieces.append(Piece("lids", LV, LF, self.skin_colors(ls) * 0.92, np.full(len(LV), 3), W, ratio=1.0, mat=1, src=ls, fabv=np.full(len(LV), 8)))
+
         # eyelashes: MakeHuman's lash helper strips, dark, on the head
         lash = np.zeros(len(self.V), bool)
         for g in ("helper-l-eyelashes-1", "helper-r-eyelashes-1", "helper-l-eyelashes-2", "helper-r-eyelashes-2"):
@@ -563,6 +603,29 @@ class Dresser:
         LU = LU + [tuple(reversed(u)) for u in LU]
         W = np.zeros((len(LV), NB)); W[:, BI["head"]] = 1
         self.pieces.append(Piece("lashes", LV, LF, np.tile(hexc("#141010"), (len(LV), 1)), np.zeros(len(LV)), W, ratio=1.0, mat=0, FU=LU, src=np.concatenate([lids, lids])))
+
+    def face(self):
+        """The face tier's mesh: the head skin (2 rings past the cut, drawn over LOD0's edge), denser, with head UVs
+        (cylindrical round the head, aligned on the eyes: tex/face_*.webp), lids included."""
+        B, V = self.B, self.V
+        region = self.head_cut()
+        for _ in range(2):
+            region = region | np.array([any(region[j] for j in B.nbr[i]) for i in range(len(V))]) & self.inbody
+        ids, F = _sub(region, B.body_faces)
+        P = V[ids]
+        pieces = [Piece("face", P, F, self.skin_colors(ids, brows=False), np.full(len(ids), 3), B.W18[ids], ratio=0.34, mat=1, src=ids)]
+        lid = self.lids()
+        if lid:
+            LV, LF, ls = lid
+            W = np.zeros((len(LV), NB)); W[:, BI["head"]] = 1
+            pieces.append(Piece("lids", LV, LF, self.skin_colors(ls) * 0.92, np.full(len(LV), 3), W, ratio=1.0, mat=1, src=ls))
+        eye = V[B.eye_obj[1]]
+        zc = (V[region, 2].max() + V[region, 2].min()) / 2
+        ey = eye[:, 1].mean()
+        for p in pieces:  # head UVs: u by angle round the head (±1.9 rad over 0..1), v by height from the eyes
+            p.FU = [tuple((float(np.clip(0.5 + np.arctan2(p.V[i][0], p.V[i][2] - zc) / 3.8, 0, 1)),
+                           float(np.clip(0.55 + (p.V[i][1] - ey) / 0.3, 0, 1))) for i in f) for f in p.F]
+        return pieces
 
     def eyes(self):
         B = self.B
@@ -616,6 +679,11 @@ def decimate(piece, ratio, collection=None, keep=True, uv=True):
         nz = np.nonzero(piece.W[:, k] > 1e-4)[0]
         for i in nz:
             g.add([int(i)], float(piece.W[i, k]), 'REPLACE')
+    if piece.fabv is not None:
+        fg = ob.vertex_groups.new(name="_fab")
+        for i, w in enumerate(piece.fabv):
+            if w > 0:
+                fg.add([i], float(w) / 16, 'REPLACE')
     col = me.color_attributes.new("col", 'FLOAT_COLOR', 'POINT')
     col.data.foreach_set("color", np.hstack([piece.C, (piece.tint / 16.0)[:, None]]).ravel().astype(np.float32))
     FU = piece.FU
@@ -648,11 +716,14 @@ def decimate(piece, ratio, collection=None, keep=True, uv=True):
     cc = cc.reshape(-1, 4)
     W = np.zeros((n, NB))
     names = {g.index: g.name for g in ob.vertex_groups}
+    FV = np.zeros(n)
     for v in me2.vertices:
         for g in v.groups:
             nm = names[g.group]
             if nm in BI:
                 W[v.index, BI[nm]] = g.weight
+            elif nm == "_fab":
+                FV[v.index] = g.weight * 16
     T = np.zeros(len(me2.polygons) * 3, dtype=int)
     me2.polygons.foreach_get("vertices", T)
     T = T.reshape(-1, 3)
@@ -689,7 +760,7 @@ def decimate(piece, ratio, collection=None, keep=True, uv=True):
         d = ((Pv[a0:a0 + 512, None, :] - V[None, :, :]) ** 2).sum(2)
         near[a0:a0 + 512] = d.argmin(1)
     return dict(V=Pv, N=Nn[vi], C=cc[vi, :3].astype(float), tint=np.rint(cc[vi, 3] * 16).astype(int), W=W[vi],
-                T=np.array(T2).reshape(-1, 3), UV=UV, fab=np.full(len(vi), piece.fab if uv else 0), src=(piece.src[near] if piece.src is not None else None))
+                T=np.array(T2).reshape(-1, 3), UV=UV, fab=(np.rint(FV[vi]).astype(int) if piece.fabv is not None else np.full(len(vi), piece.fab)) if uv else np.zeros(len(vi), int), src=(piece.src[near] if piece.src is not None else None))
 
 
 def top4(W):

@@ -64,7 +64,7 @@
     const figs = ids.map((id, i) => {
       let o;
       if (lod) { o = { object: new THREE.Mesh(C.bakePose(id, clipSel.value, +(P.get("t") || 0)), new THREE.MeshLambertMaterial({ vertexColors: true })), update() {} }; o.object.scale.setScalar(lib.m.characters[id].scale); }
-      else { o = C.character(id, P.get("hair") ? { hair: P.get("hair") } : {}); o.object.traverse((n) => { n.castShadow = true; }); }
+      else { o = C.character(id, P.get("hair") ? { hair: P.get("hair") } : {}); o.object.traverse((n) => { n.castShadow = true; }); if (P.get("face") !== "0") o.face(true); }
       o.object.position.x = (i - (ids.length - 1) / 2) * gap;
       scene.add(o.object);
       return o;

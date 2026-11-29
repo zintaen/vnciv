@@ -95,6 +95,7 @@ export function createLive(S) {
   function figure(code) {
     const { id, ...opt } = lookChar(code), c = character(id, opt);
     if (!c) return null;
+    c.face(true); // (the player's own figure and the dialog preview: close-range face, real quality only)
     const o = c.object;
     o.userData.char = c;
     o.userData.anim = (dt, k, run) => { if (!o.userData.seated) c.move(k * (run ? RUN : WALK)); c.update(dt); };

@@ -201,8 +201,11 @@ def hair_cards(bid, style, col, n=120, seed=5):
     sh = next(p for p in D.pieces if p.name == "hair")
     P, N = sh.V, HU.vnormals(sh.V, sh.F)
     r = np.random.default_rng(seed)
+    ring = HU.border_rings(len(P), sh.F, 3)
     roots = []
     for i in r.permutation(len(P)):
+        if ring[i] < 2:
+            continue  # (no roots on the hairline itself: a clean edge)
         if all(np.linalg.norm(P[i] - P[j]) > 0.016 for j in roots):
             roots.append(i)
         if len(roots) >= n:
@@ -239,7 +242,7 @@ def hair_cards(bid, style, col, n=120, seed=5):
             tdir = pts[min(k + 1, seg)] - pts[max(k - 1, 0)]
             side = np.cross(nn, tdir)
             side = side / np.linalg.norm(side) if np.linalg.norm(side) > 1e-4 else np.cross(nn, [0.0, 1.0, 0.0]) / max(np.linalg.norm(np.cross(nn, [0.0, 1.0, 0.0])), 1e-6)
-            w = 0.013 * (1 - 0.45 * k / seg)
+            w = 0.011 * (1 - 0.5 * k / seg)
             Vs += [q - side * w, q + side * w]
             Cs += [base_c * shade] * 2
         for k in range(seg):
@@ -489,8 +492,8 @@ def c_vendor(D):
 
 @char("office", "m1", "office worker: long-sleeved shirt (paint A) tucked in, tie, belt, trousers (paint B), shoes", ("#f3f1ec", "#2f3542"))
 def c_office(D):
-    shirt(D, "long", tucked=True, neck=0.0, front_drop=0.03)
-    collar(D, h=0.03)
+    shirt(D, "long", tucked=True, neck=-0.012, front_drop=0.0)  # (its edge stays under the collar)
+    collar(D, h=0.034)
     trousers(D)
     belt(D)
     tie(D)
@@ -587,6 +590,7 @@ def dress(cid, bid, fn, meta):
     V, scale = body(bid)
     D = HU.Dresser(V)
     D.morphs = HU.morph_deltas(1.0 / scale)
+    D.beard = 0.22 if BODIES[bid]["gender"] > 0.5 and BODIES[bid]["age"] >= 0.5 else 0
     fn(D)
     if bid not in SWAP:
         hair(D, meta["hair"], meta["hair_col"], cover=True, female=BODIES[bid]["gender"] < 0.5)
@@ -1470,8 +1474,19 @@ def build_people(col_root):
         meshes.append((cid, "cards", m))
         cards_meta[cid] = dict(body=bid, style=st, tris=int(len(m["T"])))
     hair_meta.update(cards_meta)
+    # the face tier (loaded only near the eye in "real"): a denser head per body, with lids and head UVs
+    faces = []
+    for bid in BODIES:
+        V, scale = body(bid)
+        D = HU.Dresser(V)
+        D.beard = 0.22 if BODIES[bid]["gender"] > 0.5 and BODIES[bid]["age"] >= 0.5 else 0
+        sub = bpy.data.collections.new("face_" + bid); col.children.link(sub)
+        parts = [HU.decimate(p, p.ratio, sub) for p in D.face()]
+        m = HU.merge(parts, HU.morph_deltas(1.0 / scale))
+        faces.append((f"face_{bid}", m))
+        print(f"  face_{bid}: {len(m['T'])} tris")
     # one skin for every figure: IBM' = T(centre - bone rest) · S(half) folds the dequantization in
-    lo = np.min([m["V"].min(0) for _, _, m in meshes], 0)
+    lo = np.min([m["V"].min(0) for _, _, m in meshes], 0)  # (the face tier's heads lie inside this box)
     hi = np.max([m["V"].max(0) for _, _, m in meshes], 0)
     ctr = [float(c) for c in (lo + hi) / 2]
     half = float((hi - lo).max() / 2 * 1.001)
@@ -1484,6 +1499,12 @@ def build_people(col_root):
             chars_meta[mid].update(verts=verts, tris=tris)
         elif kind in ("lod1", "lod2"):
             chars_meta[mid][kind + "_tris"] = tris
+    gf = GLB()  # faces.glb.gz: meshes only, quantized in the same box: chars.js binds them to a character's skeleton
+    faces_meta = {}
+    for fid, m in faces:
+        mi, verts, tris = gf.skinned(fid, m, ctr, half)
+        gf.node(fid, None, mesh=mi, extras={"kind": "face", "id": fid})
+        faces_meta[fid] = dict(verts=verts, tris=tris)
     props_meta = {}
     for name, bone, fn, note in PROPS:
         A = Asset(name, "people", ground=False)
@@ -1506,7 +1527,7 @@ def build_people(col_root):
         g.animation(name, tracks)
         clips_meta[name] = dict(duration=T, loop=True, **meta)
         print(f"  clip {name}: {len(times)} keys, hips y {min(s.hip.y for s in poses):.3f}..{max(s.hip.y for s in poses):.3f}")
-    return g, chars_meta, props_meta, clips_meta, hair_meta
+    return g, chars_meta, props_meta, clips_meta, hair_meta, gf, faces_meta
 
 
 def build_vehicles(col_root):
@@ -1597,10 +1618,10 @@ def main():
     bpy.context.preferences.filepaths.save_version = 0
     os.makedirs(OUT, exist_ok=True)
     root = bpy.context.scene.collection
-    gp, chars_meta, props_meta, clips_meta, hair_meta = build_people(root)
+    gp, chars_meta, props_meta, clips_meta, hair_meta, gf, faces_meta = build_people(root)
     gv, veh_meta = build_vehicles(root)
     files = {}
-    for name, g in (("people", gp), ("vehicles", gv)):
+    for name, g in (("people", gp), ("vehicles", gv), ("faces", gf)):
         raw = g.write(None)
         gz = gzip.compress(raw, 9, mtime=0)
         with open(os.path.join(OUT, f"{name}.glb.gz"), "wb") as f:
@@ -1612,7 +1633,8 @@ def main():
         "source": "tools/blender/chars.py + humans.py: bodies from MakeHuman 1.x (CC0, commit " + HU.mh.PIN[:10] + "); clothes, hair, props, vehicles and motion made in code (no third-party motion data)",
         "format": "gzip of a GLB (KHR_mesh_quantization); people: one skeleton, skinned figures (LOD0 + LOD1, up to 4 bones per vertex, COLOR_0 alpha = tint / 4), swappable hair meshes, props and hats, clips; vehicles: pivots + anchors",
         "files": files,
-        "total_bytes": sum(f["bytes"] for f in files.values()),
+        "total_bytes": sum(f["bytes"] for k, f in files.items() if k != "faces"),  # (faces: the "f" tier, counted with it)
+        "faces": faces_meta,
         "bones": [b for b, _, _ in BONES],
         "bones_rest": {b: list(p) for b, _, p in BONES},
         "rig": {"leg": list(LEG), "arm": list(ARM), "ankle": ANKLE, "hip": REST["hips"].y, "grip": GRIP, "seat_hip": SEAT_HIP, "head_top": round(HEAD_TOP, 4)},

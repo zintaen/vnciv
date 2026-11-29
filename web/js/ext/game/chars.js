@@ -91,19 +91,22 @@ function painted(g, a, b, skin) {
 
 /** The character material for a quality: "real" (standard + the texture tier "m") or "clean" (Lambert + tier "s"
  * albedo only). Without textures (before they arrive, or in node) both fall back to vertex colours. */
-function charMat(q) {
+function charMat(q, mode = "") {
   const m = q === "clean" ? new MeshLambertMaterial({ vertexColors: true }) : new MeshStandardMaterial({ vertexColors: true, roughness: 0.82, metalness: 0 });
-  m.onBeforeCompile = (s) => texPatch(s, q === "real");
-  m.customProgramCacheKey = () => "people-" + q;
+  m.onBeforeCompile = (s) => texPatch(s, q === "real", mode);
+  m.customProgramCacheKey = () => "people-" + q + mode;
+  if (mode === "face") { m.polygonOffset = true; m.polygonOffsetFactor = -1; m.polygonOffsetUnits = -2; } // (wins the overlap band)
   return m;
 }
 // Shared texture uniforms (chars/tex, procedural, tools/blender/chars_tex.py): skin detail in MakeHuman's UV layout,
 // the fabric atlas (4 × 2 tiles, humans.FABRICS), the hair strand atlas. uOn = 0 until they are loaded.
-const TEX = { tSkin: { value: null }, tSkinN: { value: null }, tFab: { value: null }, tFabN: { value: null }, tHair: { value: null }, uOn: { value: 0 } };
+const TEX = { tSkin: { value: null }, tSkinN: { value: null }, tFab: { value: null }, tFabN: { value: null }, tHair: { value: null }, uOn: { value: 0 },
+  tFace: { value: null }, tFaceN: { value: null }, uFace: { value: 0 } };
 const REP = "10.0"; // fabric repeats per UV unit
 const VSH = "attribute float mat;\nattribute float _fab;\nvarying float vMat;\nvarying float vFab;\nvarying vec2 vUv2;\n";
 const FSH = `varying float vMat;\nvarying float vFab;\nvarying vec2 vUv2;
 uniform sampler2D tSkin; uniform sampler2D tSkinN; uniform sampler2D tFab; uniform sampler2D tFabN; uniform sampler2D tHair; uniform float uOn;
+uniform sampler2D tFace; uniform sampler2D tFaceN; uniform float uFace;
 vec3 pnorm(vec3 n, vec3 p, vec2 uv, vec3 m) { // a tangent frame from screen derivatives (no tangent attribute)
   vec3 dp1 = dFdx(p), dp2 = dFdy(p); vec2 du1 = dFdx(uv), du2 = dFdy(uv);
   vec3 a = cross(dp2, n), b = cross(n, dp1);
@@ -114,15 +117,20 @@ vec3 pnorm(vec3 n, vec3 p, vec2 uv, vec3 m) { // a tangent frame from screen der
 vec2 fabUv(vec2 uv) { float t = floor(vFab + 0.5); return (fract(uv * ${REP}) + vec2(mod(t, 4.0), floor(t / 4.0))) / vec2(4.0, 2.0); }
 vec4 fabTex(sampler2D tx, vec2 uv) { return textureGrad(tx, fabUv(uv), dFdx(uv * ${REP}) / vec2(4.0, 2.0), dFdy(uv * ${REP}) / vec2(4.0, 2.0)); }
 `;
-function texPatch(s, full) {
+/** mode "": LOD0 as is; "hide": LOD0 without its head skin (fab 8: the face tier draws it); "face": the face tier
+ * (head UVs: tFace / tFaceN instead of the body's skin maps). */
+function texPatch(s, full, mode = "") {
   Object.assign(s.uniforms, TEX);
+  const SK = mode === "face" ? "tFace" : "tSkin", SKN = mode === "face" ? "tFaceN" : "tSkinN", ON = mode === "face" ? "uFace" : "uOn";
   s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\n" + VSH)
     .replace("#include <begin_vertex>", "#include <begin_vertex>\nvMat = mat; vFab = _fab; vUv2 = uv;");
   s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\n" + FSH)
     .replace("#include <color_fragment>", `#include <color_fragment>
+      ${mode === "hide" ? "if (vMat > 0.5 && vMat < 1.5 && vFab > 4.0) discard;" : ""}
       float tRough = vMat < 0.5 ? 0.18 : vMat < 1.5 ? 0.6 : vMat < 2.5 ? 0.9 : 0.5;
+      if (vMat > 0.5 && vMat < 1.5 && ${ON} > 0.5) { vec4 t = texture2D(${SK}, vUv2); diffuseColor.rgb *= t.rgb * 1.18; tRough = t.a; }
       if (uOn > 0.5) {
-        if (vMat > 0.5 && vMat < 1.5) { vec4 t = texture2D(tSkin, vUv2); diffuseColor.rgb *= t.rgb * 1.18; tRough = t.a; }
+        if (vMat > 0.5 && vMat < 1.5) { }
         else if (vMat > 1.5 && vMat < 2.5) { vec4 t = fabTex(tFab, vUv2); diffuseColor.rgb *= t.rgb; tRough = t.a; }
         else if (vMat > 2.5) { diffuseColor.rgb *= 0.75 + 0.35 * texture2D(tHair, vec2(fract(vUv2.x * 6.0), vUv2.y * 3.0)).r; }
       }`);
@@ -130,8 +138,8 @@ function texPatch(s, full) {
   s.fragmentShader = s.fragmentShader
     .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\nroughnessFactor = tRough;")
     .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
-      if (uOn > 0.5 && vMat > 0.5 && vMat < 2.5) {
-        vec3 m = (vMat < 1.5 ? texture2D(tSkinN, vUv2).xyz : fabTex(tFabN, vUv2).xyz) * 2.0 - 1.0;
+      if ((vMat > 0.5 && vMat < 1.5 && ${ON} > 0.5) || (uOn > 0.5 && vMat > 1.5 && vMat < 2.5)) {
+        vec3 m = (vMat < 1.5 ? texture2D(${SKN}, vUv2).xyz : fabTex(tFabN, vUv2).xyz) * 2.0 - 1.0;
         normal = pnorm(normal, -vViewPosition, vMat < 1.5 ? vUv2 : vUv2 * ${REP}, normalize(m * vec3(1.0, 1.0, vMat < 1.5 ? 2.5 : 1.5)));
       }`)
     .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
@@ -159,6 +167,28 @@ function cardMaterial() {
   cardMat.customProgramCacheKey = () => "people-cards";
   return cardMat;
 }
+/** The face tier ("f": denser heads with lids, close-range face textures), loaded on the first face(true) in "real".
+ * Resolves to Map(id → geometry) or null. */
+let facesP = null;
+function loadFaces() {
+  return (facesP ??= (async () => {
+    const f = L.m.files.faces;
+    if (!f) return null;
+    const g = await glb(f.file), out = new Map();
+    for (const o of g.scene.children) if (o.userData.kind === "face") {
+      prep(o.geometry, true);
+      for (const [n, i] of Object.entries(o.morphTargetDictionary || {})) o.geometry.morphAttributes.position[i].name = n;
+      out.set(o.userData.id, { geo: o.geometry, dict: o.morphTargetDictionary });
+    }
+    if (globalThis.document) E().fetch(url("tex/lod.json")).then((r) => (r.ok ? r.json() : null)).then((j) => {
+      const t = j?.tiers?.f; if (!t) return;
+      const ld = new TextureLoader(), get = (k, srgb) => new Promise((res) => ld.load(url("tex/" + t[k].file), (x) => { if (srgb) x.colorSpace = SRGBColorSpace; x.anisotropy = 8; res(x); }, undefined, () => res(null)));
+      Promise.all([get("face", true), get("facen")]).then(([a, b]) => { if (a && b) { TEX.tFace.value = a; TEX.tFaceN.value = b; TEX.uFace.value = 1; } });
+    }).catch(() => {});
+    return out;
+  })().catch((e) => { console.warn("game chars faces:", e.message); return null; }));
+}
+
 /** Load the textures of a tier ("m" real, "s" clean) once, in the background (the people draw without them meanwhile). */
 let texTier = null;
 function loadTex(tier) {
@@ -233,8 +263,9 @@ export function setCharQuality(q) {
   if (!L || (q !== "real" && q !== "clean") || q === L.quality) return;
   const old = L.mat;
   L.mat = charMat(q); L.quality = q;
+  L.matHide?.dispose(); L.matFace?.dispose(); L.matHide = L.matFace = null;
   loadTex(q === "real" ? "m" : "s");
-  for (const c of live) { for (const m of c.meshes) m.material = L.mat; c.layers(); }
+  for (const c of live) { const f = c.faceOn; c.face(false); for (const m of c.meshes) m.material = L.mat; c.layers(); if (f) c.face(true); }
   old.dispose();
 }
 export const charQuality = () => L?.quality || null;
@@ -283,6 +314,8 @@ class Character {
   paints(a, b, skin = this.skin) {
     this.pa = [a, b]; this.skin = skin;
     this.mesh.geometry = painted(this.tpl().get(this.id).children.find((n) => n.isSkinnedMesh).geometry, a, b, skin);
+    if (this.faceMesh && this.faceSkin !== skin) { const on = true; this.face(false); this.face(on); }
+    this.faceSkin = skin;
     this.layers();
   }
 
@@ -383,6 +416,8 @@ class Character {
       if (d.talk !== undefined && !this.expr?.talk) I[d.talk] = talking ? Math.max(0, Math.sin(tt * 11)) * Math.max(0, Math.sin(tt * 2.3 + 1)) * 0.8 : 0;
       if (d.smile !== undefined && !this.expr?.smile) I[d.smile] += ((talking || this.name === "sell" ? 0.45 : 0.08) - I[d.smile]) * Math.min(1, dt * 2);
       for (const k in this.expr || {}) if (d[k] !== undefined) I[d[k]] = this.expr[k];
+      const fm = this.faceMesh;
+      if (fm?.morphTargetDictionary) for (const k in d) { const j = fm.morphTargetDictionary[k]; if (j !== undefined) fm.morphTargetInfluences[j] = I[d[k]]; }
     }
     if (this.panels === undefined) this.panels = ["flap_F", "flap_B"].map((b) => ({ a: this.object.getObjectByName(b), b: this.object.getObjectByName(b + "2"), x: 0, v: 0, prev: null })).filter((p) => p.a && p.b && this.id === "aodai");
     if (this.panels.length && dt > 0) {
@@ -399,10 +434,34 @@ class Character {
     }
   }
 
+  /** The face tier for this figure (real quality only; the player, the character dialog and locals within ~6 m):
+   * a denser head with lids and close-range textures replaces LOD0's head skin. Loads on first use. */
+  face(on) {
+    on = !!on && !this.lod && L.quality === "real";
+    this.faceOn = on;
+    if (!on) {
+      if (this.faceMesh) { this.faceMesh.removeFromParent(); this.faceMesh = null; this.mesh.material = L.mat; }
+      return;
+    }
+    if (this.faceMesh) return;
+    loadFaces().then((F) => {
+      const f = F?.get(`face_${this.spec.body}`);
+      if (!f || !this.faceOn || this.faceMesh || L.quality !== "real") return;
+      L.matHide ??= charMat("real", "hide"); L.matFace ??= charMat("real", "face");
+      const g = painted(f.geo, null, null, this.skin), m = new SkinnedMesh(g, L.matFace);
+      m.morphTargetDictionary = f.dict; m.morphTargetInfluences = new Array(Object.keys(f.dict || {}).length).fill(0);
+      m.bind(this.mesh.skeleton, this.mesh.bindMatrix);
+      m.frustumCulled = false; m.castShadow = true;
+      this.mesh.parent.add(m); this.faceMesh = m;
+      this.mesh.material = L.matHide;
+    });
+  }
+
   /** Hold a face expression ("smile", "talk", "blink": 0..1), or release it with null. */
   expression(name, v) { (this.expr ||= {}); if (v == null) delete this.expr[name]; else this.expr[name] = v; }
 
   dispose() {
+    this.face(false);
     live.delete(this);
     this.mixer.stopAllAction(); this.mixer.uncacheRoot(this.object);
     this.object.removeFromParent();
@@ -715,6 +774,7 @@ export class Crowd {
 
   release(h) {
     if (!h.c) return;
+    h.c.face(false);
     h.c.object.removeFromParent();
     (this.pool.get(h.char) || this.pool.set(h.char, []).get(h.char)).push(h.c);
     h.c = null;
@@ -772,6 +832,7 @@ export class Crowd {
         const c = h.c;
         if (!c.object.parent) this.parent.add(c.object);
         c.object.position.set(h.x, h.y, h.z); c.object.rotation.set(0, h.yaw, 0);
+        c.face(h.d < (this.o.faceR ?? 6));
         const a = c.play(h.name, fresh ? 0 : 0.25);
         a.timeScale = h.ts;
         if (fresh) a.time = h.phase * a.getClip().duration;

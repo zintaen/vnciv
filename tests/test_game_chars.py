@@ -23,13 +23,14 @@ class GameChars(unittest.TestCase):
         for f in DIR.glob("*.gl[bt]*"):
             self.assertIn(f.name, files, f"{f.name}: not in chars.json")
         total = 0
-        for f in man["files"].values():
+        for k, f in man["files"].items():
             n = (DIR / f["file"]).stat().st_size
             self.assertEqual(n, f["bytes"], f["file"])
-            total += n
+            total += n if k != "faces" else 0
         self.assertLessEqual(total, 1.8e6)
         lod = json.loads((DIR / "tex/lod.json").read_text())
         self.assertLessEqual(total + lod["bytes"]["m"], 2.0e6)
+        self.assertLessEqual(total + lod["bytes"]["m"] + lod["bytes"]["f"] + man["files"]["faces"]["bytes"], 2.25e6)
         md = (DIR / "CHARS.md").read_text()
         self.assertIn("No third-party motion data", md)
         self.assertIn("makehumancommunity/makehuman", md)

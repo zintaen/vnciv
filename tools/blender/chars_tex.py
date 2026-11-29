@@ -9,7 +9,9 @@
                         rgb = albedo multiplier (paints and fabric colours stay in the vertex colours), a = roughness.
 * fabricn_{tier}.webp   tangent-space normal maps of the tiles (weaves, twill, mesh, grain).
 * hair_{tier}.webp      a strand atlas for hair cards: rgb = shade along / across the strands, a = coverage.
-Tiers: "s" (phones, half size) and "m"; tex/lod.json lists files, sizes and bytes (the look stream's tiers can map
+* face_f.webp / facen_f.webp  the face tier ("f", real quality, figures near the eye only): head UVs of
+                        humans.Dresser.face(): albedo detail + roughness, normal.
+Tiers: "s" (phones, half size), "m", and "f" (faces, loaded on demand); tex/lod.json lists files, sizes and bytes (the look stream's tiers can map
 "clean" → s, "real" → m). Deterministic (fixed seeds).
 """
 import json
@@ -91,7 +93,7 @@ def region_maps(n):
     for f in B.body_faces:
         uvs = B.fuv[tuple(int(i) for i in f)]
         for vi, (u, v) in zip(f, uvs):
-            x, y = int(u * (n - 1)), int((1 - v) * (n - 1))
+            x, y = int(u * (n - 1)), int(v * (n - 1))  # (image row = v: the GLB stores 1 − v and TextureLoader flips)
             for k in maps:
                 maps[k][y, x] += vals[k][vi]
             cnt[y, x] += 1
@@ -203,6 +205,73 @@ def hair(n):
     return np.concatenate([col, cov[..., None]], -1)
 
 
+# --- the face tier "f": head UVs of humans.Dresser.face() (cylindrical round the head, aligned on the eyes) ----------
+def face_maps(n):
+    """Region masks in the face tier's UV space, splatted from the reference body (MakeHuman CC0 targets + the brow
+    band and lash line of humans.Dresser)."""
+    import humans as HU
+    B = HU.base()
+    V = HU.skeleton()["V"]
+    D = HU.Dresser(V)
+    region = D.inbody & (D.headw > 0.5)
+    eye = V[B.eye_obj[1]]
+    zc = (V[region, 2].max() + V[region, 2].min()) / 2
+    ey = eye[:, 1].mean()
+    idx = np.nonzero(region)[0]
+    u = np.clip(0.5 + np.arctan2(V[idx, 0], V[idx, 2] - zc) / 3.8, 0, 1)
+    v = np.clip(0.55 + (V[idx, 1] - ey) / 0.3, 0, 1)
+    d = np.sqrt(((V[idx, None, :] - eye[None, :, :]) ** 2).sum(2)).min(1)
+    vals = {"lips": B.lips[idx], "brow": D.brow_band()[idx], "cheek": B.cheek[idx], "nose": B.nose[idx],
+            "lash": np.clip(1 - (d - 0.001) / 0.003, 0, 1) * (V[idx, 1] > eye[:, 1].mean() - 0.004),
+            "tzone": ((np.abs(V[idx, 0]) < 0.035) & (V[idx, 1] > ey + 0.015)).astype(float) + B.nose[idx],
+            "jaw": B.W18[idx, HU.BI["jaw"]]}
+    maps = {k: np.zeros((n, n)) for k in vals}
+    cnt = np.zeros((n, n))
+    xs, ys = (u * (n - 1)).astype(int), (v * (n - 1)).astype(int)  # (image row = v, as region_maps)
+    for k in maps:
+        np.add.at(maps[k], (ys, xs), vals[k])
+    np.add.at(cnt, (ys, xs), 1)
+    out = {}
+    for k, m in maps.items():
+        w = (cnt > 0).astype(float)
+        m = np.where(cnt > 0, m / np.maximum(cnt, 1), 0)
+        for _ in range(3):
+            m = sum(np.roll(np.roll(m, dy, 0), dx, 1) for dy in (-1, 0, 1) for dx in (-1, 0, 1)) / 9
+            w = sum(np.roll(np.roll(w, dy, 0), dx, 1) for dy in (-1, 0, 1) for dx in (-1, 0, 1)) / 9
+        out[k] = np.where(w > 1e-3, m / np.maximum(w, 1e-3), 0).clip(0, 1)
+    return out
+
+
+def face_tex(n):
+    """Close-range face detail (× the vertex colours, which carry the tone, lips and brows already): fine pores,
+    slight warmth on cheeks and nose, brow hairs as short strokes along the arch, a lip texture with vertical lines and a
+    defined edge, a thin lash line; roughness lower on the T-zone and lips. Normal: pores, lip lines, brow hairs."""
+    R = {k: np.asarray(Image.fromarray((m * 65535).astype(np.uint16)).resize((n, n), Image.BICUBIC), float) / 65535
+         for k, m in face_maps(128).items()}  # (masks splatted at 128², smooth, then enlarged: no dotted splats)
+    R = {k: m.clip(0, 1) for k, m in R.items()}
+    fine = fbm(n, 160, 2, 71)
+    pores = dots(n, int(n * n * 0.03), 0.4, 0.8, 73)
+    a = 1 - 0.01 * (fine - 0.5) - 0.02 * pores
+    col = np.stack([a, a * 0.99, a * 0.985], -1)
+    col *= (1 + np.stack([0.025, -0.004, -0.01]) * (R["cheek"] + R["nose"] * 0.7)[..., None])
+    # brows: strokes slanting up and out from the inner end
+    yy, xx = np.mgrid[0:n, 0:n] / n
+    sl = np.where(xx > 0.5, 1, -1)
+    hairs = (np.sin(yy * 2100 + sl * xx * 700 + 3 * fbm(n, 48, 2, 79)) * 0.5 + 0.5) ** 2  # fine lines along the arch
+    br = np.clip((R["brow"] - 0.3) / 0.45, 0, 1)
+    br = br * br * (3 - 2 * br)  # (a crisper edge than the splat)
+    strokes = hairs
+    col *= (1 - (br * (0.34 + 0.08 * hairs)).clip(0, 0.45))[..., None]
+    lp = R["lips"]
+    edge = np.clip(np.hypot(np.roll(lp, 1, 0) - np.roll(lp, -1, 0), np.roll(lp, 1, 1) - np.roll(lp, -1, 1)) * 6, 0, 1)
+    lines = (np.sin(xx * n * 1.3) * 0.5 + 0.5) ** 3
+    col *= (1 - 0.14 * edge - 0.05 * lp * lines)[..., None]
+    col *= (1 - 0.5 * R["lash"])[..., None]
+    rough = 0.62 - 0.12 * R["tzone"].clip(0, 1) - 0.25 * lp + 0.05 * pores
+    h = -0.3 * pores + 0.25 * br * strokes - 0.1 * lp * lines
+    return np.concatenate([col / 1.18, rough[..., None]], -1).clip(0, 1), normal_from(h, 0.3)
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     files = {}
@@ -216,7 +285,11 @@ def main():
         files[f"fabricn_{tier}"] = dict(file=f"fabricn_{tier}.webp", size=[4 * t, 2 * t], bytes=save(N, f"fabricn_{tier}.webp"))
         h = hair(t)
         files[f"hair_{tier}"] = dict(file=f"hair_{tier}.webp", size=[t, t], bytes=save(h, f"hair_{tier}.webp", 90))
-    tiers = {t: {k[:-2]: v for k, v in files.items() if k.endswith("_" + t)} for t in ("s", "m")}
+    fa, fn_ = face_tex(1024)
+    files["face_f"] = dict(file="face_f.webp", size=[1024, 1024], bytes=save(fa, "face_f.webp", 78))
+    files["facen_f"] = dict(file="facen_f.webp", size=[1024, 1024], bytes=save(fn_[::2, ::2], "facen_f.webp", 75))
+    files["facen_f"]["size"] = [512, 512]
+    tiers = {t: {k[:-2]: v for k, v in files.items() if k.endswith("_" + t)} for t in ("s", "m", "f")}
     lod = {"format": "webp (rgba; a = roughness for skin and fabric, coverage for hair); normals tangent-space, +y up",
            "source": "tools/blender/chars_tex.py: procedural, own work (no photographs, scans or third-party images)",
            "fabrics": FABRICS, "fabric_grid": [4, 2], "tiers": tiers,

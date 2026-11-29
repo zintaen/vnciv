@@ -118,6 +118,13 @@ dismount(me, scene);                                  // keeps the world positio
 * Face detail: even skin (only pore-scale texture), a soft lash line where the lids meet the eye, brows as arches over
   each eye (`humans.Dresser.brow_band`, from the fitted eye positions), rosy lips with a soft edge, glossy eyes; a warm
   subsurface-like lift on skin in "real". The neckline hugs the skin (the offset tapers over the last rings).
+* Face tier "f" (real quality only; the player, the character dialog and locals within `Crowd` `faceR` 6 m;
+  `c.face(true)`): `faces.glb.gz` (a denser head per body, ~2.9k triangles, with lid-thickness strips, the same
+  morphs, head UVs: cylindrical round the head, aligned on the eyes) and `tex/face_f.webp` + `facen_f.webp` (1024² /
+  512²: fine pores, warmth, brow hairs along the arch, lip texture and edge, lash line; roughness lower on the T-zone and
+  lips). It is quantized in the people's box and bound to the character's skeleton; LOD0's head skin (`_FAB` 8) is
+  discarded by a "hide" material variant and the face mesh draws over the overlap band (polygon offset). Loaded on the
+  first `face(true)`; phones and clean quality never load it. About 240 + 170 kB.
 * Face: blinks every 2–6 s, smiles a little while talking or selling, lips move with `talk`; `c.expression(name, v)`
   holds one.
 * Very far crowds: billboard impostors (`Impostors`: 8 directions × 4 walk frames + standing, rendered per character
@@ -144,25 +151,25 @@ dismount(me, scene);                                  // keeps the world positio
   the áo dài's lower panels have a spring only); long hair is a dark sheet under two layers of cards; impostors carry
   the character's default hat and hair; no KTX2 textures yet; the bus body is opaque.
 
-## Contents (mirrors chars.json; total 1615 kB)
+## Contents (mirrors chars.json; total 1602 kB)
 
 
 ### Characters
 
 | id | body | role | scale | tris LOD0 / LOD1 / LOD2 | hair | hat | default props | note |
 |---|---|---|---|---|---|---|---|---|
-| `man` | m1 | adult | 1.0674 | 5282 / 883 / 182 | short (swappable) | — | — | man: T-shirt (paint A), trousers (paint B), shoes |
-| `woman` | f1 | adult | 0.9946 | 5781 / 1005 / 242 | long (swappable) | — | — | woman: blouse (paint A), trousers (paint B), sandals, long hair |
-| `aodai` | f1 | adult | 0.9946 | 7140 / 1692 / 239 | long (swappable) | — | — | áo dài (paint A) with front and back panels on their own bones, white trousers, sandals |
-| `farmer` | m1 | adult | 1.0674 | 6346 / 1013 / 217 | short (swappable) | hat_nonla | — | farmer: áo bà ba (paint A), khăn rằn, loose trousers rolled to the calf (paint B), sandals, nón lá |
-| `vendor` | f2 | adult | 0.9555 | 6662 / 1014 / 226 | bun | hat_nonla | — | street vendor: áo bà ba (paint A), black trousers (paint B), bun, nón lá; plays `vendor` with a shoulder pole |
-| `office` | m1 | adult | 1.0674 | 5411 / 962 / 177 | short (swappable) | — | — | office worker: long-sleeved shirt (paint A) tucked in, tie, belt, trousers (paint B), shoes |
-| `worker` | m2 | adult | 1.0195 | 7216 / 1168 / 232 | short | hat_hard | — | worker: shirt (paint A), hi-vis vest, trousers (paint B), boots, hard hat |
-| `elder` | el | elderly | 0.9598 | 6813 / 1032 / 228 | bun | — | prop_cane | elderly woman: áo bà ba (paint A), trousers (paint B), grey bun, walking stick (prop_cane); stoops through `idle_old`/`walk_old` |
-| `farmer_f` | f1 | adult | 0.9946 | 6376 / 1043 / 233 | bun (swappable) | hat_nonla | — | farmer (woman): áo bà ba (paint A), khăn rằn, loose trousers rolled to the calf (paint B), sandals, nón lá |
-| `office_f` | f1 | adult | 0.9946 | 5241 / 901 / 210 | long (swappable) | — | — | office worker (woman): long-sleeved blouse (paint A) tucked in, belt, trousers (paint B), shoes |
-| `rider` | m2 | adult | 1.0195 | 7229 / 1098 / 242 | short | hat_helmet | — | motorbike rider in a rain poncho (paint A) over shirt and trousers (paint B), helmet |
-| `child` | ch | child | 0.8106 | 5741 / 1006 / 181 | short | — | — | school child: white shirt, navy trousers, red scarf, backpack (paint A); own walk, run and `play` (hops) |
+| `man` | m1 | adult | 1.0674 | 5280 / 882 / 182 | short (swappable) | — | — | man: T-shirt (paint A), trousers (paint B), shoes |
+| `woman` | f1 | adult | 0.9946 | 5779 / 1004 / 242 | long (swappable) | — | — | woman: blouse (paint A), trousers (paint B), sandals, long hair |
+| `aodai` | f1 | adult | 0.9946 | 7138 / 1691 / 239 | long (swappable) | — | — | áo dài (paint A) with front and back panels on their own bones, white trousers, sandals |
+| `farmer` | m1 | adult | 1.0674 | 6344 / 1012 / 217 | short (swappable) | hat_nonla | — | farmer: áo bà ba (paint A), khăn rằn, loose trousers rolled to the calf (paint B), sandals, nón lá |
+| `vendor` | f2 | adult | 0.9555 | 6661 / 1014 / 226 | bun | hat_nonla | — | street vendor: áo bà ba (paint A), black trousers (paint B), bun, nón lá; plays `vendor` with a shoulder pole |
+| `office` | m1 | adult | 1.0674 | 5433 / 973 / 177 | short (swappable) | — | — | office worker: long-sleeved shirt (paint A) tucked in, tie, belt, trousers (paint B), shoes |
+| `worker` | m2 | adult | 1.0195 | 7215 / 1168 / 232 | short | hat_hard | — | worker: shirt (paint A), hi-vis vest, trousers (paint B), boots, hard hat |
+| `elder` | el | elderly | 0.9598 | 6812 / 1032 / 228 | bun | — | prop_cane | elderly woman: áo bà ba (paint A), trousers (paint B), grey bun, walking stick (prop_cane); stoops through `idle_old`/`walk_old` |
+| `farmer_f` | f1 | adult | 0.9946 | 6374 / 1042 / 233 | bun (swappable) | hat_nonla | — | farmer (woman): áo bà ba (paint A), khăn rằn, loose trousers rolled to the calf (paint B), sandals, nón lá |
+| `office_f` | f1 | adult | 0.9946 | 5239 / 900 / 210 | long (swappable) | — | — | office worker (woman): long-sleeved blouse (paint A) tucked in, belt, trousers (paint B), shoes |
+| `rider` | m2 | adult | 1.0195 | 7228 / 1098 / 242 | short | hat_helmet | — | motorbike rider in a rain poncho (paint A) over shirt and trousers (paint B), helmet |
+| `child` | ch | child | 0.8106 | 5737 / 1002 / 181 | short | — | — | school child: white shirt, navy trousers, red scarf, backpack (paint A); own walk, run and `play` (hops) |
 
 ### Clips
 
@@ -210,18 +217,18 @@ dismount(me, scene);                                  // keeps the world positio
 | `hair_bun_f1` | f1 | bun | 539 |
 | `hair_curly_f1` | f1 | curly | 406 |
 | `hair_shaved_f1` | f1 | shaved | 279 |
-| `cards_short_ch` | ch | short | 540 |
-| `cards_bun_el` | el | bun | 474 |
-| `cards_bun_f1` | f1 | bun | 552 |
-| `cards_curly_f1` | f1 | curly | 636 |
-| `cards_long_f1` | f1 | long | 776 |
-| `cards_short_f1` | f1 | short | 594 |
+| `cards_short_ch` | ch | short | 612 |
+| `cards_bun_el` | el | bun | 486 |
+| `cards_bun_f1` | f1 | bun | 528 |
+| `cards_curly_f1` | f1 | curly | 672 |
+| `cards_long_f1` | f1 | long | 842 |
+| `cards_short_f1` | f1 | short | 606 |
 | `cards_bun_f2` | f2 | bun | 498 |
-| `cards_bun_m1` | m1 | bun | 498 |
-| `cards_curly_m1` | m1 | curly | 636 |
-| `cards_long_m1` | m1 | long | 770 |
-| `cards_short_m1` | m1 | short | 588 |
-| `cards_short_m2` | m2 | short | 582 |
+| `cards_bun_m1` | m1 | bun | 450 |
+| `cards_curly_m1` | m1 | curly | 678 |
+| `cards_long_m1` | m1 | long | 812 |
+| `cards_short_m1` | m1 | short | 492 |
+| `cards_short_m2` | m2 | short | 516 |
 
 ### Props
 

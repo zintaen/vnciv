@@ -145,10 +145,12 @@ class GLB:
                 nz = [i for i, d in enumerate(Md) if any(abs(x) > 1e-6 for x in d[t])] or [0]
                 lo = [min(Md[i][t][c] for i in nz) for c in range(3)]
                 hi = [max(Md[i][t][c] for i in nz) for c in range(3)]
-                acc = {"componentType": FLOAT, "count": len(P), "type": "VEC3", "min": lo, "max": hi,
+                small = len(P) < 65536  # (KHR_mesh_quantization: morph deltas as normalized int16 of the box units)
+                acc = {"componentType": SHORT, "normalized": True, "count": len(P), "type": "VEC3",
+                       "min": [_q(x) / 32767 for x in lo], "max": [_q(x) / 32767 for x in hi],
                        "sparse": {"count": len(nz),
-                                  "indices": {"bufferView": self.view(struct.pack(f"<{len(nz)}I", *nz)), "componentType": UINT},
-                                  "values": {"bufferView": self.view(b"".join(struct.pack("<3f", *Md[i][t]) for i in nz))}}}
+                                  "indices": {"bufferView": self.view(struct.pack(f"<{len(nz)}{'H' if small else 'I'}", *nz)), "componentType": USHORT if small else UINT},
+                                  "values": {"bufferView": self.view(b"".join(struct.pack("<3h", *(_q(x) for x in Md[i][t])) for i in nz))}}}
                 self.accs.append(acc)
                 prim["targets"].append({"POSITION": len(self.accs) - 1})
         ia = self.acc(struct.pack(f"<{len(idx)}{'I' if big else 'H'}", *idx), UINT if big else USHORT, len(idx), "SCALAR", target=34963)

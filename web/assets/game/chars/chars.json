@@ -5,16 +5,47 @@
  "files": {
   "people": {
    "file": "people.glb.gz",
-   "bytes": 1602630,
-   "glb_bytes": 3584344
+   "bytes": 1590063,
+   "glb_bytes": 3489368
   },
   "vehicles": {
    "file": "vehicles.glb.gz",
    "bytes": 50727,
    "glb_bytes": 248148
+  },
+  "faces": {
+   "file": "faces.glb.gz",
+   "bytes": 238966,
+   "glb_bytes": 435852
   }
  },
- "total_bytes": 1653357,
+ "total_bytes": 1640790,
+ "faces": {
+  "face_m1": {
+   "verts": 1455,
+   "tris": 2864
+  },
+  "face_f1": {
+   "verts": 1481,
+   "tris": 2914
+  },
+  "face_m2": {
+   "verts": 1455,
+   "tris": 2858
+  },
+  "face_f2": {
+   "verts": 1480,
+   "tris": 2912
+  },
+  "face_el": {
+   "verts": 1476,
+   "tris": 2898
+  },
+  "face_ch": {
+   "verts": 1464,
+   "tris": 2883
+  }
+ },
  "bones": [
   "root",
   "hips",
@@ -352,32 +383,32 @@
   "cards_short_ch": {
    "body": "ch",
    "style": "short",
-   "tris": 540
+   "tris": 612
   },
   "cards_bun_el": {
    "body": "el",
    "style": "bun",
-   "tris": 474
+   "tris": 486
   },
   "cards_bun_f1": {
    "body": "f1",
    "style": "bun",
-   "tris": 552
+   "tris": 528
   },
   "cards_curly_f1": {
    "body": "f1",
    "style": "curly",
-   "tris": 636
+   "tris": 672
   },
   "cards_long_f1": {
    "body": "f1",
    "style": "long",
-   "tris": 776
+   "tris": 842
   },
   "cards_short_f1": {
    "body": "f1",
    "style": "short",
-   "tris": 594
+   "tris": 606
   },
   "cards_bun_f2": {
    "body": "f2",
@@ -387,27 +418,27 @@
   "cards_bun_m1": {
    "body": "m1",
    "style": "bun",
-   "tris": 498
+   "tris": 450
   },
   "cards_curly_m1": {
    "body": "m1",
    "style": "curly",
-   "tris": 636
+   "tris": 678
   },
   "cards_long_m1": {
    "body": "m1",
    "style": "long",
-   "tris": 770
+   "tris": 812
   },
   "cards_short_m1": {
    "body": "m1",
    "style": "short",
-   "tris": 588
+   "tris": 492
   },
   "cards_short_m2": {
    "body": "m2",
    "style": "short",
-   "tris": 582
+   "tris": 516
   }
  },
  "layouts": {
@@ -470,9 +501,9 @@
     0.9758
    ],
    "swap_hair": true,
-   "verts": 3281,
-   "tris": 5282,
-   "lod1_tris": 883,
+   "verts": 3275,
+   "tris": 5280,
+   "lod1_tris": 882,
    "lod2_tris": 182
   },
   "woman": {
@@ -494,9 +525,9 @@
     0.997
    ],
    "swap_hair": true,
-   "verts": 3557,
-   "tris": 5781,
-   "lod1_tris": 1005,
+   "verts": 3551,
+   "tris": 5779,
+   "lod1_tris": 1004,
    "lod2_tris": 242
   },
   "aodai": {
@@ -518,9 +549,9 @@
     0.997
    ],
    "swap_hair": true,
-   "verts": 4387,
-   "tris": 7140,
-   "lod1_tris": 1692,
+   "verts": 4381,
+   "tris": 7138,
+   "lod1_tris": 1691,
    "lod2_tris": 239
   },
   "farmer": {
@@ -542,9 +573,9 @@
     0.9758
    ],
    "swap_hair": true,
-   "verts": 4363,
-   "tris": 6346,
-   "lod1_tris": 1013,
+   "verts": 4357,
+   "tris": 6344,
+   "lod1_tris": 1012,
    "lod2_tris": 217
   },
   "vendor": {
@@ -566,8 +597,8 @@
     0.9948
    ],
    "swap_hair": false,
-   "verts": 4173,
-   "tris": 6662,
+   "verts": 4170,
+   "tris": 6661,
    "lod1_tris": 1014,
    "lod2_tris": 226
   },
@@ -590,9 +621,9 @@
     0.9758
    ],
    "swap_hair": true,
-   "verts": 3440,
-   "tris": 5411,
-   "lod1_tris": 962,
+   "verts": 3443,
+   "tris": 5433,
+   "lod1_tris": 973,
    "lod2_tris": 177
   },
   "worker": {
@@ -614,8 +645,8 @@
     0.9937
    ],
    "swap_hair": false,
-   "verts": 4513,
-   "tris": 7216,
+   "verts": 4510,
+   "tris": 7215,
    "lod1_tris": 1168,
    "lod2_tris": 232
   },
@@ -644,8 +675,8 @@
     0.9634
    ],
    "swap_hair": false,
-   "verts": 4249,
-   "tris": 6813,
+   "verts": 4246,
+   "tris": 6812,
    "lod1_tris": 1032,
    "lod2_tris": 228
   },
@@ -668,9 +699,9 @@
     0.997
    ],
    "swap_hair": true,
-   "verts": 4362,
-   "tris": 6376,
-   "lod1_tris": 1043,
+   "verts": 4356,
+   "tris": 6374,
+   "lod1_tris": 1042,
    "lod2_tris": 233
   },
   "office_f": {
@@ -692,9 +723,9 @@
     0.997
    ],
    "swap_hair": true,
-   "verts": 3273,
-   "tris": 5241,
-   "lod1_tris": 901,
+   "verts": 3267,
+   "tris": 5239,
+   "lod1_tris": 900,
    "lod2_tris": 210
   },
   "rider": {
@@ -716,8 +747,8 @@
     0.9937
    ],
    "swap_hair": false,
-   "verts": 4360,
-   "tris": 7229,
+   "verts": 4357,
+   "tris": 7228,
    "lod1_tris": 1098,
    "lod2_tris": 242
   },
@@ -743,9 +774,9 @@
     1.11
    ],
    "swap_hair": false,
-   "verts": 3629,
-   "tris": 5741,
-   "lod1_tris": 1006,
+   "verts": 3621,
+   "tris": 5737,
+   "lod1_tris": 1002,
    "lod2_tris": 181
   }
  },

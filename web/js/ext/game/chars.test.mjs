@@ -32,7 +32,7 @@ for (const [k, f] of Object.entries(man.files)) {
   const json = JSON.parse(glb.subarray(20, 20 + glb.readUInt32LE(12)).toString());
   assert.deepEqual(json.extensionsRequired, ["KHR_mesh_quantization"]);
   assert.ok(!json.images && !json.textures, "no textures");
-  total += gz.length;
+  if (k !== "faces") total += gz.length;
 }
 assert.equal(total, man.total_bytes);
 assert.ok(total <= 1.8e6, `chars meshes ${total} B > 1.8 MB`);
@@ -44,6 +44,8 @@ for (const [t, set] of Object.entries(lod.tiers)) {
   assert.equal(n, lod.bytes[t]);
 }
 assert.ok(total + lod.bytes.m <= 2.0e6 && total + lod.bytes.s <= 1.85e6, `with textures: m ${total + lod.bytes.m}, s ${total + lod.bytes.s}`);
+const faceTier = man.files.faces.bytes + lod.bytes.f; // the face tier: "real" only, near figures, loaded on demand
+assert.ok(total + lod.bytes.m + faceTier <= 2.25e6, `m + f ${total + lod.bytes.m + faceTier}`);
 assert.deepEqual(lod.fabrics.slice(0, 2), ["cotton", "silk"]);
 
 const L = await C.loadChars();
@@ -134,6 +136,23 @@ for (const id of C.charIds()) {
   a.expression("smile", 1); a.update(1 / 30);
   assert.equal(a.mesh.morphTargetInfluences[a.mesh.morphTargetDictionary.smile], 1);
   a.dispose();
+}
+
+// the face tier: real quality only, a denser head bound to the character's skeleton, LOD0's head skin hidden
+{
+  const q = C.charQuality();
+  C.setCharQuality("real");
+  const c = C.character("man");
+  c.face(true);
+  for (let k = 0; k < 50 && !c.faceMesh; k++) await new Promise((r) => setTimeout(r, 20));
+  assert.ok(c.faceMesh?.isSkinnedMesh && c.faceMesh.skeleton === c.mesh.skeleton, "face mesh bound");
+  assert.ok(c.faceMesh.geometry.index.count / 3 > 2000 && man.faces.face_m1.tris > 2000, "denser head");
+  assert.ok(c.faceMesh.morphTargetDictionary.blink !== undefined, "face morphs");
+  c.expression("smile", 1); c.update(1 / 30);
+  assert.equal(c.faceMesh.morphTargetInfluences[c.faceMesh.morphTargetDictionary.smile], 1, "face follows the expression");
+  C.setCharQuality("clean"); assert.ok(!c.faceMesh, "no face tier in clean");
+  c.dispose();
+  if (q) C.setCharQuality(q);
 }
 
 // gait choice and timeScale (walk 1.4 m/s, run 3.8 m/s at the reference size; each character's scale applied)

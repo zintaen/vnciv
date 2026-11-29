@@ -90,6 +90,25 @@ export async function settle(app, quiet = 600, max = 12000) {
   return false;
 }
 
+// A soft effect (a radial glow, a smoke puff, a mist blob: light, not an icon) is not checked for overlaps: a small
+// canvas whose corners are clear and whose centre is translucent. Judged once per source.
+const softs = new WeakMap();
+let sc = null;
+function isSoft(src) {
+  if (!(src instanceof HTMLCanvasElement) || src.width > 160 || src.height > 160 || src.width < 4) return false;
+  let v = softs.get(src);
+  if (v !== undefined) return v;
+  sc ??= document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+  sc.canvas.width = src.width; sc.canvas.height = src.height;
+  sc.clearRect(0, 0, src.width, src.height);
+  sc.drawImage(src, 0, 0);
+  const a = (x, y) => sc.getImageData(Math.floor(x), Math.floor(y), 1, 1).data[3];
+  const W = src.width, H = src.height;
+  v = a(0, 0) === 0 && a(W - 1, H - 1) === 0 && a(W / 2, H / 2) < 245 && a(W / 2, H / 2) > a(W / 4, H / 2) && a(W / 4, H / 2) > 0;
+  softs.set(src, v);
+  return v;
+}
+
 const inter = (a, b) => Math.max(0, Math.min(a[2], b[2]) - Math.max(a[0], b[0])) * Math.max(0, Math.min(a[3], b[3]) - Math.max(a[1], b[1]));
 const area = (a) => (a[2] - a[0]) * (a[3] - a[1]);
 // pairs of boxes (by a coarse grid) whose overlap is more than `frac` of the smaller one
@@ -232,7 +251,7 @@ async function frame1(o) {
     if (r.op === "i") {
       const a = (b[2] - b[0]) * (b[3] - b[1]);
       if (a < 1) return;
-      const sp = { l: r.l || "?", b, where, w: b[2] - b[0], h: b[3] - b[1], cl: r.cl };
+      const sp = { l: r.l || "?", b, where, w: b[2] - b[0], h: b[3] - b[1], cl: r.cl, soft: isSoft(r.src) };
       // bigger than a fifth of the screen: a blit (day–night shade, fades, the base field, a weather raster) unless the
       // terrain glyphs or the city tiles drew it (then a huge sprite: kept for the size check and the seam mask)
       if (a > 0.2 * cam.w * cam.h) { if (/^step:(40|60)/.test(r.l || "")) large.push(sp); return; }
@@ -254,10 +273,10 @@ async function frame1(o) {
   const tt = pairs(fore, fore, 0.3, true).filter(([a, b]) => a.t !== b.t && !(a.l === b.l && a.t.length <= 2 && b.t.length <= 2));
   const moving = sprites.filter((s) => s.where === "frame" && !s.l.startsWith("overlay:"));
   // (a motion item clipped to everything outside the labels this frame, main.js labelClip, never covers them)
-  const st = pairs(moving.filter((s) => !s.cl), fore, 0.3, false).filter(([s]) => area(s.b) > 9);
+  const st = pairs(moving.filter((s) => !s.cl && !s.soft), fore, 0.3, false).filter(([s]) => area(s.b) > 9);
   // markers: icons of static layers and of motion items (not the terrain glyphs, city tiles, street lights, nor the
   // far glow that stands in for the factory plumes while they are small, ext/land "land-far")
-  const isMarker = (s) => !/^(step:|layer:streets$|land-far$)/.test(s.l) && s.w >= 6 && s.w <= 96;
+  const isMarker = (s) => !s.soft && !/^(step:|layer:streets$|land-far$)/.test(s.l) && s.w >= 6 && s.w <= 96;
   const markers = sprites.filter(isMarker);
   const mm = pairs(markers, markers, 0.45, true).filter(([a, b]) => a.l !== b.l || a.where === "static");
   const big = {};

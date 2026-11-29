@@ -4,6 +4,8 @@
 // and only while motion is enabled (the Effects switch, tab visible). The system's reduced-motion setting is the
 // switch's default until the reader picks (Anh, 2026-11-29): Effects then start off, and turning them on is honoured.
 
+import { createDeclutter, PRIORITY } from "./declutter.js";
+
 const KEY = "vnciv-motion";
 const BUDGET_MS = 6; // average motion draw time per frame above which ambient items drop to half rate (lowPower)
 const WINDOW_MS = 2000;
@@ -38,7 +40,14 @@ export function createMotion({ requestDraw }) {
   let lastNow = 0, lastOn = null;
   let lowPower = false, winStart = 0, winMs = 0, winN = 0, frameMs = 0;
   // Reused every frame (no garbage per frame).
-  const f = { t: 0, dt: 0, dpr: 1, w: null, raw: null, cssW: 0, cssH: 0, lowPower: false, moving: false, still: false, active: false };
+  // the frame's icon declutter (app/declutter.js): f.claim(x0, y0, x1, y1, p) in map units before an icon draws; false =
+  // leave it out this frame (another item's icon, a static icon or a label is there). f.free(...) tests without claiming.
+  const dc = createDeclutter();
+  let owner = "";
+  const f = { t: 0, dt: 0, dpr: 1, w: null, raw: null, cssW: 0, cssH: 0, lowPower: false, moving: false, still: false, active: false,
+    claim: (x0, y0, x1, y1, p = PRIORITY.icon) => dc.claim(x0, y0, x1, y1, p, owner),
+    free: (x0, y0, x1, y1, p = PRIORITY.icon) => dc.free(x0, y0, x1, y1, p, owner),
+    declutter: dc, PRIORITY };
 
   const enabled = () => user && !document.hidden;
 
@@ -219,8 +228,16 @@ export function createMotion({ requestDraw }) {
   };
   /** Draw the items with zMin <= z < zMax in the world transform; labelClip (Path2D in km, evenodd) clips the
    * items flagged belowLabels so the cached map's labels show above them. */
-  motion._draw = (ctx, cam, app, { dpr, zMin = -Infinity, zMax = Infinity, moving = false, labelClip = null }) => {
+  motion._draw = (ctx, cam, app, { dpr, zMin = -Infinity, zMax = Infinity, moving = false, labelClip = null, seeds = null }) => {
     if (!items.length) return;
+    if (zMin === -Infinity) { // a new frame: the declutter starts from the static map's labels and icons in view
+      const s0 = cam.scale;
+      dc.reset(48 / s0);
+      const v = seeds && cam.view();
+      for (const [list, p] of [[seeds?.[0], PRIORITY.label], [seeds?.[1], PRIORITY.site]]) {
+        for (const b of list || []) if (b[2] > v.x0 && b[0] < v.x1 && b[3] > v.y0 && b[1] < v.y1) dc.claim(b[0], b[1], b[2], b[3], p, "static");
+      }
+    }
     const on = enabled();
     f.dpr = dpr; f.w = app.w; f.raw = app.w?.raw ?? null; f.cssW = cam.w; f.cssH = cam.h;
     f.lowPower = lowPower; f.moving = moving; f.still = !on;
@@ -231,6 +248,7 @@ export function createMotion({ requestDraw }) {
       if (z < zMin || z >= zMax || it.hidden) continue;
       f.active = on && isActive(it);
       drew ||= f.active;
+      owner = it.id;
       if (DBG()) { DBG().layer = it.id; DBG().clipped = !!(labelClip && it.belowLabels); } // (tools/sweep2d.py tags what each item draws)
       ctx.save();
       ctx.setTransform(dpr * s, 0, 0, dpr * s, dpr * (cam.w / 2 - cam.x * s), dpr * (cam.h / 2 - cam.y * s));

@@ -1205,6 +1205,15 @@ One engine for every animation, on main.js's frame loop. The cached static map i
 draws per-frame art above it. **Idle = zero frames**: the loop requests frames only while a tween runs or a
 registered item's `active()` is true, and only while motion is enabled.
 
+* **Declutter** (web/js/app/declutter.js, one API for the 2D map and the coming 2.5D entity layer): icons of different
+  layers never sit on each other. A static layer calls `o.claim(x0, y0, x1, y1[, p])` (map units) before an icon and
+  leaves it out on `false` (`o.label()` boxes claim too; one registry per static render); the granted boxes and the
+  labels seed every frame's motion registry, where an item calls `f.claim(…, p)` / `f.free(…, p)` (map units; the owner
+  is the item). A box collides only with other owners' boxes of priority ≥ its own this frame, or higher last frame (an
+  important icon drawn later still wins, one frame late). `PRIORITY`: label 100, site 90 (wonders, forts, hubs, geo
+  points; static z order wonders 65 → forts 66 → hubs 67 is their claim order), icon 70 (regional icons), crowd 50
+  (people claim each figure), moving 30 (vehicles, boats, flows: left out while under something). Soft effects (glows,
+  smoke, mist) do not claim.
 * `app.motion.enabled` (getter): the Effects switch is on AND the tab is visible. `app.motion.userEnabled`: the switch
   alone. The switch's default is the system setting: off under `prefers-reduced-motion: reduce`, on otherwise, and it
   follows that setting until the reader picks; a reader who turns Effects on gets them (Anh, 2026-11-29). Code reads

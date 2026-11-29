@@ -418,6 +418,8 @@ export function install(app) {
       if (it.x < v.x0 - pad || it.x > v.x1 + pad || it.y < v.y0 - pad || it.y > v.y1 + pad) continue;
       const sx = (it.x - v.x0) * s, sy = (it.y - v.y0) * s;
       if (!dc.take(sx, sy - icon * 0.3)) continue;
+      { const h = icon * px * 0.55, cy = it.y - icon * px * 0.4; // (the map's shared declutter: off the static icons and labels)
+        if (f.claim && !f.claim(it.x - h, cy - h, it.x + h, cy + h, f.PRIORITY.icon)) continue; }
       drawn++;
       let a = false;
       const far = Rpx < MID_RPX;

@@ -283,7 +283,11 @@ export function install(app) {
   let s = 1, Rpx = 1, px = 1, ps = 1; // scale, hex radius in css px, one css px in map units, person size (map units)
   // one person per screen bin (about a person's size): a city's crowd spreads into a carpet, never a blob of confetti
   let bins = new Uint8Array(1), bw = 1, bh = 1, B = 8, ox = 0, oy = 0;
+  // (the map's shared declutter, app/declutter.js: people step aside from icons and labels of higher priority)
+  let F = null;
+  const clear = (x, y) => !F?.claim || F.claim(x - ps * 0.5, y - ps * 0.2, x + ps * 0.5, y + ps * 1.2, F.PRIORITY.crowd); // (claimed: vehicles pass under people)
   function free(x, y) {
+    if (!clear(x, y)) return false;
     const i = Math.floor((x - ox) * s / B), j = Math.floor((y - oy) * s / B);
     if (i < 0 || j < 0 || i >= bw || j >= bh) return true;
     const k = j * bw + i;
@@ -312,7 +316,7 @@ export function install(app) {
       if (lodU <= 0) return;
       a *= lodU;
     }
-    if (!placed && !free(x, y)) return;
+    if (placed ? !clear(x, y) : !free(x, y)) return;
     hit(x, y, kind, ref);
     if (spr) {
       const pv = pose && (lk === NONLA || lk === BABA) ? (lk === BABA ? 1 : 0) : -1;
@@ -338,8 +342,9 @@ export function install(app) {
   let spr = false, TM = 0; // sprites this frame; the clock
   let lodU = 1, sprU = 1, atlasT0 = -1; // cross-fades: speck → figure (8–10 px), vector → sprite (12–15 px, and as the atlas arrives)
   const qa = (a) => Math.min(1, Math.ceil(a * 16 - 0.01) / 8); // alpha in 8 bands, twice the level (a sprite half seen through reads as murky), so the queue rarely switches
-  const qp = (id, v, dx, dy, t, x, y, u, a) => { if (a > 0.03) Q.push(id, v, dx, dy, t, x, y, u, qa(a)); };
+  const qp = (id, v, dx, dy, t, x, y, u, a) => { if (a > 0.03 && clear(x, y - ps)) Q.push(id, v, dx, dy, t, x, y, u, qa(a)); };
   function frame(ctx, cam, f, tm) {
+    F = f;
     n = 0; nh = 0; ng = 0; head.fill(-1); Q.clear(); TM = tm;
     shown = false; festShown = false;
     if (!anyOn) return;

@@ -21,6 +21,7 @@ import { adminLevel, lensLevel, unitColours } from "./art/admin.js";
 import { shoreRegions } from "./art/water.js";
 import { lodFor } from "./art/lod.js";
 import { reducedMotion as sysReduced } from "../app/motion.js";
+import { createDeclutter, PRIORITY } from "../app/declutter.js";
 
 export const OCEAN_BG = OCEAN_DEEP_CSS;
 export { cityIsDot } from "./art/city.js";
@@ -64,6 +65,8 @@ export function layerError(l, what, err) {
 // Options handed to a layer's draw() / warm(): the zoom, the visible cells and transform helpers.
 function layerOpts(ctx, vp, w, opts, extra) {
   const { s, dpr } = vp;
+  const dc = createDeclutter(); // one per render: the static layers' icons and labels
+  dc.reset(48 / s);
   const Rpx = w.grid.R * s;
   return {
     Rpx, s, dpr, lod: lodFor(Rpx),
@@ -74,7 +77,19 @@ function layerOpts(ctx, vp, w, opts, extra) {
     screen: () => ctx.setTransform(dpr, 0, 0, dpr, 0, 0),
     toScreen: (x, y) => [(x - vp.x0) * s, (y - vp.y0) * s],
     // a drawn label's box in screen css px of this canvas → opts.labelBoxes in km (main.js keeps sprites out of it)
-    label: opts.labelBoxes ? (x0, y0, x1, y1) => { opts.labelBoxes.push([x0 / s + vp.x0, y0 / s + vp.y0, x1 / s + vp.x0, y1 / s + vp.y0]); } : null,
+    label: opts.labelBoxes ? (x0, y0, x1, y1) => {
+      const b = [x0 / s + vp.x0, y0 / s + vp.y0, x1 / s + vp.x0, y1 / s + vp.y0];
+      opts.labelBoxes.push(b);
+      dc.claim(b[0], b[1], b[2], b[3], PRIORITY.label, "label");
+    } : null,
+    // an icon's box (map units) before it draws: false = another layer's icon or a label is there, leave it out. The
+    // granted boxes seed every frame's motion declutter (app/declutter.js), so the moving map keeps clear of them too.
+    claim(x0, y0, x1, y1, p = PRIORITY.site) {
+      if (!dc.claim(x0, y0, x1, y1, p, this.owner)) return false;
+      opts.iconBoxes?.push([x0, y0, x1, y1]);
+      return true;
+    },
+    owner: "",
     // does a box (screen css px of this canvas) overlap a label an earlier layer reported? (labels from different
     // layers stay apart: a later layer skips or moves its own)
     taken: (x0, y0, x1, y1) => {
@@ -149,6 +164,7 @@ export function* drawStaticSteps(ctx, vp, w, opts) {
     while (nextLayer < layers.length && (layers[nextLayer].z ?? 0) < z) {
       const l = layers[nextLayer++];
       lo ??= layerOpts(ctx, vp, w, opts, { cells, range: { r0, r1, c0, c1 } });
+      lo.owner = l.id;
       ctx.save();
       lo.world();
       try {

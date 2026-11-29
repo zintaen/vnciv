@@ -215,8 +215,11 @@ export function install(app) {
     const bl = Math.min(9, Math.max(3.4, Rpx * 0.1)) / s, ol = Math.min(13, Math.max(5.5, Rpx * 0.16)) / s;
     hitR = Math.max(bl, ol); lightBl = bl; lightOl = ol;
     if (atlasReady(app)) { // the rendered sprites (atlas.js): one drawImage each, y-sorted; the vector shapes are the fallback
+      const P = f.PRIORITY?.moving ?? 0;
       for (let k = 0; k < n; k++) {
         const boat = kind[k] >= BOAT0;
+        // (the map's shared declutter: a bike or boat passing under an icon or a label is left out while it does)
+        if (f.claim) { const h = (boat ? ol : bl) * 0.5; if (!f.claim(sx[k] - h, sy[k] - h, sx[k] + h, sy[k] + h, P)) continue; }
         Q.push(boat ? BOAT_SPRITE[kind[k] - BOAT0] : VEH[kind[k]].id, col[k], hx[k], hy[k], tm + col[k] * 0.13, sx[k], sy[k],
           boat ? ol * BOATS[kind[k] - BOAT0].len : bl, Math.round(al[k] * 16) / 16);
       }

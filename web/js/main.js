@@ -357,9 +357,9 @@ async function main() {
       cv.height = H;
     }
   }
-  const staticOpts = (hits, labelBoxes) => ({
+  const staticOpts = (hits, labelBoxes, iconBoxes) => ({
     lens: state.lens, showResources: state.showResources, resourceFilter: state.resourceFilter, selectedCity: state.selectedCity, hits,
-    layers: staticLayers, app, labelBoxes,
+    layers: staticLayers, app, labelBoxes, iconBoxes,
   });
   // Place names, plaques and commune names are in the cache, under the motion sprites. Their boxes (km) become one clip
   // path, everything outside them (evenodd; overlapping boxes merged first so their overlap stays clipped), and the
@@ -391,10 +391,11 @@ async function main() {
     const t0 = performance.now();
     const vp = staticVp(lead);
     sizeFor(cache.cv, vp);
-    const hitsOut = {}, boxes = [];
-    drawStatic(cctx, vp, w, staticOpts(hitsOut, boxes));
+    const hitsOut = {}, boxes = [], icons = [];
+    drawStatic(cctx, vp, w, staticOpts(hitsOut, boxes, icons));
     cache.hits = { resources: hitsOut.resources || [] };
     cache.labelClip = labelClipPath(boxes);
+    cache.seeds = [boxes, icons]; // (the static map's labels and icons: every frame's motion declutter starts with them)
     cache.vp = vp;
     cache.key = cacheKey();
     cache.fonts = fontsIn;
@@ -415,11 +416,12 @@ async function main() {
     sizeFor(soon.cv, soon.vp);
     soon.hits = {};
     soon.boxes = [];
+    soon.icons = [];
     soon.key = key;
     soon.fonts = fontsIn;
     soon.cam = soonCam();
     soon.ms = 0;
-    soon.gen = mapRender.drawStaticSteps(soon.ctx, soon.vp, w, staticOpts(soon.hits, soon.boxes));
+    soon.gen = mapRender.drawStaticSteps(soon.ctx, soon.vp, w, staticOpts(soon.hits, soon.boxes, soon.icons));
     soon.timer = setTimeout(soonStep, 0);
   }
   function soonCancel() {
@@ -450,6 +452,7 @@ async function main() {
     cache.key = soon.key;
     cache.hits = { resources: soon.hits.resources || [] };
     cache.labelClip = labelClipPath(soon.boxes);
+    cache.seeds = [soon.boxes, soon.icons];
     cache.fonts = soon.fonts;
     soon.cv.width = soon.cv.height = 0; // free the old picture (the next one sizes it again)
     record(perf.static, soon.ms);
@@ -573,7 +576,7 @@ async function main() {
     drawOverlay(ctx, cam, w, state, motion.enabled ? performance.now() : 0); // 0 = the still selection frame
     if (state.highlight) drawHighlight(ctx, cam, w, state, { resourceHits: cache.hits.resources, items: resources?.items, cityById });
     if (overlays.length) drawOverlays(ctx, cam, overlays, app, { dpr, zMax: 100 });
-    motion._draw(ctx, cam, app, { dpr, zMax: 100, moving: settling, labelClip: w.grid.R * s >= LABEL_CLIP_RPX ? cache.labelClip : null });
+    motion._draw(ctx, cam, app, { dpr, zMax: 100, moving: settling, labelClip: w.grid.R * s >= LABEL_CLIP_RPX ? cache.labelClip : null, seeds: cache.seeds });
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     // Plates of cities beside an open dock stay clear of it (desktop docks only; phones use a bottom sheet).
     const d = isMobile() ? null : dockState();

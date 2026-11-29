@@ -350,6 +350,8 @@ function pointLayer(app, k, st) {
         if (o.Rpx < k.minRpx(r)) continue;
         const px = r.x * s, py = r.y * s, gx = Math.floor(px / gap), gy = Math.floor(py / gap);
         if (near(gx, gy, px, py)) continue;
+        const hr = (size * 0.4) / s; // (the map's shared declutter: not on another layer's icon or a label)
+        if (o.claim && !o.claim(r.x - hr, r.y - hr, r.x + hr, r.y + hr)) continue;
         const key = gx * 100003 + gy;
         (grid.get(key) || grid.set(key, []).get(key)).push([px, py]);
         const [sx, sy] = o.toScreen(r.x, r.y);

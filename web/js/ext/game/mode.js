@@ -23,7 +23,7 @@ const KIND = { attraction: "Tourist attraction", museum: "Museum", monument: "Mo
 const ICON = { rail: "🚆", air: "✈️", road: "🚌", ferry: "⛴️" };
 const RULE = { world_heritage: "World Heritage site", national_park: "National park", research_university: "National or regional university", landmark: "Landmark", special_national_relic: "Special national relic" };
 const GENS = [1950, 1960, 1970, 1980, 1990, 2000, 2010];
-const FRAME_MS = 1000 / 30; // (G5d: WALK 1.4 / RUN 3.8 m/s, live.js: the chibi gait's range, feet planted)
+const FRAME_MS = 1000 / 30; // (G5d: WALK 1.4 / RUN 3.8 m/s, live.js: the gait clips' speeds, feet planted)
 const M_UNIT = 200; // metres per atlas map unit
 // the motorbike ban on expressways: Law 36/2024/QH15 on road traffic order and safety, Article 25(3) (in force 2025-01-01)
 const LAW36 = "https://thuvienphapluat.vn/van-ban/Giao-thong-Van-tai/Luat-Trat-tu-an-toan-giao-thong-duong-bo-2024-so-36-2024-QH15-444251.aspx";
@@ -698,7 +698,7 @@ class Session {
         <p class="gm-err" role="alert"></p>
         <div class="gm-row"><button type="submit" class="gm-btn gm-primary">${esc(first ? t("Start exploring") : t("Save"))}</button>${first ? leave : `<button type="button" class="gm-btn" data-act="close-dialog">${esc(t("Cancel"))}</button>`}</div>
       </form></div>`, "input[name=name]");
-    try { this.pv = this.W.preview(d.querySelector(".gm-pv")); } catch (err) { console.warn("game: no preview", err); this.pv = null; d.querySelector(".gm-prev").hidden = true; }
+    try { this.pv = this.W.preview(d.querySelector(".gm-pv"), (code) => this.figure(code)); } catch (err) { console.warn("game: no preview", err); this.pv = null; d.querySelector(".gm-prev").hidden = true; }
     const f = d.querySelector("form");
     const fillFormer = () => {
       const st = this.app.data.states.find((s) => s.abbr === f.home.value), list = st?.former || [];

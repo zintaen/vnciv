@@ -409,6 +409,44 @@ def c_elder(D):
     sandals(D)
 
 
+@char("farmer_f", "f1", "farmer (woman): áo bà ba (paint A), khăn rằn, loose trousers rolled to the calf (paint B), sandals, nón lá", ("#3d4a5c", "#2a2622"), skin=2, hair_style="bun", hat="hat_nonla")
+def c_farmer_f(D):
+    c_farmer(D)
+
+
+@char("office_f", "f1", "office worker (woman): long-sleeved blouse (paint A) tucked in, belt, trousers (paint B), shoes", ("#f1ece4", "#2f3542"), skin=0, hair_style="long")
+def c_office_f(D):
+    shirt(D, "long", tucked=True, neck=0.02, front_drop=0.04)
+    trousers(D)
+    belt(D)
+    shoes(D)
+
+
+def poncho(D):
+    """áo mưa: a rain poncho falling from the neck over the shoulders and arms to above the knee (paint A), elliptical
+    rows widening downward; the upper part follows the spine, the hem the hips."""
+    yn, ys, yh = D.y["neck"] - 0.02, D.y["shoulder"] + 0.02, D.y["knee"] + 0.1
+    rows = [(yn, D.neck_r + 0.025, D.neck_r + 0.025), (yn - 0.04, 0.17, 0.12)] + \
+           [(ys + (yh - ys) * k / 7, 0.3 + 0.1 * k / 7, 0.17 + 0.13 * k / 7) for k in range(8)]
+    n = 36
+    V = [(a * sin(2 * pi * i / n), y, D.neck_z + b * cos(2 * pi * i / n)) for y, a, b in rows for i in range(n)]
+    F = [(k * n + i, k * n + (i + 1) % n, (k + 1) * n + (i + 1) % n, (k + 1) * n + i) for k in range(len(rows) - 1) for i in range(n)]
+    V, F = two_sided([tuple(v) for v in V], [tuple(reversed(f)) for f in F], back=0.004)
+    Wt = np.zeros((len(V), HU.NB))
+    t = np.clip((V[:, 1] - yh) / (ys - yh), 0, 1)
+    Wt[:, HU.BI["spine"]] = t
+    Wt[:, HU.BI["hips"]] = 1 - t
+    D.add_mesh("poncho", V, F, W, Wt, tint=1, ratio=1.0)
+
+
+@char("rider", "m2", "motorbike rider in a rain poncho (paint A) over shirt and trousers (paint B), helmet", ("#3f7cc0", "#3a3d46"), skin=1, hat="hat_helmet")
+def c_rider(D):
+    shirt(D, "long", neck=0.03)
+    trousers(D)
+    shoes(D)
+    poncho(D)
+
+
 @char("child", "ch", "school child: white shirt, navy trousers, red scarf, backpack (paint A)", ("#e05a3a", "#24304f"), role="child")
 def c_child(D):
     shirt(D, "short", tint=0, col="#f7f5ef", neck=0.0, front_drop=0.02)
@@ -515,8 +553,8 @@ def p_nonla(A):
 @prop("hat_helmet", "head", "mũ bảo hiểm: half-shell motorbike helmet with a short visor and chin strap")
 def p_helmet(A):
     t = HEAD_TOP
-    A.add(sphere(0.122, 16, 10, y0=-0.05), W, M(0, t - 0.1, -0.005, -0.12, 0, 0, 1, 0.95, 1.12))
-    A.add(cyl(0.11, 0.11, 0.01, 12, 0), "#2a2622", M(0, t - 0.085, 0.095, 0.35, 0, 0, 1, 1, 0.35))
+    A.add(sphere(0.14, 16, 10, y0=-0.1), W, M(0, t - 0.1, -0.008, -0.12, 0, 0, 1, 0.95, 1.1))
+    A.add(cyl(0.1, 0.1, 0.008, 14), "#2a2622", M(0, t - 0.112, 0.15, 0.2, 0, 0, 1, 1, 0.45))
     for sx in (1, -1):
         A.add(cyl(0.004, 0.004, 0.13, 4), "#1c1c1c", M(sx * 0.07, t - 0.19, 0.02))
 
@@ -767,13 +805,13 @@ def k_sit(u):
     return s
 
 
-def reach(s, side, palm, pole=None):
-    """Put the centre of the hand (GRIP along the hand from the wrist) on `palm`."""
-    s.arm(side, palm, pole)
+def reach(s, side, palm, pole=None, clamp=False):
+    """Put the centre of the hand (GRIP along the hand from the wrist) on `palm` (or as near as it reaches: clamp)."""
+    s.arm(side, palm, pole, clamp=True)
     for _ in range(3):
         s.fk()
         d = s.wr["hand_" + side] @ Vector((0, -GRIP, 0))
-        s.arm(side, Vector(palm) - d, pole)
+        s.arm(side, Vector(palm) - d, pole, clamp=clamp)
 
 
 def seated(s, hip_up, lean, feet, grips):
@@ -884,6 +922,21 @@ def k_vendor(u):
     s.fk()
     x, y, z = SHOULDER_TOP
     s.arm("R", s.point("spine", (x, y + 0.03, z + 0.3)) + Vector((0, 0, 0)), pole=Vector((-0.6, -0.5, -0.6)).normalized(), clamp=True)
+    return s
+
+
+@clip("sell", 4.0, ground="feet")
+def k_sell(u):
+    """A seller at a stall: leaning a little over the goods, the right hand picks something up and hands it across,
+    the left rests on the counter edge; a nod."""
+    s = stand(u, drop=0.012, sway=0.004, stoop=0.14)
+    w = 2 * pi * u
+    s.q["head"] = E(0.12 + 0.08 * smooth(sin(2 * w)), 0.15 * sin(w), 0)
+    s.fk()
+    k = smooth((u - 0.15) / 0.15) * (1 - smooth((u - 0.6) / 0.15))  # reach out and back
+    pick = Vector((-0.16, 0.9, 0.32)).lerp(Vector((-0.08, 1.02, 0.45)), smooth((u - 0.3) / 0.2))
+    reach(s, "R", Vector((-0.2, 0.86, 0.12)).lerp(pick, k), clamp=True)
+    reach(s, "L", Vector((0.2, 0.88, 0.3)), clamp=True)
     return s
 
 

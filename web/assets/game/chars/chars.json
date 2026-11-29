@@ -5,8 +5,8 @@
  "files": {
   "people": {
    "file": "people.glb.gz",
-   "bytes": 845868,
-   "glb_bytes": 1712164
+   "bytes": 1082353,
+   "glb_bytes": 2179184
   },
   "vehicles": {
    "file": "vehicles.glb.gz",
@@ -14,7 +14,7 @@
    "glb_bytes": 248148
   }
  },
- "total_bytes": 896595,
+ "total_bytes": 1133080,
  "bones": [
   "root",
   "hips",
@@ -410,7 +410,7 @@
     0.9937
    ],
    "swap_hair": false,
-   "verts": 3898,
+   "verts": 3897,
    "tris": 7118,
    "lod1_tris": 1605
   },
@@ -442,6 +442,75 @@
    "verts": 3681,
    "tris": 6822,
    "lod1_tris": 1400
+  },
+  "farmer_f": {
+   "note": "farmer (woman): áo bà ba (paint A), khăn rằn, loose trousers rolled to the calf (paint B), sandals, nón lá",
+   "paints": [
+    "#3d4a5c",
+    "#2a2622"
+   ],
+   "skin": "#b98460",
+   "hair": "bun",
+   "hat": "hat_nonla",
+   "props": [],
+   "alias": {},
+   "role": "adult",
+   "body": "f1",
+   "scale": 0.9946,
+   "hat_fit": [
+    0.0014,
+    0.997
+   ],
+   "swap_hair": true,
+   "verts": 3808,
+   "tris": 6202,
+   "lod1_tris": 1390
+  },
+  "office_f": {
+   "note": "office worker (woman): long-sleeved blouse (paint A) tucked in, belt, trousers (paint B), shoes",
+   "paints": [
+    "#f1ece4",
+    "#2f3542"
+   ],
+   "skin": "#f1c9a5",
+   "hair": "long",
+   "hat": null,
+   "props": [],
+   "alias": {},
+   "role": "adult",
+   "body": "f1",
+   "scale": 0.9946,
+   "hat_fit": [
+    0.0014,
+    0.997
+   ],
+   "swap_hair": true,
+   "verts": 2699,
+   "tris": 5004,
+   "lod1_tris": 1262
+  },
+  "rider": {
+   "note": "motorbike rider in a rain poncho (paint A) over shirt and trousers (paint B), helmet",
+   "paints": [
+    "#3f7cc0",
+    "#3a3d46"
+   ],
+   "skin": "#dcae84",
+   "hair": "short",
+   "hat": "hat_helmet",
+   "props": [],
+   "alias": {},
+   "role": "adult",
+   "body": "m2",
+   "scale": 1.0195,
+   "hat_fit": [
+    -0.0039,
+    0.9937
+   ],
+   "swap_hair": false,
+   "verts": 3588,
+   "tris": 6669,
+   "lod1_tris": 1454
   },
   "child": {
    "note": "school child: white shirt, navy trousers, red scarf, backpack (paint A)",
@@ -545,6 +614,11 @@
     "prop_ganh"
    ]
   },
+  "sell": {
+   "duration": 4.0,
+   "loop": true,
+   "ground": "feet"
+  },
   "idle_old": {
    "duration": 4.0,
    "loop": true,
@@ -588,8 +662,8 @@
   "hat_helmet": {
    "bone": "head",
    "note": "mũ bảo hiểm: half-shell motorbike helmet with a short visor and chin strap",
-   "verts": 197,
-   "tris": 226
+   "verts": 209,
+   "tris": 234
   },
   "hat_cap": {
    "bone": "head",

@@ -587,8 +587,9 @@ export function avatar(look, ghost = false) {
 /**
  * A live preview of a look for the character dialog: its own small renderer on `canvas` (a turntable on a round
  * tile, walking a few seconds, then standing). {set(look), render(t), dispose()}. Drawn by the mode's frame loop.
+ * `make(look)` gives the figure (the rigged character once chars.js is loaded), else the procedural avatar().
  */
-export function preview(canvas) {
+export function preview(canvas, make = avatar) {
   const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
   renderer.outputColorSpace = SRGBColorSpace; renderer.toneMapping = ACESFilmicToneMapping; renderer.toneMappingExposure = 1.1;
@@ -600,7 +601,7 @@ export function preview(canvas) {
   scene.add(tile);
   let av = null;
   return {
-    set(look) { if (av) { scene.remove(av); av.userData.dispose(); } av = avatar(look); scene.add(av); },
+    set(look) { if (av) { scene.remove(av); av.userData.dispose(); } av = make(look) || avatar(look); scene.add(av); },
     render(t, dt = 1 / 30) {
       const w = canvas.clientWidth, h = canvas.clientHeight;
       if (w && h && (canvas.width !== Math.round(w * renderer.getPixelRatio()) || canvas.height !== Math.round(h * renderer.getPixelRatio()))) { renderer.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); }

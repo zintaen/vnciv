@@ -7,31 +7,49 @@
 import { createWorldSim } from "./sim.js";
 import { FIELDS, graphFor } from "./simworker.js";
 
-let spawn = null, worker = null, seq = 0;
-const replies = new Map();
+let spawn = null, worker = null, seq = 0, crashes = 0;
+const replies = new Map(), opens = new Map(); // key → reply handler, key → its open message (to replay on a restart)
 /** f() → a new Worker on core/simworker.js (the first caller's wins). */
 export const setSimWorker = (f) => { spawn ??= f; };
 function getWorker() {
   if (worker === null && spawn) {
     try {
-      worker = spawn();
-      worker.onmessage = (e) => replies.get(e.data.key)?.(e.data);
-      worker.onerror = () => { worker = false; }; // ponytail: open sims stall (no agents) until the scene is reopened in-thread
+      const w = spawn();
+      w.onmessage = (e) => replies.get(e.data.key)?.(e.data);
+      // a crashed worker (out of memory, a throw): a new one, the open sims replayed into it (same scene + time ⇒ the
+      // same agents, so the views resync at their next step); after 3 crashes they go on in-thread
+      w.onerror = () => {
+        if (worker !== w) return;
+        try { w.terminate?.(); } catch {}
+        worker = ++crashes > 3 ? false : null;
+        const nw = getWorker();
+        for (const [k, m] of opens) { replies.get(k)?.(null); if (nw) nw.postMessage(m); }
+      };
+      worker = w;
     } catch { worker = false; }
   }
   return worker || null;
 }
 
+const inThread = (o) => createWorldSim(o.graph || graphFor(o), { scene: o.scene, tourist: !!o.tourist });
 /** {scene, tourist, doc (core roads doc) | roads (scene rows), half, graph (in-thread: reuse a built one)}. */
 export function createSharedSim(o) {
   const w = getWorker();
-  if (!w) { const sim = createWorldSim(o.graph || graphFor(o), { scene: o.scene, tourist: !!o.tourist }); return { advance: sim.advance, agents: sim.agents, close() {}, worker: false }; }
+  if (!w) { const sim = inThread(o); return { advance: sim.advance, agents: sim.agents, close() {}, worker: false }; }
   const key = ++seq, agents = [], pool = [];
+  let local = null; // (the worker gave up: in-thread from here)
   let snap = null, pending = false;
-  replies.set(key, (r) => { pending = false; snap = r; });
-  w.postMessage({ type: "open", key, scene: o.scene, tourist: !!o.tourist, doc: o.doc || null, roads: o.doc ? [] : o.roads || [], half: o.half });
-  function advance(t, _budgetMs, obstacles = []) {
-    if (!pending) { pending = true; w.postMessage({ type: "step", key, t, obstacles }); }
+  replies.set(key, (r) => { pending = false; if (r) snap = r; }); // (null: the worker restarted, ask again)
+  const open = { type: "open", key, scene: o.scene, tourist: !!o.tourist, doc: o.doc || null, roads: o.doc ? [] : o.roads || [], half: o.half };
+  opens.set(key, open); w.postMessage(open);
+  function advance(t, budgetMs, obstacles = []) {
+    if (worker === false) {
+      local ??= inThread(o);
+      const ok = local.advance(t, budgetMs, obstacles);
+      agents.length = 0; agents.push(...local.agents);
+      return ok;
+    }
+    if (!pending && worker) { pending = true; worker.postMessage({ type: "step", key, t, obstacles }); }
     if (!snap) return false;
     const B = snap.buf, S = snap.strings, dt = Math.max(0, Math.min(0.25, t - snap.t));
     agents.length = 0;
@@ -43,5 +61,5 @@ export function createSharedSim(o) {
     }
     return true;
   }
-  return { advance, agents, close() { replies.delete(key); w.postMessage({ type: "close", key }); }, worker: true };
+  return { advance, agents, close() { replies.delete(key); opens.delete(key); if (worker) worker.postMessage({ type: "close", key }); }, worker: true };
 }

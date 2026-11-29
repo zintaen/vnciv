@@ -19,7 +19,9 @@ class Sounds(unittest.TestCase):
             else:
                 self.assertTrue(s["source_url"].startswith("https://"), s["id"])
                 self.assertTrue(s["author"] and s["retrieved"], s["id"])
-                self.assertTrue((D / s["file"]).is_file(), s["id"])
+                self.assertTrue((D / s["file"]).is_file() and (D / s["file_fallback"]).is_file(), s["id"])
+                self.assertNotIn("token", s["source_url"], s["id"])
+                self.assertRegex(s["source_url"], r"^https://freesound\.org/people/[^/]+/sounds/\d+/$", s["id"])
 
     def test_budget(self):
         total = sum(p.stat().st_size for p in D.iterdir() if p.suffix in {".ogg", ".opus", ".webm", ".m4a", ".mp3", ".wav"})

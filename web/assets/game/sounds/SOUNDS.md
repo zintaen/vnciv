@@ -1,30 +1,31 @@
 # Role-play ambient sounds
 
-All 19 sounds are **synthesised in the browser** with WebAudio (`web/js/ext/game/sound.js`), so nothing is downloaded and no
-third-party licence applies (dedicated CC0-1.0). Retrieved: none. The planner is `sound-plan.js`; the manifest is `sounds.json`.
+18 of 19 sounds below are **CC0 recordings from Freesound** (licence "Creative Commons 0", checked per item through the API;
+no speech). Each is cut, loudness-normalised, mono, encoded as Opus (`.ogg`, 20 kbps) with an AAC fallback (`.m4a`, 32 kbps);
+beds are seamless 1.5 s cross-fade loops. Total ~1.1 MB. Loaded after the first user gesture by `web/js/ext/game/sound.js`.
+Anything without a file, or whose file fails to load, is synthesised with WebAudio instead. Manifest: `sounds.json`.
 
-Why not recordings: Freesound's API needs an account token and no CC0 library could be fetched here without one; the task
-allows procedural synthesis in that case. To add a recording later, list it in `sounds.json` with `file`, `source_url`,
-`author`, `licence: "CC0-1.0"`, `retrieved`, and keep the folder under 1.5 MB (`tests/test_sounds.py` enforces it).
+Market stays synthesised: the Vietnamese market recordings found (e.g. Bến Thành) contain vendor and crowd speech.
+Gap: nothing recorded from Vietnam for bell, gong, rooster, frogs (the bell is Thai; traffic is Ho Chi Minh City).
 
-| name | kind | source | how |
-|---|---|---|---|
-| traffic | bed | synthesised | filtered noise, 0.25 Hz swell |
-| market | bed | synthesised | band-passed noise murmur (no voices) |
-| motor | bed | synthesised | sawtooth 46 Hz, low-passed, 13 Hz pulse |
-| rain | bed | synthesised | high-passed noise; light to heavy by level |
-| wind | bed | synthesised | band-passed noise, slow gusts |
-| waves | bed | synthesised | low-passed noise, 9 s swell |
-| river | bed | synthesised | band-passed noise, 6 Hz ripple |
-| insects | bed | synthesised | narrow band noise, 38 Hz pulse |
-| boat | bed | synthesised | sawtooth 38 Hz, low-passed, 8 Hz pulse |
-| rail | bed | synthesised | low-passed noise, 4.5 Hz clatter |
-| horn | event | synthesised | two square tones |
-| bell | event | synthesised | temple bell: inharmonic sine partials, 5 s decay |
-| gong | event | synthesised | gong: sine partials, 7 s decay |
-| church | event | synthesised | three strikes of a bright bell |
-| thunder | event | synthesised | low-passed noise swell |
-| birds | event | synthesised | rising sine chirps |
-| frogs | event | synthesised | four triangle-wave croaks |
-| rooster | event | synthesised | three falling-and-rising sawtooth calls |
-| train | event | synthesised | noise rumble and a two-tone horn |
+| name | kind | source | licence | retrieved |
+|---|---|---|---|---|
+| traffic | bed | [HCMC_traffic.WAV](https://freesound.org/people/polymorpheva/sounds/666730/) by polymorpheva | CC0 | 2026-11-29 |
+| market | bed | synthesised | CC0 (own work) | - |
+| motor | bed | [XSR700 tickover loop.wav](https://freesound.org/people/richwise/sounds/432304/) by richwise | CC0 | 2026-11-29 |
+| rain | bed | [Rain Loop 1](https://freesound.org/people/richwise/sounds/584945/) by richwise | CC0 | 2026-11-29 |
+| wind | bed | [Short Wind Loop](https://freesound.org/people/craigsmith/sounds/817190/) by craigsmith | CC0 | 2026-11-29 |
+| waves | bed | [Waves at Punggol Beach](https://freesound.org/people/madamdata/sounds/709210/) by madamdata | CC0 | 2026-11-29 |
+| river | bed | [Mountain River 001.wav](https://freesound.org/people/Auxide_Audio/sounds/588179/) by Auxide_Audio | CC0 | 2026-11-29 |
+| insects | bed | [Suburb Crickets at Night](https://freesound.org/people/PhilllChabbb/sounds/244177/) by PhilllChabbb | CC0 | 2026-11-29 |
+| boat | bed | [Boat 2.WAV](https://freesound.org/people/Sandermotions/sounds/328616/) by Sandermotions | CC0 | 2026-11-29 |
+| rail | bed | [Riding a Train](https://freesound.org/people/Ultra-Edward/sounds/825570/) by Ultra-Edward | CC0 | 2026-11-29 |
+| horn | event | [Car horn beep beep two beeps honk honk](https://freesound.org/people/AmishRob/sounds/423990/) by AmishRob | CC0 | 2026-11-29 |
+| bell | event | [1ring](https://freesound.org/people/iluppai/sounds/148849/) by iluppai | CC0 | 2026-11-29 |
+| gong | event | [1 gong Tibetan bowl](https://freesound.org/people/pazdalma/sounds/718293/) by pazdalma | CC0 | 2026-11-29 |
+| church | event | [enkhuizen catholic church.wav](https://freesound.org/people/odilonmarcenaro/sounds/120833/) by odilonmarcenaro | CC0 | 2026-11-29 |
+| thunder | event | [Thunder 6](https://freesound.org/people/LukaCafuka/sounds/750667/) by LukaCafuka | CC0 | 2026-11-29 |
+| birds | event | [california tropical birds outside in par](https://freesound.org/people/lblizzieb/sounds/734129/) by lblizzieb | CC0 | 2026-11-29 |
+| frogs | event | [Frogs croaking](https://freesound.org/people/Uliah/sounds/745965/) by Uliah | CC0 | 2026-11-29 |
+| rooster | event | [Rooster Crow 1](https://freesound.org/people/BenjaminNelan/sounds/435508/) by BenjaminNelan | CC0 | 2026-11-29 |
+| train | event | [Train Passing By 15 Pitch Change Deep Ru](https://freesound.org/people/FunWithSound/sounds/591883/) by FunWithSound | CC0 | 2026-11-29 |

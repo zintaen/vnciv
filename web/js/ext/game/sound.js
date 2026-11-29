@@ -1,4 +1,6 @@
-// Role-play ambient sound, all synthesised with WebAudio (no recordings, so no licence to carry: web/assets/game/sounds/).
+// Role-play ambient sound: CC0 recordings (web/assets/game/sounds/, listed in sounds.json, Opus with an AAC fallback)
+// fetched after the first gesture; every sound without a recording, or whose file fails to load, is synthesised with
+// WebAudio instead (the same layer, so the planner never knows).
 // sound-plan.js decides what should play (place, hour, weather, vehicle); this file makes the noise. Off by default; the
 // AudioContext is only created on the first user gesture after the switch is on; silent while the tab is hidden or the
 // window unfocused. A 4 Hz timer runs only while the switch is on. Volume and on/off are kept in this browser.
@@ -15,6 +17,7 @@ export function createSound({ state }) {
   // state() → {C, x, y, hour, vehicle, speed, rain?, wind?, thunder?} or null (no scene yet)
   let on = get(KEY, "off") === "on", vol = Math.min(1, Math.max(0, +get(VOL, 0.6))), ac = null, master = null, beds = null, noise = null;
   let timer = 0, armed = false, fcache = null, fkey = null, weather = {};
+  const rec = {}; // id → {buf (AudioBuffer), g (GainNode, beds only)}: the recordings that loaded
   const rnd = Math.random;
 
   function build() {
@@ -44,6 +47,26 @@ export function createSound({ state }) {
     };
     return true;
   }
+
+  // --- recordings (best effort: a failed fetch or decode leaves the synthesised layer) ------------------------------------
+  async function loadRecordings() {
+    try {
+      const dir = new URL("../../../assets/game/sounds/", import.meta.url);
+      const man = await (await fetch(new URL("sounds.json", dir))).json();
+      const ext = document.createElement("audio").canPlayType('audio/ogg; codecs="opus"') ? "file" : "file_fallback";
+      await Promise.all(man.sounds.filter((x) => x.file).map(async (x) => {
+        try {
+          const buf = await ac.decodeAudioData(await (await fetch(new URL(x[ext], dir))).arrayBuffer());
+          if (x.kind === "bed") {
+            const src = ac.createBufferSource(), g = ac.createGain();
+            src.buffer = buf; src.loop = true; g.gain.value = 0; src.connect(g).connect(master); src.start();
+            rec[x.id] = { buf, g };
+          } else rec[x.id] = { buf };
+        } catch (e) { console.warn("sound: using the synthesised", x.id, e?.name); }
+      }));
+    } catch (e) { console.warn("sound: no recordings", e?.name); }
+  }
+  function play(id, t0, k) { const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = rec[id].buf; s.playbackRate.value = 0.97 + rnd() * 0.06; g.gain.value = 0.8 * k; s.connect(g).connect(master); s.start(t0); }
 
   // --- one-shots ---------------------------------------------------------------------------------------------------
   function env(g, t0, a, len, peak) { g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(peak, t0 + a); g.gain.exponentialRampToValueAtTime(0.0001, t0 + len); }
@@ -86,16 +109,16 @@ export function createSound({ state }) {
     if (fkey !== s.C) { fkey = s.C; fcache = features(s.C); }
     const p = plan({ f: fcache, ...s, ...weather });
     master.gain.setTargetAtTime(MAX * vol, now, FADE);
-    for (const k in beds) beds[k].gain.setTargetAtTime((p.beds[k] || 0) * 0.55, now, FADE);
+    for (const k in beds) { const v = p.beds[k] || 0; beds[k].gain.setTargetAtTime(rec[k] ? 0 : v * 0.55, now, FADE); rec[k]?.g.gain.setTargetAtTime(v * 0.8, now, FADE); }
     for (const k in p.events) {
       const r = p.events[k];
-      if (r > 0.01 && rnd() < r / 60 * TICK / 1000) SHOT[k]?.(now + rnd() * 0.2, Math.min(1, 0.3 + r / 6));
+      if (r > 0.01 && rnd() < r / 60 * TICK / 1000) (rec[k] ? play(k, now + rnd() * 0.2, Math.min(1, 0.3 + r / 6)) : SHOT[k]?.(now + rnd() * 0.2, Math.min(1, 0.3 + r / 6)));
     }
   }
   function gesture() {
     if (!on) return;
     armed = true;
-    if (!ac && !build()) return;
+    if (!ac) { if (!build()) return; loadRecordings(); }
     tick();
   }
   for (const ev of ["pointerdown", "keydown"]) addEventListener(ev, gesture, { capture: true, passive: true });

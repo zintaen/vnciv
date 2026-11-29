@@ -9,6 +9,9 @@ export const PROVINCES = ["AGI", "BNI", "CMA", "CTH", "CBA", "DNA", "DLA", "DBI"
   "HYE", "KHO", "LCH", "LDO", "LSO", "LCA", "NAN", "NBI", "PTH", "QNG", "QNI", "QTR", "SLA", "TNI", "TNG", "THO", "HCM", "TQU", "VLO"];
 export const N_EMOTES = 8, N_GREETS = 8; // indexes into the client's lists (ext/game/data.js EMOTES, GREETS)
 export const ROOM_CAP = 120; // ponytail: one DO per city; shard rooms (hcm-1, hcm-2) if a city fills up
+// sockets per client IP in one room: one script could otherwise take all ROOM_CAP places (idle sockets never expire).
+// Not 1-2: mobile carriers put many phones behind one CGNAT address.
+export const PER_IP = 8;
 export const NEAR_M = 400; // positions are relayed only to players within this distance (interest radius)
 export const MAX_MSG = 300; // bytes
 const RATE = 8, BURST = 16; // messages per second per socket (token bucket); 3 overflows in a row close the socket
@@ -92,6 +95,11 @@ export function totals(rooms, now, maxAge = 5 * 60e3) {
   return out;
 }
 
+// a short hash of the client IP, kept only on its socket while it is open (never sent, stored or logged)
+export async function ipTag(ip) {
+  const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`vnciv-room|${ip}`));
+  return [...new Uint8Array(d, 0, 8)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
 const send = (ws, obj) => { try { ws.send(typeof obj === "string" ? obj : JSON.stringify(obj)); } catch { /* closed */ } };
 const peer = (a) => ({ id: a.id, name: a.name, home: a.home, look: a.look, x: a.x, y: a.y, r: a.r });
 
@@ -101,11 +109,14 @@ export class Room {
   async fetch(req) {
     if (req.headers.get("Upgrade") !== "websocket") return new Response("expected websocket", { status: 426 });
     const room = new URL(req.url).searchParams.get("room");
-    if (this.state.getWebSockets().length >= ROOM_CAP) return new Response("room full", { status: 503 });
+    const ip = await ipTag(req.headers.get("CF-Connecting-IP") || ""); // first: no await between the checks and accept
+    const all = this.state.getWebSockets();
+    if (all.length >= ROOM_CAP) return new Response("room full", { status: 503 });
+    if (all.filter((s) => s.deserializeAttachment()?.ip === ip).length >= PER_IP) return new Response("too many connections", { status: 429 });
     const pair = new WebSocketPair();
     const [client, server] = Object.values(pair);
     this.state.acceptWebSocket(server);
-    server.serializeAttachment({ id: crypto.randomUUID().slice(0, 8), room, tok: BURST, rt: Date.now() });
+    server.serializeAttachment({ id: crypto.randomUUID().slice(0, 8), room, ip, tok: BURST, rt: Date.now() });
     return new Response(null, { status: 101, webSocket: client });
   }
 

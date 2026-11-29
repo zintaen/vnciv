@@ -56,7 +56,7 @@ export default {
   "University": "Đại học",
   "{name} is one of {n} named marketplaces OpenStreetMap maps in this {km} km square of {city}.":
     "{name} là một trong {n} chợ có tên mà OpenStreetMap ghi trong ô vuông {km} km này của {city}.",
-  "A metro station on OpenStreetMap ({n} stations in this square).": "Một ga metro trên OpenStreetMap ({n} ga trong ô vuông này).",
+  "A metro station on OpenStreetMap ({n} metro stations in this square).": "Một ga metro trên OpenStreetMap ({n} ga metro trong ô vuông này).",
   "A railway station on OpenStreetMap.": "Một ga đường sắt trên OpenStreetMap.",
   "A local (illustrative)": "Một người dân (minh họa)",
   "Welcome to {city}": "Chào mừng đến {city}",
@@ -66,6 +66,8 @@ export default {
     "Ô vuông này: {b} toà nhà, {r} đoạn đường, {m} chợ và {l} địa danh từ OpenStreetMap.",
   "Walk with WASD or the arrow keys (Shift runs), drag to look, E to interact, Esc to go back to the atlas.":
     "Đi bằng WASD hoặc phím mũi tên (giữ Shift để chạy), kéo để nhìn, E để tương tác, Esc để về bản đồ.",
+  "Walk with the round joystick (push it to the edge to run), drag to look, pinch to zoom, tap the button that appears near a place to interact, ← Atlas or Back to go back.":
+    "Đi bằng cần điều khiển tròn (đẩy ra sát mép để chạy), kéo để nhìn, chụm hai ngón để thu phóng, chạm nút hiện ra gần một địa điểm để tương tác, ← Bản đồ hoặc nút Quay lại để về.",
   "Create your character": "Tạo nhân vật",
   "Kept in this browser. Online, others see only the name, home province and look.": "Lưu trong trình duyệt này. Khi trực tuyến, người khác chỉ thấy tên, tỉnh quê và ngoại hình.",
   "Display name": "Tên hiển thị",
@@ -164,6 +166,7 @@ export default {
   "Check the display name (2–20 letters or digits) and home province.": "Hãy kiểm tra tên hiển thị (2–20 chữ cái hoặc chữ số) và tỉnh quê.",
   "Too many tries. Wait a few minutes and try again.": "Thử quá nhiều lần. Hãy đợi vài phút rồi thử lại.",
   "Accounts are not available right now.": "Tài khoản tạm thời không dùng được.",
+  "PIN reset by email is not available yet. Try again later.": "Chưa đặt lại PIN qua email được. Hãy thử lại sau.",
   "Sign in first.": "Hãy đăng nhập trước.",
   "Something went wrong. Try again later.": "Đã có lỗi. Hãy thử lại sau.",
 };

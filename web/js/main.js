@@ -521,9 +521,19 @@ async function main() {
       ctx.fillStyle = OCEAN_BG;
       ctx.fillRect(0, 0, canvas.width, canvas.height);
     }
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.imageSmoothingEnabled = true;
-    if (cache.cv.width && cache.cv.height) ctx.drawImage(cache.cv, dx, dy, vp.cssW * k, vp.cssH * k);
+    if (!cache.cv.width || !cache.cv.height) { /* (nothing rendered yet) */ }
+    else if (k === 1) {
+      // At rest and while panning the cache lands 1:1 on whole device pixels: at a sub-pixel offset the browser
+      // filtered every pixel (bilinear), ~22 ms a frame on a 4x-throttled phone at dpr 3 instead of ~3 ms for a copy
+      // (round 22; the map may sit up to half a device pixel off the overlays).
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.drawImage(cache.cv, Math.round(dx * dpr), Math.round(dy * dpr));
+    } else {
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.drawImage(cache.cv, dx, dy, vp.cssW * k, vp.cssH * k);
+    }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     if (fade.vp && fade.p < 1 && spare.cv.width && spare.cv.height) drawFade();
 
     const s = cam.scale;

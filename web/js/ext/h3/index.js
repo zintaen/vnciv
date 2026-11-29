@@ -93,7 +93,14 @@ export function install(app) {
       worker = new Worker(new URL("./worker.js", import.meta.url), { type: "module" });
       worker.postMessage({ url });
       worker.onmessage = (e) => { const done = pending.get(e.data.id); pending.delete(e.data.id); done?.(e.data); };
-      worker.onerror = () => { worker = false; };
+      // the worker did not start (offline when worker.js was asked for): its tiles fail (asked again after 10 s, as
+      // any failed tile) and the next ask starts a new one; otherwise they stayed "loading" for good
+      worker.onerror = () => {
+        worker = null;
+        const fail = [...pending.values()];
+        pending.clear();
+        for (const done of fail) done({ tile: null, error: "the tile worker did not start" });
+      };
     } catch { worker = false; }
     return worker;
   }
@@ -117,7 +124,7 @@ export function install(app) {
         loading--;
         const e = tiles.get(key);
         if (e) { e.at = performance.now(); e.state = d.tile ? "ok" : d.error ? "err" : "none"; e.tile = d.tile || null; }
-        if (d.error) console.info(`detailed grid: tile ${key} not loaded (${d.error})`);
+        if (d.error) { console.info(`detailed grid: tile ${key} not loaded (${d.error})`); setTimeout(bump, 10100); } // (then a redraw asks again)
         evict();
         bump();
         pump();
@@ -314,7 +321,9 @@ export function install(app) {
       if (st.on && st.maxScale == null) { st.maxScale = cam.maxScale; cam.maxScale = Math.max(cam.maxScale, DEEP_SCALE); }
       if (!st.on && st.maxScale != null) {
         cam.maxScale = st.maxScale;
-        if (cam.scale > st.maxScale) app.flyTo(cam.x, cam.y, st.maxScale, 300);
+        // a flight under way (a search pick) aimed past the board's zoom: it lands at the board's closest instead
+        if (cam.flight?.s1 > st.maxScale) cam.flyTo(cam.flight.x1, cam.flight.y1, st.maxScale, 700);
+        else if (cam.scale > st.maxScale) app.flyTo(cam.x, cam.y, st.maxScale, 300);
         st.maxScale = null;
       }
       if (!st.on) { closeCard(); st.fade = null; }
@@ -331,7 +340,10 @@ export function install(app) {
   });
   app.hash.register("h3t", {
     get: () => (st.on && st.theme !== THEMES[0][0] ? st.theme : null),
-    set(v) { if (THEMES.some(([id]) => id === v)) st.theme = v; },
+    set(v) { // no h3t in a link with the grid on = the default theme (Back from a picked one)
+      const nv = THEMES.some(([id]) => id === v) ? v : v == null && !st.on ? st.theme : THEMES[0][0];
+      if (nv !== st.theme) { st.theme = nv; closeCard(); redraw(); }
+    },
   });
   app.h3 = { st, tiles, pickLevel, hit }; // debugging and tests
 }

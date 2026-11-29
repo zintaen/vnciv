@@ -25,7 +25,7 @@ import { farAmount, glowSprite } from "../flows/pulse.js";
 
 // waves.json is written by pipeline/live/waves.py; the coordinator turns this on once the weather workflow uploads it
 // (until then a fetch would only log a 404). ?land=waves tries it anyway.
-const WAVES_LIVE = false;
+const WAVES_LIVE = true; // weather.yml uploads waves.json every 3 h (vnciv-weather-upload accepts it since 2026-11-29)
 const WAVES_URL = WEATHER_URL.replace(/now\.json$/, "waves.json");
 const MIST_M = 800; // m: high ground that gets morning mist (Sa Pa ~1,550 m, Đà Lạt ~1,500 m, Mộc Châu ~1,050 m)
 const TREES_RPX = 22; // living/sway.js SWAY_MIN_RPX: from here the trees sway one by one

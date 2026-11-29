@@ -31,6 +31,7 @@ const MSG = {
   profile: "Check the display name (2–20 letters or digits) and home province.",
   slow: "Too many tries. Wait a few minutes and try again.",
   off: "Accounts are not available right now.",
+  mailoff: "PIN reset by email is not available yet. Try again later.",
   auth: "Sign in first.",
 };
 
@@ -73,6 +74,21 @@ export function weakPin(p) {
 /** "a•••@gmail.com": the account panel shows this, never the whole address. */
 export const maskEmail = (e) => e.replace(/^(.)[^@]*/, "$1•••");
 
+/** The body as text, or null past `max` bytes: stops reading there (req.text() would buffer a 100 MB chunked body). */
+export async function readCapped(req, max) {
+  if (+(req.headers.get("Content-Length") || 0) > max) return null;
+  if (!req.body) return "";
+  const reader = req.body.getReader(), parts = [];
+  let n = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    n += value.byteLength;
+    if (n > max) { reader.cancel().catch(() => {}); return null; }
+    parts.push(value);
+  }
+  return new TextDecoder().decode(await new Blob(parts).arrayBuffer());
+}
 const json = (obj, status = 200, headers = {}) => new Response(JSON.stringify(obj), {
   status, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", ...headers },
 });
@@ -115,22 +131,21 @@ export async function currentPlayer(env, req, now = Date.now()) {
 }
 const pub = (p) => ({ name: p.display_name, home: p.home, look: p.look, email: maskEmail(p.email_lc) });
 
-// A failed PIN on a known account: count it, lock at LOCK_AFTER.
-async function wrongPin(env, p, now) {
-  const n = (p.failed_count || 0) + 1;
-  const lock = n >= LOCK_AFTER ? now + LOCK_MS : p.locked_until || 0;
-  await env.DB.prepare("UPDATE vnciv_players SET failed_count = ?1, locked_until = ?2 WHERE id = ?3")
-    .bind(n >= LOCK_AFTER ? 0 : n, lock, p.id).run();
-}
 // Check email + PIN; the same work and the same answer whether the email exists, the PIN is wrong or it is locked.
+// The attempt is counted BEFORE the PIN is checked, in one atomic UPDATE that also refuses a locked account: parallel
+// requests cannot all read "0 failures" and each get a guess (a read-then-write let 8+ guesses through at once).
+// The 5th attempt sets the lock; a right PIN clears the count and the lock.
 async function verify(env, email, pin, now) {
-  const p = await env.DB.prepare("SELECT * FROM vnciv_players WHERE email_lc = ?1").bind(email).first();
+  const p = await env.DB.prepare(
+    "UPDATE vnciv_players SET failed_count = CASE WHEN failed_count + 1 >= ?3 THEN 0 ELSE failed_count + 1 END, locked_until = CASE WHEN failed_count + 1 >= ?3 THEN ?2 ELSE locked_until END WHERE email_lc = ?1 AND locked_until <= ?4 RETURNING *",
+  ).bind(email, now + LOCK_MS, LOCK_AFTER, now).first();
   const h = await hashPin(pin, p?.pin_salt || "00".repeat(16), env.PIN_PEPPER);
-  if (!p) return { p: null, ok: false };
-  if ((p.locked_until || 0) > now) return { p, ok: false };
+  if (!p) { // unknown or locked: callers only need to know whether the address has an account
+    const known = await env.DB.prepare("SELECT 1 AS k FROM vnciv_players WHERE email_lc = ?1").bind(email).first();
+    return { p: known, ok: false };
+  }
   const ok = sameHex(h, p.pin_hash);
-  if (!ok) await wrongPin(env, p, now);
-  else if (p.failed_count) await env.DB.prepare("UPDATE vnciv_players SET failed_count = 0, locked_until = 0 WHERE id = ?1").bind(p.id).run();
+  if (ok) await env.DB.prepare("UPDATE vnciv_players SET failed_count = 0, locked_until = 0 WHERE id = ?1").bind(p.id).run();
   return { p, ok };
 }
 
@@ -168,8 +183,8 @@ export async function handleAuth(req, env, ctx, action, now = Date.now()) {
   }
   if (req.method !== "POST") return json({ ok: false }, 405);
   if (!(req.headers.get("Content-Type") || "").startsWith("application/json")) return json({ ok: false }, 415);
-  const text = await req.text();
-  if (text.length > 2048) return json({ ok: false }, 413);
+  const text = await readCapped(req, 2048);
+  if (text == null) return json({ ok: false }, 413);
   let b;
   try { b = JSON.parse(text); } catch { return fail("input"); }
   if (!b || typeof b !== "object") return fail("input");
@@ -207,6 +222,7 @@ export async function handleAuth(req, env, ctx, action, now = Date.now()) {
 
   const email = cleanEmail(b.email);
   if (action === "reset-request") {
+    if (!env.RESEND_API_KEY || !env.GAME_MAIL_FROM) return fail("mailoff", 503); // a site-wide state: says nothing about the address
     if (!email) return fail("input");
     const okIp = await hit(env, "reset_ip", ip, now), okEm = await hit(env, "reset_email", email, now);
     // same answer in every case (known or unknown address, limited or not)
@@ -228,15 +244,15 @@ export async function handleAuth(req, env, ctx, action, now = Date.now()) {
   if (!(await hit(env, "email", email, now))) return fail("slow", 429);
 
   if (action === "reset-confirm") {
-    const p = await env.DB.prepare("SELECT p.id, p.email_lc, p.display_name, p.home, p.look, r.code_hash, r.expires, r.tries FROM vnciv_players p JOIN vnciv_resets r ON r.player_id = p.id WHERE p.email_lc = ?1").bind(email).first();
     const code = typeof b.code === "string" && /^\d{6}$/.test(b.code) ? b.code : "";
-    const want = await hmac(env.PIN_PEPPER, `${p?.id || "none"}|${code}`);
-    if (!p || p.expires <= now || p.tries >= CODE_TRIES || !code) return fail("code");
-    if (!sameHex(want, p.code_hash)) {
-      await env.DB.prepare("UPDATE vnciv_resets SET tries = tries + 1 WHERE player_id = ?1").bind(p.id).run();
-      return fail("code");
-    }
-    if (weakPin(pin)) return fail("weak");
+    if (!code) return fail("code");
+    if (weakPin(pin)) return fail("weak"); // before the code is tried, so a weak PIN does not use up a try
+    // take one try atomically before comparing (as verify): parallel guesses cannot all see "0 tries used"
+    const r = await env.DB.prepare("UPDATE vnciv_resets SET tries = tries + 1 WHERE player_id = (SELECT id FROM vnciv_players WHERE email_lc = ?1) AND tries < ?2 AND expires > ?3 RETURNING player_id, code_hash")
+      .bind(email, CODE_TRIES, now).first();
+    const want = await hmac(env.PIN_PEPPER, `${r?.player_id || "none"}|${code}`);
+    if (!r || !sameHex(want, r.code_hash)) return fail("code");
+    const p = await env.DB.prepare("SELECT id, email_lc, display_name, home, look FROM vnciv_players WHERE id = ?1").bind(r.player_id).first();
     const salt = randHex(16);
     await env.DB.batch([
       env.DB.prepare("UPDATE vnciv_players SET pin_hash = ?1, pin_salt = ?2, failed_count = 0, locked_until = 0 WHERE id = ?3").bind(await hashPin(pin, salt, env.PIN_PEPPER), salt, p.id),
@@ -247,14 +263,18 @@ export async function handleAuth(req, env, ctx, action, now = Date.now()) {
   }
 
   if (action === "login" || action === "signup") {
+    // sign-up form checks come first, before the address is looked up: answering "consent" / "weak" / "profile" only
+    // for a free address would tell which addresses are registered without creating anything
+    const name = cleanName(b.name), home = cleanHome(b.home), look = cleanLook(b.look);
+    if (action === "signup") {
+      if (b.consent !== true) return fail("consent");
+      if (weakPin(pin)) return fail("weak");
+      if (!name || !home || !look) return fail("profile");
+    }
     const { p, ok } = await verify(env, email, pin, now);
     if (ok) return json({ ok: true, player: pub(p) }, 200, { "Set-Cookie": await startSession(env, req, p.id, now) });
     // sign-up on an address that has an account behaves exactly like a failed sign-in (no "already registered")
     if (p || action === "login") return fail("login", 401);
-    if (b.consent !== true) return fail("consent");
-    if (weakPin(pin)) return fail("weak");
-    const name = cleanName(b.name), home = cleanHome(b.home), look = cleanLook(b.look);
-    if (!name || !home || !look) return fail("profile");
     if (!(await hit(env, "signup", ip, now))) return fail("slow", 429);
     const id = crypto.randomUUID(), salt = randHex(16);
     try {

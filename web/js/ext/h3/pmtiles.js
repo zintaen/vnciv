@@ -36,10 +36,12 @@ export function parseDirectory(bytes) {
   let p = 0;
   const varint = () => {
     let r = 0, m = 1, b;
-    do { b = bytes[p++]; r += (b & 0x7f) * m; m *= 128; } while (b & 0x80);
+    do { if (p >= bytes.length) throw new Error("truncated directory"); b = bytes[p++]; r += (b & 0x7f) * m; m *= 128; } while (b & 0x80);
     return r;
   };
-  const n = varint(), out = new Array(n);
+  const n = varint();
+  if (n * 4 > bytes.length - p) throw new Error("bad directory size"); // 4 varints of ≥ 1 byte per entry: a bogus count cannot allocate
+  const out = new Array(n);
   let id = 0;
   for (let i = 0; i < n; i++) { id += varint(); out[i] = { tileId: id, offset: 0, length: 0, runLength: 1 }; }
   for (let i = 0; i < n; i++) out[i].runLength = varint();

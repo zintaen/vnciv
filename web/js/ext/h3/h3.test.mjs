@@ -18,6 +18,15 @@ assert.equal(findEntry(dir, 3).tileId, 3);
 assert.equal(findEntry(dir, 4).tileId, 4); // an exact entry wins over the run before it
 assert.equal(findEntry(dir, 5), null);
 assert.equal(findEntry(dir, 99).tileId, 10); // a leaf directory covers everything after it
+// malformed input throws instead of allocating (round 22: a 5-byte directory claiming 2^28 entries ran out of memory)
+assert.throws(() => parseDirectory(Uint8Array.from([0x80, 0x80, 0x80, 0x80, 0x01])), /bad directory size/);
+assert.throws(() => parseDirectory(Uint8Array.from([2, 1])), /bad directory size/);
+assert.throws(() => parseDirectory(Uint8Array.from([0x80])), /truncated/);
+{
+  const b = new ArrayBuffer(16), v = new DataView(b);
+  v.setUint32(0, 0x01334856, true); v.setUint32(4, 1 << 26, true); v.setUint8(9, 4);
+  assert.throws(() => decodeTile(b, 10, 1, 1), /truncated VH3 tile/);
+}
 assert.equal(findEntry(dir, 2), null);
 
 const ROOT = new URL("../../../", import.meta.url);

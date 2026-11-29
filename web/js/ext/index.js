@@ -22,7 +22,7 @@ const MODULES = ["./intro/index.js", "./cityView/index.js", "./advisors/index.js
 const LATE = { "./h3/index.js": /[#&](layers=[^&]*\bh3\b|h3t=)/, "./game/index.js": null };
 
 export async function installExtensions(app, list = MODULES, done = null) {
-  const hash = typeof location === "undefined" ? "" : location.hash;
+  const hash = typeof location === "undefined" ? "" : location.hash.replace(/%2C/gi, ","); // (the app writes layers=a%2Cb)
   const late = done ? [] : list.filter((s) => s in LATE && !(LATE[s] && LATE[s].test(hash)));
   list = list.filter((s) => !late.includes(s));
   // An extension module may call t() as it runs, so none runs before the rest of the dictionary is in (i18n.js

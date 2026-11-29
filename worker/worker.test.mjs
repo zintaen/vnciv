@@ -252,4 +252,73 @@ function sock(state) {
   // the counter refuses junk
   assert.equal((await counter.fetch(new Request("https://counter/r", { method: "POST", body: JSON.stringify({ room: "evil", n: 1 }) }))).status, 400);
 }
+// --- round 22 security: parallel guesses cannot skip the lockout or the reset-code tries --------------------------------
+{
+  const env = env0();
+  assert.equal((await call(env, "signup", { email: "race@example.com", pin: "135790", ...profile }, { ip: "8.8.0.1" })).status, 200);
+  const wrong = await Promise.all(Array.from({ length: 8 }, (_, i) => call(env, "login", { email: "race@example.com", pin: String(200000 + i) }, { ip: `8.8.1.${i}` })));
+  assert.ok(wrong.every((r) => r.status === 401));
+  assert.equal((await call(env, "login", { email: "race@example.com", pin: "135790" }, { ip: "8.8.2.1" })).status, 401, "8 parallel wrong PINs lock the account");
+  // the lock answers like a wrong PIN and still blocks sign-up on that address (next email window, still locked)
+  clock += A.LIMITS.email[1];
+  assert.equal((await call(env, "signup", { email: "race@example.com", pin: "246813", ...profile }, { ip: "8.8.2.2" })).status, 401);
+  clock += A.LOCK_MS;
+  assert.equal((await call(env, "login", { email: "race@example.com", pin: "135790" }, { ip: "8.8.2.3" })).status, 200, "unlocked after LOCK_MS");
+
+  const env2 = env0();
+  assert.equal((await call(env2, "signup", { email: "rc@example.com", pin: "135790", ...profile }, { ip: "8.9.0.1" })).status, 200);
+  mails.length = 0;
+  await call(env2, "reset-request", { email: "rc@example.com" }, { ip: "8.9.0.2" });
+  const code = mails.at(-1).body.text.match(/\d{6}/)[0], bad = code === "000001" ? "000002" : "000001";
+  await Promise.all(Array.from({ length: 8 }, (_, i) => call(env2, "reset-confirm", { email: "rc@example.com", code: bad, pin: "246813" }, { ip: `8.9.1.${i}` })));
+  assert.equal((await call(env2, "reset-confirm", { email: "rc@example.com", code, pin: "246813" }, { ip: "8.9.2.1" })).status, 400, "parallel bad codes use up the tries");
+  // a weak new PIN does not use up a try
+  mails.length = 0;
+  clock += 3600e3; // past the hourly reset limits
+  await call(env2, "reset-request", { email: "rc@example.com" }, { ip: "8.9.3.1" });
+  const code2 = mails.at(-1).body.text.match(/\d{6}/)[0];
+  for (let i = 0; i < 6; i++) assert.equal((await call(env2, "reset-confirm", { email: "rc@example.com", code: code2, pin: "111111" }, { ip: `8.9.4.${i}` })).body.error, "Pick a PIN that is not a run or a repeat (like 123456 or 111111).");
+  assert.equal((await call(env2, "reset-confirm", { email: "rc@example.com", code: code2, pin: "246813" }, { ip: "8.9.5.1" })).status, 200);
+}
+
+// --- round 22 security: one IP cannot fill a room with sockets ---------------------------------------------------------
+{
+  const st = fakeState(), room = new P.Room(st, {});
+  const tag = await P.ipTag("7.7.7.7");
+  for (let i = 0; i < P.PER_IP; i++) sock(st).att.ip = tag;
+  const wsReq = (ip) => new Request("https://x/api/presence?room=hcm", { headers: { Upgrade: "websocket", "CF-Connecting-IP": ip } });
+  assert.equal((await room.fetch(wsReq("7.7.7.7"))).status, 429, "PER_IP sockets from one address");
+  globalThis.WebSocketPair = function () { this.a = {}; this.b = { readyState: 1, serializeAttachment(a) { this.att = a; }, deserializeAttachment() { return this.att; } }; };
+  const n = st.socks.length;
+  await room.fetch(wsReq("7.7.7.8")).catch(() => {}); // node's Response refuses status 101; the socket is accepted before that
+  assert.equal(st.socks.length, n + 1, "another address still gets in");
+  assert.ok(!JSON.stringify(st.socks.at(-1).att).includes("7.7.7.8"), "the raw IP is not kept");
+}
+// --- round 22 security: an oversized body is refused without reading it all ------------------------------------------
+{
+  let pulled = 0;
+  const big = new ReadableStream({ pull(c) { if (pulled >= 64) return c.close(); pulled++; c.enqueue(new Uint8Array(1 << 16).fill(32)); } });
+  const req = new Request(`${ORIGIN}/api/auth/login`, { method: "POST", duplex: "half", headers: { "Content-Type": "application/json", Origin: ORIGIN }, body: big });
+  assert.equal((await A.handleAuth(req, env0(), {}, "login", clock)).status, 413);
+  assert.ok(pulled < 8, `stopped early (read ${pulled} of 64 chunks)`);
+  assert.equal(await A.readCapped(new Request("https://x/", { method: "POST", body: "{\"a\":\"é\"}" }), 2048), '{"a":"é"}');
+}
+// --- round 22 security: an incomplete sign-up answers the same for a registered and a free address --------------------
+{
+  const env = env0();
+  await call(env, "signup", { email: "known@example.com", pin: "135790", ...profile }, { ip: "8.7.0.1" });
+  for (const [body, err] of [[{ pin: "246813" }, "consent"], [{ pin: "111111", consent: true }, "weak"], [{ pin: "246813", consent: true, name: "x" }, "profile"]]) {
+    const a = await call(env, "signup", { email: "known@example.com", ...body }, { ip: "8.7.1.1" });
+    const b = await call(env, "signup", { email: "free@example.com", ...body }, { ip: "8.7.1.2" });
+    assert.deepEqual([a.status, a.body], [b.status, b.body], err);
+  }
+}
+// mail not configured: reset-request says so (no "a code is on its way" that never comes), the same for every address
+{
+  const env = { ...env0(), RESEND_API_KEY: "" };
+  await call(env, "signup", { email: "nomail@example.com", pin: "135790", ...profile }, { ip: "8.6.0.1" });
+  const a = await call(env, "reset-request", { email: "nomail@example.com" }, { ip: "8.6.0.2" });
+  const b = await call(env, "reset-request", { email: "other@example.com" }, { ip: "8.6.0.3" });
+  assert.equal(a.status, 503); assert.deepEqual(a.body, b.body);
+}
 console.log("worker tests ok");

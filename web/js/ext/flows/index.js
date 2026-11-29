@@ -262,6 +262,7 @@ export function install(app) {
   // --- drawing -------------------------------------------------------------------------------------------------------
   let offPx = 0; // the road lights' travelled distance (css px)
   const FP = { u: 0, lamp: 0 };
+  let still = null, lastKey = ""; // the faint roads' screen-sized copy {cv, key} (drawRoads)
   function drawRoads(ctx, cam, f, Rpx) {
     const yr = app.timeline?.year ?? null;
     if (yr !== roadYear && infraRoads) model.roads = buildRoads(yr);
@@ -272,30 +273,66 @@ export function install(app) {
     const cull = Rpx >= 8, pad = 20 / s;
     const natFade = Rpx <= ROAD_FADE_RPX[0] ? 1 : Math.max(0.3, 1 - (Rpx - ROAD_FADE_RPX[0]) / (ROAD_FADE_RPX[1] - ROAD_FADE_RPX[0]));
     const slow = f.lowPower ? 2 : 1;
-    const stroke = (b) => {
-      if (!cull) return ctx.stroke(b.all);
-      for (const c of b.list) if (c.x1 > v.x0 - pad && c.x0 < v.x1 + pad && c.y1 > v.y0 - pad && c.y0 < v.y1 + pad) ctx.stroke(c.path);
+    const stroke = (b, c = ctx) => {
+      if (!cull) return c.stroke(b.all);
+      for (const ch of b.list) if (ch.x1 > v.x0 - pad && ch.x0 < v.x1 + pad && ch.y1 > v.y0 - pad && ch.y0 < v.y1 + pad) c.stroke(ch.path);
     };
+    const nt = night > 0.5, far = farAmount(Rpx);
     // the road itself, faint, where the road layer does not draw it yet (expressways under 10 px hexes, national
     // roads under 18): so the lights read as traffic on roads, not as rain; at night a warm street-light glow
-    const nt = night > 0.5;
-    ctx.setLineDash([]);
-    ctx.strokeStyle = nt ? "#ffcf7a" : "#f6ecd0";
-    for (const b of model.roads.buckets) {
-      if (Rpx >= (b.cls ? 18 : 10)) continue;
-      ctx.globalAlpha = (b.cls ? 0.3 : 0.5) * (nt ? 0.5 + 0.2 * b.tier : 1);
-      ctx.lineWidth = (b.cls ? 0.9 : 1.4) * z / s;
-      stroke(b);
-    }
+    const faint = (c) => {
+      c.lineCap = "round";
+      c.setLineDash([]);
+      c.strokeStyle = nt ? "#ffcf7a" : "#f6ecd0";
+      for (const b of model.roads.buckets) {
+        if (Rpx >= (b.cls ? 18 : 10)) continue;
+        c.globalAlpha = (b.cls ? 0.3 : 0.5) * (nt ? 0.5 + 0.2 * b.tier : 1);
+        c.lineWidth = (b.cls ? 0.9 : 1.4) * z / s;
+        stroke(b, c);
+      }
+    };
     // far out: the corridor (expressways + QL.1) as a soft band of light with quicker, denser lights running along it,
     // so the country's spine reads as busy traffic at the national view (fades out as the roads themselves get drawn)
-    const far = farAmount(Rpx);
+    const band = (c) => {
+      c.globalCompositeOperation = nt ? "lighter" : "source-over";
+      c.strokeStyle = nt ? "#ffb85a" : "#fff4d6";
+      c.globalAlpha = far * (nt ? 0.16 : 0.3);
+      c.lineWidth = (nt ? 5 : 3.2) / s;
+      c.stroke(model.roads.corridor);
+      c.globalCompositeOperation = "source-over";
+    };
+    // The faint roads (and by day the band) stand still: stroking them every frame cost ~16 ms on a 4x-throttled phone
+    // at dpr 3 (round 22). Once the camera has rested a frame they are drawn once into a screen-sized copy and blitted
+    // 1:1 (~3 ms). By night the band adds light: a copy blitted with "lighter" cost more (~7 ms) than its stroke.
+    const key = `${cam.x},${cam.y},${s},${nt},${far},${yr},${ctx.canvas.width},${ctx.canvas.height}`;
+    const rest = key === lastKey && f.moving === false;
+    lastKey = key;
+    if (Rpx >= 18) still = null; // (nothing faint up close: free the copy)
+    else if (!rest) { faint(ctx); if (far > 0) band(ctx); }
+    else {
+      const copy = (paint) => {
+        const o = still ||= { cv: document.createElement("canvas"), key: "" }, cv = o.cv;
+        if (o.key !== key) {
+          if (cv.width !== ctx.canvas.width || cv.height !== ctx.canvas.height) { cv.width = ctx.canvas.width; cv.height = ctx.canvas.height; }
+          const c = cv.getContext("2d");
+          c.setTransform(1, 0, 0, 1, 0, 0);
+          c.clearRect(0, 0, cv.width, cv.height);
+          c.setTransform(ctx.getTransform());
+          paint(c);
+          o.key = key;
+        }
+        ctx.save();
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.globalAlpha = 1;
+        ctx.drawImage(cv, 0, 0);
+        ctx.restore();
+      };
+      copy((c) => { faint(c); if (far > 0 && !nt) band(c); });
+      if (far > 0 && nt) band(ctx);
+    }
+    ctx.lineCap = "round";
     if (far > 0) {
       ctx.globalCompositeOperation = nt ? "lighter" : "source-over";
-      ctx.strokeStyle = nt ? "#ffb85a" : "#fff4d6";
-      ctx.globalAlpha = far * (nt ? 0.16 : 0.3);
-      ctx.lineWidth = (nt ? 5 : 3.2) / s;
-      ctx.stroke(model.roads.corridor);
       const dash = 2.2, gap = (12 * slow) / rush, per = (dash + gap) / s;
       ctx.setLineDash([dash / s, gap / s]);
       ctx.lineWidth = 2 / s;

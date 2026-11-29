@@ -8,6 +8,7 @@ import { t, lang } from "../../i18n.js";
 import { esc, int } from "../../format.js";
 import * as L from "./logic.js";
 import * as net from "./net.js";
+import { EMBED } from "../../app/embed.js";
 
 const CITY_NAME = { hcm: "TP. Hồ Chí Minh", hn: "Hà Nội", dn: "Đà Nẵng" };
 const EMOTES = ["👋", "😀", "❤️", "👍", "🎉", "😮", "🙏", "📸"];
@@ -80,18 +81,29 @@ class Session {
       <div class="gm-dialog" role="dialog" aria-modal="true" hidden></div>
       <div class="gm-loading" role="status">${esc(t("Building the city…"))}</div>`;
     document.body.appendChild(el);
+    // the atlas under the layer: out of reach (Tab, a screen reader, a click during a trip's flight) until exit()
+    this.inert = [...document.body.children].filter((n) => n !== el && !n.inert);
+    for (const n of this.inert) n.inert = true;
     this.$ = (s) => el.querySelector(s);
     this.canvas = this.$(".gm-c");
     this.phone = !!(this.app.isMobile?.() || matchMedia("(pointer: coarse)").matches);
     el.classList.toggle("gm-touch", matchMedia("(pointer: coarse)").matches);
     if (this.phone) this.dist = 24;
     this.bind();
-    this.app.motion?.pause?.(true);
+    this.app.motion?.pause?.(true, "game");
     this.esc = this.app.ui?.esc?.register?.({ id: "game", isOpen: () => !!S, close: () => this.back(), el });
     this.esc?.opened?.();
+    // a phone's Back (or the browser's) acts as Esc instead of leaving the atlas: an entry of our own (same URL)
+    if (!EMBED) try {
+      history.pushState({ gm: 1 }, "");
+      this.guard = true;
+      this.onPop = () => { this.popped = true; this.back(); if (S === this) { this.popped = false; history.pushState({ gm: 1 }, ""); } };
+      addEventListener("popstate", this.onPop);
+    } catch { /* a sandbox without history writes: Back keeps its usual meaning */ }
     this.W = await import("./world.js");
     const city = this.opts.city || this.save.city || this.nearestCity();
     await this.enter(city);
+    if (S !== this) return; // left while the city loaded
     if (!this.save.char) this.charDialog(true);
     (net.apiHost() ? net.available() : Promise.resolve(null)).then((r) => {
       this.online = !!r;
@@ -116,6 +128,7 @@ class Session {
     this.$(".gm-loading").hidden = false;
     const t0 = performance.now();
     const C = await this.loadCity(id);
+    if (S !== this) return; // left while it loaded (Esc during a trip or the first load): no world, no socket
     this.world?.dispose();
     this.peers.clear(); this.bubbles = [];
     this.C = C; this.cityId = id;
@@ -162,7 +175,10 @@ class Session {
       else if (a === "close-dialog") this.closeDialog();
     });
     this.onKey = (e) => {
-      if (!S) return;
+      if (S !== this) return;
+      // (a capture listener: the atlas's own shortcuts, "/", "?", WASD panning, L, never see a key; Esc goes on to its stack)
+      if (e.key !== "Escape") e.stopPropagation();
+      if (this.el.classList.contains("gm-away")) return; // (a trip under way: no second trip, no dialogs)
       const typing = e.target.closest?.("input, select, textarea");
       if (e.type === "keydown" && !typing && !this.dialogOpen()) {
         const k = e.key.toLowerCase();
@@ -179,8 +195,8 @@ class Session {
       if (code !== "run") e.preventDefault();
       this.kick();
     };
-    addEventListener("keydown", this.onKey);
-    addEventListener("keyup", this.onKey);
+    addEventListener("keydown", this.onKey, true);
+    addEventListener("keyup", this.onKey, true);
     this.onBlur = () => { this.looked = false; this.keys.clear(); this.stop(); };
     this.onFocus = () => { this.looked = true; this.kick(); };
     this.onVis = () => (document.hidden ? this.stop() : this.kick());
@@ -233,13 +249,13 @@ class Session {
 
   // --- the loop: ≤ 30 fps, nothing while unfocused or hidden -------------------------------------------------------------
   kick() {
-    if (!S || this.raf || !this.world || document.hidden || !this.looked) return;
+    if (S !== this || this.raf || !this.world || document.hidden || !this.looked) return;
     this.raf = requestAnimationFrame((ts) => this.frame(ts));
   }
   stop() { if (this.raf) cancelAnimationFrame(this.raf); this.raf = 0; }
   frame(ts) {
     this.raf = 0;
-    if (!S || !this.world) return;
+    if (S !== this || !this.world) return;
     if (ts - this.last >= FRAME_MS - 2) {
       const dt = Math.min(0.1, (ts - (this.last || ts)) / 1000);
       this.last = ts;
@@ -352,7 +368,7 @@ class Session {
       rows.push(...(await this.lines({ kind: "trader" })));
     } else if (it.kind === "station") {
       title = it.data.name;
-      rows.push({ text: it.data.kind === "metro" ? t("A metro station on OpenStreetMap ({n} stations in this square).", { n: int(C.stations.length) }) : t("A railway station on OpenStreetMap."), src: osm });
+      rows.push({ text: it.data.kind === "metro" ? t("A metro station on OpenStreetMap ({n} metro stations in this square).", { n: int(C.stations.filter((s) => s.kind === "metro").length) }) : t("A railway station on OpenStreetMap."), src: osm });
       rows.push(...(await this.lines({ kind: "commuter" })));
     } else {
       title = t("A local (illustrative)");
@@ -367,7 +383,8 @@ class Session {
     this.card(t("Welcome to {city}", { city: this.cityName() }), t("Province: {p}", { p: st.name }), [
       { text: t("{p}: population {n} ({y}), {d} people per km².", { p: st.name, n: int(st.population), y, d: int(st.density) }), src: { label: t("NSO Statistical Yearbook, {y}", { y }), url: "https://www.nso.gov.vn/" } },
       { text: t("This square: {b} buildings, {r} road pieces, {m} markets and {l} landmarks from OpenStreetMap.", { b: int(this.world.stats.buildings), r: int(this.C.roads.length), m: int(this.C.markets.length), l: int(this.C.landmarks.length) }), src: { label: "OpenStreetMap", url: "https://www.openstreetmap.org/copyright" } },
-      { text: t("Walk with WASD or the arrow keys (Shift runs), drag to look, E to interact, Esc to go back to the atlas."), src: null },
+      { text: this.el.classList.contains("gm-touch") ? t("Walk with the round joystick (push it to the edge to run), drag to look, pinch to zoom, tap the button that appears near a place to interact, ← Atlas or Back to go back.")
+        : t("Walk with WASD or the arrow keys (Shift runs), drag to look, E to interact, Esc to go back to the atlas."), src: null },
     ]);
   }
   card(title, sub, rows) {
@@ -388,12 +405,14 @@ class Session {
     const d = this.$(".gm-dialog");
     d.innerHTML = `<div class="gm-dbox">${html}</div>`;
     d.hidden = false;
+    for (const n of this.el.children) n.inert = n !== d; // modal: Tab stays in it (no "Character" behind a first creation)
     (d.querySelector(focusSel || "input, select, button") || d).focus?.();
     return d;
   }
   closeDialog() {
     if (this.mustCreate) return;
     this.$(".gm-dialog").hidden = true;
+    for (const n of this.el.children) n.inert = false;
     this.canvas.focus({ preventScroll: true });
   }
   charDialog(first) {
@@ -485,9 +504,9 @@ class Session {
   async trip(o) {
     this.closeDialog(); this.closeCard();
     const app = this.app;
-    this.stop();
+    this.stop(); this.keys.clear(); // (no keyup arrives while away)
     this.el.classList.add("gm-away"); // the atlas shows through: the camera flies the route
-    app.motion?.pause?.(false);
+    app.motion?.pause?.(false, "game");
     const xs = o.path.map((p) => p[0]), ys = o.path.map((p) => p[1]);
     app.fitBounds?.(Math.min(...xs) - 30, Math.min(...ys) - 30, Math.max(...xs) + 30, Math.max(...ys) + 30, { ms: 600 });
     const still = !app.motion?.enabled;
@@ -511,7 +530,8 @@ class Session {
     toast.textContent = `${o.how === "train" ? "🚆" : "✈️"} ${CITY_NAME[this.cityId]} → ${CITY_NAME[o.to]}`; document.body.appendChild(toast);
     await new Promise((r) => setTimeout(r, ms + 700));
     off?.(); toast.remove();
-    app.motion?.pause?.(true);
+    if (S !== this) return; // left during the trip: exit() already gave the atlas back
+    app.motion?.pause?.(true, "game");
     this.el.classList.remove("gm-away");
     await this.enter(o.to);
   }
@@ -588,7 +608,7 @@ class Session {
 
   // --- presence ------------------------------------------------------------------------------------------------------------
   connect() {
-    if (!this.online || this.room || !this.save.char || !this.cityId) return this.hud();
+    if (S !== this || !this.online || this.room || !this.save.char || !this.cityId) return this.hud();
     const id = this.cityId;
     const c = () => this.save.char;
     this.room = net.presence(id, () => ({ name: c().name, home: c().home, look: c().look }), {
@@ -657,20 +677,25 @@ class Session {
     this.stop();
     clearTimeout(this.dayT);
     this.room?.close();
-    removeEventListener("keydown", this.onKey); removeEventListener("keyup", this.onKey);
+    removeEventListener("keydown", this.onKey, true); removeEventListener("keyup", this.onKey, true);
     removeEventListener("blur", this.onBlur); removeEventListener("focus", this.onFocus);
     document.removeEventListener("visibilitychange", this.onVis); removeEventListener("resize", this.onResize);
     if (this.save.char) L.saveSave(globalThis.localStorage, this.save);
     const app = this.app;
-    if (this.C) { // back to the atlas over the spot where the player stood
+    const place = () => { // back to the atlas over the spot where the player stood
+      if (!this.C) return;
       const [x, y] = L.toMap(this.C, this.px, this.py);
       app.fitBounds?.(x - 8, y - 8, x + 8, y + 8, { ms: 0 });
       app.markMoved?.();
-    }
+    };
+    removeEventListener("popstate", this.onPop);
+    // left by the button or Esc: drop our history entry first (its popstate re-applies the link's older view, then we place)
+    if (this.guard && !this.popped) { addEventListener("popstate", place, { once: true }); history.back(); } else place();
     this.world?.dispose();
     this.el.remove();
+    for (const n of this.inert || []) n.inert = false;
     this.esc?.remove?.();
-    app.motion?.pause?.(false);
+    app.motion?.pause?.(false, "game");
     app.requestDraw?.();
     document.getElementById("btn-game")?.focus?.();
     if (window.__game === this) window.__game = null;
@@ -757,5 +782,13 @@ const CSS = `
   .gm-emotes { max-width: 170px; }
   .gm-note { font-size: 9.5px; }
 }
+/* a phone on its side: one top row (icon-only actions), the card under it ends above the joystick (≤ 174 px from
+   the bottom), the prompt sits low between the joystick and the emotes */
+@media (max-height: 500px) and (orientation: landscape) {
+  .gm-actions .gm-btn span { display: none; }
+  .gm-card { top: 52px; max-height: calc(100% - 236px); min-height: 0; }
+  .gm-prompt { bottom: 60px; }
+}
+.gm-touch .gm-prompt kbd { display: none; }
 html.no-motion .gm.gm-away { transition: none; }
 `;

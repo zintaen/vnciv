@@ -7,6 +7,7 @@ export function decodeTile(buf, z, x, y, world = 16384) {
   const v = new DataView(buf);
   if (v.getUint32(0, true) !== 0x01334856) throw new Error("not a VH3 tile"); // "VH3\x01"
   const n = v.getUint32(4, true), res = v.getUint8(8), na = v.getUint8(9);
+  if (buf.byteLength < 16 + n * (36 + 4 * na)) throw new Error("truncated VH3 tile"); // before allocating n-sized arrays
   const s = world / 2 ** z, k = s / 65535, x0 = x * s, y0 = y * s;
   let p = 16;
   const hi = new Uint32Array(buf.slice(p, p + 4 * n)); p += 4 * n;

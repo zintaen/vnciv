@@ -21,9 +21,11 @@ DAM_MIN_MW = 30
 SOLAR_MIN_HA = 5   # by bounding box, or SOLAR_MIN_MW
 SOLAR_MIN_MW = 5
 POND_MIN_HA = 1
+NOT_IN_SERVICE = ("disused", "abandoned", "construction", "construction:power", "planned:power", "proposed:power")  # as resources.py
 RULES = {
     "plumes": "Industrial parks of OpenStreetMap with at least 100 ha (geo.json parks), and coal, gas and oil power "
-              f"plants (OpenStreetMap power=plant) of at least {THERMAL_MIN_MW} MW or with no capacity tag. kind 0 = park "
+              f"plants (OpenStreetMap power=plant) of at least {THERMAL_MIN_MW} MW or with no capacity tag, in service (plants tagged "
+              "disused, abandoned, under construction, planned or proposed are left out). kind 0 = park "
               "(size in ha), 1 = coal plant, 2 = gas / oil plant (size in MW, 0 = untagged). The smoke and steam drawn "
               "are illustrative: no emission data.",
     "dams": f"Hydropower dams of geo.json (OpenStreetMap dams matched to hydropower plants) of at least {DAM_MIN_MW} MW. "
@@ -80,7 +82,7 @@ def build():
     plumes = [[p["x"], p["y"], p["ha"], 0] for p in geo["parks"] if p.get("ha", 0) >= 100]
     for e in osm("osm_power", "power_plants.json"):
         t = e.get("tags", {})
-        kind = THERMAL.get(t.get("plant:source"))
+        kind = THERMAL.get(t.get("plant:source")) if not any(t.get(k) for k in NOT_IN_SERVICE) else None
         mw = parse_mw(t.get("plant:output:electricity"))
         if kind and (mw is None or mw >= THERMAL_MIN_MW) and (q := xy(*where(e))):
             plumes.append([*q, round(mw or 0), kind])
@@ -91,7 +93,7 @@ def build():
     farms = []
     for e in osm("osm_power", "power_plants.json"):
         t = e.get("tags", {})
-        if t.get("plant:source") != "wind" or not (q := xy(*where(e))):
+        if t.get("plant:source") != "wind" or any(t.get(k) for k in NOT_IN_SERVICE) or not (q := xy(*where(e))):
             continue
         if sum(1 for a in turbines if abs(a[0] - q[0]) < near and abs(a[1] - q[1]) < near) < 3:
             farms.append([*q, round(parse_mw(t.get("plant:output:electricity")) or 0)])

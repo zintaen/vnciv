@@ -28,7 +28,7 @@
     // extra allowed Origins for /api besides the site itself and atlasvn.online / www (comma-separated)
     "ALLOWED_ORIGINS": "",
     // the sender of PIN reset codes: an address on a domain verified in Resend (as the contact form's CONTACT_FROM)
-    "GAME_MAIL_FROM": ""
+    "GAME_MAIL_FROM": "AtlasVN <info@cyberskill.world>"
   }
   // secrets (wrangler secret put): PIN_PEPPER (random, 32+ bytes), RESEND_API_KEY
 }

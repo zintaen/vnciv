@@ -204,9 +204,11 @@ export function createMotion({ requestDraw }) {
     }
   };
   /** 0 = nothing to animate, 1 = full rate (tweens, non-ambient items), 2 = ambient items only (half rate if lowPower). */
-  // pause(true) stops the loop's frame requests while another view covers the map (ext/view3d); tweens still settle.
+  // pause(true) stops the loop's frame requests while another view covers the map (ext/view3d, ext/game); tweens still
+  // settle. Each view pauses under its own name: the map runs again only once none covers it (the game left over 3D).
+  const pausedBy = new Set();
   let paused = false;
-  motion.pause = (v) => { paused = !!v; if (!paused) requestDraw(); };
+  motion.pause = (v, who = "") => { if (v) pausedBy.add(who); else pausedBy.delete(who); paused = pausedBy.size > 0; if (!paused) requestDraw(); };
   motion._wants = () => {
     if (!enabled() || paused) return 0;
     if (tweens.size) return 1;

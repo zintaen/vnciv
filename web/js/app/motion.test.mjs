@@ -42,4 +42,13 @@ assert.equal(done, 1, "effects off ends the running tween");
   performance.now = pn;
   assert.ok(n >= 88 && n <= 92, `30 fps over 3 s on a 120 Hz screen, got ${n} frames`);
 }
+// Two views over the map pause it under their own names: the game left over the 3D view keeps the map paused.
+{
+  M.setEnabled(true);
+  M.register({ id: "probe", z: 0, active: () => true, draw() {} });
+  M.pause(true); M.pause(true, "game"); M.pause(false, "game");
+  assert.equal(M._wants(), 0, "3D still covers the map");
+  M.pause(false);
+  assert.ok(M._wants() > 0, "nothing covers it");
+}
 console.log("motion ok");

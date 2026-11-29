@@ -149,7 +149,9 @@ kbd {
 #conditions > .dn-clock { order: 0; }
 #conditions > .at-badge { order: 1; }
 #conditions > .now-badge { order: 2; }
-.cond-chip { padding: 0; border-radius: 15px; font-size: 12px; color: var(--ink); }
+/* no blur on a chip: .panel's backdrop-filter made each chip the containing block of its details, which then opened
+   from the chip's own left edge (the weather chip's ran ~45 px off a phone's right edge) and over a wrapped second row */
+.cond-chip { padding: 0; border-radius: 15px; font-size: 12px; color: var(--ink); -webkit-backdrop-filter: none; backdrop-filter: none; }
 .cond-btn { display: flex; align-items: center; gap: 6px; min-height: 30px; padding: 2px 10px; border: 0; border-radius: 15px; background: none; cursor: pointer;
   white-space: nowrap; color: inherit; font: inherit; }
 .cond-btn:hover { background: rgba(201,164,92,.12); }
@@ -746,7 +748,7 @@ svg.gh { vertical-align: -1px; margin-right: 3px; }
     #turn { margin: 0 4px; flex: 1 1 0; min-width: 290px; }
     /* the full-width legend took ~240 of the ~260 px of map between the chips and the bottom row (any theme hid the
        map): a compact card at the left, like the docked one; behind a sheet only its top showed, so it steps aside */
-    .legend { width: 340px; max-width: calc(100% - 16px); align-self: flex-start; }
+    #legend { width: 300px; max-width: calc(100% - 16px); align-self: flex-start; }
     .legend :is(.lg-hist, .lg-meta, .lg-hint) { display: none; }
     body:is(.panel-open, .dock-open) #legend { display: none; }
   }

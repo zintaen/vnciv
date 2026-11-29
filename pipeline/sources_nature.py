@@ -50,7 +50,7 @@ SOURCES = [
          "divides accordingly, nW/cm²/sr; the record does not say whether EOG's background/fire mask was applied); its "
          "back-extrapolated years 2000-2011 are not used. Averaged per hex.",
          used_for=["Night lights (satellite)"], files=[(ZEN + f + "/content", f) for f in VNL.values()]),
-    dict(id="satpm_v6gl03_monthly", title="SatPM2.5 V6.GL.03 monthly surface PM2.5, Asia, 0.01°, 2024",
+    dict(id="satpm_v6gl03_monthly", nature="modelled", nature_note="satellite + chemical-transport-model estimate of surface PM2.5, calibrated to ground monitors", title="SatPM2.5 V6.GL.03 monthly surface PM2.5, Asia, 0.01°, 2024",
          publisher="Atmospheric Composition Analysis Group, Washington University in St. Louis (van Donkelaar, Martin et al.)",
          homepage="https://www.satpm.org/v6-gl-03", license="CC BY 4.0",
          description="Monthly mean ground-level PM2.5 (µg/m³) for each month of 2024 at 0.01°, estimated from satellite "

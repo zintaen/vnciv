@@ -18,6 +18,8 @@ export default {
   "model-based estimate of residents per pixel (census totals spread by covariates)": "ước tính bằng mô hình số người ở mỗi ô ảnh (tổng điều tra dân số được phân bổ theo các biến phụ trợ)",
   "downscaled climate model output (climatology 1981–2010)": "kết quả mô hình khí hậu chi tiết hóa (trung bình khí hậu 1981–2010)",
   "satellite + chemical-transport-model estimate of surface PM2.5, calibrated to ground monitors": "ước tính PM2.5 sát mặt đất từ vệ tinh và mô hình vận chuyển hóa học, hiệu chỉnh theo trạm quan trắc",
+  "fishing hours inferred by a machine-learning model from AIS vessel tracks; only AIS-equipped vessels": "số giờ đánh bắt do mô hình học máy suy ra từ hành trình AIS của tàu; chỉ gồm tàu có AIS",
+  "index computed from satellite reflectance, composited over each month; not a ground measurement of vegetation": "chỉ số tính từ phản xạ ảnh vệ tinh, tổng hợp theo từng tháng; không phải đo thảm thực vật trên mặt đất",
   // licences (data-licences.json, LICENSE-DATA.md)
   "Licence": "Giấy phép",
   "Attribution": "Ghi công",

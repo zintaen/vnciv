@@ -22,7 +22,7 @@ def wiki_file(title):
 
 
 SOURCES = [
-    dict(id="gfw_fishing_effort", title="Global Fishing Watch: Global AIS-based Apparent Fishing Effort Dataset, v3.0 "
+    dict(id="gfw_fishing_effort", nature="modelled", nature_note="fishing hours inferred by a machine-learning model from AIS vessel tracks; only AIS-equipped vessels", title="Global Fishing Watch: Global AIS-based Apparent Fishing Effort Dataset, v3.0 "
          "(monthly, 0.1°, by flag and gear)", publisher="Global Fishing Watch (Zenodo, doi:10.5281/zenodo.14982712)",
          homepage="https://doi.org/10.5281/zenodo.14982712", license="CC BY-NC 4.0 (non-commercial use only)",
          description=f"Apparent fishing hours of AIS-equipped fishing vessels per 0.1° cell and month of {GFW_YEAR}, "

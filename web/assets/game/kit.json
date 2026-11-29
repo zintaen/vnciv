@@ -3826,5 +3826,6 @@
   "boats",
   "animals"
  ],
- "total_bytes": 835469
+ "total_bytes": 835469,
+ "lod": "lod.json"
 }

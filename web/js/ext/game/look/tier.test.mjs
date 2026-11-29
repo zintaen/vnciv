@@ -1,6 +1,8 @@
 // node web/js/ext/game/look/tier.test.mjs — device tiers and the adaptive quality ladder (look/tier.js).
 import assert from "node:assert/strict";
 import { classify, fromProbe, readPref, median, Adapt } from "./tier.js";
+import { lodLevel } from "./lod.js";
+import { readFileSync } from "node:fs";
 
 // the stored choice: old values map onto the three options
 assert.equal(readPref(null), "auto"); assert.equal(readPref("fx"), "auto"); assert.equal(readPref("plain"), "clean");
@@ -48,4 +50,19 @@ assert.equal(run(a, 200, 33.3, 2), null);
 // hidden tab / scene load gaps are skipped
 a = new Adapt({ tier: "real" });
 for (let k = 0; k < 50; k++) assert.equal(a.frame(900, 2), null);
+// LOD level by projected size (look/lod.js over lod.json)
+const man = JSON.parse(readFileSync(new URL("../../../../assets/game/lod.json", import.meta.url)));
+const E = { radius: 10, lods: man.budgets.lod.map((l) => ({ level: l.level, screen: l.screen })) }, fov = Math.PI / 3;
+const at = (dist, viewH = 1080, tier) => lodLevel(E, { dist, fovY: fov, viewH, tier }).level;
+assert.equal(at(20), 0); // 20 m diameter at 20 m: fills the view
+assert.equal(at(100), 1); // ~17 %
+assert.equal(at(300), 2); // ~6 %
+assert.equal(at(2000), 3);
+assert.equal(at(20, 1080, "clean"), 1); // one coarser
+assert.equal(at(2000, 1080, "clean"), 3); // (never past the last)
+assert.ok(at(60, 540) <= at(60, 1080)); // smaller views switch sooner (finer per fraction)
+for (const [n, e] of Object.entries(man.assets)) {
+  assert.ok(e.lods[0].level === 0 && e.lods.every((l, i) => !i || l.tris < e.lods[i - 1].tris), `${n}: levels get coarser`);
+  assert.ok(e.lods[0].tris <= man.budgets.classes[e.class].tris, `${n}: LOD0 within its class cap`);
+}
 console.log("tier.test.mjs ok");

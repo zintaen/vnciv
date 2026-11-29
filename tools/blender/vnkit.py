@@ -1404,6 +1404,8 @@ def main():
     kit["packs"] = dict(sorted(kit["packs"].items()))
     kit["assets"] = dict(sorted(kit["assets"].items()))
     kit["total_bytes"] = sum(p["bytes"] for p in kit["packs"].values())
+    if os.path.exists(os.path.join(OUT, "lod.json")):  # LOD tiers (tools/lod.py); rerun it after changing a pack
+        kit["lod"] = "lod.json"
     with open(kit_path, "w") as f:
         json.dump(kit, f, indent=1, ensure_ascii=False)
         f.write("\n")

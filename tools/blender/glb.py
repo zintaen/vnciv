@@ -1,6 +1,6 @@
-"""A minimal GLB writer for the asset kit: one node + mesh per asset, KHR_mesh_quantization (positions int16 with the
-node's translation/scale, normals int8, COLOR_0 uint8 RGBA: rgb = colour with baked AO, alpha = tint code / 2),
-uint16/uint32 indices, no materials or textures. Plain Python (also runs outside Blender)."""
+"""A minimal GLB writer (and reader) for the asset kit: one node + mesh per asset, KHR_mesh_quantization (positions
+int16 with the node's translation/scale, normals int8, COLOR_0 uint8 RGBA: rgb = colour with baked AO, alpha = tint
+code / 2), uint16/uint32 indices, no materials or textures. Plain Python (also runs outside Blender)."""
 import json
 import struct
 
@@ -70,4 +70,48 @@ def write_glb(records, path, extras=None):
     out = struct.pack("<III", 0x46546C67, 2, 12 + len(body)) + body
     with open(path, "wb") as f:
         f.write(out)
+    return out
+
+
+def read_glb(data):
+    """GLB bytes → (json dict, binary chunk bytes)."""
+    magic, ver, _ = struct.unpack_from("<III", data, 0)
+    if magic != 0x46546C67 or ver != 2:
+        raise ValueError("not a GLB 2.0 file")
+    jl = struct.unpack_from("<I", data, 12)[0]
+    js = json.loads(data[20:20 + jl])
+    bin_ = data[28 + jl:] if len(data) > 20 + jl else b""
+    return js, bin_
+
+
+_FMT = {SHORT: "h", BYTE: "b", UBYTE: "B", USHORT: "H", UINT: "I", FLOAT: "f"}
+_NORM = {SHORT: 32767, BYTE: 127, UBYTE: 255, USHORT: 65535}
+_WIDTH = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4}
+
+
+def accessor(js, bin_, i):
+    """Accessor i as a list of tuples (normalized integers scaled to 0..1 / -1..1)."""
+    a = js["accessors"][i]
+    v = js["bufferViews"][a["bufferView"]]
+    n, f = _WIDTH[a["type"]], _FMT[a["componentType"]]
+    size = struct.calcsize(f)
+    stride = v.get("byteStride", n * size)
+    off = v.get("byteOffset", 0) + a.get("byteOffset", 0)
+    s = _NORM[a["componentType"]] if a.get("normalized") else 1
+    return [tuple(x / s if s != 1 else x for x in struct.unpack_from(f"<{n}{f}", bin_, off + k * stride)) for k in range(a["count"])]
+
+
+def read_kit(data):
+    """A kit pack (as write_glb writes it) → [{name, pos, nrm, rgba, idx, extras}] in three space (node transform
+    applied)."""
+    js, bin_ = read_glb(data)
+    out = []
+    for node in js["nodes"]:
+        prim = js["meshes"][node["mesh"]]["primitives"][0]
+        at = prim["attributes"]
+        t, s = node.get("translation", [0, 0, 0]), node.get("scale", [1, 1, 1])
+        pos = [tuple(t[i] + s[i] * p[i] for i in range(3)) for p in accessor(js, bin_, at["POSITION"])]
+        out.append({"name": node["name"], "pos": pos, "nrm": accessor(js, bin_, at["NORMAL"]),
+                    "rgba": accessor(js, bin_, at["COLOR_0"]), "idx": [i[0] for i in accessor(js, bin_, prim["indices"])],
+                    "extras": node.get("extras", {})})
     return out

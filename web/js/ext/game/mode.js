@@ -196,7 +196,8 @@ class Session {
     const kitA = import("./assets.js");
     let late = [];
     const kit = kitA.then((A) => A.packsFor(id).then((all) => { late = all.filter((p) => A.LATE.includes(p)); return A.loadKit(all.filter((p) => !A.LATE.includes(p))); })).catch((e) => console.warn("game: no asset kit", e));
-    try { [C] = await Promise.all([K.loadCity(id, { prefer: this.entry(id)?.fallback ? "json" : "archive" }), kit]); } catch (err) { // the site's own copy first: one request, no archive round trips
+    let look = null;
+    try { [C, , look] = await Promise.all([K.loadCity(id, { prefer: this.entry(id)?.fallback ? "json" : "archive" }), kit, K.loadLook(id)]); C = { ...C, look }; } catch (err) { // the site's own copy first: one request, no archive round trips
       console.warn("game: scene", id, err);
       if (S !== this) return false;
       this.toast(t("This city could not load. Check the connection and try again."));

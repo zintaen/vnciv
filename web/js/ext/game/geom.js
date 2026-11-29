@@ -1,7 +1,7 @@
 // Role-play mode: plain-array geometry for the city diorama (positions, colours, indices), no WebGL, so node can test
 // it (game.test.mjs). Coordinates in: local metres, x east, y north. Out: three.js space, x east, y up, z = -north.
 import { ShapeUtils, Vector2 } from "../../vendor/three/three.core.js";
-import { heightOf, ringArea, heightAt, obb, styleOf, pathOf, along } from "./logic.js";
+import { heightOf, ringArea, heightAt, obb, styleOf, pathOf, along, lookKey, lookStyle, lookRoof } from "./logic.js";
 
 export const hex3 = (h) => [parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255];
 // G1 "sa bàn tí hon": warm paints for nhà ống fronts (lime washes, pastel paints), plaster for sides, concrete and glass
@@ -159,14 +159,16 @@ export function buildings(rows, ground = () => 0, opts = {}) {
     const area = ringArea(row, 2);
     if (area < 0) pts = pts.reverse(); // counter-clockwise seen from above
     const flat = pts.flatMap((p) => [p.x, p.y]);
-    const box = obb(flat), st = styleOf(row, box, Math.abs(area));
+    // look: the OSM tags of this building (opts.tags, logic.js lookTags) correct the guessed style, roof and paint
+    const tag = opts.tags?.get(lookKey(row)), h = heightOf(row);
+    const box = obb(flat), st = lookStyle(styleOf(row, box, Math.abs(area)), tag, h);
     styles[st] = (styles[st] || 0) + 1;
-    const h = heightOf(row), m = pts.length;
+    const m = pts.length;
     let cx = 0, cy = 0;
     for (const p of pts) { cx += p.x; cy += p.y; }
     cx /= m; cy /= m;
     const g = ground(cx, cy);
-    const pal = PAINT[st], paint = pal[hsh(k, 1) % pal.length];
+    const pal = PAINT[st], paint = tag?.colour ? hex3(tag.colour.length === 4 ? "#" + [...tag.colour.slice(1)].map((c) => c + c).join("") : tag.colour) : pal[hsh(k, 1) % pal.length];
     const storeys = Math.max(1, Math.round(h / (st === "hall" ? 4.5 : 3.3))), fh = h / storeys;
     const col = hsh(k, 2) % 8;
     // which walls face a road (nhà ống: the short wall nearest a road is the shop front)
@@ -213,7 +215,7 @@ export function buildings(rows, ground = () => 0, opts = {}) {
       const a0 = G ? aoAt(G, wx, wy, 0.5, wnx, wny) : 0.35, a1 = G ? aoAt(G, wx, wy, h - 0.5, wnx, wny) : 0;
       const kf = 0.82 - 0.42 * a0, kt = 1.04 - 0.38 * a1;
       const foot = [paint[0] * kf, paint[1] * kf * 0.98, paint[2] * kf * 0.96], top = [paint[0] * kt, paint[1] * kt, paint[2] * kt];
-      let mat = FACADE[st], u0, u1;
+      let mat = tag?.material === "glass" ? MAT.GLASS : FACADE[st], u0, u1;
       if (st === "tube" && i === front) { mat = MAT.SHOP; u0 = col / 8; u1 = (col + 1) / 8; }
       else if (st === "tube") { mat = MAT.PLAIN; u0 = run / BAY.plain / 8; u1 = (run + L) / BAY.plain / 8; }
       else { u0 = (col + run / BAY[st]) / 8; u1 = (col + (run + L) / BAY[st]) / 8; }
@@ -261,6 +263,7 @@ export function buildings(rows, ground = () => 0, opts = {}) {
     if (st === "tube") roof = isOld ? (r < 65 ? "ngoi" : r < 85 ? "ton" : "flat") : r < 18 ? "ngoi" : r < 42 ? "ton" : "flat";
     else if (st === "house") roof = isOld || r < 45 ? "hip" : "flat";
     else if (st === "hall") roof = r < 70 ? "tonlow" : "flat";
+    roof = lookRoof(tag) ?? roof;
     if (roof !== "flat" && (rect < 0.78 || box.W < 2.5)) roof = "flat";
     if (kh) kh.roof = roof === "flat" && hsh(k, 14) % 100 < 25 ? "terrace" : roof;
     const top0 = g + h;

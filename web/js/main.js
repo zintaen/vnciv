@@ -4,7 +4,7 @@ import { watchApp } from "./app/telemetry.js"; // early: it reports uncaught err
 import { Camera } from "./camera.js";
 import { prepareWorld, applyLens, stateIndex } from "./world.js";
 import * as mapRender from "./render/map.js";
-import { drawBanners, resetBannerText } from "./render/banners.js";
+import { drawBanners, resetBannerText, bannerBoxes } from "./render/banners.js";
 import { renderTopbar } from "./ui/topbar.js";
 import { showCellTooltip, showCityTooltip, showHtmlTooltip, hideTooltip } from "./ui/tooltip.js";
 import { initLensDock, formatLensValue, lensValueAt } from "./ui/lenses.js";
@@ -365,6 +365,8 @@ async function main() {
   const staticOpts = (hits, labelBoxes, iconBoxes) => ({
     lens: state.lens, showResources: state.showResources, resourceFilter: state.resourceFilter, selectedCity: state.selectedCity, hits,
     layers: staticLayers, app, labelBoxes, iconBoxes,
+    // the city plates' possible places (render/banners.js bannerBoxes): the cached labels keep out of them
+    bannerBoxes: (c, Rpx, toScreen) => bannerBoxes(c, w, state, nation.yields, Rpx, toScreen, nation),
   });
   // Place names, plaques and commune names are in the cache, under the motion sprites. Their boxes (km) become one clip
   // path, everything outside them (evenodd; overlapping boxes merged first so their overlap stays clipped), and the

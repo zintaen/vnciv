@@ -500,7 +500,7 @@ export function install(app) {
           pose ? (work === "planting" ? -1 : 1) : Math.cos(tm * 0.05 + ph + j * 0.4), 0.4, false, pose, workFrame(tm, hash(k, j + 50), work === "harvest" ? 1.6 : 1.1));
       }
       if (work === "harvest" && dA > 0) {
-        for (let j = 0; j < 3; j++) rect(x0 + (hash(k, j + 20) - 0.5) * 0.9 * R, y0 + (hash(j + 20, k) - 0.3) * 0.6 * R, 0.05 * R, 0.07 * R, GOLD, 0.95 * dA * fr); // sheaves
+        for (let j = 0; j < 3; j++) rect(x0 + (hash(k, j + 20) - 0.5) * 0.9 * R, y0 + (hash(j + 20, k) - 0.3) * 0.6 * R, Math.min(0.05 * R, 5 * px), Math.min(0.07 * R, 7 * px), GOLD, 0.95 * dA * fr); // sheaves (capped: at street zoom 0.07 R was a 70 px gold block)
         if (rice.rank[k] > 0.35) continue;
         const dx = x0 + (hash(k, 31) - 0.7) * 0.6 * R, dy = y0 + (hash(31, k) - 0.5) * 0.7 * R; // rice drying on a yard
         rect(dx, dy, Math.min(0.4 * R, 26 * px), Math.min(0.12 * R, 8 * px), GOLD, 0.9 * dA * fr);

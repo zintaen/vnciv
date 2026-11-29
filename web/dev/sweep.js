@@ -292,7 +292,7 @@ async function frame1(o) {
   const markers = sprites.filter(isMarker);
   const mm = pairs(markers, markers, 0.45, true).filter(([a, b]) => a.l !== b.l || a.where === "static");
   const big = {};
-  for (const s of [...sprites, ...large]) { const d = Math.max(s.w, s.h); if (!big[s.l] || d > big[s.l]) big[s.l] = Math.round(d); }
+  for (const s of [...sprites, ...large]) { if (s.soft) continue; const d = Math.max(s.w, s.h); if (!big[s.l] || d > big[s.l]) big[s.l] = Math.round(d); } // (glows are light, not sprites)
 
   // entities: centres in map units, with the terrain under them
   const T = await terrain(app);

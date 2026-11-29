@@ -108,6 +108,7 @@ export function createAmbient(app) {
         if (A.group[k] !== gph) continue;
         const o = 4 * k;
         if (bb[o + 2] < v.x0 - pad || bb[o] > v.x1 + pad || bb[o + 3] < v.y0 - pad || bb[o + 1] > v.y1 + pad) continue;
+        if (app.islands2d?.covers((bb[o] + bb[o + 2]) / 2, (bb[o + 1] + bb[o + 3]) / 2)) continue; // (an islet drawn from its real outline: ext/islands2d)
         traceSurfArc(ctx, A, k, d);
         any = true;
       }

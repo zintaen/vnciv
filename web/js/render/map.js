@@ -22,6 +22,7 @@ import { shoreRegions } from "./art/water.js";
 import { lodFor } from "./art/lod.js";
 import { reducedMotion as sysReduced } from "../app/motion.js";
 import { createDeclutter, PRIORITY } from "../app/declutter.js";
+import { hash01 } from "../core/util.js";
 
 export const OCEAN_BG = OCEAN_DEEP_CSS;
 export { cityIsDot } from "./art/city.js";
@@ -67,6 +68,18 @@ function layerOpts(ctx, vp, w, opts, extra) {
   const { s, dpr } = vp;
   const dc = createDeclutter(); // one per render: the static layers' icons and labels
   dc.reset(48 / s);
+  // the city plates drawn over the map each frame: labels and icons keep out of where they may stand
+  const banners = [];
+  if (opts.bannerBoxes) {
+    try {
+      const Rpx0 = w.grid.R * s;
+      for (const b of opts.bannerBoxes(ctx, Rpx0, (x, y) => [(x - vp.x0) * s, (y - vp.y0) * s]) || []) {
+        const k = [b[0] / s + vp.x0, b[1] / s + vp.y0, b[2] / s + vp.x0, b[3] / s + vp.y0];
+        banners.push(k);
+        dc.claim(k[0], k[1], k[2], k[3], PRIORITY.label, "banner");
+      }
+    } catch (err) { console.warn("banner boxes", err); }
+  }
   const Rpx = w.grid.R * s;
   return {
     Rpx, s, dpr, lod: lodFor(Rpx),
@@ -93,10 +106,8 @@ function layerOpts(ctx, vp, w, opts, extra) {
     // does a box (screen css px of this canvas) overlap a label an earlier layer reported? (labels from different
     // layers stay apart: a later layer skips or moves its own)
     taken: (x0, y0, x1, y1) => {
-      const B = opts.labelBoxes;
-      if (!B) return false;
       const a = x0 / s + vp.x0, b = y0 / s + vp.y0, c = x1 / s + vp.x0, d = y1 / s + vp.y0;
-      for (const p of B) if (a < p[2] && p[0] < c && b < p[3] && p[1] < d) return true;
+      for (const B of [opts.labelBoxes || [], banners]) for (const p of B) if (a < p[2] && p[0] < c && b < p[3] && p[1] < d) return true;
       return false;
     },
     ...extra,
@@ -287,7 +298,9 @@ function* glyphTileSteps(ctx, vp, w, { Rpx, s, lod }) {
     for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) cells.push(r * w.grid.cols + c);
     return cells;
   };
+  const D = globalThis.__mapDebug; // (tools: the tag of what draws next, set again after each yield)
   for (let iy = iy0; iy <= iy1; iy++) for (let ix = ix0; ix <= ix1; ix++) {
+    if (D) D.layer = "step:40";
     if (!keep) { // straight into the canvas, clipped to this tile
       ctx.save();
       ctx.setTransform(dpr * s, 0, 0, dpr * s, -vp.x0 * dpr * s, -vp.y0 * dpr * s);
@@ -340,7 +353,8 @@ function cityLattice(ctx, city, x, y, R, o) {
   if (u <= 0) return;
   ctx.globalAlpha = a0 * u;
   const r = R * CITY_SUB, dx = r * Math.sqrt(3) * 0.86, dy = r * 1.5 * 0.86, n = Math.ceil(1.2 / CITY_SUB); // (a little closer than touching hexes: the tile art stops short of its hex)
-  const ring = { ...city, population: Math.min(city.population, 4e5) }; // (mid-rise: towers only in the middle tile)
+  // (the ring: mid-rise in two densities, towers only in the middle tile)
+  const rings = [{ ...city, population: Math.min(city.population, 4e5) }, { ...city, population: Math.min(city.population, 1.6e5) }];
   const sub = { ...o, Rpx: o.Rpx * CITY_SUB };
   const list = [];
   for (let j = -n; j <= n; j++) for (let i = -n; i <= n; i++) {
@@ -349,8 +363,13 @@ function cityLattice(ctx, city, x, y, R, o) {
     list.push([py, px, i, j]);
   }
   list.sort((a, b) => a[0] - b[0]); // back to front
-  // three ring variants: few distinct sprites, so they stay cached while the map pans (render/art/city.js)
-  for (const [py, px, i, j] of list) drawCityTile(ctx, i || j ? ring : city, px, py, r, { ...sub, seed: i || j ? (o.seed ?? 0) * 7 + 1 + (((i * 2 + j) % 3) + 3) % 3 : o.seed });
+  // eight ring variants (two densities × four seeds) picked by a hash of the slot, so no pattern repeats in rows; few
+  // enough distinct sprites to stay cached while the map pans (render/art/city.js)
+  for (const [py, px, i, j] of list) {
+    if (!i && !j) { drawCityTile(ctx, city, px, py, r, { ...sub, seed: o.seed }); continue; }
+    const h = hash01((o.seed ?? 0) * 977 + (i + 64) * 131 + j + 64, 37);
+    drawCityTile(ctx, rings[h < 0.35 ? 1 : 0], px, py, r, { ...sub, seed: (o.seed ?? 0) * 7 + 1 + Math.floor(h * 1e4) % 4 });
+  }
   ctx.globalAlpha = a0;
 }
 
@@ -361,7 +380,9 @@ function* cityTileSteps(ctx, w, Rpx, s, lod, selectedCity, vp) {
   // Only cities near the viewport: every tile is a cached sprite, and painting sprites for the whole country at a
   // new zoom is what made the first render at each zoom slow. 3R covers the tallest skyline and the capital dome.
   const m = 3 * R;
+  const D = globalThis.__mapDebug;
   for (const [cell, city] of w.cityByCell) {
+    if (D) D.layer = "step:60";
     if (!cityTileVisible(city, Rpx)) continue;
     if (vp) {
       const x = grid.cx(cell), y = grid.cy(cell);
@@ -374,6 +395,7 @@ function* cityTileSteps(ctx, w, Rpx, s, lod, selectedCity, vp) {
   // Big metros spill their mid-rise blocks into the most built-up neighbouring hexes, so a skyline reads as a
   // cluster across several hexes rather than one tower hex in a ring of suburbs.
   for (const [cell, spill] of metroSpill(w)) {
+    if (D) D.layer = "step:60";
     if (cityIsDot(spill, Rpx) || !cityTileVisible(spill.of, Rpx) || cityIsDot(spill.of, Rpx)) continue;
     const x = grid.cx(cell), y = grid.cy(cell);
     if (vp && (x < vp.x0 - m || x > vp.x1 + m || y < vp.y0 - m || y > vp.y1 + m)) continue;

@@ -368,7 +368,7 @@ function pointLayer(app, k, st) {
           ctx.font = `600 ${fs}px ${k.id === "peaks" ? SERIF : SANS}`;
           const tw = ctx.measureText(text).width, ly = sy + size / 2 + fs * 0.75;
           const b = [sx - tw / 2 - 2, ly - fs * 0.6, sx + tw / 2 + 2, ly + fs * 0.6];
-          if (labels.some((p) => b[0] < p[2] && p[0] < b[2] && b[1] < p[3] && p[1] < b[3])) continue;
+          if (labels.some((p) => b[0] < p[2] && p[0] < b[2] && b[1] < p[3] && p[1] < b[3]) || o.taken?.(...b)) continue; // (o.taken: a city plate's place)
           labels.push(b);
           o.label?.(...b);
           ctx.strokeStyle = "rgba(255,248,230,.9)"; ctx.lineWidth = 3; ctx.strokeText(text, sx, ly);

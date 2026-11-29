@@ -425,6 +425,10 @@ export function install(app) {
       const far = Rpx < MID_RPX;
       if (far) { // the national and region views: a small plate per item, its glyph drawn into it (scaled about the place)
         const S = icon * px, k = 0.78;
+        // (the plate stands above its place; where that would put it over the border, it sits on the place instead)
+        const up = grid.cellAt(it.x, it.y - S * 0.5);
+        ctx.save();
+        if (up < 0 || w.raw.owner[up] < 0) ctx.translate(0, S * 0.5);
         plate(ctx, it.x, it.y - S * 0.5, S * 0.56, RING[it.cat]);
         ctx.save();
         ctx.translate(it.x * (1 - k), it.y * (1 - k) - S * 0.15);
@@ -435,7 +439,7 @@ export function install(app) {
       else if (it.cat === "market") a = drawMarket(ctx, it, icon);
       else if (it.cat === "activity") a = drawActivity(ctx, it, icon);
       else if (it.cat === "food") { a = drawFood(ctx, it, icon); if (!still) wisps(ctx, it.x, it.y - icon * px * 0.4, icon * px, it.lv, it.ph, "#fbf8f2"); }
-      if (far) ctx.restore();
+      if (far) { ctx.restore(); ctx.restore(); }
       if (a) animated++;
       hit(it.x, it.y - icon * px * 0.35, icon * px * 0.75, it.k);
     }

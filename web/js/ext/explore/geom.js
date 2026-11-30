@@ -114,11 +114,15 @@ export function mergePhotos(lists, n = 4) {
 export const addMonth = (y, m, n) => { const k = y * 12 + (m - 1) + n; return [Math.floor(k / 12), (k % 12) + 1]; };
 
 /** Shortest network km from node `from` to node `to` over the travel.json legs of one mode (undirected; Dijkstra):
- *  {km, legs} (legs = how many legs the path takes), or null when that mode does not connect them. */
+ *  {km, legs} (legs = how many legs the path takes), or null when that mode does not connect them. A direct train leg
+ *  (basis dsvn_timetable: a through service, official km) is the answer when it joins the two ends; it never mixes into
+ *  a path of track legs (its official km and the OSM track km of the legs it repeats would undercut each other). */
 export function routeKm(legs, mode, from, to) {
+  const direct = (legs || []).find((l) => l.mode === mode && l.basis === "dsvn_timetable" && l.km > 0 && ((l.a === from && l.b === to) || (l.a === to && l.b === from)));
+  if (direct && from !== to) return { km: direct.km, legs: 1 };
   const adj = new Map();
   for (const l of legs || []) {
-    if (l.mode !== mode || !(l.km > 0)) continue;
+    if (l.mode !== mode || !(l.km > 0) || l.basis === "dsvn_timetable") continue;
     for (const [a, b] of [[l.a, l.b], [l.b, l.a]]) (adj.get(a) || adj.set(a, []).get(a)).push([b, l.km]);
   }
   const dist = new Map([[from, [0, 0]]]), done = new Set();

@@ -18,8 +18,8 @@ export default {
   "To {place}": "Tới {place}",
   "direct flight": "bay thẳng", // ("by train", "by road": vi-game.js)
   "≈ {h} h at {v} km/h": "≈ {h} giờ nếu chạy {v} km/h",
-  "Distances along the role-play travel network: OpenStreetMap rail and main roads, direct domestic flights (great-circle). Driving time: non-stop at the legal maximum on national roads (Circular 38/2024), so real trips take longer. Not a timetable.":
-    "Quãng đường theo mạng lưới đi lại của chế độ Nhập vai: đường sắt và đường bộ chính trên OpenStreetMap, chuyến bay thẳng nội địa (theo vòng tròn lớn). Thời gian lái xe: chạy liền ở tốc độ tối đa cho phép trên quốc lộ (Thông tư 38/2024), nên thực tế lâu hơn. Không phải lịch chạy.",
+  "Distances along the role-play travel network: OpenStreetMap rail (Vietnam Railways' timetable km where one train runs the whole way) and main roads, direct domestic flights (great-circle). Driving time: non-stop at the legal maximum on national roads (Circular 38/2024), so real trips take longer. Not a timetable.":
+    "Quãng đường theo mạng lưới đi lại của chế độ Nhập vai: đường sắt (theo số km trong lịch chạy tàu của Đường sắt Việt Nam khi có tàu chạy suốt) và đường bộ chính trên OpenStreetMap, chuyến bay thẳng nội địa (theo vòng tròn lớn). Thời gian lái xe: chạy liền ở tốc độ tối đa cho phép trên quốc lộ (Thông tư 38/2024), nên thực tế lâu hơn. Không phải lịch chạy.",
 
   // fly-along journeys
   "Fly along the route": "Bay dọc tuyến",

@@ -79,7 +79,7 @@ export function tripHtml(g, abbr, speeds) {
   }).join("");
   if (!rows) return "";
   return `<h3>${esc(t("Getting there (estimate)"))}</h3>${rows}
-    <p class="muted">${esc(t("Distances along the role-play travel network: OpenStreetMap rail and main roads, direct domestic flights (great-circle). Driving time: non-stop at the legal maximum on national roads (Circular 38/2024), so real trips take longer. Not a timetable."))}</p>`;
+    <p class="muted">${esc(t("Distances along the role-play travel network: OpenStreetMap rail (Vietnam Railways' timetable km where one train runs the whole way) and main roads, direct domestic flights (great-circle). Driving time: non-stop at the legal maximum on national roads (Circular 38/2024), so real trips take longer. Not a timetable."))}</p>`;
 }
 
 const TRIP_CSS = `

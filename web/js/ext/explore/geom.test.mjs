@@ -55,4 +55,8 @@ console.log(`explore geom ok (HN–HCM ${d.toFixed(1)} km)`);
   assert.equal(routeKm(L, "rail", "a", "y"), null);
   assert.equal(routeKm(L, "road", "a", "c"), null);
   assert.deepEqual(routeKm(L, "rail", "a", "a"), { km: 0, legs: 0 });
+  // a direct train leg (official km) answers its own two ends and never mixes into a path of track legs
+  const T = [...L, { mode: "rail", a: "c", b: "a", km: 16, basis: "dsvn_timetable" }, { mode: "rail", a: "b", b: "c", km: 1, basis: "dsvn_timetable" }];
+  assert.deepEqual(routeKm(T, "rail", "a", "c"), { km: 16, legs: 1 });
+  assert.deepEqual(routeKm(T, "rail", "a", "b"), { km: 10, legs: 1 });
 }

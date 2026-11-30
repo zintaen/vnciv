@@ -114,7 +114,8 @@ def file_licence(name: str, data, reg: dict) -> dict | None:
     lic = combine(classes.values())
     attr = []
     for s in sids:
-        a = OSM if classes[s] == "odbl" else reg[s].get("publisher") or s
+        pub = reg[s].get("publisher") or s  # (an ODbL source from another publisher, e.g. Google Open Buildings, keeps its credit)
+        a = OSM if classes[s] == "odbl" and ("OpenStreetMap" in pub or "Geofabrik" in pub or "Overpass" in pub) else pub
         if a not in attr:
             attr.append(a)
     if "(file)" in classes and isinstance(data.get("source"), str) and data["source"] not in attr:

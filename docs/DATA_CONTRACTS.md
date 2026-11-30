@@ -2309,6 +2309,14 @@ OSM extract and the Microsoft footprints (caches in `data/interim/streets/`):
   levels, 611,216 more from GHSL) and 8,689,037 Microsoft footprints (none with their own height in the Vietnam
   partitions; 8,501,112 take the GHSL cell's), before
   the client's fit (which drops ~23 % of the ML footprints: those that clash with a mapped building, a street, a track or water; a 600-tile sample).
+* **Coverage v2** (osmfull build of 2026-11-30, vnciv_streets_85b1aedf62, 6,763 s with 4 workers): 62,802 tiles of 67,569
+  selected (+565 around world heritage sites and landmarks: Hội An, Mỹ Sơn, Tràng An …), 418.4 MB (mean 6.7 kB, max
+  114 kB gzipped, none thinned); 692,293 OSM buildings + 2,404 parts (835 outlines replaced by their parts), 8,718,259
+  Microsoft and 7,370,596 Google footprints (6,791,446 with a GHSL height); 778,575 rows with an infer.json height;
+  things: 17,520 trees (+2,377 tree rows), 43,900 power poles / towers, 10,751 power-line pieces, 9,597 signals, 11,069
+  bus stops, 440 shelters, 720 lamps, 655 signs, 847 benches, 210 bins, 146 hydrants, 22,818 barriers, 20,649 shops,
+  20,126 food places, 20,148 other amenities, 4,404 places of worship, 1,095 markets; settlement 3,889 city / 16,626
+  town / 42,287 rural tiles.
 * **Manifest** `web/data/game/streets.json` (committed, ~6 kB; version 2 adds `infer: {file, map, tree_species:
   {region: {city | town | rural: [[catalog id, weight]]}} | null}` (the catalog's flora.tree archetypes by habitat and
   share; null without the catalog) and totals buildings_gob, building_parts, buildings_inferred, things, settlement):

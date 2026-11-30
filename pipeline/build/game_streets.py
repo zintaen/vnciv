@@ -19,6 +19,7 @@ import gzip
 import hashlib
 import json
 import math
+import os
 import pickle
 import time
 
@@ -26,13 +27,15 @@ import numpy as np
 
 from ..fetch import ROOT
 from .game_city import (MS, OSM_DATE, PBF, AREA_TAGS, height_dm, simplify_ring, simplify_line, clip_line, clip_ring,
-                        sea_rings, chain, ms_new, num, flat)
+                        sea_rings, chain, ms_new, num, flat, inside_ring)
 from . import core_roads as CR
 from . import game_look as LK
 
-INTERIM = ROOT / "data" / "interim" / "streets"
+INTERIM = ROOT / "data" / "interim" / "osmfull" / "streets"  # (own cache: more building tags than data/interim/streets)
 OUT_DIR = ROOT / "web" / "dev" / "streets"  # served by `pipeline serve` at /dev/streets/ (the deploy drops web/dev)
 MANIFEST = ROOT / "web" / "data" / "game" / "streets.json"
+INFER = ROOT / "web" / "data" / "catalog" / "infer.json"
+norm = lambda n: n.lower().replace("thành phố ", "").replace("tp. ", "").replace("tỉnh ", "").strip()  # noqa: E731
 TILES_ORIGIN = "https://tiles.atlasvn.online"
 
 WORLD = 16384.0         # map units of the z0 tile (as the country layer)
@@ -44,6 +47,7 @@ PAD_M = 40              # roads, water, rails kept this far beyond the tile (the
 CTX_M = 20              # the neighbours' buildings within this of the tile's edge come along as context (not drawn)
 CORRIDOR_M = 1500       # tiles within this of a rail or road leg of travel.json
 SCENE_R_M = 6000        # … or of a scene's origin
+HERITAGE_R_M = 3000     # … or of a world heritage site or landmark of wonders.json (Hội An, Mỹ Sơn, Tràng An …)
 MAX_GZ = 150_000        # gzip bytes per tile (the country layer's budget); over it the Microsoft footprints are thinned
 CELL = 0.02             # degrees: the corridor's pre-filter grid
 RIVER_HW = 200          # m: a river line's half width at most (core/space.js caps the width at 400): kept this much farther
@@ -51,6 +55,29 @@ RIVER_HW = 200          # m: a river line's half width at most (core/space.js ca
 ROW_CLS = {**{k: v for k, v in CR.CLS.items() if v <= 5}, "service": 6}
 WATER_TAGS = [t for t in AREA_TAGS if t[0] in ("natural", "waterway", "water") and t != ("natural", "reef")]
 RAIL = {"rail": 0, "subway": 1, "light_rail": 1, "monorail": 1}
+ATTRIBUTION = ("© OpenStreetMap contributors (ODbL); Microsoft Global ML Building Footprints (CDLA Permissive 2.0); "
+               "Google Open Buildings v3 (CC BY 4.0; used here under its ODbL option)")
+CATALOG_FLORA = ROOT / "web" / "data" / "catalog" / "flora.json"
+
+
+def tree_mix():
+    """infer.json f.species_region: {region: {city|town|rural: [[archetype id, weight]]}} from the entity catalog's
+    flora.tree archetypes (habitat.regions, habitat.landcover, share; a null share counts 0.1, at least 4 m tall),
+    or None when the catalog is absent (the client keeps its stand-in mix)."""
+    if not CATALOG_FLORA.exists():
+        return None
+    arch = [a for a in json.loads(CATALOG_FLORA.read_text())["archetypes"]
+            if a["class"] == "tree" and ((a["visual"].get("scale") or {}).get("true_m") or [0, 0])[1] >= 4]
+    out = {}
+    for reg in ("red_river", "north_mountains", "central_coast", "highlands", "south_east", "mekong"):
+        out[reg] = {}
+        for st, lc in (("city", "city"), ("town", "town"), ("rural", "village")):
+            c = [(a["id"], a.get("share") or 0.1) for a in arch
+                 if (not a["habitat"].get("regions") or reg in a["habitat"]["regions"])
+                 and (not a["habitat"].get("landcover") or lc in a["habitat"]["landcover"])]
+            t = sum(w for _, w in c) or 1
+            out[reg][st] = [[i, round(w / t, 3)] for i, w in sorted(c, key=lambda x: -x[1])]
+    return out
 
 RULES = [
     "Map data © OpenStreetMap contributors, ODbL 1.0 (Geofabrik extract vietnam-261127.osm.pbf, 2026-11-27) and "
@@ -82,8 +109,22 @@ RULES = [
     "water and rails.",
     "core: the world core road graph of the tile (core_roads.build_scene on the ways of classes 0–6 within 150 m of "
     "it; same fields as web/data/core/roads/<scene>.json, without coverage), so the shared sim runs on it.",
-    f"Size: a tile over {MAX_GZ // 1000} kB gzipped keeps its OSM buildings and a hash-ordered share of its Microsoft "
-    "footprints (stats.ms_thinned).",
+    f"Size: a tile over {MAX_GZ // 1000} kB gzipped keeps its OSM buildings and a hash-ordered share of its ML "
+    "footprints, the Google ones first to go (stats.ms_thinned, gob_thinned).",
+    "Google Open Buildings v3 (confidence ≥ 0.70) fill where neither an OSM outline nor a kept Microsoft footprint is: "
+    "neither centre in the other, bounding-box IoU ≤ 0.3, no vertex of one inside the other. They follow the Microsoft "
+    "ones in buildings_ms (gob: [own, context] counts at the end of each part); heights: GHSL (src 3) or inferred.",
+    "Building parts (building:part=*, the full-tag store) are rows of buildings with their own height; their min_height "
+    "(or building:min_level × 3.2 m) is the look row's last field. An outline goes when its parts cover half of it or "
+    "more (stats.parts_parents).",
+    "Heights: a row with no OSM, Microsoft or GHSL height takes catalog/infer.json's (height_by_tag, then height by the "
+    "tile's settlement and the footprint's area): src 10 + k, k = the index of the rule id in the tile's infer list "
+    "(illustrative). settlement: city / town / rural by the tile's own footprints per km² (infer.json settlement).",
+    "things (the full-tag store, osm_full.tile_extras): arch (catalog ids, data/catalog/osm_map.json), pts [[a, x, y, "
+    "heading rad (x east, y north), nature]] (trees, lamps, poles, signals, stops, benches, bins, hydrants, gates, "
+    "shop and amenity signs on the wall facing the road …; a = -1: a tree without a species, nature 1: the fill rule "
+    "picks it), lines [[a, nature, x0, y0, …]] (power lines, tree rows, walls, fences) cut to the tile. province / "
+    "region: the province holding the tile's centre (states.json abbreviation) and its VHLSS region (vehmix.json).",
 ]
 
 
@@ -103,6 +144,9 @@ def tileset():
                     out.add((tx, ty))
     for c in json.loads((ROOT / "web/data/game/manifest.json").read_text())["cities"]:
         disc(c["map"]["x"], c["map"]["y"], SCENE_R_M)
+    for w in json.loads((ROOT / "web/data/wonders.json").read_text())["wonders"]:
+        if w.get("rule") == "world_heritage" or w.get("kind") == "landmark":
+            disc(w["x"], w["y"], HERITAGE_R_M)
     for leg in json.loads((ROOT / "web/data/game/travel.json").read_text())["legs"]:
         if leg["mode"] in ("rail", "road"):
             for px, py in densify(leg["path"], CORRIDOR_M / M / 2):
@@ -161,7 +205,7 @@ def read(cells):
     keys = ("highway", "building", "waterway", "railway", "natural", "water", "traffic_sign", "type")
     fp = (osmium.FileProcessor(str(PBF)).with_locations().with_areas(osmium.filter.TagFilter(*WATER_TAGS))
           .with_filter(osmium.filter.KeyFilter(*keys)))
-    bkeys = ("height", "building:levels") + LK.KEYS
+    bkeys = ("height", "building:levels", "amenity", "shop") + LK.KEYS
     for o in fp:
         t = o.tags
         if o.is_node():
@@ -268,7 +312,7 @@ def ms_read(cells):
     from multiprocessing import Pool
     files = sorted(MS.glob("vn_*.csv.gz"))
     parts = []
-    with Pool() as pool:
+    with Pool(WORKERS) as pool:
         for p in pool.imap_unordered(_ms_part, [(f, cells) for f in files]):
             parts.append(p)
     out = Lines()
@@ -286,6 +330,123 @@ def ms_read(cells):
     INTERIM.mkdir(parents=True, exist_ok=True)
     cache.write_bytes(pickle.dumps(out, protocol=5))
     return out
+
+
+def _gob_part(job):
+    path, cells = job
+    out = Lines()
+    with gzip.open(path, "rt") as f:
+        f.readline()
+        for line in f:
+            a, b, _, _, g = line.split(",", 4)
+            lat, lon = float(a), float(b)
+            if (math.floor(lon / CELL), math.floor(lat / CELL)) not in cells:
+                continue
+            k = g.find("((")
+            e = g.find(")", k)
+            if k < 0 or e < 0:
+                continue
+            ring = [tuple(map(float, p.split())) for p in g[k + 2:e].lstrip("(").split(", ")]  # (a multipolygon: its first outer ring)
+            if len(ring) > 1 and ring[0] == ring[-1]:
+                ring = ring[:-1]
+            if len(ring) >= 3:
+                out.add(ring, 0.0)
+    return out.freeze()
+
+
+def gob_read(cells):
+    """Google Open Buildings v3 footprints (osm_full.fetch_google: Vietnam, confidence ≥ 0.70) whose centre is in a
+    corridor cell → Lines (attr 0: no height) (cached)."""
+    cache = INTERIM / "gob.pkl"
+    if cache.exists():
+        return pickle.loads(cache.read_bytes())
+    from multiprocessing import Pool
+    from .osm_full import GOB
+    files = sorted(GOB.glob("vn_*.csv.gz"))
+    out = Lines()
+    if files:
+        with Pool(WORKERS) as pool:
+            parts = list(pool.imap_unordered(_gob_part, [(f, cells) for f in files]))
+        out.lon = np.concatenate([p.lon for p in parts])
+        out.lat = np.concatenate([p.lat for p in parts])
+        off = [0]
+        for p in parts:
+            off += (p.off[1:] + off[-1]).tolist()
+            out.attr += p.attr
+        out.off = np.array(off, np.int64)
+    else:
+        out.freeze()
+    INTERIM.mkdir(parents=True, exist_ok=True)
+    cache.write_bytes(pickle.dumps(out, protocol=5))
+    return out
+
+
+def overlap_new(have, cand, cell=25.0):
+    """Indices of cand rings that overlap no ring of `have` (local metres): no vertex of one inside the other, either
+    way (a box prefilter on a 25 m grid). Stricter than the centre test: OSM and the kept footprints always win."""
+    grid = {}
+    boxes = []
+    for k, r in enumerate(have):
+        xs, ys = [p[0] for p in r], [p[1] for p in r]
+        boxes.append((min(xs), min(ys), max(xs), max(ys)))
+        for i in range(math.floor(min(xs) / cell), math.floor(max(xs) / cell) + 1):
+            for j in range(math.floor(min(ys) / cell), math.floor(max(ys) / cell) + 1):
+                grid.setdefault((i, j), []).append(k)
+    out = []
+    for m, r in enumerate(cand):
+        xs, ys = [p[0] for p in r], [p[1] for p in r]
+        x0, y0, x1, y1 = min(xs), min(ys), max(xs), max(ys)
+        cands = {k for i in range(math.floor(x0 / cell), math.floor(x1 / cell) + 1)
+                 for j in range(math.floor(y0 / cell), math.floor(y1 / cell) + 1) for k in grid.get((i, j), ())}
+        hit = False
+        for k in cands:
+            b = boxes[k]
+            if b[0] > x1 or b[2] < x0 or b[1] > y1 or b[3] < y0:
+                continue
+            if any(inside_ring(px, py, have[k]) for px, py in r) or any(inside_ring(px, py, r) for px, py in have[k]):
+                hit = True
+                break
+        if not hit:
+            out.append(m)
+    return out
+
+
+def bbox_iou_new(have, cand, cut=0.3):
+    """Indices of cand rings whose bounding box meets no ring of `have` with an IoU over cut (local metres)."""
+    if not have:
+        return list(range(len(cand)))
+    B = np.array([(min(p[0] for p in r), min(p[1] for p in r), max(p[0] for p in r), max(p[1] for p in r)) for r in have])
+    out = []
+    for k, r in enumerate(cand):
+        x0, y0, x1, y1 = min(p[0] for p in r), min(p[1] for p in r), max(p[0] for p in r), max(p[1] for p in r)
+        ix = np.clip(np.minimum(B[:, 2], x1) - np.maximum(B[:, 0], x0), 0, None)
+        iy = np.clip(np.minimum(B[:, 3], y1) - np.maximum(B[:, 1], y0), 0, None)
+        inter = ix * iy
+        union = (B[:, 2] - B[:, 0]) * (B[:, 3] - B[:, 1]) + (x1 - x0) * (y1 - y0) - inter
+        if not (inter / np.maximum(union, 1e-9) > cut).any():
+            out.append(k)
+    return out
+
+
+def ring_area(r):
+    return abs(sum(x0 * y1 - x1 * y0 for (x0, y0), (x1, y1) in zip(r, r[1:] + r[:1]))) / 2
+
+
+def infer_height(rule_list, by_tag, tags, area, settle, seed):
+    """infer.json heights for a building with none: (dm, rule id)."""
+    b = (tags or {}).get("building")
+    if b in by_tag["levels"]:
+        return round(by_tag["levels"][b] * 3.2 * 10), by_tag["rule"]
+    for r in rule_list:
+        w = r["when"]
+        if "settlement" in w and settle not in w["settlement"]:
+            continue
+        if "area_m2" in w and not (w["area_m2"][0] <= area < w["area_m2"][1]):
+            continue
+        lo, hi = r["levels"]
+        lv = lo + (seed % (hi - lo + 1))
+        return round(lv * r["level_m"] * 10), r["id"]
+    return 0, None
 
 
 def ghsl(L):
@@ -367,6 +528,7 @@ def by_centroid(L, mx, my, want):
 
 
 CHUNK = 16
+WORKERS = int(os.environ.get("STREETS_WORKERS", "4"))  # processes (a shared machine: run it under nice -n 10)
 
 
 def by_lines(L, mx, my, want, pad_m=PAD_M, rings=False):
@@ -490,41 +652,120 @@ def tile(key):
         return res
     own_b, ctx_b = g["bld_t"][0].get(key, []), g["bld_t"][1].get(key, [])
     own_m, ctx_m = g["ms_t"][0].get(key, []), g["ms_t"][1].get(key, [])
+    own_g, ctx_g = g["gob_t"][0].get(key, []), g["gob_t"][1].get(key, [])
     ob, cb = rings("bld", own_b), rings("bld", ctx_b)
     om, cm = rings("ms", own_m), rings("ms", ctx_m)
-    osm_all = [r for r in ob + cb if r]
+    og, cg = rings("gob", own_g), rings("gob", ctx_g)
+    # the full-tag store's things: building parts, trees, lamps, poles, wires, stops, shop signs … (osm_full.tile_extras)
+    from . import osm_full as OF
+    def loc(lon, lat):
+        from .h3grid import to_map
+        mx, my = to_map(np.asarray(lon, float), np.asarray(lat, float))
+        return local(tx, ty, mx, my)
+    ex = OF.tile_extras(tx, ty, H, loc, [r for r in ob if r], roads, g["map"]) if g.get("store") else dict(parts=[], things=None, count={})
+    parts = [(simplify_ring(r, 0.5), t) for r, t in ex["parts"]]
+    parts = [(r, t) for r, t in parts if r]
+    # a building drawn as its parts: the outline goes when its parts cover half of it or more (OSM Simple 3D Buildings)
+    drop = set()
+    if parts:
+        pc = [(sum(p[0] for p in r) / len(r), sum(p[1] for p in r) / len(r), ring_area(r)) for r, _ in parts]
+        for k, r in enumerate(ob):
+            if not r:
+                continue
+            got = sum(A for x, y, A in pc if inside_ring(x, y, r))
+            if got >= 0.5 * ring_area(r):
+                drop.add(k)
+    osm_all = [r for k, r in enumerate(ob) if r and k not in drop] + [r for r in cb if r] + [r for r, _ in parts]
     rows_b, rows_bc, rows_m, rows_mc, look_rows = [], [], [], [], []
     with_h = 0
     def hgt(i):  # OSM height or levels (src 1, 2), else the GHSL cell average (src 3), else none
         h, src = height_dm(g["bld"].attr[i])
         v = g["bld_gh"][i]
         return (round(float(v) * 10), 3) if not src and v == v else (h, src)
-    for i, r in zip(own_b, ob):
-        if not r:
+    pending = []  # (row, tags, ring): rows with no height, for the inference once the settlement is known
+    def put_look(r, tags):
+        lk = LK.look(tags)
+        if any(lk.values()):
+            look_rows.append((LK.jsround(sum(p[0] for p in r) / len(r)), LK.jsround(sum(p[1] for p in r) / len(r)), lk))
+    for k, (i, r) in enumerate(zip(own_b, ob)):
+        if not r or k in drop:
             continue
         h, src = hgt(i)
         with_h += src in (1, 2)
-        rows_b.append([h, src] + flat(r))
-        lk = LK.look(g["bld"].attr[i])
-        if any(lk.values()):
-            look_rows.append((LK.jsround(sum(p[0] for p in r) / len(r)), LK.jsround(sum(p[1] for p in r) / len(r)), lk))
+        row = [h, src] + flat(r)
+        rows_b.append(row)
+        if not src:
+            pending.append((row, g["bld"].attr[i], r))
+        put_look(r, g["bld"].attr[i])
+    for r, t in parts:
+        h, src = height_dm(t)
+        row = [h, src] + flat(r)
+        rows_b.append(row)
+        if not src:
+            pending.append((row, t, r))
+        put_look(r, t)
+    n_own_b = len(rows_b)
     for i, r in zip(ctx_b, cb):
         if r:
             h, src = hgt(i)
             rows_bc.append([h, src] + flat(r))
+            if not src:
+                pending.append((rows_bc[-1], g["bld"].attr[i], r))
     ms_rings = [r or [(0, 0)] for r in om + cm]
     fresh = set(ms_new(osm_all, ms_rings)) if ms_rings else set()
     ms_h = 0
+    kept_ms = []
     for k, (i, r) in enumerate(zip(own_m + ctx_m, om + cm)):
         if not r or k not in fresh:
             continue
         hh, gh = g["ms"].attr[i], g["ms_gh"][i]
         row = [round(hh * 10), 4] if hh > 0 else [round(float(gh) * 10), 3] if gh == gh else [0, 0]
+        row += flat(r)
+        kept_ms.append(r)
+        if not row[1]:
+            pending.append((row, None, r))
         if k < len(own_m):
             ms_h += row[1] == 4
-            rows_m.append(row + flat(r))
+            rows_m.append(row)
         else:
-            rows_mc.append(row + flat(r))
+            rows_mc.append(row)
+    n_ms_own, n_ms_ctx = len(rows_m), len(rows_mc)
+    # Google Open Buildings: only where neither OSM nor a kept Microsoft footprint is (centres both ways, box IoU ≤ 0.3,
+    # no vertex of one inside the other)
+    have = osm_all + kept_ms
+    g_rings = [r or [(0, 0)] for r in og + cg]
+    gfresh = set(ms_new(have, g_rings)) if g_rings else set()
+    gk = [k for k in sorted(gfresh) if g_rings[k] != [(0, 0)]]
+    gk = [gk[j] for j in bbox_iou_new(have, [g_rings[k] for k in gk])] if gk else []
+    gk = [gk[j] for j in overlap_new(have, [g_rings[k] for k in gk])] if gk else []
+    gob_ghsl = 0
+    for k in gk:
+        i = (own_g + ctx_g)[k]
+        r = g_rings[k]
+        gh = g["gob_gh"][i]
+        row = ([round(float(gh) * 10), 3] if gh == gh else [0, 0]) + flat(r)
+        if not row[1]:
+            pending.append((row, None, r))
+        if k < len(own_g):
+            gob_ghsl += row[1] == 3
+            rows_m.append(row)
+        else:
+            rows_mc.append(row)
+    n_g_own = len(rows_m) - n_ms_own
+    # settlement (infer.json) by the tile's own footprints per km², then the illustrative heights
+    dens = (n_own_b + len(rows_m)) / ((2 * H / 1000) ** 2)
+    IF = g["infer"]
+    settle = "city" if dens >= IF["settlement"]["city"] else "town" if dens >= IF["settlement"]["town"] else "rural"
+    used = []
+    gx0, gy0 = round((tx + .5) * SIDE * M), round((ty + .5) * SIDE * M)
+    for row, tags, r in pending:
+        cx, cy = sum(p[0] for p in r) / len(r), sum(p[1] for p in r) / len(r)
+        seed = (int(cx + gx0) * 73856093 ^ int(cy - gy0) * 19349663) & 0x7fffffff
+        h, rid = infer_height(IF["height"], IF["height_by_tag"], tags, ring_area(r), settle, seed)
+        if rid:
+            if rid not in used:
+                used.append(rid)
+            row[0], row[1] = h, 10 + used.index(rid)
     # water, rivers, rail, the sea
     water = []
     for f, (a, b) in g["water_t"].get(key, {}).items():
@@ -554,7 +795,16 @@ def tile(key):
     if not roads and not rows_b and not rows_m:
         return None
     out.update(roads=roads, buildings=rows_b + rows_bc, buildings_ms=rows_m + rows_mc,
-               ctx=[len(rows_b), len(rows_m)], water=water, land=land, rivers=rivers, rail=rail)
+               ctx=[len(rows_b), len(rows_m)], gob=[n_g_own, len(rows_mc) - n_ms_ctx], water=water, land=land, rivers=rivers,
+               rail=rail, settlement=settle, infer=used)
+    from .game_country import to_lonlat
+    lon_c, lat_c = to_lonlat(np.array([(tx + .5) * SIDE]), np.array([(ty + .5) * SIDE]))
+    pv = int(OF.prov_of(g["prov_ras"], lon_c, lat_c)[0]) if g.get("prov_ras") is not None else 0
+    if pv:
+        out["province"] = g["prov_abbr"][pv]
+        out["region"] = g["regions"].get(out["province"])
+    if ex["things"] and (ex["things"]["pts"] or ex["things"]["lines"]):
+        out["things"] = ex["things"]
     if look_rows:
         txt, _, _ = LK.scene_file({"id": f"{Z}/{tx}/{ty}"}, [(0, x, y, lk) for x, y, lk in look_rows])
         lj = json.loads(txt)
@@ -566,20 +816,26 @@ def tile(key):
         doc = CR.build_scene(c, dict(ways=ways, nodes=g["nodes_t"].get(key, {}), restrictions=rels))
         out["core"] = {k: doc[k] for k in ("strings", "nodes", "ways", "edges", "ctrl", "restrictions", "signs", "plates")}
     stats = dict(km={str(k): round(v, 3) for k, v in sorted(km.items())}, osm=len(rows_b), osm_height=with_h,
-                 osm_ghsl=sum(r[1] == 3 for r in rows_b), ms_ghsl=sum(r[1] == 3 for r in rows_m),
-                 ms=len(rows_m), ms_height=int(ms_h), ms_thinned=0)
+                 osm_ghsl=sum(r[1] == 3 for r in rows_b), ms_ghsl=sum(r[1] == 3 for r in rows_m[:n_ms_own]),
+                 ms=n_ms_own, ms_height=int(ms_h), ms_thinned=0, gob=n_g_own, gob_ghsl=gob_ghsl, gob_thinned=0,
+                 parts=len(parts), parts_parents=len(drop), inferred=sum(r[1] >= 10 for r in rows_b + rows_m),
+                 things=ex["count"], settlement=settle)
     out["stats"] = stats
     enc = lambda o: gzip.compress(json.dumps(o, ensure_ascii=False, separators=(",", ":")).encode(), 9, mtime=0)  # noqa: E731
     gz = enc(out)
-    if len(gz) > MAX_GZ and rows_m:  # thin the Microsoft footprints (hash order) until it fits
-        order = sorted(range(len(rows_m)), key=lambda k: (k * 2654435761) % 2 ** 32)
+    if len(gz) > MAX_GZ and rows_m:  # thin the ML footprints (Google first, then Microsoft; hash order) until it fits
+        hs = lambda k: (k * 2654435761) % 2 ** 32  # noqa: E731
+        order = sorted(range(n_ms_own), key=hs) + sorted(range(n_ms_own, len(rows_m)), key=hs)
         keep = len(rows_m)
         while len(gz) > MAX_GZ and keep:
             keep = keep * 3 // 4
             kept = sorted(order[:keep])
+            kg = sum(k >= n_ms_own for k in kept)
             out["buildings_ms"] = [rows_m[k] for k in kept] + rows_mc
             out["ctx"] = [len(rows_b), keep]
-            stats.update(ms=keep, ms_height=sum(rows_m[k][1] == 4 for k in kept), ms_thinned=len(rows_m) - keep)
+            out["gob"] = [kg, out["gob"][1]]
+            stats.update(ms=keep - kg, ms_height=sum(rows_m[k][1] == 4 for k in kept), ms_thinned=n_ms_own - (keep - kg),
+                         gob=kg, gob_thinned=n_g_own - kg)
             gz = enc(out)
     return key, gz, stats
 
@@ -595,24 +851,44 @@ def build():
     from pmtiles.writer import Writer
     t0 = time.time()
     tick = lambda what: print(f"    {what}: {time.time() - t0:.0f} s", flush=True)  # noqa: E731
-    want = set(tileset()); tick(f"tile set ({len(want):,} z{Z} tiles)")
+    want = set(tileset())
+    only = os.environ.get("STREETS_ONLY")  # "x0,y0,x1,y1": a test build of those tiles (own caches)
+    if only:
+        global INTERIM
+        x0, y0, x1, y1 = map(int, only.split(","))
+        want = {(x, y) for x, y in want if x0 <= x <= x1 and y0 <= y <= y1}
+        INTERIM = INTERIM / "test"
+        import shutil
+        shutil.rmtree(INTERIM, ignore_errors=True)
+    tick(f"tile set ({len(want):,} z{Z} tiles)")
     cells = cells_of(sorted(want))
     osm = read(cells); tick("extract")
     osm["water"], islands = read_water(cells); tick(f"water ({len(osm['water'].attr):,} areas, {len(islands.attr):,} islands)")
     ms = ms_read(cells); tick(f"Microsoft footprints ({len(ms.attr):,} in the corridor cells)")
+    gob = gob_read(cells); tick(f"Google footprints ({len(gob.attr):,} in the corridor cells)")
+    from . import osm_full as OF
+    G["store"] = OF.STORE.exists()
+    G["map"] = OF.load_map()
+    G["infer"] = json.loads(INFER.read_text())
+    ras, names, _ = OF.provinces()
+    abbr = {norm(s["name"]): s["abbr"] for s in json.loads((ROOT / "web/data/states.json").read_text())}
+    G["prov_ras"], G["prov_abbr"] = ras, [None] + [abbr.get(norm(n)) for _, n in names]
+    G["regions"] = json.loads((ROOT / "web/data/vehmix.json").read_text())["states"]
+    assert all(G["prov_abbr"][1:]), f"a province without a states.json abbreviation: {names}"
     coast = Lines()
     for ll in chain(osm["coast"]):  # (joined end to start: the sea is on their right, game_city.sea_rings)
         coast.add(ll, 0)
     coast.freeze()
-    for name, L in (("hw", osm["hw"]), ("bld", osm["bld"]), ("ms", ms), ("water", osm["water"]), ("land", islands),
+    for name, L in (("hw", osm["hw"]), ("bld", osm["bld"]), ("ms", ms), ("gob", gob), ("water", osm["water"]), ("land", islands),
                     ("rivers", osm["rivers"]), ("rail", osm["rail"]), ("coast", coast)):
         G[name] = L
         G[name + "_x"], G[name + "_y"] = project(L)
     tick("projected")
-    G["bld_gh"], G["ms_gh"] = ghsl(G["bld"]), ghsl(G["ms"])
+    G["bld_gh"], G["ms_gh"], G["gob_gh"] = ghsl(G["bld"]), ghsl(G["ms"]), ghsl(G["gob"])
     tick(f"GHSL heights ({int((G['bld_gh'] == G['bld_gh']).sum()):,} OSM, {int((G['ms_gh'] == G['ms_gh']).sum()):,} Microsoft cells with a value)")
     G["bld_t"] = by_centroid(G["bld"], G["bld_x"], G["bld_y"], want)
     G["ms_t"] = by_centroid(G["ms"], G["ms_x"], G["ms_y"], want)
+    G["gob_t"] = by_centroid(G["gob"], G["gob_x"], G["gob_y"], want)
     for name in ("hw", "water", "land", "rivers", "rail", "coast"):
         G[name + "_t"] = by_lines(G[name], G[name + "_x"], G[name + "_y"], want, rings=name in ("water", "land"),
                                   pad_m=CR.PAD_M + 10 if name == "hw" else PAD_M + RIVER_HW if name == "rivers" else PAD_M)
@@ -638,7 +914,7 @@ def build():
     G["nodes_t"], G["rels"] = nt, rels
     n = len(G["hw"].attr)
     parts = [None] * n
-    with get_context("fork").Pool() as pool:
+    with get_context("fork").Pool(WORKERS) as pool:
         for res in pool.imap_unordered(_simplify, [(a, min(n, a + 20000)) for a in range(0, n, 20000)]):
             for f, arr in res:
                 parts[f] = arr
@@ -646,9 +922,9 @@ def build():
     G["hws"] = np.concatenate(parts) if parts else np.zeros((0, 2), np.int64)
     del parts
     tick("assigned, ways simplified")
-    keys = sorted(set(G["hw_t"]) | set(G["bld_t"][0]) | set(G["ms_t"][0]))
+    keys = sorted(set(G["hw_t"]) | set(G["bld_t"][0]) | set(G["ms_t"][0]) | set(G["gob_t"][0]))
     tiles, stats = [], {}
-    with get_context("fork").Pool() as pool:
+    with get_context("fork").Pool(WORKERS) as pool:
         for k, r in enumerate(pool.imap_unordered(tile, keys, chunksize=64)):
             if r:
                 key, gz, st = r
@@ -669,8 +945,7 @@ def build():
                     "max_lat_e7": int(23.4e7), "min_zoom": Z, "max_zoom": Z, "center_zoom": Z,
                     "center_lon_e7": int(106e7), "center_lat_e7": int(16e7)},
                    {"name": "vnciv role-play street detail", "format": "json",
-                    "attribution": "© OpenStreetMap contributors (ODbL); Microsoft Global ML Building Footprints "
-                    "(CDLA Permissive 2.0)", "scheme": "see web/data/game/streets.json"})
+                    "attribution": ATTRIBUTION, "scheme": "see web/data/game/streets.json"})
     data = tmp.read_bytes()
     sha = hashlib.sha256(data).hexdigest()
     name = f"vnciv_streets_{sha[:10]}.pmtiles"
@@ -685,7 +960,7 @@ def build():
             km[c] = km.get(c, 0) + v
     tot = lambda f: sum(st[f] for _, st in stats.values())  # noqa: E731
     man = {
-        "version": 1, "built": dt.date.today().isoformat(), "build_s": round(time.time() - t0), "osm_date": OSM_DATE,
+        "version": 2, "built": dt.date.today().isoformat(), "build_s": round(time.time() - t0), "osm_date": OSM_DATE,
         "archive": {"file": name, "url": f"{TILES_ORIGIN}/{name}", "dev_url": f"dev/streets/{name}", "bytes": len(data),
                     "sha256": sha, "tile_compression": "gzip", "internal_compression": "gzip"},
         "tiling": {"scheme": "quadtree z/x/y over the atlas map units (as the country layer: world.json 5 per km, "
@@ -694,8 +969,10 @@ def build():
                    "max_tile_bytes": MAX_GZ, "format": "gzip JSON, one mini scene per tile (rules)"},
         "rules": RULES, "road_classes": {"0": "motorway/trunk", "1": "primary", "2": "secondary", "3": "tertiary",
                                          "4": "residential", "5": "pedestrian", "6": "service"},
-        "sources": ["h3_osm_vietnam", "h3_ms_buildings", "game_ghsl_height_100m", "law36_2024", "core_qcvn41_2024"],
-        "attribution": "© OpenStreetMap contributors (ODbL); Microsoft Global ML Building Footprints (CDLA Permissive 2.0)",
+        "sources": ["h3_osm_vietnam", "h3_ms_buildings", "game_google_buildings", "game_ghsl_height_100m", "law36_2024",
+                    "core_qcvn41_2024"],
+        "attribution": ATTRIBUTION,
+        "infer": {"file": "data/catalog/infer.json", "map": "data/catalog/osm_map.json", "tree_species": tree_mix()},
         "totals": {"tiles": len(tiles), "tiles_selected": len(want), "bytes": len(data),
                    "tile_bytes": {"max": max(sizes), "mean": round(sum(sizes) / len(sizes))},
                    "km_by_class": {c: round(v, 1) for c, v in sorted(km.items())},
@@ -704,7 +981,13 @@ def build():
                    "buildings_osm": tot("osm"), "buildings_osm_height": tot("osm_height"),
                    "buildings_ms": tot("ms"), "buildings_ms_height": tot("ms_height"),
                    "buildings_osm_ghsl": tot("osm_ghsl"), "buildings_ms_ghsl": tot("ms_ghsl"),
-                   "ms_thinned": tot("ms_thinned"), "tiles_thinned": sum(st["ms_thinned"] > 0 for _, st in stats.values())},
+                   "ms_thinned": tot("ms_thinned"), "tiles_thinned": sum(st["ms_thinned"] + st["gob_thinned"] > 0 for _, st in stats.values()),
+                   "buildings_gob": tot("gob"), "buildings_gob_ghsl": tot("gob_ghsl"), "gob_thinned": tot("gob_thinned"),
+                   "building_parts": tot("parts"), "parts_parents_dropped": tot("parts_parents"),
+                   "buildings_inferred": tot("inferred"),
+                   "things": {f: sum(st["things"].get(f, 0) for _, st in stats.values())
+                              for f in sorted({f for _, st in stats.values() for f in st["things"]})},
+                   "settlement": {k: sum(st["settlement"] == k for _, st in stats.values()) for k in ("city", "town", "rural")}},
     }
     MANIFEST.write_text(json.dumps(man, indent=1, ensure_ascii=False) + "\n")
     print(f"    {name}: {len(data) / 1e6:.1f} MB, {len(tiles):,} tiles; {json.dumps(man['totals'])}")

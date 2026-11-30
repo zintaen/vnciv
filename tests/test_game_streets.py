@@ -71,10 +71,13 @@ class Archive(unittest.TestCase):
                 for row in t["roads"]:
                     self.assertIn(row[0], range(7))
                     self.assertTrue(len(row) % 2 == 1 and len(row) >= 5 and all(isinstance(v, int) for v in row))
+                inf = range(10, 10 + len(t.get("infer", [])))  # (osmfull: an inferred height, rule infer[src - 10])
                 for row in t["buildings"]:
-                    self.assertIn(row[1], (0, 1, 2, 3)); self.assertTrue(len(row) >= 8 and len(row) % 2 == 0)
+                    self.assertTrue(row[1] in (0, 1, 2, 3) or row[1] in inf); self.assertTrue(len(row) >= 8 and len(row) % 2 == 0)
                 for row in t["buildings_ms"]:
-                    self.assertIn(row[1], (0, 3, 4))
+                    self.assertTrue(row[1] in (0, 3, 4) or row[1] in inf)
+                for a, x, y, *_ in t.get("things", {}).get("pts", []):  # (osmfull: things inside the tile, catalog ids)
+                    self.assertTrue(-1 <= a < len(t["things"]["arch"]) and max(abs(x), abs(y)) <= gs.H + 0.1)
                 for row in t["buildings"][:nb] + t["buildings_ms"][:nm]:  # own: the vertex mean inside the tile
                     xs, ys = row[2::2], row[3::2]
                     self.assertLessEqual(max(abs(sum(xs) / len(xs)), abs(sum(ys) / len(ys))), gs.H + 1)

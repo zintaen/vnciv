@@ -1,5 +1,6 @@
 {
  "version": 1,
+ "sources": ["vnciv"],
  "generated_by": "hand-written rules (stream osmfull); applied by pipeline/build/game_streets.py (heights, the regional tree mix) and web/js/ext/game/detail/tiles.js (furniture fill, roofs)",
  "rules": [
   "Precedence: measured beats modelled, modelled beats illustrative. measured = an OpenStreetMap tag or object, a Microsoft/Google footprint's own value; modelled = a value from a gridded model (GHS-BUILT-H 2018 100 m cell average height) or a share computed from measured objects; illustrative = a rule below, applied only where nothing measured or modelled exists.",

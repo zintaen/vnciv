@@ -1151,8 +1151,8 @@ checkout, version "dev", only with `?sw=1`): one cache per build `vnciv-<BUILD>`
 the commit, like version.js), the app shell precached, other same-origin files and `data/` cache-first (a hit is
 always this build's file; nothing of the next build is revalidated into it), the live files of the `vnciv-weather`
 bucket network-first with the last good copy in cache `vnciv-live` (kept across builds; the page judges their age with
-core/clock `liveState`), page loads answered with the cached index.html (offline.html when there is none), range
-requests (PMTiles) and other origins (tiles, Wikimedia, the Supabase API) never touched. Tested by `tests/sw.mjs`. A new build installs and waits; the page
+core/clock `liveState`), page loads answered with the cached index.html (offline.html when there is none), the
+Worker's `api/` (login state, presence counts), range requests (PMTiles) and other origins (tiles, Wikimedia, the Supabase API) never touched. Tested by `tests/sw.mjs`. A new build installs and waits; the page
 shows "Bản mới — tải lại" and its button activates the new build and reloads.
 
 **Search** (one box, round 16): the top-bar box (`#search-input`; `/` and Ctrl K / ⌘K focus it) lists places first

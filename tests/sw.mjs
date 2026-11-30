@@ -88,6 +88,9 @@ assert.equal((await A.get("https://tiles.atlasvn.online/vn.pmtiles")).responded,
 assert.equal((await A.get("https://upload.wikimedia.org/a.jpg")).responded, false);
 assert.equal((await A.get("https://lvnzcwjxreamelewdwql.supabase.co/functions/v1/x")).responded, false, "only the public live bucket");
 assert.equal((await A.get(`${ROOT}sw.js`)).responded, false);
+net[`${ROOT}api/auth/me`] = '{"ok":true,"user":null}';
+assert.equal((await A.get(`${ROOT}api/auth/me`)).responded, false, "the API is never answered from a cache (login state, counts)");
+assert.equal((await A.get(`${ROOT}api/presence/count`)).responded, false);
 assert.equal((await A.run("fetch", { request: new Request(`${ROOT}api/x`, { method: "POST", body: "{}" }) })).responded, false);
 
 // live files: network first, the last good copy offline, an error when never seen

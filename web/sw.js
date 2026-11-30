@@ -9,13 +9,14 @@
 //   * the live files (Supabase bucket vnciv-weather: now.json, quakes.json, fires.json, ...): network first, the last
 //     good copy (cache "vnciv-live", kept across builds) when offline; the page judges its age (core/clock liveState);
 //   * a page load: the shell's index.html, so the page and its cached scripts always come from the same build;
-//   * range requests (the game's PMTiles, audio/video) and every other origin (tiles, Wikimedia, Supabase API, ...)
+//   * the Worker's API (api/...), range requests (the game's PMTiles, audio/video) and every other origin (tiles, Wikimedia, Supabase API, ...)
 //     and non-GET requests: not touched, never cached.
 // A new build installs beside the old one and waits; the page shows "Bản mới — tải lại" and posts "skip" on a click.
 const BUILD = "dev";
 const CACHE = `vnciv-${BUILD}`;
 const SHELL = new URL("./", location.href).href; // the site root (index.html)
 const OFFLINE = new URL("offline.html", location.href).href;
+const API = new URL("api/", location.href).pathname;
 const LIVE = "vnciv-live";
 const LIVE_PREFIX = "https://lvnzcwjxreamelewdwql.supabase.co/storage/v1/object/public/vnciv-weather/"; // = core/clock LIVE_BASE
 
@@ -71,7 +72,8 @@ self.addEventListener("fetch", (e) => {
     }, async () => (await c.match(key)) || Response.error())));
     return;
   }
-  if (url.origin !== location.origin || url.pathname.endsWith("/sw.js")) return;
+  // the Worker's API (/api/auth/me, presence counts, progress): live answers, never from a cache
+  if (url.origin !== location.origin || url.pathname.endsWith("/sw.js") || url.pathname.startsWith(API)) return;
   if (req.mode === "navigate") {
     if (url.pathname !== new URL(SHELL).pathname && !url.pathname.endsWith("/index.html")) return;
     e.respondWith(caches.open(CACHE).then(async (c) => (await c.match(SHELL)) || fetch(req).catch(async () => (await c.match(OFFLINE)) || Response.error())));

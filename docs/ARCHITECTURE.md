@@ -18,7 +18,7 @@ sources (open data, licences recorded)
        └─ tiles           H3 grid + role-play scenes as PMTiles on R2 (tiles.atlasvn.online, range requests)
 web/                      static site, plain ES modules + Canvas 2D, no framework, no build step needed
   ├─ main.js, app/, render/, ui/   the atlas shell (layout, motion, search, url state, sheets, PWA)
-  ├─ ext/<name>/          features as extensions: install(app), listed in ext/index.js
+  ├─ ext/<name>/          features as extensions: install(app) + manifest.json (order, late, budget); ext/list.js generated
   └─ ext/game/            role-play: three.js (vendored), loaded only when the mode opens
 worker/                   Cloudflare Worker: static assets + /api (presence, auth, parties, progress, ask)
 web/js/core/              world core: roads, sim, clock, places, util (in branch wt/core, see below)
@@ -72,6 +72,25 @@ Core modules are pure (no DOM, no three.js, no unseeded randomness, no game impo
 
 Still open after the core: N1–N4 rendering through the core, vehicles v2 wiring. The 2.5D entity layer (role-play models on the
 map at street zoom) and the seamless 2D→3D zoom (A1) are in `ext/twofive` (DATA_CONTRACTS "2.5D entity layer").
+
+## Seams: what a stream adds instead of editing a shared file
+
+| To add | Add this file | Generated / read by |
+|---|---|---|
+| a feature (atlas extension) | `web/js/ext/<name>/index.js` + `manifest.json` (`order`, optional `late` hash pattern, `budget`) | `tools/regen.py` → `ext/list.js` (ext/index.js, tools/build.py and the payload test read it) |
+| its payload budget | `budget` in its manifest: `feature`, `chunks`, `lazy`, `files`, `assets`, role-play phases (kB gzip) | `tests/test_payload_budget.py` (global caps only: first paint, startup, role-play first entry, totals, per-file defaults) |
+| a dictionary | `web/js/i18n/vi-<area>.js`, `tools/i18n/vi-data-<area>.json` | `tools/i18n/gen.py` → vi-more.js, vi.js, vi-data.js, vi-data-more.js |
+| a source | `pipeline/sources_<s>.py` | `pipeline/build/catalog.py` → sources.json, data-licences.json |
+| a browser regression check | `tools/regress/checks/<NNN>_<feature>.py` (`CHECKS = [...]`, helpers from `regress.common`) | `tools/regress/runner.py` (CLI `tools/regress.py "<filter>"`) |
+| a schema's field table in the docs | a `<!-- schema: <path>#<pointer> -->` / `<!-- /schema -->` pair in its own section | `tools/docs.py` |
+| a merge record | nothing | `tools/changelog.py` → CHANGELOG.md, ROADMAP "Stream merges" |
+| a large lazy binary (≥ 200 kB) | the file, then `tools/store.py web-scan` | `data/web-assets.json`; the owner uploads (`web-push`), `pull --web` restores |
+
+Every generated file is committed, marked `merge=ours` in `.gitattributes`, and checked by CI (`tools/regen.py --check`);
+`tests/test_seams.py` proves each row with a fixture. Shared core files (the world loop and registry, the rules index,
+the ext index and its generator) change only with a stated reason. The payload test measures source gzip per module; a
+built-bundle measure (esbuild, as tools/build.py does) would track the wire more closely but costs a build per test run,
+so it stays an option for CI's build job, not the unit tests.
 
 ## Performance budgets
 

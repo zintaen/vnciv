@@ -111,7 +111,7 @@ generated table at the end (`python3 tools/changelog.py` after a merge); streams
 | Checkpoint 2 merge (N1–N4, assets, photos, sound, core) | planned | — | |
 | Artifact store (raw/large files in a private bucket, manifest in git, repo size test) | planned | — | Branch `wt/store` exists, no commits yet |
 | Real-device performance check | planned | — | |
-| Large lazy binary packs (sprites, textures, tree packs) out of git to the CDN / artifact store | planned | seams refactor | So clone size stops growing; `tests/test_repo_budget.py` BINARY_TOTAL rose to 28 MB for fix2d's mip sheets |
+| Large lazy binary packs (sprites, textures, tree packs) out of git to the CDN / artifact store | in branch `wt/seamsapp` (pipeline + dry run; owner uploads, then the git copies go) | seams refactor | So clone size stops growing; `tests/test_repo_budget.py` BINARY_TOTAL rose to 28 MB for fix2d's mip sheets |
 | Docs consolidation (this set) | in branch `wt/docs` | — | |
 
 ## Stream merges

@@ -1,6 +1,7 @@
 // Livelihoods drawn (loaded by ./index.js the first time a switch needs it). Static: the market icons and the fishing
 // effort grid (cached map). Motion (one item, 30 fps cap): market crowds, artisans at work, fishing boats. Crowds,
 // work hours, boats and their drift are illustrative (plan.js); days, places and fishing hours are the files' own.
+import "../../i18n/vi-n14-layers.js"; // (first: the layer's Vietnamese strings, merged before its modules run)
 import { t, lang } from "../../i18n.js";
 import { esc, int } from "../../format.js";
 import { conflictHtml } from "../../app/provenance.js";

@@ -3,8 +3,10 @@
 // (G5e culture follow-ups: dishes, crafts, festivals, views, markets, buildings, heritage; each with its source page),
 // the people met (G5b personas: fictional locals, name and province only) and the passport's stamps (read from the
 // save). A shareable card (1200 × 630 PNG) is drawn here on a canvas; nothing is uploaded unless the player shares it.
-import { t, lang } from "../../i18n.js";
-import { esc, int } from "../../format.js";
+import { t } from "../../i18n.js";
+import { esc } from "../../format.js";
+import { toMap } from "./logic.js";
+import { freshWeather } from "../../core/clock.js";
 
 export const STORE = "vnciv-game-journal", MAX_PHOTOS = 12, MAX_ITEMS = 400;
 export const KINDS = { dish: "🍜", craft: "🧺", festival: "🏮", view: "🏞️", market: "🛶", architecture: "🏛️", heritage: "🎭" };
@@ -34,9 +36,20 @@ export function addPerson(j, p, city, now = Date.now()) {
   const ks = Object.keys(j.people); if (ks.length > MAX_ITEMS) delete j.people[ks[0]];
   return true;
 }
+/** A photo as kept, or null: {src (JPEG data URL), city, place, at, and for the notebook's postcards x, y (atlas map
+ *  units where it was taken) and wx {t °C, mm/h, cloud %} (the live weather there then, when it was fresh)}. */
+export function photoOk(ph) {
+  if (!/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(ph?.src || "")) return null;
+  const n = (v, k = 10) => (Number.isFinite(v) ? Math.round(v * k) / k : null), w = ph.wx;
+  const out = { src: ph.src, city: String(ph.city || "").slice(0, 40), place: String(ph.place || "").slice(0, 80), at: Number.isFinite(ph.at) ? ph.at : Date.now() };
+  if (n(ph.x) != null && n(ph.y) != null) { out.x = n(ph.x); out.y = n(ph.y); }
+  if (w && n(w.t) != null) out.wx = { t: n(w.t), mm: n(w.mm) ?? 0, cloud: n(w.cloud, 1) ?? 0 };
+  return out;
+}
 export function addPhoto(j, ph) {
-  if (!/^data:image\/jpeg;base64,/.test(ph?.src || "")) return false;
-  j.photos.push({ src: ph.src, city: ph.city, place: String(ph.place || "").slice(0, 80), at: ph.at || Date.now() });
+  const p = photoOk(ph);
+  if (!p) return false;
+  j.photos.push(p);
   while (j.photos.length > MAX_PHOTOS) j.photos.shift();
   return true;
 }
@@ -106,44 +119,13 @@ class Journal {
     try { url = cv.toDataURL("image/jpeg", 0.72); } catch { s.toast(t("The photo could not be saved.")); return; }
     const near = s.world?.items.filter((it) => it.kind === "landmark").map((it) => [Math.hypot(it.x - s.px, it.y - s.py), it]).sort((a, b) => a[0] - b[0])[0];
     const place = near && near[0] < 300 ? near[1].data.name : s.cityName();
-    addPhoto(this.j, { src: url, city: s.cityId, place });
+    const [x, y] = s.C ? toMap(s.C, s.px, s.py) : [null, null];
+    addPhoto(this.j, { src: url, city: s.cityId, place, x, y, at: Date.now(), wx: freshWeather(s.clock?.weather) }); // (where and when: the notebook's postcards)
     this.save();
     const fl = document.createElement("div"); fl.className = "gm-flash"; s.el.appendChild(fl); setTimeout(() => fl.remove(), 400);
     s.toast(`📸 ${t("Saved to your journal: {place}", { place })}`);
   }
-
-  // --- the journal dialog -----------------------------------------------------------------------------------------------
-  dialog() {
-    const s = this.s, j = this.j, n = counts(j, s.save.stamps);
-    const date = (v) => new Date(v).toLocaleDateString(lang === "en" ? "en-GB" : "vi-VN");
-    const items = Object.entries(j.items).sort((a, b) => b[1].at - a[1].at);
-    const people = Object.values(j.people).sort((a, b) => b.at - a.at);
-    const d = s.dialog(`<h2>📔 ${esc(t("Travel journal"))}</h2>
-      <p><b>${esc(t("{c} cities, {s} stamps, {d} dishes, {p} people met, {f} photos", { c: int(n.cities), s: int(n.stamps), d: int(n.dishes), p: int(n.people), f: int(n.photos) }))}</b></p>
-      <p class="gm-muted">${esc(t("Kept in this browser only. Photos you take with 📸, what locals told you about and you chose to note, the people you met (fictional locals) and your passport stamps."))}</p>
-      <h3 class="gm-kind">📸 ${esc(t("Photos"))}</h3>
-      ${j.photos.length ? `<div class="gm-photos">${j.photos.slice().reverse().map((p) => `<figure><img src="${esc(p.src)}" alt="${esc(p.place)}" loading="lazy"><figcaption>${esc(p.place)} · ${esc(date(p.at))}</figcaption></figure>`).join("")}</div>` : `<p class="gm-muted">${esc(t("No photos yet: press 📸 (or C) to frame a view."))}</p>`}
-      <h3 class="gm-kind">🍜 ${esc(t("Tried and seen"))}</h3>
-      ${items.length ? `<ul class="gm-jl">${items.map(([, x]) => `<li>${KINDS[x.kind]} ${x.url ? `<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.name)}</a>` : esc(x.name)} <span class="gm-muted">· ${esc(s.cityName(x.city))} · ${esc(date(x.at))}</span></li>`).join("")}</ul>` : `<p class="gm-muted">${esc(t("Ask a local about food, crafts, festivals or the scenery, then note what they tell you."))}</p>`}
-      <h3 class="gm-kind">🧑‍🤝‍🧑 ${esc(t("People met"))}</h3>
-      ${people.length ? `<ul class="gm-jl">${people.map((p) => `<li>${esc(p.name)} <span class="gm-muted">· ${esc(s.provinceName(p.province))} · ${esc(date(p.at))}</span></li>`).join("")}</ul><p class="gm-muted">${esc(t("Fictional locals of the game, drawn from each province's statistics; not real people."))}</p>` : `<p class="gm-muted">${esc(t("Walk up to a local and press E to talk."))}</p>`}
-      <h3 class="gm-kind">📤 ${esc(t("Share"))}</h3>
-      <canvas class="gm-card-pv" role="img" aria-label="${esc(t("Preview of the card"))}"></canvas>
-      <div class="gm-row"><button type="button" class="gm-btn gm-primary" data-j="share">📤 ${esc(t("Share"))}</button><button type="button" class="gm-btn" data-j="save">💾 ${esc(t("Save PNG"))}</button><button type="button" class="gm-btn" data-act="close-dialog">${esc(t("Close"))}</button></div><p class="gm-err" role="status"></p>`, "[data-j=share]");
-    const cv = d.querySelector(".gm-card-pv"), c = s.save.char;
-    const ims = j.photos.slice(-6).map((p) => { const im = new Image(); im.src = p.src; return im; });
-    const data = { title: t("My travel journal"), sub: c ? `${c.name} · ${s.provinceName(c.home)}` : "", photos: ims, footer: "atlasvn.online · " + t("Role-play (game)"),
-      lines: [t("{n} cities reached", { n: int(n.cities) }), t("{n} landmark stamps", { n: int(n.stamps) }), t("{n} dishes tried", { n: int(n.dishes) }), t("{n} people met", { n: int(n.people) })] };
-    const draw = () => drawJournal(cv, { ...data, photos: ims.filter((im) => im.complete && im.naturalWidth) });
-    draw(); ims.forEach((im) => (im.onload = draw));
-    const file = () => new Promise((r) => cv.toBlob((b) => r(new File([b], "atlasvn-journal.png", { type: "image/png" })), "image/png"));
-    d.querySelector("[data-j=save]").addEventListener("click", async () => { const f = await file(), a = document.createElement("a"); a.href = URL.createObjectURL(f); a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); });
-    d.querySelector("[data-j=share]").addEventListener("click", async () => {
-      const f = await file();
-      if (navigator.canShare?.({ files: [f] })) { try { await navigator.share({ files: [f], title: data.title, text: `${data.title} · atlasvn.online` }); } catch { /* cancelled */ } }
-      else d.querySelector(".gm-err").textContent = t("This browser cannot share a picture directly. Use Save PNG, then post it.");
-    });
-  }
+  // (the journal itself is shown by the notebook, ext/notebook: the game's 📔 opens it)
 }
 
 export const CSS = `
@@ -155,8 +137,4 @@ export const CSS = `
 .gm-flash { position: absolute; inset: 0; background: #fff; animation: gmflash .4s ease-out forwards; pointer-events: none; }
 @keyframes gmflash { from { opacity: .85; } to { opacity: 0; } }
 html.no-motion .gm-flash { animation: none; opacity: 0; }
-.gm-photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px; }
-.gm-photos figure { margin: 0; } .gm-photos img { width: 100%; border-radius: 6px; display: block; } .gm-photos figcaption { font-size: 11px; color: var(--ink-dim, #b9ab88); }
-.gm-jl { padding-left: 18px; margin: 4px 0; } .gm-jl li { margin: 3px 0; }
-.gm-card-pv { width: 100%; height: auto; border-radius: 8px; margin: 6px 0; }
 `;

@@ -9,6 +9,8 @@
 //   spawn   sim vehicles in a building or water, walkers / animals on a carriageway, in a building or in water,
 //           parked vehicles in a building or in the traffic lanes, boats out of the water;
 //   house   country-layer houses on a road / rail line of their tile or on a ride's way (travel.json rail/road legs);
+//   life    the country layer's regional life (countrylife.js) and the sea's vessels (planSea) through core/rules.js
+//           (offCarriageway, offBuildings, landOnLand, vesselOnWater, inSeason: the one rule set of both views);
 //   streets C14 street tiles (detail/tiles.js): the same building, prop and sim-vehicle checks over blocks of 3 × 3 tiles.
 // --legacy: the placement before world/streets.js + place.js (the before numbers). tests/test_validate_world.py runs
 // it and checks the thresholds.
@@ -207,11 +209,12 @@ async function country(man) {
   };
   // every z9 tile of the archive: the ones with houses (the manifest does not list them: walk the tile set by the legs
   // and the scenes' surroundings would miss most; the pmtiles directory gives all)
-  const { listTiles } = await import("./pmtiles_list.mjs");
+  const { listTiles } = await import("./pmtiles_list.mjs"), tilesWithHouses = [];
   for (const [z, x, y] of await listTiles(body)) {
     if (z !== 9) continue;
     const t = await K.getTile(9, x, y);
     if (!t || !t.houses.x.length) continue;
+    tilesWithHouses.push([x, y]);
     const b = K.buildTile(t, { x: 0, y: 0 }, { trees: false });
     o.tiles++;
     const lines = [];
@@ -236,6 +239,81 @@ async function country(man) {
     }
   }
   o.worst = o.worst.sort((a, b) => b.depth - a.depth).slice(0, 8);
+  if (!args.includes("--no-life")) o.life = await countryLife(tilesWithHouses, linesOf, legs, squares);
+  return o;
+}
+
+/** divworld: the country layer's regional life (countrylife.js planTile, what the 3D draws near the player) on a hash
+ *  sample of the z9 tiles with houses (--life-tiles N, default 400), each planned around its centre: what stands on
+ *  the land (crops, trees, houses, people, animals, stalls) must not reach a carriageway / track bed (its tile's and the
+ *  8 neighbours' lines), water (a water land-use cell, a river or canal strip) or a house (the layer's houses and the
+ *  regional ones); vehicles are on the land, not in a house or water; vessels only on water; water birds and flocks
+ *  anywhere but a carriageway or a house. And the sea (planSea) at the same centres: every vessel on the sea or water.
+ *  Exact geometry (segment distances, TOL), not the planner's grid. */
+async function countryLife(list, linesOf, legs, squares) {
+  const CL = await import("../web/js/ext/game/countrylife.js"), { hashStr } = await import("../web/js/core/util.js");
+  const kit = JSON.parse(readFileSync(WEB + "assets/game/kit.json"));
+  const env = await CL.loadEnv({ base: BASE + "data/", fetch: fakeFetch, kit });
+  const M = K.M_PER_UNIT, s9 = K.side(9), ms = Date.parse(opt("--life-time") || "2026-12-15T02:00:00Z");
+  const RL = await import("../web/js/core/rules.js"), mon = new Date(ms + 7 * 3.6e6).getUTCMonth() + 1;
+  const o = { tiles: 0, items: 0, kinds: 0, land: 0, sea: 0, ...Object.fromEntries(RL.RULES.map((r) => [r.name, 0])), byDomain: {}, worst: [] };
+  const kinds = new Set();
+  const pickN = +(opt("--life-tiles") || 400);
+  const sample = list.sort((a, b) => hashStr(a.join()) - hashStr(b.join())).slice(0, pickN);
+  const clsAt = async (mx, my) => { for (const z of [9, 7, 5]) { const s = K.side(z), t = await K.getTile(z, Math.floor(mx / s), Math.floor(my / s)); if (t) { const c = t.G / s; return t.cls[Math.min(t.G - 1, Math.floor((my - t.y * s) * c)) * t.G + Math.min(t.G - 1, Math.floor((mx - t.x * s) * c))]; } } return 0; };
+  const bad = (k, it, X, Y, d) => { o[k] = (o[k] || 0) + 1; if (o.worst.length < 400) o.worst.push({ what: k, id: it.id, depth: +d.toFixed(2), X: Math.round(X), Y: Math.round(Y) }); };
+  // and the coast: each seaport and fishing harbour (flows.json) as a centre of the sea check only
+  const flows = JSON.parse(readFileSync(WEB + "data/flows.json")), coast = [...flows.ports, ...flows.fishing].map((p) => [p.x, p.y]);
+  for (const [x, y, isCoast] of [...sample, ...coast.map(([cx, cy]) => [cx, cy, true])]) {
+    const t = isCoast ? null : await K.getTile(9, x, y);
+    if (!t && !isCoast) continue;
+    const x0 = isCoast ? 0 : x * s9, y0 = isCoast ? 0 : y * s9, cx = isCoast ? x : x0 + s9 / 2, cy = isCoast ? y : y0 + s9 / 2;
+    if (!isCoast) {
+    const plan = CL.planTile(t, env, { ms, near: [cx, cy] });
+    o.tiles++;
+    // the tile's and its neighbours' roads / rails (validator metres: X = mx·M, Y = −my·M), its rivers and canals, its houses
+    const lines = [];
+    for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) for (const r of await linesOf(x + i, y + j)) lines.push(r);
+    const lg = segGrid(lines, (r) => r[0] / 2), q = (s9 / 65535) * M, wl = [];
+    for (const l of t.lines) if ((l.kind === 3 || l.kind === 4) && !(l.flags & 2)) { const r = [l.kind === 3 ? l.attr || 20 : 6]; for (let i = 0; i < l.xy.length; i += 2) r.push(x0 * M + l.xy[i] * q, -(y0 * M + l.xy[i + 1] * q)); wl.push(r); }
+    const wg = segGrid(wl, (r) => r[0] / 2);
+    const hsx = [];
+    for (let k = 0; k < t.houses.x.length; k++) hsx.push([x0 * M + t.houses.x[k] * q, -(y0 * M + t.houses.y[k] * q), t.houses.size[k] * Math.SQRT1_2, k]);
+    const depthIn = (g, X, Y, r) => { let d = 0; g.visit(X, Y, r + 2, (s) => { const v = s[4] + r - segDist(X, Y, s[0], s[1], s[2], s[3]); if (v > d) d = v; }); return d; };
+    for (const it of plan.items) {
+      const X = x0 * M + it.x, Y = -(y0 * M + it.y);
+      if (squares.some(([sx, sy, h]) => Math.abs(X - sx) < h && Math.abs(Y - sy) < h)) continue; // (the diorama's own world there)
+      o.items++; kinds.add(it.id);
+      const dom = it.id.split(".")[0]; o.byDomain[dom] = (o.byDomain[dom] || 0) + 1;
+      const r = it.cat === "road" ? 0.8 : it.r, mx = X / M, my = -Y / M;
+      const road = depthIn(lg, X, Y, r), river = depthIn(wg, X, Y, r), wetCls = [0, 1].includes(await clsAt(mx, my));
+      let house = 0;
+      if (it.house == null) for (const [hx, hy, hr, k] of hsx) if ( Math.abs(hx - X) < hr + r + 1 && Math.abs(hy - Y) < hr + r + 1) house = Math.max(house, hr + r - Math.hypot(hx - X, hy - Y));
+      if (it.cat === "land") o.land++;
+      // ground contact: its base against the drawn terrain under it (the mesh's own triangles, computed here apart
+      // from the planner): flora, structures and houses against the lowest ground under their footprint, the rest the centre's
+      const tri = (x, y) => { const G = t.G, c = G / (s9 * M), fx = Math.min(Math.max(x * c, 0), G - 1e-6), fy = Math.min(Math.max(y * c, 0), G - 1e-6), i = Math.floor(fx), j = Math.floor(fy), u = fx - i, v = fy - j, P = G + 1, h = t.h;
+        const A = h[j * P + i], B = h[j * P + i + 1], C = h[(j + 1) * P + i], D = h[(j + 1) * P + i + 1]; return (u + v <= 1 ? A + u * (B - A) + v * (C - A) : D + (1 - u) * (C - D) + (1 - v) * (B - D)) / 10; };
+      const foot = /^(flora|structure|building)\./.test(it.id) ? [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].map(([a, b]) => tri(it.x + (a * it.r) / 2, it.y + (b * it.r) / 2)) : [tri(it.x, it.y)];
+      const ground = it.cat === "road" ? null : it.z - Math.max(Math.min(...foot), it.cat === "water" ? 0 : -Infinity);
+      for (const v of RL.check({ id: it.id, cat: it.cat, road, water: river, wet: wetCls || river > TOL, house, month: mon, ground, fly: it.fly })) bad(v.rule, it, X, Y, v.depth);
+    }
+    }
+    // the sea around: the finest archive tile's land use (as the 3D's built tiles), then every hull's points checked on a
+    // 4 m finer ring as well (a hull reaching land between the planner's five points)
+    const R = 20, tl = [];
+    for (const z of [9, 7, 5]) { const s = K.side(z); for (let j = Math.floor((cy - R - 2) / s); j <= Math.floor((cy + R + 2) / s); j++) for (let i = Math.floor((cx - R - 2) / s); i <= Math.floor((cx + R + 2) / s); i++) { const tt = await K.getTile(z, i, j); if (tt) tl.push(tt); } }
+    const waterAt = (mx, my) => { let b = null; for (const tt of tl) if ((!b || tt.z > b.z) && mx >= tt.x * tt.side && my >= tt.y * tt.side && mx < (tt.x + 1) * tt.side && my < (tt.y + 1) * tt.side) b = tt; if (!b) return true; const c = b.G / b.side; return [0, 1].includes(b.cls[Math.min(b.G - 1, Math.floor((my - b.y * b.side) * c)) * b.G + Math.min(b.G - 1, Math.floor((mx - b.x * b.side) * c))]); };
+    for (const v of CL.planSea(env, cx, cy, ms, { waterAt, range: R })) {
+      o.sea++; kinds.add(v.id);
+      const sz = kit.assets[v.model]?.size || [2, 2, 2], s = Math.sin(v.yaw), c = Math.cos(v.yaw);
+      const hull = [];
+      for (let u = -1; u <= 1; u += 0.25) for (const w of [-1, 0, 1]) { const l = (u * sz[2]) / 2 / M, b2 = (w * sz[0]) / 2 / M; hull.push(waterAt(v.mx + s * l + c * b2, v.my + c * l - s * b2)); }
+      for (const x of RL.check({ id: v.id, cat: "water", wet: waterAt(v.mx, v.my), hull, month: mon })) bad(x.rule, { id: v.id }, v.mx * M, -v.my * M, x.depth);
+    }
+  }
+  o.kinds = kinds.size;
+  o.worst = o.worst.sort((a, b) => (b.depth || 0) - (a.depth || 0)).slice(0, 12);
   return o;
 }
 
@@ -283,6 +361,7 @@ async function streets(man) {
       for (const [x, y] of p.furniture.poles) pts.push([x + dx, y + dy, 0.2, "pole"]);
       for (const [x, y] of p.furniture.lamps) pts.push([x + dx, y + dy, 0.15, "lamp"]);
       for (const [x, y] of p.trees) pts.push([x + dx, y + dy, 1.0, "land tree"]);
+      for (let q = 0; q + 4 < (p.life?.length || 0); q += 5) pts.push([p.life[q] + dx, p.life[q + 1] + dy, p.life[q + 4], "life slot"]); // (divworld: a crop plot, stand, pond or herd of radius r)
       if (!i && !j) centre = { T, p };
     }
     o.blocks++;

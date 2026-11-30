@@ -3,6 +3,7 @@
 import { freshDoc, weatherAt as wxAt, freshWeather } from "../../core/clock.js";
 import { dayOf, moodOf, regionOf, vehRegionAt, planPlace, sceneAt, strollAt, memberSeed, memberKind, propsOf, ACT, ACTS } from "../../core/life.js";
 import { loadCatalog, archetype, visualOf } from "../../core/entities.js";
+import { noStacked } from "../../core/rules.js";
 import { mapToLonLat } from "../daynight/sun.js";
 import { hash, workFrame } from "./plan.js";
 import { LOOK_IDS, lookFor } from "../street/mix.js";
@@ -130,5 +131,55 @@ export function createLife2D(H) {
     }
   }
 
-  return { ensureLife, life, get LP() { return LP; }, act: (i) => ACTS[i], stats: () => ({ places: LP?.length || 0, people: lifeN, acts: [...lifeActs] }) };
+  // --- the country's regional life (divworld): the role-play's own plan (game/countrylife.js planTile / planSea, the same
+  // catalog kinds, places and times) drawn as the 2.5D layer's kit models at street zoom: regional houses, herds and
+  // herders, farmers, yard animals, birds, wildlife at its places, ponds, stalls, boats on the rivers and the sea. The
+  // crops are the fields layer's (the rice stage's colours); the trees are the nature layer's. A plan per z9 country
+  // tile (the whole tile, keyed by the tile and a 10-minute bucket only, never by the view: the same set through a
+  // gesture), its items in a fixed priority (a hash of their spot); the first C_CAP visible by that priority are drawn,
+  // one thing a spot (core/rules.js noStacked). Lazy (its chunk, the catalog).
+  let CC = null, ccP = null;
+  const plans = new Map(); // "x/y/bucket" → [[model, x, y, dx, dy, s, pr]…] by priority, or null while it plans
+  const C_CAP = 700, C_TILES = 6, C_DRAW = /^(building|animal|person|vessel|structure|prop)\./;
+  function planOf(tx, ty, bucket) {
+    const key = `${tx}/${ty}/${bucket}`;
+    if (plans.has(key)) return plans.get(key);
+    plans.set(key, null);
+    while (plans.size > 12) plans.delete(plans.keys().next().value);
+    CC.K.getTile(9, tx, ty).then((t) => {
+      if (!t) { plans.set(key, []); return; }
+      const s9 = CC.K.side(9), x0 = tx * s9, y0 = ty * s9, M = CC.K.M_PER_UNIT, ms = bucket * 6e5, items = [];
+      const P = CC.CL.planTile(t, CC.env, { ms, near: [x0 + s9 / 2, y0 + s9 / 2], radius: s9 * M });
+      for (const it of P.items) if (C_DRAW.test(it.id)) items.push([it.model, x0 + it.x / M, y0 + it.y / M, Math.sin(it.yaw), Math.cos(it.yaw), it.s?.[0] ?? 1, it.id.split(".")[0]]);
+      const cell = s9 / t.G, waterAt = (mx, my) => { const i = Math.floor((mx - x0) / cell), j = Math.floor((my - y0) / cell); return i >= 0 && j >= 0 && i < t.G && j < t.G && (t.cls[j * t.G + i] === 0 || t.cls[j * t.G + i] === 1); };
+      for (const b of CC.CL.planSea(CC.env, x0 + s9 / 2, y0 + s9 / 2, ms, { waterAt, range: s9 / 2 })) if (waterAt(b.mx, b.my)) items.push([b.model, b.mx, b.my, Math.sin(b.yaw), Math.cos(b.yaw), 1, "vessel"]);
+      // one thing a spot (2 m): the later of two in one group goes
+      const drop = new Set(noStacked(items.map((q) => ({ x: q[1] * M, y: q[2] * M, g: q[6] })), 2).map((v) => v.b));
+      const kept = items.filter((_, k) => !drop.has(k)).map((q) => (q.push(CC.CL.hash(Math.round(q[1] * M), Math.round(q[2] * M), 13, 0)), q));
+      kept.sort((a, b) => a[7] - b[7]);
+      plans.set(key, kept);
+    }).catch(() => plans.set(key, [])); // (asked again at the next bucket, not every frame)
+    return null;
+  }
+  function country(v, inV) {
+    ccP ||= Promise.all([import("../game/countrylife.js"), import("../game/country.js"), fetch(new URL("assets/game/kit.json", document.baseURI)).then((r) => r.json())])
+      .then(async ([CL, K, kit]) => { CC = { CL, K, env: await CL.loadEnv({ base: new URL("data/", document.baseURI).href, kit }) }; }).catch(() => { ccP = null; });
+    if (!CC) return;
+    const s9 = CC.K.side(9), bucket = Math.floor(now() / 6e5), k1 = V.ps * M_U, vis = [];
+    // the C_TILES tiles nearest the view's centre (fewer than the plans kept: a pending one is never evicted and asked again)
+    const cx = (v.x0 + v.x1) / 2 / s9 - 0.5, cy = (v.y0 + v.y1) / 2 / s9 - 0.5, tiles = [];
+    for (let ty = Math.floor(v.y0 / s9); ty <= Math.floor(v.y1 / s9); ty++) for (let tx = Math.floor(v.x0 / s9); tx <= Math.floor(v.x1 / s9); tx++) tiles.push([tx, ty, (tx - cx) ** 2 + (ty - cy) ** 2]);
+    for (const [tx, ty] of tiles.sort((a, b) => a[2] - b[2]).slice(0, C_TILES)) { const p = planOf(tx, ty, bucket); if (p) vis.push(p); }
+    // the first C_CAP visible by their fixed priority, over every tile in view (a k-way walk of the sorted plans)
+    const at = vis.map(() => 0);
+    for (let n = 0; n < C_CAP;) {
+      let best = -1;
+      for (let i = 0; i < vis.length; i++) { while (at[i] < vis[i].length && !inV(vis[i][at[i]][1], vis[i][at[i]][2])) at[i]++; if (at[i] < vis[i].length && (best < 0 || vis[i][at[i]][7] < vis[best][at[best]][7])) best = i; }
+      if (best < 0) break;
+      const [model, x, y, dx, dy, s] = vis[best][at[best]++];
+      qp(`kit:${model}`, 0, dx, dy, NaN, x, y, k1 * s, V.sprU); n++;
+    }
+  }
+
+  return { ensureLife, life, country, get LP() { return LP; }, act: (i) => ACTS[i], stats: () => ({ places: LP?.length || 0, people: lifeN, acts: [...lifeActs] }) };
 }

@@ -7,6 +7,7 @@
   "Sourced mixes stay inputs with their provenance: vehmix.json (road vehicles v2, VHLSS + stated shares), diversity.json mix (national road mix).",
   "archetypes: interim visual stubs (kit model, 2D sprite) for ids the divassets catalog (data/catalog/<domain>.json) does not define yet; a catalog archetype's visual wins.",
   "slots: the role-play world's habitat slots (world.js planAnimals: a dog or chicken by a house front, ducks on water, a wader at the water's edge, a grazer on open ground; river boats; the near street trees of a tile) → catalog prefixes: each slot is filled by core/entities.pick for the scene's region, month and hour (migratory birds in their months, ducks only where the catalog keeps them), the slot left empty when no kind fits. A slot may name its own landcover (water, the water's edge, open ground); else the scene's (city above 6,000 buildings, else town).",
+  "country: the country layer's regional life near the player (ext/game/countrylife.js, stream divworld). Land-use classes (data/game/country.json) map to the catalog's landcover (weights, an elevation range); each 100 m cell grows one stand (its kind picked from the rules' domain and prefixes by region, landcover, month, the rice stage and elevation, weighted by the rule's share), laid out as a grid of plots, rows or a scatter of trees, or (layout ground) painted on the terrain itself (ground.js: paddy mosaics with bunds and canals at the rice stage, terraces and rows along the contours on slopes); houses take a regional archetype (the northern mountains' provinces above mountains_m count as the mountains: the valleys' stilt houses too); life rules put groups on cells, by houses, along canals and on the roads; sea rules put vessels at the ports, the fishing harbours and grounds, the coastal lane and the ferry legs. Densities and layouts are illustrative; the kinds, regions and seasons are the catalog's. A rule with phone: false is left out on phones (their heap: the traffic's vehicle packs).",
   "Road vehicles spawn by their catalog archetype's own share, habitat (regions, landcover, near) and hours (data/catalog/vehicle.json); rows here only add a day or weather condition (tetRun, rain). The 2D street layer scales the catalog's classes to the timeline's year by the sourced national mix (diversity.json)."
  ],
  "flood": {
@@ -671,5 +672,549 @@
     ]
    }
   }
+ },
+ "country": {
+  "landcover": {
+   "2": [
+    [
+     "field",
+     1
+    ]
+   ],
+   "3": [
+    [
+     "field",
+     1,
+     [
+      -500,
+      300
+     ]
+    ],
+    [
+     "highland",
+     1,
+     [
+      300,
+      9000
+     ]
+    ]
+   ],
+   "4": [
+    [
+     "forest",
+     1
+    ]
+   ],
+   "5": [
+    [
+     "forest",
+     0.5
+    ],
+    [
+     "highland",
+     0.5
+    ]
+   ],
+   "6": [
+    [
+     "field",
+     1,
+     [
+      -500,
+      300
+     ]
+    ],
+    [
+     "highland",
+     1,
+     [
+      300,
+      9000
+     ]
+    ]
+   ],
+   "7": [
+    [
+     "village",
+     1
+    ]
+   ],
+   "9": [
+    [
+     "wetland",
+     1
+    ]
+   ],
+   "10": [
+    [
+     "coast",
+     1
+    ]
+   ],
+   "11": [
+    [
+     "wetland",
+     1
+    ]
+   ],
+   "12": [
+    [
+     "coast",
+     1
+    ]
+   ],
+   "13": [
+    [
+     "field",
+     1
+    ]
+   ],
+   "15": [
+    [
+     "field",
+     1
+    ]
+   ]
+  },
+  "stands": [
+   {
+    "id": "paddy",
+    "classes": [
+     2
+    ],
+    "domain": "flora",
+    "prefixes": [
+     "flora.crop.rice_paddy_patch_flooded",
+     "flora.crop.rice_paddy_patch_young",
+     "flora.crop.rice_paddy_patch_green",
+     "flora.crop.rice_paddy_patch_ripe",
+     "flora.crop.rice_paddy_patch_stubble"
+    ],
+    "layout": "ground",
+    "plot_m": 22,
+    "ymax": 1.4,
+    "block_m": 92,
+    "gap_m": 0.6,
+    "cap": 16
+   },
+   {
+    "id": "paddy_pond",
+    "classes": [
+     2
+    ],
+    "domain": "structure",
+    "prefixes": [
+     "structure.aquaculture.fish_pond"
+    ],
+    "layout": "grid",
+    "block_m": 40,
+    "gap_m": 3,
+    "cap": 4,
+    "share": 0.06
+   },
+   {
+    "id": "lotus",
+    "classes": [
+     2,
+     11
+    ],
+    "domain": "flora",
+    "prefixes": [
+     "flora.water.lotus_pond"
+    ],
+    "layout": "grid",
+    "block_m": 40,
+    "gap_m": 3,
+    "cap": 4,
+    "share": 0.05
+   },
+   {
+    "id": "upland",
+    "classes": [
+     3,
+     6,
+     13,
+     15
+    ],
+    "domain": "flora",
+    "prefixes": [
+     "flora.crop"
+    ],
+    "layout": "ground",
+    "plot_m": 16,
+    "ymax": 1.2,
+    "block_m": 80,
+    "gap_m": 1.2,
+    "cap": 20
+   },
+   {
+    "id": "terrace",
+    "classes": [
+     3,
+     6
+    ],
+    "domain": "structure",
+    "prefixes": [
+     "structure.landform.terrace_slope"
+    ],
+    "layout": "grid",
+    "block_m": 90,
+    "gap_m": 2,
+    "cap": 4,
+    "share": 1.5
+   },
+   {
+    "id": "forest",
+    "classes": [
+     4,
+     5
+    ],
+    "domain": "flora",
+    "prefixes": [
+     "flora.forest",
+     "flora.tree"
+    ],
+    "layout": "scatter",
+    "cover": 1,
+    "cap": 26,
+    "landcover": "forest"
+   },
+   {
+    "id": "plantation",
+    "classes": [
+     4
+    ],
+    "domain": "flora",
+    "prefixes": [
+     "flora.crop",
+     "flora.forest.plantation_acacia"
+    ],
+    "layout": "rows",
+    "plot_m": 12,
+    "ymax": 1.3,
+    "block_m": 84,
+    "gap_m": 2.4,
+    "cap": 36,
+    "share": 0.3,
+    "landcover": "plantation"
+   },
+   {
+    "id": "wet_ponds",
+    "classes": [
+     9,
+     11
+    ],
+    "domain": "structure",
+    "prefixes": [
+     "structure.aquaculture"
+    ],
+    "layout": "grid",
+    "block_m": 84,
+    "gap_m": 2,
+    "cap": 12
+   },
+   {
+    "id": "wet_forest",
+    "classes": [
+     11
+    ],
+    "domain": "flora",
+    "prefixes": [
+     "flora.forest.forest_tram",
+     "flora.tree.tree_tram"
+    ],
+    "layout": "scatter",
+    "cover": 0.7,
+    "cap": 18,
+    "share": 0.6
+   },
+   {
+    "id": "coast",
+    "classes": [
+     10,
+     12
+    ],
+    "domain": "structure",
+    "prefixes": [
+     "structure.aquaculture.salt_field",
+     "structure.aquaculture.shrimp_pond",
+     "structure.aquaculture.lagoon_stakes"
+    ],
+    "layout": "grid",
+    "block_m": 80,
+    "gap_m": 2,
+    "cap": 12,
+    "share": 0.5
+   },
+   {
+    "id": "mangrove",
+    "classes": [
+     12
+    ],
+    "domain": "flora",
+    "prefixes": [
+     "flora.tree.mangrove_clump",
+     "flora.forest.forest_tram"
+    ],
+    "layout": "scatter",
+    "cover": 1,
+    "cap": 30,
+    "share": 2
+   }
+  ],
+  "houses": {
+   "domain": "building",
+   "prefixes": [
+    "building.house"
+   ],
+   "landcover": "village",
+   "town_classes": [
+    7,
+    8
+   ],
+   "highland_m": 300
+  },
+  "yard": {
+   "domain": "flora",
+   "prefixes": [
+    "flora.tree",
+    "flora.crop.banana_plant"
+   ],
+   "landcover": "village",
+   "per_house": 0.6
+  },
+  "life": [
+   {
+    "id": "herd",
+    "classes": [
+     2,
+     3,
+     6
+    ],
+    "domain": "animal",
+    "prefixes": [
+     "animal.land.buffalo",
+     "animal.land.buffalo_graze",
+     "animal.land.buffalo_calf",
+     "animal.land.buffalo_rider",
+     "animal.land.cow_yellow",
+     "animal.land.cow_calf",
+     "animal.land.goat",
+     "animal.land.goat_herd",
+     "animal.land.horse",
+     "animal.land.horse_rider"
+    ],
+    "landcover": "field",
+    "per_km2": 7,
+    "group_max": 5,
+    "wander_m": 4,
+    "with": {
+     "domain": "person",
+     "prefixes": [
+      "person.rural.buffalo_herder",
+      "person.rural.nonla"
+     ],
+     "p": 0.7
+    }
+   },
+   {
+    "id": "farm",
+    "classes": [
+     2,
+     3,
+     4
+    ],
+    "domain": "person",
+    "prefixes": [
+     "person.farm_work",
+     "person.rural.farmer_hoe",
+     "person.rural.nonla",
+     "person.rural.aobaba"
+    ],
+    "landcover": "field",
+    "per_km2": 14,
+    "group_max": 4,
+    "stage": {
+     "plant": 2.5,
+     "grow": 0.6,
+     "ripe": 0.8,
+     "harvest": 2.5,
+     "fallow": 0.3
+    }
+   },
+   {
+    "id": "birds",
+    "classes": [
+     2,
+     9,
+     11,
+     12
+    ],
+    "domain": "animal",
+    "prefixes": [
+     "animal.air"
+    ],
+    "landcover": "field",
+    "per_km2": 10,
+    "group_max": 6,
+    "fly_m": [
+     8,
+     30
+    ]
+   },
+   {
+    "id": "ducks",
+    "near": "canal",
+    "domain": "animal",
+    "prefixes": [
+     "animal.land.duck_flock",
+     "animal.land.duck"
+    ],
+    "landcover": "river",
+    "per_km": 1.2,
+    "with": {
+     "domain": "person",
+     "prefixes": [
+      "person.rural.duck_herder"
+     ],
+     "p": 0.8
+    }
+   },
+   {
+    "id": "yard",
+    "near": "house",
+    "domain": "animal",
+    "prefixes": [
+     "animal.land.chicken",
+     "animal.land.chicken_flock",
+     "animal.land.dog",
+     "animal.land.dog_yellow",
+     "animal.land.dog_black",
+     "animal.land.pig",
+     "animal.land.pig_black",
+     "animal.land.piglets",
+     "animal.land.cat"
+    ],
+    "landcover": "village",
+    "per_house": 0.12
+   },
+   {
+    "id": "stall",
+    "near": "road",
+    "domain": "prop",
+    "prefixes": [
+     "prop.stall",
+     "prop.street_trade.san_phoi_lua",
+     "prop.street_trade.rap_cuoi"
+    ],
+    "landcover": "village",
+    "per_km": 1.5
+   },
+   {
+    "id": "traffic",
+    "near": "road",
+    "domain": "vehicle",
+    "landcover": "village",
+    "place": "road",
+    "per_km": [
+     10,
+     7,
+     5
+    ],
+    "prefixes": [
+     "vehicle.motorbike",
+     "vehicle.car",
+     "vehicle.truck",
+     "vehicle.bus",
+     "vehicle.three_wheel",
+     "vehicle.farm",
+     "vehicle.pedal"
+    ],
+    "phone": false
+   },
+   {
+    "id": "wild",
+    "sites": true,
+    "domain": "animal",
+    "groups": 3
+   }
+  ],
+  "sea": {
+   "harbour": {
+    "domain": "vessel",
+    "prefixes": [
+     "vessel.fishing"
+    ],
+    "landcover": "sea",
+    "boats": [
+     6,
+     14
+    ],
+    "out": [
+     17,
+     19
+    ],
+    "back": [
+     4,
+     7
+    ]
+   },
+   "ground": {
+    "domain": "vessel",
+    "prefixes": [
+     "vessel.fishing.trawler",
+     "vessel.fishing.fish_north",
+     "vessel.fishing.fish_central",
+     "vessel.fishing.fish_south",
+     "vessel.fishing.squid"
+    ],
+    "landcover": "sea",
+    "hours_per_boat": 1500,
+    "max": 4
+   },
+   "port": {
+    "domain": "vessel",
+    "prefixes": [
+     "vessel.cargo"
+    ],
+    "landcover": "sea",
+    "ships": {
+     "special": 5,
+     "I": 3,
+     "II": 2
+    },
+    "off_km": [
+     1.5,
+     9
+    ]
+   },
+   "coastal": {
+    "domain": "vessel",
+    "prefixes": [
+     "vessel.cargo.container",
+     "vessel.cargo.bulk",
+     "vessel.cargo.tanker"
+    ],
+    "landcover": "sea",
+    "every_km": 18,
+    "mps": 6
+   },
+   "ferry": {
+    "domain": "vessel",
+    "prefixes": [
+     "vessel.passenger.fastferry",
+     "vessel.passenger.pha"
+    ],
+    "landcover": "sea",
+    "every_km": 25,
+    "mps": 9
+   },
+   "river": {
+    "slot": "river",
+    "per_km": 1.5,
+    "min_w": 24
+   }
+  },
+  "mountains_m": 150
  }
 }

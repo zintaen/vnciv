@@ -5,9 +5,10 @@ ALL, CITY, RURAL = None, ["city", "town"], ["village", "field"]
 NORTH, MTN, CEN, HIGH, SE, MEK = "red_river", "north_mountains", "central_coast", "highlands", "south_east", "mekong"
 
 
-def _l(cls, where, regions=ALL, months=None, hours=None, weather=None, group=(1, 1), share=None, sticker=None):
+def _l(cls, where, regions=ALL, months=None, hours=None, weather=None, group=(1, 1), share=None, sticker=None, stages=None, elev=None):
     return {"cls": cls, "regions": regions, "where": where, "months": months, "hours": hours,
-            "weather": weather, "group": list(group), "share": share, "sticker": sticker}
+            "weather": weather, "group": list(group), "share": share, "sticker": sticker,
+            **({"stages": stages} if stages else {}), **({"elev": list(elev)} if elev else {})}
 
 
 LIFE.update({  # noqa: F821 (vnkit_d.py)
@@ -69,4 +70,25 @@ LIFE.update({  # noqa: F821 (vnkit_d.py)
     "egret": _l("animal", ["field", "wetland", "river"], hours=(5, 18), group=(1, 8), sticker=["main", "egret", 0]),
     "dog": _l("animal", CITY + RURAL, group=(1, 2)),
     "chicken": _l("animal", RURAL, hours=(5, 18), group=(2, 8)),
+    # plants of the nature / trees packs (the country layer's stands and yards, stream divworld). stages: the rice
+    # stage of core/clock.js riceStage a paddy patch shows (plant flooded / transplanted, grow, ripe, harvest, fallow);
+    # elev: [min, max] m above the sea where the crop is grown (tea and coffee on hills, rubber below ~800 m)
+    "rice_paddy_patch_flooded": _l("plant", ["field"], stages=["plant"], share=0.5),
+    "rice_paddy_patch_young": _l("plant", ["field"], stages=["plant", "grow"], share=0.5),
+    "rice_paddy_patch_green": _l("plant", ["field"], stages=["grow"], share=1),
+    "rice_paddy_patch_ripe": _l("plant", ["field"], stages=["ripe", "harvest"], share=1),
+    "rice_paddy_patch_stubble": _l("plant", ["field"], stages=["harvest", "fallow"], share=0.6),
+    "tea_bush_row": _l("plant", ["plantation", "highland", "field"], regions=[MTN, HIGH], share=0.3, elev=(80, 1800)),
+    "coffee_shrub": _l("plant", ["plantation", "highland"], regions=[HIGH, SE], share=0.5, elev=(200, 1600)),
+    "rubber_tree_row": _l("plant", ["plantation", "forest"], regions=[SE, HIGH], share=0.4, elev=(0, 800)),
+    "sugarcane_clump": _l("plant", ["field"], regions=[CEN, MEK, SE, HIGH], share=0.15),
+    "banana_plant": _l("plant", RURAL, share=0.2),
+    "mangrove_clump": _l("plant", ["coast", "wetland"], regions=[MEK, SE, CEN, NORTH], share=1),
+    "palm_coconut": _l("plant", ["village", "coast"], regions=[MEK, SE, CEN], share=0.4),
+    "palm_royal": _l("plant", CITY, share=0.05),
+    "tree_bang": _l("plant", CITY + ["village", "coast"], share=0.15),
+    "tree_sao": _l("plant", CITY + ["forest"], regions=[SE, MEK, HIGH], share=0.1),
+    "tree_dau": _l("plant", CITY + ["forest"], regions=[SE, MEK, HIGH], share=0.1),
+    "bamboo_clump": _l("plant", ["village"], share=0.4),
+    "cay_da": _l("plant", ["village"], share=0.03),
 })

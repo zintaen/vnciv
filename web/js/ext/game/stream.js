@@ -22,6 +22,8 @@ import { free } from "../../core/util.js";
 import { sites as lmSites, siteXY, footprint, cutter } from "./landmarks.js";
 import { modelMesh, shapeGeometry, shapeMesh, dropMesh } from "./lmdraw.js";
 import { loadPack, manifest as kitManifest } from "./assets.js";
+import { VN_MS } from "../../core/clock.js";
+import { landUse, groundMaterial, setStage } from "./ground.js";
 import { masked, setMaskFrame } from "./detail/mask.js";
 import { frameOf } from "./logic.js";
 
@@ -81,7 +83,8 @@ export function roadMesh(xyz, base, w = 9) {
  * createStream(world, {frame: {x, y} map units, base (m, the scene's terrain base), half (m, the scene square: the
  * diorama draws its own ground there), phone, landmarks (Promise of landmarks.json, optional)}) → {update(mx, my,
  * how), heightAt(X, Y), setFrame(frame, base, half), setColors({class id: colour}), dispose(), stats,
- * attribution: Promise<string|null>}. how: "walk" | "fast" | "air".
+ * attribution: Promise<string|null>}. how: "walk" | "fast" | "air". hour: () => the fixed hour or null (the clock:
+ * the regional life's time, countrylife.js); kick: () => draw frames again (an idle mode draws none).
  */
 export function createStream(world, o) {
   let W = world; // (attach: the world whose diorama ground is used near its square)
@@ -111,7 +114,29 @@ export function createStream(world, o) {
   sea.position.y = -base - 0.6; sea.renderOrder = -2; root.add(sea);
   let colors = {}; // class colours of the moment (setColors: the season's rice stage, core/clock.js) over the manifest's
   const attribution = K.loadManifest().then((m) => { palette = { ...Object.fromEntries(m.classes.map((c) => [c.id, c.color])), ...colors }; return m.attribution || null; }).catch(() => null);
-  const stats = { tiles: 0, loads: 0, builds: 0, buildMs: 0, queued: 0, sites: 0 };
+  const stats = { tiles: 0, loads: 0, builds: 0, buildMs: 0, queued: 0, sites: 0, life: 0, vessels: 0 };
+  // divworld: regional life near the player (countrylife.js + countrydraw.js, a lazy chunk with the catalog): regional
+  // houses, stands of the land use's crops and forests, herds, farmers, birds, yard animals, stalls, traffic on the
+  // country roads, wildlife at its places, river boats; and the vessels on the sea
+  const nowMs = () => { const now = Date.now(), h = o.hour?.(); return h == null ? now : now - ((now + VN_MS) % 864e5) + h * 3.6e6; };
+  let LD = null, clP = null;
+  const loadLife = () => (clP ??= Promise.all([import("./countrylife.js"), import("./countrydraw.js"), kitManifest()]).then(async ([CL, CD, kit]) => {
+    const env = await CL.loadEnv({ base: new URL("data/", document.baseURI).href, kit });
+    if (dead) return;
+    LD = CD.createLifeDraw({ root, phone, env, nowMs, frame: () => frame, base: () => base, M, stats, waterAt,
+      elevAt: (mx, my) => { const h = heightM((mx - frame.x) * M, (frame.y - my) * M); return h == null ? 0 : h + base; },
+      onPack: (key) => { for (const v of tiles.values()) if (v.key === key) v.stale = true; again(); } });
+  }).catch((e) => { clP = null; console.warn("game: country life", e); }));
+  const lifeR = () => (LD ? LD.lifeR : 0);
+  let redo = false;
+  const again = () => { if (dead || !last) return; if (busy) redo = true; else select(last.x, last.y, last.how); }; // (now, not on the next frame: an idle game draws none)
+  const waterAt = (mx, my) => { // the finest built tile's land use there is sea or water (none built: not known, no vessel)
+    let b = null;
+    for (const v of tiles.values()) if (v.died == null && v.cls && (!b || v.z > b.z) && mx >= v.x0 && my >= v.y0 && mx < v.x0 + v.side && my < v.y0 + v.side) b = v;
+    if (!b) return false;
+    const c = b.G / b.side, k = b.cls[Math.min(b.G - 1, Math.floor((my - b.y0) * c)) * b.G + Math.min(b.G - 1, Math.floor((mx - b.x0) * c))];
+    return k === 0 || k === 1;
+  };
   // C14: the street tiles around the player outside the scene square (detail/draw.js, a lazy chunk: loaded once the
   // player comes within its range of the square's edge), on the ground of this layer
   const clsAt = async (mx, my) => { const s9 = K.side(9), t = await K.getTile(9, Math.floor(mx / s9), Math.floor(my / s9)).catch(() => null); if (!t) return null; const c = t.G / s9; return t.cls[Math.min(t.G - 1, Math.floor((my - t.y * s9) * c)) * t.G + Math.min(t.G - 1, Math.floor((mx - t.x * s9) * c))]; };
@@ -119,7 +144,7 @@ export function createStream(world, o) {
   const loadDetail = () => {
     detailP ??= import("./detail/draw.js").then((Dm) => {
       if (dead) return;
-      detail = Dm.createDetail({ root, phone, ground: (X, Y) => groundAt(X, Y), clsAt, frame: () => frame, frameF: () => F, half: () => half, ends: () => ends, look: () => W?.look?.facadeMats });
+      detail = Dm.createDetail({ root, phone, ground: (X, Y) => groundAt(X, Y), clsAt, frame: () => frame, frameF: () => F, half: () => half, ends: () => ends, look: () => W?.look?.facadeMats, kitTrees: () => LD && LD.streetTrees, kitLife: () => LD && LD.streetLife, kitHouses: () => LD && LD.streetHouses });
       farHooks();
     }).catch((e) => console.warn("game: street detail", e));
   };
@@ -164,7 +189,8 @@ export function createStream(world, o) {
     const geo = new BufferGeometry();
     geo.setAttribute("position", new BufferAttribute(pos, 3)); geo.setAttribute("normal", new BufferAttribute(nor, 3)); geo.setAttribute("color", new BufferAttribute(b.mesh.colors, 3));
     geo.setIndex(new BufferAttribute(b.mesh.indices, 1));
-    const mat = new MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0 });
+    if (t.cls) geo.setAttribute("lu", new BufferAttribute(landUse(t.cls, t.G, n - (t.G + 1) ** 2), 3)); // (divworld: the ground painted by its land use, ground.js)
+    const mat = groundMaterial(new MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0 }));
     const terr = new Mesh(geo, mat); terr.receiveShadow = !phone; g.add(terr);
     const out = (X, Y) => !edge || !sq(X + ox, Y + oy);
     // lines: roads, rail, rivers, canals (tunnels hidden)
@@ -187,7 +213,10 @@ export function createStream(world, o) {
     // trees and houses (z9 near): cheap shapes; the kit's are for the diorama
     // (the first `cap` outside the square and the landmark sites, picked in place: no copies, tiles stream while moving)
     const free = (X, Y) => out(X, Y) && !cut(x0 + X / M, y0 - Y / M); // (not inside a landmark site)
-    const cap = phone ? 2500 : 9000, pick = (src) => { const at = []; for (let i = 0; i + 4 < src.length && at.length < cap; i += 5) if (free(src[i], src[i + 1])) at.push(i); return at; };
+    // divworld: the regional life of a near z9 tile (its kit models; the plain shapes step aside for them)
+    const life = opts.near && t.z === 9 && LD ? LD.tile(g, t, key, opts.near, x0, y0, free) : null, skipHouse = life?.skipHouse, zone = life?.zone, movers = life?.movers || [];
+    if (life) mats.push(...life.mats);
+    const cap = phone ? 2500 : 9000, pick = (src, house = false) => { const at = []; for (let i = 0; i + 4 < src.length && at.length < cap; i += 5) if (free(src[i], src[i + 1]) && !(house && skipHouse?.has(i / 5)) && !(zone && !house && Math.hypot(src[i] - zone[0], -src[i + 1] - zone[1]) < zone[2])) at.push(i); return at; };
     const put = (geo0, src, at, f, grey = false) => {
       const cnt = at.length; if (!cnt) return;
       const m = masked(new MeshLambertMaterial(grey ? { color: "#a3a19c", transparent: true, opacity: 0 } : { vertexColors: true, transparent: true, opacity: 0 }), "inst"); mats.push(m); // (C14: none under a street tile)
@@ -202,11 +231,11 @@ export function createStream(world, o) {
       }
     };
     put(treeG, b.trees, pick(b.trees), (a, j) => tM.compose(tP.set(a[j], a[j + 2], -a[j + 1]), tQ.setFromAxisAngle(UP, j), tS.setScalar(a[j + 3])));
-    put(houseG, b.houses, pick(b.houses), (a, j) => tM.compose(tP.set(a[j], a[j + 2], -a[j + 1]), tQ.setFromAxisAngle(UP, -a[j + 4]), tS.set(Math.min(a[j + 3], 14), 4 + (j % 3) * 2, Math.min(a[j + 3], 14) * 0.8)), !!t.meta?.occupier_built); // (Hoàng Sa: built under the occupation, plain grey)
+    put(houseG, b.houses, pick(b.houses, true), (a, j) => tM.compose(tP.set(a[j], a[j + 2], -a[j + 1]), tQ.setFromAxisAngle(UP, -a[j + 4]), tS.set(Math.min(a[j + 3], 14), 4 + (j % 3) * 2, Math.min(a[j + 3], 14) * 0.8)), !!t.meta?.occupier_built); // (Hoàng Sa: built under the occupation, plain grey)
     free(b.trees, b.houses); for (const l of b.lines) free(l.pts); // (read: the instances and strips hold what is drawn)
     root.add(g);
     const old = tiles.get(key); if (old) old.died ??= now();
-    tiles.set(key + (old ? "#" + stats.builds : ""), { key, z: t.z, x0, y0, side: s, g, mats, born: now(), died: null, pos, G: t.G, ox, oy, trees: opts.trees, occ: t.meta?.occupied_since || null, cls: t.cls?.slice(), cG: Math.round(Math.sqrt(t.cls?.length || 0)) });
+    tiles.set(key + (old ? "#" + stats.builds : ""), { key, z: t.z, x0, y0, side: s, g, mats, born: now(), died: null, pos, G: t.G, ox, oy, trees: opts.trees, occ: t.meta?.occupied_since || null, cls: t.cls?.slice(), cG: Math.round(Math.sqrt(t.cls?.length || 0)), t: movers.length ? t : null, near: opts.near || null, movers }); // (divworld: the decoded tile only where traffic reads its lines: its line objects are the phone's heap)
     stats.builds++; stats.buildMs += performance.now() - c0;
   }
   const idle = globalThis.requestIdleCallback ? (f) => requestIdleCallback(f, { timeout: 400 }) : (f) => setTimeout(f, 16);
@@ -220,6 +249,7 @@ export function createStream(world, o) {
       // nearest first; one tile per idle slot (two when the slot is long)
       for (let k = 0; k < 2 && queue.length; k++) { const q = queue.shift(); build(q.key, q.t, q.opts); if (!dl || dl.timeRemaining() < 12) break; }
       stats.queued = queue.length;
+      o.kick?.(); // (the new tiles fade in: frames, even when the player stands still)
       if (queue.length) pump();
     });
   }
@@ -227,17 +257,22 @@ export function createStream(world, o) {
     busy = true;
     try {
       await attribution;
+      const [plx, ply] = F.toL((mx - frame.x) * M, (frame.y - my) * M), deep = half && Math.max(Math.abs(plx), Math.abs(ply)) < half + 560 - (LD ? LD.lifeR : phone ? 900 : 3000); // (divworld: the life zone wholly under the diorama: none planned)
+      if (how === "walk" && !clP && !deep) loadLife().then(again); // (the tiles near are built again with their life once it is in)
       const R = ringFor(phone, how), sel = K.select(mx, my, R), want = new Set(sel.map(({ z, x, y }) => `${z}/${x}/${y}`));
       // queued tiles no longer selected (the player moved on, a scene switch) are not built: their decoded data goes
       for (let i = queue.length - 1; i >= 0; i--) if (!want.has(queue[i].key)) queue.splice(i, 1);
       await Promise.all(sel.map(async ({ z, x, y, d }) => {
         const key = `${z}/${x}/${y}`, trees = z === 9 && d < R.treeRange, houses = z === 9 && d < R.houseRange;
         const have = [...tiles.values()].find((v) => v.key === key && v.died == null && !v.stale);
-        if (have && (have.trees || !trees)) return;
-        if (queue.some((q) => q.key === key)) return;
+        const lr = lifeR() / M, life = houses && lr > 0 && d < lr && !deep; // (divworld: the tile holds the player's life zone)
+        const moved = life && (!have?.near || Math.hypot(mx - have.near[0], my - have.near[1]) > lr / 2);
+        if (have && (have.trees || !trees) && !moved) return;
+        const qd = queue.find((q) => q.key === key);
+        if (qd) { if (life) qd.opts.near = [mx, my]; return; } // (still waiting: built with the life zone of now)
         const t = await K.getTile(z, x, y); stats.loads++;
         if (!t || dead) return;
-        queue.push({ key, t, opts: { trees, houses }, d });
+        queue.push({ key, t, opts: { trees, houses, near: life ? [mx, my] : null }, d });
       }));
       queue.sort((a, b) => a.d - b.d);
       // retire what is no longer selected once its area is covered by what replaced it (or at once if open sea)
@@ -245,6 +280,7 @@ export function createStream(world, o) {
       pump();
     } catch (e) { console.warn("game: country stream", e); }
     busy = false;
+    if (redo && !dead) { redo = false; select(mx, my, how); } // (life or a pack came in meanwhile)
   }
   function update(mx, my, how = "walk") {
     if (dead) return;
@@ -263,6 +299,8 @@ export function createStream(world, o) {
     }
     const [sx, sy] = [(mx - frame.x) * M, (frame.y - my) * M];
     sea.position.set(sx, -base - 0.6, -sy);
+    const dt = Math.min(0.1, tn - (lastTn ?? tn)); lastTn = tn;
+    if (LD) { for (const v of tiles.values()) if (v.movers.length && v.died == null && v.g.visible) LD.move(v, dt); LD.sea(mx, my, tn, how); }
     stats.tiles = tiles.size;
     if (tn - siteT > 0.5) { siteT = tn; sitesTick(mx, my, tn); }
     for (const s of S) {
@@ -272,6 +310,7 @@ export function createStream(world, o) {
       if (s.died != null && tn - s.died > FADE) { dropMesh(s.obj); s.obj = null; s.died = null; s.z = 0; }
     }
   }
+  let lastTn = null;
   /** Ground (m, less base) and the tile level it came from at frame metres: the diorama's own ground near its square
    * (the layer is pushed under it there), else the finest built tile; null = none yet. */
   function groundAt(X, Y) {
@@ -358,7 +397,8 @@ export function createStream(world, o) {
     g.traverse((n) => {
       if (!n.isMesh) return;
       if (n.isInstancedMesh) free(n.instanceMatrix.array);
-      if (n.geometry === treeG || n.geometry === houseG) return;
+      if (n.geometry.userData.painted) { n.geometry.dispose(); return; } // (divworld: its paints only are its own)
+      if (n.geometry === treeG || n.geometry === houseG || n.geometry.userData.shared) return;
       n.geometry.dispose(); free(n.geometry.index?.array); for (const a of Object.values(n.geometry.attributes)) free(a.array);
     });
   }
@@ -370,12 +410,12 @@ export function createStream(world, o) {
     detail?.dispose();
     root.traverse((n) => { if (n.isMesh) { n.geometry.dispose(); n.material.dispose?.(); } });
     for (const v of tiles.values()) v.mats.forEach((m) => m.dispose());
-    treeG.dispose(); houseG.dispose();
+    treeG.dispose(); houseG.dispose(); LD?.dispose();
     root.removeFromParent(); tiles.clear();
   }
   /** Move into another world's scene (a new scene was built with the same renderer). */
   function attach(w) { W = w; w?.scene.add(root); farHooks(); } // (null: let the released scene go, mode.release)
   /** Class colours over the manifest's ({2: "#e7b532"}: the paddies at harvest); tiles built from now on use them. */
   function setColors(c) { colors = { ...c }; if (palette) palette = { ...palette, ...colors }; }
-  return { update, heightAt, occupiedAt, classAt, setFrame, attach, setColors, dispose, stats, attribution, root, get detail() { return detail; }, get frame() { return frame; }, get F() { return F; } };
+  return { setStage, update, heightAt, occupiedAt, classAt, setFrame, attach, setColors, dispose, stats, attribution, root, get detail() { return detail; }, get frame() { return frame; }, get F() { return F; } };
 }

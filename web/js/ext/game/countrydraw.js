@@ -96,11 +96,11 @@ export function createLifeDraw(o) {
     seaAt = tn;
     // hulls within range; at night the lit squid boats far out too (their lamps on the horizon, no hull drawn)
     const ms = o.nowMs(), hr = ((ms / 3.6e6 + 7) % 24 + 24) % 24, night = hr >= 18 || hr < 5, R0 = phone ? 15 : 40;
-    const list = how === "air" ? [] : CL.planSea(env, mx, my, ms, { waterAt: night ? (x, y) => (Math.abs(x - mx) > R0 || Math.abs(y - my) > R0 ? true : o.waterAt(x, y)) : o.waterAt, range: night ? (phone ? 120 : 300) : R0 }), used = new Map(), F = o.frame(), base = o.base();
+    const list = how === "air" ? [] : CL.planSea(env, mx, my, ms, { waterAt: night ? (x, y) => (Math.abs(x - mx) > R0 || Math.abs(y - my) > R0 ? true : o.waterAt(x, y)) : o.waterAt, range: night ? (phone ? 50 : 100) : R0 }), used = new Map(), F = o.frame(), base = o.base();
     let nl = 0;
     for (const v of list) {
       if (Math.abs(v.mx - mx) > R0 || Math.abs(v.my - my) > R0) { // (far: its light only)
-        if (v.light && nl < 64) { const X = (v.mx - F.x) * M, Y = (F.y - v.my) * M; lamps.setMatrixAt(nl++, tM.compose(tP.set(X, -base + 6, -Y), tQ.identity(), tS.setScalar(Math.min(40, Math.hypot(v.mx - mx, v.my - my) * 0.12 + 1)))); }
+        if (v.light && nl < 64) { const X = (v.mx - F.x) * M, Y = (F.y - v.my) * M; lamps.setMatrixAt(nl++, tM.compose(tP.set(X, -base + 6, -Y), tQ.identity(), tS.setScalar(Math.min(60, Math.hypot(v.mx - mx, v.my - my) * 0.35 + 2)))); }
         continue;
       }
       let pool = pools.get(v.model);

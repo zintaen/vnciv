@@ -1,23 +1,16 @@
 import { loadMore } from "../i18n.js";
+import { MODULES, LATE } from "./list.js";
 
-// Extension loader. Each entry is a folder under web/js/ext/ whose index.js exports install(app) (sync or async).
-// `app` is the API object built in main.js (also window.__app). A missing folder is fine: it is reported with
-// console.info and skipped, so an extension can be left out without breaking the app. A failing install() is logged
-// as an error and does not stop the others. Modules are fetched in parallel and installed in list order.
-// layers/: static map layers (roads, rail, ports, forts, wonders, trade routes) and their toggles.
-// Feature extensions (communes, everyday places, environment, society): a missing folder is skipped.
-const MODULES = ["./basemap/index.js", "./intro/index.js", "./cityView/index.js", "./advisors/index.js", "./layers/index.js", "./communes/index.js", "./poi/index.js",
-  "./environment/index.js", "./society/index.js", "./motion/index.js", "./traffic/index.js", "./flows/index.js",
-  "./daynight/index.js", "./tour/index.js",
-  "./geo/index.js", "./islands2d/index.js", "./water2d/index.js", "./living/index.js", "./atmos/index.js", "./land/index.js", "./now/index.js", "./sky/index.js", "./world/index.js", "./twofive/index.js", "./street/index.js", "./people/index.js", "./regions/index.js", "./wildlife/index.js",
-  "./flora/index.js", "./sacred/index.js", "./livelihood/index.js", "./nature/index.js", // N1–N4: switches only; code and data load when one is on
-  "./story/index.js", "./hexlife/index.js",
-  "./explore/index.js", "./notebook/index.js", "./tableview/index.js", "./home/index.js", "./guide/index.js", "./timeseek/index.js", "./video/index.js", "./analysis/index.js", "./npc/index.js",
-  "./h3/index.js", "./game/index.js"]; // the detailed grid (phase I-3): off by default, loads nothing until switched on
-// Not needed for the first screens (opt-in: the detailed grid is off by default, the role-play mode is a menu item):
-// fetched only once the rest is installed and the page is idle, so they don't compete with the first load. A link
-// that names one (#layers=…h3, h3t=…, game=…) loads it with the rest; keys of a late module wait in the hash meanwhile.
-const LATE = { "./h3/index.js": /[#&](layers=[^&]*\bh3\b|h3t=)/, "./game/index.js": /[#&]game=/ };
+// Extension loader. Each entry is a folder under web/js/ext/ whose index.js exports install(app) (sync or async) and
+// whose manifest.json gives its install order ("order") and, for a late one, "late" (below). ext/list.js is generated
+// from the manifests (tools/regen.py): adding an extension edits no shared file. `app` is the API object built in
+// main.js (also window.__app). A missing folder is fine: it is reported with console.info and skipped, so an extension
+// can be left out without breaking the app. A failing install() is logged as an error and does not stop the others.
+// Modules are fetched in parallel and installed in list order.
+// Late modules (manifest "late": a hash pattern) are not needed for the first screens (opt-in: the detailed grid is off
+// by default, the role-play mode is a menu item): fetched only once the rest is installed and the page is idle, so they
+// don't compete with the first load. A link that matches the pattern (#layers=…h3, h3t=…, game=…) loads it with the
+// rest; keys of a late module wait in the hash meanwhile.
 
 export async function installExtensions(app, list = MODULES, done = null) {
   const hash = typeof location === "undefined" ? "" : location.hash.replace(/%2C/gi, ","); // (the app writes layers=a%2Cb)

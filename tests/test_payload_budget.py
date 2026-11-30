@@ -2,7 +2,7 @@
 
 * first paint: index.html, the stylesheets and font it links, js/app/boot.js and main.js's static module tree (the
   Vietnamese dictionary included: the default language) and the six data files boot.js asks for;
-* startup extensions: every ext/ module installed after the first frame (ext/index.js MODULES less LATE) and the rest
+* startup extensions: every ext/ module installed after the first frame (ext/list.js MODULES less LATE) and the rest
   of the Vietnamese dictionary (i18n/vi-more.js);
 * per feature (lazy): each ext/<name> with everything it can import (static and literal dynamic imports), less what
   the first paint and the startup extensions already loaded;
@@ -153,7 +153,7 @@ class Payload:
         boot = re.search(r"BOOT = \[(.*?)\]", (js / "app/boot.js").read_text()).group(1)
         self.first_data = [data(n.removeprefix("data/")) for n in re.findall(r'"([^"]+)"', boot)]
         self.first_paint = kb(self.first) + kb([WEB / "index.html", *(WEB / h for h in links)]) + kb(self.first_data)
-        idx = (js / "ext/index.js").read_text()
+        idx = (js / "ext/list.js").read_text()  # (generated from the manifests: tools/regen.py)
         mods = re.findall(r'"\./([a-zA-Z0-9]+)/index\.js"', re.search(r"const MODULES = \[(.*?)\];", idx, re.S).group(1))
         late = set(re.findall(r'"\./([a-zA-Z0-9]+)/index\.js":', re.search(r"const LATE = \{(.*?)\};", idx, re.S).group(1)))
         startup = closure([js / f"ext/{m}/index.js" for m in mods if m not in late] + [js / "i18n/vi-more.js"]) - self.first

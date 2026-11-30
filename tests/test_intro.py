@@ -18,7 +18,7 @@ class TestIntro(unittest.TestCase):
         self.node("web/js/ext/daynight/sun.test.mjs")
 
     def test_registered(self):
-        self.assertIn('"./intro/index.js"', (ROOT / "web/js/ext/index.js").read_text())
+        self.assertIn('"./intro/index.js"', (ROOT / "web/js/ext/list.js").read_text())
         self.assertIn('"vi-intro"', "".join((ROOT / "web/js/i18n" / f).read_text() for f in ("vi-core.js", "vi-more.js")))
 
 

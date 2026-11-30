@@ -164,7 +164,7 @@ class NowExt(unittest.TestCase):
         self.assertIn("loadFeed", src)
         self.assertIn('default: false', src)
         self.assertNotIn("X-API-Key", src)  # the OpenAQ key stays in the workflow
-        self.assertIn('"./now/index.js"', (ROOT / "web/js/ext/index.js").read_text())
+        self.assertIn('"./now/index.js"', (ROOT / "web/js/ext/list.js").read_text())
         self.assertIn('"vi-now": nowDict', "".join((ROOT / "web/js/i18n" / f).read_text() for f in ("vi-core.js", "vi-more.js")))
 
     def test_csp(self):

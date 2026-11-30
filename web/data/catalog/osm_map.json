@@ -1,0 +1,1573 @@
+{
+ "version": 1,
+ "generated_by": "hand-written data (the stream osmfull); read by pipeline/build/osm_full.py (ingestion, coverage) and pipeline/build/game_streets.py (street tiles)",
+ "sources": [
+  "h3_osm_vietnam"
+ ],
+ "rules": [
+  "One OpenStreetMap object → one family: the first family whose 'when' holds (any clause; a clause holds when every key matches: a value, a list of values, or '*' = any value except 'no').",
+  "Archetype: the family's 'by' tables in order (a tag's value, case-insensitive; 'prefix': true matches the value's start; a species value also tries its genus, its first word), else the family's 'arch'. null = a surface or a line, not an entity (core/roads, core/space draw it).",
+  "A tree (or tree row) whose tags name no species takes no archetype here: its position is measured, its species is the fill rule's (catalog/infer.json f.species_region).",
+  "Ids are catalog ids (web/data/catalog/<domain>.json, domain.class.kind). Ids in 'pending' are not in the catalog yet: the catalog owner adds the archetype and its model; until then the street tiles draw the family's stand-in shape (game_streets.py STAND_IN).",
+  "Every family keeps all its tags in the store (data/interim/osmfull/osm.sqlite); 'keys' lists those the 3D and the coverage read."
+ ],
+ "families": [
+  {
+   "id": "building_part",
+   "when": [
+    {
+     "building:part": "*"
+    }
+   ],
+   "arch": null,
+   "keys": [
+    "building:part",
+    "height",
+    "min_height",
+    "building:levels",
+    "building:min_level",
+    "roof:shape",
+    "roof:colour",
+    "roof:material",
+    "roof:height",
+    "roof:levels",
+    "building:colour",
+    "building:material"
+   ]
+  },
+  {
+   "id": "building",
+   "when": [
+    {
+     "building": "*"
+    }
+   ],
+   "arch": "building.house.tube_new",
+   "keys": [
+    "building",
+    "height",
+    "min_height",
+    "building:levels",
+    "building:min_level",
+    "roof:shape",
+    "roof:colour",
+    "roof:material",
+    "roof:height",
+    "roof:levels",
+    "roof:orientation",
+    "building:colour",
+    "building:material",
+    "building:use",
+    "amenity",
+    "shop",
+    "religion",
+    "denomination",
+    "historic",
+    "name"
+   ],
+   "by": [
+    {
+     "key": "religion",
+     "map": {
+      "buddhist": "building.worship.pagoda_small",
+      "christian": "building.worship.church_small",
+      "caodaism": "building.worship.caodai_temple",
+      "muslim": "building.worship.mosque_small",
+      "hindu": "building.worship.hindu_gopuram"
+     }
+    },
+    {
+     "key": "building",
+     "map": {
+      "pagoda": "building.worship.pagoda_small",
+      "temple": "building.worship.temple_hall",
+      "shrine": "building.worship.shrine_small",
+      "church": "building.worship.church_small",
+      "cathedral": "building.worship.church_parish",
+      "chapel": "building.worship.church_small",
+      "mosque": "building.worship.mosque_small",
+      "hut": "building.hut.choi_vit",
+      "cabin": "building.hut.choi_vit",
+      "stilt_house": "building.house.stilt",
+      "farm": "building.house.ba_gian",
+      "house": "building.house.cap4",
+      "detached": "building.house.cap4",
+      "semidetached_house": "building.house.tube_new",
+      "terrace": "building.house.tube_new",
+      "residential": "building.house.tube_new",
+      "apartments": "building.house.tube_new",
+      "lighthouse": "building.heritage.lighthouse"
+     }
+    }
+   ]
+  },
+  {
+   "id": "tree",
+   "when": [
+    {
+     "natural": "tree"
+    }
+   ],
+   "arch": null,
+   "keys": [
+    "species",
+    "genus",
+    "species:vi",
+    "species:en",
+    "taxon",
+    "leaf_type",
+    "leaf_cycle",
+    "height",
+    "circumference",
+    "diameter_crown",
+    "denotation",
+    "name"
+   ],
+   "by": [
+    {
+     "key": "species",
+     "ref": "tree_species"
+    },
+    {
+     "key": "genus",
+     "ref": "tree_species"
+    },
+    {
+     "key": "taxon",
+     "ref": "tree_species"
+    },
+    {
+     "key": "species:vi",
+     "ref": "tree_vi"
+    },
+    {
+     "key": "name",
+     "ref": "tree_vi"
+    },
+    {
+     "key": "leaf_type",
+     "map": {
+      "needleleaved": "flora.tree.tree_thong",
+      "palm": "flora.tree.palm_coconut"
+     }
+    }
+   ]
+  },
+  {
+   "id": "tree_row",
+   "when": [
+    {
+     "natural": "tree_row"
+    }
+   ],
+   "arch": null,
+   "keys": [
+    "species",
+    "genus",
+    "species:vi",
+    "leaf_type",
+    "leaf_cycle"
+   ],
+   "by": [
+    {
+     "key": "species",
+     "ref": "tree_species"
+    },
+    {
+     "key": "genus",
+     "ref": "tree_species"
+    },
+    {
+     "key": "species:vi",
+     "ref": "tree_vi"
+    },
+    {
+     "key": "leaf_type",
+     "map": {
+      "needleleaved": "flora.tree.tree_thong",
+      "palm": "flora.tree.palm_coconut"
+     }
+    }
+   ]
+  },
+  {
+   "id": "lamp",
+   "when": [
+    {
+     "highway": "street_lamp"
+    },
+    {
+     "man_made": "street_lamp"
+    }
+   ],
+   "arch": "prop.street.street_lamp",
+   "keys": [
+    "lamp_type",
+    "lamp_mount",
+    "light:count",
+    "height",
+    "support",
+    "ref"
+   ]
+  },
+  {
+   "id": "signal",
+   "when": [
+    {
+     "highway": "traffic_signals"
+    },
+    {
+     "crossing": "traffic_signals",
+     "highway": "crossing"
+    }
+   ],
+   "arch": "prop.street.traffic_light",
+   "keys": [
+    "traffic_signals",
+    "traffic_signals:direction",
+    "button_operated",
+    "crossing"
+   ]
+  },
+  {
+   "id": "crossing",
+   "when": [
+    {
+     "highway": "crossing"
+    },
+    {
+     "footway": "crossing"
+    },
+    {
+     "railway": [
+      "crossing",
+      "level_crossing"
+     ]
+    }
+   ],
+   "arch": null,
+   "keys": [
+    "crossing",
+    "crossing:markings",
+    "crossing_ref",
+    "railway"
+   ]
+  },
+  {
+   "id": "sign",
+   "when": [
+    {
+     "traffic_sign": "*"
+    },
+    {
+     "highway": [
+      "stop",
+      "give_way",
+      "speed_camera"
+     ]
+    }
+   ],
+   "arch": "prop.sign.post_plate",
+   "keys": [
+    "traffic_sign",
+    "traffic_sign:direction",
+    "direction",
+    "maxspeed",
+    "highway"
+   ],
+   "by": [
+    {
+     "key": "highway",
+     "map": {
+      "stop": "prop.sign.prohibit",
+      "give_way": "prop.sign.warn"
+     }
+    },
+    {
+     "key": "traffic_sign",
+     "prefix": true,
+     "map": {
+      "VN:P.102": "prop.sign.noentry",
+      "VN:P": "prop.sign.prohibit",
+      "VN:W": "prop.sign.warn",
+      "VN:R": "prop.sign.mandatory",
+      "VN:I": "prop.sign.indicate",
+      "VN:S": "prop.sign.post_plate",
+      "city_limit": "prop.sign.indicate",
+      "maxspeed": "prop.sign.prohibit"
+     }
+    }
+   ]
+  },
+  {
+   "id": "bus_stop",
+   "when": [
+    {
+     "highway": "bus_stop"
+    },
+    {
+     "public_transport": "platform",
+     "bus": "yes"
+    },
+    {
+     "amenity": "bus_station"
+    }
+   ],
+   "arch": "prop.street.bus_stop",
+   "keys": [
+    "shelter",
+    "bench",
+    "bin",
+    "lit",
+    "route_ref",
+    "name",
+    "ref"
+   ],
+   "by": [
+    {
+     "key": "shelter",
+     "map": {
+      "yes": "prop.street.bus_shelter"
+     }
+    }
+   ]
+  },
+  {
+   "id": "shelter",
+   "when": [
+    {
+     "amenity": "shelter"
+    }
+   ],
+   "arch": "prop.street.bus_shelter",
+   "keys": [
+    "shelter_type"
+   ]
+  },
+  {
+   "id": "bench",
+   "when": [
+    {
+     "amenity": "bench"
+    },
+    {
+     "leisure": "picnic_table"
+    }
+   ],
+   "arch": "prop.street.bench",
+   "keys": [
+    "backrest",
+    "material",
+    "seats",
+    "direction"
+   ]
+  },
+  {
+   "id": "bin",
+   "when": [
+    {
+     "amenity": [
+      "waste_basket",
+      "waste_disposal",
+      "recycling"
+     ]
+    }
+   ],
+   "arch": "prop.street.waste_bin",
+   "keys": [
+    "recycling_type",
+    "waste"
+   ]
+  },
+  {
+   "id": "hydrant",
+   "when": [
+    {
+     "emergency": [
+      "fire_hydrant",
+      "fire_extinguisher"
+     ]
+    }
+   ],
+   "arch": "prop.street.hydrant",
+   "keys": [
+    "fire_hydrant:type",
+    "colour"
+   ]
+  },
+  {
+   "id": "power_line",
+   "when": [
+    {
+     "power": [
+      "line",
+      "minor_line",
+      "cable"
+     ]
+    }
+   ],
+   "arch": "prop.power.line",
+   "keys": [
+    "power",
+    "voltage",
+    "cables",
+    "wires",
+    "circuits",
+    "location",
+    "layer"
+   ]
+  },
+  {
+   "id": "power_pole",
+   "when": [
+    {
+     "power": [
+      "pole",
+      "tower",
+      "portal",
+      "terminal",
+      "catenary_mast"
+     ]
+    }
+   ],
+   "arch": "prop.power.pole",
+   "keys": [
+    "power",
+    "transformer",
+    "material",
+    "height",
+    "structure",
+    "design",
+    "line_attachment"
+   ],
+   "by": [
+    {
+     "key": "transformer",
+     "map": {
+      "distribution": "prop.street.pole_transformer",
+      "yes": "prop.street.pole_transformer"
+     }
+    },
+    {
+     "key": "power",
+     "map": {
+      "tower": "prop.power.tower",
+      "portal": "prop.power.tower"
+     }
+    }
+   ]
+  },
+  {
+   "id": "power_site",
+   "when": [
+    {
+     "power": [
+      "substation",
+      "transformer",
+      "plant",
+      "generator",
+      "switch"
+     ]
+    }
+   ],
+   "arch": "prop.power.transformer_box",
+   "keys": [
+    "power",
+    "substation",
+    "voltage",
+    "generator:source",
+    "plant:source"
+   ]
+  },
+  {
+   "id": "worship",
+   "when": [
+    {
+     "amenity": "place_of_worship"
+    }
+   ],
+   "arch": "building.worship.shrine_small",
+   "keys": [
+    "religion",
+    "denomination",
+    "name",
+    "wikidata",
+    "heritage",
+    "building"
+   ],
+   "by": [
+    {
+     "key": "denomination",
+     "map": {
+      "theravada": "building.worship.khmer_vihara",
+      "catholic": "building.worship.church_parish",
+      "roman_catholic": "building.worship.church_parish",
+      "protestant": "building.worship.church_small",
+      "evangelical": "building.worship.church_small"
+     }
+    },
+    {
+     "key": "religion",
+     "map": {
+      "buddhist": "building.worship.pagoda_small",
+      "christian": "building.worship.church_small",
+      "caodaism": "building.worship.caodai_temple",
+      "muslim": "building.worship.mosque_small",
+      "hindu": "building.worship.hindu_gopuram",
+      "vietnamese_folk": "building.worship.temple_hall",
+      "ancestral_worship": "building.worship.family_hall",
+      "taoist": "building.worship.temple_hall",
+      "confucian": "building.worship.temple_hall",
+      "multifaith": "building.worship.temple_hall"
+     }
+    }
+   ]
+  },
+  {
+   "id": "food",
+   "when": [
+    {
+     "amenity": [
+      "restaurant",
+      "cafe",
+      "fast_food",
+      "food_court",
+      "bar",
+      "pub",
+      "ice_cream",
+      "biergarten"
+     ]
+    }
+   ],
+   "arch": "prop.shopfront.restaurant",
+   "keys": [
+    "amenity",
+    "cuisine",
+    "name",
+    "opening_hours",
+    "outdoor_seating",
+    "diet:vegetarian"
+   ],
+   "by": [
+    {
+     "key": "cuisine",
+     "prefix": true,
+     "map": {
+      "noodle": "prop.stall.pho_stall",
+      "pho": "prop.stall.pho_stall",
+      "vietnamese_noodle": "prop.stall.pho_stall",
+      "bun": "prop.stall.bun",
+      "coffee_shop": "prop.stall.coffee",
+      "coffee": "prop.stall.coffee",
+      "sandwich": "prop.stall.banhmi",
+      "banh_mi": "prop.stall.banhmi",
+      "bubble_tea": "prop.stall.tra_da",
+      "tea": "prop.stall.tra_da",
+      "juice": "prop.stall.nuocmia",
+      "dessert": "prop.stall.che",
+      "barbecue": "prop.stall.grill",
+      "grill": "prop.stall.grill",
+      "seafood": "prop.shopfront.seafood",
+      "hot_pot": "prop.shopfront.restaurant",
+      "vegetarian": "prop.shopfront.restaurant"
+     }
+    },
+    {
+     "key": "amenity",
+     "map": {
+      "cafe": "prop.stall.coffee",
+      "bar": "prop.shopfront.bar",
+      "pub": "prop.shopfront.bar",
+      "biergarten": "prop.shopfront.bar",
+      "ice_cream": "prop.stall.che",
+      "fast_food": "prop.shopfront.fast_food"
+     }
+    }
+   ]
+  },
+  {
+   "id": "market",
+   "when": [
+    {
+     "amenity": "marketplace"
+    }
+   ],
+   "arch": "prop.stall.market_stall",
+   "keys": [
+    "name",
+    "opening_hours",
+    "market"
+   ]
+  },
+  {
+   "id": "shop",
+   "when": [
+    {
+     "shop": "*"
+    }
+   ],
+   "arch": "prop.shopfront.general",
+   "keys": [
+    "shop",
+    "name",
+    "brand",
+    "opening_hours",
+    "trade",
+    "craft"
+   ],
+   "by": [
+    {
+     "key": "shop",
+     "map": {
+      "convenience": "prop.shopfront.convenience",
+      "supermarket": "prop.shopfront.supermarket",
+      "mall": "prop.shopfront.supermarket",
+      "department_store": "prop.shopfront.supermarket",
+      "clothes": "prop.shopfront.clothes",
+      "fashion": "prop.shopfront.clothes",
+      "tailor": "prop.shopfront.clothes",
+      "shoes": "prop.shopfront.clothes",
+      "mobile_phone": "prop.shopfront.electronics",
+      "electronics": "prop.shopfront.electronics",
+      "computer": "prop.shopfront.electronics",
+      "motorcycle": "prop.shopfront.motorbike",
+      "motorcycle_repair": "prop.street_trade.repair_bike",
+      "bicycle": "prop.shopfront.motorbike",
+      "car_repair": "prop.shopfront.motorbike",
+      "tyres": "prop.street_trade.repair_bike",
+      "hairdresser": "prop.shopfront.hairdresser",
+      "beauty": "prop.shopfront.hairdresser",
+      "bakery": "prop.stall.banhmi",
+      "florist": "prop.stall.tet_flowers",
+      "greengrocer": "prop.stall.fruit",
+      "fruit": "prop.stall.fruit",
+      "seafood": "prop.shopfront.seafood",
+      "butcher": "prop.shopfront.food",
+      "rice": "prop.shopfront.food",
+      "food": "prop.shopfront.food",
+      "alcohol": "prop.shopfront.food",
+      "beverages": "prop.shopfront.food",
+      "tea": "prop.stall.tra_da",
+      "coffee": "prop.stall.coffee",
+      "pharmacy": "prop.shopfront.pharmacy",
+      "chemist": "prop.shopfront.pharmacy",
+      "medical_supply": "prop.shopfront.pharmacy",
+      "hardware": "prop.shopfront.hardware",
+      "doityourself": "prop.shopfront.hardware",
+      "building_materials": "prop.shopfront.hardware",
+      "paint": "prop.shopfront.hardware",
+      "furniture": "prop.shopfront.hardware",
+      "gold": "prop.shopfront.jewelry",
+      "jewelry": "prop.shopfront.jewelry",
+      "pawnbroker": "prop.shopfront.jewelry",
+      "books": "prop.shopfront.books",
+      "stationery": "prop.shopfront.books",
+      "copyshop": "prop.shopfront.books",
+      "lottery": "prop.street_trade.stand_lottery",
+      "car": "prop.shopfront.showroom",
+      "optician": "prop.shopfront.general",
+      "laundry": "prop.shopfront.general",
+      "travel_agency": "prop.shopfront.general"
+     }
+    }
+   ]
+  },
+  {
+   "id": "amenity",
+   "when": [
+    {
+     "amenity": "*"
+    },
+    {
+     "office": "*"
+    },
+    {
+     "craft": "*"
+    },
+    {
+     "healthcare": "*"
+    }
+   ],
+   "arch": "prop.shopfront.general",
+   "keys": [
+    "amenity",
+    "office",
+    "craft",
+    "healthcare",
+    "name",
+    "opening_hours",
+    "operator",
+    "brand"
+   ],
+   "by": [
+    {
+     "key": "amenity",
+     "map": {
+      "pharmacy": "prop.shopfront.pharmacy",
+      "bank": "prop.shopfront.bank",
+      "atm": "prop.street.atm",
+      "fuel": "prop.shopfront.fuel",
+      "parking": null,
+      "motorcycle_parking": "prop.street_trade.moto_parking_row",
+      "school": null,
+      "kindergarten": null,
+      "university": null,
+      "college": null,
+      "hospital": null,
+      "clinic": "prop.shopfront.pharmacy",
+      "doctors": "prop.shopfront.pharmacy",
+      "dentist": "prop.shopfront.pharmacy",
+      "post_office": "prop.shopfront.general",
+      "police": null,
+      "townhall": null,
+      "community_centre": null,
+      "toilets": "prop.street.toilet",
+      "drinking_water": "prop.culture.gieng_lang",
+      "water_point": "prop.culture.gieng_lang",
+      "telephone": null,
+      "vending_machine": "prop.street.vending",
+      "charging_station": "prop.street.vending",
+      "karaoke_box": "prop.street_trade.speaker_karaoke",
+      "grave_yard": null
+     }
+    },
+    {
+     "key": "craft",
+     "map": {
+      "blacksmith": "prop.craft.anvil",
+      "pottery": "prop.craft.kiln",
+      "carpenter": "prop.craft.workbench",
+      "weaver": "prop.craft.loom",
+      "distillery": "prop.craft.still",
+      "stonemason": "prop.craft.stone_block",
+      "basket_maker": "prop.craft.basket_pile"
+     }
+    }
+   ]
+  },
+  {
+   "id": "heritage",
+   "when": [
+    {
+     "historic": "*"
+    },
+    {
+     "tourism": [
+      "attraction",
+      "museum",
+      "viewpoint",
+      "artwork",
+      "gallery",
+      "zoo",
+      "theme_park"
+     ]
+    }
+   ],
+   "arch": null,
+   "keys": [
+    "historic",
+    "tourism",
+    "name",
+    "wikidata",
+    "heritage",
+    "memorial",
+    "artwork_type"
+   ],
+   "by": [
+    {
+     "key": "historic",
+     "map": {
+      "wayside_shrine": "building.worship.shrine_small",
+      "memorial": "prop.culture.long_den",
+      "tomb": "building.heritage.royal_tomb",
+      "city_gate": "building.heritage.cong_lang",
+      "gate": "building.heritage.cong_lang"
+     }
+    }
+   ]
+  },
+  {
+   "id": "barrier",
+   "when": [
+    {
+     "barrier": "*"
+    }
+   ],
+   "arch": "prop.barrier.wall",
+   "keys": [
+    "barrier",
+    "fence_type",
+    "material",
+    "height",
+    "wall",
+    "access",
+    "colour"
+   ],
+   "by": [
+    {
+     "key": "fence_type",
+     "map": {
+      "bamboo": "prop.culture.hang_rao_tre",
+      "wood": "prop.culture.hang_rao_tre"
+     }
+    },
+    {
+     "key": "barrier",
+     "map": {
+      "wall": "prop.barrier.wall",
+      "city_wall": "prop.barrier.wall",
+      "retaining_wall": "prop.barrier.wall",
+      "fence": "prop.barrier.fence",
+      "railing": "prop.barrier.fence",
+      "guard_rail": "prop.barrier.guard_rail",
+      "hedge": "flora.tree.bamboo_clump",
+      "gate": "prop.barrier.gate",
+      "lift_gate": "prop.barrier.gate",
+      "swing_gate": "prop.barrier.gate",
+      "sliding_gate": "prop.barrier.gate",
+      "entrance": "prop.barrier.gate",
+      "bollard": "prop.barrier.bollard",
+      "block": "prop.barrier.bollard",
+      "kerb": null,
+      "toll_booth": "prop.barrier.gate",
+      "border_control": null
+     }
+    }
+   ]
+  },
+  {
+   "id": "road",
+   "when": [
+    {
+     "highway": [
+      "motorway",
+      "trunk",
+      "primary",
+      "secondary",
+      "tertiary",
+      "unclassified",
+      "residential",
+      "living_street",
+      "service",
+      "road",
+      "motorway_link",
+      "trunk_link",
+      "primary_link",
+      "secondary_link",
+      "tertiary_link",
+      "pedestrian",
+      "track",
+      "footway",
+      "path",
+      "cycleway",
+      "steps",
+      "bridleway"
+     ]
+    }
+   ],
+   "arch": null,
+   "keys": [
+    "highway",
+    "name",
+    "ref",
+    "lanes",
+    "lanes:forward",
+    "lanes:backward",
+    "turn:lanes",
+    "turn:lanes:forward",
+    "turn:lanes:backward",
+    "width",
+    "est_width",
+    "surface",
+    "smoothness",
+    "sidewalk",
+    "sidewalk:left",
+    "sidewalk:right",
+    "sidewalk:both",
+    "cycleway",
+    "cycleway:left",
+    "cycleway:right",
+    "lit",
+    "bridge",
+    "tunnel",
+    "layer",
+    "maxspeed",
+    "maxspeed:motorcycle",
+    "oneway",
+    "oneway:motorcycle",
+    "junction",
+    "motorcycle",
+    "motor_vehicle",
+    "access",
+    "parking:lane",
+    "parking:both",
+    "service",
+    "footway",
+    "embankment",
+    "covered"
+   ]
+  },
+  {
+   "id": "railway",
+   "when": [
+    {
+     "railway": [
+      "rail",
+      "subway",
+      "light_rail",
+      "monorail",
+      "tram",
+      "narrow_gauge",
+      "platform",
+      "station",
+      "halt"
+     ]
+    }
+   ],
+   "arch": null,
+   "keys": [
+    "railway",
+    "gauge",
+    "electrified",
+    "bridge",
+    "tunnel",
+    "layer",
+    "service",
+    "usage",
+    "name"
+   ]
+  },
+  {
+   "id": "water",
+   "when": [
+    {
+     "natural": "water"
+    },
+    {
+     "waterway": [
+      "riverbank",
+      "dock",
+      "canal",
+      "river",
+      "stream",
+      "ditch",
+      "drain",
+      "brook",
+      "tidal_channel",
+      "dam",
+      "weir",
+      "lock_gate"
+     ]
+    },
+    {
+     "water": "*"
+    },
+    {
+     "natural": [
+      "wetland",
+      "bay",
+      "strait"
+     ]
+    }
+   ],
+   "arch": null,
+   "keys": [
+    "natural",
+    "waterway",
+    "water",
+    "width",
+    "est_width",
+    "intermittent",
+    "tidal",
+    "wetland",
+    "salt",
+    "boat",
+    "name"
+   ],
+   "by": [
+    {
+     "key": "wetland",
+     "map": {
+      "mangrove": "flora.tree.mangrove_clump"
+     }
+    },
+    {
+     "key": "water",
+     "map": {
+      "pond": "structure.aquaculture.fish_pond",
+      "fishpond": "structure.aquaculture.fish_pond",
+      "lotus_pond": "flora.water.lotus_pond",
+      "reservoir": null
+     }
+    }
+   ]
+  },
+  {
+   "id": "landuse",
+   "when": [
+    {
+     "landuse": "*"
+    },
+    {
+     "landcover": "*"
+    },
+    {
+     "natural": [
+      "wood",
+      "scrub",
+      "grassland",
+      "heath",
+      "sand",
+      "beach",
+      "bare_rock",
+      "scree",
+      "cliff",
+      "peak",
+      "cave_entrance",
+      "rock",
+      "shingle",
+      "mud"
+     ]
+    },
+    {
+     "leisure": [
+      "park",
+      "garden",
+      "pitch",
+      "playground",
+      "golf_course",
+      "sports_centre",
+      "nature_reserve"
+     ]
+    },
+    {
+     "place": "islet"
+    }
+   ],
+   "arch": null,
+   "keys": [
+    "landuse",
+    "landcover",
+    "natural",
+    "leisure",
+    "crop",
+    "trees",
+    "produce",
+    "leaf_type",
+    "leaf_cycle",
+    "religion",
+    "cemetery",
+    "plant",
+    "orchard",
+    "irrigated"
+   ],
+   "by": [
+    {
+     "key": "trees",
+     "map": {
+      "banana_plants": "flora.crop.banana_plant",
+      "coffee_plants": "flora.crop.coffee_shrub",
+      "tea_plants": "flora.crop.tea_bush_row",
+      "rubber_trees": "flora.crop.rubber_tree_row",
+      "coconut_palms": "flora.tree.palm_coconut",
+      "oil_palms": "flora.tree.palm_areca",
+      "areca_palms": "flora.tree.palm_areca",
+      "pitaya_plants": "flora.crop.crop_dragonfruit",
+      "dragon_fruit": "flora.crop.crop_dragonfruit",
+      "pepper_plants": "flora.crop.crop_pepper",
+      "mango_trees": "flora.crop.crop_fruit_orchard",
+      "longan_trees": "flora.crop.crop_fruit_orchard",
+      "lychee_trees": "flora.crop.crop_fruit_orchard_red",
+      "citrus_trees": "flora.crop.crop_fruit_orchard_yellow",
+      "orange_trees": "flora.crop.crop_fruit_orchard_yellow",
+      "cashew_trees": "flora.crop.crop_fruit_orchard",
+      "pine_trees": "flora.forest.forest_pine",
+      "acacia_trees": "flora.forest.plantation_acacia",
+      "eucalyptus_trees": "flora.forest.plantation_acacia"
+     }
+    },
+    {
+     "key": "crop",
+     "map": {
+      "rice": "flora.crop.rice_paddy_patch_green",
+      "paddy": "flora.crop.rice_paddy_patch_green",
+      "maize": "flora.crop.crop_maize",
+      "corn": "flora.crop.crop_maize",
+      "cassava": "flora.crop.crop_cassava",
+      "sugarcane": "flora.crop.sugarcane_clump",
+      "vegetables": "flora.crop.crop_vegetables",
+      "tea": "flora.crop.tea_bush_row",
+      "coffee": "flora.crop.coffee_shrub"
+     }
+    },
+    {
+     "key": "produce",
+     "prefix": true,
+     "map": {
+      "shrimp": "structure.aquaculture.shrimp_pond",
+      "prawn": "structure.aquaculture.shrimp_pond",
+      "fish": "structure.aquaculture.fish_pond",
+      "salt": "structure.aquaculture.salt_field",
+      "oyster": "structure.aquaculture.lagoon_stakes",
+      "clam": "structure.aquaculture.lagoon_stakes"
+     }
+    },
+    {
+     "key": "leaf_type",
+     "map": {
+      "needleleaved": "flora.forest.forest_pine",
+      "broadleaved": "flora.forest.forest_evergreen",
+      "mixed": "flora.forest.forest_evergreen"
+     }
+    },
+    {
+     "key": "landuse",
+     "map": {
+      "paddy": "flora.crop.rice_paddy_patch_green",
+      "rice_field": "flora.crop.rice_paddy_patch_green",
+      "farmland": "flora.crop.crop_vegetables",
+      "allotments": "flora.crop.crop_vegetables",
+      "greenhouse_horticulture": "flora.crop.crop_vegetables",
+      "orchard": "flora.crop.crop_fruit_orchard",
+      "plantation": "flora.crop.rubber_tree_row",
+      "vineyard": "flora.crop.crop_fruit_orchard",
+      "aquaculture": "structure.aquaculture.fish_pond",
+      "salt_pond": "structure.aquaculture.salt_field",
+      "basin": "structure.aquaculture.fish_pond",
+      "forest": "flora.forest.forest_evergreen",
+      "cemetery": "structure.cemetery.graves",
+      "religious": null,
+      "farmyard": "prop.street_trade.san_phoi_lua",
+      "meadow": null,
+      "grass": null
+     }
+    },
+    {
+     "key": "natural",
+     "map": {
+      "wood": "flora.forest.forest_evergreen",
+      "scrub": "flora.forest.forest_dipterocarp",
+      "peak": "structure.landform.karst_tower"
+     }
+    },
+    {
+     "key": "landcover",
+     "map": {
+      "trees": "flora.forest.forest_evergreen",
+      "grass": null,
+      "bamboo": "flora.tree.bamboo_grove"
+     }
+    },
+    {
+     "key": "leisure",
+     "map": {
+      "park": "flora.tree.tree_bang_lang",
+      "garden": "flora.tree.cay_quat"
+     }
+    }
+   ]
+  },
+  {
+   "id": "man_made",
+   "when": [
+    {
+     "man_made": [
+      "water_tower",
+      "tower",
+      "mast",
+      "chimney",
+      "storage_tank",
+      "silo",
+      "lighthouse",
+      "pier",
+      "breakwater",
+      "groyne",
+      "bridge",
+      "works",
+      "kiln",
+      "water_well",
+      "flagpole"
+     ]
+    }
+   ],
+   "arch": null,
+   "keys": [
+    "man_made",
+    "tower:type",
+    "height",
+    "material",
+    "name"
+   ],
+   "by": [
+    {
+     "key": "man_made",
+     "map": {
+      "lighthouse": "building.heritage.lighthouse",
+      "kiln": "prop.craft.kiln",
+      "water_well": "prop.culture.gieng_lang",
+      "flagpole": "prop.culture.co",
+      "water_tower": "prop.street.water_tank_v",
+      "storage_tank": "prop.street.water_tank_v",
+      "mast": "prop.street.antenna_tv",
+      "tower": "prop.street.antenna_tv"
+     }
+    }
+   ]
+  }
+ ],
+ "tables": {
+  "tree_species": {
+   "Terminalia catappa": "flora.tree.tree_bang",
+   "Terminalia": "flora.tree.tree_bang",
+   "Delonix regia": "flora.tree.tree_phuong",
+   "Delonix": "flora.tree.tree_phuong",
+   "Lagerstroemia speciosa": "flora.tree.tree_bang_lang",
+   "Lagerstroemia": "flora.tree.tree_bang_lang",
+   "Dipterocarpus alatus": "flora.tree.tree_dau",
+   "Dipterocarpus": "flora.tree.tree_dau",
+   "Hopea odorata": "flora.tree.tree_sao",
+   "Hopea": "flora.tree.tree_sao",
+   "Dracontomelon duperreanum": "flora.tree.tree_sau",
+   "Dracontomelon": "flora.tree.tree_sau",
+   "Plumeria": "flora.tree.tree_su",
+   "Plumeria rubra": "flora.tree.tree_su",
+   "Plumeria obtusa": "flora.tree.tree_su",
+   "Bauhinia variegata": "flora.tree.tree_ban",
+   "Bauhinia": "flora.tree.tree_ban",
+   "Khaya senegalensis": "flora.tree.tree_evergreen_tall",
+   "Khaya": "flora.tree.tree_evergreen_tall",
+   "Tamarindus indica": "flora.tree.tree_me",
+   "Tamarindus": "flora.tree.tree_me",
+   "Bombax ceiba": "flora.tree.tree_gao",
+   "Bombax": "flora.tree.tree_gao",
+   "Ficus": "flora.tree.cay_da",
+   "Ficus benjamina": "flora.tree.cay_da",
+   "Ficus religiosa": "flora.tree.banyan_landmark",
+   "Ficus microcarpa": "flora.tree.cay_da",
+   "Ficus elastica": "flora.tree.cay_da",
+   "Melaleuca": "flora.tree.tree_tram",
+   "Melaleuca cajuputi": "flora.tree.tree_tram",
+   "Acacia": "flora.tree.tree_keo",
+   "Acacia auriculiformis": "flora.tree.tree_keo",
+   "Acacia mangium": "flora.tree.tree_keo",
+   "Eucalyptus": "flora.tree.tree_bach_dan",
+   "Pinus": "flora.tree.tree_thong",
+   "Pinus kesiya": "flora.tree.tree_thong",
+   "Pinus merkusii": "flora.tree.tree_thong",
+   "Casuarina": "flora.tree.tree_thong",
+   "Casuarina equisetifolia": "flora.tree.tree_thong",
+   "Cocos nucifera": "flora.tree.palm_coconut",
+   "Cocos": "flora.tree.palm_coconut",
+   "Areca catechu": "flora.tree.palm_areca",
+   "Areca": "flora.tree.palm_areca",
+   "Dypsis": "flora.tree.palm_areca",
+   "Roystonea regia": "flora.tree.palm_royal",
+   "Roystonea": "flora.tree.palm_royal",
+   "Prunus persica": "flora.tree.cay_dao",
+   "Prunus": "flora.tree.blossom_tree",
+   "Ochna integerrima": "flora.tree.blossom_tree",
+   "Citrus japonica": "flora.tree.cay_quat",
+   "Bambusa": "flora.tree.bamboo_clump",
+   "Dendrocalamus": "flora.tree.bamboo_clump",
+   "Rhizophora": "flora.tree.mangrove_clump",
+   "Avicennia": "flora.tree.mangrove_clump",
+   "Sonneratia": "flora.tree.mangrove_clump",
+   "Musa": "flora.crop.banana_plant",
+   "Mangifera indica": "flora.tree.tree_evergreen_tall",
+   "Swietenia macrophylla": "flora.tree.tree_evergreen_tall",
+   "Cassia": "flora.tree.tree_bang_lang",
+   "Peltophorum pterocarpum": "flora.tree.tree_bang_lang",
+   "Barringtonia acutangula": "flora.tree.tree_bang",
+   "Ceiba pentandra": "flora.tree.tree_gao",
+   "Cinnamomum": "flora.tree.tree_evergreen_tall",
+   "Erythrophleum fordii": "flora.tree.tree_evergreen_tall",
+   "Pterocarpus": "flora.tree.tree_evergreen_tall",
+   "Samanea saman": "flora.tree.tree_me",
+   "Alstonia scholaris": "flora.tree.tree_evergreen_tall",
+   "Spathodea campanulata": "flora.tree.tree_phuong",
+   "Livistona": "flora.tree.palm_areca"
+  },
+  "tree_vi": {
+   "bàng": "flora.tree.tree_bang",
+   "cây bàng": "flora.tree.tree_bang",
+   "phượng": "flora.tree.tree_phuong",
+   "phượng vĩ": "flora.tree.tree_phuong",
+   "cây phượng": "flora.tree.tree_phuong",
+   "bằng lăng": "flora.tree.tree_bang_lang",
+   "dầu": "flora.tree.tree_dau",
+   "dầu rái": "flora.tree.tree_dau",
+   "cây dầu": "flora.tree.tree_dau",
+   "sao": "flora.tree.tree_sao",
+   "sao đen": "flora.tree.tree_sao",
+   "sấu": "flora.tree.tree_sau",
+   "cây sấu": "flora.tree.tree_sau",
+   "sứ": "flora.tree.tree_su",
+   "hoa sứ": "flora.tree.tree_su",
+   "ban": "flora.tree.tree_ban",
+   "hoa ban": "flora.tree.tree_ban",
+   "xà cừ": "flora.tree.tree_evergreen_tall",
+   "me": "flora.tree.tree_me",
+   "me tây": "flora.tree.tree_me",
+   "gạo": "flora.tree.tree_gao",
+   "cây gạo": "flora.tree.tree_gao",
+   "đa": "flora.tree.cay_da",
+   "cây đa": "flora.tree.cay_da",
+   "si": "flora.tree.cay_da",
+   "đề": "flora.tree.banyan_landmark",
+   "bồ đề": "flora.tree.banyan_landmark",
+   "cây đề": "flora.tree.banyan_landmark",
+   "tràm": "flora.tree.tree_tram",
+   "keo": "flora.tree.tree_keo",
+   "bạch đàn": "flora.tree.tree_bach_dan",
+   "thông": "flora.tree.tree_thong",
+   "phi lao": "flora.tree.tree_thong",
+   "dừa": "flora.tree.palm_coconut",
+   "cau": "flora.tree.palm_areca",
+   "cau vua": "flora.tree.palm_royal",
+   "đào": "flora.tree.cay_dao",
+   "mai": "flora.tree.blossom_tree",
+   "quất": "flora.tree.cay_quat",
+   "tre": "flora.tree.bamboo_clump",
+   "đước": "flora.tree.mangrove_clump",
+   "chuối": "flora.crop.banana_plant",
+   "lim": "flora.tree.tree_evergreen_tall",
+   "muồng": "flora.tree.tree_bang_lang",
+   "hoa sữa": "flora.tree.tree_evergreen_tall",
+   "sưa": "flora.tree.tree_evergreen_tall"
+  }
+ },
+ "pending": {
+  "note": "Archetypes this map names that the catalog (wt/divassets) does not have yet; each needs a catalog entry and its model (the street tiles draw the stand-in shape until then).",
+  "ids": [
+   "prop.street.traffic_light",
+   "prop.street.bus_stop",
+   "prop.street.bus_shelter",
+   "prop.street.bench",
+   "prop.street.waste_bin",
+   "prop.street.hydrant",
+   "prop.street.atm",
+   "prop.street.toilet",
+   "prop.street.vending",
+   "prop.power.line",
+   "prop.power.pole",
+   "prop.power.tower",
+   "prop.power.transformer_box",
+   "prop.barrier.wall",
+   "prop.barrier.fence",
+   "prop.barrier.guard_rail",
+   "prop.barrier.gate",
+   "prop.barrier.bollard",
+   "structure.cemetery.graves",
+   "prop.shopfront.general",
+   "prop.shopfront.restaurant",
+   "prop.shopfront.bar",
+   "prop.shopfront.fast_food",
+   "prop.shopfront.seafood",
+   "prop.shopfront.food",
+   "prop.shopfront.convenience",
+   "prop.shopfront.supermarket",
+   "prop.shopfront.clothes",
+   "prop.shopfront.electronics",
+   "prop.shopfront.motorbike",
+   "prop.shopfront.hairdresser",
+   "prop.shopfront.pharmacy",
+   "prop.shopfront.hardware",
+   "prop.shopfront.jewelry",
+   "prop.shopfront.books",
+   "prop.shopfront.showroom",
+   "prop.shopfront.bank",
+   "prop.shopfront.fuel"
+  ]
+ },
+ "stand_in": {
+  "note": "Until the catalog's model for an archetype is in the street tiles, the 3D draws this low-poly stand-in (detail/draw.js SHAPES): the longest matching id prefix. 'group' = the furniture family whose illustrative fill a measured one replaces (infer.json furniture).",
+  "shapes": {
+   "flora.tree.palm_": {
+    "shape": "palm",
+    "group": "trees"
+   },
+   "flora.tree.tree_tram": {
+    "shape": "tall",
+    "group": "trees"
+   },
+   "flora.tree.tree_thong": {
+    "shape": "tall",
+    "group": "trees"
+   },
+   "flora.tree.tree_bach_dan": {
+    "shape": "tall",
+    "group": "trees"
+   },
+   "flora.tree.tree_keo": {
+    "shape": "tall",
+    "group": "trees"
+   },
+   "flora.tree.tree_dau": {
+    "shape": "tall",
+    "group": "trees"
+   },
+   "flora.tree.tree_sao": {
+    "shape": "tall",
+    "group": "trees"
+   },
+   "flora.tree.tree_evergreen_tall": {
+    "shape": "tall",
+    "group": "trees"
+   },
+   "flora.tree.tree_sau": {
+    "shape": "tall",
+    "group": "trees"
+   },
+   "flora.tree.tree_phuong": {
+    "shape": "flame",
+    "group": "trees"
+   },
+   "flora.tree.tree_bang_lang": {
+    "shape": "bloom",
+    "group": "trees"
+   },
+   "flora.tree.tree_ban": {
+    "shape": "bloom",
+    "group": "trees"
+   },
+   "flora.tree.blossom_tree": {
+    "shape": "bloom",
+    "group": "trees"
+   },
+   "flora.tree.tree_su": {
+    "shape": "round",
+    "group": "trees"
+   },
+   "flora.tree.bamboo_": {
+    "shape": "bamboo",
+    "group": "trees"
+   },
+   "flora.tree.": {
+    "shape": "broad",
+    "group": "trees"
+   },
+   "flora.crop.banana_plant": {
+    "shape": "palm",
+    "group": "trees"
+   },
+   "prop.street.street_lamp": {
+    "shape": "lamp",
+    "group": "lamps"
+   },
+   "prop.street.traffic_light": {
+    "shape": "signal"
+   },
+   "prop.street.pole_transformer": {
+    "shape": "pole_tx",
+    "group": "poles"
+   },
+   "prop.power.pole": {
+    "shape": "pole",
+    "group": "poles"
+   },
+   "prop.power.tower": {
+    "shape": "tower"
+   },
+   "prop.power.transformer_box": {
+    "shape": "box_grey"
+   },
+   "prop.street.bus_shelter": {
+    "shape": "shelter"
+   },
+   "prop.street.bus_stop": {
+    "shape": "stop"
+   },
+   "prop.street.bench": {
+    "shape": "bench"
+   },
+   "prop.street.waste_bin": {
+    "shape": "bin"
+   },
+   "prop.street.hydrant": {
+    "shape": "hydrant"
+   },
+   "prop.street.atm": {
+    "shape": "kiosk"
+   },
+   "prop.street.toilet": {
+    "shape": "kiosk"
+   },
+   "prop.street.vending": {
+    "shape": "kiosk"
+   },
+   "prop.sign.": {
+    "shape": "sign"
+   },
+   "prop.shopfront.": {
+    "shape": "shopfront"
+   },
+   "prop.stall.": {
+    "shape": "shopfront"
+   },
+   "prop.street_trade.": {
+    "shape": "shopfront"
+   },
+   "prop.barrier.gate": {
+    "shape": "gate"
+   },
+   "prop.barrier.bollard": {
+    "shape": "bollard"
+   },
+   "prop.culture.gieng_lang": {
+    "shape": "bin"
+   },
+   "prop.street.water_tank_v": {
+    "shape": "tank"
+   },
+   "prop.street.antenna_tv": {
+    "shape": "mast"
+   },
+   "building.worship.": {
+    "shape": "shrine"
+   },
+   "building.heritage.": {
+    "shape": "shrine"
+   },
+   "prop.culture.": {
+    "shape": "shrine"
+   },
+   "prop.craft.": {
+    "shape": "shopfront"
+   }
+  },
+  "lines": {
+   "prop.power.line": {
+    "shape": "wire",
+    "h": 22
+   },
+   "prop.power.line:minor_line": {
+    "shape": "wire",
+    "h": 7.5
+   },
+   "prop.barrier.wall": {
+    "shape": "wall",
+    "h": 2.2
+   },
+   "prop.barrier.fence": {
+    "shape": "fence",
+    "h": 1.6
+   },
+   "prop.barrier.guard_rail": {
+    "shape": "fence",
+    "h": 0.8
+   },
+   "prop.culture.hang_rao_tre": {
+    "shape": "fence",
+    "h": 1.5
+   },
+   "flora.tree.bamboo_clump": {
+    "shape": "hedge",
+    "h": 1.3
+   },
+   "flora.tree.": {
+    "shape": "row",
+    "h": 0
+   }
+  }
+ }
+}

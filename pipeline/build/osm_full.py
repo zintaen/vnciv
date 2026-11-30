@@ -1,0 +1,592 @@
+"""Full-tag OpenStreetMap store and coverage report (stream osmfull).
+
+    uv run --group h3 python -m pipeline.build.osm_full ingest     # → data/interim/osmfull/osm.sqlite (one pass)
+    uv run --group h3 python -m pipeline.build.osm_full coverage   # → data/interim/osm_coverage.json (+ markdown)
+
+One pass over the Geofabrik extract keeps every object of a family in web/data/catalog/osm_map.json (buildings and
+parts, roads, street furniture, POIs, land use and cover, water, barriers, power, man-made), with ALL its tags, its
+geometry, its catalog archetype (osm_map.json rules), its province (OCHA COD-AB admin 1, 2025) and its z12 street tile
+(game_streets.py tiling: atlas map units, 800 m), in one SQLite table indexed by tile. Builders read a tile's rows
+with one indexed query (game_streets.py), the coverage report aggregates the whole table. Not an ext_* builder.
+"""
+from __future__ import annotations
+
+import json
+import math
+import sqlite3
+import sys
+import time
+import zipfile
+
+import numpy as np
+
+from ..fetch import RAW, ROOT
+from .game_city import PBF, OSM_DATE
+
+STORE = ROOT / "data" / "interim" / "osmfull" / "osm.sqlite"
+COVERAGE = ROOT / "data" / "interim" / "osm_coverage.json"
+MAP = ROOT / "web" / "data" / "catalog" / "osm_map.json"
+ADM = RAW / "hdx_cod_ab_vnm" / "vnm_admin_boundaries.shp.zip"
+GRID = 0.005                       # degrees: the province lookup raster
+LON0, LAT0, LON1, LAT1 = 102.0, 6.0, 118.0, 24.0
+Z, SIDE = 12, 16384.0 / 2 ** 12   # game_streets.py's tiles
+
+
+# --- the map: tags → family, archetype -------------------------------------------------------------------------------
+def load_map(path=MAP):
+    """osm_map.json → [(family id, [[(key, values|None)]], default arch, by tables)], tables, key set."""
+    m = json.loads(path.read_text())
+    fams, keys = [], set()
+    for f in m["families"]:
+        clauses = []
+        for c in f["when"]:
+            cl = [(k, None if v == "*" else {v} if isinstance(v, str) else set(v)) for k, v in c.items()]
+            clauses.append(cl)
+            keys |= set(c)
+        by = [{**b, "map": {k.lower(): a for k, a in b["map"].items()}} if "map" in b else b for b in f.get("by", [])]
+        fams.append((f["id"], clauses, f.get("arch"), by))
+    tables = {n: {k.lower(): a for k, a in t.items()} for n, t in m.get("tables", {}).items()}
+    return fams, tables, keys
+
+
+def _lookup(table, val, prefix):
+    """table (lower-case keys) → (key, arch) for val, or None: the longest prefix, else the value, else its genus."""
+    v = val.strip().lower()
+    if prefix:
+        best = max((k for k in table if v.startswith(k)), key=len, default=None)
+        return (best, table[best]) if best is not None else None
+    if v in table:
+        return v, table[v]
+    g = v.split(" ")[0]  # (a species value: its genus)
+    return (g, table[g]) if g != v and g in table else None
+
+
+def classify(tags, M):
+    """tags (dict) → (family, archetype) or None. M = load_map()."""
+    fams, tables, _ = M
+    for fid, clauses, arch, by in fams:
+        if not any(all((t := tags.get(k)) is not None and t != "no" and (vs is None or t in vs) for k, vs in cl)
+                   for cl in clauses):
+            continue
+        for b in by:
+            for val in str(tags.get(b["key"], "")).split(";"):
+                if not val:
+                    continue
+                hit = _lookup(tables[b["ref"]] if "ref" in b else b["map"], val, b.get("prefix", False))
+                if hit:
+                    return fid, hit[1]
+        return fid, arch
+    return None
+
+
+# --- provinces -------------------------------------------------------------------------------------------------------
+def provinces():
+    """→ (raster uint8 [rows from LAT1 down, cols from LON0], [(pcode, name)], areas km² by index 1…)."""
+    from rasterio.features import rasterize
+    from rasterio.transform import from_origin
+    from .ext_communes import read_shp_polygons
+    z = zipfile.ZipFile(ADM)
+    shp, dbf = z.read("vnm_admin1.shp"), z.read("vnm_admin1.dbf")
+    names = read_shp_polygons(shp, dbf, "adm1_name1")
+    codes = read_shp_polygons(shp, dbf, "adm1_pcode")
+    W, Hh = round((LON1 - LON0) / GRID), round((LAT1 - LAT0) / GRID)
+    tr = from_origin(LON0, LAT1, GRID, GRID)
+    outer, holes = [], []
+    for i, (name, rings) in enumerate(names, 1):
+        for r in rings:
+            a = sum(x0 * y1 - x1 * y0 for (x0, y0), (x1, y1) in zip(r, r[1:] + r[:1]))
+            (outer if a < 0 else holes).append(({"type": "Polygon", "coordinates": [r]}, i if a < 0 else 0))
+    ras = rasterize(outer, out_shape=(Hh, W), transform=tr, dtype="uint8")
+    if holes:
+        h = rasterize([(g, 1) for g, _ in holes], out_shape=(Hh, W), transform=tr, dtype="uint8")
+        ras[h == 1] = 0
+    lat = LAT1 - (np.arange(Hh) + .5) * GRID
+    cell = (GRID * 111.32) * (GRID * 110.57) * np.cos(np.radians(lat))  # km² per cell by row
+    areas = [float((cell[:, None] * (ras == i)).sum()) for i in range(len(names) + 1)]
+    return ras, [(c, n) for (n, _), (c, _) in zip(names, codes)], areas
+
+
+def prov_of(ras, lon, lat):
+    c = ((lon - LON0) / GRID).astype(np.int64)
+    r = ((LAT1 - lat) / GRID).astype(np.int64)
+    ok = (c >= 0) & (c < ras.shape[1]) & (r >= 0) & (r < ras.shape[0])
+    out = np.zeros(len(lon), np.int64)
+    out[ok] = ras[r[ok], c[ok]]
+    return out
+
+
+# --- geometry --------------------------------------------------------------------------------------------------------
+def enc(rings):
+    """[[(lon, lat)…]…] → int32 bytes: n, len…, then 1e-7° lon/lat pairs."""
+    hdr = [len(rings)] + [len(r) for r in rings]
+    pts = [round(v * 1e7) for r in rings for p in r for v in p]
+    return np.array(hdr + pts, np.int32).tobytes()
+
+
+def dec(b):
+    a = np.frombuffer(b, np.int32)
+    n = int(a[0])
+    lens, k, out = a[1:1 + n], 1 + n, []
+    for L in lens.tolist():
+        out.append((a[k:k + 2 * L].reshape(-1, 2) / 1e7).tolist())
+        k += 2 * L
+    return out
+
+
+def metres(r):
+    """A lon/lat polyline → (length m, |area| m² as a ring)."""
+    if len(r) < 2:
+        return 0.0, 0.0
+    lat0 = math.radians(r[0][1])
+    kx, ky = 111320 * math.cos(lat0), 110574
+    xy = [(x * kx, y * ky) for x, y in r]
+    L = sum(math.dist(p, q) for p, q in zip(xy, xy[1:]))
+    A = abs(sum(x0 * y1 - x1 * y0 for (x0, y0), (x1, y1) in zip(xy, xy[1:] + xy[:1]))) / 2
+    return L, A
+
+
+# --- the pass --------------------------------------------------------------------------------------------------------
+SCHEMA = """CREATE TABLE IF NOT EXISTS feat(tx INT, ty INT, prov INT, fam TEXT, arch TEXT, otype TEXT, oid INT,
+ kind TEXT, lon REAL, lat REAL, len_m REAL, area_m2 REAL, geom BLOB, tags TEXT);
+CREATE TABLE IF NOT EXISTS meta(k TEXT PRIMARY KEY, v TEXT);"""
+AREA_FAMS = {"building", "building_part", "landuse", "water", "heritage", "worship", "amenity", "shop", "food", "market",
+             "power_site", "man_made", "railway"}
+
+
+def ingest():
+    import osmium
+    from .h3grid import to_map
+    M = load_map()
+    ras, names, areas = provinces()
+    STORE.parent.mkdir(parents=True, exist_ok=True)
+    tmp = STORE.with_suffix(".part")
+    tmp.unlink(missing_ok=True)
+    db = sqlite3.connect(tmp)
+    db.executescript("PRAGMA journal_mode=OFF; PRAGMA synchronous=OFF;" + SCHEMA)
+    buf, n, t0 = [], 0, time.time()
+
+    def flush():
+        nonlocal buf, n
+        if not buf:
+            return
+        lon = np.array([r[5] for r in buf]), np.array([r[6] for r in buf])
+        mx, my = to_map(*lon)
+        tx, ty = np.floor(mx / SIDE).astype(np.int64), np.floor(my / SIDE).astype(np.int64)
+        pv = prov_of(ras, *lon)
+        db.executemany("INSERT INTO feat VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                       [(int(a), int(b), int(p)) + r for a, b, p, r in zip(tx, ty, pv, buf)])
+        n += len(buf)
+        buf = []
+        print(f"    {n:,} rows, {time.time() - t0:.0f} s", flush=True)
+
+    keys = sorted(M[2])
+    akeys = ["building", "building:part", "landuse", "landcover", "natural", "leisure", "water", "waterway", "amenity",
+             "man_made", "place", "historic", "shop", "power", "tourism", "railway"]
+    fp = (osmium.FileProcessor(str(PBF)).with_locations().with_areas(osmium.filter.KeyFilter(*akeys))
+          .with_filter(osmium.filter.KeyFilter(*keys)))
+    for o in fp:
+        if o.is_relation():
+            continue
+        t = o.tags
+        if o.is_area() and o.from_way():
+            continue  # (the way itself is kept)
+        tags = {k: v for k, v in t}
+        c = classify(tags, M)
+        if not c:
+            continue
+        fam, arch = c
+        if o.is_node():
+            if not o.location.valid():
+                continue
+            lon, lat = o.location.lon, o.location.lat
+            buf.append((fam, arch, "n", o.id, "p", lon, lat, 0.0, 0.0, None, json.dumps(tags, ensure_ascii=False)))
+        elif o.is_way():
+            ll = [(nd.lon, nd.lat) for nd in o.nodes if nd.location.valid()]
+            if len(ll) < 2:
+                continue
+            closed = ll[0] == ll[-1] and len(ll) >= 4
+            ring = ll[:-1] if closed else ll
+            L, A = metres(ll)
+            area = closed and fam in AREA_FAMS and tags.get("area") != "no" and not (
+                fam == "water" and tags.get("waterway") in ("river", "stream", "canal", "ditch", "drain"))
+            lon, lat = sum(p[0] for p in ring) / len(ring), sum(p[1] for p in ring) / len(ring)
+            buf.append((fam, arch, "w", o.id, "a" if area else "l", lon, lat, L, A if area else 0.0, enc([ring]),
+                        json.dumps(tags, ensure_ascii=False)))
+        elif o.is_area():
+            rings, A = [], 0.0
+            for r in o.outer_rings():
+                ll = [(nd.lon, nd.lat) for nd in r if nd.location.valid()]
+                if len(ll) < 4:
+                    continue
+                rings.append(ll[:-1])
+                A += metres(ll)[1]
+                for h in o.inner_rings(r):
+                    hl = [(nd.lon, nd.lat) for nd in h if nd.location.valid()]
+                    if len(hl) >= 4:
+                        rings.append(hl[:-1])
+                        A -= metres(hl)[1]
+            if not rings:
+                continue
+            r0 = rings[0]
+            # ponytail: the relation's anchor is its first outer ring's vertex mean (a long river's is far off its body)
+            buf.append((fam, arch, "r", o.orig_id(), "m", sum(p[0] for p in r0) / len(r0), sum(p[1] for p in r0) / len(r0),
+                        0.0, max(A, 0.0), enc(rings), json.dumps(tags, ensure_ascii=False)))
+        if len(buf) >= 200_000:
+            flush()
+    flush()
+    db.executescript("CREATE INDEX tile ON feat(tx, ty); CREATE INDEX fam ON feat(fam, prov);")
+    db.executemany("INSERT INTO meta VALUES (?, ?)", [
+        ("osm_date", OSM_DATE), ("pbf", PBF.name), ("built", time.strftime("%Y-%m-%d")), ("rows", str(n)),
+        ("provinces", json.dumps([[c, nm, round(a, 1)] for (c, nm), a in zip(names, areas[1:])], ensure_ascii=False)),
+        ("tiling", f"z{Z} over the atlas map units (game_streets.py): tx = floor(map x / {SIDE}), ty = floor(map y / {SIDE})"),
+        ("map_sha", __import__("hashlib").sha256(MAP.read_bytes()).hexdigest()[:12])])
+    db.commit()
+    db.close()
+    tmp.replace(STORE)
+    print(f"    {STORE}: {n:,} rows in {time.time() - t0:.0f} s")
+
+
+def tile_rows(db, tx, ty, fams=None, pad=0):
+    """Rows of the tile (and its neighbours within pad tiles) → [(fam, arch, otype, oid, kind, lon, lat, geom, tags)]."""
+    q = ("SELECT fam, arch, otype, oid, kind, lon, lat, geom, tags FROM feat WHERE tx BETWEEN ? AND ? AND ty BETWEEN ? AND ?"
+         + (f" AND fam IN ({','.join('?' * len(fams))})" if fams else ""))
+    return db.execute(q, (tx - pad, tx + pad, ty - pad, ty + pad, *(fams or ()))).fetchall()
+
+
+# --- a street tile's extras (game_streets.py) -------------------------------------------------------------------------
+POINT_FAMS = ("tree", "lamp", "signal", "bus_stop", "shelter", "bench", "bin", "hydrant", "power_pole", "power_site", "sign",
+              "shop", "food", "amenity", "market", "worship", "man_made", "heritage", "barrier")
+LINE_FAMS = ("power_line", "tree_row", "barrier")
+POI_FAMS = {"shop", "food", "amenity", "market", "worship", "heritage"}
+_DB = {}
+
+
+def _db():
+    if "c" not in _DB:  # (one connection per process: the builder's pool forks)
+        _DB["c"] = sqlite3.connect(f"file:{STORE}?mode=ro", uri=True)
+    return _DB["c"]
+
+
+def _seg_d(px, py, S):
+    """Distances from (px, py) to segments S (n × 4: ax, ay, bx, by) → (d array, t array)."""
+    ax, ay, bx, by = S[:, 0], S[:, 1], S[:, 2], S[:, 3]
+    dx, dy = bx - ax, by - ay
+    L2 = np.maximum(dx * dx + dy * dy, 1e-9)
+    t = np.clip(((px - ax) * dx + (py - ay) * dy) / L2, 0, 1)
+    return np.hypot(ax + t * dx - px, ay + t * dy - py), t
+
+
+def tile_extras(tx, ty, H, local, rings, roads, M):
+    """The full-tag store's things for street tile (tx, ty): local(lon array, lat array) → (x list, y list) in the tile's
+    metres; rings: the tile's own footprints (local, for shop signs on walls); roads: rows [cls, x0, y0, …] (local).
+    → {parts: [(ring, tags)], things: {arch: [ids], pts: [[a, x, y, heading, nature]], lines: [[a, nature, x0, y0, …]]},
+    count: {family: n}}. nature 0 = measured (place and kind from OSM), 1 = measured place, kind from the fill rule
+    (a tree without a species: arch index -1, the client's region mix)."""
+    from .game_city import inside_ring, clip_line, simplify_line
+    db = _db()
+    rows = tile_rows(db, tx, ty, fams=POINT_FAMS + LINE_FAMS + ("building_part",), pad=1)
+    rows += db.execute("SELECT fam, arch, otype, oid, kind, lon, lat, geom, tags FROM feat WHERE tx=? AND ty=? AND fam='building'"
+                       " AND (json_extract(tags, '$.shop') IS NOT NULL OR json_extract(tags, '$.amenity') IS NOT NULL"
+                       " OR json_extract(tags, '$.craft') IS NOT NULL)", (tx, ty)).fetchall()
+    arch, aix = [], {}
+    def A(a):
+        if a is None:
+            return -1
+        if a not in aix:
+            aix[a] = len(arch)
+            arch.append(a)
+        return aix[a]
+    seg = []
+    for r in roads:
+        if r[0] <= 4:
+            for i in range(1, len(r) - 3, 2):
+                seg.append((r[i], r[i + 1], r[i + 2], r[i + 3]))
+    S = np.array(seg, float).reshape(-1, 4)
+    pts, lines, parts, count = [], [], [], {}
+    # anchors → local metres, once
+    lon = np.array([r[5] for r in rows]); lat = np.array([r[6] for r in rows])
+    X, Y = local(lon, lat) if len(rows) else ([], [])
+    for (fam, _, otype, oid, kind, _, _, geom, tj), x, y in zip(rows, X, Y):
+        tags = json.loads(tj)
+        if fam == "building":  # a shop, an amenity or a craft mapped on its building: its POI
+            t2 = {k: v for k, v in tags.items() if not k.startswith("building")}
+            c = classify(t2, M)
+            if not c or c[0] not in POI_FAMS | {"amenity"}:
+                continue
+            fam, a = c
+            kind = "p"
+        else:
+            c = classify(tags, M)
+            if not c:
+                continue
+            fam, a = c
+        if fam == "building_part":
+            if kind in ("a", "m") and abs(x) <= H and abs(y) <= H:
+                for rr in dec(geom)[:1]:
+                    xs, ys = local(np.array([p[0] for p in rr]), np.array([p[1] for p in rr]))
+                    parts.append((list(zip(xs, ys)), tags))
+            continue
+        if kind == "l" and fam in LINE_FAMS:
+            rr = dec(geom)[0]
+            xs, ys = local(np.array([p[0] for p in rr]), np.array([p[1] for p in rr]))
+            if fam == "power_line" and tags.get("location") in ("underground", "underwater") or tags.get("power") == "cable":
+                continue
+            key = a + ":minor_line" if fam == "power_line" and tags.get("power") == "minor_line" else a
+            for piece in clip_line(list(zip(xs, ys)), H):  # (only inside the tile: each tile draws its own part)
+                sl = simplify_line(piece, 0.5)
+                if sl and len(sl) >= 2:
+                    lines.append([A(key), 0] + [round(v, 1) for p in sl for v in p])
+                    count[fam] = count.get(fam, 0) + 1
+            continue
+        if kind != "p" and fam not in POI_FAMS:
+            continue  # (areas: land use, a barrier ring … are the country layer's or the lines')
+        if abs(x) > H or abs(y) > H:
+            continue
+        if fam == "barrier" and a not in ("prop.barrier.gate", "prop.barrier.bollard"):
+            continue
+        nature = 0 if a is not None or fam != "tree" else 1
+        hd = 0.0
+        if fam in POI_FAMS or fam in ("bus_stop", "shelter"):
+            hd, x, y = _front(x, y, rings, S, inside_ring)
+        elif len(S):  # face the nearest road
+            d, t = _seg_d(x, y, S)
+            k = int(d.argmin())
+            hd = math.atan2(S[k, 1] + t[k] * (S[k, 3] - S[k, 1]) - y, S[k, 0] + t[k] * (S[k, 2] - S[k, 0]) - x)
+        if a is None and fam != "tree":
+            continue
+        pts.append([A(a), round(x, 1), round(y, 1), round(hd, 2), nature])
+        count[fam] = count.get(fam, 0) + 1
+    return dict(parts=parts, things=dict(arch=arch, pts=pts, lines=lines), count=count)
+
+
+def _front(x, y, rings, S, inside_ring):
+    """A POI in a footprint → its sign on the wall facing the nearest road: (heading out, x, y) 0.15 m out of the wall;
+    outside any footprint: facing the nearest road, where it is."""
+    for r in rings:
+        xs = [p[0] for p in r]
+        if not (min(xs) <= x <= max(xs)) or not inside_ring(x, y, r):
+            continue
+        best = None
+        for i in range(len(r)):
+            (ax, ay), (bx, by) = r[i], r[(i + 1) % len(r)]
+            L = math.hypot(bx - ax, by - ay)
+            if L < 1.5:
+                continue
+            nx, ny = (by - ay) / L, -(bx - ax) / L
+            if nx * (x - ax) + ny * (y - ay) > 0:  # (the POI is inside: the outward normal points away from it)
+                nx, ny = -nx, -ny
+            mx, my = (ax + bx) / 2 + nx * 3, (ay + by) / 2 + ny * 3
+            d = float(_seg_d(mx, my, S)[0].min()) if len(S) else 99.0
+            if best is None or d < best[0]:
+                t = max(0.15, min(0.85, ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / (L * L)))
+                best = (d, math.atan2(ny, nx), ax + t * (bx - ax) + nx * 0.15, ay + t * (by - ay) + ny * 0.15)
+        if best:
+            return best[1], best[2], best[3]
+    if len(S):
+        d, t = _seg_d(x, y, S)
+        k = int(d.argmin())
+        return math.atan2(S[k, 1] + t[k] * (S[k, 3] - S[k, 1]) - y, S[k, 0] + t[k] * (S[k, 2] - S[k, 0]) - x), x, y
+    return 0.0, x, y
+
+
+# --- coverage --------------------------------------------------------------------------------------------------------
+CAR = ("motorway", "trunk", "primary", "secondary", "tertiary", "unclassified", "residential", "living_street",
+       "motorway_link", "trunk_link", "primary_link", "secondary_link", "tertiary_link")
+
+
+def coverage(md_out=None):
+    db = sqlite3.connect(STORE)
+    meta = dict(db.execute("SELECT k, v FROM meta"))
+    provs = json.loads(meta["provinces"])
+    P = {i: dict(pcode=c, name=n, area_km2=a) for i, (c, n, a) in enumerate(provs, 1)}
+    P[0] = dict(pcode=None, name="(outside the provinces: sea, islands, border)", area_km2=None)
+    for p in P.values():
+        p.update(buildings=0, building_parts=0, bld_levels=0, bld_height=0, bld_roof_shape=0, bld_any3d=0,
+                 bld_area_km2=0.0, trees=0, tree_species=0, tree_rows_km=0.0, street_lamps=0, power_poles=0,
+                 power_line_km=0.0, traffic_signs=0, crossings=0, signals=0, bus_stops=0, road_km=0.0, road_lanes_km=0.0,
+                 road_maxspeed_km=0.0, road_width_km=0.0, road_surface_km=0.0, road_sidewalk_km=0.0, road_lit_km=0.0,
+                 shops=0, amenities=0, food=0, worship=0, pois_hours=0, landuse_areas=0, landuse_km2=0.0,
+                 landuse_detail=0, barriers=0, water_width=0, waterways=0, benches=0, bins=0, hydrants=0)
+    J = "json_extract(tags, '$.\"{}\"')"
+    def q(sql, *a):
+        return db.execute(sql, a).fetchall()
+    for prov, n, lv, h, rs, any3d, area in q(
+            f"SELECT prov, count(*), sum({J.format('building:levels')} IS NOT NULL), sum({J.format('height')} IS NOT NULL),"
+            f" sum({J.format('roof:shape')} IS NOT NULL), sum({J.format('building:levels')} IS NOT NULL OR "
+            f"{J.format('height')} IS NOT NULL OR {J.format('roof:shape')} IS NOT NULL), sum(area_m2) FROM feat "
+            "WHERE fam='building' GROUP BY prov"):
+        P[prov].update(buildings=n, bld_levels=lv, bld_height=h, bld_roof_shape=rs, bld_any3d=any3d, bld_area_km2=area / 1e6)
+    simple = {"building_part": "building_parts", "lamp": "street_lamps", "sign": "traffic_signs", "crossing": "crossings",
+              "signal": "signals", "bus_stop": "bus_stops", "shop": "shops", "amenity": "amenities", "food": "food",
+              "worship": "worship", "barrier": "barriers", "bench": "benches", "bin": "bins", "hydrant": "hydrants"}
+    for prov, fam, n in q("SELECT prov, fam, count(*) FROM feat GROUP BY prov, fam"):
+        if fam in simple:
+            P[prov][simple[fam]] = n
+    for prov, n, sp in q(f"SELECT prov, count(*), sum({J.format('species')} IS NOT NULL OR {J.format('genus')} IS NOT NULL "
+                         f"OR {J.format('species:vi')} IS NOT NULL OR {J.format('taxon')} IS NOT NULL) FROM feat WHERE fam='tree' GROUP BY prov"):
+        P[prov].update(trees=n, tree_species=sp)
+    for prov, km in q("SELECT prov, sum(len_m)/1000 FROM feat WHERE fam='tree_row' GROUP BY prov"):
+        P[prov]["tree_rows_km"] = km
+    for prov, n in q(f"SELECT prov, count(*) FROM feat WHERE fam='power_pole' GROUP BY prov"):
+        P[prov]["power_poles"] = n
+    for prov, km in q("SELECT prov, sum(len_m)/1000 FROM feat WHERE fam='power_line' GROUP BY prov"):
+        P[prov]["power_line_km"] = km
+    ph = ",".join("?" * len(CAR))
+    for row in q(f"SELECT prov, sum(len_m), sum(len_m * ({J.format('lanes')} IS NOT NULL)), sum(len_m * ({J.format('maxspeed')} IS NOT NULL)),"
+                 f" sum(len_m * ({J.format('width')} IS NOT NULL)), sum(len_m * ({J.format('surface')} IS NOT NULL)),"
+                 f" sum(len_m * ({J.format('sidewalk')} IS NOT NULL OR {J.format('sidewalk:both')} IS NOT NULL OR {J.format('sidewalk:left')} IS NOT NULL OR {J.format('sidewalk:right')} IS NOT NULL)),"
+                 f" sum(len_m * ({J.format('lit')} IS NOT NULL)) FROM feat WHERE fam='road' AND {J.format('highway')} IN ({ph}) GROUP BY prov", *CAR):
+        prov, L, ln, ms, w, s, sw, lit = row
+        P[prov].update(road_km=L / 1000, road_lanes_km=ln / 1000, road_maxspeed_km=ms / 1000, road_width_km=w / 1000,
+                       road_surface_km=s / 1000, road_sidewalk_km=sw / 1000, road_lit_km=lit / 1000)
+    for prov, n, hrs in q(f"SELECT prov, count(*), sum({J.format('opening_hours')} IS NOT NULL) FROM feat WHERE fam IN "
+                          "('shop','amenity','food','market','worship') GROUP BY prov"):
+        P[prov]["pois_hours"] = hrs
+    for prov, n, a, det in q(f"SELECT prov, count(*), sum(area_m2), sum(arch IS NOT NULL) FROM feat WHERE fam='landuse' AND kind IN ('a','m') GROUP BY prov"):
+        P[prov].update(landuse_areas=n, landuse_km2=a / 1e6, landuse_detail=det)
+    for prov, n, w in q(f"SELECT prov, count(*), sum({J.format('width')} IS NOT NULL) FROM feat WHERE fam='water' AND kind='l' GROUP BY prov"):
+        P[prov].update(waterways=n, water_width=w)
+    rows = []
+    pct = lambda a, b: round(100 * a / b, 1) if b else None  # noqa: E731
+    for i, p in sorted(P.items()):
+        A = p["area_km2"]
+        rows.append(dict(
+            id=i, pcode=p["pcode"], name=p["name"], area_km2=round(A, 1) if A else None,
+            buildings=p["buildings"], buildings_per_km2=round(p["buildings"] / A, 2) if A else None,
+            building_cover_pct=pct(p["bld_area_km2"], A) if A else None,
+            building_parts=p["building_parts"], bld_levels_pct=pct(p["bld_levels"], p["buildings"]),
+            bld_height_pct=pct(p["bld_height"], p["buildings"]), bld_roof_shape_pct=pct(p["bld_roof_shape"], p["buildings"]),
+            bld_any3d_pct=pct(p["bld_any3d"], p["buildings"]),
+            trees=p["trees"], tree_species_pct=pct(p["tree_species"], p["trees"]), tree_rows_km=round(p["tree_rows_km"], 1),
+            street_lamps=p["street_lamps"], power_poles=p["power_poles"], power_line_km=round(p["power_line_km"], 1),
+            traffic_signs=p["traffic_signs"], crossings=p["crossings"], signals=p["signals"], bus_stops=p["bus_stops"],
+            benches=p["benches"], bins=p["bins"], hydrants=p["hydrants"], barriers=p["barriers"],
+            road_km=round(p["road_km"], 1), lanes_pct=pct(p["road_lanes_km"], p["road_km"]),
+            maxspeed_pct=pct(p["road_maxspeed_km"], p["road_km"]), width_pct=pct(p["road_width_km"], p["road_km"]),
+            surface_pct=pct(p["road_surface_km"], p["road_km"]), sidewalk_pct=pct(p["road_sidewalk_km"], p["road_km"]),
+            lit_pct=pct(p["road_lit_km"], p["road_km"]),
+            shops=p["shops"], food=p["food"], amenities=p["amenities"], worship=p["worship"],
+            poi_opening_hours=p["pois_hours"], landuse_areas=p["landuse_areas"],
+            landuse_cover_pct=pct(p["landuse_km2"], A) if A else None, landuse_mapped_to_archetype=p["landuse_detail"],
+            waterways=p["waterways"], waterway_width_pct=pct(p["water_width"], p["waterways"])))
+    fam = dict(q("SELECT fam, count(*) FROM feat GROUP BY fam"))
+    arch = q("SELECT arch, count(*) FROM feat WHERE arch IS NOT NULL GROUP BY arch ORDER BY 2 DESC")
+    doc = dict(version=1, osm_date=meta["osm_date"], pbf=meta["pbf"], built=time.strftime("%Y-%m-%d"),
+               rules=["Counts from the full-tag store (pipeline/build/osm_full.py) of the Geofabrik extract; a feature's "
+                      "province is the OCHA COD-AB 2025 admin-1 cell (0.005°) holding its anchor (node; a way's vertex "
+                      "mean; a multipolygon's first outer ring's vertex mean). Areas from that raster (±1 %).",
+                      "Shares (pct) of buildings carry a tag; road shares are by length over car roads (motorway … "
+                      "living_street and links). Trees with species = species, genus, species:vi or taxon tagged."],
+               families=fam, archetypes=dict(arch), provinces=rows)
+    COVERAGE.write_text(json.dumps(doc, ensure_ascii=False, indent=1) + "\n")
+    print(f"    {COVERAGE}")
+    if md_out:
+        md_out.write_text(markdown(doc))
+        print(f"    {md_out}")
+    return doc
+
+
+def markdown(doc):
+    rows = [r for r in doc["provinces"] if r["pcode"]]
+    tot = lambda k: sum(r[k] or 0 for r in doc["provinces"])  # noqa: E731
+    L = [f"# OSM coverage per province (extract {doc['pbf']}, {doc['osm_date']})", "",
+         *[f"- {r}" for r in doc["rules"]], "",
+         f"Totals: {tot('buildings'):,} buildings ({tot('building_parts'):,} parts), {tot('trees'):,} trees, "
+         f"{tot('street_lamps'):,} street lamps, {tot('power_poles'):,} power poles/towers, {tot('power_line_km'):,.0f} km "
+         f"power lines, {tot('traffic_signs'):,} traffic signs, {tot('crossings'):,} crossings, {tot('signals'):,} "
+         f"signals, {tot('bus_stops'):,} bus stops, {tot('shops'):,} shops, {tot('food'):,} food places, "
+         f"{tot('amenities'):,} other amenities, {tot('road_km'):,.0f} km car roads.", "",
+         "| Province | bld/km² | levels % | height % | roof % | trees | species % | lamps | poles | power km | signs | "
+         "crossings | lanes % | maxspeed % | width % | sidewalk % | shops | food | amen. | landuse % |",
+         "|---|" + "---:|" * 19]
+    for r in sorted(rows, key=lambda r: -(r["buildings_per_km2"] or 0)):
+        f = lambda v: "–" if v is None else f"{v:,}" if isinstance(v, int) else f"{v:,.1f}"  # noqa: E731
+        L.append("| " + " | ".join([r["name"]] + [f(r[k]) for k in (
+            "buildings_per_km2", "bld_levels_pct", "bld_height_pct", "bld_roof_shape_pct", "trees", "tree_species_pct",
+            "street_lamps", "power_poles", "power_line_km", "traffic_signs", "crossings", "lanes_pct", "maxspeed_pct",
+            "width_pct", "sidewalk_pct", "shops", "food", "amenities", "landuse_cover_pct")]) + " |")
+    L += ["", "Families: " + ", ".join(f"{k} {v:,}" for k, v in sorted(doc["families"].items(), key=lambda x: -x[1])),
+          "", "Top archetypes: " + ", ".join(f"{k} {v:,}" for k, v in list(doc["archetypes"].items())[:30])]
+    return "\n".join(L) + "\n"
+
+
+# --- Google Open Buildings v3 (gap fill) -----------------------------------------------------------------------------
+GOB = RAW / "big" / "game_google_buildings"
+GOB_TILES = "https://openbuildings-public-dot-gweb-research.uw.r.appspot.com/public/tiles.geojson"
+GOB_MIN_CONF = 0.70  # rows below this confidence are dropped at fetch (the v3 paper's high-precision threshold ~0.75)
+
+
+def _gob_part(job):
+    """Stream one S2 tile's CSV (gzip) and keep the rows whose centre is in a Vietnamese province → vn_<id>.csv.gz."""
+    import gzip
+    import urllib.request
+    tid, url = job
+    out = GOB / f"vn_{tid}.csv.gz"
+    if out.exists():
+        return tid, -1, 0
+    ras, _, _ = provinces()
+    tmp = out.with_suffix(".part")
+    kept = seen = 0
+    with urllib.request.urlopen(url, timeout=120) as r, gzip.open(r, "rt") as f, gzip.open(tmp, "wt", 6) as w:
+        w.write(f.readline())  # header: latitude,longitude,area_in_meters,confidence,geometry,full_plus_code
+        lat, lon, keep = [], [], []
+        def flush():
+            nonlocal kept
+            if not keep:
+                return
+            m = prov_of(ras, np.array(lon), np.array(lat)) > 0
+            for ok, line in zip(m.tolist(), keep):
+                if ok:
+                    w.write(line)
+            kept += int(m.sum())
+            lat.clear(); lon.clear(); keep.clear()
+        for line in f:
+            seen += 1
+            a, b, _, c, _ = line.split(",", 4)
+            y, x = float(a), float(b)
+            if not (LON0 < x < LON1 and LAT0 < y < LAT1) or float(c) < GOB_MIN_CONF:
+                continue
+            lat.append(y); lon.append(x); keep.append(line)
+            if len(keep) >= 200_000:
+                flush()
+        flush()
+    tmp.replace(out)
+    return tid, seen, kept
+
+
+def fetch_google():
+    """The v3 S2 level-4 tiles meeting Vietnam's box, filtered to its provinces (data/raw/big/game_google_buildings)."""
+    import urllib.request
+    from multiprocessing import Pool
+    GOB.mkdir(parents=True, exist_ok=True)
+    idx = json.loads(urllib.request.urlopen(GOB_TILES, timeout=60).read())
+    jobs = []
+    for f in idx["features"]:
+        g = f["geometry"]["coordinates"]
+        cs = g[0] if f["geometry"]["type"] == "Polygon" else g[0][0]
+        lo, la = [c[0] for c in cs], [c[1] for c in cs]
+        if max(lo) > 102.1 and min(lo) < 109.5 and max(la) > 8.3 and min(la) < 23.4:
+            jobs.append((f["properties"]["tile_id"], f["properties"]["tile_url"]))
+    (GOB / "tiles.geojson").write_text(json.dumps(idx))
+    man = {}
+    with Pool(len(jobs)) as pool:
+        for tid, seen, kept in pool.imap_unordered(_gob_part, jobs):
+            print(f"    Google tile {tid}: {seen:,} rows read, {kept:,} kept", flush=True)
+            man[f"vn_{tid}.csv.gz"] = dict(url=dict(jobs)[tid], retrieved=time.strftime("%Y-%m-%d"), rows_read=seen,
+                                            rows_kept=kept, filter=f"centre in a Vietnamese province (COD-AB 2025 admin 1, "
+                                            f"{GRID}° raster), confidence ≥ {GOB_MIN_CONF}")
+    mf = GOB / "manifest.json"
+    old = json.loads(mf.read_text()) if mf.exists() else {}
+    old.update({k: v for k, v in man.items() if v["rows_read"] >= 0})
+    mf.write_text(json.dumps(old, indent=1) + "\n")
+
+
+if __name__ == "__main__":
+    what = sys.argv[1] if len(sys.argv) > 1 else "ingest"
+    if what == "ingest":
+        ingest()
+    elif what == "coverage":
+        from pathlib import Path
+        coverage(Path(sys.argv[2]) if len(sys.argv) > 2 else None)
+    elif what == "fetch_google":
+        fetch_google()

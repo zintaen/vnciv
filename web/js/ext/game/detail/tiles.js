@@ -153,7 +153,7 @@ export const TREES = { 2: 0.15, 3: 0.5, 4: 3, 5: 1.5, 6: 0.3, 7: 0.6, 8: 0.2, 11
 // divworld: the regional life's slots per 100 m cell by land-use class ([how many tries, radius m]: crop plots, forest
 // stands, ponds, herds; illustrative density): placed here with the tile's own checks, their kinds picked by the
 // catalog at draw time (countrydraw.js streetLife: the country layer's stand and life rules, the region, month, stage)
-export const LIFE = { 2: [8, 8], 3: [6, 6], 4: [4, 7], 5: [3, 5], 6: [4, 6], 9: [3, 6], 11: [3, 6], 12: [4, 5], 13: [4, 6], 15: [3, 5] };
+export const LIFE = { 2: [8, 8], 3: [6, 6], 4: [12, 8], 5: [6, 6], 6: [5, 6], 9: [3, 6], 11: [6, 6], 12: [8, 6], 13: [4, 6], 15: [3, 5] };
 const h01 = (a, b, c) => { let h = Math.imul(a ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul(b + 0x7f4a7c15, 0xc2b2ae35) ^ Math.imul(c + 0x165667b1, 0x27d4eb2f); h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d); h ^= h >>> 13; return (h >>> 0) / 4294967296; };
 
 /**

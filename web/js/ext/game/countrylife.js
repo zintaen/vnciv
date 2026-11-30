@@ -415,7 +415,15 @@ export function planSea(env, mx, my, ms, { waterAt, range = 60 } = {}) {
       else f = 0;
       let x, y, yaw;
       if (f > 0 && L) { [x, y, yaw] = along(L, L.len * f); x += (hash(hi, k, 52, 0) - 0.5) * 2; y += (hash(hi, k, 53, 0) - 0.5) * 2; }
-      else { const a = r * 6.283, d = 0.6 + hash(hi, k, 54, 0) * 1.5; x = hb.x + Math.cos(a) * d; y = hb.y + Math.sin(a) * d; yaw = a; }
+      else { // moored: the first spot afloat on a widening ring round the harbour (a river mouth's quay, the lagoon)
+        const id = choose(kinds(env, H.domain, H.prefixes, ctxOf(hb.x, hb.y, H)), hash(hi, k, 55, 0)), model = id && visualOf(id).model;
+        for (let tr = 0; tr < 10 && model; tr++) {
+          const a = r * 6.283 + tr * 2.4, d = 0.15 + tr * 0.25 + hash(hi, k, 54, tr) * 0.2; x = hb.x + Math.cos(a) * d; y = hb.y + Math.sin(a) * d; yaw = a;
+          if (hullAfloat(env, model, x, y, yaw, waterAt)) break;
+        }
+        if (model && near(x, y)) add(H, x, y, yaw, 0, false, id);
+        continue;
+      }
       if (near(x, y)) add(H, x, y, yaw, hash(hi, k, 55, 0));
     }
   }

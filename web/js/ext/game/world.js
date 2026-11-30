@@ -340,6 +340,7 @@ export function buildWorld(C, opts) {
   const lms = []; // tier-A models (lmLod): {name, x, y, r (row | null), grp, parts: Map(level → Mesh), key, want, seen}
   const lmFades = [], LM_FADE = 0.6;
   let levelsOn = false, lmBusy = 0; // (levelsOn: after the first frame, gate)
+  let disposed = false; // (dispose(); declared here: the tier-A models already in join their groups during the build)
   const lmGeo = landmarkModels(C, ground);
   if (lmGeo) { const lm = new Mesh(lmGeo, new MeshLambertMaterial({ vertexColors: true })); lm.castShadow = lm.receiveShadow = true; scene.add(lm); }
   if (lmRows.length) { // tier A models (vnkit_lm.py, packs lma-<scene>) at the place's x, y unturned, on the lowest
@@ -1276,7 +1277,7 @@ export function buildWorld(C, opts) {
   }).catch((e) => { console.warn("game: country layer", e); return null; });
 
   // the post chain (G1.5): on unless the player turned it off; the light variant on phones
-  let chain = null, sky3 = 0, disposed = false;
+  let chain = null, sky3 = 0;
   const pmrem = phone || gpu ? null : new PMREMGenerator(renderer), envScene = new Scene();
   let envRT = null;
   if (pmrem) envScene.add(new Mesh(dome.geometry, dome.material));

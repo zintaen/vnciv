@@ -10,6 +10,7 @@
 //  * download Tải về: every CSV / JSON download in one list (a ranking, every year of a theme, one place's series, two
 //             themes), built in the browser (core.js)
 //  * sources  Nguồn: the Almanac's pages (ui/pedia.js pediaPages, app.pedia.pages)
+//  * when     Mùa nào đi đâu: a month's sights, festivals, markets and wildlife, each cited (when.js, loaded on first use)
 // Hash keys: an=nation&st=<stat>, an=chart&p=<abbr | 63-<iso>>, an=rank (+ the map's lens= and the timeline's year=;
 // s=<series> for a series with no map lens; tb=1 the table), an=scatter&x=&y= (+ year=), an=pair&pp=A,B,
 // an=split&cmp=<lens|terrain>~<year|now>, an=download, an=sources&pg=<page>; lv=63|34 when the frame was picked by hand.
@@ -30,10 +31,10 @@ import * as C from "./core.js";
 import { classesOf, licenceHtml, licenceOf } from "../../app/provenance.js";
 
 const MODE = "analysis";
-const VIEWS = ["nation", "chart", "rank", "scatter", "pair", "split", "download", "sources"];
+const VIEWS = ["nation", "chart", "rank", "scatter", "pair", "split", "download", "sources", "when"];
 const COMPARE = ["scatter", "pair", "split"];
 // the dock's tabs (id → English label); "compare" stands for the last of its three views
-const TABS = [["nation", "National"], ["chart", "Province"], ["compare", "Compare"], ["rank", "Rankings"], ["download", "Download"], ["sources", "Sources"]];
+const TABS = [["nation", "National"], ["chart", "Province"], ["compare", "Compare"], ["rank", "Rankings"], ["download", "Download"], ["sources", "Sources"], ["when", "Where to go when"]];
 const tabOf = (v) => (COMPARE.includes(v) ? "compare" : v);
 const HL = "#f2d27a"; // the pair's outline (as the stories')
 const DEF = { theme: "grdp_per_capita", x: "grdp_per_capita", y: "trained_labour_share" };
@@ -135,6 +136,7 @@ export async function install(app) {
       return render();
     }
     const a = b.dataset.act;
+    if (a?.startsWith("w-")) { if (W?.click(b)) render(); return; }
     if (a === "chart") { S.p = b.dataset.p; go("chart"); }
     else if (a === "rank") { pickTheme(b.dataset.id, "rank"); }
     else if (a === "dl") download(b.dataset.what, b.dataset.fmt);
@@ -231,7 +233,7 @@ export async function install(app) {
     const focusSel = d.k ? `[data-k="${d.k}"]` : d.lv ? `[data-lv="${d.lv}"]` : d.sort ? `[data-sort="${d.sort}"]` : d.stat ? `[data-stat="${d.stat}"]`
       : d.pg ? `[data-pg="${d.pg}"]` : d.act === "go" && COMPARE.includes(d.view) ? `.an-sub [data-view="${d.view}"]`
       : d.act ? `[data-act="${d.act}"]${d.v != null ? `[data-v="${d.v}"]` : ""}` : null;
-    const V = { nation: nationView, rank: rankView, chart: chartView, scatter: scatterView, pair: pairView, split: splitView, download: downloadView, sources: sourcesView };
+    const V = { nation: nationView, rank: rankView, chart: chartView, scatter: scatterView, pair: pairView, split: splitView, download: downloadView, sources: sourcesView, when: whenView };
     body.innerHTML = (COMPARE.includes(S.view) ? compareSeg() : "") + V[S.view]();
     if (S.view === "sources") body.closest(".app-dock")?.scrollTo?.(0, 0);
     if (S.view === "chart") filterCards();
@@ -364,6 +366,14 @@ export async function install(app) {
       <div class="an-adv">${A.map((a) => `<button type="button" class="an-advb" data-act="adv" data-id="${esc(a.id)}" data-opens="advisor-${esc(a.id)}" style="--adv:${esc(a.color)}">
         <b>${esc(a.name)}</b> <span class="an-role">(${esc(a.role)})</span><span class="an-blurb">${esc(a.blurb)}</span></button>`).join("")}</div>
       <p><button type="button" class="an-link" data-act="adv" data-id="">${esc(t("All advisors, side by side"))} ›</button></p>` : ""}`;
+  }
+
+  // --- when: "Mùa nào đi đâu" (when.js and its data load the first time the tab opens) ---------------------------------
+  let W = null, wLoading = null;
+  function whenView() {
+    if (W) return W.html();
+    wLoading ||= import("./when.js").then((m) => m.createWhen(app)).then((w) => { W = w; if (S.view === "when") render(); }, (err) => { wLoading = null; console.warn("analysis: when", err); });
+    return `<p class="an-muted">${esc(t("Loading…"))}</p>`;
   }
 
   // --- sources: the Almanac's pages (ui/pedia.js) --------------------------------------------------------------------

@@ -1,0 +1,30 @@
+// Vietnamese translations ("Mùa nào đi đâu", ext/analysis/when.js). Keys are the exact English strings passed to t().
+export default {
+  "Where to go when": "Mùa nào đi đâu",
+  "Centre": "Miền Trung",
+  "Central Highlands": "Tây Nguyên",
+  "Flowers & landscapes": "Hoa & cảnh",
+  "Farm life": "Mùa vụ",
+  "All regions": "Mọi miền",
+  "All interests": "Mọi sở thích",
+  "Month": "Tháng",
+  "Region": "Miền",
+  "Interest": "Sở thích",
+  "Monday": "thứ Hai",
+  "Tuesday": "thứ Ba",
+  "Wednesday": "thứ Tư",
+  "Thursday": "thứ Năm",
+  "Friday": "thứ Sáu",
+  "Saturday": "thứ Bảy",
+  "Sunday": "Chủ nhật",
+  "every {days}": "họp {days} hằng tuần",
+  "lunar {d}/{m}": "âm lịch {d}/{m}",
+  "place approximate": "vị trí gần đúng",
+  "Open on the map": "Mở trên bản đồ",
+  "{n} places": "{n} nơi",
+  "Nothing listed for this month with these filters.": "Không có mục nào cho tháng này với các bộ lọc đã chọn.",
+  "What is on where, month by month: sights, festivals, markets and wildlife whose months a cited source gives.":
+    "Tháng nào có gì ở đâu: cảnh sắc, lễ hội, chợ phiên và động vật hoang dã mà nguồn được trích dẫn nêu rõ tháng.",
+  "Festival dates are computed from the lunar calendar for {year}; a festival marked “place approximate” is placed at its temple or town. Regions by a latitude rule (North above 20°N; Central Highlands 11.3–15.3°N west of 108.6°E). Weekly markets are listed every month. The Map panel's Season calendar shows a month on the map.":
+    "Ngày lễ hội được tính từ âm lịch năm {year}; lễ hội ghi “vị trí gần đúng” được đặt tại đền, chùa hoặc thị trấn của nó. Miền chia theo quy tắc vĩ độ (miền Bắc: trên 20°B; Tây Nguyên: 11,3–15,3°B, phía tây 108,6°Đ). Chợ phiên hằng tuần được liệt kê ở mọi tháng. Lịch mùa trong bảng Bản đồ hiển thị một tháng trên bản đồ.",
+};

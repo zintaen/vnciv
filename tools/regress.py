@@ -594,6 +594,18 @@ CHECKS = [
                 ("js", "window.dispatchEvent(new Event('focus'))"), ("wait", 300), ("js", f"({FRAMES})(1500).then((n) => window.__W = n)"), ("wait", 1600),
                 ("js", "__game.keys.add('f'); __game.kick()"), ("wait", 4000), ("js", "__game.keys.clear()"), ("save", "wall", "!__game.world.block.hit(__game.px, __game.py, 0.39)")],
          expect="window.__I <= 1 && window.__W >= 2 && S.wall || (console.log(__I, __W, S.wall), false)"),  # software GL: a few frames a second
+    dict(name="game: sound switch (3D-5): a restored 'on' is shown off until a press, the speaker's one click starts it (not off), "
+              "a second click stops it; the atlas's own ambient sound is quiet under the game",
+         url="#game=hn", init="localStorage.setItem('vnciv-game', JSON.stringify({v: 1, char: {name: 'Lan', home: 'HN', look: '021050'}, stamps: {}, city: 'hn'})); localStorage.setItem('vnciv-game-sound', 'on')",
+         steps=[("until", "window.__game && __game.world && document.querySelector('.gm-loading').hidden && __game.snd"),
+                ("save", "r0", "[__game.snd.on, __game.snd.live, document.querySelector('.gm [data-act=sound]').getAttribute('aria-pressed')]"),
+                ("click", ".gm [data-act=sound]"), ("wait", 400),
+                ("save", "r1", "[__game.snd.live, document.querySelector('.gm [data-act=sound]').textContent, localStorage.getItem('vnciv-game-sound')]"),
+                ("click", ".gm [data-act=sound]"), ("wait", 400),
+                ("save", "r2", "[__game.snd.live, document.querySelector('.gm [data-act=sound]').getAttribute('aria-pressed'), localStorage.getItem('vnciv-game-sound')]"),
+                ("js", "__app.atmos.sound.set(true)"), ("key", "Shift"), ("wait", 1500), ("save", "atlas", "__app.atmos.sound.playing"),
+                ("js", "__app.atmos.sound.set(false); __game.exit()"), ("wait", 800)],
+         expect="S.r0.join() === 'true,false,false' && S.r1.join() === 'true,🔊,on' && S.r2.join() === 'false,false,off' && S.atlas === false || (console.log(JSON.stringify(S)), false)"),
     dict(name="2D: a click opens the province the tooltip names, also where the real outline and the hex disagree (border cells)",
          steps=[("until", "__app.w.admin"), ("js", "__app.flyTo(__app.w.grid.cx(3507), __app.w.grid.cy(3507), 4, 0)"), ("wait", 1500),
                 ("mouse", 720, 450), ("mouse", 721, 450), ("wait", 400), ("save", "tip", "document.getElementById('tooltip')?.innerText || ''"),

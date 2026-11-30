@@ -2307,7 +2307,7 @@ The contract is `web/assets/game/chars/CHARS.md` (format, options, budgets) and 
 * `character(id, {paints, skin, hair, hat, build})`; `setCharQuality("real" | "clean")` (auto "clean" on small devices);
   `Crowd` members may carry `skin`; `Crowd` options `lod2R`, `shadows` (live.js: off for far figures on phones), `renderer` (impostors beyond lod2R). Seated clips draw the figure at scale 1 (the seats are real size).
 * Streaming (tools/chars_split.py): the people ship as parts, each ≤ 200 kB gz: `loadChars()` fetches `BASE_FILES`
-  (people-base: skeleton, clips, props, LOD2; people-lod1; vehicles), `loadChar(id)` that character's LOD0 + its body's
+  (people-base: skeleton, clips, props, LOD2; people-lod1 + people-lod1b, 12 characters each; vehicles), `loadChar(id)` that character's LOD0 + its body's
   hair (`charFiles(man, id)`) for the player (live.js `init(code)`) and for crowd members within nearR (they stay LOD1
   batches until it lands); `character(id)` is null (and starts the load) until then. `texFiles(tier)` lists a texture
   tier's files ("s" clean, "m" real, "f" the face tier) as the loader fetches them. faces.glb.gz (face tier, real
@@ -2517,7 +2517,7 @@ first level fades in; never by a coarser one). Per scene visit, in order:
 
 | phase | what | when |
 |---|---|---|
-| first entry | the game feature, the scene's data (manifest, country, travel, passport, `<scene>`.json, landmarks.json, look), kit.json, lod.json, the packs `scenePlan(scene, buildModels(rows)).first` (core less LATE, `midrise`, and the tier-A models of rows with no outline, whose low parts drop the blocks under them), the people's `people-base` + `people-lod1` + `vehicles`, the player's LOD0 + its body's hair, the texture tier (`m` real / `s` clean) | before the first frame (mode.js `enter`; the people in parallel, the procedural figure until the player's LOD0 lands) |
+| first entry | the game feature, the scene's data (manifest, country, travel, passport, `<scene>`.json, landmarks.json, look), kit.json, lod.json, the packs `scenePlan(scene, buildModels(rows)).first` (core less LATE, `midrise`, and the tier-A models of rows with no outline, whose low parts drop the blocks under them), the people's `people-base` + `people-lod1` + `people-lod1b` + `vehicles`, the player's LOD0 + its body's hair, the texture tier (`m` real / `s` clean) | before the first frame (mode.js `enter`; the people in parallel, the procedural figure until the player's LOD0 lands) |
 | late | `assets.LATE` (boats only where the scene has rivers), the world's detail textures (`detailFiles`), the landmark detail atlas | after the first frame (`world.late()`) |
 | tier-A models | each place a Group of its LOD levels (lod.json bands and the dithered crossfade, as the kit): the level of the band it is in, and while the camera closes in the next finer one within `LM_PREFETCH` (1.15) of its band; nearest place first, two files at a time; compiled off the frame, the first level fades in over 0.6 s | after the first frame, then as the camera moves |
 | coarser kit levels | L1–L3 per pack and level when an instance first falls in that band (phones in lite: their base is L1) | after the first frame, as the view needs |

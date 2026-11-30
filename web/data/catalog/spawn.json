@@ -1030,6 +1030,26 @@
    "per_house": 1.6,
    "note": "real3: about 1.6 trees or banana plants per house (illustrative): the villages' bamboo and fruit-tree clumps make the delta's horizon a continuous tree line"
   },
+  "hedge": {
+   "prefixes": [
+    "flora.tree.bamboo_clump",
+    "flora.tree.bamboo_grove",
+    "flora.tree"
+   ],
+   "min_houses": 3,
+   "edge_classes": [
+    2,
+    3
+   ],
+   "inset_m": 6,
+   "step_m": 11,
+   "scale": 0.9,
+   "cap": [
+    3000,
+    300
+   ],
+   "note": "lũy tre làng: the bamboo and trees round a village where it meets its fields (Red River villages are ringed by bamboo hedges; Mekong hamlets by fruit and coconut trees: the catalog's regions pick); illustrative spacing"
+  },
   "life": [
    {
     "id": "herd",
@@ -1216,7 +1236,13 @@
     "back": [
      4,
      7
-    ]
+    ],
+    "fleet": {
+     "radius_km": 30,
+     "hours_per_boat": 1500,
+     "max": 40,
+     "note": "moored boats per harbour: the Global Fishing Watch 2024 hours of the 0.1° cells within 30 km, each cell to its nearest harbour, a boat per 1,500 h (AIS-tracked effort only: small boats without AIS are not counted, so boats[0] stays the floor; illustrative scale)"
+    }
    },
    "ground": {
     "domain": "vessel",
@@ -1276,7 +1302,7 @@
   },
   "mountains_m": 150,
   "cover": {
-   "rule": "Ground cover near the camera (real3, web/js/ext/game/cover.js): plants instanced on the country layer's ground by its land-use class (country.json classes), the rice stage (core/clock.js riceStage) and the slope. `grid` kinds tile a field edge to edge on a grid of grid_m (rice patches, rows along x), within radius_m; `scatter` kinds are hashed points per cell_m² cell kept with probability density, thinning to nothing at radius_m. Deterministic (hash of the world cell): the same ground gives the same plants. Illustrative density, not counted plants. The slopes' terraces are the ground's painted contour bands plus the `terrace` cover (rice by stage on class 3 slopes in the north); the stepped terrace_slope kit model is no longer stood on the country layer (it read as a ziggurat).",
+   "rule": "Ground cover near the camera (real3, web/js/ext/game/cover.js): plants instanced on the country layer's ground by its land-use class (country.json classes), the rice stage (core/clock.js riceStage) and the slope. `grid` kinds tile a field edge to edge on a grid of grid_m (rice patches, rows along x), within radius_m; `scatter` kinds are hashed points per cell_m² cell kept with probability density, thinning to nothing at radius_m. Deterministic (hash of the world cell): the same ground gives the same plants. Illustrative density, not counted plants. The slopes' terraces are stepped ground near the player (the `terrace` kind's `steps`), the ground's painted contour bands beyond, plus the `terrace` cover (rice by stage on class 3 slopes in the north); the stepped terrace_slope kit model is no longer stood on the country layer (it read as a ziggurat).",
    "radius_m": {
     "desk": 30,
     "phone": 14
@@ -1381,6 +1407,18 @@
         1
        ]
       ]
+     },
+     "steps": {
+      "step_m": 1.6,
+      "radius_m": {
+       "desk": 90,
+       "phone": 40
+      },
+      "grid_m": {
+       "desk": 1,
+       "phone": 2
+      },
+      "note": "real3: the terraces as ground near the player (cover.js terraceDz): treads to the next 1.6 m contour, risers between; illustrative height (Hoàng Su Phì / Mù Cang Chải terraces are ~1–2 m)"
      }
     },
     {

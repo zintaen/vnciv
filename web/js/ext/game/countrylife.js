@@ -43,7 +43,16 @@ export function loadEnv({ base = "data/", fetch: f = globalThis.fetch, kit = nul
 export function makeEnv({ rules, vehmix, flows = null, fishing = null, wildlife = null, living = null, travel = null, kit = null }) {
   const ferries = (travel?.legs || []).filter((l) => l.mode === "ferry" && l.path?.length >= 4).map((l) => lane(l.path));
   const coastal = flows?.coastal?.pts ? lane(flows.coastal.pts.flat ? flows.coastal.pts.flat() : flows.coastal.pts) : null;
-  const harbours = (flows?.fishing || []).map((h) => ({ ...h, lanes: (h.paths || []).map((p) => lane(p.flat())) }));
+  // real3: each harbour's fleet from the GFW grid (spawn.json sea.harbour.fleet: the fishing hours of the cells within
+  // radius_km, a boat per hours_per_boat, shared among the harbours that are nearest to each cell); none: boats' range
+  const FL = rules?.sea?.harbour?.fleet, hs = flows?.fishing || [];
+  const fleet = new Float64Array(hs.length);
+  if (FL && fishing?.cells) for (const c of fishing.cells) {
+    let b = -1, bd = ((FL.radius_km * 1000) / M) ** 2;
+    hs.forEach((h, i) => { const d = (h.x - c[0]) ** 2 + (h.y - c[1]) ** 2; if (d < bd) { bd = d; b = i; } });
+    if (b >= 0) fleet[b] += c[2] / FL.hours_per_boat;
+  }
+  const harbours = hs.map((h, i) => ({ ...h, fleet: FL && fishing?.cells ? Math.min(FL.max, Math.round(fleet[i])) : null, lanes: (h.paths || []).map((p) => lane(p.flat())) }));
   const sites = (wildlife?.sites || []).map((s) => ({ ...s, kinds: archetypesOf("animal").filter((a) => a.habitat?.sites?.includes(s.id)).map((a) => a.id) }));
   return { rules, vehmix, flows, fishing, living, ferries, coastal, harbours, sites, kit: kit?.assets || {}, memo: new Map() };
 }
@@ -250,6 +259,32 @@ export function planTile(t, env, { ms = Date.now(), phone = false, near = null, 
     items.push({ id, model, x, y, z: standIn(t, x, y, d * sc), yaw: -(hs.angle[k] * Math.PI) / 256, s: [sc, sc, sc], cat: "land", r: d * sc, house: k, foot });
   }
 
+  // real3: village hedges (spawn.json hedge: lũy tre làng): along each side a cell of min_houses+ houses shares with a
+  // field cell, a line of bamboo clumps and village trees just inside the village, so the fields' horizon is a
+  // continuous tree line; gaps where a house, road or water is
+  const HG = R.hedge;
+  if (HG && hs?.x?.length) {
+    const nh = new Uint16Array(G * G);
+    for (let k = 0; k < hs.x.length; k++) nh[Math.min(G - 1, Math.floor((hs.y[k] * q) / cm)) * G + Math.min(G - 1, Math.floor((hs.x[k] * q) / cm))]++;
+    let n = 0;
+    const cap = phone ? HG.cap[1] : HG.cap[0];
+    for (let c = 0; c < G * G && n < cap; c++) {
+      if (nh[c] < HG.min_houses) continue;
+      const i = c % G, j = (c - i) / G;
+      for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const i2 = i + di, j2 = j + dj;
+        if (i2 < 0 || j2 < 0 || i2 >= G || j2 >= G || !HG.edge_classes.includes(t.cls[j2 * G + i2]) || nh[j2 * G + i2] >= HG.min_houses) continue;
+        const ex = (i + 0.5 + di * 0.5) * cm - di * HG.inset_m, ey = (j + 0.5 + dj * 0.5) * cm - dj * HG.inset_m, yaw = di ? 0 : Math.PI / 2;
+        for (let u = -cm / 2 + HG.step_m / 2; u < cm / 2; u += HG.step_m) {
+          const x = ex + (di ? 0 : u) + (hash(tz, c, u, 40) - 0.5) * 3, y = ey + (di ? u : 0) + (hash(tz, c, u, 41) - 0.5) * 3;
+          if (!inLife(x, y)) continue;
+          const id = choose(kinds(env, "flora", HG.prefixes, ctxAt(x, y, "village")), hash(tz, c, u, 42));
+          if (id && put(id, x, y, { yaw: yaw + hash(tz, c, u, 43) * 0.6, s3: [HG.scale, HG.scale, HG.scale] })) n++;
+        }
+      }
+    }
+  }
+
   // stands: one per 100 m cell near the player, by the cell's land use (landcover, a stand rule, its layout)
   const budget = phone ? BUDGET.phone : BUDGET.desk, cells = [];
   const stands = R.stands.filter((r) => !r.regions || r.regions.includes(vr)); // (real3: a stand may keep to its regions, vehmix's)
@@ -345,7 +380,7 @@ export function planTile(t, env, { ms = Date.now(), phone = false, near = null, 
             }
             if (L.domain === "vessel") { // (real3: boats on a canal's water, along it, a little off its centre line)
               const off = hw * 0.25 * side_, id = choose(kinds(env, "vessel", L.prefixes, ctxAt(x, y, L.landcover)), hash(li, i, k, 35));
-              if (id) put(id, x - uy * off, y + ux * off, { yaw: heading, cat: "water" });
+              if (id) put(id, x - uy * off, y + ux * off, { yaw: heading, cat: "water", z: Math.max(0, heightIn(t, x - uy * off, y + ux * off)) + 0.3 }); // (on the drawn water strip: stream.js LINE lifts rivers and canals 0.3 m)
               continue;
             }
             const off = (hw + (L.near === "canal" ? -1.5 : 3)) * side_, px = x - uy * off, py = y + ux * off;
@@ -427,7 +462,7 @@ export function planSea(env, mx, my, ms, { waterAt, range = 60 } = {}) {
   // fishing harbours
   for (const [hi, hb] of env.harbours.entries()) {
     if (!near(hb.x, hb.y) && !hb.lanes.some((L) => near(L.p[L.p.length - 2], L.p[L.p.length - 1]))) continue;
-    const H = R.harbour, n = H.boats[0] + Math.floor(hash(hi, 0, 50, 0) * (H.boats[1] - H.boats[0] + 1));
+    const H = R.harbour, n = hb.fleet != null ? Math.max(H.boats[0], hb.fleet) : H.boats[0] + Math.floor(hash(hi, 0, 50, 0) * (H.boats[1] - H.boats[0] + 1));
     for (let k = 0; k < n; k++) {
       const L = hb.lanes[k % Math.max(1, hb.lanes.length)], r = hash(hi, k, 51, 0);
       const out0 = H.out[0] + (H.out[1] - H.out[0]) * r, back0 = H.back[0] + (H.back[1] - H.back[0]) * r, trip = 3; // h at sea each way (illustrative)

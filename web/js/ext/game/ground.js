@@ -134,7 +134,7 @@ const FR = `varying vec4 vLu;\nvarying vec4 vW0;\nvarying vec4 vW1;\nvarying vec
 uniform float uMirror; uniform float uStubble; uniform float uTime; uniform float uTex; uniform float uCover;
 uniform highp sampler2DArray uGA; uniform highp sampler2DArray uGN; uniform vec2 uNear; uniform float uTile[${NL}];
 uniform vec3 uSkyTop; uniform vec3 uSkyHor; uniform vec3 uSun; uniform vec3 uSunC; uniform float uNight;
-uniform float uRows; uniform vec3 uRowSoil;
+uniform float uRows; uniform vec3 uRowSoil; uniform float uGeo;
 vec3 gN; float gR; vec3 gE; float gWet;
 float gh(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float gn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -166,18 +166,19 @@ vec3 paint(vec3 base) {
   vec2 e = abs(fract(p / 190.0) - 0.5) * 190.0; float canal = smoothstep(93.0, 94.2, max(e.x, e.y));
   // slopes: contour terraces (bands of ~1.6 m height), segments along each band
   float band = vWP.y / 1.6, bf = fract(band) , seg = gh(vec2(floor(band), floor(dot(p, vec2(0.7, 0.7)) / 30.0)));
-  float terr = smoothstep(0.015, 0.05, slope), tb = 1.0 - smoothstep(0.0, 0.14, min(bf, 1.0 - bf) * 1.6);
+  float terr = smoothstep(0.015, 0.05, slope) * (1.0 - uGeo), tb = 1.0 - smoothstep(0.0, 0.14, min(bf, 1.0 - bf) * 1.6);
   h = mix(h, seg, terr); bund = mix(bund, tb, terr); canal *= 1.0 - terr;
   vec3 water = vec3(0.55, 0.68, 0.72), bundC = vec3(0.36, 0.45, 0.22);
   float flood = uMirror * step(0.35, h), cut = uStubble * step(0.5, h);
-  vec3 riceB = base * (0.9 + 0.18 * h); // (plot to plot: a gentle shift, one field)
+  float h2 = gh(cell * 2.7 + blk * 5.0 + 11.0);
+  vec3 riceB = base * (0.84 + 0.3 * h) * mix(vec3(1.0), vec3(0.9, 1.05, 0.86), h2 * h2); // (plot to plot: each farmer's own day and seed: lighter, darker, a touch greener)
   // a standing crop: rows along the plot's own axis, and the wind's sheen running over it (brighter where the
   // panicles bend towards the sun), fading out where they would alias
   float rows = gn(vec2(q.x * 0.06, q.y * 1.6)) - 0.5, sheen = smoothstep(0.5, 0.9, gn(p / 16.0 + vec2(uTime * 0.7, uTime * 0.25)));
   riceB *= 1.0 + (0.07 * rows + 0.13 * sheen) * far * (1.0 - uMirror);
   vec3 rice = riceB;
   rice = mix(rice, water * (0.9 + 0.2 * h), flood);                          // flooded plots mirror the sky
-  rice = mix(rice, vec3(0.62, 0.52, 0.34) * (0.85 + 0.3 * h), cut);     // cut plots: straw and mud
+  rice = mix(rice, vec3(0.62, 0.52, 0.34) * (0.78 + 0.4 * h2), cut);     // cut plots: straw and mud, wetter or drier
   float bw = 0.18 + 0.5 * max(uMirror, uStubble); // (a standing crop hides its bunds: only a line of darker green shows)
   rice = mix(mix(rice, bundC, bund * bw), water * 0.8, canal);
   vec3 field = base * (0.78 + 0.44 * gh(cell * 1.3 + 5.0));
@@ -187,13 +188,16 @@ vec3 paint(vec3 base) {
   float cr0 = gn(p / 6.0) * 0.65 + gn(p / 2.6) * 0.35, crx = gn((p + vec2(1.2, 0.0)) / 6.0) * 0.65 + gn((p + vec2(1.2, 0.0)) / 2.6) * 0.35, crz = gn((p + vec2(0.0, 1.2)) / 6.0) * 0.65 + gn((p + vec2(0.0, 1.2)) / 2.6) * 0.35;
   vec3 forest = base * (0.55 + 0.75 * smoothstep(0.25, 0.75, cr0)) * (0.85 + 0.3 * gn(p / 23.0));
   vec3 crownN = normalize(vec3(-(crx - cr0) * 6.0, 1.0, -(crz - cr0) * 6.0));
-  if (uRows > 0.0) { // (a region's tree crops, ground.json rows: coffee in rows uRows m apart, bare soil between, along each block's axis)
+  float rowsW = uRows > 0.0 ? 1.0 - smoothstep(0.012, 0.035, slope) : 0.0; // (the crops on the plateaus' gentle ground; the ranges' steep forest stays a canopy)
+  if (rowsW > 0.0) { // (a region's tree crops, ground.json rows: coffee in rows uRows m apart, bare soil between, along each block's axis)
     vec2 rq = q / uRows; float row = floor(rq.y), ay = abs(fract(rq.y) - 0.5);
     float w = 0.3 + 0.13 * gn(vec2(rq.x * 2.2, row * 3.1)) - 0.25 * step(0.95, gh(vec2(floor(rq.x * 0.7), row))); // (a lumpy hedge of bushes, a gap now and then)
     float crown = 1.0 - smoothstep(w, w + 0.07, ay), aa = clamp(1.6 - length(fwidth(rq)) * 2.0, 0.0, 1.0);
     vec3 bushC = base * (0.34 + 0.26 * gn(vec2(rq.x * 3.0, row)) + 0.22 * (1.0 - ay / max(w, 0.05))); // (rounded: lighter along the hedge's top)
-    forest = mix(uRowSoil * (0.8 + 0.3 * gn(p / 7.0)), bushC, mix(0.6, crown, aa));
-    crownN = normalize(mix(vec3(0.0, 1.0, 0.0), crownN, crown * aa));
+    vec3 rowsC = mix(uRowSoil * (0.8 + 0.3 * gn(p / 7.0)), bushC, mix(0.6, crown, aa));
+    rowsC = mix(rowsC, uRowSoil * (0.85 + 0.2 * gn(p / 5.0)), 0.75 * smoothstep(93.4, 94.0, max(e.x, e.y))); // (a farm track along each block's edge: the rows turn there)
+    forest = mix(forest, rowsC, rowsW);
+    crownN = normalize(mix(crownN, mix(vec3(0.0, 1.0, 0.0), crownN, crown * aa), rowsW));
   }
   // terraces on slopes: each band's lower part is its riser (steep, earth), the rest its tread (level, the crop)
   vec2 sd = length(vWN.xz) > 1e-3 ? normalize(vWN.xz) : vec2(0.0);
@@ -203,9 +207,9 @@ vec3 paint(vec3 base) {
   vec3 col = mix(base, c, far);
   // forest past the crowns' detail (a pixel over ~1 m): stands and gaps of ~30 m, then their mean, a shade darker than
   // the palette (a closed canopy, not a lawn under scattered trees)
-  float px = length(fwidth(p)), farF = smoothstep(1.0, 4.0, px), aa2 = 1.0 - smoothstep(12.0, 45.0, px);
+  float px = length(fwidth(p)), farF = smoothstep(0.6, 3.0, px), aa2 = 1.0 - smoothstep(12.0, 45.0, px);
   float st = gn(p / 30.0) * 0.7 + gn(p / 11.0) * 0.3, stx = gn((p + vec2(6.0, 0.0)) / 30.0) * 0.7 + gn((p + vec2(6.0, 0.0)) / 11.0) * 0.3, stz = gn((p + vec2(0.0, 6.0)) / 30.0) * 0.7 + gn((p + vec2(0.0, 6.0)) / 11.0) * 0.3;
-  vec3 forFar = uRows > 0.0 ? mix(uRowSoil, base, 0.6) : base * mix(0.78, 0.5 + 0.6 * st, aa2);
+  vec3 forFar = mix(base * mix(0.66, 0.42 + 0.5 * st, aa2), mix(uRowSoil, base * 0.6, 0.6), rowsW);
   col = mix(col, forFar, vLu.z * farF);
   gN = normalize(mix(gN, normalize(gN + vec3(-(stx - st), 0.0, -(stz - st)) * 3.0), vLu.z * farF * aa2));
   // relief in the lighting (both looks): the crowns of a forest, the risers and treads of a terrace
@@ -261,10 +265,11 @@ vec3 paint(vec3 base) {
 }`;
 
 /** Patch a terrain material (MeshLambertMaterial with vertexColors) to paint the ground; geometry needs lu, gw0, gw1;
- *  rows: the region's tree-crop rows ({m, soil}, classWeights W.rows) or null. */
-export function groundMaterial(m, rows = null) {
+ *  rows: the region's tree-crop rows ({m, soil}, classWeights W.rows) or null; geo: the terraces are geometry here
+ *  (cover.js), no painted bands. */
+export function groundMaterial(m, rows = null, geo = false) {
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, GROUND, { uRows: { value: rows?.m || 0 }, uRowSoil: { value: new Color(rows?.soil || "#000000") } }); // (rows: the tile's region's, classWeights)
+    Object.assign(s.uniforms, GROUND, { uRows: { value: rows?.m || 0 }, uRowSoil: { value: new Color(rows?.soil || "#000000") }, uGeo: { value: geo ? 1 : 0 } }); // (rows: the tile's region's, classWeights)
     s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\n" + V)
       .replace("#include <project_vertex>", "#include <project_vertex>\nvLu = lu; vW0 = gw0; vW1 = gw1; vWP = (modelMatrix * vec4(transformed, 1.0)).xyz; vWN = normalize(mat3(modelMatrix) * objectNormal);");
     s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\n" + FR)

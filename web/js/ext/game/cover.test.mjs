@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { classWeights, groundAttrs } from "./ground.js";
-import { planCover, pickW, h2 } from "./cover.js";
+import { planCover, pickW, h2, terraceDz } from "./cover.js";
 
 const doc = JSON.parse(readFileSync(new URL("../../../data/game/ground.json", import.meta.url)));
 const spawn = JSON.parse(readFileSync(new URL("../../../data/catalog/spawn.json", import.meta.url)));
@@ -46,3 +46,13 @@ console.log("ground regions ok");
   const near = [...pr.values()].flat().filter(([x, y]) => Math.hypot(x - 0.3, y - 0.7) < 6);
   assert.ok(near.length > 5 && near.every(([x, y, , , sy]) => Math.hypot(x - 0.3, y - 0.7) >= 1.5 && 1.05 * sy <= 0.6 * 1.6), "no wall of blades near the eye"); }
 console.log("eye ok");
+// real3: terraces as ground: on a northern crop slope the ground steps up to the next contour (never down), level on a
+// tread; flat ground, other classes or regions and past the radius stay as they are
+{
+  const k = rules.kinds.find((q) => q.steps); assert.ok(k, "the terrace kind has steps");
+  const s = k.steps.step_m, P = { cls: () => 3, h: (x) => 0.2 * x, region: () => "north_mountains" };
+  for (const x of [1, 3.3, 7.9, 12]) { const dz = terraceDz(k, P, x, 0); assert.ok(dz >= 0 && dz < s + 1e-9); assert.ok(Math.abs(((0.2 * x + dz) / s) - Math.round((0.2 * x + dz) / s)) < 1e-9, "on a tread"); }
+  assert.equal(terraceDz(k, { ...P, h: () => 5 }, 3, 0), 0); assert.equal(terraceDz(k, { ...P, cls: () => 4 }, 3.3, 0), 0);
+  assert.equal(terraceDz(k, { ...P, region: () => "highlands" }, 3.3, 0), 0); assert.equal(terraceDz(k, P, 3.3, 0, 50, 40), 0);
+  console.log("terraces ok");
+}

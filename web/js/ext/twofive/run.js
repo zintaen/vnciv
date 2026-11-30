@@ -1,0 +1,287 @@
+// The 2.5D entity layer (owner decision 2026-11-30): the map's entities are the role-play's own 3D models instead of
+// flat stickers, at the stickers' own on-screen size (map symbols; life size only in the A1 street view). Every layer
+// keeps placing its figures as before (ext/people, street, flows, hexlife, regions, the N1–N4 layers, the shared
+// traffic of ext/world); their sticker calls come here first (hook.js viaModel): a kind with a model (models.js) is
+// queued into this frame's one 3D pass and the sticker is left out; a kind without one keeps its sticker. Over the 65
+// role-play squares the shared sim's vehicles and the scene's modelled landmarks join the same pass.
+// One fixed plan-oblique orthographic camera lays the ground exactly on the map (proj.js); light by the sun of the hour
+// at the view, shadows on the map, lit landmarks and head/tail lamps at night. Drawn by the motion item `twofive`
+// (z 95, belowLabels: under the map's labels) after every layer has queued (`twofive-begin`, z −1000, opens the frame).
+// three.js and the models load the first time a figure with a model is asked for; meanwhile, and on a device without
+// WebGL 2, a software renderer or one too slow for it (and with ?twofive=0), the figures are drawn from sprites baked
+// from the same models (tools/twofive_bake.py), else their old stickers.
+import { sunState, elevationAt, nightness, mapToLonLat } from "../daynight/sun.js";
+import { azimuthAt, unitsPerM, symbolScale, localOf } from "./proj.js";
+import { hash01 } from "../../core/util.js";
+import { VEH, VI, agentPaint } from "../street/mix.js";
+import { modelFor, metresPerUnit, yawOf, BOOST } from "./models.js";
+import { setModelDraw } from "./hook.js";
+
+const SIM_LEN = VEH.map((k) => ({ bike: 1.9, car: 4.5, big: 11 })[k.cls] * (k.cls === "big" ? k.len / 3.4 : 1)); // m
+const SLOW_MS = 8, SLOW_N = 40, IDLE_FREE_MS = 30000;
+const TAU = 2 * Math.PI;
+
+/** Starts the layer (ext/twofive/index.js loads this module the first time the map asks for a model). */
+export function start(app) {
+  const M = app.motion, S = app.streets;
+  if (!M) return;
+  const force = new URLSearchParams(location.search).get("twofive"); // "0" stickers / baked sprites, "1" models even on a weak device
+  const phone = !!(app.isMobile?.() || matchMedia("(pointer: coarse)").matches);
+  let L = null, loading = null, why = force === "0" ? "off" : "", ready = null, usedAt = 0, freeTimer = 0;
+  const times = [];
+  const stats = { mode: "off", why: "", drawn: 0, queued: 0, baked: 0, ms: 0, blitMs: 0, calls: 0, tris: 0, lamps: 0, sites: 0 };
+  const cap = M.frameCap?.(1000 / 30);
+  let shown = 0;
+  const lamps = []; // [x, y (map units), dx, dy (unit heading), half length, car?] of the shared-sim vehicles drawn
+
+  function weak() {
+    if (force === "1") return "";
+    try {
+      const g = document.createElement("canvas").getContext("webgl2");
+      if (!g) return "no WebGL 2";
+      const r = g.getParameter(g.getExtension("WEBGL_debug_renderer_info")?.UNMASKED_RENDERER_WEBGL ?? g.RENDERER) || "";
+      g.getExtension("WEBGL_lose_context")?.loseContext();
+      return /swiftshader|llvmpipe|software|basic render/i.test(r) ? "software renderer" : "";
+    } catch { return "no WebGL 2"; }
+  }
+  function ensure() {
+    if (L || loading || why) return;
+    why = weak();
+    if (why) return;
+    loading = import("./layer.js").then((m) => {
+      try { L = m.createLayer({ phone, shadows: true }); } catch (e) { why = "WebGL failed"; console.info("twofive: sprites,", e.message); }
+      L?.canvas.addEventListener("webglcontextlost", () => { L = null; loading = null; ready = null; }); // (asked again next frame)
+      L?.ready.then(() => app.requestDraw?.());
+      app.requestDraw?.();
+    }).catch((e) => { loading = null; console.warn("twofive: layer did not load", e); });
+  }
+  function release() { if (street || opening) return; L?.dispose(); L = null; loading = null; ready = null; frame.on = false; }
+  const scheduleFree = () => { clearTimeout(freeTimer); freeTimer = setTimeout(() => { if (performance.now() - usedAt >= IDLE_FREE_MS) release(); }, IDLE_FREE_MS + 50); };
+
+  // the sprites baked from the same models (assets/twofive/sprites.json + .webp): the weak devices' figures, and every
+  // device's while the models load
+  let atlas = null, atlasLoad = null;
+  function needAtlas() {
+    atlasLoad ??= fetch(new URL("assets/twofive/sprites.json", document.baseURI)).then((r) => (r.ok ? r.json() : Promise.reject(new Error(r.status)))).then((index) => {
+      const img = new Image();
+      img.decoding = "async";
+      img.src = new URL(`assets/twofive/${index.file}`, document.baseURI).href;
+      return img.decode().then(() => { atlas = { index, img }; siteCache.clear(); app.requestDraw?.(); });
+    }).catch((e) => { console.warn("twofive: no baked sprites", e); });
+    return atlas;
+  }
+  /** One baked cell drawn with its model origin at (x, y) of ctx's current space, u ctx units per sprite px. */
+  const stamp = (ctx, c, x, y, u) => ctx.drawImage(atlas.img, c[0], c[1], c[2], c[3], x - c[4] * u, y - c[5] * u, c[2] * u, c[3] * u);
+  /** The baked cell of an asset for a heading (dx, dy map space) and a body paint, or null. */
+  function cellOf(asset, dx, dy, paint) {
+    const e = atlas?.index.models?.[asset];
+    if (!e) return null;
+    const H = e.headings, h = !dx && !dy ? Math.round(H * 0.75) % H : ((Math.round((Math.atan2(-dy, dx) / TAU) * H) % H) + H) % H; // (k × 360°/H from east, counter-clockwise; still = facing the viewer)
+    const pi = paint ? Math.max(0, e.paints.indexOf(paint)) : 0;
+    return { c: e.cells[(pi % e.paints.length) * H + h], ppm: e.pxPerM };
+  }
+
+  // --- the frame: opened before every layer draws, rendered after they all queued ------------------------------------
+  const frame = { on: false, cam: null, dpr: 1, w: 0, h: 0, night: 0 };
+  const lvCache = new Map();
+  const levelOf = (asset) => { let l = lvCache.get(asset); if (l === undefined) lvCache.set(asset, (l = L.coarsest(asset))); return l; };
+  /** The sticker seam (hook.js): queue the model, or stamp its baked sprite; false = the sticker draws. */
+  function viaModel(sheet, ctx, id, v, dx, dy, x, y, unit) {
+    const m = modelFor(sheet, id, v);
+    if (!m) return false;
+    const a = ctx.globalAlpha;
+    const paint = m.paints || (m.unit === "moto" && VI[id] !== undefined ? agentPaint(VI[id], v * 5 + 1) : null);
+    if (frame.on && L?.tableIn) {
+      const lv = levelOf(m.asset);
+      if (L.need(m.asset, lv)) {
+        if (a < 0.08) return true;
+        const T = ctx.getTransform(), px = T.a * x + T.c * y + T.e, py = T.b * x + T.d * y + T.f, f = frame, s = f.cam.scale;
+        const mpu = metresPerUnit(m, L.info(m.asset)?.size), size = (BOOST[m.unit] * unit * Math.hypot(T.a, T.b)) / f.dpr / s / mpu; // map units per model metre
+        const k = a < 1 ? a * a * (3 - 2 * a) : 1;
+        L.put(m.asset, lv, f.cam.x + (px / f.dpr - f.w / 2) / s, f.cam.y + (py / f.dpr - f.h / 2) / s, yawOf(dx, dy), size * k, paint);
+        stats.queued++;
+        return true;
+      }
+      return false; // (its level is on the way: the sticker meanwhile)
+    }
+    if (!why || !needAtlas()) return false;
+    const c = cellOf(m.asset, dx, dy, paint?.[0]);
+    if (!c) return false;
+    // (the cell holds the model at ppm px per metre: the sticker's size is unit ctx units per `mpu` model metres)
+    const mpu = metresPerUnit(m, atlas.index.models[m.asset].size);
+    stamp(ctx, c.c, x, y, (BOOST[m.unit] * unit) / mpu / c.ppm);
+    stats.baked++;
+    return true;
+  }
+  setModelDraw(viaModel);
+
+  // landmarks.json (the role-play's registry of famous places): read once a square is drawn close up
+  let lmRows = null, lmLoad = null;
+  const siteCache = new Map();
+  function sitesOf(sc) {
+    if (!lmRows) { lmLoad ??= fetch(new URL("data/game/landmarks.json", document.baseURI)).then((r) => (r.ok ? r.json() : null)).then((d) => { lmRows = d?.landmarks || []; app.requestDraw?.(); }).catch(() => { lmLoad = null; }); return null; }
+    let out = siteCache.get(sc.id);
+    if (!out) {
+      const places = L ? L.kitPlaces(sc.id).map(([name, e]) => ({ name, x: e.place.x, y: e.place.y }))
+        : atlas ? Object.entries(atlas.index.models).filter(([, e]) => e.place?.scene === sc.id).map(([name, e]) => ({ name, x: e.place.x, y: e.place.y })) : null;
+      if (!places) return null;
+      out = lmRows.filter((r) => r.scene === sc.id && r.asset && r.tier !== "C" && Number.isFinite(r.x)).map((r) => ({ name: r.asset, x: r.x, y: r.y })).concat(places);
+      if (!L || L.radius(out[0]?.name ?? "") || !out.length) siteCache.set(sc.id, out); // (kit.json / lod.json in: final)
+    }
+    return out;
+  }
+  /** Does the layer draw this square's shared-sim vehicles? ext/world's flat ones step aside then. */
+  const owns = (sc) => !!sc && ready === sc;
+  const Rpx = (cam) => (app.w?.grid?.R ?? 25) * cam.scale;
+
+  M.register({
+    id: "twofive-begin", z: -1000, ambient: true,
+    active: () => false,
+    draw(ctx, cam, _a, f) {
+      frame.on = false; lamps.length = 0; shown = 0;
+      stats.why = why; stats.queued = stats.baked = stats.sites = 0;
+      if (street || opening) return; // (A1: the renderer is the street view's)
+      ensure();
+      const [lon, lat] = mapToLonLat(cam.x, cam.y), now = app.daynight?.now?.() ?? Date.now(), st = sunState(now), elev = elevationAt(lat, lon, st);
+      frame.night = nightness(elev);
+      if (!L) { stats.mode = why ? "sprites" : "off"; ready = null; drawSquare(ctx, cam, f, false); return; }
+      frame.on = true; frame.cam = cam; frame.dpr = f.dpr; frame.w = cam.w; frame.h = cam.h;
+      L.begin(cam, { w: cam.w, h: cam.h, dpr: Math.min(f.dpr, 2), sun: [elev, azimuthAt(lat, lon, st)], night: frame.night, tall: 300 / 200, noShadow: cam.scale < 6 });
+      stats.mode = "models";
+      drawSquare(ctx, cam, f, true);
+    },
+  });
+  /** The square in view at street zoom: the shared sim's vehicles and the scene's modelled landmarks. */
+  function drawSquare(ctx, cam, f, gl) {
+    if (!S?.on || Rpx(cam) < S.SIM_RPX) { ready = null; return; }
+    const v = cam.view(), sc = S.inView(v);
+    if (!sc) { ready = null; return; }
+    usedAt = performance.now(); scheduleFree();
+    const vehOk = gl ? VEH.every((k) => L.need(`veh_${k.id}`, 3)) : !!(why && needAtlas());
+    ready = vehOk ? sc : null;
+    const A = sc.art.aff, k = unitsPerM(A), pxPerM = k * cam.scale;
+    // landmarks: unturned at their x, y (the role-play's rule), life size, lit at night where the real one is; map
+    // fabric (no declutter claim, drawn with Effects off too)
+    for (const o of sitesOf(sc) || []) {
+      const mx = A[0] * o.x + A[1] * o.y + A[4], my = A[2] * o.x + A[3] * o.y + A[5], r = (gl ? L.radius(o.name) : 300) * k;
+      if (mx + r < v.x0 || mx - r > v.x1 || my + r < v.y0 || my - r > v.y1 + 300 * k) continue;
+      if (gl) {
+        const rad = L.radius(o.name), px = 2 * rad * pxPerM, want = px > 90 ? 1 : px > 40 ? 2 : 3, lit = frame.night > 0.05 && !!L.info(o.name)?.night;
+        let got = false;
+        for (let l = want; l <= 3 && !got; l++) if (L.need(o.name, l)) got = L.put(o.name, l, mx, my, 0, k, null, lit);
+        if (!got && L.need(o.name, 0)) got = L.put(o.name, 0, mx, my, 0, k, null, lit);
+        if (got) stats.sites++;
+      } else if (atlas) {
+        const c = cellOf(o.name, 0, 0, null);
+        if (c) { stamp(ctx, c.c, mx, my, k / c.ppm); stats.sites++; }
+      }
+    }
+    if (!ready || f.still) return;
+    const sim = S.simFor(sc);
+    cap?.drew();
+    if (!sim) return;
+    if (!sim.advance(Date.now() / 1000, 4)) { shown = 1; return; } // (catching up in 4 ms slices)
+    const keep = S.keepAt(Rpx(cam)), P = f.PRIORITY?.moving ?? 30;
+    for (const a of sim.agents) {
+      if (a.alpha <= 0.02 || hash01(a.id % 1e5, 3) > keep) continue;
+      const x = A[0] * a.x + A[1] * a.y + A[4], y = A[2] * a.x + A[3] * a.y + A[5];
+      if (x < v.x0 || x > v.x1 || y < v.y0 || y > v.y1) continue;
+      const fade = a.alpha * S.edgeFade(sc, x, y);
+      if (fade <= 0.02) continue;
+      const len = SIM_LEN[a.kind] ?? 4.5, m = symbolScale(len, pxPerM, 6, 8), hl = (len * m * k) / 2;
+      if (f.claim && !f.claim(x - hl, y - hl, x + hl, y + hl, P)) continue;
+      const sc3 = m * (fade < 1 ? fade * fade * (3 - 2 * fade) : 1); // (in and out by scale, as the role-play)
+      const c = Math.cos(a.h), s = Math.sin(a.h), dx = A[0] * c + A[1] * s, dy = A[2] * c + A[3] * s, d = Math.hypot(dx, dy);
+      const asset = `veh_${VEH[a.kind].id}`, paint = agentPaint(a.kind, a.id);
+      if (gl) L.put(asset, 3, x, y, yawOf(dx / d, dy / d), k * sc3, paint);
+      else { const cl = cellOf(asset, dx, dy, paint[0]); if (!cl) continue; stamp(ctx, cl.c, x, y, (k * sc3) / cl.ppm); }
+      lamps.push(x, y, dx / d, dy / d, hl * (sc3 / m), VEH[a.kind].cls === "bike" ? 0 : 1);
+      shown++;
+    }
+  }
+
+  M.register({
+    id: "twofive", z: 95, belowLabels: true,
+    active: () => shown > 0 && !M.idle && (cap ? cap.due() : true),
+    draw(ctx) {
+      if (!frame.on || !L) return;
+      const r = L.end();
+      Object.assign(stats, r);
+      if (!r.drawn) return;
+      const t0 = performance.now();
+      ctx.save();
+      ctx.setTransform(1, 0, 0, 1, 0, 0); // (the label clip set in the world transform stays)
+      ctx.drawImage(L.canvas, 0, 0, ctx.canvas.width, ctx.canvas.height);
+      ctx.restore();
+      stats.blitMs = performance.now() - t0;
+      // a device too slow for the models: the baked sprites for the rest of the visit
+      times.push(r.ms + stats.blitMs); if (times.length > SLOW_N) times.shift();
+      if (times.length === SLOW_N && !force && [...times].sort((p, q) => p - q)[SLOW_N >> 1] > SLOW_MS) { why = "slow"; release(); }
+    },
+  });
+
+  // head- and tail-lamps of the shared-sim vehicles, above the night shade
+  const glow = new Map();
+  const glowOf = (col) => {
+    let c = glow.get(col);
+    if (!c) {
+      c = document.createElement("canvas"); c.width = c.height = 32; c.dataset.composite = "1";
+      const g = c.getContext("2d"), gr = g.createRadialGradient(16, 16, 0, 16, 16, 16);
+      gr.addColorStop(0, col); gr.addColorStop(0.3, col + "aa"); gr.addColorStop(1, col + "00");
+      g.fillStyle = gr; g.fillRect(0, 0, 32, 32); glow.set(col, c);
+    }
+    return c;
+  };
+  M.register({
+    id: "twofive-lights", z: 96, belowLabels: true,
+    active: () => false, // (drawn on the frames the layer asks for)
+    draw(ctx, cam) {
+      const n = frame.night;
+      stats.lamps = 0;
+      if (n < 0.05 || !lamps.length) return;
+      const head = glowOf("#fff1c8"), tail = glowOf("#ff3b2f"), s = cam.scale;
+      ctx.globalCompositeOperation = "lighter";
+      for (let i = 0; i < lamps.length; i += 6) {
+        const x = lamps[i], y = lamps[i + 1], dx = lamps[i + 2], dy = lamps[i + 3], hl = lamps[i + 4], r = Math.max(1.2 / s, hl * (lamps[i + 5] ? 0.32 : 0.45));
+        ctx.globalAlpha = n * 0.9;
+        ctx.drawImage(head, x + dx * hl * 1.1 - r, y + dy * hl * 1.1 - r, 2 * r, 2 * r);
+        ctx.globalAlpha = n * 0.7;
+        ctx.drawImage(tail, x - dx * hl - r * 0.6, y - dy * hl - r * 0.6, 1.2 * r, 1.2 * r);
+        stats.lamps++;
+      }
+      ctx.globalAlpha = 1; ctx.globalCompositeOperation = "source-over";
+    },
+  });
+
+  // --- A1, the seamless zoom: zooming in past the map's closest zoom over a square flies into the 3D street view ----
+  // (./street.js; a view only, the player is never moved). Wheel, keys and pinch all zoom through the camera: an
+  // attempt beyond maxScale worth OVER × in OVER_MS starts it at the zoom's anchor. The zoom is the opener: no button.
+  const OVER = Math.log(1.8), OVER_MS = 1200, EDGE_M = 250;
+  let street = null, opening = false, over = 0, overT = 0;
+  const cam0 = app.cam;
+  function overzoom(sx, sy, f) {
+    if (street || opening || why || !L || !ready || !S || f <= 1.0001 || cam0.scale < cam0.maxScale * 0.98) return;
+    const tn = performance.now();
+    if (tn - overT > OVER_MS) over = 0;
+    overT = tn; over += Math.log(f);
+    if (over < OVER) return;
+    over = 0;
+    const sc = ready, [mx, my] = cam0.toWorld(sx, sy), [x, y] = localOf(sc.art.aff, mx, my), half = sc.doc?.half_m ?? 1500;
+    if (Math.max(Math.abs(x), Math.abs(y)) > half - EDGE_M) return; // (the city is built inside the square only)
+    opening = true; stats.a1 = "loading";
+    document.body.style.cursor = "progress";
+    const layer = L;
+    import("./street.js").then((m) => m.openStreet(app, { layer, sc, x, y, phone, onState(t) {
+      stats.a1 = t === -1 ? "" : t;
+      if (t !== -1) return;
+      street = null; M.pause(false, "twofive-street"); release(); app.requestDraw?.(); // (the renderer carried the street scene's state: a fresh one next time)
+    } })).then((v) => { street = v; M.pause(true, "twofive-street"); }).catch((e) => { console.warn("twofive: street view did not open", e); stats.a1 = "failed"; })
+      .finally(() => { opening = false; document.body.style.cursor = ""; });
+  }
+  for (const k of ["zoomBy", "zoomAt"]) {
+    const fn = cam0?.[k];
+    if (typeof fn === "function") cam0[k] = function (sx, sy, f) { try { overzoom(sx, sy, f); } catch (e) { console.warn(e); } return fn.call(this, sx, sy, f); };
+  }
+
+  app.twofive = { owns, stats, get shown() { return shown; }, get layer() { return L; }, release, get street() { return street; }, closeStreet: (anim) => street?.close(anim), overzoom };
+}

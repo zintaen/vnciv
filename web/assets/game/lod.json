@@ -169,6 +169,246 @@
     }
    ]
   },
+  "artisan_artisan": {
+   "pack": "street2",
+   "kind": "kit",
+   "class": "building",
+   "radius": 1.596,
+   "lods": [
+    {
+     "level": 0,
+     "file": "street2.glb.gz",
+     "tris": 780,
+     "verts": 1050,
+     "bytes": 350761,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/street2-l1.glb.gz",
+     "tris": 444,
+     "verts": 631,
+     "bytes": 262860,
+     "screen": 0.1
+    }
+   ]
+  },
+  "artisan_carpenter": {
+   "pack": "street2",
+   "kind": "kit",
+   "class": "building",
+   "radius": 1.313,
+   "lods": [
+    {
+     "level": 0,
+     "file": "street2.glb.gz",
+     "tris": 436,
+     "verts": 594,
+     "bytes": 350761,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/street2-l1.glb.gz",
+     "tris": 276,
+     "verts": 446,
+     "bytes": 262860,
+     "screen": 0.1
+    }
+   ]
+  },
+  "artisan_cook": {
+   "pack": "street2",
+   "kind": "kit",
+   "class": "building",
+   "radius": 1.408,
+   "lods": [
+    {
+     "level": 0,
+     "file": "street2.glb.gz",
+     "tris": 532,
+     "verts": 666,
+     "bytes": 350761,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/street2-l1.glb.gz",
+     "tris": 300,
+     "verts": 475,
+     "bytes": 262860,
+     "screen": 0.1
+    }
+   ]
+  },
+  "artisan_incense": {
+   "pack": "street2",
+   "kind": "kit",
+   "class": "building",
+   "radius": 1.632,
+   "lods": [
+    {
+     "level": 0,
+     "file": "street2.glb.gz",
+     "tris": 624,
+     "verts": 1020,
+     "bytes": 350761,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/street2-l1.glb.gz",
+     "tris": 480,
+     "verts": 824,
+     "bytes": 262860,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/street2-l2.glb.gz",
+     "tris": 456,
+     "verts": 736,
+     "bytes": 146350,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/street2-l3.glb.gz",
+     "tris": 444,
+     "verts": 701,
+     "bytes": 99053,
+     "screen": 0
+    }
+   ]
+  },
+  "artisan_kiln": {
+   "pack": "street2",
+   "kind": "kit",
+   "class": "building",
+   "radius": 2.173,
+   "lods": [
+    {
+     "level": 0,
+     "file": "street2.glb.gz",
+     "tris": 438,
+     "verts": 569,
+     "bytes": 350761,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/street2-l1.glb.gz",
+     "tris": 288,
+     "verts": 467,
+     "bytes": 262860,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/street2-l2.glb.gz",
+     "tris": 264,
+     "verts": 435,
+     "bytes": 146350,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/street2-l3.glb.gz",
+     "tris": 144,
+     "verts": 261,
+     "bytes": 99053,
+     "screen": 0
+    }
+   ]
+  },
+  "artisan_loom": {
+   "pack": "street2",
+   "kind": "kit",
+   "class": "building",
+   "radius": 1.465,
+   "lods": [
+    {
+     "level": 0,
+     "file": "street2.glb.gz",
+     "tris": 382,
+     "verts": 559,
+     "bytes": 350761,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/street2-l1.glb.gz",
+     "tris": 252,
+     "verts": 472,
+     "bytes": 262860,
+     "screen": 0.1
+    }
+   ]
+  },
+  "artisan_potter": {
+   "pack": "street2",
+   "kind": "kit",
+   "class": "building",
+   "radius": 1.368,
+   "lods": [
+    {
+     "level": 0,
+     "file": "street2.glb.gz",
+     "tris": 790,
+     "verts": 827,
+     "bytes": 350761,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/street2-l1.glb.gz",
+     "tris": 394,
+     "verts": 611,
+     "bytes": 262860,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/street2-l2.glb.gz",
+     "tris": 288,
+     "verts": 533,
+     "bytes": 146350,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/street2-l3.glb.gz",
+     "tris": 228,
+     "verts": 438,
+     "bytes": 99053,
+     "screen": 0
+    }
+   ]
+  },
+  "artisan_smith": {
+   "pack": "street2",
+   "kind": "kit",
+   "class": "building",
+   "radius": 1.776,
+   "lods": [
+    {
+     "level": 0,
+     "file": "street2.glb.gz",
+     "tris": 394,
+     "verts": 571,
+     "bytes": 350761,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/street2-l1.glb.gz",
+     "tris": 276,
+     "verts": 444,
+     "bytes": 262860,
+     "screen": 0.1
+    }
+   ]
+  },
   "assembly_hall": {
    "pack": "nature",
    "kind": "kit",
@@ -321,6 +561,46 @@
     }
    ]
   },
+  "barber_sidewalk": {
+   "pack": "street2",
+   "kind": "kit",
+   "class": "building",
+   "radius": 2.195,
+   "lods": [
+    {
+     "level": 0,
+     "file": "street2.glb.gz",
+     "tris": 810,
+     "verts": 1142,
+     "bytes": 350761,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/street2-l1.glb.gz",
+     "tris": 504,
+     "verts": 802,
+     "bytes": 262860,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/street2-l2.glb.gz",
+     "tris": 408,
+     "verts": 716,
+     "bytes": 146350,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/street2-l3.glb.gz",
+     "tris": 228,
+     "verts": 419,
+     "bytes": 99053,
+     "screen": 0
+    }
+   ]
+  },
   "basket_pile": {
    "pack": "nature",
    "kind": "kit",
@@ -350,6 +630,46 @@
      "verts": 175,
      "bytes": 29904,
      "screen": 0.04
+    }
+   ]
+  },
+  "beekeeper": {
+   "pack": "street2",
+   "kind": "kit",
+   "class": "building",
+   "radius": 1.499,
+   "lods": [
+    {
+     "level": 0,
+     "file": "street2.glb.gz",
+     "tris": 582,
+     "verts": 811,
+     "bytes": 350761,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/street2-l1.glb.gz",
+     "tris": 360,
+     "verts": 591,
+     "bytes": 262860,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/street2-l2.glb.gz",
+     "tris": 324,
+     "verts": 557,
+     "bytes": 146350,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/street2-l3.glb.gz",
+     "tris": 264,
+     "verts": 457,
+     "bytes": 99053,
+     "screen": 0
     }
    ]
   },
@@ -1566,6 +1886,30 @@
      "verts": 239,
      "bytes": 11978,
      "screen": 0
+    }
+   ]
+  },
+  "cart_flowers": {
+   "pack": "street2",
+   "kind": "kit",
+   "class": "building",
+   "radius": 1.165,
+   "lods": [
+    {
+     "level": 0,
+     "file": "street2.glb.gz",
+     "tris": 956,
+     "verts": 1724,
+     "bytes": 350761,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/street2-l1.glb.gz",
+     "tris": 828,
+     "verts": 1608,
+     "bytes": 262860,
+     "screen": 0.1
     }
    ]
   },
@@ -2913,6 +3257,86 @@
     }
    ]
   },
+  "fish_traps": {
+   "pack": "street2",
+   "kind": "kit",
+   "class": "building",
+   "radius": 1.765,
+   "lods": [
+    {
+     "level": 0,
+     "file": "street2.glb.gz",
+     "tris": 630,
+     "verts": 761,
+     "bytes": 350761,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/street2-l1.glb.gz",
+     "tris": 314,
+     "verts": 552,
+     "bytes": 262860,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/street2-l2.glb.gz",
+     "tris": 300,
+     "verts": 533,
+     "bytes": 146350,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/street2-l3.glb.gz",
+     "tris": 240,
+     "verts": 439,
+     "bytes": 99053,
+     "screen": 0
+    }
+   ]
+  },
+  "fisher_chai": {
+   "pack": "street2",
+   "kind": "kit",
+   "class": "building",
+   "radius": 2.572,
+   "lods": [
+    {
+     "level": 0,
+     "file": "street2.glb.gz",
+     "tris": 632,
+     "verts": 1018,
+     "bytes": 350761,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/street2-l1.glb.gz",
+     "tris": 360,
+     "verts": 585,
+     "bytes": 262860,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/street2-l2.glb.gz",
+     "tris": 168,
+     "verts": 276,
+     "bytes": 146350,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/street2-l3.glb.gz",
+     "tris": 108,
+     "verts": 177,
+     "bytes": 99053,
+     "screen": 0
+    }
+   ]
+  },
   "flag_tower": {
    "pack": "nature",
    "kind": "kit",
@@ -4118,6 +4542,46 @@
      "verts": 195,
      "bytes": 80096,
      "screen": 0.1
+    }
+   ]
+  },
+  "kite_flyers": {
+   "pack": "street2",
+   "kind": "kit",
+   "class": "building",
+   "radius": 4.202,
+   "lods": [
+    {
+     "level": 0,
+     "file": "street2.glb.gz",
+     "tris": 588,
+     "verts": 767,
+     "bytes": 350761,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/street2-l1.glb.gz",
+     "tris": 348,
+     "verts": 582,
+     "bytes": 262860,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/street2-l2.glb.gz",
+     "tris": 168,
+     "verts": 267,
+     "bytes": 146350,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/street2-l3.glb.gz",
+     "tris": 72,
+     "verts": 105,
+     "bytes": 99053,
+     "screen": 0
     }
    ]
   },
@@ -6033,6 +6497,46 @@
     }
    ]
   },
+  "moto_parking_row": {
+   "pack": "street2",
+   "kind": "kit",
+   "class": "building",
+   "radius": 3.191,
+   "lods": [
+    {
+     "level": 0,
+     "file": "street2.glb.gz",
+     "tris": 1724,
+     "verts": 2836,
+     "bytes": 350761,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/street2-l1.glb.gz",
+     "tris": 1272,
+     "verts": 2159,
+     "bytes": 262860,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/street2-l2.glb.gz",
+     "tris": 1152,
+     "verts": 2035,
+     "bytes": 146350,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/street2-l3.glb.gz",
+     "tris": 564,
+     "verts": 895,
+     "bytes": 99053,
+     "screen": 0
+    }
+   ]
+  },
   "mr_cap": {
    "pack": "midrise",
    "kind": "kit",
@@ -6625,6 +7129,70 @@
     }
    ]
   },
+  "picker_coffee": {
+   "pack": "street2",
+   "kind": "kit",
+   "class": "building",
+   "radius": 1.098,
+   "lods": [
+    {
+     "level": 0,
+     "file": "street2.glb.gz",
+     "tris": 582,
+     "verts": 899,
+     "bytes": 350761,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/street2-l1.glb.gz",
+     "tris": 384,
+     "verts": 638,
+     "bytes": 262860,
+     "screen": 0.1
+    }
+   ]
+  },
+  "picker_tea": {
+   "pack": "street2",
+   "kind": "kit",
+   "class": "building",
+   "radius": 1.939,
+   "lods": [
+    {
+     "level": 0,
+     "file": "street2.glb.gz",
+     "tris": 640,
+     "verts": 744,
+     "bytes": 350761,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/street2-l1.glb.gz",
+     "tris": 320,
+     "verts": 600,
+     "bytes": 262860,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/street2-l2.glb.gz",
+     "tris": 276,
+     "verts": 530,
+     "bytes": 146350,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/street2-l3.glb.gz",
+     "tris": 228,
+     "verts": 468,
+     "bytes": 99053,
+     "screen": 0
+    }
+   ]
+  },
   "pig": {
    "pack": "animals2",
    "kind": "kit",
@@ -6973,6 +7541,30 @@
      "tris": 180,
      "verts": 342,
      "bytes": 80096,
+     "screen": 0.1
+    }
+   ]
+  },
+  "repair_bike": {
+   "pack": "street2",
+   "kind": "kit",
+   "class": "building",
+   "radius": 1.514,
+   "lods": [
+    {
+     "level": 0,
+     "file": "street2.glb.gz",
+     "tris": 840,
+     "verts": 1150,
+     "bytes": 350761,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/street2-l1.glb.gz",
+     "tris": 480,
+     "verts": 827,
+     "bytes": 262860,
      "screen": 0.1
     }
    ]
@@ -7377,6 +7969,30 @@
     }
    ]
   },
+  "shoeshine_kit": {
+   "pack": "street2",
+   "kind": "kit",
+   "class": "building",
+   "radius": 0.769,
+   "lods": [
+    {
+     "level": 0,
+     "file": "street2.glb.gz",
+     "tris": 478,
+     "verts": 651,
+     "bytes": 350761,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/street2-l1.glb.gz",
+     "tris": 288,
+     "verts": 479,
+     "bytes": 262860,
+     "screen": 0.1
+    }
+   ]
+  },
   "shrimp_pond": {
    "pack": "trees2",
    "kind": "kit",
@@ -7721,6 +8337,134 @@
     }
    ]
   },
+  "speaker_karaoke": {
+   "pack": "street2",
+   "kind": "kit",
+   "class": "building",
+   "radius": 1.166,
+   "lods": [
+    {
+     "level": 0,
+     "file": "street2.glb.gz",
+     "tris": 666,
+     "verts": 889,
+     "bytes": 350761,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/street2-l1.glb.gz",
+     "tris": 372,
+     "verts": 577,
+     "bytes": 262860,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/street2-l2.glb.gz",
+     "tris": 360,
+     "verts": 556,
+     "bytes": 146350,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/street2-l3.glb.gz",
+     "tris": 252,
+     "verts": 387,
+     "bytes": 99053,
+     "screen": 0
+    }
+   ]
+  },
+  "stall_banhmi": {
+   "pack": "street2",
+   "kind": "kit",
+   "class": "building",
+   "radius": 1.559,
+   "lods": [
+    {
+     "level": 0,
+     "file": "street2.glb.gz",
+     "tris": 832,
+     "verts": 1168,
+     "bytes": 350761,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/street2-l1.glb.gz",
+     "tris": 528,
+     "verts": 866,
+     "bytes": 262860,
+     "screen": 0.1
+    }
+   ]
+  },
+  "stall_banhxeo": {
+   "pack": "street2",
+   "kind": "kit",
+   "class": "building",
+   "radius": 1.479,
+   "lods": [
+    {
+     "level": 0,
+     "file": "street2.glb.gz",
+     "tris": 1020,
+     "verts": 1281,
+     "bytes": 350761,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/street2-l1.glb.gz",
+     "tris": 516,
+     "verts": 892,
+     "bytes": 262860,
+     "screen": 0.1
+    }
+   ]
+  },
+  "stall_bun": {
+   "pack": "street2",
+   "kind": "kit",
+   "class": "building",
+   "radius": 1.456,
+   "lods": [
+    {
+     "level": 0,
+     "file": "street2.glb.gz",
+     "tris": 864,
+     "verts": 1100,
+     "bytes": 350761,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/street2-l1.glb.gz",
+     "tris": 468,
+     "verts": 773,
+     "bytes": 262860,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/street2-l2.glb.gz",
+     "tris": 406,
+     "verts": 704,
+     "bytes": 146350,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/street2-l3.glb.gz",
+     "tris": 336,
+     "verts": 599,
+     "bytes": 99053,
+     "screen": 0
+    }
+   ]
+  },
   "stall_cart": {
    "pack": "props",
    "kind": "kit",
@@ -7758,6 +8502,318 @@
      "verts": 1307,
      "bytes": 25522,
      "screen": 0
+    }
+   ]
+  },
+  "stall_che": {
+   "pack": "street2",
+   "kind": "kit",
+   "class": "building",
+   "radius": 1.469,
+   "lods": [
+    {
+     "level": 0,
+     "file": "street2.glb.gz",
+     "tris": 900,
+     "verts": 1420,
+     "bytes": 350761,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/street2-l1.glb.gz",
+     "tris": 552,
+     "verts": 1008,
+     "bytes": 262860,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/street2-l2.glb.gz",
+     "tris": 504,
+     "verts": 894,
+     "bytes": 146350,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/street2-l3.glb.gz",
+     "tris": 216,
+     "verts": 359,
+     "bytes": 99053,
+     "screen": 0
+    }
+   ]
+  },
+  "stall_coconut": {
+   "pack": "street2",
+   "kind": "kit",
+   "class": "building",
+   "radius": 1.604,
+   "lods": [
+    {
+     "level": 0,
+     "file": "street2.glb.gz",
+     "tris": 992,
+     "verts": 1327,
+     "bytes": 350761,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/street2-l1.glb.gz",
+     "tris": 504,
+     "verts": 952,
+     "bytes": 262860,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/street2-l2.glb.gz",
+     "tris": 480,
+     "verts": 922,
+     "bytes": 146350,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/street2-l3.glb.gz",
+     "tris": 384,
+     "verts": 754,
+     "bytes": 99053,
+     "screen": 0
+    }
+   ]
+  },
+  "stall_coffee": {
+   "pack": "street2",
+   "kind": "kit",
+   "class": "building",
+   "radius": 0.944,
+   "lods": [
+    {
+     "level": 0,
+     "file": "street2.glb.gz",
+     "tris": 686,
+     "verts": 927,
+     "bytes": 350761,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/street2-l1.glb.gz",
+     "tris": 396,
+     "verts": 683,
+     "bytes": 262860,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/street2-l2.glb.gz",
+     "tris": 372,
+     "verts": 635,
+     "bytes": 146350,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/street2-l3.glb.gz",
+     "tris": 264,
+     "verts": 437,
+     "bytes": 99053,
+     "screen": 0
+    }
+   ]
+  },
+  "stall_fruit": {
+   "pack": "street2",
+   "kind": "kit",
+   "class": "building",
+   "radius": 1.257,
+   "lods": [
+    {
+     "level": 0,
+     "file": "street2.glb.gz",
+     "tris": 996,
+     "verts": 1355,
+     "bytes": 350761,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/street2-l1.glb.gz",
+     "tris": 600,
+     "verts": 1066,
+     "bytes": 262860,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/street2-l2.glb.gz",
+     "tris": 492,
+     "verts": 898,
+     "bytes": 146350,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/street2-l3.glb.gz",
+     "tris": 276,
+     "verts": 486,
+     "bytes": 99053,
+     "screen": 0
+    }
+   ]
+  },
+  "stall_grill": {
+   "pack": "street2",
+   "kind": "kit",
+   "class": "building",
+   "radius": 1.734,
+   "lods": [
+    {
+     "level": 0,
+     "file": "street2.glb.gz",
+     "tris": 840,
+     "verts": 1248,
+     "bytes": 350761,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/street2-l1.glb.gz",
+     "tris": 564,
+     "verts": 905,
+     "bytes": 262860,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/street2-l2.glb.gz",
+     "tris": 540,
+     "verts": 871,
+     "bytes": 146350,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/street2-l3.glb.gz",
+     "tris": 288,
+     "verts": 533,
+     "bytes": 99053,
+     "screen": 0
+    }
+   ]
+  },
+  "stall_nuocmia": {
+   "pack": "street2",
+   "kind": "kit",
+   "class": "building",
+   "radius": 1.499,
+   "lods": [
+    {
+     "level": 0,
+     "file": "street2.glb.gz",
+     "tris": 832,
+     "verts": 1290,
+     "bytes": 350761,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/street2-l1.glb.gz",
+     "tris": 540,
+     "verts": 857,
+     "bytes": 262860,
+     "screen": 0.1
+    }
+   ]
+  },
+  "stall_steamer": {
+   "pack": "street2",
+   "kind": "kit",
+   "class": "building",
+   "radius": 1.436,
+   "lods": [
+    {
+     "level": 0,
+     "file": "street2.glb.gz",
+     "tris": 750,
+     "verts": 981,
+     "bytes": 350761,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/street2-l1.glb.gz",
+     "tris": 408,
+     "verts": 701,
+     "bytes": 262860,
+     "screen": 0.1
+    }
+   ]
+  },
+  "stall_tet_flowers": {
+   "pack": "street2",
+   "kind": "kit",
+   "class": "building",
+   "radius": 1.877,
+   "lods": [
+    {
+     "level": 0,
+     "file": "street2.glb.gz",
+     "tris": 1288,
+     "verts": 2028,
+     "bytes": 350761,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/street2-l1.glb.gz",
+     "tris": 780,
+     "verts": 1274,
+     "bytes": 262860,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/street2-l2.glb.gz",
+     "tris": 576,
+     "verts": 938,
+     "bytes": 146350,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/street2-l3.glb.gz",
+     "tris": 336,
+     "verts": 570,
+     "bytes": 99053,
+     "screen": 0
+    }
+   ]
+  },
+  "stand_lottery": {
+   "pack": "street2",
+   "kind": "kit",
+   "class": "building",
+   "radius": 1.061,
+   "lods": [
+    {
+     "level": 0,
+     "file": "street2.glb.gz",
+     "tris": 640,
+     "verts": 1060,
+     "bytes": 350761,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/street2-l1.glb.gz",
+     "tris": 504,
+     "verts": 836,
+     "bytes": 262860,
+     "screen": 0.1
     }
    ]
   },
@@ -10985,6 +12041,46 @@
     }
    ]
   },
+  "vendor_ganh_flowers": {
+   "pack": "street2",
+   "kind": "kit",
+   "class": "building",
+   "radius": 1.336,
+   "lods": [
+    {
+     "level": 0,
+     "file": "street2.glb.gz",
+     "tris": 754,
+     "verts": 1510,
+     "bytes": 350761,
+     "screen": 0.25
+    }
+   ]
+  },
+  "vendor_ganh_fruit": {
+   "pack": "street2",
+   "kind": "kit",
+   "class": "building",
+   "radius": 1.328,
+   "lods": [
+    {
+     "level": 0,
+     "file": "street2.glb.gz",
+     "tris": 794,
+     "verts": 1158,
+     "bytes": 350761,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/street2-l1.glb.gz",
+     "tris": 492,
+     "verts": 827,
+     "bytes": 262860,
+     "screen": 0.1
+    }
+   ]
+  },
   "walker_aobaba": {
    "pack": "people",
    "kind": "kit",
@@ -12654,6 +13750,86 @@
      "verts": 192,
      "bytes": 136356,
      "screen": 0.25
+    }
+   ]
+  },
+  "worker_salt": {
+   "pack": "street2",
+   "kind": "kit",
+   "class": "building",
+   "radius": 2.047,
+   "lods": [
+    {
+     "level": 0,
+     "file": "street2.glb.gz",
+     "tris": 388,
+     "verts": 561,
+     "bytes": 350761,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/street2-l1.glb.gz",
+     "tris": 288,
+     "verts": 467,
+     "bytes": 262860,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/street2-l2.glb.gz",
+     "tris": 264,
+     "verts": 454,
+     "bytes": 146350,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/street2-l3.glb.gz",
+     "tris": 204,
+     "verts": 346,
+     "bytes": 99053,
+     "screen": 0
+    }
+   ]
+  },
+  "xeom_queue": {
+   "pack": "street2",
+   "kind": "kit",
+   "class": "building",
+   "radius": 1.72,
+   "lods": [
+    {
+     "level": 0,
+     "file": "street2.glb.gz",
+     "tris": 1572,
+     "verts": 2250,
+     "bytes": 350761,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/street2-l1.glb.gz",
+     "tris": 970,
+     "verts": 1623,
+     "bytes": 262860,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/street2-l2.glb.gz",
+     "tris": 936,
+     "verts": 1573,
+     "bytes": 146350,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/street2-l3.glb.gz",
+     "tris": 672,
+     "verts": 1196,
+     "bytes": 99053,
+     "screen": 0
     }
    ]
   }

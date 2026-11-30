@@ -36,6 +36,7 @@ export const MODELS = {
     container: V("veh_container"),
     thung: B("boat_thung"), sampan: B("boat_sampan"), ghe: B("boat_ghe"), trawler: B("boat_trawler"), barge: B("boat_barge"), sandbarge: B("boat_barge_loaded"),
     buffalo: P("buffalo"), buffalo_graze: P("buffalo_graze"), egret: P("egret"), egret_stand: P("egret"), ducks: P("duck_flock"),
+    stall: P(["market_stall", "stall_fruit", "stall_che"]), vendor: P("vendor_ganh_fruit"),
     motorboat: B("boat_motor"), container_ship: B("ship_container"), tanker: B("ship_tanker"), bulk: B("ship_bulk"),
   },
   v: Object.fromEntries([...Object.entries(KIND_ASSET).map(([k, a]) => [k, /^boat_/.test(a) ? B(a) : /^veh_/.test(a) ? V(a) : P(a)]),
@@ -44,7 +45,7 @@ export const MODELS = {
     khmer: { asset: "khmer_vihara", unit: "h" }, cham: { asset: "cham_tower", unit: "h" },
     stilt: { asset: ["house_stilt", "house_stilt_long"], unit: "h" }, rong: { asset: "house_rong", unit: "h" },
     ruong: { asset: "house_ruong", unit: "h" }, phoco: { asset: ["house_phoco", "house_phoco_hn"], unit: "h" },
-    horse: P(["horse", "horse_rider"]),
+    horse: P(["horse", "horse_rider"]), picker: P("picker_coffee"), steamer: P(["stall_steamer", "stall_banhmi"]),
   },
   n: {
     mangrove: { asset: "mangrove_clump", unit: "h" }, tea: { asset: "tea_bush_row", unit: "h" }, coffee: { asset: "coffee_shrub", unit: "h" },
@@ -58,7 +59,7 @@ export const MODELS = {
     caodai: { asset: "caodai_temple", unit: "h" }, mosque: { asset: "mosque_small", unit: "h" }, hindu_temple: { asset: "hindu_gopuram", unit: "h" },
     lighthouse: { asset: "lighthouse", unit: "h" }, waterfall: { asset: "waterfall", unit: "h" }, martyrs_cemetery: { asset: "martyrs_cemetery", unit: "h" },
     royal_tomb: { asset: "royal_tomb", unit: "h" }, flag_tower: { asset: "flag_tower", unit: "h" }, old_house: { asset: "old_house", unit: "h" },
-    kiln: { asset: "kiln", unit: "h" }, loom: { asset: "loom", unit: "h" }, well: { asset: "gieng_lang", unit: "h" },
+    well: { asset: "gieng_lang", unit: "h" },
     rice: D(["rice_paddy_patch_flooded", "rice_paddy_patch_young", "rice_paddy_patch_green", "rice_paddy_patch_ripe", "rice_paddy_patch_stubble"]),
     smoke: { asset: "fx_smoke_column", unit: "h" }, coral: D("reef_coral_patch"), seagrass: D("seagrass_tuft"),
     sign_prohibit: { asset: ["sign_noentry", "sign_prohibit", "sign_prohibit", "sign_prohibit"], unit: "h" }, sign_warn: { asset: "sign_warn", unit: "h" },
@@ -67,6 +68,7 @@ export const MODELS = {
     cassava: D("crop_cassava"), maize: D(["crop_maize", "crop_maize_ripe"]), vegetables: D("crop_vegetables"),
     tropical_fruit: D(["crop_fruit_orchard", "crop_fruit_orchard_red", "crop_fruit_orchard_yellow"]), fields_gold: D("crop_fields_gold"),
     fire: D(["fx_fire_a", "fx_fire_b", "fx_fire_c"]),
+    ...Object.fromEntries(["artisan", "carpenter", "cook", "incense", "kiln", "loom", "potter", "smith"].map((k) => [k, D(`artisan_${k}`)])),
   },
   // the wildlife sheet (ext/wildlife/sprites.js drawWild; variants as wildlife.json species[].sprite)
   w: {

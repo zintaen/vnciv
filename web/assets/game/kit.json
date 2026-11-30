@@ -625,6 +625,49 @@
     "fish_cages"
    ]
   },
+  "street2": {
+   "file": "street2.glb.gz",
+   "bytes": 350761,
+   "glb_bytes": 1015048,
+   "assets": [
+    "stall_banhmi",
+    "stall_steamer",
+    "stall_che",
+    "stall_nuocmia",
+    "stall_coconut",
+    "stall_fruit",
+    "stall_banhxeo",
+    "stall_bun",
+    "stall_grill",
+    "stall_coffee",
+    "cart_flowers",
+    "stand_lottery",
+    "barber_sidewalk",
+    "shoeshine_kit",
+    "speaker_karaoke",
+    "moto_parking_row",
+    "repair_bike",
+    "xeom_queue",
+    "stall_tet_flowers",
+    "vendor_ganh_fruit",
+    "vendor_ganh_flowers",
+    "artisan_artisan",
+    "artisan_carpenter",
+    "artisan_cook",
+    "artisan_incense",
+    "artisan_kiln",
+    "artisan_loom",
+    "artisan_potter",
+    "artisan_smith",
+    "picker_coffee",
+    "picker_tea",
+    "worker_salt",
+    "beekeeper",
+    "kite_flyers",
+    "fish_traps",
+    "fisher_chai"
+   ]
+  },
   "trees": {
    "file": "trees.glb.gz",
    "bytes": 67256,
@@ -852,6 +895,514 @@
    "tint": [],
    "note": "a smith's anvil on a stump with a glowing forge, tongs and a hammer, ~1.2 m"
   },
+  "artisan_artisan": {
+   "pack": "street2",
+   "size": [
+    2.4,
+    1.45,
+    1.52
+   ],
+   "min": [
+    -0.868,
+    0.0,
+    -0.724
+   ],
+   "verts": 1050,
+   "tris": 780,
+   "tint": [
+    1,
+    2
+   ],
+   "note": "đan lát: a basket weaver on a low stool shaping a half-made basket, a stack of finished baskets and split bamboo strips, ~2.4 m; paint A = stool, B = weaver",
+   "pbr": true,
+   "life": {
+    "cls": "people",
+    "regions": null,
+    "where": [
+     "village"
+    ],
+    "months": null,
+    "hours": [
+     7,
+     17
+    ],
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0.1,
+    "paints": [
+     [
+      "#2f6db5",
+      "#c8584a"
+     ],
+     [
+      "#c8302a",
+      "#3f6f9a"
+     ],
+     [
+      "#2f8a5a",
+      "#e8e0c8"
+     ],
+     [
+      "#e8b020",
+      "#6a8a5a"
+     ]
+    ],
+    "sticker": [
+     "n",
+     "artisan",
+     0
+    ]
+   }
+  },
+  "artisan_carpenter": {
+   "pack": "street2",
+   "size": [
+    1.6,
+    1.73,
+    1.51
+   ],
+   "min": [
+    -0.7,
+    0.0,
+    -0.679
+   ],
+   "verts": 594,
+   "tris": 436,
+   "tint": [
+    2
+   ],
+   "note": "thợ mộc: a carpenter in a straw hat planing a board on his bench, planks stacked in front, ~1.8 m; paint B = shirt (no paint A)",
+   "pbr": true,
+   "life": {
+    "cls": "people",
+    "regions": null,
+    "where": [
+     "village"
+    ],
+    "months": null,
+    "hours": [
+     7,
+     17
+    ],
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0.1,
+    "paints": [
+     [
+      "#2f6db5",
+      "#c8584a"
+     ],
+     [
+      "#c8302a",
+      "#3f6f9a"
+     ],
+     [
+      "#2f8a5a",
+      "#e8e0c8"
+     ],
+     [
+      "#e8b020",
+      "#6a8a5a"
+     ]
+    ],
+    "sticker": [
+     "n",
+     "carpenter",
+     0
+    ]
+   }
+  },
+  "artisan_cook": {
+   "pack": "street2",
+   "size": [
+    1.83,
+    1.87,
+    1.15
+   ],
+   "min": [
+    -0.986,
+    -0.0,
+    -0.44
+   ],
+   "verts": 666,
+   "tris": 532,
+   "tint": [
+    2
+   ],
+   "note": "nấu: a cook stirring a huge wok on a brick firewood stove, steam rising, firewood stacked, ~1.8 m (a village kitchen, a noodle or candy maker); paint B = shirt (no paint A)",
+   "pbr": true,
+   "life": {
+    "cls": "people",
+    "regions": null,
+    "where": [
+     "village"
+    ],
+    "months": null,
+    "hours": [
+     7,
+     17
+    ],
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0.1,
+    "paints": [
+     [
+      "#2f6db5",
+      "#c8584a"
+     ],
+     [
+      "#c8302a",
+      "#3f6f9a"
+     ],
+     [
+      "#2f8a5a",
+      "#e8e0c8"
+     ],
+     [
+      "#e8b020",
+      "#6a8a5a"
+     ]
+    ],
+    "sticker": [
+     "n",
+     "cook",
+     0
+    ]
+   }
+  },
+  "artisan_incense": {
+   "pack": "street2",
+   "size": [
+    2.63,
+    1.62,
+    2.06
+   ],
+   "min": [
+    -1.277,
+    0.0,
+    -0.861
+   ],
+   "verts": 1020,
+   "tris": 624,
+   "tint": [
+    2
+   ],
+   "note": "làng hương: a woman in a nón lá squatting by a fan of drying red-and-yellow incense sticks, a bundle in her hands, ~2 m; paint B = shirt (no paint A)",
+   "pbr": true,
+   "life": {
+    "cls": "people",
+    "regions": [
+     "red_river",
+     "central_coast"
+    ],
+    "where": [
+     "village"
+    ],
+    "months": null,
+    "hours": [
+     7,
+     17
+    ],
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0.1,
+    "paints": [
+     [
+      "#2f6db5",
+      "#c8584a"
+     ],
+     [
+      "#c8302a",
+      "#3f6f9a"
+     ],
+     [
+      "#2f8a5a",
+      "#e8e0c8"
+     ],
+     [
+      "#e8b020",
+      "#6a8a5a"
+     ]
+    ],
+    "sticker": [
+     "n",
+     "incense",
+     0
+    ]
+   }
+  },
+  "artisan_kiln": {
+   "pack": "street2",
+   "size": [
+    2.75,
+    2.48,
+    2.32
+   ],
+   "min": [
+    -1.492,
+    0.0,
+    -1.176
+   ],
+   "verts": 569,
+   "tris": 438,
+   "tint": [
+    2
+   ],
+   "note": "lò gạch / lò gốm: a small domed brick kiln with a chimney and a glowing mouth, a worker carrying a stack of bricks, ~2.6 m; paint B = shirt (no paint A)",
+   "pbr": true,
+   "life": {
+    "cls": "people",
+    "regions": [
+     "red_river",
+     "mekong",
+     "south_east"
+    ],
+    "where": [
+     "village"
+    ],
+    "months": null,
+    "hours": [
+     7,
+     17
+    ],
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0.1,
+    "paints": [
+     [
+      "#2f6db5",
+      "#c8584a"
+     ],
+     [
+      "#c8302a",
+      "#3f6f9a"
+     ],
+     [
+      "#2f8a5a",
+      "#e8e0c8"
+     ],
+     [
+      "#e8b020",
+      "#6a8a5a"
+     ]
+    ],
+    "sticker": [
+     "n",
+     "kiln",
+     0
+    ]
+   }
+  },
+  "artisan_loom": {
+   "pack": "street2",
+   "size": [
+    1.63,
+    1.63,
+    2.16
+   ],
+   "min": [
+    -0.816,
+    -0.06,
+    -0.98
+   ],
+   "verts": 559,
+   "tris": 382,
+   "tint": [
+    2
+   ],
+   "note": "dệt: a weaver on a bench at a wooden loom with a half-woven red cloth, seen from behind over the cloth beam, ~2 m; paint B = shirt (no paint A)",
+   "pbr": true,
+   "life": {
+    "cls": "people",
+    "regions": [
+     "red_river",
+     "north_mountains",
+     "central_coast",
+     "highlands"
+    ],
+    "where": [
+     "village"
+    ],
+    "months": null,
+    "hours": [
+     7,
+     17
+    ],
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0.1,
+    "paints": [
+     [
+      "#2f6db5",
+      "#c8584a"
+     ],
+     [
+      "#c8302a",
+      "#3f6f9a"
+     ],
+     [
+      "#2f8a5a",
+      "#e8e0c8"
+     ],
+     [
+      "#e8b020",
+      "#6a8a5a"
+     ]
+    ],
+    "sticker": [
+     "n",
+     "loom",
+     0
+    ]
+   }
+  },
+  "artisan_potter": {
+   "pack": "street2",
+   "size": [
+    2.27,
+    1.48,
+    1.58
+   ],
+   "min": [
+    -1.31,
+    -0.021,
+    -0.606
+   ],
+   "verts": 827,
+   "tris": 790,
+   "tint": [
+    2
+   ],
+   "note": "làng gốm: a potter on a low stool throwing a pot on a kick wheel, finished pots and a lump of clay around, ~2 m; paint B = shirt (no paint A)",
+   "pbr": true,
+   "life": {
+    "cls": "people",
+    "regions": [
+     "red_river",
+     "south_east",
+     "central_coast"
+    ],
+    "where": [
+     "village"
+    ],
+    "months": null,
+    "hours": [
+     7,
+     17
+    ],
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0.1,
+    "paints": [
+     [
+      "#2f6db5",
+      "#c8584a"
+     ],
+     [
+      "#c8302a",
+      "#3f6f9a"
+     ],
+     [
+      "#2f8a5a",
+      "#e8e0c8"
+     ],
+     [
+      "#e8b020",
+      "#6a8a5a"
+     ]
+    ],
+    "sticker": [
+     "n",
+     "potter",
+     0
+    ]
+   }
+  },
+  "artisan_smith": {
+   "pack": "street2",
+   "size": [
+    2.62,
+    1.68,
+    1.71
+   ],
+   "min": [
+    -1.3,
+    0.0,
+    -0.705
+   ],
+   "verts": 571,
+   "tris": 394,
+   "tint": [
+    2
+   ],
+   "note": "lò rèn: a smith swinging a hammer over a hot bar on the anvil, the glowing forge beside, ~2.4 m; paint B = shirt (no paint A)",
+   "pbr": true,
+   "life": {
+    "cls": "people",
+    "regions": [
+     "red_river",
+     "central_coast"
+    ],
+    "where": [
+     "village"
+    ],
+    "months": null,
+    "hours": [
+     7,
+     17
+    ],
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0.1,
+    "paints": [
+     [
+      "#2f6db5",
+      "#c8584a"
+     ],
+     [
+      "#c8302a",
+      "#3f6f9a"
+     ],
+     [
+      "#2f8a5a",
+      "#e8e0c8"
+     ],
+     [
+      "#e8b020",
+      "#6a8a5a"
+     ]
+    ],
+    "sticker": [
+     "n",
+     "smith",
+     0
+    ]
+   }
+  },
   "assembly_hall": {
    "pack": "nature",
    "size": [
@@ -973,6 +1524,64 @@
    "tint": [],
    "note": "cây đa: a huge banyan with a buttressed trunk, a skirt of aerial roots and a wide dark crown, ~14 m"
   },
+  "barber_sidewalk": {
+   "pack": "street2",
+   "size": [
+    2.3,
+    3.86,
+    1.92
+   ],
+   "min": [
+    -1.09,
+    0.0,
+    -0.977
+   ],
+   "verts": 1142,
+   "tris": 810,
+   "tint": [
+    1,
+    2
+   ],
+   "note": "cắt tóc vỉa hè: a mirror and a small shelf nailed to a street tree, one old chair, a customer under a white cape, the barber cutting with scissors, ~3 m (tree); paint A = chair, B = barber",
+   "pbr": true,
+   "life": {
+    "cls": "stall",
+    "regions": null,
+    "where": [
+     "city",
+     "town"
+    ],
+    "months": null,
+    "hours": [
+     7,
+     17
+    ],
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0.06,
+    "paints": [
+     [
+      "#2f6db5",
+      "#c8584a"
+     ],
+     [
+      "#c8302a",
+      "#3f6f9a"
+     ],
+     [
+      "#2f8a5a",
+      "#e8e0c8"
+     ],
+     [
+      "#e8b020",
+      "#6a8a5a"
+     ]
+    ]
+   }
+  },
   "basket_pile": {
    "pack": "nature",
    "size": [
@@ -989,6 +1598,65 @@
    "tris": 280,
    "tint": [],
    "note": "a stack of woven bamboo baskets and a few strips, ~1 m"
+  },
+  "beekeeper": {
+   "pack": "street2",
+   "size": [
+    2.12,
+    1.97,
+    1.52
+   ],
+   "min": [
+    -1.06,
+    0.0,
+    -0.675
+   ],
+   "verts": 811,
+   "tris": 582,
+   "tint": [
+    1
+   ],
+   "note": "nuôi ong: a beekeeper in a veiled hat lifting a honeycomb frame beside three hive boxes on bricks, a smoker at his feet, ~2 m; paint A = hive boxes, B = shirt",
+   "pbr": true,
+   "life": {
+    "cls": "people",
+    "regions": [
+     "highlands",
+     "north_mountains",
+     "south_east",
+     "red_river"
+    ],
+    "where": [
+     "village",
+     "field",
+     "highland"
+    ],
+    "months": null,
+    "hours": [
+     7,
+     16
+    ],
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0.05,
+    "paints": [
+     [
+      "#f2efe6",
+      "#f0ece0"
+     ],
+     [
+      "#e8c860",
+      "#f0ece0"
+     ],
+     [
+      "#5f9ac8",
+      "#f0ece0"
+     ]
+    ]
+   }
   },
   "ben_nuoc": {
    "pack": "culture-water",
@@ -2806,6 +3474,66 @@
    "tint": [],
    "note": "Cao Đài temple: a cream hall with two tall towers topped by gold spires, pink bands, and the divine eye on the front, ~15 m"
   },
+  "cart_flowers": {
+   "pack": "street2",
+   "size": [
+    1.73,
+    1.86,
+    1.74
+   ],
+   "min": [
+    -1.059,
+    0.0,
+    -0.855
+   ],
+   "verts": 1724,
+   "tris": 956,
+   "tint": [
+    1,
+    2
+   ],
+   "note": "xe hoa Hà Nội: a bicycle with a rack and side baskets loaded with bunches of flowers, the seller in a nón lá at the handlebar, ~1.8 m; paint A = bicycle frame, B = seller",
+   "pbr": true,
+   "life": {
+    "cls": "stall",
+    "regions": [
+     "red_river"
+    ],
+    "where": [
+     "city",
+     "town"
+    ],
+    "months": null,
+    "hours": [
+     6,
+     12
+    ],
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0.12,
+    "paints": [
+     [
+      "#2f6db5",
+      "#c8584a"
+     ],
+     [
+      "#c8302a",
+      "#3f6f9a"
+     ],
+     [
+      "#2f8a5a",
+      "#e8e0c8"
+     ],
+     [
+      "#e8b020",
+      "#6a8a5a"
+     ]
+    ]
+   }
+  },
   "cat": {
    "pack": "animals2",
    "size": [
@@ -4139,6 +4867,131 @@
     "group": null,
     "share": 0.3,
     "sticker": null
+   }
+  },
+  "fish_traps": {
+   "pack": "street2",
+   "size": [
+    2.71,
+    1.82,
+    1.72
+   ],
+   "min": [
+    -1.175,
+    -0.02,
+    -0.75
+   ],
+   "verts": 761,
+   "tris": 630,
+   "tint": [
+    2
+   ],
+   "note": "lờ / đó: bamboo fish traps stacked by the water and a fisherman on a low stool mending a net hung on a bamboo pole, ~2.2 m; paint B = shirt (no paint A)",
+   "pbr": true,
+   "life": {
+    "cls": "people",
+    "regions": [
+     "mekong",
+     "red_river",
+     "central_coast"
+    ],
+    "where": [
+     "river",
+     "wetland",
+     "village"
+    ],
+    "months": null,
+    "hours": [
+     7,
+     18
+    ],
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0.1,
+    "paints": [
+     [
+      "#2f6db5",
+      "#c8584a"
+     ],
+     [
+      "#c8302a",
+      "#3f6f9a"
+     ],
+     [
+      "#2f8a5a",
+      "#e8e0c8"
+     ],
+     [
+      "#e8b020",
+      "#6a8a5a"
+     ]
+    ]
+   }
+  },
+  "fisher_chai": {
+   "pack": "street2",
+   "size": [
+    2.31,
+    2.35,
+    4.11
+   ],
+   "min": [
+    -1.156,
+    0.0,
+    -1.0
+   ],
+   "verts": 1018,
+   "tris": 632,
+   "tint": [
+    2
+   ],
+   "note": "quăng chài: a fisherman on a riverbank throwing a round cast net, the net open in mid-air ~2.6 m across with its lead sinkers, ~3.5 m; paint B = shirt (no paint A)",
+   "pbr": true,
+   "life": {
+    "cls": "people",
+    "regions": [
+     "mekong",
+     "red_river",
+     "central_coast",
+     "north_mountains"
+    ],
+    "where": [
+     "river",
+     "wetland",
+     "coast"
+    ],
+    "months": null,
+    "hours": [
+     5,
+     18
+    ],
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0.1,
+    "paints": [
+     [
+      "#2f6db5",
+      "#c8584a"
+     ],
+     [
+      "#c8302a",
+      "#3f6f9a"
+     ],
+     [
+      "#2f8a5a",
+      "#e8e0c8"
+     ],
+     [
+      "#e8b020",
+      "#6a8a5a"
+     ]
+    ]
    }
   },
   "flag_tower": {
@@ -5598,6 +6451,66 @@
    "tris": 162,
    "tint": [],
    "note": "lò gạch / lò gốm: a brick kiln with a domed top, a chimney, a glowing mouth and stacked bricks, ~4 m"
+  },
+  "kite_flyers": {
+   "pack": "street2",
+   "size": [
+    1.75,
+    6.67,
+    5.52
+   ],
+   "min": [
+    -0.553,
+    0.0,
+    -0.554
+   ],
+   "verts": 767,
+   "tris": 588,
+   "tint": [
+    1,
+    2
+   ],
+   "note": "thả diều: a boy and a man flying a diamond kite with a long tail high on its line over a field, the kite ~6 m up; paint A = kite, B = shirts",
+   "pbr": true,
+   "life": {
+    "cls": "people",
+    "regions": null,
+    "where": [
+     "field",
+     "village",
+     "coast"
+    ],
+    "months": [
+     5,
+     6,
+     7,
+     8
+    ],
+    "hours": [
+     15,
+     19
+    ],
+    "weather": "dry",
+    "group": [
+     1,
+     4
+    ],
+    "share": 0.05,
+    "paints": [
+     [
+      "#d8302a",
+      "#3f6f9a"
+     ],
+     [
+      "#e8b020",
+      "#c8584a"
+     ],
+     [
+      "#2f6db5",
+      "#f2f0e8"
+     ]
+    ]
+   }
   },
   "lagoon_stakes": {
    "pack": "trees2",
@@ -12848,6 +13761,61 @@
    "tint": [],
    "note": "a small mosque: white block with a green dome and a minaret, ~9 m"
   },
+  "moto_parking_row": {
+   "pack": "street2",
+   "size": [
+    5.55,
+    2.34,
+    2.63
+   ],
+   "min": [
+    -2.5,
+    -0.0,
+    -1.191
+   ],
+   "verts": 2836,
+   "tris": 1724,
+   "tint": [
+    1,
+    2
+   ],
+   "note": "bãi giữ xe: a row of six parked motorbikes in mixed paints under a tarp on four poles, the attendant on a stool with a ticket pad, ~5.4 x 2.4 m; paint A = tarp, B = attendant",
+   "pbr": true,
+   "life": {
+    "cls": "stall",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "market"
+    ],
+    "months": null,
+    "hours": [
+     6,
+     23
+    ],
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0.1,
+    "paints": [
+     [
+      "#2f6db5",
+      "#3f6f9a"
+     ],
+     [
+      "#e8e4d8",
+      "#c8584a"
+     ],
+     [
+      "#e8902a",
+      "#2f4f6a"
+     ]
+    ]
+   }
+  },
   "mr_cap": {
    "pack": "midrise",
    "size": [
@@ -13253,6 +14221,140 @@
    "note": "quán phở vỉa hè: a stainless steel cart-cabinet with a glass case (noodles, herbs, sliced beef), a big broth pot on a gas ring, a ladle, stacked bowls, two low tables and eight low stools; paint A = tables, paint B = stools",
    "pbr": true
   },
+  "picker_coffee": {
+   "pack": "street2",
+   "size": [
+    1.83,
+    1.86,
+    1.07
+   ],
+   "min": [
+    -0.723,
+    0.0,
+    -0.533
+   ],
+   "verts": 899,
+   "tris": 582,
+   "tint": [
+    1,
+    2
+   ],
+   "note": "hái cà phê: a picker in a nón lá with a basket at her hip, reaching into a coffee bush with red cherries, ~1.6 m; paint A = the cherries (red ripe / green), B = her shirt",
+   "pbr": true,
+   "life": {
+    "cls": "people",
+    "regions": [
+     "highlands"
+    ],
+    "where": [
+     "field",
+     "highland"
+    ],
+    "months": [
+     10,
+     11,
+     12
+    ],
+    "hours": [
+     6,
+     17
+    ],
+    "weather": null,
+    "group": [
+     1,
+     4
+    ],
+    "share": 0.3,
+    "paints": [
+     [
+      "#c4302b",
+      "#6a8a5a"
+     ],
+     [
+      "#d8502a",
+      "#c8584a"
+     ],
+     [
+      "#6a9a3a",
+      "#3f6f9a"
+     ]
+    ],
+    "sticker": [
+     "r",
+     "picker",
+     0
+    ]
+   }
+  },
+  "picker_tea": {
+   "pack": "street2",
+   "size": [
+    2.67,
+    1.84,
+    2.32
+   ],
+   "min": [
+    -1.334,
+    0.0,
+    -1.157
+   ],
+   "verts": 744,
+   "tris": 640,
+   "tint": [
+    2
+   ],
+   "note": "hái chè: a picker in a nón lá with a basket on her back between two rows of pruned flat-topped tea bushes (~0.8 m), ~2.4 m; paint B = her shirt (no paint A)",
+   "pbr": true,
+   "life": {
+    "cls": "people",
+    "regions": [
+     "north_mountains",
+     "highlands"
+    ],
+    "where": [
+     "field",
+     "highland"
+    ],
+    "months": [
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10
+    ],
+    "hours": [
+     6,
+     17
+    ],
+    "weather": null,
+    "group": [
+     1,
+     5
+    ],
+    "share": 0.3,
+    "paints": [
+     [
+      "#2f6db5",
+      "#c8584a"
+     ],
+     [
+      "#c8302a",
+      "#3f6f9a"
+     ],
+     [
+      "#2f8a5a",
+      "#e8e0c8"
+     ],
+     [
+      "#e8b020",
+      "#6a8a5a"
+     ]
+    ]
+   }
+  },
   "pig": {
    "pack": "animals2",
    "size": [
@@ -13570,6 +14672,65 @@
    "tris": 206,
    "tint": [],
    "note": "san hô: a sandy patch with branching and round coral heads in pink, orange, purple and yellow, ~2.5 m"
+  },
+  "repair_bike": {
+   "pack": "street2",
+   "size": [
+    2.58,
+    1.51,
+    1.59
+   ],
+   "min": [
+    -1.435,
+    -0.01,
+    -0.642
+   ],
+   "verts": 1150,
+   "tris": 840,
+   "tint": [
+    1,
+    2
+   ],
+   "note": "sửa xe / vá xe: a sidewalk repair spot: a motorbike on its stand, a tyre leaning (the vá xe sign), a foot pump, an open toolbox, a basin of water, the mechanic squatting at the rear wheel, ~2.4 m; paint A = toolbox, B = mechanic",
+   "pbr": true,
+   "life": {
+    "cls": "stall",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "highway"
+    ],
+    "months": null,
+    "hours": [
+     6,
+     20
+    ],
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0.08,
+    "paints": [
+     [
+      "#2f6db5",
+      "#c8584a"
+     ],
+     [
+      "#c8302a",
+      "#3f6f9a"
+     ],
+     [
+      "#2f8a5a",
+      "#e8e0c8"
+     ],
+     [
+      "#e8b020",
+      "#6a8a5a"
+     ]
+    ]
+   }
   },
   "rice_paddy_patch_flooded": {
    "pack": "nature",
@@ -14070,6 +15231,63 @@
     ]
    }
   },
+  "shoeshine_kit": {
+   "pack": "street2",
+   "size": [
+    0.82,
+    1.16,
+    0.95
+   ],
+   "min": [
+    -0.251,
+    -0.06,
+    -0.426
+   ],
+   "verts": 651,
+   "tris": 478,
+   "tint": [
+    1,
+    2
+   ],
+   "note": "đánh giày: a shoe-shine boy on a low stool with his wooden box (foot rest on top, tins and brushes), a customer's shoe in hand and a pair waiting, ~0.8 m; paint A = stool, B = boy's shirt",
+   "pbr": true,
+   "life": {
+    "cls": "stall",
+    "regions": null,
+    "where": [
+     "city"
+    ],
+    "months": null,
+    "hours": [
+     7,
+     22
+    ],
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0.04,
+    "paints": [
+     [
+      "#2f6db5",
+      "#c8584a"
+     ],
+     [
+      "#c8302a",
+      "#3f6f9a"
+     ],
+     [
+      "#2f8a5a",
+      "#e8e0c8"
+     ],
+     [
+      "#e8b020",
+      "#6a8a5a"
+     ]
+    ]
+   }
+  },
   "shrimp_pond": {
    "pack": "trees2",
    "size": [
@@ -14351,6 +15569,254 @@
    "tint": [],
    "note": "biển cảnh báo: a yellow triangle with a red border and a black exclamation mark on a post (QCVN 41 warning, W-series)"
   },
+  "speaker_karaoke": {
+   "pack": "street2",
+   "size": [
+    1.43,
+    1.69,
+    1.22
+   ],
+   "min": [
+    -0.744,
+    -0.0,
+    -0.756
+   ],
+   "verts": 889,
+   "tris": 666,
+   "tint": [
+    1,
+    2
+   ],
+   "note": "loa kéo karaoke: a trolley speaker with a lit woofer ring and LED strips, a singer with a microphone, a stool with drinks, ~1.6 m; paint A = stool, B = singer's shirt",
+   "pbr": true,
+   "life": {
+    "cls": "stall",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": [
+     17,
+     23
+    ],
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0.06,
+    "paints": [
+     [
+      "#2f6db5",
+      "#c8584a"
+     ],
+     [
+      "#c8302a",
+      "#3f6f9a"
+     ],
+     [
+      "#2f8a5a",
+      "#e8e0c8"
+     ],
+     [
+      "#e8b020",
+      "#6a8a5a"
+     ]
+    ]
+   }
+  },
+  "stall_banhmi": {
+   "pack": "street2",
+   "size": [
+    1.86,
+    2.06,
+    1.76
+   ],
+   "min": [
+    -0.983,
+    -0.0,
+    -1.178
+   ],
+   "verts": 1168,
+   "tris": 832,
+   "tint": [
+    1,
+    2
+   ],
+   "note": "xe bánh mì: the glass-case bread cart (stall_cart) with its vendor at the push handle, ~1.8 x 2.0 m; paint A = awning, paint B = vendor's shirt",
+   "pbr": true,
+   "life": {
+    "cls": "stall",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "market"
+    ],
+    "months": null,
+    "hours": [
+     6,
+     21
+    ],
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0.14,
+    "paints": [
+     [
+      "#2f6db5",
+      "#c8584a"
+     ],
+     [
+      "#c8302a",
+      "#3f6f9a"
+     ],
+     [
+      "#2f8a5a",
+      "#e8e0c8"
+     ],
+     [
+      "#e8b020",
+      "#6a8a5a"
+     ]
+    ],
+    "sticker": [
+     "r",
+     "steamer",
+     1
+    ]
+   }
+  },
+  "stall_banhxeo": {
+   "pack": "street2",
+   "size": [
+    1.85,
+    1.63,
+    2.09
+   ],
+   "min": [
+    -0.912,
+    0.0,
+    -1.11
+   ],
+   "verts": 1281,
+   "tris": 1020,
+   "tint": [
+    1,
+    2
+   ],
+   "note": "bánh xèo / bánh khọt: a long charcoal stove with four small pans of yellow crêpes, a basin of batter, a basket of greens, the vendor on a stool, a low table and two stools, ~2 m; paint A = table and stools, B = vendor",
+   "pbr": true,
+   "life": {
+    "cls": "stall",
+    "regions": [
+     "central_coast",
+     "south_east",
+     "mekong",
+     "highlands"
+    ],
+    "where": [
+     "city",
+     "town",
+     "market",
+     "village"
+    ],
+    "months": null,
+    "hours": [
+     15,
+     21
+    ],
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0.08,
+    "paints": [
+     [
+      "#2f6db5",
+      "#c8584a"
+     ],
+     [
+      "#c8302a",
+      "#3f6f9a"
+     ],
+     [
+      "#2f8a5a",
+      "#e8e0c8"
+     ],
+     [
+      "#e8b020",
+      "#6a8a5a"
+     ]
+    ]
+   }
+  },
+  "stall_bun": {
+   "pack": "street2",
+   "size": [
+    1.59,
+    1.85,
+    1.83
+   ],
+   "min": [
+    -0.69,
+    0.0,
+    -1.026
+   ],
+   "verts": 1100,
+   "tris": 864,
+   "tint": [
+    1,
+    2
+   ],
+   "note": "quán bún riêu / bún: a big broth pot (red-orange with crab foam) on a gas ring, a bench with a tray of noodles, a basket of herbs and bowls, the vendor with a ladle, two stools; paint A = stools, B = vendor",
+   "pbr": true,
+   "life": {
+    "cls": "stall",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "market",
+     "village"
+    ],
+    "months": null,
+    "hours": [
+     6,
+     13
+    ],
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0.14,
+    "paints": [
+     [
+      "#2f6db5",
+      "#c8584a"
+     ],
+     [
+      "#c8302a",
+      "#3f6f9a"
+     ],
+     [
+      "#2f8a5a",
+      "#e8e0c8"
+     ],
+     [
+      "#e8b020",
+      "#6a8a5a"
+     ]
+    ]
+   }
+  },
   "stall_cart": {
    "pack": "props",
    "size": [
@@ -14370,6 +15836,556 @@
    ],
    "note": "xe bánh mì: a wooden street cart on two bicycle wheels with a glass case of baguettes and fillings, a charcoal grill, a cutting board and a canvas awning on poles; paint A = awning",
    "pbr": true
+  },
+  "stall_che": {
+   "pack": "street2",
+   "size": [
+    1.5,
+    1.86,
+    2.08
+   ],
+   "min": [
+    -0.882,
+    -0.0,
+    -1.18
+   ],
+   "verts": 1420,
+   "tris": 900,
+   "tint": [
+    1,
+    2
+   ],
+   "note": "xe chè: a cart with three stepped rows of jars of coloured sweet soups (pandan, mung bean, red bean, coconut, taro, grass jelly...), an ice box and cups, the vendor behind, ~1.5 m; paint A = cart, B = vendor",
+   "pbr": true,
+   "life": {
+    "cls": "stall",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "market"
+    ],
+    "months": null,
+    "hours": [
+     14,
+     22
+    ],
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0.1,
+    "paints": [
+     [
+      "#2f6db5",
+      "#c8584a"
+     ],
+     [
+      "#c8302a",
+      "#3f6f9a"
+     ],
+     [
+      "#2f8a5a",
+      "#e8e0c8"
+     ],
+     [
+      "#e8b020",
+      "#6a8a5a"
+     ]
+    ]
+   }
+  },
+  "stall_coconut": {
+   "pack": "street2",
+   "size": [
+    2.43,
+    1.86,
+    2.24
+   ],
+   "min": [
+    -1.15,
+    -0.0,
+    -1.51
+   ],
+   "verts": 1327,
+   "tris": 992,
+   "tint": [
+    2
+   ],
+   "note": "xe dừa: a flat wooden hand cart piled with green coconuts and trimmed white ones, a chopping stump, the vendor with a machete raised, ~2 m; paint B = vendor (no paint A)",
+   "pbr": true,
+   "life": {
+    "cls": "stall",
+    "regions": [
+     "mekong",
+     "south_east",
+     "central_coast"
+    ],
+    "where": [
+     "city",
+     "town",
+     "market",
+     "coast"
+    ],
+    "months": null,
+    "hours": [
+     8,
+     18
+    ],
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0.1,
+    "paints": [
+     [
+      "#2f6db5",
+      "#c8584a"
+     ],
+     [
+      "#c8302a",
+      "#3f6f9a"
+     ],
+     [
+      "#2f8a5a",
+      "#e8e0c8"
+     ],
+     [
+      "#e8b020",
+      "#6a8a5a"
+     ]
+    ]
+   }
+  },
+  "stall_coffee": {
+   "pack": "street2",
+   "size": [
+    1.11,
+    1.46,
+    1.38
+   ],
+   "min": [
+    -0.47,
+    -0.11,
+    -0.702
+   ],
+   "verts": 927,
+   "tris": 686,
+   "tint": [
+    1,
+    2
+   ],
+   "note": "cà phê vỉa hè: a low table with glasses under dripping phin filters, a red tea jug, three tiny stools and a seated customer, ~1.3 m; paint A = table and stools, B = customer's shirt",
+   "pbr": true,
+   "life": {
+    "cls": "stall",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "market"
+    ],
+    "months": null,
+    "hours": [
+     6,
+     11
+    ],
+    "weather": null,
+    "group": [
+     1,
+     3
+    ],
+    "share": 0.18,
+    "paints": [
+     [
+      "#2f6db5",
+      "#c8584a"
+     ],
+     [
+      "#c8302a",
+      "#3f6f9a"
+     ],
+     [
+      "#2f8a5a",
+      "#e8e0c8"
+     ],
+     [
+      "#e8b020",
+      "#6a8a5a"
+     ]
+    ]
+   }
+  },
+  "stall_fruit": {
+   "pack": "street2",
+   "size": [
+    1.51,
+    1.66,
+    1.78
+   ],
+   "min": [
+    -0.583,
+    -0.031,
+    -1.18
+   ],
+   "verts": 1355,
+   "tris": 996,
+   "tint": [
+    1,
+    2
+   ],
+   "note": "sạp trái cây: a round woven tray on a folding stand with mangoes, dragon fruit and bananas, a basket of pomelos, the vendor in a nón lá on a stool, ~1.6 m; paint A = stool, B = vendor",
+   "pbr": true,
+   "life": {
+    "cls": "stall",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "market",
+     "village"
+    ],
+    "months": null,
+    "hours": [
+     6,
+     19
+    ],
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0.15,
+    "paints": [
+     [
+      "#2f6db5",
+      "#c8584a"
+     ],
+     [
+      "#c8302a",
+      "#3f6f9a"
+     ],
+     [
+      "#2f8a5a",
+      "#e8e0c8"
+     ],
+     [
+      "#e8b020",
+      "#6a8a5a"
+     ]
+    ]
+   }
+  },
+  "stall_grill": {
+   "pack": "street2",
+   "size": [
+    2.31,
+    2.62,
+    1.72
+   ],
+   "min": [
+    -0.95,
+    0.0,
+    -0.896
+   ],
+   "verts": 1248,
+   "tris": 840,
+   "tint": [
+    1,
+    2
+   ],
+   "note": "thịt nướng / bánh tráng nướng: a charcoal grill trough with skewers and toasting rice paper over glowing coals, rising smoke, a tray of skewers, the vendor fanning on a stool, ~2 m; paint A = stool, B = vendor",
+   "pbr": true,
+   "life": {
+    "cls": "stall",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "market"
+    ],
+    "months": null,
+    "hours": [
+     17,
+     23
+    ],
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0.1,
+    "paints": [
+     [
+      "#2f6db5",
+      "#c8584a"
+     ],
+     [
+      "#c8302a",
+      "#3f6f9a"
+     ],
+     [
+      "#2f8a5a",
+      "#e8e0c8"
+     ],
+     [
+      "#e8b020",
+      "#6a8a5a"
+     ]
+    ]
+   }
+  },
+  "stall_nuocmia": {
+   "pack": "street2",
+   "size": [
+    1.88,
+    2.27,
+    1.4
+   ],
+   "min": [
+    -1.186,
+    -0.036,
+    -0.916
+   ],
+   "verts": 1290,
+   "tris": 832,
+   "tint": [
+    1,
+    2
+   ],
+   "note": "xe nước mía: a sugarcane-juice cart with the cast-iron press and its 0.6 m flywheel, cane stalks leaning on it, peeled canes, glasses of juice, the vendor feeding a cane, ~1.6 m; paint A = cart, B = vendor",
+   "pbr": true,
+   "life": {
+    "cls": "stall",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "market"
+    ],
+    "months": null,
+    "hours": [
+     9,
+     20
+    ],
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0.1,
+    "paints": [
+     [
+      "#2f6db5",
+      "#c8584a"
+     ],
+     [
+      "#c8302a",
+      "#3f6f9a"
+     ],
+     [
+      "#2f8a5a",
+      "#e8e0c8"
+     ],
+     [
+      "#e8b020",
+      "#6a8a5a"
+     ]
+    ]
+   }
+  },
+  "stall_steamer": {
+   "pack": "street2",
+   "size": [
+    2.28,
+    1.63,
+    1.88
+   ],
+   "min": [
+    -1.033,
+    0.0,
+    -1.11
+   ],
+   "verts": 981,
+   "tris": 750,
+   "tint": [
+    1,
+    2
+   ],
+   "note": "quán vỉa hè: a big pot on a honeycomb-charcoal stove, a low table with bowls and plastic stools, the vendor in a nón lá on a stool, ~2 m; paint A = table and stools, paint B = vendor",
+   "pbr": true,
+   "life": {
+    "cls": "stall",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "market",
+     "village"
+    ],
+    "months": null,
+    "hours": [
+     5,
+     11
+    ],
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0.18,
+    "paints": [
+     [
+      "#2f6db5",
+      "#c8584a"
+     ],
+     [
+      "#c8302a",
+      "#3f6f9a"
+     ],
+     [
+      "#2f8a5a",
+      "#e8e0c8"
+     ],
+     [
+      "#e8b020",
+      "#6a8a5a"
+     ]
+    ],
+    "sticker": [
+     "r",
+     "steamer",
+     0
+    ]
+   }
+  },
+  "stall_tet_flowers": {
+   "pack": "street2",
+   "size": [
+    2.65,
+    2.2,
+    2.07
+   ],
+   "min": [
+    -1.103,
+    0.0,
+    -1.31
+   ],
+   "verts": 2028,
+   "tris": 1288,
+   "tint": [
+    1,
+    2
+   ],
+   "note": "chợ hoa Tết: a stall of potted yellow chrysanthemums, kumquat trees hung with fruit, a peach-blossom branch in a tall pot, the seller beside them, ~2.4 m; paint A = pots, B = seller",
+   "pbr": true,
+   "life": {
+    "cls": "stall",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "market"
+    ],
+    "months": [
+     1,
+     2
+    ],
+    "hours": [
+     6,
+     22
+    ],
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0.2,
+    "paints": [
+     [
+      "#2f6db5",
+      "#c8584a"
+     ],
+     [
+      "#c8302a",
+      "#3f6f9a"
+     ],
+     [
+      "#2f8a5a",
+      "#e8e0c8"
+     ],
+     [
+      "#e8b020",
+      "#6a8a5a"
+     ]
+    ]
+   }
+  },
+  "stand_lottery": {
+   "pack": "street2",
+   "size": [
+    1.38,
+    1.64,
+    1.09
+   ],
+   "min": [
+    -1.11,
+    -0.013,
+    -0.635
+   ],
+   "verts": 1060,
+   "tris": 640,
+   "tint": [
+    1,
+    2
+   ],
+   "note": "bán vé số: a lottery seller's board on a folding stand with rows of tickets, the seller on a low stool holding a fan of tickets, ~1.2 m; paint A = stool, B = seller",
+   "pbr": true,
+   "life": {
+    "cls": "stall",
+    "regions": [
+     "south_east",
+     "mekong",
+     "central_coast",
+     "highlands"
+    ],
+    "where": [
+     "city",
+     "town",
+     "market"
+    ],
+    "months": null,
+    "hours": [
+     7,
+     19
+    ],
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0.1,
+    "paints": [
+     [
+      "#2f6db5",
+      "#c8584a"
+     ],
+     [
+      "#c8302a",
+      "#3f6f9a"
+     ],
+     [
+      "#2f8a5a",
+      "#e8e0c8"
+     ],
+     [
+      "#e8b020",
+      "#6a8a5a"
+     ]
+    ]
+   }
   },
   "still": {
    "pack": "nature",
@@ -19662,6 +21678,126 @@
     ]
    }
   },
+  "vendor_ganh_flowers": {
+   "pack": "street2",
+   "size": [
+    1.16,
+    1.86,
+    2.16
+   ],
+   "min": [
+    -0.533,
+    0.0,
+    -1.104
+   ],
+   "verts": 1510,
+   "tris": 754,
+   "tint": [
+    2
+   ],
+   "note": "gánh hoa: a woman in a nón lá walking with a shoulder pole, two baskets of upright flower bunches (roses, lilies, sunflowers, daisies), ~1.8 m; paint B = her shirt (no paint A)",
+   "pbr": true,
+   "life": {
+    "cls": "people",
+    "regions": [
+     "red_river",
+     "central_coast"
+    ],
+    "where": [
+     "city",
+     "town",
+     "market"
+    ],
+    "months": null,
+    "hours": [
+     5,
+     12
+    ],
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0.05,
+    "paints": [
+     [
+      "#2f6db5",
+      "#c8584a"
+     ],
+     [
+      "#c8302a",
+      "#3f6f9a"
+     ],
+     [
+      "#2f8a5a",
+      "#e8e0c8"
+     ],
+     [
+      "#e8b020",
+      "#6a8a5a"
+     ]
+    ]
+   }
+  },
+  "vendor_ganh_fruit": {
+   "pack": "street2",
+   "size": [
+    1.09,
+    1.86,
+    2.12
+   ],
+   "min": [
+    -0.533,
+    0.0,
+    -1.06
+   ],
+   "verts": 1158,
+   "tris": 794,
+   "tint": [
+    2
+   ],
+   "note": "gánh trái cây: a woman in a nón lá walking with a shoulder pole, round baskets of pomelos, mangoes and rambutans at both ends, ~1.8 m; paint B = her shirt (no paint A)",
+   "pbr": true,
+   "life": {
+    "cls": "people",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "market",
+     "village"
+    ],
+    "months": null,
+    "hours": [
+     5,
+     18
+    ],
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0.08,
+    "paints": [
+     [
+      "#2f6db5",
+      "#c8584a"
+     ],
+     [
+      "#c8302a",
+      "#3f6f9a"
+     ],
+     [
+      "#2f8a5a",
+      "#e8e0c8"
+     ],
+     [
+      "#e8b020",
+      "#6a8a5a"
+     ]
+    ]
+   }
+  },
   "walker_aobaba": {
    "pack": "people",
    "size": [
@@ -21631,6 +23767,130 @@
    "tris": 96,
    "tint": [],
    "note": "a craftsman's bench: a thick wooden top on trestles with planks and a few tools, ~2 m"
+  },
+  "worker_salt": {
+   "pack": "street2",
+   "size": [
+    3.22,
+    2.46,
+    2.22
+   ],
+   "min": [
+    -1.61,
+    -0.602,
+    -1.11
+   ],
+   "verts": 561,
+   "tris": 388,
+   "tint": [
+    2
+   ],
+   "note": "làm muối: a salt worker in a nón lá raking white salt into rows in a shallow pan with clay bunds, a heap of salt, ~3 x 2 m; paint B = shirt (no paint A)",
+   "pbr": true,
+   "life": {
+    "cls": "people",
+    "regions": [
+     "mekong",
+     "central_coast",
+     "red_river"
+    ],
+    "where": [
+     "coast"
+    ],
+    "months": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "hours": [
+     5,
+     17
+    ],
+    "weather": "dry",
+    "group": [
+     1,
+     4
+    ],
+    "share": 0.3,
+    "paints": [
+     [
+      "#2f6db5",
+      "#c8584a"
+     ],
+     [
+      "#c8302a",
+      "#3f6f9a"
+     ],
+     [
+      "#2f8a5a",
+      "#e8e0c8"
+     ],
+     [
+      "#e8b020",
+      "#6a8a5a"
+     ]
+    ]
+   }
+  },
+  "xeom_queue": {
+   "pack": "street2",
+   "size": [
+    2.83,
+    1.99,
+    1.94
+   ],
+   "min": [
+    -1.271,
+    -0.0,
+    -0.99
+   ],
+   "verts": 2250,
+   "tris": 1572,
+   "tint": [
+    2
+   ],
+   "note": "xe ôm: three motorbike-taxi drivers waiting at a corner, two astride their bikes, one sitting sideways, ~2.4 m; paint B = drivers' shirts (no paint A)",
+   "pbr": true,
+   "life": {
+    "cls": "stall",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "market"
+    ],
+    "months": null,
+    "hours": [
+     6,
+     22
+    ],
+    "weather": null,
+    "group": [
+     1,
+     3
+    ],
+    "share": 0.06,
+    "paints": [
+     [
+      "#2f6db5",
+      "#c8584a"
+     ],
+     [
+      "#c8302a",
+      "#3f6f9a"
+     ],
+     [
+      "#2f8a5a",
+      "#e8e0c8"
+     ],
+     [
+      "#e8b020",
+      "#6a8a5a"
+     ]
+    ]
+   }
   }
  },
  "version": 1,
@@ -21686,6 +23946,6 @@
   "boats",
   "animals"
  ],
- "total_bytes": 6980364,
+ "total_bytes": 7331125,
  "lod": "lod.json"
 }

@@ -48,6 +48,7 @@ export const needSelect = (last, mx, my, now, how) => !last || last.how !== how 
 /** Fade weight 0..1 of a tile shown at `born` (s), retired at `died` (s or null), at time now. */
 export const fadeAt = (born, died, now) => Math.max(0, Math.min(1, (now - born) / FADE) * (died == null ? 1 : 1 - Math.min(1, (now - died) / FADE)));
 
+function gone() { free(this.array); this.array = null; } // (an attribute's array once uploaded: core/util.js free)
 const LINE = { 1: ["#4a4c50", (a) => [14, 10, 8][a] || 8, 0.6], 2: ["#8a7f74", () => 4.5, 0.6], 3: ["#3f8ea6", (a) => a || 20, 0.3], 4: ["#4f97ad", () => 6, 0.3] };
 /** Strips of width w along point lists [P, w, lift] → one geometry; P: [[x, y, z]…] or a flat x, y, z… array (three
  *  space). Sized up front, typed: no number arrays (tiles stream while moving: the phone's heap). */
@@ -157,6 +158,7 @@ export function createStream(world, o) {
     return out;
   };
   ends = edgeEnds(o.scene);
+  o.scene = null; // (read: the first scene's data would stay alive all session through this closure; setFrame brings each next one)
   farHooks();
   // landmark sites: [{r (row), asset, pack, info, foot, obj, z, born, died}]
   let S = [], cut = () => false, siteT = 0;
@@ -192,7 +194,7 @@ export function createStream(world, o) {
     geo.setIndex(new BufferAttribute(b.mesh.indices, 1));
     if (t.cls) geo.setAttribute("lu", new BufferAttribute(landUse(t.cls, t.G, n - (t.G + 1) ** 2), 3)); // (divworld: the ground painted by its land use, ground.js)
     const mat = groundMaterial(new MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0 }));
-    const terr = new Mesh(geo, mat); terr.receiveShadow = !phone; g.add(terr);
+    const terr = new Mesh(geo, mat); terr.receiveShadow = !phone; g.add(terr); uploadOnce(geo, pos);
     const out = (X, Y) => !edge || !sq(X + ox, Y + oy);
     // lines: roads, rail, rivers, canals (tunnels hidden)
     const byKind = {};
@@ -209,7 +211,7 @@ export function createStream(world, o) {
     for (const [k, list] of Object.entries(byKind)) {
       const m = new MeshLambertMaterial({ color: LINE[k][0], transparent: true, opacity: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
       if (+k === 1) masked(m, "frag"); // (C14: the street tiles draw the roads where they are)
-      mats.push(m); g.add(new Mesh(stripGeo(list), m));
+      mats.push(m); g.add(new Mesh(uploadOnce(stripGeo(list)), m));
     }
     // trees and houses (z9 near): cheap shapes; the kit's are for the diorama
     // (the first `cap` outside the square and the landmark sites, picked in place: no copies, tiles stream while moving)
@@ -228,7 +230,7 @@ export function createStream(world, o) {
       for (const list of cells.values()) {
         const im = new InstancedMesh(geo0, m, list.length);
         for (let i = 0; i < list.length; i++) { f(src, list[i]); im.setMatrixAt(i, tM); }
-        im.computeBoundingSphere(); g.add(im);
+        im.computeBoundingSphere(); im.instanceMatrix.onUpload(gone); g.add(im); // (placed once: the matrices live on the GPU)
       }
     };
     put(treeG, b.trees, pick(b.trees), (a, j) => tM.compose(tP.set(a[j], a[j + 2], -a[j + 1]), tQ.setFromAxisAngle(UP, j), tS.setScalar(a[j + 3])));
@@ -238,6 +240,14 @@ export function createStream(world, o) {
     const old = tiles.get(key); if (old) old.died ??= now();
     tiles.set(key + (old ? "#" + stats.builds : ""), { key, z: t.z, x0, y0, side: s, g, mats, born: now(), died: null, pos, G: t.G, ox, oy, trees: opts.trees, occ: t.meta?.occupied_since || null, cls: t.cls?.slice(), cG: Math.round(Math.sqrt(t.cls?.length || 0)), t: movers.length ? t : null, near: opts.near || null, movers }); // (divworld: the decoded tile only where traffic reads its lines: its line objects are the phone's heap)
     stats.builds++; stats.buildMs += performance.now() - c0;
+  }
+  /** A tile's own arrays let go once they are on the GPU (drawn, never read again: the bounds are computed first);
+   *  `keep` (the terrain's positions: heightAt reads them) stays. A lost WebGL context rebuilds the scene (mode.js). */
+  function uploadOnce(geo, keep = null) {
+    geo.computeBoundingSphere();
+    for (const k in geo.attributes) if (geo.attributes[k].array !== keep) geo.attributes[k].onUpload(gone);
+    geo.index?.onUpload(gone);
+    return geo;
   }
   const idle = globalThis.requestIdleCallback ? (f) => requestIdleCallback(f, { timeout: 400 }) : (f) => setTimeout(f, 16);
   let pumping = false;

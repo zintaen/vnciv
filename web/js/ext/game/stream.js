@@ -14,6 +14,7 @@ import {
 } from "../../vendor/three/three.module.js";
 import * as K from "./country.js";
 import { merge } from "./world.js";
+import { free } from "../../core/util.js";
 
 export const FADE = 0.7; // s
 const M = K.M_PER_UNIT;
@@ -35,20 +36,25 @@ export const needSelect = (last, mx, my, now, how) => !last || last.how !== how 
 export const fadeAt = (born, died, now) => Math.max(0, Math.min(1, (now - born) / FADE) * (died == null ? 1 : 1 - Math.min(1, (now - died) / FADE)));
 
 const LINE = { 1: ["#4a4c50", (a) => [14, 10, 8][a] || 8, 0.6], 2: ["#8a7f74", () => 4.5, 0.6], 3: ["#3f8ea6", (a) => a || 20, 0.3], 4: ["#4f97ad", () => 6, 0.3] };
-/** Strips of width w along point lists [[[x, y, z]…] (three space), w, lift] → one geometry. */
+/** Strips of width w along point lists [P, w, lift] → one geometry; P: [[x, y, z]…] or a flat x, y, z… array (three
+ *  space). Sized up front, typed: no number arrays (tiles stream while moving: the phone's heap). */
 export function stripGeo(list) {
-  const pos = [], idx = [];
+  const len = (P) => (typeof P[0] === "number" ? P.length / 3 : P.length);
+  let nv = 0, ni = 0, top = 0;
+  for (const [P] of list) { const n = len(P); if (n > 1) { ni += 6 * (n - 1); top = nv + 2 * n - 1; } nv += 2 * n; }
+  const pos = new Float32Array(3 * nv), idx = new (top >= 65535 ? Uint32Array : Uint16Array)(ni); // (three's setIndex rule)
+  let v = 0, q = 0;
   for (const [P, w, lift] of list) {
-    const n = P.length, o = pos.length / 3;
+    const n = len(P), o = v / 3, f = typeof P[0] === "number", X = f ? (i, k) => P[3 * i + k] : (i, k) => P[i][k];
     for (let i = 0; i < n; i++) {
-      const a = P[Math.max(0, i - 1)], b = P[Math.min(n - 1, i + 1)], dx = b[0] - a[0], dz = b[2] - a[2], L = Math.hypot(dx, dz) || 1;
-      const nx = (-dz / L) * w / 2, nz = (dx / L) * w / 2;
-      pos.push(P[i][0] + nx, P[i][1] + lift, P[i][2] + nz, P[i][0] - nx, P[i][1] + lift, P[i][2] - nz);
-      if (i) idx.push(o + 2 * i - 2, o + 2 * i, o + 2 * i - 1, o + 2 * i - 1, o + 2 * i, o + 2 * i + 1); // (counter-clockwise from above: facing up)
+      const a = Math.max(0, i - 1), b = Math.min(n - 1, i + 1), dx = X(b, 0) - X(a, 0), dz = X(b, 2) - X(a, 2), L = Math.hypot(dx, dz) || 1;
+      const nx = (-dz / L) * w / 2, nz = (dx / L) * w / 2, x = X(i, 0), y = X(i, 1) + lift, z = X(i, 2);
+      pos[v++] = x + nx; pos[v++] = y; pos[v++] = z + nz; pos[v++] = x - nx; pos[v++] = y; pos[v++] = z - nz;
+      if (i) { idx[q++] = o + 2 * i - 2; idx[q++] = o + 2 * i; idx[q++] = o + 2 * i - 1; idx[q++] = o + 2 * i - 1; idx[q++] = o + 2 * i; idx[q++] = o + 2 * i + 1; } // (counter-clockwise from above: facing up)
     }
   }
   const g = new BufferGeometry();
-  g.setAttribute("position", new BufferAttribute(new Float32Array(pos), 3)); g.setIndex(idx); g.computeVertexNormals();
+  g.setAttribute("position", new BufferAttribute(pos, 3)); g.setIndex(new BufferAttribute(idx, 1)); g.computeVertexNormals();
   return g;
 }
 
@@ -91,12 +97,13 @@ export function createStream(world, o) {
     const [ox, oy] = offset(x0, y0), g = new Group();
     g.position.set(ox, -base, -oy);
     // terrain (inside the scene square pushed under the diorama's own ground)
-    const P = b.mesh.positions, n = P.length / 3, pos = new Float32Array(P.length), nor = new Float32Array(P.length), N = b.mesh.normals;
+    // (in place: the tile's own arrays become three's, no copies)
+    const pos = b.mesh.positions, n = pos.length / 3, nor = b.mesh.normals;
     const edge = half ? half + 560 : 0;
     for (let i = 0; i < n; i++) {
-      const X = P[3 * i], Y = P[3 * i + 1], inSq = edge && Math.abs(X + ox) < edge && Math.abs(Y + oy) < edge;
-      pos[3 * i] = X; pos[3 * i + 1] = inSq ? Math.min(P[3 * i + 2], base - 4) : P[3 * i + 2]; pos[3 * i + 2] = -Y;
-      nor[3 * i] = N[3 * i]; nor[3 * i + 1] = N[3 * i + 2]; nor[3 * i + 2] = -N[3 * i + 1];
+      const X = pos[3 * i], Y = pos[3 * i + 1], Z = pos[3 * i + 2], inSq = edge && Math.abs(X + ox) < edge && Math.abs(Y + oy) < edge;
+      pos[3 * i + 1] = inSq ? Math.min(Z, base - 4) : Z; pos[3 * i + 2] = -Y;
+      const ny = nor[3 * i + 1]; nor[3 * i + 1] = nor[3 * i + 2]; nor[3 * i + 2] = -ny;
     }
     const geo = new BufferGeometry();
     geo.setAttribute("position", new BufferAttribute(pos, 3)); geo.setAttribute("normal", new BufferAttribute(nor, 3)); geo.setAttribute("color", new BufferAttribute(b.mesh.colors, 3));
@@ -108,8 +115,12 @@ export function createStream(world, o) {
     const byKind = {};
     for (const l of b.lines) {
       if (!LINE[l.kind] || l.flags & 2 || l.pts.length < 6 || (t.z < 9 && l.kind !== 1)) continue;
-      const Q = []; for (let i = 0; i + 2 < l.pts.length; i += 3) if (out(l.pts[i], l.pts[i + 1])) Q.push([l.pts[i], l.pts[i + 2], -l.pts[i + 1]]); else if (Q.length) break;
-      if (Q.length > 1) (byKind[l.kind] ||= []).push([Q, LINE[l.kind][1](l.attr), LINE[l.kind][2]]);
+      const p = l.pts; let a = 0, e; // the first run of points outside the square, as flat x, y, z (three space)
+      while (a + 2 < p.length && !out(p[a], p[a + 1])) a += 3;
+      for (e = a; e + 2 < p.length && out(p[e], p[e + 1]); e += 3);
+      if (e - a < 6) continue;
+      const Q = new Float32Array(e - a); for (let i = a; i < e; i += 3) { Q[i - a] = p[i]; Q[i - a + 1] = p[i + 2]; Q[i - a + 2] = -p[i + 1]; }
+      (byKind[l.kind] ||= []).push([Q, LINE[l.kind][1](l.attr), LINE[l.kind][2]]);
     }
     const mats = [mat];
     for (const [k, list] of Object.entries(byKind)) {
@@ -128,6 +139,7 @@ export function createStream(world, o) {
     };
     put(treeG, b.trees, pick(b.trees), (a, j) => tM.compose(tP.set(a[j], a[j + 2], -a[j + 1]), tQ.setFromAxisAngle(UP, j), tS.setScalar(a[j + 3])));
     put(houseG, b.houses, pick(b.houses), (a, j) => tM.compose(tP.set(a[j], a[j + 2], -a[j + 1]), tQ.setFromAxisAngle(UP, -a[j + 4]), tS.set(Math.min(a[j + 3], 14), 4 + (j % 3) * 2, Math.min(a[j + 3], 14) * 0.8)), !!t.meta?.occupier_built); // (Hoàng Sa: built under the occupation, plain grey)
+    free(b.trees, b.houses); for (const l of b.lines) free(l.pts); // (read: the instances and strips hold what is drawn)
     root.add(g);
     const old = tiles.get(key); if (old) old.died ??= now();
     tiles.set(key + (old ? "#" + stats.builds : ""), { key, z: t.z, x0, y0, side: s, g, mats, born: now(), died: null, pos, G: t.G, ox, oy, trees: opts.trees, occ: t.meta?.occupied_since || null });
@@ -181,7 +193,7 @@ export function createStream(world, o) {
       const f = fadeAt(v.born, v.died, tn);
       for (const m of v.mats) { m.opacity = f; m.transparent = f < 1; m.depthWrite = f > 0.5; }
       v.g.visible = f > 0;
-      if (v.died != null && tn - v.died > FADE) { root.remove(v.g); v.g.traverse((n) => { if (n.isMesh) n.geometry !== treeG && n.geometry !== houseG && n.geometry.dispose(); }); v.mats.forEach((m) => m.dispose()); tiles.delete(k); }
+      if (v.died != null && tn - v.died > FADE) { root.remove(v.g); drop(v.g); v.mats.forEach((m) => m.dispose()); tiles.delete(k); }
     }
     const [sx, sy] = [(mx - frame.x) * M, (frame.y - my) * M];
     sea.position.set(sx, -base - 0.6, -sy);
@@ -216,8 +228,18 @@ export function createStream(world, o) {
     for (const v of tiles.values()) { [v.ox, v.oy] = offset(v.x0, v.y0); v.g.position.set(v.ox, -base, -v.oy); }
     last = null;
   }
+  /** A tile's meshes off the GPU and their arrays let go at once (the shared tree / house shapes stay). */
+  function drop(g) {
+    g.traverse((n) => {
+      if (!n.isMesh) return;
+      if (n.isInstancedMesh) free(n.instanceMatrix.array);
+      if (n.geometry === treeG || n.geometry === houseG) return;
+      n.geometry.dispose(); free(n.geometry.index?.array); for (const a of Object.values(n.geometry.attributes)) free(a.array);
+    });
+  }
   function dispose() {
     dead = true; queue.length = 0;
+    for (const v of tiles.values()) drop(v.g);
     root.traverse((n) => { if (n.isMesh) { n.geometry.dispose(); n.material.dispose?.(); } });
     for (const v of tiles.values()) v.mats.forEach((m) => m.dispose());
     treeG.dispose(); houseG.dispose();

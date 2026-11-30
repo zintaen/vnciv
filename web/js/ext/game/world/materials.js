@@ -24,6 +24,7 @@ function geo({ position, color, index, uv, kitc }, flat = true) {
   g.setIndex(new BufferAttribute(index, 1));
   if (flat) { const n = new Float32Array(position.length); for (let i = 1; i < n.length; i += 3) n[i] = 1; g.setAttribute("normal", new BufferAttribute(n, 3)); }
   else g.computeVertexNormals();
+  g.userData.own = true; // (the scene's own: its arrays are let go when the scene is (world.js dispose, free))
   return g;
 }
 /** A matrix from position, rotation (x, y, z) and scale. */

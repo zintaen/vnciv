@@ -71,3 +71,10 @@ export function haversineKm(lon1, lat1, lon2, lat2) {
   return 2 * EARTH_KM * Math.asin(Math.min(1, Math.sqrt(a)));
 }
 
+
+/** Let typed arrays' memory go now, not at the next major GC (ArrayBuffer.prototype.transfer(0) detaches the buffer;
+ *  every view of it reads empty after): for buffers nothing reads again. A phone's heap peaks on such garbage. No-op
+ *  where unsupported or already detached. */
+export function free(...arrays) {
+  for (const t of arrays) { const b = t instanceof ArrayBuffer ? t : t?.buffer; if (b?.detached === false && b.transfer) b.transfer(0); }
+}

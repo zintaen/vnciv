@@ -10,6 +10,7 @@
 //   const xyz = await country.drapePath(leg.path, { mode: leg.mode, origin });  // a travel leg on the terrain
 import { openArchive, gunzip } from "../h3/pmtiles.js";
 import { segDist } from "../../core/space.js";
+import { free } from "../../core/util.js";
 
 export const M_PER_UNIT = 200; // metres per atlas map unit (world.json km_per_unit 0.2)
 const WORLD = 16384, LEVELS = [5, 7, 9], MAX_TILES = 96;
@@ -100,7 +101,7 @@ export function getTile(z, x, y) {
   if (cache.has(key)) { const p = cache.get(key); cache.delete(key); cache.set(key, p); return p; }
   const p = (async () => {
     const g = await rawTile(z, x, y);
-    if (g) { const t = decodeTile(await gunzip(g)); if (t.houses.x.length) t.houses = clearHouses(t, await rideWays(), await neighbourLines(t)); return t; }
+    if (g) { const raw = await gunzip(g), t = decodeTile(raw); free(raw); if (t.houses.x.length) { const h = t.houses; t.houses = clearHouses(t, await rideWays(), await neighbourLines(t)); if (t.houses !== h) free(h.x, h.y, h.size, h.angle); } return t; }
     if (z <= LEVELS[0]) return null;
     const up = await getTile(z - 2, x >> 2, y >> 2);
     return up && childOf(up, z, x, y);
@@ -128,7 +129,7 @@ async function neighbourLines(t) {
     const key = `${t.x + dx}/${t.y + dy}`;
     if (!nLines.has(key)) { // (kept: only its road / rail segments within reach of one of its edges, one line each)
       const p = ((REACH + 10) / S) * 65535;
-      nLines.set(key, rawTile(9, t.x + dx, t.y + dy).then(async (g) => (g ? edgeLines(await gunzip(g), p) : [])).catch(() => { nLines.delete(key); return []; }));
+      nLines.set(key, rawTile(9, t.x + dx, t.y + dy).then(async (g) => { if (!g) return []; const raw = await gunzip(g), e = edgeLines(raw, p); free(raw); return e; }).catch(() => { nLines.delete(key); return []; }));
       while (nLines.size > MAX_TILES * 2) nLines.delete(nLines.keys().next().value);
     }
     out.push({ dx, dy, lines: await nLines.get(key) });
@@ -182,7 +183,7 @@ export function clearHouses(t, ways = [], nbrs = []) {
   let maxR = 0;
   for (let k = 0; k < n; k++) { X[k] = h.x[k] * q; Y[k] = h.y[k] * q; R[k] = h.size[k] * Math.SQRT1_2; maxR = Math.max(maxR, R[k]); at[cell(Y[k]) * G + cell(X[k]) + 1]++; }
   for (let c = 0; c < G * G; c++) at[c + 1] += at[c];
-  { const fill = at.slice(0, G * G); for (let k = 0; k < n; k++) order[fill[cell(Y[k]) * G + cell(X[k])]++] = k; }
+  { const fill = at.slice(0, G * G); for (let k = 0; k < n; k++) order[fill[cell(Y[k]) * G + cell(X[k])]++] = k; free(fill); }
   let dropped = 0;
   const seg = (hw, ax, ay, bx, by) => { // a house goes when its circle reaches into the buffered segment
     const e = hw + maxR, i0 = cell(Math.min(ax, bx) - e), i1 = cell(Math.max(ax, bx) + e), j0 = cell(Math.min(ay, by) - e), j1 = cell(Math.max(ay, by) + e);
@@ -202,9 +203,12 @@ export function clearHouses(t, ways = [], nbrs = []) {
     if (Math.max(ax, bx) < x0 - pad || Math.min(ax, bx) > x0 + s + pad || Math.max(ay, by) < y0 - pad || Math.min(ay, by) > y0 + s + pad) continue;
     seg(w[0], (ax - x0) * M_PER_UNIT, (ay - y0) * M_PER_UNIT, (bx - x0) * M_PER_UNIT, (by - y0) * M_PER_UNIT);
   }
-  if (!dropped) return h;
+  free(X, Y, R, at, order);
+  if (!dropped) { free(drop); return h; }
   const pick = (a) => { const o = new a.constructor(n - dropped); for (let k = 0, i = 0; k < n; k++) if (!drop[k]) o[i++] = a[k]; return o; };
-  return { x: pick(h.x), y: pick(h.y), size: pick(h.size), angle: pick(h.angle) };
+  const out = { x: pick(h.x), y: pick(h.y), size: pick(h.size), angle: pick(h.angle) };
+  free(drop);
+  return out;
 }
 
 const dist = (px, py, z, x, y) => {
@@ -251,6 +255,60 @@ const hash = (a, b, c, d) => { // 32-bit integer hash → [0, 1)
   return (h >>> 0) / 4294967296;
 };
 
+// The hot loops of buildTile, apart: plain numbers and typed arrays only, so they stay optimized whatever the rest of
+// buildTile does (an unoptimized loop boxes every number it computes: a megabyte of garbage a tile, the phone's heap).
+function terrain(h, cls, pal, G, x0, y0, step, ox, oy, positions, normals, colors) {
+  const P = G + 1, M = M_PER_UNIT;
+  for (let j = 0; j < P; j++) for (let i = 0; i < P; i++) {
+    const k = j * P + i, o = 3 * k;
+    positions[o] = ((x0 + i * step) - ox) * M; positions[o + 1] = (oy - (y0 + j * step)) * M; positions[o + 2] = h[k] / 10;
+    let r = 0, g = 0, b = 0, n = 0; // vertex colour = mean of the (up to 4) cells touching it (no arrays per vertex: tiles stream while moving)
+    for (let cj = j - 1; cj <= j; cj++) for (let ci = i - 1; ci <= i; ci++) {
+      if (ci < 0 || cj < 0 || ci >= G || cj >= G) continue;
+      const c = 3 * cls[cj * G + ci]; r += pal[c]; g += pal[c + 1]; b += pal[c + 2]; n++;
+    }
+    colors[o] = r / n; colors[o + 1] = g / n; colors[o + 2] = b / n;
+    const hl = h[j * P + Math.max(i - 1, 0)], hr = h[j * P + Math.min(i + 1, G)];
+    const hu = h[Math.max(j - 1, 0) * P + i], hd = h[Math.min(j + 1, G) * P + i];
+    const dx = (hr - hl) / 10 / ((Math.min(i + 1, G) - Math.max(i - 1, 0)) * step * M), dy = (hu - hd) / 10 / ((Math.min(j + 1, G) - Math.max(j - 1, 0)) * step * M);
+    const L = Math.sqrt(dx * dx + dy * dy + 1); normals[o] = -dx / L; normals[o + 1] = -dy / L; normals[o + 2] = 1 / L;
+  }
+}
+function plant(t, G, x0, y0, step, ox, oy, treeDensity) {
+  const M = M_PER_UNIT, D = new Float64Array(256), BROAD = TREE.broadleaf, PINE = TREE.pine, MANG = TREE.mangrove, BUSH = TREE.bush;
+  for (let c = 0; c < 256; c++) D[c] = (TREES_PER_CELL[c] || 0) * treeDensity * (step * 5) ** 2; // per 100 m cell (a table: no keyed lookups in the loop)
+  let most = 0; // (an upper bound, sized up front: a typed array, never grown in the loop)
+  for (let k = 0; k < G * G; k++) most += Math.ceil(D[t.cls[k]]);
+  const treesOut = new Float32Array(5 * most);
+  let nt = 0;
+  for (let j = 0; j < G; j++) for (let i = 0; i < G; i++) {
+    const c = t.cls[j * G + i], dens = D[c];
+    let n = Math.floor(dens) + (hash(t.x * G + i, t.y * G + j, t.z, 1) < dens % 1 ? 1 : 0);
+    for (let k = 0; k < n; k++) {
+      const mx = x0 + (i + hash(i, j, k, t.x ^ 2)) * step, my = y0 + (j + hash(i, j, k, t.y ^ 3)) * step, z = tileHeight(t, mx, my);
+      const kind = c === 12 ? MANG : c === 5 ? BUSH : c === 4 && z >= 1600 ? PINE : BROAD;
+      treesOut[nt++] = ((mx) - ox) * M; treesOut[nt++] = (oy - (my)) * M; treesOut[nt++] = z; treesOut[nt++] = 0.8 + 0.5 * hash(k, i, j, t.z); treesOut[nt++] = kind;
+    }
+  }
+  return treesOut.slice(0, nt);
+}
+function place(t, hs, x0, y0, q, ox, oy) {
+  const M = M_PER_UNIT, nh = hs.x.length, houses = new Float32Array(nh * 5);
+  for (let k = 0; k < nh; k++) {
+    const mx = x0 + hs.x[k] * q, my = y0 + hs.y[k] * q;
+    houses[5 * k] = ((mx) - ox) * M; houses[5 * k + 1] = (oy - (my)) * M; houses[5 * k + 2] = tileHeight(t, mx, my); houses[5 * k + 3] = hs.size[k]; houses[5 * k + 4] = (hs.angle[k] * Math.PI) / 256;
+  }
+  return houses;
+}
+function drape(t, xy, x0, y0, q, ox, oy, lift) {
+  const M = M_PER_UNIT, n = xy.length / 2, pts = new Float32Array(3 * n);
+  for (let k = 0; k < n; k++) {
+    const mx = x0 + xy[2 * k] * q, my = y0 + xy[2 * k + 1] * q;
+    pts[3 * k] = ((mx) - ox) * M; pts[3 * k + 1] = (oy - (my)) * M; pts[3 * k + 2] = Math.max(tileHeight(t, mx, my), 0) + lift;
+  }
+  return pts;
+}
+
 /**
  * Render-ready buffers of one tile in local metres around `origin` (map units): X = (x − origin.x) × 200 (east),
  * Y = (origin.y − y) × 200 (north, as logic.toLocal), Z = height (m, up). Options: palette ({class id: "#rrggbb"},
@@ -262,25 +320,12 @@ const hash = (a, b, c, d) => { // 32-bit integer hash → [0, 1)
  */
 export function buildTile(t, origin, { palette, skirt = 40, trees = t.z === 9, houses: withHouses = true, treeDensity = 1, roadLift = 0.6 } = {}) {
   const G = t.G, P = G + 1, s = t.side, step = s / G, M = M_PER_UNIT, x0 = t.x * s, y0 = t.y * s;
-  const LX = (mx) => (mx - origin.x) * M, LY = (my) => (origin.y - my) * M;
-  const pal = [];
-  for (let k = 0; k < 16; k++) pal.push(hex(palette?.[k] || "#b0a98f"));
+  const ox = origin.x, oy = origin.y; // (inlined, no closures: a closure made per call deopts the loops on every tile, and unoptimized loops box every number: the phone's heap)
+  const pal = new Float64Array(48);
+  for (let k = 0; k < 16; k++) pal.set(hex(palette?.[k] || "#b0a98f"), 3 * k);
   const nv = P * P, ns = 4 * G; // grid + skirt vertices
   const positions = new Float32Array((nv + ns) * 3), normals = new Float32Array((nv + ns) * 3), colors = new Float32Array((nv + ns) * 3);
-  for (let j = 0; j < P; j++) for (let i = 0; i < P; i++) {
-    const k = j * P + i, o = 3 * k;
-    positions[o] = LX(x0 + i * step); positions[o + 1] = LY(y0 + j * step); positions[o + 2] = t.h[k] / 10;
-    let r = 0, g = 0, b = 0, n = 0; // vertex colour = mean of the (up to 4) cells touching it (no arrays per vertex: tiles stream while moving)
-    for (let cj = j - 1; cj <= j; cj++) for (let ci = i - 1; ci <= i; ci++) {
-      if (ci < 0 || cj < 0 || ci >= G || cj >= G) continue;
-      const c = pal[t.cls[cj * G + ci]]; r += c[0]; g += c[1]; b += c[2]; n++;
-    }
-    colors[o] = r / n; colors[o + 1] = g / n; colors[o + 2] = b / n;
-    const hl = t.h[j * P + Math.max(i - 1, 0)], hr = t.h[j * P + Math.min(i + 1, G)];
-    const hu = t.h[Math.max(j - 1, 0) * P + i], hd = t.h[Math.min(j + 1, G) * P + i];
-    const dx = (hr - hl) / 10 / ((Math.min(i + 1, G) - Math.max(i - 1, 0)) * step * M), dy = (hu - hd) / 10 / ((Math.min(j + 1, G) - Math.max(j - 1, 0)) * step * M);
-    const L = Math.sqrt(dx * dx + dy * dy + 1); normals[o] = -dx / L; normals[o + 1] = -dy / L; normals[o + 2] = 1 / L;
-  }
+  terrain(t.h, t.cls, pal, G, x0, y0, step, ox, oy, positions, normals, colors);
   const idx = new Uint32Array(6 * G * G + 6 * ns);
   let ni = 0;
   for (let j = 0; j < G; j++) for (let i = 0; i < G; i++) {
@@ -293,44 +338,22 @@ export function buildTile(t, origin, { palette, skirt = 40, trees = t.z === 9, h
   for (let j = 0; j < G; j++) ring.push(j * P + G);
   for (let i = G; i > 0; i--) ring.push(G * P + i);
   for (let j = G; j > 0; j--) ring.push(j * P);
-  ring.forEach((k, n) => {
+  for (let n = 0; n < ns; n++) {
+    const k = ring[n];
     const o = 3 * (nv + n);
     positions[o] = positions[3 * k]; positions[o + 1] = positions[3 * k + 1]; positions[o + 2] = positions[3 * k + 2] - skirt;
     for (let q = 0; q < 3; q++) { colors[o + q] = colors[3 * k + q]; normals[o + q] = normals[3 * k + q]; }
     const k2 = ring[(n + 1) % ns], m1 = nv + n, m2 = nv + (n + 1) % ns;
     idx[ni++] = k; idx[ni++] = m1; idx[ni++] = k2; idx[ni++] = k2; idx[ni++] = m1; idx[ni++] = m2;
-  });
+  }
 
-  const at = (mx, my) => tileHeight(t, mx, my);
   const q = s / 65535;
-  const treesOut = [];
-  if (trees) {
-    for (let j = 0; j < G; j++) for (let i = 0; i < G; i++) {
-      const c = t.cls[j * G + i], dens = (TREES_PER_CELL[c] || 0) * treeDensity * (step * 5) ** 2; // per 100 m cell
-      let n = Math.floor(dens) + (hash(t.x * G + i, t.y * G + j, t.z, 1) < dens % 1 ? 1 : 0);
-      for (let k = 0; k < n; k++) {
-        const mx = x0 + (i + hash(i, j, k, t.x ^ 2)) * step, my = y0 + (j + hash(i, j, k, t.y ^ 3)) * step, z = at(mx, my);
-        const kind = c === 12 ? TREE.mangrove : c === 5 ? TREE.bush : c === 4 && z >= 1600 ? TREE.pine : TREE.broadleaf;
-        treesOut.push(LX(mx), LY(my), z, 0.8 + 0.5 * hash(k, i, j, t.z), kind);
-      }
-    }
-  }
-  const hs = t.houses, nh = withHouses ? hs.x.length : 0, houses = new Float32Array(nh * 5);
-  for (let k = 0; k < nh; k++) {
-    const mx = x0 + hs.x[k] * q, my = y0 + hs.y[k] * q;
-    houses[5 * k] = LX(mx); houses[5 * k + 1] = LY(my); houses[5 * k + 2] = at(mx, my); houses[5 * k + 3] = hs.size[k]; houses[5 * k + 4] = (hs.angle[k] * Math.PI) / 256;
-  }
-  const lines = t.lines.map((l) => {
-    const n = l.xy.length / 2, pts = new Float32Array(3 * n), lift = l.kind === 1 || l.kind === 2 ? roadLift : 0;
-    for (let k = 0; k < n; k++) {
-      const mx = x0 + l.xy[2 * k] * q, my = y0 + l.xy[2 * k + 1] * q;
-      pts[3 * k] = LX(mx); pts[3 * k + 1] = LY(my); pts[3 * k + 2] = Math.max(at(mx, my), 0) + lift;
-    }
-    return { kind: l.kind, attr: l.attr, flags: l.flags, pts };
-  });
-  const points = (t.meta.points || []).map(([kind, name, mx, my]) => ({ kind, name, X: LX(mx), Y: LY(my), Z: at(mx, my) }));
+  const treesOut = trees ? plant(t, G, x0, y0, step, ox, oy, treeDensity) : new Float32Array(0);
+  const hs = t.houses, houses = withHouses ? place(t, hs, x0, y0, q, ox, oy) : new Float32Array(0);
+  const lines = t.lines.map((l) => ({ kind: l.kind, attr: l.attr, flags: l.flags, pts: drape(t, l.xy, x0, y0, q, ox, oy, l.kind === 1 || l.kind === 2 ? roadLift : 0) }));
+  const points = (t.meta.points || []).map(([kind, name, mx, my]) => ({ kind, name, X: ((mx) - ox) * M, Y: (oy - (my)) * M, Z: tileHeight(t, mx, my) }));
   return { key: `${t.z}/${t.x}/${t.y}`, z: t.z, x: t.x, y: t.y, cls: t.cls, mesh: { positions, normals, colors, indices: idx },
-    trees: new Float32Array(treesOut), houses, lines, points };
+    trees: treesOut, houses, lines, points };
 }
 
 /**

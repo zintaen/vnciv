@@ -2,6 +2,7 @@
 // it (game.test.mjs). Coordinates in: local metres, x east, y north. Out: three.js space, x east, y up, z = -north.
 import { ShapeUtils, Vector2 } from "../../vendor/three/three.core.js";
 import { heightOf, ringArea, heightAt, obb, styleOf, pathOf, along, lookKey, lookStyle, lookRoof } from "./logic.js";
+import { free } from "../../core/util.js";
 
 export const hex3 = (h) => [parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255];
 // G1 "sa bàn tí hon": warm paints for nhà ống fronts (lime washes, pastel paints), plaster for sides, concrete and glass
@@ -57,9 +58,12 @@ class Buf {
     const o = { position: this.p.v.slice(), color: this.c.v.slice(), index: this.p.length / 3 > 65535 ? this.i.v.slice() : new Uint16Array(this.i.v) };
     if (this.uv) o.uv = this.uv.v.slice();
     if (this.k) o.kitc = this.k.v.slice();
+    free(this.p.a, this.c.a, this.i.a, this.uv?.a, this.k?.a); // (the growable buffers: copied, gone now, not at the next GC)
     return o;
   }
 }
+// scratch (buildings: read by Buf.v at once, so one each per module, not one per wall: the phone's heap while a scene builds)
+const FLAT = [], FOOT = [0, 0, 0], TOP = [0, 0, 0], TAG = [0, 0];
 const ring = (row, from) => { const a = []; for (let i = from; i + 1 < row.length; i += 2) a.push(new Vector2(row[i], row[i + 1])); return a; };
 
 /** Nearest-road lookup over road rows [cls, x0, y0, …] (cell 25 m): dist(x, y) → metres to the nearest piece (≤ 60, else 60). */
@@ -177,7 +181,8 @@ export function buildings(rows, ground = () => 0, opts = {}) {
     if (pts.length < 3) return;
     const area = ringArea(row, 2);
     if (area < 0) pts = pts.reverse(); // counter-clockwise seen from above
-    const flat = pts.flatMap((p) => [p.x, p.y]);
+    const flat = FLAT; flat.length = 2 * pts.length;
+    for (let i = 0; i < pts.length; i++) { flat[2 * i] = pts[i].x; flat[2 * i + 1] = pts[i].y; }
     // look: the OSM tags of this building (opts.tags, logic.js lookTags) correct the guessed style, roof and paint
     const tag = opts.tags?.get(lookKey(row)), h = heightOf(row);
     const box = obb(flat), st = lookStyle(styleOf(row, box, Math.abs(area)), tag, h);
@@ -206,6 +211,7 @@ export function buildings(rows, ground = () => 0, opts = {}) {
     }
     const G = opts.grid;
     let run = 0, kh = null;
+    TAG[0] = cx; TAG[1] = cy;
     if (front >= 0 && h >= 3) {
       const A = pts[front], B = pts[(front + 1) % m], Lf = Math.hypot(B.x - A.x, B.y - A.y);
       if (Lf >= 2.6 && Lf <= 12) {
@@ -235,13 +241,14 @@ export function buildings(rows, ground = () => 0, opts = {}) {
       const wx = (A.x + B.x) / 2, wy = (A.y + B.y) / 2, wnx = L ? (B.y - A.y) / L : 0, wny = L ? -(B.x - A.x) / L : 0;
       const a0 = G ? aoAt(G, wx, wy, 0.5, wnx, wny) : 0.35, a1 = G ? aoAt(G, wx, wy, h - 0.5, wnx, wny) : 0;
       const kf = 0.82 - 0.42 * a0, kt = 1.04 - 0.38 * a1;
-      const foot = [paint[0] * kf, paint[1] * kf * 0.98, paint[2] * kf * 0.96], top = [paint[0] * kt, paint[1] * kt, paint[2] * kt];
+      const foot = FOOT, top = TOP;
+      foot[0] = paint[0] * kf; foot[1] = paint[1] * kf * 0.98; foot[2] = paint[2] * kf * 0.96; top[0] = paint[0] * kt; top[1] = paint[1] * kt; top[2] = paint[2] * kt;
       let mat = tag?.material === "glass" ? MAT.GLASS : FACADE[st], u0, u1;
       if (st === "tube" && i === front) { mat = MAT.SHOP; u0 = col / 8; u1 = (col + 1) / 8; }
       else if (st === "tube") { mat = MAT.PLAIN; u0 = run / BAY.plain / 8; u1 = (run + L) / BAY.plain / 8; }
       else { u0 = (col + run / BAY[st]) / 8; u1 = (col + (run + L) / BAY[st]) / 8; }
       run += L;
-      b.tag = (kh && i === front) || bw?.has(i) ? [cx, cy] : null;
+      b.tag = (kh && i === front) || bw?.has(i) ? TAG : null;
       const vt = storeys / 8;
       const a = b.v(A.x, g, -A.y, foot, u0, 0), c = b.v(B.x, g, -B.y, foot, u1, 0);
       const d = b.v(B.x, g + h, -B.y, top, u1, vt), e = b.v(A.x, g + h, -A.y, top, u0, vt);
@@ -276,7 +283,7 @@ export function buildings(rows, ground = () => 0, opts = {}) {
         }
       }
     }
-    b.tag = kh ? [cx, cy] : null;
+    b.tag = kh ? TAG : null;
     // roof
     const rect = Math.abs(area) / Math.max(1, box.L * box.W);
     const r = hsh(k, 5) % 100, isOld = old(cx, cy);
@@ -319,11 +326,10 @@ export function buildings(rows, ground = () => 0, opts = {}) {
       const rise = roof === "tonlow" ? Math.min(2.2, W * 0.12) : roof === "ton" ? Math.min(1.4, W * 0.25) : Math.min(3.2, W * 0.42);
       const rc = roof === "ngoi" || roof === "hip" ? NGOI[hsh(k, 9) % NGOI.length] : TON[hsh(k, 9) % TON.length];
       const tonU = roof === "ton" || roof === "tonlow"; // sheet ridges run down the slope; tile rows run across it
-      const tri = (mat, pa, pb, pc, ua, ub, uc) => idx[mat].push(b.v(pa[0], pa[2], -pa[1], rc, ...ua), b.v(pb[0], pb[2], -pb[1], rc, ...ub), b.v(pc[0], pc[2], -pc[1], rc, ...uc));
-      const slope = (pa, pb, pc, pd, len, run2) => { // a quad pa-pb (eave, along a) → pd-pc (ridge)
-        const uv = (s, t) => (tonU ? [t * run2, s * len] : [s * len, t * run2]);
-        const a = b.v(pa[0], pa[2], -pa[1], rc, ...uv(0, 0)), c = b.v(pb[0], pb[2], -pb[1], rc, ...uv(1, 0));
-        const d = b.v(pc[0], pc[2], -pc[1], rc, ...uv(1, 1)), e = b.v(pd[0], pd[2], -pd[1], rc, ...uv(0, 1));
+      const tri = (mat, pa, pb, pc, w2, run2) => idx[mat].push(b.v(pa[0], pa[2], -pa[1], rc, 0, 0), b.v(pb[0], pb[2], -pb[1], rc, w2, 0), b.v(pc[0], pc[2], -pc[1], rc, w2 / 2, run2));
+      const slope = (pa, pb, pc, pd, len, run2) => { // a quad pa-pb (eave, along a) → pd-pc (ridge); uv (s, t) = (t·run2, s·len) for tôn, else (s·len, t·run2)
+        const a = b.v(pa[0], pa[2], -pa[1], rc, 0, 0), c = tonU ? b.v(pb[0], pb[2], -pb[1], rc, 0, len) : b.v(pb[0], pb[2], -pb[1], rc, len, 0);
+        const d = tonU ? b.v(pc[0], pc[2], -pc[1], rc, run2, len) : b.v(pc[0], pc[2], -pc[1], rc, len, run2), e = tonU ? b.v(pd[0], pd[2], -pd[1], rc, run2, 0) : b.v(pd[0], pd[2], -pd[1], rc, 0, run2);
         idx[MAT.PITCH].push(a, c, d, a, d, e);
       };
       const run2 = Math.hypot(hw, rise);
@@ -340,8 +346,8 @@ export function buildings(rows, ground = () => 0, opts = {}) {
         const rl = Math.max(0, hl - hw), z1 = top0 + rise;
         slope(P2(-hl, -hw, top0), P2(hl, -hw, top0), P2(rl, 0, z1), P2(-rl, 0, z1), 2 * hl, run2);
         slope(P2(hl, hw, top0), P2(-hl, hw, top0), P2(-rl, 0, z1), P2(rl, 0, z1), 2 * hl, run2);
-        tri(MAT.PITCH, P2(hl, -hw, top0), P2(hl, hw, top0), P2(rl, 0, z1), [0, 0], [2 * hw, 0], [hw, run2]);
-        tri(MAT.PITCH, P2(-hl, hw, top0), P2(-hl, -hw, top0), P2(-rl, 0, z1), [0, 0], [2 * hw, 0], [hw, run2]);
+        tri(MAT.PITCH, P2(hl, -hw, top0), P2(hl, hw, top0), P2(rl, 0, z1), 2 * hw, run2);
+        tri(MAT.PITCH, P2(-hl, hw, top0), P2(-hl, -hw, top0), P2(-rl, 0, z1), 2 * hw, run2);
       } else { // gable (ngói, tonlow): ridge along the long axis, end walls in the wall colour
         const z1 = top0 + rise;
         slope(P2(-hl, -hw, top0), P2(hl, -hw, top0), P2(hl, 0, z1), P2(-hl, 0, z1), 2 * hl, run2);
@@ -358,7 +364,7 @@ export function buildings(rows, ground = () => 0, opts = {}) {
   const out = b.out(), groups = [];
   const all = new (out.index.constructor)(idx.reduce((s, a) => s + a.length, 0));
   let at = 0;
-  idx.forEach((list, mat) => { all.set(list.v, at); if (list.length) groups.push({ start: at, count: list.length, mat }); at += list.length; });
+  idx.forEach((list, mat) => { all.set(list.v, at); if (list.length) groups.push({ start: at, count: list.length, mat }); at += list.length; free(list.a); });
   return { ...out, index: all, groups, n, tanks, kit, blocks, styles };
 }
 
@@ -382,14 +388,13 @@ export function ribbons(rows, style, ground = () => 0) {
   for (const row of rows) {
     const s = style(row[0], row);
     if (!s) continue;
-    const c = hex3(s.c), hw = s.w / 2;
+    const c = hex3(s.c), hw = s.w / 2, V = (x, y, g) => b.v(x, g, -y, c, x, y); // uv = metres
     for (let i = 1; i + 3 < row.length; i += 2) {
       const x0 = row[i], y0 = row[i + 1], x1 = row[i + 2], y1 = row[i + 3];
       const L = Math.hypot(x1 - x0, y1 - y0);
       if (L < 0.01) continue;
       const nx = -(y1 - y0) / L * hw, ny = (x1 - x0) / L * hw, ex = (x1 - x0) / L * hw * 0.6, ey = (y1 - y0) / L * hw * 0.6; // ends overlap a little: no gaps at bends
       const g0 = ground(x0, y0) + s.lift, g1 = ground(x1, y1) + s.lift;
-      const V = (x, y, g) => b.v(x, g, -y, c, x, y); // uv = metres
       const a = V(x0 - ex + nx, y0 - ey + ny, g0), d = V(x0 - ex - nx, y0 - ey - ny, g0);
       const e = V(x1 + ex - nx, y1 + ey - ny, g1), f = V(x1 + ex + nx, y1 + ey + ny, g1);
       b.i.push(a, d, e, a, e, f);

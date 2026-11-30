@@ -25,6 +25,7 @@ import { HAIR, shade, avatar, preview } from "./world/avatar.js";
 import { fitScene } from "./world/streets.js";
 import { furniture, frontProps, stalls as marketStalls, crowds, sidewalkWalkers, crossingWalkers, walkAt, separate, onZebra, boatPlan, scheduled, scheduledAt, vnMin, buffaloCrossings, stepCrosser, stepWalker, crossing } from "./world/place.js";
 import { createSpace } from "../../core/space.js";
+import { free } from "../../core/util.js";
 export { avatar, preview } from "./world/avatar.js";
 
 
@@ -292,6 +293,7 @@ export async function buildWorld(C, opts) {
     tileKey = key;
   }
   delete bgeo.tiles;
+  bopt.grid = farOpt.grid = null; // (the AO grid, megabytes: closures of this scope would keep it for the scene's life)
   if (occ) { bgeo.kit.length = 0; bgeo.blocks.length = 0; bgeo.tanks.length = 0; }
   const aoMs = performance.now() - ta0; // (footprints + baked AO + normals)
   const block = blocker(allB, half);
@@ -1175,7 +1177,12 @@ export async function buildWorld(C, opts) {
     rain?.dispose(); rain = null;
     chain?.dispose(); envRT?.dispose(); pmrem?.dispose();
     // (shadow: the sun's shadow map, a render target per scene; skeleton: a bone texture per rigged figure)
-    scene.traverse((o) => { o.geometry?.dispose?.(); o.shadow?.dispose?.(); o.skeleton?.dispose?.(); const m = o.material; (Array.isArray(m) ? m : m ? [m] : []).forEach((x) => { x.map?.dispose?.(); x.emissiveMap?.dispose?.(); x.dispose?.(); }); });
+    // (the scene's own arrays, geo(), and every instance buffer go at once: a phone builds the next scene before a major
+    // GC would collect this one; shared kit geometry is only taken off the GPU)
+    const own = (g) => { if (g?.userData.own) { free(g.index?.array); for (const k in g.attributes) free(g.attributes[k].array); } };
+    const inst = (o) => { if (o.isInstancedMesh) free(o.instanceMatrix.array, o.instanceColor?.array); };
+    for (const d of disposables) inst(d);
+    scene.traverse((o) => { own(o.geometry); inst(o); o.geometry?.dispose?.(); o.shadow?.dispose?.(); o.skeleton?.dispose?.(); const m = o.material; (Array.isArray(m) ? m : m ? [m] : []).forEach((x) => { x.map?.dispose?.(); x.emissiveMap?.dispose?.(); x.dispose?.(); }); });
     for (const d of disposables) d.dispose?.();
     if (!shared && !keepRenderer) renderer.dispose();
     scene.clear(); // (nothing kept alive through a stale reference to the scene)

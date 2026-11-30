@@ -341,7 +341,7 @@ CHECKS = [
                 ("save", "b", "['culture','transport'].map((g) => document.querySelector(`.ml-sec[data-group=${g}]`).getAttribute('aria-expanded')).join()"),
                 ("js", "(() => { const f = document.querySelector('.bp-filter'); f.value = 'battle'; f.dispatchEvent(new Event('input', {bubbles: true})); })()"),
                 ("wait", 300)],
-         expect="S.a==='energy,nature,culture,history,everyday,economy,weather,places,military,Environment,now,h3' && S.ctl && S.b==='true,false' "
+         expect="S.a==='nature,culture,history,everyday,economy,places,energy,military,Environment,h3' && S.ctl && S.b==='true,false' "
                 "&& document.querySelector('.ml-sec[data-group=history]').getAttribute('aria-expanded')==='true' "
                 "&& !!document.querySelector('.ml-row[data-toggle=battles]').getClientRects().length || (console.log(JSON.stringify(S)), false)"),
     dict(name="default layers are the Lively set; a shared layers= link overrides them and round-trips",

@@ -1,0 +1,241 @@
+{
+ "pack": {
+  "file": "lma-hcm-ubnd.glb.gz",
+  "bytes": 87096,
+  "glb_bytes": 250900,
+  "assets": [
+   "lma_ubnd"
+  ]
+ },
+ "assets": {
+  "lma_ubnd": {
+   "pack": "lma-hcm-ubnd",
+   "size": [
+    149.75,
+    36.0,
+    172.29
+   ],
+   "min": [
+    -75.609,
+    0.0,
+    -86.823
+   ],
+   "foot": [
+    [
+     -71.7,
+     -49.5
+    ],
+    [
+     -59.1,
+     -79.7
+    ],
+    [
+     -57.9,
+     -81.1
+    ],
+    [
+     -55.4,
+     -82.1
+    ],
+    [
+     -53.1,
+     -81.8
+    ],
+    [
+     1.3,
+     -23.7
+    ],
+    [
+     16.0,
+     -6.7
+    ],
+    [
+     68.9,
+     59.2
+    ],
+    [
+     69.0,
+     59.4
+    ],
+    [
+     70.6,
+     62.6
+    ],
+    [
+     70.8,
+     69.5
+    ],
+    [
+     57.4,
+     82.1
+    ],
+    [
+     -21.6,
+     18.3
+    ],
+    [
+     -24.3,
+     15.1
+    ]
+   ],
+   "verts": 12426,
+   "tris": 8442,
+   "tint": [],
+   "note": "Saigon City Hall: clock tower with flag, orange-domed pavilions, colonnaded centre, red-roofed end pavilions",
+   "lod": 0,
+   "landmark": {
+    "scene": "hcm",
+    "key": "Q2227195",
+    "id": "hcm:q2227195",
+    "front": 2.2864
+   },
+   "materials": {
+    "black": [
+     "#1c1b1a",
+     0.6,
+     0.0,
+     "plain"
+    ],
+    "clock_face": [
+     "#f6f3e8",
+     0.4,
+     0.0,
+     "plain"
+    ],
+    "dark_opening": [
+     "#2b2622",
+     0.95,
+     0.0,
+     "plain"
+    ],
+    "flag_red": [
+     "#d02a20",
+     0.7,
+     0.0,
+     "plain"
+    ],
+    "flag_yellow": [
+     "#f5d000",
+     0.7,
+     0.0,
+     "plain"
+    ],
+    "glass_dark": [
+     "#1a2a36",
+     0.1,
+     0.0,
+     "glass"
+    ],
+    "iron_dark": [
+     "#2e3236",
+     0.5,
+     0.8,
+     "metal"
+    ],
+    "lamp_globe": [
+     "#f4f0dc",
+     0.3,
+     0.0,
+     "plain"
+    ],
+    "paving": [
+     "#bdb29c",
+     0.9,
+     0.0,
+     "paving"
+    ],
+    "slate": [
+     "#4c565e",
+     0.6,
+     0.0,
+     "slate"
+    ],
+    "steel": [
+     "#9aa2a8",
+     0.35,
+     0.9,
+     "metal"
+    ],
+    "stone_light": [
+     "#d4cdbd",
+     0.85,
+     0.0,
+     "stone"
+    ],
+    "ub_dome": [
+     "#d27238",
+     0.7,
+     0.0,
+     "tiles"
+    ],
+    "ub_roof": [
+     "#c15a3a",
+     0.75,
+     0.0,
+     "tiles"
+    ],
+    "ub_trim": [
+     "#f8f4e8",
+     0.75,
+     0.0,
+     "trim"
+    ],
+    "ub_wall": [
+     "#efdfb2",
+     0.85,
+     0.0,
+     "plaster"
+    ],
+    "zinc": [
+     "#8d969b",
+     0.45,
+     0.6,
+     "slate"
+    ]
+   },
+   "night": "flood"
+  }
+ },
+ "lod": {
+  "lma_ubnd": {
+   "pack": "lma-hcm-ubnd",
+   "kind": "kit",
+   "class": "landmark",
+   "radius": 105.354,
+   "lods": [
+    {
+     "level": 0,
+     "file": "lma-hcm-ubnd.glb.gz",
+     "tris": 8442,
+     "verts": 12426,
+     "bytes": 87096,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/lma-hcm-ubnd-l1.glb.gz",
+     "tris": 2948,
+     "verts": 4146,
+     "bytes": 33237,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/lma-hcm-ubnd-l2.glb.gz",
+     "tris": 1178,
+     "verts": 1845,
+     "bytes": 14970,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/lma-hcm-ubnd-l3.glb.gz",
+     "tris": 506,
+     "verts": 885,
+     "bytes": 8587,
+     "screen": 0
+    }
+   ]
+  }
+ }
+}

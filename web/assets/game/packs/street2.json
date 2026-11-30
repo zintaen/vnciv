@@ -1,0 +1,2039 @@
+{
+ "pack": {
+  "file": "street2.glb.gz",
+  "bytes": 246682,
+  "glb_bytes": 715440,
+  "assets": [
+   "stall_banhmi",
+   "stall_steamer",
+   "stall_che",
+   "stall_nuocmia",
+   "stall_coconut",
+   "stall_fruit",
+   "stall_banhxeo",
+   "stall_bun",
+   "stall_grill",
+   "stall_coffee",
+   "cart_flowers",
+   "stand_lottery",
+   "barber_sidewalk",
+   "shoeshine_kit",
+   "speaker_karaoke",
+   "moto_parking_row",
+   "repair_bike",
+   "xeom_queue",
+   "stall_tet_flowers",
+   "vendor_ganh_fruit",
+   "vendor_ganh_flowers"
+  ]
+ },
+ "assets": {
+  "barber_sidewalk": {
+   "pack": "street2",
+   "size": [
+    2.3,
+    3.86,
+    1.92
+   ],
+   "min": [
+    -1.09,
+    0.0,
+    -0.977
+   ],
+   "verts": 1142,
+   "tris": 810,
+   "tint": [
+    1,
+    2
+   ],
+   "note": "cắt tóc vỉa hè: a mirror and a small shelf nailed to a street tree, one old chair, a customer under a white cape, the barber cutting with scissors, ~3 m (tree); paint A = chair, B = barber",
+   "pbr": true,
+   "life": {
+    "cls": "stall",
+    "regions": null,
+    "where": [
+     "city",
+     "town"
+    ],
+    "months": null,
+    "hours": [
+     [
+      7,
+      17,
+      1
+     ]
+    ],
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0.06,
+    "paints": [
+     [
+      "#2f6db5",
+      "#c8584a"
+     ],
+     [
+      "#c8302a",
+      "#3f6f9a"
+     ],
+     [
+      "#2f8a5a",
+      "#e8e0c8"
+     ],
+     [
+      "#e8b020",
+      "#6a8a5a"
+     ]
+    ]
+   }
+  },
+  "cart_flowers": {
+   "pack": "street2",
+   "size": [
+    1.73,
+    1.86,
+    1.74
+   ],
+   "min": [
+    -1.059,
+    0.0,
+    -0.855
+   ],
+   "verts": 1724,
+   "tris": 956,
+   "tint": [
+    1,
+    2
+   ],
+   "note": "xe hoa Hà Nội: a bicycle with a rack and side baskets loaded with bunches of flowers, the seller in a nón lá at the handlebar, ~1.8 m; paint A = bicycle frame, B = seller",
+   "pbr": true,
+   "life": {
+    "cls": "stall",
+    "regions": [
+     "red_river"
+    ],
+    "where": [
+     "city",
+     "town"
+    ],
+    "months": null,
+    "hours": [
+     [
+      6,
+      12,
+      1
+     ]
+    ],
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0.12,
+    "paints": [
+     [
+      "#2f6db5",
+      "#c8584a"
+     ],
+     [
+      "#c8302a",
+      "#3f6f9a"
+     ],
+     [
+      "#2f8a5a",
+      "#e8e0c8"
+     ],
+     [
+      "#e8b020",
+      "#6a8a5a"
+     ]
+    ]
+   }
+  },
+  "moto_parking_row": {
+   "pack": "street2",
+   "size": [
+    5.55,
+    2.34,
+    2.63
+   ],
+   "min": [
+    -2.5,
+    -0.0,
+    -1.191
+   ],
+   "verts": 2836,
+   "tris": 1724,
+   "tint": [
+    1,
+    2
+   ],
+   "note": "bãi giữ xe: a row of six parked motorbikes in mixed paints under a tarp on four poles, the attendant on a stool with a ticket pad, ~5.4 x 2.4 m; paint A = tarp, B = attendant",
+   "pbr": true,
+   "life": {
+    "cls": "stall",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "market"
+    ],
+    "months": null,
+    "hours": [
+     [
+      6,
+      23,
+      1
+     ]
+    ],
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0.1,
+    "paints": [
+     [
+      "#2f6db5",
+      "#3f6f9a"
+     ],
+     [
+      "#e8e4d8",
+      "#c8584a"
+     ],
+     [
+      "#e8902a",
+      "#2f4f6a"
+     ]
+    ]
+   }
+  },
+  "repair_bike": {
+   "pack": "street2",
+   "size": [
+    2.58,
+    1.51,
+    1.59
+   ],
+   "min": [
+    -1.435,
+    -0.01,
+    -0.642
+   ],
+   "verts": 1150,
+   "tris": 840,
+   "tint": [
+    1,
+    2
+   ],
+   "note": "sửa xe / vá xe: a sidewalk repair spot: a motorbike on its stand, a tyre leaning (the vá xe sign), a foot pump, an open toolbox, a basin of water, the mechanic squatting at the rear wheel, ~2.4 m; paint A = toolbox, B = mechanic",
+   "pbr": true,
+   "life": {
+    "cls": "stall",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "highway"
+    ],
+    "months": null,
+    "hours": [
+     [
+      6,
+      20,
+      1
+     ]
+    ],
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0.08,
+    "paints": [
+     [
+      "#2f6db5",
+      "#c8584a"
+     ],
+     [
+      "#c8302a",
+      "#3f6f9a"
+     ],
+     [
+      "#2f8a5a",
+      "#e8e0c8"
+     ],
+     [
+      "#e8b020",
+      "#6a8a5a"
+     ]
+    ]
+   }
+  },
+  "shoeshine_kit": {
+   "pack": "street2",
+   "size": [
+    0.82,
+    1.16,
+    0.95
+   ],
+   "min": [
+    -0.251,
+    -0.06,
+    -0.426
+   ],
+   "verts": 651,
+   "tris": 478,
+   "tint": [
+    1,
+    2
+   ],
+   "note": "đánh giày: a shoe-shine boy on a low stool with his wooden box (foot rest on top, tins and brushes), a customer's shoe in hand and a pair waiting, ~0.8 m; paint A = stool, B = boy's shirt",
+   "pbr": true,
+   "life": {
+    "cls": "stall",
+    "regions": null,
+    "where": [
+     "city"
+    ],
+    "months": null,
+    "hours": [
+     [
+      7,
+      22,
+      1
+     ]
+    ],
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0.04,
+    "paints": [
+     [
+      "#2f6db5",
+      "#c8584a"
+     ],
+     [
+      "#c8302a",
+      "#3f6f9a"
+     ],
+     [
+      "#2f8a5a",
+      "#e8e0c8"
+     ],
+     [
+      "#e8b020",
+      "#6a8a5a"
+     ]
+    ]
+   }
+  },
+  "speaker_karaoke": {
+   "pack": "street2",
+   "size": [
+    1.43,
+    1.69,
+    1.22
+   ],
+   "min": [
+    -0.744,
+    -0.0,
+    -0.756
+   ],
+   "verts": 889,
+   "tris": 666,
+   "tint": [
+    1,
+    2
+   ],
+   "note": "loa kéo karaoke: a trolley speaker with a lit woofer ring and LED strips, a singer with a microphone, a stool with drinks, ~1.6 m; paint A = stool, B = singer's shirt",
+   "pbr": true,
+   "life": {
+    "cls": "stall",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": [
+     [
+      17,
+      23,
+      1
+     ]
+    ],
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0.06,
+    "paints": [
+     [
+      "#2f6db5",
+      "#c8584a"
+     ],
+     [
+      "#c8302a",
+      "#3f6f9a"
+     ],
+     [
+      "#2f8a5a",
+      "#e8e0c8"
+     ],
+     [
+      "#e8b020",
+      "#6a8a5a"
+     ]
+    ]
+   }
+  },
+  "stall_banhmi": {
+   "pack": "street2",
+   "size": [
+    1.86,
+    2.06,
+    1.76
+   ],
+   "min": [
+    -0.983,
+    -0.0,
+    -1.178
+   ],
+   "verts": 1168,
+   "tris": 832,
+   "tint": [
+    1,
+    2
+   ],
+   "note": "xe bánh mì: the glass-case bread cart (stall_cart) with its vendor at the push handle, ~1.8 x 2.0 m; paint A = awning, paint B = vendor's shirt",
+   "pbr": true,
+   "life": {
+    "cls": "stall",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "market"
+    ],
+    "months": null,
+    "hours": [
+     [
+      6,
+      10,
+      1
+     ],
+     [
+      16,
+      21,
+      0.8
+     ]
+    ],
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0.14,
+    "paints": [
+     [
+      "#2f6db5",
+      "#c8584a"
+     ],
+     [
+      "#c8302a",
+      "#3f6f9a"
+     ],
+     [
+      "#2f8a5a",
+      "#e8e0c8"
+     ],
+     [
+      "#e8b020",
+      "#6a8a5a"
+     ]
+    ],
+    "sticker": [
+     "r",
+     "steamer",
+     1
+    ]
+   }
+  },
+  "stall_banhxeo": {
+   "pack": "street2",
+   "size": [
+    1.85,
+    1.63,
+    2.09
+   ],
+   "min": [
+    -0.912,
+    0.0,
+    -1.11
+   ],
+   "verts": 1281,
+   "tris": 1020,
+   "tint": [
+    1,
+    2
+   ],
+   "note": "bánh xèo / bánh khọt: a long charcoal stove with four small pans of yellow crêpes, a basin of batter, a basket of greens, the vendor on a stool, a low table and two stools, ~2 m; paint A = table and stools, B = vendor",
+   "pbr": true,
+   "life": {
+    "cls": "stall",
+    "regions": [
+     "central_coast",
+     "south_east",
+     "mekong",
+     "highlands"
+    ],
+    "where": [
+     "city",
+     "town",
+     "market",
+     "village"
+    ],
+    "months": null,
+    "hours": [
+     [
+      15,
+      21,
+      1
+     ]
+    ],
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0.08,
+    "paints": [
+     [
+      "#2f6db5",
+      "#c8584a"
+     ],
+     [
+      "#c8302a",
+      "#3f6f9a"
+     ],
+     [
+      "#2f8a5a",
+      "#e8e0c8"
+     ],
+     [
+      "#e8b020",
+      "#6a8a5a"
+     ]
+    ]
+   }
+  },
+  "stall_bun": {
+   "pack": "street2",
+   "size": [
+    1.59,
+    1.85,
+    1.83
+   ],
+   "min": [
+    -0.69,
+    0.0,
+    -1.026
+   ],
+   "verts": 1100,
+   "tris": 864,
+   "tint": [
+    1,
+    2
+   ],
+   "note": "quán bún riêu / bún: a big broth pot (red-orange with crab foam) on a gas ring, a bench with a tray of noodles, a basket of herbs and bowls, the vendor with a ladle, two stools; paint A = stools, B = vendor",
+   "pbr": true,
+   "life": {
+    "cls": "stall",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "market",
+     "village"
+    ],
+    "months": null,
+    "hours": [
+     [
+      6,
+      13,
+      1
+     ]
+    ],
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0.14,
+    "paints": [
+     [
+      "#2f6db5",
+      "#c8584a"
+     ],
+     [
+      "#c8302a",
+      "#3f6f9a"
+     ],
+     [
+      "#2f8a5a",
+      "#e8e0c8"
+     ],
+     [
+      "#e8b020",
+      "#6a8a5a"
+     ]
+    ]
+   }
+  },
+  "stall_che": {
+   "pack": "street2",
+   "size": [
+    1.5,
+    1.86,
+    2.08
+   ],
+   "min": [
+    -0.882,
+    -0.0,
+    -1.18
+   ],
+   "verts": 1420,
+   "tris": 900,
+   "tint": [
+    1,
+    2
+   ],
+   "note": "xe chè: a cart with three stepped rows of jars of coloured sweet soups (pandan, mung bean, red bean, coconut, taro, grass jelly...), an ice box and cups, the vendor behind, ~1.5 m; paint A = cart, B = vendor",
+   "pbr": true,
+   "life": {
+    "cls": "stall",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "market"
+    ],
+    "months": null,
+    "hours": [
+     [
+      14,
+      22,
+      1
+     ]
+    ],
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0.1,
+    "paints": [
+     [
+      "#2f6db5",
+      "#c8584a"
+     ],
+     [
+      "#c8302a",
+      "#3f6f9a"
+     ],
+     [
+      "#2f8a5a",
+      "#e8e0c8"
+     ],
+     [
+      "#e8b020",
+      "#6a8a5a"
+     ]
+    ]
+   }
+  },
+  "stall_coconut": {
+   "pack": "street2",
+   "size": [
+    2.43,
+    1.86,
+    2.24
+   ],
+   "min": [
+    -1.15,
+    -0.0,
+    -1.51
+   ],
+   "verts": 1327,
+   "tris": 992,
+   "tint": [
+    2
+   ],
+   "note": "xe dừa: a flat wooden hand cart piled with green coconuts and trimmed white ones, a chopping stump, the vendor with a machete raised, ~2 m; paint B = vendor (no paint A)",
+   "pbr": true,
+   "life": {
+    "cls": "stall",
+    "regions": [
+     "mekong",
+     "south_east",
+     "central_coast"
+    ],
+    "where": [
+     "city",
+     "town",
+     "market",
+     "coast"
+    ],
+    "months": null,
+    "hours": [
+     [
+      8,
+      18,
+      1
+     ]
+    ],
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0.1,
+    "paints": [
+     [
+      "#2f6db5",
+      "#c8584a"
+     ],
+     [
+      "#c8302a",
+      "#3f6f9a"
+     ],
+     [
+      "#2f8a5a",
+      "#e8e0c8"
+     ],
+     [
+      "#e8b020",
+      "#6a8a5a"
+     ]
+    ]
+   }
+  },
+  "stall_coffee": {
+   "pack": "street2",
+   "size": [
+    1.11,
+    1.46,
+    1.38
+   ],
+   "min": [
+    -0.47,
+    -0.11,
+    -0.702
+   ],
+   "verts": 927,
+   "tris": 686,
+   "tint": [
+    1,
+    2
+   ],
+   "note": "cà phê vỉa hè: a low table with glasses under dripping phin filters, a red tea jug, three tiny stools and a seated customer, ~1.3 m; paint A = table and stools, B = customer's shirt",
+   "pbr": true,
+   "life": {
+    "cls": "stall",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "market"
+    ],
+    "months": null,
+    "hours": [
+     [
+      6,
+      11,
+      1
+     ]
+    ],
+    "weather": null,
+    "group": [
+     1,
+     3
+    ],
+    "share": 0.18,
+    "paints": [
+     [
+      "#2f6db5",
+      "#c8584a"
+     ],
+     [
+      "#c8302a",
+      "#3f6f9a"
+     ],
+     [
+      "#2f8a5a",
+      "#e8e0c8"
+     ],
+     [
+      "#e8b020",
+      "#6a8a5a"
+     ]
+    ]
+   }
+  },
+  "stall_fruit": {
+   "pack": "street2",
+   "size": [
+    1.51,
+    1.66,
+    1.78
+   ],
+   "min": [
+    -0.583,
+    -0.031,
+    -1.18
+   ],
+   "verts": 1355,
+   "tris": 996,
+   "tint": [
+    1,
+    2
+   ],
+   "note": "sạp trái cây: a round woven tray on a folding stand with mangoes, dragon fruit and bananas, a basket of pomelos, the vendor in a nón lá on a stool, ~1.6 m; paint A = stool, B = vendor",
+   "pbr": true,
+   "life": {
+    "cls": "stall",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "market",
+     "village"
+    ],
+    "months": null,
+    "hours": [
+     [
+      6,
+      19,
+      1
+     ]
+    ],
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0.15,
+    "paints": [
+     [
+      "#2f6db5",
+      "#c8584a"
+     ],
+     [
+      "#c8302a",
+      "#3f6f9a"
+     ],
+     [
+      "#2f8a5a",
+      "#e8e0c8"
+     ],
+     [
+      "#e8b020",
+      "#6a8a5a"
+     ]
+    ]
+   }
+  },
+  "stall_grill": {
+   "pack": "street2",
+   "size": [
+    2.31,
+    2.62,
+    1.72
+   ],
+   "min": [
+    -0.95,
+    0.0,
+    -0.896
+   ],
+   "verts": 1248,
+   "tris": 840,
+   "tint": [
+    1,
+    2
+   ],
+   "note": "thịt nướng / bánh tráng nướng: a charcoal grill trough with skewers and toasting rice paper over glowing coals, rising smoke, a tray of skewers, the vendor fanning on a stool, ~2 m; paint A = stool, B = vendor",
+   "pbr": true,
+   "life": {
+    "cls": "stall",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "market"
+    ],
+    "months": null,
+    "hours": [
+     [
+      17,
+      23,
+      1
+     ]
+    ],
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0.1,
+    "paints": [
+     [
+      "#2f6db5",
+      "#c8584a"
+     ],
+     [
+      "#c8302a",
+      "#3f6f9a"
+     ],
+     [
+      "#2f8a5a",
+      "#e8e0c8"
+     ],
+     [
+      "#e8b020",
+      "#6a8a5a"
+     ]
+    ]
+   }
+  },
+  "stall_nuocmia": {
+   "pack": "street2",
+   "size": [
+    1.88,
+    2.27,
+    1.4
+   ],
+   "min": [
+    -1.186,
+    -0.036,
+    -0.916
+   ],
+   "verts": 1290,
+   "tris": 832,
+   "tint": [
+    1,
+    2
+   ],
+   "note": "xe nước mía: a sugarcane-juice cart with the cast-iron press and its 0.6 m flywheel, cane stalks leaning on it, peeled canes, glasses of juice, the vendor feeding a cane, ~1.6 m; paint A = cart, B = vendor",
+   "pbr": true,
+   "life": {
+    "cls": "stall",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "market"
+    ],
+    "months": null,
+    "hours": [
+     [
+      9,
+      20,
+      1
+     ]
+    ],
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0.1,
+    "paints": [
+     [
+      "#2f6db5",
+      "#c8584a"
+     ],
+     [
+      "#c8302a",
+      "#3f6f9a"
+     ],
+     [
+      "#2f8a5a",
+      "#e8e0c8"
+     ],
+     [
+      "#e8b020",
+      "#6a8a5a"
+     ]
+    ]
+   }
+  },
+  "stall_steamer": {
+   "pack": "street2",
+   "size": [
+    2.28,
+    1.63,
+    1.88
+   ],
+   "min": [
+    -1.033,
+    0.0,
+    -1.11
+   ],
+   "verts": 981,
+   "tris": 750,
+   "tint": [
+    1,
+    2
+   ],
+   "note": "quán vỉa hè: a big pot on a honeycomb-charcoal stove, a low table with bowls and plastic stools, the vendor in a nón lá on a stool, ~2 m; paint A = table and stools, paint B = vendor",
+   "pbr": true,
+   "life": {
+    "cls": "stall",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "market",
+     "village"
+    ],
+    "months": null,
+    "hours": [
+     [
+      5,
+      11,
+      1
+     ]
+    ],
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0.18,
+    "paints": [
+     [
+      "#2f6db5",
+      "#c8584a"
+     ],
+     [
+      "#c8302a",
+      "#3f6f9a"
+     ],
+     [
+      "#2f8a5a",
+      "#e8e0c8"
+     ],
+     [
+      "#e8b020",
+      "#6a8a5a"
+     ]
+    ],
+    "sticker": [
+     "r",
+     "steamer",
+     0
+    ]
+   }
+  },
+  "stall_tet_flowers": {
+   "pack": "street2",
+   "size": [
+    2.65,
+    2.2,
+    2.07
+   ],
+   "min": [
+    -1.103,
+    0.0,
+    -1.31
+   ],
+   "verts": 2028,
+   "tris": 1288,
+   "tint": [
+    1,
+    2
+   ],
+   "note": "chợ hoa Tết: a stall of potted yellow chrysanthemums, kumquat trees hung with fruit, a peach-blossom branch in a tall pot, the seller beside them, ~2.4 m; paint A = pots, B = seller",
+   "pbr": true,
+   "life": {
+    "cls": "stall",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "market"
+    ],
+    "months": [
+     1,
+     2
+    ],
+    "hours": [
+     [
+      6,
+      22,
+      1
+     ]
+    ],
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0.2,
+    "paints": [
+     [
+      "#2f6db5",
+      "#c8584a"
+     ],
+     [
+      "#c8302a",
+      "#3f6f9a"
+     ],
+     [
+      "#2f8a5a",
+      "#e8e0c8"
+     ],
+     [
+      "#e8b020",
+      "#6a8a5a"
+     ]
+    ]
+   }
+  },
+  "stand_lottery": {
+   "pack": "street2",
+   "size": [
+    1.38,
+    1.64,
+    1.09
+   ],
+   "min": [
+    -1.11,
+    -0.013,
+    -0.635
+   ],
+   "verts": 1060,
+   "tris": 640,
+   "tint": [
+    1,
+    2
+   ],
+   "note": "bán vé số: a lottery seller's board on a folding stand with rows of tickets, the seller on a low stool holding a fan of tickets, ~1.2 m; paint A = stool, B = seller",
+   "pbr": true,
+   "life": {
+    "cls": "stall",
+    "regions": [
+     "south_east",
+     "mekong",
+     "central_coast",
+     "highlands"
+    ],
+    "where": [
+     "city",
+     "town",
+     "market"
+    ],
+    "months": null,
+    "hours": [
+     [
+      7,
+      19,
+      1
+     ]
+    ],
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0.1,
+    "paints": [
+     [
+      "#2f6db5",
+      "#c8584a"
+     ],
+     [
+      "#c8302a",
+      "#3f6f9a"
+     ],
+     [
+      "#2f8a5a",
+      "#e8e0c8"
+     ],
+     [
+      "#e8b020",
+      "#6a8a5a"
+     ]
+    ]
+   }
+  },
+  "vendor_ganh_flowers": {
+   "pack": "street2",
+   "size": [
+    1.16,
+    1.86,
+    2.16
+   ],
+   "min": [
+    -0.533,
+    0.0,
+    -1.104
+   ],
+   "verts": 1510,
+   "tris": 754,
+   "tint": [
+    2
+   ],
+   "note": "gánh hoa: a woman in a nón lá walking with a shoulder pole, two baskets of upright flower bunches (roses, lilies, sunflowers, daisies), ~1.8 m; paint B = her shirt (no paint A)",
+   "pbr": true,
+   "life": {
+    "cls": "people",
+    "regions": [
+     "red_river",
+     "central_coast"
+    ],
+    "where": [
+     "city",
+     "town",
+     "market"
+    ],
+    "months": null,
+    "hours": [
+     [
+      5,
+      12,
+      1
+     ]
+    ],
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0.05,
+    "paints": [
+     [
+      "#2f6db5",
+      "#c8584a"
+     ],
+     [
+      "#c8302a",
+      "#3f6f9a"
+     ],
+     [
+      "#2f8a5a",
+      "#e8e0c8"
+     ],
+     [
+      "#e8b020",
+      "#6a8a5a"
+     ]
+    ]
+   }
+  },
+  "vendor_ganh_fruit": {
+   "pack": "street2",
+   "size": [
+    1.09,
+    1.86,
+    2.12
+   ],
+   "min": [
+    -0.533,
+    0.0,
+    -1.06
+   ],
+   "verts": 1158,
+   "tris": 794,
+   "tint": [
+    2
+   ],
+   "note": "gánh trái cây: a woman in a nón lá walking with a shoulder pole, round baskets of pomelos, mangoes and rambutans at both ends, ~1.8 m; paint B = her shirt (no paint A)",
+   "pbr": true,
+   "life": {
+    "cls": "people",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "market",
+     "village"
+    ],
+    "months": null,
+    "hours": [
+     [
+      5,
+      18,
+      1
+     ]
+    ],
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0.08,
+    "paints": [
+     [
+      "#2f6db5",
+      "#c8584a"
+     ],
+     [
+      "#c8302a",
+      "#3f6f9a"
+     ],
+     [
+      "#2f8a5a",
+      "#e8e0c8"
+     ],
+     [
+      "#e8b020",
+      "#6a8a5a"
+     ]
+    ]
+   }
+  },
+  "xeom_queue": {
+   "pack": "street2",
+   "size": [
+    2.83,
+    1.99,
+    1.94
+   ],
+   "min": [
+    -1.271,
+    -0.0,
+    -0.99
+   ],
+   "verts": 2250,
+   "tris": 1572,
+   "tint": [
+    2
+   ],
+   "note": "xe ôm: three motorbike-taxi drivers waiting at a corner, two astride their bikes, one sitting sideways, ~2.4 m; paint B = drivers' shirts (no paint A)",
+   "pbr": true,
+   "life": {
+    "cls": "stall",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "market"
+    ],
+    "months": null,
+    "hours": [
+     [
+      6,
+      22,
+      1
+     ]
+    ],
+    "weather": null,
+    "group": [
+     1,
+     3
+    ],
+    "share": 0.06,
+    "paints": [
+     [
+      "#2f6db5",
+      "#c8584a"
+     ],
+     [
+      "#c8302a",
+      "#3f6f9a"
+     ],
+     [
+      "#2f8a5a",
+      "#e8e0c8"
+     ],
+     [
+      "#e8b020",
+      "#6a8a5a"
+     ]
+    ]
+   }
+  }
+ },
+ "lod": {
+  "barber_sidewalk": {
+   "pack": "street2",
+   "kind": "kit",
+   "class": "building",
+   "radius": 2.195,
+   "lods": [
+    {
+     "level": 0,
+     "file": "street2.glb.gz",
+     "tris": 810,
+     "verts": 1142,
+     "bytes": 246682,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/street2-l1.glb.gz",
+     "tris": 504,
+     "verts": 802,
+     "bytes": 183287,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/street2-l2.glb.gz",
+     "tris": 408,
+     "verts": 716,
+     "bytes": 104060,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/street2-l3.glb.gz",
+     "tris": 228,
+     "verts": 419,
+     "bytes": 65497,
+     "screen": 0
+    }
+   ]
+  },
+  "cart_flowers": {
+   "pack": "street2",
+   "kind": "kit",
+   "class": "building",
+   "radius": 1.165,
+   "lods": [
+    {
+     "level": 0,
+     "file": "street2.glb.gz",
+     "tris": 956,
+     "verts": 1724,
+     "bytes": 246682,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/street2-l1.glb.gz",
+     "tris": 828,
+     "verts": 1608,
+     "bytes": 183287,
+     "screen": 0.1
+    }
+   ]
+  },
+  "moto_parking_row": {
+   "pack": "street2",
+   "kind": "kit",
+   "class": "building",
+   "radius": 3.191,
+   "lods": [
+    {
+     "level": 0,
+     "file": "street2.glb.gz",
+     "tris": 1724,
+     "verts": 2836,
+     "bytes": 246682,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/street2-l1.glb.gz",
+     "tris": 1272,
+     "verts": 2159,
+     "bytes": 183287,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/street2-l2.glb.gz",
+     "tris": 1152,
+     "verts": 2035,
+     "bytes": 104060,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/street2-l3.glb.gz",
+     "tris": 564,
+     "verts": 895,
+     "bytes": 65497,
+     "screen": 0
+    }
+   ]
+  },
+  "repair_bike": {
+   "pack": "street2",
+   "kind": "kit",
+   "class": "building",
+   "radius": 1.514,
+   "lods": [
+    {
+     "level": 0,
+     "file": "street2.glb.gz",
+     "tris": 840,
+     "verts": 1150,
+     "bytes": 246682,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/street2-l1.glb.gz",
+     "tris": 480,
+     "verts": 827,
+     "bytes": 183287,
+     "screen": 0.1
+    }
+   ]
+  },
+  "shoeshine_kit": {
+   "pack": "street2",
+   "kind": "kit",
+   "class": "building",
+   "radius": 0.769,
+   "lods": [
+    {
+     "level": 0,
+     "file": "street2.glb.gz",
+     "tris": 478,
+     "verts": 651,
+     "bytes": 246682,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/street2-l1.glb.gz",
+     "tris": 288,
+     "verts": 479,
+     "bytes": 183287,
+     "screen": 0.1
+    }
+   ]
+  },
+  "speaker_karaoke": {
+   "pack": "street2",
+   "kind": "kit",
+   "class": "building",
+   "radius": 1.166,
+   "lods": [
+    {
+     "level": 0,
+     "file": "street2.glb.gz",
+     "tris": 666,
+     "verts": 889,
+     "bytes": 246682,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/street2-l1.glb.gz",
+     "tris": 372,
+     "verts": 577,
+     "bytes": 183287,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/street2-l2.glb.gz",
+     "tris": 360,
+     "verts": 556,
+     "bytes": 104060,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/street2-l3.glb.gz",
+     "tris": 252,
+     "verts": 387,
+     "bytes": 65497,
+     "screen": 0
+    }
+   ]
+  },
+  "stall_banhmi": {
+   "pack": "street2",
+   "kind": "kit",
+   "class": "building",
+   "radius": 1.559,
+   "lods": [
+    {
+     "level": 0,
+     "file": "street2.glb.gz",
+     "tris": 832,
+     "verts": 1168,
+     "bytes": 246682,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/street2-l1.glb.gz",
+     "tris": 528,
+     "verts": 866,
+     "bytes": 183287,
+     "screen": 0.1
+    }
+   ]
+  },
+  "stall_banhxeo": {
+   "pack": "street2",
+   "kind": "kit",
+   "class": "building",
+   "radius": 1.479,
+   "lods": [
+    {
+     "level": 0,
+     "file": "street2.glb.gz",
+     "tris": 1020,
+     "verts": 1281,
+     "bytes": 246682,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/street2-l1.glb.gz",
+     "tris": 516,
+     "verts": 892,
+     "bytes": 183287,
+     "screen": 0.1
+    }
+   ]
+  },
+  "stall_bun": {
+   "pack": "street2",
+   "kind": "kit",
+   "class": "building",
+   "radius": 1.456,
+   "lods": [
+    {
+     "level": 0,
+     "file": "street2.glb.gz",
+     "tris": 864,
+     "verts": 1100,
+     "bytes": 246682,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/street2-l1.glb.gz",
+     "tris": 468,
+     "verts": 773,
+     "bytes": 183287,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/street2-l2.glb.gz",
+     "tris": 406,
+     "verts": 704,
+     "bytes": 104060,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/street2-l3.glb.gz",
+     "tris": 336,
+     "verts": 599,
+     "bytes": 65497,
+     "screen": 0
+    }
+   ]
+  },
+  "stall_che": {
+   "pack": "street2",
+   "kind": "kit",
+   "class": "building",
+   "radius": 1.469,
+   "lods": [
+    {
+     "level": 0,
+     "file": "street2.glb.gz",
+     "tris": 900,
+     "verts": 1420,
+     "bytes": 246682,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/street2-l1.glb.gz",
+     "tris": 552,
+     "verts": 1008,
+     "bytes": 183287,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/street2-l2.glb.gz",
+     "tris": 504,
+     "verts": 894,
+     "bytes": 104060,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/street2-l3.glb.gz",
+     "tris": 216,
+     "verts": 359,
+     "bytes": 65497,
+     "screen": 0
+    }
+   ]
+  },
+  "stall_coconut": {
+   "pack": "street2",
+   "kind": "kit",
+   "class": "building",
+   "radius": 1.604,
+   "lods": [
+    {
+     "level": 0,
+     "file": "street2.glb.gz",
+     "tris": 992,
+     "verts": 1327,
+     "bytes": 246682,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/street2-l1.glb.gz",
+     "tris": 504,
+     "verts": 952,
+     "bytes": 183287,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/street2-l2.glb.gz",
+     "tris": 480,
+     "verts": 922,
+     "bytes": 104060,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/street2-l3.glb.gz",
+     "tris": 384,
+     "verts": 754,
+     "bytes": 65497,
+     "screen": 0
+    }
+   ]
+  },
+  "stall_coffee": {
+   "pack": "street2",
+   "kind": "kit",
+   "class": "building",
+   "radius": 0.944,
+   "lods": [
+    {
+     "level": 0,
+     "file": "street2.glb.gz",
+     "tris": 686,
+     "verts": 927,
+     "bytes": 246682,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/street2-l1.glb.gz",
+     "tris": 396,
+     "verts": 683,
+     "bytes": 183287,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/street2-l2.glb.gz",
+     "tris": 372,
+     "verts": 635,
+     "bytes": 104060,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/street2-l3.glb.gz",
+     "tris": 264,
+     "verts": 437,
+     "bytes": 65497,
+     "screen": 0
+    }
+   ]
+  },
+  "stall_fruit": {
+   "pack": "street2",
+   "kind": "kit",
+   "class": "building",
+   "radius": 1.257,
+   "lods": [
+    {
+     "level": 0,
+     "file": "street2.glb.gz",
+     "tris": 996,
+     "verts": 1355,
+     "bytes": 246682,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/street2-l1.glb.gz",
+     "tris": 600,
+     "verts": 1066,
+     "bytes": 183287,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/street2-l2.glb.gz",
+     "tris": 492,
+     "verts": 898,
+     "bytes": 104060,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/street2-l3.glb.gz",
+     "tris": 276,
+     "verts": 486,
+     "bytes": 65497,
+     "screen": 0
+    }
+   ]
+  },
+  "stall_grill": {
+   "pack": "street2",
+   "kind": "kit",
+   "class": "building",
+   "radius": 1.734,
+   "lods": [
+    {
+     "level": 0,
+     "file": "street2.glb.gz",
+     "tris": 840,
+     "verts": 1248,
+     "bytes": 246682,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/street2-l1.glb.gz",
+     "tris": 564,
+     "verts": 905,
+     "bytes": 183287,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/street2-l2.glb.gz",
+     "tris": 540,
+     "verts": 871,
+     "bytes": 104060,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/street2-l3.glb.gz",
+     "tris": 288,
+     "verts": 533,
+     "bytes": 65497,
+     "screen": 0
+    }
+   ]
+  },
+  "stall_nuocmia": {
+   "pack": "street2",
+   "kind": "kit",
+   "class": "building",
+   "radius": 1.499,
+   "lods": [
+    {
+     "level": 0,
+     "file": "street2.glb.gz",
+     "tris": 832,
+     "verts": 1290,
+     "bytes": 246682,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/street2-l1.glb.gz",
+     "tris": 540,
+     "verts": 857,
+     "bytes": 183287,
+     "screen": 0.1
+    }
+   ]
+  },
+  "stall_steamer": {
+   "pack": "street2",
+   "kind": "kit",
+   "class": "building",
+   "radius": 1.436,
+   "lods": [
+    {
+     "level": 0,
+     "file": "street2.glb.gz",
+     "tris": 750,
+     "verts": 981,
+     "bytes": 246682,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/street2-l1.glb.gz",
+     "tris": 408,
+     "verts": 701,
+     "bytes": 183287,
+     "screen": 0.1
+    }
+   ]
+  },
+  "stall_tet_flowers": {
+   "pack": "street2",
+   "kind": "kit",
+   "class": "building",
+   "radius": 1.877,
+   "lods": [
+    {
+     "level": 0,
+     "file": "street2.glb.gz",
+     "tris": 1288,
+     "verts": 2028,
+     "bytes": 246682,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/street2-l1.glb.gz",
+     "tris": 780,
+     "verts": 1274,
+     "bytes": 183287,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/street2-l2.glb.gz",
+     "tris": 576,
+     "verts": 938,
+     "bytes": 104060,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/street2-l3.glb.gz",
+     "tris": 336,
+     "verts": 570,
+     "bytes": 65497,
+     "screen": 0
+    }
+   ]
+  },
+  "stand_lottery": {
+   "pack": "street2",
+   "kind": "kit",
+   "class": "building",
+   "radius": 1.061,
+   "lods": [
+    {
+     "level": 0,
+     "file": "street2.glb.gz",
+     "tris": 640,
+     "verts": 1060,
+     "bytes": 246682,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/street2-l1.glb.gz",
+     "tris": 504,
+     "verts": 836,
+     "bytes": 183287,
+     "screen": 0.1
+    }
+   ]
+  },
+  "vendor_ganh_flowers": {
+   "pack": "street2",
+   "kind": "kit",
+   "class": "building",
+   "radius": 1.336,
+   "lods": [
+    {
+     "level": 0,
+     "file": "street2.glb.gz",
+     "tris": 754,
+     "verts": 1510,
+     "bytes": 246682,
+     "screen": 0.25
+    }
+   ]
+  },
+  "vendor_ganh_fruit": {
+   "pack": "street2",
+   "kind": "kit",
+   "class": "building",
+   "radius": 1.328,
+   "lods": [
+    {
+     "level": 0,
+     "file": "street2.glb.gz",
+     "tris": 794,
+     "verts": 1158,
+     "bytes": 246682,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/street2-l1.glb.gz",
+     "tris": 492,
+     "verts": 827,
+     "bytes": 183287,
+     "screen": 0.1
+    }
+   ]
+  },
+  "xeom_queue": {
+   "pack": "street2",
+   "kind": "kit",
+   "class": "building",
+   "radius": 1.72,
+   "lods": [
+    {
+     "level": 0,
+     "file": "street2.glb.gz",
+     "tris": 1572,
+     "verts": 2250,
+     "bytes": 246682,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/street2-l1.glb.gz",
+     "tris": 970,
+     "verts": 1623,
+     "bytes": 183287,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/street2-l2.glb.gz",
+     "tris": 936,
+     "verts": 1573,
+     "bytes": 104060,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/street2-l3.glb.gz",
+     "tris": 672,
+     "verts": 1196,
+     "bytes": 65497,
+     "screen": 0
+    }
+   ]
+  }
+ }
+}

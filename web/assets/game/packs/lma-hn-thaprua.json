@@ -1,0 +1,165 @@
+{
+ "pack": {
+  "file": "lma-hn-thaprua.glb.gz",
+  "bytes": 51062,
+  "glb_bytes": 156364,
+  "assets": [
+   "lma_thaprua"
+  ]
+ },
+ "assets": {
+  "lma_thaprua": {
+   "pack": "lma-hn-thaprua",
+   "size": [
+    22.16,
+    9.71,
+    26.35
+   ],
+   "min": [
+    -11.19,
+    -0.4,
+    -12.23
+   ],
+   "foot": [
+    [
+     -2.5,
+     -3.3
+    ],
+    [
+     2.5,
+     -3.3
+    ],
+    [
+     2.5,
+     3.1
+    ],
+    [
+     2.5,
+     3.3
+    ],
+    [
+     -2.5,
+     3.3
+    ],
+    [
+     -2.5,
+     -3.1
+    ]
+   ],
+   "verts": 7641,
+   "tris": 5450,
+   "tint": [],
+   "note": "Turtle Tower: four-level tower with pointed arches on its islet",
+   "lod": 0,
+   "landmark": {
+    "scene": "hn",
+    "key": "Q1134533",
+    "id": "hn:q1134533",
+    "front": 0.0,
+    "site": [
+     "OSM way/9566428",
+     26.4
+    ]
+   },
+   "materials": {
+    "dark_opening": [
+     "#2b2622",
+     0.95,
+     0.0,
+     "plain"
+    ],
+    "iron_dark": [
+     "#2e3236",
+     0.5,
+     0.8,
+     "metal"
+    ],
+    "thaprua_band": [
+     "#8a3a2a",
+     0.85,
+     0.0,
+     "trim"
+    ],
+    "thaprua_edge_stone": [
+     "#8c887d",
+     0.9,
+     0.0,
+     "stone"
+    ],
+    "thaprua_grass": [
+     "#879050",
+     0.95,
+     0.0,
+     "grass"
+    ],
+    "thaprua_moss": [
+     "#6f7650",
+     0.95,
+     0.0,
+     "moss"
+    ],
+    "thaprua_plaster": [
+     "#d3caaf",
+     0.9,
+     0.0,
+     "plaster"
+    ],
+    "thaprua_roof": [
+     "#6b6658",
+     0.8,
+     0.0,
+     "tiles"
+    ],
+    "thaprua_stain": [
+     "#968e78",
+     0.95,
+     0.0,
+     "plaster"
+    ]
+   },
+   "night": "flood"
+  }
+ },
+ "lod": {
+  "lma_thaprua": {
+   "pack": "lma-hn-thaprua",
+   "kind": "kit",
+   "class": "landmark",
+   "radius": 15.966,
+   "lods": [
+    {
+     "level": 0,
+     "file": "lma-hn-thaprua.glb.gz",
+     "tris": 5450,
+     "verts": 7641,
+     "bytes": 51062,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/lma-hn-thaprua-l1.glb.gz",
+     "tris": 2724,
+     "verts": 3658,
+     "bytes": 30070,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/lma-hn-thaprua-l2.glb.gz",
+     "tris": 1090,
+     "verts": 1639,
+     "bytes": 14058,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/lma-hn-thaprua-l3.glb.gz",
+     "tris": 326,
+     "verts": 528,
+     "bytes": 5168,
+     "screen": 0
+    }
+   ]
+  }
+ }
+}

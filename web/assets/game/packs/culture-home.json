@@ -1,0 +1,401 @@
+{
+ "pack": {
+  "file": "culture-home.glb.gz",
+  "bytes": 118485,
+  "glb_bytes": 325836,
+  "assets": [
+   "quat",
+   "long_den",
+   "cay_quat",
+   "cay_dao",
+   "cau_doi",
+   "ban_tho",
+   "co"
+  ]
+ },
+ "assets": {
+  "ban_tho": {
+   "pack": "culture-home",
+   "size": [
+    2.12,
+    2.57,
+    0.66
+   ],
+   "min": [
+    -1.06,
+    0.0,
+    -0.325
+   ],
+   "verts": 2041,
+   "tris": 2302,
+   "tint": [],
+   "note": "bàn thờ gia tiên: a carved dark wood altar 1.53 x 0.61 m (a Lỗ Ban size), its top at 1.27 m on a stepped base, with a bronze incense bowl (bát hương), two candlesticks, a five-fruit tray (mâm ngũ quả), vases of flowers, cups and a framed board behind (blank), a blank câu đối pair either side; faces +z, back at z = -0.31",
+   "pbr": true
+  },
+  "cau_doi": {
+   "pack": "culture-home",
+   "size": [
+    1.16,
+    1.6,
+    0.04
+   ],
+   "min": [
+    -0.58,
+    0.95,
+    0.005
+   ],
+   "verts": 240,
+   "tris": 184,
+   "tint": [],
+   "note": "câu đối: a pair of vertical lacquered red boards with gilt borders, 1.6 x 0.26 m, hung 0.9 m apart either side of an altar or a door (blank: the kit carries no characters); origin on the floor between them, boards facing +z, against a wall at z = 0",
+   "pbr": true
+  },
+  "cay_dao": {
+   "pack": "culture-home",
+   "size": [
+    0.58,
+    1.62,
+    0.86
+   ],
+   "min": [
+    -0.289,
+    0.0,
+    -0.297
+   ],
+   "verts": 4750,
+   "tris": 5690,
+   "tint": [
+    1
+   ],
+   "note": "cây đào Tết: a peach-blossom branch tree ~1.8 m in a glazed pot, bare dark branches with pink blossom clusters (paint A, so bích đào / phai / bạch are paints) and a few young leaves",
+   "pbr": true
+  },
+  "cay_quat": {
+   "pack": "culture-home",
+   "size": [
+    0.91,
+    1.37,
+    0.97
+   ],
+   "min": [
+    -0.478,
+    0.0,
+    -0.478
+   ],
+   "verts": 2174,
+   "tris": 2550,
+   "tint": [],
+   "note": "cây quất Tết: a kumquat bush ~1.3 m in a glazed pot, a dense round crown hung with orange fruit and a few red envelopes (blank) on the branches",
+   "pbr": true
+  },
+  "co": {
+   "pack": "culture-home",
+   "size": [
+    1.28,
+    4.05,
+    0.12
+   ],
+   "min": [
+    -0.06,
+    0.0,
+    -0.06
+   ],
+   "verts": 190,
+   "tris": 220,
+   "tint": [],
+   "note": "cờ đỏ sao vàng on a 4 m pole (household / street flag): a 1.2 x 0.8 m red field (width 2/3 of the length) with a centred yellow five-pointed star whose points lie 1/5 of the length from its centre, slightly waved; origin at the pole foot, the flag flying toward +x",
+   "pbr": true
+  },
+  "long_den": {
+   "pack": "culture-home",
+   "size": [
+    0.48,
+    1.37,
+    0.12
+   ],
+   "min": [
+    -0.24,
+    0.0,
+    -0.051
+   ],
+   "verts": 1004,
+   "tris": 512,
+   "tint": [
+    1,
+    2
+   ],
+   "note": "đèn ông sao: the Trung thu five-pointed star lantern of a bamboo frame covered in red cellophane (paint A), 0.5 m across, with paper tassels at two points and a candle inside, carried on a 0.9 m bamboo stick; origin at the stick's foot",
+   "pbr": true
+  },
+  "quat": {
+   "pack": "culture-home",
+   "size": [
+    0.29,
+    0.41,
+    0.02
+   ],
+   "min": [
+    -0.144,
+    0.0,
+    -0.011
+   ],
+   "verts": 446,
+   "tris": 304,
+   "tint": [
+    1
+   ],
+   "note": "quạt nan: a round hand fan of split bamboo ribs fanned from a bamboo handle and covered with paper (paint A), ~0.42 m long; origin at the handle's end, the face upright along +y",
+   "pbr": true
+  }
+ },
+ "lod": {
+  "ban_tho": {
+   "pack": "culture-home",
+   "kind": "kit",
+   "class": "building",
+   "radius": 1.688,
+   "lods": [
+    {
+     "level": 0,
+     "file": "culture-home.glb.gz",
+     "tris": 2302,
+     "verts": 2041,
+     "bytes": 118485,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/culture-home-l1.glb.gz",
+     "tris": 1150,
+     "verts": 1614,
+     "bytes": 103527,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/culture-home-l2.glb.gz",
+     "tris": 460,
+     "verts": 781,
+     "bytes": 59216,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/culture-home-l3.glb.gz",
+     "tris": 228,
+     "verts": 428,
+     "bytes": 23295,
+     "screen": 0
+    }
+   ]
+  },
+  "cau_doi": {
+   "pack": "culture-home",
+   "kind": "kit",
+   "class": "building",
+   "radius": 0.985,
+   "lods": [
+    {
+     "level": 0,
+     "file": "culture-home.glb.gz",
+     "tris": 184,
+     "verts": 240,
+     "bytes": 118485,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/culture-home-l1.glb.gz",
+     "tris": 120,
+     "verts": 232,
+     "bytes": 103527,
+     "screen": 0.1
+    }
+   ]
+  },
+  "cay_dao": {
+   "pack": "culture-home",
+   "kind": "kit",
+   "class": "building",
+   "radius": 0.864,
+   "lods": [
+    {
+     "level": 0,
+     "file": "culture-home.glb.gz",
+     "tris": 5690,
+     "verts": 4750,
+     "bytes": 118485,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/culture-home-l1.glb.gz",
+     "tris": 2844,
+     "verts": 4863,
+     "bytes": 103527,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/culture-home-l2.glb.gz",
+     "tris": 1404,
+     "verts": 2723,
+     "bytes": 59216,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/culture-home-l3.glb.gz",
+     "tris": 340,
+     "verts": 437,
+     "bytes": 23295,
+     "screen": 0
+    }
+   ]
+  },
+  "cay_quat": {
+   "pack": "culture-home",
+   "kind": "kit",
+   "class": "building",
+   "radius": 0.709,
+   "lods": [
+    {
+     "level": 0,
+     "file": "culture-home.glb.gz",
+     "tris": 2550,
+     "verts": 2174,
+     "bytes": 118485,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/culture-home-l1.glb.gz",
+     "tris": 1274,
+     "verts": 1928,
+     "bytes": 103527,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/culture-home-l2.glb.gz",
+     "tris": 510,
+     "verts": 766,
+     "bytes": 59216,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/culture-home-l3.glb.gz",
+     "tris": 226,
+     "verts": 445,
+     "bytes": 23295,
+     "screen": 0
+    }
+   ]
+  },
+  "co": {
+   "pack": "culture-home",
+   "kind": "kit",
+   "class": "building",
+   "radius": 2.124,
+   "lods": [
+    {
+     "level": 0,
+     "file": "culture-home.glb.gz",
+     "tris": 220,
+     "verts": 190,
+     "bytes": 118485,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/culture-home-l1.glb.gz",
+     "tris": 110,
+     "verts": 124,
+     "bytes": 103527,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/culture-home-l2.glb.gz",
+     "tris": 60,
+     "verts": 80,
+     "bytes": 59216,
+     "screen": 0.04
+    }
+   ]
+  },
+  "long_den": {
+   "pack": "culture-home",
+   "kind": "kit",
+   "class": "building",
+   "radius": 0.688,
+   "lods": [
+    {
+     "level": 0,
+     "file": "culture-home.glb.gz",
+     "tris": 512,
+     "verts": 1004,
+     "bytes": 118485,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/culture-home-l1.glb.gz",
+     "tris": 468,
+     "verts": 946,
+     "bytes": 103527,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/culture-home-l2.glb.gz",
+     "tris": 456,
+     "verts": 918,
+     "bytes": 59216,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/culture-home-l3.glb.gz",
+     "tris": 444,
+     "verts": 894,
+     "bytes": 23295,
+     "screen": 0
+    }
+   ]
+  },
+  "quat": {
+   "pack": "culture-home",
+   "kind": "kit",
+   "class": "building",
+   "radius": 0.207,
+   "lods": [
+    {
+     "level": 0,
+     "file": "culture-home.glb.gz",
+     "tris": 304,
+     "verts": 446,
+     "bytes": 118485,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/culture-home-l1.glb.gz",
+     "tris": 152,
+     "verts": 270,
+     "bytes": 103527,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/culture-home-l2.glb.gz",
+     "tris": 144,
+     "verts": 280,
+     "bytes": 59216,
+     "screen": 0.04
+    }
+   ]
+  }
+ }
+}

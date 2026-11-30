@@ -1,0 +1,463 @@
+{
+ "pack": {
+  "file": "trees3.glb.gz",
+  "bytes": 221409,
+  "glb_bytes": 564468,
+  "assets": [
+   "forest_evergreen",
+   "forest_pine",
+   "forest_tram",
+   "forest_dipterocarp",
+   "plantation_acacia",
+   "bamboo_grove"
+  ]
+ },
+ "assets": {
+  "bamboo_grove": {
+   "pack": "trees3",
+   "size": [
+    19.07,
+    9.61,
+    10.81
+   ],
+   "min": [
+    -9.087,
+    -0.008,
+    -5.325
+   ],
+   "verts": 3400,
+   "tris": 2510,
+   "tint": [],
+   "note": "lũy tre làng: a 14 m village bamboo hedge (tre gai), 5 clumps of arching culms ~8-10 m with leaf sprays",
+   "life": {
+    "cls": "plant",
+    "regions": [
+     "red_river",
+     "central_coast",
+     "mekong",
+     "north_mountains"
+    ],
+    "where": [
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": null,
+    "share": 0.4,
+    "sticker": null
+   }
+  },
+  "forest_dipterocarp": {
+   "pack": "trees3",
+   "size": [
+    12.21,
+    14.32,
+    15.38
+   ],
+   "min": [
+    -5.567,
+    -0.025,
+    -9.07
+   ],
+   "verts": 1160,
+   "tris": 690,
+   "tint": [
+    1
+   ],
+   "note": "rừng khộp (Đắk Lắk dry dipterocarp forest): ~14 m patch, 5 sparse crooked trees on dry grass; paint A = leaves (green May-Nov, rust-brown Dec-Apr)",
+   "life": {
+    "cls": "plant",
+    "regions": [
+     "highlands"
+    ],
+    "where": [
+     "forest",
+     "highland"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": null,
+    "share": 0.4,
+    "sticker": null,
+    "paints": [
+     [
+      "#7a8a3a",
+      "#ffffff"
+     ],
+     [
+      "#a4642e",
+      "#ffffff"
+     ],
+     [
+      "#5f8a3a",
+      "#ffffff"
+     ]
+    ]
+   }
+  },
+  "forest_evergreen": {
+   "pack": "trees3",
+   "size": [
+    15.14,
+    30.84,
+    16.14
+   ],
+   "min": [
+    -7.535,
+    -0.04,
+    -9.251
+   ],
+   "verts": 1946,
+   "tris": 1198,
+   "tint": [],
+   "note": "rừng kín thường xanh: a ~14 m patch of tropical evergreen forest: one buttressed emergent, a closed canopy of 6 trees 16-22 m, understorey shrubs",
+   "life": {
+    "cls": "plant",
+    "regions": [
+     "highlands",
+     "south_east",
+     "central_coast",
+     "north_mountains"
+    ],
+    "where": [
+     "forest"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": null,
+    "share": 0.5,
+    "sticker": null
+   }
+  },
+  "forest_pine": {
+   "pack": "trees3",
+   "size": [
+    13.85,
+    22.21,
+    11.43
+   ],
+   "min": [
+    -7.495,
+    0.0,
+    -6.358
+   ],
+   "verts": 5028,
+   "tris": 2676,
+   "tint": [],
+   "note": "đồi thông Đà Lạt: a ~15 m stand of 6 Pinus kesiya 14-22 m (the knoll is the terrain's)",
+   "life": {
+    "cls": "plant",
+    "regions": [
+     "highlands"
+    ],
+    "where": [
+     "highland",
+     "forest"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": null,
+    "share": 0.4,
+    "sticker": null
+   }
+  },
+  "forest_tram": {
+   "pack": "trees3",
+   "size": [
+    12.05,
+    13.93,
+    12.53
+   ],
+   "min": [
+    -6.282,
+    -0.006,
+    -6.348
+   ],
+   "verts": 2552,
+   "tris": 1606,
+   "tint": [],
+   "note": "rừng tràm U Minh: ~13 m patch of 11 slender pale melaleuca trees standing in dark peat water",
+   "life": {
+    "cls": "plant",
+    "regions": [
+     "mekong"
+    ],
+    "where": [
+     "wetland",
+     "forest"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": null,
+    "share": 0.5,
+    "sticker": null
+   }
+  },
+  "plantation_acacia": {
+   "pack": "trees3",
+   "size": [
+    12.62,
+    14.9,
+    14.21
+   ],
+   "min": [
+    -6.366,
+    -0.002,
+    -6.882
+   ],
+   "verts": 6792,
+   "tris": 4152,
+   "tint": [],
+   "note": "rừng keo trồng: a 12 x 12 m block, 3 rows of 4 straight Acacia mangium 12.5-15 m (the ground shader paints the soil; only a dark patch at each foot)",
+   "life": {
+    "cls": "plant",
+    "regions": [
+     "north_mountains",
+     "central_coast",
+     "highlands",
+     "south_east"
+    ],
+    "where": [
+     "forest",
+     "field"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": null,
+    "share": 0.3,
+    "sticker": null
+   }
+  }
+ },
+ "lod": {
+  "bamboo_grove": {
+   "pack": "trees3",
+   "kind": "kit",
+   "class": "building",
+   "radius": 10.254,
+   "lods": [
+    {
+     "level": 0,
+     "file": "trees3.glb.gz",
+     "tris": 2510,
+     "verts": 3400,
+     "bytes": 221409,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/trees3-l1.glb.gz",
+     "tris": 1252,
+     "verts": 1862,
+     "bytes": 156798,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/trees3-l2.glb.gz",
+     "tris": 568,
+     "verts": 1214,
+     "bytes": 82261,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/trees3-l3.glb.gz",
+     "tris": 4,
+     "verts": 8,
+     "bytes": 6166,
+     "screen": 0
+    }
+   ],
+   "impostor": {
+    "level": 3,
+    "file": "lod/trees3-imp.webp",
+    "bytes": 24356
+   }
+  },
+  "forest_dipterocarp": {
+   "pack": "trees3",
+   "kind": "kit",
+   "class": "building",
+   "radius": 10.742,
+   "lods": [
+    {
+     "level": 0,
+     "file": "trees3.glb.gz",
+     "tris": 690,
+     "verts": 1160,
+     "bytes": 221409,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/trees3-l1.glb.gz",
+     "tris": 480,
+     "verts": 780,
+     "bytes": 156798,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/trees3-l2.glb.gz",
+     "tris": 360,
+     "verts": 524,
+     "bytes": 82261,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/trees3-l3.glb.gz",
+     "tris": 240,
+     "verts": 362,
+     "bytes": 6166,
+     "screen": 0
+    }
+   ]
+  },
+  "forest_evergreen": {
+   "pack": "trees3",
+   "kind": "kit",
+   "class": "building",
+   "radius": 17.041,
+   "lods": [
+    {
+     "level": 0,
+     "file": "trees3.glb.gz",
+     "tris": 1198,
+     "verts": 1946,
+     "bytes": 221409,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/trees3-l1.glb.gz",
+     "tris": 756,
+     "verts": 1584,
+     "bytes": 156798,
+     "screen": 0.1
+    }
+   ]
+  },
+  "forest_pine": {
+   "pack": "trees3",
+   "kind": "kit",
+   "class": "building",
+   "radius": 12.439,
+   "lods": [
+    {
+     "level": 0,
+     "file": "trees3.glb.gz",
+     "tris": 2676,
+     "verts": 5028,
+     "bytes": 221409,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/trees3-l1.glb.gz",
+     "tris": 2130,
+     "verts": 4242,
+     "bytes": 156798,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/trees3-l2.glb.gz",
+     "tris": 1836,
+     "verts": 3724,
+     "bytes": 82261,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/trees3-l3.glb.gz",
+     "tris": 4,
+     "verts": 8,
+     "bytes": 6166,
+     "screen": 0
+    }
+   ],
+   "impostor": {
+    "level": 3,
+    "file": "lod/trees3-imp.webp",
+    "bytes": 24356
+   }
+  },
+  "forest_tram": {
+   "pack": "trees3",
+   "kind": "kit",
+   "class": "building",
+   "radius": 8.95,
+   "lods": [
+    {
+     "level": 0,
+     "file": "trees3.glb.gz",
+     "tris": 1606,
+     "verts": 2552,
+     "bytes": 221409,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/trees3-l1.glb.gz",
+     "tris": 924,
+     "verts": 1863,
+     "bytes": 156798,
+     "screen": 0.1
+    }
+   ]
+  },
+  "plantation_acacia": {
+   "pack": "trees3",
+   "kind": "kit",
+   "class": "building",
+   "radius": 10.371,
+   "lods": [
+    {
+     "level": 0,
+     "file": "trees3.glb.gz",
+     "tris": 4152,
+     "verts": 6792,
+     "bytes": 221409,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/trees3-l1.glb.gz",
+     "tris": 2444,
+     "verts": 4173,
+     "bytes": 156798,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/trees3-l2.glb.gz",
+     "tris": 1306,
+     "verts": 2338,
+     "bytes": 82261,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/trees3-l3.glb.gz",
+     "tris": 4,
+     "verts": 8,
+     "bytes": 6166,
+     "screen": 0
+    }
+   ],
+   "impostor": {
+    "level": 3,
+    "file": "lod/trees3-imp.webp",
+    "bytes": 24356
+   }
+  }
+ }
+}

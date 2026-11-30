@@ -1,0 +1,247 @@
+{
+ "pack": {
+  "file": "lma-hn-nhahatlon.glb.gz",
+  "bytes": 70772,
+  "glb_bytes": 172492,
+  "assets": [
+   "lma_nhahatlon"
+  ]
+ },
+ "assets": {
+  "lma_nhahatlon": {
+   "pack": "lma-hn-nhahatlon",
+   "size": [
+    94.08,
+    34.4,
+    61.36
+   ],
+   "min": [
+    -49.274,
+    0.0,
+    -33.356
+   ],
+   "foot": [
+    [
+     -42.1,
+     -6.3
+    ],
+    [
+     -0.3,
+     -21.8
+    ],
+    [
+     3.2,
+     -22.9
+    ],
+    [
+     3.8,
+     -23.0
+    ],
+    [
+     4.4,
+     -23.2
+    ],
+    [
+     8.0,
+     -24.2
+    ],
+    [
+     33.9,
+     -25.6
+    ],
+    [
+     38.2,
+     -18.2
+    ],
+    [
+     42.1,
+     -4.4
+    ],
+    [
+     42.3,
+     4.2
+    ],
+    [
+     18.9,
+     16.3
+    ],
+    [
+     15.4,
+     17.3
+    ],
+    [
+     14.8,
+     17.5
+    ],
+    [
+     14.3,
+     17.7
+    ],
+    [
+     10.7,
+     18.6
+    ],
+    [
+     -32.5,
+     27.7
+    ],
+    [
+     -33.6,
+     24.4
+    ],
+    [
+     -33.9,
+     23.4
+    ],
+    [
+     -33.9,
+     23.2
+    ],
+    [
+     -41.3,
+     -3.0
+    ]
+   ],
+   "verts": 8594,
+   "tris": 5587,
+   "tint": [],
+   "note": "Hanoi Opera House: domed front pavilions, giant Ionic columns, balustrades, pediment, slate mansards, stage-house gable",
+   "lod": 0,
+   "landmark": {
+    "scene": "hn",
+    "key": "Q1186043",
+    "id": "hn:q1186043",
+    "front": 4.9864
+   },
+   "materials": {
+    "gilt": [
+     "#c99a3a",
+     0.35,
+     0.8,
+     "gilt"
+    ],
+    "nhl_base_wall": [
+     "#e6cf8c",
+     0.85,
+     0.0,
+     "plaster"
+    ],
+    "nhl_column": [
+     "#fbf8f1",
+     0.6,
+     0.0,
+     "plaster"
+    ],
+    "nhl_forecourt_paving": [
+     "#c4bba8",
+     0.9,
+     0.0,
+     "paving"
+    ],
+    "nhl_glass": [
+     "#40606c",
+     0.15,
+     0.1,
+     "glass"
+    ],
+    "nhl_plinth_stone": [
+     "#a59d8c",
+     0.9,
+     0.0,
+     "stone"
+    ],
+    "nhl_slate": [
+     "#5f645e",
+     0.6,
+     0.0,
+     "slate"
+    ],
+    "nhl_slate_dark": [
+     "#4c514d",
+     0.55,
+     0.0,
+     "slate"
+    ],
+    "nhl_slate_light": [
+     "#747a73",
+     0.6,
+     0.0,
+     "slate"
+    ],
+    "nhl_step_stone": [
+     "#d3ccbc",
+     0.85,
+     0.0,
+     "paving"
+    ],
+    "nhl_trim": [
+     "#faf7ef",
+     0.7,
+     0.0,
+     "trim"
+    ],
+    "nhl_wall": [
+     "#f3e2a8",
+     0.85,
+     0.0,
+     "plaster"
+    ],
+    "nhl_wall_stain": [
+     "#d8c48e",
+     0.9,
+     0.0,
+     "plaster"
+    ],
+    "zinc": [
+     "#8d969b",
+     0.45,
+     0.6,
+     "slate"
+    ]
+   },
+   "night": "flood"
+  }
+ },
+ "lod": {
+  "lma_nhahatlon": {
+   "pack": "lma-hn-nhahatlon",
+   "kind": "kit",
+   "class": "landmark",
+   "radius": 51.467,
+   "lods": [
+    {
+     "level": 0,
+     "file": "lma-hn-nhahatlon.glb.gz",
+     "tris": 5587,
+     "verts": 8594,
+     "bytes": 70772,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/lma-hn-nhahatlon-l1.glb.gz",
+     "tris": 2879,
+     "verts": 4119,
+     "bytes": 38575,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/lma-hn-nhahatlon-l2.glb.gz",
+     "tris": 1543,
+     "verts": 2073,
+     "bytes": 20480,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/lma-hn-nhahatlon-l3.glb.gz",
+     "tris": 719,
+     "verts": 1247,
+     "bytes": 12331,
+     "screen": 0
+    }
+   ]
+  }
+ }
+}

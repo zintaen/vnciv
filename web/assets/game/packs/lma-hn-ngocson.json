@@ -1,0 +1,333 @@
+{
+ "pack": {
+  "file": "lma-hn-ngocson.glb.gz",
+  "bytes": 117156,
+  "glb_bytes": 252988,
+  "assets": [
+   "lma_ngocson"
+  ]
+ },
+ "assets": {
+  "lma_ngocson": {
+   "pack": "lma-hn-ngocson",
+   "size": [
+    43.96,
+    13.75,
+    57.07
+   ],
+   "min": [
+    -20.77,
+    -0.4,
+    -21.164
+   ],
+   "foot": [
+    [
+     -20.1,
+     -8.0
+    ],
+    [
+     -18.8,
+     -10.6
+    ],
+    [
+     -7.1,
+     -32.4
+    ],
+    [
+     -4.9,
+     -34.7
+    ],
+    [
+     -3.5,
+     -35.6
+    ],
+    [
+     -1.4,
+     -35.9
+    ],
+    [
+     1.8,
+     -35.4
+    ],
+    [
+     10.0,
+     -29.1
+    ],
+    [
+     19.0,
+     -16.4
+    ],
+    [
+     21.3,
+     -12.7
+    ],
+    [
+     21.7,
+     -12.0
+    ],
+    [
+     22.9,
+     -9.3
+    ],
+    [
+     22.9,
+     -4.4
+    ],
+    [
+     21.2,
+     14.0
+    ],
+    [
+     20.4,
+     16.8
+    ],
+    [
+     18.3,
+     20.0
+    ],
+    [
+     13.5,
+     20.9
+    ],
+    [
+     10.2,
+     21.2
+    ],
+    [
+     8.0,
+     20.6
+    ],
+    [
+     -6.3,
+     13.0
+    ],
+    [
+     -14.0,
+     8.7
+    ],
+    [
+     -17.4,
+     3.1
+    ],
+    [
+     -17.5,
+     2.6
+    ],
+    [
+     -18.3,
+     -0.1
+    ]
+   ],
+   "verts": 11910,
+   "tris": 10156,
+   "tint": [],
+   "note": "Ngoc Son Temple: three halls with curved roofs, Đắc Nguyệt gate, on its islet",
+   "lod": 0,
+   "landmark": {
+    "scene": "hn",
+    "key": "Q3517494",
+    "id": "hn:q3517494",
+    "front": 2.995,
+    "site": [
+     "OSM way/39168425",
+     55.0
+    ],
+    "hide": [
+     [
+      0.46,
+      -22.0,
+      8.91,
+      -20.68,
+      10.42,
+      -30.39,
+      1.97,
+      -31.71
+     ]
+    ]
+   },
+   "materials": {
+    "bark": [
+     "#5c4430",
+     0.95,
+     0.0,
+     "wood"
+    ],
+    "dark_opening": [
+     "#2b2622",
+     0.95,
+     0.0,
+     "plain"
+    ],
+    "flag_red": [
+     "#d02a20",
+     0.7,
+     0.0,
+     "plain"
+    ],
+    "gilt": [
+     "#c99a3a",
+     0.35,
+     0.8,
+     "gilt"
+    ],
+    "grass": [
+     "#6f9a4c",
+     0.95,
+     0.0,
+     "grass"
+    ],
+    "lacquer_red": [
+     "#a3221c",
+     0.4,
+     0.0,
+     "lacquer"
+    ],
+    "leaf_dark": [
+     "#3c6e33",
+     0.9,
+     0.0,
+     "plain"
+    ],
+    "ngocson_balustrade_stucco": [
+     "#e4e0d4",
+     0.8,
+     0.0,
+     "plaster"
+    ],
+    "ngocson_crest_stucco": [
+     "#8f8d88",
+     0.85,
+     0.0,
+     "plaster"
+    ],
+    "ngocson_gate_blue_plaster": [
+     "#8cc2cc",
+     0.85,
+     0.0,
+     "plaster"
+    ],
+    "ngocson_gate_plaster": [
+     "#6d6b67",
+     0.9,
+     0.0,
+     "plaster"
+    ],
+    "ngocson_gate_roof_tile": [
+     "#a8593a",
+     0.75,
+     0.0,
+     "tiles"
+    ],
+    "ngocson_leaf": [
+     "#4f7a3a",
+     0.9,
+     0.0,
+     "plain"
+    ],
+    "ngocson_leaf_dark": [
+     "#38592c",
+     0.9,
+     0.0,
+     "plain"
+    ],
+    "ngocson_ochre": [
+     "#d8b46a",
+     0.85,
+     0.0,
+     "plaster"
+    ],
+    "ngocson_roof_tile_old": [
+     "#4c3a31",
+     0.8,
+     0.0,
+     "tiles"
+    ],
+    "ngocson_tile": [
+     "#5a3a2e",
+     0.75,
+     0.0,
+     "tiles"
+    ],
+    "paving": [
+     "#bdb29c",
+     0.9,
+     0.0,
+     "paving"
+    ],
+    "stone_dark": [
+     "#6f6a60",
+     0.9,
+     0.0,
+     "stone"
+    ],
+    "stone_grey": [
+     "#a9a69c",
+     0.9,
+     0.0,
+     "stone"
+    ],
+    "stucco_trim": [
+     "#f4efe2",
+     0.75,
+     0.0,
+     "trim"
+    ],
+    "white": [
+     "#f7f7f2",
+     0.6,
+     0.0,
+     "plain"
+    ],
+    "wood_dark": [
+     "#4e3322",
+     0.7,
+     0.0,
+     "wood"
+    ]
+   },
+   "night": "flood"
+  }
+ },
+ "lod": {
+  "lma_ngocson": {
+   "pack": "lma-hn-ngocson",
+   "kind": "kit",
+   "class": "landmark",
+   "radius": 32.444,
+   "lods": [
+    {
+     "level": 0,
+     "file": "lma-hn-ngocson.glb.gz",
+     "tris": 10156,
+     "verts": 11910,
+     "bytes": 117156,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/lma-hn-ngocson-l1.glb.gz",
+     "tris": 5078,
+     "verts": 7004,
+     "bytes": 71136,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/lma-hn-ngocson-l2.glb.gz",
+     "tris": 2030,
+     "verts": 3123,
+     "bytes": 34293,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/lma-hn-ngocson-l3.glb.gz",
+     "tris": 1128,
+     "verts": 1996,
+     "bytes": 21808,
+     "screen": 0
+    }
+   ]
+  }
+ }
+}

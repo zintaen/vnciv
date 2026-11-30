@@ -1,0 +1,208 @@
+{
+ "pack": {
+  "file": "lma-vn-nhatrang.glb.gz",
+  "bytes": 94826,
+  "glb_bytes": 267556,
+  "assets": [
+   "lma_ponagar"
+  ]
+ },
+ "assets": {
+  "lma_ponagar": {
+   "pack": "lma-vn-nhatrang",
+   "size": [
+    86.52,
+    26.03,
+    51.45
+   ],
+   "min": [
+    -38.265,
+    -0.028,
+    -21.224
+   ],
+   "foot": [
+    [
+     -36.3,
+     -24.0
+    ],
+    [
+     -36.2,
+     -24.9
+    ],
+    [
+     -36.1,
+     -25.9
+    ],
+    [
+     -35.8,
+     -26.7
+    ],
+    [
+     -35.0,
+     -27.1
+    ],
+    [
+     9.0,
+     -28.4
+    ],
+    [
+     9.8,
+     -27.9
+    ],
+    [
+     10.1,
+     -26.8
+    ],
+    [
+     10.4,
+     16.0
+    ],
+    [
+     8.9,
+     18.3
+    ],
+    [
+     8.0,
+     18.6
+    ],
+    [
+     -33.1,
+     19.1
+    ],
+    [
+     -35.8,
+     18.7
+    ],
+    [
+     -36.3,
+     18.0
+    ]
+   ],
+   "verts": 12897,
+   "tris": 9960,
+   "tint": [],
+   "note": "Po Nagar towers: 23 m main kalan with four receding tiers, the smaller towers, the pillar hall below",
+   "lod": 0,
+   "landmark": {
+    "scene": null,
+    "key": "Q600269",
+    "id": "vn:q600269",
+    "front": 1.5708,
+    "osm": "way/196896047",
+    "lon": 109.1954292,
+    "lat": 12.265409
+   },
+   "materials": {
+    "cham_bark": [
+     "#5a4a3a",
+     0.95,
+     0.0,
+     "wood"
+    ],
+    "cham_bloom": [
+     "#f1ead6",
+     0.8,
+     0.0,
+     "plain"
+    ],
+    "cham_leaf": [
+     "#3f6a2c",
+     0.9,
+     0.0,
+     "plain"
+    ],
+    "cham_moss": [
+     "#4e5a33",
+     0.95,
+     0.0,
+     "moss"
+    ],
+    "cham_sandstone": [
+     "#8a7458",
+     0.9,
+     0.0,
+     "stone"
+    ],
+    "dark_opening": [
+     "#2b2622",
+     0.95,
+     0.0,
+     "plain"
+    ],
+    "moss": [
+     "#7f8a5e",
+     0.95,
+     0.0,
+     "moss"
+    ],
+    "pn_brick": [
+     "#93503a",
+     0.92,
+     0.0,
+     "brick"
+    ],
+    "pn_brick_weathered": [
+     "#5a3d31",
+     0.95,
+     0.0,
+     "brick"
+    ],
+    "pn_paving": [
+     "#857b6c",
+     0.9,
+     0.0,
+     "paving"
+    ],
+    "pn_terrace": [
+     "#575249",
+     0.95,
+     0.0,
+     "stone"
+    ]
+   },
+   "night": "flood"
+  }
+ },
+ "lod": {
+  "lma_ponagar": {
+   "pack": "lma-vn-nhatrang",
+   "kind": "kit",
+   "class": "landmark",
+   "radius": 51.681,
+   "lods": [
+    {
+     "level": 0,
+     "file": "lma-vn-nhatrang.glb.gz",
+     "tris": 9960,
+     "verts": 12897,
+     "bytes": 94826,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/lma-vn-nhatrang-l1.glb.gz",
+     "tris": 4980,
+     "verts": 7551,
+     "bytes": 58022,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/lma-vn-nhatrang-l2.glb.gz",
+     "tris": 1992,
+     "verts": 2291,
+     "bytes": 18789,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/lma-vn-nhatrang-l3.glb.gz",
+     "tris": 520,
+     "verts": 528,
+     "bytes": 5393,
+     "screen": 0
+    }
+   ]
+  }
+ }
+}

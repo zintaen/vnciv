@@ -1,0 +1,159 @@
+{
+ "pack": {
+  "file": "lma-hcm-dinhdoclap.glb.gz",
+  "bytes": 78620,
+  "glb_bytes": 305064,
+  "assets": [
+   "lma_dinhdoclap"
+  ]
+ },
+ "assets": {
+  "lma_dinhdoclap": {
+   "pack": "lma-hcm-dinhdoclap",
+   "size": [
+    100.63,
+    26.0,
+    101.65
+   ],
+   "min": [
+    -46.902,
+    0.0,
+    -52.928
+   ],
+   "foot": [
+    [
+     -45.5,
+     -24.4
+    ],
+    [
+     -42.5,
+     -27.3
+    ],
+    [
+     -33.6,
+     -35.5
+    ],
+    [
+     -25.1,
+     -43.3
+    ],
+    [
+     -20.7,
+     -47.3
+    ],
+    [
+     31.8,
+     -30.3
+    ],
+    [
+     52.3,
+     -7.9
+    ],
+    [
+     19.9,
+     21.9
+    ],
+    [
+     -12.3,
+     51.5
+    ],
+    [
+     -32.7,
+     29.2
+    ]
+   ],
+   "verts": 15753,
+   "tris": 8600,
+   "tint": [],
+   "note": "Independence Palace: stone bamboo-node screens, slab floors, roof terrace",
+   "lod": 0,
+   "landmark": {
+    "scene": "hcm",
+    "key": "Q933384",
+    "id": "hcm:q933384",
+    "front": 0.0
+   },
+   "materials": {
+    "concrete": [
+     "#bcb8ae",
+     0.9,
+     0.0,
+     "stone"
+    ],
+    "ddl_stone": [
+     "#e6e2d6",
+     0.8,
+     0.0,
+     "stone"
+    ],
+    "ddl_wall": [
+     "#cfc8b6",
+     0.85,
+     0.0,
+     "plaster"
+    ],
+    "glass_dark": [
+     "#1a2a36",
+     0.1,
+     0.0,
+     "glass"
+    ],
+    "stone_light": [
+     "#d4cdbd",
+     0.85,
+     0.0,
+     "stone"
+    ],
+    "white": [
+     "#f7f7f2",
+     0.6,
+     0.0,
+     "plain"
+    ]
+   },
+   "night": "flood"
+  }
+ },
+ "lod": {
+  "lma_dinhdoclap": {
+   "pack": "lma-hcm-dinhdoclap",
+   "kind": "kit",
+   "class": "landmark",
+   "radius": 58.375,
+   "lods": [
+    {
+     "level": 0,
+     "file": "lma-hcm-dinhdoclap.glb.gz",
+     "tris": 8600,
+     "verts": 15753,
+     "bytes": 78620,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/lma-hcm-dinhdoclap-l1.glb.gz",
+     "tris": 7271,
+     "verts": 14412,
+     "bytes": 71785,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/lma-hcm-dinhdoclap-l2.glb.gz",
+     "tris": 6119,
+     "verts": 11837,
+     "bytes": 59868,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/lma-hcm-dinhdoclap-l3.glb.gz",
+     "tris": 5579,
+     "verts": 10491,
+     "bytes": 54325,
+     "screen": 0
+    }
+   ]
+  }
+ }
+}

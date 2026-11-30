@@ -1,0 +1,265 @@
+{
+ "pack": {
+  "file": "lma-hn-bacbophu.glb.gz",
+  "bytes": 28613,
+  "glb_bytes": 70004,
+  "assets": [
+   "lma_bacbophu"
+  ]
+ },
+ "assets": {
+  "lma_bacbophu": {
+   "pack": "lma-hn-bacbophu",
+   "size": [
+    40.34,
+    20.75,
+    53.48
+   ],
+   "min": [
+    -15.632,
+    0.0,
+    -25.116
+   ],
+   "foot": [
+    [
+     -15.6,
+     -3.6
+    ],
+    [
+     -13.0,
+     -22.0
+    ],
+    [
+     -12.9,
+     -22.0
+    ],
+    [
+     1.7,
+     -26.5
+    ],
+    [
+     1.8,
+     -26.5
+    ],
+    [
+     8.2,
+     -7.8
+    ],
+    [
+     8.5,
+     -6.8
+    ],
+    [
+     9.6,
+     -3.4
+    ],
+    [
+     9.8,
+     -2.9
+    ],
+    [
+     10.0,
+     -1.9
+    ],
+    [
+     11.1,
+     1.6
+    ],
+    [
+     11.3,
+     2.5
+    ],
+    [
+     16.2,
+     20.6
+    ],
+    [
+     16.1,
+     20.6
+    ],
+    [
+     1.5,
+     25.1
+    ],
+    [
+     1.4,
+     25.1
+    ],
+    [
+     -10.7,
+     12.7
+    ]
+   ],
+   "verts": 3546,
+   "tris": 1960,
+   "tint": [],
+   "note": "Tonkin Palace: long yellow facade on Ngô Quyền, green windows, pediment, mansard, balustraded parapet, glazed marquise",
+   "lod": 0,
+   "landmark": {
+    "scene": "hn",
+    "key": "Q10743330",
+    "id": "hn:q10743330",
+    "front": 1.8675,
+    "hide": [
+     [
+      15.0,
+      -33.0,
+      42.0,
+      -33.0,
+      42.0,
+      27.0,
+      15.0,
+      27.0
+     ]
+    ]
+   },
+   "materials": {
+    "bbp_base_wall": [
+     "#e2c06a",
+     0.85,
+     0.0,
+     "plaster"
+    ],
+    "bbp_glass": [
+     "#3e5c5a",
+     0.15,
+     0.1,
+     "glass"
+    ],
+    "bbp_lawn": [
+     "#6f9a4d",
+     0.95,
+     0.0,
+     "grass"
+    ],
+    "bbp_marquise_iron": [
+     "#2f3a35",
+     0.5,
+     0.6,
+     "metal"
+    ],
+    "bbp_plinth_stone": [
+     "#9b9587",
+     0.9,
+     0.0,
+     "stone"
+    ],
+    "bbp_roof_slate": [
+     "#718984",
+     0.6,
+     0.2,
+     "slate"
+    ],
+    "bbp_roof_terrace": [
+     "#a9a79e",
+     0.9,
+     0.0,
+     "tiles"
+    ],
+    "bbp_shutter_green": [
+     "#3b7352",
+     0.6,
+     0.0,
+     "wood"
+    ],
+    "bbp_trim": [
+     "#f8f4e9",
+     0.7,
+     0.0,
+     "trim"
+    ],
+    "bbp_walk_paving": [
+     "#c8c0ad",
+     0.9,
+     0.0,
+     "paving"
+    ],
+    "bbp_wall": [
+     "#f2d27a",
+     0.85,
+     0.0,
+     "plaster"
+    ],
+    "bbp_wall_stain": [
+     "#cdb067",
+     0.9,
+     0.0,
+     "plaster"
+    ],
+    "flag_red": [
+     "#d02a20",
+     0.7,
+     0.0,
+     "plain"
+    ],
+    "glass_blue": [
+     "#3d5f78",
+     0.1,
+     0.2,
+     "glass"
+    ],
+    "stone_light": [
+     "#d4cdbd",
+     0.85,
+     0.0,
+     "stone"
+    ],
+    "white": [
+     "#f7f7f2",
+     0.6,
+     0.0,
+     "plain"
+    ],
+    "zinc": [
+     "#8d969b",
+     0.45,
+     0.6,
+     "slate"
+    ]
+   },
+   "night": "flood"
+  }
+ },
+ "lod": {
+  "lma_bacbophu": {
+   "pack": "lma-hn-bacbophu",
+   "kind": "kit",
+   "class": "landmark",
+   "radius": 29.684,
+   "lods": [
+    {
+     "level": 0,
+     "file": "lma-hn-bacbophu.glb.gz",
+     "tris": 1960,
+     "verts": 3546,
+     "bytes": 28613,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/lma-hn-bacbophu-l1.glb.gz",
+     "tris": 1208,
+     "verts": 2046,
+     "bytes": 18602,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/lma-hn-bacbophu-l2.glb.gz",
+     "tris": 625,
+     "verts": 1011,
+     "bytes": 9968,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/lma-hn-bacbophu-l3.glb.gz",
+     "tris": 247,
+     "verts": 435,
+     "bytes": 4647,
+     "screen": 0
+    }
+   ]
+  }
+ }
+}

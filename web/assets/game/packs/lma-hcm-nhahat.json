@@ -1,0 +1,189 @@
+{
+ "pack": {
+  "file": "lma-hcm-nhahat.glb.gz",
+  "bytes": 68133,
+  "glb_bytes": 196652,
+  "assets": [
+   "lma_nhahat"
+  ]
+ },
+ "assets": {
+  "lma_nhahat": {
+   "pack": "lma-hcm-nhahat",
+   "size": [
+    76.91,
+    24.1,
+    78.93
+   ],
+   "min": [
+    -37.562,
+    0.0,
+    -40.434
+   ],
+   "foot": [
+    [
+     -32.5,
+     -11.1
+    ],
+    [
+     -28.9,
+     -19.2
+    ],
+    [
+     -26.4,
+     -21.9
+    ],
+    [
+     -19.3,
+     -28.3
+    ],
+    [
+     -16.4,
+     -30.6
+    ],
+    [
+     -8.0,
+     -33.4
+    ],
+    [
+     4.5,
+     -19.8
+    ],
+    [
+     33.7,
+     13.3
+    ],
+    [
+     10.0,
+     34.8
+    ],
+    [
+     -20.1,
+     2.6
+    ]
+   ],
+   "verts": 9611,
+   "tris": 6904,
+   "tint": [],
+   "note": "Saigon Opera House: great front arch with lunette and muses, paired columns, red hipped roofs, stage house",
+   "lod": 0,
+   "landmark": {
+    "scene": "hcm",
+    "key": "Q1949129",
+    "id": "hcm:q1949129",
+    "front": 3.8799
+   },
+   "materials": {
+    "dark_opening": [
+     "#2b2622",
+     0.95,
+     0.0,
+     "plain"
+    ],
+    "glass_dark": [
+     "#1a2a36",
+     0.1,
+     0.0,
+     "glass"
+    ],
+    "iron_dark": [
+     "#2e3236",
+     0.5,
+     0.8,
+     "metal"
+    ],
+    "lamp_globe": [
+     "#f4f0dc",
+     0.3,
+     0.0,
+     "plain"
+    ],
+    "nh_base": [
+     "#b98c70",
+     0.9,
+     0.0,
+     "stone"
+    ],
+    "nh_roof": [
+     "#b3322a",
+     0.7,
+     0.0,
+     "tiles"
+    ],
+    "nh_trim": [
+     "#f7f4ea",
+     0.7,
+     0.0,
+     "trim"
+    ],
+    "nh_wall": [
+     "#ede6d4",
+     0.8,
+     0.0,
+     "plaster"
+    ],
+    "paving": [
+     "#bdb29c",
+     0.9,
+     0.0,
+     "paving"
+    ],
+    "stone_light": [
+     "#d4cdbd",
+     0.85,
+     0.0,
+     "stone"
+    ],
+    "wood_dark": [
+     "#4e3322",
+     0.7,
+     0.0,
+     "wood"
+    ]
+   },
+   "night": "flood"
+  }
+ },
+ "lod": {
+  "lma_nhahat": {
+   "pack": "lma-hcm-nhahat",
+   "kind": "kit",
+   "class": "landmark",
+   "radius": 42.162,
+   "lods": [
+    {
+     "level": 0,
+     "file": "lma-hcm-nhahat.glb.gz",
+     "tris": 6904,
+     "verts": 9611,
+     "bytes": 68133,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/lma-hcm-nhahat-l1.glb.gz",
+     "tris": 3452,
+     "verts": 5796,
+     "bytes": 44208,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/lma-hcm-nhahat-l2.glb.gz",
+     "tris": 1380,
+     "verts": 2216,
+     "bytes": 18553,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/lma-hcm-nhahat-l3.glb.gz",
+     "tris": 576,
+     "verts": 1094,
+     "bytes": 9868,
+     "screen": 0
+    }
+   ]
+  }
+ }
+}

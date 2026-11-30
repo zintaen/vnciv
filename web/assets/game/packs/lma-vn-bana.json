@@ -1,0 +1,250 @@
+{
+ "pack": {
+  "file": "lma-vn-bana.glb.gz",
+  "bytes": 155399,
+  "glb_bytes": 336028,
+  "assets": [
+   "lma_cauvang"
+  ]
+ },
+ "assets": {
+  "lma_cauvang": {
+   "pack": "lma-vn-bana",
+   "size": [
+    97.42,
+    25.08,
+    79.03
+   ],
+   "min": [
+    -66.254,
+    -14.0,
+    -21.916
+   ],
+   "foot": [
+    [
+     -66.3,
+     21.9
+    ],
+    [
+     -66.3,
+     21.8
+    ],
+    [
+     -66.2,
+     20.7
+    ],
+    [
+     -66.2,
+     17.8
+    ],
+    [
+     -66.2,
+     16.6
+    ],
+    [
+     15.1,
+     -54.2
+    ],
+    [
+     15.9,
+     -54.7
+    ],
+    [
+     18.5,
+     -56.6
+    ],
+    [
+     19.2,
+     -57.1
+    ],
+    [
+     19.3,
+     -57.1
+    ],
+    [
+     21.2,
+     -54.5
+    ],
+    [
+     22.5,
+     -52.5
+    ],
+    [
+     23.8,
+     -50.3
+    ],
+    [
+     25.1,
+     -47.9
+    ],
+    [
+     26.5,
+     -45.2
+    ],
+    [
+     27.8,
+     -42.0
+    ],
+    [
+     28.7,
+     -38.5
+    ],
+    [
+     31.1,
+     -15.4
+    ],
+    [
+     31.1,
+     -15.1
+    ],
+    [
+     31.2,
+     -14.7
+    ],
+    [
+     30.5,
+     -12.4
+    ],
+    [
+     30.1,
+     -11.8
+    ],
+    [
+     28.8,
+     -10.0
+    ],
+    [
+     9.3,
+     6.2
+    ],
+    [
+     7.4,
+     7.4
+    ],
+    [
+     6.8,
+     7.7
+    ],
+    [
+     -51.1,
+     20.9
+    ],
+    [
+     -56.1,
+     21.7
+    ],
+    [
+     -60.5,
+     21.9
+    ]
+   ],
+   "verts": 13804,
+   "tris": 18952,
+   "tint": [],
+   "note": "Golden Bridge, Ba Na: 150 m gold walkway curving along the slope, held by two giant weathered stone hands",
+   "lod": 0,
+   "landmark": {
+    "scene": null,
+    "key": "Q55954790",
+    "id": "vn:q55954790",
+    "front": 0.7451,
+    "osm": "way/683416736",
+    "lon": 107.9964184,
+    "lat": 15.9950878
+   },
+   "materials": {
+    "cv_deck": [
+     "#8a7660",
+     0.8,
+     0.0,
+     "wood"
+    ],
+    "cv_gold": [
+     "#c48f1f",
+     0.35,
+     0.85,
+     "gilt"
+    ],
+    "cv_hand_crack": [
+     "#4e4a42",
+     0.95,
+     0.0,
+     "plaster"
+    ],
+    "cv_hand_moss": [
+     "#56623f",
+     0.95,
+     0.0,
+     "moss"
+    ],
+    "cv_hand_stone": [
+     "#6c675c",
+     0.95,
+     0.0,
+     "plaster"
+    ],
+    "cv_rock": [
+     "#6a645a",
+     0.95,
+     0.0,
+     "stone"
+    ],
+    "cv_steel": [
+     "#5d646a",
+     0.5,
+     0.7,
+     "metal"
+    ],
+    "white": [
+     "#f7f7f2",
+     0.6,
+     0.0,
+     "plain"
+    ]
+   },
+   "night": "flood"
+  }
+ },
+ "lod": {
+  "lma_cauvang": {
+   "pack": "lma-vn-bana",
+   "kind": "kit",
+   "class": "landmark",
+   "radius": 63.203,
+   "lods": [
+    {
+     "level": 0,
+     "file": "lma-vn-bana.glb.gz",
+     "tris": 18952,
+     "verts": 13804,
+     "bytes": 155399,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/lma-vn-bana-l1.glb.gz",
+     "tris": 9476,
+     "verts": 7159,
+     "bytes": 97943,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/lma-vn-bana-l2.glb.gz",
+     "tris": 3790,
+     "verts": 3864,
+     "bytes": 47972,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/lma-vn-bana-l3.glb.gz",
+     "tris": 1136,
+     "verts": 2031,
+     "bytes": 19792,
+     "screen": 0
+    }
+   ]
+  }
+ }
+}

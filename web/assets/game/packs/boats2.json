@@ -1,0 +1,893 @@
+{
+ "pack": {
+  "file": "boats2.glb.gz",
+  "bytes": 132901,
+  "glb_bytes": 302132,
+  "assets": [
+   "boat_motor",
+   "boat_net_raft",
+   "boat_barge_loaded",
+   "boat_barge_rice",
+   "boat_xuong",
+   "boat_tourist_river",
+   "boat_trang_an",
+   "boat_kayak",
+   "boat_do_ngang"
+  ]
+ },
+ "assets": {
+  "boat_barge_loaded": {
+   "pack": "boats2",
+   "size": [
+    6.54,
+    5.3,
+    30.0
+   ],
+   "min": [
+    -3.27,
+    -1.4,
+    -15.0
+   ],
+   "verts": 281,
+   "tris": 262,
+   "tint": [
+    1
+   ],
+   "note": "sà lan chở cát: a 30 m steel sand barge laden low in the water, a heaped sand mound, a coaming and a stern wheelhouse; paint A = hull",
+   "pbr": true,
+   "lights": {
+    "head": [
+     [
+      0,
+      3.4,
+      -13.0
+     ]
+    ],
+    "tail": [],
+    "left": [],
+    "right": []
+   },
+   "life": {
+    "cls": "boat",
+    "regions": [
+     "red_river",
+     "mekong",
+     "south_east"
+    ],
+    "where": [
+     "river",
+     "port"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     3
+    ],
+    "share": 0.3,
+    "sticker": [
+     "main",
+     "sandbarge",
+     0
+    ],
+    "paints": [
+     [
+      "#3a3f48",
+      "#000000"
+     ],
+     [
+      "#5a4a3a",
+      "#000000"
+     ],
+     [
+      "#2f4f6a",
+      "#000000"
+     ]
+    ]
+   }
+  },
+  "boat_barge_rice": {
+   "pack": "boats2",
+   "size": [
+    4.2,
+    3.02,
+    16.06
+   ],
+   "min": [
+    -2.098,
+    -0.8,
+    -8.019
+   ],
+   "verts": 2114,
+   "tris": 2176,
+   "tint": [],
+   "note": "ghe chở lúa: a 16 m Mekong wooden rice barge, an arched plank roof over the hold, rice sacks at the open bow and a stern deck with the tiller",
+   "pbr": true,
+   "life": {
+    "cls": "boat",
+    "regions": [
+     "mekong"
+    ],
+    "where": [
+     "river",
+     "port",
+     "market"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     4
+    ],
+    "share": 0.2
+   }
+  },
+  "boat_do_ngang": {
+   "pack": "boats2",
+   "size": [
+    2.74,
+    2.42,
+    11.08
+   ],
+   "min": [
+    -1.375,
+    -0.35,
+    -6.555
+   ],
+   "verts": 1647,
+   "tris": 1742,
+   "tint": [
+    1
+   ],
+   "note": "đò ngang: a 9 m wooden river-crossing ferry boat with a plank deck, three motorbikes and their riders standing by them, a long-tail engine at the stern; paint A = hull",
+   "pbr": true,
+   "life": {
+    "cls": "boat",
+    "regions": [
+     "red_river",
+     "mekong",
+     "central_coast",
+     "north_mountains"
+    ],
+    "where": [
+     "river"
+    ],
+    "months": null,
+    "hours": [
+     [
+      5,
+      20,
+      1
+     ]
+    ],
+    "weather": null,
+    "group": [
+     1,
+     2
+    ],
+    "share": 0.3,
+    "paints": [
+     [
+      "#4a3a2a",
+      "#000000"
+     ],
+     [
+      "#2f6a4a",
+      "#000000"
+     ],
+     [
+      "#2f5f9a",
+      "#000000"
+     ]
+    ]
+   }
+  },
+  "boat_kayak": {
+   "pack": "boats2",
+   "size": [
+    2.21,
+    1.46,
+    4.5
+   ],
+   "min": [
+    -1.106,
+    -0.255,
+    -2.25
+   ],
+   "verts": 590,
+   "tris": 648,
+   "tint": [
+    1
+   ],
+   "note": "kayak Hạ Long: a 4.5 m sit-on-top tandem sea kayak with two paddlers in life vests; paint A = hull",
+   "pbr": true,
+   "life": {
+    "cls": "boat",
+    "regions": [
+     "red_river"
+    ],
+    "where": [
+     "sea",
+     "island"
+    ],
+    "months": null,
+    "hours": [
+     [
+      7,
+      17,
+      1
+     ]
+    ],
+    "weather": null,
+    "group": [
+     2,
+     10
+    ],
+    "share": 0.3,
+    "paints": [
+     [
+      "#e8c547",
+      "#000000"
+     ],
+     [
+      "#d8302a",
+      "#000000"
+     ],
+     [
+      "#2f8ab5",
+      "#000000"
+     ],
+     [
+      "#4fa84a",
+      "#000000"
+     ]
+    ]
+   }
+  },
+  "boat_motor": {
+   "pack": "boats2",
+   "size": [
+    2.63,
+    2.6,
+    7.45
+   ],
+   "min": [
+    -1.326,
+    -0.3,
+    -3.9
+   ],
+   "verts": 698,
+   "tris": 668,
+   "tint": [
+    1,
+    2
+   ],
+   "note": "ca nô: a 7 m fibreglass motorboat, centre console with a windscreen, a canvas sun top, seats and an outboard engine; paint A = hull, paint B = sun top",
+   "pbr": true,
+   "lights": {
+    "head": [
+     [
+      0,
+      2.35,
+      0.2
+     ]
+    ],
+    "tail": [
+     [
+      0,
+      1.25,
+      -3.3
+     ]
+    ],
+    "left": [
+     [
+      0.7,
+      0.8500000000000001,
+      2.6
+     ]
+    ],
+    "right": [
+     [
+      -0.7,
+      0.8500000000000001,
+      2.6
+     ]
+    ]
+   },
+   "life": {
+    "cls": "boat",
+    "regions": null,
+    "where": [
+     "river",
+     "coast",
+     "port",
+     "sea",
+     "island"
+    ],
+    "months": null,
+    "hours": [
+     [
+      6,
+      19,
+      1
+     ]
+    ],
+    "weather": null,
+    "group": [
+     1,
+     2
+    ],
+    "share": 0.15,
+    "sticker": [
+     "main",
+     "motorboat",
+     0
+    ],
+    "paints": [
+     [
+      "#f2efe6",
+      "#2f6db5"
+     ],
+     [
+      "#f2efe6",
+      "#d8cfb8"
+     ],
+     [
+      "#c8231c",
+      "#f2efe6"
+     ],
+     [
+      "#2f4f7f",
+      "#d8cfb8"
+     ]
+    ]
+   }
+  },
+  "boat_net_raft": {
+   "pack": "boats2",
+   "size": [
+    6.06,
+    3.97,
+    12.88
+   ],
+   "min": [
+    -3.028,
+    -0.317,
+    -2.35
+   ],
+   "verts": 1093,
+   "tris": 712,
+   "tint": [],
+   "note": "bè vó: a 4 x 4 m bamboo raft with a hut, an A-frame and a long lever carrying a 6 x 6 m lift net on a cross of bent bamboo, raised out of the water",
+   "pbr": true,
+   "life": {
+    "cls": "boat",
+    "regions": [
+     "mekong",
+     "central_coast",
+     "red_river"
+    ],
+    "where": [
+     "wetland",
+     "river",
+     "coast"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     6
+    ],
+    "share": 0.2
+   }
+  },
+  "boat_tourist_river": {
+   "pack": "boats2",
+   "size": [
+    3.8,
+    3.99,
+    17.7
+   ],
+   "min": [
+    -1.9,
+    -0.4,
+    -8.349
+   ],
+   "verts": 1764,
+   "tris": 1456,
+   "tint": [],
+   "note": "thuyền rồng: a 16 m Huế / Mekong dragon tourist boat, a gilded dragon head prow and tail, a flat roof on red posts over rows of benches",
+   "pbr": true,
+   "lights": {
+    "head": [
+     [
+      0,
+      3.05,
+      8.95
+     ]
+    ],
+    "tail": [],
+    "left": [],
+    "right": []
+   },
+   "life": {
+    "cls": "boat",
+    "regions": [
+     "central_coast",
+     "mekong"
+    ],
+    "where": [
+     "river"
+    ],
+    "months": null,
+    "hours": [
+     [
+      7,
+      22,
+      1
+     ]
+    ],
+    "weather": null,
+    "group": [
+     1,
+     6
+    ],
+    "share": 0.2
+   }
+  },
+  "boat_trang_an": {
+   "pack": "boats2",
+   "size": [
+    1.83,
+    2.11,
+    6.03
+   ],
+   "min": [
+    -0.914,
+    -0.303,
+    -3.013
+   ],
+   "verts": 1400,
+   "tris": 1688,
+   "tint": [
+    1
+   ],
+   "note": "đò Tràng An / Tam Cốc: a 6 m thin steel sampan, a rower at the stern in a nón lá and three tourists in orange life vests; paint A = tourists' trousers",
+   "pbr": true,
+   "life": {
+    "cls": "boat",
+    "regions": [
+     "red_river"
+    ],
+    "where": [
+     "river",
+     "wetland"
+    ],
+    "months": null,
+    "hours": [
+     [
+      7,
+      17,
+      1
+     ]
+    ],
+    "weather": null,
+    "group": [
+     3,
+     20
+    ],
+    "share": 0.6,
+    "paints": [
+     [
+      "#2a2a2c",
+      "#000000"
+     ],
+     [
+      "#3d5a7a",
+      "#000000"
+     ],
+     [
+      "#8a7a5a",
+      "#000000"
+     ]
+    ]
+   }
+  },
+  "boat_xuong": {
+   "pack": "boats2",
+   "size": [
+    1.67,
+    2.02,
+    4.53
+   ],
+   "min": [
+    -0.835,
+    -0.269,
+    -2.265
+   ],
+   "verts": 1530,
+   "tris": 1864,
+   "tint": [
+    1
+   ],
+   "note": "xuồng ba lá at the floating market: a 4.5 m rowboat, a woman in a nón lá standing at the stern rowing with crossed oars, fruit in the bottom; paint A = her shirt",
+   "pbr": true,
+   "life": {
+    "cls": "boat",
+    "regions": [
+     "mekong"
+    ],
+    "where": [
+     "river",
+     "market",
+     "wetland"
+    ],
+    "months": null,
+    "hours": [
+     [
+      4,
+      17,
+      1
+     ]
+    ],
+    "weather": null,
+    "group": [
+     1,
+     10
+    ],
+    "share": 0.4,
+    "paints": [
+     [
+      "#3d5a7a",
+      "#000000"
+     ],
+     [
+      "#a8322a",
+      "#000000"
+     ],
+     [
+      "#e8e4da",
+      "#000000"
+     ],
+     [
+      "#4f7a3a",
+      "#000000"
+     ]
+    ]
+   }
+  }
+ },
+ "lod": {
+  "boat_barge_loaded": {
+   "pack": "boats2",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 15.447,
+   "lods": [
+    {
+     "level": 0,
+     "file": "boats2.glb.gz",
+     "tris": 262,
+     "verts": 281,
+     "bytes": 132901,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/boats2-l1.glb.gz",
+     "tris": 130,
+     "verts": 186,
+     "bytes": 84482,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/boats2-l2.glb.gz",
+     "tris": 96,
+     "verts": 150,
+     "bytes": 47016,
+     "screen": 0.04
+    }
+   ]
+  },
+  "boat_barge_rice": {
+   "pack": "boats2",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 8.166,
+   "lods": [
+    {
+     "level": 0,
+     "file": "boats2.glb.gz",
+     "tris": 2176,
+     "verts": 2114,
+     "bytes": 132901,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/boats2-l1.glb.gz",
+     "tris": 1088,
+     "verts": 1242,
+     "bytes": 84482,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/boats2-l2.glb.gz",
+     "tris": 434,
+     "verts": 806,
+     "bytes": 47016,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/boats2-l3.glb.gz",
+     "tris": 130,
+     "verts": 310,
+     "bytes": 23168,
+     "screen": 0
+    }
+   ]
+  },
+  "boat_do_ngang": {
+   "pack": "boats2",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 5.627,
+   "lods": [
+    {
+     "level": 0,
+     "file": "boats2.glb.gz",
+     "tris": 1742,
+     "verts": 1647,
+     "bytes": 132901,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/boats2-l1.glb.gz",
+     "tris": 870,
+     "verts": 1006,
+     "bytes": 84482,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/boats2-l2.glb.gz",
+     "tris": 396,
+     "verts": 692,
+     "bytes": 47016,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/boats2-l3.glb.gz",
+     "tris": 120,
+     "verts": 231,
+     "bytes": 23168,
+     "screen": 0
+    }
+   ]
+  },
+  "boat_kayak": {
+   "pack": "boats2",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 2.317,
+   "lods": [
+    {
+     "level": 0,
+     "file": "boats2.glb.gz",
+     "tris": 648,
+     "verts": 590,
+     "bytes": 132901,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/boats2-l1.glb.gz",
+     "tris": 324,
+     "verts": 441,
+     "bytes": 84482,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/boats2-l2.glb.gz",
+     "tris": 252,
+     "verts": 405,
+     "bytes": 47016,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/boats2-l3.glb.gz",
+     "tris": 156,
+     "verts": 268,
+     "bytes": 23168,
+     "screen": 0
+    }
+   ]
+  },
+  "boat_motor": {
+   "pack": "boats2",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 3.897,
+   "lods": [
+    {
+     "level": 0,
+     "file": "boats2.glb.gz",
+     "tris": 668,
+     "verts": 698,
+     "bytes": 132901,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/boats2-l1.glb.gz",
+     "tris": 334,
+     "verts": 440,
+     "bytes": 84482,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/boats2-l2.glb.gz",
+     "tris": 178,
+     "verts": 326,
+     "bytes": 47016,
+     "screen": 0.04
+    }
+   ]
+  },
+  "boat_net_raft": {
+   "pack": "boats2",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 7.182,
+   "lods": [
+    {
+     "level": 0,
+     "file": "boats2.glb.gz",
+     "tris": 712,
+     "verts": 1093,
+     "bytes": 132901,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/boats2-l1.glb.gz",
+     "tris": 396,
+     "verts": 662,
+     "bytes": 84482,
+     "screen": 0.1
+    }
+   ]
+  },
+  "boat_tourist_river": {
+   "pack": "boats2",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 8.961,
+   "lods": [
+    {
+     "level": 0,
+     "file": "boats2.glb.gz",
+     "tris": 1456,
+     "verts": 1764,
+     "bytes": 132901,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/boats2-l1.glb.gz",
+     "tris": 728,
+     "verts": 1050,
+     "bytes": 84482,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/boats2-l2.glb.gz",
+     "tris": 346,
+     "verts": 632,
+     "bytes": 47016,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/boats2-l3.glb.gz",
+     "tris": 336,
+     "verts": 614,
+     "bytes": 23168,
+     "screen": 0
+    }
+   ]
+  },
+  "boat_trang_an": {
+   "pack": "boats2",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 3.14,
+   "lods": [
+    {
+     "level": 0,
+     "file": "boats2.glb.gz",
+     "tris": 1688,
+     "verts": 1400,
+     "bytes": 132901,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/boats2-l1.glb.gz",
+     "tris": 844,
+     "verts": 817,
+     "bytes": 84482,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/boats2-l2.glb.gz",
+     "tris": 396,
+     "verts": 664,
+     "bytes": 47016,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/boats2-l3.glb.gz",
+     "tris": 204,
+     "verts": 377,
+     "bytes": 23168,
+     "screen": 0
+    }
+   ]
+  },
+  "boat_xuong": {
+   "pack": "boats2",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 2.422,
+   "lods": [
+    {
+     "level": 0,
+     "file": "boats2.glb.gz",
+     "tris": 1864,
+     "verts": 1530,
+     "bytes": 132901,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/boats2-l1.glb.gz",
+     "tris": 932,
+     "verts": 899,
+     "bytes": 84482,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/boats2-l2.glb.gz",
+     "tris": 372,
+     "verts": 569,
+     "bytes": 47016,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/boats2-l3.glb.gz",
+     "tris": 120,
+     "verts": 217,
+     "bytes": 23168,
+     "screen": 0
+    }
+   ]
+  }
+ }
+}

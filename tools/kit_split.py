@@ -4,7 +4,7 @@ game streams each landmark by proximity after the first frame instead of one 0.8
     python tools/kit_split.py            # after tools/blender/vnkit_lm.py and tools/lod.py (which build whole packs)
 
 A pack lma-hn with lma_hoalo, lma_thaprua … becomes lma-hn-hoalo.glb.gz, lma-hn-thaprua.glb.gz … (gzip of the same
-nodes, byte-identical buffers: tools/glbsplit.py) and lod/lma-hn-hoalo-l1.glb.gz …; kit.json (packs, assets[].pack,
+nodes, byte-identical buffers: tools/glbsplit.py) and lod/lma-hn-hoalo-l1.glb.gz …; packs/<pack>.json (kit.json and lod.json follow: tools/kitpacks.py; packs, assets[].pack,
 scenes, total_bytes, and the node extras the world build reads: landmark.rail/hide) and lod.json (assets[].pack,
 lods[].file/bytes) follow. A pack of one landmark stays as it is.
 Run again after a rebuild: a whole pack replaces its earlier parts.
@@ -17,31 +17,14 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from glbsplit import gz, read_glb, subset  # noqa: E402
+from kitpacks import gather, write  # noqa: E402
 
 EXTRAS = ("rail", "hide")  # node extras world.js reads while it builds (a rail deck; the blocks a model replaces)
 OUT = Path(__file__).resolve().parent.parent / "web/assets/game"
 
 
-
-
-def write_table(kit: dict, out: Path):
-    """ASSETS.md's "## Assets" section from kit.json, as tools/blender/vnkit.py write_table makes it (the packs changed)."""
-    path = out / "ASSETS.md"
-    head = path.read_text().split("## Assets")[0] if path.exists() else "# Role-play asset kit\n\n"
-    rows = [f"## Assets (mirrors kit.json; total {kit['total_bytes'] / 1024:.0f} kB)\n"]
-    for pack, v in kit["packs"].items():
-        rows.append(f"\n### `{pack}` — {v['file']}, {v['bytes'] / 1024:.1f} kB ({len(v['assets'])} assets)\n\n"
-                    "| asset | size x×y×z m | tris | paints | what |\n|---|---|---|---|---|")
-        for n in v["assets"]:
-            a = kit["assets"][n]
-            paints = {(): "—", (1,): "A", (2,): "B", (1, 2): "A+B"}[tuple(a["tint"])]
-            rows.append(f"| `{n}` | {'×'.join(f'{x:.1f}' for x in a['size'])} | {a['tris']} | {paints} | {a['note']} |")
-    path.write_text(head + "\n".join(rows) + "\n")
-
-
 def split(out: Path = OUT) -> list:
-    kit_p, lod_p = out / "kit.json", out / "lod.json"
-    kit, lod = json.loads(kit_p.read_text()), json.loads(lod_p.read_text())
+    kit, lod = gather(out)
     done = []
     for pack, p in sorted(kit["packs"].items()):
         if not pack.startswith("lma-") or len(p["assets"]) < 2:
@@ -93,13 +76,11 @@ def split(out: Path = OUT) -> list:
                         kit["assets"][n["name"]].setdefault("landmark", {})[k] = n["extras"][k]
     kit["packs"] = dict(sorted(kit["packs"].items()))
     kit["total_bytes"] = sum(p["bytes"] for p in kit["packs"].values())
-    for f, j in ((kit_p, kit), (lod_p, lod)):
-        f.write_text(json.dumps(j, indent=1, ensure_ascii=False) + "\n")
-    write_table(kit, out)
+    write(kit, lod, out)
     return done
 
 
 if __name__ == "__main__":
     for pack, parts in split():
         print(f"{pack} → {len(parts)} packs: {', '.join(parts)}")
-    assert not [k for k in json.loads((OUT / "kit.json").read_text())["packs"] if re.fullmatch(r"lma-[a-z]+", k)], "a scene pack left whole"
+    assert not [k for k in gather(OUT)[0]["packs"] if re.fullmatch(r"lma-[a-z]+", k)], "a scene pack left whole"

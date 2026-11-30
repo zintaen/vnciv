@@ -1,0 +1,181 @@
+{
+ "pack": {
+  "file": "lma-hn-baotangcachmang.glb.gz",
+  "bytes": 28116,
+  "glb_bytes": 74996,
+  "assets": [
+   "lma_baotangcachmang"
+  ]
+ },
+ "assets": {
+  "lma_baotangcachmang": {
+   "pack": "lma-hn-baotangcachmang",
+   "size": [
+    96.67,
+    21.4,
+    107.14
+   ],
+   "min": [
+    -53.84,
+    0.0,
+    -55.21
+   ],
+   "foot": [
+    [
+     -53.8,
+     28.4
+    ],
+    [
+     -46.4,
+     -7.5
+    ],
+    [
+     -42.9,
+     -19.3
+    ],
+    [
+     -29.7,
+     -51.9
+    ],
+    [
+     -29.7,
+     -51.9
+    ],
+    [
+     -16.4,
+     -51.3
+    ],
+    [
+     29.6,
+     -37.5
+    ],
+    [
+     42.8,
+     -33.5
+    ],
+    [
+     39.4,
+     49.1
+    ],
+    [
+     37.5,
+     55.2
+    ],
+    [
+     -40.6,
+     32.4
+    ]
+   ],
+   "verts": 3692,
+   "tris": 2410,
+   "tint": [],
+   "note": "Museum of the Revolution (old customs house): yellow two-storey perimeter block, hip roofs, pedimented entrance",
+   "lod": 0,
+   "landmark": {
+    "scene": "hn",
+    "key": "Q5370340",
+    "id": "hn:q5370340",
+    "front": 4.4209
+   },
+   "materials": {
+    "btcm_glass": [
+     "#46626a",
+     0.15,
+     0.1,
+     "glass"
+    ],
+    "btcm_plinth_stone": [
+     "#a39b8b",
+     0.9,
+     0.0,
+     "stone"
+    ],
+    "btcm_roof_tile": [
+     "#9a4f33",
+     0.75,
+     0.0,
+     "tiles"
+    ],
+    "btcm_roof_tile_old": [
+     "#844430",
+     0.8,
+     0.0,
+     "tiles"
+    ],
+    "btcm_trim": [
+     "#f9f5ea",
+     0.7,
+     0.0,
+     "trim"
+    ],
+    "btcm_wall": [
+     "#f0d488",
+     0.85,
+     0.0,
+     "plaster"
+    ],
+    "btcm_wall_stain": [
+     "#d4bb7c",
+     0.9,
+     0.0,
+     "plaster"
+    ],
+    "flag_red": [
+     "#d02a20",
+     0.7,
+     0.0,
+     "plain"
+    ],
+    "white": [
+     "#f7f7f2",
+     0.6,
+     0.0,
+     "plain"
+    ]
+   },
+   "night": "flood"
+  }
+ },
+ "lod": {
+  "lma_baotangcachmang": {
+   "pack": "lma-hn-baotangcachmang",
+   "kind": "kit",
+   "class": "landmark",
+   "radius": 68.985,
+   "lods": [
+    {
+     "level": 0,
+     "file": "lma-hn-baotangcachmang.glb.gz",
+     "tris": 2410,
+     "verts": 3692,
+     "bytes": 28116,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/lma-hn-baotangcachmang-l1.glb.gz",
+     "tris": 2066,
+     "verts": 3004,
+     "bytes": 23587,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/lma-hn-baotangcachmang-l2.glb.gz",
+     "tris": 384,
+     "verts": 642,
+     "bytes": 6088,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/lma-hn-baotangcachmang-l3.glb.gz",
+     "tris": 230,
+     "verts": 430,
+     "bytes": 4206,
+     "screen": 0
+    }
+   ]
+  }
+ }
+}

@@ -1,0 +1,217 @@
+{
+ "pack": {
+  "file": "lma-hn-nhathocuabac.glb.gz",
+  "bytes": 34481,
+  "glb_bytes": 97424,
+  "assets": [
+   "lma_nhathocuabac"
+  ]
+ },
+ "assets": {
+  "lma_nhathocuabac": {
+   "pack": "lma-hn-nhathocuabac",
+   "size": [
+    51.0,
+    33.0,
+    45.3
+   ],
+   "min": [
+    -27.2,
+    0.0,
+    -23.5
+   ],
+   "foot": [
+    [
+     -25.6,
+     -3.1
+    ],
+    [
+     -25.4,
+     -8.6
+    ],
+    [
+     -21.6,
+     -18.9
+    ],
+    [
+     -12.2,
+     -18.9
+    ],
+    [
+     14.4,
+     -16.2
+    ],
+    [
+     14.9,
+     -16.1
+    ],
+    [
+     19.6,
+     -10.0
+    ],
+    [
+     23.8,
+     -2.8
+    ],
+    [
+     23.8,
+     2.2
+    ],
+    [
+     21.6,
+     23.5
+    ],
+    [
+     11.6,
+     23.5
+    ],
+    [
+     -24.5,
+     9.2
+    ],
+    [
+     -25.4,
+     8.6
+    ],
+    [
+     -25.6,
+     3.1
+    ]
+   ],
+   "verts": 4840,
+   "tris": 3086,
+   "tint": [],
+   "note": "Cửa Bắc church: ochre gable fronts with rose windows, fluted square bell tower with a flared cap, octagonal lantern over the crossing",
+   "lod": 0,
+   "landmark": {
+    "scene": "hn",
+    "key": "Q1088224",
+    "id": "hn:q1088224",
+    "front": 4.7124
+   },
+   "materials": {
+    "cb_courtyard_paving": [
+     "#b5ac99",
+     0.9,
+     0.0,
+     "paving"
+    ],
+    "cb_plinth_stone": [
+     "#8a8274",
+     0.9,
+     0.0,
+     "stone"
+    ],
+    "cb_roof_tile_dark": [
+     "#7f3d27",
+     0.8,
+     0.0,
+     "tiles"
+    ],
+    "cb_roof_tile_old": [
+     "#94452b",
+     0.8,
+     0.0,
+     "tiles"
+    ],
+    "cb_trim_shade": [
+     "#ad7a16",
+     0.85,
+     0.0,
+     "trim"
+    ],
+    "cb_wall_ochre": [
+     "#d99d1f",
+     0.85,
+     0.0,
+     "plaster"
+    ],
+    "dark_opening": [
+     "#2b2622",
+     0.95,
+     0.0,
+     "plain"
+    ],
+    "glass_blue": [
+     "#3d5f78",
+     0.1,
+     0.2,
+     "glass"
+    ],
+    "iron_dark": [
+     "#2e3236",
+     0.5,
+     0.8,
+     "metal"
+    ],
+    "stone_dark": [
+     "#6f6a60",
+     0.9,
+     0.0,
+     "stone"
+    ],
+    "tile_red": [
+     "#a54a2c",
+     0.7,
+     0.0,
+     "tiles"
+    ],
+    "white": [
+     "#f7f7f2",
+     0.6,
+     0.0,
+     "plain"
+    ],
+    "wood_dark": [
+     "#4e3322",
+     0.7,
+     0.0,
+     "wood"
+    ]
+   },
+   "night": "flood"
+  }
+ },
+ "lod": {
+  "lma_nhathocuabac": {
+   "pack": "lma-hn-nhathocuabac",
+   "kind": "kit",
+   "class": "landmark",
+   "radius": 35.815,
+   "lods": [
+    {
+     "level": 0,
+     "file": "lma-hn-nhathocuabac.glb.gz",
+     "tris": 3086,
+     "verts": 4840,
+     "bytes": 34481,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/lma-hn-nhathocuabac-l1.glb.gz",
+     "tris": 2936,
+     "verts": 4637,
+     "bytes": 33222,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/lma-hn-nhathocuabac-l2.glb.gz",
+     "tris": 1368,
+     "verts": 2514,
+     "bytes": 19454,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/lma-hn-nhathocuabac-l3.glb.gz",
+     "tris": 1236,
+     "verts": 2308,
+     "bytes": 17969,
+     "screen": 0
+    }
+   ]
+  }
+ }
+}

@@ -1,0 +1,123 @@
+{
+ "pack": {
+  "file": "lma-hn-baotangphunu.glb.gz",
+  "bytes": 11421,
+  "glb_bytes": 35224,
+  "assets": [
+   "lma_baotangphunu"
+  ]
+ },
+ "assets": {
+  "lma_baotangphunu": {
+   "pack": "lma-hn-baotangphunu",
+   "size": [
+    52.1,
+    22.0,
+    55.67
+   ],
+   "min": [
+    -26.902,
+    0.0,
+    -38.318
+   ],
+   "foot": [
+    [
+     -26.9,
+     -12.0
+    ],
+    [
+     -26.9,
+     -13.9
+    ],
+    [
+     -15.3,
+     -17.4
+    ],
+    [
+     19.0,
+     7.7
+    ],
+    [
+     25.2,
+     28.7
+    ],
+    [
+     -7.2,
+     38.3
+    ],
+    [
+     -22.3,
+     3.6
+    ]
+   ],
+   "verts": 1774,
+   "tris": 900,
+   "tint": [],
+   "note": "Vietnamese Women's Museum: five-storey white block with a glazed entrance and fins, lower rear block (massing)",
+   "lod": 0,
+   "landmark": {
+    "scene": "hn",
+    "key": "Q10743287",
+    "id": "hn:q10743287",
+    "front": 3.4313
+   },
+   "materials": {
+    "btpn_band_render": [
+     "#b9b6ae",
+     0.8,
+     0.0,
+     "trim"
+    ],
+    "btpn_render": [
+     "#ebe8e1",
+     0.8,
+     0.0,
+     "plaster"
+    ],
+    "concrete": [
+     "#bcb8ae",
+     0.9,
+     0.0,
+     "stone"
+    ],
+    "glass_blue": [
+     "#3d5f78",
+     0.1,
+     0.2,
+     "glass"
+    ],
+    "glass_lit": [
+     "#162433",
+     0.1,
+     0.0,
+     "glass"
+    ],
+    "steel": [
+     "#9aa2a8",
+     0.35,
+     0.9,
+     "metal"
+    ]
+   },
+   "night": "flood"
+  }
+ },
+ "lod": {
+  "lma_baotangphunu": {
+   "pack": "lma-hn-baotangphunu",
+   "kind": "kit",
+   "class": "landmark",
+   "radius": 36.095,
+   "lods": [
+    {
+     "level": 0,
+     "file": "lma-hn-baotangphunu.glb.gz",
+     "tris": 900,
+     "verts": 1774,
+     "bytes": 11421,
+     "screen": 0.25
+    }
+   ]
+  }
+ }
+}

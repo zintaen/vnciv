@@ -1,0 +1,519 @@
+{
+ "pack": {
+  "file": "midrise.glb.gz",
+  "bytes": 22633,
+  "glb_bytes": 97468,
+  "assets": [
+   "mr_shop",
+   "mr_floor_ac",
+   "mr_floor_balc",
+   "mr_floor_sign",
+   "mr_cap",
+   "tw_lobby",
+   "tw_glass",
+   "tw_fins",
+   "tw_crown",
+   "co_ground",
+   "co_floor",
+   "co_cornice"
+  ]
+ },
+ "assets": {
+  "co_cornice": {
+   "pack": "midrise",
+   "size": [
+    4.0,
+    1.28,
+    0.61
+   ],
+   "min": [
+    -2.0,
+    0.0,
+    -0.16
+   ],
+   "verts": 438,
+   "tris": 284,
+   "tint": [
+    1
+   ],
+   "note": "colonial-era cornice 4 × 1.5 m: a moulded cornice and a balustrade; paint A = facade"
+  },
+  "co_floor": {
+   "pack": "midrise",
+   "size": [
+    4.0,
+    4.2,
+    0.81
+   ],
+   "min": [
+    -2.0,
+    0.0,
+    -0.25
+   ],
+   "verts": 842,
+   "tris": 428,
+   "tint": [
+    1
+   ],
+   "note": "colonial-era upper floor 4 × 4.2 m: a tall French window with green shutters, pediment, pilasters and an iron balconette; paint A = facade"
+  },
+  "co_ground": {
+   "pack": "midrise",
+   "size": [
+    4.0,
+    4.6,
+    0.48
+   ],
+   "min": [
+    -2.0,
+    0.0,
+    -0.25
+   ],
+   "verts": 416,
+   "tris": 228,
+   "tint": [
+    1
+   ],
+   "note": "colonial-era ground floor 4 × 4.6 m: rusticated base, an arched door with a fanlight and keystone; paint A = facade"
+  },
+  "mr_cap": {
+   "pack": "midrise",
+   "size": [
+    4.0,
+    0.92,
+    0.45
+   ],
+   "min": [
+    -2.0,
+    0.0,
+    -0.125
+   ],
+   "verts": 48,
+   "tris": 24,
+   "tint": [
+    1
+   ],
+   "note": "block cornice cap 4 m: a projecting slab and band over the top floor; paint A = facade"
+  },
+  "mr_floor_ac": {
+   "pack": "midrise",
+   "size": [
+    4.0,
+    3.3,
+    0.61
+   ],
+   "min": [
+    -2.0,
+    0.0,
+    -0.25
+   ],
+   "verts": 320,
+   "tris": 212,
+   "tint": [
+    1
+   ],
+   "note": "block floor 4 × 3.3 m: a wide window and an AC unit under it; paint A = facade"
+  },
+  "mr_floor_balc": {
+   "pack": "midrise",
+   "size": [
+    4.0,
+    3.3,
+    1.27
+   ],
+   "min": [
+    -2.0,
+    0.0,
+    -0.25
+   ],
+   "verts": 455,
+   "tris": 334,
+   "tint": [
+    1
+   ],
+   "note": "block floor 4 × 3.3 m: balcony with a solid parapet, glass door, AC unit and plants; paint A = facade"
+  },
+  "mr_floor_sign": {
+   "pack": "midrise",
+   "size": [
+    4.0,
+    3.3,
+    1.25
+   ],
+   "min": [
+    -2.0,
+    0.0,
+    -0.25
+   ],
+   "verts": 320,
+   "tris": 232,
+   "tint": [
+    1,
+    2
+   ],
+   "note": "block floor 4 × 3.3 m: a blank sign board on the facade and a vertical blade sign; paint A = facade, paint B = signs"
+  },
+  "mr_shop": {
+   "pack": "midrise",
+   "size": [
+    4.0,
+    4.2,
+    1.29
+   ],
+   "min": [
+    -2.0,
+    0.0,
+    -1.15
+   ],
+   "verts": 280,
+   "tris": 176,
+   "tint": [
+    1,
+    2
+   ],
+   "note": "block ground floor 4 × 4.2 m: glass shop front, roll shutter box, a blank sign panel; paint A = facade, paint B = sign"
+  },
+  "tw_crown": {
+   "pack": "midrise",
+   "size": [
+    4.0,
+    3.0,
+    0.3
+   ],
+   "min": [
+    -2.0,
+    0.0,
+    -0.15
+   ],
+   "verts": 204,
+   "tris": 108,
+   "tint": [
+    1
+   ],
+   "note": "glass tower crown 4 × 3 m: a louvred screen over the roof plant; paint A = frame"
+  },
+  "tw_fins": {
+   "pack": "midrise",
+   "size": [
+    4.0,
+    14.4,
+    0.75
+   ],
+   "min": [
+    -2.0,
+    0.0,
+    -0.25
+   ],
+   "verts": 408,
+   "tris": 204,
+   "tint": [
+    1
+   ],
+   "note": "glass tower: 4 storeys 4 × 14.4 m with vertical sun fins and thin floor lines; paint A = fins"
+  },
+  "tw_glass": {
+   "pack": "midrise",
+   "size": [
+    4.0,
+    14.4,
+    0.37
+   ],
+   "min": [
+    -2.0,
+    0.0,
+    -0.25
+   ],
+   "verts": 384,
+   "tris": 192,
+   "tint": [
+    1
+   ],
+   "note": "glass tower: 4 storeys of curtain wall 4 × 14.4 m, spandrel bands and mullions; paint A = spandrels"
+  },
+  "tw_lobby": {
+   "pack": "midrise",
+   "size": [
+    4.0,
+    6.0,
+    2.12
+   ],
+   "min": [
+    -2.0,
+    0.0,
+    -0.325
+   ],
+   "verts": 186,
+   "tris": 96,
+   "tint": [
+    1
+   ],
+   "note": "glass tower lobby 4 × 6 m: tall glazing, stone piers and a canopy; paint A = piers and canopy"
+  }
+ },
+ "lod": {
+  "co_cornice": {
+   "pack": "midrise",
+   "kind": "kit",
+   "class": "building",
+   "radius": 2.122,
+   "lods": [
+    {
+     "level": 0,
+     "file": "midrise.glb.gz",
+     "tris": 284,
+     "verts": 438,
+     "bytes": 22633,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/midrise-l1.glb.gz",
+     "tris": 144,
+     "verts": 297,
+     "bytes": 17979,
+     "screen": 0.1
+    }
+   ]
+  },
+  "co_floor": {
+   "pack": "midrise",
+   "kind": "kit",
+   "class": "building",
+   "radius": 2.928,
+   "lods": [
+    {
+     "level": 0,
+     "file": "midrise.glb.gz",
+     "tris": 428,
+     "verts": 842,
+     "bytes": 22633,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/midrise-l1.glb.gz",
+     "tris": 372,
+     "verts": 806,
+     "bytes": 17979,
+     "screen": 0.1
+    }
+   ]
+  },
+  "co_ground": {
+   "pack": "midrise",
+   "kind": "kit",
+   "class": "building",
+   "radius": 3.057,
+   "lods": [
+    {
+     "level": 0,
+     "file": "midrise.glb.gz",
+     "tris": 228,
+     "verts": 416,
+     "bytes": 22633,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/midrise-l1.glb.gz",
+     "tris": 180,
+     "verts": 344,
+     "bytes": 17979,
+     "screen": 0.1
+    }
+   ]
+  },
+  "mr_cap": {
+   "pack": "midrise",
+   "kind": "kit",
+   "class": "building",
+   "radius": 2.065,
+   "lods": [
+    {
+     "level": 0,
+     "file": "midrise.glb.gz",
+     "tris": 24,
+     "verts": 48,
+     "bytes": 22633,
+     "screen": 0.25
+    }
+   ]
+  },
+  "mr_floor_ac": {
+   "pack": "midrise",
+   "kind": "kit",
+   "class": "building",
+   "radius": 2.611,
+   "lods": [
+    {
+     "level": 0,
+     "file": "midrise.glb.gz",
+     "tris": 212,
+     "verts": 320,
+     "bytes": 22633,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/midrise-l1.glb.gz",
+     "tris": 132,
+     "verts": 253,
+     "bytes": 17979,
+     "screen": 0.1
+    }
+   ]
+  },
+  "mr_floor_balc": {
+   "pack": "midrise",
+   "kind": "kit",
+   "class": "building",
+   "radius": 2.669,
+   "lods": [
+    {
+     "level": 0,
+     "file": "midrise.glb.gz",
+     "tris": 334,
+     "verts": 455,
+     "bytes": 22633,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/midrise-l1.glb.gz",
+     "tris": 178,
+     "verts": 337,
+     "bytes": 17979,
+     "screen": 0.1
+    }
+   ]
+  },
+  "mr_floor_sign": {
+   "pack": "midrise",
+   "kind": "kit",
+   "class": "building",
+   "radius": 2.667,
+   "lods": [
+    {
+     "level": 0,
+     "file": "midrise.glb.gz",
+     "tris": 232,
+     "verts": 320,
+     "bytes": 22633,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/midrise-l1.glb.gz",
+     "tris": 132,
+     "verts": 260,
+     "bytes": 17979,
+     "screen": 0.1
+    }
+   ]
+  },
+  "mr_shop": {
+   "pack": "midrise",
+   "kind": "kit",
+   "class": "building",
+   "radius": 2.944,
+   "lods": [
+    {
+     "level": 0,
+     "file": "midrise.glb.gz",
+     "tris": 176,
+     "verts": 280,
+     "bytes": 22633,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/midrise-l1.glb.gz",
+     "tris": 120,
+     "verts": 252,
+     "bytes": 17979,
+     "screen": 0.1
+    }
+   ]
+  },
+  "tw_crown": {
+   "pack": "midrise",
+   "kind": "kit",
+   "class": "building",
+   "radius": 2.504,
+   "lods": [
+    {
+     "level": 0,
+     "file": "midrise.glb.gz",
+     "tris": 108,
+     "verts": 204,
+     "bytes": 22633,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/midrise-l1.glb.gz",
+     "tris": 84,
+     "verts": 180,
+     "bytes": 17979,
+     "screen": 0.1
+    }
+   ]
+  },
+  "tw_fins": {
+   "pack": "midrise",
+   "kind": "kit",
+   "class": "building",
+   "radius": 7.482,
+   "lods": [
+    {
+     "level": 0,
+     "file": "midrise.glb.gz",
+     "tris": 204,
+     "verts": 408,
+     "bytes": 22633,
+     "screen": 0.25
+    }
+   ]
+  },
+  "tw_glass": {
+   "pack": "midrise",
+   "kind": "kit",
+   "class": "building",
+   "radius": 7.475,
+   "lods": [
+    {
+     "level": 0,
+     "file": "midrise.glb.gz",
+     "tris": 192,
+     "verts": 384,
+     "bytes": 22633,
+     "screen": 0.25
+    }
+   ]
+  },
+  "tw_lobby": {
+   "pack": "midrise",
+   "kind": "kit",
+   "class": "building",
+   "radius": 3.759,
+   "lods": [
+    {
+     "level": 0,
+     "file": "midrise.glb.gz",
+     "tris": 96,
+     "verts": 186,
+     "bytes": 22633,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/midrise-l1.glb.gz",
+     "tris": 84,
+     "verts": 174,
+     "bytes": 17979,
+     "screen": 0.1
+    }
+   ]
+  }
+ }
+}

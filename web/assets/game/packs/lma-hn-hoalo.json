@@ -1,0 +1,187 @@
+{
+ "pack": {
+  "file": "lma-hn-hoalo.glb.gz",
+  "bytes": 25451,
+  "glb_bytes": 71108,
+  "assets": [
+   "lma_hoalo"
+  ]
+ },
+ "assets": {
+  "lma_hoalo": {
+   "pack": "lma-hn-hoalo",
+   "size": [
+    61.32,
+    8.65,
+    115.34
+   ],
+   "min": [
+    -35.0,
+    0.0,
+    -61.87
+   ],
+   "foot": [
+    [
+     -35.0,
+     -31.8
+    ],
+    [
+     -18.4,
+     -51.0
+    ],
+    [
+     -9.6,
+     -53.5
+    ],
+    [
+     6.1,
+     -13.1
+    ],
+    [
+     9.0,
+     -3.8
+    ],
+    [
+     24.6,
+     49.6
+    ],
+    [
+     26.3,
+     57.6
+    ],
+    [
+     12.6,
+     61.9
+    ]
+   ],
+   "verts": 3670,
+   "tris": 1822,
+   "tint": [],
+   "note": "Hỏa Lò prison relic: ochre street wall with glass shards and wire, the MAISON CENTRALE gatehouse, tiled ranges behind",
+   "lod": 0,
+   "landmark": {
+    "scene": "hn",
+    "key": "Q1359941",
+    "id": "hn:q1359941",
+    "front": 1.8745
+   },
+   "materials": {
+    "black": [
+     "#1c1b1a",
+     0.6,
+     0.0,
+     "plain"
+    ],
+    "dark_opening": [
+     "#2b2622",
+     0.95,
+     0.0,
+     "plain"
+    ],
+    "hoalo_band": [
+     "#efe3c2",
+     0.8,
+     0.0,
+     "trim"
+    ],
+    "hoalo_door": [
+     "#344a3c",
+     0.6,
+     0.0,
+     "wood"
+    ],
+    "hoalo_ochre": [
+     "#dba52c",
+     0.9,
+     0.0,
+     "plaster"
+    ],
+    "hoalo_plinth_render": [
+     "#2b2926",
+     0.85,
+     0.0,
+     "stone"
+    ],
+    "hoalo_roof_tile": [
+     "#6a3b29",
+     0.75,
+     0.0,
+     "tiles"
+    ],
+    "hoalo_roof_tile_old": [
+     "#57342a",
+     0.8,
+     0.0,
+     "tiles"
+    ],
+    "hoalo_shard_glass": [
+     "#3d5a46",
+     0.25,
+     0.0,
+     "glass"
+    ],
+    "hoalo_stain": [
+     "#9e7524",
+     0.95,
+     0.0,
+     "plaster"
+    ],
+    "iron_dark": [
+     "#2e3236",
+     0.5,
+     0.8,
+     "metal"
+    ],
+    "stone_grey": [
+     "#a9a69c",
+     0.9,
+     0.0,
+     "stone"
+    ]
+   },
+   "night": "flood"
+  }
+ },
+ "lod": {
+  "lma_hoalo": {
+   "pack": "lma-hn-hoalo",
+   "kind": "kit",
+   "class": "landmark",
+   "radius": 61.543,
+   "lods": [
+    {
+     "level": 0,
+     "file": "lma-hn-hoalo.glb.gz",
+     "tris": 1822,
+     "verts": 3670,
+     "bytes": 25451,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/lma-hn-hoalo-l1.glb.gz",
+     "tris": 786,
+     "verts": 1189,
+     "bytes": 10962,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/lma-hn-hoalo-l2.glb.gz",
+     "tris": 516,
+     "verts": 867,
+     "bytes": 8044,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/lma-hn-hoalo-l3.glb.gz",
+     "tris": 406,
+     "verts": 757,
+     "bytes": 6599,
+     "screen": 0
+    }
+   ]
+  }
+ }
+}

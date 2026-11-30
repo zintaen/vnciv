@@ -1,0 +1,207 @@
+{
+ "pack": {
+  "file": "lma-hn-thapbut.glb.gz",
+  "bytes": 23865,
+  "glb_bytes": 52352,
+  "assets": [
+   "lma_thapbut"
+  ]
+ },
+ "assets": {
+  "lma_thapbut": {
+   "pack": "lma-hn-thapbut",
+   "size": [
+    45.11,
+    12.27,
+    25.14
+   ],
+   "min": [
+    -33.11,
+    -0.2,
+    -18.11
+   ],
+   "foot": [
+    [
+     -0.9,
+     -0.9
+    ],
+    [
+     0.9,
+     -0.9
+    ],
+    [
+     11.8,
+     6.0
+    ],
+    [
+     11.8,
+     14.2
+    ],
+    [
+     10.6,
+     14.2
+    ],
+    [
+     -0.9,
+     0.9
+    ]
+   ],
+   "verts": 2434,
+   "tris": 1968,
+   "tint": [],
+   "note": "Pen Tower: five-tier stone tower with a brush tip on its rock mound",
+   "lod": 0,
+   "landmark": {
+    "scene": "hn",
+    "key": "Tháp Bút",
+    "id": "hn:thap-but-1580455261",
+    "front": 0.0,
+    "site": [
+     "OSM way/1220021897",
+     45.1
+    ],
+    "hide": [
+     [
+      -27.88,
+      7.79,
+      -23.39,
+      6.53,
+      -15.99,
+      3.62,
+      -12.21,
+      0.32,
+      -7.25,
+      -3.94,
+      -3.62,
+      -6.07,
+      0.15,
+      -6.78,
+      3.38,
+      -5.91,
+      5.82,
+      -3.39,
+      8.66,
+      0.86,
+      11.66,
+      5.71,
+      11.84,
+      11.17,
+      12.0,
+      15.91,
+      -32.6,
+      18.11,
+      -32.93,
+      13.39,
+      -33.11,
+      9.06
+     ]
+    ]
+   },
+   "materials": {
+    "dark_opening": [
+     "#2b2622",
+     0.95,
+     0.0,
+     "plain"
+    ],
+    "flag_red": [
+     "#d02a20",
+     0.7,
+     0.0,
+     "plain"
+    ],
+    "leaf": [
+     "#4f8a3c",
+     0.9,
+     0.0,
+     "plain"
+    ],
+    "leaf_dark": [
+     "#3c6e33",
+     0.9,
+     0.0,
+     "plain"
+    ],
+    "thapbut_paving_brick": [
+     "#9b6b58",
+     0.9,
+     0.0,
+     "paving"
+    ],
+    "thapbut_rock": [
+     "#4f4d49",
+     0.95,
+     0.0,
+     "stone"
+    ],
+    "thapbut_stone": [
+     "#9d9a8f",
+     0.9,
+     0.0,
+     "stone"
+    ],
+    "thapbut_wall_plaster": [
+     "#8e8b84",
+     0.9,
+     0.0,
+     "plaster"
+    ],
+    "thapbut_weather": [
+     "#6c6a62",
+     0.95,
+     0.0,
+     "plaster"
+    ],
+    "white": [
+     "#f7f7f2",
+     0.6,
+     0.0,
+     "plain"
+    ]
+   },
+   "night": "flood"
+  }
+ },
+ "lod": {
+  "lma_thapbut": {
+   "pack": "lma-hn-thapbut",
+   "kind": "kit",
+   "class": "landmark",
+   "radius": 26.085,
+   "lods": [
+    {
+     "level": 0,
+     "file": "lma-hn-thapbut.glb.gz",
+     "tris": 1968,
+     "verts": 2434,
+     "bytes": 23865,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/lma-hn-thapbut-l1.glb.gz",
+     "tris": 1008,
+     "verts": 1756,
+     "bytes": 18204,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/lma-hn-thapbut-l2.glb.gz",
+     "tris": 392,
+     "verts": 609,
+     "bytes": 6407,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/lma-hn-thapbut-l3.glb.gz",
+     "tris": 144,
+     "verts": 217,
+     "bytes": 3242,
+     "screen": 0
+    }
+   ]
+  }
+ }
+}

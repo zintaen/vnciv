@@ -20,6 +20,8 @@ from PIL import Image
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools" / "blender"))
 from glb import read_glb  # noqa: E402
+sys.path.insert(0, str(ROOT / "tools"))
+from kitpacks import gather, write  # noqa: E402
 
 OUT = ROOT / "web/assets/game"
 BLENDER = shutil.which("blender") or "/opt/homebrew/bin/blender"
@@ -238,7 +240,8 @@ def main():
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 
-    man = json.loads(man_path.read_text()) if man_path.exists() else {}
+    own = man_path == out / "lod.json"  # the manifest of the game's packs is generated from packs/ (tools/kitpacks.py)
+    man = (gather(out)[1] if own else json.loads(man_path.read_text())) if own or man_path.exists() else {}
     kept = {n: v for n, v in man.get("assets", {}).items() if v.get("pack") != a.pack}
     man = {"version": 1,
            "format": "LOD0..LOD3 per asset, made by tools/lod.py from one authored asset. kit: gzip of a GLB "
@@ -246,12 +249,13 @@ def main():
                      "asset, LOD0 = the kit pack; textured: gzip of a GLB without images plus texture tiers (WebP, "
                      "optional KTX2) per map; paths relative to web/assets/game/",
            "rules": RULES, "budgets": BUDGETS, "assets": dict(sorted({**kept, **assets}.items()))}
-    man_path.write_text(json.dumps(man, indent=1, ensure_ascii=False) + "\n")
-    if man_path == OUT / "lod.json":  # look/lod.js picks the level; readers find lod.json through kit.json "lod"
-        kit = json.loads((OUT / "kit.json").read_text())
-        if kit.get("lod") != "lod.json":
+    if own:
+        kit, _ = gather(out)
+        if kit.get("lod") != "lod.json":  # look/lod.js picks the level; readers find lod.json through kit.json "lod"
             kit["lod"] = "lod.json"
-            (OUT / "kit.json").write_text(json.dumps(kit, indent=1, ensure_ascii=False) + "\n")
+        write(kit, man, out)
+    else:
+        man_path.write_text(json.dumps(man, indent=1, ensure_ascii=False) + "\n")
     for n, e in assets.items():
         print(f"{n}: " + ", ".join(f"L{l['level']} {l['tris']} tris {l['bytes']} B" for l in e["lods"]))
 

@@ -1,0 +1,324 @@
+{
+ "pack": {
+  "file": "lma-vn-hue-thienmu.glb.gz",
+  "bytes": 179116,
+  "glb_bytes": 455148,
+  "assets": [
+   "lma_thienmu"
+  ]
+ },
+ "assets": {
+  "lma_thienmu": {
+   "pack": "lma-vn-hue-thienmu",
+   "size": [
+    55.67,
+    27.97,
+    73.78
+   ],
+   "min": [
+    -27.522,
+    -3.865,
+    -25.754
+   ],
+   "foot": [
+    [
+     -21.4,
+     -2.6
+    ],
+    [
+     -21.4,
+     -2.6
+    ],
+    [
+     -20.5,
+     -5.9
+    ],
+    [
+     -15.8,
+     -20.2
+    ],
+    [
+     -14.7,
+     -22.1
+    ],
+    [
+     -12.6,
+     -22.5
+    ],
+    [
+     -2.4,
+     -22.1
+    ],
+    [
+     -1.9,
+     -21.9
+    ],
+    [
+     1.0,
+     -21.2
+    ],
+    [
+     12.6,
+     -18.1
+    ],
+    [
+     13.1,
+     -17.9
+    ],
+    [
+     22.1,
+     -13.0
+    ],
+    [
+     23.6,
+     -11.7
+    ],
+    [
+     23.5,
+     -9.7
+    ],
+    [
+     20.3,
+     2.3
+    ],
+    [
+     19.4,
+     5.6
+    ],
+    [
+     0.2,
+     25.6
+    ],
+    [
+     0.1,
+     25.6
+    ],
+    [
+     0.1,
+     25.7
+    ],
+    [
+     -6.2,
+     24.0
+    ],
+    [
+     -12.6,
+     22.3
+    ],
+    [
+     -12.6,
+     22.2
+    ]
+   ],
+   "verts": 21898,
+   "tris": 17212,
+   "tint": [],
+   "note": "Chùa Thiên Mụ, Huế: the 7-tier octagonal Phước Duyên tower, stele and bell pavilions, tam quan gate, forecourt and river steps",
+   "lod": 0,
+   "landmark": {
+    "scene": null,
+    "key": "Q975568",
+    "id": "vn:q975568",
+    "front": 2.8798,
+    "osm": "way/205795043",
+    "lon": 107.5450294,
+    "lat": 16.4523927,
+    "trees": [
+     [
+      -22.35,
+      0.0,
+      -2.29,
+      "tree_bang",
+      7
+     ],
+     [
+      17.7,
+      0.0,
+      -15.09,
+      "tree_bang",
+      6.5
+     ],
+     [
+      -15.73,
+      0.0,
+      -12.35,
+      "tree_bang",
+      6
+     ],
+     [
+      7.45,
+      0.0,
+      -18.56,
+      "tree_bang",
+      6
+     ]
+    ]
+   },
+   "materials": {
+    "gilt": [
+     "#c99a3a",
+     0.35,
+     0.8,
+     "gilt"
+    ],
+    "hue_bark": [
+     "#55443a",
+     0.95,
+     0.0,
+     "wood"
+    ],
+    "hue_bronze": [
+     "#5d4a2c",
+     0.45,
+     0.8,
+     "metal"
+    ],
+    "hue_court_slab": [
+     "#9c968a",
+     0.9,
+     0.0,
+     "paving"
+    ],
+    "hue_dark_opening": [
+     "#2b2622",
+     0.95,
+     0.0,
+     "plain"
+    ],
+    "hue_gilt": [
+     "#b8913c",
+     0.35,
+     0.8,
+     "gilt"
+    ],
+    "hue_lacquer_red": [
+     "#8e2a20",
+     0.45,
+     0.0,
+     "lacquer"
+    ],
+    "hue_leaf": [
+     "#3b5530",
+     0.9,
+     0.0,
+     "plain"
+    ],
+    "hue_plaster_ochre": [
+     "#d9b56a",
+     0.85,
+     0.0,
+     "plaster"
+    ],
+    "hue_plinth_damp": [
+     "#8f7f66",
+     0.92,
+     0.0,
+     "stone"
+    ],
+    "hue_ridge_plaster": [
+     "#cfc3a8",
+     0.8,
+     0.0,
+     "plaster"
+    ],
+    "hue_roof_moss": [
+     "#4b4a3c",
+     0.95,
+     0.0,
+     "moss"
+    ],
+    "hue_shard_inlay": [
+     "#5f8c7a",
+     0.4,
+     0.0,
+     "plain"
+    ],
+    "hue_stele_stone": [
+     "#6d6a63",
+     0.85,
+     0.0,
+     "stone"
+    ],
+    "hue_stone_step": [
+     "#857f74",
+     0.9,
+     0.0,
+     "stone"
+    ],
+    "hue_tile_yin_old": [
+     "#6f5a4c",
+     0.8,
+     0.0,
+     "yinyang"
+    ],
+    "hue_wood_dark": [
+     "#4a3427",
+     0.75,
+     0.0,
+     "wood"
+    ],
+    "thienmu_cornice": [
+     "#cbb79a",
+     0.85,
+     0.0,
+     "plaster"
+    ],
+    "thienmu_plaster": [
+     "#b67d58",
+     0.9,
+     0.0,
+     "plaster"
+    ],
+    "thienmu_plaster_stained": [
+     "#86604a",
+     0.92,
+     0.0,
+     "plaster"
+    ]
+   },
+   "night": "flood"
+  }
+ },
+ "lod": {
+  "lma_thienmu": {
+   "pack": "lma-vn-hue-thienmu",
+   "kind": "kit",
+   "class": "landmark",
+   "radius": 41.7,
+   "lods": [
+    {
+     "level": 0,
+     "file": "lma-vn-hue-thienmu.glb.gz",
+     "tris": 17212,
+     "verts": 21898,
+     "bytes": 179116,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/lma-vn-hue-thienmu-l1.glb.gz",
+     "tris": 5648,
+     "verts": 6731,
+     "bytes": 63185,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/lma-vn-hue-thienmu-l2.glb.gz",
+     "tris": 2980,
+     "verts": 3057,
+     "bytes": 31823,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/lma-vn-hue-thienmu-l3.glb.gz",
+     "tris": 632,
+     "verts": 563,
+     "bytes": 7845,
+     "screen": 0
+    }
+   ]
+  }
+ }
+}

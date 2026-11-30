@@ -1,0 +1,183 @@
+{
+ "pack": {
+  "file": "lma-hn-cotco_hn.glb.gz",
+  "bytes": 43555,
+  "glb_bytes": 140380,
+  "assets": [
+   "lma_cotco_hn"
+  ]
+ },
+ "assets": {
+  "lma_cotco_hn": {
+   "pack": "lma-hn-cotco_hn",
+   "size": [
+    47.36,
+    41.75,
+    47.36
+   ],
+   "min": [
+    -23.681,
+    0.0,
+    -23.681
+   ],
+   "foot": [
+    [
+     -14.5,
+     -11.3
+    ],
+    [
+     -14.5,
+     -11.3
+    ],
+    [
+     11.3,
+     -14.5
+    ],
+    [
+     11.3,
+     -14.5
+    ],
+    [
+     11.3,
+     -14.5
+    ],
+    [
+     11.4,
+     -14.1
+    ],
+    [
+     14.4,
+     11.0
+    ],
+    [
+     14.5,
+     11.3
+    ],
+    [
+     14.5,
+     11.3
+    ],
+    [
+     -11.3,
+     14.5
+    ]
+   ],
+   "verts": 7111,
+   "tris": 4204,
+   "tint": [],
+   "note": "Flag Tower of Hanoi: three stepped bases, octagonal shaft, lantern, flag",
+   "lod": 0,
+   "landmark": {
+    "scene": "hn",
+    "key": "Q864752",
+    "id": "hn:q864752",
+    "front": 0.0
+   },
+   "materials": {
+    "cotco_brick": [
+     "#674a3b",
+     0.9,
+     0.0,
+     "brick"
+    ],
+    "cotco_lantern": [
+     "#685f62",
+     0.85,
+     0.0,
+     "plaster"
+    ],
+    "cotco_shaft": [
+     "#9a6759",
+     0.85,
+     0.0,
+     "brick"
+    ],
+    "cotco_stone": [
+     "#686360",
+     0.9,
+     0.0,
+     "stone"
+    ],
+    "dark_opening": [
+     "#2b2622",
+     0.95,
+     0.0,
+     "plain"
+    ],
+    "flag_red": [
+     "#d02a20",
+     0.7,
+     0.0,
+     "plain"
+    ],
+    "flag_yellow": [
+     "#f5d000",
+     0.7,
+     0.0,
+     "plain"
+    ],
+    "gold": [
+     "#d4a637",
+     0.3,
+     0.9,
+     "gilt"
+    ],
+    "stone_grey": [
+     "#a9a69c",
+     0.9,
+     0.0,
+     "stone"
+    ],
+    "white": [
+     "#f7f7f2",
+     0.6,
+     0.0,
+     "plain"
+    ]
+   },
+   "night": "flood"
+  }
+ },
+ "lod": {
+  "lma_cotco_hn": {
+   "pack": "lma-hn-cotco_hn",
+   "kind": "kit",
+   "class": "landmark",
+   "radius": 36.591,
+   "lods": [
+    {
+     "level": 0,
+     "file": "lma-hn-cotco_hn.glb.gz",
+     "tris": 4204,
+     "verts": 7111,
+     "bytes": 43555,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/lma-hn-cotco_hn-l1.glb.gz",
+     "tris": 748,
+     "verts": 1193,
+     "bytes": 9495,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/lma-hn-cotco_hn-l2.glb.gz",
+     "tris": 348,
+     "verts": 552,
+     "bytes": 4807,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/lma-hn-cotco_hn-l3.glb.gz",
+     "tris": 236,
+     "verts": 424,
+     "bytes": 3709,
+     "screen": 0
+    }
+   ]
+  }
+ }
+}

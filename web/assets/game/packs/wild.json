@@ -1,0 +1,2877 @@
+{
+ "pack": {
+  "file": "wild.glb.gz",
+  "bytes": 244563,
+  "glb_bytes": 627400,
+  "assets": [
+   "wild_sarus_crane",
+   "wild_crane_fly",
+   "wild_sb_sandpiper",
+   "wild_nordmann",
+   "wild_flock",
+   "wild_bf_spoonbill",
+   "wild_pelican",
+   "wild_hornbill",
+   "wild_green_turtle",
+   "wild_hawksbill",
+   "wild_siamese_croc",
+   "wild_dugong",
+   "wild_ca_linh",
+   "wild_fishes",
+   "wild_rs_douc",
+   "wild_bs_douc",
+   "wild_delacour_langur",
+   "wild_catba_langur",
+   "wild_hatinh_langur",
+   "wild_snub_monkey",
+   "wild_gibbon",
+   "wild_macaque",
+   "wild_elephant",
+   "wild_gaur",
+   "wild_saola",
+   "wild_otter",
+   "wild_heron",
+   "wild_stork",
+   "wild_egret_flock",
+   "wild_swallow_flock",
+   "wild_swift_flock",
+   "wild_kite",
+   "wild_reef_fish",
+   "wild_fish_river"
+  ]
+ },
+ "assets": {
+  "wild_bf_spoonbill": {
+   "pack": "wild",
+   "size": [
+    0.21,
+    0.62,
+    0.68
+   ],
+   "min": [
+    -0.107,
+    0.0,
+    -0.178
+   ],
+   "verts": 375,
+   "tris": 302,
+   "tint": [],
+   "note": "Cò thìa: white spoonbill, black face and spatulate bill, 0.7 m long",
+   "life": {
+    "cls": "wildlife",
+    "species": "bf_spoonbill",
+    "where": [
+     "wetland",
+     "coast"
+    ],
+    "regions": [
+     "red_river"
+    ],
+    "months": [
+     10,
+     11,
+     12,
+     1,
+     2,
+     3,
+     4
+    ],
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     20
+    ],
+    "share": null,
+    "sticker": [
+     "w",
+     "wader",
+     0
+    ]
+   }
+  },
+  "wild_bs_douc": {
+   "pack": "wild",
+   "size": [
+    0.47,
+    0.85,
+    0.76
+   ],
+   "min": [
+    -0.19,
+    0.0,
+    -0.518
+   ],
+   "verts": 825,
+   "tris": 734,
+   "tint": [],
+   "note": "Chà vá chân đen: grey back, black limbs, blue face with yellow eye-rings, on a stump",
+   "pbr": true,
+   "life": {
+    "cls": "wildlife",
+    "species": "bs_douc",
+    "where": [
+     "forest"
+    ],
+    "regions": [
+     "highlands",
+     "south_east"
+    ],
+    "months": null,
+    "hours": [
+     [
+      5,
+      19,
+      1
+     ]
+    ],
+    "weather": null,
+    "group": [
+     1,
+     12
+    ],
+    "share": null,
+    "sticker": [
+     "w",
+     "primate",
+     0
+    ]
+   }
+  },
+  "wild_ca_linh": {
+   "pack": "wild",
+   "size": [
+    0.04,
+    0.08,
+    0.2
+   ],
+   "min": [
+    -0.021,
+    0.165,
+    -0.12
+   ],
+   "verts": 196,
+   "tris": 148,
+   "tint": [],
+   "note": "Cá linh: one 16 cm silver mud carp at y 0.2 (shallow flood water), dark tail spot",
+   "life": {
+    "cls": "wildlife",
+    "species": "ca_linh",
+    "where": [
+     "river",
+     "wetland"
+    ],
+    "regions": [
+     "mekong"
+    ],
+    "months": [
+     7,
+     8,
+     9,
+     10,
+     11,
+     12
+    ],
+    "hours": null,
+    "weather": null,
+    "group": [
+     20,
+     500
+    ],
+    "share": null,
+    "sticker": [
+     "w",
+     "fishes",
+     0
+    ]
+   }
+  },
+  "wild_catba_langur": {
+   "pack": "wild",
+   "size": [
+    0.55,
+    0.92,
+    0.8
+   ],
+   "min": [
+    -0.234,
+    -0.01,
+    -0.555
+   ],
+   "verts": 714,
+   "tris": 624,
+   "tint": [],
+   "note": "Voọc Cát Bà: dark brown langur, golden-white head and shoulders, on limestone",
+   "life": {
+    "cls": "wildlife",
+    "species": "catba_langur",
+    "where": [
+     "forest",
+     "island"
+    ],
+    "regions": [
+     "red_river"
+    ],
+    "months": null,
+    "hours": [
+     [
+      5,
+      19,
+      1
+     ]
+    ],
+    "weather": null,
+    "group": [
+     1,
+     12
+    ],
+    "share": null,
+    "sticker": [
+     "w",
+     "primate",
+     2
+    ]
+   }
+  },
+  "wild_crane_fly": {
+   "pack": "wild",
+   "size": [
+    2.43,
+    0.31,
+    2.02
+   ],
+   "min": [
+    -1.213,
+    2.85,
+    -0.95
+   ],
+   "verts": 302,
+   "tris": 204,
+   "tint": [],
+   "note": "Sếu đầu đỏ bay: sarus in flight at ~3 m, wings spread 2.4 m",
+   "life": {
+    "cls": "wildlife",
+    "species": "sarus_crane",
+    "where": [
+     "wetland",
+     "field"
+    ],
+    "regions": [
+     "mekong"
+    ],
+    "months": [
+     12,
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "hours": null,
+    "weather": null,
+    "group": [
+     2,
+     12
+    ],
+    "share": null,
+    "sticker": [
+     "w",
+     "crane_fly",
+     0
+    ]
+   }
+  },
+  "wild_delacour_langur": {
+   "pack": "wild",
+   "size": [
+    0.6,
+    0.97,
+    0.86
+   ],
+   "min": [
+    -0.234,
+    -0.01,
+    -0.591
+   ],
+   "verts": 714,
+   "tris": 624,
+   "tint": [],
+   "note": "Voọc mông trắng: black langur with white 'shorts', pointed crest, on limestone",
+   "life": {
+    "cls": "wildlife",
+    "species": "delacour_langur",
+    "where": [
+     "forest"
+    ],
+    "regions": [
+     "red_river"
+    ],
+    "months": null,
+    "hours": [
+     [
+      5,
+      19,
+      1
+     ]
+    ],
+    "weather": null,
+    "group": [
+     1,
+     12
+    ],
+    "share": null,
+    "sticker": [
+     "w",
+     "primate",
+     1
+    ]
+   }
+  },
+  "wild_dugong": {
+   "pack": "wild",
+   "size": [
+    1.43,
+    0.65,
+    2.8
+   ],
+   "min": [
+    -0.615,
+    -0.023,
+    -1.5
+   ],
+   "verts": 593,
+   "tris": 422,
+   "tint": [],
+   "note": "Bò biển: grey dugong resting on the seagrass, fluked tail, 2.7 m",
+   "life": {
+    "cls": "wildlife",
+    "species": "dugong",
+    "where": [
+     "sea",
+     "island"
+    ],
+    "regions": [
+     "mekong",
+     "south_east"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     2
+    ],
+    "share": null,
+    "sticker": [
+     "w",
+     "dugong",
+     0
+    ]
+   }
+  },
+  "wild_egret_flock": {
+   "pack": "wild",
+   "size": [
+    1.44,
+    0.45,
+    1.03
+   ],
+   "min": [
+    -0.584,
+    0.02,
+    -0.432
+   ],
+   "verts": 2508,
+   "tris": 1548,
+   "tint": [],
+   "note": "Đàn cò: 6 white cattle egrets standing and feeding",
+   "life": {
+    "cls": "wildlife",
+    "species": null,
+    "where": [
+     "field",
+     "wetland"
+    ],
+    "regions": null,
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     4
+    ],
+    "share": null,
+    "sticker": null
+   }
+  },
+  "wild_elephant": {
+   "pack": "wild",
+   "size": [
+    1.26,
+    2.75,
+    3.1
+   ],
+   "min": [
+    -0.63,
+    0.0,
+    -1.335
+   ],
+   "verts": 758,
+   "tris": 788,
+   "tint": [],
+   "note": "Voi châu Á: grey Asian elephant, twin-domed head, small ears, short tusks, 2.75 m",
+   "life": {
+    "cls": "wildlife",
+    "species": "elephant",
+    "where": [
+     "forest",
+     "highland"
+    ],
+    "regions": [
+     "highlands",
+     "south_east"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     8
+    ],
+    "share": null,
+    "sticker": [
+     "w",
+     "elephant",
+     0
+    ]
+   }
+  },
+  "wild_fish_river": {
+   "pack": "wild",
+   "size": [
+    0.72,
+    0.3,
+    1.25
+   ],
+   "min": [
+    -0.303,
+    0.072,
+    -0.687
+   ],
+   "verts": 488,
+   "tris": 384,
+   "tint": [],
+   "note": "Cá sông: 3 larger river fish (carp / pangasius-like, 0.4-0.6 m) at y≈0.2",
+   "life": {
+    "cls": "wildlife",
+    "species": null,
+    "where": [
+     "river",
+     "wetland"
+    ],
+    "regions": [
+     "mekong",
+     "red_river",
+     "south_east"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     2
+    ],
+    "share": null,
+    "sticker": null
+   }
+  },
+  "wild_fishes": {
+   "pack": "wild",
+   "size": [
+    0.56,
+    0.12,
+    0.64
+   ],
+   "min": [
+    -0.377,
+    0.141,
+    -0.301
+   ],
+   "verts": 1568,
+   "tris": 1184,
+   "tint": [],
+   "note": "Đàn cá linh: a shoal of 8 cá linh at y≈0.2 in shallow flood water, ~0.8 m across",
+   "life": {
+    "cls": "wildlife",
+    "species": "ca_linh",
+    "where": [
+     "river",
+     "wetland"
+    ],
+    "regions": [
+     "mekong"
+    ],
+    "months": [
+     7,
+     8,
+     9,
+     10,
+     11,
+     12
+    ],
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": null,
+    "sticker": [
+     "w",
+     "fishes",
+     0
+    ]
+   }
+  },
+  "wild_flock": {
+   "pack": "wild",
+   "size": [
+    1.19,
+    0.2,
+    0.62
+   ],
+   "min": [
+    -0.634,
+    0.02,
+    -0.292
+   ],
+   "verts": 2826,
+   "tris": 1874,
+   "tint": [],
+   "note": "Đàn chim lội: 7 small waders (sandpipers, greenshanks) feeding (no ground patch: the map is the ground)",
+   "life": {
+    "cls": "wildlife",
+    "species": "sb_sandpiper",
+    "where": [
+     "coast",
+     "wetland"
+    ],
+    "regions": [
+     "red_river"
+    ],
+    "months": [
+     10,
+     11,
+     12,
+     1,
+     2,
+     3,
+     4
+    ],
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     3
+    ],
+    "share": null,
+    "sticker": [
+     "w",
+     "flock",
+     0
+    ]
+   }
+  },
+  "wild_gaur": {
+   "pack": "wild",
+   "size": [
+    0.8,
+    1.87,
+    2.69
+   ],
+   "min": [
+    -0.399,
+    0.0,
+    -1.21
+   ],
+   "verts": 948,
+   "tris": 802,
+   "tint": [],
+   "note": "Bò tót: dark brown gaur, white stockings, dorsal ridge, pale brow, curved horns, 1.85 m",
+   "life": {
+    "cls": "wildlife",
+    "species": "gaur",
+    "where": [
+     "forest",
+     "highland"
+    ],
+    "regions": [
+     "south_east",
+     "highlands"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     10
+    ],
+    "share": null,
+    "sticker": [
+     "w",
+     "gaur",
+     0
+    ]
+   }
+  },
+  "wild_gibbon": {
+   "pack": "wild",
+   "size": [
+    1.08,
+    1.32,
+    0.2
+   ],
+   "min": [
+    -0.539,
+    0.0,
+    -0.081
+   ],
+   "verts": 564,
+   "tris": 576,
+   "tint": [],
+   "note": "Vượn đen má vàng: black male gibbon, golden cheeks, upright with long arms raised, 0.8 m",
+   "life": {
+    "cls": "wildlife",
+    "species": "gibbon",
+    "where": [
+     "forest"
+    ],
+    "regions": [
+     "south_east"
+    ],
+    "months": null,
+    "hours": [
+     [
+      5,
+      19,
+      1
+     ]
+    ],
+    "weather": null,
+    "group": [
+     1,
+     12
+    ],
+    "share": null,
+    "sticker": [
+     "w",
+     "primate",
+     3
+    ]
+   }
+  },
+  "wild_green_turtle": {
+   "pack": "wild",
+   "size": [
+    1.25,
+    0.22,
+    1.13
+   ],
+   "min": [
+    -0.623,
+    0.025,
+    -0.481
+   ],
+   "verts": 585,
+   "tris": 528,
+   "tint": [],
+   "note": "Vích: green sea turtle on the sand, olive-brown shell, 0.95 m carapace",
+   "life": {
+    "cls": "wildlife",
+    "species": "green_turtle",
+    "where": [
+     "coast",
+     "sea",
+     "island"
+    ],
+    "regions": [
+     "south_east"
+    ],
+    "months": [
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10
+    ],
+    "hours": [
+     [
+      20,
+      4,
+      1
+     ]
+    ],
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": null,
+    "sticker": [
+     "w",
+     "turtle",
+     0
+    ]
+   }
+  },
+  "wild_hatinh_langur": {
+   "pack": "wild",
+   "size": [
+    0.57,
+    0.95,
+    0.83
+   ],
+   "min": [
+    -0.234,
+    -0.01,
+    -0.574
+   ],
+   "verts": 794,
+   "tris": 664,
+   "tint": [],
+   "note": "Voọc Hà Tĩnh: black langur, white cheek band past the ears to the neck, on limestone",
+   "life": {
+    "cls": "wildlife",
+    "species": "hatinh_langur",
+    "where": [
+     "forest"
+    ],
+    "regions": [
+     "central_coast"
+    ],
+    "months": null,
+    "hours": [
+     [
+      5,
+      19,
+      1
+     ]
+    ],
+    "weather": null,
+    "group": [
+     1,
+     12
+    ],
+    "share": null,
+    "sticker": [
+     "w",
+     "primate",
+     6
+    ]
+   }
+  },
+  "wild_hawksbill": {
+   "pack": "wild",
+   "size": [
+    1.11,
+    0.2,
+    1.06
+   ],
+   "min": [
+    -0.557,
+    0.022,
+    -0.43
+   ],
+   "verts": 605,
+   "tris": 536,
+   "tint": [],
+   "note": "Đồi mồi: hawksbill turtle, amber tortoiseshell scutes, hooked beak, 0.85 m",
+   "life": {
+    "cls": "wildlife",
+    "species": "hawksbill",
+    "where": [
+     "sea",
+     "coast",
+     "island"
+    ],
+    "regions": [
+     "south_east"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": null,
+    "sticker": [
+     "w",
+     "turtle",
+     0
+    ]
+   }
+  },
+  "wild_heron": {
+   "pack": "wild",
+   "size": [
+    0.23,
+    0.96,
+    0.69
+   ],
+   "min": [
+    -0.117,
+    0.0,
+    -0.274
+   ],
+   "verts": 608,
+   "tris": 402,
+   "tint": [],
+   "note": "Diệc xám: grey heron standing, white neck, black eye stripe and plume, 0.95 m",
+   "life": {
+    "cls": "wildlife",
+    "species": null,
+    "where": [
+     "wetland",
+     "field",
+     "river"
+    ],
+    "regions": null,
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     3
+    ],
+    "share": null,
+    "sticker": null
+   }
+  },
+  "wild_hornbill": {
+   "pack": "wild",
+   "size": [
+    1.1,
+    1.01,
+    1.09
+   ],
+   "min": [
+    -0.55,
+    -0.016,
+    -0.545
+   ],
+   "verts": 496,
+   "tris": 414,
+   "tint": [],
+   "note": "Hồng hoàng: black-and-white hornbill, big yellow casque, on a fallen log, 1.2 m long",
+   "pbr": true,
+   "life": {
+    "cls": "wildlife",
+    "species": "hornbill",
+    "where": [
+     "forest"
+    ],
+    "regions": [
+     "south_east"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     2
+    ],
+    "share": null,
+    "sticker": [
+     "w",
+     "hornbill",
+     0
+    ]
+   }
+  },
+  "wild_kite": {
+   "pack": "wild",
+   "size": [
+    1.44,
+    0.13,
+    0.71
+   ],
+   "min": [
+    -0.718,
+    5.94,
+    -0.42
+   ],
+   "verts": 216,
+   "tris": 164,
+   "tint": [],
+   "note": "Diều hâu (black kite) soaring at ~6 m, brown, wings spread 1.45 m, forked tail",
+   "life": {
+    "cls": "wildlife",
+    "species": null,
+    "where": [
+     "field",
+     "coast",
+     "wetland",
+     "town"
+    ],
+    "regions": null,
+    "months": [
+     10,
+     11,
+     12,
+     1,
+     2,
+     3,
+     4
+    ],
+    "hours": [
+     [
+      7,
+      17,
+      1
+     ]
+    ],
+    "weather": null,
+    "group": [
+     1,
+     2
+    ],
+    "share": null,
+    "sticker": null
+   }
+  },
+  "wild_macaque": {
+   "pack": "wild",
+   "size": [
+    0.21,
+    0.52,
+    0.97
+   ],
+   "min": [
+    -0.104,
+    0.0,
+    -0.634
+   ],
+   "verts": 547,
+   "tris": 500,
+   "tint": [],
+   "note": "Khỉ đuôi dài: grey-brown macaque on all fours, long arched tail, 0.45 m body",
+   "life": {
+    "cls": "wildlife",
+    "species": "macaque",
+    "where": [
+     "forest",
+     "coast"
+    ],
+    "regions": [
+     "south_east"
+    ],
+    "months": null,
+    "hours": [
+     [
+      5,
+      19,
+      1
+     ]
+    ],
+    "weather": null,
+    "group": [
+     1,
+     12
+    ],
+    "share": null,
+    "sticker": [
+     "w",
+     "primate",
+     4
+    ]
+   }
+  },
+  "wild_nordmann": {
+   "pack": "wild",
+   "size": [
+    0.09,
+    0.2,
+    0.27
+   ],
+   "min": [
+    -0.047,
+    0.0,
+    -0.099
+   ],
+   "verts": 382,
+   "tris": 254,
+   "tint": [],
+   "note": "Choắt lớn mỏ vàng: 31 cm grey/white shorebird, yellow legs, upturned bill",
+   "life": {
+    "cls": "wildlife",
+    "species": "nordmann",
+    "where": [
+     "coast",
+     "wetland"
+    ],
+    "regions": [
+     "red_river"
+    ],
+    "months": [
+     10,
+     11,
+     12,
+     1,
+     2,
+     3,
+     4
+    ],
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     30
+    ],
+    "share": null,
+    "sticker": [
+     "w",
+     "flock",
+     0
+    ]
+   }
+  },
+  "wild_otter": {
+   "pack": "wild",
+   "size": [
+    0.2,
+    0.34,
+    1.21
+   ],
+   "min": [
+    -0.1,
+    0.0,
+    -0.724
+   ],
+   "verts": 599,
+   "tris": 420,
+   "tint": [],
+   "note": "Rái cá lông mũi: dark brown otter, white chin and throat, on a riverbank, 1.1 m",
+   "life": {
+    "cls": "wildlife",
+    "species": "otter",
+    "where": [
+     "river",
+     "wetland",
+     "forest"
+    ],
+    "regions": [
+     "mekong"
+    ],
+    "months": null,
+    "hours": [
+     [
+      17,
+      7,
+      1
+     ]
+    ],
+    "weather": null,
+    "group": [
+     1,
+     4
+    ],
+    "share": null,
+    "sticker": [
+     "w",
+     "otter",
+     0
+    ]
+   }
+  },
+  "wild_pelican": {
+   "pack": "wild",
+   "size": [
+    0.47,
+    1.14,
+    1.33
+   ],
+   "min": [
+    -0.234,
+    0.0,
+    -0.553
+   ],
+   "verts": 742,
+   "tris": 540,
+   "tint": [],
+   "note": "Bồ nông chân xám: grey-white pelican, spotted pink bill and pouch, 1.4 m long",
+   "life": {
+    "cls": "wildlife",
+    "species": "pelican",
+    "where": [
+     "wetland",
+     "coast"
+    ],
+    "regions": [
+     "red_river"
+    ],
+    "months": [
+     10,
+     11,
+     12,
+     1,
+     2,
+     3,
+     4
+    ],
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     10
+    ],
+    "share": null,
+    "sticker": [
+     "w",
+     "wader",
+     1
+    ]
+   }
+  },
+  "wild_reef_fish": {
+   "pack": "wild",
+   "size": [
+    0.8,
+    0.48,
+    0.98
+   ],
+   "min": [
+    -0.416,
+    -0.015,
+    -0.476
+   ],
+   "verts": 1980,
+   "tris": 1464,
+   "tint": [],
+   "note": "Đàn cá rạn san hô: 9 colourful reef fish at y≈0.3 (clear water), ~1 m across",
+   "life": {
+    "cls": "wildlife",
+    "species": null,
+    "where": [
+     "sea",
+     "island",
+     "coast"
+    ],
+    "regions": [
+     "central_coast",
+     "south_east",
+     "mekong"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     2
+    ],
+    "share": null,
+    "sticker": null
+   }
+  },
+  "wild_rs_douc": {
+   "pack": "wild",
+   "size": [
+    0.51,
+    0.96,
+    0.84
+   ],
+   "min": [
+    -0.198,
+    -0.0,
+    -0.549
+   ],
+   "verts": 755,
+   "tris": 686,
+   "tint": [],
+   "note": "Chà vá chân nâu: grey douc, maroon shins, white forearms, golden face, on a stump",
+   "pbr": true,
+   "life": {
+    "cls": "wildlife",
+    "species": "rs_douc",
+    "where": [
+     "forest"
+    ],
+    "regions": [
+     "central_coast"
+    ],
+    "months": null,
+    "hours": [
+     [
+      5,
+      19,
+      1
+     ]
+    ],
+    "weather": null,
+    "group": [
+     1,
+     12
+    ],
+    "share": null,
+    "sticker": [
+     "w",
+     "primate",
+     0
+    ]
+   }
+  },
+  "wild_saola": {
+   "pack": "wild",
+   "size": [
+    0.34,
+    1.27,
+    1.56
+   ],
+   "min": [
+    -0.169,
+    0.0,
+    -0.655
+   ],
+   "verts": 929,
+   "tris": 818,
+   "tint": [],
+   "note": "Sao la: chocolate-brown forest bovid, long straight parallel horns, white face marks, 0.84 m",
+   "life": {
+    "cls": "wildlife",
+    "species": "saola",
+    "where": [
+     "forest"
+    ],
+    "regions": [
+     "central_coast"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     2
+    ],
+    "share": null,
+    "sticker": [
+     "w",
+     "gaur",
+     0
+    ]
+   }
+  },
+  "wild_sarus_crane": {
+   "pack": "wild",
+   "size": [
+    0.33,
+    1.58,
+    1.1
+   ],
+   "min": [
+    -0.166,
+    0.0,
+    -0.473
+   ],
+   "verts": 552,
+   "tris": 430,
+   "tint": [],
+   "note": "Sếu đầu đỏ: grey crane, bare red head and upper neck, pink legs, 1.58 m tall",
+   "life": {
+    "cls": "wildlife",
+    "species": "sarus_crane",
+    "where": [
+     "wetland",
+     "field"
+    ],
+    "regions": [
+     "mekong"
+    ],
+    "months": [
+     12,
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "hours": null,
+    "weather": null,
+    "group": [
+     2,
+     12
+    ],
+    "share": null,
+    "sticker": [
+     "w",
+     "crane",
+     0
+    ]
+   }
+  },
+  "wild_sb_sandpiper": {
+   "pack": "wild",
+   "size": [
+    0.05,
+    0.09,
+    0.13
+   ],
+   "min": [
+    -0.023,
+    0.0,
+    -0.048
+   ],
+   "verts": 420,
+   "tris": 278,
+   "tint": [],
+   "note": "Rẽ mỏ thìa: tiny 15 cm sandpiper, winter grey-brown/white, spoon bill",
+   "life": {
+    "cls": "wildlife",
+    "species": "sb_sandpiper",
+    "where": [
+     "coast",
+     "wetland"
+    ],
+    "regions": [
+     "red_river"
+    ],
+    "months": [
+     10,
+     11,
+     12,
+     1,
+     2,
+     3,
+     4
+    ],
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     30
+    ],
+    "share": null,
+    "sticker": [
+     "w",
+     "flock",
+     0
+    ]
+   }
+  },
+  "wild_siamese_croc": {
+   "pack": "wild",
+   "size": [
+    1.04,
+    0.37,
+    3.01
+   ],
+   "min": [
+    -0.522,
+    -0.0,
+    -1.564
+   ],
+   "verts": 1014,
+   "tris": 684,
+   "tint": [],
+   "note": "Cá sấu Xiêm: olive-green crocodile resting, broad snout, bony crest, 3.0 m",
+   "life": {
+    "cls": "wildlife",
+    "species": "siamese_croc",
+    "where": [
+     "river",
+     "wetland"
+    ],
+    "regions": [
+     "south_east"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     2
+    ],
+    "share": null,
+    "sticker": [
+     "w",
+     "croc",
+     0
+    ]
+   }
+  },
+  "wild_snub_monkey": {
+   "pack": "wild",
+   "size": [
+    0.52,
+    0.9,
+    0.83
+   ],
+   "min": [
+    -0.19,
+    0.0,
+    -0.568
+   ],
+   "verts": 722,
+   "tris": 626,
+   "tint": [],
+   "note": "Voọc mũi hếch: black back, cream front, blue face, pink lips, on a stump",
+   "pbr": true,
+   "life": {
+    "cls": "wildlife",
+    "species": "snub_monkey",
+    "where": [
+     "forest"
+    ],
+    "regions": [
+     "north_mountains"
+    ],
+    "months": null,
+    "hours": [
+     [
+      5,
+      19,
+      1
+     ]
+    ],
+    "weather": null,
+    "group": [
+     1,
+     12
+    ],
+    "share": null,
+    "sticker": [
+     "w",
+     "primate",
+     5
+    ]
+   }
+  },
+  "wild_stork": {
+   "pack": "wild",
+   "size": [
+    0.3,
+    0.85,
+    0.82
+   ],
+   "min": [
+    -0.149,
+    0.0,
+    -0.316
+   ],
+   "verts": 500,
+   "tris": 380,
+   "tint": [],
+   "note": "Cò nhạn (Asian openbill): grey-white stork, black wings/tail, gaping bill, 0.85 m",
+   "life": {
+    "cls": "wildlife",
+    "species": null,
+    "where": [
+     "wetland",
+     "field"
+    ],
+    "regions": [
+     "mekong",
+     "south_east"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     20
+    ],
+    "share": null,
+    "sticker": null
+   }
+  },
+  "wild_swallow_flock": {
+   "pack": "wild",
+   "size": [
+    1.69,
+    1.29,
+    2.41
+   ],
+   "min": [
+    -0.738,
+    2.18,
+    -1.371
+   ],
+   "verts": 1092,
+   "tris": 816,
+   "tint": [],
+   "note": "Đàn chim én: 6 barn swallows in flight at 2-4 m (no base; origin on the ground)",
+   "life": {
+    "cls": "wildlife",
+    "species": null,
+    "where": [
+     "field",
+     "village",
+     "wetland",
+     "river"
+    ],
+    "regions": null,
+    "months": [
+     9,
+     10,
+     11,
+     12,
+     1,
+     2,
+     3,
+     4
+    ],
+    "hours": [
+     [
+      6,
+      18,
+      1
+     ]
+    ],
+    "weather": null,
+    "group": [
+     1,
+     3
+    ],
+    "share": null,
+    "sticker": null
+   }
+  },
+  "wild_swift_flock": {
+   "pack": "wild",
+   "size": [
+    2.41,
+    1.99,
+    2.71
+   ],
+   "min": [
+    -1.215,
+    2.01,
+    -1.328
+   ],
+   "verts": 1022,
+   "tris": 812,
+   "tint": [],
+   "note": "Đàn chim yến: 7 swiftlets in flight at 2-4 m, scythe wings (no base; origin on the ground)",
+   "life": {
+    "cls": "wildlife",
+    "species": null,
+    "where": [
+     "coast",
+     "town",
+     "island"
+    ],
+    "regions": [
+     "central_coast",
+     "south_east",
+     "mekong"
+    ],
+    "months": null,
+    "hours": [
+     [
+      5,
+      19,
+      1
+     ]
+    ],
+    "weather": null,
+    "group": [
+     1,
+     3
+    ],
+    "share": null,
+    "sticker": null
+   }
+  }
+ },
+ "lod": {
+  "wild_bf_spoonbill": {
+   "pack": "wild",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.404,
+   "lods": [
+    {
+     "level": 0,
+     "file": "wild.glb.gz",
+     "tris": 302,
+     "verts": 375,
+     "bytes": 244563,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/wild-l1.glb.gz",
+     "tris": 168,
+     "verts": 231,
+     "bytes": 165514,
+     "screen": 0.1
+    }
+   ]
+  },
+  "wild_bs_douc": {
+   "pack": "wild",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.599,
+   "lods": [
+    {
+     "level": 0,
+     "file": "wild.glb.gz",
+     "tris": 734,
+     "verts": 825,
+     "bytes": 244563,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/wild-l1.glb.gz",
+     "tris": 366,
+     "verts": 558,
+     "bytes": 165514,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/wild-l2.glb.gz",
+     "tris": 252,
+     "verts": 463,
+     "bytes": 107776,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/wild-l3.glb.gz",
+     "tris": 192,
+     "verts": 348,
+     "bytes": 69075,
+     "screen": 0
+    }
+   ]
+  },
+  "wild_ca_linh": {
+   "pack": "wild",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.108,
+   "lods": [
+    {
+     "level": 0,
+     "file": "wild.glb.gz",
+     "tris": 148,
+     "verts": 196,
+     "bytes": 244563,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/wild-l1.glb.gz",
+     "tris": 84,
+     "verts": 124,
+     "bytes": 165514,
+     "screen": 0.1
+    }
+   ]
+  },
+  "wild_catba_langur": {
+   "pack": "wild",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.647,
+   "lods": [
+    {
+     "level": 0,
+     "file": "wild.glb.gz",
+     "tris": 624,
+     "verts": 714,
+     "bytes": 244563,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/wild-l1.glb.gz",
+     "tris": 312,
+     "verts": 503,
+     "bytes": 165514,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/wild-l2.glb.gz",
+     "tris": 240,
+     "verts": 436,
+     "bytes": 107776,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/wild-l3.glb.gz",
+     "tris": 180,
+     "verts": 305,
+     "bytes": 69075,
+     "screen": 0
+    }
+   ]
+  },
+  "wild_crane_fly": {
+   "pack": "wild",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 1.23,
+   "lods": [
+    {
+     "level": 0,
+     "file": "wild.glb.gz",
+     "tris": 204,
+     "verts": 302,
+     "bytes": 244563,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/wild-l1.glb.gz",
+     "tris": 144,
+     "verts": 230,
+     "bytes": 165514,
+     "screen": 0.1
+    }
+   ]
+  },
+  "wild_delacour_langur": {
+   "pack": "wild",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.692,
+   "lods": [
+    {
+     "level": 0,
+     "file": "wild.glb.gz",
+     "tris": 624,
+     "verts": 714,
+     "bytes": 244563,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/wild-l1.glb.gz",
+     "tris": 312,
+     "verts": 497,
+     "bytes": 165514,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/wild-l2.glb.gz",
+     "tris": 240,
+     "verts": 417,
+     "bytes": 107776,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/wild-l3.glb.gz",
+     "tris": 180,
+     "verts": 317,
+     "bytes": 69075,
+     "screen": 0
+    }
+   ]
+  },
+  "wild_dugong": {
+   "pack": "wild",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 1.485,
+   "lods": [
+    {
+     "level": 0,
+     "file": "wild.glb.gz",
+     "tris": 422,
+     "verts": 593,
+     "bytes": 244563,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/wild-l1.glb.gz",
+     "tris": 210,
+     "verts": 251,
+     "bytes": 165514,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/wild-l2.glb.gz",
+     "tris": 204,
+     "verts": 241,
+     "bytes": 107776,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/wild-l3.glb.gz",
+     "tris": 36,
+     "verts": 52,
+     "bytes": 69075,
+     "screen": 0
+    }
+   ]
+  },
+  "wild_egret_flock": {
+   "pack": "wild",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.743,
+   "lods": [
+    {
+     "level": 0,
+     "file": "wild.glb.gz",
+     "tris": 1548,
+     "verts": 2508,
+     "bytes": 244563,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/wild-l1.glb.gz",
+     "tris": 936,
+     "verts": 1302,
+     "bytes": 165514,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/wild-l2.glb.gz",
+     "tris": 432,
+     "verts": 761,
+     "bytes": 107776,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/wild-l3.glb.gz",
+     "tris": 324,
+     "verts": 523,
+     "bytes": 69075,
+     "screen": 0
+    }
+   ]
+  },
+  "wild_elephant": {
+   "pack": "wild",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 1.874,
+   "lods": [
+    {
+     "level": 0,
+     "file": "wild.glb.gz",
+     "tris": 788,
+     "verts": 758,
+     "bytes": 244563,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/wild-l1.glb.gz",
+     "tris": 392,
+     "verts": 451,
+     "bytes": 165514,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/wild-l2.glb.gz",
+     "tris": 228,
+     "verts": 342,
+     "bytes": 107776,
+     "screen": 0.04
+    }
+   ]
+  },
+  "wild_fish_river": {
+   "pack": "wild",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.662,
+   "lods": [
+    {
+     "level": 0,
+     "file": "wild.glb.gz",
+     "tris": 384,
+     "verts": 488,
+     "bytes": 244563,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/wild-l1.glb.gz",
+     "tris": 216,
+     "verts": 266,
+     "bytes": 165514,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/wild-l2.glb.gz",
+     "tris": 144,
+     "verts": 188,
+     "bytes": 107776,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/wild-l3.glb.gz",
+     "tris": 132,
+     "verts": 174,
+     "bytes": 69075,
+     "screen": 0
+    }
+   ]
+  },
+  "wild_fishes": {
+   "pack": "wild",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.384,
+   "lods": [
+    {
+     "level": 0,
+     "file": "wild.glb.gz",
+     "tris": 1184,
+     "verts": 1568,
+     "bytes": 244563,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/wild-l1.glb.gz",
+     "tris": 600,
+     "verts": 846,
+     "bytes": 165514,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/wild-l2.glb.gz",
+     "tris": 324,
+     "verts": 434,
+     "bytes": 107776,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/wild-l3.glb.gz",
+     "tris": 226,
+     "verts": 327,
+     "bytes": 69075,
+     "screen": 0
+    }
+   ]
+  },
+  "wild_flock": {
+   "pack": "wild",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.659,
+   "lods": [
+    {
+     "level": 0,
+     "file": "wild.glb.gz",
+     "tris": 1874,
+     "verts": 2826,
+     "bytes": 244563,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/wild-l1.glb.gz",
+     "tris": 936,
+     "verts": 1107,
+     "bytes": 165514,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/wild-l2.glb.gz",
+     "tris": 374,
+     "verts": 561,
+     "bytes": 107776,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/wild-l3.glb.gz",
+     "tris": 112,
+     "verts": 191,
+     "bytes": 69075,
+     "screen": 0
+    }
+   ]
+  },
+  "wild_gaur": {
+   "pack": "wild",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 1.411,
+   "lods": [
+    {
+     "level": 0,
+     "file": "wild.glb.gz",
+     "tris": 802,
+     "verts": 948,
+     "bytes": 244563,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/wild-l1.glb.gz",
+     "tris": 400,
+     "verts": 623,
+     "bytes": 165514,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/wild-l2.glb.gz",
+     "tris": 228,
+     "verts": 438,
+     "bytes": 107776,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/wild-l3.glb.gz",
+     "tris": 156,
+     "verts": 328,
+     "bytes": 69075,
+     "screen": 0
+    }
+   ]
+  },
+  "wild_gibbon": {
+   "pack": "wild",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.837,
+   "lods": [
+    {
+     "level": 0,
+     "file": "wild.glb.gz",
+     "tris": 576,
+     "verts": 564,
+     "bytes": 244563,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/wild-l1.glb.gz",
+     "tris": 288,
+     "verts": 420,
+     "bytes": 165514,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/wild-l2.glb.gz",
+     "tris": 168,
+     "verts": 309,
+     "bytes": 107776,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/wild-l3.glb.gz",
+     "tris": 84,
+     "verts": 159,
+     "bytes": 69075,
+     "screen": 0
+    }
+   ]
+  },
+  "wild_green_turtle": {
+   "pack": "wild",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.633,
+   "lods": [
+    {
+     "level": 0,
+     "file": "wild.glb.gz",
+     "tris": 528,
+     "verts": 585,
+     "bytes": 244563,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/wild-l1.glb.gz",
+     "tris": 264,
+     "verts": 281,
+     "bytes": 165514,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/wild-l2.glb.gz",
+     "tris": 168,
+     "verts": 229,
+     "bytes": 107776,
+     "screen": 0.04
+    }
+   ]
+  },
+  "wild_hatinh_langur": {
+   "pack": "wild",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.672,
+   "lods": [
+    {
+     "level": 0,
+     "file": "wild.glb.gz",
+     "tris": 664,
+     "verts": 794,
+     "bytes": 244563,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/wild-l1.glb.gz",
+     "tris": 332,
+     "verts": 549,
+     "bytes": 165514,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/wild-l2.glb.gz",
+     "tris": 264,
+     "verts": 473,
+     "bytes": 107776,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/wild-l3.glb.gz",
+     "tris": 204,
+     "verts": 353,
+     "bytes": 69075,
+     "screen": 0
+    }
+   ]
+  },
+  "wild_hawksbill": {
+   "pack": "wild",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.576,
+   "lods": [
+    {
+     "level": 0,
+     "file": "wild.glb.gz",
+     "tris": 536,
+     "verts": 605,
+     "bytes": 244563,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/wild-l1.glb.gz",
+     "tris": 268,
+     "verts": 292,
+     "bytes": 165514,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/wild-l2.glb.gz",
+     "tris": 180,
+     "verts": 236,
+     "bytes": 107776,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/wild-l3.glb.gz",
+     "tris": 168,
+     "verts": 228,
+     "bytes": 69075,
+     "screen": 0
+    }
+   ]
+  },
+  "wild_heron": {
+   "pack": "wild",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.544,
+   "lods": [
+    {
+     "level": 0,
+     "file": "wild.glb.gz",
+     "tris": 402,
+     "verts": 608,
+     "bytes": 244563,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/wild-l1.glb.gz",
+     "tris": 228,
+     "verts": 338,
+     "bytes": 165514,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/wild-l2.glb.gz",
+     "tris": 180,
+     "verts": 245,
+     "bytes": 107776,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/wild-l3.glb.gz",
+     "tris": 108,
+     "verts": 166,
+     "bytes": 69075,
+     "screen": 0
+    }
+   ]
+  },
+  "wild_hornbill": {
+   "pack": "wild",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.742,
+   "lods": [
+    {
+     "level": 0,
+     "file": "wild.glb.gz",
+     "tris": 414,
+     "verts": 496,
+     "bytes": 244563,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/wild-l1.glb.gz",
+     "tris": 206,
+     "verts": 320,
+     "bytes": 165514,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/wild-l2.glb.gz",
+     "tris": 168,
+     "verts": 286,
+     "bytes": 107776,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/wild-l3.glb.gz",
+     "tris": 132,
+     "verts": 256,
+     "bytes": 69075,
+     "screen": 0
+    }
+   ]
+  },
+  "wild_kite": {
+   "pack": "wild",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.721,
+   "lods": [
+    {
+     "level": 0,
+     "file": "wild.glb.gz",
+     "tris": 164,
+     "verts": 216,
+     "bytes": 244563,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/wild-l1.glb.gz",
+     "tris": 96,
+     "verts": 132,
+     "bytes": 165514,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/wild-l2.glb.gz",
+     "tris": 84,
+     "verts": 120,
+     "bytes": 107776,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/wild-l3.glb.gz",
+     "tris": 72,
+     "verts": 86,
+     "bytes": 69075,
+     "screen": 0
+    }
+   ]
+  },
+  "wild_macaque": {
+   "pack": "wild",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.51,
+   "lods": [
+    {
+     "level": 0,
+     "file": "wild.glb.gz",
+     "tris": 500,
+     "verts": 547,
+     "bytes": 244563,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/wild-l1.glb.gz",
+     "tris": 250,
+     "verts": 373,
+     "bytes": 165514,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/wild-l2.glb.gz",
+     "tris": 156,
+     "verts": 280,
+     "bytes": 107776,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/wild-l3.glb.gz",
+     "tris": 108,
+     "verts": 210,
+     "bytes": 69075,
+     "screen": 0
+    }
+   ]
+  },
+  "wild_nordmann": {
+   "pack": "wild",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.154,
+   "lods": [
+    {
+     "level": 0,
+     "file": "wild.glb.gz",
+     "tris": 254,
+     "verts": 382,
+     "bytes": 244563,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/wild-l1.glb.gz",
+     "tris": 168,
+     "verts": 219,
+     "bytes": 165514,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/wild-l2.glb.gz",
+     "tris": 144,
+     "verts": 160,
+     "bytes": 107776,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/wild-l3.glb.gz",
+     "tris": 72,
+     "verts": 111,
+     "bytes": 69075,
+     "screen": 0
+    }
+   ]
+  },
+  "wild_otter": {
+   "pack": "wild",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.623,
+   "lods": [
+    {
+     "level": 0,
+     "file": "wild.glb.gz",
+     "tris": 420,
+     "verts": 599,
+     "bytes": 244563,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/wild-l1.glb.gz",
+     "tris": 210,
+     "verts": 318,
+     "bytes": 165514,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/wild-l2.glb.gz",
+     "tris": 156,
+     "verts": 259,
+     "bytes": 107776,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/wild-l3.glb.gz",
+     "tris": 96,
+     "verts": 162,
+     "bytes": 69075,
+     "screen": 0
+    }
+   ]
+  },
+  "wild_pelican": {
+   "pack": "wild",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.794,
+   "lods": [
+    {
+     "level": 0,
+     "file": "wild.glb.gz",
+     "tris": 540,
+     "verts": 742,
+     "bytes": 244563,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/wild-l1.glb.gz",
+     "tris": 270,
+     "verts": 334,
+     "bytes": 165514,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/wild-l2.glb.gz",
+     "tris": 204,
+     "verts": 286,
+     "bytes": 107776,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/wild-l3.glb.gz",
+     "tris": 120,
+     "verts": 181,
+     "bytes": 69075,
+     "screen": 0
+    }
+   ]
+  },
+  "wild_reef_fish": {
+   "pack": "wild",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.508,
+   "lods": [
+    {
+     "level": 0,
+     "file": "wild.glb.gz",
+     "tris": 1464,
+     "verts": 1980,
+     "bytes": 244563,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/wild-l1.glb.gz",
+     "tris": 732,
+     "verts": 988,
+     "bytes": 165514,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/wild-l2.glb.gz",
+     "tris": 432,
+     "verts": 708,
+     "bytes": 107776,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/wild-l3.glb.gz",
+     "tris": 214,
+     "verts": 359,
+     "bytes": 69075,
+     "screen": 0
+    }
+   ]
+  },
+  "wild_rs_douc": {
+   "pack": "wild",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.674,
+   "lods": [
+    {
+     "level": 0,
+     "file": "wild.glb.gz",
+     "tris": 686,
+     "verts": 755,
+     "bytes": 244563,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/wild-l1.glb.gz",
+     "tris": 342,
+     "verts": 563,
+     "bytes": 165514,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/wild-l2.glb.gz",
+     "tris": 252,
+     "verts": 476,
+     "bytes": 107776,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/wild-l3.glb.gz",
+     "tris": 204,
+     "verts": 369,
+     "bytes": 69075,
+     "screen": 0
+    }
+   ]
+  },
+  "wild_saola": {
+   "pack": "wild",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.88,
+   "lods": [
+    {
+     "level": 0,
+     "file": "wild.glb.gz",
+     "tris": 818,
+     "verts": 929,
+     "bytes": 244563,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/wild-l1.glb.gz",
+     "tris": 408,
+     "verts": 639,
+     "bytes": 165514,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/wild-l2.glb.gz",
+     "tris": 204,
+     "verts": 363,
+     "bytes": 107776,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/wild-l3.glb.gz",
+     "tris": 156,
+     "verts": 266,
+     "bytes": 69075,
+     "screen": 0
+    }
+   ]
+  },
+  "wild_sarus_crane": {
+   "pack": "wild",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.882,
+   "lods": [
+    {
+     "level": 0,
+     "file": "wild.glb.gz",
+     "tris": 430,
+     "verts": 552,
+     "bytes": 244563,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/wild-l1.glb.gz",
+     "tris": 214,
+     "verts": 294,
+     "bytes": 165514,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/wild-l2.glb.gz",
+     "tris": 180,
+     "verts": 260,
+     "bytes": 107776,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/wild-l3.glb.gz",
+     "tris": 108,
+     "verts": 158,
+     "bytes": 69075,
+     "screen": 0
+    }
+   ]
+  },
+  "wild_sb_sandpiper": {
+   "pack": "wild",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.072,
+   "lods": [
+    {
+     "level": 0,
+     "file": "wild.glb.gz",
+     "tris": 278,
+     "verts": 420,
+     "bytes": 244563,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/wild-l1.glb.gz",
+     "tris": 180,
+     "verts": 225,
+     "bytes": 165514,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/wild-l2.glb.gz",
+     "tris": 156,
+     "verts": 175,
+     "bytes": 107776,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/wild-l3.glb.gz",
+     "tris": 72,
+     "verts": 110,
+     "bytes": 69075,
+     "screen": 0
+    }
+   ]
+  },
+  "wild_siamese_croc": {
+   "pack": "wild",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 1.532,
+   "lods": [
+    {
+     "level": 0,
+     "file": "wild.glb.gz",
+     "tris": 684,
+     "verts": 1014,
+     "bytes": 244563,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/wild-l1.glb.gz",
+     "tris": 342,
+     "verts": 556,
+     "bytes": 165514,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/wild-l2.glb.gz",
+     "tris": 136,
+     "verts": 233,
+     "bytes": 107776,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/wild-l3.glb.gz",
+     "tris": 96,
+     "verts": 169,
+     "bytes": 69075,
+     "screen": 0
+    }
+   ]
+  },
+  "wild_snub_monkey": {
+   "pack": "wild",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.649,
+   "lods": [
+    {
+     "level": 0,
+     "file": "wild.glb.gz",
+     "tris": 626,
+     "verts": 722,
+     "bytes": 244563,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/wild-l1.glb.gz",
+     "tris": 312,
+     "verts": 509,
+     "bytes": 165514,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/wild-l2.glb.gz",
+     "tris": 228,
+     "verts": 418,
+     "bytes": 107776,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/wild-l3.glb.gz",
+     "tris": 180,
+     "verts": 331,
+     "bytes": 69075,
+     "screen": 0
+    }
+   ]
+  },
+  "wild_stork": {
+   "pack": "wild",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.53,
+   "lods": [
+    {
+     "level": 0,
+     "file": "wild.glb.gz",
+     "tris": 380,
+     "verts": 500,
+     "bytes": 244563,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/wild-l1.glb.gz",
+     "tris": 216,
+     "verts": 258,
+     "bytes": 165514,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/wild-l2.glb.gz",
+     "tris": 192,
+     "verts": 238,
+     "bytes": 107776,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/wild-l3.glb.gz",
+     "tris": 118,
+     "verts": 184,
+     "bytes": 69075,
+     "screen": 0
+    }
+   ]
+  },
+  "wild_swallow_flock": {
+   "pack": "wild",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 1.486,
+   "lods": [
+    {
+     "level": 0,
+     "file": "wild.glb.gz",
+     "tris": 816,
+     "verts": 1092,
+     "bytes": 244563,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/wild-l1.glb.gz",
+     "tris": 408,
+     "verts": 504,
+     "bytes": 165514,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/wild-l2.glb.gz",
+     "tris": 162,
+     "verts": 280,
+     "bytes": 107776,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/wild-l3.glb.gz",
+     "tris": 16,
+     "verts": 26,
+     "bytes": 69075,
+     "screen": 0
+    }
+   ]
+  },
+  "wild_swift_flock": {
+   "pack": "wild",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 1.676,
+   "lods": [
+    {
+     "level": 0,
+     "file": "wild.glb.gz",
+     "tris": 812,
+     "verts": 1022,
+     "bytes": 244563,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/wild-l1.glb.gz",
+     "tris": 406,
+     "verts": 434,
+     "bytes": 165514,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/wild-l2.glb.gz",
+     "tris": 20,
+     "verts": 30,
+     "bytes": 107776,
+     "screen": 0.04
+    }
+   ]
+  }
+ }
+}

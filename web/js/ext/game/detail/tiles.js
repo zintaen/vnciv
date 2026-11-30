@@ -9,7 +9,8 @@
 import { openArchive, gunzip } from "../../h3/pmtiles.js";
 import { fitScene } from "../world/streets.js";
 import { furniture } from "../world/place.js";
-import { createSpace, widthOf } from "../../../core/space.js";
+import { createSpace, widthOf, lanesOn } from "../../../core/space.js";
+import { decodeRoads } from "../../../core/roads.js";
 import { rng, hashStr } from "../../../core/util.js";
 
 export const M_PER_UNIT = 200;
@@ -102,7 +103,7 @@ export function clipRows(rows, box, hole = null, stitch = { n: 0, max: 0 }) {
     let cur = null;
     const flush = () => { if (cur && cur.length >= 5) out.push(cur); cur = null; };
     const put = (x, y) => {
-      if (!cur) { cur = [row[0], x, y]; if (row.w != null) cur.w = row.w; if (row.room != null) cur.room = row.room; return; }
+      if (!cur) { cur = [row[0], x, y]; if (row.w != null) cur.w = row.w; if (row.room != null) cur.room = row.room; if (row.ln) cur.ln = row.ln; return; }
       if (cur.at(-2) !== x || cur.at(-1) !== y) cur.push(x, y);
     };
     for (let i = 1; i + 3 < row.length; i += 2) {
@@ -165,11 +166,13 @@ export function plan(T, { hole: hole0 = null, clsAt = null, phone = false } = {}
   // between one's own and the other's the same way, so never both are kept
   const gx = (T.map?.x || 0) * M_PER_UNIT, gy = -(T.map?.y || 0) * M_PER_UNIT, gk = (r) => Math.round((r[3] + gy) * 10) * 1e9 + Math.round((r[2] + gx) * 10);
   const C = { half_m: H, roads: T.roads || [], buildings: T.buildings || [], buildings_ms: ms0.slice().sort((a, b) => gk(a) - gk(b)), water: T.water || [], land: T.land || [], holes: true, rivers: T.rivers || [], rail: T.rail || [] };
+  if (T.core?.ways) try { C.coreRoads = decodeRoads(T.core); } catch { /* an older tile without its ways: class widths */ }
   const fit = fitScene(C);
   const space = createSpace({ ...C, buildings: fit.buildings, buildings_ms: fit.buildings_ms }, { roads: fit.roads });
   const own = new Set(ms0.slice(0, nm));
   const keep = (r) => { const [x, y] = mid(r); return Math.abs(x) <= H && Math.abs(y) <= H && !inBox(hole, x, y); };
   const buildings = fit.buildings.slice(0, nb).filter(keep), ms = fit.buildings_ms.filter((r) => own.has(r) && keep(r));
+  for (const r of fit.roads) if (r[0] <= 3) r.ln = lanesOn(fit.edges?.get(r.src), r[0], widthOf(r)); // (lanes drawn: world.js markings)
   const box = [-H, -H, H, H], roads = clipRows(fit.roads, box, hole, stitch);
   const seed = hashStr(`st:${T.z}/${T.x}/${T.y}`);
   const fu = furniture({ half_m: H }, roads, space, rng(seed), phone), out = (p) => !inBox(hole, p[0], p[1]);
@@ -202,7 +205,7 @@ export function shiftDoc(doc, f, dy) {
 
 /** A plan as a worker posts it (structured clone keeps no array properties: the pieces' widths go apart). */
 export function packPlan(p) {
-  return { T: { z: p.T.z, x: p.T.x, y: p.T.y, half_m: p.T.half_m, map: p.T.map }, half: p.half, roads: p.roads, w: p.roads.map((r) => r.w ?? null),
+  return { T: { z: p.T.z, x: p.T.x, y: p.T.y, half_m: p.T.half_m, map: p.T.map }, half: p.half, roads: p.roads, w: p.roads.map((r) => r.w ?? null), ln: p.roads.map((r) => r.ln ?? null),
     buildings: p.buildings, ms: p.ms, all: p.all, furniture: p.furniture, trees: p.trees, look: p.look, core: p.core, stats: p.stats, stitch: p.stitch };
 }
 /** One tile planned from a message {x, y, hole, cls (land-use classes of its 100 m cells, rows from the north), phone}
@@ -214,4 +217,4 @@ export async function planTile(m) {
   return packPlan(plan(T, { hole: m.hole, phone: m.phone, clsAt: cls ? (x, y) => cls[Math.floor((H - y) / 100) * N + Math.floor((x + H) / 100)] ?? null : null }));
 }
 /** packPlan's inverse (no space: hitGrid makes the collision grid when it is first asked). */
-export function unpackPlan(o) { o.roads.forEach((r, i) => { if (o.w[i] != null) r.w = o.w[i]; }); return o; }
+export function unpackPlan(o) { o.roads.forEach((r, i) => { if (o.w[i] != null) r.w = o.w[i]; if (o.ln?.[i]) r.ln = o.ln[i]; }); return o; }

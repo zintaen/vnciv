@@ -11,14 +11,14 @@ import {
   BufferAttribute, BufferGeometry, CylinderGeometry, Group, IcosahedronGeometry, InstancedMesh, Mesh, MeshLambertMaterial, Color, DoubleSide, BoxGeometry,
 } from "../../../vendor/three/three.module.js";
 import { geo, ROAD, WALK, KERB, facade, roofTex, holed, merge, M, tmpM, tmpQ, tmpS, tmpP, UP } from "../world/materials.js";
-import { buildings as geomBuildings, ribbons, MAT, roadIndex } from "../geom.js";
+import { buildings as geomBuildings, ribbons, markings, MAT, roadIndex } from "../geom.js";
 import { pathOf, along, lookTags } from "../logic.js";
 import * as D from "./tiles.js";
 import { DET, MAXR, setMaskFrame } from "./mask.js";
 import { detailWorker } from "./spawn.js";
 import { decodeRoads } from "../../../core/roads.js";
 import { buildGraph } from "../../../core/graph.js";
-import { polyGrid } from "../../../core/space.js";
+import { polyGrid, surfaceOf, PAVE, SIDEWALK } from "../../../core/space.js";
 import { createSharedSim } from "../../../core/simclient.js";
 import { free, hashStr } from "../../../core/util.js";
 
@@ -116,7 +116,8 @@ export function createDetail(o) {
     };
     const lift = (x, y) => gr(x, y) + LIFT, g = new Group(), mats = tileMats();
     g.position.set(ox, 0, -oy);
-    e.g = g; e.mats = mats;
+    e.g = g; e.mats = mats; e.lift = lift;
+    const sf = (x, y) => (e.surf ??= surfaceOf(p.roads, lift, { width: D.widthOf, off: () => -LIFT }))(x, y); // (poles, lamps and street trees stand on the sidewalk as drawn)
     yield "ground";
     // streets: sidewalk band, kerb, carriageway, markings (the scenes' widths and colours)
     const st = (c, row) => ({ ...(ROAD[Math.min(c, 5)] || ROAD[4]), ...(c === 6 ? { c: ROAD[4].c } : {}), w: D.widthOf(row) });
@@ -124,18 +125,12 @@ export function createDetail(o) {
     const RS = phone ? 150 : 400; // (road rows a slice)
     for (let i = 0; i < p.roads.length; i += RS) {
       const rs = p.roads.slice(i, i + RS);
-      add(ribbons(rs, (c, row) => (c >= 5 ? null : { w: D.widthOf(row) + (c <= 1 ? 7 : 4.5), c: WALK, lift: 0.14 }), lift), mats.layer.walk); yield "walk";
-      add(ribbons(rs, (c, row) => (c >= 5 ? null : { w: D.widthOf(row) + 0.7, c: KERB, lift: 0.16 }), lift), mats.layer.kerb); yield "kerb";
-      add(ribbons(rs, (c, row) => ({ ...st(c, row), lift: 0.2 + (6 - c) * 0.004 }), lift), mats.layer.road); yield "road";
+      add(ribbons(rs, (c, row) => (c >= 5 ? null : { w: D.widthOf(row) + SIDEWALK(c), c: WALK, lift: PAVE.walk }), lift), mats.layer.walk); yield "walk";
+      add(ribbons(rs, (c, row) => (c >= 5 ? null : { w: D.widthOf(row) + 0.7, c: KERB, lift: PAVE.kerb }), lift), mats.layer.kerb); yield "kerb";
+      add(ribbons(rs, (c, row) => ({ ...st(c, row), lift: PAVE.road(c) }), lift), mats.layer.road); yield "road";
     }
     yield "dashes";
-    const dash = [];
-    for (const row of p.roads) {
-      if (row[0] > 3) continue;
-      const P = pathOf(row, 1), solid = row[0] <= 1;
-      for (let d = 2; d + 3 < P.len; d += solid ? 3 : 7) { const a = along(P, d, [0, 0, 0]), b = along(P, d + 3, [0, 0, 0]); dash.push([row[0], a[0], a[1], b[0], b[1]]); }
-    }
-    add(ribbons(dash, (c) => (c <= 1 ? { w: 0.25, c: "#f3d36b", lift: 0.24 } : { w: 0.18, c: "#f1efe6", lift: 0.24 }), lift), mats.layer.mark); yield "marks";
+    add(markings(p.roads, (row) => row.ln || [1, 1], lift), mats.layer.mark); yield "marks";
     // buildings: OSM footprints, then the ML ones the fit kept (heights: OSM, Microsoft, the GHSL cell, else the
     // style's guess), a slice of rows at a time, merged into one mesh
     const rows = p.buildings.concat(p.ms), parts = [], bopt = { tags: lookTags(p.look), roadD: roadIndex(p.roads), detail: !phone, blocks: false };
@@ -162,9 +157,9 @@ export function createDetail(o) {
     const trees = [[], [], []];
     for (const [x, y, k] of p.furniture.trees) trees[k % 3].push([x, y]);
     for (const [x, y, k] of p.trees) trees[k].push([x, y]);
-    for (const [k, list] of trees.entries()) { inst(things.trees[k], list, ([x, y]) => tmpM.compose(tmpP.set(x, gr(x, y), -y), tmpQ.setFromAxisAngle(UP, x * 7.1 + y), tmpS.setScalar(0.85 + ((x * 13 + y * 7) % 1 + 1) % 1 * 0.3))); yield "trees"; }
-    inst(things.pole, p.furniture.poles, ([x, y, hd]) => tmpM.compose(tmpP.set(x, gr(x, y), -y), tmpQ.setFromAxisAngle(UP, hd - Math.PI / 2), tmpS.set(1, 1, 1)));
-    inst(things.lamp, p.furniture.lamps, ([x, y, hd, sd]) => tmpM.compose(tmpP.set(x, gr(x, y), -y), tmpQ.setFromAxisAngle(UP, Math.atan2(-Math.sin(hd) * sd, -Math.cos(hd) * sd)), tmpS.set(1, 1, 1)));
+    for (const [k, list] of trees.entries()) { inst(things.trees[k], list, ([x, y]) => tmpM.compose(tmpP.set(x, sf(x, y), -y), tmpQ.setFromAxisAngle(UP, x * 7.1 + y), tmpS.setScalar(0.85 + ((x * 13 + y * 7) % 1 + 1) % 1 * 0.3))); yield "trees"; }
+    inst(things.pole, p.furniture.poles, ([x, y, hd]) => tmpM.compose(tmpP.set(x, sf(x, y), -y), tmpQ.setFromAxisAngle(UP, hd - Math.PI / 2), tmpS.set(1, 1, 1)));
+    inst(things.lamp, p.furniture.lamps, ([x, y, hd, sd]) => tmpM.compose(tmpP.set(x, sf(x, y), -y), tmpQ.setFromAxisAngle(UP, Math.atan2(-Math.sin(hd) * sd, -Math.cos(hd) * sd)), tmpS.set(1, 1, 1)));
     root.add(g);
     e.born = now();
     p.buildings = p.ms = null; // (drawn: the collision keeps p.all)
@@ -276,6 +271,17 @@ export function createDetail(o) {
     if (wl != null) for (const e of tiles.values()) if (e.mats) for (const k2 of [MAT.SHOP, MAT.PLAIN, MAT.HOUSE, MAT.APT, MAT.GLASS]) e.mats.fac[k2].emissiveIntensity = wl;
   }
   const at = (X, Y, r = 0) => { const out = []; for (const e of tiles.values()) if (e.plan && e.died == null && Math.abs(X - e.ox) <= e.H + r && Math.abs(Y - e.oy) <= e.H + r) out.push(e); return out; };
+  /** The height a foot or a wheel stands on at scene point (x, y) on a drawn street tile (core/space.js surfaceOf over
+   *  its ribbons, as steps() draws them: LIFT over the terrain; off them the terrain), else null (no tile drawn there). */
+  function surface(x, y) {
+    const [X, Y] = F().toM(x, y);
+    for (const e of at(X, Y)) {
+      if (!e.lift) continue;
+      e.surf ??= surfaceOf(e.plan.roads, e.lift, { width: D.widthOf, off: () => -LIFT });
+      return e.surf(X - e.ox, Y - e.oy);
+    }
+    return null;
+  }
   /** A street tile's building (mapped, ML kept, or a neighbour's) within r of scene point (x, y). */
   function hit(x, y, r = 0.4) {
     const [X, Y] = F().toM(x, y);
@@ -332,5 +338,5 @@ export function createDetail(o) {
     rtex.dispose(); things.pole.dispose(); things.lamp.dispose(); things.trees.forEach((t) => t.dispose());
     root.removeFromParent();
   }
-  return { update, hit, nearRoad, agents, dispose, stats, root, get count() { return tiles.size; } };
+  return { update, hit, nearRoad, agents, surface, dispose, stats, root, get count() { return tiles.size; } };
 }

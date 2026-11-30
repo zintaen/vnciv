@@ -15,7 +15,7 @@ import { loadChars, loadChar, character, vehicle, mount, dismount, Crowd } from 
 import { buildGraph } from "./drive/roads.js";
 import { lightAt } from "../../core/graph.js";
 import { pedSignals } from "./world/place.js";
-import { loadRoads } from "../../core/roads.js";
+import { loadRoads, decodeRoads } from "../../core/roads.js";
 import { createSharedSim } from "../../core/simclient.js";
 import { createVehicle, stepVehicle, planParked, nearestParked, enter as enterParked, exit as exitParked, KINDS } from "./drive/vehicle.js";
 import { makePersona } from "./npc/persona.js";
@@ -80,7 +80,7 @@ export function createLive(S) {
     const idle = globalThis.requestIdleCallback ? (f) => requestIdleCallback(f, { timeout: 1500 }) : (f) => setTimeout(f, 50);
     // the world core's OSM road graph (one-way streets, turn restrictions, mapped lights, maxspeed) for the roads the
     // scene draws (classes 0–4); the scene's own rows when the file is missing
-    const core = await loadRoads(C.id, { base: new URL("data/core/roads/", document.baseURI).href, keep: (cls) => cls <= 4 });
+    const core = C.coreRoads ? decodeRoads(C.coreRoads.doc, (cls) => cls <= 4) : await loadRoads(C.id, { base: new URL("data/core/roads/", document.baseURI).href, keep: (cls) => cls <= 4 }); // (the scene's file, fetched once by mode.js)
     if (my !== gen) return;
     idle(() => {
       if (my !== gen) return;
@@ -150,8 +150,8 @@ export function createLive(S) {
         m.persona = p; members.set(w.i, m);
       }
       if (talk?.i === w.i) { // the local stops, turns to the player, talks
-        m.x = talk.x; m.z = -talk.y; m.y = world.ground(talk.x, talk.y); m.yaw = Math.atan2(S.px - talk.x, -(S.py - talk.y)); m.speed = 0; m.clip = "talk";
-      } else { m.x = w.x; m.y = world.ground(w.x, w.y); m.z = -w.y; m.yaw = w.h + Math.PI / 2; m.speed = w.v; m.clip = null; }
+        m.x = talk.x; m.z = -talk.y; m.y = world.surface(talk.x, talk.y); m.yaw = Math.atan2(S.px - talk.x, -(S.py - talk.y)); m.speed = 0; m.clip = "talk";
+      } else { m.x = w.x; m.y = world.surface(w.x, w.y); m.z = -w.y; m.yaw = w.h + Math.PI / 2; m.speed = w.v; m.clip = null; }
       ws.push(w);
     }
     crowd.update(dt, eye);
@@ -168,7 +168,7 @@ export function createLive(S) {
         if (!obj) return;
         s = { obj, kind: p.kind }; shown.set(p.id, s); world.scene.add(obj.object);
       }
-      s.obj.object.position.set(p.x, world.ground(p.x, p.y), -p.y); s.obj.object.rotation.set(0, p.h + Math.PI / 2, 0);
+      s.obj.object.position.set(p.x, world.surface(p.x, p.y), -p.y); s.obj.object.rotation.set(0, p.h + Math.PI / 2, 0);
     }
   }
 
@@ -221,7 +221,7 @@ export function createLive(S) {
     o.position.set(st.x, gy ?? ground(st.x, st.y), -st.y);
     o.rotation.set(0, st.h + Math.PI / 2, KINDS[st.kind].bike ? st.lean : 0);
   }
-  let ground = (x, y) => world.ground(x, y);
+  let ground = (x, y) => world.surface(x, y); // (world.js surface: on the carriageway, the kerb or the sidewalk as drawn)
   /** One driving step (input from vehicle.keyInput / touchInput) → events. */
   function drive(dt, input, opts = {}) {
     if (!car) return [];

@@ -23,7 +23,8 @@ import { rng } from "../web/js/core/util.js";
 import { buildings as geomBuildings, roadIndex } from "../web/js/ext/game/geom.js";
 import { furniture, frontProps, stalls, hk, FRONT_R } from "../web/js/ext/game/world/place.js";
 import { fitScene } from "../web/js/ext/game/world/streets.js";
-import { simChecks, spawnChecks } from "./validate_sim.mjs";
+import { simChecks, spawnChecks, feetChecker } from "./validate_sim.mjs";
+import { heightAt as terrainAt } from "../web/js/ext/game/logic.js";
 
 const WEB = fileURLToPath(new URL("../web/", import.meta.url));
 const BASE = "http://127.0.0.1:8765/";
@@ -147,7 +148,7 @@ function legacyFront(o, sp, roadD) {
 import * as GEOM from "../web/js/ext/game/geom.js";
 
 async function scene(C0, core) {
-  const C = args.includes("--legacy") ? C0 : { ...C0, ...fitScene(C0) }, rows = C.roads, sp = createSpace(C, { roads: rows });
+  const C = args.includes("--legacy") ? C0 : { ...C0, ...fitScene({ ...C0, coreRoads: core }) }, rows = C.roads, sp = createSpace(C, { roads: rows }); // (the 3D's widths: the world core's lanes and width tags)
   const allB = (C.buildings || []).concat(C.buildings_ms || []);
   const out = { id: C.id, buildings: allB.length, roads: rows.length };
   out.bRoad = polysInto(allB, 2, sp.road);
@@ -165,7 +166,10 @@ async function scene(C0, core) {
   out.props = pointChecks([...f.trees.map(([x, y]) => [x, y, 0.3, "tree"]), ...f.poles.map(([x, y]) => [x, y, 0.2, "pole"]), ...f.lamps.map(([x, y]) => [x, y, 0.15, "lamp"]),
     ...front, ...(args.includes("--legacy") ? (C.markets || []).flatMap((m) => [0, 1, 2, 3, 4, 5, 6, 7].map((i) => [m.x + Math.cos((i / 8) * 6.283) * 8, m.y + Math.sin((i / 8) * 6.283) * 8])) : stalls(C, sp)).map(([x, y]) => [x, y, 0.9, "stall"])], sp, {});
   out.props.water -= f.lamps.filter(([x, y]) => sp.wet(x, y)).length; // (lamps light bridges)
-  if (!args.includes("--no-sim")) Object.assign(out, await spawnChecks(C, core, rows, sp, kit), simChecks(C, core, rows, sp, args));
+  // feet: every placed agent on the surface the 3D draws (world.js ground0 for the terrain, as the scene does)
+  const ter = C.terrain, relief = ter?.z?.length ? Math.max(...ter.z) - Math.min(...ter.z) : 0, zb = ter?.z?.length ? Math.min(...ter.z) : 0;
+  const fk = feetChecker(rows, { ground: relief > 15 ? (x, y) => terrainAt(ter, half, x, y) - zb : () => 0, drawn: (c) => c <= 5, polys: [[C.parks, 0.05], [C.land, 0.16]], half });
+  if (!args.includes("--no-sim")) { Object.assign(out, await spawnChecks(C, core, rows, sp, kit, fk.add), simChecks(C, core, rows, sp, args)); out.feet = fk.result(); }
   return out;
 }
 
@@ -291,18 +295,22 @@ async function streets(man) {
     o.props += pts.length; o.pRoad += pc.road; o.pBuilding += pc.building; o.pWater += pc.water;
     for (const [x, y, , w] of pts) if (w !== "lamp" && sp.wet(x, y)) (o.pWaterBy ||= {})[w] = (o.pWaterBy[w] || 0) + 1;
     for (const w of pc.worst) o.worst.push({ tile: `${cx}/${cy}`, ...w });
+    const fk = feetChecker(roads, { ground: () => 0.35, width: D.widthOf, base: -0.35, half: H }); // (detail/draw.js: the street layer LIFT over flat terrain here)
+    for (const [x, y, , w] of pts) if (w !== "land tree") fk.add(w, x, y);
     if (centre?.p.core && !args.includes("--no-sim")) { // the centre tile's shared sim, as the 3D opens it
       const g = buildGraph([], { half: H, core: decodeRoads(centre.p.core, (c) => c <= 4) }), ws = createWorldSim(g, { scene: `st:${cx}/${cy}` });
       ws.advance(T0);
       const over = new Set(decodeRoads(centre.p.core).edges.filter((e) => e.flags & 24).map((e) => e.osm));
       for (const a of ws.agents) {
         if (Math.max(Math.abs(a.x), Math.abs(a.y)) > H) continue; // (drawn only inside its tile)
-        o.agents++;
+        o.agents++; fk.add("vehicle", a.x, a.y);
         const e = ws.sim?.agents?.find((q) => q.id === a.id % 1e5)?.e;
         if (sp.hit(a.x, a.y, a.group === "bike" ? 0.35 : 0.9)) { o.vInBuilding++; o.worst.push({ what: "vehicle", why: "building", tile: `${cx}/${cy}`, x: Math.round(a.x), y: Math.round(a.y) }); }
         if (!e?.layer && !over.has(e?.osm) && sp.wet(a.x, a.y)) { o.vInWater++; o.worst.push({ what: "vehicle", why: "water", tile: `${cx}/${cy}`, x: Math.round(a.x), y: Math.round(a.y) }); }
       }
     }
+    const fr = fk.result(); o.feet = (o.feet || 0) + fr.n; o.feetLow = (o.feetLow || 0) + fr.low; o.feetHigh = (o.feetHigh || 0) + fr.high;
+    for (const w of fr.worst.slice(0, 2)) o.worst.push({ why: "feet", tile: `${cx}/${cy}`, ...w });
     if (o.worst.length > n0 + 20) o.worst.length = n0 + 20;
   }
   o.km = Math.round(o.km);
@@ -369,7 +377,7 @@ for (const c of man.cities) {
   r.ms = Math.round(performance.now() - t0);
   res.scenes.push(r);
   console.error(`${c.id}: bRoad ${r.bRoad.n} bRail ${r.bRail.n} bWater ${r.bWater.n} bB ${r.bB.n} props ${r.props.road}/${r.props.building}/${r.props.water}` +
-    (r.spawn ? ` spawn ${JSON.stringify(r.spawn.counts)}` : "") + (r.sim ? ` sim ${JSON.stringify(r.sim.counts)}` : "") + ` (${r.ms} ms)`);
+    (r.spawn ? ` spawn ${JSON.stringify(r.spawn.counts)}` : "") + (r.feet ? ` feet ${r.feet.n}/${r.feet.low}/${r.feet.high}` : "") + (r.sim ? ` sim ${JSON.stringify(r.sim.counts)}` : "") + ` (${r.ms} ms)`);
 }
 if (!args.includes("--no-country") && !only && !args.includes("--only-streets")) res.country = await country(man);
 if (res.country) console.error(`country: ${JSON.stringify({ ...res.country, worst: undefined })}`);

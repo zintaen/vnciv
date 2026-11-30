@@ -102,7 +102,8 @@ DYNAMIC = re.compile(r"""import\(\s*["'](\.[^"']+)["']\s*\)""")
 
 
 # lazy chunks: loaded on demand inside a feature, after its first use (counted apart, LAZY_CHUNK, not in the feature)
-LAZY = {"js/ext/game/detail/draw.js": "C14 street detail: when the player nears the scene square's edge"}
+LAZY = {"js/ext/game/detail/draw.js": "C14 street detail: when the player nears the scene square's edge",
+        "js/ext/game/world/signs.js": "street-name plates and QCVN 41 signs: once the scene is built"}
 LAZY_CHUNK = 40  # kB each: its own modules + those of the worker it starts not already fetched (detail/: 14 kB; the
 #   built worker bundle, tools/build.py, is 34 kB gzipped with its share of three.core, measured 2026-11-30)
 

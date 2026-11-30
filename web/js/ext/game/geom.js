@@ -3,6 +3,7 @@
 import { ShapeUtils, Vector2 } from "../../vendor/three/three.core.js";
 import { heightOf, ringArea, heightAt, obb, styleOf, pathOf, along, lookKey, lookStyle, lookRoof } from "./logic.js";
 import { free } from "../../core/util.js";
+import { ROAD_W, PAVE } from "../../core/space.js";
 
 export const hex3 = (h) => [parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255];
 // G1 "sa bàn tí hon": warm paints for nhà ống fronts (lime washes, pastel paints), plaster for sides, concrete and glass
@@ -495,3 +496,35 @@ export function zebraSpots(roads, width) {
   return out;
 }
 export { heightAt };
+
+/** A copy of a line row [cls, x0, y0, …] shifted o metres to its left (rails either side of a track). */
+export function offsetRow(row, o) {
+  const out = [row[0]];
+  for (let i = 1; i + 1 < row.length; i += 2) {
+    const a = i > 1 ? i - 2 : i, b = i + 2 < row.length ? i + 2 : i;
+    const dx = row[b] - row[a], dy = row[b + 1] - row[a + 1], L = Math.hypot(dx, dy) || 1;
+    out.push(row[i] - (dy / L) * o, row[i + 1] + (dx / L) * o);
+  }
+  return out;
+}
+/** Lane markings on the fitted pieces [cls, x0, y0, …] (w: drawn width) of classes 0–3 at least 5 m wide (residential
+ *  streets and lanes go unmarked), after QCVN 41:2019 (illustrative): a two-way street's centre line yellow, dashed
+ *  (vạch 1.1) or solid on classes 0–1 (1.2), white dashed lines between lanes of one direction (2.1); a one-way street
+ *  only the white lines. lanes(row) → [forward, backward] (core/space.js lanesOn: driving on the right, the backward
+ *  lanes on the row's left). */
+export function markings(rows, lanes, ground = () => 0) {
+  const out = [], YEL = 0, WHITE = 1;
+  for (const row of rows) {
+    const c = row[0], w = row.w ?? ROAD_W[c];
+    if (c > 3 || w < 5) continue;
+    const [f, b] = lanes(row), n = f + b;
+    for (let k = 1; k < n; k++) {
+      const o = w / 2 - (k * w) / n, centre = b > 0 && f > 0 && k === b, line = o ? offsetRow(row, o) : row; // (o: to the row's left)
+      const solid = centre && c <= 1, dash = 3, gap = centre ? 3 : 4, kind = centre ? YEL : WHITE;
+      if (solid) { out.push([kind, ...line.slice(1)]); continue; }
+      const p = pathOf(line, 1);
+      for (let d = 2; d + dash < p.len; d += dash + gap) { const a = along(p, d, [0, 0, 0]), e = along(p, d + dash, [0, 0, 0]); out.push([kind, a[0], a[1], e[0], e[1]]); }
+    }
+  }
+  return ribbons(out, (k) => (k === YEL ? { w: 0.18, c: "#f3d36b", lift: PAVE.mark } : { w: 0.14, c: "#f1efe6", lift: PAVE.mark }), ground);
+}

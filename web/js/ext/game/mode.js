@@ -15,6 +15,7 @@ import * as K from "./cities.js";
 import { EMBED } from "../../app/embed.js";
 import { WALK, RUN, createLive } from "./live.js";
 import { touchInput, toYaw, KINDS as VKINDS } from "./drive/vehicle.js";
+import { loadRoads } from "../../core/roads.js";
 import { worldAt, loadClockDocs, vnHour, rainLevel, freshWeather, STAGE_COLOR } from "../../core/clock.js";
 import { travel } from "./mode/travel.js";
 import { injectCss } from "./mode/css.js";
@@ -229,7 +230,8 @@ class Session {
     const kit = Promise.all([kitA, lmReg, import("./landmarks.js")]).then(([A, reg, LM]) => A.scenePlan(id, LM.buildModels(reg?.landmarks.filter((r) => r.scene === id && r.tier !== "C") || [])))
       .then(async (p) => { late = p.late; return (await kitA).loadKit(p.first); }).catch((e) => console.warn("game: no asset kit", e));
     let look = null, sched = [null, null]; // (sched: the timetables: trains and ferries on them; offline = none)
-    try { [C, , look, sched] = await Promise.all([K.loadCity(id, { prefer: this.entry(id)?.fallback ? "json" : "archive" }), kit, K.loadLook(id), Promise.all([K.loadTransit().catch(() => null), K.loadTravel().catch(() => null)])]); C = { ...C, look, lmRows: (await lmReg)?.landmarks.filter((r) => r.scene === id && r.tier !== "C") || [] }; } catch (err) { // the site's own copy first: one request, no archive round trips
+    let coreRoads = null; // (the world core's OSM roads: lanes and widths for the drawn streets, plates and signs; none = class widths)
+    try { [C, , look, sched, coreRoads] = await Promise.all([K.loadCity(id, { prefer: this.entry(id)?.fallback ? "json" : "archive" }), kit, K.loadLook(id), Promise.all([K.loadTransit().catch(() => null), K.loadTravel().catch(() => null)]), loadRoads(id, { base: new URL("data/core/roads/", document.baseURI).href })]); C = { ...C, look, coreRoads, lmRows: (await lmReg)?.landmarks.filter((r) => r.scene === id && r.tier !== "C") || [] }; } catch (err) { // the site's own copy first: one request, no archive round trips
       console.warn("game: scene", id, err);
       if (S !== this) return false;
       this.toast(t("This city could not load. Check the connection and try again."));
@@ -456,7 +458,7 @@ class Session {
       if (!this.arriving) for (const e of this.live.drive(dt, touchInput({ stickX: ix, gas: Math.max(0, iy), brake: Math.max(0, -iy), honk: k.has("honk") }))) if (e.type === "honk") this.bubble("me", "📯");
       this.px = car.st.x; this.py = car.st.y; this.ph = toYaw(car.st.h);
       if (Math.abs(car.st.v) > 2) this.yaw += wrapA(this.ph - this.yaw) * Math.min(1, dt * 1.5); // the camera swings in behind
-      g = this.world.ground(this.px, this.py);
+      g = this.world.surface(this.px, this.py);
       this.speedHud(car.st);
     } else {
       if (!this.arriving) s = L.step(this.px, this.py, [ix, iy], this.yaw, run ? RUN : WALK, dt, this.stream?.detail ? Infinity : this.C.half_m); // (C14: on past the square, on the street tiles and the country layer's ground)
@@ -464,7 +466,7 @@ class Session {
         [this.px, this.py] = L.slide(this.px, this.py, s[0], s[1], this.world.block.hit);
         this.ph = s[2];
       }
-      g = this.world.ground(this.px, this.py);
+      g = this.world.surface(this.px, this.py);
       this.me.position.set(this.px, g, -this.py);
       this.me.rotation.y = Math.PI - this.ph;
       this.speedHud(null);
@@ -480,7 +482,7 @@ class Session {
     for (const p of this.peers.values()) {
       if (!p.g) continue;
       p.cx += (p.x - p.cx) * Math.min(1, dt * 6); p.cy += (p.y - p.cy) * Math.min(1, dt * 6);
-      const pg = this.world.ground(p.cx, p.cy);
+      const pg = this.world.surface(p.cx, p.cy);
       p.g.position.set(p.cx, pg, -p.cy); p.g.rotation.y = Math.PI - p.r;
       p.g.userData.anim?.(dt, Math.hypot(p.x - p.cx, p.y - p.cy) > 0.3 ? 1 : 0, Math.hypot(p.x - p.cx, p.y - p.cy) > 3);
       p.lab.position.set(p.cx, pg + 2.6, -p.cy);

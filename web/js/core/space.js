@@ -175,3 +175,68 @@ export function createSpace(C, { roads = C.roads || [], reuse = null } = {}) {
 // (sea scene: the ground is sea, islands are land)
 // (holes: the land rings are islands in the water polygons, C14's street tiles; the scenes' land only counts at sea)
 const wetOf = (water, land, rivers, sea, holes = false) => (x, y) => ((water.inside(x, y) >= 0 && !(holes && land.inside(x, y) >= 0)) || rivers.clear(x, y, 1) < 0) !== (sea && land.inside(x, y) < 0);
+
+// --- the surface agents stand on ----------------------------------------------------------------------------------
+/** The paved layers the street ribbons draw over the ground (m above it; geom.js ribbons, flat, later ones on top):
+ *  the sidewalk band (classes 0–4: the carriageway + SIDEWALK[c] m), the kerb line (+ 0.7 m), the carriageway (each
+ *  class its own lift so crossing streets do not z-fight) and the markings. world.js and detail/draw.js draw with
+ *  these; every agent stands on surfaceOf() of them. */
+export const PAVE = { walk: 0.14, kerb: 0.16, road: (c) => 0.2 + (6 - Math.min(c, 6)) * 0.004, mark: 0.24 };
+export const SIDEWALK = (c) => (c <= 1 ? 7 : c <= 4 ? 4.5 : 0);
+
+/** surfaceOf(rows, ground, {width, drawn, off}) → (x, y) → the height (m) a foot or a wheel stands on at (x, y): the
+ *  highest street ribbon covering it, as ribbons() draws it (each segment a quad whose ends overlap 0.6 half-width,
+ *  its height linear between ground() at the segment's ends + the layer's PAVE lift; `ground` already carries any
+ *  raised bridge deck), else ground(x, y) + off(x, y) (the bare ground, a park, the street layer's terrain).
+ *  width(row): the drawn carriageway width (default widthOf); drawn(cls): is the class drawn at all. */
+export function surfaceOf(rows, ground, { width = widthOf, drawn = () => true, off = () => 0 } = {}) {
+  const grid = segGrid(rows, (r) => (drawn(r[0]) ? (width(r) + SIDEWALK(r[0])) / 2 : 0));
+  const hit = (u, v, L, hw) => v <= hw && u >= -0.6 * hw && u <= L + 0.6 * hw;
+  return (x, y) => {
+    let best = -Infinity;
+    grid.visit(x, y, 0, (s) => {
+      const ax = s[0], ay = s[1], bx = s[2], by = s[3], row = rows[s[5]], c = row[0], w = width(row), dx = bx - ax, dy = by - ay, L = Math.sqrt(dx * dx + dy * dy);
+      if (L < 0.01) return;
+      const u = ((x - ax) * dx + (y - ay) * dy) / L, v = Math.abs((x - ax) * dy - (y - ay) * dx) / L;
+      const lift = hit(u, v, L, w / 2) ? PAVE.road(c) : c >= 5 ? -1 : hit(u, v, L, (w + 0.7) / 2) ? PAVE.kerb : hit(u, v, L, (w + SIDEWALK(c)) / 2) ? PAVE.walk : -1;
+      if (lift < 0) return;
+      const t = Math.max(0, Math.min(1, u / L)), h = ground(ax, ay) * (1 - t) + ground(bx, by) * t + lift;
+      if (h > best) best = h;
+    });
+    return best > -Infinity ? best : ground(x, y) + off(x, y);
+  };
+}
+
+/** The drawn carriageway width (m) of a world-core edge (core/roads.js decodeRoads): its OSM width tag (2–40 m); else
+ *  its lanes (both directions; a one-way road only its own) × LANE_W; else the class width (ROAD_W, a two-way street)
+ *  or, on a one-way edge, ONEWAY of it (one carriageway of a dual road, a one-way street in the old quarters). The
+ *  lane width and the shares are illustrative (stated in DATA_CONTRACTS "Role-play streets"). */
+export const LANE_W = 3.25, ONEWAY = 0.6;
+export function edgeWidth(e) {
+  if (e.width >= 2 && e.width <= 40) return e.width;
+  const lanes = e.oneway ? (e.oneway > 0 ? e.lanesF : e.lanesB) : e.lanesF + e.lanesB;
+  if (lanes > 0) return Math.min(lanes, 8) * LANE_W;
+  const w = ROAD_W[Math.min(e.cls, 7)] ?? 4;
+  return e.oneway ? Math.max(3, Math.round(w * ONEWAY * 4) / 4) : w;
+}
+/** The world-core edge under each row [cls, x0, y0, …]: → Map(row → edge) for the rows whose middle segment's midpoint
+ *  lies on an edge of the same class (within 2 m); the rest have none (class widths and rules). */
+export function rowEdges(rows, edges) {
+  const g = segGrid(edges.map((e) => { const r = [e.cls]; for (let i = 0; i < e.pts.length; i++) r.push(e.pts[i]); r.e = e; return r; }), () => 0.01), out = new Map();
+  for (const r of rows) {
+    if (r.length < 5) continue;
+    const i = 1 + 2 * Math.floor((r.length - 3) / 4), mx = (r[i] + r[i + 2]) / 2, my = (r[i + 1] + r[i + 3]) / 2;
+    const n = g.nearest(mx, my, 3);
+    if (n && n.d <= 2 && Math.min(n.row.e.cls, 6) === Math.min(r[0], 6)) out.set(r, n.row.e);
+  }
+  return out;
+}
+/** Lanes [forward, backward] of a drawn piece w m wide on edge e (or none): OSM lanes, else the graph's rule (2 a
+ *  direction on classes 0–1, else 1; core/graph.js), a one-way's all forward; trimmed so a lane is ≥ 2.5 m wide. */
+export function lanesOn(e, c, w) {
+  const rule = c <= 1 ? 2 : 1, one = e?.oneway || 0;
+  let f = one < 0 ? 0 : e?.lanesF || rule, b = one > 0 ? 0 : e?.lanesB || rule;
+  if (one < 0) [f, b] = [e.lanesB || rule, 0]; // (a reverse one-way: its lanes run against the row)
+  while (f + b > 1 && w / (f + b) < 2.5) { if (f >= b) f--; else b--; }
+  return [Math.max(f, b ? 0 : 1), b, one];
+}

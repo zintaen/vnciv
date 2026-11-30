@@ -142,7 +142,7 @@ export const travel = {
   /** One cruise step: the vehicle on the leg (local metres of this scene's frame) → the ground height under it. */
   cruiseStep(dt) {
     const cr = this.cruise, st = cr.c.step(dt), [X, Y] = L.toLocal(this.C, st.x, st.y), h = this.C.half_m;
-    let g = Math.abs(X) < h && Math.abs(Y) < h ? this.world.ground(X, Y) : null;
+    let g = Math.abs(X) < h && Math.abs(Y) < h ? this.world.surface(X, Y) : null;
     if (g == null && cr.xyz) { // on the draped road: the nearest of its points ahead (a pointer that only moves on)
       const P = cr.xyz, d = (k) => (P[3 * k] - X) ** 2 + (P[3 * k + 1] - Y) ** 2;
       while (3 * cr.k + 5 < P.length && d(cr.k + 1) <= d(cr.k)) cr.k++;

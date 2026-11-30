@@ -1975,7 +1975,10 @@ copyright}, stats, landmarks: [row]}`, rows by fame (descending):
   junctions (logic.js `extendRow`: the straightest street meeting each end, within 60°). Road rides: the coach and a
   9 m road strip follow the drawn terrain (lifted every 10 m to the tiles' triangles under it and 5 m aside).
 * **Ground plan and placement** (world/streets.js `fitScene`, world/place.js; the same code runs in the validator):
-  a scene road row is cut into ≤ 10 m pieces, each drawn at `w` = the class width (core/space.js ROAD_W) narrowed to
+  a scene road row is cut into ≤ 10 m pieces, each drawn at `w` = its world-core edge's width (core/space.js
+  `edgeWidth`, when `data/core/roads/<scene>.json` is there: the OSM `width` tag 2–40 m, else its lanes — both
+  directions, a one-way's own — × 3.25 m, else the class width, a one-way edge 0.6 of it; illustrative lane width) or
+  else the class width (core/space.js ROAD_W) narrowed to
   what the mapped buildings leave (half-width ≤ distance to the nearest OSM building − 0.4 m, 0.25 m steps); a piece
   where not even 1 m fits (the line runs under or against a building: a passage, or the data's error) is not drawn;
   `room` = metres between the kerb and the nearest house. Outlines overlapping by 0.3–1.5 m (the 1 m simplification;
@@ -1994,6 +1997,32 @@ copyright}, stats, landmarks: [row]}`, rows by fame (descending):
   must be, caps on what is left to the mapped data (2026-11-30: bRail 35 — houses by the tracks of train streets;
   bWater 187 — stilt houses; bB 833 — towers and podiums mapped as two buildings; sim vehicles in a building 185 and
   over unbridged water 211 of 70,084 — the road graph against a mapped wall, causeways, coarse lagoons).
+* **Street surface and markings** (core/space.js `PAVE`, `surfaceOf`; world.js `surface`): the streets are flat ribbons
+  over the ground — sidewalk band (classes 0–4: carriageway + 7 m on classes 0–1, + 4.5 m on 2–4) 0.14 m, kerb line
+  (+ 0.7 m) 0.16 m, carriageway 0.2 + (6 − class) × 0.004 m, markings 0.24 m — over a base plane 0.3 m under the
+  ground (parks 0.05, island land 0.16; the street tiles: 0.35 m over the country terrain). Every foot and wheel — the
+  player, the rigged locals (and their LOD/impostor batches), the f(t) walkers and vehicles, the shared sim's agents,
+  parked and driven vehicles, animals, shop-front things, poles, the plates and signs — stands on `world.surface(x,
+  y)`: the highest ribbon there as drawn (linear between a segment's ends, so on a raised bridge deck too), else the
+  base; off the square the street tile's (`detail.surface`), else the country ground. Kit models are lifted by their
+  kit.json `min[1]` when below 0 (squashed tyres). Validator `feet` (target 0): sim / f(t) / parked vehicles and
+  walkers > 3 cm under or > 10 cm over the top of the ribbon triangles (geom.js `ribbons`), in every scene and the
+  street-tile blocks; regress "feet on the drawn street" checks the live figures. Lane markings (geom.js `markings`,
+  after QCVN 41:2019, illustrative): pieces of classes 0–3 at least 5 m wide; a two-way street's centre line yellow,
+  dashed (vạch 1.1) or solid on classes 0–1 (1.2); white dashed lane lines (2.1) between the lanes of a direction;
+  a one-way street only the white lines; lanes from the world core (`lanesOn`: OSM lanes, else the graph's rule,
+  trimmed to ≥ 2.5 m lanes in the fitted width).
+* **Street-name plates and signs** (world/signs.js, from `data/core/roads/<scene>.json` `plates` and `signs`): the kit's
+  `sign_street` (names ≤ 24 characters) or `sign_post_plate` (two lines) with the OSM name in upper case on its
+  `plates.face` (a CanvasTexture, white on QCVN 41 guide blue), two boards back to back across the street, just past
+  its kerb (1 m out from the fitted carriageway; moved 0.6 m further or 0.5 m nearer, else left out, when that spot is
+  on a carriageway, in a building or water). Signs: P.102 `sign_noentry`, other P `sign_prohibit` (P.127 with its
+  value, P.123a/b and P.124a with their arrow drawn on the face), W `sign_warn`, R `sign_mandatory`, I
+  `sign_indicate`; S, DP and IE not drawn. A sign at a road end faces whoever enters there on their right; a turn ban
+  stands on the approaching driver's right; an OSM sign node goes to the kerb on the right of its road's direction.
+  Within 140 m (phone 70 m) the models go through the kit's instancing (LOD, view wedge); the faces of the nearest 16
+  (phone 6) within 70 m (40 m) are drawn, textures cached (48). The nature pack (136 kB) is fetched on the first
+  approach to one. `world.stats.signs` = {spots, near, faces}.
 * **Movers** (world/place.js): sidewalk walkers turn back on the same sidewalk; a quarter of the local walkers cross
   at a zebra (geom.js `zebraSpots`, drawn on the scene rows at their narrowest fitted width): along one sidewalk, a
   wait at the kerb (6–25 s, illustrative: not read from the signals), across, along the other sidewalk and back; all

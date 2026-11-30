@@ -9,6 +9,7 @@ import { cellOf, cellCentre } from "./net.js";
 import * as P from "../../../../worker/presence.js";
 import { rideSeconds, CAP_KMH } from "./ride.js";
 import { isExpressway, orient, createCruise, minRealS } from "./drive/cruise.js";
+import { registered } from "./registry.js";
 
 // walking: brisk 2.5 m/s, running 5 m/s (3D-4); the gait follows the speed, feet planted (chars.js gaitClip)
 assert.equal(WALK, 2.5); assert.equal(RUN, 5);
@@ -19,6 +20,9 @@ assert.ok(ST.needSelect(null, 0, 0, 0, "walk"));
 const last = { x: 0, y: 0, at: 0, how: "walk" };
 assert.ok(!ST.needSelect(last, 1, 1, 100, "walk"), "walking: by distance only");
 assert.ok(ST.needSelect(last, 5, 0, 1, "walk")); assert.ok(ST.needSelect(last, 0, 0, 1, "fast"), "a new way of travel");
+// the stream's tile systems (systems/tile-*.js, loaded by stream.js through the generated systems/index.js), by order
+assert.deepEqual(registered("tile").map((e) => [e.id, e.order]), [["ground", 10], ["lines", 20], ["life", 30], ["trees", 40], ["houses", 50]]);
+assert.ok(registered("tile").every((e) => typeof e.build === "function"));
 assert.equal(ST.ringFor(true, "walk"), ST.RINGS.phone); assert.equal(ST.ringFor(true, "fast").split7, 0, "fast on a phone: z7/z5 only (G5c)");
 const sg = ST.stripGeo([[[[0, 0, 0], [10, 0, 0], [20, 0, 5]], 4, 0]]).attributes.normal.array;
 assert.ok(sg[1] > 0.99 && sg[4] > 0.99, "a strip (road, rail, river) faces up: not culled");

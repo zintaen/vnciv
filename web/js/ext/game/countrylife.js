@@ -380,7 +380,7 @@ export function planTile(t, env, { ms = Date.now(), phone = false, near = null, 
             }
             if (L.domain === "vessel") { // (real3: boats on a canal's water, along it, a little off its centre line)
               const off = hw * 0.25 * side_, id = choose(kinds(env, "vessel", L.prefixes, ctxAt(x, y, L.landcover)), hash(li, i, k, 35));
-              if (id) put(id, x - uy * off, y + ux * off, { yaw: heading, cat: "water", z: Math.max(0, heightIn(t, x - uy * off, y + ux * off)) + 0.3 }); // (on the drawn water strip: stream.js LINE lifts rivers and canals 0.3 m)
+              if (id) put(id, x - uy * off, y + ux * off, { yaw: heading, cat: "water", z: Math.max(0, heightIn(t, x - uy * off, y + ux * off)) + 0.3 }); // (on the drawn water strip: systems/tile-lines.js LINE lifts rivers and canals 0.3 m)
               continue;
             }
             const off = (hw + (L.near === "canal" ? -1.5 : 3)) * side_, px = x - uy * off, py = y + ux * off;

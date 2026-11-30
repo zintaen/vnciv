@@ -8,7 +8,7 @@
 //   crafts at work: no switch of its own: while ext/geo's "Craft villages" switch is on, the 48 villages of
 //            livelihood.json (the same OSM places) get an artisan at work close in, by the plan's illustrative hours.
 import { t } from "../../i18n.js";
-import { NEAR_RPX } from "./plan.js";
+export const NEAR_RPX = 30; // px a hex: the close zoom (plan.js re-exports it)
 
 export function install(app) {
   if (!app.motion?.register || !app.ui?.addMapToggle) return;

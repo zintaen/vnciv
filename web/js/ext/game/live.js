@@ -21,7 +21,7 @@ import { createVehicle, stepVehicle, planParked, nearestParked, enter as enterPa
 import { makePersona } from "./npc/persona.js";
 import { decodeLook, LOOK } from "./logic.js";
 import { hashStr as hash } from "../../core/util.js";
-import { createLife } from "./life3d.js";
+const LIFE3D = () => import("./life3d.js"); // (life at places: a lazy chunk with core/life and core/entities, fetched with the scene's data)
 
 // m/s: a brisk city walk and a run (3D-4: 1.4 / 3.8, the clips' own speeds, felt slow at a block a minute); the figure
 // keeps its feet planted at any speed (chars.js gaitClip: the clip and its timeScale follow the speed given)
@@ -85,9 +85,10 @@ export function createLive(S) {
       renderer: w.renderer?.isWebGLRenderer ? w.renderer : null, cell: phone ? [32, 64] : [48, 96] }); // (impostors beyond lod2R; WebGPU: LOD2 meshes)
     w.cutCrowd(FAR);
     const get = (f) => fetch(new URL(`data/${f}`, document.baseURI)).then((r) => (r.ok ? r.json() : null)).catch(() => null);
-    [vehmix, schools] = await Promise.all([vehmix ?? get("vehmix.json"), schools ?? get("schools.json")]);
+    let L3;
+    [vehmix, schools, L3] = await Promise.all([vehmix ?? get("vehmix.json"), schools ?? get("schools.json"), LIFE3D().catch((e) => console.warn("life3d: not loaded", e))]);
     if (my !== gen) return;
-    life = createLife({ world: w, C, crowd, phone, vehmix, schools }); // (core/life: groups at the parks, lakes, markets, pagodas and shop fronts)
+    life = L3?.createLife({ world: w, C, crowd, phone, vehmix, schools }); // (core/life: groups at the parks, lakes, markets, pagodas and shop fronts)
     const idle = globalThis.requestIdleCallback ? (f) => requestIdleCallback(f, { timeout: 1500 }) : (f) => setTimeout(f, 50);
     // the world core's OSM road graph (one-way streets, turn restrictions, mapped lights, maxspeed) for the roads the
     // scene draws (classes 0–4); the scene's own rows when the file is missing

@@ -20,14 +20,13 @@ import { LM_NIGHT, modelMesh, modelExtras, shapeMesh, lightTick } from "./lmdraw
 import { getAsset, kitMaterial, kitPatch, kitPlaces, lodEntry, lodFull, lodPatch, kitInfo, packOf, loadPack, needLevel, levelDone, onLevels } from "./assets.js"; // the GLB kit (G1.5 assets stream); every use keeps a procedural fallback
 import { rng, pathOf, planVehicles, roadEnds, vehicleAt, animalAt, STROLL, heightAt, decodeLook, LOOK, along, blocker, lookTags } from "./logic.js";
 import { VEH, PAL, SHIRTS, mixFor, pick, agentPaint } from "../street/mix.js";
-import { stepRound } from "../../core/life.js";
 
 import { ROAD, GROUND, WATER, PARK, WALK, KERB, tmpM, tmpQ, tmpS, tmpP, UP, tmpE, aE, out3, geo, M, merge, NIGHT, tinted, instanced, paint, label, facade, roofTex, noiseTex, COLONIAL_WIKI, FACADE_KIT, HOLE, KITU, holed, blur, groundBake, GB, grounded, TEX, loadTextures, skyDome, waterMat } from "./world/materials.js";
 export { merge, label, groundBake } from "./world/materials.js";
 import { VSIZE, box, wheel, rider, vehicleGeo, CAR_PAINT, BIKE_PAINT, SHIRT, CONTAINER, blob, shadeCrown, treeGeos, lowTrees } from "./world/meshes.js";
 import { HAIR, shade, avatar, preview } from "./world/avatar.js";
 import { fitScene } from "./world/streets.js";
-import { furniture, frontProps, stalls as marketStalls, crowds, sidewalkWalkers, crossingWalkers, walkAt, separate, onZebra, boatPlan, scheduled, scheduledAt, vnMin, buffaloCrossings, stepCrosser, stepWalker, crossing } from "./world/place.js";
+import { furniture, frontProps, stalls as marketStalls, crowds, sidewalkWalkers, crossingWalkers, walkAt, separate, onZebra, boatPlan, scheduled, scheduledAt, vnMin, buffaloCrossings, stepCrosser, stepWalker, crossing, stepRound } from "./world/place.js";
 import { createSpace } from "../../core/space.js";
 import { free, turnTo, WALK_V } from "../../core/util.js";
 import { vnParts, now as clockNow } from "../../core/clock.js";

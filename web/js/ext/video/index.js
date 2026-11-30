@@ -6,7 +6,7 @@
 // The app's state (theme, year, mode, journey shot, camera) is put back after the render.
 import { t, lang } from "../../i18n.js";
 import { esc } from "../../format.js";
-import { renderVideo, pickConfig, FORMATS } from "./render.js";
+const R = () => import("./render.js"); // (the renderer and the MP4 muxer load when a video is made, not at startup)
 import { planFrames, fitScale, fileName, FPS, seriesYears } from "./plan.js";
 
 const VI = lang === "vi";
@@ -233,7 +233,7 @@ export function install(app) {
       const kind = q("input[name=vd-src]:checked")?.value, fmt = q("input[name=vd-fmt]:checked").value;
       if (!kind || busy) return;
       const opt = q("input[name=vd-src]:checked").closest(".vd-row").querySelector(".vd-opt")?.value;
-      const { W, H } = FORMATS[fmt];
+      const { renderVideo, pickConfig, FORMATS } = await R(), { W, H } = FORMATS[fmt];
       if (!(await pickConfig(W, H))) {
         status.textContent = t("This browser cannot make videos: it has no WebCodecs H.264 encoder. Try a recent Chrome, Edge or Safari (16.4 or newer).");
         return;
@@ -299,7 +299,7 @@ export function install(app) {
     embed.before(b);
   }
   injectStyle();
-  app.video = { open, plan: makePlan, render: (plan, fmt, o) => renderVideo(app, plan, fmt, o), fps: FPS };
+  app.video = { open, plan: makePlan, render: (plan, fmt, o) => R().then((m) => m.renderVideo(app, plan, fmt, o)), fps: FPS };
 }
 
 function injectStyle() {

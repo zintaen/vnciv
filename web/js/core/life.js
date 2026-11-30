@@ -221,15 +221,3 @@ export function memberKind(plan, q, j, ctx) {
 export function propsOf(plan, q, ctx) {
   return ACT[q.act].props.map((p, k) => (p[0] === "?" ? pick("prop", { ...ctx, place: null, region: plan.place.region, prefixes: p.slice(1).split("|") }, seedOf(plan.place.id, q.act, q.g, k)) : p)).filter(Boolean);
 }
-
-/** Walkers [x0, y0, x1, y1 …] (P, scene metres) stepped round groups [{x, y, r}] (a group's circle + 0.45 m), each onto
- *  the circle's edge where ok(x, y) (on foot there); others left. The role-play's sidewalk walkers vs life3d's groups. */
-export function stepRound(P, groups, ok = () => true) {
-  for (const g of groups) for (let i = 0; i + 1 < P.length; i += 2) {
-    const dx = P[i] - g.x, dy = P[i + 1] - g.y, d = Math.hypot(dx, dy), r = g.r + 0.45;
-    if (d >= r || d < 1e-6) continue;
-    const nx = g.x + (dx / d) * r, ny = g.y + (dy / d) * r;
-    if (ok(nx, ny)) { P[i] = nx; P[i + 1] = ny; }
-  }
-  return P;
-}

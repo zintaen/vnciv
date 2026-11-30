@@ -4,11 +4,11 @@
 // (boats, cyclos, vendors, stalls) through street/atlas.js drawSprite, ours here.
 import { drawSprite as drawMain } from "../street/atlas.js";
 import { viaModel } from "../twofive/hook.js";
-import { MODELS } from "../twofive/models.js";
+import { R_MODELS } from "../twofive/kinds.js";
 
 /** Always true (the models come from the 2.5D layer). */
 export const regionsReady = () => true;
-export const hasKind = (id) => !!MODELS.r[id];
+export const hasKind = (id) => !!R_MODELS[id];
 
 const drawOwn = (ctx, id, v, dx, dy, t, x, y, unit) => viaModel("r", ctx, id, v, dx, dy, x, y, unit, t);
 

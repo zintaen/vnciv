@@ -98,4 +98,6 @@ export function neededAssets(D, existingSprites, existingKit) {
 }
 
 // LOD in hex radius css px (R = 25 map units = 5 km), as the wildlife layer
-export const MID_RPX = 6, NEAR_RPX = 30;
+export const MID_RPX = 6;
+import { NEAR_RPX } from "./index.js"; // (the switch's own module holds it: plan.js loads with the layer)
+export { NEAR_RPX };

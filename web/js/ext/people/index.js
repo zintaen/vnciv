@@ -40,7 +40,7 @@ import { marketLevel, floatingLevel, fieldLevel, rush, WORK, festivalsOn, eraOf,
 import { farAmount, glowSprite } from "../flows/pulse.js";
 import { LOOKS, LOOK_IDS, LOOK_S, LOOK_PAL, lookFor, weatherGrid, weatherAt, exerciseLevel } from "../street/mix.js";
 import { atlasReady, spriteQueue } from "../street/atlas.js";
-import { patternVariant } from "../twofive/models.js";
+import { patternVariant } from "../twofive/kinds.js";
 
 const PERSON_RPX = 8; // hex radius (css px) from which a person is drawn as a person (and can be tapped)
 const DETAIL_RPX = 18; // stalls, flags, sheaves, drying mats

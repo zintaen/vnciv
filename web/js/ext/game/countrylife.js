@@ -13,7 +13,7 @@ import { query, archetype, visualOf, countryRules, slotOf, loadCatalog, loadDoma
 import { regionOf, vehRegionAt } from "../../core/life.js";
 import { riceStage, vnParts } from "../../core/clock.js";
 import { segDist } from "../../core/space.js";
-import { M_PER_UNIT as M } from "./country.js";
+import { M_PER_UNIT as M, hgrid } from "./country.js";
 
 export const RES = 8; // m: the blocked grid's cell
 export const BIT = { road: 1, water: 2, house: 4 };
@@ -171,8 +171,8 @@ const markCircle = (B, x, y, r, bit) => {
 /** Height (m) of a tile at tile-local metres: on the drawn terrain's own triangles (country.js buildTile: each 100 m
  *  cell split along its north-east / south-west diagonal), so a thing set at it touches the ground the player sees. */
 export function heightIn(t, x, y) {
-  const G = t.G, c = G / (t.side * M), fx = Math.min(Math.max(x * c, 0), G - 1e-6), fy = Math.min(Math.max(y * c, 0), G - 1e-6);
-  const i = Math.floor(fx), j = Math.floor(fy), u = fx - i, v = fy - j, P = G + 1, h = t.h;
+  const [h, G] = hgrid(t), c = G / (t.side * M), fx = Math.min(Math.max(x * c, 0), G - 1e-6), fy = Math.min(Math.max(y * c, 0), G - 1e-6); // (the finer grid when in)
+  const i = Math.floor(fx), j = Math.floor(fy), u = fx - i, v = fy - j, P = G + 1;
   const a = h[j * P + i], b = h[j * P + i + 1], cc = h[(j + 1) * P + i], d = h[(j + 1) * P + i + 1];
   return (u + v <= 1 ? a + u * (b - a) + v * (cc - a) : d + (1 - u) * (cc - d) + (1 - v) * (b - d)) / 10;
 }
@@ -219,12 +219,29 @@ export function planTile(t, env, { ms = Date.now(), phone = false, near = null }
   // houses: a regional archetype each (region, town or village, elevation), stamped into the grid first
   const HR = R.houses, hs = t.houses, q = (s / 65535) * M;
   if (hs?.x?.length) for (let k = 0; k < hs.x.length; k++) markCircle(B, hs.x[k] * q, hs.y[k] * q, hs.size[k] * Math.SQRT1_2, BIT.house); // (every footprint first)
+  // real3: a village's centre house (spawn.json houses.centre, e.g. the Tây Nguyên nhà rông): in each cell_m square of
+  // the tile with at least min_houses houses in its regions, the biggest house nearest their middle is that archetype;
+  // it is never a random pick
+  const HC = HR?.centre, centre = new Map(); // house index → id
+  if (HC && hs?.x?.length) {
+    const cells = new Map();
+    for (let k = 0; k < hs.x.length; k++) { const c = `${Math.floor((hs.x[k] * q) / HC.cell_m)},${Math.floor((hs.y[k] * q) / HC.cell_m)}`; (cells.get(c) || cells.set(c, []).get(c)).push(k); }
+    for (const ks of cells.values()) {
+      if (ks.length < HC.min_houses) continue;
+      let mx = 0, my = 0; for (const k of ks) { mx += hs.x[k] * q; my += hs.y[k] * q; } mx /= ks.length; my /= ks.length;
+      if (!HC.regions.includes(regionAt(heightIn(t, mx, my)))) continue;
+      let best = -1, bs = -Infinity;
+      for (const k of ks) { const sc = hs.size[k] * 4 - Math.hypot(hs.x[k] * q - mx, hs.y[k] * q - my); if (sc > bs) { bs = sc; best = k; } }
+      centre.set(best, HC.id);
+    }
+  }
+  const notCentre = (list) => (HC ? list.filter((k) => k.id !== HC.id) : list);
   if (HR && hs?.x?.length) for (let k = 0; k < hs.x.length; k++) {
     const x = hs.x[k] * q, y = hs.y[k] * q, foot = hs.size[k] * Math.SQRT1_2;
     if (!inLife(x, y)) continue;
     const c = clsIn(t, x, y), lc = HR.town_classes.includes(c) ? "town" : heightIn(t, x, y) >= HR.highland_m ? "highland" : HR.landcover;
-    let id = choose(kinds(env, HR.domain, HR.prefixes, ctxAt(x, y, lc)), hash(tz, k, 7, 1));
-    if (!id && lc !== HR.landcover) id = choose(kinds(env, HR.domain, HR.prefixes, ctxAt(x, y, HR.landcover)), hash(tz, k, 7, 2));
+    let id = centre.get(k) || choose(notCentre(kinds(env, HR.domain, HR.prefixes, ctxAt(x, y, lc))), hash(tz, k, 7, 1));
+    if (!id && lc !== HR.landcover) id = choose(notCentre(kinds(env, HR.domain, HR.prefixes, ctxAt(x, y, HR.landcover))), hash(tz, k, 7, 2));
     if (!id) continue;
     // the model inside its own footprint's circle (scaled down to it, up to 1.15), so it reaches no further than the
     // mapped building did; too small a footprint for the model keeps the plain box

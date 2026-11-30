@@ -46,7 +46,7 @@ export function classWeights(doc, region) {
     for (const [k, w] of Object.entries(row)) { if (k === "canopy") continue; const i = keys.indexOf(k === "soil" ? soil : k); if (i >= 0 && i < NL) { W[c * NL + i] += w; s += w; } }
     if (s > 0) for (let i = 0; i < NL; i++) W[c * NL + i] /= s;
   }
-  W.canopy = canopy;
+  W.canopy = canopy; W.rows = doc.regions?.[region]?.rows || null; // (real3: a tree-crop canopy in rows over bare soil)
   return W;
 }
 /**
@@ -134,6 +134,7 @@ const FR = `varying vec4 vLu;\nvarying vec4 vW0;\nvarying vec4 vW1;\nvarying vec
 uniform float uMirror; uniform float uStubble; uniform float uTime; uniform float uTex; uniform float uCover;
 uniform highp sampler2DArray uGA; uniform highp sampler2DArray uGN; uniform vec2 uNear; uniform float uTile[${NL}];
 uniform vec3 uSkyTop; uniform vec3 uSkyHor; uniform vec3 uSun; uniform vec3 uSunC; uniform float uNight;
+uniform float uRows; uniform vec3 uRowSoil;
 vec3 gN; float gR; vec3 gE; float gWet;
 float gh(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float gn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -186,12 +187,27 @@ vec3 paint(vec3 base) {
   float cr0 = gn(p / 6.0) * 0.65 + gn(p / 2.6) * 0.35, crx = gn((p + vec2(1.2, 0.0)) / 6.0) * 0.65 + gn((p + vec2(1.2, 0.0)) / 2.6) * 0.35, crz = gn((p + vec2(0.0, 1.2)) / 6.0) * 0.65 + gn((p + vec2(0.0, 1.2)) / 2.6) * 0.35;
   vec3 forest = base * (0.55 + 0.75 * smoothstep(0.25, 0.75, cr0)) * (0.85 + 0.3 * gn(p / 23.0));
   vec3 crownN = normalize(vec3(-(crx - cr0) * 6.0, 1.0, -(crz - cr0) * 6.0));
+  if (uRows > 0.0) { // (a region's tree crops, ground.json rows: coffee in rows uRows m apart, bare soil between, along each block's axis)
+    vec2 rq = q / uRows; float row = floor(rq.y), ay = abs(fract(rq.y) - 0.5);
+    float w = 0.3 + 0.13 * gn(vec2(rq.x * 2.2, row * 3.1)) - 0.25 * step(0.95, gh(vec2(floor(rq.x * 0.7), row))); // (a lumpy hedge of bushes, a gap now and then)
+    float crown = 1.0 - smoothstep(w, w + 0.07, ay), aa = clamp(1.6 - length(fwidth(rq)) * 2.0, 0.0, 1.0);
+    vec3 bushC = base * (0.34 + 0.26 * gn(vec2(rq.x * 3.0, row)) + 0.22 * (1.0 - ay / max(w, 0.05))); // (rounded: lighter along the hedge's top)
+    forest = mix(uRowSoil * (0.8 + 0.3 * gn(p / 7.0)), bushC, mix(0.6, crown, aa));
+    crownN = normalize(mix(vec3(0.0, 1.0, 0.0), crownN, crown * aa));
+  }
   // terraces on slopes: each band's lower part is its riser (steep, earth), the rest its tread (level, the crop)
   vec2 sd = length(vWN.xz) > 1e-3 ? normalize(vWN.xz) : vec2(0.0);
   float riser = (1.0 - smoothstep(0.0, 0.22, bf)) * terr;
   vec3 stepN = normalize(mix(vec3(0.0, 1.0, 0.0), vec3(sd.x * 1.6, 0.35, sd.y * 1.6), riser));
   vec3 c = base * (1.0 - vLu.x - vLu.y - vLu.z) + rice * vLu.x + field * vLu.y + forest * vLu.z;
   vec3 col = mix(base, c, far);
+  // forest past the crowns' detail (a pixel over ~1 m): stands and gaps of ~30 m, then their mean, a shade darker than
+  // the palette (a closed canopy, not a lawn under scattered trees)
+  float px = length(fwidth(p)), farF = smoothstep(1.0, 4.0, px), aa2 = 1.0 - smoothstep(12.0, 45.0, px);
+  float st = gn(p / 30.0) * 0.7 + gn(p / 11.0) * 0.3, stx = gn((p + vec2(6.0, 0.0)) / 30.0) * 0.7 + gn((p + vec2(6.0, 0.0)) / 11.0) * 0.3, stz = gn((p + vec2(0.0, 6.0)) / 30.0) * 0.7 + gn((p + vec2(0.0, 6.0)) / 11.0) * 0.3;
+  vec3 forFar = uRows > 0.0 ? mix(uRowSoil, base, 0.6) : base * mix(0.78, 0.5 + 0.6 * st, aa2);
+  col = mix(col, forFar, vLu.z * farF);
+  gN = normalize(mix(gN, normalize(gN + vec3(-(stx - st), 0.0, -(stz - st)) * 3.0), vLu.z * farF * aa2));
   // relief in the lighting (both looks): the crowns of a forest, the risers and treads of a terrace
   gN = normalize(mix(gN, mix(gN, crownN, 0.85), vLu.z * far));
   gN = normalize(mix(gN, stepN, (vLu.x + vLu.y) * terr * far));
@@ -244,10 +260,11 @@ vec3 paint(vec3 base) {
   return col;
 }`;
 
-/** Patch a terrain material (MeshLambertMaterial with vertexColors) to paint the ground; geometry needs lu, gw0, gw1. */
-export function groundMaterial(m) {
+/** Patch a terrain material (MeshLambertMaterial with vertexColors) to paint the ground; geometry needs lu, gw0, gw1;
+ *  rows: the region's tree-crop rows ({m, soil}, classWeights W.rows) or null. */
+export function groundMaterial(m, rows = null) {
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, GROUND);
+    Object.assign(s.uniforms, GROUND, { uRows: { value: rows?.m || 0 }, uRowSoil: { value: new Color(rows?.soil || "#000000") } }); // (rows: the tile's region's, classWeights)
     s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\n" + V)
       .replace("#include <project_vertex>", "#include <project_vertex>\nvLu = lu; vW0 = gw0; vW1 = gw1; vWP = (modelMatrix * vec4(transformed, 1.0)).xyz; vWN = normalize(mat3(modelMatrix) * objectNormal);");
     s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\n" + FR)

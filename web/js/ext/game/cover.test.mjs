@@ -37,9 +37,9 @@ assert.ok(!planCover(rules, { ...slope, region: () => "highlands" }, 0, 0, { sta
 assert.equal(pickW([["a", 1], ["b", 3]], 0.1), "a"); assert.equal(pickW([["a", 1], ["b", 3]], 0.9), "b");
 assert.ok(h2(1, 2) >= 0 && h2(1, 2) < 1 && h2(1, 2) === h2(1, 2));
 console.log("cover ok");
-// region overrides: the highlands' tree crops show their red soil between rows (less canopy, basalt)
+// region overrides: the highlands' tree crops show their red soil between rows (canopy painted in rows, basalt)
 const Wh2 = classWeights(doc, "highlands");
-assert.ok(Wh2.canopy[4] < 0.5 && Wd.canopy[4] === 1 && Wh2[4 * 8 + keys.indexOf("basalt")] > 0.3, "highland tree crops: soil between the rows");
+assert.ok(Wh2.rows?.m > 1 && !Wd.rows && Wd.canopy[4] === 1 && Wh2[4 * 8 + keys.indexOf("basalt")] > 0.3, "highland tree crops: soil between the rows");
 console.log("ground regions ok");
 // no wall in front of the eye: within 6 m of the player, no rice taller than 0.6 × 1.6 m (models ≤ 1.05 m at scale 1)
 { const pr = planCover(rules, { cls: () => 2, h: () => 0, region: () => "red_river" }, 0.3, 0.7, { stage: "ripe" });

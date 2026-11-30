@@ -29,10 +29,11 @@ import { frameOf } from "./logic.js";
 
 export const FADE = 0.7; // s
 const M = K.M_PER_UNIT;
-/** Ring settings (map units; country.select: far, split5, split7; trees/houses on z9 within treeRange/houseRange). */
+/** Ring settings (map units; country.select: far, split5, split7; trees/houses on z9 within treeRange/houseRange;
+ *  real3: the finer heights (country.fineHeights, GLO-30) on z9 within fine, at fineCells a side: 25 m desk, 50 m phone). */
 export const RINGS = {
-  desk: { far: 40, split5: 25, split7: 9, treeRange: 12, houseRange: 14 },
-  phone: { far: 16, split5: 10, split7: 5, treeRange: 5, houseRange: 6 },
+  desk: { far: 100, split5: 25, split7: 9, treeRange: 12, houseRange: 14, fine: 6, fineCells: 256 },
+  phone: { far: 16, split5: 10, split7: 5, treeRange: 5, houseRange: 6, fine: 0.3, fineCells: 128 },
   fast: { far: 60, split5: 40, split7: 6, treeRange: 4, houseRange: 4 }, // (desktop: the nearest z9 still, trees and villages along the road)
   fastPhone: { far: 40, split5: 25, split7: 0, treeRange: 0, houseRange: 0 },
   air: { far: 140, split5: 30, split7: 0, treeRange: 0, houseRange: 0 },
@@ -189,12 +190,13 @@ export function createStream(world, o) {
     const geo = new BufferGeometry();
     geo.setAttribute("position", new BufferAttribute(pos, 3)); geo.setAttribute("normal", new BufferAttribute(nor, 3)); geo.setAttribute("color", new BufferAttribute(b.mesh.colors, 3));
     geo.setIndex(new BufferAttribute(b.mesh.indices, 1));
+    let rows = null;
     if (t.cls && gdoc) { // (divworld + real3: the ground painted by its land use and the region's soil, ground.js)
-      const a = groundAttrs(t.cls, t.G, n - (t.G + 1) ** 2, weightsAt(gdoc, x0 + s / 2, y0 + s / 2), gdoc.doc.water_classes);
+      const VG = K.hgrid(t)[1], W = weightsAt(gdoc, x0 + s / 2, y0 + s / 2), a = groundAttrs(K.vertexCls(t), VG, n - (VG + 1) ** 2, W, gdoc.doc.water_classes); rows = W.rows;
       geo.setAttribute("lu", new BufferAttribute(a.lu, 4, true)); geo.setAttribute("gw0", new BufferAttribute(a.w0, 4, true)); geo.setAttribute("gw1", new BufferAttribute(a.w1, 4, true));
       if (t.z === 9 && !gtex) gtex = loadGroundTextures(gdoc, phone).then(() => o.kick?.()); // (the PBR layers: once a near tile is in)
     }
-    const mat = groundMaterial(new MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0 }));
+    const mat = groundMaterial(new MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0 }), rows);
     const terr = new Mesh(geo, mat); terr.receiveShadow = !phone; g.add(terr);
     const out = (X, Y) => !edge || !sq(X + ox, Y + oy);
     // lines: roads, rail, rivers, canals (tunnels hidden)
@@ -239,7 +241,7 @@ export function createStream(world, o) {
     free(b.trees, b.houses); for (const l of b.lines) free(l.pts); // (read: the instances and strips hold what is drawn)
     root.add(g);
     const old = tiles.get(key); if (old) old.died ??= now();
-    tiles.set(key + (old ? "#" + stats.builds : ""), { key, z: t.z, x0, y0, side: s, g, mats, born: now(), died: null, pos, G: t.G, ox, oy, trees: opts.trees, occ: t.meta?.occupied_since || null, cls: t.cls?.slice(), cG: Math.round(Math.sqrt(t.cls?.length || 0)), t: movers.length ? t : null, near: opts.near || null, movers }); // (divworld: the decoded tile only where traffic reads its lines: its line objects are the phone's heap)
+    tiles.set(key + (old ? "#" + stats.builds : ""), { key, z: t.z, x0, y0, side: s, g, mats, born: now(), died: null, pos, G: K.hgrid(t)[1], fine: !!opts.fine, ox, oy, trees: opts.trees, occ: t.meta?.occupied_since || null, cls: t.cls?.slice(), cG: Math.round(Math.sqrt(t.cls?.length || 0)), t: movers.length ? t : null, near: opts.near || null, movers }); // (divworld: the decoded tile only where traffic reads its lines: its line objects are the phone's heap)
     stats.builds++; stats.buildMs += performance.now() - c0;
     if (t.z === 9) cover?.again(); // (real3: the plants on the ground that just came in)
   }
@@ -268,16 +270,18 @@ export function createStream(world, o) {
       // queued tiles no longer selected (the player moved on, a scene switch) are not built: their decoded data goes
       for (let i = queue.length - 1; i >= 0; i--) if (!want.has(queue[i].key)) queue.splice(i, 1);
       await Promise.all(sel.map(async ({ z, x, y, d }) => {
-        const key = `${z}/${x}/${y}`, trees = z === 9 && d < R.treeRange, houses = z === 9 && d < R.houseRange;
+        const key = `${z}/${x}/${y}`, trees = z === 9 && d < R.treeRange, houses = z === 9 && d < R.houseRange, fine = z === 9 && d < (R.fine || 0);
         const have = [...tiles.values()].find((v) => v.key === key && v.died == null && !v.stale);
         const lr = lifeR() / M, life = houses && lr > 0 && d < lr && !deep; // (divworld: the tile holds the player's life zone)
         const moved = life && (!have?.near || Math.hypot(mx - have.near[0], my - have.near[1]) > lr / 2);
-        if (have && (have.trees || !trees) && !moved) return;
+        if (have && (have.trees || !trees) && !moved && have.fine === fine) return;
         const qd = queue.find((q) => q.key === key);
         if (qd) { if (life) qd.opts.near = [mx, my]; return; } // (still waiting: built with the life zone of now)
-        const t = await K.getTile(z, x, y); stats.loads++;
+        let t = await K.getTile(z, x, y); stats.loads++;
         if (!t || dead) return;
-        queue.push({ key, t, opts: { trees, houses, near: life ? [mx, my] : null }, d });
+        const f = fine && await K.fineHeights(x, y).catch(() => null);
+        if (f) t = K.withFine(t, f, Math.min(f.F, R.fineCells));
+        queue.push({ key, t, opts: { trees, houses, fine, near: life ? [mx, my] : null }, d });
       }));
       queue.sort((a, b) => a.d - b.d);
       // retire what is no longer selected once its area is covered by what replaced it (or at once if open sea)
@@ -321,7 +325,7 @@ export function createStream(world, o) {
   // real3: the country's air. Out on the country layer (past the scene square, walking) the haze thins and the view
   // reaches the far ranges (the z7/z5 rings: mountain silhouettes); back in a city, the city's haze. Eased, no pop.
   // AIR[desk|phone] = [fog near, fog far] m; the camera's far plane follows the fog's far.
-  const AIR = { desk: [450, 9000], phone: [160, 2200] };
+  const AIR = { desk: [600, 20000], phone: [160, 2200] }; // (desk: the ranges 10–20 km off read as blue-grey silhouettes, RINGS.desk.far 20 km)
   let air0 = null, airW = null;
   function air(mx, my, how, dt) {
     const sc = W?.scene, cam = W?.camera;

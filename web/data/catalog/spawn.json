@@ -1009,7 +1009,16 @@
     7,
     8
    ],
-   "highland_m": 300
+   "highland_m": 300,
+   "centre": {
+    "id": "building.house.rong",
+    "regions": [
+     "highlands"
+    ],
+    "cell_m": 400,
+    "min_houses": 8,
+    "note": "nhà rông: one communal house per Tây Nguyên village (Ba Na, Xơ Đăng, Gia Rai: the village's tallest roof, at its middle); illustrative: one per 400 m square of 8+ houses"
+   }
   },
   "yard": {
    "domain": "flora",

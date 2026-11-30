@@ -272,7 +272,8 @@
   "game_osm_islands",
   "hdx_cod_ab_vnm",
   "osm_rivers",
-  "natural_earth"
+  "natural_earth",
+  "game_cop_dem_30"
  ],
  "attribution": "free for the general public, attribution required): produced using Copernicus WorldDEM-90 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved",
  "totals": {
@@ -1118,5 +1119,24 @@
     }
    ]
   }
+ },
+ "fine": {
+  "file": "vnciv_fine_a7cfbe2575.pmtiles",
+  "url": "https://tiles.atlasvn.online/vnciv_fine_a7cfbe2575.pmtiles",
+  "dev_url": "dev/country/vnciv_fine_a7cfbe2575.pmtiles",
+  "bytes": 82948384,
+  "sha256": "a7cfbe257503cff56966ef16a07407c95075d1451c74326a8da29c783c38ecfe",
+  "z": 9,
+  "grid": 256,
+  "cells": [
+   "N21E103",
+   "N21E104",
+   "N22E103",
+   "N22E104"
+  ],
+  "tiles": 961,
+  "source": "game_cop_dem_30",
+  "attribution": "produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved",
+  "layout": "\"VCF\u0001\", u8 z, u8 0, u16 FINE_G, u32 x, u32 y, then i16 height_dm [(FINE_G+1)²] (rows from the top) stored as each row's differences (the first value against 0; the client sums them back, wrapping in 16 bits)."
  }
 }

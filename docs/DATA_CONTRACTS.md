@@ -2131,6 +2131,15 @@ and its `data/interim/h3/res9.npz`:
   9,483). z9 tiles cover Vietnam's outline (Hoàng Sa, Trường Sa and the outline's reefs included) and every rail/road
   leg of travel.json; z7/z5 hold their parents. No tile = open sea (draw water at 0 m) or far abroad; the loader cuts a
   missing child from its parent's grid so a cover never has holes. Every tile ≤ 150 kB gzipped (z9 max 132 kB).
+* **Finer heights near the player** (real3, `game_country.py fine [N22E103 …]`, default the northern mountain cells
+  `FINE_CELLS`): Copernicus GLO-30 (`game_cop_dem_30`, the same attribution with WorldDEM-30) at a 25 m grid
+  ((256+1)² heights) for every z9 tile wholly inside the 1° cells read, in its own archive
+  `web/dev/country/vnciv_fine_<sha10>.pmtiles` (4 cells: 961 tiles, ~83 MB; upload it to R2 next to the layer's) and
+  the manifest's `fine` (url, dev_url, grid, cells, layout: `"VCF\x01"`, u8 z, u8 0, u16 grid, u32 x, u32 y, then i16
+  height_dm rows stored as each row's differences). `stream.js` asks for them on the z9 tiles within `RINGS.*.fine`
+  (desk 1.2 km at 25 m, phone 60 m at 50 m); `country.withFine` blends the outer 200 m to the tile's GLO-90 heights
+  (no seam with a neighbour) and every height reader (`tileHeight`, `countrylife.heightIn`, the mesh) reads them.
+  `build` keeps the manifest's `fine`.
 * **Tile** (`encode_tile` / `country.js decodeTile`, little-endian): `"VCT\x01"`, u8 z, u8 G (64), u16 0, u32 x,
   u32 y, u32 nLines, u32 nPts, u32 nHouses, u32 nJson | i16 height_dm[(G+1)²] (rows from the tile's top = north in
   map units) | u8 class[G²] | u8 kind[nLines] | u8 attr[nLines] | u8 flags[nLines] | u32 end[nLines] (cumulative

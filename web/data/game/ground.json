@@ -1,6 +1,7 @@
 {
  "version": 1,
  "about": "The role-play country ground's PBR layers (stream real3): CC0 photo-scanned materials blended per vertex by the country layer's land-use class (country.json classes) and the region's soil, drawn near the camera (fading into the far paint by `near_m`). Textures: tools/ground_textures.py → web/assets/game/tex/ground/. Illustrative surface over the measured land use, not mapped soils.",
+ "license": "Layer weights, soils and paints original to this repository (MIT); the layers' textures are CC0 1.0 (each layer's source)",
  "sizes": {
   "desk": 512,
   "phone": 256
@@ -226,7 +227,7 @@
   "south_east": "basalt"
  },
  "regions": {
-  "rule": "Per vehmix region: class rows that replace the general ones (same keys; `canopy` = how much of the class reads as tree canopy from afar, default 1 for forest classes 4, 5, 12, else 0). Tây Nguyên and the south-east: WorldCover's tree cover there is largely coffee, pepper and rubber in rows on red basalt soil, so the soil shows between the rows (illustrative shares).",
+  "rule": "Per vehmix region: class rows that replace the general ones (same keys; `canopy` = how much of the class reads as tree canopy from afar, default 1 for forest classes 4, 5, 12, else 0). Tây Nguyên and the south-east: WorldCover's tree cover there is largely coffee, pepper and rubber in rows on red basalt soil, so the soil shows between the rows (illustrative shares). `rows` (optional): the region's tree-crop canopy is painted as rows `m` apart over bare soil of colour `soil` (ground.js).",
   "highlands": {
    "classes": {
     "3": {
@@ -234,10 +235,15 @@
      "grass": 0.35
     },
     "4": {
-     "soil": 0.5,
-     "grass": 0.5,
-     "canopy": 0.4
+     "soil": 0.75,
+     "grass": 0.25,
+     "canopy": 1
     }
+   },
+   "rows": {
+    "m": 3.0,
+    "soil": "#7c4631",
+    "note": "Tây Nguyên's tree cover near the towns is mostly coffee (robusta, about 640,000 ha in the Central Highlands; GSO 2023) planted ~3 × 3 m: from afar rows of dark crowns over red basalt soil (illustrative paint; the forests of the ranges read the same here)"
    }
   },
   "south_east": {

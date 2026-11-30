@@ -80,6 +80,20 @@ assert.deepEqual([...C.buildTile(d, origin, { palette: PAL, trees: true }).trees
 for (let k = 0; k < b.trees.length; k += 5) assert.ok([0, 1, 2, 3].includes(b.trees[k + 4]));
 assert.equal(C.buildTile(d, origin, { palette: PAL }).trees.length, 0); // z5: no trees by default
 
+// --- withFine (real3): finer heights, blended to the tile's own at its edges; the mesh and heights read them ---------
+{
+  const F = 16, P = F + 1, fh = new Int16Array(P * P).fill(5000); // a 500 m plateau in GLO-30 over the 4-cell tile d (h 0..440 dm)
+  const t = C.withFine(d, { F, h: fh }, 8, 0.25 * d.side * 200); // (8 cells a side; blend over a quarter of the side)
+  assert.equal(t.F, 8); assert.equal(t.hf.length, 81); assert.equal(t.G, 4); assert.equal(t.cls, d.cls);
+  assert.equal(t.hf[0], d.h[0]); assert.equal(t.hf[80], d.h[24]); // edges: the tile's own (no seam with a neighbour)
+  assert.equal(t.hf[4 * 9 + 4], 5000); // the middle: GLO-30
+  assert.equal(C.tileHeight(t, d.x * d.side + d.side / 2, d.y * d.side + d.side / 2), 500);
+  assert.equal(C.vertexCls(t).length, 64); assert.equal(C.vertexCls(t)[9], d.cls[0]); assert.equal(C.vertexCls(d), d.cls);
+  const bf = C.buildTile(t, origin, { palette: PAL, trees: true });
+  assert.equal(bf.mesh.positions.length, (81 + 32) * 3); assert.equal(bf.mesh.positions[3 * 40 + 2], 500);
+  assert.equal(bf.trees.length, C.buildTile({ ...d, h: d.h }, origin, { palette: PAL, trees: true }).trees.length); // trees per class cell, as before
+}
+
 // --- clearHouses: no house on a drawn road / rail (tunnels excepted) or on a ride way ------------------------------
 {
   const t9 = { z: 9, x: 200, y: 100, side: C.side(9), lines: [

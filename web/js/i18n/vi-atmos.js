@@ -44,4 +44,14 @@ export default {
     "Mô hình cho mưa lớn (từ {mm} mm/giờ trở lên), cỡ mưa của một cơn dông. Các chớp sáng chỉ mang tính minh họa.",
   "wind flow (model wind, illustrative pace)": "gió (theo mô hình, nhịp minh họa)",
   "lightning (illustrative): rain ≥ {mm} mm/h": "sét (minh họa): mưa ≥ {mm} mm/giờ",
+  // round 2 (owner, 2026-11-30): clouds and rain are an effect, the figures a live feed of the Lúc này chip
+  "Clouds and rain (GFS model)": "Mây và mưa (mô hình GFS)",
+  "Clouds and rain (unavailable)": "Mây và mưa (không tải được)",
+  "Clouds and rain (loading…)": "Mây và mưa (đang tải…)",
+  "Clouds and rain now over Vietnam and the sea, from the NOAA GFS weather model (a forecast for this hour, not observations), sampled every 0.5° and updated every 3 hours. NOAA data, public domain.":
+    "Mây và mưa lúc này trên Việt Nam và biển, từ mô hình thời tiết GFS của NOAA (dự báo cho giờ này, không phải quan trắc), lấy mẫu mỗi 0,5° và cập nhật 3 giờ một lần. Dữ liệu NOAA, phạm vi công cộng.",
+  "Temperature and wind (GFS model)": "Nhiệt độ và gió (mô hình GFS)",
+  "Temperatures and wind arrows over Vietnam and the nearby sea once zoomed in, from the NOAA GFS weather model (a forecast for this hour, not observations); point at the map for a point's values. NOAA data, public domain.":
+    "Nhiệt độ và mũi tên gió trên Việt Nam và vùng biển gần khi phóng to, từ mô hình thời tiết GFS của NOAA (dự báo cho giờ này, không phải quan trắc); chỉ vào bản đồ để xem số liệu của một điểm. Dữ liệu NOAA, phạm vi công cộng.",
+  "Weather": "Thời tiết",
 };

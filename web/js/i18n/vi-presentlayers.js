@@ -44,16 +44,4 @@ export default {
   "Storms & earthquakes": "Bão & động đất",
   "Fires seen from space": "Cháy rừng nhìn từ vệ tinh",
   "PM2.5 by month (satellite model)": "PM2.5 theo tháng (mô hình vệ tinh)",
-  "Clouds and rain (GFS model)": "Mây và mưa (mô hình GFS)",
-  "Clouds and rain (unavailable)": "Mây và mưa (không tải được)",
-  "Clouds and rain (loading…)": "Mây và mưa (đang tải…)",
-  "Clouds and rain now over Vietnam and the sea, from the NOAA GFS weather model (a forecast for this hour, not observations), sampled every 0.5° and updated every 3 hours. NOAA data, public domain.":
-    "Mây và mưa lúc này trên Việt Nam và biển, từ mô hình thời tiết GFS của NOAA (dự báo cho giờ này, không phải quan trắc), lấy mẫu mỗi 0,5° và cập nhật 3 giờ một lần. Dữ liệu NOAA, phạm vi công cộng.",
-  "Temperature and wind (GFS model)": "Nhiệt độ và gió (mô hình GFS)",
-  "Temperatures and wind arrows over Vietnam and the nearby sea once zoomed in, from the NOAA GFS weather model (a forecast for this hour, not observations); point at the map for a point's values. NOAA data, public domain.":
-    "Nhiệt độ và mũi tên gió trên Việt Nam và vùng biển gần khi phóng to, từ mô hình thời tiết GFS của NOAA (dự báo cho giờ này, không phải quan trắc); chỉ vào bản đồ để xem số liệu của một điểm. Dữ liệu NOAA, phạm vi công cộng.",
-  "{n} live feeds on": "{n} nguồn trực tiếp đang bật",
-  "Strong earthquake M {mag}: {place}": "Động đất mạnh M {mag}: {place}",
-  "Earthquakes of magnitude {mag} or more in the last {h} hours, from the USGS catalogue. Updated every 3 hours.":
-    "Động đất từ M {mag} trở lên trong {h} giờ qua, theo danh mục của USGS. Cập nhật 3 giờ một lần.",
 };

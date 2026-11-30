@@ -271,7 +271,7 @@ class Session {
       ar = s ? [s.x, s.y] : [this.world.start.x, this.world.start.y];
     }
     const st = ar ? { x: ar[0], y: ar[1], yaw: how.arrive.yaw ?? 0 } : this.save.pos?.city === id ? this.save.pos : this.world.start;
-    [this.px, this.py] = L.freeSpot(st.x, st.y, this.world.block.hit); this.camD = this.dist;
+    [this.px, this.py] = L.freeSpot(st.x, st.y, this.world.block.hit, 1.5); this.camD = this.dist; this.fresh = true; // (a spawn: 1.5 m clear of every wall, kept so until the first step)
     this.yaw = st.yaw; this.ph = this.yaw;
     this.live.onWorld(this.world, C);
     // the rigged figure as soon as the characters load (a failed load is tried again on the next scene, live.js init)
@@ -285,7 +285,7 @@ class Session {
     L.saveSave(globalThis.localStorage, this.save);
     this.$(".gm-city").textContent = this.cityName();
     this._occ = undefined; // the note line is rewritten: occupiedHere() adds the country layer's note again if needed
-    this.$(".gm-note").innerHTML = (C.occupied_since ? `<b>${esc(this.occupiedNote())}</b> · ` : "") + esc(C.occupier_built ? t("Buildings: OpenStreetMap footprints, heights from OSM or the GHSL 100 m average, drawn as plain shapes.") : t("Buildings: OpenStreetMap footprints, heights from OSM or the GHSL 100 m average (pale = no height known). People, vehicles, boats and trains move for illustration, not real traffic.")) + ` © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> (ODbL) · GHSL (CC BY 4.0)${C.buildings_ms?.length || this.stream?.detail ? " · Microsoft Building Footprints (ODbL)" : ""}${C.buildings_ms?.length || this.stream?.detail ? ` · Google Open Buildings (ODbL) · ${esc(t("Street trees, lamps, poles and shop signs: OpenStreetMap where mapped, elsewhere placed by rule for illustration."))}` : ""}`; // (C14: the street tiles draw them off the square; osmfull: their gap fill and things)
+    this.$(".gm-note").innerHTML = (C.occupied_since ? `<b>${esc(this.occupiedNote())}</b> · ` : "") + esc(C.occupier_built ? t("Buildings: OpenStreetMap footprints, heights from OSM or the GHSL 100 m average, drawn as plain shapes.") : t("Buildings: OpenStreetMap footprints, heights from OSM or the GHSL 100 m average (pale = no height known). People, vehicles, boats and trains move for illustration, not real traffic.")) + ` © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> (ODbL) · GHSL (CC BY 4.0)${C.buildings_ms?.length || this.stream?.detail ? " · Microsoft Building Footprints (ODbL)" : ""}${C.buildings_ms?.length || this.stream?.detail ? ` · Google Open Buildings (ODbL) · ${esc(t("Street trees, lamps, poles and shop signs: OpenStreetMap where mapped, elsewhere placed by rule for illustration."))}` : ""}${this.stream?.detail?.stats?.sources?.includes("mapillary_points") ? ' · <a href="https://www.mapillary.com" target="_blank" rel="noopener">Mapillary</a> (CC BY-SA 4.0)' : ""}`; // (C14: the street tiles draw them off the square; osmfull: their gap fill and things)
     this.stream.attribution.then((attr) => { if (attr && this.C === C) this.$(".gm-note").insertAdjacentText("beforeend", ` · ${t("Terrain around the city")}: ${attr.slice(Math.max(0, attr.indexOf("produced using")))}`); });
     this.setDay();
     this.resize();
@@ -469,7 +469,11 @@ class Session {
       if (s && iy > 0 && ix) this.yaw += wrapA(s[2] - this.yaw) * Math.min(1, dt * 2); // forward + a side: the view turns with the walk (keys alone can steer)
       if (s) { // buildings block the way: slide along a wall, or stop (and still turn)
         [this.px, this.py] = L.slide(this.px, this.py, s[0], s[1], this.world.block.hit);
-        this.ph = s[2];
+        this.ph = s[2]; this.fresh = false;
+      } else if ((this.inT = (this.inT || 0) + dt) > 0.5) { // standing still: inside a footprint, or a spawn the street tiles drew walls around? out to the nearest free spot
+        this.inT = 0;
+        const r = this.fresh ? 1.5 : 0.3;
+        if (this.world.block.hit(this.px, this.py, r)) [this.px, this.py] = L.freeSpot(this.px, this.py, this.world.block.hit, r);
       }
       g = this.world.surface(this.px, this.py);
       this.me.position.set(this.px, g, -this.py);
@@ -499,14 +503,22 @@ class Session {
       if (who) b.s.position.set(who.cx, this.world.ground(who.cx, who.cy) + 3.4, -who.cy);
       return true;
     });
-    // camera: third person behind the player; moves in when it would sit inside a building (buildings in between
-    // turn see-through in the shader instead of pulling the camera to and fro)
-    const cp = Math.cos(this.pitch), sp = Math.sin(this.pitch), tx = this.px, ty = g + 1.4, tz = -this.py;
-    const at = (d) => [tx - Math.sin(this.yaw) * d * cp, ty + d * sp, tz + Math.cos(this.yaw) * d * cp];
-    let want = car ? Math.max(this.dist, VKINDS[car.st.kind].bike ? 7 : 10) : this.dist;
-    const [wx, wy, wz] = at(want), B = this.world.block;
-    if (B.ray(wx, -wz, wy - g, wx, -wz, wy - g) === 0) want = Math.max(2.5, want * B.ray(tx, this.py, ty - g, wx, -wz, wy - g) - 0.6);
+    // camera: third person behind the player; the arm stops short of the first building volume on it (scene blocks
+    // and the street tiles' buildings), so the camera is never inside or behind a wall (no persistent dither: the
+    // see-through hole is off, world/materials.js HOLE)
+    const tx = this.px, ty = g + 1.4, tz = -this.py, B = this.world.block, sy = Math.sin(this.yaw), cy = Math.cos(this.yaw);
+    let want = car ? Math.max(this.dist, VKINDS[car.st.kind].bike ? 7 : 10) : this.dist, pit = this.pitch, arm = 1;
+    for (;; pit = Math.min(1.35, pit + 0.15)) { // a wall right behind: the arm rises over the roofs (a steeper look) before it shortens
+      const c = Math.cos(pit) * want;
+      arm = B.ray(tx, this.py, 1.4, tx - sy * c, this.py - cy * c, 1.4 + Math.sin(pit) * want);
+      if (arm * want >= Math.min(want, 6) || pit >= 1.35) break;
+    }
+    if (arm < 1) want = Math.max(1.2, want * arm - 0.6);
     this.camD = want < (this.camD ?? want) ? want : (this.camD ?? want) + (want - this.camD) * Math.min(1, dt * 4);
+    this.camP ??= pit;
+    this.camP = pit > this.camP ? pit : this.camP + (pit - this.camP) * Math.min(1, dt * 4);
+    const cp = Math.cos(this.camP), sp = Math.sin(this.camP);
+    const at = (d) => [tx - sy * d * cp, ty + d * sp, tz + cy * d * cp];
     this.world.camera.position.set(...at(this.camD));
     this.world.camera.lookAt(tx, ty + 2.1, tz); // aim over the head: the skyline stays in view, below the top bar
     const hs = this.C.half_m;

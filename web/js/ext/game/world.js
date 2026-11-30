@@ -1444,7 +1444,8 @@ export async function buildWorld(C, opts) {
     scene.clear(); // (nothing kept alive through a stale reference to the scene)
   }
   // the player's collision: buildings, and water away from a street (a bridge's deck stays walkable)
-  const walk = { ...block, hit: (x, y, r) => block.hit(x, y, r) || (wet(x, y) && roadD(x, y) > 9) || (!!far?.hit && (Math.abs(x) > half || Math.abs(y) > half) && far.hit(x, y, r)) };
+  const walk = { ...block, hit: (x, y, r) => block.hit(x, y, r) || (wet(x, y) && roadD(x, y) > 9) || (!!far?.hit && (Math.abs(x) > half || Math.abs(y) > half) && far.hit(x, y, r)),
+    ray: (ax, ay, az, bx, by, bz) => Math.min(block.ray(ax, ay, az, bx, by, bz), far?.ray && (Math.max(Math.abs(ax), Math.abs(ay), Math.abs(bx), Math.abs(by)) > half) ? far.ray(ax, ay, az, bx, by, bz) : 1) }; // (the camera arm: the street tiles' buildings too)
   // the look (look/shade.js) reads these: the two lights, this hour's sky environment, the post chain
   const look = { sun, hemi, env: () => envRT?.texture || null, chain: () => chain, facadeMats };
   return { space: sp, setLifeKinds, setObstacles: (list) => { obstacles = list || []; }, look, setLodTier, base, follow, setTraffic, setSignals: (f) => { pedSig = f; }, crossers, cutCrowd: (r) => { cutR = r; }, setFar: (f) => { far = f; }, scene, camera, renderer, tick, view, ground: groundAll, surface, items, walkers, setDay, setWeather, dispose, stats, along, block: walk, start, draw, resize, setPost, post: () => !!chain, ready, inited, gpu: !!gpu, countryReady, kitLife, late: () => openGate(), uploadAll, kitHouses, kitBlocks, life: () => ({ vehicles, crowd, animals }) };

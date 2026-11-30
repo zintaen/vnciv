@@ -196,7 +196,7 @@ const COLONIAL_WIKI = new Set(["Q428129", "Q2227270", "Q1949129", "Q2227195", "Q
 const FACADE_KIT = /^(no|mr|tw|co)_/; // facade and roof modules: the building's box casts their shadow
 
 // --- building materials: a see-through hole between the camera and the player (dithered) ----------------------------
-const HOLE = { uEye: { value: new Vector3() }, uFocus: { value: new Vector3() }, uHole: { value: 1 } };
+const HOLE = { uEye: { value: new Vector3() }, uFocus: { value: new Vector3() }, uHole: { value: 0 } }; // (uHole 0: off, the camera arm stops short of buildings instead: mode.js)
 // G1.6: the box version of a kit house (vertices with kitc, geom.js) is dropped within uKit.z m of uKit.xy, where the
 // kit's modules draw it (the shadow pass keeps the boxes: the house's volume casts the shadow)
 const KITU = { uKit: { value: new Vector3(0, 0, 0) } };

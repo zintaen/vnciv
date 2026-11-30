@@ -14,7 +14,7 @@ import {
 } from "../../../vendor/three/three.module.js";
 import { geo, ROAD, WALK, KERB, facade, roofTex, holed, merge, M, tmpM, tmpQ, tmpS, tmpP, UP } from "../world/materials.js";
 import { buildings as geomBuildings, ribbons, markings, MAT, roadIndex } from "../geom.js";
-import { pathOf, along, lookTags } from "../logic.js";
+import { pathOf, along, lookTags, blocker } from "../logic.js";
 import * as D from "./tiles.js";
 import { DET, MAXR, setMaskFrame } from "./mask.js";
 import { detailWorker } from "./spawn.js";
@@ -23,13 +23,15 @@ import { buildGraph } from "../../../core/graph.js";
 import { polyGrid, surfaceOf, PAVE, SIDEWALK } from "../../../core/space.js";
 import { createSharedSim } from "../../../core/simclient.js";
 import { free, hashStr } from "../../../core/util.js";
+import { getAsset, needLevel, lodFull } from "../assets.js";
 
 /** Draw / simulate ranges (map units): tiles within `r` are drawn (dropped past 1.3 × r), sims within `sim`. */
 export const RANGE = { desk: { r: 6, sim: 2.5 }, phone: { r: 3, sim: 1.5 } };
 export const LIFT = 0.35; // m: the street layer over the country terrain (its 100 m triangles under 10 m pieces)
-export const FADE = 0.7, SLICE_MS = 8;
+export const FADE = 0.7, SLICE_MS = 8, STEP_MS = 2; // (s; ms of main-thread work per idle slot, and per step within it)
+const KIT_LV = [[0.75, 0], [2.5, 1], [Infinity, 2]]; // (map units from the camera to a tile → its kit models' level)
 const SMALL_R = 1.2; // map units (240 m): benches, bins, hydrants, signs, shop signs … are drawn only this near (phone: half) // s (stream.js's), ms of main-thread work per idle slot
-const ROWS_PER_SLICE = { desk: 250, phone: 80 }; // buildings per geom.js call (a slice)
+const ROWS_PER_SLICE = { desk: 100, phone: 40 }; // buildings in the first geom.js call (a step; then ~STEP_MS of rows)
 
 /**
  * createDetail({root (the country layer's Group), phone, ground(X, Y) → [height m less base, level] | null (stream.js
@@ -43,7 +45,7 @@ export function createDetail(o) {
   root.name = "street detail"; o.root.add(root);
   let manP = null, dead = false, busy = false, last = null, frameKey = "", pumping = false;
   const tiles = new Map(); // "x/y" → {key, x, y, ox, oy, H, d, plan, g, mats, gen, born, died, shown, sim, drive, grid}
-  const stats = { tiles: 0, buildings: 0, km: 0, builds: 0, buildMs: 0, sliceMax: 0, stepMax: 0, step: null, sims: 0, agents: 0, stitched: 0, stitchMax: 0, worker: false };
+  const stats = { tiles: 0, buildings: 0, km: 0, builds: 0, buildMs: 0, sliceMax: 0, stepMax: 0, step: null, sims: 0, agents: 0, stitched: 0, stitchMax: 0, worker: false, steps: {} };
   // shared textures (the facades as the scenes draw them); materials per tile (each fades on its own)
   const px = phone ? 32 : 64, kinds = [["shop", 11], ["plain", 12], ["house", 13], ["apt", 14], ["glass", 15]].map(([k, s]) => facade(k, px, s)), rtex = roofTex();
   const fadeOpt = { transparent: true, opacity: 0 };
@@ -138,17 +140,24 @@ export function createDetail(o) {
     if (kh) {
       const hs = kh(rows, o.frame(), gr, p.half);
       rows = hs.rest;
-      if (hs.mat) { mats.all.push(hs.mat); for (const q of hs.groups) { const im = new InstancedMesh(q.geo, hs.mat, q.list.length); q.list.forEach(([x, y, z, yaw, s], i) => im.setMatrixAt(i, tmpM.compose(tmpP.set(x, z, -y), tmpQ.setFromAxisAngle(UP, yaw), tmpS.setScalar(s)))); im.computeBoundingSphere(); im.castShadow = !phone; g.add(im); } }
+      if (hs.mat) { mats.all.push(hs.mat); for (const q of hs.groups) { const im = new InstancedMesh(q.geo, hs.mat, q.list.length); q.list.forEach(([x, y, z, yaw, s], i) => im.setMatrixAt(i, tmpM.compose(tmpP.set(x, z, -y), tmpQ.setFromAxisAngle(UP, yaw), tmpS.setScalar(s)))); kitIm(e, im, q.geo); g.add(im); } }
+      yield "houses";
     }
     const parts = [], bopt = { tags: lookTags(p.look), roadD: roadIndex(p.roads), detail: !phone, blocks: false, roofs: p.roofs };
-    const step = phone ? ROWS_PER_SLICE.phone : ROWS_PER_SLICE.desk;
+    let step = phone ? ROWS_PER_SLICE.phone : ROWS_PER_SLICE.desk;
     for (let i = 0; i < rows.length; i += step) {
-      const b = geomBuildings(rows.slice(i, i + step), gr, bopt), t = new BufferGeometry(); // (normals here, a slice each)
+      const t0 = performance.now(), n = step;
+      const b = geomBuildings(rows.slice(i, i + n), gr, bopt), t = new BufferGeometry(); // (normals here, a slice each)
       t.setAttribute("position", new BufferAttribute(b.position, 3)); t.setIndex(new BufferAttribute(b.index, 1)); t.computeVertexNormals();
-      b.normal = t.attributes.normal.array; parts.push(b); yield "buildings";
+      b.normal = t.attributes.normal.array; parts.push(b);
+      step = Math.max(20, Math.min(n * 2, Math.round((n * STEP_MS) / Math.max(0.1, performance.now() - t0)))); // (the next slice's rows: ~STEP_MS of work, dense old quarters take fewer)
+      yield "buildings";
     }
     if (parts.length) {
-      const b = mergeParts(parts), bg = geo(b, false);
+      const mg = mergeParts(parts);
+      let b; while (!(b = mg.next()).done) yield "merge";
+      b = b.value;
+      const bg = geo(b, false);
       for (const q of b.groups) bg.addGroup(q.start, q.count, q.mat);
       bg.computeBoundingSphere();
       const m = new Mesh(bg, mats.fac); m.castShadow = !phone; m.receiveShadow = !phone; g.add(m);
@@ -172,14 +181,14 @@ export function createDetail(o) {
       const tr = [], other = [];
       for (const t of pts) (TREE.has(t[0]) ? tr : other).push(t);
       const st = kt(tr.map((t) => [t[1], t[2], t[5], t]), o.frame());
-      if (st.mat) { mats.all.push(st.mat); for (const q of st.groups) { const im = new InstancedMesh(q.geo, st.mat, q.list.length); q.list.forEach(([x, y], i) => { treeAt([0, x, y]); im.setMatrixAt(i, tmpM); }); im.computeBoundingSphere(); im.castShadow = !phone; g.add(im); } }
+      if (st.mat) { mats.all.push(st.mat); for (const q of st.groups) { const im = new InstancedMesh(q.geo, st.mat, q.list.length); q.list.forEach(([x, y], i) => { treeAt([0, x, y]); im.setMatrixAt(i, tmpM); }); kitIm(e, im, q.geo); g.add(im); } }
       pts = other.concat(st.rest.map((r) => r[3]));
       yield "trees";
     }
     const kl = o.kitLife?.(); // (divworld: crops, forest stands, ponds, herds and farmers of the region on the tile's clear spots)
     if (kl && p.life?.length) {
       const sl = kl(p.life, o.frame());
-      if (sl.mat) { mats.all.push(sl.mat); for (const q of sl.groups) { const im = new InstancedMesh(q.geo, sl.mat, q.list.length); q.list.forEach(([x, y, yaw, s], i) => im.setMatrixAt(i, tmpM.compose(tmpP.set(x, sf(x, y), -y), tmpQ.setFromAxisAngle(UP, yaw), tmpS.setScalar(s)))); im.computeBoundingSphere(); im.castShadow = !phone; g.add(im); } }
+      if (sl.mat) { mats.all.push(sl.mat); for (const q of sl.groups) { const im = new InstancedMesh(q.geo, sl.mat, q.list.length); q.list.forEach(([x, y, yaw, s], i) => im.setMatrixAt(i, tmpM.compose(tmpP.set(x, sf(x, y), -y), tmpQ.setFromAxisAngle(UP, yaw), tmpS.setScalar(s)))); kitIm(e, im, q.geo); g.add(im); } }
       yield "life";
     }
     p.life = null; // (drawn)
@@ -223,21 +232,42 @@ export function createDetail(o) {
     e.born = now();
     p.buildings = p.ms = null; // (drawn: the collision keeps p.all)
   }
-  /** geom.js buildings() outputs → one, the index grouped by material again. */
-  function mergeParts(parts) {
+  /** A kit model's instances in tile e (regional houses, trees, life): its level follows the camera (relevel). */
+  function kitIm(e, im, g0) { im.userData.model = g0.name; im.computeBoundingSphere(); (e.kit ||= []).push(im); e.lv = -1; }
+  /** The kit instances of tile e at the level its distance d (map units) asks (KIT_LV: the far tiles' trees and houses
+   *  are LOD1–2, about a third of the triangles; only the nearest casts shadows); a level not fetched yet starts loading. */
+  function relevel(e, d) {
+    const lv = KIT_LV.find(([r]) => d < r)[1];
+    if (e.lv === lv || !e.kit) return;
+    for (const im of e.kit) {
+      const name = im.userData.model, l = Math.max(0, ...(lodFull(name)?.lods.map((x) => x.level).filter((x) => x <= lv) || [])), want = l ? `${name}@${l}` : name; // (the coarsest level it has up to lv)
+      if (l && !needLevel(name, l)) return; // (not in yet: the next frame tries again)
+      const a = getAsset(want);
+      if (!a || a.geometry.index === im.geometry.index) continue;
+      for (const k of ["paintA", "paintB"]) if (im.geometry.attributes[k]) a.geometry.setAttribute(k, im.geometry.attributes[k]);
+      a.geometry.userData = { ...a.geometry.userData, own: true };
+      im.geometry.dispose(); im.geometry = a.geometry; im.computeBoundingSphere();
+    }
+    for (const im of e.kit) im.castShadow = !phone && lv === 0;
+    e.lv = lv;
+  }
+  /** geom.js buildings() outputs → one, the index grouped by material again (a generator: one part a step). */
+  function* mergeParts(parts) {
     if (parts.length === 1) { delete parts[0].kitc; return parts[0]; }
     let nv = 0, ni = 0;
-    for (const b of parts) { nv += b.position.length / 3; ni += b.index.length; }
+    const per = new Array(8).fill(0);
+    for (const b of parts) { nv += b.position.length / 3; ni += b.index.length; for (const gq of b.groups) per[gq.mat] += gq.count; }
     const position = new Float32Array(nv * 3), color = new Float32Array(nv * 3), normal = new Float32Array(nv * 3), uv = new Float32Array(nv * 2), index = new Uint32Array(ni), groups = [];
+    const at = []; // each material's next index slot
+    for (let mat = 0, q = 0; mat < 8; mat++) { at[mat] = q; if (per[mat]) groups.push({ start: q, count: per[mat], mat }); q += per[mat]; }
     let v = 0;
-    const base = parts.map((b) => { const o0 = v; position.set(b.position, v * 3); color.set(b.color, v * 3); normal.set(b.normal, v * 3); if (b.uv) uv.set(b.uv, v * 2); v += b.position.length / 3; return o0; });
-    let q = 0;
-    for (let mat = 0; mat < 8; mat++) {
-      const s0 = q;
-      parts.forEach((b, k) => { for (const gq of b.groups) if (gq.mat === mat) for (let i = gq.start; i < gq.start + gq.count; i++) index[q++] = b.index[i] + base[k]; });
-      if (q > s0) groups.push({ start: s0, count: q - s0, mat });
+    for (const b of parts) {
+      position.set(b.position, v * 3); color.set(b.color, v * 3); normal.set(b.normal, v * 3); if (b.uv) uv.set(b.uv, v * 2);
+      for (const gq of b.groups) { let q = at[gq.mat]; for (let i = gq.start; i < gq.start + gq.count; i++) index[q++] = b.index[i] + v; at[gq.mat] = q; }
+      v += b.position.length / 3;
+      free(b.position, b.color, b.uv, b.index, b.kitc, b.normal);
+      yield;
     }
-    for (const b of parts) free(b.position, b.color, b.uv, b.index, b.kitc, b.normal);
     return { position, color, normal, uv, index, groups };
   }
   const idle = globalThis.requestIdleCallback ? (f) => requestIdleCallback(f, { timeout: 600 }) : (f) => setTimeout(f, 16);
@@ -256,8 +286,8 @@ export function createDetail(o) {
         e.gen ??= steps(e);
         try {
           for (let t1 = t0, r; !(r = e.gen.next()).done; t1 = performance.now()) {
-            const dt = performance.now() - t1; if (dt > stats.stepMax) { stats.stepMax = dt; stats.step = r.value; }
-            if (performance.now() - t0 + dt > SLICE_MS) break; // (the next step would likely end past the slice)
+            const dt = performance.now() - t1; if (dt > stats.stepMax) { stats.stepMax = dt; stats.step = r.value; } stats.steps[r.value] = Math.max(stats.steps[r.value] || 0, Math.round(dt * 10) / 10);
+            if (performance.now() - t0 + Math.max(dt, SLICE_MS - STEP_MS) > SLICE_MS) break; // (the next step would likely end past the slice)
           }
         } catch (err) { console.warn("game: street tile", e.key, err); e.none = true; e.plan = null; }
         const ms = performance.now() - t0;
@@ -276,7 +306,7 @@ export function createDetail(o) {
   }
   /** Out of range or a new scene: off the mask at once, faded out (dropped at once when not drawn yet). */
   function retire(e, at = now()) {
-    e.sim?.close(); e.sim = null; e.drive = null; e.grid = null; e.shown = false;
+    e.sim?.close(); e.sim = null; e.drive = null; e.grid = null; e.block = null; e.shown = false;
     if (e.born && e.g) e.died = at; else { drop(e); tiles.delete(e.key); }
     rects();
   }
@@ -294,6 +324,7 @@ export function createDetail(o) {
     try {
       manP ??= D.loadManifest();
       const m = await manP, z = m.tiling.z, H = m.tiling.half_m, s = (2 * H) / M_;
+      stats.sources = m.sources || [];
       const sel = D.select(mx, my, R.r, z);
       const away = (e) => Math.hypot(Math.max(e.x * s - mx, 0, mx - (e.x + 1) * s), Math.max(e.y * s - my, 0, my - (e.y + 1) * s));
       for (const e of [...tiles.values()]) if (e.died == null && away(e) > R.r * 1.3) retire(e);
@@ -329,6 +360,7 @@ export function createDetail(o) {
       const sd = (2 * e.H) / M_, d = Math.hypot(Math.max(e.x * sd - mx, 0, mx - (e.x + 1) * sd), Math.max(e.y * sd - my, 0, my - (e.y + 1) * sd));
       e.small.visible = d < (phone ? SMALL_R / 2 : SMALL_R);
     }
+    for (const e of tiles.values()) if (e.kit && e.died == null) { const sd = (2 * e.H) / M_; relevel(e, Math.hypot(Math.max(e.x * sd - mx, 0, mx - (e.x + 1) * sd), Math.max(e.y * sd - my, 0, my - (e.y + 1) * sd))); }
     if (how === "walk" && !busy && (!last || Math.hypot(mx - last[0], my - last[1]) > 1)) { last = [mx, my]; select(mx, my); }
     const wl = o.look?.()?.[MAT.SHOP]?.emissiveIntensity; // the scene's night lights
     if (wl != null) for (const e of tiles.values()) if (e.mats) for (const k2 of [MAT.SHOP, MAT.PLAIN, MAT.HOUSE, MAT.APT, MAT.GLASS]) e.mats.fac[k2].emissiveIntensity = wl;
@@ -350,6 +382,17 @@ export function createDetail(o) {
     const [X, Y] = F().toM(x, y);
     for (const e of at(X, Y, r)) { e.grid ??= polyGrid(e.plan.all, 2); if (e.grid.touch(X - e.ox, Y - e.oy, r)) return true; }
     return false;
+  }
+  /** The camera arm against the street tiles' building volumes (logic.js blocker ray; z above the ground, scene metres):
+   *  the share of the segment (ax, ay, az) → (bx, by, bz) before it enters a building, 1 when clear. */
+  function ray(ax, ay, az, bx, by, bz) {
+    const f = F(), [AX, AY] = f.toM(ax, ay), [BX, BY] = f.toM(bx, by);
+    let best = 1;
+    for (const e of at((AX + BX) / 2, (AY + BY) / 2, Math.hypot(BX - AX, BY - AY) / 2 + 1)) {
+      e.block ??= blocker(e.plan.all, e.H + 60);
+      best = Math.min(best, e.block.ray(AX - e.ox, AY - e.oy, az, BX - e.ox, BY - e.oy, bz));
+    }
+    return best;
   }
   /** The nearest drivable street (classes 0–4) within d m of scene point (x, y): a graph hit as core/graph near() gives
    *  it, in scene metres (the tile's graph taken into the scene's frame). */
@@ -401,7 +444,7 @@ export function createDetail(o) {
     rtex.dispose(); Object.values(things).forEach((t) => t.dispose());
     root.removeFromParent();
   }
-  return { update, hit, nearRoad, agents, surface, dispose, stats, root, get count() { return tiles.size; } };
+  return { update, hit, ray, nearRoad, agents, surface, dispose, stats, root, get count() { return tiles.size; } };
 }
 
 /** The low-poly stand-ins of the catalog archetypes in the street tiles (osm_map.json stand_in: id prefix → shape),

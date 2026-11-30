@@ -12,8 +12,9 @@ import { furniture, FURNITURE } from "../world/place.js";
 import { createSpace, widthOf, lanesOn, rowEdges } from "../../../core/space.js";
 import { decodeRoads } from "../../../core/roads.js";
 import { rng, hashStr } from "../../../core/util.js";
+import { check, thingProbe } from "../../../core/rules.js";
 
-export const M_PER_UNIT = 200;
+export const M_PER_UNIT = 200, TILE_UNITS = 16384 / 2 ** 12; // (a z12 street tile's side, map units: 800 m)
 const WORLD = 16384, LOCAL = /^(localhost|127\.0\.0\.1|\[::1\])$/, MAX_TILES = 40;
 let env = null, man = null, arc = null, arcUrl = null, rulesP = null;
 const cache = new Map(); // "x/y" → Promise<tile json | null>, least recently used first
@@ -228,9 +229,9 @@ export function plan(T, { hole: hole0 = null, clsAt = null, phone = false, rules
       if (bad) { dropped[si.shape || "tree"] = (dropped[si.shape || "tree"] || 0) + 1; continue; }
       let shape = si.shape, sp = id;
       if (!id) [shape, sp] = tree(x, y, 0);
-      things.pts.push([shape, x, y, yawOf(hd), "measured", sp]); // (n 1: the place mapped, the species the region's rule at draw)
-      nature.measured++;
-      if (n) used["species.region"] = (used["species.region"] || 0) + 1;
+      things.pts.push([shape, x, y, yawOf(hd), n === 2 ? "modelled" : "measured", sp]); // (n 1: the place mapped, the species the region's rule at draw; n 2: detected by Mapillary)
+      nature[n === 2 ? "modelled" : "measured"]++;
+      if (n === 1) used["species.region"] = (used["species.region"] || 0) + 1;
       mark(si.group, x, y);
     }
     for (const [a, n, ...xy] of TH.lines) {
@@ -280,6 +281,8 @@ export function plan(T, { hole: hole0 = null, clsAt = null, phone = false, rules
   for (const [x, y, k] of trees) things.pts.push([OLD_TREE[k], x, y, x * 7.1 + y, "illustrative", null]);
   nature.illustrative += trees.length;
   if (trees.length) used["f.landuse_trees"] = trees.length;
+  // the last word is the world's rules (core/rules.js, the same probe the validator runs): a thing breaking one is not drawn
+  things.pts = things.pts.filter((t) => { if (!check(thingProbe(t, space)).length) return true; dropped[t[0]] = (dropped[t[0]] || 0) + 1; nature[t[4]]--; return false; });
   for (const r of [...buildings, ...ms]) if (r[1] >= 10) { const id = T.infer?.[r[1] - 10]; if (id) used[id] = (used[id] || 0) + 1; }
   return { T, half: H, roads, buildings, ms, space, fitted: fit.roads, all: fit.buildings.concat(fit.buildings_ms), furniture: fur, trees, life: Float32Array.from(life), things, roofs, look: T.look || null, core: T.core || null,
     stitch, stats: { nature, rules: used, dropped, roads: roads.length, km: roads.reduce((s, r) => { let L = 0; for (let i = 1; i + 3 < r.length; i += 2) L += Math.hypot(r[i + 2] - r[i], r[i + 3] - r[i + 1]); return s + L / 1000; }, 0), buildings: buildings.length, ms: ms.length, trees: trees.length + fur.trees.length, poles: fur.poles.length, lamps: fur.lamps.length } };

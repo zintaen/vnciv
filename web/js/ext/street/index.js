@@ -1,30 +1,16 @@
-// Street life at close zoom: illustrative road traffic on the expressways and national roads, small boats on the rivers.
-//
-// Vehicles ride the roads the road layer draws (infrastructure.json class 0 expressways, class 1 national roads from
-// OpenStreetMap), along its own curves (geom.js chainRoads), keeping to the right, and only where that road is drawn at
-// this zoom (geom.js roadDrawn) and on its ground (improvements.js roadGround: land, or a real bridge or causeway; the
-// road layer cuts a hex link across a bay at the shore, and nothing drives there).
-// Which vehicle is which comes from the entity catalog (data/catalog/vehicle.json via core/entities.js query): the kinds
-// that suit the road's region (vehmix.json regions), its setting (city, town or countryside by the nearest provincial
-// seat), the hour, the month, the day (Tết) and the weather; on an expressway only the kinds the catalog lets on one
-// (core/rules.js onLane "highway": cars, buses and trucks); near a seaport the port's kinds (container trucks) are
-// commoner. The classes' shares are the sourced national mix of the timeline's year (mix.js calibrate).
-// Traffic comes in platoons with gaps between them (each platoon at its own speed), thicker at the rush hours and
-// thinner at night (flows/model.js roadLevel). Boats drift along the bigger rivers (world.json rivers, rank ≤ BOAT_RANK).
-// How many, how fast and where is made up (hashes per road chain / river), not traffic data: the switch and the
-// tooltips say so. Only from hex radius BIKE_RPX / BOAT_RPX (street zoom), only what is in view, at most MAX at once.
-// Drawn through app.motion (30 fps cap, still while the window is unfocused) by the 2.5D layer (street/atlas.js:
-// the catalog's own models); nothing with Effects off or reduced motion (the roads and rivers are on the map anyway).
-// No popping: a vehicle or boat turns back at the end of its chain or river (never jumps to the start), fades in as the
-// zoom crosses BIKE_RPX / BOAT_RPX and as the density threshold passes its platoon's (hashed, stable) rank, and when the
-// view holds more than MAX the threshold drops for all instead of the later chains being cut. By night, head- and
-// tail-lights on the road and a small lamp on each boat.
+// Street life at close zoom (illustrative, not traffic data): road vehicles on the expressways and national roads
+// (infrastructure.json, the road layer's own curves: geom.js chainRoads), keeping right, only where the road is drawn
+// (geom.js roadDrawn) and on its ground (improvements.js roadGround); boats on the bigger rivers. The kinds come from the
+// entity catalog (core/entities query: region, setting, seaport, hour, day, weather; on an expressway only lane
+// "highway" kinds, core/rules.js onLane), class shares from the sourced year mix (calibrate.js); platoons with gaps,
+// busier at rush hours, quieter at night and over Tết (flows/model.js roadLevel). Drawn by the 2.5D layer
+// (atlas.js drawArchetype), 30 fps cap, at most MAX, fading in by zoom and by each platoon's stable rank (no popping).
 import { t, lang } from "../../i18n.js";
 import { chainRoads, polyline, P, hash2, moverAt, mouthPx, riverFrac, ramp, roadDrawn } from "./geom.js";
 import { vnHour, roadLevel } from "../flows/model.js";
 import { eraOf } from "../people/plan.js";
-import { setMix, calibrate } from "./mix.js";
-import { MOTO_M as MOTO_LEN } from "../twofive/models.js";
+import { setMix } from "./mix.js";
+import { MOTO_M as MOTO_LEN } from "../twofive/kinds.js";
 import { spriteQueue } from "./atlas.js";
 import { freshDoc, weatherAt as wxAt, freshWeather, vnParts } from "../../core/clock.js";
 import { mapToLonLat } from "../../core/util.js";
@@ -46,7 +32,7 @@ export function install(app) {
   const M = app.motion;
   if (!M?.register) return;
   const w = app.w, grid = w.grid, R = grid.R;
-  let on = true, model = null, loading = false, seen = false, E = null, life = null, ground = null;
+  let on = true, model = null, loading = false, seen = false, E = null, life = null, ground = null, calibrate = null;
 
   // per drawn sprite: position, heading, archetype (or a boat index), variant, alpha, length and width (motorbike units)
   const sx = new Float32Array(MAX), sy = new Float32Array(MAX), hx = new Float32Array(MAX), hy = new Float32Array(MAX);
@@ -125,8 +111,8 @@ export function install(app) {
     if (model || loading) return;
     loading = true;
     const opt = (nm) => app.loadData(nm).catch(() => null);
-    Promise.all([app.loadData("infrastructure"), opt("diversity"), opt("vehmix"), import("../../core/entities.js"), import("../../core/life.js")]).then(async ([infra, div, vm, ent, lf]) => {
-      setMix(div?.mix); E = ent; life = lf;
+    Promise.all([app.loadData("infrastructure"), opt("diversity"), opt("vehmix"), import("../../core/entities.js"), import("../../core/life.js"), import("./calibrate.js")]).then(async ([infra, div, vm, ent, lf, cal]) => {
+      setMix(div?.mix); E = ent; life = lf; calibrate = cal.calibrate;
       await ent.loadDomain("vehicle", { base: new URL("data/catalog/", document.baseURI).href });
       build(infra, vm);
     }, (e) => console.warn("street: infrastructure failed to load", e));

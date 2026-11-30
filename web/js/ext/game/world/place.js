@@ -233,7 +233,7 @@ export function boatPlan(C, sp) {
     if (run) runs.push(run);
   }
   runs.map((r) => pathOf(r, 1)).filter((p) => p.len > 200).forEach((p, k) => {
-    const lane = LANES.find((L) => { for (let s = 0; s <= p.len; s += 5) { along(p, s, q); for (const o of [L - 1.6, L + 1.6, -L + 1.6, -L - 1.6]) if (!wetAt(o)) return false; } return true; }) || 0;
+    const lane = LANES.find((L) => { for (let s = 0; s <= p.len; s += 2) { along(p, s, q); for (const o of [L - 1.6, L + 1.6, -L + 1.6, -L - 1.6]) if (!wetAt(o)) return false; } return true; }) || 0; // (2 m: the run's own samples; heading-true lanes (motion: right of the way it goes) left a bend's far side unchecked at 5 m)
     const n = lane ? Math.min(6, Math.floor(p.len / 350)) : 1;
     for (let i = 0; i < n; i++) out.push({ p, off: ((i + 0.5) / n) * p.len, v: (k + i) % 2 ? BOAT_V : -BOAT_V, lane });
   });
@@ -458,4 +458,17 @@ export function pedSignals(g, lightAt) {
     return r;
   };
   return (z, t) => { const r = find(z); return r ? lightAt(g, r[0], r[1], t) === "red" : null; };
+}
+
+/** Walkers [x0, y0, x1, y1 …] (P, scene metres) stepped round groups [{x, y, r}] (a group's circle + 0.45 m), each onto
+ *  the circle's edge where ok(x, y) (on foot there); others left. The role-play's sidewalk walkers vs life3d's groups
+ *  (here, not in core/life.js: world.js needs only this, and core/life loads with life3d.js, a lazy chunk). */
+export function stepRound(P, groups, ok = () => true) {
+  for (const g of groups) for (let i = 0; i + 1 < P.length; i += 2) {
+    const dx = P[i] - g.x, dy = P[i + 1] - g.y, d = Math.hypot(dx, dy), r = g.r + 0.45;
+    if (d >= r || d < 1e-6) continue;
+    const nx = g.x + (dx / d) * r, ny = g.y + (dy / d) * r;
+    if (ok(nx, ny)) { P[i] = nx; P[i + 1] = ny; }
+  }
+  return P;
 }

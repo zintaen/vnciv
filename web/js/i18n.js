@@ -51,6 +51,14 @@ export function loadMore() {
 // Outside a page (Node tests, workers) nothing waits for a first frame: the whole dictionary is there from the start.
 if (typeof document === "undefined") await loadMore();
 
+/** A dictionary that loads with its feature (a lazy chunk imports it first, e.g. i18n/vi-n14-layers.js), merged the
+ *  same way; i18n/vi.js lists it too, so the checks see every key. */
+export function addDict(name, d) {
+  if (lang !== "vi") return;
+  merge({ [name]: d }, VI, from, CONFLICTS);
+  for (const k of Object.keys(d)) missing.delete(k);
+}
+
 /** Run fn once the second part is merged (Vietnamese only; never in English, where nothing changes; never twice). */
 export const onMore = (fn) => { if (lang === "vi" && !moreIn) moreFns.push(fn); };
 

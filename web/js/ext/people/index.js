@@ -40,9 +40,9 @@ import { marketLevel, floatingLevel, fieldLevel, rush, WORK, festivalsOn, eraOf,
 import { farAmount, glowSprite } from "../flows/pulse.js";
 import { LOOKS, LOOK_IDS, LOOK_S, LOOK_PAL, lookFor, weatherGrid, weatherAt, exerciseLevel } from "../street/mix.js";
 import { atlasReady, spriteQueue } from "../street/atlas.js";
-import { patternVariant } from "../twofive/models.js";
-import { chainRoads, atLen, P as AT, roadDrawn } from "../street/geom.js";
-import { roadWidths, roadGround } from "../../render/art/improvements.js";
+import { patternVariant } from "../twofive/kinds.js";
+import { atLen, P as AT, roadDrawn } from "../street/geom.js";
+import { roadWidths } from "../../render/art/improvements.js";
 import { landAt } from "../../render/art/water.js";
 
 const PERSON_RPX = 8; // hex radius (css px) from which a person is drawn as a person (and can be tapped)
@@ -330,7 +330,7 @@ export function install(app) {
       const id = pv >= 0 ? pose : lk === NONLA && kind === 2 && sd < 0.35 ? "vendor" : lk === AODAI && sd > 0.6 ? "aodai_red" : LOOK_SPRITE[lk];
       const tt = pv >= 0 ? pf + 0.5 : gd === gd && (dx || dy) ? gaitT(gd / (ps * M_U)) + sd * 5 : NaN; // (steps keep pace with the ground: core/util.js)
       const vv = pv >= 0 ? pv : lk === PATTERN ? patternVariant(mapToLonLat(x, y)[1], sd) : 0;
-      qp(id, vv, dx, dy, tt, x, y + ps * (pv >= 0 ? 0.9 + 0.1 * pf : 0.9), ps * M_U, a * sprU); // (a worker dips with the stroke: reads at 10 px)
+      qp(id, vv, dx, dy, tt, x, y + ps * 0.9, ps * M_U, a * sprU); // (the anchor stays on the ground: a working model bends by its own cue, twofive/models.js cueOf)
       if (sprU >= 1) return;
       a *= 1 - sprU;
     }
@@ -478,7 +478,7 @@ export function install(app) {
           person(cxh + 0.1 * R, cyh + 0.06 * R, lookFor("field", hash(k, 5), hash(k, 6), env(cxh, cyh, true)), hash(k, 7), ha, 1, k, false, hdx, hdy, tm * 0.05 * 0.3 * R);
         } else if (lodU > 0) { // two buffalo grazing along a dyke: head down, up to chew, a few steps on (and back)
           const th = ph, ux = Math.cos(th), uy = Math.sin(th) * 0.6, Ld = 0.5 * R, al = ha * lodU;
-          let fx = 0, fy = 0;
+          let fx = 0, fy = 0, fw = NaN, fdx = 0, fdy = 0;
           for (let j = 0; j < 2; j++) {
             const tj = tm + ph * 16 + j * 5.3, st = grazeState(tj);
             pingPong(grazeWalk(tj) * 0.05 * R, Ld, PP);
@@ -490,10 +490,11 @@ export function install(app) {
             }
             const va = spr ? al * (1 - sprU) : al;
             if (va > 0.02) buffaloVec(bx, by, st === 0, va);
-            if (!j) { fx = bx; fy = by; }
+            if (!j) { fx = bx; fy = by; if (st === 2) { fw = grazeWalk(tj) * 0.05 * R; fdx = hdx; fdy = hdy; } }
           }
-          // the herder (often a child in the stories; here any field look) standing by, facing the herd
-          person(fx - uy * 0.12 * R, fy + ux * 0.08 * R, lookFor("field", hash(k, 5), hash(k, 6), env(fx, fy, false)), hash(k, 7), ha, 1, k, false, uy, -ux);
+          // the herder (often a child in the stories; here any field look) beside the first buffalo: facing the herd while it
+          // grazes, walking with it (its heading and gait clock) when it steps on
+          person(fx - uy * 0.12 * R, fy + ux * 0.08 * R, lookFor("field", hash(k, 5), hash(k, 6), env(fx, fy, false)), hash(k, 7), ha, 1, k, false, fw === fw ? fdx : uy, fw === fw ? fdy : -ux, fw);
         }
       }
       if (work === "fallow") continue;
@@ -634,33 +635,14 @@ export function install(app) {
     }
   }
 
-  // Commuters ride the national roads into their city (the road layer's own curves, street/geom.js chainRoads): each
-  // one a stretch of a road that passes the seat, from up to ~3 hexes out to the seat. A city with no national road near
-  // its seat has none; none is drawn where its road is not (roadDrawn), nor over the sea.
+  // commuters ride the national roads into their city (commute.js), only where the road is drawn (roadDrawn)
   let routes = null, routing = false, rground = null;
   function route() {
     if (routes || routing) return;
     routing = true;
-    app.loadData("infrastructure").then((infra) => {
-      const roads = chainRoads(grid, infra?.roads || [], 1), C = commuters;
-      rground = roadGround(w, infra?.bridges);
-      const near = cities.map((c) => {
-        const out = [];
-        roads.forEach((pl) => {
-          let bq = -1, bd = (1.2 * R) ** 2;
-          for (let q = 0; q < pl.n; q++) { const d = (pl.xy[2 * q] - c.x) ** 2 + (pl.xy[2 * q + 1] - c.y) ** 2; if (d < bd) { bd = d; bq = q; } }
-          if (bq >= 0) out.push([pl, pl.cum[bq]]);
-        });
-        return out;
-      });
-      routes = { pl: new Array(C.n).fill(null), s0: new Float32Array(C.n), s1: new Float32Array(C.n) };
-      for (let k = 0; k < C.n; k++) {
-        const L = near[C.city[k]];
-        if (!L.length) continue;
-        const [pl, ss] = L[Math.floor(hash(k, 211) * L.length) % L.length];
-        const out = (0.6 + 2.4 * hash(k, 212)) * R * (hash(k, 213) < 0.5 ? -1 : 1);
-        routes.pl[k] = pl; routes.s0[k] = Math.max(0, Math.min(pl.len, ss + out)); routes.s1[k] = Math.max(0, Math.min(pl.len, ss + (hash(k, 214) - 0.5) * 0.3 * R));
-      }
+    Promise.all([app.loadData("infrastructure"), import("./commute.js"), import("../../render/art/improvements.js")]).then(([infra, m, imp]) => {
+      rground = imp.roadGround(w, infra?.bridges);
+      routes = m.commuteRoutes(grid, infra, cities, commuters);
       app.requestDraw();
     }, () => { routing = false; });
   }

@@ -70,10 +70,8 @@ NOT_PORT = re.compile(r"^(cang|ben) ca\b|fish|ben (do|pha|thuyen|tau)\b|du kien|
 # Nội Bài lies in Sóc Sơn district, Hà Nội (the old geoBoundaries border put it in Vĩnh Phúc; kept as a guard)
 AIRPORT_PROVINCE = {"HAN": "HN"}
 RULES = {
-    "bridges": "OpenStreetMap bridges and causeways (bridge=yes / viaduct, causeway=yes, embankment=yes) of expressways and "
-               "trunk roads at least 250 m long whose middle is in or next to a water hex (sea, lagoon, lake): their two ends "
-               "in map units. The map draws a road over water only along one of these; elsewhere a hex road link that "
-               "crosses the drawn shore is cut at the waterline.",
+    "bridges": "OpenStreetMap bridges and causeways of expressways and trunk roads, 250 m or longer, next to water: their "
+               "ends (map units). A road is drawn over water only along one of these.",
     "roads": "OpenStreetMap roads in Vietnam (fetched in 2026), sampled along their length and snapped to hex-centre links. "
              "Class 0: every way mapped as an expressway (highway=motorway, cao tốc; slip roads left out). Class 1: every way "
              "mapped as a trunk road (highway=trunk: the national roads, quốc lộ), where no expressway already joins the "

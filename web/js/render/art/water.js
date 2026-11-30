@@ -797,12 +797,8 @@ export function shoreRegions(w) {
   return { water: G.waterRegion, land: G.landRegion };
 }
 
-/**
- * Is (x, y) on land as the map draws it (the one land mask every land layer clips to)? The smoothed shore (sea and lakes
- * are water), and over the small islands drawn from their real outlines (ext/islands2d: w.isletCells marks their hexes and
- * their neighbours, w.isletAt(x, y) tests the outlines) those outlines. Near the shore the nearest smoothed shore point decides by its water-side
- * normal; away from it the hex's water code. Cheap (a bucket lookup): safe per glyph, per mover, per frame.
- */
+/** Is (x, y) on land as the map draws it? The smoothed shore (sea and lakes are water) and islands2d's real islet
+ *  outlines (w.isletCells / w.isletAt). The one land mask of every land layer; a bucket lookup, cheap per frame. */
 export function landAt(w, x, y) {
   const grid = w.grid, c = grid.cellAt(x, y);
   if (c < 0) return false;

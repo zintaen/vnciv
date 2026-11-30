@@ -34,11 +34,8 @@ export const RAIL2_MIN_RPX = 18;
 const DETAIL_RPX = 30; // cobbles, centre dashes, sleepers
 
 const grounds = new WeakMap(); // bridges array → predicate
-/**
- * The ground a road may run on: land as the map draws it (water.js landAt), or within half a hex of a real long bridge
- * or causeway (infrastructure.json bridges [[x0, y0, x1, y1]]: the hex-snapped road strays that far from the true line).
- * The one test the road layer cuts its lines with and every road mover places itself with (ext/street, ext/people).
- */
+/** Where a road may run: land (water.js landAt) or within half a hex of a real long bridge (infrastructure.json
+ *  bridges). The road layer cuts its lines and every road mover places itself with it. */
 export function roadGround(w, bridges) {
   const key = bridges || grounds;
   let f = grounds.get(key);

@@ -40,7 +40,7 @@ FIRST_PAINT = 730  # 661 (62 modules + index.html, 3 stylesheets, 1 font + 6 dat
 STARTUP_EXT = 770  # 698
 FEATURE_DEFAULT = 60  # any ext/<name> not listed below (today all but these are 0-9 kB)
 FEATURE = {
-    "game": 1285,  # 1271 after playlife + feel (2026-11-30), + core/life + core/entities + life3d (divlife, life at places in the role-play; the owner lifted size limits, eager caps unchanged; one raise 1270 → 1285 for both); 1153: three.js (three.module.js + three.core.js), world.js, the mode and its parts
+    "game": 1285,  # 1274 (2026-11-30: playlife + feel + motion + divlife; life3d with core/life and core/entities is a lazy chunk below; the owner lifted size limits, eager caps unchanged; one raise 1270 → 1285 for both); 1153: three.js (three.module.js + three.core.js), world.js, the mode and its parts
     "advisors": 90,  # 78
     "twofive": 700,  # 635: three.js and the kit loader (assets.js, 459) once a role-play square is in view at street zoom;
     #   the role-play's world modules (world.js and its parts, the city loader) only when zooming on into the 3D street (A1)
@@ -50,6 +50,7 @@ FEATURE = {
 LAZY_CHUNKS = {
     "js/ext/game/life/interior.js": 30,  # 7 (playlife C10: the rooms and their controller, fetched at the first door)
     "js/ext/game/drive/cruise.js": 10,  # 3 (G5d: the road-leg cruise, fetched only when a leg is driven on a vehicle)
+    "js/ext/game/life3d.js": 22,  # 16 (divlife: life at places, with core/life and core/entities; fetched with the scene's data, not with the mode)
 }
 # The role-play mode (2026-11-30, worst scene × device in the comments). Owner's rule: quality stays, load smart: the
 # first frame waits only for what it draws; the rest streams after it by proximity and need (docs/DATA_CONTRACTS.md

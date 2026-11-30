@@ -2,6 +2,7 @@
 // icons, routes and waterways (they claim the map's shared declutter, so nothing stacks on labels or other icons) and
 // one motion item for what moves: lighthouse flashes at night and ferry boats, both only with Effects on (Effects
 // off: a steady glow, no boats). Lunar days come from core/clock (plan.js clockTable), never from the data's table.
+import "../../i18n/vi-n14-layers.js"; // (first: the layer's Vietnamese strings, merged before its modules run)
 import { t, lang } from "../../i18n.js";
 import { esc } from "../../format.js";
 import { lunarToSolar } from "../../core/clock.js";

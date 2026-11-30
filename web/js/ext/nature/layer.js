@@ -1,6 +1,7 @@
 // The drawing half of ext/nature (imported the first time one of its switches is on): five cached static layers.
 // Nothing animates; a layer re-renders only when its sig() changes (data in, the map's hour / month / history year,
 // the sprite sheet arriving). Each file is fetched the first time its layer is drawn (on, and at a zoom that shows it).
+import "../../i18n/vi-n14-layers.js"; // (first: the layer's Vietnamese strings, merged before its modules run)
 import { t, lang } from "../../i18n.js";
 import { esc, fixed, int } from "../../format.js";
 import { lonLatToMap, mapToLonLat, hash01 } from "../../core/util.js";

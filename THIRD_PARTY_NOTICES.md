@@ -34,7 +34,7 @@ How the subsets were made: [FONTS.txt](web/fonts/FONTS.txt).
 
 ## 3D models, characters, textures and art
 
-No third-party meshes or motion data are used. The only third-party textures are the CC0 ground materials below. The role-play kit (`web/assets/game/*.glb.gz`), the rigged
+No third-party meshes or motion data are used. The only third-party textures are the CC0 ground materials below (also the source of the city's `asphalt_*` and `grass_*` detail maps in `web/assets/game/tex/`, made by `tools/game_textures.py --cc0`). The role-play kit (`web/assets/game/*.glb.gz`), the rigged
 characters and drivable vehicles, and the PBR textures (`web/assets/game/tex/`) are original, made in code by
 `tools/blender/*.py` and `tools/game_textures.py`, and are covered by the repository's MIT licence; see
 [ASSETS.md](web/assets/game/ASSETS.md) and [CHARS.md](web/assets/game/chars/CHARS.md). The 2D map art and sprites are

@@ -85,8 +85,13 @@ map at street zoom) and the seamless 2D→3D zoom (A1) are in `ext/twofive` (DAT
 | a schema's field table in the docs | a `<!-- schema: <path>#<pointer> -->` / `<!-- /schema -->` pair in its own section | `tools/docs.py` |
 | a merge record | nothing | `tools/changelog.py` → CHANGELOG.md, ROADMAP "Stream merges" |
 | a large lazy binary (≥ 200 kB) | the file, then `tools/store.py web-scan` | `data/web-assets.json`; the owner uploads (`web-push`), `pull --web` restores |
+| a role-play world system (drawn in the scene square) | `web/js/ext/game/systems/<id>.js`: `register("scene", {id, order, pause?, at?, build(w) → {update, view, setDay, dispose, …}})`; reads shared things from `w`, publishes its own there | `tools/registry.py` → `systems/index.js`; world.js runs them by order (keeps the build sequence: RNG draws, scene order) |
+| a country-layer tile system | `web/js/ext/game/systems/tile-<id>.js`: `register("tile", {id, order, init?(st), build(tile, st), dispose?(st)})` | same list; stream.js runs them per tile |
+| a role-play feature hook (HUD button, key, card action, scene events) | `web/js/ext/game/features/<id>.js`: `register("feature", {id, order, open, live, entered, used, button, act, key, exit, exited, …})`; its module a literal `import()` there | `tools/registry.py` → `features/index.js`; mode.js calls the hooks. Inside the game feature, which is itself one atlas extension (`ext/game/manifest.json`) |
+| a world invariant | a line in its family `web/js/core/rules/<family>.js` (`RULES = [[order, rule]]`) | `core/rules.js` collects every family into the one `RULES` list |
+| a kit pack | `web/assets/game/packs/<pack>.json` (+ its GLB files); a scene's pack list in `packs/_index.json` | `tools/kitpacks.py` → kit.json, lod.json, ASSETS.md (`kitpacks.py explode` after a Blender tool wrote kit.json) |
 
-Every generated file is committed, marked `merge=ours` in `.gitattributes`, and checked by CI (`tools/regen.py --check`);
+Every generated file is committed, marked `merge=ours` in `.gitattributes` (the two role-play module lists `merge=union`), and checked by CI (`tools/regen.py --check`);
 `tests/test_seams.py` proves each row with a fixture. Shared core files (the world loop and registry, the rules index,
 the ext index and its generator) change only with a stated reason. The payload test measures source gzip per module; a
 built-bundle measure (esbuild, as tools/build.py does) would track the wire more closely but costs a build per test run,

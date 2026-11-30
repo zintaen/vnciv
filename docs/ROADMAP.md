@@ -55,6 +55,7 @@ generated table at the end (`python3 tools/changelog.py` after a merge); streams
 | World core: sim | in branch `wt/core` `fc1fc3e` | roads | |
 | World core: places registry | in branch `wt/core` `87f7da8` | — | |
 | World core: split `game/world.js`, `game/mode.js` | in branch `wt/core` `7f64434`, `4646854` | — | |
+| Seams S1 follow-up: destructure `w.*` / `st.*` to locals in the hot systems (houses, kit, traffic, walkers, flora) so the minifier mangles them again | planned | — | ~3 kB wire of the seams' +4.88 kB (game chunks 884.84 kB built) |
 | Core follow-ups: algorithmic lunar 1900–2100, "giờ Việt Nam" label, stale-weather safe defaults | planned | — | Nothing committed yet |
 
 ## Phase X and personal ideas (each with its UI home)

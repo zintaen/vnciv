@@ -81,6 +81,13 @@ class ValidateWorld(unittest.TestCase):
         for k, cap in {"bRail": 30, "bWater": 120, "bB": 400, "pBuilding": 10, "pWater": 40, "vInBuilding": 40, "vInWater": 50}.items():
             with self.subTest(k):
                 self.assertLessEqual(st[k], cap)
+        # osmfull: core/rules.js over the tiles' things (OSM and illustrative): every thing's nature known, the rest
+        # under small caps (mapped things the fit squeezes: a pole where the drawn street reaches it)
+        if st.get("rules"):
+            self.assertEqual(st["rules"]["thing.nature_known"], 0)
+            for k, cap in {"tree.off_carriageway": 40, "post.on_sidewalk": 20, "sign.off_carriageway": 30}.items():
+                with self.subTest(k):
+                    self.assertLessEqual(st["rules"][k], cap)
         # roads meet across every scene square's edge (the scene's frame, logic.js frameOf, then stitched): no gap over
         # 0.5 m where a street road of the class continues; a few scene roads have none (class change, fitted away)
         sm = st["seams"]

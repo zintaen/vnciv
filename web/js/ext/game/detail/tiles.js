@@ -225,7 +225,8 @@ export function plan(T, { hole: hole0 = null, clsAt = null, phone = false, rules
       if (!si) continue;
       const wall = si.shape === "shopfront" || si.shape === "shrine" || si.shape === "kiosk";
       const bad = si.group === "trees" ? space.clear(x, y) < 0.6 || space.hit(x, y, 0.3) || space.wet(x, y)
-        : !wall && (space.clear(x, y) < 0.3 || space.hit(x, y, 0.15) || space.wet(x, y));
+        : wall ? space.clear(x, y) < 0.1 && !space.hit(x, y, 0.5) // (a sign on a wall may hang over a lane; a free-standing one on the carriageway goes)
+          : space.clear(x, y) < 0.3 || space.hit(x, y, 0.15) || space.wet(x, y);
       if (bad) { dropped[si.shape || "tree"] = (dropped[si.shape || "tree"] || 0) + 1; continue; }
       let shape = si.shape, sp = id;
       if (!id) [shape, sp] = tree(x, y, 0);

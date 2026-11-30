@@ -27,7 +27,9 @@ const po = polesOnSidewalk(posts, sp);
 assert.equal(po.n, 2);
 assert.deepEqual(po.worst.map((w) => w.why).sort(), ["off sidewalk", "road"]);
 
-assert.equal(signsOffCarriageway([["shopfront", 0, 0], ["shopfront", 0, 9.9]], sp).n, 1);
+assert.equal(signsOffCarriageway([["shopfront", 0, 0], ["shopfront", 0, 9.9]], sp).n, 1); // (free-standing on the street; on a wall)
+// a sign on a wall where the lane's carriageway reaches the wall: fine (it hangs 3 m up)
+assert.equal(signsOffCarriageway([["shopfront", 0, 0]], { clear: () => 0, hit: () => true }).n, 0);
 assert.equal(natureKnown([["broad", 0, 9, 0, "measured"], ["broad", 0, 9, 0, undefined]]).n, 1);
 
 // the rule list runs every rule on its input

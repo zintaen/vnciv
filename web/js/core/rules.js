@@ -41,8 +41,9 @@ const TREES = new Set(["broad", "tall", "round", "palm", "flame", "bloom", "bamb
 const POSTS = new Set(["pole", "pole_tx", "lamp", "signal", "stop", "sign", "hydrant", "bin", "bench", "bollard"]);
 const WALL = new Set(["shopfront", "shrine", "kiosk"]);
 
-/** Trees (things [shape, x, y, …]) with their trunk (r m) on a carriageway, in a building or in water. */
-export function treesOffCarriageway(things, sp, r = 0.5) {
+/** Trees (things [shape, x, y, …]) with their trunk (r m: the street trees are placed 0.4 m clear) on a carriageway,
+ *  in a building or in water. */
+export function treesOffCarriageway(things, sp, r = 0.35) {
   const worst = [];
   let n = 0;
   for (const [shape, x, y] of things) {
@@ -68,11 +69,12 @@ export function polesOnSidewalk(things, sp, { r = 0.2, band = 4 } = {}) {
   return { n, worst: top(worst) };
 }
 
-/** Wall-mounted things (shop signs, shrines, kiosks) standing on a carriageway. */
-export function signsOffCarriageway(things, sp, r = 0.1) {
+/** Shop signs, shrines, kiosks standing on a carriageway: a free-standing one (not within wall m of a building; a
+ *  sign on a wall hangs 3 m up, over the street's edge in a narrow lane, which is fine). */
+export function signsOffCarriageway(things, sp, r = 0.1, wall = 0.5) {
   const worst = [];
   let n = 0;
-  for (const [shape, x, y] of things) if (WALL.has(shape) && sp.clear(x, y) < r) { n++; worst.push({ what: shape, why: "road", x: Math.round(x), y: Math.round(y) }); }
+  for (const [shape, x, y] of things) if (WALL.has(shape) && sp.clear(x, y) < r && !sp.hit(x, y, wall)) { n++; worst.push({ what: shape, why: "road", x: Math.round(x), y: Math.round(y) }); }
   return { n, worst: top(worst) };
 }
 

@@ -26,9 +26,11 @@ export function hourWeight(wins, h) {
   return w;
 }
 const ARCH = new Map(), ROWS = new Map();
-let STUB = {}, FLOOD = null, SLOTS = {};
+let STUB = {}, FLOOD = null, SLOTS = {}, COUNTRY = null;
 /** spawn.json slots: {domain: {slot: {place, prefixes}}} (the role-play world's habitat slots). */
 export const slotOf = (domain, slot) => SLOTS[domain]?.[slot] || null;
+/** spawn.json country: the country layer's rules (land use → landcover, stands, houses, life, sea; ext/game/countrylife.js). */
+export const countryRules = () => COUNTRY;
 
 let ROLES = {};
 /** Flatten an activities.json row into the shape core/life reads (levelOf, planPlace, sceneAt). */
@@ -44,7 +46,7 @@ export function useCatalog({ activities = null, spawn = null, archetypes = null 
     for (const a of activities.activities || []) { const f = flat(a); ACTS.push(f); ACT[f.id] = f; }
   }
   if (spawn) {
-    STUB = spawn.archetypes || {}; FLOOD = spawn.flood || null; SLOTS = spawn.slots || {};
+    STUB = spawn.archetypes || {}; FLOOD = spawn.flood || null; SLOTS = spawn.slots || {}; COUNTRY = spawn.country || null;
     for (const r of spawn.rules_spawn || []) ROWS.set(r.id, { w: 1, regions: null, months: null, hours: null, when: null, places: null, ...r, explicit: true });
   }
   if (archetypes) registerArchetypes(archetypes);
@@ -59,10 +61,13 @@ export function registerArchetypes(rows) {
     const regions = rg ? [...new Set(rg.flatMap((r) => OF_CAT[r] || [r]).concat(near.some((n) => n === "coast" || n === "sea") ? ["coast", "islands"] : []))] : null;
     const places = a.habitat?.places ?? (near.length ? [...new Set(near.flatMap((n) => NEAR[n] || [n]))] : null);
     ROWS.set(a.id, { id: a.id, domain: a.domain, w: a.spawn_w ?? a.share ?? 1, regions, places, wx: a.time?.weather ?? null, lc: a.habitat?.landcover ?? null,
-      months: a.time?.months ?? null, wins: a.time?.hours ?? null, weekdays: a.time?.weekdays ?? null, when: a.time?.when ?? null });
+      months: a.time?.months ?? null, wins: a.time?.hours ?? null, weekdays: a.time?.weekdays ?? null, when: a.time?.when ?? null,
+      stages: a.time?.stages ?? null, elev: a.habitat?.elevation_m ?? null });
   }
 }
 export const archetype = (id) => ARCH.get(id) || null;
+/** Every archetype of a domain the catalog has registered (e.g. the wildlife with habitat.sites). */
+export const archetypesOf = (domain) => [...ARCH.values()].filter((a) => a.domain === domain);
 /** {model, sprite} of an archetype: the catalog's visual, else spawn.json's interim stub, else null. */
 export function visualOf(id) {
   const v = ARCH.get(id)?.visual, s = STUB[id];
@@ -71,13 +76,16 @@ export function visualOf(id) {
   return { model: (Array.isArray(m) ? m[0] : m) ?? s?.model ?? null, sprite: v?.sprite ?? s?.sprite ?? null };
 }
 
-/** Archetypes of a domain that suit ctx {place (kind), region, month, h, day (core/life dayOf), mood (moodOf)}: [{id, w}]. */
-export function query(domain, { place = null, region = null, month = 0, h = 12, day = null, mood = null, prefixes = null, landcover = null } = {}) {
+/** Archetypes of a domain that suit ctx {place (kind), region, month, h, day (core/life dayOf), mood (moodOf), prefixes,
+ *  landcover, stage (rice stage), elev (m)}: [{id, w}]. */
+export function query(domain, { place = null, region = null, month = 0, h = 12, day = null, mood = null, prefixes = null, landcover = null, stage = null, elev = null } = {}) {
   const out = [], flood = FLOOD && region === FLOOD.region && FLOOD.months.includes(month) ? FLOOD[domain] ?? 1 : 1;
   for (const k of ROWS.values()) {
     if (k.domain !== domain || (prefixes && !prefixes.some((p) => k.id === p || k.id.startsWith(`${p}.`))) || (k.regions && region && !k.regions.includes(region)) || (k.explicit && k.places && place && !k.places.includes(place))) continue;
     if (k.months && month && !k.months.includes(month)) continue;
     if (landcover && k.lc?.length && !k.lc.includes(landcover)) continue; // (the catalog's habitat.landcover: no pigs in a city centre)
+    if (stage && k.stages && !k.stages.includes(stage)) continue; // (a paddy patch of another rice stage, core/clock.js riceStage)
+    if (elev != null && k.elev && (elev < k.elev[0] || elev > k.elev[1])) continue; // (habitat.elevation_m: tea and coffee on hills)
     if (k.hours && !(h >= k.hours[0] && h < k.hours[1])) continue;
     if (k.weekdays && day && !k.weekdays.includes(day.wd)) continue;
     let w = k.w * hourWeight(k.wins, h) * (k.places && place && !k.places.includes(place) ? 0.2 : 1); // (a catalog kind's habitat.near: where it is commoner)

@@ -228,6 +228,8 @@ export async function loadFeed(name, { fetch: f = globalThis.fetch, now = Date.n
   const doc = (await get(FEED_BASE + name, { credentials: "omit", referrerPolicy: "no-referrer" })) ?? (fallback ? await get(fallback) : null);
   return feedState(name, doc, doc ? now : null, now);
 }
+/** Wind (km/h, GFS 10 m) from which small boats stay in harbour (Beaufort 6, a strong breeze; both views, core/life). */
+export const WINDY_KMH = 39;
 /** Rain intensity 0 … 1 from mm/h (an illustrative ramp: 0.2 mm/h drizzle starts it, 8 mm/h is a downpour). */
 export const rainLevel = (mm) => Math.max(0, Math.min(1, ((mm ?? 0) - 0.2) / 7.8));
 

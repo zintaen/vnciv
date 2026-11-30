@@ -20,6 +20,7 @@ import { LM_NIGHT, modelMesh, modelExtras, shapeMesh, lightTick } from "./lmdraw
 import { getAsset, kitMaterial, kitPatch, kitPlaces, lodEntry, lodFull, lodPatch, kitInfo, packOf, loadPack, needLevel, levelDone, onLevels } from "./assets.js"; // the GLB kit (G1.5 assets stream); every use keeps a procedural fallback
 import { rng, pathOf, planVehicles, roadEnds, vehicleAt, animalAt, STROLL, heightAt, decodeLook, LOOK, along, blocker, lookTags } from "./logic.js";
 import { VEH, PAL, SHIRTS, mixFor, pick, agentPaint } from "../street/mix.js";
+import { stepRound } from "../../core/life.js";
 
 import { ROAD, GROUND, WATER, PARK, WALK, KERB, tmpM, tmpQ, tmpS, tmpP, UP, tmpE, aE, out3, geo, M, merge, NIGHT, tinted, instanced, paint, label, facade, roofTex, noiseTex, COLONIAL_WIKI, FACADE_KIT, HOLE, KITU, holed, blur, groundBake, GB, grounded, TEX, loadTextures, skyDome, waterMat } from "./world/materials.js";
 export { merge, label, groundBake } from "./world/materials.js";
@@ -819,7 +820,7 @@ export async function buildWorld(C, opts) {
   }).filter(Boolean);
   // boats: a hull with a small cabin, on rivers and canals (illustrative)
   const boats = occ ? [] : [...boatPlan(C, sp), ...sched.filter((o) => o.kind === "ferry").map((o) => ({ sched: o }))]; // (world/place.js: river boats where the water is wide enough, ferries by their timetable)
-  const BOATK = ["boat_ghe", "boat_sampan", "boat_ghe", "boat_barge"]; // (rivers: ghe, xuồng, a sand barge now and then)
+  let BOATK = ["boat_ghe", "boat_sampan", "boat_ghe", "boat_barge"]; // (rivers: ghe, xuồng, a sand barge now and then; divlife: the catalog's river vessels of the region, setLifeKinds)
   let boatKitM = null; // (kitLife())
   const boatM = instanced(merge([[box(2.6, 0.9, 8), "#ffffff", M(0, 0.45, 0), 1], [new ConeGeometry(1.3, 2.2, 4, 1).rotateX(Math.PI / 2).rotateZ(Math.PI / 4), "#ffffff", M(0, 0.45, 5.0, 0, 0, 0, 1.4, 0.7, 1), 1], [box(2.0, 1.3, 3), "#f4efe2", M(0, 1.5, -1.2)], [box(2.2, 0.15, 3.4), "#2f6a58", M(0, 2.2, -1.2)]]), tinted(), Math.max(1, boats.length));
   boatM.count = boats.length; boatM.frustumCulled = false; scene.add(boatM);
@@ -887,7 +888,7 @@ export async function buildWorld(C, opts) {
   // (setSignals, from the shared road graph: live.js) and only with no vehicle too close to stop (the shared sim's
   // within 15 m of the zebra; the f(t) ones, which do not yield, within 25 m); on the zebra they are obstacles the sim
   // brakes for (crossers())
-  let pedSig = null, lastWT = null;
+  let pedSig = null, lastWT = null, obstacles = [];
   const canGo = (z) => {
     if (pedSig && pedSig(z, Date.now() / 1000) === false) return false;
     if (ext?.agents.some((a) => Math.abs(a.x - z.x) < 15 && Math.abs(a.y - z.y) < 15)) return false;
@@ -897,6 +898,7 @@ export async function buildWorld(C, opts) {
     const dt = Math.min(0.5, Math.max(0, t - (lastWT ?? t))); lastWT = t;
     crowd.forEach((o, i) => { if (o.legs) stepWalker(o, dt, canGo, out3); else walkAt(o, t, out3); WP[2 * i] = out3[0]; WP[2 * i + 1] = out3[1]; WH[i] = out3[2]; WV[i] = out3[3]; });
     separate(WP, onFoot);
+    if (obstacles.length) stepRound(WP, obstacles, onFoot); // divlife: walkers step round the standing and seated groups (life3d.js setObstacles)
   }
   const crossers = () => { const r = []; crowd.forEach((o, i) => { if (crossing(o)) r.push({ x: WP[2 * i], y: WP[2 * i + 1], v: 0, r: 0.5 }); }); return r; };
   let lifeAt = [start.x, start.y], lifeN = 0;
@@ -929,10 +931,13 @@ export async function buildWorld(C, opts) {
   // unbuilt ground of a town (< 6,000 buildings; no building within 40 m, no street within 30 m)
   const ANIM = { dog: phone ? 4 : 8, chicken: phone ? 8 : 18, duck: phone ? 8 : 18, egret: phone ? 4 : 10, buffalo: phone ? 2 : 4 };
   let animals = [];
-  const apool = new Map();
+  const apool = new Map(); // kit model → pool
+  // divlife: which model fills a slot (dog, chicken, duck, egret, buffalo: the habitat the planner found) is the entity
+  // catalog's pick for the scene's region, month and hour (setLifeKinds, ext/game/life3d.js); the slot name otherwise
+  let lifeKinds = null;
   function planAnimals(x, y, seed) {
     const rr = rng(seed), out = [], cnt = {};
-    const add = (kind, o) => { if ((cnt[kind] = (cnt[kind] || 0) + 1) <= ANIM[kind]) out.push({ kind, ...o }); };
+    const add = (slot, o) => { if ((cnt[slot] = (cnt[slot] || 0) + 1) <= ANIM[slot]) { const kind = lifeKinds?.animal ? lifeKinds.animal(slot, rr()) : slot; if (kind) out.push({ ...o, kind, slot }); } };
     const circle = (cx, cy, rad, w) => ({ x: cx, y: cy, a: rr() * 6.283, rad, w, ph: rr() * 6.283 });
     for (const o of kitHouses) {
       if (Math.abs(o.x - x) > 140 || Math.abs(o.y - y) > 140) continue;
@@ -982,20 +987,22 @@ export async function buildWorld(C, opts) {
     for (const k of vmesh) if (!k.near) { const a = getAsset(`veh_${k.id}`); if (a) k.near = pool(a.geometry, a.material, Math.min(k.list.length, phone ? 18 : 64)); }
     for (const n of WK) if (!wpool.has(n)) { const a = getAsset(n); if (a) wpool.set(n, pool(a.geometry, a.material, phone ? 10 : 32)); }
     for (const tt of treeTiles) {
-      const a = !tt.near && needLevel(TREEK[tt.k], 1) && (getAsset(`${TREEK[tt.k]}@1`) || getAsset(TREEK[tt.k])); // (LOD1: these tiles reach ~240 m, past LOD0's band; fetched for them, kitLife runs again when it lands)
+      const tn = tt.model || TREEK[tt.k]; // (divlife: a regional tree of the catalog for this tile, setLifeKinds)
+      const a = !tt.near && needLevel(tn, 1) && (getAsset(`${tn}@1`) || getAsset(tn)); // (LOD1: these tiles reach ~240 m, past LOD0's band; fetched for them, kitLife runs again when it lands)
       if (!a) continue;
       const f = tt.far, m = new InstancedMesh(a.geometry, tmat, f.count);
       m.instanceMatrix.array.set(f.instanceMatrix.array);
       if (f.instanceColor) m.instanceColor = f.instanceColor.clone();
-      m.castShadow = true; m.computeBoundingSphere(); m.visible = false; tt.near = m; scene.add(m);
+      m.castShadow = true; m.computeBoundingSphere(); m.visible = false; tt.near = m; tt.nearModel = tn; scene.add(m);
     }
-    if (!boatKitM && boats.length && BOATK.every((n) => getAsset(n))) {
+    if (!boatKitM && boats.length && BOATK.every((n) => needLevel(n, 0) && getAsset(n))) {
       boatKitM = BOATK.map((n, j) => { const a = getAsset(n), m = instanced(a.geometry, a.material, Math.max(1, boats.filter((_, i) => i % 4 === j).length)); m.frustumCulled = false; scene.add(m); return m; });
       boats.forEach((_, i) => paint(boatKitM[i % 4], i >> 2, boatC(i), boatC(i)));
       boatM.count = 0;
     }
     for (const kind of Object.keys(ANIM)) if (!apool.has(kind)) { const a = getAsset(kind); if (a) apool.set(kind, pool(a.geometry, a.material, ANIM[kind])); }
     if (apool.size && !animals.length) animals = planAnimals(pl[0], pl[1], 41);
+    for (const o of animals) if (!apool.has(o.kind) && needLevel(o.kind, 0)) { const a = getAsset(o.kind); if (a) apool.set(o.kind, pool(a.geometry, a.material, phone ? 8 : 18)); } // (catalog kinds: their packs load on need)
     if (gpu) scene.traverse((o) => { if (o.material?.userData?.gm?.kit) o.material = gpu.nodeOf(o.material, o); }); // (the kit's paints on the WebGPU path; no textures to wait for)
     tbAt[0] = Infinity;
     if (lastView) view(...lastView, true);
@@ -1084,15 +1091,15 @@ export async function buildWorld(C, opts) {
         const ap = apool.get(o.kind);
         if (!ap?.ok()) continue;
         if (o.cross) { stepCrosser(o, dtA, carNear); out3[0] = o.x; out3[1] = o.y; out3[2] = o.h; out3[3] = o.v; }
-        else if (o.p) { vehicleAt(o, t, out3); out3[3] = Math.abs(o.v); } else { const S = STROLL[o.kind]; animalAt(o, t, S[0], S[1], S[2], out3); }
+        else if (o.p) { vehicleAt(o, t, out3); out3[3] = Math.abs(o.v); } else { const S = STROLL[o.slot] || STROLL.dog; animalAt(o, t, S[0], S[1], S[2], out3); }
         // turns are smooth (a buffalo turning round at the end of its walk turns standing); standing: a chicken pecks,
         // a buffalo grazes head down; o.pose = what was drawn (tools/regress.py motion3d)
         o.hs = o.hs === undefined ? out3[2] : turnTo(o.hs, out3[2], 2.5 * dtA);
         const still = out3[3] < 0.05;
-        const peck = !still ? 0 : o.kind === "chicken" ? Math.max(0, Math.sin(t * 3 + o.ph)) * 0.35 : o.kind === "buffalo" ? 0.12 + 0.05 * Math.sin(t * 0.5 + o.ph) : 0;
+        const peck = !still ? 0 : o.slot === "chicken" ? Math.max(0, Math.sin(t * 3 + o.ph)) * 0.35 : o.slot === "buffalo" ? 0.12 + 0.05 * Math.sin(t * 0.5 + o.ph) : 0;
         const ps = (o.pose ||= [0, 0, 0, 0]); ps[0] = out3[0]; ps[1] = out3[1]; ps[2] = o.hs; ps[3] = out3[3];
         tmpQ.setFromEuler(aE.set(peck, o.hs + Math.PI / 2, 0));
-        tmpM.compose(tmpP.set(out3[0], (o.kind === "duck" ? ground0 : ground)(out3[0], out3[1]) + (o.kind === "duck" ? 0.08 : 0.16), -out3[1]), tmpQ, tmpS.set(1, 1, 1));
+        tmpM.compose(tmpP.set(out3[0], (o.slot === "duck" ? ground0 : ground)(out3[0], out3[1]) + (o.slot === "duck" ? 0.08 : 0.16), -out3[1]), tmpQ, tmpS.set(1, 1, 1));
         ap.put(tmpM);
       }
       for (const p of apool.values()) p.done();
@@ -1180,7 +1187,21 @@ export async function buildWorld(C, opts) {
   const gate = new Promise((r) => { openGate = r; });
   if (gpu) openGate();
   // after the first frame: the coarser kit levels on demand (kbucket) and the tier-A models' levels (lmLod)
-  const offLevels = onLevels(() => { if (disposed) return; kbAt[0] = Infinity; for (const s of lms) s.key = ""; if (treeTiles.some((t) => !t.near)) kitLife(); });
+  const offLevels = onLevels(() => { if (disposed) return; kbAt[0] = Infinity; for (const s of lms) s.key = ""; if (treeTiles.some((t) => !t.near) || (lifeKinds && ((!boatKitM && boats.length) || animals.some((o) => !apool.has(o.kind))))) kitLife(); });
+  /** divlife (ext/game/life3d.js): the entity catalog's picks for this scene — {animal(slot, r) → model, vessels() →
+   *  [4 models], tree(k, x, y) → model | null}. Re-plans the animals, swaps the near trees and the river boats. */
+  function setLifeKinds(k) {
+    if (disposed) return;
+    lifeKinds = k;
+    if (!boatKitM && k.vessels) BOATK = k.vessels() || BOATK;
+    for (const tt of treeTiles) {
+      tt.model = k.tree?.(tt.k, tt.x, tt.y) || null;
+      if (tt.near && tt.nearModel !== (tt.model || TREEK[tt.k])) { tt.near.removeFromParent(); tt.near.dispose(); tt.near = null; tt.nearOn = false; }
+    }
+    animals = [];
+    kitLife();
+    if (!animals.length && apool.size) animals = planAnimals(pl[0], pl[1], 41);
+  }
   disposables.push({ dispose: offLevels });
   gate.then(() => { levelsOn = true; kbAt[0] = Infinity; });
   // tier-A models with their LOD levels (lod.json, the look/lod.js bands and dithered crossfade, as the kit): a level is
@@ -1354,7 +1375,7 @@ export async function buildWorld(C, opts) {
   const walk = { ...block, hit: (x, y, r) => block.hit(x, y, r) || (wet(x, y) && roadD(x, y) > 9) };
   // the look (look/shade.js) reads these: the two lights, this hour's sky environment, the post chain
   const look = { sun, hemi, env: () => envRT?.texture || null, chain: () => chain, facadeMats };
-  return { look, setLodTier, base, follow, setTraffic, setSignals: (f) => { pedSig = f; }, crossers, cutCrowd: (r) => { cutR = r; }, scene, camera, renderer, tick, view, ground, items, walkers, setDay, setWeather, dispose, stats, along, block: walk, start, draw, resize, setPost, post: () => !!chain, ready, inited, gpu: !!gpu, countryReady, kitLife, late: () => openGate(), uploadAll, kitHouses, kitBlocks, life: () => ({ vehicles, crowd, animals }) };
+  return { space: sp, setLifeKinds, setObstacles: (list) => { obstacles = list || []; }, look, setLodTier, base, follow, setTraffic, setSignals: (f) => { pedSig = f; }, crossers, cutCrowd: (r) => { cutR = r; }, scene, camera, renderer, tick, view, ground, items, walkers, setDay, setWeather, dispose, stats, along, block: walk, start, draw, resize, setPost, post: () => !!chain, ready, inited, gpu: !!gpu, countryReady, kitLife, late: () => openGate(), uploadAll, kitHouses, kitBlocks, life: () => ({ vehicles, crowd, animals }) };
 }
 
 /** A copy of a line row [cls, x0, y0, …] shifted o metres to its left (rails either side of a track). */

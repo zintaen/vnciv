@@ -1,0 +1,134 @@
+// Life at places on the atlas (ext/people's "Life at places" switch), loaded on first need (not at startup): the groups
+// of core/life.js drawn with ext/people's own figure, rect and glow helpers (H). See index.js for the drawing rules.
+import { freshDoc, weatherAt as wxAt, freshWeather } from "../../core/clock.js";
+import { dayOf, moodOf, regionOf, vehRegionAt, planPlace, sceneAt, strollAt, memberSeed, memberKind, propsOf, ACT, ACTS } from "../../core/life.js";
+import { loadCatalog, archetype, visualOf } from "../../core/entities.js";
+import { mapToLonLat } from "../daynight/sun.js";
+import { hash, workFrame } from "./plan.js";
+import { LOOK_IDS, lookFor } from "../street/mix.js";
+export { dayOf };
+
+/** H: {app, w, grid, R, cities, core, parks(), ensureParks, env, person, rect, glow, qp, now, T, LIFE_K, SOUTH_LAT, M_U, C: colour ids,
+ *  v: {ps, px, spr, sprU} (this frame)} → {ensureLife, life(inV, tm), get LP, stats}. */
+export function createLife2D(H) {
+  const { app, w, grid, R, cities, core, env, person, rect, glow, qp, now, T, LIFE_K, SOUTH_LAT, M_U } = H;
+  const { WARM, HULL, LRED, ORANGE, GOLD, GREY, YEL, BLUE, WHITE } = H.C, AODAI = LOOK_IDS.indexOf("aodai"), V = H.v;
+  const ensureParks = H.ensureParks, PK = H.parks;
+  // --- life at places (core/life.js: the same activities, hours and placement as the role-play's crowds) ------------------
+  // Parks (diversity.json), pagodas, temples and churches (poi worship), beaches, campuses (poi), fishing harbours
+  // (flows.json), the sourced weekly markets (livelihood.json) and the city-core sidewalks: dawn exercise, badminton, đá
+  // cầu, line dancing, tea in the shade, chess, incense on rằm and mùng 1, Sunday services, unloading the catch, mending
+  // nets, fish-sauce yards, swims, Monday flag ceremonies, sidewalk breakfast / coffee / lunch / naps, braziers in the
+  // northern cold, hammock cafés in the south, Trung thu lanterns and lion dances, Tết flower stalls, weddings, harvest
+  // drying, kites… each by its hours, the day (weekend, lunar calendar, festivals), the place's region and the live
+  // weather. Groups are laid out in metres at the figures' own scale (one metre = V.ps × M_U), so they never overlap; the
+  // shared declutter hides a figure under an icon or label. Evening strollers and street food stay nightLife's.
+  let LP = null, lpLoading = null, VM = null;
+  const SKIP2D = new Set(["stroll", "streetfood"]); // (drawn by nightLife: one owner each)
+  const MARKET2D = new Set(["weekly", "flowers", "lanternstall", "liondance"]); // (a marketplace's daily crowd is markets()'s)
+  const ensureLife = () => (lpLoading ||= Promise.all([...["poi", "flows", "livelihood", "vehmix", "schools"].map((n) => app.loadData(n).catch(() => null)), ensureParks(), loadCatalog()]).then(([P, Fl, Lv, vm, Sc, , cat]) => {
+    if ((!P || !cat) && !navigator.onLine) { addEventListener("online", () => { lpLoading = null; }, { once: true }); return; }
+    VM = vm;
+    const L0 = [], add = (x, y, kind, name, o = {}) => { if (x != null) L0.push({ x, y, kind, name: name || "", ...o }); };
+    const chr = (P?.religions || []).indexOf("christian");
+    for (const r of P?.points?.worship || []) add(r[0], r[1], r[4] === chr ? "church" : "pagoda", r[2]);
+    for (const r of P?.points?.beach || []) add(r[0], r[1], "beach", r[2], { coast: true });
+    for (const r of P?.points?.university || []) add(r[0], r[1], "campus", r[2]);
+    for (const r of Sc?.rows || []) add(r[0], r[1], "school", r[2]); // (schools.json: OpenStreetMap amenity=school)
+    for (const h of Fl?.fishing || []) add(h.x, h.y, "harbour", h.name, { coast: true });
+    for (const m of Lv?.markets || []) if (m.days?.length && m.at) add(m.at.x, m.at.y, "market", (document.documentElement.lang === "en" ? m.en : m.vi), { weekday: m.days[0] % 7 });
+    for (let k = 0; k < (PK()?.n || 0); k++) add(PK().x[k], PK().y[k], "park", PK().name[k]);
+    for (let k = 0; k < (core?.n || 0); k++) add(core.x[k] + 0.3 * R, core.y[k] - 0.25 * R, "street", cities[core.city[k]]?.name);
+    LP = L0.map((o, i) => {
+      const [lon, lat] = mapToLonLat(o.x, o.y), c = grid.cellAt(o.x, o.y);
+      return { ...o, i, lon, lat, rank: hash(i, 501), plan: null, key: -1, sc: null,
+        place: { id: `${o.kind}:${Math.round(o.x * 10)}:${Math.round(o.y * 10)}`, kind: o.kind, weekday: o.weekday,
+          region: regionOf({ vr: vehRegionAt(vm, o.x, o.y), lat, elev: c >= 0 ? w.raw.elev?.[c] ?? 0 : 0, coast: !!o.coast }) } };
+    }).sort((a, b) => a.rank - b.rank); // (a stable order: a wide view keeps the same places under the cap)
+    LP.forEach((o, i) => { o.i = i; });
+    app.requestDraw();
+  }));
+ // hit kind of a life figure (ref = place × 64 + activity)
+  const LIFE_CAP = 60;
+  let lifeN = 0; const lifeActs = new Set(); // (app.people.state.life: what the last frame drew)
+  const SP = { x: 0, y: 0, face: 0 };
+  function lookOf(who, r1, r2, x, y, o) {
+    const e = env(x, y, o.lat < SOUTH_LAT, o.place.region === "highlands", o.kind === "street");
+    if (who === "child") return lookFor("commute", r1 * 0.3, r2, e); // (a school look, or a raincoat)
+    if (who === "elder") return lookFor("exercise", r1, r2, e);
+    if (who === "office" || who === "student") return e.rain >= 0.5 && r2 < 0.85 ? LOOK_IDS.indexOf("rain") : LOOK_IDS.indexOf(r1 < 0.2 && T.day?.tet ? "aodai" : "office");
+    if (who === "worker") return LOOK_IDS.indexOf("worker");
+    if (T.day?.tet && r1 < 0.35 && !(e.rain >= 0.5)) return AODAI; // (áo dài on the first days of Tết, illustrative)
+    return lookFor(who === "adult" && o.kind !== "market" ? "commute" : "market", who === "adult" ? 0.4 + r1 * 0.6 : r1, r2, e);
+  }
+  function life(inV, tm) {
+    const ms = now(), mk = Math.floor(ms / 6e4), doc = freshDoc(app.atmos?.doc);
+    const k1 = V.ps * M_U; // one metre at the figures' scale (map units)
+    let shownP = 0;
+    lifeN = 0; lifeActs.clear();
+    for (const o of LP) {
+      if (shownP >= LIFE_CAP) break;
+      if (!inV(o.x, o.y)) continue;
+      shownP++;
+      if (o.key !== mk) { // once a simulated minute: the scene (and this place's weather)
+        o.key = mk;
+        o.plan ||= planPlace(o.place);
+        const mood = moodOf(freshWeather(wxAt(doc, o.lon, o.lat, ms)));
+        o.sc = sceneAt(o.plan, ms, { day: T.day, mood });
+        o.ctx = { day: T.day, mood, month: T.day?.m, h: T.day?.h }; // (the catalog picks of this minute: core/life memberKind / propsOf)
+        o.kc = new Map(); // (those picks, made once a minute: a catalog query per figure per frame cost ~3 ms)
+      }
+      for (const g of o.sc) {
+        if (SKIP2D.has(g.act) || (o.kind === "market" && !MARKET2D.has(g.act))) continue;
+        lifeN += g.n; lifeActs.add(g.act);
+        const q = g.q, a = ACT[q.act], ai = ACTS.indexOf(a), ref = o.i * 64 + ai, al = g.alpha;
+        const gx = o.x + q.x * k1, gy = o.y - q.y * k1;
+        const ps0 = (j) => (q.loop ? (strollAt(q, j, g.n, ms, SP), SP) : (SP.x = q.x + q.slots[j].x, SP.y = q.y + q.slots[j].y, SP.face = q.slots[j].face, SP));
+        // the group's things under the people: a table, a stall, a mat, a brazier, incense, a boat at the quay
+        const f = a.form;
+        if (f === "table") { rect(gx - 0.45 * k1, gy - 0.35 * k1, 0.9 * k1, 0.7 * k1, WARM, al); }
+        let pm = null;
+        if (V.spr && (f === "stall" || f === "table")) {
+          const ck = `p${q.act}|${q.g}`;
+          pm = o.kc.get(ck);
+          if (pm === undefined) o.kc.set(ck, (pm = propsOf(o.plan, q, o.ctx).map((id) => visualOf(id)?.model).find((m) => m && !/table_plastic|stool_plastic/.test(m)) || null));
+        }
+        if (pm) qp(`kit:${pm}`, 0, Math.cos(q.phi), -Math.sin(q.phi), NaN, gx - Math.sin(q.phi) * (f === "table" ? 1.9 : 0) * k1, gy - Math.cos(q.phi) * (f === "table" ? 1.9 : 0) * k1, k1, al * V.sprU);
+        else if (f === "stall") { if (V.spr) qp("stall", 0, 0, 1, NaN, gx, gy + 0.3 * k1, k1, al * V.sprU); else rect(gx - 0.9 * k1, gy - 0.4 * k1, 1.8 * k1, 0.8 * k1, q.act === "flowers" ? LRED : q.act === "lanternstall" ? ORANGE : HULL, al); }
+        if (q.act === "drying") rect(gx - 2.4 * k1, gy - 1.2 * k1, 4.8 * k1, 2.4 * k1, o.place.region === "highlands" ? HULL : GOLD, 0.85 * al);
+        if (q.act === "brazier" || q.act === "votive") { glow(gx, gy, 2.2 * k1, 0.6 * al); rect(gx - 0.2 * k1, gy - 0.2 * k1, 0.4 * k1, 0.4 * k1, ORANGE, al); }
+        if (q.act === "incense" || q.act === "offering") { const sx = gx + Math.cos(q.phi) * 1.2 * k1, sy = gy - Math.sin(q.phi) * 1.2 * k1; for (let s2 = 0; s2 < 3; s2++) { const u = (tm * 0.25 + s2 / 3) % 1; rect(sx + Math.sin(tm + s2) * 0.15 * k1, sy - u * 2 * k1, V.px * 1.2, V.px * 1.2, GREY, al * (1 - u) * 0.8); } glow(sx, sy, k1, 0.3 * al); }
+        for (let j = 0; j < g.n; j++) {
+          const m = ps0(j), x = o.x + m.x * k1, y = o.y - m.y * k1, fx = Math.cos(m.face), fy = -Math.sin(m.face);
+          const sd = memberSeed(o.plan, q, j), ck = `${q.act}|${q.g}|${j}`;
+          let kv = null;
+          if (V.spr) { kv = o.kc.get(ck); if (kv === undefined) o.kc.set(ck, (kv = archetype(memberKind(o.plan, q, j, o.ctx))?.visual || null)); }
+          if (kv?.model) { // the catalog archetype's own model (the 2.5D layer draws it at the figures' scale)
+            qp(`kit:${kv.model}`, 0, fx, fy, NaN, x, y + V.ps * 0.9, k1, al * V.sprU);
+            H.hit(x, y, LIFE_K, ref);
+            continue;
+          }
+          if (a.who === "animal") continue; // (an animal only as its model)
+          const lk = lookOf(a.who, sd, (sd * 7.31) % 1, x, y, o);
+          const pose = a.pose === "farm" ? "plant" : null;
+          person(x, y, lk, sd, al, LIFE_K, ref, true, fx, fy, q.loop ? (q.v * ms / 1000) * k1 : NaN, pose, pose ? workFrame(tm, sd) : 0); // (gd: ground walked round the loop, the gait clock: core/util.js gaitT)
+          if (q.act === "lanterns" || (q.act === "liondance" && j === 0)) { glow(x, y - 0.9 * k1, 0.9 * k1, 0.5 * al); rect(x + 0.25 * k1, y - 0.95 * k1, 0.3 * k1, 0.35 * k1, j % 3 ? LRED : YEL, al); }
+        }
+        // the play: a shuttlecock over the net or round the ring, a kite on its string
+        if ((q.act === "badminton" || q.act === "volley") && g.n >= 2) {
+          const u = (tm * 0.6 + q.rank * 3) % 2, p = u < 1 ? u : 2 - u, A0 = q.slots[0], B0 = q.slots[1];
+          const sx = A0.x + (B0.x - A0.x) * p, sy = A0.y + (B0.y - A0.y) * p;
+          rect(o.x + (q.x + sx) * k1, o.y - (q.y + sy) * k1 - (1.6 + 2.2 * Math.sin(p * Math.PI)) * k1, V.px * 1.6, V.px * 1.6, WHITE, al);
+        } else if (q.act === "dacau" && g.n) {
+          const u = tm * 0.9 + q.rank * 9, j0 = Math.floor(u) % g.n, j1 = (j0 + 2) % g.n, p = u % 1, A0 = q.slots[j0], B0 = q.slots[j1];
+          rect(o.x + (q.x + A0.x + (B0.x - A0.x) * p) * k1, o.y - (q.y + A0.y + (B0.y - A0.y) * p) * k1 - (0.6 + 1.6 * Math.sin(p * Math.PI)) * k1, V.px * 1.6, V.px * 1.6, WHITE, al);
+        } else if (q.act === "kites") {
+          const kx = gx + (3 + Math.sin(tm * 0.7 + q.rank * 5)) * k1, ky = gy - (7 + Math.cos(tm * 0.5) ) * k1;
+          rect(kx - 0.4 * k1, ky - 0.4 * k1, 0.8 * k1, 0.8 * k1, [LRED, YEL, BLUE][Math.floor(q.rank * 3)], al);
+        }
+      }
+    }
+  }
+
+  return { ensureLife, life, get LP() { return LP; }, act: (i) => ACTS[i], stats: () => ({ places: LP?.length || 0, people: lifeN, acts: [...lifeActs] }) };
+}

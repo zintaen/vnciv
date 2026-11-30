@@ -3135,3 +3135,34 @@ these ids; core/entities.js (divlife) queries them.
 - **`conflict`**: on any data item where sources disagree, `conflict: [{value, source, quote?}, …]` (two or more;
   `source` a registry id). Rendered by `app/provenance.js conflictHtml(conflict, sources)` ("Nguồn chưa thống nhất").
   `tests/test_licence.py` rejects any other shape.
+
+## Entity catalog: activities and spawn rules (divlife; runtime web/js/core/entities.js + core/life.js)
+
+The divassets stream owns the archetype taxonomy and `web/data/catalog/<domain>.json` (archetype records: id
+`domain.class.kind[.variant]`, visual, anim, motion, habitat, time, behaviour, group, provenance). divlife owns:
+
+- `web/data/catalog/activities.json` `{version, schema, rules, activities: [{id, name {vi, en}, places [park | lake |
+  market | street | pagoda | church | harbour | beach | campus | floating], participants [archetype ids], who, group
+  {form ring|table|rows|pair|stall|line|stroll, size [min, max], max_groups}, time {hours [[a, b, c, d, peak]],
+  weekend_hours?}, rules {wk, ram, tet, tetRun, trungThu, sunday, onlyDays, off0, regions, months, lunar, wd, cold,
+  windy, onlyWindy, weekly, dry, night}, weather out|cover|trade|shade|sea, anims {"3d": clip}, props [archetype ids],
+  provenance {nature: "illustrative", note}}]}`. 42 activities; every hour and size illustrative (the file says so).
+- `web/data/catalog/spawn.json` `{rules, flood, rules_spawn: [{domain, id, regions, places, months, hours [from, to),
+  when tetRun|trungThu|rain, w}], archetypes: {id: {model, sprite}}}`: which archetypes suit a place / region / time /
+  weather, and interim visual stubs for ids the catalog does not define yet (a catalog archetype's visual wins). Sourced
+  mixes stay inputs: vehmix.json (v2 road vehicles, drawn by ext/street through pickV), diversity.json mix.
+- Runtime `core/entities.js`: `loadCatalog`, `loadDomain(domain)` (lazy), `useCatalog`, `registerArchetypes`,
+  `query(domain, ctx)`, `pick(domain, ctx, r)`, `seedOf(...)`, `visualOf(id)`; an archetype without a spawn row spawns
+  by its `habitat.regions / habitat.near` and `time.hours / months / when` (`spawn_w` its weight).
+- `core/life.js`: `dayOf` (weekend, rằm, mùng 1, Tết, the run-up to Tết, Trung thu, festivals), `moodOf` (GFS: rain
+  gear, heat ≥ 33 °C, cold < 18 °C, wind ≥ 39 km/h), `regionOf` (north | central | south | highlands | mekong | coast |
+  islands), `vehRegionAt`, `levelOf`, `planPlace(place, ok)` (all groups placed once, seeded by the place id, ≥ 1 m
+  apart, people ≥ 0.7 m apart, strollers on outer loops), `sceneAt(plan, ms, ctx)`, `strollAt`. Same place + time ⇒
+  same scene in the atlas (ext/people life at places, metres × the figures' scale) and the role-play
+  (ext/game/life3d.js, chars.js Crowd clips, kit tables / stools / stalls).
+- `web/data/schools.json` (`pipeline/build/ext_divlife.py`, source osm_poi): `{version, sources, retrieved, rules, states,
+  cols [x, y, name, state, level], rows}`: OpenStreetMap amenity=school (8,895), level from the name (1 mầm non … 4
+  THPT, 0 unknown). School-gate life (activities schoolrun, parents, gatefood, flag) in both views; lazy.
+- spawn.json `slots {domain: {slot: {place, prefixes}}}`: the role-play world's habitat slots (world.js planAnimals
+  dog / chicken / duck / egret / buffalo, river boats, near street trees) filled by core/entities.pick for the scene's
+  region (by elevation: the northern mountains ≥ 300 m), month and hour (`world.setLifeKinds`, from life3d.js).

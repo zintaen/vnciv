@@ -21,6 +21,7 @@ import { createVehicle, stepVehicle, planParked, nearestParked, enter as enterPa
 import { makePersona } from "./npc/persona.js";
 import { decodeLook, LOOK } from "./logic.js";
 import { hashStr as hash } from "../../core/util.js";
+import { createLife } from "./life3d.js";
 
 // m/s: a brisk city walk and a run (3D-4: 1.4 / 3.8, the clips' own speeds, felt slow at a block a minute); the figure
 // keeps its feet planted at any speed (chars.js gaitClip: the clip and its timeScale follow the speed given)
@@ -58,6 +59,7 @@ export function lookChar(code) {
 }
 
 export function createLive(S) {
+  let life = null, vehmix = null, schools = null;
   let ready = null, N = null, crowd = null, sim = null, graph = null, parked = [], parkedAt = null, members = new Map(), talk = null;
   const phone = S.phone, FAR = phone ? 110 : 150, DRAW_R = phone ? 260 : 450, nearAgents = [];
   const shown = new Map(); // parked id → {obj, kind}
@@ -82,6 +84,10 @@ export function createLive(S) {
     crowd = new Crowd(w.scene, { near: phone ? 4 : 8, nearR: phone ? 22 : 30, farR: FAR, frames: phone ? 4 : 8, lod2R: phone ? 45 : 70, shadows: !phone,
       renderer: w.renderer?.isWebGLRenderer ? w.renderer : null, cell: phone ? [32, 64] : [48, 96] }); // (impostors beyond lod2R; WebGPU: LOD2 meshes)
     w.cutCrowd(FAR);
+    const get = (f) => fetch(new URL(`data/${f}`, document.baseURI)).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+    [vehmix, schools] = await Promise.all([vehmix ?? get("vehmix.json"), schools ?? get("schools.json")]);
+    if (my !== gen) return;
+    life = createLife({ world: w, C, crowd, phone, vehmix, schools }); // (core/life: groups at the parks, lakes, markets, pagodas and shop fronts)
     const idle = globalThis.requestIdleCallback ? (f) => requestIdleCallback(f, { timeout: 1500 }) : (f) => setTimeout(f, 50);
     // the world core's OSM road graph (one-way streets, turn restrictions, mapped lights, maxspeed) for the roads the
     // scene draws (classes 0–4); the scene's own rows when the file is missing
@@ -104,6 +110,7 @@ export function createLive(S) {
   function drop() {
     gen++;
     if (talk) talk.close();
+    life?.dispose(); life = null;
     crowd?.dispose(); crowd = null; members.clear();
     for (const s of shown.values()) s.obj.dispose();
     for (const list of pools.values()) for (const o of list) o.dispose();
@@ -159,6 +166,7 @@ export function createLive(S) {
       } else { m.x = w.x; m.y = world.ground(w.x, w.y); m.z = -w.y; m.yaw = w.h + Math.PI / 2; m.speed = w.v; m.clip = null; }
       ws.push(w);
     }
+    life?.update(S.px, S.py, S);
     crowd.update(dt, eye);
     S.costLive = (S.costLive || 0) * 0.95 + (performance.now() - c0) * 0.05;
   }
@@ -264,7 +272,7 @@ export function createLive(S) {
   return {
     init, onWorld, drop, figure, frame, nearVehicle, getOn, mountNew, getOff, remount, drive, setCar, carTo, hasCar, talkTo,
     get car() { return car; }, get talking() { return talk; }, get parked() { return parked; }, get sim() { return sim; }, get graph() { return graph; }, get crowd() { return crowd; },
-    stats: () => ({ agents: sim?.agents.length || 0, parked: parked.length, members: members.size, skinned: crowd?.live || 0 }),
+    get life() { return life; }, stats: () => ({ agents: sim?.agents.length || 0, parked: parked.length, members: members.size, skinned: crowd?.live || 0 }),
   };
 }
 

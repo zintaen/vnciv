@@ -23,6 +23,8 @@ import { vnHour, rhythm } from "../flows/model.js";
 import { eraOf } from "../people/plan.js";
 import { VEH, PAL, KINDS, SHIRTS, compile, mixFor, pick, setMix } from "./mix.js";
 import { atlasReady, spriteQueue } from "./atlas.js";
+import { freshDoc, weatherAt as wxAt, freshWeather, vnParts } from "../../core/clock.js";
+import { mapToLonLat } from "../../core/util.js";
 
 const MAX = 600; // sprites drawn at most per frame
 const BIKE_RPX = 20, BOAT_RPX = 24; // hex radius (css px) from which they show; density rises up to FULL_RPX
@@ -47,10 +49,11 @@ export function install(app) {
   const M = app.motion;
   if (!M?.register) return;
   const grid = app.w.grid, R = grid.R;
-  let on = true, model = null, loading = false, seen = false;
+  let on = true, model = null, loading = false, seen = false, VM = null, AV = null; // AV: atlas-v.js once in (lazy)
 
   // per drawn sprite: position, heading, kind (VEH index, or BOAT0 + boat index), paint / shirt / cargo draws
   const sx = new Float32Array(MAX), sy = new Float32Array(MAX), hx = new Float32Array(MAX), hy = new Float32Array(MAX);
+  const v2 = new Array(MAX).fill(null); // a regional / seasonal v2 kind (vehmix.json pickV) drawn instead, or null
   const kind = new Uint8Array(MAX), col = new Uint8Array(MAX), shirt = new Uint8Array(MAX), cargo = new Uint8Array(MAX);
   const al = new Float32Array(MAX); // alpha (zoom and density fades)
   let n = 0, nBike = 0, hitR = 0, capK = 1, lightBl = 0, lightOl = 0; // capK: the density scale that keeps the view under MAX
@@ -79,6 +82,7 @@ export function install(app) {
     m.first[lines.length] = k;
     return m;
   }
+  let vehRegionAt = null;
   function build(infra, places) {
     const roads = chainRoads(grid, infra?.roads || [], 1);
     const elev = app.w.raw.elev, water = app.w.water;
@@ -89,6 +93,11 @@ export function install(app) {
       return pl;
     }).filter((pl) => pl.len > 0);
     model = { bikes: movers(roads, BIKE_GAP, 1), boats: movers(rivers, BOAT_GAP, 2) };
+    // each road chain's vehmix region (its midpoint's nearest former provincial seat) and setting (urban within 1.5 hex
+    // radii of a city seat), for the regional v2 vehicles
+    const seats = (app.data.cities || []).filter((c) => c.x != null);
+    if (VM) model.bikes.vr = roads.map((pl) => { const q = pl.n >> 1, x = pl.xy[2 * q], y = pl.xy[2 * q + 1];
+      return { region: vehRegionAt(VM, x, y), setting: seats.some((c) => (c.x - x) ** 2 + (c.y - y) ** 2 < (1.5 * R) ** 2) ? "urban" : "rural" }; });
     // chains that pass through an old quarter carry cyclos too
     const centres = (app.data.cities || []).filter((c) => TOURIST.includes(c.name) && c.x != null).map((c) => [c.x, c.y]);
     const ha = (places?.towns || []).find((x) => x.name === "Hội An");
@@ -105,8 +114,8 @@ export function install(app) {
     if (model || loading) return;
     loading = true;
     const opt = (nm) => app.loadData(nm).catch(() => null);
-    Promise.all([app.loadData("infrastructure"), opt("places"), opt("diversity")]).then(([infra, places, div]) => {
-      setMix(div?.mix);
+    Promise.all([app.loadData("infrastructure"), opt("places"), opt("diversity"), opt("vehmix"), import("./atlas-v.js").catch(() => null), import("../../core/life.js").catch(() => null)]).then(([infra, places, div, vm, av, life]) => {
+      setMix(div?.mix); VM = av && life ? vm : null; AV = av; vehRegionAt = life?.vehRegionAt;
       mixYear = NaN;
       build(infra, places);
     }, (e) => console.warn("street: infrastructure failed to load", e));
@@ -139,6 +148,8 @@ export function install(app) {
         }
         const x = P.x, y = P.y;
         if (x < v.x0 - pad || x > v.x1 + pad || y < v.y0 - pad || y > v.y1 + pad) continue;
+        const rv = !boats && VM && m.vr?.[i];
+        v2[n] = rv ? AV.pickV(VM, rv.region, rv.setting, (m.col[k] * 251 + m.sh[k]) / 63001, WXV) : null;
         sx[n] = x; sy[n] = y; hx[n] = P.dx; hy[n] = P.dy; kind[n] = kd; col[n] = m.col[k]; shirt[n] = m.sh[k]; cargo[n] = m.cg[k];
         al[n] = zf * Math.min(1, (density - m.rank[k]) / 0.06);
         if (++n >= MAX) return false;
@@ -188,7 +199,7 @@ export function install(app) {
     ctx.globalAlpha = 1;
   }
 
-  const Q = spriteQueue(MAX);
+  const Q = spriteQueue(MAX), V2 = [];
   let era = "motorbike";
   function draw(ctx, cam, f, tm) {
     n = 0; nBike = 0;
@@ -215,15 +226,18 @@ export function install(app) {
     const bl = Math.min(9, Math.max(3.4, Rpx * 0.1)) / s, ol = Math.min(13, Math.max(5.5, Rpx * 0.16)) / s;
     hitR = Math.max(bl, ol); lightBl = bl; lightOl = ol;
     if (atlasReady(app)) { // the rendered sprites (atlas.js): one drawImage each, y-sorted; the vector shapes are the fallback
-      const P = f.PRIORITY?.moving ?? 0;
+      const P = f.PRIORITY?.moving ?? 0, vOk = !!AV && AV.atlasVReady(app);
       for (let k = 0; k < n; k++) {
         const boat = kind[k] >= BOAT0;
         // (the map's shared declutter: a bike or boat passing under an icon or a label is left out while it does)
         if (f.claim) { const h = (boat ? ol : bl) * 0.5; if (!f.claim(sx[k] - h, sy[k] - h, sx[k] + h, sy[k] + h, P)) continue; }
+        if (v2[k] && vOk) { V2.push(k); continue; }
         Q.push(boat ? BOAT_SPRITE[kind[k] - BOAT0] : VEH[kind[k]].id, col[k], hx[k], hy[k], tm + col[k] * 0.13, sx[k], sy[k],
           boat ? ol * BOATS[kind[k] - BOAT0].len : bl, Math.round(al[k] * 16) / 16);
       }
       Q.flush(ctx);
+      for (const k of V2) { ctx.globalAlpha = Math.round(al[k] * 16) / 16; AV.drawSpriteV(ctx, v2[k].id, v2[k].v, hx[k], hy[k], tm + col[k] * 0.13, sx[k], sy[k], bl); }
+      ctx.globalAlpha = 1; V2.length = 0;
       return;
     }
     nq = 0; qhead.fill(-1);
@@ -238,11 +252,14 @@ export function install(app) {
 
   // --- night: once a second, how dark it is at the view centre and the hour's traffic -------------------------------
   let skyAt = -1e9, night = 0, rush = 1;
+  const WXV = { month: 0, rain: 0 }; // the v2 pick's month and rain (mm/h, GFS at the view centre; stale = none)
   function sky(cam) {
     const now = performance.now();
     if (now - skyAt < 1000) return;
     skyAt = now;
-    rush = rhythm(vnHour(app.daynight?.now?.() ?? Date.now()));
+    const ms = app.daynight?.now?.() ?? Date.now(), [lon, lat] = mapToLonLat(cam.x, cam.y);
+    WXV.month = vnParts(ms).m; WXV.rain = freshWeather(wxAt(freshDoc(app.atmos?.doc, ms), lon, lat, ms))?.mm ?? 0;
+    rush = rhythm(vnHour(ms));
     night = app.daynight?.on ? 1 - app.daynight.daylight(cam.x, cam.y) : 0;
   }
   // Head- and tail-lights (a warm cone ahead, a red dot behind) and boat lamps, three fills for all, added light.

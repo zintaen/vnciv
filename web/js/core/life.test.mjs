@@ -1,9 +1,11 @@
 // node web/js/core/life.test.mjs — daily life: schedule determinism, regional mixes, no-overlap invariants.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { dayOf, moodOf, regionOf, vehRegionAt, kindsFor, pickKind, registerKinds, levelOf, ACT, ACTS, planPlace, sceneAt, strollAt, BODY, formOf, PLACE_R } from "./life.js";
+import { dayOf, moodOf, regionOf, vehRegionAt, levelOf, ACT, ACTS, planPlace, sceneAt, strollAt, BODY, formOf, PLACE_R } from "./life.js";
+import { useCatalog, query as kindsFor, pick as pickKind, registerArchetypes, visualOf } from "./entities.js";
 
 const data = (f) => JSON.parse(readFileSync(new URL(`../../data/${f}`, import.meta.url)));
+useCatalog({ activities: data("catalog/activities.json"), spawn: data("catalog/spawn.json") });
 const VM = data("vehmix.json"), S = data("seasons.json");
 const at = (iso) => Date.parse(`${iso}+07:00`);
 const calm = moodOf(null);
@@ -50,20 +52,22 @@ assert.equal(regionOf({ vr: "north_mountains", elev: 900 }), "highlands");
 assert.equal(regionOf({ vr: "mekong", coast: true }), "coast");
 assert.equal(regionOf({ lat: 10.0 }), "mekong");
 const ids = (cat, ctx) => kindsFor(cat, ctx).map((k) => k.id);
-assert.ok(ids("boat", { region: "central" }).includes("boat_thung") && !ids("boat", { region: "mekong" }).includes("boat_thung"), "basket boats on the central coast");
-assert.ok(ids("person", { region: "highlands" }).includes("pattern") && !ids("person", { region: "south" }).includes("pattern"));
-assert.ok(ids("person", { region: "mekong" }).includes("baba") && !ids("person", { region: "north" }).includes("baba"));
-assert.ok(ids("animal", { region: "highlands", h: 9 }).includes("horse_pack") && !ids("animal", { region: "north", h: 22 }).includes("buffalo"), "buffalo home at night");
-assert.ok(ids("person", { mood: rain }).includes("rain") && !ids("person", { mood: calm }).includes("rain"));
+assert.ok(ids("vessel", { region: "central" }).includes("vessel.fishing.thung") && !ids("vessel", { region: "mekong" }).includes("vessel.fishing.thung"), "basket boats on the central coast");
+assert.ok(ids("person", { region: "highlands" }).includes("person.look.pattern") && !ids("person", { region: "south" }).includes("person.look.pattern"));
+assert.ok(ids("person", { region: "mekong" }).includes("person.look.baba") && !ids("person", { region: "north" }).includes("person.look.baba"));
+assert.ok(ids("animal", { region: "highlands", h: 9 }).includes("animal.land.horse_pack") && !ids("animal", { region: "north", h: 22 }).includes("animal.land.buffalo"), "buffalo home at night");
+assert.ok(ids("person", { mood: rain }).includes("person.look.rain") && !ids("person", { mood: calm }).includes("person.look.rain"));
 const share = (cat, ctx, id) => { const k = kindsFor(cat, ctx), s = k.reduce((a, b) => a + b.w, 0); return (k.find((x) => x.id === id)?.w || 0) / s; };
-assert.ok(kindsFor("boat", { region: "mekong", month: 10 })[0].w > kindsFor("boat", { region: "mekong", month: 4 })[0].w, "flood season: more boats");
-assert.ok(ids("stall", { region: "north", day: dayOf(at("2026-02-10T09:00:00")) }).includes("cay_dao") && !ids("stall", { region: "north", day: dayOf(at(tue)) }).includes("cay_dao"));
-// the divassets metadata merges in: a new kind with its own suitability
-registerKinds([{ id: "cay_mai", cat: "stall", regions: ["south", "mekong"], when: "tetRun", w: 3, asset: "cay_mai" }]);
-assert.ok(ids("stall", { region: "south", day: dayOf(at("2026-02-10T09:00:00")) }).includes("cay_mai") && !ids("stall", { region: "north", day: dayOf(at("2026-02-10T09:00:00")) }).includes("cay_mai"));
-assert.ok(share("stall", { region: "south", day: dayOf(at("2026-02-10T09:00:00")) }, "cay_mai") > 0.1);
+assert.ok(kindsFor("vessel", { region: "mekong", month: 10 })[0].w > kindsFor("vessel", { region: "mekong", month: 4 })[0].w, "flood season: more boats");
+assert.ok(ids("prop", { region: "north", day: dayOf(at("2026-02-10T09:00:00")) }).includes("flora.tree.dao_tet") && !ids("prop", { region: "north", day: dayOf(at(tue)) }).includes("flora.tree.dao_tet"));
+// a divassets catalog archetype spawns by its own habitat and time: a new kind with its own suitability
+registerArchetypes([{ id: "flora.tree.mai_tet", domain: "prop", habitat: { regions: ["south", "mekong"] }, time: { when: "tetRun" }, spawn_w: 3, visual: { model: ["cay_mai"], sprite: "mai" } }]);
+assert.deepEqual(visualOf("flora.tree.mai_tet"), { model: "cay_mai", sprite: "mai" });
+assert.equal(visualOf("prop.stool.plastic").model, "stool_plastic", "spawn.json's interim stub");
+assert.ok(ids("prop", { region: "south", day: dayOf(at("2026-02-10T09:00:00")) }).includes("flora.tree.mai_tet") && !ids("prop", { region: "north", day: dayOf(at("2026-02-10T09:00:00")) }).includes("flora.tree.mai_tet"));
+assert.ok(share("prop", { region: "south", day: dayOf(at("2026-02-10T09:00:00")) }, "flora.tree.mai_tet") > 0.1);
 let seen = new Set();
-for (let i = 0; i < 200; i++) seen.add(pickKind("boat", { region: "coast" }, (i + 0.5) / 200));
+for (let i = 0; i < 200; i++) seen.add(pickKind("vessel", { region: "coast" }, (i + 0.5) / 200));
 assert.ok(seen.size >= 3, "a mix, not one kind");
 
 // --- plans, scenes, determinism and no overlap ---------------------------------------------------------------------------------

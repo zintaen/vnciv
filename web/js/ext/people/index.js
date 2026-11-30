@@ -28,7 +28,9 @@
 // One app.motion item (z 92, above the night shade), 30 fps cap, still while the window is unfocused, nothing with
 // Effects off (festival markers stay, still). Sprites are coloured rects batched per colour and alpha band (no
 // allocation per frame). Hidden preview: the day–night ?daynight=t2026-02-21T07:00 sets the clock for this too.
-import { freshDoc } from "../../core/clock.js";
+import { freshDoc, weatherAt as wxAt, freshWeather } from "../../core/clock.js";
+import { dayOf, moodOf, regionOf, vehRegionAt, planPlace, sceneAt, strollAt, memberSeed, ACT, ACTS } from "../../core/life.js";
+import { loadCatalog } from "../../core/entities.js";
 import { t } from "../../i18n.js";
 import { esc } from "../../format.js";
 import { vnParts, riceStage } from "../living/calendar.js";
@@ -76,7 +78,7 @@ const NOTE = {
   festivals: "Held today by the lunar calendar (Vietnamese Wikipedia's festival list; dates by Hồ Ngọc Đức's calendar). The crowd is illustrative.",
   birds: "Illustrative birds, not sightings.",
   lantern: "Illustrative lanterns on the night of the full moon (rằm, computed).",
-  exercise: "Illustrative: older people exercising at first light in an OpenStreetMap park.",
+  life: "Illustrative: the place is from OpenStreetMap (or a sourced weekly market); who is there and when is a typical day by the hour, the weekday, the lunar calendar, the region and the live weather, not counts.",
   night: "Illustrative evening crowd: the places are OpenStreetMap night markets, city-centre hexes and parks; the hours are typical, not counts.",
 };
 
@@ -233,6 +235,7 @@ export function install(app) {
     T.stages = rice ? rice.regions.map((g) => riceStage(g.seasons, p.m)) : [];
     T.fests = festivalsOn(S?.festivals, ms);
     T.ram = lunarDay(ms) === 15;
+    T.day = dayOf(ms, S);
     const st = sunState(ms);
     cityLL.forEach((c, i) => { cityEl[i] = elevationAt(c.lat, c.lon, st); cityDark[i] = smooth(2, -5, cityEl[i]); });
     T.fests.forEach((fe, i) => { if (i < 64) { const [lo, la] = mapToLonLat(fe.x, fe.y); festDark[i] = smooth(2, -5, elevationAt(la, lo, st)); } });
@@ -276,7 +279,7 @@ export function install(app) {
   // hit targets of the last frame
   const hx = new Float32Array(HITS), hy = new Float32Array(HITS), hk = new Uint8Array(HITS), hr = new Int32Array(HITS);
   let nh = 0, hitR = 0;
-  const KIND = ["farmer", "herder", "trader", "commuter", "festival", "lantern", "egret", "swift", "floating", "exercise", "nightmarket", "streetfood", "walker"];
+  const KIND = ["farmer", "herder", "trader", "commuter", "festival", "lantern", "egret", "swift", "floating", "exercise", "nightmarket", "streetfood", "walker", "life"];
   const hit = (x, y, kind, ref) => { if (nh < HITS) { hx[nh] = x; hy[nh] = y; hk[nh] = kind; hr[nh++] = ref; } };
 
   // --- sprites --------------------------------------------------------------------------------------------------------------
@@ -367,7 +370,7 @@ export function install(app) {
     const doc = freshDoc(app.atmos?.doc); // stale or missing: neutral, no rain gear (core/clock.js)
     if (doc !== wgDoc) { wgDoc = doc; wg = weatherGrid(doc, w.raw.width, w.raw.height, 100, mapToLonLat); }
     if (!still) {
-      if (on.exercise && T.exercise > 0.02 && Rpx >= DETAIL_RPX) { ensureParks(); if (parks) exercise(inV, tm); }
+      if (on.exercise && Rpx >= DETAIL_RPX) { ensureParks(); ensureLife(); if (LP && parks) life(inV, tm); }
       if (on.fields && rice && T.field > 0.02) fields(inV, tm, lp);
       if ((on.markets && (T.market > 0.02 || T.floating > 0.02)) || (on.night && T.night > 0.02)) { ensureMarkets(); if (mk) markets(inV, tm, lp); }
       if (on.night && (T.food > 0.02 || T.walk > 0.02)) { if (T.walk > 0.02 && Rpx >= DETAIL_RPX) ensureParks(); nightLife(inV, tm, lp); }
@@ -671,26 +674,95 @@ export function install(app) {
     }
   }
 
-  // a ring of older people doing slow exercises (and a few walking round the park) at first light
-  function exercise(inV, tm) {
-    const lvl = T.exercise;
+  // --- life at places (core/life.js: the same activities, hours and placement as the role-play's crowds) ------------------
+  // Parks (diversity.json), pagodas, temples and churches (poi worship), beaches, campuses (poi), fishing harbours
+  // (flows.json), the sourced weekly markets (livelihood.json) and the city-core sidewalks: dawn exercise, badminton, đá
+  // cầu, line dancing, tea in the shade, chess, incense on rằm and mùng 1, Sunday services, unloading the catch, mending
+  // nets, fish-sauce yards, swims, Monday flag ceremonies, sidewalk breakfast / coffee / lunch / naps, braziers in the
+  // northern cold, hammock cafés in the south, Trung thu lanterns and lion dances, Tết flower stalls, weddings, harvest
+  // drying, kites… each by its hours, the day (weekend, lunar calendar, festivals), the place's region and the live
+  // weather. Groups are laid out in metres at the figures' own scale (one metre = ps × M_U), so they never overlap; the
+  // shared declutter hides a figure under an icon or label. Evening strollers and street food stay nightLife's.
+  let LP = null, lpLoading = null, VM = null;
+  const SKIP2D = new Set(["stroll", "streetfood"]); // (drawn by nightLife: one owner each)
+  const MARKET2D = new Set(["weekly", "flowers", "lanternstall", "liondance"]); // (a marketplace's daily crowd is markets()'s)
+  const ensureLife = () => (lpLoading ||= Promise.all([...["poi", "flows", "livelihood", "vehmix"].map((n) => app.loadData(n).catch(() => null)), ensureParks(), loadCatalog()]).then(([P, Fl, Lv, vm, , cat]) => {
+    if ((!P || !cat) && !navigator.onLine) { addEventListener("online", () => { lpLoading = null; }, { once: true }); return; }
+    VM = vm;
+    const L0 = [], add = (x, y, kind, name, o = {}) => { if (x != null) L0.push({ x, y, kind, name: name || "", ...o }); };
+    const chr = (P?.religions || []).indexOf("christian");
+    for (const r of P?.points?.worship || []) add(r[0], r[1], r[4] === chr ? "church" : "pagoda", r[2]);
+    for (const r of P?.points?.beach || []) add(r[0], r[1], "beach", r[2], { coast: true });
+    for (const r of P?.points?.university || []) add(r[0], r[1], "campus", r[2]);
+    for (const h of Fl?.fishing || []) add(h.x, h.y, "harbour", h.name, { coast: true });
+    for (const m of Lv?.markets || []) if (m.days?.length && m.at) add(m.at.x, m.at.y, "market", (document.documentElement.lang === "en" ? m.en : m.vi), { weekday: m.days[0] % 7 });
+    for (let k = 0; k < (parks?.n || 0); k++) add(parks.x[k], parks.y[k], "park", parks.name[k]);
+    for (let k = 0; k < (core?.n || 0); k++) add(core.x[k] + 0.3 * R, core.y[k] - 0.25 * R, "street", cities[core.city[k]]?.name);
+    LP = L0.map((o, i) => {
+      const [lon, lat] = mapToLonLat(o.x, o.y), c = grid.cellAt(o.x, o.y);
+      return { ...o, i, lon, lat, rank: hash(i, 501), plan: null, key: -1, sc: null,
+        place: { id: `${o.kind}:${Math.round(o.x * 10)}:${Math.round(o.y * 10)}`, kind: o.kind, weekday: o.weekday,
+          region: regionOf({ vr: vehRegionAt(vm, o.x, o.y), lat, elev: c >= 0 ? w.raw.elev?.[c] ?? 0 : 0, coast: !!o.coast }) } };
+    }).sort((a, b) => a.rank - b.rank); // (a stable order: a wide view keeps the same places under the cap)
+    LP.forEach((o, i) => { o.i = i; });
+    app.requestDraw();
+  }));
+  const LIFE_K = KIND.indexOf("life"); // hit kind of a life figure (ref = place × 64 + activity)
+  const LIFE_CAP = 60;
+  const SP = { x: 0, y: 0, face: 0 };
+  function lookOf(who, r1, r2, x, y, o) {
+    const e = env(x, y, o.lat < SOUTH_LAT, o.place.region === "highlands", o.kind === "street");
+    if (who === "child") return lookFor("commute", r1 * 0.3, r2, e); // (a school look, or a raincoat)
+    if (who === "elder") return lookFor("exercise", r1, r2, e);
+    if (who === "office" || who === "student") return e.rain >= 0.5 && r2 < 0.85 ? LOOK_IDS.indexOf("rain") : LOOK_IDS.indexOf(r1 < 0.2 && T.day?.tet ? "aodai" : "office");
+    if (who === "worker") return LOOK_IDS.indexOf("worker");
+    if (T.day?.tet && r1 < 0.35 && !(e.rain >= 0.5)) return AODAI; // (áo dài on the first days of Tết, illustrative)
+    return lookFor(who === "adult" && o.kind !== "market" ? "commute" : "market", who === "adult" ? 0.4 + r1 * 0.6 : r1, r2, e);
+  }
+  function life(inV, tm) {
+    const ms = now(), mk = Math.floor(ms / 6e4), doc = freshDoc(app.atmos?.doc);
+    const k1 = ps * M_U; // one metre at the figures' scale (map units)
     let shownP = 0;
-    for (let k = 0; k < parks.n && shownP < 60; k++) { // (at most 60 parks a frame: a city centre maps dozens)
-      const x0 = parks.x[k], y0 = parks.y[k];
-      if (!inV(x0, y0)) continue;
+    for (const o of LP) {
+      if (shownP >= LIFE_CAP) break;
+      if (!inV(o.x, o.y)) continue;
       shownP++;
-      const xm = 9 * lvl, m = Math.ceil(xm);
-      const ring = Math.max(0.1 * R, ps * 2.2);
-      for (let j = 0; j < m; j++) {
-        const a = (j / 9) * 6.283 + hash(k, 90), sway = Math.sin(tm * 0.7 + j * 0.3) * ps * 0.25; // all moving together, slowly
-        const x = x0 + Math.cos(a) * ring + sway, y = y0 + Math.sin(a) * ring * 0.6;
-        person(x, y, lookFor("exercise", hash(k, j + 91), hash(j + 91, k), env(x, y, false)), hash(k, j + 92), lvl * fadeCount(j, xm), 9, k, true, x0 - x, y0 - y, false);
+      if (o.key !== mk) { // once a simulated minute: the scene (and this place's weather)
+        o.key = mk;
+        o.plan ||= planPlace(o.place);
+        o.sc = sceneAt(o.plan, ms, { day: T.day, mood: moodOf(freshWeather(wxAt(doc, o.lon, o.lat, ms))) });
       }
-      for (let j = 0; j < Math.min(3, m - 1); j++) { // walkers on the path round it
-        const a = tm * 0.04 * (j & 1 ? 1 : -1) + j * 2.1 + hash(k, j + 95) * 6.283, rr = ring * 2.1;
-        const x = x0 + Math.cos(a) * rr, y = y0 + Math.sin(a) * rr * 0.6;
-        const wd = j & 1 ? 1 : -1;
-        person(x, y, lookFor("exercise", hash(k, j + 96), hash(j + 96, k), env(x, y, false)), hash(k, j + 97), lvl * fadeCount(j, xm - 1), 9, k, false, -Math.sin(a) * wd, Math.cos(a) * 0.6 * wd);
+      for (const g of o.sc) {
+        if (SKIP2D.has(g.act) || (o.kind === "market" && !MARKET2D.has(g.act))) continue;
+        const q = g.q, a = ACT[q.act], ai = ACTS.indexOf(a), ref = o.i * 64 + ai, al = g.alpha;
+        const gx = o.x + q.x * k1, gy = o.y - q.y * k1;
+        const ps0 = (j) => (q.loop ? (strollAt(q, j, g.n, ms, SP), SP) : (SP.x = q.x + q.slots[j].x, SP.y = q.y + q.slots[j].y, SP.face = q.slots[j].face, SP));
+        // the group's things under the people: a table, a stall, a mat, a brazier, incense, a boat at the quay
+        const f = a.form;
+        if (f === "table") { rect(gx - 0.45 * k1, gy - 0.35 * k1, 0.9 * k1, 0.7 * k1, WARM, al); }
+        if (f === "stall") { if (spr) qp("stall", 0, 0, 1, NaN, gx, gy + 0.3 * k1, k1, al * sprU); else rect(gx - 0.9 * k1, gy - 0.4 * k1, 1.8 * k1, 0.8 * k1, q.act === "flowers" ? LRED : q.act === "lanternstall" ? ORANGE : HULL, al); }
+        if (q.act === "drying") rect(gx - 2.4 * k1, gy - 1.2 * k1, 4.8 * k1, 2.4 * k1, o.place.region === "highlands" ? HULL : GOLD, 0.85 * al);
+        if (q.act === "brazier" || q.act === "votive") { glow(gx, gy, 2.2 * k1, 0.6 * al); rect(gx - 0.2 * k1, gy - 0.2 * k1, 0.4 * k1, 0.4 * k1, ORANGE, al); }
+        if (q.act === "incense" || q.act === "offering") { const sx = gx + Math.cos(q.phi) * 1.2 * k1, sy = gy - Math.sin(q.phi) * 1.2 * k1; for (let s2 = 0; s2 < 3; s2++) { const u = (tm * 0.25 + s2 / 3) % 1; rect(sx + Math.sin(tm + s2) * 0.15 * k1, sy - u * 2 * k1, px * 1.2, px * 1.2, GREY, al * (1 - u) * 0.8); } glow(sx, sy, k1, 0.3 * al); }
+        for (let j = 0; j < g.n; j++) {
+          const m = ps0(j), x = o.x + m.x * k1, y = o.y - m.y * k1, fx = Math.cos(m.face), fy = -Math.sin(m.face);
+          const sd = memberSeed(o.plan, q, j), lk = lookOf(a.who, sd, (sd * 7.31) % 1, x, y, o);
+          const pose = a.pose === "farm" ? "plant" : null;
+          person(x, y, lk, sd, al, LIFE_K, ref, true, fx, fy, !!q.loop, pose, pose ? workFrame(tm, sd) : 0);
+          if (q.act === "lanterns" || (q.act === "liondance" && j === 0)) { glow(x, y - 0.9 * k1, 0.9 * k1, 0.5 * al); rect(x + 0.25 * k1, y - 0.95 * k1, 0.3 * k1, 0.35 * k1, j % 3 ? LRED : YEL, al); }
+        }
+        // the play: a shuttlecock over the net or round the ring, a kite on its string
+        if ((q.act === "badminton" || q.act === "volley") && g.n >= 2) {
+          const u = (tm * 0.6 + q.rank * 3) % 2, p = u < 1 ? u : 2 - u, A0 = q.slots[0], B0 = q.slots[1];
+          const sx = A0.x + (B0.x - A0.x) * p, sy = A0.y + (B0.y - A0.y) * p;
+          rect(o.x + (q.x + sx) * k1, o.y - (q.y + sy) * k1 - (1.6 + 2.2 * Math.sin(p * Math.PI)) * k1, px * 1.6, px * 1.6, WHITE, al);
+        } else if (q.act === "dacau" && g.n) {
+          const u = tm * 0.9 + q.rank * 9, j0 = Math.floor(u) % g.n, j1 = (j0 + 2) % g.n, p = u % 1, A0 = q.slots[j0], B0 = q.slots[j1];
+          rect(o.x + (q.x + A0.x + (B0.x - A0.x) * p) * k1, o.y - (q.y + A0.y + (B0.y - A0.y) * p) * k1 - (0.6 + 1.6 * Math.sin(p * Math.PI)) * k1, px * 1.6, px * 1.6, WHITE, al);
+        } else if (q.act === "kites") {
+          const kx = gx + (3 + Math.sin(tm * 0.7 + q.rank * 5)) * k1, ky = gy - (7 + Math.cos(tm * 0.5) ) * k1;
+          rect(kx - 0.4 * k1, ky - 0.4 * k1, 0.8 * k1, 0.8 * k1, [LRED, YEL, BLUE][Math.floor(q.rank * 3)], al);
+        }
       }
     }
   }
@@ -848,14 +920,14 @@ export function install(app) {
     if (k === "commuter") return `${T.dir > 0 ? t("On the way to school or work") : t("On the way home")} · ${cities[o.ref]?.name || ""}`;
     if (k === "festival") { const f = T.fests[o.ref]; return f ? `${f.n} · ${t("lunar day {d}/{m}", { d: f.day, m: f.month })}` : ""; }
     if (k === "lantern") return t("Hội An lanterns on the night of rằm");
-    if (k === "exercise") return `${t("Morning exercise in the park")} · ${parks?.name[o.ref] || ""}`;
+    if (k === "life") { const p = LP?.[o.ref >> 6], a = ACTS[o.ref & 63]; return `${t(a?.en || "")}${p?.name ? ` · ${p.name}` : ""}`; }
     if (k === "egret") return o.ref === 2 ? t("Egrets feeding in the paddy") : o.ref === 0 ? t("Egrets flying out to the paddies") : t("Egrets flying home to roost");
     if (k === "nightmarket") return mk.name[o.ref] || t("Night market");
     if (k === "streetfood") return `${t("Street food in the evening")} · ${cities[o.ref]?.name || ""}`;
     if (k === "walker") return o.ref >= 0 ? `${t("Evening stroll")} · ${cities[o.ref]?.name || ""}` : t("Evening stroll");
     return t("Swiftlets over Khánh Hòa's coast");
   }
-  const noteOf = (k) => NOTE[k === "nightmarket" || k === "streetfood" || k === "walker" ? "night" : k === "farmer" || k === "herder" ? "fields" : k === "trader" || k === "floating" ? "markets" : k === "egret" || k === "swift" ? "birds" : k === "commuter" ? "commute" : k === "festival" ? "festivals" : k === "exercise" ? "exercise" : "lantern"];
+  const noteOf = (k) => NOTE[k === "nightmarket" || k === "streetfood" || k === "walker" ? "night" : k === "farmer" || k === "herder" ? "fields" : k === "trader" || k === "floating" ? "markets" : k === "egret" || k === "swift" ? "birds" : k === "commuter" ? "commute" : k === "festival" ? "festivals" : k === "life" ? "life" : "lantern"];
   const TALK = new Set(["farmer", "herder", "trader", "floating", "commuter", "festival", "lantern", "nightmarket", "streetfood", "walker"]);
   const NPC_KIND = { floating: "trader", nightmarket: "trader", streetfood: "trader", walker: "commuter" }; // (who they talk as: ext/npc kinds)
   app.registerStaticLayer({
@@ -886,7 +958,7 @@ export function install(app) {
     ["markets", "🧺", "Market life", "People fill the OpenStreetMap marketplaces in the morning (and a small afternoon market); boats crowd the floating markets of the Mekong delta at dawn. Illustrative crowds and typical hours. Off with Effects off."],
     ["fields", "🌾", "Field work", "People in the rice fields by the month's crop stage (USDA FAS crop calendar): bent over transplanting, weeding, reaping with sickles, carrying the sheaves to the drying yard; buffalo grazing along the northern dykes and duck herds in the Mekong between crops. Illustrative people, motion and a typical working day. Off with Effects off."],
     ["commute", "🚲", "Rush hour", "Around 6:30 and 16:30 people stream into the 63 cities and home again, more from cities with more town dwellers (NSO urban population); bicycles before 2000, motorbikes after, cars joining from 2020, following the timeline's year. Illustrative, not traffic data. Off with Effects off."],
-    ["exercise", "🧘", "Morning exercise", "At first light older people exercise together in the parks mapped in OpenStreetMap (seen from the city zoom), and a few walk round them. Illustrative people and hours. Off with Effects off."],
+    ["exercise", "🧘", "Life at places", "Daily life at the places mapped in OpenStreetMap (seen from the city zoom): dawn exercise, badminton and đá cầu in the parks, tea and chess in the shade, incense at the pagodas on the 1st and 15th of the lunar month, Sunday services, the catch landed at the fishing harbours at dawn, net mending, swims at the beaches, sidewalk breakfast, coffee, lunch and naps in the city centres, Trung thu lanterns, Tết flower stalls; braziers in the northern cold, hammock cafés in the south; fewer outside in the rain, more in the shade in the heat, the boats in harbour in strong wind (GFS). Illustrative people and typical hours. Off with Effects off."],
     ["lamps", "💡", "City lights at dusk", "Street lights switch on in each city as its own sun goes down (computed sun position: east before west) and twinkle through the night. The lamps' places are illustrative. Off with Effects off."],
     ["birds", "🕊", "Birds", "Egret flocks by day: they feed in the paddies, take off in turn, fly in a V to their roost or another paddy and land again; swiftlets swirl over Khánh Hòa's coast. Illustrative birds and flights, not sightings. Off with Effects off."],
     ["night", "🌙", "Night life", "From dusk: night markets at the OpenStreetMap marketplaces named “chợ đêm” / “night market” / “phố đêm” and at one in four marketplaces in each city's core hexes (about 18:00–22:30); street food under lamps on the core hexes (17:00–23:00); evening walkers along their streets and round the OpenStreetMap parks (18:00–22:00, fewer after). A city's core: the 3–10 hexes nearest its seat, more for more town dwellers (NSO). Illustrative people and typical hours. Off with Effects off."],

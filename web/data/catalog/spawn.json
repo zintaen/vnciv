@@ -1,0 +1,632 @@
+{
+ "version": 1,
+ "schema": "docs/DATA_CONTRACTS.md#entity-catalog",
+ "rules": [
+  "Spawn rules: which archetypes suit a place type / region / month / hour / day / weather, with a relative weight w (ILLUSTRATIVE unless a source is named). regions null = everywhere; hours [from, to) Vietnam time; months solar; when: tetRun | trungThu | rain (rain: weight 4 × the raincoat share in rain, else 0; a day flag doubles w on that day, 0 otherwise).",
+  "The Mekong in the flood season (solar months 9–11): vessels × 2.5, road vehicles × 0.6 (boats instead of bikes; illustrative).",
+  "Sourced mixes stay inputs with their provenance: vehmix.json (road vehicles v2, VHLSS + stated shares), diversity.json mix (national road mix).",
+  "archetypes: interim visual stubs (kit model, 2D sprite) for ids the divassets catalog (data/catalog/<domain>.json) does not define yet; a catalog archetype's visual wins."
+ ],
+ "flood": {
+  "region": "mekong",
+  "months": [
+   9,
+   10,
+   11
+  ],
+  "vessel": 2.5,
+  "vehicle": 0.6
+ },
+ "rules_spawn": [
+  {
+   "domain": "vessel",
+   "id": "vessel.fishing.thung",
+   "regions": [
+    "central",
+    "coast"
+   ],
+   "w": 3,
+   "places": [
+    "harbour",
+    "beach"
+   ]
+  },
+  {
+   "domain": "vessel",
+   "id": "vessel.fishing.trawler",
+   "regions": [
+    "coast",
+    "central",
+    "islands",
+    "north"
+   ],
+   "w": 2,
+   "places": [
+    "harbour"
+   ]
+  },
+  {
+   "domain": "vessel",
+   "id": "vessel.river.ghe",
+   "regions": [
+    "mekong",
+    "south",
+    "central"
+   ],
+   "w": 2,
+   "places": [
+    "river",
+    "floating",
+    "harbour"
+   ]
+  },
+  {
+   "domain": "vessel",
+   "id": "vessel.river.sampan",
+   "regions": [
+    "mekong",
+    "south",
+    "north"
+   ],
+   "w": 2,
+   "places": [
+    "river",
+    "floating"
+   ]
+  },
+  {
+   "domain": "vessel",
+   "id": "vessel.cargo.barge",
+   "regions": [
+    "north",
+    "mekong"
+   ],
+   "w": 1,
+   "places": [
+    "river"
+   ]
+  },
+  {
+   "domain": "vessel",
+   "id": "vessel.fishing.ghe_bau",
+   "regions": [
+    "central",
+    "coast"
+   ],
+   "w": 1,
+   "places": [
+    "harbour"
+   ]
+  },
+  {
+   "domain": "animal",
+   "id": "animal.land.buffalo",
+   "regions": [
+    "north",
+    "central",
+    "highlands"
+   ],
+   "w": 2,
+   "hours": [
+    5,
+    18.5
+   ],
+   "places": [
+    "field",
+    "village"
+   ]
+  },
+  {
+   "domain": "animal",
+   "id": "animal.land.duck",
+   "regions": [
+    "mekong",
+    "north",
+    "south"
+   ],
+   "w": 3,
+   "hours": [
+    5.5,
+    18
+   ],
+   "places": [
+    "field",
+    "river",
+    "lake"
+   ]
+  },
+  {
+   "domain": "animal",
+   "id": "animal.land.chicken",
+   "regions": null,
+   "w": 2,
+   "places": [
+    "village",
+    "street"
+   ]
+  },
+  {
+   "domain": "animal",
+   "id": "animal.land.dog",
+   "regions": null,
+   "w": 1,
+   "places": [
+    "village",
+    "street"
+   ]
+  },
+  {
+   "domain": "animal",
+   "id": "animal.air.egret",
+   "regions": [
+    "north",
+    "mekong",
+    "central"
+   ],
+   "w": 1,
+   "hours": [
+    5.5,
+    18.5
+   ],
+   "places": [
+    "field",
+    "lake"
+   ]
+  },
+  {
+   "domain": "animal",
+   "id": "animal.air.swiftlet",
+   "regions": [
+    "central",
+    "coast",
+    "islands"
+   ],
+   "w": 1,
+   "hours": [
+    17,
+    19
+   ],
+   "places": [
+    "coast"
+   ]
+  },
+  {
+   "domain": "animal",
+   "id": "animal.land.horse_pack",
+   "regions": [
+    "highlands"
+   ],
+   "w": 1,
+   "places": [
+    "village",
+    "road"
+   ]
+  },
+  {
+   "domain": "prop",
+   "id": "prop.stall.market",
+   "regions": null,
+   "w": 3,
+   "places": [
+    "market",
+    "pagoda"
+   ]
+  },
+  {
+   "domain": "prop",
+   "id": "prop.cart.street_food",
+   "regions": null,
+   "w": 2,
+   "places": [
+    "street",
+    "market"
+   ]
+  },
+  {
+   "domain": "prop",
+   "id": "prop.stall.pho",
+   "regions": [
+    "north",
+    "central"
+   ],
+   "w": 2,
+   "places": [
+    "street"
+   ]
+  },
+  {
+   "domain": "prop",
+   "id": "prop.stall.tra_da",
+   "regions": [
+    "north"
+   ],
+   "w": 2,
+   "places": [
+    "street",
+    "lake"
+   ]
+  },
+  {
+   "domain": "prop",
+   "id": "prop.pole.ganh_hang",
+   "regions": null,
+   "w": 2,
+   "places": [
+    "market",
+    "street"
+   ]
+  },
+  {
+   "domain": "prop",
+   "id": "flora.tree.dao_tet",
+   "regions": [
+    "north",
+    "highlands"
+   ],
+   "w": 3,
+   "when": "tetRun",
+   "places": [
+    "market",
+    "street"
+   ]
+  },
+  {
+   "domain": "prop",
+   "id": "flora.tree.quat_tet",
+   "regions": [
+    "north",
+    "central"
+   ],
+   "w": 2,
+   "when": "tetRun",
+   "places": [
+    "market",
+    "street"
+   ]
+  },
+  {
+   "domain": "prop",
+   "id": "prop.lantern.long_den",
+   "regions": null,
+   "w": 2,
+   "when": "trungThu",
+   "places": [
+    "market",
+    "street"
+   ]
+  },
+  {
+   "domain": "prop",
+   "id": "prop.table.plastic",
+   "regions": null,
+   "w": 1,
+   "places": [
+    "street",
+    "park"
+   ]
+  },
+  {
+   "domain": "prop",
+   "id": "prop.stool.plastic",
+   "regions": null,
+   "w": 1,
+   "places": [
+    "street",
+    "park"
+   ]
+  },
+  {
+   "domain": "prop",
+   "id": "prop.mat.drying",
+   "regions": null,
+   "w": 1,
+   "places": [
+    "street",
+    "field"
+   ]
+  },
+  {
+   "domain": "person",
+   "id": "person.look.nonla",
+   "regions": null,
+   "w": 3
+  },
+  {
+   "domain": "person",
+   "id": "person.look.baba",
+   "regions": [
+    "south",
+    "mekong"
+   ],
+   "w": 3
+  },
+  {
+   "domain": "person",
+   "id": "person.look.aodai",
+   "regions": null,
+   "w": 1
+  },
+  {
+   "domain": "person",
+   "id": "person.look.office",
+   "regions": [
+    "north",
+    "south",
+    "central"
+   ],
+   "w": 2
+  },
+  {
+   "domain": "person",
+   "id": "person.look.worker",
+   "regions": null,
+   "w": 1
+  },
+  {
+   "domain": "person",
+   "id": "person.look.pattern",
+   "regions": [
+    "highlands"
+   ],
+   "w": 3
+  },
+  {
+   "domain": "person",
+   "id": "person.look.elder",
+   "regions": null,
+   "w": 2
+  },
+  {
+   "domain": "person",
+   "id": "person.look.school",
+   "regions": null,
+   "w": 1,
+   "hours": [
+    6,
+    18
+   ]
+  },
+  {
+   "domain": "person",
+   "id": "person.look.rain",
+   "regions": null,
+   "w": 0,
+   "when": "rain"
+  },
+  {
+   "domain": "person",
+   "id": "person.look.winter",
+   "regions": [
+    "north",
+    "highlands"
+   ],
+   "w": 0,
+   "months": [
+    12,
+    1,
+    2
+   ]
+  },
+  {
+   "domain": "vehicle",
+   "id": "vehicle.v2.congnong",
+   "regions": [
+    "north",
+    "central",
+    "highlands"
+   ],
+   "w": 1
+  },
+  {
+   "domain": "vehicle",
+   "id": "vehicle.v2.xebo",
+   "regions": [
+    "central",
+    "highlands"
+   ],
+   "w": 1
+  },
+  {
+   "domain": "vehicle",
+   "id": "vehicle.v2.bagac",
+   "regions": [
+    "mekong",
+    "south",
+    "north"
+   ],
+   "w": 1
+  },
+  {
+   "domain": "vehicle",
+   "id": "vehicle.v2.packhorse",
+   "regions": [
+    "highlands"
+   ],
+   "w": 1
+  },
+  {
+   "domain": "vehicle",
+   "id": "vehicle.v2.xeom",
+   "regions": null,
+   "w": 1
+  },
+  {
+   "domain": "vehicle",
+   "id": "vehicle.v2.ridehail",
+   "regions": [
+    "north",
+    "south",
+    "central"
+   ],
+   "w": 2
+  },
+  {
+   "domain": "vehicle",
+   "id": "vehicle.v2.courier",
+   "regions": null,
+   "w": 1
+  },
+  {
+   "domain": "vehicle",
+   "id": "vehicle.v2.moto_tet",
+   "regions": null,
+   "w": 1,
+   "when": "tetRun"
+  },
+  {
+   "domain": "vehicle",
+   "id": "vehicle.v2.rain_bike",
+   "regions": null,
+   "w": 0,
+   "when": "rain"
+  }
+ ],
+ "archetypes": {
+  "vessel.fishing.thung": {
+   "model": "boat_thung",
+   "sprite": "thung"
+  },
+  "vessel.fishing.trawler": {
+   "model": "boat_trawler",
+   "sprite": "trawler"
+  },
+  "vessel.river.ghe": {
+   "model": "boat_ghe",
+   "sprite": "ghe"
+  },
+  "vessel.river.sampan": {
+   "model": "boat_sampan",
+   "sprite": "sampan"
+  },
+  "vessel.cargo.barge": {
+   "model": "boat_barge",
+   "sprite": "barge"
+  },
+  "vessel.fishing.ghe_bau": {
+   "model": "boat_ghebau",
+   "sprite": "ghe_bau"
+  },
+  "animal.land.buffalo": {
+   "model": "buffalo",
+   "sprite": "buffalo"
+  },
+  "animal.land.duck": {
+   "model": "duck",
+   "sprite": "ducks"
+  },
+  "animal.land.chicken": {
+   "model": "chicken"
+  },
+  "animal.land.dog": {
+   "model": "dog"
+  },
+  "animal.air.egret": {
+   "model": "egret",
+   "sprite": "egret"
+  },
+  "animal.land.horse_pack": {
+   "model": "horse_pack",
+   "sprite": "packhorse"
+  },
+  "prop.stall.market": {
+   "model": "market_stall",
+   "sprite": "stall"
+  },
+  "prop.cart.street_food": {
+   "model": "stall_cart"
+  },
+  "prop.stall.pho": {
+   "model": "pho_stall"
+  },
+  "prop.stall.tra_da": {
+   "model": "tra_da"
+  },
+  "prop.pole.ganh_hang": {
+   "model": "ganh_hang_rong"
+  },
+  "flora.tree.dao_tet": {
+   "model": "cay_dao"
+  },
+  "flora.tree.quat_tet": {
+   "model": "cay_quat"
+  },
+  "prop.lantern.long_den": {
+   "model": "long_den"
+  },
+  "prop.table.plastic": {
+   "model": "table_plastic"
+  },
+  "prop.stool.plastic": {
+   "model": "stool_plastic"
+  },
+  "prop.mat.drying": {
+   "model": "lua_phoi"
+  },
+  "person.look.nonla": {
+   "sprite": "nonla"
+  },
+  "person.look.baba": {
+   "sprite": "baba"
+  },
+  "person.look.aodai": {
+   "sprite": "aodai"
+  },
+  "person.look.office": {
+   "sprite": "office"
+  },
+  "person.look.worker": {
+   "sprite": "worker"
+  },
+  "person.look.pattern": {
+   "sprite": "pattern"
+  },
+  "person.look.elder": {
+   "sprite": "elder"
+  },
+  "person.look.school": {
+   "sprite": "school"
+  },
+  "person.look.rain": {
+   "sprite": "rain"
+  },
+  "person.look.winter": {
+   "sprite": "winter"
+  },
+  "vehicle.v2.congnong": {
+   "model": "veh_congnong",
+   "sprite": "congnong"
+  },
+  "vehicle.v2.xebo": {
+   "model": "veh_xebo",
+   "sprite": "xebo"
+  },
+  "vehicle.v2.bagac": {
+   "model": "veh_bagac",
+   "sprite": "bagac"
+  },
+  "vehicle.v2.packhorse": {
+   "model": "horse_pack",
+   "sprite": "packhorse"
+  },
+  "vehicle.v2.xeom": {
+   "model": "veh_xeom",
+   "sprite": "xeom"
+  },
+  "vehicle.v2.ridehail": {
+   "model": "veh_ridehail",
+   "sprite": "ridehail"
+  },
+  "vehicle.v2.courier": {
+   "model": "veh_courier",
+   "sprite": "courier"
+  },
+  "vehicle.v2.moto_tet": {
+   "model": "veh_moto_peach",
+   "sprite": "moto_tet"
+  },
+  "vehicle.v2.rain_bike": {
+   "model": "veh_rain_scooter",
+   "sprite": "rain_bike"
+  }
+ }
+}

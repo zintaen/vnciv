@@ -60,7 +60,7 @@ assert.equal(secs.at(-1).items.find((x) => x.id === "palette").value, "hc");
   assert.equal(M.preset(), "everything");
   M.applyPreset("clean");
   assert.deepEqual(M.list().filter((x) => x.on && x.tier !== "display" && x.id !== "military").map((x) => x.item).filter((v, k, a) => a.indexOf(v) === k).sort(),
-    ["places", "rail", "rivers", "roads", "weather", "wonders"]);
+    ["places", "rail", "rivers", "roads", "wonders"]);
   M.flip("relics");
   assert.ok(s.relics && s.heritage && s.battles, "one switch drives its members");
   assert.equal(M.preset(), null);

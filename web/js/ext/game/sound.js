@@ -16,7 +16,7 @@ const TICK = 250, FADE = 0.6;
 export function createSound({ state }) {
   // state() → {C, x, y, hour, vehicle, speed, rain?, wind?, thunder?} or null (no scene yet)
   let on = get(KEY, "off") === "on", vol = Math.min(1, Math.max(0, +get(VOL, 0.6))), ac = null, master = null, beds = null, noise = null;
-  let timer = 0, armed = false, fcache = null, fkey = null, weather = {};
+  let gainK = 1, timer = 0, armed = false, fcache = null, fkey = null, weather = {};
   const rec = {}; // id → {buf (AudioBuffer), g (GainNode, beds only)}: the recordings that loaded
   const rnd = Math.random;
 
@@ -108,7 +108,7 @@ export function createSound({ state }) {
     if (!s?.C) return;
     if (fkey !== s.C) { fkey = s.C; fcache = features(s.C); }
     const p = plan({ f: fcache, ...s, ...weather });
-    master.gain.setTargetAtTime(MAX * vol, now, FADE);
+    master.gain.setTargetAtTime(MAX * vol * gainK, now, FADE);
     for (const k in beds) { const v = p.beds[k] || 0; beds[k].gain.setTargetAtTime(rec[k] ? 0 : v * 0.55, now, FADE); rec[k]?.g.gain.setTargetAtTime(v * 0.8, now, FADE); }
     for (const k in p.events) {
       const r = p.events[k];
@@ -133,6 +133,8 @@ export function createSound({ state }) {
     /** The switch (a click is a gesture: audio may start now). */
     set(v) { on = !!v; put(KEY, on ? "on" : "off"); run(); if (on && navigator.userActivation?.isActive) gesture(); },
     setVolume(v) { vol = Math.min(1, Math.max(0, +v || 0)); put(VOL, String(vol)); tick(); },
+    /** A temporary multiplier (e.g. 0.3 in a sacred hall, playlife): never stored, 1 = as the volume says. */
+    setGain(k) { gainK = Math.min(1, Math.max(0, +k || 0)); tick(); },
     /** Weather from outside: {rain 0..1, wind 0..1, thunder bool}. The game has no weather of its own yet. */
     setWeather(w) { weather = w || {}; },
     dispose() { clearInterval(timer); removeEventListener("pointerdown", gesture, true); removeEventListener("keydown", gesture, true); document.removeEventListener("visibilitychange", tick); try { ac?.close(); } catch { /* already closed */ } ac = null; },

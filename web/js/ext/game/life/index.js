@@ -6,17 +6,14 @@
 //   P4 locals remember you: a greeting hook (npc/dialogue.js) from the journal, with a dish of the province to try.
 // The mode calls near(best, x, y) from checkNear, and update / draw / use / back while the player is inside.
 import { t, lang } from "../../../i18n.js";
-import { esc } from "../../../format.js";
 import * as K from "../cities.js";
-import { toMap, step as walkStep } from "../logic.js";
+import { toMap } from "../logic.js";
 import * as P from "./logic.js";
 
-const WALK = 1.4, RUN = 3.8; // m/s (live.js)
 let lifeP = null;
 const loadLife = () => (lifeP ??= fetch(new URL("data/game/life.json", document.baseURI)).then((r) => (r.ok ? r.json() : null)).catch(() => { lifeP = null; return null; }));
-const TYPE = { pagoda: "the main hall of the pagoda", dinh: "the communal house (đình)", market: "the market hall", garden: "the garden house (nhà rường)", stilt: "the stilt house" };
 const ACT = { trungthu: "Carry a lantern for Trung thu", banhchung: "Wrap bánh chưng for Tết", rice_plant: "Help transplant the rice", rice_harvest: "Help bring in the rice harvest", thung: "Row a basket boat (thuyền thúng)", pottery: "Throw a pot at the wheel" };
-const wiki = (url) => ({ label: `Wikipedia: ${decodeURIComponent((url || "").replace("https://vi.wikipedia.org/wiki/", "")).replace(/_/g, " ")}`, url });
+export const wiki = (url) => ({ label: `Wikipedia: ${decodeURIComponent((url || "").replace("https://vi.wikipedia.org/wiki/", "")).replace(/_/g, " ")}`, url });
 
 export function attach(s) { return new Life(s); }
 
@@ -100,58 +97,12 @@ class Life {
     this.refresh();
   }
 
-  // --- C10 -----------------------------------------------------------------------------------------------------------------
+  // --- C10: the room and its controller load only at a first door (./interior.js, its own lazy chunk) -------------------
   async enter(door) {
     const s = this.s;
     if (this.inside || this.busyIn || !s.world) return;
     this.busyIn = true;
-    try {
-      const [A, I] = await Promise.all([import("../assets.js"), import("./interior.js")]);
-      await A.loadKit(I.PACKS).catch(() => {});
-      const real = (s.look?.state?.().tier ?? "real") === "real", info = this.life.interiors[door.type];
-      const room = await I.buildRoom(door.type, { getAsset: A.getAsset, real, hour: s.clock?.h ?? 12 });
-      if (this.dead || !s.world) { room.dispose(); return; }
-      const [, D] = room.size;
-      this.inside = { door, room, info, x: 0, y: -(D / 2 - 1.2), yaw0: s.yaw, pitch0: s.pitch, vol: null, at: 0 };
-      this.inside.item = this.item(`out:${door.type}`, () => t("Go outside"), () => this.leave());
-      s.yaw = 0; s.pitch = 0.34; s.inside = this; s.el.classList.add("gm-in");
-      if (info.sacred && s.snd?.on) { this.inside.vol = s.snd.volume; s.snd.setVolume(this.inside.vol * 0.3); }
-      s.closeCard?.();
-      s.toast(info.sacred ? `🙏 ${t("A place of worship: walk quietly, no running.")}` : `🚪 ${t("You step inside {where}.", { where: door.name })}`);
-      s.card(door.name, t("Inside {what}: drawn in one style from its article, not this building's own plan.", { what: t(TYPE[door.type]) }), [
-        { text: `“${info.quote}”`, src: wiki(info.url) },
-        ...(door.url ? [{ text: t("This place on the map."), src: { label: door.url.includes("wikidata") ? "Wikidata" : door.url.includes("openstreetmap") ? "OpenStreetMap" : "Wikipedia", url: door.url } }] : []),
-      ]);
-      s.journal?.add({ kind: "architecture", id: `in:${door.type}:${door.name}`.slice(0, 120), name: door.name, url: door.url || info.url });
-      this.refresh();
-      s.kick?.();
-    } catch (e) { console.warn("game: interior", e); s.toast(t("This place could not open. Try again.")); } finally { this.busyIn = false; }
+    try { await (await import("./interior.js")).enterRoom(this, door); } catch (e) { console.warn("game: interior", e); s.toast(t("This place could not open. Try again.")); } finally { this.busyIn = false; }
   }
-  leave() {
-    const s = this.s, I = this.inside;
-    if (!I) return;
-    this.inside = null; s.inside = null; s.el?.classList.remove("gm-in");
-    if (I.vol != null) s.snd?.setVolume(I.vol);
-    s.yaw = I.yaw0 + Math.PI; s.pitch = I.pitch0; // (back out of the door, facing away from it)
-    I.room.dispose();
-    s.closeCard?.();
-    this.refresh();
-  }
-  /** A frame inside: first-person walking (walk only in a sacred hall), the camera at eye height. */
-  update(dt) {
-    const s = this.s, I = this.inside, k = s.keys;
-    const ix = (k.has("r") ? 1 : 0) - (k.has("l") ? 1 : 0) + s.stickIn[0], iy = (k.has("f") ? 1 : 0) - (k.has("b") ? 1 : 0) + s.stickIn[1];
-    const run = !I.info.sacred && (k.has("run") || Math.hypot(...s.stickIn) > 0.95);
-    const st = walkStep(I.x, I.y, [ix, iy], s.yaw, run ? RUN : WALK, dt, 1e4);
-    if (st) { if (!I.room.solid(st[0], -I.y)) I.x = st[0]; if (!I.room.solid(I.x, -st[1])) I.y = st[1]; }
-    const cam = I.room.camera, c = s.canvas;
-    cam.aspect = (c.clientWidth || 1) / (c.clientHeight || 1); cam.updateProjectionMatrix();
-    cam.position.set(I.x, 1.6, -I.y);
-    const look = (0.34 - s.pitch) * 0.9;
-    cam.lookAt(I.x + Math.sin(s.yaw), 1.6 + Math.tan(look), -I.y - Math.cos(s.yaw));
-    // the prompt: "Go outside" by the door, else nothing (no other prompt inside)
-    const atDoor = Math.hypot(I.x - I.room.door[0], -I.y - I.room.door[1]) < 2.2, it = atDoor ? I.item : null;
-    if (it !== s.near) { s.near = it; const pr = s.$(".gm-prompt"); pr.hidden = !it; if (it) pr.innerHTML = `<kbd>E</kbd> ${esc(it.prompt)}`; }
-  }
-  draw() { const I = this.inside; this.s.world.renderer.render(I.room.scene, I.room.camera); }
+  leave() { this.inside?.leave(); }
 }

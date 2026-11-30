@@ -68,8 +68,10 @@ class PlaylifeHooks(unittest.TestCase):
             self.assertIn(hook, m)
 
     def test_sacred_rooms_walk_only(self):
-        src = (GAME / "life/index.js").read_text()
-        self.assertIn("!I.info.sacred &&", src)
+        src = (GAME / "life/interior.js").read_text()
+        self.assertIn("!info.sacred &&", src)
+        self.assertIn("setGain?.(QUIET)", src)  # a gain while inside, never the saved volume
+        self.assertNotIn("setVolume", src)
         self.assertTrue(self_sacred := [k for k, v in rd("game/life.json")["interiors"].items() if v["sacred"]])
         self.assertEqual(set(self_sacred), {"pagoda", "dinh"})
 
@@ -82,8 +84,8 @@ class PlaylifeHooks(unittest.TestCase):
             used |= set(re.findall(r'\bt\("((?:[^"\\]|\\.)+)"', src))
             if f.name == "logic.js":  # the steps, translated where shown
                 used |= set(re.findall(r'"([A-Z][^"]+)"', src.split("export const STEPS")[1].split("};")[0]))
-            if f.name == "index.js":  # TYPE / ACT tables, translated where shown
-                for tbl in ("const TYPE", "const ACT"):
+            for tbl in ("const TYPE", "const ACT"):  # (index.js ACT, interior.js TYPE: translated where shown)
+                if tbl in src:
                     used |= set(re.findall(r':\s*"([^"]+)"', src.split(tbl)[1].split("};")[0]))
         known = keys | set(re.findall(r'^\s*"((?:[^"\\]|\\.)+)":', "".join(p.read_text() for p in (ROOT / "web/js/i18n").glob("vi-*.js")), re.M))
         self.assertFalse(used - known, used - known)

@@ -6,6 +6,63 @@
 //   const room = await buildRoom(type, {getAsset, real, hour});  room.scene, room.camera, room.solid(x, z), room.size, room.dispose()
 import { AmbientLight, BoxGeometry, CanvasTexture, Color, CylinderGeometry, Group, HemisphereLight, Mesh, MeshLambertMaterial, MeshStandardMaterial,
   PerspectiveCamera, PlaneGeometry, PointLight, RepeatWrapping, Scene, SphereGeometry, SRGBColorSpace } from "../../../vendor/three/three.module.js";
+import { t } from "../../../i18n.js";
+import { esc } from "../../../format.js";
+import { step as walkStep } from "../logic.js";
+import { wiki } from "./index.js";
+
+const WALK = 1.4, RUN = 3.8; // m/s (live.js)
+const QUIET = 0.3; // the ambient sound in a sacred hall: a gain while inside, never the saved volume
+const TYPE = { pagoda: "the main hall of the pagoda", dinh: "the communal house (đình)", market: "the market hall", garden: "the garden house (nhà rường)", stilt: "the stilt house" };
+
+/** Step inside door's room: builds it, then life.inside = {item, update(dt), draw(), leave()} until the player leaves. */
+export async function enterRoom(life, door) {
+  const s = life.s, A = await import("../assets.js");
+  await A.loadKit(PACKS).catch(() => {});
+  const real = (s.look?.state?.().tier ?? "real") === "real", info = life.life.interiors[door.type];
+  const room = await buildRoom(door.type, { getAsset: A.getAsset, real, hour: s.clock?.h ?? 12 });
+  if (life.dead || !s.world) { room.dispose(); return; }
+  let x = 0, y = -(room.size[1] / 2 - 1.2);
+  const yaw0 = s.yaw, pitch0 = s.pitch;
+  const I = {
+    item: life.item(`out:${door.type}`, () => t("Go outside"), () => I.leave()),
+    leave() {
+      if (life.inside !== I) return;
+      life.inside = null; s.inside = null; s.el?.classList.remove("gm-in");
+      s.snd?.setGain?.(1);
+      s.yaw = yaw0 + Math.PI; s.pitch = pitch0; // (back out of the door, facing away from it)
+      room.dispose(); s.closeCard?.(); life.refresh();
+    },
+    /** A frame inside: first-person walking (walk only in a sacred hall), the camera at eye height. */
+    update(dt) {
+      if (info.sacred && s.snd && I.snd !== s.snd) { I.snd = s.snd; s.snd.setGain?.(QUIET); } // (also a sound switched on inside)
+      const k = s.keys, ix = (k.has("r") ? 1 : 0) - (k.has("l") ? 1 : 0) + s.stickIn[0], iy = (k.has("f") ? 1 : 0) - (k.has("b") ? 1 : 0) + s.stickIn[1];
+      const run = !info.sacred && (k.has("run") || Math.hypot(...s.stickIn) > 0.95);
+      const st = walkStep(x, y, [ix, iy], s.yaw, run ? RUN : WALK, dt, 1e4);
+      if (st) { if (!room.solid(st[0], -y)) x = st[0]; if (!room.solid(x, -st[1])) y = st[1]; }
+      const cam = room.camera, c = s.canvas;
+      cam.aspect = (c.clientWidth || 1) / (c.clientHeight || 1); cam.updateProjectionMatrix();
+      cam.position.set(x, 1.6, -y);
+      cam.lookAt(x + Math.sin(s.yaw), 1.6 + Math.tan((0.34 - s.pitch) * 0.9), -y - Math.cos(s.yaw));
+      // the prompt: "Go outside" by the door, else nothing
+      const it = Math.hypot(x - room.door[0], -y - room.door[1]) < 2.2 ? I.item : null;
+      if (it !== s.near) { s.near = it; const pr = s.$(".gm-prompt"); pr.hidden = !it; if (it) pr.innerHTML = `<kbd>E</kbd> ${esc(it.prompt)}`; }
+    },
+    draw() { s.world.renderer.render(room.scene, room.camera); },
+    get pos() { return [x, y]; },
+  };
+  life.inside = I; s.inside = I;
+  s.yaw = 0; s.pitch = 0.34; s.el.classList.add("gm-in");
+  s.closeCard?.();
+  s.toast(info.sacred ? `🙏 ${t("A place of worship: walk quietly, no running.")}` : `🚪 ${t("You step inside {where}.", { where: door.name })}`);
+  s.card(door.name, t("Inside {what}: drawn in one style from its article, not this building's own plan.", { what: t(TYPE[door.type]) }), [
+    { text: `“${info.quote}”`, src: wiki(info.url) },
+    ...(door.url ? [{ text: t("This place on the map."), src: { label: door.url.includes("wikidata") ? "Wikidata" : door.url.includes("openstreetmap") ? "OpenStreetMap" : "Wikipedia", url: door.url } }] : []),
+  ]);
+  s.journal?.add({ kind: "architecture", id: `in:${door.type}:${door.name}`.slice(0, 120), name: door.name, url: door.url || info.url });
+  life.refresh();
+  s.kick?.();
+}
 
 // the packs the rooms draw from (assets.js loadKit; each is cached once loaded)
 export const PACKS = ["culture-home", "culture-street", "culture-village", "nature", "people"];
@@ -23,7 +80,10 @@ function tex(draw, rep = [1, 1], size = 256) {
 }
 const wood = (base, line) => (c, n) => { c.fillStyle = base; c.fillRect(0, 0, n, n); for (let i = 0; i < 90; i++) { c.strokeStyle = line + Math.floor(20 + rnd() * 60).toString(16); c.lineWidth = 0.5 + rnd() * 2; const y = rnd() * n; c.beginPath(); c.moveTo(0, y); c.bezierCurveTo(n / 3, y + rnd() * 6 - 3, (2 * n) / 3, y + rnd() * 6 - 3, n, y); c.stroke(); } };
 const tiles = (base, grout, k = 4) => (c, n) => { c.fillStyle = grout; c.fillRect(0, 0, n, n); const s = n / k; for (let i = 0; i < k; i++) for (let j = 0; j < k; j++) { const v = Math.floor(rnd() * 24 - 12); c.fillStyle = shade(base, v); c.fillRect(i * s + 2, j * s + 2, s - 4, s - 4); } };
-const slats = (base) => (c, n) => { for (let i = 0; i < 16; i++) { c.fillStyle = shade(base, Math.floor(rnd() * 30 - 15)); c.fillRect(0, (i * n) / 16, n, n / 16 - 2); } };
+/** Wide, weathered floor planks: a soft grain and thin seams (no stripes). */
+const planks = (base, seam) => (c, n) => { wood(base, seam)(c, n); c.globalAlpha = 0.35; c.fillStyle = seam; for (let i = 1; i < 4; i++) c.fillRect(0, (i * n) / 4 - 1, n, 1.5); c.globalAlpha = 1; };
+/** Woven bamboo wall (phên tre): a fine two-over-two twill of close tones. */
+const weave = (base) => (c, n) => { const k = 48, s = n / k; for (let i = 0; i < k; i++) for (let j = 0; j < k; j++) { c.fillStyle = shade(base, ((i + Math.floor(j / 2)) % 2 ? -10 : 8) + Math.floor(rnd() * 8 - 4)); c.fillRect(i * s, j * s, s, s); } c.strokeStyle = "rgba(60,40,20,0.18)"; c.lineWidth = 1; for (let i = 0; i <= k; i++) { c.beginPath(); c.moveTo(0, i * s); c.lineTo(n, i * s); c.stroke(); } };
 const plaster = (base) => (c, n) => { c.fillStyle = base; c.fillRect(0, 0, n, n); for (let i = 0; i < 600; i++) { c.fillStyle = `rgba(0,0,0,${rnd() * 0.05})`; c.fillRect(rnd() * n, rnd() * n, 3, 3); } };
 /** Gilded carving on dark lacquer (a cửa võng): scrolls and a frame, illustrative. */
 const carved = (c, n) => { c.fillStyle = "#3a120c"; c.fillRect(0, 0, n, n); c.strokeStyle = "#d9a640"; c.lineWidth = 3; c.strokeRect(6, 6, n - 12, n - 12);
@@ -50,12 +110,12 @@ export async function buildRoom(type, { getAsset, real = true, hour = 12 } = {})
     dinh: { floor: wood("#6b4426", "#2e1a0c"), fr: [W / 3, D / 3], wall: wood("#5a3820", "#24140a"), col: "#5c3a22", beam: wood("#4a2e1a", "#1a0c06"), light: "#ffbe6a" },
     market: { floor: tiles("#9c9a94", "#6c6a66", 6), fr: [W / 2, D / 2], wall: plaster("#cfc7b4"), col: "#7d8a8e", beam: plaster("#8a8f8f"), light: "#f2f4ff" },
     garden: { floor: wood("#7a5030", "#2e1a0c"), fr: [W / 3, D / 3], wall: wood("#6a4426", "#24140a"), col: "#5a3a22", beam: wood("#4a2e1a", "#1a0c06"), light: "#ffc27a" },
-    stilt: { floor: slats("#8e6c40"), fr: [3, 3], wall: slats("#5e4428"), col: "#6e5232", beam: wood("#5a4024", "#1a0c06"), light: "#ff9a3a" },
+    stilt: { floor: planks("#b3a283", "#6e5e46"), fr: [2, 2], wall: planks("#9a7a52", "#5a4430"), col: "#4a3322", beam: wood("#5a4024", "#1a0c06"), light: "#ffb060" }, // (after a Black Thai house, Vietnam Museum of Ethnology: CC0 photo)
   }[type] || {};
   // shell: floor, walls with the doorway, ceiling, beams
   const floorM = mat({ map: tex(P.floor, P.fr), roughness: type === "market" ? 0.6 : 0.85 });
   add(new PlaneGeometry(W, D).rotateX(-Math.PI / 2), floorM, 0, 0, 0);
-  const wallM = mat({ map: tex(P.wall, [W / 4, H / 4]) }), ceilM = mat({ map: tex(P.beam, [W / 3, D / 3]), roughness: 0.9 });
+  const wallM = mat({ map: tex(P.wall, [W / 4, H / 4]), roughness: 0.95 }), ceilM = mat({ map: tex(P.beam, [W / 3, D / 3]), roughness: 0.9 });
   box(W, H, 0.3, wallM, 0, 0, -D / 2 - 0.15);
   box(0.3, H, D, wallM, -W / 2 - 0.15, 0, 0); box(0.3, H, D, wallM, W / 2 + 0.15, 0, 0);
   const dw = type === "market" ? 5 : 2.4, side = (W - dw) / 2; // the door (the light comes in there)
@@ -100,8 +160,9 @@ export async function buildRoom(type, { getAsset, real = true, hour = 12 } = {})
   } else if (type === "stilt") {
     // the hearth in the middle of the floor, mats, a jar row and baskets by the wall
     box(1.4, 0.15, 1.4, mat({ color: "#5a4a3a", roughness: 1 }), 0, 0, -0.5, true);
-    add(new SphereGeometry(0.3, 10, 6).scale(1, 0.25, 1), mat({ color: "#3a1a0a", emissive: "#ff5a10", emissiveIntensity: 1.4 }), 0, 0.17, -0.5); // (embers)
-    for (const x of [-2.5, 2.5]) add(new PlaneGeometry(1.8, 3).rotateX(-Math.PI / 2), mat({ map: tex(slats("#c9b07a"), [2, 2]) }), x, 0.01, -0.5);
+    add(new SphereGeometry(0.3, 10, 6).scale(1, 0.25, 1), mat({ color: "#3a1a0a", emissive: "#c84a10", emissiveIntensity: 0.6 }), 0, 0.17, -0.5); // (embers)
+    for (const x of [-2.5, 2.5]) add(new PlaneGeometry(1.8, 3).rotateX(-Math.PI / 2), mat({ map: tex(weave("#cdb88a"), [1, 2]), roughness: 0.95 }), x, 0.01, -0.5); // (sleeping mats)
+    kit("loom", W / 2 - 1.4, D / 2 - 2.2, -Math.PI / 2, 0.9);
     kit("jar_row", -W / 2 + 0.9, -D / 2 + 1, 0, 0.7); kit("basket_pile", W / 2 - 1, -D / 2 + 1, 0, 0.8);
   }
   // light: the hall's warm lamps (or the hearth), the daylight through the door, a soft sky fill

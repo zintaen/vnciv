@@ -282,6 +282,7 @@ export function scheduled(C, transit, travel, sp = null) {
   const rails = (k) => (C.rail || []).filter((r) => r[0] === k).map((r) => pathOf(r, 1)).sort((a, b) => b.len - a.len);
   // mainline
   for (const [i, st] of (transit.rail?.stations || []).entries()) {
+    if (st.x == null) continue; // (a station not found in OpenStreetMap)
     const [x, y] = toLocal(C, st.x, st.y);
     if (Math.abs(x) > half + 3000 || Math.abs(y) > half + 3000) continue;
     const p = rails(0).filter((q) => q.len > 300).sort((a, b) => project(a, x, y)[1] - project(b, x, y)[1])[0];
@@ -301,7 +302,7 @@ export function scheduled(C, transit, travel, sp = null) {
     const clash = (w, a, d) => w.some(([x, y]) => a < y && x < d || a + DAY < y && x < d + DAY || a < y + DAY && x + DAY < d);
     const plat = new Map();
     for (const [tr, , a, d] of calls) { const k = busy.findIndex((w) => !clash(w, a, d)); plat.set(tr.id, Math.max(0, k)); if (k >= 0) busy[k].push([a, d]); }
-    for (const k of [1, 2]) if (busy[k].length && s0 > 0 && s0 < p.len) out.tracks.push(offsetPath(p, Math.max(0, s0 - PLAT_R), Math.min(p.len, s0 + PLAT_R), PLAT_OFF[k]));
+    for (const k of [1, 2]) if (busy[k].length && s0 >= 0 && s0 <= p.len) out.tracks.push(offsetPath(p, Math.max(0, s0 - PLAT_R), Math.min(p.len, s0 + PLAT_R), PLAT_OFF[k]));
     const southUp = p.pts[p.pts.length - 1] < p.pts[1]; // (increasing s heads south)
     for (const tr of transit.rail.trains || []) {
       const stop = tr.stops.find((q) => q[0] === i);

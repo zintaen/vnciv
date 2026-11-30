@@ -46,6 +46,26 @@ class Transit(unittest.TestCase):
                 if arr is not None and dep is not None:
                     self.assertTrue(0 <= dep - arr <= 60, (tr["id"], s, arr, dep))  # dwell under an hour
 
+    def test_every_station_from_the_official_timetable(self):
+        # dsvn: intermediate stations with their km (Vietnam Railways), SE17–SE24 too, TN trains at Tết
+        rail = self.t["rail"]
+        st = {s["name"]: s for s in rail["stations"]}
+        self.assertIn("transit_dsvn", rail["sources"])
+        self.assertGreaterEqual(len(st), 35)
+        self.assertEqual((st["Vinh"]["km"], st["Đà Nẵng"]["km"], st["Nha Trang"]["km"]), (319, 791, 1315))
+        self.assertGreaterEqual(sum("x" in s for s in rail["stations"]), len(st) - 3)
+        ids = {tr["id"] for tr in rail["trains"]}
+        self.assertLessEqual({f"SE{i}" for i in (*range(1, 13), 17, 18, 19, 20, 21, 22, 23, 24)}, ids)
+        se1 = next(tr for tr in rail["trains"] if tr["id"] == "SE1")
+        names = [rail["stations"][i]["name"] for i, _a, _d in se1["stops"]]
+        self.assertEqual(names[:4], ["Hà Nội", "Phủ Lý", "Nam Định", "Ninh Bình"])
+        self.assertEqual(se1["stops"][0][2], 21 * 60 + 45)
+        tet = rail["tet_2027"]
+        self.assertEqual({tr["id"] for tr in tet["trains"]}, {"TN3", "TN4", "TN5", "TN6"})
+        for tr in tet["trains"]:
+            times = [v for s in tr["stops"] for v in s[1:] if v is not None]
+            self.assertEqual(times, sorted(times), tr["id"])
+
     def test_metro_headways_sane(self):
         for line in self.t["metro"]:
             for s in line["service"]:

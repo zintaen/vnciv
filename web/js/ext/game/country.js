@@ -296,7 +296,7 @@ export function select(px, py, { far = 600, split5 = 200, split7 = 20 } = {}) {
 
 /** Height (m) of a tile at map point (px, py), bilinear in its grid. */
 export function tileHeight(t, px, py) {
-  const [h, G] = hgrid(t), c = G / t.side;
+  const h = t.hf || t.h, G = t.hf ? t.F : t.G, c = G / t.side; // (hgrid inlined: no array per call, the hot loops' callee)
   const fx = Math.min(Math.max((px - t.x * t.side) * c, 0), G - 1e-6), fy = Math.min(Math.max((py - t.y * t.side) * c, 0), G - 1e-6);
   const i = Math.floor(fx), j = Math.floor(fy), u = fx - i, v = fy - j, P = G + 1;
   return (h[j * P + i] * (1 - u) * (1 - v) + h[j * P + i + 1] * u * (1 - v) + h[(j + 1) * P + i] * (1 - u) * v + h[(j + 1) * P + i + 1] * u * v) / 10;

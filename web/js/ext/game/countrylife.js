@@ -13,7 +13,7 @@ import { query, archetype, visualOf, countryRules, slotOf, loadCatalog, loadDoma
 import { regionOf, vehRegionAt } from "../../core/life.js";
 import { riceStage, vnParts } from "../../core/clock.js";
 import { segDist } from "../../core/space.js";
-import { M_PER_UNIT as M, hgrid } from "./country.js";
+import { M_PER_UNIT as M } from "./country.js";
 
 export const RES = 8; // m: the blocked grid's cell
 export const BIT = { road: 1, water: 2, house: 4 };
@@ -180,7 +180,7 @@ const markCircle = (B, x, y, r, bit) => {
 /** Height (m) of a tile at tile-local metres: on the drawn terrain's own triangles (country.js buildTile: each 100 m
  *  cell split along its north-east / south-west diagonal), so a thing set at it touches the ground the player sees. */
 export function heightIn(t, x, y) {
-  const [h, G] = hgrid(t), c = G / (t.side * M), fx = Math.min(Math.max(x * c, 0), G - 1e-6), fy = Math.min(Math.max(y * c, 0), G - 1e-6); // (the finer grid when in)
+  const h = t.hf || t.h, G = t.hf ? t.F : t.G, c = G / (t.side * M), fx = Math.min(Math.max(x * c, 0), G - 1e-6), fy = Math.min(Math.max(y * c, 0), G - 1e-6); // (the finer grid when in)
   const i = Math.floor(fx), j = Math.floor(fy), u = fx - i, v = fy - j, P = G + 1;
   const a = h[j * P + i], b = h[j * P + i + 1], cc = h[(j + 1) * P + i], d = h[(j + 1) * P + i + 1];
   return (u + v <= 1 ? a + u * (b - a) + v * (cc - a) : d + (1 - u) * (cc - d) + (1 - v) * (b - d)) / 10;

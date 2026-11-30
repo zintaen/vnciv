@@ -250,7 +250,7 @@ export function createStream(world, o) {
     const old = tiles.get(key); if (old) old.died ??= now();
     tiles.set(key + (old ? "#" + stats.builds : ""), { key, z: t.z, x0, y0, side: s, g, mats, born: now(), died: null, pos, G: K.hgrid(t)[1], fine: !!opts.fine, ox, oy, trees: opts.trees, occ: t.meta?.occupied_since || null, cls: t.cls?.slice(), cG: Math.round(Math.sqrt(t.cls?.length || 0)), t: movers.length ? t : null, near: opts.near || null, movers }); // (divworld: the decoded tile only where traffic reads its lines: its line objects are the phone's heap)
     stats.builds++; stats.buildMs += performance.now() - c0;
-    if (t.z === 9) cover?.again(); // (real3: the plants on the ground that just came in)
+    if (t.z === 9) cover?.again(x0, y0, s); // (real3: the plants on the ground that just came in, when it is under them)
   }
   /** A tile's own arrays let go once they are on the GPU (drawn, never read again: the bounds are computed first);
    *  `keep` (the terrain's positions: heightAt reads them) stays. A lost WebGL context rebuilds the scene (mode.js). */
@@ -398,7 +398,7 @@ export function createStream(world, o) {
   /** Ground height (m, less base) at scene metres (x east, y north) from the finest built tile there; null = none. */
   function heightAt(x, y) { const h = heightRaw(x, y); return h == null || !cover?.dz ? h : h + cover.dz(x, y); } // (real3: + the terraces' steps near the player, cover.js)
   /** The tiles' ground alone (no terrace steps). */
-  function heightRaw(x, y) { const [X, Y] = F.toM(x, y); return heightM(X, Y); }
+  function heightRaw(x, y) { const f = F; return heightM(f.a * x + f.b * y + f.tx, f.c * x + f.d * y + f.ty); } // (F.toM inlined: cover.js asks it per plant)
   /** real3: the ground paint of map point (mx, my): {W (ground.js classWeights of its region), water (class ids), color(c) → [r, g, b]}; null before ground.json. */
   function groundAt2(mx, my) { return gdoc && palette ? { W: weightsAt(gdoc, mx, my), water: gdoc.doc.water_classes, color: (c) => palette[c] || "#b0a98f" } : null; }
   /** The same at map metres (the layer's own frame). */
@@ -463,7 +463,8 @@ export function createStream(world, o) {
     root.removeFromParent(); tiles.clear();
   }
   /** Move into another world's scene (a new scene was built with the same renderer). */
-  function attach(w) { W = w; w?.scene.add(root); if (cover) { w?.scene.add(cover.root); cover.reset(); } farHooks(); } // (null: let the released scene go, mode.release)
+  function attach(w) { W = w; airW = null; w?.scene.add(root); // (airW: air()'s last world, let go with it)
+    if (cover) { w?.scene.add(cover.root); cover.reset(); } farHooks(); } // (null: let the released scene go, mode.release)
   /** Class colours over the manifest's ({2: "#e7b532"}: the paddies at harvest); tiles built from now on use them. */
   function setColors(c) { colors = { ...c }; if (palette) palette = { ...palette, ...colors }; }
   const setStage = (st) => { stageNow = st; groundStage(st); cover?.setStage(st); };

@@ -76,6 +76,7 @@ export function schoolPlaces(C, doc) {
 export function createLife({ world, C, crowd, phone, vehmix = null, schools = null }) {
   // the scene's region: its province's (vehmix), the northern mountains by the scene's median ground height (≥ 300 m)
   const zs = [...(C.terrain?.z || [])].sort((a, b) => a - b), elev = zs.length ? zs[zs.length >> 1] : 0;
+  const landcover = (C.buildings?.length || 0) > 6000 ? "city" : "town"; // (the catalog's habitat.landcover of the scene)
   const sp = world.space, R = phone ? 90 : 140, CAP = phone ? 50 : 150, region = regionOf({ vr: vehmix?.states?.[C.state_abbr] ?? null, lat: C.origin?.lat ?? 16, elev });
   const rings = (world.life?.().crowd || []).filter((o) => o.rad > 0 && !o.p && !o.legs); // the world's walkers circling a market or landmark
   const free = (x, y, r) => sp && sp.clear(x, y) >= 0.8 && !sp.hit(x, y, r + 0.25) && !sp.wet(x, y) && !world.block.hit(x, y, r) &&
@@ -88,8 +89,8 @@ export function createLife({ world, C, crowd, phone, vehmix = null, schools = nu
   // the world's own habitat slots (animals by houses, on water, at the water's edge, on open ground; river boats; near
   // street trees) filled with the catalog's kinds for this region, month and hour (spawn.json slots)
   function worldKinds() {
-    const now = Date.now(), day = dayOf(now), ctx = { region, month: day.m, h: day.h, day };
-    const model = (domain, slot, r) => { const sl = slotOf(domain, slot); if (!sl) return undefined; const id = pick(domain, { ...ctx, place: sl.place, prefixes: sl.prefixes }, r); return id ? visualOf(id)?.model || null : null; };
+    const now = Date.now(), day = dayOf(now), ctx = { region, month: day.m, h: day.h, day, landcover };
+    const model = (domain, slot, r) => { const sl = slotOf(domain, slot); if (!sl) return undefined; const id = pick(domain, { ...ctx, place: sl.place, prefixes: sl.prefixes, landcover: sl.landcover ?? landcover }, r); return id ? visualOf(id)?.model || null : null; };
     world.setLifeKinds?.({
       animal: (slot, r) => { const m = model("animal", slot, r); return m === undefined ? slot : m; },
       vessels: () => (slotOf("vessel", "river") ? [0, 1, 2, 3].map((k) => model("vessel", "river", seedOf(C.id, "boat", k)) || "boat_sampan") : null),
@@ -136,7 +137,7 @@ export function createLife({ world, C, crowd, phone, vehmix = null, schools = nu
   function rebuild(px, py, ms, mood) {
     if (!shopsAt || Math.hypot(px - shopsAt[0], py - shopsAt[1]) > 60) { shops = nearShops(px, py); shopsAt = [px, py]; }
     const obst = [];
-    const day = dayOf(ms), want = new Map(), ctx = { day, mood, month: day.m, h: day.h }, rigged = new Set(charIds());
+    const day = dayOf(ms), want = new Map(), ctx = { day, mood, month: day.m, h: day.h, landcover }, rigged = new Set(charIds());
     for (const pm of props.values()) if (pm) pm.n = 0;
     const list = [...fixed, ...shops].filter((p) => Math.abs(p.x - px) < R + p.r && Math.abs(p.y - py) < R + p.r)
       .sort((a, b) => Math.hypot(a.x - px, a.y - py) - Math.hypot(b.x - px, b.y - py));

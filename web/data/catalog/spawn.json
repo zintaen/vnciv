@@ -6,7 +6,7 @@
   "The Mekong in the flood season (solar months 9–11): vessels × 2.5, road vehicles × 0.6 (boats instead of bikes; illustrative).",
   "Sourced mixes stay inputs with their provenance: vehmix.json (road vehicles v2, VHLSS + stated shares), diversity.json mix (national road mix).",
   "archetypes: interim visual stubs (kit model, 2D sprite) for ids the divassets catalog (data/catalog/<domain>.json) does not define yet; a catalog archetype's visual wins.",
-  "slots: the role-play world's habitat slots (world.js planAnimals: a dog or chicken by a house front, ducks on water, a wader at the water's edge, a grazer on open ground; river boats; the near street trees of a tile) → catalog prefixes: each slot is filled by core/entities.pick for the scene's region, month and hour (migratory birds in their months, ducks only where the catalog keeps them), the slot left empty when no kind fits."
+  "slots: the role-play world's habitat slots (world.js planAnimals: a dog or chicken by a house front, ducks on water, a wader at the water's edge, a grazer on open ground; river boats; the near street trees of a tile) → catalog prefixes: each slot is filled by core/entities.pick for the scene's region, month and hour (migratory birds in their months, ducks only where the catalog keeps them), the slot left empty when no kind fits. A slot may name its own landcover (water, the water's edge, open ground); else the scene's (city above 6,000 buildings, else town)."
  ],
  "flood": {
   "region": "mekong",
@@ -652,7 +652,8 @@
     "prefixes": [
      "animal.land.duck",
      "animal.land.duck_flock"
-    ]
+    ],
+    "landcover": "river"
    },
    "egret": {
     "place": "lake",
@@ -666,7 +667,8 @@
      "animal.air.bf_spoonbill",
      "animal.air.sb_sandpiper",
      "animal.air.nordmann"
-    ]
+    ],
+    "landcover": "wetland"
    },
    "buffalo": {
     "place": "field",
@@ -679,7 +681,8 @@
      "animal.land.goat",
      "animal.land.goat_herd",
      "animal.land.horse"
-    ]
+    ],
+    "landcover": "field"
    }
   },
   "vessel": {
@@ -696,7 +699,8 @@
      "vessel.passenger.tourist_river",
      "vessel.fishing.net_raft",
      "vessel.passenger.motor"
-    ]
+    ],
+    "landcover": "river"
    }
   },
   "flora": {

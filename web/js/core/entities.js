@@ -15,7 +15,7 @@ import { hashStr } from "./util.js";
 
 export const ACTS = [], ACT = {};
 // the catalog's regions (vehmix.json's six, VHLSS) → core/life's (north mountains central south highlands mekong coast islands)
-const OF_CAT = { red_river: ["north"], north_mountains: ["north", "mountains"], central_coast: ["central", "coast"], highlands: ["highlands"], south_east: ["south"], mekong: ["mekong"] };
+const OF_CAT = { red_river: ["north"], north_mountains: ["mountains"], central_coast: ["central", "coast"], highlands: ["highlands"], south_east: ["south"], mekong: ["mekong"] };
 // the catalog's habitat.near → core/life's place kinds where such a kind belongs
 const NEAR = { market: ["market", "street"], field: ["field", "park"], river: ["river", "lake", "floating"], port: ["harbour", "beach"], highway: ["road", "street"] };
 /** Weight 0..1 of hour h in [[start, end, weight]…] windows (end < start wraps midnight); null = any time. */
@@ -58,7 +58,7 @@ export function registerArchetypes(rows) {
     const rg = a.habitat?.regions, near = a.habitat?.near || [];
     const regions = rg ? [...new Set(rg.flatMap((r) => OF_CAT[r] || [r]).concat(near.some((n) => n === "coast" || n === "sea") ? ["coast", "islands"] : []))] : null;
     const places = a.habitat?.places ?? (near.length ? [...new Set(near.flatMap((n) => NEAR[n] || [n]))] : null);
-    ROWS.set(a.id, { id: a.id, domain: a.domain, w: a.spawn_w ?? a.share ?? 1, regions, places, wx: a.time?.weather ?? null,
+    ROWS.set(a.id, { id: a.id, domain: a.domain, w: a.spawn_w ?? a.share ?? 1, regions, places, wx: a.time?.weather ?? null, lc: a.habitat?.landcover ?? null,
       months: a.time?.months ?? null, wins: a.time?.hours ?? null, weekdays: a.time?.weekdays ?? null, when: a.time?.when ?? null });
   }
 }
@@ -72,11 +72,12 @@ export function visualOf(id) {
 }
 
 /** Archetypes of a domain that suit ctx {place (kind), region, month, h, day (core/life dayOf), mood (moodOf)}: [{id, w}]. */
-export function query(domain, { place = null, region = null, month = 0, h = 12, day = null, mood = null, prefixes = null } = {}) {
+export function query(domain, { place = null, region = null, month = 0, h = 12, day = null, mood = null, prefixes = null, landcover = null } = {}) {
   const out = [], flood = FLOOD && region === FLOOD.region && FLOOD.months.includes(month) ? FLOOD[domain] ?? 1 : 1;
   for (const k of ROWS.values()) {
     if (k.domain !== domain || (prefixes && !prefixes.some((p) => k.id === p || k.id.startsWith(`${p}.`))) || (k.regions && region && !k.regions.includes(region)) || (k.explicit && k.places && place && !k.places.includes(place))) continue;
     if (k.months && month && !k.months.includes(month)) continue;
+    if (landcover && k.lc?.length && !k.lc.includes(landcover)) continue; // (the catalog's habitat.landcover: no pigs in a city centre)
     if (k.hours && !(h >= k.hours[0] && h < k.hours[1])) continue;
     if (k.weekdays && day && !k.weekdays.includes(day.wd)) continue;
     let w = k.w * hourWeight(k.wins, h) * (k.places && place && !k.places.includes(place) ? 0.2 : 1); // (a catalog kind's habitat.near: where it is commoner)

@@ -33,7 +33,8 @@ class TwoFive(unittest.TestCase):
             self.assertEqual(len(e["cells"]), len(e["paints"]) * e["headings"], name)
             for c in e["cells"]:
                 self.assertTrue(c[0] >= 0 and c[1] >= 0 and c[0] + c[2] <= w and c[1] + c[3] <= h, (name, c))
-        self.assertLess((WEB / "assets/twofive/sprites.webp").stat().st_size, 450 * 1024)
+        # 665 kB with every map figure (200 models; it replaced the five hand-made sheets, 1.9 MB): fetched on first need only
+        self.assertLess((WEB / "assets/twofive/sprites.webp").stat().st_size, 800 * 1024)
 
 
 if __name__ == "__main__":

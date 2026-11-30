@@ -42,7 +42,8 @@ FEATURE_DEFAULT = 60  # any ext/<name> not listed below (today all but these are
 FEATURE = {
     "game": 1270,  # 1153: three.js (three.module.js + three.core.js), world.js, the mode and its parts
     "advisors": 90,  # 78
-    "twofive": 520,  # 459: three.js and the kit loader (assets.js), only once a role-play square is in view at street zoom
+    "twofive": 700,  # 635: three.js and the kit loader (assets.js, 459) once a role-play square is in view at street zoom;
+    #   the role-play's world modules (world.js and its parts, the city loader) only when zooming on into the 3D street (A1)
 }
 # The role-play mode (2026-11-30, worst scene × device in the comments). Owner's rule: quality stays, load smart: the
 # first frame waits only for what it draws; the rest streams after it by proximity and need (docs/DATA_CONTRACTS.md

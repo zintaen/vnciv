@@ -9,7 +9,7 @@ import {
   WebGLRenderer, Scene, Camera, DirectionalLight, HemisphereLight, Mesh, PlaneGeometry, ShadowMaterial, PCFShadowMap,
   InstancedMesh, InstancedBufferAttribute, Matrix4, Quaternion, Vector3,
 } from "../../vendor/three/three.module.js";
-import { manifest, lodTable, needLevel, levelDone, getAsset } from "../game/assets.js";
+import { manifest, lodTable, needLevel, levelDone, getAsset, levelsOf, loadPack, packOf } from "../game/assets.js";
 import { obliqueMatrix, screenOf, sunDir } from "./proj.js";
 import { VEH, agentPaint } from "../street/mix.js";
 
@@ -29,8 +29,9 @@ export async function bake({ landmarks = [], level = 3, lmLevel = 2 } = {}) {
   await manifest(); await lodTable();
   const vNames = VEH.map((k) => `veh_${k.id}`);
   for (const n of vNames) needLevel(n, level);
-  for (const n of landmarks) needLevel(n, lmLevel);
-  await Promise.all([...vNames.map((n) => levelDone(n, level)), ...landmarks.map((n) => levelDone(n, lmLevel))]);
+  const lmLv = (n) => (levelsOf(n).includes(lmLevel) ? lmLevel : 0); // (a model with one level: its pack)
+  for (const n of landmarks) needLevel(n, lmLv(n));
+  await Promise.all([...vNames.map((n) => levelDone(n, level)), ...landmarks.map((n) => (lmLv(n) ? levelDone(n, lmLevel) : loadPack(packOf(n))))]);
   const canvas = document.createElement("canvas");
   const R = new WebGLRenderer({ canvas, alpha: true, antialias: true, preserveDrawingBuffer: true });
   R.setClearColor(0, 0); R.shadowMap.enabled = true; R.shadowMap.type = PCFShadowMap; R.setPixelRatio(1);
@@ -66,7 +67,7 @@ export async function bake({ landmarks = [], level = 3, lmLevel = 2 } = {}) {
     });
   });
   for (const name of landmarks) {
-    const a = getAsset(`${name}@${lmLevel}`);
+    const a = getAsset(lmLv(name) ? `${name}@${lmLevel}` : name);
     if (!a) continue;
     const b = box(a.geometry, LM_PX_M, 0);
     jobs.push({ a, h: -Math.PI / 2, paint: null, s: LM_PX_M, b, out: (c) => { index.landmarks[name] = { pxPerM: LM_PX_M, cell: c }; } });

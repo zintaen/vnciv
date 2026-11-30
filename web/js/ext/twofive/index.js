@@ -121,6 +121,7 @@ export function install(app) {
         const px = 2 * r * pxPerM, lv = px > 90 ? 1 : px > 40 ? 2 : 3;
         let got = false;
         for (let l = lv; l <= 3 && !got; l++) if (L.need([o.name], l)) got = L.put(`${o.name}@${l}`, o.x, o.y, -Math.PI / 2, 1, null, 0);
+        if (!got && L.need([o.name], 0)) got = L.put(o.name, o.x, o.y, -Math.PI / 2, 1, null, 0); // (a model with one level: its pack)
         if (got) stats.sites++;
       }
       const sim = !f.still ? S.simFor(sc) : null;

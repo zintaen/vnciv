@@ -62,7 +62,7 @@ export default {
   "A 💬 at each province's centre at close zoom: click it to ask that province's guide": "Một 💬 ở giữa mỗi tỉnh khi phóng to: bấm vào để hỏi hướng dẫn viên của tỉnh đó",
   "{province} ranks {r} of {n} provinces for {what} ({y}).": "{province} đứng thứ {r}/{n} tỉnh, thành về {what} ({y}).",
   "{province} ranks {r} of {n} provinces for {what} ({y}), {k} from the bottom.": "{province} đứng thứ {r}/{n} tỉnh, thành về {what} ({y}), thứ {k} từ dưới lên.",
-  "The numbers are on the Figures tab. I tell the story around them: what stands out, how the economy compares, where to go this season and the history. Pick a question.": "Các con số đã có ở thẻ Số liệu. Mình kể câu chuyện quanh chúng: điều gì nổi bật, kinh tế so với nơi khác ra sao, mùa này nên đi đâu và lịch sử nơi đây. Hãy chọn một câu hỏi.",
+  "The numbers are on the Figures tab. I tell the story around them: what stands out, how the economy compares, and where to go this season. Pick a question.": "Các con số đã có ở thẻ Số liệu. Mình kể câu chuyện quanh chúng: điều gì nổi bật, kinh tế so với nơi khác ra sao và mùa này nên đi đâu. Hãy chọn một câu hỏi.",
   "A farmer in the paddy": "Một bác nông dân ngoài đồng",
   "A herder on the dyke": "Một người chăn trên bờ đê",
   "A trader at the market": "Một người bán hàng ở chợ",

@@ -72,7 +72,7 @@ export function nextDate(f, ms) {
   const c = vnParts(ms), today = `${c.y}-${String(c.m).padStart(2, "0")}-${String(c.d).padStart(2, "0")}`;
   return [festDate(f, c.y - 1), festDate(f, c.y), festDate(f, c.y + 1)].filter((d) => d && d >= today).sort()[0] || null;
 }
-/** {y, m} the intent's month means at time ms ("this" = the clock's month: the time machine's when set). */
+/** {y, m} the intent's month means at time ms ("this" = the world clock's month). */
 export function monthOf(intent, ms) {
   const c = vnParts(ms);
   return { y: c.y, m: intent.month === "this" || intent.month == null ? c.m : intent.month };

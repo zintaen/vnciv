@@ -1,27 +1,24 @@
-// The story chapters' data (chapters.js, more.js, occasions.js), and since phase J the "Hành trình / Journeys" library and
-// player that plays them (journeys.js), with the tour stops and the historical borders. This file loads what the
-// chapters read and rebuilds them when a chapter's own files arrive (NEEDS); journeys.js does the rest. The split screen
-// (split.js) and two-province compare (pair.js) live in the data hub (ext/analysis); old links story=split / story=pair
-// open them there.
+// The story chapters' data (chapters.js, more.js, occasions.js) and the "Hành trình / Journeys" library and player that
+// plays them (journeys.js), with the tour stops. This file loads what the chapters read and rebuilds them when a
+// chapter's own files arrive (NEEDS); journeys.js does the rest. The split screen (split.js) and two-province compare
+// (pair.js) live in the data hub (ext/analysis); old links story=split / story=pair open them there.
 import { buildChapters } from "./chapters.js";
 import { installJourneys } from "./journeys.js";
 
 export async function install(app) {
-  const [T, history, merger, disasters, sealevel] = await Promise.all(["timeline", "history", "merger", "disasters", "sealevel"].map((n) => app.loadData(n)));
+  const sealevel = await app.loadData("sealevel");
   const D = app.data;
   // Files only some chapters need load when one of them opens (NEEDS); the chapters are rebuilt then.
   const extra = {};
-  const NEEDS = { expressway: { roads: "living_roads" }, hcmc: { built: "living_built" }, bacninh: { geo: "geo" }, forest: { forest: "forest_loss" },
-    highlands: { ethnic: "ethnic" }, rice: { living: "living" }, unesco: { wonders: "wonders" }, thanglong: { wonders: "wonders" }, sea: { places: "places" },
+  const NEEDS = { highlands: { ethnic: "ethnic" }, rice: { living: "living" }, sea: { places: "places", lensFish: "lens:fishery_production" },
     // "lens:<id>": a lens's per-hex values (they load on demand; chapters.js reads them from D.lenses)
-    mekong: { lensLow: "lens:low_lying" }, ageing: { lensAgeing: "lens:ageing_index" }, floods: { lensDD: "lens:disaster_deaths" },
-    tet: { living: "living", geo: "geo", lensMig: "lens:net_migration_rate" }, quockhanh: { wonders: "wonders" }, thongnhat: { borders: "borders_history" } };
+    mekong: { lensLow: "lens:low_lying" }, tet: { living: "living", geo: "geo", lensMig: "lens:net_migration_rate" } };
   const ready = (id) => Object.keys(NEEDS[id] || {}).every((k) => extra[k] !== undefined);
   let chapters = [];
   const listeners = new Set();
   const rebuild = () => {
-    const all = buildChapters({ T, N: D.nation, states: D.states, raw: app.w.raw, grid: app.w.grid, lenses: D.lenses, cities: D.cities, history, merger,
-      disasters, sealevel, sources: D.sources, ...extra }, { keepShort: true });
+    const all = buildChapters({ N: D.nation, states: D.states, raw: app.w.raw, grid: app.w.grid, lenses: D.lenses, cities: D.cities,
+      sealevel, sources: D.sources, ...extra }, { keepShort: true });
     chapters = all.filter((c) => c.steps.length >= 4 || !ready(c.id));
     for (const fn of listeners) fn();
   };
@@ -35,5 +32,5 @@ export async function install(app) {
     want.forEach(([k], j) => { if (got[j] !== null || navigator.onLine) extra[k] = got[j]; }); // (offline: asked again next time)
     rebuild();
   }
-  installJourneys(app, { chapters: () => chapters, ready, ensure, onRebuild: (fn) => listeners.add(fn), history });
+  installJourneys(app, { chapters: () => chapters, ready, ensure, onRebuild: (fn) => listeners.add(fn) });
 }

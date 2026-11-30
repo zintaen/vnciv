@@ -10,8 +10,7 @@
 // rivers are on the map anyway). Variety (mix.js): scooters, underbones, manual bikes, electric scooters, delivery and
 // goods-laden motorbikes, bicycles, cyclos in the old quarters, sedans, hatchbacks, SUVs, minivans, pickups, taxis, city
 // buses, sleeper coaches, box and container trucks; sampans, ghe and small motorboats on the rivers. Generic shapes and
-// plain paints only: no brand names, logos or liveries. The mix follows the timeline's year (mixFor: bicycles in the
-// 1990s, few cars before 2010, no electric scooters before 2018) and its shares are cited or marked illustrative in
+// plain paints only: no brand names, logos or liveries. The mix is today's (mixFor) and its shares are cited or marked illustrative in
 // diversity.json. Each vehicle is a few quads batched by paint (one fill per paint and layer per frame).
 // No popping: a vehicle or boat turns back at the end of its chain or river (never jumps to the start), fades in as the
 // zoom crosses BIKE_RPX / BOAT_RPX and as the density threshold passes its (hashed, stable) rank, and when the view
@@ -121,7 +120,7 @@ export function install(app) {
     }, (e) => console.warn("street: infrastructure failed to load", e));
   }
 
-  // the mix of the timeline's year (cumulative shares over VEH), recomputed when the year changes
+  // the mix of the current year (cumulative shares over VEH), recomputed when the year changes
   let mixYear = NaN, cum = null, cumT = null;
   function mixes(year) {
     const y = year ?? new Date().getFullYear();
@@ -203,13 +202,13 @@ export function install(app) {
   let era = "motorbike";
   function draw(ctx, cam, f, tm) {
     n = 0; nBike = 0;
-    era = eraOf(app.timeline?.year); // (kept for app.street.era; the mix itself comes from mixFor)
+    era = eraOf(null); // (kept for app.street.era; the mix itself comes from mixFor)
     const Rpx = R * cam.scale;
     seen = false;
     if (!on || f.still || Rpx < BIKE_RPX) return;
     ensure();
     if (!model) return;
-    mixes(app.timeline?.year);
+    mixes(null);
     const s = cam.scale, v = cam.view(), pad = 20 / s;
     sky(cam);
     // fewer after midnight (the flows rhythm: 0.35 … 1, illustrative), scaled down for all when the view is full
@@ -351,7 +350,7 @@ export function install(app) {
   app.ui?.addMapToggle?.({
     id: "street", group: "transport", icon: "🛵", default: true, nature: "illustrative", natureNote: "Vehicle mix from survey shares (VHLSS); the vehicles themselves are drawn, not tracked",
     label: t("Street life"),
-    title: t("Vehicles on the national roads and boats on the rivers when zoomed in close: scooters, underbones, manual and electric motorbikes, delivery and goods-laden bikes, bicycles, cyclos in the old quarters, cars of every body type, taxis, buses, sleeper coaches and trucks; sampans, wooden boats and motorboats. The mix follows the timeline's year: bicycles in the 1990s, few cars before 2010, no electric scooters before 2018. Generic shapes, no brands. Illustrative, not traffic data: the shares follow registration and sales statistics where they exist (see the sources), the roads are OpenStreetMap's national roads (no motorbikes on expressways). Off with Effects off or reduced motion.") +
+    title: t("Vehicles on the national roads and boats on the rivers when zoomed in close: scooters, underbones, manual and electric motorbikes, delivery and goods-laden bikes, bicycles, cyclos in the old quarters, cars of every body type, taxis, buses, sleeper coaches and trucks; sampans, wooden boats and motorboats. Generic shapes, no brands. Illustrative, not traffic data: the shares follow registration and sales statistics where they exist (see the sources), the roads are OpenStreetMap's national roads (no motorbikes on expressways). Off with Effects off or reduced motion.") +
       ` ${t("By night: headlights and tail-lights on the road, a lamp on each boat; fewer vehicles after midnight (illustrative).")}`,
     get: () => on,
     set: (v) => { on = !!v; app.requestDraw(); },

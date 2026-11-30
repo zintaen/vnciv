@@ -1,10 +1,10 @@
-// "🎬 Hành trình / Journeys" (phase J, Anh 2026-11-29): Fly over Vietnam, the Stories and the Historical boundaries in
-// one place. A library (a dialog: cards with a preview drawn once from the map at the journey's key frame, title,
+// "🎬 Hành trình / Journeys" (phase J, Anh 2026-11-29): Fly over Vietnam and the present-day stories in one place
+// (the history films went with the year bar, Anh 2026-11-30). A library (a dialog: cards with a preview drawn once from the map at the journey's key frame, title,
 // length, category; search and category filter) and a cinematic player: each shot flies the camera low and eased to
-// its place (camera.js zoomPath), sets the step's theme, year, layers and replay on the living map (people, traffic,
+// its place (camera.js zoomPath), sets the step's theme and layers on the living map (people, traffic,
 // weather stay on; the day–night shading is set to an illustrative hour, said on the card), and shows a floating fact
 // card with the step's sources. Pause / scrub / previous / next, a chapter list, an optional soundtrack (synthesised,
-// ext/timelapse/sound.js; off until the reader turns it on). The end offers "Chơi tiếp trong Nhập vai" (the game opens
+// sound.js; off until the reader turns it on). The end offers "Chơi tiếp trong Nhập vai" (the game opens
 // where the player is, with the trip to the journey's place suggested: app.game.open({city}) never teleports) and
 // "Tải video 15 giây" (ext/video films the journey).
 //
@@ -12,14 +12,15 @@
 // which the camera is placed before the map draws) and stops while the window is not focused (zero frames), carrying on
 // when it is. With Effects off (or reduced motion) it is a slideshow: the camera jumps, Next steps.
 // The card is placed by the layout manager (app.layout, slot bc). Mode "story" (the name the rest of the app knows).
-// Hash: journey=<id>&js=<shot>; the old story=<id>&step=n, tour=1 and borders=<frame | year> open the same place.
+// Hash: journey=<id>&js=<shot>; the old story=<id>&step=n and tour=1 open the same place (a removed history journey's
+// link, and borders=…, open the map at now and drop the key).
 import { t, lang } from "../../i18n.js";
 import { esc } from "../../format.js";
 import { stateIndex } from "../../world.js";
 import { zoomPath } from "../../camera.js";
 import { renderToCanvas } from "../../render/snapshot.js";
 import { buildStops } from "../tour/stops.js";
-import { createTrack } from "../timelapse/sound.js";
+import { createTrack } from "./sound.js";
 import { fmtDate } from "./chapters.js";
 import { buildJourneys, CATS, timing, locate, flyMs, clock, filter, hourOf } from "./reel.js";
 
@@ -27,17 +28,17 @@ const MODE = "story";
 const GAP = 1000 / 30; // the 30 fps cap
 const PREVIEW_W = 320, PREVIEW_H = 180, PREVIEW_V = 2;
 // chapter → the fly-along that ends it (ext/explore/fly.js), as the old story ending did
-const FLY = { railway: "rail_ns", mekong: "mekong", thanglong: "red" };
+const FLY = { mekong: "mekong" };
 const easeInOut = (k) => (k < 0.5 ? 4 * k * k * k : 1 - (-2 * k + 2) ** 3 / 2);
 const smooth = (k) => k * k * (3 - 2 * k);
-const ICON = { fly: "✈", history: "🏯", hazard: "🌀", occasion: "🏮", economy: "📈", borders: "🗺" };
+const ICON = { fly: "✈", occasion: "🏮" };
 
 export function installJourneys(app, S) {
   const M = app.motion, cam = app.cam;
   let list = [], byId = new Map();
   let stops = [];
   const refresh = () => {
-    list = buildJourneys({ chapters: S.chapters(), stops, frames: app.borders?.data?.frames || null });
+    list = buildJourneys({ chapters: S.chapters(), stops });
     byId = new Map(list.map((j) => [j.id, j]));
   };
   // the tour stops: once from what has loaded (titles for the library), again with the lens values when "fly" plays
@@ -51,19 +52,13 @@ export function installJourneys(app, S) {
     if (id === "fly") {
       await Promise.all([app.loadData("wonders"), app.loadData("places"), ...["temperature", "crop_rice"].map((l) => app.lensValues?.(l))].map((p) => Promise.resolve(p).catch(() => null)));
       loadStops();
-    } else if (id === "borders") {
-      // ext/borders installs after this one: a link that opens the borders journey on load waits for it
-      for (let i = 0; !app.borders && i < 200; i++) await new Promise((r) => setTimeout(r, 50));
-      await app.borders?.load?.();
-    }
-    else if (byId.has(id)) {
+    } else if (byId.has(id)) {
       await S.ensure(id);
       refresh();
       // the steps' themes load now, not mid-film (each would put up a "loading…" toast over the map)
       const steps = (byId.get(id)?.shots || []).map((s) => s.step || {});
       const lenses = new Set(steps.map((s) => s.lens).filter(Boolean));
-      const files = new Set(steps.map((s) => (s.replay === "storm" ? "storm_tracks" : s.replay === "merger" ? "merger" : null)).filter(Boolean));
-      await Promise.all([...[...lenses].map((l) => app.lensValues?.(l)), ...[...files].map((f) => app.loadData(f))].map((p) => Promise.resolve(p).catch(() => null)));
+      await Promise.all([...lenses].map((l) => Promise.resolve(app.lensValues?.(l)).catch(() => null)));
     }
     refresh();
     const j = byId.get(id);
@@ -115,8 +110,6 @@ export function installJourneys(app, S) {
     lib.hidden = false;
     renderGrid();
     (grid.querySelector(".jr-card-btn") || qIn).focus({ preventScroll: true });
-    // the borders' shots (and so its length and preview) once its file is in
-    if (!app.borders?.data) app.borders?.load?.().then((d) => { if (d && !lib.hidden) { refresh(); const f = document.activeElement?.dataset?.j; renderGrid(); if (f) grid.querySelector(`.jr-card-btn[data-j="${CSS.escape(f)}"]`)?.focus({ preventScroll: true }); } });
   }
   function closeLibrary(back = true) {
     if (lib.hidden) return;
@@ -146,7 +139,7 @@ export function installJourneys(app, S) {
     else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
   });
 
-  // --- previews: drawn once from the map at the journey's key frame (terrain, the borders of the day), cached ---------
+  // --- previews: drawn once from the map at the journey's key frame (terrain), cached ---------------------------------
   const previews = new Map();
   const pkey = (j) => `vnciv-jprev:${PREVIEW_V}:${lang}:${j.id}:${j.shots.length}`;
   const queue = [];
@@ -188,8 +181,8 @@ export function installJourneys(app, S) {
     el.querySelector(".jr-ph")?.replaceWith(Object.assign(new Image(PREVIEW_W, PREVIEW_H), { src: url, alt: "" }));
   }
   function drawPreview(j) {
-    // the key frame: Hạ Long for the flight, the whole country for the borders, else the middle shot
-    const k = j.id === "fly" ? Math.min(2, j.shots.length - 1) : j.kind === "borders" ? 0 : Math.floor(j.shots.length / 2);
+    // the key frame: Hạ Long for the flight, else the middle shot
+    const k = j.id === "fly" ? Math.min(2, j.shots.length - 1) : Math.floor(j.shots.length / 2);
     const key = keyFor(j, k, { x0: 0, y0: 0, x1: PREVIEW_W, y1: PREVIEW_H }, PREVIEW_W / cam.w);
     const cv = document.createElement("canvas");
     cv.width = PREVIEW_W * 1.5; cv.height = PREVIEW_H * 1.5; // (~25 kB a JPEG: the 23 fit in localStorage beside the rest)
@@ -217,14 +210,6 @@ export function installJourneys(app, S) {
       const s = Math.min(aw / (bw * (1 + 2 * pad)), ah / (bh * (1 + 2 * pad)), fs * 2 ** maxZ);
       return { x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2, s };
     };
-    if (s0.frame != null) {
-      const hb = homeBox();
-      const b = s0.frame > 0 ? app.borders?.diffBox?.(s0.frame - 1, s0.frame) : null;
-      if (!b) return fit(hb, 0.04);
-      // at least a third of the land's height around the change (Côn Đảo alone would fill the screen)
-      const m = Math.max(0, ((hb.y1 - hb.y0) / 3 - (b.y1 - b.y0)) / 2), mx = Math.max(0, ((hb.y1 - hb.y0) / 3 - (b.x1 - b.x0)) / 2);
-      return fit({ x0: b.x0 - mx, y0: b.y0 - m, x1: b.x1 + mx, y1: b.y1 + m }, 0.1, 2.5);
-    }
     const ids = (s0.fit || []).map((a) => stateIndex(app.w, a)).filter((i) => i >= 0);
     const bb = ids.length ? app.highlightBounds({ states: new Set(ids) }) : null;
     if (bb) return fit(bb);
@@ -287,19 +272,16 @@ export function installJourneys(app, S) {
   const toggleIds = () => new Set(S.chapters().flatMap((c) => c.steps.flatMap((s) => s.layers)));
   function remember() {
     const on = new Map(app.ui.mapToggles?.().map((x) => [x.id, x.on]) || []);
-    saved = { lens: app.state.lens?.id || null, year: app.timeline?.year ?? null, layers: [...toggleIds()].map((id) => [id, !!on.get(id)]) };
+    saved = { lens: app.state.lens?.id || null, layers: [...toggleIds()].map((id) => [id, !!on.get(id)]) };
   }
   function restore() {
     const s = saved;
     saved = null;
-    app.timeline?.replay?.close?.();
-    app.borders?.clear?.();
     if (monthSet) { app.explore?.seasons?.thisMonth(); monthSet = false; }
     app.daynight?.preview?.(null);
     if (!s) return;
     for (const [id, v] of s.layers) app.ui.setMapToggle?.(id, v);
     app.setLens(s.lens);
-    app.timeline?.setYear(s.year);
     app.setHighlight(null);
   }
   function storyTime(j) {
@@ -309,14 +291,13 @@ export function installJourneys(app, S) {
   }
   const hhmm = (h) => `${Math.floor(h)}:${String(Math.round((h % 1) * 60)).padStart(2, "0")}`;
 
-  /** Open journey id (at shot `at`, or at a borders frame id / year); still: paused, as a slide (video frames). */
-  async function open(id, { at = 0, frame = null, fromHash = false, still = false } = {}) {
+  /** Open journey id (at shot `at`); still: paused, as a slide (video frames). */
+  async function open(id, { at = 0, fromHash = false, still = false } = {}) {
     if (id === "split" || id === "pair") return app.analysis?.legacy?.(id);
     if (!byId.has(id)) return false;
     closeLibrary(false);
     const [j] = await Promise.all([prepare(id), loadStage()]);
     if (!j) return false;
-    if (frame != null && id === "borders") at = Math.max(0, app.borders.resolve(frame));
     const k0 = Math.max(0, Math.min(j.shots.length - 1, at | 0));
     if (P?.j.id === id) { if (still) { P.playing = false; P.slides = true; } goShot(k0); return true; }
     if (!saved) remember();
@@ -324,10 +305,8 @@ export function installJourneys(app, S) {
       if (!fromHash && !opener) opener = document.activeElement !== document.body ? document.activeElement : null;
       app.setMode(MODE, { journey: id });
     } else stopClock();
-    // a different journey replaces this one: put back what the last one changed, keep the first "saved"
-    if (P) { app.borders?.clear?.(); app.timeline?.replay?.close?.(); }
     P = { j, tm: timing(j.shots), k: -1, t: 0, playing: false, slides: still || !M.enabled, ended: false, shown: false, keys: new Map(), start: here(), path: null };
-    if (j.kind !== "chapter") app.setLens(null); // the flight and the borders read on the terrain
+    if (j.kind !== "chapter") app.setLens(null); // the flight reads on the terrain
     if (app.daynight?.on) app.daynight.preview(storyTime(j));
     hourEl.textContent = app.daynight?.on ? t("{time}, illustrative hour", { time: hhmm(hourOf(j)) }) : "";
     document.body.classList.add("jr-on");
@@ -335,7 +314,7 @@ export function installJourneys(app, S) {
     card.hidden = false;
     listEl.hidden = true; chapBtn.setAttribute("aria-expanded", "false");
     listEl.innerHTML = j.shots.map((s, i) => `<li><button type="button" class="jr-li" data-k="${i}">${esc(s.title)}</button></li>`).join("");
-    app.emit?.("tour"); // the timeline closes its card and a replay
+    app.emit?.("tour");
     app.hash.flush?.();
     app.layout?.schedule?.();
     P.start = here(); // (after the card took its place: the area above it)
@@ -374,12 +353,11 @@ export function installJourneys(app, S) {
     },
   });
 
-  // --- a shot: the map state (theme, year, layers, replay, borders frame), the card ------------------------------------
+  // --- a shot: the map state (theme, layers), the card -------------------------------------------------------------------
   function applyShot(k) {
-    const j = P.j, s = j.shots[k], prev = P.k;
-    P.k = k; P.shown = false; P.path = null; heldReplay = false;
+    const j = P.j, s = j.shots[k];
+    P.k = k; P.shown = false; P.path = null;
     if (j.kind === "chapter") applyStep(s.step);
-    else if (j.kind === "borders") app.borders.apply(s.frame, { animate: prev === s.frame - 1 });
     stage.shot(j, k);
     if (sound) track.step(k);
     kickEl.textContent = `${j.title} · ${t("{n} of {m}", { n: k + 1, m: j.shots.length })}`;
@@ -389,23 +367,11 @@ export function installJourneys(app, S) {
     renderCtl();
   }
   function applyStep(s) {
-    app.timeline?.replay?.close();
     const on = new Set(s.layers);
     for (const id of toggleIds()) app.ui.setMapToggle?.(id, on.has(id));
     app.setLens(s.lens);
-    // the storm and the merger play on this clock (stage.js), not as the timeline's own replays
-    app.timeline?.setYear(s.year, { noReplay: true });
     app.setHighlight(null); // the subject's glow and the dimming are the stage's
-    if (s.replay === "growth" || s.replay === "forest") clickWhenThere(s.replay === "growth" ? ".lv-card .lv-play" : "#turn .tl-fplay:not([hidden])");
     if (s.month && app.explore?.seasons) { app.explore.seasons.setMonth(null, s.month); monthSet = true; }
-  }
-  // ext/living's growth ▶ and ext/timeline's forest ▶ (their own buttons, shown once their data has loaded): a few tries,
-  // only while the shot that asked is still on
-  function clickWhenThere(sel, n = 20, k = P?.k, j = P?.j) {
-    if (!P || P.k !== k || P.j !== j) return;
-    const b = document.querySelector(sel);
-    if (b && !/Stop|Dừng/.test(b.textContent)) return void b.click();
-    if (!b && n > 0) setTimeout(() => clickWhenThere(sel, n - 1, k, j), 150);
   }
   function renderShot(s) {
     const cite = (s.cite || []).map((c) => (c.url ? `<a href="${esc(c.url)}" target="_blank" rel="noopener noreferrer">${esc(c.label)}</a>` : esc(c.label))).join(" · ");
@@ -445,25 +411,16 @@ export function installJourneys(app, S) {
     timeEl.textContent = `${clock(ms)} / ${clock(P.tm.total)}`;
   }
   const running = () => !!P?.playing && !P.slides && M.enabled && !M.idle && !document.hidden;
-  // A storm or merger replay (ext/timeline) has its own clock: it holds while the journey does (its bar's ❚❚ / ▶,
-  // the bar itself hidden under the card), so an unfocused window draws nothing.
-  let heldReplay = false;
-  function holdReplay(on) {
-    const b = document.querySelector(".rp-bar .rp-pause");
-    if (on === heldReplay || !b || b.hidden && on) { if (!on) heldReplay = false; return; }
-    const isPaused = b.textContent.trim() === "▶";
-    if (on && !isPaused) { b.click(); heldReplay = true; } else if (!on) { if (isPaused) b.click(); heldReplay = false; }
-  }
-  function kick() { if (!timer && !raf && running()) { last = 0; holdReplay(false); pump(); } }
+  function kick() { if (!timer && !raf && running()) { last = 0; pump(); } }
   function pump() {
     timer = 0;
-    if (!running()) { last = 0; holdReplay(true); return; }
+    if (!running()) { last = 0; return; }
     raf = requestAnimationFrame(tick); // queued before the map's own frame: the camera is placed before it draws
     app.requestDraw();
   }
   function tick(now) {
     raf = 0;
-    if (!running()) { last = 0; holdReplay(true); return; }
+    if (!running()) { last = 0; return; }
     P.t += last ? Math.min(100, now - last) : 0;
     last = now;
     if (P.t >= P.tm.total) { frameAt(P.tm.total); return end(); }
@@ -471,7 +428,7 @@ export function installJourneys(app, S) {
     app.requestDraw();
     timer = setTimeout(pump, Math.max(0, GAP - 12 - (performance.now() - now)));
   }
-  function stopClock() { clearTimeout(timer); timer = 0; if (raf) cancelAnimationFrame(raf); raf = 0; last = 0; if (P?.playing === false) holdReplay(true); }
+  function stopClock() { clearTimeout(timer); timer = 0; if (raf) cancelAnimationFrame(raf); raf = 0; last = 0; }
   addEventListener("focus", kick);
   document.addEventListener("visibilitychange", kick);
   addEventListener("pointerdown", () => setTimeout(kick, 0), true);
@@ -597,11 +554,10 @@ export function installJourneys(app, S) {
     });
     app.hash.update?.(true);
   }
-  // the old chapter endings: the route's fly-along, the 1976 borders (no Season calendar or video button: the Map
-  // panel and Share & download are their one openers; the video dialog picks the journey on screen)
+  // the old chapter endings: the route's fly-along (no Season calendar or video button: the Map panel and Share &
+  // download are their one openers; the video dialog picks the journey on screen)
   function extraHtml(j) {
     if (FLY[j.id]) return `<button type="button" class="btn" data-act="fly"><span aria-hidden="true">✈</span> ${esc(t("Fly along the route"))}</button>`;
-    if (j.id === "thongnhat") return `<button type="button" class="btn" data-act="borders"><span aria-hidden="true">🗺</span> ${esc(t("See the 1976 boundaries"))}</button>`;
     return "";
   }
   async function act(a, el) {
@@ -615,7 +571,6 @@ export function installJourneys(app, S) {
     } else if (a === "again") { if (P.slides) goShot(0); else { P.ended = false; P.t = 0; P.k = -1; play(); } }
     else if (a === "library") { close(); openLibrary(); }
     else if (a === "fly") { close(); app.explore?.fly(FLY[j.id]); }
-    else if (a === "borders") open("borders", { frame: "1976" });
   }
 
   // --- controls -------------------------------------------------------------------------------------------------------
@@ -658,25 +613,27 @@ export function installJourneys(app, S) {
   document.getElementById("map")?.addEventListener("pointerdown", () => { if (P?.playing) pause(); });
 
   // --- entry --------------------------------------------------------------------------------------------------------
-  const btn = app.ui.addTopButton({ id: "btn-journeys", icon: "🎬", label: t("Journeys"), title: t("Journeys: one-minute films of the map, its history and its data"),
+  const btn = app.ui.addTopButton({ id: "btn-journeys", icon: "🎬", label: t("Journeys"), title: t("Journeys: one-minute films over the map and its data"),
     onClick: () => (app.mode === MODE ? close() : openLibrary()) });
   btn?.setAttribute("aria-haspopup", "dialog");
   app.on("mode", ({ name }) => btn?.setAttribute("aria-pressed", String(name === MODE)));
 
   // --- hash: journey=<id>&js=<shot>; the old keys open the same place -------------------------------------------------
   const shotOf = (key) => { const n = parseInt(app.hash.value(key) || "1", 10); return Number.isFinite(n) ? n - 1 : 0; };
+  // a link to a journey that is no longer here (a removed history one) opens the map at now, its key dropped
+  const gone = () => app.hash.update?.(true);
   app.hash.register("journey", {
     get: () => P?.j.id || null,
-    set(v) { if (!v) { if (app.mode === MODE) close(); return; } open(v, { at: shotOf("js"), fromHash: true }); },
+    set(v) { if (!v) { if (app.mode === MODE) close(); return; } open(v, { at: shotOf("js"), fromHash: true }).then((ok) => ok || gone()); },
   });
   app.hash.register("js", { get: () => (P && P.k > 0 ? String(P.k + 1) : null), set() {} });
-  app.hash.register("story", { get: () => null, set(v) { if (v) open(v, { at: shotOf("step"), fromHash: true }); } });
+  app.hash.register("story", { get: () => null, set(v) { if (v) open(v, { at: shotOf("step"), fromHash: true }).then((ok) => ok || gone()); } });
   app.hash.register("step", { get: () => null, set() {} });
   app.hash.register("tour", { get: () => null, set(v) { if (v === "1") open("fly", { fromHash: true }); } });
-  app.hash.register("borders", { get: () => null, set(v) { if (v) open("borders", { frame: v, fromHash: true }); } });
+  app.hash.register("borders", { get: () => null, set(v) { if (v) gone(); } }); // (the removed borders journey)
 
   injectStyle();
-  // the handles the rest of the app uses (command palette, timeline cards, NPC lines, telemetry, video)
+  // the handles the rest of the app uses (telemetry, video)
   app.journeys = {
     get list() { return list; }, byId: (id) => byId.get(id), open, close, openLibrary, prepare, next, prev, play, pause, seek,
     get current() { return P ? P.j : null; }, get shot() { return P ? P.k : -1; }, get playing() { return !!P?.playing; }, get ended() { return !!P?.ended; },
@@ -767,8 +724,8 @@ body.jr-on #minimap-wrap, body.jr-on #btn-minimap, body.jr-on .rp-bar, body.jr-p
   .jr-title { font-size: 16px; }
   .jr-body { min-height: 0; }
   .jr-chap .lbl, .jr-hour { display: none; }
-  /* a phone has room for the map and the card only: the legend and the timeline's card wait until the journey ends */
-  body.jr-on #legend, body.jr-on .tl-card { display: none !important; }
+  /* a phone has room for the map and the card only: the legend waits until the journey ends */
+  body.jr-on #legend { display: none !important; }
 }`;
   document.head.appendChild(el);
 }

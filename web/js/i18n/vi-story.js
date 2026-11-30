@@ -51,7 +51,7 @@ export default {
   "Highest on the map: {name}, {v} million đồng per person.": "Cao nhất trên bản đồ: {name}, {v} triệu đồng/người.",
   // chapter: Mekong
   "Down the Mekong": "Dọc sông Mê Kông",
-  "From the border to the delta: rice, low land and the 2025 merger": "Từ biên giới xuống đồng bằng: lúa gạo, vùng đất thấp và đợt sáp nhập 2025",
+  "From the border to the delta: rice and low land": "Từ biên giới xuống đồng bằng: lúa gạo và vùng đất thấp",
   "The Mekong enters Vietnam": "Sông Mê Kông vào Việt Nam",
   "The Mekong crosses into Vietnam in {name}.": "Sông Mê Kông chảy vào lãnh thổ Việt Nam ở {name}.",
   "On this map its channels named Mê Kông and Hậu run {km} km inside Vietnam.": "Trên bản đồ này, các nhánh mang tên Mê Kông và Hậu dài {km} km trong lãnh thổ Việt Nam.",
@@ -295,11 +295,11 @@ export default {
   "See the 1976 boundaries": "Xem ranh giới năm 1976",
   // journeys (phase J: one library for the flight, the stories and the borders)
   "Journeys": "Hành trình",
-  "Journeys: one-minute films of the map, its history and its data": "Hành trình: những thước phim một phút về bản đồ, lịch sử và số liệu",
+  "Journeys: one-minute films over the map and its data": "Hành trình: những thước phim một phút trên bản đồ và số liệu",
   "Search journeys": "Tìm hành trình",
   "Category": "Thể loại",
   "Fly-overs": "Bay qua",
-  "Festivals and holidays": "Lễ Tết",
+  "Seasons and festivals": "Mùa vụ và lễ hội",
   "Every figure comes from this map's data or the source named on its card. Each journey lasts about a minute; you can pause, scrub or skip.": "Mọi con số lấy từ dữ liệu của bản đồ hoặc nguồn ghi trên thẻ. Mỗi hành trình dài khoảng một phút; có thể tạm dừng, tua hoặc bỏ qua.",
   "No journey matches.": "Không có hành trình nào phù hợp.",
   "Position in the journey": "Vị trí trong hành trình",

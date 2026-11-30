@@ -1,0 +1,3 @@
+# generated module lists (tools/registry.py): concurrent additions merge as a union; run the tool after a merge
+web/js/ext/game/systems/index.js merge=union
+web/js/ext/game/features/index.js merge=union

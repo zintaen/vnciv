@@ -267,10 +267,10 @@ CHECKS = [
     idle("idle: the streets' shared traffic (world core, Hà Nội close up) stops drawing when unfocused and wakes on focus", "#at=4131.5,1511,1000"),
     dict(name="world core: inside a scene square at street zoom the city art fades under the veil (smoothly by zoom) and the real streets and shared traffic show",
          url="#at=4131.5,1511,1000",
-         steps=[("until", "__app.streets?.scenes.get('hn')?.state === 2 && __app.streets.shown > 0"),
+         steps=[("until", "__app.streets?.scenes.get('hn')?.state === 2 && Math.max(__app.streets.shown, __app.twofive?.shown ?? 0) > 100"),  # (past the sim's catch-up, when one placeholder counts)
                 ("js", "import('./js/ext/world/index.js').then((m) => { window.__V = [100, 110, 140, 170, 1000].map(m.veilAlpha); })"), ("wait", 500)],
          expect="__app.staticLayers().find((l) => l.id === 'streets').z > 60 && __V[0] === 0 && __V[1] === 0 && __V[2] > 0 && __V[2] < 1 "
-                "&& __V[3] === 1 && __V[4] === 1 && __app.streets.shown > 100 || (console.log(JSON.stringify(window.__V), __app.streets?.shown), false)"),
+                "&& __V[3] === 1 && __V[4] === 1 && Math.max(__app.streets.shown, __app.twofive?.shown ?? 0) > 100 || (console.log(JSON.stringify(window.__V), __app.streets?.shown), false)"),  # (the 2.5D layer, ext/twofive, draws the shared traffic where it runs)
     # seamless map (tools/sweep2d.py): the scene square's veil and streets fade out (no box edge), terrain stamps and
     # close-zoom animals stop growing past hex radius 90 px, the shallows round Hoàng Sa and the shelf have no hex outline,
     # the national view has no label on a label, and the country-zoom render stays fast (it was 1.6 s: a dangling else)

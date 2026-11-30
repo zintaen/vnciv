@@ -22,6 +22,7 @@ import { sunState, elevationAt, mapToLonLat } from "../daynight/sun.js";
 import { vnHour, rhythm, tierOf, chaikin, laneRoom, coastalShips, shipAt, bargeAt, fishPath, fishAt } from "./model.js";
 import { FAR, farAmount, glowSprite, phase, rings } from "./pulse.js";
 import { atlasReady, drawSprite } from "../street/atlas.js";
+import { freshDoc, weatherAt as wxAt, freshWeather, WINDY_KMH } from "../../core/clock.js";
 
 const MAX = 400; // hoverable sprites remembered per frame
 const ROAD_FADE_RPX = [16, 30]; // national-road lights fade (street life's motorbikes take over) between these hex radii
@@ -268,9 +269,14 @@ export function install(app) {
     night = app.daynight?.on ? 1 - app.daynight.daylight(cam.x, cam.y) : 0;
     if (model) {
       const st = sunState(ms), st2 = sunState(ms + 6e5);
+      const doc = freshDoc(app.atmos?.doc, ms);
       for (const h of model.harbours) {
         h.elev = elevationAt(h.lat, h.lon, st);
         h.rising = elevationAt(h.lat, h.lon, st2) > h.elev;
+        // strong wind at the harbour (GFS, ≥ WINDY_KMH; stale = calm): the small boats stay in, easing home over ~30 s
+        const windy = (freshWeather(wxAt(doc, h.lon, h.lat, ms))?.ws ?? 0) >= WINDY_KMH;
+        h.stay = Math.max(0, Math.min(1, (h.stay || 0) + (windy ? 0.034 : -0.034)));
+        if (h.stay > 0) { h.elev += (30 - h.elev) * h.stay; h.rising = h.rising && h.stay < 0.5; }
       }
     }
   }

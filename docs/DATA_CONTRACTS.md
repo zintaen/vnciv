@@ -1225,7 +1225,7 @@ One engine for every animation, on main.js's frame loop. The cached static map i
 draws per-frame art above it. **Idle = zero frames**: the loop requests frames only while a tween runs or a
 registered item's `active()` is true, and only while motion is enabled.
 
-* **Declutter** (web/js/app/declutter.js, one API for the 2D map and the coming 2.5D entity layer): icons of different
+* **Declutter** (web/js/app/declutter.js, one API for the 2D map and the 2.5D entity layer, ext/twofive): icons of different
   layers never sit on each other. A static layer calls `o.claim(x0, y0, x1, y1[, p])` (map units) before an icon and
   leaves it out on `false` (`o.label()` boxes claim too; one registry per static render); the granted boxes and the
   labels seed every frame's motion registry, where an item calls `f.claim(…, p)` / `f.free(…, p)` (map units; the owner
@@ -2418,14 +2418,14 @@ The contract is `web/assets/game/chars/CHARS.md` (format, options, budgets) and 
 * `character(id, {paints, skin, hair, hat, build})`; `setCharQuality("real" | "clean")` (auto "clean" on small devices);
   `Crowd` members may carry `skin`; `Crowd` options `lod2R`, `shadows` (live.js: off for far figures on phones), `renderer` (impostors beyond lod2R). Seated clips draw the figure at scale 1 (the seats are real size).
 * Streaming (tools/chars_split.py): the people ship as parts, each ≤ 200 kB gz: `loadChars()` fetches `BASE_FILES`
-  (people-base: skeleton, clips, props, LOD2; people-lod1; vehicles), `loadChar(id)` that character's LOD0 + its body's
+  (people-base: skeleton, clips, props, LOD2; people-lod1 + people-lod1b, 12 characters each; vehicles), `loadChar(id)` that character's LOD0 + its body's
   hair (`charFiles(man, id)`) for the player (live.js `init(code)`) and for crowd members within nearR (they stay LOD1
   batches until it lands); `character(id)` is null (and starts the load) until then. `texFiles(tier)` lists a texture
   tier's files ("s" clean, "m" real, "f" the face tier) as the loader fetches them. faces.glb.gz (face tier, real
   quality, near figures, on demand) is lazy, cap ≤ 450 kB.
-* Budgets (test): each eagerly fetched part ≤ 200 kB gz; the whole set of meshes ≤ 1.8 MB (every character's LOD0 and
-  all hair: what a long visit may pull, never at once); with the "m" textures ≤ 2.0 MB, with "s" ≤ 1.85 MB; LOD0 ≤ 10k
-  triangles, LOD2 < 600 per character; meshes + m + the face tier ≤ 2.25 MB.
+* Budgets (test): each eagerly fetched part ≤ 200 kB gz; the whole set of meshes ≤ 3.0 MB (every character's LOD0 and
+  all hair: what a long visit may pull, never at once); with the "m" textures ≤ 3.2 MB, with "s" ≤ 3.05 MB; LOD0 ≤ 10k
+  triangles, LOD2 < 600 per character; meshes + m + the face tier ≤ 3.6 MB (21 characters; owner 2026-11-30: totals may rise, loading stays lazy).
 
 ## Role-play locals (G5b: pipeline/build/game_npc.py, web/js/ext/game/npc/)
 
@@ -2628,7 +2628,7 @@ first level fades in; never by a coarser one). Per scene visit, in order:
 
 | phase | what | when |
 |---|---|---|
-| first entry | the game feature, the scene's data (manifest, country, travel, passport, `<scene>`.json, landmarks.json, look), kit.json, lod.json, the packs `scenePlan(scene, buildModels(rows)).first` (core less LATE, `midrise`, and the tier-A models of rows with no outline, whose low parts drop the blocks under them), the people's `people-base` + `people-lod1` + `vehicles`, the player's LOD0 + its body's hair, the texture tier (`m` real / `s` clean) | before the first frame (mode.js `enter`; the people in parallel, the procedural figure until the player's LOD0 lands) |
+| first entry | the game feature, the scene's data (manifest, country, travel, passport, `<scene>`.json, landmarks.json, look), kit.json, lod.json, the packs `scenePlan(scene, buildModels(rows)).first` (core less LATE, `midrise`, and the tier-A models of rows with no outline, whose low parts drop the blocks under them), the people's `people-base` + `people-lod1` + `people-lod1b` + `vehicles`, the player's LOD0 + its body's hair, the texture tier (`m` real / `s` clean) | before the first frame (mode.js `enter`; the people in parallel, the procedural figure until the player's LOD0 lands) |
 | late | `assets.LATE` (boats only where the scene has rivers), the world's detail textures (`detailFiles`), the landmark detail atlas | after the first frame (`world.late()`) |
 | tier-A models | each place a Group of its LOD levels (lod.json bands and the dithered crossfade, as the kit): the level of the band it is in, and while the camera closes in the next finer one within `LM_PREFETCH` (1.15) of its band; nearest place first, two files at a time; compiled off the frame, the first level fades in over 0.6 s | after the first frame, then as the camera moves |
 | coarser kit levels | L1–L3 per pack and level when an instance first falls in that band (phones in lite: their base is L1) | after the first frame, as the view needs |
@@ -2642,7 +2642,7 @@ first frame ≤ 200 kB, any other ≤ 450 kB (vehicles2 550: not wired; the Basi
 CSP allows WebAssembly); the steady-state models of a camera standing at the scene's worst spot (100 m grid) ≤ 1.6 MB
 (1,471 kB, hcm desktop: the core packs and 10 tier-A models at the levels it draws; 1.3 MB was the old core + whole
 scene pack budget, before the 30 tier-A models); the coarser kit levels ≤ 1.2 MB (all of them, any can come into
-view); the people ≤ 2.2 MB (every LOD0 + hair + the face tier); everything served ≤ 22.5 MB (every data and game
+view); the people ≤ 3.3 MB (every LOD0 + hair + the face tier); everything served ≤ 30 MB (every data and game
 file a visitor could pull; none of it up front).
 
 ### City LOD and culling (world.js; tiers set by look/shade.js `world.setLodTier`)
@@ -3031,6 +3031,102 @@ world/avatar.js (re-exported by world.js); game/mode.js (the session) with mode/
 and mode/css.js; game/rain.js (weather streaks); game/drive/roads.js and traffic.js re-export core/graph.js and
 core/traffic.js.
 
+## 2.5D entity layer and the seamless zoom (A1) (web/js/ext/twofive/)
+
+Owner decision 2026-11-30: at street zoom over the 65 role-play squares the map's entities are the role-play's own 3D
+models, driven by the same world core; zooming in past the map's closest zoom carries on into the 3D street.
+
+* **Camera** (`proj.js`, pure, `proj.test.mjs` via tests/test_twofive.py): `obliqueMatrix(cam, aff)` a fixed
+  plan-oblique orthographic projection: ground (height 0) lands exactly where the 2D map draws it (ext/world's affine
+  fit of the scene square, `aff`), height rises straight up the screen by `OBLIQUE` (0.8) × the ground scale (the map's
+  own city art stands buildings up the same way); no rotation; depth = −height (along a screen ray the higher point is
+  the nearer). `groundView`, `localOf`, `screenOf`, `sunDir`, `azimuthAt`, `symbolScale`.
+* **Figures** (round 2, owner: "models, not stickers"): every map layer keeps placing its figures; the sticker sheets'
+  draw calls (street/atlas.js `drawSprite`, atlas-v.js `drawSpriteV`, regions/sprites.js, nature/sheet.js `drawN`) ask
+  `hook.js viaModel(sheet, ctx, id, v, dx, dy, x, y, unit)` first. `models.js` maps sticker kinds to kit models (people
+  → walker_*, road vehicles → veh_*, boats, buffalo/egret/duck, the v2 kinds as vehicles_v.js, Khmer/Cham buildings,
+  the N1–N4 temples, churches, lighthouses, trees and crops → the nature pack; `unit` m | moto 1.9 m | the model's
+  length | its height; `BOOST` 1.6 / 1.35 / 1.15 / 1 so a model fills the sticker's on-screen size). A mapped figure is
+  queued at its sticker's own size and heading (a map symbol, not life size) into one 3D pass and its sticker is left
+  out. Every kind of the old sheets has a model (sheet "w" = ext/wildlife drawWild, size / 2.3 = the animal; unit
+  `dim` = the model's largest side for flat patches and wildlife; `still` = never turned); a tinted model without
+  paints wears kit.json `life.paints[0]`. Declutter: the layers' own claims, unchanged.
+* **Layer** (`index.js` at startup < 1 kB: the seam and a wake item; `run.js`, `layer.js`, three.js and assets.js lazy,
+  on the first sticker call or the first frame over a square at street zoom): `twofive-begin` (z −1000) opens the
+  frame (camera, sun at the view's centre for `app.daynight.now()`), the layers queue, `twofive` (z 95, belowLabels)
+  renders into an offscreen WebGL canvas in map units and copies it into the frame. Over the squares from hex radius
+  `SIM_RPX` 160 px it adds core/sim's shared agents (app.streets.simFor; the same sample `keepAt`, edge fade) as
+  `veh_<kind>@3`, paints `street/mix.js agentPaint` (world.js the same), ≥ 6 px, declutter `PRIORITY.moving`, and the
+  scene's modelled landmarks (landmarks.json tier A/B rows with a model, kit.json places) life size, unturned, level by
+  on-screen size, map fabric (no claim, drawn with Effects off). Light: sun colour and direction by the hour, shadows
+  on the map (a shadow-only plane), darker at night (this pass is above the night shade), lit landmarks (kit.json
+  `night`) glow in their own facade colours, head/tail lamps of the shared-sim vehicles (`twofive-lights`, z 96).
+  ext/world's flat vehicles step aside while `app.twofive.owns(scene)`.
+* **Fallback** (no WebGL 2, a software renderer, a median frame over 8 ms for 40 frames, `?twofive=0`): sprites baked
+  from the same models, `assets/twofive/sprites.webp` + `sprites.json` (`uv run --with playwright --with pillow python
+  tools/twofive_bake.py`, headless Chromium with a GPU, runs `bake.js`): `{version 2, sun, rules, size, file, models:
+  {asset: {headings (16, or 1 unturned), paints [hex | null], pxPerM, size, cells [[x, y, w, h, ax, ay] per paint ×
+  heading], place?}}}` (115 models, 300 kB + 62 kB; heading k = k × 360°/headings from east, counter-clockwise; ax, ay
+  the model origin in the cell); rerun after changing a model (tests/test_twofive.py checks coverage). They also stand
+  in, on every device, while a model's level loads. The old hand-made sheets (sprites, -v, -r, -n, -w) and their
+  Blender scripts are deleted (divassets): street/atlas.js, atlas-v.js, regions/sprites.js, nature/sheet.js and
+  wildlife/sprites.js keep their API (`*Ready` = true) and hand every call to the seam; false = not drawn yet.
+* **A1** (`street.js`): over a square at the closest zoom, a zoom-in worth 1.8× within 1.2 s (wheel, keys, pinch: the
+  camera's zoomBy / zoomAt) at an anchor at least 250 m inside the square opens the street view: world.js
+  `buildWorld` into the layer's renderer and canvas (clean look, no post chain; the scene's data, kit and timetables as
+  the mode loads them), the map's hour and live weather (core/clock), the same shared sim as traffic. The camera flies
+  1.7 s (instant under reduced motion) from straight down with the map's scale at the anchor (20° lens) to a street
+  overview (pitch 0.55 rad, 50°, 90 m), fading in over the map (empty land shows the map below; place names below
+  320 m). A view only: drag pans, shift/right drag or two fingers turn, wheel/pinch zoom (12–900 m), arrows; past 900 m,
+  ← Map or Esc it flies back and the map stands at the spot reached. The player's saved spot, stamps and progress are
+  never written (no teleport); 🎮 (top bar / phone row) from the view opens the role-play where the player last was with
+  `{city}` (mode.js linkNote offers the trip). No new button: the zoom is the opener.
+
+## Everyday-life kit packs (stream divassets: tools/blender/vnkit_d*.py)
+
+`blender -b --factory-startup -P tools/blender/vnkit_d.py [-- --packs a,b] [-- --dry --sheet DIR]` (after vnkit.py,
+vnkit_v.py, vnkit_n.py) runs the part files `vnkit_d_<part>.py` in vnkit.py's namespace (helpers prefixed per part:
+one namespace) and writes only its packs' kit.json entries, then `tools/lod.py` per pack (vehicle: ships, boats2,
+vehicles3, vehicles4; prop: wild, animals2, people2; building: regional, trees2, street2, work2). `SPLIT` in vnkit_d.py
+moves models into sibling packs so each stays ≤ ~350 kB (finer lazy loading): vehicles4 = the three- and four-wheelers
+of vehicles3 (which keeps the two-wheelers and the xe lôi), boats2 = the river and inland boats of ships, work2 = the
+craftspeople, pickers and field / water workers of street2. Packs, all lazy (not in `core`, loaded by need):
+`wild` (one model per wildlife.json species + flocks, herons, storks, swifts, kites, reef and river fish), `ships`
+(container ship, tanker, bulk carrier, tug, regional fishing fleets, squid boats, river barges, xuồng, dragon boat,
+Tràng An sampan, Hạ Long cruise boat and kayaks, đò ngang, fish cages), `animals2` (cows, calves, grazing buffalo and
+rider, goats, pigs, flocks, dogs, cats, horses), `vehicles3` (Air Blade / Lead / Cub classes, family, boxes, water,
+flowers, highland cargo bikes, ba gác loads, cargo trike, xe lôi, trucks, container rigs, minibus, coach, garbage, two
+tillers), `regional` (stilt / long / Mường / rông / rường / Hội An / Hà Nội / cấp 4 / tube / Mekong / H'Mông / Hà Nhì /
+ba gian / Nam Bộ garden / floating houses, chòi vịt, wedding tent, rice-drying yard, crops, fires), `trees2` (phượng,
+sấu, me, cau, thông, keo, bạch đàn, gạo, sứ, bằng lăng, ban, tràm, dipterocarp, rainforest emergent, forests and
+plantations, karst towers, terraces, fish / shrimp / lotus ponds, salt fields, water hyacinth, lagoon weirs), `street2`
+(food stalls by dish, street trades, craftspeople, pickers, salt workers, beekeepers), `people2` (map walkers by age,
+build, work, weather, season; ethnic-minority dress from the sources in chars/CHARS.md; the map's highland-market
+figure picks the northern dresses north of 16° N and the Central Highlands' south of it: twofive/models.js
+`patternVariant`). Each asset may carry
+`life` = `{cls, regions (vehmix ids) | null, where, months, hours, weather rain|dry|cold, group, share, paints [[A, B]…],
+sticker [sheet, kind, v], species?, people?, source?, bloom?}` (`hours` = windows [[from, to, weight]…]), illustrative
+except where sourced (the catalog marks the models drawn from photos, not a published source, "illustrative");
+`vnkit_d_life.py` gives the older models theirs. Read by the entity catalog below.
+
+## Entity catalog (web/data/catalog/, pipeline/build/catalog_entities.py)
+
+One data-driven registry of every kind of living thing and object, for the 2D atlas, the 3D role-play and later game
+modes (owner 2026-11-30: systematise the diversity so it scales). `uv run python -m pipeline.build.catalog_entities`
+(< 2 s, node reads twofive/models.js) → `catalog/<domain>.json` `{version 1, domain, generated_by, sources,
+archetypes}` per domain (person, vehicle, vessel, aircraft, rail, animal, flora, building, structure, prop, fx) +
+`index.json` `{version, schema, sources, domains {d: {file, count, classes}}, models {kit asset: archetype id}}`;
+schema `catalog/schema.json` (JSON Schema 2020-12; the builder and tests/test_catalog_entities.py check it).
+Archetype: `id` = `domain.class.kind[.variant]` (stable), `name {vi, en}`, `visual {model (kit asset), pack, lods,
+chars (chars.json figure), sprite (baked id), stickers [[sheet, kind, v]…], scale {true_m, unit}, paints, tint, tris}`,
+`anim {clips, speed_ref_mps}`, `motion {mover walker|driver|swimmer|flyer|sailor|static, speed_mps, lanes}`,
+`habitat {regions, landcover, near, elevation_m, sites}`, `time {hours [[from, to, weight]…], weekdays, months,
+bloom_months, lunar, weather {rain, heat, cold}}`, `behaviour` (activities.json ids, stream divlife), `group {size,
+with}`, `share`, `species`, `people`, `sound`, `interact`, `provenance {nature, sources, note}`. Taxonomy: the
+builder's `TAXONOMY` rules (asset name → domain, class, kind); a new kind = a model with `life` (or a chars.json
+character with `life`) and, if its name fits no rule, one rule. activities.json and spawn.json (divlife) refer to
+these ids; core/entities.js (divlife) queries them.
+
 ## Provenance: licences, nature, conflicting sources
 
 - **`data-licences.json`** (`pipeline/licences.py`, written by `catalog` or `python -m pipeline.licences`):
@@ -3047,3 +3143,34 @@ core/traffic.js.
 - **`conflict`**: on any data item where sources disagree, `conflict: [{value, source, quote?}, …]` (two or more;
   `source` a registry id). Rendered by `app/provenance.js conflictHtml(conflict, sources)` ("Nguồn chưa thống nhất").
   `tests/test_licence.py` rejects any other shape.
+
+## Entity catalog: activities and spawn rules (divlife; runtime web/js/core/entities.js + core/life.js)
+
+The divassets stream owns the archetype taxonomy and `web/data/catalog/<domain>.json` (archetype records: id
+`domain.class.kind[.variant]`, visual, anim, motion, habitat, time, behaviour, group, provenance). divlife owns:
+
+- `web/data/catalog/activities.json` `{version, schema, rules, activities: [{id, name {vi, en}, places [park | lake |
+  market | street | pagoda | church | harbour | beach | campus | floating], participants [archetype ids], who, group
+  {form ring|table|rows|pair|stall|line|stroll, size [min, max], max_groups}, time {hours [[a, b, c, d, peak]],
+  weekend_hours?}, rules {wk, ram, tet, tetRun, trungThu, sunday, onlyDays, off0, regions, months, lunar, wd, cold,
+  windy, onlyWindy, weekly, dry, night}, weather out|cover|trade|shade|sea, anims {"3d": clip}, props [archetype ids],
+  provenance {nature: "illustrative", note}}]}`. 42 activities; every hour and size illustrative (the file says so).
+- `web/data/catalog/spawn.json` `{rules, flood, rules_spawn: [{domain, id, regions, places, months, hours [from, to),
+  when tetRun|trungThu|rain, w}], archetypes: {id: {model, sprite}}}`: which archetypes suit a place / region / time /
+  weather, and interim visual stubs for ids the catalog does not define yet (a catalog archetype's visual wins). Sourced
+  mixes stay inputs: vehmix.json (v2 road vehicles, drawn by ext/street through pickV), diversity.json mix.
+- Runtime `core/entities.js`: `loadCatalog`, `loadDomain(domain)` (lazy), `useCatalog`, `registerArchetypes`,
+  `query(domain, ctx)`, `pick(domain, ctx, r)`, `seedOf(...)`, `visualOf(id)`; an archetype without a spawn row spawns
+  by its `habitat.regions / habitat.near` and `time.hours / months / when` (`spawn_w` its weight).
+- `core/life.js`: `dayOf` (weekend, rằm, mùng 1, Tết, the run-up to Tết, Trung thu, festivals), `moodOf` (GFS: rain
+  gear, heat ≥ 33 °C, cold < 18 °C, wind ≥ 39 km/h), `regionOf` (north | central | south | highlands | mekong | coast |
+  islands), `vehRegionAt`, `levelOf`, `planPlace(place, ok)` (all groups placed once, seeded by the place id, ≥ 1 m
+  apart, people ≥ 0.7 m apart, strollers on outer loops), `sceneAt(plan, ms, ctx)`, `strollAt`. Same place + time ⇒
+  same scene in the atlas (ext/people life at places, metres × the figures' scale) and the role-play
+  (ext/game/life3d.js, chars.js Crowd clips, kit tables / stools / stalls).
+- `web/data/schools.json` (`pipeline/build/ext_divlife.py`, source osm_poi): `{version, sources, retrieved, rules, states,
+  cols [x, y, name, state, level], rows}`: OpenStreetMap amenity=school (8,895), level from the name (1 mầm non … 4
+  THPT, 0 unknown). School-gate life (activities schoolrun, parents, gatefood, flag) in both views; lazy.
+- spawn.json `slots {domain: {slot: {place, prefixes}}}`: the role-play world's habitat slots (world.js planAnimals
+  dog / chicken / duck / egret / buffalo, river boats, near street trees) filled by core/entities.pick for the scene's
+  region (by elevation: the northern mountains ≥ 300 m), month and hour (`world.setLifeKinds`, from life3d.js).

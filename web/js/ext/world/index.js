@@ -251,6 +251,7 @@ export async function install(app) {
     }
     return sc.sim;
   }
+  const keepAt = (rpx) => Math.min(1, 0.25 + 0.75 * (rpx - SIM_RPX) / (FULL_RPX - SIM_RPX)); // (share of the agents shown; by a stable hash of the id)
   const inView = (v) => { for (const sc of scenes.values()) { const b = sc.box; if (sc.state === 2 && !(b[2] < v.x0 || b[0] > v.x1 || b[3] < v.y0 || b[1] > v.y1)) return sc; } return null; };
   M?.register({
     id: "streets-traffic", z: 86, belowLabels: true,
@@ -259,12 +260,12 @@ export async function install(app) {
       shown = 0;
       if (!on || f.still || Rpx(cam) < SIM_RPX) return;
       const v = cam.view(), sc = inView(v);
-      if (!sc) return;
+      if (!sc || app.twofive?.owns?.(sc)) return; // (the 2.5D layer draws these vehicles as the role-play's models)
       cap?.drew();
       const sim = simFor(sc);
       if (!sim || !sim.advance(Date.now() / 1000, 4)) { shown = 1; return; } // catching up in 4 ms slices
       const A = sc.art.aff, s = cam.scale, k = Math.hypot(A[0], A[2]); // map units per metre
-      const keep = Math.min(1, 0.25 + 0.75 * (Rpx(cam) - SIM_RPX) / (FULL_RPX - SIM_RPX)); // the sample shown
+      const keep = keepAt(Rpx(cam)); // the sample shown
       for (const a of sim.agents) {
         if (a.alpha <= 0.02 || hash01(a.id % 1e5, 3) > keep) continue;
         const x = A[0] * a.x + A[1] * a.y + A[4], y = A[2] * a.x + A[3] * a.y + A[5];
@@ -288,9 +289,11 @@ export async function install(app) {
   app.ui?.addMapToggle?.({
     id: "streets", group: "transport", icon: "🛣", default: true, nature: "measured",
     label: t("Streets (OpenStreetMap)"),
-    title: t("Every street, alley and footway of the 65 role-play squares (province centres and former provincial seats) when zoomed in close, from OpenStreetMap: one-way arrows and mapped traffic lights. The same road network the role-play drives on."),
+    title: t("Every street, alley and footway of the 65 role-play squares (province centres and former provincial seats) when zoomed in close, from OpenStreetMap: one-way arrows and mapped traffic lights. The same road network the role-play drives on.") + " " + t("Closer in, the vehicles and the landmarks are the role-play's own 3D models (vehicles drawn larger than life so they can be seen; the traffic is illustrative). Zoom in further to go down into the 3D street."),
     get: () => on,
     set: (v) => { on = !!v; app.requestDraw?.(); },
   });
-  app.streets = { ready, scenes, get index() { return index; }, get shown() { return shown; }, sim: () => simSc?.sim ?? null };
+  // (ext/twofive draws the same agents as 3D models: the scene in view, its shared sim, the same sample and edge fade)
+  app.streets = { ready, scenes, get index() { return index; }, get shown() { return shown; }, sim: () => simSc?.sim ?? null,
+    get on() { return on; }, inView, simFor, keepAt, edgeFade, SIM_RPX, FULL_RPX, SIZE };
 }

@@ -1,6 +1,6 @@
 """G5a / humans characters and drivable vehicles: web/assets/game/chars/ loads headless through chars.js (feet planted,
 seats, wheels, options, crowd tiers: chars.test.mjs), streams in parts of <= 200 kB gz (faces, the lazy face tier,
-<= 450 kB; the whole set <= 1.8 MB, never fetched at once), every file / item is documented in
+<= 450 kB; the whole set <= 3.0 MB, never fetched at once), every file / item is documented in
 CHARS.md and the only third-party source (MakeHuman, CC0) has its row and licence text."""
 import json
 import pathlib
@@ -29,10 +29,10 @@ class GameChars(unittest.TestCase):
             self.assertEqual(n, f["bytes"], f["file"])
             total += n if k != "faces" else 0
             self.assertLessEqual(n, 450e3 if k == "faces" else 200e3, f["file"])  # (tools/chars_split.py; DATA_CONTRACTS)
-        self.assertLessEqual(total, 1.8e6)
+        self.assertLessEqual(total, 3.0e6)  # (was 1.8 MB; owner 2026-11-30 "không cần giới hạn dung lượng" while per-user loading stays lazy: 21 characters for variety, each LOD0 streamed per character on approach; eager and first-entry caps unchanged)
         lod = json.loads((DIR / "tex/lod.json").read_text())
-        self.assertLessEqual(total + lod["bytes"]["m"], 2.0e6)
-        self.assertLessEqual(total + lod["bytes"]["m"] + lod["bytes"]["f"] + man["files"]["faces"]["bytes"], 2.25e6)
+        self.assertLessEqual(total + lod["bytes"]["m"], 3.2e6)
+        self.assertLessEqual(total + lod["bytes"]["m"] + lod["bytes"]["f"] + man["files"]["faces"]["bytes"], 3.6e6)
         md = (DIR / "CHARS.md").read_text()
         self.assertIn("No third-party motion data", md)
         self.assertIn("makehumancommunity/makehuman", md)

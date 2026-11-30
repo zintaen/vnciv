@@ -1,4 +1,4 @@
-"""Phase V (vehicles v2): transit.json, vehmix.json, the sprites-v atlas, the vehicles2 kit pack, and the node test."""
+"""Phase V (vehicles v2): transit.json, vehmix.json, the vehicles2 kit pack, and the node test."""
 import gzip
 import json
 import shutil
@@ -75,7 +75,7 @@ class Transit(unittest.TestCase):
         self.assertNotIn("airline", json.dumps(self.t["air"]["routes"]))  # routes and counts only
 
     def test_size(self):
-        for n in ("transit.json", "vehmix.json", "sprites-v.json"):
+        for n in ("transit.json", "vehmix.json"):
             self.assertLess(len(gzip.compress((WEB / "data" / n).read_bytes())), 300_000, n)
 
 
@@ -93,10 +93,6 @@ class VehMix(unittest.TestCase):
 
 class Assets(unittest.TestCase):
     def test_atlas_and_kit(self):
-        idx = load("data/sprites-v.json")
-        for s in ("2", "3"):
-            self.assertTrue((WEB / f"data/sprites-v@{s}x.webp").exists())
-        self.assertIn("no brand", idx["note"])
         kit = load("assets/game/kit.json")
         p = kit["packs"]["vehicles2"]
         self.assertEqual(p["bytes"], (WEB / "assets/game" / p["file"]).stat().st_size)

@@ -418,7 +418,7 @@
    "domain": "vehicle",
    "id": "vehicle.motorbike.moto_peach",
    "regions": null,
-   "w": 1,
+   "w": 0.02,
    "when": "tetRun"
   },
   {

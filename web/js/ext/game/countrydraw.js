@@ -91,7 +91,7 @@ export function createLifeDraw(o) {
   seaMat.onBeforeCompile = kitPatch; seaMat.customProgramCacheKey = () => "kit";
   // squid lamps (real3): rows of bare bulbs over each lit boat, brighter than white (HDR: the real look's bloom haloes
   // them), and a warm pool of light on the water under each boat (additive, no light source)
-  const lampM = new MeshBasicMaterial({ color: "#fff3b0" }); lampM.color.multiplyScalar(5);
+  const lampM = new MeshBasicMaterial({ color: "#fff3b0", fog: false }); lampM.color.multiplyScalar(5); lampM.userData.look = false;
   const lamps = new InstancedMesh(new SphereGeometry(0.9, 8, 6), lampM, 64 * 6);
   const poolM = new ShaderMaterial({ transparent: true, depthWrite: false, blending: AdditiveBlending, fog: false, uniforms: {},
     vertexShader: "varying vec2 vU; void main() { vU = uv * 2.0 - 1.0; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0); }",
@@ -110,7 +110,11 @@ export function createLifeDraw(o) {
     const glow = (X, Y, r) => { if (ng < 64) glows.setMatrixAt(ng++, tM.compose(tP.set(X, -base + 0.15, -Y), tQ.identity(), tS.set(r, 1, r))); };
     for (const v of list) {
       if (Math.abs(v.mx - mx) > R0 || Math.abs(v.my - my) > R0) { // (far: its light only)
-        if (v.light && nl < 64 * 6) { const X = (v.mx - F.x) * M, Y = (F.y - v.my) * M, d = Math.hypot(v.mx - mx, v.my - my); lamps.setMatrixAt(nl++, tM.compose(tP.set(X, -base + 6, -Y), tQ.identity(), tS.setScalar(Math.min(60, d * 0.35 + 2)))); glow(X, Y, Math.min(400, 30 + d * 1.2)); }
+        if (v.light && nl < 64 * 6) { // (past the camera's far plane, ~3 km: drawn at 2.6 km in its direction, scaled to the same angle)
+          const d = Math.hypot(v.mx - mx, v.my - my), dm = d * M, k = dm > 2600 ? 2600 / dm : 1, PX = (mx - F.x) * M, PY = (F.y - my) * M;
+          const X = PX + ((v.mx - F.x) * M - PX) * k, Y = PY + ((F.y - v.my) * M - PY) * k;
+          lamps.setMatrixAt(nl++, tM.compose(tP.set(X, -base + 6 * k, -Y), tQ.identity(), tS.setScalar(Math.min(60, d * 0.35 + 2) * k))); glow(X, Y, Math.min(400, 30 + d * 1.2) * k);
+        }
         continue;
       }
       let pool = pools.get(v.model);

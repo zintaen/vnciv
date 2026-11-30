@@ -18,6 +18,8 @@ def rows(name):
 class TestSeries2010(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
+        if not (ROOT / "data" / "interim" / "_stats.json").exists():  # (built from data/raw: CI has neither)
+            raise unittest.SkipTest("data/interim/_stats.json not built")
         # the yearly series as pipeline/build/indicators.py reads them (indicators.json keeps the latest year only)
         from pipeline.build.indicators import BREAKS, population_series, read_series
         cls.S = read_series()

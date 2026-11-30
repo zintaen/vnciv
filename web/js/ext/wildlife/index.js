@@ -238,7 +238,7 @@ export function install(app) {
         if (!L.len) continue;
         routeLine(ctx, L, col, mm.id === "ca_linh" ? 0.35 : 0.55, dir, v);
         // moving animals: one every ~170 css px of route (at most 60 per route), drawn only in view
-        const spacing = Math.max(170 * px / Math.max(0.3, g.lv), L.len / 60) * (f.lowPower ? 1.6 : 1);
+        const spacing = Math.max(170 * px / Math.max(0.3, g.lv), L.len / 60);
         const speed = (mm.id === "ca_linh" ? 14 : mm.id === "turtles" ? 10 : 34) * px; // css px per second
         const n = Math.max(1, Math.floor(L.len / spacing));
         const off = still ? spacing * 0.5 : (tm * speed) % spacing;

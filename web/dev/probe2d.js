@@ -65,11 +65,12 @@ async function figures(ms, trace) {
     out.push({ sheet, id, x: wx, y: wy, a: (m && C.get(m.asset)) || null, src, t: frameN });
   });
   // (baked figures: css px per cell px of every 9-argument drawImage from a big composite sheet, the 2.5D layer's
-  // baked atlas; past ~1.9 a cell reads as a blurred block)
+  // baked atlas; past ~1.9 a cell reads as a blurred block. Buildings and plants: a figure follows the size law past its
+  // cell's resolution by design, and its model stands in where the device can)
   const Pr = CanvasRenderingContext2D.prototype, di = Pr.drawImage;
   blurred = 0;
   Pr.drawImage = function (img, ...a) {
-    if (a.length === 8 && img?.dataset?.composite && img.width > 512 && this.canvas?.id === "map") { const T = this.getTransform(); if ((a[6] * Math.hypot(T.a, T.b) * A.cam.w) / this.canvas.width / a[2] > 1.9) blurred++; }
+    if (a.length === 8 && img?.dataset?.composite && img.width > 512 && this.canvas?.id === "map" && !A.twofive?.stats?.law) { const T = this.getTransform(); if ((a[6] * Math.hypot(T.a, T.b) * A.cam.w) / this.canvas.width / a[2] > 1.9) blurred++; }
     return di.call(this, img, ...a);
   };
   requestAnimationFrame(tick);
@@ -141,7 +142,8 @@ export async function check({ x, y, s, ms = 1200, glyphs = true, trace = false }
 /**
  * Sizes through a zoom gesture (core/rules.js scaleContinuity): puts the camera at {x, y, s}, then zooms in with a
  * wheel (how "wheel": three notches), a trackpad stream (how "trackpad": many small deltas, then momentum) or a
- * two-finger pinch (how "pinch": synthetic touch pointers on the map canvas). The cached map's symbol-scale stamps
+ * two-finger pinch (how "pinch": synthetic touch pointers on the map canvas) or a Mac trackpad pinch (how "macpinch":
+ * ctrlKey wheel events at ~60 Hz). Also the figures drawn each gesture frame against the view at rest (rules countKept). The cached map's symbol-scale stamps
  * (icons, upright art past GROW_RPX: main.js drawSymbols) are followed too.
  * Every figure any layer hands the 2.5D seam (twofive/hook.js: the one place each layer's size reaches the models and
  * the baked sprites) is followed from frame to frame (same kind, nearest on the ground, unambiguous) with the size it
@@ -173,12 +175,16 @@ export async function zoomCheck({ x, y, s, how = "wheel", ms = 2500 }) {
     }
     return di.call(this, img, ...a);
   };
-  let go = true;
-  const tick = () => { if (cur) frames.push(cur); cur = null; if (go) requestAnimationFrame(tick); };
+  let go = true, phase = 0; // 0 before the gesture, 1 during it, 2 after it (settled)
+  const tick = () => { if (cur) { cur.ph = phase; frames.push(cur); } cur = null; if (go) requestAnimationFrame(tick); };
   requestAnimationFrame(tick);
+  await sleep(600);
+  phase = 1;
   const r = cv.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
   if (how === "wheel") {
     for (let k = 0; k < 3; k++) { cv.dispatchEvent(new WheelEvent("wheel", { deltaY: -60, clientX: cx, clientY: cy, bubbles: true, cancelable: true })); await sleep(40); }
+  } else if (how === "macpinch") { // a Mac trackpad pinch: ctrlKey wheel events, small deltas at ~60 Hz for a second
+    for (let k = 0; k < 60; k++) { cv.dispatchEvent(new WheelEvent("wheel", { deltaY: -3, ctrlKey: true, deltaMode: 0, clientX: cx, clientY: cy, bubbles: true, cancelable: true })); await sleep(16); }
   } else if (how === "trackpad") { // a Mac trackpad: many small deltas, then momentum dying out, then stop
     for (let k = 0; k < 24; k++) { cv.dispatchEvent(new WheelEvent("wheel", { deltaY: -4 - (k % 3), deltaMode: 0, clientX: cx, clientY: cy, bubbles: true, cancelable: true })); await sleep(16); }
     for (let d = 6; d > 0.3; d *= 0.86) { cv.dispatchEvent(new WheelEvent("wheel", { deltaY: -d, deltaMode: 0, clientX: cx, clientY: cy, bubbles: true, cancelable: true })); await sleep(16); }
@@ -188,10 +194,44 @@ export async function zoomCheck({ x, y, s, how = "wheel", ms = 2500 }) {
     for (let k = 1; k <= 12; k++) { ev("pointermove", 1, -40 - 5 * k); ev("pointermove", 2, 40 + 5 * k); await sleep(35); }
     ev("pointerup", 1, -100); ev("pointerup", 2, 100);
   }
-  await sleep(ms);
+  await sleep(150);
+  phase = 2.5; // (the settle: its frames count as neither)
+  await sleep(ms - 600);
+  phase = 2;
+  await sleep(600);
   go = false;
   H.setProbe(null);
   Pr.drawImage = di;
+  // the figures of each kind (not the cached map's stamps) each gesture frame, against the same view at rest at five
+  // of its scales (a buffalo hidden while the gesture runs: its kind drops to 0)
+  // (by catalog domain: a kind's poses come and go with its animation, a buffalo grazing or walking)
+  const Cat = await catalog(), dom = new Map();
+  const domOf = (k) => { let d = dom.get(k); if (d === undefined) { const [sh, id, v] = k.split(":"), m = MD.modelFor(sh, id, +v || 0); dom.set(k, (d = (m && Cat.get(m.asset)?.domain) || "other")); } return d; };
+  const tally = (list) => { const o = {}; for (const q of list) if (q.k !== "sym") { const k = domOf(q.k); o[k] = (o[k] || 0) + 1; } return o; };
+  const during = frames.filter((f) => f.ph === 1).map((f) => ({ s: f.s, c: tally(f.f) }));
+  const still = [];
+  if (during.length) {
+    const z0 = during[0].s, z1 = during.at(-1).s;
+    for (let k = 0; k <= 4; k++) {
+      cam.scale = z0 * (z1 / z0) ** (k / 4); cam.x = x; cam.y = y; A.requestDraw();
+      await sleep(1500);
+      const got = [];
+      let cur2 = null;
+      H.setProbe((sh, ctx, id, v) => { if (ctx.canvas === cv) (cur2 ||= []).push({ k: `${sh}:${id}:${v}` }); });
+      for (let j = 0; j < 6; j++) { await new Promise((r) => requestAnimationFrame(() => r())); if (cur2) got.push(tally(cur2)); cur2 = null; }
+      H.setProbe(null);
+      const c = {};
+      for (const g of got) for (const [k, n] of Object.entries(g)) c[k] = (c[k] || 0) + n / got.length;
+      still.push({ s: cam.scale, c });
+    }
+  }
+  const kinds = new Set([...during, ...still].flatMap((f) => Object.keys(f.c))), kept = [];
+  for (const k of kinds) {
+    for (const v of Rl.countKept(during.map((f) => ({ s: f.s, n: f.c[k] || 0 })), still.map((r) => ({ s: r.s, n: r.c[k] || 0 })), 0.2, 3)) kept.push({ kind: k, ...v });
+  }
+  // the share of the gesture's frames in which some kind fell outside its rest counts (a kind hidden while the gesture
+  // runs: most of them; the animation's own coming and going: a few)
+  const lostShare = during.length ? new Set(kept.map((q) => q.i)).size / during.length : 0;
   // follow each figure: the same kind nearest on the ground in the next frame, within a fifth of its size, unambiguous
   let followed = 0;
   const pairs = [];
@@ -210,5 +250,43 @@ export async function zoomCheck({ x, y, s, how = "wheel", ms = 2500 }) {
   }
   const bad = [];
   for (let i = 0; i < pairs.length; i += 2) for (const v of Rl.scaleContinuity([pairs[i], pairs[i + 1]])) bad.push({ frame: (i >> 1) + 1, s: +pairs[i + 1].s.toFixed(3), why: v.why, from: +v.from.toFixed(2), to: +v.to.toFixed(2) });
-  return { frames: frames.length, s0: s, s1: +cam.scale.toFixed(3), followed, symbols: nSym, nBad: bad.length, bad: bad.slice(0, 8) };
+  return { frames: frames.length, s0: s, s1: +cam.scale.toFixed(3), followed, symbols: nSym, nBad: bad.length, bad: bad.slice(0, 8),
+    still: still.map((r) => [+r.s.toFixed(2), Math.round(Object.values(r.c).reduce((a, b) => a + b, 0))]), nLost: kept.length, lostShare: +lostShare.toFixed(3), lost: kept.slice(0, 5) };
+}
+
+/**
+ * The figures' size law (core/scale.js, the catalog's scale.symbol_px_by_zoom): at each zoom of `zooms` over (x, y),
+ * every figure handed to the 2.5D seam, by the layer that drew it (people, life at places, hexlife, street, regions,
+ * wildlife, livelihood, sacred, flora, the 2.5D square traffic), as css px per true metre (models.js unit "m": a metre;
+ * "moto": a 1.9 m motorbike; "len" / "h" / "dim": the model's own length / height / largest side, catalog true_m).
+ * → [{s, Rpx, want, layers: {layer: [min, max] drawn ÷ law}, n}]; buildings and plants (unit "h") keep their own rule.
+ */
+export async function sizeLaw({ x, y, zooms }) {
+  const cam = A.cam, cv = document.getElementById("map"), SC = await imp("core/scale.js"), out = [];
+  const layerOf = () => new Error().stack.split("\n").slice(2).map((l) => (l.match(/ext\/([a-z0-9]+\/[a-z0-9-]+)\.js/) || [])[1]).find((f) => f && !/^(twofive|nature)\/|street\/atlas|regions\/sprites|wildlife\/sprites/.test(f))?.split("/")[0] || "?";
+  for (const s of zooms) {
+    cam.stop?.(); cam.scale = s; cam.x = x; cam.y = y; A.requestDraw();
+    await sleep(2500);
+    const by = {}, st = A.twofive?.stats;
+    if (!st) { out.push({ s, error: "no 2.5D layer" }); continue; }
+    // (the size each figure is drawn at, as the seam reports it, by the layer whose draw led there)
+    let n0 = 0;
+    st.trace = [];
+    H.setProbe((sh, ctx, id, v) => { const md = MD.modelFor(sh, id, v); if (md && md.unit !== "h") { const l = ctx.canvas === cv ? layerOf() : "offscreen"; (by[l] ||= { at: [] }).at.push(n0++); } });
+    await sleep(500);
+    H.setProbe(null);
+    const tr = st.trace;
+    st.trace = null;
+    const Rpx = A.w.grid.R * cam.scale, want = SC.symbolPxPerM(Rpx), layers = {};
+    let n = 0;
+    const idx = new Map();
+    for (const [l, o] of Object.entries(by)) for (const i of o.at) idx.set(i, l);
+    // (seam calls and trace entries pair one to one for figures; buildings and plants, unit "h", leave no entry)
+    const per = {};
+    tr.forEach((e, i) => { const l = idx.get(i) ?? "?"; (per[l] ||= []).push(e[2]); });
+    // (each layer's figures: the drawn px per metre ÷ the law's, BOOST.m being the people's sticker scale: 1 = on the law)
+    for (const [l, a] of Object.entries(per)) { a.sort((p, q) => p - q); layers[l] = [+(a[0] / want / MD.BOOST.m).toFixed(3), +(a.at(-1) / want / MD.BOOST.m).toFixed(3)]; n += a.length; }
+    out.push({ s, Rpx, want: +want.toFixed(3), layers, n });
+  }
+  return out;
 }

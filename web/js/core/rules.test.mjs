@@ -49,4 +49,8 @@ const zoom = [1, 1.1, 1.25, 1.4, 1.4, 1.4];
 assert.equal(R.scaleContinuity(zoom.map((s) => ({ s, sizes: { a: 10 * s, b: 8 } }))).length, 0);
 const lag = zoom.map((s, i) => ({ s, sizes: { a: 10 * (i < 4 ? Math.min(s, 1.25) : 1.4) } })); // held during the gesture, snaps after it
 assert.deepEqual(R.scaleContinuity(lag).map((v) => v.why), ["step at rest"]);
+// countKept: a gesture whose frames draw what the view at rest draws passes; one that hides figures fails
+const still = [{ s: 1, n: 100 }, { s: 1.2, n: 150 }, { s: 1.4, n: 200 }];
+assert.equal(R.countKept([{ s: 1, n: 98 }, { s: 1.19, n: 152 }, { s: 1.41, n: 197 }], still).length, 0);
+assert.deepEqual(R.countKept([{ s: 1, n: 99 }, { s: 1.2, n: 20 }, { s: 1.4, n: 0 }], still).map((f) => f.i), [1, 2]);
 console.log("rules ok");

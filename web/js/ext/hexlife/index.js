@@ -17,7 +17,7 @@
 // motion: the lift and the life are drawn still, no rustle, ripples or ring.
 import { t } from "../../i18n.js";
 import { esc, int } from "../../format.js";
-import { GROW_RPX } from "../../render/art/terrain.js";
+import { symbolPxPerM } from "../../core/scale.js";
 import { stateOutline } from "../../world.js";
 import { bucketPx, getSprite, drawSprite } from "../../render/art/sprites.js";
 import { hash01 } from "../../hex.js";
@@ -271,14 +271,13 @@ export function install(app) {
     }
   }
   function drawLife(ctx, cam, dpr, tt, f = null) {
-    // (sized like the terrain's upright stamps: they stop growing past GROW_RPX, so a buffalo stays buffalo-sized up close)
-    const g = Math.min(1, GROW_RPX / (R * cam.scale));
-    const upx = bucketPx(R * g * dpr * cam.scale, { min: 6, max: 256 }), k = R * g;
+    const u = symbolPxPerM(R * cam.scale) / cam.scale, k = u / 0.12;
+    const upx = bucketPx(k * dpr * cam.scale, { min: 6, max: 256 });
     const spr = (kind) => getSprite(`hexlife:${kind}`, upx, LIFE_SPRITES[kind].box, LIFE_SPRITES[kind].paint);
     const h = 0.25 * k; // (the map's shared declutter: a buffalo or a boat is left out under an icon, a label or a crowd)
     // the rendered figures (street/atlas.js, so the 2.5D layer's models): each faces the way it goes and steps with the
     // ground it covers; until the atlas is in, the painted ones stand still (a painted figure has one facing)
-    const at = atlasReady(app), u = 0.12 * k; // (map units per metre: the painted buffalo, 2.6 m, is 0.32 k long)
+    const at = atlasReady(app); // (the painted buffalo, 2.6 m, is 0.32 k long)
     for (const it of life) {
       const p = it.ph, x = it.x, y = it.y;
       if (f?.claim && !f.claim(x - h, y - 1.5 * h, x + h, y + 0.5 * h, f.PRIORITY.crowd)) continue;
@@ -329,8 +328,8 @@ export function install(app) {
       const animate = !still && (ringing(t0) || lifeMoves());
       if (animate) { clock += clockAt ? Math.min(t0 - clockAt, 250) : 0; clockAt = t0; cap.drew(); } else clockAt = 0;
       const tt = clock / 1000;
-      if (!f.moving) collectLife(cam);
-      if (life.length && !lensOn() && !f.moving) drawLife(ctx, cam, f.dpr, tt, f);
+      collectLife(cam); // (a gesture too: never hidden)
+      if (life.length && !lensOn()) drawLife(ctx, cam, f.dpr, tt, f);
       if (!phone) drawHover(ctx, cam);
       if (!still && ringing(t0)) drawRing(ctx, cam, (t0 - ring.at) / RING_MS);
       if (perf.push(performance.now() - t0) > 120) perf.shift();

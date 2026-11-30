@@ -1,10 +1,6 @@
-// Street life at close zoom (illustrative, not traffic data): road vehicles on the expressways and national roads
-// (infrastructure.json, the road layer's own curves: geom.js chainRoads), keeping right, only where the road is drawn
-// (geom.js roadDrawn) and on its ground (improvements.js roadGround); boats on the bigger rivers. The kinds come from the
-// entity catalog (core/entities query: region, setting, seaport, hour, day, weather; on an expressway only lane
-// "highway" kinds, core/rules.js onLane), class shares from the sourced mix (calibrate.js); platoons with gaps,
-// busier at rush hours, quieter at night and over Tết (flows/model.js roadLevel). Drawn by the 2.5D layer
-// (atlas.js drawArchetype), 30 fps cap, at most MAX, fading in by zoom and by each platoon's stable rank (no popping).
+// Street life at close zoom (illustrative): road vehicles of the entity catalog (core/entities query; class shares:
+// calibrate.js) on the drawn expressways and national roads (geom.js roadDrawn, improvements.js roadGround), in
+// platoons, by the hour (flows/model.js roadLevel); boats on the bigger rivers. Drawn by the 2.5D layer (atlas.js).
 import { t, lang } from "../../i18n.js";
 import { chainRoads, polyline, P, hash2, moverAt, mouthPx, riverFrac, ramp, roadDrawn } from "./geom.js";
 import { vnHour, roadLevel } from "../flows/model.js";
@@ -15,6 +11,7 @@ import { spriteQueue } from "./atlas.js";
 import { freshDoc, weatherAt as wxAt, freshWeather, vnParts } from "../../core/clock.js";
 import { mapToLonLat } from "../../core/util.js";
 import { roadWidths, roadGround } from "../../render/art/improvements.js";
+import { symbolPxPerM } from "../../core/scale.js";
 
 const MAX = 600; // sprites drawn at most per frame
 const BIKE_RPX = 20, BOAT_RPX = 24; // hex radius (css px) from which they show; density rises up to FULL_RPX
@@ -195,7 +192,7 @@ export function install(app) {
     if (!n) return;
     seen = true;
     // sizes in css px → world: a motorbike's length, a boat's length
-    const bl = Math.min(9, Math.max(3.4, Rpx * 0.1)) / s, ol = Math.min(13, Math.max(5.5, Rpx * 0.16)) / s;
+    const bl = (symbolPxPerM(Rpx) * MOTO_LEN) / s, ol = Math.min(13, Math.max(5.5, Rpx * 0.16)) / s;
     hitR = Math.max(bl, ol); lightBl = bl; lightOl = ol;
     const PR = f.PRIORITY?.moving ?? 0;
     for (let k = 0; k < n; k++) {

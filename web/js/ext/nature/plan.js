@@ -112,7 +112,7 @@ export function reefDot(cell) {
 // --- how each layer should look (for the wiring stream) ---------------------------------------------------------------
 // zoom gates use the map's "pixels per hex radius" (rpx) like ext/wildlife: country < 6, region 6-20, near ≥ 20.
 export const LAYERS = [
-  { id: "nature-fires", file: "nature_fires.json", live: "fires.json (weather workflow every 3 h): core/clock loadLive(\"fires.json\", { fallback: \"data/nature_fires.json\" }) → {value, fetchedAt, stale}; stale → label the file's time", default: false, group: "now",
+  { id: "nature-fires", file: "nature_fires.json", live: "fires.json (weather workflow every 3 h): core/clock loadFeed(\"fires.json\", { fallback: \"data/nature_fires.json\" }) → {value, fetchedAt, stale}; stale → label the file's time", default: false, group: "now",
     country: "one hex-sized glow per hex with fires (fireCells), opacity by count", region: "dots (fireStyle)",
     near: "dots + a flame sprite on detections < 24 h; a smoke wisp when frp ≥ 10 MW (static frame, no loop)",
     time: "age bands FIRE_AGES from the file's own times; the badge shows 'generated' and the FIRMS credit",
@@ -124,7 +124,7 @@ export const LAYERS = [
     time: "follows the map clock: shows at night (nightWeight), or always when picked as a lens",
     sprites2d: [], kit3d: ["sky glow on the horizon in role-play at night: strength = lightLevel of the hexes within 30 km (no new asset)"] },
   { id: "nature-air", file: "nature_air.json", default: false, group: "nature",
-    live: "station dots: aq_months.json (monthly, with the OpenAQ key) via core/clock loadLive(\"aq_months.json\"): pm25[month - 1] per station",
+    live: "station dots: aq_months.json (monthly, with the OpenAQ key) via core/clock loadFeed(\"aq_months.json\"): pm25[month - 1] per station",
     country: "0.25° cells tinted by pmBand(pmAt(cell, month)); month = the map's month, a 12-step slider", region: "same; province card: 12-bar chart, worst months",
     near: "hidden", time: "month steps only",
     sprites2d: [], kit3d: ["role-play fog density from haze(province value of the current month) (no new asset)"] },

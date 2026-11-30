@@ -7,7 +7,7 @@
 //     new build, so a hit is always this build's data; revalidating here would put the next build's data under this
 //     build's scripts (the broken mix this worker exists to prevent);
 //   * the live files (Supabase bucket vnciv-weather: now.json, quakes.json, fires.json, ...): network first, the last
-//     good copy (cache "vnciv-live", kept across builds) when offline; the page judges its age (core/clock liveState);
+//     good copy (cache "vnciv-live", kept across builds) when offline; the page judges its age (core/clock feedState);
 //   * a page load: the shell's index.html, so the page and its cached scripts always come from the same build;
 //   * the Worker's API (api/...), range requests (the game's PMTiles, audio/video) and every other origin (tiles, Wikimedia, Supabase API, ...)
 //     and non-GET requests: not touched, never cached.
@@ -18,7 +18,7 @@ const SHELL = new URL("./", location.href).href; // the site root (index.html)
 const OFFLINE = new URL("offline.html", location.href).href;
 const API = new URL("api/", location.href).pathname;
 const LIVE = "vnciv-live";
-const LIVE_PREFIX = "https://lvnzcwjxreamelewdwql.supabase.co/storage/v1/object/public/vnciv-weather/"; // = core/clock LIVE_BASE
+const LIVE_PREFIX = "https://lvnzcwjxreamelewdwql.supabase.co/storage/v1/object/public/vnciv-weather/"; // = core/clock FEED_BASE
 
 self.addEventListener("install", (e) => {
   e.waitUntil((async () => {

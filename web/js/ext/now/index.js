@@ -5,14 +5,14 @@
 // licence allows commercial reuse; the OpenAQ key stays in the workflow), quakes.json (USGS, M 2.5+ in the last 30
 // days, public domain) and storms.json (JMA / RSMC Tokyo tropical cyclones being tracked now). Each file is fetched
 // on first switch-on only. Every file states its rule; the badge shows each layer's update time and source, the
-// tooltips each item's own time ("outdated" when core/clock liveState says stale; then no storm alert). Missing file or
+// tooltips each item's own time ("outdated" when core/clock feedState says stale; then no storm alert). Missing file or
 // offline with no cached copy: the switch says "unavailable", nothing is thrown.
 import { t, lang } from "../../i18n.js";
 import { esc, fixed, int } from "../../format.js";
 import { lonLatToMap } from "../atmos/geo.js";
-import { LIVE_BASE, loadLive } from "../../core/clock.js";
+import { FEED_BASE, loadFeed } from "../../core/clock.js";
 
-const BASE = LIVE_BASE;
+const BASE = FEED_BASE;
 const GROUP = "now";
 // US EPA AQI for PM2.5 (2024 breakpoints, µg/m³, 24-hour; here applied to the latest hourly value: indicative only)
 export const AQ_BANDS = [[9.0, "#4caf50", "Good"], [35.4, "#e8d33f", "Moderate"], [55.4, "#f08c2e", "Unhealthy for sensitive groups"],
@@ -40,8 +40,8 @@ export function install(app) {
     l.status = "loading";
     queueMicrotask(() => toggle(l)); // re-registering re-applies layers=: after the current set() (see atmos relabel)
     try {
-      // core/clock loadLive: offline, the service worker answers with the last copy it saw (sw.js); stale = too old
-      const live = await loadLive(l.file), d = live.value, items = d && l.items(d);
+      // core/clock loadFeed: offline, the service worker answers with the last copy it saw (sw.js); stale = too old
+      const live = await loadFeed(l.file), d = live.value, items = d && l.items(d);
       if (!Array.isArray(items)) throw new Error("no file");
       l.doc = d;
       l.stale = live.stale;

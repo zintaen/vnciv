@@ -160,8 +160,8 @@ class NowExt(unittest.TestCase):
         used = set(re.findall(r'\bt\("((?:[^"\\]|\\.)*)"', src)) | set(re.findall(r'#[0-9a-f]{6}", "([^"]+)"\]', src))
         self.assertEqual(sorted(used - keys), [])
         hosts = set(re.findall(r"https?://([a-z0-9.-]+)", re.sub(r"(?m)^\s*//.*$", "", src)))
-        self.assertLessEqual(hosts, {"lvnzcwjxreamelewdwql.supabase.co"})  # (the bucket URL lives in core/clock.js LIVE_BASE)
-        self.assertIn("loadLive", src)
+        self.assertLessEqual(hosts, {"lvnzcwjxreamelewdwql.supabase.co"})  # (the bucket URL lives in core/clock.js FEED_BASE)
+        self.assertIn("loadFeed", src)
         self.assertIn('default: false', src)
         self.assertNotIn("X-API-Key", src)  # the OpenAQ key stays in the workflow
         self.assertIn('"./now/index.js"', (ROOT / "web/js/ext/index.js").read_text())

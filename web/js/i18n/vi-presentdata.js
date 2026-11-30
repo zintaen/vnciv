@@ -32,5 +32,8 @@ export default {
   "Aggregated (rule)": "Tính gộp (quy tắc)",
   "Of": "Trên tổng",
   "Region mean": "Trung bình vùng",
+  "Region (mean)": "Vùng (TB)",
   "Vietnam is": "Cột Việt Nam là",
+  "Lenses recolour the map by one measure ({vintage}). Population, land cover, climate, forest loss, low-lying land, typhoons and mapped schools are measured hex by hex from gridded or point data. The other lenses give every hex of a province the province's figure, on the 34 provinces of 2025: NSO's figure where it publishes one for them; else the 63 former provinces' figures combined by a published rule (sums, or ratios weighted by population, workers or area), marked as aggregated; a figure that cannot be combined correctly stays on the 63 former provinces and says so. Each lens says the year of its data; a theme whose data is more than 5 years old is not offered.":
+    "Các lớp chủ đề tô màu bản đồ theo một chỉ số ({vintage}). Dân số, lớp phủ đất, khí hậu, mất rừng, vùng đất thấp, bão và trường học trên bản đồ được đo theo từng ô lục giác từ dữ liệu lưới hoặc điểm. Các lớp còn lại cho mọi ô của một tỉnh mang số liệu của tỉnh đó, theo 34 tỉnh từ năm 2025: số liệu Cục Thống kê công bố cho 34 tỉnh nếu có; nếu không, số liệu của 63 tỉnh cũ được tính gộp theo một quy tắc công khai (cộng dồn, hoặc tỷ lệ gia quyền theo dân số, lao động hay diện tích) và ghi rõ là tính gộp; số liệu không thể gộp đúng thì giữ theo 63 tỉnh cũ và ghi rõ như vậy. Mỗi lớp ghi năm của số liệu; chủ đề có số liệu cũ hơn 5 năm không được hiển thị.",
 };

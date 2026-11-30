@@ -23,7 +23,7 @@ export function pediaPages(data) {
   const nn = data.nation.nation || {};
   const ny = (f) => fmtYear(nn.years?.[f]);
   // The province lenses NSO publishes only for the 34 provinces of 2025, with their years.
-  const only34 = () => (data.lenses?.lenses || []).filter((l) => l.level === "34")
+  const only34 = () => (data.lenses?.lenses || []).filter((l) => l.level === "34" && !l.agg) // (agg: a lens repainted on the 34 from a 63-province one)
     .map((l) => (t(l.name).includes(yearNum(l.year)) ? esc(t(l.name)) : `${esc(t(l.name))} (${esc(fmtYear(l.year))})`)).join(", ");
   const YIELD_FIELD = { food: "paddy", production: "employed", gold: "gdp", science: "students", culture: "tourism" };
   const h2 = (ic, fb, text) => `<h2>${icon(ic, fb, { size: 24 })}<span>${esc(text)}</span></h2>`;
@@ -96,7 +96,7 @@ export function pediaPages(data) {
     },
     Lenses: () => !data.lenses.lenses.length ? `${h2("layers", "▤", t("Lenses"))}<p class="muted">${t("Loading…")}</p>` : `
       ${h2("layers", "▤", t("Lenses"))}
-      <p>${t("Lenses recolour the map by one measure ({vintage}). Population, land cover, climate, forest loss, low-lying land, typhoons and mapped schools are measured hex by hex from gridded or point data. The other lenses spread a province's figure over its hexes: most use the 63 former provinces, where a hex on a border averages its 7 sample points (centre + 6), so borders blend a little; the indicators NSO publishes only for the 34 provinces give every hex of a province its value.", { vintage: esc(t(data.lenses.vintage || "")) })}</p>
+      <p>${t("Lenses recolour the map by one measure ({vintage}). Population, land cover, climate, forest loss, low-lying land, typhoons and mapped schools are measured hex by hex from gridded or point data. The other lenses give every hex of a province the province's figure, on the 34 provinces of 2025: NSO's figure where it publishes one for them; else the 63 former provinces' figures combined by a published rule (sums, or ratios weighted by population, workers or area), marked as aggregated; a figure that cannot be combined correctly stays on the 63 former provinces and says so. Each lens says the year of its data; a theme whose data is more than 5 years old is not offered.", { vintage: esc(t(data.lenses.vintage || "")) })}</p>
       <p>${t("The legend shows how many hexes fall at each value. Hover or drag on it to show only that range on the map.")}</p>
       ${(data.lenses.groups || [{ id: null, name: "" }]).map((g) => {
         const ls = data.lenses.lenses.filter((l) => !g.id || l.group === g.id);

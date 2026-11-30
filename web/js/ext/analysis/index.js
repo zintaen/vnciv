@@ -453,7 +453,7 @@ export async function install(app) {
       return list.length ? `<section class="an-grp"><h3>${esc(t(gl))}</h3><div class="an-pscroll"><table class="an-tab an-prof">
         <caption class="sr-only">${esc(`${P.name}: ${t(gl)}`)}</caption>
         <thead><tr><th scope="col">${esc(t("Indicator"))}</th><th scope="col">${esc(P.name)}</th><th scope="col">${esc(t("Rank"))}</th>
-          <th scope="col">${esc(t("Region"))}</th><th scope="col">${esc(t("Vietnam"))}</th></tr></thead>
+          <th scope="col">${esc(t("Region (mean)"))}</th><th scope="col">${esc(t("Vietnam"))}</th></tr></thead>
         <tbody>${list.map(row).join("")}</tbody></table></div></section>` : "";
     }).join("");
     return `<div class="an-row">${provSelect(P.code)}<label class="an-ctl"><span>${esc(t("Find an indicator"))}</span><input type="search" class="an-q" value="${esc(S.q)}" autocomplete="off"></label></div>

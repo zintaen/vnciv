@@ -116,7 +116,7 @@ const mid = (r) => { let x = 0, y = 0, n = 0; for (let i = 2; i + 1 < r.length; 
 const inBox = (b, x, y) => !!b && x > b[0] && x < b[2] && y > b[1] && y < b[3];
 
 // trees per 100 m cell by the country layer's land-use class (country.js TREES_PER_CELL: procedural decoration, not
-// data); here only where the ground plan leaves room (≥ 1.5 m off a carriageway, out of buildings and water)
+// data); here only where the ground plan leaves room (≥ 1.5 m off a carriageway and a track, out of buildings, 2 m off water)
 export const TREES = { 2: 0.15, 3: 0.5, 4: 3, 5: 1.5, 6: 0.3, 7: 0.6, 8: 0.2, 11: 0.4, 12: 3, 15: 0.2 };
 const h01 = (a, b, c) => { let h = Math.imul(a ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul(b + 0x7f4a7c15, 0xc2b2ae35) ^ Math.imul(c + 0x165667b1, 0x27d4eb2f); h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d); h ^= h >>> 13; return (h >>> 0) / 4294967296; };
 
@@ -132,7 +132,7 @@ export function plan(T, { hole = null, clsAt = null, phone = false } = {}) {
   // the ML footprints in one order on every tile (by their first vertex in the shared frame): two tiles weigh a clash
   // between one's own and the other's the same way, so never both are kept
   const gx = (T.map?.x || 0) * M_PER_UNIT, gy = -(T.map?.y || 0) * M_PER_UNIT, gk = (r) => Math.round((r[3] + gy) * 10) * 1e9 + Math.round((r[2] + gx) * 10);
-  const C = { half_m: H, roads: T.roads || [], buildings: T.buildings || [], buildings_ms: ms0.slice().sort((a, b) => gk(a) - gk(b)), water: T.water || [], rivers: T.rivers || [], rail: T.rail || [] };
+  const C = { half_m: H, roads: T.roads || [], buildings: T.buildings || [], buildings_ms: ms0.slice().sort((a, b) => gk(a) - gk(b)), water: T.water || [], land: T.land || [], holes: true, rivers: T.rivers || [], rail: T.rail || [] };
   const fit = fitScene(C);
   const space = createSpace({ ...C, buildings: fit.buildings, buildings_ms: fit.buildings_ms }, { roads: fit.roads });
   const own = new Set(ms0.slice(0, nm));
@@ -149,7 +149,7 @@ export function plan(T, { hole = null, clsAt = null, phone = false } = {}) {
     const n = Math.floor(d) + (h01(T.x * 8 + i, T.y * 8 + j, 1) < d % 1 ? 1 : 0);
     for (let k = 0; k < n; k++) {
       const x = x0 + h01(i, j, k * 2 + seed) * 100, y = y0 + h01(j, i, k * 2 + 1 + seed) * 100;
-      if (inBox(hole, x, y) || space.clear(x, y) < 1.5 || space.hit(x, y, 1.5) || space.wet(x, y) || space.rail(x, y) < 1.5) continue;
+      if (inBox(hole, x, y) || space.clear(x, y) < 1.5 || space.hit(x, y, 1.5) || space.rail(x, y) < 1.5 || [[0, 0], [2, 0], [-2, 0], [0, 2], [0, -2]].some(([a, b]) => space.wet(x + a, y + b))) continue; // (2 m off the water: a shore one tile clips a little differently from the next)
       trees.push([x, y, c === 4 || c === 12 ? 2 : k % 3 === 0 ? 1 : 0]);
     }
   }

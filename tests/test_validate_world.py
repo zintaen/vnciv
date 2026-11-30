@@ -64,6 +64,19 @@ class ValidateWorld(unittest.TestCase):
         self.assertGreater(c["houses"], 10_000_000)
         self.assertEqual((c["road"], c["rail"], c["ride"]), (0, 0, 0))
 
+    def test_streets(self):
+        # C14 street tiles (blocks of 3 × 3, the default hash sample + each scene's east-edge block): nothing drawn on
+        # a carriageway, nothing on a carriageway; what the data maps stays under caps (OSM buildings over tracks, a
+        # few hundred mapped overlaps, stilt houses and buildings in mapped water, sim edges through mapped walls)
+        st = self.res.get("streets")
+        if not st:
+            self.skipTest("no local street archive")
+        self.assertGreater(st["tiles"], 1000)
+        self.assertEqual((st["bRoad"], st["pRoad"]), (0, 0))
+        for k, cap in {"bRail": 30, "bWater": 120, "bB": 400, "pBuilding": 10, "pWater": 40, "vInBuilding": 40, "vInWater": 50}.items():
+            with self.subTest(k):
+                self.assertLessEqual(st[k], cap)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -2201,6 +2201,63 @@ may stack more), only for z9 tiles; lines as flat ribbons (roads ~8–20 m by at
 the existing label style. Cut-scene: `drapePath(leg.path, {mode: leg.mode, origin})` gives the vehicle's track; stream
 `around()` at the vehicle while it moves. Fog beyond ~60 km hides the z5 horizon edge.
 
+## Role-play street detail (C14: pipeline/build/game_streets.py, web/js/ext/game/detail/)
+
+Streets, real building footprints, sidewalks, street furniture and traffic wherever the player can be outside the 65
+scene squares (walking or driving off a square, a cruise at 1×). Run by name only (never in a bare `build`); reads the
+OSM extract and the Microsoft footprints (caches in `data/interim/streets/`):
+
+    uv run --group h3 python -m pipeline.build.game_streets   # ~7 min warm-up the first time (extract + footprints), ~6 min after
+    uv run python tools/tiles_upload.py --streets             # → R2 (`--streets --dry-run`, `--streets --check`)
+
+* **Sources**: the OSM extract (`h3_osm_vietnam`), Microsoft Global ML Building Footprints (`h3_ms_buildings`), the
+  graph's law and sign rules (`law36_2024`, `core_qcvn41_2024`, as core/roads). A derived database of OSM (ODbL).
+* **Tiling**: z12 of the country layer's quadtree over the atlas map units (side 4 units = 800 m, NOT web mercator).
+  Tiles within 1.5 km of a rail/road leg of travel.json or 6 km of a scene origin (where the player can be: no
+  teleport), none under foreign occupation (Hoàng Sa), holding a street or a building. Each ≤ 150 kB gzipped.
+* **Tile** = gzip JSON, a mini scene in the scenes' format (local metres from the tile centre, x east = (map x −
+  centre) × 200, y north = (centre − map y) × 200: the country layer's frame, so neighbours join exactly):
+  `{v, z, x, y, half_m: 400, pad_m: 40, map: {x, y, m_per_unit}, roads: [[cls, x0, y0, …]], buildings: [[h_dm, src,
+  x0, y0, …]], buildings_ms: [...], ctx: [n_osm_own, n_ms_own], water: [[x0, y0, …]], land: [[x0, y0, …]] (islands
+  of the water areas), rivers: [[width_m, …]], rail:
+  [[kind, …]], look?: {tables, b} (game_look rows), core?: {strings, nodes, ways, edges, ctrl, restrictions, signs,
+  plates} (core_roads.build_scene, classes 0–6), stats: {km: {cls: km in the tile}, osm, osm_height, ms, ms_height,
+  ms_thinned}}`.
+  - roads: classes 0 motorway/trunk (+ links), 1 primary, 2 secondary, 3 tertiary, 4 residential/unclassified/
+    living_street/road, 5 pedestrian, 6 service; each way simplified once (Douglas–Peucker 3 m, integer metres) and
+    every segment reaching within 40 m of the tile kept whole (two tiles fit a segment alike).
+  - buildings: OSM closed ways by the tile holding their vertex mean (1 m simplification; src 1 height, 2 levels × 3.2
+    m, 0 none); buildings_ms: Microsoft footprints not overlapping an OSM one (game_city.ms_new; src 4 own height, 0
+    none). The first `ctx` of each list are the tile's own; the rest are neighbours' within 20 m of the edge, for the
+    fit only.
+  - water/land/rivers/rail: context for the checks (the country layer draws them); `land` = the inner rings of the
+    water multipolygons (the Mekong's cồn): the plan's space treats them as holes (`C.holes`, core/space.js wetOf; the
+    scenes do not set it).
+* **Manifest** `web/data/game/streets.json` (committed, ~4 kB): `{version, built, build_s, osm_date, archive: {file,
+  url, dev_url, bytes, sha256, …}, tiling: {scheme, world, z, side, half_m, pad_m, ctx_m, corridor_m, scene_r_m,
+  max_tile_bytes, format}, rules, road_classes, sources, attribution, totals: {tiles, tiles_selected, bytes,
+  tile_bytes: {max, mean}, km_by_class, km_streets (classes 2–6), km_all, buildings_osm, buildings_osm_height,
+  buildings_ms, buildings_ms_height, ms_thinned, tiles_thinned}}`.
+* **Archive** `web/dev/streets/vnciv_streets_<sha256[:10]>.pmtiles` (gitignored, served at `/dev/streets/`), for R2 at
+  `https://tiles.atlasvn.online/<file>` (immutable); the loader takes the local copy on localhost
+  (`?country_tiles=r2|dev` forces one).
+* **Client** `detail/tiles.js` (pure, node-tested): `select`, `getTile` (range reads, LRU 40), `plan(T, {hole, clsAt,
+  phone})` = the scenes' ground plan (`world/streets.js fitScene`: roads fitted between the mapped buildings, class 6
+  too; ML footprints that clash dropped, in one global order so two tiles never keep both sides of a clash), the
+  clearance space, `world/place.js furniture` (street trees, poles, lamps) and land-use trees (country.js
+  `TREES_PER_CELL`, only ≥ 1.5 m off carriageways, out of buildings and water); what is drawn stays in the tile and
+  out of the scene square shown. `detail/draw.js` (three.js, owned by stream.js): tiles within 6 map units (1.2 km;
+  phone 3 = 600 m) while walking or driving (not at speed), built in idle time once the z9 terrain under them is in;
+  sidewalk / kerb / carriageway / markings ribbons 0.35 m over the terrain; buildings by `geom.js buildings` with the
+  look rows (facade and roof rules); low-poly trees (20-face crowns), poles, lamps. The country layer's houses, trees and road strips are
+  masked under a drawn tile (`masked`: a shader test against ≤ 24 tile boxes). Each tile within 2.5 units (phone 1.5)
+  runs its own shared sim (`core/simclient` scene `st:<x>/<y>`: same tile + time ⇒ same agents), drawn inside the tile
+  (faded over 20 m at its edges). Off the square `world.setFar` gives the player's ground (the country terrain) and
+  collision (the tiles' buildings); driving there uses the tiles' graphs (`nearRoad`). Walking is no longer clamped
+  to the square.
+* **Checks**: `node tools/validate_world.mjs --only-streets [--all-streets | --streets-blocks N]` (blocks of 3 × 3
+  tiles in one frame: cross-edge clashes count), in `tests/test_validate_world.py`; `tests/test_game_streets.py`.
+
 ## Role-play driving (G5c: web/js/ext/game/drive/)
 
 Pure ES modules (no DOM, no three.js, no `Math.random`): `roads.js` (road graph), `traffic.js` (AI agents),

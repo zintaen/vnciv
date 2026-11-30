@@ -1,16 +1,15 @@
 // C14 street detail in 3D: the street tiles (detail/tiles.js plans) around the player outside the scene square, drawn
 // with the scenes' own shapes and rules (geom.js buildings with the look's facade and roof rules, world.js's street
-// ribbons, lowTrees, poles and lamps), each tile's own shared sim (core/simclient.js on its core road graph: the same
+// ribbons, low-poly trees, poles and lamps), each tile's own shared sim (core/simclient.js on its core road graph: the same
 // agents for the same tile and time on every screen), its buildings in the player's collision and its roads in the
 // driving graph. Where a tile is drawn, the country layer's house boxes, trees and road strips step aside (masked():
 // a shader test against the tiles' boxes), so nothing stands twice. Ranges are map units (×200 m). Owned by stream.js.
 import {
-  BufferGeometry, CylinderGeometry, Group, InstancedMesh, Mesh, MeshLambertMaterial, Color, DoubleSide, Vector4, BoxGeometry,
+  CylinderGeometry, Group, IcosahedronGeometry, InstancedMesh, Mesh, MeshLambertMaterial, Color, DoubleSide, Vector4, BoxGeometry,
 } from "../../../vendor/three/three.module.js";
 import { geo, ROAD, WALK, KERB, facade, roofTex, holed, merge, M, tmpM, tmpQ, tmpS, tmpP, UP } from "../world/materials.js";
 import { buildings as geomBuildings, ribbons, MAT, roadIndex } from "../geom.js";
 import { pathOf, along, lookTags } from "../logic.js";
-import { lowTrees } from "../world/meshes.js";
 import * as D from "./tiles.js";
 import { decodeRoads } from "../../../core/roads.js";
 import { buildGraph } from "../../../core/graph.js";
@@ -67,7 +66,10 @@ export function createDetail(o) {
   mats[MAT.DETAIL] = mats[MAT.ROOF];
   const flat = (u) => new MeshLambertMaterial({ vertexColors: true, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: u });
   const layer = { walk: flat(-2), kerb: flat(-3), road: flat(-4), mark: flat(-6) };
-  const things = { mat: new MeshLambertMaterial({ vertexColors: true }), trees: lowTrees(),
+  // trees: the scenes' far shapes with rounder crowns (20 faces: near enough to be seen, light enough for hundreds a tile)
+  const T_ = (h, r) => new CylinderGeometry(r * 0.6, r, h, 5, 1, true), C_ = (r, sy) => new IcosahedronGeometry(r, 0).scale(1, sy, 1);
+  const things = { mat: new MeshLambertMaterial({ vertexColors: true }), trees: [merge([[T_(3.4, 0.2), "#6b4f35", M(0, 1.7, 0)], [C_(2.9, 0.62), "#5f9a45", M(0, 4.2, 0)]]),
+    merge([[T_(10, 0.24), "#7a6450", M(0, 5, 0)], [C_(2.1, 1.25), "#588f3e", M(0, 11.2, 0)]]), merge([[T_(2.8, 0.22), "#6b4f35", M(0, 1.4, 0)], [C_(2.6, 0.9), "#6aa64c", M(0, 4.4, 0)]])],
     pole: merge([[new CylinderGeometry(0.1, 0.14, 8, 5, 1, true), "#8d8a83", M(0, 4, 0)], [new BoxGeometry(1.4, 0.08, 0.08), "#5a5650", M(0, 7.3, 0)]]),
     lamp: merge([[new CylinderGeometry(0.07, 0.11, 7, 5, 1, true), "#5d6166", M(0, 3.5, 0)], [new BoxGeometry(0.08, 0.08, 1.6), "#5d6166", M(0, 6.95, 0.8)], [new BoxGeometry(0.3, 0.12, 0.5), "#f3e7c4", M(0, 6.88, 1.5)]]) };
   const ownMats = [...new Set(mats.filter(Boolean)), ...Object.values(layer), things.mat];

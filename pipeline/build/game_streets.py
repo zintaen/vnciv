@@ -46,6 +46,7 @@ CORRIDOR_M = 1500       # tiles within this of a rail or road leg of travel.json
 SCENE_R_M = 6000        # … or of a scene's origin
 MAX_GZ = 150_000        # gzip bytes per tile (the country layer's budget); over it the Microsoft footprints are thinned
 CELL = 0.02             # degrees: the corridor's pre-filter grid
+RIVER_HW = 200          # m: a river line's half width at most (core/space.js caps the width at 400): kept this much farther
 # drawn rows (the scenes' classes, game_city.ROAD_CLS) + 6 service; the graph keeps core_roads' classes 0–6
 ROW_CLS = {**{k: v for k, v in CR.CLS.items() if v <= 5}, "service": 6}
 WATER_TAGS = [t for t in AREA_TAGS if t[0] in ("natural", "waterway", "water") and t != ("natural", "reef")]
@@ -75,7 +76,7 @@ RULES = [
     f"tile's own; the rest are the neighbours' within {CTX_M} m of the edge, sent for the fit only (never drawn here).",
     "look: the scenes' look rows (game_look.py) for the tile's own OSM buildings that carry a look tag.",
     f"water: natural=water, waterway=riverbank, water=river|lake areas and the sea (natural=coastline), clipped {PAD_M} m "
-    "beyond the tile; rivers: waterway=river|canal lines [width m (0 = not tagged), …]; rail: railway=rail (0), "
+    "beyond the tile; land: the islands (inner rings) of those areas, land again; rivers: waterway=river|canal lines [width m (0 = not tagged), …] (200 m farther out: a wide river's centre line); rail: railway=rail (0), "
     "subway/light_rail/monorail (1) without a service tag. Context for the clearance checks: the country layer draws "
     "water and rails.",
     "core: the world core road graph of the tile (core_roads.build_scene on the ways of classes 0–6 within 150 m of "
@@ -205,6 +206,32 @@ def read(cells):
           f"{len(water.attr):,} water areas, {len(rivers.attr):,} rivers, {len(rail.attr):,} rails, {len(nodes):,} "
           f"tagged nodes, {len(rels):,} restrictions")
     INTERIM.mkdir(parents=True, exist_ok=True)
+    cache.write_bytes(pickle.dumps(out, protocol=5))
+    return out
+
+
+def read_water(cells):
+    """Water areas with their islands: one pass (areas only) → (outer rings: Lines, inner rings: Lines) (cached). A river
+    multipolygon's islands (the Mekong's cồn) are land: the scenes' read keeps only outer rings."""
+    cache = INTERIM / "water.pkl"
+    if cache.exists():
+        return pickle.loads(cache.read_bytes())
+    import osmium
+    hit = lambda lon, lat: (math.floor(lon / CELL), math.floor(lat / CELL)) in cells  # noqa: E731
+    outer, inner = Lines(), Lines()
+    fp = (osmium.FileProcessor(str(PBF)).with_locations().with_areas(osmium.filter.TagFilter(*WATER_TAGS))
+          .with_filter(osmium.filter.EntityFilter(osmium.osm.AREA)).with_filter(osmium.filter.TagFilter(*WATER_TAGS)))
+    for o in fp:
+        for r in o.outer_rings():
+            ll = [(n.lon, n.lat) for n in r if n.location.valid()]
+            if len(ll) < 4 or not any(hit(*p) for p in ll[::max(1, len(ll) // 16)] + ll[-1:]):
+                continue
+            outer.add(ll[:-1] if ll[0] == ll[-1] else ll, 0)
+            for h in o.inner_rings(r):
+                hl = [(n.lon, n.lat) for n in h if n.location.valid()]
+                if len(hl) >= 4:
+                    inner.add(hl[:-1] if hl[0] == hl[-1] else hl, 0)
+    out = (outer.freeze(), inner.freeze())
     cache.write_bytes(pickle.dumps(out, protocol=5))
     return out
 
@@ -441,19 +468,26 @@ def tile(key):
         r = simplify_ring(r, 1.0) if len(r) >= 3 else None
         if r:
             water.append(flat(r))
+    land = []
+    for f in g["land_t"].get(key, {}):
+        a, b = int(g["land"].off[f]), int(g["land"].off[f + 1])
+        r = clip_ring(pts_of("land", a, b), K)
+        r = simplify_ring(r, 1.0) if len(r) >= 3 else None
+        if r:
+            land.append(flat(r))
     coast = [pts_of("coast", a, b) for f, (a, b) in g["coast_t"].get(key, {}).items()]
     for ring in sea_rings([p for line in coast for p in clip_line(line, K)], K):
         r = simplify_ring(ring, 1.0)
         if r:
             water.append(flat(r))
     rivers = [[g["rivers"].attr[f]] + flat(s) for f, (a, b) in g["rivers_t"].get(key, {}).items()
-              for piece in clip_line(pts_of("rivers", a, b), K) for s in [simplify_line(piece, 3.0)] if s]
+              for piece in clip_line(pts_of("rivers", a, b), K + RIVER_HW) for s in [simplify_line(piece, 3.0)] if s]
     rail = [[g["rail"].attr[f]] + flat(s) for f, (a, b) in g["rail_t"].get(key, {}).items()
             for piece in clip_line(pts_of("rail", a, b), K) for s in [simplify_line(piece, 3.0)] if s]
     if not roads and not rows_b and not rows_m:
         return None
     out.update(roads=roads, buildings=rows_b + rows_bc, buildings_ms=rows_m + rows_mc,
-               ctx=[len(rows_b), len(rows_m)], water=water, rivers=rivers, rail=rail)
+               ctx=[len(rows_b), len(rows_m)], water=water, land=land, rivers=rivers, rail=rail)
     if look_rows:
         txt, _, _ = LK.scene_file({"id": f"{Z}/{tx}/{ty}"}, [(0, x, y, lk) for x, y, lk in look_rows])
         lj = json.loads(txt)
@@ -496,21 +530,22 @@ def build():
     want = set(tileset()); tick(f"tile set ({len(want):,} z{Z} tiles)")
     cells = cells_of(sorted(want))
     osm = read(cells); tick("extract")
+    osm["water"], islands = read_water(cells); tick(f"water ({len(osm['water'].attr):,} areas, {len(islands.attr):,} islands)")
     ms = ms_read(cells); tick(f"Microsoft footprints ({len(ms.attr):,} in the corridor cells)")
     coast = Lines()
     for ll in chain(osm["coast"]):  # (joined end to start: the sea is on their right, game_city.sea_rings)
         coast.add(ll, 0)
     coast.freeze()
-    for name, L in (("hw", osm["hw"]), ("bld", osm["bld"]), ("ms", ms), ("water", osm["water"]),
+    for name, L in (("hw", osm["hw"]), ("bld", osm["bld"]), ("ms", ms), ("water", osm["water"]), ("land", islands),
                     ("rivers", osm["rivers"]), ("rail", osm["rail"]), ("coast", coast)):
         G[name] = L
         G[name + "_x"], G[name + "_y"] = project(L)
     tick("projected")
     G["bld_t"] = by_centroid(G["bld"], G["bld_x"], G["bld_y"], want)
     G["ms_t"] = by_centroid(G["ms"], G["ms_x"], G["ms_y"], want)
-    for name in ("hw", "water", "rivers", "rail", "coast"):
+    for name in ("hw", "water", "land", "rivers", "rail", "coast"):
         G[name + "_t"] = by_lines(G[name], G[name + "_x"], G[name + "_y"], want,
-                                  pad_m=CR.PAD_M + 10 if name == "hw" else PAD_M)
+                                  pad_m=CR.PAD_M + 10 if name == "hw" else PAD_M + RIVER_HW if name == "rivers" else PAD_M)
     # tagged nodes by tile (with the graph's 150 m margin)
     from .h3grid import to_map
     nid = list(osm["nodes"])

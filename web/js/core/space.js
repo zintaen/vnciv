@@ -158,14 +158,14 @@ export function polyGrid(rings, from = 0, cell = 20) {
  * Carriageways are classes 0–4 and 6 (service); pedestrian streets (5) and footways (7) are walkable, not carriageways.
  */
 export function createSpace(C, { roads = C.roads || [], reuse = null } = {}) {
-  const sea = C.base === "sea", was = reuse?.inputs || {}, inputs = { roads, rail: C.rail, rivers: C.rivers, b: C.buildings, ms: C.buildings_ms, water: C.water, land: C.land, sea };
+  const sea = C.base === "sea", was = reuse?.inputs || {}, inputs = { roads, rail: C.rail, rivers: C.rivers, b: C.buildings, ms: C.buildings_ms, water: C.water, land: C.land, sea, holes: !!C.holes };
   const same = (...ks) => !!reuse && ks.every((k) => was[k] === inputs[k]); // (a grid of `reuse` built from the very same arrays)
   const road = same("roads") ? reuse.road : segGrid(roads, (r) => (r[0] <= 4 || r[0] === 6 ? widthOf(r) / 2 : 0));
   const walkway = same("roads") ? reuse.walkway : segGrid(roads, (r) => (r[0] === 5 || r[0] === 7 ? widthOf(r) / 2 : 0));
   const rail = same("rail") ? reuse.railGrid : segGrid(C.rail || [], (r) => (r[0] ? 3.5 : 2.5));
   const rivers = same("rivers") ? reuse.rivers : segGrid((C.rivers || []).filter((r) => r[0] > 0), (r) => Math.min(r[0], 400) / 2);
   const buildings = same("b", "ms") ? reuse.buildings : polyGrid((C.buildings || []).concat(C.buildings_ms || []), 2);
-  const wet = same("water", "land", "rivers", "sea") ? reuse.wet : wetOf(polyGrid(C.water || []), polyGrid(C.land || []), rivers, sea);
+  const wet = same("water", "land", "rivers", "sea") && was.holes === !!C.holes ? reuse.wet : wetOf(polyGrid(C.water || []), polyGrid(C.land || []), rivers, sea, !!C.holes);
   return {
     clear: (x, y, look) => road.clear(x, y, look), road, walkway, rivers,
     hit: (x, y, r = 0.4) => buildings.touch(x, y, r), buildings,
@@ -173,4 +173,5 @@ export function createSpace(C, { roads = C.roads || [], reuse = null } = {}) {
   };
 }
 // (sea scene: the ground is sea, islands are land)
-const wetOf = (water, land, rivers, sea) => (x, y) => (water.inside(x, y) >= 0 || rivers.clear(x, y, 1) < 0) !== (sea && land.inside(x, y) < 0);
+// (holes: the land rings are islands in the water polygons, C14's street tiles; the scenes' land only counts at sea)
+const wetOf = (water, land, rivers, sea, holes = false) => (x, y) => ((water.inside(x, y) >= 0 && !(holes && land.inside(x, y) >= 0)) || rivers.clear(x, y, 1) < 0) !== (sea && land.inside(x, y) < 0);

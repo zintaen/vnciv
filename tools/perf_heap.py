@@ -1,7 +1,7 @@
 """Role-play memory on the phone profile (390×844 @3×, touch, CPU 4× throttled): the JS heap after a forced GC while
 the player enters a scene, switches scenes and rides a travel leg. Prints one line per step and the peak.
 
-    uv run --no-project --with playwright==1.65.2 python tools/perf_heap.py [base] [--rides N] [--switches N] [--snapshot out.heapsnapshot]
+    uv run --no-project --with playwright==1.65.2 python tools/perf_heap.py [base] [--rides N] [--switches N] [--snapshot out.heapsnapshot] [--no-streets]
 
 base defaults to http://127.0.0.1:8765/ (`python -m pipeline serve`: it answers byte ranges; the scenes and the country
 layer read web/dev/game and web/dev/country on localhost). Budget: 250 MB on the phone profile (the peak after GC).
@@ -16,11 +16,12 @@ args = sys.argv[1:]
 BASE = next((a for a in args if a.startswith("http")), "http://127.0.0.1:8765/")
 opt = lambda k, d: type(d)(args[args.index(k) + 1]) if k in args else d  # noqa: E731
 RIDES, SWITCHES, SNAP = opt("--rides", 2), opt("--switches", 4), opt("--snapshot", "")
+STREETS = "--no-streets" not in args
 SAVE = "localStorage.setItem('vnciv-game', JSON.stringify({v: 1, char: {name: 'Lan', home: 'HN', look: '021050'}, stamps: {}, city: 'hn'}))"
 READY = "window.__game && __game.world && document.querySelector('.gm-loading').hidden && !__game.riding"
 INFO = """(() => { const g = __game, m = g.world.renderer.info.memory;
   return { city: g.cityId, geo: m.geometries, tex: m.textures, prog: g.world.renderer.info.programs?.length | 0,
-    tiles: g.stream?.stats?.tiles ?? null }; })()"""
+    tiles: g.stream?.stats?.tiles ?? null, streets: g.stream?.detail?.stats.tiles ?? null }; })()"""
 
 
 def main():
@@ -52,6 +53,15 @@ def main():
         print(f"first entry {time.time() - t0:.1f} s (firstMs {pg.evaluate('__game.firstMs')})")
         pg.wait_for_timeout(8000)  # the late packs, textures and the country stream
         heap("enter hn")
+        if STREETS:  # C14: off the square on the street tiles (the player's spot set directly: a test hook), then back
+            for k, (x, y) in enumerate([(1800, 0), (1800, 700), (0, -1850)]):
+                pg.evaluate(f"(() => {{ __game.px = {x}; __game.py = {y}; }})()")
+                pg.wait_for_function("(__game.stream?.detail?.stats.tiles || 0) >= 2", timeout=120000)
+                pg.wait_for_timeout(9000)
+                heap(f"streets {k + 1} ({x}, {y})")
+            pg.evaluate("(() => { __game.px = 0; __game.py = 0; })()")
+            pg.wait_for_timeout(5000)
+            heap("back in the square")
         # scene switches: neighbours in the Red River delta (enter() directly, the same path a trip ends in)
         order = ["hn", "hai-phong", "bac-ninh", "hung-yen", "nam-dinh", "ninh-binh", "thai-binh", "hai-duong"]
         for i in range(SWITCHES):

@@ -124,6 +124,11 @@
     "tourism_travel_turnover": {"agg": "sum", "published": {"file": "tourism_travel_turnover", "scale": 1000000000, "usd": true}},
     "ethnic_largest": {"agg": "none"},
     "ethnic_minority": {"agg": "none"},
-    "disaster_deaths": {"agg": "sum"}
+    "disaster_deaths": {"agg": "sum"},
+    "relics_special": {"agg": "sum"},
+    "festivals": {"agg": "sum"},
+    "craft_villages": {"agg": "sum"},
+    "worship_places": {"agg": "weighted:population"},
+    "world_heritage": {"agg": "sum"}
   }
 }

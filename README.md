@@ -31,7 +31,7 @@ illustrated base on real boundaries, and a new data pipeline feeds it Vietnam's 
 
 | | |
 |---|---|
-| **Themes** | 58 lenses (data themes: population, economy, labour, education, health, environment, ethnic groups, climate…) on provinces, former provinces and communes |
+| **Themes** | 62 lenses (data themes: population, economy, labour, education, health, environment, ethnic groups, climate…) on provinces, former provinces and communes |
 | **Layers** | Roads, railways, ports, airports, power plants, relics and heritage, everyday places, wildlife, regional life, sea-level rise, a detailed H3 grid |
 | **Now** | The latest figure of every theme, live weather, air quality, quakes and storms, day–night, the lunar calendar and the season (Mùa nào đi đâu) |
 | **Journeys** | Present-day films over the map (Hành trình: a flight over Vietnam, the Mekong, the sea, the Central Highlands, the rice year, Tết) that end in the role-play mode, a guide and search |

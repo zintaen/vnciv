@@ -25,11 +25,15 @@
 >   forest, farmland, developed, wetland. Since the 2025 update also: internet, clean_water, housing,
 >   it_skills (63 former provinces), enterprises, growth_2026, industry_jobs_2026, doctors, road_deaths,
 >   pupils_per_teacher, forest_cover (34 provinces: every hex of a province has its value). Province lenses carry
->   `year` and `level` ("63" | "34"). Stream lenses: osm_schools, ethnic_largest, ethnic_minority, crop_rice,
+>   `year` and `level` ("63" | "34"). Stream lenses: ethnic_largest, ethnic_minority, crop_rice,
 >   crop_maize, crop_cassava, crop_sugarcane, crop_tea, crop_orange, rainfall, temperature, hot_month, cold_month,
 >   forest_loss, low_lying, life_expectancy, ageing_index, crude_birth_rate, total_fertility_rate,
 >   net_migration_rate, fishery_production, tourism_travel_turnover, disaster_deaths, elevation, slope, pm25,
->   exports_customs, budget_revenue. Groups (in this order): people, economy, living, education, hazards, land, environment, agriculture.
+>   exports_customs, budget_revenue, relics_special, festivals, craft_villages, worship_places, world_heritage
+>   (ext_themes_culture.py: per-province counts from the atlas's own culture files, level "34"). Groups (in this order):
+>   people, economy, living, education, land, environment, agriculture, culture; the groups, each lens's group and a few
+>   names are set last by `pipeline/build/indicators.py` (GROUPS, GROUP_OF, RENAME; osm_schools is not a theme: its
+>   per-province count is `indicators.json coverage`).
 > * **districts.json v2**: `catalog`, `rule`, `national`, `cities{id: {districts: [{id, lq|null, via, strength,
 >   value?, text}], badge}}` (location quotients of per-resident figures, plus mapped sites).
 >   **citizens.json v2**: rows residence / work / skills / households, plus `life_expectancy` and `migration`.
@@ -132,7 +136,9 @@
 >     islands: [{name, group, x, y}] (no English label: Wikidata's are often the occupiers' names), towns: [{name, x, y, population, kind}]}`.
 >   * **indicators.json** (lazy, `pipeline/build/indicators.py`, replaces timeline.json): the latest published figure of
 >     every province indicator, on the 34 provinces of 2025. `{version, sources, frame: "34", rules: {frame, latest,
->     regions, nation, lenses}, regions: {id: {name, name_vi, members34: [abbr], members63: [ISO]}}, indicators: {id:
+>     regions, nation, lenses}, regions: {id: {name, name_vi, members34: [abbr], members63: [ISO]}}, coverage: {osm_schools:
+>     {source, year, rule, total, values: {abbr: schools mapped in OpenStreetMap}}} (communes.json summed; shown in the
+>     data hub's Sources tab as data coverage, not a theme), indicators: {id:
 >     {kind: series | lens, unit, lens (map lens id or null), source, tables (the source tables of the year shown), year,
 >     data_year (int), status (final | prel | est | ""), frame: "34" | "63", agg (pipeline/agg.json rule: sum |
 >     weighted:<weight> | none), aggregated: null | {from: "63", rule, nature: "modelled"}, note (a definition break, or

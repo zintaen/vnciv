@@ -22,7 +22,7 @@
 // advisors' source links, inside the hub's own flow), app.tableView.open(). (The panels' Charts / Compare tabs, the
 // legend's rankings link and the Share popover's data item were second openers: removed, Anh 2026-11-30.)
 import { t } from "../../i18n.js";
-import { esc, viOrder } from "../../format.js";
+import { esc, int, viOrder } from "../../format.js";
 import { norm } from "../../app/search.js";
 import { copyText } from "../../app/share.js";
 import { formatLensValue } from "../../ui/lenses.js";
@@ -337,7 +337,16 @@ export async function install(app) {
     if (!P) return `<p class="an-muted">${esc(t("No data."))}</p>`;
     const cur = P.page(S.page);
     return `<div class="an-seg an-pg" role="group" aria-label="${esc(t("Almanac pages"))}">${P.keys.map((k) => `<button type="button" data-act="pg" data-pg="${esc(P.slug(k))}" aria-pressed="${k === cur}">${esc(P.label(k))}</button>`).join("")}</div>
-      <article class="pd-body">${P.html(cur)}</article>`;
+      <article class="pd-body">${P.html(cur)}${cur === "Sources" ? osmCoverage() : ""}</article>`;
+  }
+  // How much of a layer OpenStreetMap maps, by province (indicators.json coverage): data coverage, not a theme.
+  function osmCoverage() {
+    const c = I?.coverage?.osm_schools;
+    if (!c) return "";
+    const rows = Object.entries(c.values).filter(([a]) => geo.name34[a]).sort((a, b) => viOrder(geo.name34[a[0]], geo.name34[b[0]]));
+    return `<h4>${esc(t("OSM coverage: schools mapped per province"))} (${esc(c.year)})</h4><p class="muted">${esc(t(c.rule))}</p>
+      <table><tr><th>${esc(t("Province"))}</th><th class="num">${esc(t("Schools mapped"))}</th></tr>${rows.map(([a, n]) =>
+        `<tr><td>${esc(geo.name34[a])}</td><td class="num">${int(n)}</td></tr>`).join("")}</table>`;
   }
 
   // --- downloads: every table the hub builds, in one list ----------------------------------------------------------------

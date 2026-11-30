@@ -17,6 +17,7 @@ from ..fetch import RAW, ROOT
 from ..geo import HEX_KM, UNIT
 from ..store import load_interim, save_interim, write_web
 from .common import World
+from .indicators import GROUPS  # the theme groups in order (indicators.py applies them last)
 
 RAMPS = json.loads((ROOT / "pipeline" / "ramps.json").read_text())  # the usaciv lens ramps
 HEX_AREA_KM2 = 3 * math.sqrt(3) / 2 * HEX_KM ** 2
@@ -25,16 +26,13 @@ STORM_SINCE = 1980
 STORM_MIN_KT = 34
 NSO = "nso_yearbook"
 MONTHLY = "nso_monthly_2026"
-GROUPS = [{"id": "people", "name": "People"}, {"id": "economy", "name": "Economy"},
-          {"id": "living", "name": "Quality of life"}, {"id": "education", "name": "Education"},
-          {"id": "hazards", "name": "Hazards"}, {"id": "land", "name": "Land"}]
 
 # Lenses from the 63 former provinces: each hex averages its 7 sample points' former-province values.
 # id, group, name, icon, emoji, unit, format, scale, higher_is, source, ramp, stat key, year, description, note
 PROVINCE_LENSES = [
     ("urban", "people", "Urban share", "l-developed", "🏙️", "share of residents living in urban areas", "pct", "linear", "neutral", NSO, "developed", "urban", "2025",
      "Urban population ÷ average population, 2025 (NSO, preliminary). Urban follows Vietnam's administrative definition (wards and towns).", None),
-    ("growth", "people", "Growth", "l-people", "📈", "population change 2019–2025", "pct", "linear", "neutral", NSO, "age", "growth", "2019–2025",
+    ("growth", "people", "Population growth", "l-people", "📈", "population change 2019–2025", "pct", "linear", "neutral", NSO, "age", "growth", "2019–2025",
      "Average population 2025 ÷ 2019 − 1, by former province (NSO PX-Web V02.03-07 for 2019, Statistical Yearbook 2025 for 2025, preliminary).", None),
     ("gdp_pc", "economy", "GRDP per person", "l-home", "💰", "GRDP per person, $", "usd", "log", "good", NSO, "home", "gdp_pc", "2025",
      "Gross regional domestic product per person, 2025, current prices (NSO estimate), converted at the World Bank 2024 rate (the 2025 rate is not yet published).",
@@ -76,7 +74,7 @@ STATE_LENSES = [
      "Registered capital, not money disbursed; one large project can dominate a province's year."),
     ("enterprises", "economy", "Enterprises", "l-amenities", "🏢", "active enterprises per 1,000 residents", "float", "log", "good", NSO, "income", "enterprises_pk", "2025-12-31",
      "Active enterprises per 1,000 residents at 31 December 2025, by the 34 provinces (NSO).", None),
-    ("growth_2026", "economy", "Growth, 9 months 2026 (est.)", "l-income", "🚀", "GRDP growth vs the first 9 months of 2025", "pct", "linear", "good", MONTHLY, "home", "growth_9m2026", "9M2026",
+    ("growth_2026", "economy", "GRDP growth, 9 months 2026 (est.)", "l-income", "🚀", "GRDP growth vs the first 9 months of 2025", "pct", "linear", "good", MONTHLY, "home", "growth_9m2026", "9M2026",
      "Estimated GRDP growth of January–September 2026 over the same period of 2025, at constant 2020 prices, by the "
      "34 provinces (NSO socio-economic report for September 2026, published October 2026).",
      "An estimate; NSO revises it with the full-year figures."),
@@ -95,7 +93,7 @@ STATE_LENSES = [
     ("hdi", "living", "Human development", "l-amenities", "🌱", "HDI (0–1)", "float", "linear", "good", NSO, "bachelors", "hdi", "2025",
      "Human Development Index by the 34 provinces, 2025 (NSO, preliminary): health, education and income combined, 0–1.",
      "NSO publishes HDI only for the 34 provinces from 2025; the former provinces' tables keep their 2024 values."),
-    ("doctors", "living", "Doctors", "l-uninsured", "🩺", "doctors per 10,000 people (State sector)", "float", "linear", "good", NSO, "amenities", "doctors_pk", "2025",
+    ("doctors", "education", "Doctors", "l-uninsured", "🩺", "doctors per 10,000 people (State sector)", "float", "linear", "good", NSO, "amenities", "doctors_pk", "2025",
      "Doctors working in State-sector health facilities in 2025 per 10,000 residents (average population 2025), by "
      "the 34 provinces (NSO).", "Private-sector doctors are not counted."),
     ("road_deaths", "living", "Road deaths", "l-poverty", "🚦", "road traffic deaths per 100,000 people", "float", "linear", "bad", NSO, "poverty", "road_deaths", "2025",
@@ -260,7 +258,7 @@ def build():
     # --- hazards: typhoons ---
     storm_vals, storms = typhoons(W)
     remote = set(W.raw["islands"])  # Hoàng Sa, Trường Sa: shown on their hexes, left out of province figures
-    lenses.append({"id": "disasters", "group": "hazards", "name": "Typhoons", "icon": "l-disasters", "emoji": "🌀",
+    lenses.append({"id": "disasters", "group": "environment", "name": "Typhoons", "icon": "l-disasters", "emoji": "🌀",
                    "unit": f"storms since {STORM_SINCE}", "format": "int", "scale": "linear",
                    "domain": [0, max(v for i, v in enumerate(storm_vals) if v is not None and i not in remote)],
                    "ramp": ramp("disasters"),
@@ -272,7 +270,7 @@ def build():
                    "values": storm_vals})
 
     # --- land lenses (WorldCover shares) ---
-    for lid, name, icon, emoji, keys, rmp in (("forest", "Forest", "l-forest", "🌳", ["forest"], "forest"),
+    for lid, name, icon, emoji, keys, rmp in (("forest", "Forest (WorldCover satellite)", "l-forest", "🌳", ["forest"], "forest"),
                                               ("farmland", "Farmland", "l-farmland", "🌾", ["crop"], "farmland"),
                                               ("developed", "Built-up", "l-developed", "🏙️", ["developed"], "developed"),
                                               ("wetland", "Wetland & mangrove", "l-forest", "🦩", ["wetland"], "commute")):
@@ -281,7 +279,7 @@ def build():
         lenses.append({"id": lid, "group": "land", "name": name, "icon": icon, "emoji": emoji, "unit": "share of land",
                        "format": "pct", "scale": "linear", "domain": [0, pctl([v for v in vals if v is not None])[1]],
                        "ramp": ramp(rmp), "higher_is": "neutral", "source": "worldcover",
-                       "description": f"Share of the hex's land that ESA WorldCover 2021 classes as {name.lower()}.",
+                       "description": f"Share of the hex's land that ESA WorldCover 2021 classes as {name.split(' (')[0].lower()}.",
                        "values": vals})
     order = {g["id"]: k for k, g in enumerate(GROUPS)}
     lenses.sort(key=lambda l: order[l["group"]])  # stable: keeps each group's own order

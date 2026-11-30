@@ -16,7 +16,7 @@ export const TOPS = { now: "Happening now", places: "Places to see", infra: "Inf
 const I = (id, top, tier, label, icon, members) => ({ id, top, tier, label, icon, members });
 export const ITEMS = [
   // --- happening now ---
-  I("weather", "now", "clean", "Weather", "🌦", ["weather", "wind", "lightning", "regions-weather"]),
+  I("weather", "now", "lively", "Weather", "🌦", ["weather", "wind", "lightning", "regions-weather"]),
   I("air", "now", "lively", "Air quality now", "😷", ["now-aq"]),
   I("hazards", "now", "lively", "Natural hazards", "🌀", ["now-storms", "now-quakes", "nature-fires"]),
   I("traffic", "now", "lively", "Traffic", "🚗", ["traffic", "flows-roads", "street", "people-commute"]),

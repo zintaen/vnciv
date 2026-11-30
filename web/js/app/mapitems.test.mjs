@@ -17,8 +17,8 @@ assert.ok(KEEP.every((k) => ids.includes(k)));
 assert.ok(!members.some((m) => ANALYSIS.includes(m)), "data overlays are not layer members");
 // tiers nest: clean ⊂ lively ⊂ everything (the owner's sets)
 const at = (tier) => ITEMS.filter((x) => x.tier === tier).map((x) => x.id).sort().join();
-assert.equal(at("clean"), "places,rail,rivers,roads,weather,wonders");
-assert.equal(at("lively"), "air,animals,architecture,boats,crops,food,hazards,people,today,traffic,urban");
+assert.equal(at("clean"), "places,rail,rivers,roads,wonders");
+assert.equal(at("lively"), "air,animals,architecture,boats,crops,food,hazards,people,today,traffic,urban,weather");
 assert.ok(ITEMS.filter((x) => x.top === "now").every((x) => ["clean", "lively"].includes(x.tier)), "Lively has all of Happening now");
 // overlay themes: a lens group, a registered source, a resolution, a year (or timeless)
 const groups = new Set(data("lenses.json").groups.map((g) => g.id));

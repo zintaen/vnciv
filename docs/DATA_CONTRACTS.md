@@ -1021,7 +1021,7 @@ the table does not list is its own item (in Hạ tầng, or Hiển thị for gro
 `tier` (per item; members inherit it): the lowest preset that turns it on, `clean` ⊂ `lively` ⊂ `everything`;
 `analysis` = a data overlay shown as a theme (below), never a layer row; `display` = a setting. Military (`KEEP`), the
 Display settings, data overlays, `preset: false` and action rows are never touched by a preset.
-**Presets** (app/api.js `PRESETS`, derived from the tiers; no hand-written lists): "Gọn / Clean" = Thời tiết, Địa danh,
+**Presets** (app/api.js `PRESETS`, derived from the tiers; no hand-written lists): "Gọn / Clean" = Địa danh,
 Kỳ quan, Đường bộ, Đường sắt, Sông ngòi; "Sinh động / Lively" = Clean + all of Đang diễn ra + Ẩm thực, Kiến trúc, Mùa
 vụ, Đô thị; "Toàn cảnh / Everything" = every layer item. **The default state (no `layers=`) is Lively**: a switch's
 default is its tier's (an extension's `default` counts only for settings), so `app.ui.mapPreset()` is "lively" on first

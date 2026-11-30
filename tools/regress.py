@@ -65,8 +65,8 @@ AT = "'#at=3119,7510,5.05'"
 ON = "((id) => __app.ui.mapToggles().find((x) => x.id === id)?.on)"
 # "Show on the map" is items (app/mapitems.js, owner 2026-11-30): one switch per item drives its members. The presets
 # by item (from the owner's spec, not from the code under test); military and the Display settings are never touched.
-CLEAN = ["weather", "places", "wonders", "roads", "rail", "rivers"]
-LIVELY = CLEAN + ["air", "hazards", "traffic", "boats", "people", "animals", "today", "food", "architecture", "crops", "urban"]
+CLEAN = ["places", "wonders", "roads", "rail", "rivers"]
+LIVELY = CLEAN + ["weather", "air", "hazards", "traffic", "boats", "people", "animals", "today", "food", "architecture", "crops", "urban"]
 EVERYTHING = LIVELY + ["relics", "religion", "markets", "festivals", "crafts", "nature", "bridges", "hubs", "gates", "energy", "parks",
                        "hospitals", "universities", "lighthouses", "communes"]
 PRESETS = {"clean": CLEAN, "lively": LIVELY, "everything": EVERYTHING}

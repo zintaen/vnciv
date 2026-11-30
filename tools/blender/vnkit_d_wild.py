@@ -204,9 +204,8 @@ def wild_nordmann(A):
     w_greenshank(A)
 
 
-@asset("wild_flock", "wild", note="Đàn chim lội: 7 small waders (sandpipers, greenshanks) feeding on a 1.6 m mud patch")
+@asset("wild_flock", "wild", note="Đàn chim lội: 7 small waders (sandpipers, greenshanks) feeding (no ground patch: the map is the ground)")
 def wild_flock(A):
-    A.add(cyl(1, 1, 0.02, 14), "#6e604e", M(0, 0.01, 0, 0, 0, 0, 0.8, 1, 0.55))  # wet mud
     sp_s, sp_f = wSub(w_sandpiper), wSub(w_sandpiper, True)
     gs_s, gs_f = wSub(w_greenshank), wSub(w_greenshank, True)
     for b, x, z, yaw in ((sp_f, -0.45, 0.1, 0.3), (sp_s, -0.2, -0.25, 1.2), (sp_f, 0.05, 0.25, -0.4), (gs_s, 0.35, -0.1, 0.6),
@@ -675,9 +674,8 @@ def w_cattle_egret(A, feed=False):
     wEyes(A, 0.022, hy + 0.008, hz + 0.03, 0.006)
 
 
-@asset("wild_egret_flock", "wild", note="Đàn cò: 6 white cattle egrets standing and feeding on a 1.8 m field patch")
+@asset("wild_egret_flock", "wild", note="Đàn cò: 6 white cattle egrets standing and feeding")
 def wild_egret_flock(A):
-    A.add(cyl(1, 1, 0.02, 14), "#7d8a4c", M(0, 0.01, 0, 0, 0, 0, 0.9, 1, 0.65))  # grassy field patch
     st, fd = wSub(w_cattle_egret), wSub(w_cattle_egret, True)
     for b, x, z, yaw in ((st, -0.5, 0.1, 0.3), (fd, -0.1, 0.35, -0.5), (st, 0.3, -0.2, 0.9), (fd, 0.6, 0.2, 2.0),
                          (fd, -0.3, -0.35, 1.4), (st, 0.15, 0.1, -1.2)):

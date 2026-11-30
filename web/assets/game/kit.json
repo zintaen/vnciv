@@ -848,8 +848,8 @@
   },
   "wild": {
    "file": "wild.glb.gz",
-   "bytes": 245661,
-   "glb_bytes": 629748,
+   "bytes": 244563,
+   "glb_bytes": 627400,
    "assets": [
     "wild_sarus_crane",
     "wild_crane_fly",
@@ -24639,19 +24639,19 @@
   "wild_egret_flock": {
    "pack": "wild",
    "size": [
-    1.75,
-    0.47,
-    1.3
+    1.44,
+    0.45,
+    1.03
    ],
    "min": [
-    -0.877,
-    0.0,
-    -0.65
+    -0.584,
+    0.02,
+    -0.432
    ],
-   "verts": 2564,
-   "tris": 1600,
+   "verts": 2508,
+   "tris": 1548,
    "tint": [],
-   "note": "Đàn cò: 6 white cattle egrets standing and feeding on a 1.8 m field patch",
+   "note": "Đàn cò: 6 white cattle egrets standing and feeding",
    "life": {
     "cls": "wildlife",
     "species": null,
@@ -24803,19 +24803,19 @@
   "wild_flock": {
    "pack": "wild",
    "size": [
-    1.56,
-    0.22,
-    1.1
+    1.19,
+    0.2,
+    0.62
    ],
    "min": [
-    -0.78,
-    0.0,
-    -0.55
+    -0.634,
+    0.02,
+    -0.292
    ],
-   "verts": 2882,
-   "tris": 1926,
+   "verts": 2826,
+   "tris": 1874,
    "tint": [],
-   "note": "Đàn chim lội: 7 small waders (sandpipers, greenshanks) feeding on a 1.6 m mud patch",
+   "note": "Đàn chim lội: 7 small waders (sandpipers, greenshanks) feeding (no ground patch: the map is the ground)",
    "life": {
     "cls": "wildlife",
     "species": "sb_sandpiper",
@@ -26015,6 +26015,6 @@
   "boats",
   "animals"
  ],
- "total_bytes": 7605777,
+ "total_bytes": 7604679,
  "lod": "lod.json"
 }

@@ -109,7 +109,7 @@ culture.json, regions.json, livelihood.json, transit.json and vehmix.json naming
 Preview: `blender -b --factory-startup -P tools/blender/vnkit_c_sheet.py -- OUT [id …]`, then
 `uv run --with pillow python tools/culture3d_sheet.py OUT sheet.png`.
 
-## Assets (mirrors kit.json; total 7428 kB)
+## Assets (mirrors kit.json; total 7426 kB)
 
 
 ### `animals` — animals.glb.gz, 24.1 kB (5 assets)
@@ -834,7 +834,7 @@ Preview: `blender -b --factory-startup -P tools/blender/vnkit_c_sheet.py -- OUT 
 | `veh_tractor` | 1.7×2.1×4.1 | 1328 | A+B | máy cày tay kéo rơ moóc (trâu sắt): a two-wheel walking tractor pulling a small wooden trailer with straw and sacks, the farmer in a nón lá seated at its front holding the handlebars; paint A = engine, paint B = farmer |
 | `veh_tractor_field` | 1.1×1.9×3.8 | 1110 | A+B | máy cày tay ngoài ruộng: the walking tractor on iron paddy cage wheels, a plough under the handlebars, the farmer in a nón lá walking behind; paint A = engine, paint B = farmer's shirt |
 
-### `wild` — wild.glb.gz, 239.9 kB (34 assets)
+### `wild` — wild.glb.gz, 238.8 kB (34 assets)
 
 | asset | size x×y×z m | tris | paints | what |
 |---|---|---|---|---|
@@ -842,7 +842,7 @@ Preview: `blender -b --factory-startup -P tools/blender/vnkit_c_sheet.py -- OUT 
 | `wild_crane_fly` | 2.4×0.3×2.0 | 204 | — | Sếu đầu đỏ bay: sarus in flight at ~3 m, wings spread 2.4 m |
 | `wild_sb_sandpiper` | 0.1×0.1×0.1 | 278 | — | Rẽ mỏ thìa: tiny 15 cm sandpiper, winter grey-brown/white, spoon bill |
 | `wild_nordmann` | 0.1×0.2×0.3 | 254 | — | Choắt lớn mỏ vàng: 31 cm grey/white shorebird, yellow legs, upturned bill |
-| `wild_flock` | 1.6×0.2×1.1 | 1926 | — | Đàn chim lội: 7 small waders (sandpipers, greenshanks) feeding on a 1.6 m mud patch |
+| `wild_flock` | 1.2×0.2×0.6 | 1874 | — | Đàn chim lội: 7 small waders (sandpipers, greenshanks) feeding (no ground patch: the map is the ground) |
 | `wild_bf_spoonbill` | 0.2×0.6×0.7 | 302 | — | Cò thìa: white spoonbill, black face and spatulate bill, 0.7 m long |
 | `wild_pelican` | 0.5×1.1×1.3 | 540 | — | Bồ nông chân xám: grey-white pelican, spotted pink bill and pouch, 1.4 m long |
 | `wild_hornbill` | 1.1×1.0×1.1 | 414 | — | Hồng hoàng: black-and-white hornbill, big yellow casque, on a fallen log, 1.2 m long |
@@ -866,7 +866,7 @@ Preview: `blender -b --factory-startup -P tools/blender/vnkit_c_sheet.py -- OUT 
 | `wild_otter` | 0.2×0.3×1.2 | 420 | — | Rái cá lông mũi: dark brown otter, white chin and throat, on a riverbank, 1.1 m |
 | `wild_heron` | 0.2×1.0×0.7 | 402 | — | Diệc xám: grey heron standing, white neck, black eye stripe and plume, 0.95 m |
 | `wild_stork` | 0.3×0.8×0.8 | 380 | — | Cò nhạn (Asian openbill): grey-white stork, black wings/tail, gaping bill, 0.85 m |
-| `wild_egret_flock` | 1.8×0.5×1.3 | 1600 | — | Đàn cò: 6 white cattle egrets standing and feeding on a 1.8 m field patch |
+| `wild_egret_flock` | 1.4×0.5×1.0 | 1548 | — | Đàn cò: 6 white cattle egrets standing and feeding |
 | `wild_swallow_flock` | 1.7×1.3×2.4 | 816 | — | Đàn chim én: 6 barn swallows in flight at 2-4 m (no base; origin on the ground) |
 | `wild_swift_flock` | 2.4×2.0×2.7 | 812 | — | Đàn chim yến: 7 swiftlets in flight at 2-4 m, scythe wings (no base; origin on the ground) |
 | `wild_kite` | 1.4×0.1×0.7 | 164 | — | Diều hâu (black kite) soaring at ~6 m, brown, wings spread 1.45 m, forked tail |

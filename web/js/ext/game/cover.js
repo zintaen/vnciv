@@ -98,11 +98,13 @@ export function createCover(world, stream, { phone = false, half = () => 0, kick
     lod1 = rules?.lod1_m ?? 12;
     if (ready) { GROUND.uCover.value = R(); last = null; if (want) api.update(...want); kick?.(); } // (the player may stand still: no update comes)
   }).catch((e) => console.warn("game: cover", e));
-  const toMap = (x, y) => { const [X, Y] = stream.F.toM(x, y), f = stream.frame; return [f.x + X / M, f.y - Y / M]; };
+  // scene metres → map units (stream.F.toM inlined, one coordinate each: no array per probe, thousands a re-plan)
+  const mX = (x, y) => { const f = stream.F; return stream.frame.x + (f.a * x + f.b * y + f.tx) / M; };
+  const mY = (x, y) => { const f = stream.F; return stream.frame.y - (f.c * x + f.d * y + f.ty) / M; };
   const probe = {
-    cls: (x, y) => stream.classAt(...toMap(x, y)),
+    cls: (x, y) => stream.classAt(mX(x, y), mY(x, y)),
     h: (x, y) => (stream.heightRaw || stream.heightAt)(x, y), // (the tiles' ground: the terraces' steps are added where planted)
-    region: (x, y) => stream.regionAt?.(...toMap(x, y)) ?? null,
+    region: (x, y) => stream.regionAt?.(mX(x, y), mY(x, y)) ?? null,
     // inside the scene square (the diorama's own ground) or on a street tile's road or building: none (4 m cells, memo)
     off: (x, y) => {
       const hf = half(); if (Math.abs(x) < hf && Math.abs(y) < hf) return true;
@@ -151,18 +153,20 @@ export function createCover(world, stream, { phone = false, half = () => 0, kick
     if (!k || !R) return;
     if (tAt && Math.hypot(px - tAt[0], py - tAt[1]) < R / 4 && tAt[2] === stage) return;
     const g = k.steps.grid_m[phone ? "phone" : "desk"], N = Math.ceil((2 * R) / g), P = N + 1, cx = Math.round(px / g) * g, cy = Math.round(py / g) * g;
-    const [mx, my] = toMap(cx, cy), paint = stream.groundPaint?.(mx, my);
+    const paint = stream.groundPaint?.(mX(cx, cy), mY(cx, cy));
     if (!paint) return;
     tAt = [cx, cy, stage];
     const pos = new Float32Array(3 * P * P), col = new Float32Array(3 * P * P), cls = new Uint8Array(N * N), up = new Uint8Array(P * P);
-    const c3 = new Color();
+    const c3 = new Color(), pal = new Float32Array(3 * 256); // (the classes' colours once, not a colour string parsed per vertex)
+    for (let c = 0; c < 256; c++) { c3.set(paint.color(c)); pal[3 * c] = c3.r; pal[3 * c + 1] = c3.g; pal[3 * c + 2] = c3.b; }
     for (let j = 0; j < P; j++) for (let i = 0; i < P; i++) {
       const x = cx - R + i * g, y = cy - R + j * g, v = j * P + i, z = stream.heightRaw(x, y) ?? 0, dz = terraceDz(k, probe, x, y, Math.hypot(x - cx, y - cy), R);
       pos[3 * v] = x; pos[3 * v + 1] = z + dz + 0.05; pos[3 * v + 2] = -y; up[v] = dz > 0.01 ? 1 : 0;
     }
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) cls[j * N + i] = probe.cls(cx - R + (i + 0.5) * g, cy - R + (j + 0.5) * g) ?? 15;
     for (let j = 0; j < P; j++) for (let i = 0; i < P; i++) { // (vertex colour: its cell's class, as the tiles')
-      c3.set(paint.color(cls[Math.min(N - 1, j) * N + Math.min(N - 1, i)])); col.set([c3.r, c3.g, c3.b], 3 * (j * P + i));
+      const c = 3 * cls[Math.min(N - 1, j) * N + Math.min(N - 1, i)], v = 3 * (j * P + i);
+      col[v] = pal[c]; col[v + 1] = pal[c + 1]; col[v + 2] = pal[c + 2];
     }
     const idx = [];
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
@@ -192,8 +196,16 @@ export function createCover(world, stream, { phone = false, half = () => 0, kick
       terraces(px, py);
       rebuild(px, py); // ponytail: a whole re-plan (~2–4k cells) per 3 m; per-chunk caching if it shows in the frame
     },
-    /** A finer ground tile came in (stream.js build): plan again where the player stands (an idle game sends no update). */
-    again() { if (want && ready && !dead) { last = null; tAt = null; api.update(...want); kick?.(); } }, // (and the terraces on the new ground)
+    /** A finer ground tile came in (stream.js build; map units x0, y0, side): plan again where the player stands (an
+     *  idle game sends no update), only when it lies under the plants' or the terraces' ring (a scene switch builds dozens). */
+    again(x0, y0, side) {
+      if (!want || !ready || dead) return;
+      if (side != null) {
+        const px = mX(want[0], want[1]), py = mY(want[0], want[1]), r = (Math.max(R(), tR()) + 50) / M;
+        if (px < x0 - r || px > x0 + side + r || py < y0 - r || py > y0 + side + r) return;
+      }
+      last = null; tAt = null; api.update(...want); kick?.(); // (and the terraces on the new ground)
+    },
     /** A new scene (another frame): re-plan on the next update. */
     reset() { last = null; tAt = null; },
     setStage(s) { if (s && s !== stage) { stage = s; last = null; } },

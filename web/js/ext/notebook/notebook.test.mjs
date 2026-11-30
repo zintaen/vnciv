@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { readExif } from "./exif.js";
 import { memIndex, roadsSince, popTrend, geoidOf, fold } from "./mem.js";
 import { plan, shortest } from "./plan.js";
-import { cleanPlace, cleanPhoto, load, save, empty } from "./store.js";
+import { cleanPlace, cleanPhoto, load, save, empty, importAll } from "./store.js";
 import { encodeCard, decodeCard, canChi, scorer } from "./panel.js";
 
 const J = (f) => JSON.parse(readFileSync(new URL(`../../../data/${f}`, import.meta.url), "utf8"));
@@ -99,4 +99,10 @@ save({ ...empty(), places: [p], food: { "dish-pho": 1, "evil key": 2 }, show: tr
 const back = load(st);
 assert.equal(back.places.length, 1); assert.deepEqual(Object.keys(back.food), ["dish-pho"]); assert.equal(back.show, true);
 mem.set("vnciv-notebook", "{broken"); assert.deepEqual(load(st), empty(), "a broken store starts fresh");
+// an import file is untrusted: only known shapes get in, no prototype keys
+mem.clear();
+const r = await importAll(JSON.parse('{"v":1,"notebook":{"v":1,"places":[{"kind":"lived","label":"A","x":1,"y":2},{"kind":"x"}]},"journal":{"v":1,"photos":[{"src":"javascript:1"}],"items":{"__proto__":{"kind":"dish","name":"p"},"dish-pho":{"kind":"dish","name":"Phở","url":"http://x"},"x":{"kind":"weapon","name":"y"}},"people":{}}}'), st);
+const jj = JSON.parse(mem.get("vnciv-game-journal"));
+assert.deepEqual([r.places, r.items, Object.keys(jj.items).join(), jj.items["dish-pho"].url, jj.photos.length, ({}).kind], [1, 1, "dish-pho", null, 0, undefined]);
+await assert.rejects(importAll({ v: 2 }, st), /not a notebook file/);
 console.log("notebook tests passed");

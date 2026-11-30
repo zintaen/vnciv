@@ -5,7 +5,7 @@
 // Its marks on the map show only while it is open, or everywhere once "Show my places" is ticked inside it.
 // A postcard link (#pc=…) opens a read-only card at that spot; it never touches the reader's own game or notebook.
 import { t, lang } from "../../i18n.js";
-import { esc, int } from "../../format.js";
+import { esc, int, fixed } from "../../format.js";
 import { lonLatToMap } from "../../core/util.js";
 import { lunarDate, vnParts } from "../../core/clock.js";
 import * as S from "./store.js";
@@ -138,7 +138,8 @@ function show(tab) {
   if (!V?.root) return;
   V.tab = TABS.some((x) => x[0] === tab) ? tab : "places";
   for (const b of V.root.querySelectorAll(".nb-tabs [role=tab]")) { const on = b.dataset.tab === V.tab; b.setAttribute("aria-selected", String(on)); b.tabIndex = on ? 0 : -1; }
-  const body = V.root.querySelector(".nb-body");
+  const body = V.root.querySelector(".nb-body"), sw = V.root.querySelector("[data-a=show]");
+  if (sw) sw.checked = nb.show; // (after Delete all or an import)
   body.setAttribute("aria-labelledby", `nb-t-${V.tab}`);
   body.innerHTML = `<p class="nb-muted">${esc(t("Loading…"))}</p>`;
   const tok = (V.tok = {});
@@ -191,7 +192,7 @@ async function since(el, p) {
     rows.push(r.length ? `🛣️ ${esc(t("Expressways opened within 25 km since {y}:", { y }))} ${r.slice(0, 6).map((x) => `${esc(x.name || t("unnamed section"))} (${x.year})`).join(", ")}` : `🛣️ ${esc(t("No expressway opened within 25 km since {y} (OpenStreetMap, opening years from OSM, Wikidata and Wikipedia).", { y }))}`);
   }
   const prov = p.old ? m?.resolve(p.old)?.old.province : p.unit ? m?.formerProvinceOf(p.unit) : null, gid = prov && geoidOf(counties, prov), tr = gid && popTrend(tl, gid, y);
-  if (tr) { const d = (tr.to[1] - tr.from[1]) / tr.from[1]; rows.push(`👥 ${esc(t("Population of {province}: {a} in {y0}, {b} in {y1} ({d})", { province: prov.replace(/^(Tỉnh|Thành phố) /, ""), a: int(tr.from[1]), y0: tr.from[0], b: int(tr.to[1]), y1: tr.to[0], d: `${d >= 0 ? "+" : ""}${(d * 100).toFixed(1).replace(".", lang === "en" ? "." : ",")}%` }))} <span class="nb-muted">(${esc(t("NSO, former province; published from 2010"))})</span>`); }
+  if (tr) { const d = (tr.to[1] - tr.from[1]) / tr.from[1]; rows.push(`👥 ${esc(t("Population of {province}: {a} in {y0}, {b} in {y1} ({d})", { province: prov.replace(/^(Tỉnh|Thành phố) /, ""), a: int(tr.from[1]), y0: tr.from[0], b: int(tr.to[1]), y1: tr.to[0], d: `${d >= 0 ? "+" : ""}${fixed(d * 100, 1)}%` }))} <span class="nb-muted">(${esc(t("NSO, former province; published from 2010"))})</span>`); }
   const u = p.unit && m?.unit(p.unit);
   if (u?.population) rows.push(`🏘️ ${esc(t("{unit} today: {n} people on {a} km² (2025)", { unit: m.newName(u), n: int(u.population), a: int(u.area_km2) }))}`);
   el.innerHTML = rows.length ? `<ul class="nb-list">${rows.map((r) => `<li>${r}</li>`).join("")}</ul>` : `<p class="nb-muted">${esc(t("Nothing in the atlas's data for this place and year."))}</p>`;
@@ -295,7 +296,7 @@ const linkOf = (c) => { const u = new URL(location.href); u.hash = `pc=${encodeC
 function wxText(w) {
   if (!w) return t("Weather: not recorded");
   const sky = w.mm >= 0.5 ? "🌧️" : w.cloud >= 60 ? "☁️" : w.cloud >= 25 ? "⛅" : "☀️";
-  return `${sky} ${Math.round(w.t)}°C${w.mm >= 0.1 ? ` · ${t("rain {mm} mm/h", { mm: w.mm.toFixed(1) })}` : ""} · ${t("live GFS model then")}`;
+  return `${sky} ${Math.round(w.t)}°C${w.mm >= 0.1 ? ` · ${t("rain {mm} mm/h", { mm: fixed(w.mm, 1) })}` : ""} · ${t("live GFS model then")}`;
 }
 /** The postcard: photo (or the place's name when it is a link's card), stamp, solar + lunar postmark, weather, note. */
 export function drawCard(cv, c, im) {

@@ -4,7 +4,7 @@
 // and time kept as fields). The game's journal (game/journal.js, "vnciv-game-journal") is the journey trail's source.
 // Export = one JSON file of all three; import checks every field (the file is untrusted); delete all clears all three
 // (the character and passport stamps stay: they are the game save, 🎮 › Account deletes them).
-import { STORE as JOURNAL, loadJ, saveJ } from "../game/journal.js";
+import { STORE as JOURNAL, loadJ, saveJ, photoOk, MAX_PHOTOS as J_PHOTOS, KINDS as JKINDS } from "../game/journal.js";
 
 export const KEY = "vnciv-notebook", DB = "vnciv-notebook", MAX_PLACES = 200, MAX_PHOTOS = 100, NOTE_MAX = 140;
 const KINDS = ["born", "lived", "visited"];
@@ -83,17 +83,17 @@ export async function importAll(o, st = globalThis.localStorage) {
   let items = 0;
   if (o.journal && typeof o.journal === "object") {
     const j = loadJ(st), src = { getItem: () => JSON.stringify(o.journal) }, inj = loadJ(src); // (loadJ shapes it)
-    for (const [k, v] of Object.entries(inj.items)) if (!j.items[k] && v && typeof v.name === "string") { j.items[k] = { ...v, name: v.name.slice(0, 80), url: /^https:\/\//.test(v.url || "") ? v.url : null }; items++; }
-    for (const [k, v] of Object.entries(inj.people)) if (!j.people[k] && v && typeof v.name === "string") j.people[k] = { name: v.name.slice(0, 40), province: str(v.province, 8), city: str(v.city, 40), at: num(v.at) };
-    for (const p of inj.photos) if (JPEG.test(p?.src || "") && !j.photos.some((q) => q.at === p.at)) j.photos.push(p);
-    j.photos.sort((a, b) => a.at - b.at);
+    for (const [k, v] of Object.entries(inj.items)) if (!Object.hasOwn(j.items, k) && /^(?!__proto__$)[\w:.-]{1,120}$/.test(k) && v && typeof v.name === "string" && JKINDS[v.kind]) { j.items[k] = { kind: v.kind, name: v.name.slice(0, 80), url: /^https:\/\//.test(v.url || "") ? v.url : null, city: str(v.city, 40), at: num(v.at) ?? Date.now(), place: /^[a-z]+:[\w:.,-]{1,120}$/.test(v.place || "") ? v.place : null }; items++; }
+    for (const [k, v] of Object.entries(inj.people)) if (!Object.hasOwn(j.people, k) && /^(?!__proto__$)[\w:.-]{1,80}$/.test(k) && v && typeof v.name === "string") j.people[k] = { name: v.name.slice(0, 40), province: str(v.province, 8), city: str(v.city, 40), at: num(v.at) };
+    for (const p of inj.photos.map(photoOk).filter(Boolean)) if (!j.photos.some((q) => q.at === p.at)) j.photos.push(p);
+    j.photos = j.photos.sort((a, b) => a.at - b.at).slice(-J_PHOTOS);
     saveJ(st, j);
   }
   let n = 0;
   for (const p of (Array.isArray(o.photos) ? o.photos : []).slice(0, MAX_PHOTOS)) {
     const c = cleanPhoto(p);
     if (!c) continue;
-    const { src, ...rest } = c, blob = await (await fetch(src)).blob();
+    const { src, ...rest } = c, blob = new Blob([Uint8Array.from(atob(src.slice(src.indexOf(",") + 1)), (ch) => ch.charCodeAt(0))], { type: "image/jpeg" }); // (no fetch: the CSP refuses data: URLs)
     await putPhoto({ ...rest, blob }); n++;
   }
   return { places: inc.places.length, photos: n, items };

@@ -26,10 +26,12 @@ export async function hang(s, C) {
     const pic = new Mesh(new PlaneGeometry(w, h), new MeshBasicMaterial({ map: tex }));
     const frame = new Mesh(new BoxGeometry(w + 0.24, h + 0.24, 0.08), wood);
     const post = new Mesh(new CylinderGeometry(0.06, 0.06, 1.4, 8), wood);
-    pic.position.set(0, 1.4 + h / 2, 0.05); frame.position.set(0, 1.4 + h / 2, 0); post.position.set(0, 0.7, -0.06);
-    g.add(post, frame, pic);
+    const back = new Mesh(pic.geometry, pic.material); // (the same picture on the back: seen from either side)
+    pic.position.set(0, 1.4 + h / 2, 0.05); back.position.set(0, 1.4 + h / 2, -0.05); back.rotation.y = Math.PI;
+    frame.position.set(0, 1.4 + h / 2, 0); post.position.set(0, 0.7, 0);
+    g.add(post, frame, pic, back);
     g.position.set(x, ground, -y);
-    g.rotation.y = Math.atan2(-x, y); // facing the scene's centre, where walks start
+    g.rotation.y = Math.atan2(-x, y); // facing the scene's centre
     g.userData.myPhoto = p.id;
     s.world.scene.add(g); made.push(g);
   }
@@ -39,7 +41,7 @@ export async function hang(s, C) {
 export function drop(s) {
   const m = s.myPhotos;
   if (!m) return;
-  for (const g of m.made) { g.removeFromParent(); g.traverse((o) => { o.geometry?.dispose(); if (o.material !== m.wood) { o.material?.map?.dispose(); o.material?.dispose(); } }); }
+  for (const g of m.made) { g.removeFromParent(); g.traverse((o) => { o.geometry?.dispose(); if (o.material !== m.wood) { o.material?.map?.dispose(); o.material?.dispose(); } }); } // (the shared back twice: dispose is idempotent)
   m.wood.dispose();
   s.myPhotos = null;
 }

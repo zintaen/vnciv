@@ -10,6 +10,7 @@ const MODULES = ["./basemap/index.js", "./intro/index.js", "./cityView/index.js"
   "./environment/index.js", "./society/index.js", "./motion/index.js", "./traffic/index.js", "./flows/index.js",
   "./daynight/index.js", "./tour/index.js",
   "./geo/index.js", "./islands2d/index.js", "./living/index.js", "./atmos/index.js", "./land/index.js", "./now/index.js", "./sky/index.js", "./world/index.js", "./street/index.js", "./people/index.js", "./regions/index.js", "./wildlife/index.js",
+  "./flora/index.js", "./sacred/index.js", "./livelihood/index.js", "./nature/index.js", // N1–N4: switches only; code and data load when one is on
   // timeline and story wait for their data (timeline.json ~340 kB gzipped, history, ...), holding back every install
   // after them: so after the map's own art (ambient, day–night, weather, live layers), and before story / analysis /
   // borders, whose links set the timeline's year

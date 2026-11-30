@@ -330,10 +330,13 @@ export function clipFor(id, name) {
   return s?.alias?.[name] || name;
 }
 
+/** m/s (reference size): the walk → run switch. A brisk walk to here (the player's 2.5 m/s walks: 3D-4; walk clip
+ * 1.4 m/s → ≤ 2.3 ×, the stride still reads as a walk), a run above. */
+export const WALK_MAX = 3.2;
 /** idle / walk / run for a speed in m/s (the character's scale applied) and the timeScale that keeps feet planted. */
 export function gaitClip(id, speed) {
   const s = L.m.characters[id], v = Math.abs(speed) / s.scale;
-  const base = v < 0.15 ? "idle" : v < 2.3 ? "walk" : "run", name = clipFor(id, base), c = L.m.clips[name];
+  const base = v < 0.15 ? "idle" : v < WALK_MAX ? "walk" : "run", name = clipFor(id, base), c = L.m.clips[name];
   return { name, timeScale: c.speed ? Math.min(3, Math.max(0.4, v / c.speed)) : 1 };
 }
 

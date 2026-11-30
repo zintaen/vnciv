@@ -13,8 +13,9 @@ const put = (k, v) => { try { localStorage.setItem(k, v); } catch { /* private m
 const MAX = 0.5; // master ceiling at volume 1
 const TICK = 250, FADE = 0.6;
 
-export function createSound({ state }) {
-  // state() → {C, x, y, hour, vehicle, speed, rain?, wind?, thunder?} or null (no scene yet)
+export function createSound({ state, onChange = () => {} }) {
+  // state() → {C, x, y, hour, vehicle, speed, rain?, wind?, thunder?} or null (no scene yet); onChange() whenever `live`
+  // may have changed (the speaker button reads it: this object is the one source of truth for on / off)
   let on = get(KEY, "off") === "on", vol = Math.min(1, Math.max(0, +get(VOL, 0.6))), ac = null, master = null, beds = null, noise = null;
   let gainK = 1, timer = 0, armed = false, fcache = null, fkey = null, weather = {};
   const rec = {}; // id → {buf (AudioBuffer), g (GainNode, beds only)}: the recordings that loaded
@@ -115,13 +116,20 @@ export function createSound({ state }) {
       if (r > 0.01 && rnd() < r / 60 * TICK / 1000) (rec[k] ? play(k, now + rnd() * 0.2, Math.min(1, 0.3 + r / 6)) : SHOT[k]?.(now + rnd() * 0.2, Math.min(1, 0.3 + r / 6)));
     }
   }
-  function gesture() {
-    if (!on) return;
+  // Any press while the switch is on may start audio. pointerup / click / touchend too: a touch's pointerdown is no user
+  // activation (HTML spec), so on a phone only those may resume the context (iOS Safari never resumes it from a timer).
+  // The speaker button itself ([data-sound-switch]) is not a gesture here: its click is set(), which reads `live` as it
+  // was before the press (else a restored "on" was started by the press's pointerdown and switched off by its click).
+  function gesture(e) {
+    if (!on || e?.target?.closest?.("[data-sound-switch]")) return;
+    const was = armed;
     armed = true;
     if (!ac) { if (!build()) return; loadRecordings(); }
     tick();
+    if (!was) onChange();
   }
-  for (const ev of ["pointerdown", "keydown"]) addEventListener(ev, gesture, { capture: true, passive: true });
+  const EVS = ["pointerdown", "pointerup", "keydown", "touchend", "click"];
+  for (const ev of EVS) addEventListener(ev, gesture, { capture: true, passive: true });
   document.addEventListener("visibilitychange", tick);
 
   function run() { clearInterval(timer); if (on) timer = setInterval(tick, TICK); tick(); }
@@ -130,13 +138,17 @@ export function createSound({ state }) {
     get on() { return on; },
     get volume() { return vol; },
     get playing() { return !!ac && ac.state === "running" && audible(); },
-    /** The switch (a click is a gesture: audio may start now). */
-    set(v) { on = !!v; put(KEY, on ? "on" : "off"); run(); if (on && navigator.userActivation?.isActive) gesture(); },
+    /** On and started by a gesture: what the speaker button shows (a restored "on" waits for a first press, silent). */
+    get live() { return on && armed; },
+    /** The switch, only ever called from a press (the speaker button), so it is the gesture that starts audio. */
+    set(v) { on = !!v; put(KEY, on ? "on" : "off"); if (on) gesture(); run(); onChange(); },
+    /** The speaker button: what it shows (live) flips. */
+    toggle() { this.set(!this.live); return this.live; },
     setVolume(v) { vol = Math.min(1, Math.max(0, +v || 0)); put(VOL, String(vol)); tick(); },
     /** A temporary multiplier (e.g. 0.3 in a sacred hall, playlife): never stored, 1 = as the volume says. */
     setGain(k) { gainK = Math.min(1, Math.max(0, +k || 0)); tick(); },
     /** Weather from outside: {rain 0..1, wind 0..1, thunder bool}. The game has no weather of its own yet. */
     setWeather(w) { weather = w || {}; },
-    dispose() { clearInterval(timer); removeEventListener("pointerdown", gesture, true); removeEventListener("keydown", gesture, true); document.removeEventListener("visibilitychange", tick); try { ac?.close(); } catch { /* already closed */ } ac = null; },
+    dispose() { clearInterval(timer); for (const ev of EVS) removeEventListener(ev, gesture, true); document.removeEventListener("visibilitychange", tick); try { ac?.close(); } catch { /* already closed */ } ac = null; },
   };
 }

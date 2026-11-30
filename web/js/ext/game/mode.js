@@ -27,12 +27,12 @@ const GREETS = ["Hello!", "Nice to meet you!", "Where are you from?", "Beautiful
 const KIND = { attraction: "Tourist attraction", museum: "Museum", monument: "Monument", memorial: "Memorial", place_of_worship: "Place of worship", landmark: "Landmark", university: "University" };
 const RULE = { world_heritage: "World Heritage site", national_park: "National park", research_university: "National or regional university", landmark: "Landmark", special_national_relic: "Special national relic" };
 const GENS = [1950, 1960, 1970, 1980, 1990, 2000, 2010];
-const FRAME_MS = 1000 / 30; // (G5d: WALK 1.4 / RUN 3.8 m/s, live.js: the gait clips' speeds, feet planted)
+const FRAME_MS = 1000 / 30; // (live.js WALK 2.5 / RUN 5 m/s; the gait follows the speed, feet planted)
 const M_UNIT = 200; // metres per atlas map unit
 // the motorbike ban on expressways: Law 36/2024/QH15 on road traffic order and safety, Article 25(3) (in force 2025-01-01)
 const wrapA = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const GFX = "vnciv-game-gfx"; // this browser's graphics choice: "auto" (the default), "real" or "clean" (look/tier.js readPref; old "fx"/"plain" map onto it)
-const soundSaved = () => { try { return localStorage.getItem("vnciv-game-sound") === "on"; } catch { return false; } };
+const volSaved = () => { try { return Math.min(1, Math.max(0, +(localStorage.getItem("vnciv-game-volume") ?? 0.6))); } catch { return 0.6; } };
 const gfxGet = () => { try { return localStorage.getItem(GFX) || "auto"; } catch { return "auto"; } };
 const store = () => { try { return localStorage; } catch { return null; } };
 /** Whether the kit is built from its LOD1 models (assets.js setLite; phones then never download a pack's LOD0): the ⚙️
@@ -94,7 +94,7 @@ class Session {
           <button type="button" class="gm-btn" data-act="photo" title="${esc(t("Take a photo (C)"))}" aria-label="${esc(t("Take a photo"))}">📸</button>
           <button type="button" class="gm-btn" data-act="char" data-opens="game-char" title="${esc(t("Your character"))}">🧑 <span>${esc(t("Character"))}</span></button>
           <button type="button" class="gm-btn" data-act="account" data-opens="game-account" title="${esc(t("Account (optional)"))}">🔑 <span>${esc(t("Account"))}</span></button>
-          <button type="button" class="gm-btn" data-act="sound" title="${esc(t("Ambient sound (off by default)"))}" aria-label="${esc(t("Ambient sound"))}" aria-pressed="false">🔇</button>
+          <button type="button" class="gm-btn" data-act="sound" data-sound-switch title="${esc(t("Ambient sound (off by default)"))}" aria-label="${esc(t("Ambient sound"))}" aria-pressed="false">🔇</button>
           <button type="button" class="gm-btn" data-act="settings" data-opens="game-settings" title="${esc(t("Settings: graphics"))}" aria-label="${esc(t("Settings"))}">⚙️</button>
         </div>
       </div>
@@ -134,7 +134,7 @@ class Session {
     import("./journey.js").then((m) => { if (S === this) this.journey = m.attach(this); }).catch((err) => console.warn("game: journey.js", err));
     // --- G5d: locals, traffic and vehicles (./live.js), culture topics (G5e), the travel journal (./journal.js) ---
     this.live = createLive(this);
-    if (soundSaved()) this.loadSound(); // (it was on last time: it still waits for a first gesture before any sound)
+    this.loadSound(); // (16 kB, so the speaker's click finds it ready and starts audio inside that click: iOS; a saved "on" still waits for a press)
     this.live.init(this.lookCode()); // (enter() swaps in the rigged figure once it has loaded; the player's own LOD0 first)
     import("./npc/culture-topics.js").then((m) => { if (S === this) this.uninstallCulture = m.installCultureTopics(m.loadCulture()); }).catch((err) => console.warn("game: culture", err));
     import("./journal.js").then((m) => { if (S !== this) return; this.journal = m.attach(this); const st = document.createElement("style"); st.textContent = m.CSS; this.el.appendChild(st); }).catch((err) => console.warn("game: journal.js", err));
@@ -458,13 +458,14 @@ class Session {
     let s = null, g;
     if (this.cruise) g = this.cruiseStep(dt);
     else if (car) { // G5d: driving (drive/vehicle.js): forward / back = gas / brake then reverse, left / right = steer
-      if (!this.arriving) for (const e of this.live.drive(dt, touchInput({ stickX: ix, gas: Math.max(0, iy), brake: Math.max(0, -iy), honk: k.has("honk") }))) if (e.type === "honk") this.bubble("me", "📯");
+      if (!this.arriving) for (const e of this.live.drive(dt, touchInput({ stickX: ix, gas: Math.max(0, iy), brake: Math.max(0, -iy), honk: k.has("honk"), boost: k.has("run") }))) if (e.type === "honk") this.bubble("me", "📯");
       this.px = car.st.x; this.py = car.st.y; this.ph = toYaw(car.st.h);
-      if (Math.abs(car.st.v) > 2) this.yaw += wrapA(this.ph - this.yaw) * Math.min(1, dt * 1.5); // the camera swings in behind
+      if (Math.abs(car.st.v) > 2) this.yaw += wrapA(this.ph - this.yaw) * Math.min(1, dt * 3); // the camera swings in behind (~0.3 s)
       g = this.world.ground(this.px, this.py);
       this.speedHud(car.st);
     } else {
       if (!this.arriving) s = L.step(this.px, this.py, [ix, iy], this.yaw, run ? RUN : WALK, dt, this.C.half_m);
+      if (s && iy > 0 && ix) this.yaw += wrapA(s[2] - this.yaw) * Math.min(1, dt * 2); // forward + a side: the view turns with the walk (keys alone can steer)
       if (s) { // buildings block the way: slide along a wall, or stop (and still turn)
         [this.px, this.py] = L.slide(this.px, this.py, s[0], s[1], this.world.block.hit);
         this.ph = s[2];
@@ -533,14 +534,14 @@ class Session {
       s.center.y = Math.min(3, Math.max(0.5, 1 - (y - this.topPx) / h)); // anchor nearer its top: the label hangs below the point
     }
   }
-  /** C12 ambient sound (sound.js, loaded on first use; CC0 recordings with a synthesised fallback, off by default, starts only after a gesture). */
-  async loadSound() {
-    if (this.snd) return this.snd;
-    const m = await import("./sound.js");
-    if (S !== this) return null;
-    this.snd = m.createSound({ state: () => this.soundState() });
-    this.soundBtn();
-    return this.snd;
+  /** C12 ambient sound (sound.js, loaded as the mode opens; CC0 recordings with a synthesised fallback, off by default, starts only after a gesture). */
+  loadSound() { // (one promise: a click before the module arrived must not make a second, never-disposed mixer)
+    return this.sndP ||= import("./sound.js").then((m) => {
+      if (S !== this) return null;
+      this.snd = m.createSound({ state: () => this.soundState(), onChange: () => this.soundBtn() });
+      this.soundBtn();
+      return this.snd;
+    }).catch((err) => { console.warn("game: sound.js", err); return null; });
   }
   soundState() {
     if (!this.C) return null;
@@ -549,12 +550,10 @@ class Session {
     const hour = this.hour ?? vnHour(clockNow());
     return { C: this.C, x: this.px, y: this.py, hour, vehicle, speed: car ? Math.abs(car.st.v) : r ? 25 : 0 };
   }
-  soundBtn() { const b = this.$("[data-act=sound]"), on = !!this.snd?.on; if (b) { b.textContent = on ? "🔊" : "🔇"; b.setAttribute("aria-pressed", String(on)); } }
-  async toggleSound() {
-    const s = await this.loadSound();
-    if (!s) return;
-    s.set(!s.on); this.soundBtn();
-    this.toast(s.on ? t("Ambient sound on") : t("Ambient sound off"));
+  soundBtn() { const b = this.$("[data-act=sound]"), on = !!this.snd?.live; if (b) { b.textContent = on ? "🔊" : "🔇"; b.setAttribute("aria-pressed", String(on)); } }
+  toggleSound() {
+    const go = (s) => s && this.toast(s.toggle() ? t("Ambient sound on") : t("Ambient sound off"));
+    return this.snd ? go(this.snd) : this.loadSound().then(go); // (synchronous once loaded: the click is the gesture)
   }
   /** Graphics: Tự động / Chân thực / Nhẹ (look/shade.js), kept in this browser; ambient sound volume. */
   settingsDialog() {
@@ -565,7 +564,7 @@ class Session {
         <fieldset class="gm-fs" style="border:0;margin:0;padding:0;display:grid;grid-template-columns:1fr;gap:4px"><legend style="padding:0;margin-bottom:2px">${esc(t("Graphics"))}</legend>
         ${opt("auto", t("Automatic (by this device)"))}${opt("real", t("Realistic"))}${opt("clean", t("Light"))}</fieldset>
         <p class="gm-muted gm-look">${esc(t("Realistic: lifelike materials, soft shadows, sky light and reflections. Light: the same city, simpler lighting, for slower devices."))}${now ? ` ${esc(t("Now: {look}", { look: now.tier === "real" ? t("Realistic") : t("Light") }))}` : ""}</p>
-        <label class="gm-check">${esc(t("Ambient sound volume"))} <input type="range" name="vol" min="0" max="1" step="0.05" value="${this.snd?.volume ?? 0.6}"></label>
+        <label class="gm-check">${esc(t("Ambient sound volume"))} <input type="range" name="vol" min="0" max="1" step="0.05" value="${this.snd?.volume ?? volSaved()}"></label>
         <p class="gm-muted">${esc(t("Ambient sound: CC0 recordings from Freesound, made in your browser where none fits. Off by default; use the speaker button."))}</p>
         <div class="gm-row"><button type="button" class="gm-btn" data-act="close-dialog">${esc(t("Close"))}</button></div>
       </form>`, "input[name=gfx]:checked");
@@ -1001,7 +1000,7 @@ class Session {
     this.stop();
     this.dropPreview();
     clearTimeout(this.dayT);
-    this.snd?.dispose(); this.snd = null;
+    this.snd?.dispose(); this.snd = this.sndP = null;
     this.room?.close();
     this.topRO?.disconnect();
     removeEventListener("keydown", this.onKey, true); removeEventListener("keyup", this.onKey, true);

@@ -22,7 +22,9 @@ import { makePersona } from "./npc/persona.js";
 import { decodeLook, LOOK } from "./logic.js";
 import { hashStr as hash } from "../../core/util.js";
 
-export const WALK = 1.4, RUN = 3.8; // m/s: the gait clips' own speeds (chars/CHARS.md: feet stay planted)
+// m/s: a brisk city walk and a run (3D-4: 1.4 / 3.8, the clips' own speeds, felt slow at a block a minute); the figure
+// keeps its feet planted at any speed (chars.js gaitClip: the clip and its timeScale follow the speed given)
+export const WALK = 2.5, RUN = 5;
 const PAINTS = ["#c0392b", "#e6b422", "#2e86c1", "#1e8449", "#f5f0e6", "#7d3c98", "#e67e22", "#d9667a", "#6d8f6a", "#3f7cc0"];
 const TROU = ["#2f3a4f", "#3b4f74", "#24242a", "#f5f0e6", "#6b5a45", "#2a2622"];
 

@@ -56,7 +56,7 @@ def stage(src):
     """Patch the staged copy of web/js so esbuild can split it (the source keeps its dev-friendly form)."""
     p = src / "ext/index.js"
     s = p.read_text()
-    m = re.search(r"const MODULES = \[(.*?)\];", s, re.S)
+    m = re.search(r"export const MODULES = \[(.*?)\];", (src / "ext/list.js").read_text(), re.S)  # (generated: tools/regen.py)
     specs = [x for x in re.findall(r'"(\./[^"]+)"', m.group(1)) if (p.parent / x).exists()]
     cases = "".join(f'\n    case "{x}": return import("{x}");' for x in specs)
     s = sub_once(s, "import(spec)", "__ext(spec)", "ext/index.js")

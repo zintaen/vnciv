@@ -1,0 +1,227 @@
+"""Browser regression suite: re-checks bugs fixed in earlier audit rounds (hash links, Back/Forward, docks, Esc order,
+focus return, the journeys, share captions, idle frames, ...). Each check is a short Playwright journey that ends in
+one JS assertion; any page error or console error/warning also fails it.
+
+    uv run --with playwright python tools/regress.py             # every check, against http://127.0.0.1:8765/
+    uv run --with playwright python tools/regress.py back esc    # only checks whose name contains "back" or "esc"
+    REGRESS_BASE=http://127.0.0.1:8766/ uv run --with playwright python tools/regress.py
+
+If nothing answers at REGRESS_BASE, the suite serves web/ itself on a free local port. Needs Playwright's Chromium
+(`uv run --with playwright playwright install chromium` once). Takes a few minutes; exits 1 if any check fails.
+Not run in CI (CI has no browser).
+
+The checks live in tools/regress/checks/<NNN>_<feature>.py, one file per feature, each a CHECKS list (run in file-name
+order); the helpers they share (READY, CLOCK, idle(), overlaps(), sweep(), …) are in tools/regress/common.py. A new
+feature adds its own checks file and edits nothing else.
+
+A check is a dict: name, url (query + hash after the base), vp (w, h), optional phone / reduced / slow (paths served
+`delay` s late by a local slow server, default 1.5) / init (a script run before the page's own) /
+ready (the load condition, default READY), steps, and expect (a JS expression that must be truthy at the end). Steps:
+("wait", ms) ("js", expr) ("key", key) ("click", selector) ("focus", selector) ("until", expr) ("settle",) ("goto", url) ("reload",)
+("save", name, expr) (expect reads it as S.name) ("fast",) (stop slowing) ("resize", w, h) ("mouse", x, y)
+("download", selector) (file name in window.__dl). Or name, cmd ([script, args…]): a tool run as `python script BASE
+args…` that fails the check with a non-zero exit (the phone heap budget, tools/perf_heap.py).
+"""
+import http.server
+import importlib.util
+import json
+import os
+import sys
+import threading
+import time
+import urllib.request
+from pathlib import Path
+
+from regress.common import BASE, READY, SETTLED, WEATHER, WEATHER_FIXTURE, WEB  # noqa: F401
+
+CHECKS_DIR = Path(__file__).resolve().parent / "checks"
+
+
+def checks(folder=CHECKS_DIR):
+    """Every check, from each checks/*.py file's CHECKS in file-name order (a feature adds its own file)."""
+    out = []
+    for f in sorted(folder.glob("*.py")):
+        spec = importlib.util.spec_from_file_location(f"regress.checks.{f.stem}", f)
+        m = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(m)
+        out += m.CHECKS
+    return out
+
+
+def serve_if_needed():
+    global BASE
+    try:  # a server that answers is used only when it serves this checkout's web/ (another worktree's server on the
+        # same port tested the wrong code: a "failure" of a check that this tree passes)
+        if urllib.request.urlopen(BASE + "js/ext/index.js", timeout=5).read() == (WEB / "js/ext/index.js").read_bytes():
+            return
+        print("the server at", BASE, "serves another tree; serving this one")
+    except OSError:
+        pass
+    BASE = slow_base()  # with nothing slowed it is a plain static server
+    print("serving web/ at", BASE)
+
+
+class Server(http.server.ThreadingHTTPServer):
+    request_queue_size = 256  # the default 5 resets connections when the page asks for its ~100 modules at once
+    daemon_threads = True
+
+
+class SlowHandler(http.server.SimpleHTTPRequestHandler):
+    """Serves web/, answering paths that end with one of SLOW's keys that many seconds late (in its own thread, so the
+    page and the checks keep running meanwhile: a slow network for one file)."""
+    SLOW = {}
+
+    def __init__(self, *a, **kw):
+        super().__init__(*a, directory=str(WEB), **kw)
+
+    def log_message(self, *a):
+        pass
+
+    def do_GET(self):
+        path = self.path.split("?")[0]
+        delay = max((d for k, d in self.SLOW.items() if path.endswith(k)), default=0)
+        if delay:
+            time.sleep(delay)
+        super().do_GET()
+
+
+_slow_base = None
+
+
+def slow_base():
+    global _slow_base
+    if not _slow_base:
+        # with byte ranges (pipeline serve's handler): the detailed grid and the role-play scenes read PMTiles archives
+        sys.path.insert(0, str(WEB.parent))
+        from pipeline.__main__ import _range_handler
+        handler = type("SlowRangeHandler", (SlowHandler, _range_handler()), {})
+        srv = Server(("127.0.0.1", 0), handler)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        _slow_base = f"http://127.0.0.1:{srv.server_address[1]}/"
+    return _slow_base
+
+
+def run(browser, c):
+    w, h = c.get("vp", (1440, 900))
+    opts = dict(viewport={"width": w, "height": h}, bypass_csp=True)
+    if c.get("phone"):
+        opts.update(has_touch=True, is_mobile=True, device_scale_factor=3)
+    if c.get("reduced"):
+        opts["reduced_motion"] = "reduce"
+    ctx = browser.new_context(**opts, accept_downloads=True)
+    # The weather layer is on by default: serve the GFS fixture instead of the live bucket (deterministic, offline-safe).
+    ctx.route(WEATHER, lambda r: r.fulfill(path=str(WEATHER_FIXTURE), headers={"Access-Control-Allow-Origin": "*", "Content-Type": "application/json"}))
+    # live feeds a check fixes (name → doc: the bucket's quakes.json, storms.json …), served instead of the bucket
+    for name, doc in (c.get("feeds") or {}).items():
+        body = json.dumps(doc(time.time()) if callable(doc) else doc)
+        ctx.route(WEATHER.replace("now.json", name), (lambda b: lambda r: r.fulfill(body=b, headers={"Access-Control-Allow-Origin": "*", "Content-Type": "application/json"}))(body))
+    saved = {}
+    try:
+        pg = ctx.new_page()
+        errs = []
+        pg.on("pageerror", lambda e: errs.append(f"pageerror: {e}"))
+        # (Chromium's software GL prints "GL Driver Message … GPU stall due to ReadPixels" for any WebGL page it
+        # composites headless: a driver performance note, not a page error)
+        pg.on("console", lambda m: errs.append(f"console {m.type}: {m.text}") if m.type in ("error", "warning") and "GL Driver Message" not in m.text else None)
+        logs = []  # (an expect's `|| (console.log(…), false)`: the failing values, printed with the failure)
+        pg.on("console", lambda m: logs.append(m.text[:2000]) if m.type == "log" else None)
+        base = BASE
+        if c.get("slow"):
+            SlowHandler.SLOW = {k: c.get("delay", 1.5) for k in c["slow"]}
+            base = slow_base()
+        if c.get("init"):
+            pg.add_init_script(c["init"])
+
+        def goto(u):
+            pg.goto(base + u)
+            pg.wait_for_function(c.get("ready", READY), timeout=60000)
+            pg.wait_for_timeout(1500)
+
+        goto(c.get("url", ""))
+        for step in c.get("steps", []):
+            kind, arg = step[0], (step[1] if len(step) > 1 else None)
+            if kind == "wait":
+                pg.wait_for_timeout(arg)
+            elif kind == "js":
+                pg.evaluate(arg)
+            elif kind == "key":
+                pg.keyboard.press(arg)
+                pg.wait_for_timeout(250)
+            elif kind == "click":
+                pg.click(arg)
+                pg.wait_for_timeout(250)
+            elif kind == "focus":
+                pg.focus(arg)
+            elif kind == "until":  # ("until", expr[, ms])
+                pg.wait_for_function(arg, timeout=step[2] if len(step) > 2 else 15000)
+            elif kind == "settle":
+                pg.wait_for_function(SETTLED, timeout=15000)
+                pg.wait_for_timeout(900)
+            elif kind == "goto":  # a real load, even when only the hash differs
+                pg.goto("about:blank")
+                goto(arg)
+            elif kind == "save":  # ("save", name, expr): keep a value across reloads; expect sees it as S.name
+                saved[arg] = pg.evaluate(step[2])
+            elif kind == "fast":  # stop slowing the extension files (for a reference load)
+                SlowHandler.SLOW = {}
+            elif kind == "reload":
+                pg.reload()
+                pg.wait_for_function(READY, timeout=60000)
+                pg.wait_for_timeout(1500)
+            elif kind == "mouse":  # ("mouse", x, y): move the real pointer
+                pg.mouse.move(arg, step[2])
+                pg.wait_for_timeout(100)
+            elif kind == "resize":
+                pg.set_viewport_size({"width": arg, "height": step[2]})
+                pg.wait_for_timeout(1500)
+            elif kind == "download":  # click a selector that downloads a file; its name goes to window.__dl
+                with pg.expect_download() as d:
+                    pg.click(arg)
+                pg.evaluate("(f) => { window.__dl = f; }", d.value.suggested_filename)
+            else:
+                raise ValueError(f"unknown step {kind}")
+        ok = pg.evaluate(f"(S) => ({c['expect']})", saved)
+        if not ok:
+            return f"expect false: {c['expect'][:160]}" + (f"\n     saved: {saved}" if saved else "") + "".join(f"\n     log: {x}" for x in logs[-3:])
+        if errs:
+            return "console: " + " | ".join(errs[:3])
+        return None
+    finally:
+        ctx.close()
+
+
+def run_cmd(c):
+    """A check that is its own script (cmd: [path, args…], run with BASE first): fails on a non-zero exit, with its last line."""
+    import subprocess
+    r = subprocess.run([sys.executable, str(WEB.parent / c["cmd"][0]), BASE, *c["cmd"][1:]], capture_output=True, text=True, timeout=1800)
+    return None if r.returncode == 0 else ((r.stdout + r.stderr).strip().splitlines() or [f"exit {r.returncode}"])[-1][:300]
+
+
+def main():
+    sys.path.insert(0, str(WEB.parent))
+    from pipeline.build import pack
+    pack.ensure()  # the page loads lenses_index.json + lens/<id>.json, made from lenses.json
+    serve_if_needed()
+    sel = [a.lower() for a in sys.argv[1:]]
+    todo = [c for c in checks() if not sel or any(s in c["name"].lower() for s in sel)]
+    fails = []
+    t0 = time.time()
+    from playwright.sync_api import sync_playwright
+    with sync_playwright() as p:
+        browser = p.chromium.launch()
+        for c in todo:
+            t = time.time()
+            try:
+                err = run_cmd(c) if c.get("cmd") else run(browser, c)
+            except Exception as e:  # a timeout or a selector that no longer exists
+                err = f"{type(e).__name__}: {str(e).splitlines()[0][:200]}"
+            if err:
+                fails.append(c["name"])
+            print(f"{'FAIL' if err else 'PASS'} {c['name']} ({time.time() - t:.1f}s)" + (f"\n     {err}" if err else ""))
+        browser.close()
+    print(f"\n{len(todo) - len(fails)}/{len(todo)} passed in {time.time() - t0:.0f}s" + (f"; failed: {', '.join(fails)}" if fails else ""))
+    sys.exit(1 if fails or not todo else 0)
+
+
+if __name__ == "__main__":
+    main()

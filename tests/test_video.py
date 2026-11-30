@@ -16,7 +16,7 @@ class VideoTest(unittest.TestCase):
         self.assertEqual(out.returncode, 0, out.stderr)
 
     def test_wiring(self):
-        self.assertIn('"./video/index.js"', (ROOT / "web/js/ext/index.js").read_text())
+        self.assertIn('"./video/index.js"', (ROOT / "web/js/ext/list.js").read_text())
         self.assertIn('"vi-video": videoDict', "".join((ROOT / "web/js/i18n" / f).read_text() for f in ("vi-core.js", "vi-more.js")))
         # the muxer ships with the site (web/dev is dropped from the deploy), and the dev trailer uses the same file
         self.assertFalse((ROOT / "web/dev/trailer/mp4.js").exists())

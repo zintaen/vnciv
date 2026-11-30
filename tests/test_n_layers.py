@@ -26,7 +26,7 @@ class NLayersTest(unittest.TestCase):
         self.node(ROOT / "tests/n_strings.mjs")
 
     def test_lazy_and_off(self):
-        idx = (EXT / "index.js").read_text()
+        idx = (EXT / "list.js").read_text()  # (generated from the manifests: tools/regen.py)
         for m in MODS:
             with self.subTest(m=m):
                 self.assertIn(f'"./{m}/index.js"', idx)

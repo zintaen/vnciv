@@ -14,7 +14,7 @@ class GuideTest(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
 
     def test_wired(self):
-        self.assertIn('"./guide/index.js"', (ROOT / "web/js/ext/index.js").read_text())
+        self.assertIn('"./guide/index.js"', (ROOT / "web/js/ext/list.js").read_text())
         self.assertIn('"vi-guide": guideDict', "".join((ROOT / "web/js/i18n" / f).read_text() for f in ("vi-core.js", "vi-more.js")))
         # photos only for Vietnam's land and sea (audit round 15)
         self.assertIn("=== FOREIGN", (ROOT / "web/js/ext/explore/photos.js").read_text())

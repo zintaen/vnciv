@@ -9,6 +9,15 @@ the bytes live in the private R2 bucket vnciv-raw (never the public vnciv-tiles)
     uv run python tools/store.py pull [source|path ...] [--to DIR]   # restore (default: in place)
     uv run python tools/store.py gc --keep N [--dry-run]             # drop objects of all but the newest 1+N vintages
 
+Large lazy web binaries (the site's sprite sheets, ground textures, big kit packs: WEB_MIN and up, never fetched before a
+first frame) go to the public tiles CDN under content-hash names, listed in data/web-assets.json (committed: path →
+sha256, bytes, name). The site keeps its paths: `pull --web` puts each file in place from the CDN (CI and a fresh clone).
+    uv run python tools/store.py web-scan              # refresh data/web-assets.json from the tracked files
+    uv run python tools/store.py web-push --dry-run    # the exact uploads (file, size, hash name, destination)
+    uv run python tools/store.py web-push              # owner: upload them (wrangler login or CLOUDFLARE_API_TOKEN)
+    uv run python tools/store.py web-verify            # every CDN copy answers with the manifest's hash
+    uv run python tools/store.py pull --web            # fetch missing or changed ones (a match is left alone)
+
 Bucket layout: objects/<sha[:2]>/<sha> (".pK" suffixes when split into 256 MiB parts, wrangler's limit is 300 MiB),
 index.json ({sha: [bytes, stored bytes, encoding, parts]} plus the list of snapshots), snapshots/<UTC time>.json
 (the manifest at each push: the vintages gc chooses from). Identical files are stored once; renames cost nothing.
@@ -437,6 +446,107 @@ def status(be, root: Path = ROOT):
           f"({stored / FREE_TIER:.0%} of the 10 GB free tier), {len(idx['snapshots'])} snapshots")
 
 
+# ---------------------------------------------------------------------------------------------------- web binaries
+
+WEB_MANIFEST = "data/web-assets.json"
+WEB_BUCKET, WEB_PREFIX, WEB_CDN = "vnciv-tiles", "assets/", "https://tiles.atlasvn.online/assets/"
+WEB_MIN = 200 << 10  # bytes: smaller files stay in git
+WEB_KINDS = (".webp", ".png", ".jpg", ".ktx2", ".glb.gz", ".wasm")
+WEB_TYPES = {".webp": "image/webp", ".png": "image/png", ".jpg": "image/jpeg", ".ktx2": "image/ktx2",
+             ".glb.gz": "application/gzip", ".wasm": "application/wasm"}
+IMMUTABLE = "public, max-age=31536000, immutable"
+
+
+def web_kind(rel: str) -> str | None:
+    return next((k for k in WEB_KINDS if rel.endswith(k)), None)
+
+
+def web_scan(root: Path = ROOT, files=None) -> dict:
+    """data/web-assets.json from the tracked web/assets binaries of WEB_MIN and more (all lazy: tests/
+    test_payload_budget.py caps any file fetched before a first frame at 200 kB)."""
+    if files is None:
+        out = subprocess.run(["git", "ls-files", "-z", "web/assets"], cwd=root, capture_output=True, check=True).stdout
+        files = [f for f in out.decode().split("\0") if f]
+    old = load_web(root).get("files", {})
+    man = {}
+    for rel in sorted(files):
+        p = root / rel
+        if web_kind(rel) and p.is_file() and not p.is_symlink() and p.stat().st_size >= WEB_MIN:
+            sha = sha256_file(p)
+            man[rel] = {"sha256": sha, "bytes": p.stat().st_size, "name": sha[:20] + web_kind(rel)}
+    for rel, e in old.items():  # (a file that left git for the CDN stays listed: pull --web brings it back)
+        if rel not in man and not (root / rel).exists():
+            man[rel] = e
+    doc = {"rule": f"web binaries of {WEB_MIN >> 10} kB and more, lazy only; served from {WEB_CDN}<name> "
+                   "(bucket " + WEB_BUCKET + ", immutable); tools/store.py pull --web puts them at their paths",
+           "cdn": WEB_CDN, "files": man}
+    (root / WEB_MANIFEST).write_text(json.dumps(doc, indent=1) + "\n")
+    return doc
+
+
+def load_web(root: Path = ROOT) -> dict:
+    p = root / WEB_MANIFEST
+    return json.loads(p.read_text()) if p.exists() else {}
+
+
+def web_push_cmds(root: Path = ROOT) -> list[tuple[str, dict, list[str]]]:
+    return [(rel, e, WRANGLER + ["r2", "object", "put", f"{WEB_BUCKET}/{WEB_PREFIX}{e['name']}", "--file", rel,
+                                 "--content-type", WEB_TYPES[web_kind(rel)], "--cache-control", IMMUTABLE, "--remote"])
+            for rel, e in load_web(root).get("files", {}).items()]
+
+
+def web_push(root: Path = ROOT, dry=True):
+    cmds = web_push_cmds(root)
+    total = sum(e["bytes"] for _, e, _ in cmds)
+    print(f"{len(cmds)} files, {total / (1 << 20):.1f} MB → {WEB_CDN}")
+    for rel, e, cmd in cmds:
+        print(f"{rel}\t{e['bytes']}\t{e['name']}\t{WEB_CDN}{e['name']}")
+        if not dry:
+            if sha256_file(root / rel) != e["sha256"]:
+                sys.exit(f"{rel} changed since web-scan; run web-scan first")
+            subprocess.run(cmd, cwd=root, check=True)
+    if dry:
+        print("\n# the commands (run from the repository root):")
+        print("\n".join(" ".join(f"'{a}'" if " " in a else a for a in cmd) for _, _, cmd in cmds))
+
+
+def fetch(url: str) -> bytes | None:
+    try:
+        with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "vnciv-store"}), timeout=60) as r:
+            return r.read()
+    except urllib.error.HTTPError as e:
+        if e.code == 404:
+            return None
+        raise
+
+
+def web_verify(root: Path = ROOT) -> list[str]:
+    man = load_web(root)
+    bad = []
+    for rel, e in man.get("files", {}).items():
+        b = fetch(man["cdn"] + e["name"])
+        if b is None or hashlib.sha256(b).hexdigest() != e["sha256"]:
+            bad.append(f"{rel}: {'missing on' if b is None else 'wrong bytes at'} {man['cdn']}{e['name']}")
+    return bad
+
+
+def web_pull(root: Path = ROOT, get=fetch) -> int:
+    """Put every listed web binary in place; a local file with the right hash is left alone (no network)."""
+    man, n = load_web(root), 0
+    for rel, e in man.get("files", {}).items():
+        p = root / rel
+        if p.is_file() and p.stat().st_size == e["bytes"] and sha256_file(p) == e["sha256"]:
+            continue
+        b = get(man["cdn"] + e["name"])
+        if b is None or hashlib.sha256(b).hexdigest() != e["sha256"]:
+            sys.exit(f"pull --web: {rel}: the CDN copy {man['cdn']}{e['name']} is {'missing' if b is None else 'different'}")
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_bytes(b)
+        n += 1
+    print(f"pull --web: {n} fetched, {len(man.get('files', {})) - n} already in place")
+    return n
+
+
 def main(argv):
     if not argv or argv[0] in ("-h", "--help"):
         sys.exit(__doc__)
@@ -449,6 +559,16 @@ def main(argv):
         sys.exit(1 if bad else 0)
     elif cmd == "push":
         push(backend())
+    elif cmd == "web-scan":
+        print(f"{len(web_scan()['files'])} files in {WEB_MANIFEST}")
+    elif cmd == "web-push":
+        web_push(dry="--dry-run" in args)
+    elif cmd == "web-verify":
+        bad = web_verify()
+        print("\n".join(bad) or "every CDN copy matches")
+        sys.exit(1 if bad else 0)
+    elif cmd == "pull" and "--web" in args:
+        web_pull()
     elif cmd == "pull":
         dest = None
         if "--to" in args:

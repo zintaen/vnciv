@@ -22,15 +22,26 @@ Read [ARCHITECTURE.md](ARCHITECTURE.md) and the relevant parts of [DATA_CONTRACT
 ## Isolation
 
 - New code goes in new files: `pipeline/sources_<s>.py`, `pipeline/build/ext_<s>*.py` (with `build()`),
-  `web/data/<s>*.json`, `web/js/ext/<s>/index.js` (`install(app)`), `tests/test_<s>.py`, `web/js/i18n/vi-<s>.js`,
-  `tools/i18n/vi-data-<s>.json`.
-- Shared files (`main.js`, `app/**`, `ui/**`, `index.html`, `style.css`, `ext/index.js`, `i18n/vi.js`): minimal edits,
+  `web/data/<s>*.json`, `web/js/ext/<s>/index.js` (`install(app)`) + `web/js/ext/<s>/manifest.json` (`order`, `late`,
+  `budget`), `tests/test_<s>.py`, `web/js/i18n/vi-<s>.js`, `tools/i18n/vi-data-<s>.json`,
+  `tools/regress/checks/<NNN>_<s>.py`. ARCHITECTURE "Seams" lists what each one feeds.
+- Shared files (`main.js`, `app/**`, `ui/**`, `index.html`, `style.css`, `ext/index.js`, `tools/regen.py`): minimal edits,
   re-read right before editing. Use the app API (`registerStaticLayer`, `app.ui.addMapToggle`, `app.loadData`,
   `app.layout.add`, `app.motion.register`) instead of editing the shell.
 - Lenses: append to `lenses.json` from your own builder; never change other lenses.
 - Rebuild only your builders: `uv run python -m pipeline build <yours>`. Never a bare `build` or `build world`.
   If you rebuild `lenses`, rerun every `ext_*` builder, then `disasters indicators catalog`.
 - Big downloads go to `data/raw/big/` (gitignored); tiles and keys are never committed.
+
+## Generated files
+
+`ext/list.js`, `i18n/vi.js`, `vi-more.js`, `vi-data.js`, `vi-data-more.js`, `sources.json`, `data-licences.json`, the
+entity catalog's domain files and `index.json`, the schema tables in DATA_CONTRACTS, CHANGELOG and ROADMAP's merge table are
+generated: edit their sources, never them. They are committed with `merge=ours` (`.gitattributes`; once per clone:
+`git config merge.ours.driver true`, else git shows an ordinary conflict). After every merge: `uv run python
+tools/regen.py` and `python3 tools/changelog.py`, then commit; CI runs `tools/regen.py --check` and fails on a stale one.
+Large lazy binaries (≥ 200 kB) are listed in `data/web-assets.json` (`tools/store.py web-scan`); CI and a fresh clone
+restore them with `python3 tools/store.py pull --web`; only the owner uploads (`web-push`).
 
 ## Streams, worktrees and merges
 
@@ -43,12 +54,18 @@ Read [ARCHITECTURE.md](ARCHITECTURE.md) and the relevant parts of [DATA_CONTRACT
    must skip there. Commit the regenerated `vi-data.js`.
 5. Push, then watch the Actions run (test → build → deploy) to green.
 
+Ops rules (seams): each stream merges `origin/main` at least daily; its brief declares the modules it owns; the merge
+queue rejects an edit to a core file (world loop, systems registry, rules index, `ext/index.js`, `tools/regen.py`)
+without a stated reason in the commit message. The tree scan for symlinks and absolute paths is a CI check
+(`tests/test_repo_hygiene.py`).
+
 ## i18n
 
 - Vietnamese is the default, English with `?lang=en`. Every visible string through `t()` with its translation in your
   `vi-<stream>.js`. Natural Vietnamese with diacritics; place names unchanged.
+- A new dictionary is its own `web/js/i18n/vi-<stream>.js`; `python3 tools/i18n/gen.py` adds it to vi-more.js and vi.js.
 - Data strings shown in the UI: `tools/i18n/vi-data-<stream>.json`, then `python3 tools/i18n/gen.py` must end
-  "untranslated 0". `node tools/i18n/check_dups.mjs` must exit 0 (two files may not translate a key differently).
+  "untranslated 0" (CI fails its own step otherwise). `node tools/i18n/check_dups.mjs` must exit 0 (two files may not translate a key differently).
 - Numbers via `web/js/format.js`; escape data in `innerHTML` with `esc()`; colours as hex.
 
 ## Verification checklist

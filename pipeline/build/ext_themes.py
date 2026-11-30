@@ -2,8 +2,8 @@
 
 * People (63 former provinces): life expectancy, crude birth rate, total fertility, net migration (NSO Statistical
   Yearbook 2025, 2025 preliminary) and the ageing index (NSO 2024 intercensal survey, 1 April 2024).
-* Economy (63): fishery output and travel turnover (yearbook 2025).
-* Hazards (63): deaths and missing in storms, floods and landslides 1989-2010 (DesInventar, CCFSC records).
+* Agriculture & fisheries / Culture & tourism (63): fishery output and travel turnover (yearbook 2025).
+* Environment & hazards (63): deaths and missing in storms, floods and landslides 1989-2010 (DesInventar, CCFSC records).
 * Land (per hex): mean elevation and mean slope (ETOPO1). Environment (per hex): PM2.5 2024 (SatPM2.5 V6.GL.03).
 
 Province figures: every hex takes the value of its former province (world.json `county`), as ext_society does.
@@ -46,7 +46,7 @@ DI_YEARS = (1989, 2010)  # the inventory's continuous run; its single 2019 recor
 DI_NAMES = {"Hà Tây": "Hà Nội", "Lao Cai": "Lào Cai", "Đăk Lăk": "Đắk Lắk", "Đăk Nông": "Đắk Nông"}
 PM_NC = RAW / "satpm_v6gl03" / "V6GL03.CNNPM25.AS.202401-202412.nc"
 ARCMIN_M = 1852.0  # one arc-minute of latitude, metres
-GROUP_ENV = {"id": "environment", "name": "Environment & climate"}
+GROUP_ENV = {"id": "environment", "name": "Environment & hazards"}
 
 RULES = {
     "hexes": "Each hex shows the figure of its former province (before 1 July 2025).",
@@ -227,19 +227,19 @@ def build():
              f"In-migrants minus out-migrants per 1,000 residents, 2025 ({prel}). Negative: more people left than "
              "arrived.", per_hex(yb25("net_migration_rate")),
              note="Moves within a former province are not counted. " + hexes),
-        lens("fishery_production", "economy", "Fisheries", "l-wave", "🐟", "tonnes of fish and seafood", "int",
+        lens("fishery_production", "agriculture", "Fisheries", "l-wave", "🐟", "tonnes of fish and seafood", "int",
              "bachelors", "neutral", "nso_yearbook", "2025",
              f"Fishery production, 2025: capture fisheries (sea and inland) plus aquaculture, tonnes ({prel}, table p.649-650).",
              per_hex(yb25("fishery_production"), round), scale="log",
              note=hexes),
-        lens("tourism_travel_turnover", "economy", "Travel turnover", "l-amenities", "🧭", "travel-agency turnover, $",
+        lens("tourism_travel_turnover", "culture", "Travel turnover", "l-amenities", "🧭", "travel-agency turnover, $",
              "usd", "broadband", "neutral", "nso_yearbook", "2025",
              f"Turnover of travel agencies and tour operators, 2025, current prices ({prel}, table p.714-715), "
              f"converted at the World Bank {max(fx)} rate ({usd_rate:,.0f} VND per $).",
              per_hex(tour, lambda v: round(v * 1e9 / usd_rate)), scale="log",
              note="Tour sales, not visitor numbers or hotel revenue (NSO publishes neither by province). Bắc Kạn's "
                   "2025 cell is blank in the yearbook. " + hexes),
-        lens("disaster_deaths", "hazards", "Storm & flood deaths", "l-disasters", "🌊", "dead and missing, 1989–2010",
+        lens("disaster_deaths", "environment", "Storm & flood deaths", "l-disasters", "🌊", "dead and missing, 1989–2010",
              "int", "disasters", "bad", "desinventar_vnm", "1989–2010",
              f"People killed or missing in storms, floods, flash floods and landslides, {DI_YEARS[0]}-{DI_YEARS[1]}, "
              f"summed over {n_rec} DesInventar records (Viet Nam's flood and storm control committee, CCFSC), by the 63 "

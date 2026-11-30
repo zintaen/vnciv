@@ -12,7 +12,7 @@ import sys  # noqa: E402
 sys.path.insert(0, str(ROOT / "tools"))
 import live_nature as L  # noqa: E402
 from pipeline import sources  # noqa: E402
-from pipeline.build.ext_nature import reef_grid, sea_place  # noqa: E402
+from pipeline.build.ext_nature import reef_grid  # noqa: E402
 
 CSV = """latitude,longitude,bright_ti4,scan,track,acq_date,acq_time,satellite,confidence,version,bright_ti5,frp,daynight
 21.1,105.2,330.1,0.4,0.5,2026-11-28,0612,N20,nominal,2.0NRT,290.1,3.456,D
@@ -59,7 +59,7 @@ class Nature(unittest.TestCase):
         self.assertAlmostEqual(g[(109.2, 12.2)]["seagrass"], 0.1)
 
     def test_sources(self):
-        for sid in ("nasa_firms_viirs", "allen_coral_atlas", "vnl_v2_zenodo", "satpm_v6gl03_monthly", "usgs_comcat_history"):
+        for sid in ("nasa_firms_viirs", "allen_coral_atlas", "vnl_v2_zenodo", "satpm_v6gl03_monthly"):
             s = sources.BY_ID[sid]
             for k in ("title", "publisher", "homepage", "license", "description", "used_for"):
                 self.assertTrue(s[k], (sid, k))
@@ -77,21 +77,21 @@ class Nature(unittest.TestCase):
         out = subprocess.run(["node", "web/js/ext/nature/nature.test.mjs"], cwd=ROOT, capture_output=True, text=True)
         self.assertEqual(out.returncode, 0, out.stderr)
 
-    def test_sea_place(self):
-        self.assertEqual(sea_place("South China Sea"), ("East Sea (Biển Đông)", "Biển Đông"))
-        self.assertEqual(sea_place("120 km NNE of South China Sea"),
-                         ("120 km NNE of East Sea (Biển Đông)", "120 km về phía Bắc Đông Bắc của Biển Đông"))
-        self.assertEqual(sea_place("7 km S of Huanggang, China"), ("7 km S of Huanggang, China", None))
-        for p in (ROOT / "web/data").glob("nature_*.json"):
-            self.assertNotIn("South China Sea", p.read_text(), p.name)
+    def test_present_first(self):
+        """Owner 2026-11-30: the earthquakes since 1900 are gone (the live 30 days stay) and night lights keep 2024 only."""
+        self.assertFalse((ROOT / "web/data/nature_quakes.json").exists())
+        self.assertNotIn("usgs_comcat_history", {s["id"] for s in sources.SOURCES})
+        lights = json.loads((ROOT / "web/data/nature_lights.json").read_text())
+        self.assertEqual(lights["years"], [2024])
+        self.assertNotIn("v2014", lights)
 
     def test_i18n(self):
         tr = json.loads((ROOT / "tools/i18n/vi-data-nature.json").read_text())
         strings = []
         for s in sources.SOURCES:
-            if s["id"] in ("nasa_firms_viirs", "allen_coral_atlas", "vnl_v2_zenodo", "satpm_v6gl03_monthly", "usgs_comcat_history"):
+            if s["id"] in ("nasa_firms_viirs", "allen_coral_atlas", "vnl_v2_zenodo", "satpm_v6gl03_monthly"):
                 strings += [s["title"], s["publisher"], s["license"], s["description"], *s["used_for"]]
-        for name in ("nature_lights", "nature_air", "nature_quakes", "nature_reefs"):
+        for name in ("nature_lights", "nature_air", "nature_reefs"):
             p = ROOT / "web/data" / f"{name}.json"
             if p.exists():
                 strings += json.loads(p.read_text())["rules"].values()

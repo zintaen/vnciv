@@ -13,6 +13,7 @@ import { icon } from "../ui/icon.js";
 import { hasIcon } from "../icons.js";
 import { esc } from "../format.js";
 import { t as tr } from "../i18n.js";
+import { ITEMS, TOPS as ITEM_TOPS, TIERS, KEEP, ANALYSIS } from "./mapitems.js";
 
 // The phone layout (bottom sheets, the dock row, no minimap): narrow screens, and landscape phones (short and not
 // wide). css/*.css and the extensions' styles use the same media query; desktop-only rules use its negation
@@ -654,69 +655,59 @@ const MENU_DEFAULT = { "btn-video": "share", "btn-data-m": "data", "btn-minimap"
 // --- map layer toggles -------------------------------------------------------------------------------------------
 
 /**
- * app.ui.addMapToggle({id, label, icon, get() → bool, set(on), title?, default?, group?, groupLabel?}) → remove function
- *   A switch for a map layer, listed under "Show on the map" in the "Map" panel (the one dock button that also picks
- *   the colouring theme, ui/lenses.js), so any number of layers fits on a phone. `icon` is an icons.js id or a short
- *   text / emoji. `group` puts it under a section header (GROUPS below, in that order; an unknown id gets its own
- *   section after them, headed by `groupLabel` (already translated) or t(group); toggles without a group go last).
- *   `set(on)` is yours: flip your layer's state (its visible()/sig() then change and the static map
- *   re-renders; main also calls app.requestDraw()). `default` is the state when the URL says nothing (defaults to
- *   get() at the time of adding).
- *   The URL hash key `layers` lists the toggles that are on (`#layers=roads,rail,military`; `layers=none` = all
- *   off) and is written only while some toggle differs from its default; a toggle added after the page loaded is
- *   set from the current hash right away. Calling it again with the same id replaces the toggle.
- *   `hash: false`: a preference, not a layer (the Effects switch): never in the hash, not counted on the button.
- *   `preset: false`: the Clean / Lively / Everything presets leave it alone (colour-blind palette, high contrast).
- *   group "display" holds settings, not layers (Effects, sound, day–night, living tiles, palette, language): it is the
- *   panel's last section (in DISPLAY_ORDER), never counted on the Map button, and presets never touch it.
+ * app.ui.addMapToggle({id, label, icon, get() → bool, set(on), title?, default?, group?, tier?, …}) → remove function
+ *   A switch for a map layer. Extensions register their own switches (internal ids); the reader sees ITEMS
+ *   (app/mapitems.js): one switch per item that drives all its members, under "Show on the map" in the "Map" panel
+ *   (ui/lenses.js), in four sections (Happening now, Places to see, Infrastructure, Display). A switch the table does
+ *   not list is its own item (in Infrastructure, or Display for group "display") and declares `tier` (clean | lively |
+ *   everything | analysis | display; else Everything, with a warning: tests/test_mapia.py). New kinds of things join an
+ *   item through the entity catalog (mapitems.js DOMAIN_ITEMS), never as a new switch.
+ *   `set(on)` is yours: flip your layer's state (its visible()/sig() then change and the static map re-renders; main
+ *   also calls app.requestDraw()). The default state is the Lively preset (the tier decides; `default` only counts for
+ *   Display settings and switches the presets skip).
+ *   The URL hash key `layers` lists the items that are on (`#layers=roads,rail,military`; `layers=none` = all off),
+ *   written only while some switch differs from its default; an old id (a member's, e.g. `relics`) turns its whole item
+ *   on; only item ids are written. A toggle added after the page loaded is set from the current hash right away.
+ *   `hash: false`: a preference, not a layer (the Effects switch): never in the hash. Members of a merged Display item
+ *   (Lively effects) are preferences too.
+ *   `preset: false`: the Clean / Lively / Everything presets leave it alone. Tiers analysis and display, KEEP
+ *   (military) and action rows are never touched by a preset either.
  *   `options: [{value, label}]` makes it a radio row instead of a switch (a setting with more than two states, such as
  *   the palette): get() → the current value, set(value); never in the hash.
  *   `nature: "measured" | "modelled" | "illustrative"` (+ `natureNote`): what the layer shows (app/provenance.js);
- *   every layer declares it (tests/test_licence.py); the panel shows a badge for modelled and illustrative ones.
- *   `action: true` makes it a button row that opens a panel (a switch never opens one, round 16 #18): a click calls
- *   set(!get()); get() → whether its panel is open (shown as pressed). Never in the hash, never counted, presets skip it.
- * app.ui.setMapToggle(id, on) → bool       switch one from code, as the panel would (false if no such toggle)
- * app.ui.mapToggles() → [{id, label, on}]   for debugging and tests
+ *   every layer declares it (tests/test_licence.py); an item shows the weakest of its members' badges.
+ *   `action: true` makes it a button row that opens a panel: a click calls set(!get()); get() → whether its panel is
+ *   open. Never in the hash, never counted, presets skip it.
+ *   Tier "analysis" switches (mapitems.js THEMES_ON_MAP: commune density, the detailed grid, night lights …) are not
+ *   listed with the layers: the Data themes pick them, one theme at a time.
+ * app.ui.setMapToggle(id, on) → bool       switch one member from code (an item id: the whole item); false if unknown
+ * app.ui.setMapItem(id, on) → bool         switch a whole item (a member id: its item)
+ * app.ui.mapToggles() → [{id, label, on, item, tier}]   every registered switch (members), for code and tests
+ * app.ui.mapItems() → [{id, label, on, tier, top, members}]   the items as the panel shows them (analysis ones too)
  * app.ui.mapPreset() → "clean" | "lively" | "everything" | null    the preset the switches match (PRESETS below)
  *
  * opts: {hash: {register, update, value}, onChange()}. The returned object also has sections() (what the panel
- * draws: [{id, label, items: [{id, label, icon, title, on, hash}]}]), flip(id), applyPreset(id), preset() and onList(fn)
- * (the list or a state changed: the panel re-renders).
+ * draws: [{id, label, items: [{id, label, icon, title, on, nature, members}]}]), flip(id), applyPreset(id), preset(),
+ * items(), count() and onList(fn) (the list or a state changed: the panel re-renders).
  */
-// Sections of "Show on the map", in display order: id → header label (English, translated with t()).
-export const GROUPS = { display: "Display", transport: "Transport", energy: "Energy", geography: "Geography", nature: "Nature", culture: "Culture",
-  history: "History", everyday: "Everyday places", living: "Living map", economy: "Industrial parks", weather: "Weather", places: "Place names", military: "Military" };
-
-// Presets at the top of "Show on the map" (Anh, 2026-11-28): each lists the layers it turns on; every other layer goes
-// off, except military, which a preset never touches, and the Effects preference. Lively is the default set (no layers=
-// in the URL). Preferences such as Living tiles (hash: false) follow a preset but are not compared to tell which one is
-// on, so a reloaded Clean link (Living tiles back on) still shows Clean.
-// The panel's three layer tiers (Anh, 2026-11-30; the third, Data themes, is the lens list in ui/lenses.js). NOW_IDS are the
-// live / now layers, pulled out of whatever group registered them into one flat "now" section; every other toggle goes
-// by its group: TOP_OF (unlisted groups and ungrouped toggles → "other"). Subgroups, ids and presets are unchanged.
-export const TOPS = { now: "Happening now", places: "Places to see", other: "Other" };
-export const NOW_IDS = ["now-aq", "now-quakes", "now-storms", "nature-quakes", "nature-fires", "nature-air", "weather", "wind", "lightning", "regions-weather",
-  "traffic", "flows-roads", "flows-water", "flows-ports"];
-const TOP_OF = { nature: "places", culture: "places", history: "places", everyday: "places", geography: "places", places: "places", economy: "places", living: "places" };
-export const PRESET_KEEP = ["military", "motion"];
-// The Display settings, in this order in the panel (others registered in "display" follow).
-export const DISPLAY_ORDER = ["motion", "atmos-sound", "daynight", "hexlife", "palette"];
-const LIVELY = ["roads", "rail", "hubs", "rivers", "wonders", "places", "traffic", "ambient", "trees", "homes", "seasons", "boats", "tet", "weather", "wind", "lightning", "street",
-  // phase I "the whole country alive" (flows, land, people); land-farms stays for Everything (small, mostly illustrative)
-  "flows-roads", "flows-water", "flows-ports", "land-industry", "land-power", "land-canopy", "land-mist", "land-water",
-  "people-markets", "people-fields", "people-commute", "people-lamps", "people-birds", "people-festivals", "people-exercise"];
-export const PRESETS = [
-  { id: "clean", label: "Clean", on: ["roads", "rail", "rivers", "places"] },
-  { id: "lively", label: "Lively", on: LIVELY },
-  { id: "everything", label: "Everything", on: [...LIVELY, "peaks", "passes", "lakes", "gates", "parks", "crafts", "festivals", "battles", "relics",
-    "worship", "hospitals", "universities", "markets", "beaches", "reserves", "metro", "bridges", "communes", "land-farms", "wildlife"] },
-];
+export const TOPS = ITEM_TOPS;
+const LAYER_TIERS = ["clean", "lively", "everything"];
+const rank = (tier) => (TIERS.includes(tier) ? TIERS.indexOf(tier) : TIERS.indexOf("everything"));
+// Presets at the top of "Show on the map" (owner, 2026-11-30): derived from the items' tiers (clean ⊂ lively ⊂
+// everything); `on` lists the member switches each turns on. Every other layer goes off, except KEEP (military).
+// Lively is the default state (no layers= in the URL).
+export const PRESETS = [["clean", "Clean"], ["lively", "Lively"], ["everything", "Everything"]].map(([id, label]) => ({ id, label,
+  on: ITEMS.filter((it) => LAYER_TIERS.includes(it.tier) && rank(it.tier) <= rank(id) && !KEEP.includes(it.id)).flatMap((it) => it.members) }));
+// Ids the map no longer has (owner, 2026-11-30, present-first: the earthquakes since 1900): dropped from a link.
+const GONE = new Set(["nature-quakes"]);
 
 export function createMapToggles({ hash, onChange }) {
-  const toggles = new Map(); // id → {id, label, icon, title, group, groupLabel, get, set, def}
+  const toggles = new Map(); // id → {id, label, icon, title, group, get, set, def, item, tier, keep, hash, …}
   const listeners = new Set();
-  // The ids the URL asked for (a Set), or null when the URL has no layers= key. Ids of toggles that are not
-  // registered yet (an extension still loading) stay in the hash until their toggle arrives.
+  const itemById = new Map(ITEMS.map((it) => [it.id, it]));
+  const itemOfMember = new Map(ITEMS.flatMap((it) => it.members.map((m) => [m, it])));
+  // The item ids the URL asked for (a Set), or null when the URL has no layers= key. Ids whose switches are not
+  // registered yet (an extension still loading) stay in the hash until they arrive.
   let wanted = null;
 
   const isOn = (t) => {
@@ -737,61 +728,79 @@ export function createMapToggles({ hash, onChange }) {
     try { t.set(!!on); } catch (err) { console.error(`map toggle "${t.id}" set() failed`, err); }
   };
   const render = () => listeners.forEach((fn) => { try { fn(); } catch (err) { console.error("map toggles listener failed", err); } });
+  const membersOf = (it) => it.members.map((m) => toggles.get(m)).filter(Boolean);
+  const itemOn = (it) => membersOf(it).some(isOn);
+  /** The registered items: the table's order, then switches the table does not list, in registration order. */
+  const items = () => [...new Set([...toggles.values()].map((t) => t.item))]
+    .sort((a, b) => (itemById.has(a.id) ? ITEMS.indexOf(a) : 1e6) - (itemById.has(b.id) ? ITEMS.indexOf(b) : 1e6));
+  const itemOf = (id) => itemById.get(id) || itemOfMember.get(id) || toggles.get(id)?.item || null;
+  const toItem = (id) => itemOf(id)?.id ?? id;
+  const isLayer = (it) => it.tier !== "analysis" && it.tier !== "display";
 
-  // URL: layers=a,b (the ones on) while anything differs from its default; "none" = every toggle off.
-  const pending = () => (wanted ? [...wanted].filter((id) => id !== "none" && !toggles.has(id)) : []);
-  const hashed = () => [...toggles.values()].filter((t) => t.hash); // (hash: false = a preference, e.g. Effects)
+  // URL: layers=a,b (the items that are on) while anything differs from its default; "none" = every layer off.
+  const registered = (id) => [...toggles.values()].some((t) => t.item.id === id);
+  const pending = () => (wanted ? [...wanted].filter((id) => id !== "none" && !registered(id)) : []);
+  const hashed = () => [...toggles.values()].filter((t) => t.hash);
   const valueOf = (t) => { try { return t.get(); } catch { return null; } };
   function hashGet() {
     const list = hashed();
     const waiting = pending();
     if (!waiting.length && list.every((t) => isOn(t) === t.def)) return wanted && !list.length ? [...wanted].join(",") : null;
-    const on = [...list.filter(isOn).map((t) => t.id), ...waiting];
+    const on = [...new Set(list.filter(isOn).map((t) => t.item.id)), ...waiting];
     return on.length ? on.join(",") : "none";
   }
-  const parse = (v) => new Set(String(v).split(",").map((s) => s.trim()).filter(Boolean));
+  const parse = (v) => new Set(String(v).split(",").map((s) => s.trim()).filter((s) => s && !GONE.has(s)).map(toItem));
   function hashSet(v) {
     const set = v == null ? null : parse(v);
     wanted = set && set.size ? set : null; // an empty layers= is the defaults; only "none" turns every layer off
-    for (const t of hashed()) setOn(t, wanted ? wanted.has(t.id) : t.def);
+    for (const t of hashed()) setOn(t, wanted ? wanted.has(t.item.id) : t.def);
     render();
     onChange?.();
   }
   // After a change in the panel the URL follows the switches (plus ids still waiting for their toggle).
   const syncWanted = () => {
-    if (wanted) wanted = new Set([...hashed().filter(isOn).map((t) => t.id), ...pending()]);
+    if (wanted) wanted = new Set([...hashed().filter(isOn).map((t) => t.item.id), ...pending()]);
   };
   hash.register("layers", { get: hashGet, set: hashSet });
 
+  const weakest = (ms) => (ms.some((x) => x.nature === "illustrative") ? "illustrative" : ms.some((x) => x.nature === "modelled") ? "modelled"
+    : ms.some((x) => x.nature) ? "measured" : "");
+  function row(it) {
+    const ms = membersOf(it), first = ms[0];
+    return { id: it.id, label: it.label ? tr(it.label) : first.label, icon: it.icon || first.icon, members: ms.map((x) => x.id),
+      title: ms.length > 1 ? tr("Includes: {list}", { list: ms.map((x) => x.label).join(" · ") }) : first.title,
+      on: itemOn(it), hash: first.hash, action: first.action, nature: weakest(ms), natureNote: ms.length === 1 || weakest([first]) === weakest(ms) ? first.natureNote : "",
+      ...(first.options ? { options: first.options, value: valueOf(first) } : {}) };
+  }
   function sections() {
-    const list = [...toggles.values()];
-    const order = Object.keys(GROUPS), tops = Object.keys(TOPS);
-    const gid = (t) => (NOW_IDS.includes(t.id) ? "now" : t.group); // the live layers form one flat section
-    const topOf = (g) => (g === "now" ? "now" : TOP_OF[g] || "other");
-    const rank = (g) => (g === "display" ? 2e9 : !g ? 1e9 : order.includes(g) ? order.indexOf(g) : order.length); // settings last
-    const drank = (t) => (DISPLAY_ORDER.includes(t.id) ? DISPLAY_ORDER.indexOf(t.id) : DISPLAY_ORDER.length);
-    const groups = [...new Set(list.map(gid))].sort((a, b) => tops.indexOf(topOf(a)) - tops.indexOf(topOf(b)) || rank(a) - rank(b));
-    return groups.map((g) => {
-      const items = list.filter((t) => gid(t) === g);
-      if (g === "display") items.sort((a, b) => drank(a) - drank(b));
-      const label = !g || g === "now" ? "" : GROUPS[g] ? tr(GROUPS[g]) : items.find((t) => t.groupLabel)?.groupLabel || tr(g);
-      return { id: g, top: topOf(g), topLabel: tr(TOPS[topOf(g)]), label, items: items.map((t) => ({ id: t.id, label: t.label, icon: t.icon, title: t.title, on: isOn(t), hash: t.hash, action: t.action, nature: t.nature, natureNote: t.natureNote,
-        ...(t.options ? { options: t.options, value: valueOf(t) } : {}) })) };
-    });
+    const all = items();
+    return Object.keys(TOPS).map((top) => ({ id: top, top, topLabel: tr(TOPS[top]), label: tr(TOPS[top]), items: all.filter((it) => it.top === top).map(row) }))
+      .filter((s) => s.items.length);
   }
 
-  function add({ id, label, icon: ic = "", get, set, title = "", default: def, group = "", groupLabel = "", hash: inHash = true, preset: inPreset = true, options = null, action = false, nature = "", natureNote = "" } = {}) {
+  function add({ id, label, icon: ic = "", get, set, title = "", default: def, group = "", groupLabel = "", hash: inHash = true, preset: inPreset = true, options = null, action = false, nature = "", natureNote = "", tier = "" } = {}) {
     if (!id || typeof get !== "function" || typeof set !== "function") throw new Error("addMapToggle({id, label, icon, get, set})");
-    const t = { id: String(id), label: label || String(id), icon: ic, title, group: group ? String(group) : "", groupLabel: groupLabel ? String(groupLabel) : "",
-      get, set, def: false, hash: inHash !== false && !options && !action, action: !!action, nature: String(nature || ""), natureNote: String(natureNote || ""),
-      keep: inPreset === false || !!action || group === "display" || PRESET_KEEP.includes(String(id)),
+    const sid = String(id);
+    const display = group === "display" || !!action || !!options;
+    let it = itemOfMember.get(sid);
+    if (!it) {
+      const tr0 = ANALYSIS.includes(sid) ? "analysis" : display ? "display" : TIERS.includes(tier) ? tier : "everything";
+      if (tr0 === "everything" && !tier && !ANALYSIS.includes(sid)) console.warn(`map toggle "${sid}" is in no item of app/mapitems.js and declares no tier`);
+      it = { id: sid, top: tr0 === "analysis" ? "analysis" : tr0 === "display" ? "display" : "infra", tier: tr0, label: null, icon: null, members: [sid], solo: true,
+        undeclared: tr0 === "everything" && !tier }; // (listed with tier "": tools/regress.py fails on it)
+    }
+    const t = { id: sid, label: label || sid, icon: ic, title, group: group ? String(group) : "", groupLabel: groupLabel ? String(groupLabel) : "",
+      get, set, def: false, item: it, tier: it.tier,
+      hash: inHash !== false && !options && !action && !(it.tier === "display" && it.members.length > 1), action: !!action, nature: String(nature || ""), natureNote: String(natureNote || ""),
+      keep: inPreset === false || !!action || !LAYER_TIERS.includes(it.tier) || KEEP.includes(it.id),
       options: Array.isArray(options) && options.length ? options.map((o) => ({ value: String(o.value), label: String(o.label ?? o.value) })) : null };
     t.def = def === undefined ? isOn(t) : !!def;
+    if (!t.keep) t.def = rank(t.tier) <= rank("lively"); // the default state is the Lively preset
+    else if (t.tier === "analysis") t.def = false;
     toggles.set(t.id, t);
-    if (wanted && t.hash) {
-      setOn(t, wanted.has(t.id));
-      onChange?.();
-    }
+    if (wanted && t.hash) setOn(t, wanted.has(it.id));
+    else if (!wanted && t.hash && !t.options && isOn(t) !== t.def) setOn(t, t.def);
+    onChange?.();
     render();
     return () => {
       if (toggles.get(t.id) !== t) return;
@@ -801,42 +810,54 @@ export function createMapToggles({ hash, onChange }) {
     };
   }
 
-  /** Switch a toggle from code (e.g. an advisor's "show forts" button), exactly as the panel would. false if unknown. */
+  const changed = () => { syncWanted(); render(); onChange?.(); hash.update(); };
+  /** Switch a whole item (or, given a member id, its item), as the panel does. false if unknown. */
+  function setItem(id, on) {
+    const it = itemOf(String(id));
+    const ms = it ? membersOf(it) : [];
+    if (!ms.length) return false;
+    for (const t of ms) setOn(t, t.options ? on : !!on);
+    changed();
+    return true;
+  }
+  /** Switch one member from code (e.g. an advisor's "show forts" button); an item id switches the whole item. */
   function setToggle(id, on) {
     const t = toggles.get(String(id));
-    if (!t) return false;
+    if (!t) return setItem(id, on);
     setOn(t, t.options ? on : !!on); // (a radio setting takes its value)
-    syncWanted();
-    render();
-    onChange?.();
-    hash.update();
+    changed();
     return true;
   }
 
-  // A preset: every switch but PRESET_KEEP set at once, then one re-render and one (debounced) hash write.
+  // A preset: every switch but the kept ones set by its tier at once, then one re-render and one (debounced) hash write.
   function applyPreset(id) {
     const p = PRESETS.find((x) => x.id === id);
     if (!p) return false;
-    for (const t of toggles.values()) if (!t.keep) setOn(t, p.on.includes(t.id));
-    syncWanted();
-    render();
-    onChange?.();
-    hash.update();
+    for (const t of toggles.values()) if (!t.keep) setOn(t, rank(t.tier) <= rank(p.id));
+    changed();
     return true;
   }
   /** The preset the switches match now, or null ("Custom"). */
-  const preset = () => PRESETS.find((p) => hashed().every((t) => t.keep || isOn(t) === p.on.includes(t.id)))?.id ?? null;
+  const preset = () => PRESETS.find((p) => hashed().every((t) => t.keep || isOn(t) === rank(t.tier) <= rank(p.id)))?.id ?? null;
 
   return {
     add,
     set: setToggle,
+    setItem,
     applyPreset,
     preset,
-    flip: (id) => { const t = toggles.get(String(id)); return t ? setToggle(t.id, !isOn(t)) : false; },
-    list: () => [...toggles.values()].map((t) => ({ id: t.id, label: t.label, on: isOn(t), nature: t.nature, ...(t.options ? { value: valueOf(t) } : {}) })),
+    /** The panel's click: a whole item (a member id: that member alone). */
+    flip: (id) => {
+      const s = String(id), it = itemById.has(s) || !toggles.has(s) ? itemOf(s) : null;
+      if (it) return setItem(it.id, !itemOn(it));
+      const t = toggles.get(s);
+      return t ? setToggle(t.id, !isOn(t)) : false;
+    },
+    list: () => [...toggles.values()].map((t) => ({ id: t.id, label: t.label, on: isOn(t), nature: t.nature, item: t.item.id, tier: t.item.undeclared ? "" : t.tier, ...(t.options ? { value: valueOf(t) } : {}) })),
+    items: () => items().map((it) => ({ ...row(it), tier: it.tier, top: it.top })),
     sections,
-    /** How many map layers (not preferences) are on, and how many there are. */
-    count: () => { const l = hashed().filter((t) => t.group !== "display"); return { on: l.filter(isOn).length, total: l.length }; },
+    /** How many map layer items (not settings, not data themes) are on, and how many there are. */
+    count: () => { const l = items().filter(isLayer); return { on: l.filter(itemOn).length, total: l.length }; },
     onList: (fn) => { listeners.add(fn); return () => listeners.delete(fn); },
     refresh: render,
   };

@@ -83,7 +83,7 @@ export function roadMesh(xyz, base, w = 9) {
  * diorama draws its own ground there), phone, landmarks (Promise of landmarks.json, optional)}) → {update(mx, my,
  * how), heightAt(X, Y), setFrame(frame, base, half), setColors({class id: colour}), dispose(), stats,
  * attribution: Promise<string|null>}. how: "walk" | "fast" | "air". hour: () => the fixed hour or null (the clock:
- * the regional life's time, countrylife.js).
+ * the regional life's time, countrylife.js); kick: () => draw frames again (an idle mode draws none).
  */
 export function createStream(world, o) {
   let W = world; // (attach: the world whose diorama ground is used near its square)
@@ -123,9 +123,11 @@ export function createStream(world, o) {
     const env = await CL.loadEnv({ base: new URL("data/", document.baseURI).href, kit });
     if (dead) return;
     LD = CD.createLifeDraw({ root, phone, env, nowMs, frame: () => frame, base: () => base, M, stats, waterAt,
-      onPack: (key) => { for (const v of tiles.values()) if (v.key === key) v.stale = true; last = null; } });
+      onPack: (key) => { for (const v of tiles.values()) if (v.key === key) v.stale = true; again(); } });
   }).catch((e) => { clP = null; console.warn("game: country life", e); }));
   const lifeR = () => (LD ? LD.lifeR : 0);
+  let redo = false;
+  const again = () => { if (dead || !last) return; if (busy) redo = true; else select(last.x, last.y, last.how); }; // (now, not on the next frame: an idle game draws none)
   const waterAt = (mx, my) => { // the finest built tile's land use there is sea or water (none built: not known, no vessel)
     let b = null;
     for (const v of tiles.values()) if (v.died == null && v.t && (!b || v.z > b.z) && mx >= v.x0 && my >= v.y0 && mx < v.x0 + v.side && my < v.y0 + v.side) b = v;
@@ -238,6 +240,7 @@ export function createStream(world, o) {
       // nearest first; one tile per idle slot (two when the slot is long)
       for (let k = 0; k < 2 && queue.length; k++) { const q = queue.shift(); build(q.key, q.t, q.opts); if (!dl || dl.timeRemaining() < 12) break; }
       stats.queued = queue.length;
+      o.kick?.(); // (the new tiles fade in: frames, even when the player stands still)
       if (queue.length) pump();
     });
   }
@@ -245,7 +248,7 @@ export function createStream(world, o) {
     busy = true;
     try {
       await attribution;
-      if (how === "walk" && !clP) loadLife().then(() => { last = null; }); // (the tiles near are built again with their life once it is in)
+      if (how === "walk" && !clP) loadLife().then(again); // (the tiles near are built again with their life once it is in)
       const R = ringFor(phone, how), sel = K.select(mx, my, R), want = new Set(sel.map(({ z, x, y }) => `${z}/${x}/${y}`));
       // queued tiles no longer selected (the player moved on, a scene switch) are not built: their decoded data goes
       for (let i = queue.length - 1; i >= 0; i--) if (!want.has(queue[i].key)) queue.splice(i, 1);
@@ -266,6 +269,7 @@ export function createStream(world, o) {
       pump();
     } catch (e) { console.warn("game: country stream", e); }
     busy = false;
+    if (redo && !dead) { redo = false; select(mx, my, how); } // (life or a pack came in meanwhile)
   }
   function update(mx, my, how = "walk") {
     if (dead) return;

@@ -3186,6 +3186,6 @@ The divassets stream owns the archetype taxonomy and `web/data/catalog/<domain>.
   ×}, with {domain, prefixes, p}} | {sites: true, groups}]` (wildlife at wildlife.json sites whose archetypes name them in
   habitat.sites, in their months); `sea {harbour, ground, port, coastal, ferry, river}` (flows.json fishing harbours and
   their paths, the GFW fishing grid, seaports and the coastal lane, travel.json ferry legs, wide rivers). Life zone
-  LIFE_R desk 1.5 km / phone 0.7 km; per-tile stand budget 7,000 / 1,800 kit instances. Densities and layouts are
+  LIFE_R desk 3 km / phone 1.3 km (the street tiles, detail/, draw their own within 1.2 / 0.6 km); per-tile stand budget 9,000 / 2,400 kit instances. Densities and layouts are
   illustrative; the kinds, regions, months, rice stage and elevation are the catalog's. Every placement passes
   core/rules.js (tools/validate_world.mjs `country.life`).

@@ -11,7 +11,6 @@
 // Storage (on this device only): localStorage "vnciv-home" = {p: states abbr, asked: 1, hid: "YYYY-MM-DD"}. The
 // role-play character's home province (localStorage "vnciv-game") counts when none is set here. The card itself
 // (card.js, today.js) loads on first need: most visits show none.
-import { EMBED } from "../../app/embed.js";
 import { vnParts, isoDate } from "../../core/clock.js";
 
 const KEY = "vnciv-home";
@@ -45,7 +44,9 @@ export function install(app) {
   let seenWelcome = false;
   try { seenWelcome = !!localStorage.getItem("vnciv-welcome"); } catch { /* blocked: the welcome card never shows either */ }
   const plain = !location.hash.replace(/^#/, "");
-  const auto = !EMBED && !navigator.webdriver && plain && seenWelcome && (home() ? mem.hid !== todayIso() : !mem.asked);
+  // (an embed reads an empty in-memory storage, app/embed.js: never "seen the welcome card", so never a card there;
+  // importing embed.js here would reorder the production chunks before i18n.js, tests/test_embed.py)
+  const auto = !navigator.webdriver && plain && seenWelcome && (home() ? mem.hid !== todayIso() : !mem.asked);
   if (auto) show();
   app.ui.esc?.register({ id: "home-today", isOpen: () => !!card, close: () => hideCard() });
   app.layout?.add({ id: "home-today", el: () => card, slot: "bl", order: 1, minW: 240, minH: 100, kind: "ambient", priority: 2 });

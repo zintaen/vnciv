@@ -71,7 +71,7 @@ function kinds(env, domain, prefixes, ctx) {
     v = query(domain, { region: ctx.region, month: ctx.month, h: ctx.h, landcover: ctx.landcover, stage: ctx.stage, elev: ctx.elev, prefixes: prefixes || null })
       .filter((k) => visualOf(k.id)?.model && (domain !== "vehicle" || archetype(k.id)?.motion?.mover === "driver")
         && !(PLACED.has(domain) && ctx.landcover && !archetype(k.id)?.habitat?.landcover?.length)); // (no landcover: set by hand, e.g. a landmark banyan)
-    if (env.memo.size > 4000) env.memo.clear();
+    if (env.memo.size > 600) env.memo.clear(); // (a few hundred contexts near the player: the phone's heap)
     env.memo.set(key, v);
   }
   return v;

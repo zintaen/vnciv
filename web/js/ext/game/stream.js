@@ -378,6 +378,7 @@ export function createStream(world, o) {
     g.traverse((n) => {
       if (!n.isMesh) return;
       if (n.isInstancedMesh) free(n.instanceMatrix.array);
+      if (n.geometry.userData.painted) { n.geometry.dispose(); return; } // (divworld: its paints only are its own)
       if (n.geometry === treeG || n.geometry === houseG || n.geometry.userData.shared) return;
       n.geometry.dispose(); free(n.geometry.index?.array); for (const a of Object.values(n.geometry.attributes)) free(a.array);
     });
@@ -388,7 +389,7 @@ export function createStream(world, o) {
     for (const s of S) if (s.obj) dropMesh(s.obj);
     S = [];
     detail?.dispose();
-    root.traverse((n) => { if (n.isMesh) { if (!n.geometry.userData.shared) n.geometry.dispose(); n.material.dispose?.(); } });
+    root.traverse((n) => { if (n.isMesh) { n.geometry.dispose(); n.material.dispose?.(); } });
     for (const v of tiles.values()) v.mats.forEach((m) => m.dispose());
     treeG.dispose(); houseG.dispose(); LD?.dispose();
     root.removeFromParent(); tiles.clear();

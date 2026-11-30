@@ -24,7 +24,7 @@ export function createLifeDraw(o) {
     const a = getAsset(model), n = Math.max(1, cap), A = new Float32Array(3 * n).fill(1), B = new Float32Array(3 * n).fill(1), m = month();
     ids.forEach(([id, r], i) => { const p = CL.paintOf(id, r, m); if (p) { A.set(hex(p[0]), 3 * i); B.set(hex(p[1]), 3 * i); } });
     a.geometry.setAttribute("paintA", new InstancedBufferAttribute(A, 3)); a.geometry.setAttribute("paintB", new InstancedBufferAttribute(B, 3));
-    a.geometry.userData = { ...a.geometry.userData, shared: true };
+    a.geometry.userData = { ...a.geometry.userData, painted: true, own: true }; // (disposed with its tile: the kit's buffers upload again for the next user)
     return a.geometry;
   };
   const kitMat = () => { const m = masked(new MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0 }), "inst"), mb = m.onBeforeCompile; m.onBeforeCompile = (s) => { mb(s); kitPatch(s); }; m.customProgramCacheKey = () => "det-inst-kit"; return m; };

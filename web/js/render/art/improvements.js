@@ -207,7 +207,7 @@ export function drawRoads(ctx, net, vp, o) {
   if (Rpx >= DETAIL_RPX) {
     ctx.lineCap = "butt";
     ctx.strokeStyle = "rgba(138,112,72,.5)";
-    ctx.lineWidth = inter * 0.92 / s;
+    ctx.lineWidth = inter / s; // (joints kerb to kerb: the paving's edge is broken by them, not one long straight step)
     ctx.setLineDash([0.7 / s, inter * 0.75 / s]);
     strokeAll(ctx, tiles, 0);
     ctx.setLineDash([]);

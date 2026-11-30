@@ -31,12 +31,13 @@ export function paintsOf(kind) {
  *  [{name, headings, paints, pxPerM}]. */
 export function bakeList(landmarks = []) {
   const out = new Map();
-  const add = (name, o) => { if (!out.has(name)) out.set(name, { name, ...o }); };
-  VEH.forEach((k, kind) => add(`veh_${k.id}`, { headings: HEADINGS, paints: paintsOf(kind), pxPerM: VEH_PX_M }));
+  const add = (name, o) => { const e = out.get(name); if (!e) out.set(name, { name, ...o }); else e.law ||= o.law; };
+  VEH.forEach((k, kind) => add(`veh_${k.id}`, { headings: HEADINGS, paints: paintsOf(kind), pxPerM: VEH_PX_M, law: true }));
   for (const kinds of Object.values(MODELS)) for (const m of Object.values(kinds)) for (const name of [m.asset].flat()) {
     const pp = m.paints || kitInfo(name)?.life?.paints?.[0] || null, paints = [pp?.[0] ?? null], paintB = pp?.[1]; // (kit.json life.paints[0]: the default colours)
-    if (m.unit === "h" || m.still) add(name, { headings: 1, paints, paintB, pxPerM: H_PX_M });
-    else add(name, { headings: HEADINGS, paints, paintB, pxPerM: m.unit === "len" ? BOAT_PX_M : m.unit === "moto" ? VEH_PX_M : FIG_PX_M });
+    // (law: drawn by the figures' size law, any unit but "h", a still one too: run.js figPx; such a figure gets mips)
+    if (m.unit === "h" || m.still) add(name, { headings: 1, paints, paintB, pxPerM: H_PX_M, law: m.unit !== "h" });
+    else add(name, { headings: HEADINGS, paints, paintB, pxPerM: m.unit === "len" ? BOAT_PX_M : m.unit === "moto" ? VEH_PX_M : FIG_PX_M, law: true });
   }
   for (const name of landmarks) add(name, { headings: 1, paints: [null], pxPerM: LM_PX_M, landmark: true });
   return [...out.values()];
@@ -47,11 +48,12 @@ export function bakeList(landmarks = []) {
  *  per metre (0: none, the base sheet is next). */
 export async function bake({ landmarks = [], mip = 0, prev = 0 } = {}) {
   await manifest(); await lodTable();
-  // (every moving figure: people, animals, boats and vehicles; not buildings, plants or landmarks)
+  // (every figure on the size law: people, animals, boats, vehicles, still craftspeople and icons of any layer; not
+  // buildings, plants or landmarks, unit "h", which keep their map-symbol size)
   // (and only those the size law can draw big enough to need this sheet: no figure is drawn longer than FIGURE_MAX_PX,
   // so a long boat never needs more than the next coarser one; a figure the next coarser sheet already covers is left out)
   const need = (o) => { const z = kitInfo(o.name)?.size || [1, 1, 1]; return FIGURE_MAX_PX / Math.max(z[0], z[2]) / 1.5; };
-  const list = mip ? bakeList([]).filter((o) => o.pxPerM !== H_PX_M && !o.landmark && need(o) > Math.max(o.pxPerM, prev)).map((o) => ({ ...o, pxPerM: mip })) : bakeList(landmarks);
+  const list = mip ? bakeList([]).filter((o) => o.law && !o.landmark && need(o) > Math.max(o.pxPerM, prev)).map((o) => ({ ...o, pxPerM: mip })) : bakeList(landmarks);
   const atlasW = mip ? 4096 : ATLAS_W;
   const lvOf = (n) => Math.max(...levelsOf(n)); // (the coarsest level: what the map draws; 0 = the pack itself)
   for (const o of list) needLevel(o.name, lvOf(o.name));

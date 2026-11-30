@@ -40,7 +40,8 @@ FIRST_PAINT = 730  # 661 (62 modules + index.html, 3 stylesheets, 1 font + 6 dat
 STARTUP_EXT = 770  # 698
 FEATURE_DEFAULT = 60  # any ext/<name> not listed below (today all but these are 0-9 kB)
 FEATURE = {
-    "game": 1270,  # 1153: three.js (three.module.js + three.core.js), world.js, the mode and its parts
+    "game": 1290,  # 1153: three.js (three.module.js + three.core.js), world.js, the mode and its parts; 1261 on
+    #   2026-11-30, + 13 for playlife (ext/game/life: interiors and activities; interior.js loads only at a first door)
     "advisors": 90,  # 78
 }
 # The role-play mode (2026-11-30, worst scene × device in the comments). Owner's rule: quality stays, load smart: the

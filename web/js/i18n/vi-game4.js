@@ -61,4 +61,10 @@ export default {
   "“Ask more” is not switched on yet (chưa bật).": "“Hỏi thêm” chưa bật.",
   "Too many questions. Try again in a few minutes.": "Bạn hỏi nhiều quá. Thử lại sau vài phút.",
   "The atlas has no facts on this here.": "Bản đồ chưa có dữ kiện về điều này ở đây.",
+  "Next stop for the group: {place}": "Điểm dừng tiếp theo của nhóm: {place}",
+  "{name} (guide) set the next stop in {city}.": "{name} (hướng dẫn viên) đã chọn điểm dừng tiếp theo ở {city}.",
+  "{name} (guide): next stop {place}. Follow the golden beam.": "{name} (hướng dẫn viên): điểm dừng tiếp theo là {place}. Đi theo cột sáng vàng.",
+  "You reached the group's stop: {place}": "Bạn đã đến điểm dừng của nhóm: {place}",
+  "Guide the group: each landmark you look at (E) becomes the next stop, shown to the others as a golden beam.":
+    "Dẫn đoàn: mỗi địa danh bạn xem (E) thành điểm dừng tiếp theo, các bạn khác thấy một cột sáng vàng.",
 };

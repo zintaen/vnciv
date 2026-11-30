@@ -46,4 +46,27 @@ for (let y = 1900; y <= 2100; y++) {
   const len = (Date.parse(tetDate(y + 1 <= 2100 ? y + 1 : y)) - Date.parse(d)) / 864e5;
   if (y < 2100) assert.ok([353, 354, 355, 383, 384, 385].includes(len), `lunar year ${y}: ${len} days`);
 }
+
+// live files (loadLive / liveState): {value, fetchedAt, generatedAt, stale}, never throws, snapshot fallback
+{
+  const { loadLive, liveState, LIVE_BASE } = await import("./clock.js");
+  const gen = Date.parse("2026-11-29T15:00:00Z"), doc = { schema: 1, generated: "2026-11-29T15:00:00Z", events: [] };
+  assert.equal(liveState("quakes.json", doc, gen, gen + 11 * 3600e3).stale, false);
+  assert.equal(liveState("quakes.json", doc, gen, gen + 13 * 3600e3).stale, true);
+  assert.equal(liveState("aq_months.json", doc, gen, gen + 30 * 864e5).stale, false); // monthly file
+  assert.equal(liveState("storms.json", null).stale, true);
+  assert.equal(liveState("storms.json", { schema: 1 }).stale, true); // no time: stale
+  const seen = [];
+  const fake = (map) => async (u) => { seen.push(u); if (!(u in map)) throw new TypeError("offline"); return new Response(JSON.stringify(map[u]), { status: 200 }); };
+  let s = await loadLive("quakes.json", { fetch: fake({ [LIVE_BASE + "quakes.json"]: doc }), now: gen + 3600e3 });
+  assert.deepEqual([s.value, s.fetchedAt, s.generatedAt, s.stale], [doc, gen + 3600e3, gen, false]);
+  s = await loadLive("fires.json", { fetch: fake({ "data/nature_fires.json": doc }), fallback: "data/nature_fires.json", now: gen + 864e5 });
+  assert.deepEqual([s.value, s.stale], [doc, true]); // the old snapshot, flagged
+  assert.deepEqual(seen.slice(-2), [LIVE_BASE + "fires.json", "data/nature_fires.json"]);
+  s = await loadLive("storms.json", { fetch: fake({ [LIVE_BASE + "storms.json"]: { schema: 2 } }) });
+  assert.deepEqual([s.value, s.fetchedAt, s.stale], [null, null, true]); // unknown schema = no file
+  s = await loadLive("aq.json", { fetch: async () => new Response("nope", { status: 404 }) });
+  assert.equal(s.value, null);
+  assert.ok(LIVE_BASE.endsWith("/vnciv-weather/"));
+}
 console.log("core/clock ok");

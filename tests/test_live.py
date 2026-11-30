@@ -103,10 +103,29 @@ class Workflow(unittest.TestCase):
         self.assertNotIn("SERVICE_ROLE", y)  # the shared project's service key never goes to GitHub
         self.assertNotIn("SERVICE_ROLE", (ROOT / "pipeline/live/upload.py").read_text())
         self.assertIn("persist-credentials: false", y)
+        # B8: fires (+ monthly aq_months) in the same run; a failing source never stops the upload of the others
+        step = y[y.index("tools/live_nature.py \"$OUT\"") - 600:y.index("tools/live_nature.py \"$OUT\"")]
+        self.assertIn("continue-on-error: true", step)
+        self.assertIn('date -u +%d%H)" != "0100"', step)
+        self.assertIn("steps.nature.outcome == 'failure'", y)
+        self.assertIn("MAX_BYTES", (ROOT / "pipeline/live/upload.py").read_text())
         self.assertIn("--locked", y)
         self.assertNotRegex(y, r"echo[^\n]*\$\{\{\s*secrets")  # secrets never echoed
         self.assertTrue((ROOT / "pipeline/live/gfs.py.lock").exists())
         self.assertIn('"pygrib==2.1.8"', (ROOT / "pipeline/live/gfs.py").read_text())
+
+
+class UploadCap(unittest.TestCase):
+    def test_too_big_is_not_sent(self):  # no request is made for a file over the cap (the run then ends red)
+        import os
+        import tempfile
+        from unittest import mock
+        from pipeline.live import upload
+        with tempfile.TemporaryDirectory() as d, mock.patch.dict(os.environ, {"VNCIV_WEATHER_TOKEN": "x"}), \
+                mock.patch("urllib.request.urlopen") as op:
+            (Path(d) / "fires.json").write_bytes(b"0" * (upload.MAX_BYTES + 1))
+            self.assertEqual(upload.main(Path(d)), 1)
+            op.assert_not_called()
 
 
 @unittest.skipUnless(shutil.which("node"), "node not installed")
@@ -128,7 +147,8 @@ class NowExt(unittest.TestCase):
         used = set(re.findall(r'\bt\("((?:[^"\\]|\\.)*)"', src)) | set(re.findall(r'#[0-9a-f]{6}", "([^"]+)"\]', src))
         self.assertEqual(sorted(used - keys), [])
         hosts = set(re.findall(r"https?://([a-z0-9.-]+)", re.sub(r"(?m)^\s*//.*$", "", src)))
-        self.assertEqual(hosts, {"lvnzcwjxreamelewdwql.supabase.co"})
+        self.assertLessEqual(hosts, {"lvnzcwjxreamelewdwql.supabase.co"})  # (the bucket URL lives in core/clock.js LIVE_BASE)
+        self.assertIn("loadLive", src)
         self.assertIn('default: false', src)
         self.assertNotIn("X-API-Key", src)  # the OpenAQ key stays in the workflow
         self.assertIn('"./now/index.js"', (ROOT / "web/js/ext/index.js").read_text())

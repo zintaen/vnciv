@@ -1,7 +1,8 @@
 name: Weather and "Việt Nam lúc này"
 
 # Every 3 hours: NOAA GFS weather (pipeline/live/gfs.py), USGS earthquakes, JMA tropical cyclones and OpenAQ PM2.5
-# (pipeline/live/now.py) → JSON files → the Edge Function vnciv-weather-upload (pipeline/live/upload.py, a single-purpose
+# (pipeline/live/now.py), NASA FIRMS active fires (tools/live_nature.py; once a month, the first run of the 1st, also
+# OpenAQ's month-of-year PM2.5 climatology aq_months.json) → JSON files (each ≤ 1 MB, upload.py refuses bigger ones) → the Edge Function vnciv-weather-upload (pipeline/live/upload.py, a single-purpose
 # token; the shared project's service-role key never leaves Supabase) → Storage, public bucket vnciv-weather.
 # The site reads them from https://lvnzcwjxreamelewdwql.supabase.co/storage/v1/object/public/vnciv-weather/.
 # A source that fails writes nothing, so its last good file stays in the bucket; the run then ends red.
@@ -46,6 +47,15 @@ jobs:
         env:
           OPENAQ_API_KEY: ${{ secrets.OPENAQ_API_KEY }}
         run: python3 pipeline/live/now.py "$OUT"
+      - name: Fires (NASA FIRMS); monthly PM2.5 climatology (OpenAQ)
+        id: nature
+        continue-on-error: true
+        env:
+          OPENAQ_API_KEY: ${{ secrets.OPENAQ_API_KEY }}
+        run: |
+          # aq_months.json is a climatology (~1 request per station): only the 00:40 UTC run of the 1st, or by hand
+          if [ "$GITHUB_EVENT_NAME" = schedule ] && [ "$(date -u +%d%H)" != "0100" ]; then unset OPENAQ_API_KEY; fi
+          python3 tools/live_nature.py "$OUT"
       - name: Upload (Edge Function vnciv-weather-upload → Storage)
         env:
           VNCIV_WEATHER_TOKEN: ${{ secrets.VNCIV_WEATHER_TOKEN }}
@@ -53,7 +63,7 @@ jobs:
           if [ -z "$VNCIV_WEATHER_TOKEN" ]; then echo "::error::secret VNCIV_WEATHER_TOKEN is not set (supabase/README.md)"; exit 1; fi
           python3 pipeline/live/upload.py "$OUT"
       - name: Report a failed source
-        if: steps.gfs.outcome == 'failure' || steps.now.outcome == 'failure' || steps.waves.outcome == 'failure'
+        if: steps.gfs.outcome == 'failure' || steps.now.outcome == 'failure' || steps.waves.outcome == 'failure' || steps.nature.outcome == 'failure'
         run: |
-          echo "::error::a source failed (gfs: ${{ steps.gfs.outcome }}, waves: ${{ steps.waves.outcome }}, others: ${{ steps.now.outcome }}); its last file was kept"
+          echo "::error::a source failed (gfs: ${{ steps.gfs.outcome }}, waves: ${{ steps.waves.outcome }}, others: ${{ steps.now.outcome }}, fires/aq_months: ${{ steps.nature.outcome }}); its last file was kept"
           exit 1

@@ -7,6 +7,7 @@
 //   Tết eve / next Tết     computed (tetDate); the old per-year table argument is ignored (kept for callers)
 //   festivalsOn(ms, S)     seasons.json festivals whose lunar day (computed) is that Vietnam day
 //   weatherAt(doc, lon, lat)  the live GFS weather (ext/atmos now.json) at a place
+//   loadLive(name) / liveState  the other live files (quakes, storms, aq, fires, aq_months) with their staleness
 //   worldAt(ms, place, docs)  all of it at once: what both views ask
 import { lunarDay, lunarDate, lunarToSolar, solarToLunar, tetDate } from "./moon.js";
 export { lunarDay, lunarDate, lunarToSolar, solarToLunar, tetDate };
@@ -188,6 +189,33 @@ export function loadClockDocs({ base = "data/", fetch: f = globalThis.fetch, now
       get(WEATHER_URL, { credentials: "omit", referrerPolicy: "no-referrer" }).then((d) => (d ? { ...d, fetchedAt: now } : null))]).then(([living, seasons, weather]) => ({ living, seasons, weather }));
   }
   return docs;
+}
+/** The other live files in the same bucket (weather workflow, every 3 h: pipeline/live/now.py, waves.py,
+ *  tools/live_nature.py) and how old each may get before it is stale: a few missed runs; aq_months.json is monthly. */
+export const LIVE_BASE = WEATHER_URL.replace(/now\.json$/, "");
+export const LIVE_MAX_AGE = { "aq.json": 12 * 3600e3, "quakes.json": 12 * 3600e3, "storms.json": 12 * 3600e3, "waves.json": 12 * 3600e3,
+  "fires.json": 12 * 3600e3, "aq_months.json": 45 * 864e5 };
+/** weatherAt-style state of a live file: {value (the doc or null), fetchedAt, generatedAt, stale}; stale when there is no
+ *  doc or its `generated` time is older than LIVE_MAX_AGE[name] (12 h for an unknown name). A stale storms / fires file
+ *  is not "now": act on it as on no file (no alert), or label its time. */
+export function liveState(name, doc, fetchedAt = null, now = Date.now()) {
+  const generatedAt = doc?.generated ? Date.parse(doc.generated) : null;
+  return { value: doc ?? null, fetchedAt, generatedAt, stale: !doc || !(now - generatedAt <= (LIVE_MAX_AGE[name] ?? 12 * 3600e3)) };
+}
+/** Fetch a live file (name in LIVE_MAX_AGE) → liveState; never throws (offline, missing, not JSON, schema ≠ 1 → value
+ *  null). `fallback`: a same-origin URL tried when the live file is unavailable (fires.json → data/nature_fires.json,
+ *  the committed snapshot; it is then usually stale). */
+export async function loadLive(name, { fetch: f = globalThis.fetch, now = Date.now(), fallback = null, timeout = 12000 } = {}) {
+  const get = async (url, o) => {
+    const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), timeout);
+    try {
+      const r = await f(url, { ...o, signal: ctl.signal });
+      const d = r.ok ? await r.json() : null;
+      return d?.schema === 1 ? d : null;
+    } catch { return null; } finally { clearTimeout(to); }
+  };
+  const doc = (await get(LIVE_BASE + name, { credentials: "omit", referrerPolicy: "no-referrer" })) ?? (fallback ? await get(fallback) : null);
+  return liveState(name, doc, doc ? now : null, now);
 }
 /** Rain intensity 0 … 1 from mm/h (an illustrative ramp: 0.2 mm/h drizzle starts it, 8 mm/h is a downpour). */
 export const rainLevel = (mm) => Math.max(0, Math.min(1, ((mm ?? 0) - 0.2) / 7.8));

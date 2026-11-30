@@ -33,9 +33,10 @@ SPEC = [
      "gdp_industries", "jobs_source", "years_note", "series"}, set()),
     ("nation.nation", lambda: [load("nation")["nation"]], ECON | S34 | {"cities_basis", "employed_lfs", "informal",
      "life_exp", "gdp_provinces"}, S34),
-    ("lenses", lambda: [load("lenses")], {"vintage", "groups", "lenses"}, set()),
+    ("lenses", lambda: [load("lenses")], {"vintage", "groups", "lenses", "freshness"}, set()),
     ("lenses.lenses[]", lambda: load("lenses")["lenses"], {"id", "group", "name", "icon", "emoji", "unit", "format",
-     "scale", "domain", "ramp", "higher_is", "source", "description", "values"}, {"note", "year", "level", "categories"}),
+     "scale", "domain", "ramp", "higher_is", "source", "description", "values"},
+     {"note", "year", "level", "categories", "data_year", "timeless", "agg", "aggregated", "nature", "nature_note"}),
     ("resources", lambda: [load("resources")], {"types", "items", "summary"}, set()),
     ("resources.items[]", lambda: load("resources")["items"], {"type", "name", "x", "y", "cell", "value", "detail",
      "state", "cbsa"}, {"since", "capacity_from", "farms"}),
@@ -94,10 +95,10 @@ SPEC = [
     ("sealevel", lambda: [load("sealevel")], V | {"source", "delta_source", "delta_cells", "levels", "unit", "hex_area_km2", "rule", "note", "cells",
      "land_pct", "share"}, set()),
     ("places", lambda: [load("places")], V | {"sources", "rules", "archipelagos", "slogan", "islands", "towns"}, set()),
-    ("timeline", lambda: [load("timeline")], V | {"sources", "years", "fx", "fx_used", "merger", "series", "storms",
-     "events", "note", "provisional_seasons"}, set()),
-    ("timeline.series{}", lambda: list(load("timeline")["series"].values()), {"unit", "source", "lens", "levels",
-     "lens_values", "status", "status_levels", "note", "tables", "table_of"}, {"status_levels", "tables", "table_of"}),
+    ("indicators", lambda: [load("indicators")], V | {"sources", "frame", "rules", "regions", "indicators"}, set()),
+    ("indicators.indicators{}", lambda: list(load("indicators")["indicators"].values()), {"kind", "unit", "lens", "source",
+     "tables", "year", "data_year", "status", "frame", "agg", "aggregated", "note", "how", "values", "nation",
+     "nation_status", "regions", "timeless"}, {"note", "how", "timeless"}),
 ]
 
 LENS_IDS = ("density urban growth income gdp_pc poverty gini fdi trained literacy hdi unemployment productivity pci "

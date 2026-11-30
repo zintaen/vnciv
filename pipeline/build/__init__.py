@@ -4,14 +4,14 @@ import sys
 import time
 
 ORDER = ["world", "stats", "resources", "cities", "infrastructure", "wonders", "lenses", "districts",
-         "citizens", "disasters", "military", "trade", "places", "timeline", "catalog", "pack"]
+         "citizens", "disasters", "military", "trade", "places", "indicators", "catalog", "pack"]
 
 
 def full_order():
-    """ORDER plus feature builders pipeline/build/ext_*.py (run after "places", before "timeline" and "catalog")."""
+    """ORDER plus feature builders pipeline/build/ext_*.py (run after "places", before "indicators" and "catalog")."""
     import pathlib
     extra = sorted(f.stem for f in pathlib.Path(__file__).parent.glob("ext_*.py"))
-    k = ORDER.index("timeline")
+    k = ORDER.index("indicators")
     return ORDER[:k] + extra + ORDER[k:]
 
 

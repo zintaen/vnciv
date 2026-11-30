@@ -1,0 +1,21 @@
+{
+  "max_age_years": 5,
+  "rule": "A theme whose latest data year is more than max_age_years before the current year (Vietnam time) is hidden from the theme list, the search and the data hub. Terrain and climate normals do not age and are never hidden.",
+  "years": {
+    "density": 2025,
+    "forest": 2021,
+    "farmland": 2021,
+    "developed": 2021,
+    "wetland": 2021,
+    "disasters": "storms"
+  },
+  "timeless": {
+    "elevation": "Terrain: it does not change from year to year",
+    "slope": "Terrain: it does not change from year to year",
+    "low_lying": "Terrain: it does not change from year to year",
+    "rainfall": "Climate normals of 1981–2010",
+    "temperature": "Climate normals of 1981–2010",
+    "hot_month": "Climate normals of 1981–2010",
+    "cold_month": "Climate normals of 1981–2010"
+  }
+}

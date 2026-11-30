@@ -32,7 +32,7 @@ WEB = Path(__file__).resolve().parent.parent / "web"
 BASE = os.environ.get("REGRESS_BASE", "http://127.0.0.1:8765/")
 WEATHER = "https://lvnzcwjxreamelewdwql.supabase.co/storage/v1/object/public/vnciv-weather/now.json"
 WEATHER_FIXTURE = WEB.parent / "tests/fixtures/weather_now.json"
-READY = "!!(window.__app && __app.journeys && __app.advisors && !document.getElementById('loading'))"
+READY = "!!(window.__app && __app.journeys && __app.analysis && __app.advisors && !document.getElementById('loading'))"
 SETTLED = "!__app.cam.moving && !__app.cam.flight"
 CAM = "[__app.cam.x|0, __app.cam.y|0, +__app.cam.scale.toFixed(4)].join()"
 
@@ -447,7 +447,7 @@ CHECKS = [
          url="#story=pair&pp=DNA,HCM", steps=[("until", "__app.analysis?.view==='pair'"), ("wait", 900),
              ("save", "pair", "[__app.mode, location.hash.includes('an=pair'), location.hash.includes('pp=DNA%2CHCM') || location.hash.includes('pp=DNA,HCM'), location.hash.includes('story=')]"),
              ("goto", "#story=split&cmp=poverty~2016"), ("until", "__app.analysis?.view==='split'"), ("wait", 900)],
-         expect="S.pair.join()==='analysis,true,true,false' && __app.analysis.split.on && __app.analysis.split.right.year===2016 "
+         expect="S.pair.join()==='analysis,true,true,false' && __app.analysis.split.on && __app.analysis.split.right.lens==='poverty' && location.hash.includes('cmp=poverty') && !location.hash.includes('~') "
                 "&& location.hash.includes('an=split') && !location.hash.includes('story=') || (console.log(JSON.stringify(S), location.hash), false)"),
     dict(name="data hub: no compare entries left in the journeys library, the Map panel or the legend; no legend link (📊 is the one opener)",
          url="#lens=density", steps=[("settle",), ("click", "#btn-journeys"), ("wait", 300),
@@ -506,9 +506,33 @@ CHECKS = [
          expect="S.tabs==='nation,chart,compare,rank,download,sources,when' && S.cmp.join()==='scatter,scatter,pair,split' "
                 "&& document.querySelector('.an-pg [aria-pressed=true]').dataset.pg==='sources' && location.hash.includes('an=sources') && !location.hash.includes('almanac=') "
                 "|| (console.log(JSON.stringify(S), location.hash), false)"),
-    dict(name="data hub: Download tab: the province's series as CSV", url="?lang=en#state=DNA&an=download",
-         steps=[("until", "__app.analysis?.view==='download'"), ("wait", 600), ("download", ".an-dl [data-what=province][data-fmt=csv]")],
-         expect="window.__dl==='atlasvn_province_DNA.csv' || (console.log(window.__dl), false)"),
+    dict(name="data hub: Download tab: the province's profile as CSV, latest year only (no every-year table, no year select)", url="?lang=en#state=DNA&an=download",
+         steps=[("until", "__app.analysis?.view==='download'"), ("wait", 600), ("save", "none", "!document.querySelector('.an-dl [data-what=series], .an-body select[data-k=year]')"),
+                ("download", ".an-dl [data-what=province][data-fmt=csv]")],
+         expect="S.none && window.__dl==='atlasvn_province_DNA.csv' || (console.log(window.__dl, JSON.stringify(S)), false)"),
+    # owner 2026-11-30: the atlas shows the present: one frame (the 34 provinces), latest figures, stale themes hidden
+    dict(name="data hub: Tỉnh is the province profile; an old 63-<iso> / lv= / year= link opens the 2025 province cleanly",
+         url="?lang=en#an=chart&p=63-47&lv=63&year=2019", steps=[("until", "__app.analysis?.view==='chart' && !!document.querySelector('.an-prof')"), ("wait", 600),
+                ("save", "rows", "document.querySelectorAll('.an-prof .an-prow').length"),
+                ("save", "rank", "!!document.querySelector('.an-prof tbody tr td:nth-child(3)') && /\\d+ of 34/.test(document.querySelector('.an-prof').innerText)"),
+                ("save", "lit", "/former provinces/.test([...document.querySelectorAll('.an-prof .an-prow')].map((r) => r.innerText).join(' '))"),
+                ("save", "dead", "document.querySelectorAll('.an-body select[data-k=year], .an-body [data-lv], .an-card svg').length"),
+                ("save", "hash", "[location.hash.includes('p=AGI'), location.hash.includes('lv='), location.hash.includes('63-')]"),
+                ("click", ".an-tabs [data-view=rank]"), ("wait", 400), ("save", "rk", "document.querySelectorAll('.an-body select[data-k=year], .an-body [data-lv]').length")],
+         expect="S.rows > 60 && S.rank && S.lit && S.dead === 0 && S.rk === 0 && S.hash.join() === 'true,false,false' "
+                "|| (console.log(JSON.stringify(S), location.hash), false)"),
+    dict(name="legend: every theme says its data year; a combined one says 'aggregated from the 63 former provinces', a 63-frame one 'published for the 63 former provinces'",
+         url="?lang=en#lens=growth", steps=[("until", "!!document.querySelector('#legend .lg-year')"), ("save", "g", "document.querySelector('#legend .lg-year').innerText"),
+                ("js", "__app.setLens(__app.data.lenses.lenses.find((l) => l.id === 'literacy'))"), ("wait", 900), ("save", "l", "document.querySelector('#legend .lg-year').innerText"),
+                ("js", "__app.setLens(__app.data.lenses.lenses.find((l) => l.id === 'elevation'))"), ("wait", 900), ("save", "e", "document.querySelector('#legend .lg-year').innerText")],
+         expect="/Data: 2019–2025/.test(S.g) && /aggregated from the 63 former provinces/.test(S.g) && /published for the 63 former provinces \\(2024\\)/.test(S.l) && /Terrain/.test(S.e) "
+                "|| (console.log(JSON.stringify(S)), false)"),
+    dict(name="freshness: a stale theme (census 2019) is not offered: no Map-panel tile, no data-hub theme; its #lens= link opens the default map",
+         url="?lang=en#lens=ethnic_largest", steps=[("wait", 2500), ("save", "lens", "__app.state.lens?.id || null"), ("save", "hash", "location.hash.includes('ethnic_largest')"),
+                ("js", "__app.analysis.open('rank')"), ("until", "__app.analysis?.view==='rank'"), ("wait", 300),
+                ("save", "hub", "[...document.querySelectorAll('.an-body select[data-k=theme] option')].some((o) => /^ethnic_|^disaster_deaths$|^poverty_rate_income$/.test(o.value))"),
+                ("save", "data", "__app.data.lenses.lenses.some((l) => ['ethnic_largest', 'ethnic_minority', 'disaster_deaths'].includes(l.id))")],
+         expect="S.lens === null && !S.hash && !S.hub && !S.data || (console.log(JSON.stringify(S)), false)"),
     dict(name="province panel: Getting there (estimate) to Hà Nội and TP. Hồ Chí Minh by train, flight and road, from travel.json",
          url="?lang=en#state=DNA", steps=[("until", "!!document.querySelector('#city-panel .xp-trip')")],
          expect="/To Hà Nội/.test(document.querySelector('.xp-trip').innerText) && /To TP. Hồ Chí Minh/.test(document.querySelector('.xp-trip').innerText) "

@@ -1,6 +1,6 @@
 """seasons.json: the season calendar of ext/explore ("Lịch mùa Việt Nam"), month by month.
 
-* storms: tropical storms that came near Vietnam since 1980 (timeline.json storms, IBTrACS), counted by the month they
+* storms: tropical storms that came near Vietnam since 1980 (IBTrACS, the storms lenses.py counts for the typhoon lens: the _storms interim), counted by the month they
   first came within 100 km of the mainland or a coastal island, with the provinces they touched most often that month;
 * festivals: geo.json's festivals (lunar day and month, Vietnamese Wikipedia list) with their solar dates in a few lunar
   years, from Hồ Ngọc Đức's lunar year codes (the same tables as living.json's Tết dates), cross-checked against the
@@ -17,7 +17,7 @@ import re
 from collections import Counter, defaultdict
 
 from ..fetch import RAW
-from ..store import load_web, write_web
+from ..store import load_interim, load_web, write_web
 from .common import World
 
 WP = RAW / "wikipedia_vi_seasons"
@@ -152,7 +152,10 @@ def build():
     abbr = [s["abbr"] for s in world["states"]]
 
     # storms
-    tl = load_web("timeline.json")
+    # every storm that came within 100 km of a hex (lenses.py's _storms interim), oldest first
+    tl = {"storms": [{"season": s["season"], "date": s["first"], "max_kt": s["max_kt"], "cells": s["cells"]}
+                     for s in sorted(load_interim("_storms")["storms"].values(), key=lambda s: s["first"])],
+          "provisional_seasons": (load_web("disasters.json") or {}).get("typhoons", {}).get("provisional_seasons", [])}
     by_month = defaultdict(list)
     seasons = set()
     for s in tl["storms"]:
@@ -180,7 +183,7 @@ def build():
     dis = (load_web("disasters.json") or {}).get("typhoons", {}).get("national", {}).get("storms")
     storms["total"] = total
     storms["rule"] = ("Tropical cyclones of at least tropical-storm strength (34 kt) whose IBTrACS best track passed within "
-                      f"100 km of a mainland or coastal-island hex of Vietnam, {first}–{last} (the storms of timeline.json "
+                      f"100 km of a mainland or coastal-island hex of Vietnam, {first}–{last} (the storms of the typhoon lens "
                       "without those that only came near Hoàng Sa or Trường Sa), counted by the month they first came "
                       f"within 100 km; per year = count ÷ {n_years} seasons. 'Strong' = 64 kt or more. Top provinces: the "
                       "2025 provinces whose land those storms touched most often in that month. The latest seasons are "

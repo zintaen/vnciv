@@ -10,7 +10,7 @@ import { lonLatToMap } from "../../core/util.js";
 import { lunarDate, vnParts } from "../../core/clock.js";
 import * as S from "./store.js";
 import { readExif } from "./exif.js";
-import { memIndex, roadsSince, popTrend, geoidOf } from "./mem.js";
+import { memIndex, roadsSince } from "./mem.js";
 import { plan as planRoute } from "./plan.js";
 import { loadJ, counts, drawJournal, KINDS as JKINDS } from "../game/journal.js";
 import { loadSave } from "../game/logic.js";
@@ -185,14 +185,12 @@ async function since(el, p) {
   el.dataset.done = "1";
   el.innerHTML = `<p class="nb-muted">${esc(t("Loading…"))}</p>`;
   const y = p.to || p.from || 2010, m = await memData();
-  const [lr, infra, tl, counties] = await Promise.all([A.loadData("living_roads"), A.loadData("infrastructure"), A.loadData("timeline"), A.loadCounties()]);
+  const [lr, infra] = await Promise.all([A.loadData("living_roads"), A.loadData("infrastructure")]);
   const rows = [];
   if (p.x != null && lr && infra && A.w?.grid) {
     const g = A.w.grid, r = roadsSince(lr, infra, (i) => [g.cx(i), g.cy(i)], p.x, p.y, y);
     rows.push(r.length ? `🛣️ ${esc(t("Expressways opened within 25 km since {y}:", { y }))} ${r.slice(0, 6).map((x) => `${esc(x.name || t("unnamed section"))} (${x.year})`).join(", ")}` : `🛣️ ${esc(t("No expressway opened within 25 km since {y} (OpenStreetMap, opening years from OSM, Wikidata and Wikipedia).", { y }))}`);
   }
-  const prov = p.old ? m?.resolve(p.old)?.old.province : p.unit ? m?.formerProvinceOf(p.unit) : null, gid = prov && geoidOf(counties, prov), tr = gid && popTrend(tl, gid, y);
-  if (tr) { const d = (tr.to[1] - tr.from[1]) / tr.from[1]; rows.push(`👥 ${esc(t("Population of {province}: {a} in {y0}, {b} in {y1} ({d})", { province: prov.replace(/^(Tỉnh|Thành phố) /, ""), a: int(tr.from[1]), y0: tr.from[0], b: int(tr.to[1]), y1: tr.to[0], d: `${d >= 0 ? "+" : ""}${fixed(d * 100, 1)}%` }))} <span class="nb-muted">(${esc(t("NSO, former province; published from 2010"))})</span>`); }
   const u = p.unit && m?.unit(p.unit);
   if (u?.population) rows.push(`🏘️ ${esc(t("{unit} today: {n} people on {a} km² (2025)", { unit: m.newName(u), n: int(u.population), a: int(u.area_km2) }))}`);
   el.innerHTML = rows.length ? `<ul class="nb-list">${rows.map((r) => `<li>${r}</li>`).join("")}</ul>` : `<p class="nb-muted">${esc(t("Nothing in the atlas's data for this place and year."))}</p>`;

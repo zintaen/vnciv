@@ -34,6 +34,8 @@ import { esc, int, setAirportNames } from "./format.js";
 import { decodeWorld, gunzip } from "./app/worldbin.js";
 import { initPwa } from "./app/pwa.js";
 import { prepareShore } from "./render/art/water.js";
+import { stale } from "./app/provenance.js";
+import { now as clockNow } from "./core/clock.js";
 
 globalThis.__vnMain = true; // the module tree arrived (app/boot.js reports it on the loading line when it did not)
 
@@ -174,14 +176,16 @@ async function main() {
     loadWorld(), loadJSON("cities"), loadJSON("nation"),
     loadJSON("resources", true), loadJSON("states", true),
   ]);
-  const lensFile = { vintage: "", groups: [], lenses: [] };
+  const lensFile = { vintage: "", groups: [], lenses: [], freshness: null };
   const lensById = new Map();
   const fillLenses = (f) => {
     if (!f || !Array.isArray(f.lenses) || lensFile.lenses.length) return;
     lensFile.vintage = f.vintage || "";
+    lensFile.freshness = f.freshness || null;
     lensFile.groups.push(...(f.groups || []));
-    lensFile.lenses.push(...f.lenses);
-    for (const l of f.lenses) lensById.set(l.id, l);
+    // a theme whose data is too old (lenses.json freshness) is not offered anywhere: picker, search, hub, links
+    const at = clockNow();
+    for (const l of f.lenses) if (!stale(l, f.freshness, at)) { lensFile.lenses.push(l); lensById.set(l.id, l); }
   };
   const lensesReady = lensesP.then(fillLenses);
   /** A lens's per-hex values (a lens object or id), fetched once and kept on the lens object; null if unavailable. */

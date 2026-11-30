@@ -71,20 +71,6 @@ class TestStats(unittest.TestCase):
             self.assertAlmostEqual(c["gdp"] / c["population"], gpc[name] * 1e6 / fx, delta=1, msg=name)
             self.assertAlmostEqual(c["median_income"], inc[name] * 12000 / fx, delta=1, msg=name)
 
-    def test_timeline_money_uses_each_years_rate(self):
-        t = load("timeline")
-        fx = {int(k): v for k, v in t["fx"].items()}
-        s = t["series"]["grdp_per_capita"]
-        for iso, by_year in s["levels"]["63"].items():
-            for y, v in by_year.items():
-                if int(y) < min(fx):   # before the first World Bank rate: no USD value (a later rate would misstate it)
-                    self.assertNotIn(y, s["lens_values"]["63"][iso], msg=(iso, y))
-                    continue
-                used = t["fx_used"][y]
-                self.assertEqual(used, max(k for k in fx if k <= int(y)))
-                self.assertAlmostEqual(s["lens_values"]["63"][iso][y], v * 1e6 / fx[used], delta=0.05, msg=(iso, y))
-
-
     def test_storm_wind_is_jma_not_mixed(self):
         from pipeline.build.lenses import wind_kt
         ix = {"TOKYO_WIND": 0, "WMO_WIND": 1, "USA_WIND": 2}

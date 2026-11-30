@@ -67,14 +67,16 @@ def _value(series, level, code, years):
 def build():
     t0 = time.time()
     rd = lambda p: json.loads((DATA / p).read_text())
-    man, travel, hist, tl, roads, counties = (rd("game/manifest.json"), rd("game/travel.json"), rd("history.json"),
-                                              rd("timeline.json"), rd("living_roads.json"), rd("counties.json"))
+    from .indicators import population_series, read_series
+    man, travel, hist, roads, counties = (rd("game/manifest.json"), rd("game/travel.json"), rd("history.json"),
+                                          rd("living_roads.json"), rd("counties.json"))
     states = rd("states.json")
     scenes = {c["id"]: c for c in man["cities"]}
     ok = _reachable(scenes, travel["legs"])
     cols = counties["columns"]
     geoid = {r[cols.index("name")]: r[cols.index("geoid")] for r in counties["rows"]}
-    pop, inc = tl["series"]["population"], tl["series"]["income_per_capita_monthly"]
+    series = read_series()  # every year as published (indicators.py keeps only the latest in indicators.json)
+    pop, inc = population_series(series), series["income_per_capita_monthly"]
 
     def nearest(x, y):
         best = None
@@ -172,7 +174,7 @@ def build():
                      "VND, survey years) in the first year of the decade that the series has. The atlas's province "
                      "series start in 2010, so earlier stops have none.",
             "provinces": "For the 'Hỏi thêm' NPC: per province (34, 2025 borders) the population (states.json, NSO) and the "
-                         "latest monthly income per head (timeline.json, NSO), "
+                         "latest monthly income per head (NSO yearbook series, data/stats/series), "
                          "expressways whose name holds the province's or a former province's name, and the latest 4 "
                          "placed History events whose nearest scene is in the province.",
         },

@@ -2385,7 +2385,19 @@
    },
    "props": [],
    "participants": [
-    "animal.land",
+    "animal.land.dog",
+    "animal.land.dog_black",
+    "animal.land.dog_yellow",
+    "animal.land.cat",
+    "animal.land.cat_lying",
+    "animal.land.chicken",
+    "animal.land.chicken_flock",
+    "animal.land.duck",
+    "animal.land.duck_flock",
+    "animal.land.pig",
+    "animal.land.piglets",
+    "animal.land.pig_black",
+    "animal.land.goat",
     "animal.air.egret"
    ],
    "provenance": {
@@ -2624,7 +2636,19 @@
    "person.vendor"
   ],
   "animal": [
-   "animal.land",
+   "animal.land.dog",
+   "animal.land.dog_black",
+   "animal.land.dog_yellow",
+   "animal.land.cat",
+   "animal.land.cat_lying",
+   "animal.land.chicken",
+   "animal.land.chicken_flock",
+   "animal.land.duck",
+   "animal.land.duck_flock",
+   "animal.land.pig",
+   "animal.land.piglets",
+   "animal.land.pig_black",
+   "animal.land.goat",
    "animal.air.egret"
   ]
  }

@@ -137,8 +137,10 @@
 >     data_year (int), status (final | prel | est | ""), frame: "34" | "63", agg (pipeline/agg.json rule: sum |
 >     weighted:<weight> | none), aggregated: null | {from: "63", rule, nature: "modelled"}, note (a definition break, or
 >     null), how? ("hex_mean": a per-hex lens's mean of each province's hexes), timeless?, values: {abbr (or ISO code on
->     frame 63): number}, nation (NSO's national figure of the same year and unit, or null), nation_status, regions:
->     {region id: unweighted mean of its provinces}}}}`. A series ids = `data/stats/series/*.csv` stems (+ `pci`,
+>     frame 63): number}, nation (NSO's national figure of the same year and unit, or null), nation_status, region_weight
+>     (null = the plain mean of the region's provinces, for a count or total; else the weight: the agg rule's own
+>     `weighted:<w>`, `area` for a per-hex theme, `population` for any other rate, share, index or per-person figure),
+>     regions: {region id: that mean (null when a member with a value has no weight)}}}}`. A series ids = `data/stats/series/*.csv` stems (+ `pci`,
 >     `exports_customs`); a lens entry exists for a province lens without a series (not `crop_*`, not category).
 >     **Frame rule** (`pipeline/agg.json`, as data): a value published for the 34 provinces is used as published (rows
 >     whose unit says DERIVED, the rice and cereal sums made in `pipeline/nso`, are flagged `aggregated`, rule sum);

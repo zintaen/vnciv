@@ -1,5 +1,5 @@
-"""living_roads.json: the opening year of every expressway hex link (class 0 of infrastructure.json), so the timeline
-can draw expressways by year. Years come from the OSM ways' own opening_date/start_date tags, Wikidata P1619, or a
+"""living_roads.json: the opening year of every expressway hex link (class 0 of infrastructure.json), for the
+notebook's road facts. Years come from the OSM ways' own opening_date/start_date tags, Wikidata P1619, or a
 reviewed table of quotes from the Vietnamese Wikipedia articles (VIWIKI below)."""
 from __future__ import annotations
 

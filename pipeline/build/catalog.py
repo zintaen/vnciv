@@ -59,7 +59,7 @@ VINTAGE = {
     "ibtracs": "IBTrACS v04r01", "wikidata": "Wikidata", "osm_rivers": "OpenStreetMap", "osm_military": "OpenStreetMap",
     "wikipedia_air_routes": "Current revisions, 28 November 2026 (ids and timestamps in air_routes.json)", "wikipedia_airports": "ACV passengers via Wikipedia",
     "nso_yearbook": "NSO Statistical Yearbook 2025 (2025 preliminary) and 2024",
-    "nso_monthly_2026": "NSO monthly reports, September–October 2026 (estimates)", "pci": "PCI 2025 (composite computed by the atlas; 2022 and 2024 in panels and the timeline)",
+    "nso_monthly_2026": "NSO monthly reports, September–October 2026 (estimates)", "pci": "PCI 2025 (composite computed by the atlas; 2022 and 2024 in panels)",
     "worldbank_fx": "World Bank official exchange rate, 2024",
     "osm_power": "OpenStreetMap (27 Nov 2026)", "osm_ports": "OpenStreetMap (27 Nov 2026)",
     "osm_roads": "OpenStreetMap (27 Nov 2026)", "osm_rail": "OpenStreetMap (27 Nov 2026)",

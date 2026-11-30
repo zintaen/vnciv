@@ -26,7 +26,7 @@ SOURCES += [
          license="Official statistics (cited)",
          description="Cars and motorbikes per 100 households, whole country, 2004–2022 (VHLSS 2022 book table 7.3 for "
          "2010–2022; the earlier GSO table for 2004–2010).",
-         used_for=["Street life: fewer cars in earlier years (the timeline's year)"],
+         used_for=["Street life: the vehicle mix (cars per household)"],
          files=[("https://www.nso.gov.vn/wp-content/uploads/2024/04/Sach-Khao-sat-Muc-song-dan-cu_compressed.pdf", "nso_vhlss2022_book.pdf"),
                 ("https://www.nso.gov.vn/wp-content/uploads/2019/03/Muc07_ddlb-1.pdf", "gso_vhlss_muc07_do-dung-lau-ben_2004-2010.pdf")]),
     dict(id="icct_2w_vietnam", title="Two-wheelers in Vietnam: baseline analysis 2019 and 2020 (ICCT working paper 2022-08)",

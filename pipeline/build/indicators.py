@@ -7,7 +7,9 @@ and the province frame and data year of every lens in lenses.json.
   series' rule in pipeline/agg.json (sum | weighted:<weight> | none); a rule of none keeps the 63 former provinces.
 * Map themes without a series (lenses): each province's value as the map shows it (a 34-province lens: the province's
   figure; a per-hex lens: the mean of its hexes; a 63-province lens: the former province's figure).
-* Every indicator carries Vietnam's figure (NSO, same year and unit) and the unweighted mean of each region's provinces.
+* Every indicator carries Vietnam's figure (NSO, same year and unit) and each region's mean (region_weight: a rate or
+  per-person figure is weighted by its agg rule's weight, else by population; a per-hex theme by area; a count or total
+  is the plain mean of the region's provinces).
 * Lenses (lenses.json, rewritten in place: this runs after every ext_* builder): a lens painted by the 63 former
   provinces is repainted on the 34 by its rule in pipeline/agg.json (`published`: NSO's 34-province table; else the
   former provinces combined by `agg`, marked modelled; `none`: kept on the 63). Every lens gets `data_year` and, for
@@ -49,8 +51,11 @@ RULES = {
     "latest": "Each indicator keeps its latest year only: the latest year any frame has, on the 34 provinces where the "
               "source publishes them that year. Missing provinces stay missing (no interpolation).",
     "regions": "Region: one of the six regions the NSO Statistical Yearbook 2025 groups the 34 provinces in (appendix, "
-               "p.1147-1148); a former province counts in its 2025 province's region. A region's value is the unweighted "
-               "mean of its provinces' values.",
+               "p.1147-1148); a former province counts in its 2025 province's region. A region's value is the mean of its "
+               "provinces' values: weighted by population for a rate, share or per-person figure (by employed workers, "
+               "labour force or area where the indicator's 63 → 34 rule names that weight; a per-hex theme by area), the "
+               "plain mean for a count or total (region_weight in each indicator). A province whose weight is unknown "
+               "leaves its region without a value (never guessed).",
     "nation": "Vietnam: NSO's national figure of the same year and unit, when published.",
     "lenses": "A map theme without a yearly series: the 34 provinces' figure (each hex of a province holds it), the mean "
               "of the province's 5 km hexes for a per-hex theme, or the former province's figure on the 63.",
@@ -221,11 +226,31 @@ def regions(mem):
     return out
 
 
-def region_means(values, regs, frame):
+def region_weight(agg, how=None):
+    """The weight of a region's mean: None (plain mean) for a count or total (agg sum), the agg rule's own weight, area for
+    a per-hex theme, else population (a rate, share, index or per-person figure)."""
+    if agg == "sum":
+        return None
+    if agg and agg.startswith("weighted:"):
+        return agg.split(":", 1)[1]
+    return "area" if how == "hex_mean" else "population"
+
+
+def region_means(values, regs, frame, wid=None, W8=None, mem=None):
+    """{region id: mean}: plain, or weighted by W8[wid] (former provinces; a 2025 province weighs the sum of its former
+    ones). A province with a value and no weight leaves its region None."""
+    w63 = W8[wid][0] if wid else None
+    wt = (lambda k: w63.get(k)) if frame == "63" else (lambda k: sum(w63[i] for i in mem[k]) if all(w63.get(i) for i in mem.get(k, [None])) else None)
     out = {}
     for rid, r in regs.items():
-        xs = [values[k] for k in r[f"members{frame}"] if values.get(k) is not None]
-        out[rid] = round(sum(xs) / len(xs), 6) if xs else None
+        ks = [k for k in r[f"members{frame}"] if values.get(k) is not None]
+        if not ks:
+            out[rid] = None
+        elif not wid:
+            out[rid] = round(sum(values[k] for k in ks) / len(ks), 6)
+        else:
+            ws = [wt(k) for k in ks]
+            out[rid] = round(sum(values[k] * w for k, w in zip(ks, ws)) / sum(ws), 6) if all(ws) else None
     return out
 
 
@@ -261,7 +286,7 @@ def series_entries(series, mem, regs, W8, nat):
                     "aggregated": agg_info, "note": BREAKS.get(sid), "values": dict(sorted(values.items())),
                     "nation": n[0] if n and n[1] == s["unit"] else None,
                     "nation_status": n[2] if n and n[1] == s["unit"] else None,
-                    "regions": region_means(values, regs, frame)}
+                    "region_weight": region_weight(rule), "regions": region_means(values, regs, frame, region_weight(rule), W8, mem)}
     return out
 
 
@@ -385,7 +410,7 @@ def frame_lenses(L, W, mem, W8, fx, storms_last):
     return report
 
 
-def lens_entries(L, W, regs, series_lenses):
+def lens_entries(L, W, regs, series_lenses, W8, mem):
     """{lens id: indicator} for the province themes that have no series (see RULES["lenses"])."""
     out = {}
     abbr_of_owner = list(W.states)
@@ -418,7 +443,8 @@ def lens_entries(L, W, regs, series_lenses):
                         "year": str(l.get("year") or ""), "data_year": l.get("data_year"), "status": "",
                         "frame": frame, "agg": l.get("agg"), "aggregated": l.get("aggregated"), "how": how,
                         "values": dict(sorted(vals.items())), "nation": None, "nation_status": None,
-                        "regions": region_means(vals, regs, frame)}
+                        "region_weight": region_weight(l.get("agg"), how),
+                        "regions": region_means(vals, regs, frame, region_weight(l.get("agg"), how), W8, mem)}
         if l.get("timeless"):
             out[l["id"]]["timeless"] = l["timeless"]
     return out
@@ -439,7 +465,7 @@ def build():
     write_web("lenses.json", L)
 
     series = series_entries(read_series(), mem, regs, W8, national())
-    lenses = lens_entries(L, W, regs, {s["lens"] for s in series.values() if s["lens"]})
+    lenses = lens_entries(L, W, regs, {s["lens"] for s in series.values() if s["lens"]}, W8, mem)
     assert not set(series) & set(lenses), set(series) & set(lenses)
     write_web("indicators.json", {
         "version": 1, "sources": ["nso_yearbook", "pci", "customs_province_trade"], "frame": "34", "rules": RULES,

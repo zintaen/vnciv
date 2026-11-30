@@ -1,6 +1,14 @@
 // Vietnamese translations (the present-day data: 📊 Số liệu's province profile and latest-only views, the legend's data
 // year and the 63 → 34 province frame). Keys are the exact English strings passed to t().
 export default {
+  // the region's weight (ext/analysis profile, indicators.json region_weight)
+  "weighted by {w}": "gia quyền theo {w}",
+  "plain mean of the provinces": "trung bình cộng các tỉnh",
+  "population": "dân số",
+  "population (2019)": "dân số (2019)",
+  "employed workers": "lao động có việc làm",
+  "labour force": "lực lượng lao động",
+  "area": "diện tích",
   "published for the 63 former provinces ({year})": "công bố theo 63 tỉnh cũ (năm {year})",
   "aggregated from the 63 former provinces": "tính gộp từ 63 tỉnh cũ",
   "Aggregated from the 63 former provinces": "Tính gộp từ 63 tỉnh cũ",
@@ -19,16 +27,16 @@ export default {
   "{k} of {n}": "{k}/{n}",
   "Find an indicator": "Tìm chỉ tiêu",
   "Region: {name}.": "Vùng: {name}.",
-  "Each indicator's latest published year. Rank: 1 = the highest value. Region: the unweighted mean of the region's provinces. Vietnam: NSO's national figure; * the provinces' mean, for counts and output.":
-    "Năm công bố mới nhất của từng chỉ tiêu. Hạng: 1 = giá trị cao nhất. Vùng: trung bình cộng (không gia quyền) của các tỉnh trong vùng. Việt Nam: số liệu cả nước của Cục Thống kê; * trung bình các tỉnh, với số đếm và sản lượng.",
+  "Each indicator's latest published year. Rank: 1 = the highest value. Region: the region's mean, weighted by population for a rate, share or per-person figure (by workers, labour force or area where the indicator's rule says; † the plain mean of its provinces, for counts and totals). Vietnam: NSO's national figure; * the provinces' mean, for counts and output.":
+    "Năm công bố mới nhất của từng chỉ tiêu. Hạng: 1 = giá trị cao nhất. Vùng: trung bình của vùng, gia quyền theo dân số với tỷ lệ, tỷ trọng hay chỉ tiêu bình quân đầu người (theo số lao động có việc làm, lực lượng lao động hoặc diện tích khi quy tắc của chỉ tiêu nêu vậy; † trung bình cộng các tỉnh, với số đếm và tổng). Việt Nam: số liệu cả nước của Cục Thống kê; * trung bình các tỉnh, với số đếm và sản lượng.",
   "No indicator matches.": "Không có chỉ tiêu nào khớp.",
   "Latest values: {x} for X, {y} for Y.": "Số liệu mới nhất: {x} cho trục X, {y} cho trục Y.",
   "No province has both figures.": "Không tỉnh nào có cả hai số liệu.",
   "These two themes are published for different sets of provinces (34 and the 63 former ones): they cannot be paired.":
     "Hai chủ đề này được công bố theo hai bộ tỉnh khác nhau (34 tỉnh và 63 tỉnh cũ): không ghép cặp được.",
   "National figures, province profiles, compare, rankings, downloads and sources": "Số liệu cả nước, hồ sơ tỉnh, so sánh, xếp hạng, tải về và nguồn",
-  "Each indicator's latest year, in its own unit as NSO publishes it. Region = the unweighted mean of the region's provinces; Vietnam = NSO's national figure (for counts and output, the provinces' mean).":
-    "Năm mới nhất của từng chỉ tiêu, theo đơn vị Cục Thống kê công bố. Vùng = trung bình cộng (không gia quyền) của các tỉnh trong vùng; Việt Nam = số liệu cả nước của Cục Thống kê (với số đếm và sản lượng: trung bình các tỉnh).",
+  "Each indicator's latest year, in its own unit as NSO publishes it. Region = the region's mean, population-weighted for rates and per-person figures (the weight in region_weight; plain mean for counts and totals); Vietnam = NSO's national figure (for counts and output, the provinces' mean).":
+    "Năm mới nhất của từng chỉ tiêu, theo đơn vị Cục Thống kê công bố. Vùng = trung bình của vùng, gia quyền theo dân số với tỷ lệ và chỉ tiêu bình quân đầu người (trọng số ở cột region_weight; trung bình cộng với số đếm và tổng); Việt Nam = số liệu cả nước của Cục Thống kê (với số đếm và sản lượng: trung bình các tỉnh).",
   "Aggregated (rule)": "Tính gộp (quy tắc)",
   "Of": "Trên tổng",
   "Region mean": "Trung bình vùng",

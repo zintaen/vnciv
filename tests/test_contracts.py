@@ -98,7 +98,7 @@ SPEC = [
     ("indicators", lambda: [load("indicators")], V | {"sources", "frame", "rules", "regions", "indicators"}, set()),
     ("indicators.indicators{}", lambda: list(load("indicators")["indicators"].values()), {"kind", "unit", "lens", "source",
      "tables", "year", "data_year", "status", "frame", "agg", "aggregated", "note", "how", "values", "nation",
-     "nation_status", "regions", "timeless"}, {"note", "how", "timeless"}),
+     "nation_status", "region_weight", "regions", "timeless"}, {"note", "how", "timeless"}),
 ]
 
 LENS_IDS = ("density urban growth income gdp_pc poverty gini fdi trained literacy hdi unemployment productivity pci "

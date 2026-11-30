@@ -99,7 +99,7 @@ export function buildThemes({ I, lenses, keep = () => true }) {
       id, kind: e.kind, label, group, unit: e.unit, lens: e.lens || null, scale: lens?.scale === "log" ? "log" : "linear",
       note: e.note || (e.kind === "lens" ? lens.note : null) || null, how: e.how === "hex_mean" ? "each province's mean of its 5 km hexes" : null,
       year: e.year, status: e.status || "", frame: e.frame, agg: e.agg || null, aggregated: e.aggregated || null,
-      values: e.values || {}, nation: Number.isFinite(e.nation) ? e.nation : null, regions: e.regions || {},
+      values: e.values || {}, nation: Number.isFinite(e.nation) ? e.nation : null, regions: e.regions || {}, regionWeight: e.region_weight || null,
       total: e.kind === "series" && e.agg === "sum", format: e.kind === "lens" ? lens.format : null,
       sourceIds: e.kind === "lens" ? [e.source].filter(Boolean) : null, sourceText: e.kind === "lens" ? "" : e.source || "", tables: e.tables || [],
     });
@@ -238,7 +238,7 @@ export function profileTable(rows, place, sources) {
   const ids = [...new Set(rows.flatMap((r) => sourceIds(r.th, sources)))];
   return {
     meta: { attribution: ATTRIBUTION, title: place.name, sources: sourceList(ids, sources), table: null,
-      note: t("Each indicator's latest year, in its own unit as NSO publishes it. Region = the unweighted mean of the region's provinces; Vietnam = NSO's national figure (for counts and output, the provinces' mean).") },
+      note: t("Each indicator's latest year, in its own unit as NSO publishes it. Region = the region's mean, population-weighted for rates and per-person figures (the weight in region_weight; plain mean for counts and totals); Vietnam = NSO's national figure (for counts and output, the provinces' mean).") },
     columns: Object.keys(COL).map((key) => ({ key, label: t(COL[key]) })),
     rows: out,
   };

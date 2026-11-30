@@ -34,6 +34,8 @@ import * as C from "./core.js";
 import { classesOf, licenceHtml, licenceOf, stale } from "../../app/provenance.js";
 
 const MODE = "analysis";
+// the weight of a region's mean (indicators.json region_weight; pipeline/build/indicators.py region_weight)
+const WEIGHT = { population: "population", population_2019: "population (2019)", employed: "employed workers", labour_force: "labour force", area: "area" };
 const VIEWS = ["nation", "chart", "rank", "scatter", "pair", "split", "download", "sources", "when"];
 const COMPARE = ["scatter", "pair", "split"];
 // the dock's tabs (id → English label); "compare" stands for the last of its three views
@@ -446,7 +448,7 @@ export async function install(app) {
           `<span>${esc(p.name)}: <b>${cell(th, p.v)}</b> <small>${esc(rankTxt(p.rank, r.n))}</small></span>`).join("")}</td>${nat}</tr>`;
       }
       return `<tr class="an-prow" data-name="${esc(name)}">${head}<td><b>${cell(th, r.v)}</b></td><td>${esc(rankTxt(r.rank, r.n))}</td>
-        <td>${r.region ? cell(th, r.region.v) : "–"}</td>${nat}</tr>`;
+        <td title="${esc(th.regionWeight ? t("weighted by {w}", { w: t(WEIGHT[th.regionWeight] || th.regionWeight) }) : t("plain mean of the provinces"))}">${r.region ? cell(th, r.region.v) : "–"}${r.region && !th.regionWeight ? "<sup>†</sup>" : ""}</td>${nat}</tr>`;
     };
     const groups = C.GROUPS.map(([g, gl]) => {
       const list = rows.filter((r) => r.th.group === g).sort((a, b) => (b.v != null || !!b.parts) - (a.v != null || !!a.parts) || t(a.th.label).localeCompare(t(b.th.label), "vi"));
@@ -458,7 +460,7 @@ export async function install(app) {
     }).join("");
     return `<div class="an-row">${provSelect(P.code)}<label class="an-ctl"><span>${esc(t("Find an indicator"))}</span><input type="search" class="an-q" value="${esc(S.q)}" autocomplete="off"></label></div>
       <p class="an-muted">${merged}${reg ? ` ${esc(t("Region: {name}.", { name: regionName(reg) }))}` : ""}</p>
-      <p class="an-muted">${esc(t("Each indicator's latest published year. Rank: 1 = the highest value. Region: the unweighted mean of the region's provinces. Vietnam: NSO's national figure; * the provinces' mean, for counts and output."))}</p>
+      <p class="an-muted">${esc(t("Each indicator's latest published year. Rank: 1 = the highest value. Region: the region's mean, weighted by population for a rate, share or per-person figure (by workers, labour force or area where the indicator's rule says; † the plain mean of its provinces, for counts and totals). Vietnam: NSO's national figure; * the provinces' mean, for counts and output."))}</p>
       ${dl("province", t("This province's profile"))}
       ${groups}
       <p class="an-muted an-none" hidden>${esc(t("No indicator matches."))}</p>

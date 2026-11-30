@@ -103,6 +103,23 @@ class IndicatorsFile(unittest.TestCase):
             xs = [e["values"][a] for a in r["members34"]]
             self.assertAlmostEqual(e["regions"][rid], sum(xs) / len(xs), places=4)
 
+    def test_region_mean_of_a_rate_is_weighted(self):
+        from pipeline.build.indicators import region_means, region_weight
+        self.assertEqual([region_weight("sum"), region_weight("weighted:employed"), region_weight("none"), region_weight(None, "hex_mean"),
+                          region_weight(None)], [None, "employed", "population", "area", "population"])
+        regs = {"r": {"members34": ["X", "Y"], "members63": ["a", "b", "c"]}}
+        mem = {"X": ["a", "b"], "Y": ["c"]}
+        W8 = {"population": ({"a": 1.0, "b": 3.0, "c": 12.0}, "2025")}  # X weighs 1 + 3 = 4, Y weighs 12
+        self.assertAlmostEqual(region_means({"X": 10.0, "Y": 20.0}, regs, "34", "population", W8, mem)["r"], (4 * 10 + 12 * 20) / 16, places=5)
+        self.assertAlmostEqual(region_means({"a": 1.0, "c": 3.0}, regs, "63", "population", W8, mem)["r"], (1 * 1 + 12 * 3) / 13, places=5)
+        self.assertEqual(region_means({"X": 10.0, "Y": 20.0}, regs, "34")["r"], 15.0)  # a count: the plain mean
+        self.assertIsNone(region_means({"X": 10.0}, regs, "34", "population", {"population": ({"a": 1.0}, "2025")}, mem)["r"])  # no weight
+        e = I["indicators"]["income_per_capita_monthly"]
+        self.assertEqual(e["region_weight"], "population")
+        for rid, r in I["regions"].items():  # a weighted mean lies within its provinces' range
+            xs = [e["values"][a] for a in r["members34"] if a in e["values"]]
+            self.assertTrue(min(xs) <= e["regions"][rid] <= max(xs), rid)
+
     def test_no_years(self):
         for e in I["indicators"].values():
             self.assertNotIsInstance(next(iter(e["values"].values()), 0), dict)  # one value per province, no series

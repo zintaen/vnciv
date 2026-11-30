@@ -20,6 +20,7 @@ import { createNight } from "./night.js";
 import { createSeasons, STAGE_COLOR } from "./seasons.js";
 import { createGrowth } from "./growth.js";
 import { nightness } from "../daynight/sun.js";
+import { now as clockNow } from "../../core/clock.js";
 
 const STAGE_NAME = { plant: "Transplanting (flooded fields)", grow: "Green rice", ripe: "Ripening", harvest: "Harvest (gold)", fallow: "Fallow" };
 
@@ -48,7 +49,7 @@ export function install(app) {
       const ms = d ? Date.parse(d) : NaN;
       if (Number.isFinite(ms) && Math.abs(ms - Date.now()) > 120e3) return ms;
     }
-    return dbgMs != null ? dbgMs + (performance.now() - perf0) : Date.now();
+    return clockNow(); // (the year bar's time machine when set)
   };
 
   // --- state ---------------------------------------------------------------------------------------------------------
@@ -306,6 +307,8 @@ export function install(app) {
     renderCard();
     app.requestDraw();
   }
+  // the year bar's time machine moved the clock: the month's paddies, flood and trees follow
+  app.on?.("clock", () => { sway.setMonth(month()); renderCard(); app.requestDraw(); });
   app.living = {
     get on() { return { ...on }; }, month, setMonth, now, sky, sway, night, growth,
     get seasons() { return seasons; }, get data() { return L; },

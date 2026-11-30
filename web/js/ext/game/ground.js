@@ -198,7 +198,9 @@ vec3 paint(vec3 base) {
         riceN = mix(riceN, vec3(0.62, 0.52, 0.34) * alb / max(dot(alb, vec3(0.333)), 0.01) * 0.33, cut * 0.5);
         riceN = mix(riceN, gr * 0.9, bund * bw);
       }
-      vec3 nearC = mix(alb, riceN, vLu.x);
+      // fields keep the far paint's pattern (plots, rows along the contours, terrace bands, bunds) over the texture
+      vec3 fieldN = alb * clamp(dot(field, vec3(0.333)) / max(dot(base, vec3(0.333)), 0.01), 0.55, 1.35);
+      vec3 nearC = mix(mix(alb, fieldN, vLu.y), riceN, vLu.x);
       col = mix(col, nearC, near);
 #ifdef STANDARD
       gN = normalize(mix(gN, normalize(gN + vec3(N.x, 0.0, N.z) / sw * 1.2), near));

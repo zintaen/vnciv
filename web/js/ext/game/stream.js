@@ -165,7 +165,7 @@ export function createStream(world, o) {
     free(b.trees, b.houses); for (const l of b.lines) free(l.pts); // (read: the instances and strips hold what is drawn)
     root.add(g);
     const old = tiles.get(key); if (old) old.died ??= now();
-    tiles.set(key + (old ? "#" + stats.builds : ""), { key, z: t.z, x0, y0, side: s, g, mats, born: now(), died: null, pos, G: t.G, ox, oy, trees: opts.trees, occ: t.meta?.occupied_since || null });
+    tiles.set(key + (old ? "#" + stats.builds : ""), { key, z: t.z, x0, y0, side: s, g, mats, born: now(), died: null, pos, G: t.G, ox, oy, trees: opts.trees, occ: t.meta?.occupied_since || null, cls: t.cls?.slice(), cG: Math.round(Math.sqrt(t.cls?.length || 0)) });
     stats.builds++; stats.buildMs += performance.now() - c0;
   }
   const idle = globalThis.requestIdleCallback ? (f) => requestIdleCallback(f, { timeout: 400 }) : (f) => setTimeout(f, 16);
@@ -286,6 +286,16 @@ export function createStream(world, o) {
     for (const v of tiles.values()) if (v.died == null && v.occ && mx >= v.x0 && mx < v.x0 + v.side && my >= v.y0 && my < v.y0 + v.side) return v.occ;
     return null;
   }
+  /** Land class (country.json classes: 0 sea, 1 water, 2 rice …) at map units mx, my from the finest tile there; null = none. */
+  function classAt(mx, my) {
+    let best = null, bz = -1;
+    for (const v of tiles.values()) {
+      if (v.died != null || v.z <= bz || !v.cG || !(mx >= v.x0 && mx < v.x0 + v.side && my >= v.y0 && my < v.y0 + v.side)) continue;
+      const i = Math.min(v.cG - 1, Math.floor(((mx - v.x0) / v.side) * v.cG)), j = Math.min(v.cG - 1, Math.floor(((my - v.y0) / v.side) * v.cG));
+      best = v.cls[j * v.cG + i]; bz = v.z;
+    }
+    return best;
+  }
   /** A new frame (the scene changed): every tile moves by the difference; nothing is rebuilt. */
   function setFrame(f, b2 = base, h2 = half) {
     const e0 = half ? half + 560 : 0;
@@ -321,5 +331,5 @@ export function createStream(world, o) {
   function attach(w) { W = w; w?.scene.add(root); } // (null: let the released scene go, mode.release)
   /** Class colours over the manifest's ({2: "#e7b532"}: the paddies at harvest); tiles built from now on use them. */
   function setColors(c) { colors = { ...c }; if (palette) palette = { ...palette, ...colors }; }
-  return { update, heightAt, occupiedAt, setFrame, attach, setColors, dispose, stats, attribution, root, get frame() { return frame; } };
+  return { update, heightAt, occupiedAt, classAt, setFrame, attach, setColors, dispose, stats, attribution, root, get frame() { return frame; } };
 }

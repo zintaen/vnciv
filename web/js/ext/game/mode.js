@@ -138,6 +138,8 @@ class Session {
     this.live.init(this.lookCode()); // (enter() swaps in the rigged figure once it has loaded; the player's own LOD0 first)
     import("./npc/culture-topics.js").then((m) => { if (S === this) this.uninstallCulture = m.installCultureTopics(m.loadCulture()); }).catch((err) => console.warn("game: culture", err));
     import("./journal.js").then((m) => { if (S !== this) return; this.journal = m.attach(this); const st = document.createElement("style"); st.textContent = m.CSS; this.el.appendChild(st); }).catch((err) => console.warn("game: journal.js", err));
+    // --- playlife hook: interiors, seasonal activities, locals remember you (./life/index.js; prompts only, no menu) ---
+    import("./life/index.js").then((m) => { if (S === this) this.life = m.attach(this); }).catch((err) => console.warn("game: life", err));
     this.app.motion?.pause?.(true, "game");
     this.esc = this.app.ui?.esc?.register?.({ id: "game", isOpen: () => !!S, close: () => this.back(), el });
     this.esc?.opened?.();
@@ -208,6 +210,7 @@ class Session {
   entry(id) { return this.man?.cities.find((c) => c.id === id) || null; }
   /** Open scene id (G2's archive or the JSON served with the site, cities.js). → true when it is shown. */
   async enter(id, how = {}) { // how (G5d): {arrive: {x, y (map units), yaw}} the end of a trip; {car: kind} still riding
+    this.life?.leave(); // (playlife: out of a building first)
     this.$(".gm-loading").hidden = !!this.world; // (G5d: only the first entry has a loading screen; later ones cross-fade)
     if (this.world) this.el.classList.add("gm-xfade");
     // phone (and the plain graphics tier): the old scene is let go before the new one loads and is built (never two
@@ -446,6 +449,7 @@ class Session {
     this.kick(); // the city is alive (traffic, walkers): frames continue while the window is focused
   }
   update(dt, ts) {
+    if (this.inside) return this.inside.update(dt); // (playlife: inside a building, its room replaces the city)
     const k = this.keys;
     const ix = (k.has("r") ? 1 : 0) - (k.has("l") ? 1 : 0) + this.stickIn[0], iy = (k.has("f") ? 1 : 0) - (k.has("b") ? 1 : 0) + this.stickIn[1];
     const run = k.has("run") || Math.hypot(...this.stickIn) > 0.95;
@@ -508,7 +512,7 @@ class Session {
     if (!this.cruise && ts - this.nearT > 0.25) { this.nearT = ts; this.checkNear(clock); }
     if (!this.cruise) this.sendPos();
   }
-  render() { if (this.world) { this.clearTop(); this.world.draw(this.camD ?? this.dist); } }
+  render() { if (this.inside) return this.inside.draw(); if (this.world) { this.clearTop(); this.world.draw(this.camD ?? this.dist); } }
   resize() {
     if (!this.world) return;
     this.world.resize(innerWidth, innerHeight);
@@ -614,6 +618,7 @@ class Session {
       }
     }
     // G5d: on a vehicle E gets off; on foot a parked motorbike or car within 3 m can be ridden
+    if (this.life) best = this.life.near(best, this.px, this.py); // (playlife: a door, else a seasonal activity)
     if (this.live.car) best = { kind: "getoff" };
     else if (!best) { const p = this.live.nearVehicle(this.px, this.py); if (p) best = { kind: "vehicle", p, x: p.x, y: p.y }; }
     if (!best) best = L.nearest(this.world.walkers(now), this.px, this.py, 4);
@@ -622,7 +627,7 @@ class Session {
       const pr = this.$(".gm-prompt");
       pr.hidden = !best;
       if (best) {
-        const what = best.kind === "occupied" ? this.occupiedNote(best.data.since) : best.kind === "landmark" ? t("Look: {name}", { name: best.data.name }) : best.kind === "market" ? t("Visit the market") : best.kind === "station" ? t("Station: {name}", { name: best.data.name })
+        const what = best.prompt ? best.prompt : best.kind === "occupied" ? this.occupiedNote(best.data.since) : best.kind === "landmark" ? t("Look: {name}", { name: best.data.name }) : best.kind === "market" ? t("Visit the market") : best.kind === "station" ? t("Station: {name}", { name: best.data.name })
           : best.kind === "vehicle" ? (VKINDS[best.p.kind].bike ? t("Ride the motorbike") : t("Drive the car")) : best.kind === "getoff" ? t("Get off (stop first)") : t("Talk to a local");
         pr.innerHTML = best.kind === "occupied" ? esc(what) : `<kbd>E</kbd> ${esc(what)}`; // (the note: nothing to do)
       }
@@ -637,6 +642,7 @@ class Session {
   async use() {
     const it = this.near;
     if (!it || this.busy()) return;
+    if (it.use) return it.use(); // (playlife items)
     if (it.kind === "occupied") { this.toast(this.occupiedNote(it.data.since)); return; }
     if (it.kind === "getoff") { // G5d: only when (nearly) stopped; the vehicle stays parked there
       const out = this.live.getOff(this.me);
@@ -678,6 +684,7 @@ class Session {
       rows.push(...(await this.lines({ kind: "commuter" })));
     }
     this.card(title, sub, rows);
+    if (it.kind === "landmark") this.party?.pick?.(it); // (C13 guide mode: the leader's next stop)
     if (it.kind === "local") import("./ask.js").then((m) => m.offer(this)).catch(() => {}); // G4b hook: "Hỏi thêm" (off until enabled)
   }
   /** A dialogue follow-up: note it in the travel journal (G5e). */
@@ -981,6 +988,7 @@ class Session {
     if (!this.$(".gm-greets").hidden) return this.toggleGreets(false);
     if (this.dialogOpen() && this.canClose()) return this.closeDialog();
     if (!this.$(".gm-card").hidden) return this.closeCard();
+    if (this.inside) return this.inside.leave();
     this.exit();
   }
   focus() { this.canvas?.focus({ preventScroll: true }); }
@@ -1008,7 +1016,7 @@ class Session {
     // left by the button or Esc: drop our history entry first (its popstate re-applies the link's older view, then we place)
     if (this.guard && !this.popped) { addEventListener("popstate", place, { once: true }); history.back(); } else place();
     this.rideDone?.(null); // (a ride under way ends without arriving)
-    this.live?.drop(); this.uninstallCulture?.();
+    this.live?.drop(); this.uninstallCulture?.(); this.life?.dispose();
     this.stream?.dispose(); this.stream = null;
     const rr = this.world?.renderer;
     this.look?.dispose(); this.world?.dispose(true); rr?.dispose(); // (the renderer is the session's, G5d)

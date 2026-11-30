@@ -160,6 +160,9 @@ for (const v of ["0", "500", "x", "-3"]) assert.equal(P.capOf({ ROOM_CAP: v }), 
 const leg = Q.legs.find((l) => l[2] === "hn" || l[3] === "hn"), legTo = leg[2] === "hn" ? leg[3] : leg[2];
 assert.deepEqual(PT.parseParty(msg({ t: "where", scene: "hn", shard: 2 })), { t: "where", scene: "hn", shard: 2 });
 assert.deepEqual(PT.parseParty(msg({ t: "trip", leg: leg[0] })), { t: "trip", leg: leg[0] });
+assert.deepEqual(PT.parseParty(msg({ t: "stop", i: 3 })), { t: "stop", i: 3 }); // C13 guide mode: an index only
+assert.deepEqual(PT.parseParty(msg({ t: "stop", i: -1 })), { t: "stop", i: -1 });
+for (const bad of [{ t: "stop", i: 64 }, { t: "stop", i: -2 }, { t: "stop", i: 1.5 }, { t: "stop", i: "3" }, { t: "stop", name: "x" }]) assert.equal(PT.parseParty(msg(bad)), null, msg(bad));
 for (const bad of [{ t: "where", scene: "evil", shard: 0 }, { t: "where", scene: "hn", shard: 8 }, { t: "where", scene: "hn", shard: "1" },
   { t: "trip", leg: "teleport-anywhere" }, { t: "emote", e: 8 }, { t: "chat", text: "hi" }, { t: "hello", name: "<script>", home: "HN", look: "1" },
   { t: "hello", name: "An", home: "XX", look: "1" }, [1]]) assert.equal(PT.parseParty(msg(bad)), null, msg(bad));
@@ -219,6 +222,12 @@ for (let i = 0; i < 200; i++) assert.ok(PT.cleanCode(PT.newCode()));
   const nTrips = b.sent.filter((m) => m.t === "trip").length;
   await party.webSocketMessage(a, msg({ t: "trip", leg: leg[0] }));
   assert.equal(b.sent.filter((m) => m.t === "trip").length, nTrips, "too soon after the last trip");
+  // C13 guide mode: the leader's stop reaches the others with the leader's scene; a member's is dropped
+  await party.webSocketMessage(b, msg({ t: "stop", i: 2 }));
+  assert.ok(!a.sent.some((m) => m.t === "stop"), "not the leader");
+  await party.webSocketMessage(a, msg({ t: "stop", i: 2 }));
+  assert.deepEqual(b.sent.at(-1), { t: "stop", i: 2, scene: "hn", by: "a1" });
+  assert.ok(!a.sent.some((m) => m.t === "stop"), "not echoed to the leader");
   // the leader leaves: the next earliest leads
   await party.webSocketClose(a);
   assert.equal(b.sent.at(-1).lead, "b2");

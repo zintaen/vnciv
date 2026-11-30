@@ -54,3 +54,13 @@ assert.deepEqual(P.actsHere(life, at("2026-03-01T05:00:00Z"), { map: off(hoian.m
 for (const [id, s] of Object.entries(P.STEPS)) { assert.ok(s.length >= 3 && s.length <= 4, id); assert.ok(P.KIND[id], id); assert.ok(life.activities[P.actOf(id)], id); }
 assert.equal(P.entryId("pottery", "Làng gốm Bát Tràng", 2026), "act:pottery:làng-gốm-bát-tràng:2026");
 console.log("life ok");
+
+// P4: only a local met on 2+ days remembers; the dish is one of the province's, never one already in the journal
+const C = rd("game/culture.json"), persona = { id: "p1", province: "HN" };
+assert.equal(P.remember(C, { items: {} }, { rel: 1, persona }), null);
+const r1 = P.remember(C, { items: {} }, { rel: 2, persona }, "2026-11-30");
+assert.ok(r1.dish && C.provinces.HN.dishes.includes(r1.dish.id) && r1.last === null);
+const J = { items: Object.fromEntries(C.provinces.HN.dishes.map((id, i) => [id, { kind: "dish", name: id, at: i }])) };
+const r2 = P.remember(C, J, { rel: 3, persona }, "2026-11-30");
+assert.equal(r2.dish, null); assert.equal(r2.last.name, C.provinces.HN.dishes.at(-1));
+console.log("remember ok");

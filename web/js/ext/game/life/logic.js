@@ -101,3 +101,17 @@ export const KIND = { trungthu: "festival", banhchung: "festival", rice_plant: "
 export const actOf = (id) => (id.startsWith("rice_") ? "rice" : id);
 /** The journal entry id of an activity done (one per activity, place and year: a festival again next year is new). */
 export const entryId = (id, place, year) => `act:${id}:${place ? place.replace(/[^\p{L}\p{N}]+/gu, "-").toLowerCase().slice(0, 40) : "any"}:${year}`;
+
+/** P4 "locals remember you": a local you talked to on 2 or more days (npc/memory.js relation) greets you from your own
+ *  travel journal (journal.js, kept on this device) and suggests a dish of their province that is not in it yet.
+ *  C = culture.json, J = the journal, ctx = the talk's {persona, rel}, day = "YYYY-MM-DD". → {last, dish} | null */
+export function remember(C, J, ctx, day = "") {
+  if ((ctx?.rel | 0) < 2 || !ctx.persona) return null;
+  const items = Object.entries(J?.items || {}), have = new Set(items.map(([id]) => id));
+  const last = items.sort((a, b) => b[1].at - a[1].at)[0]?.[1] || null;
+  const mine = new Set(C?.provinces?.[ctx.persona.province]?.dishes || []);
+  const dishes = (C?.dishes || []).filter((d) => mine.has(d.id) && !have.has(d.id));
+  let h = 0; for (const ch of `${ctx.persona.id}:${day}`) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  const dish = dishes.length ? dishes[h % dishes.length] : null;
+  return last || dish ? { last, dish } : null;
+}

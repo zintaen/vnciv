@@ -3,11 +3,11 @@
 // and fruit, landscapes), a festival or market day today, and one sourced fact (ext/npc lines.js); "Xem trên bản đồ"
 // flies there (the province panel), "Xem trong Nhập vai" opens the role-play (app.game.open({city}): the player stays
 // where they are, a trip there is suggested; no teleport).
-//   * First visit: a section inside the welcome card (app/welcome.js calls app.home.mount); it asks for the province
+//   * First visit: a section inside the welcome card (app/welcome.js calls app.homeToday.mount); it asks for the province
 //     once (a select, skippable).
 //   * Later plain visits: the same, compact, as the one card on the map (slot bl, where "3 things to try" sits; ext/guide
-//     stays away while app.home.today). ✕ hides it until tomorrow (Vietnam date). Never in embed mode, on a link with a
-//     view (a hash) or under navigator.webdriver (QA shows it with app.home.show()).
+//     stays away while app.homeToday.today). ✕ hides it until tomorrow (Vietnam date). Never in embed mode, on a link with a
+//     view (a hash) or under navigator.webdriver (QA shows it with app.homeToday.show()).
 // Storage (on this device only): localStorage "vnciv-home" = {p: states abbr, asked: 1, hid: "YYYY-MM-DD"}. The
 // role-play character's home province (localStorage "vnciv-game") counts when none is set here. The card itself
 // (card.js, today.js) loads on first need: most visits show none.
@@ -49,5 +49,5 @@ export function install(app) {
   if (auto) show();
   app.ui.esc?.register({ id: "home-today", isOpen: () => !!card, close: () => hideCard() });
   app.layout?.add({ id: "home-today", el: () => card, slot: "bl", order: 1, minW: 240, minH: 100, kind: "ambient", priority: 2 });
-  app.home = { mount, show, hide: hideCard, today: auto, get province() { return home(); } };
+  app.homeToday = { mount, show, hide: hideCard, today: auto, get province() { return home(); } };
 }

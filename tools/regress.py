@@ -192,7 +192,7 @@ OVERLAP_STATES = [  # (name, link, js run after the load)
     ("history+merger", "", "document.querySelector('#turn .tl-hist-btn').click(); __app.timeline.replay.merger({home: true})"),
     ("rice+history+guide", "#lens=density", "__app.living.setMonth(8); __app.guide.checklist(); document.querySelector('#turn .tl-hist-btn').click()"),
     # P1 (ext/home): "Hôm nay ở quê bạn", the later visits' one card, in the checklist's slot (bl)
-    ("home today+rice+history", "#lens=density", "localStorage.setItem('vnciv-home', JSON.stringify({p: 'LCA', asked: 1})); __app.home.show(); __app.living.setMonth(8); document.querySelector('#turn .tl-hist-btn').click()"),
+    ("home today+rice+history", "#lens=density", "localStorage.setItem('vnciv-home', JSON.stringify({p: 'LCA', asked: 1})); __app.homeToday.show(); __app.living.setMonth(8); document.querySelector('#turn .tl-hist-btn').click()"),
     # phase W: a species card (top-left slot) with a province open and the season calendar
     ("wildlife card+province+seasons", "#state=HN&layers=wildlife", WILD_CARD + "; __app.explore.seasons.open()"),
 ]
@@ -653,7 +653,7 @@ CHECKS = [
     # --- P1 "Hôm nay ở quê bạn" (ext/home: the welcome card's home) ---
     dict(name="home (P1): today in the home province (lunar date, rằm / mùng 1, weather or its stale note, Vietnam time labelled), no opener of its own; ✕ hides it until tomorrow",
          url="?lang=en", init="localStorage.setItem('vnciv-home', JSON.stringify({p: 'LCA', asked: 1}))",
-         steps=[("settle",), ("js", "__app.home.show()"), ("until", "!!document.querySelector('.hm-card .hm-fly')"),
+         steps=[("settle",), ("js", "__app.homeToday.show()"), ("until", "!!document.querySelector('.hm-card .hm-fly')"),
                 ("save", "t", "document.querySelector('.hm-card').textContent"), ("save", "opens", "document.querySelectorAll('.hm-card [data-opens]').length"),
                 ("click", ".hm-card .hm-x"), ("save", "after", "[!!document.querySelector('.hm-card'), JSON.parse(localStorage.getItem('vnciv-home')).hid.length]")],
          expect="/Lào Cai/.test(S.t) && /lunar month/.test(S.t) && /Rằm/.test(S.t) && /Vietnam time/.test(S.t) && /(°C|No fresh weather)/.test(S.t) && S.opens === 0"

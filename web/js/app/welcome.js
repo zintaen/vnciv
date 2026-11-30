@@ -45,7 +45,7 @@ export function maybeWelcome() {
   let open = true;
   // "Hôm nay ở quê bạn" (ext/home): asks for the home province once, then shows today there; gone without the extension
   const home = modal.querySelector(".wc-home");
-  if (window.__app?.home) window.__app.home.mount(home, { done: () => close() });
+  if (window.__app?.homeToday) window.__app.homeToday.mount(home, { done: () => close() });
   else home.remove();
   const close = () => {
     if (!open) return;

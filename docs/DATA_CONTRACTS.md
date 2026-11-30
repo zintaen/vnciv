@@ -2782,7 +2782,7 @@ livelihood.json's placed markets copied as they are (both files are not shipped 
 (value | null when stale: core/clock weatherAt), rice (riceAt, only where states.json paddy > 0), season [{vi, en, url,
 title}] (regions.json landscapes / activities of the month, seasons.json and home.json sights placed in the province),
 events [{vi, en, url + title | src, kind festival | market}] (festivalsOn, home.json and regions.json market days)}`.
-`ext/home/index.js`: `app.home = {mount(host, {compact, onClose, done}), show(), hide(), today (the compact card shows
+`ext/home/index.js`: `app.homeToday = {mount(host, {compact, onClose, done}), show(), hide(), today (the compact card shows
 this visit; ext/guide's checklist then stays away), province}`. The welcome card mounts it (first visit: asks once,
 skippable); later plain visits show it compactly (layout slot bl, ambient 2) until ✕ (hidden until the next Vietnam
 date). The province's centre and scene come from data/game/manifest.json (kind centre); the fact is one of ext/npc

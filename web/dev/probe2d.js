@@ -196,14 +196,18 @@ export async function zoomCheck({ x, y, s, how = "wheel", ms = 2500 }) {
   let followed = 0;
   const pairs = [];
   for (let i = 1; i < frames.length; i++) {
-    const A0 = frames[i - 1], B0 = frames[i], by = new Map();
+    const A0 = frames[i - 1], B0 = frames[i], by = new Map(), byB = new Map();
     for (const f of A0.f) (by.get(f.k) || by.set(f.k, []).get(f.k)).push(f);
+    for (const f of B0.f) (byB.get(f.k) || byB.set(f.k, []).get(f.k)).push(f);
     const sz = {}, sa = {};
     B0.f.forEach((b, j) => {
       let best = null, d1 = Infinity, d2 = Infinity;
       for (const a of by.get(b.k) || []) { const d = Math.hypot(a.x - b.x, a.y - b.y); if (d < d1) { d2 = d1; d1 = d; best = a; } else if (d < d2) d2 = d; }
       const tol = ((b.k === "sym" ? 0.05 : 0.2) * b.u) / B0.s; // (icons stand close in a city: a tight match)
       if (!best || d1 > tol || d2 < 3 * d1 + 1e-9 && d2 < 2 * tol) return;
+      // both ways: b is also the nearest of its kind to best in this frame (a figure hidden by the declutter in one frame
+      // left its neighbour of another scale passing for it: the country's far houses stand closer than a pixel)
+      for (const c of byB.get(b.k)) if (c !== b && Math.hypot(c.x - best.x, c.y - best.y) < d1) return;
       sa[j] = best.u; sz[j] = b.u; followed++;
     });
     pairs.push({ s: A0.s, sizes: sa }, { s: B0.s, sizes: sz });

@@ -629,7 +629,8 @@ CHECKS = [
          steps=[("until", "window.__game && __game.world && document.querySelector('.gm-loading').hidden", 90000), ("wait", 6000), ("save", "f", FEET)],
          expect="S.f.n >= 3 && S.f.bad === 0 || (console.log(JSON.stringify(S)), false)"),
     dict(name="2D: a click opens the province the tooltip names, also where the real outline and the hex disagree (border cells)",
-         steps=[("until", "__app.w.admin"), ("js", "__app.flyTo(__app.w.grid.cx(3507), __app.w.grid.cy(3507), 4, 0)"), ("wait", 1500),
+         steps=[("until", "__app.w.admin"), ("js", "__app.ui.setMapItem('crops', false)"),  # (a crop's own tooltip is not the province's)
+                ("js", "__app.flyTo(__app.w.grid.cx(3507), __app.w.grid.cy(3507), 4, 0)"), ("wait", 1500),
                 ("mouse", 720, 450), ("mouse", 721, 450), ("wait", 400), ("save", "tip", "document.getElementById('tooltip')?.innerText || ''"),
                 ("click", "#map"), ("wait", 1200), ("save", "sel", "__app.state.selectedState == null ? null : __app.w.raw.states[__app.state.selectedState].name"),
                 ("save", "hex", "__app.w.raw.states[__app.w.raw.owner[__app.w.grid.cellAt(...__app.cam.toWorld(720, 450))]].name")],

@@ -1,6 +1,8 @@
 // Atmosphere: the weather now from the NOAA GFS model, and optional ambient sound.
 //
-// Weather (Map → Show on the map → Weather → "Weather (GFS model)", ON by default): one small file, now.json, made every
+// Clouds and rain (switch "weather", a member of Display → "Lively effects", ON by default) and the live weather feeds
+// (switches "weather-figures", "wind", "lightning": the "Lúc này" chip only, OFF by default; owner 2026-11-30: Sinh động
+// shows no data numbers or arrows): one small file, now.json, made every
 // 3 hours by .github/workflows/weather.yml (pipeline/live/gfs.py: the latest GFS 0.25° forecast for the current hour,
 // sampled every 0.5° over 7.5–24° N, 101.5–118° E) and served from the project's public Supabase Storage bucket. NOAA
 // data is public domain. It is model data (a forecast, or the analysis at hour 0), not observations, and every label
@@ -37,15 +39,17 @@ export function install(app) {
   const land = (x, y) => { const c = grid.cellAt(x, y); return c >= 0 && !w.water[c] && raw.owner[c] >= 0; };
   const wet0 = (x, y) => { const c = grid.cellAt(x, y); return c >= 0 && !!w.water[c]; };
 
+  // on: clouds and rain (a member of the Display "Lively effects" item); figOn / windOn / boltOn: the temperatures and wind
+  // arrows, the wind flow and the lightning, live feeds switched from the "Lúc này" chip (app/mapitems.js tier live)
   let on = true, status = "idle", cur = null, doc = null, spacing = 1, retry = 0;
-  let windOn = true, boltOn = true; // the wind flow and lightning switches (shown only while the weather layer is on)
+  let figOn = false, windOn = false, boltOn = false;
+  const wanted = () => on || figOn || windOn || boltOn; // the file loads when anything shows it
   const wind = createWind(app);
-  // the badge exists before the first addMapToggle: a layers= link without "weather" calls set(false) right away
+  // the status row exists before the first addMapToggle (a layers= link calls set() right away)
   const badge = document.createElement("div");
-  badge.className = "panel at-badge cond-chip"; // a chip in the status row (css/style.css .conditions, main.js)
+  badge.className = "at-badge"; // a row in the "Lúc này" chip's details (renderBadge)
   badge.hidden = true;
-  (document.getElementById("conditions") || document.body).appendChild(badge);
-  addEventListener("online", () => { if (on && status === "fail") load(); });
+  addEventListener("online", () => { if (wanted() && status === "fail") load(); });
   // --- data ---------------------------------------------------------------------------------------------------------
   async function load() {
     if (status === "loading" || status === "ok") return;
@@ -63,7 +67,7 @@ export function install(app) {
       status = "fail";
       console.debug(`weather unavailable (${err.message || err}); retry in 10 min`); // offline / not published yet: not an error
       clearTimeout(retry);
-      retry = setTimeout(() => { if (on && status === "fail") load(); }, RETRY_MS); // a timer, not frames
+      retry = setTimeout(() => { if (wanted() && status === "fail") load(); }, RETRY_MS); // a timer, not frames
       relabel();
       renderBadge();
       app.requestDraw();
@@ -129,19 +133,21 @@ export function install(app) {
   const tempColor = (v) => (v >= 33 ? "#ffb08a" : v >= 27 ? "#ffd59a" : v >= 20 ? "#fff3c4" : v >= 12 ? "#cfe8ff" : "#a9cbff");
   app.registerStaticLayer({
     id: "atmos-weather", z: 87, snapshot: true,
-    visible: () => on && status === "ok",
+    visible: () => wanted() && status === "ok",
     // (the view's day/night in quarters: the haze dims at night; it changes at most once a minute)
-    sig: () => `${doc?.generated}|${M?.enabled ? 1 : 0}|${app.daynight?.on ? Math.round(dayAt(app.cam.view()) * 4) : 4}|${windOn ? 1 : 0}${boltOn ? 1 : 0}`,
+    sig: () => `${doc?.generated}|${M?.enabled ? 1 : 0}|${app.daynight?.on ? Math.round(dayAt(app.cam.view()) * 4) : 4}|${on ? 1 : 0}${figOn ? 1 : 0}${windOn ? 1 : 0}${boltOn ? 1 : 0}`,
     draw(ctx, vp, _w, o) {
-      cloudMask ||= makeCloudMask();
-      ctx.globalAlpha = CLOUD_A_NIGHT + (CLOUD_A - CLOUD_A_NIGHT) * dayAt(vp);
-      ctx.imageSmoothingEnabled = true;
-      ctx.drawImage(cloudMask, 0, 0, cloudMask.width * CPX, cloudMask.height * CPX);
-      ctx.globalAlpha = 1;
-      if (!M?.enabled) drawRain(ctx, o.s, 0, vp); // still streaks (motion off): where it rains is still shown
-      if (!M?.enabled && windOn) { o.screen(); wind.drawStill(ctx, vp, o); if (boltOn) drawBoltMarks(ctx, vp, o); o.world(); } // still streamlines
+      if (on) {
+        cloudMask ||= makeCloudMask();
+        ctx.globalAlpha = CLOUD_A_NIGHT + (CLOUD_A - CLOUD_A_NIGHT) * dayAt(vp);
+        ctx.imageSmoothingEnabled = true;
+        ctx.drawImage(cloudMask, 0, 0, cloudMask.width * CPX, cloudMask.height * CPX);
+        ctx.globalAlpha = 1;
+        if (!M?.enabled) drawRain(ctx, o.s, 0, vp); // still streaks (motion off): where it rains is still shown
+      }
+      if (!M?.enabled && (windOn || boltOn)) { o.screen(); if (windOn) wind.drawStill(ctx, vp, o); if (boltOn) drawBoltMarks(ctx, vp, o); o.world(); } // still streamlines
       for (const p of cur) p.shown = false;
-      if (o.Rpx < LABEL_RPX) return; // national views: no labels or arrows (hover or tap a point for its values)
+      if (!figOn || o.Rpx < LABEL_RPX) return; // figures off, or national views: no labels or arrows (hover or tap a point for its values)
       o.screen();
       const fs = 12, gap = Math.max(90, 7 * o.Rpx); // px between labels: at least ~4 hexes, and roomy
       ctx.font = `600 ${fs}px Be Vietnam Pro, -apple-system, "Segoe UI", system-ui, sans-serif`;
@@ -174,7 +180,7 @@ export function install(app) {
     // Over the sea: the nearest point. Over land: only a drawn label (zoomed in), so the hex's own tooltip (its theme
     // value, terrain) is not taken over by the weather, whose points are a few px apart at national zoom.
     hit(x, y, Rpx) {
-      if (!cur || !on || status !== "ok") return null;
+      if (!cur || !figOn || status !== "ok") return null; // (the values are the figures' tooltip: off with them)
       const c = grid.cellAt(x, y), sea = c >= 0 && !!w.water[c];
       const tol = 16 / (Rpx / grid.R);
       let best = null, bd = tol;
@@ -281,7 +287,7 @@ export function install(app) {
   const perf = app.perf ? (app.perf.wind = []) : [];
   const wcap = M?.frameCap ? M.frameCap(1000 / 30) : { due: () => true, drew() {} };
   let windAt = 0;
-  const windShown = () => on && windOn && status === "ok" && wind.ready;
+  const windShown = () => windOn && status === "ok" && wind.ready;
   M?.register?.({
     id: "atmos-wind", z: 89,
     // the GFS box covers the whole map, so the flow is on screen whenever it is shown
@@ -322,7 +328,7 @@ export function install(app) {
   M?.register?.({
     id: "atmos-lightning", z: 92, active: () => false,
     draw(ctx, cam, _a, f) {
-      if (!on || status !== "ok" || f.still || !bolts.length) return;
+      if (!boltOn || status !== "ok" || f.still || !bolts.length) return;
       const v = cam.view(), s = cam.scale, tm = clock / 1000, Rpx = app.w.grid.R * s;
       for (let q = 0; q < bolts.length; q++) {
         const p = bolts[q];
@@ -385,6 +391,7 @@ export function install(app) {
     renderBadge();
     app.requestDraw();
   }
+  const setLive = (fn) => (v) => { fn(!!v); if (wanted()) load(); renderBadge(); app.requestDraw(); };
   // A new label means registering the toggle again, which re-applies the URL's layers= list; so it waits for the
   // microtask after the current set() (a preset or a link finishes updating that list synchronously first).
   let relabelQueued = false;
@@ -396,47 +403,55 @@ export function install(app) {
   function renderToggle() {
     app.ui?.addMapToggle?.({
       id: "weather", group: GROUP, icon: status === "fail" ? "⚠" : "🌦", default: true, nature: "modelled", natureNote: "NOAA GFS model forecast",
-      label: status === "fail" ? t("Weather (unavailable)") : status === "loading" ? t("Weather (loading…)") : t("Weather (GFS model)"),
+      label: status === "fail" ? t("Clouds and rain (unavailable)") : status === "loading" ? t("Clouds and rain (loading…)") : t("Clouds and rain (GFS model)"),
       title: status === "fail"
         ? t("The weather file could not be loaded (offline, or not published yet). Reload the page to try again.")
-        : t("Clouds, rain, wind and temperature now over Vietnam and the sea, from the NOAA GFS weather model (a forecast for this hour, not observations), sampled every 0.5° and updated every 3 hours. NOAA data, public domain."),
+        : t("Clouds and rain now over Vietnam and the sea, from the NOAA GFS weather model (a forecast for this hour, not observations), sampled every 0.5° and updated every 3 hours. NOAA data, public domain."),
       get: () => on,
       set: setWeather,
     });
-    // (in the Lively preset with the weather; with the weather off they draw nothing anyway)
+    // the live feeds of the weather (the "Lúc này" chip): temperatures and wind arrows, the wind flow, lightning
     app.ui?.addMapToggle?.({
-      id: "wind", group: GROUP, icon: "🌬", default: true, nature: "modelled", natureNote: "NOAA GFS model forecast",
-      label: t("Wind flow"),
-      title: t("Moving trails that follow the 10 m wind of the NOAA GFS model (model data, not observations): their direction and relative speed are the model's, their pace on screen is illustrative. Short still streamlines with Effects off. Shown with the weather layer."),
-      get: () => windOn,
-      set: (v) => { windOn = !!v; if (!windOn) wind.clear(); renderBadge(); app.requestDraw(); },
+      id: "weather-figures", group: GROUP, icon: "🌡️", default: false, nature: "modelled", natureNote: "NOAA GFS model forecast",
+      label: t("Temperature and wind (GFS model)"),
+      title: t("Temperatures and wind arrows over Vietnam and the nearby sea once zoomed in, from the NOAA GFS weather model (a forecast for this hour, not observations); point at the map for a point's values. NOAA data, public domain."),
+      get: () => figOn,
+      set: setLive((v) => { figOn = v; }),
     });
     app.ui?.addMapToggle?.({
-      id: "lightning", group: GROUP, icon: "⚡", default: true, nature: "illustrative",
+      id: "wind", group: GROUP, icon: "🌬", default: false, nature: "modelled", natureNote: "NOAA GFS model forecast",
+      label: t("Wind flow"),
+      title: t("Moving trails that follow the 10 m wind of the NOAA GFS model (model data, not observations): their direction and relative speed are the model's, their pace on screen is illustrative. Short still streamlines with Effects off."),
+      get: () => windOn,
+      set: setLive((v) => { windOn = v; if (!windOn) wind.clear(); }),
+    });
+    app.ui?.addMapToggle?.({
+      id: "lightning", group: GROUP, icon: "⚡", default: false, nature: "illustrative",
       label: t("Lightning"),
-      title: t("Brief flashes where the GFS model rains heavily ({mm} mm/h or more; the file has the total rain rate only, no convective rain or storm-energy (CAPE) field). Model-based and illustrative: not lightning observations. Shown with the weather layer.", { mm: LIGHTNING_MM }),
+      title: t("Brief flashes where the GFS model rains heavily ({mm} mm/h or more; the file has the total rain rate only, no convective rain or storm-energy (CAPE) field). Model-based and illustrative: not lightning observations.", { mm: LIGHTNING_MM }),
       get: () => boltOn,
-      set: (v) => { boltOn = !!v; bolts = storms(); renderBadge(); app.requestDraw(); },
+      set: setLive((v) => { boltOn = v; bolts = storms(); }),
     });
   }
   renderToggle();
-  setTimeout(() => { if (on) load(); }, 0); // ON by default: after a layers= link had its say (api.js sets toggles in a microtask)
+  setTimeout(() => { if (wanted()) load(); }, 0); // ON by default: after a layers= link had its say (api.js sets toggles in a microtask)
   M?.on?.("change", () => app.requestDraw());
 
+  // The weather's status (the honesty label MODEL / OLD, the valid time, the key and the source) is a row of the "Lúc
+  // này" chip's details (ext/now: #now-slot), shown while the file is in; no chip of its own (one opener per feature).
   function renderBadge() {
-    badge.hidden = !on || status !== "ok";
+    const host = document.getElementById("now-slot");
+    if (host && badge.parentNode !== host) host.appendChild(badge);
+    badge.hidden = !wanted() || status !== "ok";
     if (badge.hidden) return;
     const stale = Date.now() - Date.parse(doc.valid) > STALE_MS;
-    // the chip: the honesty label (MODEL / OLD) and the model's valid time; a click shows the key and the source
-    const open = !badge.querySelector(".cond-more")?.hidden && !!badge.querySelector(".cond-more");
-    badge.innerHTML = `<button type="button" class="cond-btn" aria-expanded="${open}" aria-controls="at-more"><span class="at-tag${stale ? " at-old" : ""}">${esc(stale ? t("OLD") : t("MODEL"))}</span>`
-      + `<span class="at-short"><span class="at-gfs">GFS (NOAA) · </span>${esc(fmt(doc.valid))}</span><span class="cond-caret" aria-hidden="true">▾</span></button>`
-      + `<div class="cond-more" id="at-more"${open ? "" : " hidden"}><span class="at-long">${esc(t("GFS forecast/analysis (NOAA), updated {time}", { time: fmt(doc.generated) }))}</span>`
-      + `<span class="at-key"><i class="at-cloud"></i>${esc(t("clouds ≥ {pct}", { pct: `${CLOUD_MIN}%` }))} <i class="at-rain"></i>${esc(t("rain ≥ {mm} mm/h", { mm: fixed(0.5, 1) }))}`
+    badge.innerHTML = `<span class="at-tag${stale ? " at-old" : ""}">${esc(stale ? t("OLD") : t("MODEL"))}</span> <b>${esc(t("Weather"))}</b> `
+      + `<span class="at-short"><span class="at-gfs">GFS (NOAA) · </span>${esc(fmt(doc.valid))}</span><br>`
+      + `<span class="at-key">${on ? `<i class="at-cloud"></i>${esc(t("clouds ≥ {pct}", { pct: `${CLOUD_MIN}%` }))} <i class="at-rain"></i>${esc(t("rain ≥ {mm} mm/h", { mm: fixed(0.5, 1) }))}` : ""}`
       + `${windOn ? ` <i class="at-wind"></i>${esc(t("wind flow (model wind, illustrative pace)"))}` : ""}`
       + `${boltOn && bolts.length ? ` ⚡ ${esc(t("lightning (illustrative): rain ≥ {mm} mm/h", { mm: LIGHTNING_MM }))}` : ""}`
-      + `<span class="at-k3"> · ${esc(t("zoom in for wind and temperature, or point at the map"))}</span></span>`
-      + `<span class="at-src">${esc(t("For {time} · model run {run} · NOAA, public domain", { time: fmt(doc.valid), run: fmt(doc.run) }))}</span></div>`;
+      + `${figOn ? `<span class="at-k3"> · ${esc(t("zoom in for wind and temperature, or point at the map"))}</span>` : ""}</span><br>`
+      + `<span class="at-src">${esc(t("For {time} · model run {run} · NOAA, public domain", { time: fmt(doc.valid), run: fmt(doc.run) }))}</span>`;
   }
 
   // --- sound --------------------------------------------------------------------------------------------------------

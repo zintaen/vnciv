@@ -1,4 +1,9 @@
 // "Việt Nam lúc này / Vietnam right now": air quality, earthquakes and active tropical cyclones (all OFF by default).
+// The "Lúc này" chip in the status row is the one home of every live feed (owner, 2026-11-30: Sinh động is life only):
+// its details list the switches of app/mapitems.js tier "live" (weather figures, wind and lightning from ext/atmos,
+// these three, the fires of ext/nature) and each feed's update time and source. Severe events show in every preset
+// with their switch off: an active storm, or an earthquake of M ≥ SEVERE_MAG in the last SEVERE_H hours (a mark on the
+// map and an alert chip at the front of the row).
 //
 // Three small files made every 3 hours by .github/workflows/weather.yml (pipeline/live/now.py) and served from the
 // project's public Supabase Storage bucket, next to the weather file: aq.json (OpenAQ PM2.5 stations in Vietnam whose
@@ -14,6 +19,7 @@ import { FEED_BASE, loadFeed } from "../../core/clock.js";
 
 const BASE = FEED_BASE;
 const GROUP = "now";
+export const SEVERE_MAG = 5, SEVERE_H = 48; // a quake this strong this recently is an alert, whatever the switches
 // US EPA AQI for PM2.5 (2024 breakpoints, µg/m³, 24-hour; here applied to the latest hourly value: indicative only)
 export const AQ_BANDS = [[9.0, "#4caf50", "Good"], [35.4, "#e8d33f", "Moderate"], [55.4, "#f08c2e", "Unhealthy for sensitive groups"],
   [125.4, "#d93a3a", "Unhealthy"], [225.4, "#8e44ad", "Very unhealthy"], [Infinity, "#7e1f2e", "Hazardous"]];
@@ -21,7 +27,7 @@ export const aqBand = (v) => AQ_BANDS.find((b) => v <= b[0]);
 
 const LAYERS = [
   { id: "now-aq", file: "aq.json", icon: "😷", items: (d) => d.stations,
-    label: () => t("Air quality (PM2.5)"),
+    label: () => t("Air quality now (stations)"),
     title: () => t("Latest hourly PM2.5 at air-quality stations in Vietnam, from OpenAQ (only stations whose data licence allows reuse). Coloured by the US EPA PM2.5 index bands, which are meant for 24-hour averages: indicative only. Updated every 3 hours.") },
   { id: "now-quakes", file: "quakes.json", icon: "〰️", items: (d) => d.events,
     label: () => t("Earthquakes (30 days)"),
@@ -54,7 +60,7 @@ export function install(app) {
     }
     queueMicrotask(() => toggle(l)); // re-registering re-applies layers=: after the current set() (see atmos relabel)
     renderBadge();
-    if (l.id === "now-storms") renderAlert();
+    if (l.id === "now-storms" || l.id === "now-quakes") renderAlert();
     app.requestDraw();
   }
   function toggle(l) {
@@ -69,10 +75,24 @@ export function install(app) {
   // the badge exists before the first addMapToggle: a layers= link with one of these calls set(true) right away
   const badge = document.createElement("div");
   badge.className = "panel now-badge cond-chip"; // a chip in the status row (css/style.css .conditions, main.js)
-  badge.hidden = true;
+  badge.innerHTML = `<button type="button" class="cond-btn" aria-expanded="false" aria-controls="now-more" data-opens="now"></button>`
+    + `<div class="cond-more" id="now-more" hidden><div class="now-sw" role="group"></div><div class="now-rows"></div><div id="now-slot"></div></div>`;
   (document.getElementById("conditions") || document.body).appendChild(badge);
+  const sw = badge.querySelector(".now-sw");
+  // a switch row: the item's whole switch (app.ui.setMapItem), as the Map panel's rows
+  sw.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-item]");
+    if (b) app.ui?.setMapItem?.(b.dataset.item, b.getAttribute("aria-pressed") !== "true");
+  });
   LAYERS.forEach((l) => toggle(L[l.id]));
-  const shown = () => Object.values(L).filter((l) => l.on && l.status === "ok");
+  app.ui?.onMapToggles?.(() => renderBadge());
+  // A quake is severe while it is M ≥ SEVERE_MAG and at most SEVERE_H hours old; a storm while JMA tracks it (fresh file).
+  const severe = (l) => l.status !== "ok" || l.stale ? []
+    : l.id === "now-storms" ? l.pts
+      : l.id === "now-quakes" ? l.pts.filter((p) => p.mag >= SEVERE_MAG && Date.now() - Date.parse(p.time) <= SEVERE_H * 3600e3) : [];
+  // what the map draws per feed: everything with its switch on, its severe events with it off
+  const marks = () => Object.values(L).map((l) => [l, l.on && l.status === "ok" ? l.pts : severe(l)]).filter(([, pts]) => pts.length);
+  const shown = () => marks().map(([l]) => l);
 
   // --- drawing (screen px; a handful of items) ------------------------------------------------------------------------
   const inView = (p, vp, pad) => p.x > vp.x0 - pad && p.x < vp.x1 + pad && p.y > vp.y0 - pad && p.y < vp.y1 + pad;
@@ -83,14 +103,14 @@ export function install(app) {
   app.motion?.register?.({
     id: "now-marks", z: 96, active: () => false,
     draw(ctx, cam, _a, f) {
-      const list = shown();
+      const list = marks();
       if (!list.length) return;
       const vp = cam.view(), pad = 400 / cam.scale, Rpx = cam.scale * app.w.grid.R;
       ctx.save();
       ctx.setTransform(f.dpr, 0, 0, f.dpr, 0, 0);
       ctx.lineJoin = "round";
-      for (const l of list) {
-        for (const p of l.pts) {
+      for (const [l, pts] of list) {
+        for (const p of pts) {
           if (!inView(p, vp, pad) && !p.track.some((q) => inView(q, vp, pad))) continue;
           const [x, y] = cam.toScreen(p.x, p.y);
           if (l.id === "now-aq") {
@@ -122,12 +142,12 @@ export function install(app) {
   });
   app.registerStaticLayer({
     id: "now", z: 99, snapshot: false,
-    visible: () => shown().length > 0,
+    visible: () => marks().length > 0,
     draw() {},
     hit(x, y, Rpx) {
       const tol = 14 / (Rpx / app.w.grid.R);
       let best = null, bd = tol;
-      for (const l of shown()) for (const p of l.pts) { const d = Math.hypot(p.x - x, p.y - y); if (d < bd) { bd = d; best = p; } }
+      for (const [, pts] of marks()) for (const p of pts) { const d = Math.hypot(p.x - x, p.y - y); if (d < bd) { bd = d; best = p; } }
       return best;
     },
     tooltip: (p) => tip(p),
@@ -176,20 +196,23 @@ export function install(app) {
       const key = l.id === "now-aq" ? `<span class="now-key">${AQ_BANDS.map((b) => `<i style="background:${b[1]}" title="${esc(t(b[2]))}"></i>`).join("")}</span>` : "";
       rows.push(`<div><b>${esc(what)}</b>${key} <span class="now-src">${esc(t("updated {time} · {source}", { time: fmt(d.generated), source: src }))}${l.stale ? ` · ${esc(t("outdated"))}` : ""}</span></div>`);
     }
-    badge.hidden = !rows.length;
-    // the chip: how many live sources are on; a click lists each with its count, update time and source
-    const open = !!badge.querySelector(".cond-more:not([hidden])");
-    badge.innerHTML = `<button type="button" class="cond-btn" aria-expanded="${open}" aria-controls="now-more"><span class="now-dot" aria-hidden="true">●</span>`
-      + `${esc(t("Right now"))} <b class="now-n" title="${esc(t("{n} live sources", { n: int(rows.length) }))}">${int(rows.length)}</b>`
-      + `<span class="sr-only"> ${esc(t("{n} live sources", { n: int(rows.length) }))}</span><span class="cond-caret" aria-hidden="true">▾</span></button>`
-      + `<div class="cond-more" id="now-more"${open ? "" : " hidden"}>${rows.join("")}</div>`;
+    badge.querySelector(".now-rows").innerHTML = rows.join("");
+    // the live switches (app/mapitems.js tier "live"), each one item as in the Map panel
+    const items = (app.ui?.mapItems?.() || []).filter((x) => x.tier === "live");
+    const on = items.filter((x) => x.on).length;
+    sw.innerHTML = items.map((x) => `<button type="button" class="now-t" data-item="${esc(x.id)}" aria-pressed="${x.on}" title="${esc(x.title || "")}">`
+      + `<span class="now-ic" aria-hidden="true">${esc(x.icon || "")}</span><span class="now-l">${esc(x.label)}</span><span class="now-sw-k" aria-hidden="true"></span></button>`).join("");
+    // the chip: how many live feeds are on
+    badge.querySelector(".cond-btn").innerHTML = `<span class="now-dot${on ? "" : " now-off"}" aria-hidden="true">●</span>`
+      + `${esc(t("Right now"))} <b class="now-n" title="${esc(t("{n} live feeds on", { n: int(on) }))}">${int(on)}</b>`
+      + `<span class="sr-only"> ${esc(t("{n} live feeds on", { n: int(on) }))}</span><span class="cond-caret" aria-hidden="true">▾</span>`;
   }
 
-  // --- active-storm alert ---------------------------------------------------------------------------------------------
-  // storms.json (a few hundred bytes) is read once shortly after start even with the layer off: while JMA tracks a
-  // tropical cyclone, a chip at the front of the status row names it, with "Fly to it" (turns the storms layer on and
-  // frames the storm and its forecast track) and ✕ (hidden for that storm for the rest of the session). No storm, no
-  // file or offline: no chip.
+  // --- severe-event alert --------------------------------------------------------------------------------------------
+  // storms.json and quakes.json (small) are read once shortly after start even with their switches off: while JMA
+  // tracks a tropical cyclone, or after an earthquake of M ≥ SEVERE_MAG in the last SEVERE_H hours, a chip at the front
+  // of the status row names it, with "Fly to it" (turns that feed on and frames the event, a storm with its forecast
+  // track) and ✕ (hidden for those events for the rest of the session). Nothing severe, no file or offline: no chip.
   const alert = document.createElement("div");
   alert.className = "panel cond-chip now-alert";
   alert.hidden = true;
@@ -197,36 +220,52 @@ export function install(app) {
   (document.getElementById("conditions") || document.body).appendChild(alert);
   const DISMISS = "vnciv-storm-alert";
   const dismissed = () => { try { return sessionStorage.getItem(DISMISS) || ""; } catch { return ""; } };
-  const stormKey = (list) => list.map((p) => p.id || p.name).join(",");
+  const eventKey = (list) => list.map((p) => p.id || p.name || `${p.time}|${p.mag}`).join(",");
   function renderAlert() {
-    const l = L["now-storms"], list = l.status === "ok" && !l.stale ? l.pts : []; // an outdated file names no storm "now"
-    alert.hidden = !list.length || dismissed() === stormKey(list);
+    const storms = severe(L["now-storms"]), quakes = severe(L["now-quakes"]), list = [...storms, ...quakes];
+    alert.hidden = !list.length || dismissed() === eventKey(list);
     if (alert.hidden) { alert.replaceChildren(); return; }
-    const names = list.map((p) => p.name || p.number || p.id).join(", ");
-    alert.innerHTML = `<span class="na-txt"><span class="na-ic" aria-hidden="true">🌀</span>${esc(t("Active storm: {name}", { name: names }))}</span>`
+    const txt = [
+      storms.length ? t("Active storm: {name}", { name: storms.map((p) => p.name || p.number || p.id).join(", ") }) : "",
+      ...quakes.map((p) => t("Strong earthquake M {mag}: {place}", { mag: fixed(p.mag, 1), place: p.place || "" })),
+    ].filter(Boolean).join(" · ");
+    alert.innerHTML = `<span class="na-txt"><span class="na-ic" aria-hidden="true">${storms.length ? "🌀" : "〰️"}</span>${esc(txt)}</span>`
       + `<button type="button" class="na-fly">${esc(t("Fly to it"))}</button>`
       + `<button type="button" class="na-x" aria-label="${esc(t("Dismiss"))}" title="${esc(t("Dismiss"))}">✕</button>`;
-    alert.title = t("Tropical cyclones the Japan Meteorological Agency (RSMC Tokyo) is tracking now. Updated every 3 hours.");
-    alert.querySelector(".na-fly").onclick = () => flyToStorms(list);
+    alert.title = storms.length ? t("Tropical cyclones the Japan Meteorological Agency (RSMC Tokyo) is tracking now. Updated every 3 hours.")
+      : t("Earthquakes of magnitude {mag} or more in the last {h} hours, from the USGS catalogue. Updated every 3 hours.", { mag: SEVERE_MAG, h: SEVERE_H });
+    alert.querySelector(".na-fly").onclick = () => flyTo(list, storms.length ? "now-storms" : "now-quakes");
     alert.querySelector(".na-x").onclick = () => {
-      try { sessionStorage.setItem(DISMISS, stormKey(list)); } catch { /* storage off: hidden until reload */ }
+      try { sessionStorage.setItem(DISMISS, eventKey(list)); } catch { /* storage off: hidden until reload */ }
       alert.hidden = true;
       document.getElementById("map")?.focus({ preventScroll: true });
     };
   }
-  function flyToStorms(list) {
-    app.ui?.setMapToggle?.("now-storms", true);
+  function flyTo(list, id) {
+    app.ui?.setMapToggle?.(id, true);
     const xs = [], ys = [];
     for (const p of list) for (const q of [p, ...p.track]) { xs.push(q.x); ys.push(q.y); }
-    const pad = 6 * app.w.grid.R; // (room for the storm's mark and name)
+    const pad = 6 * app.w.grid.R; // (room for the event's mark and name)
     app.fitBounds?.(Math.min(...xs) - pad, Math.min(...ys) - pad, Math.max(...xs) + pad, Math.max(...ys) + pad, { padTop: 110, padLeft: 60, padRight: 60, padBottom: 90 });
   }
-  setTimeout(() => load(L["now-storms"]), 1500); // after the first paint; the layer itself stays off
+  setTimeout(() => { load(L["now-storms"]); load(L["now-quakes"]); }, 1500); // after the first paint; the switches stay off
+  renderBadge();
 
   const s = document.createElement("style");
   s.id = "now-style";
   s.textContent = `
 .now-dot { color: #e0552b; font-size: 11px; }
+.now-dot.now-off { color: var(--ink-dim); }
+.now-sw { display: flex; flex-direction: column; gap: 2px; margin-bottom: 4px; }
+.now-t { display: flex; align-items: center; gap: 8px; min-height: 32px; padding: 2px 6px; border: 0; border-radius: 6px; background: none; color: var(--ink); font: inherit; cursor: pointer; text-align: left; }
+.now-t:hover { background: rgba(201,164,92,.12); }
+.now-t .now-ic { width: 18px; text-align: center; }
+.now-t .now-l { flex: 1; }
+.now-sw-k { width: 28px; height: 16px; border-radius: 8px; background: #3a4554; position: relative; flex: none; }
+.now-sw-k::after { content: ""; position: absolute; left: 2px; top: 2px; width: 12px; height: 12px; border-radius: 50%; background: #c9cfd8; transition: left .12s; }
+.now-t[aria-pressed="true"] .now-sw-k { background: #c9a45c; }
+.now-t[aria-pressed="true"] .now-sw-k::after { left: 14px; background: #fff; }
+#now-slot .at-badge { flex-basis: 100%; }
 .now-src { color: var(--ink-dim); font-size: 10.5px; }
 .now-key { margin-left: 6px; white-space: nowrap; }
 .now-alert { order: -1; display: flex; align-items: center; gap: 6px; padding: 2px 4px 2px 10px; border-color: #c0392b; }

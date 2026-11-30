@@ -46,7 +46,7 @@ export function installSearchGroups(app) {
     // data overlays offered as themes (app/mapitems.js THEMES_ON_MAP: commune density, the detailed grid …)
     for (const o of app.lensDock?.overlays?.() || []) add("Theme", o.id, t(o.name), () => app.lensDock.pickOverlay(o.id), { kw: t(o.res), icon: o.emoji });
     // layers: one row per item of "Show on the map" (not its member switches), saying what picking it does
-    for (const x of (app.ui.mapItems?.() || []).filter((x) => x.tier !== "analysis")) {
+    for (const x of (app.ui.mapItems?.() || []).filter((x) => x.tier !== "analysis" && x.tier !== "live")) { // (live feeds: the Lúc này chip only)
       add("Layer", x.id, x.label, () => app.ui.setMapItem(x.id, !x.on), { sub: x.on ? t("on · pick to turn off") : t("off · pick to turn on"), kw: "layer lop" });
     }
     for (const p of PRESETS) add("Preset", p.id, t(p.label), () => applyPreset(p.id), { sub: t("a set of map layers"), kw: "preset bo lop" });

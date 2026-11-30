@@ -1,16 +1,17 @@
 // node web/js/app/mapitems.test.mjs: the "Show on the map" items (owner, 2026-11-30). Run by tests/test_mapia.py.
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
-import { ITEMS, TOPS, TIERS, KEEP, THEMES_ON_MAP, ANALYSIS, DOMAIN_ITEMS, itemOfEntity } from "./mapitems.js";
+import { ITEMS, TOPS, LIVE_TOP, TIERS, KEEP, THEMES_ON_MAP, ANALYSIS, DOMAIN_ITEMS, itemOfEntity } from "./mapitems.js";
 
 const data = (f) => JSON.parse(readFileSync(new URL(`../../data/${f}`, import.meta.url)));
 const ids = ITEMS.map((x) => x.id), members = ITEMS.flatMap((x) => x.members);
 assert.equal(new Set(ids).size, ids.length, "item ids are unique");
 assert.equal(new Set(members).size, members.length, "a switch belongs to one item");
-assert.ok(ITEMS.length <= 40, `at most 40 items (${ITEMS.length})`);
+const panel = ITEMS.filter((x) => x.top !== LIVE_TOP);
+assert.ok(panel.length <= 40, `at most 40 items in the panel (${panel.length})`);
 for (const it of ITEMS) {
   assert.ok(TIERS.includes(it.tier) && it.tier !== "analysis", `${it.id}: a layer or display tier`);
-  assert.ok(it.top in TOPS && (it.top === "display") === (it.tier === "display"), `${it.id}: section matches tier`);
+  assert.ok((it.top in TOPS || it.top === LIVE_TOP) && (it.top === "display") === (it.tier === "display") && (it.top === LIVE_TOP) === (it.tier === "live"), `${it.id}: section matches tier`);
   assert.ok(it.label && it.members.length, it.id);
 }
 assert.ok(KEEP.every((k) => ids.includes(k)));
@@ -18,8 +19,14 @@ assert.ok(!members.some((m) => ANALYSIS.includes(m)), "data overlays are not lay
 // tiers nest: clean ⊂ lively ⊂ everything (the owner's sets)
 const at = (tier) => ITEMS.filter((x) => x.tier === tier).map((x) => x.id).sort().join();
 assert.equal(at("clean"), "places,rail,rivers,roads,wonders");
-assert.equal(at("lively"), "air,animals,architecture,boats,crops,food,hazards,people,today,traffic,urban,weather");
-assert.ok(ITEMS.filter((x) => x.top === "now").every((x) => ["clean", "lively"].includes(x.tier)), "Lively has all of Happening now");
+// Sinh động is life only (owner, 2026-11-30, round 2): no data numbers, arrows, warning dots or dense dashed routes
+assert.equal(at("lively"), "animals,architecture,boats,crops,food,people,traffic,urban");
+assert.equal(at("live"), "air,fires,hazards,weather", "the live feeds: the Lúc này chip only");
+const tierOf = Object.fromEntries(ITEMS.flatMap((x) => x.members.map((m) => [m, x.tier])));
+for (const m of ["weather-figures", "wind", "lightning", "now-aq", "now-storms", "now-quakes", "nature-fires"]) assert.equal(tierOf[m], "live", m);
+for (const m of ["flows-roads", "flows-water", "flows-ports", "ferries", "trade", "flora-plants"]) assert.equal(tierOf[m], "everything", `${m}: Toàn cảnh only`);
+for (const m of ["weather", "regions-weather"]) assert.equal(tierOf[m], "display", `${m}: clouds and rain are effects`);
+assert.equal(ITEMS.find((x) => x.id === "weather").tier, "live", "old layers=weather links open the weather figures");
 // overlay themes: a lens group, a registered source, a resolution, a year (or timeless)
 const groups = new Set(data("lenses.json").groups.map((g) => g.id));
 const sources = new Set(data("sources.json").map((s) => s.id));

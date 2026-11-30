@@ -67,13 +67,15 @@ ON = "((id) => __app.ui.mapToggles().find((x) => x.id === id)?.on)"
 # "Show on the map" is items (app/mapitems.js, owner 2026-11-30): one switch per item drives its members. The presets
 # by item (from the owner's spec, not from the code under test); military and the Display settings are never touched.
 CLEAN = ["places", "wonders", "roads", "rail", "rivers"]
-LIVELY = CLEAN + ["weather", "air", "hazards", "traffic", "boats", "people", "animals", "today", "food", "architecture", "crops", "urban"]
-EVERYTHING = LIVELY + ["relics", "religion", "markets", "festivals", "crafts", "nature", "bridges", "hubs", "gates", "energy", "parks",
+# Sinh động is life only (owner, 2026-11-30, round 2): the live feeds (weather figures, air, storms and quakes, fires) are
+# the "Lúc này" chip's, never a preset's; dense dashed routes (Transport flows) and the crop icons are Toàn cảnh's.
+LIVELY = CLEAN + ["traffic", "boats", "people", "animals", "food", "architecture", "crops", "urban"]
+EVERYTHING = LIVELY + ["today", "plants", "flows", "relics", "religion", "markets", "festivals", "crafts", "nature", "bridges", "hubs", "gates", "energy", "parks",
                        "hospitals", "universities", "lighthouses", "communes"]
 PRESETS = {"clean": CLEAN, "lively": LIVELY, "everything": EVERYTHING}
 # the layer items that are on (any member on), and the layer members that are off inside an item that is on
-ONSET = ("__app.ui.mapItems().filter((x) => x.on && !['analysis', 'display'].includes(x.tier) && x.id !== 'military').map((x) => x.id).sort().join()"
-         " + '|' + __app.ui.mapToggles().filter((x) => !x.on && __app.ui.mapItems().find((i) => i.id === x.item)?.on && !['analysis', 'display'].includes(x.tier)).map((x) => x.id).join()")
+ONSET = ("__app.ui.mapItems().filter((x) => x.on && !['analysis', 'display', 'live'].includes(x.tier) && x.id !== 'military').map((x) => x.id).sort().join()"
+         " + '|' + __app.ui.mapToggles().filter((x) => !x.on && __app.ui.mapItems().find((i) => i.id === x.item)?.on && !['analysis', 'display', 'live'].includes(x.tier)).map((x) => x.id).join()")
 PRESET_STATE = (f"[{ONSET}, __app.ui.mapPreset(), [...document.querySelectorAll('.ml-preset[aria-pressed=true]')].map((b) => b.dataset.preset).join(),"
                 f" {ON}('military'), history.length - window.__h0]")
 
@@ -373,17 +375,46 @@ CHECKS = [
                 "&& !!document.querySelector('.ml-row[data-toggle=relics]').getClientRects().length || (console.log(JSON.stringify(S)), false)"),
     dict(name="default layers are the Lively set; every switch has a tier; a shared layers= link (old ids too) overrides them and round-trips",
          steps=[("settle",), ("save", "def", f"[{ONSET}, __app.ui.mapPreset(), location.hash.includes('layers'), {ON}('military'), "
-                                          "__app.ui.mapToggles().filter((x) => !['clean','lively','everything','analysis','display'].includes(x.tier)).map((x) => x.id).join(), "
-                                          "__app.ui.mapItems().filter((x) => x.tier !== 'analysis').length]"),
+                                          "__app.ui.mapToggles().filter((x) => !['clean','lively','everything','analysis','display','live'].includes(x.tier)).map((x) => x.id).join(), "
+                                          "__app.ui.mapItems().filter((x) => !['analysis','live'].includes(x.tier)).length, "
+                                          "__app.ui.mapToggles().filter((x) => x.tier === 'live' && x.on).map((x) => x.id).join()]"),
                 ("js", "__app.ui.applyPreset('everything')"), ("wait", 300),
-                ("save", "all", "__app.ui.mapToggles().filter((x) => !x.on && !['analysis','display'].includes(x.tier) && x.id !== 'military').map((x) => x.id).join()"),
+                ("save", "all", "__app.ui.mapToggles().filter((x) => !x.on && !['analysis','display','live'].includes(x.tier) && x.id !== 'military').map((x) => x.id).join() + '|' + __app.ui.mapToggles().filter((x) => x.tier === 'live' && x.on).map((x) => x.id).join()"),
                 ("goto", "#layers=resources,traffic,daynight"), ("settle",),
-                ("save", "link", f"[{ON}('resources'), __app.state.showResources, {ON}('land-power'), {ON}('traffic'), {ON}('flows-roads'), {ON}('daynight'), {ON}('roads')]"),
+                ("save", "link", f"[{ON}('resources'), __app.state.showResources, {ON}('land-power'), {ON}('traffic'), {ON}('street'), {ON}('daynight'), {ON}('roads')]"),
                 ("js", "__app.ui.setMapToggle('rail', true)"), ("wait", 600), ("js", "__app.hash.flush()")],
-         expect=f"S.def[0]==={','.join(sorted(LIVELY)) + '|'!r} && S.def[1]==='lively' && !S.def[2] && S.def[3]===true && S.def[4]==='' && S.def[5]<=40 && S.all==='' "
+         expect=f"S.def[0]==={','.join(sorted(LIVELY)) + '|'!r} && S.def[1]==='lively' && !S.def[2] && S.def[3]===true && S.def[4]==='' && S.def[5]<=40 && S.def[6]==='' && S.all==='|' "
                 "&& S.link.join()==='true,true,true,true,true,true,false' "
                 "&& new URLSearchParams(location.hash.slice(1)).get('layers').split(',').sort().join()==='daynight,energy,rail,traffic' "
                 "|| (console.log(JSON.stringify(S)), false)"),
+    # --- "Lúc này": the one home of the live feeds (owner, 2026-11-30, round 2) ---
+    dict(name="Lúc này: the live feeds' only opener (its switches, not the panel's or search's; no preset turns one on); an old layers=weather link opens the weather figures",
+         url="?lang=en",
+         steps=[("settle",), ("click", ".now-badge .cond-btn"), ("wait", 300),
+                ("save", "sw", "[...document.querySelectorAll('.now-badge .now-t')].map((b) => b.dataset.item + '=' + b.getAttribute('aria-pressed')).join()"),
+                ("click", ".now-t[data-item='air']"), ("wait", 600),
+                ("save", "air", f"[{ON}('now-aq'), document.querySelector('.now-badge .now-n').textContent, document.querySelector('.now-t[data-item=air]').getAttribute('aria-pressed')]"),
+                ("key", "Escape"), ("js", "__app.ui.applyPreset('everything')"), ("click", "#btn-lenses"), ("wait", 400),
+                ("save", "panel", f"[[...document.querySelectorAll('#lens-picker .ml-row')].filter((r) => ['weather','air','hazards','fires'].includes(r.dataset.toggle)).length, "
+                                  f"{ON}('now-aq'), {ON}('wind'), {ON}('weather-figures'), {ON}('nature-fires')]"),
+                ("key", "Escape"), ("goto", "?lang=en#layers=weather,roads"), ("settle",),
+                ("save", "link", f"[{ON}('weather-figures'), {ON}('wind'), {ON}('lightning'), {ON}('now-aq')]")],
+         expect="S.sw==='weather=false,air=false,hazards=false,fires=false' && S.air.join()==='true,1,true' "
+                "&& S.panel.join()==='0,true,false,false,false' && S.link.join()==='true,true,true,false' || (console.log(JSON.stringify(S)), false)"),
+    dict(name="Lúc này: a strong quake now shows its alert and its mark with the switch off, in every preset",
+         feeds={"quakes.json": lambda now: {"schema": 1, "generated": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(now - 600)), "events": [
+             {"id": "t1", "lat": 21.3, "lon": 105.1, "mag": 5.6, "depth": 10, "place": "Test, Vietnam", "time": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(now - 7200))},
+             {"id": "t2", "lat": 15.0, "lon": 108.0, "mag": 3.1, "depth": 10, "place": "Small, Vietnam", "time": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(now - 7200))}]}},
+         url="?lang=en",
+         steps=[("settle",), ("until", "!document.querySelector('.now-alert').hidden", 15000), ("js", "__app.ui.applyPreset('clean')"), ("wait", 500),
+                ("save", "a", f"[document.querySelector('.now-alert').innerText, {ON}('now-quakes'), __app.ui.mapPreset()]")],
+         expect="/Strong earthquake M 5.6/.test(S.a[0]) && !/3.1/.test(S.a[0]) && S.a[1]===false && S.a[2]==='clean' || (console.log(JSON.stringify(S)), false)"),
+    dict(name="city banners follow the preset: the name (Gọn), the name and one figure (Sinh động), every figure (Toàn cảnh); the 29 former seats name only, no (tỉnh cũ)",
+         steps=[("settle",), ("save", "d", "[__app.state.mapDetail]"),
+                ("js", "__app.ui.applyPreset('clean')"), ("wait", 300), ("js", "window.__d0 = __app.state.mapDetail"),
+                ("js", "__app.ui.applyPreset('everything')"), ("wait", 300), ("js", "window.__d2 = __app.state.mapDetail"),
+                ("save", "f", "[__app.state.bannerNameOnly.size, __app.state.cities.filter((c) => /former|tỉnh cũ/.test(c.name)).length]")],
+         expect="S.d[0]===1 && window.__d0===0 && window.__d2===2 && S.f.join()==='29,0' || (console.log(JSON.stringify(S), __d0, __d2), false)"),
     dict(name="data overlays are themes: one at a time with the lenses, a legend with resolution and year, not layer rows",
          steps=[("settle",), ("click", "#btn-lenses"), ("wait", 300), ("click", "[data-overlay='commune_density']"), ("wait", 800),
                 ("save", "ov", f"[{ON}('communes-density'), __app.state.lens?.id ?? null, document.querySelector('#legend .lg-year')?.textContent || '', "
@@ -849,6 +880,10 @@ def run(browser, c):
     ctx = browser.new_context(**opts, accept_downloads=True)
     # The weather layer is on by default: serve the GFS fixture instead of the live bucket (deterministic, offline-safe).
     ctx.route(WEATHER, lambda r: r.fulfill(path=str(WEATHER_FIXTURE), headers={"Access-Control-Allow-Origin": "*", "Content-Type": "application/json"}))
+    # live feeds a check fixes (name → doc: the bucket's quakes.json, storms.json …), served instead of the bucket
+    for name, doc in (c.get("feeds") or {}).items():
+        body = json.dumps(doc(time.time()) if callable(doc) else doc)
+        ctx.route(WEATHER.replace("now.json", name), (lambda b: lambda r: r.fulfill(body=b, headers={"Access-Control-Allow-Origin": "*", "Content-Type": "application/json"}))(body))
     saved = {}
     try:
         pg = ctx.new_page()

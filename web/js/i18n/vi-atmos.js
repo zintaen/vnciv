@@ -35,13 +35,23 @@ export default {
   "Quiet sound synthesised in the browser: surf near the coast, wind over the mountains, a city hum when zoomed into a city, mixed by what is on screen. Off with Effects off or when the tab is hidden.":
     "Âm thanh nhỏ, tổng hợp ngay trong trình duyệt: sóng biển gần bờ, gió trên núi, tiếng ồn phố thị khi phóng to vào thành phố, pha trộn theo những gì đang hiện trên màn hình. Tắt khi tắt Hiệu ứng hoặc khi thẻ bị ẩn.",
   "Wind flow": "Gió",
-  "Moving trails that follow the 10 m wind of the NOAA GFS model (model data, not observations): their direction and relative speed are the model's, their pace on screen is illustrative. Short still streamlines with Effects off. Shown with the weather layer.":
-    "Những vệt chuyển động theo gió ở độ cao 10 m của mô hình GFS (NOAA) (dữ liệu mô hình, không phải quan trắc): hướng và tốc độ tương đối là của mô hình, nhịp chuyển động trên màn hình chỉ mang tính minh họa. Khi tắt Hiệu ứng, hiện các đường dòng ngắn đứng yên. Hiện cùng lớp thời tiết.",
+  "Moving trails that follow the 10 m wind of the NOAA GFS model (model data, not observations): their direction and relative speed are the model's, their pace on screen is illustrative. Short still streamlines with Effects off.":
+    "Những vệt chuyển động theo gió ở độ cao 10 m của mô hình GFS (NOAA) (dữ liệu mô hình, không phải quan trắc): hướng và tốc độ tương đối là của mô hình, nhịp chuyển động trên màn hình chỉ mang tính minh họa. Khi tắt Hiệu ứng, hiện các đường dòng ngắn đứng yên.",
   "Lightning": "Sét",
-  "Brief flashes where the GFS model rains heavily ({mm} mm/h or more; the file has the total rain rate only, no convective rain or storm-energy (CAPE) field). Model-based and illustrative: not lightning observations. Shown with the weather layer.":
-    "Những chớp sáng ngắn ở nơi mô hình GFS cho mưa lớn (từ {mm} mm/giờ trở lên; tệp chỉ có tổng cường độ mưa, không có trường mưa đối lưu hay năng lượng đối lưu CAPE). Dựa trên mô hình và mang tính minh họa: không phải số liệu quan trắc sét. Hiện cùng lớp thời tiết.",
+  "Brief flashes where the GFS model rains heavily ({mm} mm/h or more; the file has the total rain rate only, no convective rain or storm-energy (CAPE) field). Model-based and illustrative: not lightning observations.":
+    "Những chớp sáng ngắn ở nơi mô hình GFS cho mưa lớn (từ {mm} mm/giờ trở lên; tệp chỉ có tổng cường độ mưa, không có trường mưa đối lưu hay năng lượng đối lưu CAPE). Dựa trên mô hình và mang tính minh họa: không phải số liệu quan trắc sét.",
   "Heavy rain in the model ({mm} mm/h or more), the kind a thunderstorm gives. The flashes are illustrative.":
     "Mô hình cho mưa lớn (từ {mm} mm/giờ trở lên), cỡ mưa của một cơn dông. Các chớp sáng chỉ mang tính minh họa.",
   "wind flow (model wind, illustrative pace)": "gió (theo mô hình, nhịp minh họa)",
   "lightning (illustrative): rain ≥ {mm} mm/h": "sét (minh họa): mưa ≥ {mm} mm/giờ",
+  // round 2 (owner, 2026-11-30): clouds and rain are an effect, the figures a live feed of the Lúc này chip
+  "Clouds and rain (GFS model)": "Mây và mưa (mô hình GFS)",
+  "Clouds and rain (unavailable)": "Mây và mưa (không tải được)",
+  "Clouds and rain (loading…)": "Mây và mưa (đang tải…)",
+  "Clouds and rain now over Vietnam and the sea, from the NOAA GFS weather model (a forecast for this hour, not observations), sampled every 0.5° and updated every 3 hours. NOAA data, public domain.":
+    "Mây và mưa lúc này trên Việt Nam và biển, từ mô hình thời tiết GFS của NOAA (dự báo cho giờ này, không phải quan trắc), lấy mẫu mỗi 0,5° và cập nhật 3 giờ một lần. Dữ liệu NOAA, phạm vi công cộng.",
+  "Temperature and wind (GFS model)": "Nhiệt độ và gió (mô hình GFS)",
+  "Temperatures and wind arrows over Vietnam and the nearby sea once zoomed in, from the NOAA GFS weather model (a forecast for this hour, not observations); point at the map for a point's values. NOAA data, public domain.":
+    "Nhiệt độ và mũi tên gió trên Việt Nam và vùng biển gần khi phóng to, từ mô hình thời tiết GFS của NOAA (dự báo cho giờ này, không phải quan trắc); chỉ vào bản đồ để xem số liệu của một điểm. Dữ liệu NOAA, phạm vi công cộng.",
+  "Weather": "Thời tiết",
 };

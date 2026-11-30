@@ -127,10 +127,11 @@ function smallCapRuns(name) {
 
 const metrics = new Map(); // `${city.id}|${layout}` -> measured layout (fonts are fixed, so measure once)
 
-function measure(ctx, city, yields, nation, L) {
-  const key = `${city.id}|${L.name}`;
+function measure(ctx, city, yields, nation, L, lv = 2) {
+  const key = `${city.id}|${L.name}|${lv}`;
   let m = metrics.get(key);
   if (m && m.nation === nation && m.yields === yields && m.cityRef === city.name + city.population) return m;
+  if (lv < 2) yields = null; // (lv: 0 the name, 1 the name and the population, 2 every figure: see drawBanners)
   ctx.save();
   const runs = smallCapRuns(city.name);
   let nameW = 0;
@@ -142,11 +143,11 @@ function measure(ctx, city, yields, nation, L) {
   const capital = isCapital(city);
   if (capital) nameW += L.star + 3;
   ctx.font = L.pop;
-  const pop = popShort(city.population);
-  const popW = ctx.measureText(pop).width;
-  const growth = growthOf(city);
+  const pop = lv >= 1 ? popShort(city.population) : "";
+  const popW = pop ? ctx.measureText(pop).width : 0;
+  const growth = lv >= 2 ? growthOf(city) : null;
   const chevW = growth == null ? 0 : L.chev + 3;
-  const capW = Math.ceil(Math.max(L.capMin, popW + chevW + 14));
+  const capW = lv >= 1 ? Math.ceil(Math.max(L.capMin, popW + chevW + 14)) : 12; // (name only: a strip of the province colour)
   ctx.font = L.yieldFont;
   const parts = (yields || []).map((yd) => {
     const t = compact(city.yields?.[yd.key]);
@@ -156,7 +157,7 @@ function measure(ctx, city, yields, nation, L) {
   const growthTxt = growth == null ? "" : `${growth >= 0 ? "+" : "−"}${fixed(Math.abs(growth * 100), 1)}%`;
   const growthW = growthTxt ? ctx.measureText(growthTxt).width : 0;
   ctx.restore();
-  const spec = specialty(city, nation);
+  const spec = lv >= 2 ? specialty(city, nation) : null;
   const specW = spec ? L.spec + 3 : 0;
   const plateW = capW + 8 + nameW + 8 + specW;
   const tierW = parts.length ? Math.ceil(yieldsW + 18) : 0;
@@ -619,7 +620,10 @@ export function drawBanners(ctx, cam, w, state, yields, nation = state.nation, r
     if (sx < -200 || sy < -80 || sx > cam.w + 200 || sy > cam.h + 100) continue;
 
     const focused = focus == null || inFocus(focus, city, sel);
-    const m = measure(ctx, city, yields, nation, L);
+    // how much the plate says (state.mapDetail, main.js: by the map's preset; the selected city says everything,
+    // state.bannerNameOnly cities only their name)
+    const lv = pinned ? 2 : state.bannerNameOnly?.has(city) ? 0 : state.mapDetail ?? 2;
+    const m = measure(ctx, city, yields, nation, L, lv);
     // the yield tier: the selected and hovered cities, then the biggest few in view (or the focus cities)
     const tierOk = pinned || city === hov || (focus != null ? focused : tiers < tierMax);
     let tiered = showYields && m.parts.length > 0 && tierOk;
@@ -663,7 +667,7 @@ export function drawBanners(ctx, cam, w, state, yields, nation = state.nation, r
     const alpha = Math.min(focused || city === hov ? 1 : FOCUS_FADE, dimmed ? 0.5 : 1);
     const badge = tab ? badge0 : null;
     const flags = { selected, showYields: tiered, ptr, badge };
-    const key = `${city.id}|${L.name}|${tiered ? 1 : 0}|${selected ? 1 : 0}|${scale}|${col.join(",")}|${width}|${ptr ?? ""}|${badge ? `${badge.label}|${badge.color}` : ""}`;
+    const key = `${city.id}|${L.name}|${lv}|${tiered ? 1 : 0}|${selected ? 1 : 0}|${scale}|${col.join(",")}|${width}|${ptr ?? ""}|${badge ? `${badge.label}|${badge.color}` : ""}`;
     const sp = bannerSprite(key, m, L, col, width, height, scale, flags);
     if (alpha < 1) ctx.globalAlpha = alpha;
     // state.bannerPop (main.js): the selected banner's scale while it pops in, about its pointer tip.

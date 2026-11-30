@@ -72,7 +72,9 @@ GROUPS = [{"id": "people", "name": "People"}, {"id": "economy", "name": "Economy
 GROUP_OF = {"doctors": "education", "fishery_production": "agriculture", "tourism_travel_turnover": "culture",
             "disasters": "environment", "disaster_deaths": "environment", "forest_loss": "environment"}
 RENAME = {"growth": "Population growth", "growth_2026": "GRDP growth, 9 months 2026 (est.)",
-          "forest": "Forest (WorldCover satellite)", "forest_loss": "Forest lost since 2001"}
+          "forest": "Forest (WorldCover satellite)", "forest_loss": "Forest lost since 2001",
+          # the yearly statistics, named apart from the live feeds of the "Lúc này" chip (owner, 2026-11-30)
+          "pm25": "PM2.5, annual average", "temperature": "Average annual temperature", "rainfall": "Average annual rainfall"}
 # OpenStreetMap's school count measures how well schools are mapped, not how many there are: shown as data coverage
 # in the data hub's Sources tab (indicators.json `coverage`), not as a theme.
 DROP = {"osm_schools"}

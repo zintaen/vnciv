@@ -11,7 +11,7 @@ class Lively2(unittest.TestCase):
     def test_storm_alert_needs_a_storm(self):
         src = (JS / "now/index.js").read_text()
         self.assertIn("alert.hidden = !list.length", src)  # no storm in storms.json: no chip
-        self.assertIn('l.status === "ok" && !l.stale ? l.pts : []', src)  # no file / offline / outdated file: no chip
+        self.assertIn('l.status !== "ok" || l.stale ? []', src)  # no file / offline / outdated file: nothing severe, no chip
 
 
     def test_lightning_rule(self):

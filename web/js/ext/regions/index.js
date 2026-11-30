@@ -23,6 +23,7 @@ import { esc } from "../../format.js";
 import { sunState, elevationAt } from "../daynight/sun.js";
 import { atlasReady } from "../street/atlas.js";
 import { glowSprite } from "../flows/pulse.js";
+import { gaitT, swayDist } from "../../core/util.js";
 import { clock, marketLevel, steamLevel, dayLevel, pickLevel, stageOf, iconPx, MID_RPX, NEAR_RPX, hash01, declutter, smooth, inSeason } from "./plan.js";
 import { regionsReady, hasKind, queue } from "./sprites.js";
 import { createCard, itemName, kindLabel } from "./card.js";
@@ -310,12 +311,12 @@ export function install(app) {
     for (let j = 0; j < n; j++) {
       const a0 = j * 2.399 + it.ph * 6, r0 = S * (0.35 + 0.5 * hash01(it.k * 31 + j, 3));
       if (it.kind === "floating") { // boats drifting slowly round the market, bobbing
-        const a = a0 + (still ? 0 : tm * 0.05 * (j % 2 ? 1 : -1)), bx = it.x + Math.cos(a) * r0, by = it.y + Math.sin(a) * r0 * 0.55;
-        Q.push(false, j % 3 ? "sampan" : "ghe", j, -Math.sin(a), Math.cos(a) * 0.55, NaN, bx, by + (still ? 0 : Math.sin(tm * 2 + j) * px * 0.6), u); // the atlas is metre-scaled: boats at the people's scale
+        const sd = j % 2 ? 1 : -1, a = a0 + (still ? 0 : tm * 0.05 * sd), bx = it.x + Math.cos(a) * r0, by = it.y + Math.sin(a) * r0 * 0.55;
+        Q.push(false, j % 3 ? "sampan" : "ghe", j, -Math.sin(a) * sd, Math.cos(a) * 0.55 * sd, NaN, bx, by + (still ? 0 : Math.sin(tm * 2 + j) * px * 0.6), u); // the atlas is metre-scaled: boats at the people's scale
       } else { // stalls in a ring, people walking between them
         if (j < 4) Q.push(false, "stall", j, 0, 0, NaN, it.x + Math.cos(a0) * S * 0.45, it.y + Math.sin(a0) * S * 0.25, u);
-        const a = a0 + (still ? 0 : tm * 0.12 * (j % 2 ? 1 : -1)), wx0 = it.x + Math.cos(a) * r0 * 0.8, wy0 = it.y + Math.sin(a) * r0 * 0.45;
-        Q.push(false, j % 3 === 0 ? "vendor" : j % 3 === 1 ? "nonla" : "winter", 0, -Math.sin(a) * (j % 2 ? 1 : -1), Math.cos(a), still ? NaN : tm + j, wx0, wy0, u);
+        const sd = j % 2 ? 1 : -1, a = a0 + (still ? 0 : tm * 0.12 * sd), wx0 = it.x + Math.cos(a) * r0 * 0.8, wy0 = it.y + Math.sin(a) * r0 * 0.45;
+        Q.push(false, j % 3 === 0 ? "vendor" : j % 3 === 1 ? "nonla" : "winter", 0, -Math.sin(a) * 0.8 * sd, Math.cos(a) * 0.45 * sd, still ? NaN : gaitT((tm * 0.12 * r0 * 0.63) / u) + j, wx0, wy0, u); // (faces the way it goes round; steps with the ground)
       }
     }
     return !still;
@@ -343,7 +344,7 @@ export function install(app) {
       } else if (it.kind === "horse") {
         const p = Math.sin(tt * 0.12 + ph), dir = Math.cos(tt * 0.12 + ph), own = hasKind("horse");
         const hx0 = it.x + p * S * 0.6, hy0 = it.y + j * S * 0.25;
-        if (own) Q.push(true, "horse", j % 2, dir || 1, 0, still ? NaN : tt * 1.3 + j, hx0, hy0, u * 1.1, lv);
+        if (own) Q.push(true, "horse", j % 2, dir || 1, 0, still ? NaN : gaitT((0.6 * S * swayDist(tt * 0.12 + ph)) / u) + j, hx0, hy0, u * 1.1, lv);
         else fillPath(ctx, "#7a5232", lv, () => ctx.ellipse(hx0, hy0 - S * 0.12, S * 0.18, S * 0.08, 0, 0, TAU));
       } else if (it.kind === "coffee_pick") {
         const bx = it.x + (j - 1) * S * 0.45, by = it.y + (j % 2) * S * 0.12;

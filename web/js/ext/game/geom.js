@@ -169,6 +169,12 @@ export function aoAt(G, x, y, z, nx, ny) {
  * Returns {position, color, uv, kitc, index, groups [{start, count, mat}], n, tanks [x, y, z, hx, hy, …] (rooftop water
  * tanks; hx, hy = the kit house's centre or NO_KIT), kit, blocks, styles}.
  */
+/** shares {roof: p} (the rest of 1 = fallback) and a hash r in 0…99 → the roof. */
+export function pickRoof(shares, r, fallback = "flat") {
+  let acc = 0;
+  for (const k in shares || {}) { acc += shares[k] * 100; if (r < acc) return k; }
+  return fallback;
+}
 export function buildings(rows, ground = () => 0, opts = {}) {
   const b = new Buf(true, true), idx = Array.from({ length: 8 }, () => new Grow(Uint32Array)), kit = [], blocks = [];
   // opts.withFar: the far version too (`far`, what opts.far draws: {far, detail: false, blocks: false}), in the same pass
@@ -187,7 +193,7 @@ export function buildings(rows, ground = () => 0, opts = {}) {
     const flat = FLAT; flat.length = 2 * pts.length;
     for (let i = 0; i < pts.length; i++) { flat[2 * i] = pts[i].x; flat[2 * i + 1] = pts[i].y; }
     // look: the OSM tags of this building (opts.tags, logic.js lookTags) correct the guessed style, roof and paint
-    const tag = opts.tags?.get(lookKey(row)), h = heightOf(row);
+    const tag = opts.tags?.get(lookKey(row)), base = Math.min(tag?.min || 0, heightOf(row) - 1), h = heightOf(row) - base; // (a building:part over min_height: its walls start there)
     const box = obb(flat), st = lookStyle(styleOf(row, box, Math.abs(area)), tag, h);
     styles[st] = (styles[st] || 0) + 1;
     // far (opts.far, world.js's distant tiles): the footprint's oriented box, a flat roof, no details, kit or tanks
@@ -196,7 +202,7 @@ export function buildings(rows, ground = () => 0, opts = {}) {
     let cx = 0, cy = 0;
     for (const p of pts) { cx += p.x; cy += p.y; }
     cx /= m; cy /= m;
-    const g = ground(cx, cy);
+    const g = ground(cx, cy) + base;
     const pal = PAINT[st], paint = tag?.colour ? hex3(tag.colour.length === 4 ? "#" + [...tag.colour.slice(1)].map((c) => c + c).join("") : tag.colour) : pal[hsh(k, 1) % pal.length];
     const storeys = Math.max(1, Math.round(h / (st === "hall" ? 4.5 : 3.3))), fh = h / storeys;
     const col = hsh(k, 2) % 8;
@@ -292,7 +298,9 @@ export function buildings(rows, ground = () => 0, opts = {}) {
     const rect = Math.abs(area) / Math.max(1, box.L * box.W);
     const r = hsh(k, 5) % 100, isOld = old(cx, cy);
     let roof = "flat";
-    if (st === "tube") roof = isOld ? (r < 65 ? "ngoi" : r < 85 ? "ton" : "flat") : r < 18 ? "ngoi" : r < 42 ? "ton" : "flat";
+    const RS = opts.roofs; // shares by style (catalog/infer.json roof.<region>), else the national picks below
+    if (RS) roof = pickRoof(RS[st === "tube" && isOld ? "tube_old" : st], r, st === "house" && isOld ? "hip" : "flat");
+    else if (st === "tube") roof = isOld ? (r < 65 ? "ngoi" : r < 85 ? "ton" : "flat") : r < 18 ? "ngoi" : r < 42 ? "ton" : "flat";
     else if (st === "house") roof = isOld || r < 45 ? "hip" : "flat";
     else if (st === "hall") roof = r < 70 ? "tonlow" : "flat";
     roof = lookRoof(tag) ?? roof;
@@ -300,7 +308,7 @@ export function buildings(rows, ground = () => 0, opts = {}) {
     if (kh) kh.roof = roof === "flat" && hsh(k, 14) % 100 < 25 ? "terrace" : roof;
     const top0 = g + h;
     if (roof === "flat") {
-      const rc0 = st === "tower" || st === "mid" ? [paint[0] * 0.8, paint[1] * 0.8, paint[2] * 0.8] : ROOF_FLAT[hsh(k, 6) % ROOF_FLAT.length];
+      const rc0 = tag?.roofColour ? hex3(tag.roofColour) : st === "tower" || st === "mid" ? [paint[0] * 0.8, paint[1] * 0.8, paint[2] * 0.8] : ROOF_FLAT[hsh(k, 6) % ROOF_FLAT.length];
       const base = b.n;
       for (const p of pts) b.v(p.x, top0, -p.y, rc0);
       for (const [a, c, d] of ShapeUtils.triangulateShape(pts, [])) idx[MAT.ROOF].push(base + a, base + c, base + d);
@@ -328,7 +336,7 @@ export function buildings(rows, ground = () => 0, opts = {}) {
       const { cx: ox, cy: oy, ux, uy, L, W } = box, hl = L / 2 + 0.3, hw = W / 2 + 0.3;
       const P2 = (a, w, z) => [ox + ux * a - uy * w, oy + uy * a + ux * w, z];
       const rise = roof === "tonlow" ? Math.min(2.2, W * 0.12) : roof === "ton" ? Math.min(1.4, W * 0.25) : Math.min(3.2, W * 0.42);
-      const rc = roof === "ngoi" || roof === "hip" ? NGOI[hsh(k, 9) % NGOI.length] : TON[hsh(k, 9) % TON.length];
+      const rc = tag?.roofColour ? hex3(tag.roofColour) : roof === "ngoi" || roof === "hip" ? NGOI[hsh(k, 9) % NGOI.length] : TON[hsh(k, 9) % TON.length];
       const tonU = roof === "ton" || roof === "tonlow"; // sheet ridges run down the slope; tile rows run across it
       const tri = (mat, pa, pb, pc, w2, run2) => idx[mat].push(b.v(pa[0], pa[2], -pa[1], rc, 0, 0), b.v(pb[0], pb[2], -pb[1], rc, w2, 0), b.v(pc[0], pc[2], -pc[1], rc, w2 / 2, run2));
       const slope = (pa, pb, pc, pd, len, run2) => { // a quad pa-pb (eave, along a) → pd-pc (ridge); uv (s, t) = (t·run2, s·len) for tôn, else (s·len, t·run2)

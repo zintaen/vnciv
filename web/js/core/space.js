@@ -236,12 +236,13 @@ export function rowEdges(rows, edges) {
   }
   return out;
 }
-/** Lanes [forward, backward] of a drawn piece w m wide on edge e (or none): OSM lanes, else the graph's rule (2 a
- *  direction on classes 0–1, else 1; core/graph.js), a one-way's all forward; trimmed so a lane is ≥ 2.5 m wide. */
-export function lanesOn(e, c, w) {
-  const rule = c <= 1 ? 2 : 1, one = e?.oneway || 0;
+/** Lanes [forward, backward] of a drawn piece w m wide on edge e (or none): OSM lanes, else the rule L (2 a direction
+ *  on classes 0–1, else 1: core/graph.js, catalog/infer.json lanes), a one-way's all forward; trimmed so a lane is ≥ L.min_lane_m wide. */
+export const LANES = { per_direction: { 0: 2, 1: 2, 2: 1, 3: 1, 4: 1 }, min_lane_m: 2.5 }; // (catalog/infer.json lanes l.class_width)
+export function lanesOn(e, c, w, L = LANES) {
+  const rule = L.per_direction[Math.min(c, 4)] || 1, one = e?.oneway || 0;
   let f = one < 0 ? 0 : e?.lanesF || rule, b = one > 0 ? 0 : e?.lanesB || rule;
   if (one < 0) [f, b] = [e.lanesB || rule, 0]; // (a reverse one-way: its lanes run against the row)
-  while (f + b > 1 && w / (f + b) < 2.5) { if (f >= b) f--; else b--; }
+  while (f + b > 1 && w / (f + b) < L.min_lane_m) { if (f >= b) f--; else b--; }
   return [Math.max(f, b ? 0 : 1), b, one];
 }

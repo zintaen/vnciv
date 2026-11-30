@@ -1,14 +1,16 @@
 // C14 street detail in 3D (a lazy chunk: stream.js loads it when the player nears the scene square's edge): the street
 // tiles around the player outside the square, planned off the main thread (worker.js: tiles.js planTile) and drawn in
 // idle slices of ≤ SLICE_MS with the scenes' own shapes and rules (geom.js buildings with the look's facade and roof
-// rules, world.js's street ribbons, low-poly trees, poles and lamps), faded in over FADE like the country layer's tiles;
+// rules, world.js's street ribbons, the things of the tile as their catalog archetypes' stand-ins: OSM trees, lamps, poles,
+// wires, stops, shop signs … and the illustrative fill (tiles.js plan things)), faded in over FADE like the country layer's tiles;
 // each near tile's own shared sim (core/simclient.js on its core road graph: the same agents for the same tile and time
 // on every screen), its buildings in the player's collision and its roads in the driving graph. Once a tile is in, the
 // country layer's house boxes, trees and road strips step aside there (mask.js). Tiles live in the country layer's
 // frame (map metres from the scene's map point) under its root, which turns them into the scene's frame (logic.js
 // frameOf); the player's coordinates (hit, nearRoad, agents) are scene metres. Ranges are map units (×200 m).
 import {
-  BufferAttribute, BufferGeometry, CylinderGeometry, Group, IcosahedronGeometry, InstancedMesh, Mesh, MeshLambertMaterial, Color, DoubleSide, BoxGeometry,
+  BufferAttribute, BufferGeometry, CylinderGeometry, Group, IcosahedronGeometry, InstancedMesh, Mesh, MeshLambertMaterial, Color, DoubleSide, BoxGeometry, ConeGeometry,
+  LineSegments, LineBasicMaterial,
 } from "../../../vendor/three/three.module.js";
 import { geo, ROAD, WALK, KERB, facade, roofTex, holed, merge, M, tmpM, tmpQ, tmpS, tmpP, UP } from "../world/materials.js";
 import { buildings as geomBuildings, ribbons, markings, MAT, roadIndex } from "../geom.js";
@@ -52,14 +54,11 @@ export function createDetail(o) {
     fac[MAT.DETAIL] = fac[MAT.ROOF];
     const flat = (u) => new MeshLambertMaterial({ vertexColors: true, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: u, ...fadeOpt });
     const layer = { walk: flat(-2), kerb: flat(-3), road: flat(-4), mark: flat(-6) }, thing = new MeshLambertMaterial({ vertexColors: true, ...fadeOpt });
-    return { fac, layer, thing, all: [...new Set(fac.filter(Boolean)), ...Object.values(layer), thing] };
+    const wire = new LineBasicMaterial({ vertexColors: true, ...fadeOpt }), fence = new MeshLambertMaterial({ vertexColors: true, side: DoubleSide, ...fadeOpt });
+    return { fac, layer, thing, wire, fence, all: [...new Set(fac.filter(Boolean)), ...Object.values(layer), thing, wire, fence] };
   };
-  // trees: the scenes' far shapes with rounder crowns (20 faces: near enough to be seen, light enough for hundreds a tile)
-  const T_ = (h, r) => new CylinderGeometry(r * 0.6, r, h, 5, 1, true), C_ = (r, sy) => new IcosahedronGeometry(r, 0).scale(1, sy, 1);
-  const things = { trees: [merge([[T_(3.4, 0.2), "#6b4f35", M(0, 1.7, 0)], [C_(2.9, 0.62), "#5f9a45", M(0, 4.2, 0)]]),
-    merge([[T_(10, 0.24), "#7a6450", M(0, 5, 0)], [C_(2.1, 1.25), "#588f3e", M(0, 11.2, 0)]]), merge([[T_(2.8, 0.22), "#6b4f35", M(0, 1.4, 0)], [C_(2.6, 0.9), "#6aa64c", M(0, 4.4, 0)]])],
-    pole: merge([[new CylinderGeometry(0.1, 0.14, 8, 5, 1, true), "#8d8a83", M(0, 4, 0)], [new BoxGeometry(1.4, 0.08, 0.08), "#5a5650", M(0, 7.3, 0)]]),
-    lamp: merge([[new CylinderGeometry(0.07, 0.11, 7, 5, 1, true), "#5d6166", M(0, 3.5, 0)], [new BoxGeometry(0.08, 0.08, 1.6), "#5d6166", M(0, 6.95, 0.8)], [new BoxGeometry(0.3, 0.12, 0.5), "#f3e7c4", M(0, 6.88, 1.5)]]) };
+  // the things' stand-in shapes (SHAPES below: the scenes' tree shapes, poles and lamps, and the rest of osm_map.json stand_in)
+  const things = SHAPES();
   const M_ = D.M_PER_UNIT, F = () => o.frameF(), now = () => performance.now() / 1000;
   const centre = (x, y, H) => { const s = (H * 2) / M_, f = o.frame(); return [((x + 0.5) * s - f.x) * M_, (f.y - (y + 0.5) * s) * M_]; };
 
@@ -133,7 +132,7 @@ export function createDetail(o) {
     add(markings(p.roads, (row) => row.ln || [1, 1], lift), mats.layer.mark); yield "marks";
     // buildings: OSM footprints, then the ML ones the fit kept (heights: OSM, Microsoft, the GHSL cell, else the
     // style's guess), a slice of rows at a time, merged into one mesh
-    const rows = p.buildings.concat(p.ms), parts = [], bopt = { tags: lookTags(p.look), roadD: roadIndex(p.roads), detail: !phone, blocks: false };
+    const rows = p.buildings.concat(p.ms), parts = [], bopt = { tags: lookTags(p.look), roadD: roadIndex(p.roads), detail: !phone, blocks: false, roofs: p.roofs };
     const step = phone ? ROWS_PER_SLICE.phone : ROWS_PER_SLICE.desk;
     for (let i = 0; i < rows.length; i += step) {
       const b = geomBuildings(rows.slice(i, i + step), gr, bopt), t = new BufferGeometry(); // (normals here, a slice each)
@@ -147,19 +146,47 @@ export function createDetail(o) {
       const m = new Mesh(bg, mats.fac); m.castShadow = !phone; m.receiveShadow = !phone; g.add(m);
       yield "merge";
     }
-    // trees (the furniture's street trees and the land use's), poles, lamps
     const inst = (geo0, list, fn) => {
       if (!list.length) return;
       const im = new InstancedMesh(geo0, mats.thing, list.length);
       list.forEach((a, i) => { fn(a); im.setMatrixAt(i, tmpM); });
       im.computeBoundingSphere(); im.castShadow = !phone; g.add(im);
     };
-    const trees = [[], [], []];
-    for (const [x, y, k] of p.furniture.trees) trees[k % 3].push([x, y]);
-    for (const [x, y, k] of p.trees) trees[k].push([x, y]);
-    for (const [k, list] of trees.entries()) { inst(things.trees[k], list, ([x, y]) => tmpM.compose(tmpP.set(x, sf(x, y), -y), tmpQ.setFromAxisAngle(UP, x * 7.1 + y), tmpS.setScalar(0.85 + ((x * 13 + y * 7) % 1 + 1) % 1 * 0.3))); yield "trees"; }
-    inst(things.pole, p.furniture.poles, ([x, y, hd]) => tmpM.compose(tmpP.set(x, sf(x, y), -y), tmpQ.setFromAxisAngle(UP, hd - Math.PI / 2), tmpS.set(1, 1, 1)));
-    inst(things.lamp, p.furniture.lamps, ([x, y, hd, sd]) => tmpM.compose(tmpP.set(x, sf(x, y), -y), tmpQ.setFromAxisAngle(UP, Math.atan2(-Math.sin(hd) * sd, -Math.cos(hd) * sd)), tmpS.set(1, 1, 1)));
+    // every thing (measured, modelled, illustrative: tiles.js plan things) as its catalog archetype's stand-in shape
+    const by = new Map();
+    for (const t of p.things.pts) { if (!things[t[0]]) continue; (by.get(t[0]) || by.set(t[0], []).get(t[0])).push(t); }
+    const TREE = new Set(["broad", "tall", "round", "palm", "flame", "bloom", "bamboo"]);
+    for (const [shape, list] of by) {
+      const tree = TREE.has(shape), wall = shape === "shopfront" || shape === "shrine" || shape === "kiosk";
+      inst(things[shape], list, ([, x, y, yaw]) => tmpM.compose(tmpP.set(x, wall ? lift(x, y) : sf(x, y), -y), tmpQ.setFromAxisAngle(UP, yaw), tmpS.setScalar(tree ? 0.85 + ((x * 13 + y * 7) % 1 + 1) % 1 * 0.3 : 1)));
+      yield "things";
+    }
+    // lines: power wires (three conductors, a sag between vertices), walls, fences, hedges (OSM barriers)
+    const wv = [], wc = [], qb = { position: [], color: [], index: [] };
+    for (const [shape, h, xy] of p.things.lines) {
+      if (shape === "wire") {
+        for (let i = 0; i + 3 < xy.length; i += 2) {
+          const ax = xy[i], ay = xy[i + 1], bx = xy[i + 2], by2 = xy[i + 3], L = Math.hypot(bx - ax, by2 - ay), n = Math.max(2, Math.min(8, Math.round(L / 12)));
+          if (L < 1) continue;
+          const nx = -(by2 - ay) / L, ny = (bx - ax) / L, sag = Math.min(2.5, L * 0.02);
+          for (const o of h > 10 ? [-3, 0, 3] : [-0.5, 0.5]) for (let k = 0; k < n; k++) for (const u of [k / n, (k + 1) / n]) {
+            const x = ax + (bx - ax) * u + nx * o, y = ay + (by2 - ay) * u + ny * o;
+            wv.push(x, lift(x, y) + h - sag * 4 * u * (1 - u), -y); wc.push(0.16, 0.16, 0.17);
+          }
+        }
+        continue;
+      }
+      const col = shape === "wall" ? [0.78, 0.76, 0.72] : shape === "hedge" ? [0.33, 0.5, 0.26] : [0.45, 0.42, 0.38];
+      for (let i = 0; i + 3 < xy.length; i += 2) {
+        const ax = xy[i], ay = xy[i + 1], bx = xy[i + 2], by2 = xy[i + 3], g0 = lift(ax, ay), g1 = lift(bx, by2), b0 = qb.position.length / 3;
+        qb.position.push(ax, g0, -ay, bx, g1, -by2, bx, g1 + h, -by2, ax, g0 + h, -ay);
+        for (let k = 0; k < 4; k++) qb.color.push(...(k < 2 ? col.map((c) => c * 0.8) : col));
+        qb.index.push(b0, b0 + 1, b0 + 2, b0, b0 + 2, b0 + 3);
+      }
+    }
+    if (wv.length) { const lg = new BufferGeometry(); lg.setAttribute("position", new BufferAttribute(new Float32Array(wv), 3)); lg.setAttribute("color", new BufferAttribute(new Float32Array(wc), 3)); lg.userData.own = true; g.add(new LineSegments(lg, mats.wire)); }
+    if (qb.index.length) { const bg = new BufferGeometry(); bg.setAttribute("position", new BufferAttribute(new Float32Array(qb.position), 3)); bg.setAttribute("color", new BufferAttribute(new Float32Array(qb.color), 3)); bg.setIndex(qb.index); bg.computeVertexNormals(); bg.userData.own = true; const m = new Mesh(bg, mats.fence); m.castShadow = !phone; g.add(m); }
+    yield "lines";
     root.add(g);
     e.born = now();
     p.buildings = p.ms = null; // (drawn: the collision keeps p.all)
@@ -210,7 +237,7 @@ export function createDetail(o) {
   }
   function drop(e) {
     if (e.g) {
-      e.g.traverse((n) => { if (!n.isMesh) return; if (n.isInstancedMesh) free(n.instanceMatrix.array); if (n.geometry.userData.own) n.geometry.dispose(); });
+      e.g.traverse((n) => { if (!n.isMesh && !n.isLine) return; if (n.isInstancedMesh) free(n.instanceMatrix.array); if (n.geometry.userData.own) n.geometry.dispose(); });
       e.g.removeFromParent(); e.g = null;
     }
     e.mats?.all.forEach((m) => m.dispose()); e.mats = null;
@@ -335,8 +362,44 @@ export function createDetail(o) {
     tiles.clear(); DET.uDetN.value = 0;
     W?.terminate?.(); pending.clear();
     for (const k of kinds) { k.map.dispose(); k.lit.dispose(); }
-    rtex.dispose(); things.pole.dispose(); things.lamp.dispose(); things.trees.forEach((t) => t.dispose());
+    rtex.dispose(); Object.values(things).forEach((t) => t.dispose());
     root.removeFromParent();
   }
   return { update, hit, nearRoad, agents, surface, dispose, stats, root, get count() { return tiles.size; } };
+}
+
+/** The low-poly stand-ins of the catalog archetypes in the street tiles (osm_map.json stand_in: id prefix → shape),
+ *  each facing +z, its foot at the origin. The catalog's own models replace them (one per archetype) once the kit has them. */
+export function SHAPES() {
+  const T_ = (h, r) => new CylinderGeometry(r * 0.6, r, h, 5, 1, true), C_ = (r, sy) => new IcosahedronGeometry(r, 0).scale(1, sy, 1), cyl = (r, h, n = 5) => new CylinderGeometry(r, r, h, n, 1);
+  const box = (w, h, d) => new BoxGeometry(w, h, d), bark = "#6b4f35", leaf = "#5f9a45";
+  const palmCrown = [0, 1, 2, 3, 4].map((k) => [new ConeGeometry(0.35, 3.2, 3).rotateZ(Math.PI / 2.4), "#5f8f3a", M(Math.cos(k * 1.257) * 1.3, 8.1, Math.sin(k * 1.257) * 1.3, 0, -k * 1.257, 0)]);
+  return {
+    broad: merge([[T_(3.4, 0.2), bark, M(0, 1.7, 0)], [C_(2.9, 0.62), leaf, M(0, 4.2, 0)]]),
+    tall: merge([[T_(10, 0.24), "#7a6450", M(0, 5, 0)], [C_(2.1, 1.25), "#588f3e", M(0, 11.2, 0)]]),
+    round: merge([[T_(2.8, 0.22), bark, M(0, 1.4, 0)], [C_(2.6, 0.9), "#6aa64c", M(0, 4.4, 0)]]),
+    flame: merge([[T_(4, 0.26), bark, M(0, 2, 0)], [C_(4.2, 0.38), "#5c9440", M(0, 5.2, 0)]]),
+    bloom: merge([[T_(4.2, 0.2), bark, M(0, 2.1, 0)], [C_(2.5, 1.1), "#6c9c4c", M(0, 5.6, 0)]]),
+    palm: merge([[cyl(0.16, 8.2), "#8a7660", M(0, 4.1, 0)], ...palmCrown]),
+    bamboo: merge([-0.5, 0, 0.5].flatMap((o, k) => [[cyl(0.06, 7 - k), "#7d9a4a", M(o, (7 - k) / 2, k * 0.3 - 0.3, 0.06 * (k - 1), 0, 0.08 * (k - 1))], [C_(1.1, 1.6), "#6f9a45", M(o * 1.6, 6.4 - k, k * 0.3 - 0.3)]])),
+    pole: merge([[new CylinderGeometry(0.1, 0.14, 8, 5, 1, true), "#8d8a83", M(0, 4, 0)], [box(1.4, 0.08, 0.08), "#5a5650", M(0, 7.3, 0)]]),
+    pole_tx: merge([[new CylinderGeometry(0.1, 0.14, 8.5, 5, 1, true), "#8d8a83", M(0, 4.25, 0)], [box(1.4, 0.08, 0.08), "#5a5650", M(0, 7.8, 0)], [box(0.9, 1.1, 0.7), "#9a9c98", M(0, 5.6, 0.45)]]),
+    lamp: merge([[new CylinderGeometry(0.07, 0.11, 7, 5, 1, true), "#5d6166", M(0, 3.5, 0)], [box(0.08, 0.08, 1.6), "#5d6166", M(0, 6.95, 0.8)], [box(0.3, 0.12, 0.5), "#f3e7c4", M(0, 6.88, 1.5)]]),
+    tower: merge([...[-1, 1].flatMap((a) => [-1, 1].map((b) => [box(0.25, 26, 0.25), "#9aa0a4", M(a * 1.6, 13, b * 1.6, b * 0.06, 0, -a * 0.06)])), [box(9, 0.4, 0.5), "#9aa0a4", M(0, 22, 0)], [box(6, 0.4, 0.5), "#9aa0a4", M(0, 18, 0)], [box(1.5, 3, 1.5), "#9aa0a4", M(0, 25, 0)]]),
+    signal: merge([[cyl(0.08, 3.6), "#4a4d52", M(0, 1.8, 0)], [box(0.36, 1.0, 0.3), "#2e3135", M(0, 3.6, 0.1)], [box(0.2, 0.2, 0.05), "#c8402f", M(0, 3.9, 0.27)], [box(0.2, 0.2, 0.05), "#d9a531", M(0, 3.6, 0.27)], [box(0.2, 0.2, 0.05), "#3f9b4a", M(0, 3.3, 0.27)]]),
+    stop: merge([[cyl(0.05, 2.6), "#6c7076", M(0, 1.3, 0)], [box(0.6, 0.6, 0.04), "#2f62b0", M(0, 2.45, 0)]]),
+    shelter: merge([[box(3.4, 0.08, 1.6), "#4d6b8a", M(0, 2.5, 0)], ...[-1, 1].map((a) => [box(0.08, 2.5, 0.08), "#6c7076", M(a * 1.6, 1.25, -0.7)]), [box(3.2, 1.8, 0.05), "#9fb7c4", M(0, 1.4, -0.75)], [box(2.6, 0.08, 0.45), "#7a5a3c", M(0, 0.45, -0.45)]]),
+    bench: merge([[box(1.6, 0.06, 0.45), "#7a5a3c", M(0, 0.45, 0)], [box(1.6, 0.4, 0.05), "#7a5a3c", M(0, 0.7, -0.2)], ...[-1, 1].map((a) => [box(0.06, 0.45, 0.4), "#4a4d52", M(a * 0.7, 0.22, 0)])]),
+    bin: merge([[cyl(0.25, 0.9, 6), "#3f7a4a", M(0, 0.45, 0)]]),
+    hydrant: merge([[cyl(0.12, 0.75, 6), "#c0392b", M(0, 0.37, 0)], [box(0.42, 0.1, 0.1), "#c0392b", M(0, 0.5, 0)]]),
+    sign: merge([[cyl(0.04, 2.3), "#7d8186", M(0, 1.15, 0)], [box(0.6, 0.6, 0.03), "#e7e2d8", M(0, 2.15, 0.03)]]),
+    shopfront: merge([[box(2.4, 0.75, 0.08), "#c43d32", M(0, 3.1, 0.06)], [box(2.3, 0.6, 0.02), "#f2d36b", M(0, 3.1, 0.11)]]),
+    kiosk: merge([[box(0.9, 1.9, 0.6), "#4a6f9a", M(0, 0.95, 0.3)], [box(0.7, 0.4, 0.02), "#dfe6ee", M(0, 1.4, 0.61)]]),
+    shrine: merge([[box(0.8, 1.1, 0.6), "#b8432f", M(0, 0.55, 0.35)], [new ConeGeometry(0.7, 0.45, 4).rotateY(Math.PI / 4), "#7a2f22", M(0, 1.3, 0.35)]]),
+    gate: merge([...[-1, 1].map((a) => [box(0.3, 2.2, 0.3), "#8d8a83", M(a * 1.8, 1.1, 0)]), [box(3.6, 0.12, 0.08), "#5d6166", M(0, 1.9, 0)]]),
+    bollard: merge([[cyl(0.1, 0.9, 6), "#6c7076", M(0, 0.45, 0)]]),
+    box_grey: merge([[box(2.2, 1.8, 1.4), "#9a9c98", M(0, 0.9, 0)]]),
+    tank: merge([[cyl(0.7, 1.4, 8), "#d8d4cb", M(0, 0.7, 0)]]),
+    mast: merge([[new CylinderGeometry(0.15, 0.4, 24, 5, 1, true), "#b9bcbf", M(0, 12, 0)]]),
+  };
 }

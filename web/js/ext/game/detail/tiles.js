@@ -8,20 +8,48 @@
 // part in the fit and the checks, never in what is drawn.
 import { openArchive, gunzip } from "../../h3/pmtiles.js";
 import { fitScene } from "../world/streets.js";
-import { furniture } from "../world/place.js";
+import { furniture, FURNITURE } from "../world/place.js";
 import { createSpace, widthOf, lanesOn, rowEdges } from "../../../core/space.js";
 import { decodeRoads } from "../../../core/roads.js";
 import { rng, hashStr } from "../../../core/util.js";
 
 export const M_PER_UNIT = 200;
 const WORLD = 16384, LOCAL = /^(localhost|127\.0\.0\.1|\[::1\])$/, MAX_TILES = 40;
-let env = null, man = null, arc = null, arcUrl = null;
+let env = null, man = null, arc = null, arcUrl = null, rulesP = null;
 const cache = new Map(); // "x/y" → Promise<tile json | null>, least recently used first
 const E = () => env || { fetch: (...a) => fetch(...a), base: document.baseURI, search: location.search, host: location.hostname };
 const url = (p) => new URL(p, E().base).href;
 
 /** Tests (or node tools) set {fetch, base, search, host} or {load(x, y) → tile json | null}. */
-export function configure(o) { env = o; man = null; arc = null; arcUrl = null; cache.clear(); }
+export function configure(o) { env = o; man = null; arc = null; arcUrl = null; rulesP = null; cache.clear(); }
+
+/** → Promise<{infer, map}>: web/data/catalog/infer.json (the illustrative rules) and osm_map.json (archetype → stand-in
+ *  shape), each null when absent (then the scenes' defaults: FURNITURE, the national roof picks, the 3 tree shapes). */
+export function loadRules() {
+  rulesP ??= Promise.all(["data/catalog/infer.json", "data/catalog/osm_map.json"].map((p) => (E().fetch ? E().fetch(url(p)).then((r) => (r.ok ? r.json() : null)) : Promise.resolve(null)).catch(() => null)))
+    .then(([infer, map]) => ({ infer, map }));
+  return rulesP;
+}
+const SI = new Map();
+/** The stand-in a catalog archetype is drawn with (osm_map.json stand_in: the longest id prefix) → {shape, group?, h?} | null. */
+export function standIn(map, id, table = "shapes") {
+  const k = `${table}|${id}`;
+  if (SI.has(k)) return SI.get(k);
+  const T = map?.stand_in?.[table] || {};
+  let best = null;
+  for (const p in T) if (id.startsWith(p) && (!best || p.length > best.length)) best = p;
+  const v = best ? T[best] : null;
+  SI.set(k, v);
+  return v;
+}
+/** A tree species from a region mix [[id, w]…] by a hash in [0, 1) (catalog/infer.json f.species_region) → id | null. */
+export function pickTree(mix, u) {
+  if (!mix?.length) return null;
+  let acc = 0;
+  for (const [id, w] of mix) { acc += w; if (u < acc) return id; }
+  return mix[mix.length - 1][0];
+}
+const OLD_TREE = ["broad", "tall", "round"]; // (the scenes' three tree shapes, by kind 0 | 1 | 2)
 
 /** → Promise<web/data/game/streets.json> (cached; a failure is not: no street detail, the country layer as before). */
 export function loadManifest() {
@@ -159,7 +187,7 @@ const h01 = (a, b, c) => { let h = Math.imul(a ^ 0x9e3779b9, 0x85ebca6b) ^ Math.
  * drawn), space (core/space over everything the tile knows: the checks), furniture {trees, poles, lamps}, trees
  * [[x, y, kind 0 broadleaf | 1 tall | 2 round]], look (the tile's look rows), core (its road graph doc), stats}.
  */
-export function plan(T, { hole: hole0 = null, clsAt = null, phone = false } = {}) {
+export function plan(T, { hole: hole0 = null, clsAt = null, phone = false, rules = null } = {}) {
   const hole = holeOf(hole0), inBox = (_, x, y) => !!hole && hole.inside(x, y), stitch = { n: 0, max: 0 };
   const H = T.half_m, ms0 = T.buildings_ms || [], [nb, nm] = T.ctx || [(T.buildings || []).length, ms0.length];
   // the ML footprints in one order on every tile (by their first vertex in the shared frame): two tiles weigh a clash
@@ -175,11 +203,64 @@ export function plan(T, { hole: hole0 = null, clsAt = null, phone = false } = {}
   // context copy in the next tile has no edge there, and both tiles must fit it alike
   let edges = null;
   if (T.core?.ways) try { edges = rowEdges(C.roads, decodeRoads(T.core).edges); } catch { /* an older tile: class rules */ }
-  for (const r of fit.roads) if (r[0] <= 3) r.ln = lanesOn(edges?.get(r.src), r[0], widthOf(r));
+  for (const r of fit.roads) if (r[0] <= 3) r.ln = lanesOn(edges?.get(r.src), r[0], widthOf(r), rules?.infer?.lanes || undefined);
   const box = [-H, -H, H, H], roads = clipRows(fit.roads, box, hole, stitch);
   const seed = hashStr(`st:${T.z}/${T.x}/${T.y}`);
-  const fu = furniture({ half_m: H }, roads, space, rng(seed), phone), out = (p) => !inBox(hole, p[0], p[1]);
-  const fur = { trees: fu.trees.filter(out), poles: fu.poles.filter(out), lamps: fu.lamps.filter(out) };
+  const IF = rules?.infer, MAP = rules?.map, FU = IF?.furniture || FURNITURE;
+  const fu = furniture({ half_m: H }, roads, space, rng(seed), phone, FU), out = (p) => !inBox(hole, p[0], p[1]);
+  // measured things (the full-tag store: game_streets.py things) first; a measured one of a family within near_m of an
+  // illustrative one of that family replaces it (catalog/infer.json furniture)
+  const things = { pts: [], lines: [] }, nature = { measured: 0, modelled: 0, illustrative: 0 }, used = {}, dropped = {};
+  const mix = rules?.mix?.[T.region]?.[T.settlement === "rural" ? "rural" : T.settlement || "city"] || null;
+  const tree = (x, y, k) => { const id = pickTree(mix, h01(Math.round(x * 10), Math.round(y * 10), seed)); if (id) used["f.species_region"] = (used["f.species_region"] || 0) + 1; return [id ? standIn(MAP, id)?.shape || "broad" : OLD_TREE[k % 3], id]; };
+  const near = { trees: new Map(), poles: new Map(), lamps: new Map() }, cell = (x, y) => `${Math.floor(x / 20)},${Math.floor(y / 20)}`;
+  const mark = (g, x, y) => { const m = near[g]; if (!m) return; const c = cell(x, y); (m.get(c) || m.set(c, []).get(c)).push(x, y); };
+  const isNear = (g, x, y, d) => { const m = near[g]; for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const l = m.get(`${Math.floor(x / 20) + i},${Math.floor(y / 20) + j}`); if (l) for (let k = 0; k < l.length; k += 2) if (Math.hypot(l[k] - x, l[k + 1] - y) < d) return true; } return false; };
+  const yawOf = (hd) => Math.atan2(Math.cos(hd), -Math.sin(hd)); // (a stand-in faces +z: turn it to face heading hd)
+  const TH = T.things;
+  if (TH && MAP) {
+    for (const [a, x, y, hd, n] of TH.pts) {
+      if (Math.abs(x) > H || Math.abs(y) > H || inBox(hole, x, y)) continue;
+      const id = a >= 0 ? TH.arch[a] : null, si = id ? standIn(MAP, id) : { shape: null, group: "trees" };
+      if (!si) continue;
+      const wall = si.shape === "shopfront" || si.shape === "shrine" || si.shape === "kiosk";
+      const bad = si.group === "trees" ? space.clear(x, y) < 0.6 || space.hit(x, y, 0.3) || space.wet(x, y)
+        : !wall && (space.clear(x, y) < 0.3 || space.hit(x, y, 0.15) || space.wet(x, y));
+      if (bad) { dropped[si.shape || "tree"] = (dropped[si.shape || "tree"] || 0) + 1; continue; }
+      let shape = si.shape, sp = id;
+      if (!id) [shape, sp] = tree(x, y, 0);
+      const nat = n ? "modelled" : "measured"; // (1: the place mapped, the species the region's mix)
+      things.pts.push([shape, x, y, yawOf(hd), nat, sp]);
+      nature[nat]++;
+      mark(si.group, x, y);
+    }
+    for (const [a, n, ...xy] of TH.lines) {
+      const id = a >= 0 ? TH.arch[a] : "flora.tree.", si = standIn(MAP, id, "lines");
+      if (!si) continue;
+      if (si.shape === "row") { // a tree row: a tree every 7 m along it (positions illustrative, the row measured)
+        for (let i = 0; i + 3 < xy.length; i += 2) {
+          const L = Math.hypot(xy[i + 2] - xy[i], xy[i + 3] - xy[i + 1]);
+          for (let d = 0; d < L; d += 7) {
+            const x = xy[i] + ((xy[i + 2] - xy[i]) * d) / L, y = xy[i + 1] + ((xy[i + 3] - xy[i + 1]) * d) / L;
+            if (inBox(hole, x, y) || space.clear(x, y) < 0.6 || space.hit(x, y, 0.3) || space.wet(x, y)) continue;
+            const [shape, sp] = a >= 0 ? [standIn(MAP, id)?.shape || "broad", id] : tree(x, y, 0);
+            things.pts.push([shape, x, y, 0, "measured", sp]); nature.measured++; mark("trees", x, y);
+          }
+        }
+        continue;
+      }
+      if (xy.length >= 4 && !inBox(hole, xy[0], xy[1])) { things.lines.push([si.shape, si.h, xy]); nature.measured++; }
+    }
+  }
+  const nearM = (g) => FU[g]?.near_m || 0;
+  const fill = (g, list) => list.filter((p) => out(p) && !(nearM(g) && isNear(g, p[0], p[1], nearM(g))));
+  const fur = { trees: fill("trees", fu.trees), poles: fill("poles", fu.poles), lamps: fill("lamps", fu.lamps) };
+  for (const [x, y, k] of fur.trees) { const [shape, sp] = tree(x, y, k); things.pts.push([shape, x, y, x * 7.1 + y, "illustrative", sp]); }
+  for (const [x, y, hd] of fur.poles) things.pts.push(["pole", x, y, hd - Math.PI / 2, "illustrative", "prop.street.pole_transformer"]);
+  for (const [x, y, hd, sd] of fur.lamps) things.pts.push(["lamp", x, y, Math.atan2(-Math.sin(hd) * sd, -Math.cos(hd) * sd), "illustrative", "prop.street.street_lamp"]);
+  nature.illustrative += fur.trees.length + fur.poles.length + fur.lamps.length;
+  for (const [g, r] of [["trees", "f.street_trees"], ["poles", "f.poles"], ["lamps", "f.lamps"]]) if (fur[g].length) used[r] = (used[r] || 0) + fur[g].length;
+  const roofs = IF?.roof ? { ...IF.roof.default, ...(IF.roof[T.region] || {}) } : null;
   const trees = [];
   if (clsAt) for (let j = 0; j < (2 * H) / 100; j++) for (let i = 0; i < (2 * H) / 100; i++) {
     const x0 = -H + i * 100, y0 = H - (j + 1) * 100, c = clsAt(x0 + 50, y0 + 50), d = (TREES[c] || 0) * (phone ? 0.5 : 1);
@@ -191,8 +272,12 @@ export function plan(T, { hole: hole0 = null, clsAt = null, phone = false } = {}
       trees.push([x, y, c === 4 || c === 12 ? 2 : k % 3 === 0 ? 1 : 0]);
     }
   }
-  return { T, half: H, roads, buildings, ms, space, fitted: fit.roads, all: fit.buildings.concat(fit.buildings_ms), furniture: fur, trees, look: T.look || null, core: T.core || null,
-    stitch, stats: { roads: roads.length, km: roads.reduce((s, r) => { let L = 0; for (let i = 1; i + 3 < r.length; i += 2) L += Math.hypot(r[i + 2] - r[i], r[i + 3] - r[i + 1]); return s + L / 1000; }, 0), buildings: buildings.length, ms: ms.length, trees: trees.length + fur.trees.length, poles: fur.poles.length, lamps: fur.lamps.length } };
+  for (const [x, y, k] of trees) things.pts.push([OLD_TREE[k], x, y, x * 7.1 + y, "illustrative", null]);
+  nature.illustrative += trees.length;
+  if (trees.length) used["f.landuse_trees"] = trees.length;
+  for (const r of [...buildings, ...ms]) if (r[1] >= 10) { const id = T.infer?.[r[1] - 10]; if (id) used[id] = (used[id] || 0) + 1; }
+  return { T, half: H, roads, buildings, ms, space, fitted: fit.roads, all: fit.buildings.concat(fit.buildings_ms), furniture: fur, trees, things, roofs, look: T.look || null, core: T.core || null,
+    stitch, stats: { nature, rules: used, dropped, roads: roads.length, km: roads.reduce((s, r) => { let L = 0; for (let i = 1; i + 3 < r.length; i += 2) L += Math.hypot(r[i + 2] - r[i], r[i + 3] - r[i + 1]); return s + L / 1000; }, 0), buildings: buildings.length, ms: ms.length, trees: trees.length + fur.trees.length, poles: fur.poles.length, lamps: fur.lamps.length } };
 }
 
 /** Width (m) a fitted piece is drawn at (core/space.js widthOf: the fitted w, else the class width). */
@@ -208,16 +293,17 @@ export function shiftDoc(doc, f, dy) {
 
 /** A plan as a worker posts it (structured clone keeps no array properties: the pieces' widths go apart). */
 export function packPlan(p) {
-  return { T: { z: p.T.z, x: p.T.x, y: p.T.y, half_m: p.T.half_m, map: p.T.map }, half: p.half, roads: p.roads, w: p.roads.map((r) => r.w ?? null), ln: p.roads.map((r) => r.ln ?? null),
-    buildings: p.buildings, ms: p.ms, all: p.all, furniture: p.furniture, trees: p.trees, look: p.look, core: p.core, stats: p.stats, stitch: p.stitch };
+  return { T: { z: p.T.z, x: p.T.x, y: p.T.y, half_m: p.T.half_m, map: p.T.map, region: p.T.region, settlement: p.T.settlement }, half: p.half, roads: p.roads, w: p.roads.map((r) => r.w ?? null), ln: p.roads.map((r) => r.ln ?? null),
+    buildings: p.buildings, ms: p.ms, all: p.all, furniture: p.furniture, trees: p.trees, things: p.things, roofs: p.roofs, look: p.look, core: p.core, stats: p.stats, stitch: p.stitch };
 }
 /** One tile planned from a message {x, y, hole, cls (land-use classes of its 100 m cells, rows from the north), phone}
  *  → packPlan(…) or null (no tile there): the worker's job, or the main thread's when there is no worker. */
 export async function planTile(m) {
   const T = await getTile(m.x, m.y);
   if (!T) return null;
+  const rules = await loadRules(), mf = await loadManifest().catch(() => null);
   const H = T.half_m, N = (2 * H) / 100, cls = m.cls;
-  return packPlan(plan(T, { hole: m.hole, phone: m.phone, clsAt: cls ? (x, y) => cls[Math.floor((H - y) / 100) * N + Math.floor((x + H) / 100)] ?? null : null }));
+  return packPlan(plan(T, { hole: m.hole, phone: m.phone, rules: { ...rules, mix: mf?.infer?.tree_species }, clsAt: cls ? (x, y) => cls[Math.floor((H - y) / 100) * N + Math.floor((x + H) / 100)] ?? null : null }));
 }
 /** packPlan's inverse (no space: hitGrid makes the collision grid when it is first asked). */
 export function unpackPlan(o) { o.roads.forEach((r, i) => { if (o.w[i] != null) r.w = o.w[i]; if (o.ln?.[i]) r.ln = o.ln[i]; }); return o; }

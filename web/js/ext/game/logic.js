@@ -453,12 +453,13 @@ export function styleOf(row, box, area) {
 }
 
 // --- look: OSM building tags (web/data/game/look/<id>.json, DATA_CONTRACTS "Building tags sidecar") ----------------
-/** The sidecar → Map "cx,cy" → {type, roof, year, material, roofMaterial, colour} (table strings; "" / 0 = none). */
+/** The sidecar → Map "cx,cy" → {type, roof, year, material, roofMaterial, colour, roofColour, min (m: a building part's
+ *  base, min_height)} (table strings; "" / 0 = none). */
 export function lookTags(L) {
   const m = new Map(), T = L?.tables;
   if (!T || !Array.isArray(L.b)) return m;
-  for (const [cx, cy, ty, rf, yr, ma, rm, co] of L.b)
-    m.set(`${cx},${cy}`, { type: T.type[ty] || "", roof: T.roof[rf] || "", year: yr || 0, material: T.material[ma] || "", roofMaterial: T.roof_material[rm] || "", colour: co || "" });
+  for (const [cx, cy, ty, rf, yr, ma, rm, co, , rc, mn] of L.b)
+    m.set(`${cx},${cy}`, { type: T.type[ty] || "", roof: T.roof[rf] || "", year: yr || 0, material: T.material[ma] || "", roofMaterial: T.roof_material[rm] || "", colour: co || "", roofColour: rc || "", min: (mn || 0) / 10 });
   return m;
 }
 /** A scene building row's join key: the rounded mean of its vertices (as game_look.py keys it). */

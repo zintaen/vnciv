@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import * as L from "./logic.js";
 import { buildings, polygons, ribbons, scatter, inside, roadIndex, oldFabric, MAT, heightGrid, aoAt, zebras, NO_KIT } from "./geom.js";
+import * as G from "./geom.js";
 
 const near = (a, b, e = 1e-6) => assert.ok(Math.abs(a - b) < e, `${a} ≈ ${b}`);
 
@@ -127,7 +128,13 @@ assert.equal(L.styleOf([0, 0], { L: 9, W: 9 }, 81), "plain");
 // look: OSM tags correct the guessed style and roof (the sidecar's join key is the rounded vertex mean)
 assert.equal(L.lookKey([0, 0, 0, 0, 3, 0, 3, 3]), "2,1");
 const tg = L.lookTags({ tables: { type: ["", "apt", "industrial"], roof: ["", "flat", "gabled"], material: [""], roof_material: ["", "metal"] }, b: [[2, 1, 2, 2, 1990, 0, 1, "#abc"]] }).get("2,1");
-assert.deepEqual(tg, { type: "industrial", roof: "gabled", year: 1990, material: "", roofMaterial: "metal", colour: "#abc" });
+assert.deepEqual(tg, { type: "industrial", roof: "gabled", year: 1990, material: "", roofMaterial: "metal", colour: "#abc", roofColour: "", min: 0 });
+// a building part: its roof colour and its base (min_height, dm → m)
+const tp = L.lookTags({ tables: { type: [""], roof: [""], material: [""], roof_material: [""] }, b: [[0, 0, 0, 0, 0, 0, 0, 0, 0, "#b23a2e", 95]] }).get("0,0");
+assert.equal(tp.roofColour, "#b23a2e"); assert.equal(tp.min, 9.5);
+// regional roof shares (catalog/infer.json roof): the cumulative pick and its fallback
+assert.equal(G.pickRoof({ ngoi: 0.18, ton: 0.24 }, 10), "ngoi"); assert.equal(G.pickRoof({ ngoi: 0.18, ton: 0.24 }, 30), "ton");
+assert.equal(G.pickRoof({ ngoi: 0.18, ton: 0.24 }, 50), "flat"); assert.equal(G.pickRoof(undefined, 5, "hip"), "hip");
 assert.equal(L.lookStyle("house", tg, 8), "hall");
 assert.equal(L.lookStyle("tube", { type: "apt" }, 18), "mid");
 assert.equal(L.lookStyle("plain", { type: "apt" }, 18), "plain");

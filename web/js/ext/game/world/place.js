@@ -29,12 +29,15 @@ export function streetSpots(rows, sp, { cls, every, side, cap, gap = 1.6, r = 0.
 
 /** Street furniture of a scene: {trees: [[x, y, kind 0 bàng | 1 sao | 2 dầu]], poles: [[x, y, heading]], lamps:
  *  [[x, y, heading, side]]}. r: the scene's seeded rng (park trees first, then the street trees). */
-export function furniture(C, rows, sp, r, phone = false) {
-  const half = C.half_m, trees = [], poles = [], lamps = [];
+/** Illustrative street furniture: spacing rules (catalog/infer.json furniture: classes, every_m, sides, r); these are
+ *  its values, the scenes' defaults. */
+export const FURNITURE = { trees: { classes: [1, 2, 3, 4], every_m: 16, every_m_phone: 24, sides: [1, -1], r: 0.4 }, poles: { classes: [2, 3, 4], every_m: 32, sides: [1], r: 0.25 }, lamps: { classes: [0, 1, 2], every_m: 38, sides: [-1], r: 0.2 } };
+export function furniture(C, rows, sp, r, phone = false, F = FURNITURE) {
+  const half = C.half_m, trees = [], poles = [], lamps = [], T = F.trees, P = F.poles, L = F.lamps;
   for (const [x, y] of scatter(C.parks || [], phone ? 300 : 180, phone ? 450 : 1400, r)) if (sp.clear(x, y) >= 0.4 && !sp.hit(x, y, 0.4) && !sp.wet(x, y)) trees.push([x, y, r() < 0.6 ? 2 : 0]);
-  streetSpots(rows, sp, { cls: [1, 2, 3, 4], every: phone ? 24 : 16, side: [1, -1], cap: phone ? 700 : 2400, r: 0.4, half }, (x, y) => trees.push([x, y, r() < 0.45 ? 0 : r() < 0.6 ? 1 : 2]));
-  streetSpots(rows, sp, { cls: [2, 3, 4], every: 32, side: [1], cap: phone ? 500 : 1600, r: 0.25, half }, (x, y, h) => poles.push([x, y, h]));
-  streetSpots(rows, sp, { cls: [0, 1, 2], every: 38, side: [-1], cap: phone ? 300 : 900, r: 0.2, dry: false, half }, (x, y, h, sd) => lamps.push([x, y, h, sd]));
+  streetSpots(rows, sp, { cls: T.classes, every: phone ? T.every_m_phone || T.every_m : T.every_m, side: T.sides, cap: phone ? 700 : 2400, r: T.r, half }, (x, y) => trees.push([x, y, r() < 0.45 ? 0 : r() < 0.6 ? 1 : 2]));
+  streetSpots(rows, sp, { cls: P.classes, every: P.every_m, side: P.sides, cap: phone ? 500 : 1600, r: P.r, half }, (x, y, h) => poles.push([x, y, h]));
+  streetSpots(rows, sp, { cls: L.classes, every: L.every_m, side: L.sides, cap: phone ? 300 : 900, r: L.r, dry: false, half }, (x, y, h, sd) => lamps.push([x, y, h, sd]));
   return { trees, poles, lamps };
 }
 

@@ -253,8 +253,8 @@ class Session {
     // the look (look/shade.js): "real" or "clean" by the ⚙️ choice, the device's tier and the adaptive ladder
     this.look = this.LK.attachLook(this.world, { phone: this.phone, pref: gfxGet(), store: store(), prev: this.lastLook, onTier: (q) => import("./chars.js").then((c) => c.setCharQuality(q)).catch(() => {}) }); // (the people follow the tier)
     if (!gpu) this.renderer = this.world.renderer;
-    if (!this.stream) this.stream = this.SM.createStream(this.world, { frame: C.map, base: this.world.base, half: C.half_m, phone: this.phone, landmarks: K.loadLandmarks().catch(() => null) });
-    else { this.stream.setFrame(C.map, this.world.base, C.half_m); this.stream.attach(this.world); }
+    if (!this.stream) this.stream = this.SM.createStream(this.world, { frame: C.map, scene: C, base: this.world.base, half: C.half_m, phone: this.phone, landmarks: K.loadLandmarks().catch(() => null) });
+    else { this.stream.setFrame(C.map, this.world.base, C.half_m, C); this.stream.attach(this.world); }
     if (gpu) { await this.world.inited; await this.world.ready; if (S !== this) return false; }
     this.world.renderer.setClearColor(this.world.scene.background);
     this.me = this.figure(this.lookCode());

@@ -16,14 +16,15 @@ const tmpM = new Matrix4(), tmpQ = new Quaternion(), tmpS = new Vector3(1, 1, 1)
 const out3 = [0, 0, 0];
 
 /** Geometry from geom.js arrays; flat = a ground layer (normals straight up), else normals from the faces. */
-function geo({ position, color, index, uv, kitc }, flat = true) {
+function geo({ position, color, index, uv, kitc, normal }, flat = true) { // (normal: given, C14's sliced builds)
   const g = new BufferGeometry();
   g.setAttribute("position", new BufferAttribute(position, 3));
   g.setAttribute("color", new BufferAttribute(color, 3));
   if (uv) g.setAttribute("uv", new BufferAttribute(uv, 2));
   if (kitc) g.setAttribute("kitc", new BufferAttribute(kitc, 2));
   g.setIndex(new BufferAttribute(index, 1));
-  if (flat) { const n = new Float32Array(position.length); for (let i = 1; i < n.length; i += 3) n[i] = 1; g.setAttribute("normal", new BufferAttribute(n, 3)); }
+  if (normal) g.setAttribute("normal", new BufferAttribute(normal, 3));
+  else if (flat) { const n = new Float32Array(position.length); for (let i = 1; i < n.length; i += 3) n[i] = 1; g.setAttribute("normal", new BufferAttribute(n, 3)); }
   else g.computeVertexNormals();
   // the scene's own: its arrays go once on the GPU (drawn, never read again: bounds are computed before, three culls
   // before it uploads; attributes added later, lodF, keep theirs), or when the scene is disposed (world.js); a lost

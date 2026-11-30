@@ -40,7 +40,7 @@ FIRST_PAINT = 730  # 661 (62 modules + index.html, 3 stylesheets, 1 font + 6 dat
 STARTUP_EXT = 770  # 698
 FEATURE_DEFAULT = 60  # any ext/<name> not listed below (today all but these are 0-9 kB)
 FEATURE = {
-    "game": 1290,  # 1274 (2026-11-30, +13 the C14 street detail, detail/): three.js (three.module.js + three.core.js), world.js, the mode and its parts
+    "game": 1270,  # 1153: three.js (three.module.js + three.core.js), world.js, the mode and its parts
     "advisors": 90,  # 78
 }
 # The role-play mode (2026-11-30, worst scene × device in the comments). Owner's rule: quality stays, load smart: the
@@ -101,12 +101,20 @@ STATIC = re.compile(r"""^\s*(?:import|export)\s[^;]*?\bfrom\s*["'](\.[^"']+)["']
 DYNAMIC = re.compile(r"""import\(\s*["'](\.[^"']+)["']\s*\)""")
 
 
-def closure(entries, dynamic=False):
-    """Every module reachable from entries by relative imports (literal dynamic ones too if dynamic)."""
+# lazy chunks: loaded on demand inside a feature, after its first use (counted apart, LAZY_CHUNK, not in the feature)
+LAZY = {"js/ext/game/detail/draw.js": "C14 street detail: when the player nears the scene square's edge"}
+LAZY_CHUNK = 40  # kB each: its own modules + those of the worker it starts not already fetched (detail/: 14 kB; the
+#   built worker bundle, tools/build.py, is 34 kB gzipped with its share of three.core, measured 2026-11-30)
+
+
+def closure(entries, dynamic=False, stop=()):
+    """Every module reachable from entries by relative imports (literal dynamic ones too if dynamic), not entering
+    the modules in stop."""
     seen, todo = set(), [e.resolve() for e in entries]
+    stop = {Path(p).resolve() for p in stop}
     while todo:
         f = todo.pop()
-        if f in seen or not f.exists():
+        if f in seen or not f.exists() or (f in stop and f not in {e.resolve() for e in entries}):
             continue
         seen.add(f)
         src = f.read_text()
@@ -143,7 +151,15 @@ class Payload:
         startup = closure([js / f"ext/{m}/index.js" for m in mods if m not in late] + [js / "i18n/vi-more.js"]) - self.first
         self.startup_ext = kb(startup)
         base = self.first | startup  # (a feature's own lazy part: what it adds to what every visit loads)
-        self.features = {d.name: kb(closure([d / "index.js"], dynamic=True) - base) for d in sorted((js / "ext").iterdir()) if (d / "index.js").exists()}
+        lazy = [WEB / p for p in LAZY]
+        self.features = {d.name: kb(closure([d / "index.js"], dynamic=True, stop=lazy) - base) for d in sorted((js / "ext").iterdir()) if (d / "index.js").exists()}
+        game = closure([js / "ext/game/index.js"], dynamic=True, stop=lazy) | base
+        worker = lambda f: [f.parent / w for w in re.findall(r"""new Worker\(\s*new URL\(\s*["']([^"']+)["']""", f.read_text())]  # noqa: E731
+        self.lazy = {}
+        for f in lazy:
+            mods = closure([f], dynamic=True)
+            ws = [w for m in mods | {js / "ext/game/index.js"} for w in worker(m) if "detail" in str(w)]  # (the workers this chunk starts: standalone bundles)
+            self.lazy[f.relative_to(WEB).as_posix()] = kb((mods | closure(ws)) - game)  # (the worker's modules the page has not fetched)
         game = WEB / "data/game"
         # the role-play mode by phase, as the loaders fetch it (tests/payload_phases.mjs)
         out = subprocess.run(["node", str(ROOT / "tests/payload_phases.mjs")], capture_output=True, text=True, check=True).stdout
@@ -192,6 +208,11 @@ class PayloadBudget(unittest.TestCase):
         for name, v in payload().features.items():
             with self.subTest(feature=name):
                 self.assertLess(v, FEATURE.get(name, FEATURE_DEFAULT), f"ext/{name} lazy payload over budget")
+
+    def test_lazy_chunks(self):
+        for name, v in payload().lazy.items():
+            with self.subTest(chunk=name):
+                self.assertLess(v, LAZY_CHUNK, f"{name} ({LAZY.get(name)}) over budget")
 
     def test_roleplay_first_entry(self):
         for k, v in payload().entry.items():

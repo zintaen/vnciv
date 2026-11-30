@@ -306,9 +306,52 @@ async function streets(man) {
     if (o.worst.length > n0 + 20) o.worst.length = n0 + 20;
   }
   o.km = Math.round(o.km);
+  o.seams = await seams(man, D, sm);
   const by = {};
   for (const w of o.worst) (by[w.why] ||= []).push(w);
   o.worst = Object.values(by).flatMap((l) => l.sort((a, b) => (b.depth || 0) - (a.depth || 0)).slice(0, 4));
+  return o;
+}
+
+/** Road continuity across each scene square's edge: the scene's road ends on its edge against the street tiles' road
+ *  ends there (detail/tiles.js plan with the hole and the ends, as draw.js asks; the scene's frame: logic.js frameOf).
+ *  → {ends, matched (a street road of the class within STITCH m, met), paired (its nearest street road met another
+ *  scene end: two scene ways end there), unmatched, max (gap of the matched after stitching, m), raw: {max,
+ *  p95} (before stitching: the frames alone), worst}. */
+async function seams(man, D, sm) {
+  const { frameOf } = await import("../web/js/ext/game/logic.js");
+  const H = sm.tiling.half_m, S = sm.tiling.side, o = { scenes: 0, ends: 0, matched: 0, paired: 0, unmatched: 0, max: 0, raw: { max: 0, p95: 0 }, worst: [] }, raws = [];
+  for (const c of man.cities) {
+    const C = await loadCity(c.id, { prefer: "archive" }), f = frameOf(C), h = C.half_m;
+    if (C.occupier_built) continue;
+    const ends = [];
+    for (const r of C.roads || []) for (const i of [1, r.length - 2]) if (Math.max(Math.abs(r[i]), Math.abs(r[i + 1])) >= h - 0.5) ends.push([r[i], r[i + 1], r[0]]);
+    if (!ends.length) continue;
+    o.scenes++;
+    const got = { st: [], raw: [] }, m0 = h / 200 + S; // (map units)
+    for (let x = Math.floor((C.map.x - m0) / S); x <= Math.floor((C.map.x + m0) / S); x++) for (let y = Math.floor((C.map.y - m0) / S); y <= Math.floor((C.map.y + m0) / S); y++) {
+      const T = await D.getTile(x, y);
+      if (!T) continue;
+      const ox = ((x + 0.5) * S - C.map.x) * 200, oy = (C.map.y - (y + 0.5) * S) * 200;
+      const [e0, f0] = f.toL(ox, oy), [ax, ay] = f.toL(ox + 1, oy), [bx, by] = f.toL(ox, oy + 1), m = [ax - e0, bx - e0, ay - f0, by - f0, e0, f0];
+      for (const [k, list] of [["st", ends], ["raw", []]]) {
+        const p = D.plan({ ...T }, { hole: { h, m, ends: list } }), Hh = D.holeOf({ h, m });
+        for (const r of p.roads) for (const i of [1, r.length - 2]) { const [X, Y] = Hh.f(r[i], r[i + 1]); if (Math.abs(Math.max(Math.abs(X), Math.abs(Y)) - h) < 0.01) got[k].push([X, Y, r[0]]); }
+      }
+    }
+    for (const [x, y, cls] of ends) {
+      o.ends++;
+      const near = (list) => { let b = Infinity; for (const [X, Y, c2] of list) if (c2 === cls) b = Math.min(b, Math.hypot(X - x, Y - y)); return b; };
+      const d = near(got.st), d0 = near(got.raw);
+      if (d0 > D.STITCH && d > D.STITCH) { o.unmatched++; continue; }
+      raws.push(d0);
+      if (d > 0.5) { o.paired++; o.worst.push({ scene: c.id, x: Math.round(x), y: Math.round(y), gap: +d.toFixed(2) }); continue; } // (its street road met another scene end nearer: two scene ways end there)
+      o.matched++; o.max = Math.max(o.max, d);
+    }
+  }
+  raws.sort((a, b) => a - b);
+  o.raw = { max: +(raws.at(-1) || 0).toFixed(2), p95: +(raws[Math.floor(raws.length * 0.95)] || 0).toFixed(2) };
+  o.max = +o.max.toFixed(3); o.worst = o.worst.slice(0, 8);
   return o;
 }
 

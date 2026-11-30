@@ -69,10 +69,24 @@ export function select(px, py, r, z = 12) {
   return out.sort((a, b) => a.d - b.d);
 }
 
-/** Liang–Barsky: rows [cls, x0, y0, …] (their w / room kept) → the pieces inside the box [x0, y0, x1, y1] and, when
- *  `hole` is a box too, outside it. */
-export function clipRows(rows, box, hole = null) {
-  const out = [];
+/** The scene square seen from a tile: hole {h (the square's half, m), m: [a, b, c, d, e, f] (tile metres → scene
+ *  metres: sx = a x + b y + e, sy = c x + d y + f), ends?: [[sx, sy, cls]] (the scene's road ends on its edge)} →
+ *  {h, f(x, y), g(sx, sy) (the inverse), inside(x, y), ends}. */
+export function holeOf(hole) {
+  if (!hole) return null;
+  const [a, b, c, d, e, f] = hole.m, det = a * d - b * c, h = hole.h;
+  const F = (x, y) => [a * x + b * y + e, c * x + d * y + f];
+  const G = (X, Y) => { const u = X - e, v = Y - f; return [(d * u - b * v) / det, (-c * u + a * v) / det]; };
+  return { h, f: F, g: G, ends: hole.ends || [], inside: (x, y) => { const [X, Y] = F(x, y); return Math.abs(X) < h && Math.abs(Y) < h; } };
+}
+
+/** Liang–Barsky: rows [cls, x0, y0, …] (their w / room kept) → the pieces inside the box [x0, y0, x1, y1] and outside
+ *  the hole (holeOf: the scene square, turned by the grid convergence: a segment's parameter is the same in both
+ *  frames). Pieces ending on the square's edge within STITCH m of a scene road end of their class are moved onto it,
+ *  so the two meet exactly (stitch: {n, max} m moved). */
+export const STITCH = 6;
+export function clipRows(rows, box, hole = null, stitch = { n: 0, max: 0 }) {
+  const out = [], H = hole && (hole.f ? hole : holeOf(hole));
   const seg = (ax, ay, bx, by, [x0, y0, x1, y1]) => {
     let t0 = 0, t1 = 1;
     const dx = bx - ax, dy = by - ay;
@@ -83,6 +97,7 @@ export function clipRows(rows, box, hole = null) {
     }
     return t0 < t1 ? [t0, t1] : null;
   };
+  const sq = H && [-H.h, -H.h, H.h, H.h];
   for (const row of rows) {
     let cur = null;
     const flush = () => { if (cur && cur.length >= 5) out.push(cur); cur = null; };
@@ -95,9 +110,9 @@ export function clipRows(rows, box, hole = null) {
       if (!r) { flush(); continue; }
       // the part in the box, less the hole (at most two parts)
       const parts = [];
-      if (!hole) parts.push(r);
+      if (!H) parts.push(r);
       else {
-        const h = seg(ax, ay, bx, by, hole);
+        const [sax, say] = H.f(ax, ay), [sbx, sby] = H.f(bx, by), h = seg(sax, say, sbx, sby, sq);
         if (!h || h[1] <= r[0] || h[0] >= r[1]) parts.push(r);
         else { if (h[0] > r[0]) parts.push([r[0], h[0]]); if (h[1] < r[1]) parts.push([h[1], r[1]]); }
       }
@@ -109,11 +124,27 @@ export function clipRows(rows, box, hole = null) {
     }
     flush();
   }
+  if (H?.ends.length) { // stitch the ends on the square's edge: pairs of the class, nearest first, each end once
+    const pairs = [];
+    for (const r of out) for (const i of [1, r.length - 2]) {
+      const [X, Y] = H.f(r[i], r[i + 1]);
+      if (Math.abs(Math.max(Math.abs(X), Math.abs(Y)) - H.h) > 0.01) continue;
+      H.ends.forEach((e, k) => { const dd = Math.hypot(e[0] - X, e[1] - Y); if (e[2] === r[0] && dd < STITCH) pairs.push([dd, r, i, k]); });
+    }
+    pairs.sort((a, b) => a[0] - b[0]);
+    const usedE = new Set(), usedP = new Set();
+    for (const [dd, r, i, k] of pairs) {
+      const pk = `${out.indexOf(r)}:${i}`;
+      if (usedE.has(k) || usedP.has(pk)) continue;
+      usedE.add(k); usedP.add(pk);
+      [r[i], r[i + 1]] = H.g(H.ends[k][0], H.ends[k][1]);
+      stitch.n++; stitch.max = Math.max(stitch.max, dd);
+    }
+  }
   return out;
 }
 
 const mid = (r) => { let x = 0, y = 0, n = 0; for (let i = 2; i + 1 < r.length; i += 2) { x += r[i]; y += r[i + 1]; n++; } return [x / n, y / n]; };
-const inBox = (b, x, y) => !!b && x > b[0] && x < b[2] && y > b[1] && y < b[3];
 
 // trees per 100 m cell by the country layer's land-use class (country.js TREES_PER_CELL: procedural decoration, not
 // data); here only where the ground plan leaves room (≥ 1.5 m off a carriageway and a track, out of buildings, 2 m off water)
@@ -121,13 +152,14 @@ export const TREES = { 2: 0.15, 3: 0.5, 4: 3, 5: 1.5, 6: 0.3, 7: 0.6, 8: 0.2, 11
 const h01 = (a, b, c) => { let h = Math.imul(a ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul(b + 0x7f4a7c15, 0xc2b2ae35) ^ Math.imul(c + 0x165667b1, 0x27d4eb2f); h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d); h ^= h >>> 13; return (h >>> 0) / 4294967296; };
 
 /**
- * A tile's ground plan: T (the tile JSON), opts {hole: [x0, y0, x1, y1] local metres (the scene square shown now: the
- * diorama draws there), clsAt(x, y) → land-use class at local metres (the country layer's z9 grid) or null, phone}.
+ * A tile's ground plan: T (the tile JSON), opts {hole (holeOf's input: the scene square shown now, the diorama draws
+ * there; its road ends on the edge, which the tile's roads meet), clsAt(x, y) → land-use class at local metres (the country layer's z9 grid) or null, phone}.
  * → {T, half, roads (the fitted pieces drawn: inside the tile, outside the hole), buildings, ms (the footprints
  * drawn), space (core/space over everything the tile knows: the checks), furniture {trees, poles, lamps}, trees
  * [[x, y, kind 0 broadleaf | 1 tall | 2 round]], look (the tile's look rows), core (its road graph doc), stats}.
  */
-export function plan(T, { hole = null, clsAt = null, phone = false } = {}) {
+export function plan(T, { hole: hole0 = null, clsAt = null, phone = false } = {}) {
+  const hole = holeOf(hole0), inBox = (_, x, y) => !!hole && hole.inside(x, y), stitch = { n: 0, max: 0 };
   const H = T.half_m, ms0 = T.buildings_ms || [], [nb, nm] = T.ctx || [(T.buildings || []).length, ms0.length];
   // the ML footprints in one order on every tile (by their first vertex in the shared frame): two tiles weigh a clash
   // between one's own and the other's the same way, so never both are kept
@@ -138,7 +170,7 @@ export function plan(T, { hole = null, clsAt = null, phone = false } = {}) {
   const own = new Set(ms0.slice(0, nm));
   const keep = (r) => { const [x, y] = mid(r); return Math.abs(x) <= H && Math.abs(y) <= H && !inBox(hole, x, y); };
   const buildings = fit.buildings.slice(0, nb).filter(keep), ms = fit.buildings_ms.filter((r) => own.has(r) && keep(r));
-  const box = [-H, -H, H, H], roads = clipRows(fit.roads, box, hole);
+  const box = [-H, -H, H, H], roads = clipRows(fit.roads, box, hole, stitch);
   const seed = hashStr(`st:${T.z}/${T.x}/${T.y}`);
   const fu = furniture({ half_m: H }, roads, space, rng(seed), phone), out = (p) => !inBox(hole, p[0], p[1]);
   const fur = { trees: fu.trees.filter(out), poles: fu.poles.filter(out), lamps: fu.lamps.filter(out) };
@@ -154,14 +186,32 @@ export function plan(T, { hole = null, clsAt = null, phone = false } = {}) {
     }
   }
   return { T, half: H, roads, buildings, ms, space, fitted: fit.roads, all: fit.buildings.concat(fit.buildings_ms), furniture: fur, trees, look: T.look || null, core: T.core || null,
-    stats: { roads: roads.length, km: roads.reduce((s, r) => { let L = 0; for (let i = 1; i + 3 < r.length; i += 2) L += Math.hypot(r[i + 2] - r[i], r[i + 3] - r[i + 1]); return s + L / 1000; }, 0), buildings: buildings.length, ms: ms.length, trees: trees.length + fur.trees.length, poles: fur.poles.length, lamps: fur.lamps.length } };
+    stitch, stats: { roads: roads.length, km: roads.reduce((s, r) => { let L = 0; for (let i = 1; i + 3 < r.length; i += 2) L += Math.hypot(r[i + 2] - r[i], r[i + 3] - r[i + 1]); return s + L / 1000; }, 0), buildings: buildings.length, ms: ms.length, trees: trees.length + fur.trees.length, poles: fur.poles.length, lamps: fur.lamps.length } };
 }
 
 /** Width (m) a fitted piece is drawn at (core/space.js widthOf: the fitted w, else the class width). */
 export { widthOf };
-/** A core doc moved by (dx, dy) metres (a tile's graph in the frame the player drives in). */
-export function shiftDoc(doc, dx, dy) {
-  const nodes = doc.nodes.map((v, i) => Math.round((v + (i % 2 ? dy : dx)) * 10) / 10);
-  const edges = doc.edges.map((e) => e.map((v, i) => (i < 3 ? v : Math.round((v + ((i - 3) % 2 ? dy : dx)) * 10) / 10)));
+/** A core doc through f(x, y) → [x, y] (a tile's graph in the frame the player drives in); a number pair = a shift. */
+export function shiftDoc(doc, f, dy) {
+  if (typeof f === "number") { const dx = f; f = (x, y) => [x + dx, y + dy]; }
+  const r = (v) => Math.round(v * 10) / 10, nodes = doc.nodes.slice(), edges = doc.edges.map((e) => e.slice());
+  for (let i = 0; i + 1 < nodes.length; i += 2) { const [x, y] = f(nodes[i], nodes[i + 1]); nodes[i] = r(x); nodes[i + 1] = r(y); }
+  for (const e of edges) for (let i = 3; i + 1 < e.length; i += 2) { const [x, y] = f(e[i], e[i + 1]); e[i] = r(x); e[i + 1] = r(y); }
   return { ...doc, nodes, edges, signs: [], plates: [] };
 }
+
+/** A plan as a worker posts it (structured clone keeps no array properties: the pieces' widths go apart). */
+export function packPlan(p) {
+  return { T: { z: p.T.z, x: p.T.x, y: p.T.y, half_m: p.T.half_m, map: p.T.map }, half: p.half, roads: p.roads, w: p.roads.map((r) => r.w ?? null),
+    buildings: p.buildings, ms: p.ms, all: p.all, furniture: p.furniture, trees: p.trees, look: p.look, core: p.core, stats: p.stats, stitch: p.stitch };
+}
+/** One tile planned from a message {x, y, hole, cls (land-use classes of its 100 m cells, rows from the north), phone}
+ *  → packPlan(…) or null (no tile there): the worker's job, or the main thread's when there is no worker. */
+export async function planTile(m) {
+  const T = await getTile(m.x, m.y);
+  if (!T) return null;
+  const H = T.half_m, N = (2 * H) / 100, cls = m.cls;
+  return packPlan(plan(T, { hole: m.hole, phone: m.phone, clsAt: cls ? (x, y) => cls[Math.floor((H - y) / 100) * N + Math.floor((x + H) / 100)] ?? null : null }));
+}
+/** packPlan's inverse (no space: hitGrid makes the collision grid when it is first asked). */
+export function unpackPlan(o) { o.roads.forEach((r, i) => { if (o.w[i] != null) r.w = o.w[i]; }); return o; }

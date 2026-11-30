@@ -76,6 +76,12 @@ class ValidateWorld(unittest.TestCase):
         for k, cap in {"bRail": 30, "bWater": 120, "bB": 400, "pBuilding": 10, "pWater": 40, "vInBuilding": 40, "vInWater": 50}.items():
             with self.subTest(k):
                 self.assertLessEqual(st[k], cap)
+        # roads meet across every scene square's edge (the scene's frame, logic.js frameOf, then stitched): no gap over
+        # 0.5 m where a street road of the class continues; a few scene roads have none (class change, fitted away)
+        sm = st["seams"]
+        self.assertGreater(sm["matched"], 4000)
+        self.assertLessEqual(sm["max"], 0.5)
+        self.assertLessEqual(sm["unmatched"] + sm["paired"], 120)
 
 
 if __name__ == "__main__":

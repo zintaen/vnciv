@@ -70,9 +70,10 @@ RULES = [
     "whole (so two tiles fit a segment alike); the client draws the part inside, every class (the country layer's "
     "motorway/trunk/primary strips step aside under a drawn tile).",
     "buildings: OpenStreetMap closed ways building=* (not no), by the tile holding their vertex mean, simplified at 1 m "
-    "to integer metres; [height dm, src, x0, y0, …], src 1 OSM height, 2 building:levels × 3.2 m, 0 none (the client "
-    "chooses). buildings_ms: Microsoft footprints whose vertex mean is in no OSM outline and that hold no OSM outline's "
-    "vertex mean (game_city.ms_new), src 4 their own height, else 0. ctx: [osm, ms] counts of each list that are the "
+    "to integer metres; [height dm, src, x0, y0, …], src 1 OSM height, 2 building:levels × 3.2 m, 3 the GHS-BUILT-H 2018 "
+    "average net building height of the 100 m cell holding the vertex mean (a cell average, not the building's: as the "
+    "scenes), 0 none (the client chooses). buildings_ms: Microsoft footprints whose vertex mean is in no OSM outline and "
+    "that hold no OSM outline's vertex mean (game_city.ms_new), src 4 their own height, else 3 GHSL, else 0. ctx: [osm, ms] counts of each list that are the "
     f"tile's own; the rest are the neighbours' within {CTX_M} m of the edge, sent for the fit only (never drawn here).",
     "look: the scenes' look rows (game_look.py) for the tile's own OSM buildings that carry a look tag.",
     f"water: natural=water, waterway=riverbank, water=river|lake areas and the sea (natural=coastline), clipped {PAD_M} m "
@@ -287,6 +288,38 @@ def ms_read(cells):
     return out
 
 
+def ghsl(L):
+    """GHS-BUILT-H 2018 (100 m average net building height, game_city.ghsl_heights's source) at each ring's vertex mean
+    → float32 metres, NaN where none (no tile, nodata, 0 = no building). Vectorised over whole tiles."""
+    import rasterio
+    from rasterio.warp import transform
+    from .game_city import GHSL_H
+    from ..sources_game import GHSL_H_TILES
+    out = np.full(len(L.off) - 1, np.nan, np.float32)
+    if len(out) == 0:
+        return out
+    n = np.diff(L.off)
+    lon, lat = np.add.reduceat(L.lon, L.off[:-1]) / n, np.add.reduceat(L.lat, L.off[:-1]) / n
+    xs, ys = (np.asarray(v) for v in transform("EPSG:4326", "ESRI:54009", lon.tolist(), lat.tolist()))
+    for t in GHSL_H_TILES:
+        name = f"GHS_BUILT_H_ANBH_E2018_GLOBE_R2023A_54009_100_V1_0_{t}"
+        z = GHSL_H / f"{name}.zip"
+        if not z.exists():
+            continue
+        with rasterio.open(f"zip://{z}!/{name}.tif") as r:
+            b, tr, nd = r.bounds, r.transform, r.nodata
+            m = np.isnan(out) & (xs >= b.left) & (xs < b.right) & (ys > b.bottom) & (ys <= b.top)
+            if not m.any():
+                continue
+            a = r.read(1)
+            col = ((xs[m] - tr.c) / tr.a).astype(np.int64).clip(0, a.shape[1] - 1)
+            row = ((ys[m] - tr.f) / tr.e).astype(np.int64).clip(0, a.shape[0] - 1)
+            v = a[row, col]
+            out[np.nonzero(m)[0]] = np.where((v > 0) & (v != nd), v, np.nan)
+            del a
+    return out
+
+
 def subset(L, idx):
     out = Lines()
     n = np.diff(L.off)[idx]
@@ -462,18 +495,22 @@ def tile(key):
     osm_all = [r for r in ob + cb if r]
     rows_b, rows_bc, rows_m, rows_mc, look_rows = [], [], [], [], []
     with_h = 0
+    def hgt(i):  # OSM height or levels (src 1, 2), else the GHSL cell average (src 3), else none
+        h, src = height_dm(g["bld"].attr[i])
+        v = g["bld_gh"][i]
+        return (round(float(v) * 10), 3) if not src and v == v else (h, src)
     for i, r in zip(own_b, ob):
         if not r:
             continue
-        h, src = height_dm(g["bld"].attr[i])
-        with_h += src > 0
+        h, src = hgt(i)
+        with_h += src in (1, 2)
         rows_b.append([h, src] + flat(r))
         lk = LK.look(g["bld"].attr[i])
         if any(lk.values()):
             look_rows.append((LK.jsround(sum(p[0] for p in r) / len(r)), LK.jsround(sum(p[1] for p in r) / len(r)), lk))
     for i, r in zip(ctx_b, cb):
         if r:
-            h, src = height_dm(g["bld"].attr[i])
+            h, src = hgt(i)
             rows_bc.append([h, src] + flat(r))
     ms_rings = [r or [(0, 0)] for r in om + cm]
     fresh = set(ms_new(osm_all, ms_rings)) if ms_rings else set()
@@ -481,10 +518,10 @@ def tile(key):
     for k, (i, r) in enumerate(zip(own_m + ctx_m, om + cm)):
         if not r or k not in fresh:
             continue
-        hh = g["ms"].attr[i]
-        row = [round(hh * 10), 4] if hh > 0 else [0, 0]
+        hh, gh = g["ms"].attr[i], g["ms_gh"][i]
+        row = [round(hh * 10), 4] if hh > 0 else [round(float(gh) * 10), 3] if gh == gh else [0, 0]
         if k < len(own_m):
-            ms_h += hh > 0
+            ms_h += row[1] == 4
             rows_m.append(row + flat(r))
         else:
             rows_mc.append(row + flat(r))
@@ -529,6 +566,7 @@ def tile(key):
         doc = CR.build_scene(c, dict(ways=ways, nodes=g["nodes_t"].get(key, {}), restrictions=rels))
         out["core"] = {k: doc[k] for k in ("strings", "nodes", "ways", "edges", "ctrl", "restrictions", "signs", "plates")}
     stats = dict(km={str(k): round(v, 3) for k, v in sorted(km.items())}, osm=len(rows_b), osm_height=with_h,
+                 osm_ghsl=sum(r[1] == 3 for r in rows_b), ms_ghsl=sum(r[1] == 3 for r in rows_m),
                  ms=len(rows_m), ms_height=int(ms_h), ms_thinned=0)
     out["stats"] = stats
     enc = lambda o: gzip.compress(json.dumps(o, ensure_ascii=False, separators=(",", ":")).encode(), 9, mtime=0)  # noqa: E731
@@ -571,6 +609,8 @@ def build():
         G[name] = L
         G[name + "_x"], G[name + "_y"] = project(L)
     tick("projected")
+    G["bld_gh"], G["ms_gh"] = ghsl(G["bld"]), ghsl(G["ms"])
+    tick(f"GHSL heights ({int((G['bld_gh'] == G['bld_gh']).sum()):,} OSM, {int((G['ms_gh'] == G['ms_gh']).sum()):,} Microsoft cells with a value)")
     G["bld_t"] = by_centroid(G["bld"], G["bld_x"], G["bld_y"], want)
     G["ms_t"] = by_centroid(G["ms"], G["ms_x"], G["ms_y"], want)
     for name in ("hw", "water", "land", "rivers", "rail", "coast"):
@@ -654,7 +694,7 @@ def build():
                    "max_tile_bytes": MAX_GZ, "format": "gzip JSON, one mini scene per tile (rules)"},
         "rules": RULES, "road_classes": {"0": "motorway/trunk", "1": "primary", "2": "secondary", "3": "tertiary",
                                          "4": "residential", "5": "pedestrian", "6": "service"},
-        "sources": ["h3_osm_vietnam", "h3_ms_buildings", "law36_2024", "core_qcvn41_2024"],
+        "sources": ["h3_osm_vietnam", "h3_ms_buildings", "game_ghsl_height_100m", "law36_2024", "core_qcvn41_2024"],
         "attribution": "© OpenStreetMap contributors (ODbL); Microsoft Global ML Building Footprints (CDLA Permissive 2.0)",
         "totals": {"tiles": len(tiles), "tiles_selected": len(want), "bytes": len(data),
                    "tile_bytes": {"max": max(sizes), "mean": round(sum(sizes) / len(sizes))},
@@ -663,6 +703,7 @@ def build():
                    "km_all": round(sum(km.values()), 1),
                    "buildings_osm": tot("osm"), "buildings_osm_height": tot("osm_height"),
                    "buildings_ms": tot("ms"), "buildings_ms_height": tot("ms_height"),
+                   "buildings_osm_ghsl": tot("osm_ghsl"), "buildings_ms_ghsl": tot("ms_ghsl"),
                    "ms_thinned": tot("ms_thinned"), "tiles_thinned": sum(st["ms_thinned"] > 0 for _, st in stats.values())},
     }
     MANIFEST.write_text(json.dumps(man, indent=1, ensure_ascii=False) + "\n")

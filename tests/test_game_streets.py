@@ -72,9 +72,9 @@ class Archive(unittest.TestCase):
                     self.assertIn(row[0], range(7))
                     self.assertTrue(len(row) % 2 == 1 and len(row) >= 5 and all(isinstance(v, int) for v in row))
                 for row in t["buildings"]:
-                    self.assertIn(row[1], (0, 1, 2)); self.assertTrue(len(row) >= 8 and len(row) % 2 == 0)
+                    self.assertIn(row[1], (0, 1, 2, 3)); self.assertTrue(len(row) >= 8 and len(row) % 2 == 0)
                 for row in t["buildings_ms"]:
-                    self.assertIn(row[1], (0, 4))
+                    self.assertIn(row[1], (0, 3, 4))
                 for row in t["buildings"][:nb] + t["buildings_ms"][:nm]:  # own: the vertex mean inside the tile
                     xs, ys = row[2::2], row[3::2]
                     self.assertLessEqual(max(abs(sum(xs) / len(xs)), abs(sum(ys) / len(ys))), gs.H + 1)

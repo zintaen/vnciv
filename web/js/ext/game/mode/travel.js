@@ -132,6 +132,7 @@ export const travel = {
       xyz = await Promise.race([CO.drapePath(Array.from(leg.path), { mode: "road", origin: C.map }).catch(() => null), new Promise((r) => setTimeout(() => r(null), 6000))]);
     } catch { /* no draped road: the stream's heights */ } finally { this.arriving = false; }
     if (!current(this) || this.C !== C || !this.live.car) return;
+    if (xyz) { const F = L.frameOf(C); for (let i = 0; i + 2 < xyz.length; i += 3) [xyz[i], xyz[i + 1]] = F.toL(xyz[i], xyz[i + 1]); } // (C14: in the scene's frame, as toLocal puts the vehicle)
     const road = xyz && this.SM.roadMesh(xyz, this.world.base);
     if (road) this.world.scene.add(road);
     this.cruise = { o, c: createCruise({ legs: [leg], km: o.leg.km }, { group: VKINDS[car.st.kind].group, ff: true }), km: o.leg.km, xyz, k: 0, road, base: this.world.base };

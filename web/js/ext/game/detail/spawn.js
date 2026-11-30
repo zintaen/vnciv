@@ -1,0 +1,6 @@
+// C14: the street tiles' planning worker (detail/worker.js). An entry module starts it (game/index.js: tools/build.py
+// gives entries worker URLs); none (node, tests) = planned in-thread.
+let make = null;
+/** f() → a new module Worker on detail/worker.js (the first caller's wins). */
+export const setDetailWorker = (f) => { make ??= f; };
+export function detailWorker() { try { return make?.() || null; } catch { return null; } }

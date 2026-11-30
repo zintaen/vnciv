@@ -12,8 +12,15 @@ assert.ok(s.every((t, i) => !i || t.d >= s[i - 1].d) && s.every((t) => t.d <= 5)
 
 // clipRows: inside the box, outside the hole, w kept
 const row = [3, -500, 0, 500, 0]; row.w = 7;
-const c = clipRows([row], [-400, -400, 400, 400], [100, -50, 300, 50]);
+const c = clipRows([row], [-400, -400, 400, 400], { h: 100, m: [1, 0, 0, 1, -200, 0] });
 assert.equal(c.length, 2); assert.deepEqual([c[0][1], c[0][3], c[1][1], c[1][3]], [-400, 100, 300, 400]); assert.equal(c[1].w, 7);
+// a turned square (the scene's frame): the parameter along a segment is the same in both frames; stitched to the
+// scene's road end on its edge (same class, within STITCH m)
+const k = Math.cos(0.01), q = Math.sin(0.01), st = { n: 0, max: 0 };
+const c2 = clipRows([row], [-400, -400, 400, 400], { h: 100, m: [k, -q, q, k, -200 * k, -200 * q], ends: [[-100, -0.5, 3]] }, st);
+assert.equal(st.n, 1); assert.ok(st.max < 2);
+const end = [c2[0].at(-2), c2[0].at(-1)], back = [k * end[0] - q * end[1] - 200 * k, q * end[0] + k * end[1] - 200 * q];
+assert.ok(Math.hypot(back[0] + 100, back[1] + 0.5) < 1e-6, "the street's end is the scene road's end");
 assert.equal(clipRows([[4, -900, 0, -500, 0]], [-400, -400, 400, 400]).length, 0);
 
 // plan: own buildings drawn, the context one only fitted; the one in the hole and the ML one on the road dropped
@@ -26,7 +33,7 @@ const T = {
   water: [[-400, 300, -300, 300, -300, 400, -400, 400]], rivers: [], rail: [],
   core: { strings: [], nodes: [-440, 0, 440, 0], ways: [[1, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, -1, -1, -1, -1, -1, -1, -1]], edges: [[0, 1, 0]], ctrl: [], restrictions: [], signs: [], plates: [] },
 };
-const p = plan(T, { hole: [150, 0, 300, 100], clsAt: () => 4 });
+const p = plan(T, { hole: { h: 75, m: [1, 0, 0, 1, -225, -50] }, clsAt: () => 4 });
 assert.equal(p.buildings.length, 2, "own OSM, outside the hole; the neighbour's (ctx) not drawn");
 assert.deepEqual(p.ms.map((r) => r[2]), [-30], "the ML footprint on the street dropped, the context one not drawn");
 for (const r of p.roads) for (let i = 1; i < r.length; i += 2) {
@@ -35,7 +42,7 @@ for (const r of p.roads) for (let i = 1; i < r.length; i += 2) {
 }
 assert.ok(p.trees.length > 10, "land-use trees planted");
 for (const [x, y] of [...p.trees, ...p.furniture.trees, ...p.furniture.poles, ...p.furniture.lamps]) {
-  assert.ok(p.space.clear(x, y) >= 0.15 && !p.space.hit(x, y, 0.15) && !(x > 150 && x < 300 && y > 0 && y < 100), "props off carriageways, out of buildings and the hole");
+  assert.ok(p.space.clear(x, y) >= 0.15 && !p.space.hit(x, y, 0.15) && !(x > 150 && x < 300 && y > -25 && y < 125), "props off carriageways, out of buildings and the hole");
 }
 for (const [x, y] of p.trees) assert.ok(!p.space.wet(x, y), "no tree in water");
 

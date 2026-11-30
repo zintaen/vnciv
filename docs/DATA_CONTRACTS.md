@@ -2210,7 +2210,8 @@ OSM extract and the Microsoft footprints (caches in `data/interim/streets/`):
     uv run --group h3 python -m pipeline.build.game_streets   # ~7 min warm-up the first time (extract + footprints), ~6 min after
     uv run python tools/tiles_upload.py --streets             # → R2 (`--streets --dry-run`, `--streets --check`)
 
-* **Sources**: the OSM extract (`h3_osm_vietnam`), Microsoft Global ML Building Footprints (`h3_ms_buildings`), the
+* **Sources**: the OSM extract (`h3_osm_vietnam`), Microsoft Global ML Building Footprints (`h3_ms_buildings`),
+  GHS-BUILT-H 2018 (`game_ghsl_height_100m`), the
   graph's law and sign rules (`law36_2024`, `core_qcvn41_2024`, as core/roads). A derived database of OSM (ODbL).
 * **Tiling**: z12 of the country layer's quadtree over the atlas map units (side 4 units = 800 m, NOT web mercator).
   Tiles within 1.5 km of a rail/road leg of travel.json or 6 km of a scene origin (where the player can be: no
@@ -2227,16 +2228,18 @@ OSM extract and the Microsoft footprints (caches in `data/interim/streets/`):
     living_street/road, 5 pedestrian, 6 service; each way simplified once (Douglas–Peucker 3 m, integer metres) and
     every segment reaching within 40 m of the tile kept whole (two tiles fit a segment alike).
   - buildings: OSM closed ways by the tile holding their vertex mean (1 m simplification; src 1 height, 2 levels × 3.2
-    m, 0 none); buildings_ms: Microsoft footprints not overlapping an OSM one (game_city.ms_new; src 4 own height, 0
-    none). The first `ctx` of each list are the tile's own; the rest are neighbours' within 20 m of the edge, for the
+    m, 3 the GHS-BUILT-H 2018 average net height of the 100 m cell under the vertex mean (as the scenes), 0 none);
+    buildings_ms: Microsoft footprints not overlapping an OSM one (game_city.ms_new; src 4 own height, else 3 GHSL,
+    else 0). The first `ctx` of each list are the tile's own; the rest are neighbours' within 20 m of the edge, for the
     fit only.
   - water/land/rivers/rail: context for the checks (the country layer draws them); `land` = the inner rings of the
     water multipolygons (the Mekong's cồn): the plan's space treats them as holes (`C.holes`, core/space.js wetOf; the
     scenes do not set it).
-* **Coverage** (build of 2026-11-30): 60,095 tiles of 67,004 selected, 268.5 MB (mean 4.5 kB, max 75 kB gzipped);
+* **Coverage** (build of 2026-11-30): 60,095 tiles of 67,004 selected, 275.2 MB (mean 4.6 kB, max 78 kB gzipped);
   182,000 km of streets (classes 2–6: secondary 7,844, tertiary 13,932, residential 131,225, pedestrian 66, service
   28,887) + 22,600 km of motorway/trunk/primary inside the tiles; 647,094 OSM buildings (25,588 with a height or
-  levels) and 8,689,037 Microsoft footprints (none with a height in the Vietnam partitions: the style guesses), before
+  levels, 611,216 more from GHSL) and 8,689,037 Microsoft footprints (none with their own height in the Vietnam
+  partitions; 8,501,112 take the GHSL cell's), before
   the client's fit (which drops ~23 % of the ML footprints: those that clash with a mapped building, a street, a track or water; a 600-tile sample).
 * **Manifest** `web/data/game/streets.json` (committed, ~4 kB): `{version, built, build_s, osm_date, archive: {file,
   url, dev_url, bytes, sha256, …}, tiling: {scheme, world, z, side, half_m, pad_m, ctx_m, corridor_m, scene_r_m,
@@ -2251,17 +2254,33 @@ OSM extract and the Microsoft footprints (caches in `data/interim/streets/`):
   too; ML footprints that clash dropped, in one global order so two tiles never keep both sides of a clash), the
   clearance space, `world/place.js furniture` (street trees, poles, lamps) and land-use trees (country.js
   `TREES_PER_CELL`, only ≥ 1.5 m off carriageways, out of buildings and water); what is drawn stays in the tile and
-  out of the scene square shown. `detail/draw.js` (three.js, owned by stream.js): tiles within 6 map units (1.2 km;
-  phone 3 = 600 m) while walking or driving (not at speed), built in idle time once the z9 terrain under them is in;
+  out of the scene square shown; road pieces that end on the square's edge are stitched one-to-one to the scene's road
+  ends of their class within 6 m (`clipRows`), so the roads meet exactly. `detail/worker.js` plans tiles off the main
+  thread (`planTile`; started by game/index.js through `detail/spawn.js`; in-thread without a worker).
+  `detail/draw.js` (three.js; a lazy chunk stream.js loads when the player comes within its range of the square's
+  edge: tests/test_payload_budget.py `LAZY`): tiles within 6 map units (1.2 km; phone 3 = 600 m) while walking or
+  driving (not at speed), drawn in idle slices of ≤ 8 ms (a generator: ground, ribbons by 150–400 rows, buildings by
+  80–250 rows with their normals, one merged mesh, instances) once the z9 terrain under them is in, faded in over
+  0.7 s (materials per tile) and out when dropped;
   sidewalk / kerb / carriageway / markings ribbons 0.35 m over the terrain; buildings by `geom.js buildings` with the
   look rows (facade and roof rules); low-poly trees (20-face crowns), poles, lamps. The country layer's houses, trees and road strips are
-  masked under a drawn tile (`masked`: a shader test against ≤ 24 tile boxes). Each tile within 2.5 units (phone 1.5)
+  masked under a tile once it has faded in (`detail/mask.js`: a shader test against ≤ 24 tile boxes, world positions
+  taken back to the layer's frame). Each tile within 2.5 units (phone 1.5)
   runs its own shared sim (`core/simclient` scene `st:<x>/<y>`: same tile + time ⇒ same agents), drawn inside the tile
   (faded over 20 m at its edges). Off the square `world.setFar` gives the player's ground (the country terrain) and
   collision (the tiles' buildings); driving there uses the tiles' graphs (`nearRoad`). Walking is no longer clamped
   to the square.
+* **Scene frame** (`logic.js frameOf`): a scene is cut in equirectangular metres about its origin; the map (country
+  layer, street tiles, travel legs) is Albers, turned from it by the grid convergence (up to ~2.6° at Trường Sa) and scaled. An
+  affine fit over the square (central differences at ±half_m) maps scene metres ↔ map metres: 0.31 m off at worst on
+  a square's edge (Đà Nẵng), against up to 69 m (Trường Sa) with the plain scaling before. `toMap` / `toLocal` and
+  world/place.js's use it; stream.js's root carries its inverse (the country layer, its sea, landmark sites and the
+  street tiles are laid in map metres under it); rides and cruise roads are taken into the scene's frame.
 * **Checks**: `node tools/validate_world.mjs --only-streets [--all-streets | --streets-blocks N]` (blocks of 3 × 3
-  tiles in one frame: cross-edge clashes count), in `tests/test_validate_world.py`; `tests/test_game_streets.py`.
+  tiles in one frame: cross-edge clashes count; `seams`: every scene road end on its square's edge against the street
+  tiles' road ends there: 63 scenes, 4,626 ends, 4,546 met with a gap of 0 m after stitching (≤ 0.5 m asserted), raw
+  gap from the frames alone p95 2.7 m, max 6.0 m; 13 ends share a street road with another scene way, 67 have no street
+  road of their class within 6 m), in `tests/test_validate_world.py`; `tests/test_game_streets.py`.
 
 ## Role-play driving (G5c: web/js/ext/game/drive/)
 

@@ -193,7 +193,7 @@ export function createStage(app, { area }) {
   // the storm: fixes up to the head (fractional), swath, track, eye
   // the stretch the event plays: the fixes in view (the camera has landed by the event beat) and one either side
   function stormRange(cam) {
-    const P = X.storm.pts, hw = cam.w / cam.scale * 0.65, hh = cam.h / cam.scale * 0.65;
+    const P = X.storm.pts, hw = cam.w / cam.scale / 2, hh = cam.h / cam.scale / 2;
     const inView = (p) => Math.abs(p[1] - cam.x) < hw && Math.abs(p[2] - cam.y) < hh;
     const a = P.findIndex(inView), b = P.findLastIndex(inView);
     return a < 0 ? [0, P.length - 1] : [Math.max(0, a - 1), Math.min(P.length - 1, b + 1)];

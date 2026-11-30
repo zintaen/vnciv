@@ -51,6 +51,19 @@ export function install(app) {
   function release() { L?.dispose(); L = null; loading = null; ready = null; } // (long out of street zoom: the GPU memory goes)
   const scheduleFree = () => { clearTimeout(freeTimer); freeTimer = setTimeout(() => { if (performance.now() - usedAt >= IDLE_FREE_MS) release(); }, IDLE_FREE_MS + 50); };
 
+  // landmarks.json (the role-play's registry of famous places, ~140 kB gz): read once a square is drawn in 3D
+  let lmRows = null, lmLoad = null;
+  const siteCache = new Map();
+  function sitesOf(sc) {
+    if (!lmRows) { lmLoad ??= fetch(new URL("data/game/landmarks.json", document.baseURI)).then((r) => (r.ok ? r.json() : null)).then((d) => { lmRows = d?.landmarks || []; app.requestDraw?.(); }).catch(() => { lmLoad = null; }); return null; }
+    let out = siteCache.get(sc.id);
+    if (!out) {
+      out = lmRows.filter((r) => r.scene === sc.id && r.asset && r.tier !== "C" && Number.isFinite(r.x)).map((r) => ({ name: r.asset, x: r.x, y: r.y }))
+        .concat(L.kitPlaces(sc.id).map(([name, e]) => ({ name, x: e.place.x, y: e.place.y })));
+      if (L.radius(out[0]?.name ?? "") || !out.length) siteCache.set(sc.id, out); // (kit.json / lod.json in: final)
+    }
+    return out;
+  }
   /** Does the layer draw this scene's vehicles (its models are in)? ext/world's flat vehicles step aside then. */
   const owns = (sc) => !why && !!L && ready === sc;
   const Rpx = (cam) => (app.w?.grid?.R ?? 25) * cam.scale;
@@ -61,33 +74,49 @@ export function install(app) {
     draw(ctx, cam, _a, f) {
       shown = 0; lamps.length = 0;
       stats.mode = owns(ready) ? "models" : "sprites"; stats.why = why;
-      if (!S.on || f.still || Rpx(cam) < S.SIM_RPX) { ready = null; return; }
+      if (!S.on || Rpx(cam) < S.SIM_RPX) { ready = null; return; }
       const v = cam.view(), sc = S.inView(v);
       if (!sc) { ready = null; return; }
       usedAt = performance.now(); scheduleFree();
       ensure();
-      if (!L || !L.need(VEH_ASSET, LEVEL)) { ready = null; return; } // (the flat vehicles meanwhile)
-      ready = sc;
-      cap.drew();
-      const sim = S.simFor(sc);
-      if (!sim || !sim.advance(Date.now() / 1000, 4)) { shown = 1; return; } // (catching up in 4 ms slices)
-      const A = sc.art.aff, k = unitsPerM(A), pxPerM = k * cam.scale, keep = S.keepAt(Rpx(cam));
+      if (!L) { ready = null; return; }
+      ready = L.need(VEH_ASSET, LEVEL) ? sc : null; // (the flat vehicles until the models are in)
+      const A = sc.art.aff, k = unitsPerM(A), pxPerM = k * cam.scale;
       const now = app.daynight?.now?.() ?? Date.now(), st = sunState(now), elev = elevationAt(sc.lat, sc.lon, st);
-      L.begin(cam, A, { w: cam.w, h: cam.h, dpr: Math.min(f.dpr, phone ? 2 : 2), sun: [elev, azimuthAt(sc.lat, sc.lon, st)], tall: 0, noShadow: pxPerM < 0.08 });
-      const P = f.PRIORITY?.moving ?? 30;
-      for (const a of sim.agents) {
-        if (a.alpha <= 0.02 || hash01(a.id % 1e5, 3) > keep) continue;
-        const x = A[0] * a.x + A[1] * a.y + A[4], y = A[2] * a.x + A[3] * a.y + A[5];
-        if (x < v.x0 || x > v.x1 || y < v.y0 || y > v.y1) continue;
-        const fade = a.alpha * S.edgeFade(sc, x, y);
-        if (fade <= 0.02) continue;
-        const len = LEN[a.kind] ?? 4.5, m = symbolScale(len, pxPerM, 4.5, 3), hl = (len * m * k) / 2;
-        if (f.claim && !f.claim(x - hl, y - hl, x + hl, y + hl, P)) continue;
-        const sc3 = m * (fade < 1 ? fade * fade * (3 - 2 * fade) : 1); // (in and out by scale, as the role-play)
-        if (!L.put(`${VEH_ASSET[a.kind]}@${LEVEL}`, a.x, a.y, a.h, sc3, agentPaint(a.kind, a.id))) continue;
-        const c = Math.cos(a.h), s = Math.sin(a.h), dx = A[0] * c + A[1] * s, dy = A[2] * c + A[3] * s, d = Math.hypot(dx, dy);
-        lamps.push(x, y, dx / d, dy / d, hl * (sc3 / m), VEH[a.kind].cls === "bike" ? 0 : 1);
-        shown++;
+      const sites = sitesOf(sc);
+      if (!ready && !sites?.length) return;
+      L.begin(cam, A, { w: cam.w, h: cam.h, dpr: Math.min(f.dpr, 2), sun: [elev, azimuthAt(sc.lat, sc.lon, st)], tall: 300, noShadow: pxPerM < 0.08 });
+      // the scene's modelled landmarks (landmarks.json tier A/B rows with a kit model, and kit.json places), unturned at
+      // their x, y as the role-play stands them: part of the map's fabric (under the labels, no declutter claim, drawn
+      // with Effects off too); the coarsest level that still reads at this size
+      stats.sites = 0;
+      for (const o of sites || []) {
+        const r = L.radius(o.name), px = 2 * r * pxPerM, lv = px > 90 ? 1 : px > 40 ? 2 : 3;
+        const [mx, my] = [A[0] * o.x + A[1] * o.y + A[4], A[2] * o.x + A[3] * o.y + A[5]], rm = (r || 50) * k;
+        if (mx + rm < v.x0 || mx - rm > v.x1 || my + rm < v.y0 || my - rm > v.y1 + 300 * k) continue;
+        let got = false;
+        for (let l = lv; l <= 3 && !got; l++) if (L.need([o.name], l)) got = L.put(`${o.name}@${l}`, o.x, o.y, -Math.PI / 2, 1, null, 0);
+        if (got) stats.sites++;
+      }
+      const sim = ready && !f.still ? S.simFor(sc) : null;
+      if (ready && !f.still) cap.drew();
+      if (sim && !sim.advance(Date.now() / 1000, 4)) shown = 1; // (catching up in 4 ms slices)
+      else if (sim) {
+        const keep = S.keepAt(Rpx(cam)), P = f.PRIORITY?.moving ?? 30;
+        for (const a of sim.agents) {
+          if (a.alpha <= 0.02 || hash01(a.id % 1e5, 3) > keep) continue;
+          const x = A[0] * a.x + A[1] * a.y + A[4], y = A[2] * a.x + A[3] * a.y + A[5];
+          if (x < v.x0 || x > v.x1 || y < v.y0 || y > v.y1) continue;
+          const fade = a.alpha * S.edgeFade(sc, x, y);
+          if (fade <= 0.02) continue;
+          const len = LEN[a.kind] ?? 4.5, m = symbolScale(len, pxPerM, 4.5, 3), hl = (len * m * k) / 2;
+          if (f.claim && !f.claim(x - hl, y - hl, x + hl, y + hl, P)) continue;
+          const sc3 = m * (fade < 1 ? fade * fade * (3 - 2 * fade) : 1); // (in and out by scale, as the role-play)
+          if (!L.put(`${VEH_ASSET[a.kind]}@${LEVEL}`, a.x, a.y, a.h, sc3, agentPaint(a.kind, a.id))) continue;
+          const c = Math.cos(a.h), s = Math.sin(a.h), dx = A[0] * c + A[1] * s, dy = A[2] * c + A[3] * s, d = Math.hypot(dx, dy);
+          lamps.push(x, y, dx / d, dy / d, hl * (sc3 / m), VEH[a.kind].cls === "bike" ? 0 : 1);
+          shown++;
+        }
       }
       const r = L.end();
       Object.assign(stats, r);

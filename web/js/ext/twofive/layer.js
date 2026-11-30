@@ -7,7 +7,7 @@ import {
   WebGLRenderer, Scene, Camera, DirectionalLight, HemisphereLight, InstancedMesh, InstancedBufferAttribute, Matrix4,
   Quaternion, Vector3, Mesh, PlaneGeometry, ShadowMaterial, PCFShadowMap, Color,
 } from "../../vendor/three/three.module.js";
-import { manifest, lodTable, needLevel, getAsset, onLevels } from "../game/assets.js";
+import { manifest, lodTable, needLevel, getAsset, onLevels, kitPlaces, lodFull } from "../game/assets.js";
 import { obliqueMatrix, groundView, sunDir } from "./proj.js";
 
 const UP = new Vector3(0, 1, 0), tmpM = new Matrix4(), tmpQ = new Quaternion(), tmpP = new Vector3(), tmpS = new Vector3();
@@ -63,6 +63,10 @@ export function createLayer({ phone = false, shadows = true } = {}) {
   return {
     canvas, renderer,
     get landed() { return landed; },
+    /** The kit's places with no landmarks.json row in a scene ([[name, entry]…], kit.json "place"; Hồ Con Rùa). */
+    kitPlaces,
+    /** An asset's bounding radius (lod.json, m), or 0 before lod.json is in. */
+    radius: (name) => lodFull(name)?.radius || 0,
     /** Are these assets' `level` in (assets.js needLevel starts the one file holding them)? */
     need(names, level) { let ok = true; for (const n of names) ok = needLevel(n, level) && ok; return ok; },
     /** A new frame: camera from the 2D view, light by the hour. o: {w, h, dpr, sun: [elev°, az°], night 0..1, tall m}. */

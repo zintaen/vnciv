@@ -10,8 +10,8 @@ import * as P from "../../../../worker/presence.js";
 import { rideSeconds, CAP_KMH } from "./ride.js";
 import { isExpressway, orient, createCruise, minRealS } from "./drive/cruise.js";
 
-// walking: the chibi gait's range (G5a CHARS.md), feet planted
-assert.equal(WALK, 1.4); assert.equal(RUN, 3.8);
+// walking: brisk 2.5 m/s, running 5 m/s (3D-4); the gait follows the speed, feet planted (chars.js gaitClip)
+assert.equal(WALK, 2.5); assert.equal(RUN, 5);
 // stream: fades never pop, the cover is selected again after moving or switching how one travels
 assert.equal(ST.fadeAt(0, null, 0), 0); assert.equal(ST.fadeAt(0, null, ST.FADE), 1); assert.ok(ST.fadeAt(0, null, ST.FADE / 2) > 0.4);
 assert.equal(ST.fadeAt(0, 10, 10), 1); assert.ok(ST.fadeAt(0, 10, 10 + ST.FADE) < 1e-9);

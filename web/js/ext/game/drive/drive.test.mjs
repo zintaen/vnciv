@@ -177,11 +177,26 @@ test("vehicle: speed cap, brake, reverse, steer, lean, limit", () => {
   assert.ok(st.v < 0 && st.v >= -KINDS.scooter.rev, "brake to a stop, then reverse");
   const g = buildGraph([[1, -500, 0, 500, 0]]), car = createVehicle("sedan", 0, -1.6, 0);
   for (let k = 0; k < 400; k++) stepVehicle(car, { throttle: 1 }, 0.05, { graph: g });
-  assert.ok(near(car.limit * 3.6, 60) && overLimit(car) > 0 && car.onRoad);
+  assert.ok(near(car.limit * 3.6, 60) && overLimit(car) === 0 && car.v * 3.6 > 59 && car.onRoad, "the gas holds the limit");
+  for (let k = 0; k < 60; k++) stepVehicle(car, { throttle: 1, boost: true }, 0.05, { graph: g });
+  assert.ok(overLimit(car) > 0, "Shift (boost) goes over it, and the chip warns");
   assert.ok(Math.abs(car.hint.dh) < 1e-6 && car.hint.dir === 1);
   const off = createVehicle("sedan", 0, 200, 0);
   for (let k = 0; k < 400; k++) stepVehicle(off, { throttle: 1 }, 0.05, { graph: g });
   assert.ok(!off.onRoad && off.v <= KINDS.sedan.vmax * 0.45 + 1e-6, "slower off the road");
+});
+test("3D-4: city speeds that feel right: brisk pull, then the road's pace (bike 43 / 51, car 50 / 60 km/h)", () => {
+  const kmh = (kind, lanes, s) => { // a straight urban road (single or dual), s seconds of full gas → km/h
+    const g = buildGraph([[lanes === 2 ? 1 : 3, -2000, 0, 2000, 0]]), st = createVehicle(kind, -1500, -1.6, 0);
+    for (let k = 0; k < s * 20; k++) stepVehicle(st, { throttle: 1 }, 0.05, { graph: g });
+    return [st.v * 3.6, st.limit * 3.6];
+  };
+  const [b5] = kmh("scooter", 1, 5), [b30, lim1] = kmh("scooter", 1, 30), [c6] = kmh("sedan", 1, 6), [c30] = kmh("sedan", 1, 30);
+  assert.equal(lim1, 50);
+  assert.ok(b5 > 38, `a scooter is near its city pace within 5 s (${b5})`); assert.ok(b30 > 40 && b30 <= 50 * 0.85 + 0.01, `a scooter keeps 40–43 km/h (${b30})`);
+  assert.ok(c6 > 45, `a car is near 50 within 6 s (${c6})`); assert.ok(c30 > 49 && c30 <= 50.01, `a car holds 50 (${c30})`);
+  const [h30, hl] = kmh("sedan", 2, 30);
+  assert.ok(h30 > 0.98 * hl && h30 <= hl + 0.01, "the limit, whatever it is on that road");
 });
 test("bumps: buildings and vehicles, no damage", () => {
   const st = createVehicle("sedan", 0, 0, 0);
@@ -194,8 +209,8 @@ test("bumps: buildings and vehicles, no damage", () => {
   assert.ok(b.v < 8 * 0.5);
 });
 test("controls", () => {
-  assert.deepEqual(keyInput(new Set(["KeyW", "ArrowLeft"])), { throttle: 1, brake: 0, steer: -1, handbrake: false, honk: false });
-  assert.deepEqual(touchInput({ stickX: 2, gas: 0.5 }), { throttle: 0.5, brake: 0, steer: 1, handbrake: false, honk: false });
+  assert.deepEqual(keyInput(new Set(["KeyW", "ArrowLeft"])), { throttle: 1, brake: 0, steer: -1, handbrake: false, honk: false, boost: false });
+  assert.deepEqual(touchInput({ stickX: 2, gas: 0.5 }), { throttle: 0.5, brake: 0, steer: 1, handbrake: false, honk: false, boost: false });
   const st = createVehicle("scooter");
   assert.equal(stepVehicle(st, { honk: true }, 0.05).filter((e) => e.type === "honk").length, 1);
   assert.equal(stepVehicle(st, { honk: true }, 0.05).filter((e) => e.type === "honk").length, 0, "no honk spam");

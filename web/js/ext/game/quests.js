@@ -13,7 +13,7 @@ import { rngStr as rng } from "../../core/util.js";
 export const VN = 7 * 36e5, DAY = 864e5, WEEK = 7 * DAY;
 export const PTS = { daily: 20, weekly: 50, trip: 10, stamp: 5 };
 export const DWELL_S = 60; // seconds in the scene before a visit quest counts
-export const RUN_MS = 14; // m/s: a city scooter (G5d: walk 1.4 / run 3.8, vehicles faster); a stamp claim needs the trip from the start at it
+export const RUN_MS = 14; // m/s: a city scooter (walk 2.5 / run 5, live.js; vehicles faster); a stamp claim needs the trip from the start at it
 export const REACH_M = 300; // slack for the start point (the nearest road to the centre) and the stamp's reach
 export const MARKET_H = [5, 10]; // the morning market (people/plan.js marketLevel ≥ 0.5 from about 5:00 to 9:45)
 export const TRIPS_N = 5, PROVINCES_N = 3;

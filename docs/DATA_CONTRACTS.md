@@ -2432,7 +2432,8 @@ short canvas fade while the country layer, the renderer and the player's figure 
   faces the player. One `drive/traffic.js` sim on the scene's road graph (built in idle time) owns the streets within
   250 m (phone 160 m), with the player as focus and obstacle; world.js draws its agents scaled by their alpha. Parked
   motorbikes and cars (`planParked`, re-planned every 300 m) are drawn near the player; E gets on, E (stopped) gets off.
-  Player speeds: walk 1.4 m/s, run 3.8 m/s (the gait clips' own speeds, feet planted). The player's figure takes the
+  Player speeds: walk 2.5 m/s (brisk), run 5 m/s (Shift, or the joystick at its edge); the gait clip and its timeScale
+  follow the speed (`chars.js gaitClip`, feet planted). Keys forward + a side turn the view with the walk. The player's figure takes the
   whole look code (`lookChar`: outfit → character, colour, hair, hat, skin tone, build); locals' skin tone `skinFor`.
 * **Travel**: every travel leg is ridden in the world (`ride.js createRide`): train, coach, ferry or plane on the
   draped leg with a chase camera, 20 s + 0.15 s/km (25–90 s), never under the Worker's minimum for the leg; the next

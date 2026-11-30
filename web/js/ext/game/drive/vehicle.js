@@ -14,6 +14,7 @@ export const KINDS = {
   bus: { alat: 3.5, group: "big", vmax: 27, rev: 3, accel: 1.4, brake: 5, wb: 6, steer: 0.6, grip: 4, r: 4.5 },
 };
 const OFFROAD = 0.45; // top speed share away from any road (pavements, grass): arcade
+const BIKE_PACE = 0.85; // a motorbike's pace on the gas: this share of the limit (city 50 / 60 → 43 / 51 km/h; game tuning)
 const ROAD_D = 9; // m from a centre line still "on the road"
 
 /** A vehicle state. */
@@ -22,8 +23,14 @@ export function createVehicle(kind = "scooter", x = 0, y = 0, h = 0) {
   return { kind, x, y, h, mh: h, v: 0, steer: 0, lean: 0, spin: 0, honk: 0, limit: null, onRoad: false, hint: null };
 }
 
+/** The speed the gas holds on a road: its limit (a motorbike BIKE_PACE of it), never over the kind's top speed; with
+ * boost (Shift) or off any road graph, the top speed (the speed chip then warns when over the limit). */
+export function cruiseCap(st, boost = false, vmax = KINDS[st.kind].vmax) {
+  return boost || !st.limit ? vmax : Math.min(vmax, st.limit * (KINDS[st.kind].bike ? BIKE_PACE : 1));
+}
+
 /**
- * One step. input {throttle 0..1, brake 0..1, steer −1 (left)..1 (right), handbrake bool, honk bool}; env {graph
+ * One step. input {throttle 0..1, brake 0..1, steer −1 (left)..1 (right), handbrake bool, honk bool, boost bool}; env {graph
  * (roads.buildGraph), hit(x, y, r) (logic.blocker's), others [{x, y, r, id}] (traffic agents, parked vehicles)}.
  * → events [{type: "bump", with: "building"|id, speed}, {type: "honk"}]. Updates st: x, y, h (nose), mh (motion
  * heading: drift-lite lag), v (m/s, < 0 reversing), steer (rad), lean (rad, bikes; + leans right), spin (wheel angle,
@@ -37,8 +44,10 @@ export function stepVehicle(st, input, dt, env = {}) {
   const nr = env.graph?.near(st.x, st.y, ROAD_D) || null;
   st.onRoad = !!nr; st.limit = nr ? limitOf(nr.e, K.group) : null; st.hint = nr ? laneHint(nr, st) : null;
   const vmax = K.vmax * (nr || !env.graph ? 1 : OFFROAD);
-  // speed
-  if (thr > 0 && st.v >= -0.2) st.v += K.accel * thr * (1 - Math.max(0, st.v) / vmax) * dt;
+  // speed: near-full pull up to the cap, then it holds there (3D-4: was a taper to the top speed, sluggish to 40 km/h)
+  const cap = cruiseCap(st, input.boost, vmax);
+  if (thr > 0 && st.v >= -0.2) st.v += K.accel * thr * Math.max(0, 1 - (Math.max(0, st.v) / cap) ** 3) * dt;
+  if (thr > 0 && st.v > cap) st.v = Math.max(cap, st.v - K.brake * 0.3 * dt); // onto a slower road: eases down to it
   if (brk > 0) {
     if (st.v > 0.3) st.v = Math.max(0, st.v - K.brake * brk * dt);
     else st.v = Math.max(-K.rev, st.v - K.accel * 0.6 * brk * dt); // stopped: reverse
@@ -99,13 +108,13 @@ export function keyInput(held) {
     throttle: k("KeyW") || k("ArrowUp") ? 1 : 0,
     brake: k("KeyS") || k("ArrowDown") ? 1 : 0,
     steer: (k("KeyD") || k("ArrowRight") ? 1 : 0) - (k("KeyA") || k("ArrowLeft") ? 1 : 0),
-    handbrake: k("Space"), honk: k("KeyH"),
+    handbrake: k("Space"), honk: k("KeyH"), boost: k("ShiftLeft") || k("ShiftRight"),
   };
 }
 /** Touch: the left thumb's joystick x (logic.stick output, −1..1) steers; the right thumb holds the gas or brake pedal
  * (0..1 each: pressure or 1); buttons E, honk and ⏩ are separate taps. */
-export function touchInput({ stickX = 0, gas = 0, brake = 0, handbrake = false, honk = false } = {}) {
-  return { throttle: clamp(gas, 0, 1), brake: clamp(brake, 0, 1), steer: clamp(stickX, -1, 1), handbrake, honk };
+export function touchInput({ stickX = 0, gas = 0, brake = 0, handbrake = false, honk = false, boost = false } = {}) {
+  return { throttle: clamp(gas, 0, 1), brake: clamp(brake, 0, 1), steer: clamp(stickX, -1, 1), handbrake, honk, boost };
 }
 
 // --- parked vehicles, enter / exit ----------------------------------------------------------------------------------

@@ -421,7 +421,6 @@ export function install(app) {
     const lane = model.lane;
     if (lane) {
       for (let i = 0; i < model.ships.length; i++) {
-        if (f.lowPower && (i & 1)) continue;
         const o = model.ships[i];
         const a = shipAt(lane, model.laneRoom, o, tm, SHIP_SPEED), x = P.x, y = P.y;
         if (!inView(x, y)) continue;
@@ -541,7 +540,7 @@ export function install(app) {
     }
     if (Rpx < FAR[1]) portPulses(ctx, cam, f, tm, Rpx, inView);
     // cranes: legs + boom facing the sea, a trolley running along it and its hoist line
-    if (Rpx >= CRANE_RPX && !f.moving) {
+    if (Rpx >= CRANE_RPX) {
       const L = Math.min(22, 4 + Rpx * 0.3);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.beginPath();

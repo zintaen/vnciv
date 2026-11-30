@@ -680,7 +680,7 @@ export function drawTradeRoutes(ctx, routes, vp, o, opts = {}) {
   // markers in screen space, spaced along each route
   const sizeFor = (rt) => clamp(10 + Rpx * 0.22, 11, 19) * (rt.top ? 0.95 + 0.25 * rt.weight : 0.78);
   const m0 = clamp(10 + Rpx * 0.22, 11, 19);
-  SYM.law = (rpx) => clamp(10 + rpx * 0.22, 11, 19) / m0; // (the markers' size through a zoom gesture: sprites.js SYM)
+  SYM.law = (rpx) => clamp(10 + rpx * 0.22, 11, 19) / m0;
   o.screen();
   for (const rt of shown) {
     rt._markers = [];

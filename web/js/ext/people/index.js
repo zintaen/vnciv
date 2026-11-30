@@ -44,6 +44,7 @@ import { patternVariant } from "../twofive/kinds.js";
 import { atLen, P as AT, roadDrawn } from "../street/geom.js";
 import { roadWidths } from "../../render/art/improvements.js";
 import { landAt } from "../../render/art/water.js";
+import { symbolPxPerM } from "../../core/scale.js";
 
 const PERSON_RPX = 8; // hex radius (css px) from which a person is drawn as a person (and can be tapped)
 const DETAIL_RPX = 18; // stalls, flags, sheaves, drying mats
@@ -360,7 +361,7 @@ export function install(app) {
     ensure();
     update();
     s = cam.scale; Rpx = R * s; px = 1 / s;
-    ps = Math.min(9, Math.max(2.4, Rpx * 0.12)) * px;
+    ps = (symbolPxPerM(Rpx) / M_U) * px; // (core/scale.js)
     hitR = Math.max(ps, 7 * px);
     spr = Rpx >= SPRITE_RPX && atlasReady(app);
     if (spr && atlasT0 < 0) atlasT0 = tm;
@@ -371,7 +372,7 @@ export function install(app) {
     bw = Math.ceil(f.cssW / B) + 1; bh = Math.ceil(f.cssH / B) + 1;
     if (bins.length < bw * bh) bins = new Uint8Array(bw * bh); else bins.fill(0, 0, bw * bh);
     const inV = (x, y) => x > v.x0 - pad && x < v.x1 + pad && y > v.y0 - pad && y < v.y1 + pad;
-    const lp = f.lowPower ? 0.5 : 1;
+    const lp = 1; // (never thinned: the frame rate halves instead)
     const still = f.still;
     const doc = freshDoc(app.atmos?.doc); // stale or missing: neutral, no rain gear (core/clock.js)
     if (doc !== wgDoc) { wgDoc = doc; wg = weatherGrid(doc, w.raw.width, w.raw.height, 100, mapToLonLat); }

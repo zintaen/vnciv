@@ -88,6 +88,13 @@ MOVER = {"person": ("walker", [0.6, 1.6], ["sidewalk", "field", "trail"]), "vehi
          "animal": ("walker", [0.3, 1.5], ["field", "trail"])}
 SPEED = {"pedal": [2, 5], "three_wheel": [3, 9], "car": [5, 22], "bus": [4, 20], "truck": [4, 22], "farm": [1.5, 5],
          "motorbike": [3, 14], "cable": [4, 6], "cargo": [2, 7], "fishing": [1, 5], "passenger": [1, 12]}
+# How big the 2D map draws a figure: css px per true metre by hex radius (css px), log-log interpolated, clamped at the
+# ends (web/js/core/scale.js, kept equal by scale.test.mjs). Every kind is drawn at its true size (visual.scale.true_m)
+# times this, so a buffalo stays bigger than a person and a person than a duck, and all grow with the zoom.
+SYMBOL_PX_BY_ZOOM = [[8, 1.3], [25, 1.7], [50, 3.3], [75, 4.6], [150, 6.5], [300, 9], [1000, 14]]
+SYMBOL_RULE = ("2D figure size: css px per true metre at a hex radius (css px), interpolated log-log between the rows and "
+               "clamped at the ends; a figure is its true size (visual.scale.true_m) times it. Illustrative: map symbols, "
+               "far larger than life (life size only in the 3D street view).")
 # road vehicles allowed on an expressway (cao tốc): cars, buses and trucks only; motorbikes, bicycles, three-wheelers and
 # farm vehicles are not (Luật Trật tự, an toàn giao thông đường bộ 2024, art. 26)
 EXPRESSWAY = {"car", "bus", "truck"}
@@ -275,6 +282,7 @@ def build():
         for r in rows:
             if r["visual"]["model"]:
                 index["models"][r["visual"]["model"]] = r["id"]
+    index["scale"] = {"symbol_px_by_zoom": SYMBOL_PX_BY_ZOOM, "rule": SYMBOL_RULE}
     (OUT / "index.json").write_text(json.dumps(index, ensure_ascii=False, separators=(",", ":")))
     print(f"catalog: {len(recs)} archetypes in {len(out)} domains " + ", ".join(f"{d} {len(v)}" for d, v in sorted(out.items())))
     return index

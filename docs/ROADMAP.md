@@ -61,10 +61,10 @@ Status as of 2026-11-29, read from `git log origin/main` and the `wt/*` branches
 | Item | Home | Status | Depends on |
 |---|---|---|---|
 | A1 seamless 2D→3D zoom | the zoom itself | planned | core roads/sim + split |
-| A2 journey trail + album | 📔 Sổ tay | planned | core clock/places |
+| A2 journey trail + album | 📔 Sổ tay | in branch `wt/notebook` | core clock/places |
 | A3 time machine (hour → year) | 🎬 year bar | planned | core clock |
 | B4 "Mùa nào đi đâu" | 📊 tab | planned | N1–N4 merged |
-| B5 itinerary planner + play it | 📔 Sổ tay | planned | core places |
+| B5 itinerary planner + play it | 📔 Sổ tay | in branch `wt/notebook` | core places |
 | B6 Commons photos on place cards | 📊 + place cards | merged | — |
 | B7 unified search over places | 🔍 | planned | core places |
 | B8 live data on a schedule (fires, air, quakes) | no UI | planned | N1–N4 merged |
@@ -76,11 +76,11 @@ Status as of 2026-11-29, read from `git log origin/main` and the `wt/*` branches
 | C14 street/house detail everywhere | 🎮 | planned | core roads + split |
 | C15 phone memory < 250 MB, fast 4G entry | 🎮 | planned | core roads + split |
 | P1 "Hôm nay ở quê bạn" | welcome card | planned | core clock |
-| P2 memory map (places lived/visited, 2025 commune mapping) | 📔 Sổ tay | planned | core places |
-| P3 living postcards (view-only links) | 📔 Sổ tay | planned | — |
+| P2 memory map (places lived/visited, 2025 commune mapping) | 📔 Sổ tay | in branch `wt/notebook` | core places |
+| P3 living postcards (view-only links) | 📔 Sổ tay | in branch `wt/notebook` | — |
 | P4 locals remember you | 🎮 | planned | — |
-| P5 own photos (EXIF on-device) | 📔 Sổ tay | planned | — |
-| Food passport | merged into the journal | planned | — |
+| P5 own photos (EXIF on-device) | 📔 Sổ tay | in branch `wt/notebook` | — |
+| Food passport | 📔 Sổ tay | in branch `wt/notebook` | — |
 | Grandparent mode | — | cut | — |
 | Family migration route | — | cut | — |
 | Day-by-day trip scoring | — | cut | — |

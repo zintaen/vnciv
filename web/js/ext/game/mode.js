@@ -90,7 +90,7 @@ class Session {
         <div class="gm-actions">
           <button type="button" class="gm-btn" data-act="passport" data-opens="game-passport" title="${esc(t("Passport (P)"))}">🛂 <span>${esc(t("Passport"))}</span></button>
           <button type="button" class="gm-btn" data-act="travel" data-opens="game-travel" title="${esc(t("Travel to another city (T)"))}">🚆 <span>${esc(t("Travel"))}</span></button>
-          <button type="button" class="gm-btn" data-act="journal" data-opens="game-journal" title="${esc(t("Travel journal (J)"))}">📔 <span>${esc(t("Journal"))}</span></button>
+          <button type="button" class="gm-btn" data-act="journal" data-opens="notebook" title="${esc(t("My notebook (J)"))}">📔 <span>${esc(t("Notebook"))}</span></button>
           <button type="button" class="gm-btn" data-act="photo" title="${esc(t("Take a photo (C)"))}" aria-label="${esc(t("Take a photo"))}">📸</button>
           <button type="button" class="gm-btn" data-act="char" data-opens="game-char" title="${esc(t("Your character"))}">🧑 <span>${esc(t("Character"))}</span></button>
           <button type="button" class="gm-btn" data-act="account" data-opens="game-account" title="${esc(t("Account (optional)"))}">🔑 <span>${esc(t("Account"))}</span></button>
@@ -291,6 +291,7 @@ class Session {
     this.$(".gm-loading").hidden = true;
     requestAnimationFrame(() => this.el.classList.remove("gm-xfade"));
     this.cityCard();
+    import("./myphotos.js").then((m) => m.hang(this, C)).catch((err) => console.warn("game: myphotos.js", err)); // P5: the reader's own photos taken here (this device only)
     this.journey?.entered(id); // G4b hook (a journey stop's card replaces the welcome card)
     this.room?.close(); this.room = null;
     this.connect();
@@ -335,7 +336,7 @@ class Session {
       if (a === "exit") this.exit();
       else if (a === "passport") this.passport();
       else if (a === "travel") this.travelDialog();
-      else if (a === "journal") this.journal?.dialog();
+      else if (a === "journal") this.notebook();
       else if (a === "photo") this.journal?.photoMode();
       else if (a === "ff" && this.cruise) { this.cruise.c.ff = !this.cruise.c.ff; this.toast(this.cruise.c.ff ? t("Fast-forward on") : t("Fast-forward off: real speed")); }
       else if (a === "char") this.charDialog(false);
@@ -358,7 +359,7 @@ class Session {
         if (k === "e" || (k === "enter" && e.target === this.canvas)) { this.use(); e.preventDefault(); return; }
         if (k === "p") { this.passport(); return; }
         if (k === "t") { this.travelDialog(); return; }
-        if (k === "j") { this.journal?.dialog(); return; }
+        if (k === "j") { this.notebook(); return; }
         if (k === "c") { this.journal?.photoMode(); return; }
         if (k === "f" && this.cruise) { this.cruise.c.ff = !this.cruise.c.ff; this.toast(this.cruise.c.ff ? t("Fast-forward on") : t("Fast-forward off: real speed")); return; }
         if (/^[1-8]$/.test(k)) { this.emote(+k - 1); return; }
@@ -733,6 +734,8 @@ class Session {
   }
 
   // --- dialogs -------------------------------------------------------------------------------------------------------------
+  /** 📔 "Sổ tay của tôi" (ext/notebook): the same feature as the atlas's ⋯ entry, shown in this layer's dialog. */
+  notebook() { return this.app.notebook?.open({ game: this }); }
   dialogOpen() { return !this.$(".gm-dialog").hidden; }
   canClose() { return !this.mustCreate && !!this.world; }
   dialog(html, focusSel) {

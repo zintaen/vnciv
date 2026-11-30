@@ -314,7 +314,7 @@ function drape(t, xy, x0, y0, q, ox, oy, lift) {
  * Y = (origin.y − y) × 200 (north, as logic.toLocal), Z = height (m, up). Options: palette ({class id: "#rrggbb"},
  * default the manifest's), skirt (m, default 40: a downward rim hiding cracks between levels), trees (default: z9
  * only), treeDensity (× TREES_PER_CELL), roadLift (m, default 0.6).
- * → {key, z, x, y, cls, mesh: {positions, normals, colors (Float32Array), indices (Uint32Array)}, trees (Float32Array:
+ * → {key, z, x, y, cls, mesh: {positions, normals, colors (Float32Array), indices (Uint16Array, Uint32Array past 65,535 vertices)}, trees (Float32Array:
  * X, Y, Z, scale, kind per tree), houses (Float32Array: X, Y, Z, size m, angle rad from north, clockwise), lines
  * [{kind, attr, flags, pts (Float32Array X, Y, Z)}], points [{kind, name, X, Y, Z}]}.
  */
@@ -326,7 +326,7 @@ export function buildTile(t, origin, { palette, skirt = 40, trees = t.z === 9, h
   const nv = P * P, ns = 4 * G; // grid + skirt vertices
   const positions = new Float32Array((nv + ns) * 3), normals = new Float32Array((nv + ns) * 3), colors = new Float32Array((nv + ns) * 3);
   terrain(t.h, t.cls, pal, G, x0, y0, step, ox, oy, positions, normals, colors);
-  const idx = new Uint32Array(6 * G * G + 6 * ns);
+  const idx = new (nv + ns > 65535 ? Uint32Array : Uint16Array)(6 * G * G + 6 * ns); // (16 bits when they fit: three's setIndex rule)
   let ni = 0;
   for (let j = 0; j < G; j++) for (let i = 0; i < G; i++) {
     const a = j * P + i, b = a + 1, c = a + P, d = c + 1; // Y is north, rows run south: (a, c, b) is counter-clockwise from above

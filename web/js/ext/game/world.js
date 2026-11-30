@@ -1240,7 +1240,7 @@ export async function buildWorld(C, opts) {
     m.userData.level = l; m.visible = false; s.parts.set(l, m); s.seen = true; s.key = "";
     if (levelsOn) { // (after the first frame: in the look's material (look/shade.js wear: the clean tier's Lambert twin), compiled off the frame)
       m.material = wear(mat, lodTier !== "clean");
-      try { s.grp.add(m); await renderer.compileAsync?.(m, camera, scene); } catch { /* compiled on first draw instead */ }
+      try { s.grp.add(m); if (renderer.extensions?.has("KHR_parallel_shader_compile")) await renderer.compileAsync(m, camera, scene); } catch { /* compiled on first draw instead */ }
     }
     if (disposed) return;
     s.grp.add(m);

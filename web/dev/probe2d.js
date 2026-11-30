@@ -10,7 +10,7 @@
 //   overSea   land-based figures (vehicles, people, land animals) and terrain stamps whose ground point is over the sea
 //             (render/art/water.js landAt: the smoothed shore and the islets' real outlines)
 //   mix       the road vehicles drawn, by catalog id
-//   blurred   baked figures (the 2.5D layer's sprites) drawn more than 1.7× their cell's resolution (a blurred block)
+//   blurred   baked figures (the 2.5D layer's sprites) drawn more than 1.9 css px per cell px (a blurred block)
 const A = globalThis.__app;
 const imp = (p) => import(new URL(`js/${p}`, document.baseURI));
 const [H, Rl, G, IMP, WT, MD, WI, RD, U] = await Promise.all(["ext/twofive/hook.js", "core/rules.js", "ext/street/geom.js",
@@ -64,12 +64,12 @@ async function figures(ms, trace) {
       .filter((f) => f && !/twofive\/hook|street\/atlas|people\/index:(qp|flush)/.test(f)).slice(0, 2).join("<") || "?") : undefined;
     out.push({ sheet, id, x: wx, y: wy, a: (m && C.get(m.asset)) || null, src, t: frameN });
   });
-  // (baked figures: device px per cell px of every 9-argument drawImage from a big composite sheet, the 2.5D layer's
-  // baked atlas; past ~1.7 a cell reads as a blurred block)
+  // (baked figures: css px per cell px of every 9-argument drawImage from a big composite sheet, the 2.5D layer's
+  // baked atlas; past ~1.9 a cell reads as a blurred block)
   const Pr = CanvasRenderingContext2D.prototype, di = Pr.drawImage;
   blurred = 0;
   Pr.drawImage = function (img, ...a) {
-    if (a.length === 8 && img?.dataset?.composite && img.width > 512 && this.canvas?.id === "map") { const T = this.getTransform(); if ((a[6] * Math.hypot(T.a, T.b)) / a[2] > 1.7) blurred++; }
+    if (a.length === 8 && img?.dataset?.composite && img.width > 512 && this.canvas?.id === "map") { const T = this.getTransform(); if ((a[6] * Math.hypot(T.a, T.b) * A.cam.w) / this.canvas.width / a[2] > 1.9) blurred++; }
     return di.call(this, img, ...a);
   };
   requestAnimationFrame(tick);
@@ -136,4 +136,59 @@ export async function check({ x, y, s, ms = 1200, glyphs = true, trace = false }
   return { Rpx: +Rpx.toFixed(1), figures: F.length, vehicles: veh.length, offRoad: offRoad.length, offRoadAt: brief(offRoad),
     blurred, overSea: sea.length, overSeaAt: brief(sea), boatsOnLand: boats.length, stamps: stamps.length, stampsOverSea: seaStamps.length,
     stampsOverSeaAt: brief(seaStamps), mix, kinds: Object.keys(mix).length, kl: +fit.kl.toFixed(3), unexpected: fit.unexpected, headwayCv: cv && +cv.toFixed(2), ...(trace ? { bySrc: [...offRoad, ...sea].reduce((o, f) => ((o[`${f.src} ${f.d != null ? 'off' : 'sea'}`] = (o[`${f.src} ${f.d != null ? 'off' : 'sea'}`] || 0) + 1), o), {}) } : {}) };
+}
+
+/**
+ * Sizes through a zoom gesture (core/rules.js scaleContinuity): puts the camera at {x, y, s}, then zooms in with a
+ * wheel (how "wheel": three notches) or a two-finger pinch (how "pinch": synthetic touch pointers on the map canvas).
+ * Every figure any layer hands the 2.5D seam (twofive/hook.js: the one place each layer's size reaches the models and
+ * the baked sprites) is followed from frame to frame (same kind, nearest on the ground, unambiguous) with the size it
+ * is drawn at (css px). → {frames, followed, bad: [violations]}
+ */
+export async function zoomCheck({ x, y, s, how = "wheel", ms = 2500 }) {
+  const cam = A.cam, cv = document.getElementById("map");
+  cam.stop?.(); cam.scale = s; cam.x = x; cam.y = y; A.requestDraw();
+  await sleep(4000);
+  const frames = [];
+  let cur = null;
+  H.setProbe((sheet, ctx, id, v, dx, dy, px, py, unit) => {
+    if (ctx.canvas !== cv) return;
+    const T = ctx.getTransform(), d = cv.width / cam.w, sx = (T.a * px + T.c * py + T.e) / d, sy = (T.b * px + T.d * py + T.f) / d;
+    const [wx, wy] = cam.toWorld(sx, sy);
+    (cur ||= { s: cam.scale, f: [] }).f.push({ k: `${sheet}:${id}:${v}`, x: wx, y: wy, u: (unit * Math.hypot(T.a, T.b)) / d * (ctx.globalAlpha > 0 ? 1 : 0) });
+  });
+  let go = true;
+  const tick = () => { if (cur) frames.push(cur); cur = null; if (go) requestAnimationFrame(tick); };
+  requestAnimationFrame(tick);
+  const r = cv.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+  if (how === "wheel") {
+    for (let k = 0; k < 3; k++) { cv.dispatchEvent(new WheelEvent("wheel", { deltaY: -60, clientX: cx, clientY: cy, bubbles: true, cancelable: true })); await sleep(40); }
+  } else {
+    const ev = (type, id, dx) => cv.dispatchEvent(new PointerEvent(type, { pointerId: id, pointerType: "touch", isPrimary: id === 1, clientX: cx + dx, clientY: cy, bubbles: true, cancelable: true }));
+    ev("pointerdown", 1, -40); ev("pointerdown", 2, 40);
+    for (let k = 1; k <= 12; k++) { ev("pointermove", 1, -40 - 5 * k); ev("pointermove", 2, 40 + 5 * k); await sleep(35); }
+    ev("pointerup", 1, -100); ev("pointerup", 2, 100);
+  }
+  await sleep(ms);
+  go = false;
+  H.setProbe(null);
+  // follow each figure: the same kind nearest on the ground in the next frame, within a fifth of its size, unambiguous
+  let followed = 0;
+  const pairs = [];
+  for (let i = 1; i < frames.length; i++) {
+    const A0 = frames[i - 1], B0 = frames[i], by = new Map();
+    for (const f of A0.f) (by.get(f.k) || by.set(f.k, []).get(f.k)).push(f);
+    const sz = {}, sa = {};
+    B0.f.forEach((b, j) => {
+      let best = null, d1 = Infinity, d2 = Infinity;
+      for (const a of by.get(b.k) || []) { const d = Math.hypot(a.x - b.x, a.y - b.y); if (d < d1) { d2 = d1; d1 = d; best = a; } else if (d < d2) d2 = d; }
+      const tol = (0.2 * b.u) / B0.s;
+      if (!best || d1 > tol || d2 < 3 * d1 + 1e-9 && d2 < 2 * tol) return;
+      sa[j] = best.u; sz[j] = b.u; followed++;
+    });
+    pairs.push({ s: A0.s, sizes: sa }, { s: B0.s, sizes: sz });
+  }
+  const bad = [];
+  for (let i = 0; i < pairs.length; i += 2) for (const v of Rl.scaleContinuity([pairs[i], pairs[i + 1]])) bad.push({ frame: (i >> 1) + 1, s: +pairs[i + 1].s.toFixed(3), why: v.why, from: +v.from.toFixed(2), to: +v.to.toFixed(2) });
+  return { frames: frames.length, s0: s, s1: +cam.scale.toFixed(3), followed, nBad: bad.length, bad: bad.slice(0, 8), counts: frames.map((f) => [+f.s.toFixed(2), f.f.length]) };
 }

@@ -33,4 +33,9 @@ for (const a of road) {
   const ex = R.onLane(a, "highway");
   assert.equal(ex, ["car", "bus", "truck"].includes(a.class), `${a.id} expressway ${ex}`);
 }
+// scaleContinuity: sizes that follow the zoom (or hold, capped) pass; a step after the zoom stopped fails
+const zoom = [1, 1.1, 1.25, 1.4, 1.4, 1.4];
+assert.equal(R.scaleContinuity(zoom.map((s) => ({ s, sizes: { a: 10 * s, b: 8 } }))).length, 0);
+const lag = zoom.map((s, i) => ({ s, sizes: { a: 10 * (i < 4 ? Math.min(s, 1.25) : 1.4) } })); // held during the gesture, snaps after it
+assert.deepEqual(R.scaleContinuity(lag).map((v) => v.why), ["step at rest"]);
 console.log("rules ok");

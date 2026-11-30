@@ -280,6 +280,16 @@ CHECKS = [
                 ("until", "!!window.__RU", 240000)],
          expect="__RU.every((r) => r.offRoad === 0 && r.overSea === 0 && r.stampsOverSea === 0 && r.blurred === 0 && r.unexpected.length === 0) && __RU[0].kinds >= 15 && __RU[0].headwayCv > 0.5 && __RU[5].kinds >= 10"
                 " || (console.log(JSON.stringify(__RU.map((r) => ({ Rpx: r.Rpx, off: r.offRoad, sea: r.overSea, st: r.stampsOverSea, k: r.kinds, cv: r.headwayCv, u: r.unexpected, bl: r.blurred, at: [...r.offRoadAt, ...r.overSeaAt, ...r.stampsOverSeaAt].slice(0, 3) })))), false)"),
+    # figures follow the zoom frame by frame (core/rules.js scaleContinuity through web/dev/probe2d.js zoomCheck): a wheel
+    # zoom and a two-finger pinch, each figure followed from frame to frame at the 2.5D seam (the size every layer hands
+    # it), on the baked sprites and on the models (?twofive=1: forced on the headless software renderer); no size that
+    # steps while the zoom rests (owner 2026-11-30: figures kept their size through a pinch and snapped at its end)
+    *[dict(name=f"rules 2D: figure sizes follow a {how} zoom continuously ({path})", url=url, vp=vp, phone=phone,
+           steps=[("js", f"import('./dev/probe2d.js').then(async (m) => {{ const R = []; for (const s of [0.9, 3]) R.push(await m.zoomCheck({{ x: 4131, y: 1511, s, how: '{how}' }})); window.__ZC = R; }})"),
+                  ("until", "!!window.__ZC", 120000)],
+           expect="__ZC.every((r) => r.nBad === 0 && r.followed > 1000 && r.s1 > r.s0 * 1.3) || (console.log(JSON.stringify(__ZC.map((r) => ({ f: r.followed, n: r.nBad, s: [r.s0, r.s1], bad: r.bad })))), false)")
+      for how, path, url, vp, phone in [("wheel", "baked sprites", "", (1440, 900), False), ("pinch", "baked sprites, phone", "", (390, 844), True),
+                                        ("wheel", "models", "?twofive=1", (1440, 900), False)]],
     # seamless map (tools/sweep2d.py): the scene square's veil and streets fade out (no box edge), terrain stamps and
     # close-zoom animals stop growing past hex radius 90 px, the shallows round Hoàng Sa and the shelf have no hex outline,
     # the national view has no label on a label, and the country-zoom render stays fast (it was 1.6 s: a dangling else)

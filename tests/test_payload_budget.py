@@ -225,10 +225,13 @@ class PayloadBudget(unittest.TestCase):
         self.assertLess(payload().total, TOTAL, "everything served (data + assets) over budget")
 
     def test_unshipped_data_unused(self):
-        """The N1–N4 files left out of the site (pipeline/licences.py NOT_SHIPPED) only while no installed module reads them."""
-        idx = (WEB / "js/ext/index.js").read_text()
-        for m in ("flora", "nature", "livelihood", "sacred"):
-            self.assertNotIn(f'"./{m}/index.js"', idx, f"ext/{m} is installed: take its files out of NOT_SHIPPED")
+        """No page code asks for a file the build leaves out (pipeline/licences.py NOT_SHIPPED)."""
+        from pipeline.licences import NOT_SHIPPED
+
+        src = "\n".join(f.read_text() for f in (WEB / "js").rglob("*.js") if "vendor" not in f.parts)
+        for name in NOT_SHIPPED:
+            with self.subTest(file=name):
+                self.assertNotRegex(src, r"""(?:fetch|loadJSON|loadData)\(\s*[`"'](?:data/)?""" + re.escape(name.removesuffix(".json")) + r"""(?:\.json)?[`"']""")
 
     def test_lenses_split(self):
         """lenses.json (17 MB) stays out of the site: the build skips it, no page code asks for it; the split files are small."""

@@ -53,10 +53,7 @@ SKIP_DIRS = {"lens"}  # (build copies of lenses.json, one per lens)
 # tools/build.py leaves these out of the site: lenses.json (the page reads lenses_index.json + lens/), and the N1–N4
 # data files no page reads yet (their map layers are ROADMAP "N1–N4 rendering"; ~0.8 MB gz that would put the site over
 # its 7 MB payload budget, tests/test_payload_budget.py). They stay in the repo; a file leaves this set with its layer.
-NOT_SHIPPED = {"lenses.json", "flora.json", "livelihood.json", "livelihood_fishing.json", "nature_air.json",
-               "nature_fires.json", "nature_lights.json", "nature_quakes.json", "nature_reefs.json", "sacred.json",
-               "sacred_quotes.json", "sacred_relics.json", "sacred_rivers.json", "sacred_rivers_canal.json",
-               "sacred_rivers_stream.json"}
+NOT_SHIPPED = {"lenses.json"}
 KEY = re.compile(r"(^|_)sources?$")
 
 

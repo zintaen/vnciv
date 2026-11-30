@@ -2,8 +2,8 @@
 
     python3 tools/culture3d_rank.py            # prints the ranked table (Markdown) used in web/assets/game/ASSETS.md
 
-Rule: an item's score = 3 x drawn (1 when the game already draws the asset id today: world.js, ride.js,
-vehicles_v.js, street/mix.js) + 2 x seen (1 when the sim spawns it or every street / village / water scene shows it: vehmix.json
+Rule: an item's score = 3 x drawn (1 when the game already draws the asset id today: world.js and its
+systems, ride.js, vehicles_v.js, street/mix.js) + 2 x seen (1 when the sim spawns it or every street / village / water scene shows it: vehmix.json
 shares, transit.json modes, livelihood.json kits) + log2(1 + hits), hits = the number of records in
 web/data/game/culture.json, regions.json, livelihood.json, transit.json and vehmix.json whose text contains one of
 the item's Vietnamese keywords (case-insensitive). Ties keep the list order. Models are made in rank order."""
@@ -16,7 +16,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 DATA = ["web/data/game/culture.json", "web/data/regions.json", "web/data/livelihood.json", "web/data/transit.json",
         "web/data/vehmix.json"]
 CODE = ["web/js/ext/game/world.js", "web/js/ext/game/ride.js", "web/js/ext/game/vehicles_v.js",
-        "web/js/ext/street/mix.js"]
+        "web/js/ext/street/mix.js"] + sorted(str(p.relative_to(ROOT)) for p in (ROOT / "web/js/ext/game/systems").glob("*.js"))  # (world.js's systems)
 # the kit ids an item replaces (when not its own id); veh_<id> is drawn when world.js lists "<id>" in VEH
 KIT = {"pho_stall": ["stools_set", "stool_plastic"], "xe_banh_mi": ["stall_cart"], "market_stall": ["stall_cart"],
        "train_se": [], "metro_car": [], "co": [], "quat": [], "cay_da": ["banyan_landmark"]}

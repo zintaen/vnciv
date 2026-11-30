@@ -225,7 +225,7 @@ export function rideWays() {
 }
 
 /** A z9 tile's houses less those whose footprint (a circle of size·√½ m) touches a drawn way: the tile's roads
- *  ([14, 10, 8] m by attr, stream.js LINE) and rails (4.5 m), tunnels excepted, and the ride ways `ways`
+ *  ([14, 10, 8] m by attr, systems/tile-lines.js LINE) and rails (4.5 m), tunnels excepted, and the ride ways `ways`
  *  ([half-width m, path map units…]). Houses are one OSM / Microsoft building per 25 m square; the drawn ways are wider
  *  than the mapped roads, so a roadside house would stand on the strip. nbrs: the neighbour tiles' lines [{dx, dy, lines}]
  *  (neighbourLines). → houses {x, y, size, angle} (a filtered copy). */

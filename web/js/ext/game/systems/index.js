@@ -17,3 +17,8 @@ import "./start.js";
 import "./traffic.js";
 import "./vessels.js";
 import "./walkers.js";
+import "./tile-ground.js";
+import "./tile-houses.js";
+import "./tile-life.js";
+import "./tile-lines.js";
+import "./tile-trees.js";

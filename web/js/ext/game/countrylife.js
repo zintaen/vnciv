@@ -370,10 +370,11 @@ export function planTile(t, env, { ms = Date.now(), phone = false, near = null }
   }
   return { items, blocked: B, region: regionAt(heightIn(t, S / 2, S / 2)) };
 }
-/** The hull's centre, bow, stern and beams (kit size, map units, heading yaw from +y) are all on water. */
+/** The whole hull (kit size, map units, heading yaw from +y) is on water: its keel line and both beams. */
 export function hullAfloat(env, model, x, y, yaw, waterAt) {
   const sz = sizeOf(env, model), l = sz.l / 2 / M, w = sz.w / 2 / M, s = Math.sin(yaw), c = Math.cos(yaw);
-  return waterAt(x, y) && waterAt(x + s * l, y + c * l) && waterAt(x - s * l, y - c * l) && waterAt(x + c * w, y - s * w) && waterAt(x - c * w, y + s * w);
+  for (let u = -1; u <= 1; u += 0.25) for (let v = -1; v <= 1; v++) if (!waterAt(x + s * u * l + c * v * w, y + c * u * l - s * v * w)) return false; // (bow to stern every quarter, both beams)
+  return true;
 }
 function allWater(B, x, y, r) { // every cell under the circle is water (a hull fully afloat)
   const i0 = Math.floor((x - r) / RES), i1 = Math.floor((x + r) / RES), j0 = Math.floor((y - r) / RES), j1 = Math.floor((y + r) / RES);

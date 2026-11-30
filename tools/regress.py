@@ -191,6 +191,8 @@ OVERLAP_STATES = [  # (name, link, js run after the load)
     # phase I (app/layout.js): History under the chips with a replay bar, the rice card and the checklist in play
     ("history+merger", "", "document.querySelector('#turn .tl-hist-btn').click(); __app.timeline.replay.merger({home: true})"),
     ("rice+history+guide", "#lens=density", "__app.living.setMonth(8); __app.guide.checklist(); document.querySelector('#turn .tl-hist-btn').click()"),
+    # P1 (ext/home): "Hôm nay ở quê bạn", the later visits' one card, in the checklist's slot (bl)
+    ("home today+rice+history", "#lens=density", "localStorage.setItem('vnciv-home', JSON.stringify({p: 'LCA', asked: 1})); __app.homeToday.show(); __app.living.setMonth(8); document.querySelector('#turn .tl-hist-btn').click()"),
     # phase W: a species card (top-left slot) with a province open and the season calendar
     ("wildlife card+province+seasons", "#state=HN&layers=wildlife&an=when", WILD_CARD),
 ]
@@ -639,6 +641,14 @@ CHECKS = [
                 ("save", "first", "!!__game.me.userData.char"), ("js", "window.__allow = true; __game.live.init().then((ok) => { window.__ok = ok; })"), ("until", "window.__ok !== undefined"),
                 ("js", "__game.setLook(__game.lookCode())"), ("until", "!!__game.me.userData.char", 30000), ("save", "then", "[__ok, !!__game.me.userData.char]"), ("js", "__game.exit()"), ("wait", 800)],
          expect="S.first === false && S.then.join() === 'true,true' || (console.log(JSON.stringify(S)), false)"),
+    # --- P1 "Hôm nay ở quê bạn" (ext/home: the welcome card's home) ---
+    dict(name="home (P1): today in the home province (lunar date, rằm / mùng 1, weather or its stale note, Vietnam time labelled), no opener of its own; ✕ hides it until tomorrow",
+         url="?lang=en", init="localStorage.setItem('vnciv-home', JSON.stringify({p: 'LCA', asked: 1}))",
+         steps=[("settle",), ("js", "__app.homeToday.show()"), ("until", "!!document.querySelector('.hm-card .hm-fly')"),
+                ("save", "t", "document.querySelector('.hm-card').textContent"), ("save", "opens", "document.querySelectorAll('.hm-card [data-opens]').length"),
+                ("click", ".hm-card .hm-x"), ("save", "after", "[!!document.querySelector('.hm-card'), JSON.parse(localStorage.getItem('vnciv-home')).hid.length]")],
+         expect="/Lào Cai/.test(S.t) && /lunar month/.test(S.t) && /Rằm/.test(S.t) && /Vietnam time/.test(S.t) && /(°C|No fresh weather)/.test(S.t) && S.opens === 0"
+                " && S.after.join() === 'false,10' || (console.log(JSON.stringify(S)), false)"),
     # --- one feature, one opener (Anh, 2026-11-30) ---
     dict(name="one opener: desktop, each data-opens value on at most one visible control; the removed second openers stay gone", url="?lang=en",
          steps=one_opener_steps(), expect=ONE_EXPECT),

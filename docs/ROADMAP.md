@@ -75,9 +75,9 @@ Status as of 2026-11-29, read from `git log origin/main` and the `wt/*` branches
 | C13 group guide mode | 🎮 | planned | G4b parties, core |
 | C14 street/house detail everywhere | 🎮 | planned | core roads + split |
 | C15 phone memory < 250 MB, fast 4G entry | 🎮 | planned | core roads + split |
-| P1 "Hôm nay ở quê bạn" | welcome card | planned | core clock |
-| P2 memory map (places lived/visited, 2025 commune mapping) | 📔 Sổ tay | in branch `wt/notebook` | core places |
-| P3 living postcards (view-only links) | 📔 Sổ tay | in branch `wt/notebook` | — |
+| P1 "Hôm nay ở quê bạn" | welcome card | merged | core clock |
+| P2 memory map (places lived/visited, 2025 commune mapping) | 📔 Sổ tay | merged | core places |
+| P3 living postcards (view-only links) | 📔 Sổ tay | merged | — |
 | P4 locals remember you | 🎮 | planned | — |
 | P5 own photos (EXIF on-device) | 📔 Sổ tay | in branch `wt/notebook` | — |
 | Food passport | 📔 Sổ tay | in branch `wt/notebook` | — |

@@ -38,7 +38,7 @@ export const travel = {
     try { await this.tripGo(o); } finally { this.riding = false; }
   },
   async tripGo(o) {
-    this.party?.trip(o); // G4b hook: the leader's party is asked to join
+    this.hooks("trip", o); // G4b hook: the leader's party is asked to join (features/party.js)
     this.closeDialog(); this.closeCard(); this.live.talking?.close();
     const app = this.app, mode = o.leg.mode;
     this.keys.clear(); // (no keyup arrives while away)
@@ -122,7 +122,7 @@ export const travel = {
     const car = this.live.car;
     if (!car || !o?.path?.length || this.busy()) return;
     if (VKINDS[car.st.kind].bike && isExpressway(o.leg)) { this.toast(t("Motorbikes may not use expressways")); return; }
-    this.party?.trip(o);
+    this.hooks("trip", o);
     this.closeDialog(); this.closeCard(); this.live.talking?.close(); this.keys.clear();
     let CR = null;
     this.arriving = true; // (busy from here: no second trip while the cruise module loads)

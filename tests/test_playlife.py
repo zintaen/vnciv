@@ -62,9 +62,9 @@ class PlaylifeHooks(unittest.TestCase):
             self.assertNotIn("gm-actions", src, f.name)
 
     def test_mode_hooks(self):
-        m = (GAME / "mode.js").read_text()
-        for hook in ('import("./life/index.js")', "this.life.near(best", "if (it.use) return it.use()", "if (this.inside) return this.inside.update(dt)",
-                     "if (this.inside) return this.inside.draw()", "this.party?.pick?.(it)", "this.life?.dispose()"):
+        m = "\n".join(p.read_text() for p in [GAME / "mode.js", *sorted((GAME / "features").glob("*.js"))])  # (mode.js and its features)
+        for hook in ('import("../life/index.js")', "S.life.near(best", "if (it.use) return it.use()", "if (this.inside) return this.inside.update(dt)",
+                     "if (this.inside) return this.inside.draw()", "S.party?.pick?.(it)", "S.life?.dispose()"):
             self.assertIn(hook, m)
 
     def test_sacred_rooms_walk_only(self):

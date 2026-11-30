@@ -19,6 +19,8 @@ import { loadRoads } from "../../core/roads.js";
 import { worldAt, loadClockDocs, vnHour, rainLevel, freshWeather, STAGE_COLOR, vnParts, now as clockNow } from "../../core/clock.js";
 import { travel } from "./mode/travel.js";
 import { injectCss } from "./mode/css.js";
+import { registered } from "./registry.js";
+import "./features/index.js"; // the mode's features (features/*.js): their hooks run at the call sites below (Session hooks / answer)
 /** A turn of the event loop in idle time (≤ 250 ms away): between a phone's build stages V8 gets to collect the last
  *  stage's garbage (a setTimeout(0) turn left it no idle time). */
 // The shader programs outlive a scene: the next scene's materials ask for the same few dozen (three compiles a program
@@ -94,15 +96,16 @@ class Session {
         <button type="button" class="gm-btn gm-exit" data-act="exit" data-opens="game-exit" title="${esc(t("Back to the atlas (Esc)"))}">← ${esc(t("Atlas"))}</button>
         <div class="gm-title"><span class="gm-tag">${esc(t("Game"))}</span> <b>${esc(t("Role-play"))}</b> · <span class="gm-city"></span></div>
         <span class="gm-online" aria-live="polite"></span>
-        <div class="gm-actions">
-          <button type="button" class="gm-btn" data-act="passport" data-opens="game-passport" title="${esc(t("Passport (P)"))}">🛂 <span>${esc(t("Passport"))}</span></button>
-          <button type="button" class="gm-btn" data-act="travel" data-opens="game-travel" title="${esc(t("Travel to another city (T)"))}">🚆 <span>${esc(t("Travel"))}</span></button>
-          <button type="button" class="gm-btn" data-act="journal" data-opens="notebook" title="${esc(t("My notebook (J)"))}">📔 <span>${esc(t("Notebook"))}</span></button>
-          <button type="button" class="gm-btn" data-act="photo" title="${esc(t("Take a photo (C)"))}" aria-label="${esc(t("Take a photo"))}">📸</button>
-          <button type="button" class="gm-btn" data-act="char" data-opens="game-char" title="${esc(t("Your character"))}">🧑 <span>${esc(t("Character"))}</span></button>
-          <button type="button" class="gm-btn" data-act="account" data-opens="game-account" title="${esc(t("Account (optional)"))}">🔑 <span>${esc(t("Account"))}</span></button>
-          <button type="button" class="gm-btn" data-act="sound" data-sound-switch title="${esc(t("Ambient sound (off by default)"))}" aria-label="${esc(t("Ambient sound"))}" aria-pressed="false">🔇</button>
-          <button type="button" class="gm-btn" data-act="settings" data-opens="game-settings" title="${esc(t("Settings: graphics"))}" aria-label="${esc(t("Settings"))}">⚙️</button>
+        <div class="gm-actions">${[ // the top bar's buttons by order; a feature's own (features/*.js button) sits at its order among them
+          [10, `<button type="button" class="gm-btn" data-act="passport" data-opens="game-passport" title="${esc(t("Passport (P)"))}">🛂 <span>${esc(t("Passport"))}</span></button>`],
+          [20, `<button type="button" class="gm-btn" data-act="travel" data-opens="game-travel" title="${esc(t("Travel to another city (T)"))}">🚆 <span>${esc(t("Travel"))}</span></button>`],
+          [30, `<button type="button" class="gm-btn" data-act="journal" data-opens="notebook" title="${esc(t("My notebook (J)"))}">📔 <span>${esc(t("Notebook"))}</span></button>`],
+          [50, `<button type="button" class="gm-btn" data-act="char" data-opens="game-char" title="${esc(t("Your character"))}">🧑 <span>${esc(t("Character"))}</span></button>`],
+          [60, `<button type="button" class="gm-btn" data-act="account" data-opens="game-account" title="${esc(t("Account (optional)"))}">🔑 <span>${esc(t("Account"))}</span></button>`],
+          [70, `<button type="button" class="gm-btn" data-act="sound" data-sound-switch title="${esc(t("Ambient sound (off by default)"))}" aria-label="${esc(t("Ambient sound"))}" aria-pressed="false">🔇</button>`],
+          [80, `<button type="button" class="gm-btn" data-act="settings" data-opens="game-settings" title="${esc(t("Settings: graphics"))}" aria-label="${esc(t("Settings"))}">⚙️</button>`],
+          ...registered("feature").filter((f) => f.button).map((f) => [f.order, f.button(this)]),
+        ].sort((a, b) => a[0] - b[0]).map((b) => `\n          ${b[1]}`).join("")}
         </div>
       </div>
       <button type="button" class="gm-btn gm-prompt" data-act="use" hidden></button>
@@ -134,18 +137,12 @@ class Session {
     el.classList.toggle("gm-touch", matchMedia("(pointer: coarse)").matches);
     if (this.phone) this.dist = 15;
     this.bind();
-    // --- G3 hook: quests, achievements, province teams, shared events, share cards (./play.js) ---
-    import("./play.js").then((m) => { if (S === this) this.play = m.attach(this); }).catch((err) => console.warn("game: play.js", err));
-    // --- G4b hook: co-op parties + mini map (./party.js); "Hỏi thêm" in use() ---
-    import("./party.js").then((m) => { if (S === this) this.party = m.attach(this); }).catch((err) => console.warn("game: party.js", err));
+    this.hooks("open"); // (features: G3 quests and events, features/play.js; G4b parties, features/party.js)
     // --- G5d: locals, traffic and vehicles (./live.js), culture topics (G5e), the travel journal (./journal.js) ---
     this.live = createLive(this);
     this.loadSound(); // (16 kB, so the speaker's click finds it ready and starts audio inside that click: iOS; a saved "on" still waits for a press)
     this.live.init(this.lookCode()); // (enter() swaps in the rigged figure once it has loaded; the player's own LOD0 first)
-    import("./npc/culture-topics.js").then((m) => { if (S === this) this.uninstallCulture = m.installCultureTopics(m.loadCulture()); }).catch((err) => console.warn("game: culture", err));
-    import("./journal.js").then((m) => { if (S !== this) return; this.journal = m.attach(this); const st = document.createElement("style"); st.textContent = m.CSS; this.el.appendChild(st); }).catch((err) => console.warn("game: journal.js", err));
-    // --- playlife hook: interiors, seasonal activities, locals remember you (./life/index.js; prompts only, no menu) ---
-    import("./life/index.js").then((m) => { if (S === this) this.life = m.attach(this); }).catch((err) => console.warn("game: life", err));
+    this.hooks("live"); // (features: culture topics, the travel journal, playlife: features/culture.js, journal.js, life.js)
     this.app.motion?.pause?.(true, "game");
     this.esc = this.app.ui?.esc?.register?.({ id: "game", isOpen: () => !!S, close: () => this.back(), el });
     this.esc?.opened?.();
@@ -217,7 +214,7 @@ class Session {
   entry(id) { return this.man?.cities.find((c) => c.id === id) || null; }
   /** Open scene id (G2's archive or the JSON served with the site, cities.js). → true when it is shown. */
   async enter(id, how = {}) { // how (G5d): {arrive: {x, y (map units), yaw}} the end of a trip; {car: kind} still riding
-    this.life?.leave(); // (playlife: out of a building first)
+    this.hooks("entering", id); // (features/life.js: out of a building first)
     this.$(".gm-loading").hidden = !!this.world; // (G5d: only the first entry has a loading screen; later ones cross-fade)
     if (this.world) this.el.classList.add("gm-xfade");
     // phone (and the plain graphics tier): the old scene is let go before the new one loads and is built (never two
@@ -287,7 +284,7 @@ class Session {
     this.stateIdx = this.app.data.states.findIndex((s) => s.abbr === C.state_abbr);
     this.save.city = id; this.save.pos = null; this.keepPos();
     if (L.stamp(this.save, `city:${id}`)) this.toast(`🛂 ${t("Stamped: {place}", { place: this.cityName() })}`);
-    this.play?.entered(id, this.via); // G3 hook (via: the travel leg of a trip, else a switch)
+    this.hooks("entered", id); // (features/play.js: the travel leg of a trip, else a switch)
     L.saveSave(globalThis.localStorage, this.save);
     this.$(".gm-city").textContent = this.cityName();
     this._occ = undefined; // the note line is rewritten: occupiedHere() adds the country layer's note again if needed
@@ -302,7 +299,7 @@ class Session {
     this.$(".gm-loading").hidden = true;
     requestAnimationFrame(() => this.el.classList.remove("gm-xfade"));
     this.cityCard();
-    import("./myphotos.js").then((m) => m.hang(this, C)).catch((err) => console.warn("game: myphotos.js", err)); // P5: the reader's own photos taken here (this device only)
+    this.hooks("shown", C); // (features/myphotos.js)
     this.room?.close(); this.room = null;
     this.connect();
     this.kick();
@@ -347,7 +344,6 @@ class Session {
       else if (a === "passport") this.passport();
       else if (a === "travel") this.travelDialog();
       else if (a === "journal") this.notebook();
-      else if (a === "photo") this.journal?.photoMode();
       else if (a === "ff" && this.cruise) { this.cruise.c.ff = !this.cruise.c.ff; this.toast(this.cruise.c.ff ? t("Fast-forward on") : t("Fast-forward off: real speed")); }
       else if (a === "char") this.charDialog(false);
       else if (a === "account") this.accountDialog();
@@ -357,6 +353,7 @@ class Session {
       else if (a === "greets") this.toggleGreets();
       else if (a === "close-card") this.closeCard();
       else if (a === "close-dialog") this.closeDialog();
+      else this.answer("act", a); // (a feature's button: features/*.js act)
     });
     this.onKey = (e) => {
       if (S !== this) return;
@@ -370,7 +367,7 @@ class Session {
         if (k === "p") { this.passport(); return; }
         if (k === "t") { this.travelDialog(); return; }
         if (k === "j") { this.notebook(); return; }
-        if (k === "c") { this.journal?.photoMode(); return; }
+        if (this.answer("key", k)) return; // (a feature's key: features/*.js key)
         if (k === "f" && this.cruise) { this.cruise.c.ff = !this.cruise.c.ff; this.toast(this.cruise.c.ff ? t("Fast-forward on") : t("Fast-forward off: real speed")); return; }
         if (/^[1-8]$/.test(k)) { this.emote(+k - 1); return; }
       }
@@ -639,7 +636,7 @@ class Session {
       }
     }
     // G5d: on a vehicle E gets off; on foot a parked motorbike or car within 3 m can be ridden
-    if (this.life) best = this.life.near(best, this.px, this.py); // (playlife: a door, else a seasonal activity)
+    for (const f of registered("feature")) if (f.near) best = f.near(this, best); // (features/life.js: a door, else a seasonal activity)
     if (this.live.car) best = { kind: "getoff" };
     else if (!best) { const p = this.live.nearVehicle(this.px, this.py); if (p) best = { kind: "vehicle", p, x: p.x, y: p.y }; }
     if (!best) best = L.nearest(this.world.walkers(now), this.px, this.py, 4);
@@ -678,7 +675,7 @@ class Session {
     if (it.kind === "local" && this.live.talking?.i !== it.i) { // G5b: the local's persona and dialogue (G5e culture topics), the local stops and talks
       const D = { states: this.app.data.states, raw: this.app.w.raw, grid: this.app.w.grid, sources: this.app.data.sources };
       const p = await this.live.talkTo(it, { D, onAction: (a) => this.npcAction(a) }).catch((e) => { console.warn("game: talk", e); return null; });
-      if (p) { this.closeCard(); this.journal?.met(p); return; }
+      if (p) { this.closeCard(); this.hooks("met", p); return; }
     }
     const C = this.C;
     const osm = { label: "OpenStreetMap", url: "https://www.openstreetmap.org/copyright" };
@@ -705,12 +702,11 @@ class Session {
       rows.push(...(await this.lines({ kind: "commuter" })));
     }
     this.card(title, sub, rows);
-    if (it.kind === "landmark") this.party?.pick?.(it); // (C13 guide mode: the leader's next stop)
-    if (it.kind === "local") import("./ask.js").then((m) => m.offer(this)).catch(() => {}); // G4b hook: "Hỏi thêm" (off until enabled)
+    this.hooks("used", it); // (features: party.js the guide's next stop, ask.js "Hỏi thêm")
   }
   /** A dialogue follow-up: note it in the travel journal (G5e). */
   npcAction(a) {
-    if (a?.type === "journal") this.journal?.add(a.entry);
+    this.hooks("npcAction", a); // (features/journal.js)
   }
   /** The speed chip while driving: km/h and the road's limit (Circular 38/2024/TT-BGTVT, drive/roads.js). */
   speedHud(st) {
@@ -951,14 +947,14 @@ class Session {
     this.cellOff = [(C.map.x - cx) * M_UNIT, (cy - C.map.y) * M_UNIT];
     this.room = net.presence(net.cellOf(C.map.x, C.map.y), () => ({ name: c().name, home: c().home, look: c().look }), { // (G4b hook: the 4th argument, a party's shard)
       state: (s) => { this.netState = s; this.hud(); },
-      welcome: (m) => { this.myId = m.id; this.inRoom = m.n; m.peers.forEach((p) => this.addPeer(p)); this.hud(); this.lastPos = ""; this.party?.welcome(m); }, // G4b hook
+      welcome: (m) => { this.myId = m.id; this.inRoom = m.n; m.peers.forEach((p) => this.addPeer(p)); this.hud(); this.lastPos = ""; this.hooks("welcome", m); }, // G4b hook (features/party.js)
       join: (m) => { this.inRoom = m.n; this.addPeer(m.p); this.hud(); },
       leave: (m) => { this.inRoom = m.n; this.dropPeer(m.id); this.hud(); },
       pos: (m) => { const p = this.peers.get(m.id); if (p) { Object.assign(p, { x: m.x - this.cellOff[0], y: m.y - this.cellOff[1], r: m.r, seen: Date.now() }); if (!p.placed) { p.cx = p.x; p.cy = p.y; p.placed = true; } } },
       emote: (m) => this.bubble(m.id, EMOTES[m.e]),
-      events: (m) => this.play?.events(m), // G3 hook: the room's shared events
+      events: (m) => this.hooks("events", m), // G3 hook: the room's shared events (features/play.js)
       greet: (m) => { const p = this.peers.get(m.id); this.bubble(m.id, t(GREETS[m.g])); if (p) this.toast(`${p.name} (${this.provinceName(p.home)}): ${t(GREETS[m.g])}`); },
-    }, () => this.party?.query(id)); // G4b hook
+    }, () => this.answer("query", id)); // G4b hook (features/party.js)
   }
   addPeer(p) {
     if (!this.world || p.id === this.myId) return;
@@ -1006,7 +1002,7 @@ class Session {
 
   // --- leaving -----------------------------------------------------------------------------------------------------------
   back() { // Esc: the topmost thing first
-    if (this.journal?.photoOn) return this.journal.photoMode(false);
+    if (this.answer("back")) return; // (features/journal.js: photo mode)
     if (!this.$(".gm-greets").hidden) return this.toggleGreets(false);
     if (this.dialogOpen() && this.canClose()) return this.closeDialog();
     if (!this.$(".gm-card").hidden) return this.closeCard();
@@ -1014,6 +1010,17 @@ class Session {
     this.exit();
   }
   focus() { this.canvas?.focus({ preventScroll: true }); }
+
+  // --- features (features/*.js register("feature", {id, order, …hooks}); each hook gets this session first) ---------------
+  // open (start, before the locals) · live (start, after them) · entering(id) · entered(id) · shown(C) (the scene's first
+  // frame is ready) · near(best) → best · met(persona) · used(item) (after its card) · npcAction(a) · welcome(m) ·
+  // events(m) · query(id) → a room's shard · trip(o) · button() → html at its order (passport 10, travel 20, notebook 30,
+  // character 50, account 60, sound 70, settings 80) · act(a) / key(k) / back() → true when handled · exit (before the
+  // world goes) · exited (after the layer is gone)
+  /** Run every feature's hook `name`, by order. */
+  hooks(name, ...a) { for (const f of registered("feature")) f[name]?.(this, ...a); }
+  /** The first feature's answer to hook `name` that is not undefined (a key, a button or Esc handled → true; a value). */
+  answer(name, ...a) { for (const f of registered("feature")) { const r = f[name]?.(this, ...a); if (r !== undefined) return r; } }
   exit() {
     if (S !== this) return;
     S = null;
@@ -1038,14 +1045,13 @@ class Session {
     // left by the button or Esc: drop our history entry first (its popstate re-applies the link's older view, then we place)
     if (this.guard && !this.popped) { addEventListener("popstate", place, { once: true }); history.back(); } else place();
     this.rideDone?.(null); // (a ride under way ends without arriving)
-    this.live?.drop(); this.uninstallCulture?.(); this.life?.dispose();
+    this.live?.drop(); this.hooks("exit"); // (features: culture.js, life.js)
     this.stream?.dispose(); this.stream = null;
     const rr = this.world?.renderer;
     this.look?.dispose(); this.world?.dispose(true); rr?.dispose(); // (the renderer is the session's, G5d)
     this.el.remove();
     for (const n of this.inert || []) n.inert = false;
-    this.play?.detach(); // G3 hook
-    this.party?.detach(); // G4b hook
+    this.hooks("exited"); // G3, G4b hooks (features/play.js, party.js)
     this.esc?.remove?.();
     app.motion?.pause?.(false, "game");
     app.requestDraw?.();

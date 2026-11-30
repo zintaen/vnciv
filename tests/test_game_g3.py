@@ -74,9 +74,9 @@ class G3Data(unittest.TestCase):
             self.assertIn(json.dumps(json.loads(f'"{k}"'), ensure_ascii=False) + ":", vi, k)
 
     def test_mode_hooks_and_lazy(self):
-        mode = "\n".join(p.read_text() for p in [GAME / "mode.js", *sorted((GAME / "mode").glob("*.js"))])  # (mode.js and its split-out parts)
-        self.assertIn('import("./play.js")', mode)
-        for hook in ("this.play?.entered(id, this.via)", "this.via = o.leg.id", "this.play?.events(m)", "this.play?.detach()"):
+        mode = "\n".join(p.read_text() for p in [GAME / "mode.js", *sorted((GAME / "mode").glob("*.js")), *sorted((GAME / "features").glob("*.js"))])  # (mode.js, its split-out parts and its features)
+        self.assertIn('import("../play.js")', mode)
+        for hook in ("S.play?.entered(id, S.via)", "this.via = o.leg.id", "S.play?.events(m)", "S.play?.detach()"):
             self.assertIn(hook, mode)
         self.assertNotRegex((GAME / "index.js").read_text(), r'^import .*(play|quests|cards|events)\.js', "lazy")
         # the pure modules stay importable by the Worker: no DOM or i18n imports

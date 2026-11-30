@@ -249,14 +249,15 @@ export function createStream(world, o) {
     busy = true;
     try {
       await attribution;
-      if (how === "walk" && !clP) loadLife().then(again); // (the tiles near are built again with their life once it is in)
+      const [plx, ply] = F.toL((mx - frame.x) * M, (frame.y - my) * M), deep = half && Math.max(Math.abs(plx), Math.abs(ply)) < half + 560 - (LD ? LD.lifeR : phone ? 900 : 3000); // (divworld: the life zone wholly under the diorama: none planned)
+      if (how === "walk" && !clP && !deep) loadLife().then(again); // (the tiles near are built again with their life once it is in)
       const R = ringFor(phone, how), sel = K.select(mx, my, R), want = new Set(sel.map(({ z, x, y }) => `${z}/${x}/${y}`));
       // queued tiles no longer selected (the player moved on, a scene switch) are not built: their decoded data goes
       for (let i = queue.length - 1; i >= 0; i--) if (!want.has(queue[i].key)) queue.splice(i, 1);
       await Promise.all(sel.map(async ({ z, x, y, d }) => {
         const key = `${z}/${x}/${y}`, trees = z === 9 && d < R.treeRange, houses = z === 9 && d < R.houseRange;
         const have = [...tiles.values()].find((v) => v.key === key && v.died == null && !v.stale);
-        const lr = lifeR() / M, life = houses && lr > 0 && d < lr; // (divworld: the tile holds the player's life zone)
+        const lr = lifeR() / M, life = houses && lr > 0 && d < lr && !deep; // (divworld: the tile holds the player's life zone)
         const moved = life && (!have?.near || Math.hypot(mx - have.near[0], my - have.near[1]) > lr / 2);
         if (have && (have.trees || !trees) && !moved) return;
         const qd = queue.find((q) => q.key === key);

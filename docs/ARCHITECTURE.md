@@ -27,7 +27,7 @@ web/js/core/              world core: roads, sim, clock, places, util (in branch
 | Layer | Where | Notes |
 |---|---|---|
 | Source registry | `pipeline/sources*.py` (`SOURCES = [dict(id, title, publisher, homepage, license, …, files)]`) | Auto-loaded; feeds the Sources tab (`web/data/sources.json`) |
-| Builders | `pipeline/build/*.py`, order in `pipeline/build/__init__.py`; `ext_*` run after `places`, before `timeline`/`catalog` | Each writes its own `web/data/<file>.json`; selection rules published as text in the file |
+| Builders | `pipeline/build/*.py`, order in `pipeline/build/__init__.py`; `ext_*` run after `places`, before `indicators`/`catalog` | Each writes its own `web/data/<file>.json`; selection rules published as text in the file |
 | Statistics | `data/stats/` tidy CSVs parsed from NSO publications (`pipeline/nso/`) | Committed, so rebuilds don't need NSO servers |
 | Live data | `pipeline/live/` + `.github/workflows/weather.yml` (cron 3 h) | Client falls back to safe defaults when stale |
 | Freshness | `.github/workflows/freshness.yml` (weekly) | Opens an issue per newer source; see DATA_REFRESH |

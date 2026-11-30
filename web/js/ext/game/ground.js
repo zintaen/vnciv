@@ -38,7 +38,7 @@ vec3 paint(vec3 base) {
   vec2 e = abs(fract(p / 190.0) - 0.5) * 190.0; float canal = smoothstep(93.0, 94.2, max(e.x, e.y));
   // slopes: contour terraces (bands of ~1.6 m height), segments along each band
   float band = vWP.y / 1.6, bf = fract(band) , seg = gh(vec2(floor(band), floor(dot(p, vec2(0.7, 0.7)) / 30.0)));
-  float terr = smoothstep(0.06, 0.12, slope), tb = 1.0 - smoothstep(0.0, 0.14, min(bf, 1.0 - bf) * 1.6);
+  float terr = smoothstep(0.015, 0.05, slope), tb = 1.0 - smoothstep(0.0, 0.14, min(bf, 1.0 - bf) * 1.6);
   h = mix(h, seg, terr); bund = mix(bund, tb, terr); canal *= 1.0 - terr;
   vec3 water = vec3(0.55, 0.68, 0.72), bundC = vec3(0.36, 0.45, 0.22);
   vec3 rice = base * (0.82 + 0.36 * h);

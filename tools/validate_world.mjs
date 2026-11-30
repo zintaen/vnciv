@@ -290,7 +290,13 @@ async function countryLife(list, linesOf, legs, squares) {
       let house = 0;
       if (it.house == null) for (const [hx, hy, hr, k] of hsx) if ( Math.abs(hx - X) < hr + r + 1 && Math.abs(hy - Y) < hr + r + 1) house = Math.max(house, hr + r - Math.hypot(hx - X, hy - Y));
       if (it.cat === "land") o.land++;
-      for (const v of RL.check({ id: it.id, cat: it.cat, road, water: river, wet: wetCls || river > TOL, house, month: mon })) bad(v.rule, it, X, Y, v.depth);
+      // ground contact: its base against the drawn terrain under it (the mesh's own triangles, computed here apart
+      // from the planner): flora, structures and houses against the lowest ground under their footprint, the rest the centre's
+      const tri = (x, y) => { const G = t.G, c = G / (s9 * M), fx = Math.min(Math.max(x * c, 0), G - 1e-6), fy = Math.min(Math.max(y * c, 0), G - 1e-6), i = Math.floor(fx), j = Math.floor(fy), u = fx - i, v = fy - j, P = G + 1, h = t.h;
+        const A = h[j * P + i], B = h[j * P + i + 1], C = h[(j + 1) * P + i], D = h[(j + 1) * P + i + 1]; return (u + v <= 1 ? A + u * (B - A) + v * (C - A) : D + (1 - u) * (C - D) + (1 - v) * (B - D)) / 10; };
+      const foot = /^(flora|structure|building)\./.test(it.id) ? [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].map(([a, b]) => tri(it.x + (a * it.r) / 2, it.y + (b * it.r) / 2)) : [tri(it.x, it.y)];
+      const ground = it.cat === "road" ? null : it.z - Math.max(Math.min(...foot), it.cat === "water" ? 0 : -Infinity);
+      for (const v of RL.check({ id: it.id, cat: it.cat, road, water: river, wet: wetCls || river > TOL, house, month: mon, ground, fly: it.fly })) bad(v.rule, it, X, Y, v.depth);
     }
     }
     // the sea around: the finest archive tile's land use (as the 3D's built tiles), then every hull's points checked on a

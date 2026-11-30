@@ -72,7 +72,7 @@ class ValidateWorld(unittest.TestCase):
         life = (self.res.get("country") or {}).get("life")
         if not life:
             self.skipTest("no local country archive")
-        rules = ["offCarriageway", "offBuildings", "landOnLand", "vesselOnWater", "inSeason"]
+        rules = ["offCarriageway", "offBuildings", "landOnLand", "vesselOnWater", "inSeason", "laneOk", "groundContact"]
         self.assertEqual({k: life[k] for k in rules}, dict.fromkeys(rules, 0), life.get("worst"))
         self.assertGreater(life["kinds"], 80)
         self.assertGreater(life["sea"], 100)

@@ -672,9 +672,11 @@ CHECKS = [
 
 def serve_if_needed():
     global BASE
-    try:
-        urllib.request.urlopen(BASE, timeout=2)
-        return
+    try:  # a server that answers is used only when it serves this checkout's web/ (another worktree's server on the
+        # same port tested the wrong code: a "failure" of a check that this tree passes)
+        if urllib.request.urlopen(BASE + "js/ext/index.js", timeout=5).read() == (WEB / "js/ext/index.js").read_bytes():
+            return
+        print("the server at", BASE, "serves another tree; serving this one")
     except OSError:
         pass
     BASE = slow_base()  # with nothing slowed it is a plain static server

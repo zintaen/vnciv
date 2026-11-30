@@ -243,12 +243,16 @@ export function frameOf(city) {
     [tx, ty] = P(0, 0);
     a = (e[0] - w[0]) / (2 * h); c = (e[1] - w[1]) / (2 * h); b = (n[0] - s[0]) / (2 * h); d = (n[1] - s[1]) / (2 * h);
   }
-  const det = a * d - b * c, ia = d / det, ib = -b / det, ic = -c / det, id = a / det;
-  f = { a, b, c, d, tx, ty, m, angle: Math.atan2(c, a),
-    toM: (x, y) => [a * x + b * y + tx, c * x + d * y + ty],
-    toL: (X, Y) => { const u = X - tx, v = Y - ty; return [ia * u + ib * v, ic * u + id * v]; } };
+  f = affine(a, b, c, d, tx, ty, m);
   FRAMES.set(city, f);
   return f;
+}
+// (apart from frameOf: closures made there would share its scope, and so keep the whole scene alive with the frame)
+function affine(a, b, c, d, tx, ty, m) {
+  const det = a * d - b * c, ia = d / det, ib = -b / det, ic = -c / det, id = a / det;
+  return { a, b, c, d, tx, ty, m, angle: Math.atan2(c, a),
+    toM: (x, y) => [a * x + b * y + tx, c * x + d * y + ty],
+    toL: (X, Y) => { const u = X - tx, v = Y - ty; return [ia * u + ib * v, ic * u + id * v]; } };
 }
 /** Local metres (x east, y north) → atlas map units, from the city's origin (map y grows southward); frameOf. */
 export function toMap(city, x, y) {

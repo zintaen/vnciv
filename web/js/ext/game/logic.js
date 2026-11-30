@@ -257,8 +257,11 @@ export const gcKm = (a, b) => haversineKm(a.lon, a.lat, b.lon, b.lat);
 
 // --- building meshes ------------------------------------------------------------------------------------------------
 export const DEFAULT_H = 7; // m: a building with no height from any source (drawn lighter, stated in the legend)
-/** Height in metres of a building row [h_dm, src, x0, y0, …] (src 0 = none → DEFAULT_H). */
-export const heightOf = (row) => (row[0] > 0 ? row[0] / 10 : DEFAULT_H);
+/** Height in metres of a building row [h_dm, src, x0, y0, …] (src 0 = none → DEFAULT_H). A GHSL height (src 3) is the
+ *  mean of its 100 m cell, which says nothing of a footprint under SMALL_M2 (a statue's plinth, a kiosk, a gate pier):
+ *  those keep at most DEFAULT_H (Saigon's Hồ Chí Minh statue and Đức Bà's Virgin were 23 m pillars). */
+export const SMALL_M2 = 30;
+export const heightOf = (row) => (row[0] > 0 ? (row[1] === 3 && row[0] > DEFAULT_H * 10 && row.length > 7 && Math.abs(ringArea(row, 2)) < SMALL_M2 ? DEFAULT_H : row[0] / 10) : DEFAULT_H);
 /** Signed area of a flat ring (positive = counter-clockwise in x-east / y-north). */
 export function ringArea(flat, from = 0) {
   let a = 0;

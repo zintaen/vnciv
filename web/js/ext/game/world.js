@@ -147,7 +147,7 @@ export async function buildWorld(C, opts) {
   scene.background = sky;
   // desktop sees past the scene to the G4 country terrain around it (hills, rice, forest) before the haze closes in
   const FAR = phone ? 950 : 4200;
-  scene.fog = new Fog(sky, phone ? 160 : 220, FAR);
+  scene.fog = new Fog(sky, phone ? 70 : 40, phone ? FAR : 3000); // (the haze of a Vietnamese city: about a third gone at 1 km)
   const camera = new PerspectiveCamera(50, 1, 0.5, FAR + 150); // nothing past the haze is drawn
   camera.layers.enableAll(); // 0 the scene, 1 the labels (the post chain draws them last)
   const hemi = new HemisphereLight("#dfeaff", "#b49a78", 1.2);
@@ -199,7 +199,7 @@ export async function buildWorld(C, opts) {
     add(geo(ribbons(C.roads, (c, row) => st(c, row, (s) => (c >= 5 ? null : { w: s.w + 0.7, c: KERB, lift: 0.16 })), ground)), flat(-3, {}, 0.45));
     texUse.push([add(geo(ribbons(C.roads, (c, row) => st(c, row, (s) => ({ ...s, lift: 0.2 + (5 - c) * 0.004 })), ground)), flat(-4, {}, 0.45)).material, "asphalt", 1]);
     add(geo(zebras(C.lines, zebraW, ground)), flat(-6)); // (on the scene rows: their junctions, at the row's narrowest fitted width)
-    add(geo(dashes(C.roads.filter((r) => r[0] <= 3), (c) => (c <= 1 ? { w: 0.25, c: "#f3d36b", dash: 4, gap: 0 } : { w: 0.18, c: "#f1efe6", dash: 3, gap: 4 }), ground)), flat(-6));
+    add(geo(dashes(C.roads.filter((r) => r[0] <= 2), (c) => (c <= 1 ? { w: 0.25, c: "#f3d36b", dash: 4, gap: 0 } : { w: 0.18, c: "#f1efe6", dash: 3, gap: 4 }), ground)), flat(-6));
   }
   // a tier-A rail bridge model's deck (GLB extras "rail": [h, x0, y0, x1, y1…] from the row's x, y): rails and trains ride
   // on it, easing down to the ground over 40 m past its ends (Long Biên: the track leaves the deck at the station)
@@ -386,7 +386,7 @@ export async function buildWorld(C, opts) {
   const wet = (x, y) => wbox.some(([a, b, c, d, w]) => x >= a && x <= c && y >= b && y <= d && inside(w, x, y)) !== (sea && !(C.land || []).some((l) => inside(l, x, y)));
   const month = new Date().getMonth() + 1, redBang = month === 12 || month <= 2; // bàng leaves turn red in the cool months
   const leaf = ["#ffffff", "#e8f2d8", "#f4f8e0", "#dcebc8", "#fff3d8", "#eef6e4"];
-  const tmat = holed(new MeshLambertMaterial({ vertexColors: true })), lowTG = lowTrees();
+  const tmat = holed(new MeshLambertMaterial({ vertexColors: true }), "", true), lowTG = lowTrees();
   // the kit's trees (bàng, sao, dầu) in the tiles near the player, the lighter procedural ones farther (view() swaps them)
   const treeTiles = [], TREEK = ["tree_bang", "tree_sao", "tree_dau"];
   treeAt.forEach((all, k) => {
@@ -440,7 +440,9 @@ export async function buildWorld(C, opts) {
   // power poles with sagging wires (one side of secondary/tertiary/residential streets) and street lamps (main roads)
   // G1.6: the poles are the kit's concrete pole (two crossarms at 9.4 and 8.6 m, a transformer) near the player and a
   // matching cheap one farther; the wires hang from the crossarms' insulators (lateral offset, height, sag)
-  const poles = [], wires = [], lamps = [], WIRE = [[0.95, 9.55, 0.55], [-0.95, 9.55, 0.6], [0.75, 8.75, 0.75], [-0.75, 8.75, 0.8]];
+  const poles = [], wires = [], lamps = [], WIRE = [[0.95, 9.55, 0.55], [-0.95, 9.55, 0.6], [0.75, 8.75, 0.75], [-0.75, 8.75, 0.8],
+    // the telecom bundle under them (Hà Nội, Sài Gòn: a dozen cables per span, each its own sag)
+    [0.35, 7.9, 0.9], [0.4, 7.7, 1.15], [0.3, 7.6, 0.75], [0.45, 7.4, 1.3], [0.25, 7.3, 1.0], [0.5, 7.15, 1.45], [0.38, 6.9, 1.2], [-0.3, 7.5, 1.05]];
   let prev = null;
   for (const [x, y, hd] of F.poles) {
     poles.push([x, y, hd]);
@@ -631,8 +633,9 @@ export async function buildWorld(C, opts) {
   }
   const hk = (k, s) => (Math.imul(k + 1, 2654435761) ^ Math.imul(s + 7, 40503)) >>> 0;
   const P3 = (a) => a.map(hex3);
-  const TONC = P3(["#3f6f9a", "#a8432f", "#9aa0a3", "#4f7f5a", "#5f86a8"]), POTC = P3(["#2e6db5", "#c0392b", "#e9c547", "#3d9a5b", "#8e5a3a", "#d8d2c4"]);
-  const SIGNC = P3(["#c0392b", "#f1c40f", "#2471a3", "#28b463", "#e74c3c", "#f39c12", "#1abc9c", "#8e44ad"]), STOOLC = P3(["#d8483a", "#2e86c1", "#e9c547", "#3d9a5b"]), GREY = hex3("#9a9a96");
+  const TONC = P3(["#3f6f9a", "#a8432f", "#9aa0a3", "#4f7f5a", "#5f86a8"]), POTC = P3(["#9a5638", "#2e5f9a", "#b06a42", "#3b6f52", "#7a5238", "#c8c0b0"]);
+  const SIGNC = P3(["#b0302a", "#e0b828", "#22588f", "#2f8a4c", "#c83a30", "#d8862a", "#1e7a8a", "#e2ded4"]), STOOLC = P3(["#c8402f", "#2d6fb0", "#d9b53e", "#3b8a52"]), GREY = hex3("#9a9a96");
+  const MOTOC = P3(["#1c1d20", "#e4e2dc", "#8c1f22", "#9ea2a6", "#23345a", "#5a5e63", "#c8c2b4", "#2a2c30", "#6e1a1c", "#d8d6d0"]); // (parked bikes: black, pearl, wine, silver, navy …)
   let kitAt = null;
   const kitStats = { houses: 0, blocks: 0, modules: 0, r: 0, poles: 0 };
   /** The bays of a block's walls (about 4 m each): f(x, z (three), yaw, sx, bay number). */
@@ -685,7 +688,7 @@ export async function buildWorld(C, opts) {
     if (flatTop && hk(o.k, 120) % 100 < 65) { const [tx, tz] = R((hk(o.k, 121) % 2 ? 1 : -1) * o.w * 0.24, o.d * 0.12); kput(hk(o.k, 122) % 2 ? "water_tank_v" : "water_tank_h", tx, top + 0.05, tz, o.yaw, 1, 1, 1); }
     if (o.roof !== "ngoi" && hk(o.k, 123) % 100 < 30) { const [tx, tz] = R((hk(o.k, 121) % 2 ? -1 : 1) * o.w * 0.28, -o.d * 0.3); kput(hk(o.k, 124) % 3 ? "antenna_tv" : "antenna_dish", tx, top + (o.roof === "ton" ? 2.85 : 0.05), tz, o.yaw, 1, 1, 1); }
     // on the sidewalk in front of the shop (never on a carriageway, in water or in a building: world/place.js)
-    for (const [name, x, y, yaw, pa, pb] of frontProps(o, sp, hk, { POTC, SIGNC, STOOLC })) kput(name, x, ground(x, y), -y, yaw, 1, 1, 1, pa, pb);
+    for (const [name, x, y, yaw, pa, pb] of frontProps(o, sp, hk, { POTC, SIGNC, STOOLC, MOTOC })) kput(name, x, ground(x, y), -y, yaw, 1, 1, 1, pa, pb);
   }
   function relay(x, y) {
     if (kitAt && Math.hypot(x - kitAt[0], y - kitAt[1]) < (phone ? 25 : 40)) return;
@@ -1124,7 +1127,7 @@ export async function buildWorld(C, opts) {
 
   // light by the hour in Vietnam (UTC+7): the sun's arc, a warm dusk, a blue night; windows, lamps and stars at night
   const C3 = (h) => new Color(h);
-  const SKY = { night: [C3("#0e1830"), C3("#26324c")], dusk: [C3("#5a78a8"), C3("#f0b48a")], noon: [C3("#6fa6dc"), C3("#dfe9ee")] };
+  const SKY = { night: [C3("#0e1830"), C3("#26324c")], dusk: [C3("#5a78a8"), C3("#f0b48a")], noon: [C3("#86aed4"), C3("#e2e4df")] };
   const lerp2 = (a, b, f) => a.clone().lerp(b, f);
   // the live weather (core/clock.js weatherAt → mode.js): rain streaks and an overcast sky
   let rain = null, wx = { rain: 0, cloud: 0 }, lastHour = 12;

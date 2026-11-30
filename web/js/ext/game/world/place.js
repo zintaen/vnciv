@@ -39,7 +39,7 @@ export function furniture(C, rows, sp, r, phone = false) {
 }
 
 /** Footprint radius (m) of the shop-front things, for the clearance checks. */
-export const FRONT_R = { pot_plant: 0.3, pot_tall: 0.3, sign_frame_v: 0.3, stall_cart: 0.9, stools_set: 0.8, stool_plastic: 0.25 };
+export const FRONT_R = { pot_plant: 0.3, pot_tall: 0.3, sign_frame_v: 0.3, stall_cart: 0.9, stools_set: 0.8, stool_plastic: 0.25, moto_park_scooter: 1.0, moto_park_underbone: 1.0 };
 /** The things in front of kit house o (geom.js buildings().kit): [[name, x, y, yaw, paint a?, paint b?]] on its
  *  sidewalk; hk(k, salt) the house's hash, P the paints. */
 export function frontProps(o, sp, hk, P) {
@@ -55,6 +55,15 @@ export function frontProps(o, sp, hk, P) {
   const st = hk(o.k, 112) % 100;
   if (st < 11) { put("stall_cart", side * 0.4, 1.7, o.yaw + Math.PI / 2, o.awning); put("stools_set", -side * 1.3, 1.9, o.yaw, P.STOOLC[st % 4], P.STOOLC[(st + 1) % 4]); }
   else if (st < 24) for (let s = 0; s < 3; s++) put("stool_plastic", -side * (0.3 + s * 0.55), 1.0 + (s % 2) * 0.35, o.yaw + s, P.STOOLC[(st + s) % 4]);
+  // the shop's motorbikes, nose to the door, side by side on the sidewalk (none where a cart or stools are out;
+  // each kept whole off the carriageway: FRONT_R 1 m from its middle)
+  if (st >= 24 && P.MOTOC) {
+    const nb = Math.min(Math.floor(Lf / 0.8), [0, 1, 2, 2, 3, 4, 5][hk(o.k, 117) % 7]);
+    for (let b = 0; b < nb; b++) {
+      const h = hk(o.k, 130 + b);
+      put(h % 3 ? "moto_park_scooter" : "moto_park_underbone", (b - (nb - 1) / 2) * 0.78, 1.75 + (h % 7) * 0.03, o.yaw + Math.PI + ((h >> 3) % 9 - 4) * 0.04, P.MOTOC[(h >> 6) % P.MOTOC.length]);
+    }
+  }
   return res;
 }
 /** The house hash of the kit (stable per building index). */

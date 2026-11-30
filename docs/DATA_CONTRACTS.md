@@ -1225,7 +1225,7 @@ One engine for every animation, on main.js's frame loop. The cached static map i
 draws per-frame art above it. **Idle = zero frames**: the loop requests frames only while a tween runs or a
 registered item's `active()` is true, and only while motion is enabled.
 
-* **Declutter** (web/js/app/declutter.js, one API for the 2D map and the coming 2.5D entity layer): icons of different
+* **Declutter** (web/js/app/declutter.js, one API for the 2D map and the 2.5D entity layer, ext/twofive): icons of different
   layers never sit on each other. A static layer calls `o.claim(x0, y0, x1, y1[, p])` (map units) before an icon and
   leaves it out on `false` (`o.label()` boxes claim too; one registry per static render); the granted boxes and the
   labels seed every frame's motion registry, where an item calls `f.claim(…, p)` / `f.free(…, p)` (map units; the owner
@@ -2919,6 +2919,45 @@ resolves each to the atlas item at its place); journal entries carry `place` (`c
 world/avatar.js (re-exported by world.js); game/mode.js (the session) with mode/travel.js (mixed into the session class)
 and mode/css.js; game/rain.js (weather streaks); game/drive/roads.js and traffic.js re-export core/graph.js and
 core/traffic.js.
+
+## 2.5D entity layer and the seamless zoom (A1) (web/js/ext/twofive/)
+
+Owner decision 2026-11-30: at street zoom over the 65 role-play squares the map's entities are the role-play's own 3D
+models, driven by the same world core; zooming in past the map's closest zoom carries on into the 3D street.
+
+* **Camera** (`proj.js`, pure, `proj.test.mjs` via tests/test_twofive.py): `obliqueMatrix(cam, aff)` a fixed
+  plan-oblique orthographic projection: ground (height 0) lands exactly where the 2D map draws it (ext/world's affine
+  fit of the scene square, `aff`), height rises straight up the screen by `OBLIQUE` (0.8) × the ground scale (the map's
+  own city art stands buildings up the same way); no rotation; depth = −height (along a screen ray the higher point is
+  the nearer). `groundView`, `localOf`, `screenOf`, `sunDir`, `azimuthAt`, `symbolScale`.
+* **Layer** (`index.js` at startup, ~5 kB; `layer.js` + three.js + assets.js lazy, only once a square is in view from
+  hex radius `SIM_RPX` 160 px): motion item `twofive` (z 86, belowLabels: between the cached map and its labels) renders
+  into an offscreen WebGL canvas and copies it into the frame. Vehicles: core/sim's shared agents (app.streets.simFor:
+  the very sim ext/world drew; the same sample `keepAt`, edge fade `edgeFade`), kit models `veh_<kind>@3` (lod.json
+  coarsest), paints `street/mix.js agentPaint(kind, id)` (world.js uses the same rule), drawn larger than life
+  (`symbolScale`: ≥ 4.5 px long, ≤ 3×; stated in the streets switch's title), declutter `PRIORITY.moving`. Landmarks:
+  landmarks.json tier A/B rows with a kit model and kit.json `place`s, unturned at their x, y (the role-play's rule),
+  level by on-screen size (L1 > 90 px, L2 > 40 px, else L3; a one-level model its pack), map fabric (no declutter claim,
+  drawn with Effects off). Light: the sun's elevation and azimuth at the scene for `app.daynight.now()`, warmer when
+  low; shadows on the map through a shadow-only ground plane (none at night or below 0.08 px/m); at night the map's
+  night shade (z 90) darkens the models and `twofive-lights` (z 91) adds head- and tail-lamps. ext/world's flat
+  vehicles step aside while `app.twofive.owns(scene)`.
+* **Fallback** (no WebGL 2, a software renderer, a median frame over 8 ms for 40 frames, `?twofive=0`): sprites baked
+  from the same models, `assets/twofive/sprites.webp` + `sprites.json` (`uv run --with playwright --with pillow python
+  tools/twofive_bake.py`, headless Chromium with a GPU, runs `bake.js`): `{version, headings 16, sun, rules, size, file,
+  vehicles: {asset: {paints [hex], pxPerM 3, cells [[x, y, w, h, ax, ay] per paint × heading]}}, landmarks: {asset:
+  {pxPerM 0.6, cell, place?}}}` (heading k = k × 22.5° from east, counter-clockwise; ax, ay the model origin in the
+  cell). 180 kB + 39 kB; rerun after changing a vehicle or landmark model (tests/test_twofive.py checks coverage).
+* **A1** (`street.js`): over a square at the closest zoom, a zoom-in worth 1.8× within 1.2 s (wheel, keys, pinch: the
+  camera's zoomBy / zoomAt) at an anchor at least 250 m inside the square opens the street view: world.js
+  `buildWorld` into the layer's renderer and canvas (clean look, no post chain; the scene's data, kit and timetables as
+  the mode loads them), the map's hour and live weather (core/clock), the same shared sim as traffic. The camera flies
+  1.7 s (instant under reduced motion) from straight down with the map's scale at the anchor (20° lens) to a street
+  overview (pitch 0.55 rad, 50°, 90 m), fading in over the map (empty land shows the map below; place names below
+  320 m). A view only: drag pans, shift/right drag or two fingers turn, wheel/pinch zoom (12–900 m), arrows; past 900 m,
+  ← Map or Esc it flies back and the map stands at the spot reached. The player's saved spot, stamps and progress are
+  never written (no teleport); 🎮 (top bar / phone row) from the view opens the role-play where the player last was with
+  `{city}` (mode.js linkNote offers the trip). No new button: the zoom is the opener.
 
 ## Provenance: licences, nature, conflicting sources
 

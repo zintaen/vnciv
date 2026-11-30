@@ -23,7 +23,7 @@ export function install(app) {
   const phone = !!(app.isMobile?.() || matchMedia("(pointer: coarse)").matches);
   let L = null, loading = null, why = force === "0" ? "off" : "", ready = null, usedAt = 0, freeTimer = 0;
   const times = [];
-  const stats = { mode: "sprites", why: "", drawn: 0, ms: 0, blitMs: 0, calls: 0, tris: 0, lamps: 0 };
+  const stats = { mode: "off", why: "", drawn: 0, ms: 0, blitMs: 0, calls: 0, tris: 0, lamps: 0 };
   const cap = M.frameCap(1000 / 30);
   let shown = 0;
   const lamps = []; // [x, y (map units), dx, dy (unit heading), half length (map units)] of the vehicles drawn this frame
@@ -92,9 +92,9 @@ export function install(app) {
       shown = 0; lamps.length = 0;
       stats.why = why;
       if (street || opening) return; // (A1: the renderer is the street view's)
-      if (!S.on || Rpx(cam) < S.SIM_RPX) { ready = null; return; }
+      if (!S.on || Rpx(cam) < S.SIM_RPX) { ready = null; stats.mode = "off"; return; }
       const v = cam.view(), sc = S.inView(v);
-      if (!sc) { ready = null; return; }
+      if (!sc) { ready = null; stats.mode = "off"; return; }
       usedAt = performance.now(); scheduleFree();
       ensure();
       // models when the layer runs and the vehicles' level is in; else the baked sprites (a weak device, or while the

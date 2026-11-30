@@ -62,7 +62,8 @@ Core modules are pure (no DOM, no three.js, no unseeded randomness, no game impo
 | Places | poi, geo, relics, wildlife, regions | `web/data/game/*`; 2D does not read `game/culture.json` |
 | Code size | — | `game/world.js` ~1.6k lines, `game/mode.js` ~1.2k lines |
 
-Still open after the core: N1–N4 rendering through the core, vehicles v2 wiring, seamless 2D→3D zoom (A1).
+Still open after the core: N1–N4 rendering through the core, vehicles v2 wiring. The 2.5D entity layer (role-play models on the
+map at street zoom) and the seamless 2D→3D zoom (A1) are in `ext/twofive` (DATA_CONTRACTS "2.5D entity layer").
 
 ## Performance budgets
 

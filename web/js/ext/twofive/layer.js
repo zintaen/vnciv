@@ -78,7 +78,7 @@ export function createLayer({ phone = false, shadows = true } = {}) {
       // shade above darkens the whole map, these models with it)
       const [elev, az] = o.sun, d = sunDir(elev, az), day = Math.max(0, Math.min(1, (elev + 4) / 10)), low = Math.max(0, Math.min(1, 1 - elev / 25));
       sun.color.setRGB(1, 1 - 0.22 * low * day, 1 - 0.45 * low * day).lerp(new Color(0.62, 0.7, 0.95), 1 - day);
-      sun.intensity = 0.5 + 2.0 * day; hemi.intensity = 0.7 + 0.45 * day;
+      sun.intensity = 1.0 + 1.4 * day; hemi.intensity = 1.5 - 0.4 * day; // (night: brighter than true, the 2D night shade above darkens it once)
       const g = groundView({ x: cam.x, y: cam.y, scale: cam.scale, w: o.w, h: o.h }, A, o.tall || 0, 30);
       const cx = (g[0] + g[2]) / 2, cz = -(g[1] + g[3]) / 2, hw = (g[2] - g[0]) / 2, hh = (g[3] - g[1]) / 2, R = Math.hypot(hw, hh);
       sun.position.set(cx + d[0] * 2000, d[1] * 2000, cz + d[2] * 2000); sun.target.position.set(cx, 0, cz);

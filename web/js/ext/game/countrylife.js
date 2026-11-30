@@ -80,6 +80,14 @@ const choose = (list, r) => { let s = 0; for (const k of list) s += k.w; for (co
 /** Footprint {w, l, h} (m) of a kit model (kit.json size), 2 m when unknown. */
 const sizeOf = (env, model) => { const s = env.kit[model]?.size; return s ? { w: s[0], l: s[2], h: s[1] } : { w: 2, l: 2, h: 2 }; };
 
+/** A regional tree for a settled place (the street tiles' land-use and street trees, detail/): the catalog's flora.tree
+ *  kinds of the map point's region for landcover `lc` (default village), by a stable draw r. → archetype id or null. */
+export function treeAt(env, mx, my, r, { lc = "village", ms = Date.now() } = {}) {
+  const R = env.rules, vr = vehRegionAt(env.vehmix, mx, my), p = vnParts(ms);
+  const region = vr === "north_mountains" ? "mountains" : regionOf({ vr });
+  return choose(kinds(env, "flora", R?.yard?.prefixes?.slice(0, 1) || ["flora.tree"], { region, landcover: lc, month: p.m, h: 12, stage: null, elev: null }), r);
+}
+
 /** The blocked grid of a tile (RES m cells): carriageways and track beds (BIT.road), water (land-use water cells,
  *  rivers, canals: BIT.water), houses (BIT.house, stamped by planTile). Conservative: a cell is marked when any of it
  *  may touch the thing, so an item whose box of cells is clear touches none. */

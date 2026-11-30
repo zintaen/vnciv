@@ -142,7 +142,7 @@ export function createStream(world, o) {
   const loadDetail = () => {
     detailP ??= import("./detail/draw.js").then((Dm) => {
       if (dead) return;
-      detail = Dm.createDetail({ root, phone, ground: (X, Y) => groundAt(X, Y), clsAt, frame: () => frame, frameF: () => F, half: () => half, ends: () => ends, look: () => W?.look?.facadeMats });
+      detail = Dm.createDetail({ root, phone, ground: (X, Y) => groundAt(X, Y), clsAt, frame: () => frame, frameF: () => F, half: () => half, ends: () => ends, look: () => W?.look?.facadeMats, kitTrees: () => LD && LD.streetTrees });
       farHooks();
     }).catch((e) => console.warn("game: street detail", e));
   };

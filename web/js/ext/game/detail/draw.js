@@ -157,7 +157,13 @@ export function createDetail(o) {
     const trees = [[], [], []];
     for (const [x, y, k] of p.furniture.trees) trees[k % 3].push([x, y]);
     for (const [x, y, k] of p.trees) trees[k].push([x, y]);
-    for (const [k, list] of trees.entries()) { inst(things.trees[k], list, ([x, y]) => tmpM.compose(tmpP.set(x, sf(x, y), -y), tmpQ.setFromAxisAngle(UP, x * 7.1 + y), tmpS.setScalar(0.85 + ((x * 13 + y * 7) % 1 + 1) % 1 * 0.3))); yield "trees"; }
+    const treeAt = ([x, y]) => tmpM.compose(tmpP.set(x, sf(x, y), -y), tmpQ.setFromAxisAngle(UP, x * 7.1 + y), tmpS.setScalar(0.85 + ((x * 13 + y * 7) % 1 + 1) % 1 * 0.3));
+    const kt = o.kitTrees?.(); // (divworld: the region's catalog trees once the country life is in; the plain shapes until then)
+    if (kt) {
+      const st = kt(trees.flat(), o.frame());
+      if (st.mat) { mats.all.push(st.mat); for (const q of st.groups) { const im = new InstancedMesh(q.geo, st.mat, q.list.length); q.list.forEach((a, i) => { treeAt(a); im.setMatrixAt(i, tmpM); }); im.computeBoundingSphere(); im.castShadow = !phone; g.add(im); } }
+      inst(things.trees[0], st.rest, treeAt); yield "trees";
+    } else for (const list of trees) { inst(things.trees[trees.indexOf(list)], list, treeAt); yield "trees"; }
     inst(things.pole, p.furniture.poles, ([x, y, hd]) => tmpM.compose(tmpP.set(x, sf(x, y), -y), tmpQ.setFromAxisAngle(UP, hd - Math.PI / 2), tmpS.set(1, 1, 1)));
     inst(things.lamp, p.furniture.lamps, ([x, y, hd, sd]) => tmpM.compose(tmpP.set(x, sf(x, y), -y), tmpQ.setFromAxisAngle(UP, Math.atan2(-Math.sin(hd) * sd, -Math.cos(hd) * sd)), tmpS.set(1, 1, 1)));
     root.add(g);

@@ -7,6 +7,7 @@ import { InstancedMesh, Matrix4, Quaternion, Vector3, Group, MeshLambertMaterial
 import { getAsset, packOf, loadPack, kitPatch } from "./assets.js";
 import { masked } from "./detail/mask.js";
 import * as CL from "./countrylife.js";
+import { visualOf } from "../../core/entities.js";
 
 const tM = new Matrix4(), tQ = new Quaternion(), tS = new Vector3(), tP = new Vector3(), UP = new Vector3(0, 1, 0);
 
@@ -116,5 +117,21 @@ export function createLifeDraw(o) {
     lamps.geometry.dispose(); lamps.material.dispose(); seaMat.dispose();
     geos.clear(); // (the kit's buffers are the asset cache's)
   }
-  return { tile, move, sea, dispose, lifeR };
+  /** The street tiles' trees as regional kit trees (detail/draw.js): [[x, y]…] frame metres → [{geo, list}] (a tree
+   *  whose model is not in: left in `rest`, the plain shape), and the per-tile kit material to fade. */
+  function streetTrees(list, F) {
+    const by = new Map(), rest = [], need = new Set();
+    for (const [x, y] of list) {
+      const mx = F.x + x / M, my = F.y - y / M, id = CL.treeAt(env, mx, my, CL.hash(Math.round(x), Math.round(y), 91, 0), { ms: o.nowMs() });
+      const model = id && visualOf(id)?.model, g = model && geoOf(model);
+      if (!g) { rest.push([x, y]); if (model && packOf(model)) need.add(packOf(model)); continue; }
+      if (!by.has(model)) by.set(model, { geo: g, list: [] });
+      by.get(model).list.push([x, y]);
+    }
+    need.forEach((p) => loadPack(p));
+    let mat = null;
+    if (by.size) { mat = new MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0 }); mat.onBeforeCompile = kitPatch; mat.customProgramCacheKey = () => "kit"; } // (not masked: these are the street tile's own)
+    return { groups: [...by.values()], rest, mat };
+  }
+  return { tile, move, sea, dispose, lifeR, streetTrees };
 }

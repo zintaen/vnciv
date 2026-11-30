@@ -5,7 +5,8 @@
     uv run python tools/tiles_upload.py             # upload web/dev/h3/<archive> (name from data/stats/h3/manifest.json)
     uv run python tools/tiles_upload.py --check     # range-read the public URL and compare it with the local file
     … --promote   # a manifest's "pending" archive (a build not uploaded yet: the upload and --check take it) becomes
-                  # its live "archive" once its public URL serves it by range; --live: act on the live one instead
+                  # its live "archive" once its public URL serves it by range, and web/data/data-licences.json
+                  # is rebuilt (commit both); --live: act on the live one instead
     uv run python tools/tiles_upload.py --game ...  # the same for the role-play scenes: web/dev/game/<archive>, named
                                                     # in web/data/game/manifest.json (pipeline/build/game_city.py)
     uv run python tools/tiles_upload.py --country ...  # the role-play country layer: web/dev/country/<archive>, named
@@ -121,6 +122,16 @@ def multipart(path, key, size, dry):
     print(f"done: {size:,} bytes")
 
 
+def promote(man_path, pend, web=ROOT / "web" / "data"):
+    """The pending manifest becomes the live one, and the licence catalog (pipeline.licences, as `python -m
+    pipeline.licences` writes it) is rebuilt over web: a file's credits follow its live sources (the v2 street tiles
+    add Google Open Buildings)."""
+    sys.path.insert(0, str(ROOT))
+    from pipeline import licences
+    man_path.write_text(json.dumps(pend, indent=1, ensure_ascii=False) + "\n")
+    (web / "data-licences.json").write_text(json.dumps(licences.build(web), ensure_ascii=False, separators=(",", ":"), allow_nan=False))
+
+
 def range_ok(arc, path):
     """Range-read the first 16 kB of the archive's public URL: 206, a PMTiles header, the local file's bytes, its size."""
     head = path.read_bytes()[:16384] if path.exists() else None
@@ -162,8 +173,9 @@ def main(args):
             sys.exit(f"{manifest} has no pending archive")
         if not range_ok(arc, path):
             sys.exit(f"{arc['url']} does not serve the pending archive yet: upload it first")
-        (ROOT / manifest).write_text(json.dumps(pend, indent=1, ensure_ascii=False) + "\n")
-        print(f"{manifest}: archive {man['archive']['file']} -> {arc['file']} (commit and deploy it)")
+        promote(ROOT / manifest, pend)
+        print(f"{manifest}: archive {man['archive']['file']} -> {arc['file']}; web/data/data-licences.json rebuilt "
+              f"(its credits follow the new sources): commit both files and deploy")
         return
     if "--check" in args:
         ok = range_ok(arc, path)

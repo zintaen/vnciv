@@ -22,7 +22,6 @@ import { buildStops } from "../tour/stops.js";
 import { createTrack } from "../timelapse/sound.js";
 import { fmtDate } from "./chapters.js";
 import { buildJourneys, CATS, timing, locate, flyMs, clock, filter, hourOf } from "./reel.js";
-import { createStage } from "./stage.js";
 
 const MODE = "story";
 const GAP = 1000 / 30; // the 30 fps cap
@@ -279,7 +278,9 @@ export function installJourneys(app, S) {
   let sound = false;
 
   // what each shot shows on the map, on this clock (stage.js): the subject, the event, the caption
-  const stage = createStage(app, { area });
+  // (a lazy chunk: ~7 kB gzip loaded with the first journey opened, not at startup; a no-op stage until then)
+  let stage = { shot() {}, time: () => 0, clear() {} }, stageP = null;
+  const loadStage = () => (stageP ||= import("./stage.js").then((m) => { stage = m.createStage(app, { area }); }, (err) => { stageP = null; console.warn("journeys: stage", err); }));
   // the card's facts follow the beats: the first with the focus, the second with the consequence
   const syncFacts = (beat) => { if (bodyEl.dataset.beat !== String(beat)) bodyEl.dataset.beat = String(beat); };
 
@@ -313,7 +314,7 @@ export function installJourneys(app, S) {
     if (id === "split" || id === "pair") return app.analysis?.legacy?.(id);
     if (!byId.has(id)) return false;
     closeLibrary(false);
-    const j = await prepare(id);
+    const [j] = await Promise.all([prepare(id), loadStage()]);
     if (!j) return false;
     if (frame != null && id === "borders") at = Math.max(0, app.borders.resolve(frame));
     const k0 = Math.max(0, Math.min(j.shots.length - 1, at | 0));

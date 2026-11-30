@@ -10,6 +10,7 @@ export default {
   "{name} is leaving for {to}. Join the trip?": "{name} sắp đi {to}. Đi cùng không?",
   "Join the trip": "Đi cùng",
   "Stay here": "Ở lại",
+  "This trip could not start. Try again.": "Chuyến này không bắt đầu được. Hãy thử lại.",
   "This trip could not start. Try Travel.": "Chuyến này không bắt đầu được. Hãy dùng Đi tiếp.",
   "Parties are only on atlasvn.online, where online play runs.": "Nhóm chỉ có trên atlasvn.online, nơi có chơi trực tuyến.",
   "Play together with up to 3 friends: you see each other's city on a mini map, send emotes and take trips together. No chat. The party ends when everyone leaves.": "Chơi cùng tối đa 3 bạn: thấy nhau đang ở thành phố nào trên bản đồ nhỏ, gửi biểu cảm và cùng đi các chuyến. Không có trò chuyện. Nhóm giải tán khi mọi người rời đi.",

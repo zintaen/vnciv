@@ -40,13 +40,14 @@ FIRST_PAINT = 730  # 661 (62 modules + index.html, 3 stylesheets, 1 font + 6 dat
 STARTUP_EXT = 770  # 698
 FEATURE_DEFAULT = 60  # any ext/<name> not listed below (today all but these are 0-9 kB)
 FEATURE = {
-    "game": 1270,  # 1153: three.js (three.module.js + three.core.js), world.js, the mode and its parts
+    "game": 1285,  # 1271 (2026-11-30, after playlife + feel; owner lifted size limits, eager caps unchanged; 1153 before): three.js (three.module.js + three.core.js), world.js, the mode and its parts
     "advisors": 90,  # 78
 }
 # Lazy chunks: code a feature fetches only on a rare action, never when it opens. Each is counted on its own (what it adds
 # to its feature), not in the feature's payload; the feature's walk stops at it.
 LAZY_CHUNKS = {
     "js/ext/game/life/interior.js": 30,  # 7 (playlife C10: the rooms and their controller, fetched at the first door)
+    "js/ext/game/drive/cruise.js": 10,  # 3 (G5d: the road-leg cruise, fetched only when a leg is driven on a vehicle)
 }
 # The role-play mode (2026-11-30, worst scene × device in the comments). Owner's rule: quality stays, load smart: the
 # first frame waits only for what it draws; the rest streams after it by proximity and need (docs/DATA_CONTRACTS.md

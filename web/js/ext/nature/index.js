@@ -26,7 +26,7 @@ export function install(app) {
   for (const s of SWITCHES) {
     app.ui.addMapToggle({
       id: s.id, group: s.group, icon: s.icon, default: false, label: t(s.label), title: t(s.title),
-      nature: s.nature, natureNote: s.natureNote ? t(s.natureNote) : "",
+      nature: s.nature, natureNote: s.natureNote || "", // (English: app/provenance.js natureBadge translates it)
       get: () => on[s.id],
       set: (v) => { on[s.id] = !!v; if (v) attach(); app.requestDraw?.(); },
     });

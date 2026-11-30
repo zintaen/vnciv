@@ -672,7 +672,7 @@ HANSEN_STEPS = [
     "`rm data/raw/hansen_gfc/*.tif` so they are read again.",
     "README.md (data sources row) and pipeline/build/catalog.py if it names the version; translate changed strings.",
     f"`{CMD} hansen_gfc --build-only` (the producers warn that methods change between versions: compare the "
-    "national loss per year before and after in the change summary of forest_loss.json)."]
+    "forest_loss lens before and after in the change summary of lenses.json)."]
 
 NATURAL_EARTH_STEPS = [
     "pipeline/sources.py: NE (the pinned natural-earth-vector tag) and the natural_earth description; "
@@ -715,7 +715,7 @@ SOURCES = {
     "ibtracs": dict(
         title="IBTrACS typhoon tracks", check="ibtracs", fetch=ibtracs_fetch,
         new=lambda st: storms(st / "ibtracs.WP.list.v04r01.csv"), current=lambda st: storms(RAW / "ibtracs" / "ibtracs.WP.list.v04r01.csv"),
-        builders=["lenses", "disasters", "ext_motion", "ext_seasons", "timeline"],
+        builders=["lenses", "disasters", "ext_seasons", "timeline"],
         stale=[r"seasons are still provisional", r"provisional in IBTrACS"]),
     "hansen_gfc": dict(
         title="Hansen Global Forest Change", check="hansen_gfc", fetch=_manual(HANSEN_STEPS), new=None,

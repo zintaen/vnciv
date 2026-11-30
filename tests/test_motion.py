@@ -1,16 +1,13 @@
-"""Checks on the motion data: storm_tracks.json, merger.json, motion_routes.json, night_lights.json."""
+"""Checks on the motion data: motion_routes.json, night_lights.json."""
 import gzip
 import json
-import sys
 import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / "web" / "data"
-sys.path.insert(0, str(ROOT))
-from pipeline.admin import NEW, OLD  # noqa: E402
 
-FILES = ("storm_tracks", "merger", "motion_routes", "night_lights")
+FILES = ("motion_routes", "night_lights")
 
 
 def load(name):
@@ -32,38 +29,7 @@ class TestMotion(unittest.TestCase):
         for f in FILES:
             self.assertLess(len(gzip.compress((DATA / f"{f}.json").read_bytes())), 1_500_000, f)
 
-    def test_storms(self):
-        tl = load("timeline")["storms"]
-        st = load("storm_tracks")["storms"]
-        self.assertEqual(len(st), len(tl))
-        for s, t in zip(st, tl):  # same storms, same order
-            self.assertEqual((s["name"], s["season"], s["date"], s["max_kt"]),
-                             (t["name"], t["season"], t["date"], t["max_kt"]))
-            self.assertIn(s["agency"], ("JMA", "JTWC"))
-            times = [p[0] for p in s["points"]]
-            self.assertTrue(times, s["id"])
-            self.assertEqual(times, sorted(times), f"{s['id']} not sorted in time")
-            self.assertEqual(len(set(times)), len(times), f"{s['id']} repeats a time")
-            self.assertTrue(any(0 <= p[1] <= self.W and 0 <= p[2] <= self.H for p in s["points"]))
-            self.assertTrue(all(p[3] is None or 0 <= p[3] <= 200 for p in s["points"]))
-        self.assertEqual(len({s["id"] for s in st}), len(st))
-        interim = ROOT / "data" / "interim" / "_storms.json"
-        if interim.exists():
-            self.assertEqual({s["id"] for s in st}, set(json.loads(interim.read_text())["storms"]))
 
-    def test_merger(self):
-        m = load("merger")["provinces"]
-        iso = {name: i for i, name, _ in OLD.values()}
-        want = {a: olds for a, olds in NEW.values() if len(olds) > 1}
-        self.assertEqual(len(m), 23)
-        self.assertEqual([p["order"] for p in m], list(range(1, 24)))
-        self.assertEqual({p["abbr"] for p in m}, set(want))
-        for p in m:
-            self.assertEqual([x["name"] for x in p["members"]], want[p["abbr"]])
-            self.assertEqual([x["iso"] for x in p["members"]], [iso[o] for o in want[p["abbr"]]])
-            self.assertEqual(sum(x["keeps_name"] for x in p["members"]), 1, p["name"])
-            self.inside([p["centroid"]] + [x["centroid"] for x in p["members"]], p["name"])
-            self.assertEqual(self.world["states"][self.world["owner"][p["anchor"]]]["abbr"], p["abbr"])
 
     def test_routes(self):
         r = load("motion_routes")

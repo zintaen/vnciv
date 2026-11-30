@@ -46,10 +46,6 @@ class StormsFreshness(unittest.TestCase):
         for st in t["national"]["recent"] + t["national"]["strongest"]:
             self.assertEqual(st["provisional"], st["season"] in ps)
 
-    def test_storms_unique(self):
-        ids = [s["id"] for s in load("storm_tracks")["storms"]]
-        self.assertEqual(len(ids), len(set(ids)))
-
 
 class FxFreshness(unittest.TestCase):
     def test_fx_year_is_newest_published(self):

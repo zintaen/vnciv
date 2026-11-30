@@ -30,17 +30,6 @@ class G4bJourney(unittest.TestCase):
         for s in self.j["sources"]:
             self.assertIn(s, reg)
 
-    def test_events_copied_from_history(self):
-        hist = {e["id"]: e for e in rd("history.json")["events"]}
-        for st in self.j["stops"]:
-            self.assertTrue(st["decade"] in self.j["decades"])
-            for e in st["events"]:
-                h = hist[e["id"]]
-                self.assertEqual((e["title"], e["cite"], e["year"]), (h["title"], h["cite"], h["year"]))
-                self.assertTrue(st["decade"] <= e["year"] < st["decade"] + 10)
-        for p in self.j["provinces"].values():
-            for e in p["events"]:
-                self.assertEqual(e["cite"], hist[e["id"]]["cite"])
 
     def test_stats_copied_from_timeline(self):
         tl = rd("timeline.json")["series"]

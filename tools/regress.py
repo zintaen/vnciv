@@ -637,12 +637,13 @@ CHECKS = [
                 ("until", "__game.world && __game.cityId && document.querySelector('.gm-loading').hidden"),
                 ("save", "s", "[document.querySelector('.gm-dialog').hidden, __game.save.char.look, !!__game.mustCreate]"), ("js", "__game.exit()"), ("wait", 800)],
          expect="S.s.join() === 'true,121050,false' || (console.log(JSON.stringify(S)), false)"),
+    # (the download fails until __allow: every try while the scene opens fails, however its loads interleave)
     dict(name="game: a failed character download is tried again (rigged figures and vehicles not lost until a reload)",
          url="#game=hn", init="localStorage.setItem('vnciv-game', JSON.stringify({v: 1, char: {name: 'Lan', home: 'HN', look: '021050'}, stamps: {}, city: 'hn'}));"
-                              "(() => { const f = window.fetch, w = console.warn; let n = 0; window.fetch = (u, ...a) => (/people\\.glb\\.gz/.test(String(u)) && !n++ ? Promise.resolve(new Response(null, {status: 503})) : f(u, ...a));"
+                              "(() => { const f = window.fetch, w = console.warn; let n = 0; window.fetch = (u, ...a) => (/chars\\/people\\.glb\\.gz/.test(String(u)) && !window.__allow && ++n ? Promise.resolve(new Response(null, {status: 503})) : f(u, ...a));"
                               " console.warn = (...a) => (/^game chars/.test(String(a[0])) ? 0 : w(...a)); })()",
          steps=[("until", "window.__game && __game.world && document.querySelector('.gm-loading').hidden"), ("wait", 1500),
-                ("save", "first", "!!__game.me.userData.char"), ("js", "__game.live.init().then((ok) => { window.__ok = ok; })"), ("until", "window.__ok !== undefined"),
+                ("save", "first", "!!__game.me.userData.char"), ("js", "window.__allow = true; __game.live.init().then((ok) => { window.__ok = ok; })"), ("until", "window.__ok !== undefined"),
                 ("js", "__game.setLook(__game.lookCode())"), ("save", "then", "[__ok, !!__game.me.userData.char]"), ("js", "__game.exit()"), ("wait", 800)],
          expect="S.first === false && S.then.join() === 'true,true' || (console.log(JSON.stringify(S)), false)"),
     # --- one feature, one opener (Anh, 2026-11-30) ---

@@ -786,7 +786,8 @@ export function createMapToggles({ hash, onChange }) {
     if (!it) {
       const tr0 = ANALYSIS.includes(sid) ? "analysis" : display ? "display" : TIERS.includes(tier) ? tier : "everything";
       if (tr0 === "everything" && !tier && !ANALYSIS.includes(sid)) console.warn(`map toggle "${sid}" is in no item of app/mapitems.js and declares no tier`);
-      it = { id: sid, top: tr0 === "analysis" ? "analysis" : tr0 === "display" ? "display" : "infra", tier: tr0, label: null, icon: null, members: [sid], solo: true };
+      it = { id: sid, top: tr0 === "analysis" ? "analysis" : tr0 === "display" ? "display" : "infra", tier: tr0, label: null, icon: null, members: [sid], solo: true,
+        undeclared: tr0 === "everything" && !tier }; // (listed with tier "": tools/regress.py fails on it)
     }
     const t = { id: sid, label: label || sid, icon: ic, title, group: group ? String(group) : "", groupLabel: groupLabel ? String(groupLabel) : "",
       get, set, def: false, item: it, tier: it.tier,
@@ -852,7 +853,7 @@ export function createMapToggles({ hash, onChange }) {
       const t = toggles.get(s);
       return t ? setToggle(t.id, !isOn(t)) : false;
     },
-    list: () => [...toggles.values()].map((t) => ({ id: t.id, label: t.label, on: isOn(t), nature: t.nature, item: t.item.id, tier: t.tier, ...(t.options ? { value: valueOf(t) } : {}) })),
+    list: () => [...toggles.values()].map((t) => ({ id: t.id, label: t.label, on: isOn(t), nature: t.nature, item: t.item.id, tier: t.item.undeclared ? "" : t.tier, ...(t.options ? { value: valueOf(t) } : {}) })),
     items: () => items().map((it) => ({ ...row(it), tier: it.tier, top: it.top })),
     sections,
     /** How many map layer items (not settings, not data themes) are on, and how many there are. */

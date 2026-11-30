@@ -2312,9 +2312,9 @@ The contract is `web/assets/game/chars/CHARS.md` (format, options, budgets) and 
   batches until it lands); `character(id)` is null (and starts the load) until then. `texFiles(tier)` lists a texture
   tier's files ("s" clean, "m" real, "f" the face tier) as the loader fetches them. faces.glb.gz (face tier, real
   quality, near figures, on demand) is lazy, cap ≤ 450 kB.
-* Budgets (test): each eagerly fetched part ≤ 200 kB gz; the whole set of meshes ≤ 1.8 MB (every character's LOD0 and
-  all hair: what a long visit may pull, never at once); with the "m" textures ≤ 2.0 MB, with "s" ≤ 1.85 MB; LOD0 ≤ 10k
-  triangles, LOD2 < 600 per character; meshes + m + the face tier ≤ 2.25 MB.
+* Budgets (test): each eagerly fetched part ≤ 200 kB gz; the whole set of meshes ≤ 3.0 MB (every character's LOD0 and
+  all hair: what a long visit may pull, never at once); with the "m" textures ≤ 3.2 MB, with "s" ≤ 3.05 MB; LOD0 ≤ 10k
+  triangles, LOD2 < 600 per character; meshes + m + the face tier ≤ 3.6 MB (21 characters; owner 2026-11-30: totals may rise, loading stays lazy).
 
 ## Role-play locals (G5b: pipeline/build/game_npc.py, web/js/ext/game/npc/)
 
@@ -2531,7 +2531,7 @@ first frame ≤ 200 kB, any other ≤ 450 kB (vehicles2 550: not wired; the Basi
 CSP allows WebAssembly); the steady-state models of a camera standing at the scene's worst spot (100 m grid) ≤ 1.6 MB
 (1,471 kB, hcm desktop: the core packs and 10 tier-A models at the levels it draws; 1.3 MB was the old core + whole
 scene pack budget, before the 30 tier-A models); the coarser kit levels ≤ 1.2 MB (all of them, any can come into
-view); the people ≤ 2.2 MB (every LOD0 + hair + the face tier); everything served ≤ 22.5 MB (every data and game
+view); the people ≤ 3.3 MB (every LOD0 + hair + the face tier); everything served ≤ 30 MB (every data and game
 file a visitor could pull; none of it up front).
 
 ### City LOD and culling (world.js; tiers set by look/shade.js `world.setLodTier`)

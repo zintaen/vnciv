@@ -47,7 +47,7 @@
   },
   {
    "domain": "vessel",
-   "id": "vessel.river.ghe",
+   "id": "vessel.fishing.ghe",
    "regions": [
     "mekong",
     "south",
@@ -62,7 +62,7 @@
   },
   {
    "domain": "vessel",
-   "id": "vessel.river.sampan",
+   "id": "vessel.passenger.sampan",
    "regions": [
     "mekong",
     "south",
@@ -88,7 +88,7 @@
   },
   {
    "domain": "vessel",
-   "id": "vessel.fishing.ghe_bau",
+   "id": "vessel.fishing.ghebau",
    "regions": [
     "central",
     "coast"
@@ -175,7 +175,7 @@
   },
   {
    "domain": "animal",
-   "id": "animal.air.swiftlet",
+   "id": "animal.air.swift_flock",
    "regions": [
     "central",
     "coast",
@@ -204,7 +204,7 @@
   },
   {
    "domain": "prop",
-   "id": "prop.stall.market",
+   "id": "prop.stall.market_stall",
    "regions": null,
    "w": 3,
    "places": [
@@ -214,7 +214,7 @@
   },
   {
    "domain": "prop",
-   "id": "prop.cart.street_food",
+   "id": "prop.stall.cart",
    "regions": null,
    "w": 2,
    "places": [
@@ -224,7 +224,7 @@
   },
   {
    "domain": "prop",
-   "id": "prop.stall.pho",
+   "id": "prop.stall.pho_stall",
    "regions": [
     "north",
     "central"
@@ -248,7 +248,7 @@
   },
   {
    "domain": "prop",
-   "id": "prop.pole.ganh_hang",
+   "id": "prop.stall.ganh_hang_rong",
    "regions": null,
    "w": 2,
    "places": [
@@ -258,7 +258,7 @@
   },
   {
    "domain": "prop",
-   "id": "flora.tree.dao_tet",
+   "id": "flora.tree.cay_dao",
    "regions": [
     "north",
     "highlands"
@@ -272,7 +272,7 @@
   },
   {
    "domain": "prop",
-   "id": "flora.tree.quat_tet",
+   "id": "flora.tree.cay_quat",
    "regions": [
     "north",
     "central"
@@ -286,7 +286,7 @@
   },
   {
    "domain": "prop",
-   "id": "prop.lantern.long_den",
+   "id": "prop.culture.long_den",
    "regions": null,
    "w": 2,
    "when": "trungThu",
@@ -297,7 +297,7 @@
   },
   {
    "domain": "prop",
-   "id": "prop.table.plastic",
+   "id": "prop.street.table_plastic",
    "regions": null,
    "w": 1,
    "places": [
@@ -307,7 +307,7 @@
   },
   {
    "domain": "prop",
-   "id": "prop.stool.plastic",
+   "id": "prop.street.stool_plastic",
    "regions": null,
    "w": 1,
    "places": [
@@ -317,7 +317,7 @@
   },
   {
    "domain": "prop",
-   "id": "prop.mat.drying",
+   "id": "prop.culture.lua_phoi",
    "regions": null,
    "w": 1,
    "places": [
@@ -409,7 +409,7 @@
   },
   {
    "domain": "vehicle",
-   "id": "vehicle.v2.congnong",
+   "id": "vehicle.farm.congnong",
    "regions": [
     "north",
     "central",
@@ -419,7 +419,7 @@
   },
   {
    "domain": "vehicle",
-   "id": "vehicle.v2.xebo",
+   "id": "vehicle.farm.xebo",
    "regions": [
     "central",
     "highlands"
@@ -428,7 +428,7 @@
   },
   {
    "domain": "vehicle",
-   "id": "vehicle.v2.bagac",
+   "id": "vehicle.three_wheel.bagac",
    "regions": [
     "mekong",
     "south",
@@ -438,21 +438,13 @@
   },
   {
    "domain": "vehicle",
-   "id": "vehicle.v2.packhorse",
-   "regions": [
-    "highlands"
-   ],
-   "w": 1
-  },
-  {
-   "domain": "vehicle",
-   "id": "vehicle.v2.xeom",
+   "id": "vehicle.motorbike.xeom",
    "regions": null,
    "w": 1
   },
   {
    "domain": "vehicle",
-   "id": "vehicle.v2.ridehail",
+   "id": "vehicle.motorbike.ridehail",
    "regions": [
     "north",
     "south",
@@ -462,20 +454,20 @@
   },
   {
    "domain": "vehicle",
-   "id": "vehicle.v2.courier",
+   "id": "vehicle.motorbike.courier",
    "regions": null,
    "w": 1
   },
   {
    "domain": "vehicle",
-   "id": "vehicle.v2.moto_tet",
+   "id": "vehicle.motorbike.moto_peach",
    "regions": null,
    "w": 1,
    "when": "tetRun"
   },
   {
    "domain": "vehicle",
-   "id": "vehicle.v2.rain_bike",
+   "id": "vehicle.motorbike.rain_scooter",
    "regions": null,
    "w": 0,
    "when": "rain"
@@ -490,11 +482,11 @@
    "model": "boat_trawler",
    "sprite": "trawler"
   },
-  "vessel.river.ghe": {
+  "vessel.fishing.ghe": {
    "model": "boat_ghe",
    "sprite": "ghe"
   },
-  "vessel.river.sampan": {
+  "vessel.passenger.sampan": {
    "model": "boat_sampan",
    "sprite": "sampan"
   },
@@ -502,7 +494,7 @@
    "model": "boat_barge",
    "sprite": "barge"
   },
-  "vessel.fishing.ghe_bau": {
+  "vessel.fishing.ghebau": {
    "model": "boat_ghebau",
    "sprite": "ghe_bau"
   },
@@ -528,38 +520,38 @@
    "model": "horse_pack",
    "sprite": "packhorse"
   },
-  "prop.stall.market": {
+  "prop.stall.market_stall": {
    "model": "market_stall",
    "sprite": "stall"
   },
-  "prop.cart.street_food": {
+  "prop.stall.cart": {
    "model": "stall_cart"
   },
-  "prop.stall.pho": {
+  "prop.stall.pho_stall": {
    "model": "pho_stall"
   },
   "prop.stall.tra_da": {
    "model": "tra_da"
   },
-  "prop.pole.ganh_hang": {
+  "prop.stall.ganh_hang_rong": {
    "model": "ganh_hang_rong"
   },
-  "flora.tree.dao_tet": {
+  "flora.tree.cay_dao": {
    "model": "cay_dao"
   },
-  "flora.tree.quat_tet": {
+  "flora.tree.cay_quat": {
    "model": "cay_quat"
   },
-  "prop.lantern.long_den": {
+  "prop.culture.long_den": {
    "model": "long_den"
   },
-  "prop.table.plastic": {
+  "prop.street.table_plastic": {
    "model": "table_plastic"
   },
-  "prop.stool.plastic": {
+  "prop.street.stool_plastic": {
    "model": "stool_plastic"
   },
-  "prop.mat.drying": {
+  "prop.culture.lua_phoi": {
    "model": "lua_phoi"
   },
   "person.look.nonla": {
@@ -592,39 +584,35 @@
   "person.look.winter": {
    "sprite": "winter"
   },
-  "vehicle.v2.congnong": {
+  "vehicle.farm.congnong": {
    "model": "veh_congnong",
    "sprite": "congnong"
   },
-  "vehicle.v2.xebo": {
+  "vehicle.farm.xebo": {
    "model": "veh_xebo",
    "sprite": "xebo"
   },
-  "vehicle.v2.bagac": {
+  "vehicle.three_wheel.bagac": {
    "model": "veh_bagac",
    "sprite": "bagac"
   },
-  "vehicle.v2.packhorse": {
-   "model": "horse_pack",
-   "sprite": "packhorse"
-  },
-  "vehicle.v2.xeom": {
+  "vehicle.motorbike.xeom": {
    "model": "veh_xeom",
    "sprite": "xeom"
   },
-  "vehicle.v2.ridehail": {
+  "vehicle.motorbike.ridehail": {
    "model": "veh_ridehail",
    "sprite": "ridehail"
   },
-  "vehicle.v2.courier": {
+  "vehicle.motorbike.courier": {
    "model": "veh_courier",
    "sprite": "courier"
   },
-  "vehicle.v2.moto_tet": {
+  "vehicle.motorbike.moto_peach": {
    "model": "veh_moto_peach",
    "sprite": "moto_tet"
   },
-  "vehicle.v2.rain_bike": {
+  "vehicle.motorbike.rain_scooter": {
    "model": "veh_rain_scooter",
    "sprite": "rain_bike"
   }

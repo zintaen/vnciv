@@ -81,7 +81,7 @@ export function createLife({ world, C, crowd, phone, vehmix = null }) {
     let pm = props.get(id);
     if (pm) return pm;
     const name = visualOf(id)?.model, a = name && (getAsset(`${name}@1`) || getAsset(name));
-    const g = a?.geometry || (id === "prop.stool.plastic" ? new CylinderGeometry(0.15, 0.17, 0.27, 8).translate(0, 0.135, 0) : id === "prop.table.plastic" ? new BoxGeometry(0.7, 0.45, 0.7).translate(0, 0.225, 0) : null);
+    const g = a?.geometry || (id === "prop.street.stool_plastic" ? new CylinderGeometry(0.15, 0.17, 0.27, 8).translate(0, 0.135, 0) : id === "prop.street.table_plastic" ? new BoxGeometry(0.7, 0.45, 0.7).translate(0, 0.225, 0) : null);
     if (!g) { props.set(id, null); return null; }
     const mesh = new InstancedMesh(g, a?.material || plainMat, phone ? 32 : 96);
     mesh.count = 0; mesh.frustumCulled = false; mesh.castShadow = !phone;
@@ -109,9 +109,9 @@ export function createLife({ world, C, crowd, phone, vehmix = null }) {
         const q = g.q, a = ACT[q.act], gx = p.x + q.x, gy = p.y + q.y;
         for (let j = 0; j < g.n; j++) want.set(`${p.id}|${q.act}|${q.g}|${j}`, { p, pl, g, q, a, j });
         // the group's things: a table and stools, a stall (or the activity's own prop) in front of the vendor
-        if (a.form === "table" && a.props.includes("prop.table.plastic")) putProp("prop.table.plastic", gx, gy, q.phi);
-        if (a.pose === "sit") for (let j = 0; j < g.n; j++) putProp("prop.stool.plastic", gx + q.slots[j].x, gy + q.slots[j].y, q.slots[j].face);
-        const main = a.props.find((id) => id !== "prop.table.plastic" && id !== "prop.stool.plastic" && !id.startsWith("vessel.") && id !== "prop.pole.ganh_hang");
+        if (a.form === "table" && a.props.includes("prop.street.table_plastic")) putProp("prop.street.table_plastic", gx, gy, q.phi);
+        if (a.pose === "sit") for (let j = 0; j < g.n; j++) putProp("prop.street.stool_plastic", gx + q.slots[j].x, gy + q.slots[j].y, q.slots[j].face);
+        const main = a.props.find((id) => id !== "prop.street.table_plastic" && id !== "prop.street.stool_plastic" && !id.startsWith("vessel.") && id !== "prop.stall.ganh_hang_rong");
         if (main && (a.form === "stall" || a.form === "rows" || a.form === "table")) {
           const off = a.form === "table" ? 1.9 : 0;
           putProp(main, gx - Math.sin(q.phi) * off, gy + Math.cos(q.phi) * off, q.phi);

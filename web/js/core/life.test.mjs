@@ -59,11 +59,13 @@ assert.ok(ids("animal", { region: "highlands", h: 9 }).includes("animal.land.hor
 assert.ok(ids("person", { mood: rain }).includes("person.look.rain") && !ids("person", { mood: calm }).includes("person.look.rain"));
 const share = (cat, ctx, id) => { const k = kindsFor(cat, ctx), s = k.reduce((a, b) => a + b.w, 0); return (k.find((x) => x.id === id)?.w || 0) / s; };
 assert.ok(kindsFor("vessel", { region: "mekong", month: 10 })[0].w > kindsFor("vessel", { region: "mekong", month: 4 })[0].w, "flood season: more boats");
-assert.ok(ids("prop", { region: "north", day: dayOf(at("2026-02-10T09:00:00")) }).includes("flora.tree.dao_tet") && !ids("prop", { region: "north", day: dayOf(at(tue)) }).includes("flora.tree.dao_tet"));
+assert.ok(ids("prop", { region: "north", day: dayOf(at("2026-02-10T09:00:00")) }).includes("flora.tree.cay_dao") && !ids("prop", { region: "north", day: dayOf(at(tue)) }).includes("flora.tree.cay_dao"));
 // a divassets catalog archetype spawns by its own habitat and time: a new kind with its own suitability
-registerArchetypes([{ id: "flora.tree.mai_tet", domain: "prop", habitat: { regions: ["south", "mekong"] }, time: { when: "tetRun" }, spawn_w: 3, visual: { model: ["cay_mai"], sprite: "mai" } }]);
+registerArchetypes([{ id: "flora.tree.mai_tet", domain: "prop", habitat: { regions: ["south_east", "mekong"] }, time: { when: "tetRun", hours: [[6, 22, 1]] }, spawn_w: 3, visual: { model: "cay_mai", sprite: "mai" } }]);
+registerArchetypes([{ id: "animal.air.bat", domain: "animal", habitat: { regions: ["red_river"] }, time: { hours: [[18, 5, 1]] }, visual: { model: "bat" } }]);
+assert.ok(ids("animal", { region: "north", h: 23 }).includes("animal.air.bat") && !ids("animal", { region: "north", h: 12 }).includes("animal.air.bat"), "a night window wraps midnight");
 assert.deepEqual(visualOf("flora.tree.mai_tet"), { model: "cay_mai", sprite: "mai" });
-assert.equal(visualOf("prop.stool.plastic").model, "stool_plastic", "spawn.json's interim stub");
+assert.equal(visualOf("prop.street.stool_plastic").model, "stool_plastic", "spawn.json's interim stub");
 assert.ok(ids("prop", { region: "south", day: dayOf(at("2026-02-10T09:00:00")) }).includes("flora.tree.mai_tet") && !ids("prop", { region: "north", day: dayOf(at("2026-02-10T09:00:00")) }).includes("flora.tree.mai_tet"));
 assert.ok(share("prop", { region: "south", day: dayOf(at("2026-02-10T09:00:00")) }, "flora.tree.mai_tet") > 0.1);
 let seen = new Set();
@@ -109,3 +111,10 @@ for (const f of ["ring", "table", "rows", "pair", "stall", "line"]) for (let n =
   for (const o of slots) assert.ok(Math.hypot(o.x, o.y) <= ext + 1e-9, `${f}/${n}: extent`);
 }
 console.log(`life ok: ${ACTS.length} activities, ${active} groups / ${members} people checked`);
+// the catalog is consistent: every activity's props resolve to a visual, every place kind has a radius, provenance is stated
+for (const a of ACTS) {
+  for (const id of a.props) assert.ok(visualOf(id)?.model, `${a.id}: prop ${id} has no model`);
+  for (const k of a.at) assert.ok(PLACE_R[k], `${a.id}: place kind ${k}`);
+  assert.equal(a.provenance?.nature, "illustrative", a.id);
+  assert.ok(a.vi && a.en && a.pose && a.n[0] <= a.n[1], a.id);
+}

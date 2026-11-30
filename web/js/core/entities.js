@@ -14,6 +14,15 @@
 import { hashStr } from "./util.js";
 
 export const ACTS = [], ACT = {};
+// the catalog's regions (vehmix.json's six, VHLSS) → core/life's (north central south highlands mekong coast islands)
+const OF_CAT = { red_river: ["north"], north_mountains: ["north", "highlands"], central_coast: ["central", "coast"], highlands: ["highlands"], south_east: ["south"], mekong: ["mekong"] };
+/** Weight 0..1 of hour h in [[start, end, weight]…] windows (end < start wraps midnight); null = any time. */
+export function hourWeight(wins, h) {
+  if (!wins) return 1;
+  let w = 0;
+  for (const [a, b, k = 1] of wins) if (a <= b ? h >= a && h < b : h >= a || h < b) w = Math.max(w, k);
+  return w;
+}
 const ARCH = new Map(), ROWS = new Map();
 let STUB = {}, FLOOD = null;
 
@@ -40,9 +49,10 @@ export function registerArchetypes(rows) {
   for (const a of rows || []) {
     ARCH.set(a.id, a);
     if (ROWS.get(a.id)?.explicit) continue;
-    const hrs = a.time?.hours?.[0];
-    ROWS.set(a.id, { id: a.id, domain: a.domain, w: a.spawn_w ?? 1, regions: a.habitat?.regions ?? null, places: a.habitat?.near ?? null,
-      months: a.time?.months ?? null, hours: hrs ? [hrs[0], hrs[1]] : null, when: a.time?.when ?? null });
+    const rg = a.habitat?.regions, near = a.habitat?.near || [];
+    const regions = rg ? [...new Set(rg.flatMap((r) => OF_CAT[r] || [r]).concat(near.some((n) => n === "coast" || n === "sea") ? ["coast", "islands"] : []))] : null;
+    ROWS.set(a.id, { id: a.id, domain: a.domain, w: a.spawn_w ?? a.share ?? 1, regions, places: a.habitat?.places ?? null,
+      months: a.time?.months ?? null, wins: a.time?.hours ?? null, weekdays: a.time?.weekdays ?? null, when: a.time?.when ?? null });
   }
 }
 export const archetype = (id) => ARCH.get(id) || null;
@@ -61,7 +71,8 @@ export function query(domain, { place = null, region = null, month = 0, h = 12, 
     if (k.domain !== domain || (k.regions && region && !k.regions.includes(region)) || (k.places && place && !k.places.includes(place))) continue;
     if (k.months && month && !k.months.includes(month)) continue;
     if (k.hours && !(h >= k.hours[0] && h < k.hours[1])) continue;
-    let w = k.w;
+    if (k.weekdays && day && !k.weekdays.includes(day.wd)) continue;
+    let w = k.w * hourWeight(k.wins, h);
     if (k.when === "rain") w = mood?.rain > 0 ? 4 * mood.raincoat : 0;
     else if (k.when) w = day?.[k.when] ? w * 2 : 0;
     w *= flood;

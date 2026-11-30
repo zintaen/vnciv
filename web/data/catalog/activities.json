@@ -64,7 +64,7 @@
     "lake"
    ],
    "participants": [
-    "person.adult"
+    "person.everyday"
    ],
    "who": "adult",
    "group": {
@@ -116,7 +116,7 @@
     "park"
    ],
    "participants": [
-    "person.adult"
+    "person.everyday"
    ],
    "who": "adult",
    "group": {
@@ -169,7 +169,7 @@
     "lake"
    ],
    "participants": [
-    "person.adult"
+    "person.everyday"
    ],
    "who": "adult",
    "group": {
@@ -222,7 +222,7 @@
     "lake"
    ],
    "participants": [
-    "person.child"
+    "person.everyday"
    ],
    "who": "child",
    "group": {
@@ -311,8 +311,8 @@
     "3d": "sit"
    },
    "props": [
-    "prop.table.plastic",
-    "prop.stool.plastic"
+    "prop.street.table_plastic",
+    "prop.street.stool_plastic"
    ],
    "provenance": {
     "nature": "illustrative",
@@ -331,7 +331,7 @@
     "beach"
    ],
    "participants": [
-    "person.adult"
+    "person.everyday"
    ],
    "who": "adult",
    "group": {
@@ -386,7 +386,7 @@
     "street"
    ],
    "participants": [
-    "person.child"
+    "person.everyday"
    ],
    "who": "child",
    "group": {
@@ -433,7 +433,7 @@
     "market"
    ],
    "participants": [
-    "person.child"
+    "person.everyday"
    ],
    "who": "child",
    "group": {
@@ -516,7 +516,7 @@
     "3d": "sell"
    },
    "props": [
-    "prop.stall.market"
+    "prop.stall.market_stall"
    ],
    "provenance": {
     "nature": "illustrative",
@@ -534,7 +534,7 @@
     "harbour"
    ],
    "participants": [
-    "person.adult"
+    "person.everyday"
    ],
    "who": "adult",
    "group": {
@@ -616,7 +616,7 @@
     "3d": "vendor"
    },
    "props": [
-    "prop.pole.ganh_hang"
+    "prop.stall.ganh_hang_rong"
    ],
    "provenance": {
     "nature": "illustrative",
@@ -664,8 +664,8 @@
     "3d": "sell"
    },
    "props": [
-    "flora.tree.dao_tet",
-    "flora.tree.quat_tet"
+    "flora.tree.cay_dao",
+    "flora.tree.cay_quat"
    ],
    "provenance": {
     "nature": "illustrative",
@@ -713,7 +713,7 @@
     "3d": "sell"
    },
    "props": [
-    "prop.lantern.long_den"
+    "prop.culture.long_den"
    ],
    "provenance": {
     "nature": "illustrative",
@@ -760,7 +760,7 @@
     "3d": "sell"
    },
    "props": [
-    "prop.cart.street_food"
+    "prop.stall.cart"
    ],
    "provenance": {
     "nature": "illustrative",
@@ -777,7 +777,7 @@
     "street"
    ],
    "participants": [
-    "person.adult"
+    "person.everyday"
    ],
    "who": "adult",
    "group": {
@@ -816,9 +816,9 @@
     "3d": "sit"
    },
    "props": [
-    "prop.table.plastic",
-    "prop.stool.plastic",
-    "prop.stall.pho"
+    "prop.street.table_plastic",
+    "prop.street.stool_plastic",
+    "prop.stall.pho_stall"
    ],
    "provenance": {
     "nature": "illustrative",
@@ -836,7 +836,7 @@
     "lake"
    ],
    "participants": [
-    "person.adult"
+    "person.everyday"
    ],
    "who": "adult",
    "group": {
@@ -889,8 +889,8 @@
     "3d": "sit"
    },
    "props": [
-    "prop.table.plastic",
-    "prop.stool.plastic",
+    "prop.street.table_plastic",
+    "prop.street.stool_plastic",
     "prop.stall.tra_da"
    ],
    "provenance": {
@@ -908,7 +908,7 @@
     "street"
    ],
    "participants": [
-    "person.office"
+    "person.work"
    ],
    "who": "office",
    "group": {
@@ -938,9 +938,9 @@
     "3d": "sit"
    },
    "props": [
-    "prop.table.plastic",
-    "prop.stool.plastic",
-    "prop.cart.street_food"
+    "prop.street.table_plastic",
+    "prop.street.stool_plastic",
+    "prop.stall.cart"
    ],
    "provenance": {
     "nature": "illustrative",
@@ -986,7 +986,7 @@
     "3d": "sit"
    },
    "props": [
-    "prop.stool.plastic"
+    "prop.street.stool_plastic"
    ],
    "provenance": {
     "nature": "illustrative",
@@ -1003,7 +1003,7 @@
     "street"
    ],
    "participants": [
-    "person.adult"
+    "person.everyday"
    ],
    "who": "adult",
    "group": {
@@ -1033,9 +1033,9 @@
     "3d": "sit"
    },
    "props": [
-    "prop.table.plastic",
-    "prop.stool.plastic",
-    "prop.cart.street_food"
+    "prop.street.table_plastic",
+    "prop.street.stool_plastic",
+    "prop.stall.cart"
    ],
    "provenance": {
     "nature": "illustrative",
@@ -1053,7 +1053,7 @@
     "market"
    ],
    "participants": [
-    "person.adult"
+    "person.everyday"
    ],
    "who": "adult",
    "group": {
@@ -1096,7 +1096,7 @@
     "pagoda"
    ],
    "participants": [
-    "person.adult"
+    "person.everyday"
    ],
    "who": "adult",
    "group": {
@@ -1188,7 +1188,7 @@
     "3d": "sell"
    },
    "props": [
-    "prop.stall.market"
+    "prop.stall.market_stall"
    ],
    "provenance": {
     "nature": "illustrative",
@@ -1205,7 +1205,7 @@
     "church"
    ],
    "participants": [
-    "person.adult"
+    "person.everyday"
    ],
    "who": "adult",
    "group": {
@@ -1257,7 +1257,7 @@
     "harbour"
    ],
    "participants": [
-    "person.fisher"
+    "person.rural"
    ],
    "who": "fisher",
    "group": {
@@ -1303,7 +1303,7 @@
     "beach"
    ],
    "participants": [
-    "person.fisher"
+    "person.rural"
    ],
    "who": "fisher",
    "group": {
@@ -1348,7 +1348,7 @@
     "beach"
    ],
    "participants": [
-    "person.adult"
+    "person.everyday"
    ],
    "who": "adult",
    "group": {
@@ -1431,7 +1431,7 @@
     "3d": "sell"
    },
    "props": [
-    "prop.stall.market"
+    "prop.stall.market_stall"
    ],
    "provenance": {
     "nature": "illustrative",
@@ -1476,7 +1476,7 @@
     "3d": "sell"
    },
    "props": [
-    "vessel.river.ghe"
+    "vessel.fishing.ghe"
    ],
    "provenance": {
     "nature": "illustrative",
@@ -1493,7 +1493,7 @@
     "harbour"
    ],
    "participants": [
-    "person.fisher"
+    "person.rural"
    ],
    "who": "fisher",
    "group": {
@@ -1543,7 +1543,7 @@
     "street"
    ],
    "participants": [
-    "person.fisher"
+    "person.rural"
    ],
    "who": "fisher",
    "group": {
@@ -1602,7 +1602,7 @@
     "market"
    ],
    "participants": [
-    "person.adult"
+    "person.everyday"
    ],
    "who": "adult",
    "group": {
@@ -1643,7 +1643,7 @@
     "3d": "sit"
    },
    "props": [
-    "prop.stool.plastic"
+    "prop.street.stool_plastic"
    ],
    "provenance": {
     "nature": "illustrative",
@@ -1660,7 +1660,7 @@
     "street"
    ],
    "participants": [
-    "person.adult"
+    "person.everyday"
    ],
    "who": "adult",
    "group": {
@@ -1744,8 +1744,8 @@
     "3d": "sit"
    },
    "props": [
-    "prop.table.plastic",
-    "prop.stool.plastic"
+    "prop.street.table_plastic",
+    "prop.street.stool_plastic"
    ],
    "provenance": {
     "nature": "illustrative",
@@ -1762,7 +1762,7 @@
     "street"
    ],
    "participants": [
-    "person.adult"
+    "person.everyday"
    ],
    "who": "adult",
    "group": {
@@ -1815,7 +1815,7 @@
     "pagoda"
    ],
    "participants": [
-    "person.adult"
+    "person.everyday"
    ],
    "who": "adult",
    "group": {
@@ -1866,7 +1866,7 @@
     "street"
    ],
    "participants": [
-    "person.adult"
+    "person.everyday"
    ],
    "who": "adult",
    "group": {
@@ -1921,7 +1921,7 @@
     "street"
    ],
    "participants": [
-    "person.adult"
+    "person.everyday"
    ],
    "who": "adult",
    "group": {
@@ -1951,7 +1951,7 @@
     "3d": "farm"
    },
    "props": [
-    "prop.mat.drying"
+    "prop.culture.lua_phoi"
    ],
    "provenance": {
     "nature": "illustrative",
@@ -1969,7 +1969,7 @@
     "beach"
    ],
    "participants": [
-    "person.child"
+    "person.everyday"
    ],
    "who": "child",
    "group": {
@@ -2020,7 +2020,7 @@
     "park"
    ],
    "participants": [
-    "person.adult"
+    "person.everyday"
    ],
    "who": "adult",
    "group": {
@@ -2063,7 +2063,7 @@
     "campus"
    ],
    "participants": [
-    "person.student"
+    "person.everyday"
    ],
    "who": "student",
    "group": {
@@ -2111,7 +2111,7 @@
     "campus"
    ],
    "participants": [
-    "person.student"
+    "person.everyday"
    ],
    "who": "student",
    "group": {

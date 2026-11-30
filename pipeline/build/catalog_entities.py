@@ -161,7 +161,7 @@ def archetype(name, a, lod, stickers, wild):
         "motion": {"mover": mover, **({"speed_mps": speed} if speed else {}), **({"lanes": lanes} if lanes else {})},
         "habitat": {"regions": life.get("regions"), "landcover": [w for w in life.get("where") or [] if w in LANDCOVER],
                     "near": [w for w in life.get("where") or [] if w in NEAR]},
-        "time": {"hours": _hours(life.get("hours")), "months": life.get("months"),
+        "time": {"hours": _hours(life.get("hours")), "months": life.get("months"), **({"bloom_months": life["bloom"]} if life.get("bloom") else {}),
                  **({"weather": {"rain": 3.0 if life["weather"] == "rain" else 0.5, **({"cold": 3.0} if life["weather"] == "cold" else {}),
                                  **({"heat": 1.5} if life["weather"] == "dry" else {})}} if life.get("weather") else {})},
         "group": {"size": list(life.get("group") or [1, 1])},
@@ -244,13 +244,14 @@ def build():
             r["id"] = f"{r['id']}.{r['variant']}"
         seen[r["id"]] = r
     schema = json.loads(SCHEMA.read_text())
-    out, index = {}, {"version": 1, "schema": "schema.json", "domains": {}, "models": {}}
+    out, index = {}, {"version": 1, "schema": "schema.json", "sources": ["vnciv"], "domains": {}, "models": {}}
     for r in recs:
         out.setdefault(r["domain"], []).append(r)
     OUT.mkdir(parents=True, exist_ok=True)
     for dom, rows in sorted(out.items()):
         rows.sort(key=lambda r: r["id"])
-        doc = {"version": 1, "domain": dom, "generated_by": "pipeline/build/catalog_entities.py", "archetypes": rows}
+        srcs = ["vnciv"] + (wl["sources"] if any(r.get("species") for r in rows) else [])
+        doc = {"version": 1, "domain": dom, "generated_by": "pipeline/build/catalog_entities.py", "sources": srcs, "archetypes": rows}
         errs = validate(doc, schema)
         if errs:
             raise SystemExit(f"catalog {dom}: " + "; ".join(errs[:8]))

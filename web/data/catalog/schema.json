@@ -1,6 +1,7 @@
 {
  "$schema": "https://json-schema.org/draft/2020-12/schema",
  "$id": "catalog/schema.json",
+ "sources": ["vnciv"],
  "title": "vnciv entity catalog: one domain file (web/data/catalog/<domain>.json)",
  "description": "Archetypes of every living thing and object the 2D atlas (2.5D layer), the 3D role-play and later game modes draw. Built by pipeline/build/catalog_entities.py from kit.json (+ its life metadata), lod.json, chars.json, wildlife.json and the 2.5D sticker map; validated by tests/test_catalog_entities.py. Adding a kind = a catalog entry + its asset, no renderer code. Ids are stable dot paths domain.class.kind[.variant]. Activities (activities.json) and spawn rules (spawn.json) are the divlife stream's files and refer to these ids.",
  "type": "object",
@@ -10,6 +11,7 @@
   "version": {"const": 1},
   "domain": {"$ref": "#/$defs/domain"},
   "generated_by": {"type": "string"},
+  "sources": {"type": "array", "items": {"type": "string"}, "description": "source registry ids (pipeline/sources*.py, data-licences.json)"},
   "vocab": {"type": "object", "description": "the vocabularies used (regions, landcover, near, movers), copied for readers"},
   "archetypes": {"type": "array", "items": {"$ref": "#/$defs/archetype"}}
  },
@@ -70,6 +72,7 @@
      "hours": {"type": ["array", "null"], "items": {"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3}, "description": "[[start, end, weight 0..1]…] local hours, end < start wraps midnight; null = any time"},
      "weekdays": {"type": ["array", "null"], "items": {"type": "integer", "minimum": 0, "maximum": 6}},
      "months": {"type": ["array", "null"], "items": {"type": "integer", "minimum": 1, "maximum": 12}},
+     "bloom_months": {"type": "array", "items": {"type": "integer", "minimum": 1, "maximum": 12}, "description": "a plant present all year wears visual.paints[0] (its bloom) in these months, paints[1] otherwise"},
      "lunar": {"type": ["array", "null"], "items": {"type": "array", "items": {"type": "integer"}, "minItems": 2, "maxItems": 2}, "description": "[[lunar month, day]…] or null"},
      "weather": {"type": "object", "additionalProperties": false, "properties": {
       "rain": {"type": "number", "description": "weight multiplier while it rains (0 = never in rain, >1 = more)"},

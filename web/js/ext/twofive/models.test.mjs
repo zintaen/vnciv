@@ -15,4 +15,13 @@ assert.equal(metresPerUnit({ unit: "moto" }), 1.9);
 assert.equal(metresPerUnit({ unit: "len" }, [2, 1, 9]), 9);
 assert.equal(yawOf(0, 0), 0); // facing the viewer (south)
 assert.ok(Math.abs(yawOf(1, 0) - Math.PI / 2) < 1e-12); // east
+// every kind of the old hand-made sheets (deleted: sprites-r, -n, -w; main and v in street/atlas*.test.mjs) has a model
+const OLD = {
+  r: "stilt rong ruong phoco khmer cham horse picker steamer",
+  n: "mangrove rice coffee tea sugarcane cassava maize coconut banana tropical_fruit vegetables street_tree landmark_tree blossom_white blossom_pink blossom_red blossom_yellow blossom_purple fields_gold pagoda pagoda_small dinh temple shrine family_hall assembly_hall church church_small caodai mosque hindu_temple lighthouse waterfall martyrs_cemetery royal_tomb flag_tower old_house well artisan carpenter cook incense kiln loom potter smith fire smoke coral seagrass sign_prohibit sign_warn sign_mandatory sign_indicate sign_street sign_ql",
+  w: "crane crane_fly flock wader hornbill turtle croc dugong fishes otter elephant gaur primate",
+};
+for (const [sheet, ks] of Object.entries(OLD)) for (const k of ks.split(" ")) assert.ok(MODELS[sheet][k], `${sheet}.${k} has a model`);
+assert.equal(modelFor("w", "primate", 6).asset, "wild_hatinh_langur");
+assert.equal(metresPerUnit({ unit: "dim" }, [2, 1, 9]), 9);
 console.log("twofive models ok");

@@ -16,13 +16,14 @@ class WildlifeTest(unittest.TestCase):
         out = subprocess.run(["node", str(WEB / "js/ext/wildlife/wildlife.test.mjs")], cwd=ROOT, capture_output=True, text=True)
         self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
 
-    def test_sprites_cover_the_data(self):
-        kinds = json.loads((WEB / "data/sprites-w.json").read_text())["kinds"]
+    def test_models_cover_the_data(self):  # every species and migration figure has a kit model (pack "wild")
+        kit = json.loads((WEB / "assets/game/kit.json").read_text())["assets"]
+        stickers = {tuple(a["life"]["sticker"][1:]) for a in kit.values() if ((a.get("life") or {}).get("sticker") or [""])[0] == "w"}
         d = json.loads((WEB / "data/wildlife.json").read_text())
+        for sp in d["species"]:
+            self.assertEqual(kit[f"wild_{sp['id']}"]["life"]["species"], sp["id"])
         for it in d["species"] + d["migrations"]:
-            self.assertIn(it["sprite"][0], kinds, it["id"])
-        for s in (2, 3):
-            self.assertTrue((WEB / f"data/sprites-w@{s}x.webp").stat().st_size > 1000)
+            self.assertIn(tuple(it["sprite"]), stickers, it["id"])
 
 
 if __name__ == "__main__":

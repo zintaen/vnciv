@@ -1,0 +1,94 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "catalog/schema.json",
+ "title": "vnciv entity catalog: one domain file (web/data/catalog/<domain>.json)",
+ "description": "Archetypes of every living thing and object the 2D atlas (2.5D layer), the 3D role-play and later game modes draw. Built by pipeline/build/catalog_entities.py from kit.json (+ its life metadata), lod.json, chars.json, wildlife.json and the 2.5D sticker map; validated by tests/test_catalog_entities.py. Adding a kind = a catalog entry + its asset, no renderer code. Ids are stable dot paths domain.class.kind[.variant]. Activities (activities.json) and spawn rules (spawn.json) are the divlife stream's files and refer to these ids.",
+ "type": "object",
+ "required": ["version", "domain", "archetypes"],
+ "additionalProperties": false,
+ "properties": {
+  "version": {"const": 1},
+  "domain": {"$ref": "#/$defs/domain"},
+  "generated_by": {"type": "string"},
+  "vocab": {"type": "object", "description": "the vocabularies used (regions, landcover, near, movers), copied for readers"},
+  "archetypes": {"type": "array", "items": {"$ref": "#/$defs/archetype"}}
+ },
+ "$defs": {
+  "domain": {"enum": ["person", "vehicle", "vessel", "aircraft", "rail", "animal", "flora", "building", "structure", "prop", "fx"]},
+  "slug": {"type": "string", "pattern": "^[a-z0-9_]+$"},
+  "region": {"enum": ["red_river", "north_mountains", "central_coast", "highlands", "south_east", "mekong"], "description": "vehmix.json region ids (VHLSS regions; core/life regionOf maps them)"},
+  "landcover": {"enum": ["city", "town", "village", "field", "forest", "highland", "wetland", "river", "lake", "sea", "coast", "island", "plantation", "karst"]},
+  "near": {"enum": ["road", "highway", "street", "market", "water", "river", "canal", "port", "harbour", "beach", "field", "school", "pagoda", "temple", "church", "park", "station", "home", "craft_village", "construction"]},
+  "pair": {"type": "array", "items": {"type": "number"}, "minItems": 2, "maxItems": 2},
+  "hex": {"type": "string", "pattern": "^#[0-9a-f]{6}$"},
+  "source": {"type": "object", "required": ["title"], "additionalProperties": false,
+   "properties": {"title": {"type": "string"}, "url": {"type": "string"}, "id": {"type": "string", "description": "a pipeline source id (sources.json)"}}},
+  "archetype": {
+   "type": "object",
+   "required": ["id", "name", "domain", "class", "kind", "visual", "motion", "habitat", "time", "group", "provenance"],
+   "additionalProperties": false,
+   "properties": {
+    "id": {"type": "string", "pattern": "^(person|vehicle|vessel|aircraft|rail|animal|flora|building|structure|prop|fx)(\\.[a-z0-9_]+){2,3}$"},
+    "name": {"type": "object", "required": ["vi", "en"], "additionalProperties": false, "properties": {"vi": {"type": "string"}, "en": {"type": "string"}}},
+    "domain": {"$ref": "#/$defs/domain"},
+    "class": {"$ref": "#/$defs/slug"},
+    "kind": {"$ref": "#/$defs/slug"},
+    "variant": {"$ref": "#/$defs/slug"},
+    "visual": {
+     "type": "object", "required": ["model"], "additionalProperties": false,
+     "properties": {
+      "model": {"type": ["string", "null"], "description": "kit.json asset id (its LOD levels: lod.json assets[model]); null = no kit model (chars only, or not modelled yet)"},
+      "pack": {"type": ["string", "null"], "description": "kit pack holding the model (assets.js loadPack, by need)"},
+      "lods": {"type": "array", "items": {"type": "integer", "minimum": 0, "maximum": 3}},
+      "chars": {"type": ["string", "null"], "description": "chars.json character id: the rigged figure the role-play uses near the camera"},
+      "sprite": {"type": ["string", "null"], "description": "baked 2.5D sprite id (assets/twofive/sprites.json models key; = model)"},
+      "stickers": {"type": "array", "description": "the map's sticker calls this archetype answers: [sheet main|v|r|n|w, kind, variant]", "items": {"type": "array", "prefixItems": [{"enum": ["main", "v", "r", "n", "w"]}, {"type": "string"}, {"type": "integer"}], "minItems": 3, "maxItems": 3}},
+      "scale": {"type": "object", "additionalProperties": false, "properties": {
+       "true_m": {"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3, "description": "model size x, y (height), z (length) in metres"},
+       "unit": {"enum": ["m", "moto", "len", "h", "dim"], "description": "how the map sizes its symbol (twofive/models.js)"},
+       "symbol_boost": {"type": "number"}}},
+      "paints": {"type": "array", "items": {"type": "array", "items": {"$ref": "#/$defs/hex"}, "minItems": 1, "maxItems": 2}, "description": "[paint A, paint B] choices for tinted parts; [0] = default"},
+      "tint": {"type": "array", "items": {"enum": [1, 2]}},
+      "tris": {"type": "integer"}
+     }
+    },
+    "anim": {"type": "object", "additionalProperties": false, "properties": {
+     "clips": {"type": "object", "additionalProperties": {"type": "string"}, "description": "role → clip id (chars.json clips) e.g. idle, move, work"},
+     "speed_ref_mps": {"type": "number", "description": "ground speed at which the move clip plays at 1×"}}},
+    "motion": {"type": "object", "required": ["mover"], "additionalProperties": false, "properties": {
+     "mover": {"enum": ["walker", "driver", "swimmer", "flyer", "sailor", "static"]},
+     "speed_mps": {"$ref": "#/$defs/pair"},
+     "lanes": {"type": "array", "items": {"enum": ["sidewalk", "road", "highway", "rail", "river", "sea", "air", "field", "trail"]}},
+     "avoid": {"type": "array", "items": {"type": "string"}}}},
+    "habitat": {"type": "object", "additionalProperties": false, "properties": {
+     "regions": {"type": ["array", "null"], "items": {"$ref": "#/$defs/region"}, "description": "null = everywhere"},
+     "landcover": {"type": "array", "items": {"$ref": "#/$defs/landcover"}},
+     "near": {"type": "array", "items": {"$ref": "#/$defs/near"}},
+     "elevation_m": {"$ref": "#/$defs/pair"},
+     "sites": {"type": "array", "items": {"type": "string"}, "description": "wildlife.json site ids (wildlife), place ids"}}},
+    "time": {"type": "object", "additionalProperties": false, "properties": {
+     "hours": {"type": ["array", "null"], "items": {"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3}, "description": "[[start, end, weight 0..1]…] local hours, end < start wraps midnight; null = any time"},
+     "weekdays": {"type": ["array", "null"], "items": {"type": "integer", "minimum": 0, "maximum": 6}},
+     "months": {"type": ["array", "null"], "items": {"type": "integer", "minimum": 1, "maximum": 12}},
+     "lunar": {"type": ["array", "null"], "items": {"type": "array", "items": {"type": "integer"}, "minItems": 2, "maxItems": 2}, "description": "[[lunar month, day]…] or null"},
+     "weather": {"type": "object", "additionalProperties": false, "properties": {
+      "rain": {"type": "number", "description": "weight multiplier while it rains (0 = never in rain, >1 = more)"},
+      "heat": {"type": "number"}, "cold": {"type": "number"}}}}},
+    "behaviour": {"type": "array", "items": {"type": "string"}, "description": "activity ids (activities.json, divlife)"},
+    "group": {"type": "object", "required": ["size"], "additionalProperties": false, "properties": {
+     "size": {"$ref": "#/$defs/pair"},
+     "with": {"type": "array", "items": {"type": "string"}, "description": "archetype ids seen together (buffalo + herder)"}}},
+    "share": {"type": ["number", "null"], "description": "illustrative frequency among its class where it lives (0..1)"},
+    "species": {"type": "string", "description": "wildlife.json species id"},
+    "people": {"type": "string", "description": "ethnic group whose dress this figure wears (sources in provenance)"},
+    "sound": {"type": "array", "items": {"type": "string"}},
+    "interact": {"type": "object", "additionalProperties": false, "properties": {
+     "topics": {"type": "array", "items": {"type": "string"}}, "quests": {"type": "array", "items": {"type": "string"}}}},
+    "provenance": {"type": "object", "required": ["nature"], "additionalProperties": false, "properties": {
+     "nature": {"enum": ["measured", "modelled", "illustrative"]},
+     "sources": {"type": "array", "items": {"$ref": "#/$defs/source"}},
+     "note": {"type": "string"}}}
+   }
+  }
+ }
+}

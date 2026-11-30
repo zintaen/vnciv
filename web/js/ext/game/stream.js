@@ -241,6 +241,7 @@ export function createStream(world, o) {
     const old = tiles.get(key); if (old) old.died ??= now();
     tiles.set(key + (old ? "#" + stats.builds : ""), { key, z: t.z, x0, y0, side: s, g, mats, born: now(), died: null, pos, G: t.G, ox, oy, trees: opts.trees, occ: t.meta?.occupied_since || null, cls: t.cls?.slice(), cG: Math.round(Math.sqrt(t.cls?.length || 0)), t: movers.length ? t : null, near: opts.near || null, movers }); // (divworld: the decoded tile only where traffic reads its lines: its line objects are the phone's heap)
     stats.builds++; stats.buildMs += performance.now() - c0;
+    if (t.z === 9) cover?.again(); // (real3: the plants on the ground that just came in)
   }
   const idle = globalThis.requestIdleCallback ? (f) => requestIdleCallback(f, { timeout: 400 }) : (f) => setTimeout(f, 16);
   let pumping = false;
@@ -303,7 +304,7 @@ export function createStream(world, o) {
     }
     const [sx, sy] = [(mx - frame.x) * M, (frame.y - my) * M];
     sea.position.set(sx, -base - 0.6, -sy);
-    if (how === "walk" && !coverP && !dead) coverP = import("./cover.js").then((Cm) => { if (!dead) { cover = Cm.createCover(W, api, { phone, half: () => half }); cover.setStage(stageNow); } }).catch((e) => console.warn("game: cover", e));
+    if (how === "walk" && !coverP && !dead) coverP = import("./cover.js").then((Cm) => { if (!dead) { cover = Cm.createCover(W, api, { phone, half: () => half, kick: () => o.kick?.() }); cover.setStage(stageNow); cover.update(...F.toL((mx - frame.x) * M, (frame.y - my) * M)); } }).catch((e) => console.warn("game: cover", e));
     if (cover) { if (how === "walk") cover.update(...F.toL((mx - frame.x) * M, (frame.y - my) * M)); cover.root.visible = how === "walk"; }
     const dt = Math.min(0.1, tn - (lastTn ?? tn)); lastTn = tn; GROUND.uTime.value = tn % 600; // (ground.js: the water's ripples)
     if (LD) { for (const v of tiles.values()) if (v.movers.length && v.died == null && v.g.visible) LD.move(v, dt); LD.sea(mx, my, tn, how); }

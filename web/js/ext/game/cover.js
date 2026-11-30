@@ -26,11 +26,11 @@ export const pickW = (list, u) => {
 
 /**
  * Plan the cover around (px, py) (scene metres, x east, y north). probe: {cls(x, y) → class id | null, h(x, y) →
- * ground m | null, region(x, y) → vehmix region | null}. → Map(model → [[x, y, z, yaw]…]). Pure; node-tested.
+ * ground m | null, region(x, y) → vehmix region | null}. → Map(model → [[x, y, z, yaw, height scale]…]). Pure; node-tested.
  */
 export function planCover(rules, probe, px, py, { phone = false, stage = "grow", model = (id) => id } = {}) {
   const out = new Map(), R0 = rules.radius_m?.[phone ? "phone" : "desk"] ?? 30;
-  const add = (m, x, y, z, yaw) => { if (!m) return; (out.get(m) || out.set(m, []).get(m)).push([x, y, z, yaw]); };
+  const add = (m, x, y, z, yaw, sy = 1) => { if (!m) return; (out.get(m) || out.set(m, []).get(m)).push([x, y, z, yaw, sy]); };
   for (const k of rules.kinds || []) {
     const R = k.radius_m?.[phone ? "phone" : "desk"] ?? R0, cls = new Set(k.classes || []);
     const fit = (x, y) => {
@@ -48,7 +48,8 @@ export function planCover(rules, probe, px, py, { phone = false, stage = "grow",
         if ((x - px) ** 2 + (y - py) ** 2 > R * R) continue;
         const z = fit(x, y); if (z == null) continue;
         // a plot of ~24 × 16 m shares one pick (a cut plot next to a standing one, as in a harvest)
-        add(model(pickW(list, h2(Math.floor(x / 24), Math.floor(y / 16), 7))), x, y, z, 0);
+        // (shorter towards the ring's edge: the field runs on into the ground's painted canopy, no wall of plants)
+        add(model(pickW(list, h2(Math.floor(x / 24), Math.floor(y / 16), 7))), x, y, z, 0, Math.max(0.3, Math.min(1, (R - Math.hypot(x - px, y - py)) / (0.3 * R))));
       }
     } else {
       const c = k.cell_m || 1.5, d = k.density ?? 0.5;
@@ -63,9 +64,9 @@ export function planCover(rules, probe, px, py, { phone = false, stage = "grow",
   return out;
 }
 
-export function createCover(world, stream, { phone = false, half = () => 0 } = {}) {
+export function createCover(world, stream, { phone = false, half = () => 0, kick = null } = {}) {
   const root = new Group(); root.name = "cover"; world.scene.add(root);
-  let rules = null, stage = "grow", last = null, dead = false, ready = false, lod1 = 12;
+  let rules = null, stage = "grow", last = null, want = null, dead = false, ready = false, lod1 = 12;
   const meshes = new Map(); // key (model@level) → InstancedMesh
   const R = () => rules?.radius_m?.[phone ? "phone" : "desk"] ?? 30;
   const M = 200, base = new URL("data/catalog/", document.baseURI).href;
@@ -73,7 +74,7 @@ export function createCover(world, stream, { phone = false, half = () => 0 } = {
     if (dead) return;
     rules = countryRules()?.cover || null; ready = !!rules && pack.size > 0; // (no pack: no plants, the paddies stay canopy)
     lod1 = rules?.lod1_m ?? 12;
-    if (ready) { GROUND.uCover.value = R(); last = null; }
+    if (ready) { GROUND.uCover.value = R(); last = null; if (want) api.update(...want); kick?.(); } // (the player may stand still: no update comes)
   }).catch((e) => console.warn("game: cover", e));
   const toMap = (x, y) => { const [X, Y] = stream.F.toM(x, y), f = stream.frame; return [f.x + X / M, f.y - Y / M]; };
   const probe = {
@@ -113,24 +114,28 @@ export function createCover(world, stream, { phone = false, half = () => 0 } = {
       for (const [name, L] of [[model, nearL], [`${model}@1`, far]]) {
         if (!L.length) continue;
         const m = mesh(name, L.length); if (!m) continue;
-        L.forEach(([x, y, z, yaw], i) => { m.setMatrixAt(i, tM.compose(tP.set(x, z, -y), tQ.setFromAxisAngle(UP, yaw), tS)); });
+        L.forEach(([x, y, z, yaw, sy], i) => { m.setMatrixAt(i, tM.compose(tP.set(x, z, -y), tQ.setFromAxisAngle(UP, yaw), tS.set(1, sy, 1))); });
         m.count = L.length; m.instanceMatrix.needsUpdate = true;
       }
     }
   }
-  return {
+  const api = {
     root,
     /** Every frame with the player's scene metres: re-plans after 3 m (or a stage change). */
     update(px, py) {
+      want = [px, py];
       if (!ready || dead) return;
       if (last && Math.hypot(px - last[0], py - last[1]) < 3 && last[2] === stage) return;
       last = [px, py, stage];
       rebuild(px, py); // ponytail: a whole re-plan (~2–4k cells) per 3 m; per-chunk caching if it shows in the frame
     },
+    /** A finer ground tile came in (stream.js build): plan again where the player stands (an idle game sends no update). */
+    again() { if (want && ready && !dead) { last = null; api.update(...want); kick?.(); } },
     /** A new scene (another frame): re-plan on the next update. */
     reset() { last = null; },
     setStage(s) { if (s && s !== stage) { stage = s; last = null; } },
     stats: () => ({ meshes: meshes.size, instances: [...meshes.values()].reduce((s, m) => s + m.count, 0) }),
     dispose() { dead = true; GROUND.uCover.value = 0; for (const m of meshes.values()) m.dispose(); root.removeFromParent(); meshes.clear(); },
   };
+  return api;
 }

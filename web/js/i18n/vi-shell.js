@@ -127,7 +127,6 @@ export default {
   "all values": "mọi giá trị",
 
   // --- top bar ---
-  "Year <b>{year}</b>": "Năm <b>{year}</b>",
 
   // --- help (app/help.js) ---
   "Close help": "Đóng trợ giúp",
@@ -299,7 +298,6 @@ export default {
   "Weather": "Thời tiết",
   "Help": "Trợ giúp",
   "Fly over Vietnam": "Bay qua Việt Nam",
-  "Timeline": "Dòng thời gian",
   "Welcome to the atlas of Vietnam": "Chào mừng đến với Atlas Việt Nam",
   "A living atlas of Vietnam: data, culture, landscapes, plus a role-play trip across the country. Every number comes from public sources.": "Atlas Việt Nam sống động: số liệu, văn hoá, cảnh quan, và chế độ nhập vai du lịch khắp các miền. Mọi con số đều từ nguồn công khai.",
   "Search any province, commune, island or airport (press /).": "Tìm bất kỳ tỉnh, xã phường, hòn đảo hay sân bay nào (phím /).",

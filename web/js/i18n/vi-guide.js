@@ -13,9 +13,6 @@ export default {
     "Bên trái: tô màu cả nước theo một chủ đề. Bên phải: bật các lớp, hoặc chọn nhanh Gọn / Sinh động / Toàn cảnh.",
   "Step through with Next or the ← → keys; the map follows each step. Esc closes the story.":
     "Bấm “Tiếp” hoặc phím ← → để đi từng bước; bản đồ đổi theo mỗi bước. Esc để đóng câu chuyện.",
-  "Filter by kind or type a word; click an event to read it with its source and fly to the place.":
-    "Lọc theo loại hoặc gõ một từ; bấm vào một sự kiện để đọc kèm nguồn và bay tới nơi đó.",
-  "Slide through the years or step with ◀ ▶: the provinces that changed light up.": "Kéo qua các năm hoặc bấm ◀ ▶: những tỉnh thay đổi sẽ sáng lên.",
   "Commune and ward borders appear when you zoom in; their names when you zoom in close.": "Ranh giới xã, phường hiện khi phóng to; tên xã, phường hiện khi phóng to hơn nữa.",
   "Nothing matches “{q}”": "Không có gì khớp với “{q}”",
   "Themes": "Chủ đề",
@@ -25,15 +22,12 @@ export default {
   "Theme": "Chủ đề",
   "Layer": "Lớp",
   "Preset": "Bộ lớp",
-  "History event": "Sự kiện lịch sử",
-  "Boundaries": "Ranh giới",
   "Whole country view": "Xem toàn quốc",
   "on · pick to turn off": "đang bật · chọn để tắt",
   "off · pick to turn on": "đang tắt · chọn để bật",
   "a set of map layers": "một bộ lớp bản đồ",
   "Fly along the route": "Bay dọc tuyến",
   "Fly over Vietnam": "Bay qua Việt Nam",
-  "Show the year {y}": "Xem năm {y}",
   // Help (app/help.js): getting started and the controls
   "Getting started": "Bắt đầu",
   "Show “3 things to try” again": "Xem lại “3 điều nên thử”",

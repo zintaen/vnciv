@@ -1,0 +1,23 @@
+// Vietnamese translations kept from the removed year bar, fast-forward and boundaries modules (ext/timeline,
+// ext/timelapse, ext/borders: the atlas shows the present, Anh 2026-11-30) whose keys other modules still use.
+export default {
+  "source": "nguồn",
+  "Soundtrack": "Nhạc nền",
+  "34 provinces (2025 borders)": "34 tỉnh, thành (địa giới 2025)",
+  "63 former provinces": "63 tỉnh cũ",
+  "History": "Lịch sử",
+  "No yearly series: this lens shows {when}": "Không có chuỗi số liệu theo năm: bản đồ chủ đề này hiển thị {when}",
+  "Now": "Hiện tại",
+  "Pause": "Tạm dừng",
+  "Show on the map": "Xem trên bản đồ",
+  "Source": "Nguồn",
+  "Year": "Năm",
+  "its latest data": "số liệu mới nhất",
+  "no data for this year": "không có số liệu năm này",
+  "final": "chính thức",
+  "preliminary": "sơ bộ",
+  "estimate": "ước tính",
+  "34 provinces from 1 July 2025": "34 tỉnh, thành từ ngày 1/7/2025",
+  "Resolution 202/2025/QH15 merged Vietnam's 63 provinces and centrally-run cities into 34; district-level government was abolished. Statistics before mid-2025 are published for the 63 former provinces.": "Nghị quyết 202/2025/QH15 sắp xếp 63 tỉnh, thành phố trực thuộc trung ương của Việt Nam thành 34; bỏ cấp huyện. Số liệu thống kê trước giữa năm 2025 được công bố theo 63 tỉnh cũ.",
+  "UNESCO World Heritage": "Di sản thế giới UNESCO",
+};

@@ -2,13 +2,7 @@
 export default {
   // the time machine (ext/timeline/clock.js, ext/timeline/index.js, ext/daynight)
   "Month": "Tháng",
-  "Day": "Ngày",
-  "Hour": "Giờ",
   "simulated": "mô phỏng",
-  "Time scale: {unit}. Change it: year, month, day, hour (Vietnam time)": "Thang thời gian: {unit}. Bấm để đổi: năm, tháng, ngày, giờ (giờ Việt Nam)",
-  "Back to now (the map shows a simulated moment: {when})": "Về bây giờ (bản đồ đang mô phỏng thời điểm {when})",
-  "Previous {unit} ([)": "{unit} trước ([)",
-  "Next {unit} (])": "{unit} sau (])",
   // the unified search (ext/timeseek)
   "Cham tower": "Tháp Chăm",
   "Old house": "Nhà cổ",

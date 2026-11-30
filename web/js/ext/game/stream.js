@@ -258,7 +258,8 @@ export function createStream(world, o) {
         const lr = lifeR() / M, life = houses && lr > 0 && d < lr; // (divworld: the tile holds the player's life zone)
         const moved = life && (!have?.near || Math.hypot(mx - have.near[0], my - have.near[1]) > lr / 2);
         if (have && (have.trees || !trees) && !moved) return;
-        if (queue.some((q) => q.key === key)) return;
+        const qd = queue.find((q) => q.key === key);
+        if (qd) { if (life) qd.opts.near = [mx, my]; return; } // (still waiting: built with the life zone of now)
         const t = await K.getTile(z, x, y); stats.loads++;
         if (!t || dead) return;
         queue.push({ key, t, opts: { trees, houses, near: life ? [mx, my] : null }, d });

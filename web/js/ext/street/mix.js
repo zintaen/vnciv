@@ -1,9 +1,7 @@
-// Who and what is on the road, pure (no DOM; mix.test.mjs checks it in node): the variety of vehicles (street/index.js)
-// and of people (people/index.js) at close zoom.
-//
-// Generic shapes only: every vehicle and boat is a few plain top-down quads in plain paints, and every person a few
-// rects. No brand names, logos, liveries or trademark-like designs (taxis carry only a plain roof sign; delivery boxes
-// plain colours; nothing copies a maker's or a company's look).
+// Who and what is on the road, pure (no DOM; mix.test.mjs checks it in node): the sourced shares of vehicles (the
+// classes the catalog's kinds are calibrated to: street/index.js, the shared sim) and the looks of people
+// (people/index.js) at close zoom. The vehicles themselves are the catalog's models (data/catalog/vehicle.json); plain
+// paints, no brand names, logos or liveries.
 //
 // The mixes: the share of each kind comes from data where an open source exists (MIX_SOURCES, cited in diversity.json
 // and the Almanac), and is a documented illustrative mix where none does (marked "illustrative" below). They follow the
@@ -53,44 +51,8 @@ export const PAL = [
   "#c7d9d2", // 25 e-scooter pastel
   "#5b5f66", // 26 truck cab grey
 ];
-const CAR_PAINTS = [1, 1, 1, 2, 2, 5, 3, 4, 6, 7]; // white and dark most common (illustrative)
-const BIKE_PAINTS = [2, 14, 3, 16, 4, 5];
 const SHIRTS = [9, 10, 11, 12, 13];
 
-// Parts of each kind: [from, to] along the length (−0.5 … 0.5, +x forward), width (fraction of the kind's wid),
-// paint (number = PAL index, "B" the vehicle's paint, "S" the rider's shirt), layer (1 body, 2 cabin/detail, 3 top).
-// The outline (layer 0) is drawn for every vehicle from len × wid.
-const PARTS = {
-  scooter: [[-0.45, 0.45, 0.8, "B", 1], [-0.1, 0.25, 1, "S", 2], [0.05, 0.22, 0.7, 14, 3]],
-  underbone: [[-0.48, 0.48, 0.55, "B", 1], [-0.12, 0.22, 1, "S", 2], [0.02, 0.2, 0.7, 14, 3]],
-  sport: [[-0.48, 0.48, 0.6, "B", 1], [0.1, 0.35, 0.8, 14, 2], [-0.12, 0.18, 1, "S", 2], [-0.02, 0.15, 0.7, 14, 3]],
-  escooter: [[-0.45, 0.45, 0.8, "B", 1], [-0.1, 0.25, 1, "S", 2], [0.05, 0.22, 0.7, 16, 3]],
-  delivery: [[-0.45, 0.45, 0.75, "B", 1], [-0.48, -0.15, 1, "C", 2], [-0.05, 0.25, 0.95, "S", 2], [0.08, 0.24, 0.65, 14, 3]],
-  cargo: [[-0.3, 0.42, 0.35, "B", 1], [-0.5, -0.05, 1, 18, 2], [-0.45, -0.1, 0.6, "C", 3], [0.02, 0.28, 0.45, "S", 2], [0.1, 0.25, 0.32, 14, 3]],
-  bicycle: [[-0.5, 0.5, 0.5, 14, 1], [-0.1, 0.2, 2, "S", 2]],
-  xichlo: [[-0.5, 0.5, 0.3, 14, 1], [0.05, 0.5, 1, "B", 2], [0.2, 0.48, 0.85, 15, 3], [-0.45, -0.15, 0.6, "S", 2]],
-  sedan: [[-0.5, 0.5, 1, "B", 1], [-0.25, 0.2, 0.82, 15, 2], [-0.18, 0.12, 0.7, "B", 3]],
-  hatch: [[-0.5, 0.5, 1, "B", 1], [-0.42, 0.18, 0.82, 15, 2], [-0.35, 0.1, 0.7, "B", 3]],
-  suv: [[-0.5, 0.5, 1, "B", 1], [-0.4, 0.22, 0.84, 15, 2], [-0.34, 0.15, 0.72, "B", 3]],
-  mpv: [[-0.5, 0.5, 1, "B", 1], [-0.46, 0.3, 0.84, 15, 2], [-0.4, 0.22, 0.72, "B", 3]],
-  pickup: [[-0.5, 0.5, 1, "B", 1], [-0.08, 0.25, 0.84, 15, 2], [-0.47, -0.12, 0.8, 14, 2], [-0.02, 0.2, 0.72, "B", 3]],
-  taxi: [[-0.5, 0.5, 1, "B", 1], [-0.25, 0.2, 0.82, 15, 2], [-0.18, 0.12, 0.7, "B", 3], [-0.04, 0.04, 0.4, 20, 3]],
-  bus: [[-0.5, 0.5, 1, "B", 1], [-0.47, 0.47, 0.8, 16, 2], [0.4, 0.49, 0.85, 15, 3]],
-  coach: [[-0.5, 0.5, 1, "B", 1], [-0.48, 0.46, 0.84, 15, 2], [-0.46, 0.44, 0.62, 16, 3]],
-  boxtruck: [[0.22, 0.5, 0.92, "B", 1], [0.38, 0.48, 0.8, 15, 2], [-0.5, 0.2, 1, 16, 1]],
-  container: [[0.33, 0.5, 0.92, "B", 1], [0.42, 0.49, 0.8, 15, 2], [-0.5, 0.3, 1, "C", 1], [-0.48, 0.28, 0.08, 0, 2]],
-};
-const PAINTS = { bike: BIKE_PAINTS, car: CAR_PAINTS, taxi: [16, 16, 8, 4, 6], bus: [21, 3, 8, 4, 12], coach: [16, 4, 7, 2], boxtruck: [4, 3, 26, 6], container: [26, 4, 3, 16],
-  escooter: [16, 25, 5, 3, 2], xichlo: [16, 14, 3], bicycle: [14] };
-const CARGO = { delivery: [5, 7, 18, 4, 2], cargo: [11, 12, 24, 3, 10, 19], container: [22, 23, 6, 24, 5] }; // boxes, bundles, containers (plain)
-
-/** A kind compiled for drawing: {len, wid, paints, cargo, parts: [[a0, a1, halfWidth, paint, layer] ...]} in units;
- *  paint ≥ 0 a PAL index, −1 the vehicle's paint, −2 the rider's shirt, −3 its cargo. */
-export function compile(v, parts, paints, cargo) {
-  return { len: v.len, wid: v.wid, paints, cargo, parts: parts.map(([a0, a1, w, col, layer]) => [a0 * v.len, a1 * v.len, (w * v.wid) / 2,
-    col === "B" ? -1 : col === "S" ? -2 : col === "C" ? -3 : col, layer]) };
-}
-export const KINDS = VEH.map((v) => compile(v, PARTS[v.id], PAINTS[v.id] || PAINTS[v.cls] || CAR_PAINTS, CARGO[v.id] || [5]));
 export { SHIRTS };
 /** The paints [body, rider/second] (hex) of a shared-sim agent (core/sim.js kind = VEH index, id): one rule for the
  *  role-play (world.js) and the atlas's 2.5D layer (ext/twofive), so the same vehicle wears the same colours in both. */
@@ -159,6 +121,38 @@ export function mixFor(year, { tourist = false, big = true } = {}) {
   w[w.length - 1] = 1;
   return w;
 }
+// The catalog's road vehicles (data/catalog/vehicle.json) take their class shares from the sourced national mix above:
+// the catalog says which kinds exist, where and when, and their weights within a class; mixFor(year) says how many
+// bicycles, motorbikes (with three-wheelers and farm vehicles), cars and buses or trucks are on the road that year
+// (bicycles in the 1990s, few cars before 2010, no electric scooters before 2018).
+const GROUP = { pedal: "bicycle", motorbike: "bike", three_wheel: "bike", farm: "bike", car: "car", bus: "big", truck: "big" };
+/** The mix group of catalog archetype a: "bicycle" | "bike" | "car" | "big" | null. */
+export const groupOf = (a) => GROUP[a?.class] ?? null;
+const gsCache = new Map();
+/** Shares of the four groups in `year` (null = now) and the electric scooters' share of the motorbikes then and now. */
+export function groupShares(year) {
+  const y = year ?? new Date().getFullYear();
+  let g = gsCache.get(y);
+  if (g) return g;
+  const one = (yy) => {
+    const c = mixFor(yy), o = { bicycle: 0, bike: 0, car: 0, big: 0, e: 0 };
+    VEH.forEach((v, i) => { const sh = c[i] - (i ? c[i - 1] : 0); o[v.id === "bicycle" ? "bicycle" : v.cls] += sh; if (v.id === "escooter") o.e += sh; });
+    o.e = o.bike ? o.e / o.bike : 0;
+    return o;
+  };
+  g = one(y);
+  g.e0 = one(new Date().getFullYear()).e;
+  gsCache.set(y, g);
+  return g;
+}
+/** Catalog rows [{a, w}] (one road's kinds) → [{a, w}] with each group's total set to its share in `year`. */
+export function calibrate(rows, year) {
+  const G = groupShares(year), sum = {};
+  const ws = rows.map((r) => r.w * (r.a.kind === "escooter" ? (G.e0 ? G.e / G.e0 : 0) : 1));
+  rows.forEach((r, i) => { const g = groupOf(r.a); if (g) sum[g] = (sum[g] || 0) + ws[i]; });
+  return rows.map((r, i) => { const g = groupOf(r.a); return { a: r.a, w: g && sum[g] ? (ws[i] / sum[g]) * G[g] : 0 }; }).filter((r) => r.w > 0);
+}
+
 /** Kind index for a stable 0..1 draw r from cumulative shares cum. */
 export function pick(cum, r) { let i = 0; while (i < cum.length - 1 && r >= cum[i]) i++; return i; }
 

@@ -6,7 +6,8 @@
   "The Mekong in the flood season (solar months 9–11): vessels × 2.5, road vehicles × 0.6 (boats instead of bikes; illustrative).",
   "Sourced mixes stay inputs with their provenance: vehmix.json (road vehicles v2, VHLSS + stated shares), diversity.json mix (national road mix).",
   "archetypes: interim visual stubs (kit model, 2D sprite) for ids the divassets catalog (data/catalog/<domain>.json) does not define yet; a catalog archetype's visual wins.",
-  "slots: the role-play world's habitat slots (world.js planAnimals: a dog or chicken by a house front, ducks on water, a wader at the water's edge, a grazer on open ground; river boats; the near street trees of a tile) → catalog prefixes: each slot is filled by core/entities.pick for the scene's region, month and hour (migratory birds in their months, ducks only where the catalog keeps them), the slot left empty when no kind fits. A slot may name its own landcover (water, the water's edge, open ground); else the scene's (city above 6,000 buildings, else town)."
+  "slots: the role-play world's habitat slots (world.js planAnimals: a dog or chicken by a house front, ducks on water, a wader at the water's edge, a grazer on open ground; river boats; the near street trees of a tile) → catalog prefixes: each slot is filled by core/entities.pick for the scene's region, month and hour (migratory birds in their months, ducks only where the catalog keeps them), the slot left empty when no kind fits. A slot may name its own landcover (water, the water's edge, open ground); else the scene's (city above 6,000 buildings, else town).",
+  "Road vehicles spawn by their catalog archetype's own share, habitat (regions, landcover, near) and hours (data/catalog/vehicle.json); rows here only add a day or weather condition (tetRun, rain). The 2D street layer scales the catalog's classes to the timeline's year by the sourced national mix (diversity.json)."
  ],
  "flood": {
   "region": "mekong",
@@ -412,59 +413,6 @@
     1,
     2
    ]
-  },
-  {
-   "domain": "vehicle",
-   "id": "vehicle.farm.congnong",
-   "regions": [
-    "north",
-    "central",
-    "highlands",
-    "mountains"
-   ],
-   "w": 1
-  },
-  {
-   "domain": "vehicle",
-   "id": "vehicle.farm.xebo",
-   "regions": [
-    "central",
-    "highlands",
-    "mountains"
-   ],
-   "w": 1
-  },
-  {
-   "domain": "vehicle",
-   "id": "vehicle.three_wheel.bagac",
-   "regions": [
-    "mekong",
-    "south",
-    "north"
-   ],
-   "w": 1
-  },
-  {
-   "domain": "vehicle",
-   "id": "vehicle.motorbike.xeom",
-   "regions": null,
-   "w": 1
-  },
-  {
-   "domain": "vehicle",
-   "id": "vehicle.motorbike.ridehail",
-   "regions": [
-    "north",
-    "south",
-    "central"
-   ],
-   "w": 2
-  },
-  {
-   "domain": "vehicle",
-   "id": "vehicle.motorbike.courier",
-   "regions": null,
-   "w": 1
   },
   {
    "domain": "vehicle",

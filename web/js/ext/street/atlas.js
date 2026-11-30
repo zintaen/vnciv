@@ -29,7 +29,16 @@ export function drawSprite(ctx, id, v, dx, dy, t, x, y, unit) {
   return viaModel("main", ctx, id, v, dx, dy, x, y, unit, t);
 }
 
-/** A y-sorted batch of sprite draws (preallocated; push during the frame, flush once). */
+/** Draws catalog archetype a (data/catalog/<domain>.json) as its map sticker when it has one, else its kit model sized
+ *  like the vehicle sheets (unit: a motorbike's length): every road vehicle of the catalog, no kind list here. */
+export function drawArchetype(ctx, a, v, dx, dy, t, x, y, unit) {
+  const st = a.visual?.stickers?.[0];
+  if (st) return viaModel(st[0], ctx, st[1], st[2] || v, dx, dy, x, y, unit, t);
+  const m = a.visual?.model;
+  return viaModel("kitv", ctx, Array.isArray(m) ? m[v % m.length] : m, v, dx, dy, x, y, unit, t);
+}
+
+/** A y-sorted batch of sprite draws (preallocated; push during the frame, flush once); kind: a sticker id or a catalog archetype. */
 export function spriteQueue(cap) {
   const id = new Array(cap), v = new Uint8Array(cap), al = new Float32Array(cap);
   const dx = new Float32Array(cap), dy = new Float32Array(cap), tt = new Float32Array(cap), x = new Float32Array(cap), y = new Float32Array(cap), u = new Float32Array(cap);
@@ -52,7 +61,8 @@ export function spriteQueue(cap) {
       for (let j = 0; j < n; j++) {
         const i = ks[j] % 65536;
         if (al[i] !== ga) { ga = al[i]; ctx.globalAlpha = ga; }
-        drawSprite(ctx, id[i], v[i], dx[i], dy[i], tt[i], x[i], y[i], u[i]);
+        if (typeof id[i] === "string") drawSprite(ctx, id[i], v[i], dx[i], dy[i], tt[i], x[i], y[i], u[i]);
+        else drawArchetype(ctx, id[i], v[i], dx[i], dy[i], tt[i], x[i], y[i], u[i]); // (a catalog archetype)
       }
       ctx.globalAlpha = 1;
       n = 0;

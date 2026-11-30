@@ -6,13 +6,13 @@
 // landmarks at night.
 import {
   WebGLRenderer, Scene, Camera, DirectionalLight, HemisphereLight, InstancedMesh, InstancedBufferAttribute, Matrix4,
-  Quaternion, Vector3, Mesh, PlaneGeometry, ShadowMaterial, PCFShadowMap, Color, MeshLambertMaterial,
+  Quaternion, Vector3, Euler, Mesh, PlaneGeometry, ShadowMaterial, PCFShadowMap, Color, MeshLambertMaterial,
 } from "../../vendor/three/three.module.js";
 import { manifest, lodTable, needLevel, getAsset, onLevels, kitPlaces, lodFull, kitInfo, levelsOf, kitPatch } from "../game/assets.js";
 import { obliqueMatrix, groundView, sunDir } from "./proj.js";
 
 export const A_MAP = [1, 0, 0, -1, 0, 0]; // (proj.js's local frame = map units, y north = −map y)
-const UP = new Vector3(0, 1, 0), tmpM = new Matrix4(), tmpQ = new Quaternion(), tmpP = new Vector3(), tmpS = new Vector3();
+const UP = new Vector3(0, 1, 0), tmpE = new Euler(0, 0, 0, "YXZ"), tmpM = new Matrix4(), tmpQ = new Quaternion(), tmpP = new Vector3(), tmpS = new Vector3();
 const NIGHT_KEY = new Color(0.62, 0.7, 0.95), FLOOD = 0xffd9a0;
 const hexCache = new Map();
 const rgb = (h) => { let c = hexCache.get(h); if (!c) hexCache.set(h, (c = [parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255])); return c; };
@@ -109,13 +109,14 @@ export function createLayer({ phone = false, shadows = true } = {}) {
     },
     /** One instance of asset `name` (its level `lv`; 0 = the pack) at map (x, y), yaw (rad, three's: 0 faces the
      *  viewer), uniform scale (map units per model metre); paints [hexA, hexB] for the kit's tinted parts; lit = a
-     *  lit landmark at night. → false when the asset is not in. */
-    put(name, lv, x, y, yaw, scale, paints = null, lit = false) {
+     *  lit landmark at night; lift (model m), pitch, roll (rad): models.js cueOf, a figure's gait or sway. → false when
+     *  the asset is not in. */
+    put(name, lv, x, y, yaw, scale, paints = null, lit = false, lift = 0, pitch = 0, roll = 0) {
       const an = lv ? `${name}@${lv}` : name, key = lit ? `${an}|lit` : an, p = pool(key, an, lit);
       if (!p) return false;
       if (p.n >= p.cap) grow(p, p.cap * 2);
-      tmpQ.setFromAxisAngle(UP, yaw);
-      tmpM.compose(tmpP.set(x, 0, y), tmpQ, tmpS.set(scale, scale, scale));
+      if (pitch || roll) tmpQ.setFromEuler(tmpE.set(pitch, yaw, roll)); else tmpQ.setFromAxisAngle(UP, yaw);
+      tmpM.compose(tmpP.set(x, lift * scale, y), tmpQ, tmpS.set(scale, scale, scale));
       p.mesh.setMatrixAt(p.n, tmpM);
       if (paints) { const a = rgb(paints[0]), b = rgb(paints[1]); p.A.setXYZ(p.n, a[0], a[1], a[2]); p.B.setXYZ(p.n, b[0], b[1], b[2]); }
       else { p.A.setXYZ(p.n, 1, 1, 1); p.B.setXYZ(p.n, 1, 1, 1); }

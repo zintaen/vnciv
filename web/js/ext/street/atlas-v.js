@@ -55,7 +55,7 @@ export function cellV(K, v, dx, dy, t) {
  *  coordinates (road vehicles: the street unit, a motorbike's 1.9 m; boats: their length; people, animals, cabins: 1 m;
  *  a cabin's anchor is its grip on the cable). Returns false when unknown or not ready. */
 export function drawSpriteV(ctx, id, v, dx, dy, t, x, y, unit) {
-  if (viaModel("v", ctx, id, v, dx, dy, x, y, unit)) return true; // (the 2.5D layer draws it as its 3D model)
+  if (viaModel("v", ctx, id, v, dx, dy, x, y, unit, t)) return true; // (the 2.5D layer draws it as its 3D model)
   const K = A.state === 2 ? A.idx.kinds[id] : null;
   if (!K) return false;
   const c = K.cs, o = cellV(K, v, dx, dy, t), sc = unit / K.pp;

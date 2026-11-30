@@ -41,7 +41,7 @@ export function sheetReady(app) {
 /** Draws kind `id` (variant v) at time t (NaN = still), its anchor at (x, y), the whole framing about `size` context
  *  units across. Returns false when the sheet or kind is missing (draw a vector shape then). */
 export function drawN(ctx, id, v, x, y, size, t = NaN, dx = 0, dy = 0) {
-  if (viaModel("n", ctx, id, v, dx, dy, x, y, size)) return true; // (the 2.5D layer draws it as its 3D model: size = its height on the map)
+  if (viaModel("n", ctx, id, v, dx, dy, x, y, size, t)) return true; // (the 2.5D layer draws it as its 3D model: size = its height on the map)
   const K = S.state === 2 ? S.idx.kinds[id] : null;
   if (!K) return false;
   const unit = size / (2 * (K.span || 1)), f = frameOf(K.f, K.fps, t);

@@ -29,4 +29,8 @@ for (let t = 0; t < 64; t += 0.25) { // the stroll never goes back, and moves ex
   if (d > 1e-9) assert.ok(u.strolling(t + 0.125));
 }
 assert.equal(u.stroll(16), 4);
+for (let th = -7; th < 7; th += 0.01) { // a sway's distance grows by |d sin θ|
+  const d = u.swayDist(th + 0.01) - u.swayDist(th), e = Math.abs(Math.sin(th + 0.01) - Math.sin(th));
+  assert.ok(Math.abs(d - e) < 1e-4, `swayDist at ${th}`);
+}
 console.log("core/util ok");

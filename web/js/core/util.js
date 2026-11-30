@@ -87,6 +87,8 @@ export function free(...arrays) {
 export const WALK_V = 1.4;
 /** Gait clock (s of walking at WALK_V) of a figure that has covered distM of its own metres: a sheet's `t`. */
 export const gaitT = (distM) => distM / WALK_V;
+/** Ground covered, in amplitudes, by a sway x = sin θ by phase θ (monotone: a swaying figure's gait distance). */
+export const swayDist = (th) => { const n = Math.round(th / Math.PI); return 2 * n + (n & 1 ? -1 : 1) * Math.sin(th); };
 /** Signed smallest turn from angle a to b (rad, −π…π). */
 export const angDiff = (a, b) => ((((b - a + Math.PI) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI)) - Math.PI;
 /** Angle a turned toward b by at most max rad (a smooth turn: no snap round on the spot). */

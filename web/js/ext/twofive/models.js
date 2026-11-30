@@ -78,3 +78,29 @@ export function metresPerUnit(m, size) {
 /** The sticker's heading (dx, dy in map space, y down; 0, 0 = facing the viewer) → the kit model's yaw (rad about
  *  three's +y; the models face +z, three's south). */
 export const yawOf = (dx, dy) => (!dx && !dy ? 0 : Math.atan2(-dy, dx) + Math.PI / 2);
+
+// --- motion cues: the kit models are rigid, so a figure's gait is shown by its body (core/util.js motion rules) ---------
+// t is the sticker call's clock: a walker's gait clock (s at WALK_V, advancing with the ground covered: its steps keep
+// pace with its feet; NaN = standing still), a two-frame pose's frame + 0.5 (plant / reap / graze / peck), a vehicle's
+// or boat's own time. → out [lift (model m), pitch (rad, + = nose down), roll (rad)].
+const TWO = /^veh_(scooter|underbone|sport|escooter|delivery|cargo|bicycle|xeom|ridehail|courier|rain_scooter|moto_)/;
+const TAU = 2 * Math.PI;
+export function cueOf(m, id, t, out = [0, 0, 0]) {
+  out[0] = out[1] = out[2] = 0;
+  if (t !== t) return out; // (standing, parked, moored still)
+  const a = m.asset;
+  if (id === "plant" || id === "reap") { out[1] = Math.floor(t) % 2 ? 0.45 : 0.25; return out; } // (bent to the work)
+  if (id === "buffalo_graze") { out[1] = Math.floor(t) % 2 ? 0 : 0.2; return out; } // (head down to the grass, up to chew)
+  if (id === "egret_stand") { out[1] = Math.floor(t) % 2 ? 0.35 : 0; return out; } // (a peck)
+  if (id === "egret") return out; // (in flight: the flight path is its motion)
+  if (m.unit === "m" || a === "horse_pack") { // a walker: two steps (a bob each) and one side-to-side sway per 1.4 m
+    const s = Math.sin(TAU * t);
+    out[0] = (/^walker_/.test(a) ? 0.06 : 0.03) * Math.abs(s); out[2] = 0.035 * s;
+    return out;
+  }
+  if (m.unit === "len") { out[0] = 0.12 * (1 + Math.sin(1.3 * t)); out[1] = 0.03 * Math.sin(0.9 * t + 1); out[2] = 0.06 * Math.sin(1.3 * t + 2); return out; } // (afloat)
+  if (/^cable_/.test(a)) { out[2] = 0.05 * Math.sin(1.1 * t); return out; } // (a cabin swings on its grip)
+  if (TWO.test(a)) { out[2] = 0.06 * Math.sin(0.9 * t) + 0.02 * Math.sin(2.3 * t); return out; } // (a rider's lean, balancing)
+  out[0] = 0.02 * Math.abs(Math.sin(2.1 * t)); out[1] = 0.012 * Math.sin(2.1 * t); // (a car's or bus's springs on the road)
+  return out;
+}

@@ -40,7 +40,7 @@ export function regionsReady(app) {
 export const hasKind = (id) => !!(S.state === 2 && S.idx.kinds[id]);
 
 function drawOwn(ctx, id, v, dx, dy, t, x, y, unit) {
-  if (viaModel("r", ctx, id, v, dx, dy, x, y, unit)) return true; // (the 2.5D layer draws it as its 3D model)
+  if (viaModel("r", ctx, id, v, dx, dy, x, y, unit, t)) return true; // (the 2.5D layer draws it as its 3D model)
   const K = S.state === 2 ? S.idx.kinds[id] : null;
   if (!K) return false;
   const c = K.cs, o = ((((v % K.v) + K.v) % K.v * K.n + headingOf(K.n, dx, dy)) * K.f + frameOf(K.f, K.fps, t)) * 6, sc = unit / K.pp;

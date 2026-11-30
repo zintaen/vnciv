@@ -61,7 +61,7 @@ export function frameOf(f, fps, t) {
  *  unit in the context's coordinates (see build_sprites.py: 1 m for people and animals, a motorbike's length for road
  *  vehicles, the boat's length for boats). Returns false when the kind is unknown or the atlas not ready. */
 export function drawSprite(ctx, id, v, dx, dy, t, x, y, unit) {
-  if (viaModel("main", ctx, id, v, dx, dy, x, y, unit)) return true; // (the 2.5D layer draws it as its 3D model)
+  if (viaModel("main", ctx, id, v, dx, dy, x, y, unit, t)) return true; // (the 2.5D layer draws it as its 3D model)
   const K = A.state === 2 ? A.idx.kinds[id] : null;
   if (!K) return false;
   const c = K.cs, o = ((((v % K.v) + K.v) % K.v * K.n + headingOf(K.n, dx, dy)) * K.f + frameOf(K.f, K.fps, t)) * 6, sc = unit / K.pp;

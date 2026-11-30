@@ -187,7 +187,7 @@ export function install(app) {
       if (x < v.x0 || x > v.x1 || y < v.y0 || y > v.y1) continue;
       const fade = a.alpha * S.edgeFade(sc, x, y);
       if (fade <= 0.02) continue;
-      const len = SIM_LEN[a.kind] ?? 4.5, m = symbolScale(len, pxPerM, 9, 12), hl = (len * m * k) / 2;
+      const len = SIM_LEN[a.kind] ?? 4.5, m = symbolScale(len, pxPerM, 6, 8), hl = (len * m * k) / 2;
       if (f.claim && !f.claim(x - hl, y - hl, x + hl, y + hl, P)) continue;
       const sc3 = m * (fade < 1 ? fade * fade * (3 - 2 * fade) : 1); // (in and out by scale, as the role-play)
       const c = Math.cos(a.h), s = Math.sin(a.h), dx = A[0] * c + A[1] * s, dy = A[2] * c + A[3] * s, d = Math.hypot(dx, dy);
@@ -241,7 +241,7 @@ export function install(app) {
       const head = glowOf("#fff1c8"), tail = glowOf("#ff3b2f"), s = cam.scale;
       ctx.globalCompositeOperation = "lighter";
       for (let i = 0; i < lamps.length; i += 6) {
-        const x = lamps[i], y = lamps[i + 1], dx = lamps[i + 2], dy = lamps[i + 3], hl = lamps[i + 4], r = Math.max(1.6 / s, hl * (lamps[i + 5] ? 0.55 : 0.8));
+        const x = lamps[i], y = lamps[i + 1], dx = lamps[i + 2], dy = lamps[i + 3], hl = lamps[i + 4], r = Math.max(1.2 / s, hl * (lamps[i + 5] ? 0.32 : 0.45));
         ctx.globalAlpha = n * 0.9;
         ctx.drawImage(head, x + dx * hl * 1.1 - r, y + dy * hl * 1.1 - r, 2 * r, 2 * r);
         ctx.globalAlpha = n * 0.7;

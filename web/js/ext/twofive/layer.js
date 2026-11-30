@@ -13,7 +13,7 @@ import { obliqueMatrix, groundView, sunDir } from "./proj.js";
 
 export const A_MAP = [1, 0, 0, -1, 0, 0]; // (proj.js's local frame = map units, y north = −map y)
 const UP = new Vector3(0, 1, 0), tmpM = new Matrix4(), tmpQ = new Quaternion(), tmpP = new Vector3(), tmpS = new Vector3();
-const NIGHT_KEY = new Color(0.62, 0.7, 0.95), FLOOD = 0xffc27a;
+const NIGHT_KEY = new Color(0.62, 0.7, 0.95), FLOOD = 0xffd9a0;
 const hexCache = new Map();
 const rgb = (h) => { let c = hexCache.get(h); if (!c) hexCache.set(h, (c = [parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255])); return c; };
 
@@ -36,7 +36,7 @@ export function createLayer({ phone = false, shadows = true } = {}) {
   scene.add(catcher);
   // lit landmarks at night (kit.json "night": flood / windows): the same model, its material glowing warm
   const litMat = new MeshLambertMaterial({ vertexColors: true, emissive: FLOOD, emissiveIntensity: 0 });
-  litMat.onBeforeCompile = kitPatch; litMat.customProgramCacheKey = () => "kit-lit";
+  litMat.onBeforeCompile = (sh) => { kitPatch(sh); sh.fragmentShader = sh.fragmentShader.replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n\ttotalEmissiveRadiance *= vColor.rgb * 2.2;"); }; // (the facade lit in its own colours) litMat.customProgramCacheKey = () => "kit-lit";
 
   const pools = new Map(); // "asset@level[|lit]" → {mesh, cap, n, A, B}
   let landed = 0;
@@ -95,7 +95,7 @@ export function createLayer({ phone = false, shadows = true } = {}) {
       sun.color.setRGB(1, 1 - 0.22 * low * day, 1 - 0.45 * low * day).lerp(NIGHT_KEY, 1 - day);
       const dark = 1 - 0.72 * (o.night || 0);
       sun.intensity = (0.45 + 1.35 * day) * dark; hemi.intensity = (0.7 + 0.25 * day) * dark;
-      litMat.emissiveIntensity = 0.9 * (o.night || 0);
+      litMat.emissiveIntensity = 0.5 * (o.night || 0); // (a flood light lifts the facade's own colours, warm; not a flat glow)
       const g = groundView(c, A_MAP, o.tall || 0, 2 / cam.scale);
       const cx = (g[0] + g[2]) / 2, cz = -(g[1] + g[3]) / 2, hw = (g[2] - g[0]) / 2, hh = (g[3] - g[1]) / 2, R = Math.hypot(hw, hh);
       sun.position.set(cx + d[0] * 4 * R, d[1] * 4 * R, cz + d[2] * 4 * R); sun.target.position.set(cx, 0, cz);

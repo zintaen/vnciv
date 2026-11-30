@@ -15,6 +15,7 @@ import { buildings as geomBuildings, ribbons, markings, MAT, roadIndex } from ".
 import { pathOf, along, lookTags } from "../logic.js";
 import * as D from "./tiles.js";
 import { DET, MAXR, setMaskFrame } from "./mask.js";
+import { dress } from "../assets.js";
 import { detailWorker } from "./spawn.js";
 import { decodeRoads } from "../../../core/roads.js";
 import { buildGraph } from "../../../core/graph.js";
@@ -138,7 +139,7 @@ export function createDetail(o) {
     if (kh) {
       const hs = kh(rows, o.frame(), gr, p.half);
       rows = hs.rest;
-      if (hs.mat) { mats.all.push(hs.mat); for (const q of hs.groups) { const im = new InstancedMesh(q.geo, hs.mat, q.list.length); q.list.forEach(([x, y, z, yaw, s], i) => im.setMatrixAt(i, tmpM.compose(tmpP.set(x, z, -y), tmpQ.setFromAxisAngle(UP, yaw), tmpS.setScalar(s)))); im.computeBoundingSphere(); im.castShadow = !phone; g.add(im); } }
+      if (hs.mat) { mats.all.push(hs.mat); for (const q of hs.groups) { const im = new InstancedMesh(q.geo, hs.mat, q.list.length), fm = dress(im); if (!mats.all.includes(fm)) mats.all.push(fm); q.list.forEach(([x, y, z, yaw, s], i) => im.setMatrixAt(i, tmpM.compose(tmpP.set(x, z, -y), tmpQ.setFromAxisAngle(UP, yaw), tmpS.setScalar(s)))); im.computeBoundingSphere(); im.castShadow = !phone; g.add(im); } }
     }
     const parts = [], bopt = { tags: lookTags(p.look), roadD: roadIndex(p.roads), detail: !phone, blocks: false };
     const step = phone ? ROWS_PER_SLICE.phone : ROWS_PER_SLICE.desk;
@@ -168,13 +169,13 @@ export function createDetail(o) {
     const kt = o.kitTrees?.(); // (divworld: the region's catalog trees once the country life is in; the plain shapes until then)
     if (kt) {
       const st = kt(trees.flat(), o.frame());
-      if (st.mat) { mats.all.push(st.mat); for (const q of st.groups) { const im = new InstancedMesh(q.geo, st.mat, q.list.length); q.list.forEach((a, i) => { treeAt(a); im.setMatrixAt(i, tmpM); }); im.computeBoundingSphere(); im.castShadow = !phone; g.add(im); } }
+      if (st.mat) { mats.all.push(st.mat); for (const q of st.groups) { const im = new InstancedMesh(q.geo, st.mat, q.list.length), fm = dress(im); if (!mats.all.includes(fm)) mats.all.push(fm); q.list.forEach((a, i) => { treeAt(a); im.setMatrixAt(i, tmpM); }); im.computeBoundingSphere(); im.castShadow = !phone; g.add(im); } }
       inst(things.trees[0], st.rest, treeAt); yield "trees";
     } else for (const list of trees) { inst(things.trees[trees.indexOf(list)], list, treeAt); yield "trees"; }
     const kl = o.kitLife?.(); // (divworld: crops, forest stands, ponds, herds and farmers of the region on the tile's clear spots)
     if (kl && p.life?.length) {
       const sl = kl(p.life, o.frame());
-      if (sl.mat) { mats.all.push(sl.mat); for (const q of sl.groups) { const im = new InstancedMesh(q.geo, sl.mat, q.list.length); q.list.forEach(([x, y, yaw, s], i) => im.setMatrixAt(i, tmpM.compose(tmpP.set(x, sf(x, y), -y), tmpQ.setFromAxisAngle(UP, yaw), tmpS.setScalar(s)))); im.computeBoundingSphere(); im.castShadow = !phone; g.add(im); } }
+      if (sl.mat) { mats.all.push(sl.mat); for (const q of sl.groups) { const im = new InstancedMesh(q.geo, sl.mat, q.list.length), fm = dress(im); if (!mats.all.includes(fm)) mats.all.push(fm); q.list.forEach(([x, y, yaw, s], i) => im.setMatrixAt(i, tmpM.compose(tmpP.set(x, sf(x, y), -y), tmpQ.setFromAxisAngle(UP, yaw), tmpS.setScalar(s)))); im.computeBoundingSphere(); im.castShadow = !phone; g.add(im); } }
       yield "life";
     }
     p.life = null; // (drawn)

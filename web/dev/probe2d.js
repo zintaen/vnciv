@@ -10,6 +10,7 @@
 //   overSea   land-based figures (vehicles, people, land animals) and terrain stamps whose ground point is over the sea
 //             (render/art/water.js landAt: the smoothed shore and the islets' real outlines)
 //   mix       the road vehicles drawn, by catalog id
+//   blurred   baked figures (the 2.5D layer's sprites) drawn more than 1.7× their cell's resolution (a blurred block)
 const A = globalThis.__app;
 const imp = (p) => import(new URL(`js/${p}`, document.baseURI));
 const [H, Rl, G, IMP, WT, MD, WI, RD, U] = await Promise.all(["ext/twofive/hook.js", "core/rules.js", "ext/street/geom.js",
@@ -17,7 +18,7 @@ const [H, Rl, G, IMP, WT, MD, WI, RD, U] = await Promise.all(["ext/twofive/hook.
 const raf = () => new Promise((r) => requestAnimationFrame(r));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-let cat = null; // model asset → catalog archetype (vehicle, vessel, person, animal)
+let cat = null, blurred = 0; // blurred: baked figures drawn blown up (figures()) // model asset → catalog archetype (vehicle, vessel, person, animal)
 async function catalog() {
   if (cat) return cat;
   cat = new Map();
@@ -63,8 +64,17 @@ async function figures(ms, trace) {
       .filter((f) => f && !/twofive\/hook|street\/atlas|people\/index:(qp|flush)/.test(f)).slice(0, 2).join("<") || "?") : undefined;
     out.push({ sheet, id, x: wx, y: wy, a: (m && C.get(m.asset)) || null, src, t: frameN });
   });
+  // (baked figures: device px per cell px of every 9-argument drawImage from a big composite sheet, the 2.5D layer's
+  // baked atlas; past ~1.7 a cell reads as a blurred block)
+  const Pr = CanvasRenderingContext2D.prototype, di = Pr.drawImage;
+  blurred = 0;
+  Pr.drawImage = function (img, ...a) {
+    if (a.length === 8 && img?.dataset?.composite && img.width > 512 && this.canvas?.id === "map") { const T = this.getTransform(); if ((a[6] * Math.hypot(T.a, T.b)) / a[2] > 1.7) blurred++; }
+    return di.call(this, img, ...a);
+  };
   requestAnimationFrame(tick);
   await sleep(ms);
+  Pr.drawImage = di;
   go = false;
   H.setProbe(null);
   return out;
@@ -124,6 +134,6 @@ export async function check({ x, y, s, ms = 1200, glyphs = true, trace = false }
   const cv = cvs.length ? cvs.reduce((a, b) => a + b, 0) / cvs.length : null;
   const brief = (l) => l.slice(0, 8).map((f) => ({ id: f.a?.id ?? f.l ?? f.id, ...(f.src ? { src: f.src } : {}), x: +f.x.toFixed(1), y: +f.y.toFixed(1), ...(f.d != null ? { d: +(f.d * cam.scale).toFixed(1) } : {}) }));
   return { Rpx: +Rpx.toFixed(1), figures: F.length, vehicles: veh.length, offRoad: offRoad.length, offRoadAt: brief(offRoad),
-    overSea: sea.length, overSeaAt: brief(sea), boatsOnLand: boats.length, stamps: stamps.length, stampsOverSea: seaStamps.length,
+    blurred, overSea: sea.length, overSeaAt: brief(sea), boatsOnLand: boats.length, stamps: stamps.length, stampsOverSea: seaStamps.length,
     stampsOverSeaAt: brief(seaStamps), mix, kinds: Object.keys(mix).length, kl: +fit.kl.toFixed(3), unexpected: fit.unexpected, headwayCv: cv && +cv.toFixed(2), ...(trace ? { bySrc: [...offRoad, ...sea].reduce((o, f) => ((o[`${f.src} ${f.d != null ? 'off' : 'sea'}`] = (o[`${f.src} ${f.d != null ? 'off' : 'sea'}`] || 0) + 1), o), {}) } : {}) };
 }

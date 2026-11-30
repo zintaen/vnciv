@@ -271,14 +271,15 @@ CHECKS = [
     # the world's invariants (web/js/core/rules.js) through the 2D probe (web/dev/probe2d.js) at the sweep's zooms (tools/
     # sweep2d.py L2–L5) over coasts, islets, a highway and Hà Nội's square, at the evening rush: no land vehicle off the
     # roads drawn at that zoom, no land figure or terrain stamp over the sea (owner 2026-11-30: cars through fields, trees
-    # in the sea, Nam Du's trees), and a varied traffic, not a two-colour conveyor (catalog kinds only, gaps and platoons)
+    # in the sea, Nam Du's trees), and a varied traffic, not a two-colour conveyor (catalog kinds only, gaps and platoons);
+    # no baked figure blown up into a blurred block (a food stall at icon size between Mỹ Hào and Hải Phòng)
     dict(name="rules 2D: land vehicles on drawn roads, nothing land-based over the sea, a varied catalog mix in platoons",
          steps=[("js", "Date.now = () => Date.parse('2026-06-15T10:30:00Z')"),
                 ("js", "import('./dev/probe2d.js').then(async (m) => { const R = []; for (const [x, y, s] of [[4164.9, 1777.2, 1.6], [4763.7, 1553.1, 1], [4763.7, 1553.1, 3.2], "
                        "[4797.7, 7449.5, 10], [3309.4, 7819.4, 3.2], [4190, 7878.4, 2], [4131, 1511, 40]]) R.push(await m.check({ x, y, s, ms: 900 })); window.__RU = R; })"),
                 ("until", "!!window.__RU", 240000)],
-         expect="__RU.every((r) => r.offRoad === 0 && r.overSea === 0 && r.stampsOverSea === 0 && r.unexpected.length === 0) && __RU[0].kinds >= 15 && __RU[0].headwayCv > 0.5 && __RU[5].kinds >= 10"
-                " || (console.log(JSON.stringify(__RU.map((r) => ({ Rpx: r.Rpx, off: r.offRoad, sea: r.overSea, st: r.stampsOverSea, k: r.kinds, cv: r.headwayCv, u: r.unexpected, at: [...r.offRoadAt, ...r.overSeaAt, ...r.stampsOverSeaAt].slice(0, 3) })))), false)"),
+         expect="__RU.every((r) => r.offRoad === 0 && r.overSea === 0 && r.stampsOverSea === 0 && r.blurred === 0 && r.unexpected.length === 0) && __RU[0].kinds >= 15 && __RU[0].headwayCv > 0.5 && __RU[5].kinds >= 10"
+                " || (console.log(JSON.stringify(__RU.map((r) => ({ Rpx: r.Rpx, off: r.offRoad, sea: r.overSea, st: r.stampsOverSea, k: r.kinds, cv: r.headwayCv, u: r.unexpected, bl: r.blurred, at: [...r.offRoadAt, ...r.overSeaAt, ...r.stampsOverSeaAt].slice(0, 3) })))), false)"),
     # seamless map (tools/sweep2d.py): the scene square's veil and streets fade out (no box edge), terrain stamps and
     # close-zoom animals stop growing past hex radius 90 px, the shallows round Hoàng Sa and the shelf have no hex outline,
     # the national view has no label on a label, and the country-zoom render stays fast (it was 1.6 s: a dangling else)

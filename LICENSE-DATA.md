@@ -30,6 +30,10 @@ Two combinations cannot be resolved into one licence and are reported in the fil
 - `nc+share-alike`: a file with CC BY-NC data may be reused as a whole only non-commercially; the share-alike parts
   keep their own terms.
 
+A source offered under two licences counts under the one this project chose, named in its registry entry: Google Open
+Buildings v3 (CC BY 4.0 or ODbL 1.0) is used under ODbL, with the OpenStreetMap data it fills in around (the role-play
+street tiles).
+
 ## Attribution
 
 Show the `attribution` of each file you reuse (the publishers of its sources; "© OpenStreetMap contributors" for

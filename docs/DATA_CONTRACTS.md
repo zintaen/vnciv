@@ -2265,13 +2265,54 @@ OSM extract and the Microsoft footprints (caches in `data/interim/streets/`):
   - water/land/rivers/rail: context for the checks (the country layer draws them); `land` = the inner rings of the
     water multipolygons (the Mekong's cồn): the plan's space treats them as holes (`C.holes`, core/space.js wetOf; the
     scenes do not set it).
+  - **v2 (stream osmfull)**: `gob: [n_own, n_ctx]` (the Google Open Buildings footprints at the end of each part of
+    buildings_ms: own after the Microsoft own ones, context after the Microsoft context ones; kept only where no OSM
+    outline or kept Microsoft footprint is: centres both ways, bounding-box IoU ≤ 0.3, no vertex of one inside the other);
+    building parts (`building:part`, the full-tag store) as rows of `buildings` with their own height (an outline goes
+    when its parts cover ≥ half of it); look rows gain `[…, architecture, roof_colour (hex | 0), min (dm)]`;
+    `settlement` (city | town | rural: own footprints per km², catalog/infer.json), `infer: [rule ids]` (a row's src ≥
+    10 = illustrative height by rule `infer[src − 10]`), `province` (states.json abbreviation) and `region` (vehmix.json)
+    of the tile's centre; `things?: {arch: [catalog ids], pts: [[a, x, y, heading rad, nature]], lines: [[a, nature,
+    x0, y0, …]]}` (the full-tag store's trees, lamps, poles, signals, stops, shelters, benches, bins, hydrants, gates,
+    bollards, signs, and shop / food / amenity / worship POIs as signs on the wall facing the nearest road; power lines,
+    tree rows, walls and fences cut to the tile; a = −1: a tree with no species, nature 1: the fill rule picks it);
+    stats gain gob, gob_ghsl, gob_thinned, parts, parts_parents, inferred, things {family: n}, settlement.
+* **Full-tag store** `data/interim/osmfull/osm.sqlite` (pipeline/build/osm_full.py ingest; ~1.2 GB, not in git): table
+  `feat(tx, ty, prov, fam, arch, otype n|w|r, oid, kind p|l|a|m, lon, lat, len_m, area_m2, geom, tags)`: every OSM
+  object of a `catalog/osm_map.json` family with all its tags (JSON), its geometry (int32 1e-7° rings: n, lengths,
+  pairs), its archetype, its province (COD-AB 2025 admin-1 index, 0.005° raster) and its z12 street tile (indexed);
+  `meta(k, v)`: osm_date, pbf, provinces [[pcode, name, km²]], map_sha. Coverage: `data/interim/osm_coverage.json`
+  `{version, osm_date, pbf, built, rules, families {fam: n}, archetypes {id: n}, provinces: [{id, pcode, name,
+  area_km2, buildings, buildings_per_km2, building_cover_pct, building_parts, bld_levels_pct, bld_height_pct,
+  bld_roof_shape_pct, bld_any3d_pct, trees, tree_species_pct, tree_rows_km, street_lamps, power_poles, power_line_km,
+  traffic_signs, crossings, signals, bus_stops, benches, bins, hydrants, barriers, road_km, lanes_pct, maxspeed_pct,
+  width_pct, surface_pct, sidewalk_pct, lit_pct, shops, food, amenities, worship, poi_opening_hours, landuse_areas,
+  landuse_cover_pct, landuse_mapped_to_archetype, waterways, waterway_width_pct}]}` (road shares by length over car roads).
+* **`web/data/catalog/osm_map.json`** (data, hand-written): `{version, rules, families: [{id, when: [{key: value |
+  [values] | "*"}], arch (catalog id | null = a surface), keys, by?: [{key, map | ref (a tables name), prefix?}]}],
+  tables: {tree_species, tree_vi}, pending: {ids (archetypes the catalog lacks yet)}, stand_in: {shapes: {id prefix:
+  {shape, group?}}, lines: {id prefix: {shape, h}}}}`. First family whose `when` holds wins; tests/test_osmfull.py.
+* **`web/data/catalog/infer.json`** (data, hand-written): `{version, rules, regions_from, settlement {city, town},
+  height: [{id, nature, when {settlement?, area_m2?}, levels [lo, hi], level_m}], height_by_tag {rule, levels},
+  roof {rule, default, <region>: {tube | tube_old | house | hall: {roof: share}}}, furniture {trees | poles | lamps:
+  {rule, classes, every_m, sides, r, near_m}}, tree_species {rule, nature, min_tagged}, lanes {rule, per_direction,
+  min_lane_m}}`. Precedence: measured > modelled > illustrative; every placed thing keeps its nature.
+* **Plan things** (`detail/tiles.js plan(T, {…, rules: {infer, map, mix}})`): `things.pts [[shape, x, y, yaw, nature,
+  archetype id]]` (measured from the tile's things, dropped on a carriageway / in a building / in water: `stats.dropped`;
+  the illustrative fill (place.js furniture with infer.json spacing, land-use trees) minus what lies within near_m of
+  a measured thing of its group), `things.lines [[shape, h, xy]]`, `roofs` (the region's shares for geom.js),
+  `stats.nature {measured, modelled, illustrative}`, `stats.rules {rule id: n}`. `detail/draw.js SHAPES` draws each
+  shape as an instanced stand-in until the catalog's models are in the street tiles; core/rules.js checks them.
 * **Coverage** (build of 2026-11-30): 60,095 tiles of 67,004 selected, 275.2 MB (mean 4.6 kB, max 78 kB gzipped);
   182,000 km of streets (classes 2–6: secondary 7,844, tertiary 13,932, residential 131,225, pedestrian 66, service
   28,887) + 22,600 km of motorway/trunk/primary inside the tiles; 647,094 OSM buildings (25,588 with a height or
   levels, 611,216 more from GHSL) and 8,689,037 Microsoft footprints (none with their own height in the Vietnam
   partitions; 8,501,112 take the GHSL cell's), before
   the client's fit (which drops ~23 % of the ML footprints: those that clash with a mapped building, a street, a track or water; a 600-tile sample).
-* **Manifest** `web/data/game/streets.json` (committed, ~4 kB): `{version, built, build_s, osm_date, archive: {file,
+* **Manifest** `web/data/game/streets.json` (committed, ~6 kB; version 2 adds `infer: {file, map, tree_species:
+  {region: {city | town | rural: [[catalog id, weight]]}} | null}` (the catalog's flora.tree archetypes by habitat and
+  share; null without the catalog) and totals buildings_gob, building_parts, buildings_inferred, things, settlement):
+  `{version, built, build_s, osm_date, archive: {file,
   url, dev_url, bytes, sha256, …}, tiling: {scheme, world, z, side, half_m, pad_m, ctx_m, corridor_m, scene_r_m,
   max_tile_bytes, format}, rules, road_classes, sources, attribution, totals: {tiles, tiles_selected, bytes,
   tile_bytes: {max, mean}, km_by_class, km_streets (classes 2–6), km_all, buildings_osm, buildings_osm_height,

@@ -71,6 +71,16 @@ Run a refresh only when no other work is rebuilding `web/data`.
 OpenStreetMap layers are live and are not versioned. To re-query them, delete the cached answer in `data/raw/osm_*/`,
 run `uv run python -m pipeline fetch`, then rebuild that layer's builder.
 
+The role-play street tiles read a newer Geofabrik extract this way (each step's output is the next one's input):
+
+1. `uv run python -m pipeline.build.h3grid fetch` (the extract into `data/raw/big/h3_osm_vietnam/`), then point
+   `game_city.PBF` / `OSM_DATE` at it.
+2. `uv run --group h3 python -m pipeline.build.osm_full ingest` (~7 min): the full-tag store
+   `data/interim/osmfull/osm.sqlite`; then `… osm_full coverage` for `data/interim/osm_coverage.json`.
+3. Delete `data/interim/osmfull/streets/` (the builder's first-pass caches) and run
+   `uv run --group h3 python -m pipeline.build.game_streets`. Google Open Buildings (`game_google_buildings`) changes
+   only with a new version: `… osm_full fetch_google` re-streams the tiles that are not in `data/raw/big/game_google_buildings/`.
+
 ### NSO monthly report (`nso_monthly_2026`: lenses growth_2026, industry_jobs_2026)
 
 - **Check:** NSO's media library (`/wp-json/wp/v2/media?search=Bieu-thang`), for the newest `…Bieu-thang-M.YYYY.xlsx`.

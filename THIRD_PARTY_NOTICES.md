@@ -83,3 +83,6 @@ its own licence), Playwright for the QA scripts, Wrangler for the Worker, and Bl
 Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) (ODbL 1.0), Wikipedia (CC BY-SA 4.0),
 Wikidata (CC0), Wikimedia Commons (per file), Vietnam's National Statistics Office and the other publishers listed in
 [LICENSE-DATA.md](LICENSE-DATA.md) and in the app under **Số liệu › Nguồn**.
+The role-play street tiles also hold building footprints from Microsoft Global ML Building Footprints (CDLA Permissive
+2.0) and Google Open Buildings v3 (CC BY 4.0 or ODbL 1.0 at the user's option; used under ODbL here, together with
+OpenStreetMap), and heights from GHS-BUILT-H R2023A (European Commission JRC, CC BY 4.0).

@@ -83,8 +83,12 @@ class Look(unittest.TestCase):
                                  "building:material": "Brick", "building:colour": "#ff0000",
                                  "building:architecture": "french_colonial"}),
                          dict(type="apt", roof="", year=1890, material="brick", roof_material="", colour="#ff0000",
-                              architecture="french_colonial"))
+                              architecture="french_colonial", roof_colour=0, min=0))
         self.assertEqual(L.look({"building": "villa"})["type"], "villa")
+        # osmfull: roof colour (OSM names → hex) and a part's base (min_height, else building:min_level × 3.2 m), dm
+        lk = L.look({"building:part": "yes", "roof:colour": "Red", "min_height": "12 m"})
+        self.assertEqual((lk["roof_colour"], lk["min"]), (L.NAMED["red"], 120))
+        self.assertEqual(L.look({"building:min_level": "2"})["min"], 64)
         self.assertEqual(L.look({"building": "yes", "start_date": "1599"})["year"], 0)
         self.assertEqual(L.jsround(-0.5), 0)
 

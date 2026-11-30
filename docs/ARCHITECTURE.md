@@ -48,6 +48,12 @@ Same place + same time ⇒ same roads, vehicles, people, weather, season, festiv
 | `core/sim` | one seeded entity sim (vehicles, people, boats, trains, animals), fixed steps in absolute-time windows, `transit.json` timetables, `vehmix.json` | 3D near the player (full agents), 2D sampled at street zoom |
 | `core/clock` | Vietnam time, lunar calendar, seasons/rice stage, live weather, festivals, market days, worship calendar | 2D living/regions/flows/land/atmos, 3D sky/rain/events |
 | `core/places` | one place registry with stable ids (wonders, relics, POI, geo, wildlife, regions, culture, N1–N4), cross-linked by Wikidata id or same name within 2 km | 2D cards, 3D NPC topics, quests, passport, journal |
+| `core/rules` | the pure placement rules (`RULES`: no building overlap, trees off carriageways, posts on sidewalks, shop signs off carriageways, every thing's nature known) | `tools/validate_world.mjs`, the 2D sweep |
+
+OSM objects reach both views through the entity catalog: `web/data/catalog/osm_map.json` maps every tag family to a
+catalog archetype (data, not code), `catalog/infer.json` holds the illustrative rules for what open data lacks (each
+with an id; measured beats modelled beats illustrative, and every placed thing keeps its nature), and
+`pipeline/build/osm_full.py` keeps the full-tag store the street tiles are built from.
 
 Core modules are pure (no DOM, no three.js, no unseeded randomness, no game imports), node-tested, builders in
 `pipeline/build/core_*.py`. The same branch splits `game/world.js` and `game/mode.js` by concern.

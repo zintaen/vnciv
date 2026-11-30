@@ -7,6 +7,7 @@
 // NOT wired into any layer yet: phase S (2D sim) and G5d decide where these appear (docs/DATA_CONTRACTS.md "Vehicles v2").
 // Usage from a layer's draw:  if (atlasVReady(app)) { drawSpriteV(ctx, "xebo", 0, dx, dy, t, x, y, unit);
 //                                                    drawLightsV(ctx, "bike", dx, dy, x, y, unit, lightFrame(t, 0, false), a); }
+import { viaModel } from "../twofive/hook.js";
 import { headingOf, frameOf } from "./atlas.js";
 
 const A = { state: 0, idx: null, img: null }; // state 0 idle, 1 loading, 2 ready, -1 failed (retried when back online)
@@ -54,6 +55,7 @@ export function cellV(K, v, dx, dy, t) {
  *  coordinates (road vehicles: the street unit, a motorbike's 1.9 m; boats: their length; people, animals, cabins: 1 m;
  *  a cabin's anchor is its grip on the cable). Returns false when unknown or not ready. */
 export function drawSpriteV(ctx, id, v, dx, dy, t, x, y, unit) {
+  if (viaModel("v", ctx, id, v, dx, dy, x, y, unit, t)) return true; // (the 2.5D layer draws it as its 3D model)
   const K = A.state === 2 ? A.idx.kinds[id] : null;
   if (!K) return false;
   const c = K.cs, o = cellV(K, v, dx, dy, t), sc = unit / K.pp;

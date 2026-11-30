@@ -264,10 +264,10 @@ CHECKS = [
     idle("idle: the streets' shared traffic (world core, Hà Nội close up) stops drawing when unfocused and wakes on focus", "#at=4131.5,1511,1000"),
     dict(name="world core: inside a scene square at street zoom the city art fades under the veil (smoothly by zoom) and the real streets and shared traffic show",
          url="#at=4131.5,1511,1000",
-         steps=[("until", "__app.streets?.scenes.get('hn')?.state === 2 && __app.streets.shown > 0"),
+         steps=[("until", "__app.streets?.scenes.get('hn')?.state === 2 && Math.max(__app.streets.shown, __app.twofive?.shown ?? 0) > 100"),  # (past the sim's catch-up, when one placeholder counts)
                 ("js", "import('./js/ext/world/index.js').then((m) => { window.__V = [100, 110, 140, 170, 1000].map(m.veilAlpha); })"), ("wait", 500)],
          expect="__app.staticLayers().find((l) => l.id === 'streets').z > 60 && __V[0] === 0 && __V[1] === 0 && __V[2] > 0 && __V[2] < 1 "
-                "&& __V[3] === 1 && __V[4] === 1 && __app.streets.shown > 100 || (console.log(JSON.stringify(window.__V), __app.streets?.shown), false)"),
+                "&& __V[3] === 1 && __V[4] === 1 && Math.max(__app.streets.shown, __app.twofive?.shown ?? 0) > 100 || (console.log(JSON.stringify(window.__V), __app.streets?.shown), false)"),  # (the 2.5D layer, ext/twofive, draws the shared traffic where it runs)
     # seamless map (tools/sweep2d.py): the scene square's veil and streets fade out (no box edge), terrain stamps and
     # close-zoom animals stop growing past hex radius 90 px, the shallows round Hoàng Sa and the shelf have no hex outline,
     # the national view has no label on a label, and the country-zoom render stays fast (it was 1.6 s: a dangling else)
@@ -686,6 +686,48 @@ CHECKS = [
                 ("save", "v", "[__app.mode, document.querySelector('.nb-root h2').innerText, !document.querySelector('.nb-tabs'), localStorage.getItem('vnciv-game'), localStorage.getItem('vnciv-notebook'), /pc=/.test(location.hash)]"),
                 ("key", "Escape"), ("wait", 600), ("save", "after", "[__app.mode, /pc=/.test(location.hash)]")],
          expect="S.v[0] === 'notebook' && /postcard/i.test(S.v[1]) && S.v[2] && S.v[3] === null && S.v[4] === null && S.v[5] && S.after.join() === ',false' || (console.log(JSON.stringify(S)), false)"),
+    # --- motion (stream "motion"): the role-play's locals face where they walk, their clip covers the ground (no
+    # moonwalk, no foot slide), animals face the way they stroll; game/motion.test.mjs checks the position functions.
+    # Over 0.3 s windows of a member moving > 0.3 m/s: its heading (the target) within 20° of where it goes and the drawn
+    # (smoothed, turning) yaw within 30°, each in ≥ 96 % (a crowd's sidestep round another walker, world/place.js separate,
+    # and turning round at a sidewalk's end are the rest), facing back ≤ 1 %; clip × timeScale / ground speed 10th–90th
+    # percentile in 0.9–1.1 outside turns (turning, the stride shortens by design: chars.js Crowd); animals ≤ 2 % off
+    # 35°. The probe steps the scene itself at 30 fps (world.tick + live.frame, no drawing: headless software GL draws
+    # ~1 fps, and the role-play caps dt at 0.1 s) ---
+    # --- motion (2D): every moving map figure faces where it goes and walkers step with the ground (web/dev/motion.js) ---
+    *[dict(name=f"motion2d: map figures face their velocity, walkers step with the ground ({when})", url=f"?daynight=t2026-02-10T{hh}",
+           steps=[("js", f"import('./dev/motion.js').then(async (m) => {{ const F = []; for (const o of {views}) F.push(await m.frame(o)); window.__MO = F; }})"),
+                  ("until", "!!window.__MO", 180000)],
+           expect="((F) => { const mv = F.reduce((a, f) => a + f.moving, 0), wk = F.reduce((a, f) => a + f.walkers, 0), bad = F.flatMap((f) => f.bad);"
+                  f" return mv > {mv} && wk > {wk} && bad.length <= Math.max(2, mv * 0.003) && (console.log('motion2d', mv, wk, bad.length), true)"
+                  " || (console.log(JSON.stringify({ mv, wk, bad: bad.slice(0, 20) })), false); })(window.__MO)")
+      for when, hh, views, mv, wk in [
+          ("morning: traffic, boats, fields, buffalo", "07:30", "[{x: 4131, y: 1511, s: 3}, {x: 4131, y: 1511, s: 7}, {x: 4180, y: 1600, s: 4}, {x: 4250, y: 1700, s: 2.6}]", 3000, 40),
+          ("evening: strollers, parks, night markets", "19:30", "[{x: 4131, y: 1511, s: 5}, {x: 4131, y: 1511, s: 10}]", 2000, 1000)]],
+    dict(name="motion3d: role-play walkers and animals face their velocity; walk clip speed matches ground speed",
+         url="#game=hn", init="localStorage.setItem('vnciv-game', JSON.stringify({v: 1, char: {name: 'Lan', home: 'HN', look: '021050'}, stamps: {}, city: 'hn'}))",
+         steps=[("until", "window.__game && __game.world && document.querySelector('.gm-loading').hidden && __game.live.crowd && __game.live.crowd.members.size > 4", 60000), ("wait", 1500),
+                ("js", "window.dispatchEvent(new Event('blur'))"), ("wait", 300),  # (no drawn frames: the probe steps the scene at 30 fps itself)
+                ("js", "fetch('assets/game/chars/chars.json').then((r) => r.json()).then((m) => { window.__cm = m; const T = [], A = [], G = __game, eye = G.world.camera.position, c0 = (Date.now() / 1000) % 86400;"
+                       " for (let k = 0; k <= 120; k++) { const t = k / 30; G.world.tick(c0 + t); G.live.frame(1 / 30, c0 + t, eye);"
+                       " for (const h of G.live.crowd.members) T.push([h, t, h.x, h.z, h.ry, h.speed, h.ts, h.name, h.char, h.yaw]);"
+                       " for (const o of G.world.life().animals) if (o.pose) A.push([o, t, ...o.pose]); } window.__mt = { T, A }; })"),
+                ("until", "window.__mt", 20000),
+                ("save", "r", "(() => { const D = 180 / Math.PI, ad = (a, b) => Math.abs(((((b - a + Math.PI) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI)) - Math.PI) * D, by = new Map();"
+                              " for (const r of __mt.T) (by.get(r[0]) || by.set(r[0], []).get(r[0])).push(r);"
+                              " let mov = 0, bad = 0, tbad = 0, back = 0, worst = 0, sl = [];"
+                              " for (const rs of by.values()) for (let i = 0, j = 0; i < rs.length; i++) { while (j < rs.length && rs[j][1] - rs[i][1] < 0.3) j++; if (j >= rs.length) break;"
+                              "  const a = rs[i], b = rs[j], dt = b[1] - a[1], dx = b[2] - a[2], dz = b[3] - a[3], v = Math.hypot(dx, dz) / dt; if (v < 0.3) continue; mov++;"
+                              "  const hv = Math.atan2(dx, dz), d = ad(b[4], hv); worst = Math.max(worst, d); if (d > 30) bad++; if (ad(b[9], hv) > 20) tbad++; if (d > 90) back++;"
+                              "  const c = __cm.clips[b[7]]; if (c && c.speed && ad(b[4], b[9]) < 30) sl.push((b[6] * c.speed * __cm.characters[b[8]].scale) / v); }"
+                              " sl.sort((p, q) => p - q); const q = (f) => +(sl[Math.floor(f * (sl.length - 1))] || 0).toFixed(2);"
+                              " let am = 0, abad = 0; const ab = new Map(); for (const r of __mt.A) (ab.get(r[0]) || ab.set(r[0], []).get(r[0])).push(r);"
+                              " for (const rs of ab.values()) for (let i = 0, j = 0; i < rs.length; i++) { while (j < rs.length && rs[j][1] - rs[i][1] < 0.5) j++; if (j >= rs.length) break;"
+                              "  const a = rs[i], b = rs[j], dx = b[2] - a[2], dy = b[3] - a[3]; if (Math.hypot(dx, dy) / (b[1] - a[1]) < 0.1) continue; am++; if (ad(b[4], Math.atan2(dy, dx)) > 35) abad++; }"
+                              " return { members: by.size, mov, bad, back, worst: Math.round(worst), tbad, slide: [q(0.1), q(0.5), q(0.9)], animals: ab.size, am, abad }; })()"),
+                ("js", "__game.exit()"), ("wait", 800)],
+         expect="S.r.mov > 200 && S.r.tbad <= S.r.mov * 0.04 && S.r.bad <= S.r.mov * 0.04 && S.r.back <= S.r.mov * 0.01 && S.r.slide[0] > 0.9 && S.r.slide[2] < 1.1 && S.r.am > 50 && S.r.abad <= S.r.am * 0.02"
+                " && (console.log('motion3d', JSON.stringify(S.r)), true) || (console.log(JSON.stringify(S.r)), false)"),
     # --- panels ---
     dict(name="deep-linked province panel (phone) has the ethnic section", url="?lang=en#state=LCA", vp=(390, 844), phone=True,
          expect="!!document.querySelector('#city-panel .soc-ethnic') && /Kinh/.test(document.querySelector('#city-panel .soc-ethnic').innerText)"),

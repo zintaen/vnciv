@@ -21,6 +21,9 @@ import { lodFor } from "../../render/art/lod.js";
 import { STAMP_KIND, drawTerrainGlyphs, isFieldCell, GROW_RPX } from "../../render/art/terrain.js";
 import { bucketPx, getSprite, drawSprite } from "../../render/art/sprites.js";
 import { hash01 } from "../../hex.js";
+import { gaitT } from "../../core/util.js";
+import { atlasReady, drawSprite as drawAtlas } from "../street/atlas.js";
+import { grazeState, grazeWalk, pingPong, workFrame } from "../people/plan.js";
 import { lifeAt, riverSpots, LIFE_SPRITES } from "./life.js";
 
 const LIFE_MIN_RPX = 44, HOVER_MS = 1400, RING_MS = 750, MAX_STAMPS = 160;
@@ -291,22 +294,40 @@ export function install(app) {
     const upx = bucketPx(R * g * dpr * cam.scale, { min: 6, max: 256 }), k = R * g;
     const spr = (kind) => getSprite(`hexlife:${kind}`, upx, LIFE_SPRITES[kind].box, LIFE_SPRITES[kind].paint);
     const h = 0.25 * k; // (the map's shared declutter: a buffalo or a boat is left out under an icon, a label or a crowd)
+    // the rendered figures (street/atlas.js, so the 2.5D layer's models): each faces the way it goes and steps with the
+    // ground it covers; until the atlas is in, the painted ones stand still (a painted figure has one facing)
+    const at = atlasReady(app), u = 0.12 * k; // (map units per metre: the painted buffalo, 2.6 m, is 0.32 k long)
     for (const it of life) {
       const p = it.ph, x = it.x, y = it.y;
       if (f?.claim && !f.claim(x - h, y - 1.5 * h, x + h, y + 0.5 * h, f.PRIORITY.crowd)) continue;
-      if (it.kind === "buffalo") drawSprite(ctx, spr("buffalo"), x + Math.sin(tt * 0.22 + p) * 0.05 * R, y, k);
-      else if (it.kind === "farmer") drawSprite(ctx, spr("farmer"), x + Math.sin(tt * 0.4 + p) * 0.012 * R, y, k);
-      else if (it.kind === "boat") {
-        const d = Math.sin(tt * 0.16 + p) * 0.12 * R;
-        drawSprite(ctx, spr("boat"), x + Math.cos(it.ang) * d, y + Math.sin(it.ang) * d + Math.sin(tt * 1.7 + p) * 0.006 * R, k);
-      } else {
+      if (at && lifeFig(ctx, it, tt, u)) continue;
+      if (it.kind === "buffalo") drawSprite(ctx, spr("buffalo"), x, y, k);
+      else if (it.kind === "farmer") drawSprite(ctx, spr("farmer"), x, y, k);
+      else if (it.kind === "boat") drawSprite(ctx, spr("boat"), x, y, k);
+      else {
         const d = spr("duck");
-        for (let q = 0; q < 4; q++) {
-          const a = tt * 0.3 + p + (q * Math.PI) / 2 + (q % 2) * 0.4;
-          drawSprite(ctx, d, x + Math.cos(a) * 0.07 * R, y + Math.sin(a) * 0.03 * R, k);
-        }
+        for (let q = 0; q < 4; q++) drawSprite(ctx, d, x + Math.cos(p + q * 1.7) * 0.07 * R, y + Math.sin(p + q * 1.7) * 0.03 * R, k);
       }
     }
+  }
+  const PP = { p: 0, d: 1 };
+  /** One life item as its rendered figure, moving: a buffalo grazes, lifts its head, walks a few steps on (people/plan.js
+   *  grazeState); a farmer bent to the transplanting; a boat up and down its stretch of river; a duck flock paddling round. */
+  function lifeFig(ctx, it, tt, u) {
+    const p = it.ph, x = it.x, y = it.y;
+    if (it.kind === "buffalo") {
+      const tj = tt + p * 2.6, st = grazeState(tj), s = grazeWalk(tj) * 0.5 * u; // (0.5 m/s while it walks)
+      pingPong(s, 0.1 * R, PP);
+      const bx = x + (PP.p - 0.5) * 0.1 * R;
+      return st === 2 ? drawAtlas(ctx, "buffalo", 0, PP.d, 0, gaitT(s / u), bx, y, u) : drawAtlas(ctx, "buffalo_graze", 0, PP.d, 0, st + 0.5, bx, y, u);
+    }
+    if (it.kind === "farmer") return drawAtlas(ctx, "plant", 0, p < 3.14 ? 1 : -1, 0, workFrame(tt, p) + 0.5, x, y, u);
+    if (it.kind === "boat") { // up and down its stretch, bow first both ways
+      const c = Math.cos(it.ang), sn = Math.sin(it.ang), th = tt * 0.16 + p, d = Math.sin(th) * 0.12 * R, go = Math.cos(th) >= 0 ? 1 : -1;
+      return drawAtlas(ctx, "sampan", 0, c * go, sn * go, tt + p, x + c * d, y + sn * d, 2.5 * u); // (unit: the boat's length, 0.3 k)
+    }
+    const a = tt * 0.3 + p; // (ducks: the flock paddles round, on the water)
+    return drawAtlas(ctx, "ducks", 0, -Math.sin(a), Math.cos(a) * 0.43, tt + p, x + Math.cos(a) * 0.07 * R, y + Math.sin(a) * 0.03 * R, u);
   }
 
   // --- the motion item ---------------------------------------------------------------------------------------------

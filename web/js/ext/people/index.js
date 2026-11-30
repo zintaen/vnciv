@@ -29,6 +29,7 @@
 // Effects off (festival markers stay, still). Sprites are coloured rects batched per colour and alpha band (no
 // allocation per frame). Hidden preview: the day–night ?daynight=t2026-02-21T07:00 sets the clock for this too.
 import { freshDoc } from "../../core/clock.js";
+import { gaitT, swayDist } from "../../core/util.js";
 import { t } from "../../i18n.js";
 import { esc } from "../../format.js";
 import { vnParts, riceStage } from "../living/calendar.js";
@@ -310,7 +311,7 @@ export function install(app) {
   // pose: an atlas pose kind ("plant", "reap": variant 0 nón lá, 1 áo bà ba) shown in frame pf when the look has it; the
   // vector figure bobs with the frame instead. The speck and the figure cross-fade over 8–10 px, vector and sprite over
   // 12–15 px.
-  function person(x, y, lk, sd, a, kind, ref, placed = false, dx = 0, dy = 0, mv = true, pose = null, pf = 0) {
+  function person(x, y, lk, sd, a, kind, ref, placed = false, dx = 0, dy = 0, gd = NaN, pose = null, pf = 0) { // gd: ground walked (map units; NaN = standing)
     if (lodU < 1) {
       rect(x - px * 0.6, y - px * 0.6, px * 1.2, px * 1.2, HAT, 0.8 * a * (1 - lodU));
       if (lodU <= 0) return;
@@ -321,7 +322,7 @@ export function install(app) {
     if (spr) {
       const pv = pose && (lk === NONLA || lk === BABA) ? (lk === BABA ? 1 : 0) : -1;
       const id = pv >= 0 ? pose : lk === NONLA && kind === 2 && sd < 0.35 ? "vendor" : lk === AODAI && sd > 0.6 ? "aodai_red" : LOOK_SPRITE[lk];
-      const tt = pv >= 0 ? pf + 0.5 : mv && (dx || dy) ? TM * (ELDER.has(lk) ? 0.7 : 1) + sd * 5 : NaN;
+      const tt = pv >= 0 ? pf + 0.5 : gd === gd && (dx || dy) ? gaitT(gd / (ps * M_U)) + sd * 5 : NaN; // (steps keep pace with the ground: core/util.js)
       qp(id, pv >= 0 ? pv : 0, dx, dy, tt, x, y + ps * (pv >= 0 ? 0.9 + 0.1 * pf : 0.9), ps * M_U, a * sprU); // (a worker dips with the stroke: reads at 10 px)
       if (sprU >= 1) return;
       a *= 1 - sprU;
@@ -466,7 +467,7 @@ export function install(app) {
             const bx = cxh + Math.cos(ang) * rr + Math.sin(tm * 2 + j) * 0.01 * R, by = cyh + Math.sin(ang) * rr + Math.abs(Math.sin(tm * 3 + j)) * 0.006 * R;
             rect(bx - ps * 0.22, by - ps * 0.18, ps * 0.44, ps * 0.36, WHITE, va);
           }
-          person(cxh + 0.1 * R, cyh + 0.06 * R, lookFor("field", hash(k, 5), hash(k, 6), env(cxh, cyh, true)), hash(k, 7), ha, 1, k, false, hdx, hdy);
+          person(cxh + 0.1 * R, cyh + 0.06 * R, lookFor("field", hash(k, 5), hash(k, 6), env(cxh, cyh, true)), hash(k, 7), ha, 1, k, false, hdx, hdy, tm * 0.05 * 0.3 * R);
         } else if (lodU > 0) { // two buffalo grazing along a dyke: head down, up to chew, a few steps on (and back)
           const th = ph, ux = Math.cos(th), uy = Math.sin(th) * 0.6, Ld = 0.5 * R, al = ha * lodU;
           let fx = 0, fy = 0;
@@ -476,7 +477,7 @@ export function install(app) {
             const bx = x0 + (PP.p - 0.5) * Ld * ux - uy * j * ps * 1.3, by = y0 + 0.15 * R + (PP.p - 0.5) * Ld * uy + ux * j * ps * 0.6;
             const hdx = ux * PP.d, hdy = uy * PP.d;
             if (spr) {
-              if (st === 2) qp("buffalo", 0, hdx, hdy, tm * 0.6 + j * 0.4 + ph, bx, by, ps * M_U, al * sprU);
+              if (st === 2) qp("buffalo", 0, hdx, hdy, gaitT((grazeWalk(tj) * 0.05 * R) / (ps * M_U)), bx, by, ps * M_U, al * sprU);
               else qp("buffalo_graze", 0, hdx, hdy, st + 0.5, bx, by, ps * M_U, al * sprU);
             }
             const va = spr ? al * (1 - sprU) : al;
@@ -484,7 +485,7 @@ export function install(app) {
             if (!j) { fx = bx; fy = by; }
           }
           // the herder (often a child in the stories; here any field look) standing by, facing the herd
-          person(fx - uy * 0.12 * R, fy + ux * 0.08 * R, lookFor("field", hash(k, 5), hash(k, 6), env(fx, fy, false)), hash(k, 7), ha, 1, k, false, uy, -ux, false);
+          person(fx - uy * 0.12 * R, fy + ux * 0.08 * R, lookFor("field", hash(k, 5), hash(k, 6), env(fx, fy, false)), hash(k, 7), ha, 1, k, false, uy, -ux);
         }
       }
       if (work === "fallow") continue;
@@ -494,29 +495,29 @@ export function install(app) {
       const pose = work === "planting" ? "plant" : work === "harvest" ? "reap" : hash(k, 9) < 0.5 ? "plant" : null;
       for (let j = 0; j < m; j++) {
         const aj = af * (tending ? 1 : fadeCount(j, per));
-        const bx = x0 + (j - (m - 1) / 2) * 0.17 * R + Math.sin(tm * 0.05 + ph + j * 0.4) * 0.1 * R;
-        const by = ry0 + (pose ? 0 : Math.sin(tm * 1.6 + j * 1.3 + ph) * 0.012 * R);
+        const th = tm * 0.05 + ph + j * 0.4, bx = x0 + (j - (m - 1) / 2) * 0.17 * R + Math.sin(th) * 0.1 * R, by = ry0;
         person(bx, by, lookFor("field", hash(k, j + 8), hash(j + 8, k), env(bx, by, reg === 1)), hash(k * 3, j), aj, 0, k, false,
-          pose ? (work === "planting" ? -1 : 1) : Math.cos(tm * 0.05 + ph + j * 0.4), 0.4, false, pose, workFrame(tm, hash(k, j + 50), work === "harvest" ? 1.6 : 1.1));
+          Math.cos(th) >= 0 ? 1 : -1, 0, 0.1 * R * swayDist(th), pose, workFrame(tm, hash(k, j + 50), work === "harvest" ? 1.6 : 1.1));
       }
       if (work === "harvest" && dA > 0) {
         for (let j = 0; j < 3; j++) rect(x0 + (hash(k, j + 20) - 0.5) * 0.9 * R, y0 + (hash(j + 20, k) - 0.3) * 0.6 * R, Math.min(0.05 * R, 5 * px), Math.min(0.07 * R, 7 * px), GOLD, 0.95 * dA * fr); // sheaves (capped: at street zoom 0.07 R was a 70 px gold block)
         if (rice.rank[k] > 0.35) continue;
         const dx = x0 + (hash(k, 31) - 0.7) * 0.6 * R, dy = y0 + (hash(31, k) - 0.5) * 0.7 * R; // rice drying on a yard
         rect(dx, dy, Math.min(0.4 * R, 26 * px), Math.min(0.12 * R, 8 * px), GOLD, 0.9 * dA * fr);
-        person(dx + 0.2 * R + Math.sin(tm * 0.9 + ph) * 0.15 * R, dy - 0.02 * R, lookFor("field", hash(k, 33), hash(33, k), env(dx, dy, reg === 1)), hash(k, 34), af * dA, 0, k, false, Math.cos(tm * 0.9 + ph), 0);
+        person(dx + 0.2 * R + Math.sin(tm * 0.9 + ph) * 0.15 * R, dy - 0.02 * R, lookFor("field", hash(k, 33), hash(33, k), env(dx, dy, reg === 1)), hash(k, 34), af * dA, 0, k, false, Math.cos(tm * 0.9 + ph), 0, 0.15 * R * swayDist(tm * 0.9 + ph));
         // a carrier taking sheaves on a pole from the reapers to the yard, and walking back for more
         const cx0 = x0, cy0 = ry0, Lc = Math.hypot(dx - cx0, dy - cy0) || 1;
-        pingPong(tm * 0.03 * R + ph * R, Lc, PP);
+        const cs = tm * 0.03 * R + ph * R;
+        pingPong(cs, Lc, PP);
         const cx = cx0 + (dx - cx0) * PP.p, cy = cy0 + (dy - cy0) * PP.p, cdx = (dx - cx0) * PP.d, cdy = (dy - cy0) * PP.d, ca = af * dA;
         if (PP.d > 0) { // loaded on the way to the yard: the carrier sprite, or the vector figure with a sheaf each side
-          if (spr) qp("carry", 0, cdx, cdy, tm + ph, cx, cy + ps * 0.9, ps * M_U, ca * sprU * lodU);
+          if (spr) qp("carry", 0, cdx, cdy, gaitT(cs / (ps * M_U)), cx, cy + ps * 0.9, ps * M_U, ca * sprU * lodU);
           const sv = spr, va = sv ? ca * (1 - sprU) : ca;
           spr = false;
-          person(cx, cy, NONLA, 0.2, va, 0, k, false, cdx, cdy);
+          person(cx, cy, NONLA, 0.2, va, 0, k, false, cdx, cdy, cs);
           spr = sv;
           if (va * lodU > 0.08) { rect(cx - ps * 0.9, cy + ps * 0.1, ps * 0.35, ps * 0.6, GOLD, va * lodU); rect(cx + ps * 0.55, cy + ps * 0.1, ps * 0.35, ps * 0.6, GOLD, va * lodU); }
-        } else person(cx, cy, NONLA, 0.2, ca, 0, k, false, cdx, cdy);
+        } else person(cx, cy, NONLA, 0.2, ca, 0, k, false, cdx, cdy, cs);
       }
     }
   }
@@ -565,7 +566,7 @@ export function install(app) {
           const va = spr ? aj * (1 - sprU) : aj;
           if (va > 0.02) { rect(x - ps * 1.1, y - ps * 0.25, ps * 2.2, ps * 0.5, HULL, va); rect(x - ps * 0.3, y - ps * 0.6, ps * 0.6, ps * 0.4, j % 2 ? GRN : YEL, va); }
           if (Rpx >= PERSON_RPX) hit(x, y, 8, k);
-        } else person(x, y, lk, hash(j, k + 42), aj, night ? 10 : 2, k, false, mdx, mdy);
+        } else person(x, y, lk, hash(j, k + 42), aj, night ? 10 : 2, k, false, mdx, mdy, Math.abs(tm * sp) * rr * 0.85);
       }
     }
   }
@@ -595,17 +596,18 @@ export function install(app) {
           const an = hash(k, j + 310) * 6.283, rr = (0.07 + 0.06 * hash(j, k + 310)) * R;
           const x = sx + Math.cos(an) * rr, y = sy + 0.04 * R + Math.sin(an) * rr * 0.6, turn = Math.sin(tm * 0.3 + j * 2 + ph) > 0.6 ? 1 : 0;
           person(x, y, lookFor("market", hash(k, j + 320), hash(j + 320, k), env(x, y, Cc.south[k], false, true)), hash(j, k + 330), sa * fadeCount(j, nd), 11, ci, false,
-            turn ? 1 : sx - x, turn ? 0.3 : sy - y, false);
+            turn ? 1 : sx - x, turn ? 0.3 : sy - y);
         }
       }
       if (nw > 0.02) { // strollers along the hex's street, back and forth
         const th = hash(k, 340) * Math.PI, ux = Math.cos(th), uy = Math.sin(th) * 0.6, Ls = 0.7 * R, off = (hash(340, k) - 0.5) * 0.3 * R;
         for (let j = 0; j < Math.ceil(nw); j++) {
           const sp = (0.012 + 0.008 * hash(k, j + 350)) * R;
-          pingPong(tm * sp + hash(j + 350, k) * 2 * Ls, Ls, PP);
+          const ws = tm * sp + hash(j + 350, k) * 2 * Ls;
+          pingPong(ws, Ls, PP);
           const side = (j & 1 ? 1 : -1) * 0.03 * R;
           const x = x0 + (PP.p - 0.5) * Ls * ux - uy * (off + side), y = y0 + (PP.p - 0.5) * Ls * uy + ux * (off + side);
-          person(x, y, lookFor("festival", hash(k, j + 360), hash(j + 360, k), env(x, y, Cc.south[k], false, true)), hash(j, k + 370), pa * fadeCount(j, nw) * Math.min(1, walk * 1.4), 12, ci, false, ux * PP.d, uy * PP.d);
+          person(x, y, lookFor("festival", hash(k, j + 360), hash(j + 360, k), env(x, y, Cc.south[k], false, true)), hash(j, k + 370), pa * fadeCount(j, nw) * Math.min(1, walk * 1.4), 12, ci, false, ux * PP.d, uy * PP.d, ws);
         }
       }
     }
@@ -619,7 +621,7 @@ export function install(app) {
       for (let j = 0; j < Math.ceil(nj); j++) {
         const wd = j & 1 ? 1 : -1, a = tm * 0.035 * wd + j * 1.7 + hash(k, j + 380) * 6.283;
         const x = x0 + Math.cos(a) * rr, y = y0 + Math.sin(a) * rr * 0.6;
-        person(x, y, lookFor("festival", hash(k, j + 390), hash(j + 390, k), env(x, y, false, false, true)), hash(k, j + 391), fadeCount(j, nj) * Math.min(1, walk * 1.4), 12, -1, false, -Math.sin(a) * wd, Math.cos(a) * 0.6 * wd);
+        person(x, y, lookFor("festival", hash(k, j + 390), hash(j + 390, k), env(x, y, false, false, true)), hash(k, j + 391), fadeCount(j, nj) * Math.min(1, walk * 1.4), 12, -1, false, -Math.sin(a) * wd, Math.cos(a) * 0.6 * wd, tm * 0.035 * rr * 0.8);
       }
     }
   }
@@ -682,15 +684,15 @@ export function install(app) {
       const xm = 9 * lvl, m = Math.ceil(xm);
       const ring = Math.max(0.1 * R, ps * 2.2);
       for (let j = 0; j < m; j++) {
-        const a = (j / 9) * 6.283 + hash(k, 90), sway = Math.sin(tm * 0.7 + j * 0.3) * ps * 0.25; // all moving together, slowly
-        const x = x0 + Math.cos(a) * ring + sway, y = y0 + Math.sin(a) * ring * 0.6;
-        person(x, y, lookFor("exercise", hash(k, j + 91), hash(j + 91, k), env(x, y, false)), hash(k, j + 92), lvl * fadeCount(j, xm), 9, k, true, x0 - x, y0 - y, false);
+        const a = (j / 9) * 6.283 + hash(k, 90); // (standing in the ring: the slow exercise is done on the spot)
+        const x = x0 + Math.cos(a) * ring, y = y0 + Math.sin(a) * ring * 0.6;
+        person(x, y, lookFor("exercise", hash(k, j + 91), hash(j + 91, k), env(x, y, false)), hash(k, j + 92), lvl * fadeCount(j, xm), 9, k, true, x0 - x, y0 - y);
       }
       for (let j = 0; j < Math.min(3, m - 1); j++) { // walkers on the path round it
         const a = tm * 0.04 * (j & 1 ? 1 : -1) + j * 2.1 + hash(k, j + 95) * 6.283, rr = ring * 2.1;
         const x = x0 + Math.cos(a) * rr, y = y0 + Math.sin(a) * rr * 0.6;
         const wd = j & 1 ? 1 : -1;
-        person(x, y, lookFor("exercise", hash(k, j + 96), hash(j + 96, k), env(x, y, false)), hash(k, j + 97), lvl * fadeCount(j, xm - 1), 9, k, false, -Math.sin(a) * wd, Math.cos(a) * 0.6 * wd);
+        person(x, y, lookFor("exercise", hash(k, j + 96), hash(j + 96, k), env(x, y, false)), hash(k, j + 97), lvl * fadeCount(j, xm - 1), 9, k, false, -Math.sin(a) * wd, Math.cos(a) * 0.6 * wd, tm * 0.04 * rr * 0.8);
       }
     }
   }
@@ -805,7 +807,7 @@ export function install(app) {
         const rr = (0.12 + 0.3 * hash(fi, j)) * R, a = hash(j, fi) * 6.283 + tm * 0.1 * (j & 1 ? 1 : -1);
         const fx = fe.x + Math.cos(a) * rr, fy = fe.y + Math.sin(a) * rr * 0.7;
         const fd = j & 1 ? 1 : -1;
-        person(fx, fy, lookFor("festival", hash(fi, j + 60), hash(j + 60, fi), env(fx, fy, false)), hash(fi, j + 61), 1, 4, fi, false, -Math.sin(a) * fd, Math.cos(a) * 0.7 * fd);
+        person(fx, fy, lookFor("festival", hash(fi, j + 60), hash(j + 60, fi), env(fx, fy, false)), hash(fi, j + 61), 1, 4, fi, false, -Math.sin(a) * fd, Math.cos(a) * 0.7 * fd, tm * 0.1 * rr * 0.85);
       }
       if (Rpx < DETAIL_RPX) return;
       for (let j = 0; j < 5; j++) { // flags on poles, waving

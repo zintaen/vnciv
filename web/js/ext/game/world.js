@@ -18,8 +18,8 @@ import { createRain } from "./rain.js";
 import { deckLift, densify, hidden, footprint, LM_PREFETCH } from "./landmarks.js";
 import { LM_NIGHT, modelMesh, modelExtras, shapeMesh, lightTick } from "./lmdraw.js";
 import { getAsset, kitMaterial, kitPatch, kitPlaces, lodEntry, lodFull, lodPatch, kitInfo, packOf, loadPack, needLevel, levelDone, onLevels } from "./assets.js"; // the GLB kit (G1.5 assets stream); every use keeps a procedural fallback
-import { rng, pathOf, planVehicles, roadEnds, vehicleAt, walkerAt, heightAt, decodeLook, LOOK, along, blocker, lookTags } from "./logic.js";
-import { VEH, PAL, SHIRTS, mixFor, pick } from "../street/mix.js";
+import { rng, pathOf, planVehicles, roadEnds, vehicleAt, animalAt, STROLL, heightAt, decodeLook, LOOK, along, blocker, lookTags } from "./logic.js";
+import { VEH, PAL, SHIRTS, mixFor, pick, agentPaint } from "../street/mix.js";
 
 import { ROAD, GROUND, WATER, PARK, WALK, KERB, tmpM, tmpQ, tmpS, tmpP, UP, tmpE, aE, out3, geo, M, merge, NIGHT, tinted, instanced, paint, label, facade, roofTex, noiseTex, COLONIAL_WIKI, FACADE_KIT, HOLE, KITU, holed, blur, groundBake, GB, grounded, TEX, loadTextures, skyDome, waterMat } from "./world/materials.js";
 export { merge, label, groundBake } from "./world/materials.js";
@@ -28,7 +28,7 @@ import { HAIR, shade, avatar, preview } from "./world/avatar.js";
 import { fitScene } from "./world/streets.js";
 import { furniture, frontProps, stalls as marketStalls, crowds, sidewalkWalkers, crossingWalkers, walkAt, separate, onZebra, boatPlan, scheduled, scheduledAt, vnMin, buffaloCrossings, stepCrosser, stepWalker, crossing } from "./world/place.js";
 import { createSpace } from "../../core/space.js";
-import { free } from "../../core/util.js";
+import { free, turnTo, WALK_V } from "../../core/util.js";
 import { vnParts, now as clockNow } from "../../core/clock.js";
 export { avatar, preview } from "./world/avatar.js";
 
@@ -881,7 +881,7 @@ export async function buildWorld(C, opts) {
   const sw = localW(start.x, start.y, 29);
   for (let i = 0; i < LOCAL_W; i++) crowd.push(sw.length ? { ...sw[i % sw.length], off: sw[i % sw.length].off + (i >= sw.length ? 11 * i : 0) } : { x: 1e5, y: 1e5, a: 0, rad: 0, w: 0, ph: 0 });
   // positions of every walker at t, then kept apart (world/place.js separate: a push only where they stay on foot)
-  const WP = new Float64Array(crowd.length * 2), WH = new Float64Array(crowd.length);
+  const WP = new Float64Array(crowd.length * 2), WH = new Float64Array(crowd.length), WV = new Float64Array(crowd.length); // (WV: speed, m/s; 0 waiting)
   const onFoot = (x, y) => (sp.clear(x, y) >= 0.25 || onZebra(spots, x, y)) && !sp.hit(x, y, 0.3) && !sp.wet(x, y);
   // zebra crossers step (place.js stepWalker): they leave the kerb on the pedestrian phase where a signal stands
   // (setSignals, from the shared road graph: live.js) and only with no vehicle too close to stop (the shared sim's
@@ -895,7 +895,7 @@ export async function buildWorld(C, opts) {
   };
   function walkPos(t) {
     const dt = Math.min(0.5, Math.max(0, t - (lastWT ?? t))); lastWT = t;
-    crowd.forEach((o, i) => { if (o.legs) stepWalker(o, dt, canGo, out3); else walkAt(o, t, out3); WP[2 * i] = out3[0]; WP[2 * i + 1] = out3[1]; WH[i] = out3[2]; });
+    crowd.forEach((o, i) => { if (o.legs) stepWalker(o, dt, canGo, out3); else walkAt(o, t, out3); WP[2 * i] = out3[0]; WP[2 * i + 1] = out3[1]; WH[i] = out3[2]; WV[i] = out3[3]; });
     separate(WP, onFoot);
   }
   const crossers = () => { const r = []; crowd.forEach((o, i) => { if (crossing(o)) r.push({ x: WP[2 * i], y: WP[2 * i + 1], v: 0, r: 0.5 }); }); return r; };
@@ -1010,7 +1010,7 @@ export async function buildWorld(C, opts) {
     if (!p) { const id = VEH[k].id, a = getAsset(`veh_${id}`); p = { far: pool(vehicleGeo(id), vmat, phone ? 60 : 160), near: a ? pool(a.geometry, a.material, phone ? 24 : 60) : null }; tpools.set(k, p); }
     return p;
   };
-  const tpaint = (a) => { const c = VEH[a.kind].cls, id = VEH[a.kind].id; return [hex3(c === "car" ? (id === "taxi" ? "#f4f1e8" : CAR_PAINT[a.id % CAR_PAINT.length]) : c === "big" ? (id === "bus" ? "#2f7f8f" : "#f4f1e8") : BIKE_PAINT[a.id % BIKE_PAINT.length]), hex3(SHIRT[(a.id * 3) % SHIRT.length])]; };
+  const tpaint = (a) => agentPaint(a.kind, a.id).map(hex3); // (street/mix.js: the 2.5D map layer paints the same agent alike)
   /** setTraffic(agents | null, r): agents [{id, kind, x, y, h, alpha}] each frame; r = the sim's radius (m). */
   function setTraffic(agents, r = 250) { ext = agents ? { agents, r } : null; if (!agents) for (const p of tpools.values()) { p.far.reset(); p.far.done(); p.near?.reset(); p.near?.done(); } }
   let cutR = 0; // G5d: walkers within cutR of the player are the rigged crowd's (chars.js Crowd); these shrink away there
@@ -1067,7 +1067,8 @@ export async function buildWorld(C, opts) {
       out3[0] = WP[2 * i]; out3[1] = WP[2 * i + 1]; out3[2] = WH[i];
       let sc = 1;
       if (cutR) { const d = Math.hypot(out3[0] - pl[0], out3[1] - pl[1]); if (d < cutR * 0.9) return; sc = Math.min(1, (d - cutR * 0.9) / (cutR * 0.1)); }
-      const g = ground(out3[0], out3[1]), bob = Math.abs(Math.sin(t * 6 + o.ph)) * 0.06;
+      // (a step bob only while walking, two a stride: its cadence follows the walker's own speed, as a clip would)
+      const g = ground(out3[0], out3[1]), bob = WV[i] > 0.1 ? Math.abs(Math.sin((t * WV[i] * Math.PI) / WALK_V + o.ph)) * 0.06 : 0;
       tmpQ.setFromAxisAngle(UP, out3[2] + Math.PI / 2);
       tmpM.compose(tmpP.set(out3[0], g + 0.2 + bob, -out3[1]), tmpQ, tmpS.set(sc, sc, sc));
       const kp = wpool.get(WK[i % WK.length]);
@@ -1082,10 +1083,15 @@ export async function buildWorld(C, opts) {
       for (const o of animals) {
         const ap = apool.get(o.kind);
         if (!ap?.ok()) continue;
-        if (o.cross) { stepCrosser(o, dtA, carNear); out3[0] = o.x; out3[1] = o.y; out3[2] = o.h; }
-        else if (o.p) vehicleAt(o, t, out3); else walkerAt(o, t, out3);
-        const peck = o.kind === "chicken" ? Math.max(0, Math.sin(t * 3 + o.ph)) * 0.35 : 0;
-        tmpQ.setFromEuler(aE.set(peck, out3[2] + Math.PI / 2, 0));
+        if (o.cross) { stepCrosser(o, dtA, carNear); out3[0] = o.x; out3[1] = o.y; out3[2] = o.h; out3[3] = o.v; }
+        else if (o.p) { vehicleAt(o, t, out3); out3[3] = Math.abs(o.v); } else { const S = STROLL[o.kind]; animalAt(o, t, S[0], S[1], S[2], out3); }
+        // turns are smooth (a buffalo turning round at the end of its walk turns standing); standing: a chicken pecks,
+        // a buffalo grazes head down; o.pose = what was drawn (tools/regress.py motion3d)
+        o.hs = o.hs === undefined ? out3[2] : turnTo(o.hs, out3[2], 2.5 * dtA);
+        const still = out3[3] < 0.05;
+        const peck = !still ? 0 : o.kind === "chicken" ? Math.max(0, Math.sin(t * 3 + o.ph)) * 0.35 : o.kind === "buffalo" ? 0.12 + 0.05 * Math.sin(t * 0.5 + o.ph) : 0;
+        const ps = (o.pose ||= [0, 0, 0, 0]); ps[0] = out3[0]; ps[1] = out3[1]; ps[2] = o.hs; ps[3] = out3[3];
+        tmpQ.setFromEuler(aE.set(peck, o.hs + Math.PI / 2, 0));
         tmpM.compose(tmpP.set(out3[0], (o.kind === "duck" ? ground0 : ground)(out3[0], out3[1]) + (o.kind === "duck" ? 0.08 : 0.16), -out3[1]), tmpQ, tmpS.set(1, 1, 1));
         ap.put(tmpM);
       }
@@ -1113,7 +1119,7 @@ export async function buildWorld(C, opts) {
     }
   }
   /** Where walker i is now (for "talk to a local"). */
-  const walkers = (t) => { walkPos(t); return crowd.map((o, i) => ({ kind: "local", i, x: WP[2 * i], y: WP[2 * i + 1], h: WH[i], v: o.v ? Math.abs(o.v) : Math.abs(o.w * o.rad) })); };
+  const walkers = (t) => { walkPos(t); return crowd.map((o, i) => ({ kind: "local", i, x: WP[2 * i], y: WP[2 * i + 1], h: WH[i], v: WV[i] })); };
   /** G5d: follow a point without re-planning the local life (a ride or a cruise far from the player's spot). */
   function follow(x, y, z) {
     const tex = (2 * SH) / sun.shadow.mapSize.x, sx = Math.round(x / tex) * tex, sz = Math.round(-y / tex) * tex;

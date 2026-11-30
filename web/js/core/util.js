@@ -78,3 +78,26 @@ export function haversineKm(lon1, lat1, lon2, lat2) {
 export function free(...arrays) {
   for (const t of arrays) { const b = t instanceof ArrayBuffer ? t : t?.buffer; if (b?.detached === false && b.transfer) b.transfer(0); }
 }
+
+// --- motion: what a moving figure shows, in either view (util.test.mjs; tools/regress.py motion checks) -------------
+// A figure faces where it goes (its velocity, never its back), and its gait advances with the ground it covers: the
+// walk frames of a sticker sheet, the 2.5D layer's step cue and the role-play's clip timeScale all run off distance,
+// so feet never slide and nothing moonwalks. A figure that does not move stands (idle / grazing), it does not walk.
+/** m/s: a walk's nominal pace (the humans' walk clip covers 1.4 m in its 1 s cycle). */
+export const WALK_V = 1.4;
+/** Gait clock (s of walking at WALK_V) of a figure that has covered distM of its own metres: a sheet's `t`. */
+export const gaitT = (distM) => distM / WALK_V;
+/** Ground covered, in amplitudes, by a sway x = sin θ by phase θ (monotone: a swaying figure's gait distance). */
+export const swayDist = (th) => { const n = Math.round(th / Math.PI); return 2 * n + (n & 1 ? -1 : 1) * Math.sin(th); };
+/** Signed smallest turn from angle a to b (rad, −π…π). */
+export const angDiff = (a, b) => ((((b - a + Math.PI) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI)) - Math.PI;
+/** Angle a turned toward b by at most max rad (a smooth turn: no snap round on the spot). */
+export const turnTo = (a, b, max) => { const d = angDiff(a, b); return Math.abs(d) <= max ? b : a + Math.sign(d) * max; };
+/** An animal's stroll: of every P s it stands (grazes, pecks, looks round) P − W s, then walks W s. → seconds walked by
+ *  t (grows only while walking: it stops, then moves on, never back). */
+export function stroll(t, P = 16, W = 4) {
+  const c = Math.floor(t / P), r = t - c * P;
+  return W * c + Math.max(0, Math.min(W, r - (P - W)));
+}
+/** Is the stroll walking at t? */
+export const strolling = (t, P = 16, W = 4) => t - Math.floor(t / P) * P > P - W;

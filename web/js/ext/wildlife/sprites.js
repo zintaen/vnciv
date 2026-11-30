@@ -5,6 +5,7 @@
 // `span`, the framing half-size in metres). Loaded on first ask in an idle moment; until it is ready (or if it fails)
 // ext/wildlife draws vector glyphs.
 import { headingOf, frameOf } from "../street/atlas.js";
+import { viaModel } from "../twofive/hook.js";
 
 const S = { state: 0, idx: null, img: null };
 
@@ -42,6 +43,7 @@ export function wildReady(app) {
 export function drawWild(ctx, id, v, dx, dy, t, x, y, size, frame = -1) {
   const K = S.state === 2 ? S.idx.kinds[id] : null;
   if (!K) return false;
+  viaModel("w", ctx, id, v, dx, dy, x, y, size, t); // (no model for wild species: only the test probe looks)
   const unit = size / (2 * (K.span || 1)), f = frame >= 0 ? frame % K.f : frameOf(K.f, K.fps, t);
   const c = K.cs, o = ((((v % K.v) + K.v) % K.v * K.n + headingOf(K.n, dx, dy)) * K.f + f) * 6, sc = unit / K.pp;
   ctx.drawImage(S.img, c[o], c[o + 1], c[o + 2], c[o + 3], x - c[o + 4] * sc, y - c[o + 5] * sc, c[o + 2] * sc, c[o + 3] * sc);

@@ -92,6 +92,13 @@ export function compile(v, parts, paints, cargo) {
 }
 export const KINDS = VEH.map((v) => compile(v, PARTS[v.id], PAINTS[v.id] || PAINTS[v.cls] || CAR_PAINTS, CARGO[v.id] || [5]));
 export { SHIRTS };
+/** The paints [body, rider/second] (hex) of a shared-sim agent (core/sim.js kind = VEH index, id): one rule for the
+ *  role-play (world.js) and the atlas's 2.5D layer (ext/twofive), so the same vehicle wears the same colours in both. */
+export function agentPaint(kind, id) {
+  const c = VEH[kind]?.cls, v = VEH[kind]?.id, car = [1, 1, 1, 2, 2, 5, 3, 4, 6, 7], bike = [2, 14, 3, 16, 4, 5];
+  return [c === "car" ? (v === "taxi" ? "#f4f1e8" : PAL[car[id % car.length]]) : c === "big" ? (v === "bus" ? "#2f7f8f" : "#f4f1e8") : PAL[bike[id % bike.length]],
+    PAL[SHIRTS[(id * 3) % SHIRTS.length]]];
+}
 
 // --- the mix -----------------------------------------------------------------------------------------------------------
 // MIX holds the shares; ext_diversity.py writes the sourced ones into diversity.json (mix), which replaces these

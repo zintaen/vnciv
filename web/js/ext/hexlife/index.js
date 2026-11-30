@@ -1,8 +1,7 @@
 // Living tiles: per-hex life and interaction, drawn as app.motion items above the cached static map (which is never
 // redrawn for them).
-//   hover     (mouse only) a soft round glow under the pointer (no hex outline: phase K), still once it has faded in.
-//             Its content reacts for ~1.4 s: trees rustle, paddies ripple, water rings. Only that hex is drawn: its
-//             neighbours stay still (Anh, round 16).
+//   hover     (mouse only) no glow (owner 2D-1: it read as a hex cell lighting up); the spot's content reacts for
+//             ~1.4 s: trees rustle, water rings. Only that hex is drawn: its neighbours stay still (Anh, round 16).
 //   click     a click on a province not open yet selects it as before (no card). A click inside the open province,
 //             or on water or beyond the borders, spreads a ripple ring from the hex, then a small card flips in beside
 //             it: terrain, elevation, land cover, the rice-season stage (with "Rice seasons" on), province and commune
@@ -18,7 +17,7 @@
 import { t } from "../../i18n.js";
 import { esc, int } from "../../format.js";
 import { lodFor } from "../../render/art/lod.js";
-import { STAMP_KIND, drawTerrainGlyphs, isFieldCell, GROW_RPX } from "../../render/art/terrain.js";
+import { STAMP_KIND, drawTerrainGlyphs, GROW_RPX } from "../../render/art/terrain.js";
 import { bucketPx, getSprite, drawSprite } from "../../render/art/sprites.js";
 import { hash01 } from "../../hex.js";
 import { lifeAt, riverSpots, LIFE_SPRITES } from "./life.js";
@@ -336,24 +335,13 @@ export function install(app) {
           record(cam, f.dpr);
           react(ctx, cam, f, te);
         }
-        lift(ctx, cam, hv.cell, still ? 1 : Math.min(1, te / 0.16));
       }
       if (!still && ringing(t0)) drawRing(ctx, cam, (t0 - ring.at) / RING_MS);
       if (perf.push(performance.now() - t0) > 120) perf.shift();
     },
   });
 
-  /** The spot under the pointer: a soft warm glow, round (phase K: no hex look on the 2D map). */
-  function lift(ctx, cam, i, p) {
-    const x = grid.cx(i), y = grid.cy(i), r = R * 1.15;
-    const g = ctx.createRadialGradient(x, y, 0, x, y, r);
-    g.addColorStop(0, `rgba(255,236,170,${0.2 * p})`);
-    g.addColorStop(0.65, `rgba(255,222,140,${0.1 * p})`);
-    g.addColorStop(1, "rgba(255,222,140,0)");
-    ctx.fillStyle = g;
-    ctx.fillRect(x - r, y - r, 2 * r, 2 * r);
-  }
-  /** Trees rustle, paddies ripple, water rings: the hovered hex only. */
+  /** Trees rustle, water rings: the hovered hex only. */
   function react(ctx, cam, f, te) {
     const s = cam.scale, a = f.dpr * s, e = f.dpr * (cam.w / 2 - cam.x * s), fy = f.dpr * (cam.h / 2 - cam.y * s);
     for (const st of stamps) {
@@ -370,36 +358,21 @@ export function install(app) {
     hv.cells.forEach((i, n) => {
       const wgt = n ? 0.45 : 1, t1 = te - (n ? 0.12 : 0);
       if (t1 <= 0) return;
-      const water = !!w.water[i], field = !water && isFieldCell(w, i, R * s);
-      if (!water && !field) return;
+      if (!w.water[i]) return; // (no light bands over fields: owner 2D-1, a lit-up cell)
       const x = grid.cx(i), y = grid.cy(i);
       ctx.save();
       ctx.beginPath();
       ctx.arc(x, y, R * 0.9, 0, Math.PI * 2);
       ctx.clip();
-      ctx.lineWidth = R * (water ? 0.025 : 0.1);
-      if (field) {
-        // wind over the rice: two soft light bands running across the hex
-        for (let q = 0; q < 2; q++) {
-          const u = ((t1 * 1.1 + q * 0.6) % 1.6) - 0.8;
-          ctx.strokeStyle = `rgba(255,252,220,${0.28 * wgt * fade})`;
-          ctx.beginPath();
-          for (let k = -10; k <= 10; k++) {
-            const px = x + k * R * 0.1, py = y + u * R * 1.6 + Math.sin(k * 0.7 + t1 * 3) * R * 0.05 - k * R * 0.04;
-            k > -10 ? ctx.lineTo(px, py) : ctx.moveTo(px, py);
-          }
-          ctx.stroke();
-        }
-      } else {
-        // rings on the water at three spots
-        for (let q = 0; q < 3; q++) {
-          const cx = x + (hash01(i, 830 + q) - 0.5) * R, cy = y + (hash01(i, 840 + q) - 0.5) * R;
-          const p = ((t1 * 0.8 + q * 0.33) % 1);
-          ctx.strokeStyle = `rgba(235,248,255,${0.6 * wgt * fade * (1 - p)})`;
-          ctx.beginPath();
-          ctx.ellipse(cx, cy, R * (0.06 + p * 0.3), R * (0.03 + p * 0.15), 0, 0, Math.PI * 2);
-          ctx.stroke();
-        }
+      ctx.lineWidth = R * 0.025;
+      // rings on the water at three spots
+      for (let q = 0; q < 3; q++) {
+        const cx = x + (hash01(i, 830 + q) - 0.5) * R, cy = y + (hash01(i, 840 + q) - 0.5) * R;
+        const p = ((t1 * 0.8 + q * 0.33) % 1);
+        ctx.strokeStyle = `rgba(235,248,255,${0.6 * wgt * fade * (1 - p)})`;
+        ctx.beginPath();
+        ctx.ellipse(cx, cy, R * (0.06 + p * 0.3), R * (0.03 + p * 0.15), 0, 0, Math.PI * 2);
+        ctx.stroke();
       }
       ctx.restore();
     });
@@ -421,7 +394,7 @@ export function install(app) {
   app.ui?.addMapToggle?.({
     id: "hexlife", group: "display", icon: "⬡", hash: false, default: true,
     label: t("Living tiles"),
-    title: t("The spot under the pointer glows and its trees, paddies or water stir; a click or tap inside the open province (or I for the middle of the map) shows a card about the place. Up close, a few buffaloes, farmers, boats and ducks: illustrative, not real data."),
+    title: t("Trees or water under the pointer stir; a click or tap inside the open province (or I for the middle of the map) shows a card about the place. Up close, a few buffaloes, farmers, boats and ducks: illustrative, not real data."),
     get: () => on,
     set: (v) => { on = !!v; if (!on) { hideCard(); setHover(-1); } lifeKey = ""; app.requestDraw(); },
   });

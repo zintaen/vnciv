@@ -6,7 +6,7 @@
 // square is in view at street zoom (./layer.js); a device without WebGL, a software renderer, or one too slow for it
 // keeps the flat sprites (ext/world's vehicles), as does ?twofive=0.
 import { sunState, elevationAt, nightness } from "../daynight/sun.js";
-import { azimuthAt, unitsPerM, symbolScale } from "./proj.js";
+import { azimuthAt, unitsPerM, symbolScale, localOf } from "./proj.js";
 import { hash01 } from "../../core/util.js";
 import { VEH, agentPaint } from "../street/mix.js";
 
@@ -48,7 +48,7 @@ export function install(app) {
       app.requestDraw?.();
     }).catch((e) => { loading = null; console.warn("twofive: layer did not load", e); });
   }
-  function release() { L?.dispose(); L = null; loading = null; ready = null; } // (long out of street zoom: the GPU memory goes)
+  function release() { if (street || opening) return; L?.dispose(); L = null; loading = null; ready = null; } // (long out of street zoom: the GPU memory goes)
   const scheduleFree = () => { clearTimeout(freeTimer); freeTimer = setTimeout(() => { if (performance.now() - usedAt >= IDLE_FREE_MS) release(); }, IDLE_FREE_MS + 50); };
 
   // landmarks.json (the role-play's registry of famous places, ~140 kB gz): read once a square is drawn in 3D
@@ -91,6 +91,7 @@ export function install(app) {
     draw(ctx, cam, _a, f) {
       shown = 0; lamps.length = 0;
       stats.why = why;
+      if (street || opening) return; // (A1: the renderer is the street view's)
       if (!S.on || Rpx(cam) < S.SIM_RPX) { ready = null; return; }
       const v = cam.view(), sc = S.inView(v);
       if (!sc) { ready = null; return; }
@@ -197,5 +198,35 @@ export function install(app) {
     },
   });
 
-  app.twofive = { owns, stats, get layer() { return L; }, release };
+  // --- A1, the seamless zoom: zooming in past the map's closest zoom over a square flies into the 3D street view ----
+  // (./street.js; a view only, the player is never moved). Wheel, keys and pinch all zoom through the camera: an
+  // attempt beyond maxScale worth OVER × in OVER_MS starts it at the zoom's anchor. The zoom is the opener: no button.
+  const OVER = Math.log(1.8), OVER_MS = 1200, EDGE_M = 250;
+  let street = null, opening = false, over = 0, overT = 0;
+  const cam0 = app.cam;
+  function overzoom(sx, sy, f) {
+    if (street || opening || why || !L || !ready || f <= 1.0001 || cam0.scale < cam0.maxScale * 0.98) return;
+    const tn = performance.now();
+    if (tn - overT > OVER_MS) over = 0;
+    overT = tn; over += Math.log(f);
+    if (over < OVER) return;
+    over = 0;
+    const sc = ready, [mx, my] = cam0.toWorld(sx, sy), [x, y] = localOf(sc.art.aff, mx, my), half = sc.doc?.half_m ?? 1500;
+    if (Math.max(Math.abs(x), Math.abs(y)) > half - EDGE_M) return; // (the city is built inside the square only)
+    opening = true; stats.a1 = "loading";
+    document.body.style.cursor = "progress";
+    const layer = L;
+    import("./street.js").then((m) => m.openStreet(app, { layer, sc, x, y, phone, onState(t) {
+      stats.a1 = t === -1 ? "" : t;
+      if (t !== -1) return;
+      street = null; M.pause(false, "twofive-street"); release(); app.requestDraw?.(); // (the renderer carried the street scene's state: a fresh one next time)
+    } })).then((v) => { street = v; M.pause(true, "twofive-street"); }).catch((e) => { console.warn("twofive: street view did not open", e); stats.a1 = "failed"; })
+      .finally(() => { opening = false; document.body.style.cursor = ""; });
+  }
+  for (const k of ["zoomBy", "zoomAt"]) {
+    const fn = cam0?.[k];
+    if (typeof fn === "function") cam0[k] = function (sx, sy, f) { try { overzoom(sx, sy, f); } catch (e) { console.warn(e); } return fn.call(this, sx, sy, f); };
+  }
+
+  app.twofive = { owns, stats, get layer() { return L; }, release, get street() { return street; }, closeStreet: (anim) => street?.close(anim), overzoom };
 }

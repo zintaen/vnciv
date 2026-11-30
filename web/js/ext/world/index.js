@@ -289,7 +289,7 @@ export async function install(app) {
   app.ui?.addMapToggle?.({
     id: "streets", group: "transport", icon: "🛣", default: true, nature: "measured",
     label: t("Streets (OpenStreetMap)"),
-    title: t("Every street, alley and footway of the 65 role-play squares (province centres and former provincial seats) when zoomed in close, from OpenStreetMap: one-way arrows and mapped traffic lights. The same road network the role-play drives on."),
+    title: t("Every street, alley and footway of the 65 role-play squares (province centres and former provincial seats) when zoomed in close, from OpenStreetMap: one-way arrows and mapped traffic lights. The same road network the role-play drives on.") + " " + t("Closer in, the vehicles and the landmarks are the role-play's own 3D models (vehicles drawn larger than life so they can be seen; the traffic is illustrative). Zoom in further to go down into the 3D street."),
     get: () => on,
     set: (v) => { on = !!v; app.requestDraw?.(); },
   });

@@ -133,7 +133,14 @@ export function createDetail(o) {
     add(markings(p.roads, (row) => row.ln || [1, 1], lift), mats.layer.mark); yield "marks";
     // buildings: OSM footprints, then the ML ones the fit kept (heights: OSM, Microsoft, the GHSL cell, else the
     // style's guess), a slice of rows at a time, merged into one mesh
-    const rows = p.buildings.concat(p.ms), parts = [], bopt = { tags: lookTags(p.look), roadD: roadIndex(p.roads), detail: !phone, blocks: false };
+    let rows = p.buildings.concat(p.ms);
+    const kh = o.kitHouses?.(); // (divworld: the region's houses in rural and peri-urban tiles, the same catalog choice as the country layer's)
+    if (kh) {
+      const hs = kh(rows, o.frame(), gr, p.half);
+      rows = hs.rest;
+      if (hs.mat) { mats.all.push(hs.mat); for (const q of hs.groups) { const im = new InstancedMesh(q.geo, hs.mat, q.list.length); q.list.forEach(([x, y, z, yaw, s], i) => im.setMatrixAt(i, tmpM.compose(tmpP.set(x, z, -y), tmpQ.setFromAxisAngle(UP, yaw), tmpS.setScalar(s)))); im.computeBoundingSphere(); im.castShadow = !phone; g.add(im); } }
+    }
+    const parts = [], bopt = { tags: lookTags(p.look), roadD: roadIndex(p.roads), detail: !phone, blocks: false };
     const step = phone ? ROWS_PER_SLICE.phone : ROWS_PER_SLICE.desk;
     for (let i = 0; i < rows.length; i += step) {
       const b = geomBuildings(rows.slice(i, i + step), gr, bopt), t = new BufferGeometry(); // (normals here, a slice each)

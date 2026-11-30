@@ -89,6 +89,17 @@ export function paintOf(id, r, month) {
   return Array.isArray(p) ? p : [p, p];
 }
 
+/** The regional house archetype for a building at map point (mx, my), elevation elev m, landcover lc (village, town,
+ *  highland), by a stable draw r (the country layer's houses rule: the same choice on both layers). → id or null. */
+export function houseAt(env, mx, my, elev, r, lc = null) {
+  const R = env.rules, HR = R?.houses;
+  if (!HR) return null;
+  const vr = vehRegionAt(env.vehmix, mx, my), region = vr === "north_mountains" && elev >= (R.mountains_m ?? 300) ? "mountains" : regionOf({ vr, elev });
+  lc ??= elev >= HR.highland_m ? "highland" : HR.landcover;
+  const ctx = { region, landcover: lc, elev, month: 1, h: 12, stage: null };
+  return choose(kinds(env, HR.domain, HR.prefixes, ctx), r) || choose(kinds(env, HR.domain, HR.prefixes, { ...ctx, landcover: HR.landcover }), r);
+}
+
 /** A regional tree for a settled place (the street tiles' land-use and street trees, detail/): the catalog's flora.tree
  *  kinds of the map point's region for landcover `lc` (default village), by a stable draw r. → archetype id or null. */
 export function treeAt(env, mx, my, r, { lc = "village", ms = Date.now() } = {}) {

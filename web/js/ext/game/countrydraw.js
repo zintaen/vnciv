@@ -152,5 +152,39 @@ export function createLifeDraw(o) {
     if (by.size) { mat = new MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0 }); mat.onBeforeCompile = kitPatch; mat.customProgramCacheKey = () => "kit"; }
     return { groups: [...by].map(([model, q]) => ({ geo: painted(model, q.ids), list: q.list })), mat };
   }
-  return { tile, move, sea, dispose, lifeR, streetTrees, streetLife };
+  /** A street tile's houses as the region's (rows [h_dm, src, x0, y0, …] frame metres; gr(x, y) its ground): in a
+   *  rural or peri-urban tile (under DENSE footprints a km²), a low small footprint (≤ 300 m², ≤ 12 m) takes the
+   *  regional archetype (countrylife houseAt, the country layer's choice), turned along its longest wall and scaled
+   *  to fit inside it; the rest, and any too small for its model, stay the extruded footprints. → {groups, rest, mat}. */
+  const DENSE = 1400;
+  function streetHouses(rows, F, gr, half) {
+    const rest = [], by = new Map();
+    if (rows.length / ((2 * half) / 1000) ** 2 > DENSE) return { groups: [], rest: rows, mat: null };
+    for (const row of rows) {
+      const n = (row.length - 2) >> 1;
+      let A = 0, cx = 0, cy = 0, best = 0, ux = 1, uy = 0;
+      for (let i = 0; i < n; i++) {
+        const ax = row[2 + 2 * i], ay = row[3 + 2 * i], bx = row[2 + 2 * ((i + 1) % n)], by_ = row[3 + 2 * ((i + 1) % n)], L = Math.hypot(bx - ax, by_ - ay);
+        A += ax * by_ - bx * ay; cx += ax; cy += ay;
+        if (L > best) { best = L; ux = (bx - ax) / L; uy = (by_ - ay) / L; }
+      }
+      A = Math.abs(A) / 2; cx /= n; cy /= n;
+      if (n < 3 || A > 300 || (row[0] || 0) > 120) { rest.push(row); continue; }
+      let a0 = Infinity, a1 = -Infinity, b0 = Infinity, b1 = -Infinity, low = Infinity; // extents along / across the longest wall
+      for (let i = 0; i < n; i++) { const dx = row[2 + 2 * i] - cx, dy = row[3 + 2 * i] - cy, u = dx * ux + dy * uy, v = -dx * uy + dy * ux; a0 = Math.min(a0, u); a1 = Math.max(a1, u); b0 = Math.min(b0, v); b1 = Math.max(b1, v); low = Math.min(low, gr(row[2 + 2 * i], row[3 + 2 * i])); }
+      const mx = F.x + cx / M, my = F.y - cy / M, id = CL.houseAt(env, mx, my, o.elevAt?.(mx, my) ?? 0, CL.hash(Math.round(cx), Math.round(cy), 7, 1));
+      const model = id && visualOf(id)?.model, sz = model && env.kit[model]?.size;
+      if (!sz || !geoOf(model)) { if (model && packOf(model)) loadPack(packOf(model)); rest.push(row); continue; }
+      const along = Math.max(sz[0], sz[2]), across = Math.min(sz[0], sz[2]), sc = Math.min(1.15, (a1 - a0) / along, (b1 - b0) / across);
+      if (sc < 0.55) { rest.push(row); continue; }
+      const mid = [(a0 + a1) / 2, (b0 + b1) / 2], px = cx + mid[0] * ux - mid[1] * uy, py = cy + mid[0] * uy + mid[1] * ux;
+      const yaw = Math.atan2(ux, -uy) + (sz[0] >= sz[2] ? Math.PI / 2 : 0); // (three yaw: the model's long side along the wall; y north → three −z)
+      if (!by.has(model)) by.set(model, { list: [], ids: [] });
+      by.get(model).list.push([px, py, low, yaw, sc]); by.get(model).ids.push([id, CL.hash(Math.round(cx), Math.round(cy), 5, 0)]);
+    }
+    let mat = null;
+    if (by.size) { mat = new MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0 }); mat.onBeforeCompile = kitPatch; mat.customProgramCacheKey = () => "kit"; }
+    return { groups: [...by].map(([model, q]) => ({ geo: painted(model, q.ids), list: q.list })), rest, mat };
+  }
+  return { tile, move, sea, dispose, lifeR, streetTrees, streetLife, streetHouses };
 }

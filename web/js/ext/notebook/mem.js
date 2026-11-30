@@ -1,7 +1,7 @@
 // P2 memory map, pure logic: find a commune by its old (before 1 July 2025) or new name, say which 2025 unit an old
 // one is in now (former.json: certain only where the resolution gave all its residents to one unit, "sole"; a split
 // one asks which part the home is in), and what changed near a place since a year (expressways opened, from
-// living_roads.json; the former province's population, from timeline.json). No guessing: unknown stays unknown.
+// living_roads.json). No guessing: unknown stays unknown.
 
 /** Fold for matching: no tone marks, đ → d, lower case, single spaces. */
 export const fold = (s) => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[đĐ]/g, "d").toLowerCase().replace(/\s*[-–—]\s*/g, "-").replace(/\s+/g, " ").trim();
@@ -57,20 +57,3 @@ export function roadsSince(livingRoads, infra, cell, x, y, year, km = 25) {
   return [...by.values()].sort((p, q) => q.year - p.year);
 }
 
-/** A former province's population then (the first published year ≥ `year`) and in the latest year, from timeline.json
- *  series.population (63 provinces, 2010–) → {from: [year, n], to: [year, n]} or null. geoid: counties.json's. */
-export function popTrend(timeline, geoid, year) {
-  const s = timeline?.series?.population?.levels?.["63"]?.[geoid];
-  if (!s) return null;
-  const ys = Object.keys(s).map(Number).filter((y) => s[y] != null).sort((a, b) => a - b);
-  if (ys.length < 2) return null;
-  const y0 = ys.find((y) => y >= year) ?? ys[0], y1 = ys[ys.length - 1];
-  return y0 === y1 ? null : { from: [y0, s[y0]], to: [y1, s[y1]] };
-}
-/** counties.json geoid of a former province by name ("Tỉnh Hà Giang", "Thành phố Hà Nội", "Thừa Thiên Huế"…). */
-export function geoidOf(counties, name) {
-  const k = fold(bare(name)).replace(/^tp\. /, "");
-  const ix = counties?.columns?.indexOf("name") ?? 1;
-  const row = (counties?.rows || []).find((r) => { const n = fold(String(r[ix]).replace(/^TP\. /, "")); return n === k || (k === "hue" && n === "thua thien hue"); });
-  return row ? row[0] : null;
-}

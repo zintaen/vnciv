@@ -7,10 +7,10 @@
 // It is the atlas's one season calendar (the Map panel's "Lịch mùa" panel was folded in here, owner 2026-11-30): the
 // month's rice stage by region, the Mekong flood season and the storm season (living.json, seasons.json) head the
 // list; while the tab shows, the month's places are drawn on the map and the month drives the Rice seasons layer
-// (app.living.setMonth). The month follows the world clock (the year bar's time machine) until a month is picked.
+// (app.living.setMonth). The month follows the world clock until a month is picked.
 import { t, lang } from "../../i18n.js";
 import { esc, int, fixed } from "../../format.js";
-import { riceStage, simulated } from "../../core/clock.js";
+import { riceStage } from "../../core/clock.js";
 import { now, vnParts, lunarDateIn } from "../../core/clock.js";
 import { mapToLonLat } from "../../core/util.js";
 import { slug } from "../../core/places.js";
@@ -212,7 +212,7 @@ export async function createWhen(app, changed = () => {}) {
       <div class="an-seg wn-months" role="group" aria-label="${esc(t("Month"))}">${months}</div>
       <div class="an-seg" role="group" aria-label="${esc(t("Region"))}">${regs}</div>
       <div class="an-seg" role="group" aria-label="${esc(t("Interest"))}">${ints}</div>
-      <h3 class="an-h3">${esc(monthName(m))}${S.pick == null ? ` · <small class="an-muted">${esc(!simulated() ? t("this month, Vietnam time") : t("the year bar's month"))}</small>` : ""}</h3>
+      <h3 class="an-h3">${esc(monthName(m))}${S.pick == null ? ` · <small class="an-muted">${esc(t("this month, Vietnam time"))}</small>` : ""}</h3>
       ${heads ? `<ul class="wn-list wn-heads">${heads}</ul>` : ""}
       <h3 class="an-h3">${esc(t("{n} places", { n: inM.length }))}</h3>
       ${rows ? `<ul class="wn-list">${rows}</ul>` : `<p class="an-muted">${esc(t("Nothing listed for this month with these filters."))}</p>`}

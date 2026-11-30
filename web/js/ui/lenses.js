@@ -9,6 +9,7 @@ import { norm } from "../app/search.js";
 import { t } from "../i18n.js";
 import { PRESETS } from "../app/api.js";
 import { natureBadge } from "../app/provenance.js";
+import { fmtYear } from "./infoPanel.js";
 
 export { glyph };
 
@@ -376,6 +377,14 @@ export function initLensDock(opts) {
     return counts;
   };
   const noteHtml = (l) => (l.note ? `<div class="lg-note">${esc(t(l.note))}</div>` : "");
+  // The year of the lens's data, and its province frame (pipeline/build/indicators.py): every lens says when its data
+  // is from; one published only for the 63 former provinces, or combined from them, says so.
+  function yearHtml(l) {
+    const y = l.year ? fmtYear(l.year) : Number.isFinite(l.data_year) ? String(l.data_year) : "";
+    const bits = [l.level === "63" ? t("published for the 63 former provinces ({year})", { year: y }) : y && t("Data: {year}", { year: y }),
+      l.timeless && t(l.timeless), l.aggregated && t("aggregated from the 63 former provinces")].filter(Boolean);
+    return bits.length ? `<div class="lg-year">${esc(bits.join(" · "))}</div>` : "";
+  }
 
   function renderCategoricalLegend(l) {
     const counts = catCounts(l);
@@ -386,6 +395,7 @@ export function initLensDock(opts) {
       <div class="lg-head"><span class="lg-ic">${glyph(l, 18)}</span><span class="title">${esc(t(l.name))}</span>${natureBadge(l.nature, l.nature_note)}
         <button class="icon-btn lg-more" aria-expanded="${legendExpanded}" aria-label="${t("Show the full legend")}" title="${t("Details")}">${legendExpanded ? "−" : "+"}</button>
         <button class="icon-btn lg-close" aria-label="${t("Turn the lens off (back to terrain)")}" title="${t("Back to terrain")}">${icon("close", "✕", { size: 11 })}</button></div>
+      ${yearHtml(l)}
       <div class="desc">${esc(t(l.description || l.unit || ""))}</div>
       ${noteHtml(l)}
       <div class="lg-cats" role="group" aria-label="${esc(t("{name} categories: click one to show only it", { name: t(l.name) }))}">${sw}</div>
@@ -442,6 +452,7 @@ export function initLensDock(opts) {
       <div class="lg-head"><span class="lg-ic">${glyph(l, 18)}</span><span class="title">${esc(t(l.name))}</span>${natureBadge(l.nature, l.nature_note)}
         <button class="icon-btn lg-more" aria-expanded="${legendExpanded}" aria-label="${t("Show the full legend")}" title="${t("Details")}">${legendExpanded ? "−" : "+"}</button>
         <button class="icon-btn lg-close" aria-label="${t("Turn the lens off (back to terrain)")}" title="${t("Back to terrain")}">${icon("close", "✕", { size: 11 })}</button></div>
+      ${yearHtml(l)}
       <div class="desc">${esc(t(l.description || l.unit || ""))}</div>
       ${noteHtml(l)}
       <div class="lg-scale" role="slider" tabindex="0" aria-label="${esc(t("Highlight a range of {name} values. Hover or drag; arrow keys move the highlight, Escape clears it.", { name: t(l.name) }))}"

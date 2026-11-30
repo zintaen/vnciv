@@ -306,7 +306,7 @@ CHECKS = [
          url="#lens=density", steps=[("settle",), ("click", "#btn-journeys"), ("wait", 400), ("click", ".jr-cat[data-cat=occasion]"),
              ("save", "cat", "[...document.querySelectorAll('.jr-card-btn')].map((b) => b.dataset.j).sort().join()"),
              ("save", "cats", "[...document.querySelectorAll('.jr-cat')].map((b) => b.dataset.cat).join()"),
-             ("js", "const q = document.querySelector('.jr-q'); q.value = 'mekong'; q.dispatchEvent(new Event('input'))"),
+             ("js", "const q = document.querySelector('.jr-q'); q.value = 'me kong'; q.dispatchEvent(new Event('input'))"),
              ("click", ".jr-cat[data-cat='']"), ("save", "q", "[...document.querySelectorAll('.jr-card-btn')].map((b) => b.dataset.j).join()"),
              ("click", ".jr-card-btn[data-j=mekong]"), ("until", "__app.journeys.current?.id==='mekong'"), ("wait", 1500),
              ("save", "on", "[__app.mode, __app.state.lens?.id ?? '']"), ("key", "Escape"), ("wait", 600)],

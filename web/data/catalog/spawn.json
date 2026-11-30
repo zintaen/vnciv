@@ -848,22 +848,6 @@
     "cap": 20
    },
    {
-    "id": "terrace",
-    "classes": [
-     3,
-     6
-    ],
-    "domain": "structure",
-    "prefixes": [
-     "structure.landform.terrace_slope"
-    ],
-    "layout": "grid",
-    "block_m": 90,
-    "gap_m": 2,
-    "cap": 4,
-    "share": 1.5
-   },
-   {
     "id": "forest",
     "classes": [
      4,
@@ -1269,7 +1253,7 @@
   },
   "mountains_m": 150,
   "cover": {
-   "rule": "Ground cover near the camera (real3, web/js/ext/game/cover.js): plants instanced on the country layer's ground by its land-use class (country.json classes), the rice stage (core/clock.js riceStage) and the slope. `grid` kinds tile a field edge to edge on a grid of grid_m (rice patches, rows along x), within radius_m; `scatter` kinds are hashed points per cell_m² cell kept with probability density, thinning to nothing at radius_m. Deterministic (hash of the world cell): the same ground gives the same plants. Illustrative density, not counted plants.",
+   "rule": "Ground cover near the camera (real3, web/js/ext/game/cover.js): plants instanced on the country layer's ground by its land-use class (country.json classes), the rice stage (core/clock.js riceStage) and the slope. `grid` kinds tile a field edge to edge on a grid of grid_m (rice patches, rows along x), within radius_m; `scatter` kinds are hashed points per cell_m² cell kept with probability density, thinning to nothing at radius_m. Deterministic (hash of the world cell): the same ground gives the same plants. Illustrative density, not counted plants. The slopes' terraces are the ground's painted contour bands plus the `terrace` cover (rice by stage on class 3 slopes in the north); the stepped terrace_slope kit model is no longer stood on the country layer (it read as a ziggurat).",
    "radius_m": {
     "desk": 30,
     "phone": 14

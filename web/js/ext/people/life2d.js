@@ -130,5 +130,36 @@ export function createLife2D(H) {
     }
   }
 
-  return { ensureLife, life, get LP() { return LP; }, act: (i) => ACTS[i], stats: () => ({ places: LP?.length || 0, people: lifeN, acts: [...lifeActs] }) };
+  // --- the country's regional life (divworld): the role-play's own plan (game/countrylife.js planTile / planSea, the same
+  // catalog kinds, places and times) drawn as the 2.5D layer's kit models at street zoom: regional houses, herds and
+  // herders, farmers, yard animals, birds, wildlife at its places, ponds, stalls, boats on the rivers and the sea. The
+  // crops are the fields layer's (the rice stage's colours); the trees are the nature layer's. Planned around the view's
+  // centre (a z9 country tile), again when the view moves 800 m or every 10 minutes; lazy (its chunk, the catalog).
+  let CC = null, ccP = null, cPlan = null, cKey = "", cBusy = false;
+  const C_CAP = 700, C_DRAW = /^(building|animal|person|vessel|structure|prop)\./;
+  function country(v, inV, tm) {
+    ccP ||= Promise.all([import("../game/countrylife.js"), import("../game/country.js"), fetch(new URL("assets/game/kit.json", document.baseURI)).then((r) => r.json())])
+      .then(async ([CL, K, kit]) => { CC = { CL, K, env: await CL.loadEnv({ base: new URL("data/", document.baseURI).href, kit }) }; }).catch(() => { ccP = null; });
+    if (!CC) return;
+    const cx = (v.x0 + v.x1) / 2, cy = (v.y0 + v.y1) / 2, s9 = CC.K.side(9), tx = Math.floor(cx / s9), ty = Math.floor(cy / s9), ms = now();
+    const key = `${tx}/${ty}/${Math.round(cx / 4)}/${Math.round(cy / 4)}/${Math.floor(ms / 6e5)}`;
+    if (key !== cKey && !cBusy) {
+      cBusy = true;
+      CC.K.getTile(9, tx, ty).then((t) => {
+        cKey = key; cBusy = false;
+        if (!t) { cPlan = null; return; }
+        const x0 = tx * s9, y0 = ty * s9, M = CC.K.M_PER_UNIT, items = [];
+        for (const it of CC.CL.planTile(t, CC.env, { ms, near: [cx, cy] }).items) if (C_DRAW.test(it.id)) items.push([it.model, x0 + it.x / M, y0 + it.y / M, Math.sin(it.yaw), Math.cos(it.yaw), it.s?.[0] ?? 1]);
+        const cell = s9 / t.G, waterAt = (mx, my) => { const i = Math.floor((mx - x0) / cell), j = Math.floor((my - y0) / cell); return i >= 0 && j >= 0 && i < t.G && j < t.G && (t.cls[j * t.G + i] === 0 || t.cls[j * t.G + i] === 1); };
+        for (const b of CC.CL.planSea(CC.env, cx, cy, ms, { waterAt, range: 16 })) items.push([b.model, b.mx, b.my, Math.sin(b.yaw), Math.cos(b.yaw), 1]);
+        cPlan = items;
+      }).catch(() => { cBusy = false; });
+    }
+    if (!cPlan) return;
+    const k1 = V.ps * M_U;
+    let n = 0;
+    for (const [model, x, y, dx, dy, s] of cPlan) { if (n >= C_CAP || !inV(x, y)) continue; n++; qp(`kit:${model}`, 0, dx, dy, NaN, x, y, k1 * s, V.sprU); }
+  }
+
+  return { ensureLife, life, country, get LP() { return LP; }, act: (i) => ACTS[i], stats: () => ({ places: LP?.length || 0, people: lifeN, acts: [...lifeActs] }) };
 }

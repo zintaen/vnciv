@@ -550,8 +550,9 @@ CHECKS = [
                 ("save", "rank", "!!document.querySelector('.an-prof tbody tr td:nth-child(3)') && /\\d+ of 34/.test(document.querySelector('.an-prof').innerText)"),
                 ("save", "lit", "/former provinces/.test([...document.querySelectorAll('.an-prof .an-prow')].map((r) => r.innerText).join(' '))"),
                 ("save", "dead", "document.querySelectorAll('.an-body select[data-k=year], .an-body [data-lv], .an-card svg').length"),
+                ("save", "hash", "[location.hash.includes('p=AGI'), location.hash.includes('lv='), location.hash.includes('63-')]"),
                 ("click", ".an-tabs [data-view=rank]"), ("wait", 400), ("save", "rk", "document.querySelectorAll('.an-body select[data-k=year], .an-body [data-lv]').length")],
-         expect="S.rows > 60 && S.rank && S.lit && S.dead === 0 && S.rk === 0 && location.hash.includes('p=AGI') && !location.hash.includes('lv=') "
+         expect="S.rows > 60 && S.rank && S.lit && S.dead === 0 && S.rk === 0 && S.hash.join() === 'true,false,false' "
                 "|| (console.log(JSON.stringify(S), location.hash), false)"),
     dict(name="legend: every theme says its data year; a combined one says 'aggregated from the 63 former provinces', a 63-frame one 'published for the 63 former provinces'",
          url="?lang=en#lens=growth", steps=[("until", "!!document.querySelector('#legend .lg-year')"), ("save", "g", "document.querySelector('#legend .lg-year').innerText"),

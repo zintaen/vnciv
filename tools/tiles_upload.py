@@ -4,6 +4,8 @@
     uv run python tools/tiles_upload.py --cors      # once: let the site read the bucket by range (CORS rules)
     uv run python tools/tiles_upload.py             # upload web/dev/h3/<archive> (name from data/stats/h3/manifest.json)
     uv run python tools/tiles_upload.py --check     # range-read the public URL and compare it with the local file
+    … --promote   # a manifest's "pending" archive (a build not uploaded yet: the upload and --check take it) becomes
+                  # its live "archive" once its public URL serves it by range; --live: act on the live one instead
     uv run python tools/tiles_upload.py --game ...  # the same for the role-play scenes: web/dev/game/<archive>, named
                                                     # in web/data/game/manifest.json (pipeline/build/game_city.py)
     uv run python tools/tiles_upload.py --country ...  # the role-play country layer: web/dev/country/<archive>, named
@@ -119,6 +121,21 @@ def multipart(path, key, size, dry):
     print(f"done: {size:,} bytes")
 
 
+def range_ok(arc, path):
+    """Range-read the first 16 kB of the archive's public URL: 206, a PMTiles header, the local file's bytes, its size."""
+    head = path.read_bytes()[:16384] if path.exists() else None
+    req = urllib.request.Request(arc["url"], headers={"Range": "bytes=0-16383", "Origin": ORIGINS[0],
+                                                      "User-Agent": "vnciv-tiles-check"})
+    try:
+        with urllib.request.urlopen(req, timeout=60) as r:
+            body, cr = r.read(), r.headers.get("Content-Range") or ""
+            print(r.status, cr, "CORS:", r.headers.get("Access-Control-Allow-Origin"))
+    except Exception as e:
+        print(arc["url"], type(e).__name__, getattr(e, "code", ""))
+        return False
+    return r.status == 206 and body[:7] == b"PMTiles" and (head is None or body == head) and cr.endswith(f"/{arc['bytes']}")
+
+
 def run(cmd, dry):
     print("$", " ".join(cmd))
     if not dry:
@@ -130,7 +147,8 @@ def main(args):
     kind = "streets" if "--streets" in args else "country" if "--country" in args else "game" if "--game" in args else "h3"
     manifest, folder, build = ARCHIVES[kind]
     man = json.loads((ROOT / manifest).read_text())
-    arc = man["archive"]
+    pend = man.get("pending") if "--live" not in args else None  # (a built archive not live yet: upload, check, promote)
+    arc = (pend or man)["archive"]
     path = ROOT / folder / arc["file"]
     if "--cors" in args:
         with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False) as f:
@@ -139,14 +157,16 @@ def main(args):
         run(WRANGLER + ["r2", "bucket", "cors", "set", BUCKET, "--file", f.name, "--force"], dry)
         os.unlink(f.name)
         return
+    if "--promote" in args:  # the pending archive is up and readable by range: it becomes the live one
+        if not pend:
+            sys.exit(f"{manifest} has no pending archive")
+        if not range_ok(arc, path):
+            sys.exit(f"{arc['url']} does not serve the pending archive yet: upload it first")
+        (ROOT / manifest).write_text(json.dumps(pend, indent=1, ensure_ascii=False) + "\n")
+        print(f"{manifest}: archive {man['archive']['file']} -> {arc['file']} (commit and deploy it)")
+        return
     if "--check" in args:
-        head = path.read_bytes()[:16384] if path.exists() else None
-        req = urllib.request.Request(arc["url"], headers={"Range": "bytes=0-16383", "Origin": ORIGINS[0],
-                                                          "User-Agent": "vnciv-tiles-check"})
-        with urllib.request.urlopen(req, timeout=60) as r:
-            body = r.read()
-            print(r.status, r.headers.get("Content-Range"), "CORS:", r.headers.get("Access-Control-Allow-Origin"))
-        ok = r.status == 206 and body[:7] == b"PMTiles" and (head is None or body == head)
+        ok = range_ok(arc, path)
         print("OK" if ok else "MISMATCH")
         sys.exit(0 if ok else 1)
     if not path.exists():

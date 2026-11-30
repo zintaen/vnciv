@@ -1,14 +1,14 @@
 {
- "version": 2,
+ "version": 1,
  "built": "2026-11-30",
- "build_s": 6765,
+ "build_s": 171,
  "osm_date": "2026-11-27",
  "archive": {
-  "file": "vnciv_streets_85b1aedf62.pmtiles",
-  "url": "https://tiles.atlasvn.online/vnciv_streets_85b1aedf62.pmtiles",
-  "dev_url": "dev/streets/vnciv_streets_85b1aedf62.pmtiles",
-  "bytes": 418423251,
-  "sha256": "85b1aedf62f8696df0ff30c03847135c63dac4b38efe3414a9a5c87a3b04bea4",
+  "file": "vnciv_streets_b87e958009.pmtiles",
+  "url": "https://tiles.atlasvn.online/vnciv_streets_b87e958009.pmtiles",
+  "dev_url": "dev/streets/vnciv_streets_b87e958009.pmtiles",
+  "bytes": 275168470,
+  "sha256": "b87e9580096cb559c9a3eba021d5760b06d39751b6b0de7dc4fa7ba3fc4b17e1",
   "tile_compression": "gzip",
   "internal_compression": "gzip"
  },
@@ -34,11 +34,7 @@
   "look: the scenes' look rows (game_look.py) for the tile's own OSM buildings that carry a look tag.",
   "water: natural=water, waterway=riverbank, water=river|lake areas and the sea (natural=coastline), clipped 40 m beyond the tile; land: the islands (inner rings) of those areas, land again; rivers: waterway=river|canal lines [width m (0 = not tagged), …] (200 m farther out: a wide river's centre line); rail: railway=rail (0), subway/light_rail/monorail (1) without a service tag. Context for the clearance checks: the country layer draws water and rails.",
   "core: the world core road graph of the tile (core_roads.build_scene on the ways of classes 0–6 within 150 m of it; same fields as web/data/core/roads/<scene>.json, without coverage), so the shared sim runs on it.",
-  "Size: a tile over 150 kB gzipped keeps its OSM buildings and a hash-ordered share of its ML footprints, the Google ones first to go (stats.ms_thinned, gob_thinned).",
-  "Google Open Buildings v3 (confidence ≥ 0.70) fill where neither an OSM outline nor a kept Microsoft footprint is: neither centre in the other, bounding-box IoU ≤ 0.3, no vertex of one inside the other. They follow the Microsoft ones in buildings_ms (gob: [own, context] counts at the end of each part); heights: GHSL (src 3) or inferred.",
-  "Building parts (building:part=*, the full-tag store) are rows of buildings with their own height; their min_height (or building:min_level × 3.2 m) is the look row's last field. An outline goes when its parts cover half of it or more (stats.parts_parents).",
-  "Heights: a row with no OSM, Microsoft or GHSL height takes catalog/infer.json's (height_by_tag, then height by the tile's settlement and the footprint's area): src 10 + k, k = the index of the rule id in the tile's infer list (illustrative). settlement: city / town / rural by the tile's own footprints per km² (infer.json settlement).",
-  "things (the full-tag store, osm_full.tile_extras): arch (catalog ids, data/catalog/osm_map.json), pts [[a, x, y, heading rad (x east, y north), nature]] (trees, lamps, poles, signals, stops, benches, bins, hydrants, gates, shop and amenity signs on the wall facing the road …; a = -1: a tree without a species, nature 1: the fill rule picks it), lines [[a, nature, x0, y0, …]] (power lines, tree rows, walls, fences) cut to the tile. province / region: the province holding the tile's centre (states.json abbreviation) and its VHLSS region (vehmix.json)."
+  "Size: a tile over 150 kB gzipped keeps its OSM buildings and a hash-ordered share of its Microsoft footprints (stats.ms_thinned)."
  ],
  "road_classes": {
   "0": "motorway/trunk",
@@ -52,76 +48,164 @@
  "sources": [
   "h3_osm_vietnam",
   "h3_ms_buildings",
-  "game_google_buildings",
   "game_ghsl_height_100m",
   "law36_2024",
   "core_qcvn41_2024"
  ],
- "attribution": "© OpenStreetMap contributors (ODbL); Microsoft Global ML Building Footprints (CDLA Permissive 2.0); Google Open Buildings v3 (CC BY 4.0; used here under its ODbL option)",
- "infer": {
-  "file": "data/catalog/infer.json",
-  "map": "data/catalog/osm_map.json"
- },
+ "attribution": "© OpenStreetMap contributors (ODbL); Microsoft Global ML Building Footprints (CDLA Permissive 2.0)",
  "totals": {
-  "tiles": 62802,
-  "tiles_selected": 67569,
-  "bytes": 418423251,
+  "tiles": 60095,
+  "tiles_selected": 67004,
+  "bytes": 275168470,
   "tile_bytes": {
-   "max": 113651,
-   "mean": 6660
+   "max": 77798,
+   "mean": 4577
   },
   "km_by_class": {
-   "0": 16021.5,
-   "1": 6618.0,
-   "2": 7879.4,
-   "3": 14011.7,
-   "4": 131870.6,
-   "5": 68.2,
-   "6": 28980.6
+   "0": 16003.7,
+   "1": 6593.6,
+   "2": 7844.1,
+   "3": 13931.7,
+   "4": 131225.2,
+   "5": 66.0,
+   "6": 28886.7
   },
-  "km_streets": 182810.5,
-  "km_all": 205450.0,
-  "buildings_osm": 692293,
-  "buildings_osm_height": 25286,
-  "buildings_ms": 8718259,
+  "km_streets": 181953.8,
+  "km_all": 204551.1,
+  "buildings_osm": 647094,
+  "buildings_osm_height": 25588,
+  "buildings_ms": 8689037,
   "buildings_ms_height": 0,
-  "buildings_osm_ghsl": 654182,
-  "buildings_ms_ghsl": 8529784,
+  "buildings_osm_ghsl": 611216,
+  "buildings_ms_ghsl": 8501112,
   "ms_thinned": 0,
-  "tiles_thinned": 0,
-  "buildings_gob": 7370596,
-  "buildings_gob_ghsl": 6791446,
-  "gob_thinned": 0,
-  "building_parts": 2404,
-  "parts_parents_dropped": 835,
-  "buildings_inferred": 778575,
-  "things": {
-   "amenity": 20148,
-   "barrier": 22818,
-   "bench": 847,
-   "bin": 210,
-   "bus_stop": 11069,
-   "food": 20126,
-   "heritage": 340,
-   "hydrant": 146,
-   "lamp": 720,
-   "man_made": 736,
-   "market": 1095,
-   "power_line": 10751,
-   "power_pole": 43900,
-   "power_site": 758,
-   "shelter": 440,
-   "shop": 20649,
-   "sign": 655,
-   "signal": 9597,
-   "tree": 17520,
-   "tree_row": 2377,
-   "worship": 4404
+  "tiles_thinned": 0
+ },
+ "pending": {
+  "version": 2,
+  "built": "2026-11-30",
+  "build_s": 6765,
+  "osm_date": "2026-11-27",
+  "archive": {
+   "file": "vnciv_streets_85b1aedf62.pmtiles",
+   "url": "https://tiles.atlasvn.online/vnciv_streets_85b1aedf62.pmtiles",
+   "dev_url": "dev/streets/vnciv_streets_85b1aedf62.pmtiles",
+   "bytes": 418423251,
+   "sha256": "85b1aedf62f8696df0ff30c03847135c63dac4b38efe3414a9a5c87a3b04bea4",
+   "tile_compression": "gzip",
+   "internal_compression": "gzip"
   },
-  "settlement": {
-   "city": 3889,
-   "town": 16626,
-   "rural": 42287
+  "tiling": {
+   "scheme": "quadtree z/x/y over the atlas map units (as the country layer: world.json 5 per km, origin top-left, y down); NOT web mercator",
+   "world": 16384.0,
+   "z": 12,
+   "side": 4.0,
+   "half_m": 400.0,
+   "pad_m": 40,
+   "ctx_m": 20,
+   "corridor_m": 1500,
+   "scene_r_m": 6000,
+   "max_tile_bytes": 150000,
+   "format": "gzip JSON, one mini scene per tile (rules)"
+  },
+  "rules": [
+   "Map data © OpenStreetMap contributors, ODbL 1.0 (Geofabrik extract vietnam-261127.osm.pbf, 2026-11-27) and Microsoft Global ML Building Footprints (CDLA Permissive 2.0, distributed under the ODbL with OSM); this archive is a derived database under the ODbL.",
+   "Tiles: z12 of the quadtree over the atlas map units (side 4 map units = 800 m), those within 1.5 km of a rail or road leg of travel.json or 6 km of a scene's origin (the player moves only by walking, driving and those legs: no teleport), holding at least one street or building, none in an area under foreign occupation (Hoàng Sa: game_city.OCCUPIED). Inside a scene square the client draws the scene, not the tile.",
+   "Frame: local metres from the tile's centre, x east = (map x − centre) × 200, y north = (centre − map y) × 200: the country layer's frame (neighbouring tiles join exactly). A scene's own frame is its origin's local equirectangular metres, turned from this one by the grid convergence there (a few metres at a square's edge).",
+   "roads: OpenStreetMap highway=* ways as the scenes' rows (0 motorway/trunk + links, 1 primary, 2 secondary, 3 tertiary, 4 residential/unclassified/living_street/road, 5 pedestrian, 6 service), simplified once per way with Douglas-Peucker at 3 m to integer metres, each tile holding the segments that reach within 40 m of it whole (so two tiles fit a segment alike); the client draws the part inside, every class (the country layer's motorway/trunk/primary strips step aside under a drawn tile).",
+   "buildings: OpenStreetMap closed ways building=* (not no), by the tile holding their vertex mean, simplified at 1 m to integer metres; [height dm, src, x0, y0, …], src 1 OSM height, 2 building:levels × 3.2 m, 3 the GHS-BUILT-H 2018 average net building height of the 100 m cell holding the vertex mean (a cell average, not the building's: as the scenes), 0 none (the client chooses). buildings_ms: Microsoft footprints whose vertex mean is in no OSM outline and that hold no OSM outline's vertex mean (game_city.ms_new), src 4 their own height, else 3 GHSL, else 0. ctx: [osm, ms] counts of each list that are the tile's own; the rest are the neighbours' within 20 m of the edge, sent for the fit only (never drawn here).",
+   "look: the scenes' look rows (game_look.py) for the tile's own OSM buildings that carry a look tag.",
+   "water: natural=water, waterway=riverbank, water=river|lake areas and the sea (natural=coastline), clipped 40 m beyond the tile; land: the islands (inner rings) of those areas, land again; rivers: waterway=river|canal lines [width m (0 = not tagged), …] (200 m farther out: a wide river's centre line); rail: railway=rail (0), subway/light_rail/monorail (1) without a service tag. Context for the clearance checks: the country layer draws water and rails.",
+   "core: the world core road graph of the tile (core_roads.build_scene on the ways of classes 0–6 within 150 m of it; same fields as web/data/core/roads/<scene>.json, without coverage), so the shared sim runs on it.",
+   "Size: a tile over 150 kB gzipped keeps its OSM buildings and a hash-ordered share of its ML footprints, the Google ones first to go (stats.ms_thinned, gob_thinned).",
+   "Google Open Buildings v3 (confidence ≥ 0.70) fill where neither an OSM outline nor a kept Microsoft footprint is: neither centre in the other, bounding-box IoU ≤ 0.3, no vertex of one inside the other. They follow the Microsoft ones in buildings_ms (gob: [own, context] counts at the end of each part); heights: GHSL (src 3) or inferred.",
+   "Building parts (building:part=*, the full-tag store) are rows of buildings with their own height; their min_height (or building:min_level × 3.2 m) is the look row's last field. An outline goes when its parts cover half of it or more (stats.parts_parents).",
+   "Heights: a row with no OSM, Microsoft or GHSL height takes catalog/infer.json's (height_by_tag, then height by the tile's settlement and the footprint's area): src 10 + k, k = the index of the rule id in the tile's infer list (illustrative). settlement: city / town / rural by the tile's own footprints per km² (infer.json settlement).",
+   "things (the full-tag store, osm_full.tile_extras): arch (catalog ids, data/catalog/osm_map.json), pts [[a, x, y, heading rad (x east, y north), nature]] (trees, lamps, poles, signals, stops, benches, bins, hydrants, gates, shop and amenity signs on the wall facing the road …; a = -1: a tree without a species, nature 1: the fill rule picks it), lines [[a, nature, x0, y0, …]] (power lines, tree rows, walls, fences) cut to the tile. province / region: the province holding the tile's centre (states.json abbreviation) and its VHLSS region (vehmix.json)."
+  ],
+  "road_classes": {
+   "0": "motorway/trunk",
+   "1": "primary",
+   "2": "secondary",
+   "3": "tertiary",
+   "4": "residential",
+   "5": "pedestrian",
+   "6": "service"
+  },
+  "sources": [
+   "h3_osm_vietnam",
+   "h3_ms_buildings",
+   "game_google_buildings",
+   "game_ghsl_height_100m",
+   "law36_2024",
+   "core_qcvn41_2024"
+  ],
+  "attribution": "© OpenStreetMap contributors (ODbL); Microsoft Global ML Building Footprints (CDLA Permissive 2.0); Google Open Buildings v3 (CC BY 4.0; used here under its ODbL option)",
+  "infer": {
+   "file": "data/catalog/infer.json",
+   "map": "data/catalog/osm_map.json"
+  },
+  "totals": {
+   "tiles": 62802,
+   "tiles_selected": 67569,
+   "bytes": 418423251,
+   "tile_bytes": {
+    "max": 113651,
+    "mean": 6660
+   },
+   "km_by_class": {
+    "0": 16021.5,
+    "1": 6618.0,
+    "2": 7879.4,
+    "3": 14011.7,
+    "4": 131870.6,
+    "5": 68.2,
+    "6": 28980.6
+   },
+   "km_streets": 182810.5,
+   "km_all": 205450.0,
+   "buildings_osm": 692293,
+   "buildings_osm_height": 25286,
+   "buildings_ms": 8718259,
+   "buildings_ms_height": 0,
+   "buildings_osm_ghsl": 654182,
+   "buildings_ms_ghsl": 8529784,
+   "ms_thinned": 0,
+   "tiles_thinned": 0,
+   "buildings_gob": 7370596,
+   "buildings_gob_ghsl": 6791446,
+   "gob_thinned": 0,
+   "building_parts": 2404,
+   "parts_parents_dropped": 835,
+   "buildings_inferred": 778575,
+   "things": {
+    "amenity": 20148,
+    "barrier": 22818,
+    "bench": 847,
+    "bin": 210,
+    "bus_stop": 11069,
+    "food": 20126,
+    "heritage": 340,
+    "hydrant": 146,
+    "lamp": 720,
+    "man_made": 736,
+    "market": 1095,
+    "power_line": 10751,
+    "power_pole": 43900,
+    "power_site": 758,
+    "shelter": 440,
+    "shop": 20649,
+    "sign": 655,
+    "signal": 9597,
+    "tree": 17520,
+    "tree_row": 2377,
+    "worship": 4404
+   },
+   "settlement": {
+    "city": 3889,
+    "town": 16626,
+    "rural": 42287
+   }
   }
  }
 }

@@ -3,7 +3,6 @@ export default {
   "Vietnam right now": "Việt Nam lúc này",
   "Right now": "Lúc này",
   "{n} live sources": "{n} nguồn trực tiếp",
-  "Air quality (PM2.5)": "Chất lượng không khí (PM2.5)",
   "Earthquakes (30 days)": "Động đất (30 ngày)",
   "Tropical storms now": "Bão nhiệt đới hiện tại",
   "{layer} (unavailable)": "{layer} (không khả dụng)",
@@ -42,4 +41,10 @@ export default {
   "Dismiss": "Ẩn",
   "Tropical cyclones the Japan Meteorological Agency (RSMC Tokyo) is tracking now. Updated every 3 hours.":
     "Các xoáy thuận nhiệt đới mà Cơ quan Khí tượng Nhật Bản (RSMC Tokyo) đang theo dõi. Cập nhật 3 giờ một lần.",
+  // the Lúc này chip (owner, 2026-11-30, round 2)
+  "Air quality now (stations)": "Không khí lúc này (trạm đo)",
+  "{n} live feeds on": "{n} nguồn trực tiếp đang bật",
+  "Strong earthquake M {mag}: {place}": "Động đất mạnh M {mag}: {place}",
+  "Earthquakes of magnitude {mag} or more in the last {h} hours, from the USGS catalogue. Updated every 3 hours.":
+    "Động đất từ M {mag} trở lên trong {h} giờ qua, theo danh mục của USGS. Cập nhật 3 giờ một lần.",
 };

@@ -6,6 +6,7 @@ A part = (verts, faces); an Asset collects parts with a colour, a tint code (0 k
 as merge()/tinted() in world.js) and a flat flag, then bakes ambient occlusion into the vertex colours (BVH rays,
 optional ground plane) and writes everything for the GLB writer (glb.py)."""
 import math
+import re
 from math import sin, cos, pi
 
 import bmesh
@@ -264,6 +265,18 @@ def _signed_volume(V, F):
 
 
 # --- an asset ------------------------------------------------------------------------------------------------------
+# plants (the catalog's flora: tools/... catalog_entities TAXONOMY) carry GLB _WIND = (bend, flutter) uint8 per vertex
+# for the game's wind (assets.js windPatch): bend = how far the vertex follows the sway (0 at the ground, 1 at the top
+# of a tall tree; ×0.6 m at full strength), flutter = leaf-card tips (set by the part, 0 for trunks)
+PLANT = re.compile(r"^(tree_|palm_|bamboo_|banyan_|blossom_tree|mangrove_|cay_|forest_|plantation_|crop_|rice_|tea_bush|"
+                   r"coffee_|rubber_tree|sugarcane|banana_|seagrass|water_hyacinth|cover_)")
+
+
+def _white_uv():
+    from foliage_atlas import WHITE_UV
+    return WHITE_UV
+
+
 class Asset:
     def __init__(self, name, pack, ground=True, ao_r=None, note="", wear=0.0, pbr=False):
         """wear (culture3d): 0..1 baked grime: dust toward the ground, blotchy dirt (value noise ~0.35 m), a touch of
@@ -271,8 +284,12 @@ class Asset:
         self.name, self.pack, self.ground, self.ao_r, self.note = name, pack, ground, ao_r, note
         self.wear, self.pbr = wear, pbr
         self.V, self.F, self.fc, self.ft, self.ff = [], [], [], [], []
+        self.UV, self.FL, self.NN, self.has_uv = [], [], [], False
 
-    def add(self, part, col, m=None, tint=0, flat=False, bev=0.0):
+    def add(self, part, col, m=None, tint=0, flat=False, bev=0.0, uv=None, flutter=None, nrm=None):
+        """uv / flutter / nrm (leaf cards, vnkit_c_foliage.py): per vertex of the part (after m), the atlas UV
+        (foliage_atlas.py; parts without one point at its white cell), the flutter weight 0..1 and a shading normal
+        (else the corner normal)."""
         if bev:
             part = bevel(part, bev)
         V, F = xf(part, m) if m is not None else part
@@ -280,6 +297,11 @@ class Asset:
             F = [tuple(reversed(f)) for f in F]
         o = len(self.V)
         self.V.extend(V)
+        n = len(V)
+        self.has_uv = self.has_uv or uv is not None
+        self.UV.extend(uv or [None] * n)
+        self.FL.extend(flutter or [0.0] * n)
+        self.NN.extend(nrm or [None] * n)
         if col in MAT:
             col, rough, metal = MAT[col]
             self.pbr = True
@@ -293,6 +315,8 @@ class Asset:
     def build(self, collection):
         """Make the Blender object (normals sharp by angle, AO baked into the 'Col' corner colours); returns the
         export record {name, loops: [(pos, normal, rgba)…], tris: [(i, j, k)…]} in three space."""
+        for L, v in ((self.UV, None), (self.FL, 0.0), (self.NN, None)):  # (parts grafted in without add())
+            L.extend([v] * (len(self.V) - len(L)))
         me = bpy.data.meshes.new(self.name)
         me.from_pydata([tuple(C @ Vector(v)) for v in self.V], [], self.F)
         me.validate(clean_customdata=False)
@@ -321,7 +345,7 @@ class Asset:
             r = math.sqrt(u)
             dirs.append(Vector((r * cos(a), r * sin(a), math.sqrt(1 - u))))
         nrm = [CI.to_3x3() @ Vector(n.vector) for n in me.corner_normals]
-        cache, loops, rms = {}, [], []
+        cache, loops, rms, corner = {}, [], [], []
         col_attr = me.color_attributes.new("Col", 'FLOAT_COLOR', 'CORNER')
         self.pbr = self.pbr or any(tuple(c[3:]) != RM0 for c in self.fc)  # (grafted parts carry their material too)
         rm_attr = me.color_attributes.new("RM", 'FLOAT_COLOR', 'CORNER') if self.pbr else None
@@ -331,7 +355,7 @@ class Asset:
             base, tint = self.fc[p.index], self.ft[p.index]
             for li in p.loop_indices:
                 vi = me.loops[li].vertex_index
-                n = nrm[li].normalized()
+                n = Vector(self.NN[vi]).normalized() if self.NN[vi] is not None else nrm[li].normalized()
                 key = (vi, round(n.x, 2), round(n.y, 2), round(n.z, 2))
                 ao = cache.get(key)
                 if ao is None:
@@ -359,10 +383,23 @@ class Asset:
                     rm_attr.data[li].color = (rough, metal, 0.0, 1.0)
                     rms.append((rough, metal))
                 loops.append((tuple(self.V[vi]), tuple(n), rgba))
+                corner.append(vi)
         me.color_attributes.active_color = col_attr
         print(f"  {self.name}: {len(self.V)} verts, AO {min(cache.values()):.2f}..{max(cache.values()):.2f}")
         me.calc_loop_triangles()
         tris = [tuple(t.loops) for t in me.loop_triangles]
+        attrs = {}
+        if rms:
+            attrs["_RM"] = {"componentType": 5121, "normalized": True, "type": "VEC2", "values": rms}
+        if self.has_uv:
+            w = _white_uv()
+            attrs["TEXCOORD_0"] = {"componentType": 5123, "normalized": True, "type": "VEC2", "values": [self.UV[vi] or w for vi in corner]}
+        if PLANT.match(self.name):
+            H = max(hi[1], 0.3)
+            amp = min(1.0, 0.15 + H / 25)
+            attrs["_WIND"] = {"componentType": 5121, "normalized": True, "type": "VEC2",
+                              "values": [(min(1.0, max(0.0, self.V[vi][1] / H)) ** 2 * amp, self.FL[vi]) for vi in corner]}
         return {"name": self.name, "pack": self.pack, "loops": loops, "tris": tris, "note": self.note, "rm": rms or None,
+                **({"attrs": attrs} if attrs else {}),
                 "size": [round(hi[i] - lo[i], 2) for i in range(3)], "min": [round(x, 3) for x in lo],
                 "tint": sorted({t for t in self.ft if t})}

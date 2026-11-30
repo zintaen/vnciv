@@ -1,8 +1,8 @@
 """nature_*.json: the "nature now" data of phase N2 (rendering is wired later; plan: web/js/ext/nature/plan.js).
 
-* nature_lights.json: satellite night lights (VIIRS VNL V2.1, 2014 and 2024), mean radiance per land hex, nW/cm²/sr.
+* nature_lights.json: satellite night lights (VIIRS VNL V2.1, 2024: the latest year only, present-first), mean radiance
+  per land hex, nW/cm²/sr. 2014 is still read, only to check the Zenodo copy's scales.
 * nature_air.json: monthly PM2.5 of 2024 (SatPM2.5 V6.GL.03 monthly, 0.01°) on a 0.25° grid over Vietnam and per province.
-* nature_quakes.json: USGS ComCat M 4.5+ since 1900 in the map frame (history; the live 30-day file is ext/now's).
 * nature_reefs.json: Allen Coral Atlas coral/algae and seagrass area on a 0.05° grid (only after fetch_reefs() has read
   the Atlas's WFS; it was down when this stream ran).
 nature_fires.json (FIRMS, last 7 days) is written by tools/live_nature.py, not here.
@@ -11,7 +11,6 @@ from __future__ import annotations
 
 import datetime as dt
 import json
-import re
 
 import numpy as np
 
@@ -55,19 +54,18 @@ def lights(W):
     assert 0.5 < hb / ha < 3, ("night-light scales changed in the Zenodo copy", ha, hb)
     land = [x for x in b if x is not None]
     return dict(
-        version=1, sources=["vnl_v2_zenodo"], unit="nW/cm²/sr", years=[2014, 2024],
+        version=1, sources=["vnl_v2_zenodo"], unit="nW/cm²/sr", years=[2024],
         rules=dict(
             values="Mean of the 500 m VIIRS annual night-light pixels (VNL V2.1 'average', Earth Observation Group; "
                    "Zenodo copy 17294744, which stores 2012-2021 × 10 and 2022-2024 unscaled: divided accordingly) whose centre falls in the hex and inside Vietnam's provinces. "
-                   "Water and foreign hexes are null. 2014 and 2024 are both measured years (the copy's back-extrapolated "
-                   "2000-2011 are not used).",
+                   "Water and foreign hexes are null. The latest measured year, 2024, only.",
             caveat="Radiance seen from space at night: lit roads, cities, ports, industry and "
                    "fishing harbours; it is not population and not electricity use. Pixels of about 500 m blur bright "
-                   "spots into their neighbours. The copy keeps whole numbers (2024: 1 nW/cm²/sr steps, 2014: 0.1), "
+                   "spots into their neighbours. The copy keeps whole numbers (1 nW/cm²/sr steps), "
                    "so faint rural light reads as 0. Glare from brightly lit offshore fishing boats can spill into coastal "
                    "pixels."),
         domain=[float(np.percentile(land, 2)), float(max(land))],
-        v2014=a, v2024=b)
+        v2024=b)
 
 
 # --- air: monthly PM2.5 ------------------------------------------------------------------------------------------------
@@ -148,60 +146,6 @@ def air(W):
         national=nat,
         provinces={W.states[k]: [r1(x) for x in per_prov[k]] for k in range(nprov)},
         cells=out_cells)
-
-
-# --- earthquakes in history --------------------------------------------------------------------------------------------
-SEA_EN, SEA_VI = "East Sea (Biển Đông)", "Biển Đông"
-_DIR_VI = {"N": "Bắc", "S": "Nam", "E": "Đông", "W": "Tây", "NE": "Đông Bắc", "NW": "Tây Bắc", "SE": "Đông Nam", "SW": "Tây Nam"}
-
-
-def sea_place(place):
-    """USGS place text → (en, vi): 'South China Sea' is written East Sea (Biển Đông), the distance/direction kept
-    ('12 km NNE of …' → '12 km về phía Bắc Đông Bắc của …'); vi is None for a place that does not name the sea."""
-    if "South China Sea" not in place:
-        return place, None
-    en = place.replace("South China Sea", SEA_EN)
-    m = re.match(r"(\d+) km ([NSEW]{1,3}) of (.*)$", place)
-    if not m:
-        return en, place.replace("South China Sea", SEA_VI)
-    d = m[2]
-    dv = _DIR_VI.get(d) or f"{_DIR_VI[d[0]]} {_DIR_VI[d[1:]]}"
-    return en, f"{m[1]} km về phía {dv} của {m[3].replace('South China Sea', SEA_VI)}"
-
-
-def quakes(W):
-    from .ext_env import provinces_of
-    gj = json.loads((RAW / "usgs_comcat_history" / "quakes_m45_1900_2026.geojson").read_text())
-    ev = []
-    for f in gj["features"]:
-        p = f["properties"]
-        if p.get("type") != "earthquake" or p.get("mag") is None:
-            continue
-        lon, lat, depth = f["geometry"]["coordinates"][:3]
-        t = dt.datetime(1970, 1, 1) + dt.timedelta(milliseconds=p["time"])
-        en, vi = sea_place(p.get("place") or "")
-        ev.append([t.strftime("%Y-%m-%d"), round(lat, 3), round(lon, 3), None if depth is None else round(depth, 1),
-                   round(p["mag"], 1), p.get("magType") or "", en, f["id"], vi])
-    lon = np.array([e[2] for e in ev])
-    lat = np.array([e[1] for e in ev])
-    pv = provinces_of(W, lon, lat)
-    for e, k in zip(ev, pv):
-        e.insert(8, W.states[k] if k >= 0 else None)  # province stays at index 8; place_vi is last
-    ev.sort(key=lambda e: e[0])
-    early = sum(e[0] < "1970" for e in ev)
-    return dict(
-        version=1, sources=["usgs_comcat_history"], frame=BOX,
-        rules=dict(
-            events="Every ComCat event of type 'earthquake' with magnitude 4.5 or more from 1900-01-01 to 2026-11-01 "
-                   "inside 7.5-24° N, 101.5-118° E, as published (date UTC, magnitude and its type, depth km, USGS place "
-                   "text, event id). 'province' is the 2025 province whose outline holds the epicentre, else null "
-                   "(sea or a neighbouring country).",
-            caveat=f"Early events are far fewer in the catalogue ({early} before 1970, {len(ev) - early} from 1970 on): "
-                   "a gap in recording, not in earthquakes. Place texts are USGS's English descriptions, except that "
-                   "USGS's name for the sea off Vietnam's coast is written East Sea (Biển Đông) (distance and direction "
-                   "kept); place_vi is the Vietnamese for those, null elsewhere."),
-        fields=["date", "lat", "lon", "depth", "mag", "mag_type", "place", "id", "province", "place_vi"],
-        events=ev)
 
 
 # --- coral reefs and seagrass ------------------------------------------------------------------------------------------
@@ -314,7 +258,6 @@ def build():
     W = World()
     write_web("nature_lights.json", lights(W))
     write_web("nature_air.json", air(W))
-    write_web("nature_quakes.json", quakes(W))
     r = reefs()
     if r:
         write_web("nature_reefs.json", r)

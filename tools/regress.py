@@ -15,7 +15,8 @@ A check is a dict: name, url (query + hash after the base), vp (w, h), optional 
 ready (the load condition, default READY), steps, and expect (a JS expression that must be truthy at the end). Steps:
 ("wait", ms) ("js", expr) ("key", key) ("click", selector) ("focus", selector) ("until", expr) ("settle",) ("goto", url) ("reload",)
 ("save", name, expr) (expect reads it as S.name) ("fast",) (stop slowing) ("resize", w, h) ("mouse", x, y)
-("download", selector) (file name in window.__dl).
+("download", selector) (file name in window.__dl). Or name, cmd ([script, args…]): a tool run as `python script BASE
+args…` that fails the check with a non-zero exit (the phone heap budget, tools/perf_heap.py).
 """
 import http.server
 import json
@@ -63,22 +64,18 @@ def idle(name, url):
 AT = "'#at=3119,7510,5.05'"
 # Map toggles: ON('id') → is that switch on; the default set Anh chose (the "Sinh động / Lively" preset).
 ON = "((id) => __app.ui.mapToggles().find((x) => x.id === id)?.on)"
-DEFAULT_ON = (f"['roads','rail','hubs','rivers','wonders','places','ambient','trees','homes','seasons','boats','tet','military','traffic',"
-              f"'hexlife','bands','daynight','weather','wind','lightning','street','flows-roads','flows-water','flows-ports','land-industry','land-power',"
-              f"'land-canopy','land-mist','land-water','people-markets','people-fields','people-commute','people-lamps','people-birds','people-festivals','people-exercise'].map({ON})")
-DEFAULT_OFF = (f"['resources','trade','communes','relics','worship','hospitals','universities','markets','beaches','reserves','metro','bridges',"
-               f"'peaks','passes','lakes','gates','parks','crafts','battles','festivals','sealevel','npc','atmos-sound','now-aq','now-quakes','now-storms',"
-               f"'communes-density','land-farms','h3'].map({ON})")
-# The presets of "Show on the map" (app/api.js PRESETS, docs/DATA_CONTRACTS.md): the switches each one turns on, apart
-# from military and the Display settings (Effects, sound, day–night, living tiles, palette, language), which a preset
-# never touches.
-LIVELY = ["roads", "rail", "hubs", "rivers", "wonders", "places", "traffic", "ambient", "trees", "homes", "seasons", "boats", "tet", "weather", "wind", "lightning", "street",
-          "flows-roads", "flows-water", "flows-ports", "land-industry", "land-power", "land-canopy", "land-mist", "land-water",
-          "people-markets", "people-fields", "people-commute", "people-lamps", "people-birds", "people-festivals", "people-exercise"]
-PRESETS = {"clean": ["roads", "rail", "rivers", "places"], "lively": LIVELY,
-           "everything": LIVELY + ["peaks", "passes", "lakes", "gates", "parks", "crafts", "festivals", "battles", "relics", "worship", "hospitals",
-                                   "universities", "markets", "beaches", "reserves", "metro", "bridges", "communes", "land-farms", "wildlife"]}
-ONSET = "__app.ui.mapToggles().filter((x) => x.on && !['motion', 'military', 'daynight', 'hexlife', 'bands', 'atmos-sound', 'sky'].includes(x.id)).map((x) => x.id).sort().join()"
+# "Show on the map" is items (app/mapitems.js, owner 2026-11-30): one switch per item drives its members. The presets
+# by item (from the owner's spec, not from the code under test); military and the Display settings are never touched.
+CLEAN = ["places", "wonders", "roads", "rail", "rivers"]
+# Sinh động is life only (owner, 2026-11-30, round 2): the live feeds (weather figures, air, storms and quakes, fires) are
+# the "Lúc này" chip's, never a preset's; dense dashed routes (Transport flows) and the crop icons are Toàn cảnh's.
+LIVELY = CLEAN + ["traffic", "boats", "people", "animals", "food", "architecture", "crops", "urban"]
+EVERYTHING = LIVELY + ["today", "plants", "flows", "relics", "religion", "markets", "festivals", "crafts", "nature", "bridges", "hubs", "gates", "energy", "parks",
+                       "hospitals", "universities", "lighthouses", "communes"]
+PRESETS = {"clean": CLEAN, "lively": LIVELY, "everything": EVERYTHING}
+# the layer items that are on (any member on), and the layer members that are off inside an item that is on
+ONSET = ("__app.ui.mapItems().filter((x) => x.on && !['analysis', 'display', 'live'].includes(x.tier) && x.id !== 'military').map((x) => x.id).sort().join()"
+         " + '|' + __app.ui.mapToggles().filter((x) => !x.on && __app.ui.mapItems().find((i) => i.id === x.item)?.on && !['analysis', 'display', 'live'].includes(x.tier)).map((x) => x.id).join()")
 PRESET_STATE = (f"[{ONSET}, __app.ui.mapPreset(), [...document.querySelectorAll('.ml-preset[aria-pressed=true]')].map((b) => b.dataset.preset).join(),"
                 f" {ON}('military'), history.length - window.__h0]")
 
@@ -88,12 +85,12 @@ def preset_steps():
     for k in ("clean", "everything", "lively"):
         steps += [("js", "window.__h0 = history.length"), ("click", f".ml-preset[data-preset='{k}']"), ("wait", 600), ("js", "__app.hash.flush()"),
                   ("save", k, PRESET_STATE)]
-    return steps + [("click", ".ml-row[data-toggle='peaks']"), ("wait", 300),
+    return steps + [("click", ".ml-row[data-toggle='nature']"), ("wait", 300),
                     ("save", "custom", "[__app.ui.mapPreset(), !document.querySelector('.ml-custom').hidden, document.querySelectorAll('.ml-preset[aria-pressed=true]').length]")]
 
 
 PRESET_EXPECT = " && ".join(
-    f"S.{k}[0]==={','.join(sorted(v))!r} && S.{k}[1]==='{k}' && S.{k}[2]==='{k}' && S.{k}[3]===false && S.{k}[4]<=1" for k, v in PRESETS.items()
+    f"S.{k}[0]==={','.join(sorted(v)) + '|'!r} && S.{k}[1]==='{k}' && S.{k}[2]==='{k}' && S.{k}[3]===false && S.{k}[4]<=1" for k, v in PRESETS.items()
 ) + " && S.custom.join()===',true,0' || (console.log(JSON.stringify(S)), false)"
 # "One feature, one opener" (Anh, 2026-11-30): every visible control that opens a feature carries data-opens="<feature>";
 # no value may be on two visible elements at once (the phone row's 🎬 🎮 🔍 ⋯ and the ⋯ menu's 📊 are the top bar's
@@ -282,6 +279,24 @@ CHECKS = [
       for how, path, url, vp, phone, zs, nsym in [("wheel", "baked sprites", "", (1440, 900), False, [0.9, 3], 0), ("pinch", "baked sprites, phone", "", (390, 844), True, [0.9, 3], 0),
                                                   ("wheel", "models", "?twofive=1", (1440, 900), False, [0.9, 3], 0),
                                                   ("trackpad", "the cached map's icons and upright art", "", (1440, 900), False, [3, 10], 50)]],
+    # a Mac trackpad pinch (ctrlKey wheel events at ~60 Hz): every kind of figure stays drawn through it, as many as the
+    # same view shows at rest (owner 2026-11-30: the buffalo vanished while pinching and came back on release; core/rules.js
+    # countKept by catalog domain), and sizes stay continuous; the gesture and its views at rest under one held clock
+    # (probe2d.js zoomCheck: else platoons driving in and out of view meanwhile read as vehicles lost, 1 run in 3)
+    dict(name="rules 2D: figures stay drawn through a Mac trackpad pinch (no buffalo vanishing until release)",
+         steps=[("js", "import('./dev/probe2d.js').then(async (m) => { const R = []; for (const [x, y, s] of [[4250, 1700, 2.6], [4131, 1511, 3]]) R.push(await m.zoomCheck({ x, y, s, how: 'macpinch' })); window.__MP = R; })"),
+                ("until", "!!window.__MP", 180000)],
+         expect="__MP.every((r) => r.lostShare <= 0.1 && r.nBad === 0 && r.s1 > r.s0 * 1.3) || (console.log(JSON.stringify(__MP.map((r) => ({ share: r.lostShare, n: r.nBad, still: r.still, lost: r.lost })))), false)"),
+    # one size law for every figure (core/scale.js = the catalog's scale.symbol_px_by_zoom): people, animals and road
+    # vehicles are drawn at css px per true metre that grows with the zoom (owner: a buffalo kept one size at every zoom)
+    # free figures on the law; movers on a carrier (vehicles on their lanes, boats on their rivers) fitted to it and
+    # never wider than 0.8 of it (core/rules.js vehicleFitsLane, core/scale.js carrierFit)
+    dict(name="rules 2D: every figure layer is on the catalog's size law (free figures), every mover fits its carrier (vehicles, boats)",
+         steps=[("js", "__app.ui.setMapToggle?.('wildlife', true); import('./dev/probe2d.js').then(async (m) => { window.__SL = [...await m.sizeLaw({ x: 4250, y: 1700, zooms: [1, 2.6, 4, 10] }),"
+                       " ...await m.sizeLaw({ x: 4480, y: 1940, zooms: [3, 8] }), ...await m.sizeLaw({ x: 4131, y: 1511, zooms: [12, 40] })]; })"),
+                ("until", "!!window.__SL", 180000)],
+         expect="__SL.every((r) => !r.error && r.n > 50 && r.offFit === 0 && r.overLane === 0 && Object.values(r.layers).every(([a, b]) => a > 0.98 && b < 1.02)) && ['people', 'hexlife', 'wildlife', 'regions'].every((l) => __SL.some((r) => r.layers[l])) && __SL.some((r) => r.bound > 100)"
+                " && __SL.slice(0, 4).every((r, i) => !i || r.want > __SL[i - 1].want) || (console.log(JSON.stringify(__SL)), false)"),
     # seamless map (tools/sweep2d.py): the scene square's veil and streets fade out (no box edge), terrain stamps and
     # close-zoom animals stop growing past hex radius 90 px, the shallows round Hoàng Sa and the shelf have no hex outline,
     # the national view has no label on a label, and the country-zoom render stays fast (it was 1.6 s: a dangling else)
@@ -345,25 +360,67 @@ CHECKS = [
          expect=f"S.empty[0]===true && S.empty[1]===false && S.empty[2]===false && {ON}('roads')===false && location.hash.includes('layers=none')"),
     dict(name="each preset sets exactly its documented set, leaves military alone, one history entry; a switch after it is Custom",
          url="#layers=roads,rail", steps=preset_steps(), expect=PRESET_EXPECT),
-    dict(name="collapsed groups: header aria, remembered, and the filter opens a matching collapsed group", url="?lang=en",
+    dict(name="collapsed groups: the four sections, header aria, remembered, and the filter opens a matching collapsed group", url="?lang=en",
          steps=[("settle",), ("click", "#btn-lenses"), ("wait", 300),
-                ("save", "a", "[...document.querySelectorAll('.ml-sec')].filter((b) => b.getAttribute('aria-expanded') === 'false').map((b) => b.dataset.group).join()"),
+                ("save", "a", "[...document.querySelectorAll('.ml-sec')].map((b) => b.dataset.group + ':' + b.getAttribute('aria-expanded')).join()"),
                 ("save", "ctl", "[...document.querySelectorAll('.ml-sec')].every((b) => document.getElementById(b.getAttribute('aria-controls'))?.hidden === (b.getAttribute('aria-expanded') === 'false'))"),
-                ("click", ".ml-sec[data-group='culture']"), ("click", ".ml-sec[data-group='transport']"), ("key", "Escape"), ("reload",), ("settle",),
+                ("save", "n", "[document.querySelectorAll('#lens-picker .ml-row, #lens-picker .ml-radio').length, document.querySelectorAll('#lens-picker [data-overlay]').length]"),
+                ("click", ".ml-sec[data-group='places']"), ("key", "Escape"), ("reload",), ("settle",),
                 ("click", "#btn-lenses"), ("wait", 300),
-                ("save", "b", "['culture','transport'].map((g) => document.querySelector(`.ml-sec[data-group=${g}]`).getAttribute('aria-expanded')).join()"),
+                ("save", "b", "['places','infra'].map((g) => document.querySelector(`.ml-sec[data-group=${g}]`).getAttribute('aria-expanded')).join()"),
                 ("js", "(() => { const f = document.querySelector('.bp-filter'); f.value = 'battle'; f.dispatchEvent(new Event('input', {bubbles: true})); })()"),
                 ("wait", 300)],
-         expect="S.a==='nature,culture,history,everyday,economy,places,energy,military,Environment,h3' && S.ctl && S.b==='true,false' "
-                "&& document.querySelector('.ml-sec[data-group=history]').getAttribute('aria-expanded')==='true' "
-                "&& !!document.querySelector('.ml-row[data-toggle=battles]').getClientRects().length || (console.log(JSON.stringify(S)), false)"),
-    dict(name="default layers are the Lively set; a shared layers= link overrides them and round-trips",
-         steps=[("settle",), ("save", "def", f"[{DEFAULT_ON}, {DEFAULT_OFF}, location.hash.includes('layers')]"),
+         expect="S.a==='now:true,places:true,infra:true,display:true' && S.ctl && S.n[0]<=40 && S.n[1]>=8 && S.b==='false,true' "
+                "&& document.querySelector('.ml-sec[data-group=places]').getAttribute('aria-expanded')==='true' "
+                "&& !!document.querySelector('.ml-row[data-toggle=relics]').getClientRects().length || (console.log(JSON.stringify(S)), false)"),
+    dict(name="default layers are the Lively set; every switch has a tier; a shared layers= link (old ids too) overrides them and round-trips",
+         steps=[("settle",), ("save", "def", f"[{ONSET}, __app.ui.mapPreset(), location.hash.includes('layers'), {ON}('military'), "
+                                          "__app.ui.mapToggles().filter((x) => !['clean','lively','everything','analysis','display','live'].includes(x.tier)).map((x) => x.id).join(), "
+                                          "__app.ui.mapItems().filter((x) => !['analysis','live'].includes(x.tier)).length, "
+                                          "__app.ui.mapToggles().filter((x) => x.tier === 'live' && x.on).map((x) => x.id).join()]"),
+                ("js", "__app.ui.applyPreset('everything')"), ("wait", 300),
+                ("save", "all", "__app.ui.mapToggles().filter((x) => !x.on && !['analysis','display','live'].includes(x.tier) && x.id !== 'military').map((x) => x.id).join() + '|' + __app.ui.mapToggles().filter((x) => x.tier === 'live' && x.on).map((x) => x.id).join()"),
                 ("goto", "#layers=resources,traffic,daynight"), ("settle",),
-                ("save", "link", f"[{ON}('resources'), __app.state.showResources, {ON}('traffic'), {ON}('daynight'), {ON}('roads')]"),
+                ("save", "link", f"[{ON}('resources'), __app.state.showResources, {ON}('land-power'), {ON}('traffic'), {ON}('street'), {ON}('daynight'), {ON}('roads')]"),
                 ("js", "__app.ui.setMapToggle('rail', true)"), ("wait", 600), ("js", "__app.hash.flush()")],
-         expect="S.def[0].every(Boolean) && !S.def[1].some(Boolean) && !S.def[2] && S.link.join()==='true,true,true,true,false' "
-                "&& new URLSearchParams(location.hash.slice(1)).get('layers').split(',').sort().join()==='daynight,rail,resources,traffic' "
+         expect=f"S.def[0]==={','.join(sorted(LIVELY)) + '|'!r} && S.def[1]==='lively' && !S.def[2] && S.def[3]===true && S.def[4]==='' && S.def[5]<=40 && S.def[6]==='' && S.all==='|' "
+                "&& S.link.join()==='true,true,true,true,true,true,false' "
+                "&& new URLSearchParams(location.hash.slice(1)).get('layers').split(',').sort().join()==='daynight,energy,rail,traffic' "
+                "|| (console.log(JSON.stringify(S)), false)"),
+    # --- "Lúc này": the one home of the live feeds (owner, 2026-11-30, round 2) ---
+    dict(name="Lúc này: the live feeds' only opener (its switches, not the panel's or search's; no preset turns one on); an old layers=weather link opens the weather figures",
+         url="?lang=en",
+         steps=[("settle",), ("click", ".now-badge .cond-btn"), ("wait", 300),
+                ("save", "sw", "[...document.querySelectorAll('.now-badge .now-t')].map((b) => b.dataset.item + '=' + b.getAttribute('aria-pressed')).join()"),
+                ("click", ".now-t[data-item='air']"), ("wait", 600),
+                ("save", "air", f"[{ON}('now-aq'), document.querySelector('.now-badge .now-n').textContent, document.querySelector('.now-t[data-item=air]').getAttribute('aria-pressed')]"),
+                ("key", "Escape"), ("js", "__app.ui.applyPreset('everything')"), ("click", "#btn-lenses"), ("wait", 400),
+                ("save", "panel", f"[[...document.querySelectorAll('#lens-picker .ml-row')].filter((r) => ['weather','air','hazards','fires'].includes(r.dataset.toggle)).length, "
+                                  f"{ON}('now-aq'), {ON}('wind'), {ON}('weather-figures'), {ON}('nature-fires')]"),
+                ("key", "Escape"), ("goto", "?lang=en#layers=weather,roads"), ("settle",),
+                ("save", "link", f"[{ON}('weather-figures'), {ON}('wind'), {ON}('lightning'), {ON}('now-aq')]")],
+         expect="S.sw==='weather=false,air=false,hazards=false,fires=false' && S.air.join()==='true,1,true' "
+                "&& S.panel.join()==='0,true,false,false,false' && S.link.join()==='true,true,true,false' || (console.log(JSON.stringify(S)), false)"),
+    dict(name="Lúc này: a strong quake now shows its alert and its mark with the switch off, in every preset",
+         feeds={"quakes.json": lambda now: {"schema": 1, "generated": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(now - 600)), "events": [
+             {"id": "t1", "lat": 21.3, "lon": 105.1, "mag": 5.6, "depth": 10, "place": "Test, Vietnam", "time": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(now - 7200))},
+             {"id": "t2", "lat": 15.0, "lon": 108.0, "mag": 3.1, "depth": 10, "place": "Small, Vietnam", "time": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(now - 7200))}]}},
+         url="?lang=en",
+         steps=[("settle",), ("until", "!document.querySelector('.now-alert').hidden", 15000), ("js", "__app.ui.applyPreset('clean')"), ("wait", 500),
+                ("save", "a", f"[document.querySelector('.now-alert').innerText, {ON}('now-quakes'), __app.ui.mapPreset()]")],
+         expect="/Strong earthquake M 5.6/.test(S.a[0]) && !/3.1/.test(S.a[0]) && S.a[1]===false && S.a[2]==='clean' || (console.log(JSON.stringify(S)), false)"),
+    dict(name="city banners follow the preset: the name (Gọn), the name and one figure (Sinh động), every figure (Toàn cảnh); the 29 former seats name only, no (tỉnh cũ)",
+         steps=[("settle",), ("save", "d", "[__app.state.mapDetail]"),
+                ("js", "__app.ui.applyPreset('clean')"), ("wait", 300), ("js", "window.__d0 = __app.state.mapDetail"),
+                ("js", "__app.ui.applyPreset('everything')"), ("wait", 300), ("js", "window.__d2 = __app.state.mapDetail"),
+                ("save", "f", "[__app.state.bannerNameOnly.size, __app.state.cities.filter((c) => /former|tỉnh cũ/.test(c.name)).length]")],
+         expect="S.d[0]===1 && window.__d0===0 && window.__d2===2 && S.f.join()==='29,0' || (console.log(JSON.stringify(S), __d0, __d2), false)"),
+    dict(name="data overlays are themes: one at a time with the lenses, a legend with resolution and year, not layer rows",
+         steps=[("settle",), ("click", "#btn-lenses"), ("wait", 300), ("click", "[data-overlay='commune_density']"), ("wait", 800),
+                ("save", "ov", f"[{ON}('communes-density'), __app.state.lens?.id ?? null, document.querySelector('#legend .lg-year')?.textContent || '', "
+                               "!!document.querySelector('#lens-picker .ml-row[data-toggle=\"communes-density\"]')]"),
+                ("js", "__app.setLens('income')"), ("wait", 1500)],
+         expect=f"S.ov[0]===true && S.ov[1]===null && /2025/.test(S.ov[2]) && S.ov[3]===false && {ON}('communes-density')===false && __app.state.lens?.id==='income' "
                 "|| (console.log(JSON.stringify(S)), false)"),
     # --- at= links ---
     dict(name="back from an advisor restores the at= link and its camera", url=AT.strip("'"),
@@ -617,12 +674,16 @@ CHECKS = [
                 ("js", "__app.atmos.sound.set(true)"), ("key", "Shift"), ("wait", 1500), ("save", "atlas", "__app.atmos.sound.playing"),
                 ("js", "__app.atmos.sound.set(false); __game.exit()"), ("wait", 800)],
          expect="S.r0.join() === 'true,false,false' && S.r1.join() === 'true,🔊,on' && S.r2.join() === 'false,false,off' && S.atlas === false || (console.log(JSON.stringify(S)), false)"),
+    # the phone's memory budget (ARCHITECTURE: ≤ ~250 MB): tools/perf_heap.py's journey (enter, street tiles, 4 switches,
+    # 2 rides) on the 4×-throttled phone profile; it exits 1 when the sampled heap peak reaches 250 MB (~6 min)
+    dict(name="game: phone heap peak under 250 MB (tools/perf_heap.py)", cmd=["tools/perf_heap.py"]),
     dict(name="game: feet on the drawn street (the player and the rigged locals: none > 3 cm under or > 10 cm over world.surface, the ribbons' top)",
          url="#game=hcm", init="localStorage.setItem('vnciv-game', JSON.stringify({v: 1, char: {name: 'Lan', home: 'HN', look: '021050'}, stamps: {}, city: 'hcm', pos: {city: 'hcm', x: 470, y: 318, yaw: 0.6}}))",
          steps=[("until", "window.__game && __game.world && document.querySelector('.gm-loading').hidden", 90000), ("wait", 6000), ("save", "f", FEET)],
          expect="S.f.n >= 3 && S.f.bad === 0 || (console.log(JSON.stringify(S)), false)"),
     dict(name="2D: a click opens the province the tooltip names, also where the real outline and the hex disagree (border cells)",
-         steps=[("until", "__app.w.admin"), ("js", "__app.flyTo(__app.w.grid.cx(3507), __app.w.grid.cy(3507), 4, 0)"), ("wait", 1500),
+         steps=[("until", "__app.w.admin"), ("js", "__app.ui.setMapItem('crops', false)"),  # (a crop's own tooltip is not the province's)
+                ("js", "__app.flyTo(__app.w.grid.cx(3507), __app.w.grid.cy(3507), 4, 0)"), ("wait", 1500),
                 ("mouse", 720, 450), ("mouse", 721, 450), ("wait", 400), ("save", "tip", "document.getElementById('tooltip')?.innerText || ''"),
                 ("click", "#map"), ("wait", 1200), ("save", "sel", "__app.state.selectedState == null ? null : __app.w.raw.states[__app.state.selectedState].name"),
                 ("save", "hex", "__app.w.raw.states[__app.w.raw.owner[__app.w.grid.cellAt(...__app.cam.toWorld(720, 450))]].name")],
@@ -819,6 +880,10 @@ def run(browser, c):
     ctx = browser.new_context(**opts, accept_downloads=True)
     # The weather layer is on by default: serve the GFS fixture instead of the live bucket (deterministic, offline-safe).
     ctx.route(WEATHER, lambda r: r.fulfill(path=str(WEATHER_FIXTURE), headers={"Access-Control-Allow-Origin": "*", "Content-Type": "application/json"}))
+    # live feeds a check fixes (name → doc: the bucket's quakes.json, storms.json …), served instead of the bucket
+    for name, doc in (c.get("feeds") or {}).items():
+        body = json.dumps(doc(time.time()) if callable(doc) else doc)
+        ctx.route(WEATHER.replace("now.json", name), (lambda b: lambda r: r.fulfill(body=b, headers={"Access-Control-Allow-Origin": "*", "Content-Type": "application/json"}))(body))
     saved = {}
     try:
         pg = ctx.new_page()
@@ -827,6 +892,8 @@ def run(browser, c):
         # (Chromium's software GL prints "GL Driver Message … GPU stall due to ReadPixels" for any WebGL page it
         # composites headless: a driver performance note, not a page error)
         pg.on("console", lambda m: errs.append(f"console {m.type}: {m.text}") if m.type in ("error", "warning") and "GL Driver Message" not in m.text else None)
+        logs = []  # (an expect's `|| (console.log(…), false)`: the failing values, printed with the failure)
+        pg.on("console", lambda m: logs.append(m.text[:2000]) if m.type == "log" else None)
         base = BASE
         if c.get("slow"):
             SlowHandler.SLOW = {k: c.get("delay", 1.5) for k in c["slow"]}
@@ -884,12 +951,19 @@ def run(browser, c):
                 raise ValueError(f"unknown step {kind}")
         ok = pg.evaluate(f"(S) => ({c['expect']})", saved)
         if not ok:
-            return f"expect false: {c['expect'][:160]}" + (f"\n     saved: {saved}" if saved else "")
+            return f"expect false: {c['expect'][:160]}" + (f"\n     saved: {saved}" if saved else "") + "".join(f"\n     log: {x}" for x in logs[-3:])
         if errs:
             return "console: " + " | ".join(errs[:3])
         return None
     finally:
         ctx.close()
+
+
+def run_cmd(c):
+    """A check that is its own script (cmd: [path, args…], run with BASE first): fails on a non-zero exit, with its last line."""
+    import subprocess
+    r = subprocess.run([sys.executable, str(WEB.parent / c["cmd"][0]), BASE, *c["cmd"][1:]], capture_output=True, text=True, timeout=1800)
+    return None if r.returncode == 0 else ((r.stdout + r.stderr).strip().splitlines() or [f"exit {r.returncode}"])[-1][:300]
 
 
 def main():
@@ -906,7 +980,7 @@ def main():
         for c in todo:
             t = time.time()
             try:
-                err = run(browser, c)
+                err = run_cmd(c) if c.get("cmd") else run(browser, c)
             except Exception as e:  # a timeout or a selector that no longer exists
                 err = f"{type(e).__name__}: {str(e).splitlines()[0][:200]}"
             if err:

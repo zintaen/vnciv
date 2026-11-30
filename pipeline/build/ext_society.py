@@ -40,7 +40,7 @@ CROPS = [
     ("crop_orange", "orange_production", "Orange", "🍊", "uninsured", 1000, True, "P223"),
 ]
 CROP_IDS = {c[0] for c in CROPS}
-GROUP = {"id": "agriculture", "name": "Agriculture"}
+GROUP = {"id": "agriculture", "name": "Agriculture & fisheries"}
 
 
 def census():

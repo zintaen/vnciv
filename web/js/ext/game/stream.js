@@ -13,26 +13,27 @@
 // approach), else the parametric form of its OSM parts at its OSM centroid; unturned, on the lowest ground under its
 // footprint (again when a finer tile comes in), fading in like a tile; the layer's houses and trees inside are left out.
 import {
-  BufferAttribute, BufferGeometry, ConeGeometry, CylinderGeometry, BoxGeometry, InstancedMesh, Matrix4, Mesh, MeshLambertMaterial,
-  PlaneGeometry, Quaternion, Vector3, Group,
+  BufferAttribute, BufferGeometry, ConeGeometry, BoxGeometry, InstancedMesh, Matrix4, Mesh, MeshLambertMaterial,
+  PlaneGeometry, Quaternion, Vector3, Group, OctahedronGeometry,
 } from "../../vendor/three/three.module.js";
 import * as K from "./country.js";
 import { merge } from "./world.js";
 import { free } from "../../core/util.js";
 import { sites as lmSites, siteXY, footprint, cutter } from "./landmarks.js";
 import { modelMesh, shapeGeometry, shapeMesh, dropMesh } from "./lmdraw.js";
-import { loadPack, manifest as kitManifest, getAsset, needLevel, lodFull } from "./assets.js";
+import { loadPack, manifest as kitManifest } from "./assets.js";
 import { VN_MS } from "../../core/clock.js";
-import { landUse, groundMaterial, setStage } from "./ground.js";
+import { groundAttrs, groundMaterial, setStage as groundStage, loadGroundDoc, loadGroundTextures, weightsAt, regionOf as regionOfG, GROUND } from "./ground.js";
 import { masked, setMaskFrame } from "./detail/mask.js";
 import { frameOf } from "./logic.js";
 
 export const FADE = 0.7; // s
 const M = K.M_PER_UNIT;
-/** Ring settings (map units; country.select: far, split5, split7; trees/houses on z9 within treeRange/houseRange). */
+/** Ring settings (map units; country.select: far, split5, split7; trees/houses on z9 within treeRange/houseRange;
+ *  real3: the finer heights (country.fineHeights, GLO-30) on z9 within fine, at fineCells a side: 25 m desk, 50 m phone). */
 export const RINGS = {
-  desk: { far: 40, split5: 25, split7: 9, treeRange: 12, houseRange: 14 },
-  phone: { far: 16, split5: 10, split7: 5, treeRange: 5, houseRange: 6 },
+  desk: { far: 100, split5: 25, split7: 9, treeRange: 30, houseRange: 14, fine: 6, fineCells: 256 },
+  phone: { far: 16, split5: 10, split7: 5, treeRange: 5, houseRange: 6, fine: 0.3, fineCells: 128 },
   fast: { far: 60, split5: 40, split7: 6, treeRange: 4, houseRange: 4 }, // (desktop: the nearest z9 still, trees and villages along the road)
   fastPhone: { far: 40, split5: 25, split7: 0, treeRange: 0, houseRange: 0 },
   air: { far: 140, split5: 30, split7: 0, treeRange: 0, houseRange: 0 },
@@ -48,6 +49,7 @@ export const needSelect = (last, mx, my, now, how) => !last || last.how !== how 
 /** Fade weight 0..1 of a tile shown at `born` (s), retired at `died` (s or null), at time now. */
 export const fadeAt = (born, died, now) => Math.max(0, Math.min(1, (now - born) / FADE) * (died == null ? 1 : 1 - Math.min(1, (now - died) / FADE)));
 
+function gone() { free(this.array); this.array = null; } // (an attribute's array once uploaded: core/util.js free)
 const LINE = { 1: ["#4a4c50", (a) => [14, 10, 8][a] || 8, 0.6], 2: ["#8a7f74", () => 4.5, 0.6], 3: ["#3f8ea6", (a) => a || 20, 0.3], 4: ["#4f97ad", () => 6, 0.3] };
 /** Strips of width w along point lists [P, w, lift] → one geometry; P: [[x, y, z]…] or a flat x, y, z… array (three
  *  space). Sized up front, typed: no number arrays (tiles stream while moving: the phone's heap). */
@@ -106,7 +108,10 @@ export function createStream(world, o) {
   const queue = []; // [{key, t (raw tile), opts}]
   const phone = !!o.phone;
   const now = () => performance.now() / 1000;
-  const treeG = merge([[new CylinderGeometry(0.2, 0.3, 2.4, 4, 1, true), "#6b4f35", new Matrix4().makeTranslation(0, 1.2, 0)], [new ConeGeometry(2.6, 5.5, 6), "#5a9442", new Matrix4().makeTranslation(0, 4.6, 0)]]);
+  // real3: past the life zone a tree is a clump of three crowns (~14 m across, 24 triangles): with TREES_PER_CELL's
+  // forest density the slopes read as a continuous canopy of bumps over the ground's canopy paint, not lone cones
+  const crown = (x, y, z, r, h, c) => [new OctahedronGeometry(1, 0), c, new Matrix4().makeScale(r, h, r).setPosition(x, y, z)];
+  const treeG = merge([crown(0, 9.5, 0, 4.6, 3.2, "#3b6834"), crown(4.6, 7.8, 2.2, 4, 2.8, "#456f3a"), crown(-3.4, 8.4, -3.6, 4.2, 3, "#33602f")]);
   const houseG = merge([[new BoxGeometry(1, 1, 1), "#efe3cc", new Matrix4().makeTranslation(0, 0.5, 0)], [new ConeGeometry(0.78, 0.45, 4), "#b4502e", new Matrix4().makeTranslation(0, 1.2, 0, 0)]]);
   // the sea (and any missing tile) at 0 m under everything, following the eye
   const seaR = phone ? 9000 : 30000;
@@ -131,6 +136,7 @@ export function createStream(world, o) {
   let redo = false;
   const again = () => { if (dead || !last) return; if (busy) redo = true; else select(last.x, last.y, last.how); }; // (now, not on the next frame: an idle game draws none)
   const waterAt = (mx, my) => { // the finest built tile's land use there is sea or water (none built: not known, no vessel)
+    if (half && W?.space?.wet) { const [x, y] = F.toL((mx - frame.x) * M, (frame.y - my) * M); if (Math.abs(x) < half && Math.abs(y) < half) return !!W.space.wet(x, y); } // (real3: inside the scene's square, the scene's own water: no boat on its sand)
     let b = null;
     for (const v of tiles.values()) if (v.died == null && v.cls && (!b || v.z > b.z) && mx >= v.x0 && my >= v.y0 && mx < v.x0 + v.side && my < v.y0 + v.side) b = v;
     if (!b) return false;
@@ -144,7 +150,7 @@ export function createStream(world, o) {
   const loadDetail = () => {
     detailP ??= import("./detail/draw.js").then((Dm) => {
       if (dead) return;
-      detail = Dm.createDetail({ root, phone, ground: (X, Y) => groundAt(X, Y), clsAt, frame: () => frame, frameF: () => F, half: () => half, ends: () => ends, look: () => W?.look?.facadeMats, kitTrees: () => LD && LD.streetTrees, kitLife: () => LD && LD.streetLife, kitHouses: () => LD && LD.streetHouses, kitLevels: { getAsset, needLevel, lodFull } }); // (the kit's levels: detail/draw.js relevel)
+      detail = Dm.createDetail({ root, phone, ground: (X, Y) => groundAt(X, Y), clsAt, frame: () => frame, frameF: () => F, half: () => half, ends: () => ends, look: () => W?.look?.facadeMats, kitTrees: () => LD && LD.streetTrees, kitLife: () => LD && LD.streetLife, kitHouses: () => LD && LD.streetHouses });
       farHooks();
     }).catch((e) => console.warn("game: street detail", e));
   };
@@ -157,6 +163,7 @@ export function createStream(world, o) {
     return out;
   };
   ends = edgeEnds(o.scene);
+  o.scene = null; // (read: the first scene's data would stay alive all session through this closure; setFrame brings each next one)
   farHooks();
   // landmark sites: [{r (row), asset, pack, info, foot, obj, z, born, died}]
   let S = [], cut = () => false, siteT = 0;
@@ -174,13 +181,14 @@ export function createStream(world, o) {
   const offset = (x0, y0) => [(x0 - frame.x) * M, (frame.y - y0) * M]; // a tile corner in frame metres (X east, Y north)
   function build(key, t, opts) {
     const c0 = performance.now(), s = K.side(t.z), x0 = t.x * s, y0 = t.y * s;
-    const b = K.buildTile(t, { x: x0, y: y0 }, { palette, trees: opts.trees, houses: opts.houses });
+    const b = K.buildTile(t, { x: x0, y: y0 }, { palette, trees: opts.trees, houses: opts.houses, treeDensity: phone ? 1 : 2 }); // (real3: desk twice the clumps, stream.js treeG: the slopes' canopy; the phone's heap as it was)
     const [ox, oy] = offset(x0, y0), g = new Group();
     g.position.set(ox, -base, -oy);
     // terrain (inside the scene square pushed under the diorama's own ground)
     // (in place: the tile's own arrays become three's, no copies)
     const pos = b.mesh.positions, n = pos.length / 3, nor = b.mesh.normals;
-    const edge = half ? half + 560 : 0, sq = (X, Y) => { const [x, y] = F.toL(X, Y); return Math.abs(x) < edge && Math.abs(y) < edge; }; // (the scene's square, in its frame)
+    const edge = half ? half + 560 : 0, { a: fa, b: fb, c: fc, d: fd, tx: ftx, ty: fty } = F, fdet = fa * fd - fb * fc;
+    const sq = (X, Y) => { const u = X - ftx, v = Y - fty; return Math.abs((fd * u - fb * v) / fdet) < edge && Math.abs((fa * v - fc * u) / fdet) < edge; }; // (the scene's square, in its frame: F.toL inlined, no array per point)
     for (let i = 0; i < n; i++) {
       const X = pos[3 * i], Y = pos[3 * i + 1], Z = pos[3 * i + 2], inSq = edge && sq(X + ox, Y + oy);
       pos[3 * i + 1] = inSq ? Math.min(Z, base - 4) : Z; pos[3 * i + 2] = -Y;
@@ -189,9 +197,14 @@ export function createStream(world, o) {
     const geo = new BufferGeometry();
     geo.setAttribute("position", new BufferAttribute(pos, 3)); geo.setAttribute("normal", new BufferAttribute(nor, 3)); geo.setAttribute("color", new BufferAttribute(b.mesh.colors, 3));
     geo.setIndex(new BufferAttribute(b.mesh.indices, 1));
-    if (t.cls) geo.setAttribute("lu", new BufferAttribute(landUse(t.cls, t.G, n - (t.G + 1) ** 2), 3)); // (divworld: the ground painted by its land use, ground.js)
-    const mat = groundMaterial(new MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0 }));
-    const terr = new Mesh(geo, mat); terr.receiveShadow = !phone; g.add(terr);
+    let rows = null;
+    if (t.cls && gdoc) { // (divworld + real3: the ground painted by its land use and the region's soil, ground.js)
+      const VG = K.hgrid(t)[1], W = weightsAt(gdoc, x0 + s / 2, y0 + s / 2), a = groundAttrs(K.vertexCls(t), VG, n - (VG + 1) ** 2, W, gdoc.doc.water_classes); rows = W.rows;
+      geo.setAttribute("lu", new BufferAttribute(a.lu, 4, true)); geo.setAttribute("gw0", new BufferAttribute(a.w0, 4, true)); geo.setAttribute("gw1", new BufferAttribute(a.w1, 4, true));
+      if (t.z === 9 && !gtex) gtex = loadGroundTextures(gdoc, phone).then(() => o.kick?.()); // (the PBR layers: once a near tile is in)
+    }
+    const mat = groundMaterial(new MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0 }), rows);
+    const terr = new Mesh(geo, mat); terr.receiveShadow = !phone; g.add(terr); uploadOnce(geo, pos);
     const out = (X, Y) => !edge || !sq(X + ox, Y + oy);
     // lines: roads, rail, rivers, canals (tunnels hidden)
     const byKind = {};
@@ -208,15 +221,15 @@ export function createStream(world, o) {
     for (const [k, list] of Object.entries(byKind)) {
       const m = new MeshLambertMaterial({ color: LINE[k][0], transparent: true, opacity: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
       if (+k === 1) masked(m, "frag"); // (C14: the street tiles draw the roads where they are)
-      mats.push(m); g.add(new Mesh(stripGeo(list), m));
+      mats.push(m); g.add(new Mesh(uploadOnce(stripGeo(list)), m));
     }
     // trees and houses (z9 near): cheap shapes; the kit's are for the diorama
-    // (the first `cap` outside the square and the landmark sites, picked in place: no copies, tiles stream while moving)
-    const free = (X, Y) => out(X, Y) && !cut(x0 + X / M, y0 - Y / M); // (not inside a landmark site)
+    // (up to `cap` outside the square and the landmark sites, every n-th over the whole tile, picked in place: no copies, tiles stream while moving)
+    const open = (X, Y) => out(X, Y) && !cut(x0 + X / M, y0 - Y / M); // (not inside a landmark site)
     // divworld: the regional life of a near z9 tile (its kit models; the plain shapes step aside for them)
-    const life = opts.near && t.z === 9 && LD ? LD.tile(g, t, key, opts.near, x0, y0, free) : null, skipHouse = life?.skipHouse, zone = life?.zone, movers = life?.movers || [];
+    const life = opts.near && t.z === 9 && LD ? LD.tile(g, t, key, opts.near, x0, y0, open) : null, skipHouse = life?.skipHouse, zone = life?.zone, movers = life?.movers || [];
     if (life) mats.push(...life.mats);
-    const cap = phone ? 2500 : 9000, pick = (src, house = false) => { const at = []; for (let i = 0; i + 4 < src.length && at.length < cap; i += 5) if (free(src[i], src[i + 1]) && !(house && skipHouse?.has(i / 5)) && !(zone && !house && Math.hypot(src[i] - zone[0], -src[i + 1] - zone[1]) < zone[2])) at.push(i); return at; };
+    const cap = phone ? 2500 : 9000, pick = (src, house = false) => { const at = [], st = 5 * Math.max(1, Math.ceil(src.length / 5 / cap)); for (let i = 0; i + 4 < src.length && at.length < cap; i += st) if (open(src[i], src[i + 1]) && !(house && skipHouse?.has(i / 5)) && !(zone && !house && Math.hypot(src[i] - zone[0], -src[i + 1] - zone[1]) < zone[2])) at.push(i); return at; };
     const put = (geo0, src, at, f, grey = false) => {
       const cnt = at.length; if (!cnt) return;
       const m = masked(new MeshLambertMaterial(grey ? { color: "#a3a19c", transparent: true, opacity: 0 } : { vertexColors: true, transparent: true, opacity: 0 }), "inst"); mats.push(m); // (C14: none under a street tile)
@@ -227,7 +240,7 @@ export function createStream(world, o) {
       for (const list of cells.values()) {
         const im = new InstancedMesh(geo0, m, list.length);
         for (let i = 0; i < list.length; i++) { f(src, list[i]); im.setMatrixAt(i, tM); }
-        im.computeBoundingSphere(); g.add(im);
+        im.computeBoundingSphere(); im.instanceMatrix.onUpload(gone); g.add(im); // (placed once: the matrices live on the GPU)
       }
     };
     put(treeG, b.trees, pick(b.trees), (a, j) => tM.compose(tP.set(a[j], a[j + 2], -a[j + 1]), tQ.setFromAxisAngle(UP, j), tS.setScalar(a[j + 3])));
@@ -235,8 +248,17 @@ export function createStream(world, o) {
     free(b.trees, b.houses); for (const l of b.lines) free(l.pts); // (read: the instances and strips hold what is drawn)
     root.add(g);
     const old = tiles.get(key); if (old) old.died ??= now();
-    tiles.set(key + (old ? "#" + stats.builds : ""), { key, z: t.z, x0, y0, side: s, g, mats, born: now(), died: null, pos, G: t.G, ox, oy, trees: opts.trees, occ: t.meta?.occupied_since || null, cls: t.cls?.slice(), cG: Math.round(Math.sqrt(t.cls?.length || 0)), t: movers.length ? t : null, near: opts.near || null, movers }); // (divworld: the decoded tile only where traffic reads its lines: its line objects are the phone's heap)
+    tiles.set(key + (old ? "#" + stats.builds : ""), { key, z: t.z, x0, y0, side: s, g, mats, born: now(), died: null, pos, G: K.hgrid(t)[1], fine: !!opts.fine, ox, oy, trees: opts.trees, occ: t.meta?.occupied_since || null, cls: t.cls?.slice(), cG: Math.round(Math.sqrt(t.cls?.length || 0)), t: movers.length ? t : null, near: opts.near || null, movers }); // (divworld: the decoded tile only where traffic reads its lines: its line objects are the phone's heap)
     stats.builds++; stats.buildMs += performance.now() - c0;
+    if (t.z === 9) cover?.again(); // (real3: the plants on the ground that just came in)
+  }
+  /** A tile's own arrays let go once they are on the GPU (drawn, never read again: the bounds are computed first);
+   *  `keep` (the terrain's positions: heightAt reads them) stays. A lost WebGL context rebuilds the scene (mode.js). */
+  function uploadOnce(geo, keep = null) {
+    geo.computeBoundingSphere();
+    for (const k in geo.attributes) if (geo.attributes[k].array !== keep) geo.attributes[k].onUpload(gone);
+    geo.index?.onUpload(gone);
+    return geo;
   }
   const idle = globalThis.requestIdleCallback ? (f) => requestIdleCallback(f, { timeout: 400 }) : (f) => setTimeout(f, 16);
   let pumping = false;
@@ -256,23 +278,25 @@ export function createStream(world, o) {
   async function select(mx, my, how) {
     busy = true;
     try {
-      await attribution;
+      await attribution; gdoc ??= await loadGroundDoc();
       const [plx, ply] = F.toL((mx - frame.x) * M, (frame.y - my) * M), deep = half && Math.max(Math.abs(plx), Math.abs(ply)) < half + 560 - (LD ? LD.lifeR : phone ? 900 : 3000); // (divworld: the life zone wholly under the diorama: none planned)
       if (how === "walk" && !clP && !deep) loadLife().then(again); // (the tiles near are built again with their life once it is in)
       const R = ringFor(phone, how), sel = K.select(mx, my, R), want = new Set(sel.map(({ z, x, y }) => `${z}/${x}/${y}`));
       // queued tiles no longer selected (the player moved on, a scene switch) are not built: their decoded data goes
       for (let i = queue.length - 1; i >= 0; i--) if (!want.has(queue[i].key)) queue.splice(i, 1);
       await Promise.all(sel.map(async ({ z, x, y, d }) => {
-        const key = `${z}/${x}/${y}`, trees = z === 9 && d < R.treeRange, houses = z === 9 && d < R.houseRange;
+        const key = `${z}/${x}/${y}`, trees = z === 9 && d < R.treeRange, houses = z === 9 && d < R.houseRange, fine = z === 9 && d < (R.fine || 0);
         const have = [...tiles.values()].find((v) => v.key === key && v.died == null && !v.stale);
         const lr = lifeR() / M, life = houses && lr > 0 && d < lr && !deep; // (divworld: the tile holds the player's life zone)
         const moved = life && (!have?.near || Math.hypot(mx - have.near[0], my - have.near[1]) > lr / 2);
-        if (have && (have.trees || !trees) && !moved) return;
+        if (have && (have.trees || !trees) && !moved && have.fine === fine) return;
         const qd = queue.find((q) => q.key === key);
         if (qd) { if (life) qd.opts.near = [mx, my]; return; } // (still waiting: built with the life zone of now)
-        const t = await K.getTile(z, x, y); stats.loads++;
+        let t = await K.getTile(z, x, y); stats.loads++;
         if (!t || dead) return;
-        queue.push({ key, t, opts: { trees, houses, near: life ? [mx, my] : null }, d });
+        const f = fine && await K.fineHeights(x, y).catch(() => null);
+        if (f) t = K.withFine(t, f, Math.min(f.F, R.fineCells));
+        queue.push({ key, t, opts: { trees, houses, fine, near: life ? [mx, my] : null }, d });
       }));
       queue.sort((a, b) => a.d - b.d);
       // retire what is no longer selected once its area is covered by what replaced it (or at once if open sea)
@@ -299,7 +323,10 @@ export function createStream(world, o) {
     }
     const [sx, sy] = [(mx - frame.x) * M, (frame.y - my) * M];
     sea.position.set(sx, -base - 0.6, -sy);
-    const dt = Math.min(0.1, tn - (lastTn ?? tn)); lastTn = tn;
+    if (how === "walk" && !coverP && !dead) coverP = import("./cover.js").then((Cm) => { if (!dead) { cover = Cm.createCover(W, api, { phone, half: () => half, kick: () => o.kick?.() }); cover.setStage(stageNow); cover.update(...F.toL((mx - frame.x) * M, (frame.y - my) * M)); } }).catch((e) => console.warn("game: cover", e));
+    if (cover) { if (how === "walk") cover.update(...F.toL((mx - frame.x) * M, (frame.y - my) * M)); cover.root.visible = how === "walk"; }
+    const dt = Math.min(0.1, tn - (lastTn ?? tn)); lastTn = tn; GROUND.uTime.value = tn % 600; // (ground.js: the water's ripples)
+    air(mx, my, how, dt);
     if (LD) { for (const v of tiles.values()) if (v.movers.length && v.died == null && v.g.visible) LD.move(v, dt); LD.sea(mx, my, tn, how); }
     stats.tiles = tiles.size;
     if (tn - siteT > 0.5) { siteT = tn; sitesTick(mx, my, tn); }
@@ -310,7 +337,25 @@ export function createStream(world, o) {
       if (s.died != null && tn - s.died > FADE) { dropMesh(s.obj); s.obj = null; s.died = null; s.z = 0; }
     }
   }
-  let lastTn = null;
+  // real3: the country's air. Out on the country layer (past the scene square, walking) the haze thins and the view
+  // reaches the far ranges (the z7/z5 rings: mountain silhouettes); back in a city, the city's haze. Eased, no pop.
+  // AIR[desk|phone] = [fog near, fog far] m; the camera's far plane follows the fog's far.
+  const AIR = { desk: [600, 20000], phone: [160, 2200] }; // (desk: the ranges 10–20 km off read as blue-grey silhouettes, RINGS.desk.far 20 km)
+  let air0 = null, airW = null;
+  function air(mx, my, how, dt) {
+    const sc = W?.scene, cam = W?.camera;
+    if (!sc?.fog || !cam) return;
+    if (airW !== W) { airW = W; air0 = { near: sc.fog.near, far: sc.fog.far, cfar: cam.far }; }
+    const [x, y] = F.toL((mx - frame.x) * M, (frame.y - my) * M), out = how === "walk" && Math.max(Math.abs(x), Math.abs(y)) > half + 300;
+    const [n1, f1] = out ? AIR[phone ? "phone" : "desk"] : [air0.near, air0.far], k = Math.min(1, dt * 0.8);
+    if (Math.abs(sc.fog.far - f1) < 1 && Math.abs(sc.fog.near - n1) < 1) return;
+    sc.fog.near += (n1 - sc.fog.near) * k; sc.fog.far += (f1 - sc.fog.far) * k;
+    const cf = Math.max(air0.cfar, sc.fog.far + 150);
+    if (Math.abs(cam.far - cf) > 20) { cam.far = cf; cam.updateProjectionMatrix(); }
+  }
+  let lastTn = null, gdoc = null, gtex = null, cover = null, coverP = null, stageNow = null;
+  /** The vehmix region at map units (mx, my) (ground.js: the soils'; cover.js: the northern terraces). */
+  const regionAt = (mx, my) => (gdoc ? regionOfG(gdoc, mx, my) : null);
   /** Ground (m, less base) and the tile level it came from at frame metres: the diorama's own ground near its square
    * (the layer is pushed under it there), else the finest built tile; null = none yet. */
   function groundAt(X, Y) {
@@ -351,7 +396,11 @@ export function createStream(world, o) {
     stats.sites = n;
   }
   /** Ground height (m, less base) at scene metres (x east, y north) from the finest built tile there; null = none. */
-  function heightAt(x, y) { const [X, Y] = F.toM(x, y); return heightM(X, Y); }
+  function heightAt(x, y) { const h = heightRaw(x, y); return h == null || !cover?.dz ? h : h + cover.dz(x, y); } // (real3: + the terraces' steps near the player, cover.js)
+  /** The tiles' ground alone (no terrace steps). */
+  function heightRaw(x, y) { const [X, Y] = F.toM(x, y); return heightM(X, Y); }
+  /** real3: the ground paint of map point (mx, my): {W (ground.js classWeights of its region), water (class ids), color(c) → [r, g, b]}; null before ground.json. */
+  function groundAt2(mx, my) { return gdoc && palette ? { W: weightsAt(gdoc, mx, my), water: gdoc.doc.water_classes, color: (c) => palette[c] || "#b0a98f" } : null; }
   /** The same at map metres (the layer's own frame). */
   function heightM(X, Y) {
     let best = null, bz = -1;
@@ -407,15 +456,17 @@ export function createStream(world, o) {
     for (const v of tiles.values()) drop(v.g);
     for (const s of S) if (s.obj) dropMesh(s.obj);
     S = [];
-    detail?.dispose();
+    detail?.dispose(); cover?.dispose();
     root.traverse((n) => { if (n.isMesh) { n.geometry.dispose(); n.material.dispose?.(); } });
     for (const v of tiles.values()) v.mats.forEach((m) => m.dispose());
     treeG.dispose(); houseG.dispose(); LD?.dispose();
     root.removeFromParent(); tiles.clear();
   }
   /** Move into another world's scene (a new scene was built with the same renderer). */
-  function attach(w) { W = w; w?.scene.add(root); farHooks(); } // (null: let the released scene go, mode.release)
+  function attach(w) { W = w; w?.scene.add(root); if (cover) { w?.scene.add(cover.root); cover.reset(); } farHooks(); } // (null: let the released scene go, mode.release)
   /** Class colours over the manifest's ({2: "#e7b532"}: the paddies at harvest); tiles built from now on use them. */
   function setColors(c) { colors = { ...c }; if (palette) palette = { ...palette, ...colors }; }
-  return { setStage, update, heightAt, occupiedAt, classAt, setFrame, attach, setColors, dispose, stats, attribution, root, get detail() { return detail; }, get frame() { return frame; }, get F() { return F; } };
+  const setStage = (st) => { stageNow = st; groundStage(st); cover?.setStage(st); };
+  const api = { setStage, update, heightAt, heightRaw, groundPaint: groundAt2, occupiedAt, classAt, setFrame, attach, setColors, dispose, stats, attribution, root, get detail() { return detail; }, get frame() { return frame; }, get F() { return F; }, regionAt, get cover() { return cover; } };
+  return api;
 }

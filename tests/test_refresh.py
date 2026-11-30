@@ -59,7 +59,7 @@ class PlanTest(unittest.TestCase):
     def test_lenses_rule(self):
         # lenses.py rewrites lenses.json and _storms: every ext_* appender/reader, disasters and indicators come after it
         p = R.plan(["lenses"])
-        for b in ("ext_env", "ext_poi", "ext_society", "ext_themes", "ext_depth_indicators", "ext_motion", "disasters",
+        for b in ("ext_env", "ext_themes_culture", "ext_society", "ext_themes", "ext_depth_indicators", "ext_motion", "disasters",
                   "indicators", "catalog"):
             self.assertIn(b, p)
             self.assertGreater(p.index(b), p.index("lenses"))

@@ -51,6 +51,10 @@ RICE_MAX_ELEV = 50       # m (ext_living.RICE_MAX_ELEV): lowland cropland is dra
 WC_PX = 4500             # WorldCover pixels read per 3° tile (2.4″ ≈ 74 m, from the cloud-optimised overviews)
 WC_URL = "https://esa-worldcover.s3.eu-central-1.amazonaws.com/v200/2021/map/ESA_WorldCover_10m_2021_v200_{}_Map.tif"
 COP_URL = "https://copernicus-dem-90m.s3.amazonaws.com/{0}/{0}.tif"
+COP30_URL = "https://copernicus-dem-30m.s3.amazonaws.com/{0}/{0}.tif"
+FINE_DIR = BIG / "game_cop_dem_30"
+FINE_G = 256             # fine grid cells per z9 tile side (25 m): (FINE_G+1)² heights
+FINE_CELLS = ["N22E103", "N22E104", "N21E103", "N21E104"]  # 1° cells read by default: Sa Pa, Lào Cai, Mù Cang Chải, Yên Bái
 MAGIC = b"VCT\x01"
 
 # land-use classes: (id, key, name, colour for the client's default palette, rule)
@@ -223,6 +227,73 @@ def fetch():
     print(f"    {len(names)} GLO-90 tiles of {len(want)} 1° cells (no tile = sea)")
     for n in names:
         F.download(f"big/{s['id']}", COP_URL.format(n), f"{n}.tif")
+
+
+def fine(cells=None):
+    """The finer heights near the player: GLO-30 over the given 1° cells (default FINE_CELLS) sampled at the
+    (FINE_G+1)² vertices of every z9 tile wholly inside them → web/dev/country/vnciv_fine_<sha10>.pmtiles (z9 tiles
+    only) and country.json "fine". A tile is "VCF\x01", u8 z, u8 0, u16 FINE_G, u32 x, u32 y, then i16 height_dm
+    [(FINE_G+1)²] (rows from the top) stored as each row's differences (the first value against 0; the client sums
+    them back, wrapping in 16 bits). The client blends its outer cells to the tile's GLO-90 heights (no seams)."""
+    import rasterio
+    from pmtiles.tile import Compression, TileType, zxy_to_tileid
+    from pmtiles.writer import Writer
+    from .. import fetch as F
+    from ..sources_game_country import COP30_NOTICE
+    cells = cells or FINE_CELLS
+    arrs = {}
+    for c in cells:
+        lat, lon = int(c[1:3]) * (1 if c[0] == "N" else -1), int(c[4:7]) * (1 if c[3] == "E" else -1)
+        n = cop_name(lat, lon).replace("_COG_30_", "_COG_10_")
+        p = F.download(f"big/{FINE_DIR.name}", COP30_URL.format(n), f"{n}.tif")
+        with rasterio.open(p) as r:
+            a = r.read(1).astype(np.float32)
+            tr = r.transform
+        a[~np.isfinite(a)] = 0
+        arrs[(lat, lon)] = (a, tr.c, tr.f, tr.a)
+    out = []
+    for x, y in tileset()[9]:
+        if not cop_cells([(9, x, y)]) <= set(arrs):
+            continue
+        X, Y = grid_points(9, x, y, FINE_G + 1, 0)
+        lon, lat = to_lonlat(X.ravel(), Y.ravel())
+        h = np.zeros(lon.size, np.float32)
+        key = np.floor(lat).astype(int) * 1000 + np.floor(lon).astype(int)
+        for k in np.unique(key):
+            a, west, north, px = arrs[(int(k) // 1000, int(k) % 1000)]  # (Vietnam: north, east)
+            m = key == k
+            h[m] = bilinear(a, (lon[m] - west) / px - 0.5, (north - lat[m]) / px - 0.5)
+        dm = np.clip(np.rint(h * 10), -32768, 32767).astype(np.int16).reshape(FINE_G + 1, FINE_G + 1)
+        d = np.diff(dm, axis=1, prepend=np.zeros((FINE_G + 1, 1), np.int16)).astype(np.int16)  # (wraps like the client)
+        out.append((zxy_to_tileid(9, x, y), gzip.compress(struct.pack("<4sBBHII", b"VCF\x01", 9, 0, FINE_G, x, y)
+                                                          + d.tobytes(), 9)))
+    out.sort()
+    OUT_DIR.mkdir(parents=True, exist_ok=True)
+    tmp = OUT_DIR / "fine.pmtiles.part"
+    with open(tmp, "wb") as f:
+        w = Writer(f)
+        for tid, g in out:
+            w.write_tile(tid, g)
+        w.finalize({"tile_type": TileType.UNKNOWN, "tile_compression": Compression.GZIP, "min_lon_e7": int(102.1e7),
+                    "min_lat_e7": int(6.9e7), "max_lon_e7": int(117.9e7), "max_lat_e7": int(23.4e7), "min_zoom": 9,
+                    "max_zoom": 9, "center_zoom": 9, "center_lon_e7": int(106e7), "center_lat_e7": int(16e7)},
+                   {"name": "vnciv role-play fine terrain", "format": "vcf", "attribution": COP30_NOTICE})
+    data = tmp.read_bytes()
+    sha = hashlib.sha256(data).hexdigest()
+    name = f"vnciv_fine_{sha[:10]}.pmtiles"
+    for old in OUT_DIR.glob("vnciv_fine_*.pmtiles"):
+        if old.name != name:
+            old.unlink()
+    tmp.replace(OUT_DIR / name)
+    man = json.loads(MANIFEST.read_text())
+    man["fine"] = {"file": name, "url": f"{TILES_ORIGIN}/{name}", "dev_url": f"dev/country/{name}", "bytes": len(data),
+                   "sha256": sha, "z": 9, "grid": FINE_G, "cells": sorted(cells), "tiles": len(out),
+                   "source": "game_cop_dem_30", "attribution": COP30_NOTICE,
+                   "layout": fine.__doc__.split("A tile is ")[1].split(" The client")[0].replace("\n    ", " ")}
+    if "game_cop_dem_30" not in man["sources"]:
+        man["sources"].append("game_cop_dem_30")
+    MANIFEST.write_text(json.dumps(man, indent=1, ensure_ascii=False) + "\n")
+    print(f"    {name}: {len(data) / 1e6:.1f} MB, {len(out)} tiles over {len(cells)} cells")
 
 
 class Dem:
@@ -997,10 +1068,14 @@ def build():
                    "tiles_thinned": len(thinned), "thinned": thinned[:50]},
         "provinces": provinces, "travel": travel,
     }
+    if MANIFEST.exists() and "fine" in (old := json.loads(MANIFEST.read_text())):  # (game_country fine's, kept)
+        man["fine"] = old["fine"]
+        man["sources"].append("game_cop_dem_30")
     MANIFEST.write_text(json.dumps(man, indent=1, ensure_ascii=False) + "\n")
     print(f"    {name}: {len(data) / 1e6:.1f} MB, {len(tiles)} tiles; total {time.time() - t0:.0f} s")
 
 
 if __name__ == "__main__":
     import sys
-    {"fetch": fetch, "build": build}[(sys.argv[1:] or ["build"])[0]]()
+    a = sys.argv[1:] or ["build"]
+    fine(a[1:]) if a[0] == "fine" else {"fetch": fetch, "build": build}[a[0]]()

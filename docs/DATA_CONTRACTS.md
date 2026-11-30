@@ -25,11 +25,15 @@
 >   forest, farmland, developed, wetland. Since the 2025 update also: internet, clean_water, housing,
 >   it_skills (63 former provinces), enterprises, growth_2026, industry_jobs_2026, doctors, road_deaths,
 >   pupils_per_teacher, forest_cover (34 provinces: every hex of a province has its value). Province lenses carry
->   `year` and `level` ("63" | "34"). Stream lenses: osm_schools, ethnic_largest, ethnic_minority, crop_rice,
+>   `year` and `level` ("63" | "34"). Stream lenses: ethnic_largest, ethnic_minority, crop_rice,
 >   crop_maize, crop_cassava, crop_sugarcane, crop_tea, crop_orange, rainfall, temperature, hot_month, cold_month,
 >   forest_loss, low_lying, life_expectancy, ageing_index, crude_birth_rate, total_fertility_rate,
 >   net_migration_rate, fishery_production, tourism_travel_turnover, disaster_deaths, elevation, slope, pm25,
->   exports_customs, budget_revenue. Groups (in this order): people, economy, living, education, hazards, land, environment, agriculture.
+>   exports_customs, budget_revenue, relics_special, festivals, craft_villages, worship_places, world_heritage
+>   (ext_themes_culture.py: per-province counts from the atlas's own culture files, level "34"). Groups (in this order):
+>   people, economy, living, education, land, environment, agriculture, culture; the groups, each lens's group and a few
+>   names are set last by `pipeline/build/indicators.py` (GROUPS, GROUP_OF, RENAME; osm_schools is not a theme: its
+>   per-province count is `indicators.json coverage`).
 > * **districts.json v2**: `catalog`, `rule`, `national`, `cities{id: {districts: [{id, lq|null, via, strength,
 >   value?, text}], badge}}` (location quotients of per-resident figures, plus mapped sites).
 >   **citizens.json v2**: rows residence / work / skills / households, plus `life_expectancy` and `migration`.
@@ -132,7 +136,9 @@
 >     islands: [{name, group, x, y}] (no English label: Wikidata's are often the occupiers' names), towns: [{name, x, y, population, kind}]}`.
 >   * **indicators.json** (lazy, `pipeline/build/indicators.py`, replaces timeline.json): the latest published figure of
 >     every province indicator, on the 34 provinces of 2025. `{version, sources, frame: "34", rules: {frame, latest,
->     regions, nation, lenses}, regions: {id: {name, name_vi, members34: [abbr], members63: [ISO]}}, indicators: {id:
+>     regions, nation, lenses}, regions: {id: {name, name_vi, members34: [abbr], members63: [ISO]}}, coverage: {osm_schools:
+>     {source, year, rule, total, values: {abbr: schools mapped in OpenStreetMap}}} (communes.json summed; shown in the
+>     data hub's Sources tab as data coverage, not a theme), indicators: {id:
 >     {kind: series | lens, unit, lens (map lens id or null), source, tables (the source tables of the year shown), year,
 >     data_year (int), status (final | prel | est | ""), frame: "34" | "63", agg (pipeline/agg.json rule: sum |
 >     weighted:<weight> | none), aggregated: null | {from: "63", rule, nature: "modelled"}, note (a definition break, or
@@ -995,33 +1001,71 @@ city banners: the first non-null `hit()` wins and its `tooltip(item)` is shown (
 first (true consumes it), then the `"mapclick"` handlers, then the default (select city/state). While a mode is active
 (City View, advisors) the `"mapclick"` handlers go first and the layer's `click` only after them.
 
-**Map toggles.** `app.ui.addMapToggle({id, label, icon, get() → bool, set(on), title?, default?, group?, groupLabel?,
-hash?}) → remove()`: a switch under "Hiện trên bản đồ / Show on map" in the **Bản đồ / Map panel** (ui/lenses.js), the
-one dock button "🗺 Bản đồ: <current theme> ▾" that also holds the theme picker ("Chủ đề số liệu / Data themes").
-The panel has three tiers, in this order: "Đang diễn ra / Happening now" (the live layers `NOW_IDS` in app/api.js: traffic,
-flows-*, weather, wind, lightning, now-aq, now-quakes, now-storms, regions-weather, nature-fires, nature-air,
-nature-quakes, as one flat section), "Nơi chốn / Places" (groups geography, nature, culture, history, everyday, living,
-economy, places) and "Khác / Other" (transport, energy, military, any other group, ungrouped, h3, display last); the
-themes (lenses) are the third top-level group, shown beside them. `group` puts it under a section within its tier: the known ids, in this order, are `display`, `transport`, `energy`, `geography`, `nature`,
-`culture`, `history`, `living`, `economy`, `weather`, `places`, `military` (app/api.js `GROUPS`); any other id gets its own
-section after them, headed by `groupLabel` (pass it already translated) or `t(group)`; no group = last. The panel has
-a filter box that matches labels, titles and section names. `set` is yours (flip the state your layer's `visible()`
-reads); main redraws. The hash key `layers` lists the switches that are on (`#layers=roads,rail,military`,
-`layers=none`) and is written only while some switch differs from its default; switches added after load are set from
-it, and ids whose extension has not loaded yet stay in the URL. `app.ui.mapToggles()` → `[{id, label, on}]`.
-`hash: false` keeps a toggle (a preference such as Effects) out of `layers=` and out of the button's count.
-`app.ui.setMapToggle(id, on) → bool` switches one from code exactly as the panel would (redraw, hash), e.g. an
-advisor's "show roads, rail and forts" button; false if no toggle has that id (yet).
-`preset: false` keeps a toggle out of the presets: applying one never changes it and it is not compared to tell which
-preset is on (the colour-blind palette, high contrast, table view). `app.ui.applyPreset("clean" | "lively" |
-"everything") → bool` applies a preset from code exactly as its button does (the guide's palette and checklist).
-Group `display` holds **settings, not layers** (round 16 coherence #6): Hiệu ứng / Effects, Âm thanh / Sound, Ngày – đêm,
-Ô sống động and Bảng màu / Colour palette, in that order (Language is the ⋯ menu's item only) (`DISPLAY_ORDER`), as the panel's **last**
-section. They are never counted on the Map button and presets never touch them (day–night stays in `layers=` for old
-links). `options: [{value, label}]` makes a toggle a radio row (the palette: default / cvd / hc): `get()`
-→ its value, `set(value)`, `app.ui.setMapToggle(id, value)`, never in the hash; `mapToggles()` adds `value`.
-`action: true` makes it a button row that opens a panel (a switch never opens one: the season calendar): a click calls
-`set(!get())`, `get()` shows it pressed; never in the hash, never counted, presets skip it.
+**Map toggles and items (owner, 2026-11-30: full consolidation).** `app.ui.addMapToggle({id, label, icon, get() → bool,
+set(on), title?, default?, group?, tier?, hash?, preset?, options?, action?, nature?, natureNote?}) → remove()`: an
+extension registers its own switches (internal ids, unchanged); the reader sees **items** (web/js/app/mapitems.js
+`ITEMS`: 39 panel items and 4 live feeds), one switch each that drives all its members, under "Hiện trên bản đồ / Show on map" in the **Bản
+đồ / Map panel** (ui/lenses.js), the one dock button "🗺 Bản đồ: <current theme> ▾" that also holds "Chủ đề số liệu /
+Data themes". Four sections, each a collapsible group (open by default; the user's choice in localStorage
+`vnciv.mapGroups`): "Đang diễn ra / Happening now" (Giao thông, Tàu thuyền, Con người, Động vật, Lễ hội hôm nay),
+"Nơi chốn / Places to see" (Địa danh, Kỳ quan, Di tích, Tôn giáo, Chợ, Lễ hội, Làng nghề, Ẩm thực vùng miền, Kiến trúc
+vùng miền, Thiên nhiên, Mùa vụ, Cây trồng & cảnh sắc theo mùa, Đô thị), "Hạ tầng / Infrastructure" (Đường bộ, Đường sắt,
+Sông ngòi & kênh rạch, Luồng vận tải, Cầu lớn, Cảng & sân bay, Cửa khẩu, Năng lượng, Khu công nghiệp, Bệnh viện, Đại học
+& cao đẳng, Hải đăng, Ranh giới xã, Quân sự) and "Hiển thị / Display" (Hiệu ứng, Hiệu ứng sống động, Âm thanh môi
+trường, Ngày – đêm, Màu tỉnh, Bảng màu, Biểu tượng hướng dẫn viên). **Live feeds** (tier `live`, section `LIVE_TOP`,
+owner 2026-11-30 round 2): Nhiệt độ & gió (`weather-figures`, `wind`, `lightning`), Không khí lúc này (trạm đo)
+(`now-aq`), Bão & động đất (`now-storms`, `now-quakes`), Cháy rừng nhìn từ vệ tinh (`nature-fires`): never panel rows,
+search rows or preset members, off by default; their one opener is the "Lúc này" chip (ext/now, below). An item's row shows the weakest provenance badge of
+its members and lists them in its tooltip ("Gồm: …"); the filter box matches item labels, member labels and section
+names. **No new switches:** a new kind of thing (an OSM tag, a catalog archetype) joins an item through
+`DOMAIN_ITEMS` (catalog `domain` or `domain.class` → item; tests/test_mapia.py fails on a class without one). A switch
+the table does not list is its own item (in Hạ tầng, or Hiển thị for group `display`) and must declare `tier`
+(tools/regress.py fails on one that does not).
+`tier` (per item; members inherit it): the lowest preset that turns it on, `clean` ⊂ `lively` ⊂ `everything`;
+`analysis` = a data overlay shown as a theme (below), never a layer row; `display` = a setting; `live` = a live feed
+(the "Lúc này" chip). Military (`KEEP`), the Display settings, data overlays, live feeds, `preset: false` and action
+rows are never touched by a preset.
+**Presets** (app/api.js `PRESETS`, derived from the tiers; no hand-written lists): "Gọn / Clean" = Địa danh,
+Kỳ quan, Đường bộ, Đường sắt, Sông ngòi; "Sinh động / Lively" (life only: no data numbers, arrows, warning dots or dense
+dashed routes) = Clean + Giao thông, Tàu thuyền, Con người, Động vật, Ẩm thực, Kiến trúc, Mùa vụ (the month's rice stage
+as a soft tint: `ext/living/seasons.js RICE_A`), Đô thị; "Toàn cảnh / Everything" = every layer item (adds Lễ hội hôm
+nay, Cây trồng & cảnh sắc theo mùa with the crop icons, Luồng vận tải with the road, river, port and ferry dashes, and
+all of Nơi chốn and Hạ tầng). **The default state (no `layers=`) is Lively**: a switch's default is its tier's (an
+extension's `default` counts only for settings), so `app.ui.mapPreset()` is "lively" on first load. The effects (sea,
+clouds and rain (`weather`), the regions' seasonal weather, trees, kitchen smoke, mist, canopy, flood water, night sky,
+Tết fireworks, living tiles) are one Display item, "Hiệu ứng sống động" (on by default; presets do not list them);
+Effects (`motion`) still stops every animation.
+**Map detail** (`app.state.mapDetail`, main.js, from the layers that are on, military aside): 0 with Clean's only, 1
+once a Lively item is on, 2 once an Everything one is. City banners (render/banners.js) show the name (0), the name and
+the population (1), every figure: growth, the yield row, the specialty, the city-type tab (2); the selected city always
+shows every figure. The 29 seats of former provinces merged into a province of another name (`state.bannerNameOnly`,
+tests/test_g3_ux.py) show their name only, with no "(tỉnh cũ)": the map is the 34-province frame (the old names stay in
+search and the province panel). Wildlife migration routes (dashed) are drawn at 2, else only while one of their
+animals is pointed at.
+**Links.** The hash key `layers` lists the items that are on (`#layers=roads,rail,military`, `layers=none`), written
+only while some switch differs from its default; an old id (a member's: `relics`, `peaks`, `resources`) turns its
+whole item on, and only item ids are written; `nature-quakes` (removed) is dropped; ids whose switches have not
+registered yet stay in the URL. `hash: false` keeps a preference out of `layers=` (members of a merged Display item are
+preferences).
+**API.** `app.ui.setMapToggle(id, on)` switches one member from code (an advisor's "show forts", a journey step; an item
+id switches the item); `app.ui.setMapItem(id, on)` a whole item; `app.ui.mapToggles()` → `[{id, label, on, item, tier}]`
+(members); `app.ui.mapItems()` → `[{id, label, on, tier, top, members, …}]`; `app.ui.applyPreset(id)`;
+`app.ui.mapPreset()` → the preset the switches match or null ("Tuỳ chỉnh / Custom"); `app.ui.onMapToggles(fn)` →
+unsubscribe (fn on any switch or list change). A switch registered again under the same id (a new label while its feed
+loads) keeps its state. `options: [{value, label}]` makes
+a radio row (the palette), `action: true` a button row that opens a panel (never in the hash, never counted).
+**Themes and live feeds, one opener each.** Air quality and weather exist both as yearly statistics and as live feeds:
+the themes are named as the statistic (pipeline/build/indicators.py RENAME: "PM2.5 trung bình năm" `pm25`, "Nhiệt độ
+trung bình năm" `temperature`, "Lượng mưa trung bình năm" `rainfall` (1981–2010 averages), "PM2.5 theo tháng (mô hình vệ
+tinh)" `pm25_monthly`), the live ones ("Không khí lúc này (trạm đo)", "Nhiệt độ & gió") are only the "Lúc này" chip's.
+**Data overlays as themes.** `THEMES_ON_MAP` (mapitems.js): commune density and DTTS communes (Dân cư), the detailed
+grid's population density (Dân cư) and its built-up, buildings, roads (Đất đai) and services (Đời sống) colourings,
+night lights from space 2024 (Kinh tế), fishing effort (Nông nghiệp & thuỷ sản), greenness (Đất đai), sea level rise and
+PM2.5 by month (Môi trường) are tiles in their Data themes group: picking one turns the province colouring off and its
+switch on (one theme at a time; picking a lens turns it off). Each states its resolution (commune, H3 hexagons, a
+0.05–0.25° grid, the map hex), its year and source in the legend, and follows the freshness rule (a data year more than
+`freshness.max_age_years` old is not offered: the detailed grid's built-up share, GHSL 2020, is hidden today).
+`app.lensDock.overlays()` / `.pickOverlay(id)`; search lists them as themes.
 
 **Esc.** `app.ui.esc.register({id, isOpen() → bool, close(), el?}) → {opened(), remove()}` (app/api.js
 `createEscStack`): Esc closes the topmost open layer only, one per press, in the order the layers opened. Every panel,
@@ -1063,18 +1107,7 @@ other id goes into the ⋯ menu (role=menuitem), at the end of its labelled sect
 Dữ liệu, "map" Trên bản đồ (default), "app" Khác; each a role=group, hidden while empty): the bar itself never grows
 past four buttons (`menu: false` is treated like `menu: true`). Ids, `click()` and `focus()` keep working; focusing an
 item of the closed menu lands on `#btn-more`, and `aria-pressed` on an item becomes `menuitemcheckbox` / `aria-checked`.
-Default map layers (no `layers=` in the URL), the "Sinh động / Lively" preset: roads, rail, hubs, rivers, wonders,
-places, moving traffic, ambient, the living switches (trees, homes, seasons, boats, tet; on phones too), the GFS
-weather layer with its wind flow and lightning, street life, and military on (plus the Display settings day–night and living tiles); everything else off.
-**Presets.** "Show on the map" opens with three presets (app/api.js `PRESETS`, a segmented control with
-`aria-pressed`): "Gọn / Clean" = roads, rail, rivers, places; "Sinh động / Lively" = the default set above; "Toàn cảnh /
-Everything" = Lively plus peaks, passes, lakes, gates, parks, crafts, festivals, battles, relics, worship, hospitals,
-universities, markets, beaches, reserves, metro, bridges, communes, land-farms and wildlife. A preset turns every other switch off, never
-touches military or the Display settings (`PRESET_KEEP`, group `display`), and is one re-render and one debounced hash write (`layers=` as usual, so a
-shared link still sets the switches). `app.ui.mapPreset()` → the preset the layer switches match, or null ("Tuỳ chỉnh /
-Custom"; preferences such as hexlife are not compared). Groups other than display, transport, geography and living start
-collapsed (a header button with `aria-expanded`/`aria-controls`, "N đang bật" and a chevron); the user's choice per
-group is kept in localStorage `vnciv.mapGroups` (in memory in embed mode); the filter box opens the groups it matches.
+Default map layers and presets: see "Map toggles and items" above.
 
 **Phone layout and bottom sheets.** The phone layout (`app.isMobile()`, CSS and the extensions' styles) is the media
 query `app/api.js PHONE_QUERY` = `(max-width: 700px), (max-height: 500px) and (max-width: 1000px)`: portrait phones
@@ -1358,8 +1391,9 @@ Each lives in `web/js/ext/<name>/`, adds its toggles with `app.ui.addMapToggle` 
   Vietnam's calendar day; Tết from living.json) and `soon` (today is from 30 days before Tết to 7 after), and the
   library lists the current one first; a chapter's data files load when it opens. The old links `story=split&cmp=…`
   and `story=pair&pp=A,B` open the data hub's tabs (`app.analysis.legacy`) and are rewritten as `an=`.
-- **atmos**: weather from the NOAA GFS model (public domain), switch `weather`, ON by default (in the Lively and
-  Everything presets). The browser fetches one file, `https://lvnzcwjxreamelewdwql.supabase.co/storage/v1/object/public/vnciv-weather/now.json`
+- **atmos**: weather from the NOAA GFS model (public domain). Switch `weather` (clouds and rain; a member of Display →
+  Hiệu ứng sống động, ON by default) and the live feeds `weather-figures` (temperatures and wind arrows), `wind`,
+  `lightning` (the "Lúc này" chip, OFF by default); the file loads when any of them is on. The browser fetches one file, `https://lvnzcwjxreamelewdwql.supabase.co/storage/v1/object/public/vnciv-weather/now.json`
   (CSP `connect-src` allows that origin; HTTP-cached 10 min), made every 3 hours by `.github/workflows/weather.yml` →
   `pipeline/live/gfs.py` (NOMADS grib filter, newest cycle, the forecast hour nearest now; decoded with pygrib, pinned in
   `gfs.py.lock`) → `pipeline/live/upload.py` → Edge Function `vnciv-weather-upload` (bearer token `VNCIV_WEATHER_TOKEN`,
@@ -1372,19 +1406,25 @@ Each lives in `web/js/ext/<name>/`, adds its toggles with `app.ui.addMapToggle` 
   a soft haze only where cloud cover ≥ 60 % (one saturating mask at alpha 0.22, 0.10 at night), rain streaks only at
   ≥ 0.5 mm/h (`rainLevel`), wind arrows and temperatures only from hex radius 5 px, thinned to one per ≥ 90 px, over
   Vietnam's land and the sea within ~1° of it; hover (tap at sea on phones) shows a point's values; over land at
-  national zoom the hex's own tooltip wins. The badge carries
-  the key (clouds ≥ 60 %, rain ≥ 0.5 mm/h). The clock, this badge and the `now` badge sit in one column, `#conditions`
+  national zoom the hex's own tooltip wins (point values only with `weather-figures` on). The status (MÔ HÌNH / CŨ, the
+  valid time, the key: clouds ≥ 60 %, rain ≥ 0.5 mm/h, and the source) is a row of the "Lúc này" chip's details
+  (`#now-slot`), not a chip of its own. The clock, the "Lúc này" chip and the alert sit in one row, `#conditions`
   (css/style.css), so they never overlap; phones: a row of pills. No file or offline:
   the switch reads "(không khả dụng / unavailable)", nothing drawn, no error. Synthesized ambient sound (WebAudio, off
   by default, never in the hash).
 - **now** ("Việt Nam lúc này / Vietnam right now", `ext/now/`, group `now`, all OFF by default, fetched on first
-  switch-on): `now-aq` ← `vnciv-weather/aq.json` (OpenAQ v3 PM2.5 stations in Vietnam, ≤ 6 h old, only licences that
+  switch-on; storms.json and quakes.json also ~1.5 s after start for the alerts): the **"Lúc này" chip** (`.now-badge`,
+  `data-opens="now"`, always shown, the count of live feeds on) is the one home of the live feeds: its details list the
+  tier-`live` items as switches (`.now-t[data-item]`, `app.ui.setMapItem`), each feed's count, update time and source,
+  and the weather's status row. `now-aq` ← `vnciv-weather/aq.json` (OpenAQ v3 PM2.5 stations in Vietnam, ≤ 6 h old, only licences that
   allow commercial use and redistribution; the `OPENAQ_API_KEY` secret is used by the workflow only), `now-quakes` ←
   `quakes.json` (USGS ComCat, M 2.5+, 30 days, 7.5–24° N 101.5–118° E), `now-storms` ← `storms.json` (JMA / RSMC Tokyo
   `bosai/typhoon/data/targetTc.json` + each `TCxxxx/forecast.json`: analysed and forecast centres). Each file is
   `{schema: 1, generated, source, url, rule, events | stations | storms}` (`pipeline/live/now.py`). Marks are drawn by a
   motion item that never requests frames (z 96: above the night shade, under the banners); hover via a static layer
-  (z 99) that draws nothing. A badge lists each layer's count, update time and source.
+  (z 99) that draws nothing. **Severe events show in every preset with their switch off**: an active storm (fresh
+  storms.json) and an earthquake of M ≥ `SEVERE_MAG` (5) in the last `SEVERE_H` (48) hours get their mark and the alert
+  chip below.
 - **hexlife** (Living tiles / Ô sống động, `ext/hexlife/`, switch in `display`, not in the hash): mouse hover lifts the
   hex and stirs its trees, paddy or water (that hex only, its neighbours stay still; ~1.4 s). A click or tap on a province
   not open yet only selects it; inside the open province (the "mapclick" handler then consumes the click, so a tap
@@ -1488,7 +1528,7 @@ Each lives in `web/js/ext/<name>/`, adds its toggles with `app.ui.addMapToggle` 
 
 ## Phase H, lively2 (wind, night sky, street life, lightning, storm alert, time-lapse)
 
-- **Wind flow** (`ext/atmos/wind.js`, switch `wind`, group weather, ON, `preset: false`; drawn only with `weather` on):
+- **Wind flow** (`ext/atmos/wind.js`, switch `wind`, a live feed: the "Lúc này" chip, OFF by default):
   particles advected by now.json's 10 m `u`/`v`, bilinear from the 0.5° grid (`geo.js windAt`), resampled once onto a
   20 km map grid turned by the projection (`windField`, `sampleField`; tested in geo.test.mjs). Each particle keeps a
   ring of its last 8 positions in world units; a frame moves them and strokes the trails in 14 batched paths (age ×
@@ -1497,14 +1537,15 @@ Each lives in `web/js/ext/<name>/`, adds its toggles with `app.ui.addMapToggle` 
   `atmos-wind` z 89, frame cap 30 fps, still while `idle`. Still state (Effects off / reduced motion): short static
   streamlines from a jittered 46 px seed grid, drawn into the cached weather layer. (A first version faded an
   offscreen canvas and blitted it full screen: that blit cost ~⅓ of the frame rate on a 4×-throttled phone.)
-- **Lightning** (switch `lightning`, group weather, ON, `preset: false`): GFS points with `rain` ≥ `LIGHTNING_MM`
+- **Lightning** (switch `lightning`, a live feed: the "Lúc này" chip, OFF by default): GFS points with `rain` ≥ `LIGHTNING_MM`
   (10 mm/h, past the AMS "heavy rain" line of 7.6 mm/h; the file has no CAPE). Each flashes on a hashed 6–16 s cycle
   (a third skipped), a ~0.3 s double flicker: a glow, plus a small forked bolt from hex radius 5 px. Motion item
   `atmos-lightning` z 92 that asks for no frames (it draws on the rain streaks' frames). Still: a ⚡ glyph per point,
   one per ~48 px. Illustrative and model-based (toggle title, tooltip, badge key).
-- **Active-storm alert** (ext/now): storms.json is read once ~1.5 s after start (the layer stays off). While it lists a
-  storm, a chip leads `#conditions`: "Bão đang hoạt động: <name>", "Bay tới" (switches `now-storms` on, `fitBounds`
-  around the storm and its forecast track) and ✕ (sessionStorage `vnciv-storm-alert` = the storm ids). Empty list,
+- **Severe-event alert** (ext/now): storms.json and quakes.json are read once ~1.5 s after start (the switches stay
+  off). While a storm is tracked, or after an earthquake of M ≥ 5 in the last 48 h, a chip leads `#conditions`: "Bão
+  đang hoạt động: <name>" / "Động đất mạnh M <mag>: <place>", "Bay tới" (switches that feed on, `fitBounds` around the
+  events and a storm's forecast track) and ✕ (sessionStorage `vnciv-storm-alert` = the event ids). Nothing severe,
   missing file or offline: no chip. `app.now.alert`.
 - **sky** (`ext/sky/`, switch `sky` in `display`, ON, not in the hash): while day–night is on and it is night at the view
   centre, the moon at its real phase and position for Vietnam time. `moon.js`: Meeus ch. 49 new moons (Hồ Ngọc Đức's
@@ -2131,6 +2172,15 @@ and its `data/interim/h3/res9.npz`:
   9,483). z9 tiles cover Vietnam's outline (Hoàng Sa, Trường Sa and the outline's reefs included) and every rail/road
   leg of travel.json; z7/z5 hold their parents. No tile = open sea (draw water at 0 m) or far abroad; the loader cuts a
   missing child from its parent's grid so a cover never has holes. Every tile ≤ 150 kB gzipped (z9 max 132 kB).
+* **Finer heights near the player** (real3, `game_country.py fine [N22E103 …]`, default the northern mountain cells
+  `FINE_CELLS`): Copernicus GLO-30 (`game_cop_dem_30`, the same attribution with WorldDEM-30) at a 25 m grid
+  ((256+1)² heights) for every z9 tile wholly inside the 1° cells read, in its own archive
+  `web/dev/country/vnciv_fine_<sha10>.pmtiles` (4 cells: 961 tiles, ~83 MB; upload it to R2 next to the layer's) and
+  the manifest's `fine` (url, dev_url, grid, cells, layout: `"VCF\x01"`, u8 z, u8 0, u16 grid, u32 x, u32 y, then i16
+  height_dm rows stored as each row's differences). `stream.js` asks for them on the z9 tiles within `RINGS.*.fine`
+  (desk 1.2 km at 25 m, phone 60 m at 50 m); `country.withFine` blends the outer 200 m to the tile's GLO-90 heights
+  (no seam with a neighbour) and every height reader (`tileHeight`, `countrylife.heightIn`, the mesh) reads them.
+  `build` keeps the manifest's `fine`.
 * **Tile** (`encode_tile` / `country.js decodeTile`, little-endian): `"VCT\x01"`, u8 z, u8 G (64), u16 0, u32 x,
   u32 y, u32 nLines, u32 nPts, u32 nHouses, u32 nJson | i16 height_dm[(G+1)²] (rows from the tile's top = north in
   map units) | u8 class[G²] | u8 kind[nLines] | u8 attr[nLines] | u8 flags[nLines] | u32 end[nLines] (cumulative
@@ -2775,6 +2825,25 @@ Source `h3_osm_vietnam`, © OpenStreetMap contributors, ODbL 1.0 (the files are 
   building:colour is the paint, building:material glass → glass facade.
 
 
+### Near ground and ground cover (stream real3: ground.js, cover.js, tools/ground_textures.py)
+
+* `web/data/game/ground.json`: `layers` (8, in texture-array order: key, tile_m, optional linear `tint`, `source` {site,
+  id, url, licence}; `mean` linear albedo and `rough` written by the tool), `sizes` {desk 512, phone 256} (texture
+  tier by device, the same data), `near_m` {desk, phone}: [full, gone] metres of the textured ring, `classes` (country
+  class id → layer weights; `soil` = the region's soil), `water_classes`, `soils` {vehmix region → layer key, default}.
+* `web/assets/game/tex/ground/albedo_<N>_{a,b}.webp` (N × 4N each, layers 0–3 and 4–7: sRGB albedo, alpha = roughness
+  ≥ 0.5) and `normal_<N>_{a,b}.webp` (OpenGL tangent normals): layer strips top to bottom (two files: each under the
+  450 KiB lazy-file cap), stacked into one bitmap and uploaded as a WebGL2 texture array (texImage3D slices it).
+* Terrain vertices carry `lu` (rice, field, forest, water shares) and `gw0`/`gw1` (the 8 layer weights), Uint8
+  normalised. The real look reads albedo, normals and roughness; the clean look the albedo only. Water (water classes,
+  flooded paddies, canals) mirrors the hour's sky (`setSky` from world.js setDay) with animated ripples (emissive).
+* `spawn.json` `country.cover`: `radius_m` {desk, phone}, `lod1_m`, `kinds` [{id, layout grid | scatter, classes,
+  grid_m | cell_m + density (+ radius_m), by_stage {riceStage → [[catalog id, w]…]} | pick, slope_min?, regions?}].
+  cover.js plans the instances by hash of the world cell (deterministic), never inside the scene square nor on a street
+  tile's road or building, re-plans after 3 m; the ground shader shows paddies as canopy past `GROUND.uCover`.
+* `spawn.json` `country.stands[].regions` (optional): the stand applies only where vehmix's region is one of these
+  (countrylife.js planTile and slotAt).
+
 ## Vehicles v2 (phase V: sprites-v atlas, vehicles2 kit pack, transit.json, vehmix.json; not wired yet)
 
 Prepared for phase S (2D rule-based sim) and G5d (3D seamless world). **Nothing here is wired into street, people,
@@ -2939,8 +3008,8 @@ they are not in `ext/index.js` until the world-core rendering step (ROADMAP "N1�
   landmark trees. `{version, sources, rules, notes, national, provinces, mangroves, ndvi, crops, sights, trees}`.
 - **nature_fires.json** (~169 kB; `tools/live_nature.py --snapshot`): a committed 7-day NASA FIRMS VIIRS snapshot
   `{schema, generated, source, license, credit, rule, per_satellite, fields, fires}`; the live feed is the same script.
-- **nature_air.json / nature_lights.json / nature_quakes.json / nature_reefs.json** (`ext_nature.py`): PM2.5
-  (satellite-derived, per cell/province/nation), VIIRS night lights 2014 vs 2024, USGS ComCat events, Allen Coral Atlas
+- **nature_air.json / nature_lights.json / nature_reefs.json** (`ext_nature.py`): PM2.5
+  (satellite-derived, per cell/province/nation), VIIRS night lights 2024 (`v2024` only; present-first), Allen Coral Atlas
   reef cells. Each `{version, sources, rules {…, caveat}, fields?, …}`.
 - **livelihood.json** (~19 kB; `ext_livelihood.py`): highland markets with quoted market days (where Wikipedia and
   OpenStreetMap disagree, `conflict: [{value: days, source, quote}]`, see Provenance), craft villages placed per

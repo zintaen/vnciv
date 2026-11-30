@@ -1,7 +1,7 @@
 """poi.json: everyday life & heritage on the map — hospitals, universities & colleges, markets, places of worship,
 beaches, nature reserves and other protected areas (OpenStreetMap), urban rail lines and major bridges (OpenStreetMap),
-and the special national relics (Vietnamese Wikipedia list of the Prime Minister's rankings). Appends a "Schools
-mapped" lens (OSM schools per hex) to lenses.json."""
+and the special national relics (Vietnamese Wikipedia list of the Prime Minister's rankings). Counts the OSM schools
+(poi.json counts; their per-province coverage is indicators.json `coverage`)."""
 from __future__ import annotations
 
 import json
@@ -20,7 +20,6 @@ PROTECTED_MIN_KM2 = 10.0
 METRO_REST_MIN_KM = 3.0
 BRIDGE_MIN_M = 500
 DEDUP_KM = 0.5  # two features of the same kind and name closer than this are one place (a campus mapped twice)
-HEX_AREA_KM2 = 65
 RELIGIONS = ("buddhist", "christian", "caodaism", "hoahaoism", "muslim", "hindu", "folk", "other")
 # a place without a religion tag, by the first word(s) of its name
 NAME_RELIGION = [("nhà thờ họ", "folk"), ("nhà thờ tộc", "folk"), ("chùa", "buddhist"), ("tu viện", "buddhist"),
@@ -578,38 +577,16 @@ def relics(P, W):
     return rows, unplaced
 
 
-# --- schools lens --------------------------------------------------------------------------------------------------
+# --- schools (a count only: what OpenStreetMap maps is coverage, not a theme; see indicators.json coverage) ---------
 
-def schools_lens(W):
-    n = len(W.owner)
-    cnt = [0] * n
+def schools_count(W):
     total = 0
     for e in osm("osm_poi", "schools.json"):
         lon, lat = centre(e)
-        if lon is None:
-            continue
-        c = W.grid.cell_at(*W.proj(lon, lat))
-        if c >= 0 and W.owner[c] >= 0:
-            cnt[c] += 1
-            total += 1
-    vals = [cnt[i] if W.owner[i] >= 0 else None for i in range(n)]
-    nz = sorted(v for v in vals if v)
-    hi = nz[int(len(nz) * 0.98)] if nz else 1
-    lens = {"id": "osm_schools", "group": "education", "name": "Schools mapped", "icon": "l-degrees", "emoji": "🏫",
-            "unit": "schools in the hex", "format": "int", "scale": "linear", "domain": [0, hi],
-            "ramp": ["#0b1d3a", "#1d4e89", "#2f86b8", "#5fbfc4", "#a8e3c0", "#f4fbd9"], "higher_is": "neutral",
-            "source": "osm_poi", "year": manifest("osm_poi").get("schools.json", {}).get("retrieved", "")[:4],
-            "description": f"Schools (amenity=school) mapped in OpenStreetMap in the hex (about {HEX_AREA_KM2} km²).",
-            "note": "Shows how well schools are mapped, not how many there are: OpenStreetMap covers cities far better "
-                    "than the countryside, and Vietnam publishes no school locations as open data.",
-            "values": vals}
-    return lens, total
-
-
-def add_lens(lens):
-    L = load_web("lenses.json")
-    L["lenses"] = [l for l in L["lenses"] if l["id"] != lens["id"]] + [lens]
-    write_web("lenses.json", L)
+        if lon is not None:
+            c = W.grid.cell_at(*W.proj(lon, lat))
+            total += c >= 0 and W.owner[c] >= 0
+    return total
 
 
 # --- build ---------------------------------------------------------------------------------------------------------
@@ -622,7 +599,7 @@ def build():
     br = bridges(P)
     rel, unplaced = relics(P, W)
     lines = metro(W)
-    lens, n_schools = schools_lens(W)
+    n_schools = schools_count(W)
     ret = manifest("osm_poi").get("hospitals.json", {}).get("retrieved")
     data = {
         "version": 1,
@@ -653,7 +630,6 @@ def build():
                               "rules": {"relic": RULES["relic"]}, "states": data["states"],
                               "cols": ["x", "y", "name", "state", "year", "category", "article", "placed_by"],
                               "relics": rel, "listed": len(rel) + len(unplaced), "unplaced": unplaced})
-    add_lens(lens)
     print(f"    {data['counts']}; relics placed {len(rel)}/{len(rel) + len(unplaced)}; protected skipped {dict(skipped)}")
 
 

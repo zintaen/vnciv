@@ -21,7 +21,8 @@ DIV = [(f"web/assets/game/{p}.glb.gz", 400 << 10) for p in ("regional", "trees2"
 BUDGETS = DIV + [("web/assets/twofive/sprites.webp", 800 << 10), ("web/assets/game/vehicles.glb.gz", 400 << 10), ("web/assets/game/vehicles2.glb.gz", 550 << 10), ("web/assets/game/lma-vn-vanmieu.glb.gz", 450 << 10),
            ("web/assets/game/lod/vehicles2-l1.glb.gz", 400 << 10), ("*.webp", 600 << 10), ("*.glb.gz", 320 << 10), ("*.ktx2", 64 << 10), ("*.png", 1 * MB),
            ("*.jpg", 1 * MB), ("*.wasm", 800 << 10), ("*.opus", 256 << 10), ("*.m4a", 256 << 10)]
-BINARY_TOTAL = 26 * MB  # 22.1 MB after divassets (+8 lazy everyday-life packs with LOD levels, +9 characters, the
+BINARY_TOTAL = 30 * MB  # 2026-11-30 owner-approved: real3 PBR ground + leaf atlas; temporary until the seams refactor moves large lazy binaries out of git (28 MB before: fix2d mip sprite sheets, lazy; eager caps unchanged)
+# (was 26 MB). 22.1 MB after divassets (+8 lazy everyday-life packs with LOD levels, +9 characters, the
 # old sticker sheets removed). All of the above together: 4.6 MB early in November 2026, 16.5 MB at its end with the
 # culture3d packs and their LOD levels, the MakeHuman people (split per character and LOD) and the 30 tier-A landmark
 # models (one file per model and level); regenerate a set rarely: each regeneration adds its full size to every clone

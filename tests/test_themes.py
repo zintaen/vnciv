@@ -17,9 +17,9 @@ LENSES = {
     "crude_birth_rate": ("people", (5, 35), True),
     "total_fertility_rate": ("people", (1, 4), True),
     "net_migration_rate": ("people", (-80, 80), True),
-    "fishery_production": ("economy", (0, 5e6), True),
-    "tourism_travel_turnover": ("economy", (0, 1e10), True),
-    "disaster_deaths": ("hazards", (0, 5000), True),
+    "fishery_production": ("agriculture", (0, 5e6), True),
+    "tourism_travel_turnover": ("culture", (0, 1e10), True),
+    "disaster_deaths": ("environment", (0, 5000), True),
     "elevation": ("land", (0, 3200), False),
     "slope": ("land", (0, 45), False),
     "pm25": ("environment", (1, 100), False),
@@ -109,11 +109,86 @@ class TestThemes(unittest.TestCase):
 
     def test_translated(self):
         vi = {**json.loads((ROOT / "tools/i18n/vi-data-themes.json").read_text(encoding="utf-8")),
-              **json.loads((ROOT / "tools/i18n/vi-data-presentdata.json").read_text(encoding="utf-8"))}  # (texts the 34 frame rewrote)
+              **json.loads((ROOT / "tools/i18n/vi-data-presentdata.json").read_text(encoding="utf-8")),  # (texts the 34 frame rewrote)
+              **json.loads((ROOT / "tools/i18n/vi-data-mapia.json").read_text(encoding="utf-8"))}  # (groups and names set in indicators.py)
         for l in self.by.values():
             for k in ("name", "unit", "description", "note"):
                 if k in l:
                     self.assertTrue(vi.get(l[k]), (l["id"], k))
+
+
+
+GROUPS = ["people", "economy", "living", "education", "land", "environment", "agriculture", "culture"]
+CULTURE = {"relics_special", "festivals", "craft_villages", "worship_places", "world_heritage", "tourism_travel_turnover"}
+
+
+class TestGroups(unittest.TestCase):
+    """The 8 theme groups (pipeline/build/indicators.py GROUPS, applied after every ext_* builder)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.L = load("lenses")
+        cls.by = {l["id"]: l for l in cls.L["lenses"]}
+        cls.I = load("indicators")
+        cls.w = load("world")
+        cls.sources = {s["id"] for s in load("sources")}
+
+    def test_groups_in_order(self):
+        self.assertEqual([g["id"] for g in self.L["groups"]], GROUPS)
+        self.assertNotIn("hazards", {l["group"] for l in self.L["lenses"]})
+
+    def test_every_lens_in_a_group_listed_in_group_order(self):
+        order = [GROUPS.index(l["group"]) for l in self.L["lenses"]]
+        self.assertEqual(order, sorted(order))
+        self.assertEqual({l["id"] for l in self.L["lenses"] if l["group"] == "culture"}, CULTURE)
+        for lid, g in (("doctors", "education"), ("fishery_production", "agriculture"), ("disasters", "environment"),
+                       ("forest_cover", "land"), ("forest", "land"), ("forest_loss", "environment")):
+            self.assertEqual(self.by[lid]["group"], g, lid)
+
+    def test_names_say_what(self):
+        self.assertEqual(self.by["growth"]["name"], "Population growth")
+        self.assertEqual(self.by["growth_2026"]["name"], "GRDP growth, 9 months 2026 (est.)")
+        self.assertEqual(self.by["forest"]["name"], "Forest (WorldCover satellite)")
+        self.assertEqual(self.by["forest_loss"]["name"], "Forest lost since 2001")
+        self.assertEqual(len({l["name"] for l in self.L["lenses"]}), len(self.L["lenses"]), "two themes share a name")
+
+    def test_coverage_not_themes(self):
+        self.assertNotIn("osm_schools", self.by)
+        self.assertNotIn("osm_schools", self.I["indicators"])
+        # forest_loss: one current-state share, no year series anywhere
+        e = self.I["indicators"]["forest_loss"]
+        self.assertEqual((e["kind"], e["data_year"]), ("lens", 2025))
+        self.assertTrue(all(isinstance(v, (int, float)) for v in e["values"].values()))
+
+    def test_culture_lenses(self):
+        abbrs = [s["abbr"] for s in self.w["states"]]
+        L = {lid: self.by[lid] for lid in CULTURE - {"tourism_travel_turnover"}}
+        self.assertEqual(len(L), 5)
+        for lid, l in L.items():
+            self.assertEqual((l["level"], l["nature"], l["higher_is"]), ("34", "measured", "neutral"), lid)
+            self.assertIn(l["source"], self.sources, lid)
+            self.assertTrue(l["year"] and l["description"] and l["unit"] and l["note"], lid)
+            self.assertGreaterEqual(l["data_year"], 2025, lid)
+            self.assertLess(l["domain"][0], l["domain"][1], lid)
+            vals = {}
+            for i, o in enumerate(self.w["owner"]):
+                v = l["values"][i]
+                self.assertEqual(v is None, o < 0, lid)
+                if o >= 0:
+                    self.assertGreaterEqual(v, 0, lid)
+                    self.assertEqual(vals.setdefault(abbrs[o], v), v, lid)  # one value per province
+            self.assertEqual(len(vals), 34, lid)
+            self.assertEqual(self.I["indicators"][lid]["values"], dict(sorted(vals.items())), lid)
+        self.assertEqual(sum(self.I["indicators"]["world_heritage"]["values"].values()), 9)
+        self.assertGreaterEqual(sum(self.I["indicators"]["relics_special"]["values"].values()), load("relics")["listed"])
+
+    def test_location_parser(self):
+        from pipeline.build.ext_themes_culture import provinces_named
+        self.assertEqual(provinces_named("Thành phố Hải Phòng, tỉnh Đăk Lăk, thành phố Hồ Chí Minh, tỉnh Cà Mau"),
+                         ["HPH", "DLA", "HCM", "CMA"])
+        self.assertEqual(provinces_named("Phường Kon Tum, tỉnh Quảng Ngãi"), ["QNG"])  # a former province's name as a ward
+        self.assertEqual(provinces_named("thành phố Gò Công, huyện Tân Phú Đông, tỉnh Tiền Giang."), ["DTH"])
+        self.assertEqual(provinces_named("Phường Tam Chúc, Ninh Bình"), ["NBI"])
 
 
 if __name__ == "__main__":

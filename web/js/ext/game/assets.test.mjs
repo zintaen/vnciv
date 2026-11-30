@@ -92,10 +92,11 @@ for (const [name, m] of Object.entries(kit.assets)) {
   const codes = new Set(tint.array);
   for (const c of codes) assert.ok(c === 0 || c === 1 || c === 2, `${name} tint ${c}`);
   assert.deepEqual([...codes].filter((c) => c).sort(), m.tint, `${name} tint codes`);
-  for (const v of col.array) assert.ok(v >= 0 && v <= 1);
+  assert.ok(col.normalized && col.array instanceof Uint8Array && g.attributes.normal.normalized && g.attributes.normal.array instanceof Int8Array, `${name} 8-bit normals and colours`); // (the GLB's own precision)
+  for (let i = 0; i < col.count; i += 7) { const v = col.getComponent(i, 0); assert.ok(v >= 0 && v <= 1); }
   const rm = g.attributes.rm; // optional PBR inputs (culture3d): 2 per vertex, 0..1, and only on assets that have them
   assert.equal(!!rm, !!m.pbr, `${name} rm vs kit.json pbr`);
-  if (rm) { assert.equal(rm.itemSize, 2); assert.equal(rm.count, m.verts); for (const v of rm.array) assert.ok(v >= 0 && v <= 1, `${name} rm`); }
+  if (rm) { assert.equal(rm.itemSize, 2); assert.equal(rm.count, m.verts); for (let i = 0; i < rm.count; i++) { const v = rm.getComponent(i, 1); assert.ok(v >= 0 && v <= 1, `${name} rm`); } }
   for (const v of pos.array) assert.ok(Number.isFinite(v));
   if (m.pbr) assert.ok(m.tris <= triBudget(name), `${name} ${m.tris} tris > ${triBudget(name)}`); // culture3d budgets (DATA_CONTRACTS)
 }
@@ -104,7 +105,25 @@ const fake = { attributes: {} };
 assert.equal(A.getAsset("no_such_asset"), null);
 const fb = A.getAsset("no_such_asset", () => fake);
 assert.equal(fb.kit, false); assert.equal(fb.geometry, fake);
-assert.equal(fb.material, A.getAsset("tree_bang").material, "one shared material");
+assert.equal(fb.material, A.getAsset("veh_bus").material, "one shared material");
+// plants (stream real3): every flora model sways (wind: bend, flutter); leaf-card models (uv) get the two-sided,
+// alpha-tested foliage material (one per base material, shared) and the plant shadow material; budgets of the cover pack
+{
+  const flora = /^(tree_|palm_|bamboo_|banyan_|blossom_tree|mangrove_|cay_|forest_|plantation_|crop_|rice_|tea_bush|coffee_|rubber_tree|sugarcane|banana_|seagrass|water_hyacinth|cover_)/; // (vnkit_lib.py PLANT)
+  for (const [name, m] of Object.entries(kit.assets)) {
+    const a = A.getAsset(name), g = a.geometry;
+    if (!flora.test(name)) { assert.equal(g.attributes.wind, undefined, `${name}: no wind`); continue; }
+    assert.ok(g.attributes.wind?.itemSize === 2, `${name}: wind`);
+    for (const v of g.attributes.wind.array) assert.ok(v >= 0 && v <= 1, `${name} wind`);
+    assert.equal(a.depth, A.plantDepth(), `${name} depth`);
+    if (g.attributes.uv) { assert.equal(a.material.alphaTest, 0.45); assert.equal(a.material.side, 2, `${name} two-sided`); }
+    if (m.pack === "cover") assert.ok(m.tris <= (/rice/.test(name) ? 420 : /grass/.test(name) ? 60 : 120), `${name} ${m.tris} tris`);
+  }
+  assert.equal(A.getAsset("tree_bang").material, A.getAsset("palm_coconut").material, "one foliage material");
+  assert.ok(A.getAsset("tree_bang").geometry.attributes.uv, "tree_bang on leaf cards");
+  const fj = JSON.parse(file(new URL("assets/game/tex/foliage.json", WEB)));
+  for (const t of fj.albedo) assert.ok(file(new URL(`assets/game/tex/${t.file}`, WEB)).length <= 450e3, t.file);
+}
 const g1 = A.getAsset("veh_bus").geometry, g2 = A.getAsset("veh_bus").geometry;
 assert.notEqual(g1, g2, "a new geometry per call"); assert.equal(g1.attributes.position, g2.attributes.position, "shared buffers");
 // models of places with no registry row (kit.json "place"): listed per scene, in that scene's packs and square

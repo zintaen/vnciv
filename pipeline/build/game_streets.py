@@ -969,6 +969,10 @@ def build():
                               for f in sorted({f for _, st in stats.values() for f in st["things"]})},
                    "settlement": {k: sum(st["settlement"] == k for _, st in stats.values()) for k in ("city", "town", "rural")}},
     }
+    live = json.loads(MANIFEST.read_text()) if MANIFEST.exists() else None
+    if live and live.get("archive", {}).get("file") != name:  # a new archive waits under "pending" (the client reads only
+        live.pop("pending", None)                             # "archive") until it is uploaded: tiles_upload.py --promote
+        man = {**live, "pending": man}
     MANIFEST.write_text(json.dumps(man, indent=1, ensure_ascii=False) + "\n")
     print(f"    {name}: {len(data) / 1e6:.1f} MB, {len(tiles):,} tiles; {json.dumps(man['totals'])}")
 

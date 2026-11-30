@@ -1,0 +1,30 @@
+// node web/js/core/scale.test.mjs — the figures' size law: the catalog's table, rising, continuous, readable far out.
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { SYMBOL_PX_BY_ZOOM, symbolPxPerM, trueScale, A1_END_RPX, carrierFit, roadGrowth } from "./scale.js";
+import { scaleContinuity } from "./rules.js";
+
+const cat = JSON.parse(readFileSync(new URL("../../data/catalog/index.json", import.meta.url)));
+assert.deepEqual(cat.scale?.symbol_px_by_zoom, SYMBOL_PX_BY_ZOOM, "core/scale.js and catalog index.json scale.symbol_px_by_zoom differ");
+// monotonic through the 2D zooms (hex radius up to 1000: the camera's closest), continuous everywhere
+let prev = 0;
+const frames = [];
+for (let r = 2; r <= 1000; r *= 1.02) { const p = symbolPxPerM(r); assert.ok(p >= prev - 1e-12, `falls at ${r}`); prev = p; frames.push({ s: r, sizes: { a: p } }); }
+for (let r = 1000; r <= 2 * A1_END_RPX; r *= 1.02) frames.push({ s: r, sizes: { a: symbolPxPerM(r) } });
+assert.equal(scaleContinuity(frames, 0.03).length, 0);
+assert.equal(symbolPxPerM(1), SYMBOL_PX_BY_ZOOM[0][1]);
+assert.ok(symbolPxPerM(1000) > 4 * symbolPxPerM(25)); // (grows towards the street view)
+// the A1 descent ends at true scale (within 5%), and the law is never below true scale
+assert.ok(Math.abs(symbolPxPerM(A1_END_RPX) / trueScale(A1_END_RPX) - 1) < 0.05, `${symbolPxPerM(A1_END_RPX)} vs ${trueScale(A1_END_RPX)}`);
+for (let r = 2; r <= 4 * A1_END_RPX; r *= 1.3) assert.ok(symbolPxPerM(r) >= trueScale(r) - 1e-9);
+// carrierFit: a mover narrower than 0.8 of its carrier keeps the law; a wider one is fitted to it
+assert.equal(carrierFit(10, 0.7, 20), 10);
+assert.ok(Math.abs(carrierFit(10, 1.8, 5) * 1.8 - 4) < 1e-9);
+assert.equal(carrierFit(10, 1.8, null), 10);
+assert.ok(roadGrowth(20) === 1 && Math.abs(roadGrowth(300) - 2) < 1e-9 && roadGrowth(2000) === 2 && roadGrowth(100) > 1 && roadGrowth(100) < 2);
+// the order of sizes the law keeps (one factor over true metres): a buffalo over a person over a duck
+const rows = ["animal", "person"].flatMap((d) => JSON.parse(readFileSync(new URL(`../../data/catalog/${d}.json`, import.meta.url))).archetypes);
+const len = (re) => { const a = rows.find((r) => re.test(r.id)); const t = a?.visual?.scale?.true_m; return t ? Math.max(...t) : null; };
+const buffalo = len(/buffalo/), person = len(/^person\./), duck = len(/duck/);
+assert.ok(buffalo > person && person > duck, JSON.stringify({ buffalo, person, duck }));
+console.log("scale ok");

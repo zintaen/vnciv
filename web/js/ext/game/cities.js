@@ -11,9 +11,9 @@ import { openArchive, gunzip } from "../h3/pmtiles.js";
 const LOCAL = /^(localhost|127\.0\.0\.1|\[::1\])$/;
 let env = null; // {fetch, base, search, host}: the browser's by default; tests pass their own with configure()
 let man = null, arc = null, arcUrl = null;
-const cache = new Map(); // id → Promise<scene>, the last few scenes only
+const cache = new Map(); // id → Promise<scene>: the scene shown (or loading) only
 let once = {}; // travel/passport promises
-const MAX_CACHED = 3;
+const MAX_CACHED = 1; // (each parsed scene is ~10 MB of JS objects: the ones left behind were the phone's heap)
 
 const E = () => env || {
   fetch: (...a) => fetch(...a), base: document.baseURI, search: location.search, host: location.hostname,

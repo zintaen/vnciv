@@ -1,6 +1,47 @@
-// Vietnamese for the Map panel's three tiers (app/api.js TOPS, ui/lenses.js). Keys are the exact English strings passed to t().
+// Vietnamese for the Map panel (app/mapitems.js items, sections and data overlays as themes; app/api.js; ui/lenses.js).
+// Keys are the exact English strings passed to t().
 export default {
   "Happening now": "Đang diễn ra",
   "Places to see": "Nơi chốn",
+  "Infrastructure": "Hạ tầng",
   "Data themes": "Chủ đề số liệu",
+  // items (owner, 2026-11-30)
+  "Traffic": "Giao thông",
+  "Boats & ships": "Tàu thuyền",
+  "People at work & play": "Con người",
+  "Animals": "Động vật",
+  "Relics & memorials": "Di tích",
+  "Religion & belief": "Tôn giáo",
+  "Festival calendar": "Lễ hội",
+  "Urban streets": "Đô thị",
+  "Rivers & canals": "Sông ngòi & kênh rạch",
+  "Commune borders": "Ranh giới xã",
+  "Lively effects": "Hiệu ứng sống động",
+  "Includes: {list}": "Gồm: {list}",
+  // data overlays as themes
+  "Resolution: {res}": "Độ phân giải: {res}",
+  "Turn this theme off": "Tắt chủ đề này",
+  "Population density (detailed grid)": "Mật độ dân số (lưới chi tiết)",
+  "Built-up share (detailed grid)": "Tỉ lệ đất xây dựng (lưới chi tiết)",
+  "Buildings (detailed grid)": "Công trình xây dựng (lưới chi tiết)",
+  "Road density (detailed grid)": "Mật độ đường (lưới chi tiết)",
+  "Schools, health and markets (detailed grid)": "Trường học, y tế và chợ (lưới chi tiết)",
+  "H3 hexagons, finer as you zoom in": "ô lục giác H3, mịn dần khi phóng to",
+  "Night lights from space": "Ánh đèn đêm từ vệ tinh",
+  "Map hex (500 m pixels averaged)": "ô lục giác của bản đồ (trung bình các điểm ảnh 500 m)",
+  "0.1° grid (about 11 km)": "lưới 0,1° (khoảng 11 km)",
+  "0.05° grid (about 5 km)": "lưới 0,05° (khoảng 5 km)",
+  "0.25° grid (about 28 km)": "lưới 0,25° (khoảng 28 km)",
+  "Map hex": "ô lục giác của bản đồ",
+  "Terrain: does not age": "Địa hình: không lỗi thời",
+  "Satellite night lights (2024)": "Ánh đèn đêm từ vệ tinh (2024)",
+  // round 2 (owner, 2026-11-30: Sinh động is life only; the live feeds live in "Lúc này")
+  "Rice seasons": "Mùa vụ",
+  "Crops & seasonal landscapes": "Cây trồng & cảnh sắc theo mùa",
+  "Transport flows": "Luồng vận tải",
+  "Weather figures": "Nhiệt độ & gió",
+  "Air quality now (stations)": "Không khí lúc này (trạm đo)",
+  "Storms & earthquakes": "Bão & động đất",
+  "Fires seen from space": "Cháy rừng nhìn từ vệ tinh",
+  "PM2.5 by month (satellite model)": "PM2.5 theo tháng (mô hình vệ tinh)",
 };

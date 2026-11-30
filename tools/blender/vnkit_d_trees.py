@@ -247,7 +247,8 @@ def _tr_tree(A, rnd, x, z, h, cr, cols, tcol="#6a5a4a", n=5, tr=0.2, tint=0):
 
 
 def _ground(A, r, col, h=0.2):
-    A.add(lathe([(r, 0), (r * 0.97, h), (0, h)], 10), col)
+    """(real3: no slab under a stand any more: on the country layer the ground shader paints the forest floor, and a pale
+    disc showed from 80 m; kept as a no-op for its callers)"""
 
 
 @asset("forest_evergreen", PK, note="rừng kín thường xanh: a ~14 m patch of tropical evergreen forest: one buttressed emergent, a "

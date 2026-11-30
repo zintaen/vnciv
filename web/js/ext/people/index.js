@@ -44,6 +44,7 @@ import { patternVariant } from "../twofive/kinds.js";
 import { atLen, P as AT, roadDrawn } from "../street/geom.js";
 import { roadWidths } from "../../render/art/improvements.js";
 import { landAt } from "../../render/art/water.js";
+import { symbolPxPerM } from "../../core/scale.js";
 
 const PERSON_RPX = 8; // hex radius (css px) from which a person is drawn as a person (and can be tapped)
 const DETAIL_RPX = 18; // stalls, flags, sheaves, drying mats
@@ -317,7 +318,7 @@ export function install(app) {
   // vector figure bobs with the frame instead. The speck and the figure cross-fade over 8–10 px, vector and sprite over
   // 12–15 px.
   function person(x, y, lk, sd, a, kind, ref, placed = false, dx = 0, dy = 0, gd = NaN, pose = null, pf = 0) { // gd: ground walked (map units; NaN = standing)
-    if (!landAt(w, x, y + ps * 0.9)) return; // (on land as the map draws it: never on the sea off a coastal hex)
+    if (!landAt(w, x, y + ps * 0.9)) return;
     if (lodU < 1) {
       rect(x - px * 0.6, y - px * 0.6, px * 1.2, px * 1.2, HAT, 0.8 * a * (1 - lodU));
       if (lodU <= 0) return;
@@ -350,8 +351,8 @@ export function install(app) {
   let spr = false, TM = 0; // sprites this frame; the clock
   let lodU = 1, sprU = 1, atlasT0 = -1; // cross-fades: speck → figure (8–10 px), vector → sprite (12–15 px, and as the atlas arrives)
   const qa = (a) => Math.min(1, Math.ceil(a * 16 - 0.01) / 8); // alpha in 8 bands, twice the level (a sprite half seen through reads as murky), so the queue rarely switches
-  // (land-based figures only over land as the map draws it, render/art/water.js landAt; wet: boats, ducks, birds in flight)
-  const qp = (id, v, dx, dy, t, x, y, u, a, wet = false) => { if (a > 0.03 && (wet || landAt(w, x, y)) && clear(x, y - ps)) Q.push(id, v, dx, dy, t, x, y, u, qa(a)); };
+  // (land figures on land only; wet: boats, ducks, birds)
+  const qp = (id, v, dx, dy, t, x, y, u, a, wet = false, c = 0) => { if (a > 0.03 && (wet || landAt(w, x, y)) && clear(x, y - ps)) Q.push(id, v, dx, dy, t, x, y, u, qa(a), c); };
   function frame(ctx, cam, f, tm) {
     F = f;
     n = 0; nh = 0; ng = 0; head.fill(-1); Q.clear(); TM = tm;
@@ -360,7 +361,7 @@ export function install(app) {
     ensure();
     update();
     s = cam.scale; Rpx = R * s; px = 1 / s;
-    ps = Math.min(9, Math.max(2.4, Rpx * 0.12)) * px;
+    ps = (symbolPxPerM(Rpx) / M_U) * px; // (core/scale.js)
     hitR = Math.max(ps, 7 * px);
     spr = Rpx >= SPRITE_RPX && atlasReady(app);
     if (spr && atlasT0 < 0) atlasT0 = tm;
@@ -371,13 +372,13 @@ export function install(app) {
     bw = Math.ceil(f.cssW / B) + 1; bh = Math.ceil(f.cssH / B) + 1;
     if (bins.length < bw * bh) bins = new Uint8Array(bw * bh); else bins.fill(0, 0, bw * bh);
     const inV = (x, y) => x > v.x0 - pad && x < v.x1 + pad && y > v.y0 - pad && y < v.y1 + pad;
-    const lp = f.lowPower ? 0.5 : 1;
+    const lp = 1; // (never thinned: the frame rate halves instead)
     const still = f.still;
     const doc = freshDoc(app.atmos?.doc); // stale or missing: neutral, no rain gear (core/clock.js)
     if (doc !== wgDoc) { wgDoc = doc; wg = weatherGrid(doc, w.raw.width, w.raw.height, 100, mapToLonLat); }
     if (!still) {
       if (on.exercise && Rpx >= DETAIL_RPX) { ensureParks(); ensureL2(); if (L2) { L2.ensureLife(); if (L2.LP && parks) life(inV, tm); } }
-      if (on.exercise && spr && Rpx >= DETAIL_RPX) { ensureL2(); if (L2) { LV.ps = ps; LV.px = px; LV.spr = spr; LV.sprU = sprU; L2.country(v, inV, tm); L2.street(v, inV); } } // (divworld: the country's regional life, the role-play's plan)
+      if (on.exercise && spr && Rpx >= DETAIL_RPX) { ensureL2(); if (L2) { LV.ps = ps; LV.px = px; LV.spr = spr; LV.sprU = sprU; L2.country(v, inV); L2.street(v, inV); } } // (divworld: the country's regional life, the role-play's plan)
       if (on.fields && rice && T.field > 0.02) fields(inV, tm, lp);
       if ((on.markets && (T.market > 0.02 || T.floating > 0.02)) || (on.night && T.night > 0.02)) { ensureMarkets(); if (mk) markets(inV, tm, lp); }
       if (on.night && (T.food > 0.02 || T.walk > 0.02)) { if (T.walk > 0.02 && Rpx >= DETAIL_RPX) ensureParks(); nightLife(inV, tm, lp); }
@@ -647,10 +648,10 @@ export function install(app) {
       app.requestDraw();
     }, () => { routing = false; });
   }
-  let vkind = [], vkey = []; // per commuter: its vehicle (catalog archetype) for the street mix's key
+  let vkind = [], vkey = [];
   function commute(inV, tm, lp) {
     const C = commuters, nat = Rpx < PERSON_RPX, lvl = T.rush;
-    if (!nat && !roadDrawn(app.mapArt?.on?.roads, 1, Rpx)) return; // (no road drawn yet: the street lights carry the traffic)
+    if (!nat && !roadDrawn(app.mapArt?.on?.roads, 1, Rpx)) return;
     route();
     if (!nat && !routes) return;
     const side = (roadWidths(Rpx).major / s) * 0.28;
@@ -661,7 +662,7 @@ export function install(app) {
       if (T.dir < 0) p = 1 - p;
       const pl = routes?.pl[k];
       let x, y, cdx, cdy;
-      if (pl) { // in: from s0 to the seat (s1); out: back
+      if (pl) {
         const s0 = routes.s0[k], s1 = routes.s1[k], dir = (s1 >= s0 ? 1 : -1) * T.dir;
         atLen(pl, s0 + (s1 - s0) * p);
         cdx = AT.dx * dir; cdy = AT.dy * dir;
@@ -674,11 +675,10 @@ export function install(app) {
       const a = fr * Math.min(1, p * 6, (1 - p) * 3);
       if (nat) { rect(x - px * 0.7, y - px * 0.7, px * 1.4, px * 1.4, HAT, a); continue; } // (from 8 px person() cross-fades its own speck)
       if (!free(x, y)) continue;
-      // the vehicle (with its riders) the street traffic there would have: the catalog's mix (ext/street vehicleAt); at
-      // these zooms (a national road drawn) the figures are always the 2.5D layer's
+      // (the street mix's vehicle there: ext/street vehicleAt)
       const S = app.street, key = S?.key;
       if (vkey[k] !== key) { vkind[k] = S?.vehicleAt?.(C.sx[k], C.sy[k], hash(k, 207)) ?? null; vkey[k] = vkind[k] ? key : ""; }
-      if (vkind[k]) qp(vkind[k], C.rank[k] * 997 | 0, cdx, cdy, tm + C.ph[k] * 7, x, y, ps * VEH_U, a);
+      if (vkind[k]) qp(vkind[k], C.rank[k] * 997 | 0, cdx, cdy, tm + C.ph[k] * 7, x, y, ps * VEH_U, a, false, roadWidths(Rpx).major / 2);
       hit(x, y, 3, C.city[k]);
     }
   }

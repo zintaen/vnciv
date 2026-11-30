@@ -33,5 +33,5 @@ export function lodBands(entry, { fovY, viewH, tier = "real", refViewH = 1080, m
   return out;
 }
 
-/** A band's crossfade over ±w × its edges: [in0, in1, out0, out1] (0 = no fade at that end). */
-export const lodFade = (b, w = 0.1) => [b.from > 0 ? b.from * (1 - w) : 0, b.from > 0 ? b.from * (1 + w) : 0, isFinite(b.to) ? b.to * (1 - w) : 0, isFinite(b.to) ? b.to * (1 + w) : 0];
+/** A band's crossfade over ±w × its edges (±3 %: a narrow band, and assets.js lodRest settles it at rest): [in0, in1, out0, out1] (0 = no fade at that end). */
+export const lodFade = (b, w = 0.03) => [b.from > 0 ? b.from * (1 - w) : 0, b.from > 0 ? b.from * (1 + w) : 0, isFinite(b.to) ? b.to * (1 - w) : 0, isFinite(b.to) ? b.to * (1 + w) : 0];

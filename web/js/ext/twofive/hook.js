@@ -3,6 +3,8 @@
 // model (queued for this frame's 3D pass, at the sticker's own size), so the sticker is left out.
 // t: the figure's clock (a walker's gait clock, core/util.js gaitT: it advances with the ground covered; NaN = standing).
 let f = null, probe = null;
+/** The drawn width (css px) of the next figure's carrier (lane, river; 0: free): core/scale.js carrierFit. */
+export const CARRIER = { px: 0 };
 /** The 2.5D layer installs its handler (null: stickers only). */
 export const setModelDraw = (fn) => { f = fn; };
 /** A test probe sees every figure drawn (tools/regress.py motion2d: heading vs velocity, gait vs ground). */

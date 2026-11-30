@@ -1,0 +1,25 @@
+// core/scale: the 2D figures' size law, one for every layer (the catalog's scale; scale.test.mjs keeps them equal).
+export const SYMBOL_PX_BY_ZOOM = [[8, 1.3], [25, 1.7], [50, 3.3], [75, 4.6], [150, 6.5], [300, 9], [1000, 14], [2000, 13.365], [5000, 12.569], [15000, 11.678], [53613, 10.723]];
+export const A1_END_RPX = 53613; // (the A1 street view's end: true scale)
+/** True scale (css px per metre) at hex radius Rpx. */
+export const trueScale = (Rpx) => Rpx / 5000;
+/** Css px per metre: max(true scale, the symbol curve). */
+export function symbolPxPerM(Rpx, t = SYMBOL_PX_BY_ZOOM) {
+  let p = t[t.length - 1][1];
+  if (!(Rpx > t[0][0])) p = t[0][1];
+  else for (let i = 1; i < t.length; i++) if (Rpx <= t[i][0]) {
+    const [r0, p0] = t[i - 1], [r1, p1] = t[i];
+    p = p0 * (p1 / p0) ** (Math.log(Rpx / r0) / Math.log(r1 / r0));
+    break;
+  }
+  return Math.max(trueScale(Rpx), p);
+}
+/** The longest a figure is drawn (css px). */
+export const FIGURE_MAX_PX = 120;
+/** A mover on a carrier (lane, river): its width at most 0.8 of the carrier's drawn width. */
+export const carrierFit = (pxPerM, widthM, carrierPx) => (carrierPx > 0 && widthM > 0 ? Math.min(pxPerM, (0.8 * carrierPx) / widthM) : pxPerM);
+/** The drawn roads widen with the zoom: 1 to 2 from hex radius 40 to 300. */
+export function roadGrowth(Rpx) {
+  const u = Math.max(0, Math.min(1, Math.log(Rpx / 40) / Math.log(300 / 40)));
+  return 1 + u * u * (3 - 2 * u);
+}

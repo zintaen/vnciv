@@ -743,7 +743,7 @@ _rg_life("crop_fruit_orchard_yellow", "plant", [MK, SE], ["field", "village"], [
 _rg_life("crop_dragonfruit", "plant", [SE, MK], ["field"], None, months=[5, 6, 7, 8, 9, 10])
 _rg_life("crop_vegetables", "plant", None, ["field", "village", "town"], ["n", "vegetables", 0])
 _rg_life("crop_fields_gold", "plant", [RR, MK, NM], ["field"], ["n", "fields_gold", 0], months=[5, 6, 10, 11])
-_rg_life("crop_pepper", "plant", [HL, SE], ["field", "highland"], None)
+_rg_life("crop_pepper", "plant", [HL, SE], ["plantation", "field", "highland"], None)
 for _i, _n in enumerate(("fx_fire_a", "fx_fire_b", "fx_fire_c")):
     _rg_life(_n, "prop", None, ["field", "forest"], ["n", "fire", _i], months=[1, 2, 3, 4, 5, 10, 11, 12])
 

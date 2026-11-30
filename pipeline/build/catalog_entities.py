@@ -16,6 +16,7 @@ so); sourced rows (wildlife, ethnic dress) list their sources."""
 from __future__ import annotations
 
 import json
+import math
 import re
 import subprocess
 from pathlib import Path
@@ -29,6 +30,7 @@ SCHEMA = OUT / "schema.json"
 TAXONOMY = [
     (r"^lma_(.+)$", "structure", "landmark", "{0}"),
     (r"^(no|mr|tw|co)_", None, None, None),  # facade modules: parts of buildings
+    (r"^moto_park_", None, None, None),  # art's parked bikes at shop fronts (world/clutter.js places them): parts, not spawned kinds
     (r"^artisan_(.+)$", "person", "artisan", "{0}"),
     (r"^picker_(.+)$", "person", "farm_work", "picker_{0}"),
     (r"^walker_(monk.*)$", "person", "religious", "{0}"),
@@ -62,6 +64,7 @@ TAXONOMY = [
     (r"^egret$", "animal", "air", "egret"),
     (r"^(tree_.+|palm_.+|banyan_landmark|blossom_tree|bamboo_.+|mangrove_clump|cay_da|cay_dao|cay_quat)$", "flora", "tree", "{0}"),
     (r"^(forest_.+|plantation_.+)$", "flora", "forest", "{0}"),
+    (r"^cover_(.+)$", "flora", "cover", "{0}"),  # ground cover the role-play instances (pack "cover": rice hills, grass, weeds, reeds)
     (r"^(crop_.+|rice_paddy_patch_.+|tea_bush_row|coffee_shrub|rubber_tree_row|sugarcane_clump|banana_plant)$", "flora", "crop", "{0}"),
     (r"^(seagrass_tuft|reef_coral_patch|lotus_pond|water_hyacinth)$", "flora", "water", "{0}"),
     (r"^house_(.+)$", "building", "house", "{0}"),
@@ -88,6 +91,31 @@ MOVER = {"person": ("walker", [0.6, 1.6], ["sidewalk", "field", "trail"]), "vehi
          "animal": ("walker", [0.3, 1.5], ["field", "trail"])}
 SPEED = {"pedal": [2, 5], "three_wheel": [3, 9], "car": [5, 22], "bus": [4, 20], "truck": [4, 22], "farm": [1.5, 5],
          "motorbike": [3, 14], "cable": [4, 6], "cargo": [2, 7], "fishing": [1, 5], "passenger": [1, 12]}
+# How big the 2D map draws a figure: css px per true metre by hex radius (css px), log-log interpolated, clamped at the
+# ends (web/js/core/scale.js, kept equal by scale.test.mjs). Every kind is drawn at its true size (visual.scale.true_m)
+# times this, so a buffalo stays bigger than a person and a person than a duck, and all grow with the zoom.
+SYMBOL_CURVE = [[8, 1.3], [25, 1.7], [50, 3.3], [75, 4.6], [150, 6.5], [300, 9], [1000, 14]]  # the 2D zooms (map symbols)
+A1_PX_PER_M = 900 / (2 * 90 * math.tan(math.radians(25)))  # the A1 street view's end camera (90 m, fov 50°, 900 css px)
+A1_END_RPX = round(A1_PX_PER_M * 5000)  # (true scale: a hex radius is 25 map units of 200 m, so px/m = Rpx / 5000)
+
+
+def symbol_px_by_zoom():
+    """The law's rows: the 2D symbol curve, then the A1 descent, where the exaggeration over true scale fades
+    geometrically from the curve's last row to 1x at the street view's end (px/m = max(true, symbol))."""
+    true = lambda r: r / 5000  # noqa: E731
+    e0, rows = SYMBOL_CURVE[-1][1] / true(SYMBOL_CURVE[-1][0]), [list(r) for r in SYMBOL_CURVE]
+    for r in [2000, 5000, 15000, A1_END_RPX]:
+        u = math.log(r / SYMBOL_CURVE[-1][0]) / math.log(A1_END_RPX / SYMBOL_CURVE[-1][0])
+        rows.append([r, round(max(true(r), true(r) * e0 ** (1 - u)), 3)])
+    return rows
+
+
+SYMBOL_PX_BY_ZOOM = symbol_px_by_zoom()
+SYMBOL_RULE = ("2D figure size: css px per true metre at a hex radius (css px), interpolated log-log between the rows, never "
+               "below true scale (hex radius / 5000); a free figure is its true size (visual.scale.true_m) times it, a mover "
+               "on a carrier (a vehicle on its lane, a boat on its river) at most 0.8 of the carrier's drawn width. The 2D "
+               "rows are map symbols far larger than life; past hex radius 1000 the A1 descent fades them to true scale at "
+               "the 3D street view's end. Illustrative.")
 # road vehicles allowed on an expressway (cao tốc): cars, buses and trucks only; motorbikes, bicycles, three-wheelers and
 # farm vehicles are not (Luật Trật tự, an toàn giao thông đường bộ 2024, art. 26)
 EXPRESSWAY = {"car", "bus", "truck"}
@@ -277,6 +305,7 @@ def build():
         for r in rows:
             if r["visual"]["model"]:
                 index["models"][r["visual"]["model"]] = r["id"]
+    index["scale"] = {"symbol_px_by_zoom": SYMBOL_PX_BY_ZOOM, "rule": SYMBOL_RULE}
     (OUT / "index.json").write_text(json.dumps(index, ensure_ascii=False, separators=(",", ":")))
     print(f"catalog: {len(recs)} archetypes in {len(out)} domains " + ", ".join(f"{d} {len(v)}" for d, v in sorted(out.items())))
     return index

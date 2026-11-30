@@ -10,7 +10,7 @@
 // 1 the instance's paintA, 2 its paintB); metres, facing +z, origin on the ground. kitMaterial() multiplies tinted
 // parts by the paints (so the baked AO stays), and instanceColor (setColorAt) multiplies everything as usual. Assets
 // authored with materials (culture3d) also carry "rm" = (roughness, metalness) per vertex (GLB attribute _RM).
-import { BufferAttribute, BufferGeometry, MeshLambertMaterial } from "../../vendor/three/three.module.js";
+import { BufferAttribute, BufferGeometry, DoubleSide, MeshDepthMaterial, MeshLambertMaterial, TextureLoader } from "../../vendor/three/three.module.js";
 import { GLTFLoader } from "../../vendor/three/addons/loaders/GLTFLoader.js";
 import { gunzip } from "../../app/worldbin.js";
 
@@ -26,7 +26,7 @@ const ready = new Map(); // name → geometry, once its pack is in
 const mats = new Map();
 
 /** Tests (or a non-browser host) set fetch/base; resets the caches. */
-export function configure(o) { env = { fetch: (...a) => fetch(...a), base: globalThis.document?.baseURI, ...o }; kit = kitNow = null; lodMan = null; packs.clear(); ready.clear(); mats.clear(); lods.clear(); full.clear(); levelP.clear(); }
+export function configure(o) { env = { fetch: (...a) => fetch(...a), base: globalThis.document?.baseURI, ...o }; kit = kitNow = null; lodMan = null; packs.clear(); ready.clear(); mats.clear(); lods.clear(); full.clear(); levelP.clear(); texs.clear(); }
 
 /** The manifest (web/assets/game/kit.json); null when it cannot be read. */
 export function manifest() {
@@ -67,6 +67,13 @@ function f32(a, n = a.itemSize, from = 0) {
   return out;
 }
 
+/** A float attribute as a normalized 8-bit one (values in [-1, 1] × s). */
+function q8(a, T, s) {
+  const f = a.array, out = new T(f.length);
+  for (let i = 0; i < f.length; i++) out[i] = Math.max(-s, Math.min(s, Math.round(f[i] * s)));
+  return new BufferAttribute(out, a.itemSize, true);
+}
+
 /** GLB bytes → Map(name → geometry in merge() layout, node transform applied). */
 export async function parsePack(buf, surf = false) {
   const gltf = await new GLTFLoader().parseAsync(buf, "");
@@ -81,6 +88,8 @@ export async function parsePack(buf, surf = false) {
     const tint = new Float32Array(c.count);
     for (let i = 0; i < c.count; i++) tint[i] = Math.round(c.getComponent(i, 3) * 2);
     g.setAttribute("tint", new BufferAttribute(tint, 1));
+    if (s.attributes.uv) g.setAttribute("uv", new BufferAttribute(f32(s.attributes.uv), 2)); // (plants: the foliage atlas, foliageMat)
+    if (s.attributes._wind) g.setAttribute("wind", new BufferAttribute(f32(s.attributes._wind), 2)); // (plants: bend, flutter; WIND)
     if (s.attributes._rm) g.setAttribute("rm", new BufferAttribute(f32(s.attributes._rm, 2), 2)); // (culture3d: roughness, metalness per vertex; the PBR tier reads it, Lambert ignores it)
     if (surf) { // tier-A landmark packs (lma-*): the alpha is the surface class (tools/blender/vnkit_lm.py SURF; lmdraw.js), not a tint
       const sc = new Float32Array(c.count);
@@ -89,6 +98,12 @@ export async function parsePack(buf, surf = false) {
     }
     g.setIndex(new BufferAttribute(s.index.array.slice(), 1));
     g.applyMatrix4(o.matrixWorld);
+    // (normals, colours and roughness / metalness back to the pack's own 8 bits once the node's turn is applied: the GLB
+    // stores them as normalized int8 / uint8, so the colours are exact and a normal moves < 0.4 %; 27 of a vertex's 48
+    // bytes less, on the CPU, where the kit stays for its next user, and on the GPU; positions stay floats, they are read)
+    g.setAttribute("normal", q8(g.attributes.normal, Int8Array, 127));
+    g.setAttribute("color", q8(g.attributes.color, Uint8Array, 255));
+    if (g.attributes.rm) g.setAttribute("rm", q8(g.attributes.rm, Uint8Array, 255));
     g.computeBoundingBox(); g.computeBoundingSphere();
     g.name = o.name; g.userData = { ...o.userData }; // (the node's extras: size, min, note; a landmark's deck)
     out.set(o.name, g);
@@ -187,6 +202,7 @@ export async function loadKit(list) {
 /** The paint patch for a vertex shader: tinted parts × the instance paints (paintA/paintB attributes, as world.js
  * instanced() adds them). Chain it into another onBeforeCompile (e.g. world.js holed()) when needed. */
 export function kitPatch(s) {
+  Object.assign(s.uniforms, LODU);
   s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute float tint;\n#ifdef USE_INSTANCING\nattribute vec3 paintA;\nattribute vec3 paintB;\n#endif\n" + LOD_V)
     .replace("#include <color_vertex>", "#include <color_vertex>\n#ifdef USE_INSTANCING\nvColor.rgb *= tint < 0.5 ? vec3(1.0) : tint < 1.5 ? paintA : paintB;\n#endif")
     .replace("#include <project_vertex>", "#include <project_vertex>\n" + LOD_V2);
@@ -194,6 +210,7 @@ export function kitPatch(s) {
 }
 /** The LOD crossfade alone (for a material without the kit's paints, e.g. world.js's building tiles). */
 export function lodPatch(s) {
+  Object.assign(s.uniforms, LODU);
   s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\n" + LOD_V).replace("#include <project_vertex>", "#include <project_vertex>\n" + LOD_V2);
   lodFrag(s);
 }
@@ -202,8 +219,20 @@ function lodFrag(s) { s.fragmentShader = s.fragmentShader.replace("#include <com
 // origin (per instance, or per vertex on a single mesh); a level fades in over in0..in1 and out over out0..out1 by a
 // 4×4 ordered dither, the next level the exact complement (no popping, no blending). An end below 1.5 m = no fade
 // there (a missing attribute reads 0 or 1). Negative values: the distance is each vertex's own (large meshes such as
-// world.js's building tiles, whose origin is far from their nearest parts).
-const LOD_V = "attribute vec4 lodF;\nvarying float vLodT;";
+// world.js's building tiles, whose origin is far from their nearest parts). The dither is only the fade: once the camera
+// rests (lodRest), uLodRest takes every partial fade to whole over 0.4 s (each instance to the level of its band's
+// middle, the other level the exact complement), so nothing stands dithered at rest.
+const LOD_V = "attribute vec4 lodF;\nvarying float vLodT;\nuniform float uLodRest;";
+export const LODU = { uLodRest: { value: 0 } };
+const camAt = new Float64Array(7);
+let restAt = 0;
+/** Once a frame (world.js draw): the crossfade settles while the camera stands still, and comes back as it moves. */
+export function lodRest(cam, now = performance.now()) {
+  const p = cam.position, q = cam.quaternion, v = [p.x, p.y, p.z, q.x, q.y, q.z, q.w], dt = Math.min(0.1, (now - restAt) / 1000) || 0;
+  const moved = v.some((x, i) => Math.abs(x - camAt[i]) > 1e-4);
+  camAt.set(v); restAt = now;
+  LODU.uLodRest.value = Math.max(0, Math.min(1, LODU.uLodRest.value + (moved ? -dt : dt) / 0.4));
+}
 const LOD_V2 = `{
   bool pv = lodF.y < -1.5 || lodF.w < -1.5; vec4 lf = abs(lodF); // (negative: by each vertex's own distance)
 #ifdef USE_INSTANCING
@@ -214,6 +243,7 @@ const LOD_V2 = `{
   float d = distance(cameraPosition, lo);
   float fi = lf.y > 1.5 ? clamp((d - lf.x) / (lf.y - lf.x), 0.0, 1.0) : 1.0;
   float fo = lf.w > 1.5 ? clamp((d - lf.z) / (lf.w - lf.z), 0.0, 1.0) : 0.0;
+  fi = mix(fi, step(0.5, fi), uLodRest); fo = mix(fo, step(0.5, fo), uLodRest);
   vLodT = fo > 0.0 ? -fo : fi; }`;
 const LOD_F = `{ vec2 lp = mod(floor(gl_FragCoord.xy), 4.0);
   float g = ((mod(lp.x + lp.y * 2.0, 4.0) * 4.0 + mod(lp.y, 2.0) * 2.0 + mod(lp.x, 2.0)) + 0.5) / 16.0;
@@ -231,9 +261,93 @@ export function kitMaterial(o = {}) {
   return m;
 }
 
+// --- plants (stream real3): wind and leaf cards ---------------------------------------------------------------------
+/** The wind every plant sways in: the game loop advances uWindTime (s) once a frame (world.js draw); uWindStrength 0
+ * calm … 1 a fresh breeze … 2 a gale (weather may set it). */
+export const WIND = { uWindTime: { value: 0 }, uWindStrength: { value: 1 } };
+// per vertex `wind` (GLB _WIND, tools/blender/vnkit_lib.py): x = bend (follows the sway, ×0.6 m at strength 1; 0 at the
+// ground), y = flutter (leaf-card tips); the phase from the instance's position, so no two trees move as one
+const WIND_V = `{ mat4 wm = modelMatrix;
+#ifdef USE_INSTANCING
+  wm = wm * instanceMatrix;
+#endif
+  float ph = dot(wm[3].xz, vec2(0.37, 0.23)), wt = uWindTime, ws = uWindStrength;
+  vec3 wd = normalize((vec4(0.8, 0.0, 0.6, 0.0) * wm).xyz + 1e-5);
+  transformed += wd * wind.x * 0.6 * ws * (0.55 + 0.35 * sin(wt * 0.9 + ph) + 0.15 * sin(wt * 2.1 + ph * 1.7));
+  transformed += vec3(0.4, 1.0, 0.3) * wind.y * 0.07 * ws * sin(wt * 5.3 + ph * 3.0 + dot(position, vec3(2.1, 1.3, 1.7))); }`;
+/** The wind patch (chain it into any onBeforeCompile of a plant's material; a geometry without `wind` must not use it). */
+export function windPatch(s) {
+  Object.assign(s.uniforms, WIND);
+  s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute vec2 wind;\nuniform float uWindTime;\nuniform float uWindStrength;")
+    .replace("#include <begin_vertex>", "#include <begin_vertex>\n" + WIND_V);
+  // leaf cards are two-sided and carry normals out of the crown: the back face keeps the front's normal
+  s.fragmentShader = s.fragmentShader.replace("#include <normal_fragment_begin>", "#include <normal_fragment_begin>\n#ifdef DOUBLE_SIDED\nnormal *= faceDirection;\n#endif");
+  // impostors (KIT_IMP, tools/blender/impostor.py): the render is tint-neutral and its alpha the tint code per texel
+  // (0.6 keep, 0.8 paint A, 1.0 paint B; below 0.45 cut), so a far tree keeps its instance paints (bloom, cherries)
+  const paints = s.vertexShader.includes("attribute vec3 paintA");
+  if (paints) s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vPA;\nvarying vec3 vPB;")
+    .replace("#include <begin_vertex>", "#include <begin_vertex>\n#ifdef KIT_IMP\n#ifdef USE_INSTANCING\nvPA = paintA; vPB = paintB;\n#else\nvPA = vec3(1.0); vPB = vec3(1.0);\n#endif\n#endif");
+  s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\n" + (paints ? "varying vec3 vPA;\nvarying vec3 vPB;\n" : ""))
+    .replace("#include <map_fragment>", `#include <map_fragment>
+#if defined(KIT_IMP) && defined(USE_MAP)
+{ float ta = texture2D(map, vMapUv).a; diffuseColor.a = step(0.45, ta);${paints ? "\n  diffuseColor.rgb *= ta > 0.9 ? vPB : ta > 0.7 ? vPA : vec3(1.0);" : ""} }
+#endif`);
+}
+const texs = new Map(); // map key ("fol" = the leaf atlas, else an impostor file) → {tex, users: Set of materials}
+function texOf(key) {
+  let t = texs.get(key);
+  if (t) return t;
+  texs.set(key, (t = { tex: null, users: new Set(), p: null }));
+  if (globalThis.document) t.p = (async () => { // the leaf atlas tier: the largest ≤ lod.json budgets.tiers[tier].maxTex (tools/foliage_tex.py)
+    let f = key;
+    if (key === "fol") {
+      const [m, l] = await Promise.all([E().fetch(url("tex/foliage.json")).then((r) => r.json()), lodTable()]), cap = l?.budgets?.tiers?.[lite ? "clean" : "real"]?.maxTex || 512;
+      f = "tex/" + m.albedo.filter((x) => x.size <= cap).sort((a, b) => b.size - a.size)[0].file;
+    }
+    const x = await new TextureLoader().loadAsync(url(f));
+    x.flipY = false; x.anisotropy = lite ? 2 : 4; // (glTF UVs; values used as they are, like the vertex colours)
+    t.tex = x;
+    for (const m of t.users) { m.map = x; m.needsUpdate = true; }
+  })().catch((e) => console.warn("game assets: foliage", key, e.message));
+  return t;
+}
+/** Settles when every plant texture asked for so far has loaded or failed (tools/twofive_bake.py waits on it). */
+export const plantsReady = () => Promise.all([...texs.values()].map((t) => t.p));
+const fol = new WeakMap(), isFol = new WeakSet();
+let depthM = null;
+/** The shadow material of every plant: the wind, and the card's map and alphaTest (three copies them from the mesh's). */
+export function plantDepth() {
+  if (!depthM) { depthM = new MeshDepthMaterial(); depthM.onBeforeCompile = windPatch; depthM.customProgramCacheKey = () => "kitwind"; }
+  return depthM;
+}
+/** A plant's material made from `base` (kitMaterial, or a caller's own: world.js, countrydraw.js): base + the wind,
+ * and for leaf cards (uv) the atlas map (the impostor render for a last level), alphaTest, two-sided. Missing map =
+ * the vertex colours. Other geometry: base itself. */
+export function plantMat(g, base) {
+  if (!g?.attributes.wind || isFol.has(base)) return base;
+  const key = g.attributes.uv ? g.userData?.impostor || "fol" : "", by = fol.get(base) || new Map();
+  fol.set(base, by);
+  let m = by.get(key);
+  if (m) return m;
+  m = base.clone();
+  const ob = base.onBeforeCompile, ck = base.customProgramCacheKey;
+  m.onBeforeCompile = (s, r) => { ob.call(base, s, r); windPatch(s); };
+  m.customProgramCacheKey = () => ck.call(base) + "|wind";
+  if (key) { const t = texOf(key); m.side = DoubleSide; m.alphaTest = 0.45; m.map = t.tex; t.users.add(m); if (key !== "fol") m.defines = { ...m.defines, KIT_IMP: "" }; }
+  base.addEventListener("dispose", () => { m.dispose(); texs.get(key)?.users.delete(m); });
+  isFol.add(m); by.set(key, m);
+  return m;
+}
+/** A mesh of a kit plant on any material: its plant material and shadow (no-op for other geometry). → the material. */
+export function dress(o) {
+  if (o.geometry?.attributes.wind) { o.material = plantMat(o.geometry, o.material); o.customDepthMaterial = plantDepth(); }
+  return o.material;
+}
+
 /**
- * An asset by name: {geometry, material, kit: true} once its pack is loaded; else {geometry: fallback(), material,
- * kit: false} when a fallback (the procedural shape, a merge() geometry) is given; else null.
+ * An asset by name: {geometry, material, depth, kit: true} once its pack is loaded (a plant gets plantMat and depth =
+ * its mesh's customDepthMaterial); else {geometry: fallback(), material, kit: false} when a fallback (the procedural
+ * shape, a merge() geometry) is given; else null.
  */
 export function getAsset(name, fallback = null, matOpts) {
   const src = (lite && ready.get(`${name}@1`)) || ready.get(name);
@@ -241,7 +355,7 @@ export function getAsset(name, fallback = null, matOpts) {
     const g = new BufferGeometry();
     for (const k in src.attributes) g.setAttribute(k, src.attributes[k]);
     g.setIndex(src.index); g.boundingBox = src.boundingBox; g.boundingSphere = src.boundingSphere; g.name = name; g.userData = src.userData;
-    return { geometry: g, material: kitMaterial(matOpts), kit: true };
+    return { geometry: g, material: plantMat(g, kitMaterial(matOpts)), depth: g.attributes.wind ? plantDepth() : undefined, kit: true };
   }
   return fallback ? { geometry: fallback(), material: kitMaterial(matOpts), kit: false } : null;
 }

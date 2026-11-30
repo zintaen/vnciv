@@ -13,12 +13,12 @@ import { query, archetype, visualOf, countryRules, slotOf, loadCatalog, loadDoma
 import { regionOf, vehRegionAt } from "../../core/life.js";
 import { riceStage, vnParts } from "../../core/clock.js";
 import { segDist } from "../../core/space.js";
-import { M_PER_UNIT as M } from "./country.js";
+import { M_PER_UNIT as M, hgrid } from "./country.js";
 
 export const RES = 8; // m: the blocked grid's cell
 export const BIT = { road: 1, water: 2, house: 4 };
 export const LIFE_R = { desk: 3000, phone: 900 }; // m around `near`: kit stands, regional houses and life (beyond: the plain layer; within the street tiles, detail/draw.js RANGE 1.2 / 0.6 km, theirs)
-export const BUDGET = { desk: 9000, phone: 1000 }; // kit instances a tile may add (stands; houses and life on top)
+export const BUDGET = { desk: 18000, phone: 1400 }; // (real3: denser forests and villages; the kit levels and impostors keep the far ones cheap) // kit instances a tile may add (stands; houses and life on top)
 const WATER_CLS = new Set([0, 1]);
 const PLACED = new Set(["flora", "building", "structure"]); // domains whose kinds without a landcover are placed by hand only
 
@@ -43,7 +43,16 @@ export function loadEnv({ base = "data/", fetch: f = globalThis.fetch, kit = nul
 export function makeEnv({ rules, vehmix, flows = null, fishing = null, wildlife = null, living = null, travel = null, kit = null }) {
   const ferries = (travel?.legs || []).filter((l) => l.mode === "ferry" && l.path?.length >= 4).map((l) => lane(l.path));
   const coastal = flows?.coastal?.pts ? lane(flows.coastal.pts.flat ? flows.coastal.pts.flat() : flows.coastal.pts) : null;
-  const harbours = (flows?.fishing || []).map((h) => ({ ...h, lanes: (h.paths || []).map((p) => lane(p.flat())) }));
+  // real3: each harbour's fleet from the GFW grid (spawn.json sea.harbour.fleet: the fishing hours of the cells within
+  // radius_km, a boat per hours_per_boat, shared among the harbours that are nearest to each cell); none: boats' range
+  const FL = rules?.sea?.harbour?.fleet, hs = flows?.fishing || [];
+  const fleet = new Float64Array(hs.length);
+  if (FL && fishing?.cells) for (const c of fishing.cells) {
+    let b = -1, bd = ((FL.radius_km * 1000) / M) ** 2;
+    hs.forEach((h, i) => { const d = (h.x - c[0]) ** 2 + (h.y - c[1]) ** 2; if (d < bd) { bd = d; b = i; } });
+    if (b >= 0) fleet[b] += c[2] / FL.hours_per_boat;
+  }
+  const harbours = hs.map((h, i) => ({ ...h, fleet: FL && fishing?.cells ? Math.min(FL.max, Math.round(fleet[i])) : null, lanes: (h.paths || []).map((p) => lane(p.flat())) }));
   const sites = (wildlife?.sites || []).map((s) => ({ ...s, kinds: archetypesOf("animal").filter((a) => a.habitat?.sites?.includes(s.id)).map((a) => a.id) }));
   return { rules, vehmix, flows, fishing, living, ferries, coastal, harbours, sites, kit: kit?.assets || {}, memo: new Map() };
 }
@@ -118,7 +127,7 @@ export function slotAt(env, mx, my, cls, k, r, { ms = Date.now(), elev = 0 } = {
   const region = vr === "north_mountains" && elev >= (R.mountains_m ?? 300) ? "mountains" : regionOf({ vr, elev });
   const lcs = (R.landcover[cls] || []).filter(([, , e]) => !e || (elev >= e[0] && elev < e[1])), seed = hash(Math.round(mx * 50), Math.round(my * 50), k, 97);
   const lc = choose(lcs.map(([id, w]) => ({ id, w })), seed);
-  const life = k % 4 === 3 ? R.life.filter((L) => L.classes?.includes(cls)) : [], rules = life.length ? life : R.stands.filter((s) => s.classes.includes(cls));
+  const life = k % 4 === 3 ? R.life.filter((L) => L.classes?.includes(cls)) : [], rules = life.length ? life : R.stands.filter((s) => s.classes.includes(cls) && (!s.regions || s.regions.includes(vr)));
   const key = (rule) => -Math.log(hash(k, rules.indexOf(rule), Math.round(mx * 10), 98) + 1e-9) / Math.min(rule.share ?? 1, 1.5); // (a draw weighted by the rule's share)
   for (const rule of rules.slice().sort((a, b) => key(a) - key(b))) {
     const id = choose(kinds(env, rule.domain, rule.prefixes, { region, landcover: rule.landcover || lc, elev, month: clk.month, h: clk.h, stage: clk.stage }), seed);
@@ -171,8 +180,8 @@ const markCircle = (B, x, y, r, bit) => {
 /** Height (m) of a tile at tile-local metres: on the drawn terrain's own triangles (country.js buildTile: each 100 m
  *  cell split along its north-east / south-west diagonal), so a thing set at it touches the ground the player sees. */
 export function heightIn(t, x, y) {
-  const G = t.G, c = G / (t.side * M), fx = Math.min(Math.max(x * c, 0), G - 1e-6), fy = Math.min(Math.max(y * c, 0), G - 1e-6);
-  const i = Math.floor(fx), j = Math.floor(fy), u = fx - i, v = fy - j, P = G + 1, h = t.h;
+  const [h, G] = hgrid(t), c = G / (t.side * M), fx = Math.min(Math.max(x * c, 0), G - 1e-6), fy = Math.min(Math.max(y * c, 0), G - 1e-6); // (the finer grid when in)
+  const i = Math.floor(fx), j = Math.floor(fy), u = fx - i, v = fy - j, P = G + 1;
   const a = h[j * P + i], b = h[j * P + i + 1], cc = h[(j + 1) * P + i], d = h[(j + 1) * P + i + 1];
   return (u + v <= 1 ? a + u * (b - a) + v * (cc - a) : d + (1 - u) * (cc - d) + (1 - v) * (b - d)) / 10;
 }
@@ -195,10 +204,10 @@ function clockOf(env, ms, north) {
  * LIFE_R of it). → {items, blocked (the grid, for tests), region}. Item cats: land (on free land), water (vessels:
  * on water only), air (water birds and flocks: anywhere off roads and houses), road (vehicles: on a carriageway).
  */
-export function planTile(t, env, { ms = Date.now(), phone = false, near = null } = {}) {
+export function planTile(t, env, { ms = Date.now(), phone = false, near = null, radius = null } = {}) {
   const R = env.rules, s = t.side, x0 = t.x * s, y0 = t.y * s, S = s * M, G = t.G, cm = S / G, items = [];
   if (!R) return { items, region: null };
-  const B = blockGrid(t), lifeR = phone ? LIFE_R.phone : LIFE_R.desk;
+  const B = blockGrid(t), lifeR = radius ?? (phone ? LIFE_R.phone : LIFE_R.desk); // (radius: the whole tile for the atlas, people/life2d.js)
   const nx = near ? (near[0] - x0) * M : S / 2, ny = near ? (near[1] - y0) * M : S / 2;
   const inLife = (x, y) => Math.hypot(x - nx, y - ny) < lifeR;
   if (nx < -lifeR || ny < -lifeR || nx > S + lifeR || ny > S + lifeR) return { items, region: null, blocked: B };
@@ -219,12 +228,29 @@ export function planTile(t, env, { ms = Date.now(), phone = false, near = null }
   // houses: a regional archetype each (region, town or village, elevation), stamped into the grid first
   const HR = R.houses, hs = t.houses, q = (s / 65535) * M;
   if (hs?.x?.length) for (let k = 0; k < hs.x.length; k++) markCircle(B, hs.x[k] * q, hs.y[k] * q, hs.size[k] * Math.SQRT1_2, BIT.house); // (every footprint first)
+  // real3: a village's centre house (spawn.json houses.centre, e.g. the Tây Nguyên nhà rông): in each cell_m square of
+  // the tile with at least min_houses houses in its regions, the biggest house nearest their middle is that archetype;
+  // it is never a random pick
+  const HC = HR?.centre, centre = new Map(); // house index → id
+  if (HC && hs?.x?.length) {
+    const cells = new Map();
+    for (let k = 0; k < hs.x.length; k++) { const c = `${Math.floor((hs.x[k] * q) / HC.cell_m)},${Math.floor((hs.y[k] * q) / HC.cell_m)}`; (cells.get(c) || cells.set(c, []).get(c)).push(k); }
+    for (const ks of cells.values()) {
+      if (ks.length < HC.min_houses) continue;
+      let mx = 0, my = 0; for (const k of ks) { mx += hs.x[k] * q; my += hs.y[k] * q; } mx /= ks.length; my /= ks.length;
+      if (!HC.regions.includes(regionAt(heightIn(t, mx, my)))) continue;
+      let best = -1, bs = -Infinity;
+      for (const k of ks) { const sc = hs.size[k] * 4 - Math.hypot(hs.x[k] * q - mx, hs.y[k] * q - my); if (sc > bs) { bs = sc; best = k; } }
+      centre.set(best, HC.id);
+    }
+  }
+  const notCentre = (list) => (HC ? list.filter((k) => k.id !== HC.id) : list);
   if (HR && hs?.x?.length) for (let k = 0; k < hs.x.length; k++) {
     const x = hs.x[k] * q, y = hs.y[k] * q, foot = hs.size[k] * Math.SQRT1_2;
     if (!inLife(x, y)) continue;
     const c = clsIn(t, x, y), lc = HR.town_classes.includes(c) ? "town" : heightIn(t, x, y) >= HR.highland_m ? "highland" : HR.landcover;
-    let id = choose(kinds(env, HR.domain, HR.prefixes, ctxAt(x, y, lc)), hash(tz, k, 7, 1));
-    if (!id && lc !== HR.landcover) id = choose(kinds(env, HR.domain, HR.prefixes, ctxAt(x, y, HR.landcover)), hash(tz, k, 7, 2));
+    let id = centre.get(k) || choose(notCentre(kinds(env, HR.domain, HR.prefixes, ctxAt(x, y, lc))), hash(tz, k, 7, 1));
+    if (!id && lc !== HR.landcover) id = choose(notCentre(kinds(env, HR.domain, HR.prefixes, ctxAt(x, y, HR.landcover))), hash(tz, k, 7, 2));
     if (!id) continue;
     // the model inside its own footprint's circle (scaled down to it, up to 1.15), so it reaches no further than the
     // mapped building did; too small a footprint for the model keeps the plain box
@@ -233,16 +259,43 @@ export function planTile(t, env, { ms = Date.now(), phone = false, near = null }
     items.push({ id, model, x, y, z: standIn(t, x, y, d * sc), yaw: -(hs.angle[k] * Math.PI) / 256, s: [sc, sc, sc], cat: "land", r: d * sc, house: k, foot });
   }
 
+  // real3: village hedges (spawn.json hedge: lũy tre làng): along each side a cell of min_houses+ houses shares with a
+  // field cell, a line of bamboo clumps and village trees just inside the village, so the fields' horizon is a
+  // continuous tree line; gaps where a house, road or water is
+  const HG = R.hedge;
+  if (HG && hs?.x?.length) {
+    const nh = new Uint16Array(G * G);
+    for (let k = 0; k < hs.x.length; k++) nh[Math.min(G - 1, Math.floor((hs.y[k] * q) / cm)) * G + Math.min(G - 1, Math.floor((hs.x[k] * q) / cm))]++;
+    let n = 0;
+    const cap = phone ? HG.cap[1] : HG.cap[0];
+    for (let c = 0; c < G * G && n < cap; c++) {
+      if (nh[c] < HG.min_houses) continue;
+      const i = c % G, j = (c - i) / G;
+      for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const i2 = i + di, j2 = j + dj;
+        if (i2 < 0 || j2 < 0 || i2 >= G || j2 >= G || !HG.edge_classes.includes(t.cls[j2 * G + i2]) || nh[j2 * G + i2] >= HG.min_houses) continue;
+        const ex = (i + 0.5 + di * 0.5) * cm - di * HG.inset_m, ey = (j + 0.5 + dj * 0.5) * cm - dj * HG.inset_m, yaw = di ? 0 : Math.PI / 2;
+        for (let u = -cm / 2 + HG.step_m / 2; u < cm / 2; u += HG.step_m) {
+          const x = ex + (di ? 0 : u) + (hash(tz, c, u, 40) - 0.5) * 3, y = ey + (di ? u : 0) + (hash(tz, c, u, 41) - 0.5) * 3;
+          if (!inLife(x, y)) continue;
+          const id = choose(kinds(env, "flora", HG.prefixes, ctxAt(x, y, "village")), hash(tz, c, u, 42));
+          if (id && put(id, x, y, { yaw: yaw + hash(tz, c, u, 43) * 0.6, s3: [HG.scale, HG.scale, HG.scale] })) n++;
+        }
+      }
+    }
+  }
+
   // stands: one per 100 m cell near the player, by the cell's land use (landcover, a stand rule, its layout)
   const budget = phone ? BUDGET.phone : BUDGET.desk, cells = [];
-  for (let j = 0; j < G; j++) for (let i = 0; i < G; i++) if (inLife((i + 0.5) * cm, (j + 0.5) * cm) && R.stands.some((r) => r.classes.includes(t.cls[j * G + i]))) cells.push(j * G + i);
+  const stands = R.stands.filter((r) => !r.regions || r.regions.includes(vr)); // (real3: a stand may keep to its regions, vehmix's)
+  for (let j = 0; j < G; j++) for (let i = 0; i < G; i++) if (inLife((i + 0.5) * cm, (j + 0.5) * cm) && stands.some((r) => r.classes.includes(t.cls[j * G + i]))) cells.push(j * G + i);
   const perCell = cells.length ? budget / cells.length : 0;
   for (const c of cells) {
     const i = c % G, j = (c - i) / G, cls = t.cls[c], cx = (i + 0.5) * cm, cy = (j + 0.5) * cm, elev = heightIn(t, cx, cy);
     const lcs = (R.landcover[cls] || []).filter(([, , e]) => !e || (elev >= e[0] && elev < e[1]));
     const lcPick = choose(lcs.map(([id, w]) => ({ id, w })), hash(tz, c, 1, 3));
     // the cell's stand: an occasional one (share < 1) by its draw, else the first main one (share ≥ 1 first) with kinds here
-    const rules = R.stands.filter((r) => r.classes.includes(cls)), occ = rules.filter((r) => r.share != null && r.share < 1 && hash(tz, c, rules.indexOf(r), 4) < r.share);
+    const rules = stands.filter((r) => r.classes.includes(cls)), occ = rules.filter((r) => r.share != null && r.share < 1 && hash(tz, c, rules.indexOf(r), 4) < r.share);
     const order = [...occ, ...rules.filter((r) => r.share == null || r.share >= 1).sort((a, b) => (b.share ?? 1) - (a.share ?? 1))];
     let rule = null, list = [];
     for (const r of order) { list = kinds(env, r.domain, r.prefixes, ctxAt(cx, cy, r.landcover || lcPick)); if (list.length) { rule = r; break; } }
@@ -325,6 +378,11 @@ export function planTile(t, env, { ms = Date.now(), phone = false, near = null }
               if (id) put(id, x - uy * off, y + ux * off, { yaw: heading, cat: "road", r: 0.8, line: li, seg: i, f, dir: side_, off });
               continue;
             }
+            if (L.domain === "vessel") { // (real3: boats on a canal's water, along it, a little off its centre line)
+              const off = hw * 0.25 * side_, id = choose(kinds(env, "vessel", L.prefixes, ctxAt(x, y, L.landcover)), hash(li, i, k, 35));
+              if (id) put(id, x - uy * off, y + ux * off, { yaw: heading, cat: "water", z: Math.max(0, heightIn(t, x - uy * off, y + ux * off)) + 0.3 }); // (on the drawn water strip: stream.js LINE lifts rivers and canals 0.3 m)
+              continue;
+            }
             const off = (hw + (L.near === "canal" ? -1.5 : 3)) * side_, px = x - uy * off, py = y + ux * off;
             const list = kinds(env, L.domain, L.prefixes, ctxAt(px, py, L.landcover)), id = choose(list, hash(li, i, k, 32));
             if (id && put(id, px, py, { yaw: heading, cat: L.near === "canal" ? "air" : "land" }) && L.with && hash(li, i, k, 33) < L.with.p) {
@@ -404,7 +462,7 @@ export function planSea(env, mx, my, ms, { waterAt, range = 60 } = {}) {
   // fishing harbours
   for (const [hi, hb] of env.harbours.entries()) {
     if (!near(hb.x, hb.y) && !hb.lanes.some((L) => near(L.p[L.p.length - 2], L.p[L.p.length - 1]))) continue;
-    const H = R.harbour, n = H.boats[0] + Math.floor(hash(hi, 0, 50, 0) * (H.boats[1] - H.boats[0] + 1));
+    const H = R.harbour, n = hb.fleet != null ? Math.max(H.boats[0], hb.fleet) : H.boats[0] + Math.floor(hash(hi, 0, 50, 0) * (H.boats[1] - H.boats[0] + 1));
     for (let k = 0; k < n; k++) {
       const L = hb.lanes[k % Math.max(1, hb.lanes.length)], r = hash(hi, k, 51, 0);
       const out0 = H.out[0] + (H.out[1] - H.out[0]) * r, back0 = H.back[0] + (H.back[1] - H.back[0]) * r, trip = 3; // h at sea each way (illustrative)

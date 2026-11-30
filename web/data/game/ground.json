@@ -1,0 +1,259 @@
+{
+ "version": 1,
+ "about": "The role-play country ground's PBR layers (stream real3): CC0 photo-scanned materials blended per vertex by the country layer's land-use class (country.json classes) and the region's soil, drawn near the camera (fading into the far paint by `near_m`). Textures: tools/ground_textures.py → web/assets/game/tex/ground/. Illustrative surface over the measured land use, not mapped soils.",
+ "license": "Layer weights, soils and paints original to this repository (MIT); the layers' textures are CC0 1.0 (each layer's source)",
+ "sizes": {
+  "desk": 512,
+  "phone": 256
+ },
+ "near_m": {
+  "desk": [
+   260,
+   420
+  ],
+  "phone": [
+   120,
+   200
+  ]
+ },
+ "layers": [
+  {
+   "key": "soil",
+   "tile_m": 3.0,
+   "source": {
+    "site": "polyhaven",
+    "id": "farm_soil",
+    "url": "https://polyhaven.com/a/farm_soil",
+    "licence": "CC0 1.0"
+   },
+   "mean": [
+    0.0983,
+    0.0512,
+    0.0215
+   ],
+   "rough": 0.976
+  },
+  {
+   "key": "basalt",
+   "tile_m": 3.0,
+   "tint": [
+    1.25,
+    0.82,
+    0.62
+   ],
+   "source": {
+    "site": "polyhaven",
+    "id": "cracked_red_ground",
+    "url": "https://polyhaven.com/a/cracked_red_ground",
+    "licence": "CC0 1.0"
+   },
+   "mean": [
+    0.163,
+    0.0566,
+    0.0213
+   ],
+   "rough": 0.806
+  },
+  {
+   "key": "mud",
+   "tile_m": 2.5,
+   "source": {
+    "site": "polyhaven",
+    "id": "brown_mud",
+    "url": "https://polyhaven.com/a/brown_mud",
+    "licence": "CC0 1.0"
+   },
+   "mean": [
+    0.1147,
+    0.0958,
+    0.0733
+   ],
+   "rough": 0.965
+  },
+  {
+   "key": "sand",
+   "tile_m": 3.0,
+   "source": {
+    "site": "polyhaven",
+    "id": "coast_sand_01",
+    "url": "https://polyhaven.com/a/coast_sand_01",
+    "licence": "CC0 1.0"
+   },
+   "mean": [
+    0.2257,
+    0.1726,
+    0.1087
+   ],
+   "rough": 0.963
+  },
+  {
+   "key": "grass",
+   "tile_m": 2.0,
+   "source": {
+    "site": "ambientcg",
+    "id": "Grass004",
+    "url": "https://ambientcg.com/view?id=Grass004",
+    "licence": "CC0 1.0"
+   },
+   "mean": [
+    0.1252,
+    0.1596,
+    0.0336
+   ],
+   "rough": 0.263
+  },
+  {
+   "key": "asphalt",
+   "tile_m": 4.0,
+   "source": {
+    "site": "polyhaven",
+    "id": "asphalt_02",
+    "url": "https://polyhaven.com/a/asphalt_02",
+    "licence": "CC0 1.0"
+   },
+   "mean": [
+    0.1078,
+    0.1062,
+    0.0942
+   ],
+   "rough": 0.77
+  },
+  {
+   "key": "concrete",
+   "tile_m": 3.0,
+   "source": {
+    "site": "polyhaven",
+    "id": "brushed_concrete",
+    "url": "https://polyhaven.com/a/brushed_concrete",
+    "licence": "CC0 1.0"
+   },
+   "mean": [
+    0.1468,
+    0.1259,
+    0.0985
+   ],
+   "rough": 0.784
+  },
+  {
+   "key": "litter",
+   "tile_m": 3.0,
+   "tint": [
+    0.62,
+    0.66,
+    0.5
+   ],
+   "source": {
+    "site": "polyhaven",
+    "id": "forest_leaves_04",
+    "url": "https://polyhaven.com/a/forest_leaves_04",
+    "licence": "CC0 1.0"
+   },
+   "mean": [
+    0.1463,
+    0.0828,
+    0.0265
+   ],
+   "rough": 0.759
+  }
+ ],
+ "classes": {
+  "rule": "country.json class id → layer weights (normalised per class). `soil` is the region's soil (soils below).",
+  "2": {
+   "mud": 1
+  },
+  "3": {
+   "soil": 0.45,
+   "grass": 0.55
+  },
+  "4": {
+   "litter": 0.5,
+   "grass": 0.3,
+   "soil": 0.2
+  },
+  "5": {
+   "grass": 0.5,
+   "soil": 0.3,
+   "litter": 0.2
+  },
+  "6": {
+   "grass": 0.85,
+   "soil": 0.15
+  },
+  "7": {
+   "concrete": 0.45,
+   "soil": 0.35,
+   "grass": 0.2
+  },
+  "8": {
+   "concrete": 0.7,
+   "asphalt": 0.3
+  },
+  "9": {
+   "mud": 1
+  },
+  "10": {
+   "sand": 0.8,
+   "mud": 0.2
+  },
+  "11": {
+   "mud": 0.6,
+   "grass": 0.4
+  },
+  "12": {
+   "mud": 1
+  },
+  "13": {
+   "soil": 0.5,
+   "sand": 0.5
+  },
+  "14": {
+   "soil": 0.6,
+   "grass": 0.4
+  },
+  "15": {
+   "soil": 0.6,
+   "grass": 0.4
+  }
+ },
+ "water_classes": [
+  0,
+  1,
+  9
+ ],
+ "soils": {
+  "rule": "Which layer `soil` is, by vehmix.json region (its former_provinces: the nearest seat's region). Tây Nguyên's plateaus are mostly red basalt soils (ferralsols on basalt, about 1.36 million ha: Nguyễn Tử Siêm & Thái Phiên, Đất đồi núi Việt Nam, 1999; FAO soil map of Vietnam); the deltas' fields are alluvium (soil); elsewhere soil.",
+  "default": "soil",
+  "highlands": "basalt",
+  "south_east": "basalt"
+ },
+ "regions": {
+  "rule": "Per vehmix region: class rows that replace the general ones (same keys; `canopy` = how much of the class reads as tree canopy from afar, default 1 for forest classes 4, 5, 12, else 0). Tây Nguyên and the south-east: WorldCover's tree cover there is largely coffee, pepper and rubber in rows on red basalt soil, so the soil shows between the rows (illustrative shares). `rows` (optional): the region's tree-crop canopy is painted as rows `m` apart over bare soil of colour `soil` (ground.js).",
+  "highlands": {
+   "classes": {
+    "3": {
+     "soil": 0.65,
+     "grass": 0.35
+    },
+    "4": {
+     "soil": 0.75,
+     "grass": 0.25,
+     "canopy": 1
+    }
+   },
+   "rows": {
+    "m": 3.0,
+    "soil": "#7c4631",
+    "note": "Tây Nguyên's tree cover near the towns is mostly coffee (robusta, about 640,000 ha in the Central Highlands; GSO 2023) planted ~3 × 3 m: from afar rows of dark crowns over red basalt soil (illustrative paint; the forests of the ranges read the same here)"
+   }
+  },
+  "south_east": {
+   "classes": {
+    "4": {
+     "soil": 0.45,
+     "grass": 0.55,
+     "canopy": 0.5
+    }
+   }
+  }
+ }
+}

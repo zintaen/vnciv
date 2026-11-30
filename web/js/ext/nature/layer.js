@@ -8,8 +8,8 @@ import { lonLatToMap, mapToLonLat, hash01 } from "../../core/util.js";
 import { vnTimeText } from "../../core/clock.js";
 import { glowSprite } from "../flows/pulse.js";
 import { sheetReady, drawN, kindN } from "./sheet.js";
-import { clock, ramp, FIRE_AGES, fireAgeH, fireStyle, fireCells, LIGHT_RAMP, lightLevel, lightChange, pmBand, pmAt, worstMonths,
-  quakeR, quakeColor, reefDot } from "./plan.js";
+import { clock, ramp, FIRE_AGES, fireAgeH, fireStyle, fireCells, LIGHT_RAMP, lightLevel, pmBand, pmAt, worstMonths,
+  reefDot } from "./plan.js";
 
 const TAU = Math.PI * 2;
 const MID = 6, NEAR = 20; // hex radius css px (plan.js LAYERS: country < 6, region 6–20, near ≥ 20)
@@ -129,10 +129,8 @@ export function attach(app, on) {
     },
     hit(x, y) { const L = D.nature_lights, i = grid.cellAt(x, y); return L && i >= 0 && L.d.v2024[i] != null ? { i } : null; },
     tooltip({ i }) {
-      const d = D.nature_lights.d, a = d.v2014[i], b = d.v2024[i], ch = lightChange(a, b);
-      const CH = { new: "Newly lit since 2014", brighter: "Brighter than in 2014", dimmer: "Dimmer than in 2014", same: "About as bright as in 2014" };
-      return `<b>${esc(t("Night lights"))}</b><br>2024: ${esc(fixed(b, 1))} · 2014: ${esc(a == null ? "–" : fixed(a, 1))} ${esc(d.unit)}`
-        + (ch ? `<br>${esc(t(CH[ch]))}` : "") + `<br>${muted(esc(t("VIIRS, Earth Observation Group")))}`;
+      const d = D.nature_lights.d;
+      return `<b>${esc(t("Night lights"))}</b><br>2024: ${esc(fixed(d.v2024[i], 1))} ${esc(d.unit)}<br>${muted(esc(t("VIIRS, Earth Observation Group")))}`;
     },
   });
 
@@ -177,56 +175,6 @@ export function attach(app, on) {
     },
   });
 
-  // --- earthquakes in history ----------------------------------------------------------------------------------------
-  let quakeDrawn = [];
-  const quakeDoc = () => load("nature_quakes", (d) => ({ d, ev: d.events.map((e) => { const [x, y] = lonLatToMap(e[2], e[1]); return { e, x, y }; }).sort((a, b) => b.e[4] - a.e[4]) }));
-  const quakeRing = (ctx, x, y, r, mag) => {
-    ctx.strokeStyle = quakeColor(mag); ctx.globalAlpha = 0.9;
-    ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.stroke();
-    ctx.globalAlpha = 0.18; ctx.fillStyle = ctx.strokeStyle; ctx.fill(); ctx.globalAlpha = 1;
-  };
-  reg({
-    id: "nature-quakes", z: 68,
-    visible: () => on["nature-quakes"],
-    sig: () => `${!!D.nature_quakes}`,
-    draw(ctx, vp, _w, o) {
-      const Q = quakeDoc();
-      quakeDrawn = [];
-      if (!Q) return;
-      const s = o.s;
-      o.screen();
-      ctx.lineWidth = 2;
-      for (const it of [...Q.ev].reverse()) { // small first, the biggest rings on top
-        const r = quakeR(it.e[4]);
-        if (!inView(vp, it.x, it.y, r / s)) continue;
-        if (o.Rpx < NEAR) quakeRing(ctx, ...o.toScreen(it.x, it.y), r, it.e[4]); // (close in: the motion item draws them)
-        quakeDrawn.push({ ...it, rad: Math.max(r, 5) / s });
-      }
-      ctx.globalAlpha = 1;
-      if (o.Rpx >= 4) { // labels for M ≥ 6, biggest first, clear of other labels and icons
-        ctx.font = "600 11px system-ui, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.lineJoin = "round";
-        for (const it of Q.ev) {
-          if (it.e[4] < 6 || !inView(vp, it.x, it.y, 0)) continue;
-          const text = `M${fixed(it.e[4], 1)} · ${it.e[0].slice(0, 4)}`, [sx, sy0] = o.toScreen(it.x, it.y), sy = sy0 + quakeR(it.e[4]) + 8;
-          const tw = ctx.measureText(text).width, b = [sx - tw / 2 - 2, sy - 7, sx + tw / 2 + 2, sy + 7];
-          if (o.taken?.(...b)) continue;
-          if (o.claim && !o.claim(b[0] / s + vp.x0, b[1] / s + vp.y0, b[2] / s + vp.x0, b[3] / s + vp.y0)) continue;
-          o.label?.(...b);
-          ctx.strokeStyle = "rgba(255,248,230,.9)"; ctx.lineWidth = 3; ctx.strokeText(text, sx, sy);
-          ctx.fillStyle = "#4a1420"; ctx.fillText(text, sx, sy);
-        }
-      }
-      o.world();
-    },
-    hit: (x, y) => nearest(quakeDrawn, x, y, (it) => it.rad),
-    tooltip({ e }) {
-      const place = (lang === "vi" && e[9]) || e[6] || "";
-      const prov = e[8] ? w.raw.states.find((s) => s.abbr === e[8])?.name : null;
-      return `<b>${esc(t("Earthquake M{m}", { m: fixed(e[4], 1) }))}</b> (${esc(e[5])}) · ${esc(e[0])}<br>${esc(t("Depth {n} km", { n: int(e[3]) }))}`
-        + (place ? `<br>${esc(place)}` : "") + (prov ? `<br>${esc(prov)}` : "") + `<br>${muted("USGS ComCat")}`;
-    },
-  });
-
   // --- coral reefs and seagrass ---------------------------------------------------------------------------------------
   let reefDrawn = [];
   const reefDoc = () => load("nature_reefs", (d) => {
@@ -263,7 +211,7 @@ export function attach(app, on) {
         + `<br>${muted(esc(t("Allen Coral Atlas, shallow water only")))}`;
     },
   });
-  // --- close in (hex radius >= NEAR): fire marks and quake rings above ext/land's fields (motion z 40). Never animates
+  // --- close in (hex radius >= NEAR): fire marks above ext/land's fields (motion z 40). Never animates
   // (active() false): it only paints on the frames the map draws anyway.
   app.motion?.register({
     id: "nature", z: 95, active: () => false,
@@ -271,13 +219,6 @@ export function attach(app, on) {
       const s = cam.scale;
       if (R * s < NEAR) return;
       const v = cam.view(), px = 1 / s;
-      if (on["nature-quakes"] && D.nature_quakes) {
-        ctx.lineWidth = 2 * px;
-        for (const it of D.nature_quakes.ev) {
-          const r = quakeR(it.e[4]) * px;
-          if (inView(v, it.x, it.y, r)) quakeRing(ctx, it.x, it.y, r, it.e[4]);
-        }
-      }
       if (on["nature-fires"] && D.nature_fires) fireMarks(ctx, v, px, true, f.claim && ((x0, y0, x1, y1) => f.claim(x0, y0, x1, y1, f.PRIORITY.icon)));
     },
   });

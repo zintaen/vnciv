@@ -15,6 +15,7 @@ import { Minimap } from "./ui/minimap.js";
 import { icon } from "./ui/icon.js";
 import { initSearch, norm as normName } from "./app/search.js";
 import { createEmitter, createHashState, createModes, createUi, createMapToggles, PHONE_QUERY } from "./app/api.js";
+import { KEEP } from "./app/mapitems.js";
 import { createSheets } from "./app/sheet.js";
 import { createLayout, PANEL_OVER_DOCK_W } from "./app/layout.js";
 import { parseHash } from "./app/urlstate.js";
@@ -1336,23 +1337,16 @@ async function main() {
   for (const id of ["lens-dock", "minimap-wrap"]) layout.add({ id, el: byId(id), kind: "fixed" });
   layout.add({ id: "attrib-mini", el: byId("attrib-mini"), kind: "ambient", priority: 9 }); // (out of sight under a full sheet)
 
-  // The map is "now" (the 34 provinces): the 29 seats of former provinces merged into a province of another name keep their
-  // banners, tagged "(former province)": their figures are the former province's (Anh, 2026-11-29). Rule: the city's
-  // former province is not its province's name, and that province was made of several (a rename such as Thừa Thiên
-  // Huế → Huế is not a merger). Swapped in for the draw only (the screen and the share image alike).
-  const formerSeats = new Set(cities.filter((c) => {
+  // The map is "now" (the 34 provinces): the 29 seats of former provinces merged into a province of another name keep a
+  // plate with their name only (owner, 2026-11-30: the 34-province frame, no "(tỉnh cũ)" on the map; their figures were
+  // the former province's; the old names stay searchable). Rule: the city's former province is not its province's name,
+  // and that province was made of several (a rename such as Thừa Thiên Huế → Huế is not a merger).
+  state.bannerNameOnly = new Set(cities.filter((c) => {
     const st = states?.find((s) => s.abbr === c.states?.[0]);
     return c.province_old && st && c.province_old !== st.name && (st.former || []).length > 1;
   }));
-  const formerTag = t("(former province)");
   function drawYearBanners(c, camera, st, rectsOnly = false) {
-    const named = [];
-    for (const city of formerSeats) { named.push([city, city.name]); city.name = `${city.name} ${formerTag}`; }
-    try {
-      return drawBanners(c, camera, w, st, nation.yields, nation, rectsOnly);
-    } finally {
-      for (const [city, v] of named) city.name = v;
-    }
+    return drawBanners(c, camera, w, st, nation.yields, nation, rectsOnly);
   }
 
   // Renders the current view (minus panels) into an offscreen canvas for the share image.
@@ -1571,6 +1565,18 @@ async function main() {
   ui.addMapToggle = mapToggles.add;
   ui.mapToggles = mapToggles.list;
   ui.setMapToggle = mapToggles.set;
+  ui.setMapItem = mapToggles.setItem; // a whole item of "Show on the map" (app/mapitems.js)
+  ui.mapItems = mapToggles.items;
+  ui.onMapToggles = mapToggles.onList; // fn() on any switch or list change → unsubscribe (the Lúc này chip, the banners)
+  // state.mapDetail, how much the map says (owner, 2026-11-30), from its layers: 0 with Clean's only, 1 once a Lively layer
+  // is on, 2 once an Everything one is. City banners: the name / the name and the population / every figure (growth, the
+  // yield row, the specialty); dense dashed routes (wildlife migrations) only at 2, else on hover.
+  const mapDetailNow = () => {
+    const on = mapToggles.items().filter((it) => it.on && !KEEP.includes(it.id));
+    return on.some((it) => it.tier === "everything") ? 2 : on.some((it) => it.tier === "lively") ? 1 : 0;
+  };
+  state.mapDetail = 1; // (the default map is Lively)
+  mapToggles.onList(() => { const lv = mapDetailNow(); if (lv !== state.mapDetail) { state.mapDetail = lv; requestDraw(); } });
   ui.mapPreset = mapToggles.preset;
   ui.applyPreset = mapToggles.applyPreset; // "clean" | "lively" | "everything" (app/api.js PRESETS) → bool
   // Power plants (id "resources") are a switch in the Layers menu (the R key and old links still go through the hidden button).

@@ -34,12 +34,30 @@ How the subsets were made: [FONTS.txt](web/fonts/FONTS.txt).
 
 ## 3D models, characters, textures and art
 
-No third-party meshes, motion data or textures are used. The role-play kit (`web/assets/game/*.glb.gz`), the rigged
+No third-party meshes or motion data are used. The only third-party textures are the CC0 ground materials below (also the source of the city's `asphalt_*` and `grass_*` detail maps in `web/assets/game/tex/`, made by `tools/game_textures.py --cc0`). The role-play kit (`web/assets/game/*.glb.gz`), the rigged
 characters and drivable vehicles, and the PBR textures (`web/assets/game/tex/`) are original, made in code by
 `tools/blender/*.py` and `tools/game_textures.py`, and are covered by the repository's MIT licence; see
 [ASSETS.md](web/assets/game/ASSETS.md) and [CHARS.md](web/assets/game/chars/CHARS.md). The 2D map art and sprites are
 drawn in code or rendered from those models. A future CC0 or CC BY asset gets a row in ASSETS.md and its licence text in
 [web/assets/game/LICENSES/](web/assets/game/LICENSES/README.txt).
+
+### CC0 ground materials (`web/assets/game/tex/ground/`)
+
+The role-play country ground's PBR layers (stream real3) are photo-scanned materials released under
+[CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) (no attribution required, credited anyway). They are
+resized to 512 and 256 px, tinted where `web/data/game/ground.json` says so (red basalt, leaf litter), packed into
+layer strips and re-encoded as WebP by `tools/ground_textures.py`. Retrieved 2026-11-30.
+
+| Layer | Material | Author / site | Licence |
+|---|---|---|---|
+| soil | [farm_soil](https://polyhaven.com/a/farm_soil) | Poly Haven | CC0 1.0 |
+| basalt | [cracked_red_ground](https://polyhaven.com/a/cracked_red_ground) (tinted redder) | Poly Haven | CC0 1.0 |
+| mud | [brown_mud](https://polyhaven.com/a/brown_mud) | Poly Haven | CC0 1.0 |
+| sand | [coast_sand_01](https://polyhaven.com/a/coast_sand_01) | Poly Haven | CC0 1.0 |
+| grass | [Grass004](https://ambientcg.com/view?id=Grass004) | ambientCG (Lennart Demes) | CC0 1.0 |
+| asphalt | [asphalt_02](https://polyhaven.com/a/asphalt_02) | Poly Haven | CC0 1.0 |
+| concrete | [brushed_concrete](https://polyhaven.com/a/brushed_concrete) | Poly Haven | CC0 1.0 |
+| litter | [forest_leaves_04](https://polyhaven.com/a/forest_leaves_04) (tinted darker, greener) | Poly Haven | CC0 1.0 |
 
 The CyberSkill name and logo (`web/img/brand/`) and the donation QR code (`web/assets/donate-momo.png`) identify the
 studio and the author of the live site; a fork that runs its own site should replace them.

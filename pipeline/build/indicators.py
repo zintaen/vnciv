@@ -13,7 +13,9 @@ and the province frame and data year of every lens in lenses.json.
 * Lenses (lenses.json, rewritten in place: this runs after every ext_* builder): a lens painted by the 63 former
   provinces is repainted on the 34 by its rule in pipeline/agg.json (`published`: NSO's 34-province table; else the
   former provinces combined by `agg`, marked modelled; `none`: kept on the 63). Every lens gets `data_year` and, for
-  terrain and climate normals, `timeless` (pipeline/freshness.json); lenses.json gets `freshness`.
+  terrain and climate normals, `timeless` (pipeline/freshness.json); lenses.json gets `freshness`, and its groups,
+  group of each lens and a few names from GROUPS / GROUP_OF / RENAME below (osm_schools is dropped: see DROP).
+* coverage: how much of a layer OpenStreetMap maps per province (schools), shown in the data hub's Sources tab.
 """
 from __future__ import annotations
 
@@ -60,6 +62,45 @@ RULES = {
     "lenses": "A map theme without a yearly series: the 34 provinces' figure (each hex of a province holds it), the mean "
               "of the province's 5 km hexes for a per-hex theme, or the former province's figure on the 63.",
 }
+
+# The theme groups, in order, and the lenses that move or change name: applied to lenses.json after every ext_* builder
+# (the builders' own group ids and names agree with this, so a full rebuild gives the same file).
+GROUPS = [{"id": "people", "name": "People"}, {"id": "economy", "name": "Economy"},
+          {"id": "living", "name": "Daily life"}, {"id": "education", "name": "Education & health"},
+          {"id": "land", "name": "Land & terrain"}, {"id": "environment", "name": "Environment & hazards"},
+          {"id": "agriculture", "name": "Agriculture & fisheries"}, {"id": "culture", "name": "Culture & tourism"}]
+GROUP_OF = {"doctors": "education", "fishery_production": "agriculture", "tourism_travel_turnover": "culture",
+            "disasters": "environment", "disaster_deaths": "environment", "forest_loss": "environment"}
+RENAME = {"growth": "Population growth", "growth_2026": "GRDP growth, 9 months 2026 (est.)",
+          "forest": "Forest (WorldCover satellite)", "forest_loss": "Forest lost since 2001",
+          # the yearly statistics, named apart from the live feeds of the "Lúc này" chip (owner, 2026-11-30)
+          "pm25": "PM2.5, annual average", "temperature": "Average annual temperature", "rainfall": "Average annual rainfall"}
+# OpenStreetMap's school count measures how well schools are mapped, not how many there are: shown as data coverage
+# in the data hub's Sources tab (indicators.json `coverage`), not as a theme.
+DROP = {"osm_schools"}
+
+
+def regroup(L):
+    L["groups"] = GROUPS
+    L["lenses"] = [l for l in L["lenses"] if l["id"] not in DROP]
+    order = {g["id"]: k for k, g in enumerate(GROUPS)}
+    for l in L["lenses"]:
+        l["group"] = GROUP_OF.get(l["id"], l["group"])
+        l["name"] = RENAME.get(l["id"], l["name"])
+        assert l["group"] in order, (l["id"], l["group"])
+    L["lenses"].sort(key=lambda l: order[l["group"]])  # stable: each group keeps its own order
+
+
+def osm_coverage():
+    """{osm_schools: {source, year, rule, values: {abbr: schools mapped}}}: the communes' OpenStreetMap school counts
+    (web/data/communes.json) summed by province."""
+    C = load_web("communes.json")
+    by = Counter()
+    for c in C["communes"]:
+        by[c["p"]] += c.get("osm_schools") or 0
+    meta = C["osm"]["layers"]["schools"]
+    return {"osm_schools": {"source": C["osm"]["source"], "year": meta["retrieved"][:4], "rule": C["osm"]["rule"],
+                            "total": meta["mapped_in_vietnam"], "values": dict(sorted(by.items()))}}
 
 
 # Definition breaks inside a series, from the footnotes of the cited tables (shown with the series).
@@ -461,6 +502,7 @@ def build():
     storms_last = max(s["season"] for s in storms.values())
 
     L = load_web("lenses.json")
+    regroup(L)
     report = frame_lenses(L, W, mem, W8, fx, storms_last)
     write_web("lenses.json", L)
 
@@ -469,7 +511,7 @@ def build():
     assert not set(series) & set(lenses), set(series) & set(lenses)
     write_web("indicators.json", {
         "version": 1, "sources": ["nso_yearbook", "pci", "customs_province_trade"], "frame": "34", "rules": RULES,
-        "regions": regs, "indicators": {**series, **lenses},
+        "regions": regs, "indicators": {**series, **lenses}, "coverage": osm_coverage(),
     })
     agg = Counter(v["frame"] if not v["aggregated"] else "aggregated" for v in series.values())
     print(f"    {len(series)} series ({dict(agg)}), {len(lenses)} lens themes; lenses framed: "

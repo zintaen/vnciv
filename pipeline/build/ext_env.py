@@ -21,7 +21,7 @@ from .common import World
 from .lenses import RAMPS, pctl
 
 HEX_AREA_KM2 = 3 * math.sqrt(3) / 2 * HEX_KM ** 2
-GROUP = {"id": "environment", "name": "Environment & climate"}
+GROUP = {"id": "environment", "name": "Environment & hazards"}
 CL_BOX = (95.0, 4.5, 121.0, 26.0)  # lon0, lat0, lon1, lat1: the map window
 CL_VARS = {"bio1": "bio01", "bio5": "bio05", "bio6": "bio06", "bio12": "bio12"}
 GFC_TILES = {"30N_100E": (20.0, 23.5), "20N_100E": (10.0, 20.0), "10N_100E": (8.0, 10.0)}  # lat window per tile
@@ -328,7 +328,7 @@ def build():
              "1981–2010", "Average daily maximum temperature of the warmest month (CHELSA BIO5). " + CL, cv["bio5"]),
         lens("cold_month", "Coldest-month lows", "❄️", "l-snow", "°C", "float", "bachelors", "neutral", "chelsa",
              "1981–2010", "Average daily minimum temperature of the coldest month (CHELSA BIO6). " + CL, cv["bio6"]),
-        lens("forest_loss", "Forest loss since 2001", "🪓", "l-forest", "share of the 2000 forest lost", "pct",
+        lens("forest_loss", "Forest lost since 2001", "🪓", "l-forest", "share of the 2000 forest lost", "pct",
              "poverty", "bad", "hansen_gfc", "2001–2025",
              f"Share of the hex's year-2000 forest (tree canopy ≥ {CANOPY_MIN}%) with stand-replacing loss in "
              f"2001–2025 (Hansen Global Forest Change v1.13, Landsat). Hexes with under {FOREST_MIN_KM2:g} km² of "

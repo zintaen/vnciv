@@ -15,9 +15,10 @@ import { wear } from "./look/shade.js";
 import { buildings, polygons, ribbons, hex3, MAT, roadIndex, oldFabric, inside, heightGrid, zebras, zebraSpots, markings, offsetRow, topOf } from "./geom.js";
 import { postChain } from "./post.js";
 import { createRain } from "./rain.js";
+import { setSky as groundSky } from "./ground.js";
 import { deckLift, densify, hidden, footprint, LM_PREFETCH } from "./landmarks.js";
 import { LM_NIGHT, modelMesh, modelExtras, shapeMesh, lightTick } from "./lmdraw.js";
-import { getAsset, kitMaterial, kitPatch, kitPlaces, lodEntry, lodFull, lodPatch, kitInfo, packOf, loadPack, needLevel, levelDone, onLevels } from "./assets.js"; // the GLB kit (G1.5 assets stream); every use keeps a procedural fallback
+import { getAsset, kitMaterial, kitPatch, kitPlaces, lodEntry, lodFull, lodPatch, kitInfo, packOf, loadPack, needLevel, levelDone, onLevels, WIND, dress, lodRest } from "./assets.js"; // the GLB kit (G1.5 assets stream); every use keeps a procedural fallback
 import { rng, pathOf, planVehicles, roadEnds, vehicleAt, animalAt, STROLL, heightAt, decodeLook, LOOK, along, blocker, lookTags } from "./logic.js";
 import { VEH, PAL, SHIRTS, mixFor, pick, agentPaint } from "../street/mix.js";
 
@@ -44,7 +45,7 @@ function lodObject(name) {
   const e = lodEntry(name), a = getAsset(name);
   if (!e) return new Mesh(a.geometry, a.material);
   const g = new Group();
-  const parts = e.lods.map((l) => { const x = l.level ? getAsset(`${name}@${l.level}`) : a, m = new Mesh(x.geometry, x.material); m.castShadow = m.receiveShadow = true; m.userData.level = l.level; g.add(m); return m; });
+  const parts = e.lods.map((l) => { const x = l.level ? getAsset(`${name}@${l.level}`) : a, m = new Mesh(x.geometry, x.material); dress(m); m.castShadow = m.receiveShadow = true; m.userData.level = l.level; g.add(m); return m; });
   g.userData.lod = { e, parts, key: "" };
   return g;
 }
@@ -1055,7 +1056,7 @@ export async function buildWorld(C, opts) {
       const tn = tt.model || TREEK[tt.k]; // (divlife: a regional tree of the catalog for this tile, setLifeKinds)
       const a = !tt.near && needLevel(tn, 1) && (getAsset(`${tn}@1`) || getAsset(tn)); // (LOD1: these tiles reach ~240 m, past LOD0's band; fetched for them, kitLife runs again when it lands)
       if (!a) continue;
-      const f = tt.far, m = new InstancedMesh(a.geometry, tmat, f.count);
+      const f = tt.far, m = new InstancedMesh(a.geometry, tmat, f.count); dress(m); // (a kit plant: wind, leaf cards and their shadows on tmat)
       m.instanceMatrix.array.set(f.instanceMatrix.array);
       if (f.instanceColor) m.instanceColor = f.instanceColor.clone();
       m.castShadow = true; m.computeBoundingSphere(); m.visible = false; tt.near = m; tt.nearModel = tn; scene.add(m);
@@ -1238,6 +1239,7 @@ export async function buildWorld(C, opts) {
     if (pools) { pools.visible = night > 0.05; pools.material.opacity = night * 0.85; }
     NIGHT.uLamps.value = night; LM_NIGHT.value = night;
     water.sky.value.copy(hor); water.skyTop.value.copy(top); water.refl.value.set(el < 0 ? "#141a20" : "#3d5a3c"); water.sun.value.copy(sunDir); water.sunC.value.copy(sun.color).multiplyScalar(el < 0 ? 0.3 : 1); water.glow.value = night;
+    groundSky(top, hor, sunDir, water.sunC.value, night); // (real3: the country's paddies and ponds mirror this sky)
     water.deep.value.set(el < 0 ? "#0c2433" : "#2a6f8f"); water.shallow.value.set(el < 0 ? "#173f48" : "#5fae9f");
     renderer.toneMappingExposure = 1.0 + night * 0.45;
     chain?.setNight(night);
@@ -1398,6 +1400,8 @@ export async function buildWorld(C, opts) {
   }
   /** Draw a frame; focus = the camera's distance to the player (the tilt-shift's sharp zone). */
   function draw(focus = 16) {
+    WIND.uWindTime.value = performance.now() / 1000; // (the plants' sway: assets.js WIND)
+    lodRest(camera); // (the LOD dither settles while the camera rests)
     kbucket(); tbucket(); tilesLod();
     if (lodObjs.length || lms.length) {
       const fovY = (camera.fov * Math.PI) / 180, viewH = renderer.domElement.clientHeight || 900;

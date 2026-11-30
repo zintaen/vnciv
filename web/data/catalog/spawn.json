@@ -848,22 +848,6 @@
     "cap": 20
    },
    {
-    "id": "terrace",
-    "classes": [
-     3,
-     6
-    ],
-    "domain": "structure",
-    "prefixes": [
-     "structure.landform.terrace_slope"
-    ],
-    "layout": "grid",
-    "block_m": 90,
-    "gap_m": 2,
-    "cap": 4,
-    "share": 1.5
-   },
-   {
     "id": "forest",
     "classes": [
      4,
@@ -876,8 +860,9 @@
     ],
     "layout": "scatter",
     "cover": 1,
-    "cap": 26,
-    "landcover": "forest"
+    "cap": 60,
+    "landcover": "forest",
+    "note": "real3: up to 60 per 100 m cell (the tile's kit budget, countrylife.js BUDGET, caps it); forest_* clusters stand for several trees each"
    },
    {
     "id": "plantation",
@@ -960,6 +945,58 @@
     "cover": 1,
     "cap": 30,
     "share": 2
+   },
+   {
+    "id": "plantation_highlands",
+    "regions": [
+     "highlands"
+    ],
+    "classes": [
+     3,
+     4,
+     5
+    ],
+    "domain": "flora",
+    "prefixes": [
+     "flora.crop.coffee_shrub",
+     "flora.crop.crop_pepper",
+     "flora.crop.rubber_tree_row"
+    ],
+    "layout": "rows",
+    "plot_m": 10,
+    "ymax": 1.3,
+    "block_m": 84,
+    "gap_m": 2.2,
+    "cap": 40,
+    "share": 0.7,
+    "landcover": "highland",
+    "note": "real3, illustrative: perennial plantations (coffee in rows, pepper on poles, rubber) are most of Tây Nguyên's farmland and much of what WorldCover classes tree cover there; the share is not measured."
+   },
+   {
+    "id": "orchard_mekong",
+    "regions": [
+     "mekong"
+    ],
+    "classes": [
+     3,
+     4,
+     15
+    ],
+    "domain": "flora",
+    "prefixes": [
+     "flora.crop.crop_fruit_orchard",
+     "flora.crop.crop_fruit_orchard_red",
+     "flora.crop.crop_fruit_orchard_yellow",
+     "flora.tree.palm_coconut",
+     "flora.crop.banana_plant"
+    ],
+    "layout": "grid",
+    "block_m": 80,
+    "gap_m": 2,
+    "cap": 30,
+    "share": 0.6,
+    "landcover": "village",
+    "note": "real3, illustrative: the delta's raised garden beds (miệt vườn: fruit trees, coconut, banana) between the canals; share not measured."
    }
   ],
   "houses": {
@@ -972,7 +1009,16 @@
     7,
     8
    ],
-   "highland_m": 300
+   "highland_m": 300,
+   "centre": {
+    "id": "building.house.rong",
+    "regions": [
+     "highlands"
+    ],
+    "cell_m": 400,
+    "min_houses": 8,
+    "note": "nhà rông: one communal house per Tây Nguyên village (Ba Na, Xơ Đăng, Gia Rai: the village's tallest roof, at its middle); illustrative: one per 400 m square of 8+ houses"
+   }
   },
   "yard": {
    "domain": "flora",
@@ -981,7 +1027,28 @@
     "flora.crop.banana_plant"
    ],
    "landcover": "village",
-   "per_house": 0.6
+   "per_house": 1.6,
+   "note": "real3: about 1.6 trees or banana plants per house (illustrative): the villages' bamboo and fruit-tree clumps make the delta's horizon a continuous tree line"
+  },
+  "hedge": {
+   "prefixes": [
+    "flora.tree.bamboo_clump",
+    "flora.tree.bamboo_grove",
+    "flora.tree"
+   ],
+   "min_houses": 3,
+   "edge_classes": [
+    2,
+    3
+   ],
+   "inset_m": 6,
+   "step_m": 11,
+   "scale": 0.9,
+   "cap": [
+    3000,
+    300
+   ],
+   "note": "lũy tre làng: the bamboo and trees round a village where it meets its fields (Red River villages are ringed by bamboo hedges; Mekong hamlets by fruit and coconut trees: the catalog's regions pick); illustrative spacing"
   },
   "life": [
    {
@@ -1081,6 +1148,18 @@
     }
    },
    {
+    "id": "canal_boats",
+    "near": "canal",
+    "domain": "vessel",
+    "prefixes": [
+     "vessel.passenger.xuong",
+     "vessel.fishing.ghe"
+    ],
+    "landcover": "river",
+    "per_km": 3,
+    "note": "real3, illustrative: xuồng and ghe moored or paddled along the canals (the catalog's regions keep them to the Mekong and the south-east); density not measured."
+   },
+   {
     "id": "yard",
     "near": "house",
     "domain": "animal",
@@ -1157,7 +1236,13 @@
     "back": [
      4,
      7
-    ]
+    ],
+    "fleet": {
+     "radius_km": 30,
+     "hours_per_boat": 1500,
+     "max": 40,
+     "note": "moored boats per harbour: the Global Fishing Watch 2024 hours of the 0.1° cells within 30 km, each cell to its nearest harbour, a boat per 1,500 h (AIS-tracked effort only: small boats without AIS are not counted, so boats[0] stays the floor; illustrative scale)"
+    }
    },
    "ground": {
     "domain": "vessel",
@@ -1215,6 +1300,204 @@
     "min_w": 24
    }
   },
-  "mountains_m": 150
+  "mountains_m": 150,
+  "cover": {
+   "rule": "Ground cover near the camera (real3, web/js/ext/game/cover.js): plants instanced on the country layer's ground by its land-use class (country.json classes), the rice stage (core/clock.js riceStage) and the slope. `grid` kinds tile a field edge to edge on a grid of grid_m (rice patches, rows along x), within radius_m; `scatter` kinds are hashed points per cell_m² cell kept with probability density, thinning to nothing at radius_m. Deterministic (hash of the world cell): the same ground gives the same plants. Illustrative density, not counted plants. The slopes' terraces are stepped ground near the player (the `terrace` kind's `steps`), the ground's painted contour bands beyond, plus the `terrace` cover (rice by stage on class 3 slopes in the north); the stepped terrace_slope kit model is no longer stood on the country layer (it read as a ziggurat).",
+   "radius_m": {
+    "desk": 30,
+    "phone": 14
+   },
+   "lod1_m": 12,
+   "kinds": [
+    {
+     "id": "paddy",
+     "layout": "grid",
+     "grid_m": 2,
+     "classes": [
+      2
+     ],
+     "by_stage": {
+      "plant": [
+       [
+        "flora.cover.rice_flooded",
+        1
+       ]
+      ],
+      "grow": [
+       [
+        "flora.cover.rice_young",
+        0.3
+       ],
+       [
+        "flora.cover.rice_green",
+        0.7
+       ]
+      ],
+      "ripe": [
+       [
+        "flora.cover.rice_ripe",
+        1
+       ]
+      ],
+      "harvest": [
+       [
+        "flora.cover.rice_ripe",
+        0.5
+       ],
+       [
+        "flora.cover.rice_stubble",
+        0.5
+       ]
+      ],
+      "fallow": [
+       [
+        "flora.cover.rice_stubble",
+        0.6
+       ],
+       [
+        "flora.cover.grass_tuft",
+        0.4
+       ]
+      ]
+     }
+    },
+    {
+     "id": "terrace",
+     "layout": "grid",
+     "grid_m": 2,
+     "classes": [
+      3
+     ],
+     "slope_min": 0.06,
+     "regions": [
+      "north_mountains"
+     ],
+     "by_stage": {
+      "plant": [
+       [
+        "flora.cover.rice_flooded",
+        1
+       ]
+      ],
+      "grow": [
+       [
+        "flora.cover.rice_green",
+        1
+       ]
+      ],
+      "ripe": [
+       [
+        "flora.cover.rice_ripe",
+        1
+       ]
+      ],
+      "harvest": [
+       [
+        "flora.cover.rice_ripe",
+        0.5
+       ],
+       [
+        "flora.cover.rice_stubble",
+        0.5
+       ]
+      ],
+      "fallow": [
+       [
+        "flora.cover.rice_stubble",
+        1
+       ]
+      ]
+     },
+     "steps": {
+      "step_m": 1.6,
+      "radius_m": {
+       "desk": 90,
+       "phone": 40
+      },
+      "grid_m": {
+       "desk": 1,
+       "phone": 2
+      },
+      "note": "real3: the terraces as ground near the player (cover.js terraceDz): treads to the next 1.6 m contour, risers between; illustrative height (Hoàng Su Phì / Mù Cang Chải terraces are ~1–2 m)"
+     }
+    },
+    {
+     "id": "grass",
+     "layout": "scatter",
+     "cell_m": 1.2,
+     "density": 0.8,
+     "radius_m": {
+      "desk": 45,
+      "phone": 20
+     },
+     "classes": [
+      3,
+      5,
+      6,
+      13,
+      14,
+      15
+     ],
+     "pick": [
+      [
+       "flora.cover.grass_tuft",
+       0.75
+      ],
+      [
+       "flora.cover.weed_clump",
+       0.25
+      ]
+     ]
+    },
+    {
+     "id": "forest_floor",
+     "layout": "scatter",
+     "cell_m": 1.6,
+     "density": 0.45,
+     "radius_m": {
+      "desk": 35,
+      "phone": 16
+     },
+     "classes": [
+      4,
+      12
+     ],
+     "pick": [
+      [
+       "flora.cover.weed_clump",
+       0.6
+      ],
+      [
+       "flora.cover.grass_tuft",
+       0.4
+      ]
+     ]
+    },
+    {
+     "id": "wet_edge",
+     "layout": "scatter",
+     "cell_m": 1.5,
+     "density": 0.5,
+     "radius_m": {
+      "desk": 40,
+      "phone": 18
+     },
+     "classes": [
+      11,
+      9
+     ],
+     "pick": [
+      [
+       "flora.cover.reed_clump",
+       0.6
+      ],
+      [
+       "flora.cover.grass_tuft",
+       0.4
+      ]
+     ]
+    }
+   ]
+  }
  }
 }

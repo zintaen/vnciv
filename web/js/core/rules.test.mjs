@@ -34,11 +34,6 @@ for (const a of road) {
   const ex = R.onLane(a, "highway");
   assert.equal(ex, ["car", "bus", "truck"].includes(a.class), `${a.id} expressway ${ex}`);
 }
-// scaleContinuity: sizes that follow the zoom (or hold, capped) pass; a step after the zoom stopped fails
-const zoom = [1, 1.1, 1.25, 1.4, 1.4, 1.4];
-assert.equal(R.scaleContinuity(zoom.map((s) => ({ s, sizes: { a: 10 * s, b: 8 } }))).length, 0);
-const lag = zoom.map((s, i) => ({ s, sizes: { a: 10 * (i < 4 ? Math.min(s, 1.25) : 1.4) } })); // held during the gesture, snaps after it
-assert.deepEqual(R.scaleContinuity(lag).map((v) => v.why), ["step at rest"]);
 // per-entity rules (one list, one check): a crop plot on a road, a buffalo in water, a boat ashore, a floating tree
 assert.equal(R.RULES.length, 9); // (+ onSidewalk, natureKnown: the street tiles' things, osmfull)
 assert.deepEqual(R.check({ id: "flora.crop.rice_paddy_patch_green", cat: "land", road: 0.1, wet: false, house: 0, ground: 0.02 }), []);
@@ -72,4 +67,17 @@ assert.deepEqual(rulesOf(["broad", 0, 9, 0, undefined]), ["natureKnown"]);
 assert.ok(R.RULES.includes(R.onSidewalk) && R.RULES.includes(R.natureKnown), "one rule list");
 const pc = R.pointChecks([[0, 0, 0.3, "tree"], [0, 5, 0.3, "tree"]], sp);
 assert.equal(pc.road, 1);
+// noStacked: two houses on one spot (one group), a house and a buffalo there are fine
+assert.deepEqual(R.noStacked([{ x: 0, y: 0, g: "building" }, { x: 1, y: 0, g: "building" }, { x: 1, y: 0, g: "animal" }, { x: 30, y: 0, g: "building" }], 4).map((v) => [v.a, v.b]), [[0, 1]]);
+// scaleContinuity: sizes that follow the zoom (or hold, capped) pass; a step after the zoom stopped fails
+const zoom = [1, 1.1, 1.25, 1.4, 1.4, 1.4];
+assert.equal(R.scaleContinuity(zoom.map((s) => ({ s, sizes: { a: 10 * s, b: 8 } }))).length, 0);
+const lag = zoom.map((s, i) => ({ s, sizes: { a: 10 * (i < 4 ? Math.min(s, 1.25) : 1.4) } })); // held during the gesture, snaps after it
+assert.deepEqual(R.scaleContinuity(lag).map((v) => v.why), ["step at rest"]);
+// countKept: a gesture whose frames draw what the view at rest draws passes; one that hides figures fails
+const still = [{ s: 1, n: 100 }, { s: 1.2, n: 150 }, { s: 1.4, n: 200 }];
+assert.equal(R.countKept([{ s: 1, n: 98 }, { s: 1.19, n: 152 }, { s: 1.41, n: 197 }], still).length, 0);
+assert.deepEqual(R.countKept([{ s: 1, n: 99 }, { s: 1.2, n: 20 }, { s: 1.4, n: 0 }], still).map((f) => f.i), [1, 2]);
+// vehicleFitsLane: a car within 0.8 of its lane passes, one wider fails; a free figure (no carrier) is not judged
+assert.deepEqual(R.vehicleFitsLane([{ w: 3, carrier: 4 }, { w: 3.5, carrier: 4 }, { w: 9, carrier: null }]).map((m) => m.w), [3.5]);
 console.log("rules ok");

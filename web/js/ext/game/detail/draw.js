@@ -17,6 +17,7 @@ import { buildings as geomBuildings, ribbons, markings, MAT, roadIndex } from ".
 import { pathOf, along, lookTags, blocker } from "../logic.js";
 import * as D from "./tiles.js";
 import { DET, MAXR, setMaskFrame } from "./mask.js";
+import { dress, getAsset, needLevel, lodFull } from "../assets.js";
 import { detailWorker } from "./spawn.js";
 import { decodeRoads } from "../../../core/roads.js";
 import { buildGraph } from "../../../core/graph.js";
@@ -28,6 +29,7 @@ import { free, hashStr } from "../../../core/util.js";
 export const RANGE = { desk: { r: 6, sim: 2.5 }, phone: { r: 3, sim: 1.5 } };
 export const LIFT = 0.35; // m: the street layer over the country terrain (its 100 m triangles under 10 m pieces)
 export const FADE = 0.7, SLICE_MS = 8, STEP_MS = 2; // (s; ms of main-thread work per idle slot, and per step within it)
+function gone() { free(this.array); this.array = null; } // (an array once uploaded: core/util.js free)
 const KIT_LV = [[0.75, 0], [2.5, 1], [Infinity, 2]]; // (map units from the camera to a tile → its kit models' level)
 const SMALL_R = 1.2; // map units (240 m): benches, bins, hydrants, signs, shop signs … are drawn only this near (phone: half) // s (stream.js's), ms of main-thread work per idle slot
 const ROWS_PER_SLICE = { desk: 100, phone: 40 }; // buildings in the first geom.js call (a step; then ~STEP_MS of rows)
@@ -227,17 +229,20 @@ export function createDetail(o) {
     if (wv.length) { const lg = new BufferGeometry(); lg.setAttribute("position", new BufferAttribute(new Float32Array(wv), 3)); lg.setAttribute("color", new BufferAttribute(new Float32Array(wc), 3)); lg.userData.own = true; g.add(new LineSegments(lg, mats.wire)); }
     if (qb.index.length) { const bg = new BufferGeometry(); bg.setAttribute("position", new BufferAttribute(new Float32Array(qb.position), 3)); bg.setAttribute("color", new BufferAttribute(new Float32Array(qb.color), 3)); bg.setIndex(qb.index); bg.computeVertexNormals(); bg.userData.own = true; const m = new Mesh(bg, mats.fence); m.castShadow = !phone; g.add(m); }
     yield "lines";
+    g.traverse((n) => { // (placed and painted once: those arrays live on the GPU; the kit's shared buffers stay)
+      if (!n.isInstancedMesh) return;
+      n.instanceMatrix.onUpload(gone);
+      for (const k of ["paintA", "paintB"]) n.geometry.attributes[k]?.onUpload(gone);
+    });
     root.add(g);
     e.born = now();
     p.buildings = p.ms = null; // (drawn: the collision keeps p.all)
   }
   /** A kit model's instances in tile e (regional houses, trees, life): its level follows the camera (relevel). */
-  function kitIm(e, im, g0) { im.userData.model = g0.name; im.computeBoundingSphere(); (e.kit ||= []).push(im); e.lv = -1; }
+  function kitIm(e, im, g0) { const fm = dress(im); if (!e.mats.all.includes(fm)) e.mats.all.push(fm); im.userData.model = g0.name; im.computeBoundingSphere(); (e.kit ||= []).push(im); e.lv = -1; }
   /** The kit instances of tile e at the level its distance d (map units) asks (KIT_LV: the far tiles' trees and houses
    *  are LOD1–2, about a third of the triangles; only the nearest casts shadows); a level not fetched yet starts loading. */
   function relevel(e, d) {
-    if (!o.kitLevels) return;
-    const { getAsset, needLevel, lodFull } = o.kitLevels;
     const lv = KIT_LV.find(([r]) => d < r)[1];
     if (e.lv === lv || !e.kit) return;
     for (const im of e.kit) {
@@ -247,7 +252,7 @@ export function createDetail(o) {
       if (!a || a.geometry.index === im.geometry.index) continue;
       for (const k of ["paintA", "paintB"]) if (im.geometry.attributes[k]) a.geometry.setAttribute(k, im.geometry.attributes[k]);
       a.geometry.userData = { ...a.geometry.userData, own: true };
-      im.geometry.dispose(); im.geometry = a.geometry; im.computeBoundingSphere();
+      im.geometry = a.geometry; // (no dispose: the paints' buffers live on the GPU only, draw.js gone; the bounds stay LOD0's)
     }
     for (const im of e.kit) im.castShadow = !phone && lv === 0;
     e.lv = lv;
@@ -361,7 +366,7 @@ export function createDetail(o) {
       const sd = (2 * e.H) / M_, d = Math.hypot(Math.max(e.x * sd - mx, 0, mx - (e.x + 1) * sd), Math.max(e.y * sd - my, 0, my - (e.y + 1) * sd));
       e.small.visible = d < (phone ? SMALL_R / 2 : SMALL_R);
     }
-    for (const e of tiles.values()) if (e.kit && e.died == null) { const sd = (2 * e.H) / M_; relevel(e, Math.hypot(Math.max(e.x * sd - mx, 0, mx - (e.x + 1) * sd), Math.max(e.y * sd - my, 0, my - (e.y + 1) * sd))); }
+    if (!phone) for (const e of tiles.values()) if (e.kit && e.died == null) { /* (phones keep the lite level: no more levels in the heap) */ const sd = (2 * e.H) / M_; relevel(e, Math.hypot(Math.max(e.x * sd - mx, 0, mx - (e.x + 1) * sd), Math.max(e.y * sd - my, 0, my - (e.y + 1) * sd))); }
     if (how === "walk" && !busy && (!last || Math.hypot(mx - last[0], my - last[1]) > 1)) { last = [mx, my]; select(mx, my); }
     const wl = o.look?.()?.[MAT.SHOP]?.emissiveIntensity; // the scene's night lights
     if (wl != null) for (const e of tiles.values()) if (e.mats) for (const k2 of [MAT.SHOP, MAT.PLAIN, MAT.HOUSE, MAT.APT, MAT.GLASS]) e.mats.fac[k2].emissiveIntensity = wl;

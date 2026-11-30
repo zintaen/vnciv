@@ -10,6 +10,7 @@
 import {
   ACESFilmicToneMapping, AdditiveBlending, BackSide, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, CapsuleGeometry, CatmullRomCurve3, Color, ConeGeometry, CylinderGeometry, DirectionalLight, DoubleSide, DynamicDrawUsage, Fog, Group, HemisphereLight, IcosahedronGeometry, InstancedBufferAttribute, InstancedMesh, LineBasicMaterial, LineSegments, Matrix4, Mesh, MeshBasicMaterial, MeshLambertMaterial, OctahedronGeometry, PCFShadowMap, PerspectiveCamera, PlaneGeometry, Points, PointsMaterial, Quaternion, RepeatWrapping, SRGBColorSpace, Scene, ShaderMaterial, SphereGeometry, Sprite, SpriteMaterial, TubeGeometry, UniformsLib, UniformsUtils, Vector3, WebGLRenderer, Euler, DataTexture, LinearFilter, LinearMipmapLinearFilter, MeshStandardMaterial, PMREMGenerator, Vector2,
 } from "../../vendor/three/three.module.js"; // named imports: the build keeps only what is used
+import { OrthographicCamera, Vector4 } from "../../vendor/three/three.module.js";
 import { lodBands, lodFade } from "./look/lod.js";
 import { buildings, polygons, ribbons, hex3, MAT, roadIndex, oldFabric, inside, heightGrid, zebras, zebraSpots } from "./geom.js";
 import { postChain } from "./post.js";
@@ -1169,6 +1170,21 @@ export async function buildWorld(C, opts) {
       for (const o of lodObjs) lodUpdate(o, camera, lodCfg);
     }
     if (chain) chain.render(scene, camera, focus); else renderer.render(scene, camera); }
+  /** Every geometry of the scene's own (geo(): building tiles, streets, water…) to the GPU now, in a one-pixel draw
+   *  with a camera over the whole square: their CPU arrays go as they upload (world/materials.js geo), tens of MB on a
+   *  big scene that the phone's heap otherwise holds until the camera has seen every tile. */
+  function uploadAll() {
+    if (disposed || gpu) return;
+    const R = half + 3000, cam = new OrthographicCamera(-R, R, R, -R, 1, 2e4), off = [];
+    cam.position.set(0, 1e4, 0); cam.lookAt(0, 0, 0); cam.updateMatrixWorld();
+    for (const t of tileLod) for (const m of [t.near, t.detail, t.far]) if (m && !m.visible) { m.visible = true; off.push(m); }
+    const sm = renderer.shadowMap.autoUpdate, st = renderer.getScissorTest(), sc = renderer.getScissor(new Vector4()), rt = renderer.getRenderTarget();
+    renderer.shadowMap.autoUpdate = false; renderer.setRenderTarget(null); renderer.setScissorTest(true); renderer.setScissor(0, 0, 1, 1);
+    try { renderer.render(scene, cam); } finally {
+      renderer.setScissor(sc); renderer.setScissorTest(st); renderer.setRenderTarget(rt); renderer.shadowMap.autoUpdate = sm;
+      for (const m of off) m.visible = false;
+    }
+  }
   function resize(w, h) { renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); chain?.setSize(w, h); }
   const stats = { msKept: C.buildings_ms.length, bakeMs: Math.round(bakeMs), aoMs: Math.round(aoMs), buildings: bgeo.n, styles: bgeo.styles, vehicles: vehicles.length, boats: boats.length, trains: trains.length, walkers: crowd.length, trees: treeAt.reduce((s, a) => s + a.length, 0), poles: poles.length, lamps: lamps.length, kitHouses: kitHouses.length, kit: kitStats, buildMs: Math.round(performance.now() - t0) };
   function dispose(keepRenderer = false) { // (G5d: keepRenderer = the session moves the renderer to the next scene)
@@ -1190,7 +1206,7 @@ export async function buildWorld(C, opts) {
   const walk = { ...block, hit: (x, y, r) => block.hit(x, y, r) || (wet(x, y) && roadD(x, y) > 9) };
   // the look (look/shade.js) reads these: the two lights, this hour's sky environment, the post chain
   const look = { sun, hemi, env: () => envRT?.texture || null, chain: () => chain, facadeMats };
-  return { look, setLodTier, base, follow, setTraffic, setSignals: (f) => { pedSig = f; }, crossers, cutCrowd: (r) => { cutR = r; }, scene, camera, renderer, tick, view, ground, items, walkers, setDay, setWeather, dispose, stats, along, block: walk, start, draw, resize, setPost, post: () => !!chain, ready, inited, gpu: !!gpu, countryReady, kitLife, late: () => openGate(), kitHouses, kitBlocks, life: () => ({ vehicles, crowd, animals }) };
+  return { look, setLodTier, base, follow, setTraffic, setSignals: (f) => { pedSig = f; }, crossers, cutCrowd: (r) => { cutR = r; }, scene, camera, renderer, tick, view, ground, items, walkers, setDay, setWeather, dispose, stats, along, block: walk, start, draw, resize, setPost, post: () => !!chain, ready, inited, gpu: !!gpu, countryReady, kitLife, late: () => openGate(), uploadAll, kitHouses, kitBlocks, life: () => ({ vehicles, crowd, animals }) };
 }
 
 /** A copy of a line row [cls, x0, y0, …] shifted o metres to its left (rails either side of a track). */

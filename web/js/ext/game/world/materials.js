@@ -4,6 +4,7 @@ import {
 } from "../../../vendor/three/three.module.js"; // named imports: the build keeps only what is used
 import { buildings, polygons, ribbons, scatter, hex3, MAT, roadIndex, oldFabric, inside, heightGrid, zebras } from "../geom.js";
 import { postChain } from "../post.js";
+import { free } from "../../../core/util.js";
 import { createRain } from "../rain.js";
 import { getAsset, kitMaterial, kitPatch, lodPatch } from "../assets.js"; // the GLB kit (G1.5 assets stream); every use keeps a procedural fallback
 import { rng, pathOf, planVehicles, roadEnds, vehicleAt, planCrowd, walkerAt, heightAt, decodeLook, LOOK, along, blocker } from "../logic.js";
@@ -24,9 +25,15 @@ function geo({ position, color, index, uv, kitc }, flat = true) {
   g.setIndex(new BufferAttribute(index, 1));
   if (flat) { const n = new Float32Array(position.length); for (let i = 1; i < n.length; i += 3) n[i] = 1; g.setAttribute("normal", new BufferAttribute(n, 3)); }
   else g.computeVertexNormals();
-  g.userData.own = true; // (the scene's own: its arrays are let go when the scene is (world.js dispose, free))
+  // the scene's own: its arrays go once on the GPU (drawn, never read again: bounds are computed before, three culls
+  // before it uploads; attributes added later, lodF, keep theirs), or when the scene is disposed (world.js); a lost
+  // WebGL context rebuilds the scene (mode.js)
+  g.userData.own = true;
+  for (const k in g.attributes) g.attributes[k].onUpload(drop);
+  g.index?.onUpload(drop);
   return g;
 }
+function drop() { free(this.array); this.array = null; } // (detached now, not at the next major GC: core/util.js free)
 /** A matrix from position, rotation (x, y, z) and scale. */
 const M = (x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, sx = 1, sy = sx, sz = sx) => new Matrix4().compose(new Vector3(x, y, z), new Quaternion().setFromEuler(tmpE.set(rx, ry, rz)), new Vector3(sx, sy, sz));
 /**

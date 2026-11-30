@@ -117,6 +117,12 @@ class Session {
     for (const n of this.inert) n.inert = true;
     this.$ = (s) => el.querySelector(s);
     this.canvas = this.$(".gm-c");
+    // a lost WebGL context, restored: the scene is built again (its own geometry keeps no CPU copy once uploaded,
+    // world/materials.js geo); during a trip the page reloads (the save resumes in the scene)
+    this.canvas.addEventListener("webglcontextrestored", () => {
+      if (S !== this || !this.cityId || !this.world) return;
+      if (this.busy()) location.reload(); else this.enter(this.cityId);
+    });
     this.phone = !!(this.app.isMobile?.() || matchMedia("(pointer: coarse)").matches);
     el.classList.toggle("gm-touch", matchMedia("(pointer: coarse)").matches);
     if (this.phone) this.dist = 15;
@@ -289,6 +295,7 @@ class Session {
     const w = this.world; // after the first frame: the late packs, textures, the country layer
     requestAnimationFrame(() => requestAnimationFrame(() => {
       if (this.world !== w) return;
+      if (this.phone || gfxGet() === "plain" || gfxGet() === "clean") w.uploadAll?.(); // (then the scene's CPU arrays go)
       w.late();
       kitA.then((A) => A.loadKit(late)).then(() => { if (this.world === w) { w.kitLife(); this.kick(); } }).catch((e) => console.warn("game: late kit", e));
     }));

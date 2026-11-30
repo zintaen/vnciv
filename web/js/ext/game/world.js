@@ -29,6 +29,7 @@ import { fitScene } from "./world/streets.js";
 import { furniture, frontProps, stalls as marketStalls, crowds, sidewalkWalkers, crossingWalkers, walkAt, separate, onZebra, boatPlan, scheduled, scheduledAt, vnMin, buffaloCrossings, stepCrosser, stepWalker, crossing } from "./world/place.js";
 import { createSpace } from "../../core/space.js";
 import { free } from "../../core/util.js";
+import { vnParts, now as clockNow } from "../../core/clock.js";
 export { avatar, preview } from "./world/avatar.js";
 
 
@@ -384,7 +385,7 @@ export async function buildWorld(C, opts) {
   // over water (a bridge): no trees or power poles there
   const wbox = (C.water || []).map((w) => { let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity; for (let i = 0; i + 1 < w.length; i += 2) { a = Math.min(a, w[i]); c = Math.max(c, w[i]); b = Math.min(b, w[i + 1]); d = Math.max(d, w[i + 1]); } return [a, b, c, d, w]; });
   const wet = (x, y) => wbox.some(([a, b, c, d, w]) => x >= a && x <= c && y >= b && y <= d && inside(w, x, y)) !== (sea && !(C.land || []).some((l) => inside(l, x, y)));
-  const month = new Date().getMonth() + 1, redBang = month === 12 || month <= 2; // bàng leaves turn red in the cool months
+  const month = vnParts(clockNow()).m, redBang = month === 12 || month <= 2; // bàng leaves turn red in the cool months
   const leaf = ["#ffffff", "#e8f2d8", "#f4f8e0", "#dcebc8", "#fff3d8", "#eef6e4"];
   const tmat = holed(new MeshLambertMaterial({ vertexColors: true })), lowTG = lowTrees();
   // the kit's trees (bàng, sao, dầu) in the tiles near the player, the lighter procedural ones farther (view() swaps them)

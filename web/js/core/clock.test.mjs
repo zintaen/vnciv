@@ -70,3 +70,13 @@ for (let y = 1900; y <= 2100; y++) {
   assert.ok(FEED_BASE.endsWith("/vnciv-weather/"));
 }
 console.log("core/clock ok");
+// the time machine: now() runs on from the picked moment; null = the real clock again
+{
+  const { now, setNow, simulated } = await import("./clock.js");
+  assert.equal(now(1000), 1000); assert.equal(simulated(), false);
+  setNow(5e12, 1000); assert.equal(simulated(), true);
+  assert.equal(now(1000), 5e12); assert.equal(now(61000), 5e12 + 60000);
+  setNow(null); assert.equal(simulated(), false); assert.equal(now(42), 42);
+  setNow("x"); assert.equal(simulated(), false);
+  console.log("ok: time machine");
+}

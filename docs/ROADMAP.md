@@ -61,12 +61,12 @@ Status as of 2026-11-29, read from `git log origin/main` and the `wt/*` branches
 | Item | Home | Status | Depends on |
 |---|---|---|---|
 | A1 seamless 2D→3D zoom | the zoom itself | planned | core roads/sim + split |
-| A2 journey trail + album | 📔 Sổ tay | in branch `wt/notebook` | core clock/places |
-| A3 time machine (hour → year) | 🎬 year bar | planned | core clock |
-| B4 "Mùa nào đi đâu" | 📊 tab | planned | N1–N4 merged |
-| B5 itinerary planner + play it | 📔 Sổ tay | in branch `wt/notebook` | core places |
+| A2 journey trail + album | 📔 Sổ tay | merged | core clock/places |
+| A3 time machine (hour → year) | 🎬 year bar (its caption picks the scale) | merged | core clock |
+| B4 "Mùa nào đi đâu" | 📊 tab | merged | N1–N4 merged |
+| B5 itinerary planner + play it | 📔 Sổ tay | merged | core places |
 | B6 Commons photos on place cards | 📊 + place cards | merged | — |
-| B7 unified search over places | 🔍 | planned | core places |
+| B7 unified search over places | 🔍 | merged | core places |
 | B8 live data on a schedule (fires, air, quakes) | no UI | planned | N1–N4 merged |
 | B9 offline PWA for travellers | no UI | planned | N1–N4 merged |
 | C10 interiors (pagoda, đình, market, garden house, stilt house) | 🎮 | planned | core |

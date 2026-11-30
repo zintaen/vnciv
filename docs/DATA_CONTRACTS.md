@@ -1384,7 +1384,7 @@ Each lives in `web/js/ext/<name>/`, adds its toggles with `app.ui.addMapToggle` 
   search (accents ignored) and category chips. End: "Chơi tiếp trong Nhập vai" (`app.game.open({city})` with the role-play
   scene nearest the journey's last framed place: the game opens where the player is and suggests the trip, no teleport),
   again, other journeys, and the old chapter endings (fly-along, the 1976 borders). (The video is Share & download's
-  item, which picks the journey on screen; the Season calendar is the Map panel's row.) Optional soundtrack (ext/timelapse/sound.js,
+  item, which picks the journey on screen; the season calendar is 📊 › Mùa nào đi đâu.) Optional soundtrack (ext/timelapse/sound.js,
   synthesised; off until pressed). Mode `story`; top-bar slot `btn-journeys`. Hash `journey=<id>&js=<shot, 1-based>`;
   the old `story=<chapter>&step=n`, `tour=1` and `borders=<frame | year>` open the same place and are rewritten.
   Handles: `app.journeys` (`list`, `byId`, `open(id, {at, frame, still})`, `close`, `openLibrary`, `prepare`, `play`,
@@ -1459,10 +1459,12 @@ Each lives in `web/js/ext/<name>/`, adds its toggles with `app.ui.addMapToggle` 
   `speeds.car.national` (80 km/h, Circular 38/2024 legal maximum on national roads), labelled as an optimistic
   non-stop estimate, not a timetable. travel.json (~98 kB gzipped) is fetched the first time a province panel opens.
   "Bay dọc tuyến / Fly along the route" (`app.explore.fly("rail_ns" | "mekong"
-  | "red")`, hash `fly=<id>`): the last step of the railway, Mekong and Thăng Long stories; the "Lịch mùa / Season
-  calendar" panel (`app.explore.seasons.open() / close() / setMonth(y, m)`; a Map-panel button row `seasoncal`, group
-  `living`, `action: true`), whose month is the one month control (it drives the Rice seasons layer through
-  `app.living.setMonth(m | null)`), reading `seasons.json` (`pipeline/build/ext_seasons.py`: storms by month, festivals' solar dates per lunar
+  | "red")`, hash `fly=<id>`): the last step of the railway, Mekong and Thăng Long stories; the season calendar is
+  📊 Số liệu › Mùa nào đi đâu (`#an=when`, ext/analysis/when.js; the Map panel's "Lịch mùa" panel and its `seasoncal` row
+  were folded into it, owner 2026-11-30; an old `layers=…seasoncal` link opens the tab; `app.explore.seasons` is a shim:
+  `open() / close() / on / setMonth(y, m) / thisMonth()`). While the tab shows, its month (the world clock's, i.e. the year
+  bar's time machine, until one is picked) drives the Rice seasons layer through `app.living.setMonth(m | null)` and its
+  places are drawn on the map (static layer `when`); it heads the month with the rice stage, flood and storm season, reading `seasons.json` (`pipeline/build/ext_seasons.py`: storms by month, festivals' solar dates per lunar
   year, sourced flower and terrace seasons with their quotes) and `living.json`.
 
 ## Phase F, guide and analysis

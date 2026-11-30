@@ -15,6 +15,17 @@ const T = (y) => (y >= 1900 && y <= 2100 ? tetDate(y) : null); // mùng 1 Tết 
 
 const VN_OFFSET_MS = 7 * 3600e3;
 
+// --- the time machine (the year bar's hour / day / month scale) ---------------------------------------------------------
+// One override for the whole world: while set, now() runs on from the picked moment at real speed (the map keeps moving)
+// and every view that asks now() (2D living layers, seasons, festivals, markets, the role-play) shows that moment.
+let pin = null; // {at: picked ms, from: Date.now() when picked}
+/** The world's current time: the time machine's moment when one is set, else the real clock. */
+export const now = (real = Date.now()) => (pin ? pin.at + (real - pin.from) : real);
+/** Set the time machine to ms (UTC), or null for the real clock again. */
+export function setNow(ms, real = Date.now()) { pin = ms == null || !Number.isFinite(+ms) ? null : { at: +ms, from: real }; }
+/** Is the time machine set (the world shows a simulated moment)? */
+export const simulated = () => pin != null;
+
 /** Vietnam wall-clock parts of a UTC time. */
 export function vnParts(ms) {
   const d = new Date(ms + VN_OFFSET_MS);

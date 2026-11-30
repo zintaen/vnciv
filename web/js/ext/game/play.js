@@ -10,6 +10,7 @@ import { t, lang } from "../../i18n.js";
 import { esc, int } from "../../format.js";
 import * as QS from "./quests.js";
 import { activeEvents, STORMS_URL } from "./events.js";
+import { now as clockNow, simulated } from "../../core/clock.js";
 import { drawCard, cardBlob, SIZES } from "./cards.js";
 import * as net from "./net.js";
 
@@ -89,7 +90,7 @@ class Play {
     if (this.dead) return;
     if (s.cityId && !this.here.city) this.here = { city: s.cityId, at: Date.now() };
     this.timer = setInterval(() => this.tick(), TICK_MS);
-    this.localEvents = activeEvents(this.Q, Date.now(), null);
+    this.localEvents = activeEvents(this.Q, clockNow(), null); // (the year bar's time machine when set)
     this.renderBanner();
     if (!net.apiHost()) this.loadFeed(); // the rooms push storms where the Worker runs
     this.tick();
@@ -100,7 +101,7 @@ class Play {
       this.feed = r.ok ? await r.json() : null;
     } catch { this.feed = null; }
     if (this.dead || !this.Q) return;
-    this.localEvents = activeEvents(this.Q, Date.now(), this.feed);
+    this.localEvents = activeEvents(this.Q, clockNow(), simulated() ? null : this.feed); // (live storms only at the real time)
     this.renderBanner();
   }
   detach() { this.dead = true; clearInterval(this.timer); removeEventListener("keydown", this.onKey, true); }
@@ -310,7 +311,7 @@ class Play {
   }
 
   // --- shared events --------------------------------------------------------------------------------------------------
-  list() { return this.srvEvents ?? this.localEvents; }
+  list() { return simulated() ? this.localEvents : this.srvEvents ?? this.localEvents; } // (the rooms push the real time's events)
   label(e, now = Date.now()) {
     if (e.kind === "tet") {
       if (now >= e.at) return t("Happy Tết {year}!", { year: e.year });

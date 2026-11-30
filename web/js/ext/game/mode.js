@@ -15,7 +15,7 @@ import * as K from "./cities.js";
 import { EMBED } from "../../app/embed.js";
 import { WALK, RUN, createLive } from "./live.js";
 import { touchInput, toYaw, KINDS as VKINDS } from "./drive/vehicle.js";
-import { worldAt, loadClockDocs, vnHour, rainLevel, freshWeather, STAGE_COLOR } from "../../core/clock.js";
+import { worldAt, loadClockDocs, vnHour, rainLevel, freshWeather, STAGE_COLOR, vnParts, now as clockNow } from "../../core/clock.js";
 import { travel } from "./mode/travel.js";
 import { injectCss } from "./mode/css.js";
 /** A turn of the event loop in idle time (≤ 250 ms away): between a phone's build stages V8 gets to collect the last
@@ -542,7 +542,7 @@ class Session {
     if (!this.C) return null;
     const car = this.live?.car, r = this.ride;
     const vehicle = r ? (r.mode === "road" ? "car" : r.mode) : car ? (VKINDS[car.st.kind].bike ? "bike" : "car") : "walk";
-    const d = new Date(), hour = this.hour ?? (d.getUTCHours() + 7 + d.getUTCMinutes() / 60) % 24;
+    const hour = this.hour ?? vnHour(clockNow());
     return { C: this.C, x: this.px, y: this.py, hour, vehicle, speed: car ? Math.abs(car.st.v) : r ? 25 : 0 };
   }
   soundBtn() { const b = this.$("[data-act=sound]"), on = !!this.snd?.on; if (b) { b.textContent = on ? "🔊" : "🔇"; b.setAttribute("aria-pressed", String(on)); } }
@@ -590,7 +590,7 @@ class Session {
   setHour(h) { this.hour = h == null ? null : +h; if (this.world) this.setDay(); }
   setDay() {
     if (!this.world) return; // (between two scenes on a phone)
-    const now = Date.now(), hour = this.hour ?? vnHour(now); // Vietnam time (core/clock.js)
+    const now = clockNow(), hour = this.hour ?? vnHour(now); // Vietnam time (core/clock.js; the year bar's time machine when set)
     this.world.setDay(hour);
     this.applyClock(now);
     this.world.renderer.setClearColor(this.world.scene.background);
@@ -632,8 +632,8 @@ class Session {
   async lines(who) {
     const npc = await import("../npc/lines.js");
     const D = { states: this.app.data.states, raw: this.app.w.raw, grid: this.app.w.grid, sources: this.app.data.sources };
-    const now = new Date();
-    return this.stateIdx >= 0 ? npc.personLines(D, this.stateIdx, who, now.getMonth() + 1, now.getFullYear()) : [];
+    const c = vnParts(clockNow());
+    return this.stateIdx >= 0 ? npc.personLines(D, this.stateIdx, who, c.m, c.y) : [];
   }
   async use() {
     const it = this.near;

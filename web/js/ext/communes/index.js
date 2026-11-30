@@ -538,5 +538,5 @@ export function install(app) {
     document.getElementById("search-input")?.addEventListener("focus", load, { once: true });
   }
 
-  app.communes = { state, load }; // debugging
+  app.communes = { state, load, pick: pickCommune }; // (pick: ext/timeseek's former names)
 }

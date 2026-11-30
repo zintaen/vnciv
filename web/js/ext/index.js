@@ -14,7 +14,7 @@ const MODULES = ["./basemap/index.js", "./intro/index.js", "./cityView/index.js"
   // after them: so after the map's own art (ambient, day–night, weather, live layers), and before story / analysis /
   // borders, whose links set the timeline's year
   "./timeline/index.js", "./story/index.js", "./hexlife/index.js",
-  "./explore/index.js", "./borders/index.js", "./notebook/index.js", "./tableview/index.js", "./guide/index.js", "./video/index.js", "./analysis/index.js", "./npc/index.js", "./timelapse/index.js",
+  "./explore/index.js", "./borders/index.js", "./notebook/index.js", "./tableview/index.js", "./guide/index.js", "./timeseek/index.js", "./video/index.js", "./analysis/index.js", "./npc/index.js", "./timelapse/index.js",
   "./h3/index.js", "./game/index.js"]; // the detailed grid (phase I-3): off by default, loads nothing until switched on
 // Not needed for the first screens (opt-in: the detailed grid is off by default, the role-play mode is a menu item):
 // fetched only once the rest is installed and the page is idle, so they don't compete with the first load. A link

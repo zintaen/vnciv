@@ -130,9 +130,8 @@ class Session {
     this.bind();
     // --- G3 hook: quests, achievements, province teams, shared events, share cards (./play.js) ---
     import("./play.js").then((m) => { if (S === this) this.play = m.attach(this); }).catch((err) => console.warn("game: play.js", err));
-    // --- G4b hook: co-op parties + mini map (./party.js), "Hành trình thế hệ" (./journey.js); "Hỏi thêm" in use() ---
+    // --- G4b hook: co-op parties + mini map (./party.js); "Hỏi thêm" in use() ---
     import("./party.js").then((m) => { if (S === this) this.party = m.attach(this); }).catch((err) => console.warn("game: party.js", err));
-    import("./journey.js").then((m) => { if (S === this) this.journey = m.attach(this); }).catch((err) => console.warn("game: journey.js", err));
     // --- G5d: locals, traffic and vehicles (./live.js), culture topics (G5e), the travel journal (./journal.js) ---
     this.live = createLive(this);
     this.loadSound(); // (16 kB, so the speaker's click finds it ready and starts audio inside that click: iOS; a saved "on" still waits for a press)
@@ -297,7 +296,6 @@ class Session {
     requestAnimationFrame(() => this.el.classList.remove("gm-xfade"));
     this.cityCard();
     import("./myphotos.js").then((m) => m.hang(this, C)).catch((err) => console.warn("game: myphotos.js", err)); // P5: the reader's own photos taken here (this device only)
-    this.journey?.entered(id); // G4b hook (a journey stop's card replaces the welcome card)
     this.room?.close(); this.room = null;
     this.connect();
     this.kick();
@@ -1027,7 +1025,7 @@ class Session {
     this.el.remove();
     for (const n of this.inert || []) n.inert = false;
     this.play?.detach(); // G3 hook
-    this.party?.detach(); this.journey?.detach(); // G4b hook
+    this.party?.detach(); // G4b hook
     this.esc?.remove?.();
     app.motion?.pause?.(false, "game");
     app.requestDraw?.();

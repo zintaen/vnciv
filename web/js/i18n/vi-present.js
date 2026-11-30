@@ -1,6 +1,10 @@
 // Vietnamese translations kept from the removed year bar, fast-forward and boundaries modules (ext/timeline,
 // ext/timelapse, ext/borders: the atlas shows the present, Anh 2026-11-30) whose keys other modules still use.
 export default {
+  // ext/npc "What about history?": the province's special national relics (relics.json), what they are
+  "What about history?": "Lịch sử?",
+  "None of the special national relics on my list is in {province}.": "Danh sách di tích quốc gia đặc biệt của mình chưa có di tích nào ở {province}.",
+  "{name}: a special national relic ({kind}).": "{name}: di tích quốc gia đặc biệt ({kind}).",
   "source": "nguồn",
   "Soundtrack": "Nhạc nền",
   "34 provinces (2025 borders)": "34 tỉnh, thành (địa giới 2025)",

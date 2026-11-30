@@ -3,15 +3,17 @@
 // or reads a provider key; PROVIDERS is empty on purpose.
 // When it is turned on (var ASK_ENABLED = "1", var ASK_PROVIDER = a key of PROVIDERS, the provider's secret set with
 // `wrangler secret put`): the player picks one of TOPICS about the scene they are in (no free text, so no personal data
-// can be asked or logged); the answer is written only from the facts of web/data/game/journey.json `provinces` (atlas
-// data, each with its source) and is returned with those citations; an answer holding a number the facts do not hold
+// can be asked or logged); the answer is written only from present-day atlas facts about the scene's province, each with
+// its source (web/data/indicators.json: the latest population and income per head; web/data/relics.json: the special
+// national relics there, what they are), and is returned with those citations; an answer holding a number the facts do not hold
 // is dropped (the facts are shown instead). Limits: ask_ip per address, ask_all per day for everyone (the budget), one
 // cached answer per scene, topic and language. Nothing is logged.
-import J from "../web/data/game/journey.json" with { type: "json" };
+import I from "../web/data/indicators.json" with { type: "json" };
+import R from "../web/data/relics.json" with { type: "json" };
 import manifest from "../web/data/game/manifest.json" with { type: "json" };
 import { hit, readCapped } from "./auth.js";
 
-export const TOPICS = ["population", "income", "roads", "history"];
+export const TOPICS = ["population", "income", "history"];
 export const PROVIDERS = {}; // name → async (prompt, env) => answer text. Empty until Anh chooses (GAME_ROADMAP.md G4).
 const SCENES = new Map(manifest.cities.map((c) => [c.id, c]));
 const OFF = { ok: false, error: "chưa bật", enabled: false };
@@ -20,16 +22,25 @@ const json = (obj, status = 200, headers = {}) => new Response(JSON.stringify(ob
 });
 const num = (n, lang) => Number(n).toLocaleString(lang === "en" ? "en-GB" : "vi-VN");
 
+const NSO = { url: "https://www.nso.gov.vn/", label: "NSO Statistical Yearbook" };
+const RELICS = { url: "https://vi.wikipedia.org/wiki/Di_t%C3%ADch_qu%E1%BB%91c_gia_%C4%91%E1%BA%B7c_bi%E1%BB%87t_(Vi%E1%BB%87t_Nam)", label: "Wikipedia" };
+const latest = (id, abbr) => { const s = I.indicators?.[id], v = s?.frame === "34" ? s.values?.[abbr] : null; return Number.isFinite(v) ? { v, year: s.year } : null; };
+
 /** The facts for a scene and topic: {province, facts: [{text, url, label}]} (texts in lang), or null. */
 export function askFacts(scene, topic, lang = "vi") {
-  const c = SCENES.get(scene), p = c && J.provinces[c.state_abbr];
-  if (!p || !TOPICS.includes(topic)) return null;
+  const c = SCENES.get(scene), abbr = c?.state_abbr, name = c?.province;
+  if (!abbr || !name || !TOPICS.includes(topic)) return null;
   const vi = lang !== "en", facts = [];
-  if (topic === "population" && p.population) facts.push({ text: vi ? `Dân số ${p.name} năm ${p.population.year}: ${num(p.population.value, lang)} người.` : `Population of ${p.name} in ${p.population.year}: ${num(p.population.value, lang)}.`, url: p.population.url, label: p.population.label });
-  if (topic === "income" && p.income) facts.push({ text: vi ? `Thu nhập bình quân đầu người một tháng ở ${p.name} năm ${p.income.year}: ${num(p.income.value, lang)} nghìn đồng.` : `Monthly income per head in ${p.name} in ${p.income.year}: ${num(p.income.value, lang)} thousand VND.`, url: p.income.url, label: p.income.label });
-  if (topic === "roads") for (const r of p.roads) facts.push({ text: vi ? `${r.name} đưa vào khai thác năm ${r.year}.` : `${r.name} opened in ${r.year}.`, url: r.source, label: "Wikipedia" });
-  if (topic === "history") for (const e of p.events) facts.push({ text: `${e.date}: ${vi ? e.title_vi || e.title : e.title}. ${vi ? e.text_vi || e.text : e.text}`, url: e.cite, label: "Wikipedia" });
-  return { province: p.name, facts };
+  const pop = latest("population", abbr), inc = latest("income_per_capita_monthly", abbr);
+  if (topic === "population" && pop) facts.push({ text: vi ? `Dân số ${name} năm ${pop.year}: ${num(Math.round(pop.v * 1000), lang)} người.` : `Population of ${name} in ${pop.year}: ${num(Math.round(pop.v * 1000), lang)}.`, ...NSO });
+  if (topic === "income" && inc) facts.push({ text: vi ? `Thu nhập bình quân đầu người một tháng ở ${name} năm ${inc.year}: ${num(inc.v, lang)} nghìn đồng.` : `Monthly income per head in ${name} in ${inc.year}: ${num(inc.v, lang)} thousand VND.`, ...NSO });
+  if (topic === "history") {
+    // what the places are (present-day place data), not dated events
+    const k = R.cols, si = R.states.indexOf(abbr);
+    for (const r of R.relics.filter((x) => x[k.indexOf("state")] === si).slice(0, 4))
+      facts.push({ text: vi ? `${r[k.indexOf("name")]}: di tích quốc gia đặc biệt (${r[k.indexOf("category")]}).` : `${r[k.indexOf("name")]}: a special national relic (${r[k.indexOf("category")]}).`, ...RELICS });
+  }
+  return { province: name, facts };
 }
 
 /** True when every number in the answer (digit groups, separators ignored) appears in the facts. */

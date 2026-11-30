@@ -12,6 +12,7 @@ export const TOPICS = [
   { id: "highlights", q: "What stands out here?" },
   { id: "economy", q: "How is the economy?" },
   { id: "season", q: "Where to go this season?" },
+  { id: "history", q: "What about history?" },
 ];
 // Generic, common Vietnamese given names: an illustrative fictional guide per province (index modulo the list).
 const NAMES = ["Lan", "Minh", "Hoa", "Nam", "Mai", "Hùng", "Linh", "Tuấn", "Thảo", "Dũng", "Hà", "Quân", "Hương", "Khoa"];
@@ -87,7 +88,7 @@ const list = (xs) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", "
 export function intro(D, idx) {
   const st = D.states[idx], g = guideOf(D, idx);
   return [{ text: t("Hello! I'm {name}, a fictional guide for {province}. Everything I say comes from this map's data, with its source.", { name: g.name, province: st.name }) },
-    { text: t("The numbers are on the Figures tab. I tell the story around them: what stands out, how the economy compares, and where to go this season. Pick a question.") }];
+    { text: t("The numbers are on the Figures tab. I tell the story around them: what stands out, how the economy compares, where to go this season and what its relics are. Pick a question.") }];
 }
 
 function highlights(D, idx) {
@@ -167,11 +168,24 @@ function season(D, idx, month, year) {
 }
 
 
+// "history": what the province's special national relics are (relics.json: present-day place data, the category the
+// listing gives), never dated events (the History list went with the year bar, Anh 2026-11-30)
+const RELIC_KIND = { "lịch sử": "historic", "kiến trúc nghệ thuật": "architecture and art", "khảo cổ": "archaeological", "danh lam thắng cảnh": "scenic" };
+const relicKind = (s) => (lang === "vi" ? s.replace(/^Di tích /, "").toLowerCase() : s.toLowerCase().replace(/^di tích /, "").split(/,\s*/).map((p) => RELIC_KIND[p] || p).join(", "));
+function history(D, idx) {
+  const st = D.states[idx], R = D.relics, ci = Object.fromEntries((R?.cols || []).map((c, i) => [c, i]));
+  const rel = (R?.relics || []).filter((r) => R.states[r[ci.state]] === st.abbr);
+  const src = srcOf(D, "wikipedia_vi_relics", "Wikipedia");
+  if (!rel.length) return [{ text: t("None of the special national relics on my list is in {province}.", { province: st.name }), src }];
+  return rel.slice(0, 3).map((r) => ({ text: t("{name}: a special national relic ({kind}).", { name: r[ci.name], kind: relicKind(r[ci.category] || "") }), src }));
+}
+
 /** Lines answering topic id for province idx (month 1–12 and year for "season"). */
 export function answer(D, idx, id, month, year) {
   if (id === "highlights") return highlights(D, idx);
   if (id === "economy") return economy(D, idx);
   if (id === "season") return season(D, idx, month, year);
+  if (id === "history") return history(D, idx);
   return intro(D, idx);
 }
 // where the guide stands on the map: the province's land hex nearest the median of its hexes (the median ignores

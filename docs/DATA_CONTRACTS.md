@@ -2093,23 +2093,10 @@ copyright}, stats, landmarks: [row]}`, rows by fame (descending):
   mini map (the 65 scenes as dots, the members on them; drawn on change only), the "join the trip" prompt (members in
   the leader's scene ride the same leg with `trip()`; elsewhere a toast), a joiner whose mate is in the same scene but
   another shard reconnects with `pref`.
-* **journey.json** (`web/data/game/journey.json`, ~106 kB, 21 kB gzipped; `uv run python -m
-  pipeline.build.game_journey` after game_city / game_travel): `{version, built, sources, source_info, rules,
-  decades: [1950…2020], stops: [{decade, scene, state, why: {placed_events}, events: [{id, date, year, category, title,
-  text, title_vi, text_vi, cite, place, here}], roads: [{name, year, quote, source}], roads_total, stats: {population?,
-  income?: {year, value, unit, level: "63", area, url, label}}}], provinces: {abbr: {name, population, income, roads:
-  [{name, year, source}], events}}}`. Rules in the file: a decade's stop = the travel-connected scene nearest (≤ 60 km)
-  to most of the decade's History events placed "At …" (ties → earliest event; never the previous stop; none → Hà Nội);
-  events = that scene's then the nationwide ones (≤ 6); roads = expressways with a quoted opening year in the decade
-  (living_roads.json); stats = the former province's population (NSO PX-Web V02.03-07) and monthly income (yearbooks)
-  in the decade's first year with data (2010 on only). `provinces` feeds "Hỏi thêm".
-* **Journey page** (`journey.js`): 🧭 Hành trình: the generation (decade of birth) is picked here and kept only in
-  `localStorage["vnciv-game-journey"] = {v: 1, gen, i, done}`; a display-only banner (`div.gm-jr`, role status) names
-  the next stop and the next leg; the dialog's Start / Continue (🧭 is the one opener) rides one leg of the shortest route (km over travel.json legs between scenes; `route()`), arrival at a stop opens its
-  card (each row with its source).
+* (The generation journey, `journey.json` and `journey.js`, was removed on 2026-11-30 with the other history features.)
 * **"Hỏi thêm"** (`worker/ask.js`, flag OFF): `/api/ask` answers 503 `{ok: false, error: "chưa bật", enabled: false}`
   unless var `ASK_ENABLED` = "1" and `ASK_PROVIDER` names an entry of `PROVIDERS` (empty: no provider, no key). On:
-  `GET` → `{ok, enabled, topics}`; `POST {scene, topic: population|income|roads|history, lang}` (no free text, ≤ 256
+  `GET` → `{ok, enabled, topics}`; `POST {scene, topic: population|income|history, lang}` (facts: indicators.json's latest population and income per head of the scene's province; history = the special national relics there and what they are, relics.json) (no free text, ≤ 256
   bytes) → `{answer | null, facts: [{text, url, label}], province}`; the provider sees only the facts; an answer with a
   number not in the facts is dropped; limits `ask_ip` 10 per 10 min, `ask_all` 500 a day; one cached answer per scene,
   topic and language; nothing logged. The page (`ask.js`) shows the topics on a local's card only when the Worker says

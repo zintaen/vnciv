@@ -9,7 +9,7 @@ import {
   WebGLRenderer, Scene, Camera, DirectionalLight, HemisphereLight, Mesh, PlaneGeometry, ShadowMaterial, PCFShadowMap,
   InstancedMesh, InstancedBufferAttribute, Matrix4, Quaternion, Vector3,
 } from "../../vendor/three/three.module.js";
-import { manifest, lodTable, needLevel, levelDone, getAsset, levelsOf, loadPack, packOf, kitInfo } from "../game/assets.js";
+import { manifest, lodTable, needLevel, levelDone, getAsset, levelsOf, loadPack, packOf, kitInfo, plantsReady, dress, lodFull } from "../game/assets.js";
 import { MODELS } from "./models.js";
 import { obliqueMatrix, screenOf, sunDir } from "./proj.js";
 import { VEH, agentPaint } from "../street/mix.js";
@@ -44,7 +44,7 @@ export function bakeList(landmarks = []) {
 export async function bake({ landmarks = [] } = {}) {
   await manifest(); await lodTable();
   const list = bakeList(landmarks);
-  const lvOf = (n) => Math.max(...levelsOf(n)); // (the coarsest level: what the map draws; 0 = the pack itself)
+  const lvOf = (n) => Math.max(...levelsOf(n).filter((l) => l !== lodFull(n)?.impostor?.level)); // (the coarsest level: what the map draws; 0 = the pack itself; not a plant's impostor, crossed cards that read as a cross from above)
   for (const o of list) needLevel(o.name, lvOf(o.name));
   await Promise.all(list.map((o) => (lvOf(o.name) ? levelDone(o.name, lvOf(o.name)) : loadPack(packOf(o.name)))));
   const canvas = document.createElement("canvas");
@@ -83,6 +83,7 @@ export async function bake({ landmarks = [] } = {}) {
       }
     });
   }
+  await plantsReady(); // (the plants' leaf atlas and impostor renders)
   // shelf packing, tallest first
   const order = jobs.map((j, i) => i).sort((p, q) => (jobs[q].b[3] - jobs[q].b[1]) - (jobs[p].b[3] - jobs[p].b[1]));
   let x = 0, y = 0, rowH = 0;
@@ -103,7 +104,7 @@ export async function bake({ landmarks = [] } = {}) {
     if (j.paint) { pa.set(rgb(j.paint[0])); pb.set(rgb(j.paint[1])); } else { pa.set([1, 1, 1]); pb.set([1, 1, 1]); }
     j.a.geometry.setAttribute("paintA", pa); j.a.geometry.setAttribute("paintB", pb);
     tq.setFromAxisAngle(UP, j.h + Math.PI / 2); tm.compose(new Vector3(0, 0, 0), tq, new Vector3(1, 1, 1));
-    mesh.setMatrixAt(0, tm); mesh.castShadow = true; mesh.frustumCulled = false; scene.add(mesh);
+    mesh.setMatrixAt(0, tm); dress(mesh); mesh.castShadow = true; mesh.frustumCulled = false; scene.add(mesh);
     // the cell's camera: the origin at (ax, ay) of the w × h cell
     obliqueMatrix({ x: (w / 2 - ax) / j.s, y: (h / 2 - ay) / j.s, scale: j.s, w, h }, A, M);
     cam.projectionMatrix.fromArray(M); cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();

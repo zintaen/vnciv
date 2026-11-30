@@ -29,6 +29,7 @@ SCHEMA = OUT / "schema.json"
 TAXONOMY = [
     (r"^lma_(.+)$", "structure", "landmark", "{0}"),
     (r"^(no|mr|tw|co)_", None, None, None),  # facade modules: parts of buildings
+    (r"^moto_park_", None, None, None),  # art's parked bikes at shop fronts (world/clutter.js places them): parts, not spawned kinds
     (r"^artisan_(.+)$", "person", "artisan", "{0}"),
     (r"^picker_(.+)$", "person", "farm_work", "picker_{0}"),
     (r"^walker_(monk.*)$", "person", "religious", "{0}"),
@@ -62,6 +63,7 @@ TAXONOMY = [
     (r"^egret$", "animal", "air", "egret"),
     (r"^(tree_.+|palm_.+|banyan_landmark|blossom_tree|bamboo_.+|mangrove_clump|cay_da|cay_dao|cay_quat)$", "flora", "tree", "{0}"),
     (r"^(forest_.+|plantation_.+)$", "flora", "forest", "{0}"),
+    (r"^cover_(.+)$", "flora", "cover", "{0}"),  # ground cover the role-play instances (pack "cover": rice hills, grass, weeds, reeds)
     (r"^(crop_.+|rice_paddy_patch_.+|tea_bush_row|coffee_shrub|rubber_tree_row|sugarcane_clump|banana_plant)$", "flora", "crop", "{0}"),
     (r"^(seagrass_tuft|reef_coral_patch|lotus_pond|water_hyacinth)$", "flora", "water", "{0}"),
     (r"^house_(.+)$", "building", "house", "{0}"),

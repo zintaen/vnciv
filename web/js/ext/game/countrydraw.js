@@ -4,7 +4,7 @@
 // keeps the sea's vessels (planSea) around the player, squid boats lit at night. Pack not in yet: the item is left to
 // the layer's plain shapes and the tile is built again once the pack lands (onPack).
 import { InstancedMesh, Matrix4, Quaternion, Vector3, Group, MeshLambertMaterial, MeshBasicMaterial, InstancedBufferAttribute, SphereGeometry, PlaneGeometry, ShaderMaterial, AdditiveBlending } from "../../vendor/three/three.module.js";
-import { getAsset, packOf, loadPack, kitPatch } from "./assets.js";
+import { getAsset, packOf, loadPack, kitPatch, dress } from "./assets.js";
 import { masked } from "./detail/mask.js";
 import * as CL from "./countrylife.js";
 import { visualOf } from "../../core/entities.js";
@@ -47,6 +47,7 @@ export function createLifeDraw(o) {
       const km = kitMat(); mats.push(km);
       for (const [model, list] of groups) {
         const im = new InstancedMesh(painted(model, list.map((it) => [it.id, CL.hash(Math.round(it.x), Math.round(it.y), 5, 0)])), km, list.length);
+        { const fm = dress(im); if (!mats.includes(fm)) mats.push(fm); } // (a plant: its wind / leaf-card variant fades with the tile)
         im.castShadow = !phone && list.length < 400;
         list.forEach((it, i) => {
           im.setMatrixAt(i, tM.compose(tP.set(it.x, it.z, it.y), tQ.setFromAxisAngle(UP, it.yaw), tS.set(it.s[0], it.s[1], it.s[2])));

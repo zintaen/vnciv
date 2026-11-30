@@ -40,7 +40,7 @@ FIRST_PAINT = 730  # 661 (62 modules + index.html, 3 stylesheets, 1 font + 6 dat
 STARTUP_EXT = 750  # 679 (2026-11-30, present: the year bar, fast-forward and boundaries modules gone, timeline.json no longer fetched at install; was 770 for 698–770)
 FEATURE_DEFAULT = 60  # any ext/<name> not listed below (today all but these are 0-9 kB)
 FEATURE = {
-    "game": 1295,  # 1289 (2026-11-30, batch C: + C14 street detail planning in 3D, ground3d's surface, its own raise to 1290; + art's shop signs, AC units and laundry, world/clutter.js 3.6 kB, built with the scene; lazy, not at startup); 1274 after playlife + feel + motion + divlife (life3d a lazy chunk); 1153: three.js (three.module.js + three.core.js), world.js, the mode and its parts
+    "game": 1315,  # 1305 (2026-11-30, real3: cover.js 2.5 kB lazy chunk, ground.js PBR layers +3 kB, assets.js leaf cards + wind +2 kB, squid lamps; lazy, the mode only); 1289 (2026-11-30, batch C: + C14 street detail planning in 3D, ground3d's surface, its own raise to 1290; + art's shop signs, AC units and laundry, world/clutter.js 3.6 kB, built with the scene; lazy, not at startup); 1274 after playlife + feel + motion + divlife (life3d a lazy chunk); 1153: three.js (three.module.js + three.core.js), world.js, the mode and its parts
     "advisors": 90,  # 78
     "twofive": 700,  # 635: three.js and the kit loader (assets.js, 459) once a role-play square is in view at street zoom;
     #   the role-play's world modules (world.js and its parts, the city loader) only when zooming on into the 3D street (A1)

@@ -63,7 +63,11 @@ RULES = (
     "side): prop 3 k / 1024, vehicle 6 k / 1024, human 10 k / 2048, building 12 k / 2048, landmark 40 k / 2048. "
     "No Draco or meshopt (both need a WebAssembly decoder the CSP forbids): gzip + KHR_mesh_quantization for kit "
     "packs, gzip for textured GLBs; textures as WebP tiers (the GPU makes their mipmaps) and, when encoded, KTX2 with "
-    "a full mip chain for pages that allow the Basis transcoder.")
+    "a full mip chain for pages that allow the Basis transcoder. Plants with leaf cards (TEXCOORD_0 + _WIND, "
+    "tools/blender/vnkit_c_foliage.py): the cards are thinned, not collapsed (crossed partners first, one card per clump "
+    "or rice hill, then whole clumps by a seeded hash, leaf blades such as palm fronds down to 30 % at most, the kept ones grown up to x1.5 so the crown keeps its cover); "
+    "a plant 3 m or taller ends in an impostor: its last level is two crossed cards textured from orthographic renders "
+    "of LOD0 (front and side) in a small atlas per pack, lod/<pack>-imp.webp (tools/blender/impostor.py).")
 
 
 def fail(msg):
@@ -154,6 +158,7 @@ def main():
     ap.add_argument("--encoder")
     ap.add_argument("--out", default=str(OUT))
     ap.add_argument("--manifest")
+    ap.add_argument("--atlas", default=str(OUT / "tex/foliage-1024.webp"))  # leaf cards: impostor renders (kit plants)
     a = ap.parse_args()
     out, src = Path(a.out).resolve(), Path(a.src).resolve()
     man_path = Path(a.manifest).resolve() if a.manifest else out / "lod.json"
@@ -183,7 +188,7 @@ def main():
         cmd = [BLENDER, "-b", "--factory-startup", "-P", str(ROOT / "tools/blender/lod.py"), "--",
                "--src", str(tmp / "src.glb"), "--kind", a.kind, "--pack", a.pack, "--out", str(tmp),
                "--stats", str(tmp / "stats.json"), "--levels", ",".join(map(str, levels)), "--shares", per("share"), "--cull", per("cull"),
-               "--min-tris", str(BUDGETS["minTris"]), "--bake-size", str(size)]
+               "--min-tris", str(BUDGETS["minTris"]), "--bake-size", str(size)] + (["--atlas", a.atlas] if a.kind == "kit" and Path(a.atlas).exists() else [])
         r = subprocess.run(cmd, capture_output=True, text=True)
         if r.returncode or not (tmp / "stats.json").exists():
             fail(f"Blender failed:\n{r.stdout[-3000:]}\n{r.stderr[-3000:]}")
@@ -209,6 +214,10 @@ def main():
                 prev = max(k for k in files if k < lv)
                 if files[lv][1] >= files[prev][1]:
                     (out / files.pop(lv)[0]).unlink()
+        imp = tmp / f"{a.pack}-imp.png"
+        if imp.exists():  # plants' impostor renders (tools/blender/impostor.py): one small atlas per pack
+            f = out / f"lod/{a.pack}-imp.webp"
+            Image.open(imp).save(f, "WEBP", quality=85, alpha_quality=100, method=6)
         ktx = [] if a.encoder else None
         assets = {}
         for name, st in stats.items():
@@ -216,6 +225,8 @@ def main():
                      "bytes": files[int(lv)][1], "screen": BUDGETS["lod"][int(lv)]["screen"]}
                     for lv, v in sorted(st["lods"].items(), key=lambda x: int(x[0])) if int(lv) in files]
             e = {"pack": a.pack, "kind": a.kind, "class": a.cls, "radius": st["radius"], "lods": lods}
+            if st.get("impostor"):  # (its last level: crossed cards textured from this render atlas)
+                e["impostor"] = {"level": max(l["level"] for l in lods), "file": st["impostor"], "bytes": (out / st["impostor"]).stat().st_size}
             if a.kind == "textured":
                 m = dict(maps.get(name, {}))
                 for lv, png in st.get("baked", {}).items():

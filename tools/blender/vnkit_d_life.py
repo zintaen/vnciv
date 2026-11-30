@@ -91,4 +91,14 @@ LIFE.update({  # noqa: F821 (vnkit_d.py)
     "tree_dau": _l("plant", CITY + ["forest"], regions=[SE, MEK, HIGH], share=0.1),
     "bamboo_clump": _l("plant", ["village"], share=0.4),
     "cay_da": _l("plant", ["village"], share=0.03),
+    # ground cover (pack "cover", vnkit_c_foliage.py): instanced by the role-play (cover.js, spawn.json country.cover),
+    # rice by the stage of core/clock.js riceStage, grass and weeds on fallow and verges, reeds at wet edges
+    "cover_rice_flooded": _l("plant", ["field"], stages=["plant"], share=0.5),
+    "cover_rice_young": _l("plant", ["field"], stages=["plant", "grow"], share=0.5),
+    "cover_rice_green": _l("plant", ["field"], stages=["grow"], share=1),
+    "cover_rice_ripe": _l("plant", ["field"], stages=["ripe", "harvest"], share=1),
+    "cover_rice_stubble": _l("plant", ["field"], stages=["harvest", "fallow"], share=0.6),
+    "cover_grass_tuft": _l("plant", ["field", "village", "town", "highland"], share=1),
+    "cover_weed_clump": _l("plant", ["field", "village", "town"], share=0.4),
+    "cover_reed_clump": _l("plant", ["wetland", "river", "lake", "coast"], share=0.5),
 })

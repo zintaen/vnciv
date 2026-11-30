@@ -1,6 +1,7 @@
 """A minimal GLB writer (and reader) for the asset kit: one node + mesh per asset, KHR_mesh_quantization (positions
 int16 with the node's translation/scale, normals int8, COLOR_0 uint8 RGBA: rgb = colour with baked AO, alpha = tint
-code / 2), uint16/uint32 indices, no materials or textures. Plain Python (also runs outside Blender)."""
+code / 2), uint16/uint32 indices, no materials or textures; plants add TEXCOORD_0 (uint16, the foliage atlas) and _WIND
+(uint8 bend, flutter) through a record's attrs (vnkit_lib.Asset.build). Plain Python (also runs outside Blender)."""
 import json
 import struct
 
@@ -84,7 +85,7 @@ def write_glb(records, path, extras=None):
             attributes[name] = len(accs) - 1
         meshes.append({"name": r["name"], "primitives": [{"attributes": attributes, "indices": a0 + 3}]})
         nodes.append({"name": r["name"], "mesh": len(meshes) - 1, "translation": ctr, "scale": [h / 32767 for h in half],
-                      "extras": {k: r[k] for k in ("size", "min", "tint", "note", "rail", "hide") if r.get(k) not in (None, "")}})
+                      "extras": {k: r[k] for k in ("size", "min", "tint", "note", "rail", "hide", "impostor") if r.get(k) not in (None, "")}})
         r["verts"], r["tri_count"] = len(P), len(idx) // 3
     gl = {"asset": {"version": "2.0", "generator": "vnciv tools/blender/vnkit.py"},
           "extensionsUsed": ["KHR_mesh_quantization"], "extensionsRequired": ["KHR_mesh_quantization"],
@@ -139,7 +140,7 @@ def read_kit(data):
         t, s = node.get("translation", [0, 0, 0]), node.get("scale", [1, 1, 1])
         pos = [tuple(t[i] + s[i] * p[i] for i in range(3)) for p in accessor(js, bin_, at["POSITION"])]
         attrs = {k: {"componentType": js["accessors"][v]["componentType"], "normalized": js["accessors"][v].get("normalized", False),
-                     "type": js["accessors"][v]["type"], "values": accessor(js, bin_, v)} for k, v in at.items() if k.startswith("_")}
+                     "type": js["accessors"][v]["type"], "values": accessor(js, bin_, v)} for k, v in at.items() if k.startswith("_") or k == "TEXCOORD_0"}
         out.append({"name": node["name"], "pos": pos, "nrm": accessor(js, bin_, at["NORMAL"]),
                     "rgba": accessor(js, bin_, at["COLOR_0"]), "idx": [i[0] for i in accessor(js, bin_, prim["indices"])],
                     "extras": node.get("extras", {}), "attrs": attrs})

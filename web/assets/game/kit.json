@@ -66,10 +66,25 @@
     "boat_do_ngang"
    ]
   },
+  "cover": {
+   "file": "cover.glb.gz",
+   "bytes": 42913,
+   "glb_bytes": 122808,
+   "assets": [
+    "cover_rice_flooded",
+    "cover_rice_young",
+    "cover_rice_green",
+    "cover_rice_ripe",
+    "cover_rice_stubble",
+    "cover_grass_tuft",
+    "cover_weed_clump",
+    "cover_reed_clump"
+   ]
+  },
   "culture-home": {
    "file": "culture-home.glb.gz",
-   "bytes": 116433,
-   "glb_bytes": 297788,
+   "bytes": 118485,
+   "glb_bytes": 325836,
    "assets": [
     "quat",
     "long_den",
@@ -103,8 +118,8 @@
   },
   "culture-village": {
    "file": "culture-village.glb.gz",
-   "bytes": 89455,
-   "glb_bytes": 218156,
+   "bytes": 150265,
+   "glb_bytes": 368788,
    "assets": [
     "chum_vai",
     "lua_phoi",
@@ -465,8 +480,8 @@
   },
   "nature": {
    "file": "nature.glb.gz",
-   "bytes": 136356,
-   "glb_bytes": 485740,
+   "bytes": 228473,
+   "glb_bytes": 726784,
    "assets": [
     "mangrove_clump",
     "tea_bush_row",
@@ -626,8 +641,8 @@
   },
   "regional": {
    "file": "regional.glb.gz",
-   "bytes": 333845,
-   "glb_bytes": 1107460,
+   "bytes": 345233,
+   "glb_bytes": 1170244,
    "assets": [
     "house_stilt",
     "house_stilt_long",
@@ -709,8 +724,8 @@
   },
   "trees": {
    "file": "trees.glb.gz",
-   "bytes": 71455,
-   "glb_bytes": 134024,
+   "bytes": 116674,
+   "glb_bytes": 259384,
    "assets": [
     "tree_bang",
     "tree_sao",
@@ -722,8 +737,8 @@
   },
   "trees2": {
    "file": "trees2.glb.gz",
-   "bytes": 340866,
-   "glb_bytes": 769500,
+   "bytes": 274646,
+   "glb_bytes": 670712,
    "assets": [
     "tree_phuong",
     "tree_sau",
@@ -739,12 +754,6 @@
     "tree_tram",
     "tree_dipterocarp",
     "tree_evergreen_tall",
-    "forest_evergreen",
-    "forest_pine",
-    "forest_tram",
-    "forest_dipterocarp",
-    "plantation_acacia",
-    "bamboo_grove",
     "karst_tower",
     "karst_cluster",
     "terrace_slope",
@@ -754,6 +763,19 @@
     "lotus_pond",
     "water_hyacinth",
     "lagoon_stakes"
+   ]
+  },
+  "trees3": {
+   "file": "trees3.glb.gz",
+   "bytes": 208497,
+   "glb_bytes": 535692,
+   "assets": [
+    "forest_evergreen",
+    "forest_pine",
+    "forest_tram",
+    "forest_dipterocarp",
+    "plantation_acacia",
+    "bamboo_grove"
    ]
   },
   "vehicles": {
@@ -1515,19 +1537,19 @@
   "bamboo_clump": {
    "pack": "trees",
    "size": [
-    6.54,
-    7.97,
-    7.29
+    9.66,
+    10.48,
+    9.42
    ],
    "min": [
-    -3.289,
-    -0.009,
-    -3.734
+    -4.333,
+    0,
+    -5.437
    ],
-   "verts": 2280,
-   "tris": 1660,
+   "verts": 1789,
+   "tris": 1206,
    "tint": [],
-   "note": "bụi tre: a clump of leaning culms with leaf clusters, ~7 m",
+   "note": "bụi tre (Bambusa blumeana, tre gai): a dense F_clump of 14 culms ~8-12 cm across arching outward, leaf sprays on the upper half; ~11 m (cut back; the species reaches 15-24 m)",
    "life": {
     "cls": "plant",
     "regions": null,
@@ -1546,21 +1568,21 @@
    }
   },
   "bamboo_grove": {
-   "pack": "trees2",
+   "pack": "trees3",
    "size": [
-    15.51,
-    8.91,
-    6.19
+    19.07,
+    10.0,
+    10.81
    ],
    "min": [
-    -8.46,
+    -9.087,
     0.0,
-    -3.098
+    -5.325
    ],
-   "verts": 3273,
-   "tris": 2222,
+   "verts": 3313,
+   "tris": 2402,
    "tint": [],
-   "note": "lũy tre làng: a 14 m village bamboo hedge on a low earth bank, culms arching outward, ~8 m",
+   "note": "lũy tre làng: a 14 m village bamboo hedge (tre gai) on a low earth bank, 5 clumps of arching culms ~8-10 m with leaf sprays",
    "life": {
     "cls": "plant",
     "regions": [
@@ -1601,19 +1623,19 @@
   "banana_plant": {
    "pack": "nature",
    "size": [
-    4.25,
-    3.35,
-    4.29
+    5.73,
+    3.71,
+    5.35
    ],
    "min": [
-    -2.195,
+    -2.445,
     0.0,
-    -2.178
+    -2.57
    ],
-   "verts": 476,
-   "tris": 280,
+   "verts": 716,
+   "tris": 478,
    "tint": [],
-   "note": "chuối: a pseudo-stem with 7 broad arching leaves and a hanging bunch, ~4 m",
+   "note": "chuối (Musa): a F_clump of a fruiting pseudostem ~3 m with 7 broad torn leaves to 2.5 m and a hanging bunch, plus a sucker; ~4.5 m",
    "life": {
     "cls": "plant",
     "regions": null,
@@ -1635,19 +1657,19 @@
   "banyan_landmark": {
    "pack": "nature",
    "size": [
-    10.64,
-    10.34,
-    9.9
+    12.28,
+    12.39,
+    11.98
    ],
    "min": [
-    -4.55,
-    0,
-    -4.842
+    -6.077,
+    -0.086,
+    -6.03
    ],
-   "verts": 789,
-   "tris": 478,
+   "verts": 4137,
+   "tris": 2360,
    "tint": [],
-   "note": "cây đa: a huge banyan with a buttressed trunk, a skirt of aerial roots and a wide dark crown, ~14 m"
+   "note": "cây đa: a huge banyan (Ficus benghalensis) with a buttressed trunk, a skirt of aerial roots and a wide dark crown, ~12 m tall, 11 m across"
   },
   "barber_sidewalk": {
    "pack": "street2",
@@ -3809,19 +3831,19 @@
   "cay_da": {
    "pack": "culture-village",
    "size": [
-    14.14,
-    12.8,
-    15.84
+    17.81,
+    15.09,
+    17.94
    ],
    "min": [
-    -6.437,
-    -0.086,
-    -8.364
+    -9.169,
+    -0.089,
+    -9.065
    ],
-   "verts": 2602,
-   "tris": 2420,
+   "verts": 6923,
+   "tris": 3824,
    "tint": [],
-   "note": "cây đa đầu làng: an old banyan ~15 m tall and 16 m across: a fluted, buttressed trunk, thick limbs, aerial roots hanging and rooting as pillar trunks, a wide dark crown, and a small stone shrine (miếu) on a laterite plinth at its foot",
+   "note": "cây đa đầu làng: an old banyan (Ficus benghalensis) ~15 m tall and 16 m across: a fluted, buttressed trunk, thick limbs, aerial roots hanging and rooting as pillar trunks, a wide dark crown of glossy leaves, and a small stone shrine (miếu) on a laterite plinth at its foot",
    "pbr": true,
    "life": {
     "cls": "plant",
@@ -4144,21 +4166,21 @@
   "coffee_shrub": {
    "pack": "nature",
    "size": [
-    1.41,
-    1.8,
-    1.42
+    2.64,
+    2.6,
+    2.68
    ],
    "min": [
-    -0.64,
-    0.0,
-    -0.701
+    -1.307,
+    -0.008,
+    -1.376
    ],
-   "verts": 474,
-   "tris": 232,
+   "verts": 864,
+   "tris": 400,
    "tint": [
     1
    ],
-   "note": "cà phê: one glossy dark-green shrub with red cherries, ~1.8 m; paint A = the cherries (red ripe, white blossom)",
+   "note": "cà phê vối (Coffea canephora): a multi-stem glossy dark-green shrub pruned to ~2.4 m, cherry clusters along the branches; paint A = the cherries (red ripe, white blossom)",
    "life": {
     "cls": "plant",
     "regions": [
@@ -4201,6 +4223,296 @@
    "tint": [],
    "note": "cổng làng (Northern delta): a 5.6 m wide brick-and-lime gate, an arched 2.4 m x 2.9 m passage under a tiled double-eaved roof with curled corners, two side pillars topped by lotus finials, a blank name plaque over the arch (no characters); faces +z, origin at the threshold centre",
    "pbr": true
+  },
+  "cover_grass_tuft": {
+   "pack": "cover",
+   "size": [
+    0.5,
+    0.38,
+    0.54
+   ],
+   "min": [
+    -0.258,
+    0,
+    -0.273
+   ],
+   "verts": 24,
+   "tris": 12,
+   "tint": [],
+   "note": "cỏ: a tuft of fine grass blades ~0.35 m tall, ~0.5 m across",
+   "life": {
+    "cls": "plant",
+    "regions": null,
+    "where": [
+     "field",
+     "village",
+     "town",
+     "highland"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 1,
+    "sticker": null
+   }
+  },
+  "cover_reed_clump": {
+   "pack": "cover",
+   "size": [
+    0.88,
+    1.35,
+    0.97
+   ],
+   "min": [
+    -0.451,
+    0,
+    -0.487
+   ],
+   "verts": 36,
+   "tris": 18,
+   "tint": [],
+   "note": "lau sậy / cói: a reed and sedge F_clump at a wet edge ~1.3 m tall with plumes, ~0.8 m across",
+   "life": {
+    "cls": "plant",
+    "regions": null,
+    "where": [
+     "wetland",
+     "river",
+     "lake",
+     "coast"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0.5,
+    "sticker": null
+   }
+  },
+  "cover_rice_flooded": {
+   "pack": "cover",
+   "size": [
+    1.95,
+    0.2,
+    1.94
+   ],
+   "min": [
+    -0.969,
+    0,
+    -0.975
+   ],
+   "verts": 800,
+   "tris": 400,
+   "tint": [],
+   "note": "lúa (flooded): a 2 x 2 m patch of 10 x 10 transplanted hills 0.2 m apart, ~0.18 m tall; rows along x, tiles edge to edge",
+   "life": {
+    "cls": "plant",
+    "regions": null,
+    "where": [
+     "field"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0.5,
+    "sticker": null,
+    "stages": [
+     "plant"
+    ]
+   }
+  },
+  "cover_rice_green": {
+   "pack": "cover",
+   "size": [
+    2.24,
+    0.93,
+    2.19
+   ],
+   "min": [
+    -1.117,
+    0,
+    -1.114
+   ],
+   "verts": 800,
+   "tris": 400,
+   "tint": [],
+   "note": "lúa (green): a 2 x 2 m patch of 10 x 10 transplanted hills 0.2 m apart, ~0.85 m tall; rows along x, tiles edge to edge",
+   "life": {
+    "cls": "plant",
+    "regions": null,
+    "where": [
+     "field"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 1,
+    "sticker": null,
+    "stages": [
+     "grow"
+    ]
+   }
+  },
+  "cover_rice_ripe": {
+   "pack": "cover",
+   "size": [
+    2.25,
+    1.04,
+    2.3
+   ],
+   "min": [
+    -1.11,
+    0,
+    -1.154
+   ],
+   "verts": 800,
+   "tris": 400,
+   "tint": [],
+   "note": "lúa (ripe): a 2 x 2 m patch of 10 x 10 transplanted hills 0.2 m apart, ~0.95 m tall; rows along x, tiles edge to edge",
+   "life": {
+    "cls": "plant",
+    "regions": null,
+    "where": [
+     "field"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 1,
+    "sticker": null,
+    "stages": [
+     "ripe",
+     "harvest"
+    ]
+   }
+  },
+  "cover_rice_stubble": {
+   "pack": "cover",
+   "size": [
+    1.99,
+    0.16,
+    1.99
+   ],
+   "min": [
+    -0.998,
+    0,
+    -0.987
+   ],
+   "verts": 800,
+   "tris": 400,
+   "tint": [],
+   "note": "lúa (stubble): a 2 x 2 m patch of 10 x 10 transplanted hills 0.2 m apart, ~0.15 m tall; rows along x, tiles edge to edge",
+   "life": {
+    "cls": "plant",
+    "regions": null,
+    "where": [
+     "field"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0.6,
+    "sticker": null,
+    "stages": [
+     "harvest",
+     "fallow"
+    ]
+   }
+  },
+  "cover_rice_young": {
+   "pack": "cover",
+   "size": [
+    2.03,
+    0.4,
+    2.02
+   ],
+   "min": [
+    -1.019,
+    0,
+    -1.019
+   ],
+   "verts": 800,
+   "tris": 400,
+   "tint": [],
+   "note": "lúa (young): a 2 x 2 m patch of 10 x 10 transplanted hills 0.2 m apart, ~0.36 m tall; rows along x, tiles edge to edge",
+   "life": {
+    "cls": "plant",
+    "regions": null,
+    "where": [
+     "field"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0.5,
+    "sticker": null,
+    "stages": [
+     "plant",
+     "grow"
+    ]
+   }
+  },
+  "cover_weed_clump": {
+   "pack": "cover",
+   "size": [
+    0.53,
+    0.3,
+    0.54
+   ],
+   "min": [
+    -0.26,
+    0,
+    -0.271
+   ],
+   "verts": 32,
+   "tris": 16,
+   "tint": [],
+   "note": "cỏ dại lá rộng: a low F_broadleaf weed F_clump ~0.3 m tall, ~0.5 m across",
+   "life": {
+    "cls": "plant",
+    "regions": null,
+    "where": [
+     "field",
+     "village",
+     "town"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0.4,
+    "sticker": null
+   }
   },
   "cow_calf": {
    "pack": "animals2",
@@ -4641,19 +4953,19 @@
   "crop_pepper": {
    "pack": "regional",
    "size": [
-    4.4,
-    3.5,
+    4.63,
+    3.82,
     1.6
    ],
    "min": [
-    -2.2,
+    -2.346,
     0.0,
     -0.8
    ],
-   "verts": 904,
-   "tris": 540,
+   "verts": 824,
+   "tris": 412,
    "tint": [],
-   "note": "hồ tiêu: a row of 4 pepper vines climbing 3.5 m poles, dark green foliage, Tây Nguyên / Gia Lai",
+   "note": "hồ tiêu (Piper nigrum): a row of 4 vines trained up 3.5 m posts, dense columns of glossy heart-shaped leaves, Tây Nguyên / Gia Lai",
    "life": {
     "cls": "plant",
     "regions": [
@@ -5267,7 +5579,7 @@
    "note": "cột cờ: a three-step base, a tapering octagonal shaft in three stages and the red flag with a yellow star, ~24 m"
   },
   "forest_dipterocarp": {
-   "pack": "trees2",
+   "pack": "trees3",
    "size": [
     13.31,
     14.32,
@@ -5316,7 +5628,7 @@
    }
   },
   "forest_evergreen": {
-   "pack": "trees2",
+   "pack": "trees3",
    "size": [
     15.14,
     30.84,
@@ -5351,19 +5663,19 @@
    }
   },
   "forest_pine": {
-   "pack": "trees2",
+   "pack": "trees3",
    "size": [
-    14.27,
-    23.78,
+    14.63,
+    24.41,
     15.0
    ],
    "min": [
-    -7.133,
+    -7.495,
     0,
     -7.5
    ],
-   "verts": 2333,
-   "tris": 1486,
+   "verts": 4937,
+   "tris": 2578,
    "tint": [],
    "note": "đồi thông Đà Lạt: a grassy ~15 m hill knoll with 6 Pinus kesiya 14-22 m",
    "life": {
@@ -5384,7 +5696,7 @@
    }
   },
   "forest_tram": {
-   "pack": "trees2",
+   "pack": "trees3",
    "size": [
     12.46,
     13.93,
@@ -14056,6 +14368,44 @@
    "tint": [],
    "note": "a small mosque: white block with a green dome and a minaret, ~9 m"
   },
+  "moto_park_scooter": {
+   "pack": "props",
+   "size": [
+    0.78,
+    1.26,
+    1.81
+   ],
+   "min": [
+    -0.389,
+    0.012,
+    -0.912
+   ],
+   "verts": 528,
+   "tris": 660,
+   "tint": [
+    1
+   ],
+   "note": "a parked xe tay ga, no rider (the street's rows of parked bikes); paint A = body"
+  },
+  "moto_park_underbone": {
+   "pack": "props",
+   "size": [
+    0.78,
+    1.24,
+    1.87
+   ],
+   "min": [
+    -0.389,
+    -0.0,
+    -0.948
+   ],
+   "verts": 680,
+   "tris": 720,
+   "tint": [
+    1
+   ],
+   "note": "a parked xe số, no rider; paint A = body"
+  },
   "moto_parking_row": {
    "pack": "street2",
    "size": [
@@ -14437,19 +14787,19 @@
   "palm_areca": {
    "pack": "trees2",
    "size": [
-    4.41,
-    12.4,
-    4.5
+    3.56,
+    13.49,
+    3.71
    ],
    "min": [
-    -1.953,
-    -0.001,
-    -2.238
+    -1.489,
+    -0.0,
+    -1.736
    ],
-   "verts": 578,
-   "tris": 526,
+   "verts": 622,
+   "tris": 468,
    "tint": [],
-   "note": "cau: very slender straight grey-ringed trunk (~0.1 m), green crownshaft, small arching fronds, nut bunch, ~12 m",
+   "note": "cau (Areca catechu): very slender straight ringed grey trunk (~0.12 m across), smooth green crownshaft ~1 m, 9 arching fronds 1.6-2 m, an orange nut bunch below the shaft; ~12 m",
    "life": {
     "cls": "plant",
     "regions": null,
@@ -14467,19 +14817,19 @@
   "palm_coconut": {
    "pack": "trees",
    "size": [
-    7.21,
-    8.43,
-    6.91
+    9.19,
+    9.98,
+    9.1
    ],
    "min": [
-    -2.706,
-    -0.006,
-    -3.456
+    -3.53,
+    -0.007,
+    -4.591
    ],
-   "verts": 772,
-   "tris": 888,
+   "verts": 1088,
+   "tris": 1308,
    "tint": [],
-   "note": "dừa: leaning curved trunk, drooping fronds, coconuts, ~8 m",
+   "note": "dừa (Cocos nucifera): curved ringed trunk ~0.3 m across, 21 pinnate fronds 4-5 m long, two dead brown ones hanging, nut bunches under the crown; ~10 m (a village palm; tall types reach 20-30 m)",
    "life": {
     "cls": "plant",
     "regions": [
@@ -14822,21 +15172,21 @@
    }
   },
   "plantation_acacia": {
-   "pack": "trees2",
+   "pack": "trees3",
    "size": [
-    12.01,
-    15.36,
-    12.58
+    14.14,
+    15.43,
+    14.98
    ],
    "min": [
-    -6.0,
-    0.0,
-    -6.585
+    -7.144,
+    -0.002,
+    -7.589
    ],
-   "verts": 2304,
-   "tris": 1428,
+   "verts": 5880,
+   "tris": 3516,
    "tint": [],
-   "note": "rừng keo trồng: a 12 x 12 m block, 3 rows of 4 straight acacia trees ~14 m on red soil",
+   "note": "rừng keo trồng: a 12 x 12 m block, 3 rows of 4 straight Acacia mangium 12.5-15 m on red soil",
    "life": {
     "cls": "plant",
     "regions": [
@@ -15307,19 +15657,19 @@
   "rubber_tree_row": {
    "pack": "nature",
    "size": [
-    12.18,
-    10.7,
-    2.89
+    15.21,
+    15.77,
+    5.92
    ],
    "min": [
-    -6.155,
-    0.0,
-    -1.397
+    -7.441,
+    -0.003,
+    -2.885
    ],
-   "verts": 768,
-   "tris": 488,
+   "verts": 2768,
+   "tris": 1584,
    "tint": [],
-   "note": "cao su: a row of 4 straight pale rubber trees with small crowns and collecting cups, ~12 m",
+   "note": "cao su (Hevea brasiliensis): a plantation row of 4 straight pale trees 3 m apart, tapping panels and collecting cups at ~1.3 m, small high crowns of trifoliate leaves; ~16 m",
    "life": {
     "cls": "plant",
     "regions": [
@@ -17063,19 +17413,19 @@
   "tea_bush_row": {
    "pack": "nature",
    "size": [
-    0.9,
-    0.75,
-    6.83
+    1.66,
+    1.17,
+    6.61
    ],
    "min": [
-    -0.45,
-    0.0,
-    -3.411
+    -0.798,
+    -0.014,
+    -3.381
    ],
-   "verts": 366,
-   "tris": 228,
+   "verts": 1304,
+   "tris": 652,
    "tint": [],
-   "note": "hàng chè: a 6 m row of rounded tea bushes, flat-topped, on a low earth ridge",
+   "note": "hàng chè (Camellia sinensis): a 6.4 m row of tea pruned to a flat plucking table ~0.85 m high and 1 m wide, on a low earth ridge",
    "life": {
     "cls": "plant",
     "regions": [
@@ -17309,19 +17659,19 @@
   "tree_bang": {
    "pack": "trees",
    "size": [
-    6.82,
-    7.43,
-    5.64
+    10.69,
+    10.59,
+    10.07
    ],
    "min": [
-    -3.547,
-    0,
-    -2.554
+    -5.199,
+    -0.007,
+    -4.999
    ],
-   "verts": 1149,
-   "tris": 976,
+   "verts": 2009,
+   "tris": 1192,
    "tint": [],
-   "note": "cây bàng: branches in tiers carrying broad, full leaf layers that close into one wide crown, ~8 m",
+   "note": "cây bàng (Terminalia catappa): short trunk, branches in whorled horizontal tiers (pagoda form) carrying layers of large leaves; ~10 m street tree (the species reaches 10-25 m)",
    "life": {
     "cls": "plant",
     "regions": null,
@@ -17401,19 +17751,19 @@
   "tree_dau": {
    "pack": "trees",
    "size": [
-    6.54,
-    15.57,
-    5.08
+    10.84,
+    24.72,
+    9.98
    ],
    "min": [
-    -3.339,
-    0,
-    -2.088
+    -5.507,
+    -0.025,
+    -5.117
    ],
-   "verts": 473,
-   "tris": 434,
+   "verts": 1706,
+   "tris": 970,
    "tint": [],
-   "note": "cây dầu: very tall pale trunk, small high crown, ~16 m",
+   "note": "cây dầu rái (Dipterocarpus alatus): very tall straight pale bole, buttressed foot, small high crown of large leaves; ~25 m (Saigon street rows; emergents reach 30-50 m)",
    "life": {
     "cls": "plant",
     "regions": [
@@ -17575,19 +17925,19 @@
   "tree_keo": {
    "pack": "trees2",
    "size": [
-    5.5,
-    15.66,
-    5.4
+    6.13,
+    16.72,
+    6.02
    ],
    "min": [
-    -2.719,
-    0,
-    -2.907
+    -3.057,
+    -0.002,
+    -2.997
    ],
-   "verts": 338,
-   "tris": 410,
+   "verts": 872,
+   "tris": 484,
    "tint": [],
-   "note": "keo (acacia plantation tree): slim straight grey trunk, compact olive-green oval crown, ~16 m",
+   "note": "keo lá tràm (Acacia mangium): slim straight grey trunk, compact oval crown of sickle-shaped phyllodes; ~16 m (15-20 m at a 5-8 year plantation harvest)",
    "life": {
     "cls": "plant",
     "regions": [
@@ -17612,19 +17962,19 @@
   "tree_me": {
    "pack": "trees2",
    "size": [
-    10.42,
-    12.1,
-    10.41
+    14.39,
+    13.46,
+    14.93
    ],
    "min": [
-    -6.099,
-    0,
-    -4.721
+    -7.236,
+    -0.079,
+    -7.193
    ],
-   "verts": 1151,
-   "tris": 1040,
+   "verts": 2000,
+   "tris": 1054,
    "tint": [],
-   "note": "me (tamarind): short crooked trunk, broad dense dome of fine feathery light-green foliage, ~13 m",
+   "note": "me (Tamarindus indica): short crooked trunk, a broad dense dome of fine feathery light-green foliage; ~13 m (12-18 m, Orwa et al. 2009)",
    "life": {
     "cls": "plant",
     "regions": [
@@ -17648,21 +17998,21 @@
   "tree_phuong": {
    "pack": "trees2",
    "size": [
-    10.48,
-    8.69,
-    12.25
+    14.87,
+    10.09,
+    15.15
    ],
    "min": [
-    -5.903,
+    -7.202,
     0,
-    -6.042
+    -7.656
    ],
-   "verts": 583,
-   "tris": 660,
+   "verts": 1648,
+   "tris": 896,
    "tint": [
     1
    ],
-   "note": "phượng vĩ (flame tree): short trunk, spreading limbs, wide flat umbrella crown ~13 m across, ~9 m tall; paint A = crown (green most of the year, flame red May-Jul)",
+   "note": "phượng vĩ (Delonix regia): short trunk, spreading limbs, a flat umbrella crown of fine bipinnate leaves ~13 m across, ~9 m tall; paint A = crown (green most of the year, flame red May-Jul)",
    "life": {
     "cls": "plant",
     "regions": null,
@@ -17705,19 +18055,19 @@
   "tree_sao": {
    "pack": "trees",
    "size": [
-    7.84,
-    13.38,
-    7.76
+    9.05,
+    16.7,
+    9.31
    ],
    "min": [
-    -4.08,
-    0,
-    -4.11
+    -4.517,
+    -0.007,
+    -4.629
    ],
-   "verts": 510,
-   "tris": 592,
+   "verts": 1608,
+   "tris": 864,
    "tint": [],
-   "note": "cây sao / sấu: tall straight trunk, a full rounded crown, ~14 m",
+   "note": "cây sao đen (Hopea odorata): tall straight dark trunk, a full rounded crown of medium glossy leaves; ~16 m street tree (the species reaches 30-45 m; Ashton 1982)",
    "life": {
     "cls": "plant",
     "regions": [
@@ -17744,19 +18094,19 @@
   "tree_sau": {
    "pack": "trees2",
    "size": [
-    8.82,
-    15.54,
-    8.25
+    10.24,
+    15.72,
+    10.2
    ],
    "min": [
-    -4.538,
-    0,
-    -3.848
+    -5.122,
+    -0.005,
+    -5.291
    ],
-   "verts": 511,
-   "tris": 606,
+   "verts": 1768,
+   "tris": 944,
    "tint": [],
-   "note": "sấu (Hà Nội street tree): straight dark trunk, dense dark-green oval crown, ~15 m",
+   "note": "sấu (Dracontomelon duperreanum, Hà Nội street tree): straight dark trunk, a dense dark-green oval crown of pinnate leaves; ~15 m (to 25 m, Flora of China 11)",
    "life": {
     "cls": "plant",
     "regions": [
@@ -17825,19 +18175,19 @@
   "tree_thong": {
    "pack": "trees2",
    "size": [
-    9.23,
-    21.51,
-    7.82
+    8.25,
+    25.19,
+    8.83
    ],
    "min": [
-    -4.741,
+    -4.219,
     0.0,
-    -3.958
+    -4.44
    ],
-   "verts": 998,
-   "tris": 826,
+   "verts": 1648,
+   "tris": 836,
    "tint": [],
-   "note": "thông ba lá (Pinus kesiya, Đà Lạt): tall reddish trunk, irregular tiers of dark blue-green needle clumps, ~22 m",
+   "note": "thông ba lá (Pinus kesiya, Đà Lạt): tall reddish fissured bole, whorls of upturned branches with tufts of needles in threes; ~25 m (the species reaches 30-45 m)",
    "life": {
     "cls": "plant",
     "regions": [
@@ -26829,55 +27179,12 @@
      ]
     ]
    }
-  },
-  "moto_park_scooter": {
-   "pack": "props",
-   "size": [
-    0.78,
-    1.26,
-    1.81
-   ],
-   "min": [
-    -0.389,
-    0.012,
-    -0.912
-   ],
-   "verts": 528,
-   "tris": 660,
-   "tint": [
-    1
-   ],
-   "note": "a parked xe tay ga, no rider (the street's rows of parked bikes); paint A = body"
-  },
-  "moto_park_underbone": {
-   "pack": "props",
-   "size": [
-    0.78,
-    1.24,
-    1.87
-   ],
-   "min": [
-    -0.389,
-    -0.0,
-    -0.948
-   ],
-   "verts": 680,
-   "tris": 720,
-   "tint": [
-    1
-   ],
-   "note": "a parked xe số, no rider; paint A = body"
   }
  },
  "version": 1,
  "format": "gzip of a GLB (KHR_mesh_quantization), one node per asset; COLOR_0 rgb = colour × baked AO, alpha = tint code / 2",
  "source": "tools/blender/vnkit.py (original models made in code; no third-party meshes)",
  "scenes": {
-  "dn": [
-   "lma-dn-caurong",
-   "lma-dn-causonghan",
-   "midrise"
-  ],
   "hcm": [
    "lma-hcm-dinhdoclap",
    "lma-hcm-baotang_mythuat",
@@ -26911,6 +27218,11 @@
    "lma-hn-thaprua",
    "lma-hn-thehuc",
    "midrise"
+  ],
+  "dn": [
+   "lma-dn-caurong",
+   "lma-dn-causonghan",
+   "midrise"
   ]
  },
  "core": [
@@ -26922,6 +27234,6 @@
   "boats",
   "animals"
  ],
- "total_bytes": 7636219,
+ "total_bytes": 8032995,
  "lod": "lod.json"
 }

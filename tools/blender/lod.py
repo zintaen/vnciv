@@ -50,6 +50,8 @@ def args():
     ap.add_argument("--cull", default="0.02,0.05,0.1")  # parts under this × the asset's extent go at LOD1, 2, 3
     ap.add_argument("--min-tris", type=int, default=12)  # per part
     ap.add_argument("--bake-size", type=int, default=1024)
+    ap.add_argument("--atlas")  # the foliage atlas (web/assets/game/tex/foliage-1024.webp): leaf cards, impostor renders
+    ap.add_argument("--impostor-min", type=float, default=3.0)  # plants at least this tall (m) end in an impostor
     a = ap.parse_args(sys.argv[sys.argv.index("--") + 1:])
     a.levels = [int(x) for x in a.levels.split(",")]
     a.shares = [1.0] + [float(x) for x in a.shares.split(",")]
@@ -180,20 +182,130 @@ def kit_record(rec, me, steps=2):
     return out
 
 
+def _sub(rec, keep):
+    """rec with only the triangles keep[t] (indices kept; unused vertices are dropped by the Blender weld)."""
+    idx = [i for t in range(len(rec["idx"]) // 3) if keep[t] for i in rec["idx"][3 * t:3 * t + 3]]
+    return {**rec, "idx": idx}
+
+
+def card_units(rec):
+    """Leaf cards (triangles whose corners all flutter: vnkit_lib _WIND) as units (a card, or a whole blade: parts sharing
+    corners) grouped into crossed sets (units with the same centre: a clump's crossed cards, a rice hill)."""
+    w = rec["attrs"].get("_WIND")
+    if not w or "TEXCOORD_0" not in rec["attrs"]:
+        return []
+    T = len(rec["idx"]) // 3
+    card = [all(w["values"][i][1] > 0.02 for i in rec["idx"][3 * t:3 * t + 3]) for t in range(T)]
+    par = {}
+
+    def find(x):
+        while par.setdefault(x, x) != x:
+            par[x] = par[par[x]]
+            x = par[x]
+        return x
+    q = lambda i: tuple(round(c, 3) for c in rec["pos"][i])  # noqa: E731
+    for t in range(T):
+        if card[t]:
+            a, b, c = (q(i) for i in rec["idx"][3 * t:3 * t + 3])
+            find(("t", t))
+            for v in (a, b, c):
+                par[find(("t", t))] = find(("p", v))
+    units = {}
+    for t in range(T):
+        if card[t]:
+            units.setdefault(find(("t", t)), []).append(t)
+    sets = {}
+    for tris in units.values():
+        vs = {i for t in tris for i in rec["idx"][3 * t:3 * t + 3]}
+        c = tuple(round(sum(rec["pos"][i][k] for i in vs) / len(vs), 2) for k in range(3))
+        sets.setdefault(c, []).append(tris)
+    return [(c, us) for c, us in sorted(sets.items())]
+
+
+def thin_cards(rec, sets, share):
+    """Loops of the cards a level keeps: crossed partners go first (one card per set left), then whole sets by a seeded
+    hash, the kept ones grown about their centre so the crown keeps its cover (×1.5 at most; blades ×1.25)."""
+    import random
+    rnd = random.Random(len(rec["idx"]))
+    picked, qs = [], []
+    for blades in (False, True):  # leaf blades (fronds, banana leaves: units of more than one quad) keep 30 % at least:
+        sh = max(share, 0.3) if blades else share  # below it a palm keeps a handful of fronds and reads as a bare pole
+        mine = [(c, us) for c, us in sets if any(len(t) > 2 for t in us) == blades]
+        total = sum(len(t) for _, us in mine for t in us)
+        pk = [(c, us[:max(1, int(len(us) * sh)) if len(us) > 1 else 1]) for c, us in mine]
+        kept = sum(len(t) for _, us in pk for t in us)
+        picked += pk
+        qs += [max(0.0, 1 - sh * total / max(kept, 1))] * len(pk)
+    loops, tris = [], []
+    names = list(rec["attrs"])
+    out_attrs = {n: [] for n in names}
+    drop = [rnd.random() < q for q in qs]
+    if all(drop) and drop:  # (never none: the biggest set stays)
+        drop[max(range(len(picked)), key=lambda i: sum(len(t) for t in picked[i][1]))] = False
+    for (c, us), dr, q in zip(picked, drop, qs):
+        if dr:
+            continue
+        for tl in us:
+            g = min(1.25 if len(tl) > 2 else 1.5, (1 / (1 - q)) ** 0.5) if q else 1.0
+            for t in tl:
+                tri = []
+                for i in rec["idx"][3 * t:3 * t + 3]:
+                    p = rec["pos"][i]
+                    r, gg, b, al = rec["rgba"][i]
+                    loops.append((tuple(c[k] + (p[k] - c[k]) * g for k in range(3)), rec["nrm"][i], (r, gg, b, round(al * 2) / 2)))
+                    for n in names:
+                        out_attrs[n].append(rec["attrs"][n]["values"][i])
+                    tri.append(len(loops) - 1)
+                tris.append(tuple(tri))
+    return loops, tris, out_attrs
+
+
+def merged(rec, rest, cards):
+    """One write_glb record: the decimated rest (kit_record) and the kept cards."""
+    loops, tris, attrs = cards
+    if rest is None:
+        out = {"name": rec["name"], "loops": [], "tris": [], "attrs": {n: {**{k: m[k] for k in ("componentType", "normalized", "type")}, "values": []} for n, m in rec["attrs"].items()}}
+        out.update({k: rec["extras"][k] for k in ("size", "min", "tint", "note", "rail", "hide") if k in rec["extras"]})
+    else:
+        out = rest
+    o = len(out["loops"])
+    out["loops"] = out["loops"] + loops
+    out["tris"] = out["tris"] + [tuple(i + o for i in t) for t in tris]
+    for n in out.get("attrs", {}):
+        out["attrs"][n]["values"] = list(out["attrs"][n]["values"]) + attrs[n]
+    return out
+
+
 def run_kit(a):
     recs = read_kit(open(a.src, "rb").read())
     stats, packs = {}, {lv: [] for lv in a.levels}
+    imp = []
     for rec in recs:
         tris0 = len(rec["idx"]) // 3
         st = stats[rec["name"]] = {"radius": radius(rec["pos"]), "lods": {0: {"tris": tris0, "verts": len(rec["pos"])}}}
-        ob, prev = kit_object(rec), tris0
+        sets = card_units(rec)
+        incard = {t for _, us in sets for u in us for t in u}
+        rest = _sub(rec, [t not in incard for t in range(tris0)]) if incard else rec
+        ob, prev = (kit_object(rest) if rest["idx"] else None), tris0
+        tall = sets and rec["extras"].get("size", [0, 0, 0])[1] >= a.impostor_min and a.atlas
         for lv in a.levels:
-            me = reduced(ob, tris0, a.shares[lv], a.cull[lv], a.min_tris)
-            r = kit_record(rec, me, 15 if a.pack.startswith("lma-") else 2)  # (lma-*: alpha = surface class / 15, assets.js)
+            if tall and lv == max(a.levels):  # the last level: crossed billboards of a render (below)
+                imp.append((rec, lv))
+                break
+            rt = len(rest["idx"]) // 3
+            r = kit_record(rest, reduced(ob, rt, a.shares[lv], a.cull[lv], a.min_tris), 15 if a.pack.startswith("lma-") else 2) if ob else None
+            if sets:
+                r = merged(rec, r, thin_cards(rec, sets, a.shares[lv]))
             if len(r["tris"]) >= prev:  # no gain: stop this asset's chain
                 break
             packs[lv].append(r)
             prev = len(r["tris"])
+    if imp:
+        import impostor
+        for r in impostor.bake([x[0] for x in imp], a.atlas, os.path.join(a.out, f"{a.pack}-imp.png"), f"lod/{a.pack}-imp.webp"):
+            lv = next(lv for rec, lv in imp if rec["name"] == r["name"])
+            packs[lv].append(r)
+            stats[r["name"]]["impostor"] = r["impostor"]
     for lv, rs in packs.items():
         if rs:
             write_glb(rs, os.path.join(a.out, f"{a.pack}-l{lv}.glb"), extras={"lod": lv, "source": os.path.basename(a.src)})

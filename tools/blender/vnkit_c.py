@@ -11,7 +11,8 @@ too. Two things happen here:
   (loaded by need, not in kit.json "core": city streets, villages, homes and festivals, waterside, rail).
 
 The models are split by group: vnkit_c_road.py (vehicles, trains, cable cars), vnkit_c_boat.py (boats),
-vnkit_c_street.py (street culture, village, Tết, signs). Order and the rule that ranks them: tools/culture3d_rank.py.
+vnkit_c_street.py (street culture, village, Tết, signs), vnkit_c_foliage.py (trees, palms, bamboo and crops on leaf cards;
+the lazy "cover" pack). Order and the rule that ranks them: tools/culture3d_rank.py.
 
 Conventions as vnkit.py (metres, +z forward, origin on the ground, COLOR_0 = colour x baked AO, alpha = tint / 2), plus:
 materials by name from vnkit_lib.MAT (colour, roughness, metalness -> GLB _RM), and Asset(wear=...) baked grime.
@@ -53,7 +54,7 @@ def replace(name, pack, **kw):
 
 _HERE_C = os.path.dirname(os.path.abspath(__file__))  # noqa: F821
 # VNKIT_C_PARTS=road,boat limits the parts loaded (previews while another part is being edited); builds load all
-for _part in [f"vnkit_c_{p}.py" for p in os.environ.get("VNKIT_C_PARTS", "road,boat,street").split(",")]:  # noqa: F821
+for _part in [f"vnkit_c_{p}.py" for p in os.environ.get("VNKIT_C_PARTS", "road,boat,street,foliage").split(",")]:  # noqa: F821
     _pp = os.path.join(_HERE_C, _part)  # noqa: F821
     if os.path.exists(_pp):  # noqa: F821
         exec(compile(open(_pp).read(), _part, "exec"))  # noqa: S102

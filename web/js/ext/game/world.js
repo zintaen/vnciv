@@ -18,7 +18,7 @@ import { createRain } from "./rain.js";
 import { setSky as groundSky } from "./ground.js";
 import { deckLift, densify, hidden, footprint, LM_PREFETCH } from "./landmarks.js";
 import { LM_NIGHT, modelMesh, modelExtras, shapeMesh, lightTick } from "./lmdraw.js";
-import { getAsset, kitMaterial, kitPatch, kitPlaces, lodEntry, lodFull, lodPatch, kitInfo, packOf, loadPack, needLevel, levelDone, onLevels } from "./assets.js"; // the GLB kit (G1.5 assets stream); every use keeps a procedural fallback
+import { getAsset, kitMaterial, kitPatch, kitPlaces, lodEntry, lodFull, lodPatch, kitInfo, packOf, loadPack, needLevel, levelDone, onLevels, WIND, dress } from "./assets.js"; // the GLB kit (G1.5 assets stream); every use keeps a procedural fallback
 import { rng, pathOf, planVehicles, roadEnds, vehicleAt, animalAt, STROLL, heightAt, decodeLook, LOOK, along, blocker, lookTags } from "./logic.js";
 import { VEH, PAL, SHIRTS, mixFor, pick, agentPaint } from "../street/mix.js";
 
@@ -45,7 +45,7 @@ function lodObject(name) {
   const e = lodEntry(name), a = getAsset(name);
   if (!e) return new Mesh(a.geometry, a.material);
   const g = new Group();
-  const parts = e.lods.map((l) => { const x = l.level ? getAsset(`${name}@${l.level}`) : a, m = new Mesh(x.geometry, x.material); m.castShadow = m.receiveShadow = true; m.userData.level = l.level; g.add(m); return m; });
+  const parts = e.lods.map((l) => { const x = l.level ? getAsset(`${name}@${l.level}`) : a, m = new Mesh(x.geometry, x.material); dress(m); m.castShadow = m.receiveShadow = true; m.userData.level = l.level; g.add(m); return m; });
   g.userData.lod = { e, parts, key: "" };
   return g;
 }
@@ -1056,7 +1056,7 @@ export async function buildWorld(C, opts) {
       const tn = tt.model || TREEK[tt.k]; // (divlife: a regional tree of the catalog for this tile, setLifeKinds)
       const a = !tt.near && needLevel(tn, 1) && (getAsset(`${tn}@1`) || getAsset(tn)); // (LOD1: these tiles reach ~240 m, past LOD0's band; fetched for them, kitLife runs again when it lands)
       if (!a) continue;
-      const f = tt.far, m = new InstancedMesh(a.geometry, tmat, f.count);
+      const f = tt.far, m = new InstancedMesh(a.geometry, tmat, f.count); dress(m); // (a kit plant: wind, leaf cards and their shadows on tmat)
       m.instanceMatrix.array.set(f.instanceMatrix.array);
       if (f.instanceColor) m.instanceColor = f.instanceColor.clone();
       m.castShadow = true; m.computeBoundingSphere(); m.visible = false; tt.near = m; tt.nearModel = tn; scene.add(m);
@@ -1400,6 +1400,7 @@ export async function buildWorld(C, opts) {
   }
   /** Draw a frame; focus = the camera's distance to the player (the tilt-shift's sharp zone). */
   function draw(focus = 16) {
+    WIND.uWindTime.value = performance.now() / 1000; // (the plants' sway: assets.js WIND)
     kbucket(); tbucket(); tilesLod();
     if (lodObjs.length || lms.length) {
       const fovY = (camera.fov * Math.PI) / 180, viewH = renderer.domElement.clientHeight || 900;

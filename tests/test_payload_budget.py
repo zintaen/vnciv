@@ -109,7 +109,8 @@ DYNAMIC = re.compile(r"""import\(\s*["'](\.[^"']+)["']\s*\)""")
 LAZY = {"js/ext/game/detail/draw.js": "C14 street detail: when the player nears the scene square's edge",
         "js/ext/game/world/signs.js": "street-name plates and QCVN 41 signs: once the scene is built",
         "js/ext/game/countrylife.js": "divworld regional country life and sea vessels (planning): once the player walks on the country layer",
-        "js/ext/game/countrydraw.js": "divworld regional country life and sea vessels (drawing): with countrylife.js"}
+        "js/ext/game/countrydraw.js": "divworld regional country life and sea vessels (drawing): with countrylife.js",
+        "js/ext/game/detail/tiles.js": "the street tiles' reader for the 2D atlas's street things (people/life2d.js street): at street zoom"}
 LAZY_CHUNK = 40  # kB each: its own modules + those of the worker it starts not already fetched (detail/: 14 kB; the
 #   built worker bundle, tools/build.py, is 34 kB gzipped with its share of three.core, measured 2026-11-30)
 

@@ -23,7 +23,6 @@ import { buildGraph } from "../../../core/graph.js";
 import { polyGrid, surfaceOf, PAVE, SIDEWALK } from "../../../core/space.js";
 import { createSharedSim } from "../../../core/simclient.js";
 import { free, hashStr } from "../../../core/util.js";
-import { getAsset, needLevel, lodFull } from "../assets.js";
 
 /** Draw / simulate ranges (map units): tiles within `r` are drawn (dropped past 1.3 × r), sims within `sim`. */
 export const RANGE = { desk: { r: 6, sim: 2.5 }, phone: { r: 3, sim: 1.5 } };
@@ -237,6 +236,8 @@ export function createDetail(o) {
   /** The kit instances of tile e at the level its distance d (map units) asks (KIT_LV: the far tiles' trees and houses
    *  are LOD1–2, about a third of the triangles; only the nearest casts shadows); a level not fetched yet starts loading. */
   function relevel(e, d) {
+    if (!o.kitLevels) return;
+    const { getAsset, needLevel, lodFull } = o.kitLevels;
     const lv = KIT_LV.find(([r]) => d < r)[1];
     if (e.lv === lv || !e.kit) return;
     for (const im of e.kit) {

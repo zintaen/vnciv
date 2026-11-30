@@ -21,7 +21,7 @@ import { merge } from "./world.js";
 import { free } from "../../core/util.js";
 import { sites as lmSites, siteXY, footprint, cutter } from "./landmarks.js";
 import { modelMesh, shapeGeometry, shapeMesh, dropMesh } from "./lmdraw.js";
-import { loadPack, manifest as kitManifest } from "./assets.js";
+import { loadPack, manifest as kitManifest, getAsset, needLevel, lodFull } from "./assets.js";
 import { VN_MS } from "../../core/clock.js";
 import { landUse, groundMaterial, setStage } from "./ground.js";
 import { masked, setMaskFrame } from "./detail/mask.js";
@@ -144,7 +144,7 @@ export function createStream(world, o) {
   const loadDetail = () => {
     detailP ??= import("./detail/draw.js").then((Dm) => {
       if (dead) return;
-      detail = Dm.createDetail({ root, phone, ground: (X, Y) => groundAt(X, Y), clsAt, frame: () => frame, frameF: () => F, half: () => half, ends: () => ends, look: () => W?.look?.facadeMats, kitTrees: () => LD && LD.streetTrees, kitLife: () => LD && LD.streetLife, kitHouses: () => LD && LD.streetHouses });
+      detail = Dm.createDetail({ root, phone, ground: (X, Y) => groundAt(X, Y), clsAt, frame: () => frame, frameF: () => F, half: () => half, ends: () => ends, look: () => W?.look?.facadeMats, kitTrees: () => LD && LD.streetTrees, kitLife: () => LD && LD.streetLife, kitHouses: () => LD && LD.streetHouses, kitLevels: { getAsset, needLevel, lodFull } }); // (the kit's levels: detail/draw.js relevel)
       farHooks();
     }).catch((e) => console.warn("game: street detail", e));
   };

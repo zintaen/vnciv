@@ -14,8 +14,9 @@ import { decodeRoads } from "../../../core/roads.js";
 import { rng, hashStr } from "../../../core/util.js";
 import { check, thingProbe } from "../../../core/rules.js";
 
-export const M_PER_UNIT = 200, TILE_UNITS = 16384 / 2 ** 12; // (a z12 street tile's side, map units: 800 m)
-const WORLD = 16384, LOCAL = /^(localhost|127\.0\.0\.1|\[::1\])$/, MAX_TILES = 40;
+const WORLD = 16384;
+export const M_PER_UNIT = 200, TILE_UNITS = WORLD / 2 ** 12; // (z12: 800 m)
+const LOCAL = /^(localhost|127\.0\.0\.1|\[::1\])$/, MAX_TILES = 40;
 let env = null, man = null, arc = null, arcUrl = null, rulesP = null;
 const cache = new Map(); // "x/y" → Promise<tile json | null>, least recently used first
 const E = () => env || { fetch: (...a) => fetch(...a), base: document.baseURI, search: location.search, host: location.hostname };
@@ -222,14 +223,9 @@ export function plan(T, { hole: hole0 = null, clsAt = null, phone = false, rules
       if (Math.abs(x) > H || Math.abs(y) > H || inBox(hole, x, y)) continue;
       const id = a >= 0 ? TH.arch[a] : null, si = id ? standIn(MAP, id) : { shape: null, group: "trees" };
       if (!si) continue;
-      const wall = si.shape === "shopfront" || si.shape === "shrine" || si.shape === "kiosk";
-      const bad = si.group === "trees" ? space.clear(x, y) < 0.6 || space.hit(x, y, 0.3) || space.wet(x, y)
-        : wall ? space.clear(x, y) < 0.1 && !space.hit(x, y, 0.5) // (a sign on a wall may hang over a lane; a free-standing one on the carriageway goes)
-          : space.clear(x, y) < 0.3 || space.hit(x, y, 0.15) || space.wet(x, y);
-      if (bad) { dropped[si.shape || "tree"] = (dropped[si.shape || "tree"] || 0) + 1; continue; }
       let shape = si.shape, sp = id;
       if (!id) [shape, sp] = tree(x, y, 0);
-      things.pts.push([shape, x, y, yawOf(hd), n === 2 ? "modelled" : "measured", sp]); // (n 1: the place mapped, the species the region's rule at draw; n 2: detected by Mapillary)
+      things.pts.push([shape, x, y, yawOf(hd), n === 2 ? "modelled" : "measured", sp]); // (n 1: the species the region's; n 2: Mapillary's)
       nature[n === 2 ? "modelled" : "measured"]++;
       if (n === 1) used["species.region"] = (used["species.region"] || 0) + 1;
       mark(si.group, x, y);
@@ -242,7 +238,7 @@ export function plan(T, { hole: hole0 = null, clsAt = null, phone = false, rules
           const L = Math.hypot(xy[i + 2] - xy[i], xy[i + 3] - xy[i + 1]);
           for (let d = 0; d < L; d += 7) {
             const x = xy[i] + ((xy[i + 2] - xy[i]) * d) / L, y = xy[i + 1] + ((xy[i + 3] - xy[i + 1]) * d) / L;
-            if (inBox(hole, x, y) || space.clear(x, y) < 0.6 || space.hit(x, y, 0.3) || space.wet(x, y)) continue;
+            if (inBox(hole, x, y)) continue;
             const [shape, sp] = a >= 0 ? [standIn(MAP, id)?.shape || "broad", id] : tree(x, y, 0);
             things.pts.push([shape, x, y, 0, "measured", sp]); nature.measured++; mark("trees", x, y);
           }
@@ -281,7 +277,7 @@ export function plan(T, { hole: hole0 = null, clsAt = null, phone = false, rules
   for (const [x, y, k] of trees) things.pts.push([OLD_TREE[k], x, y, x * 7.1 + y, "illustrative", null]);
   nature.illustrative += trees.length;
   if (trees.length) used["f.landuse_trees"] = trees.length;
-  // the last word is the world's rules (core/rules.js, the same probe the validator runs): a thing breaking one is not drawn
+  // core/rules.js has the last word (the validator's probe)
   things.pts = things.pts.filter((t) => { if (!check(thingProbe(t, space)).length) return true; dropped[t[0]] = (dropped[t[0]] || 0) + 1; nature[t[4]]--; return false; });
   for (const r of [...buildings, ...ms]) if (r[1] >= 10) { const id = T.infer?.[r[1] - 10]; if (id) used[id] = (used[id] || 0) + 1; }
   return { T, half: H, roads, buildings, ms, space, fitted: fit.roads, all: fit.buildings.concat(fit.buildings_ms), furniture: fur, trees, life: Float32Array.from(life), things, roofs, look: T.look || null, core: T.core || null,

@@ -1,0 +1,72 @@
+// Dev probe (tools/regress.py "motion2d"): does every moving map figure face where it goes, and do walkers step with
+// the ground (no sliding, no moonwalk)? It watches every figure the sheets draw (ext/twofive/hook.js setProbe: the
+// main, v, regions and nature sheets and wildlife), matches each to itself a few frames later (same kind and variant,
+// nearest, unambiguous), and checks:
+//   heading  the drawn heading (dx, dy) against the screen displacement: within TOL° for any figure moving ≥ MIN_V px/s
+//            (flying egrets left out: their height above the ground moves them on screen too)
+//   gait     a walker (people, buffalo, horse; unit 1 m) moving ≥ MIN_V px/s has a gait clock (t not NaN) whose rate ×
+//            WALK_V is within ×/÷ 2 of its ground speed in its own metres; one standing still does not walk on the spot
+// await frame({x, y, s, ms}) → {checked, moving, walkers, bad: [...], kinds: {id: n}}.
+import { setProbe } from "../js/ext/twofive/hook.js";
+import { WALK_V } from "../js/core/util.js";
+
+const TOL = 30, MIN_V = 3, GAP = 4; // degrees; css px / s; frames between the two samples compared
+const WALKERS = /^(main|r):(nonla|aodai|aodai_red|baba|school|elder|office|vendor|worker|rain|winter|pattern|carry|buffalo|horse)$/;
+
+export async function frame(o) {
+  const app = window.__app, cam = app.cam, dpr = devicePixelRatio || 1;
+  if (o.s != null) cam.scale = cam.clampScale ? cam.clampScale(o.s) : o.s;
+  if (o.x != null) { cam.x = o.x; cam.y = o.y; }
+  app.requestDraw?.();
+  await new Promise((r) => setTimeout(r, o.settle ?? 2500)); // (sheets, models and layers load; the sim catches up)
+  const frames = [];
+  let cur = [];
+  setProbe((sheet, ctx, id, v, dx, dy, x, y, unit, t) => {
+    const T = ctx.getTransform(), k = Math.hypot(T.a, T.b) / dpr;
+    cur.push({ key: `${sheet}:${id}`, v, x: (T.a * x + T.c * y + T.e) / dpr, y: (T.b * x + T.d * y + T.f) / dpr,
+      hx: T.a * dx + T.c * dy, hy: T.b * dx + T.d * dy, u: unit * k, t, at: performance.now() });
+  });
+  await new Promise((done) => {
+    const end = performance.now() + (o.ms ?? 2500);
+    const tick = () => { if (cur.length) { frames.push(cur); cur = []; } if (performance.now() < end) requestAnimationFrame(tick); else done(); };
+    requestAnimationFrame(tick);
+  });
+  setProbe(null);
+  const out = { cam: [cam.x, cam.y, cam.scale], frames: frames.length, checked: 0, moving: 0, walkers: 0, bad: [], kinds: {} };
+  for (let i = 0; i + GAP < frames.length; i += GAP) {
+    const A = frames[i], B = frames[i + GAP];
+    for (const b of B) {
+      let best = null, d1 = Infinity, d2 = Infinity;
+      for (const a of A) {
+        if (a.key !== b.key || a.v !== b.v) continue;
+        const d = Math.hypot(b.x - a.x, b.y - a.y);
+        if (d < d1) { d2 = d1; d1 = d; best = a; } else if (d < d2) d2 = d;
+      }
+      if (!best || d1 > 12 || d2 < 3 * d1 + 2) continue; // (no unambiguous match)
+      const dt = (b.at - best.at) / 1000, vx = (b.x - best.x) / dt, vy = (b.y - best.y) / dt, sp = Math.hypot(vx, vy);
+      out.checked++;
+      const walker = WALKERS.test(b.key) && Math.abs(b.u - best.u) < 0.01 * b.u;
+      if (sp < MIN_V) {
+        // standing: a walker does not tread on the spot (its gait clock stands still or is NaN)
+        if (walker && sp < 0.3 && b.t === b.t && best.t === best.t && Math.abs(b.t - best.t) / dt > 0.25) out.bad.push({ why: "treads on the spot", key: b.key, sp: +sp.toFixed(2), rate: +((b.t - best.t) / dt).toFixed(2) });
+        continue;
+      }
+      out.moving++; out.kinds[b.key] = (out.kinds[b.key] || 0) + 1;
+      if (b.key === "main:egret") continue; // (in flight: its height moves it on screen)
+      const turn = (best.hx || best.hy) && (b.hx || b.hy) ? (best.hx * b.hx + best.hy * b.hy) / (Math.hypot(best.hx, best.hy) * Math.hypot(b.hx, b.hy)) : 1;
+      if (turn < 0.7) { out.turns = (out.turns || 0) + 1; continue; } // (turning between the samples: a U-turn at a path's end)
+      if (b.hx || b.hy) {
+        const ang = (Math.acos(Math.max(-1, Math.min(1, (b.hx * vx + b.hy * vy) / (Math.hypot(b.hx, b.hy) * sp)))) * 180) / Math.PI;
+        if (ang > TOL) out.bad.push({ why: ang > 120 ? "moves backwards" : "faces off its way", key: b.key, ang: Math.round(ang), sp: +sp.toFixed(1), at: [Math.round(b.x), Math.round(b.y)] });
+      }
+      if (walker) {
+        out.walkers++;
+        const mps = sp / b.u; // its own metres a second
+        if (b.t !== b.t || best.t !== best.t) { out.bad.push({ why: "slides (no steps)", key: b.key, mps: +mps.toFixed(2) }); continue; }
+        const ratio = (((b.t - best.t) / dt) * WALK_V) / mps;
+        if (!(ratio > 0.5 && ratio < 2)) out.bad.push({ why: ratio < 0.5 ? "feet slide (steps too slow)" : "steps too fast for the ground", key: b.key, ratio: +ratio.toFixed(2), mps: +mps.toFixed(2) });
+      }
+    }
+  }
+  return out;
+}

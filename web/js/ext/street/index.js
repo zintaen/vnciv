@@ -134,7 +134,7 @@ export function install(app) {
         const vs = boats ? 1 : VEH[kd].speed;
         moverAt(pl, m.phase[k], m.speed[k] * vs * speed, tm, boats ? 0 : side, R); // (keeps right: map y points down)
         if (boats) { // a third of the half-width drawn there
-          const sd = 0.33 * Math.max(0.35 / s, (wm * pl.fr[P.i]) / 2);
+          const fr = pl.fr[P.i] + ((pl.fr[P.i + 1] ?? pl.fr[P.i]) - pl.fr[P.i]) * P.f, sd = 0.33 * Math.max(0.35 / s, (wm * fr) / 2); // (the river's width between its vertices: no sideways hop at each one)
           P.x -= P.dy * sd; P.y += P.dx * sd;
         }
         const x = P.x, y = P.y;

@@ -164,6 +164,12 @@ export function createDetail(o) {
       if (st.mat) { mats.all.push(st.mat); for (const q of st.groups) { const im = new InstancedMesh(q.geo, st.mat, q.list.length); q.list.forEach((a, i) => { treeAt(a); im.setMatrixAt(i, tmpM); }); im.computeBoundingSphere(); im.castShadow = !phone; g.add(im); } }
       inst(things.trees[0], st.rest, treeAt); yield "trees";
     } else for (const list of trees) { inst(things.trees[trees.indexOf(list)], list, treeAt); yield "trees"; }
+    const kl = o.kitLife?.(); // (divworld: crops, forest stands, ponds, herds and farmers of the region on the tile's clear spots)
+    if (kl && p.life?.length) {
+      const sl = kl(p.life, o.frame());
+      if (sl.mat) { mats.all.push(sl.mat); for (const q of sl.groups) { const im = new InstancedMesh(q.geo, sl.mat, q.list.length); q.list.forEach(([x, y, yaw, s], i) => im.setMatrixAt(i, tmpM.compose(tmpP.set(x, sf(x, y), -y), tmpQ.setFromAxisAngle(UP, yaw), tmpS.setScalar(s)))); im.computeBoundingSphere(); im.castShadow = !phone; g.add(im); } }
+      yield "life";
+    }
     inst(things.pole, p.furniture.poles, ([x, y, hd]) => tmpM.compose(tmpP.set(x, sf(x, y), -y), tmpQ.setFromAxisAngle(UP, hd - Math.PI / 2), tmpS.set(1, 1, 1)));
     inst(things.lamp, p.furniture.lamps, ([x, y, hd, sd]) => tmpM.compose(tmpP.set(x, sf(x, y), -y), tmpQ.setFromAxisAngle(UP, Math.atan2(-Math.sin(hd) * sd, -Math.cos(hd) * sd)), tmpS.set(1, 1, 1)));
     root.add(g);

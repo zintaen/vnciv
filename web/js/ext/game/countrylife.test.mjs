@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { useCatalog, registerArchetypes } from "../../core/entities.js";
 import { check } from "../../core/rules.js";
-import { makeEnv, planTile, planSea, hullAfloat, BIT, under } from "./countrylife.js";
+import { makeEnv, planTile, planSea, hullAfloat, BIT, under, slotAt } from "./countrylife.js";
 import { M_PER_UNIT as M, side } from "./country.js";
 
 const D = new URL("../../../data/", import.meta.url), J = (p) => JSON.parse(readFileSync(new URL(p, D)));
@@ -45,4 +45,9 @@ for (const it of a.items) {
 const waterAt = (mx) => mx > 5000, sea = planSea(env, 5040, 4060, ms, { waterAt, range: 80 });
 for (const v of sea) assert.ok(hullAfloat(env, v.model, v.mx, v.my, v.yaw, waterAt), `${v.id} afloat`);
 assert.deepEqual(sea, planSea(env, 5040, 4060, ms, { waterAt, range: 80 }), "same sea at the same time");
+// a street tile's slot (detail/tiles.js LIFE): the class's stand or life kinds of the region, fit to the slot, stable
+const sl = [0, 1, 2, 3, 4, 5].map((k) => slotAt(env, 4300, 1842, 2, k, 8, { ms }));
+assert.ok(sl.every((q) => q && q.s > 0 && q.s * Math.hypot(...[0, 2].map((i) => env.kit[q.model].size[i])) / 2 <= 8 + 1e-6), JSON.stringify(sl));
+assert.ok(sl.some((q) => /rice_paddy|fish_pond|lotus/.test(q.id)), "delta paddy slots");
+assert.deepEqual(sl, [0, 1, 2, 3, 4, 5].map((k) => slotAt(env, 4300, 1842, 2, k, 8, { ms })));
 console.log(`countrylife ok: ${a.items.length} items, ${new Set(a.items.map((i) => i.id)).size} kinds; sea ${sea.length}`);

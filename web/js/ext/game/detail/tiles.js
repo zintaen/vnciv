@@ -150,6 +150,10 @@ const mid = (r) => { let x = 0, y = 0, n = 0; for (let i = 2; i + 1 < r.length; 
 // trees per 100 m cell by the country layer's land-use class (country.js TREES_PER_CELL: procedural decoration, not
 // data); here only where the ground plan leaves room (≥ 1.5 m off a carriageway and a track, out of buildings, 2 m off water)
 export const TREES = { 2: 0.15, 3: 0.5, 4: 3, 5: 1.5, 6: 0.3, 7: 0.6, 8: 0.2, 11: 0.4, 12: 3, 15: 0.2 };
+// divworld: the regional life's slots per 100 m cell by land-use class ([how many tries, radius m]: crop plots, forest
+// stands, ponds, herds; illustrative density): placed here with the tile's own checks, their kinds picked by the
+// catalog at draw time (countrydraw.js streetLife: the country layer's stand and life rules, the region, month, stage)
+export const LIFE = { 2: [8, 8], 3: [6, 6], 4: [4, 7], 5: [3, 5], 6: [4, 6], 9: [3, 6], 11: [3, 6], 12: [4, 5], 13: [4, 6], 15: [3, 5] };
 const h01 = (a, b, c) => { let h = Math.imul(a ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul(b + 0x7f4a7c15, 0xc2b2ae35) ^ Math.imul(c + 0x165667b1, 0x27d4eb2f); h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d); h ^= h >>> 13; return (h >>> 0) / 4294967296; };
 
 /**
@@ -180,7 +184,7 @@ export function plan(T, { hole: hole0 = null, clsAt = null, phone = false } = {}
   const seed = hashStr(`st:${T.z}/${T.x}/${T.y}`);
   const fu = furniture({ half_m: H }, roads, space, rng(seed), phone), out = (p) => !inBox(hole, p[0], p[1]);
   const fur = { trees: fu.trees.filter(out), poles: fu.poles.filter(out), lamps: fu.lamps.filter(out) };
-  const trees = [];
+  const trees = [], life = [];
   if (clsAt) for (let j = 0; j < (2 * H) / 100; j++) for (let i = 0; i < (2 * H) / 100; i++) {
     const x0 = -H + i * 100, y0 = H - (j + 1) * 100, c = clsAt(x0 + 50, y0 + 50), d = (TREES[c] || 0) * (phone ? 0.5 : 1);
     if (!d) continue;
@@ -190,8 +194,14 @@ export function plan(T, { hole: hole0 = null, clsAt = null, phone = false } = {}
       if (inBox(hole, x, y) || space.clear(x, y) < 1.5 || space.hit(x, y, 1.5) || space.rail(x, y) < 1.5 || [[0, 0], [2, 0], [-2, 0], [0, 2], [0, -2]].some(([a, b]) => space.wet(x + a, y + b))) continue; // (2 m off the water: a shore one tile clips a little differently from the next)
       trees.push([x, y, c === 4 || c === 12 ? 2 : k % 3 === 0 ? 1 : 0]);
     }
+    const L = LIFE[c];
+    if (L) for (let k = 0, n = Math.round(L[0] * (phone ? 0.5 : 1)); k < n; k++) { // (the regional life's slots: clear of everything by their radius)
+      const r = L[1], x = x0 + r + h01(i, j, k * 2 + 77 + seed) * (100 - 2 * r), y = y0 + r + h01(j, i, k * 2 + 78 + seed) * (100 - 2 * r);
+      if (Math.max(Math.abs(x), Math.abs(y)) > H - r - 30 || inBox(hole, x, y) || space.clear(x, y) < r + 3.5 || space.hit(x, y, r + 1) || space.rail(x, y) < r + 3 || [[0, 0], [r + 2, 0], [-r - 2, 0], [0, r + 2], [0, -r - 2]].some(([a, b]) => space.wet(x + a, y + b))) continue;
+      life.push([Math.round(x * 10) / 10, Math.round(y * 10) / 10, c, k, r]);
+    }
   }
-  return { T, half: H, roads, buildings, ms, space, fitted: fit.roads, all: fit.buildings.concat(fit.buildings_ms), furniture: fur, trees, look: T.look || null, core: T.core || null,
+  return { T, half: H, roads, buildings, ms, space, fitted: fit.roads, all: fit.buildings.concat(fit.buildings_ms), furniture: fur, trees, life, look: T.look || null, core: T.core || null,
     stitch, stats: { roads: roads.length, km: roads.reduce((s, r) => { let L = 0; for (let i = 1; i + 3 < r.length; i += 2) L += Math.hypot(r[i + 2] - r[i], r[i + 3] - r[i + 1]); return s + L / 1000; }, 0), buildings: buildings.length, ms: ms.length, trees: trees.length + fur.trees.length, poles: fur.poles.length, lamps: fur.lamps.length } };
 }
 
@@ -209,7 +219,7 @@ export function shiftDoc(doc, f, dy) {
 /** A plan as a worker posts it (structured clone keeps no array properties: the pieces' widths go apart). */
 export function packPlan(p) {
   return { T: { z: p.T.z, x: p.T.x, y: p.T.y, half_m: p.T.half_m, map: p.T.map }, half: p.half, roads: p.roads, w: p.roads.map((r) => r.w ?? null), ln: p.roads.map((r) => r.ln ?? null),
-    buildings: p.buildings, ms: p.ms, all: p.all, furniture: p.furniture, trees: p.trees, look: p.look, core: p.core, stats: p.stats, stitch: p.stitch };
+    buildings: p.buildings, ms: p.ms, all: p.all, furniture: p.furniture, trees: p.trees, life: p.life, look: p.look, core: p.core, stats: p.stats, stitch: p.stitch };
 }
 /** One tile planned from a message {x, y, hole, cls (land-use classes of its 100 m cells, rows from the north), phone}
  *  → packPlan(…) or null (no tile there): the worker's job, or the main thread's when there is no worker. */

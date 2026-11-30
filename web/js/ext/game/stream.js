@@ -123,6 +123,7 @@ export function createStream(world, o) {
     const env = await CL.loadEnv({ base: new URL("data/", document.baseURI).href, kit });
     if (dead) return;
     LD = CD.createLifeDraw({ root, phone, env, nowMs, frame: () => frame, base: () => base, M, stats, waterAt,
+      elevAt: (mx, my) => { const h = heightM((mx - frame.x) * M, (frame.y - my) * M); return h == null ? 0 : h + base; },
       onPack: (key) => { for (const v of tiles.values()) if (v.key === key) v.stale = true; again(); } });
   }).catch((e) => { clP = null; console.warn("game: country life", e); }));
   const lifeR = () => (LD ? LD.lifeR : 0);
@@ -142,7 +143,7 @@ export function createStream(world, o) {
   const loadDetail = () => {
     detailP ??= import("./detail/draw.js").then((Dm) => {
       if (dead) return;
-      detail = Dm.createDetail({ root, phone, ground: (X, Y) => groundAt(X, Y), clsAt, frame: () => frame, frameF: () => F, half: () => half, ends: () => ends, look: () => W?.look?.facadeMats, kitTrees: () => LD && LD.streetTrees });
+      detail = Dm.createDetail({ root, phone, ground: (X, Y) => groundAt(X, Y), clsAt, frame: () => frame, frameF: () => F, half: () => half, ends: () => ends, look: () => W?.look?.facadeMats, kitTrees: () => LD && LD.streetTrees, kitLife: () => LD && LD.streetLife });
       farHooks();
     }).catch((e) => console.warn("game: street detail", e));
   };

@@ -11,7 +11,7 @@ import { visualOf } from "../../core/entities.js";
 
 const tM = new Matrix4(), tQ = new Quaternion(), tS = new Vector3(), tP = new Vector3(), UP = new Vector3(0, 1, 0);
 
-/** o: {root (the layer's group), phone, env (countrylife.loadEnv), nowMs (), frame () → {x, y}, base () → m, M (m per
+/** o: {root (the layer's group), phone, elevAt (mx, my) → m, env (countrylife.loadEnv), nowMs (), frame () → {x, y}, base () → m, M (m per
  *  map unit), stats, waterAt (mx, my) → bool, onPack (key)}. */
 export function createLifeDraw(o) {
   const { phone, env, M } = o;
@@ -133,5 +133,19 @@ export function createLifeDraw(o) {
     if (by.size) { mat = new MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0 }); mat.onBeforeCompile = kitPatch; mat.customProgramCacheKey = () => "kit"; } // (not masked: these are the street tile's own)
     return { groups: [...by.values()], rest, mat };
   }
-  return { tile, move, sea, dispose, lifeR, streetTrees };
+  /** A street tile's life slots (detail/tiles.js LIFE: [x, y, cls, k, r] frame metres) as the region's kinds →
+   *  {groups: [{geo, list: [[x, y, yaw, s]]}], mat} (a model not in yet: its pack starts loading, the slot stays empty). */
+  function streetLife(slots, F) {
+    const by = new Map(), ms = o.nowMs();
+    for (const [x, y, c, k, r] of slots || []) {
+      const mx = F.x + x / M, my = F.y - y / M, q = CL.slotAt(env, mx, my, c, k, r, { ms, elev: o.elevAt?.(mx, my) ?? 0 }), g = q && geoOf(q.model);
+      if (!g) { if (q && packOf(q.model)) loadPack(packOf(q.model)); continue; }
+      if (!by.has(q.model)) by.set(q.model, { geo: g, list: [] });
+      by.get(q.model).list.push([x, y, CL.hash(Math.round(x), Math.round(y), k, 99) * 6.283, q.s]);
+    }
+    let mat = null;
+    if (by.size) { mat = new MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0 }); mat.onBeforeCompile = kitPatch; mat.customProgramCacheKey = () => "kit"; }
+    return { groups: [...by.values()], mat };
+  }
+  return { tile, move, sea, dispose, lifeR, streetTrees, streetLife };
 }

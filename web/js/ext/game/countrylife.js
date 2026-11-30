@@ -88,6 +88,27 @@ export function treeAt(env, mx, my, r, { lc = "village", ms = Date.now() } = {})
   return choose(kinds(env, "flora", R?.yard?.prefixes?.slice(0, 1) || ["flora.tree"], { region, landcover: lc, month: p.m, h: 12, stage: null, elev: null }), r);
 }
 
+/** A street tile's life slot (detail/tiles.js LIFE: a clear circle of radius r m at map point mx, my on a cell of
+ *  land-use class cls, the cell's slot k): the country layer's stand (or, every fourth slot, its life rule) for that class,
+ *  picked by the catalog for the region, month, rice stage and elevation. → {id, model, s (scale, fit to r)} or null. */
+export function slotAt(env, mx, my, cls, k, r, { ms = Date.now(), elev = 0 } = {}) {
+  const R = env.rules;
+  if (!R) return null;
+  const vr = vehRegionAt(env.vehmix, mx, my), north = vr === "red_river" || vr === "north_mountains", clk = clockOf(env, ms, north);
+  const region = vr === "north_mountains" && elev >= (R.mountains_m ?? 300) ? "mountains" : regionOf({ vr, elev });
+  const lcs = (R.landcover[cls] || []).filter(([, , e]) => !e || (elev >= e[0] && elev < e[1])), seed = hash(Math.round(mx * 50), Math.round(my * 50), k, 97);
+  const lc = choose(lcs.map(([id, w]) => ({ id, w })), seed);
+  const life = k % 4 === 3 ? R.life.filter((L) => L.classes?.includes(cls)) : [], rules = life.length ? life : R.stands.filter((s) => s.classes.includes(cls));
+  const key = (rule) => -Math.log(hash(k, rules.indexOf(rule), Math.round(mx * 10), 98) + 1e-9) / Math.min(rule.share ?? 1, 1.5); // (a draw weighted by the rule's share)
+  for (const rule of rules.slice().sort((a, b) => key(a) - key(b))) {
+    const id = choose(kinds(env, rule.domain, rule.prefixes, { region, landcover: rule.landcover || lc, elev, month: clk.month, h: clk.h, stage: clk.stage }), seed);
+    if (!id) continue;
+    const model = visualOf(id).model, sz = sizeOf(env, model), d = Math.hypot(sz.w, sz.l) / 2;
+    return { id, model, s: Math.min(rule.plot_m ? rule.plot_m / Math.max(sz.w, sz.l) : 1.2, r / d) };
+  }
+  return null;
+}
+
 /** The blocked grid of a tile (RES m cells): carriageways and track beds (BIT.road), water (land-use water cells,
  *  rivers, canals: BIT.water), houses (BIT.house, stamped by planTile). Conservative: a cell is marked when any of it
  *  may touch the thing, so an item whose box of cells is clear touches none. */

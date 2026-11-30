@@ -1,0 +1,141 @@
+// The 2.5D entity layer (owner decision 2026-11-30): over the 65 role-play squares at street zoom, the map's moving and
+// standing things are the role-play's own 3D models, driven by the same world core (core/sim's agents at this time,
+// the scene's landmarks), seen through a fixed plan-oblique orthographic camera that lays the ground exactly on the
+// map (proj.js) and lit by the sun of the hour. Drawn into the map between the cached map and its labels (a motion
+// item, belowLabels), decluttered with the other icons (app/declutter.js). three.js and the models load only when a
+// square is in view at street zoom (./layer.js); a device without WebGL, a software renderer, or one too slow for it
+// keeps the flat sprites (ext/world's vehicles), as does ?twofive=0.
+import { sunState, elevationAt, nightness } from "../daynight/sun.js";
+import { azimuthAt, unitsPerM, symbolScale } from "./proj.js";
+import { hash01 } from "../../core/util.js";
+import { VEH, agentPaint } from "../street/mix.js";
+
+const LEVEL = 3; // the kit's coarsest LOD (lod.json): a vehicle is a few px here
+const VEH_ASSET = VEH.map((k) => `veh_${k.id}`);
+const LEN = VEH.map((k) => ({ bike: 1.9, car: 4.5, big: 11 })[k.cls] * (k.cls === "big" ? k.len / 3.4 : 1)); // m (the models' own lengths, about)
+const SLOW_MS = 8; // median render ms over SLOW_N frames above this: the sprites instead (this visit)
+const SLOW_N = 40, IDLE_FREE_MS = 30000;
+
+export function install(app) {
+  const M = app.motion, S = app.streets;
+  if (!M || !S) return;
+  const force = new URLSearchParams(location.search).get("twofive"); // "0" sprites, "1" models even on a weak device
+  const phone = !!(app.isMobile?.() || matchMedia("(pointer: coarse)").matches);
+  let L = null, loading = null, why = force === "0" ? "off" : "", ready = null, usedAt = 0, freeTimer = 0;
+  const times = [];
+  const stats = { mode: "sprites", why: "", drawn: 0, ms: 0, blitMs: 0, calls: 0, tris: 0, lamps: 0 };
+  const cap = M.frameCap(1000 / 30);
+  let shown = 0;
+  const lamps = []; // [x, y (map units), dx, dy (unit heading), half length (map units)] of the vehicles drawn this frame
+
+  function weak() {
+    if (force === "1") return "";
+    try {
+      const g = document.createElement("canvas").getContext("webgl2");
+      if (!g) return "no WebGL 2";
+      const r = g.getParameter(g.getExtension("WEBGL_debug_renderer_info")?.UNMASKED_RENDERER_WEBGL ?? g.RENDERER) || "";
+      g.getExtension("WEBGL_lose_context")?.loseContext();
+      return /swiftshader|llvmpipe|software|basic render/i.test(r) ? "software renderer" : "";
+    } catch { return "no WebGL 2"; }
+  }
+  function ensure() {
+    if (L || loading || why) return;
+    why = weak();
+    if (why) return;
+    loading = import("./layer.js").then((m) => {
+      try { L = m.createLayer({ phone, shadows: true }); } catch (e) { why = "WebGL failed"; console.info("twofive: sprites,", e.message); }
+      L?.canvas.addEventListener("webglcontextlost", () => { L = null; loading = null; ready = null; }); // (asked again next frame)
+      app.requestDraw?.();
+    }).catch((e) => { loading = null; console.warn("twofive: layer did not load", e); });
+  }
+  function release() { L?.dispose(); L = null; loading = null; ready = null; } // (long out of street zoom: the GPU memory goes)
+  const scheduleFree = () => { clearTimeout(freeTimer); freeTimer = setTimeout(() => { if (performance.now() - usedAt >= IDLE_FREE_MS) release(); }, IDLE_FREE_MS + 50); };
+
+  /** Does the layer draw this scene's vehicles (its models are in)? ext/world's flat vehicles step aside then. */
+  const owns = (sc) => !why && !!L && ready === sc;
+  const Rpx = (cam) => (app.w?.grid?.R ?? 25) * cam.scale;
+
+  M.register({
+    id: "twofive", z: 86, belowLabels: true,
+    active: () => shown > 0 && !M.idle && cap.due(),
+    draw(ctx, cam, _a, f) {
+      shown = 0; lamps.length = 0;
+      stats.mode = owns(ready) ? "models" : "sprites"; stats.why = why;
+      if (!S.on || f.still || Rpx(cam) < S.SIM_RPX) { ready = null; return; }
+      const v = cam.view(), sc = S.inView(v);
+      if (!sc) { ready = null; return; }
+      usedAt = performance.now(); scheduleFree();
+      ensure();
+      if (!L || !L.need(VEH_ASSET, LEVEL)) { ready = null; return; } // (the flat vehicles meanwhile)
+      ready = sc;
+      cap.drew();
+      const sim = S.simFor(sc);
+      if (!sim || !sim.advance(Date.now() / 1000, 4)) { shown = 1; return; } // (catching up in 4 ms slices)
+      const A = sc.art.aff, k = unitsPerM(A), pxPerM = k * cam.scale, keep = S.keepAt(Rpx(cam));
+      const now = app.daynight?.now?.() ?? Date.now(), st = sunState(now), elev = elevationAt(sc.lat, sc.lon, st);
+      L.begin(cam, A, { w: cam.w, h: cam.h, dpr: Math.min(f.dpr, phone ? 2 : 2), sun: [elev, azimuthAt(sc.lat, sc.lon, st)], tall: 0, noShadow: pxPerM < 0.08 });
+      const P = f.PRIORITY?.moving ?? 30;
+      for (const a of sim.agents) {
+        if (a.alpha <= 0.02 || hash01(a.id % 1e5, 3) > keep) continue;
+        const x = A[0] * a.x + A[1] * a.y + A[4], y = A[2] * a.x + A[3] * a.y + A[5];
+        if (x < v.x0 || x > v.x1 || y < v.y0 || y > v.y1) continue;
+        const fade = a.alpha * S.edgeFade(sc, x, y);
+        if (fade <= 0.02) continue;
+        const len = LEN[a.kind] ?? 4.5, m = symbolScale(len, pxPerM, 4.5, 3), hl = (len * m * k) / 2;
+        if (f.claim && !f.claim(x - hl, y - hl, x + hl, y + hl, P)) continue;
+        const sc3 = m * (fade < 1 ? fade * fade * (3 - 2 * fade) : 1); // (in and out by scale, as the role-play)
+        if (!L.put(`${VEH_ASSET[a.kind]}@${LEVEL}`, a.x, a.y, a.h, sc3, agentPaint(a.kind, a.id))) continue;
+        const c = Math.cos(a.h), s = Math.sin(a.h), dx = A[0] * c + A[1] * s, dy = A[2] * c + A[3] * s, d = Math.hypot(dx, dy);
+        lamps.push(x, y, dx / d, dy / d, hl * (sc3 / m), VEH[a.kind].cls === "bike" ? 0 : 1);
+        shown++;
+      }
+      const r = L.end();
+      Object.assign(stats, r);
+      const t0 = performance.now();
+      ctx.save();
+      ctx.setTransform(1, 0, 0, 1, 0, 0); // (the label clip set in the world transform stays)
+      ctx.drawImage(L.canvas, 0, 0, ctx.canvas.width, ctx.canvas.height);
+      ctx.restore();
+      stats.blitMs = performance.now() - t0;
+      // a device too slow for the models: the sprites for the rest of the visit
+      times.push(r.ms + stats.blitMs); if (times.length > SLOW_N) times.shift();
+      if (times.length === SLOW_N && !force && [...times].sort((p, q) => p - q)[SLOW_N >> 1] > SLOW_MS) { why = "slow"; release(); }
+      stats.night = nightness(elev);
+    },
+  });
+
+  // head- and tail-lamps above the night shade (z 90), from the vehicles the layer drew this frame
+  const glow = new Map();
+  const glowOf = (col) => {
+    let c = glow.get(col);
+    if (!c) {
+      c = document.createElement("canvas"); c.width = c.height = 32; c.dataset.composite = "1";
+      const g = c.getContext("2d"), gr = g.createRadialGradient(16, 16, 0, 16, 16, 16);
+      gr.addColorStop(0, col); gr.addColorStop(0.3, col + "aa"); gr.addColorStop(1, col + "00");
+      g.fillStyle = gr; g.fillRect(0, 0, 32, 32); glow.set(col, c);
+    }
+    return c;
+  };
+  M.register({
+    id: "twofive-lights", z: 91, belowLabels: true,
+    active: () => false, // (drawn on the frames the layer asks for)
+    draw(ctx, cam) {
+      const n = stats.night || 0;
+      stats.lamps = 0;
+      if (n < 0.05 || !lamps.length || !owns(ready)) return;
+      const head = glowOf("#fff1c8"), tail = glowOf("#ff3b2f"), s = cam.scale;
+      ctx.globalCompositeOperation = "lighter";
+      for (let i = 0; i < lamps.length; i += 6) {
+        const x = lamps[i], y = lamps[i + 1], dx = lamps[i + 2], dy = lamps[i + 3], hl = lamps[i + 4], r = Math.max(1.6 / s, hl * (lamps[i + 5] ? 0.55 : 0.8));
+        ctx.globalAlpha = n * 0.9;
+        ctx.drawImage(head, x + dx * hl * 1.1 - r, y + dy * hl * 1.1 - r, 2 * r, 2 * r);
+        ctx.globalAlpha = n * 0.7;
+        ctx.drawImage(tail, x - dx * hl - r * 0.6, y - dy * hl - r * 0.6, 1.2 * r, 1.2 * r);
+        stats.lamps++;
+      }
+      ctx.globalAlpha = 1; ctx.globalCompositeOperation = "source-over";
+    },
+  });
+
+  app.twofive = { owns, stats, get layer() { return L; }, release };
+}

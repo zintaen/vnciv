@@ -19,7 +19,7 @@ import { deckLift, densify, hidden, footprint, LM_PREFETCH } from "./landmarks.j
 import { LM_NIGHT, modelMesh, modelExtras, shapeMesh, lightTick } from "./lmdraw.js";
 import { getAsset, kitMaterial, kitPatch, kitPlaces, lodEntry, lodFull, lodPatch, kitInfo, packOf, loadPack, needLevel, levelDone, onLevels } from "./assets.js"; // the GLB kit (G1.5 assets stream); every use keeps a procedural fallback
 import { rng, pathOf, planVehicles, roadEnds, vehicleAt, walkerAt, heightAt, decodeLook, LOOK, along, blocker, lookTags } from "./logic.js";
-import { VEH, PAL, SHIRTS, mixFor, pick } from "../street/mix.js";
+import { VEH, PAL, SHIRTS, mixFor, pick, agentPaint } from "../street/mix.js";
 
 import { ROAD, GROUND, WATER, PARK, WALK, KERB, tmpM, tmpQ, tmpS, tmpP, UP, tmpE, aE, out3, geo, M, merge, NIGHT, tinted, instanced, paint, label, facade, roofTex, noiseTex, COLONIAL_WIKI, FACADE_KIT, HOLE, KITU, holed, blur, groundBake, GB, grounded, TEX, loadTextures, skyDome, waterMat } from "./world/materials.js";
 export { merge, label, groundBake } from "./world/materials.js";
@@ -1009,7 +1009,7 @@ export async function buildWorld(C, opts) {
     if (!p) { const id = VEH[k].id, a = getAsset(`veh_${id}`); p = { far: pool(vehicleGeo(id), vmat, phone ? 60 : 160), near: a ? pool(a.geometry, a.material, phone ? 24 : 60) : null }; tpools.set(k, p); }
     return p;
   };
-  const tpaint = (a) => { const c = VEH[a.kind].cls, id = VEH[a.kind].id; return [hex3(c === "car" ? (id === "taxi" ? "#f4f1e8" : CAR_PAINT[a.id % CAR_PAINT.length]) : c === "big" ? (id === "bus" ? "#2f7f8f" : "#f4f1e8") : BIKE_PAINT[a.id % BIKE_PAINT.length]), hex3(SHIRT[(a.id * 3) % SHIRT.length])]; };
+  const tpaint = (a) => agentPaint(a.kind, a.id).map(hex3); // (street/mix.js: the 2.5D map layer paints the same agent alike)
   /** setTraffic(agents | null, r): agents [{id, kind, x, y, h, alpha}] each frame; r = the sim's radius (m). */
   function setTraffic(agents, r = 250) { ext = agents ? { agents, r } : null; if (!agents) for (const p of tpools.values()) { p.far.reset(); p.far.done(); p.near?.reset(); p.near?.done(); } }
   let cutR = 0; // G5d: walkers within cutR of the player are the rigged crowd's (chars.js Crowd); these shrink away there

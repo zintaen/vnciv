@@ -19,7 +19,9 @@
 //   MODE_STYLE                                          per transport mode: colour, dash, marker kind, label
 //   routeArc(grid, cellA, cellB, bow) → arc               the trade-route arc geometry (for advisors drawing the same)
 //   drawTradeMarker(ctx, kind, x, y, sizePx)              the medallion marker (screen units)
-import { bucketPx, deviceScale, getSprite, drawSprite } from "./sprites.js";
+import { bucketPx, deviceScale, getSprite, drawSprite, symbolSprite, SYM } from "./sprites.js";
+import { landAt } from "./water.js";
+import { segDist } from "../../core/util.js";
 
 const H = Math.sqrt(3) / 2; // edge-midpoint distance in hex radii
 const TILE_KM = 300;
@@ -30,6 +32,20 @@ export const ROAD_MIN_RPX = 10; // Expressways and main-line rail from the regio
 export const MAJOR_MIN_RPX = 18; // major highways and secondary rail once hexes are big enough to read them
 export const RAIL2_MIN_RPX = 18;
 const DETAIL_RPX = 30; // cobbles, centre dashes, sleepers
+
+const grounds = new WeakMap(); // bridges array → predicate
+/** Where a road may run: land (water.js landAt) or within half a hex of a real long bridge (infrastructure.json
+ *  bridges). The road layer cuts its lines and every road mover places itself with it. */
+export function roadGround(w, bridges) {
+  const key = bridges || grounds;
+  let f = grounds.get(key);
+  if (!f) {
+    const r = 0.5 * w.grid.R, B = bridges || []; // (a few hundred: scanned only off the land)
+    f = (x, y) => landAt(w, x, y) || B.some((b) => segDist(x, y, b[0], b[1], b[2], b[3]) <= r);
+    grounds.set(key, f);
+  }
+  return f;
+}
 
 // --- network geometry ----------------------------------------------------------------------------------------------
 
@@ -45,9 +61,19 @@ function dirTo(grid, a, b) {
  * offsetOf(a, b) → km to shift the link sideways (0 = on the centre line). The shift goes to one fixed physical side
  * of the line (below it, leaning right), so it is the same seen from either end and a run of links never swaps sides.
  */
-function buildPieces(w, links, classes, offsetOf = null) {
+function buildPieces(w, links, classes, offsetOf = null, ground = null) {
   const { grid } = w;
   const R = grid.R;
+  // A piece wholly on `ground` is drawn exactly (a curve or a spoke); one that leaves it is sampled and cut where it does.
+  const N = 32, px = new Float64Array(N + 1), py = new Float64Array(N + 1);
+  const cut = (p) => {
+    let pen = false;
+    for (let k = 0; k <= N; k++) {
+      if (!ground(px[k], py[k])) { pen = false; continue; }
+      if (pen) p.lineTo(px[k], py[k]); else { p.moveTo(px[k], py[k]); pen = true; }
+    }
+  };
+  const allOn = () => { for (let k = 0; k <= N; k++) if (!ground(px[k], py[k])) return false; return true; };
   const byCell = new Map(); // cell → [{d, cls, vx, vy}]
   const add = (i, d, cls, vx, vy) => {
     let l = byCell.get(i);
@@ -82,10 +108,15 @@ function buildPieces(w, links, classes, offsetOf = null) {
       hx = cx + hx / mine.length; hy = cy + hy / mine.length;
       if (mine.length === 2) {
         // a through road: one smooth curve, tangent to both links where it crosses the hex edges
-        p.moveTo(ends[0][0], ends[0][1]);
-        p.quadraticCurveTo(hx, hy, ends[1][0], ends[1][1]);
+        if (ground) for (let k = 0; k <= N; k++) { const u = k / N, a = 1 - u; px[k] = a * a * ends[0][0] + 2 * a * u * hx + u * u * ends[1][0]; py[k] = a * a * ends[0][1] + 2 * a * u * hy + u * u * ends[1][1]; }
+        if (ground && !allOn()) cut(p);
+        else { p.moveTo(ends[0][0], ends[0][1]); p.quadraticCurveTo(hx, hy, ends[1][0], ends[1][1]); }
       } else {
-        for (const e of ends) { p.moveTo(hx, hy); p.lineTo(e[0], e[1]); }
+        for (const e of ends) {
+          if (ground) for (let k = 0; k <= N; k++) { px[k] = hx + ((e[0] - hx) * k) / N; py[k] = hy + ((e[1] - hy) * k) / N; }
+          if (ground && !allOn()) cut(p);
+          else { p.moveTo(hx, hy); p.lineTo(e[0], e[1]); }
+        }
       }
     }
   }
@@ -105,7 +136,7 @@ export function prepareNetwork(w, infra) {
   // Rail on a road link runs alongside it (a fifth of a hex to the side); elsewhere on the centre line.
   const railOff = (a, b) => (roadLinks.has(a < b ? `${a},${b}` : `${b},${a}`) ? 0.2 * R : 0);
   return {
-    roads: buildPieces(w, roads, [1, 0]),
+    roads: buildPieces(w, roads, [1, 0], null, roadGround(w, infra?.bridges)), // (cut at the shore but on real bridges)
     rail: buildPieces(w, rail, [1, 0], railOff),
     roadLinks,
     counts: { roads: roads.length, rail: rail.length },
@@ -235,7 +266,7 @@ function stamp(ctx, key, x, y, size, box, paint) {
   const k = size / 2; // user units per art unit
   const upx = bucketPx(deviceScale(ctx) * k, { min: 3, max: 200 });
   const spr = getSprite(key, upx, box, paint);
-  drawSprite(ctx, spr, x, y, k);
+  symbolSprite(ctx, spr, x, y, k); // (an icon: a constant size on screen, kept out of the scaled bitmap)
 }
 
 const BOX = { x0: -1.25, y0: -1.25, x1: 1.25, y1: 1.25 };
@@ -648,6 +679,8 @@ export function drawTradeRoutes(ctx, routes, vp, o, opts = {}) {
   }
   // markers in screen space, spaced along each route
   const sizeFor = (rt) => clamp(10 + Rpx * 0.22, 11, 19) * (rt.top ? 0.95 + 0.25 * rt.weight : 0.78);
+  const m0 = clamp(10 + Rpx * 0.22, 11, 19);
+  SYM.law = (rpx) => clamp(10 + rpx * 0.22, 11, 19) / m0; // (the markers' size through a zoom gesture: sprites.js SYM)
   o.screen();
   for (const rt of shown) {
     rt._markers = [];
@@ -662,6 +695,7 @@ export function drawTradeRoutes(ctx, routes, vp, o, opts = {}) {
       rt._markers.push([mx, my, size / 2]);
     }
   }
+  SYM.law = null;
   ctx.globalAlpha = 1;
   o.world();
 }
@@ -683,13 +717,6 @@ export function hitRoute(routes, x, y, Rpx, s) {
     }
   }
   return best;
-}
-
-function segDist(px, py, ax, ay, bx, by) {
-  const dx = bx - ax, dy = by - ay;
-  const l2 = dx * dx + dy * dy;
-  const t = l2 ? Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / l2)) : 0;
-  return Math.hypot(px - ax - t * dx, py - ay - t * dy);
 }
 
 /** A round marker for a route: a bronze-rimmed disk with a cart, boat, train, plane or barrel. Screen units. */

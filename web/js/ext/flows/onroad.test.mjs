@@ -18,8 +18,8 @@ import { railNet, railLine, seaLane, seaShips, shipAt as seaShipAt } from "../tr
 const t0 = Date.now();
 const rec = [];
 globalThis.Path2D = class { constructor() { this.c = []; rec.push(this); } moveTo(x, y) { this.c.push([0, x, y]); }
-  lineTo(x, y) { this.c.push([1, x, y]); } quadraticCurveTo(a, b, x, y) { this.c.push([2, a, b, x, y]); } };
-const { prepareNetwork } = await import("../../render/art/improvements.js");
+  lineTo(x, y) { this.c.push([1, x, y]); } quadraticCurveTo(a, b, x, y) { this.c.push([2, a, b, x, y]); } rect() {} closePath() {} };
+const { prepareNetwork, roadGround, roadWidths } = await import("../../render/art/improvements.js");
 
 const root = new URL("../../../data/", import.meta.url);
 const load = (n) => JSON.parse(readFileSync(new URL(`${n}.json`, root)));
@@ -72,7 +72,8 @@ function addPath(B, p) {
     }
   }
 }
-const net = prepareNetwork({ grid }, infra);
+const net = prepareNetwork({ grid, water }, infra);
+const ground = roadGround({ grid, water }, infra.bridges); // (no mover where the road layer cut its line: open water off a real bridge) // (water: the road layer cuts its lines at the drawn shore, water.js landAt)
 const road = [buckets(), buckets()], rail = buckets();
 for (const t of net.roads) for (const cls of [0, 1]) if (t.paths[cls]) addPath(road[cls], t.paths[cls]);
 for (const t of net.rail) if (t.paths[0]) addPath(rail, t.paths[0]);
@@ -94,6 +95,7 @@ for (const cls of [0, 1]) {
   for (const pl of chainRoads(grid, infra.roads, cls)) {
     for (let s = 0; s <= pl.len; s += R / 8) {
       atLen(pl, s);
+      if (!ground(P.x, P.y)) continue;
       const d = road[cls].dist(P.x, P.y);
       check(`flows road lights (class ${cls})`, d <= TOL, P.x, P.y, d);
       if (!sea(P.x, P.y) && water[cellOf(P.x, P.y)] === 0) continue;
@@ -153,12 +155,13 @@ for (const b of flows.barges) {
 }
 // --- street: motorbikes and cars (keep right by up to the national road's drawn half-width), river boats ------------
 {
-  for (const pl of chainRoads(grid, infra.roads, 1)) {
+  for (const cls of [0, 1]) for (const pl of chainRoads(grid, infra.roads, cls)) {
     for (const Rpx of [20, 60]) {
-      const s = Rpx / R, side = (Math.min(5.5, Math.max(1.1, Rpx * 0.06)) / s) * 0.28, half = (Math.min(5.5, Math.max(1.1, Rpx * 0.06)) / s) / 2;
+      const s = Rpx / R, rw = roadWidths(Rpx), half = (cls ? rw.major : rw.inter) / s / 2, side = half * 0.5;
       for (let c0 = 0; c0 < 2; c0 += (R / 6) / pl.len) {
         moverAt(pl, c0, 0, 0, side, R);
-        const d = road[1].dist(P.x, P.y);
+        if (!ground(P.x, P.y) || !ground(P.x + P.dy * side, P.y - P.dx * side)) continue; // (as ext/street: its lane and the road's middle)
+        const d = road[cls].dist(P.x, P.y);
         check("street vehicles", d <= half + TOL, P.x, P.y, d);
       }
     }

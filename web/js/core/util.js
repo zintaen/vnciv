@@ -9,6 +9,13 @@ export function hash01(i, salt = 0) {
   return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
 }
 
+/** Distance from (x, y) to the segment (ax, ay)–(bx, by). */
+export function segDist(x, y, ax, ay, bx, by) { // (hot: Math.sqrt, not Math.hypot, which allocates per call in V8)
+  const dx = bx - ax, dy = by - ay, L = dx * dx + dy * dy || 1, t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / L));
+  const ex = ax + dx * t - x, ey = ay + dy * t - y;
+  return Math.sqrt(ex * ex + ey * ey);
+}
+
 /** A stable [0, 1) hash of two 32-bit integers. */
 export function hash2(a, b) {
   let h = Math.imul(a ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul(b + 0x632be5ab, 0xc2b2ae35);

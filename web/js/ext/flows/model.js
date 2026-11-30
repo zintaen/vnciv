@@ -13,6 +13,10 @@ export function rhythm(h) {
   return 0.35 + 0.65 * Math.max(bump(h, 7.25, 1.1), bump(h, 17.5, 1.4), 0.9 * bump(h, 19.5, 1.7), 0.62 * day);
 }
 
+/** The road traffic level at hour h on day `day` (core/life.js dayOf): the rhythm, quieter over Tết (the first three lunar
+ *  days: cities empty out, illustrative) and busier on the run-up to it (lunar 12/20 on: shopping, going home). */
+export const roadLevel = (h, day) => rhythm(h) * (day?.tet ? 0.55 : day?.tetRun ? 1.15 : 1);
+
 /** Road chain tier 0 (sparse) … 2 (dense) from the mean population-density brightness along it (0..1). */
 export const tierOf = (dens) => (dens >= 0.62 ? 2 : dens >= 0.45 ? 1 : 0);
 

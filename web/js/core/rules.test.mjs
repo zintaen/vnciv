@@ -1,0 +1,41 @@
+// node web/js/core/rules.test.mjs — the world's invariants (core/rules.js) on small fixtures, and the catalog's lanes.
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import * as R from "./rules.js";
+
+// offRoad: one straight road along y = 0, half width 1
+const roads = [{ xy: [0, 0, 100, 0], hw: 1 }];
+const off = R.offRoad([{ x: 10, y: 0.5 }, { x: 50, y: 1.8 }, { x: 70, y: 5 }, { x: 140, y: 0 }], roads, 1);
+assert.deepEqual(off.map((m) => m.x), [70, 140]);
+assert.ok(Math.abs(off[0].d - 4) < 1e-9);
+assert.equal(R.offRoad([], roads, 1).length, 0);
+
+// overSea: land is x < 0
+assert.deepEqual(R.overSea([{ x: -1, y: 0 }, { x: 2, y: 0 }], (x) => x < 0).map((p) => p.x), [2]);
+
+// mixFit: a drawn mix equal to the shares is close; a mix of one kind is far; unknown kinds are named
+const fair = R.mixFit({ a: 50, b: 30, c: 20 }, { a: 5, b: 3, c: 2 }), skew = R.mixFit({ a: 100 }, { a: 5, b: 3, c: 2 });
+assert.ok(fair.kl < 0.01 && fair.chi2 < 0.5, JSON.stringify(fair));
+assert.ok(skew.kl > 0.5 && skew.chi2 > 50, JSON.stringify(skew));
+assert.deepEqual(R.mixFit({ a: 3, z: 1 }, { a: 1 }).unexpected, ["z"]);
+
+// spacing: a conveyor has cv 0 and no platoons; bunched traffic has both
+assert.deepEqual(R.spacing([5, 5, 5, 5]), { n: 4, cv: 0, platoons: 0 });
+const bunched = R.spacing([1, 1.2, 9, 1, 1.1, 12]);
+assert.ok(bunched.cv > 0.8 && bunched.platoons === 2, JSON.stringify(bunched));
+
+// lanes from the catalog: motorbikes, bicycles, three-wheelers and farm vehicles never on an expressway (lane "highway"); cars, buses and
+// trucks may use one; every road vehicle uses roads
+const veh = JSON.parse(readFileSync(new URL("../../data/catalog/vehicle.json", import.meta.url))).archetypes;
+const road = veh.filter((a) => R.onLane(a, "road"));
+assert.ok(road.length > 40);
+for (const a of road) {
+  const ex = R.onLane(a, "highway");
+  assert.equal(ex, ["car", "bus", "truck"].includes(a.class), `${a.id} expressway ${ex}`);
+}
+// scaleContinuity: sizes that follow the zoom (or hold, capped) pass; a step after the zoom stopped fails
+const zoom = [1, 1.1, 1.25, 1.4, 1.4, 1.4];
+assert.equal(R.scaleContinuity(zoom.map((s) => ({ s, sizes: { a: 10 * s, b: 8 } }))).length, 0);
+const lag = zoom.map((s, i) => ({ s, sizes: { a: 10 * (i < 4 ? Math.min(s, 1.25) : 1.4) } })); // held during the gesture, snaps after it
+assert.deepEqual(R.scaleContinuity(lag).map((v) => v.why), ["step at rest"]);
+console.log("rules ok");

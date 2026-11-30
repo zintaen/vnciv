@@ -88,6 +88,9 @@ MOVER = {"person": ("walker", [0.6, 1.6], ["sidewalk", "field", "trail"]), "vehi
          "animal": ("walker", [0.3, 1.5], ["field", "trail"])}
 SPEED = {"pedal": [2, 5], "three_wheel": [3, 9], "car": [5, 22], "bus": [4, 20], "truck": [4, 22], "farm": [1.5, 5],
          "motorbike": [3, 14], "cable": [4, 6], "cargo": [2, 7], "fishing": [1, 5], "passenger": [1, 12]}
+# road vehicles allowed on an expressway (cao tốc): cars, buses and trucks only; motorbikes, bicycles, three-wheelers and
+# farm vehicles are not (Luật Trật tự, an toàn giao thông đường bộ 2024, art. 26)
+EXPRESSWAY = {"car", "bus", "truck"}
 CLS_DOMAIN = {"wildlife": "animal"}
 # models whose sizes or looks were drawn from photos or memory, not checked against a published source (the part files
 # say so next to the numbers): provenance "illustrative" with that note
@@ -153,6 +156,10 @@ def archetype(name, a, lod, stickers, wild):
     if dom == "person" and cls == "artisan" or dom in ("prop", "building", "flora", "structure", "fx"):
         mover, speed, lanes = "static", None, None
     speed = SPEED.get(cls, speed) if dom in ("vehicle", "vessel") else speed
+    if dom == "vehicle" and cls == "cable":  # cable cars hang from their cable: never on a road
+        lanes = ["air"]
+    if dom == "vehicle" and cls in EXPRESSWAY:
+        lanes = [*lanes, "highway"]  # (lane "highway": an expressway)
     srcs = [{"title": s, "url": s} if isinstance(s, str) and s.startswith("http") else
             ({"title": str(s)} if isinstance(s, str) else s) for s in (life.get("source") or life.get("sources") or [])]
     if sp:

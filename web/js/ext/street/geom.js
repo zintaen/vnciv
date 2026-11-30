@@ -7,7 +7,13 @@
 // cell through two-link cells to the next junction or end (closed loops become one chain too), so a bike rides across
 // many hexes without popping at every hex edge.
 import { hash2 } from "../../core/util.js";
+import { ROAD_MIN_RPX, MAJOR_MIN_RPX } from "../../render/art/improvements.js";
 export { hash2 };
+
+/** Is the road of class cls (0 expressway, 1 national road) drawn at hex radius Rpx (render/art/improvements.js
+ *  drawRoads), with the Roads switch `on`? The one test every land mover on the hex roads asks (street, people, flows):
+ *  no vehicle where its road is not drawn. */
+export const roadDrawn = (on, cls, Rpx) => on !== false && Rpx >= (cls ? MAJOR_MIN_RPX : ROAD_MIN_RPX);
 const H = Math.sqrt(3) / 2; // edge-midpoint distance in hex radii
 const DC = [0, 1, 2, 3, 4, 5].map((d) => Math.cos((d * Math.PI) / 3));
 const DS = [0, 1, 2, 3, 4, 5].map((d) => Math.sin((d * Math.PI) / 3));
@@ -29,7 +35,14 @@ export function polyline(flat) {
   return { xy, cum, len: cum[n - 1] || 0, n, x0, y0, x1, y1 };
 }
 
+const chainMemo = new WeakMap(); // links array → class → chains (street, people and flows share them)
 export function chainRoads(grid, links, cls) {
+  let m = chainMemo.get(links);
+  if (!m) chainMemo.set(links, (m = new Map()));
+  if (!m.has(cls)) m.set(cls, chainRoads1(grid, links, cls));
+  return m.get(cls);
+}
+function chainRoads1(grid, links, cls) {
   const R = grid.R;
   const dirs = new Map(); // cell → [directions of its links of this class]
   for (const [a, b, c] of links) {

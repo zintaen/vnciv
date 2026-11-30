@@ -11,7 +11,7 @@
 //   WONDER_KINDS, WONDER_MOTIFS, MOTIF_LABELS, drawWonder(ctx, kind, x, y, size, {rank, motif, variant})
 //   drawPlaque(ctx, text, x, y, {kind, sub, scale})              screen-space name plate (css px)
 import { regionLoops } from "./base.js";
-import { bucketPx, deviceScale, getSprite, drawSprite, makePattern } from "./sprites.js";
+import { bucketPx, deviceScale, getSprite, drawSprite, symbolSprite, makePattern } from "./sprites.js";
 
 const TAU = Math.PI * 2;
 
@@ -19,7 +19,7 @@ function stamp(ctx, key, x, y, size, box, paint) {
   const k = size / 2;
   const upx = bucketPx(deviceScale(ctx) * k, { min: 3, max: 220 });
   const spr = getSprite(key, upx, box, paint);
-  drawSprite(ctx, spr, x, y, k);
+  symbolSprite(ctx, spr, x, y, k); // (an icon: a constant size on screen, kept out of the scaled bitmap)
 }
 
 function ink(g, upx, wPx = 1.1, col = "rgba(28,20,10,.92)") {

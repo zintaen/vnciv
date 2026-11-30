@@ -257,6 +257,31 @@ CHECKS = [
                 ("js", "import('./js/ext/world/index.js').then((m) => { window.__V = [100, 110, 140, 170, 1000].map(m.veilAlpha); })"), ("wait", 500)],
          expect="__app.staticLayers().find((l) => l.id === 'streets').z > 60 && __V[0] === 0 && __V[1] === 0 && __V[2] > 0 && __V[2] < 1 "
                 "&& __V[3] === 1 && __V[4] === 1 && Math.max(__app.streets.shown, __app.twofive?.shown ?? 0) > 100 || (console.log(JSON.stringify(window.__V), __app.streets?.shown), false)"),  # (the 2.5D layer, ext/twofive, draws the shared traffic where it runs)
+    # the world's invariants (web/js/core/rules.js) through the 2D probe (web/dev/probe2d.js) at the sweep's zooms (tools/
+    # sweep2d.py L2–L5) over coasts, islets, a highway and Hà Nội's square, at the evening rush: no land vehicle off the
+    # roads drawn at that zoom, no land figure or terrain stamp over the sea (owner 2026-11-30: cars through fields, trees
+    # in the sea, Nam Du's trees), and a varied traffic, not a two-colour conveyor (catalog kinds only, gaps and platoons);
+    # no baked figure blown up into a blurred block (a food stall at icon size between Mỹ Hào and Hải Phòng)
+    dict(name="rules 2D: land vehicles on drawn roads, nothing land-based over the sea, a varied catalog mix in platoons",
+         steps=[("js", "Date.now = () => Date.parse('2026-06-15T10:30:00Z')"),
+                ("js", "import('./dev/probe2d.js').then(async (m) => { const R = []; for (const [x, y, s] of [[4164.9, 1777.2, 1.6], [4763.7, 1553.1, 1], [4763.7, 1553.1, 3.2], "
+                       "[4797.7, 7449.5, 10], [3309.4, 7819.4, 3.2], [4190, 7878.4, 2], [4131, 1511, 40]]) R.push(await m.check({ x, y, s, ms: 900 })); window.__RU = R; })"),
+                ("until", "!!window.__RU", 240000)],
+         expect="__RU.every((r) => r.offRoad === 0 && r.overSea === 0 && r.stampsOverSea === 0 && r.blurred === 0 && r.unexpected.length === 0) && __RU[0].kinds >= 15 && __RU[0].headwayCv > 0.5 && __RU[5].kinds >= 10"
+                " || (console.log(JSON.stringify(__RU.map((r) => ({ Rpx: r.Rpx, off: r.offRoad, sea: r.overSea, st: r.stampsOverSea, k: r.kinds, cv: r.headwayCv, u: r.unexpected, bl: r.blurred, at: [...r.offRoadAt, ...r.overSeaAt, ...r.stampsOverSeaAt].slice(0, 3) })))), false)"),
+    # figures follow the zoom frame by frame (core/rules.js scaleContinuity through web/dev/probe2d.js zoomCheck): a wheel
+    # zoom and a two-finger pinch, each figure followed from frame to frame at the 2.5D seam (the size every layer hands
+    # it), on the baked sprites and on the models (?twofive=1: forced on the headless software renderer); no size that
+    # steps while the zoom rests (owner 2026-11-30: figures kept their size through a pinch and snapped at its end); a
+    # trackpad stream (small deltas, momentum, stop) over the cached map's symbol-scale stamps (icons, trees past
+    # GROW_RPX), which no longer grow with the scaled bitmap and shrink back at the settle (main.js drawSymbols)
+    *[dict(name=f"rules 2D: figure sizes follow a {how} zoom continuously ({path})", url=url, vp=vp, phone=phone,
+           steps=[("js", f"import('./dev/probe2d.js').then(async (m) => {{ const R = []; for (const s of {zs}) R.push(await m.zoomCheck({{ x: 4131, y: 1511, s, how: '{how}' }})); window.__ZC = R; }})"),
+                  ("until", "!!window.__ZC", 120000)],
+           expect=f"__ZC.every((r) => r.nBad === 0 && r.followed > 1000 && r.s1 > r.s0 * 1.3) && __ZC.at(-1).symbols >= {nsym} || (console.log(JSON.stringify(__ZC.map((r) => ({{ f: r.followed, sym: r.symbols, n: r.nBad, s: [r.s0, r.s1], bad: r.bad }})))), false)")
+      for how, path, url, vp, phone, zs, nsym in [("wheel", "baked sprites", "", (1440, 900), False, [0.9, 3], 0), ("pinch", "baked sprites, phone", "", (390, 844), True, [0.9, 3], 0),
+                                                  ("wheel", "models", "?twofive=1", (1440, 900), False, [0.9, 3], 0),
+                                                  ("trackpad", "the cached map's icons and upright art", "", (1440, 900), False, [3, 10], 50)]],
     # seamless map (tools/sweep2d.py): the scene square's veil and streets fade out (no box edge), terrain stamps and
     # close-zoom animals stop growing past hex radius 90 px, the shallows round Hoàng Sa and the shelf have no hex outline,
     # the national view has no label on a label, and the country-zoom render stays fast (it was 1.6 s: a dangling else)

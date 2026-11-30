@@ -41,6 +41,9 @@ import { farAmount, glowSprite } from "../flows/pulse.js";
 import { LOOKS, LOOK_IDS, LOOK_S, LOOK_PAL, lookFor, weatherGrid, weatherAt, exerciseLevel } from "../street/mix.js";
 import { atlasReady, spriteQueue } from "../street/atlas.js";
 import { patternVariant } from "../twofive/kinds.js";
+import { atLen, P as AT, roadDrawn } from "../street/geom.js";
+import { roadWidths } from "../../render/art/improvements.js";
+import { landAt } from "../../render/art/water.js";
 
 const PERSON_RPX = 8; // hex radius (css px) from which a person is drawn as a person (and can be tapped)
 const DETAIL_RPX = 18; // stalls, flags, sheaves, drying mats
@@ -52,7 +55,6 @@ const HITS = 2000;
 const COL = ["#f3e6bf", "#c9563f", "#4f74a8", "#d8b74a", "#5a8f5f", "#f2eee4", "#3a2a1e", "#e7b532", "#ffd27a", "#c8281e", "#8a5a2e", "#ff9b3a", "#ffb35c", "#d9d4c8", "#4a6fa8"];
 const HAT = 0, RED = 1, BLUE = 2, YEL = 3, GRN = 4, WHITE = 5, DARK = 6, GOLD = 7, LAMP = 8, LRED = 9, HULL = 10, ORANGE = 11, WARM = 12, GREY = 13, CAR = 14;
 
-const CARP = [WHITE, GREY, DARK, CAR, LRED, WHITE]; // car paints (plain, no liveries)
 // Looks (street/mix.js): age (children, adults, older people) and clothes (nón lá, áo bà ba, áo dài, office wear, hi-vis,
 // school uniform with a red scarf and a backpack, raincoats in the GFS rain, warm clothes under 18 °C, generic patterned
 // clothing at northern highland markets). Plain rects in plain colours; no group is named on a person.
@@ -61,7 +63,6 @@ COL.push(...LOOK_PAL);
 const LK = LOOK_IDS.map((id) => ({ scale: LOOKS[id].scale, rects: LOOKS[id].rects.map(([x, y, w, h, c]) => [x, y, w, h, c === "S" ? -1 : LO + c]),
   s: LOOK_S[id].map((c) => LO + c) }));
 const ELDER = new Set(["elder", "exercise"].map((id) => LOOK_IDS.indexOf(id)));
-const SCHOOL = LOOK_IDS.indexOf("school");
 // each look's sprite in the atlas (children wear the school look, the morning exercisers the older people's)
 const LOOK_SPRITE = LOOK_IDS.map((id) => ({ child: "school", exercise: "elder" })[id] || id);
 const NONLA = LOOK_IDS.indexOf("nonla"), AODAI = LOOK_IDS.indexOf("aodai"), BABA = LOOK_IDS.indexOf("baba");
@@ -316,6 +317,7 @@ export function install(app) {
   // vector figure bobs with the frame instead. The speck and the figure cross-fade over 8–10 px, vector and sprite over
   // 12–15 px.
   function person(x, y, lk, sd, a, kind, ref, placed = false, dx = 0, dy = 0, gd = NaN, pose = null, pf = 0) { // gd: ground walked (map units; NaN = standing)
+    if (!landAt(w, x, y + ps * 0.9)) return; // (on land as the map draws it: never on the sea off a coastal hex)
     if (lodU < 1) {
       rect(x - px * 0.6, y - px * 0.6, px * 1.2, px * 1.2, HAT, 0.8 * a * (1 - lodU));
       if (lodU <= 0) return;
@@ -348,7 +350,8 @@ export function install(app) {
   let spr = false, TM = 0; // sprites this frame; the clock
   let lodU = 1, sprU = 1, atlasT0 = -1; // cross-fades: speck → figure (8–10 px), vector → sprite (12–15 px, and as the atlas arrives)
   const qa = (a) => Math.min(1, Math.ceil(a * 16 - 0.01) / 8); // alpha in 8 bands, twice the level (a sprite half seen through reads as murky), so the queue rarely switches
-  const qp = (id, v, dx, dy, t, x, y, u, a) => { if (a > 0.03 && clear(x, y - ps)) Q.push(id, v, dx, dy, t, x, y, u, qa(a)); };
+  // (land-based figures only over land as the map draws it, render/art/water.js landAt; wet: boats, ducks, birds in flight)
+  const qp = (id, v, dx, dy, t, x, y, u, a, wet = false) => { if (a > 0.03 && (wet || landAt(w, x, y)) && clear(x, y - ps)) Q.push(id, v, dx, dy, t, x, y, u, qa(a)); };
   function frame(ctx, cam, f, tm) {
     F = f;
     n = 0; nh = 0; ng = 0; head.fill(-1); Q.clear(); TM = tm;
@@ -465,7 +468,7 @@ export function install(app) {
         if (lodU > 0 && south) { // a duck flock walking slowly round, and its herder
           const cxh = x0 + Math.cos(tm * 0.05 + ph) * 0.35 * R, cyh = y0 + Math.sin(tm * 0.05 + ph) * 0.25 * R;
           const hdx = -Math.sin(tm * 0.05 + ph), hdy = Math.cos(tm * 0.05 + ph) * 0.71, al = ha * lodU;
-          if (spr) qp("ducks", 0, hdx, hdy, tm + ph, cxh, cyh, ps * M_U, al * sprU);
+          if (spr) qp("ducks", 0, hdx, hdy, tm + ph, cxh, cyh, ps * M_U, al * sprU, true);
           const va = spr ? al * (1 - sprU) : al;
           if (va > 0.02) for (let j = 0; j < 9; j++) {
             const ang = hash(k, j) * 6.283, rr = 0.12 * R * Math.sqrt(hash(j, k));
@@ -568,7 +571,7 @@ export function install(app) {
         const x = x0 + Math.cos(a) * rr, y = y0 + Math.sin(a) * rr * 0.7;
         const mdx = -Math.sin(a) * sp, mdy = Math.cos(a) * 0.7 * sp, aj = fr * pa * Math.min(1, lvl * 1.5) * fadeCount(j, xn);
         if (fl) { // a sampan with its produce
-          if (spr) qp("sampan", j, mdx, mdy, tm + j, x, y, ps * 2.6, aj * sprU);
+          if (spr) qp("sampan", j, mdx, mdy, tm + j, x, y, ps * 2.6, aj * sprU, true);
           const va = spr ? aj * (1 - sprU) : aj;
           if (va > 0.02) { rect(x - ps * 1.1, y - ps * 0.25, ps * 2.2, ps * 0.5, HULL, va); rect(x - ps * 0.3, y - ps * 0.6, ps * 0.6, ps * 0.4, j % 2 ? GRN : YEL, va); }
           if (Rpx >= PERSON_RPX) hit(x, y, 8, k);
@@ -632,50 +635,50 @@ export function install(app) {
     }
   }
 
+  // commuters ride the national roads into their city (commute.js), only where the road is drawn (roadDrawn)
+  let routes = null, routing = false, rground = null;
+  function route() {
+    if (routes || routing) return;
+    routing = true;
+    Promise.all([app.loadData("infrastructure"), import("./commute.js"), import("../../render/art/improvements.js")]).then(([infra, m, imp]) => {
+      rground = imp.roadGround(w, infra?.bridges);
+      routes = m.commuteRoutes(grid, infra, cities, commuters);
+      app.requestDraw();
+    }, () => { routing = false; });
+  }
+  let vkind = [], vkey = []; // per commuter: its vehicle (catalog archetype) for the street mix's key
   function commute(inV, tm, lp) {
-    const C = commuters, nat = Rpx < PERSON_RPX, lvl = T.rush, car = T.era === "car", bike = T.era === "bicycle";
+    const C = commuters, nat = Rpx < PERSON_RPX, lvl = T.rush;
+    if (!nat && !roadDrawn(app.mapArt?.on?.roads, 1, Rpx)) return; // (no road drawn yet: the street lights carry the traffic)
+    route();
+    if (!nat && !routes) return;
+    const side = (roadWidths(Rpx).major / s) * 0.28;
     for (let k = 0; k < C.n; k++) {
       const fr = fadeRank(C.rank[k], lvl * lp, 0.08);
       if (fr <= 0) continue;
       let p = (C.ph[k] + tm * C.sp[k]) % 1;
       if (T.dir < 0) p = 1 - p;
-      const x = C.sx[k] + (C.ex[k] - C.sx[k]) * p, y = C.sy[k] + (C.ey[k] - C.sy[k]) * p;
-      if (!inV(x, y)) continue;
+      const pl = routes?.pl[k];
+      let x, y, cdx, cdy;
+      if (pl) { // in: from s0 to the seat (s1); out: back
+        const s0 = routes.s0[k], s1 = routes.s1[k], dir = (s1 >= s0 ? 1 : -1) * T.dir;
+        atLen(pl, s0 + (s1 - s0) * p);
+        cdx = AT.dx * dir; cdy = AT.dy * dir;
+        x = AT.x - cdy * side; y = AT.y + cdx * side; // (keeps right: map y points down)
+      } else if (nat) {
+        x = C.sx[k] + (C.ex[k] - C.sx[k]) * p; y = C.sy[k] + (C.ey[k] - C.sy[k]) * p;
+        cdx = (C.ex[k] - C.sx[k]) * T.dir; cdy = (C.ey[k] - C.sy[k]) * T.dir;
+      } else continue;
+      if (!inV(x, y) || !(pl ? rground(x, y) : landAt(w, x, y))) continue;
       const a = fr * Math.min(1, p * 6, (1 - p) * 3);
       if (nat) { rect(x - px * 0.7, y - px * 0.7, px * 1.4, px * 1.4, HAT, a); continue; } // (from 8 px person() cross-fades its own speck)
       if (!free(x, y)) continue;
-      if (spr) { // the vehicle and its rider(s) from the atlas
-        const cdx = (C.ex[k] - C.sx[k]) * T.dir, cdy = (C.ey[k] - C.sy[k]) * T.dir, ck = C.rank[k] * 997 | 0;
-        let id, vv = ck;
-        if (car && C.rank[k] < 0.15) id = C.rank[k] < 0.012 ? "bus" : C.rank[k] < 0.05 ? "suv" : C.rank[k] < 0.07 ? "taxi" : "sedan";
-        else {
-          const kid = lookFor("commute", hash(k, 201), hash(k, 202), env(x, y, C.south[k], false, true)) === SCHOOL;
-          if (bike) { id = "bicycle"; vv = kid ? 1 : 0; }
-          else if (kid) { id = hash(k, 203) < 0.55 ? "scooter" : "bicycle"; vv = id === "scooter" ? 3 : 1; } // on a parent's motorbike, or cycling
-          else { id = hash(k, 207) < 0.5 ? "scooter" : "underbone"; vv = ck % 3; }
-        }
-        qp(id, vv, cdx, cdy, tm + C.ph[k] * 7, x, y + ps * 0.5, ps * VEH_U, a * sprU);
-        hit(x, y, 3, C.city[k]);
-        if (sprU >= 1) continue;
-      }
-      const av = spr ? a * (1 - sprU) * lodU : a * lodU;
-      if (car && C.rank[k] < 0.15) { // a car in one of a few plain paints, its windows dark; now and then a city bus
-        const bus = C.rank[k] < 0.012, cl = bus ? 3.4 : 1.8;
-        rect(x - ps * cl / 2, y - ps * 0.5, ps * cl, ps, bus ? YEL : CARP[k % CARP.length], av);
-        rect(x - ps * cl * 0.36, y - ps * 0.42, ps * cl * (bus ? 0.72 : 0.5), ps * 0.3, DARK, av);
-        hit(x, y, 3, C.city[k]); continue;
-      }
-      const lk = lookFor("commute", hash(k, 201), hash(k, 202), env(x, y, C.south[k], false, true));
-      const kid = lk === SCHOOL, pillion = kid && !bike && Rpx >= DETAIL_RPX && hash(k, 203) < 0.55; // a child on the back of a parent's motorbike
-      const cyc = bike || (kid && !pillion); // children ride bicycles to school
-      rect(x - ps * (cyc ? 0.5 : 0.6), y + ps * 0.55, ps * (cyc ? 1 : 1.2), ps * (cyc ? 0.18 : 0.32), DARK, av); // the bike under the rider
-      const sv = spr; spr = false; // (the vector rider only: its sprite is the vehicle's)
-      const ar = sv ? a * (1 - sprU) : a;
-      if (pillion) {
-        person(x - ps * 0.45, y, lk, hash(k, 204), ar, 3, C.city[k], true);
-        person(x + ps * 0.15, y, lookFor("commute", 0.5 + hash(k, 205) * 0.5, hash(k, 202), E), hash(k, 206), ar, 3, C.city[k], true);
-      } else person(x, y, lk, hash(k, 204), ar, 3, C.city[k], true);
-      spr = sv;
+      // the vehicle (with its riders) the street traffic there would have: the catalog's mix (ext/street vehicleAt); at
+      // these zooms (a national road drawn) the figures are always the 2.5D layer's
+      const S = app.street, key = S?.key;
+      if (vkey[k] !== key) { vkind[k] = S?.vehicleAt?.(C.sx[k], C.sy[k], hash(k, 207)) ?? null; vkey[k] = vkind[k] ? key : ""; }
+      if (vkind[k]) qp(vkind[k], C.rank[k] * 997 | 0, cdx, cdy, tm + C.ph[k] * 7, x, y, ps * VEH_U, a);
+      hit(x, y, 3, C.city[k]);
     }
   }
 
@@ -734,7 +737,7 @@ export function install(app) {
         const al = 0.95 * vis * lodU;
         if (FL.fly) {
           const glide = FL.alt > 0.6 && Math.sin(tm * 0.8 + i) > 0.3; // flapping, with glides high up; wings set for landing
-          if (spr) qp("egret", 0, ux, uy, glide || FL.p > 0.9 ? NaN : tm + i * 0.23, bx, by, wz * 1.5, al * sprU);
+          if (spr) qp("egret", 0, ux, uy, glide || FL.p > 0.9 ? NaN : tm + i * 0.23, bx, by, wz * 1.5, al * sprU, true);
           if (!spr || sprU < 1) {
             const flap = glide ? -wz * 0.15 : Math.sin(tm * 7 + i) * wz * 0.6;
             ctx.moveTo(bx - wz, by - flap); ctx.lineTo(bx, by); ctx.lineTo(bx + wz, by - flap);

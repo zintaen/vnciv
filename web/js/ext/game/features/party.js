@@ -5,7 +5,7 @@ import { current } from "../mode.js";
 register("feature", {
   id: "party", order: 20,
   // --- G4b hook: co-op parties + mini map (./party.js); "Hỏi thêm" in use() (features/ask.js) ---
-  open: (S) => { import("../party.js").then((m) => { if (current(S)) S.party = m.attach(S); }).catch((err) => console.warn("game: party.js", err)); },
+  open: (S) => { (S.partyP = import("../party.js")).then((m) => { if (current(S)) S.party = m.attach(S); }).catch((err) => console.warn("game: party.js", err)); },
   used: (S, it) => { if (it.kind === "landmark") S.party?.pick?.(it); }, // (C13 guide mode: the leader's next stop)
   welcome: (S, m) => S.party?.welcome(m), // G4b hook
   query: (S, id) => S.party?.query(id), // G4b hook (the presence room's 4th argument: a party's shard)

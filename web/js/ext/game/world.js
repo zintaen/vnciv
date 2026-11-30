@@ -220,7 +220,7 @@ export async function buildWorld(C, opts) {
   const bgeo = { n: 0, styles: {}, tanks: [], tiles: [], kit: [], blocks: [] };
   const tileRows = [...tiles.values()];
   for (const rows of tileRows) {
-    const b = buildings(rows, ground, bopt);
+    const b = buildings(rows, ground, { ...bopt, withFar: true }); // (the far boxes in the same pass: b.far)
     bgeo.n += b.n; for (const v of b.tanks) bgeo.tanks.push(v); bgeo.tiles.push(b);
     for (const o of b.kit) bgeo.kit.push(o);
     for (const o of b.blocks) bgeo.blocks.push(o);
@@ -254,7 +254,6 @@ export async function buildWorld(C, opts) {
     m.castShadow = m.receiveShadow = true; scene.add(m);
     return m;
   };
-  const farOpt = { ...bopt, far: true, detail: false, blocks: false };
   bgeo.tiles.forEach((b, ti) => {
     const bg = geo(b, false);
     bg.computeBoundingBox();
@@ -270,7 +269,7 @@ export async function buildWorld(C, opts) {
       g2.setIndex(bg.index); g2.setDrawRange(dg.start, dg.count); bg.computeBoundingSphere(); g2.boundingSphere = bg.boundingSphere;
       t.detail = tileOne(g2, facadeMats[MAT.ROOF], c);
     }
-    const fb = buildings(tileRows[ti], ground, farOpt), fg = geo(fb, false);
+    const fb = b.far, fg = geo(fb, false);
     fg.translate(-c.x, 0, -c.z);
     for (const gr of fb.groups) fg.addGroup(gr.start, gr.count, gr.mat);
     t.far = tileOne(fg, facadeMats, c);
@@ -293,7 +292,7 @@ export async function buildWorld(C, opts) {
     tileKey = key;
   }
   delete bgeo.tiles;
-  bopt.grid = farOpt.grid = null; // (the AO grid, megabytes: closures of this scope would keep it for the scene's life)
+  bopt.grid = null; // (the AO grid, megabytes: closures of this scope would keep it for the scene's life)
   if (occ) { bgeo.kit.length = 0; bgeo.blocks.length = 0; bgeo.tanks.length = 0; }
   const aoMs = performance.now() - ta0; // (footprints + baked AO + normals)
   const block = blocker(allB, half);

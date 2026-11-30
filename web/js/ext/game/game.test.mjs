@@ -274,5 +274,11 @@ for (const id of L.CITIES) {
   assert.equal(far.n, near.n); assert.equal(far.kit.length, 0); assert.equal(far.tanks.length, 0);
   assert.ok(!far.groups.some((g) => g.mat === MAT.DETAIL || g.mat === MAT.PITCH), "far: no details, flat roofs");
   assert.ok(far.index.length <= near.index.length * 0.55, `far ${far.index.length / 3} vs near ${near.index.length / 3} triangles`);
+  // withFar: the same far boxes from the near pass (world.js builds both in one), and the near mesh unchanged
+  const grid = heightGrid(rows, 2000), ground = (x, y) => 0.01 * x;
+  const both = buildings(rows, ground, { grid, withFar: true }), f2 = buildings(rows, ground, { grid, far: true, detail: false, blocks: false });
+  for (const k of ["position", "color", "uv", "kitc", "index"]) assert.deepEqual(both.far[k], f2[k], `withFar ${k}`);
+  assert.deepEqual(both.far.groups, f2.groups);
+  assert.deepEqual(both.position, buildings(rows, ground, { grid }).position, "withFar: the near mesh as without it");
 }
 console.log("game tests ok");

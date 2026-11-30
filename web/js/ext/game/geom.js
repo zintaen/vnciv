@@ -170,6 +170,8 @@ export function aoAt(G, x, y, z, nx, ny) {
  */
 export function buildings(rows, ground = () => 0, opts = {}) {
   const b = new Buf(true, true), idx = Array.from({ length: 8 }, () => new Grow(Uint32Array)), kit = [], blocks = [];
+  // opts.withFar: the far version too (`far`, what opts.far draws: {far, detail: false, blocks: false}), in the same pass
+  const F = opts.withFar && !opts.far ? { b: new Buf(true, true), idx: Array.from({ length: 8 }, () => new Grow(Uint32Array)) } : null;
   const detail = opts.detail !== false;
   const roadD = opts.roadD || (opts.roads ? roadIndex(opts.roads) : () => 99);
   const old = opts.old || oldFabric(rows, opts.zones);
@@ -197,6 +199,7 @@ export function buildings(rows, ground = () => 0, opts = {}) {
     const pal = PAINT[st], paint = tag?.colour ? hex3(tag.colour.length === 4 ? "#" + [...tag.colour.slice(1)].map((c) => c + c).join("") : tag.colour) : pal[hsh(k, 1) % pal.length];
     const storeys = Math.max(1, Math.round(h / (st === "hall" ? 4.5 : 3.3))), fh = h / storeys;
     const col = hsh(k, 2) % 8;
+    if (F) farRow(F.b, F.idx, k, box, st, tag, paint, h, storeys, col, ground, opts.grid);
     // which walls face a road (nhà ống: the short wall nearest a road is the shop front)
     let front = -1;
     const kitty = !opts.far && (st === "tube" || (st === "mid" && Math.abs(area) < 400 && h <= 30)); // G1.6: narrow mid-rise shophouses too
@@ -361,11 +364,46 @@ export function buildings(rows, ground = () => 0, opts = {}) {
     b.tag = null;
     n++;
   });
+  const o = { ...pack(b, idx), n, tanks, kit, blocks, styles };
+  if (F) o.far = { ...pack(F.b, F.idx), n };
+  return o;
+}
+/** A Buf and its index lists by material → {position, color, uv, kitc, index, groups}. */
+function pack(b, idx) {
   const out = b.out(), groups = [];
   const all = new (out.index.constructor)(idx.reduce((s, a) => s + a.length, 0));
   let at = 0;
   idx.forEach((list, mat) => { all.set(list.v, at); if (list.length) groups.push({ start: at, count: list.length, mat }); at += list.length; free(list.a); });
-  return { ...out, index: all, groups, n, tanks, kit, blocks, styles };
+  return { ...out, index: all, groups };
+}
+/** One building as buildings() draws it with opts.far: the oriented box with a flat roof, no details (the same numbers:
+ *  buildings(withFar).far equals buildings({far, detail: false, blocks: false}), game.test.mjs). */
+function farRow(b, idx, k, box, st, tag, paint, h, storeys, col, ground, G) {
+  const pts = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, c]) => new Vector2(box.cx + (box.ux * a * box.L - box.uy * c * box.W) / 2, box.cy + (box.uy * a * box.L + box.ux * c * box.W) / 2));
+  let cx = 0, cy = 0;
+  for (const p of pts) { cx += p.x; cy += p.y; }
+  cx /= 4; cy /= 4;
+  const g = ground(cx, cy);
+  let run = 0;
+  for (let i = 0; i < 4; i++) {
+    const A = pts[i], B = pts[(i + 1) % 4], L = Math.hypot(B.x - A.x, B.y - A.y);
+    const wx = (A.x + B.x) / 2, wy = (A.y + B.y) / 2, wnx = L ? (B.y - A.y) / L : 0, wny = L ? -(B.x - A.x) / L : 0;
+    const a0 = G ? aoAt(G, wx, wy, 0.5, wnx, wny) : 0.35, a1 = G ? aoAt(G, wx, wy, h - 0.5, wnx, wny) : 0;
+    const kf = 0.82 - 0.42 * a0, kt = 1.04 - 0.38 * a1;
+    FOOT[0] = paint[0] * kf; FOOT[1] = paint[1] * kf * 0.98; FOOT[2] = paint[2] * kf * 0.96; TOP[0] = paint[0] * kt; TOP[1] = paint[1] * kt; TOP[2] = paint[2] * kt;
+    let mat = tag?.material === "glass" ? MAT.GLASS : FACADE[st], u0, u1;
+    if (st === "tube") { mat = MAT.PLAIN; u0 = run / BAY.plain / 8; u1 = (run + L) / BAY.plain / 8; }
+    else { u0 = (col + run / BAY[st]) / 8; u1 = (col + (run + L) / BAY[st]) / 8; }
+    run += L;
+    const vt = storeys / 8;
+    const a = b.v(A.x, g, -A.y, FOOT, u0, 0), c = b.v(B.x, g, -B.y, FOOT, u1, 0);
+    const d = b.v(B.x, g + h, -B.y, TOP, u1, vt), e = b.v(A.x, g + h, -A.y, TOP, u0, vt);
+    idx[mat].push(a, c, d, a, d, e);
+  }
+  const top0 = g + h, rc0 = st === "tower" || st === "mid" ? [paint[0] * 0.8, paint[1] * 0.8, paint[2] * 0.8] : ROOF_FLAT[hsh(k, 6) % ROOF_FLAT.length];
+  const base = b.n;
+  for (const p of pts) b.v(p.x, top0, -p.y, rc0);
+  for (const [a, c, d] of ShapeUtils.triangulateShape(pts, [])) idx[MAT.ROOF].push(base + a, base + c, base + d);
 }
 
 /** Flat polygons (water, parks): rows [x0, y0, …] lifted `lift` m above the ground, one colour; uv in metres. */

@@ -10,6 +10,8 @@
 export const ROAD_W = [16, 12, 10, 8, 5.5, 4, 4, 2];
 export const widthOf = (row) => row.w ?? ROAD_W[row[0]] ?? 4;
 
+import { segDist } from "./util.js";
+
 const key = (i, j) => (i + 32768) * 65536 + (j + 32768);
 
 /** A grid over segments with a half-width: rows [tag, x0, y0, …] with hw(row). → {clear(x, y, filter?) → metres to
@@ -69,11 +71,7 @@ export function segGrid(rows, hw, cell = 20) {
   return { clear, nearest, visit, segs, reach };
 }
 
-export function segDist(x, y, ax, ay, bx, by) { // (hot: Math.sqrt, not Math.hypot, which allocates per call in V8)
-  const dx = bx - ax, dy = by - ay, L = dx * dx + dy * dy || 1, t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / L));
-  const ex = ax + dx * t - x, ey = ay + dy * t - y;
-  return Math.sqrt(ex * ex + ey * ey);
-}
+export { segDist }; // (core/util.js: the 2D map's road layer uses it without this module)
 
 /** Segment–segment distance (0 when they cross). */
 const orient = (px, py, qx, qy, rx, ry) => Math.sign((qx - px) * (ry - py) - (qy - py) * (rx - px));

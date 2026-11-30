@@ -48,6 +48,7 @@ Same place + same time ⇒ same roads, vehicles, people, weather, season, festiv
 | `core/sim` | one seeded entity sim (vehicles, people, boats, trains, animals), fixed steps in absolute-time windows, `transit.json` timetables, `vehmix.json` | 3D near the player (full agents), 2D sampled at street zoom |
 | `core/clock` | Vietnam time, lunar calendar, seasons/rice stage, live weather, festivals, market days, worship calendar | 2D living/regions/flows/land/atmos, 3D sky/rain/events |
 | `core/places` | one place registry with stable ids (wonders, relics, POI, geo, wildlife, regions, culture, N1–N4), cross-linked by Wikidata id or same name within 2 km | 2D cards, 3D NPC topics, quests, passport, journal |
+| `catalog/*.json` | one entity catalog: every kind of person, vehicle, vessel, animal, plant, building, structure, prop and effect as an archetype (`domain.class.kind`) with its kit model / rigged figure, habitat, time, group and provenance (DATA_CONTRACTS "Entity catalog") | 2.5D layer, map life layers, role-play crowds and traffic, core/entities (divlife) |
 
 Core modules are pure (no DOM, no three.js, no unseeded randomness, no game imports), node-tested, builders in
 `pipeline/build/core_*.py`. The same branch splits `game/world.js` and `game/mode.js` by concern.

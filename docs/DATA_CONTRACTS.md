@@ -2937,7 +2937,9 @@ models, driven by the same world core; zooming in past the map's closest zoom ca
   the N1–N4 temples, churches, lighthouses, trees and crops → the nature pack; `unit` m | moto 1.9 m | the model's
   length | its height; `BOOST` 1.6 / 1.35 / 1.15 / 1 so a model fills the sticker's on-screen size). A mapped figure is
   queued at its sticker's own size and heading (a map symbol, not life size) into one 3D pass and its sticker is left
-  out; unmapped kinds (wildlife, sea-going ships, …) keep their stickers. Declutter: the layers' own claims, unchanged.
+  out. Every kind of the old sheets has a model (sheet "w" = ext/wildlife drawWild, size / 2.3 = the animal; unit
+  `dim` = the model's largest side for flat patches and wildlife; `still` = never turned); a tinted model without
+  paints wears kit.json `life.paints[0]`. Declutter: the layers' own claims, unchanged.
 * **Layer** (`index.js` at startup < 1 kB: the seam and a wake item; `run.js`, `layer.js`, three.js and assets.js lazy,
   on the first sticker call or the first frame over a square at street zoom): `twofive-begin` (z −1000) opens the
   frame (camera, sun at the view's centre for `app.daynight.now()`), the layers queue, `twofive` (z 95, belowLabels)
@@ -2954,8 +2956,10 @@ models, driven by the same world core; zooming in past the map's closest zoom ca
   tools/twofive_bake.py`, headless Chromium with a GPU, runs `bake.js`): `{version 2, sun, rules, size, file, models:
   {asset: {headings (16, or 1 unturned), paints [hex | null], pxPerM, size, cells [[x, y, w, h, ax, ay] per paint ×
   heading], place?}}}` (115 models, 300 kB + 62 kB; heading k = k × 360°/headings from east, counter-clockwise; ax, ay
-  the model origin in the cell); rerun after changing a model (tests/test_twofive.py checks coverage). The old sheets
-  (sprites, -v, -r, -n, -w) stay: the kinds without a model and the frames before the layer loads still use them.
+  the model origin in the cell); rerun after changing a model (tests/test_twofive.py checks coverage). They also stand
+  in, on every device, while a model's level loads. The old hand-made sheets (sprites, -v, -r, -n, -w) and their
+  Blender scripts are deleted (divassets): street/atlas.js, atlas-v.js, regions/sprites.js, nature/sheet.js and
+  wildlife/sprites.js keep their API (`*Ready` = true) and hand every call to the seam; false = not drawn yet.
 * **A1** (`street.js`): over a square at the closest zoom, a zoom-in worth 1.8× within 1.2 s (wheel, keys, pinch: the
   camera's zoomBy / zoomAt) at an anchor at least 250 m inside the square opens the street view: world.js
   `buildWorld` into the layer's renderer and canvas (clean look, no post chain; the scene's data, kit and timetables as
@@ -2966,6 +2970,45 @@ models, driven by the same world core; zooming in past the map's closest zoom ca
   ← Map or Esc it flies back and the map stands at the spot reached. The player's saved spot, stamps and progress are
   never written (no teleport); 🎮 (top bar / phone row) from the view opens the role-play where the player last was with
   `{city}` (mode.js linkNote offers the trip). No new button: the zoom is the opener.
+
+## Everyday-life kit packs (stream divassets: tools/blender/vnkit_d*.py)
+
+`blender -b --factory-startup -P tools/blender/vnkit_d.py [-- --packs a,b] [-- --dry --sheet DIR]` (after vnkit.py,
+vnkit_v.py, vnkit_n.py) runs the part files `vnkit_d_<part>.py` in vnkit.py's namespace (helpers prefixed per part:
+one namespace) and writes only its packs' kit.json entries, then `tools/lod.py` per pack (vehicle: ships, vehicles3;
+prop: wild, animals2; building: regional, trees2, street2, people2). Packs, all lazy (not in `core`, loaded by need):
+`wild` (one model per wildlife.json species + flocks, herons, storks, swifts, kites, reef and river fish), `ships`
+(container ship, tanker, bulk carrier, tug, regional fishing fleets, squid boats, river barges, xuồng, dragon boat,
+Tràng An sampan, Hạ Long cruise boat and kayaks, đò ngang, fish cages), `animals2` (cows, calves, grazing buffalo and
+rider, goats, pigs, flocks, dogs, cats, horses), `vehicles3` (Air Blade / Lead / Cub classes, family, boxes, water,
+flowers, highland cargo bikes, ba gác loads, cargo trike, xe lôi, trucks, container rigs, minibus, coach, garbage, two
+tillers), `regional` (stilt / long / Mường / rông / rường / Hội An / Hà Nội / cấp 4 / tube / Mekong / H'Mông / Hà Nhì /
+ba gian / Nam Bộ garden / floating houses, chòi vịt, wedding tent, rice-drying yard, crops, fires), `trees2` (phượng,
+sấu, me, cau, thông, keo, bạch đàn, gạo, sứ, bằng lăng, ban, tràm, dipterocarp, rainforest emergent, forests and
+plantations, karst towers, terraces, fish / shrimp / lotus ponds, salt fields, water hyacinth, lagoon weirs), `street2`
+(food stalls by dish, street trades, craftspeople, pickers, salt workers, beekeepers), `people2` (map walkers by age,
+build, work, weather, season; ethnic-minority dress from the sources in chars/CHARS.md). Each asset may carry
+`life` = `{cls, regions (vehmix ids) | null, where, months, hours, weather rain|dry|cold, group, share, paints [[A, B]…],
+sticker [sheet, kind, v], species?, people?, source?, bloom?}`, illustrative except where sourced;
+`vnkit_d_life.py` gives the older models theirs. Read by the entity catalog below.
+
+## Entity catalog (web/data/catalog/, pipeline/build/catalog_entities.py)
+
+One data-driven registry of every kind of living thing and object, for the 2D atlas, the 3D role-play and later game
+modes (owner 2026-11-30: systematise the diversity so it scales). `uv run python -m pipeline.build.catalog_entities`
+(< 2 s, node reads twofive/models.js) → `catalog/<domain>.json` `{version 1, domain, generated_by, sources,
+archetypes}` per domain (person, vehicle, vessel, aircraft, rail, animal, flora, building, structure, prop, fx) +
+`index.json` `{version, schema, sources, domains {d: {file, count, classes}}, models {kit asset: archetype id}}`;
+schema `catalog/schema.json` (JSON Schema 2020-12; the builder and tests/test_catalog_entities.py check it).
+Archetype: `id` = `domain.class.kind[.variant]` (stable), `name {vi, en}`, `visual {model (kit asset), pack, lods,
+chars (chars.json figure), sprite (baked id), stickers [[sheet, kind, v]…], scale {true_m, unit}, paints, tint, tris}`,
+`anim {clips, speed_ref_mps}`, `motion {mover walker|driver|swimmer|flyer|sailor|static, speed_mps, lanes}`,
+`habitat {regions, landcover, near, elevation_m, sites}`, `time {hours [[from, to, weight]…], weekdays, months,
+bloom_months, lunar, weather {rain, heat, cold}}`, `behaviour` (activities.json ids, stream divlife), `group {size,
+with}`, `share`, `species`, `people`, `sound`, `interact`, `provenance {nature, sources, note}`. Taxonomy: the
+builder's `TAXONOMY` rules (asset name → domain, class, kind); a new kind = a model with `life` (or a chars.json
+character with `life`) and, if its name fits no rule, one rule. activities.json and spawn.json (divlife) refer to
+these ids; core/entities.js (divlife) queries them.
 
 ## Provenance: licences, nature, conflicting sources
 

@@ -963,8 +963,12 @@ first (true consumes it), then the `"mapclick"` handlers, then the default (sele
 
 **Map toggles.** `app.ui.addMapToggle({id, label, icon, get() → bool, set(on), title?, default?, group?, groupLabel?,
 hash?}) → remove()`: a switch under "Hiện trên bản đồ / Show on map" in the **Bản đồ / Map panel** (ui/lenses.js), the
-one dock button "🗺 Bản đồ: <current theme> ▾" that also holds the theme picker ("Tô màu theo / Colour by"). `group`
-puts it under a section: the known ids, in this order, are `display`, `transport`, `energy`, `geography`, `nature`,
+one dock button "🗺 Bản đồ: <current theme> ▾" that also holds the theme picker ("Chủ đề số liệu / Data themes").
+The panel has three tiers, in this order: "Đang diễn ra / Happening now" (the live layers `NOW_IDS` in app/api.js: traffic,
+flows-*, weather, wind, lightning, now-aq, now-quakes, now-storms, regions-weather, nature-fires, nature-air,
+nature-quakes, as one flat section), "Nơi chốn / Places" (groups geography, nature, culture, history, everyday, living,
+economy, places) and "Khác / Other" (transport, energy, military, any other group, ungrouped, h3, display last); the
+themes (lenses) are the third top-level group, shown beside them. `group` puts it under a section within its tier: the known ids, in this order, are `display`, `transport`, `energy`, `geography`, `nature`,
 `culture`, `history`, `living`, `economy`, `weather`, `places`, `military` (app/api.js `GROUPS`); any other id gets its own
 section after them, headed by `groupLabel` (pass it already translated) or `t(group)`; no group = last. The panel has
 a filter box that matches labels, titles and section names. `set` is yours (flip the state your layer's `visible()`

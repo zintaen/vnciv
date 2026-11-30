@@ -157,7 +157,7 @@ export function initLensDock(opts) {
         <input type="search" class="bp-filter" placeholder="${esc(t("Filter this panel…"))}" aria-label="${esc(t("Filter themes and layers"))}"
           autocomplete="off" spellcheck="false" value="${esc(filterRaw)}">
         <button type="button" class="icon-btn lp-close" aria-label="${esc(t("Close the Map panel"))}">${icon("close", "✕", { size: 12 })}</button></div>
-      <div class="bp-jump"><button type="button" data-jump="bp-h-lens">${esc(t("Colour by"))}</button><button type="button" data-jump="bp-h-layers">${esc(t("Show on map"))} ↓</button></div>
+      <div class="bp-jump"><button type="button" data-jump="bp-h-layers">${esc(t("Show on map"))}</button><button type="button" data-jump="bp-h-lens">${esc(t("Data themes"))} ↓</button></div>
       <div class="bp-body"></div>`;
     renderBody();
   }
@@ -199,13 +199,16 @@ export function initLensDock(opts) {
         ${x.title ? `title="${esc(x.title)}"` : ""}><span class="ml-ic">${tglyph(x.icon, 16)}</span><span class="ml-lbl">${esc(x.label)}${nat(x)}</span>
         <span class="ml-switch" aria-hidden="true"></span></button>`;
     // A group with a label has a header button that opens and closes it ("3 on" and a chevron); ungrouped rows show as is.
+    let top = null; // the tier heading (Happening now / Places / Other) goes before its first visible group
     const layerHtml = (layers?.sections() || []).map((g) => {
-      const items = g.items.filter((x) => matches(x.label, x.title, g.label));
+      const items = g.items.filter((x) => matches(x.label, x.title, g.label, g.topLabel));
       if (!items.length) return "";
-      if (!g.label) return `<div class="ml-group" role="group">${items.map(row).join("")}</div>`;
+      const h = g.top && g.top !== top ? `<h4 class="ml-top" data-top="${esc(g.top)}">${esc(g.topLabel)}</h4>` : "";
+      top = g.top;
+      if (!g.label) return `${h}<div class="ml-group" role="group"${g.top === "now" ? ` aria-label="${esc(g.topLabel)}"` : ""}>${items.map(row).join("")}</div>`;
       const open = isOpen(g.id), gid = `ml-g-${String(g.id).replace(/[^\w-]/g, "_")}`;
       const n = g.items.filter((x) => x.on).length;
-      return `<div class="ml-group" role="group" aria-label="${esc(g.label)}">
+      return `${h}<div class="ml-group" role="group" aria-label="${esc(g.label)}">
         <button type="button" class="ml-sec" data-group="${esc(g.id)}" aria-expanded="${open}" aria-controls="${gid}">
           <span class="ml-sec-l">${esc(g.label)}</span><span class="ml-n">${esc(t("{n} on", { n }))}</span><span class="ml-chev" aria-hidden="true"></span></button>
         <div class="ml-items" id="${gid}"${open ? "" : " hidden"}>${items.map(row).join("")}</div></div>`;
@@ -215,10 +218,10 @@ export function initLensDock(opts) {
       `<button type="button" class="ml-preset" data-preset="${p.id}" aria-pressed="${cur === p.id}">${esc(t(p.label))}</button>`).join("")}</div>
       <p class="ml-custom"${cur ? " hidden" : ""}>${esc(t("Custom"))}</p>` : "";
     const head = (id, title, hint) => `<h3 class="bp-h" id="${id}">${esc(title)} <span class="bp-hint">${esc(hint)}</span></h3>`;
-    body.innerHTML = `<section class="bp-col bp-lenses" aria-labelledby="bp-h-lens">${head("bp-h-lens", t("Colour by"), t("one theme at a time"))}
-        ${lensHtml || `<p class="bp-none">${esc(t("No theme matches"))}</p>`}</section>
-      <section class="bp-col bp-layers" aria-labelledby="bp-h-layers">${head("bp-h-layers", t("Show on map"), t("as many as you like"))}
-        ${presetHtml}${layerHtml || `<p class="bp-none">${esc(layers ? t("No layer matches") : t("Loading…"))}</p>`}</section>`;
+    body.innerHTML = `<section class="bp-col bp-layers" aria-labelledby="bp-h-layers">${head("bp-h-layers", t("Show on map"), t("as many as you like"))}
+        ${presetHtml}${layerHtml || `<p class="bp-none">${esc(layers ? t("No layer matches") : t("Loading…"))}</p>`}</section>
+      <section class="bp-col bp-lenses" aria-labelledby="bp-h-lens">${head("bp-h-lens", t("Data themes"), t("one theme at a time"))}
+        ${lensHtml || `<p class="bp-none">${esc(t("No theme matches"))}</p>`}</section>`;
     if (focusKey) (body.querySelector(focusKey) || body.querySelector(".lp-tile, .ml-row"))?.focus();
   }
 
@@ -285,7 +288,7 @@ export function initLensDock(opts) {
     if (inFilter) {
       if (e.key === "ArrowDown" && items.length) { e.preventDefault(); items[0].focus(); }
       else if (e.key === "Enter" && filter) { // the first matching theme or layer (not a preset or a group header)
-        const first = items.find((x) => x.matches(".lp-tile, .ml-row"));
+        const first = items.find((x) => x.matches(".lp-tile")) || items.find((x) => x.matches(".ml-row"));
         if (first) { e.preventDefault(); first.click(); }
       }
       return;

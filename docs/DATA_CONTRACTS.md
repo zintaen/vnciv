@@ -74,7 +74,7 @@
 >     `national_musd`; routes have no `tmiles_m`/`top_commodity`.
 >   * **disasters.json**: `{version, sources, vintage (string), typhoons: {since, radius_km, provisional_seasons, min_kt, strong_kt, rule,
 >     counties: {columns: [geoid, total, strong, last_date], rows}, states: {abbr: {total, strong}}, national: {storms,
->     strong, by_year: [{year, storms}], strongest: [storm], recent: [storm]}}}`, storm = `{name, season, date, max_kt,
+>     strong, strongest: [storm], recent: [storm]}}}`, storm = `{name, season, date, max_kt,
 >     strong, hexes, provinces, provisional}` (`provisional`: IBTrACS track type PROVISIONAL / US-PROVISIONAL, not yet a
 >     final best track; `provisional_seasons` lists the seasons with such storms).
 >   * **citizens.json**: rows residence, work, skills, households (`total`/`counts` null for households: only shares are

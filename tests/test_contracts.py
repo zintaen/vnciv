@@ -77,7 +77,7 @@ SPEC = [
     ("disasters", lambda: [load("disasters")], V | {"sources", "vintage", "typhoons"}, set()),
     ("disasters.typhoons", lambda: [load("disasters")["typhoons"]], {"since", "radius_km", "min_kt", "strong_kt", "rule",
      "counties", "states", "national", "provisional_seasons"}, set()),
-    ("disasters.typhoons.national", lambda: [load("disasters")["typhoons"]["national"]], {"storms", "strong", "by_year",
+    ("disasters.typhoons.national", lambda: [load("disasters")["typhoons"]["national"]], {"storms", "strong",
      "strongest", "recent"}, set()),
     ("disasters.storm", lambda: load("disasters")["typhoons"]["national"]["strongest"], {"name", "season", "date",
      "max_kt", "strong", "hexes", "provinces", "provisional"}, set()),

@@ -1527,7 +1527,23 @@
    "verts": 2280,
    "tris": 1660,
    "tint": [],
-   "note": "bụi tre: a clump of leaning culms with leaf clusters, ~7 m"
+   "note": "bụi tre: a clump of leaning culms with leaf clusters, ~7 m",
+   "life": {
+    "cls": "plant",
+    "regions": null,
+    "where": [
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0.4,
+    "sticker": null
+   }
   },
   "bamboo_grove": {
    "pack": "trees2",
@@ -1597,7 +1613,24 @@
    "verts": 476,
    "tris": 280,
    "tint": [],
-   "note": "chuối: a pseudo-stem with 7 broad arching leaves and a hanging bunch, ~4 m"
+   "note": "chuối: a pseudo-stem with 7 broad arching leaves and a hanging bunch, ~4 m",
+   "life": {
+    "cls": "plant",
+    "regions": null,
+    "where": [
+     "village",
+     "field"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0.2,
+    "sticker": null
+   }
   },
   "banyan_landmark": {
    "pack": "nature",
@@ -3789,7 +3822,23 @@
    "tris": 2420,
    "tint": [],
    "note": "cây đa đầu làng: an old banyan ~15 m tall and 16 m across: a fluted, buttressed trunk, thick limbs, aerial roots hanging and rooting as pillar trunks, a wide dark crown, and a small stone shrine (miếu) on a laterite plinth at its foot",
-   "pbr": true
+   "pbr": true,
+   "life": {
+    "cls": "plant",
+    "regions": null,
+    "where": [
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0.03,
+    "sticker": null
+   }
   },
   "cay_dao": {
    "pack": "culture-home",
@@ -4109,7 +4158,31 @@
    "tint": [
     1
    ],
-   "note": "cà phê: one glossy dark-green shrub with red cherries, ~1.8 m; paint A = the cherries (red ripe, white blossom)"
+   "note": "cà phê: one glossy dark-green shrub with red cherries, ~1.8 m; paint A = the cherries (red ripe, white blossom)",
+   "life": {
+    "cls": "plant",
+    "regions": [
+     "highlands",
+     "south_east"
+    ],
+    "where": [
+     "plantation",
+     "highland"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0.5,
+    "sticker": null,
+    "elev": [
+     200,
+     1600
+    ]
+   }
   },
   "cong_lang": {
    "pack": "culture-village",
@@ -13884,7 +13957,29 @@
    "verts": 456,
    "tris": 280,
    "tint": [],
-   "note": "đước/mắm clump: dark crowns on a tangle of stilt roots over mud, ~4 m"
+   "note": "đước/mắm clump: dark crowns on a tangle of stilt roots over mud, ~4 m",
+   "life": {
+    "cls": "plant",
+    "regions": [
+     "mekong",
+     "south_east",
+     "central_coast",
+     "red_river"
+    ],
+    "where": [
+     "coast",
+     "wetland"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 1,
+    "sticker": null
+   }
   },
   "market_stall": {
    "pack": "culture-street",
@@ -14384,7 +14479,28 @@
    "verts": 772,
    "tris": 888,
    "tint": [],
-   "note": "dừa: leaning curved trunk, drooping fronds, coconuts, ~8 m"
+   "note": "dừa: leaning curved trunk, drooping fronds, coconuts, ~8 m",
+   "life": {
+    "cls": "plant",
+    "regions": [
+     "mekong",
+     "south_east",
+     "central_coast"
+    ],
+    "where": [
+     "village",
+     "coast"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0.4,
+    "sticker": null
+   }
   },
   "palm_royal": {
    "pack": "trees",
@@ -14401,7 +14517,24 @@
    "verts": 750,
    "tris": 814,
    "tint": [],
-   "note": "cau vua: straight grey trunk with a bulge, green crownshaft, ~12 m"
+   "note": "cau vua: straight grey trunk with a bulge, green crownshaft, ~12 m",
+   "life": {
+    "cls": "plant",
+    "regions": null,
+    "where": [
+     "city",
+     "town"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0.05,
+    "sticker": null
+   }
   },
   "pho_stall": {
    "pack": "culture-street",
@@ -14968,7 +15101,26 @@
    "verts": 96,
    "tris": 68,
    "tint": [],
-   "note": "ruộng lúa, stage flooded: a 4.4 m paddy tile with its dyke (water just before planting)"
+   "note": "ruộng lúa, stage flooded: a 4.4 m paddy tile with its dyke (water just before planting)",
+   "life": {
+    "cls": "plant",
+    "regions": null,
+    "where": [
+     "field"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0.5,
+    "sticker": null,
+    "stages": [
+     "plant"
+    ]
+   }
   },
   "rice_paddy_patch_green": {
    "pack": "nature",
@@ -14985,7 +15137,26 @@
    "verts": 1072,
    "tris": 408,
    "tint": [],
-   "note": "ruộng lúa, stage green: a 4.4 m paddy tile with its dyke (tillering, green)"
+   "note": "ruộng lúa, stage green: a 4.4 m paddy tile with its dyke (tillering, green)",
+   "life": {
+    "cls": "plant",
+    "regions": null,
+    "where": [
+     "field"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 1,
+    "sticker": null,
+    "stages": [
+     "grow"
+    ]
+   }
   },
   "rice_paddy_patch_ripe": {
    "pack": "nature",
@@ -15002,7 +15173,27 @@
    "verts": 1072,
    "tris": 408,
    "tint": [],
-   "note": "ruộng lúa, stage ripe: a 4.4 m paddy tile with its dyke (ripe, gold, drooping)"
+   "note": "ruộng lúa, stage ripe: a 4.4 m paddy tile with its dyke (ripe, gold, drooping)",
+   "life": {
+    "cls": "plant",
+    "regions": null,
+    "where": [
+     "field"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 1,
+    "sticker": null,
+    "stages": [
+     "ripe",
+     "harvest"
+    ]
+   }
   },
   "rice_paddy_patch_stubble": {
    "pack": "nature",
@@ -15019,7 +15210,27 @@
    "verts": 1072,
    "tris": 408,
    "tint": [],
-   "note": "ruộng lúa, stage stubble: a 4.4 m paddy tile with its dyke (after harvest, stubble)"
+   "note": "ruộng lúa, stage stubble: a 4.4 m paddy tile with its dyke (after harvest, stubble)",
+   "life": {
+    "cls": "plant",
+    "regions": null,
+    "where": [
+     "field"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0.6,
+    "sticker": null,
+    "stages": [
+     "harvest",
+     "fallow"
+    ]
+   }
   },
   "rice_paddy_patch_young": {
    "pack": "nature",
@@ -15036,7 +15247,27 @@
    "verts": 1072,
    "tris": 408,
    "tint": [],
-   "note": "ruộng lúa, stage young: a 4.4 m paddy tile with its dyke (transplanted seedlings, light green)"
+   "note": "ruộng lúa, stage young: a 4.4 m paddy tile with its dyke (transplanted seedlings, light green)",
+   "life": {
+    "cls": "plant",
+    "regions": null,
+    "where": [
+     "field"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0.5,
+    "sticker": null,
+    "stages": [
+     "plant",
+     "grow"
+    ]
+   }
   },
   "rom_ra": {
    "pack": "culture-village",
@@ -15088,7 +15319,31 @@
    "verts": 768,
    "tris": 488,
    "tint": [],
-   "note": "cao su: a row of 4 straight pale rubber trees with small crowns and collecting cups, ~12 m"
+   "note": "cao su: a row of 4 straight pale rubber trees with small crowns and collecting cups, ~12 m",
+   "life": {
+    "cls": "plant",
+    "regions": [
+     "south_east",
+     "highlands"
+    ],
+    "where": [
+     "plantation",
+     "forest"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0.4,
+    "sticker": null,
+    "elev": [
+     0,
+     800
+    ]
+   }
   },
   "salt_field": {
    "pack": "trees2",
@@ -16762,7 +17017,28 @@
    "verts": 858,
    "tris": 440,
    "tint": [],
-   "note": "mía: a dense clump of tall jointed canes with arching leaf blades, ~3.5 m"
+   "note": "mía: a dense clump of tall jointed canes with arching leaf blades, ~3.5 m",
+   "life": {
+    "cls": "plant",
+    "regions": [
+     "central_coast",
+     "mekong",
+     "south_east",
+     "highlands"
+    ],
+    "where": [
+     "field"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0.15,
+    "sticker": null
+   }
   },
   "table_plastic": {
    "pack": "props",
@@ -16799,7 +17075,32 @@
    "verts": 366,
    "tris": 228,
    "tint": [],
-   "note": "hàng chè: a 6 m row of rounded tea bushes, flat-topped, on a low earth ridge"
+   "note": "hàng chè: a 6 m row of rounded tea bushes, flat-topped, on a low earth ridge",
+   "life": {
+    "cls": "plant",
+    "regions": [
+     "north_mountains",
+     "highlands"
+    ],
+    "where": [
+     "plantation",
+     "highland",
+     "field"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0.3,
+    "sticker": null,
+    "elev": [
+     80,
+     1800
+    ]
+   }
   },
   "temple_hall": {
    "pack": "nature",
@@ -17020,7 +17321,26 @@
    "verts": 1149,
    "tris": 976,
    "tint": [],
-   "note": "cây bàng: branches in tiers carrying broad, full leaf layers that close into one wide crown, ~8 m"
+   "note": "cây bàng: branches in tiers carrying broad, full leaf layers that close into one wide crown, ~8 m",
+   "life": {
+    "cls": "plant",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village",
+     "coast"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0.15,
+    "sticker": null
+   }
   },
   "tree_bang_lang": {
    "pack": "trees2",
@@ -17093,7 +17413,29 @@
    "verts": 473,
    "tris": 434,
    "tint": [],
-   "note": "cây dầu: very tall pale trunk, small high crown, ~16 m"
+   "note": "cây dầu: very tall pale trunk, small high crown, ~16 m",
+   "life": {
+    "cls": "plant",
+    "regions": [
+     "south_east",
+     "mekong",
+     "highlands"
+    ],
+    "where": [
+     "city",
+     "town",
+     "forest"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0.1,
+    "sticker": null
+   }
   },
   "tree_dipterocarp": {
    "pack": "trees2",
@@ -17375,7 +17717,29 @@
    "verts": 510,
    "tris": 592,
    "tint": [],
-   "note": "cây sao / sấu: tall straight trunk, a full rounded crown, ~14 m"
+   "note": "cây sao / sấu: tall straight trunk, a full rounded crown, ~14 m",
+   "life": {
+    "cls": "plant",
+    "regions": [
+     "south_east",
+     "mekong",
+     "highlands"
+    ],
+    "where": [
+     "city",
+     "town",
+     "forest"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0.1,
+    "sticker": null
+   }
   },
   "tree_sau": {
    "pack": "trees2",

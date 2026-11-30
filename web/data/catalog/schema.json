@@ -73,6 +73,7 @@
      "weekdays": {"type": ["array", "null"], "items": {"type": "integer", "minimum": 0, "maximum": 6}},
      "months": {"type": ["array", "null"], "items": {"type": "integer", "minimum": 1, "maximum": 12}},
      "bloom_months": {"type": "array", "items": {"type": "integer", "minimum": 1, "maximum": 12}, "description": "a plant present all year wears visual.paints[0] (its bloom) in these months, paints[1] otherwise"},
+     "stages": {"type": "array", "items": {"enum": ["plant", "grow", "ripe", "harvest", "fallow"]}, "description": "crop stages (core/clock.js riceStage) in which a paddy shows this patch; absent = any"},
      "lunar": {"type": ["array", "null"], "items": {"type": "array", "items": {"type": "integer"}, "minItems": 2, "maxItems": 2}, "description": "[[lunar month, day]…] or null"},
      "weather": {"type": "object", "additionalProperties": false, "properties": {
       "rain": {"type": "number", "description": "weight multiplier while it rains (0 = never in rain, >1 = more)"},

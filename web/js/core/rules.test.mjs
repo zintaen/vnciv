@@ -38,4 +38,13 @@ const zoom = [1, 1.1, 1.25, 1.4, 1.4, 1.4];
 assert.equal(R.scaleContinuity(zoom.map((s) => ({ s, sizes: { a: 10 * s, b: 8 } }))).length, 0);
 const lag = zoom.map((s, i) => ({ s, sizes: { a: 10 * (i < 4 ? Math.min(s, 1.25) : 1.4) } })); // held during the gesture, snaps after it
 assert.deepEqual(R.scaleContinuity(lag).map((v) => v.why), ["step at rest"]);
+// per-entity rules (one list, one check): a crop plot on a road, a buffalo in water, a boat ashore, a floating tree
+assert.equal(R.RULES.length, 7);
+assert.deepEqual(R.check({ id: "flora.crop.rice_paddy_patch_green", cat: "land", road: 0.1, wet: false, house: 0, ground: 0.02 }), []);
+assert.deepEqual(R.check({ id: "flora.crop.rice_paddy_patch_green", cat: "land", road: 1.2 }).map((v) => v.rule), ["offCarriageway"]);
+assert.deepEqual(R.check({ id: "x.y.z", cat: "water", wet: false }).map((v) => v.rule), ["vesselOnWater"]);
+assert.deepEqual(R.check({ id: "x.y.z", cat: "land", wet: true }).map((v) => v.rule), ["landOnLand"]);
+assert.deepEqual(R.check({ id: "x.y.z", cat: "air", wet: true }), []);
+assert.deepEqual(R.check({ id: "x.y.z", cat: "land", ground: 0.4 }).map((v) => v.rule), ["groundContact"]);
+assert.deepEqual(R.check({ id: "x.y.z", cat: "air", ground: 12 }), []);
 console.log("rules ok");

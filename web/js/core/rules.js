@@ -1,15 +1,56 @@
-// core/rules: the world's invariants, written once for both views (docs/AUDIT: the 2D and 3D audit loops call the same
-// rules through their own probes). Pure (no DOM, no renderer state): a rule reads positions and states a probe sampled
-// (or the sim's own state) plus catalog data, and returns its violations. Tested by rules.test.mjs.
-//
-//   onLane(arch, lane)                    may this catalog archetype use this lane? ("road", "highway" = an expressway, "rail", "sea" …)
-//   offRoad(movers, roads, tol)           land vehicles farther from every drawn road's edge than tol
-//   overSea(points, isLand)               land-based things whose ground point is over the sea
-//   mixFit(counts, shares)                how far a drawn mix is from the expected shares: {n, kl, chi2, df, unexpected}
-//   spacing(gaps)                         a road's headways: {n, cv, platoons}: cv ~0 is a uniform conveyor
-//   scaleContinuity(frames, eps)          drawn sizes follow the zoom frame by frame: no step while the zoom rests (the
-//                                         settle), never more change than the zoom itself
+// core/rules: the world's invariants, written once for both views (AUDIT_LOOPS.md "one rule set, two renderers": the 2D
+// and 3D audit loops call the same rules through their own probes). Pure (no DOM, no renderer state): a rule reads
+// positions and states a probe sampled (or the sim's own state) plus catalog data, and returns its violations. Tested by
+// rules.test.mjs. Two kinds of rule, one list:
+//   per entity — RULES: (e) → null | {rule, id, depth}; check(e) runs them all. A probe measures each drawn entity's
+//     contacts: e = {id (catalog id), cat?: land|water|air|road, lane?, road (m into a carriageway / track bed), water
+//     (m into water) or wet (its point on a water land use), house (m into a building), hull? [wet…], month?, ground?
+//     (m between its base and the drawn surface: + above, − below)}
+//       offCarriageway, offBuildings, landOnLand, vesselOnWater, inSeason, laneOk, groundContact
+//   per set — over many entities at once:
+//       onLane(arch, lane)                    may this catalog archetype use this lane? ("road", "highway" = an expressway, "rail", "sea" …)
+//       offRoad(movers, roads, tol)           land vehicles farther from every drawn road's edge than tol
+//       overSea(points, isLand)               land-based things whose ground point is over the sea
+//       mixFit(counts, shares)                how far a drawn mix is from the expected shares: {n, kl, chi2, df, unexpected}
+//       spacing(gaps)                         a road's headways: {n, cv, platoons}: cv ~0 is a uniform conveyor
+//       scaleContinuity(frames, eps)          drawn sizes follow the zoom frame by frame: no step while the zoom rests (the
+//                                             settle), never more change than the zoom itself
 import { segGrid } from "./space.js";
+import { archetype } from "./entities.js";
+
+export const TOL = 0.3; // m: what counts as reaching into something
+export const GROUND_EPS = 0.05; // m: |base − surface| a standing thing may be off (no floating, no sinking)
+
+const mover = (e) => archetype(e.id)?.motion?.mover || null;
+const domain = (e) => e.id.split(".")[0];
+/** A water bird or a swimmer: may be on water (ducks, egrets, flocks, fish). */
+export const waterOk = (e) => e.cat === "air" || mover(e) === "swimmer" || mover(e) === "flyer" || /^animal\.land\.duck/.test(e.id);
+const isVessel = (e) => domain(e) === "vessel" || e.cat === "water";
+const isVehicle = (e) => domain(e) === "vehicle" || e.cat === "road";
+const wet = (e) => !!e.wet || (e.water ?? 0) > TOL;
+const out = (rule, e, depth = 0) => ({ rule, id: e.id, depth: +(+depth).toFixed(2) });
+
+/** Nothing but a vehicle stands on a carriageway or a track bed. */
+export function offCarriageway(e) { return !isVehicle(e) && (e.road ?? 0) > TOL ? out("offCarriageway", e, e.road) : null; }
+/** Nothing reaches into a building (a house is not checked against itself: the probe leaves it out). */
+export function offBuildings(e) { return (e.house ?? 0) > TOL ? out("offBuildings", e, e.house) : null; }
+/** Land things (people, land animals, plants, houses, stalls, vehicles) are not in water; water birds and swimmers may be. */
+export function landOnLand(e) { return !isVessel(e) && !waterOk(e) && wet(e) ? out("landOnLand", e, e.water ?? 0) : null; }
+/** Vessels only on water: the point and, when probed, every hull point. */
+export function vesselOnWater(e) { return isVessel(e) && (!wet(e) || (e.hull && e.hull.some((w) => !w))) ? out("vesselOnWater", e) : null; }
+/** In the archetype's months when it has them (a migratory bird out of season is not drawn). */
+export function inSeason(e) { const m = archetype(e.id)?.time?.months; return m && e.month && !m.includes(e.month) ? out("inSeason", e) : null; }
+
+/** A mover on a lane its archetype may use (e.lane set by the probe: "road", "highway", "sea" …). */
+export function laneOk(e) { const a = archetype(e.id); return e.lane && a?.motion?.lanes && !onLane(a, e.lane) ? out("laneOk", e) : null; }
+/** Stands on the drawn surface (e.ground: base − surface, m; fliers and swimmers aside): no floating, no sinking. */
+export function groundContact(e) { return e.ground != null && !(e.cat === "air" || e.cat === "water" || e.fly) && Math.abs(e.ground) > GROUND_EPS ? out("groundContact", e, Math.abs(e.ground)) : null; }
+
+export const RULES = [offCarriageway, offBuildings, landOnLand, vesselOnWater, inSeason, laneOk, groundContact];
+/** Every per-entity rule over one probed entity → [violations]. */
+export function check(e, rules = RULES) { const v = []; for (const r of rules) { const x = r(e); if (x) v.push(x); } return v; }
+
+// --- per set ---------------------------------------------------------------------------------------------------------
 
 // The numbers (lanes, shares) come from the catalog (data/catalog/<domain>.json, built by pipeline/build/catalog_entities.py).
 

@@ -133,7 +133,14 @@ export function createDetail(o) {
     add(markings(p.roads, (row) => row.ln || [1, 1], lift), mats.layer.mark); yield "marks";
     // buildings: OSM footprints, then the ML ones the fit kept (heights: OSM, Microsoft, the GHSL cell, else the
     // style's guess), a slice of rows at a time, merged into one mesh
-    const rows = p.buildings.concat(p.ms), parts = [], bopt = { tags: lookTags(p.look), roadD: roadIndex(p.roads), detail: !phone, blocks: false };
+    let rows = p.buildings.concat(p.ms);
+    const kh = o.kitHouses?.(); // (divworld: the region's houses in rural and peri-urban tiles, the same catalog choice as the country layer's)
+    if (kh) {
+      const hs = kh(rows, o.frame(), gr, p.half);
+      rows = hs.rest;
+      if (hs.mat) { mats.all.push(hs.mat); for (const q of hs.groups) { const im = new InstancedMesh(q.geo, hs.mat, q.list.length); q.list.forEach(([x, y, z, yaw, s], i) => im.setMatrixAt(i, tmpM.compose(tmpP.set(x, z, -y), tmpQ.setFromAxisAngle(UP, yaw), tmpS.setScalar(s)))); im.computeBoundingSphere(); im.castShadow = !phone; g.add(im); } }
+    }
+    const parts = [], bopt = { tags: lookTags(p.look), roadD: roadIndex(p.roads), detail: !phone, blocks: false };
     const step = phone ? ROWS_PER_SLICE.phone : ROWS_PER_SLICE.desk;
     for (let i = 0; i < rows.length; i += step) {
       const b = geomBuildings(rows.slice(i, i + step), gr, bopt), t = new BufferGeometry(); // (normals here, a slice each)
@@ -157,7 +164,20 @@ export function createDetail(o) {
     const trees = [[], [], []];
     for (const [x, y, k] of p.furniture.trees) trees[k % 3].push([x, y]);
     for (const [x, y, k] of p.trees) trees[k].push([x, y]);
-    for (const [k, list] of trees.entries()) { inst(things.trees[k], list, ([x, y]) => tmpM.compose(tmpP.set(x, sf(x, y), -y), tmpQ.setFromAxisAngle(UP, x * 7.1 + y), tmpS.setScalar(0.85 + ((x * 13 + y * 7) % 1 + 1) % 1 * 0.3))); yield "trees"; }
+    const treeAt = ([x, y]) => tmpM.compose(tmpP.set(x, sf(x, y), -y), tmpQ.setFromAxisAngle(UP, x * 7.1 + y), tmpS.setScalar(0.85 + ((x * 13 + y * 7) % 1 + 1) % 1 * 0.3));
+    const kt = o.kitTrees?.(); // (divworld: the region's catalog trees once the country life is in; the plain shapes until then)
+    if (kt) {
+      const st = kt(trees.flat(), o.frame());
+      if (st.mat) { mats.all.push(st.mat); for (const q of st.groups) { const im = new InstancedMesh(q.geo, st.mat, q.list.length); q.list.forEach((a, i) => { treeAt(a); im.setMatrixAt(i, tmpM); }); im.computeBoundingSphere(); im.castShadow = !phone; g.add(im); } }
+      inst(things.trees[0], st.rest, treeAt); yield "trees";
+    } else for (const list of trees) { inst(things.trees[trees.indexOf(list)], list, treeAt); yield "trees"; }
+    const kl = o.kitLife?.(); // (divworld: crops, forest stands, ponds, herds and farmers of the region on the tile's clear spots)
+    if (kl && p.life?.length) {
+      const sl = kl(p.life, o.frame());
+      if (sl.mat) { mats.all.push(sl.mat); for (const q of sl.groups) { const im = new InstancedMesh(q.geo, sl.mat, q.list.length); q.list.forEach(([x, y, yaw, s], i) => im.setMatrixAt(i, tmpM.compose(tmpP.set(x, sf(x, y), -y), tmpQ.setFromAxisAngle(UP, yaw), tmpS.setScalar(s)))); im.computeBoundingSphere(); im.castShadow = !phone; g.add(im); } }
+      yield "life";
+    }
+    p.life = null; // (drawn)
     inst(things.pole, p.furniture.poles, ([x, y, hd]) => tmpM.compose(tmpP.set(x, sf(x, y), -y), tmpQ.setFromAxisAngle(UP, hd - Math.PI / 2), tmpS.set(1, 1, 1)));
     inst(things.lamp, p.furniture.lamps, ([x, y, hd, sd]) => tmpM.compose(tmpP.set(x, sf(x, y), -y), tmpQ.setFromAxisAngle(UP, Math.atan2(-Math.sin(hd) * sd, -Math.cos(hd) * sd)), tmpS.set(1, 1, 1)));
     root.add(g);

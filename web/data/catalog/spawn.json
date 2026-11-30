@@ -960,6 +960,58 @@
     "cover": 1,
     "cap": 30,
     "share": 2
+   },
+   {
+    "id": "plantation_highlands",
+    "regions": [
+     "highlands"
+    ],
+    "classes": [
+     3,
+     4,
+     5
+    ],
+    "domain": "flora",
+    "prefixes": [
+     "flora.crop.coffee_shrub",
+     "flora.crop.crop_pepper",
+     "flora.crop.rubber_tree_row"
+    ],
+    "layout": "rows",
+    "plot_m": 10,
+    "ymax": 1.3,
+    "block_m": 84,
+    "gap_m": 2.2,
+    "cap": 40,
+    "share": 0.7,
+    "landcover": "highland",
+    "note": "real3, illustrative: perennial plantations (coffee in rows, pepper on poles, rubber) are most of Tây Nguyên's farmland and much of what WorldCover classes tree cover there; the share is not measured."
+   },
+   {
+    "id": "orchard_mekong",
+    "regions": [
+     "mekong"
+    ],
+    "classes": [
+     3,
+     4,
+     15
+    ],
+    "domain": "flora",
+    "prefixes": [
+     "flora.crop.crop_fruit_orchard",
+     "flora.crop.crop_fruit_orchard_red",
+     "flora.crop.crop_fruit_orchard_yellow",
+     "flora.tree.palm_coconut",
+     "flora.crop.banana_plant"
+    ],
+    "layout": "grid",
+    "block_m": 80,
+    "gap_m": 2,
+    "cap": 30,
+    "share": 0.6,
+    "landcover": "village",
+    "note": "real3, illustrative: the delta's raised garden beds (miệt vườn: fruit trees, coconut, banana) between the canals; share not measured."
    }
   ],
   "houses": {

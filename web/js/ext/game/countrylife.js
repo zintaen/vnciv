@@ -118,7 +118,7 @@ export function slotAt(env, mx, my, cls, k, r, { ms = Date.now(), elev = 0 } = {
   const region = vr === "north_mountains" && elev >= (R.mountains_m ?? 300) ? "mountains" : regionOf({ vr, elev });
   const lcs = (R.landcover[cls] || []).filter(([, , e]) => !e || (elev >= e[0] && elev < e[1])), seed = hash(Math.round(mx * 50), Math.round(my * 50), k, 97);
   const lc = choose(lcs.map(([id, w]) => ({ id, w })), seed);
-  const life = k % 4 === 3 ? R.life.filter((L) => L.classes?.includes(cls)) : [], rules = life.length ? life : R.stands.filter((s) => s.classes.includes(cls));
+  const life = k % 4 === 3 ? R.life.filter((L) => L.classes?.includes(cls)) : [], rules = life.length ? life : R.stands.filter((s) => s.classes.includes(cls) && (!s.regions || s.regions.includes(vr)));
   const key = (rule) => -Math.log(hash(k, rules.indexOf(rule), Math.round(mx * 10), 98) + 1e-9) / Math.min(rule.share ?? 1, 1.5); // (a draw weighted by the rule's share)
   for (const rule of rules.slice().sort((a, b) => key(a) - key(b))) {
     const id = choose(kinds(env, rule.domain, rule.prefixes, { region, landcover: rule.landcover || lc, elev, month: clk.month, h: clk.h, stage: clk.stage }), seed);
@@ -235,14 +235,15 @@ export function planTile(t, env, { ms = Date.now(), phone = false, near = null }
 
   // stands: one per 100 m cell near the player, by the cell's land use (landcover, a stand rule, its layout)
   const budget = phone ? BUDGET.phone : BUDGET.desk, cells = [];
-  for (let j = 0; j < G; j++) for (let i = 0; i < G; i++) if (inLife((i + 0.5) * cm, (j + 0.5) * cm) && R.stands.some((r) => r.classes.includes(t.cls[j * G + i]))) cells.push(j * G + i);
+  const stands = R.stands.filter((r) => !r.regions || r.regions.includes(vr)); // (real3: a stand may keep to its regions, vehmix's)
+  for (let j = 0; j < G; j++) for (let i = 0; i < G; i++) if (inLife((i + 0.5) * cm, (j + 0.5) * cm) && stands.some((r) => r.classes.includes(t.cls[j * G + i]))) cells.push(j * G + i);
   const perCell = cells.length ? budget / cells.length : 0;
   for (const c of cells) {
     const i = c % G, j = (c - i) / G, cls = t.cls[c], cx = (i + 0.5) * cm, cy = (j + 0.5) * cm, elev = heightIn(t, cx, cy);
     const lcs = (R.landcover[cls] || []).filter(([, , e]) => !e || (elev >= e[0] && elev < e[1]));
     const lcPick = choose(lcs.map(([id, w]) => ({ id, w })), hash(tz, c, 1, 3));
     // the cell's stand: an occasional one (share < 1) by its draw, else the first main one (share ≥ 1 first) with kinds here
-    const rules = R.stands.filter((r) => r.classes.includes(cls)), occ = rules.filter((r) => r.share != null && r.share < 1 && hash(tz, c, rules.indexOf(r), 4) < r.share);
+    const rules = stands.filter((r) => r.classes.includes(cls)), occ = rules.filter((r) => r.share != null && r.share < 1 && hash(tz, c, rules.indexOf(r), 4) < r.share);
     const order = [...occ, ...rules.filter((r) => r.share == null || r.share >= 1).sort((a, b) => (b.share ?? 1) - (a.share ?? 1))];
     let rule = null, list = [];
     for (const r of order) { list = kinds(env, r.domain, r.prefixes, ctxAt(cx, cy, r.landcover || lcPick)); if (list.length) { rule = r; break; } }

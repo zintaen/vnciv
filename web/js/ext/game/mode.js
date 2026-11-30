@@ -181,7 +181,7 @@ class Session {
   /** Let the shown scene go (G5d: the country stream, the locals and the renderer outlive it: nothing re-created). */
   release() {
     this.live.drop(); this.stream?.root.removeFromParent(); this.me?.removeFromParent(); this.me?.userData.dispose?.();
-    if (this.look) { this.look.dispose(); this.lastLook = this.look; this.look = null; } // (its tier and probe carry over: attachLook prev)
+    if (this.look) { const st = this.look.state(); this.look.dispose(); this.lastLook = { state: () => st }; this.look = null; } // (its tier and probe carry over: attachLook prev; only the state, not the old scene)
     this.world?.dispose(!!this.renderer && this.world.renderer === this.renderer);
     for (const id of [...this.peers.keys()]) this.dropPeer(id);
     this.bubbles = []; this.world = null; this.C = null; this.near = null;

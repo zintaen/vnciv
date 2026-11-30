@@ -6,7 +6,7 @@ import { allowed } from "../web/js/core/roads.js";
 import { createWorldSim, WINDOW, DT } from "../web/js/core/sim.js";
 import { walkerAt, vehicleAt, planVehicles, roadEnds } from "../web/js/ext/game/logic.js";
 import { crowds, sidewalkWalkers, crossingWalkers, walkAt, separate, onZebra, boatPlan, scheduled, scheduledAt, stepWalker, crossing, pedSignals } from "../web/js/ext/game/world/place.js";
-import { zebraSpots, ribbons, polygons } from "../web/js/ext/game/geom.js";
+import { zebraSpots, ribbons, polygons, topOf } from "../web/js/ext/game/geom.js";
 import { readFileSync } from "node:fs";
 import { createSpace } from "../web/js/core/space.js";
 const TRANSIT = JSON.parse(readFileSync(new URL("../web/data/transit.json", import.meta.url))), TRAVEL = JSON.parse(readFileSync(new URL("../web/data/game/travel.json", import.meta.url)));
@@ -154,38 +154,17 @@ export function simChecks(C, core, rows, sp, args) {
 /** Feet and wheels against the drawn ground (target 0): the height the 3D stands a point on (core/space.js
  *  surfaceOf, what world.js surface() and detail/draw.js surface() ask; kit models are lifted by their own min y) vs
  *  the top of the triangles drawn there (geom.js ribbons(): sidewalk band, kerb, carriageway as the 3D draws them,
- *  and the polygons given: parks, island land), else the base (`base` m under the ground: the scenes' plane −0.3, the
+ *  and the polygons given: parks, island land) or the base when higher (`base` m under the ground: the scenes' plane −0.3, the
  *  street tiles' terrain −LIFT), inside ±half. → {add(what, x, y), result() → {n, low (> 3 cm under), high (> 10 cm over), worst}}. */
 export function feetChecker(rows, { ground = () => 0, width = (r) => r.w ?? ROAD_W[r[0]], drawn = () => true, polys = [], base = -0.3, half = Infinity } = {}) {
-  const tris = [], cell = 8, grid = new Map(), key = (i, j) => i * 100003 + j;
   const st = (f) => (c, row) => (drawn(c) ? f(c, width(row)) : null);
   const bufs = [ribbons(rows, st((c, w) => (c >= 5 ? null : { w: w + SIDEWALK(c), c: "#000000", lift: PAVE.walk })), ground),
     ribbons(rows, st((c, w) => (c >= 5 ? null : { w: w + 0.7, c: "#000000", lift: PAVE.kerb })), ground),
     ribbons(rows, st((c, w) => ({ w, c: "#000000", lift: PAVE.road(c) })), ground),
     ...polys.filter(([p]) => p?.length).map(([p, lift]) => polygons(p, "#000000", lift, ground))];
-  for (const b of bufs) {
-    const P = b.position, I = b.index;
-    for (let t = 0; t + 2 < I.length; t += 3) {
-      const k = tris.length, q = [I[t], I[t + 1], I[t + 2]].flatMap((i) => [P[3 * i], P[3 * i + 1], -P[3 * i + 2]]); // (x, height, y)
-      tris.push(q);
-      const x0 = Math.min(q[0], q[3], q[6]), x1 = Math.max(q[0], q[3], q[6]), y0 = Math.min(q[2], q[5], q[8]), y1 = Math.max(q[2], q[5], q[8]);
-      for (let a = Math.floor(x0 / cell); a <= Math.floor(x1 / cell); a++) for (let c = Math.floor(y0 / cell); c <= Math.floor(y1 / cell); c++) (grid.get(key(a, c)) || grid.set(key(a, c), []).get(key(a, c))).push(k);
-    }
-  }
-  const top = (x, y) => {
-    let best = -Infinity;
-    for (const k of grid.get(key(Math.floor(x / cell), Math.floor(y / cell))) || []) {
-      const [ax, ah, ay, bx, bh, by, cx, ch, cy] = tris[k], d = (by - cy) * (ax - cx) + (cx - bx) * (ay - cy);
-      if (Math.abs(d) < 1e-12) continue;
-      const l1 = ((by - cy) * (x - cx) + (cx - bx) * (y - cy)) / d, l2 = ((cy - ay) * (x - cx) + (ax - cx) * (y - cy)) / d, l3 = 1 - l1 - l2;
-      if (l1 < -1e-9 || l2 < -1e-9 || l3 < -1e-9) continue;
-      const h = l1 * ah + l2 * bh + l3 * ch;
-      if (h > best) best = h;
-    }
-    return best > -Infinity ? best : ground(x, y) + base;
-  };
-  const pg = polys.filter(([p]) => p?.length).map(([p, lift]) => [polyGrid(p), lift]);
-  const surf = surfaceOf(rows, ground, { width, drawn, off: (x, y) => { for (const [g, lift] of pg) if (g.inside(x, y) >= 0) return lift; return base; } });
+  const tri = topOf(bufs), top = (x, y) => Math.max(tri(x, y), ground(x, y) + base); // (the base plane is drawn everywhere)
+  const lawn = topOf(bufs.slice(3)); // (as world.js: off the streets, the drawn lawn / island polygon, else the base)
+  const surf = surfaceOf(rows, ground, { width, drawn, off: (x, y) => { const h = lawn(x, y); return h > -Infinity ? h - ground(x, y) : base; } });
   const r = { n: 0, low: 0, high: 0, worst: [] };
   return {
     add(what, x, y) {

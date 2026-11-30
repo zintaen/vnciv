@@ -186,8 +186,9 @@ export const SIDEWALK = (c) => (c <= 1 ? 7 : c <= 4 ? 4.5 : 0);
 
 /** surfaceOf(rows, ground, {width, drawn, off}) → (x, y) → the height (m) a foot or a wheel stands on at (x, y): the
  *  highest street ribbon covering it, as ribbons() draws it (each segment a quad whose ends overlap 0.6 half-width,
- *  its height linear between ground() at the segment's ends + the layer's PAVE lift; `ground` already carries any
- *  raised bridge deck), else ground(x, y) + off(x, y) (the bare ground, a park, the street layer's terrain).
+ *  its height linear from end to end of the quad between ground() at the segment's ends + the layer's PAVE lift; `ground` already carries any
+ *  raised bridge deck), or ground(x, y) + off(x, y) when higher (the bare ground, a park's lawn, the street layer's
+ *  terrain).
  *  width(row): the drawn carriageway width (default widthOf); drawn(cls): is the class drawn at all. */
 export function surfaceOf(rows, ground, { width = widthOf, drawn = () => true, off = () => 0 } = {}) {
   const grid = segGrid(rows, (r) => (drawn(r[0]) ? (width(r) + SIDEWALK(r[0])) / 2 : 0));
@@ -198,12 +199,16 @@ export function surfaceOf(rows, ground, { width = widthOf, drawn = () => true, o
       const ax = s[0], ay = s[1], bx = s[2], by = s[3], row = rows[s[5]], c = row[0], w = width(row), dx = bx - ax, dy = by - ay, L = Math.sqrt(dx * dx + dy * dy);
       if (L < 0.01) return;
       const u = ((x - ax) * dx + (y - ay) * dy) / L, v = Math.abs((x - ax) * dy - (y - ay) * dx) / L;
-      const lift = hit(u, v, L, w / 2) ? PAVE.road(c) : c >= 5 ? -1 : hit(u, v, L, (w + 0.7) / 2) ? PAVE.kerb : hit(u, v, L, (w + SIDEWALK(c)) / 2) ? PAVE.walk : -1;
-      if (lift < 0) return;
-      const t = Math.max(0, Math.min(1, u / L)), h = ground(ax, ay) * (1 - t) + ground(bx, by) * t + lift;
-      if (h > best) best = h;
+      const g0 = ground(ax, ay), g1 = ground(bx, by);
+      for (let k = 0; k < 3; k++) { // (every layer of the segment: on a slope a wider band's own overlap can stand higher)
+        if (k && c >= 5) break;
+        const hw = (k === 0 ? w : k === 1 ? w + 0.7 : w + SIDEWALK(c)) / 2;
+        if (!hit(u, v, L, hw)) continue;
+        const t = (u + 0.6 * hw) / (L + 1.2 * hw), h = g0 * (1 - t) + g1 * t + (k === 0 ? PAVE.road(c) : k === 1 ? PAVE.kerb : PAVE.walk); // (the quad's own slope: its ends overlap)
+        if (h > best) best = h;
+      }
     });
-    return best > -Infinity ? best : ground(x, y) + off(x, y);
+    return Math.max(best, ground(x, y) + off(x, y)); // (a lawn drawn over a street on a slope stands above it: on top, as seen)
   };
 }
 

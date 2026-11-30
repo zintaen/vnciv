@@ -12,7 +12,7 @@ import {
 } from "../../vendor/three/three.module.js"; // named imports: the build keeps only what is used
 import { lodBands, lodFade, lodLevel } from "./look/lod.js";
 import { wear } from "./look/shade.js";
-import { buildings, polygons, ribbons, hex3, MAT, roadIndex, oldFabric, inside, heightGrid, zebras, zebraSpots, markings, offsetRow } from "./geom.js";
+import { buildings, polygons, ribbons, hex3, MAT, roadIndex, oldFabric, inside, heightGrid, zebras, zebraSpots, markings, offsetRow, topOf } from "./geom.js";
 import { postChain } from "./post.js";
 import { createRain } from "./rain.js";
 import { deckLift, densify, hidden, footprint, LM_PREFETCH } from "./landmarks.js";
@@ -27,7 +27,7 @@ import { VSIZE, box, wheel, rider, vehicleGeo, CAR_PAINT, BIKE_PAINT, SHIRT, CON
 import { HAIR, shade, avatar, preview } from "./world/avatar.js";
 import { fitScene } from "./world/streets.js";
 import { furniture, frontProps, stalls as marketStalls, crowds, sidewalkWalkers, crossingWalkers, walkAt, separate, onZebra, boatPlan, scheduled, scheduledAt, vnMin, buffaloCrossings, stepCrosser, stepWalker, crossing } from "./world/place.js";
-import { createSpace, surfaceOf, polyGrid, PAVE, SIDEWALK, ROAD_W, lanesOn } from "../../core/space.js";
+import { createSpace, surfaceOf, PAVE, SIDEWALK, ROAD_W, lanesOn } from "../../core/space.js";
 import { free } from "../../core/util.js";
 export { avatar, preview } from "./world/avatar.js";
 /** m a kit model is lifted so its lowest point (kit.json min y: tyres squashed a few cm under 0) stands on the surface. */
@@ -144,8 +144,8 @@ export async function buildWorld(C, opts) {
   // plane (0.3 m under the ground: the paving is drawn over it); off the square the street tiles' own (detail/draw.js
   // surface), else the country layer's ground. Players, locals, the rigged crowd, sim / planned / parked vehicles,
   // animals and the street furniture all ask this (tools/validate_world.mjs "feet" checks it against the ribbons).
-  const parkG = C.parks?.length ? polyGrid(C.parks) : null, landG = C.land?.length ? polyGrid(C.land) : null;
-  const surfIn = surfaceOf(C.roads || [], ground, { width: (r) => r.w ?? ROAD_W[r[0]], drawn: (c) => c <= 5, off: (x, y) => (parkG?.inside(x, y) >= 0 ? 0.05 : landG?.inside(x, y) >= 0 ? 0.16 : -0.3) });
+  let lawn = null; // (the parks' and islands' polygons as drawn below: geom.js topOf)
+  const surfIn = surfaceOf(C.roads || [], ground, { width: (r) => r.w ?? ROAD_W[r[0]], drawn: (c) => c <= 5, off: (x, y) => { const h = lawn ? lawn(x, y) : -Infinity; return h > -Infinity ? h - ground(x, y) : -0.3; } });
   const surface = (x, y) => {
     if (far && (Math.abs(x) > half || Math.abs(y) > half)) { const s = far.surface?.(x, y); if (s != null) return s; if (Math.abs(x) > half + 580 || Math.abs(y) > half + 580) return far.ground?.(x, y) ?? surfIn(x, y); }
     return surfIn(x, y);
@@ -200,12 +200,13 @@ export async function buildWorld(C, opts) {
   const texUse = []; // [material, texture name, normal too] — filled in when the KTX2 files arrive
   const add = (g, m, recv = true) => { const x = new Mesh(g, m); x.receiveShadow = recv; scene.add(x); return x; };
   if (C.parks?.length) {
-    const pg = geo(polygons(C.parks, PARK, 0.05, ground)), col = pg.attributes.color, r0 = rng(5);
+    const pb = polygons(C.parks, PARK, 0.05, ground); lawn = topOf([pb]);
+    const pg = geo(pb), col = pg.attributes.color, r0 = rng(5);
     for (let i = 0; i < col.count; i++) { const k = 0.9 + r0() * 0.18; col.setXYZ(i, col.getX(i) * k, col.getY(i) * k, col.getZ(i) * k); }
     texUse.push([add(pg, flat(-1, {}, 0.45)).material, "grass", 1]);
   }
   if (C.water?.length) add(geo(polygons(C.water, WATER, 0.12, ground0)), Object.assign(wmat, { side: DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }), false);
-  if (C.land?.length) add(geo(polygons(C.land, GROUND, 0.16, ground0)), flat(-3));
+  if (C.land?.length) { const lb = polygons(C.land, GROUND, 0.16, ground0), lt = topOf([lb]), pt = lawn; lawn = (x, y) => Math.max(lt(x, y), pt ? pt(x, y) : -Infinity); add(geo(lb), flat(-3)); }
   if (C.reefs?.length) add(geo(polygons(C.reefs, "#8fd3c8", 0.14, ground0)), flat(-3, { transparent: true, opacity: 0.6 }), false);
   const riverRows = (C.rivers || []).filter((r) => r[0] > 0);
   if (riverRows.length) add(geo(ribbons(riverRows.map((r) => [Math.min(r[0], 400), ...r.slice(1)]), (w) => ({ w, c: WATER, lift: 0.11 }), ground0)), wmat, false);

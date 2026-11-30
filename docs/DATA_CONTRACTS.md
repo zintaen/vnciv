@@ -2011,7 +2011,8 @@ copyright}, stats, landmarks: [row]}`, rows by fame (descending):
   after QCVN 41:2019, illustrative): pieces of classes 0–3 at least 5 m wide; a two-way street's centre line yellow,
   dashed (vạch 1.1) or solid on classes 0–1 (1.2); white dashed lane lines (2.1) between the lanes of a direction;
   a one-way street only the white lines; lanes from the world core (`lanesOn`: OSM lanes, else the graph's rule,
-  trimmed to ≥ 2.5 m lanes in the fitted width).
+  trimmed to ≥ 2.5 m lanes in the fitted width). The street tiles (C14) keep the class widths — a road's context copy
+  in the next tile has no core edge there and both tiles must fit it alike — and take the lanes for their markings.
 * **Street-name plates and signs** (world/signs.js, from `data/core/roads/<scene>.json` `plates` and `signs`): the kit's
   `sign_street` (names ≤ 24 characters) or `sign_post_plate` (two lines) with the OSM name in upper case on its
   `plates.face` (a CanvasTexture, white on QCVN 41 guide blue), two boards back to back across the street, just past

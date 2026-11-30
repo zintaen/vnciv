@@ -9,7 +9,7 @@
 import { openArchive, gunzip } from "../../h3/pmtiles.js";
 import { fitScene } from "../world/streets.js";
 import { furniture } from "../world/place.js";
-import { createSpace, widthOf, lanesOn } from "../../../core/space.js";
+import { createSpace, widthOf, lanesOn, rowEdges } from "../../../core/space.js";
 import { decodeRoads } from "../../../core/roads.js";
 import { rng, hashStr } from "../../../core/util.js";
 
@@ -166,13 +166,16 @@ export function plan(T, { hole: hole0 = null, clsAt = null, phone = false } = {}
   // between one's own and the other's the same way, so never both are kept
   const gx = (T.map?.x || 0) * M_PER_UNIT, gy = -(T.map?.y || 0) * M_PER_UNIT, gk = (r) => Math.round((r[3] + gy) * 10) * 1e9 + Math.round((r[2] + gx) * 10);
   const C = { half_m: H, roads: T.roads || [], buildings: T.buildings || [], buildings_ms: ms0.slice().sort((a, b) => gk(a) - gk(b)), water: T.water || [], land: T.land || [], holes: true, rivers: T.rivers || [], rail: T.rail || [] };
-  if (T.core?.ways) try { C.coreRoads = decodeRoads(T.core); } catch { /* an older tile without its ways: class widths */ }
   const fit = fitScene(C);
   const space = createSpace({ ...C, buildings: fit.buildings, buildings_ms: fit.buildings_ms }, { roads: fit.roads });
   const own = new Set(ms0.slice(0, nm));
   const keep = (r) => { const [x, y] = mid(r); return Math.abs(x) <= H && Math.abs(y) <= H && !inBox(hole, x, y); };
   const buildings = fit.buildings.slice(0, nb).filter(keep), ms = fit.buildings_ms.filter((r) => own.has(r) && keep(r));
-  for (const r of fit.roads) if (r[0] <= 3) r.ln = lanesOn(fit.edges?.get(r.src), r[0], widthOf(r)); // (lanes drawn: world.js markings)
+  // lanes for the markings (geom.js markings) from the tile's own core edges; the widths stay the class's: a road's
+  // context copy in the next tile has no edge there, and both tiles must fit it alike
+  let edges = null;
+  if (T.core?.ways) try { edges = rowEdges(C.roads, decodeRoads(T.core).edges); } catch { /* an older tile: class rules */ }
+  for (const r of fit.roads) if (r[0] <= 3) r.ln = lanesOn(edges?.get(r.src), r[0], widthOf(r));
   const box = [-H, -H, H, H], roads = clipRows(fit.roads, box, hole, stitch);
   const seed = hashStr(`st:${T.z}/${T.x}/${T.y}`);
   const fu = furniture({ half_m: H }, roads, space, rng(seed), phone), out = (p) => !inBox(hole, p[0], p[1]);

@@ -528,3 +528,30 @@ export function markings(rows, lanes, ground = () => 0) {
   }
   return ribbons(out, (k) => (k === YEL ? { w: 0.18, c: "#f3d36b", lift: PAVE.mark } : { w: 0.14, c: "#f1efe6", lift: PAVE.mark }), ground);
 }
+
+/** The top of drawn geometry: bufs [{position, index}] as ribbons() / polygons() give (three.js space: x, height, −y)
+ *  → (x, y) → the highest triangle's height over map point (x, y), else −Infinity (a grid of `cell` m, built once). */
+export function topOf(bufs, cell = 8) {
+  const tris = [], grid = new Map(), key = (i, j) => i * 100003 + j;
+  for (const b of bufs) {
+    const P = b.position, I = b.index;
+    for (let t = 0; t + 2 < I.length; t += 3) {
+      const k = tris.length, q = [I[t], I[t + 1], I[t + 2]].flatMap((i) => [P[3 * i], P[3 * i + 1], -P[3 * i + 2]]); // (x, height, y)
+      tris.push(q);
+      const x0 = Math.min(q[0], q[3], q[6]), x1 = Math.max(q[0], q[3], q[6]), y0 = Math.min(q[2], q[5], q[8]), y1 = Math.max(q[2], q[5], q[8]);
+      for (let a = Math.floor(x0 / cell); a <= Math.floor(x1 / cell); a++) for (let c = Math.floor(y0 / cell); c <= Math.floor(y1 / cell); c++) (grid.get(key(a, c)) || grid.set(key(a, c), []).get(key(a, c))).push(k);
+    }
+  }
+  return (x, y) => {
+    let best = -Infinity;
+    for (const k of grid.get(key(Math.floor(x / cell), Math.floor(y / cell))) || []) {
+      const [ax, ah, ay, bx, bh, by, cx, ch, cy] = tris[k], d = (by - cy) * (ax - cx) + (cx - bx) * (ay - cy);
+      if (Math.abs(d) < 1e-12) continue;
+      const l1 = ((by - cy) * (x - cx) + (cx - bx) * (y - cy)) / d, l2 = ((cy - ay) * (x - cx) + (ax - cx) * (y - cy)) / d, l3 = 1 - l1 - l2;
+      if (l1 < -1e-9 || l2 < -1e-9 || l3 < -1e-9) continue;
+      const h = l1 * ah + l2 * bh + l3 * ch;
+      if (h > best) best = h;
+    }
+    return best;
+  };
+}

@@ -22,9 +22,9 @@ import { buildStops } from "../tour/stops.js";
 import { createTrack } from "../timelapse/sound.js";
 import { fmtDate } from "./chapters.js";
 import { buildJourneys, CATS, timing, locate, flyMs, clock, filter, hourOf } from "./reel.js";
+import { createStage } from "./stage.js";
 
 const MODE = "story";
-const HL = "#f2d27a";
 const GAP = 1000 / 30; // the 30 fps cap
 const PREVIEW_W = 320, PREVIEW_H = 180, PREVIEW_V = 2;
 // chapter → the fly-along that ends it (ext/explore/fly.js), as the old story ending did
@@ -61,8 +61,10 @@ export function installJourneys(app, S) {
       await S.ensure(id);
       refresh();
       // the steps' themes load now, not mid-film (each would put up a "loading…" toast over the map)
-      const lenses = new Set((byId.get(id)?.shots || []).map((s) => s.step?.lens).filter(Boolean));
-      await Promise.all([...lenses].map((l) => Promise.resolve(app.lensValues?.(l)).catch(() => null)));
+      const steps = (byId.get(id)?.shots || []).map((s) => s.step || {});
+      const lenses = new Set(steps.map((s) => s.lens).filter(Boolean));
+      const files = new Set(steps.map((s) => (s.replay === "storm" ? "storm_tracks" : s.replay === "merger" ? "merger" : null)).filter(Boolean));
+      await Promise.all([...[...lenses].map((l) => app.lensValues?.(l)), ...[...files].map((f) => app.loadData(f))].map((p) => Promise.resolve(p).catch(() => null)));
     }
     refresh();
     const j = byId.get(id);
@@ -276,6 +278,11 @@ export function installJourneys(app, S) {
   const track = createTrack();
   let sound = false;
 
+  // what each shot shows on the map, on this clock (stage.js): the subject, the event, the caption
+  const stage = createStage(app, { area });
+  // the card's facts follow the beats: the first with the focus, the second with the consequence
+  const syncFacts = (beat) => { if (bodyEl.dataset.beat !== String(beat)) bodyEl.dataset.beat = String(beat); };
+
   const toggleIds = () => new Set(S.chapters().flatMap((c) => c.steps.flatMap((s) => s.layers)));
   function remember() {
     const on = new Map(app.ui.mapToggles?.().map((x) => [x.id, x.on]) || []);
@@ -350,6 +357,7 @@ export function installJourneys(app, S) {
       stopClock();
       if (sound) track.stop();
       P = null;
+      stage.clear();
       restore();
       card.hidden = true;
       document.body.classList.remove("jr-on", "jr-plain");
@@ -371,6 +379,7 @@ export function installJourneys(app, S) {
     P.k = k; P.shown = false; P.path = null; heldReplay = false;
     if (j.kind === "chapter") applyStep(s.step);
     else if (j.kind === "borders") app.borders.apply(s.frame, { animate: prev === s.frame - 1 });
+    stage.shot(j, k);
     if (sound) track.step(k);
     kickEl.textContent = `${j.title} · ${t("{n} of {m}", { n: k + 1, m: j.shots.length })}`;
     listEl.querySelectorAll(".jr-li").forEach((b, i) => b.toggleAttribute("aria-current", i === k));
@@ -383,15 +392,9 @@ export function installJourneys(app, S) {
     const on = new Set(s.layers);
     for (const id of toggleIds()) app.ui.setMapToggle?.(id, on.has(id));
     app.setLens(s.lens);
-    const tl = app.timeline;
-    if (tl) {
-      // the merger replay plays when the year crosses into 2025 (ext/timeline): start the step from 2024
-      if (s.replay === "merger" && (tl.year == null || tl.year >= s.year)) tl.setYear(s.year - 1);
-      tl.setYear(s.year, { noReplay: s.replay !== "merger" });
-    }
-    const idx = (s.hl || []).map((a) => stateIndex(app.w, a)).filter((i) => i >= 0);
-    app.setHighlight(idx.length ? { states: new Set(idx), color: HL } : null);
-    if (s.replay === "storm" && s.storm >= 0) { const rp = app.timeline?.replay; if (rp?.storms) rp.storms([s.storm], s.year); }
+    // the storm and the merger play on this clock (stage.js), not as the timeline's own replays
+    app.timeline?.setYear(s.year, { noReplay: true });
+    app.setHighlight(null); // the subject's glow and the dimming are the stage's
     if (s.replay === "growth" || s.replay === "forest") clickWhenThere(s.replay === "growth" ? ".lv-card .lv-play" : "#turn .tl-fplay:not([hidden])");
     if (s.month && app.explore?.seasons) { app.explore.seasons.setMonth(null, s.month); monthSet = true; }
   }
@@ -433,6 +436,7 @@ export function installJourneys(app, S) {
     if (local < fly) { const [x, y, vw] = path(easeInOut(local / fly)); place({ x, y, s: cam.w / vw }); }
     else place({ x: b.x, y: b.y, s: b.s * (1 + 0.06 * smooth(Math.min(1, (local - fly) / Math.max(1, dur - fly)))) });
     if (local > fly * 0.7) reveal();
+    syncFacts(stage.time(local, dur, fly));
     progress(ms);
   }
   function progress(ms) {
@@ -517,6 +521,7 @@ export function installJourneys(app, S) {
       P.t = P.tm.starts[k];
       place(keyOf(k));
       reveal();
+      syncFacts(stage.time(0, 1, 0, true));
       progress(P.tm.starts[k] + P.tm.durs[k]);
       renderCtl();
       app.requestDraw();
@@ -574,6 +579,7 @@ export function installJourneys(app, S) {
     if (!P) return;
     P.playing = false; P.ended = true;
     if (sound) track.stop();
+    stage.clear();
     const j = P.j;
     progress(P.tm.total);
     bodyEl.classList.remove("dim");
@@ -731,6 +737,8 @@ function injectStyle() {
 .jr-slogan { margin: 0 0 4px; font: 600 16px var(--serif); color: #f2d27a; }
 .jr-facts { margin: 0; padding-left: 18px; line-height: 1.45; }
 .jr-facts li + li { margin-top: 3px; }
+.jr-facts li { transition: opacity .4s ease; }
+.jr-body[data-beat="0"] .jr-facts li, .jr-body[data-beat="1"] .jr-facts li + li, .jr-body[data-beat="2"] .jr-facts li + li { opacity: .18; }
 .jr-cite { margin: 6px 0 0; color: var(--ink-dim); font-size: 11px; line-height: 1.4; }
 .jr-cite a { color: var(--gold-bright); }
 .jr-list { margin: 6px 0 0; padding: 0 0 0 22px; max-height: 180px; overflow: auto; font-size: 12px; }
@@ -748,7 +756,7 @@ function injectStyle() {
 .jr-sub { display: block; font-size: 11px; opacity: .85; }
 .jr-sub:empty { display: none; }
 body.jr-on #minimap-wrap, body.jr-on #btn-minimap, body.jr-on .rp-bar, body.jr-plain #lens-area { display: none !important; }
-.no-motion .jr-body { transition: none; }
+.no-motion .jr-body, .no-motion .jr-facts li { transition: none; }
 @media (max-width: 700px), (max-height: 500px) and (max-width: 1000px) {
   .jr-lib-bg { padding: 0; }
   .jr-lib { width: 100%; max-height: 100vh; max-height: 100dvh; height: 100%; border-radius: 0; }

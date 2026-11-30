@@ -33,6 +33,9 @@ const NO_WIND = "#9aa0a6";
 const NODASH = [];
 const bandOf = (kt) => (Number.isFinite(kt) ? (kt < 34 ? 0 : kt < 64 ? 1 : 2) : -1);
 const colorOf = (b) => (b < 0 ? NO_WIND : BANDS[b].color);
+/** The replay's colour for a wind (kt) and the storm reach (km): ext/story/stage.js draws a journey's storm with them. */
+export const stormColor = (kt) => colorOf(bandOf(kt));
+export { REACH_KM };
 const smooth = (a, b, x) => { const u = Math.max(0, Math.min(1, (x - a) / (b - a))); return u * u * (3 - 2 * u); };
 
 export function createReplay(app, T, { onClose, onOpen } = {}) {

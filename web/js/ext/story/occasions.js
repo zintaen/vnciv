@@ -11,7 +11,7 @@ import { tetTable } from "../../core/clock.js";
 import { t, lang } from "../../i18n.js";
 import { int, fixed, pct, yieldValue } from "../../format.js";
 import { ARTICLES as A } from "./sources.js";
-import { evTitle, evCite } from "./more.js";
+import { evTitle, evCite, evPoint } from "./more.js";
 
 const IBTRACS = "https://www.ncei.noaa.gov/products/international-best-track-archive";
 const NSO = "https://www.nso.gov.vn/";
@@ -42,7 +42,7 @@ export function occasionChapters(D, H) {
   const ev = (id) => events.find((e) => e.id === id) || null;
   const home = { x: null, y: null, z: 0 };
   const evStep = (e, o = {}) => e && { title: evTitle(e), lens: null, year: null, cam: e.x != null ? { x: e.x, y: e.y, z: 2.4 } : home,
-    facts: [dated(e)], cite: [evCite(e)], ...o };
+    facts: [dated(e)], cite: [evCite(e)], ev: evPoint(e), ...o };
   const st = (a) => byAbbr.get(a);
   const C_NSO = cite(t("NSO, Statistical Yearbooks"), NSO);
   const out = [];
@@ -80,6 +80,7 @@ export function occasionChapters(D, H) {
         C && { title: t("The fields at Tết"), lens: null, year: null, layers: ["seasons"], month: +occ.next.slice(5, 7), cam: home,
           facts: facts(sow("north"), sow("south")), cite: [H.srcCite("usda_ipad_cropcal")] },
         F1.length && { title: t("Spring festivals"), lens: null, year: null, layers: ["festivals"], cam: at(city.get("HN"), 1.4),
+          pts: F1.filter((f) => f.x != null).map((f) => ({ x: f.x, y: f.y, name: f.n })),
           facts: [t("{n} of the {m} festivals on this map begin in the first lunar month (tháng Giêng).", { n: F1.length, m: F.length }),
             t("The earliest, from day {d}: {list}.", { d: F1[0].day, list: F1.filter((f) => f.day === F1[0].day).map((f) => f.n).join(", ") })],
           cite: [FEST] },

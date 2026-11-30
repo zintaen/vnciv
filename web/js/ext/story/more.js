@@ -23,6 +23,9 @@ const cite = (label, url) => ({ label, url });
 const num1 = (x) => fixed(x, 1);
 const facts = (...a) => a.filter(Boolean);
 export const evTitle = (e) => (lang === "vi" && e.title_vi ? e.title_vi : t(e.title));
+/** A step's event on the map (history.json's own position, place and date) for the journey stage (stage.js); null
+ *  when the event has no position. nation: a nationwide event shown at the capital of the time (no place of its own). */
+export const evPoint = (e) => (e?.x != null ? { x: e.x, y: e.y, date: e.date, place: e.place || null, nation: /^Nationwide/.test(e.placed || "") } : null);
 export const evText = (e) => (lang === "vi" && e.text_vi ? e.text_vi : t(e.text));
 /** A history event's citation: "Wikipedia: <article>" or the page's host. */
 export function evCite(e) {
@@ -40,7 +43,7 @@ export function moreChapters(D, H) {
   const pick = (id, ids) => evs(id).filter((e) => ids.includes(e.id));
   const evAt = (e, z) => (e.x != null ? { x: e.x, y: e.y, z } : null);
   const evStep = (e, o = {}) => ({ title: evTitle(e), lens: null, year: null, cam: evAt(e, 2.4) || { x: null, y: null, z: 0 },
-    facts: [dated(e)], cite: [evCite(e)], ...o });
+    facts: [dated(e)], cite: [evCite(e)], ev: evPoint(e), ...o });
   const st = (a) => byAbbr.get(a);
   const rank = (field, a, higher = true) => {
     const v = (s) => s[field];
@@ -114,7 +117,9 @@ export function moreChapters(D, H) {
     const kmBy = (y) => (L?.links || []).reduce((a, l) => a + (l[2] != null && l[2] <= y ? linkKm(l) : 0), 0);
     const by = (y) => routes.filter((r) => r.year <= y).length;
     const first = routes[0];
-    const yStep = (y, last) => ({ title: t("Expressways open by {y}", { y }), lens: null, year: y, layers: ["growth", "roads"], cam: { x: null, y: null, z: 0 },
+    // the links that opened after the step before (stage.js draws them growing); km as in kmBy
+    const grow = (y0, y) => { const links = (L?.links || []).filter((l) => l[2] != null && l[2] > y0 && l[2] <= y); return { from: y0, to: y, links, km: links.reduce((a, l) => a + linkKm(l), 0) }; };
+    const yStep = (y, last, y0) => ({ title: t("Expressways open by {y}", { y }), lens: null, year: y, layers: ["growth", "roads"], cam: { x: null, y: null, z: 0 }, grow: grow(y0, y),
       facts: facts(routes.length && t("By the end of {y}, {n} of the {m} dated expressway routes on this map were open: {km} km of mapped links.", { y, n: by(y), m: routes.length, km: int(kmBy(y)) }),
         last && t("Lengths are measured along the map's 5 km hex links, not the official route lengths.")),
       cite: [cite("OpenStreetMap", OSM), ...routes.filter((r) => r.year === y).slice(0, 2).map((r) => cite(`Wikipedia: ${r.name}`, r.source))] });
@@ -123,7 +128,7 @@ export function moreChapters(D, H) {
         { title: t("The first expressway"), lens: null, year: null, layers: ["roads"], cam: at(city.get("HN"), 2.2),
           facts: [t("{name}, opened in {y}, is the earliest dated expressway on this map.", { name: first.name, y: first.year })],
           cite: [cite(`Wikipedia: ${first.name}`, first.source)] },
-        ...[2019, 2022, 2024, 2026].filter((y) => T.years?.includes(y)).map((y, k, a) => yStep(y, k === a.length - 1)),
+        ...[2019, 2022, 2024, 2026].filter((y) => T.years?.includes(y)).map((y, k, a) => yStep(y, k === a.length - 1, k ? a[k - 1] : 0)),
         { title: t("Replay: 1975 to now"), lens: null, year: null, layers: ["growth", "roads"], replay: "growth", cam: { x: null, y: null, z: 0 },
           facts: [t("▶ plays the built-up area and the expressways year by year; a dashed orange road was not yet open that year."),
             t("A route opened in stages shows from its last stage.")],
@@ -363,7 +368,7 @@ export function moreChapters(D, H) {
         mon(5, { title: t("May: harvest in the south"), fit: DELTA, facts: facts(sow("south", 0), sow("south", 1)), cite: [USDA] }),
         mon(6, { title: t("June: harvest in the north"), cam: at(city.get("HN"), 1.6), facts: facts(sow("north", 0), sow("north", 1)), cite: [USDA] }),
         mon(9, { title: t("September: the summer–autumn crop"), cam: { x: null, y: null, z: 0 }, facts: facts(sow("south", 1), sow("south", 2)), cite: [USDA] }),
-        FL?.cells && mon(peak[0] || 10, { title: t("The flood season"), fit: DELTA,
+        FL?.cells && mon(peak[0] || 10, { title: t("The flood season"), fit: DELTA, area: FL.cells,
           facts: facts(t("Water spreads over {n} hexes of the upper Mekong Delta on this map from July and peaks in {m}.", { n: int(FL.cells.length), m: peak.map(mName).join(", ") }),
             t("Illustrative of the season (mùa nước nổi), not a forecast or a flood map.")),
           cite: FLOOD }),

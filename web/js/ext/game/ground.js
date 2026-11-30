@@ -196,7 +196,7 @@ vec3 paint(vec3 base) {
       if (vLu.x > 0.02) {
         float canopy = uCover > 0.0 ? smoothstep(uCover * 0.7, uCover, dist) : 1.0;
         riceN = mix(alb, riceB * gr / max(grM, vec3(0.005)), canopy * (1.0 - cut));
-        riceN = mix(riceN, vec3(0.62, 0.52, 0.34) * alb / max(dot(alb, vec3(0.333)), 0.01) * 0.33, cut * 0.5);
+        riceN = mix(riceN, riceB * vec3(0.95, 0.85, 0.62) * (0.7 + 0.45 * gr / max(grM, vec3(0.005))), cut * 0.85); // (cut plots: straw stubble over the mud, near the stage's colour: no checkerboard of bare mud)
         riceN = mix(riceN, gr * 0.9, bund * bw);
       }
       // fields keep the far paint's pattern (plots, rows along the contours, terrace bands, bunds) over the texture

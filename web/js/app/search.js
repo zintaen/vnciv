@@ -55,6 +55,8 @@ export function initSearch(opts) {
   let results = []; // the rows, in order: {e} a place, {x} another group's item, {more} a group's "more" row
   let sel = -1;
   let groupsFn = null; // raw → [{key, label, items: [{label, sub?, icon?, run()}]}]
+  const moreGroups = []; // addGroups: more such functions (ext/timeseek: dishes, crafts, festivals by intent); an empty
+  // box asks them too (raw ""), for their suggestions: rows with fill (a query to type) instead of run
   let opened = new Set(); // groups opened by their "more" row (until the text changes)
   let groups = []; // [{key, label, rows}] as rendered
 
@@ -89,8 +91,9 @@ export function initSearch(opts) {
     const raw = input.value;
     const q = norm(raw), places = query(raw);
     const all = [{ key: "places", label: t("Place names"), items: places.map((e) => ({ e })), exact: places.some((e) => e.n === q) }];
-    if (groupsFn && q) {
-      try { for (const g of groupsFn(raw) || []) all.push({ ...g, items: g.items.map((x) => ({ x })) }); } catch (err) { console.error("search groups failed", err); }
+    for (const fn of [groupsFn, ...moreGroups]) {
+      if (!fn || (!q && fn === groupsFn)) continue;
+      try { for (const g of fn(raw) || []) all.push({ ...g, items: g.items.map((x) => ({ x })) }); } catch (err) { console.error("search groups failed", err); }
     }
     // a group with a row named exactly what was typed comes first ("lúa": the Rice theme before Phường Kỳ Lừa)
     all.sort((a, b) => !!b.exact - !!a.exact);
@@ -159,6 +162,12 @@ export function initSearch(opts) {
       box.querySelector(".sel")?.scrollIntoView({ block: "nearest" });
       return;
     }
+    if (r.x?.fill) { // a suggestion: its query goes into the box ("ăn gì ở Huế"), the results follow
+      input.value = r.x.fill;
+      opened = new Set();
+      update();
+      return;
+    }
     if (r.x) {
       track("search_used", { kind: "other" });
       close();
@@ -196,7 +205,7 @@ export function initSearch(opts) {
     update();
   });
   input.addEventListener("focus", () => {
-    if (input.value.trim()) update();
+    if (input.value.trim() || moreGroups.length) update();
   });
   input.addEventListener("keydown", (e) => {
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
@@ -249,6 +258,10 @@ export function initSearch(opts) {
     addEntries,
     /** fn(raw) → [{key, label, items: [{label, sub?, icon?, run()}]}]: the groups shown after the places. */
     setGroups(fn) { groupsFn = fn; },
+    /** More group functions, asked after setGroups' (also with "" for an empty box's suggestions). */
+    addGroups(fn) { moreGroups.push(fn); if (document.activeElement === input) update(); },
+    /** Ask the groups again (one whose data just arrived), while the box is in use. */
+    refresh() { if (document.activeElement === input) update(true); },
     get isOpen() { return document.activeElement === input || !box.hidden; },
   };
 }

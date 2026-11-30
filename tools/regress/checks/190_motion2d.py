@@ -1,0 +1,39 @@
+"""tools/regress checks: motion (2D): every moving map figure faces where it goes and walkers step with the ground (web/dev/motion.js)."""
+from regress.common import *  # noqa: F401,F403 (the shared helpers: READY, CLOCK, idle, overlaps, sweep, …)
+
+CHECKS = [
+    # --- motion (2D): every moving map figure faces where it goes and walkers step with the ground (web/dev/motion.js) ---
+    *[dict(name=f"motion2d: map figures face their velocity, walkers step with the ground ({when})", url=f"?daynight=t2026-02-10T{hh}",
+           steps=[("js", f"import('./dev/motion.js').then(async (m) => {{ const F = []; for (const o of {views}) F.push(await m.frame(o)); window.__MO = F; }})"),
+                  ("until", "!!window.__MO", 180000)],
+           expect="((F) => { const mv = F.reduce((a, f) => a + f.moving, 0), wk = F.reduce((a, f) => a + f.walkers, 0), bad = F.flatMap((f) => f.bad);"
+                  f" return mv > {mv} && wk > {wk} && bad.length <= Math.max(2, mv * 0.003) && (console.log('motion2d', mv, wk, bad.length), true)"
+                  " || (console.log(JSON.stringify({ mv, wk, bad: bad.slice(0, 20) })), false); })(window.__MO)")
+      for when, hh, views, mv, wk in [
+          ("morning: traffic, boats, fields, buffalo", "07:30", "[{x: 4131, y: 1511, s: 3}, {x: 4131, y: 1511, s: 7}, {x: 4180, y: 1600, s: 4}, {x: 4250, y: 1700, s: 2.6}]", 3000, 40),
+          ("evening: strollers, parks, night markets", "19:30", "[{x: 4131, y: 1511, s: 5}, {x: 4131, y: 1511, s: 10}]", 2000, 1000)]],
+    dict(name="motion3d: role-play walkers and animals face their velocity; walk clip speed matches ground speed",
+         url="#game=hn", init="localStorage.setItem('vnciv-game', JSON.stringify({v: 1, char: {name: 'Lan', home: 'HN', look: '021050'}, stamps: {}, city: 'hn'}))",
+         steps=[("until", "window.__game && __game.world && document.querySelector('.gm-loading').hidden && __game.live.crowd && __game.live.crowd.members.size > 4", 60000), ("wait", 1500),
+                ("js", "window.dispatchEvent(new Event('blur'))"), ("wait", 300),  # (no drawn frames: the probe steps the scene at 30 fps itself)
+                ("js", "fetch('assets/game/chars/chars.json').then((r) => r.json()).then((m) => { window.__cm = m; const T = [], A = [], G = __game, eye = G.world.camera.position, c0 = (Date.now() / 1000) % 86400;"
+                       " for (let k = 0; k <= 120; k++) { const t = k / 30; G.world.tick(c0 + t); G.live.frame(1 / 30, c0 + t, eye);"
+                       " for (const h of G.live.crowd.members) T.push([h, t, h.x, h.z, h.ry, h.speed, h.ts, h.name, h.char, h.yaw]);"
+                       " for (const o of G.world.life().animals) if (o.pose) A.push([o, t, ...o.pose]); } window.__mt = { T, A }; })"),
+                ("until", "window.__mt", 20000),
+                ("save", "r", "(() => { const D = 180 / Math.PI, ad = (a, b) => Math.abs(((((b - a + Math.PI) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI)) - Math.PI) * D, by = new Map();"
+                              " for (const r of __mt.T) (by.get(r[0]) || by.set(r[0], []).get(r[0])).push(r);"
+                              " let mov = 0, bad = 0, tbad = 0, back = 0, worst = 0, sl = [];"
+                              " for (const rs of by.values()) for (let i = 0, j = 0; i < rs.length; i++) { while (j < rs.length && rs[j][1] - rs[i][1] < 0.3) j++; if (j >= rs.length) break;"
+                              "  const a = rs[i], b = rs[j], dt = b[1] - a[1], dx = b[2] - a[2], dz = b[3] - a[3], v = Math.hypot(dx, dz) / dt; if (v < 0.3) continue; mov++;"
+                              "  const hv = Math.atan2(dx, dz), d = ad(b[4], hv); worst = Math.max(worst, d); if (d > 30) bad++; if (ad(b[9], hv) > 20) tbad++; if (d > 90) back++;"
+                              "  const c = __cm.clips[b[7]]; if (c && c.speed && ad(b[4], b[9]) < 30) sl.push((b[6] * c.speed * __cm.characters[b[8]].scale) / v); }"
+                              " sl.sort((p, q) => p - q); const q = (f) => +(sl[Math.floor(f * (sl.length - 1))] || 0).toFixed(2);"
+                              " let am = 0, abad = 0; const ab = new Map(); for (const r of __mt.A) (ab.get(r[0]) || ab.set(r[0], []).get(r[0])).push(r);"
+                              " for (const rs of ab.values()) for (let i = 0, j = 0; i < rs.length; i++) { while (j < rs.length && rs[j][1] - rs[i][1] < 0.5) j++; if (j >= rs.length) break;"
+                              "  const a = rs[i], b = rs[j], dx = b[2] - a[2], dy = b[3] - a[3]; if (Math.hypot(dx, dy) / (b[1] - a[1]) < 0.1) continue; am++; if (ad(b[4], Math.atan2(dy, dx)) > 35) abad++; }"
+                              " return { members: by.size, mov, bad, back, worst: Math.round(worst), tbad, slide: [q(0.1), q(0.5), q(0.9)], animals: ab.size, am, abad }; })()"),
+                ("js", "__game.exit()"), ("wait", 800)],
+         expect="S.r.mov > 200 && S.r.tbad <= S.r.mov * 0.04 && S.r.bad <= S.r.mov * 0.04 && S.r.back <= S.r.mov * 0.01 && S.r.slide[0] > 0.9 && S.r.slide[2] < 1.1 && S.r.am > 50 && S.r.abad <= S.r.am * 0.02"
+                " && (console.log('motion3d', JSON.stringify(S.r)), true) || (console.log(JSON.stringify(S.r)), false)"),
+]

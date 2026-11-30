@@ -90,5 +90,21 @@ class GeneratedSeam(unittest.TestCase):
         self.assertIn("| `b.c` | `1` \\| `2` |  |  |", out)
 
 
+class RegressSeam(unittest.TestCase):
+    def test_new_checks_file_is_picked_up(self):
+        import regress  # (no Playwright needed to list the checks)
+        everything = regress.checks()
+        self.assertGreaterEqual(len(everything), 100)
+        self.assertEqual(len({c["name"] for c in everything}), len(everything), "check names are unique")
+        with tempfile.TemporaryDirectory() as tmp:
+            for f in sorted((ROOT / "tools/regress/checks").glob("*.py"))[:2]:
+                shutil.copy(f, tmp)
+            Path(tmp, "999_fixture.py").write_text('from regress.common import *  # noqa: F401,F403\n\n'
+                                                   'CHECKS = [dict(name="fixture: the page loads", url="", expect=READY)]\n')
+            got = regress.checks(Path(tmp))
+        self.assertEqual(got[-1]["name"], "fixture: the page loads")
+        self.assertIn("window.__app", got[-1]["expect"])
+
+
 if __name__ == "__main__":
     unittest.main()

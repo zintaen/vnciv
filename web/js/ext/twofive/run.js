@@ -66,7 +66,14 @@ export function start(app) {
       const img = new Image();
       img.decoding = "async";
       img.src = new URL(`assets/twofive/${index.file}`, document.baseURI).href;
-      return img.decode().then(() => { atlas = { index, img }; siteCache.clear(); app.requestDraw?.(); });
+      // (copied once into a canvas: drawing from the <img> makes the map canvas convert the whole atlas each frame,
+      // street/atlas.js's finding: 5–12 ms on a 4×-throttled phone)
+      return img.decode().then(() => {
+        const c = document.createElement("canvas"); c.width = img.naturalWidth; c.height = img.naturalHeight; c.dataset.composite = "1";
+        const g = c.getContext("2d");
+        if (g) g.drawImage(img, 0, 0);
+        atlas = { index, img: g ? c : img }; siteCache.clear(); app.requestDraw?.();
+      });
     }).catch((e) => { console.warn("twofive: no baked sprites", e); });
     return atlas;
   }
@@ -157,7 +164,9 @@ export function start(app) {
     const v = cam.view(), sc = S.inView(v);
     if (!sc) { ready = null; return; }
     usedAt = performance.now(); scheduleFree();
-    const vehOk = gl ? VEH.every((k) => L.need(`veh_${k.id}`, 3)) : !!(why && needAtlas());
+    // (weak devices: ext/world's flat vehicles stay, the cheapest; a stamp per vehicle cost the phone ~10 % a pan step)
+    const vehOk = gl && VEH.every((k) => L.need(`veh_${k.id}`, 3));
+    if (!gl && why) needAtlas();
     ready = vehOk ? sc : null;
     const A = sc.art.aff, k = unitsPerM(A), pxPerM = k * cam.scale;
     // landmarks: unturned at their x, y (the role-play's rule), life size, lit at night where the real one is; map

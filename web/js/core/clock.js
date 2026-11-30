@@ -7,12 +7,24 @@
 //   Tết eve / next Tết     computed (tetDate); the old per-year table argument is ignored (kept for callers)
 //   festivalsOn(ms, S)     seasons.json festivals whose lunar day (computed) is that Vietnam day
 //   weatherAt(doc, lon, lat)  the live GFS weather (ext/atmos now.json) at a place
+//   loadFeed(name) / feedState  the other live files (quakes, storms, aq, fires, aq_months) with their staleness
 //   worldAt(ms, place, docs)  all of it at once: what both views ask
 import { lunarDay, lunarDate, lunarToSolar, solarToLunar, tetDate } from "./moon.js";
 export { lunarDay, lunarDate, lunarToSolar, solarToLunar, tetDate };
 const T = (y) => (y >= 1900 && y <= 2100 ? tetDate(y) : null); // mùng 1 Tết of lunar year y (computed)
 
 const VN_OFFSET_MS = 7 * 3600e3;
+
+// --- the time machine (the year bar's hour / day / month scale) ---------------------------------------------------------
+// One override for the whole world: while set, now() runs on from the picked moment at real speed (the map keeps moving)
+// and every view that asks now() (2D living layers, seasons, festivals, markets, the role-play) shows that moment.
+let pin = null; // {at: picked ms, from: Date.now() when picked}
+/** The world's current time: the time machine's moment when one is set, else the real clock. */
+export const now = (real = Date.now()) => (pin ? pin.at + (real - pin.from) : real);
+/** Set the time machine to ms (UTC), or null for the real clock again. */
+export function setNow(ms, real = Date.now()) { pin = ms == null || !Number.isFinite(+ms) ? null : { at: +ms, from: real }; }
+/** Is the time machine set (the world shows a simulated moment)? */
+export const simulated = () => pin != null;
 
 /** Vietnam wall-clock parts of a UTC time. */
 export function vnParts(ms) {
@@ -188,6 +200,33 @@ export function loadClockDocs({ base = "data/", fetch: f = globalThis.fetch, now
       get(WEATHER_URL, { credentials: "omit", referrerPolicy: "no-referrer" }).then((d) => (d ? { ...d, fetchedAt: now } : null))]).then(([living, seasons, weather]) => ({ living, seasons, weather }));
   }
   return docs;
+}
+/** The other live files in the same bucket (weather workflow, every 3 h: pipeline/live/now.py, waves.py,
+ *  tools/live_nature.py) and how old each may get before it is stale: a few missed runs; aq_months.json is monthly. */
+export const FEED_BASE = WEATHER_URL.replace(/now\.json$/, "");
+export const FEED_MAX_AGE = { "aq.json": 12 * 3600e3, "quakes.json": 12 * 3600e3, "storms.json": 12 * 3600e3, "waves.json": 12 * 3600e3,
+  "fires.json": 12 * 3600e3, "aq_months.json": 45 * 864e5 };
+/** weatherAt-style state of a live file: {value (the doc or null), fetchedAt, generatedAt, stale}; stale when there is no
+ *  doc or its `generated` time is older than FEED_MAX_AGE[name] (12 h for an unknown name). A stale storms / fires file
+ *  is not "now": act on it as on no file (no alert), or label its time. */
+export function feedState(name, doc, fetchedAt = null, now = Date.now()) {
+  const generatedAt = doc?.generated ? Date.parse(doc.generated) : null;
+  return { value: doc ?? null, fetchedAt, generatedAt, stale: !doc || !(now - generatedAt <= (FEED_MAX_AGE[name] ?? 12 * 3600e3)) };
+}
+/** Fetch a live file (name in FEED_MAX_AGE) → feedState; never throws (offline, missing, not JSON, schema ≠ 1 → value
+ *  null). `fallback`: a same-origin URL tried when the live file is unavailable (fires.json → data/nature_fires.json,
+ *  the committed snapshot; it is then usually stale). */
+export async function loadFeed(name, { fetch: f = globalThis.fetch, now = Date.now(), fallback = null, timeout = 12000 } = {}) {
+  const get = async (url, o) => {
+    const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), timeout);
+    try {
+      const r = await f(url, { ...o, signal: ctl.signal });
+      const d = r.ok ? await r.json() : null;
+      return d?.schema === 1 ? d : null;
+    } catch { return null; } finally { clearTimeout(to); }
+  };
+  const doc = (await get(FEED_BASE + name, { credentials: "omit", referrerPolicy: "no-referrer" })) ?? (fallback ? await get(fallback) : null);
+  return feedState(name, doc, doc ? now : null, now);
 }
 /** Wind (km/h, GFS 10 m) from which small boats stay in harbour (Beaufort 6, a strong breeze; both views, core/life). */
 export const WINDY_KMH = 39;

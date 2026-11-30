@@ -5,8 +5,9 @@
 // merge is for the tools and tests. Add a new vi-<area>.js to vi-more.js (or vi-core.js if the first screen needs it).
 import { FILES as core, merge } from "./vi-core.js";
 import { FILES as more } from "./vi-more.js";
+import n14Layers from "./vi-n14-layers.js"; // (loaded with the N1–N4 layers: i18n.js addDict)
 
-export const FILES = { ...core, ...more };
+export const FILES = { ...core, ...more, "vi-n14-layers": n14Layers };
 export const VI = Object.create(null);
 /** [key, [[file, text], ...]] for every key translated differently in more than one file. */
 export const CONFLICTS = [];

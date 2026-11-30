@@ -11,7 +11,7 @@ import { rng, pathOf, planVehicles, roadEnds, vehicleAt, planCrowd, walkerAt, he
 import { VEH, PAL, SHIRTS, mixFor, pick } from "../../street/mix.js";
 
 const ROAD = [{ w: 16, c: "#303338" }, { w: 12, c: "#33363b" }, { w: 10, c: "#383a3e" }, { w: 8, c: "#3c3e42" }, { w: 5.5, c: "#45474a" }, { w: 4, c: "#a89a80" }];
-const GROUND = "#c9c1af", WATER = "#3f8ea6", PARK = "#86b45e", WALK = "#cfc6b4", KERB = "#ece5d6";
+const GROUND = "#c9c1af", WATER = "#3f8ea6", PARK = "#86b45e", WALK = "#bcb19e", KERB = "#cdc7ba"; // (worn tiles and a grey concrete kerb, not new white stone)
 const tmpM = new Matrix4(), tmpQ = new Quaternion(), tmpS = new Vector3(1, 1, 1), tmpP = new Vector3(), UP = new Vector3(0, 1, 0), tmpE = new Euler(), aE = new Euler(0, 0, 0, "YXZ");
 const out3 = [0, 0, 0];
 
@@ -200,8 +200,37 @@ const HOLE = { uEye: { value: new Vector3() }, uFocus: { value: new Vector3() },
 // G1.6: the box version of a kit house (vertices with kitc, geom.js) is dropped within uKit.z m of uKit.xy, where the
 // kit's modules draw it (the shadow pass keeps the boxes: the house's volume casts the shadow)
 const KITU = { uKit: { value: new Vector3(0, 0, 0) } };
+// weathering in world space (no texture, a few ALU): rain streaks down the walls, broad damp blotches and a slight
+// brown-grey cast, strongest on light walls; a lime wash in Hà Nội or Sài Gòn is never one clean colour
+const GRIME = `float gmH(vec2 p) { vec3 q = fract(p.xyx * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+float gmN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(gmH(i), gmH(i + vec2(1.0, 0.0)), f.x), mix(gmH(i + vec2(0.0, 1.0)), gmH(i + vec2(1.0, 1.0)), f.x), f.y); }
+vec3 grime(vec3 c, vec3 w) {
+  float u = w.x + w.z, blot = gmN(w.xz * 0.11 + w.y * 0.07) * 0.6 + gmN(vec2(u * 0.9, w.y * 0.45)) * 0.4;
+  float streak = smoothstep(0.62, 0.95, gmN(vec2(u * 4.3, w.y * 0.12))) * smoothstep(0.35, 0.8, gmN(vec2(u * 0.7, w.y * 0.6 + 3.1)));
+  float k = smoothstep(0.08, 0.45, dot(c, vec3(0.3, 0.59, 0.11))); // (linear light: a cream wall ≈ 0.7)
+  vec3 dirt = vec3(dot(c, vec3(0.3, 0.59, 0.11))) * vec3(0.92, 0.88, 0.8);
+  return mix(c, dirt, k * (0.14 + 0.26 * blot)) * (1.0 - k * (0.16 * blot + 0.22 * streak));
+}`;
+// tree crowns (green vertices of the tree material): leaf clusters of light and shade instead of flat facets, and a
+// ragged outline where the crown turns away from the eye (fragments dropped by a noise that rises toward the rim)
+const LEAFY = `
+bool leaf = false; vec3 lw = vWp * 2.1;
+#ifndef FLAT_SHADED
+if (vColor.g > vColor.r * 1.1 && vColor.g > vColor.b * 1.1) {
+  leaf = true;
+  float lc = gmN(lw.xz + lw.y * 1.7) * 0.55 + gmN(lw.zy * 1.9 + lw.x) * 0.45;
+  diffuseColor.rgb *= 0.72 + 0.5 * lc;
+  float rim = 1.0 - abs(dot(normalize(vNormal), normalize(vViewPosition)));
+  if (gmN(vWp.xy * 3.7 + vWp.z * 2.3) * 0.5 + lc * 0.5 < rim * rim * rim * 0.9 - 0.1) discard;
+}
+#endif`;
+// (and their lighting: the facet's normal bent by the same clusters, so the sun dapples the crown instead of
+// lighting it plane by plane)
+const LEAFN = `
+if (leaf) normal = normalize(normal + (vec3(gmN(lw.xy * 1.3), gmN(lw.yz * 1.3 + 5.0), gmN(lw.zx * 1.3 + 9.0)) - 0.5) * 1.4);`;
 /** The see-through hole (and, tag "box", the kit-house drop; tag "kit", the kit paints) on a material. */
-function holed(m, tag = "") {
+function holed(m, tag = "", leafy = false) {
   m.onBeforeCompile = (s) => {
     if (tag === "kit") { // the kit's paints; at night a seeded half of the dark glass (per instance and floor) lit warm
       kitPatch(s);
@@ -218,9 +247,11 @@ function holed(m, tag = "") {
       s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute vec2 kitc;\nuniform vec3 uKit;")
         .replace("#include <project_vertex>", "#include <project_vertex>\nif (distance(kitc, uKit.xy) < uKit.z) gl_Position = vec4(0.0, 0.0, 2.0, 1.0);");
     }
+    if (leafy) s.fragmentShader = s.fragmentShader.replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>" + LEAFN);
     s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vWp;")
       .replace("#include <project_vertex>", "#include <project_vertex>\n#ifdef USE_INSTANCING\nvWp = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;\n#else\nvWp = (modelMatrix * vec4(transformed, 1.0)).xyz;\n#endif");
-    s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vWp;\nuniform vec3 uEye;\nuniform vec3 uFocus;\nuniform float uHole;")
+    s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vWp;\nuniform vec3 uEye;\nuniform vec3 uFocus;\nuniform float uHole;\n" + GRIME)
+      .replace("#include <color_fragment>", "#include <color_fragment>\ndiffuseColor.rgb = grime(diffuseColor.rgb, vWp);" + (leafy ? LEAFY : ""))
       .replace("void main() {", `void main() {
   if (uHole > 0.5) {
     vec3 ab = uFocus - uEye; float L = length(ab); vec3 d = ab / max(L, 0.001); float tp = dot(vWp - uEye, d);
@@ -233,7 +264,7 @@ function holed(m, tag = "") {
     }
   }`);
   };
-  m.customProgramCacheKey = () => `holed${tag}`;
+  m.customProgramCacheKey = () => `holed${tag}${leafy ? "|leafy" : ""}`;
   m.userData.gm = { ...m.userData.gm, holed: HOLE, ...(tag === "box" && { box: KITU }), ...(tag === "kit" && { kit: NIGHT }) }; // (hints for gpu.js)
   return m;
 }

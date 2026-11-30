@@ -321,4 +321,12 @@ export default {
   "The map through the years": "Bản đồ qua các thời kỳ",
   "How the provinces split and merged, 1965 to 2026": "Các tỉnh chia tách và sáp nhập, từ 1965 đến 2026",
   "The South's provinces of 1954–1975 are not digitised: the South is shown as one area.": "Các tỉnh miền Nam giai đoạn 1954–1975 chưa được số hóa: miền Nam hiển thị thành một vùng.",
+  // the journey stage (stage.js)
+  "{name} · {when} (Vietnam time) · {kt}": "{name} · {when} (giờ Việt Nam) · {kt}",
+  "{m} former provinces → {n} new ones": "{m} tỉnh, thành cũ → {n} tỉnh, thành mới",
+  "+{km} km of expressway opened, {a}–{b}": "+{km} km cao tốc thông xe, {a}–{b}",
+  "{km} km of expressway open by {y}": "{km} km cao tốc đã thông xe đến năm {y}",
+  "The flood season spreads (illustrative)": "Mùa nước nổi lan rộng (minh họa)",
+  "{n} festivals begin in the first lunar month": "{n} lễ hội bắt đầu trong tháng Giêng",
+  "nationwide": "toàn quốc",
 };

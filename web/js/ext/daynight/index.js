@@ -6,7 +6,7 @@
 import { t, lang } from "../../i18n.js";
 import { esc } from "../../format.js";
 import { mapToLonLat, sunState, elevationAt, nightness } from "./sun.js";
-import { vnTimeLabel } from "../../core/clock.js";
+import { vnTimeLabel, now as clockNow, simulated } from "../../core/clock.js";
 
 const GX = 48, GY = 38; // shade grid (one sun computation per pixel)
 const LPX = 12.5; // map units per lights-canvas pixel (half a hex radius)
@@ -123,13 +123,13 @@ export function install(app) {
   }));
 
   // --- time ---------------------------------------------------------------------------------------------------------
-  const now = () => override ?? (playing ? simMs : Date.now());
+  const now = () => override ?? (playing ? simMs : clockNow()); // (clockNow: the year bar's time machine when set)
   // On each minute boundary (+50 ms), so the clock never shows the previous minute (an interval from the switch-on
   // time lagged up to 59 s).
   function schedule() { timer = setTimeout(() => { tick(); schedule(); }, 60050 - (Date.now() % 60000)); }
   function tick() {
     if (!on || playing || override != null) return;
-    const changed = reshade(Date.now());
+    const changed = reshade(now());
     renderClock();
     if (changed) app.requestDraw();
   }
@@ -227,7 +227,12 @@ export function install(app) {
     timeEl.dateTime = new Date(ms).toISOString();
     const hn = elevationAt(21.03, 105.85, sunState(ms)); // Hà Nội's sky for the icon
     icEl.textContent = hn > 0 ? "☀" : "☾";
+    // the time machine's moment is not the real clock: the chip says so (the year bar's ⟲ goes back to now)
+    el.classList.toggle("dn-sim", simulated() && override == null);
+    el.querySelector(".dn-tzs").textContent = simulated() && override == null ? `${vnTimeLabel(lang, true)} · ${t("simulated")}` : vnTimeLabel(lang, true);
   }
+  // the year bar's time machine moved the clock (ext/timeline/clock.js)
+  app.on("clock", () => { if (!on) return; playing = false; reshade(now()); renderClock(); renderPlay(); app.requestDraw(); });
   function renderPlay() {
     playBtn.hidden = !M.enabled && !playing;
     playBtn.textContent = playing ? t("Back to now") : t("▶ 24 h");
@@ -243,7 +248,7 @@ export function install(app) {
     if (playing) return stopPlay();
     if (!M.enabled) return;
     override = null; // (a ?daynight= preview ends: the play starts from now)
-    playing = true; playStart = Date.now(); simMs = playStart; playT0 = performance.now();
+    playing = true; playStart = clockNow(); simMs = playStart; playT0 = performance.now();
     renderPlay();
     app.requestDraw();
   });

@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { buildChapters } from "./chapters.js";
 import { buildStops } from "../tour/stops.js";
 import { makeGrid } from "../../hex.js";
-import { buildJourneys, timing, locate, flyMs, clock, filter, catOf, CATS, MIN_S, MAX_S, hourOf } from "./reel.js";
+import { buildJourneys, timing, locate, flyMs, clock, filter, catOf, CATS, MIN_S, MAX_S, hourOf, beatAt } from "./reel.js";
 
 const load = (n) => JSON.parse(readFileSync(new URL(`../../../data/${n}.json`, import.meta.url)));
 const raw = load("world"), grid = makeGrid(raw.grid);
@@ -65,3 +65,10 @@ assert.equal(filter(js, "zzzz").length, 0);
 assert.equal(buildJourneys({ chapters, stops }).find((j) => j.id === "borders").shots.length, 0);
 if (process.argv.includes("-v")) for (const j of js) console.log(j.id, j.cat, j.shots.length, clock(timing(j.shots).total), "|", j.title);
 console.log(`journeys ok (${js.length})`);
+
+// beats: establish during the flight, then focus → event → consequence; the event runs 0 → 1; a still is the end state
+assert.deepEqual(beatAt(500, 8000, 2000), { beat: 0, ev: 0 });
+assert.equal(beatAt(2500, 8000, 2000).beat, 1);
+assert.ok(beatAt(5000, 8000, 2000).beat === 2 && beatAt(5000, 8000, 2000).ev > 0 && beatAt(5000, 8000, 2000).ev < 1);
+assert.deepEqual(beatAt(7900, 8000, 2000), { beat: 3, ev: 1 });
+assert.deepEqual(beatAt(0, 8000, 2000, true), { beat: 3, ev: 1 });

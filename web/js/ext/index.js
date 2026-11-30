@@ -9,13 +9,13 @@ import { loadMore } from "../i18n.js";
 const MODULES = ["./basemap/index.js", "./intro/index.js", "./cityView/index.js", "./advisors/index.js", "./layers/index.js", "./communes/index.js", "./poi/index.js",
   "./environment/index.js", "./society/index.js", "./motion/index.js", "./traffic/index.js", "./flows/index.js",
   "./daynight/index.js", "./tour/index.js",
-  "./geo/index.js", "./islands2d/index.js", "./living/index.js", "./atmos/index.js", "./land/index.js", "./now/index.js", "./sky/index.js", "./world/index.js", "./twofive/index.js", "./street/index.js", "./people/index.js", "./regions/index.js", "./wildlife/index.js",
+  "./geo/index.js", "./islands2d/index.js", "./water2d/index.js", "./living/index.js", "./atmos/index.js", "./land/index.js", "./now/index.js", "./sky/index.js", "./world/index.js", "./twofive/index.js", "./street/index.js", "./people/index.js", "./regions/index.js", "./wildlife/index.js",
   "./flora/index.js", "./sacred/index.js", "./livelihood/index.js", "./nature/index.js", // N1–N4: switches only; code and data load when one is on
   // timeline and story wait for their data (timeline.json ~340 kB gzipped, history, ...), holding back every install
   // after them: so after the map's own art (ambient, day–night, weather, live layers), and before story / analysis /
   // borders, whose links set the timeline's year
   "./timeline/index.js", "./story/index.js", "./hexlife/index.js",
-  "./explore/index.js", "./borders/index.js", "./tableview/index.js", "./guide/index.js", "./video/index.js", "./analysis/index.js", "./npc/index.js", "./timelapse/index.js",
+  "./explore/index.js", "./borders/index.js", "./notebook/index.js", "./tableview/index.js", "./home/index.js", "./guide/index.js", "./timeseek/index.js", "./video/index.js", "./analysis/index.js", "./npc/index.js", "./timelapse/index.js",
   "./h3/index.js", "./game/index.js"]; // the detailed grid (phase I-3): off by default, loads nothing until switched on
 // Not needed for the first screens (opt-in: the detailed grid is off by default, the role-play mode is a menu item):
 // fetched only once the rest is installed and the page is idle, so they don't compete with the first load. A link

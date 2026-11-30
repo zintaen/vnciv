@@ -8,6 +8,7 @@
 //                as regional icons), so nothing sits on a label or another layer's icon
 // The month is the map's (the season calendar's pick, else this month); rice takes its stage from living.json's crop
 // calendar for that month (core/clock riceStage).
+import "../../i18n/vi-n14-layers.js"; // (first: the layer's Vietnamese strings, merged before its modules run)
 import { t, lang } from "../../i18n.js";
 import { esc, int } from "../../format.js";
 import { PRIORITY } from "../../app/declutter.js";

@@ -12,9 +12,8 @@
 // from the same models (tools/twofive_bake.py), else their old stickers.
 import { sunState, elevationAt, nightness, mapToLonLat } from "../daynight/sun.js";
 import { azimuthAt, unitsPerM, symbolScale, localOf } from "./proj.js";
-import { hash01 } from "../../core/util.js";
 import { VEH, VI, agentPaint } from "../street/mix.js";
-import { modelFor, metresPerUnit, yawOf, BOOST } from "./models.js";
+import { modelFor, metresPerUnit, yawOf, BOOST, cueOf } from "./models.js";
 import { setModelDraw } from "./hook.js";
 
 const SIM_LEN = VEH.map((k) => ({ bike: 1.9, car: 4.5, big: 11 })[k.cls] * (k.cls === "big" ? k.len / 3.4 : 1)); // m
@@ -93,7 +92,8 @@ export function start(app) {
   const lvCache = new Map();
   const levelOf = (asset) => { let l = lvCache.get(asset); if (l === undefined) lvCache.set(asset, (l = L.coarsest(asset))); return l; };
   /** The sticker seam (hook.js): queue the model, or stamp its baked sprite; false = the sticker draws. */
-  function viaModel(sheet, ctx, id, v, dx, dy, x, y, unit) {
+  const CUE = [0, 0, 0];
+  function viaModel(sheet, ctx, id, v, dx, dy, x, y, unit, t) {
     const m = modelFor(sheet, id, v);
     if (!m) return false;
     const a = ctx.globalAlpha;
@@ -105,7 +105,8 @@ export function start(app) {
         const T = ctx.getTransform(), px = T.a * x + T.c * y + T.e, py = T.b * x + T.d * y + T.f, f = frame, s = f.cam.scale;
         const mpu = metresPerUnit(m, L.info(m.asset)?.size), size = (BOOST[m.unit] * unit * Math.hypot(T.a, T.b)) / f.dpr / s / mpu; // map units per model metre
         const k = a < 1 ? a * a * (3 - 2 * a) : 1;
-        L.put(m.asset, lv, f.cam.x + (px / f.dpr - f.w / 2) / s, f.cam.y + (py / f.dpr - f.h / 2) / s, yawOf(dx, dy), size * k, paint);
+        cueOf(m, id, t, CUE);
+        L.put(m.asset, lv, f.cam.x + (px / f.dpr - f.w / 2) / s, f.cam.y + (py / f.dpr - f.h / 2) / s, yawOf(dx, dy), size * k, paint, false, CUE[0], CUE[1], CUE[2]);
         stats.queued++;
         return true;
       }
@@ -190,12 +191,13 @@ export function start(app) {
     cap?.drew();
     if (!sim) return;
     if (!sim.advance(Date.now() / 1000, 4)) { shown = 1; return; } // (catching up in 4 ms slices)
-    const keep = S.keepAt(Rpx(cam)), P = f.PRIORITY?.moving ?? 30;
+    const rpx = Rpx(cam), P = f.PRIORITY?.moving ?? 30;
     for (const a of sim.agents) {
-      if (a.alpha <= 0.02 || hash01(a.id % 1e5, 3) > keep) continue;
+      const sa = a.alpha * S.showAt(rpx, a.id); // (the map's own fade in by zoom and sample: ext/world showAt)
+      if (sa <= 0.02) continue;
       const x = A[0] * a.x + A[1] * a.y + A[4], y = A[2] * a.x + A[3] * a.y + A[5];
       if (x < v.x0 || x > v.x1 || y < v.y0 || y > v.y1) continue;
-      const fade = a.alpha * S.edgeFade(sc, x, y);
+      const fade = sa * S.edgeFade(sc, x, y);
       if (fade <= 0.02) continue;
       const len = SIM_LEN[a.kind] ?? 4.5, m = symbolScale(len, pxPerM, 6, 8), hl = (len * m * k) / 2;
       if (f.claim && !f.claim(x - hl, y - hl, x + hl, y + hl, P)) continue;

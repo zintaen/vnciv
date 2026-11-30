@@ -187,7 +187,7 @@ for (const id of C.charIds()) {
   if (q) C.setCharQuality(q);
 }
 
-// gait choice and timeScale (walk 1.4 m/s, run 3.8 m/s at the reference size; each character's scale applied)
+// gait choice and timeScale (walk 1.4 m/s, run 3.8 m/s at the reference size; each character's scale applied; walk below WALK_MAX)
 {
   const S = (id) => man.characters[id].scale, W = man.clips.walk.speed, R = man.clips.run.speed;
   assert.equal(W, 1.4); assert.equal(R, 3.8);
@@ -198,6 +198,16 @@ for (const id of C.charIds()) {
   assert.equal(ge.name, "walk_old"); assert.ok(Math.abs(ge.timeScale - 1) < 1e-9);
   assert.equal(gc.name, "walk_child"); assert.ok(Math.abs(gc.timeScale - 1) < 1e-9, "child: its own walk, speed scaled");
   assert.equal(C.gaitClip("child", 3.0).name, "run_child");
+  // 3D-4 foot contact: the clip's own speed × timeScale is the ground speed (feet planted, no clamp) for a brisk walk
+  // 1.4–3.2 m/s and a run 3.2–5 m/s, every walking figure (the elder keeps its slow walk); the player's 2.5 m/s walks
+  for (const id of C.charIds().filter((x) => x !== "elder")) {
+    for (let v = 1.4; v <= 5.0001; v += 0.1) {
+      const g = C.gaitClip(id, v), vr = v / S(id), want = vr < C.WALK_MAX ? "walk" : "run";
+      assert.equal(g.name, C.clipFor(id, want), `${id} at ${v.toFixed(1)} m/s`);
+      assert.ok(Math.abs(g.timeScale * man.clips[g.name].speed - vr) < 1e-9, `${id} feet slide at ${v.toFixed(1)} m/s (${g.name} ×${g.timeScale})`);
+    }
+  }
+  assert.equal(C.gaitClip("man", 2.5).name, "walk", "the player's default pace is a brisk walk, not a slow jog");
   const sizes = Object.fromEntries(C.charIds().map((id) => [id, S(id)]));
   assert.ok(sizes.child < 0.9 && sizes.man > sizes.woman, `heights ${JSON.stringify(sizes)}`);
 }

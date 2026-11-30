@@ -111,7 +111,7 @@ export function createLife2D(H) {
           if (a.who === "animal") continue; // (an animal only as its model)
           const lk = lookOf(a.who, sd, (sd * 7.31) % 1, x, y, o);
           const pose = a.pose === "farm" ? "plant" : null;
-          person(x, y, lk, sd, al, LIFE_K, ref, true, fx, fy, !!q.loop, pose, pose ? workFrame(tm, sd) : 0);
+          person(x, y, lk, sd, al, LIFE_K, ref, true, fx, fy, q.loop ? (q.v * ms / 1000) * k1 : NaN, pose, pose ? workFrame(tm, sd) : 0); // (gd: ground walked round the loop, the gait clock: core/util.js gaitT)
           if (q.act === "lanterns" || (q.act === "liondance" && j === 0)) { glow(x, y - 0.9 * k1, 0.9 * k1, 0.5 * al); rect(x + 0.25 * k1, y - 0.95 * k1, 0.3 * k1, 0.35 * k1, j % 3 ? LRED : YEL, al); }
         }
         // the play: a shuttlecock over the net or round the ring, a kite on its string

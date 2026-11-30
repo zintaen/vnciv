@@ -54,7 +54,7 @@ class Static(unittest.TestCase):
     def test_service_worker_revalidates(self):
         s = (ROOT / "web/sw.js").read_text()
         self.assertRegex(s, r'c\.addAll\(.*new Request\(u, \{ cache: "no-cache" \}\)')
-        self.assertEqual(len(re.findall(r'fetch\(req, \{ cache: "no-cache" \}\)', s)), 2)  # data/ and static files
+        self.assertEqual(len(re.findall(r'fetch\(req, \{ cache: "no-cache" \}\)', s)), 1)  # static files and data/ (cache first, one branch)
 
 
 if __name__ == "__main__":

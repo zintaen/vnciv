@@ -1148,9 +1148,11 @@ intro it waits for the landing while the scaled cache covers the view at most 2�
 Extensions that wait for big data in `install` (timeline, story) come after the map's own art in `ext/index.js`. The opt-in ones (`ext/index.js` LATE: `h3`, off by default, and `game`, a menu item) are not preloaded: they install once the rest are in and the page is idle (`requestIdleCallback`, ≤ 1.5 s), unless the link names them (`layers=…h3`, `h3t=`, `game=`), which loads them with the rest; their hash keys wait in the link meanwhile, `app.extensions` grows and `extensions` is emitted again. `manifest.webmanifest` (icons in `img/app/`, from the flag
 emblem) and `sw.js`, registered by `app/pwa.js` after the extensions (https or localhost; never in an embed; a local
 checkout, version "dev", only with `?sw=1`): one cache per build `vnciv-<BUILD>` (CI stamps `BUILD` in sw.js with
-the commit, like version.js), the app shell precached, other same-origin files cache-first, `data/` (and
-`data/lens/`) stale-while-revalidate, page loads answered with the cached index.html (offline.html when there is
-none), other origins (Supabase, Wikimedia, Open-Meteo, NOAA) never touched. A new build installs and waits; the page
+the commit, like version.js), the app shell precached, other same-origin files and `data/` cache-first (a hit is
+always this build's file; nothing of the next build is revalidated into it), the live files of the `vnciv-weather`
+bucket network-first with the last good copy in cache `vnciv-live` (kept across builds; the page judges their age with
+core/clock `feedState`), page loads answered with the cached index.html (offline.html when there is none), the
+Worker's `api/` (login state, presence counts), range requests (PMTiles) and other origins (tiles, Wikimedia, the Supabase API) never touched. Tested by `tests/sw.mjs`. A new build installs and waits; the page
 shows "Bản mới — tải lại" and its button activates the new build and reloads.
 
 **Search** (one box, round 16): the top-bar box (`#search-input`; `/` and Ctrl K / ⌘K focus it) lists places first
@@ -1326,7 +1328,7 @@ a body class / style / child change and any `hidden` change under `<body>`; each
 | tl | 0 status chips (ambient 1) · 1 storms / History / event card (ambient 4 / user) · 2 City View map legend (ambient 4) · phones: 2 time-lapse card (user), 3 3D panel (ambient 2) |
 | tr | (docked legend, CSS) · 1 season calendar (user; phones: a sheet) |
 | tc | 0 3D panel (ambient 2) |
-| bl | (minimap, fixed) · 1 "3 things to try" (ambient 2) |
+| bl | (minimap, fixed) · 1 "3 things to try" or, on a later visit, "Hôm nay ở quê bạn" (ambient 2; never both) |
 | br | (legend ambient 5, rice card ambient 3, year bar and Map button fixed: #lens-area's column) · phones: 1 rice card |
 | bc | 0 replay bar (user) · 1 time-lapse card (user) · 0 journey card (fixed; the replay bar, minimap, and on phones the legend and timeline card, hide during a journey) |
 | — | #attrib-mini (ambient 9: out of sight under a full sheet). Not managed: transient popups (the Map panel, menus, search results, Share, the tooltip, tips), dialogs, the hex and commune cards (anchored to the map; the hex card steers around `rects()`). |
@@ -1382,7 +1384,7 @@ Each lives in `web/js/ext/<name>/`, adds its toggles with `app.ui.addMapToggle` 
   search (accents ignored) and category chips. End: "Chơi tiếp trong Nhập vai" (`app.game.open({city})` with the role-play
   scene nearest the journey's last framed place: the game opens where the player is and suggests the trip, no teleport),
   again, other journeys, and the old chapter endings (fly-along, the 1976 borders). (The video is Share & download's
-  item, which picks the journey on screen; the Season calendar is the Map panel's row.) Optional soundtrack (ext/timelapse/sound.js,
+  item, which picks the journey on screen; the season calendar is 📊 › Mùa nào đi đâu.) Optional soundtrack (ext/timelapse/sound.js,
   synthesised; off until pressed). Mode `story`; top-bar slot `btn-journeys`. Hash `journey=<id>&js=<shot, 1-based>`;
   the old `story=<chapter>&step=n`, `tour=1` and `borders=<frame | year>` open the same place and are rewritten.
   Handles: `app.journeys` (`list`, `byId`, `open(id, {at, frame, still})`, `close`, `openLibrary`, `prepare`, `play`,
@@ -1457,10 +1459,12 @@ Each lives in `web/js/ext/<name>/`, adds its toggles with `app.ui.addMapToggle` 
   `speeds.car.national` (80 km/h, Circular 38/2024 legal maximum on national roads), labelled as an optimistic
   non-stop estimate, not a timetable. travel.json (~98 kB gzipped) is fetched the first time a province panel opens.
   "Bay dọc tuyến / Fly along the route" (`app.explore.fly("rail_ns" | "mekong"
-  | "red")`, hash `fly=<id>`): the last step of the railway, Mekong and Thăng Long stories; the "Lịch mùa / Season
-  calendar" panel (`app.explore.seasons.open() / close() / setMonth(y, m)`; a Map-panel button row `seasoncal`, group
-  `living`, `action: true`), whose month is the one month control (it drives the Rice seasons layer through
-  `app.living.setMonth(m | null)`), reading `seasons.json` (`pipeline/build/ext_seasons.py`: storms by month, festivals' solar dates per lunar
+  | "red")`, hash `fly=<id>`): the last step of the railway, Mekong and Thăng Long stories; the season calendar is
+  📊 Số liệu › Mùa nào đi đâu (`#an=when`, ext/analysis/when.js; the Map panel's "Lịch mùa" panel and its `seasoncal` row
+  were folded into it, owner 2026-11-30; an old `layers=…seasoncal` link opens the tab; `app.explore.seasons` is a shim:
+  `open() / close() / on / setMonth(y, m) / thisMonth()`). While the tab shows, its month (the world clock's, i.e. the year
+  bar's time machine, until one is picked) drives the Rice seasons layer through `app.living.setMonth(m | null)` and its
+  places are drawn on the map (static layer `when`); it heads the month with the rice stage, flood and storm season, reading `seasons.json` (`pipeline/build/ext_seasons.py`: storms by month, festivals' solar dates per lunar
   year, sourced flower and terrace seasons with their quotes) and `living.json`.
 
 ## Phase F, guide and analysis
@@ -1661,6 +1665,19 @@ Anh, 2026-11-29: the 2D map drops the hex look entirely (visual only). The hex g
   group's terrain colour, sand rim, pale waterline; under 1.5 px a dot from hex radius 8 px); islands on the mainland's
   or a big island's hexes are left to the grid; nothing under a lens. `app.islands2d.covers(x, y)`: ext/land skips its
   surf crests there. Drawing only: provinces and areas stay the grid's.
+- Shores, lagoons and river widths (stream polish2d): web/data/water2d.json (pipeline/build/ext_water2d.py; sources
+  h3_osm_vietnam (the Geofabrik extract, read directly), worldcover through world.json, gmw_v3 through flora.json; ODbL;
+  79 kB, 16 kB gzipped, loaded once after the first frame by ext/water2d): `{version, kinds, q, rules, sources,
+  osm_file, coast: {cells, kind}, lagoons: [{n, a: km², r: [ring: [dx, dy, …]]}], rivers: [[m per vertex | -1]],
+  counts}`. `kinds` = sand, dune, pebble, rock, mangrove, mud, built; one per coastal land hex from the OSM shore
+  features in or beside it (the kind with the most length, ≥ 0.5 km), else WorldCover / GMW (rules.coast).
+  ext/water2d sets `w.coastKind` (Uint8Array per cell, 255 unknown) and `w.riverWidths` (aligned with world.json
+  rivers) and invalidates the map; render/art/water.js drawShore draws each stretch's land rim by kind (drawRim),
+  silty shallows off mangrove and mud, white foam on rock, and no static surf; surfArcs (the wash ext/motion and
+  ext/land animate, Effects only) leaves out lake, grid-edge and calm (mangrove, mud) shores and covers each stretch
+  with overlapping runs of 14–28 points in alternating phase groups, `ph` per point making the reach irregular;
+  drawRivers scales the class width by (measured / 250 m)^0.4 (0.6–2×) and never draws a river narrower than its
+  measured width. Lagoons: static layer `lagoons` (z 45) in brackish water with a reed rim. Drawing only.
 - City plates and labels: main.js staticOpts.bannerBoxes places the plates exactly as the frame does (render/banners.js
   drawBanners(…, rectsOnly)) for the camera at render time; their boxes seed the static declutter and `o.taken`, so the
   place, commune, geo-point, river and weather labels keep off real plates and stand where no plate does.
@@ -1754,7 +1771,8 @@ command; `--game --check` range-reads the public URL and compares it with the lo
   - `buildings` are OSM (src 1 height tag, 2 levels × 3.2 m, 3 GHSL 2018 cell height, 0 none → draw at a labelled
     default). `buildings_ms` are Microsoft footprints that overlap no OSM building (they fill the places where OSM is
     thin; in many provincial towns they are most of the buildings): src 4 = the footprint's own height, 3 GHSL, 0 none.
-    Both share one nearest-first cap, so a client should draw both.
+    Both share one nearest-first cap, so a client should draw both. The client (logic.js heightOf) draws a GHSL height
+    (src 3, a 100 m cell's mean) on a footprint under 30 m² (a statue's plinth, a kiosk) at no more than the default 7 m.
   - `land` = islands (closed coastlines inside the square) drawn over `water`; `base: "sea"` = the ground is sea
     (island scenes); `reefs` = natural=reef areas.
   - Metro stations are kept only next to an operating metro track (Ga Hà Nội of metro line 3 is mapped in OSM ahead of
@@ -1785,7 +1803,12 @@ command; `--game --check` range-reads the public URL and compares it with the lo
   network (station within 15 km); HN → TP.HCM along them is 1,727 km. Air = the domestic routes of air_routes.json;
   road = each city's 4 nearest neighbours plus a spanning tree, along motorway/trunk/primary (not a timetable route);
   ferry = OSM ferry routes from a mainland city to an island (none to Hoàng Sa or Trường Sa in the data).
-  Every `km` is computed (`estimated: true`); rounded to 1 km (rail, road, ferry) or 10 km (air). Say "about".
+  Direct train legs (`basis: dsvn_timetable`, id `train-a-b`, mode rail): one per origin and terminus of a North–South
+  service in Vietnam Railways' timetable whose two cities have no track leg between them (Hà Nội – Đà Nẵng SE17–SE20,
+  Hà Nội – Sài Gòn, Đà Nẵng – Sài Gòn, Sài Gòn – Quy Nhơn / Nha Trang / Phan Thiết, Hà Nội – Vinh / Phủ Lý); `km` the
+  timetable's (`estimated: false`), `via` the trains, `legs` the track legs whose paths make `path`. Every other `km`
+  is computed (`estimated: true`); rounded to 1 km (rail, road, ferry) or 10 km (air). Say "about". stats.hn_hcm_rail_km
+  and game_country's leg checks use the track legs only.
 * `lines: [{name, ref, osm, route, osm_km, member_ways, rail_ways_measured, official_km, wikidata}]`: the named railway
   lines with their OSM length and Wikidata's published length (P2043) where it has one.
 
@@ -2107,7 +2130,10 @@ copyright}, stats, landmarks: [row]}`, rows by fame (descending):
   name, home, look}` (the rooms' rules), `{t: "where", scene, shard}`, `{t: "emote", e: 0…7}`, `{t: "trip", leg}` (the
   leader only = the earliest member present; a travel leg that leaves the leader's scene; ≥ 5 s apart). Party →
   client: `{t: "party", code, you, lead, members: [{id, name, home, look, scene, shard}]}` on every change, `{t: "trip",
-  leg, from, to, by}`, `{t: "emote", id, e}`. No free text.
+  leg, from, to, by}`, `{t: "emote", id, e}`. No free text. C13 guide mode: `{t: "stop", i}` (the leader only; `i` =
+  index into the leader's scene file `landmarks`, −1 = none) → the others get `{t: "stop", i, scene, by}`; the leader
+  ticks "Guide the group" in 👥 and each landmark looked at (E) becomes the stop; members in that scene see a golden
+  beam over it until they reach it (30 m).
 * **Party page** (`party.js`): 👥 Nhóm (create, join by code, members with their scene and room, emotes, leave), a
   mini map (the 65 scenes as dots, the members on them; drawn on change only), the "join the trip" prompt (members in
   the leader's scene ride the same leg with `trip()`; elsewhere a toast), a joiner whose mate is in the same scene but
@@ -2536,7 +2562,8 @@ short canvas fade while the country layer, the renderer and the player's figure 
   faces the player. One `drive/traffic.js` sim on the scene's road graph (built in idle time) owns the streets within
   250 m (phone 160 m), with the player as focus and obstacle; world.js draws its agents scaled by their alpha. Parked
   motorbikes and cars (`planParked`, re-planned every 300 m) are drawn near the player; E gets on, E (stopped) gets off.
-  Player speeds: walk 1.4 m/s, run 3.8 m/s (the gait clips' own speeds, feet planted). The player's figure takes the
+  Player speeds: walk 2.5 m/s (brisk), run 5 m/s (Shift, or the joystick at its edge); the gait clip and its timeScale
+  follow the speed (`chars.js gaitClip`, feet planted; a walk below WALK_MAX 3.2 m/s, so 2.5 is a brisk walk). Keys forward + a side turn the view with the walk. The player's figure takes the
   whole look code (`lookChar`: outfit → character, colour, hair, hat, skin tone, build); locals' skin tone `skinFor`.
 * **Travel**: every travel leg is ridden in the world (`ride.js createRide`): train, coach, ferry or plane on the
   draped leg with a chase camera, 20 s + 0.15 s/km (25–90 s), never under the Worker's minimum for the leg; the next
@@ -2551,11 +2578,72 @@ short canvas fade while the country layer, the renderer and the player's figure 
   still names the scene).
 * **Saves**: `save.pos` = `{city, x, y, yaw, map: [x, y]}` (scene metres and the world point in atlas map units).
 * **Travel journal (`journal.js`, localStorage `vnciv-game-journal`, this browser only)**: `{v: 1, photos: [{src
-  (480 px JPEG data URL), city, place, at}] (last 12; the oldest go first when storage is full), items: {id: {kind, name,
+  (480 px JPEG data URL), city, place, at, x?, y? (atlas map units where it was taken), wx? {t, mm, cloud} (the live
+  weather there then, when fresh)}] (last 12; the oldest go first when storage is full), items: {id: {kind, name,
   url (https only), city, at}} (G5e follow-ups), people: {persona id: {name, province, city, at}}}` (no age, job or look).
-  📸 / C: a camera mode (UI hidden, frame overlay). 📔 / J: the journal and a 1200 × 630 PNG card (Web Share or download;
-  nothing uploaded).
+  📸 / C: a camera mode (UI hidden, frame overlay). 📔 / J: the notebook (below), shown in the game's dialog.
 * Tests: `node web/js/ext/game/world.test.mjs` (via `tests/test_game_world.py`).
+
+## 📔 Sổ tay của tôi (web/js/ext/notebook/; the one personal entry)
+
+One feature, one opener per surface: `#btn-notebook` (⋯ menu, `data-opens="notebook"`) in the atlas, the game's 📔
+(`data-opens="notebook"`, key J) in the role-play; both call `app.notebook.open({game?, tab?})`. Atlas: mode
+`notebook`, a left dock; game: the same panel in the game dialog. `index.js` (startup) holds only the menu item, the
+`pc=` hash key and the opt-in pins; `panel.js` loads on first use.
+
+* **Tabs**: 📍 places (P2), 🧭 trail (A2), 💌 postcards (P3), 🖼 my photos (P5), 🗓 itinerary (B5), 🍜 dishes.
+* **Storage (this device only; `store.js`)**: localStorage `vnciv-notebook` = `{v: 1, places: [{id, kind: born|lived|
+  visited, from, to (years or null), label, sub, old (pre-2025 commune code), unit (2025 code), parts ([2025 codes]: a
+  split commune whose part is not known), addr, x, y (map units), at}], food: {dish id: ms}, cards: {photo at: note},
+  plan: {start, days, month, interests}, show}`; IndexedDB `vnciv-notebook` / `photos` = `{id, name, taken, lat, lon,
+  x, y, w, h, added, blob (≤ 1280 px JPEG, re-encoded: no EXIF)}`. Export = `{app, v: 1, exported, notebook, journal,
+  photos: [{…, src: data URL}]}`; import merges and re-checks every field; Delete all clears both and the game journal
+  (not the game save).
+* **P2** (`mem.js`): old names from `former.json` (`former`, `districts`, `provinces`), new from `communes.json`. "Now
+  in" only from `former[i][5]` (sole); a split unit lists the units with resident shares (w, a, p, r) and asks the reader
+  to pick by address; unmatched = not said. "What changed since" the place's last year: `living_roads.json` links opened
+  after it within 25 km (names from `infrastructure.json` roads), the former province's population (`timeline.json`
+  series.population, level 63, from 2010) and the 2025 unit's population and area.
+* **A2**: `vnciv-game` stamps (city:<id> in order → the map line through `game/manifest.json` cities; landmark stamps
+  named from `game/passport.json`) + the journal; the share card is `journal.js` drawJournal.
+* **P3**: from journal photos; `drawCard` 1200 × 800 (stamp, postmark: solar date, lunar day/month and can–chi year from
+  core/clock lunarDate, the weather stored with the photo). Link `#pc=<base64url JSON {v: 1, p, c, x, y, t, w: [°C, mm/h,
+  cloud %] | null, n (≤ 140)}>`: decoded and range-checked (`decodeCard`), shown read-only in the dock, map flown there;
+  it writes nothing to the reader's storage and never opens the game.
+* **P5** (`exif.js`): APP1 Exif → GPS IFD (1–4) and DateTimeOriginal (read as Vietnam time); the role-play hangs the
+  photos whose map point is inside the scene square as framed pictures (`game/myphotos.js`, ≤ 24 per scene).
+* **B5** (`plan.js`): `game/travel.json` legs between the 63 province scenes (islands left out), Dijkstra by km; one
+  stop a day, greedy on interest ÷ (1 + km / 150), next stop ≤ 500 km of legs, a province counted once (then × 0.2).
+  Interest per scene from `game/culture.json` provinces (dishes, crafts, landscapes), festivals whose solar date falls
+  in the month, `seasons.json` sights in the month within 150 km, passport stamps; `seasons.json` storms flag the
+  month's most-hit provinces. "Play it" = `app.game.open({city})` (the game suggests the route; no teleport).
+* **Dishes**: `game/culture.json` dishes; ticked = noted in the game journal (🎮, fixed) or ticked by the reader.
+* **Map marks** (overlay `notebook-pins`): places, own photos, the trail line, the itinerary, a postcard's spot; drawn
+  only while the notebook is open, or always when "Show my places" (`show`) is ticked.
+* Tests: `node web/js/ext/notebook/notebook.test.mjs` (via `tests/test_notebook.py`); regress "notebook: …" and the
+  one-opener states.
+
+## Role-play life (playlife: pipeline/build/ext_playlife.py, web/js/ext/game/life/)
+
+Contextual only (no button, no menu): everything is reached through the E prompt.
+* **life.json** (`web/data/game/life.json`, ~4 kB): `{version, built, sources, rules: {interiors, activities}, interiors:
+  {pagoda|dinh|market: {templates (landmarks.json template), sacred, url, quote}, garden|stilt: {places: [{name, name_en,
+  map: [x, y] | scene + x, y, url}], sacred, url, quote}}, activities: {trungthu: {kind, lunar: [8, 15], before: 3,
+  from_h: 17, url, quote}, banhchung: {kind, before_tet: 7, url, quote}, rice: {kind, cls: 2, stages: [plant, harvest],
+  src}, thung | pottery: {kind, radius_m, places: [{name, map, …}], url, quote}}}`. Each `quote` is word for word from
+  its Vietnamese Wikipedia article (the build checks it; `tests/test_playlife.py` again when the raw files exist).
+* **C10 interiors** (`life/index.js`, `life/interior.js`): a door prompt at every scene landmark whose template has an
+  interior (reach = the outline's farthest vertex + 6 m, 20 without one, ≤ 60) and at the listed places; inside, a room
+  of its own (one style per type, kit culture packs + procedural textures, illustrative) drawn by the world's renderer
+  instead of the city; first person; walk only in sacred halls (pagoda, đình) and the ambient sound at 30 %; E at the
+  door or Esc goes out. The first visit of each place notes `{kind: "architecture", id: "in:<type>:<name>"}`.
+* **C11 activities** (`life/logic.js` `actsHere`): from the world clock (`core/clock.js` worldAt: lunar date, days to
+  Tết, the month's rice stage) and where the player stands (a market, the country class under them via `stream.classAt`,
+  water near a named basket-boat place); 3–4 steps, one E each; the last notes `{kind, id: "act:<id>:<place>:<year>"}`
+  in the journal (done this year: not offered again).
+* **P4 locals remember you**: a `registerGreeting` hook; a local talked to on 2+ days mentions the latest journal item
+  and suggests a dish of their province not yet in the journal (culture.json, with its article). Read on the device.
+* Tests: `node web/js/ext/game/life/life.test.mjs`, `worker/g4b.test.mjs` (the stop message), `tests/test_playlife.py`.
 
 ## Role-play look (web/js/ext/game/look/, tools/lod.py, pipeline/build/game_look.py)
 
@@ -2740,20 +2828,24 @@ traffic agents whose kind came from `pickV` use `vehicleV(id)`; glow sprites / p
 at night, `left` / `right` blinking with `blinkOn`; cabins hang from the cable path (origin = grip), ferries and the
 ghe bầu on water.
 
-**transit.json** (~22 kB; `pipeline/build/ext_transit.py`, sources `pipeline/sources_transit.py`; the OSM features are
-cached in data/raw/transit_osm/osm_transit.json, extracted with `uv run --group h3` the first time): `rail` {line,
-km 1726, stations [{name, km, osm, lon, lat, x, y}] (Hà Nội, Ninh Bình, Đồng Hới, Huế, Đà Nẵng, Nha Trang, Sài Gòn),
-trains [{id SE1–SE12, SE23, SE24, dir S|N, stops [[station, arr, dep]] in minutes after 00:00 of the departure day,
-checked_official}], valid, tet_2027}; `metro` [{id hn2a | hn3 | hcm1, name, city, status, osm_relation, stations,
+**transit.json** (~34 kB; `pipeline/build/ext_transit.py`, sources `pipeline/sources_transit.py`; the OSM features are
+cached in data/raw/transit_osm/osm_transit.json and osm_rail_stations.json, extracted with `uv run --group h3` the first
+time): `rail` {line, km 1726, stations [{name, km, osm?, lon?, lat?, x?, y?}] (every station an SE or TN train calls
+at, 39, km from Hà Nội; Dĩ An and Long Khánh have no OSM station node: no position, consumers skip them), trains [{id
+SE1–SE12, SE17–SE24, dir S|N, stops [[station, arr, dep]] in minutes after 00:00 of the departure day,
+checked_official}], valid, tet_2027 {from, to, pairs, sample_date, trains (TN3–TN6, same row format; not in `trains`,
+so trainsNow and the scenes show the regular timetable)}}; `metro` [{id hn2a | hn3 | hcm1, name, city, status, osm_relation, stations,
 stations_km, service [{days, open, close, windows [[from, to, min]] | trips, peak_min, base_min}], valid_from}];
 `cable` [{id fansipan | bana | honthom, osm, path (map units, flat), stations, service, length_m, ride_min, ...}];
 `ferry` [{id, leg (travel.json) | null, departures {out, back} | dated | trips_per_day, days, valid, sprite}],
 `ferry_routes_without_timetable`; `air` {routes [{leg, a, b, km, carriers}], frequency (one holiday-peak figure),
-domestic_per_day}. Every row has `sources`; `rules` in the file. Sources: Báo Văn hoá / SGGP / vietnamtourism.com
-(citing giotaugiave.dsvn.vn) for trains; Viet Nam News, Nhân Dân, Tiền Phong, VOV(H) for the metros; Sun World / Sun
+domestic_per_day}. Every row has `sources`; `rules` in the file. Sources: Vietnam Railways' public timetable
+(giotaugiave.dsvn.vn, `transit_dsvn`: its read-only api/mactaus and api/giotaus responses for 15 Dec 2026 and 1 Feb
+2027, saved in data/raw/transit_dsvn with their retrieval date) for every station's times and km, Báo Văn hoá / SGGP
+for the period, Tết pairs and a terminal-departure check; Viet Nam News, Nhân Dân, Tiền Phong, VOV(H) for the metros; Sun World / Sun
 Paradise Land for cable cars; Phu Quoc Express (timetable images, transcribed and checked), Tuổi Trẻ, Saigon Times,
-VOV, Viet Nam News for ferries; Hà Tĩnh portal (CAAV figures) for flights. Not found: official station-by-station
-times at intermediate stations and TN train times; an everyday per-route flight frequency; timetables for most small
+VOV, Viet Nam News for ferries; Hà Tĩnh portal (CAAV figures) for flights. Not found: the SE trains' Tết 2027 times
+(the TN ones are in); an everyday per-route flight frequency; timetables for most small
 island ferries.
 
 **vehmix.json** (~9 kB): `regions.<id>.urban|rural` = illustrative shares of the v2 kinds (sum 6–15 % of road vehicles, Tết trees included), plus
@@ -2881,6 +2973,24 @@ they are not in `ext/index.js` until the world-core rendering step (ROADMAP "N1�
 `peaks:<wd or name>`, `lakes:<name>`, `passes:<name>`, `scenes:<id>`) to one Wikimedia Commons photo `{file, page, th
 {width: url}, author, lic, lic_url}` (CC0, PD, CC BY, CC BY-SA only; hot-linked, never copied). `addPhoto(host, key)`
 puts a figure with author and licence into an existing card; no new panel.
+
+## Today back home (P1: pipeline/build/ext_home.py, web/js/ext/home/)
+
+**home.json** (~4 kB, 1.6 kB gz, lazy): `{version, sources {sights, markets}, rules {sights, markets}, sights [{id, kind,
+vi, en, months, source, source_title, x, y}], markets [{id, vi, en, kind weekly | weekly_night | annual, days (ISO
+weekdays, 7 = Sunday), lunar {month, day}, wiki, src, state (2025 abbr)}]}`: flora.json's flower / fruit sights and
+livelihood.json's placed markets copied as they are (both files are not shipped yet, pipeline/licences.py NOT_SHIPPED).
+`ext/home/today.js` (pure, `home.test.mjs`): `moonDays(ms)` → days to the next mùng 1 / rằm (0 = today, Vietnam date);
+`today(ms, {p, abbr, lon, lat, paddy}, {living, seasons, weather, regions, home}, ownerAt)` → `{lunar, moon, weather
+(value | null when stale: core/clock weatherAt), rice (riceAt, only where states.json paddy > 0), season [{vi, en, url,
+title}] (regions.json landscapes / activities of the month, seasons.json and home.json sights placed in the province),
+events [{vi, en, url + title | src, kind festival | market}] (festivalsOn, home.json and regions.json market days)}`.
+`ext/home/index.js`: `app.homeToday = {mount(host, {compact, onClose, done}), show(), hide(), today (the compact card shows
+this visit; ext/guide's checklist then stays away), province}`. The welcome card mounts it (first visit: asks once,
+skippable); later plain visits show it compactly (layout slot bl, ambient 2) until ✕ (hidden until the next Vietnam
+date). The province's centre and scene come from data/game/manifest.json (kind centre); the fact is one of ext/npc
+lines.js's ranked lines (highlights + economy), a different one each day. Storage: localStorage `vnciv-home` = {p,
+asked, hid}; the role-play character's `home` counts when none is set.
 
 ## World core (phase S: web/js/core/, pipeline/build/core_*.py)
 
@@ -3043,7 +3153,7 @@ models, driven by the same world core; zooming in past the map's closest zoom ca
   the nearer). `groundView`, `localOf`, `screenOf`, `sunDir`, `azimuthAt`, `symbolScale`.
 * **Figures** (round 2, owner: "models, not stickers"): every map layer keeps placing its figures; the sticker sheets'
   draw calls (street/atlas.js `drawSprite`, atlas-v.js `drawSpriteV`, regions/sprites.js, nature/sheet.js `drawN`) ask
-  `hook.js viaModel(sheet, ctx, id, v, dx, dy, x, y, unit)` first. `models.js` maps sticker kinds to kit models (people
+  `hook.js viaModel(sheet, ctx, id, v, dx, dy, x, y, unit, t)` first. `models.js` maps sticker kinds to kit models (people
   → walker_*, road vehicles → veh_*, boats, buffalo/egret/duck, the v2 kinds as vehicles_v.js, Khmer/Cham buildings,
   the N1–N4 temples, churches, lighthouses, trees and crops → the nature pack; `unit` m | moto 1.9 m | the model's
   length | its height; `BOOST` 1.6 / 1.35 / 1.15 / 1 so a model fills the sticker's on-screen size). A mapped figure is
@@ -3051,6 +3161,13 @@ models, driven by the same world core; zooming in past the map's closest zoom ca
   out. Every kind of the old sheets has a model (sheet "w" = ext/wildlife drawWild, size / 2.3 = the animal; unit
   `dim` = the model's largest side for flat patches and wildlife; `still` = never turned); a tinted model without
   paints wears kit.json `life.paints[0]`. Declutter: the layers' own claims, unchanged.
+* **Motion** (core/util.js `WALK_V`, `gaitT`, `stroll`; `models.js cueOf`; twofive/motion.test.mjs, regress "motion2d"
+  via web/dev/motion.js): a figure's heading `(dx, dy)` is the direction of its velocity (never its back: a figure
+  going back and forth turns round); its clock `t` (the seam's last argument) is, for a walker, its gait clock =
+  ground walked in its own metres ÷ `WALK_V` 1.4 m/s (NaN = standing still), so the
+  models' step cue (two bobs and one sway per 1.4 m) keeps pace with the feet; two-frame poses pass frame + 0.5;
+  vehicles and boats their own time (a rider's lean, a car's springs, a boat afloat). Animals stop, graze and walk on
+  (`stroll`, people/plan.js `grazeState`), they do not slide.
 * **Layer** (`index.js` at startup < 1 kB: the seam and a wake item; `run.js`, `layer.js`, three.js and assets.js lazy,
   on the first sticker call or the first frame over a square at street zoom): `twofive-begin` (z −1000) opens the
   frame (camera, sun at the view's centre for `app.daynight.now()`), the layers queue, `twofive` (z 95, belowLabels)

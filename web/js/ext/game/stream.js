@@ -218,16 +218,22 @@ export function createStream(world, o) {
     const put = (geo0, src, at, f, grey = false) => {
       const cnt = at.length; if (!cnt) return;
       const m = masked(new MeshLambertMaterial(grey ? { color: "#a3a19c", transparent: true, opacity: 0 } : { vertexColors: true, transparent: true, opacity: 0 }), "inst"); mats.push(m); // (C14: none under a street tile)
-      const im = new InstancedMesh(geo0, m, cnt);
-      for (let i = 0; i < cnt; i++) { f(src, at[i]); im.setMatrixAt(i, tM); }
-      im.computeBoundingSphere(); g.add(im);
+      // (in 1.6 km cells, each its own mesh: the camera's frustum and far plane cull them; one mesh per 6.4 km tile was
+      // drawn whole, past the haze too: ~1 M triangles of a desktop frame)
+      const cells = new Map();
+      for (const j of at) { const c = `${Math.floor(src[j] / 1600)},${Math.floor(src[j + 1] / 1600)}`; (cells.get(c) || cells.set(c, []).get(c)).push(j); }
+      for (const list of cells.values()) {
+        const im = new InstancedMesh(geo0, m, list.length);
+        for (let i = 0; i < list.length; i++) { f(src, list[i]); im.setMatrixAt(i, tM); }
+        im.computeBoundingSphere(); g.add(im);
+      }
     };
     put(treeG, b.trees, pick(b.trees), (a, j) => tM.compose(tP.set(a[j], a[j + 2], -a[j + 1]), tQ.setFromAxisAngle(UP, j), tS.setScalar(a[j + 3])));
     put(houseG, b.houses, pick(b.houses, true), (a, j) => tM.compose(tP.set(a[j], a[j + 2], -a[j + 1]), tQ.setFromAxisAngle(UP, -a[j + 4]), tS.set(Math.min(a[j + 3], 14), 4 + (j % 3) * 2, Math.min(a[j + 3], 14) * 0.8)), !!t.meta?.occupier_built); // (Hoàng Sa: built under the occupation, plain grey)
     free(b.trees, b.houses); for (const l of b.lines) free(l.pts); // (read: the instances and strips hold what is drawn)
     root.add(g);
     const old = tiles.get(key); if (old) old.died ??= now();
-    tiles.set(key + (old ? "#" + stats.builds : ""), { key, z: t.z, x0, y0, side: s, g, mats, born: now(), died: null, pos, G: t.G, ox, oy, trees: opts.trees, occ: t.meta?.occupied_since || null, cls: t.cls, t: movers.length ? t : null, near: opts.near || null, movers }); // (the decoded tile only where traffic reads its lines: its line objects are the phone's heap)
+    tiles.set(key + (old ? "#" + stats.builds : ""), { key, z: t.z, x0, y0, side: s, g, mats, born: now(), died: null, pos, G: t.G, ox, oy, trees: opts.trees, occ: t.meta?.occupied_since || null, cls: t.cls?.slice(), cG: Math.round(Math.sqrt(t.cls?.length || 0)), t: movers.length ? t : null, near: opts.near || null, movers }); // (divworld: the decoded tile only where traffic reads its lines: its line objects are the phone's heap)
     stats.builds++; stats.buildMs += performance.now() - c0;
   }
   const idle = globalThis.requestIdleCallback ? (f) => requestIdleCallback(f, { timeout: 400 }) : (f) => setTimeout(f, 16);
@@ -362,6 +368,16 @@ export function createStream(world, o) {
     for (const v of tiles.values()) if (v.died == null && v.occ && mx >= v.x0 && mx < v.x0 + v.side && my >= v.y0 && my < v.y0 + v.side) return v.occ;
     return null;
   }
+  /** Land class (country.json classes: 0 sea, 1 water, 2 rice …) at map units mx, my from the finest tile there; null = none. */
+  function classAt(mx, my) {
+    let best = null, bz = -1;
+    for (const v of tiles.values()) {
+      if (v.died != null || v.z <= bz || !v.cG || !(mx >= v.x0 && mx < v.x0 + v.side && my >= v.y0 && my < v.y0 + v.side)) continue;
+      const i = Math.min(v.cG - 1, Math.floor(((mx - v.x0) / v.side) * v.cG)), j = Math.min(v.cG - 1, Math.floor(((my - v.y0) / v.side) * v.cG));
+      best = v.cls[j * v.cG + i]; bz = v.z;
+    }
+    return best;
+  }
   /** A new frame (the scene changed): every tile moves by the difference; nothing is rebuilt. */
   function setFrame(f, b2 = base, h2 = half, C2 = null) {
     const e0 = half ? half + 560 : 0;
@@ -399,5 +415,5 @@ export function createStream(world, o) {
   function attach(w) { W = w; w?.scene.add(root); farHooks(); } // (null: let the released scene go, mode.release)
   /** Class colours over the manifest's ({2: "#e7b532"}: the paddies at harvest); tiles built from now on use them. */
   function setColors(c) { colors = { ...c }; if (palette) palette = { ...palette, ...colors }; }
-  return { update, heightAt, occupiedAt, setFrame, attach, setColors, dispose, stats, attribution, root, get detail() { return detail; }, get frame() { return frame; }, get F() { return F; } };
+  return { update, heightAt, occupiedAt, classAt, setFrame, attach, setColors, dispose, stats, attribution, root, get detail() { return detail; }, get frame() { return frame; }, get F() { return F; } };
 }

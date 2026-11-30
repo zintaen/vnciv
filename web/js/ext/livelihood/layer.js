@@ -1,11 +1,12 @@
 // Livelihoods drawn (loaded by ./index.js the first time a switch needs it). Static: the market icons and the fishing
 // effort grid (cached map). Motion (one item, 30 fps cap): market crowds, artisans at work, fishing boats. Crowds,
 // work hours, boats and their drift are illustrative (plan.js); days, places and fishing hours are the files' own.
+import "../../i18n/vi-n14-layers.js"; // (first: the layer's Vietnamese strings, merged before its modules run)
 import { t, lang } from "../../i18n.js";
 import { esc, int } from "../../format.js";
 import { conflictHtml } from "../../app/provenance.js";
 import { freshWeather, weatherAt, rainLevel } from "../../core/clock.js";
-import { hash01, mapToLonLat } from "../../core/util.js";
+import { hash01, mapToLonLat, gaitT, swayDist } from "../../core/util.js";
 import { atlasReady, drawSprite } from "../street/atlas.js";
 import { glowSprite } from "../flows/pulse.js";
 import { sheetReady, drawN, kindN } from "../nature/sheet.js";
@@ -178,12 +179,13 @@ export function create(app, st) {
         let x, y, dx = 0, dy = 0, tt = NaN, kind = ["vendor", "nonla", "baba", "carry"][j % 4];
         if (state === "eve") { // walking in from out of town along the path, with goods on a pole
           const p = still ? 0.5 : (tm * 0.02 + ph) % 1, r = ring * (2.2 - 1.6 * p);
-          x = a.x + Math.cos(ang) * r; y = a.y + Math.sin(ang) * r * 0.6; dx = -Math.cos(ang); dy = -Math.sin(ang);
-          kind = j % 2 ? "carry" : "nonla"; tt = still ? NaN : tm + j;
+          x = a.x + Math.cos(ang) * r; y = a.y + Math.sin(ang) * r * 0.6; dx = -Math.cos(ang); dy = -Math.sin(ang) * 0.6;
+          kind = j % 2 ? "carry" : "nonla"; tt = still ? NaN : gaitT((ring * 1.6 * (tm * 0.02 + ph) * Math.hypot(Math.cos(ang), 0.6 * Math.sin(ang))) / unit);
         } else { // milling between the stalls
-          const r = ring * (0.5 + 0.5 * hash01(j, 7)), w = still ? 0 : Math.sin(tm * 0.15 + ph * 9) * 0.25;
+          // (a stall-to-stall stroll, back and forth along an arc: facing the way it goes, its steps on the ground walked)
+          const r = ring * (0.5 + 0.5 * hash01(j, 7)), th = tm * 0.15 + ph * 9, w = still ? 0 : Math.sin(th) * 0.25, go = Math.cos(th) >= 0 ? 1 : -1;
           x = a.x + Math.cos(ang + w) * r; y = a.y + Math.sin(ang + w) * r * 0.55;
-          dx = -Math.sin(ang + w); dy = Math.cos(ang + w); tt = still || j % 3 ? NaN : tm + j;
+          dx = -Math.sin(ang + w) * go; dy = Math.cos(ang + w) * 0.55 * go; tt = still ? NaN : gaitT((0.25 * r * 0.8 * swayDist(th)) / unit);
         }
         if (!claim(x, y, H * 0.3 * px, H * px, P.crowd)) continue;
         if (drawSprite(ctx, kind, 0, dx, dy, tt, x, y, unit)) drawn++;
@@ -232,7 +234,7 @@ export function create(app, st) {
         if (x < v.x0 || x > v.x1 || y < v.y0 || y > v.y1) continue;
         if (!claim(x, y, L * 0.5, L * 0.5, P.moving)) continue;
         if (night) { ctx.globalAlpha = 0.75 + 0.25 * Math.sin(tm * 1.3 + k); ctx.drawImage(light, x - L * 0.5, y - L * 0.5, L, L); ctx.globalAlpha = 1; }
-        else if (ready) drawSprite(ctx, "trawler", 0, -Math.sin(a), Math.cos(a), NaN, x, y, L);
+        else if (ready) drawSprite(ctx, "trawler", 0, -Math.sin(a) * cw, Math.cos(a) * ch, tm + k, x, y, L); // (along its slow round; afloat)
         drawn++;
       }
       animated++;

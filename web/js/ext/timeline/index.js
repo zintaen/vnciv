@@ -15,6 +15,8 @@ import { esc, int } from "../../format.js";
 import { adminBorders } from "../../world.js";
 import { createReplay } from "./replay.js";
 import { reducedMotion } from "../../app/motion.js";
+import { now as clockNow, setNow, simulated } from "../../core/clock.js";
+import { UNITS, span, setField, stepBy, label as unitLabel, full as fullTime } from "./clock.js";
 
 const PLAY_MS = 1200;
 const STORM_LENS = "disasters";
@@ -372,16 +374,59 @@ export async function install(app) {
   turn.classList.add("tl");
   turn.title = t(app.data.nation?.vintage || "");
   turn.innerHTML = `<button type="button" class="tl-btn tl-prev" aria-label="${esc(t("Previous year ([)"))}" title="${esc(t("Previous year ([)"))}">‹</button>
-    <span class="tl-yr"><span class="tl-cap" aria-hidden="true">${esc(t("Year"))}</span><b class="tl-label" aria-live="polite"></b></span>
+    <span class="tl-yr"><button type="button" class="tl-cap"></button><b class="tl-label" aria-live="polite"></b></span>
     <button type="button" class="tl-btn tl-next" aria-label="${esc(t("Next year (])"))}" title="${esc(t("Next year (])"))}">›</button>
     <span class="tl-track"><input type="range" class="tl-range" step="1" aria-label="${esc(t("Year"))}"><span class="tl-marks"></span></span>
     <button type="button" class="tl-btn tl-play" aria-pressed="false"></button>
     <button type="button" class="tl-btn tl-fplay" hidden></button>
+    <button type="button" class="tl-btn tl-now" hidden>⟲</button>
     <button type="button" class="tl-btn tl-hist-btn" data-opens="history" aria-label="${esc(t("History"))}" title="${esc(t("History: dated events with sources"))}">📜</button>`;
   const $ = (s) => turn.querySelector(s);
   const rangeEl = $(".tl-range"), label = $(".tl-label"), playBtn = $(".tl-play"), marks = $(".tl-marks");
 
+  // --- the time machine (./clock.js): the caption picks the scale; month / day / hour move the world clock ------------
+  let unit = "year";
+  const UNIT_NAME = { year: "Year", month: "Month", day: "Day", hour: "Hour" };
+  const capBtn = $(".tl-cap"), nowBtn = $(".tl-now");
+  function setMoment(ms) {
+    play(false);
+    setNow(ms);
+    app.emit("clock", { ms: clockNow(), simulated: simulated() });
+    renderControl();
+    app.requestDraw();
+  }
+  capBtn.onclick = () => { unit = UNITS[(UNITS.indexOf(unit) + 1) % UNITS.length]; play(false); renderControl(); };
+  nowBtn.onclick = () => { setMoment(null); if (unit !== "year") { unit = "year"; renderControl(); } capBtn.focus(); };
+  function renderTime() {
+    const ms = clockNow(), sp = span(unit, ms), sim = simulated();
+    const capTxt = `${t(UNIT_NAME[unit])}${sim ? ` · ${t("simulated")}` : ""}`;
+    capBtn.innerHTML = `${esc(capTxt)} <span aria-hidden="true">▾</span>`;
+    const scale = t("Time scale: {unit}. Change it: year, month, day, hour (Vietnam time)", { unit: t(UNIT_NAME[unit]) });
+    capBtn.setAttribute("aria-label", scale); capBtn.title = scale;
+    nowBtn.hidden = !sim;
+    const back = t("Back to now (the map shows a simulated moment: {when})", { when: fullTime(ms) });
+    nowBtn.setAttribute("aria-label", back); nowBtn.title = back;
+    turn.classList.toggle("tl-sim", sim);
+    turn.classList.toggle("tl-time", unit !== "year");
+    if (unit === "year") return false;
+    rangeEl.min = sp.min; rangeEl.max = sp.max; rangeEl.value = sp.value;
+    const txt = unitLabel(unit, ms, lang);
+    label.textContent = txt;
+    rangeEl.setAttribute("aria-valuetext", `${txt} (${fullTime(ms)})`);
+    rangeEl.setAttribute("aria-label", t(UNIT_NAME[unit]));
+    for (const b of [$(".tl-prev"), $(".tl-next")]) b.disabled = false;
+    const pv = t("Previous {unit} ([)", { unit: t(UNIT_NAME[unit]).toLowerCase() }), nx = t("Next {unit} (])", { unit: t(UNIT_NAME[unit]).toLowerCase() });
+    $(".tl-prev").setAttribute("aria-label", pv); $(".tl-prev").title = pv;
+    $(".tl-next").setAttribute("aria-label", nx); $(".tl-next").title = nx;
+    $(".tl-fplay").hidden = true;
+    return true;
+  }
+  const timeStep = (d) => setMoment(stepBy(unit, clockNow(), d));
+
   function renderControl() {
+    if (renderTime()) return;
+    rangeEl.setAttribute("aria-label", t("Year"));
+    for (const [c, k] of [[".tl-prev", "Previous year ([)"], [".tl-next", "Next year (])"]]) { $(c).setAttribute("aria-label", t(k)); $(c).title = t(k); }
     const [a, b] = range();
     rangeEl.min = a;
     rangeEl.max = b + 1; // the last stop is "now"
@@ -499,8 +544,8 @@ export async function install(app) {
     renderControl();
   }
 
-  $(".tl-prev").onclick = () => { play(false); step(-1); };
-  $(".tl-next").onclick = () => { play(false); step(1); };
+  $(".tl-prev").onclick = () => { play(false); if (unit !== "year") timeStep(-1); else step(-1); };
+  $(".tl-next").onclick = () => { play(false); if (unit !== "year") timeStep(1); else step(1); };
   playBtn.onclick = () => play(!playing);
   $(".tl-fplay").onclick = () => {
     play(false);
@@ -513,6 +558,7 @@ export async function install(app) {
   };
   rangeEl.addEventListener("input", () => {
     const v = +rangeEl.value, [, b] = range(); // before play(false): its renderControl writes the old year back
+    if (unit !== "year") return setMoment(setField(unit, clockNow(), v));
     play(false);
     setYear(v > b ? null : v);
   });
@@ -526,7 +572,8 @@ export async function install(app) {
     if ((e.key === "[" || e.key === "]") && !typing && !e.metaKey && !e.ctrlKey && !e.altKey) {
       e.preventDefault();
       play(false);
-      step(e.key === "]" ? 1 : -1);
+      if (unit !== "year") timeStep(e.key === "]" ? 1 : -1);
+      else step(e.key === "]" ? 1 : -1);
     } else if (playing && !(tg === playBtn && (e.key === " " || e.key === "Enter"))) play(false);
   }, true);
 
@@ -569,7 +616,13 @@ function injectStyle() {
 #turn.tl { display: flex !important; align-items: center; gap: 4px; font-family: var(--serif); }
 /* flex: none: the label keeps its own width ("Hiện tại", "Now"); a bare min-width let a narrow bar squeeze it under the › button */
 #turn.tl .tl-yr { display: flex; flex: none; flex-direction: column; align-items: center; min-width: 58px; line-height: 1; padding: 0 2px; }
-#turn.tl .tl-cap { font: 600 9.5px var(--sans); letter-spacing: .16em; text-transform: uppercase; color: var(--ink-dim); margin-bottom: 2px; }
+#turn.tl .tl-cap { font: 600 9.5px var(--sans); letter-spacing: .16em; text-transform: uppercase; color: var(--ink-dim); margin-bottom: 2px;
+  background: none; border: 0; padding: 2px 3px; cursor: pointer; white-space: nowrap; border-radius: 3px; }
+#turn.tl .tl-cap:hover, #turn.tl .tl-cap:focus-visible { color: var(--gold-bright); background: rgba(201,164,92,.15); }
+#turn.tl.tl-sim .tl-cap { color: #f0b46a; }
+#turn.tl.tl-sim .tl-label { font-style: italic; }
+/* the time scales have no events, play or History: the slider, ‹ › and ⟲ only */
+#turn.tl.tl-time .tl-marks, #turn.tl.tl-time .tl-play, #turn.tl.tl-time .tl-lapse, #turn.tl.tl-time .tl-hist-btn { display: none; }
 #turn.tl .tl-label { text-align: center; color: var(--gold-bright); font-size: 21px; font-variant-numeric: tabular-nums; white-space: nowrap; text-shadow: 0 1px 2px rgba(0,0,0,.6); }
 #turn.tl .tl-btn { background: none; border: 1px solid var(--line); border-radius: 4px; color: var(--gold-bright); cursor: pointer;
   min-width: 28px; height: 28px; padding: 0 6px; line-height: 24px; font-size: 14px; }

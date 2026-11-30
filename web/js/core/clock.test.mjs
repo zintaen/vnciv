@@ -46,4 +46,37 @@ for (let y = 1900; y <= 2100; y++) {
   const len = (Date.parse(tetDate(y + 1 <= 2100 ? y + 1 : y)) - Date.parse(d)) / 864e5;
   if (y < 2100) assert.ok([353, 354, 355, 383, 384, 385].includes(len), `lunar year ${y}: ${len} days`);
 }
+
+// live files (loadFeed / feedState): {value, fetchedAt, generatedAt, stale}, never throws, snapshot fallback
+{
+  const { loadFeed, feedState, FEED_BASE } = await import("./clock.js");
+  const gen = Date.parse("2026-11-29T15:00:00Z"), doc = { schema: 1, generated: "2026-11-29T15:00:00Z", events: [] };
+  assert.equal(feedState("quakes.json", doc, gen, gen + 11 * 3600e3).stale, false);
+  assert.equal(feedState("quakes.json", doc, gen, gen + 13 * 3600e3).stale, true);
+  assert.equal(feedState("aq_months.json", doc, gen, gen + 30 * 864e5).stale, false); // monthly file
+  assert.equal(feedState("storms.json", null).stale, true);
+  assert.equal(feedState("storms.json", { schema: 1 }).stale, true); // no time: stale
+  const seen = [];
+  const fake = (map) => async (u) => { seen.push(u); if (!(u in map)) throw new TypeError("offline"); return new Response(JSON.stringify(map[u]), { status: 200 }); };
+  let s = await loadFeed("quakes.json", { fetch: fake({ [FEED_BASE + "quakes.json"]: doc }), now: gen + 3600e3 });
+  assert.deepEqual([s.value, s.fetchedAt, s.generatedAt, s.stale], [doc, gen + 3600e3, gen, false]);
+  s = await loadFeed("fires.json", { fetch: fake({ "data/nature_fires.json": doc }), fallback: "data/nature_fires.json", now: gen + 864e5 });
+  assert.deepEqual([s.value, s.stale], [doc, true]); // the old snapshot, flagged
+  assert.deepEqual(seen.slice(-2), [FEED_BASE + "fires.json", "data/nature_fires.json"]);
+  s = await loadFeed("storms.json", { fetch: fake({ [FEED_BASE + "storms.json"]: { schema: 2 } }) });
+  assert.deepEqual([s.value, s.fetchedAt, s.stale], [null, null, true]); // unknown schema = no file
+  s = await loadFeed("aq.json", { fetch: async () => new Response("nope", { status: 404 }) });
+  assert.equal(s.value, null);
+  assert.ok(FEED_BASE.endsWith("/vnciv-weather/"));
+}
 console.log("core/clock ok");
+// the time machine: now() runs on from the picked moment; null = the real clock again
+{
+  const { now, setNow, simulated } = await import("./clock.js");
+  assert.equal(now(1000), 1000); assert.equal(simulated(), false);
+  setNow(5e12, 1000); assert.equal(simulated(), true);
+  assert.equal(now(1000), 5e12); assert.equal(now(61000), 5e12 + 60000);
+  setNow(null); assert.equal(simulated(), false); assert.equal(now(42), 42);
+  setNow("x"); assert.equal(simulated(), false);
+  console.log("ok: time machine");
+}

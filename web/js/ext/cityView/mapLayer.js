@@ -8,11 +8,9 @@ import { fixed } from "../../format.js";
 import { css } from "../../color.js";
 import { LAND, resourceValue } from "./model.js";
 import { t } from "../../i18n.js";
-import { reducedMotion } from "../../app/motion.js";
 
 const SANS = "Be Vietnam Pro, -apple-system, 'Segoe UI', system-ui, sans-serif";
 const SERIF = 'AtlasVN Serif, "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif';
-const reduced = reducedMotion; // the Effects switch (the system setting is its default)
 
 function edgePath(grid, mask) {
   const p = new Path2D();
@@ -90,26 +88,17 @@ const overlaps = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h
 /**
  * createMapLayer(app, {focusRect}) registers the overlays; set(model) shows a city (null: none).
  * focusRect(ctx, cam) → the open city's banner rect on screen (css px) or null: the marks keep out of its way.
- * Returns {set, focus(cell), landColor(key), dispose(), animates()}.
+ * Returns {set, focus(cell), landColor(key), dispose()}.
  */
-// The border glows and marches for a short while after a city opens, then rests on a still frame, so an idle map
-// draws nothing. The pulse period is 2π·520 ms; the animation stops one period plus a little in, where the pulse is
-// 0.6 again (the still / reduced-motion value).
-const ANIM_MS = Math.round(520 * (2 * Math.PI + Math.asin(0.2))); // ≈ 3.37 s
-
 export function createMapLayer(app, { focusRect = () => null } = {}) {
   let view = null; // {model, edge, fill}
   let focusCell = -1;
-  let animT0 = 0;
 
   function set(model) {
     if (!model) { view = null; return; }
     const g = app.w.grid;
-    if (view?.model !== model) animT0 = performance.now();
     view = { model, edge: edgePath(g, model.mask), fill: fillPath(g, model.mask) };
   }
-  // ms into the border animation (it rests at ANIM_MS), or -1 for the still frame.
-  const animTime = () => (reduced.matches ? -1 : Math.min(ANIM_MS, Math.max(0, performance.now() - animT0)));
 
   const border = {
     id: "cityview-border", z: 6, space: "world", snapshot: true,
@@ -117,32 +106,18 @@ export function createMapLayer(app, { focusRect = () => null } = {}) {
       if (!view) return;
       const s = cam.scale;
       const col = view.model.stateRGB;
-      const t = animTime();
-      const pulse = t >= 0 ? 0.5 + 0.5 * Math.sin(t / 520) : 0.6;
       ctx.lineJoin = "round";
       ctx.lineCap = "round";
       // A faint wash of the state colour lifts the metro off the dimmed map.
       ctx.fillStyle = css(col, 0.07);
       ctx.fill(view.fill);
-      // Glow: wide soft strokes in the state colour, then a crisp bronze-and-colour line.
-      ctx.strokeStyle = css(col, 0.14 + 0.08 * pulse);
-      ctx.lineWidth = 16 / s;
-      ctx.stroke(view.edge);
-      ctx.strokeStyle = css(col, 0.32 + 0.12 * pulse);
-      ctx.lineWidth = 8 / s;
-      ctx.stroke(view.edge);
-      ctx.strokeStyle = "rgba(20,14,4,.9)";
-      ctx.lineWidth = 4.2 / s;
+      // One clear, still outline (owner 2D-2: no dark under-line, no marching dashes): a soft glow under one line.
+      ctx.strokeStyle = css(col, 0.22);
+      ctx.lineWidth = 10 / s;
       ctx.stroke(view.edge);
       ctx.strokeStyle = css(col, 1);
       ctx.lineWidth = 2.6 / s;
       ctx.stroke(view.edge);
-      ctx.strokeStyle = "rgba(255,240,200,.75)";
-      ctx.lineWidth = 0.9 / s;
-      ctx.setLineDash([10 / s, 7 / s]);
-      ctx.lineDashOffset = -((Math.max(0, t) / 1000) * 18) / s;
-      ctx.stroke(view.edge);
-      ctx.setLineDash([]);
       // The focused hex (a resource row hovered in the city screen).
       if (focusCell >= 0) {
         const g = app.w.grid;
@@ -153,7 +128,7 @@ export function createMapLayer(app, { focusRect = () => null } = {}) {
           if (k) ctx.lineTo(px, py); else ctx.moveTo(px, py);
         }
         ctx.closePath();
-        ctx.fillStyle = `rgba(255,230,150,${0.12 + 0.1 * pulse})`;
+        ctx.fillStyle = "rgba(255,230,150,.18)";
         ctx.fill();
         ctx.strokeStyle = "#ffe9a8";
         ctx.lineWidth = 2.5 / s;
@@ -443,7 +418,5 @@ export function createMapLayer(app, { focusRect = () => null } = {}) {
     },
     landColor: (key) => LAND_COLORS[key],
     dispose() { offs.forEach((f) => f()); },
-    /** True while the border animation runs (it settles a few seconds after a city opens). */
-    animates: () => !reduced.matches && !!view && performance.now() - animT0 < ANIM_MS,
   };
 }

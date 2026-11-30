@@ -21,9 +21,14 @@ import { createVehicle, stepVehicle, planParked, nearestParked, enter as enterPa
 import { makePersona } from "./npc/persona.js";
 import { decodeLook, LOOK } from "./logic.js";
 import { hashStr as hash } from "../../core/util.js";
-import { createLife } from "./life3d.js";
+const LIFE3D = () => import("./life3d.js"); // (life at places: a lazy chunk with core/life and core/entities, fetched with the scene's data)
 
-export const WALK = 1.4, RUN = 3.8; // m/s: the gait clips' own speeds (chars/CHARS.md: feet stay planted)
+// m/s: a brisk city walk and a run (3D-4: 1.4 / 3.8, the clips' own speeds, felt slow at a block a minute); the figure
+// keeps its feet planted at any speed (chars.js gaitClip: the clip and its timeScale follow the speed given)
+export const WALK = 2.5, RUN = 5;
+/** [walk, run] m/s for a character: the elder's stooped walk_old clip (0.7 m/s) reads plausibly only up to ~1.6 m/s and
+ *  has no run, so an elder figure walks at most 1.6 and never runs; everyone else WALK / RUN. */
+export const paceOf = (id) => (id === "elder" ? [1.6, 1.6] : [WALK, RUN]);
 const PAINTS = ["#c0392b", "#e6b422", "#2e86c1", "#1e8449", "#f5f0e6", "#7d3c98", "#e67e22", "#d9667a", "#6d8f6a", "#3f7cc0"];
 const TROU = ["#2f3a4f", "#3b4f74", "#24242a", "#f5f0e6", "#6b5a45", "#2a2622"];
 
@@ -80,9 +85,10 @@ export function createLive(S) {
       renderer: w.renderer?.isWebGLRenderer ? w.renderer : null, cell: phone ? [32, 64] : [48, 96] }); // (impostors beyond lod2R; WebGPU: LOD2 meshes)
     w.cutCrowd(FAR);
     const get = (f) => fetch(new URL(`data/${f}`, document.baseURI)).then((r) => (r.ok ? r.json() : null)).catch(() => null);
-    [vehmix, schools] = await Promise.all([vehmix ?? get("vehmix.json"), schools ?? get("schools.json")]);
+    let L3;
+    [vehmix, schools, L3] = await Promise.all([vehmix ?? get("vehmix.json"), schools ?? get("schools.json"), LIFE3D().catch((e) => console.warn("life3d: not loaded", e))]);
     if (my !== gen) return;
-    life = createLife({ world: w, C, crowd, phone, vehmix, schools }); // (core/life: groups at the parks, lakes, markets, pagodas and shop fronts)
+    life = L3?.createLife({ world: w, C, crowd, phone, vehmix, schools }); // (core/life: groups at the parks, lakes, markets, pagodas and shop fronts)
     const idle = globalThis.requestIdleCallback ? (f) => requestIdleCallback(f, { timeout: 1500 }) : (f) => setTimeout(f, 50);
     // the world core's OSM road graph (one-way streets, turn restrictions, mapped lights, maxspeed) for the roads the
     // scene draws (classes 0–4); the scene's own rows when the file is missing
@@ -125,7 +131,8 @@ export function createLive(S) {
     c.face(true); // (the player's own figure and the dialog preview: close-range face, real quality only)
     const o = c.object;
     o.userData.char = c;
-    o.userData.anim = (dt, k, run) => { if (!o.userData.seated) c.move(k * (run ? RUN : WALK)); c.update(dt); };
+    const pace = paceOf(id);
+    o.userData.anim = (dt, k, run) => { if (!o.userData.seated) c.move(k * pace[run ? 1 : 0]); c.update(dt); };
     o.userData.dispose = () => c.dispose();
     return o;
   }
@@ -267,7 +274,7 @@ export function createLive(S) {
 
   return {
     init, onWorld, drop, figure, frame, nearVehicle, getOn, mountNew, getOff, remount, drive, setCar, carTo, hasCar, talkTo,
-    get car() { return car; }, get talking() { return talk; }, get parked() { return parked; }, get sim() { return sim; }, get graph() { return graph; },
+    get car() { return car; }, get talking() { return talk; }, get parked() { return parked; }, get sim() { return sim; }, get graph() { return graph; }, get crowd() { return crowd; },
     get life() { return life; }, stats: () => ({ agents: sim?.agents.length || 0, parked: parked.length, members: members.size, skinned: crowd?.live || 0 }),
   };
 }

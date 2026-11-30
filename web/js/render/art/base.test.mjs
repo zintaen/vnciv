@@ -5,7 +5,7 @@ import { prepareWorld } from "../../world.js";
 
 globalThis.Path2D ??= class { moveTo() {} lineTo() {} closePath() {} rect() {} }; // shoreGeom builds paths; node has none
 const { fieldPixels, regionLoops } = await import("./base.js");
-const { surfArcs } = await import("./water.js");
+const { surfArcs, fillGaps, COAST } = await import("./water.js");
 const { decodeAdmin, ringPoints, classifyArcs, lensLevel } = await import("./admin.js");
 
 const read = (f) => JSON.parse(readFileSync(new URL(`../../../data/${f}`, import.meta.url)));
@@ -48,8 +48,22 @@ for (let p = 0; p < A.x.length; p++) {
 }
 assert.ok(A.n > 500, `crests: ${A.n}`);
 assert.ok(ok / n > 0.9, `crest points with land inland and sea seaward: ${ok}/${n}`);
-for (let k = 0; k < A.n; k++) assert.ok(A.len[k] >= 5 && A.len[k] <= 11);
-console.log(`surf: ${A.n} crests, ${A.x.length} points, ${(100 * ok / n).toFixed(1)}% land-in / sea-out`);
+for (let k = 0; k < A.n; k++) assert.ok(A.len[k] >= 3 && A.len[k] <= 28);
+// a stretch's runs overlap (no gaps in the wash) and the next run never shares the phase group
+let joined = 0;
+for (let k = 1; k < A.n; k++) {
+  const e = A.start[k - 1] + A.len[k - 1] - 1, b = A.start[k];
+  if (Math.hypot(A.x[e - 2] - A.x[b], A.y[e - 2] - A.y[b]) < 1e-3) { joined++; assert.notEqual(A.group[k], A.group[k - 1]); }
+}
+assert.ok(joined > A.n * 0.4, `overlapping runs: ${joined}/${A.n}`);
+console.log(`surf: ${A.n} runs, ${A.x.length} points, ${joined} joined, ${(100 * ok / n).toFixed(1)}% land-in / sea-out`);
+// calm shores (mangrove, mud) get no surf; the cache follows the coast kinds
+w.coastKind = new Uint8Array(grid.size).fill(COAST.MANGROVE);
+assert.equal(surfArcs(w).n, 0);
+w.coastKind = null;
+assert.equal(surfArcs(w).n, A.n);
+// river widths: short gaps between measured vertices are filled, long ones and the ends are left
+assert.deepEqual([...fillGaps(Float32Array.from([-1, 100, -1, -1, 400, -1, -1, -1, 200, -1]), 2)], [-1, 100, 200, 300, 400, -1, -1, -1, 200, -1]);
 
 // 4. admin_geo.json: 34 provinces and 63 former provinces, closed rings, every unit index once; the land border is a
 // small part of the single (outer) arcs, the coast the rest; a lens of one value per province is told apart

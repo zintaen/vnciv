@@ -9,5 +9,5 @@ export const wildReady = () => true;
 /** Draws kind (variant v) heading along (dx, dy), its anchor at (x, y), the whole framing about `size` context units
  *  (the animal is size / 2.3). False = not drawn. */
 export function drawWild(ctx, id, v, dx, dy, t, x, y, size) {
-  return viaModel("w", ctx, id, v, dx, dy, x, y, size / 2.3);
+  return viaModel("w", ctx, id, v, dx, dy, x, y, size / 2.3, t);
 }

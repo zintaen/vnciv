@@ -25,8 +25,8 @@ export function frameOf(f, fps, t) {
  *  context's coordinates (1 m for people and animals, a motorbike's length for road vehicles, the boat's length for
  *  boats: twofive/models.js). t is the layers' animation time (the models animate in the 2.5D layer). False = not drawn. */
 export function drawSprite(ctx, id, v, dx, dy, t, x, y, unit) {
-  if (id.startsWith("kit:")) return viaModel("kit", ctx, id.slice(4), v, dx, dy, x, y, unit); // (an entity-catalog model by its kit name, 1 m units)
-  return viaModel("main", ctx, id, v, dx, dy, x, y, unit);
+  if (id.startsWith("kit:")) return viaModel("kit", ctx, id.slice(4), v, dx, dy, x, y, unit, t); // (an entity-catalog model by its kit name, 1 m units)
+  return viaModel("main", ctx, id, v, dx, dy, x, y, unit, t);
 }
 
 /** A y-sorted batch of sprite draws (preallocated; push during the frame, flush once). */

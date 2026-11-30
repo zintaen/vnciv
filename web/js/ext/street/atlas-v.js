@@ -10,7 +10,7 @@ export const atlasVReady = () => true;
 /** Draws kind id (variant v) heading along (dx, dy), ground point (x, y), unit = one model unit in context coordinates
  *  (road vehicles: a motorbike's 1.9 m; boats: their length; people, animals, cabins: 1 m). False = not drawn. */
 export function drawSpriteV(ctx, id, v, dx, dy, t, x, y, unit) {
-  return viaModel("v", ctx, id, v, dx, dy, x, y, unit);
+  return viaModel("v", ctx, id, v, dx, dy, x, y, unit, t);
 }
 
 /** Overlay frame: 0 lamps, 1 left indicator, 2 right indicator (each blinking at 1.5 Hz: off phases show frame 0),

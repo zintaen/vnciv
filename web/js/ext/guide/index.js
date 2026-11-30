@@ -203,7 +203,7 @@ export function install(app) {
   // (polled, not event-driven: the intro or the tour may still be running when the welcome card closes)
   const ready = () => (app.intro?.active || app.tour?.active ? setTimeout(ready, 1000) : showCard());
   app.on("welcome:done", ready);
-  if (plain && mem.try.shown) setTimeout(ready, 0);
+  if (plain && mem.try.shown && !app.homeToday?.today) setTimeout(ready, 0); // (a later visit's one card is "Hôm nay ở quê bạn" when it shows: ext/home)
 
   app.ui.esc?.register({ id: "guide-try", isOpen: () => !!card, close: () => closeCard() }); // Esc puts the card away (Help shows it again)
   // bottom left, above the minimap; informational, so out of sight while another overlay needs the room (app/layout.js)

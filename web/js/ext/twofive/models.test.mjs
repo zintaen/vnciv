@@ -27,3 +27,15 @@ assert.equal(metresPerUnit({ unit: "dim" }, [2, 1, 9]), 9);
 assert.match(modelFor("main", "pattern", patternVariant(22.3, 0.1)).asset, /hmong|dao|thai|tay/); // Bắc Hà
 assert.match(modelFor("main", "pattern", patternVariant(12.7, 0.9)).asset, /ede|giarai/); // Buôn Ma Thuột
 console.log("twofive models ok");
+// motion cues: a standing figure is still; a walker bobs twice and sways once per gait second (1.4 m); poses bend
+{
+  const { cueOf } = await import("./models.js");
+  const w = modelFor("main", "nonla");
+  assert.deepEqual(cueOf(w, "nonla", NaN), [0, 0, 0]);
+  assert.ok(cueOf(w, "nonla", 0.25)[0] > 0.05 && Math.abs(cueOf(w, "nonla", 0.5)[0]) < 1e-9, "a bob a step");
+  assert.ok(Math.abs(cueOf(w, "nonla", 0.25)[2] + cueOf(w, "nonla", 0.75)[2]) < 1e-9, "a sway a stride");
+  assert.ok(cueOf(modelFor("main", "buffalo_graze"), "buffalo_graze", 0.5)[1] > 0.1 && cueOf(modelFor("main", "buffalo_graze"), "buffalo_graze", 1.5)[1] === 0);
+  assert.ok(cueOf(modelFor("main", "scooter"), "scooter", 1)[2] !== 0 && cueOf(modelFor("main", "sedan"), "sedan", 1)[2] === 0);
+  assert.ok(cueOf(modelFor("main", "sampan"), "sampan", 1)[0] > 0);
+}
+console.log("twofive cues ok");

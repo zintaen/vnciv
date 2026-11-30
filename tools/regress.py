@@ -68,7 +68,7 @@ DEFAULT_ON = (f"['roads','rail','hubs','rivers','wonders','places','ambient','tr
               f"'land-canopy','land-mist','land-water','people-markets','people-fields','people-commute','people-lamps','people-birds','people-festivals','people-exercise'].map({ON})")
 DEFAULT_OFF = (f"['resources','trade','communes','relics','worship','hospitals','universities','markets','beaches','reserves','metro','bridges',"
                f"'peaks','passes','lakes','gates','parks','crafts','battles','festivals','sealevel','growth','npc','atmos-sound','now-aq','now-quakes','now-storms',"
-               f"'seasoncal','communes-density','land-farms','h3'].map({ON})")
+               f"'communes-density','land-farms','h3'].map({ON})")
 # The presets of "Show on the map" (app/api.js PRESETS, docs/DATA_CONTRACTS.md): the switches each one turns on, apart
 # from military and the Display settings (Effects, sound, day–night, living tiles, palette, language), which a preset
 # never touches.
@@ -120,6 +120,7 @@ ONE_STATES = [("rest", []), ("more", [("click", "#btn-more"), ("wait", 300)]), (
               ("data", [("key", "Escape"), ("click", "#btn-data"), ("until", "__app.mode==='analysis'"), ("wait", 600)]),
               ("share", [("key", "Escape"), ("click", "#btn-more"), ("click", "#btn-share"), ("wait", 300)]),
               ("help", [("key", "Escape"), ("click", "#btn-more"), ("click", "#btn-help"), ("wait", 300)]),
+              ("notebook", [("key", "Escape"), ("click", "#btn-more"), ("click", "#btn-notebook"), ("until", "!!document.querySelector('.nb-root')"), ("wait", 300), ("key", "Escape"), ("wait", 300)]),
               ("province", [("key", "Escape"), ("key", "Escape"), ("js", "location.hash='#state=DNA'"), ("wait", 1500)]),
               ("city", [("js", "location.hash='#city=HN'"), ("wait", 1500)])]
 
@@ -177,27 +178,28 @@ OVERLAP_STATES = [  # (name, link, js run after the load)
     # phase J: the journeys (a story chapter with its storm replay, a province under it, the flight, the borders)
     ("journey", "#journey=yagi&js=2", None), ("journey+province", "#state=HN&journey=bao2025&js=3", None), ("journey fly", "#journey=fly&js=3", None),
     ("journey borders", "#journey=borders&js=9", None), ("analysis", "", "__app.analysis.open('chart')"),
-    ("data", "#an=nation&st=gold", None), ("sources", "#an=sources&pg=lenses", None), ("seasons", "", "__app.explore.seasons.open()"), ("npc", "#state=HCM", "__app.npc.open(__app.state.selectedState)"),
+    ("data", "#an=nation&st=gold", None), ("sources", "#an=sources&pg=lenses", None), ("seasons", "#an=when", None), ("npc", "#state=HCM", "__app.npc.open(__app.state.selectedState)"),
     ("pair", "#an=pair&pp=HN,HCM", None), ("split", "#an=split&cmp=poverty~2016", None),
     # round 18: History + a province (the chips ran under the panel), the season calendar / rice card over the panel,
     # the city view's map legend under the chips above 1600 px, the storms card beside the data hub at 150 % zoom
     ("history+province", "#state=HN", "document.querySelector('#turn .tl-hist-btn').click()"),
-    ("seasons+province", "#state=HN", "__app.explore.seasons.open()"), ("rice+province", "#lens=density&state=HN", "__app.living.setMonth(8)"),
+    ("seasons+province", "#state=HN&an=when", None), ("rice+province", "#lens=density&state=HN", "__app.living.setMonth(8)"),
     ("city", "#city=HN&view=city", None), ("storms+analysis", "#lens=disasters&year=2024", "__app.analysis.open('chart')"),
     # round 20: the city view's map legend under the History card, the merger replay bar under the season calendar and
     # over the minimap (1024 px), the calendar over the minimap and the wrapped year bar beside the data hub + a province
     ("history+city", "", "document.querySelector('#turn .tl-hist-btn').click(); location.hash = 'city=DN&view=city'"),
-    ("seasons+merger", "", "__app.explore.seasons.open(); __app.timeline.replay.merger({home: true})"),
-    ("hub+province+seasons", "#state=HUE&an=chart", "__app.explore.seasons.open()"),
+    ("seasons+merger", "#an=when", "__app.timeline.replay.merger({home: true})"),
     # round 21: History opened beside the calendar with the data hub + a province (1024–1440 px: a 26–107 px calendar)
-    ("hub+province+seasons+history", "#state=HUE&an=chart", "__app.explore.seasons.open(); document.querySelector('#turn .tl-hist-btn').click()"),
+    ("hub+province+seasons+history", "#state=HUE&an=when", "document.querySelector('#turn .tl-hist-btn').click()"),
     # round 21 (phone): the fast-forward card under the status chips when they wrap (360 px) and clear of the legend
     ("timelapse", "", "__app.timelapse.start()"),
     # phase I (app/layout.js): History under the chips with a replay bar, the rice card and the checklist in play
     ("history+merger", "", "document.querySelector('#turn .tl-hist-btn').click(); __app.timeline.replay.merger({home: true})"),
     ("rice+history+guide", "#lens=density", "__app.living.setMonth(8); __app.guide.checklist(); document.querySelector('#turn .tl-hist-btn').click()"),
+    # P1 (ext/home): "Hôm nay ở quê bạn", the later visits' one card, in the checklist's slot (bl)
+    ("home today+rice+history", "#lens=density", "localStorage.setItem('vnciv-home', JSON.stringify({p: 'LCA', asked: 1})); __app.homeToday.show(); __app.living.setMonth(8); document.querySelector('#turn .tl-hist-btn').click()"),
     # phase W: a species card (top-left slot) with a province open and the season calendar
-    ("wildlife card+province+seasons", "#state=HN&layers=wildlife", WILD_CARD + "; __app.explore.seasons.open()"),
+    ("wildlife card+province+seasons", "#state=HN&layers=wildlife&an=when", WILD_CARD),
 ]
 
 
@@ -393,24 +395,15 @@ CHECKS = [
          steps=[("focus", "#btn-lenses"), ("key", "Enter"), ("js", "document.querySelector('#lens-picker .ml-row').focus()"), ("key", "ArrowDown"), ("key", "Space"),
                 ("js", "window.__f=document.activeElement.classList.contains('ml-row')"), ("key", "Escape")],
          expect="window.__f===true && document.getElementById('lens-picker').hidden && document.activeElement.id==='btn-lenses'"),
-    dict(name="Esc closes only the topmost layer: hex card then province; season calendar then the Map panel",
+    dict(name="Esc closes only the topmost layer: hex card then province; the season calendar's tab (the data hub) then nothing else",
          url="#state=HCM", steps=[
              ("settle",), ("js", "__app.hexlife.open(__app.w.raw.owner.findIndex((o, i) => o === __app.state.selectedState && !__app.w.water[i]))"),
              ("wait", 800), ("save", "card0", "!document.querySelector('.hl-card').hidden"), ("key", "Escape"),
              ("save", "a", "[document.querySelector('.hl-card').hidden, __app.state.selectedState != null]"), ("key", "Escape"),
              ("save", "b", "__app.state.selectedState"),
-             ("click", "#btn-lenses"), ("click", ".ml-row[data-toggle=seasoncal]"), ("wait", 800),
-             ("save", "c0", "[__app.explore.seasons.on, __app.lensDock.pickerOpen]"), ("key", "Escape"),
-             ("save", "c", "[__app.explore.seasons.on, __app.lensDock.pickerOpen]"), ("key", "Escape")],
-         expect="S.card0 && S.a.join()==='true,true' && S.b==null && S.c0.join()==='true,true' && S.c.join()==='false,true' "
-                "&& !__app.lensDock.pickerOpen || (console.log(JSON.stringify(S)), false)"),
-    # round 23: the Map panel opened over the season calendar ran under it (z 11 < 16; its right column unclickable)
-    dict(name="Map panel: above the season calendar opened before it, under the one opened from it", vp=(1229, 691),
-         steps=[("settle",), ("js", "__app.explore.seasons.open()"), ("wait", 600), ("click", "#btn-lenses"), ("wait", 400),
-                ("save", "a", "(() => { const r = document.querySelector('.xp-cal').getBoundingClientRect(); return !!document.elementFromPoint(r.left + 40, r.top + 80)?.closest('#lens-picker'); })()"),
-                ("key", "Escape"), ("key", "Escape"), ("click", "#btn-lenses"), ("wait", 300), ("click", ".ml-row[data-toggle=seasoncal]"), ("wait", 700),
-                ("save", "b", "(() => { const r = document.querySelector('.xp-cal').getBoundingClientRect(); return !!document.elementFromPoint(r.left + 40, r.top + 80)?.closest('.xp-cal'); })()")],
-         expect="S.a && S.b || (console.log(JSON.stringify(S)), false)"),
+             ("js", "__app.explore.seasons.open()"), ("until", "__app.analysis.view === 'when'"), ("wait", 500),
+             ("save", "c0", "__app.explore.seasons.on"), ("key", "Escape"), ("wait", 300), ("save", "c", "__app.explore.seasons.on")],
+         expect="S.card0 && S.a.join()==='true,true' && S.b==null && S.c0===true && S.c===false || (console.log(JSON.stringify(S)), false)"),
     dict(name="esc order: history card first, then the city", url="#city=HN",
          steps=[("click", ".tl-hist-btn"), ("click", ".tl-hist-item >> nth=3"), ("key", "Escape"),
                 ("js", "window.__a=document.querySelector('.tl-card').hidden && __app.state.selectedCity?.id==='HN'"), ("key", "Escape")],
@@ -538,12 +531,12 @@ CHECKS = [
              ("focus", "#btn-data"), ("key", "Enter"), ("wait", 600), ("key", "Escape"), ("wait", 300)],
          expect="!document.querySelector('#yields, [data-report]') && S.a.join()==='nation,true,true,true' && S.b.join()===',false' && __app.mode===null "
                 "&& document.activeElement.id==='btn-data' || (console.log(JSON.stringify(S)), false)"),
-    dict(name="data hub: six tabs; Compare holds two themes, two provinces, split; old an=overview and almanac= links redirect",
+    dict(name="data hub: seven tabs (with Mùa nào đi đâu); Compare holds two themes, two provinces, split; old an=overview and almanac= links redirect",
          url="?lang=en#an=overview", steps=[("until", "__app.analysis?.view==='nation'"), ("wait", 300),
              ("save", "tabs", "[...document.querySelectorAll('.an-tabs [data-view]')].map((b) => b.dataset.view).join()"),
              ("click", ".an-tabs [data-view=compare]"), ("wait", 500), ("save", "cmp", "[__app.analysis.view, [...document.querySelectorAll('.an-sub [data-view]')].map((b) => b.dataset.view).join()]"),
              ("goto", "?lang=en#almanac=Sources"), ("until", "__app.analysis?.view==='sources'"), ("wait", 600)],
-         expect="S.tabs==='nation,chart,compare,rank,download,sources' && S.cmp.join()==='scatter,scatter,pair,split' "
+         expect="S.tabs==='nation,chart,compare,rank,download,sources,when' && S.cmp.join()==='scatter,scatter,pair,split' "
                 "&& document.querySelector('.an-pg [aria-pressed=true]').dataset.pg==='sources' && location.hash.includes('an=sources') && !location.hash.includes('almanac=') "
                 "|| (console.log(JSON.stringify(S), location.hash), false)"),
     dict(name="data hub: Download tab: the province's series as CSV", url="?lang=en#state=DNA&an=download",
@@ -552,28 +545,28 @@ CHECKS = [
     dict(name="province panel: Getting there (estimate) to Hà Nội and TP. Hồ Chí Minh by train, flight and road, from travel.json",
          url="?lang=en#state=DNA", steps=[("until", "!!document.querySelector('#city-panel .xp-trip')")],
          expect="/To Hà Nội/.test(document.querySelector('.xp-trip').innerText) && /To TP. Hồ Chí Minh/.test(document.querySelector('.xp-trip').innerText) "
-                "&& /by train ≈ 792 km/.test(document.querySelector('.xp-trip').innerText) && /direct flight ≈ 630 km/.test(document.querySelector('.xp-trip').innerText) "
+                "&& /by train ≈ 791 km/.test(document.querySelector('.xp-trip').innerText) && /direct flight ≈ 630 km/.test(document.querySelector('.xp-trip').innerText) "
                 "&& /not a timetable/i.test(document.querySelector('.xp-trip').innerText) || (console.log(document.querySelector('.xp-trip').innerText), false)"),
     dict(name="fly-alongs: the railway journey's end flies the route; fly= links still work",
          url="#journey=railway&js=8", steps=[("until", "__app.journeys?.current?.id==='railway'"), ("js", "__app.journeys.seek(__app.journeys.total - 1)"),
                 ("until", "__app.journeys.ended"), ("click", ".jr-end [data-act=fly]"), ("wait", 1200), ("save", "a", "[__app.explore.flyer.active, __app.mode]"),
                 ("key", "Escape"), ("goto", "#fly=mekong"), ("wait", 2500), ("save", "b", "__app.explore.flyer.active")],
          expect="S.a.join()==='rail_ns,' && S.b==='mekong' || (console.log(JSON.stringify(S)), false)"),
-    dict(name="season calendar ends above the lens legend at the bottom right (no dock), below it beside the data hub",
-         url="#lens=density", steps=[("settle",), ("until", "!!__app.explore?.seasons && !!__app.analysis"), ("js", "__app.explore.seasons.open()"), ("wait", 1200),
-             ("save", "home", "(() => { const c = document.querySelector('.xp-cal').getBoundingClientRect(), l = document.getElementById('legend').getBoundingClientRect(); return c.bottom <= l.top; })()"),
-             ("js", "__app.analysis.open('rank')"), ("wait", 1500)],
-         expect="S.home && document.querySelector('.xp-cal').getBoundingClientRect().top >= document.getElementById('legend').getBoundingClientRect().bottom || (console.log(JSON.stringify(S)), false)"),
     dict(name="Back to the default layers does not pop up the rice card (only the reader's switch does)",
          steps=[("settle",), ("js", "location.hash='#layers=none'"), ("wait", 1200), ("js", "history.back()"), ("wait", 1500),
                 ("save", "back", "[__app.living.on.seasons, document.querySelector('.lv-card').hidden]")],
          expect="S.back.join()==='true,true' || (console.log(JSON.stringify(S)), false)"),
-    dict(name="season calendar: a button row, not a switch; its month drives the rice layer (one stepper)",
-         steps=[("click", "#btn-lenses"), ("wait", 300), ("js", "document.querySelector('.ml-sec[data-group=living][aria-expanded=false]')?.click()"),
-                ("save", "row", "document.querySelector('[data-toggle=seasoncal]')?.getAttribute('role')"),
-                ("click", "[data-toggle=seasoncal]"), ("wait", 1500), ("click", ".xp-cal .xp-nm"), ("wait", 300),
-                ("save", "m", "[__app.living.month(), __app.explore.seasons.month[1], !!document.querySelector('.lv-card .lv-next, .lv-card .lv-prev')]")],
-         expect="S.row!=='switch' && S.m[0]===S.m[1] && S.m[2]===false && !__app.explore.seasons.panel.hidden || (console.log(JSON.stringify(S)), false)"),
+    # owner 2026-11-30: one season calendar (📊 › Mùa nào đi đâu, an=when); the Map panel's Lịch mùa panel is folded in
+    dict(name="season calendar: one home (📊 an=when); an old layers=…seasoncal link opens it, no Map-panel row; a picked month drives the rice layer; the clock's month follows the year bar's time machine",
+         url="#layers=seasoncal", steps=[("until", "__app.analysis?.view === 'when' && !!document.querySelector('.wn-months')"),
+                ("save", "row", "!!document.querySelector('[data-toggle=seasoncal]') || !!document.querySelector('.xp-cal')"),
+                ("js", "document.querySelector(`.wn-months [data-v='${((new Date(Date.now() + 7 * 36e5)).getUTCMonth() + 1) % 12 + 1}']`).click()"), ("wait", 400),
+                ("save", "m", "[__app.living.month(), +document.querySelector('.wn-months [aria-pressed=true]').dataset.v, ((new Date(Date.now() + 7 * 36e5)).getUTCMonth() + 1) % 12 + 1]"),
+                ("js", "document.querySelector(`.wn-months [data-v='${((new Date(Date.now() + 7 * 36e5)).getUTCMonth() + 1)}']`).click()"), ("wait", 300),
+                ("js", "(() => { const b = document.querySelector('#turn .tl-cap'); b.click(); const r = document.querySelector('#turn .tl-range'); r.value = ((new Date(Date.now() + 7 * 36e5)).getUTCMonth() + 1) % 12 + 2; r.dispatchEvent(new Event('input')); })()"), ("wait", 600),
+                ("save", "tm", "[__app.living.month(), +document.querySelector('.wn-months [aria-pressed=true]').dataset.v, ((new Date(Date.now() + 7 * 36e5)).getUTCMonth() + 1) % 12 + 2]"),
+                ("click", "#turn .tl-now"), ("wait", 300)],
+         expect="!S.row && S.m[0]===S.m[2] && S.m[1]===S.m[2] && (S.tm[2] > 12 || S.tm[0]===S.tm[2] && S.tm[1]===S.tm[2]) || (console.log(JSON.stringify(S)), false)"),
     # --- role-play (G1) ---
     dict(name="game: a game= link resumes the player's own scene (no teleport); Back closes the card, then leaves to the atlas the link showed",
          url="#at=4588,7227,2&game=hn", init="localStorage.setItem('vnciv-game', JSON.stringify({v: 1, char: {name: 'Lan', home: 'HCM', look: '021050'}, stamps: {}, city: 'hn'}))",
@@ -599,6 +592,18 @@ CHECKS = [
                 ("js", "window.dispatchEvent(new Event('focus'))"), ("wait", 300), ("js", f"({FRAMES})(1500).then((n) => window.__W = n)"), ("wait", 1600),
                 ("js", "__game.keys.add('f'); __game.kick()"), ("wait", 4000), ("js", "__game.keys.clear()"), ("save", "wall", "!__game.world.block.hit(__game.px, __game.py, 0.39)")],
          expect="window.__I <= 1 && window.__W >= 2 && S.wall || (console.log(__I, __W, S.wall), false)"),  # software GL: a few frames a second
+    dict(name="game: sound switch (3D-5): a restored 'on' is shown off until a press, the speaker's one click starts it (not off), "
+              "a second click stops it; the atlas's own ambient sound is quiet under the game",
+         url="#game=hn", init="localStorage.setItem('vnciv-game', JSON.stringify({v: 1, char: {name: 'Lan', home: 'HN', look: '021050'}, stamps: {}, city: 'hn'})); localStorage.setItem('vnciv-game-sound', 'on')",
+         steps=[("until", "window.__game && __game.world && document.querySelector('.gm-loading').hidden && __game.snd"),
+                ("save", "r0", "[__game.snd.on, __game.snd.live, document.querySelector('.gm [data-act=sound]').getAttribute('aria-pressed')]"),
+                ("click", ".gm [data-act=sound]"), ("wait", 400),
+                ("save", "r1", "[__game.snd.live, document.querySelector('.gm [data-act=sound]').textContent, localStorage.getItem('vnciv-game-sound')]"),
+                ("click", ".gm [data-act=sound]"), ("wait", 400),
+                ("save", "r2", "[__game.snd.live, document.querySelector('.gm [data-act=sound]').getAttribute('aria-pressed'), localStorage.getItem('vnciv-game-sound')]"),
+                ("js", "__app.atmos.sound.set(true)"), ("key", "Shift"), ("wait", 1500), ("save", "atlas", "__app.atmos.sound.playing"),
+                ("js", "__app.atmos.sound.set(false); __game.exit()"), ("wait", 800)],
+         expect="S.r0.join() === 'true,false,false' && S.r1.join() === 'true,🔊,on' && S.r2.join() === 'false,false,off' && S.atlas === false || (console.log(JSON.stringify(S)), false)"),
     dict(name="game: feet on the drawn street (the player and the rigged locals: none > 3 cm under or > 10 cm over world.surface, the ribbons' top)",
          url="#game=hcm", init="localStorage.setItem('vnciv-game', JSON.stringify({v: 1, char: {name: 'Lan', home: 'HN', look: '021050'}, stamps: {}, city: 'hcm', pos: {city: 'hcm', x: 470, y: 318, yaw: 0.6}}))",
          steps=[("until", "window.__game && __game.world && document.querySelector('.gm-loading').hidden", 90000), ("wait", 6000), ("save", "f", FEET)],
@@ -657,6 +662,14 @@ CHECKS = [
                 ("save", "first", "!!__game.me.userData.char"), ("js", "window.__allow = true; __game.live.init().then((ok) => { window.__ok = ok; })"), ("until", "window.__ok !== undefined"),
                 ("js", "__game.setLook(__game.lookCode())"), ("until", "!!__game.me.userData.char", 30000), ("save", "then", "[__ok, !!__game.me.userData.char]"), ("js", "__game.exit()"), ("wait", 800)],
          expect="S.first === false && S.then.join() === 'true,true' || (console.log(JSON.stringify(S)), false)"),
+    # --- P1 "Hôm nay ở quê bạn" (ext/home: the welcome card's home) ---
+    dict(name="home (P1): today in the home province (lunar date, rằm / mùng 1, weather or its stale note, Vietnam time labelled), no opener of its own; ✕ hides it until tomorrow",
+         url="?lang=en", init="localStorage.setItem('vnciv-home', JSON.stringify({p: 'LCA', asked: 1}))",
+         steps=[("settle",), ("js", "__app.homeToday.show()"), ("until", "!!document.querySelector('.hm-card .hm-fly')"),
+                ("save", "t", "document.querySelector('.hm-card').textContent"), ("save", "opens", "document.querySelectorAll('.hm-card [data-opens]').length"),
+                ("click", ".hm-card .hm-x"), ("save", "after", "[!!document.querySelector('.hm-card'), JSON.parse(localStorage.getItem('vnciv-home')).hid.length]")],
+         expect="/Lào Cai/.test(S.t) && /lunar month/.test(S.t) && /Rằm/.test(S.t) && /Vietnam time/.test(S.t) && /(°C|No fresh weather)/.test(S.t) && S.opens === 0"
+                " && S.after.join() === 'false,10' || (console.log(JSON.stringify(S)), false)"),
     # --- one feature, one opener (Anh, 2026-11-30) ---
     dict(name="one opener: desktop, each data-opens value on at most one visible control; the removed second openers stay gone", url="?lang=en",
          steps=one_opener_steps(), expect=ONE_EXPECT),
@@ -665,7 +678,65 @@ CHECKS = [
          url="#game=hn", init="localStorage.setItem('vnciv-game', JSON.stringify({v: 1, char: {name: 'Lan', home: 'HN', look: '021050'}, stamps: {}, city: 'hn'}))",
          steps=[("until", "window.__game && __game.world && document.querySelector('.gm-loading').hidden"), ("wait", 1200), ("save", "game", ONE_OPENER),
                 ("save", "ids", "[...document.querySelectorAll('.gm [data-opens]')].map((b) => b.dataset.opens).sort().join()"), ("save", "jr", "document.querySelector('.gm .gm-jr')?.tagName"), ("js", "__game.exit()"), ("wait", 800)],
-         expect="!S.game.length && S.jr === 'DIV' && ['game-account','game-journal','game-quests','game-travel'].every((k) => S.ids.includes(k)) || (console.log(JSON.stringify(S)), false)"),
+         expect="!S.game.length && S.jr === 'DIV' && ['game-account','notebook','game-quests','game-travel'].every((k) => S.ids.includes(k)) || (console.log(JSON.stringify(S)), false)"),
+    # --- 📔 the notebook (one personal entry; personal data on-device; its map marks only while open or opted in) ---
+    dict(name="notebook: ⋯ opens the dock; an old commune is placed in its 2025 ward and pinned; Esc closes it and the marks go; nothing personal in the URL",
+         url="?lang=en", steps=[("settle",), ("click", "#btn-more"), ("click", "#btn-notebook"), ("until", "!!document.querySelector('.nb-add')"),
+                                ("js", "const f = document.querySelector('.nb-add'); f.q.value = 'Phúc Xá'; f.q.dispatchEvent(new Event('input', {bubbles: true}))"),
+                                ("until", "!!document.querySelector('.nb-hit')", 20000), ("click", ".nb-hit"), ("until", "!!document.querySelector('[data-a=save]')"),
+                                ("save", "pick", "document.querySelector('.nb-pick').innerText"), ("click", "[data-a=save]"), ("wait", 600),
+                                ("save", "kept", "JSON.parse(localStorage.getItem('vnciv-notebook')).places.map((p) => [p.old, p.unit].join()).join()"),
+                                ("save", "open", "[__app.mode, !!__app.overlays().find((o) => o.id === 'notebook-pins')]"), ("key", "Escape"), ("wait", 400),
+                                ("save", "closed", "[__app.mode, !!document.querySelector('.nb-root'), /Ph%C3%BAc|00001|vnciv/.test(location.href)]")],
+         expect="/Hồng Hà/.test(S.pick) && S.kept === '00001,00097' && S.open.join() === 'notebook,true' && S.closed.join() === ',false,false' || (console.log(JSON.stringify(S)), false)"),
+    dict(name="notebook: a postcard link opens a read-only card at its spot and changes nothing of the reader's (no game save, no notebook)",
+         url="?lang=en#pc=eyJ2IjoxLCJwIjoiSOG7kyBHxrDGoW0iLCJjIjoiaG4iLCJ4Ijo0MTIwLjUsInkiOjE1MTAuMiwidCI6MTc3MTI5MzYwMDAwMCwidyI6WzE4LjQsMCw4MF0sIm4iOiJDaMO6YyBt4burbmcgbsSDbSBt4bubaSEifQ",
+         steps=[("settle",), ("until", "!!document.querySelector('.nb-root canvas')", 20000), ("wait", 800),
+                ("save", "v", "[__app.mode, document.querySelector('.nb-root h2').innerText, !document.querySelector('.nb-tabs'), localStorage.getItem('vnciv-game'), localStorage.getItem('vnciv-notebook'), /pc=/.test(location.hash)]"),
+                ("key", "Escape"), ("wait", 600), ("save", "after", "[__app.mode, /pc=/.test(location.hash)]")],
+         expect="S.v[0] === 'notebook' && /postcard/i.test(S.v[1]) && S.v[2] && S.v[3] === null && S.v[4] === null && S.v[5] && S.after.join() === ',false' || (console.log(JSON.stringify(S)), false)"),
+    # --- motion (stream "motion"): the role-play's locals face where they walk, their clip covers the ground (no
+    # moonwalk, no foot slide), animals face the way they stroll; game/motion.test.mjs checks the position functions.
+    # Over 0.3 s windows of a member moving > 0.3 m/s: its heading (the target) within 20° of where it goes and the drawn
+    # (smoothed, turning) yaw within 30°, each in ≥ 96 % (a crowd's sidestep round another walker, world/place.js separate,
+    # and turning round at a sidewalk's end are the rest), facing back ≤ 1 %; clip × timeScale / ground speed 10th–90th
+    # percentile in 0.9–1.1 outside turns (turning, the stride shortens by design: chars.js Crowd); animals ≤ 2 % off
+    # 35°. The probe steps the scene itself at 30 fps (world.tick + live.frame, no drawing: headless software GL draws
+    # ~1 fps, and the role-play caps dt at 0.1 s) ---
+    # --- motion (2D): every moving map figure faces where it goes and walkers step with the ground (web/dev/motion.js) ---
+    *[dict(name=f"motion2d: map figures face their velocity, walkers step with the ground ({when})", url=f"?daynight=t2026-02-10T{hh}",
+           steps=[("js", f"import('./dev/motion.js').then(async (m) => {{ const F = []; for (const o of {views}) F.push(await m.frame(o)); window.__MO = F; }})"),
+                  ("until", "!!window.__MO", 180000)],
+           expect="((F) => { const mv = F.reduce((a, f) => a + f.moving, 0), wk = F.reduce((a, f) => a + f.walkers, 0), bad = F.flatMap((f) => f.bad);"
+                  f" return mv > {mv} && wk > {wk} && bad.length <= Math.max(2, mv * 0.003) && (console.log('motion2d', mv, wk, bad.length), true)"
+                  " || (console.log(JSON.stringify({ mv, wk, bad: bad.slice(0, 20) })), false); })(window.__MO)")
+      for when, hh, views, mv, wk in [
+          ("morning: traffic, boats, fields, buffalo", "07:30", "[{x: 4131, y: 1511, s: 3}, {x: 4131, y: 1511, s: 7}, {x: 4180, y: 1600, s: 4}, {x: 4250, y: 1700, s: 2.6}]", 3000, 40),
+          ("evening: strollers, parks, night markets", "19:30", "[{x: 4131, y: 1511, s: 5}, {x: 4131, y: 1511, s: 10}]", 2000, 1000)]],
+    dict(name="motion3d: role-play walkers and animals face their velocity; walk clip speed matches ground speed",
+         url="#game=hn", init="localStorage.setItem('vnciv-game', JSON.stringify({v: 1, char: {name: 'Lan', home: 'HN', look: '021050'}, stamps: {}, city: 'hn'}))",
+         steps=[("until", "window.__game && __game.world && document.querySelector('.gm-loading').hidden && __game.live.crowd && __game.live.crowd.members.size > 4", 60000), ("wait", 1500),
+                ("js", "window.dispatchEvent(new Event('blur'))"), ("wait", 300),  # (no drawn frames: the probe steps the scene at 30 fps itself)
+                ("js", "fetch('assets/game/chars/chars.json').then((r) => r.json()).then((m) => { window.__cm = m; const T = [], A = [], G = __game, eye = G.world.camera.position, c0 = (Date.now() / 1000) % 86400;"
+                       " for (let k = 0; k <= 120; k++) { const t = k / 30; G.world.tick(c0 + t); G.live.frame(1 / 30, c0 + t, eye);"
+                       " for (const h of G.live.crowd.members) T.push([h, t, h.x, h.z, h.ry, h.speed, h.ts, h.name, h.char, h.yaw]);"
+                       " for (const o of G.world.life().animals) if (o.pose) A.push([o, t, ...o.pose]); } window.__mt = { T, A }; })"),
+                ("until", "window.__mt", 20000),
+                ("save", "r", "(() => { const D = 180 / Math.PI, ad = (a, b) => Math.abs(((((b - a + Math.PI) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI)) - Math.PI) * D, by = new Map();"
+                              " for (const r of __mt.T) (by.get(r[0]) || by.set(r[0], []).get(r[0])).push(r);"
+                              " let mov = 0, bad = 0, tbad = 0, back = 0, worst = 0, sl = [];"
+                              " for (const rs of by.values()) for (let i = 0, j = 0; i < rs.length; i++) { while (j < rs.length && rs[j][1] - rs[i][1] < 0.3) j++; if (j >= rs.length) break;"
+                              "  const a = rs[i], b = rs[j], dt = b[1] - a[1], dx = b[2] - a[2], dz = b[3] - a[3], v = Math.hypot(dx, dz) / dt; if (v < 0.3) continue; mov++;"
+                              "  const hv = Math.atan2(dx, dz), d = ad(b[4], hv); worst = Math.max(worst, d); if (d > 30) bad++; if (ad(b[9], hv) > 20) tbad++; if (d > 90) back++;"
+                              "  const c = __cm.clips[b[7]]; if (c && c.speed && ad(b[4], b[9]) < 30) sl.push((b[6] * c.speed * __cm.characters[b[8]].scale) / v); }"
+                              " sl.sort((p, q) => p - q); const q = (f) => +(sl[Math.floor(f * (sl.length - 1))] || 0).toFixed(2);"
+                              " let am = 0, abad = 0; const ab = new Map(); for (const r of __mt.A) (ab.get(r[0]) || ab.set(r[0], []).get(r[0])).push(r);"
+                              " for (const rs of ab.values()) for (let i = 0, j = 0; i < rs.length; i++) { while (j < rs.length && rs[j][1] - rs[i][1] < 0.5) j++; if (j >= rs.length) break;"
+                              "  const a = rs[i], b = rs[j], dx = b[2] - a[2], dy = b[3] - a[3]; if (Math.hypot(dx, dy) / (b[1] - a[1]) < 0.1) continue; am++; if (ad(b[4], Math.atan2(dy, dx)) > 35) abad++; }"
+                              " return { members: by.size, mov, bad, back, worst: Math.round(worst), tbad, slide: [q(0.1), q(0.5), q(0.9)], animals: ab.size, am, abad }; })()"),
+                ("js", "__game.exit()"), ("wait", 800)],
+         expect="S.r.mov > 200 && S.r.tbad <= S.r.mov * 0.04 && S.r.bad <= S.r.mov * 0.04 && S.r.back <= S.r.mov * 0.01 && S.r.slide[0] > 0.9 && S.r.slide[2] < 1.1 && S.r.am > 50 && S.r.abad <= S.r.am * 0.02"
+                " && (console.log('motion3d', JSON.stringify(S.r)), true) || (console.log(JSON.stringify(S.r)), false)"),
     # --- panels ---
     dict(name="deep-linked province panel (phone) has the ethnic section", url="?lang=en#state=LCA", vp=(390, 844), phone=True,
          expect="!!document.querySelector('#city-panel .soc-ethnic') && /Kinh/.test(document.querySelector('#city-panel .soc-ethnic').innerText)"),
@@ -674,9 +745,11 @@ CHECKS = [
 
 def serve_if_needed():
     global BASE
-    try:
-        urllib.request.urlopen(BASE, timeout=2)
-        return
+    try:  # a server that answers is used only when it serves this checkout's web/ (another worktree's server on the
+        # same port tested the wrong code: a "failure" of a check that this tree passes)
+        if urllib.request.urlopen(BASE + "js/ext/index.js", timeout=5).read() == (WEB / "js/ext/index.js").read_bytes():
+            return
+        print("the server at", BASE, "serves another tree; serving this one")
     except OSError:
         pass
     BASE = slow_base()  # with nothing slowed it is a plain static server

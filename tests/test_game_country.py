@@ -170,7 +170,7 @@ class Manifest(unittest.TestCase):
         self.assertGreaterEqual(tr["rail"]["on_line_mean"], 0.95)
         self.assertGreaterEqual(tr["road"]["on_line_mean"], 0.9)
         legs = json.loads((ROOT / "web/data/game/travel.json").read_text())["legs"]
-        self.assertEqual(tr["rail"]["legs"], sum(l["mode"] == "rail" for l in legs))
+        self.assertEqual(tr["rail"]["legs"], sum(l["basis"] == "osm_track" for l in legs))  # (train legs chain those)
         self.assertEqual(tr["road"]["legs"], sum(l["mode"] == "road" for l in legs))
 
 

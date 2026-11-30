@@ -16,20 +16,15 @@ export const VARIANT_ASSET = { moto_tet: ["veh_moto_kumquat", "veh_moto_peach"] 
 // map-only variants beyond the role-play's tables (vehicles3 loads, by the sticker's variant)
 const V_MORE = { bagac: ["veh_bagac_furniture", "veh_bagac"], courier: ["veh_courier", "veh_courier", "veh_moto_boxes"] };
 
+import { PATTERN_NORTH, PATTERN_HIGH, R_MODELS } from "./kinds.js";
+export { patternVariant } from "./kinds.js";
+
 export const MOTO_M = 1.9; // m: the street unit of the vehicle sheets (a scooter's length)
 const P = (asset, paints) => ({ asset, unit: "m", paints });
 const V = (asset) => ({ asset, unit: "moto" });
 const B = (asset) => ({ asset, unit: "len" });
 const D = (asset, still = true) => ({ asset, unit: "dim", ...(still ? { still } : {}) });
 const SHIRT = { red: ["#b8322a", "#f2efe6"], blue: ["#2f6db5", "#2a2622"], white: ["#f2efe6", "#2a2622"] };
-
-// the highland market's dress by where the figure stands: the northern mountains (H'Mông, Dao Đỏ, Thái, Tày) or the
-// Central Highlands (Ê Đê, Gia Rai), split at 16° N (the Hải Vân line; no highland market of the north lies south of it)
-const PATTERN_NORTH = ["walker_hmong_f", "walker_dao_f", "walker_thai_f", "walker_tay_f", "walker_hmong_m", "walker_dao_m"];
-const PATTERN_HIGH = ["walker_ede_f", "walker_giarai_f"];
-/** The `pattern` sticker's variant for a figure at latitude lat (°N) with a 0..1 draw r. */
-export const patternVariant = (lat, r) => (lat >= 16 ? Math.floor(r * PATTERN_NORTH.length) % PATTERN_NORTH.length
-  : PATTERN_NORTH.length + (Math.floor(r * PATTERN_HIGH.length) % PATTERN_HIGH.length));
 
 /** sheet "main" (data/sprites.json, street/atlas.js), "v" (sprites-v), "r" (regions), "n" (sprites-n) → kind → model. */
 export const MODELS = {
@@ -50,12 +45,7 @@ export const MODELS = {
   },
   v: Object.fromEntries([...Object.entries(KIND_ASSET).map(([k, a]) => [k, /^boat_/.test(a) ? B(a) : /^veh_/.test(a) ? V(a) : P(a)]),
     ...Object.entries(VARIANT_ASSET).map(([k, a]) => [k, V(a)]), ...Object.entries(V_MORE).map(([k, a]) => [k, V(a)])]),
-  r: {
-    khmer: { asset: "khmer_vihara", unit: "h" }, cham: { asset: "cham_tower", unit: "h" },
-    stilt: { asset: ["house_stilt", "house_stilt_long"], unit: "h" }, rong: { asset: "house_rong", unit: "h" },
-    ruong: { asset: "house_ruong", unit: "h" }, phoco: { asset: ["house_phoco", "house_phoco_hn"], unit: "h" },
-    horse: P(["horse", "horse_rider"]), picker: P("picker_coffee"), steamer: P(["stall_steamer", "stall_banhmi"]),
-  },
+  r: R_MODELS,
   n: {
     mangrove: { asset: "mangrove_clump", unit: "h" }, tea: { asset: "tea_bush_row", unit: "h" }, coffee: { asset: "coffee_shrub", unit: "h" },
     sugarcane: { asset: "sugarcane_clump", unit: "h" }, banana: { asset: "banana_plant", unit: "h" }, landmark_tree: { asset: "banyan_landmark", unit: "h" },
@@ -117,3 +107,29 @@ export function metresPerUnit(m, size) {
 /** The sticker's heading (dx, dy in map space, y down; 0, 0 = facing the viewer) → the kit model's yaw (rad about
  *  three's +y; the models face +z, three's south). */
 export const yawOf = (dx, dy) => (!dx && !dy ? 0 : Math.atan2(-dy, dx) + Math.PI / 2);
+
+// --- motion cues: the kit models are rigid, so a figure's gait is shown by its body (core/util.js motion rules) ---------
+// t is the sticker call's clock: a walker's gait clock (s at WALK_V, advancing with the ground covered: its steps keep
+// pace with its feet; NaN = standing still), a two-frame pose's frame + 0.5 (plant / reap / graze / peck), a vehicle's
+// or boat's own time. → out [lift (model m), pitch (rad, + = nose down), roll (rad)].
+const TWO = /^veh_(scooter|underbone|sport|escooter|delivery|cargo|bicycle|xeom|ridehail|courier|rain_scooter|moto_)/;
+const TAU = 2 * Math.PI;
+export function cueOf(m, id, t, out = [0, 0, 0]) {
+  out[0] = out[1] = out[2] = 0;
+  if (t !== t) return out; // (standing, parked, moored still)
+  const a = m.asset;
+  if (id === "plant" || id === "reap") { out[1] = Math.floor(t) % 2 ? 0.45 : 0.25; return out; } // (bent to the work)
+  if (id === "buffalo_graze") { out[1] = Math.floor(t) % 2 ? 0 : 0.2; return out; } // (head down to the grass, up to chew)
+  if (id === "egret_stand") { out[1] = Math.floor(t) % 2 ? 0.35 : 0; return out; } // (a peck)
+  if (id === "egret") return out; // (in flight: the flight path is its motion)
+  if (m.unit === "m" || a === "horse_pack") { // a walker: two steps (a bob each) and one side-to-side sway per 1.4 m
+    const s = Math.sin(TAU * t);
+    out[0] = (/^walker_/.test(a) ? 0.06 : 0.03) * Math.abs(s); out[2] = 0.035 * s;
+    return out;
+  }
+  if (m.unit === "len") { out[0] = 0.12 * (1 + Math.sin(1.3 * t)); out[1] = 0.03 * Math.sin(0.9 * t + 1); out[2] = 0.06 * Math.sin(1.3 * t + 2); return out; } // (afloat)
+  if (/^cable_/.test(a)) { out[2] = 0.05 * Math.sin(1.1 * t); return out; } // (a cabin swings on its grip)
+  if (TWO.test(a)) { out[2] = 0.06 * Math.sin(0.9 * t) + 0.02 * Math.sin(2.3 * t); return out; } // (a rider's lean, balancing)
+  out[0] = 0.02 * Math.abs(Math.sin(2.1 * t)); out[1] = 0.012 * Math.sin(2.1 * t); // (a car's or bus's springs on the road)
+  return out;
+}

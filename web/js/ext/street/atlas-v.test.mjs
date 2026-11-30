@@ -46,7 +46,8 @@ assert.ok(rail.trains.length >= 8);
 for (let i = 1; i < rail.stations.length; i++) assert.ok(rail.stations[i].km > rail.stations[i - 1].km, "stations ordered");
 for (const tr of rail.trains) {
   const t0 = tr.stops[0][2], t1 = tr.stops[tr.stops.length - 1][1];
-  assert.ok(t1 - t0 > 20 * 60 && t1 - t0 < 50 * 60, `${tr.id} run ${(t1 - t0) / 60} h`);
+  const run = Math.abs(rail.stations[tr.stops[tr.stops.length - 1][0]].km - rail.stations[tr.stops[0][0]].km); // (SE17–SE22 end at Đà Nẵng)
+  assert.ok(run >= 700 && t1 - t0 > 8 * 60 && t1 - t0 < 50 * 60, `${tr.id} run ${run} km, ${(t1 - t0) / 60} h`);
   let prev = tr.dir === "S" ? -1 : 1e9;
   for (let m = t0; m <= t1; m += 5) {
     const k = trainKm(rail, tr, m);
@@ -55,7 +56,7 @@ for (const tr of rail.trains) {
     prev = k;
   }
   assert.equal(trainKm(rail, tr, t0 - 1), null);
-  const speed = 1726 / ((t1 - t0) / 60);
+  const speed = run / ((t1 - t0) / 60);
   assert.ok(speed > 35 && speed < 80, `${tr.id} mean ${speed} km/h`);
 }
 const now = trainsNow(rail, 12 * 60);

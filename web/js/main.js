@@ -1632,15 +1632,12 @@ async function main() {
   let lastTap = null; // {t, x, y}
   let pendingTap = 0;
 
-  let hoverFade = null; // the hovered hex's highlight fades in (state.hoverFade 0..1, render/map.js)
   function hover(mx, my) {
     const city = hitCity(mx, my);
     const cell = cellAt(mx, my);
     if (cell !== state.hoverCell) {
       state.hoverCell = cell;
-      hoverFade?.();
-      hoverFade = motion.tween({ from: 0, to: 1, ms: 140, ease: "out", onUpdate: (v) => { state.hoverFade = v; } });
-      requestDraw();
+      requestDraw(); // the hovered city's banner (render/banners.js)
     }
     const lh = city ? null : hitLayer(mx, my);
     let tip = null;

@@ -47,7 +47,6 @@ export function installSearchGroups(app) {
     for (const l of app.data.lenses?.lenses || []) add("Theme", l.id, t(l.name), () => app.setLens(l.id), { kw: l.description ? t(l.description) : "", icon: l.emoji || "" });
     // layers: one item per switch, saying what picking it does
     for (const x of app.ui.mapToggles?.() || []) {
-      if (x.id === "seasoncal") continue; // (a button that opens the Season calendar, not a layer)
       add("Layer", x.id, x.label, () => app.ui.setMapToggle(x.id, !x.on), { sub: x.on ? t("on · pick to turn off") : t("off · pick to turn on"), kw: "layer lop" });
     }
     for (const p of PRESETS) add("Preset", p.id, t(p.label), () => applyPreset(p.id), { sub: t("a set of map layers"), kw: "preset bo lop" });

@@ -35,7 +35,7 @@ class Party {
     ask.className = "gm-pask"; ask.setAttribute("role", "alertdialog"); ask.hidden = true;
     s.el.appendChild(ask);
   }
-  detach() { this.dead = true; this.leave(true); this.map?.remove(); this.ask?.remove(); }
+  detach() { this.dead = true; this.leave(true); this.map?.remove(); this.ask?.remove(); this.mark(null); }
 
   // --- hooks from mode.js ---------------------------------------------------------------------------------------
   /** "&pref=<shard>" when another member is in this scene (the room puts us in their shard if it has room). */
@@ -45,6 +45,35 @@ class Party {
   }
   /** The scene's room said welcome (its shard): tell the party where we are. */
   welcome(m) { this.shard = m.shard | 0; this.where(); }
+  /** C13 guide mode: the leader looked at a landmark (E): it becomes the group's next stop. */
+  pick(it) {
+    const st = this.state, s = this.s;
+    if (!this.guide || !st || st.lead !== st.you || it?.kind !== "landmark") return;
+    const i = s.C?.landmarks?.indexOf(it.data) ?? -1;
+    if (i < 0) return;
+    this.send({ t: "stop", i });
+    s.toast(`👥 ${t("Next stop for the group: {place}", { place: it.data.name })}`);
+  }
+  /** A stop from the leader: a marker over it (same scene) and a note. */
+  onStop(m) {
+    const s = this.s, who = this.member(m.by), l = m.scene === s.cityId ? s.C?.landmarks?.[m.i] : null;
+    if (!who || m.i < 0) { this.mark(null); return; }
+    if (!l) { s.toast(`👥 ${t("{name} (guide) set the next stop in {city}.", { name: who.name, city: s.cityName(m.scene) })}`); return; }
+    s.toast(`👥 ${t("{name} (guide): next stop {place}. Follow the golden beam.", { name: who.name, place: l.name })}`);
+    this.mark(l);
+  }
+  /** The beam over the group's stop (null: none); it goes when you reach it or the scene changes. */
+  async mark(l) {
+    const s = this.s;
+    clearInterval(this.markT);
+    if (this.beam) { this.beam.removeFromParent(); this.beam.geometry.dispose(); this.beam.material.dispose(); this.beam = null; }
+    if (!l || !s.world) return;
+    const T = await import("../../vendor/three/three.module.js"), w = s.world;
+    if (this.dead || s.world !== w) return;
+    const b = (this.beam = new T.Mesh(new T.CylinderGeometry(1.2, 1.2, 80, 12, 1, true), new T.MeshBasicMaterial({ color: "#f0c040", transparent: true, opacity: 0.35, depthWrite: false })));
+    b.position.set(l.x, w.ground(l.x, l.y) + 40, -l.y); w.scene.add(b);
+    this.markT = setInterval(() => { if (s.world !== w || Math.hypot(s.px - l.x, s.py - l.y) < 30) { if (s.world === w) s.toast(`👥 ${t("You reached the group's stop: {place}", { place: l.name })}`); this.mark(null); } }, 1000);
+  }
   /** The player starts a trip: as the leader, the others in this scene get the prompt. */
   trip(o) { if (this.state && this.state.lead === this.state.you && o?.leg?.id) this.send({ t: "trip", leg: o.leg.id }); }
 
@@ -61,6 +90,7 @@ class Party {
       try { m = JSON.parse(e.data); } catch { return; }
       if (m.t === "party") this.onState(m);
       else if (m.t === "trip") this.onTrip(m);
+      else if (m.t === "stop") this.onStop(m);
       else if (m.t === "emote") { const who = this.member(m.id); if (who && EMOTES[m.e]) s.toast(`👥 ${who.name}: ${EMOTES[m.e]}`); }
     };
     ws.onclose = () => {
@@ -142,10 +172,12 @@ class Party {
     const d = s.dialog(`<h2>👥 ${esc(t("Party"))}</h2>
       <p>${esc(t("Code"))}: <b class="gm-pcode">${esc(st.code)}</b> <button type="button" class="gm-btn" data-p="copy">${esc(t("Copy"))}</button></p>
       <p class="gm-muted">${esc(lead ? t("You lead: when you start a trip, members in the same city are asked to join it.") : t("When the leader starts a trip from your city, you are asked to join it."))}</p>
+      ${lead ? `<label class="gm-check"><input type="checkbox" data-p="guide"${this.guide ? " checked" : ""}> ${esc(t("Guide the group: each landmark you look at (E) becomes the next stop, shown to the others as a golden beam."))}</label>` : ""}
       <ul class="gm-pmem">${st.members.map((m, i) => `<li><span class="gm-pdot" style="background:${COLORS[i % 4]}"></span><b>${esc(m.name)}</b>${m.id === st.you ? ` (${esc(t("you"))})` : ""}${m.id === st.lead ? ` ⭐ ${esc(t("leader"))}` : ""} · ${esc(s.provinceName(m.home))}<br><span class="gm-muted">${m.scene ? esc(t("in {city}", { city: s.cityName(m.scene) })) : "…"}${m.shard ? ` · ${esc(t("room {n}", { n: m.shard + 1 }))}` : ""}</span></li>`).join("")}</ul>
       <div class="gm-emotes" role="group" aria-label="${esc(t("Emotes to the party"))}">${EMOTES.map((e, i) => `<button type="button" class="gm-btn gm-emo" data-pe="${i}">${e}</button>`).join("")}</div>
       <div class="gm-row"><button type="button" class="gm-btn gm-warn" data-p="leave">${esc(t("Leave the party"))}</button>${close}</div>`, "[data-p=copy]");
     d.querySelector("[data-p=copy]").addEventListener("click", () => navigator.clipboard?.writeText(st.code).then(() => s.toast(t("Copied."))).catch(() => {}));
+    d.querySelector("[data-p=guide]")?.addEventListener("change", (e) => { this.guide = e.target.checked; if (!this.guide) this.send({ t: "stop", i: -1 }); });
     d.querySelector("[data-p=leave]").addEventListener("click", () => { this.dead = true; this.leave(false); s.closeDialog(); });
     d.querySelectorAll("[data-pe]").forEach((b) => b.addEventListener("click", () => { this.send({ t: "emote", e: +b.dataset.pe }); s.toast(`👥 ${EMOTES[+b.dataset.pe]}`); }));
   }

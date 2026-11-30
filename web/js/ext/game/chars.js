@@ -27,6 +27,7 @@ import { GLTFLoader } from "../../vendor/three/addons/loaders/GLTFLoader.js";
 import { clone as cloneSkinned } from "../../vendor/three/addons/utils/SkeletonUtils.js";
 import { mergeGeometries } from "../../vendor/three/addons/utils/BufferGeometryUtils.js";
 import { gunzip } from "../../app/worldbin.js";
+import { angDiff, turnTo } from "../../core/util.js";
 
 let env = null; // {fetch, base}
 const E = () => (env ??= { fetch: (...a) => fetch(...a), base: document.baseURI });
@@ -331,12 +332,22 @@ export function clipFor(id, name) {
   return s?.alias?.[name] || name;
 }
 
+/** m/s (reference size): the walk → run switch. A brisk walk to here (the player's 2.5 m/s walks: 3D-4; walk clip
+ * 1.4 m/s → ≤ 2.3 ×, the stride still reads as a walk), a run above. */
+export const WALK_MAX = 3.2;
 /** idle / walk / run for a speed in m/s (the character's scale applied) and the timeScale that keeps feet planted. */
-export function gaitClip(id, speed) {
-  const s = L.m.characters[id], v = Math.abs(speed) / s.scale;
-  const base = v < 0.15 ? "idle" : v < 2.3 ? "walk" : "run", name = clipFor(id, base), c = L.m.clips[name];
-  return { name, timeScale: c.speed ? Math.min(3, Math.max(0.4, v / c.speed)) : 1 };
+export const gaitClip = (id, speed) => gaitOf(L.m, id, speed);
+/** Pure (chars.json m): the clip plays exactly at the ground speed, timeScale = v / clip speed (no floor: a clip faster
+ *  than the ground slides the feet), capped at GAIT_MAX where a walk would blur (walk below WALK_MAX 3.2 m/s: ≤ 2.3 × for the
+ *  adults' walk; the elders' slow walk reaches 3.3 × only past 2.2 m/s, which no walker of the scenes does). */
+export const GAIT_MAX = 3.5;
+export function gaitOf(m, id, speed) {
+  const s = m.characters[id], v = Math.abs(speed) / s.scale;
+  const base = v < 0.15 ? "idle" : v < WALK_MAX ? "walk" : "run", name = s.alias?.[base] || base, c = m.clips[name];
+  return { name, timeScale: c.speed ? Math.min(GAIT_MAX, v / c.speed) : 1 };
 }
+/** rad/s: how fast a crowd member turns to a new heading (a walker turning back on its sidewalk turns, never snaps). */
+export const TURN_RATE = 9;
 
 const BUILD = [0.93, 1, 1.07]; // logic.js LOOK.build: slim, medium, broad (width only: the stride stays true)
 
@@ -864,8 +875,11 @@ export class Crowd {
     for (const h of this.members) {
       const s = L.m.characters[h.char];
       let name, ts = 1;
+      // the figure turns toward its heading at TURN_RATE; while turned away from where it goes the stride shortens
+      // (cos of the gap, nothing past 90°): it never walks backwards or sideways
+      h.ry = h.ry === undefined ? h.yaw : turnTo(h.ry, h.yaw, TURN_RATE * dt);
       if (h.clip) name = clipFor(h.char, h.clip);
-      else ({ name, timeScale: ts } = gaitClip(h.char, h.speed));
+      else ({ name, timeScale: ts } = gaitClip(h.char, h.speed * Math.max(0, Math.cos(angDiff(h.ry, h.yaw)))));
       const c = L.m.clips[name];
       if (name !== h.name) h.name = name;
       h.ts = ts;
@@ -889,14 +903,14 @@ export class Crowd {
         if (!h.c) { h.c = this.pool.get(h.char)?.pop() || new Character(h.char, {}); h.c.paints(...h.paints, h.skin); h.c.name = null; fresh = true; }
         const c = h.c;
         if (!c.object.parent) this.parent.add(c.object);
-        c.object.position.set(h.x, h.y, h.z); c.object.rotation.set(0, h.yaw, 0);
+        c.object.position.set(h.x, h.y, h.z); c.object.rotation.set(0, h.ry, 0);
         c.face(h.d < (this.o.faceR ?? 6));
         const a = c.play(h.name, fresh ? 0 : 0.25);
         a.timeScale = h.ts;
         if (fresh) a.time = h.phase * a.getClip().duration;
         c.update(dt);
         this.live++;
-      } else if (h.d < farR && h.d > this.o.lod2R && this.imp && this.imp.add(h.char, h.x, h.y, h.z, h.yaw, Math.min(1, (farR - h.d) / (farR * 0.1)),
+      } else if (h.d < farR && h.d > this.o.lod2R && this.imp && this.imp.add(h.char, h.x, h.y, h.z, h.ry, Math.min(1, (farR - h.d) / (farR * 0.1)),
         L.m.clips[h.name].speed ? Math.floor(h.phase * IFR) % IFR : IFR, h.paints[0], h.paints[1], h.skin, eye)) {
         this.impostors++;
       } else if (h.d < farR) {
@@ -904,7 +918,7 @@ export class Crowd {
         const c = L.m.clips[h.name], k = c.speed ? Math.floor(h.phase * fr) % fr : 0;
         const b = this.batch(h.char, h.name, k, c.speed ? (k / fr) * c.duration : 0, lod);
         const f = Math.min(1, (farR - h.d) / (farR * 0.1)) * h.s;
-        _m.compose(_v.set(h.x, h.y, h.z), _q.setFromAxisAngle(_up, h.yaw), _s.set(f, f, f));
+        _m.compose(_v.set(h.x, h.y, h.z), _q.setFromAxisAngle(_up, h.ry), _s.set(f, f, f));
         b.mesh.setMatrixAt(b.n, _m);
         b.geo.attributes.paintA.setXYZ(b.n, ...hex3(h.paints[0])); b.geo.attributes.paintB.setXYZ(b.n, ...hex3(h.paints[1]));
         b.geo.attributes.paintC.setXYZ(b.n, ...hex3(h.skin));

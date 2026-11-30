@@ -54,9 +54,10 @@ assert.equal(secs.at(-1).items.find((x) => x.id === "palette").value, "hc");
   for (const id of ANALYSIS) if (id !== "h3-theme") mk(id);
   assert.equal(M.preset(), "lively", "the default state is the Lively preset");
   assert.equal(reg.layers.get(), null, "the default writes no layers=");
-  assert.equal(s["now-aq"], true); assert.equal(s.relics, false); assert.equal(s["communes-density"], false);
+  assert.equal(s.traffic, true); assert.equal(s["now-aq"], false, "the live feeds start off (the Lúc này chip)"); assert.equal(s.relics, false); assert.equal(s["communes-density"], false);
   M.applyPreset("everything");
-  assert.ok(M.list().every((x) => x.on || ["analysis", "display"].includes(x.tier) || x.id === "military"), "Everything turns on every layer");
+  assert.ok(M.list().every((x) => x.on || ["analysis", "display", "live"].includes(x.tier) || x.id === "military"), "Everything turns on every layer");
+  assert.ok(M.list().filter((x) => x.tier === "live").every((x) => !x.on), "no preset turns a live feed on");
   assert.equal(M.preset(), "everything");
   M.applyPreset("clean");
   assert.deepEqual(M.list().filter((x) => x.on && x.tier !== "display" && x.id !== "military").map((x) => x.item).filter((v, k, a) => a.indexOf(v) === k).sort(),
@@ -68,10 +69,11 @@ assert.equal(secs.at(-1).items.find((x) => x.id === "palette").value, "hc");
   assert.ok(s.relics && s.heritage && s.peaks && s.reserves && !s.roads, "an old id turns its whole item on");
   assert.equal(reg.layers.get().split(",").sort().join(), "nature,relics", "only item ids are written");
   const its = M.items();
-  assert.ok(its.filter((x) => x.tier !== "analysis").length <= 40, "at most 40 items");
+  assert.ok(M.sections().flatMap((g) => g.items).length <= 40, "at most 40 items in the panel");
+  assert.ok(!M.sections().some((g) => g.items.some((x) => its.find((i) => i.id === x.id)?.tier === "live")), "live feeds are not panel rows");
   assert.ok(M.list().every((x) => TIERS.includes(x.tier)), "every switch has a tier");
   assert.ok(!M.sections().some((g) => g.items.some((x) => ANALYSIS.includes(x.id))), "data overlays are themes, not layer rows");
   assert.ok(THEMES_ON_MAP.every((x) => ANALYSIS.includes(x.toggle)));
-  assert.equal(M.count().total, its.filter((x) => !["analysis", "display"].includes(x.tier)).length);
+  assert.equal(M.count().total, its.filter((x) => !["analysis", "display", "live"].includes(x.tier)).length);
 }
 console.log("api.test.mjs ok");

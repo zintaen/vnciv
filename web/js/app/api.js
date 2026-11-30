@@ -735,7 +735,7 @@ export function createMapToggles({ hash, onChange }) {
     .sort((a, b) => (itemById.has(a.id) ? ITEMS.indexOf(a) : 1e6) - (itemById.has(b.id) ? ITEMS.indexOf(b) : 1e6));
   const itemOf = (id) => itemById.get(id) || itemOfMember.get(id) || toggles.get(id)?.item || null;
   const toItem = (id) => itemOf(id)?.id ?? id;
-  const isLayer = (it) => it.tier !== "analysis" && it.tier !== "display";
+  const isLayer = (it) => it.tier !== "analysis" && it.tier !== "display" && it.tier !== "live";
 
   // URL: layers=a,b (the items that are on) while anything differs from its default; "none" = every layer off.
   const registered = (id) => [...toggles.values()].some((t) => t.item.id === id);
@@ -796,10 +796,11 @@ export function createMapToggles({ hash, onChange }) {
       options: Array.isArray(options) && options.length ? options.map((o) => ({ value: String(o.value), label: String(o.label ?? o.value) })) : null };
     t.def = def === undefined ? isOn(t) : !!def;
     if (!t.keep) t.def = rank(t.tier) <= rank("lively"); // the default state is the Lively preset
-    else if (t.tier === "analysis") t.def = false;
+    else if (t.tier === "analysis" || t.tier === "live") t.def = false; // (the live feeds start off: Lúc này turns them on)
+    const again = toggles.has(t.id); // (re-registered for a new label: a feed now loading keeps the state it was given)
     toggles.set(t.id, t);
     if (wanted && t.hash) setOn(t, wanted.has(it.id));
-    else if (!wanted && t.hash && !t.options && isOn(t) !== t.def) setOn(t, t.def);
+    else if (!again && !wanted && t.hash && !t.options && isOn(t) !== t.def) setOn(t, t.def);
     onChange?.();
     render();
     return () => {

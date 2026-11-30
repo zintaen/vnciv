@@ -1004,30 +1004,44 @@ first (true consumes it), then the `"mapclick"` handlers, then the default (sele
 **Map toggles and items (owner, 2026-11-30: full consolidation).** `app.ui.addMapToggle({id, label, icon, get() → bool,
 set(on), title?, default?, group?, tier?, hash?, preset?, options?, action?, nature?, natureNote?}) → remove()`: an
 extension registers its own switches (internal ids, unchanged); the reader sees **items** (web/js/app/mapitems.js
-`ITEMS`, 40 of them), one switch each that drives all its members, under "Hiện trên bản đồ / Show on map" in the **Bản
+`ITEMS`: 39 panel items and 4 live feeds), one switch each that drives all its members, under "Hiện trên bản đồ / Show on map" in the **Bản
 đồ / Map panel** (ui/lenses.js), the one dock button "🗺 Bản đồ: <current theme> ▾" that also holds "Chủ đề số liệu /
 Data themes". Four sections, each a collapsible group (open by default; the user's choice in localStorage
-`vnciv.mapGroups`): "Đang diễn ra / Happening now" (Thời tiết, Không khí, Thiên tai, Giao thông, Tàu thuyền, Con người,
-Động vật, Lễ hội hôm nay), "Nơi chốn / Places to see" (Địa danh, Kỳ quan, Di tích, Tôn giáo, Chợ, Lễ hội, Làng nghề, Ẩm
-thực vùng miền, Kiến trúc vùng miền, Thiên nhiên, Mùa vụ & cây trồng, Đô thị), "Hạ tầng / Infrastructure" (Đường bộ,
-Đường sắt, Sông ngòi & kênh rạch, Cầu lớn, Cảng & sân bay, Cửa khẩu, Năng lượng, Khu công nghiệp, Bệnh viện, Đại học &
-cao đẳng, Hải đăng, Ranh giới xã, Quân sự) and "Hiển thị / Display" (Hiệu ứng, Hiệu ứng sống động, Âm thanh môi
-trường, Ngày – đêm, Màu tỉnh, Bảng màu, Biểu tượng hướng dẫn viên). An item's row shows the weakest provenance badge of
+`vnciv.mapGroups`): "Đang diễn ra / Happening now" (Giao thông, Tàu thuyền, Con người, Động vật, Lễ hội hôm nay),
+"Nơi chốn / Places to see" (Địa danh, Kỳ quan, Di tích, Tôn giáo, Chợ, Lễ hội, Làng nghề, Ẩm thực vùng miền, Kiến trúc
+vùng miền, Thiên nhiên, Mùa vụ, Cây trồng & cảnh sắc theo mùa, Đô thị), "Hạ tầng / Infrastructure" (Đường bộ, Đường sắt,
+Sông ngòi & kênh rạch, Luồng vận tải, Cầu lớn, Cảng & sân bay, Cửa khẩu, Năng lượng, Khu công nghiệp, Bệnh viện, Đại học
+& cao đẳng, Hải đăng, Ranh giới xã, Quân sự) and "Hiển thị / Display" (Hiệu ứng, Hiệu ứng sống động, Âm thanh môi
+trường, Ngày – đêm, Màu tỉnh, Bảng màu, Biểu tượng hướng dẫn viên). **Live feeds** (tier `live`, section `LIVE_TOP`,
+owner 2026-11-30 round 2): Nhiệt độ & gió (`weather-figures`, `wind`, `lightning`), Không khí lúc này (trạm đo)
+(`now-aq`), Bão & động đất (`now-storms`, `now-quakes`), Cháy rừng nhìn từ vệ tinh (`nature-fires`): never panel rows,
+search rows or preset members, off by default; their one opener is the "Lúc này" chip (ext/now, below). An item's row shows the weakest provenance badge of
 its members and lists them in its tooltip ("Gồm: …"); the filter box matches item labels, member labels and section
 names. **No new switches:** a new kind of thing (an OSM tag, a catalog archetype) joins an item through
 `DOMAIN_ITEMS` (catalog `domain` or `domain.class` → item; tests/test_mapia.py fails on a class without one). A switch
 the table does not list is its own item (in Hạ tầng, or Hiển thị for group `display`) and must declare `tier`
 (tools/regress.py fails on one that does not).
 `tier` (per item; members inherit it): the lowest preset that turns it on, `clean` ⊂ `lively` ⊂ `everything`;
-`analysis` = a data overlay shown as a theme (below), never a layer row; `display` = a setting. Military (`KEEP`), the
-Display settings, data overlays, `preset: false` and action rows are never touched by a preset.
+`analysis` = a data overlay shown as a theme (below), never a layer row; `display` = a setting; `live` = a live feed
+(the "Lúc này" chip). Military (`KEEP`), the Display settings, data overlays, live feeds, `preset: false` and action
+rows are never touched by a preset.
 **Presets** (app/api.js `PRESETS`, derived from the tiers; no hand-written lists): "Gọn / Clean" = Địa danh,
-Kỳ quan, Đường bộ, Đường sắt, Sông ngòi; "Sinh động / Lively" = Clean + all of Đang diễn ra + Ẩm thực, Kiến trúc, Mùa
-vụ, Đô thị; "Toàn cảnh / Everything" = every layer item. **The default state (no `layers=`) is Lively**: a switch's
-default is its tier's (an extension's `default` counts only for settings), so `app.ui.mapPreset()` is "lively" on first
-load. The effects (sea and clouds, trees, kitchen smoke, mist, canopy, flood water, night sky, Tết fireworks, living
-tiles) are one Display item, "Hiệu ứng sống động" (on by default; presets do not list them); Effects (`motion`) still
-stops every animation.
+Kỳ quan, Đường bộ, Đường sắt, Sông ngòi; "Sinh động / Lively" (life only: no data numbers, arrows, warning dots or dense
+dashed routes) = Clean + Giao thông, Tàu thuyền, Con người, Động vật, Ẩm thực, Kiến trúc, Mùa vụ (the month's rice stage
+as a soft tint: `ext/living/seasons.js RICE_A`), Đô thị; "Toàn cảnh / Everything" = every layer item (adds Lễ hội hôm
+nay, Cây trồng & cảnh sắc theo mùa with the crop icons, Luồng vận tải with the road, river, port and ferry dashes, and
+all of Nơi chốn and Hạ tầng). **The default state (no `layers=`) is Lively**: a switch's default is its tier's (an
+extension's `default` counts only for settings), so `app.ui.mapPreset()` is "lively" on first load. The effects (sea,
+clouds and rain (`weather`), the regions' seasonal weather, trees, kitchen smoke, mist, canopy, flood water, night sky,
+Tết fireworks, living tiles) are one Display item, "Hiệu ứng sống động" (on by default; presets do not list them);
+Effects (`motion`) still stops every animation.
+**Map detail** (`app.state.mapDetail`, main.js, from the layers that are on, military aside): 0 with Clean's only, 1
+once a Lively item is on, 2 once an Everything one is. City banners (render/banners.js) show the name (0), the name and
+the population (1), every figure: growth, the yield row, the specialty, the city-type tab (2); the selected city always
+shows every figure. The 29 seats of former provinces merged into a province of another name (`state.bannerNameOnly`,
+tests/test_g3_ux.py) show their name only, with no "(tỉnh cũ)": the map is the 34-province frame (the old names stay in
+search and the province panel). Wildlife migration routes (dashed) are drawn at 2, else only while one of their
+animals is pointed at.
 **Links.** The hash key `layers` lists the items that are on (`#layers=roads,rail,military`, `layers=none`), written
 only while some switch differs from its default; an old id (a member's: `relics`, `peaks`, `resources`) turns its
 whole item on, and only item ids are written; `nature-quakes` (removed) is dropped; ids whose switches have not
@@ -1036,12 +1050,18 @@ preferences).
 **API.** `app.ui.setMapToggle(id, on)` switches one member from code (an advisor's "show forts", a journey step; an item
 id switches the item); `app.ui.setMapItem(id, on)` a whole item; `app.ui.mapToggles()` → `[{id, label, on, item, tier}]`
 (members); `app.ui.mapItems()` → `[{id, label, on, tier, top, members, …}]`; `app.ui.applyPreset(id)`;
-`app.ui.mapPreset()` → the preset the switches match or null ("Tuỳ chỉnh / Custom"). `options: [{value, label}]` makes
+`app.ui.mapPreset()` → the preset the switches match or null ("Tuỳ chỉnh / Custom"); `app.ui.onMapToggles(fn)` →
+unsubscribe (fn on any switch or list change). A switch registered again under the same id (a new label while its feed
+loads) keeps its state. `options: [{value, label}]` makes
 a radio row (the palette), `action: true` a button row that opens a panel (never in the hash, never counted).
+**Themes and live feeds, one opener each.** Air quality and weather exist both as yearly statistics and as live feeds:
+the themes are named as the statistic (pipeline/build/indicators.py RENAME: "PM2.5 trung bình năm" `pm25`, "Nhiệt độ
+trung bình năm" `temperature`, "Lượng mưa trung bình năm" `rainfall` (1981–2010 averages), "PM2.5 theo tháng (mô hình vệ
+tinh)" `pm25_monthly`), the live ones ("Không khí lúc này (trạm đo)", "Nhiệt độ & gió") are only the "Lúc này" chip's.
 **Data overlays as themes.** `THEMES_ON_MAP` (mapitems.js): commune density and DTTS communes (Dân cư), the detailed
 grid's population density (Dân cư) and its built-up, buildings, roads (Đất đai) and services (Đời sống) colourings,
 night lights from space 2024 (Kinh tế), fishing effort (Nông nghiệp & thuỷ sản), greenness (Đất đai), sea level rise and
-monthly PM2.5 (Môi trường) are tiles in their Data themes group: picking one turns the province colouring off and its
+PM2.5 by month (Môi trường) are tiles in their Data themes group: picking one turns the province colouring off and its
 switch on (one theme at a time; picking a lens turns it off). Each states its resolution (commune, H3 hexagons, a
 0.05–0.25° grid, the map hex), its year and source in the legend, and follows the freshness rule (a data year more than
 `freshness.max_age_years` old is not offered: the detailed grid's built-up share, GHSL 2020, is hidden today).
@@ -1371,8 +1391,9 @@ Each lives in `web/js/ext/<name>/`, adds its toggles with `app.ui.addMapToggle` 
   Vietnam's calendar day; Tết from living.json) and `soon` (today is from 30 days before Tết to 7 after), and the
   library lists the current one first; a chapter's data files load when it opens. The old links `story=split&cmp=…`
   and `story=pair&pp=A,B` open the data hub's tabs (`app.analysis.legacy`) and are rewritten as `an=`.
-- **atmos**: weather from the NOAA GFS model (public domain), switch `weather`, ON by default (in the Lively and
-  Everything presets). The browser fetches one file, `https://lvnzcwjxreamelewdwql.supabase.co/storage/v1/object/public/vnciv-weather/now.json`
+- **atmos**: weather from the NOAA GFS model (public domain). Switch `weather` (clouds and rain; a member of Display →
+  Hiệu ứng sống động, ON by default) and the live feeds `weather-figures` (temperatures and wind arrows), `wind`,
+  `lightning` (the "Lúc này" chip, OFF by default); the file loads when any of them is on. The browser fetches one file, `https://lvnzcwjxreamelewdwql.supabase.co/storage/v1/object/public/vnciv-weather/now.json`
   (CSP `connect-src` allows that origin; HTTP-cached 10 min), made every 3 hours by `.github/workflows/weather.yml` →
   `pipeline/live/gfs.py` (NOMADS grib filter, newest cycle, the forecast hour nearest now; decoded with pygrib, pinned in
   `gfs.py.lock`) → `pipeline/live/upload.py` → Edge Function `vnciv-weather-upload` (bearer token `VNCIV_WEATHER_TOKEN`,
@@ -1385,19 +1406,25 @@ Each lives in `web/js/ext/<name>/`, adds its toggles with `app.ui.addMapToggle` 
   a soft haze only where cloud cover ≥ 60 % (one saturating mask at alpha 0.22, 0.10 at night), rain streaks only at
   ≥ 0.5 mm/h (`rainLevel`), wind arrows and temperatures only from hex radius 5 px, thinned to one per ≥ 90 px, over
   Vietnam's land and the sea within ~1° of it; hover (tap at sea on phones) shows a point's values; over land at
-  national zoom the hex's own tooltip wins. The badge carries
-  the key (clouds ≥ 60 %, rain ≥ 0.5 mm/h). The clock, this badge and the `now` badge sit in one column, `#conditions`
+  national zoom the hex's own tooltip wins (point values only with `weather-figures` on). The status (MÔ HÌNH / CŨ, the
+  valid time, the key: clouds ≥ 60 %, rain ≥ 0.5 mm/h, and the source) is a row of the "Lúc này" chip's details
+  (`#now-slot`), not a chip of its own. The clock, the "Lúc này" chip and the alert sit in one row, `#conditions`
   (css/style.css), so they never overlap; phones: a row of pills. No file or offline:
   the switch reads "(không khả dụng / unavailable)", nothing drawn, no error. Synthesized ambient sound (WebAudio, off
   by default, never in the hash).
 - **now** ("Việt Nam lúc này / Vietnam right now", `ext/now/`, group `now`, all OFF by default, fetched on first
-  switch-on): `now-aq` ← `vnciv-weather/aq.json` (OpenAQ v3 PM2.5 stations in Vietnam, ≤ 6 h old, only licences that
+  switch-on; storms.json and quakes.json also ~1.5 s after start for the alerts): the **"Lúc này" chip** (`.now-badge`,
+  `data-opens="now"`, always shown, the count of live feeds on) is the one home of the live feeds: its details list the
+  tier-`live` items as switches (`.now-t[data-item]`, `app.ui.setMapItem`), each feed's count, update time and source,
+  and the weather's status row. `now-aq` ← `vnciv-weather/aq.json` (OpenAQ v3 PM2.5 stations in Vietnam, ≤ 6 h old, only licences that
   allow commercial use and redistribution; the `OPENAQ_API_KEY` secret is used by the workflow only), `now-quakes` ←
   `quakes.json` (USGS ComCat, M 2.5+, 30 days, 7.5–24° N 101.5–118° E), `now-storms` ← `storms.json` (JMA / RSMC Tokyo
   `bosai/typhoon/data/targetTc.json` + each `TCxxxx/forecast.json`: analysed and forecast centres). Each file is
   `{schema: 1, generated, source, url, rule, events | stations | storms}` (`pipeline/live/now.py`). Marks are drawn by a
   motion item that never requests frames (z 96: above the night shade, under the banners); hover via a static layer
-  (z 99) that draws nothing. A badge lists each layer's count, update time and source.
+  (z 99) that draws nothing. **Severe events show in every preset with their switch off**: an active storm (fresh
+  storms.json) and an earthquake of M ≥ `SEVERE_MAG` (5) in the last `SEVERE_H` (48) hours get their mark and the alert
+  chip below.
 - **hexlife** (Living tiles / Ô sống động, `ext/hexlife/`, switch in `display`, not in the hash): mouse hover lifts the
   hex and stirs its trees, paddy or water (that hex only, its neighbours stay still; ~1.4 s). A click or tap on a province
   not open yet only selects it; inside the open province (the "mapclick" handler then consumes the click, so a tap
@@ -1501,7 +1528,7 @@ Each lives in `web/js/ext/<name>/`, adds its toggles with `app.ui.addMapToggle` 
 
 ## Phase H, lively2 (wind, night sky, street life, lightning, storm alert, time-lapse)
 
-- **Wind flow** (`ext/atmos/wind.js`, switch `wind`, group weather, ON, `preset: false`; drawn only with `weather` on):
+- **Wind flow** (`ext/atmos/wind.js`, switch `wind`, a live feed: the "Lúc này" chip, OFF by default):
   particles advected by now.json's 10 m `u`/`v`, bilinear from the 0.5° grid (`geo.js windAt`), resampled once onto a
   20 km map grid turned by the projection (`windField`, `sampleField`; tested in geo.test.mjs). Each particle keeps a
   ring of its last 8 positions in world units; a frame moves them and strokes the trails in 14 batched paths (age ×
@@ -1510,14 +1537,15 @@ Each lives in `web/js/ext/<name>/`, adds its toggles with `app.ui.addMapToggle` 
   `atmos-wind` z 89, frame cap 30 fps, still while `idle`. Still state (Effects off / reduced motion): short static
   streamlines from a jittered 46 px seed grid, drawn into the cached weather layer. (A first version faded an
   offscreen canvas and blitted it full screen: that blit cost ~⅓ of the frame rate on a 4×-throttled phone.)
-- **Lightning** (switch `lightning`, group weather, ON, `preset: false`): GFS points with `rain` ≥ `LIGHTNING_MM`
+- **Lightning** (switch `lightning`, a live feed: the "Lúc này" chip, OFF by default): GFS points with `rain` ≥ `LIGHTNING_MM`
   (10 mm/h, past the AMS "heavy rain" line of 7.6 mm/h; the file has no CAPE). Each flashes on a hashed 6–16 s cycle
   (a third skipped), a ~0.3 s double flicker: a glow, plus a small forked bolt from hex radius 5 px. Motion item
   `atmos-lightning` z 92 that asks for no frames (it draws on the rain streaks' frames). Still: a ⚡ glyph per point,
   one per ~48 px. Illustrative and model-based (toggle title, tooltip, badge key).
-- **Active-storm alert** (ext/now): storms.json is read once ~1.5 s after start (the layer stays off). While it lists a
-  storm, a chip leads `#conditions`: "Bão đang hoạt động: <name>", "Bay tới" (switches `now-storms` on, `fitBounds`
-  around the storm and its forecast track) and ✕ (sessionStorage `vnciv-storm-alert` = the storm ids). Empty list,
+- **Severe-event alert** (ext/now): storms.json and quakes.json are read once ~1.5 s after start (the switches stay
+  off). While a storm is tracked, or after an earthquake of M ≥ 5 in the last 48 h, a chip leads `#conditions`: "Bão
+  đang hoạt động: <name>" / "Động đất mạnh M <mag>: <place>", "Bay tới" (switches that feed on, `fitBounds` around the
+  events and a storm's forecast track) and ✕ (sessionStorage `vnciv-storm-alert` = the event ids). Nothing severe,
   missing file or offline: no chip. `app.now.alert`.
 - **sky** (`ext/sky/`, switch `sky` in `display`, ON, not in the hash): while day–night is on and it is night at the view
   centre, the moon at its real phase and position for Vietnam time. `moon.js`: Meeus ch. 49 new moons (Hồ Ngọc Đức's

@@ -3,7 +3,6 @@ export default {
   "Vietnam right now": "Việt Nam lúc này",
   "Right now": "Lúc này",
   "{n} live sources": "{n} nguồn trực tiếp",
-  "Air quality (PM2.5)": "Chất lượng không khí (PM2.5)",
   "Earthquakes (30 days)": "Động đất (30 ngày)",
   "Tropical storms now": "Bão nhiệt đới hiện tại",
   "{layer} (unavailable)": "{layer} (không khả dụng)",

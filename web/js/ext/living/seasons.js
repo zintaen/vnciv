@@ -36,11 +36,14 @@ export function createSeasons(app, L, getMonth) {
     }
     ctx.globalAlpha = 1;
   }
+  // the rice stage is a soft tint of the paddies (owner, 2026-11-30: Sinh động shows the season as a subtle tint, not a
+  // checker of gold): the alpha of the "color" blend over hexes mostly (≥ 60 %) and partly in cropland
+  const RICE_A = [0.18, 0.28];
   function drawRice(ctx, vp, w, o) {
     const st = stageOf(getMonth());
     ctx.globalCompositeOperation = "color";
     if (w.smoothBase) {
-      smoothFill(ctx, w, o, "rice", riceKey, (k) => { const [r, band] = k.split("|"), c = STAGE_COLOR[st[r]]; return c ? [c, band === "1" ? 0.62 : 0.4] : null; });
+      smoothFill(ctx, w, o, "rice", riceKey, (k) => { const [r, band] = k.split("|"), c = STAGE_COLOR[st[r]]; return c ? [c, RICE_A[+band]] : null; });
       ctx.globalCompositeOperation = "source-over";
       return;
     }
@@ -56,7 +59,7 @@ export function createSeasons(app, L, getMonth) {
           any = true;
         }
         if (!any) continue;
-        ctx.globalAlpha = band ? 0.62 : 0.4;
+        ctx.globalAlpha = RICE_A[band];
         ctx.fillStyle = STAGE_COLOR[stage];
         ctx.fill();
       }

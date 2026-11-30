@@ -35,11 +35,11 @@ export default {
   "Quiet sound synthesised in the browser: surf near the coast, wind over the mountains, a city hum when zoomed into a city, mixed by what is on screen. Off with Effects off or when the tab is hidden.":
     "Âm thanh nhỏ, tổng hợp ngay trong trình duyệt: sóng biển gần bờ, gió trên núi, tiếng ồn phố thị khi phóng to vào thành phố, pha trộn theo những gì đang hiện trên màn hình. Tắt khi tắt Hiệu ứng hoặc khi thẻ bị ẩn.",
   "Wind flow": "Gió",
-  "Moving trails that follow the 10 m wind of the NOAA GFS model (model data, not observations): their direction and relative speed are the model's, their pace on screen is illustrative. Short still streamlines with Effects off. Shown with the weather layer.":
-    "Những vệt chuyển động theo gió ở độ cao 10 m của mô hình GFS (NOAA) (dữ liệu mô hình, không phải quan trắc): hướng và tốc độ tương đối là của mô hình, nhịp chuyển động trên màn hình chỉ mang tính minh họa. Khi tắt Hiệu ứng, hiện các đường dòng ngắn đứng yên. Hiện cùng lớp thời tiết.",
+  "Moving trails that follow the 10 m wind of the NOAA GFS model (model data, not observations): their direction and relative speed are the model's, their pace on screen is illustrative. Short still streamlines with Effects off.":
+    "Những vệt chuyển động theo gió ở độ cao 10 m của mô hình GFS (NOAA) (dữ liệu mô hình, không phải quan trắc): hướng và tốc độ tương đối là của mô hình, nhịp chuyển động trên màn hình chỉ mang tính minh họa. Khi tắt Hiệu ứng, hiện các đường dòng ngắn đứng yên.",
   "Lightning": "Sét",
-  "Brief flashes where the GFS model rains heavily ({mm} mm/h or more; the file has the total rain rate only, no convective rain or storm-energy (CAPE) field). Model-based and illustrative: not lightning observations. Shown with the weather layer.":
-    "Những chớp sáng ngắn ở nơi mô hình GFS cho mưa lớn (từ {mm} mm/giờ trở lên; tệp chỉ có tổng cường độ mưa, không có trường mưa đối lưu hay năng lượng đối lưu CAPE). Dựa trên mô hình và mang tính minh họa: không phải số liệu quan trắc sét. Hiện cùng lớp thời tiết.",
+  "Brief flashes where the GFS model rains heavily ({mm} mm/h or more; the file has the total rain rate only, no convective rain or storm-energy (CAPE) field). Model-based and illustrative: not lightning observations.":
+    "Những chớp sáng ngắn ở nơi mô hình GFS cho mưa lớn (từ {mm} mm/giờ trở lên; tệp chỉ có tổng cường độ mưa, không có trường mưa đối lưu hay năng lượng đối lưu CAPE). Dựa trên mô hình và mang tính minh họa: không phải số liệu quan trắc sét.",
   "Heavy rain in the model ({mm} mm/h or more), the kind a thunderstorm gives. The flashes are illustrative.":
     "Mô hình cho mưa lớn (từ {mm} mm/giờ trở lên), cỡ mưa của một cơn dông. Các chớp sáng chỉ mang tính minh họa.",
   "wind flow (model wind, illustrative pace)": "gió (theo mô hình, nhịp minh họa)",

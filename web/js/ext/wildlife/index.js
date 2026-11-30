@@ -228,6 +228,7 @@ export function install(app) {
     ctx.globalAlpha = 1;
   }
 
+  let hovMig = null; // the migration whose animal the pointer is on (its route shows)
   function drawMigrations(ctx, v, f) {
     const icon = Math.max(18, iconPx(Rpx) * (Rpx < MID_RPX ? 1.15 : 0.95)), S = icon * px;
     const pad = S * 2;
@@ -236,7 +237,8 @@ export function install(app) {
       const mm = g.m, dir = g.phase === "north" || g.phase === "leave" ? -1 : 1, col = ROUTE_COL[mm.id] || "#ffffff";
       for (const L of g.paths) {
         if (!L.len) continue;
-        routeLine(ctx, L, col, mm.id === "ca_linh" ? 0.35 : 0.55, dir, v);
+        // (the dashed route: in Toàn cảnh, or while one of its animals is pointed at; main.js state.mapDetail)
+        if ((app.state?.mapDetail ?? 2) >= 2 || hovMig === g) routeLine(ctx, L, col, mm.id === "ca_linh" ? 0.35 : 0.55, dir, v);
         // moving animals: one every ~170 css px of route (at most 60 per route), drawn only in view
         const spacing = Math.max(170 * px / Math.max(0.3, g.lv), L.len / 60) * (f.lowPower ? 1.6 : 1);
         const speed = (mm.id === "ca_linh" ? 14 : mm.id === "turtles" ? 10 : 34) * px; // css px per second
@@ -302,7 +304,9 @@ export function install(app) {
     hit(x, y) {
       let best = -1, bd = Infinity;
       for (let k = 0; k < nh; k++) { const d = (x - hx[k]) ** 2 + (y - hy[k]) ** 2; if (d < hr[k] * hr[k] && d < bd) { bd = d; best = k; } }
-      return best < 0 ? null : hitObj[best];
+      const o = best < 0 ? null : hitObj[best], g = o?.kind === "migration" ? o.g : null;
+      if (g !== hovMig) { hovMig = g; app.requestDraw(); }
+      return o;
     },
     tooltip(o) {
       if (o.kind === "migration") return `<b>${esc(nameOf(o.g.m))}</b><br><span class="muted">${esc(phaseText(o.g))}</span><br>${esc(t("Click: migration card"))}`;

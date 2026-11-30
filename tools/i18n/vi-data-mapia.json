@@ -26,5 +26,8 @@
  "UNESCO World Heritage": "Di sản thế giới UNESCO",
  "World Heritage sites": "Di sản thế giới",
  "UNESCO World Heritage sites in each province, from web/data/wonders.json (9 sites, the World Heritage list as of 2025 via Wikidata). A site counts once, in the province of its map point.": "Số di sản thế giới UNESCO ở mỗi tỉnh, từ web/data/wonders.json (9 di sản, Danh sách Di sản thế giới tính đến 2025 qua Wikidata). Mỗi di sản được tính một lần, ở tỉnh có điểm đánh dấu của nó.",
- "A site that spans several provinces (Yên Tử – Vĩnh Nghiêm – Côn Sơn, Kiếp Bạc) counts only where its point lies.": "Di sản trải trên nhiều tỉnh (Yên Tử – Vĩnh Nghiêm – Côn Sơn, Kiếp Bạc) chỉ được tính ở tỉnh có điểm đánh dấu của nó."
+ "A site that spans several provinces (Yên Tử – Vĩnh Nghiêm – Côn Sơn, Kiếp Bạc) counts only where its point lies.": "Di sản trải trên nhiều tỉnh (Yên Tử – Vĩnh Nghiêm – Côn Sơn, Kiếp Bạc) chỉ được tính ở tỉnh có điểm đánh dấu của nó.",
+ "PM2.5, annual average": "PM2.5 trung bình năm",
+ "Average annual temperature": "Nhiệt độ trung bình năm",
+ "Average annual rainfall": "Lượng mưa trung bình năm"
 }

@@ -1,5 +1,5 @@
 """Phase G3 (UX coherence): the Esc layer stack and the Display settings rules (web/js/app/api.test.mjs), and the
-former-province seat rule behind the "(tỉnh cũ)" banner tag."""
+former-province seat rule behind the name-only banners (no "(tỉnh cũ)" on the 34-province map)."""
 import json
 import shutil
 import subprocess

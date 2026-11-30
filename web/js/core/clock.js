@@ -189,6 +189,8 @@ export function loadClockDocs({ base = "data/", fetch: f = globalThis.fetch, now
   }
   return docs;
 }
+/** Wind (km/h, GFS 10 m) from which small boats stay in harbour (Beaufort 6, a strong breeze; both views, core/life). */
+export const WINDY_KMH = 39;
 /** Rain intensity 0 … 1 from mm/h (an illustrative ramp: 0.2 mm/h drizzle starts it, 8 mm/h is a downpour). */
 export const rainLevel = (mm) => Math.max(0, Math.min(1, ((mm ?? 0) - 0.2) / 7.8));
 

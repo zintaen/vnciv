@@ -14,7 +14,7 @@
 // Every hour window, group size and share here is ILLUSTRATIVE (a typical day, not a survey): both views label the
 // figures so. The days come from data (lunar calendar computed by core/moon, seasons.json festivals), the weather from
 // GFS (stale = neutral), the places from OpenStreetMap.
-import { vnParts, solarToLunar, festivalsOn, rainLevel } from "./clock.js";
+import { vnParts, solarToLunar, festivalsOn, rainLevel, WINDY_KMH } from "./clock.js";
 import { hashStr, rng } from "./util.js";
 import { ACTS, ACT } from "./entities.js";
 export { ACTS, ACT };
@@ -38,7 +38,8 @@ export function dayOf(ms, seasons = null) {
 }
 
 // --- the weather -----------------------------------------------------------------------------------------------------------
-export const HOT_C = 33, COLD_C = 18, WINDY_KMH = 39; // (39 km/h: Beaufort 6, a strong breeze: small boats stay in)
+export const HOT_C = 33, COLD_C = 18;
+export { WINDY_KMH };
 /** w: {t °C, mm, ws km/h} (core/clock freshWeather) or null (stale: the neutral state) →
  *  {rain 0..1, raincoat (share in rain gear), umbrella (share), hot, cold, windy, wet (sheen)}. */
 export function moodOf(w) {

@@ -16,7 +16,8 @@
 Sizes are of the source (comments included): the deployed build is minified, so the wire is smaller; a budget that
 fails here is still a real increase. world.bin and lenses_index.json are packed into a temporary folder (they are
 gitignored; CI packs them before the build). To see the numbers: python3 tests/test_payload_budget.py
-When a budget fails: make the payload smaller (lazy-load, split, trim), or raise the budget in the same commit with the
+When a budget fails: make the payload smaller (lazy-load, split, trim), or raise the budget (here for the global caps, in
+the feature's web/js/ext/<name>/manifest.json "budget" for its own) in the same commit with the
 reason in its message.
 """
 import gzip
@@ -38,20 +39,19 @@ RAW = {".woff2", ".webp", ".png", ".jpg", ".ktx2", ".gz", ".basis", ".wasm", ".g
 # --- budgets (kB, gzip). The numbers of 2026-11-29 in the comments; headroom ~10 %. --------------------------------
 FIRST_PAINT = 730  # 661 (62 modules + index.html, 3 stylesheets, 1 font + 6 data files)
 STARTUP_EXT = 750  # 679 (2026-11-30, present: the year bar, fast-forward and boundaries modules gone, timeline.json no longer fetched at install; was 770 for 698–770)
-FEATURE_DEFAULT = 60  # any ext/<name> not listed below (today all but these are 0-9 kB)
-FEATURE = {
-    "game": 1320,  # 1317 (2026-12-01, osmfull: core/rules.js thingProbe and the per-set street checks +1.4 kB, geom.js roof shares and building parts +0.3, place.js infer spacing +0.2, the camera arm over the roofs +0.5; lazy, the mode only); 1305 (2026-11-30, real3: cover.js 2.5 kB lazy chunk, ground.js PBR layers +3 kB, assets.js leaf cards + wind +2 kB, squid lamps; lazy, the mode only); 1289 (2026-11-30, batch C: + C14 street detail planning in 3D, ground3d's surface, its own raise to 1290; + art's shop signs, AC units and laundry, world/clutter.js 3.6 kB, built with the scene; lazy, not at startup); 1274 after playlife + feel + motion + divlife (life3d a lazy chunk); 1153: three.js (three.module.js + three.core.js), world.js, the mode and its parts
-    "advisors": 90,  # 78
-    "twofive": 700,  # 635: three.js and the kit loader (assets.js, 459) once a role-play square is in view at street zoom;
-    #   the role-play's world modules (world.js and its parts, the city loader) only when zooming on into the 3D street (A1)
-}
-# Lazy chunks: code a feature fetches only on a rare action, never when it opens. Each is counted on its own (what it adds
-# to its feature), not in the feature's payload; the feature's walk stops at it.
-LAZY_CHUNKS = {
-    "js/ext/game/life/interior.js": 30,  # 7 (playlife C10: the rooms and their controller, fetched at the first door)
-    "js/ext/game/drive/cruise.js": 10,  # 3 (G5d: the road-leg cruise, fetched only when a leg is driven on a vehicle)
-    "js/ext/game/life3d.js": 22,  # 16 (divlife: life at places, with core/life and core/entities; fetched with the scene's data, not with the mode)
-}
+FEATURE_DEFAULT = 60  # any ext/<name> whose manifest names no budget (today all but a few are 0-9 kB)
+# Per feature: its own web/js/ext/<name>/manifest.json "budget" (kB gzip, with its notes): feature (its lazy payload),
+# chunks (lazy chunks: code fetched only on a rare action, counted apart from the feature, the walk stops at them),
+# lazy (lazy chunks loaded on demand after first use, each under LAZY_CHUNK below), files (its data files), assets (game
+# files over LAZY_FILE), steady_models / steady_levels / people (the role-play's phases). A new feature adds its manifest;
+# this file holds only the global caps.
+sys.path.insert(0, str(ROOT / "tools"))
+from regen import manifests  # noqa: E402
+
+BUDGET = {name: m.get("budget", {}) for name, m in manifests().items()}
+FEATURE = {name: b["feature"] for name, b in BUDGET.items() if "feature" in b}
+LAZY_CHUNKS = {k: v for b in BUDGET.values() for k, v in b.get("chunks", {}).items()}
+GAME = BUDGET["game"]
 # The role-play mode (2026-11-30, worst scene × device in the comments). Owner's rule: quality stays, load smart: the
 # first frame waits only for what it draws; the rest streams after it by proximity and need (docs/DATA_CONTRACTS.md
 # "Game asset streaming").
@@ -61,20 +61,8 @@ ROLEPLAY_FIRST_ENTRY = 3780  # 3,029 (hn desktop): the game feature, the scene's
 EAGER_FILE = 200  # 152: any game file fetched before the first frame (in `first`)
 LAZY_FILE = 450  # 405: any other game file: streamed after the first frame, on approach or never (a tier-A model, a LATE
 #   or culture pack, a coarser level, a character, the face tier)
-LAZY_FILE_X = {  # documented exceptions
-    "assets/game/vehicles2.glb.gz": 550,  # 483: nothing loads it yet (vehicles_v.js not wired into the world); split it
-    #   by model, as tools/kit_split.py does the landmarks, when it is
-    "assets/game/basis/basis_transcoder.wasm": 560,  # 515: fetched only by a page whose CSP allows WebAssembly (not ours:
-    #   world/materials.js then takes the WebP twins); the KTX2 path for embeds that allow it
-}
-STEADY_MODELS = 1600  # 1,471 (hcm desktop): per scene, the kit models a camera standing at the worst spot has fetched
-#   (base packs + the tier-A models at the levels it draws), was 1.3 MB of core + whole scene packs at LOD0 in
-#   assets.test.mjs (hn 1.66 MB, hcm 1.56 MB): +0.3 MB because the scenes now carry 30 tier-A models (lm-int)
-STEADY_LEVELS = 1200  # 1,121 (hn desktop): the coarser kit levels (L1–L3, all of them, as any can come into view):
-#   fetched per pack and level when an instance first falls in that band, after the first frame; they replace nothing
-#   (the finer level draws until they land) and buy frame time on the GPU
-PEOPLE = 3300  # 3,074 (desktop): every character's LOD0 + hair (the crowd streams them on approach) + the face tier
-#   (was 2,200 for 12 characters; owner 2026-11-30 "không cần giới hạn dung lượng" while per-user loading stays lazy: 21 characters for variety, each LOD0 streamed per character on approach; eager and first-entry caps unchanged)
+LAZY_FILE_X = {k: v for b in BUDGET.values() for k, v in b.get("assets", {}).items()}  # documented exceptions (manifests)
+STEADY_MODELS, STEADY_LEVELS, PEOPLE = GAME["steady_models"], GAME["steady_levels"], GAME["people"]  # (ext/game/manifest.json)
 TOTAL = 29000  # 26,195 (2026-11-30, present: -683 kB of history data: timeline.json 347 → indicators.json 31, forest_loss 131, storm_tracks 101, history 58, borders_history 26, merger 2, living_built; was 30,000 at 26,878); 25,818 (divassets: +2.3 MB of lazy kit packs and their LOD levels for the varied map and role-play life,
 #   the old sticker sheets -1.9 MB; owner 2026-11-30: totals may rise, per-user loading stays lazy). Was 22,500 (20,723): every data file and game file a curious visitor could pull (lens/*.json included). Raised
 #   from 7,000 (11,089 by then, over it): the count now takes every game file, not only the top-level packs (the LOD
@@ -85,14 +73,10 @@ FILE_DEFAULT = 200  # any served data file not listed below
 LENS_FILE = 25  # each data/lens/<id>.json, fetched when its lens is picked (largest 14 kB gz, 331 kB raw)
 LENS_INDEX = 15  # lenses_index.json, in the first paint (9 kB gz). lenses.json itself (17 MB raw, 303 kB gz) is never served
 RAW_MAX = 20 * 1024  # kB: no served file near Cloudflare Workers' 25 MiB static-asset cap
-FILE = {
-    "communes.json": 510,  # 456
-    "game/dn.json": 380,  # 345
-    "game/hn.json": 380,  # 345
+FILE = {  # the shell's files; a feature's own are in its manifest ("files")
     "world.json": 310,  # 276 (only when world.bin fails)
     "world.bin": 210,  # 190
-    "poi.json": 210,  # 188
-    "game/hcm.json": 210,  # 188
+    **{k: v for b in BUDGET.values() for k, v in b.get("files", {}).items()},
 }
 
 def wire(p):
@@ -106,11 +90,7 @@ DYNAMIC = re.compile(r"""import\(\s*["'](\.[^"']+)["']\s*\)""")
 
 
 # lazy chunks: loaded on demand inside a feature, after its first use (counted apart, LAZY_CHUNK, not in the feature)
-LAZY = {"js/ext/game/detail/draw.js": "C14 street detail: when the player nears the scene square's edge",
-        "js/ext/game/world/signs.js": "street-name plates and QCVN 41 signs: once the scene is built",
-        "js/ext/game/countrylife.js": "divworld regional country life and sea vessels (planning): once the player walks on the country layer",
-        "js/ext/game/countrydraw.js": "divworld regional country life and sea vessels (drawing): with countrylife.js",
-        "js/ext/game/detail/tiles.js": "the street tiles' reader for the 2D atlas's street things (people/life2d.js street): at street zoom"}
+LAZY = {k: v for b in BUDGET.values() for k, v in b.get("lazy", {}).items()}
 LAZY_CHUNK = 40  # kB each: its own modules + those of the worker it starts not already fetched (detail/: 14 kB; the
 #   built worker bundle, tools/build.py, is 34 kB gzipped with its share of three.core, measured 2026-11-30)
 

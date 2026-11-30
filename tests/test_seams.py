@@ -106,5 +106,24 @@ class RegressSeam(unittest.TestCase):
         self.assertIn("window.__app", got[-1]["expect"])
 
 
+class BudgetSeam(unittest.TestCase):
+    def test_feature_budgets_live_in_manifests(self):
+        sys.path.insert(0, str(ROOT / "tests"))
+        import test_payload_budget as pb  # (the payload itself is measured lazily: importing is cheap)
+        src = (ROOT / "tests/test_payload_budget.py").read_text()
+        for name, m in regen.manifests().items():
+            b = m.get("budget", {})
+            if "feature" in b:
+                self.assertEqual(pb.FEATURE[name], b["feature"])
+                self.assertNotIn(f'"{name}":', src, f"{name}'s budget belongs in its manifest only")
+            for f in b.get("files", {}):
+                self.assertNotIn(f'"{f}"', src)
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "fixture").mkdir()
+            (Path(tmp) / "fixture/index.js").write_text("")
+            (Path(tmp) / "fixture/manifest.json").write_text(json.dumps({"order": 1, "budget": {"feature": 12, "files": {"fixture.json": 30}}}))
+            self.assertEqual(regen.manifests(Path(tmp))["fixture"]["budget"]["feature"], 12)
+
+
 if __name__ == "__main__":
     unittest.main()

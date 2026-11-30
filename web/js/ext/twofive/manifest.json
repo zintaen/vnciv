@@ -1,1 +1,7 @@
-{"order": 240}
+{
+ "order": 240,
+ "budget": {
+  "feature": 700,
+  "note": "635: three.js and the kit loader (assets.js, 459) once a role-play square is in view at street zoom; the role-play's world modules (world.js and its parts, the city loader) only when zooming on into the 3D street (A1)"
+ }
+}

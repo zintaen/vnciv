@@ -1,1 +1,8 @@
-{"order": 60}
+{
+ "order": 60,
+ "budget": {
+  "files": {
+   "communes.json": 510
+  }
+ }
+}

@@ -45,5 +45,26 @@ class ExtSeam(unittest.TestCase):
                 regen.ext_list(ext)
 
 
+class I18nSeam(unittest.TestCase):
+    def test_new_dictionary_is_one_file(self):
+        gen = load(ROOT / "tools/i18n/gen.py", "gen")
+        with tempfile.TemporaryDirectory() as tmp:
+            js = Path(tmp) / "js"
+            i18n = js / "i18n"
+            (js / "ext/x").mkdir(parents=True)
+            i18n.mkdir()
+            shutil.copy(ROOT / "web/js/i18n/vi-core.js", i18n)
+            for f in ("vi-data.js", "vi-data-more.js", "vi-shell.js", "vi-fixture.js", "vi-fixture-lazy.js"):
+                (i18n / f).write_text("export default {};\n")
+            (js / "ext/x/layer.js").write_text('import "../../i18n/vi-fixture-lazy.js";\n')
+            more, lazy = gen.aggregate(i18n)
+            self.assertIn("vi-fixture", more)
+            self.assertNotIn("vi-shell", more, "a first-screen dictionary stays in vi-core.js")
+            self.assertEqual(lazy, ["vi-fixture-lazy"])
+            self.assertIn('"vi-fixture": fixtureDict', (i18n / "vi-more.js").read_text())
+            self.assertIn('"vi-fixture-lazy": fixtureLazyDict', (i18n / "vi.js").read_text())
+            self.assertNotIn("fixture-lazy", (i18n / "vi-more.js").read_text())
+
+
 if __name__ == "__main__":
     unittest.main()

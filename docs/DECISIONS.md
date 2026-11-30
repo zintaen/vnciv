@@ -5,6 +5,7 @@ that supersedes them.
 
 | Date | Decision | Why | Consequences |
 |---|---|---|---|
+| 2026-11-30 | The atlas shows the present: the year bar, yearly series, history events and replays, historical boundaries, the fast-forward and the history journeys are removed (archived in git, tag `archive/history-2026-11`) | Focus 2D and 3D on the latest data; the history paths cost payload and UI | Lenses show their latest value; 🎬 keeps present-day journeys; old `year=`, `story=`, `journey=`, `borders=` links open the map at now; former.json stays for old commune names |
 | 2026-11-29 | Planning lives in `docs/` (README, ARCHITECTURE, ROADMAP, DECISIONS, CONTRIBUTING); no loose spec files | Specs in session scratch folders got lost; the repo is public | Phase specs fold into these docs; no personal data, transcripts or agent prompts in the repo |
 | 2026-11-29 | UI budget is a hard rule: top bar 4, phone row 5, no new floating panels, every feature names its home, contextual reveal, default clean | New features kept adding buttons and overlapping cards | Merges that add a button or panel are rejected; personal features go into one "📔 Sổ tay của tôi" |
 | 2026-11-29 | Cut grandparent mode, family migration route, day-by-day trip scoring | Low value for the cost | Not built |

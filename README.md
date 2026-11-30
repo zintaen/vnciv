@@ -16,7 +16,7 @@
 vnciv is a browser atlas of the **real** Vietnam with two ways in:
 
 - **The 2D atlas**: an illustrated map drawn on the real boundaries (the 34 provinces of 2025 and their 3,321 communes and
-  wards), with themes, layers, a timeline and stories. Every number traces back to a public source.
+  wards), with themes, layers and journeys, showing the present (the latest data). Every number traces back to a public source.
 - **Nhập vai (role-play)**: a self-guided 3D trip across Vietnam: walk or ride through scenes built from the same open
   data, travel between them, meet generated locals and learn about the places on the way.
 
@@ -33,8 +33,8 @@ illustrated base on real boundaries, and a new data pipeline feeds it Vietnam's 
 |---|---|
 | **Themes** | 58 lenses (data themes: population, economy, labour, education, health, environment, ethnic groups, climate…) on provinces, former provinces and communes |
 | **Layers** | Roads, railways, ports, airports, power plants, relics and heritage, everyday places, wildlife, regional life, sea-level rise, a detailed H3 grid |
-| **Time** | Statistics by year, typhoons since 1980, the 2025 merger, forest loss, history events; replays of each |
-| **Stories** | Guided journeys (Hành trình) that end in the role-play mode, cinematic tours, a guide and search |
+| **Now** | The latest figure of every theme, live weather, air quality, quakes and storms, day–night, the lunar calendar and the season (Mùa nào đi đâu) |
+| **Journeys** | Present-day films over the map (Hành trình: a flight over Vietnam, the Mekong, the sea, the Central Highlands, the rice year, Tết) that end in the role-play mode, a guide and search |
 | **Living map** | Sea, rivers, clouds, traffic, day–night shading (illustrative; the **Effects** switch, or the system's reduced-motion setting, stills it) |
 | **Role-play** | 65 3D scenes, drivable roads, trips by road, rail, air and ferry, quests and stamps, optional account, co-op parties, a weekly province leaderboard |
 | **Share** | Every view is a link; share pictures, short videos and an `<iframe>` embed (**Thêm → Chia sẻ → Nhúng**, or `?embed=1`) |

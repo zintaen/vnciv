@@ -351,7 +351,7 @@ def build():
             "fishing_harbours": {"file": "flows.json", "key": "fishing", "count": len(flows["fishing"]),
                                  "sources": ["osm_fishing"]},
             "seaports": {"file": "flows.json", "key": "ports", "count": len(flows["ports"]), "sources": ["osm_ports", "qd804"]},
-            "province_fishery": {"file": "timeline.json", "keys": ["capture_fishery", "aquaculture_production",
+            "province_fishery": {"file": "indicators.json", "keys": ["capture_fishery", "aquaculture_production",
                                                                     "shrimp_aquaculture", "fishery_production"],
                                  "sources": ["nso_yearbook"]},
         },

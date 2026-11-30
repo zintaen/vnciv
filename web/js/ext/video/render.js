@@ -128,7 +128,7 @@ export async function renderVideo(app, plan, fmtId, { onProgress, signal } = {})
     try {
       const v = cam.view();
       const key = [cx, cy, s, idOf(app.shownLens?.()), idOf(w.colors), idOf(w.stateLines), idOf(w.stateLabels), idOf(w.bandColor),
-        st.lens?.id, st.band, st.showResources, st.selectedCity?.id, st.selectedState, idOf(st.resourceFilter), app.timeline?.year, layerSig()].join(",");
+        st.lens?.id, st.band, st.showResources, st.selectedCity?.id, st.selectedState, idOf(st.resourceFilter), layerSig()].join(",");
       if (key !== staticKey || ++staticAge >= STATIC_EVERY) {
         staticKey = key;
         staticAge = 0;
@@ -150,15 +150,7 @@ export async function renderVideo(app, plan, fmtId, { onProgress, signal } = {})
       drawOverlays(fx, cam, overlays, app, { dpr: k, zMax: 100 });
       M._draw?.(fx, cam, app, { dpr: k, zMax: 100 });
       fx.setTransform(k, 0, 0, k, 0, 0);
-      // the timeline's population per banner (main.js drawYearBanners), swapped in for this draw only
-      const swapped = [];
-      if (typeof app.bannerPopulation === "function") {
-        for (const c of app.data.cities) {
-          const p = app.bannerPopulation(c);
-          if (Number.isFinite(p) && p !== c.population) { swapped.push([c, c.population]); c.population = p; }
-        }
-      }
-      try { drawBanners(fx, cam, w, shot, app.data.nation?.yields ?? [], app.data.nation); } finally { for (const [c, p] of swapped) c.population = p; }
+      drawBanners(fx, cam, w, shot, app.data.nation?.yields ?? [], app.data.nation);
       drawOverlays(fx, cam, overlays, app, { dpr: k, zMin: 100 });
       M._draw?.(fx, cam, app, { dpr: k, zMin: 100 });
     } finally {

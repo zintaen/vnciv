@@ -115,7 +115,7 @@ class PCI2025(unittest.TestCase):
         v = [float(r["value"]) for r in self.rows]
         self.assertAlmostEqual(statistics.mean(v), 63.76, delta=0.01)  # the report's mean (Bảng 4.3)
 
-    def test_lens_and_timeline(self):
+    def test_lens_and_indicator(self):
         lens = next(l for l in load("lenses")["lenses"] if l["id"] == "pci")
         self.assertEqual((lens["level"], lens["year"], lens["source"]), ("34", "2025", "pci"))
         self.assertIn("computed by the atlas", lens["description"])
@@ -123,9 +123,10 @@ class PCI2025(unittest.TestCase):
         self.assertIn("p.138", lens["description"])
         vi = (ROOT / "tools" / "i18n" / "vi-data-fresh2.json").read_text()
         self.assertIn("Điểm tổng do atlas tự tính từ 9 chỉ số thành phần và trọng số VCCI công bố; VCCI không công bố điểm tổng PCI 2025", vi)
-        s = load("timeline")["series"]["pci"]
-        self.assertEqual(sorted({y for d in s["levels"]["63"].values() for y in d}), ["2022", "2024"])
-        self.assertEqual(len(s["levels"]["34"]), 34)
+        from pipeline.build.indicators import read_series
+        self.assertEqual(sorted({y for d in read_series()["pci"]["levels"]["63"].values() for y in d}), ["2022", "2024"])
+        s = load("indicators")["indicators"]["pci"]
+        self.assertEqual((s["frame"], s["year"], len(s["values"])), ("34", "2025", 34))
         self.assertIn("2025", s["note"])
         self.assertIn("computed", s["note"])
 

@@ -6,7 +6,7 @@ import { t, lang } from "../../i18n.js";
 import { esc } from "../../format.js";
 import * as net from "./net.js";
 
-const TOPICS = () => [["population", t("Population")], ["income", t("Income")], ["roads", t("Expressways")], ["history", t("History")]];
+const TOPICS = () => [["population", t("Population")], ["income", t("Income")], ["history", t("History")]];
 let on = null; // the Worker's answer to GET /api/ask: true / false (asked once per page)
 
 async function enabled() {

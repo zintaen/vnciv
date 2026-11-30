@@ -11,35 +11,9 @@ export default {
     "Mặt biển lấp lánh, sóng vỗ bờ, sông chảy và bóng mây trôi. Chỉ để minh họa: không phải thời tiết, dòng chảy hay dữ liệu thời gian thực. Tắt khi tắt Hiệu ứng hoặc khi bật giảm chuyển động.",
   // motion-history (ext/timeline/replay.js: storm, merger and forest-loss replays)
   "Play": "Phát",
-  "Follow the eye": "Bám theo mắt bão",
-  "Tropical depression (under 34 kt)": "Áp thấp nhiệt đới, dưới cấp 8 (dưới 34 kt)",
-  "Tropical storm (34–63 kt)": "Bão nhiệt đới, cấp 8–11 (34–63 kt)",
-  "Typhoon (64 kt or more)": "Từ cấp 12 (64 kt trở lên)",
-  "no estimate": "không có ước tính",
-  "wind: no estimate": "gió: không có ước tính",
-  "Hexes light up when the eye passes within 100 km at 34 kt or more (the lens's rule). Wind: the agency's estimate at each fix.":
-    "Các ô sáng lên khi mắt bão đi qua trong vòng 100 km với sức gió từ 34 kt (cấp 8) trở lên (cùng quy tắc với bản đồ chủ đề). Sức gió: ước tính của cơ quan khí tượng tại mỗi lần định vị.",
-  "Next storm ⏭": "Cơn bão tiếp theo ⏭",
-  "Speed ×{n}": "Tốc độ ×{n}",
   "Vietnam time (UTC+7)": "giờ Việt Nam (UTC+7)",
-  "Replay the track": "Phát lại đường đi của bão",
-  "Replay {name}": "Phát lại bão {name}",
-  "all storms of {year}": "tất cả các cơn bão năm {year}",
-  "Watch the merger": "Xem sáp nhập",
-  "1 July 2025: 63 provinces become 34": "1/7/2025: từ 63 tỉnh, thành còn 34",
-  "The 23 new provinces merge their former provinces one after another (in the order Resolution 202/2025/QH15 lists them, per Wikipedia); the 11 that stay as they were pulse once.":
-    "23 tỉnh, thành mới lần lượt hợp nhất các tỉnh cũ (theo thứ tự Nghị quyết 202/2025/QH15 liệt kê, theo Wikipedia); 11 tỉnh, thành giữ nguyên sáng lên một lần.",
-  "Skip ⏭": "Bỏ qua ⏭",
-  "{n} of {m} merged": "đã sáp nhập {n}/{m}",
   "Forest loss {a}–{b}": "Mất rừng {a}–{b}",
-  "Forest loss, {a}→{b}": "Mất rừng, {a}→{b}",
-  "Skip to {year} ⏭": "Đến năm {year} ⏭",
-  "{ha} ha lost": "mất {ha} ha",
-  "({pct} of the 2000 forest)": "({pct} diện tích rừng năm 2000)",
-  "Play the forest loss adding up year by year, {a}→{b}": "Xem diện tích rừng bị mất cộng dồn qua từng năm, {a}→{b}",
   // forest_loss.json note (shown in the forest replay; that file is not scanned by tools/i18n/gen.py)
-  "A relative indicator of trends, not an official statistic: the producers warn that Landsat sensors and the method changed over time (year-to-year steps can be artefacts) and that pixel counts are not definitive area estimates. Much loss in Vietnam is the harvest of plantations (acacia, rubber) that are replanted.":
-    "Chỉ số tương đối về xu hướng, không phải số liệu thống kê chính thức: nhóm tác giả lưu ý rằng cảm biến Landsat và phương pháp đã thay đổi theo thời gian (chênh lệch giữa các năm có thể là sai lệch kỹ thuật) và số điểm ảnh không phải là ước tính diện tích chính xác. Phần lớn diện tích rừng mất ở Việt Nam là do khai thác rừng trồng (keo, cao su) rồi trồng lại.",
   // motion-traffic (ext/traffic: planes, ships and trains)
   "Moving traffic": "Giao thông chuyển động",
   "Planes on the air routes, ships at the seaports and trains on the railways. Illustrative, not a flight schedule; air routes from Wikipedia's airport articles (2026). Ship and train frequency are illustrative too. Off with Effects off or reduced motion.":

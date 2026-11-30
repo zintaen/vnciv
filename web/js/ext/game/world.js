@@ -12,7 +12,7 @@ import {
 } from "../../vendor/three/three.module.js"; // named imports: the build keeps only what is used
 import { lodBands, lodFade, lodLevel } from "./look/lod.js";
 import { wear } from "./look/shade.js";
-import { buildings, polygons, ribbons, hex3, MAT, roadIndex, oldFabric, inside, heightGrid, zebras, zebraSpots } from "./geom.js";
+import { buildings, polygons, ribbons, hex3, MAT, roadIndex, oldFabric, inside, heightGrid, zebras, zebraSpots, markings, offsetRow, topOf } from "./geom.js";
 import { postChain } from "./post.js";
 import { createRain } from "./rain.js";
 import { deckLift, densify, hidden, footprint, LM_PREFETCH } from "./landmarks.js";
@@ -27,10 +27,13 @@ import { VSIZE, box, wheel, rider, vehicleGeo, CAR_PAINT, BIKE_PAINT, SHIRT, CON
 import { HAIR, shade, avatar, preview } from "./world/avatar.js";
 import { fitScene } from "./world/streets.js";
 import { furniture, frontProps, stalls as marketStalls, crowds, sidewalkWalkers, crossingWalkers, walkAt, separate, onZebra, boatPlan, scheduled, scheduledAt, vnMin, buffaloCrossings, stepCrosser, stepWalker, crossing, stepRound } from "./world/place.js";
-import { createSpace } from "../../core/space.js";
+import { createSpace, surfaceOf, PAVE, SIDEWALK, ROAD_W, lanesOn } from "../../core/space.js";
+import { streetClutter } from "./world/clutter.js";
 import { free, turnTo, WALK_V } from "../../core/util.js";
 import { vnParts, now as clockNow } from "../../core/clock.js";
 export { avatar, preview } from "./world/avatar.js";
+/** m a kit model is lifted so its lowest point (kit.json min y: tyres squashed a few cm under 0) stands on the surface. */
+const kitDy = (name) => Math.max(0, -(kitInfo(name)?.min?.[1] ?? 0));
 
 
 
@@ -134,6 +137,21 @@ export async function buildWorld(C, opts) {
   const lift = deckLift((C.lmRows || []).filter((r) => kitInfo(r.asset)), kitInfo); // (kit.json: no need for the model itself)
   if (lift && C.roads) C.roads = densify(C.roads, lift);
   const ground = lift ? (x, y) => ground0(x, y) + lift(x, y) : ground0;
+  // C14: off the square's own ground (half + 580 m: the country layer comes up there) the ground and the buildings are
+  // the stream's (setFar: the country layer's terrain, the street tiles' buildings), for the player and the traffic
+  let far = null;
+  const groundAll = (x, y) => (far?.ground && (Math.abs(x) > half + 580 || Math.abs(y) > half + 580) ? far.ground(x, y) ?? ground(x, y) : ground(x, y));
+  // the one surface every foot and wheel stands on (core/space.js surfaceOf): the street ribbons as drawn below
+  // (carriageway, kerb, sidewalk band on ground(), so on a raised bridge deck too), a park's lawn, else the base
+  // plane (0.3 m under the ground: the paving is drawn over it); off the square the street tiles' own (detail/draw.js
+  // surface), else the country layer's ground. Players, locals, the rigged crowd, sim / planned / parked vehicles,
+  // animals and the street furniture all ask this (tools/validate_world.mjs "feet" checks it against the ribbons).
+  let lawn = null; // (the parks' and islands' polygons as drawn below: geom.js topOf)
+  const surfIn = surfaceOf(C.roads || [], ground, { width: (r) => r.w ?? ROAD_W[r[0]], drawn: (c) => c <= 5, off: (x, y) => { const h = lawn ? lawn(x, y) : -Infinity; return h > -Infinity ? h - ground(x, y) : -0.3; } });
+  const surface = (x, y) => {
+    if (far && (Math.abs(x) > half || Math.abs(y) > half)) { const s = far.surface?.(x, y); if (s != null) return s; if (Math.abs(x) > half + 580 || Math.abs(y) > half + 580) return far.ground?.(x, y) ?? surfIn(x, y); }
+    return surfIn(x, y);
+  };
   const gpu = opts.gpu || null; // ?gpu=webgpu: three.js WebGPURenderer (gpu.js), else WebGL 2
   // G5d: a session keeps one WebGL renderer across scenes (opts.renderer): a new scene never re-creates the context
   const shared = !gpu && opts.renderer || null;
@@ -147,8 +165,8 @@ export async function buildWorld(C, opts) {
   const sky = new Color("#cfe0ea");
   scene.background = sky;
   // desktop sees past the scene to the G4 country terrain around it (hills, rice, forest) before the haze closes in
-  const FAR = phone ? 950 : 4200;
-  scene.fog = new Fog(sky, phone ? 160 : 220, FAR);
+  const FAR = phone ? 950 : 3000; // (the haze closes at 3 km: past it the country's trees and houses were 1.2 M triangles of sky colour)
+  scene.fog = new Fog(sky, phone ? 70 : 40, FAR); // (the haze of a Vietnamese city: about a third gone at 1 km)
   const camera = new PerspectiveCamera(50, 1, 0.5, FAR + 150); // nothing past the haze is drawn
   camera.layers.enableAll(); // 0 the scene, 1 the labels (the post chain draws them last)
   const hemi = new HemisphereLight("#dfeaff", "#b49a78", 1.2);
@@ -184,23 +202,24 @@ export async function buildWorld(C, opts) {
   const texUse = []; // [material, texture name, normal too] — filled in when the KTX2 files arrive
   const add = (g, m, recv = true) => { const x = new Mesh(g, m); x.receiveShadow = recv; scene.add(x); return x; };
   if (C.parks?.length) {
-    const pg = geo(polygons(C.parks, PARK, 0.05, ground)), col = pg.attributes.color, r0 = rng(5);
+    const pb = polygons(C.parks, PARK, 0.05, ground); lawn = topOf([pb]);
+    const pg = geo(pb), col = pg.attributes.color, r0 = rng(5);
     for (let i = 0; i < col.count; i++) { const k = 0.9 + r0() * 0.18; col.setXYZ(i, col.getX(i) * k, col.getY(i) * k, col.getZ(i) * k); }
     texUse.push([add(pg, flat(-1, {}, 0.45)).material, "grass", 1]);
   }
   if (C.water?.length) add(geo(polygons(C.water, WATER, 0.12, ground0)), Object.assign(wmat, { side: DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }), false);
-  if (C.land?.length) add(geo(polygons(C.land, GROUND, 0.16, ground0)), flat(-3));
+  if (C.land?.length) { const lb = polygons(C.land, GROUND, 0.16, ground0), lt = topOf([lb]), pt = lawn; lawn = (x, y) => Math.max(lt(x, y), pt ? pt(x, y) : -Infinity); add(geo(lb), flat(-3)); }
   if (C.reefs?.length) add(geo(polygons(C.reefs, "#8fd3c8", 0.14, ground0)), flat(-3, { transparent: true, opacity: 0.6 }), false);
   const riverRows = (C.rivers || []).filter((r) => r[0] > 0);
   if (riverRows.length) add(geo(ribbons(riverRows.map((r) => [Math.min(r[0], 400), ...r.slice(1)]), (w) => ({ w, c: WATER, lift: 0.11 }), ground0)), wmat, false);
   // streets: sidewalk band, kerb line, carriageway, markings (each a merged ribbon; later ones drawn on top)
   if (C.roads?.length) {
     const st = (c, row, f) => (ROAD[c] ? f({ ...ROAD[c], w: row.w ?? ROAD[c].w }, c) : null); // (row.w: the fitted width)
-    texUse.push([add(geo(ribbons(C.roads, (c, row) => st(c, row, (s) => (c >= 5 ? null : { w: s.w + (c <= 1 ? 7 : 4.5), c: WALK, lift: 0.14 })), ground)), flat(-2, {}, 0.6)).material, "paving", 1]);
-    add(geo(ribbons(C.roads, (c, row) => st(c, row, (s) => (c >= 5 ? null : { w: s.w + 0.7, c: KERB, lift: 0.16 })), ground)), flat(-3, {}, 0.45));
-    texUse.push([add(geo(ribbons(C.roads, (c, row) => st(c, row, (s) => ({ ...s, lift: 0.2 + (5 - c) * 0.004 })), ground)), flat(-4, {}, 0.45)).material, "asphalt", 1]);
+    texUse.push([add(geo(ribbons(C.roads, (c, row) => st(c, row, (s) => (c >= 5 ? null : { w: s.w + SIDEWALK(c), c: WALK, lift: PAVE.walk })), ground)), flat(-2, {}, 0.6)).material, "paving", 1]);
+    add(geo(ribbons(C.roads, (c, row) => st(c, row, (s) => (c >= 5 ? null : { w: s.w + 0.7, c: KERB, lift: PAVE.kerb })), ground)), flat(-3, {}, 0.45));
+    texUse.push([add(geo(ribbons(C.roads, (c, row) => st(c, row, (s) => ({ ...s, lift: PAVE.road(c) })), ground)), flat(-4, {}, 0.45)).material, "asphalt", 1]);
     add(geo(zebras(C.lines, zebraW, ground)), flat(-6)); // (on the scene rows: their junctions, at the row's narrowest fitted width)
-    add(geo(dashes(C.roads.filter((r) => r[0] <= 3), (c) => (c <= 1 ? { w: 0.25, c: "#f3d36b", dash: 4, gap: 0 } : { w: 0.18, c: "#f1efe6", dash: 3, gap: 4 }), ground)), flat(-6));
+    add(geo(markings(C.roads, (row) => lanesOn(C.edges?.get(row.src), row[0], row.w ?? ROAD_W[row[0]]), ground)), flat(-6)); // (lanes and one-way from the world core)
   }
   // a tier-A rail bridge model's deck (GLB extras "rail": [h, x0, y0, x1, y1…] from the row's x, y): rails and trains ride
   // on it, easing down to the ground over 40 m past its ends (Long Biên: the track leaves the deck at the station)
@@ -387,7 +406,7 @@ export async function buildWorld(C, opts) {
   const wet = (x, y) => wbox.some(([a, b, c, d, w]) => x >= a && x <= c && y >= b && y <= d && inside(w, x, y)) !== (sea && !(C.land || []).some((l) => inside(l, x, y)));
   const month = vnParts(clockNow()).m, redBang = month === 12 || month <= 2; // bàng leaves turn red in the cool months
   const leaf = ["#ffffff", "#e8f2d8", "#f4f8e0", "#dcebc8", "#fff3d8", "#eef6e4"];
-  const tmat = holed(new MeshLambertMaterial({ vertexColors: true })), lowTG = lowTrees();
+  const tmat = holed(new MeshLambertMaterial({ vertexColors: true }), "", true), lowTG = lowTrees();
   // the kit's trees (bàng, sao, dầu) in the tiles near the player, the lighter procedural ones farther (view() swaps them)
   const treeTiles = [], TREEK = ["tree_bang", "tree_sao", "tree_dau"];
   treeAt.forEach((all, k) => {
@@ -441,7 +460,9 @@ export async function buildWorld(C, opts) {
   // power poles with sagging wires (one side of secondary/tertiary/residential streets) and street lamps (main roads)
   // G1.6: the poles are the kit's concrete pole (two crossarms at 9.4 and 8.6 m, a transformer) near the player and a
   // matching cheap one farther; the wires hang from the crossarms' insulators (lateral offset, height, sag)
-  const poles = [], wires = [], lamps = [], WIRE = [[0.95, 9.55, 0.55], [-0.95, 9.55, 0.6], [0.75, 8.75, 0.75], [-0.75, 8.75, 0.8]];
+  const poles = [], wires = [], lamps = [], WIRE = [[0.95, 9.55, 0.55], [-0.95, 9.55, 0.6], [0.75, 8.75, 0.75], [-0.75, 8.75, 0.8],
+    // the telecom bundle under them (Hà Nội, Sài Gòn: a dozen cables per span, each its own sag)
+    [0.35, 7.9, 0.9], [0.4, 7.7, 1.15], [0.3, 7.6, 0.75], [0.45, 7.4, 1.3], [0.25, 7.3, 1.0], [0.5, 7.15, 1.45], [0.38, 6.9, 1.2], [-0.3, 7.5, 1.05]];
   let prev = null;
   for (const [x, y, hd] of F.poles) {
     poles.push([x, y, hd]);
@@ -456,6 +477,23 @@ export async function buildWorld(C, opts) {
       }
     }
     prev = [x, y, hd];
+  }
+  // service drops: from each pole a few cables sag to the nearest house fronts (the tangle of an old street), up to
+  // four per pole within 22 m, bucketed in 25 m cells
+  const fr = new Map(), cell = (x, y) => `${Math.floor(x / 25)},${Math.floor(y / 25)}`;
+  for (const o of bgeo.kit) { const mx = (o.ax + o.bx) / 2, my = (o.ay + o.by) / 2, k = cell(mx, my); (fr.get(k) || fr.set(k, []).get(k)).push([mx, my, o.g, o.h]); }
+  for (const [x, y] of F.poles) {
+    const cx = Math.floor(x / 25), cy = Math.floor(y / 25), near = [];
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const f of fr.get(`${cx + i},${cy + j}`) || []) { const d = Math.hypot(f[0] - x, f[1] - y); if (d < 22 && d > 2) near.push([d, f]); }
+    near.sort((a, b) => a[0] - b[0]);
+    const g0 = ground(x, y);
+    near.slice(0, 4).forEach(([d, [fx, fy, fg, fh]], i) => {
+      const h0 = g0 + 7.1 + (i % 3) * 0.3, h1 = fg + Math.min(fh - 0.4, 5.2 + (i % 2) * 0.8), sag = 0.25 + d * 0.035;
+      for (let k = 0; k < 4; k++) {
+        const f0 = k / 4, f1 = (k + 1) / 4, z = (f) => h0 + (h1 - h0) * f - sag * 4 * f * (1 - f);
+        wires.push(x + (fx - x) * f0, z(f0), -(y + (fy - y) * f0), x + (fx - x) * f1, z(f1), -(y + (fy - y) * f1));
+      }
+    });
   }
   lamps.push(...F.lamps);
   let poleFar = null;
@@ -632,9 +670,14 @@ export async function buildWorld(C, opts) {
   }
   const hk = (k, s) => (Math.imul(k + 1, 2654435761) ^ Math.imul(s + 7, 40503)) >>> 0;
   const P3 = (a) => a.map(hex3);
-  const TONC = P3(["#3f6f9a", "#a8432f", "#9aa0a3", "#4f7f5a", "#5f86a8"]), POTC = P3(["#2e6db5", "#c0392b", "#e9c547", "#3d9a5b", "#8e5a3a", "#d8d2c4"]);
-  const SIGNC = P3(["#c0392b", "#f1c40f", "#2471a3", "#28b463", "#e74c3c", "#f39c12", "#1abc9c", "#8e44ad"]), STOOLC = P3(["#d8483a", "#2e86c1", "#e9c547", "#3d9a5b"]), GREY = hex3("#9a9a96");
+  const TONC = P3(["#3f6f9a", "#a8432f", "#9aa0a3", "#4f7f5a", "#5f86a8"]), POTC = P3(["#9a5638", "#2e5f9a", "#b06a42", "#3b6f52", "#7a5238", "#c8c0b0"]);
+  const SIGNC = P3(["#b0302a", "#e0b828", "#22588f", "#2f8a4c", "#c83a30", "#d8862a", "#1e7a8a", "#e2ded4"]), STOOLC = P3(["#c8402f", "#2d6fb0", "#d9b53e", "#3b8a52"]), GREY = hex3("#9a9a96");
+  const MOTOC = P3(["#1c1d20", "#e4e2dc", "#8c1f22", "#9ea2a6", "#23345a", "#5a5e63", "#c8c2b4", "#2a2c30", "#6e1a1c", "#d8d6d0"]); // (parked bikes: black, pearl, wine, silver, navy …)
   let kitAt = null;
+  // lettered shop signs, wall AC units and balcony laundry with the kit's fronts (world/clutter.js; not on WebGPU: its
+  // atlas cells are a shader patch)
+  const clutter = gpu ? null : streetClutter({ phone });
+  if (clutter) scene.add(...clutter.meshes);
   const kitStats = { houses: 0, blocks: 0, modules: 0, r: 0, poles: 0 };
   /** The bays of a block's walls (about 4 m each): f(x, z (three), yaw, sx, bay number). */
   function bays(o, f) {
@@ -655,6 +698,11 @@ export async function buildWorld(C, opts) {
     bays(o, (X, Z, yaw, sx, q) => {
       const sb = SIGNC[hk(o.k, 400 + q) % 8];
       kput(T ? "tw_lobby" : Co ? "co_ground" : "mr_shop", X, o.g, Z, yaw, sx, sy, 1, o.paint, sb);
+      if (clutter && !T && hk(o.k, 700 + q) % 100 < (Co ? 30 : 85)) {
+        const fx = Math.sin(yaw), fz = Math.cos(yaw), h = hk(o.k, 701 + q);
+        clutter.sign(X + fx * 0.32, o.g + g0 * sy - 0.6, Z + fz * 0.32, yaw, 4 * sx * 0.86, 0.85, false, h);
+        if (!Co && nf > 1 && h % 100 < 22) for (const sd of [1, -1]) clutter.sign(X + fx * 0.6 + Math.cos(yaw) * 1.7 * sx, o.g + (g0 + 1.6) * sy, Z + fz * 0.6 - Math.sin(yaw) * 1.7 * sx, yaw + (sd * Math.PI) / 2, 0.6, 2.4, true, h >>> 4);
+      }
       const balc = hk(o.k, 200 + q) % 100 < [80, 45, 12][hk(o.k, 199) % 3]; // (a balcony scheme per block: most, some or few bays)
       for (let s = 0; s < nf; s++) {
         const name = T ? glass : Co ? "co_floor" : s < 2 && hk(o.k, 300 + q * 7 + s) % 100 < 30 ? "mr_floor_sign" : balc ? "mr_floor_balc" : "mr_floor_ac";
@@ -672,6 +720,16 @@ export async function buildWorld(C, opts) {
     for (let j = 0; j < nm; j++) {
       const f = (j + 0.5) / nm, X = o.ax + (o.bx - o.ax) * f + fx * 0.02, Z = -(o.ay + (o.by - o.ay) * f) + fz * 0.02;
       kput(tall ? "mr_shop" : "no_shop", X, o.g, Z, o.yaw, sx, sy, 1, o.paint, tall ? SIGNC[hk(o.k, 88 + j) % 8] : o.awning);
+      if (clutter) { // a lettered board over the shop, often a vertical one out from the wall, AC units, laundry
+        const h = hk(o.k, 150 + j), w = Lf / nm, ax = (o.bx - o.ax) / Lf, az = -(o.by - o.ay) / Lf;
+        if (h % 100 < 88) clutter.sign(X + fx * 0.34, o.g + g0 * sy - 0.55, Z + fz * 0.34, o.yaw, w * 0.86, 0.8, false, h >>> 3);
+        if (nf > 0 && h % 100 < 42) { const e = (w / 2 - 0.35) * (h & 1 ? 1 : -1); for (const sd of [1, -1]) clutter.sign(X + ax * (e + sd * 0.01) + fx * 0.62, o.g + (g0 + 1.5) * sy, Z + az * (e + sd * 0.01) + fz * 0.62, o.yaw + (sd * Math.PI) / 2, 0.6, 2.3, true, h >>> 9); }
+        for (let s = 0; s < nf; s++) {
+          const v = hk(o.k, 90 + s * 2 + j) % 100, a = hk(o.k, 160 + s * 3 + j), y0 = o.g + (g0 + 3.3 * s) * sy;
+          if (a % 100 < 55) { const e = (w / 2 - 0.62) * (a & 2 ? 1 : -1); clutter.ac(X + ax * e + fx * 0.03, y0 + 2.45 * sy, Z + az * e + fz * 0.03, o.yaw, a >>> 4); }
+          if (!tall && v >= 38 && v < 74 && a % 100 > 50) clutter.laundry(X + fx * 0.85, y0 + 2.35 * sy, Z + fz * 0.85, o.yaw, a >>> 8);
+        }
+      }
       for (let s = 0; s < nf; s++) {
         const v = hk(o.k, 90 + s * 2 + j) % 100;
         const name = tall ? (s < 2 && v < 25 ? "mr_floor_sign" : balc !== (v < 15) ? "mr_floor_balc" : "mr_floor_ac") : v < 38 ? "no_floor" : v < 74 ? "no_floor_balcony" : "no_floor_cage";
@@ -686,7 +744,7 @@ export async function buildWorld(C, opts) {
     if (flatTop && hk(o.k, 120) % 100 < 65) { const [tx, tz] = R((hk(o.k, 121) % 2 ? 1 : -1) * o.w * 0.24, o.d * 0.12); kput(hk(o.k, 122) % 2 ? "water_tank_v" : "water_tank_h", tx, top + 0.05, tz, o.yaw, 1, 1, 1); }
     if (o.roof !== "ngoi" && hk(o.k, 123) % 100 < 30) { const [tx, tz] = R((hk(o.k, 121) % 2 ? -1 : 1) * o.w * 0.28, -o.d * 0.3); kput(hk(o.k, 124) % 3 ? "antenna_tv" : "antenna_dish", tx, top + (o.roof === "ton" ? 2.85 : 0.05), tz, o.yaw, 1, 1, 1); }
     // on the sidewalk in front of the shop (never on a carriageway, in water or in a building: world/place.js)
-    for (const [name, x, y, yaw, pa, pb] of frontProps(o, sp, hk, { POTC, SIGNC, STOOLC })) kput(name, x, ground(x, y), -y, yaw, 1, 1, 1, pa, pb);
+    for (const [name, x, y, yaw, pa, pb] of frontProps(o, sp, hk, { POTC, SIGNC, STOOLC, MOTOC })) kput(name, x, surface(x, y) + kitDy(name), -y, yaw, 1, 1, 1, pa, pb);
   }
   function relay(x, y) {
     if (kitAt && Math.hypot(x - kitAt[0], y - kitAt[1]) < (phone ? 25 : 40)) return;
@@ -699,6 +757,7 @@ export async function buildWorld(C, opts) {
     while (nb < cb.length && cb[nb][0] < BLOCK_R * BLOCK_R && cost + blockCost(kitBlocks[cb[nb][1]]) <= BLOCK_COST) cost += blockCost(kitBlocks[cb[nb++][1]]);
     const r = !getAsset("no_shop") && bgeo.kit.length ? 0 : Math.max(0, Math.min(cut(c, n, KIT_R), cut(cb, nb, BLOCK_R))), r2 = r * r; // (one drop radius: every kit house and block inside it is drawn)
     let nh = 0, nbk = 0;
+    clutter?.reset();
     for (let q = 0; q < n && c[q][0] < r2; q++, nh++) kitHouse(kitHouses[c[q][1]]);
     for (let q = 0; q < nb && cb[q][0] < r2; q++, nbk++) kitBlock(kitBlocks[cb[q][1]]);
     KITU.uKit.value.set(x, y, r);
@@ -708,14 +767,15 @@ export async function buildWorld(C, opts) {
     const kitPole = getAsset("pole_transformer") ? poles.map((p, i) => [(p[0] - x) ** 2 + (p[1] - y) ** 2, i]).filter((d) => d[0] < POLE_R * POLE_R).sort((a, b) => a[0] - b[0]).slice(0, POLE_CAP) : [];
     const isKit = new Set(kitPole.map((d) => d[1]));
     poles.forEach(([px, py, hd], i) => {
-      if (isKit.has(i)) { kput("pole_transformer", px, ground(px, py), -py, hd - Math.PI / 2, 1, 1, 1); return; }
+      if (isKit.has(i)) { kput("pole_transformer", px, surface(px, py), -py, hd - Math.PI / 2, 1, 1, 1); return; }
       if (Math.hypot(px - x, py - y) > FAR_R) return;
-      tmpM.compose(tmpP.set(px, ground(px, py), -py), tmpQ.setFromAxisAngle(UP, hd - Math.PI / 2), tmpS.set(1, 1, 1)); poleFar.setMatrixAt(np++, tmpM);
+      tmpM.compose(tmpP.set(px, surface(px, py), -py), tmpQ.setFromAxisAngle(UP, hd - Math.PI / 2), tmpS.set(1, 1, 1)); poleFar.setMatrixAt(np++, tmpM);
     });
     farFill(x, y);
+    signs?.relay(x, y, kput);
     if (poleFar) { poleFar.count = np; poleFar.instanceMatrix.needsUpdate = true; poleFar.computeBoundingSphere(); }
     const mods = [...kits.values()].reduce((s, o) => s + o.buf.length / 9, 0);
-    kflush();
+    kflush(); clutter?.flush();
     Object.assign(kitStats, { houses: nh, blocks: nbk, modules: mods, r: Math.round(r), poles: isKit.size });
   }
 
@@ -793,7 +853,7 @@ export async function buildWorld(C, opts) {
   }
   // G1.5 kit LOD: pools of instances refilled every frame, the kit's model near the player, the procedural one farther
   // (riders and walkers are ~1.3k triangles in the kit: a distance cut keeps phones in budget)
-  const pl = [start.x, start.y], NEAR_V = phone ? 70 : 150, NEAR_W = phone ? 45 : 90;
+  const pl = [start.x, start.y], NEAR_V = phone ? 55 : 70, NEAR_W = phone ? 40 : 55; // (the kit models are 1.3–4.6 k triangles: beyond these a vehicle is a few dozen pixels, the light shape does; 150 m of kit traffic was ~0.7 M triangles and a third of the desktop frame)
   function pool(g, mat, cap) {
     const m = instanced(g, mat, cap);
     m.instanceMatrix.setUsage(DynamicDrawUsage); scene.add(m); // (frustum-culled by the camera and the shadow pass: done() refits its sphere)
@@ -919,6 +979,7 @@ export async function buildWorld(C, opts) {
     [new SphereGeometry(0.035, 6, 5), "#241c18", M(0.09, 1.22, 0.23)], [new SphereGeometry(0.035, 6, 5), "#241c18", M(-0.09, 1.22, 0.23)],
   ]);
   // far: the procedural figures (every fourth with a nón lá); near: the kit's walkers by kind (nón lá, áo dài, áo bà ba…)
+  const WALKER_FOOT = 0.05; // m: the procedural figure's soles above its origin (the legs' boxes)
   const body = pool(walkerGeo, tinted(), crowd.length), hats = pool(new ConeGeometry(0.46, 0.28, 14), new MeshLambertMaterial({ color: "#e9d8a6" }), crowd.length);
   const WK = ["walker_base", "walker_nonla", "walker_office", "walker_aodai", "walker_base", "walker_school", "walker_aobaba", "walker_nonla", "walker_elderly", "walker_hivis"];
   const wpool = new Map(); // (kitLife())
@@ -973,6 +1034,11 @@ export async function buildWorld(C, opts) {
     return out;
   }
   let lastView = null, lastAT = null, nowT = 0;
+  // street-name plates at the corners and QCVN 41 sign posts (world/signs.js, a lazy chunk; the world core's road file),
+  // near the player: in once the module is (relay() then puts them in the kit)
+  let signs = null;
+  const reSign = () => { kitAt = null; if (lastView && !disposed) view(...lastView, true); };
+  if (C.coreRoads && !occ) import("./world/signs.js").then((m) => { if (disposed) return; signs = m.createSigns(C.coreRoads, sp, surface, scene, phone, reSign); reSign(); }).catch((e) => console.warn("game: no street signs", e));
   /** A vehicle within 20 m of (x, y): the shared sim's near the player, or the f(t) ones (a buffalo waits for it). */
   const carNear = (x, y, R = 20) => {
     if (ext?.agents.some((a) => Math.abs(a.x - x) < R && Math.abs(a.y - y) < R)) return true;
@@ -983,7 +1049,7 @@ export async function buildWorld(C, opts) {
    * them in where they belong; until then the procedural shapes stand in. Safe to call again. */
   function kitLife() {
     if (disposed) return;
-    for (const k of vmesh) if (!k.near) { const a = getAsset(`veh_${k.id}`); if (a) k.near = pool(a.geometry, a.material, Math.min(k.list.length, phone ? 18 : 64)); }
+    for (const k of vmesh) if (!k.near) { const a = getAsset(`veh_${k.id}`); if (a) { k.near = pool(a.geometry, a.material, Math.min(k.list.length, phone ? 14 : 28)); k.dy = kitDy(`veh_${k.id}`); } }
     for (const n of WK) if (!wpool.has(n)) { const a = getAsset(n); if (a) wpool.set(n, pool(a.geometry, a.material, phone ? 10 : 32)); }
     for (const tt of treeTiles) {
       const tn = tt.model || TREEK[tt.k]; // (divlife: a regional tree of the catalog for this tile, setLifeKinds)
@@ -1013,7 +1079,7 @@ export async function buildWorld(C, opts) {
   const tpools = new Map(); // VEH index → {far, near}
   const tpool = (k) => {
     let p = tpools.get(k);
-    if (!p) { const id = VEH[k].id, a = getAsset(`veh_${id}`); p = { far: pool(vehicleGeo(id), vmat, phone ? 60 : 160), near: a ? pool(a.geometry, a.material, phone ? 24 : 60) : null }; tpools.set(k, p); }
+    if (!p) { const id = VEH[k].id, a = getAsset(`veh_${id}`); p = { far: pool(vehicleGeo(id), vmat, phone ? 60 : 160), near: a ? pool(a.geometry, a.material, phone ? 16 : 32) : null, dy: kitDy(`veh_${id}`) }; tpools.set(k, p); }
     return p;
   };
   const tpaint = (a) => agentPaint(a.kind, a.id).map(hex3); // (street/mix.js: the 2.5D map layer paints the same agent alike)
@@ -1033,8 +1099,9 @@ export async function buildWorld(C, opts) {
         let sc = 1;
         if (R) { const d = Math.hypot(out3[0] - pl[0], out3[1] - pl[1]); if (d < R) return; sc = Math.min(1, (d - R) / (R * 0.2)); }
         tmpQ.setFromAxisAngle(UP, out3[2] + Math.PI / 2); // path heading (x east, y north) → yaw of a +z-facing model
-        tmpM.compose(tmpP.set(out3[0], ground(out3[0], out3[1]) + 0.2, -out3[1]), tmpQ, tmpS.set(sc, sc, sc));
-        (k.near?.ok() && near(out3[0], out3[1], NEAR_V) ? k.near : k.far).put(tmpM, k.paints[i]);
+        const use = k.near?.ok() && near(out3[0], out3[1], NEAR_V) ? k.near : k.far;
+        tmpM.compose(tmpP.set(out3[0], surface(out3[0], out3[1]) + (use === k.near ? k.dy : 0) * sc, -out3[1]), tmpQ, tmpS.set(sc, sc, sc));
+        use.put(tmpM, k.paints[i]);
       });
       k.far.done(); k.near?.done();
     }
@@ -1044,8 +1111,8 @@ export async function buildWorld(C, opts) {
         const p = tpool(a.kind), f = a.alpha < 1 ? a.alpha * a.alpha * (3 - 2 * a.alpha) : 1;
         if (f <= 0.01) continue;
         tmpQ.setFromAxisAngle(UP, a.h + Math.PI / 2);
-        tmpM.compose(tmpP.set(a.x, ground(a.x, a.y) + 0.2 - (1 - f) * 0.6, -a.y), tmpQ, tmpS.set(f, f, f));
         const use = p.near?.ok() && near(a.x, a.y, NEAR_V) ? p.near : p.far;
+        tmpM.compose(tmpP.set(a.x, surface(a.x, a.y) + (use === p.near ? p.dy : 0) * f - (1 - f) * 0.6, -a.y), tmpQ, tmpS.set(f, f, f));
         if (use.ok()) use.put(tmpM, tpaint(a));
       }
       for (const p of tpools.values()) { p.far.done(); p.near?.done(); }
@@ -1074,13 +1141,13 @@ export async function buildWorld(C, opts) {
       let sc = 1;
       if (cutR) { const d = Math.hypot(out3[0] - pl[0], out3[1] - pl[1]); if (d < cutR * 0.9) return; sc = Math.min(1, (d - cutR * 0.9) / (cutR * 0.1)); }
       // (a step bob only while walking, two a stride: its cadence follows the walker's own speed, as a clip would)
-      const g = ground(out3[0], out3[1]), bob = WV[i] > 0.1 ? Math.abs(Math.sin((t * WV[i] * Math.PI) / WALK_V + o.ph)) * 0.06 : 0;
+      const g = surface(out3[0], out3[1]), bob = WV[i] > 0.1 ? Math.abs(Math.sin((t * WV[i] * Math.PI) / WALK_V + o.ph)) * 0.06 : 0;
       tmpQ.setFromAxisAngle(UP, out3[2] + Math.PI / 2);
-      tmpM.compose(tmpP.set(out3[0], g + 0.2 + bob, -out3[1]), tmpQ, tmpS.set(sc, sc, sc));
-      const kp = wpool.get(WK[i % WK.length]);
-      if (kp?.ok() && near(out3[0], out3[1], NEAR_W)) { kp.put(tmpM, wpaint[i]); return; }
+      const kp = wpool.get(WK[i % WK.length]), kit = kp?.ok() && near(out3[0], out3[1], NEAR_W);
+      tmpM.compose(tmpP.set(out3[0], g + bob - (kit ? 0 : WALKER_FOOT) * sc, -out3[1]), tmpQ, tmpS.set(sc, sc, sc)); // (the kit's soles are at 0, the procedural legs end WALKER_FOOT up)
+      if (kit) { kp.put(tmpM, wpaint[i]); return; }
       body.put(tmpM, wpaint[i]);
-      if (i % 4 === 1) { tmpM.compose(tmpP.set(out3[0], g + 1.62 + bob, -out3[1]), tmpQ, tmpS); hats.put(tmpM); }
+      if (i % 4 === 1) { tmpM.compose(tmpP.set(out3[0], g + bob + (1.42 - WALKER_FOOT) * sc, -out3[1]), tmpQ, tmpS); hats.put(tmpM); }
     });
     body.done(); hats.done(); for (const p of wpool.values()) p.done();
     if (animals.length) {
@@ -1098,7 +1165,7 @@ export async function buildWorld(C, opts) {
         const peck = !still ? 0 : o.slot === "chicken" ? Math.max(0, Math.sin(t * 3 + o.ph)) * 0.35 : o.slot === "buffalo" ? 0.12 + 0.05 * Math.sin(t * 0.5 + o.ph) : 0;
         const ps = (o.pose ||= [0, 0, 0, 0]); ps[0] = out3[0]; ps[1] = out3[1]; ps[2] = o.hs; ps[3] = out3[3];
         tmpQ.setFromEuler(aE.set(peck, o.hs + Math.PI / 2, 0));
-        tmpM.compose(tmpP.set(out3[0], (o.slot === "duck" ? ground0 : ground)(out3[0], out3[1]) + (o.slot === "duck" ? 0.08 : 0.16), -out3[1]), tmpQ, tmpS.set(1, 1, 1));
+        tmpM.compose(tmpP.set(out3[0], o.slot === "duck" ? ground0(out3[0], out3[1]) + 0.08 : surface(out3[0], out3[1]) + kitDy(o.kind), -out3[1]), tmpQ, tmpS.set(1, 1, 1)); // (a duck floats on the water)
         ap.put(tmpM);
       }
       for (const p of apool.values()) p.done();
@@ -1137,7 +1204,7 @@ export async function buildWorld(C, opts) {
 
   // light by the hour in Vietnam (UTC+7): the sun's arc, a warm dusk, a blue night; windows, lamps and stars at night
   const C3 = (h) => new Color(h);
-  const SKY = { night: [C3("#0e1830"), C3("#26324c")], dusk: [C3("#5a78a8"), C3("#f0b48a")], noon: [C3("#6fa6dc"), C3("#dfe9ee")] };
+  const SKY = { night: [C3("#0e1830"), C3("#26324c")], dusk: [C3("#5a78a8"), C3("#f0b48a")], noon: [C3("#86aed4"), C3("#e2e4df")] };
   const lerp2 = (a, b, f) => a.clone().lerp(b, f);
   // the live weather (core/clock.js weatherAt → mode.js): rain streaks and an overcast sky
   let rain = null, wx = { rain: 0, cloud: 0 }, lastHour = 12;
@@ -1165,6 +1232,7 @@ export async function buildWorld(C, opts) {
     if (grey > 0) { const G = new Color(el < 0 ? "#1c2230" : "#8e98a3"); top.lerp(G, grey * 0.7); hor.lerp(G, grey * 0.6); sun.intensity *= 1 - 0.55 * grey; du.top.value.copy(top); du.hor.value.copy(hor); }
     sky.copy(hor); scene.fog.color.copy(hor);
     for (const m of facadeMats) if (m.emissiveMap) m.emissiveIntensity = night * 1.15;
+    clutter?.night(night);
     if (lampHeadM) lampHeadM.material.color.set(night > 0.3 ? "#ffe2a8" : "#d8d4c8");
     if (glow) glow.material.opacity = night * (chain ? 0.4 : 1); // (the bloom adds its own halo)
     if (pools) { pools.visible = night > 0.05; pools.material.opacity = night * 0.85; }
@@ -1337,7 +1405,11 @@ export async function buildWorld(C, opts) {
       for (const o of lodObjs) lodUpdate(o, camera, lodCfg);
       if (lms.length) lmLod(lodCfg);
     }
+    // the shadow map every second frame (15 Hz at the loop's 30): the sun does not move and the map keeps its own
+    // matrices, so a stale one only lags a moving car's shadow by a frame; the shadow pass is about a third of the frame
+    if (!gpu) { renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = (shN++ & 1) === 0; }
     if (chain) chain.render(scene, camera, focus); else renderer.render(scene, camera); }
+  let shN = 0;
   /** Every geometry of the scene's own (geo(): building tiles, streets, water…) to the GPU now, in a one-pixel draw
    *  with a camera over the whole square: their CPU arrays go as they upload (world/materials.js geo), tens of MB on a
    *  big scene that the phone's heap otherwise holds until the camera has seen every tile. */
@@ -1354,9 +1426,10 @@ export async function buildWorld(C, opts) {
     }
   }
   function resize(w, h) { renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); chain?.setSize(w, h); }
-  const stats = { msKept: C.buildings_ms.length, bakeMs: Math.round(bakeMs), aoMs: Math.round(aoMs), buildings: bgeo.n, styles: bgeo.styles, vehicles: vehicles.length, boats: boats.length, trains: trains.length, walkers: crowd.length, trees: treeAt.reduce((s, a) => s + a.length, 0), poles: poles.length, lamps: lamps.length, kitHouses: kitHouses.length, kit: kitStats, buildMs: Math.round(performance.now() - t0) };
+  const stats = { msKept: C.buildings_ms.length, bakeMs: Math.round(bakeMs), aoMs: Math.round(aoMs), buildings: bgeo.n, styles: bgeo.styles, vehicles: vehicles.length, boats: boats.length, trains: trains.length, walkers: crowd.length, trees: treeAt.reduce((s, a) => s + a.length, 0), poles: poles.length, lamps: lamps.length, kitHouses: kitHouses.length, kit: kitStats, get signs() { return signs?.stats || null; }, buildMs: Math.round(performance.now() - t0) };
   function dispose(keepRenderer = false) { // (G5d: keepRenderer = the session moves the renderer to the next scene)
     disposed = true;
+    signs?.dispose();
     rain?.dispose(); rain = null;
     chain?.dispose(); envRT?.dispose(); pmrem?.dispose();
     // (shadow: the sun's shadow map, a render target per scene; skeleton: a bone texture per rigged figure)
@@ -1371,37 +1444,12 @@ export async function buildWorld(C, opts) {
     scene.clear(); // (nothing kept alive through a stale reference to the scene)
   }
   // the player's collision: buildings, and water away from a street (a bridge's deck stays walkable)
-  const walk = { ...block, hit: (x, y, r) => block.hit(x, y, r) || (wet(x, y) && roadD(x, y) > 9) };
+  const walk = { ...block, hit: (x, y, r) => block.hit(x, y, r) || (wet(x, y) && roadD(x, y) > 9) || (!!far?.hit && (Math.abs(x) > half || Math.abs(y) > half) && far.hit(x, y, r)) };
   // the look (look/shade.js) reads these: the two lights, this hour's sky environment, the post chain
   const look = { sun, hemi, env: () => envRT?.texture || null, chain: () => chain, facadeMats };
-  return { space: sp, setLifeKinds, setObstacles: (list) => { obstacles = list || []; }, look, setLodTier, base, follow, setTraffic, setSignals: (f) => { pedSig = f; }, crossers, cutCrowd: (r) => { cutR = r; }, scene, camera, renderer, tick, view, ground, items, walkers, setDay, setWeather, dispose, stats, along, block: walk, start, draw, resize, setPost, post: () => !!chain, ready, inited, gpu: !!gpu, countryReady, kitLife, late: () => openGate(), uploadAll, kitHouses, kitBlocks, life: () => ({ vehicles, crowd, animals }) };
+  return { space: sp, setLifeKinds, setObstacles: (list) => { obstacles = list || []; }, look, setLodTier, base, follow, setTraffic, setSignals: (f) => { pedSig = f; }, crossers, cutCrowd: (r) => { cutR = r; }, setFar: (f) => { far = f; }, scene, camera, renderer, tick, view, ground: groundAll, surface, items, walkers, setDay, setWeather, dispose, stats, along, block: walk, start, draw, resize, setPost, post: () => !!chain, ready, inited, gpu: !!gpu, countryReady, kitLife, late: () => openGate(), uploadAll, kitHouses, kitBlocks, life: () => ({ vehicles, crowd, animals }) };
 }
 
-/** A copy of a line row [cls, x0, y0, …] shifted o metres to its left (rails either side of a track). */
-function offsetRow(row, o) {
-  const out = [row[0]];
-  for (let i = 1; i + 1 < row.length; i += 2) {
-    const a = i > 1 ? i - 2 : i, b = i + 2 < row.length ? i + 2 : i;
-    const dx = row[b] - row[a], dy = row[b + 1] - row[a + 1], L = Math.hypot(dx, dy) || 1;
-    out.push(row[i] - (dy / L) * o, row[i + 1] + (dx / L) * o);
-  }
-  return out;
-}
-/** Dashed centre lines along rows [cls, x0, y0, …]: style(cls) → {w, c, dash, gap (0 = solid)}. */
-export function dashes(rows, style, ground = () => 0) {
-  const out = [];
-  for (const row of rows) {
-    const s = style(row[0]);
-    if (!s) continue;
-    const p = pathOf(row, 1);
-    if (!s.gap) { out.push([row[0], ...row.slice(1)]); continue; }
-    for (let d = 2; d + s.dash < p.len; d += s.dash + s.gap) {
-      const a = along(p, d, [0, 0, 0]), b = along(p, d + s.dash, [0, 0, 0]);
-      out.push([row[0], a[0], a[1], b[0], b[1]]);
-    }
-  }
-  return ribbons(out, (c) => ({ ...style(c), lift: 0.24 }), ground);
-}
 
 
 /** A country.js tile's mesh in three space (x east, y up, z south), heights less `base`; inside ±edge (the scene's own

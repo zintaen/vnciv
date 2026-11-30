@@ -27,13 +27,13 @@ web/js/core/              world core: roads, sim, clock, places, util (in branch
 | Layer | Where | Notes |
 |---|---|---|
 | Source registry | `pipeline/sources*.py` (`SOURCES = [dict(id, title, publisher, homepage, license, …, files)]`) | Auto-loaded; feeds the Sources tab (`web/data/sources.json`) |
-| Builders | `pipeline/build/*.py`, order in `pipeline/build/__init__.py`; `ext_*` run after `places`, before `timeline`/`catalog` | Each writes its own `web/data/<file>.json`; selection rules published as text in the file |
+| Builders | `pipeline/build/*.py`, order in `pipeline/build/__init__.py`; `ext_*` run after `places`, before `indicators`/`catalog` | Each writes its own `web/data/<file>.json`; selection rules published as text in the file |
 | Statistics | `data/stats/` tidy CSVs parsed from NSO publications (`pipeline/nso/`) | Committed, so rebuilds don't need NSO servers |
 | Live data | `pipeline/live/` + `.github/workflows/weather.yml` (cron 3 h) | Client falls back to safe defaults when stale |
 | Freshness | `.github/workflows/freshness.yml` (weekly) | Opens an issue per newer source; see DATA_REFRESH |
 | Atlas shell | `web/js/main.js`, `app/api.js` (extension API), `app/layout.js`, `app/motion.js` | One layout manager places every floating overlay; one motion loop |
 | Atlas features | `web/js/ext/*` | Lazy-load their data on first need |
-| Role-play client | `web/js/ext/game/` (`mode.js`, `world.js`, `stream.js`, `drive/`, `npc/`, `journal.js`, …), `web/assets/game/` (Blender kit, gzip GLB) | 65 scenes (34 province centres, 29 former seats, Hoàng Sa, Trường Sa) + a country layer, streamed |
+| Role-play client | `web/js/ext/game/` (`mode.js`, `world.js`, `stream.js`, `drive/`, `npc/`, `journal.js`, …), `web/assets/game/` (Blender kit, gzip GLB) | 65 scenes (34 province centres, 29 former seats, Hoàng Sa, Trường Sa) + a country layer and street tiles (C14, `detail/`), streamed |
 | Backend | `worker/` (Durable Objects for presence rooms/parties, D1 for accounts/progress), `wrangler.jsonc`, `worker/migrations/` | Same origin on atlasvn.online; GitHub Pages is a static fallback (game shows "only on atlasvn.online") |
 | Build + deploy | `.github/workflows/pages.yml`: test → build (`tools/build.py`, smoke test) → deploy (Cloudflare + Pages) | Tests and i18n checks gate the deploy |
 
@@ -81,7 +81,7 @@ map at street zoom) and the seamless 2D→3D zoom (A1) are in `ext/twofive` (DAT
 ## Privacy
 
 - Accounts are optional; guests can play. Server keeps only: email (lower-cased, for PIN reset only), display name,
-  home province, avatar look code, game progress. Age, gender and "generation" never leave the device.
+  home province, avatar look code, game progress. Age and gender never leave the device (no generation is asked since 2026-11-30).
 - Login = email + a self-set 6-digit PIN: PBKDF2-SHA256 with per-user salt + server pepper, constant-time compare,
   lockout after 5 wrong PINs, per-IP and per-email rate limits, generic errors (no account enumeration), HttpOnly
   session cookie, "delete my account" deletes the row. Consent at sign-up (Decree 13/2023/NĐ-CP). Never log emails or PINs.
@@ -106,7 +106,7 @@ a route, they never move the player.
   openers (the palette searches places, themes, layers, events only); keys, deep links and a11y twins don't. Every
   opener carries `data-opens="<feature>"`; `tools/regress.py` "one opener" fails on a second visible one. No yields
   row in the top bar: national figures live in 📊 Số liệu › Toàn quốc.
-- Every feature names its home: welcome card, 🎬 (year bar), 📊 / place cards, 🔍, 🎮 (contextual, no menus),
+- Every feature names its home: welcome card, 🎬, 📊 / place cards, 🔍, 🎮 (contextual, no menus),
   or the single personal entry "📔 Sổ tay của tôi" (in ⋯ and the game journal). Some features have no UI (they are the zoom, the data, the PWA).
 - Contextual reveal: things appear at the right place, time and zoom (a market on market morning, snow only when cold).
 - Default clean: first open = the map + one card; personal features are opt-in.

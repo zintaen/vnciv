@@ -122,9 +122,9 @@ export function install(app) {
     const k = `${c.region}|${c.landcover}|${c.place}|${c.lane}`;
     let q = cums.get(k);
     if (q) return q;
-    const yr = app.timeline?.year ?? null, rain = WX.rain >= 0.5 ? 1 : 0;
+    const rain = WX.rain >= 0.5 ? 1 : 0;
     const ks = calibrate(E.query("vehicle", { ...c, month: WX.month, h: WX.h, day: WX.day, mood: { rain, raincoat: rain ? 0.6 : 0 } })
-      .map((r) => ({ a: E.archetype(r.id), w: r.w })).filter((r) => r.a), yr);
+      .map((r) => ({ a: E.archetype(r.id), w: r.w })).filter((r) => r.a), null);
     let s = 0;
     for (const r of ks) s += r.w;
     let acc = 0;
@@ -170,7 +170,7 @@ export function install(app) {
   let era = "motorbike";
   function draw(ctx, cam, f, tm) {
     n = 0;
-    era = eraOf(app.timeline?.year);
+    era = eraOf(null);
     const Rpx = R * cam.scale;
     seen = false;
     if (!on || f.still || Rpx < BIKE_RPX) return;
@@ -215,7 +215,7 @@ export function install(app) {
     WX.month = p.m; WX.h = vnHour(ms); WX.day = day; WX.rain = freshWeather(wxAt(freshDoc(app.atmos?.doc, ms), lon, lat, ms))?.mm ?? 0;
     level = roadLevel(WX.h, day);
     night = app.daynight?.on ? 1 - app.daynight.daylight(cam.x, cam.y) : 0;
-    const key = `${Math.floor(WX.h)}|${p.m}|${day.tet}|${day.tetRun}|${WX.rain >= 0.5}|${app.timeline?.year ?? ""}`;
+    const key = `${Math.floor(WX.h)}|${p.m}|${day.tet}|${day.tetRun}|${WX.rain >= 0.5}`;
     if (key !== mixKey) { mixKey = key; cums = new Map(); }
   }
   // Head- and tail-lights (a warm cone ahead, a red dot behind) and boat lamps, three fills for all, added light.
@@ -310,7 +310,7 @@ export function install(app) {
   app.ui?.addMapToggle?.({
     id: "street", group: "transport", icon: "🛵", default: true, nature: "illustrative", natureNote: "Vehicle mix from survey shares (VHLSS); the vehicles themselves are drawn, not tracked",
     label: t("Street life"),
-    title: t("Vehicles on the expressways and national roads and boats on the rivers when zoomed in close: every kind of the entity catalog that suits the road's region, town or countryside, the hour and the weather (motorbikes, three-wheelers, farm vehicles, cars, taxis, buses, coaches, trucks; container trucks near the seaports; only cars, buses and trucks on the expressways), in platoons, busier at the rush hours and quieter at night and over Tết. The mix follows the timeline's year: bicycles in the 1990s, few cars before 2010, no electric scooters before 2018. Generic shapes, no brands. Illustrative, not traffic data; the roads are OpenStreetMap's. Off with Effects off or reduced motion.") +
+    title: t("Vehicles on the expressways and national roads and boats on the rivers when zoomed in close: every kind of the entity catalog that suits the road's region, town or countryside, the hour and the weather (motorbikes, three-wheelers, farm vehicles, cars, taxis, buses, coaches, trucks; container trucks near the seaports; only cars, buses and trucks on the expressways), in platoons, busier at the rush hours and quieter at night and over Tết. Generic shapes, no brands. Illustrative, not traffic data; the roads are OpenStreetMap's. Off with Effects off or reduced motion.") +
       ` ${t("By night: headlights and tail-lights on the road, a lamp on each boat; fewer vehicles after midnight (illustrative).")}`,
     get: () => on,
     set: (v) => { on = !!v; app.requestDraw(); },

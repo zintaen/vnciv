@@ -16,9 +16,6 @@ export default {
   "Tết fireworks": "Pháo hoa Tết",
   "Fireworks over the biggest cities on Tết eve (lunar new year's eve, Vietnam time). Illustrative, not the official display programme.":
     "Pháo hoa trên các thành phố lớn nhất vào đêm giao thừa (giờ Việt Nam). Minh họa, không phải chương trình bắn pháo hoa chính thức.",
-  "Cities & expressways by year": "Đô thị & cao tốc theo năm",
-  "Built-up hexes by the year they first appear (GHSL, satellite epochs 1975–2020) and expressways by their opening year, following the timeline year. ▶ replays 1975 to now.":
-    "Các ô đã xây dựng theo năm lần đầu xuất hiện (GHSL, ảnh vệ tinh các mốc 1975–2020) và đường cao tốc theo năm thông xe, theo năm trên dòng thời gian. ▶ phát lại từ 1975 đến nay.",
   // the card
   "Previous month": "Tháng trước",
   "Next month": "Tháng sau",
@@ -34,13 +31,6 @@ export default {
   "Fallow": "Ruộng nghỉ",
   "Mekong flood season (mùa nước nổi): illustrative, not a forecast": "Mùa nước nổi ĐBSCL: minh họa, không phải dự báo",
   "Rice stages from the {src} crop calendar.": "Giai đoạn lúa theo lịch thời vụ của {src}.",
-  "Built-up area as of {epoch}": "Diện tích xây dựng đến {epoch}",
-  "before {y}": "trước {y}",
-  "year {y}": "năm {y}",
-  "Replay the growth of cities and expressways from 1975 to now": "Phát lại quá trình đô thị và cao tốc lớn lên từ 1975 đến nay",
-  "Stop": "Dừng",
-  "GHSL built-up surface (JRC, CC BY 4.0), observed epochs only; dashed orange: expressway not yet open that year.":
-    "Bề mặt xây dựng GHSL (JRC, CC BY 4.0), chỉ các mốc quan sát; nét đứt màu cam: cao tốc chưa thông xe năm đó.",
   // one month control: the Season calendar's (ext/explore/seasons.js)
   "chosen in the Season calendar": "đã chọn trong Lịch mùa",
   "Season calendar": "Lịch mùa",

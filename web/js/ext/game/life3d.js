@@ -131,7 +131,7 @@ export function createLife({ world, C, crowd, phone, vehmix = null, schools = nu
     const pm = propMesh(id);
     if (!pm || pm.n >= pm.mesh.instanceMatrix.count) return;
     _q.setFromAxisAngle(UP, yaw);
-    pm.mesh.setMatrixAt(pm.n++, _m.compose(_p.set(x, world.ground(x, y), -y), _q, _s));
+    pm.mesh.setMatrixAt(pm.n++, _m.compose(_p.set(x, world.surface(x, y), -y), _q, _s));
   };
 
   function rebuild(px, py, ms, mood) {
@@ -186,7 +186,7 @@ export function createLife({ world, C, crowd, phone, vehmix = null, schools = nu
     const { p, q, g, j, m } = s;
     if (q.loop) strollAt(q, j, g.n, ms, P); else { const o = q.slots[j]; P.x = q.x + o.x; P.y = q.y + o.y; P.face = o.face; }
     const x = p.x + P.x, y = p.y + P.y;
-    m.x = x; m.z = -y; m.y = world.ground(x, y); m.yaw = P.face + Math.PI / 2; m.speed = q.loop ? q.v : 0;
+    m.x = x; m.z = -y; m.y = world.surface(x, y); m.yaw = P.face + Math.PI / 2; m.speed = q.loop ? q.v : 0;
   }
   return {
     /** Each frame: (re)build the groups once a second or after 15 m, then move the strollers. S: the mode (hour, clock, rainFix). */

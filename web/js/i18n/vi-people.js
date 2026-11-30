@@ -32,8 +32,8 @@ export default {
   "People in the rice fields by the month's crop stage (USDA FAS crop calendar): bent over transplanting, weeding, reaping with sickles, carrying the sheaves to the drying yard; buffalo grazing along the northern dykes and duck herds in the Mekong between crops. Illustrative people, motion and a typical working day. Off with Effects off.":
     "Người trên đồng lúa theo giai đoạn mùa vụ của tháng (lịch thời vụ USDA FAS): cúi cấy, làm cỏ, cắt lúa bằng liềm, gánh lúa về sân phơi; trâu gặm cỏ dọc bờ đê miền Bắc và đàn vịt chạy đồng ở miền Tây giữa hai vụ. Người, chuyển động và ngày làm việc là minh họa. Tắt khi tắt Hiệu ứng.",
   "Rush hour": "Giờ cao điểm",
-  "Around 6:30 and 16:30 people stream into the 63 cities and home again, more from cities with more town dwellers (NSO urban population); bicycles before 2000, motorbikes after, cars joining from 2020, following the timeline's year. Illustrative, not traffic data. Off with Effects off.":
-    "Khoảng 6:30 và 16:30, dòng người đổ vào 63 thành phố rồi lại về nhà, đông hơn ở nơi có nhiều dân thành thị (dân số thành thị, TCTK); xe đạp trước năm 2000, xe máy sau đó, thêm ô tô từ năm 2020, theo năm của dòng thời gian. Minh họa, không phải dữ liệu giao thông. Tắt khi tắt Hiệu ứng.",
+  "Around 6:30 and 16:30 people stream into the 63 cities and home again, more from cities with more town dwellers (NSO urban population). Illustrative, not traffic data. Off with Effects off.":
+    "Khoảng 6:30 và 16:30, dòng người đổ vào 63 thành phố rồi lại về nhà, đông hơn ở nơi có nhiều dân thành thị (dân số thành thị, TCTK). Minh họa, không phải dữ liệu giao thông. Tắt khi tắt Hiệu ứng.",
   "City lights at dusk": "Đèn phố lúc chạng vạng",
   "Street lights switch on in each city as its own sun goes down (computed sun position: east before west) and twinkle through the night. The lamps' places are illustrative. Off with Effects off.":
     "Đèn đường bật sáng ở mỗi thành phố khi mặt trời nơi đó lặn (vị trí mặt trời được tính toán: phía đông trước, phía tây sau) và lấp lánh suốt đêm. Vị trí đèn là minh họa. Tắt khi tắt Hiệu ứng.",

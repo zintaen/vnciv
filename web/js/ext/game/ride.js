@@ -11,6 +11,7 @@ import * as K from "./country.js";
 import { vehicleGeo, merge } from "./world.js";
 import { getAsset } from "./assets.js";
 import { stripGeo } from "./stream.js";
+import { frameOf, toLocal, toMap } from "./logic.js";
 
 export const CAP_KMH = { rail: 160, road: 120, ferry: 60, air: 950 }; // worker/progress.js caps
 /** Real seconds a leg of km takes (≥ the Worker's minimum for its mode, plus a margin of 2 s). */
@@ -26,12 +27,13 @@ const LOOK = { rail: [70, 26], road: [36, 14], ferry: [70, 26], air: [160, 48] }
  * → Promise<{step(dt) → {x, y (map units), X, Y (frame m), done, f (0..1), km}, dispose(), vehicle (Object3D)}>.
  */
 export async function createRide({ world, stream, C, leg, path, still = false }) {
-  const mode = leg.mode, origin = { x: C.map.x, y: C.map.y }, M = K.M_PER_UNIT, base = world.base || 0;
+  const mode = leg.mode, origin = { x: C.map.x, y: C.map.y }, base = world.base || 0;
   let xyz = null;
   if (mode !== "air") xyz = await Promise.race([K.drapePath(path, { mode, origin }).catch(() => null), new Promise((r) => setTimeout(() => r(null), 5000))]);
   const P = []; // three-space points (x, height − base, z)
-  if (xyz && xyz.length >= 6) for (let i = 0; i < xyz.length; i += 3) P.push([xyz[i], xyz[i + 2] - base, -xyz[i + 1]]);
-  else for (let i = 0; i + 1 < path.length; i += 2) P.push([(path[i] - origin.x) * M, 0, -(origin.y - path[i + 1]) * M]);
+  const F = frameOf(C); // (C14: the leg in the scene's own frame, as the country layer: logic.js frameOf)
+  if (xyz && xyz.length >= 6) for (let i = 0; i < xyz.length; i += 3) { const [x, y] = F.toL(xyz[i], xyz[i + 1]); P.push([x, xyz[i + 2] - base, -y]); }
+  else for (let i = 0; i + 1 < path.length; i += 2) { const [x, y] = toLocal(C, path[i], path[i + 1]); P.push([x, 0, -y]); }
   // resample long straight pieces (air legs are 2 points) every 200 m so the height can follow the terrain
   const Q = [P[0]];
   for (let i = 1; i < P.length; i++) { const a = P[i - 1], b = P[i], n = Math.ceil(Math.hypot(b[0] - a[0], b[2] - a[2]) / 200); for (let k = 1; k <= n; k++) Q.push([a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n, a[2] + (b[2] - a[2]) * k / n]); }
@@ -90,7 +92,8 @@ export async function createRide({ world, stream, C, leg, path, still = false })
     look.set(A[0], y + 3, A[2]); cam.lookAt(look);
     world.follow(A[0], -A[2], y);
     if (u >= 1) done = true;
-    return { X: A[0], Y: -A[2], Z: y, x: origin.x + A[0] / M, y: origin.y + A[2] / M, f, km: Math.round(f * leg.km), done, h: Math.atan2(-dz, dx) };
+    const [mx, my] = toMap(C, A[0], -A[2]);
+    return { X: A[0], Y: -A[2], Z: y, x: mx, y: my, f, km: Math.round(f * leg.km), done, h: Math.atan2(-dz, dx) };
   }
   function dispose() {
     g.removeFromParent();

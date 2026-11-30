@@ -6,8 +6,7 @@
 //            (former.json): accent-insensitive like every search row. A place already in the box (wonders, geography,
 //            towns) is not listed twice (core/places same(): the same Wikidata id, or the same name within 2 km).
 //   intents  "ăn gì ở Huế", "làng nghề ở Bắc Ninh", "lễ hội tháng này" / "lễ hội tháng 3" / "lễ hội ở Hà Nội" (and
-//            English) answer with a group of rows (find.js); "this month" is the world clock's (the year bar's time
-//            machine when set). An empty box suggests three of them.
+//            English) answer with a group of rows (find.js); "this month" is the world clock's. An empty box suggests three of them.
 // Picking a row opens the place's existing card: a point is marked and its place card opens (ext/explore photos);
 // a row without a point (a dish, an unplaced craft village) opens its province; a former commune its 2025 commune.
 // No new button: 🔍 is the only opener.

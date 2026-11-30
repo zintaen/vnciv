@@ -3,6 +3,7 @@
 import { ShapeUtils, Vector2 } from "../../vendor/three/three.core.js";
 import { heightOf, ringArea, heightAt, obb, styleOf, pathOf, along, lookKey, lookStyle, lookRoof } from "./logic.js";
 import { free } from "../../core/util.js";
+import { ROAD_W, PAVE } from "../../core/space.js";
 
 export const hex3 = (h) => [parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255];
 // G1 "sa bàn tí hon": warm paints for nhà ống fronts (lime washes, pastel paints), plaster for sides, concrete and glass
@@ -10,20 +11,20 @@ export const hex3 = (h) => [parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(
 const P = (a) => a.map(hex3);
 // G1.5: livelier fronts (lime yellow, ochre, mint, sky, pink, peach, turquoise), warm mid-rises, tinted glass
 const PAINT = {
-  tube: P(["#f3e3b6", "#f6d58e", "#efc3a0", "#dfe9d4", "#f7ecdc", "#cfe3e8", "#f4c9c0", "#e9d9ef", "#fbe7a1", "#d9e7c0", "#f0d2a6", "#ffffff",
-    "#f2cf6b", "#e9b85e", "#bfe0c8", "#bcd9e8", "#f2b8b0", "#f0ad8e", "#9fd3cf", "#f5cfa3", "#d4e3a8", "#fbfaf5"]),
-  house: P(["#f2e6cc", "#efd9b0", "#e6d3bd", "#f5efe3", "#dde6dc", "#f1dcc4", "#f3d08a", "#e9c9b8", "#d8e6d0"]),
+  tube: P(["#e2cf9e", "#dcbc78", "#d6ae92", "#c9d1bd", "#e0d6c4", "#bccbcc", "#d9b0a6", "#cfc2cf", "#e0c878", "#c4cca8", "#d8bb92", "#e4e0d6",
+    "#d8b45c", "#cf9f58", "#aec4b0", "#a9bccb", "#d4a299", "#cf9a80", "#98bdb6", "#dcb88f", "#c3cc99", "#b9b4aa"]),
+  house: P(["#e0d3b6", "#dbc49c", "#d2c0aa", "#e2dccf", "#c8d1c6", "#dcc8b0", "#dabb7c", "#d4b6a6", "#c4d1bc"]),
   hall: P(["#d9d3c6", "#cfd2cf", "#e0d6c2", "#c8cfd4", "#e6dcc6"]),
-  mid: P(["#e6e0d4", "#d6dbdd", "#ece2cf", "#d3dcd6", "#e9e4dc", "#efdcb4", "#e8cfa8", "#d4e4da", "#f1e0d0", "#cbdde8", "#f0d6a8", "#e2e8cf"]),
+  mid: P(["#d8d2c6", "#c8cdcf", "#ddd3c0", "#c6cec8", "#dbd6ce", "#ddc9a2", "#d6be98", "#c6d4ca", "#e0cfbf", "#bccdd8", "#dcc398", "#d2d8c0"]),
   tower: P(["#a9c3d6", "#93b0c6", "#b9ccd6", "#a2bcc0", "#c3d0dc", "#86aec4", "#8fbab4", "#b8a98c", "#9fb8c9"]),
   plain: P(["#ddd6c8"]),
 };
 const ROOF_FLAT = P(["#b9b2a6", "#aaa49a", "#c4bdb0", "#9f9a92"]);
 const NGOI = P(["#b4502e", "#a8462a", "#c0613a", "#9c4a2c"]);
 const TON = P(["#3f6f9a", "#a8432f", "#9aa0a3", "#4f7f5a", "#5f86a8"]);
-const AWNING = P(["#c0392b", "#2e86c1", "#1e8449", "#e67e22", "#7d3c98", "#d4ac0d"]);
-const SIGN = P(["#c0392b", "#f1c40f", "#2471a3", "#28b463", "#e74c3c", "#f39c12", "#1abc9c", "#8e44ad"]);
-const COLONIAL = P(["#e8c25e", "#efd27e", "#f1e3bf", "#f4efe6", "#e9cf8f", "#f0dca0"]); // G1.7: ochre and cream lime washes
+const AWNING = P(["#a8352b", "#2b6f9e", "#2f7046", "#c8742a", "#8a8f94", "#c09a2a"]);
+const SIGN = P(["#b0302a", "#e0b828", "#22588f", "#2f8a4c", "#c83a30", "#d8862a", "#1e7a8a", "#e2ded4"]);
+const COLONIAL = P(["#dcb453", "#e2c46e", "#e4d6b2", "#e6e0d6", "#d9bf80", "#e0cb92"]); // G1.7: ochre and cream lime washes
 const RAIL = P(["#f4f1e8", "#2f3a33", "#e9e2d2", "#3d5a4a", "#7a5a3a"]), LEAF = P(["#4f8a3c", "#5f9a45", "#3f7a34", "#6aa64c"]), BLOOM = P(["#e05a7a", "#f08a3a", "#f4d03f", "#d94f9a"]);
 /** Material slots of the building mesh (world.js gives each a material). */
 // DETAIL: awnings, signs, balconies, parapets and roof stair heads (drawn in the roof material; world.js draws them near only)
@@ -441,9 +442,11 @@ export function ribbons(rows, style, ground = () => 0) {
   return b.out();
 }
 
-/** Points inside polygons, about one per `area` m² (seeded, capped): trees in parks. */
+/** Points inside polygons, about one per `area` m² (seeded, capped): trees in parks. Over the cap, every polygon gets
+ *  its share (the density thinned evenly), not the first rows all of it (Hồ Gươm's shore came after the cap). */
 export function scatter(rows, area, cap, r) {
-  const out = [];
+  const out = [], total = rows.reduce((s, row) => s + Math.abs(ringArea(row, 0)), 0);
+  area = Math.max(area, total / cap);
   for (const row of rows) {
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
     for (let i = 0; i + 1 < row.length; i += 2) { x0 = Math.min(x0, row[i]); x1 = Math.max(x1, row[i]); y0 = Math.min(y0, row[i + 1]); y1 = Math.max(y1, row[i + 1]); }
@@ -495,3 +498,62 @@ export function zebraSpots(roads, width) {
   return out;
 }
 export { heightAt };
+
+/** A copy of a line row [cls, x0, y0, …] shifted o metres to its left (rails either side of a track). */
+export function offsetRow(row, o) {
+  const out = [row[0]];
+  for (let i = 1; i + 1 < row.length; i += 2) {
+    const a = i > 1 ? i - 2 : i, b = i + 2 < row.length ? i + 2 : i;
+    const dx = row[b] - row[a], dy = row[b + 1] - row[a + 1], L = Math.hypot(dx, dy) || 1;
+    out.push(row[i] - (dy / L) * o, row[i + 1] + (dx / L) * o);
+  }
+  return out;
+}
+/** Lane markings on the fitted pieces [cls, x0, y0, …] (w: drawn width) of classes 0–3 at least 5 m wide (residential
+ *  streets and lanes go unmarked), after QCVN 41:2019 (illustrative): a two-way street's centre line yellow, dashed
+ *  (vạch 1.1) or solid on classes 0–1 (1.2), white dashed lines between lanes of one direction (2.1); a one-way street
+ *  only the white lines. lanes(row) → [forward, backward] (core/space.js lanesOn: driving on the right, the backward
+ *  lanes on the row's left). */
+export function markings(rows, lanes, ground = () => 0) {
+  const out = [], YEL = 0, WHITE = 1;
+  for (const row of rows) {
+    const c = row[0], w = row.w ?? ROAD_W[c];
+    if (c > 3 || w < 5) continue;
+    const [f, b] = lanes(row), n = f + b;
+    for (let k = 1; k < n; k++) {
+      const o = w / 2 - (k * w) / n, centre = b > 0 && f > 0 && k === b, line = o ? offsetRow(row, o) : row; // (o: to the row's left)
+      const solid = centre && c <= 1, dash = 3, gap = centre ? 3 : 4, kind = centre ? YEL : WHITE;
+      if (solid) { out.push([kind, ...line.slice(1)]); continue; }
+      const p = pathOf(line, 1);
+      for (let d = 2; d + dash < p.len; d += dash + gap) { const a = along(p, d, [0, 0, 0]), e = along(p, d + dash, [0, 0, 0]); out.push([kind, a[0], a[1], e[0], e[1]]); }
+    }
+  }
+  return ribbons(out, (k) => (k === YEL ? { w: 0.18, c: "#f3d36b", lift: PAVE.mark } : { w: 0.14, c: "#f1efe6", lift: PAVE.mark }), ground);
+}
+
+/** The top of drawn geometry: bufs [{position, index}] as ribbons() / polygons() give (three.js space: x, height, −y)
+ *  → (x, y) → the highest triangle's height over map point (x, y), else −Infinity (a grid of `cell` m, built once). */
+export function topOf(bufs, cell = 8) {
+  const tris = [], grid = new Map(), key = (i, j) => i * 100003 + j;
+  for (const b of bufs) {
+    const P = b.position, I = b.index;
+    for (let t = 0; t + 2 < I.length; t += 3) {
+      const k = tris.length, q = [I[t], I[t + 1], I[t + 2]].flatMap((i) => [P[3 * i], P[3 * i + 1], -P[3 * i + 2]]); // (x, height, y)
+      tris.push(q);
+      const x0 = Math.min(q[0], q[3], q[6]), x1 = Math.max(q[0], q[3], q[6]), y0 = Math.min(q[2], q[5], q[8]), y1 = Math.max(q[2], q[5], q[8]);
+      for (let a = Math.floor(x0 / cell); a <= Math.floor(x1 / cell); a++) for (let c = Math.floor(y0 / cell); c <= Math.floor(y1 / cell); c++) (grid.get(key(a, c)) || grid.set(key(a, c), []).get(key(a, c))).push(k);
+    }
+  }
+  return (x, y) => {
+    let best = -Infinity;
+    for (const k of grid.get(key(Math.floor(x / cell), Math.floor(y / cell))) || []) {
+      const [ax, ah, ay, bx, bh, by, cx, ch, cy] = tris[k], d = (by - cy) * (ax - cx) + (cx - bx) * (ay - cy);
+      if (Math.abs(d) < 1e-12) continue;
+      const l1 = ((by - cy) * (x - cx) + (cx - bx) * (y - cy)) / d, l2 = ((cy - ay) * (x - cx) + (ax - cx) * (y - cy)) / d, l3 = 1 - l1 - l2;
+      if (l1 < -1e-9 || l2 < -1e-9 || l3 < -1e-9) continue;
+      const h = l1 * ah + l2 * bh + l3 * ch;
+      if (h > best) best = h;
+    }
+    return best;
+  };
+}

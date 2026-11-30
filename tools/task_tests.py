@@ -21,10 +21,10 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
-VI = {"search": "Tìm", "map": "Bản đồ", "density": "Dân số", "stories": "Kể chuyện", "yagi": "Bão Yagi 2024", "next": "Tiếp",
-      "pair": "Hai tỉnh/thành", "prev_year": "Năm trước ([)", "explore": "Bắt đầu khám phá", "place": "Hội An"}
-EN = {"search": "Search", "map": "Map", "density": "Population", "stories": "Stories", "yagi": "Typhoon Yagi, 2024", "next": "Next",
-      "pair": "Two provinces", "prev_year": "Previous year ([)", "explore": "Start exploring", "place": "Hội An"}
+VI = {"search": "Tìm", "map": "Bản đồ", "density": "Dân số", "stories": "Kể chuyện", "next": "Tiếp",
+      "pair": "Hai tỉnh/thành", "explore": "Bắt đầu khám phá", "place": "Hội An"}
+EN = {"search": "Search", "map": "Map", "density": "Population", "stories": "Stories", "next": "Next",
+      "pair": "Two provinces", "explore": "Start exploring", "place": "Hội An"}
 
 
 def serve():
@@ -119,8 +119,8 @@ def tasks(L):
     def watch_story(r, palette):
         if palette:
             return None  # search no longer opens features (one opener each, Anh 2026-11-30)
-        journey(r, "yagi")
-        return r.js("__app.journeys?.current?.id === 'yagi'")
+        journey(r, "tet")
+        return r.js("__app.journeys?.current?.id === 'tet'")
 
     def compare(r, palette):
         if palette:
@@ -134,14 +134,7 @@ def tasks(L):
         r.pg.wait_for_timeout(800)
         return r.js("__app.analysis?.view === 'pair'")
 
-    def change_year(r, palette):
-        if palette:
-            r.press("Control+k"); r.type("2015"); r.press("Enter")
-        else:
-            r.click(r.pg.locator(f'#turn button[aria-label="{L["prev_year"]}"]'))
-        return r.js("__app.timeline.year != null")
-
-    # phase J: the journeys (🎬 Hành trình) for the tour and the railway, and the province panel's travel section
+    # phase J: the journeys (🎬 Hành trình) for the tour and the Mekong, and the province panel's travel section
     more = lambda r: r.click(r.pg.locator("#btn-more:visible, #btn-more-b:visible").first)
 
     def fly_over(r, palette):
@@ -153,8 +146,8 @@ def tasks(L):
     def fly_along(r, palette):
         if palette:
             return None  # search no longer opens features (one opener each, Anh 2026-11-30)
-        journey(r, "railway")
-        return r.js("__app.journeys?.current?.id === 'railway' || __app.explore.flyer.active === 'rail_ns'")
+        journey(r, "mekong")
+        return r.js("__app.journeys?.current?.id === 'mekong' || __app.explore.flyer.active === 'mekong'")
 
     def trip_line(r, palette):  # phase J: what was left of "Đo & phạm vi", the province panel's travel section
         if palette:
@@ -165,8 +158,8 @@ def tasks(L):
         return r.js("!!document.querySelector('#city-panel .xp-trip')")
 
     return [("Find a place", find_place), ("Switch theme", switch_theme), ("Watch a story (to the end)", watch_story),
-            ("Compare two provinces", compare), ("Change the year", change_year),
-            ("Fly over Vietnam (tour)", fly_over), ("Fly along the railway", fly_along), ("Travel from a province", trip_line)]
+            ("Compare two provinces", compare),
+            ("Fly over Vietnam (tour)", fly_over), ("Fly along the Mekong", fly_along), ("Travel from a province", trip_line)]
 
 
 def main():

@@ -1,8 +1,7 @@
 """Environment & climate: CHELSA climate normals, Hansen forest loss and ETOPO1 low-lying land (the Mekong delta
 from Minderhoud et al. 2019's DEM), per hex.
 
-Writes web/data/forest_loss.json (per-hex, per-year loss for a timeline), web/data/sealevel.json (per-hex share of
-land at or below 0.5/1/2/3 m, for the sea-level-rise tool) and appends the "environment" lenses to lenses.json.
+Writes web/data/sealevel.json (per-hex share of land at or below 0.5/1/2/3 m, for the sea-level-rise tool) and appends the "environment" lenses to lenses.json.
 CHELSA and Hansen are read as windows over HTTP (GDAL /vsicurl/) and cached clipped in data/raw/<id>/.
 """
 from __future__ import annotations
@@ -47,9 +46,6 @@ RULES = {
             "plantation harvest). Gross loss: regrowth and new plantations are not subtracted.",
     "loss_share": f"Share of the hex's 2000 forest lost 2001–2025; hexes with under {FOREST_MIN_KM2:g} km² of 2000 "
                   "forest have none.",
-    "peak_year": "The year with the most loss in the hex (earliest on ties); none when there is no loss.",
-    "provinces": "Province totals count each pixel in the province whose official province outline (OCHA COD-AB) "
-                 "holds it, so they don't depend on hex borders.",
     "sea_level": "For each land hex: the share of its ETOPO1 samples (1 arc-minute, ~1.8 km) inside Vietnam's "
                  "outline whose elevation is at or below each level. ETOPO1 heights are whole metres, so 0.5 m "
                  f"means samples at or below 0 m. Hexes with fewer than {MIN_LAND_SAMPLES} such samples and the "
@@ -286,32 +282,11 @@ def build():
 
     # forest
     f2000, loss, pf2000, ploss = forest(W)
-    share, peak = [None] * ncell, [None] * ncell
+    share = [None] * ncell
     fcells = [i for i in land if f2000[i] >= FOREST_MIN_KM2]
     for i in fcells:
         tot = loss[i].sum()
         share[i] = round(float(tot / f2000[i]), 4)
-        peak[i] = YEARS[int(np.argmax(loss[i]))] if tot > 0 else None
-    provs = []
-    for k, s in enumerate(W.states):
-        provs.append({"abbr": s, "forest2000_ha": int(round(pf2000[k] * 100)),
-                      "loss_ha": [int(round(v * 100)) for v in ploss[k]],
-                      "share": round(float(ploss[k].sum() / pf2000[k]), 4) if pf2000[k] else None})
-    write_web("forest_loss.json", {
-        "version": 1, "source": "hansen_gfc", "years": YEARS, "canopy_min": CANOPY_MIN, "unit": "ha",
-        "rules": {k: RULES[k] for k in ("forest_2000", "loss", "loss_share", "peak_year", "provinces")},
-        "note": "A relative indicator of trends, not an official statistic: the producers warn that Landsat sensors "
-                "and the method changed over time (year-to-year steps can be artefacts) and that pixel counts are not "
-                "definitive area estimates. Much loss in Vietnam is the harvest of plantations (acacia, rubber) that "
-                "are replanted.",
-        "cells": fcells,
-        "forest2000_ha": [int(round(f2000[i] * 100)) for i in fcells],
-        "peak_year": [peak[i] for i in fcells],
-        "loss_ha": [[int(round(loss[i, y] * 100)) for i in fcells] for y in range(len(YEARS))],  # [year][cell]
-        "provinces": provs,
-        "national": {"forest2000_ha": int(round(pf2000.sum() * 100)),
-                     "loss_ha": [int(round(v * 100)) for v in ploss.sum(0)]},
-    })
 
     # sea level
     n_land, n_all, lows = low_land(W)

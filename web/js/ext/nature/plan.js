@@ -97,8 +97,6 @@ export const worstMonths = (vals) => vals.map((v, i) => [v, i + 1]).filter((x) =
 /** Ring radius in px for a magnitude (area ~ energy is too steep for a map; this is a readable square-root-ish scale). */
 export const quakeR = (mag) => Math.round(3 + 3.2 * Math.max(0, mag - 4.5) ** 1.3);
 export const quakeColor = (mag) => ramp(["#f6d365", "#f08c2e", "#c0392b", "#6d1a36"], (mag - 4.5) / 3);
-/** On the time-line ("history" view): an event shows for years ≥ its year; the ring is drawn once (no pulsing). */
-export const quakeShown = (ev, year) => Number(ev[0].slice(0, 4)) <= year;
 
 // --- coral reefs and seagrass (nature_reefs.json: cells [lon, lat, coral_km2, seagrass_km2], 0.05°) ------------------
 export const REEF_COLORS = { coral: "#ff7f6e", seagrass: "#3aa76d" };

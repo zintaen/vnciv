@@ -15,6 +15,7 @@ import * as K from "./cities.js";
 import { EMBED } from "../../app/embed.js";
 import { createLive, lookChar, paceOf } from "./live.js";
 import { touchInput, toYaw, KINDS as VKINDS } from "./drive/vehicle.js";
+import { loadRoads } from "../../core/roads.js";
 import { worldAt, loadClockDocs, vnHour, rainLevel, freshWeather, STAGE_COLOR, vnParts, now as clockNow } from "../../core/clock.js";
 import { travel } from "./mode/travel.js";
 import { injectCss } from "./mode/css.js";
@@ -26,7 +27,6 @@ const EMOTES = ["👋", "😀", "❤️", "👍", "🎉", "😮", "🙏", "📸"
 const GREETS = ["Hello!", "Nice to meet you!", "Where are you from?", "Beautiful, isn't it?", "Shall we walk together?", "Thank you!", "See you later!", "Have fun!"];
 const KIND = { attraction: "Tourist attraction", museum: "Museum", monument: "Monument", memorial: "Memorial", place_of_worship: "Place of worship", landmark: "Landmark", university: "University" };
 const RULE = { world_heritage: "World Heritage site", national_park: "National park", research_university: "National or regional university", landmark: "Landmark", special_national_relic: "Special national relic" };
-const GENS = [1950, 1960, 1970, 1980, 1990, 2000, 2010];
 const FRAME_MS = 1000 / 30; // (live.js WALK 2.5 / RUN 5 m/s; the gait follows the speed, feet planted)
 const M_UNIT = 200; // metres per atlas map unit
 // the motorbike ban on expressways: Law 36/2024/QH15 on road traffic order and safety, Article 25(3) (in force 2025-01-01)
@@ -64,6 +64,8 @@ class Session {
   constructor(app, opts) {
     this.app = app; this.opts = opts; this.t0 = performance.now(); this.firstMs = null;
     this.save = L.loadSave(globalThis.localStorage);
+    // the removed generation journey (2026-11-30): its "generation" field and its own key go, once (age-like data no longer used)
+    try { if (this.save.char && "gen" in this.save.char) { delete this.save.char.gen; L.saveSave(globalThis.localStorage, this.save); } globalThis.localStorage?.removeItem("vnciv-game-journey"); } catch { /* storage blocked */ }
     this.keys = new Set(); this.input = [0, 0]; this.stickIn = [0, 0];
     this.yaw = 0; this.pitch = 0.34; this.dist = 16; // a diorama view over the player's shoulder, above the shop signs; wheel or pinch to come closer
     this.px = 0; this.py = 0; this.ph = 0;
@@ -129,9 +131,8 @@ class Session {
     this.bind();
     // --- G3 hook: quests, achievements, province teams, shared events, share cards (./play.js) ---
     import("./play.js").then((m) => { if (S === this) this.play = m.attach(this); }).catch((err) => console.warn("game: play.js", err));
-    // --- G4b hook: co-op parties + mini map (./party.js), "Hành trình thế hệ" (./journey.js); "Hỏi thêm" in use() ---
+    // --- G4b hook: co-op parties + mini map (./party.js); "Hỏi thêm" in use() ---
     import("./party.js").then((m) => { if (S === this) this.party = m.attach(this); }).catch((err) => console.warn("game: party.js", err));
-    import("./journey.js").then((m) => { if (S === this) this.journey = m.attach(this); }).catch((err) => console.warn("game: journey.js", err));
     // --- G5d: locals, traffic and vehicles (./live.js), culture topics (G5e), the travel journal (./journal.js) ---
     this.live = createLive(this);
     this.loadSound(); // (16 kB, so the speaker's click finds it ready and starts audio inside that click: iOS; a saved "on" still waits for a press)
@@ -232,7 +233,8 @@ class Session {
     const kit = Promise.all([kitA, lmReg, import("./landmarks.js")]).then(([A, reg, LM]) => A.scenePlan(id, LM.buildModels(reg?.landmarks.filter((r) => r.scene === id && r.tier !== "C") || [])))
       .then(async (p) => { late = p.late; return (await kitA).loadKit(p.first); }).catch((e) => console.warn("game: no asset kit", e));
     let look = null, sched = [null, null]; // (sched: the timetables: trains and ferries on them; offline = none)
-    try { [C, , look, sched] = await Promise.all([K.loadCity(id, { prefer: this.entry(id)?.fallback ? "json" : "archive" }), kit, K.loadLook(id), Promise.all([K.loadTransit().catch(() => null), K.loadTravel().catch(() => null)])]); C = { ...C, look, lmRows: (await lmReg)?.landmarks.filter((r) => r.scene === id && r.tier !== "C") || [] }; } catch (err) { // the site's own copy first: one request, no archive round trips
+    let coreRoads = null; // (the world core's OSM roads: lanes and widths for the drawn streets, plates and signs; none = class widths)
+    try { [C, , look, sched, coreRoads] = await Promise.all([K.loadCity(id, { prefer: this.entry(id)?.fallback ? "json" : "archive" }), kit, K.loadLook(id), Promise.all([K.loadTransit().catch(() => null), K.loadTravel().catch(() => null)]), loadRoads(id, { base: new URL("data/core/roads/", document.baseURI).href })]); C = { ...C, look, coreRoads, lmRows: (await lmReg)?.landmarks.filter((r) => r.scene === id && r.tier !== "C") || [] }; } catch (err) { // the site's own copy first: one request, no archive round trips
       console.warn("game: scene", id, err);
       if (S !== this) return false;
       this.toast(t("This city could not load. Check the connection and try again."));
@@ -256,8 +258,8 @@ class Session {
     // the look (look/shade.js): "real" or "clean" by the ⚙️ choice, the device's tier and the adaptive ladder
     this.look = this.LK.attachLook(this.world, { phone: this.phone, pref: gfxGet(), store: store(), prev: this.lastLook, onTier: (q) => import("./chars.js").then((c) => c.setCharQuality(q)).catch(() => {}) }); // (the people follow the tier)
     if (!gpu) this.renderer = this.world.renderer;
-    if (!this.stream) this.stream = this.SM.createStream(this.world, { frame: C.map, base: this.world.base, half: C.half_m, phone: this.phone, landmarks: K.loadLandmarks().catch(() => null) });
-    else { this.stream.setFrame(C.map, this.world.base, C.half_m); this.stream.attach(this.world); }
+    if (!this.stream) this.stream = this.SM.createStream(this.world, { frame: C.map, scene: C, base: this.world.base, half: C.half_m, phone: this.phone, landmarks: K.loadLandmarks().catch(() => null) });
+    else { this.stream.setFrame(C.map, this.world.base, C.half_m, C); this.stream.attach(this.world); }
     if (gpu) { await this.world.inited; await this.world.ready; if (S !== this) return false; }
     this.world.renderer.setClearColor(this.world.scene.background);
     this.me = this.figure(this.lookCode());
@@ -283,7 +285,7 @@ class Session {
     L.saveSave(globalThis.localStorage, this.save);
     this.$(".gm-city").textContent = this.cityName();
     this._occ = undefined; // the note line is rewritten: occupiedHere() adds the country layer's note again if needed
-    this.$(".gm-note").innerHTML = (C.occupied_since ? `<b>${esc(this.occupiedNote())}</b> · ` : "") + esc(C.occupier_built ? t("Buildings: OpenStreetMap footprints, heights from OSM or the GHSL 100 m average, drawn as plain shapes.") : t("Buildings: OpenStreetMap footprints, heights from OSM or the GHSL 100 m average (pale = no height known). People, vehicles, boats and trains move for illustration, not real traffic.")) + ` © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> (ODbL) · GHSL (CC BY 4.0)${C.buildings_ms?.length ? " · Microsoft Building Footprints (ODbL)" : ""}`;
+    this.$(".gm-note").innerHTML = (C.occupied_since ? `<b>${esc(this.occupiedNote())}</b> · ` : "") + esc(C.occupier_built ? t("Buildings: OpenStreetMap footprints, heights from OSM or the GHSL 100 m average, drawn as plain shapes.") : t("Buildings: OpenStreetMap footprints, heights from OSM or the GHSL 100 m average (pale = no height known). People, vehicles, boats and trains move for illustration, not real traffic.")) + ` © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> (ODbL) · GHSL (CC BY 4.0)${C.buildings_ms?.length || this.stream?.detail ? " · Microsoft Building Footprints (ODbL)" : ""}`; // (C14: the street tiles draw them off the square)
     this.stream.attribution.then((attr) => { if (attr && this.C === C) this.$(".gm-note").insertAdjacentText("beforeend", ` · ${t("Terrain around the city")}: ${attr.slice(Math.max(0, attr.indexOf("produced using")))}`); });
     this.setDay();
     this.resize();
@@ -295,7 +297,6 @@ class Session {
     requestAnimationFrame(() => this.el.classList.remove("gm-xfade"));
     this.cityCard();
     import("./myphotos.js").then((m) => m.hang(this, C)).catch((err) => console.warn("game: myphotos.js", err)); // P5: the reader's own photos taken here (this device only)
-    this.journey?.entered(id); // G4b hook (a journey stop's card replaces the welcome card)
     this.room?.close(); this.room = null;
     this.connect();
     this.kick();
@@ -461,16 +462,16 @@ class Session {
       if (!this.arriving) for (const e of this.live.drive(dt, touchInput({ stickX: ix, gas: Math.max(0, iy), brake: Math.max(0, -iy), honk: k.has("honk"), boost: k.has("run") }))) if (e.type === "honk") this.bubble("me", "📯");
       this.px = car.st.x; this.py = car.st.y; this.ph = toYaw(car.st.h);
       if (Math.abs(car.st.v) > 2) this.yaw += wrapA(this.ph - this.yaw) * Math.min(1, dt * 3); // the camera swings in behind (~0.3 s)
-      g = this.world.ground(this.px, this.py);
+      g = this.world.surface(this.px, this.py);
       this.speedHud(car.st);
     } else {
-      if (!this.arriving) s = L.step(this.px, this.py, [ix, iy], this.yaw, paceOf(lookChar(this.lookCode()).id)[run ? 1 : 0], dt, this.C.half_m);
+      if (!this.arriving) s = L.step(this.px, this.py, [ix, iy], this.yaw, paceOf(lookChar(this.lookCode()).id)[run ? 1 : 0], dt, this.stream?.detail ? Infinity : this.C.half_m); // (C14: on past the square, on the street tiles and the country layer's ground)
       if (s && iy > 0 && ix) this.yaw += wrapA(s[2] - this.yaw) * Math.min(1, dt * 2); // forward + a side: the view turns with the walk (keys alone can steer)
       if (s) { // buildings block the way: slide along a wall, or stop (and still turn)
         [this.px, this.py] = L.slide(this.px, this.py, s[0], s[1], this.world.block.hit);
         this.ph = s[2];
       }
-      g = this.world.ground(this.px, this.py);
+      g = this.world.surface(this.px, this.py);
       this.me.position.set(this.px, g, -this.py);
       this.me.rotation.y = Math.PI - this.ph;
       this.speedHud(null);
@@ -486,7 +487,7 @@ class Session {
     for (const p of this.peers.values()) {
       if (!p.g) continue;
       p.cx += (p.x - p.cx) * Math.min(1, dt * 6); p.cy += (p.y - p.cy) * Math.min(1, dt * 6);
-      const pg = this.world.ground(p.cx, p.cy);
+      const pg = this.world.surface(p.cx, p.cy);
       p.g.position.set(p.cx, pg, -p.cy); p.g.rotation.y = Math.PI - p.r;
       p.g.userData.anim?.(dt, Math.hypot(p.x - p.cx, p.y - p.cy) > 0.3 ? 1 : 0, Math.hypot(p.x - p.cx, p.y - p.cy) > 3);
       p.lab.position.set(p.cx, pg + 2.6, -p.cy);
@@ -593,7 +594,7 @@ class Session {
   setHour(h) { this.hour = h == null ? null : +h; if (this.world) this.setDay(); }
   setDay() {
     if (!this.world) return; // (between two scenes on a phone)
-    const now = clockNow(), hour = this.hour ?? vnHour(now); // Vietnam time (core/clock.js; the year bar's time machine when set)
+    const now = clockNow(), hour = this.hour ?? vnHour(now); // Vietnam time (core/clock.js)
     this.world.setDay(hour);
     this.applyClock(now);
     this.world.renderer.setClearColor(this.world.scene.background);
@@ -761,7 +762,7 @@ class Session {
     this.canvas.focus({ preventScroll: true });
   }
   charDialog(first) {
-    const c = this.save.char || { name: "", home: this.app.data.states[this.stateIdx]?.abbr || "HCM", former: "", gen: "", look: "021050" };
+    const c = this.save.char || { name: "", home: this.app.data.states[this.stateIdx]?.abbr || "HCM", former: "", look: "021050" };
     const leave = first ? `<button type="button" class="gm-btn" data-act="exit">← ${esc(t("Atlas"))}</button>` : "";
     const look = L.decodeLook(c.look);
     this.mustCreate = first;
@@ -774,7 +775,6 @@ class Session {
         <label>${esc(t("Display name"))}<input name="name" required maxlength="20" autocomplete="nickname" value="${esc(c.name)}" placeholder="${esc(t("2–20 letters or digits"))}"></label>
         <label>${esc(t("Home province"))}<select name="home">${states.map((s) => `<option value="${s.abbr}"${s.abbr === c.home ? " selected" : ""}>${esc(s.name)}</option>`).join("")}</select></label>
         <label class="gm-former">${esc(t("Former home province (quê cũ, optional)"))}<select name="former"></select></label>
-        <label>${esc(t("Generation (optional)"))}<select name="gen"><option value="">${esc(t("Prefer not to say"))}</option>${GENS.map((g) => `<option value="${g}"${String(c.gen) === String(g) ? " selected" : ""}>${esc(t("Born in the {d}s", { d: g }))}</option>`).join("")}</select></label>
         <fieldset><legend>${esc(t("Look"))}</legend>
           ${sel("hair", L.LOOK.hair.map((x) => t(x)))}${sel("outfit", L.LOOK.outfit.map((x) => t(x)))}${sel("hat", L.LOOK.hat.map((x) => t(x)))}
           ${sel("skin", L.LOOK.skin.map((_, i) => t("Tone {n}", { n: i + 1 })))}${sel("colour", L.LOOK.colour.map((_, i) => t("Colour {n}", { n: i + 1 })))}${sel("build", L.LOOK.build.map((x) => t(x)))}
@@ -799,7 +799,7 @@ class Session {
     f.addEventListener("submit", (e) => {
       e.preventDefault();
       if (!L.nameOk(f.name.value)) { d.querySelector(".gm-err").textContent = t("Check the display name (2–20 letters or digits)."); f.name.focus(); return; }
-      this.save.char = { name: f.name.value.normalize("NFC").replace(/\s+/g, " ").trim(), home: f.home.value, former: f.former.value, gen: f.gen.value, look: lookNow() };
+      this.save.char = { name: f.name.value.normalize("NFC").replace(/\s+/g, " ").trim(), home: f.home.value, former: f.former.value, look: lookNow() };
       L.saveSave(globalThis.localStorage, this.save);
       this.mustCreate = false;
       this.setLook(this.save.char.look);
@@ -843,7 +843,7 @@ class Session {
     const visited = provs.filter((x) => x.seen.length).length, stamps = provs.reduce((n, x) => n + x.got.length, 0);
     const old = Object.keys(s).filter((k) => k.startsWith("lm:")).map((k) => k.split(":").slice(2).join(":"));
     this.dialog(`<h2>🛂 ${esc(t("Passport"))}</h2>
-      ${c ? `<p><b>${esc(c.name)}</b> · ${esc(this.provinceName(c.home))}${c.former ? ` (${esc(t("former home"))}: ${esc(c.former)})` : ""}${c.gen ? ` · ${esc(t("Born in the {d}s", { d: c.gen }))}` : ""}</p>` : ""}
+      ${c ? `<p><b>${esc(c.name)}</b> · ${esc(this.provinceName(c.home))}${c.former ? ` (${esc(t("former home"))}: ${esc(c.former)})` : ""}</p>` : ""}
       <p><b>${esc(t("{n} of {m} provinces visited", { n: int(visited), m: int(provs.length || 34) }))}</b> · ${esc(t("{n} landmark stamps", { n: int(stamps) }))}</p>
       <p class="gm-muted">${esc(t("A stamp for each city you reach and each listed landmark you walk up to (World Heritage sites, national parks, special national relics, universities, landmarks). Kept in this browser."))}</p>
       <ul class="gm-pass">${provs.map(({ p, seen, got, names }) => `<li class="${seen.length ? "gm-got" : ""}"><span class="gm-stamp" aria-hidden="true">${seen.length ? "✔" : "?"}</span><b>${esc(p.name)}</b> · ${seen.length ? esc(seen.map((id) => `${this.cityName(id)} (${date(s[`city:${id}`])})`).join(", ")) : esc(t("not visited yet"))} · ${esc(t("stamps {n}/{m}", { n: int(got.length), m: int(p.stamps.length) }))}${names.length ? `<div class="gm-lms">${names.map((n) => `<span>${esc(n)}</span>`).join("")}</div>` : ""}</li>`).join("")}</ul>
@@ -913,7 +913,7 @@ class Session {
     this.player = p;
     // the account's name, home and look win; generation and former home stay local
     const c = this.save.char || {};
-    this.save.char = { ...c, name: p.name, home: p.home, look: p.look, former: p.home === c.home ? c.former : "", gen: c.gen || "" };
+    this.save.char = { ...c, name: p.name, home: p.home, look: p.look, former: p.home === c.home ? c.former : "" };
     L.saveSave(globalThis.localStorage, this.save);
     this.setLook(p.look);
     if (this.mustCreate) { if (this.world) { this.mustCreate = false; this.closeDialog(); } else this.firstEnter(); } // (a new device: the account's character, no second creation)
@@ -1025,7 +1025,7 @@ class Session {
     this.el.remove();
     for (const n of this.inert || []) n.inert = false;
     this.play?.detach(); // G3 hook
-    this.party?.detach(); this.journey?.detach(); // G4b hook
+    this.party?.detach(); // G4b hook
     this.esc?.remove?.();
     app.motion?.pause?.(false, "game");
     app.requestDraw?.();

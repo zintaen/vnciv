@@ -602,9 +602,11 @@
   },
   "props": {
    "file": "props.glb.gz",
-   "bytes": 81478,
-   "glb_bytes": 217312,
+   "bytes": 93986,
+   "glb_bytes": 247128,
    "assets": [
+    "moto_park_scooter",
+    "moto_park_underbone",
     "pole_transformer",
     "street_lamp",
     "stall_cart",
@@ -707,8 +709,8 @@
   },
   "trees": {
    "file": "trees.glb.gz",
-   "bytes": 67256,
-   "glb_bytes": 127028,
+   "bytes": 71455,
+   "glb_bytes": 134024,
    "assets": [
     "tree_bang",
     "tree_sao",
@@ -756,8 +758,8 @@
   },
   "vehicles": {
    "file": "vehicles.glb.gz",
-   "bytes": 356670,
-   "glb_bytes": 914296,
+   "bytes": 362631,
+   "glb_bytes": 925612,
    "assets": [
     "veh_scooter",
     "veh_underbone",
@@ -781,8 +783,8 @@
   },
   "vehicles2": {
    "file": "vehicles2.glb.gz",
-   "bytes": 494267,
-   "glb_bytes": 1219284,
+   "bytes": 500655,
+   "glb_bytes": 1234396,
    "assets": [
     "veh_congnong",
     "veh_bagac",
@@ -17006,19 +17008,19 @@
   "tree_bang": {
    "pack": "trees",
    "size": [
-    5.98,
-    6.68,
-    6.38
+    6.82,
+    7.43,
+    5.64
    ],
    "min": [
-    -2.992,
+    -3.547,
     0,
-    -3.192
+    -2.554
    ],
-   "verts": 987,
-   "tris": 868,
+   "verts": 1149,
+   "tris": 976,
    "tint": [],
-   "note": "cây bàng: tiered flat crowns, ~8 m"
+   "note": "cây bàng: branches in tiers carrying broad, full leaf layers that close into one wide crown, ~8 m"
   },
   "tree_bang_lang": {
    "pack": "trees2",
@@ -17361,19 +17363,19 @@
   "tree_sao": {
    "pack": "trees",
    "size": [
-    5.06,
-    13.81,
-    4.43
+    7.84,
+    13.38,
+    7.76
    ],
    "min": [
-    -2.409,
+    -4.08,
     0,
-    -1.461
+    -4.11
    ],
-   "verts": 346,
-   "tris": 416,
+   "verts": 510,
+   "tris": 592,
    "tint": [],
-   "note": "cây sao: tall straight trunk, narrow oval crown, ~14 m"
+   "note": "cây sao / sấu: tall straight trunk, a full rounded crown, ~14 m"
   },
   "tree_sau": {
    "pack": "trees2",
@@ -17603,7 +17605,7 @@
    "pack": "vehicles2",
    "size": [
     1.16,
-    1.9,
+    1.77,
     2.71
    ],
    "min": [
@@ -17611,8 +17613,8 @@
     0.014,
     -1.33
    ],
-   "verts": 4310,
-   "tris": 4528,
+   "verts": 4374,
+   "tris": 4572,
    "tint": [
     1,
     2
@@ -18010,17 +18012,17 @@
   "veh_bicycle": {
    "pack": "vehicles",
    "size": [
-    0.78,
-    2.15,
+    0.7,
+    2.04,
     1.74
    ],
    "min": [
-    -0.39,
+    -0.351,
     0.008,
     -0.855
    ],
-   "verts": 973,
-   "tris": 994,
+   "verts": 1013,
+   "tris": 1026,
    "tint": [
     1,
     2
@@ -18304,7 +18306,7 @@
    "pack": "vehicles",
    "size": [
     1.16,
-    1.88,
+    1.87,
     2.02
    ],
    "min": [
@@ -18312,8 +18314,8 @@
     0.014,
     -1.006
    ],
-   "verts": 4382,
-   "tris": 4676,
+   "verts": 4446,
+   "tris": 4720,
    "tint": [
     1,
     2
@@ -18605,7 +18607,7 @@
    "pack": "vehicles2",
    "size": [
     1.56,
-    2.14,
+    2.04,
     3.79
    ],
    "min": [
@@ -18613,8 +18615,8 @@
     0.01,
     -1.89
    ],
-   "verts": 4294,
-   "tris": 4160,
+   "verts": 4334,
+   "tris": 4192,
    "tint": [
     1,
     2
@@ -18949,7 +18951,7 @@
    "pack": "vehicles2",
    "size": [
     0.78,
-    1.88,
+    1.75,
     1.83
    ],
    "min": [
@@ -18957,8 +18959,8 @@
     0.012,
     -0.935
    ],
-   "verts": 1065,
-   "tris": 1322,
+   "verts": 1129,
+   "tris": 1366,
    "tint": [
     1,
     2
@@ -19035,7 +19037,7 @@
    "pack": "vehicles",
    "size": [
     0.78,
-    1.88,
+    1.75,
     1.88
    ],
    "min": [
@@ -19043,8 +19045,8 @@
     0.012,
     -0.96
    ],
-   "verts": 1065,
-   "tris": 1322,
+   "verts": 1129,
+   "tris": 1366,
    "tint": [
     1,
     2
@@ -19082,7 +19084,7 @@
    "pack": "vehicles",
    "size": [
     0.78,
-    1.88,
+    1.75,
     1.75
    ],
    "min": [
@@ -19090,8 +19092,8 @@
     0.012,
     -0.89
    ],
-   "verts": 1005,
-   "tris": 1258,
+   "verts": 1069,
+   "tris": 1302,
    "tint": [
     1,
     2
@@ -19545,7 +19547,7 @@
    "pack": "vehicles2",
    "size": [
     1.44,
-    1.88,
+    1.84,
     2.02
    ],
    "min": [
@@ -19553,8 +19555,8 @@
     0.014,
     -1.006
    ],
-   "verts": 4689,
-   "tris": 4934,
+   "verts": 4753,
+   "tris": 4978,
    "tint": [
     1,
     2
@@ -19809,8 +19811,8 @@
     0.014,
     -1.006
    ],
-   "verts": 4332,
-   "tris": 4544,
+   "verts": 4396,
+   "tris": 4588,
    "tint": [
     1,
     2
@@ -20005,8 +20007,8 @@
     0.014,
     -1.176
    ],
-   "verts": 3750,
-   "tris": 4192,
+   "verts": 3814,
+   "tris": 4236,
    "tint": [
     1,
     2
@@ -20092,8 +20094,8 @@
     0.014,
     -1.071
    ],
-   "verts": 3798,
-   "tris": 4136,
+   "verts": 3862,
+   "tris": 4180,
    "tint": [
     1,
     2
@@ -20363,8 +20365,8 @@
     0.012,
     -0.912
    ],
-   "verts": 1131,
-   "tris": 1406,
+   "verts": 1195,
+   "tris": 1450,
    "tint": [
     1,
     2
@@ -20438,7 +20440,7 @@
    "pack": "vehicles2",
    "size": [
     0.78,
-    1.88,
+    1.83,
     1.81
    ],
    "min": [
@@ -20446,8 +20448,8 @@
     0.012,
     -0.912
    ],
-   "verts": 1274,
-   "tris": 1588,
+   "verts": 1338,
+   "tris": 1632,
    "tint": [
     1,
     2
@@ -20629,7 +20631,7 @@
    "pack": "vehicles",
    "size": [
     0.71,
-    1.88,
+    1.75,
     2.04
    ],
    "min": [
@@ -20637,8 +20639,8 @@
     0.014,
     -1.053
    ],
-   "verts": 3102,
-   "tris": 3312,
+   "verts": 3166,
+   "tris": 3356,
    "tint": [
     1,
     2
@@ -20916,7 +20918,7 @@
    "pack": "vehicles",
    "size": [
     0.82,
-    1.95,
+    1.82,
     1.94
    ],
    "min": [
@@ -20924,8 +20926,8 @@
     -0.0,
     -0.96
    ],
-   "verts": 1192,
-   "tris": 1408,
+   "verts": 1256,
+   "tris": 1452,
    "tint": [
     1,
     2
@@ -21602,7 +21604,7 @@
    "pack": "vehicles",
    "size": [
     0.68,
-    1.88,
+    1.75,
     2.02
    ],
    "min": [
@@ -21610,8 +21612,8 @@
     0.014,
     -1.006
    ],
-   "verts": 4140,
-   "tris": 4256,
+   "verts": 4204,
+   "tris": 4300,
    "tint": [
     1,
     2
@@ -21740,7 +21742,7 @@
    "pack": "vehicles2",
    "size": [
     1.58,
-    2.22,
+    2.11,
     4.19
    ],
    "min": [
@@ -21748,8 +21750,8 @@
     -0.012,
     -1.85
    ],
-   "verts": 3783,
-   "tris": 3410,
+   "verts": 3823,
+   "tris": 3442,
    "tint": [
     2
    ],
@@ -21902,7 +21904,7 @@
    "pack": "vehicles2",
    "size": [
     0.68,
-    1.88,
+    1.83,
     2.02
    ],
    "min": [
@@ -21910,8 +21912,8 @@
     0.014,
     -1.006
    ],
-   "verts": 4397,
-   "tris": 4578,
+   "verts": 4461,
+   "tris": 4622,
    "tint": [
     1,
     2
@@ -21984,7 +21986,7 @@
    "pack": "vehicles",
    "size": [
     1.02,
-    2.21,
+    2.11,
     2.51
    ],
    "min": [
@@ -21992,8 +21994,8 @@
     0.01,
     -1.306
    ],
-   "verts": 4214,
-   "tris": 4030,
+   "verts": 4294,
+   "tris": 4094,
    "tint": [
     1,
     2
@@ -26463,6 +26465,44 @@
      ]
     ]
    }
+  },
+  "moto_park_scooter": {
+   "pack": "props",
+   "size": [
+    0.78,
+    1.26,
+    1.81
+   ],
+   "min": [
+    -0.389,
+    0.012,
+    -0.912
+   ],
+   "verts": 528,
+   "tris": 660,
+   "tint": [
+    1
+   ],
+   "note": "a parked xe tay ga, no rider (the street's rows of parked bikes); paint A = body"
+  },
+  "moto_park_underbone": {
+   "pack": "props",
+   "size": [
+    0.78,
+    1.24,
+    1.87
+   ],
+   "min": [
+    -0.389,
+    -0.0,
+    -0.948
+   ],
+   "verts": 680,
+   "tris": 720,
+   "tint": [
+    1
+   ],
+   "note": "a parked xe số, no rider; paint A = body"
   }
  },
  "version": 1,
@@ -26518,6 +26558,6 @@
   "boats",
   "animals"
  ],
- "total_bytes": 7607163,
+ "total_bytes": 7636219,
  "lod": "lod.json"
 }

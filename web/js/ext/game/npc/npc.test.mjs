@@ -15,7 +15,7 @@ const { makeGrid } = await import("../../../hex.js");
 const load = (n) => JSON.parse(readFileSync(new URL(`../../../../data/${n}.json`, import.meta.url)));
 const N = load("game/npc"), Q = load("game/quests"), raw = load("world");
 const D = { states: load("states"), raw, grid: makeGrid(raw.grid), seasons: load("seasons"), living: load("living"), disasters: load("disasters"),
-  history: load("history"), relics: load("relics"), geo: load("geo"), sources: load("sources") };
+  relics: load("relics"), geo: load("geo"), sources: load("sources") };
 const mem = () => { const m = new Map(); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k), m }; };
 const now = Date.parse("2026-11-29T03:00:00Z");
 

@@ -1,102 +1,38 @@
 // "Tải video 15 giây / Download a 15-second video": a journey (ext/story/journeys.js: a story chapter, the flight over
-// Vietnam, the map through the years), a storm replay, the 63→34 merger, a fly-along or a timeline sweep of the current theme, filmed frame by frame (render.js) at 9:16 (1080×1920,
+// Vietnam) or a fly-along, filmed frame by frame (render.js) at 9:16 (1080×1920,
 // TikTok / Reels / Shorts) or 16:9 (1920×1080), with a title and caption per segment, the source line and a 1.5 s
 // end card, encoded with WebCodecs H.264 into an MP4 (mp4.js). Entry: the "Chia sẻ & tải về / Share & download" popover.
 // Without WebCodecs H.264 (older Firefox / Safari) the dialog says so instead.
-// The app's state (theme, year, mode, journey shot, camera) is put back after the render.
+// The app's state (theme, mode, journey shot, camera) is put back after the render.
 import { t, lang } from "../../i18n.js";
 import { esc } from "../../format.js";
 const R = () => import("./render.js"); // (the renderer and the MP4 muxer load when a video is made, not at startup)
-import { planFrames, fitScale, fileName, FPS, seriesYears } from "./plan.js";
+import { planFrames, fitScale, fileName, FPS } from "./plan.js";
 
 const VI = lang === "vi";
-const MERGE_S = 10.5; // ext/timeline/replay.js MERGE_MS
 const waitFor = async (ok, ms = 4000) => { const t0 = Date.now(); while (!ok() && Date.now() - t0 < ms) await new Promise((r) => setTimeout(r, 50)); return ok(); };
 
 export function install(app) {
-  const srcById = new Map((app.data.sources || []).map((s) => [s.id, s]));
-  const tl = () => app.timeline;
-
-  // --- what can be filmed ----------------------------------------------------------------------------------------
-  function stormList() {
-    const S = tl()?.data?.storms || [];
-    return S.map((s, i) => ({ i, name: s.name && s.name !== "Unnamed" ? s.name : t("Unnamed"), season: s.season, n: s.cells?.length || 0 }))
-      .filter((s) => s.n > 0).sort((a, b) => b.season - a.season || b.n - a.n);
-  }
-  const lensSeries = () => {
-    const id = app.state.lens?.id;
-    return id && Object.values(tl()?.data?.series || {}).some((s) => s.lens === id) ? app.state.lens : null;
-  };
-  // the years the current theme has figures for (on the timeline's years)
-  const sweepYears = (lens) => {
-    const have = new Set(seriesYears(Object.values(tl()?.data?.series || {}).find((s) => s.lens === lens?.id)));
-    return (tl()?.data?.years || []).filter((y) => have.has(+y));
-  };
-
-  /** Seconds the storm replay of timeline storm `i` lasts at ×1 (ext/timeline/replay.js: 1 day ≈ 1.5 s), or 0. */
-  async function stormSeconds(i) {
-    const pts = (await app.loadData("storm_tracks"))?.storms?.[i]?.points || [];
-    return pts.length < 2 ? 0 : ((Date.parse(pts.at(-1)[0]) - Date.parse(pts[0][0])) / 864e5) * 1.5;
-  }
 
   /** A plan: {subject, fit, segments: [{title, kicker, caption, live, source, scale, weight, start}], done()}. */
   async function makePlan(kind, opt) {
     const oneSeg = planFrames([1])[0]; // frames of a single-segment clip
-    if (kind === "story" || kind === "borders") return makePlan("journey", kind === "borders" ? "borders" : opt); // (old names)
+    if (kind === "story") return makePlan("journey", opt); // (the old name)
     if (kind === "journey") {
       const J = app.journeys, j = await J?.prepare(opt);
       if (!j) return null;
-      const n = j.shots.length, segF = planFrames(j.shots.map(() => 1));
-      // a step that starts a replay plays it whole within the step (a storm or the merger, sped up)
-      const spans = await Promise.all(j.shots.map(({ step: s }) => (s?.replay === "storm" && s.storm >= 0 ? stormSeconds(s.storm) : s?.replay === "merger" ? MERGE_S : 0)));
+      const n = j.shots.length;
       return {
-        subject: j.kind === "chapter" ? `story-${j.id}` : j.id === "borders" ? "borders-1965-2026" : `journey-${j.id}`, fit: "contain",
+        subject: j.kind === "chapter" ? `story-${j.id}` : `journey-${j.id}`, fit: "contain",
         segments: j.shots.map((s, i) => ({
           kicker: `${j.title} · ${t("{n} of {m}", { n: i + 1, m: n })}`, title: s.title, caption: (s.facts || [])[0] || "",
           source: (s.cite || []).map((c) => c.label).join("; "),
-          scale: spans[i] ? fitScale(spans[i] * 1.05, segF[i]) : 1,
+          scale: 1,
           start: async () => {
             await J.open(j.id, { at: i, still: true });
             await waitFor(() => J.current?.id === j.id && J.shot === i);
           },
         })),
-      };
-    }
-    if (kind === "storm") {
-      const st = tl()?.data?.storms?.[opt];
-      const replayS = await stormSeconds(opt);
-      if (!st || !replayS) return null;
-      const name = st.name && st.name !== "Unnamed" ? st.name : t("Unnamed");
-      const frames = oneSeg;
-      return {
-        subject: `storm-${name}-${st.season}`, fit: "contain",
-        segments: [{
-          kicker: t("Storm replay"), title: `${name} · ${st.season}`,
-          caption: t("Hexes light up when the eye passes within 100 km at 34 kt or more (the lens's rule). Wind: the agency's estimate at each fix."),
-          live: () => document.querySelector(".rp-bar:not([hidden]) .rp-read")?.textContent.replace(/\s+/g, " ").trim(),
-          source: srcById.has("ibtracs") ? "IBTrACS v04r01 (NOAA NCEI)" : "",
-          scale: fitScale(replayS * 1.02, frames), // the track ends on the last frame (+ the opening camera move)
-          start: async () => { await tl().replay.storms([opt], st.season); await waitFor(() => tl().replay.kind === "storms"); },
-        }],
-      };
-    }
-    if (kind === "merger") {
-      return {
-        subject: "merger-2025", fit: "contain",
-        segments: [{
-          kicker: t("Provinces"), title: t("1 July 2025: 63 provinces become 34"),
-          caption: t("The 23 new provinces merge their former provinces one after another (in the order Resolution 202/2025/QH15 lists them, per Wikipedia); the 11 that stay as they were pulse once."),
-          live: () => document.querySelector(".rp-bar:not([hidden]) .rp-read")?.textContent.trim(),
-          source: `${t("Resolution 202/2025/QH15")} (Wikipedia); OCHA COD-AB`,
-          scale: MERGE_S / (MERGE_S + 2.5), // the merger, then 2.5 s of the 34 provinces with their names
-          start: async () => {
-            app.home?.(0);
-            tl().setYear(2024);
-            await tl().replay.prefetch?.();
-            tl().setYear(2025);
-            await waitFor(() => tl().replay.kind === "merger");
-          },
-        }],
       };
     }
     if (kind === "fly") {
@@ -115,20 +51,6 @@ export function install(app) {
       };
       return { subject: `fly-${opt}`, fit: "cover", segments: [seg] };
     }
-    if (kind === "sweep") {
-      const lens = lensSeries();
-      if (!lens) return null;
-      const years = sweepYears(lens);
-      if (!years.length) return null;
-      const src = lens.source === "nso_yearbook" ? t("NSO, Statistical Yearbooks") : srcById.get(lens.source)?.publisher || "";
-      return {
-        subject: `${lens.id}-${years[0]}-${years.at(-1)}`, fit: "contain",
-        segments: years.map((y) => ({
-          kicker: t(lens.name), title: String(y), caption: lens.unit ? t(lens.unit) : "", source: src,
-          start: () => { tl().setYear(y); tl().replay.close(); }, // (crossing into 2025 would start the merger replay)
-        })),
-      };
-    }
     return null;
   }
 
@@ -136,19 +58,17 @@ export function install(app) {
   function snapshot() {
     const c = app.cam, J = app.journeys;
     return {
-      lens: app.state.lens?.id || null, year: tl()?.year ?? null, mode: app.mode, cam: { x: c.x, y: c.y, s: c.scale },
+      lens: app.state.lens?.id || null, mode: app.mode, cam: { x: c.x, y: c.y, s: c.scale },
       journey: J?.current ? { id: J.current.id, k: Math.max(0, J.shot) } : null, motion: app.motion.userEnabled,
     };
   }
   function putBack(s) {
-    tl()?.replay?.close?.();
     app.explore?.stopFly?.();
     if (s.journey) app.journeys.open(s.journey.id, { at: s.journey.k, still: true });
     else {
       if (app.journeys?.current) app.journeys.close();
       if (app.mode && app.mode !== s.mode) app.setMode(null);
       app.setLens(s.lens);
-      if (tl() && tl().year !== s.year) { tl().setYear(s.year); tl().replay.close(); }
       app.cam.stop?.();
       Object.assign(app.cam, { x: s.cam.x, y: s.cam.y, scale: s.cam.s });
       app.markMoved?.();
@@ -163,17 +83,12 @@ export function install(app) {
   /** pre: {kind, opt} to pick (the journey player's "Tải video 15 giây": {kind: "journey", opt: id}). */
   function open(restore = document.activeElement, pre = null) {
     if (document.querySelector(".vd-modal")) return;
-    const st = stormList(), def = st.find((s) => s.name === "Yagi" && s.season === 2024) || st[0];
     const curJ = pre?.kind === "journey" ? pre.opt : app.journeys?.current?.id || null;
-    const journeys = app.journeys?.list || [], lens = lensSeries(), sweep = lens ? sweepYears(lens) : [];
+    const journeys = app.journeys?.list || [];
     const opts = (list, sel) => list.map(([v, l]) => `<option value="${esc(v)}"${v === sel ? " selected" : ""}>${esc(l)}</option>`).join("");
     const rows = [
       ["journey", t("A journey"), journeys.length ? `<select class="vd-opt" aria-label="${esc(t("Journey"))}">${opts(journeys.map((j) => [j.id, j.title]), curJ)}</select>` : "", !journeys.length],
-      ["storm", t("A storm replay"), st.length ? `<select class="vd-opt" aria-label="${esc(t("Storm"))}">${opts(st.map((s) => [String(s.i), `${s.name} (${s.season})`]), String(def?.i))}</select>` : "", !st.length || !tl()?.replay],
-      ["merger", t("1 July 2025: 63 provinces become 34"), "", !tl()?.replay],
       ["fly", t("Fly along the route"), app.explore ? `<select class="vd-opt" aria-label="${esc(t("Route to fly"))}">${opts(app.explore.journeys.map((j) => [j.id, j.title]), "rail_ns")}</select>` : "", !app.explore],
-      ["sweep", t("The current theme, year by year"), sweep.length ? `<span class="muted">${esc(t(lens.name))} · ${esc(String(sweep[0]))} → ${esc(String(sweep.at(-1)))}</span>`
-        : `<span class="muted">${esc(t("Pick a theme with yearly data first"))}</span>`, !sweep.length],
     ];
     const first = curJ ? "journey" : rows.find((r) => !r[3])?.[0];
     const modal = document.createElement("div");
@@ -250,7 +165,7 @@ export function install(app) {
       cancel.focus();
       try {
         if (!saved.motion) app.motion.setEnabled(true); // the animations are the point (put back afterwards)
-        const plan = await makePlan(kind, kind === "storm" ? +opt : opt);
+        const plan = await makePlan(kind, opt);
         if (!plan) throw new Error("unavailable");
         const res = await renderVideo(app, plan, fmt, {
           signal: busy,

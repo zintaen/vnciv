@@ -2,9 +2,8 @@
 // with one province's figures from web/data, and carries the source it came from. Pure (no DOM): npc.test.mjs builds
 // every topic for all 34 provinces in node, in Vietnamese and English, and checks no placeholder is left unfilled.
 //
-// D = {states (states.json), raw (world.json), grid, relics, geo, seasons, living, disasters, history, chapters
-//      ([{id, title, steps: [{fit, hl}]}] from app.story, optional), sources (sources.json)}
-// A line: {text, src: {label, url}} | {text, story: chapter id} (names a Story chapter; text only, 🎬 opens journeys).
+// D = {states (states.json), raw (world.json), grid, relics, geo, seasons, living, disasters, sources (sources.json)}
+// A line: {text, src: {label, url}}.
 import { t, lang } from "../../i18n.js";
 import { int, fixed, pct, money, dollars } from "../../format.js";
 import { solarOf } from "../../core/clock.js";
@@ -19,7 +18,6 @@ export const TOPICS = [
 const NAMES = ["Lan", "Minh", "Hoa", "Nam", "Mai", "Hùng", "Linh", "Tuấn", "Thảo", "Dũng", "Hà", "Quân", "Hương", "Khoa"];
 const MON = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const fmtDay = (iso) => { const [y, m, d] = iso.split("-").map(Number); return lang === "vi" ? `${d}/${m}/${y}` : `${d} ${MON[m - 1].slice(0, 3)} ${y}`; };
-const fmtWhen = (e) => (e.year < 0 ? (lang === "vi" ? `${1 - e.year} TCN` : `${1 - e.year} BCE`) : String(e.year));
 const monthName = (m) => (lang === "vi" ? `tháng ${m}` : MON[m - 1]);
 
 /** The guide of province idx: {name, title} ("Hướng dẫn viên Lan (Đà Nẵng)"). */
@@ -90,7 +88,7 @@ const list = (xs) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", "
 export function intro(D, idx) {
   const st = D.states[idx], g = guideOf(D, idx);
   return [{ text: t("Hello! I'm {name}, a fictional guide for {province}. Everything I say comes from this map's data, with its source.", { name: g.name, province: st.name }) },
-    { text: t("The numbers are on the Figures tab. I tell the story around them: what stands out, how the economy compares, where to go this season and the history. Pick a question.") }];
+    { text: t("The numbers are on the Figures tab. I tell the story around them: what stands out, how the economy compares, where to go this season and what its relics are. Pick a question.") }];
 }
 
 function highlights(D, idx) {
@@ -169,22 +167,17 @@ function season(D, idx, month, year) {
   return out;
 }
 
+
+// "history": what the province's special national relics are (relics.json: present-day place data, the category the
+// listing gives), never dated events (the History list went with the year bar, Anh 2026-11-30)
+const RELIC_KIND = { "lịch sử": "historic", "kiến trúc nghệ thuật": "architecture and art", "khảo cổ": "archaeological", "danh lam thắng cảnh": "scenic" };
+const relicKind = (s) => (lang === "vi" ? s.replace(/^Di tích /, "").toLowerCase() : s.toLowerCase().replace(/^di tích /, "").split(/,\s*/).map((p) => RELIC_KIND[p] || p).join(", "));
 function history(D, idx) {
-  const st = D.states[idx], out = [];
-  const ev = (D.history?.events || []).filter((e) => e.x != null && !/^Nationwide/.test(e.placed || "") && ownerAt(D, e.x, e.y) === idx).sort((a, b) => a.year - b.year);
-  const pick = ev.length > 2 ? [ev[0], ev[ev.length - 1]] : ev;
-  for (const e of pick) {
-    const m = /^https:\/\/\w+\.wikipedia\.org\/wiki\/(.+)$/.exec(e.cite || "");
-    out.push({ text: `${fmtWhen(e)}: ${lang === "vi" && e.text_vi ? e.text_vi : e.text}`, src: { label: m ? `Wikipedia: ${decodeURIComponent(m[1]).replace(/_/g, " ")}` : e.cite, url: e.cite } });
-  }
-  if (ev.length > 2) out.push({ text: t("The History list places {n} events here.", { n: ev.length }), src: srcOf(D, "wikipedia_events", "Wikipedia") });
-  const ty = D.disasters?.typhoons, s = ty?.states?.[st.abbr];
-  if (s) out.push({ text: t("Since {y}, {n} tropical storms passed within {km} km of {province}", { y: ty.since, n: s.total, km: ty.radius_km, province: st.name })
-    + (s.strong ? t("; {k} of them at typhoon strength.", { k: s.strong }) : t(", none at typhoon strength.")), src: srcOf(D, "ibtracs", "IBTrACS") });
-  const ch = (D.chapters || []).find((c) => c.steps?.some((x) => (x.fit || []).includes(st.abbr) || (x.hl || []).includes(st.abbr)));
-  if (ch) out.push({ text: t("Story: {title}", { title: ch.title }), story: ch.id });
-  if (!out.length) out.push({ text: t("The History list has no event placed in {province} yet.", { province: st.name }), src: srcOf(D, "wikipedia_events", "Wikipedia") });
-  return out;
+  const st = D.states[idx], R = D.relics, ci = Object.fromEntries((R?.cols || []).map((c, i) => [c, i]));
+  const rel = (R?.relics || []).filter((r) => R.states[r[ci.state]] === st.abbr);
+  const src = srcOf(D, "wikipedia_vi_relics", "Wikipedia");
+  if (!rel.length) return [{ text: t("None of the special national relics on my list is in {province}.", { province: st.name }), src }];
+  return rel.slice(0, 3).map((r) => ({ text: t("{name}: a special national relic ({kind}).", { name: r[ci.name], kind: relicKind(r[ci.category] || "") }), src }));
 }
 
 /** Lines answering topic id for province idx (month 1–12 and year for "season"). */

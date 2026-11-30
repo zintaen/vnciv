@@ -28,7 +28,7 @@ export function signInfo(raw) {
 
 /** The scene's road document → {nodes [{x, y, e: [edge ids], ctrl?}], edges [{id, a, b, pts (Float64Array flat),
  *  cum, len, cls (0–7), flags, oneway (+1 a→b only, −1 b→a only, 0 both), lanes, lanesF, lanesB, maxspeed (km/h or 0
- *  per direction: maxF, maxB), layer, name, ref, osm}], restr Map("from:node" → [{to, kind, scope}]), signs, plates,
+ *  per direction: maxF, maxB), width (m, the OSM width tag, 0 = none), layer, name, ref, osm}], restr Map("from:node" → [{to, kind, scope}]), signs, plates,
  *  strings, doc}. `keep(cls, flags)` filters edges (default: all). */
 export function decodeRoads(doc, keep = () => true) {
   const S = doc.strings, str = (i) => (i >= 0 ? S[i] : null), N = doc.nodes;
@@ -36,7 +36,7 @@ export function decodeRoads(doc, keep = () => true) {
   for (let i = 0; i < N.length; i += 2) nodes.push({ x: N[i], y: N[i + 1], e: [] });
   const edges = [], map = new Int32Array(doc.edges.length).fill(-1);
   doc.edges.forEach((row, k) => {
-    const w = doc.ways[row[2]], [osm, cls, fl, lanes, lf, lb, ms, msf, msb, , layer, name, , ref] = w;
+    const w = doc.ways[row[2]], [osm, cls, fl, lanes, lf, lb, ms, msf, msb, wdm, layer, name, , ref] = w;
     if (!keep(cls, fl)) return;
     const a = row[0], b = row[1], pts = new Float64Array(row.length - 3 + 4);
     pts[0] = nodes[a].x; pts[1] = nodes[a].y;
@@ -49,7 +49,7 @@ export function decodeRoads(doc, keep = () => true) {
     const lanesF = lf || (lanes ? (oneway ? (oneway > 0 ? lanes : 0) : Math.max(1, Math.floor(lanes / 2))) : 0);
     const lanesB = lb || (lanes ? (oneway ? (oneway < 0 ? lanes : 0) : Math.max(1, Math.floor(lanes / 2))) : 0);
     const e = { id: edges.length, a, b, pts, cum, len: cum.at(-1), cls, flags: fl, oneway, lanesF, lanesB,
-      maxF: msf || ms, maxB: msb || ms, layer, name: str(name), ref: str(ref), osm };
+      maxF: msf || ms, maxB: msb || ms, width: wdm > 0 ? wdm / 10 : 0, layer, name: str(name), ref: str(ref), osm };
     map[k] = e.id;
     edges.push(e); nodes[a].e.push(e.id); if (b !== a) nodes[b].e.push(e.id);
   });

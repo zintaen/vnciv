@@ -1785,7 +1785,12 @@ command; `--game --check` range-reads the public URL and compares it with the lo
   network (station within 15 km); HN → TP.HCM along them is 1,727 km. Air = the domestic routes of air_routes.json;
   road = each city's 4 nearest neighbours plus a spanning tree, along motorway/trunk/primary (not a timetable route);
   ferry = OSM ferry routes from a mainland city to an island (none to Hoàng Sa or Trường Sa in the data).
-  Every `km` is computed (`estimated: true`); rounded to 1 km (rail, road, ferry) or 10 km (air). Say "about".
+  Direct train legs (`basis: dsvn_timetable`, id `train-a-b`, mode rail): one per origin and terminus of a North–South
+  service in Vietnam Railways' timetable whose two cities have no track leg between them (Hà Nội – Đà Nẵng SE17–SE20,
+  Hà Nội – Sài Gòn, Đà Nẵng – Sài Gòn, Sài Gòn – Quy Nhơn / Nha Trang / Phan Thiết, Hà Nội – Vinh / Phủ Lý); `km` the
+  timetable's (`estimated: false`), `via` the trains, `legs` the track legs whose paths make `path`. Every other `km`
+  is computed (`estimated: true`); rounded to 1 km (rail, road, ferry) or 10 km (air). Say "about". stats.hn_hcm_rail_km
+  and game_country's leg checks use the track legs only.
 * `lines: [{name, ref, osm, route, osm_km, member_ways, rail_ways_measured, official_km, wikidata}]`: the named railway
   lines with their OSM length and Wikidata's published length (P2043) where it has one.
 
@@ -2629,20 +2634,24 @@ traffic agents whose kind came from `pickV` use `vehicleV(id)`; glow sprites / p
 at night, `left` / `right` blinking with `blinkOn`; cabins hang from the cable path (origin = grip), ferries and the
 ghe bầu on water.
 
-**transit.json** (~22 kB; `pipeline/build/ext_transit.py`, sources `pipeline/sources_transit.py`; the OSM features are
-cached in data/raw/transit_osm/osm_transit.json, extracted with `uv run --group h3` the first time): `rail` {line,
-km 1726, stations [{name, km, osm, lon, lat, x, y}] (Hà Nội, Ninh Bình, Đồng Hới, Huế, Đà Nẵng, Nha Trang, Sài Gòn),
-trains [{id SE1–SE12, SE23, SE24, dir S|N, stops [[station, arr, dep]] in minutes after 00:00 of the departure day,
-checked_official}], valid, tet_2027}; `metro` [{id hn2a | hn3 | hcm1, name, city, status, osm_relation, stations,
+**transit.json** (~34 kB; `pipeline/build/ext_transit.py`, sources `pipeline/sources_transit.py`; the OSM features are
+cached in data/raw/transit_osm/osm_transit.json and osm_rail_stations.json, extracted with `uv run --group h3` the first
+time): `rail` {line, km 1726, stations [{name, km, osm?, lon?, lat?, x?, y?}] (every station an SE or TN train calls
+at, 39, km from Hà Nội; Dĩ An and Long Khánh have no OSM station node: no position, consumers skip them), trains [{id
+SE1–SE12, SE17–SE24, dir S|N, stops [[station, arr, dep]] in minutes after 00:00 of the departure day,
+checked_official}], valid, tet_2027 {from, to, pairs, sample_date, trains (TN3–TN6, same row format; not in `trains`,
+so trainsNow and the scenes show the regular timetable)}}; `metro` [{id hn2a | hn3 | hcm1, name, city, status, osm_relation, stations,
 stations_km, service [{days, open, close, windows [[from, to, min]] | trips, peak_min, base_min}], valid_from}];
 `cable` [{id fansipan | bana | honthom, osm, path (map units, flat), stations, service, length_m, ride_min, ...}];
 `ferry` [{id, leg (travel.json) | null, departures {out, back} | dated | trips_per_day, days, valid, sprite}],
 `ferry_routes_without_timetable`; `air` {routes [{leg, a, b, km, carriers}], frequency (one holiday-peak figure),
-domestic_per_day}. Every row has `sources`; `rules` in the file. Sources: Báo Văn hoá / SGGP / vietnamtourism.com
-(citing giotaugiave.dsvn.vn) for trains; Viet Nam News, Nhân Dân, Tiền Phong, VOV(H) for the metros; Sun World / Sun
+domestic_per_day}. Every row has `sources`; `rules` in the file. Sources: Vietnam Railways' public timetable
+(giotaugiave.dsvn.vn, `transit_dsvn`: its read-only api/mactaus and api/giotaus responses for 15 Dec 2026 and 1 Feb
+2027, saved in data/raw/transit_dsvn with their retrieval date) for every station's times and km, Báo Văn hoá / SGGP
+for the period, Tết pairs and a terminal-departure check; Viet Nam News, Nhân Dân, Tiền Phong, VOV(H) for the metros; Sun World / Sun
 Paradise Land for cable cars; Phu Quoc Express (timetable images, transcribed and checked), Tuổi Trẻ, Saigon Times,
-VOV, Viet Nam News for ferries; Hà Tĩnh portal (CAAV figures) for flights. Not found: official station-by-station
-times at intermediate stations and TN train times; an everyday per-route flight frequency; timetables for most small
+VOV, Viet Nam News for ferries; Hà Tĩnh portal (CAAV figures) for flights. Not found: the SE trains' Tết 2027 times
+(the TN ones are in); an everyday per-route flight frequency; timetables for most small
 island ferries.
 
 **vehmix.json** (~9 kB): `regions.<id>.urban|rural` = illustrative shares of the v2 kinds (sum 6–15 % of road vehicles, Tết trees included), plus

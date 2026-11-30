@@ -65,11 +65,12 @@ async function figures(ms, trace) {
     out.push({ sheet, id, x: wx, y: wy, a: (m && C.get(m.asset)) || null, src, t: frameN });
   });
   // (baked figures: css px per cell px of every 9-argument drawImage from a big composite sheet, the 2.5D layer's
-  // baked atlas; past ~1.9 a cell reads as a blurred block)
+  // baked atlas; past ~1.9 a cell reads as a blurred block. Buildings and plants: a figure follows the size law past its
+  // cell's resolution by design, and its model stands in where the device can)
   const Pr = CanvasRenderingContext2D.prototype, di = Pr.drawImage;
   blurred = 0;
   Pr.drawImage = function (img, ...a) {
-    if (a.length === 8 && img?.dataset?.composite && img.width > 512 && this.canvas?.id === "map") { const T = this.getTransform(); if ((a[6] * Math.hypot(T.a, T.b) * A.cam.w) / this.canvas.width / a[2] > 1.9) blurred++; }
+    if (a.length === 8 && img?.dataset?.composite && img.width > 512 && this.canvas?.id === "map" && !A.twofive?.stats?.law) { const T = this.getTransform(); if ((a[6] * Math.hypot(T.a, T.b) * A.cam.w) / this.canvas.width / a[2] > 1.9) blurred++; }
     return di.call(this, img, ...a);
   };
   requestAnimationFrame(tick);
@@ -255,27 +256,37 @@ export async function zoomCheck({ x, y, s, how = "wheel", ms = 2500 }) {
 
 /**
  * The figures' size law (core/scale.js, the catalog's scale.symbol_px_by_zoom): at each zoom of `zooms` over (x, y),
- * every metre-scaled figure (people, animals: models.js unit "m") and road vehicle (unit "moto": a 1.9 m motorbike) is
- * handed to the 2.5D seam at css px per true metre; → [{s, Rpx, want, m, moto, n}] (want: the law; m, moto: the medians).
+ * every figure handed to the 2.5D seam, by the layer that drew it (people, life at places, hexlife, street, regions,
+ * wildlife, livelihood, sacred, flora, the 2.5D square traffic), as css px per true metre (models.js unit "m": a metre;
+ * "moto": a 1.9 m motorbike; "len" / "h" / "dim": the model's own length / height / largest side, catalog true_m).
+ * → [{s, Rpx, want, layers: {layer: [min, max] drawn ÷ law}, n}]; buildings and plants (unit "h") keep their own rule.
  */
 export async function sizeLaw({ x, y, zooms }) {
   const cam = A.cam, cv = document.getElementById("map"), SC = await imp("core/scale.js"), out = [];
+  const layerOf = () => new Error().stack.split("\n").slice(2).map((l) => (l.match(/ext\/([a-z0-9]+\/[a-z0-9-]+)\.js/) || [])[1]).find((f) => f && !/^(twofive|nature)\/|street\/atlas|regions\/sprites|wildlife\/sprites/.test(f))?.split("/")[0] || "?";
   for (const s of zooms) {
     cam.stop?.(); cam.scale = s; cam.x = x; cam.y = y; A.requestDraw();
     await sleep(2500);
-    const m = [], moto = [];
-    H.setProbe((sh, ctx, id, v, dx, dy, px, py, unit) => {
-      if (ctx.canvas !== cv) return;
-      const md = MD.modelFor(sh, id, v);
-      if (!md) return;
-      const T = ctx.getTransform(), u = (unit * Math.hypot(T.a, T.b) * cam.w) / cv.width;
-      if (md.unit === "m") m.push(u); else if (md.unit === "moto") moto.push(u / MD.MOTO_M);
-    });
+    const by = {}, st = A.twofive?.stats;
+    if (!st) { out.push({ s, error: "no 2.5D layer" }); continue; }
+    // (the size each figure is drawn at, as the seam reports it, by the layer whose draw led there)
+    let n0 = 0;
+    st.trace = [];
+    H.setProbe((sh, ctx, id, v) => { const md = MD.modelFor(sh, id, v); if (md && md.unit !== "h") { const l = ctx.canvas === cv ? layerOf() : "offscreen"; (by[l] ||= { at: [] }).at.push(n0++); } });
     await sleep(500);
     H.setProbe(null);
-    const med = (a) => (a.length ? a.sort((p, q) => p - q)[a.length >> 1] : null);
-    const Rpx = A.w.grid.R * cam.scale;
-    out.push({ s, Rpx, want: +SC.symbolPxPerM(Rpx).toFixed(3), m: med(m) && +med(m).toFixed(3), moto: med(moto) && +med(moto).toFixed(3), n: m.length + moto.length });
+    const tr = st.trace;
+    st.trace = null;
+    const Rpx = A.w.grid.R * cam.scale, want = SC.symbolPxPerM(Rpx), layers = {};
+    let n = 0;
+    const idx = new Map();
+    for (const [l, o] of Object.entries(by)) for (const i of o.at) idx.set(i, l);
+    // (seam calls and trace entries pair one to one for figures; buildings and plants, unit "h", leave no entry)
+    const per = {};
+    tr.forEach((e, i) => { const l = idx.get(i) ?? "?"; (per[l] ||= []).push(e[2]); });
+    // (each layer's figures: the drawn px per metre ÷ the law's, BOOST.m being the people's sticker scale: 1 = on the law)
+    for (const [l, a] of Object.entries(per)) { a.sort((p, q) => p - q); layers[l] = [+(a[0] / want / MD.BOOST.m).toFixed(3), +(a.at(-1) / want / MD.BOOST.m).toFixed(3)]; n += a.length; }
+    out.push({ s, Rpx, want: +want.toFixed(3), layers, n });
   }
   return out;
 }

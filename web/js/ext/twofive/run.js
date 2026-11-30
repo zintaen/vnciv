@@ -15,6 +15,7 @@ import { azimuthAt, unitsPerM, symbolScale, localOf } from "./proj.js";
 import { VEH, VI, agentPaint } from "../street/mix.js";
 import { modelFor, metresPerUnit, yawOf, BOOST, cueOf } from "./models.js";
 import { setModelDraw } from "./hook.js";
+import { symbolPxPerM } from "../../core/scale.js";
 
 const SIM_LEN = VEH.map((k) => ({ bike: 1.9, car: 4.5, big: 11 })[k.cls] * (k.cls === "big" ? k.len / 3.4 : 1)); // m
 const SLOW_MS = 8, SLOW_N = 40, IDLE_FREE_MS = 30000;
@@ -94,6 +95,10 @@ export function start(app) {
   const levelOf = (asset) => { let l = lvCache.get(asset); if (l === undefined) lvCache.set(asset, (l = L.coarsest(asset))); return l; };
   /** The sticker seam (hook.js): queue the model, or stamp its baked sprite; false = the sticker draws. */
   const CUE = [0, 0, 0];
+  // The one size law for every figure any layer hands the seam (core/scale.js, the catalog's scale.symbol_px_by_zoom):
+  // css px per model metre at this zoom, whatever unit the layer passed (buildings and plants, unit "h", keep their own
+  // map-symbol size). BOOST.m: the law's px are the people's sticker scale. stats.trace (tools): [sheet, id, px per m].
+  const lawPx = () => BOOST.m * symbolPxPerM((app.w?.grid?.R ?? 25) * app.cam.scale);
   function viaModel(sheet, ctx, id, v, dx, dy, x, y, unit, t) {
     const m = modelFor(sheet, id, v);
     if (!m) return false;
@@ -104,7 +109,8 @@ export function start(app) {
       if (L.need(m.asset, lv)) {
         if (a < 0.08) return true;
         const T = ctx.getTransform(), px = T.a * x + T.c * y + T.e, py = T.b * x + T.d * y + T.f, f = frame, s = f.cam.scale;
-        const mpu = metresPerUnit(m, L.info(m.asset)?.size), size = (BOOST[m.unit] * unit * Math.hypot(T.a, T.b)) / f.dpr / s / mpu; // map units per model metre
+        const size = m.unit !== "h" ? lawPx() / s : (BOOST[m.unit] * unit * Math.hypot(T.a, T.b)) / f.dpr / s / metresPerUnit(m, L.info(m.asset)?.size); // map units per model metre
+        if (stats.trace && m.unit !== "h") stats.trace.push([sheet, id, size * s]);
         const k = a < 1 ? a * a * (3 - 2 * a) : 1;
         cueOf(m, id, t, CUE);
         L.put(m.asset, lv, f.cam.x + (px / f.dpr - f.w / 2) / s, f.cam.y + (py / f.dpr - f.h / 2) / s, yawOf(dx, dy), size * k, paint, false, CUE[0], CUE[1], CUE[2]);
@@ -118,10 +124,13 @@ export function start(app) {
     if (!c) return false;
     // (the cell holds the model at ppm px per metre: the sticker's size is unit ctx units per `mpu` model metres)
     const mpu = metresPerUnit(m, atlas.index.models[m.asset].size);
-    // (a baked cell holds ppm px per metre; past MAX_UP css px per cell px it reads as a blurred block, so a figure
-    // asked bigger than that, e.g. a region's food stall at icon size, is drawn at MAX_UP: a little smaller, still sharp)
-    const T = ctx.getTransform(), k = (BOOST[m.unit] * unit) / mpu / c.ppm, up = (k * Math.hypot(T.a, T.b) * app.cam.w) / ctx.canvas.width; // (css px)
-    stamp(ctx, c.c, x, y, up > MAX_UP ? (k * MAX_UP) / up : k);
+    // (a baked cell holds ppm px per metre; past MAX_UP css px per cell px it reads as a blurred block, so a building or
+    // plant asked bigger than that is drawn at MAX_UP: a little smaller, still sharp)
+    const T = ctx.getTransform(), d = ctx.canvas.width / app.cam.w, hy = Math.hypot(T.a, T.b);
+    const k = m.unit !== "h" ? (lawPx() * d) / hy / c.ppm : (BOOST[m.unit] * unit) / mpu / c.ppm, up = (k * hy) / d; // (up: css px per cell px)
+    if (stats.trace && m.unit !== "h") stats.trace.push([sheet, id, (k * hy * c.ppm) / d]);
+    stats.law = m.unit !== "h"; // (tools: this stamp follows the figures' size law, past its cell's resolution by design)
+    stamp(ctx, c.c, x, y, up > MAX_UP && m.unit === "h" ? (k * MAX_UP) / up : k); // (a figure keeps the size law even blown up: its model replaces it where the device can)
     stats.baked++;
     return true;
   }

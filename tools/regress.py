@@ -302,11 +302,12 @@ CHECKS = [
          expect="__MP.every((r) => r.lostShare <= 0.1 && r.nBad === 0 && r.s1 > r.s0 * 1.3) || (console.log(JSON.stringify(__MP.map((r) => ({ share: r.lostShare, n: r.nBad, still: r.still, lost: r.lost })))), false)"),
     # one size law for every figure (core/scale.js = the catalog's scale.symbol_px_by_zoom): people, animals and road
     # vehicles are drawn at css px per true metre that grows with the zoom (owner: a buffalo kept one size at every zoom)
-    dict(name="rules 2D: figures grow with the zoom by the catalog's size law (people, animals, vehicles)",
-         steps=[("js", "import('./dev/probe2d.js').then(async (m) => { window.__SL = await m.sizeLaw({ x: 4250, y: 1700, zooms: [1, 2.6, 4, 10, 40] }); })"),
-                ("until", "!!window.__SL", 120000)],
-         expect="__SL.every((r) => r.n > 50 && Math.abs(r.m / r.want - 1) < 0.05 && (r.moto == null || Math.abs(r.moto / r.want - 1) < 0.05)) && __SL.every((r, i) => !i || r.m > __SL[i - 1].m) && __SL.at(-1).m > 4 * __SL[0].m"
-                " || (console.log(JSON.stringify(__SL)), false)"),
+    dict(name="rules 2D: every figure layer is on the catalog's size law (people, life, hexlife, street, regions, wildlife, flows …)",
+         steps=[("js", "__app.ui.setMapToggle?.('wildlife', true); import('./dev/probe2d.js').then(async (m) => { window.__SL = [...await m.sizeLaw({ x: 4250, y: 1700, zooms: [1, 2.6, 4, 10] }),"
+                       " ...await m.sizeLaw({ x: 4480, y: 1940, zooms: [3, 8] }), ...await m.sizeLaw({ x: 4131, y: 1511, zooms: [12, 40] })]; })"),
+                ("until", "!!window.__SL", 180000)],
+         expect="__SL.every((r) => !r.error && r.n > 50 && Object.values(r.layers).every(([a, b]) => a > 0.98 && b < 1.02)) && ['people', 'street', 'hexlife', 'wildlife', 'regions'].every((l) => __SL.some((r) => r.layers[l]))"
+                " && __SL.slice(0, 4).every((r, i) => !i || r.want > __SL[i - 1].want) || (console.log(JSON.stringify(__SL)), false)"),
     # seamless map (tools/sweep2d.py): the scene square's veil and streets fade out (no box edge), terrain stamps and
     # close-zoom animals stop growing past hex radius 90 px, the shallows round Hoàng Sa and the shelf have no hex outline,
     # the national view has no label on a label, and the country-zoom render stays fast (it was 1.6 s: a dangling else)

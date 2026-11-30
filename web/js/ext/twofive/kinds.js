@@ -15,3 +15,4 @@ export const R_MODELS = {
   ruong: { asset: "house_ruong", unit: "h" }, phoco: { asset: ["house_phoco", "house_phoco_hn"], unit: "h" },
   horse: { asset: ["horse", "horse_rider"], unit: "m" }, picker: { asset: "picker_coffee", unit: "m" }, steamer: { asset: ["stall_steamer", "stall_banhmi"], unit: "m" },
 };
+export const MOTO_M = 1.9; // m: the street unit of the vehicle sheets (a scooter's length)

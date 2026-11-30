@@ -1,156 +1,167 @@
-// Street life at close zoom: illustrative motorbikes on the national roads and small boats on the rivers.
-//
-// Motorbikes ride the national roads (infrastructure.json road class 1, OpenStreetMap highway=trunk), never the
-// expressways (class 0: motorbikes are not allowed on cao tốc), along the same curves the road layer draws
-// (geom.js chainRoads), keeping to the right. Boats drift along the bigger rivers of the base map (world.json rivers,
-// rank ≤ BOAT_RANK). How many, how fast and where they are is made up (a hash per road chain / river), not traffic
-// data: the switch and the tooltips say so. Only from hex radius BIKE_RPX / BOAT_RPX (street zoom), only what is in
-// view, at most MAX at once. Drawn through app.motion (30 fps cap, still while the window is unfocused) as a few
-// batched strokes per frame from preallocated arrays; nothing with Effects off or reduced motion (the roads and
-// rivers are on the map anyway). Variety (mix.js): scooters, underbones, manual bikes, electric scooters, delivery and
-// goods-laden motorbikes, bicycles, cyclos in the old quarters, sedans, hatchbacks, SUVs, minivans, pickups, taxis, city
-// buses, sleeper coaches, box and container trucks; sampans, ghe and small motorboats on the rivers. Generic shapes and
-// plain paints only: no brand names, logos or liveries. The mix follows the timeline's year (mixFor: bicycles in the
-// 1990s, few cars before 2010, no electric scooters before 2018) and its shares are cited or marked illustrative in
-// diversity.json. Each vehicle is a few quads batched by paint (one fill per paint and layer per frame).
-// No popping: a vehicle or boat turns back at the end of its chain or river (never jumps to the start), fades in as the
-// zoom crosses BIKE_RPX / BOAT_RPX and as the density threshold passes its (hashed, stable) rank, and when the view
-// holds more than MAX the threshold drops for all instead of the later chains being cut. Fewer after midnight (the
-// flows rhythm, illustrative). By night, head- and tail-lights on the road and a small lamp on each boat.
-import { t } from "../../i18n.js";
-import { chainRoads, polyline, P, hash2, moverAt, mouthPx, riverFrac, ramp } from "./geom.js";
-import { vnHour, rhythm } from "../flows/model.js";
+// Street life at close zoom (illustrative, not traffic data): road vehicles on the expressways and national roads
+// (infrastructure.json, the road layer's own curves: geom.js chainRoads), keeping right, only where the road is drawn
+// (geom.js roadDrawn) and on its ground (improvements.js roadGround); boats on the bigger rivers. The kinds come from the
+// entity catalog (core/entities query: region, setting, seaport, hour, day, weather; on an expressway only lane
+// "highway" kinds, core/rules.js onLane), class shares from the sourced year mix (calibrate.js); platoons with gaps,
+// busier at rush hours, quieter at night and over Tết (flows/model.js roadLevel). Drawn by the 2.5D layer
+// (atlas.js drawArchetype), 30 fps cap, at most MAX, fading in by zoom and by each platoon's stable rank (no popping).
+import { t, lang } from "../../i18n.js";
+import { chainRoads, polyline, P, hash2, moverAt, mouthPx, riverFrac, ramp, roadDrawn } from "./geom.js";
+import { vnHour, roadLevel } from "../flows/model.js";
 import { eraOf } from "../people/plan.js";
-import { VEH, PAL, KINDS, SHIRTS, compile, mixFor, pick, setMix } from "./mix.js";
-import { atlasReady, spriteQueue } from "./atlas.js";
+import { setMix } from "./mix.js";
+import { MOTO_M as MOTO_LEN } from "../twofive/kinds.js";
+import { spriteQueue } from "./atlas.js";
 import { freshDoc, weatherAt as wxAt, freshWeather, vnParts } from "../../core/clock.js";
 import { mapToLonLat } from "../../core/util.js";
+import { roadWidths, roadGround } from "../../render/art/improvements.js";
 
 const MAX = 600; // sprites drawn at most per frame
 const BIKE_RPX = 20, BOAT_RPX = 24; // hex radius (css px) from which they show; density rises up to FULL_RPX
 const FULL_RPX = 60;
-const DETAIL_RPX = 55; // from here each vehicle gets all its parts (cabins, helmets, roof signs, cargo)
-const BIKE_GAP = 0.5, BOAT_GAP = 2.5; // hex radii of road / river per bike / boat at full density
-const BIKE_SPEED = 0.45, BOAT_SPEED = 0.1; // hex radii per second (illustrative)
+const ROAD_GAP = 2, BOAT_GAP = 2.5; // hex radii of road loop between platoons (mean) / of river per boat at full density
+const BIKE_SPEED = 0.45, BOAT_SPEED = 0.1; // hex radii per second (illustrative); expressways ×EXP_SPEED
+const EXP_SPEED = 1.6;
 const BOAT_RANK = 6; // rivers of rank ≤ this (1 = biggest) carry boats
-const NOTE = "Illustrative, not traffic data: the mix of kinds follows registrations and sales where data exists (diversity.json), the rest is illustrative";
-const BOATS = [ // river boats, units of the boat's length
-  compile({ len: 1, wid: 0.32 }, [[-0.5, 0.5, 1, 18, 1], [-0.25, 0.08, 0.85, 19, 2]], [18], [0]),
-  compile({ len: 1.3, wid: 0.26 }, [[-0.5, 0.5, 1, 7, 1], [0.38, 0.5, 0.7, 3, 2], [-0.3, 0.2, 0.7, 19, 2]], [7], [0]),
-  compile({ len: 0.8, wid: 0.34 }, [[-0.5, 0.5, 1, 16, 1], [-0.1, 0.25, 0.7, 4, 2], [0.12, 0.24, 0.55, 15, 3]], [16], [0]),
-];
+const NOTE = "Illustrative, not traffic data: which kinds are on a road follows the entity catalog (region, setting, hour, weather) scaled to the year by registrations and sales where data exists (diversity.json); the rest is illustrative";
+const BOAT_LEN = [1, 1.3, 0.8]; // river boats (units of the boat sprite's length)
 const BOAT_LABEL = ["Sampan", "Ghe (wooden river boat)", "Small motorboat"];
-const BOAT0 = 100; // sprite kind ≥ this: a boat
-const BOAT_SPRITE = ["sampan", "ghe", "motorboat"]; // their sprites in the atlas (atlas.js)
-const TOURIST = ["Hà Nội", "Huế", "TP. Hồ Chí Minh"]; // cyclos ride in these old quarters (and Hội An), illustrative
-const TOURIST_R = 2.5; // hex radii around the seat
+const BOAT_SPRITE = ["sampan", "ghe", "motorboat"]; // their sprites (atlas.js)
 
 export function install(app) {
   const M = app.motion;
   if (!M?.register) return;
-  const grid = app.w.grid, R = grid.R;
-  let on = true, model = null, loading = false, seen = false, VM = null, AV = null; // AV: atlas-v.js once in (lazy)
+  const w = app.w, grid = w.grid, R = grid.R;
+  let on = true, model = null, loading = false, seen = false, E = null, life = null, ground = null, calibrate = null;
 
-  // per drawn sprite: position, heading, kind (VEH index, or BOAT0 + boat index), paint / shirt / cargo draws
+  // per drawn sprite: position, heading, archetype (or a boat index), variant, alpha, length and width (motorbike units)
   const sx = new Float32Array(MAX), sy = new Float32Array(MAX), hx = new Float32Array(MAX), hy = new Float32Array(MAX);
-  const v2 = new Array(MAX).fill(null); // a regional / seasonal v2 kind (vehmix.json pickV) drawn instead, or null
-  const kind = new Uint8Array(MAX), col = new Uint8Array(MAX), shirt = new Uint8Array(MAX), cargo = new Uint8Array(MAX);
-  const al = new Float32Array(MAX); // alpha (zoom and density fades)
-  let n = 0, nBike = 0, hitR = 0, capK = 1, lightBl = 0, lightOl = 0; // capK: the density scale that keeps the view under MAX
+  const arch = new Array(MAX).fill(null), boat = new Int8Array(MAX), col = new Uint8Array(MAX), al = new Float32Array(MAX);
+  const ln = new Float32Array(MAX), wd = new Float32Array(MAX);
+  let n = 0, hitR = 0, capK = 1, lightBl = 0, lightOl = 0; // capK: the density scale that keeps the view under MAX
 
-  // Movers: chain index, phase (0..2 of the chain: up and back), speed factor, rank (0..1: shown when below the zoom's
-  // density), kind draw, paints. One flat set for vehicles, one for boats.
-  function movers(lines, gap, salt) {
+  // Road movers in platoons: along each chain's loop (up and back, 2 × its length) platoons of 1–5 at a few vehicle
+  // lengths apart, gaps between platoons drawn from an exponential law; a platoon shares its speed and its rank (so a
+  // quiet hour drops whole platoons and leaves gaps).
+  function roadMovers(lines) {
+    const ph = [], sp = [], rk = [], kr = [], cl = [], first = new Int32Array(lines.length + 1);
+    lines.forEach((pl, i) => {
+      first[i] = ph.length;
+      const loop = 2 * pl.len;
+      let s = hash2(i, 401) * ROAD_GAP * R, p = 0;
+      while (s < loop) {
+        const size = 1 + Math.floor(hash2(i * 7 + p, 402) ** 2 * 5), speed = 0.75 + 0.5 * hash2(p, i + 403), rank = hash2(i + 404, p * 3);
+        for (let j = 0; j < size && s < loop; j++) {
+          ph.push(s / pl.len); sp.push(speed); rk.push(rank); kr.push(hash2(i * 13 + j, p + 405)); cl.push(Math.floor(hash2(p + j, i + 406) * 251));
+          s += (0.09 + 0.06 * hash2(p * 5 + j, i)) * R; // a few vehicle lengths behind the one ahead
+        }
+        s += -Math.log(1 - 0.98 * hash2(i + p, 407)) * ROAD_GAP * R; p++;
+      }
+    });
+    first[lines.length] = ph.length;
+    const F = (a) => Float32Array.from(a);
+    return { lines, first, phase: F(ph), speed: F(sp), rank: F(rk), kr: F(kr), col: Uint8Array.from(cl) };
+  }
+  function boatMovers(lines) {
     let total = 0;
-    const per = lines.map((pl) => { const k = Math.max(1, Math.round(pl.len / (gap * R))); total += k; return k; });
+    const per = lines.map((pl) => { const k = Math.max(1, Math.round(pl.len / (BOAT_GAP * R))); total += k; return k; });
     const m = { lines, first: new Int32Array(lines.length + 1), phase: new Float32Array(total), speed: new Float32Array(total),
-      rank: new Float32Array(total), kr: new Float32Array(total), col: new Uint8Array(total),
-      sh: new Uint8Array(total), cg: new Uint8Array(total), tourist: new Uint8Array(lines.length) };
+      rank: new Float32Array(total), kr: new Float32Array(total), col: new Uint8Array(total) };
     let k = 0;
     lines.forEach((pl, i) => {
       m.first[i] = k;
       for (let j = 0; j < per[i]; j++, k++) {
-        m.phase[k] = (2 * (j + hash2(i * 31 + salt, j))) / per[i];
-        m.speed[k] = 0.7 + 0.6 * hash2(i, j * 7 + salt);
-        m.rank[k] = hash2(j + salt, i * 5);
-        m.kr[k] = hash2(i * 17 + salt, j * 11 + 3);
-        m.col[k] = Math.floor(hash2(i * 13, j + salt) * 251);
-        m.sh[k] = Math.floor(hash2(j * 19 + salt, i) * 251);
-        m.cg[k] = Math.floor(hash2(i + 7, j * 23 + salt) * 251);
+        m.phase[k] = (2 * (j + hash2(i * 31 + 2, j))) / per[i];
+        m.speed[k] = 0.7 + 0.6 * hash2(i, j * 7 + 2);
+        m.rank[k] = hash2(j + 2, i * 5);
+        m.kr[k] = hash2(i * 17 + 2, j * 11 + 3);
+        m.col[k] = Math.floor(hash2(i * 13, j + 2) * 251);
       }
     });
     m.first[lines.length] = k;
     return m;
   }
-  let vehRegionAt = null;
-  function build(infra, places) {
-    const roads = chainRoads(grid, infra?.roads || [], 1);
-    const elev = app.w.raw.elev, water = app.w.water;
+
+  // each road chain's catalog context: region (vehmix.json, as core/life names them), setting by the nearest provincial
+  // seat (city within 1.5 hex radii, town within 3, else countryside), a seaport within 2 hex radii, the lane
+  const chainCtx = (pl, cls, VM, seats, ports) => { const q = pl.n >> 1; return ctxAt(pl.xy[2 * q], pl.xy[2 * q + 1], cls, VM, seats, ports); };
+  function ctxAt(x, y, cls, VM, seats, ports) {
+    let d = Infinity;
+    for (const c of seats) d = Math.min(d, (c.x - x) ** 2 + (c.y - y) ** 2);
+    const port = ports.some((p) => (p.x - x) ** 2 + (p.y - y) ** 2 < (2 * R) ** 2);
+    const region = life.regionOf({ vr: life.vehRegionAt(VM, x, y), lat: mapToLonLat(x, y)[1] });
+    const landcover = d < (1.5 * R) ** 2 ? "city" : d < (3 * R) ** 2 ? "town" : "village";
+    return { region, landcover, place: port ? "harbour" : "road", lane: cls ? "road" : "highway" };
+  }
+  function build(infra, vm) {
+    ground = roadGround(w, infra?.bridges);
+    const seats = (app.data.cities || []).filter((c) => c.x != null), ports = infra?.ports || [];
+    const roads = [0, 1].map((cls) => chainRoads(grid, infra?.roads || [], cls).filter((pl) => pl.len > 0));
+    const elev = w.raw.elev, water = w.water;
     const height = (x, y) => { const c = grid.cellAt(x, y); return c < 0 || !elev ? null : water?.[c] ? -1e4 : elev[c]; };
-    const rivers = (app.w.raw.rivers || []).filter((r) => r.rank <= BOAT_RANK && r.pts?.length >= 4).map((r) => {
+    const rivers = (w.raw.rivers || []).filter((r) => r.rank <= BOAT_RANK && r.pts?.length >= 4).map((r) => {
       const pl = polyline(r.pts);
       pl.rank = r.rank; pl.fr = riverFrac(pl, height); // the drawn width along it (boats keep inside it)
       return pl;
     }).filter((pl) => pl.len > 0);
-    model = { bikes: movers(roads, BIKE_GAP, 1), boats: movers(rivers, BOAT_GAP, 2) };
-    // each road chain's vehmix region (its midpoint's nearest former provincial seat) and setting (urban within 1.5 hex
-    // radii of a city seat), for the regional v2 vehicles
-    const seats = (app.data.cities || []).filter((c) => c.x != null);
-    if (VM) model.bikes.vr = roads.map((pl) => { const q = pl.n >> 1, x = pl.xy[2 * q], y = pl.xy[2 * q + 1];
-      return { region: vehRegionAt(VM, x, y), setting: seats.some((c) => (c.x - x) ** 2 + (c.y - y) ** 2 < (1.5 * R) ** 2) ? "urban" : "rural" }; });
-    // chains that pass through an old quarter carry cyclos too
-    const centres = (app.data.cities || []).filter((c) => TOURIST.includes(c.name) && c.x != null).map((c) => [c.x, c.y]);
-    const ha = (places?.towns || []).find((x) => x.name === "Hội An");
-    if (ha) centres.push([ha.x, ha.y]);
-    const r2 = (TOURIST_R * R) ** 2;
-    roads.forEach((pl, i) => {
-      for (let q = 0; q < pl.n && !model.bikes.tourist[i]; q++) for (const [cx, cy] of centres) {
-        if ((pl.xy[2 * q] - cx) ** 2 + (pl.xy[2 * q + 1] - cy) ** 2 < r2) { model.bikes.tourist[i] = 1; break; }
-      }
-    });
+    model = { vm, seats, ports, roads: roads.map((L, cls) => Object.assign(roadMovers(L), { cls, ctx: L.map((pl) => chainCtx(pl, cls, vm, seats, ports)) })), boats: boatMovers(rivers) };
     app.requestDraw();
   }
   function ensure() {
     if (model || loading) return;
     loading = true;
     const opt = (nm) => app.loadData(nm).catch(() => null);
-    Promise.all([app.loadData("infrastructure"), opt("places"), opt("diversity"), opt("vehmix"), import("./atlas-v.js").catch(() => null), import("../../core/life.js").catch(() => null)]).then(([infra, places, div, vm, av, life]) => {
-      setMix(div?.mix); VM = av && life ? vm : null; AV = av; vehRegionAt = life?.vehRegionAt;
-      mixYear = NaN;
-      build(infra, places);
+    Promise.all([app.loadData("infrastructure"), opt("diversity"), opt("vehmix"), import("../../core/entities.js"), import("../../core/life.js"), import("./calibrate.js")]).then(async ([infra, div, vm, ent, lf, cal]) => {
+      setMix(div?.mix); E = ent; life = lf; calibrate = cal.calibrate;
+      await ent.loadDomain("vehicle", { base: new URL("data/catalog/", document.baseURI).href });
+      build(infra, vm);
     }, (e) => console.warn("street: infrastructure failed to load", e));
   }
 
-  // the mix of the timeline's year (cumulative shares over VEH), recomputed when the year changes
-  let mixYear = NaN, cum = null, cumT = null;
-  function mixes(year) {
-    const y = year ?? new Date().getFullYear();
-    if (y === mixYear) return;
-    mixYear = y; cum = mixFor(y); cumT = mixFor(y, { tourist: true });
+  // --- the catalog's mix: cumulative weights per chain context, recomputed when the hour, day, weather or year changes ----
+  let mixKey = "", cums = new Map();
+  const WX = { month: 0, h: 12, rain: 0, day: null };
+  function cumFor(c) {
+    const k = `${c.region}|${c.landcover}|${c.place}|${c.lane}`;
+    let q = cums.get(k);
+    if (q) return q;
+    const yr = app.timeline?.year ?? null, rain = WX.rain >= 0.5 ? 1 : 0;
+    const ks = calibrate(E.query("vehicle", { ...c, month: WX.month, h: WX.h, day: WX.day, mood: { rain, raincoat: rain ? 0.6 : 0 } })
+      .map((r) => ({ a: E.archetype(r.id), w: r.w })).filter((r) => r.a), yr);
+    let s = 0;
+    for (const r of ks) s += r.w;
+    let acc = 0;
+    q = ks.map((r) => ({ a: r.a, c: (acc += r.w / s) }));
+    cums.set(k, q);
+    return q;
   }
+  const pickFrom = (q, r) => { for (const e of q) if (r < e.c) return e.a; return q.length ? q[q.length - 1].a : null; };
+  // the archetype's length and width in motorbike lengths (its true size, as the 2.5D layer draws it)
+  const dims = (a) => { const m = a.visual?.scale?.true_m; return m ? [Math.max(m[0], m[2]) / MOTO_LEN, Math.min(m[0], m[2]) / MOTO_LEN] : [1, 0.4]; };
 
   // One set of movers into the sprite arrays; returns false when MAX is reached. side: keep right by this much (world);
-  // boats (side < 0): a third of the river's drawn half-width there, s the scale. zf: the zoom fade.
-  function place(m, v, pad, density, speed, side, tm, boats, s, Rpx, zf) {
+  // boats: a third of the river's drawn half-width there, s the scale. zf: the zoom fade.
+  function place(m, v, pad, density, speed, side, tm, isBoat, s, Rpx, zf) {
     const L = m.lines;
     for (let i = 0; i < L.length; i++) {
       const pl = L[i];
       if (pl.x1 < v.x0 - pad || pl.x0 > v.x1 + pad || pl.y1 < v.y0 - pad || pl.y0 > v.y1 + pad) continue;
-      const c = m.tourist[i] ? cumT : cum, wm = boats ? mouthPx(pl.rank, s, Rpx) / s : 0;
+      const wm = isBoat ? mouthPx(pl.rank, s, Rpx) / s : 0, q = isBoat ? null : cumFor(m.ctx[i]);
       for (let k = m.first[i], e = m.first[i + 1]; k < e; k++) {
         if (m.rank[k] >= density) continue;
-        const kd = boats ? BOAT0 + Math.floor(m.kr[k] * BOATS.length) : pick(c, m.kr[k]);
-        const vs = boats ? 1 : VEH[kd].speed;
-        moverAt(pl, m.phase[k], m.speed[k] * vs * speed, tm, boats ? 0 : side, R); // (keeps right: map y points down)
-        if (boats) { // a third of the half-width drawn there
+        const a = isBoat ? null : pickFrom(q, m.kr[k]);
+        if (!isBoat && !a) continue;
+        moverAt(pl, m.phase[k], m.speed[k] * speed, tm, isBoat ? 0 : side, R); // (keeps right: map y points down)
+        if (isBoat) { // a third of the half-width drawn there
           const fr = pl.fr[P.i] + ((pl.fr[P.i + 1] ?? pl.fr[P.i]) - pl.fr[P.i]) * P.f, sd = 0.33 * Math.max(0.35 / s, (wm * fr) / 2); // (the river's width between its vertices: no sideways hop at each one)
           P.x -= P.dy * sd; P.y += P.dx * sd;
         }
         const x = P.x, y = P.y;
         if (x < v.x0 - pad || x > v.x1 + pad || y < v.y0 - pad || y > v.y1 + pad) continue;
-        const rv = !boats && VM && m.vr?.[i];
-        v2[n] = rv ? AV.pickV(VM, rv.region, rv.setting, (m.col[k] * 251 + m.sh[k]) / 63001, WXV) : null;
-        sx[n] = x; sy[n] = y; hx[n] = P.dx; hy[n] = P.dy; kind[n] = kd; col[n] = m.col[k]; shirt[n] = m.sh[k]; cargo[n] = m.cg[k];
+        if (!isBoat && (!ground(x, y) || !ground(x + P.dy * side, y - P.dx * side))) continue; // (its lane and the road's middle on the road's ground: improvements.js roadGround)
+        sx[n] = x; sy[n] = y; hx[n] = P.dx; hy[n] = P.dy; col[n] = m.col[k];
+        if (isBoat) { boat[n] = Math.floor(m.kr[k] * BOAT_SPRITE.length); arch[n] = null; ln[n] = BOAT_LEN[boat[n]]; wd[n] = 0.3; }
+        else { boat[n] = -1; arch[n] = a; const d = dims(a); ln[n] = d[0]; wd[n] = d[1]; }
         al[n] = zf * Math.min(1, (density - m.rank[k]) / 0.06);
         if (++n >= MAX) return false;
       }
@@ -158,66 +169,27 @@ export function install(app) {
     return true;
   }
 
-  // --- quads batched by layer × paint (linked lists, preallocated) -----------------------------------------------------
-  const NQ = MAX * 6, NP = PAL.length;
-  const qv = new Float32Array(NQ * 8), qnext = new Int32Array(NQ), qhead = new Int32Array(4 * NP);
-  let nq = 0;
-  function quad(x, y, dx, dy, a0, a1, hw, paint, layer) {
-    if (nq >= NQ) return;
-    const nx = -dy * hw, ny = dx * hw, o = nq * 8;
-    const fx = x + dx * a1, fy = y + dy * a1, bx = x + dx * a0, by = y + dy * a0;
-    qv[o] = fx + nx; qv[o + 1] = fy + ny; qv[o + 2] = fx - nx; qv[o + 3] = fy - ny;
-    qv[o + 4] = bx - nx; qv[o + 5] = by - ny; qv[o + 6] = bx + nx; qv[o + 7] = by + ny;
-    const b = layer * NP + paint;
-    qnext[nq] = qhead[b]; qhead[b] = nq++;
-  }
-  // np: how many parts to draw (LOD: under DETAIL_RPX only the body and the next part, the rest is under a pixel)
-  function sprite(K, x, y, dx, dy, u, ol, p, sh, cg, np) {
-    const h = K.len / 2, P0 = K.parts, m = Math.min(np, P0.length);
-    quad(x, y, dx, dy, (-h - ol) * u, (h + ol) * u, (K.wid / 2 + ol) * u, 0, 0); // outline / shadow
-    for (let i = 0; i < m; i++) {
-      const q = P0[i], c = q[3];
-      const paint = c >= 0 ? c : c === -1 ? K.paints[p % K.paints.length] : c === -2 ? SHIRTS[sh % SHIRTS.length] : K.cargo[cg % K.cargo.length];
-      quad(x, y, dx, dy, q[0] * u, q[1] * u, q[2] * u, paint, q[4]);
-    }
-  }
-  function flush(ctx) {
-    for (let layer = 0; layer < 4; layer++) {
-      ctx.globalAlpha = layer ? 0.95 : 0.55;
-      for (let c = 0; c < NP; c++) {
-        let q = qhead[layer * NP + c];
-        if (q < 0) continue;
-        ctx.beginPath();
-        for (; q >= 0; q = qnext[q]) {
-          const o = q * 8;
-          ctx.moveTo(qv[o], qv[o + 1]); ctx.lineTo(qv[o + 2], qv[o + 3]); ctx.lineTo(qv[o + 4], qv[o + 5]); ctx.lineTo(qv[o + 6], qv[o + 7]); ctx.closePath();
-        }
-        ctx.fillStyle = PAL[c];
-        ctx.fill();
-      }
-    }
-    ctx.globalAlpha = 1;
-  }
-
-  const Q = spriteQueue(MAX), V2 = [];
+  const Q = spriteQueue(MAX);
   let era = "motorbike";
   function draw(ctx, cam, f, tm) {
-    n = 0; nBike = 0;
-    era = eraOf(app.timeline?.year); // (kept for app.street.era; the mix itself comes from mixFor)
+    n = 0;
+    era = eraOf(app.timeline?.year);
     const Rpx = R * cam.scale;
     seen = false;
     if (!on || f.still || Rpx < BIKE_RPX) return;
     ensure();
     if (!model) return;
-    mixes(app.timeline?.year);
     const s = cam.scale, v = cam.view(), pad = 20 / s;
     sky(cam);
-    // fewer after midnight (the flows rhythm: 0.35 … 1, illustrative), scaled down for all when the view is full
-    const density = Math.min(1, 0.3 + 0.7 * (Rpx - BIKE_RPX) / (FULL_RPX - BIKE_RPX)) * (0.55 + 0.45 * rush) * capK;
-    const roadW = Math.min(5.5, Math.max(1.1, Rpx * 0.06)) / s; // the national road's width (improvements.js roadWidths)
+    // the hour's traffic (roadLevel: rush hours, quiet nights, Tết), scaled down for all when the view is full
+    const density = Math.min(1, 0.3 + 0.7 * (Rpx - BIKE_RPX) / (FULL_RPX - BIKE_RPX)) * Math.min(1, 0.25 + 0.75 * level) * capK;
+    const { inter, major } = roadWidths(Rpx), roadsOn = app.mapArt?.on?.roads;
     let full = false;
-    if (app.mapArt?.on?.roads !== false) full = !place(model.bikes, v, pad, density, BIKE_SPEED * R, roadW * 0.28, tm, false, s, Rpx, ramp(Rpx, BIKE_RPX, BIKE_RPX + 12));
-    nBike = n;
+    for (const m of model.roads) { // (only where the road layer draws that class: roadDrawn)
+      if (full || !roadDrawn(roadsOn, m.cls, Rpx)) continue;
+      const hw = (m.cls ? major : inter) / 2 / s;
+      full = !place(m, v, pad, density, BIKE_SPEED * R * (m.cls ? 1 : EXP_SPEED), hw * 0.5, tm, false, s, Rpx, ramp(Rpx, BIKE_RPX, BIKE_RPX + 12));
+    }
     if (Rpx >= BOAT_RPX && n < MAX) full = !place(model.boats, v, pad, density, BOAT_SPEED * R, 0, tm, true, s, Rpx, ramp(Rpx, BOAT_RPX, BOAT_RPX + 12)) || full;
     capK = full ? capK * 0.85 : n < MAX * 0.8 ? Math.min(1, capK * 1.03) : capK;
     if (!n) return;
@@ -225,42 +197,29 @@ export function install(app) {
     // sizes in css px → world: a motorbike's length, a boat's length
     const bl = Math.min(9, Math.max(3.4, Rpx * 0.1)) / s, ol = Math.min(13, Math.max(5.5, Rpx * 0.16)) / s;
     hitR = Math.max(bl, ol); lightBl = bl; lightOl = ol;
-    if (atlasReady(app)) { // the rendered sprites (atlas.js): one drawImage each, y-sorted; the vector shapes are the fallback
-      const P = f.PRIORITY?.moving ?? 0, vOk = !!AV && AV.atlasVReady(app);
-      for (let k = 0; k < n; k++) {
-        const boat = kind[k] >= BOAT0;
-        // (the map's shared declutter: a bike or boat passing under an icon or a label is left out while it does)
-        if (f.claim) { const h = (boat ? ol : bl) * 0.5; if (!f.claim(sx[k] - h, sy[k] - h, sx[k] + h, sy[k] + h, P)) continue; }
-        if (v2[k] && vOk) { V2.push(k); continue; }
-        Q.push(boat ? BOAT_SPRITE[kind[k] - BOAT0] : VEH[kind[k]].id, col[k], hx[k], hy[k], tm + col[k] * 0.13, sx[k], sy[k],
-          boat ? ol * BOATS[kind[k] - BOAT0].len : bl, Math.round(al[k] * 16) / 16);
-      }
-      Q.flush(ctx);
-      for (const k of V2) { ctx.globalAlpha = Math.round(al[k] * 16) / 16; AV.drawSpriteV(ctx, v2[k].id, v2[k].v, hx[k], hy[k], tm + col[k] * 0.13, sx[k], sy[k], bl); }
-      ctx.globalAlpha = 1; V2.length = 0;
-      return;
-    }
-    nq = 0; qhead.fill(-1);
-    const edge = 0.6 / s; // outline width (world)
-    const np = Rpx < DETAIL_RPX ? 2 : 9;
+    const PR = f.PRIORITY?.moving ?? 0;
     for (let k = 0; k < n; k++) {
-      const boat = kind[k] >= BOAT0, K = boat ? BOATS[kind[k] - BOAT0] : KINDS[kind[k]], u = boat ? ol : bl;
-      sprite(K, sx[k], sy[k], hx[k], hy[k], u, edge / u, col[k], shirt[k], cargo[k], np);
+      const isB = boat[k] >= 0, u = isB ? ol : bl;
+      // (the map's shared declutter: a vehicle or boat passing under an icon or a label is left out while it does)
+      if (f.claim) { const h = u * 0.5; if (!f.claim(sx[k] - h, sy[k] - h, sx[k] + h, sy[k] + h, PR)) continue; }
+      Q.push(isB ? BOAT_SPRITE[boat[k]] : arch[k], col[k], hx[k], hy[k], tm + col[k] * 0.13, sx[k], sy[k], isB ? ol * ln[k] : bl, Math.round(al[k] * 16) / 16);
     }
-    flush(ctx);
+    Q.flush(ctx);
   }
 
-  // --- night: once a second, how dark it is at the view centre and the hour's traffic -------------------------------
-  let skyAt = -1e9, night = 0, rush = 1;
-  const WXV = { month: 0, rain: 0 }; // the v2 pick's month and rain (mm/h, GFS at the view centre; stale = none)
+  // --- once a second: how dark it is at the view centre, the hour's traffic, and the catalog's context -------------------
+  let skyAt = -1e9, night = 0, level = 1;
   function sky(cam) {
     const now = performance.now();
     if (now - skyAt < 1000) return;
     skyAt = now;
     const ms = app.daynight?.now?.() ?? Date.now(), [lon, lat] = mapToLonLat(cam.x, cam.y);
-    WXV.month = vnParts(ms).m; WXV.rain = freshWeather(wxAt(freshDoc(app.atmos?.doc, ms), lon, lat, ms))?.mm ?? 0;
-    rush = rhythm(vnHour(ms));
+    const p = vnParts(ms), day = life.dayOf(ms);
+    WX.month = p.m; WX.h = vnHour(ms); WX.day = day; WX.rain = freshWeather(wxAt(freshDoc(app.atmos?.doc, ms), lon, lat, ms))?.mm ?? 0;
+    level = roadLevel(WX.h, day);
     night = app.daynight?.on ? 1 - app.daynight.daylight(cam.x, cam.y) : 0;
+    const key = `${Math.floor(WX.h)}|${p.m}|${day.tet}|${day.tetRun}|${WX.rain >= 0.5}|${app.timeline?.year ?? ""}`;
+    if (key !== mixKey) { mixKey = key; cums = new Map(); }
   }
   // Head- and tail-lights (a warm cone ahead, a red dot behind) and boat lamps, three fills for all, added light.
   function lights(ctx, bl, ol) {
@@ -272,16 +231,16 @@ export function install(app) {
       for (let k = 0; k < n; k++) {
         if (al[k] < 0.3) continue;
         const x = sx[k], y = sy[k], dx = hx[k], dy = hy[k];
-        if (kind[k] >= BOAT0) {
+        if (boat[k] >= 0) {
           if (pass === 2) { const r = ol * 0.18; ctx.rect(x - r, y - r, 2 * r, 2 * r); }
           continue;
         }
         if (pass === 2) continue;
-        const h = VEH[kind[k]].len * bl * 0.5, w = VEH[kind[k]].wid * bl * 0.5;
+        const h = ln[k] * bl * 0.5, wv = wd[k] * bl * 0.5;
         if (pass === 0) { // the beam: from the front, 1.3 lengths of a motorbike ahead
-          const fx = x + dx * h, fy = y + dy * h, L = bl * 1.3, sp = w + bl * 0.3;
-          ctx.moveTo(fx - dy * w * 0.6, fy + dx * w * 0.6); ctx.lineTo(fx + dx * L - dy * sp, fy + dy * L + dx * sp);
-          ctx.lineTo(fx + dx * L + dy * sp, fy + dy * L - dx * sp); ctx.lineTo(fx + dy * w * 0.6, fy - dx * w * 0.6); ctx.closePath();
+          const fx = x + dx * h, fy = y + dy * h, L = bl * 1.3, sp = wv + bl * 0.3;
+          ctx.moveTo(fx - dy * wv * 0.6, fy + dx * wv * 0.6); ctx.lineTo(fx + dx * L - dy * sp, fy + dy * L + dx * sp);
+          ctx.lineTo(fx + dx * L + dy * sp, fy + dy * L - dx * sp); ctx.lineTo(fx + dy * wv * 0.6, fy - dx * wv * 0.6); ctx.closePath();
         } else { const r = bl * 0.09, bx = x - dx * h, by = y - dy * h; ctx.rect(bx - r, by - r, 2 * r, 2 * r); }
       }
       ctx.globalAlpha = a * (pass === 0 ? 0.22 : 0.9);
@@ -319,7 +278,7 @@ export function install(app) {
     },
   });
 
-  const labelOf = (k) => (k >= BOAT0 ? BOAT_LABEL[k - BOAT0] : VEH[k].label);
+  const labelOf = (o) => (o.boat >= 0 ? t(BOAT_LABEL[o.boat]) : (lang === "vi" ? o.a.name?.vi : o.a.name?.en) || o.a.kind);
   // Hover: a static layer that draws nothing and hit-tests the sprites drawn last frame.
   app.registerStaticLayer({
     id: "street", z: 94, snapshot: false,
@@ -332,26 +291,29 @@ export function install(app) {
         const d = (x - sx[k]) ** 2 + (y - sy[k]) ** 2;
         if (d < bd) { bd = d; best = k; }
       }
-      return best < 0 ? null : { kind: kind[best] };
+      return best < 0 ? null : { boat: boat[best], a: arch[best] };
     },
-    tooltip: (o) => `<b>${t(labelOf(o.kind))}</b><br><span class="muted">${t(NOTE)}</span>`,
+    tooltip: (o) => `<b>${labelOf(o)}</b><br><span class="muted">${t(NOTE)}</span>`,
   });
 
-  const kindName = (k) => (k >= BOAT0 ? "boat" : VEH[k].cls === "bike" ? (VEH[k].id === "bicycle" ? "bicycle" : "bike") : "car");
   app.street = {
     drawn: () => n,
-    at: (k) => (k < n ? { x: sx[k], y: sy[k], kind: kindName(kind[k]), type: k < n && kind[k] >= BOAT0 ? ["sampan", "ghe", "motorboat"][kind[k] - BOAT0] : VEH[kind[k]].id } : null),
-    /** Count of each kind drawn last frame ({scooter: 12, sedan: 3, sampan: 1, …}). */
+    at: (k) => (k < n ? { x: sx[k], y: sy[k], kind: boat[k] >= 0 ? "boat" : arch[k].class, type: boat[k] >= 0 ? BOAT_SPRITE[boat[k]] : arch[k].id } : null),
+    /** Count of each kind drawn last frame ({"vehicle.motorbike.scooter": 12, sampan: 1, …}). */
     census() { const o = {}; for (let k = 0; k < n; k++) { const id = this.at(k).type; o[id] = (o[id] || 0) + 1; } return o; },
     get era() { return era; },
     get night() { return night; },
     get model() { return model; },
+    /** A road vehicle (catalog archetype) for a stable draw r at (x, y) on a national road, by the same mix as the street
+     *  traffic there (ext/people's commuters ride with it); null until the catalog is in. key: changes when the mix does. */
+    vehicleAt(x, y, r) { if (!model) { ensure(); return null; } return pickFrom(cumFor(ctxAt(x, y, 1, model.vm, model.seats, model.ports)), r); },
+    get key() { return mixKey; },
   };
 
   app.ui?.addMapToggle?.({
     id: "street", group: "transport", icon: "🛵", default: true, nature: "illustrative", natureNote: "Vehicle mix from survey shares (VHLSS); the vehicles themselves are drawn, not tracked",
     label: t("Street life"),
-    title: t("Vehicles on the national roads and boats on the rivers when zoomed in close: scooters, underbones, manual and electric motorbikes, delivery and goods-laden bikes, bicycles, cyclos in the old quarters, cars of every body type, taxis, buses, sleeper coaches and trucks; sampans, wooden boats and motorboats. The mix follows the timeline's year: bicycles in the 1990s, few cars before 2010, no electric scooters before 2018. Generic shapes, no brands. Illustrative, not traffic data: the shares follow registration and sales statistics where they exist (see the sources), the roads are OpenStreetMap's national roads (no motorbikes on expressways). Off with Effects off or reduced motion.") +
+    title: t("Vehicles on the expressways and national roads and boats on the rivers when zoomed in close: every kind of the entity catalog that suits the road's region, town or countryside, the hour and the weather (motorbikes, three-wheelers, farm vehicles, cars, taxis, buses, coaches, trucks; container trucks near the seaports; only cars, buses and trucks on the expressways), in platoons, busier at the rush hours and quieter at night and over Tết. The mix follows the timeline's year: bicycles in the 1990s, few cars before 2010, no electric scooters before 2018. Generic shapes, no brands. Illustrative, not traffic data; the roads are OpenStreetMap's. Off with Effects off or reduced motion.") +
       ` ${t("By night: headlights and tail-lights on the road, a lamp on each boat; fewer vehicles after midnight (illustrative).")}`,
     get: () => on,
     set: (v) => { on = !!v; app.requestDraw(); },

@@ -1252,6 +1252,10 @@ async function main() {
   if (searchIc) searchIc.innerHTML = icon("search", "🔍", { size: 14 });
   document.querySelector(".search-kbd")?.setAttribute("title", t("Press / or Ctrl K to search"));
 
+  // The open province's outline flows (render/map.js drawSelectedState): frames at the ambient cap (30 fps, 20 on a
+  // phone), none while the window is unfocused or Effects are off; the item itself draws nothing (the overlay does).
+  const flowCap = motion.frameCap(1000 / (isMobile() ? 20 : 30));
+  motion.register({ id: "selection-flow", z: -1000, active: () => state.selectedState != null && !motion.idle && flowCap.due(), draw() { flowCap.drew(); } });
   // A search pick's marker: pin, pulsing ring, floating name; a province's outline glows (app/highlight.js).
   const searchHl = createSearchHighlight({
     motion, cam, w, isMobile, requestDraw,

@@ -1,7 +1,7 @@
 // node web/js/ext/street/mix.test.mjs: the vehicle and people mixes (mix.js) against diversity.json, and no brands.
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
-import { VEH, VI, KINDS, PAL, MIX, mixFor, pick, LOOKS, LOOK_IDS, LOOK_S, LOOK_PAL, lookFor, schoolTrip, exerciseLevel, weatherGrid, weatherAt } from "./mix.js";
+import { VEH, VI, PAL, MIX, mixFor, pick, LOOKS, LOOK_IDS, LOOK_S, LOOK_PAL, lookFor, schoolTrip, exerciseLevel, weatherGrid, weatherAt } from "./mix.js";
 
 const div = JSON.parse(readFileSync(new URL("../../../data/diversity.json", import.meta.url)));
 for (const k of Object.keys(div.mix)) assert.deepEqual(MIX[k], div.mix[k], `mix.js default ${k} = diversity.json`);
@@ -22,12 +22,6 @@ assert.ok(share(mixFor(2026, { tourist: true }), "xichlo") > 0);
 assert.equal(share(mixFor(2026, { big: false }), "container"), 0);
 assert.equal(pick(mixFor(2026), 0), 0);
 assert.equal(pick(mixFor(2026), 0.99999), VEH.length - 1 - (mixFor(2026)[VEH.length - 2] === 1 ? 1 : 0));
-// every part paints with a palette colour
-for (const K of KINDS) for (const [a0, a1, hw, c] of K.parts) {
-  assert.ok(a0 < a1 && hw > 0);
-  assert.ok(c >= -3 && c < PAL.length);
-  for (const p of [...K.paints, ...K.cargo]) assert.ok(p >= 0 && p < PAL.length);
-}
 // looks
 for (const id of LOOK_IDS) {
   for (const r of LOOKS[id].rects) assert.ok(r[4] === "S" || (r[4] >= 0 && r[4] < LOOK_PAL.length), id);

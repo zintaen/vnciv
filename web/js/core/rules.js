@@ -1,12 +1,23 @@
-// core/rules: the world's placement invariants, written once for every view (AUDIT_LOOPS.md "one rule set, two
-// renderers"). Pure: a rule reads one probed entity and the catalog, never a renderer. A probe (tools/validate_world.mjs
-// for the 3D, the 2D sweep for the atlas) measures each drawn entity's contacts and passes
-//   e = {id (catalog id), cat?: land|water|air|road, road (m into a carriageway / track bed), water (m into water, or
-//        wet: true when its point is on a water land use), house (m into a building), hull?: [wet booleans]}
-// Each rule returns null (kept) or {rule, id, depth}. RULES lists them; check(e) runs them all.
+// core/rules: the world's invariants, written once for both views (AUDIT_LOOPS.md "one rule set, two renderers": the 2D
+// and 3D audit loops call the same rules through their own probes). Pure (no DOM, no renderer state): a rule reads
+// positions and states a probe sampled (or the sim's own state) plus catalog data, and returns its violations. Tested by
+// rules.test.mjs. Two kinds of rule, one list:
+//   per entity — RULES: (e) → null | {rule, id, depth}; check(e) runs them all. A probe measures each drawn entity's
+//     contacts: e = {id (catalog id), cat?: land|water|air|road, lane?, road (m into a carriageway / track bed), water
+//     (m into water) or wet (its point on a water land use), house (m into a building), hull? [wet…], month?, ground?
+//     (m between its base and the drawn surface: + above, − below)}
+//       offCarriageway, offBuildings, landOnLand, vesselOnWater, inSeason, laneOk, groundContact
+//   per set — over many entities at once:
+//       onLane(arch, lane)                    may this catalog archetype use this lane? ("road", "highway" = an expressway, "rail", "sea" …)
+//       offRoad(movers, roads, tol)           land vehicles farther from every drawn road's edge than tol
+//       overSea(points, isLand)               land-based things whose ground point is over the sea
+//       mixFit(counts, shares)                how far a drawn mix is from the expected shares: {n, kl, chi2, df, unexpected}
+//       spacing(gaps)                         a road's headways: {n, cv, platoons}: cv ~0 is a uniform conveyor
+import { segGrid } from "./space.js";
 import { archetype } from "./entities.js";
 
 export const TOL = 0.3; // m: what counts as reaching into something
+export const GROUND_EPS = 0.05; // m: |base − surface| a standing thing may be off (no floating, no sinking)
 
 const mover = (e) => archetype(e.id)?.motion?.mover || null;
 const domain = (e) => e.id.split(".")[0];
@@ -28,6 +39,63 @@ export function vesselOnWater(e) { return isVessel(e) && (!wet(e) || (e.hull && 
 /** In the archetype's months when it has them (a migratory bird out of season is not drawn). */
 export function inSeason(e) { const m = archetype(e.id)?.time?.months; return m && e.month && !m.includes(e.month) ? out("inSeason", e) : null; }
 
-export const RULES = [offCarriageway, offBuildings, landOnLand, vesselOnWater, inSeason];
-/** Every rule over one probed entity → [violations]. */
+/** A mover on a lane its archetype may use (e.lane set by the probe: "road", "highway", "sea" …). */
+export function laneOk(e) { const a = archetype(e.id); return e.lane && a?.motion?.lanes && !onLane(a, e.lane) ? out("laneOk", e) : null; }
+/** Stands on the drawn surface (e.ground: base − surface, m; fliers and swimmers aside): no floating, no sinking. */
+export function groundContact(e) { return e.ground != null && !(e.cat === "air" || e.cat === "water" || e.fly) && Math.abs(e.ground) > GROUND_EPS ? out("groundContact", e, Math.abs(e.ground)) : null; }
+
+export const RULES = [offCarriageway, offBuildings, landOnLand, vesselOnWater, inSeason, laneOk, groundContact];
+/** Every per-entity rule over one probed entity → [violations]. */
 export function check(e, rules = RULES) { const v = []; for (const r of rules) { const x = r(e); if (x) v.push(x); } return v; }
+
+// --- per set ---------------------------------------------------------------------------------------------------------
+
+// The numbers (lanes, shares) come from the catalog (data/catalog/<domain>.json, built by pipeline/build/catalog_entities.py).
+
+/** May archetype `arch` (a catalog row: motion.lanes) use `lane`? A row with no lanes moves nowhere. */
+export const onLane = (arch, lane) => !!arch?.motion?.lanes?.includes(lane);
+
+/** Land vehicles off the drawn roads: movers [{x, y, …}] whose ground point is farther than tol from the edge of every
+ *  road [{xy: [x0, y0, x1, y1, …], hw}] (core/space.js segGrid: the 3D placement's own segment grid). → [{…mover, d}] */
+export function offRoad(movers, roads, tol) {
+  const hw = roads.reduce((m, r) => Math.max(m, r.hw || 0), 0);
+  const G = segGrid(roads.map((r) => [r.hw || 1e-9, ...r.xy]), (row) => row[0], Math.max(tol * 4, hw * 4, 1e-6));
+  const out = [];
+  for (const m of movers) { const d = G.clear(m.x, m.y, tol + hw); if (d > tol) out.push({ ...m, d }); }
+  return out;
+}
+
+/** Land-based things over the sea: points [{x, y, …}] where isLand(x, y) is false. */
+export const overSea = (points, isLand) => points.filter((p) => !isLand(p.x, p.y));
+
+/**
+ * A drawn mix against its expected shares: counts {id: n}, shares {id: w} (any scale; ids missing from shares count as
+ * unexpected). → {n, kl (bits, drawn ‖ expected, add-½ smoothed), chi2, df, unexpected [ids drawn with no share]}.
+ */
+export function mixFit(counts, shares) {
+  const ids = [...new Set([...Object.keys(shares), ...Object.keys(counts)])];
+  const W = ids.reduce((s, k) => s + (shares[k] || 0), 0), n = ids.reduce((s, k) => s + (counts[k] || 0), 0);
+  let kl = 0, chi2 = 0;
+  const unexpected = ids.filter((k) => counts[k] > 0 && !(shares[k] > 0));
+  if (!n || !W) return { n, kl: 0, chi2: 0, df: 0, unexpected };
+  const N = n + ids.length / 2;
+  for (const k of ids) {
+    const p = ((counts[k] || 0) + 0.5) / N, q = Math.max(1e-9, (shares[k] || 0) / W);
+    kl += p * Math.log2(p / q);
+    const e = q * n;
+    chi2 += ((counts[k] || 0) - e) ** 2 / e;
+  }
+  return { n, kl, chi2, df: ids.length - 1, unexpected };
+}
+
+/** Headways along one road (gaps between consecutive vehicles, any unit): their coefficient of variation and how many
+ *  platoons (runs of gaps under half the mean). A uniform conveyor has cv ≈ 0 and no platoons. */
+export function spacing(gaps) {
+  const n = gaps.length;
+  if (n < 2) return { n, cv: 0, platoons: 0 };
+  const m = gaps.reduce((a, b) => a + b, 0) / n;
+  const sd = Math.sqrt(gaps.reduce((a, g) => a + (g - m) ** 2, 0) / n);
+  let platoons = 0, inRun = false;
+  for (const g of gaps) { const close = g < m / 2; if (close && !inRun) platoons++; inRun = close; }
+  return { n, cv: m ? sd / m : 0, platoons };
+}

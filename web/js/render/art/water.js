@@ -797,6 +797,37 @@ export function shoreRegions(w) {
   return { water: G.waterRegion, land: G.landRegion };
 }
 
+/** Is (x, y) on land as the map draws it? The smoothed shore (sea and lakes are water) and islands2d's real islet
+ *  outlines (w.isletCells / w.isletAt). The one land mask of every land layer; a bucket lookup, cheap per frame. */
+export function landAt(w, x, y) {
+  const grid = w.grid, c = grid.cellAt(x, y);
+  if (c < 0) return false;
+  if (w.isletCells?.[c]) return w.isletAt(x, y);
+  const G = shoreGeom(w), R = grid.R;
+  if (!G.near) { // shore points bucketed by R, and per cell whether one is within 1.5 R (else its water code decides)
+    const b = new Map(), shore = new Uint8Array(grid.size);
+    for (const L of G.loops) for (let k = 0; k < L.x.length; k++) {
+      const q = Math.floor(L.x[k] / R) * 65536 + Math.floor(L.y[k] / R);
+      (b.get(q) || b.set(q, []).get(q)).push(L, k);
+      const i = grid.cellAt(L.x[k], L.y[k]);
+      if (i >= 0) { shore[i] = 1; for (let d = 0; d < 6; d++) { const j = grid.neighbour(i, d); if (j >= 0) shore[j] = 1; } }
+    }
+    G.near = b; G.shore = shore;
+  }
+  if (!G.shore[c]) return !w.water[c];
+  const bx = Math.floor(x / R), by = Math.floor(y / R);
+  let bd = (1.5 * R) ** 2, bl = null, bk = 0;
+  for (let i = bx - 1; i <= bx + 1; i++) for (let j = by - 1; j <= by + 1; j++) {
+    const a = G.near.get(i * 65536 + j);
+    if (a) for (let q = 0; q < a.length; q += 2) {
+      const L = a[q], k = a[q + 1], d = (L.x[k] - x) ** 2 + (L.y[k] - y) ** 2;
+      if (d < bd) { bd = d; bl = L; bk = k; }
+    }
+  }
+  if (bl) return (x - bl.x[bk]) * bl.nx[bk] + (y - bl.y[bk]) * bl.ny[bk] <= 0;
+  return !w.water[c];
+}
+
 /** The surf's wash along the smoothed SEA shore (not lakes, not the grid edge, not calm mangrove or mud shores), for
  *  the animated surf (ext/motion, ext/land): each unbroken stretch of shore cut into overlapping runs of 14–28
  *  smoothed points (~8–17 km) in alternating phase groups, so the wash follows the coast without gaps or ruled arcs

@@ -1,0 +1,139 @@
+// The 2D probe (dev only; the deploy drops web/dev/): samples what the atlas draws and hands it to the world's
+// invariants in web/js/core/rules.js (the same rules the 3D probe calls). Loaded into a running atlas page:
+//   const P = await import("./dev/probe2d.js"); await P.check({x, y, s, ms})
+// puts the camera there (map units, css px per unit), records every figure drawn through the 2.5D seam for `ms`
+// (twofive/hook.js setProbe: people, vehicles, boats, animals of every layer) and the static terrain stamps of one
+// re-render (dev/sweep.js), and returns
+//   offRoad   land vehicles (catalog domain "vehicle") farther from every road drawn at this zoom than its half width
+//             + 2 css px: the hex roads of the classes the road layer draws (render/art/improvements.js), outside the
+//             veiled middle of a role-play square, and that square's OpenStreetMap streets from the street zoom
+//   overSea   land-based figures (vehicles, people, land animals) and terrain stamps whose ground point is over the sea
+//             (render/art/water.js landAt: the smoothed shore and the islets' real outlines)
+//   mix       the road vehicles drawn, by catalog id
+//   blurred   baked figures (the 2.5D layer's sprites) drawn more than 1.7× their cell's resolution (a blurred block)
+const A = globalThis.__app;
+const imp = (p) => import(new URL(`js/${p}`, document.baseURI));
+const [H, Rl, G, IMP, WT, MD, WI, RD, U] = await Promise.all(["ext/twofive/hook.js", "core/rules.js", "ext/street/geom.js",
+  "render/art/improvements.js", "render/art/water.js", "ext/twofive/models.js", "ext/world/index.js", "core/roads.js", "core/util.js"].map(imp));
+const raf = () => new Promise((r) => requestAnimationFrame(r));
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+let cat = null, blurred = 0; // blurred: baked figures drawn blown up (figures()) // model asset → catalog archetype (vehicle, vessel, person, animal)
+async function catalog() {
+  if (cat) return cat;
+  cat = new Map();
+  for (const d of ["vehicle", "vessel", "person", "animal", "flora", "prop", "building", "structure"]) {
+    const j = await fetch(new URL(`data/catalog/${d}.json`, document.baseURI)).then((r) => r.json()).catch(() => null);
+    for (const a of j?.archetypes || []) { const m = a.visual?.model; for (const n of Array.isArray(m) ? m : [m]) if (n && !cat.has(n)) cat.set(n, a); }
+  }
+  return cat;
+}
+
+let hexRoads = null; // per class: [{xy}] the drawn hex-road curves (chainRoads samples the layer's own curves)
+async function roadsAt(Rpx, s) {
+  if (!hexRoads) {
+    const infra = await A.loadData("infrastructure");
+    hexRoads = [0, 1].map((c) => G.chainRoads(A.w.grid, infra.roads, c).map((pl) => ({ xy: Array.from(pl.xy) })));
+  }
+  const on = A.mapArt?.on?.roads !== false, { inter, major } = IMP.roadWidths(Rpx), out = [];
+  if (on && Rpx >= IMP.ROAD_MIN_RPX) for (const r of hexRoads[0]) out.push({ ...r, hw: inter / 2 / s });
+  if (on && Rpx >= IMP.MAJOR_MIN_RPX) for (const r of hexRoads[1]) out.push({ ...r, hw: major / 2 / s });
+  return out;
+}
+function streetsOf(sc) {
+  if (sc.state !== 2) return [];
+  if (sc.probeRoads) return sc.probeRoads;
+  const P = WI.toMap(sc.lon, sc.lat), u = (sc.box[2] - sc.box[0]) / (2 * (sc.doc.half_m + 150));
+  return (sc.probeRoads = RD.decodeRoads(sc.doc).edges.map((e) => {
+    const xy = [];
+    for (let k = 0; k < e.pts.length; k += 2) xy.push(...P(e.pts[k], e.pts[k + 1]));
+    return { xy, hw: (([16, 13, 11, 9, 6.5, 5, 3.5, 1.4][e.cls] ?? 6) / 2) * u };
+  }));
+}
+
+/** Figures drawn through the 2.5D seam over `ms`: [{sheet, id, v, x, y, a (archetype or null)}] (map units). */
+async function figures(ms, trace) {
+  const C = await catalog(), out = [];
+  let frameN = 0, go = true; // (t: the frame a figure was drawn in)
+  const tick = () => { frameN++; if (go) requestAnimationFrame(tick); };
+  H.setProbe((sheet, ctx, id, v, dx, dy, x, y) => {
+    const T = ctx.getTransform(), cam = A.cam, dpr = ctx.canvas.width / cam.w; // (ctx space → map units)
+    const px = (T.a * x + T.c * y + T.e) / dpr, py = (T.b * x + T.d * y + T.f) / dpr;
+    const [wx, wy] = cam.toWorld(px, py), m = MD.modelFor(sheet, id, v);
+    const src = trace ? (new Error().stack.split("\n").slice(2).map((l) => { const m = l.match(/at (?:Object\.)?([\w$.]+) .*ext\/([a-z0-9]+\/[a-z0-9-]+)\.js/); return m && `${m[2]}:${m[1]}`; })
+      .filter((f) => f && !/twofive\/hook|street\/atlas|people\/index:(qp|flush)/.test(f)).slice(0, 2).join("<") || "?") : undefined;
+    out.push({ sheet, id, x: wx, y: wy, a: (m && C.get(m.asset)) || null, src, t: frameN });
+  });
+  // (baked figures: device px per cell px of every 9-argument drawImage from a big composite sheet, the 2.5D layer's
+  // baked atlas; past ~1.7 a cell reads as a blurred block)
+  const Pr = CanvasRenderingContext2D.prototype, di = Pr.drawImage;
+  blurred = 0;
+  Pr.drawImage = function (img, ...a) {
+    if (a.length === 8 && img?.dataset?.composite && img.width > 512 && this.canvas?.id === "map") { const T = this.getTransform(); if ((a[6] * Math.hypot(T.a, T.b)) / a[2] > 1.7) blurred++; }
+    return di.call(this, img, ...a);
+  };
+  requestAnimationFrame(tick);
+  await sleep(ms);
+  Pr.drawImage = di;
+  go = false;
+  H.setProbe(null);
+  return out;
+}
+
+export async function check({ x, y, s, ms = 1200, glyphs = true, trace = false }) {
+  const cam = A.cam;
+  cam.stop?.();
+  cam.scale = cam.clampScale ? cam.clampScale(s) : s;
+  cam.x = x; cam.y = y;
+  cam.clamp?.();
+  A.requestDraw();
+  for (let k = 0; k < 20; k++) await raf();
+  await sleep(1500);
+  const Rpx = A.w.grid.R * cam.scale, w = A.w, land = (px, py) => WT.landAt(w, px, py);
+  const F = await figures(ms, trace);
+  // roads drawn at this zoom: the hex roads (not where a square's veil covers them) and the square's streets
+  const hex = await roadsAt(Rpx, cam.scale), S = A.streets, va = WI.veilAlpha(Rpx);
+  const scs = S ? [...S.scenes.values()].filter((sc) => Rpx >= 110 && sc.state === 2) : [];
+  const veiled = (px, py) => scs.some((sc) => va * S.edgeFade(sc, px, py) > 0.5);
+  const streets = scs.flatMap(streetsOf), tol = 2 / cam.scale;
+  const veh = F.filter((f) => f.a?.domain === "vehicle");
+  const open = veh.filter((f) => !veiled(f.x, f.y)), inSq = veh.filter((f) => veiled(f.x, f.y));
+  const offRoad = [...Rl.offRoad(open, [...hex, ...streets], tol), ...Rl.offRoad(inSq, streets, tol)];
+  // land-based: every catalog kind but vessels, water and air animals and the ones whose lanes are water or air
+  const landBased = F.filter((f) => f.a && f.a.domain !== "vessel" && !(f.a.domain === "animal" && f.a.class !== "land" && !/buffalo|cow|pig|goat|horse|dog|chicken/.test(f.a.id))
+    && !(f.a.motion?.lanes || []).every((l) => l === "river" || l === "sea" || l === "air") && f.sheet !== "w");
+  const infra = await A.loadData("infrastructure"), road = IMP.roadGround(w, infra?.bridges); // (a vehicle on a real bridge is not at sea)
+  const nearF = (px, py) => { for (let k = 0; k <= 8; k++) { const r = k ? 3 / cam.scale : 0, a = k * 0.785; if (land(px + r * Math.cos(a), py + r * Math.sin(a))) return true; } return false; };
+  const sea = Rl.overSea(landBased, (px, py) => nearF(px, py) || road(px, py)); // (3 css px: a figure's ground point is its own)
+  const boats = Rl.overSea(F.filter((f) => f.a?.domain === "vessel"), (px, py) => !land(px, py));
+  let stamps = [];
+  if (glyphs) { // the terrain stamps of one re-render (dev/sweep.js), at their ground point
+    const SW = await import(new URL("dev/sweep.js", document.baseURI));
+    const fr = await SW.frame({ x, y, s, keepRecs: true });
+    stamps = (fr.sprites || []).filter((q) => /^step:40:/.test(q.l) && !/:(pond|marsh|ice|cracks|coffee|meadow|pasture|suburbGround)$/.test(q.l))
+      .map((q) => { const [wx, wy] = cam.toWorld((q.b[0] + q.b[2]) / 2, q.b[1] + (/:suburbBuild$/.test(q.l) ? 0.5 : 0.84) * (q.b[3] - q.b[1])); return { l: q.l, x: wx, y: wy, e: Math.max(4, 0.2 * (q.b[2] - q.b[0])) / cam.scale }; }); // (blocks: drawn to fit their patch)
+  }
+  // (a stamp's ground point is estimated from its box, and art is not centred in it: within 4 css px or a fifth of its
+  // width of land counts as land)
+  const seaStamps = stamps.filter((p) => Rl.overSea([p], (px, py) => { for (let k = 0; k <= 8; k++) { const r = k ? p.e : 0, a = k * 0.785; if (land(px + r * Math.cos(a), py + r * Math.sin(a))) return true; } return false; }).length);
+  const mix = {};
+  for (const f of veh) mix[f.a.id] = (mix[f.a.id] || 0) + 1;
+  // the mix against the catalog's national shares (kinds with no share are "unexpected"), and the headways along each
+  // drawn hex road (one frame: each vehicle at its arc length on the nearest road; cv ≈ 0 is a conveyor)
+  const shares = {};
+  for (const a of (await catalog()).values()) if (a.domain === "vehicle" && a.share > 0) shares[a.id] = a.share;
+  const fit = Rl.mixFit(mix, shares);
+  const one = veh.filter((f) => f.t === veh[0]?.t), along = new Map();
+  for (const f of one) {
+    let best = Infinity, bi = -1, bs = 0;
+    hex.forEach((r, i) => { let acc = 0; for (let k = 0; k + 3 < r.xy.length; k += 2) { const ax = r.xy[k], ay = r.xy[k + 1], dx = r.xy[k + 2] - ax, dy = r.xy[k + 3] - ay, L = Math.hypot(dx, dy) || 1e-9, u = Math.max(0, Math.min(1, ((f.x - ax) * dx + (f.y - ay) * dy) / (L * L))), d = Math.hypot(f.x - ax - u * dx, f.y - ay - u * dy); if (d < best) { best = d; bi = i; bs = acc + u * L; } acc += L; } });
+    if (bi >= 0 && best < 3 / cam.scale + 1) (along.get(bi) || along.set(bi, []).get(bi)).push(bs);
+  }
+  const cvs = [];
+  for (const l of along.values()) { if (l.length < 6) continue; l.sort((a, b) => a - b); const sp = Rl.spacing(l.slice(1).map((v, i) => v - l[i])); cvs.push(sp.cv); }
+  const cv = cvs.length ? cvs.reduce((a, b) => a + b, 0) / cvs.length : null;
+  const brief = (l) => l.slice(0, 8).map((f) => ({ id: f.a?.id ?? f.l ?? f.id, ...(f.src ? { src: f.src } : {}), x: +f.x.toFixed(1), y: +f.y.toFixed(1), ...(f.d != null ? { d: +(f.d * cam.scale).toFixed(1) } : {}) }));
+  return { Rpx: +Rpx.toFixed(1), figures: F.length, vehicles: veh.length, offRoad: offRoad.length, offRoadAt: brief(offRoad),
+    blurred, overSea: sea.length, overSeaAt: brief(sea), boatsOnLand: boats.length, stamps: stamps.length, stampsOverSea: seaStamps.length,
+    stampsOverSeaAt: brief(seaStamps), mix, kinds: Object.keys(mix).length, kl: +fit.kl.toFixed(3), unexpected: fit.unexpected, headwayCv: cv && +cv.toFixed(2), ...(trace ? { bySrc: [...offRoad, ...sea].reduce((o, f) => ((o[`${f.src} ${f.d != null ? 'off' : 'sea'}`] = (o[`${f.src} ${f.d != null ? 'off' : 'sea'}`] || 0) + 1), o), {}) } : {}) };
+}

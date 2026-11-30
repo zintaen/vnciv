@@ -18,6 +18,7 @@
 import { t } from "../../i18n.js";
 import { esc } from "../../format.js";
 import { chainRoads, polyline, atLen, P, hash2, ramp } from "../street/geom.js";
+import { roadGround } from "../../render/art/improvements.js";
 import { sunState, elevationAt, mapToLonLat } from "../daynight/sun.js";
 import { vnHour, rhythm, tierOf, chaikin, laneRoom, coastalShips, shipAt, bargeAt, fishPath, fishAt } from "./model.js";
 import { FAR, farAmount, glowSprite, phase, rings } from "./pulse.js";
@@ -25,7 +26,7 @@ import { atlasReady, drawSprite } from "../street/atlas.js";
 import { freshDoc, weatherAt as wxAt, freshWeather, WINDY_KMH } from "../../core/clock.js";
 
 const MAX = 400; // hoverable sprites remembered per frame
-const ROAD_FADE_RPX = [16, 30]; // national-road lights fade (street life's motorbikes take over) between these hex radii
+const ROAD_FADE_RPX = [18, 30]; // the road lights fade out (street life's vehicles take over) between these hex radii
 const SPRITE_RPX = 8; // from here the craft are the rendered sprites (street/atlas.js) once loaded
 // their atlas kinds, in the order of SHIP_KINDS, BARGE_KINDS, BOAT_KINDS
 const SPR_SHIP = ["container_ship", "tanker", "bulk"], SPR_BARGE = ["barge", "sandbarge", "ghe"], SPR_BOAT = ["trawler", "ghe", "motorboat"];
@@ -155,7 +156,16 @@ export function install(app) {
   const remember = (x, y, r, o) => { if (nHit < MAX) { hx[nHit] = x; hy[nHit] = y; hr[nHit] = r; who[nHit] = o; nHit++; } };
 
   // --- roads ---------------------------------------------------------------------------------------------------------
-  let infraRoads = null, nlVals = null, yearOf = null, roadYear = undefined;
+  let infraRoads = null, nlVals = null, yearOf = null, roadYear = undefined, ground = null;
+  // a chain into path p, lifted off where the road layer cuts its line (improvements.js roadGround: open water off a bridge)
+  function trace(p, pl) {
+    let pen = false;
+    for (let i = 0; i < pl.n; i++) {
+      const x = pl.xy[2 * i], y = pl.xy[2 * i + 1];
+      if (!ground(x, y)) { pen = false; continue; }
+      if (pen) p.lineTo(x, y); else { p.moveTo(x, y); pen = true; }
+    }
+  }
   function buildRoads(year) {
     roadYear = year;
     const links = year == null || !yearOf ? infraRoads
@@ -170,8 +180,7 @@ export function install(app) {
           if (v != null) { sum += v; k++; }
         }
         const p = new Path2D();
-        p.moveTo(pl.xy[0], pl.xy[1]);
-        for (let i = 1; i < pl.n; i++) p.lineTo(pl.xy[2 * i], pl.xy[2 * i + 1]);
+        trace(p, pl);
         chains.push({ cls, tier: tierOf(k ? sum / k : 0), path: p, x0: pl.x0, y0: pl.y0, x1: pl.x1, y1: pl.y1 });
       }
     }
@@ -180,8 +189,7 @@ export function install(app) {
     for (const c of chains) if (c.cls === 0) corridor.addPath(c.path);
     for (const pl of chainRoads(grid, links.filter((l) => l[3] === "QL.1"), 1)) {
       if (pl.n < 2) continue;
-      corridor.moveTo(pl.xy[0], pl.xy[1]);
-      for (let i = 1; i < pl.n; i++) corridor.lineTo(pl.xy[2 * i], pl.xy[2 * i + 1]);
+      trace(corridor, pl);
     }
     // buckets (class × tier): one combined path each for the wide views, the chain list for culling up close
     const buckets = [];
@@ -197,6 +205,7 @@ export function install(app) {
 
   function build(flows, infra, nl, lr) {
     infraRoads = infra?.roads || [];
+    ground = roadGround(app.w, infra?.bridges);
     nlVals = nl?.values || null;
     if (lr?.links) {
       yearOf = new Map();
@@ -295,7 +304,8 @@ export function install(app) {
     ctx.lineCap = "round";
     const z = Math.min(2.4, Math.max(1, Math.sqrt(Rpx / 2.5)));
     const cull = Rpx >= 8, pad = 20 / s;
-    const natFade = Rpx <= ROAD_FADE_RPX[0] ? 1 : Math.max(0.3, 1 - (Rpx - ROAD_FADE_RPX[0]) / (ROAD_FADE_RPX[1] - ROAD_FADE_RPX[0]));
+    // the lights give way to street life's vehicles (ext/street: from hex radius 20 on both road classes) up close
+    const lightFade = 1 - ramp(Rpx, ROAD_FADE_RPX[0], ROAD_FADE_RPX[1]);
     const slow = f.lowPower ? 2 : 1;
     const stroke = (b, c = ctx) => {
       if (!cull) return c.stroke(b.all);
@@ -371,12 +381,12 @@ export function install(app) {
       ctx.setLineDash([]);
       ctx.globalCompositeOperation = "source-over";
     }
-    // colours: light specks over the terrain by day, coloured cars on the drawn road up close, head- and tail lights at night
-    const cars = !nt && Rpx >= 10;
-    const fc = nt ? "#fff3c0" : cars ? "#2f5f9a" : "#ffffff", bc = nt ? "#ff5a3c" : cars ? "#b8433a" : "#ffb83d";
+    // light specks by day (not cars: the vehicles are street life's, of every kind, up close), head- and tail lights at night
+    if (lightFade <= 0) { ctx.setLineDash([]); return; }
+    const fc = nt ? "#fff3c0" : "#ffffff", bc = nt ? "#ff5a3c" : "#ffb83d";
     if (nt) ctx.globalCompositeOperation = "lighter";
     for (const b of model.roads.buckets) {
-      const exp = b.cls === 0, a = exp ? 1 : natFade;
+      const exp = b.cls === 0, a = lightFade;
       const dash = (exp ? 3.6 : 2.6) * Math.min(z, 1.6), gap = Math.min(90, ((b.tier === 2 ? 9 : b.tier === 1 ? 16 : 30) * (exp ? 1 : 1.5) * z * slow) / rush);
       const per = (dash + gap) / s;
       ctx.setLineDash([dash / s, gap / s]);

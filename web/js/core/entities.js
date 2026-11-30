@@ -6,12 +6,13 @@
 //   loadDomain(domain)           the divassets archetype file data/catalog/<domain>.json, on first need (missing = none)
 //   useCatalog({activities, spawn, archetypes})   the same, synchronously (node tests, a host that has the docs)
 //   ACTS, ACT                    the activities, flattened for core/life (filled in place: imports stay live)
-//   query(domain, ctx) → [{id, w}]               archetypes that suit ctx {place, region, month, h, day, mood}, weighted
+//   query(domain, ctx) → [{id, w}]               archetypes that suit ctx {place, region, month, h, day, mood, landcover, lane}, weighted
 //   pick(domain, ctx, r) → id | null             one of them by a stable draw r (0..1): seedOf(place, time slot, …)
 //   visualOf(id) → {model, sprite} | null        the archetype's visual (catalog first, then spawn.json's interim stubs)
 // Spawn rules: spawn.json rows {domain, id, regions, places, months, hours [from, to), when, w}; an archetype of the
 // catalog with no row spawns by its own habitat (regions, near) and time (hours [[start, end, weight]], months).
 import { hashStr } from "./util.js";
+import { onLane } from "./rules.js";
 
 export const ACTS = [], ACT = {};
 // the catalog's regions (vehmix.json's six, VHLSS) → core/life's (north mountains central south highlands mekong coast islands)
@@ -77,12 +78,13 @@ export function visualOf(id) {
 }
 
 /** Archetypes of a domain that suit ctx {place (kind), region, month, h, day (core/life dayOf), mood (moodOf), prefixes,
- *  landcover, stage (rice stage), elev (m)}: [{id, w}]. */
-export function query(domain, { place = null, region = null, month = 0, h = 12, day = null, mood = null, prefixes = null, landcover = null, stage = null, elev = null } = {}) {
+ *  landcover, lane (core/rules.js onLane), stage (rice stage), elev (m)}: [{id, w}]. */
+export function query(domain, { place = null, region = null, month = 0, h = 12, day = null, mood = null, prefixes = null, landcover = null, lane = null, stage = null, elev = null } = {}) {
   const out = [], flood = FLOOD && region === FLOOD.region && FLOOD.months.includes(month) ? FLOOD[domain] ?? 1 : 1;
   for (const k of ROWS.values()) {
     if (k.domain !== domain || (prefixes && !prefixes.some((p) => k.id === p || k.id.startsWith(`${p}.`))) || (k.regions && region && !k.regions.includes(region)) || (k.explicit && k.places && place && !k.places.includes(place))) continue;
     if (k.months && month && !k.months.includes(month)) continue;
+    if (lane && !onLane(ARCH.get(k.id), lane)) continue; // (core/rules.js: no motorbike on an expressway)
     if (landcover && k.lc?.length && !k.lc.includes(landcover)) continue; // (the catalog's habitat.landcover: no pigs in a city centre)
     if (stage && k.stages && !k.stages.includes(stage)) continue; // (a paddy patch of another rice stage, core/clock.js riceStage)
     if (elev != null && k.elev && (elev < k.elev[0] || elev > k.elev[1])) continue; // (habitat.elevation_m: tea and coffee on hills)

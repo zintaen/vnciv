@@ -879,7 +879,7 @@ export function isAnimating(state) {
   return selAnim.key !== state.selectedState || performance.now() - selAnim.t0 < SELECT_ANIM_MS;
 }
 
-// Selected state (dim the rest, one still glowing outline, a one-off sweep) and the selected city's ring.
+// Selected state (dim the rest, one glowing outline with light flowing along it, a one-off sweep) and the selected city's ring.
 // ctx is in world transform. `now` (ms) drives the animation; it defaults to performance.now().
 export function drawOverlay(ctx, cam, w, state, now = performance.now()) {
   const { grid } = w;
@@ -888,7 +888,7 @@ export function drawOverlay(ctx, cam, w, state, now = performance.now()) {
   // now === 0 (share images) draws the still frame and leaves the live animation's clock alone.
   if (now && selAnim.key !== state.selectedState) selAnim = { key: state.selectedState, t0: now };
   const t = now && !reducedMotion.matches && si >= 0 ? Math.min(SELECT_ANIM_MS, Math.max(0, now - selAnim.t0)) : -1;
-  if (si >= 0) drawSelectedState(ctx, cam, w, si, t);
+  if (si >= 0) drawSelectedState(ctx, cam, w, si, t, now && !reducedMotion.matches ? now : -1);
   if (state.selectedCity && state.selectedCity.cell != null) {
     const i = state.selectedCity.cell;
     ctx.beginPath(); // a ring, not the hex (phase K: no hex look)
@@ -915,8 +915,9 @@ function mainLoopBox(loops) {
 }
 
 let dimPath = null, dimFor = -1, dimWorld = null;
-// t: ms into the selection animation (it rests at SELECT_ANIM_MS), or -1 for the still frame.
-function drawSelectedState(ctx, cam, w, si, t) {
+// t: ms into the selection animation (it rests at SELECT_ANIM_MS), or -1 for the still frame; flow: the clock (ms) of
+// the light flowing along the outline, or -1 (Effects off, reduced motion, a share image: the still outline).
+function drawSelectedState(ctx, cam, w, si, t, flow = -1) {
   const s = cam.scale;
   const o = stateOutline(w, si);
   // Everything outside the state, as one even-odd path: a big rectangle with the state's loops cut out.
@@ -942,6 +943,14 @@ function drawSelectedState(ctx, cam, w, si, t) {
   ctx.strokeStyle = "#ffe7a3";
   ctx.lineWidth = 2 / s;
   ctx.stroke(o.path);
+  if (flow >= 0) { // the focus is alive: bright dashes flow along the outline, clockwise, ~24 css px a second (main.js caps the frames)
+    ctx.setLineDash([10 / s, 14 / s]);
+    ctx.lineDashOffset = -((flow / 1000) * 24) / s;
+    ctx.strokeStyle = "rgba(255,252,236,.9)";
+    ctx.lineWidth = 2 / s;
+    ctx.stroke(o.path);
+    ctx.setLineDash([]);
+  }
   if (t >= 0 && t < SELECT_ANIM_MS && typeof ctx.createConicGradient === "function") {
     // The sweep: a 60° glint whose head turns once clockwise around the box centre, fading in and out at the ends.
     const p = t / SELECT_ANIM_MS, b = (o.mainBox ??= mainLoopBox(o.loops));

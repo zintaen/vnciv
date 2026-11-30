@@ -48,7 +48,7 @@ SPEC = [
      "cities"}, set()),
     ("districts.cities{}.districts[]", lambda: [d for c in load("districts")["cities"].values() for d in c["districts"]],
      {"id", "lq", "via", "strength", "text"}, {"value"}),
-    ("infrastructure", lambda: [load("infrastructure")], V | {"vintage", "sources", "rules", "road_classes",
+    ("infrastructure", lambda: [load("infrastructure")], V | {"vintage", "sources", "rules", "bridges", "road_classes",
      "port_classes", "rail_tiers", "hubs", "roads", "rail", "ports", "seaports_unplaced", "airports"}, set()),
     ("infrastructure.ports[]", lambda: load("infrastructure")["ports"], {"id", "name", "seaport", "class", "main",
      "type", "rank", "tons", "domestic", "foreign", "imports", "exports", "year", "x", "y", "cell", "county", "cbsa",

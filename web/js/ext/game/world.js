@@ -146,8 +146,8 @@ export async function buildWorld(C, opts) {
   const sky = new Color("#cfe0ea");
   scene.background = sky;
   // desktop sees past the scene to the G4 country terrain around it (hills, rice, forest) before the haze closes in
-  const FAR = phone ? 950 : 4200;
-  scene.fog = new Fog(sky, phone ? 70 : 40, phone ? FAR : 3000); // (the haze of a Vietnamese city: about a third gone at 1 km)
+  const FAR = phone ? 950 : 3000; // (the haze closes at 3 km: past it the country's trees and houses were 1.2 M triangles of sky colour)
+  scene.fog = new Fog(sky, phone ? 70 : 40, FAR); // (the haze of a Vietnamese city: about a third gone at 1 km)
   const camera = new PerspectiveCamera(50, 1, 0.5, FAR + 150); // nothing past the haze is drawn
   camera.layers.enableAll(); // 0 the scene, 1 the labels (the post chain draws them last)
   const hemi = new HemisphereLight("#dfeaff", "#b49a78", 1.2);
@@ -795,7 +795,7 @@ export async function buildWorld(C, opts) {
   }
   // G1.5 kit LOD: pools of instances refilled every frame, the kit's model near the player, the procedural one farther
   // (riders and walkers are ~1.3k triangles in the kit: a distance cut keeps phones in budget)
-  const pl = [start.x, start.y], NEAR_V = phone ? 70 : 150, NEAR_W = phone ? 45 : 90;
+  const pl = [start.x, start.y], NEAR_V = phone ? 55 : 70, NEAR_W = phone ? 40 : 55; // (the kit models are 1.3–4.6 k triangles: beyond these a vehicle is a few dozen pixels, the light shape does; 150 m of kit traffic was ~0.7 M triangles and a third of the desktop frame)
   function pool(g, mat, cap) {
     const m = instanced(g, mat, cap);
     m.instanceMatrix.setUsage(DynamicDrawUsage); scene.add(m); // (frustum-culled by the camera and the shadow pass: done() refits its sphere)
@@ -981,7 +981,7 @@ export async function buildWorld(C, opts) {
    * them in where they belong; until then the procedural shapes stand in. Safe to call again. */
   function kitLife() {
     if (disposed) return;
-    for (const k of vmesh) if (!k.near) { const a = getAsset(`veh_${k.id}`); if (a) k.near = pool(a.geometry, a.material, Math.min(k.list.length, phone ? 18 : 64)); }
+    for (const k of vmesh) if (!k.near) { const a = getAsset(`veh_${k.id}`); if (a) k.near = pool(a.geometry, a.material, Math.min(k.list.length, phone ? 14 : 28)); }
     for (const n of WK) if (!wpool.has(n)) { const a = getAsset(n); if (a) wpool.set(n, pool(a.geometry, a.material, phone ? 10 : 32)); }
     for (const tt of treeTiles) {
       const a = !tt.near && needLevel(TREEK[tt.k], 1) && (getAsset(`${TREEK[tt.k]}@1`) || getAsset(TREEK[tt.k])); // (LOD1: these tiles reach ~240 m, past LOD0's band; fetched for them, kitLife runs again when it lands)
@@ -1009,7 +1009,7 @@ export async function buildWorld(C, opts) {
   const tpools = new Map(); // VEH index → {far, near}
   const tpool = (k) => {
     let p = tpools.get(k);
-    if (!p) { const id = VEH[k].id, a = getAsset(`veh_${id}`); p = { far: pool(vehicleGeo(id), vmat, phone ? 60 : 160), near: a ? pool(a.geometry, a.material, phone ? 24 : 60) : null }; tpools.set(k, p); }
+    if (!p) { const id = VEH[k].id, a = getAsset(`veh_${id}`); p = { far: pool(vehicleGeo(id), vmat, phone ? 60 : 160), near: a ? pool(a.geometry, a.material, phone ? 16 : 32) : null }; tpools.set(k, p); }
     return p;
   };
   const tpaint = (a) => { const c = VEH[a.kind].cls, id = VEH[a.kind].id; return [hex3(c === "car" ? (id === "taxi" ? "#f4f1e8" : CAR_PAINT[a.id % CAR_PAINT.length]) : c === "big" ? (id === "bus" ? "#2f7f8f" : "#f4f1e8") : BIKE_PAINT[a.id % BIKE_PAINT.length]), hex3(SHIRT[(a.id * 3) % SHIRT.length])]; };
@@ -1313,7 +1313,11 @@ export async function buildWorld(C, opts) {
       for (const o of lodObjs) lodUpdate(o, camera, lodCfg);
       if (lms.length) lmLod(lodCfg);
     }
+    // the shadow map every second frame (15 Hz at the loop's 30): the sun does not move and the map keeps its own
+    // matrices, so a stale one only lags a moving car's shadow by a frame; the shadow pass is about a third of the frame
+    if (!gpu) { renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = (shN++ & 1) === 0; }
     if (chain) chain.render(scene, camera, focus); else renderer.render(scene, camera); }
+  let shN = 0;
   /** Every geometry of the scene's own (geo(): building tiles, streets, water…) to the GPU now, in a one-pixel draw
    *  with a camera over the whole square: their CPU arrays go as they upload (world/materials.js geo), tens of MB on a
    *  big scene that the phone's heap otherwise holds until the camera has seen every tile. */

@@ -156,9 +156,15 @@ export function createStream(world, o) {
     const put = (geo0, src, at, f, grey = false) => {
       const cnt = at.length; if (!cnt) return;
       const m = new MeshLambertMaterial(grey ? { color: "#a3a19c", transparent: true, opacity: 0 } : { vertexColors: true, transparent: true, opacity: 0 }); mats.push(m);
-      const im = new InstancedMesh(geo0, m, cnt);
-      for (let i = 0; i < cnt; i++) { f(src, at[i]); im.setMatrixAt(i, tM); }
-      im.computeBoundingSphere(); g.add(im);
+      // (in 1.6 km cells, each its own mesh: the camera's frustum and far plane cull them; one mesh per 6.4 km tile was
+      // drawn whole, past the haze too: ~1 M triangles of a desktop frame)
+      const cells = new Map();
+      for (const j of at) { const c = `${Math.floor(src[j] / 1600)},${Math.floor(src[j + 1] / 1600)}`; (cells.get(c) || cells.set(c, []).get(c)).push(j); }
+      for (const list of cells.values()) {
+        const im = new InstancedMesh(geo0, m, list.length);
+        for (let i = 0; i < list.length; i++) { f(src, list[i]); im.setMatrixAt(i, tM); }
+        im.computeBoundingSphere(); g.add(im);
+      }
     };
     put(treeG, b.trees, pick(b.trees), (a, j) => tM.compose(tP.set(a[j], a[j + 2], -a[j + 1]), tQ.setFromAxisAngle(UP, j), tS.setScalar(a[j + 3])));
     put(houseG, b.houses, pick(b.houses), (a, j) => tM.compose(tP.set(a[j], a[j + 2], -a[j + 1]), tQ.setFromAxisAngle(UP, -a[j + 4]), tS.set(Math.min(a[j + 3], 14), 4 + (j % 3) * 2, Math.min(a[j + 3], 14) * 0.8)), !!t.meta?.occupier_built); // (Hoàng Sa: built under the occupation, plain grey)

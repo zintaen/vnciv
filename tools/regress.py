@@ -279,7 +279,8 @@ CHECKS = [
                                                   ("trackpad", "the cached map's icons and upright art", "", (1440, 900), False, [3, 10], 50)]],
     # a Mac trackpad pinch (ctrlKey wheel events at ~60 Hz): every kind of figure stays drawn through it, as many as the
     # same view shows at rest (owner 2026-11-30: the buffalo vanished while pinching and came back on release; core/rules.js
-    # countKept by catalog domain), and sizes stay continuous
+    # countKept by catalog domain), and sizes stay continuous; the gesture and its views at rest under one held clock
+    # (probe2d.js zoomCheck: else platoons driving in and out of view meanwhile read as vehicles lost, 1 run in 3)
     dict(name="rules 2D: figures stay drawn through a Mac trackpad pinch (no buffalo vanishing until release)",
          steps=[("js", "import('./dev/probe2d.js').then(async (m) => { const R = []; for (const [x, y, s] of [[4250, 1700, 2.6], [4131, 1511, 3]]) R.push(await m.zoomCheck({ x, y, s, how: 'macpinch' })); window.__MP = R; })"),
                 ("until", "!!window.__MP", 180000)],

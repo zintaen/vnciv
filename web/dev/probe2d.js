@@ -179,12 +179,18 @@ export async function zoomCheck({ x, y, s, how = "wheel", ms = 2500 }) {
   const tick = () => { if (cur) { cur.ph = phase; frames.push(cur); } cur = null; if (go) requestAnimationFrame(tick); };
   requestAnimationFrame(tick);
   await sleep(600);
+  // macpinch (countKept): one fixed clock for the gesture and the views at rest it is held against (the movers' own
+  // clocks read performance.now, the hour and the 2.5D square's sim Date.now): the figures in view then differ only by
+  // the zoom, not by where the platoons drove meanwhile; one wheel event per frame (a fixed frame count)
+  const clk = { pn: performance.now, dn: Date.now };
+  if (how === "macpinch") { const T = performance.now(), D = Date.now(); performance.now = () => T; Date.now = () => D; }
+  const frame = () => new Promise((res) => requestAnimationFrame(() => res()));
   phase = 1;
   const r = cv.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
   if (how === "wheel") {
     for (let k = 0; k < 3; k++) { cv.dispatchEvent(new WheelEvent("wheel", { deltaY: -60, clientX: cx, clientY: cy, bubbles: true, cancelable: true })); await sleep(40); }
-  } else if (how === "macpinch") { // a Mac trackpad pinch: ctrlKey wheel events, small deltas at ~60 Hz for a second
-    for (let k = 0; k < 60; k++) { cv.dispatchEvent(new WheelEvent("wheel", { deltaY: -3, ctrlKey: true, deltaMode: 0, clientX: cx, clientY: cy, bubbles: true, cancelable: true })); await sleep(16); }
+  } else if (how === "macpinch") { // a Mac trackpad pinch: ctrlKey wheel events, small deltas, one per frame for 60 frames
+    for (let k = 0; k < 60; k++) { cv.dispatchEvent(new WheelEvent("wheel", { deltaY: -3, ctrlKey: true, deltaMode: 0, clientX: cx, clientY: cy, bubbles: true, cancelable: true })); await frame(); }
   } else if (how === "trackpad") { // a Mac trackpad: many small deltas, then momentum dying out, then stop
     for (let k = 0; k < 24; k++) { cv.dispatchEvent(new WheelEvent("wheel", { deltaY: -4 - (k % 3), deltaMode: 0, clientX: cx, clientY: cy, bubbles: true, cancelable: true })); await sleep(16); }
     for (let d = 6; d > 0.3; d *= 0.86) { cv.dispatchEvent(new WheelEvent("wheel", { deltaY: -d, deltaMode: 0, clientX: cx, clientY: cy, bubbles: true, cancelable: true })); await sleep(16); }
@@ -218,13 +224,14 @@ export async function zoomCheck({ x, y, s, how = "wheel", ms = 2500 }) {
       const got = [];
       let cur2 = null;
       H.setProbe((sh, ctx, id, v) => { if (ctx.canvas === cv) (cur2 ||= []).push({ k: `${sh}:${id}:${v}` }); });
-      for (let j = 0; j < 6; j++) { await new Promise((r) => requestAnimationFrame(() => r())); if (cur2) got.push(tally(cur2)); cur2 = null; }
+      for (let j = 0; j < 6; j++) { A.requestDraw(); await frame(); if (cur2) got.push(tally(cur2)); cur2 = null; } // (asked: a held clock asks for none)
       H.setProbe(null);
       const c = {};
       for (const g of got) for (const [k, n] of Object.entries(g)) c[k] = (c[k] || 0) + n / got.length;
       still.push({ s: cam.scale, c });
     }
   }
+  performance.now = clk.pn; Date.now = clk.dn;
   const kinds = new Set([...during, ...still].flatMap((f) => Object.keys(f.c))), kept = [];
   for (const k of kinds) {
     for (const v of Rl.countKept(during.map((f) => ({ s: f.s, n: f.c[k] || 0 })), still.map((r) => ({ s: r.s, n: r.c[k] || 0 })), 0.2, 3)) kept.push({ kind: k, ...v });

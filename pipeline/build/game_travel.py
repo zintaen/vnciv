@@ -302,6 +302,58 @@ def rail_lines(ways, rels, loc):
 
 
 # --- air ----------------------------------------------------------------------------------------------------------------
+def train_legs(legs, nodes, runs):
+    """Direct train legs: one per origin–destination of the North–South line's services in Vietnam Railways' timetable
+    (ext_transit.dsvn_runs, regular days only) whose ends are two cities without a rail leg between them. A timetable
+    station is the city whose rail station or own name it bears. The path follows the osm_track legs, shortest between
+    consecutive cities the train calls at; km is the timetable's."""
+    from .ext_transit import fold
+    city = {}
+    for n in nodes:
+        for nm in (n.get("rail_station", {}).get("name"), n["name"]):
+            if nm:
+                city.setdefault(fold(nm), n["id"])
+    track = [L for L in legs if L["basis"] == "osm_track"]
+    have = {frozenset((L["a"], L["b"])) for L in track}
+    adj = defaultdict(list)
+    for L in track:
+        adj[L["a"]].append((L["b"], L["km"], L))
+        adj[L["b"]].append((L["a"], L["km"], L))
+    od = defaultdict(lambda: dict(trains=set(), km=None, calls=None))
+    for r in runs:
+        if r["day"] != "2026-12-15":
+            continue
+        a, b = (city.get(fold(r["stops"][i][0])) for i in (0, -1))
+        if a and b and a != b and frozenset((a, b)) not in have:
+            k = tuple(sorted((a, b)))
+            od[k]["trains"].add(r["id"])
+            assert od[k]["km"] in (None, r["stops"][-1][1]), (k, r["id"])
+            od[k]["km"] = r["stops"][-1][1]
+            calls = [c for c in (city.get(fold(s[0])) for s in r["stops"]) if c]
+            calls = [c for i, c in enumerate(calls) if not i or c != calls[i - 1]]
+            od[k]["calls"] = od[k]["calls"] or (calls if calls[0] == k[0] else calls[::-1])
+    out = []
+    for (a, b), v in sorted(od.items()):
+        steps, km = [], 0
+        for u, w in zip(v["calls"], v["calls"][1:]):
+            dist, par = dijkstra(adj, u, {w})
+            steps += walk(par, u, w)
+            km += dist[w]
+        pts, u = [], a
+        for _, v2, L in steps:
+            p = [L["path"][i:i + 2] for i in range(0, len(L["path"]), 2)]
+            pts += (p if L["a"] == u else p[::-1])[1 if pts else 0:]
+            u = v2
+        assert abs(km - v["km"]) <= 0.08 * v["km"], (a, b, km, v["km"])
+        first, last = steps[0][2], steps[-1][2]
+        out.append(dict(id=f"train-{a}-{b}", mode="rail", a=a, b=b, km=v["km"], estimated=False, basis="dsvn_timetable",
+                        via=sorted(v["trains"], key=lambda t: (re.sub(r"\d", "", t), int(re.sub(r"\D", "", t)))),
+                        ends=dict(a=first["ends"]["a" if first["a"] == a else "b"], b=last["ends"]["b" if last["b"] == b else "a"]),
+                        path=[c for q in pts for c in q], sources=["transit_dsvn", "h3_osm_vietnam"],
+                        legs=[L["id"] for _, _, L in steps]))
+    return out
+
+
 def air(cities, ports):
     from ..geo import MapProjection
     from .world import FRAME, MARGIN
@@ -589,10 +641,12 @@ def build(osm=None):
             c["rail_station"] = dict(name=s["name"], osm=s["osm"], km_from_node=s["km_from_node"])
         if ap_of.get(c["id"]):
             c["airport"] = ap_of[c["id"]][0] if len(ap_of[c["id"]]) == 1 else ap_of[c["id"]]
-    # HN → HCM along the rail legs
+    from .ext_transit import dsvn_runs
+    legs += train_legs(legs, allnodes, dsvn_runs())
+    # HN → HCM along the rail legs (the OSM track ones)
     adj = defaultdict(list)
     for L in legs:
-        if L["mode"] == "rail":
+        if L["basis"] == "osm_track":
             adj[L["a"]].append((L["b"], L["km"], L["id"]))
             adj[L["b"]].append((L["a"], L["km"], L["id"]))
     dist, par = dijkstra(adj, "hn", {"hcm"})
@@ -600,6 +654,7 @@ def build(osm=None):
     hn_hcm_path = [u for u, _, _ in walk(par, "hn", "hcm")] + ["hcm"] if hn_hcm is not None else []
     by = lambda m: [L for L in legs if L["mode"] == m]
     stats = dict(legs={m: len(by(m)) for m in ("rail", "air", "road", "ferry")},
+                 train_legs=sum(L["basis"] == "dsvn_timetable" for L in legs),
                  km={m: sum(L["km"] for L in by(m)) for m in ("rail", "air", "road", "ferry")},
                  served={m: len({x for L in by(m) for x in (L["a"], L["b"]) if not x in {p["id"] for p in ports.values()}})
                          for m in ("rail", "air", "road", "ferry")},
@@ -607,7 +662,7 @@ def build(osm=None):
                  hn_hcm_rail_km=hn_hcm, hn_hcm_rail_path=hn_hcm_path, road_pairs=n_pairs,
                  road_unsnapped=unsnapped, airports={k: dict(node=v["node"], how=v["how"], km_to_node=v["km_to_node"])
                                                      for k, v in sorted(aps.items())})
-    srcs = ["h3_osm_vietnam", "game_wd_rail_lines", "wikipedia_air_routes", "wikidata", "ourairports"]
+    srcs = ["h3_osm_vietnam", "game_wd_rail_lines", "transit_dsvn", "wikipedia_air_routes", "wikidata", "ourairports"]
     out = dict(version=1, built=dt.date.today().isoformat(), osm_date=OSM_DATE, sources=srcs, rules=RULES,
                nodes=allnodes, legs=legs, lines=lines, stats=stats)
     stats["build_s"] = round(time.time() - t0, 1)
@@ -640,7 +695,11 @@ RULES = {
             f"length, haversine over the OSM node coordinates, rounded to 1 km. via: the most-travelled way names on "
             f"the path. lines: OSM route=railway or route=train relations named 'Đường sắt …' with at least "
             f"{LINE_ACTIVE:.0%} of their member ways active railway=rail (measured on those ways), with the Wikidata "
-            f"length (P2043, km) of the item linked by P402 or with the same name.",
+            f"length (P2043, km) of the item linked by P402 or with the same name. Direct train legs (basis dsvn_timetable, "
+            f"id train-…): one per origin and terminus of a North–South service in Vietnam Railways' timetable "
+            f"(giotaugiave.dsvn.vn, 15 Dec 2026) whose two stations are cities without a rail leg between them (e.g. Hà "
+            f"Nội – Đà Nẵng, SE17–SE20); km: the timetable's; path: the shortest chain of the track legs (listed in legs); "
+            f"via: the trains.",
     "air": f"Every domestic route of air_routes.json (an airline listed at both airports). Each airport (position: "
            f"infrastructure.json, OurAirports, back-projected from map units) maps to the nearest city of its province "
            f"(infrastructure.json state) within {AIRPORT_KM} km, else to the nearest city anywhere; an airport farther "
@@ -661,7 +720,8 @@ RULES = {
              f"reached by road (no mainland road-network vertex within {ROAD_ISLAND_KM} km of the pier). One leg per "
              f"city and island, the shortest. km: the OSM way length, rounded to 1 km. Hoàng Sa and Trường Sa: no "
              f"public route in the data (the OSM ferries there link islands of the archipelago only).",
-    "distances": "Every km in legs is computed by this builder (estimated true): basis osm_track, osm_road and "
+    "distances": "Every km in legs is computed by this builder (estimated true) except the direct train legs' (basis "
+                 "dsvn_timetable, estimated false: Vietnam Railways' published km): basis osm_track, osm_road and "
                  "osm_ferry are haversine lengths along OSM geometry of 27 Nov 2026, great_circle is the airport-to-"
                  "airport great-circle distance on a sphere of radius 6,371.0088 km. path: the leg's line in atlas map units, "
                  f"Douglas–Peucker simplified to {SIMPLIFY} unit and rounded to 0.1. lines[].official_km is the "

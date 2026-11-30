@@ -835,7 +835,7 @@ def travel_stats(ts9, lines9):
                 near[kind].add((int(px // cellsz), int(py // cellsz)))
     legs = []
     for leg in json.loads((ROOT / "web/data/game/travel.json").read_text())["legs"]:
-        if leg["mode"] not in ("rail", "road"):
+        if leg["mode"] not in ("rail", "road") or leg["basis"] == "dsvn_timetable":  # (train legs: chains of track legs)
             continue
         pts = densify(leg["path"], 0.5)
         S = near[2 if leg["mode"] == "rail" else 1]

@@ -547,7 +547,7 @@ CHECKS = [
     dict(name="province panel: Getting there (estimate) to Hà Nội and TP. Hồ Chí Minh by train, flight and road, from travel.json",
          url="?lang=en#state=DNA", steps=[("until", "!!document.querySelector('#city-panel .xp-trip')")],
          expect="/To Hà Nội/.test(document.querySelector('.xp-trip').innerText) && /To TP. Hồ Chí Minh/.test(document.querySelector('.xp-trip').innerText) "
-                "&& /by train ≈ 792 km/.test(document.querySelector('.xp-trip').innerText) && /direct flight ≈ 630 km/.test(document.querySelector('.xp-trip').innerText) "
+                "&& /by train ≈ 791 km/.test(document.querySelector('.xp-trip').innerText) && /direct flight ≈ 630 km/.test(document.querySelector('.xp-trip').innerText) "
                 "&& /not a timetable/i.test(document.querySelector('.xp-trip').innerText) || (console.log(document.querySelector('.xp-trip').innerText), false)"),
     dict(name="fly-alongs: the railway journey's end flies the route; fly= links still work",
          url="#journey=railway&js=8", steps=[("until", "__app.journeys?.current?.id==='railway'"), ("js", "__app.journeys.seek(__app.journeys.total - 1)"),

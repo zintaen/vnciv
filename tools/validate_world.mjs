@@ -25,6 +25,7 @@ import { furniture, frontProps, stalls, hk, FRONT_R } from "../web/js/ext/game/w
 import { fitScene } from "../web/js/ext/game/world/streets.js";
 import { simChecks, spawnChecks, feetChecker } from "./validate_sim.mjs";
 import { heightAt as terrainAt } from "../web/js/ext/game/logic.js";
+import { noBuildingOverlap, pointChecks, checkAll } from "../web/js/core/rules.js";
 
 const WEB = fileURLToPath(new URL("../web/", import.meta.url));
 const BASE = "http://127.0.0.1:8765/";
@@ -52,22 +53,7 @@ function polysInto(rings, from, grid) {
   return { n, worst: worst.sort((a, b) => b.depth - a.depth).slice(0, 5) };
 }
 /** Pairs of buildings overlapping by more than TOL (a vertex of one that deep inside the other). */
-function overlapPairs(rings) {
-  const g = polyGrid(rings, 2);
-  let n = 0;
-  const worst = [];
-  rings.forEach((A, a) => {
-    const [x0, y0, x1, y1] = g.box[a];
-    g.each(x0, y0, x1, y1, (b) => {
-      if (b <= a) return;
-      const B = rings[b];
-      let depth = 0;
-      for (const [P, Q] of [[A, B], [B, A]]) for (let i = 2; i + 1 < P.length; i += 2) if (inRing(Q, P[i], P[i + 1], 2)) depth = Math.max(depth, ringDist(Q, P[i], P[i + 1], 2));
-      if (depth > TOL) { n++; worst.push({ depth: +depth.toFixed(2), x: Math.round(A[2]), y: Math.round(A[3]) }); }
-    });
-  });
-  return { n, worst: worst.sort((a, b) => b.depth - a.depth).slice(0, 5) };
-}
+const overlapPairs = (rings) => noBuildingOverlap(rings, TOL); // (core/rules.js)
 /** Buildings reaching into water: a vertex more than TOL inside a water polygon (not on an island) or a river. */
 function intoWater(rings, C, sp) {
   const water = polyGrid(C.water || []), land = polyGrid(C.land || []), sea = C.base === "sea";
@@ -89,18 +75,7 @@ function intoWater(rings, C, sp) {
   return { n, worst: worst.sort((a, b) => b.depth - a.depth).slice(0, 5) };
 }
 
-/** Things at points with a radius: on a carriageway (clear < r), in a building, in water. */
-function pointChecks(list, sp, { carriage = true, building = true, water = true } = {}) {
-  const o = { n: list.length, road: 0, building: 0, water: 0, worst: [] };
-  for (const [x, y, r, what] of list) {
-    const c = sp.clear(x, y);
-    if (carriage && c < r) { o.road++; o.worst.push({ what, why: "road", depth: +(r - c).toFixed(2), x: Math.round(x), y: Math.round(y) }); }
-    if (building && sp.hit(x, y, r * 0.8)) { o.building++; o.worst.push({ what, why: "building", x: Math.round(x), y: Math.round(y) }); }
-    if (water && sp.wet(x, y)) { o.water++; o.worst.push({ what, why: "water", x: Math.round(x), y: Math.round(y) }); }
-  }
-  o.worst = o.worst.sort((a, b) => (b.depth || 0) - (a.depth || 0)).slice(0, 5);
-  return o;
-}
+// point things on a carriageway / in a building / in water: core/rules.js pointChecks
 
 const P3 = (a) => a.map(() => [1, 1, 1]);
 const PAL = { POTC: P3([0, 0, 0, 0, 0, 0]), SIGNC: P3([0, 0, 0, 0, 0, 0, 0, 0]), STOOLC: P3([0, 0, 0, 0]) };
@@ -260,18 +235,21 @@ async function streets(man) {
   let centres = [...have].map((k) => k.split("/").map(Number)).filter(([x, y]) => x % 3 === 1 && y % 3 === 1);
   const fixed = man.cities.map((c) => [3 * Math.floor((c.map.x + (c.half_m + H) / 200) / S / 3) + 1, 3 * Math.floor(c.map.y / S / 3) + 1]).filter(([x, y]) => have.has(`${x}/${y}`));
   if (!args.includes("--all-streets")) centres = [...fixed, ...centres.sort((a, b) => hashStr(`${a}`) - hashStr(`${b}`)).slice(0, +(opt("--streets-blocks") || 120))];
-  const o = { blocks: 0, tiles: 0, buildings: 0, km: 0, props: 0, agents: 0, bRoad: 0, bRail: 0, bWater: 0, bB: 0, pRoad: 0, pBuilding: 0, pWater: 0, vInBuilding: 0, vInWater: 0, ms: 0, worst: [] };
+  const rules = await D.loadRules();
+  const o = { rules: {}, nature: {}, things: 0, blocks: 0, tiles: 0, buildings: 0, km: 0, props: 0, agents: 0, bRoad: 0, bRail: 0, bWater: 0, bB: 0, pRoad: 0, pBuilding: 0, pWater: 0, vInBuilding: 0, vInWater: 0, ms: 0, worst: [] };
   const seen = new Set();
   for (const [cx, cy] of centres) {
     if (seen.has(`${cx}/${cy}`)) continue;
     seen.add(`${cx}/${cy}`);
-    const B = { half_m: 3 * H, buildings: [], buildings_ms: [], water: [], land: [], holes: true, rivers: [], rail: [] }, roads = [], pts = [];
+    const B = { half_m: 3 * H, buildings: [], buildings_ms: [], water: [], land: [], holes: true, rivers: [], rail: [] }, roads = [], pts = [], things = [];
     const sh = (r, from, dx, dy) => { const q = r.slice(); for (let i = from; i + 1 < q.length; i += 2) { q[i] += dx; q[i + 1] += dy; } if (r.w != null) q.w = r.w; return q; };
     let centre = null;
     for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
       const T = await D.getTile(cx + i, cy + j);
       if (!T) continue;
-      const p = D.plan(T, { clsAt: () => 4 }), dx = i * 2 * H, dy = -j * 2 * H;
+      const p = D.plan(T, { clsAt: () => 4, rules: { ...rules, mix: sm.infer?.tree_species } }), dx = i * 2 * H, dy = -j * 2 * H;
+      for (const t of p.things?.pts || []) things.push([t[0], t[1] + dx, t[2] + dy, t[3], t[4], t[5]]);
+      for (const k in p.stats.nature || {}) o.nature[k] = (o.nature[k] || 0) + p.stats.nature[k];
       o.tiles++; o.buildings += p.buildings.length + p.ms.length; o.ms += p.ms.length; o.km += p.stats.km;
       for (const r of p.buildings.concat(p.ms)) B.buildings.push(sh(r, 2, dx, dy));
       for (const r of p.roads) roads.push(sh(r, 1, dx, dy));
@@ -290,6 +268,8 @@ async function streets(man) {
     const add = (k, r, why) => { o[k] += r.n; for (const w of r.worst) o.worst.push({ why, tile: `${cx}/${cy}`, ...w }); };
     add("bRoad", polysInto(rings, 2, sp.road), "building/road"); add("bRail", polysInto(rings, 2, sp.railGrid), "building/rail");
     add("bWater", intoWater(rings, B, sp), "building/water"); add("bB", overlapPairs(rings), "building/building");
+    for (const [id, r] of Object.entries(checkAll({ things, space: sp }))) { o.rules[id] = (o.rules[id] || 0) + r.n; for (const w of r.worst.slice(0, 2)) o.worst.push({ rule: id, tile: `${cx}/${cy}`, ...w }); }
+    o.things += things.length;
     const pc = pointChecks(pts, sp, {});
     pc.water -= pts.filter(([x, y, , w]) => w === "lamp" && sp.wet(x, y)).length; // (lamps light bridges, as in the scenes)
     o.props += pts.length; o.pRoad += pc.road; o.pBuilding += pc.building; o.pWater += pc.water;

@@ -1,6 +1,7 @@
 // Ambient map motion, drawn every frame in world space over the cached static map (which is never redrawn for it):
 //   sea glints   a capped lattice of sea hexes (power-of-two stride, so zooming keeps most glints in place)
-//   surf         soft broken crests along the smoothed sea shore (render/art/water.js surfArcs), lapping in four phase groups
+//   surf         a wash along the smoothed sea shore (render/art/water.js surfArcs: no surf off mangroves and mud),
+//                its reach irregular along the coast, lapping in four phase groups
 //   rivers       dashes flowing source → mouth along world.json rivers, width and speed by rank
 //   clouds       a few faint soft shadows drifting east over the land, fading out at night (illustrative; off on phones)
 // Everything is culled to the view and drawn with reused paths (no allocation per frame).
@@ -14,7 +15,6 @@ export function createAmbient(app) {
   const w = app.w, grid = w.grid, water = w.water, R = grid.R;
   const W = w.raw.width, H = w.raw.height;
 
-  const arcs = surfArcs(w); // the smoothed coast's crests (built once per world)
 
   // Rivers, oriented source → mouth (the lower end is the mouth), as in render/art/water.js.
   const height = (x, y) => {
@@ -95,7 +95,7 @@ export function createAmbient(app) {
   }
 
   function drawSurf(ctx, v, s, f) {
-    const pad = R, A = arcs, bb = A.bbox;
+    const pad = R, A = surfArcs(w), bb = A.bbox; // (cached; rebuilt once when the coast kinds arrive: ext/water2d)
     ctx.strokeStyle = "#f4fbff";
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
@@ -109,7 +109,7 @@ export function createAmbient(app) {
         const o = 4 * k;
         if (bb[o + 2] < v.x0 - pad || bb[o] > v.x1 + pad || bb[o + 3] < v.y0 - pad || bb[o + 1] > v.y1 + pad) continue;
         if (app.islands2d?.covers((bb[o] + bb[o + 2]) / 2, (bb[o + 1] + bb[o + 3]) / 2)) continue; // (an islet drawn from its real outline: ext/islands2d)
-        traceSurfArc(ctx, A, k, d);
+        traceSurfArc(ctx, A, k, d, f.t);
         any = true;
       }
       if (!any) continue;

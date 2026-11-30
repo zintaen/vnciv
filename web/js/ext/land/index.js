@@ -114,7 +114,8 @@ export function install(app) {
   const mx = new Float32Array(nMi), my = new Float32Array(nMi), mrh = new Float32Array(nMi), mph = new Float32Array(nMi);
   let nCan = 0, nMist = 0, mistR = 0, key = "";
   // coast: the smoothed sea shore's broken crests (render/art/water.js surfArcs), each with its wave-height bin
-  const arcs = surfArcs(w), nSeg = arcs.n, segBin = new Int8Array(nSeg).fill(-1);
+  // (rebuilt once when the coast kinds arrive, ext/water2d: no surf off mangroves and mud)
+  let arcs = surfArcs(w), nSeg = arcs.n, segBin = new Int8Array(nSeg).fill(-1);
   const BINS = [0.6, 1.5, 2.7, 4].map(foam); // foam by wave height: < 1 m, < 2 m, < 3.5 m, more
   const binOf = (h) => (h == null || h < 0.25 ? -1 : h < 1 ? 0 : h < 2 ? 1 : h < 3.5 ? 2 : 3);
   let wavesKeyed = null;
@@ -144,6 +145,7 @@ export function install(app) {
   const high = (i) => !water[i] && raw.owner[i] >= 0 && raw.elev[i] >= MIST_M;
 
   function rebuild(cam, lowPower) {
+    if (surfArcs(w) !== arcs) { arcs = surfArcs(w); nSeg = arcs.n; segBin = new Int8Array(nSeg).fill(-1); wavesKeyed = undefined; key = ""; }
     const v = cam.view(), s = cam.scale;
     const k = `${s.toFixed(4)}|${Math.round(v.x0 / R)}|${Math.round(v.y0 / R)}|${Math.round(v.x1 / R)}|${Math.round(v.y1 / R)}|${lowPower}|${!!windDoc}|${month}`;
     if (k === key) return;
@@ -213,7 +215,7 @@ export function install(app) {
         const o = 4 * k;
         if (bb[o + 2] < v.x0 - pad || bb[o] > v.x1 + pad || bb[o + 3] < v.y0 - pad || bb[o + 1] > v.y1 + pad) continue;
         if (app.islands2d?.covers((bb[o] + bb[o + 2]) / 2, (bb[o + 1] + bb[o + 3]) / 2)) continue; // (an islet drawn from its real outline)
-        traceSurfArc(ctx, arcs, k, d);
+        traceSurfArc(ctx, arcs, k, d, tm);
         any = true;
       }
       if (any) { ctx.stroke(); drawn++; }

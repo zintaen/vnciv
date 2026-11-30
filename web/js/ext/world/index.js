@@ -10,6 +10,8 @@ import { decodeRoads } from "../../core/roads.js";
 import { hash01 } from "../../core/util.js";
 import { createPlaces } from "../../core/places.js";
 import { lonLatToMap, EARTH_KM } from "../../core/util.js";
+import { baseField, blitField, drawGrain } from "../../render/art/base.js";
+import { shoreRegions } from "../../render/art/water.js";
 
 const MIN_RPX = 110; // hex radius css px (≈ 45 m per css px)
 const M_PER_UNIT = 200; // world.json: 1 map unit = 0.2 km
@@ -22,12 +24,13 @@ const STYLE = [
 ];
 const ORDER = [7, 6, 5, 4, 3, 2, 1, 0];
 const SIM_RPX = 160, FULL_RPX = 400;
-// Inside the scene squares the illustrative city tile art (render/art, z 60) fades under a land-coloured veil from
-// VEIL_RPX0 to VEIL_RPX1 (owner decision 2026-11-30), so the real streets and the shared traffic read cleanly (no pop:
-// its alpha follows the settled zoom in 0.05 steps). Veil and streets are drawn apart and faded out together towards
-// the square's edge: fully on INSET + FEATHER m inside it, gone INSET m inside it (where the OpenStreetMap extract
-// ends), smoothly in between, so the square never shows as a box and no street ends on a hard line.
-const VEIL_RPX0 = 110, VEIL_RPX1 = 170, VEIL = "#ddd5c3", VEIL_MAX = 0.94, INSET = 150, FEATHER = 500; // m
+// Inside the scene squares the illustrative city tile art (render/art, z 60) fades under a veil from VEIL_RPX0 to
+// VEIL_RPX1 (owner decision 2026-11-30), so the real streets and the shared traffic read cleanly (no pop: its alpha
+// follows the settled zoom in 0.05 steps). The veil is the map's own land surface (render/art/base.js drawBaseField),
+// not a paper colour, and veil and streets fade out together in a soft round patch: fully on within CORE of the
+// extract's half-size, gone at its edge (the OpenStreetMap extract's inscribed circle), so the square never shows as
+// a box of another map (owner 2D-5) and no street ends on a hard line.
+const VEIL_RPX0 = 110, VEIL_RPX1 = 170, VEIL_MAX = 0.94, INSET = 150, CORE = 0.55; // m, share of the half-size
 export const veilAlpha = (Rpx) => { const u = Math.max(0, Math.min(1, (Rpx - VEIL_RPX0) / (VEIL_RPX1 - VEIL_RPX0))); return Math.round(u * u * (3 - 2 * u) * 20) / 20; }; // the shared traffic shows from here, every vehicle from FULL_RPX (a sample before)
 const SIZE = { bike: [1.9, 0.8], car: [4.5, 1.8], big: [11, 2.5] }; // m
 const PAINT = { bike: ["#2f3a4f", "#7d3c98", "#c0392b", "#3b4f74"], car: ["#f4f1e8", "#c0392b", "#2e86c1", "#6b6357", "#e6b422"], big: ["#2f7f8f", "#f4f1e8"] };
@@ -113,10 +116,28 @@ function prepare(sc, g) {
 }
 
 const smoothstep = (u) => (u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u));
-/** 1 well inside a scene square, 0 at INSET from its edge, smooth over FEATHER (x, y in map units). */
+/** 1 well inside a scene square's round patch, 0 at the extract's edge (x, y in map units). */
 export function edgeFade(sc, x, y) {
-  const b = sc.box, d = Math.min(x - b[0], b[2] - x, y - b[1], b[3] - y);
-  return smoothstep((d - sc.fade[0]) / sc.fade[1]);
+  const [cx, cy, r0, r1] = sc.disc;
+  return smoothstep((r1 - Math.hypot(x - cx, y - cy)) / (r1 - r0));
+}
+// A square's veil: the map's land surface over its box (base.js field, cut to the smoothed shore), painted once per
+// colour set into a small canvas (VEIL_PX across: ~5–10 m a pixel) and stretched; clipping the country's shore path
+// on every static render cost ~6 ms a square.
+const VEIL_PX = 512;
+function veilOf(sc, w, cols) {
+  if (sc.veil && sc.veilFor === cols) return sc.veil;
+  const F = baseField(w, cols);
+  if (!F) return null;
+  const b = sc.box, k = VEIL_PX / Math.max(b[2] - b[0], b[3] - b[1]);
+  const c = sc.veil ?? document.createElement("canvas");
+  c.width = Math.ceil((b[2] - b[0]) * k); c.height = Math.ceil((b[3] - b[1]) * k);
+  const g = c.getContext("2d");
+  g.setTransform(k, 0, 0, k, -b[0] * k, -b[1] * k);
+  g.clip(shoreRegions(w).land, "evenodd");
+  blitField(g, F, { x0: b[0], y0: b[1], x1: b[2], y1: b[3] });
+  sc.veil = c; sc.veilFor = cols;
+  return c;
 }
 // one scratch canvas for a square's veil and streets (allocated at street zoom only, grown as needed)
 let scratchCv = null;
@@ -130,19 +151,14 @@ function scratch(w, h) {
   g.clearRect(0, 0, w, h);
   return g;
 }
-/** Keep what g drew inside box (device px) at full alpha from inset + feather in, fading to 0 at inset (two
- *  destination-in gradients, one per axis: their product is the soft-cornered square). */
-function fadeEdges(g, [x0, y0, x1, y1], inset, feather, cx0, cy0, cw, ch) {
+/** Keep what g drew at full alpha within r0 of (cx, cy) (device px), fading to 0 at r1. */
+function fadeDisc(g, cx, cy, r0, r1, x0, y0, cw, ch) {
   g.globalAlpha = 1;
   g.globalCompositeOperation = "destination-in";
-  for (const [a, b, horiz] of [[x0, x1, true], [y0, y1, false]]) {
-    const L = b - a, gr = horiz ? g.createLinearGradient(a, 0, b, 0) : g.createLinearGradient(0, a, 0, b);
-    const p = Math.min(0.5, inset / L), q = Math.min(0.5, (inset + feather) / L);
-    for (let i = 0; i <= 6; i++) gr.addColorStop(p + ((q - p) * i) / 6, `rgba(0,0,0,${smoothstep(i / 6).toFixed(3)})`);
-    for (let i = 6; i >= 0; i--) gr.addColorStop(1 - p - ((q - p) * i) / 6, `rgba(0,0,0,${smoothstep(i / 6).toFixed(3)})`);
-    g.fillStyle = gr;
-    g.fillRect(cx0, cy0, cw, ch);
-  }
+  const gr = g.createRadialGradient(cx, cy, r0, cx, cy, r1);
+  for (let i = 0; i <= 6; i++) gr.addColorStop(i / 6, `rgba(0,0,0,${smoothstep(1 - i / 6).toFixed(3)})`);
+  g.fillStyle = gr;
+  g.fillRect(x0, y0, cw, ch);
   g.globalCompositeOperation = "source-over";
 }
 
@@ -157,8 +173,8 @@ export async function install(app) {
     for (const [id, s] of Object.entries(d?.scenes || {})) {
       const P = toMap(s.lon, s.lat), h = s.half_m + INSET, a = P(-h, h), b = P(h, -h);
       const box = [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1])];
-      const u = (box[2] - box[0]) / (2 * h); // map units per metre
-      scenes.set(id, { id, lon: s.lon, lat: s.lat, box, fade: [INSET * u, FEATHER * u], state: 0, art: null });
+      const u = (box[2] - box[0]) / (2 * h), c = P(0, 0); // map units per metre
+      scenes.set(id, { id, lon: s.lon, lat: s.lat, box, disc: [c[0], c[1], CORE * s.half_m * u, s.half_m * u], state: 0, art: null });
     }
     app.requestDraw?.();
   });
@@ -193,7 +209,16 @@ export async function install(app) {
         if (cw <= 0 || ch <= 0) continue;
         const ctx = scratch(cw, ch);
         ctx.setTransform(m.a, m.b, m.c, m.d, m.e - cx0, m.f - cy0);
-        if (va > 0) { ctx.fillStyle = VEIL; ctx.globalAlpha = va; ctx.fillRect(b[0], b[1], b[2] - b[0], b[3] - b[1]); }
+        const vc = va > 0 && veilOf(sc, w, o.lens && w.rgb ? w.rgb : w.terrainColors);
+        if (vc) { // the land surface itself (no other colour than the map's), at va, with the map's grain on its land
+          ctx.save();
+          ctx.globalAlpha = va;
+          ctx.imageSmoothingEnabled = true;
+          ctx.drawImage(vc, b[0], b[1], b[2] - b[0], b[3] - b[1]);
+          ctx.globalCompositeOperation = "source-atop";
+          drawGrain(ctx, vp, b[0], b[1], b[2], b[3]);
+          ctx.restore();
+        }
         // streets here are at most a few px wide: butt caps and bevel joins look the same as round ones at that size
         // (a chain ends on the centre of the street it meets, which covers it) and rasterise far faster
         ctx.lineCap = "butt"; ctx.lineJoin = "bevel";
@@ -225,7 +250,8 @@ export async function install(app) {
           for (const [x, y] of A.lights) if (x >= vp.x0 && x <= vp.x1 && y >= vp.y0 && y <= vp.y1) ctx.drawImage(spr, x - rr, y - rr, 2 * rr, 2 * rr);
         }
         ctx.setTransform(1, 0, 0, 1, -cx0, -cy0);
-        fadeEdges(ctx, [bx0, by0, bx1, by1], sc.fade[0] * m.a, sc.fade[1] * m.a, cx0, cy0, cw, ch);
+        const D = sc.disc;
+        fadeDisc(ctx, m.a * D[0] + m.e, m.d * D[1] + m.f, D[2] * m.a, D[3] * m.a, cx0, cy0, cw, ch);
         cache.save();
         cache.setTransform(1, 0, 0, 1, 0, 0);
         cache.drawImage(ctx.canvas, 0, 0, cw, ch, cx0, cy0, cw, ch);
@@ -252,6 +278,14 @@ export async function install(app) {
     return sc.sim;
   }
   const keepAt = (rpx) => Math.min(1, 0.25 + 0.75 * (rpx - SIM_RPX) / (FULL_RPX - SIM_RPX)); // (share of the agents shown; by a stable hash of the id)
+  // An agent's alpha from the zoom: it fades in over SHOW_RPX past SIM_RPX and, as the sample grows with the zoom, over
+  // SHOW_W of its hash, so no vehicle pops in or out while zooming (owner 2D-4). (ext/twofive draws the same agents.)
+  const SHOW_RPX = 40, SHOW_W = 0.08;
+  const showAt = (rpx, id) => {
+    const z = Math.min(1, Math.max(0, (rpx - SIM_RPX) / SHOW_RPX)), k = keepAt(rpx) * (1 + SHOW_W);
+    return z * Math.min(1, Math.max(0, (k - hash01(id % 1e5, 3)) / SHOW_W));
+  };
+  let readyAt = 0; // when the sim last caught up (after a catch-up the traffic fades in, not all at once)
   const inView = (v) => { for (const sc of scenes.values()) { const b = sc.box; if (sc.state === 2 && !(b[2] < v.x0 || b[0] > v.x1 || b[3] < v.y0 || b[1] > v.y1)) return sc; } return null; };
   M?.register({
     id: "streets-traffic", z: 86, belowLabels: true,
@@ -263,18 +297,19 @@ export async function install(app) {
       if (!sc || app.twofive?.owns?.(sc)) return; // (the 2.5D layer draws these vehicles as the role-play's models)
       cap?.drew();
       const sim = simFor(sc);
-      if (!sim || !sim.advance(Date.now() / 1000, 4)) { shown = 1; return; } // catching up in 4 ms slices
-      const A = sc.art.aff, s = cam.scale, k = Math.hypot(A[0], A[2]); // map units per metre
-      const keep = keepAt(Rpx(cam)); // the sample shown
+      if (!sim || !sim.advance(Date.now() / 1000, 4)) { shown = 1; readyAt = 0; return; } // catching up in 4 ms slices
+      const now = performance.now(), boot = Math.min(1, (now - (readyAt ||= now)) / 400);
+      const A = sc.art.aff, s = cam.scale, k = Math.hypot(A[0], A[2]), rpx = Rpx(cam); // map units per metre
       for (const a of sim.agents) {
-        if (a.alpha <= 0.02 || hash01(a.id % 1e5, 3) > keep) continue;
+        const sa = a.alpha * showAt(rpx, a.id);
+        if (sa <= 0.02) continue;
         const x = A[0] * a.x + A[1] * a.y + A[4], y = A[2] * a.x + A[3] * a.y + A[5];
         if (x < v.x0 || x > v.x1 || y < v.y0 || y > v.y1) continue;
         const [L, W] = SIZE[a.group] || SIZE.car, c = Math.cos(a.h), sn = Math.sin(a.h);
         let dx = A[0] * c + A[1] * sn, dy = A[2] * c + A[3] * sn; // heading on the map (y down)
         const d = Math.hypot(dx, dy); dx /= d; dy /= d;
         const hl = Math.max(L * k, 2.2 / s) / 2, hw = Math.max(W * k, 1.1 / s) / 2, nx = -dy, ny = dx;
-        ctx.globalAlpha = a.alpha * edgeFade(sc, x, y);
+        ctx.globalAlpha = sa * boot * edgeFade(sc, x, y);
         ctx.fillStyle = PAINT[a.group]?.[a.id % PAINT[a.group].length] || "#555";
         ctx.beginPath();
         ctx.moveTo(x + dx * hl + nx * hw, y + dy * hl + ny * hw); ctx.lineTo(x + dx * hl - nx * hw, y + dy * hl - ny * hw);
@@ -295,5 +330,5 @@ export async function install(app) {
   });
   // (ext/twofive draws the same agents as 3D models: the scene in view, its shared sim, the same sample and edge fade)
   app.streets = { ready, scenes, get index() { return index; }, get shown() { return shown; }, sim: () => simSc?.sim ?? null,
-    get on() { return on; }, inView, simFor, keepAt, edgeFade, SIM_RPX, FULL_RPX, SIZE };
+    get on() { return on; }, inView, simFor, keepAt, showAt, edgeFade, SIM_RPX, FULL_RPX, SIZE };
 }

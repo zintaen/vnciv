@@ -12,7 +12,6 @@
 // from the same models (tools/twofive_bake.py), else their old stickers.
 import { sunState, elevationAt, nightness, mapToLonLat } from "../daynight/sun.js";
 import { azimuthAt, unitsPerM, symbolScale, localOf } from "./proj.js";
-import { hash01 } from "../../core/util.js";
 import { VEH, VI, agentPaint } from "../street/mix.js";
 import { modelFor, metresPerUnit, yawOf, BOOST, cueOf } from "./models.js";
 import { setModelDraw } from "./hook.js";
@@ -192,12 +191,13 @@ export function start(app) {
     cap?.drew();
     if (!sim) return;
     if (!sim.advance(Date.now() / 1000, 4)) { shown = 1; return; } // (catching up in 4 ms slices)
-    const keep = S.keepAt(Rpx(cam)), P = f.PRIORITY?.moving ?? 30;
+    const rpx = Rpx(cam), P = f.PRIORITY?.moving ?? 30;
     for (const a of sim.agents) {
-      if (a.alpha <= 0.02 || hash01(a.id % 1e5, 3) > keep) continue;
+      const sa = a.alpha * S.showAt(rpx, a.id); // (the map's own fade in by zoom and sample: ext/world showAt)
+      if (sa <= 0.02) continue;
       const x = A[0] * a.x + A[1] * a.y + A[4], y = A[2] * a.x + A[3] * a.y + A[5];
       if (x < v.x0 || x > v.x1 || y < v.y0 || y > v.y1) continue;
-      const fade = a.alpha * S.edgeFade(sc, x, y);
+      const fade = sa * S.edgeFade(sc, x, y);
       if (fade <= 0.02) continue;
       const len = SIM_LEN[a.kind] ?? 4.5, m = symbolScale(len, pxPerM, 6, 8), hl = (len * m * k) / 2;
       if (f.claim && !f.claim(x - hl, y - hl, x + hl, y + hl, P)) continue;

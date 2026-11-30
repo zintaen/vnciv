@@ -45,7 +45,7 @@ export async function install(app) {
   const layer = createMapLayer(app, { focusRect: banners.focusRect });
   const cv = {
     city: null, model: null, dock: null, legend: null, highlight: null,
-    pinned: -1, keepCam: false, prevCam: null, fromPreview: false, restoreCam: true, exiting: false, resForced: false, timer: 0,
+    pinned: -1, keepCam: false, prevCam: null, fromPreview: false, restoreCam: true, exiting: false, resForced: false,
   };
   const origCityPanel = app.panels.city;
   let lastCtx = null;
@@ -171,7 +171,6 @@ export async function install(app) {
     cv.keepCam = false;
     app.hash.update();
     app.requestDraw();
-    if (!cv.timer) startAnim();
     if (!same) {
       requestAnimationFrame(() => cv.dock?.querySelector(".cv-name")?.focus({ preventScroll: true }));
     }
@@ -278,21 +277,6 @@ export async function install(app) {
     el.addEventListener("pointercancel", end);
   }
 
-  // --- animation (the border's glow and marching line) -------------------------------------------------------------
-  function startAnim() {
-    stopAnim();
-    if (!layer.animates()) return;
-    // The layer settles on a still frame a few seconds after a city opens: draw that frame, then stop.
-    cv.timer = setInterval(() => {
-      if (!document.hidden) app.requestDraw();
-      if (!layer.animates()) stopAnim();
-    }, 40);
-  }
-  function stopAnim() {
-    clearInterval(cv.timer);
-    cv.timer = 0;
-  }
-
   // The hover tooltip says "Click to open the city"; inside the City View that is wrong for the open city (it is
   // already open: the line goes) and for its neighbours (a click switches the view). The tooltip belongs to the
   // core, so this rewrites its line after the core has drawn it.
@@ -354,7 +338,6 @@ export async function install(app) {
         app.panels.close();
         show(city);
       }
-      startAnim();
       const tip = document.getElementById("tooltip");
       if (tip) tipObserver.observe(tip, { childList: true, subtree: true, characterData: true });
     },
@@ -362,7 +345,6 @@ export async function install(app) {
       cv.exiting = true;
       const hadFocus = !!cv.dock?.contains(document.activeElement); // the dock goes: keyboard focus must not drop to <body>
       try {
-        stopAnim();
         const city = cv.city;
         cv.city = null;
         cv.model = null;

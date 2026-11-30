@@ -1665,6 +1665,19 @@ Anh, 2026-11-29: the 2D map drops the hex look entirely (visual only). The hex g
   group's terrain colour, sand rim, pale waterline; under 1.5 px a dot from hex radius 8 px); islands on the mainland's
   or a big island's hexes are left to the grid; nothing under a lens. `app.islands2d.covers(x, y)`: ext/land skips its
   surf crests there. Drawing only: provinces and areas stay the grid's.
+- Shores, lagoons and river widths (stream polish2d): web/data/water2d.json (pipeline/build/ext_water2d.py; sources
+  h3_osm_vietnam (the Geofabrik extract, read directly), worldcover through world.json, gmw_v3 through flora.json; ODbL;
+  79 kB, 16 kB gzipped, loaded once after the first frame by ext/water2d): `{version, kinds, q, rules, sources,
+  osm_file, coast: {cells, kind}, lagoons: [{n, a: km², r: [ring: [dx, dy, …]]}], rivers: [[m per vertex | -1]],
+  counts}`. `kinds` = sand, dune, pebble, rock, mangrove, mud, built; one per coastal land hex from the OSM shore
+  features in or beside it (the kind with the most length, ≥ 0.5 km), else WorldCover / GMW (rules.coast).
+  ext/water2d sets `w.coastKind` (Uint8Array per cell, 255 unknown) and `w.riverWidths` (aligned with world.json
+  rivers) and invalidates the map; render/art/water.js drawShore draws each stretch's land rim by kind (drawRim),
+  silty shallows off mangrove and mud, white foam on rock, and no static surf; surfArcs (the wash ext/motion and
+  ext/land animate, Effects only) leaves out lake, grid-edge and calm (mangrove, mud) shores and covers each stretch
+  with overlapping runs of 14–28 points in alternating phase groups, `ph` per point making the reach irregular;
+  drawRivers scales the class width by (measured / 250 m)^0.4 (0.6–2×) and never draws a river narrower than its
+  measured width. Lagoons: static layer `lagoons` (z 45) in brackish water with a reed rim. Drawing only.
 - City plates and labels: main.js staticOpts.bannerBoxes places the plates exactly as the frame does (render/banners.js
   drawBanners(…, rectsOnly)) for the camera at render time; their boxes seed the static declutter and `o.taken`, so the
   place, commune, geo-point, river and weather labels keep off real plates and stand where no plate does.

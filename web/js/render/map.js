@@ -2,7 +2,7 @@
 //  * drawStatic(): everything that only depends on the view, the lens and toggles (ocean, tiles, biome and
 //    relief glyphs, rivers, borders, city tiles, resources, edge fog, state names). main.js renders it into an
 //    offscreen cache and blits it.
-//  * drawOverlay(): hover and selection, drawn every frame on top.
+//  * drawOverlay(): the selection, drawn every frame on top.
 // `vp` is the static layer's viewport: {x0, y0, x1, y1} in km, `s` = css px per km, `dpr` = device pixel ratio.
 // World drawing uses transform dpr·s with the origin at (x0, y0); screen-space drawing uses dpr.
 //
@@ -176,6 +176,7 @@ export function* drawStaticSteps(ctx, vp, w, opts) {
       const l = layers[nextLayer++];
       lo ??= layerOpts(ctx, vp, w, opts, { cells, range: { r0, r1, c0, c1 } });
       lo.owner = l.id;
+      if (D) D.layer = l.id; // (web/dev/sweep.js: what this layer draws is tagged with its id)
       ctx.save();
       lo.world();
       try {
@@ -878,7 +879,7 @@ export function isAnimating(state) {
   return selAnim.key !== state.selectedState || performance.now() - selAnim.t0 < SELECT_ANIM_MS;
 }
 
-// Selected state (dim the rest, glowing marching border), hover outline and the selected city's ring.
+// Selected state (dim the rest, one still glowing outline, a one-off sweep) and the selected city's ring.
 // ctx is in world transform. `now` (ms) drives the animation; it defaults to performance.now().
 export function drawOverlay(ctx, cam, w, state, now = performance.now()) {
   const { grid } = w;
@@ -900,17 +901,7 @@ export function drawOverlay(ctx, cam, w, state, now = performance.now()) {
     ctx.lineWidth = Math.max(2 / s, grid.R * 0.05);
     ctx.stroke();
   }
-  if (state.hoverCell >= 0) {
-    // state.hoverFade (0..1, main.js) fades the hover highlight in: a faint lift of the hex, then its outline.
-    // A soft round light under the pointer, not a hex outline (phase K: no hex look).
-    const a = state.hoverFade ?? 1, x = grid.cx(state.hoverCell), y = grid.cy(state.hoverCell), r = grid.R * 1.1;
-    const g = ctx.createRadialGradient(x, y, 0, x, y, r);
-    g.addColorStop(0, `rgba(255,240,200,${0.16 * a})`);
-    g.addColorStop(0.7, `rgba(255,240,200,${0.07 * a})`);
-    g.addColorStop(1, "rgba(255,240,200,0)");
-    ctx.fillStyle = g;
-    ctx.fillRect(x - r, y - r, 2 * r, 2 * r);
-  }
+  // No hover highlight (owner 2D-1: a glow under the pointer read as a hex cell lighting up): the tooltip answers.
 }
 
 // The bounding box of a state's longest outline loop (its mainland, not far islands): the sweep turns about it.
@@ -941,20 +932,15 @@ function drawSelectedState(ctx, cam, w, si, t) {
   ctx.fill(dimPath, "evenodd");
   ctx.lineJoin = "round";
   ctx.lineCap = "round";
-  const pulse = 0.6;
-  // Glow: wide soft strokes under a crisp line.
-  ctx.strokeStyle = `rgba(255,200,90,${0.12 + 0.1 * pulse})`;
+  // One clear, still outline (owner 2D-2: no dark under-line, no dashes): a soft glow under one crisp line.
+  ctx.strokeStyle = "rgba(255,200,90,.18)";
   ctx.lineWidth = 11 / s;
   ctx.stroke(o.path);
-  ctx.strokeStyle = `rgba(255,214,120,${0.28 + 0.14 * pulse})`;
+  ctx.strokeStyle = "rgba(255,214,120,.36)";
   ctx.lineWidth = 5.5 / s;
-  ctx.stroke(o.path);
-  ctx.strokeStyle = "rgba(30,20,6,.85)";
-  ctx.lineWidth = 3.2 / s;
   ctx.stroke(o.path);
   ctx.strokeStyle = "#ffe7a3";
   ctx.lineWidth = 2 / s;
-  ctx.setLineDash([9 / s, 6 / s]);
   ctx.stroke(o.path);
   if (t >= 0 && t < SELECT_ANIM_MS && typeof ctx.createConicGradient === "function") {
     // The sweep: a 60° glint whose head turns once clockwise around the box centre, fading in and out at the ends.
@@ -966,7 +952,6 @@ function drawSelectedState(ctx, cam, w, si, t) {
     g.addColorStop(WEDGE, `rgba(255,244,200,${0.95 * env})`);
     g.addColorStop(WEDGE + 0.004, "rgba(255,244,200,0)");
     g.addColorStop(1, "rgba(255,244,200,0)");
-    ctx.setLineDash([]);
     ctx.strokeStyle = g;
     ctx.lineWidth = 6 / s;
     ctx.stroke(o.path);

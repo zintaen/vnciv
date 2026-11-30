@@ -8,6 +8,8 @@
                                                     # in web/data/game/manifest.json (pipeline/build/game_city.py)
     uv run python tools/tiles_upload.py --country ...  # the role-play country layer: web/dev/country/<archive>, named
                                                        # in web/data/game/country.json (pipeline/build/game_country.py)
+    uv run python tools/tiles_upload.py --streets ...  # C14 street detail: web/dev/streets/<archive>, named in
+                                                       # web/data/game/streets.json (pipeline/build/game_streets.py)
 
 It runs Cloudflare's wrangler CLI through npx (pinned below). Credentials never touch the repo: either run
 `npx wrangler@4.169.0 login` once (OAuth, stored in your home folder), or export CLOUDFLARE_API_TOKEN (a token with
@@ -41,6 +43,8 @@ ARCHIVES = {
     "game": ("web/data/game/manifest.json", "web/dev/game", "`uv run --group h3 python -m pipeline.build.game_city`"),
     "country": ("web/data/game/country.json", "web/dev/country",
                 "`uv run --group h3 python -m pipeline.build.game_country`"),
+    "streets": ("web/data/game/streets.json", "web/dev/streets",
+                "`uv run --group h3 python -m pipeline.build.game_streets`"),
 }
 
 
@@ -52,7 +56,7 @@ def run(cmd, dry):
 
 def main(args):
     dry = "--dry-run" in args
-    kind = "country" if "--country" in args else "game" if "--game" in args else "h3"
+    kind = "streets" if "--streets" in args else "country" if "--country" in args else "game" if "--game" in args else "h3"
     manifest, folder, build = ARCHIVES[kind]
     man = json.loads((ROOT / manifest).read_text())
     arc = man["archive"]

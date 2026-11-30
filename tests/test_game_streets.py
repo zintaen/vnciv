@@ -1,0 +1,94 @@
+"""C14 street detail (pipeline/build/game_streets.py, web/data/game/streets.json, web/js/ext/game/detail/): the
+manifest, the tile set and, where the local archive exists, a sample of its tiles; the client's node test."""
+import gzip
+import json
+import shutil
+import subprocess
+import unittest
+from pathlib import Path
+
+from pipeline.build import game_streets as gs
+
+ROOT = Path(__file__).resolve().parent.parent
+MAN = ROOT / "web" / "data" / "game" / "streets.json"
+
+
+def sources():
+    import importlib
+    import pkgutil
+    import pipeline
+    ids = set()
+    for m in pkgutil.iter_modules(pipeline.__path__):
+        if m.name.startswith("sources"):
+            ids |= {s["id"] for s in getattr(importlib.import_module(f"pipeline.{m.name}"), "SOURCES", [])}
+    return ids
+
+
+class Manifest(unittest.TestCase):
+    @unittest.skipUnless(MAN.exists(), "streets.json not built")
+    def test_manifest(self):
+        m = json.loads(MAN.read_text())
+        self.assertTrue(m["archive"]["file"].startswith("vnciv_streets_") and m["archive"]["file"].endswith(".pmtiles"))
+        self.assertEqual(m["archive"]["url"], f"https://tiles.atlasvn.online/{m['archive']['file']}")
+        self.assertEqual(m["archive"]["file"][14:24], m["archive"]["sha256"][:10])
+        self.assertEqual((m["tiling"]["z"], m["tiling"]["half_m"]), (gs.Z, gs.H))
+        self.assertLessEqual(m["totals"]["tile_bytes"]["max"], gs.MAX_GZ)
+        self.assertGreater(m["totals"]["km_streets"], 100_000)
+        self.assertTrue(set(m["sources"]) <= sources(), set(m["sources"]) - sources())
+        self.assertIn("OpenStreetMap", m["attribution"])
+        self.assertLess(len(gzip.compress(MAN.read_bytes())), 20_000)
+
+
+class TileSet(unittest.TestCase):
+    @unittest.skipUnless((ROOT / "web/data/game/manifest.json").exists() and (ROOT / "web/data/places.json").exists(), "scene manifest not built")
+    def test_scenes_and_legs_covered_occupied_left_out(self):
+        want = set(gs.tileset())
+        for c in json.loads((ROOT / "web/data/game/manifest.json").read_text())["cities"]:
+            k = (int(c["map"]["x"] // gs.SIDE), int(c["map"]["y"] // gs.SIDE))
+            self.assertEqual(k in want, c["id"] != "hoang-sa", c["id"])
+
+
+@unittest.skipUnless(MAN.exists() and (ROOT / "web" / json.loads(MAN.read_text())["archive"]["dev_url"]).exists() if MAN.exists() else False,
+                     "local street archive missing")
+class Archive(unittest.TestCase):
+    def test_sample_tiles(self):
+        from pmtiles.reader import Reader, MmapSource
+        m = json.loads(MAN.read_text())
+        with open(ROOT / "web" / m["archive"]["dev_url"], "rb") as f:
+            r = Reader(MmapSource(f))
+            n = 0
+            for c in json.loads((ROOT / "web/data/game/manifest.json").read_text())["cities"][::6]:
+                x, y = int(c["map"]["x"] // gs.SIDE) + 2, int(c["map"]["y"] // gs.SIDE)
+                g = r.get(gs.Z, x, y)
+                if not g:
+                    continue
+                self.assertLessEqual(len(g), gs.MAX_GZ)
+                t = json.loads(gzip.decompress(g))
+                n += 1
+                self.assertEqual((t["z"], t["x"], t["y"], t["half_m"]), (gs.Z, x, y, gs.H))
+                nb, nm = t["ctx"]
+                self.assertTrue(nb <= len(t["buildings"]) and nm <= len(t["buildings_ms"]))
+                for row in t["roads"]:
+                    self.assertIn(row[0], range(7))
+                    self.assertTrue(len(row) % 2 == 1 and len(row) >= 5 and all(isinstance(v, int) for v in row))
+                for row in t["buildings"]:
+                    self.assertIn(row[1], (0, 1, 2)); self.assertTrue(len(row) >= 8 and len(row) % 2 == 0)
+                for row in t["buildings_ms"]:
+                    self.assertIn(row[1], (0, 4))
+                for row in t["buildings"][:nb] + t["buildings_ms"][:nm]:  # own: the vertex mean inside the tile
+                    xs, ys = row[2::2], row[3::2]
+                    self.assertLessEqual(max(abs(sum(xs) / len(xs)), abs(sum(ys) / len(ys))), gs.H + 1)
+                if "core" in t:
+                    self.assertEqual(set(t["core"]), {"strings", "nodes", "ways", "edges", "ctrl", "restrictions", "signs", "plates"})
+            self.assertGreater(n, 3)
+
+
+@unittest.skipUnless(shutil.which("node"), "node missing")
+class Client(unittest.TestCase):
+    def test_node(self):
+        r = subprocess.run(["node", "web/js/ext/game/detail/detail.test.mjs"], cwd=ROOT, capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
+
+
+if __name__ == "__main__":
+    unittest.main()

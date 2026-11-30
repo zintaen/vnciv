@@ -31,7 +31,7 @@ const ids = registered("scene").map((s) => s.id);
 const SEQ = ["sky", "ground", "houses", "landmarks", "placement", "flora", "lamps", "kit", "clutter", "start", "traffic", "vessels", "interactables", "walkers", "animals", "signs", "gate", "country", "post"];
 assert.deepEqual(ids.filter((i) => SEQ.includes(i)), SEQ); // (a new system goes anywhere among them)
 assert.equal(new Set(ids).size, ids.length);
-assert.equal(files.length + 1, ids.length, "one system per file (+ world.js's gate)");
+assert.equal(files.filter((f) => !f.startsWith("tile-")).length + 1, ids.length, "one system per file (+ world.js's gate; tile-*.js: the stream's tile systems)");
 // a fixture registered as a file in systems/ would be: walked in its order among them, no shared file touched
 register("scene", { id: "zz_fixture", order: 975, build: () => ({ update() {} }) });
 const after = registered("scene").map((s) => s.id);

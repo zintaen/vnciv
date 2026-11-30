@@ -284,7 +284,7 @@ def main():
     for size in (1024, 512):
         im = bleed(down(big, size))
         f = f"foliage-{size}.webp"
-        im.save(OUT / f, "WEBP", quality=74, alpha_quality=100, method=6)
+        im.save(OUT / f, "WEBP", quality=86, alpha_quality=100, method=6)
         tiers.append({"size": size, "file": f, "bytes": (OUT / f).stat().st_size})
         if a.png:
             Path(a.png).mkdir(parents=True, exist_ok=True)

@@ -1001,33 +1001,51 @@ city banners: the first non-null `hit()` wins and its `tooltip(item)` is shown (
 first (true consumes it), then the `"mapclick"` handlers, then the default (select city/state). While a mode is active
 (City View, advisors) the `"mapclick"` handlers go first and the layer's `click` only after them.
 
-**Map toggles.** `app.ui.addMapToggle({id, label, icon, get() → bool, set(on), title?, default?, group?, groupLabel?,
-hash?}) → remove()`: a switch under "Hiện trên bản đồ / Show on map" in the **Bản đồ / Map panel** (ui/lenses.js), the
-one dock button "🗺 Bản đồ: <current theme> ▾" that also holds the theme picker ("Chủ đề số liệu / Data themes").
-The panel has three tiers, in this order: "Đang diễn ra / Happening now" (the live layers `NOW_IDS` in app/api.js: traffic,
-flows-*, weather, wind, lightning, now-aq, now-quakes, now-storms, regions-weather, nature-fires, nature-air,
-nature-quakes, as one flat section), "Nơi chốn / Places" (groups geography, nature, culture, history, everyday, living,
-economy, places) and "Khác / Other" (transport, energy, military, any other group, ungrouped, h3, display last); the
-themes (lenses) are the third top-level group, shown beside them. `group` puts it under a section within its tier: the known ids, in this order, are `display`, `transport`, `energy`, `geography`, `nature`,
-`culture`, `history`, `living`, `economy`, `weather`, `places`, `military` (app/api.js `GROUPS`); any other id gets its own
-section after them, headed by `groupLabel` (pass it already translated) or `t(group)`; no group = last. The panel has
-a filter box that matches labels, titles and section names. `set` is yours (flip the state your layer's `visible()`
-reads); main redraws. The hash key `layers` lists the switches that are on (`#layers=roads,rail,military`,
-`layers=none`) and is written only while some switch differs from its default; switches added after load are set from
-it, and ids whose extension has not loaded yet stay in the URL. `app.ui.mapToggles()` → `[{id, label, on}]`.
-`hash: false` keeps a toggle (a preference such as Effects) out of `layers=` and out of the button's count.
-`app.ui.setMapToggle(id, on) → bool` switches one from code exactly as the panel would (redraw, hash), e.g. an
-advisor's "show roads, rail and forts" button; false if no toggle has that id (yet).
-`preset: false` keeps a toggle out of the presets: applying one never changes it and it is not compared to tell which
-preset is on (the colour-blind palette, high contrast, table view). `app.ui.applyPreset("clean" | "lively" |
-"everything") → bool` applies a preset from code exactly as its button does (the guide's palette and checklist).
-Group `display` holds **settings, not layers** (round 16 coherence #6): Hiệu ứng / Effects, Âm thanh / Sound, Ngày – đêm,
-Ô sống động and Bảng màu / Colour palette, in that order (Language is the ⋯ menu's item only) (`DISPLAY_ORDER`), as the panel's **last**
-section. They are never counted on the Map button and presets never touch them (day–night stays in `layers=` for old
-links). `options: [{value, label}]` makes a toggle a radio row (the palette: default / cvd / hc): `get()`
-→ its value, `set(value)`, `app.ui.setMapToggle(id, value)`, never in the hash; `mapToggles()` adds `value`.
-`action: true` makes it a button row that opens a panel (a switch never opens one: the season calendar): a click calls
-`set(!get())`, `get()` shows it pressed; never in the hash, never counted, presets skip it.
+**Map toggles and items (owner, 2026-11-30: full consolidation).** `app.ui.addMapToggle({id, label, icon, get() → bool,
+set(on), title?, default?, group?, tier?, hash?, preset?, options?, action?, nature?, natureNote?}) → remove()`: an
+extension registers its own switches (internal ids, unchanged); the reader sees **items** (web/js/app/mapitems.js
+`ITEMS`, 40 of them), one switch each that drives all its members, under "Hiện trên bản đồ / Show on map" in the **Bản
+đồ / Map panel** (ui/lenses.js), the one dock button "🗺 Bản đồ: <current theme> ▾" that also holds "Chủ đề số liệu /
+Data themes". Four sections, each a collapsible group (open by default; the user's choice in localStorage
+`vnciv.mapGroups`): "Đang diễn ra / Happening now" (Thời tiết, Không khí, Thiên tai, Giao thông, Tàu thuyền, Con người,
+Động vật, Lễ hội hôm nay), "Nơi chốn / Places to see" (Địa danh, Kỳ quan, Di tích, Tôn giáo, Chợ, Lễ hội, Làng nghề, Ẩm
+thực vùng miền, Kiến trúc vùng miền, Thiên nhiên, Mùa vụ & cây trồng, Đô thị), "Hạ tầng / Infrastructure" (Đường bộ,
+Đường sắt, Sông ngòi & kênh rạch, Cầu lớn, Cảng & sân bay, Cửa khẩu, Năng lượng, Khu công nghiệp, Bệnh viện, Đại học &
+cao đẳng, Hải đăng, Ranh giới xã, Quân sự) and "Hiển thị / Display" (Hiệu ứng, Hiệu ứng sống động, Âm thanh môi
+trường, Ngày – đêm, Màu tỉnh, Bảng màu, Biểu tượng hướng dẫn viên). An item's row shows the weakest provenance badge of
+its members and lists them in its tooltip ("Gồm: …"); the filter box matches item labels, member labels and section
+names. **No new switches:** a new kind of thing (an OSM tag, a catalog archetype) joins an item through
+`DOMAIN_ITEMS` (catalog `domain` or `domain.class` → item; tests/test_mapia.py fails on a class without one). A switch
+the table does not list is its own item (in Hạ tầng, or Hiển thị for group `display`) and must declare `tier`
+(tools/regress.py fails on one that does not).
+`tier` (per item; members inherit it): the lowest preset that turns it on, `clean` ⊂ `lively` ⊂ `everything`;
+`analysis` = a data overlay shown as a theme (below), never a layer row; `display` = a setting. Military (`KEEP`), the
+Display settings, data overlays, `preset: false` and action rows are never touched by a preset.
+**Presets** (app/api.js `PRESETS`, derived from the tiers; no hand-written lists): "Gọn / Clean" = Thời tiết, Địa danh,
+Kỳ quan, Đường bộ, Đường sắt, Sông ngòi; "Sinh động / Lively" = Clean + all of Đang diễn ra + Ẩm thực, Kiến trúc, Mùa
+vụ, Đô thị; "Toàn cảnh / Everything" = every layer item. **The default state (no `layers=`) is Lively**: a switch's
+default is its tier's (an extension's `default` counts only for settings), so `app.ui.mapPreset()` is "lively" on first
+load. The effects (sea and clouds, trees, kitchen smoke, mist, canopy, flood water, night sky, Tết fireworks, living
+tiles) are one Display item, "Hiệu ứng sống động" (on by default; presets do not list them); Effects (`motion`) still
+stops every animation.
+**Links.** The hash key `layers` lists the items that are on (`#layers=roads,rail,military`, `layers=none`), written
+only while some switch differs from its default; an old id (a member's: `relics`, `peaks`, `resources`) turns its
+whole item on, and only item ids are written; `nature-quakes` (removed) is dropped; ids whose switches have not
+registered yet stay in the URL. `hash: false` keeps a preference out of `layers=` (members of a merged Display item are
+preferences).
+**API.** `app.ui.setMapToggle(id, on)` switches one member from code (an advisor's "show forts", a journey step; an item
+id switches the item); `app.ui.setMapItem(id, on)` a whole item; `app.ui.mapToggles()` → `[{id, label, on, item, tier}]`
+(members); `app.ui.mapItems()` → `[{id, label, on, tier, top, members, …}]`; `app.ui.applyPreset(id)`;
+`app.ui.mapPreset()` → the preset the switches match or null ("Tuỳ chỉnh / Custom"). `options: [{value, label}]` makes
+a radio row (the palette), `action: true` a button row that opens a panel (never in the hash, never counted).
+**Data overlays as themes.** `THEMES_ON_MAP` (mapitems.js): commune density and DTTS communes (Dân cư), the detailed
+grid's population density (Dân cư) and its built-up, buildings, roads (Đất đai) and services (Đời sống) colourings,
+night lights from space 2024 (Kinh tế), fishing effort (Nông nghiệp & thuỷ sản), greenness (Đất đai), sea level rise and
+monthly PM2.5 (Môi trường) are tiles in their Data themes group: picking one turns the province colouring off and its
+switch on (one theme at a time; picking a lens turns it off). Each states its resolution (commune, H3 hexagons, a
+0.05–0.25° grid, the map hex), its year and source in the legend, and follows the freshness rule (a data year more than
+`freshness.max_age_years` old is not offered: the detailed grid's built-up share, GHSL 2020, is hidden today).
+`app.lensDock.overlays()` / `.pickOverlay(id)`; search lists them as themes.
 
 **Esc.** `app.ui.esc.register({id, isOpen() → bool, close(), el?}) → {opened(), remove()}` (app/api.js
 `createEscStack`): Esc closes the topmost open layer only, one per press, in the order the layers opened. Every panel,
@@ -1069,18 +1087,7 @@ other id goes into the ⋯ menu (role=menuitem), at the end of its labelled sect
 Dữ liệu, "map" Trên bản đồ (default), "app" Khác; each a role=group, hidden while empty): the bar itself never grows
 past four buttons (`menu: false` is treated like `menu: true`). Ids, `click()` and `focus()` keep working; focusing an
 item of the closed menu lands on `#btn-more`, and `aria-pressed` on an item becomes `menuitemcheckbox` / `aria-checked`.
-Default map layers (no `layers=` in the URL), the "Sinh động / Lively" preset: roads, rail, hubs, rivers, wonders,
-places, moving traffic, ambient, the living switches (trees, homes, seasons, boats, tet; on phones too), the GFS
-weather layer with its wind flow and lightning, street life, and military on (plus the Display settings day–night and living tiles); everything else off.
-**Presets.** "Show on the map" opens with three presets (app/api.js `PRESETS`, a segmented control with
-`aria-pressed`): "Gọn / Clean" = roads, rail, rivers, places; "Sinh động / Lively" = the default set above; "Toàn cảnh /
-Everything" = Lively plus peaks, passes, lakes, gates, parks, crafts, festivals, battles, relics, worship, hospitals,
-universities, markets, beaches, reserves, metro, bridges, communes, land-farms and wildlife. A preset turns every other switch off, never
-touches military or the Display settings (`PRESET_KEEP`, group `display`), and is one re-render and one debounced hash write (`layers=` as usual, so a
-shared link still sets the switches). `app.ui.mapPreset()` → the preset the layer switches match, or null ("Tuỳ chỉnh /
-Custom"; preferences such as hexlife are not compared). Groups other than display, transport, geography and living start
-collapsed (a header button with `aria-expanded`/`aria-controls`, "N đang bật" and a chevron); the user's choice per
-group is kept in localStorage `vnciv.mapGroups` (in memory in embed mode); the filter box opens the groups it matches.
+Default map layers and presets: see "Map toggles and items" above.
 
 **Phone layout and bottom sheets.** The phone layout (`app.isMobile()`, CSS and the extensions' styles) is the media
 query `app/api.js PHONE_QUERY` = `(max-width: 700px), (max-height: 500px) and (max-width: 1000px)`: portrait phones
@@ -2895,8 +2902,8 @@ they are not in `ext/index.js` until the world-core rendering step (ROADMAP "N1�
   landmark trees. `{version, sources, rules, notes, national, provinces, mangroves, ndvi, crops, sights, trees}`.
 - **nature_fires.json** (~169 kB; `tools/live_nature.py --snapshot`): a committed 7-day NASA FIRMS VIIRS snapshot
   `{schema, generated, source, license, credit, rule, per_satellite, fields, fires}`; the live feed is the same script.
-- **nature_air.json / nature_lights.json / nature_quakes.json / nature_reefs.json** (`ext_nature.py`): PM2.5
-  (satellite-derived, per cell/province/nation), VIIRS night lights 2014 vs 2024, USGS ComCat events, Allen Coral Atlas
+- **nature_air.json / nature_lights.json / nature_reefs.json** (`ext_nature.py`): PM2.5
+  (satellite-derived, per cell/province/nation), VIIRS night lights 2024 (`v2024` only; present-first), Allen Coral Atlas
   reef cells. Each `{version, sources, rules {…, caveat}, fields?, …}`.
 - **livelihood.json** (~19 kB; `ext_livelihood.py`): highland markets with quoted market days (where Wikipedia and
   OpenStreetMap disagree, `conflict: [{value: days, source, quote}]`, see Provenance), craft villages placed per

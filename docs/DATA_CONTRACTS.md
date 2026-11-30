@@ -2086,7 +2086,10 @@ copyright}, stats, landmarks: [row]}`, rows by fame (descending):
   name, home, look}` (the rooms' rules), `{t: "where", scene, shard}`, `{t: "emote", e: 0…7}`, `{t: "trip", leg}` (the
   leader only = the earliest member present; a travel leg that leaves the leader's scene; ≥ 5 s apart). Party →
   client: `{t: "party", code, you, lead, members: [{id, name, home, look, scene, shard}]}` on every change, `{t: "trip",
-  leg, from, to, by}`, `{t: "emote", id, e}`. No free text.
+  leg, from, to, by}`, `{t: "emote", id, e}`. No free text. C13 guide mode: `{t: "stop", i}` (the leader only; `i` =
+  index into the leader's scene file `landmarks`, −1 = none) → the others get `{t: "stop", i, scene, by}`; the leader
+  ticks "Guide the group" in 👥 and each landmark looked at (E) becomes the stop; members in that scene see a golden
+  beam over it until they reach it (30 m).
 * **Party page** (`party.js`): 👥 Nhóm (create, join by code, members with their scene and room, emotes, leave), a
   mini map (the 65 scenes as dots, the members on them; drawn on change only), the "join the trip" prompt (members in
   the leader's scene ride the same leg with `trip()`; elsewhere a toast), a joiner whose mate is in the same scene but
@@ -2493,6 +2496,28 @@ One feature, one opener per surface: `#btn-notebook` (⋯ menu, `data-opens="not
   only while the notebook is open, or always when "Show my places" (`show`) is ticked.
 * Tests: `node web/js/ext/notebook/notebook.test.mjs` (via `tests/test_notebook.py`); regress "notebook: …" and the
   one-opener states.
+
+## Role-play life (playlife: pipeline/build/ext_playlife.py, web/js/ext/game/life/)
+
+Contextual only (no button, no menu): everything is reached through the E prompt.
+* **life.json** (`web/data/game/life.json`, ~4 kB): `{version, built, sources, rules: {interiors, activities}, interiors:
+  {pagoda|dinh|market: {templates (landmarks.json template), sacred, url, quote}, garden|stilt: {places: [{name, name_en,
+  map: [x, y] | scene + x, y, url}], sacred, url, quote}}, activities: {trungthu: {kind, lunar: [8, 15], before: 3,
+  from_h: 17, url, quote}, banhchung: {kind, before_tet: 7, url, quote}, rice: {kind, cls: 2, stages: [plant, harvest],
+  src}, thung | pottery: {kind, radius_m, places: [{name, map, …}], url, quote}}}`. Each `quote` is word for word from
+  its Vietnamese Wikipedia article (the build checks it; `tests/test_playlife.py` again when the raw files exist).
+* **C10 interiors** (`life/index.js`, `life/interior.js`): a door prompt at every scene landmark whose template has an
+  interior (reach = the outline's farthest vertex + 6 m, 20 without one, ≤ 60) and at the listed places; inside, a room
+  of its own (one style per type, kit culture packs + procedural textures, illustrative) drawn by the world's renderer
+  instead of the city; first person; walk only in sacred halls (pagoda, đình) and the ambient sound at 30 %; E at the
+  door or Esc goes out. The first visit of each place notes `{kind: "architecture", id: "in:<type>:<name>"}`.
+* **C11 activities** (`life/logic.js` `actsHere`): from the world clock (`core/clock.js` worldAt: lunar date, days to
+  Tết, the month's rice stage) and where the player stands (a market, the country class under them via `stream.classAt`,
+  water near a named basket-boat place); 3–4 steps, one E each; the last notes `{kind, id: "act:<id>:<place>:<year>"}`
+  in the journal (done this year: not offered again).
+* **P4 locals remember you**: a `registerGreeting` hook; a local talked to on 2+ days mentions the latest journal item
+  and suggests a dish of their province not yet in the journal (culture.json, with its article). Read on the device.
+* Tests: `node web/js/ext/game/life/life.test.mjs`, `worker/g4b.test.mjs` (the stop message), `tests/test_playlife.py`.
 
 ## Role-play look (web/js/ext/game/look/, tools/lod.py, pipeline/build/game_look.py)
 

@@ -43,6 +43,11 @@ FEATURE = {
     "game": 1270,  # 1153: three.js (three.module.js + three.core.js), world.js, the mode and its parts
     "advisors": 90,  # 78
 }
+# Lazy chunks: code a feature fetches only on a rare action, never when it opens. Each is counted on its own (what it adds
+# to its feature), not in the feature's payload; the feature's walk stops at it.
+LAZY_CHUNKS = {
+    "js/ext/game/life/interior.js": 30,  # 7 (playlife C10: the rooms and their controller, fetched at the first door)
+}
 # The role-play mode (2026-11-30, worst scene × device in the comments). Owner's rule: quality stays, load smart: the
 # first frame waits only for what it draws; the rest streams after it by proximity and need (docs/DATA_CONTRACTS.md
 # "Game asset streaming").
@@ -101,12 +106,14 @@ STATIC = re.compile(r"""^\s*(?:import|export)\s[^;]*?\bfrom\s*["'](\.[^"']+)["']
 DYNAMIC = re.compile(r"""import\(\s*["'](\.[^"']+)["']\s*\)""")
 
 
-def closure(entries, dynamic=False):
-    """Every module reachable from entries by relative imports (literal dynamic ones too if dynamic)."""
+def closure(entries, dynamic=False, stop=frozenset()):
+    """Every module reachable from entries by relative imports (literal dynamic ones too if dynamic), not walking into
+    the modules in stop (lazy chunks) unless they are entries."""
     seen, todo = set(), [e.resolve() for e in entries]
+    first = set(todo)
     while todo:
         f = todo.pop()
-        if f in seen or not f.exists():
+        if f in seen or not f.exists() or (f in stop and f not in first):
             continue
         seen.add(f)
         src = f.read_text()
@@ -143,7 +150,11 @@ class Payload:
         startup = closure([js / f"ext/{m}/index.js" for m in mods if m not in late] + [js / "i18n/vi-more.js"]) - self.first
         self.startup_ext = kb(startup)
         base = self.first | startup  # (a feature's own lazy part: what it adds to what every visit loads)
-        self.features = {d.name: kb(closure([d / "index.js"], dynamic=True) - base) for d in sorted((js / "ext").iterdir()) if (d / "index.js").exists()}
+        chunks = {(WEB / c).resolve() for c in LAZY_CHUNKS}
+        fsets = {d.name: closure([d / "index.js"], dynamic=True, stop=chunks) - base for d in sorted((js / "ext").iterdir()) if (d / "index.js").exists()}
+        self.features = {k: kb(v) for k, v in fsets.items()}
+        owner = lambda c: next(k for k in fsets if f"/ext/{k}/" in c)  # noqa: E731
+        self.chunks = {c: kb(closure([WEB / c], dynamic=True, stop=chunks - {(WEB / c).resolve()}) - base - fsets[owner(c)]) for c in LAZY_CHUNKS}
         game = WEB / "data/game"
         # the role-play mode by phase, as the loaders fetch it (tests/payload_phases.mjs)
         out = subprocess.run(["node", str(ROOT / "tests/payload_phases.mjs")], capture_output=True, text=True, check=True).stdout
@@ -192,6 +203,12 @@ class PayloadBudget(unittest.TestCase):
         for name, v in payload().features.items():
             with self.subTest(feature=name):
                 self.assertLess(v, FEATURE.get(name, FEATURE_DEFAULT), f"ext/{name} lazy payload over budget")
+
+    def test_lazy_chunks(self):
+        for c, v in payload().chunks.items():
+            with self.subTest(chunk=c):
+                self.assertTrue((WEB / c).exists(), c)
+                self.assertLess(v, LAZY_CHUNKS[c], f"{c}: lazy chunk over budget")
 
     def test_roleplay_first_entry(self):
         for k, v in payload().entry.items():
@@ -269,6 +286,8 @@ if __name__ == "__main__":
         print(f"  {k[0]:>3} {k[1]:<7} first {p.entry[k]:6.0f}  steady models {p.steady[k]:6.0f} / {STEADY_MODELS}  levels {p.levels[k]:6.0f} / {STEADY_LEVELS}  people {p.people[k]:6.0f} / {PEOPLE}")
     for n, v in sorted(p.features.items(), key=lambda x: -x[1]):
         print(f"  ext/{n:<16} {v:8.0f} kB / {FEATURE.get(n, FEATURE_DEFAULT)}")
+    for c, v in p.chunks.items():
+        print(f"  lazy chunk {c}: {v:.1f} kB / {LAZY_CHUNKS[c]}")
     for n, v in sorted(p.files.items(), key=lambda x: -x[1])[:40]:
         print(f"  {n:<26} {v:8.0f} kB / {FILE.get(n, FILE_DEFAULT)}")
     print(f"total served data  {p.total:8.0f} kB / {TOTAL}  ({len(p.files)} files + lens/*.json)")

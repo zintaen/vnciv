@@ -137,7 +137,7 @@ run `uv run python -m pipeline fetch`, then rebuild that layer's builder.
 - **Automatic:** downloads the Western Pacific CSV (~115 MB) and diffs storms since 1980 with a fix in the map window:
   new storms, new seasons, and track-type changes (PROVISIONAL → main). It then rebuilds:
   - lenses (typhoon counts and `_storms`) and the lens-reading `ext_*` builders;
-  - disasters, ext_motion (storm tracks), ext_seasons, timeline;
+  - disasters, ext_seasons, timeline;
   - catalog.
 - **Gotcha:** provisional storms are labelled by the build (`provisional_seasons`). The README sentence "the 2025–2026
   seasons are still provisional" is listed among the old-vintage lines: update it when that set changes.

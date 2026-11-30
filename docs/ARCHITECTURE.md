@@ -106,7 +106,7 @@ a route, they never move the player.
   openers (the palette searches places, themes, layers, events only); keys, deep links and a11y twins don't. Every
   opener carries `data-opens="<feature>"`; `tools/regress.py` "one opener" fails on a second visible one. No yields
   row in the top bar: national figures live in 📊 Số liệu › Toàn quốc.
-- Every feature names its home: welcome card, 🎬 (year bar), 📊 / place cards, 🔍, 🎮 (contextual, no menus),
+- Every feature names its home: welcome card, 🎬, 📊 / place cards, 🔍, 🎮 (contextual, no menus),
   or the single personal entry "📔 Sổ tay của tôi" (in ⋯ and the game journal). Some features have no UI (they are the zoom, the data, the PWA).
 - Contextual reveal: things appear at the right place, time and zoom (a market on market morning, snow only when cold).
 - Default clean: first open = the map + one card; personal features are opt-in.

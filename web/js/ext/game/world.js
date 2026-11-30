@@ -11,6 +11,7 @@ import {
   ACESFilmicToneMapping, AdditiveBlending, BackSide, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, CapsuleGeometry, CatmullRomCurve3, Color, ConeGeometry, CylinderGeometry, DirectionalLight, DoubleSide, DynamicDrawUsage, Fog, Group, HemisphereLight, IcosahedronGeometry, InstancedBufferAttribute, InstancedMesh, LineBasicMaterial, LineSegments, Matrix4, Mesh, MeshBasicMaterial, MeshLambertMaterial, OctahedronGeometry, PCFShadowMap, PerspectiveCamera, PlaneGeometry, Points, PointsMaterial, Quaternion, RepeatWrapping, SRGBColorSpace, Scene, ShaderMaterial, SphereGeometry, Sprite, SpriteMaterial, TubeGeometry, UniformsLib, UniformsUtils, Vector3, WebGLRenderer, Euler, DataTexture, LinearFilter, LinearMipmapLinearFilter, MeshStandardMaterial, PMREMGenerator, Vector2,
 } from "../../vendor/three/three.module.js"; // named imports: the build keeps only what is used
 import { lodBands, lodFade, lodLevel } from "./look/lod.js";
+import { wear } from "./look/shade.js";
 import { buildings, polygons, ribbons, hex3, MAT, roadIndex, oldFabric, inside, heightGrid, zebras, zebraSpots } from "./geom.js";
 import { postChain } from "./post.js";
 import { createRain } from "./rain.js";
@@ -1225,21 +1226,25 @@ export async function buildWorld(C, opts) {
       for (const m of s.parts.values()) { const b = m.userData.band; m.visible = !!b && s.d >= b.from * 0.9 - 1 && s.d < b.to * 1.1 + 1; }
     }
     for (let i = lmFades.length - 1; i >= 0; i--) {
-      const { m, t0 } = lmFades[i], f = Math.min(1, (performance.now() / 1000 - t0) / LM_FADE), mat = m.material;
-      mat.opacity = f;
-      if (f >= 1) { mat.transparent = false; mat.needsUpdate = true; lmFades.splice(i, 1); }
+      const { mat, t0 } = lmFades[i], f = Math.min(1, (performance.now() / 1000 - t0) / LM_FADE);
+      mat.opacity = f; // (the original: look/shade.js sync copies it to the twin; it stays "transparent" at opacity 1, as a
+      // switch to opaque would compile another program, on the frame)
+      if (f >= 1) lmFades.splice(i, 1);
     }
   }
   /** A loaded level of a tier-A place joins its group (the first one fades in). */
   async function lmPart(s, l) {
     if (s.parts.has(l) || !getAsset(l ? `${s.name}@${l}` : s.name)) return;
     const first = !s.seen;
-    const m = modelMesh(l ? `${s.name}@${l}` : s.name, { lod: true, bare: true, ...(first ? { transparent: true, opacity: 0 } : {}) });
+    const m = modelMesh(l ? `${s.name}@${l}` : s.name, { lod: true, bare: true, ...(first ? { transparent: true, opacity: 0 } : {}) }), mat = m.material;
     m.userData.level = l; m.visible = false; s.parts.set(l, m); s.seen = true; s.key = "";
-    if (first && levelsOn) try { s.grp.add(m); await renderer.compileAsync?.(s.grp, camera, scene); } catch { /* compiled on first draw instead */ }
+    if (levelsOn) { // (after the first frame: in the look's material (look/shade.js wear: the clean tier's Lambert twin), compiled off the frame)
+      m.material = wear(mat, lodTier !== "clean");
+      try { s.grp.add(m); await renderer.compileAsync?.(m, camera, scene); } catch { /* compiled on first draw instead */ }
+    }
     if (disposed) return;
     s.grp.add(m);
-    if (first) { if (levelsOn) lmFades.push({ m, t0: performance.now() / 1000 }); else { m.material.opacity = 1; m.material.transparent = false; } }
+    if (first) { if (levelsOn) lmFades.push({ mat, t0: performance.now() / 1000 }); else { mat.opacity = 1; mat.transparent = false; } }
   }
   const ready = inited.then(() => gate).then(() => loadTextures(renderer, phone)).then((T) => {
     if (disposed) return;

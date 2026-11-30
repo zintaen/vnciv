@@ -22,7 +22,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 EXT = ROOT / "web/js/ext"
 OUTPUTS = ["web/js/ext/list.js", "web/js/i18n", "web/data/sources.json", "web/data/data-licences.json", "web/data/catalog",
-           "docs/DATA_CONTRACTS.md"]
+           "docs/DATA_CONTRACTS.md", "web/assets/game/kit.json", "web/assets/game/lod.json", "web/assets/game/ASSETS.md"]
 
 
 def manifests(ext=EXT):
@@ -53,6 +53,9 @@ def run(*cmd):
 
 def main(argv):
     ext_list()
+    for gen in ("tools/registry.py", "tools/kitpacks.py"):  # (stream S1's generators, game/**: run first, the catalog reads kit.json)
+        if (ROOT / gen).exists() and run(gen):
+            raise SystemExit(f"regen: {gen} failed")
     run("tools/i18n/gen.py")  # (exits 1 while a data string lacks its translation: CI checks that in its own step)
     steps = [("-c", "from pipeline.build import catalog; catalog.build()"),
              ("-m", "pipeline.build.catalog_entities"),

@@ -167,7 +167,8 @@ class Payload:
         self.people = {(sc, dev): kb(W(ph["people"])) for sc, v in self.phases.items() for dev, ph in v.items()}
         self.eager = {p for v in self.phases.values() for ph in v.values() for p in ph["first"]}
         A = WEB / "assets/game"
-        self.game_files = {f.relative_to(WEB).as_posix(): wire(f) / KB for f in A.rglob("*") if f.is_file() and f.suffix not in {".md", ""}}
+        self.game_files = {f.relative_to(WEB).as_posix(): wire(f) / KB for f in A.rglob("*") if f.is_file() and f.suffix not in {".md", ""}
+                           and f.relative_to(A).parts[0] != "packs"}  # (packs/: the kit's per-pack sources, left out of the deploy)
         from pipeline.licences import NOT_SHIPPED
 
         files = [p for p in (WEB / "data").glob("*") if p.is_file() and p.name not in NOT_SHIPPED]  # (tools/build.py leaves these out)

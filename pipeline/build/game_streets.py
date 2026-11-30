@@ -336,9 +336,9 @@ def by_centroid(L, mx, my, want):
 CHUNK = 16
 
 
-def by_lines(L, mx, my, want, pad_m=PAD_M):
+def by_lines(L, mx, my, want, pad_m=PAD_M, rings=False):
     """Lines (or rings) → {tile: {feature: (first vertex, last vertex)}} for the chunks of ≤ CHUNK segments whose box
-    meets the tile grown by pad_m."""
+    meets the tile grown by pad_m (rings: their closing edge too)."""
     out = {}
     pad = pad_m / M
     for f in range(len(L.off) - 1):
@@ -346,6 +346,8 @@ def by_lines(L, mx, my, want, pad_m=PAD_M):
         for s in range(a, b - 1 if b - a > 1 else b, CHUNK):
             e = min(b, s + CHUNK + 1)
             xs, ys = mx[s:e], my[s:e]
+            if rings and e == b:
+                xs, ys = np.r_[xs, mx[a]], np.r_[ys, my[a]]
             for tx in range(math.floor((xs.min() - pad) / SIDE), math.floor((xs.max() + pad) / SIDE) + 1):
                 for ty in range(math.floor((ys.min() - pad) / SIDE), math.floor((ys.max() + pad) / SIDE) + 1):
                     if (tx, ty) not in want:
@@ -353,6 +355,32 @@ def by_lines(L, mx, my, want, pad_m=PAD_M):
                     d = out.setdefault((tx, ty), {})
                     r = d.get(f)
                     d[f] = (min(r[0], s), max(r[1], e)) if r else (s, e)
+    return out
+
+
+def inside_rings(L, mx, my, want, touched):
+    """Tiles wholly inside a ring (its box holds them, no edge meets them, their centre is inside: a big lake or river
+    holding the whole tile) → {tile: [feature]}."""
+    out = {}
+    for f in range(len(L.off) - 1):
+        a, b = int(L.off[f]), int(L.off[f + 1])
+        xs, ys = mx[a:b], my[a:b]
+        cand = [(tx, ty) for tx in range(math.floor(xs.min() / SIDE), math.floor(xs.max() / SIDE) + 1)
+                for ty in range(math.floor(ys.min() / SIDE), math.floor(ys.max() / SIDE) + 1)
+                if (tx, ty) in want and f not in touched.get((tx, ty), ())]
+        if not cand:
+            continue
+        px = (np.array([c[0] for c in cand]) + .5) * SIDE
+        py = (np.array([c[1] for c in cand]) + .5) * SIDE
+        hit = np.zeros(len(cand), bool)
+        x0, y0, x1, y1 = xs, ys, np.roll(xs, -1), np.roll(ys, -1)
+        for k in range(0, len(cand), 512):  # even-odd ray cast, vectorised over edges
+            X, Y = px[k:k + 512, None], py[k:k + 512, None]
+            c = ((y0 > Y) != (y1 > Y)) & (X < (x1 - x0) * (Y - y0) / np.where(y1 == y0, 1, y1 - y0) + x0)
+            hit[k:k + 512] = c.sum(1) % 2 == 1
+        for t, h in zip(cand, hit.tolist()):
+            if h:
+                out.setdefault(t, []).append(f)
     return out
 
 
@@ -468,7 +496,9 @@ def tile(key):
         r = simplify_ring(r, 1.0) if len(r) >= 3 else None
         if r:
             water.append(flat(r))
-    land = []
+    full = [-K, -K, K, -K, K, K, -K, K]  # (a ring holding the whole tile)
+    water += [list(full) for _ in g["water_in"].get(key, ())[:1]]
+    land = [list(full) for _ in g["land_in"].get(key, ())[:1]]
     for f in g["land_t"].get(key, {}):
         a, b = int(g["land"].off[f]), int(g["land"].off[f + 1])
         r = clip_ring(pts_of("land", a, b), K)
@@ -544,8 +574,10 @@ def build():
     G["bld_t"] = by_centroid(G["bld"], G["bld_x"], G["bld_y"], want)
     G["ms_t"] = by_centroid(G["ms"], G["ms_x"], G["ms_y"], want)
     for name in ("hw", "water", "land", "rivers", "rail", "coast"):
-        G[name + "_t"] = by_lines(G[name], G[name + "_x"], G[name + "_y"], want,
+        G[name + "_t"] = by_lines(G[name], G[name + "_x"], G[name + "_y"], want, rings=name in ("water", "land"),
                                   pad_m=CR.PAD_M + 10 if name == "hw" else PAD_M + RIVER_HW if name == "rivers" else PAD_M)
+    for name in ("water", "land"):
+        G[name + "_in"] = inside_rings(G[name], G[name + "_x"], G[name + "_y"], want, G[name + "_t"])
     # tagged nodes by tile (with the graph's 150 m margin)
     from .h3grid import to_map
     nid = list(osm["nodes"])

@@ -3,7 +3,7 @@
 // items as the kit's models (instanced, one shared geometry per model), moves the traffic along the country roads, and
 // keeps the sea's vessels (planSea) around the player, squid boats lit at night. Pack not in yet: the item is left to
 // the layer's plain shapes and the tile is built again once the pack lands (onPack).
-import { InstancedMesh, Matrix4, Quaternion, Vector3, Group, MeshLambertMaterial, MeshBasicMaterial, InstancedBufferAttribute, SphereGeometry } from "../../vendor/three/three.module.js";
+import { InstancedMesh, Matrix4, Quaternion, Vector3, Group, MeshLambertMaterial, MeshBasicMaterial, InstancedBufferAttribute, SphereGeometry, PlaneGeometry, ShaderMaterial, AdditiveBlending } from "../../vendor/three/three.module.js";
 import { getAsset, packOf, loadPack, kitPatch } from "./assets.js";
 import { masked } from "./detail/mask.js";
 import * as CL from "./countrylife.js";
@@ -88,8 +88,16 @@ export function createLifeDraw(o) {
   // the sea's vessels: one pool of instances per model, placed again 4 times a second
   const seaG = new Group(), pools = new Map(), seaMat = new MeshLambertMaterial({ vertexColors: true });
   seaMat.onBeforeCompile = kitPatch; seaMat.customProgramCacheKey = () => "kit";
-  const lamps = new InstancedMesh(new SphereGeometry(0.9, 8, 6), new MeshBasicMaterial({ color: "#fff3b0" }), 64);
-  lamps.count = 0; lamps.frustumCulled = false; seaG.add(lamps); o.root.add(seaG);
+  // squid lamps (real3): rows of bare bulbs over each lit boat, brighter than white (HDR: the real look's bloom haloes
+  // them), and a warm pool of light on the water under each boat (additive, no light source)
+  const lampM = new MeshBasicMaterial({ color: "#fff3b0" }); lampM.color.multiplyScalar(5);
+  const lamps = new InstancedMesh(new SphereGeometry(0.9, 8, 6), lampM, 64 * 6);
+  const poolM = new ShaderMaterial({ transparent: true, depthWrite: false, blending: AdditiveBlending, fog: false, uniforms: {},
+    vertexShader: "varying vec2 vU; void main() { vU = uv * 2.0 - 1.0; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0); }",
+    fragmentShader: "varying vec2 vU; void main() { float r = length(vU); gl_FragColor = vec4(vec3(1.0, 0.78, 0.42) * 0.55 * pow(max(0.0, 1.0 - r), 2.2), 1.0); }" });
+  poolM.userData.look = false;
+  const glows = new InstancedMesh(new PlaneGeometry(1, 1).rotateX(-Math.PI / 2), poolM, 64);
+  lamps.count = glows.count = 0; lamps.frustumCulled = glows.frustumCulled = false; seaG.add(lamps, glows); o.root.add(seaG);
   let seaAt = 0;
   function sea(mx, my, tn, how) {
     if (tn - seaAt < 0.25) return;
@@ -97,10 +105,11 @@ export function createLifeDraw(o) {
     // hulls within range; at night the lit squid boats far out too (their lamps on the horizon, no hull drawn)
     const ms = o.nowMs(), hr = ((ms / 3.6e6 + 7) % 24 + 24) % 24, night = hr >= 18 || hr < 5, R0 = phone ? 15 : 40;
     const list = how === "air" ? [] : CL.planSea(env, mx, my, ms, { waterAt: night ? (x, y) => (Math.abs(x - mx) > R0 || Math.abs(y - my) > R0 ? true : o.waterAt(x, y)) : o.waterAt, range: night ? (phone ? 50 : 100) : R0 }), used = new Map(), F = o.frame(), base = o.base();
-    let nl = 0;
+    let nl = 0, ng = 0;
+    const glow = (X, Y, r) => { if (ng < 64) glows.setMatrixAt(ng++, tM.compose(tP.set(X, -base + 0.15, -Y), tQ.identity(), tS.set(r, 1, r))); };
     for (const v of list) {
       if (Math.abs(v.mx - mx) > R0 || Math.abs(v.my - my) > R0) { // (far: its light only)
-        if (v.light && nl < 64) { const X = (v.mx - F.x) * M, Y = (F.y - v.my) * M; lamps.setMatrixAt(nl++, tM.compose(tP.set(X, -base + 6, -Y), tQ.identity(), tS.setScalar(Math.min(60, Math.hypot(v.mx - mx, v.my - my) * 0.35 + 2)))); }
+        if (v.light && nl < 64 * 6) { const X = (v.mx - F.x) * M, Y = (F.y - v.my) * M, d = Math.hypot(v.mx - mx, v.my - my); lamps.setMatrixAt(nl++, tM.compose(tP.set(X, -base + 6, -Y), tQ.identity(), tS.setScalar(Math.min(60, d * 0.35 + 2)))); glow(X, Y, Math.min(400, 30 + d * 1.2)); }
         continue;
       }
       let pool = pools.get(v.model);
@@ -116,15 +125,19 @@ export function createLifeDraw(o) {
       const pt = CL.paintOf(v.id, CL.hash(Math.round(v.mx * 7), Math.round(v.my * 7), 5, 0), 1), ga = pool.geometry.attributes;
       if (pt && ga.paintA.count > n) { ga.paintA.setXYZ(n, ...hex(pt[0])); ga.paintB.setXYZ(n, ...hex(pt[1])); ga.paintA.needsUpdate = ga.paintB.needsUpdate = true; }
       used.set(pool, n + 1);
-      if (v.light && nl < 64) lamps.setMatrixAt(nl++, tM.compose(tP.set(X, -base + 6, -Y), tQ.identity(), tS.setScalar(1)));
+      if (v.light) { // a row of bulbs along the hull, ~3.5 m up (squid boats hang 20–40 lamps on lines above the deck)
+        const ca = Math.sin(v.yaw), sa = Math.cos(v.yaw);
+        for (let b = 0; b < 6 && nl < 64 * 6; b++) { const u = (b - 2.5) * 1.6; lamps.setMatrixAt(nl++, tM.compose(tP.set(X + ca * u, -base + 3.5, -Y + sa * u), tQ.identity(), tS.setScalar(0.32))); }
+        glow(X, Y, 26);
+      }
     }
     for (const pool of pools.values()) { pool.count = used.get(pool) || 0; pool.instanceMatrix.needsUpdate = true; }
-    lamps.count = nl; lamps.instanceMatrix.needsUpdate = true;
+    lamps.count = nl; lamps.instanceMatrix.needsUpdate = true; glows.count = ng; glows.instanceMatrix.needsUpdate = true;
     o.stats.vessels = list.length;
   }
   function dispose() {
     seaG.removeFromParent();
-    lamps.geometry.dispose(); lamps.material.dispose(); seaMat.dispose();
+    lamps.geometry.dispose(); lamps.material.dispose(); glows.geometry.dispose(); poolM.dispose(); seaMat.dispose();
     ready.clear(); // (the kit's buffers are the asset cache's)
   }
   /** The street tiles' trees as regional kit trees (detail/draw.js): [[x, y]…] frame metres → [{geo, list}] (a tree

@@ -8,10 +8,16 @@
                                                     # in web/data/game/manifest.json (pipeline/build/game_city.py)
     uv run python tools/tiles_upload.py --country ...  # the role-play country layer: web/dev/country/<archive>, named
                                                        # in web/data/game/country.json (pipeline/build/game_country.py)
-    uv run python tools/tiles_upload.py --streets ...  # C14 street detail: web/dev/streets/<archive>, named in
+    uv run --with boto3 python tools/tiles_upload.py --streets ...  # C14 street detail: web/dev/streets/<archive>, named in
                                                        # web/data/game/streets.json (pipeline/build/game_streets.py)
 
-It runs Cloudflare's wrangler CLI through npx (pinned below). Credentials never touch the repo: either run
+An archive over wrangler's single-put limit (300 MiB; the streets archive is ~420 MB) goes up by R2's S3-compatible
+multipart API instead (boto3: `uv run --with boto3 python tools/tiles_upload.py --streets`). Its keys come from the
+environment only: R2_ACCESS_KEY_ID + R2_SECRET_ACCESS_KEY (an R2 API token's S3 pair), else derived from
+CLOUDFLARE_API_TOKEN (access key = the token's id, secret = SHA-256 of the token, Cloudflare's documented rule); with
+CLOUDFLARE_ACCOUNT_ID for the endpoint. A wrangler OAuth login alone cannot sign S3 requests. Nothing is printed of them.
+
+Small archives run Cloudflare's wrangler CLI through npx (pinned below). Credentials never touch the repo: either run
 `npx wrangler@4.169.0 login` once (OAuth, stored in your home folder), or export CLOUDFLARE_API_TOKEN (a token with
 "Workers R2 Storage: Edit") and CLOUDFLARE_ACCOUNT_ID in the shell that runs this script.
 The archive name carries its content hash, so it is uploaded as immutable (cached for a year); a rebuild makes a new
@@ -46,6 +52,71 @@ ARCHIVES = {
     "streets": ("web/data/game/streets.json", "web/dev/streets",
                 "`uv run --group h3 python -m pipeline.build.game_streets`"),
 }
+
+
+PUT_MAX = 300 * 1024 * 1024  # wrangler r2 object put's limit (MAX_UPLOAD_SIZE_BYTES)
+PART = 64 * 1024 * 1024  # multipart part size (R2: 5 MiB–5 GiB, all parts but the last the same size)
+
+
+def s3_keys():
+    """(access key id, secret, account id) from the environment, or exit with what is missing (never printed)."""
+    acc = os.environ.get("CLOUDFLARE_ACCOUNT_ID")
+    kid, sec = os.environ.get("R2_ACCESS_KEY_ID"), os.environ.get("R2_SECRET_ACCESS_KEY")
+    tok = os.environ.get("CLOUDFLARE_API_TOKEN")
+    if not (kid and sec) and tok:
+        req = urllib.request.Request("https://api.cloudflare.com/client/v4/user/tokens/verify",
+                                     headers={"Authorization": f"Bearer {tok}", "User-Agent": "vnciv-tiles-upload"})
+        try:
+            with urllib.request.urlopen(req, timeout=30) as r:
+                kid = json.load(r)["result"]["id"]
+        except Exception as e:
+            sys.exit(f"CLOUDFLARE_API_TOKEN could not be verified ({type(e).__name__})")
+        sec = hashlib.sha256(tok.encode()).hexdigest()
+    if not (acc and kid and sec):
+        sys.exit("multipart upload needs CLOUDFLARE_ACCOUNT_ID and either R2_ACCESS_KEY_ID + R2_SECRET_ACCESS_KEY or "
+                 "CLOUDFLARE_API_TOKEN (Workers R2 Storage: Edit) in the environment")
+    return kid, sec, acc
+
+
+def multipart(path, key, size, dry):
+    """Upload path to r2://BUCKET/key in PART-sized parts (S3 multipart; aborted on any failure)."""
+    n = -(-size // PART)
+    print(f"$ multipart upload r2://{BUCKET}/{key}: {n} parts of {PART >> 20} MiB "
+          "(content-type application/vnd.pmtiles, cache-control public, max-age=31536000, immutable)")
+    if dry:
+        return
+    try:
+        import boto3
+    except ImportError:
+        sys.exit("multipart needs boto3: uv run --with boto3 python tools/tiles_upload.py ...")
+    kid, sec, acc = s3_keys()
+    s3 = boto3.client("s3", endpoint_url=f"https://{acc}.r2.cloudflarestorage.com", aws_access_key_id=kid,
+                      aws_secret_access_key=sec, region_name="auto")
+    up = s3.create_multipart_upload(Bucket=BUCKET, Key=key, ContentType="application/vnd.pmtiles",
+                                    CacheControl="public, max-age=31536000, immutable")["UploadId"]
+    parts = []
+    try:
+        with open(path, "rb") as f:
+            for i in range(1, n + 1):
+                body = f.read(PART)
+                for k in range(4):
+                    try:
+                        et = s3.upload_part(Bucket=BUCKET, Key=key, UploadId=up, PartNumber=i, Body=body)["ETag"]
+                        break
+                    except Exception as e:
+                        if k == 3:
+                            raise
+                        print(f"  part {i}: {type(e).__name__}, again", flush=True)
+                parts.append({"PartNumber": i, "ETag": et})
+                print(f"  part {i}/{n} up", flush=True)
+        s3.complete_multipart_upload(Bucket=BUCKET, Key=key, UploadId=up, MultipartUpload={"Parts": parts})
+    except BaseException:
+        s3.abort_multipart_upload(Bucket=BUCKET, Key=key, UploadId=up)
+        raise
+    h = s3.head_object(Bucket=BUCKET, Key=key)
+    if h["ContentLength"] != size:
+        sys.exit(f"uploaded size {h['ContentLength']} != {size}")
+    print(f"done: {size:,} bytes")
 
 
 def run(cmd, dry):
@@ -84,6 +155,10 @@ def main(args):
     if hashlib.sha256(data).hexdigest() != arc["sha256"] or len(data) != arc["bytes"]:
         sys.exit(f"the archive does not match its manifest: rebuild it with {build}")
     print(f"{arc['file']}: {len(data) / 1e6:.1f} MB → r2://{BUCKET}/{arc['file']} ({arc['url']})")
+    if len(data) > PUT_MAX or "--multipart" in args:
+        del data
+        multipart(path, arc["file"], path.stat().st_size, dry)
+        return
     run(WRANGLER + ["r2", "object", "put", f"{BUCKET}/{arc['file']}", "--file", str(path), "--remote",
                     "--content-type", "application/vnd.pmtiles",
                     "--cache-control", "public, max-age=31536000, immutable"], dry)

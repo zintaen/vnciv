@@ -189,6 +189,7 @@ export async function loadKit(list) {
 /** The paint patch for a vertex shader: tinted parts × the instance paints (paintA/paintB attributes, as world.js
  * instanced() adds them). Chain it into another onBeforeCompile (e.g. world.js holed()) when needed. */
 export function kitPatch(s) {
+  Object.assign(s.uniforms, LODU);
   s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute float tint;\n#ifdef USE_INSTANCING\nattribute vec3 paintA;\nattribute vec3 paintB;\n#endif\n" + LOD_V)
     .replace("#include <color_vertex>", "#include <color_vertex>\n#ifdef USE_INSTANCING\nvColor.rgb *= tint < 0.5 ? vec3(1.0) : tint < 1.5 ? paintA : paintB;\n#endif")
     .replace("#include <project_vertex>", "#include <project_vertex>\n" + LOD_V2);
@@ -196,6 +197,7 @@ export function kitPatch(s) {
 }
 /** The LOD crossfade alone (for a material without the kit's paints, e.g. world.js's building tiles). */
 export function lodPatch(s) {
+  Object.assign(s.uniforms, LODU);
   s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\n" + LOD_V).replace("#include <project_vertex>", "#include <project_vertex>\n" + LOD_V2);
   lodFrag(s);
 }
@@ -204,8 +206,20 @@ function lodFrag(s) { s.fragmentShader = s.fragmentShader.replace("#include <com
 // origin (per instance, or per vertex on a single mesh); a level fades in over in0..in1 and out over out0..out1 by a
 // 4×4 ordered dither, the next level the exact complement (no popping, no blending). An end below 1.5 m = no fade
 // there (a missing attribute reads 0 or 1). Negative values: the distance is each vertex's own (large meshes such as
-// world.js's building tiles, whose origin is far from their nearest parts).
-const LOD_V = "attribute vec4 lodF;\nvarying float vLodT;";
+// world.js's building tiles, whose origin is far from their nearest parts). The dither is only the fade: once the camera
+// rests (lodRest), uLodRest takes every partial fade to whole over 0.4 s (each instance to the level of its band's
+// middle, the other level the exact complement), so nothing stands dithered at rest.
+const LOD_V = "attribute vec4 lodF;\nvarying float vLodT;\nuniform float uLodRest;";
+export const LODU = { uLodRest: { value: 0 } };
+const camAt = new Float64Array(7);
+let restAt = 0;
+/** Once a frame (world.js draw): the crossfade settles while the camera stands still, and comes back as it moves. */
+export function lodRest(cam, now = performance.now()) {
+  const p = cam.position, q = cam.quaternion, v = [p.x, p.y, p.z, q.x, q.y, q.z, q.w], dt = Math.min(0.1, (now - restAt) / 1000) || 0;
+  const moved = v.some((x, i) => Math.abs(x - camAt[i]) > 1e-4);
+  camAt.set(v); restAt = now;
+  LODU.uLodRest.value = Math.max(0, Math.min(1, LODU.uLodRest.value + (moved ? -dt : dt) / 0.4));
+}
 const LOD_V2 = `{
   bool pv = lodF.y < -1.5 || lodF.w < -1.5; vec4 lf = abs(lodF); // (negative: by each vertex's own distance)
 #ifdef USE_INSTANCING
@@ -216,6 +230,7 @@ const LOD_V2 = `{
   float d = distance(cameraPosition, lo);
   float fi = lf.y > 1.5 ? clamp((d - lf.x) / (lf.y - lf.x), 0.0, 1.0) : 1.0;
   float fo = lf.w > 1.5 ? clamp((d - lf.z) / (lf.w - lf.z), 0.0, 1.0) : 0.0;
+  fi = mix(fi, step(0.5, fi), uLodRest); fo = mix(fo, step(0.5, fo), uLodRest);
   vLodT = fo > 0.0 ? -fo : fi; }`;
 const LOD_F = `{ vec2 lp = mod(floor(gl_FragCoord.xy), 4.0);
   float g = ((mod(lp.x + lp.y * 2.0, 4.0) * 4.0 + mod(lp.y, 2.0) * 2.0 + mod(lp.x, 2.0)) + 0.5) / 16.0;
@@ -254,6 +269,16 @@ export function windPatch(s) {
     .replace("#include <begin_vertex>", "#include <begin_vertex>\n" + WIND_V);
   // leaf cards are two-sided and carry normals out of the crown: the back face keeps the front's normal
   s.fragmentShader = s.fragmentShader.replace("#include <normal_fragment_begin>", "#include <normal_fragment_begin>\n#ifdef DOUBLE_SIDED\nnormal *= faceDirection;\n#endif");
+  // impostors (KIT_IMP, tools/blender/impostor.py): the render is tint-neutral and its alpha the tint code per texel
+  // (0.6 keep, 0.8 paint A, 1.0 paint B; below 0.45 cut), so a far tree keeps its instance paints (bloom, cherries)
+  const paints = s.vertexShader.includes("attribute vec3 paintA");
+  if (paints) s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vPA;\nvarying vec3 vPB;")
+    .replace("#include <begin_vertex>", "#include <begin_vertex>\n#ifdef KIT_IMP\n#ifdef USE_INSTANCING\nvPA = paintA; vPB = paintB;\n#else\nvPA = vec3(1.0); vPB = vec3(1.0);\n#endif\n#endif");
+  s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\n" + (paints ? "varying vec3 vPA;\nvarying vec3 vPB;\n" : ""))
+    .replace("#include <map_fragment>", `#include <map_fragment>
+#if defined(KIT_IMP) && defined(USE_MAP)
+{ float ta = texture2D(map, vMapUv).a; diffuseColor.a = step(0.45, ta);${paints ? "\n  diffuseColor.rgb *= ta > 0.9 ? vPB : ta > 0.7 ? vPA : vec3(1.0);" : ""} }
+#endif`);
 }
 const texs = new Map(); // map key ("fol" = the leaf atlas, else an impostor file) → {tex, users: Set of materials}
 function texOf(key) {
@@ -295,7 +320,7 @@ export function plantMat(g, base) {
   const ob = base.onBeforeCompile, ck = base.customProgramCacheKey;
   m.onBeforeCompile = (s, r) => { ob.call(base, s, r); windPatch(s); };
   m.customProgramCacheKey = () => ck.call(base) + "|wind";
-  if (key) { const t = texOf(key); m.side = DoubleSide; m.alphaTest = 0.45; m.map = t.tex; t.users.add(m); }
+  if (key) { const t = texOf(key); m.side = DoubleSide; m.alphaTest = 0.45; m.map = t.tex; t.users.add(m); if (key !== "fol") m.defines = { ...m.defines, KIT_IMP: "" }; }
   base.addEventListener("dispose", () => { m.dispose(); texs.get(key)?.users.delete(m); });
   isFol.add(m); by.set(key, m);
   return m;

@@ -18,7 +18,7 @@ import { createRain } from "./rain.js";
 import { setSky as groundSky } from "./ground.js";
 import { deckLift, densify, hidden, footprint, LM_PREFETCH } from "./landmarks.js";
 import { LM_NIGHT, modelMesh, modelExtras, shapeMesh, lightTick } from "./lmdraw.js";
-import { getAsset, kitMaterial, kitPatch, kitPlaces, lodEntry, lodFull, lodPatch, kitInfo, packOf, loadPack, needLevel, levelDone, onLevels, WIND, dress } from "./assets.js"; // the GLB kit (G1.5 assets stream); every use keeps a procedural fallback
+import { getAsset, kitMaterial, kitPatch, kitPlaces, lodEntry, lodFull, lodPatch, kitInfo, packOf, loadPack, needLevel, levelDone, onLevels, WIND, dress, lodRest } from "./assets.js"; // the GLB kit (G1.5 assets stream); every use keeps a procedural fallback
 import { rng, pathOf, planVehicles, roadEnds, vehicleAt, animalAt, STROLL, heightAt, decodeLook, LOOK, along, blocker, lookTags } from "./logic.js";
 import { VEH, PAL, SHIRTS, mixFor, pick, agentPaint } from "../street/mix.js";
 
@@ -1401,6 +1401,7 @@ export async function buildWorld(C, opts) {
   /** Draw a frame; focus = the camera's distance to the player (the tilt-shift's sharp zone). */
   function draw(focus = 16) {
     WIND.uWindTime.value = performance.now() / 1000; // (the plants' sway: assets.js WIND)
+    lodRest(camera); // (the LOD dither settles while the camera rests)
     kbucket(); tbucket(); tilesLod();
     if (lodObjs.length || lms.length) {
       const fovY = (camera.fov * Math.PI) / 180, viewH = renderer.domElement.clientHeight || 900;

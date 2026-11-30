@@ -480,8 +480,8 @@
   },
   "nature": {
    "file": "nature.glb.gz",
-   "bytes": 228473,
-   "glb_bytes": 726784,
+   "bytes": 237884,
+   "glb_bytes": 744424,
    "assets": [
     "mangrove_clump",
     "tea_bush_row",
@@ -641,8 +641,8 @@
   },
   "regional": {
    "file": "regional.glb.gz",
-   "bytes": 345233,
-   "glb_bytes": 1170244,
+   "bytes": 346452,
+   "glb_bytes": 1172352,
    "assets": [
     "house_stilt",
     "house_stilt_long",
@@ -724,8 +724,8 @@
   },
   "trees": {
    "file": "trees.glb.gz",
-   "bytes": 116674,
-   "glb_bytes": 259384,
+   "bytes": 116374,
+   "glb_bytes": 259380,
    "assets": [
     "tree_bang",
     "tree_sao",
@@ -737,8 +737,8 @@
   },
   "trees2": {
    "file": "trees2.glb.gz",
-   "bytes": 274646,
-   "glb_bytes": 670712,
+   "bytes": 280568,
+   "glb_bytes": 678488,
    "assets": [
     "tree_phuong",
     "tree_sau",
@@ -767,8 +767,8 @@
   },
   "trees3": {
    "file": "trees3.glb.gz",
-   "bytes": 208497,
-   "glb_bytes": 535692,
+   "bytes": 221409,
+   "glb_bytes": 564468,
    "assets": [
     "forest_evergreen",
     "forest_pine",
@@ -1571,18 +1571,18 @@
    "pack": "trees3",
    "size": [
     19.07,
-    10.0,
+    9.61,
     10.81
    ],
    "min": [
     -9.087,
-    0.0,
+    -0.008,
     -5.325
    ],
-   "verts": 3313,
-   "tris": 2402,
+   "verts": 3400,
+   "tris": 2510,
    "tint": [],
-   "note": "lũy tre làng: a 14 m village bamboo hedge (tre gai) on a low earth bank, 5 clumps of arching culms ~8-10 m with leaf sprays",
+   "note": "lũy tre làng: a 14 m village bamboo hedge (tre gai), 5 clumps of arching culms ~8-10 m with leaf sprays",
    "life": {
     "cls": "plant",
     "regions": [
@@ -4955,15 +4955,15 @@
    "size": [
     4.63,
     3.82,
-    1.6
+    1.5
    ],
    "min": [
     -2.346,
     0.0,
-    -0.8
+    -0.767
    ],
-   "verts": 824,
-   "tris": 412,
+   "verts": 888,
+   "tris": 504,
    "tint": [],
    "note": "hồ tiêu (Piper nigrum): a row of 4 vines trained up 3.5 m posts, dense columns of glossy heart-shaped leaves, Tây Nguyên / Gia Lai",
    "life": {
@@ -4973,6 +4973,7 @@
      "south_east"
     ],
     "where": [
+     "plantation",
      "field",
      "highland"
     ],
@@ -5581,17 +5582,17 @@
   "forest_dipterocarp": {
    "pack": "trees3",
    "size": [
-    13.31,
+    12.21,
     14.32,
-    16.07
+    15.38
    ],
    "min": [
-    -6.657,
+    -5.567,
     -0.025,
     -9.07
    ],
-   "verts": 1191,
-   "tris": 728,
+   "verts": 1160,
+   "tris": 690,
    "tint": [
     1
    ],
@@ -5632,15 +5633,15 @@
    "size": [
     15.14,
     30.84,
-    16.25
+    16.14
    ],
    "min": [
     -7.535,
     -0.04,
     -9.251
    ],
-   "verts": 1977,
-   "tris": 1236,
+   "verts": 1946,
+   "tris": 1198,
    "tint": [],
    "note": "rừng kín thường xanh: a ~14 m patch of tropical evergreen forest: one buttressed emergent, a closed canopy of 6 trees 16-22 m, understorey shrubs",
    "life": {
@@ -5665,19 +5666,19 @@
   "forest_pine": {
    "pack": "trees3",
    "size": [
-    14.63,
-    24.41,
-    15.0
+    13.85,
+    22.21,
+    11.43
    ],
    "min": [
     -7.495,
-    0,
-    -7.5
+    0.0,
+    -6.358
    ],
-   "verts": 4937,
-   "tris": 2578,
+   "verts": 5028,
+   "tris": 2676,
    "tint": [],
-   "note": "đồi thông Đà Lạt: a grassy ~15 m hill knoll with 6 Pinus kesiya 14-22 m",
+   "note": "đồi thông Đà Lạt: a ~15 m stand of 6 Pinus kesiya 14-22 m (the knoll is the terrain's)",
    "life": {
     "cls": "plant",
     "regions": [
@@ -5698,17 +5699,17 @@
   "forest_tram": {
    "pack": "trees3",
    "size": [
-    12.46,
+    12.05,
     13.93,
-    13.0
+    12.53
    ],
    "min": [
     -6.282,
     -0.006,
-    -6.5
+    -6.348
    ],
-   "verts": 2583,
-   "tris": 1644,
+   "verts": 2552,
+   "tris": 1606,
    "tint": [],
    "note": "rừng tràm U Minh: ~13 m patch of 11 slender pale melaleuca trees standing in dark peat water",
    "life": {
@@ -15174,19 +15175,19 @@
   "plantation_acacia": {
    "pack": "trees3",
    "size": [
-    14.14,
-    15.43,
-    14.98
+    12.62,
+    14.9,
+    14.21
    ],
    "min": [
-    -7.144,
+    -6.366,
     -0.002,
-    -7.589
+    -6.882
    ],
-   "verts": 5880,
-   "tris": 3516,
+   "verts": 6792,
+   "tris": 4152,
    "tint": [],
-   "note": "rừng keo trồng: a 12 x 12 m block, 3 rows of 4 straight Acacia mangium 12.5-15 m on red soil",
+   "note": "rừng keo trồng: a 12 x 12 m block, 3 rows of 4 straight Acacia mangium 12.5-15 m (the ground shader paints the soil; only a dark patch at each foot)",
    "life": {
     "cls": "plant",
     "regions": [
@@ -15657,17 +15658,17 @@
   "rubber_tree_row": {
    "pack": "nature",
    "size": [
-    15.21,
-    15.77,
-    5.92
+    14.18,
+    15.53,
+    5.29
    ],
    "min": [
-    -7.441,
+    -7.268,
     -0.003,
-    -2.885
+    -2.717
    ],
-   "verts": 2768,
-   "tris": 1584,
+   "verts": 3432,
+   "tris": 1976,
    "tint": [],
    "note": "cao su (Hevea brasiliensis): a plantation row of 4 straight pale trees 3 m apart, tapping panels and collecting cups at ~1.3 m, small high crowns of trifoliate leaves; ~16 m",
    "life": {
@@ -17422,8 +17423,8 @@
     -0.014,
     -3.381
    ],
-   "verts": 1304,
-   "tris": 652,
+   "verts": 1280,
+   "tris": 640,
    "tint": [],
    "note": "hàng chè (Camellia sinensis): a 6.4 m row of tea pruned to a flat plucking table ~0.85 m high and 1 m wide, on a low earth ridge",
    "life": {
@@ -17751,14 +17752,14 @@
   "tree_dau": {
    "pack": "trees",
    "size": [
-    10.84,
-    24.72,
-    9.98
+    10.6,
+    24.77,
+    9.78
    ],
    "min": [
-    -5.507,
+    -5.061,
     -0.025,
-    -5.117
+    -4.95
    ],
    "verts": 1706,
    "tris": 970,
@@ -17925,17 +17926,17 @@
   "tree_keo": {
    "pack": "trees2",
    "size": [
-    6.13,
-    16.72,
-    6.02
+    5.36,
+    16.43,
+    5.64
    ],
    "min": [
-    -3.057,
+    -2.471,
     -0.002,
-    -2.997
+    -2.957
    ],
-   "verts": 872,
-   "tris": 484,
+   "verts": 1160,
+   "tris": 628,
    "tint": [],
    "note": "keo lá tràm (Acacia mangium): slim straight grey trunk, compact oval crown of sickle-shaped phyllodes; ~16 m (15-20 m at a 5-8 year plantation harvest)",
    "life": {
@@ -18055,14 +18056,14 @@
   "tree_sao": {
    "pack": "trees",
    "size": [
-    9.05,
-    16.7,
-    9.31
+    8.31,
+    16.68,
+    8.93
    ],
    "min": [
-    -4.517,
+    -3.906,
     -0.007,
-    -4.629
+    -4.664
    ],
    "verts": 1608,
    "tris": 864,
@@ -27234,6 +27235,6 @@
   "boats",
   "animals"
  ],
- "total_bytes": 8032995,
+ "total_bytes": 8062159,
  "lod": "lod.json"
 }

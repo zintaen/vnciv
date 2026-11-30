@@ -124,7 +124,7 @@ Rebuild: `uv run --with numpy --with pillow python tools/foliage_tex.py`, then `
 `vnkit_n.py`, `vnkit_d.py -- --packs trees2,trees3,regional` (it also restores every plant's `life`), then tools/lod.py
 per pack (trees, cover, nature: --class prop; culture-village, regional, trees2, trees3: --class building).
 
-## Assets (mirrors kit.json; total 7845 kB)
+## Assets (mirrors kit.json; total 7873 kB)
 
 
 ### `animals` — animals.glb.gz, 24.1 kB (5 assets)
@@ -503,14 +503,14 @@ per pack (trees, cover, nature: --class prop; culture-village, regional, trees2,
 | `co_floor` | 4.0×4.2×0.8 | 428 | A | colonial-era upper floor 4 × 4.2 m: a tall French window with green shutters, pediment, pilasters and an iron balconette; paint A = facade |
 | `co_cornice` | 4.0×1.3×0.6 | 284 | A | colonial-era cornice 4 × 1.5 m: a moulded cornice and a balustrade; paint A = facade |
 
-### `nature` — nature.glb.gz, 223.1 kB (55 assets)
+### `nature` — nature.glb.gz, 232.3 kB (55 assets)
 
 | asset | size x×y×z m | tris | paints | what |
 |---|---|---|---|---|
 | `mangrove_clump` | 3.4×3.5×3.6 | 280 | — | đước/mắm clump: dark crowns on a tangle of stilt roots over mud, ~4 m |
-| `tea_bush_row` | 1.7×1.2×6.6 | 652 | — | hàng chè (Camellia sinensis): a 6.4 m row of tea pruned to a flat plucking table ~0.85 m high and 1 m wide, on a low earth ridge |
+| `tea_bush_row` | 1.7×1.2×6.6 | 640 | — | hàng chè (Camellia sinensis): a 6.4 m row of tea pruned to a flat plucking table ~0.85 m high and 1 m wide, on a low earth ridge |
 | `coffee_shrub` | 2.6×2.6×2.7 | 400 | A | cà phê vối (Coffea canephora): a multi-stem glossy dark-green shrub pruned to ~2.4 m, cherry clusters along the branches; paint A = the cherries (red ripe, white blossom) |
-| `rubber_tree_row` | 15.2×15.8×5.9 | 1584 | — | cao su (Hevea brasiliensis): a plantation row of 4 straight pale trees 3 m apart, tapping panels and collecting cups at ~1.3 m, small high crowns of trifoliate leaves; ~16 m |
+| `rubber_tree_row` | 14.2×15.5×5.3 | 1976 | — | cao su (Hevea brasiliensis): a plantation row of 4 straight pale trees 3 m apart, tapping panels and collecting cups at ~1.3 m, small high crowns of trifoliate leaves; ~16 m |
 | `rice_paddy_patch_flooded` | 4.4×0.2×4.4 | 68 | — | ruộng lúa, stage flooded: a 4.4 m paddy tile with its dyke (water just before planting) |
 | `rice_paddy_patch_young` | 4.4×0.5×4.4 | 408 | — | ruộng lúa, stage young: a 4.4 m paddy tile with its dyke (transplanted seedlings, light green) |
 | `rice_paddy_patch_green` | 4.4×0.9×4.4 | 408 | — | ruộng lúa, stage green: a 4.4 m paddy tile with its dyke (tillering, green) |
@@ -654,7 +654,7 @@ per pack (trees, cover, nature: --class prop; culture-village, regional, trees2,
 | `antenna_tv` | 1.1×3.0×1.4 | 100 | — | a TV antenna on a mast |
 | `antenna_dish` | 0.8×1.3×0.7 | 126 | — | a small satellite dish on a bracket |
 
-### `regional` — regional.glb.gz, 337.1 kB (31 assets)
+### `regional` — regional.glb.gz, 338.3 kB (31 assets)
 
 | asset | size x×y×z m | tris | paints | what |
 |---|---|---|---|---|
@@ -685,7 +685,7 @@ per pack (trees, cover, nature: --class prop; culture-village, regional, trees2,
 | `crop_dragonfruit` | 4.0×2.3×4.0 | 1004 | — | thanh long: 4 concrete posts 1.8 m with a crown of cactus stems and pink fruit, Bình Thuận / Long An |
 | `crop_vegetables` | 4.2×0.5×3.8 | 996 | — | rau: three raised beds ~4 x 1 m with rows of leafy greens (3 shades) |
 | `crop_fields_gold` | 6.0×2.7×5.5 | 288 | — | lúa chín: four stepped terraces of ripe golden rice, ~6 x 5 m, rising away from the viewer |
-| `crop_pepper` | 4.6×3.8×1.6 | 412 | — | hồ tiêu (Piper nigrum): a row of 4 vines trained up 3.5 m posts, dense columns of glossy heart-shaped leaves, Tây Nguyên / Gia Lai |
+| `crop_pepper` | 4.6×3.8×1.5 | 504 | — | hồ tiêu (Piper nigrum): a row of 4 vines trained up 3.5 m posts, dense columns of glossy heart-shaped leaves, Tây Nguyên / Gia Lai |
 | `fx_fire_a` | 1.9×1.2×1.9 | 320 | — | lửa A: burning field, 4 curling flame tongues (yellow core, orange, red tips) over glowing embers and a burnt patch, ~1.5 m |
 | `fx_fire_b` | 1.7×1.7×1.7 | 372 | — | lửa B: forest fire, one tall column of flame ~2 m with a bent tip and 4 small tongues around, embers and char |
 | `fx_fire_c` | 3.2×0.8×1.2 | 472 | — | lửa C: stubble/grass fire, a low line of 7 small flickering flames ~0.9 m over a long burnt strip with embers |
@@ -731,18 +731,18 @@ per pack (trees, cover, nature: --class prop; culture-village, regional, trees2,
 | `vendor_ganh_fruit` | 1.1×1.9×2.1 | 794 | B | gánh trái cây: a woman in a nón lá walking with a shoulder pole, round baskets of pomelos, mangoes and rambutans at both ends, ~1.8 m; paint B = her shirt (no paint A) |
 | `vendor_ganh_flowers` | 1.2×1.9×2.2 | 754 | B | gánh hoa: a woman in a nón lá walking with a shoulder pole, two baskets of upright flower bunches (roses, lilies, sunflowers, daisies), ~1.8 m; paint B = her shirt (no paint A) |
 
-### `trees` — trees.glb.gz, 113.9 kB (6 assets)
+### `trees` — trees.glb.gz, 113.6 kB (6 assets)
 
 | asset | size x×y×z m | tris | paints | what |
 |---|---|---|---|---|
 | `tree_bang` | 10.7×10.6×10.1 | 1192 | — | cây bàng (Terminalia catappa): short trunk, branches in whorled horizontal tiers (pagoda form) carrying layers of large leaves; ~10 m street tree (the species reaches 10-25 m) |
-| `tree_sao` | 9.1×16.7×9.3 | 864 | — | cây sao đen (Hopea odorata): tall straight dark trunk, a full rounded crown of medium glossy leaves; ~16 m street tree (the species reaches 30-45 m; Ashton 1982) |
-| `tree_dau` | 10.8×24.7×10.0 | 970 | — | cây dầu rái (Dipterocarpus alatus): very tall straight pale bole, buttressed foot, small high crown of large leaves; ~25 m (Saigon street rows; emergents reach 30-50 m) |
+| `tree_sao` | 8.3×16.7×8.9 | 864 | — | cây sao đen (Hopea odorata): tall straight dark trunk, a full rounded crown of medium glossy leaves; ~16 m street tree (the species reaches 30-45 m; Ashton 1982) |
+| `tree_dau` | 10.6×24.8×9.8 | 970 | — | cây dầu rái (Dipterocarpus alatus): very tall straight pale bole, buttressed foot, small high crown of large leaves; ~25 m (Saigon street rows; emergents reach 30-50 m) |
 | `palm_coconut` | 9.2×10.0×9.1 | 1308 | — | dừa (Cocos nucifera): curved ringed trunk ~0.3 m across, 21 pinnate fronds 4-5 m long, two dead brown ones hanging, nut bunches under the crown; ~10 m (a village palm; tall types reach 20-30 m) |
 | `palm_royal` | 7.4×14.3×7.5 | 814 | — | cau vua: straight grey trunk with a bulge, green crownshaft, ~12 m |
 | `bamboo_clump` | 9.7×10.5×9.4 | 1206 | — | bụi tre (Bambusa blumeana, tre gai): a dense F_clump of 14 culms ~8-12 cm across arching outward, leaf sprays on the upper half; ~11 m (cut back; the species reaches 15-24 m) |
 
-### `trees2` — trees2.glb.gz, 268.2 kB (23 assets)
+### `trees2` — trees2.glb.gz, 274.0 kB (23 assets)
 
 | asset | size x×y×z m | tris | paints | what |
 |---|---|---|---|---|
@@ -751,7 +751,7 @@ per pack (trees, cover, nature: --class prop; culture-village, regional, trees2,
 | `tree_me` | 14.4×13.5×14.9 | 1054 | — | me (Tamarindus indica): short crooked trunk, a broad dense dome of fine feathery light-green foliage; ~13 m (12-18 m, Orwa et al. 2009) |
 | `palm_areca` | 3.6×13.5×3.7 | 468 | — | cau (Areca catechu): very slender straight ringed grey trunk (~0.12 m across), smooth green crownshaft ~1 m, 9 arching fronds 1.6-2 m, an orange nut bunch below the shaft; ~12 m |
 | `tree_thong` | 8.2×25.2×8.8 | 836 | — | thông ba lá (Pinus kesiya, Đà Lạt): tall reddish fissured bole, whorls of upturned branches with tufts of needles in threes; ~25 m (the species reaches 30-45 m) |
-| `tree_keo` | 6.1×16.7×6.0 | 484 | — | keo lá tràm (Acacia mangium): slim straight grey trunk, compact oval crown of sickle-shaped phyllodes; ~16 m (15-20 m at a 5-8 year plantation harvest) |
+| `tree_keo` | 5.4×16.4×5.6 | 628 | — | keo lá tràm (Acacia mangium): slim straight grey trunk, compact oval crown of sickle-shaped phyllodes; ~16 m (15-20 m at a 5-8 year plantation harvest) |
 | `tree_bach_dan` | 9.6×22.0×9.0 | 648 | — | bạch đàn (eucalyptus): tall smooth pale trunk with peeling bark, sparse open grey-green drooping crown, ~22 m |
 | `tree_gao` | 10.1×19.5×9.3 | 984 | A | gạo (Bombax, hoa gạo): tall buttressed grey trunk, whorls of horizontal branches, flower clusters along them, ~20 m; paint A = clusters (red Feb-Apr on bare branches, green leaves rest of year) |
 | `tree_su` | 5.2×4.9×5.2 | 578 | A | sứ / đại (frangipani, temple tree): thick forked grey candelabra branches, leaf rosettes at the tips with flower clusters, ~5 m; paint A = flowers (white default; pink, red) |
@@ -770,16 +770,16 @@ per pack (trees, cover, nature: --class prop; culture-village, regional, trees2,
 | `water_hyacinth` | 4.9×0.9×2.4 | 396 | — | lục bình: a ~5 x 3 m floating raft of glossy rosettes with lavender flower spikes, drifting on Mekong rivers (origin at the water surface) |
 | `lagoon_stakes` | 11.6×5.0×27.6 | 452 | — | đầm phá Tam Giang: rows of bamboo stakes (~2.5 m above water) holding fish-weir nets in a V (nò sáo), with a small stilt watch hut; origin at the water surface |
 
-### `trees3` — trees3.glb.gz, 203.6 kB (6 assets)
+### `trees3` — trees3.glb.gz, 216.2 kB (6 assets)
 
 | asset | size x×y×z m | tris | paints | what |
 |---|---|---|---|---|
-| `forest_evergreen` | 15.1×30.8×16.2 | 1236 | — | rừng kín thường xanh: a ~14 m patch of tropical evergreen forest: one buttressed emergent, a closed canopy of 6 trees 16-22 m, understorey shrubs |
-| `forest_pine` | 14.6×24.4×15.0 | 2578 | — | đồi thông Đà Lạt: a grassy ~15 m hill knoll with 6 Pinus kesiya 14-22 m |
-| `forest_tram` | 12.5×13.9×13.0 | 1644 | — | rừng tràm U Minh: ~13 m patch of 11 slender pale melaleuca trees standing in dark peat water |
-| `forest_dipterocarp` | 13.3×14.3×16.1 | 728 | A | rừng khộp (Đắk Lắk dry dipterocarp forest): ~14 m patch, 5 sparse crooked trees on dry grass; paint A = leaves (green May-Nov, rust-brown Dec-Apr) |
-| `plantation_acacia` | 14.1×15.4×15.0 | 3516 | — | rừng keo trồng: a 12 x 12 m block, 3 rows of 4 straight Acacia mangium 12.5-15 m on red soil |
-| `bamboo_grove` | 19.1×10.0×10.8 | 2402 | — | lũy tre làng: a 14 m village bamboo hedge (tre gai) on a low earth bank, 5 clumps of arching culms ~8-10 m with leaf sprays |
+| `forest_evergreen` | 15.1×30.8×16.1 | 1198 | — | rừng kín thường xanh: a ~14 m patch of tropical evergreen forest: one buttressed emergent, a closed canopy of 6 trees 16-22 m, understorey shrubs |
+| `forest_pine` | 13.8×22.2×11.4 | 2676 | — | đồi thông Đà Lạt: a ~15 m stand of 6 Pinus kesiya 14-22 m (the knoll is the terrain's) |
+| `forest_tram` | 12.1×13.9×12.5 | 1606 | — | rừng tràm U Minh: ~13 m patch of 11 slender pale melaleuca trees standing in dark peat water |
+| `forest_dipterocarp` | 12.2×14.3×15.4 | 690 | A | rừng khộp (Đắk Lắk dry dipterocarp forest): ~14 m patch, 5 sparse crooked trees on dry grass; paint A = leaves (green May-Nov, rust-brown Dec-Apr) |
+| `plantation_acacia` | 12.6×14.9×14.2 | 4152 | — | rừng keo trồng: a 12 x 12 m block, 3 rows of 4 straight Acacia mangium 12.5-15 m (the ground shader paints the soil; only a dark patch at each foot) |
+| `bamboo_grove` | 19.1×9.6×10.8 | 2510 | — | lũy tre làng: a 14 m village bamboo hedge (tre gai), 5 clumps of arching culms ~8-10 m with leaf sprays |
 
 ### `vehicles` — vehicles.glb.gz, 354.1 kB (18 assets)
 

@@ -1,7 +1,8 @@
 """Impostors for the kit's plants (run inside Blender by tools/blender/lod.py): each tall leaf-card model's last LOD level
 becomes two crossed billboard cards (one in the x-y plane seen from +z, one in the z-y plane seen from +x), each
 textured with an orthographic render of the full model from that side (its vertex colours with the baked AO × the
-foliage atlas, unlit, alpha-cut) packed into one small atlas per pack (DIR/<pack>-imp.png; tools/lod.py writes it as
+foliage atlas, unlit, alpha-cut; tinted parts stay white: the texel's alpha carries the tint code, 0.6 / 0.8 / 1.0, and
+assets.js multiplies the instance paints in) packed into one small atlas per pack (DIR/<pack>-imp.png; tools/lod.py writes it as
 web/assets/game/lod/<pack>-imp.webp). The cards' node extras name that texture ("impostor"), so assets.js gives them
 its foliage material with that map instead of the leaf atlas; normals lean up so the sun lights them like a crown."""
 import math
@@ -19,18 +20,22 @@ def _mesh(rec):
     me = bpy.data.meshes.new(rec["name"] + "_imp")
     me.from_pydata([(p[0], -p[2], p[1]) for p in rec["pos"]], [], [tuple(rec["idx"][k:k + 3]) for k in range(0, len(rec["idx"]), 3)])
     uvl, col = me.uv_layers.new(name="UV"), me.color_attributes.new("Col", "FLOAT_COLOR", "CORNER")
+    tcol = me.color_attributes.new("Tint", "FLOAT_COLOR", "CORNER")
     uv = rec["attrs"]["TEXCOORD_0"]["values"]
     for li, lp in enumerate(me.loops):
         u, v = uv[lp.vertex_index]
         uvl.data[li].uv = (u, 1 - v)
-        r, g, b, _ = rec["rgba"][lp.vertex_index]
+        r, g, b, t = rec["rgba"][lp.vertex_index]
         col.data[li].color = (r, g, b, 1)
+        tcol.data[li].color = (t, t, t, 1)  # (tint code / 2)
     ob = bpy.data.objects.new(me.name, me)
     bpy.context.scene.collection.objects.link(ob)
     return ob
 
 
-def _material(atlas):
+def _material(atlas, layer="Col"):
+    """Unlit: the atlas × the corner colours (layer "Col", tint-neutral: tinted parts are white × AO), or the tint code
+    (layer "Tint"), alpha-cut by the atlas."""
     m = bpy.data.materials.new("imp")
     m.use_nodes = True
     nt = m.node_tree
@@ -40,11 +45,14 @@ def _material(atlas):
     tex.image = bpy.data.images.load(atlas)
     tex.image.colorspace_settings.name = "Non-Color"  # (values as they are, like the game's map)
     vc = nt.nodes.new("ShaderNodeVertexColor")
-    vc.layer_name = "Col"
+    vc.layer_name = layer
     mul = nt.nodes.new("ShaderNodeMix")
     mul.data_type, mul.blend_type = "RGBA", "MULTIPLY"
     mul.inputs["Factor"].default_value = 1.0
     nt.links.new(tex.outputs["Color"], mul.inputs[6])
+    if layer != "Col":
+        mul.inputs["Factor"].default_value = 0.0  # (the code as it is)
+        nt.links.new(vc.outputs["Color"], mul.inputs[6])
     nt.links.new(vc.outputs["Color"], mul.inputs[7])
     em = nt.nodes.new("ShaderNodeEmission")
     nt.links.new(mul.outputs[2], em.inputs["Color"])
@@ -118,7 +126,7 @@ def bake(recs, atlas, png, tex):
     cam.data.type = "ORTHO"
     S.collection.objects.link(cam)
     S.camera = cam
-    mat = _material(atlas)
+    mat, tmat = _material(atlas), _material(atlas, "Tint")
     tiles, x, y, rowh = [], 0, 0, 0
     jobs = []
     for rec in recs:
@@ -143,8 +151,15 @@ def bake(recs, atlas, png, tex):
             ob.data.materials.append(mat)
         for o in S.objects:  # (lod.py's own working objects too)
             o.hide_render = o is not ob and o.type == "MESH"
-        atlas_px[y0:y0 + h, x0:x0 + w] = _render(ob, view, lo, hi, w, h, png + f".{rec['name']}.{view}.png")
+        ob.data.materials[0] = mat
+        c = _render(ob, view, lo, hi, w, h, png + f".{rec['name']}.{view}.png")
+        ob.data.materials[0] = tmat
+        t = _render(ob, view, lo, hi, w, h, png + f".{rec['name']}.{view}.t.png")
+        code = np.clip(np.round(t[..., 0] * 2), 0, 2)
+        c[..., 3] = np.where(c[..., 3] > 0.45, 0.6 + 0.2 * code, 0.0)  # (alpha = the tint code: assets.js KIT_IMP)
+        atlas_px[y0:y0 + h, x0:x0 + w] = c
         os.remove(png + f".{rec['name']}.{view}.png")
+        os.remove(png + f".{rec['name']}.{view}.t.png")
     atlas_px = _bleed(atlas_px)
     im = bpy.data.images.new("imp_atlas", ATLAS_W, AH, alpha=True)
     im.colorspace_settings.name = "Non-Color"
@@ -156,8 +171,7 @@ def bake(recs, atlas, png, tex):
         lo = [min(p[i] for p in rec["pos"]) for i in range(3)]
         hi = [max(p[i] for p in rec["pos"]) for i in range(3)]
         cx, cz = (lo[0] + hi[0]) / 2, (lo[2] + hi[2]) / 2
-        tinted = rec["extras"].get("tint") and sum(1 for k in range(0, len(rec["idx"]), 3) if rec["rgba"][rec["idx"][k]][3] > 0.25) > 0.3 * len(rec["idx"]) / 3
-        col = (1.0, 1.0, 1.0, 0.5 if tinted else 0.0)
+        col = (1.0, 1.0, 1.0, 0.0)  # (paints per texel: the atlas alpha)
         loops, tris, uvs, wind = [], [], [], []
         for rec2, view, lo2, hi2, w, h, x0, y0 in jobs:
             if rec2 is not rec:

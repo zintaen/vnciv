@@ -58,16 +58,25 @@ def F_card(A, base, up, side, cell, col, nrm=None, tint=0, fl=(0.15, 1.0)):
     A.add((V, [(0, 1, 2, 3)]), col, tint=tint, uv=UV, flutter=[fl[0], fl[0], fl[1], fl[1]], nrm=[n] * 4)
 
 
-def F_clump(A, rnd, p, size, cell, col, centre, tint=0, out=0.5, n=2, aspect=1.0, tilt=0.35):
-    """n crossed cards centred on p, leaning out of the crown (out 0 = upright, 1 = along the outward direction)."""
+def F_clump(A, rnd, p, size, cell, col, centre, tint=0, out=0.5, n=2, aspect=1.0, tilt=0.35, vol=False):
+    """n crossed cards centred on p, leaning out of the crown (out 0 = upright, 1 = along the outward direction); vol:
+    any orientation around the crown volume (only a lean outward and up), so the crown reads as a mass, not a fan."""
     o = F_n((p[0] - centre[0], (p[1] - centre[1]) * 0.6, p[2] - centre[2]))
-    d = F_n(F_v(F_v(F_s(F_UP, 1 - out), o, out), (rnd.uniform(-tilt, tilt), 0, rnd.uniform(-tilt, tilt))))
+    if vol:
+        d = F_n(F_v(F_v((rnd.gauss(0, 1), rnd.gauss(0, 1), rnd.gauss(0, 1)), o, 0.7), F_UP, 0.5))
+    else:
+        d = F_n(F_v(F_v(F_s(F_UP, 1 - out), o, out), (rnd.uniform(-tilt, tilt), 0, rnd.uniform(-tilt, tilt))))
     a = rnd.uniform(0, 6.283)
     s1 = F_n(F_x(d, (sin(a), 0.3, cos(a))))  # noqa: F821
     nrm = F_n(F_v(o, F_UP, 0.6))
     for k in range(n):
         s = s1 if k == 0 else F_n(F_x(d, s1)) if k == 1 else F_n(F_v(s1, F_x(d, s1)))
         F_card(A, F_v(p, d, -size * 0.5 * aspect), F_s(d, size * aspect), F_s(s, size * 0.5), cell, col, nrm, tint)
+
+
+def F_soil(A, x, z, r=0.45):
+    """A small dark soil patch at a trunk's foot (no slab: the ground shader paints the field or the forest floor)."""
+    A.add(lathe([(r, 0.0), (r * 0.6, 0.03), (0, 0.04)], 7), "#3a3026", M(x, 0, z))  # noqa: F821
 
 
 def F_limb(A, pts, r0, r1, col=F_BARK, seg=5):
@@ -89,8 +98,9 @@ def F_shell(rnd, crown, inner=0.55, below=0.6):
 
 
 def F_broadleaf(A, rnd, trunk, fork, crown, nlimb, nclump, size, cell, cols, bark=F_BARK, tint=0, inner=0.55, out=0.5,
-              limb_r=0.14, cards=2):
-    """A trunk (pts, radii) forking at `fork` into nlimb limbs that reach into the crown, nclump leaf clumps over it."""
+              limb_r=0.14, cards=2, vol=False):
+    """A trunk (pts, radii) forking at `fork` into nlimb limbs that reach into the crown, nclump leaf clumps over it
+    (vol: through the whole crown volume at any orientation, F_clump)."""
     A.add(sweep(trunk[0], trunk[1], 8), bark)  # noqa: F821
     cx, cy, cz, rx, ry, rz = crown
     for i in range(nlimb):
@@ -105,7 +115,8 @@ def F_broadleaf(A, rnd, trunk, fork, crown, nlimb, nclump, size, cell, cols, bar
             F_limb(A, [t0, t1], limb_r * 0.3, limb_r * 0.1, seg=4)
     c = (cx, cy, cz)
     for _ in range(nclump):
-        F_clump(A, rnd, F_shell(rnd, crown, inner), size * rnd.uniform(0.8, 1.2), cell, "#ffffff" if tint else rnd.choice(cols), c, tint, out, cards)
+        F_clump(A, rnd, F_shell(rnd, crown, 0.2 if vol else inner, 0.85 if vol else 0.6), size * rnd.uniform(0.8, 1.2), cell,
+                "#ffffff" if tint else rnd.choice(cols), c, tint, out, cards, vol=vol)
 
 
 def F_ribbon(A, pts, side, w, cell, col, fold=0.35, tint=0, nrm_up=0.7, halves=True):
@@ -194,17 +205,17 @@ def bamboo_clump(A):
         F_culm(A, rnd, (sin(a) * r0, 0.1, cos(a) * r0), a, rnd.uniform(8.5, 11.5), rnd.uniform(0.18, 0.4))  # noqa: F821
 
 
-@replace("bamboo_grove", "trees2", note="lũy tre làng: a 14 m village bamboo hedge (tre gai) on a low earth bank, 5 clumps of "
+@replace("bamboo_grove", "trees2", note="lũy tre làng: a 14 m village bamboo hedge (tre gai), 5 clumps of "
          "arching culms ~8-10 m with leaf sprays")
 def bamboo_grove(A):
     rnd = F_random.Random(45)
-    A.add(lathe([(1.4, 0), (1.0, 0.5), (0, 0.6)], 6), "#7a6a4a", M(0, 0, 0, 0, 0, 0, 5.0, 1, 1))  # noqa: F821
     for c in range(5):
         cx = -5.6 + c * 2.8
+        F_soil(A, cx, 0, 0.8)
         for i in range(7):
             a = rnd.uniform(0, 6.28)
             a = a if abs(cos(a)) > 0.3 else a + 1.0  # noqa: F821 (arching out of the hedge's line)
-            F_culm(A, rnd, (cx + rnd.uniform(-0.4, 0.4), 0.4, rnd.uniform(-0.3, 0.3)), a, rnd.uniform(7.5, 10), rnd.uniform(0.3, 0.5), 3)
+            F_culm(A, rnd, (cx + rnd.uniform(-0.4, 0.4), 0.0, rnd.uniform(-0.3, 0.3)), a, rnd.uniform(7.5, 10), rnd.uniform(0.3, 0.5), 3)
 
 
 # ======================================================== F_broadleaf trees ===============================================
@@ -231,7 +242,7 @@ def tree_bang(A):
 def tree_dau(A):
     rnd = F_random.Random(3)
     F_broadleaf(A, rnd, ([(0, 0, 0), (0.1, 6, 0), (0.15, 13, 0.1), (0.1, 19.5, 0)], [0.55, 0.42, 0.34, 0.22]), (0.1, 19.0, 0),
-              (0, 21.3, 0, 4.4, 2.6, 4.2), 6, 120, 1.9, "broad_large", ["#557f3a", "#628f44", "#4a7a36", "#6a9a4a"], "#9a9184")
+              (0, 21.3, 0, 4.4, 2.6, 4.2), 6, 120, 1.9, "broad_large", ["#557f3a", "#628f44", "#4a7a36", "#6a9a4a"], "#9a9184", vol=True)
     for k in range(5):  # buttresses
         a = 6.283 * k / 5 + 0.3
         A.add(sweep([(0.35 * sin(a), 1.6, 0.35 * cos(a)), (0.9 * sin(a), 0.45, 0.9 * cos(a)), (1.3 * sin(a), 0, 1.3 * cos(a))], [0.22, 0.12, 0.04], 5, 0.5), "#8a8174")  # noqa: F821
@@ -278,19 +289,18 @@ def tree_thong(A):
     F_pine(A, F_random.Random(24), 0, 0, 25)
 
 
-@replace("forest_pine", "trees2", note="đồi thông Đà Lạt: a grassy ~15 m hill knoll with 6 Pinus kesiya 14-22 m")
+@replace("forest_pine", "trees2", note="đồi thông Đà Lạt: a ~15 m stand of 6 Pinus kesiya 14-22 m (the knoll is the terrain's)")
 def forest_pine(A):
     rnd = F_random.Random(41)
-    A.add(lathe([(7.5, 0), (6.2, 1.0), (3.5, 2.0), (0, 2.4)], 10), "#7d8a4a")  # noqa: F821
     for x, z, h in ((0, 0, 22), (-3.5, 2, 18), (3.2, 2.8, 16), (-2.5, -3.5, 20), (3.6, -2.4, 17), (-5.2, -0.5, 14)):
-        y0 = 2.4 * max(0.0, 1 - hypot(x, z) / 7.5) ** 0.7  # noqa: F821
-        F_pine(A, rnd, x, z, h, y0 - 0.2, per=1)
+        F_pine(A, rnd, x, z, h, 0.0, per=1)
+        F_soil(A, x, z, 0.5)
 
 
 def F_keo(A, rnd, x, z, h, n=40):
     F_broadleaf(A, rnd, ([(x, 0, z), (x + 0.1, h * 0.4, z), (x, h * 0.72, z + 0.1)], [0.15 * h / 16, 0.11 * h / 16, 0.07 * h / 16]),
-              (x, h * 0.7, z + 0.1), (x, h * 0.8, z, 2.3, h * 0.2, 2.3), 4, n, 1.5, "broad_small",
-              ["#5a7d34", "#4f7230", "#64883c", "#567a33"], "#8c8478", limb_r=0.08)
+              (x, h * 0.7, z + 0.1), (x, h * 0.8, z, 2.3, h * 0.2, 2.3), 4, int(n * 1.6), 1.1, "broad_small",
+              ["#5a7d34", "#4f7230", "#64883c", "#567a33"], "#8c8478", limb_r=0.08, vol=True)
 
 
 @replace("tree_keo", "trees2", note="keo lá tràm (Acacia mangium): slim straight grey trunk, compact oval crown of sickle-shaped "
@@ -299,13 +309,15 @@ def tree_keo(A):
     F_keo(A, F_random.Random(25), 0, 0, 16, 60)
 
 
-@replace("plantation_acacia", "trees2", note="rừng keo trồng: a 12 x 12 m block, 3 rows of 4 straight Acacia mangium 12.5-15 m on red soil")
+@replace("plantation_acacia", "trees2", note="rừng keo trồng: a 12 x 12 m block, 3 rows of 4 straight Acacia mangium 12.5-15 m (the ground "
+         "shader paints the soil; only a dark patch at each foot)")
 def plantation_acacia(A):
     rnd = F_random.Random(44)
-    A.add(box(12, 0.15, 12), "#9a5a3a", M(0, 0.075, 0))  # noqa: F821
     for i in range(3):
         for j in range(4):
-            F_keo(A, rnd, -4 + 4 * i + rnd.uniform(-.2, .2), -4.5 + 3 * j, rnd.uniform(12.5, 15), 12)
+            x, z = -4 + 4 * i + rnd.uniform(-.2, .2), -4.5 + 3 * j
+            F_keo(A, rnd, x, z, rnd.uniform(12.5, 15), 12)
+            F_soil(A, x, z)
 
 
 def F_banyan(A, rnd, R, H, roots, n):
@@ -365,7 +377,7 @@ def banyan_landmark(A):
          "leaves; ~16 m street tree (the species reaches 30-45 m; Ashton 1982)")
 def tree_sao(A):
     F_broadleaf(A, F_random.Random(2), ([(0, 0, 0), (0.1, 5, 0), (0, 10.5, 0.1)], [0.36, 0.26, 0.16]), (0, 10.2, 0.1),
-              (0, 12.4, 0, 3.6, 3.4, 3.6), 6, 130, 1.7, "broad_glossy", ["#4f8a3c", "#5c9845", "#47803a", "#3f7434"], "#6e5a48")
+              (0, 12.4, 0, 3.6, 3.4, 3.6), 6, 130, 1.7, "broad_glossy", ["#4f8a3c", "#5c9845", "#47803a", "#3f7434"], "#6e5a48", vol=True)
 
 
 @replace("tree_sau", "trees2", note="sấu (Dracontomelon duperreanum, Hà Nội street tree): straight dark trunk, a dense dark-green "
@@ -391,7 +403,8 @@ def rubber_tree_row(A):
         x = -4.5 + i * 3
         h = rnd.uniform(14.5, 16.5)
         F_broadleaf(A, rnd, ([(x, 0, 0), (x + 0.1, h * 0.35, 0), (x, h * 0.62, 0.05)], [0.17, 0.13, 0.08]), (x, h * 0.6, 0.05),
-                  (x, h * 0.78, 0, 2.2, h * 0.17, 2.0), 4, 30, 1.6, "broad_glossy", ["#3f7a3a", "#4a8a3c", "#356b38"], "#b4aa98", limb_r=0.08)
+                  (x, h * 0.78, 0, 2.2, h * 0.17, 2.0), 4, 48, 1.15, "broad_glossy", ["#3f7a3a", "#4a8a3c", "#356b38"], "#b4aa98", limb_r=0.08, vol=True)
+        F_soil(A, x, 0)
         A.add(cyl(0.055, 0.045, 0.1, 6), "#2a2622", M(x + 0.12, 1.15, 0.13))  # noqa: F821
         A.add(box(0.02, 0.5, 0.2), "#8a7a62", M(x + 0.15, 1.45, 0.05, 0, 0.6, 0.5))  # noqa: F821 (the tapping cut)
 
@@ -416,7 +429,6 @@ def coffee_shrub(A):
          "high and 1 m wide, on a low earth ridge")
 def tea_bush_row(A):
     rnd = F_random.Random(9)
-    A.add(box(1.0, 0.12, 6.4), "#8a6a4a", M(0, 0.06, 0))  # noqa: F821
     for i in range(10):
         z = -2.9 + i * 0.64
         for k in range(3):
@@ -460,10 +472,10 @@ def banana_plant(A):
          "glossy heart-shaped leaves, Tây Nguyên / Gia Lai")
 def crop_pepper(A):
     rnd = F_random.Random(17)
-    A.add(box(4.4, 0.08, 1.6), "#8a6a4a", M(0, 0.04, 0))  # noqa: F821
     for i in range(4):
         x = -1.6 + i * 1.07
         A.add(box(0.16, 3.5, 0.16), "#9a948a", M(x, 1.75, 0))  # noqa: F821
+        F_soil(A, x, 0, 0.35)
         for _ in range(22):
             y = rnd.uniform(0.4, 3.4)
             r = 0.32 * (1 - 0.35 * (y / 3.5) ** 2)

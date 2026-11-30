@@ -180,7 +180,8 @@ export function createStream(world, o) {
     // terrain (inside the scene square pushed under the diorama's own ground)
     // (in place: the tile's own arrays become three's, no copies)
     const pos = b.mesh.positions, n = pos.length / 3, nor = b.mesh.normals;
-    const edge = half ? half + 560 : 0, sq = (X, Y) => { const [x, y] = F.toL(X, Y); return Math.abs(x) < edge && Math.abs(y) < edge; }; // (the scene's square, in its frame)
+    const edge = half ? half + 560 : 0, { a: fa, b: fb, c: fc, d: fd, tx: ftx, ty: fty } = F, fdet = fa * fd - fb * fc;
+    const sq = (X, Y) => { const u = X - ftx, v = Y - fty; return Math.abs((fd * u - fb * v) / fdet) < edge && Math.abs((fa * v - fc * u) / fdet) < edge; }; // (the scene's square, in its frame: F.toL inlined, no array per point)
     for (let i = 0; i < n; i++) {
       const X = pos[3 * i], Y = pos[3 * i + 1], Z = pos[3 * i + 2], inSq = edge && sq(X + ox, Y + oy);
       pos[3 * i + 1] = inSq ? Math.min(Z, base - 4) : Z; pos[3 * i + 2] = -Y;
@@ -212,11 +213,11 @@ export function createStream(world, o) {
     }
     // trees and houses (z9 near): cheap shapes; the kit's are for the diorama
     // (the first `cap` outside the square and the landmark sites, picked in place: no copies, tiles stream while moving)
-    const free = (X, Y) => out(X, Y) && !cut(x0 + X / M, y0 - Y / M); // (not inside a landmark site)
+    const open = (X, Y) => out(X, Y) && !cut(x0 + X / M, y0 - Y / M); // (not inside a landmark site)
     // divworld: the regional life of a near z9 tile (its kit models; the plain shapes step aside for them)
-    const life = opts.near && t.z === 9 && LD ? LD.tile(g, t, key, opts.near, x0, y0, free) : null, skipHouse = life?.skipHouse, zone = life?.zone, movers = life?.movers || [];
+    const life = opts.near && t.z === 9 && LD ? LD.tile(g, t, key, opts.near, x0, y0, open) : null, skipHouse = life?.skipHouse, zone = life?.zone, movers = life?.movers || [];
     if (life) mats.push(...life.mats);
-    const cap = phone ? 2500 : 9000, pick = (src, house = false) => { const at = []; for (let i = 0; i + 4 < src.length && at.length < cap; i += 5) if (free(src[i], src[i + 1]) && !(house && skipHouse?.has(i / 5)) && !(zone && !house && Math.hypot(src[i] - zone[0], -src[i + 1] - zone[1]) < zone[2])) at.push(i); return at; };
+    const cap = phone ? 2500 : 9000, pick = (src, house = false) => { const at = []; for (let i = 0; i + 4 < src.length && at.length < cap; i += 5) if (open(src[i], src[i + 1]) && !(house && skipHouse?.has(i / 5)) && !(zone && !house && Math.hypot(src[i] - zone[0], -src[i + 1] - zone[1]) < zone[2])) at.push(i); return at; };
     const put = (geo0, src, at, f, grey = false) => {
       const cnt = at.length; if (!cnt) return;
       const m = masked(new MeshLambertMaterial(grey ? { color: "#a3a19c", transparent: true, opacity: 0 } : { vertexColors: true, transparent: true, opacity: 0 }), "inst"); mats.push(m); // (C14: none under a street tile)

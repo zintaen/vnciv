@@ -2,7 +2,7 @@
 // of core/life.js drawn with ext/people's own figure, rect and glow helpers (H). See index.js for the drawing rules.
 import { freshDoc, weatherAt as wxAt, freshWeather } from "../../core/clock.js";
 import { dayOf, moodOf, regionOf, vehRegionAt, planPlace, sceneAt, strollAt, memberSeed, memberKind, propsOf, ACT, ACTS } from "../../core/life.js";
-import { loadCatalog, archetype, visualOf } from "../../core/entities.js";
+import { loadCatalog, loadDomain, archetype, visualOf } from "../../core/entities.js";
 import { mapToLonLat } from "../daynight/sun.js";
 import { hash, workFrame } from "./plan.js";
 import { LOOK_IDS, lookFor } from "../street/mix.js";
@@ -161,5 +161,36 @@ export function createLife2D(H) {
     for (const [model, x, y, dx, dy, s] of cPlan) { if (n >= C_CAP || !inV(x, y)) continue; n++; qp(`kit:${model}`, 0, dx, dy, NaN, x, y, k1 * s, V.sprU); }
   }
 
-  return { ensureLife, life, country, get LP() { return LP; }, act: (i) => ACTS[i], stats: () => ({ places: LP?.length || 0, people: lifeN, acts: [...lifeActs] }) };
+  // --- the street tiles' mapped things (osmfull): lamps, poles, signals, stops, shelters, benches, hydrants, shop signs …
+  // of the role-play's street tiles (game/detail/tiles.js getTile: the full-tag store's things, measured), each its
+  // catalog archetype's model through the 2.5D layer's kit seam, once the model is S_PX tall on screen (its zoom); trees
+  // stay the nature layer's. Lazy (the tiles' chunk); the tiles in view, again when the view leaves them.
+  let SD = null, sdP = null, sPts = null, sKey = "", sBusy = false;
+  const S_CAP = 600, S_PX = 4, S_DRAW = /^(prop|structure)\./;
+  function street(v, inV) {
+    sdP ||= Promise.all([import("../game/detail/tiles.js"), loadCatalog(), loadDomain("structure")]).then(([D]) => { SD = D; }).catch(() => { sdP = null; });
+    if (!SD) return;
+    const cx = (v.x0 + v.x1) / 2, cy = (v.y0 + v.y1) / 2, r = Math.min(8, Math.hypot(v.x1 - v.x0, v.y1 - v.y0) / 2), sel = SD.select(cx, cy, r).slice(0, 9);
+    const key = sel.map((q) => `${q.x}/${q.y}`).join(",");
+    if (key !== sKey && !sBusy) {
+      sBusy = true;
+      Promise.all(sel.map((q) => SD.getTile(q.x, q.y).then((T) => [q, T], () => [q, null]))).then((ts) => {
+        sKey = key; sBusy = false;
+        const out = [], s = SD.TILE_UNITS, M = SD.M_PER_UNIT;
+        for (const [q, T] of ts) for (const [a, x, y, hd] of T?.things?.pts || []) {
+          const id = a >= 0 ? T.things.arch[a] : null, vis = id && S_DRAW.test(id) ? visualOf(id) : null;
+          if (!vis?.model) continue;
+          const tm = archetype(id)?.visual?.scale?.true_m;
+          out.push([vis.model, (q.x + 0.5) * s + x / M, (q.y + 0.5) * s - y / M, Math.cos(hd || 0), -Math.sin(hd || 0), Array.isArray(tm) ? Math.max(...tm) : 2]);
+        }
+        sPts = out;
+      }).catch(() => { sBusy = false; });
+    }
+    if (!sPts) return;
+    const k1 = V.ps * M_U;
+    let n = 0;
+    for (const [model, x, y, dx, dy, m] of sPts) { if (n >= S_CAP || (m * k1) / V.px < S_PX || !inV(x, y)) continue; n++; qp(`kit:${model}`, 0, dx, dy, NaN, x, y, k1, V.sprU); }
+  }
+
+  return { ensureLife, life, country, street, get LP() { return LP; }, act: (i) => ACTS[i], stats: () => ({ places: LP?.length || 0, people: lifeN, acts: [...lifeActs] }) };
 }

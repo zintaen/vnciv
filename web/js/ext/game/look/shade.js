@@ -17,7 +17,7 @@ import { Adapt, classify, fromProbe, median, PROBE_KEY, readPref } from "./tier.
 // the properties both kinds share; DYN = those the world changes while playing (copied to the twin every draw)
 const SHARED = ["name", "color", "map", "vertexColors", "emissive", "emissiveMap", "emissiveIntensity", "normalMap", "normalScale", "side", "transparent",
   "opacity", "depthWrite", "depthTest", "polygonOffset", "polygonOffsetFactor", "polygonOffsetUnits", "flatShading", "alphaTest", "fog", "visible", "blending", "alphaMap", "aoMap", "lightMap"];
-const DYN_V = ["emissiveIntensity", "opacity", "visible"], DYN_C = ["color", "emissive"], DYN_T = ["map", "normalMap", "emissiveMap", "alphaMap", "transparent"];
+const DYN_V = ["emissiveIntensity", "opacity", "visible", "depthWrite"], DYN_C = ["color", "emissive"], DYN_T = ["map", "normalMap", "emissiveMap", "alphaMap", "transparent"];
 
 /** Per mode: renderer, light and post settings (multipliers over what world.setDay sets for the hour). */
 export const MODES = {

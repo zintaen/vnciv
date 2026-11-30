@@ -3174,3 +3174,18 @@ The divassets stream owns the archetype taxonomy and `web/data/catalog/<domain>.
 - spawn.json `slots {domain: {slot: {place, prefixes}}}`: the role-play world's habitat slots (world.js planAnimals
   dog / chicken / duck / egret / buffalo, river boats, near street trees) filled by core/entities.pick for the scene's
   region (by elevation: the northern mountains ≥ 300 m), month and hour (`world.setLifeKinds`, from life3d.js).
+- spawn.json `country` (divworld): the country layer's regional life near the player (ext/game/countrylife.js, pure;
+  drawn by countrydraw.js, a lazy chunk). `landcover {class id: [[landcover, w, [min m, max m]?]…]}` (country.json land
+  use → the catalog's landcover); `stands [{id, classes, domain, prefixes, landcover?, layout grid|rows|scatter, plot_m,
+  ymax, block_m, gap_m, cap, cover, share}]` (one stand per 100 m cell: an occasional one, share < 1, by its draw, else
+  the first main one with kinds there; plots scaled to plot_m, the height to ymax); `houses {domain, prefixes,
+  landcover, town_classes, highland_m}` (each layer house within the life zone takes a regional archetype, scaled into
+  its own footprint's circle; one over water or by a road keeps its box); `mountains_m` (the northern mountains'
+  provinces count as the mountains region above it); `yard`; `life [{id, classes + per_km2 | near house + per_house |
+  near canal / road + per_km (by road class), domain, prefixes, landcover, group_max, wander_m, fly_m, stage {rice stage:
+  ×}, with {domain, prefixes, p}} | {sites: true, groups}]` (wildlife at wildlife.json sites whose archetypes name them in
+  habitat.sites, in their months); `sea {harbour, ground, port, coastal, ferry, river}` (flows.json fishing harbours and
+  their paths, the GFW fishing grid, seaports and the coastal lane, travel.json ferry legs, wide rivers). Life zone
+  LIFE_R desk 1.5 km / phone 0.7 km; per-tile stand budget 7,000 / 1,800 kit instances. Densities and layouts are
+  illustrative; the kinds, regions, months, rice stage and elevation are the catalog's. Every placement passes
+  core/rules.js (tools/validate_world.mjs `country.life`).

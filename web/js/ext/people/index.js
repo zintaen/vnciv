@@ -39,6 +39,7 @@ import { marketLevel, floatingLevel, fieldLevel, rush, WORK, festivalsOn, eraOf,
 import { farAmount, glowSprite } from "../flows/pulse.js";
 import { LOOKS, LOOK_IDS, LOOK_S, LOOK_PAL, lookFor, weatherGrid, weatherAt, exerciseLevel } from "../street/mix.js";
 import { atlasReady, spriteQueue } from "../street/atlas.js";
+import { patternVariant } from "../twofive/models.js";
 
 const PERSON_RPX = 8; // hex radius (css px) from which a person is drawn as a person (and can be tapped)
 const DETAIL_RPX = 18; // stalls, flags, sheaves, drying mats
@@ -63,6 +64,7 @@ const SCHOOL = LOOK_IDS.indexOf("school");
 // each look's sprite in the atlas (children wear the school look, the morning exercisers the older people's)
 const LOOK_SPRITE = LOOK_IDS.map((id) => ({ child: "school", exercise: "elder" })[id] || id);
 const NONLA = LOOK_IDS.indexOf("nonla"), AODAI = LOOK_IDS.indexOf("aodai"), BABA = LOOK_IDS.indexOf("baba");
+const PATTERN = LOOK_IDS.indexOf("pattern"); // (highland market dress: its variant by where, twofive/models.js patternVariant)
 // sprite units (per person size ps): a vehicle's unit (a motorbike's length, 1.9 m: street/atlas.js) and one metre on
 // the same scale, for people, animals and stalls (at 1.15 ps a metre a person stood twice a motorbike's length)
 const VEH_U = 1.05, M_U = VEH_U / 1.9;
@@ -322,7 +324,8 @@ export function install(app) {
       const pv = pose && (lk === NONLA || lk === BABA) ? (lk === BABA ? 1 : 0) : -1;
       const id = pv >= 0 ? pose : lk === NONLA && kind === 2 && sd < 0.35 ? "vendor" : lk === AODAI && sd > 0.6 ? "aodai_red" : LOOK_SPRITE[lk];
       const tt = pv >= 0 ? pf + 0.5 : mv && (dx || dy) ? TM * (ELDER.has(lk) ? 0.7 : 1) + sd * 5 : NaN;
-      qp(id, pv >= 0 ? pv : 0, dx, dy, tt, x, y + ps * (pv >= 0 ? 0.9 + 0.1 * pf : 0.9), ps * M_U, a * sprU); // (a worker dips with the stroke: reads at 10 px)
+      const vv = pv >= 0 ? pv : lk === PATTERN ? patternVariant(mapToLonLat(x, y)[1], sd) : 0;
+      qp(id, vv, dx, dy, tt, x, y + ps * (pv >= 0 ? 0.9 + 0.1 * pf : 0.9), ps * M_U, a * sprU); // (a worker dips with the stroke: reads at 10 px)
       if (sprU >= 1) return;
       a *= 1 - sprU;
     }

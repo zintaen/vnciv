@@ -2975,8 +2975,11 @@ models, driven by the same world core; zooming in past the map's closest zoom ca
 
 `blender -b --factory-startup -P tools/blender/vnkit_d.py [-- --packs a,b] [-- --dry --sheet DIR]` (after vnkit.py,
 vnkit_v.py, vnkit_n.py) runs the part files `vnkit_d_<part>.py` in vnkit.py's namespace (helpers prefixed per part:
-one namespace) and writes only its packs' kit.json entries, then `tools/lod.py` per pack (vehicle: ships, vehicles3;
-prop: wild, animals2; building: regional, trees2, street2, people2). Packs, all lazy (not in `core`, loaded by need):
+one namespace) and writes only its packs' kit.json entries, then `tools/lod.py` per pack (vehicle: ships, boats2,
+vehicles3, vehicles4; prop: wild, animals2, people2; building: regional, trees2, street2, work2). `SPLIT` in vnkit_d.py
+moves models into sibling packs so each stays ≤ ~350 kB (finer lazy loading): vehicles4 = the three- and four-wheelers
+of vehicles3 (which keeps the two-wheelers and the xe lôi), boats2 = the river and inland boats of ships, work2 = the
+craftspeople, pickers and field / water workers of street2. Packs, all lazy (not in `core`, loaded by need):
 `wild` (one model per wildlife.json species + flocks, herons, storks, swifts, kites, reef and river fish), `ships`
 (container ship, tanker, bulk carrier, tug, regional fishing fleets, squid boats, river barges, xuồng, dragon boat,
 Tràng An sampan, Hạ Long cruise boat and kayaks, đò ngang, fish cages), `animals2` (cows, calves, grazing buffalo and
@@ -2987,9 +2990,12 @@ ba gian / Nam Bộ garden / floating houses, chòi vịt, wedding tent, rice-dry
 sấu, me, cau, thông, keo, bạch đàn, gạo, sứ, bằng lăng, ban, tràm, dipterocarp, rainforest emergent, forests and
 plantations, karst towers, terraces, fish / shrimp / lotus ponds, salt fields, water hyacinth, lagoon weirs), `street2`
 (food stalls by dish, street trades, craftspeople, pickers, salt workers, beekeepers), `people2` (map walkers by age,
-build, work, weather, season; ethnic-minority dress from the sources in chars/CHARS.md). Each asset may carry
+build, work, weather, season; ethnic-minority dress from the sources in chars/CHARS.md; the map's highland-market
+figure picks the northern dresses north of 16° N and the Central Highlands' south of it: twofive/models.js
+`patternVariant`). Each asset may carry
 `life` = `{cls, regions (vehmix ids) | null, where, months, hours, weather rain|dry|cold, group, share, paints [[A, B]…],
-sticker [sheet, kind, v], species?, people?, source?, bloom?}`, illustrative except where sourced;
+sticker [sheet, kind, v], species?, people?, source?, bloom?}` (`hours` = windows [[from, to, weight]…]), illustrative
+except where sourced (the catalog marks the models drawn from photos, not a published source, "illustrative");
 `vnkit_d_life.py` gives the older models theirs. Read by the entity catalog below.
 
 ## Entity catalog (web/data/catalog/, pipeline/build/catalog_entities.py)

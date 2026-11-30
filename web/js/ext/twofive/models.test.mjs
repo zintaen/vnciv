@@ -2,7 +2,7 @@
 // game/vehicles_v.js; yaw and sizes.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { MODELS, modelFor, metresPerUnit, yawOf, KIND_ASSET, VARIANT_ASSET } from "./models.js";
+import { MODELS, modelFor, patternVariant, metresPerUnit, yawOf, KIND_ASSET, VARIANT_ASSET } from "./models.js";
 const kit = JSON.parse(readFileSync(new URL("../../../assets/game/kit.json", import.meta.url)));
 for (const [sheet, kinds] of Object.entries(MODELS)) for (const [k, m] of Object.entries(kinds))
   for (const a of [m.asset].flat()) assert.ok(kit.assets[a], `${sheet}.${k}: ${a} not in kit.json`);
@@ -24,4 +24,6 @@ const OLD = {
 for (const [sheet, ks] of Object.entries(OLD)) for (const k of ks.split(" ")) assert.ok(MODELS[sheet][k], `${sheet}.${k} has a model`);
 assert.equal(modelFor("w", "primate", 6).asset, "wild_hatinh_langur");
 assert.equal(metresPerUnit({ unit: "dim" }, [2, 1, 9]), 9);
+assert.match(modelFor("main", "pattern", patternVariant(22.3, 0.1)).asset, /hmong|dao|thai|tay/); // Bắc Hà
+assert.match(modelFor("main", "pattern", patternVariant(12.7, 0.9)).asset, /ede|giarai/); // Buôn Ma Thuột
 console.log("twofive models ok");

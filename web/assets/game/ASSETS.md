@@ -109,7 +109,7 @@ culture.json, regions.json, livelihood.json, transit.json and vehmix.json naming
 Preview: `blender -b --factory-startup -P tools/blender/vnkit_c_sheet.py -- OUT [id …]`, then
 `uv run --with pillow python tools/culture3d_sheet.py OUT sheet.png`.
 
-## Assets (mirrors kit.json; total 7426 kB)
+## Assets (mirrors kit.json; total 7429 kB)
 
 
 ### `animals` — animals.glb.gz, 24.1 kB (5 assets)
@@ -155,6 +155,20 @@ Preview: `blender -b --factory-startup -P tools/blender/vnkit_c_sheet.py -- OUT 
 | `boat_sampan` | 1.5×2.4×5.8 | 2738 | A | xuồng / đò: a 5 m planked river boat with a woven bamboo canopy (mui) and a rower standing at the stern with a long oar; paint A = hull |
 | `boat_trawler` | 4.7×10.6×15.1 | 4992 | A | tàu cá: a 15 m wooden offshore fishing boat with a high flared bow, a painted hull with red and white bands, a wheelhouse aft, a foremast with the national flag, net drum and two rows of squid-attracting lamps hung along the sides; paint A = hull |
 | `boat_barge` | 6.0×4.0×26.0 | 198 | A | sà lan: river sand barge with a stern wheelhouse; paint A = hull |
+
+### `boats2` — boats2.glb.gz, 129.8 kB (9 assets)
+
+| asset | size x×y×z m | tris | paints | what |
+|---|---|---|---|---|
+| `boat_motor` | 2.6×2.6×7.5 | 668 | A+B | ca nô: a 7 m fibreglass motorboat, centre console with a windscreen, a canvas sun top, seats and an outboard engine; paint A = hull, paint B = sun top |
+| `boat_net_raft` | 6.1×4.0×12.9 | 712 | — | bè vó: a 4 x 4 m bamboo raft with a hut, an A-frame and a long lever carrying a 6 x 6 m lift net on a cross of bent bamboo, raised out of the water |
+| `boat_barge_loaded` | 6.5×5.3×30.0 | 262 | A | sà lan chở cát: a 30 m steel sand barge laden low in the water, a heaped sand mound, a coaming and a stern wheelhouse; paint A = hull |
+| `boat_barge_rice` | 4.2×3.0×16.1 | 2176 | — | ghe chở lúa: a 16 m Mekong wooden rice barge, an arched plank roof over the hold, rice sacks at the open bow and a stern deck with the tiller |
+| `boat_xuong` | 1.7×2.0×4.5 | 1864 | A | xuồng ba lá at the floating market: a 4.5 m rowboat, a woman in a nón lá standing at the stern rowing with crossed oars, fruit in the bottom; paint A = her shirt |
+| `boat_tourist_river` | 3.8×4.0×17.7 | 1456 | — | thuyền rồng: a 16 m Huế / Mekong dragon tourist boat, a gilded dragon head prow and tail, a flat roof on red posts over rows of benches |
+| `boat_trang_an` | 1.8×2.1×6.0 | 1688 | A | đò Tràng An / Tam Cốc: a 6 m thin steel sampan, a rower at the stern in a nón lá and three tourists in orange life vests; paint A = tourists' trousers |
+| `boat_kayak` | 2.2×1.5×4.5 | 648 | A | kayak Hạ Long: a 4.5 m sit-on-top tandem sea kayak with two paddlers in life vests; paint A = hull |
+| `boat_do_ngang` | 2.7×2.4×11.1 | 1742 | A | đò ngang: a 9 m wooden river-crossing ferry boat with a plank deck, three motorbikes and their riders standing by them, a long-tail engine at the stern; paint A = hull |
 
 ### `culture-home` — culture-home.glb.gz, 113.7 kB (7 assets)
 
@@ -646,31 +660,22 @@ Preview: `blender -b --factory-startup -P tools/blender/vnkit_c_sheet.py -- OUT 
 | `fx_fire_b` | 1.7×1.7×1.7 | 372 | — | lửa B: forest fire, one tall column of flame ~2 m with a bent tip and 4 small tongues around, embers and char |
 | `fx_fire_c` | 3.2×0.8×1.2 | 472 | — | lửa C: stubble/grass fire, a low line of 7 small flickering flames ~0.9 m over a long burnt strip with embers |
 
-### `ships` — ships.glb.gz, 362.6 kB (19 assets)
+### `ships` — ships.glb.gz, 233.7 kB (10 assets)
 
 | asset | size x×y×z m | tris | paints | what |
 |---|---|---|---|---|
 | `ship_container` | 23.9×31.4×150.0 | 2900 | A | tàu container feeder: 150 x 23 m, 7 bays of 40 ft boxes stacked 2-5 high in mixed colours, bridge and funnel aft; paint A = hull |
 | `ship_tanker` | 28.0×34.0×165.0 | 1460 | — | tàu chở dầu thành phẩm: 165 x 27 m product tanker, red-brown hull, green deck with the pipe rack, catwalk, manifold and hose crane, bridge aft |
 | `ship_bulk` | 31.1×36.0×180.0 | 976 | A | tàu hàng rời: 180 x 30 m bulk carrier, 5 hatch covers, 4 deck cranes between them, bridge aft; paint A = hull |
-| `boat_motor` | 2.6×2.6×7.5 | 668 | A+B | ca nô: a 7 m fibreglass motorboat, centre console with a windscreen, a canvas sun top, seats and an outboard engine; paint A = hull, paint B = sun top |
 | `boat_squid` | 4.4×7.0×14.1 | 2520 | A | tàu câu mực: a 14 m central-coast wooden squid boat, a gantry over the deck carrying three rows of big lamps, wheelhouse aft; paint A = hull |
 | `boat_fish_central` | 5.3×9.2×17.1 | 2108 | — | tàu cá Quảng Ngãi / Bình Định: a 17 m wooden offshore trawler painted blue with red and white bands, painted eyes at the bow, a wheelhouse aft and trawl gallows |
 | `boat_fish_north` | 3.4×5.3×11.1 | 1270 | — | thuyền cá Hải Phòng / Thái Bình: an 11 m brown wooden inshore fishing boat with a low cabin, a short mast and a heap of net |
 | `boat_fish_south` | 10.1×8.0×16.1 | 1780 | — | tàu cá Kiên Giang / Cà Mau: a 16 m white wooden trawler with blue bands, a tall two-storey wheelhouse, outrigger booms and lamps |
-| `boat_net_raft` | 6.1×4.0×12.9 | 712 | — | bè vó: a 4 x 4 m bamboo raft with a hut, an A-frame and a long lever carrying a 6 x 6 m lift net on a cross of bent bamboo, raised out of the water |
-| `boat_barge_loaded` | 6.5×5.3×30.0 | 262 | A | sà lan chở cát: a 30 m steel sand barge laden low in the water, a heaped sand mound, a coaming and a stern wheelhouse; paint A = hull |
-| `boat_barge_rice` | 4.2×3.0×16.1 | 2176 | — | ghe chở lúa: a 16 m Mekong wooden rice barge, an arched plank roof over the hold, rice sacks at the open bow and a stern deck with the tiller |
-| `boat_xuong` | 1.7×2.0×4.5 | 1864 | A | xuồng ba lá at the floating market: a 4.5 m rowboat, a woman in a nón lá standing at the stern rowing with crossed oars, fruit in the bottom; paint A = her shirt |
-| `boat_tourist_river` | 3.8×4.0×17.7 | 1456 | — | thuyền rồng: a 16 m Huế / Mekong dragon tourist boat, a gilded dragon head prow and tail, a flat roof on red posts over rows of benches |
-| `boat_trang_an` | 1.8×2.1×6.0 | 1688 | A | đò Tràng An / Tam Cốc: a 6 m thin steel sampan, a rower at the stern in a nón lá and three tourists in orange life vests; paint A = tourists' trousers |
 | `boat_tug` | 9.6×12.8×25.9 | 1156 | A | tàu lai dắt: a 25 m harbour tug, black tyre fenders all round and a thick bow fender, a tall wheelhouse with windows all round, towing bitts aft; paint A = hull |
 | `boat_cruise` | 8.3×16.2×40.0 | 2472 | — | tàu ngủ đêm Hạ Long: a 40 m white three-deck cruise boat (no sails), dark wood rails and window frames, a sundeck with loungers and an awning |
-| `boat_kayak` | 2.2×1.5×4.5 | 648 | A | kayak Hạ Long: a 4.5 m sit-on-top tandem sea kayak with two paddlers in life vests; paint A = hull |
-| `boat_do_ngang` | 2.7×2.4×11.1 | 1742 | A | đò ngang: a 9 m wooden river-crossing ferry boat with a plank deck, three motorbikes and their riders standing by them, a long-tail engine at the stern; paint A = hull |
 | `fish_cages` | 12.2×3.5×12.6 | 1488 | — | lồng bè: a floating fish-farm raft, a 3 x 4 grid of 3 m square net cages framed by plank walkways on blue drums, a small stilt hut; waterline y = 0 |
 
-### `street2` — street2.glb.gz, 342.5 kB (36 assets)
+### `street2` — street2.glb.gz, 240.9 kB (21 assets)
 
 | asset | size x×y×z m | tris | paints | what |
 |---|---|---|---|---|
@@ -695,21 +700,6 @@ Preview: `blender -b --factory-startup -P tools/blender/vnkit_c_sheet.py -- OUT 
 | `stall_tet_flowers` | 2.6×2.2×2.1 | 1288 | A+B | chợ hoa Tết: a stall of potted yellow chrysanthemums, kumquat trees hung with fruit, a peach-blossom branch in a tall pot, the seller beside them, ~2.4 m; paint A = pots, B = seller |
 | `vendor_ganh_fruit` | 1.1×1.9×2.1 | 794 | B | gánh trái cây: a woman in a nón lá walking with a shoulder pole, round baskets of pomelos, mangoes and rambutans at both ends, ~1.8 m; paint B = her shirt (no paint A) |
 | `vendor_ganh_flowers` | 1.2×1.9×2.2 | 754 | B | gánh hoa: a woman in a nón lá walking with a shoulder pole, two baskets of upright flower bunches (roses, lilies, sunflowers, daisies), ~1.8 m; paint B = her shirt (no paint A) |
-| `artisan_artisan` | 2.4×1.4×1.5 | 780 | A+B | đan lát: a basket weaver on a low stool shaping a half-made basket, a stack of finished baskets and split bamboo strips, ~2.4 m; paint A = stool, B = weaver |
-| `artisan_carpenter` | 1.6×1.7×1.5 | 436 | B | thợ mộc: a carpenter in a straw hat planing a board on his bench, planks stacked in front, ~1.8 m; paint B = shirt (no paint A) |
-| `artisan_cook` | 1.8×1.9×1.1 | 532 | B | nấu: a cook stirring a huge wok on a brick firewood stove, steam rising, firewood stacked, ~1.8 m (a village kitchen, a noodle or candy maker); paint B = shirt (no paint A) |
-| `artisan_incense` | 2.6×1.6×2.1 | 624 | B | làng hương: a woman in a nón lá squatting by a fan of drying red-and-yellow incense sticks, a bundle in her hands, ~2 m; paint B = shirt (no paint A) |
-| `artisan_kiln` | 2.8×2.5×2.3 | 438 | B | lò gạch / lò gốm: a small domed brick kiln with a chimney and a glowing mouth, a worker carrying a stack of bricks, ~2.6 m; paint B = shirt (no paint A) |
-| `artisan_loom` | 1.6×1.6×2.2 | 382 | B | dệt: a weaver on a bench at a wooden loom with a half-woven red cloth, seen from behind over the cloth beam, ~2 m; paint B = shirt (no paint A) |
-| `artisan_potter` | 2.3×1.5×1.6 | 790 | B | làng gốm: a potter on a low stool throwing a pot on a kick wheel, finished pots and a lump of clay around, ~2 m; paint B = shirt (no paint A) |
-| `artisan_smith` | 2.6×1.7×1.7 | 394 | B | lò rèn: a smith swinging a hammer over a hot bar on the anvil, the glowing forge beside, ~2.4 m; paint B = shirt (no paint A) |
-| `picker_coffee` | 1.8×1.9×1.1 | 582 | A+B | hái cà phê: a picker in a nón lá with a basket at her hip, reaching into a coffee bush with red cherries, ~1.6 m; paint A = the cherries (red ripe / green), B = her shirt |
-| `picker_tea` | 2.7×1.8×2.3 | 640 | B | hái chè: a picker in a nón lá with a basket on her back between two rows of pruned flat-topped tea bushes (~0.8 m), ~2.4 m; paint B = her shirt (no paint A) |
-| `worker_salt` | 3.2×2.5×2.2 | 388 | B | làm muối: a salt worker in a nón lá raking white salt into rows in a shallow pan with clay bunds, a heap of salt, ~3 x 2 m; paint B = shirt (no paint A) |
-| `beekeeper` | 2.1×2.0×1.5 | 582 | A | nuôi ong: a beekeeper in a veiled hat lifting a honeycomb frame beside three hive boxes on bricks, a smoker at his feet, ~2 m; paint A = hive boxes, B = shirt |
-| `kite_flyers` | 1.8×6.7×5.5 | 588 | A+B | thả diều: a boy and a man flying a diamond kite with a long tail high on its line over a field, the kite ~6 m up; paint A = kite, B = shirts |
-| `fish_traps` | 2.7×1.8×1.7 | 630 | B | lờ / đó: bamboo fish traps stacked by the water and a fisherman on a low stool mending a net hung on a bamboo pole, ~2.2 m; paint B = shirt (no paint A) |
-| `fisher_chai` | 2.3×2.4×4.1 | 632 | B | quăng chài: a fisherman on a riverbank throwing a round cast net, the net open in mid-air ~2.6 m across with its lead sinkers, ~3.5 m; paint B = shirt (no paint A) |
 
 ### `trees` — trees.glb.gz, 65.7 kB (6 assets)
 
@@ -803,7 +793,7 @@ Preview: `blender -b --factory-startup -P tools/blender/vnkit_c_sheet.py -- OUT 
 | `cable_tram` | 4.0×5.7×6.5 | 300 | A | aerial tramway car (large cabin under a wheeled carriage; origin = the cable); paint A = cabin |
 | `horse_pack` | 1.3×1.8×2.1 | 702 | — | ngựa thồ: a small brown mountain pack horse with a basket each side, ~2 m |
 
-### `vehicles3` — vehicles3.glb.gz, 436.6 kB (26 assets)
+### `vehicles3` — vehicles3.glb.gz, 208.6 kB (10 assets)
 
 | asset | size x×y×z m | tris | paints | what |
 |---|---|---|---|---|
@@ -816,11 +806,16 @@ Preview: `blender -b --factory-startup -P tools/blender/vnkit_c_sheet.py -- OUT 
 | `veh_moto_flowers` | 1.7×1.9×2.0 | 1512 | A+B | xe đạp bán hoa (Hà Nội): a bicycle laden with a wide flat basket of flowers behind and a front basket, walked by a woman in a nón lá; paint A = frame, paint B = her top |
 | `veh_bicycle_vendor` | 1.2×2.1×1.7 | 1646 | A+B | xe đạp bán hàng rong: a bicycle with two fruit baskets hung either side of the rack, bread loaves in a crate on top and the front basket; rider in a nón lá; paint A = frame, paint B = rider's top |
 | `veh_moto_highland` | 1.4×1.9×2.0 | 1698 | A+B | xe máy vùng cao: an old underbone with a widened wooden rack loaded high with sacks of maize cobs and a bundle of firewood, chains round the rear tyre, rider in a jacket; paint A = body, paint B = jacket |
+| `veh_xeloi` | 1.4×1.9×4.0 | 1738 | A+B | xe lôi (Mekong): an underbone towing a two-wheeled passenger cart with side benches and a tarp roof on posts, a passenger aboard; paint A = motorbike body and cart sides, paint B = driver |
+
+### `vehicles4` — vehicles4.glb.gz, 227.8 kB (16 assets)
+
+| asset | size x×y×z m | tris | paints | what |
+|---|---|---|---|---|
 | `veh_bagac_sand` | 1.1×1.9×2.7 | 1352 | A+B | ba gác chở xi măng / cát: two layers of cement and sand sacks on the bed; paint A = front body, paint B = rider |
 | `veh_bagac_scrap` | 1.1×1.9×2.7 | 1430 | A+B | ba gác ve chai: a tall tied heap of flattened cartons, sacks of cans and bottles, scrap metal and a fan; paint A = front body, paint B = rider |
 | `veh_bagac_furniture` | 1.1×2.2×2.7 | 1248 | A+B | ba gác chở đồ (moving house): an upright wooden wardrobe, two chairs and a rolled mattress; paint A = front body, paint B = rider |
 | `veh_cargo_trike` | 1.3×1.9×3.4 | 1064 | A+B | xe ba bánh chở hàng: a motor tricycle with an open seat, a windscreen and a steel tray with drop sides (crates and a sack); paint A = front body and tray, paint B = driver |
-| `veh_xeloi` | 1.4×1.9×4.0 | 1738 | A+B | xe lôi (Mekong): an underbone towing a two-wheeled passenger cart with side benches and a tarp roof on posts, a passenger aboard; paint A = motorbike body and cart sides, paint B = driver |
 | `veh_truck_small` | 2.2×2.5×5.2 | 780 | A+B | xe tải nhẹ 1-1.5 t (cabover, generic): narrow cab, a steel bed under a canvas cover on bows; paint A = cab, paint B = the canvas |
 | `veh_truck_dump` | 3.0×3.0×8.6 | 1018 | A+B | xe ben 6x4: cabover with a tipper body heaped with sand, a cab-protector lip and the lifting ram; paint A = cab, paint B = tipper |
 | `veh_truck_flatbed` | 2.9×2.8×8.5 | 1028 | A+B | xe tải sàn: cabover with a flat deck and low drop sides carrying bundles of rebar and two pallets of bricks; paint A = cab, paint B = drop sides |
@@ -872,3 +867,23 @@ Preview: `blender -b --factory-startup -P tools/blender/vnkit_c_sheet.py -- OUT 
 | `wild_kite` | 1.4×0.1×0.7 | 164 | — | Diều hâu (black kite) soaring at ~6 m, brown, wings spread 1.45 m, forked tail |
 | `wild_reef_fish` | 0.8×0.5×1.0 | 1464 | — | Đàn cá rạn san hô: 9 colourful reef fish at y≈0.3 (clear water), ~1 m across |
 | `wild_fish_river` | 0.7×0.3×1.2 | 384 | — | Cá sông: 3 larger river fish (carp / pangasius-like, 0.4-0.6 m) at y≈0.2 |
+
+### `work2` — work2.glb.gz, 103.3 kB (15 assets)
+
+| asset | size x×y×z m | tris | paints | what |
+|---|---|---|---|---|
+| `artisan_artisan` | 2.4×1.4×1.5 | 780 | A+B | đan lát: a basket weaver on a low stool shaping a half-made basket, a stack of finished baskets and split bamboo strips, ~2.4 m; paint A = stool, B = weaver |
+| `artisan_carpenter` | 1.6×1.7×1.5 | 436 | B | thợ mộc: a carpenter in a straw hat planing a board on his bench, planks stacked in front, ~1.8 m; paint B = shirt (no paint A) |
+| `artisan_cook` | 1.8×1.9×1.1 | 532 | B | nấu: a cook stirring a huge wok on a brick firewood stove, steam rising, firewood stacked, ~1.8 m (a village kitchen, a noodle or candy maker); paint B = shirt (no paint A) |
+| `artisan_incense` | 2.6×1.6×2.1 | 624 | B | làng hương: a woman in a nón lá squatting by a fan of drying red-and-yellow incense sticks, a bundle in her hands, ~2 m; paint B = shirt (no paint A) |
+| `artisan_kiln` | 2.8×2.5×2.3 | 438 | B | lò gạch / lò gốm: a small domed brick kiln with a chimney and a glowing mouth, a worker carrying a stack of bricks, ~2.6 m; paint B = shirt (no paint A) |
+| `artisan_loom` | 1.6×1.6×2.2 | 382 | B | dệt: a weaver on a bench at a wooden loom with a half-woven red cloth, seen from behind over the cloth beam, ~2 m; paint B = shirt (no paint A) |
+| `artisan_potter` | 2.3×1.5×1.6 | 790 | B | làng gốm: a potter on a low stool throwing a pot on a kick wheel, finished pots and a lump of clay around, ~2 m; paint B = shirt (no paint A) |
+| `artisan_smith` | 2.6×1.7×1.7 | 394 | B | lò rèn: a smith swinging a hammer over a hot bar on the anvil, the glowing forge beside, ~2.4 m; paint B = shirt (no paint A) |
+| `picker_coffee` | 1.8×1.9×1.1 | 582 | A+B | hái cà phê: a picker in a nón lá with a basket at her hip, reaching into a coffee bush with red cherries, ~1.6 m; paint A = the cherries (red ripe / green), B = her shirt |
+| `picker_tea` | 2.7×1.8×2.3 | 640 | B | hái chè: a picker in a nón lá with a basket on her back between two rows of pruned flat-topped tea bushes (~0.8 m), ~2.4 m; paint B = her shirt (no paint A) |
+| `worker_salt` | 3.2×2.5×2.2 | 388 | B | làm muối: a salt worker in a nón lá raking white salt into rows in a shallow pan with clay bunds, a heap of salt, ~3 x 2 m; paint B = shirt (no paint A) |
+| `beekeeper` | 2.1×2.0×1.5 | 582 | A | nuôi ong: a beekeeper in a veiled hat lifting a honeycomb frame beside three hive boxes on bricks, a smoker at his feet, ~2 m; paint A = hive boxes, B = shirt |
+| `kite_flyers` | 1.8×6.7×5.5 | 588 | A+B | thả diều: a boy and a man flying a diamond kite with a long tail high on its line over a field, the kite ~6 m up; paint A = kite, B = shirts |
+| `fish_traps` | 2.7×1.8×1.7 | 630 | B | lờ / đó: bamboo fish traps stacked by the water and a fisherman on a low stool mending a net hung on a bamboo pole, ~2.2 m; paint B = shirt (no paint A) |
+| `fisher_chai` | 2.3×2.4×4.1 | 632 | B | quăng chài: a fisherman on a riverbank throwing a round cast net, the net open in mid-air ~2.6 m across with its lead sinkers, ~3.5 m; paint B = shirt (no paint A) |

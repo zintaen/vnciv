@@ -6,7 +6,7 @@ NORTH, MTN, CEN, HIGH, SE, MEK = "red_river", "north_mountains", "central_coast"
 
 
 def _l(cls, where, regions=ALL, months=None, hours=None, weather=None, group=(1, 1), share=None, sticker=None):
-    return {"cls": cls, "regions": regions, "where": where, "months": months, "hours": list(hours) if hours else None,
+    return {"cls": cls, "regions": regions, "where": where, "months": months, "hours": hours,
             "weather": weather, "group": list(group), "share": share, "sticker": sticker}
 
 
@@ -16,7 +16,7 @@ LIFE.update({  # noqa: F821 (vnkit_d.py)
     "walker_nonla": _l("people", RURAL + ["market"], share=0.2, sticker=["main", "nonla", 0]),
     "walker_aodai": _l("people", CITY, hours=(6, 18), share=0.04, sticker=["main", "aodai", 0]),
     "walker_aobaba": _l("people", RURAL + ["river", "market"], regions=[MEK, SE, CEN], share=0.15, sticker=["main", "baba", 0]),
-    "walker_school": _l("people", CITY + RURAL, months=[9, 10, 11, 12, 1, 2, 3, 4, 5], hours=(6, 18), group=(1, 4), share=0.08, sticker=["main", "school", 0]),
+    "walker_school": _l("people", CITY + RURAL, months=[9, 10, 11, 12, 1, 2, 3, 4, 5], hours=[[6, 7.5, 1], [11, 12, 0.7], [16.5, 17.5, 1]], group=(1, 4), share=0.08, sticker=["main", "school", 0]),
     "walker_office": _l("people", CITY, hours=(7, 19), share=0.1, sticker=["main", "office", 0]),
     "walker_hivis": _l("people", CITY + ["highway", "port"], hours=(6, 18), share=0.04, sticker=["main", "worker", 0]),
     "walker_elderly": _l("people", CITY + RURAL, hours=(5, 19), share=0.08, sticker=["main", "elder", 0]),
@@ -51,7 +51,7 @@ LIFE.update({  # noqa: F821 (vnkit_d.py)
     "veh_courier": _l("vehicle", ["city"], hours=(8, 22), share=0.03, sticker=["v", "courier", 0]),
     "veh_rain_scooter": _l("vehicle", CITY + RURAL, weather="rain", share=0.5, sticker=["v", "rain_bike", 0]),
     "veh_brt": _l("vehicle", ["city"], regions=[NORTH], hours=(5, 22), share=0.002, sticker=["v", "brt", 0]),
-    "veh_schoolbus": _l("vehicle", CITY, months=[9, 10, 11, 12, 1, 2, 3, 4, 5], hours=(6, 18), share=0.005, sticker=["v", "schoolbus", 0]),
+    "veh_schoolbus": _l("vehicle", CITY, months=[9, 10, 11, 12, 1, 2, 3, 4, 5], hours=[[6, 7.5, 1], [16, 17.5, 1]], share=0.005, sticker=["v", "schoolbus", 0]),
     "horse_pack": _l("animal", ["highland", "village", "market"], regions=[MTN], hours=(5, 18), sticker=["v", "packhorse", 0]),
     # boats
     "boat_thung": _l("boat", ["coast", "sea"], regions=[CEN], hours=(3, 10), group=(3, 12), sticker=["main", "thung", 0]),

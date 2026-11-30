@@ -89,6 +89,13 @@ MOVER = {"person": ("walker", [0.6, 1.6], ["sidewalk", "field", "trail"]), "vehi
 SPEED = {"pedal": [2, 5], "three_wheel": [3, 9], "car": [5, 22], "bus": [4, 20], "truck": [4, 22], "farm": [1.5, 5],
          "motorbike": [3, 14], "cable": [4, 6], "cargo": [2, 7], "fishing": [1, 5], "passenger": [1, 12]}
 CLS_DOMAIN = {"wildlife": "animal"}
+# models whose sizes or looks were drawn from photos or memory, not checked against a published source (the part files
+# say so next to the numbers): provenance "illustrative" with that note
+APPROX = re.compile(r"^(boat_fish_(central|north|south)|wild_ca_linh|wild_fishes|house_(rong|floating|trinh_tuong|phoco_hn|phoco|mekong|cap4|tube_new)"
+                    r"|choi_vit|rap_cuoi|san_phoi_lua|cow.*|buffalo_calf|buffalo_graze|buffalo_rider|goat.*|pig.*|piglets|dog_.+|cat.*|horse|horse_rider"
+                    r"|chicken_flock|duck_flock|duck_herder|veh_(cargo_trike|xeloi|bagac_.+|garbage.*|tractor.*|truck_flatbed|truck_tanker|moto_.+|bicycle_vendor)"
+                    r"|stall_.+|cart_.+|stand_.+|barber_.+|shoeshine_.+|speaker_.+|moto_parking_row|repair_.+|xeom_queue|vendor_ganh_.+|worker_salt"
+                    r"|beekeeper|picker_.+|kite_flyers|fish_traps|fisher_chai|artisan_.+|fish_pond|shrimp_pond|lagoon_stakes|fx_.+|crop_.+)$")
 
 
 def _node_models():
@@ -166,9 +173,10 @@ def archetype(name, a, lod, stickers, wild):
                                  **({"heat": 1.5} if life["weather"] == "dry" else {})}} if life.get("weather") else {})},
         "group": {"size": list(life.get("group") or [1, 1])},
         "share": life.get("share"),
-        "provenance": {"nature": "modelled" if (sp or srcs) else "illustrative", "sources": srcs,
+        "provenance": {"nature": "illustrative" if APPROX.match(name) or not (sp or srcs) else "modelled", "sources": srcs,
                        "note": "Model original work (tools/blender); habitat, hours, group and share are illustrative picks"
-                               + ("; species, sites and months from wildlife.json (sourced)" if sp else "")},
+                               + ("; species, sites and months from wildlife.json (sourced)" if sp else "")
+                               + ("; sizes and look approximate (from photos, not checked against a published source)" if APPROX.match(name) else "")},
     }
     if sp:
         rec["species"] = sp["id"]

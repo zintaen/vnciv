@@ -17,7 +17,7 @@ EXCEPT = {"web/data/lenses.json": 24 * MB}
 # vehicles2's LOD1 (tools/lod.py, 50 % of its triangles)
 # divassets (owner 2026-11-30: repo caps may rise, per-user loading stays lazy): the everyday-life packs at LOD0, each
 # fetched only when a figure of it is near, and the 2.5D baked sprites of every map model (they replaced 1.9 MB of sheets)
-DIV = [(f"web/assets/game/{p}.glb.gz", 480 << 10) for p in ("vehicles3", "ships", "street2", "regional", "trees2")]
+DIV = [(f"web/assets/game/{p}.glb.gz", 400 << 10) for p in ("regional", "trees2")]  # (the others split to ≤ 320 kB)
 BUDGETS = DIV + [("web/assets/twofive/sprites.webp", 800 << 10), ("web/assets/game/vehicles.glb.gz", 400 << 10), ("web/assets/game/vehicles2.glb.gz", 550 << 10), ("web/assets/game/lma-vn-vanmieu.glb.gz", 450 << 10),
            ("web/assets/game/lod/vehicles2-l1.glb.gz", 400 << 10), ("*.webp", 600 << 10), ("*.glb.gz", 320 << 10), ("*.ktx2", 64 << 10), ("*.png", 1 * MB),
            ("*.jpg", 1 * MB), ("*.wasm", 800 << 10), ("*.opus", 256 << 10), ("*.m4a", 256 << 10)]

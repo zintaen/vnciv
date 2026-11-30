@@ -323,10 +323,10 @@ pe_life("walker_teen", where=["city", "town"], hours=[6, 22], group=[1, 3], shar
 pe_life("walker_old_man", where=["town", "village"], hours=[5, 19], share=0.05)
 pe_life("walker_heavy", where=TOWN, share=0.04)
 pe_life("walker_mother_baby", where=["town", "village", "market"], hours=[6, 19], share=0.04)
-pe_life("walker_pyjama", where=["city", "town", "market"], hours=[5, 10], share=0.08)  # also 17-21 (one window per asset)
+pe_life("walker_pyjama", where=["city", "town", "market"], hours=[[5, 10, 1], [17, 21, 0.8]], share=0.08)
 pe_life("walker_sunjacket", regions=SUN, where=TOWN, months=[3, 4, 5, 6, 7, 8, 9, 10], hours=[8, 17], weather="dry", share=0.07)
 pe_life("walker_shorts", where=["town", "village", "coast"], share=0.07)
-pe_life("walker_sporty", where=["city", "town", "coast"], hours=[5, 7], group=[1, 4], share=0.05)  # also 17-20
+pe_life("walker_sporty", where=["city", "town", "coast"], hours=[[5, 7, 1], [17, 20, 0.8]], group=[1, 4], share=0.05)
 pe_life("walker_student_aodai", regions=["central_coast"], where=["city", "town"], months=[9, 10, 11, 12, 1, 2, 3, 4, 5],
         hours=[6, 18], group=[1, 4], share=0.05)
 pe_life("walker_raincoat", where=["city", "town", "village", "market"], weather="rain", share=0.3, sticker=["main", "rain", 0])
@@ -371,9 +371,9 @@ def walker_buffalo_herder(A):
     A.add(cyl(0.012, 0.008, 1.1, 4), "bamboo", h[0] @ M(0, 0.15, 0.35, 1.0))  # a bamboo switch ≈1.1 m
 
 
-pe_life("walker_school_ao_trang", where=["city", "town"], months=[9, 10, 11, 12, 1, 2, 3, 4, 5], hours=[6, 18],  # really 6-7.5, 11-12, 16.5-17.5
+pe_life("walker_school_ao_trang", where=["city", "town"], months=[9, 10, 11, 12, 1, 2, 3, 4, 5], hours=[[6, 7.5, 1], [11, 12, 0.7], [16.5, 17.5, 1]],
         group=[1, 4], share=0.08)
-pe_life("walker_school_boy", where=["city", "town", "village"], months=[9, 10, 11, 12, 1, 2, 3, 4, 5], hours=[6, 18],  # same school runs
+pe_life("walker_school_boy", where=["city", "town", "village"], months=[9, 10, 11, 12, 1, 2, 3, 4, 5], hours=[[6, 7.5, 1], [11, 12, 0.7], [16.5, 17.5, 1]],
         group=[1, 4], share=0.08)
 pe_life("walker_buffalo_herder", where=["field", "village"], hours=[6, 18], share=0.1)
 

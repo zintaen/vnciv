@@ -17,8 +17,8 @@ const box = (w, h, l) => new BoxGeometry(w, h, l);
 const wheel = (r, w) => new CylinderGeometry(r, r, w, 8).rotateZ(Math.PI / 2);
 function rider(z, seat, parts) { // a rider: shirt (paintB), a helmet, skin hands
   parts.push([new CapsuleGeometry(0.2, 0.3, 2, 6), "#ffffff", M(0, seat + 0.38, z, -0.15), 2]);
-  parts.push([new SphereGeometry(0.17, 7, 5), "#e9c3a0", M(0, seat + 0.86, z + 0.02)]);
-  parts.push([new SphereGeometry(0.19, 7, 4, 0, Math.PI * 2, 0, Math.PI * 0.55), ["#2a2622", "#c0392b", "#f4f1e8", "#2f6db5"][Math.abs(Math.round(z * 10)) % 4], M(0, seat + 0.9, z + 0.01)]);
+  parts.push([new SphereGeometry(0.115, 7, 5), "#e9c3a0", M(0, seat + 0.8, z + 0.02)]); // (a real head's size, as the kit's riders)
+  parts.push([new SphereGeometry(0.135, 7, 4, 0, Math.PI * 2, 0, Math.PI * 0.55), ["#2a2622", "#c0392b", "#f4f1e8", "#2f6db5"][Math.abs(Math.round(z * 10)) % 4], M(0, seat + 0.83, z + 0.01)]);
   parts.push([box(0.1, 0.1, 0.45), "#ffffff", M(0.2, seat + 0.5, z + 0.25, 0.3), 2], [box(0.1, 0.1, 0.45), "#ffffff", M(-0.2, seat + 0.5, z + 0.25, 0.3), 2]);
   parts.push([box(0.14, 0.14, 0.45), "#2f3a4f", M(0.14, seat + 0.05, z + 0.18, 0.2)], [box(0.14, 0.14, 0.45), "#2f3a4f", M(-0.14, seat + 0.05, z + 0.18, 0.2)]);
 }

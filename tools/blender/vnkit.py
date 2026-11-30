@@ -263,13 +263,14 @@ def wheel(A, x, y, z, r, w, seg=10, hub=METAL):
 def rider(A, z, seat, helmet="#c0392b", reach=0.5, bar_y=1.0, lean=0.18, hat="helmet", t_shirt=2, shirt=W):
     """A seated rider: shirt = paint B (t_shirt), a helmet or a nón lá, hands on the bars."""
     A.add(capsule(0.19, 0.26, 10, 4), shirt, M(0, seat + 0.36, z, -lean, 0, 0, 1, 1, 0.82), tint=t_shirt)
-    A.add(sphere(0.17, 10, 7), SKIN, M(0, seat + 0.86, z + 0.06))
-    for sx in (1, -1):
-        A.add(sphere(0.03, 5, 4), "#241c18", M(sx * 0.06, seat + 0.86, z + 0.22))
+    A.add(cyl(0.05, 0.055, 0.12, 8), SKIN, M(0, seat + 0.67, z + 0.02))
+    A.add(sphere(0.115, 10, 8), SKIN, M(0, seat + 0.8, z + 0.06, 0, 0, 0, 0.9, 1.08, 1))
+    A.add(sphere(0.1, 8, 8, y0=-0.75, y1=0.0), "#8fa3b4", M(0, seat + 0.79, z + 0.09, 0, 0, 0, 0.92, 1, 1))  # khẩu trang (front half only: the back is inside the head)
     if hat == "helmet":
-        A.add(sphere(0.195, 10, 7, y0=-0.05), helmet, M(0, seat + 0.9, z + 0.04, -0.2))
+        A.add(sphere(0.135, 10, 7, y0=-0.1), helmet, M(0, seat + 0.83, z + 0.05, -0.15, 0, 0, 0.95, 1, 1.08))
+        A.add(box(0.2, 0.015, 0.07), helmet, M(0, seat + 0.86, z + 0.19, 0.25))  # the peak
     elif hat == "nonla":
-        A.add(cone(0.4, 0.25, 14), "#e9d8a6", M(0, seat + 1.08, z + 0.04))
+        A.add(cone(0.36, 0.22, 14), "#d9c891", M(0, seat + 0.99, z + 0.05))
     hx, hz = 0.22, z + reach
     for sx in (1, -1):
         a = (sx * 0.2, seat + 0.55, z + 0.05)
@@ -316,8 +317,24 @@ def veh_scooter(A):
     rider(A, -0.3, 0.8, "#c0392b", reach=0.88, bar_y=1.04)
 
 
+# the rows of parked bikes in front of the shops: the light bodies (~700 triangles; culture3d's detailed ones are ~3 k)
+@asset("moto_park_scooter", "props", note="a parked xe tay ga, no rider (the street's rows of parked bikes); paint A = body")
+def moto_park_scooter(A):
+    scooter_body(A)
+
+
+@asset("moto_park_underbone", "props", note="a parked xe số, no rider; paint A = body")
+def moto_park_underbone(A):
+    underbone_body(A)
+
+
 @asset("veh_underbone", "vehicles", note="xe số (underbone); paint A = body, paint B = rider")
 def veh_underbone(A):
+    underbone_body(A)
+    rider(A, -0.28, 0.8, "#2f6db5", reach=0.75, bar_y=1.03)
+
+
+def underbone_body(A):
     L = 1.9
     wheel(A, 0, 0.29, L * 0.33, 0.29, 0.08, 12)
     wheel(A, 0, 0.29, -L * 0.33, 0.29, 0.09, 12)
@@ -335,7 +352,6 @@ def veh_underbone(A):
     headlamp(A, 0.98, L * 0.34, 0.06)
     A.add(box(0.2, 0.08, 0.5), W, M(0, 0.6, L * 0.36, 0.3), tint=1, bev=0.03)
     mirrors(A, 1.02, L * 0.25)
-    rider(A, -0.28, 0.8, "#2f6db5", reach=0.75, bar_y=1.03)
 
 
 @asset("veh_sport", "vehicles", note="xe côn tay (manual motorbike); paint A = tank and fairings, paint B = rider")

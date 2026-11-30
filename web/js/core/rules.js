@@ -13,6 +13,7 @@
 //       overSea(points, isLand)               land-based things whose ground point is over the sea
 //       mixFit(counts, shares)                how far a drawn mix is from the expected shares: {n, kl, chi2, df, unexpected}
 //       spacing(gaps)                         a road's headways: {n, cv, platoons}: cv ~0 is a uniform conveyor
+//       noStacked(points, minD)               pairs of things of one kind group standing on one spot (two houses, one footprint)
 //       scaleContinuity(frames, eps)          drawn sizes follow the zoom frame by frame: no step while the zoom rests (the
 //                                             settle), never more change than the zoom itself
 import { segGrid } from "./space.js";
@@ -49,6 +50,21 @@ export function groundContact(e) { return e.ground != null && !(e.cat === "air" 
 export const RULES = [offCarriageway, offBuildings, landOnLand, vesselOnWater, inSeason, laneOk, groundContact];
 /** Every per-entity rule over one probed entity → [violations]. */
 export function check(e, rules = RULES) { const v = []; for (const r of rules) { const x = r(e); if (x) v.push(x); } return v; }
+
+/** Pairs of points [{x, y, g (a group: "building" …)}] of one group closer than minD (same units): two things on one
+ *  spot, which a drawn set must never hold (the atlas drew a house in two sizes there, one each frame). → [{a, b, d}] */
+export function noStacked(points, minD) {
+  const cell = new Map(), out = [], k = (x, y) => `${Math.floor(x / minD)},${Math.floor(y / minD)}`;
+  points.forEach((p, i) => {
+    const cx = Math.floor(p.x / minD), cy = Math.floor(p.y / minD);
+    for (let j = cy - 1; j <= cy + 1; j++) for (let ii = cx - 1; ii <= cx + 1; ii++) for (const q of cell.get(`${ii},${j}`) || []) {
+      const o = points[q], d = Math.hypot(o.x - p.x, o.y - p.y);
+      if (o.g === p.g && d < minD) out.push({ a: q, b: i, d });
+    }
+    const key = k(p.x, p.y); (cell.get(key) || cell.set(key, []).get(key)).push(i);
+  });
+  return out;
+}
 
 // --- per set ---------------------------------------------------------------------------------------------------------
 

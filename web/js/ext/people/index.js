@@ -377,7 +377,7 @@ export function install(app) {
     if (doc !== wgDoc) { wgDoc = doc; wg = weatherGrid(doc, w.raw.width, w.raw.height, 100, mapToLonLat); }
     if (!still) {
       if (on.exercise && Rpx >= DETAIL_RPX) { ensureParks(); ensureL2(); if (L2) { L2.ensureLife(); if (L2.LP && parks) life(inV, tm); } }
-      if (on.exercise && spr && Rpx >= DETAIL_RPX) { ensureL2(); if (L2) { LV.ps = ps; LV.px = px; LV.spr = spr; LV.sprU = sprU; L2.country(v, inV, tm); } } // (divworld: the country's regional life, the role-play's plan)
+      if (on.exercise && spr && Rpx >= DETAIL_RPX) { ensureL2(); if (L2) { LV.ps = ps; LV.px = px; LV.spr = spr; LV.sprU = sprU; L2.country(v, inV); } } // (divworld: the country's regional life, the role-play's plan)
       if (on.fields && rice && T.field > 0.02) fields(inV, tm, lp);
       if ((on.markets && (T.market > 0.02 || T.floating > 0.02)) || (on.night && T.night > 0.02)) { ensureMarkets(); if (mk) markets(inV, tm, lp); }
       if (on.night && (T.food > 0.02 || T.walk > 0.02)) { if (T.walk > 0.02 && Rpx >= DETAIL_RPX) ensureParks(); nightLife(inV, tm, lp); }

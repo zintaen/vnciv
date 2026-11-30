@@ -17,8 +17,8 @@ import { M_PER_UNIT as M } from "./country.js";
 
 export const RES = 8; // m: the blocked grid's cell
 export const BIT = { road: 1, water: 2, house: 4 };
-export const LIFE_R = { desk: 3000, phone: 1300 }; // m around `near`: kit stands, regional houses and life (beyond: the plain layer; within the street tiles, detail/draw.js RANGE 1.2 / 0.6 km, theirs)
-export const BUDGET = { desk: 9000, phone: 2400 }; // kit instances a tile may add (stands; houses and life on top)
+export const LIFE_R = { desk: 3000, phone: 900 }; // m around `near`: kit stands, regional houses and life (beyond: the plain layer; within the street tiles, detail/draw.js RANGE 1.2 / 0.6 km, theirs)
+export const BUDGET = { desk: 9000, phone: 1500 }; // kit instances a tile may add (stands; houses and life on top)
 const WATER_CLS = new Set([0, 1]);
 const PLACED = new Set(["flora", "building", "structure"]); // domains whose kinds without a landcover are placed by hand only
 
@@ -259,6 +259,7 @@ export function planTile(t, env, { ms = Date.now(), phone = false, near = null }
 
   // life: herds and herders, farmers by the rice stage, birds, ducks on the canals, yard animals, stalls, traffic, wildlife
   for (const L of R.life) {
+    if (phone && L.phone === false) continue; // (a rule the phone's heap leaves out: spawn.json)
     const lr = R.life.indexOf(L) + 20;
     if (L.classes && L.per_km2) for (const c of cells) {
       if (!L.classes.includes(t.cls[c])) continue;

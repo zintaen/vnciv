@@ -7,7 +7,7 @@
   "Sourced mixes stay inputs with their provenance: vehmix.json (road vehicles v2, VHLSS + stated shares), diversity.json mix (national road mix).",
   "archetypes: interim visual stubs (kit model, 2D sprite) for ids the divassets catalog (data/catalog/<domain>.json) does not define yet; a catalog archetype's visual wins.",
   "slots: the role-play world's habitat slots (world.js planAnimals: a dog or chicken by a house front, ducks on water, a wader at the water's edge, a grazer on open ground; river boats; the near street trees of a tile) → catalog prefixes: each slot is filled by core/entities.pick for the scene's region, month and hour (migratory birds in their months, ducks only where the catalog keeps them), the slot left empty when no kind fits. A slot may name its own landcover (water, the water's edge, open ground); else the scene's (city above 6,000 buildings, else town).",
-  "country: the country layer's regional life near the player (ext/game/countrylife.js, stream divworld). Land-use classes (data/game/country.json) map to the catalog's landcover (weights, an elevation range); each 100 m cell grows one stand (its kind picked from the rules' domain and prefixes by region, landcover, month, the rice stage and elevation, weighted by the rule's share), laid out as a grid of plots, rows or a scatter of trees; houses take a regional archetype (the northern mountains' provinces above mountains_m count as the mountains: the valleys' stilt houses too); life rules put groups on cells, by houses, along canals and on the roads; sea rules put vessels at the ports, the fishing harbours and grounds, the coastal lane and the ferry legs. Densities and layouts are illustrative; the kinds, regions and seasons are the catalog's."
+  "country: the country layer's regional life near the player (ext/game/countrylife.js, stream divworld). Land-use classes (data/game/country.json) map to the catalog's landcover (weights, an elevation range); each 100 m cell grows one stand (its kind picked from the rules' domain and prefixes by region, landcover, month, the rice stage and elevation, weighted by the rule's share), laid out as a grid of plots, rows or a scatter of trees; houses take a regional archetype (the northern mountains' provinces above mountains_m count as the mountains: the valleys' stilt houses too); life rules put groups on cells, by houses, along canals and on the roads; sea rules put vessels at the ports, the fishing harbours and grounds, the coastal lane and the ferry legs. Densities and layouts are illustrative; the kinds, regions and seasons are the catalog's. A rule with phone: false is left out on phones (their heap: the traffic's vehicle packs)."
  ],
  "flood": {
   "region": "mekong",
@@ -1181,7 +1181,8 @@
      "vehicle.three_wheel",
      "vehicle.farm",
      "vehicle.pedal"
-    ]
+    ],
+    "phone": false
    },
    {
     "id": "wild",

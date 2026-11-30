@@ -131,9 +131,9 @@ export function createStream(world, o) {
   const again = () => { if (dead || !last) return; if (busy) redo = true; else select(last.x, last.y, last.how); }; // (now, not on the next frame: an idle game draws none)
   const waterAt = (mx, my) => { // the finest built tile's land use there is sea or water (none built: not known, no vessel)
     let b = null;
-    for (const v of tiles.values()) if (v.died == null && v.t && (!b || v.z > b.z) && mx >= v.x0 && my >= v.y0 && mx < v.x0 + v.side && my < v.y0 + v.side) b = v;
+    for (const v of tiles.values()) if (v.died == null && v.cls && (!b || v.z > b.z) && mx >= v.x0 && my >= v.y0 && mx < v.x0 + v.side && my < v.y0 + v.side) b = v;
     if (!b) return false;
-    const c = b.G / b.side, k = b.t.cls[Math.min(b.G - 1, Math.floor((my - b.y0) * c)) * b.G + Math.min(b.G - 1, Math.floor((mx - b.x0) * c))];
+    const c = b.G / b.side, k = b.cls[Math.min(b.G - 1, Math.floor((my - b.y0) * c)) * b.G + Math.min(b.G - 1, Math.floor((mx - b.x0) * c))];
     return k === 0 || k === 1;
   };
   // C14: the street tiles around the player outside the scene square (detail/draw.js, a lazy chunk: loaded once the
@@ -227,7 +227,7 @@ export function createStream(world, o) {
     free(b.trees, b.houses); for (const l of b.lines) free(l.pts); // (read: the instances and strips hold what is drawn)
     root.add(g);
     const old = tiles.get(key); if (old) old.died ??= now();
-    tiles.set(key + (old ? "#" + stats.builds : ""), { key, z: t.z, x0, y0, side: s, g, mats, born: now(), died: null, pos, G: t.G, ox, oy, trees: opts.trees, occ: t.meta?.occupied_since || null, t, near: opts.near || null, movers });
+    tiles.set(key + (old ? "#" + stats.builds : ""), { key, z: t.z, x0, y0, side: s, g, mats, born: now(), died: null, pos, G: t.G, ox, oy, trees: opts.trees, occ: t.meta?.occupied_since || null, cls: t.cls, t: movers.length ? t : null, near: opts.near || null, movers }); // (the decoded tile only where traffic reads its lines: its line objects are the phone's heap)
     stats.builds++; stats.buildMs += performance.now() - c0;
   }
   const idle = globalThis.requestIdleCallback ? (f) => requestIdleCallback(f, { timeout: 400 }) : (f) => setTimeout(f, 16);

@@ -13,7 +13,7 @@ import * as L from "./logic.js";
 import * as net from "./net.js";
 import * as K from "./cities.js";
 import { EMBED } from "../../app/embed.js";
-import { WALK, RUN, createLive } from "./live.js";
+import { createLive, lookChar, paceOf } from "./live.js";
 import { touchInput, toYaw, KINDS as VKINDS } from "./drive/vehicle.js";
 import { worldAt, loadClockDocs, vnHour, rainLevel, freshWeather, STAGE_COLOR, vnParts, now as clockNow } from "../../core/clock.js";
 import { travel } from "./mode/travel.js";
@@ -464,7 +464,7 @@ class Session {
       g = this.world.ground(this.px, this.py);
       this.speedHud(car.st);
     } else {
-      if (!this.arriving) s = L.step(this.px, this.py, [ix, iy], this.yaw, run ? RUN : WALK, dt, this.C.half_m);
+      if (!this.arriving) s = L.step(this.px, this.py, [ix, iy], this.yaw, paceOf(lookChar(this.lookCode()).id)[run ? 1 : 0], dt, this.C.half_m);
       if (s && iy > 0 && ix) this.yaw += wrapA(s[2] - this.yaw) * Math.min(1, dt * 2); // forward + a side: the view turns with the walk (keys alone can steer)
       if (s) { // buildings block the way: slide along a wall, or stop (and still turn)
         [this.px, this.py] = L.slide(this.px, this.py, s[0], s[1], this.world.block.hit);

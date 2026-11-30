@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import * as ST from "./stream.js";
 import * as J from "./journal.js";
-import { WALK, RUN, charFor, lookChar } from "./live.js";
+import { WALK, RUN, charFor, lookChar, paceOf } from "./live.js";
 import { cellOf, cellCentre } from "./net.js";
 import * as P from "../../../../worker/presence.js";
 import { rideSeconds, CAP_KMH } from "./ride.js";
@@ -90,3 +90,5 @@ console.log(`world (G5d) ok: ${man.cities.length} scenes in ${new Set(man.cities
   const md = readFileSync(new URL("./mode.js", import.meta.url), "utf8"); // the card and note line: only lines that apply
   assert.ok(md.includes('this.C.occupier_built ? t("The buildings are drawn as plain shapes') && md.includes('C.occupier_built ? t("Buildings: OpenStreetMap footprints, heights from OSM or the GHSL 100 m average, drawn as plain shapes.")'));
 }
+// the elder walks at most 1.6 m/s and never runs (walk_old is a 0.7 m/s stoop); everyone else WALK / RUN
+assert.deepEqual(paceOf("elder"), [1.6, 1.6]); assert.deepEqual(paceOf("man"), [WALK, RUN]);

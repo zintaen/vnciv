@@ -25,6 +25,9 @@ import { hashStr as hash } from "../../core/util.js";
 // m/s: a brisk city walk and a run (3D-4: 1.4 / 3.8, the clips' own speeds, felt slow at a block a minute); the figure
 // keeps its feet planted at any speed (chars.js gaitClip: the clip and its timeScale follow the speed given)
 export const WALK = 2.5, RUN = 5;
+/** [walk, run] m/s for a character: the elder's stooped walk_old clip (0.7 m/s) reads plausibly only up to ~1.6 m/s and
+ *  has no run, so an elder figure walks at most 1.6 and never runs; everyone else WALK / RUN. */
+export const paceOf = (id) => (id === "elder" ? [1.6, 1.6] : [WALK, RUN]);
 const PAINTS = ["#c0392b", "#e6b422", "#2e86c1", "#1e8449", "#f5f0e6", "#7d3c98", "#e67e22", "#d9667a", "#6d8f6a", "#3f7cc0"];
 const TROU = ["#2f3a4f", "#3b4f74", "#24242a", "#f5f0e6", "#6b5a45", "#2a2622"];
 
@@ -120,7 +123,8 @@ export function createLive(S) {
     c.face(true); // (the player's own figure and the dialog preview: close-range face, real quality only)
     const o = c.object;
     o.userData.char = c;
-    o.userData.anim = (dt, k, run) => { if (!o.userData.seated) c.move(k * (run ? RUN : WALK)); c.update(dt); };
+    const pace = paceOf(id);
+    o.userData.anim = (dt, k, run) => { if (!o.userData.seated) c.move(k * pace[run ? 1 : 0]); c.update(dt); };
     o.userData.dispose = () => c.dispose();
     return o;
   }

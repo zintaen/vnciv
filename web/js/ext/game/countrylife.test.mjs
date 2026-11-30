@@ -33,7 +33,7 @@ assert.deepEqual(a.items.map((i) => [i.id, i.x, i.y]), b.items.map((i) => [i.id,
 const doms = new Set(a.items.map((i) => i.id.split(".")[0]));
 for (const d of ["building", "flora", "animal", "person"]) assert.ok(doms.has(d), `has ${d}`);
 assert.ok(a.items.some((i) => i.house != null && /ba_gian|cap4|tube_new/.test(i.id)), "delta houses");
-assert.ok(a.items.some((i) => /rice_paddy/.test(i.id)), "paddies");
+assert.ok(!a.items.some((i) => /rice_paddy/.test(i.id)) && a.items.some((i) => /fish_pond|lotus/.test(i.id)), "paddies painted on the ground (ground.js), ponds and lotus as stands");
 const cellCls = (x, y) => cls[Math.floor(y / (S / G)) * G + Math.floor(x / (S / G))];
 for (const it of a.items) {
   const road = Math.max(0, (it.cat === "road" ? 0.8 : it.r) + 5 - Math.abs(it.y - 2050)), wet = cellCls(it.x, it.y) === 1;
@@ -47,7 +47,7 @@ for (const v of sea) assert.ok(hullAfloat(env, v.model, v.mx, v.my, v.yaw, water
 assert.deepEqual(sea, planSea(env, 5040, 4060, ms, { waterAt, range: 80 }), "same sea at the same time");
 // a street tile's slot (detail/tiles.js LIFE): the class's stand or life kinds of the region, fit to the slot, stable
 const sl = [0, 1, 2, 3, 4, 5].map((k) => slotAt(env, 4300, 1842, 2, k, 8, { ms }));
-assert.ok(sl.every((q) => q && q.s > 0 && q.s * Math.hypot(...[0, 2].map((i) => env.kit[q.model].size[i])) / 2 <= 8 + 1e-6), JSON.stringify(sl));
-assert.ok(sl.some((q) => /rice_paddy|fish_pond|lotus/.test(q.id)), "delta paddy slots");
+assert.ok(sl.every((q) => !q || (q.s > 0 && q.s * Math.hypot(...[0, 2].map((i) => env.kit[q.model].size[i])) / 2 <= 8 + 1e-6)), JSON.stringify(sl));
+assert.ok(sl.some((q) => q === null), "a paddy slot is the painted ground");
 assert.deepEqual(sl, [0, 1, 2, 3, 4, 5].map((k) => slotAt(env, 4300, 1842, 2, k, 8, { ms })));
 console.log(`countrylife ok: ${a.items.length} items, ${new Set(a.items.map((i) => i.id)).size} kinds; sea ${sea.length}`);

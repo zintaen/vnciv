@@ -23,6 +23,7 @@ import { sites as lmSites, siteXY, footprint, cutter } from "./landmarks.js";
 import { modelMesh, shapeGeometry, shapeMesh, dropMesh } from "./lmdraw.js";
 import { loadPack, manifest as kitManifest } from "./assets.js";
 import { VN_MS } from "../../core/clock.js";
+import { landUse, groundMaterial, setStage } from "./ground.js";
 import { masked, setMaskFrame } from "./detail/mask.js";
 import { frameOf } from "./logic.js";
 
@@ -188,7 +189,8 @@ export function createStream(world, o) {
     const geo = new BufferGeometry();
     geo.setAttribute("position", new BufferAttribute(pos, 3)); geo.setAttribute("normal", new BufferAttribute(nor, 3)); geo.setAttribute("color", new BufferAttribute(b.mesh.colors, 3));
     geo.setIndex(new BufferAttribute(b.mesh.indices, 1));
-    const mat = new MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0 });
+    if (t.cls) geo.setAttribute("lu", new BufferAttribute(landUse(t.cls, t.G, n - (t.G + 1) ** 2), 3)); // (divworld: the ground painted by its land use, ground.js)
+    const mat = groundMaterial(new MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0 }));
     const terr = new Mesh(geo, mat); terr.receiveShadow = !phone; g.add(terr);
     const out = (X, Y) => !edge || !sq(X + ox, Y + oy);
     // lines: roads, rail, rivers, canals (tunnels hidden)
@@ -415,5 +417,5 @@ export function createStream(world, o) {
   function attach(w) { W = w; w?.scene.add(root); farHooks(); } // (null: let the released scene go, mode.release)
   /** Class colours over the manifest's ({2: "#e7b532"}: the paddies at harvest); tiles built from now on use them. */
   function setColors(c) { colors = { ...c }; if (palette) palette = { ...palette, ...colors }; }
-  return { update, heightAt, occupiedAt, classAt, setFrame, attach, setColors, dispose, stats, attribution, root, get detail() { return detail; }, get frame() { return frame; }, get F() { return F; } };
+  return { setStage, update, heightAt, occupiedAt, classAt, setFrame, attach, setColors, dispose, stats, attribution, root, get detail() { return detail; }, get frame() { return frame; }, get F() { return F; } };
 }

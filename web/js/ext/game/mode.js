@@ -588,7 +588,7 @@ class Session {
     this.clock = w;
     const wx = freshWeather(w.weather); // missing or stale (core/clock.js): the neutral sky, no rain
     this.world.setWeather({ rain: this.rainFix ?? (wx ? rainLevel(wx.mm) : 0), cloud: wx?.cloud ?? 0 });
-    if (w.rice) this.stream?.setColors?.({ 2: STAGE_COLOR[w.rice.stage] });
+    if (w.rice) { this.stream?.setColors?.({ 2: STAGE_COLOR[w.rice.stage] }); this.stream?.setStage?.(w.rice.stage); }
     this.world.renderer.setClearColor(this.world.scene.background);
   }
   /** The fixed hour, or null (the clock). */

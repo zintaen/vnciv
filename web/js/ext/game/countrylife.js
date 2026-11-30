@@ -112,6 +112,7 @@ export function slotAt(env, mx, my, cls, k, r, { ms = Date.now(), elev = 0 } = {
   for (const rule of rules.slice().sort((a, b) => key(a) - key(b))) {
     const id = choose(kinds(env, rule.domain, rule.prefixes, { region, landcover: rule.landcover || lc, elev, month: clk.month, h: clk.h, stage: clk.stage }), seed);
     if (!id) continue;
+    if (rule.layout === "ground") return null; // (the terrain paints it: ground.js)
     const model = visualOf(id).model, sz = sizeOf(env, model), d = Math.hypot(sz.w, sz.l) / 2;
     return { id, model, s: Math.min(rule.plot_m ? rule.plot_m / Math.max(sz.w, sz.l) : 1.2, r / d) };
   }
@@ -156,11 +157,19 @@ const markCircle = (B, x, y, r, bit) => {
   for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) B.g[j * B.N + i] |= bit;
 };
 
-/** Height (m) of a tile at tile-local metres (bilinear in its grid). */
+/** Height (m) of a tile at tile-local metres: on the drawn terrain's own triangles (country.js buildTile: each 100 m
+ *  cell split along its north-east / south-west diagonal), so a thing set at it touches the ground the player sees. */
 export function heightIn(t, x, y) {
   const G = t.G, c = G / (t.side * M), fx = Math.min(Math.max(x * c, 0), G - 1e-6), fy = Math.min(Math.max(y * c, 0), G - 1e-6);
   const i = Math.floor(fx), j = Math.floor(fy), u = fx - i, v = fy - j, P = G + 1, h = t.h;
-  return (h[j * P + i] * (1 - u) * (1 - v) + h[j * P + i + 1] * u * (1 - v) + h[(j + 1) * P + i] * (1 - u) * v + h[(j + 1) * P + i + 1] * u * v) / 10;
+  const a = h[j * P + i], b = h[j * P + i + 1], cc = h[(j + 1) * P + i], d = h[(j + 1) * P + i + 1];
+  return (u + v <= 1 ? a + u * (b - a) + v * (cc - a) : d + (1 - u) * (cc - d) + (1 - v) * (b - d)) / 10;
+}
+/** Where a footprint of radius r stands on a slope: the lowest drawn ground under its centre and four points at r/2
+ *  (sunk a little on the high side, never floating on the low side; core/rules.js groundContact). */
+export function standIn(t, x, y, r) {
+  const q = r / 2;
+  return Math.min(heightIn(t, x, y), heightIn(t, x + q, y), heightIn(t, x - q, y), heightIn(t, x, y + q), heightIn(t, x, y - q));
 }
 const clsIn = (t, x, y) => { const cm = (t.side * M) / t.G; return t.cls[Math.min(t.G - 1, Math.max(0, Math.floor(y / cm))) * t.G + Math.min(t.G - 1, Math.max(0, Math.floor(x / cm)))]; };
 
@@ -192,7 +201,7 @@ export function planTile(t, env, { ms = Date.now(), phone = false, near = null }
     const sz = sizeOf(env, model), sc = s3 || [1, 1, 1], rad = r ?? Math.hypot(sz.w * sc[0], sz.l * sc[2]) / 2;
     const bad = under(B, x, y, rad);
     if (cat === "water" ? (bad & BIT.road) || (bad & BIT.house) || !(under(B, x, y, 0.1) & BIT.water) || !allWater(B, x, y, rad) : cat === "air" ? bad & (BIT.road | BIT.house) : cat === "road" ? bad & (BIT.house | BIT.water) : bad) return false;
-    items.push({ id, model, x, y, z: z ?? Math.max(heightIn(t, x, y), cat === "water" ? 0 : -Infinity), yaw, s: sc, cat, r: rad, ...more });
+    items.push({ id, model, x, y, z: z ?? Math.max(/^(flora|structure|building)\./.test(id) ? standIn(t, x, y, rad) : heightIn(t, x, y), cat === "water" ? 0 : -Infinity), yaw, s: sc, cat, r: rad, ...more });
     return true;
   };
 
@@ -210,7 +219,7 @@ export function planTile(t, env, { ms = Date.now(), phone = false, near = null }
     // mapped building did; too small a footprint for the model keeps the plain box
     const model = visualOf(id).model, sz = sizeOf(env, model), d = Math.hypot(sz.w, sz.l) / 2, sc = Math.min(1.15, foot / d);
     if (sc < 0.55 || under(B, x, y, d * sc) & (BIT.road | BIT.water)) continue; // (a house mapped over water or by a road: its box, as mapped)
-    items.push({ id, model, x, y, z: heightIn(t, x, y), yaw: -(hs.angle[k] * Math.PI) / 256, s: [sc, sc, sc], cat: "land", r: d * sc, house: k });
+    items.push({ id, model, x, y, z: standIn(t, x, y, d * sc), yaw: -(hs.angle[k] * Math.PI) / 256, s: [sc, sc, sc], cat: "land", r: d * sc, house: k, foot });
   }
 
   // stands: one per 100 m cell near the player, by the cell's land use (landcover, a stand rule, its layout)
@@ -226,6 +235,7 @@ export function planTile(t, env, { ms = Date.now(), phone = false, near = null }
     const order = [...occ, ...rules.filter((r) => r.share == null || r.share >= 1).sort((a, b) => (b.share ?? 1) - (a.share ?? 1))];
     let rule = null, list = [];
     for (const r of order) { list = kinds(env, r.domain, r.prefixes, ctxAt(cx, cy, r.landcover || lcPick)); if (list.length) { rule = r; break; } }
+    if (rule?.layout === "ground") continue; // (painted on the terrain: ground.js)
     const id = rule && choose(list, hash(tz, c, 2, 5));
     if (!id) continue;
     const model = visualOf(id).model, sz = sizeOf(env, model), cap = Math.max(1, Math.min(rule.cap, Math.round(perCell * (rule.share > 1 ? rule.share : 1))));
@@ -251,7 +261,7 @@ export function planTile(t, env, { ms = Date.now(), phone = false, near = null }
 
   // yards: a tree or banana by some houses; animals by some
   const houseList = items.filter((it) => it.house != null);
-  const yardAt = (h, k, extra) => { const a = hash(tz, h.house, k, 11) * 6.283, d = h.r + 2 + 4 * hash(tz, h.house, k, 12); return [h.x + Math.cos(a) * d, h.y + Math.sin(a) * d, a, extra]; };
+  const yardAt = (h, k, extra) => { const a = hash(tz, h.house, k, 11) * 6.283, d = Math.max(h.r, h.foot) + RES + 2 + 5 * hash(tz, h.house, k, 12); /* (past the footprint's stamped cells) */ return [h.x + Math.cos(a) * d, h.y + Math.sin(a) * d, a, extra]; };
   if (R.yard) for (const h of houseList) if (hash(tz, h.house, 1, 13) < R.yard.per_house) {
     const [x, y] = yardAt(h, 1), id = choose(kinds(env, R.yard.domain, R.yard.prefixes, ctxAt(x, y, R.yard.landcover)), hash(tz, h.house, 2, 14));
     if (id) put(id, x, y, { yaw: hash(tz, h.house, 3, 15) * 6.283 });

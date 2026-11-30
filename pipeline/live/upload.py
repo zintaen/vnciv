@@ -17,6 +17,7 @@ import urllib.request
 from pathlib import Path
 
 URL = "https://lvnzcwjxreamelewdwql.supabase.co/functions/v1/vnciv-weather-upload"
+MAX_BYTES = 1_000_000  # the function's cap (index.ts MAX_BYTES): a bigger file is refused here, its last good copy stays
 
 
 def main(out_dir: Path) -> int:
@@ -26,6 +27,10 @@ def main(out_dir: Path) -> int:
     files = sorted(out_dir.rglob("*.json"))
     for f in files:
         rel = f.relative_to(out_dir).as_posix()
+        if f.stat().st_size > MAX_BYTES:
+            failed = 1
+            print(f"{rel}: FAILED {f.stat().st_size} bytes > {MAX_BYTES} (not sent)", file=sys.stderr)
+            continue
         req = urllib.request.Request(f"{url}?name={urllib.parse.quote(rel)}", data=f.read_bytes(), method="POST",
                                      headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"})
         try:

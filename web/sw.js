@@ -3,14 +3,22 @@
 //     changes this file's bytes and browsers install it as an update); older caches are deleted on activation;
 //   * install: the app shell (index.html, every stylesheet, modulepreload and preload it links) and offline.html;
 //   * same-origin static files (js, css, img, ...): cache first, filled on first use (the extensions load lazily);
-//   * data/ (data/*.json, world.bin, data/lens/*): stale-while-revalidate;
+//   * data/ (data/*.json, world.bin, data/lens/*): cache first too. The cache is this build's, and every deploy is a
+//     new build, so a hit is always this build's data; revalidating here would put the next build's data under this
+//     build's scripts (the broken mix this worker exists to prevent);
+//   * the live files (Supabase bucket vnciv-weather: now.json, quakes.json, fires.json, ...): network first, the last
+//     good copy (cache "vnciv-live", kept across builds) when offline; the page judges its age (core/clock feedState);
 //   * a page load: the shell's index.html, so the page and its cached scripts always come from the same build;
-//   * other origins (Supabase, Wikimedia, Open-Meteo, NOAA, ...) and non-GET requests: not touched, never cached.
+//   * the Worker's API (api/...), range requests (the game's PMTiles, audio/video) and every other origin (tiles, Wikimedia, Supabase API, ...)
+//     and non-GET requests: not touched, never cached.
 // A new build installs beside the old one and waits; the page shows "Bản mới — tải lại" and posts "skip" on a click.
 const BUILD = "dev";
 const CACHE = `vnciv-${BUILD}`;
 const SHELL = new URL("./", location.href).href; // the site root (index.html)
 const OFFLINE = new URL("offline.html", location.href).href;
+const API = new URL("api/", location.href).pathname;
+const LIVE = "vnciv-live";
+const LIVE_PREFIX = "https://lvnzcwjxreamelewdwql.supabase.co/storage/v1/object/public/vnciv-weather/"; // = core/clock FEED_BASE
 
 self.addEventListener("install", (e) => {
   e.waitUntil((async () => {
@@ -34,7 +42,7 @@ self.addEventListener("install", (e) => {
 
 self.addEventListener("activate", (e) => {
   e.waitUntil((async () => {
-    for (const k of await caches.keys()) if (k.startsWith("vnciv-") && k !== CACHE) await caches.delete(k);
+    for (const k of await caches.keys()) if (k.startsWith("vnciv-") && k !== CACHE && k !== LIVE) await caches.delete(k);
     await self.clients.claim();
   })());
 });
@@ -55,23 +63,23 @@ self.addEventListener("fetch", (e) => {
   const req = e.request;
   if (req.method !== "GET" || req.headers.has("range")) return;
   const url = new URL(req.url);
-  if (url.origin !== location.origin || url.pathname.endsWith("/sw.js")) return;
+  if (url.href.startsWith(LIVE_PREFIX)) {
+    // ponytail: no timeout on a hanging network (the page aborts its own fetch at 12 s); add one if lie-fi matters
+    const key = url.origin + url.pathname;
+    e.respondWith(caches.open(LIVE).then((c) => fetch(req).then((r) => {
+      if (r.ok) e.waitUntil(c.put(key, r.clone()));
+      return r;
+    }, async () => (await c.match(key)) || Response.error())));
+    return;
+  }
+  // the Worker's API (/api/auth/me, presence counts, progress): live answers, never from a cache
+  if (url.origin !== location.origin || url.pathname.endsWith("/sw.js") || url.pathname.startsWith(API)) return;
   if (req.mode === "navigate") {
     if (url.pathname !== new URL(SHELL).pathname && !url.pathname.endsWith("/index.html")) return;
     e.respondWith(caches.open(CACHE).then(async (c) => (await c.match(SHELL)) || fetch(req).catch(async () => (await c.match(OFFLINE)) || Response.error())));
     return;
   }
   const key = url.origin + url.pathname; // (?lang=… and cache-busting queries share one entry)
-  if (url.pathname.includes("/data/")) {
-    e.respondWith(caches.open(CACHE).then(async (c) => {
-      const hit = await c.match(key);
-      const net = fetch(req, { cache: "no-cache" }).then((r) => { if (r.ok) c.put(key, r.clone()); return r; });
-      if (!hit) return net;
-      e.waitUntil(net.catch(() => null));
-      return hit;
-    }));
-    return;
-  }
   e.respondWith(caches.open(CACHE).then(async (c) => (await c.match(key)) || fetch(req, { cache: "no-cache" }).then((r) => {
     if (r.ok && r.type === "basic") c.put(key, r.clone());
     return r;

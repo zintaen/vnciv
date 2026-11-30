@@ -11,7 +11,7 @@ class Lively2(unittest.TestCase):
     def test_storm_alert_needs_a_storm(self):
         src = (JS / "now/index.js").read_text()
         self.assertIn("alert.hidden = !list.length", src)  # no storm in storms.json: no chip
-        self.assertIn('l.status === "ok" ? l.pts : []', src)  # no file / offline: no chip
+        self.assertIn('l.status === "ok" && !l.stale ? l.pts : []', src)  # no file / offline / outdated file: no chip
 
     def test_timelapse_sound_is_synthesised(self):
         src = "\n".join(p.read_text() for p in (JS / "timelapse").glob("*.js"))

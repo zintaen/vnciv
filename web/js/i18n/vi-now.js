@@ -36,6 +36,7 @@ export default {
   "No active tropical cyclone": "Không có xoáy thuận nhiệt đới nào đang hoạt động",
   "Japan Meteorological Agency": "Cơ quan Khí tượng Nhật Bản",
   "updated {time} · {source}": "cập nhật lúc {time} · {source}",
+  "outdated": "đã cũ",
   "Active storm: {name}": "Bão đang hoạt động: {name}",
   "Fly to it": "Bay tới",
   "Dismiss": "Ẩn",

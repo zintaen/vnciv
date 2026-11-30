@@ -125,13 +125,11 @@ export function install(app) {
   }
   // 0 (night) … 1 (day) at the middle of the view (1 without day–night)
   const dayAt = (vp) => app.daynight?.daylight?.((vp.x0 + vp.x1) / 2, (vp.y0 + vp.y1) / 2) ?? 1;
-  // a storm or merger replay shows another day: today's weather is not drawn over it (nor filmed into its video)
-  const replaying = () => !!app.timeline?.replay?.kind;
   const near = (p, vp, pad) => p.x > vp.x0 - pad && p.x < vp.x1 + pad && p.y > vp.y0 - pad && p.y < vp.y1 + pad;
   const tempColor = (v) => (v >= 33 ? "#ffb08a" : v >= 27 ? "#ffd59a" : v >= 20 ? "#fff3c4" : v >= 12 ? "#cfe8ff" : "#a9cbff");
   app.registerStaticLayer({
     id: "atmos-weather", z: 87, snapshot: true,
-    visible: () => on && status === "ok" && !replaying(),
+    visible: () => on && status === "ok",
     // (the view's day/night in quarters: the haze dims at night; it changes at most once a minute)
     sig: () => `${doc?.generated}|${M?.enabled ? 1 : 0}|${app.daynight?.on ? Math.round(dayAt(app.cam.view()) * 4) : 4}|${windOn ? 1 : 0}${boltOn ? 1 : 0}`,
     draw(ctx, vp, _w, o) {
@@ -268,7 +266,7 @@ export function install(app) {
     draw(ctx, cam, _a, f) {
       // still: the static layer draws them; a stale file (core/clock.js freshDoc): the map keeps its OLD-labelled
       // shading, but no falling rain and no rain sound (the neutral state, never a guess)
-      if (!on || status !== "ok" || f.still || replaying() || !freshDoc(doc)) { rainInView = false; return; }
+      if (!on || status !== "ok" || f.still || !freshDoc(doc)) { rainInView = false; return; }
       const v = cam.view();
       rainInView = wet.some((p) => near(p, v, spacing));
       if (!rainInView) return;
@@ -283,7 +281,7 @@ export function install(app) {
   const perf = app.perf ? (app.perf.wind = []) : [];
   const wcap = M?.frameCap ? M.frameCap(1000 / 30) : { due: () => true, drew() {} };
   let windAt = 0;
-  const windShown = () => on && windOn && status === "ok" && wind.ready && !replaying();
+  const windShown = () => on && windOn && status === "ok" && wind.ready;
   M?.register?.({
     id: "atmos-wind", z: 89,
     // the GFS box covers the whole map, so the flow is on screen whenever it is shown
@@ -324,7 +322,7 @@ export function install(app) {
   M?.register?.({
     id: "atmos-lightning", z: 92, active: () => false,
     draw(ctx, cam, _a, f) {
-      if (!on || status !== "ok" || f.still || replaying() || !bolts.length) return;
+      if (!on || status !== "ok" || f.still || !bolts.length) return;
       const v = cam.view(), s = cam.scale, tm = clock / 1000, Rpx = app.w.grid.R * s;
       for (let q = 0; q < bolts.length; q++) {
         const p = bolts[q];

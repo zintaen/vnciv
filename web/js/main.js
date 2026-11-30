@@ -34,6 +34,8 @@ import { esc, int, setAirportNames } from "./format.js";
 import { decodeWorld, gunzip } from "./app/worldbin.js";
 import { initPwa } from "./app/pwa.js";
 import { prepareShore } from "./render/art/water.js";
+import { stale } from "./app/provenance.js";
+import { now as clockNow } from "./core/clock.js";
 
 globalThis.__vnMain = true; // the module tree arrived (app/boot.js reports it on the loading line when it did not)
 
@@ -174,14 +176,16 @@ async function main() {
     loadWorld(), loadJSON("cities"), loadJSON("nation"),
     loadJSON("resources", true), loadJSON("states", true),
   ]);
-  const lensFile = { vintage: "", groups: [], lenses: [] };
+  const lensFile = { vintage: "", groups: [], lenses: [], freshness: null };
   const lensById = new Map();
   const fillLenses = (f) => {
     if (!f || !Array.isArray(f.lenses) || lensFile.lenses.length) return;
     lensFile.vintage = f.vintage || "";
+    lensFile.freshness = f.freshness || null;
     lensFile.groups.push(...(f.groups || []));
-    lensFile.lenses.push(...f.lenses);
-    for (const l of f.lenses) lensById.set(l.id, l);
+    // a theme whose data is too old (lenses.json freshness) is not offered anywhere: picker, search, hub, links
+    const at = clockNow();
+    for (const l of f.lenses) if (!stale(l, f.freshness, at)) { lensFile.lenses.push(l); lensById.set(l.id, l); }
   };
   const lensesReady = lensesP.then(fillLenses);
   /** A lens's per-hex values (a lens object or id), fetched once and kept on the lens object; null if unavailable. */
@@ -401,8 +405,9 @@ async function main() {
     const t0 = performance.now();
     const vp = staticVp(lead);
     sizeFor(cache.cv, vp);
-    const hitsOut = {}, boxes = [], icons = [];
-    drawStatic(cctx, vp, w, staticOpts(hitsOut, boxes, icons));
+    const hitsOut = {}, boxes = [], icons = [], symbols = [];
+    drawStatic(cctx, vp, w, { ...staticOpts(hitsOut, boxes, icons), symbols });
+    cache.sym = symbols;
     cache.hits = { resources: hitsOut.resources || [] };
     cache.labelClip = labelClipPath(boxes);
     cache.seeds = [boxes, icons]; // (the static map's labels and icons: every frame's motion declutter starts with them)
@@ -431,7 +436,8 @@ async function main() {
     soon.fonts = fontsIn;
     soon.cam = soonCam();
     soon.ms = 0;
-    soon.gen = mapRender.drawStaticSteps(soon.ctx, soon.vp, w, staticOpts(soon.hits, soon.boxes, soon.icons));
+    soon.symbols = [];
+    soon.gen = mapRender.drawStaticSteps(soon.ctx, soon.vp, w, { ...staticOpts(soon.hits, soon.boxes, soon.icons), symbols: soon.symbols });
     soon.timer = setTimeout(soonStep, 0);
   }
   function soonCancel() {
@@ -464,6 +470,7 @@ async function main() {
     cache.hits = { resources: soon.hits.resources || [] };
     cache.labelClip = labelClipPath(soon.boxes);
     cache.seeds = [soon.boxes, soon.icons];
+    cache.sym = soon.symbols;
     cache.fonts = soon.fonts;
     soon.cv.width = soon.cv.height = 0; // free the old picture (the next one sizes it again)
     record(perf.static, soon.ms);
@@ -587,6 +594,7 @@ async function main() {
     }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     if (fade.vp && fade.p < 1 && spare.cv.width && spare.cv.height) drawFade();
+    drawSymbols(ctx, dpr);
 
     const s = cam.scale;
     ctx.setTransform(dpr * s, 0, 0, dpr * s, dpr * (cam.w / 2 - cam.x * s), dpr * (cam.h / 2 - cam.y * s));
@@ -604,6 +612,30 @@ async function main() {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     minimap.draw();
     record(perf.frame, performance.now() - t0);
+  }
+
+  // The cache's symbol-scale stamps (render/art/sprites.js SYM: icons, upright art past GROW_RPX), drawn over the bitmap
+  // at their own size law every frame (r.law): through a zoom gesture they follow it while the bitmap scales, and
+  // the settled render puts them back exactly where and how big they were (no grow-then-shrink). Under the labels
+  // (the label clip, as the motion items) from LABEL_CLIP_RPX.
+  function drawSymbols(ctx, dpr) {
+    const L = cache.sym, vp = cache.vp;
+    if (!L?.length || !vp) return;
+    const s = cam.scale, k0 = vp.dpr * vp.s, kk = dpr / vp.dpr, D = globalThis.__mapDebug, clip = w.grid.R * s >= LABEL_CLIP_RPX && cache.labelClip;
+    ctx.save();
+    if (clip) { ctx.setTransform(dpr * s, 0, 0, dpr * s, dpr * (cam.w / 2 - cam.x * s), dpr * (cam.h / 2 - cam.y * s)); ctx.clip(clip, "evenodd"); }
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    if (D) D.clipped = !!clip;
+    let a = -1;
+    for (const r of L) {
+      const x = dpr * (cam.w / 2 + (vp.x0 + r.ax / k0 - cam.x) * s), y = dpr * (cam.h / 2 + (vp.y0 + r.ay / k0 - cam.y) * s), q = r.kd * kk * (r.law ? r.law(w.grid.R * s) : 1), p = r.spr;
+      if (x + (p.x0 + p.w) * q < 0 || y + (p.y0 + p.h) * q < 0 || x + p.x0 * q > ctx.canvas.width || y + p.y0 * q > ctx.canvas.height) continue;
+      if (r.a !== a) ctx.globalAlpha = a = r.a;
+      if (D) D.layer = r.tag;
+      ctx.drawImage(p.canvas, x + p.x0 * q, y + p.y0 * q, p.w * q, p.h * q);
+    }
+    if (D) { D.layer = null; D.clipped = false; }
+    ctx.restore();
   }
 
   // Startup batch: for BOOT_MS after the first frame, extensions register their layers and their data lands one after
@@ -897,7 +929,6 @@ async function main() {
     const d = docks === true ? dockState() : docks || NO_DOCKS;
     if (isMobile()) {
       const sheet = panelOpen || d.open;
-      // (the year bar hides while a sheet is open: css/style.css)
       const y0 = topbarH(), top = sheet ? sheets.top() ?? cam.h * 0.45 : null;
       return { x0: 0, y0, x1: cam.w, y1: sheet ? Math.max(y0 + 120, top) : cam.h - (EMBED ? 26 : 56) }; // (embed: no dock, only the maker badge)
     }
@@ -1302,33 +1333,24 @@ async function main() {
   layout.add({ id: "status", el: byId("conditions"), slot: "tl", order: 0, minW: 180, kind: "ambient", priority: 1,
     hide: (v) => { byId("conditions")?.classList.toggle("lo-off", v); if (v) for (const b of byId("conditions")?.querySelectorAll(".cond-btn[aria-expanded='true']") || []) b.click(); } });
   layout.add({ id: "legend", el: byId("legend"), kind: "ambient", priority: 5 });
-  for (const id of ["turn", "lens-dock", "minimap-wrap"]) layout.add({ id, el: byId(id), kind: "fixed" });
+  for (const id of ["lens-dock", "minimap-wrap"]) layout.add({ id, el: byId(id), kind: "fixed" });
   layout.add({ id: "attrib-mini", el: byId("attrib-mini"), kind: "ambient", priority: 9 }); // (out of sight under a full sheet)
 
-  // app.bannerPopulation(city) → a number to show on the banner instead of city.population (the timeline's year),
-  // or null; swapped in for this draw only (the screen and the share image alike).
-  // At "now" (the 34 provinces), the 29 seats of former provinces merged into a province of another name keep their
+  // The map is "now" (the 34 provinces): the 29 seats of former provinces merged into a province of another name keep their
   // banners, tagged "(former province)": their figures are the former province's (Anh, 2026-11-29). Rule: the city's
   // former province is not its province's name, and that province was made of several (a rename such as Thừa Thiên
-  // Huế → Huế is not a merger). Swapped in for the draw only, like the population above.
+  // Huế → Huế is not a merger). Swapped in for the draw only (the screen and the share image alike).
   const formerSeats = new Set(cities.filter((c) => {
     const st = states?.find((s) => s.abbr === c.states?.[0]);
     return c.province_old && st && c.province_old !== st.name && (st.former || []).length > 1;
   }));
   const formerTag = t("(former province)");
   function drawYearBanners(c, camera, st, rectsOnly = false) {
-    const swapped = [], named = [];
-    if (typeof app.bannerPopulation === "function") {
-      for (const city of cities) {
-        const v = app.bannerPopulation(city);
-        if (Number.isFinite(v) && v !== city.population) { swapped.push([city, city.population]); city.population = v; }
-      }
-    }
-    if (app.timeline?.year == null) for (const city of formerSeats) { named.push([city, city.name]); city.name = `${city.name} ${formerTag}`; }
+    const named = [];
+    for (const city of formerSeats) { named.push([city, city.name]); city.name = `${city.name} ${formerTag}`; }
     try {
       return drawBanners(c, camera, w, st, nation.yields, nation, rectsOnly);
     } finally {
-      for (const [city, v] of swapped) city.population = v;
       for (const [city, v] of named) city.name = v;
     }
   }
@@ -1419,7 +1441,7 @@ async function main() {
   const shareInfo = () => ({
     renderMap: renderShareMap,
     lens: shownLens(),
-    year: shownLens()?.year ?? app.timeline?.year ?? null,
+    year: shownLens()?.year ?? null,
     note: (typeof app.shareNote === "function" && app.shareNote()) || null, // an extension's key to what it draws (sea level)
     lensSource: (sources || []).find((x) => x.id === state.lens?.source) || null,
     formatValue: (lens, t) => formatLensValue(lens, lensValueAt(lens, t)),
@@ -1480,7 +1502,7 @@ async function main() {
     };
     sync();
   }
-  // --bottom-ui on <body>: how far the bottom row (Map button + year bar) reaches up from the bottom edge, so bars
+  // --bottom-ui on <body>: how far the bottom row (the Map button) reaches up from the bottom edge, so bars
   // that float above it (a replay) never cover it.
   {
     const row = document.getElementById("dock-row");
@@ -1936,6 +1958,8 @@ async function main() {
     requestDraw,
     motion, // app/motion.js; docs/DATA_CONTRACTS.md "Motion"
     invalidate() { cache.key = null; invalidateHighlight(); requestDraw(); },
+    /** The cached map's symbol-scale stamps drawn live over it (drawSymbols; tools: web/dev/probe2d.js zoomCheck). */
+    mapSymbols: () => cache.sym || [],
     registerOverlay(o) {
       if (!o || typeof o.draw !== "function") throw new Error("registerOverlay({id, z, space, draw})");
       const k = overlays.findIndex((x) => x.id === o.id && o.id != null);
@@ -2055,12 +2079,6 @@ async function main() {
     const go = () => ((loadingSeen || !canTime) && cache.vp) || performance.now() - t0 > 3000 || document.hidden ? el.remove() : requestAnimationFrame(go);
     requestAnimationFrame(() => requestAnimationFrame(go));
     setTimeout(() => document.hidden && el.remove(), 600); // (no frames in a background tab)
-  }
-  // the year line until ext/timeline replaces it with its control (class "tl"); the long vintage note in its tooltip
-  // (the national figures are not in the top bar: 📊 Số liệu › Toàn quốc is their one place, Anh 2026-11-30)
-  {
-    const turn = document.getElementById("turn");
-    if (!turn.classList.contains("tl")) { turn.innerHTML = t("Year <b>{year}</b>", { year: esc(nation.year ?? "") }); turn.title = t(nation.vintage || ""); }
   }
   resize();
   setLens(null);

@@ -132,17 +132,17 @@ def downstream():
     from .build import full_order
     here = Path(__file__).parent / "build"
     # lenses.py rewrites lenses.json from scratch and writes _storms: every ext_* builder that appends to lenses.json or
-    # reads _storms must run again, then disasters (reads _storms) and timeline (reads lenses.json)
+    # reads _storms must run again, then disasters (reads _storms) and indicators (reads and frames lenses.json)
     lens_readers = [n for n in full_order() if n.startswith("ext_")
                     and re.search(r"lenses\.json|\"_storms\"", (here / f"{n}.py").read_text(encoding="utf-8"))]
-    return {"stats": ["cities", "citizens", "districts", "lenses", "timeline"],
+    return {"stats": ["cities", "citizens", "districts", "lenses", "indicators"],
             "cities": ["districts", "places", "trade", "ext_motion"],
             "infrastructure": ["districts", "trade", "ext_motion"],
-            "lenses": lens_readers + ["disasters", "timeline"],
-            "disasters": ["ext_seasons", "timeline"],
+            "lenses": lens_readers + ["disasters", "indicators"],
+            "disasters": ["ext_seasons", "indicators"],
             "trade": ["ext_motion"],
-            "ext_env": ["ext_living", "timeline"],
-            "ext_depth_indicators": ["timeline"]}
+            "ext_env": ["ext_living", "indicators"],
+            "ext_depth_indicators": ["indicators"]}
 
 
 def plan(builders):
@@ -632,7 +632,7 @@ def pci_blocking(d, stage):
             f"`{CMD} pci --install`, then `uv run python -m pipeline.nso.pci{y}` (writes data/stats/p34/pci_{y}.csv and "
             "the pci_series.csv rows).",
             "pipeline/build/stats.py (the pci field and its year), pipeline/build/lenses.py (pci lens title and "
-            "description), pipeline/build/timeline.py BREAKS['pci'] (a method change needs its series note), "
+            "description), pipeline/build/indicators.py BREAKS['pci'] (a method change needs its series note), "
             "pipeline/build/catalog.py (pci entry, VINTAGE); translate changed strings (tools/i18n, gen.py).",
             f"`{CMD} pci --build-only`."]
 
@@ -658,7 +658,7 @@ YEARBOOK_STEPS = [
     "page), `emit.py` with spec63 / spec34 (update their page numbers and year labels), `derive2025.py`, `series.py`, "
     "then `backfill.py` and `cross.py` (every summable table must match the national row within 0.1%).",
     "Check each table's status (Sơ bộ = prel, Ước tính = est, final) and footnotes: a definition change becomes the "
-    "series' note in pipeline/build/timeline.py BREAKS (e.g. poverty standard, ICLS19 labour, census revisions).",
+    "series' note in pipeline/build/indicators.py BREAKS (e.g. poverty standard, ICLS19 labour, census revisions).",
     "Since 2025 some indicators exist only for the 34 provinces: keep levels \"63\" and \"34\" apart (never sum or "
     "split across them by hand).",
     "Point pipeline/build/stats.py at the new folder, update year labels in lenses.py, catalog.py (nso_yearbook), "
@@ -672,7 +672,7 @@ HANSEN_STEPS = [
     "`rm data/raw/hansen_gfc/*.tif` so they are read again.",
     "README.md (data sources row) and pipeline/build/catalog.py if it names the version; translate changed strings.",
     f"`{CMD} hansen_gfc --build-only` (the producers warn that methods change between versions: compare the "
-    "national loss per year before and after in the change summary of forest_loss.json)."]
+    "forest_loss lens before and after in the change summary of lenses.json)."]
 
 NATURAL_EARTH_STEPS = [
     "pipeline/sources.py: NE (the pinned natural-earth-vector tag) and the natural_earth description; "
@@ -710,12 +710,12 @@ SOURCES = {
     "worldbank_fx": dict(
         title="World Bank official exchange rate (PA.NUS.FCRF)", check="worldbank_fx", fetch=wb_fetch,
         new=lambda st: wb_table(st / "wb_fx.json"), current=lambda st: wb_table(STATS / "wb_fx.json"),
-        builders=["stats", "ext_themes", "timeline"],
+        builders=["stats", "ext_themes", "indicators"],
         stale=[r"World Bank 2024 rate", r"2025 rate is not (yet )?published", r"at the 2024 rate", r"exchange rate, 2024"]),
     "ibtracs": dict(
         title="IBTrACS typhoon tracks", check="ibtracs", fetch=ibtracs_fetch,
         new=lambda st: storms(st / "ibtracs.WP.list.v04r01.csv"), current=lambda st: storms(RAW / "ibtracs" / "ibtracs.WP.list.v04r01.csv"),
-        builders=["lenses", "disasters", "ext_motion", "ext_seasons", "timeline"],
+        builders=["lenses", "disasters", "ext_seasons", "indicators"],
         stale=[r"seasons are still provisional", r"provisional in IBTrACS"]),
     "hansen_gfc": dict(
         title="Hansen Global Forest Change", check="hansen_gfc", fetch=_manual(HANSEN_STEPS), new=None,
@@ -740,7 +740,7 @@ SOURCES = {
         builders=["ext_depth_indicators"], stale=[r"\$475\.1 billion", r"Exports of 2025"]),
     "pci": dict(
         title="Provincial Competitiveness Index (VCCI)", check="pci", fetch=pci_fetch, new=pci_new,
-        current=lambda st: pci_current(), additive=True, blocking=pci_blocking, builders=["stats", "timeline"],
+        current=lambda st: pci_current(), additive=True, blocking=pci_blocking, builders=["stats", "indicators"],
         stale=[r"PCI 2025"]),
     "natural_earth": dict(
         title="Natural Earth", check="natural_earth", fetch=_manual(NATURAL_EARTH_STEPS), new=None,
@@ -751,8 +751,8 @@ SOURCES = {
 }
 
 ALWAYS = [
-    "Definition breaks: a series whose definition, base or unit changes gets a note (pipeline/build/timeline.py BREAKS "
-    "→ timeline.json series[].note); never join two definitions silently.",
+    "Definition breaks: a series whose definition, base or unit changes gets a note (pipeline/build/indicators.py BREAKS "
+    "→ indicators.json indicators[].note); never join two definitions silently.",
     "Levels: 63 former provinces vs the 34 provinces of 2025 are different units: keep each value at its own level.",
     "Preliminary vs final: carry the source's status (prel / est / final) into the year label or status column; a final "
     "figure replacing a preliminary one is a changed value, not a new year.",

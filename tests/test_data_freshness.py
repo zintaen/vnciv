@@ -16,12 +16,13 @@ def load(name):
 
 
 class StormsFreshness(unittest.TestCase):
-    def test_every_season_present_and_contiguous(self):
+    def test_counts_reach_the_current_season(self):
+        # (the per-year series went with the year bar, 2026-11-30: the totals behind the Typhoons lens stay)
         t = load("disasters")["typhoons"]
-        years = [b["year"] for b in t["national"]["by_year"]]
-        self.assertEqual(years, list(range(1980, years[-1] + 1)))
-        self.assertGreaterEqual(years[-1], 2026)
-        self.assertEqual(sum(b["storms"] for b in t["national"]["by_year"]), t["national"]["storms"])
+        self.assertEqual(t["since"], 1980)
+        self.assertGreaterEqual(max(s["season"] for s in t["national"]["recent"]), 2026)
+        self.assertGreater(t["national"]["strong"], 0)
+        self.assertGreater(t["national"]["storms"], t["national"]["strong"])
 
     @unittest.skipUnless(IBTRACS.exists(), "IBTrACS not downloaded")
     def test_last_season_is_ibtracs_latest_and_provisional_labelled(self):
@@ -37,7 +38,7 @@ class StormsFreshness(unittest.TestCase):
                     prov.add(int(row[s]))
         d = load("disasters")
         t = d["typhoons"]
-        self.assertEqual(t["national"]["by_year"][-1]["year"], max(seasons))
+        self.assertEqual(max(s["season"] for s in t["national"]["recent"]), max(seasons))
         ps = t["provisional_seasons"]
         self.assertTrue(set(ps) <= prov)
         if ps:
@@ -45,10 +46,6 @@ class StormsFreshness(unittest.TestCase):
             self.assertIn("provisional", d["vintage"])
         for st in t["national"]["recent"] + t["national"]["strongest"]:
             self.assertEqual(st["provisional"], st["season"] in ps)
-
-    def test_storms_unique(self):
-        ids = [s["id"] for s in load("storm_tracks")["storms"]]
-        self.assertEqual(len(ids), len(set(ids)))
 
 
 class FxFreshness(unittest.TestCase):

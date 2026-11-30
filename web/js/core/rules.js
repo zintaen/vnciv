@@ -13,6 +13,8 @@
 //       overSea(points, isLand)               land-based things whose ground point is over the sea
 //       mixFit(counts, shares)                how far a drawn mix is from the expected shares: {n, kl, chi2, df, unexpected}
 //       spacing(gaps)                         a road's headways: {n, cv, platoons}: cv ~0 is a uniform conveyor
+//       scaleContinuity(frames, eps)          drawn sizes follow the zoom frame by frame: no step while the zoom rests (the
+//                                             settle), never more change than the zoom itself
 import { segGrid } from "./space.js";
 import { archetype } from "./entities.js";
 
@@ -98,4 +100,23 @@ export function spacing(gaps) {
   let platoons = 0, inRun = false;
   for (const g of gaps) { const close = g < m / 2; if (close && !inRun) platoons++; inRun = close; }
   return { n, cv: m ? sd / m : 0, platoons };
+}
+
+/**
+ * Sizes follow the zoom continuously. frames [{s (scale this frame), sizes {id: px}}] in drawing order (an id: one
+ * figure, or one quantile of all figures' sizes); eps: relative tolerance. A violation: a size that changes while the
+ * scale holds (a step at the gesture's end), or that changes by more than the scale did (a jump). → [{i, id, why, from, to}]
+ */
+export function scaleContinuity(frames, eps = 0.03) {
+  const out = [];
+  for (let i = 1; i < frames.length; i++) {
+    const a = frames[i - 1], b = frames[i], ds = Math.abs(Math.log(b.s / a.s));
+    for (const id of Object.keys(b.sizes)) {
+      const u0 = a.sizes[id], u1 = b.sizes[id];
+      if (!(u0 > 0 && u1 > 0)) continue;
+      const d = Math.abs(Math.log(u1 / u0));
+      if (d > ds + eps) out.push({ i, id, why: ds < 1e-4 ? "step at rest" : "jumps past the zoom", from: u0, to: u1 });
+    }
+  }
+  return out;
 }

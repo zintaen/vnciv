@@ -20,7 +20,6 @@
  "Hansen/UMD/Google/USGS/NASA (GLAD lab, University of Maryland)": "Hansen/UMD/Google/USGS/NASA (phòng thí nghiệm GLAD, Đại học Maryland)",
  "Landsat-based tree canopy cover in 2000 and the year of stand-replacing loss 2001–2025, 1 arc-second (~30 m) tiles 30N_100E, 20N_100E and 10N_100E, read every 4th pixel (~110 m) over Vietnam's mainland. Hansen, M.C. et al. 2013, Science 342: 850–853. A relative indicator of trends: the producers warn that sensors and methods changed over time and that pixel counts are not definitive area estimates.": "Độ che phủ tán cây năm 2000 và năm mất rừng hoàn toàn 2001–2025 từ ảnh Landsat, các mảnh 1 giây cung (~30 m) 30N_100E, 20N_100E và 10N_100E, đọc cách 4 điểm ảnh lấy 1 (~110 m) trên đất liền Việt Nam. Hansen, M.C. và cộng sự 2013, Science 342: 850–853. Là chỉ báo tương đối về xu hướng: nhà sản xuất lưu ý rằng cảm biến và phương pháp đã thay đổi theo thời gian và số điểm ảnh không phải là ước tính diện tích chính xác.",
  "Forest loss lens": "Bản đồ chủ đề mất rừng",
- "Forest loss timeline (forest_loss.json)": "Dòng thời gian mất rừng (forest_loss.json)",
  "window lon 95.0–121.0, lat 4.5–26.0": "khung kinh độ 95,0–121,0, vĩ độ 4,5–26,0",
  "window lon 102.0–110.0, lat 20.0–23.5, every 4th pixel": "khung kinh độ 102,0–110,0, vĩ độ 20,0–23,5, cách 4 điểm ảnh lấy 1",
  "window lon 102.0–110.0, lat 10.0–20.0, every 4th pixel": "khung kinh độ 102,0–110,0, vĩ độ 10,0–20,0, cách 4 điểm ảnh lấy 1",

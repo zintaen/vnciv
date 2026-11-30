@@ -13,7 +13,8 @@ import { css, smoothstep } from "../color.js";
 import { OCEAN_DEEP_CSS } from "../terrain.js";
 import { LABEL_FONT, LABEL_SPACING, stateIndex, stateOutline } from "../world.js";
 import { drawIcon, hasIcon } from "../icons.js";
-import { drawTerrainGlyphs, GLYPHS_MIN_RPX } from "./art/terrain.js";
+import { drawTerrainGlyphs, GLYPHS_MIN_RPX, GROW_RPX } from "./art/terrain.js";
+import { SYM } from "./art/sprites.js";
 import { drawCityTile, cityTileVisible, cityIsDot, metroSpill } from "./art/city.js";
 import { drawWater, drawRivers, strokeSegs } from "./art/water.js";
 import { drawBaseField, regionLoops } from "./art/base.js";
@@ -158,6 +159,8 @@ export function* drawStaticSteps(ctx, vp, w, opts) {
     T[name] = (T[name] || 0) + t - tMark;
     tMark = t;
   };
+  // symbol-scale stamps (icons, upright art past GROW_RPX) recorded into opts.symbols instead (art/sprites.js SYM)
+  SYM.canvas = ctx.canvas; SYM.list = opts.symbols || null; SYM.seen = new WeakMap();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.fillStyle = OCEAN_BG;
   ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
@@ -283,7 +286,7 @@ export function clearGlyphTiles() { glyphTiles = new WeakMap(); }
 /** Glyph tiles painted / re-used since load (tools and tests). */
 export const glyphTileStats = { painted: 0, reused: 0 };
 function* glyphTileSteps(ctx, vp, w, { Rpx, s, lod }) {
-  const dpr = vp.dpr || 1, keep = GLYPH_TILES(dpr), R = w.grid.R;
+  const dpr = vp.dpr || 1, keep = GLYPH_TILES(dpr) && Rpx <= GROW_RPX, R = w.grid.R; // (past GROW_RPX the upright art is recorded, not cached in tiles)
   // cached tiles on dpr < 2 screens; on a dpr-2/3 phone each tile is painted straight into the canvas under a clip (the
   // uploads of cached tile bitmaps cost more than the stamps there), tile by tile: either way the step
   // yields after every painted tile, so a render spread over tasks (main.js renderStaticSoon) never blocks for long

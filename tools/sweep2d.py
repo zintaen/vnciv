@@ -28,7 +28,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
 sys.path.insert(0, str(ROOT))
 
-READY = "!!(window.__app && __app.timeline && __app.streets && !document.getElementById('loading'))"
+READY = "!!(window.__app && __app.journeys && __app.streets && !document.getElementById('loading'))"
 LOAD = "import(new URL('dev/sweep.js', document.baseURI)).then((m) => { window.__sweep = m; })"
 # css px per map unit (1 unit = 200 m): national fit, country, region (5 km hexes at 25 px), 16 px/km, city, 5 m/px
 LEVELS = {"L0": None, "L1": 0.3, "L2": 1.0, "L3": 3.2, "L4": 10.0, "L5": 40.0}

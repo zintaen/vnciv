@@ -15,7 +15,7 @@ const T = (y) => (y >= 1900 && y <= 2100 ? tetDate(y) : null); // mùng 1 Tết 
 
 const VN_OFFSET_MS = 7 * 3600e3;
 
-// --- the time machine (the year bar's hour / day / month scale) ---------------------------------------------------------
+// --- the time machine (a pinned moment: the role-play and tests; the atlas runs on the real clock) ---------------------------------------------------------
 // One override for the whole world: while set, now() runs on from the picked moment at real speed (the map keeps moving)
 // and every view that asks now() (2D living layers, seasons, festivals, markets, the role-play) shows that moment.
 let pin = null; // {at: picked ms, from: Date.now() when picked}

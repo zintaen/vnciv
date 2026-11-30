@@ -47,7 +47,7 @@ export default {
   "Fine dust PM2.5 by month (2024)": "Bụi mịn PM2.5 theo tháng (2024)",
   "Satellite-derived monthly means (2024), indicative only": "Trung bình tháng ước tính từ vệ tinh (2024), chỉ mang tính tham khảo",
   "Monthly mean PM2.5 of 2024 on a 0.25° grid, estimated from satellite aerosol data and a chemical transport model (SatPM V6.GL.03), for the map's month. Coloured by the US EPA bands, which are meant for 24-hour means: indicative only.": "PM2.5 trung bình tháng năm 2024 trên lưới 0,25°, ước tính từ dữ liệu sol khí vệ tinh và mô hình vận chuyển hoá học (SatPM V6.GL.03), theo tháng đang chọn trên bản đồ. Tô màu theo các ngưỡng của US EPA, vốn dành cho trung bình 24 giờ: chỉ mang tính tham khảo.",
-  "Earthquakes of magnitude 4.5 or more since 1917 in and around Vietnam (USGS ComCat); with a history year picked, only those up to that year.": "Các trận động đất từ 4,5 độ trở lên ở Việt Nam và vùng lân cận từ năm 1917 (USGS ComCat); khi chọn một năm lịch sử, chỉ hiện những trận tới năm đó.",
+  "Earthquakes of magnitude 4.5 or more since 1917 in and around Vietnam (USGS ComCat).": "Các trận động đất từ 4,5 độ trở lên ở Việt Nam và vùng lân cận từ năm 1917 (USGS ComCat).",
   "Satellite classification (Allen Coral Atlas), shallow water only": "Phân loại từ ảnh vệ tinh (Allen Coral Atlas), chỉ vùng nước nông",
   "Coral reef and seagrass area per 0.05° cell, mapped from satellite imagery by the Allen Coral Atlas (shallow, clear water only). From a regional zoom.": "Diện tích rạn san hô và thảm cỏ biển trong từng ô 0,05°, do Allen Coral Atlas lập từ ảnh vệ tinh (chỉ vùng nước nông, trong). Hiện từ mức phóng to cấp vùng.",
 };

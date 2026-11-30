@@ -2,12 +2,21 @@
 // pipeline/licences.py combine: checked against every file in web/data/data-licences.json).
 import assert from "node:assert/strict";
 import fs from "node:fs";
-const { natureBadge, conflictHtml, isConflict, licenceOf, classesOf, conflictsOf, licenceHtml } = await import("./provenance.js");
+const { natureBadge, conflictHtml, isConflict, licenceOf, classesOf, conflictsOf, licenceHtml, stale } = await import("./provenance.js");
 
 assert.match(natureBadge("illustrative"), /class="nat nat-illustrative"/);
 assert.match(natureBadge("modelled", "NOAA GFS model forecast"), /title="[^"]*NOAA GFS[^"]*"/);
 assert.equal(natureBadge("guess"), "");
 assert.equal(natureBadge(undefined), "");
+
+// freshness: older than max_age_years by the Vietnam calendar year (31 Dec 2026 17:00 UTC is already 2027 in Vietnam)
+const F = { max_age_years: 5 }, at = (iso) => Date.parse(iso);
+assert.equal(stale({ data_year: 2021 }, F, at("2026-06-01T00:00:00Z")), false); // 5 years: kept
+assert.equal(stale({ data_year: 2020 }, F, at("2026-06-01T00:00:00Z")), true);
+assert.equal(stale({ data_year: 2021 }, F, at("2026-12-31T17:30:00Z")), true); // 2027 in Vietnam
+assert.equal(stale({ data_year: 2010, timeless: "Climate normals of 1981–2010" }, F, at("2026-06-01T00:00:00Z")), false);
+assert.equal(stale({}, F, at("2026-06-01T00:00:00Z")), false);
+assert.equal(stale({ data_year: 2000 }, undefined, at("2026-06-01T00:00:00Z")), false);
 
 const sources = [{ id: "osm_poi", title: "OpenStreetMap", homepage: "https://www.openstreetmap.org/" }];
 assert.equal(isConflict([{ value: 1, source: "a" }]), false); // one value is not a disagreement

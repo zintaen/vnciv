@@ -1,6 +1,6 @@
 // NPC guides (phase F, depth): one fictional guide per province whose sentences are templates filled from the map's
 // data (lines.js), each with its source. No AI. The guide is the province panel's "💬 Hỏi hướng dẫn viên" tab
-// (ui/statePanel.js addStateTab): it tells the story around the panel's figures (ranks, places, seasons, history)
+// (ui/statePanel.js addStateTab): it tells the story around the panel's figures (ranks, places, seasons)
 // rather than repeating them. The speech-bubble badge at each province's centre on the map at close zoom opens that
 // province's panel on this tab.
 //
@@ -13,7 +13,7 @@ import { esc } from "../../format.js";
 import { addStateTab, showStateTab } from "../../ui/statePanel.js";
 import { TOPICS, guideOf, intro, answer, centreOf, personLines, PERSON } from "./lines.js";
 
-const FILES = ["relics", "geo", "seasons", "living", "disasters", "history"];
+const FILES = ["relics", "geo", "seasons", "living", "disasters"];
 
 export function install(app) {
   const w = app.w, grid = w.grid;
@@ -31,7 +31,6 @@ export function install(app) {
       FILES.forEach((f, k) => { D[f] = got[k]; });
       return D;
     });
-    if (D) D.chapters = app.story?.chapters || []; // the stories may finish building after us
     return loading;
   }
 
@@ -56,7 +55,6 @@ export function install(app) {
     await data();
     if (box !== el || !el.isConnected) return;
     el.removeAttribute("aria-busy");
-    D.chapters = app.story?.chapters || [];
     if (!D.states?.[idx]) return;
     cur = idx; said = [];
     const g = guideOf(D, idx);

@@ -77,7 +77,7 @@ export function start(app) {
     return atlas;
   }
   /** One baked cell drawn with its model origin at (x, y) of ctx's current space, u ctx units per sprite px. */
-  const MAX_UP = 1.6;
+  const MAX_UP = 1.8; // css px per baked cell px
   const stamp = (ctx, c, x, y, u) => ctx.drawImage(atlas.img, c[0], c[1], c[2], c[3], x - c[4] * u, y - c[5] * u, c[2] * u, c[3] * u);
   /** The baked cell of an asset for a heading (dx, dy map space) and a body paint, or null. */
   function cellOf(asset, dx, dy, paint) {
@@ -118,9 +118,9 @@ export function start(app) {
     if (!c) return false;
     // (the cell holds the model at ppm px per metre: the sticker's size is unit ctx units per `mpu` model metres)
     const mpu = metresPerUnit(m, atlas.index.models[m.asset].size);
-    // (a baked cell holds ppm px per metre; past MAX_UP device px per cell px it reads as a blurred block, so a figure
+    // (a baked cell holds ppm px per metre; past MAX_UP css px per cell px it reads as a blurred block, so a figure
     // asked bigger than that, e.g. a region's food stall at icon size, is drawn at MAX_UP: a little smaller, still sharp)
-    const T = ctx.getTransform(), k = (BOOST[m.unit] * unit) / mpu / c.ppm, up = k * Math.hypot(T.a, T.b);
+    const T = ctx.getTransform(), k = (BOOST[m.unit] * unit) / mpu / c.ppm, up = (k * Math.hypot(T.a, T.b) * app.cam.w) / ctx.canvas.width; // (css px)
     stamp(ctx, c.c, x, y, up > MAX_UP ? (k * MAX_UP) / up : k);
     stats.baked++;
     return true;

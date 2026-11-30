@@ -37,7 +37,7 @@ export function showCellTooltip(mx, my, w, i, lens, showResources = true) {
     lines.push(former && former !== prov ? tr("{former} <span class=\"muted\">(former) · now</span> {prov}", { former: esc(former), prov: esc(prov) }) : tr("{prov} <span class=\"muted\">{kind}</span>", { prov: esc(prov), kind: kindOf(raw.states[o]).toLowerCase() }));
     if (lens) {
       // Province lenses say their year and level: "HDI 2025 (province of 2025)" / "Income 2025 (former province)".
-      const lvl = lens.level === "34" ? tr("(province of 2025)") : lens.level === "63" ? tr("(former province)") : "";
+      const lvl = lens.level === "34" ? (lens.aggregated ? tr("(province of 2025, aggregated from the 63 former provinces)") : tr("(province of 2025)")) : lens.level === "63" ? tr("(former province)") : "";
       const yr = lens.year && !tr(lens.name).includes(yearNum(lens.year)) ? ` ${fmtYear(lens.year)}` : "";
       const when = yr || lvl ? ` <span class="muted">${esc(yr.trim())}${lvl ? `${yr ? " " : ""}${esc(lvl)}` : ""}</span>` : "";
       lines.push(`${glyph(lens, 13)} ${esc(tr(lens.name))}${when}: <b>${esc(lensValue(lens, lens.values[i]))}</b>`);

@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { readExif } from "./exif.js";
-import { memIndex, roadsSince, popTrend, geoidOf, fold } from "./mem.js";
+import { memIndex, roadsSince, fold } from "./mem.js";
 import { plan, shortest } from "./plan.js";
 import { cleanPlace, cleanPhoto, load, save, empty, importAll } from "./store.js";
 import { encodeCard, decodeCard, canChi, scorer } from "./panel.js";
@@ -49,10 +49,6 @@ const split = F.former.find((f) => !f[5] && f[4].filter((d) => d[1] !== "o").len
 assert.ok(m.resolve(split[0]).parts.length > 1, "a split unit lists its parts");
 assert.ok(m.search("Hồng Hà").some((h) => h.type === "new" && h.code === "00097"), "new names are found too");
 assert.deepEqual(m.search("x"), [], "too short");
-const K = J("counties.json");
-for (const p of F.provinces) assert.ok(geoidOf(K, p), `former province ${p} → a counties.json row`);
-const tr = popTrend(J("timeline.json"), geoidOf(K, "Thành phố Hà Nội"), 2015);
-assert.equal(tr.from[0], 2015); assert.ok(tr.to[0] > 2015 && tr.to[1] > tr.from[1], "Hà Nội grew");
 const LR = J("living_roads.json"), I = J("infrastructure.json");
 const cellXY = (i) => [i % 1000, Math.floor(i / 1000)]; // (a fake grid: the rule, not the geometry)
 const got = roadsSince({ links: [[1, 2, 2020], [3, 4, 2010], [5, 6, null]] }, { roads: [[1, 2, 0, "CT.01"]] }, cellXY, 1.5, 0, 2015, 1);

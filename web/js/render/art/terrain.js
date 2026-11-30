@@ -56,7 +56,7 @@ import { FOREIGN } from "../../world.js";
 import { css, mix, shade, parseHex } from "../../color.js";
 import { cityIsDot, metroSpill, SUBURB_ART, INDUSTRIAL_CELLS } from "./city.js";
 import { lodFor, atLeast, hexAt } from "./lod.js";
-import { bucketPx, deviceScale, getSprite, drawSprite, makePattern, wrapDraw, rng, spriteStats } from "./sprites.js";
+import { bucketPx, deviceScale, getSprite, drawSprite, symbolSprite, makePattern, wrapDraw, rng, spriteStats } from "./sprites.js";
 import { smoothRegions, patchOf } from "./base.js";
 import { landAt } from "./water.js";
 
@@ -171,7 +171,8 @@ export function drawTerrainGlyphs(ctx, cells, w, { Rpx, s, lod, bridges } = {}) 
       if (vis && (x0 > vis.x1 || y0 > vis.y1 || x0 + spr.w * k < vis.x0 || y0 + spr.h * k < vis.y0)) continue;
       if (!landAt(w, st.x, st.y)) continue; // (a tree, a tuft or a house of a coastal hex: never on the sea, water.js landAt)
       if (st.a !== alpha) ctx.globalAlpha = alpha = st.a;
-      drawSprite(ctx, spr, st.x, st.y, k);
+      if (shrink && k !== st.k) symbolSprite(ctx, spr, st.x, st.y, k); // (held at its size on screen: out of the scaled bitmap)
+      else drawSprite(ctx, spr, st.x, st.y, k);
     }
   }
   ctx.restore();

@@ -68,12 +68,10 @@ class TestConsistency(unittest.TestCase):
     def test_storm_counts(self):
         ty = J("disasters.json")["typhoons"]
         nat = ty["national"]
-        self.assertEqual(nat["storms"], sum(y["storms"] for y in nat["by_year"]))
+        self.assertGreaterEqual(nat["storms"], nat["strong"])  # (the per-year series went with the year views: present)
         self.assertGreaterEqual(nat["storms"], max(s["total"] for s in ty["states"].values()))
-        # the timeline counts a year's storms the way the typhoon lens does: those touching a non-remote hex
-        remote = set(J("world.json")["remote"])
-        tl = Counter(s["season"] for s in J("timeline.json")["storms"] if any(c not in remote for c in s["cells"]))
-        self.assertEqual(dict(tl), {y["year"]: y["storms"] for y in nat["by_year"] if y["storms"]})
+        # the season calendar counts the storms the way the typhoon lens does: those touching a non-remote hex
+        self.assertEqual(J("seasons.json")["storms"]["total"], nat["storms"])
 
     def test_power_plants(self):
         r = J("resources.json")

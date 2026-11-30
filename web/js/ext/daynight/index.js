@@ -123,7 +123,7 @@ export function install(app) {
   }));
 
   // --- time ---------------------------------------------------------------------------------------------------------
-  const now = () => override ?? (playing ? simMs : clockNow()); // (clockNow: the year bar's time machine when set)
+  const now = () => override ?? (playing ? simMs : clockNow()); // (clockNow: core/clock's pinned moment when one is set)
   // On each minute boundary (+50 ms), so the clock never shows the previous minute (an interval from the switch-on
   // time lagged up to 59 s).
   function schedule() { timer = setTimeout(() => { tick(); schedule(); }, 60050 - (Date.now() % 60000)); }
@@ -227,11 +227,11 @@ export function install(app) {
     timeEl.dateTime = new Date(ms).toISOString();
     const hn = elevationAt(21.03, 105.85, sunState(ms)); // Hà Nội's sky for the icon
     icEl.textContent = hn > 0 ? "☀" : "☾";
-    // the time machine's moment is not the real clock: the chip says so (the year bar's ⟲ goes back to now)
+    // a pinned moment (core/clock setNow) is not the real clock: the chip says so
     el.classList.toggle("dn-sim", simulated() && override == null);
     el.querySelector(".dn-tzs").textContent = simulated() && override == null ? `${vnTimeLabel(lang, true)} · ${t("simulated")}` : vnTimeLabel(lang, true);
   }
-  // the year bar's time machine moved the clock (ext/timeline/clock.js)
+  // the world clock was moved (core/clock setNow, then an app "clock" event)
   app.on("clock", () => { if (!on) return; playing = false; reshade(now()); renderClock(); renderPlay(); app.requestDraw(); });
   function renderPlay() {
     playBtn.hidden = !M.enabled && !playing;

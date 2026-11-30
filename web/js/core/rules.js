@@ -8,6 +8,7 @@
 //   mixFit(counts, shares)                how far a drawn mix is from the expected shares: {n, kl, chi2, df, unexpected}
 //   spacing(gaps)                         a road's headways: {n, cv, platoons}: cv ~0 is a uniform conveyor
 //   countKept(during, still, tol)          figures drawn through a gesture: each frame within tol of the same view at rest
+//   vehicleFitsLane(movers, share)        carrier-bound movers no wider than `share` of their carrier's drawn width
 //   scaleContinuity(frames, eps)          drawn sizes follow the zoom frame by frame: no step while the zoom rests (the
 //                                         settle), never more change than the zoom itself
 import { segGrid } from "./space.js";
@@ -98,3 +99,7 @@ export function countKept(during, still, tol = 0.1, slack = 2) {
   });
   return out;
 }
+
+/** A mover bound to a carrier fits it: movers [{w (drawn width, px), carrier (the lane's or river's drawn width, px)}]
+ *  → those wider than share × carrier (1% slack): a car spilling over its lane, a boat wider than its river. */
+export const vehicleFitsLane = (movers, share = 0.8) => movers.filter((m) => m.carrier > 0 && m.w > share * m.carrier * 1.01);

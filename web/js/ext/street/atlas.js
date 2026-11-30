@@ -2,7 +2,7 @@
 // role-play's own 3D kit models, or from sprites baked from those models while they load and on weak devices. This
 // module keeps the layers' sticker API (drawSprite, spriteQueue, headingOf, frameOf): a sticker call goes to the 2.5D
 // layer's seam (twofive/hook.js viaModel); the old hand-made sheet (data/sprites.json + webp) is gone.
-import { viaModel } from "../twofive/hook.js";
+import { viaModel, CARRIER } from "../twofive/hook.js";
 const TAU = Math.PI * 2;
 
 /** Always true: the figures come from the 2.5D layer (kept for the layers' sprite-or-vector switch). */
@@ -42,14 +42,14 @@ export function drawArchetype(ctx, a, v, dx, dy, t, x, y, unit) {
 export function spriteQueue(cap) {
   const id = new Array(cap), v = new Uint8Array(cap), al = new Float32Array(cap);
   const dx = new Float32Array(cap), dy = new Float32Array(cap), tt = new Float32Array(cap), x = new Float32Array(cap), y = new Float32Array(cap), u = new Float32Array(cap);
-  const key = new Float64Array(cap);
+  const key = new Float64Array(cap), cw = new Float32Array(cap);
   let n = 0;
   return {
     get n() { return n; },
     clear() { n = 0; },
-    push(kind, vv, ddx, ddy, t, xx, yy, unit, a = 1) {
+    push(kind, vv, ddx, ddy, t, xx, yy, unit, a = 1, c = 0) {
       if (n >= cap) return false;
-      id[n] = kind; v[n] = vv; dx[n] = ddx; dy[n] = ddy; tt[n] = t; x[n] = xx; y[n] = yy; u[n] = unit; al[n] = a;
+      id[n] = kind; v[n] = vv; dx[n] = ddx; dy[n] = ddy; tt[n] = t; x[n] = xx; y[n] = yy; u[n] = unit; al[n] = a; cw[n] = c;
       key[n] = Math.floor(yy * 64 + 4e6) * 65536 + n;
       n++;
       return true;
@@ -61,10 +61,12 @@ export function spriteQueue(cap) {
       for (let j = 0; j < n; j++) {
         const i = ks[j] % 65536;
         if (al[i] !== ga) { ga = al[i]; ctx.globalAlpha = ga; }
+        CARRIER.px = cw[i];
         if (typeof id[i] === "string") drawSprite(ctx, id[i], v[i], dx[i], dy[i], tt[i], x[i], y[i], u[i]);
-        else drawArchetype(ctx, id[i], v[i], dx[i], dy[i], tt[i], x[i], y[i], u[i]); // (a catalog archetype)
+        else drawArchetype(ctx, id[i], v[i], dx[i], dy[i], tt[i], x[i], y[i], u[i]);
       }
       ctx.globalAlpha = 1;
+      CARRIER.px = 0;
       n = 0;
     },
   };

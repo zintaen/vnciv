@@ -318,7 +318,7 @@ export function install(app) {
   // vector figure bobs with the frame instead. The speck and the figure cross-fade over 8–10 px, vector and sprite over
   // 12–15 px.
   function person(x, y, lk, sd, a, kind, ref, placed = false, dx = 0, dy = 0, gd = NaN, pose = null, pf = 0) { // gd: ground walked (map units; NaN = standing)
-    if (!landAt(w, x, y + ps * 0.9)) return; // (on land as the map draws it: never on the sea off a coastal hex)
+    if (!landAt(w, x, y + ps * 0.9)) return;
     if (lodU < 1) {
       rect(x - px * 0.6, y - px * 0.6, px * 1.2, px * 1.2, HAT, 0.8 * a * (1 - lodU));
       if (lodU <= 0) return;
@@ -351,8 +351,8 @@ export function install(app) {
   let spr = false, TM = 0; // sprites this frame; the clock
   let lodU = 1, sprU = 1, atlasT0 = -1; // cross-fades: speck → figure (8–10 px), vector → sprite (12–15 px, and as the atlas arrives)
   const qa = (a) => Math.min(1, Math.ceil(a * 16 - 0.01) / 8); // alpha in 8 bands, twice the level (a sprite half seen through reads as murky), so the queue rarely switches
-  // (land-based figures only over land as the map draws it, render/art/water.js landAt; wet: boats, ducks, birds in flight)
-  const qp = (id, v, dx, dy, t, x, y, u, a, wet = false) => { if (a > 0.03 && (wet || landAt(w, x, y)) && clear(x, y - ps)) Q.push(id, v, dx, dy, t, x, y, u, qa(a)); };
+  // (land figures on land only; wet: boats, ducks, birds)
+  const qp = (id, v, dx, dy, t, x, y, u, a, wet = false, c = 0) => { if (a > 0.03 && (wet || landAt(w, x, y)) && clear(x, y - ps)) Q.push(id, v, dx, dy, t, x, y, u, qa(a), c); };
   function frame(ctx, cam, f, tm) {
     F = f;
     n = 0; nh = 0; ng = 0; head.fill(-1); Q.clear(); TM = tm;
@@ -647,10 +647,10 @@ export function install(app) {
       app.requestDraw();
     }, () => { routing = false; });
   }
-  let vkind = [], vkey = []; // per commuter: its vehicle (catalog archetype) for the street mix's key
+  let vkind = [], vkey = [];
   function commute(inV, tm, lp) {
     const C = commuters, nat = Rpx < PERSON_RPX, lvl = T.rush;
-    if (!nat && !roadDrawn(app.mapArt?.on?.roads, 1, Rpx)) return; // (no road drawn yet: the street lights carry the traffic)
+    if (!nat && !roadDrawn(app.mapArt?.on?.roads, 1, Rpx)) return;
     route();
     if (!nat && !routes) return;
     const side = (roadWidths(Rpx).major / s) * 0.28;
@@ -661,7 +661,7 @@ export function install(app) {
       if (T.dir < 0) p = 1 - p;
       const pl = routes?.pl[k];
       let x, y, cdx, cdy;
-      if (pl) { // in: from s0 to the seat (s1); out: back
+      if (pl) {
         const s0 = routes.s0[k], s1 = routes.s1[k], dir = (s1 >= s0 ? 1 : -1) * T.dir;
         atLen(pl, s0 + (s1 - s0) * p);
         cdx = AT.dx * dir; cdy = AT.dy * dir;
@@ -674,11 +674,10 @@ export function install(app) {
       const a = fr * Math.min(1, p * 6, (1 - p) * 3);
       if (nat) { rect(x - px * 0.7, y - px * 0.7, px * 1.4, px * 1.4, HAT, a); continue; } // (from 8 px person() cross-fades its own speck)
       if (!free(x, y)) continue;
-      // the vehicle (with its riders) the street traffic there would have: the catalog's mix (ext/street vehicleAt); at
-      // these zooms (a national road drawn) the figures are always the 2.5D layer's
+      // (the street mix's vehicle there: ext/street vehicleAt)
       const S = app.street, key = S?.key;
       if (vkey[k] !== key) { vkind[k] = S?.vehicleAt?.(C.sx[k], C.sy[k], hash(k, 207)) ?? null; vkey[k] = vkind[k] ? key : ""; }
-      if (vkind[k]) qp(vkind[k], C.rank[k] * 997 | 0, cdx, cdy, tm + C.ph[k] * 7, x, y, ps * VEH_U, a);
+      if (vkind[k]) qp(vkind[k], C.rank[k] * 997 | 0, cdx, cdy, tm + C.ph[k] * 7, x, y, ps * VEH_U, a, false, roadWidths(Rpx).major / 2);
       hit(x, y, 3, C.city[k]);
     }
   }

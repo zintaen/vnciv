@@ -65,12 +65,12 @@ async function figures(ms, trace) {
     out.push({ sheet, id, x: wx, y: wy, a: (m && C.get(m.asset)) || null, src, t: frameN });
   });
   // (baked figures: css px per cell px of every 9-argument drawImage from a big composite sheet, the 2.5D layer's
-  // baked atlas; past ~1.9 a cell reads as a blurred block. Buildings and plants: a figure follows the size law past its
-  // cell's resolution by design, and its model stands in where the device can)
+  // baked atlas or a figures' finer sheet (sprites-<ppm>.webp, picked by drawn size); past ~1.9 a cell reads as a
+  // blurred block)
   const Pr = CanvasRenderingContext2D.prototype, di = Pr.drawImage;
   blurred = 0;
   Pr.drawImage = function (img, ...a) {
-    if (a.length === 8 && img?.dataset?.composite && img.width > 512 && this.canvas?.id === "map" && !A.twofive?.stats?.law) { const T = this.getTransform(); if ((a[6] * Math.hypot(T.a, T.b) * A.cam.w) / this.canvas.width / a[2] > 1.9) blurred++; }
+    if (a.length === 8 && img?.dataset?.composite && img.width >= 512 && this.canvas?.id === "map") { const T = this.getTransform(); if ((a[6] * Math.hypot(T.a, T.b) * A.cam.w) / this.canvas.width / a[2] > 1.9) blurred++; }
     return di.call(this, img, ...a);
   };
   requestAnimationFrame(tick);
@@ -259,7 +259,9 @@ export async function zoomCheck({ x, y, s, how = "wheel", ms = 2500 }) {
  * every figure handed to the 2.5D seam, by the layer that drew it (people, life at places, hexlife, street, regions,
  * wildlife, livelihood, sacred, flora, the 2.5D square traffic), as css px per true metre (models.js unit "m": a metre;
  * "moto": a 1.9 m motorbike; "len" / "h" / "dim": the model's own length / height / largest side, catalog true_m).
- * → [{s, Rpx, want, layers: {layer: [min, max] drawn ÷ law}, n}]; buildings and plants (unit "h") keep their own rule.
+ * Movers on a carrier (vehicles on their lanes, boats on their rivers, the square traffic) are checked against the law
+ * fitted to it (core/scale.js carrierFit) and core/rules.js vehicleFitsLane. → [{s, Rpx, want, layers: {layer: [min, max]
+ * free figures' drawn ÷ law}, n, bound, offFit, overLane}]; buildings and plants (unit "h") keep their own rule.
  */
 export async function sizeLaw({ x, y, zooms }) {
   const cam = A.cam, cv = document.getElementById("map"), SC = await imp("core/scale.js"), out = [];
@@ -277,16 +279,25 @@ export async function sizeLaw({ x, y, zooms }) {
     H.setProbe(null);
     const tr = st.trace;
     st.trace = null;
-    const Rpx = A.w.grid.R * cam.scale, want = SC.symbolPxPerM(Rpx), layers = {};
+    const Rpx = A.w.grid.R * cam.scale, want = SC.symbolPxPerM(Rpx), law = want * MD.BOOST.m, layers = {};
     let n = 0;
     const idx = new Map();
     for (const [l, o] of Object.entries(by)) for (const i of o.at) idx.set(i, l);
-    // (seam calls and trace entries pair one to one for figures; buildings and plants, unit "h", leave no entry)
-    const per = {};
-    tr.forEach((e, i) => { const l = idx.get(i) ?? "?"; (per[l] ||= []).push(e[2]); });
-    // (each layer's figures: the drawn px per metre ÷ the law's, BOOST.m being the people's sticker scale: 1 = on the law)
-    for (const [l, a] of Object.entries(per)) { a.sort((p, q) => p - q); layers[l] = [+(a[0] / want / MD.BOOST.m).toFixed(3), +(a.at(-1) / want / MD.BOOST.m).toFixed(3)]; n += a.length; }
-    out.push({ s, Rpx, want: +want.toFixed(3), layers, n });
+    // (seam calls and trace entries pair one to one for figures; the square traffic traces on its own, "sim")
+    const per = {}, bound = [];
+    let off = 0, j = 0;
+    for (const e of tr) {
+      const l = e[0] === "sim" ? "sim" : idx.get(j++) ?? "?";
+      const cap = SC.FIGURE_MAX_PX / Math.max(1, e[5] || 0); // (no figure longer than FIGURE_MAX_PX)
+      if (e[3] > 0) { // a mover on a carrier: the law fitted to it (carrierFit), and it fits
+        bound.push({ w: e[2] * e[4], carrier: e[3] });
+        if (Math.abs(e[2] / Math.min(cap, SC.carrierFit(law, e[4], e[3])) - 1) > 0.02) off++;
+      } else (per[l] ||= []).push(e[2] / Math.min(law, cap) * law);
+      n++;
+    }
+    for (const [l, a] of Object.entries(per)) { a.sort((p, q) => p - q); layers[l] = [+(a[0] / law).toFixed(3), +(a.at(-1) / law).toFixed(3)]; }
+    const fit = Rl.vehicleFitsLane(bound);
+    out.push({ s, Rpx, want: +want.toFixed(3), layers, n, bound: bound.length, offFit: off, overLane: fit.length });
   }
   return out;
 }

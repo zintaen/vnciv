@@ -42,4 +42,6 @@ assert.deepEqual(R.scaleContinuity(lag).map((v) => v.why), ["step at rest"]);
 const still = [{ s: 1, n: 100 }, { s: 1.2, n: 150 }, { s: 1.4, n: 200 }];
 assert.equal(R.countKept([{ s: 1, n: 98 }, { s: 1.19, n: 152 }, { s: 1.41, n: 197 }], still).length, 0);
 assert.deepEqual(R.countKept([{ s: 1, n: 99 }, { s: 1.2, n: 20 }, { s: 1.4, n: 0 }], still).map((f) => f.i), [1, 2]);
+// vehicleFitsLane: a car within 0.8 of its lane passes, one wider fails; a free figure (no carrier) is not judged
+assert.deepEqual(R.vehicleFitsLane([{ w: 3, carrier: 4 }, { w: 3.5, carrier: 4 }, { w: 9, carrier: null }]).map((m) => m.w), [3.5]);
 console.log("rules ok");

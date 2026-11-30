@@ -12,6 +12,7 @@ import {
 import { manifest, lodTable, needLevel, levelDone, getAsset, levelsOf, loadPack, packOf, kitInfo } from "../game/assets.js";
 import { MODELS } from "./models.js";
 import { obliqueMatrix, screenOf, sunDir } from "./proj.js";
+import { FIGURE_MAX_PX } from "../../core/scale.js";
 import { VEH, agentPaint } from "../street/mix.js";
 
 export const HEADINGS = 16;
@@ -41,9 +42,16 @@ export function bakeList(landmarks = []) {
   return [...out.values()];
 }
 
-export async function bake({ landmarks = [] } = {}) {
+/** mip: bake only the figures (not buildings, plants or landmarks) at `mip` device px per metre, for the closer zooms
+ *  (the figures' size law outgrows the base cells: run.js picks a level by drawn size). */
+export async function bake({ landmarks = [], mip = 0 } = {}) {
   await manifest(); await lodTable();
-  const list = bakeList(landmarks);
+  // (every moving figure: people, animals, boats and vehicles; not buildings, plants or landmarks)
+  // (and only those the size law can draw big enough to need this sheet: no figure is drawn longer than FIGURE_MAX_PX,
+  // so a long boat never needs more than the next coarser one)
+  const need = (o) => { const z = kitInfo(o.name)?.size || [1, 1, 1]; return FIGURE_MAX_PX / Math.max(z[0], z[2]) / 1.5; };
+  const list = mip ? bakeList([]).filter((o) => o.pxPerM !== H_PX_M && !o.landmark && need(o) > Math.max(o.pxPerM, mip / 2)).map((o) => ({ ...o, pxPerM: mip })) : bakeList(landmarks);
+  const atlasW = mip ? 4096 : ATLAS_W;
   const lvOf = (n) => Math.max(...levelsOf(n)); // (the coarsest level: what the map draws; 0 = the pack itself)
   for (const o of list) needLevel(o.name, lvOf(o.name));
   await Promise.all(list.map((o) => (lvOf(o.name) ? levelDone(o.name, lvOf(o.name)) : loadPack(packOf(o.name)))));
@@ -83,38 +91,48 @@ export async function bake({ landmarks = [] } = {}) {
       }
     });
   }
-  // shelf packing, tallest first
+  // shelf packing, tallest first, onto pages of at most PAGE_H px (the finer sheets span several: a cell's 7th entry)
   const order = jobs.map((j, i) => i).sort((p, q) => (jobs[q].b[3] - jobs[q].b[1]) - (jobs[p].b[3] - jobs[p].b[1]));
-  let x = 0, y = 0, rowH = 0;
+  const pageMax = mip ? 2048 : Infinity;
+  let x = 0, y = 0, rowH = 0, page = 0;
+  const pageH = [];
   for (const i of order) {
     const j = jobs[i], w = Math.ceil(j.b[2] - j.b[0]), h = Math.ceil(j.b[3] - j.b[1]);
-    if (x + w > ATLAS_W) { x = 0; y += rowH; rowH = 0; }
-    j.r = [x, y, w, h]; x += w; rowH = Math.max(rowH, h);
+    if (h > pageMax || w > atlasW) { j.skip = true; continue; } // (a ship at this resolution: bigger than a page, left to the base sheet)
+    if (x + w > atlasW) { x = 0; y += rowH; rowH = 0; }
+    if (y + h > pageMax) { pageH[page++] = y; x = 0; y = 0; rowH = 0; }
+    j.r = [x, y, w, h]; j.page = page; x += w; rowH = Math.max(rowH, h);
   }
-  const H = y + rowH;
-  R.setSize(ATLAS_W, H, false); R.setScissorTest(true);
-  R.setViewport(0, 0, ATLAS_W, H); R.setScissor(0, 0, ATLAS_W, H); R.clear();
+  pageH[page] = y + rowH;
+  const pngs = [];
   const tm = new Matrix4(), tq = new Quaternion(), M = new Array(16);
-  for (const j of jobs) {
-    const [rx, ry, w, h] = j.r, ax = -j.b[0], ay = -j.b[1];
-    const mesh = new InstancedMesh(j.a.geometry, j.a.material, 1);
-    const pa = new InstancedBufferAttribute(new Float32Array(3), 3), pb = new InstancedBufferAttribute(new Float32Array(3), 3);
-    const rgb = (hx) => [1, 3, 5].map((o) => parseInt(hx.slice(o, o + 2), 16) / 255);
-    if (j.paint) { pa.set(rgb(j.paint[0])); pb.set(rgb(j.paint[1])); } else { pa.set([1, 1, 1]); pb.set([1, 1, 1]); }
-    j.a.geometry.setAttribute("paintA", pa); j.a.geometry.setAttribute("paintB", pb);
-    tq.setFromAxisAngle(UP, j.h + Math.PI / 2); tm.compose(new Vector3(0, 0, 0), tq, new Vector3(1, 1, 1));
-    mesh.setMatrixAt(0, tm); mesh.castShadow = true; mesh.frustumCulled = false; scene.add(mesh);
-    // the cell's camera: the origin at (ax, ay) of the w × h cell
-    obliqueMatrix({ x: (w / 2 - ax) / j.s, y: (h / 2 - ay) / j.s, scale: j.s, w, h }, A, M);
-    cam.projectionMatrix.fromArray(M); cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
-    const span = Math.max(w, h) / j.s;
-    sun.position.set(d[0] * 1000, d[1] * 1000, d[2] * 1000); sun.target.position.set(0, 0, 0);
-    const sc = sun.shadow.camera; sc.left = -span; sc.right = span; sc.top = span; sc.bottom = -span; sc.near = 1; sc.far = 3000; sc.updateProjectionMatrix();
-    catcher.scale.set(span * 2, 1, span * 2);
-    R.setViewport(rx, H - ry - h, w, h); R.setScissor(rx, H - ry - h, w, h);
-    R.render(scene, cam);
-    scene.remove(mesh); mesh.dispose();
-    j.out([rx, ry, w, h, Math.round(ax * 10) / 10, Math.round(ay * 10) / 10]);
+  for (let pg = 0; pg <= page; pg++) {
+    const H = pageH[pg];
+    R.setSize(atlasW, H, false); R.setScissorTest(true);
+    R.setViewport(0, 0, atlasW, H); R.setScissor(0, 0, atlasW, H); R.clear();
+    for (const j of jobs) {
+      if (j.skip || j.page !== pg) continue;
+      const [rx, ry, w, h] = j.r, ax = -j.b[0], ay = -j.b[1];
+      const mesh = new InstancedMesh(j.a.geometry, j.a.material, 1);
+      const pa = new InstancedBufferAttribute(new Float32Array(3), 3), pb = new InstancedBufferAttribute(new Float32Array(3), 3);
+      const rgb = (hx) => [1, 3, 5].map((o) => parseInt(hx.slice(o, o + 2), 16) / 255);
+      if (j.paint) { pa.set(rgb(j.paint[0])); pb.set(rgb(j.paint[1])); } else { pa.set([1, 1, 1]); pb.set([1, 1, 1]); }
+      j.a.geometry.setAttribute("paintA", pa); j.a.geometry.setAttribute("paintB", pb);
+      tq.setFromAxisAngle(UP, j.h + Math.PI / 2); tm.compose(new Vector3(0, 0, 0), tq, new Vector3(1, 1, 1));
+      mesh.setMatrixAt(0, tm); mesh.castShadow = true; mesh.frustumCulled = false; scene.add(mesh);
+      // the cell's camera: the origin at (ax, ay) of the w × h cell
+      obliqueMatrix({ x: (w / 2 - ax) / j.s, y: (h / 2 - ay) / j.s, scale: j.s, w, h }, A, M);
+      cam.projectionMatrix.fromArray(M); cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
+      const span = Math.max(w, h) / j.s;
+      sun.position.set(d[0] * 1000, d[1] * 1000, d[2] * 1000); sun.target.position.set(0, 0, 0);
+      const sc = sun.shadow.camera; sc.left = -span; sc.right = span; sc.top = span; sc.bottom = -span; sc.near = 1; sc.far = 3000; sc.updateProjectionMatrix();
+      catcher.scale.set(span * 2, 1, span * 2);
+      R.setViewport(rx, H - ry - h, w, h); R.setScissor(rx, H - ry - h, w, h);
+      R.render(scene, cam);
+      scene.remove(mesh); mesh.dispose();
+      j.out([rx, ry, w, h, Math.round(ax * 10) / 10, Math.round(ay * 10) / 10, ...(mip ? [pg] : [])]);
+    }
+    pngs.push(canvas.toDataURL("image/png"));
   }
-  return { png: canvas.toDataURL("image/png"), index, size: [ATLAS_W, H] };
+  return { png: pngs[0], pngs, index, size: [atlasW, pageH[0]], sizes: pageH.map((h) => [atlasW, h]) };
 }

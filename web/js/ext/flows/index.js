@@ -17,7 +17,8 @@
 // craft carries a lamp and the road lights turn into head- and tail-lights.
 import { t } from "../../i18n.js";
 import { esc } from "../../format.js";
-import { chainRoads, polyline, atLen, P, hash2, ramp } from "../street/geom.js";
+import { chainRoads, polyline, atLen, P, hash2, ramp, mouthPx } from "../street/geom.js";
+import { CARRIER } from "../twofive/hook.js";
 import { roadGround } from "../../render/art/improvements.js";
 import { sunState, elevationAt, mapToLonLat } from "../daynight/sun.js";
 import { vnHour, rhythm, tierOf, chaikin, laneRoom, coastalShips, shipAt, bargeAt, fishPath, fishAt } from "./model.js";
@@ -433,7 +434,9 @@ export function install(app) {
         if (!inView(P.x, P.y)) continue;
         scr(P.x, P.y);
         const wpx = Math.min(12, 3 + Rpx * 0.45);
+        CARRIER.px = mouthPx(2, s, Rpx); // (its river)
         put(SPR.barges[o.v], SPR_BARGE[o.v], SX, SY, P.dx, P.dy, wpx, wpx * 0.95, a * dim, tm + o.phase * 9);
+        CARRIER.px = 0;
         remember(P.x, P.y, (wpx * 0.7) / s, o);
         lamp(P.x, P.y, a * 0.7);
       }

@@ -10,9 +10,7 @@ import { hash2 } from "../../core/util.js";
 import { ROAD_MIN_RPX, MAJOR_MIN_RPX } from "../../render/art/improvements.js";
 export { hash2 };
 
-/** Is the road of class cls (0 expressway, 1 national road) drawn at hex radius Rpx (render/art/improvements.js
- *  drawRoads), with the Roads switch `on`? The one test every land mover on the hex roads asks (street, people, flows):
- *  no vehicle where its road is not drawn. */
+/** Is the road of class cls drawn at hex radius Rpx (the Roads switch `on`)? No vehicle where its road is not. */
 export const roadDrawn = (on, cls, Rpx) => on !== false && Rpx >= (cls ? MAJOR_MIN_RPX : ROAD_MIN_RPX);
 const H = Math.sqrt(3) / 2; // edge-midpoint distance in hex radii
 const DC = [0, 1, 2, 3, 4, 5].map((d) => Math.cos((d * Math.PI) / 3));
@@ -35,7 +33,7 @@ export function polyline(flat) {
   return { xy, cum, len: cum[n - 1] || 0, n, x0, y0, x1, y1 };
 }
 
-const chainMemo = new WeakMap(); // links array → class → chains (street, people and flows share them)
+const chainMemo = new WeakMap();
 export function chainRoads(grid, links, cls) {
   let m = chainMemo.get(links);
   if (!m) chainMemo.set(links, (m = new Map()));

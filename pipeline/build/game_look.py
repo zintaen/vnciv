@@ -35,7 +35,12 @@ TYPE_OF = {**dict.fromkeys(("apartments", "residential", "dormitory"), "apt"),
 ROOFS = ["", "flat", "gabled", "hipped", "half-hipped", "pyramidal", "skillion", "dome", "onion", "mansard", "gambrel",
          "round", "saltbox"]
 KEYS = ("building", "house", "roof:shape", "start_date", "building:start_date", "building:material", "roof:material",
-        "building:colour", "building:architecture")
+        "building:colour", "building:architecture", "roof:colour", "min_height", "building:min_level")
+# OSM colour names (the wiki's common values) → hex
+NAMED = {"white": "#f4f2ec", "red": "#b23a2e", "grey": "#8f8f8c", "gray": "#8f8f8c", "brown": "#7a5236", "yellow": "#e3c550",
+         "beige": "#d9cba6", "blue": "#3f6fa8", "green": "#4f8a4a", "orange": "#d9853b", "black": "#2b2b2b", "pink": "#e6a5b4",
+         "cream": "#efe4c4", "maroon": "#7a2d2d", "tan": "#c9ad84", "silver": "#bfc2c4", "darkred": "#8b2a22",
+         "lightgrey": "#c8c8c4", "lightgray": "#c8c8c4", "darkgrey": "#5c5c5a", "darkgray": "#5c5c5a", "terracotta": "#b5603c"}
 TOKEN = re.compile(r"^[a-z][a-z0-9_]{0,29}$")
 HEX = re.compile(r"^#([0-9a-f]{3}|[0-9a-f]{6})$")
 YEAR = re.compile(r"(?<!\d)(\d{4})(?!\d)")
@@ -56,6 +61,7 @@ def year(*vals):
 
 def colour(v):
     v = (v or "").strip().lower()
+    v = NAMED.get(v.replace(" ", "").replace("_", ""), v)
     if not HEX.match(v):
         return 0
     return v if len(v) == 7 else "#" + "".join(ch * 2 for ch in v[1:])
@@ -69,7 +75,23 @@ def look(t):
     rs = t.get("roof:shape")
     return dict(type=ty, roof=rs if rs in ROOFS else "", year=year(t.get("start_date"), t.get("building:start_date")),
                 material=token(t.get("building:material")), roof_material=token(t.get("roof:material")),
-                colour=colour(t.get("building:colour")), architecture=token(t.get("building:architecture")))
+                colour=colour(t.get("building:colour")), architecture=token(t.get("building:architecture")),
+                roof_colour=colour(t.get("roof:colour")), min=min_dm(t))
+
+
+def min_dm(t):
+    """The height (dm) a building part starts at: min_height, else building:min_level × LEVEL_M; 0 = the ground."""
+    try:
+        v = float(str(t.get("min_height", "")).replace("m", "").strip() or "nan")
+    except ValueError:
+        v = float("nan")
+    if v == v and v > 0:
+        return round(v * 10)
+    try:
+        lv = float(t.get("building:min_level") or 0)
+    except ValueError:
+        lv = 0
+    return round(lv * G.LEVEL_M * 10) if lv > 0 else 0
 
 
 def jsround(v):
@@ -169,7 +191,8 @@ def scene_file(c, rows):
 
     def text(k):
         b = sorted([x, y, ix["type"][lk["type"]], ix["roof"][lk["roof"]], lk["year"], ix["material"][lk["material"]],
-                    ix["roof_material"][lk["roof_material"]], lk["colour"], ix["architecture"][lk["architecture"]]]
+                    ix["roof_material"][lk["roof_material"]], lk["colour"], ix["architecture"][lk["architecture"]],
+                    lk.get("roof_colour", 0), lk.get("min", 0)]
                    for x, y, lk in uniq[:k])
         return dump(dict(version=1, osm_date=G.OSM_DATE, source="h3_osm_vietnam",
                          rules=rules(c, k < len(uniq), len(uniq), k), tables=tabs, b=b))

@@ -1,0 +1,57 @@
+{
+ "version": 1,
+ "generated_by": "hand-written rules (stream osmfull); applied by pipeline/build/game_streets.py (heights, the regional tree mix) and web/js/ext/game/detail/tiles.js (furniture fill, roofs)",
+ "rules": [
+  "Precedence: measured beats modelled, modelled beats illustrative. measured = an OpenStreetMap tag or object, a Microsoft/Google footprint's own value; modelled = a value from a gridded model (GHS-BUILT-H 2018 100 m cell average height) or a share computed from measured objects; illustrative = a rule below, applied only where nothing measured or modelled exists.",
+  "Every placed thing keeps its nature (measured | modelled | illustrative) and, when illustrative, the id of the rule that placed it, so the UI can disclose it (the street tile's stats.nature and infer table).",
+  "Rule numbers are picks that match the common look of Vietnamese streets (QCVN/TCVN figures where cited); they are not measurements. Change them here, never in code."
+ ],
+ "regions_from": "web/data/vehmix.json states (province abbreviation → one of the six VHLSS regions); a street tile takes the region of the province holding its centre (OCHA COD-AB 2025 admin 1)",
+ "settlement": {
+  "note": "A street tile's settlement class by its building footprints (OSM + Microsoft + Google) per km² of the tile.",
+  "city": 1500, "town": 400
+ },
+ "height": [
+  {"id": "h.tube_city", "nature": "illustrative", "when": {"settlement": ["city"], "area_m2": [15, 140]}, "levels": [3, 5], "level_m": 3.3, "note": "nhà ống on city streets: 3–5 floors"},
+  {"id": "h.tube_town", "nature": "illustrative", "when": {"settlement": ["town"], "area_m2": [15, 140]}, "levels": [2, 4], "level_m": 3.3},
+  {"id": "h.house_rural", "nature": "illustrative", "when": {"settlement": ["rural"], "area_m2": [8, 250]}, "levels": [1, 2], "level_m": 3.2, "note": "rural houses: 1–2 floors"},
+  {"id": "h.hut", "nature": "illustrative", "when": {"area_m2": [0, 15]}, "levels": [1, 1], "level_m": 2.6},
+  {"id": "h.mid_city", "nature": "illustrative", "when": {"settlement": ["city", "town"], "area_m2": [140, 1200]}, "levels": [3, 6], "level_m": 3.4},
+  {"id": "h.hall", "nature": "illustrative", "when": {"area_m2": [250, 1000000]}, "levels": [1, 2], "level_m": 4.5, "note": "large footprints: halls, workshops, markets"},
+  {"id": "h.default", "nature": "illustrative", "when": {}, "levels": [1, 2], "level_m": 3.2}
+ ],
+ "height_by_tag": {
+  "note": "OSM building=* values that set the floors when a building has no height, levels or GHSL value (before the footprint rules).",
+  "rule": "h.by_tag",
+  "levels": {"hut": 1, "shed": 1, "garage": 1, "kiosk": 1, "roof": 1, "farm_auxiliary": 1, "greenhouse": 1, "house": 2, "detached": 2, "bungalow": 1, "stilt_house": 2, "temple": 1, "pagoda": 2, "shrine": 1, "church": 3, "school": 3, "kindergarten": 2, "hospital": 5, "university": 5, "apartments": 9, "hotel": 8, "office": 7, "commercial": 4, "retail": 2, "warehouse": 2, "industrial": 2, "train_station": 2}
+ },
+ "roof": {
+  "note": "Shares of the roof a building gets when OSM says nothing (no roof:shape, roof:material): by region and by the drawn style (geom.js styleOf: tube = nhà ống, tube_old = nhà ống in the old fabric, house, hall). ngoi = gable, clay tiles; ton = one slope, metal sheet; tonlow = low gable, metal sheet; hip = hipped tiles; flat = concrete slab. The rest of 1 is flat.",
+  "rule": "roof.region",
+  "default": {"tube": {"ngoi": 0.18, "ton": 0.24}, "tube_old": {"ngoi": 0.65, "ton": 0.2}, "house": {"hip": 0.45}, "hall": {"tonlow": 0.7}},
+  "red_river": {"tube": {"ngoi": 0.14, "ton": 0.2}, "tube_old": {"ngoi": 0.7, "ton": 0.15}, "house": {"hip": 0.4, "ngoi": 0.15}, "hall": {"tonlow": 0.7}},
+  "north_mountains": {"tube": {"ngoi": 0.25, "ton": 0.35}, "tube_old": {"ngoi": 0.6, "ton": 0.3}, "house": {"hip": 0.35, "ngoi": 0.25, "tonlow": 0.25}, "hall": {"tonlow": 0.8}},
+  "central_coast": {"tube": {"ngoi": 0.2, "ton": 0.25}, "tube_old": {"ngoi": 0.75, "ton": 0.15}, "house": {"hip": 0.5, "ngoi": 0.2}, "hall": {"tonlow": 0.7}},
+  "highlands": {"tube": {"ngoi": 0.15, "ton": 0.4}, "tube_old": {"ngoi": 0.5, "ton": 0.35}, "house": {"hip": 0.3, "tonlow": 0.4}, "hall": {"tonlow": 0.8}},
+  "south_east": {"tube": {"ngoi": 0.12, "ton": 0.3}, "tube_old": {"ngoi": 0.6, "ton": 0.25}, "house": {"hip": 0.4, "tonlow": 0.2}, "hall": {"tonlow": 0.75}},
+  "mekong": {"tube": {"ngoi": 0.1, "ton": 0.45}, "tube_old": {"ngoi": 0.45, "ton": 0.4}, "house": {"hip": 0.2, "tonlow": 0.55}, "hall": {"tonlow": 0.8}}
+ },
+ "furniture": {
+  "note": "Street furniture placed along drawn streets where OSM maps none of that kind nearby (world/place.js streetSpots: classes 0 motorway/trunk … 4 residential, `every` m apart, on the given sides, ≥ r m off carriageways and buildings). A measured thing of the same family within `near_m` replaces the illustrative one.",
+  "trees": {"rule": "f.street_trees", "classes": [1, 2, 3, 4], "every_m": 16, "every_m_phone": 24, "sides": [1, -1], "r": 0.4, "near_m": 10},
+  "poles": {"rule": "f.poles", "classes": [2, 3, 4], "every_m": 32, "sides": [1], "r": 0.25, "near_m": 20, "note": "low-voltage distribution poles, about 30–40 m apart along streets"},
+  "lamps": {"rule": "f.lamps", "classes": [0, 1, 2], "every_m": 38, "sides": [-1], "r": 0.2, "near_m": 25, "note": "TCVN 259:2001 street lighting: lamp spacing about 3–4 × the mounting height (8–10 m)"}
+ },
+ "tree_species": {
+  "rule": "f.species_region",
+  "nature": "modelled",
+  "note": "The archetype an illustrative street tree takes: the shares of the OSM trees with a species, genus or Vietnamese name in the tile's region (computed by game_streets.py from the full-tag store; streets.json infer.tree_species); a region with fewer than `min_tagged` such trees takes the national shares.",
+  "min_tagged": 50
+ },
+ "lanes": {
+  "rule": "l.class_width",
+  "note": "Lanes when OSM has no lanes tag: 2 a direction on classes 0–1, else 1; a one-way's all forward; trimmed so a lane is ≥ 2.5 m wide (core/space.js lanesOn reads these numbers).",
+  "per_direction": {"0": 2, "1": 2, "2": 1, "3": 1, "4": 1},
+  "min_lane_m": 2.5
+ }
+}

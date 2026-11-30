@@ -10,7 +10,7 @@
 import { setProbe } from "../js/ext/twofive/hook.js";
 import { WALK_V } from "../js/core/util.js";
 
-const TOL = 30, MIN_V = 3, GAP = 4; // degrees; css px / s; frames between the two samples compared
+const TOL = 40, MIN_V = 3, GAP = 4; // degrees (a keep-right offset round a bend reads ~30° over the 4 frames); css px / s; frames compared apart
 const WALKERS = /^(main|r):(nonla|aodai|aodai_red|baba|school|elder|office|vendor|worker|rain|winter|pattern|carry|buffalo|horse)$/;
 
 export async function frame(o) {

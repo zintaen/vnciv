@@ -2440,11 +2440,50 @@ short canvas fade while the country layer, the renderer and the player's figure 
   still names the scene).
 * **Saves**: `save.pos` = `{city, x, y, yaw, map: [x, y]}` (scene metres and the world point in atlas map units).
 * **Travel journal (`journal.js`, localStorage `vnciv-game-journal`, this browser only)**: `{v: 1, photos: [{src
-  (480 px JPEG data URL), city, place, at}] (last 12; the oldest go first when storage is full), items: {id: {kind, name,
+  (480 px JPEG data URL), city, place, at, x?, y? (atlas map units where it was taken), wx? {t, mm, cloud} (the live
+  weather there then, when fresh)}] (last 12; the oldest go first when storage is full), items: {id: {kind, name,
   url (https only), city, at}} (G5e follow-ups), people: {persona id: {name, province, city, at}}}` (no age, job or look).
-  📸 / C: a camera mode (UI hidden, frame overlay). 📔 / J: the journal and a 1200 × 630 PNG card (Web Share or download;
-  nothing uploaded).
+  📸 / C: a camera mode (UI hidden, frame overlay). 📔 / J: the notebook (below), shown in the game's dialog.
 * Tests: `node web/js/ext/game/world.test.mjs` (via `tests/test_game_world.py`).
+
+## 📔 Sổ tay của tôi (web/js/ext/notebook/; the one personal entry)
+
+One feature, one opener per surface: `#btn-notebook` (⋯ menu, `data-opens="notebook"`) in the atlas, the game's 📔
+(`data-opens="notebook"`, key J) in the role-play; both call `app.notebook.open({game?, tab?})`. Atlas: mode
+`notebook`, a left dock; game: the same panel in the game dialog. `index.js` (startup) holds only the menu item, the
+`pc=` hash key and the opt-in pins; `panel.js` loads on first use.
+
+* **Tabs**: 📍 places (P2), 🧭 trail (A2), 💌 postcards (P3), 🖼 my photos (P5), 🗓 itinerary (B5), 🍜 dishes.
+* **Storage (this device only; `store.js`)**: localStorage `vnciv-notebook` = `{v: 1, places: [{id, kind: born|lived|
+  visited, from, to (years or null), label, sub, old (pre-2025 commune code), unit (2025 code), parts ([2025 codes]: a
+  split commune whose part is not known), addr, x, y (map units), at}], food: {dish id: ms}, cards: {photo at: note},
+  plan: {start, days, month, interests}, show}`; IndexedDB `vnciv-notebook` / `photos` = `{id, name, taken, lat, lon,
+  x, y, w, h, added, blob (≤ 1280 px JPEG, re-encoded: no EXIF)}`. Export = `{app, v: 1, exported, notebook, journal,
+  photos: [{…, src: data URL}]}`; import merges and re-checks every field; Delete all clears both and the game journal
+  (not the game save).
+* **P2** (`mem.js`): old names from `former.json` (`former`, `districts`, `provinces`), new from `communes.json`. "Now
+  in" only from `former[i][5]` (sole); a split unit lists the units with resident shares (w, a, p, r) and asks the reader
+  to pick by address; unmatched = not said. "What changed since" the place's last year: `living_roads.json` links opened
+  after it within 25 km (names from `infrastructure.json` roads), the former province's population (`timeline.json`
+  series.population, level 63, from 2010) and the 2025 unit's population and area.
+* **A2**: `vnciv-game` stamps (city:<id> in order → the map line through `game/manifest.json` cities; landmark stamps
+  named from `game/passport.json`) + the journal; the share card is `journal.js` drawJournal.
+* **P3**: from journal photos; `drawCard` 1200 × 800 (stamp, postmark: solar date, lunar day/month and can–chi year from
+  core/clock lunarDate, the weather stored with the photo). Link `#pc=<base64url JSON {v: 1, p, c, x, y, t, w: [°C, mm/h,
+  cloud %] | null, n (≤ 140)}>`: decoded and range-checked (`decodeCard`), shown read-only in the dock, map flown there;
+  it writes nothing to the reader's storage and never opens the game.
+* **P5** (`exif.js`): APP1 Exif → GPS IFD (1–4) and DateTimeOriginal (read as Vietnam time); the role-play hangs the
+  photos whose map point is inside the scene square as framed pictures (`game/myphotos.js`, ≤ 24 per scene).
+* **B5** (`plan.js`): `game/travel.json` legs between the 63 province scenes (islands left out), Dijkstra by km; one
+  stop a day, greedy on interest ÷ (1 + km / 150), next stop ≤ 500 km of legs, a province counted once (then × 0.2).
+  Interest per scene from `game/culture.json` provinces (dishes, crafts, landscapes), festivals whose solar date falls
+  in the month, `seasons.json` sights in the month within 150 km, passport stamps; `seasons.json` storms flag the
+  month's most-hit provinces. "Play it" = `app.game.open({city})` (the game suggests the route; no teleport).
+* **Dishes**: `game/culture.json` dishes; ticked = noted in the game journal (🎮, fixed) or ticked by the reader.
+* **Map marks** (overlay `notebook-pins`): places, own photos, the trail line, the itinerary, a postcard's spot; drawn
+  only while the notebook is open, or always when "Show my places" (`show`) is ticked.
+* Tests: `node web/js/ext/notebook/notebook.test.mjs` (via `tests/test_notebook.py`); regress "notebook: …" and the
+  one-opener states.
 
 ## Role-play look (web/js/ext/game/look/, tools/lod.py, pipeline/build/game_look.py)
 

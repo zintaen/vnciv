@@ -115,6 +115,7 @@ ONE_STATES = [("rest", []), ("more", [("click", "#btn-more"), ("wait", 300)]), (
               ("data", [("key", "Escape"), ("click", "#btn-data"), ("until", "__app.mode==='analysis'"), ("wait", 600)]),
               ("share", [("key", "Escape"), ("click", "#btn-more"), ("click", "#btn-share"), ("wait", 300)]),
               ("help", [("key", "Escape"), ("click", "#btn-more"), ("click", "#btn-help"), ("wait", 300)]),
+              ("notebook", [("key", "Escape"), ("click", "#btn-more"), ("click", "#btn-notebook"), ("until", "!!document.querySelector('.nb-root')"), ("wait", 300), ("key", "Escape"), ("wait", 300)]),
               ("province", [("key", "Escape"), ("key", "Escape"), ("js", "location.hash='#state=DNA'"), ("wait", 1500)]),
               ("city", [("js", "location.hash='#city=HN'"), ("wait", 1500)])]
 
@@ -656,7 +657,23 @@ CHECKS = [
          url="#game=hn", init="localStorage.setItem('vnciv-game', JSON.stringify({v: 1, char: {name: 'Lan', home: 'HN', look: '021050'}, stamps: {}, city: 'hn'}))",
          steps=[("until", "window.__game && __game.world && document.querySelector('.gm-loading').hidden"), ("wait", 1200), ("save", "game", ONE_OPENER),
                 ("save", "ids", "[...document.querySelectorAll('.gm [data-opens]')].map((b) => b.dataset.opens).sort().join()"), ("save", "jr", "document.querySelector('.gm .gm-jr')?.tagName"), ("js", "__game.exit()"), ("wait", 800)],
-         expect="!S.game.length && S.jr === 'DIV' && ['game-account','game-journal','game-quests','game-travel'].every((k) => S.ids.includes(k)) || (console.log(JSON.stringify(S)), false)"),
+         expect="!S.game.length && S.jr === 'DIV' && ['game-account','notebook','game-quests','game-travel'].every((k) => S.ids.includes(k)) || (console.log(JSON.stringify(S)), false)"),
+    # --- 📔 the notebook (one personal entry; personal data on-device; its map marks only while open or opted in) ---
+    dict(name="notebook: ⋯ opens the dock; an old commune is placed in its 2025 ward and pinned; Esc closes it and the marks go; nothing personal in the URL",
+         url="?lang=en", steps=[("settle",), ("click", "#btn-more"), ("click", "#btn-notebook"), ("until", "!!document.querySelector('.nb-add')"),
+                                ("js", "const f = document.querySelector('.nb-add'); f.q.value = 'Phúc Xá'; f.q.dispatchEvent(new Event('input', {bubbles: true}))"),
+                                ("until", "!!document.querySelector('.nb-hit')", 20000), ("click", ".nb-hit"), ("until", "!!document.querySelector('[data-a=save]')"),
+                                ("save", "pick", "document.querySelector('.nb-pick').innerText"), ("click", "[data-a=save]"), ("wait", 600),
+                                ("save", "kept", "JSON.parse(localStorage.getItem('vnciv-notebook')).places.map((p) => [p.old, p.unit].join()).join()"),
+                                ("save", "open", "[__app.mode, !!__app.overlays().find((o) => o.id === 'notebook-pins')]"), ("key", "Escape"), ("wait", 400),
+                                ("save", "closed", "[__app.mode, !!document.querySelector('.nb-root'), /Ph%C3%BAc|00001|vnciv/.test(location.href)]")],
+         expect="/Hồng Hà/.test(S.pick) && S.kept === '00001,00097' && S.open.join() === 'notebook,true' && S.closed.join() === ',false,false' || (console.log(JSON.stringify(S)), false)"),
+    dict(name="notebook: a postcard link opens a read-only card at its spot and changes nothing of the reader's (no game save, no notebook)",
+         url="?lang=en#pc=eyJ2IjoxLCJwIjoiSOG7kyBHxrDGoW0iLCJjIjoiaG4iLCJ4Ijo0MTIwLjUsInkiOjE1MTAuMiwidCI6MTc3MTI5MzYwMDAwMCwidyI6WzE4LjQsMCw4MF0sIm4iOiJDaMO6YyBt4burbmcgbsSDbSBt4bubaSEifQ",
+         steps=[("settle",), ("until", "!!document.querySelector('.nb-root canvas')", 20000), ("wait", 800),
+                ("save", "v", "[__app.mode, document.querySelector('.nb-root h2').innerText, !document.querySelector('.nb-tabs'), localStorage.getItem('vnciv-game'), localStorage.getItem('vnciv-notebook'), /pc=/.test(location.hash)]"),
+                ("key", "Escape"), ("wait", 600), ("save", "after", "[__app.mode, /pc=/.test(location.hash)]")],
+         expect="S.v[0] === 'notebook' && /postcard/i.test(S.v[1]) && S.v[2] && S.v[3] === null && S.v[4] === null && S.v[5] && S.after.join() === ',false' || (console.log(JSON.stringify(S)), false)"),
     # --- panels ---
     dict(name="deep-linked province panel (phone) has the ethnic section", url="?lang=en#state=LCA", vp=(390, 844), phone=True,
          expect="!!document.querySelector('#city-panel .soc-ethnic') && /Kinh/.test(document.querySelector('#city-panel .soc-ethnic').innerText)"),

@@ -593,7 +593,7 @@ class Session {
   setHour(h) { this.hour = h == null ? null : +h; if (this.world) this.setDay(); }
   setDay() {
     if (!this.world) return; // (between two scenes on a phone)
-    const now = clockNow(), hour = this.hour ?? vnHour(now); // Vietnam time (core/clock.js; the year bar's time machine when set)
+    const now = clockNow(), hour = this.hour ?? vnHour(now); // Vietnam time (core/clock.js)
     this.world.setDay(hour);
     this.applyClock(now);
     this.world.renderer.setClearColor(this.world.scene.background);

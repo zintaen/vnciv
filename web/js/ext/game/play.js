@@ -90,7 +90,7 @@ class Play {
     if (this.dead) return;
     if (s.cityId && !this.here.city) this.here = { city: s.cityId, at: Date.now() };
     this.timer = setInterval(() => this.tick(), TICK_MS);
-    this.localEvents = activeEvents(this.Q, clockNow(), null); // (the year bar's time machine when set)
+    this.localEvents = activeEvents(this.Q, clockNow(), null);
     this.renderBanner();
     if (!net.apiHost()) this.loadFeed(); // the rooms push storms where the Worker runs
     this.tick();

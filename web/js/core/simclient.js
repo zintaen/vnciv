@@ -6,6 +6,7 @@
 // The entry modules start the worker (setSimWorker): the build gives a worker URL only to entries (tools/build.py).
 import { createWorldSim } from "./sim.js";
 import { FIELDS, graphFor } from "./simworker.js";
+import { free } from "./util.js";
 
 let spawn = null, worker = null, seq = 0, crashes = 0;
 const replies = new Map(), opens = new Map(); // key → reply handler, key → its open message (to replay on a restart)
@@ -39,7 +40,9 @@ export function createSharedSim(o) {
   const key = ++seq, agents = [], pool = [];
   let local = null; // (the worker gave up: in-thread from here)
   let snap = null, pending = false;
-  replies.set(key, (r) => { pending = false; if (r) snap = r; }); // (null: the worker restarted, ask again)
+  // (null: the worker restarted, ask again; the last reply's buffer goes at once: a step's buffer every frame was the
+  // phone's steady heap growth between collections, ~1 MB/s)
+  replies.set(key, (r) => { pending = false; if (r) { if (snap) free(snap.buf); snap = r; } });
   const open = { type: "open", key, scene: o.scene, tourist: !!o.tourist, doc: o.doc || null, roads: o.doc ? [] : o.roads || [], half: o.half };
   opens.set(key, open); w.postMessage(open);
   function advance(t, budgetMs, obstacles = []) {

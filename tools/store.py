@@ -38,8 +38,8 @@ MANIFEST = "data/MANIFEST.json"
 BUCKET = "vnciv-raw"
 WRANGLER = ["npx", "--yes", "wrangler@4.169.0"]  # same pin as tools/tiles_upload.py
 TREES = ["data/raw", "data/interim", "tools/blender"]
-# derived caches the builders rebuild from data/raw in minutes (1.3 GB): not worth the bucket space
-SKIP = ("data/interim/country/", "data/interim/h3/")
+# derived caches the builders rebuild from data/raw in minutes (7.1 GB): not worth the bucket space
+SKIP = ("data/interim/country/", "data/interim/h3/", "data/interim/osmfull/")  # (osmfull: the full-tag store, ~7 min, and the street caches, ~5 min: 5.8 GB)
 PART = 256 << 20
 PACKED = {".gz", ".zip", ".png", ".jpg", ".jpeg", ".webp", ".pbf", ".xlsx", ".docx", ".pdf", ".npz", ".blend", ".7z",
           ".bz2", ".xz", ".zst", ".mp3", ".opus", ".m4a", ".ktx2", ".jp2", ".pmtiles", ".parquet"}

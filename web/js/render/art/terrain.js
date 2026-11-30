@@ -1037,24 +1037,43 @@ function planCell(env, i) {
 
 /** Mountains and peaks: 1–3 massifs per cell (jittered, rescaled), bridges toward mountain neighbours, foothills. */
 function planMountains(c) {
-  const { w, i, h, vary, up, cv, elev, desert, isForest, snowy, near, city, lod, bridges } = c;
+  const { w, i, h, vary, up, cv, elev, desert, isForest, forestPct, snowy, near, city, lod, bridges } = c;
+  const cones = []; // [x, y, scale] of the massifs, for the forest on their flanks
   const hf = Math.min(1.14, Math.max(0.82, 0.8 + (elev - 1200) / 6000)); // higher ground, taller peaks
   const style = mtnStyle(c);
   const jx = (h(1) - 0.5) * 0.5, jy = (h(2) - 0.5) * 0.22;
-  up("mtn", style, vary(4, NV_MTN), jx, 0.26 + jy, (0.8 + h(5) * 0.3) * hf);
+  const f0 = (0.8 + h(5) * 0.3) * hf;
+  up("mtn", style, vary(4, NV_MTN), jx, 0.26 + jy, f0);
+  cones.push([jx, 0.26 + jy, f0]);
   const extra = lod === "far" ? 0 : h(8) < 0.3 ? 0 : h(8) < 0.78 ? 1 : 2;
   const side = h(9) < 0.5 ? -1 : 1;
   for (let k = 0; k < extra; k++) {
     const sd = k ? -side : side;
     const ex = jx * 0.4 + sd * (0.45 + h(10 + k) * 0.2);
     const ey = k ? 0.5 + (h(12 + k) - 0.5) * 0.1 : 0.02 + (h(12 + k) - 0.5) * 0.14;
-    up("mtn", style, vary(16 + k, NV_MTN), ex, ey, (0.5 + h(14 + k) * 0.22) * hf);
+    const f = (0.5 + h(14 + k) * 0.22) * hf;
+    up("mtn", style, vary(16 + k, NV_MTN), ex, ey, f);
+    cones.push([ex, ey, f]);
   }
   for (let d = 0; d < (bridges ? 3 : 0); d++) {
     const j = w.grid.neighbour(i, d);
     if (j < 0 || w.water[j] || w.relief[j] < 2 || h(20 + d) > 0.8) continue;
     const [bx, by] = BRIDGE[d];
     up("mtn", style, vary(24 + d, NV_MTN), bx + (h(27 + d) - 0.5) * 0.2, by + 0.2 + (h(30 + d) - 0.5) * 0.1, (0.55 + h(33 + d) * 0.2) * hf);
+  }
+  // Forested ranges (owner 2D-7: "mountains and forests too sparse"): WorldCover's tree cover on the hex (pct.forest)
+  // as trees up the lower flanks of its massifs, in proportion, from the region view in: the north's ranges and the
+  // Trường Sơn are mostly forest, bare rock only where the cover says so.
+  if (forestPct >= 25 && lod !== "far" && !city && !(snowy && elev > 2600)) {
+    const n = Math.round((lod === "mid" ? 6 : near && lod !== "close" ? 10 : 14) * Math.min(1, forestPct / 70));
+    const conif = cv === COVER.EVERGREEN || elev > 1500;
+    for (let k = 0; k < n; k++) {
+      const [mx, my, f] = cones[k % cones.length];
+      const u = (h(600 + k) - 0.5) * 1.7, hh = 0.42 * f * Math.max(0, 1 - Math.abs(u)) * (0.08 + h(620 + k) * 0.5);
+      const tx = mx + u * 0.42 * f, ty = my - hh;
+      const kind = conif || (cv === COVER.MIXED && h(640 + k) < 0.5) ? "conif" : "decid";
+      up("tree", kind, vary(660 + k, 6), tx, ty, (0.4 + h(680 + k) * 0.16) * (0.75 + 0.25 * f), my + 0.002 + k * 1e-4);
+    }
   }
   if (!near || city) return;
   // Foothills: a stand of trees or some sage and boulders at the foot of the range.

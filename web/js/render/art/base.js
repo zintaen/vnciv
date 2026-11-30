@@ -165,18 +165,22 @@ export function drawBaseField(ctx, w, vp, cols = w.terrainColors) {
   ctx.clip(shoreRegions(w).land, "evenodd");
   ctx.globalAlpha = fade;
   if (!blitField(ctx, F, vp)) { ctx.restore(); return false; }
-  // Close up (to ~5 m per css px) the blended raster is many times its size: a ground grain at screen resolution
-  // (specks of soil and grass, light and dark) keeps the land crisp. One pattern fill; anchored to the map.
-  const grain = smooth(GRAIN_S[0], GRAIN_S[1], vp.s);
-  if (grain > 0) {
-    const pat = makePattern(ctx, "base:grain", 97, vp.dpr || 1, paintGrain);
-    try { pat.setTransform(new DOMMatrix().scale(1 / vp.s)); } catch { /* old browsers: the grain scales with the map */ }
-    ctx.globalAlpha = grain;
-    ctx.fillStyle = pat;
-    ctx.fillRect(vp.x0, vp.y0, vp.x1 - vp.x0, vp.y1 - vp.y0);
-  }
+  drawGrain(ctx, vp, vp.x0, vp.y0, vp.x1, vp.y1);
   ctx.restore();
   return fade >= 1; // fully drawn: the shore pass can leave out its land lobes
+}
+
+/** Close up (to ~5 m per css px) the blended raster is many times its size: a ground grain at screen resolution
+ *  (specks of soil and grass, light and dark) keeps the land crisp. One pattern fill over the rectangle (world
+ *  transform); anchored to the map. Leaves globalAlpha changed. */
+export function drawGrain(ctx, vp, x0, y0, x1, y1) {
+  const grain = smooth(GRAIN_S[0], GRAIN_S[1], vp.s);
+  if (grain <= 0) return;
+  const pat = makePattern(ctx, "base:grain", 97, vp.dpr || 1, paintGrain);
+  try { pat.setTransform(new DOMMatrix().scale(1 / vp.s)); } catch { /* old browsers: the grain scales with the map */ }
+  ctx.globalAlpha = grain;
+  ctx.fillStyle = pat;
+  ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
 }
 
 function* allCells(n) { for (let i = 0; i < n; i++) yield i; }

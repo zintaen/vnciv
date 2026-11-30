@@ -10,7 +10,8 @@ import { decodeRoads } from "../../core/roads.js";
 import { hash01 } from "../../core/util.js";
 import { createPlaces } from "../../core/places.js";
 import { lonLatToMap, EARTH_KM } from "../../core/util.js";
-import { drawBaseField } from "../../render/art/base.js";
+import { baseField, blitField, drawGrain } from "../../render/art/base.js";
+import { shoreRegions } from "../../render/art/water.js";
 
 const MIN_RPX = 110; // hex radius css px (≈ 45 m per css px)
 const M_PER_UNIT = 200; // world.json: 1 map unit = 0.2 km
@@ -120,6 +121,24 @@ export function edgeFade(sc, x, y) {
   const [cx, cy, r0, r1] = sc.disc;
   return smoothstep((r1 - Math.hypot(x - cx, y - cy)) / (r1 - r0));
 }
+// A square's veil: the map's land surface over its box (base.js field, cut to the smoothed shore), painted once per
+// colour set into a small canvas (VEIL_PX across: ~5–10 m a pixel) and stretched; clipping the country's shore path
+// on every static render cost ~6 ms a square.
+const VEIL_PX = 512;
+function veilOf(sc, w, cols) {
+  if (sc.veil && sc.veilFor === cols) return sc.veil;
+  const F = baseField(w, cols);
+  if (!F) return null;
+  const b = sc.box, k = VEIL_PX / Math.max(b[2] - b[0], b[3] - b[1]);
+  const c = sc.veil ?? document.createElement("canvas");
+  c.width = Math.ceil((b[2] - b[0]) * k); c.height = Math.ceil((b[3] - b[1]) * k);
+  const g = c.getContext("2d");
+  g.setTransform(k, 0, 0, k, -b[0] * k, -b[1] * k);
+  g.clip(shoreRegions(w).land, "evenodd");
+  blitField(g, F, { x0: b[0], y0: b[1], x1: b[2], y1: b[3] });
+  sc.veil = c; sc.veilFor = cols;
+  return c;
+}
 // one scratch canvas for a square's veil and streets (allocated at street zoom only, grown as needed)
 let scratchCv = null;
 function scratch(w, h) {
@@ -190,9 +209,15 @@ export async function install(app) {
         if (cw <= 0 || ch <= 0) continue;
         const ctx = scratch(cw, ch);
         ctx.setTransform(m.a, m.b, m.c, m.d, m.e - cx0, m.f - cy0);
-        if (va > 0 && drawBaseField(ctx, w, vp, o.lens && w.rgb ? w.rgb : w.terrainColors)) { // the land surface itself, at va (no other colour than the map's)
-          ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalCompositeOperation = "destination-in";
-          ctx.fillStyle = `rgba(0,0,0,${va})`; ctx.fillRect(0, 0, cw, ch); ctx.restore();
+        const vc = va > 0 && veilOf(sc, w, o.lens && w.rgb ? w.rgb : w.terrainColors);
+        if (vc) { // the land surface itself (no other colour than the map's), at va, with the map's grain on its land
+          ctx.save();
+          ctx.globalAlpha = va;
+          ctx.imageSmoothingEnabled = true;
+          ctx.drawImage(vc, b[0], b[1], b[2] - b[0], b[3] - b[1]);
+          ctx.globalCompositeOperation = "source-atop";
+          drawGrain(ctx, vp, b[0], b[1], b[2], b[3]);
+          ctx.restore();
         }
         // streets here are at most a few px wide: butt caps and bevel joins look the same as round ones at that size
         // (a chain ends on the centre of the street it meets, which covers it) and rasterise far faster
@@ -276,7 +301,7 @@ export async function install(app) {
       const now = performance.now(), boot = Math.min(1, (now - (readyAt ||= now)) / 400);
       const A = sc.art.aff, s = cam.scale, k = Math.hypot(A[0], A[2]), rpx = Rpx(cam); // map units per metre
       for (const a of sim.agents) {
-        const sa = a.alpha * boot * showAt(rpx, a.id);
+        const sa = a.alpha * showAt(rpx, a.id);
         if (sa <= 0.02) continue;
         const x = A[0] * a.x + A[1] * a.y + A[4], y = A[2] * a.x + A[3] * a.y + A[5];
         if (x < v.x0 || x > v.x1 || y < v.y0 || y > v.y1) continue;
@@ -284,7 +309,7 @@ export async function install(app) {
         let dx = A[0] * c + A[1] * sn, dy = A[2] * c + A[3] * sn; // heading on the map (y down)
         const d = Math.hypot(dx, dy); dx /= d; dy /= d;
         const hl = Math.max(L * k, 2.2 / s) / 2, hw = Math.max(W * k, 1.1 / s) / 2, nx = -dy, ny = dx;
-        ctx.globalAlpha = sa * edgeFade(sc, x, y);
+        ctx.globalAlpha = sa * boot * edgeFade(sc, x, y);
         ctx.fillStyle = PAINT[a.group]?.[a.id % PAINT[a.group].length] || "#555";
         ctx.beginPath();
         ctx.moveTo(x + dx * hl + nx * hw, y + dy * hl + ny * hw); ctx.lineTo(x + dx * hl - nx * hw, y + dy * hl - ny * hw);

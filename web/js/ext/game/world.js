@@ -12,7 +12,7 @@ import {
 } from "../../vendor/three/three.module.js"; // named imports: the build keeps only what is used
 import { lodBands, lodFade, lodLevel } from "./look/lod.js";
 import { wear } from "./look/shade.js";
-import { buildings, polygons, ribbons, hex3, MAT, roadIndex, oldFabric, inside, heightGrid, zebras, zebraSpots } from "./geom.js";
+import { buildings, polygons, ribbons, hex3, MAT, roadIndex, oldFabric, inside, heightGrid, zebras, zebraSpots, markings, offsetRow, topOf } from "./geom.js";
 import { postChain } from "./post.js";
 import { createRain } from "./rain.js";
 import { deckLift, densify, hidden, footprint, LM_PREFETCH } from "./landmarks.js";
@@ -27,10 +27,12 @@ import { VSIZE, box, wheel, rider, vehicleGeo, CAR_PAINT, BIKE_PAINT, SHIRT, CON
 import { HAIR, shade, avatar, preview } from "./world/avatar.js";
 import { fitScene } from "./world/streets.js";
 import { furniture, frontProps, stalls as marketStalls, crowds, sidewalkWalkers, crossingWalkers, walkAt, separate, onZebra, boatPlan, scheduled, scheduledAt, vnMin, buffaloCrossings, stepCrosser, stepWalker, crossing, stepRound } from "./world/place.js";
-import { createSpace } from "../../core/space.js";
+import { createSpace, surfaceOf, PAVE, SIDEWALK, ROAD_W, lanesOn } from "../../core/space.js";
 import { free, turnTo, WALK_V } from "../../core/util.js";
 import { vnParts, now as clockNow } from "../../core/clock.js";
 export { avatar, preview } from "./world/avatar.js";
+/** m a kit model is lifted so its lowest point (kit.json min y: tyres squashed a few cm under 0) stands on the surface. */
+const kitDy = (name) => Math.max(0, -(kitInfo(name)?.min?.[1] ?? 0));
 
 
 
@@ -134,6 +136,21 @@ export async function buildWorld(C, opts) {
   const lift = deckLift((C.lmRows || []).filter((r) => kitInfo(r.asset)), kitInfo); // (kit.json: no need for the model itself)
   if (lift && C.roads) C.roads = densify(C.roads, lift);
   const ground = lift ? (x, y) => ground0(x, y) + lift(x, y) : ground0;
+  // C14: off the square's own ground (half + 580 m: the country layer comes up there) the ground and the buildings are
+  // the stream's (setFar: the country layer's terrain, the street tiles' buildings), for the player and the traffic
+  let far = null;
+  const groundAll = (x, y) => (far?.ground && (Math.abs(x) > half + 580 || Math.abs(y) > half + 580) ? far.ground(x, y) ?? ground(x, y) : ground(x, y));
+  // the one surface every foot and wheel stands on (core/space.js surfaceOf): the street ribbons as drawn below
+  // (carriageway, kerb, sidewalk band on ground(), so on a raised bridge deck too), a park's lawn, else the base
+  // plane (0.3 m under the ground: the paving is drawn over it); off the square the street tiles' own (detail/draw.js
+  // surface), else the country layer's ground. Players, locals, the rigged crowd, sim / planned / parked vehicles,
+  // animals and the street furniture all ask this (tools/validate_world.mjs "feet" checks it against the ribbons).
+  let lawn = null; // (the parks' and islands' polygons as drawn below: geom.js topOf)
+  const surfIn = surfaceOf(C.roads || [], ground, { width: (r) => r.w ?? ROAD_W[r[0]], drawn: (c) => c <= 5, off: (x, y) => { const h = lawn ? lawn(x, y) : -Infinity; return h > -Infinity ? h - ground(x, y) : -0.3; } });
+  const surface = (x, y) => {
+    if (far && (Math.abs(x) > half || Math.abs(y) > half)) { const s = far.surface?.(x, y); if (s != null) return s; if (Math.abs(x) > half + 580 || Math.abs(y) > half + 580) return far.ground?.(x, y) ?? surfIn(x, y); }
+    return surfIn(x, y);
+  };
   const gpu = opts.gpu || null; // ?gpu=webgpu: three.js WebGPURenderer (gpu.js), else WebGL 2
   // G5d: a session keeps one WebGL renderer across scenes (opts.renderer): a new scene never re-creates the context
   const shared = !gpu && opts.renderer || null;
@@ -184,23 +201,24 @@ export async function buildWorld(C, opts) {
   const texUse = []; // [material, texture name, normal too] — filled in when the KTX2 files arrive
   const add = (g, m, recv = true) => { const x = new Mesh(g, m); x.receiveShadow = recv; scene.add(x); return x; };
   if (C.parks?.length) {
-    const pg = geo(polygons(C.parks, PARK, 0.05, ground)), col = pg.attributes.color, r0 = rng(5);
+    const pb = polygons(C.parks, PARK, 0.05, ground); lawn = topOf([pb]);
+    const pg = geo(pb), col = pg.attributes.color, r0 = rng(5);
     for (let i = 0; i < col.count; i++) { const k = 0.9 + r0() * 0.18; col.setXYZ(i, col.getX(i) * k, col.getY(i) * k, col.getZ(i) * k); }
     texUse.push([add(pg, flat(-1, {}, 0.45)).material, "grass", 1]);
   }
   if (C.water?.length) add(geo(polygons(C.water, WATER, 0.12, ground0)), Object.assign(wmat, { side: DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }), false);
-  if (C.land?.length) add(geo(polygons(C.land, GROUND, 0.16, ground0)), flat(-3));
+  if (C.land?.length) { const lb = polygons(C.land, GROUND, 0.16, ground0), lt = topOf([lb]), pt = lawn; lawn = (x, y) => Math.max(lt(x, y), pt ? pt(x, y) : -Infinity); add(geo(lb), flat(-3)); }
   if (C.reefs?.length) add(geo(polygons(C.reefs, "#8fd3c8", 0.14, ground0)), flat(-3, { transparent: true, opacity: 0.6 }), false);
   const riverRows = (C.rivers || []).filter((r) => r[0] > 0);
   if (riverRows.length) add(geo(ribbons(riverRows.map((r) => [Math.min(r[0], 400), ...r.slice(1)]), (w) => ({ w, c: WATER, lift: 0.11 }), ground0)), wmat, false);
   // streets: sidewalk band, kerb line, carriageway, markings (each a merged ribbon; later ones drawn on top)
   if (C.roads?.length) {
     const st = (c, row, f) => (ROAD[c] ? f({ ...ROAD[c], w: row.w ?? ROAD[c].w }, c) : null); // (row.w: the fitted width)
-    texUse.push([add(geo(ribbons(C.roads, (c, row) => st(c, row, (s) => (c >= 5 ? null : { w: s.w + (c <= 1 ? 7 : 4.5), c: WALK, lift: 0.14 })), ground)), flat(-2, {}, 0.6)).material, "paving", 1]);
-    add(geo(ribbons(C.roads, (c, row) => st(c, row, (s) => (c >= 5 ? null : { w: s.w + 0.7, c: KERB, lift: 0.16 })), ground)), flat(-3, {}, 0.45));
-    texUse.push([add(geo(ribbons(C.roads, (c, row) => st(c, row, (s) => ({ ...s, lift: 0.2 + (5 - c) * 0.004 })), ground)), flat(-4, {}, 0.45)).material, "asphalt", 1]);
+    texUse.push([add(geo(ribbons(C.roads, (c, row) => st(c, row, (s) => (c >= 5 ? null : { w: s.w + SIDEWALK(c), c: WALK, lift: PAVE.walk })), ground)), flat(-2, {}, 0.6)).material, "paving", 1]);
+    add(geo(ribbons(C.roads, (c, row) => st(c, row, (s) => (c >= 5 ? null : { w: s.w + 0.7, c: KERB, lift: PAVE.kerb })), ground)), flat(-3, {}, 0.45));
+    texUse.push([add(geo(ribbons(C.roads, (c, row) => st(c, row, (s) => ({ ...s, lift: PAVE.road(c) })), ground)), flat(-4, {}, 0.45)).material, "asphalt", 1]);
     add(geo(zebras(C.lines, zebraW, ground)), flat(-6)); // (on the scene rows: their junctions, at the row's narrowest fitted width)
-    add(geo(dashes(C.roads.filter((r) => r[0] <= 3), (c) => (c <= 1 ? { w: 0.25, c: "#f3d36b", dash: 4, gap: 0 } : { w: 0.18, c: "#f1efe6", dash: 3, gap: 4 }), ground)), flat(-6));
+    add(geo(markings(C.roads, (row) => lanesOn(C.edges?.get(row.src), row[0], row.w ?? ROAD_W[row[0]]), ground)), flat(-6)); // (lanes and one-way from the world core)
   }
   // a tier-A rail bridge model's deck (GLB extras "rail": [h, x0, y0, x1, y1…] from the row's x, y): rails and trains ride
   // on it, easing down to the ground over 40 m past its ends (Long Biên: the track leaves the deck at the station)
@@ -686,7 +704,7 @@ export async function buildWorld(C, opts) {
     if (flatTop && hk(o.k, 120) % 100 < 65) { const [tx, tz] = R((hk(o.k, 121) % 2 ? 1 : -1) * o.w * 0.24, o.d * 0.12); kput(hk(o.k, 122) % 2 ? "water_tank_v" : "water_tank_h", tx, top + 0.05, tz, o.yaw, 1, 1, 1); }
     if (o.roof !== "ngoi" && hk(o.k, 123) % 100 < 30) { const [tx, tz] = R((hk(o.k, 121) % 2 ? -1 : 1) * o.w * 0.28, -o.d * 0.3); kput(hk(o.k, 124) % 3 ? "antenna_tv" : "antenna_dish", tx, top + (o.roof === "ton" ? 2.85 : 0.05), tz, o.yaw, 1, 1, 1); }
     // on the sidewalk in front of the shop (never on a carriageway, in water or in a building: world/place.js)
-    for (const [name, x, y, yaw, pa, pb] of frontProps(o, sp, hk, { POTC, SIGNC, STOOLC })) kput(name, x, ground(x, y), -y, yaw, 1, 1, 1, pa, pb);
+    for (const [name, x, y, yaw, pa, pb] of frontProps(o, sp, hk, { POTC, SIGNC, STOOLC })) kput(name, x, surface(x, y) + kitDy(name), -y, yaw, 1, 1, 1, pa, pb);
   }
   function relay(x, y) {
     if (kitAt && Math.hypot(x - kitAt[0], y - kitAt[1]) < (phone ? 25 : 40)) return;
@@ -708,11 +726,12 @@ export async function buildWorld(C, opts) {
     const kitPole = getAsset("pole_transformer") ? poles.map((p, i) => [(p[0] - x) ** 2 + (p[1] - y) ** 2, i]).filter((d) => d[0] < POLE_R * POLE_R).sort((a, b) => a[0] - b[0]).slice(0, POLE_CAP) : [];
     const isKit = new Set(kitPole.map((d) => d[1]));
     poles.forEach(([px, py, hd], i) => {
-      if (isKit.has(i)) { kput("pole_transformer", px, ground(px, py), -py, hd - Math.PI / 2, 1, 1, 1); return; }
+      if (isKit.has(i)) { kput("pole_transformer", px, surface(px, py), -py, hd - Math.PI / 2, 1, 1, 1); return; }
       if (Math.hypot(px - x, py - y) > FAR_R) return;
-      tmpM.compose(tmpP.set(px, ground(px, py), -py), tmpQ.setFromAxisAngle(UP, hd - Math.PI / 2), tmpS.set(1, 1, 1)); poleFar.setMatrixAt(np++, tmpM);
+      tmpM.compose(tmpP.set(px, surface(px, py), -py), tmpQ.setFromAxisAngle(UP, hd - Math.PI / 2), tmpS.set(1, 1, 1)); poleFar.setMatrixAt(np++, tmpM);
     });
     farFill(x, y);
+    signs?.relay(x, y, kput);
     if (poleFar) { poleFar.count = np; poleFar.instanceMatrix.needsUpdate = true; poleFar.computeBoundingSphere(); }
     const mods = [...kits.values()].reduce((s, o) => s + o.buf.length / 9, 0);
     kflush();
@@ -919,6 +938,7 @@ export async function buildWorld(C, opts) {
     [new SphereGeometry(0.035, 6, 5), "#241c18", M(0.09, 1.22, 0.23)], [new SphereGeometry(0.035, 6, 5), "#241c18", M(-0.09, 1.22, 0.23)],
   ]);
   // far: the procedural figures (every fourth with a nón lá); near: the kit's walkers by kind (nón lá, áo dài, áo bà ba…)
+  const WALKER_FOOT = 0.05; // m: the procedural figure's soles above its origin (the legs' boxes)
   const body = pool(walkerGeo, tinted(), crowd.length), hats = pool(new ConeGeometry(0.46, 0.28, 14), new MeshLambertMaterial({ color: "#e9d8a6" }), crowd.length);
   const WK = ["walker_base", "walker_nonla", "walker_office", "walker_aodai", "walker_base", "walker_school", "walker_aobaba", "walker_nonla", "walker_elderly", "walker_hivis"];
   const wpool = new Map(); // (kitLife())
@@ -973,6 +993,11 @@ export async function buildWorld(C, opts) {
     return out;
   }
   let lastView = null, lastAT = null, nowT = 0;
+  // street-name plates at the corners and QCVN 41 sign posts (world/signs.js, a lazy chunk; the world core's road file),
+  // near the player: in once the module is (relay() then puts them in the kit)
+  let signs = null;
+  const reSign = () => { kitAt = null; if (lastView && !disposed) view(...lastView, true); };
+  if (C.coreRoads && !occ) import("./world/signs.js").then((m) => { if (disposed) return; signs = m.createSigns(C.coreRoads, sp, surface, scene, phone, reSign); reSign(); }).catch((e) => console.warn("game: no street signs", e));
   /** A vehicle within 20 m of (x, y): the shared sim's near the player, or the f(t) ones (a buffalo waits for it). */
   const carNear = (x, y, R = 20) => {
     if (ext?.agents.some((a) => Math.abs(a.x - x) < R && Math.abs(a.y - y) < R)) return true;
@@ -983,7 +1008,7 @@ export async function buildWorld(C, opts) {
    * them in where they belong; until then the procedural shapes stand in. Safe to call again. */
   function kitLife() {
     if (disposed) return;
-    for (const k of vmesh) if (!k.near) { const a = getAsset(`veh_${k.id}`); if (a) k.near = pool(a.geometry, a.material, Math.min(k.list.length, phone ? 18 : 64)); }
+    for (const k of vmesh) if (!k.near) { const a = getAsset(`veh_${k.id}`); if (a) { k.near = pool(a.geometry, a.material, Math.min(k.list.length, phone ? 18 : 64)); k.dy = kitDy(`veh_${k.id}`); } }
     for (const n of WK) if (!wpool.has(n)) { const a = getAsset(n); if (a) wpool.set(n, pool(a.geometry, a.material, phone ? 10 : 32)); }
     for (const tt of treeTiles) {
       const tn = tt.model || TREEK[tt.k]; // (divlife: a regional tree of the catalog for this tile, setLifeKinds)
@@ -1013,7 +1038,7 @@ export async function buildWorld(C, opts) {
   const tpools = new Map(); // VEH index → {far, near}
   const tpool = (k) => {
     let p = tpools.get(k);
-    if (!p) { const id = VEH[k].id, a = getAsset(`veh_${id}`); p = { far: pool(vehicleGeo(id), vmat, phone ? 60 : 160), near: a ? pool(a.geometry, a.material, phone ? 24 : 60) : null }; tpools.set(k, p); }
+    if (!p) { const id = VEH[k].id, a = getAsset(`veh_${id}`); p = { far: pool(vehicleGeo(id), vmat, phone ? 60 : 160), near: a ? pool(a.geometry, a.material, phone ? 24 : 60) : null, dy: kitDy(`veh_${id}`) }; tpools.set(k, p); }
     return p;
   };
   const tpaint = (a) => agentPaint(a.kind, a.id).map(hex3); // (street/mix.js: the 2.5D map layer paints the same agent alike)
@@ -1033,8 +1058,9 @@ export async function buildWorld(C, opts) {
         let sc = 1;
         if (R) { const d = Math.hypot(out3[0] - pl[0], out3[1] - pl[1]); if (d < R) return; sc = Math.min(1, (d - R) / (R * 0.2)); }
         tmpQ.setFromAxisAngle(UP, out3[2] + Math.PI / 2); // path heading (x east, y north) → yaw of a +z-facing model
-        tmpM.compose(tmpP.set(out3[0], ground(out3[0], out3[1]) + 0.2, -out3[1]), tmpQ, tmpS.set(sc, sc, sc));
-        (k.near?.ok() && near(out3[0], out3[1], NEAR_V) ? k.near : k.far).put(tmpM, k.paints[i]);
+        const use = k.near?.ok() && near(out3[0], out3[1], NEAR_V) ? k.near : k.far;
+        tmpM.compose(tmpP.set(out3[0], surface(out3[0], out3[1]) + (use === k.near ? k.dy : 0) * sc, -out3[1]), tmpQ, tmpS.set(sc, sc, sc));
+        use.put(tmpM, k.paints[i]);
       });
       k.far.done(); k.near?.done();
     }
@@ -1044,8 +1070,8 @@ export async function buildWorld(C, opts) {
         const p = tpool(a.kind), f = a.alpha < 1 ? a.alpha * a.alpha * (3 - 2 * a.alpha) : 1;
         if (f <= 0.01) continue;
         tmpQ.setFromAxisAngle(UP, a.h + Math.PI / 2);
-        tmpM.compose(tmpP.set(a.x, ground(a.x, a.y) + 0.2 - (1 - f) * 0.6, -a.y), tmpQ, tmpS.set(f, f, f));
         const use = p.near?.ok() && near(a.x, a.y, NEAR_V) ? p.near : p.far;
+        tmpM.compose(tmpP.set(a.x, surface(a.x, a.y) + (use === p.near ? p.dy : 0) * f - (1 - f) * 0.6, -a.y), tmpQ, tmpS.set(f, f, f));
         if (use.ok()) use.put(tmpM, tpaint(a));
       }
       for (const p of tpools.values()) { p.far.done(); p.near?.done(); }
@@ -1074,13 +1100,13 @@ export async function buildWorld(C, opts) {
       let sc = 1;
       if (cutR) { const d = Math.hypot(out3[0] - pl[0], out3[1] - pl[1]); if (d < cutR * 0.9) return; sc = Math.min(1, (d - cutR * 0.9) / (cutR * 0.1)); }
       // (a step bob only while walking, two a stride: its cadence follows the walker's own speed, as a clip would)
-      const g = ground(out3[0], out3[1]), bob = WV[i] > 0.1 ? Math.abs(Math.sin((t * WV[i] * Math.PI) / WALK_V + o.ph)) * 0.06 : 0;
+      const g = surface(out3[0], out3[1]), bob = WV[i] > 0.1 ? Math.abs(Math.sin((t * WV[i] * Math.PI) / WALK_V + o.ph)) * 0.06 : 0;
       tmpQ.setFromAxisAngle(UP, out3[2] + Math.PI / 2);
-      tmpM.compose(tmpP.set(out3[0], g + 0.2 + bob, -out3[1]), tmpQ, tmpS.set(sc, sc, sc));
-      const kp = wpool.get(WK[i % WK.length]);
-      if (kp?.ok() && near(out3[0], out3[1], NEAR_W)) { kp.put(tmpM, wpaint[i]); return; }
+      const kp = wpool.get(WK[i % WK.length]), kit = kp?.ok() && near(out3[0], out3[1], NEAR_W);
+      tmpM.compose(tmpP.set(out3[0], g + bob - (kit ? 0 : WALKER_FOOT) * sc, -out3[1]), tmpQ, tmpS.set(sc, sc, sc)); // (the kit's soles are at 0, the procedural legs end WALKER_FOOT up)
+      if (kit) { kp.put(tmpM, wpaint[i]); return; }
       body.put(tmpM, wpaint[i]);
-      if (i % 4 === 1) { tmpM.compose(tmpP.set(out3[0], g + 1.62 + bob, -out3[1]), tmpQ, tmpS); hats.put(tmpM); }
+      if (i % 4 === 1) { tmpM.compose(tmpP.set(out3[0], g + bob + (1.42 - WALKER_FOOT) * sc, -out3[1]), tmpQ, tmpS); hats.put(tmpM); }
     });
     body.done(); hats.done(); for (const p of wpool.values()) p.done();
     if (animals.length) {
@@ -1098,7 +1124,7 @@ export async function buildWorld(C, opts) {
         const peck = !still ? 0 : o.slot === "chicken" ? Math.max(0, Math.sin(t * 3 + o.ph)) * 0.35 : o.slot === "buffalo" ? 0.12 + 0.05 * Math.sin(t * 0.5 + o.ph) : 0;
         const ps = (o.pose ||= [0, 0, 0, 0]); ps[0] = out3[0]; ps[1] = out3[1]; ps[2] = o.hs; ps[3] = out3[3];
         tmpQ.setFromEuler(aE.set(peck, o.hs + Math.PI / 2, 0));
-        tmpM.compose(tmpP.set(out3[0], (o.slot === "duck" ? ground0 : ground)(out3[0], out3[1]) + (o.slot === "duck" ? 0.08 : 0.16), -out3[1]), tmpQ, tmpS.set(1, 1, 1));
+        tmpM.compose(tmpP.set(out3[0], o.slot === "duck" ? ground0(out3[0], out3[1]) + 0.08 : surface(out3[0], out3[1]) + kitDy(o.kind), -out3[1]), tmpQ, tmpS.set(1, 1, 1)); // (a duck floats on the water)
         ap.put(tmpM);
       }
       for (const p of apool.values()) p.done();
@@ -1354,9 +1380,10 @@ export async function buildWorld(C, opts) {
     }
   }
   function resize(w, h) { renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); chain?.setSize(w, h); }
-  const stats = { msKept: C.buildings_ms.length, bakeMs: Math.round(bakeMs), aoMs: Math.round(aoMs), buildings: bgeo.n, styles: bgeo.styles, vehicles: vehicles.length, boats: boats.length, trains: trains.length, walkers: crowd.length, trees: treeAt.reduce((s, a) => s + a.length, 0), poles: poles.length, lamps: lamps.length, kitHouses: kitHouses.length, kit: kitStats, buildMs: Math.round(performance.now() - t0) };
+  const stats = { msKept: C.buildings_ms.length, bakeMs: Math.round(bakeMs), aoMs: Math.round(aoMs), buildings: bgeo.n, styles: bgeo.styles, vehicles: vehicles.length, boats: boats.length, trains: trains.length, walkers: crowd.length, trees: treeAt.reduce((s, a) => s + a.length, 0), poles: poles.length, lamps: lamps.length, kitHouses: kitHouses.length, kit: kitStats, get signs() { return signs?.stats || null; }, buildMs: Math.round(performance.now() - t0) };
   function dispose(keepRenderer = false) { // (G5d: keepRenderer = the session moves the renderer to the next scene)
     disposed = true;
+    signs?.dispose();
     rain?.dispose(); rain = null;
     chain?.dispose(); envRT?.dispose(); pmrem?.dispose();
     // (shadow: the sun's shadow map, a render target per scene; skeleton: a bone texture per rigged figure)
@@ -1371,37 +1398,12 @@ export async function buildWorld(C, opts) {
     scene.clear(); // (nothing kept alive through a stale reference to the scene)
   }
   // the player's collision: buildings, and water away from a street (a bridge's deck stays walkable)
-  const walk = { ...block, hit: (x, y, r) => block.hit(x, y, r) || (wet(x, y) && roadD(x, y) > 9) };
+  const walk = { ...block, hit: (x, y, r) => block.hit(x, y, r) || (wet(x, y) && roadD(x, y) > 9) || (!!far?.hit && (Math.abs(x) > half || Math.abs(y) > half) && far.hit(x, y, r)) };
   // the look (look/shade.js) reads these: the two lights, this hour's sky environment, the post chain
   const look = { sun, hemi, env: () => envRT?.texture || null, chain: () => chain, facadeMats };
-  return { space: sp, setLifeKinds, setObstacles: (list) => { obstacles = list || []; }, look, setLodTier, base, follow, setTraffic, setSignals: (f) => { pedSig = f; }, crossers, cutCrowd: (r) => { cutR = r; }, scene, camera, renderer, tick, view, ground, items, walkers, setDay, setWeather, dispose, stats, along, block: walk, start, draw, resize, setPost, post: () => !!chain, ready, inited, gpu: !!gpu, countryReady, kitLife, late: () => openGate(), uploadAll, kitHouses, kitBlocks, life: () => ({ vehicles, crowd, animals }) };
+  return { space: sp, setLifeKinds, setObstacles: (list) => { obstacles = list || []; }, look, setLodTier, base, follow, setTraffic, setSignals: (f) => { pedSig = f; }, crossers, cutCrowd: (r) => { cutR = r; }, setFar: (f) => { far = f; }, scene, camera, renderer, tick, view, ground: groundAll, surface, items, walkers, setDay, setWeather, dispose, stats, along, block: walk, start, draw, resize, setPost, post: () => !!chain, ready, inited, gpu: !!gpu, countryReady, kitLife, late: () => openGate(), uploadAll, kitHouses, kitBlocks, life: () => ({ vehicles, crowd, animals }) };
 }
 
-/** A copy of a line row [cls, x0, y0, …] shifted o metres to its left (rails either side of a track). */
-function offsetRow(row, o) {
-  const out = [row[0]];
-  for (let i = 1; i + 1 < row.length; i += 2) {
-    const a = i > 1 ? i - 2 : i, b = i + 2 < row.length ? i + 2 : i;
-    const dx = row[b] - row[a], dy = row[b + 1] - row[a + 1], L = Math.hypot(dx, dy) || 1;
-    out.push(row[i] - (dy / L) * o, row[i + 1] + (dx / L) * o);
-  }
-  return out;
-}
-/** Dashed centre lines along rows [cls, x0, y0, …]: style(cls) → {w, c, dash, gap (0 = solid)}. */
-export function dashes(rows, style, ground = () => 0) {
-  const out = [];
-  for (const row of rows) {
-    const s = style(row[0]);
-    if (!s) continue;
-    const p = pathOf(row, 1);
-    if (!s.gap) { out.push([row[0], ...row.slice(1)]); continue; }
-    for (let d = 2; d + s.dash < p.len; d += s.dash + s.gap) {
-      const a = along(p, d, [0, 0, 0]), b = along(p, d + s.dash, [0, 0, 0]);
-      out.push([row[0], a[0], a[1], b[0], b[1]]);
-    }
-  }
-  return ribbons(out, (c) => ({ ...style(c), lift: 0.24 }), ground);
-}
 
 
 /** A country.js tile's mesh in three space (x east, y up, z south), heights less `base`; inside ±edge (the scene's own

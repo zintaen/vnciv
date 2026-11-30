@@ -138,6 +138,7 @@ export const travel = {
       xyz = await Promise.race([CO.drapePath(Array.from(leg.path), { mode: "road", origin: C.map }).catch(() => null), new Promise((r) => setTimeout(() => r(null), 6000))]);
     } catch { /* no draped road: the stream's heights */ } finally { this.arriving = false; }
     if (!current(this) || this.C !== C || !this.live.car) return;
+    if (xyz) { const F = L.frameOf(C); for (let i = 0; i + 2 < xyz.length; i += 3) [xyz[i], xyz[i + 1]] = F.toL(xyz[i], xyz[i + 1]); } // (C14: in the scene's frame, as toLocal puts the vehicle)
     const road = xyz && this.SM.roadMesh(xyz, this.world.base);
     if (road) this.world.scene.add(road);
     this.cruise = { o, c: CR.createCruise({ legs: [leg], km: o.leg.km }, { group: VKINDS[car.st.kind].group, ff: true }), km: o.leg.km, xyz, k: 0, road, base: this.world.base };
@@ -147,7 +148,7 @@ export const travel = {
   /** One cruise step: the vehicle on the leg (local metres of this scene's frame) → the ground height under it. */
   cruiseStep(dt) {
     const cr = this.cruise, st = cr.c.step(dt), [X, Y] = L.toLocal(this.C, st.x, st.y), h = this.C.half_m;
-    let g = Math.abs(X) < h && Math.abs(Y) < h ? this.world.ground(X, Y) : null;
+    let g = Math.abs(X) < h && Math.abs(Y) < h ? this.world.surface(X, Y) : null;
     if (g == null && cr.xyz) { // on the draped road: the nearest of its points ahead (a pointer that only moves on)
       const P = cr.xyz, d = (k) => (P[3 * k] - X) ** 2 + (P[3 * k + 1] - Y) ** 2;
       while (3 * cr.k + 5 < P.length && d(cr.k + 1) <= d(cr.k)) cr.k++;

@@ -3,6 +3,7 @@
 import { ShapeUtils, Vector2 } from "../../vendor/three/three.core.js";
 import { heightOf, ringArea, heightAt, obb, styleOf, pathOf, along, lookKey, lookStyle, lookRoof } from "./logic.js";
 import { free } from "../../core/util.js";
+import { ROAD_W, PAVE } from "../../core/space.js";
 
 export const hex3 = (h) => [parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255];
 // G1 "sa bàn tí hon": warm paints for nhà ống fronts (lime washes, pastel paints), plaster for sides, concrete and glass
@@ -495,3 +496,62 @@ export function zebraSpots(roads, width) {
   return out;
 }
 export { heightAt };
+
+/** A copy of a line row [cls, x0, y0, …] shifted o metres to its left (rails either side of a track). */
+export function offsetRow(row, o) {
+  const out = [row[0]];
+  for (let i = 1; i + 1 < row.length; i += 2) {
+    const a = i > 1 ? i - 2 : i, b = i + 2 < row.length ? i + 2 : i;
+    const dx = row[b] - row[a], dy = row[b + 1] - row[a + 1], L = Math.hypot(dx, dy) || 1;
+    out.push(row[i] - (dy / L) * o, row[i + 1] + (dx / L) * o);
+  }
+  return out;
+}
+/** Lane markings on the fitted pieces [cls, x0, y0, …] (w: drawn width) of classes 0–3 at least 5 m wide (residential
+ *  streets and lanes go unmarked), after QCVN 41:2019 (illustrative): a two-way street's centre line yellow, dashed
+ *  (vạch 1.1) or solid on classes 0–1 (1.2), white dashed lines between lanes of one direction (2.1); a one-way street
+ *  only the white lines. lanes(row) → [forward, backward] (core/space.js lanesOn: driving on the right, the backward
+ *  lanes on the row's left). */
+export function markings(rows, lanes, ground = () => 0) {
+  const out = [], YEL = 0, WHITE = 1;
+  for (const row of rows) {
+    const c = row[0], w = row.w ?? ROAD_W[c];
+    if (c > 3 || w < 5) continue;
+    const [f, b] = lanes(row), n = f + b;
+    for (let k = 1; k < n; k++) {
+      const o = w / 2 - (k * w) / n, centre = b > 0 && f > 0 && k === b, line = o ? offsetRow(row, o) : row; // (o: to the row's left)
+      const solid = centre && c <= 1, dash = 3, gap = centre ? 3 : 4, kind = centre ? YEL : WHITE;
+      if (solid) { out.push([kind, ...line.slice(1)]); continue; }
+      const p = pathOf(line, 1);
+      for (let d = 2; d + dash < p.len; d += dash + gap) { const a = along(p, d, [0, 0, 0]), e = along(p, d + dash, [0, 0, 0]); out.push([kind, a[0], a[1], e[0], e[1]]); }
+    }
+  }
+  return ribbons(out, (k) => (k === YEL ? { w: 0.18, c: "#f3d36b", lift: PAVE.mark } : { w: 0.14, c: "#f1efe6", lift: PAVE.mark }), ground);
+}
+
+/** The top of drawn geometry: bufs [{position, index}] as ribbons() / polygons() give (three.js space: x, height, −y)
+ *  → (x, y) → the highest triangle's height over map point (x, y), else −Infinity (a grid of `cell` m, built once). */
+export function topOf(bufs, cell = 8) {
+  const tris = [], grid = new Map(), key = (i, j) => i * 100003 + j;
+  for (const b of bufs) {
+    const P = b.position, I = b.index;
+    for (let t = 0; t + 2 < I.length; t += 3) {
+      const k = tris.length, q = [I[t], I[t + 1], I[t + 2]].flatMap((i) => [P[3 * i], P[3 * i + 1], -P[3 * i + 2]]); // (x, height, y)
+      tris.push(q);
+      const x0 = Math.min(q[0], q[3], q[6]), x1 = Math.max(q[0], q[3], q[6]), y0 = Math.min(q[2], q[5], q[8]), y1 = Math.max(q[2], q[5], q[8]);
+      for (let a = Math.floor(x0 / cell); a <= Math.floor(x1 / cell); a++) for (let c = Math.floor(y0 / cell); c <= Math.floor(y1 / cell); c++) (grid.get(key(a, c)) || grid.set(key(a, c), []).get(key(a, c))).push(k);
+    }
+  }
+  return (x, y) => {
+    let best = -Infinity;
+    for (const k of grid.get(key(Math.floor(x / cell), Math.floor(y / cell))) || []) {
+      const [ax, ah, ay, bx, bh, by, cx, ch, cy] = tris[k], d = (by - cy) * (ax - cx) + (cx - bx) * (ay - cy);
+      if (Math.abs(d) < 1e-12) continue;
+      const l1 = ((by - cy) * (x - cx) + (cx - bx) * (y - cy)) / d, l2 = ((cy - ay) * (x - cx) + (ax - cx) * (y - cy)) / d, l3 = 1 - l1 - l2;
+      if (l1 < -1e-9 || l2 < -1e-9 || l3 < -1e-9) continue;
+      const h = l1 * ah + l2 * bh + l3 * ch;
+      if (h > best) best = h;
+    }
+    return best;
+  };
+}

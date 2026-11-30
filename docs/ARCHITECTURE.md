@@ -33,7 +33,7 @@ web/js/core/              world core: roads, sim, clock, places, util (in branch
 | Freshness | `.github/workflows/freshness.yml` (weekly) | Opens an issue per newer source; see DATA_REFRESH |
 | Atlas shell | `web/js/main.js`, `app/api.js` (extension API), `app/layout.js`, `app/motion.js` | One layout manager places every floating overlay; one motion loop |
 | Atlas features | `web/js/ext/*` | Lazy-load their data on first need |
-| Role-play client | `web/js/ext/game/` (`mode.js`, `world.js`, `stream.js`, `drive/`, `npc/`, `journal.js`, …), `web/assets/game/` (Blender kit, gzip GLB) | 65 scenes (34 province centres, 29 former seats, Hoàng Sa, Trường Sa) + a country layer, streamed |
+| Role-play client | `web/js/ext/game/` (`mode.js`, `world.js`, `stream.js`, `drive/`, `npc/`, `journal.js`, …), `web/assets/game/` (Blender kit, gzip GLB) | 65 scenes (34 province centres, 29 former seats, Hoàng Sa, Trường Sa) + a country layer and street tiles (C14, `detail/`), streamed |
 | Backend | `worker/` (Durable Objects for presence rooms/parties, D1 for accounts/progress), `wrangler.jsonc`, `worker/migrations/` | Same origin on atlasvn.online; GitHub Pages is a static fallback (game shows "only on atlasvn.online") |
 | Build + deploy | `.github/workflows/pages.yml`: test → build (`tools/build.py`, smoke test) → deploy (Cloudflare + Pages) | Tests and i18n checks gate the deploy |
 

@@ -6,11 +6,11 @@ import { allowed } from "../web/js/core/roads.js";
 import { createWorldSim, WINDOW, DT } from "../web/js/core/sim.js";
 import { walkerAt, vehicleAt, planVehicles, roadEnds } from "../web/js/ext/game/logic.js";
 import { crowds, sidewalkWalkers, crossingWalkers, walkAt, separate, onZebra, boatPlan, scheduled, scheduledAt, stepWalker, crossing, pedSignals } from "../web/js/ext/game/world/place.js";
-import { zebraSpots } from "../web/js/ext/game/geom.js";
+import { zebraSpots, ribbons, polygons, topOf } from "../web/js/ext/game/geom.js";
 import { readFileSync } from "node:fs";
 import { createSpace } from "../web/js/core/space.js";
 const TRANSIT = JSON.parse(readFileSync(new URL("../web/data/transit.json", import.meta.url))), TRAVEL = JSON.parse(readFileSync(new URL("../web/data/game/travel.json", import.meta.url)));
-import { widthOf, ROAD_W } from "../web/js/core/space.js";
+import { widthOf, ROAD_W, surfaceOf, polyGrid, PAVE, SIDEWALK } from "../web/js/core/space.js";
 import { rng } from "../web/js/core/util.js";
 import { planParked } from "../web/js/ext/game/drive/vehicle.js";
 import { boxesOverlap, stopLine } from "../web/js/core/traffic.js";
@@ -37,13 +37,13 @@ export function overlaps(items, tol = 0.15) {
 }
 
 /** Where agents are born: sim vehicles, walkers, animals, boats, parked vehicles (counts + worst cases). */
-export async function spawnChecks(C, core, rows, sp, kit) {
+export async function spawnChecks(C, core, rows, sp, kit, feet = () => {}) {
   const counts = { vehicles: 0, vInBuilding: 0, vInWater: 0, walkers: 0, wOnRoad: 0, wInBuilding: 0, wInWater: 0, boats: 0, boatDry: 0, parked: 0, pInBuilding: 0 }, worst = [];
   const g = graphOf(C, core), ws = createWorldSim(g, { scene: C.id });
   const over = new Set((core?.edges || []).filter((e) => e.flags & 24).map((e) => e.osm)); // (bridges, tunnels: 8 | 16)
   ws.advance(T0);
   for (const a of ws.agents) {
-    counts.vehicles++;
+    counts.vehicles++; feet("vehicle", a.x, a.y);
     const e = ws.sim.agents.find((q) => q.id === a.id % 1e5)?.e;
     if (sp.hit(a.x, a.y, WID[a.group] / 2)) { counts.vInBuilding++; worst.push({ what: "vehicle", why: "building", x: Math.round(a.x), y: Math.round(a.y) }); }
     if (!e?.layer && !over.has(e?.osm) && sp.wet(a.x, a.y)) { counts.vInWater++; worst.push({ what: "vehicle", why: "water", x: Math.round(a.x), y: Math.round(a.y) }); }
@@ -66,7 +66,7 @@ export async function spawnChecks(C, core, rows, sp, kit) {
     separate(P, onFoot);
     for (let i = 0; i < crowd.length; i++) {
       const x = P[2 * i], y = P[2 * i + 1];
-      counts.walkers++;
+      counts.walkers++; if (!(i % 7)) feet("walker", x, y);
       if (sp.clear(x, y) < 0.25 && !onZebra(spots, x, y)) { counts.wOnRoad++; worst.push({ what: "walker", why: "road", x: Math.round(x), y: Math.round(y) }); }
       if (sp.hit(x, y, 0.25)) { counts.wInBuilding++; worst.push({ what: "walker", why: "building", x: Math.round(x), y: Math.round(y) }); }
       if (sp.wet(x, y)) { counts.wInWater++; worst.push({ what: "walker", why: "water", x: Math.round(x), y: Math.round(y) }); }
@@ -99,11 +99,11 @@ export async function spawnChecks(C, core, rows, sp, kit) {
   // the illustrative f(t) vehicles far from the player (logic.js planVehicles on the fitted scene's drive rows)
   counts.ftVehicles = 0; counts.ftInBuilding = 0;
   for (const v of planVehicles(C.drive || C.roads || [], 11, 420, 1, roadEnds(C.drive || C.roads || []))) for (let t = 0; t < 120; t += 10) {
-    vehicleAt(v, t, o3); counts.ftVehicles++;
+    vehicleAt(v, t, o3); counts.ftVehicles++; feet("ftVehicle", o3[0], o3[1]);
     if (sp.hit(o3[0], o3[1], 0.9)) { counts.ftInBuilding++; worst.push({ what: "ftVehicle", why: "building", x: Math.round(o3[0]), y: Math.round(o3[1]) }); }
   }
   for (const p of planParked(g, 5, { cap: 400, ok: (x, y) => !sp.hit(x, y, 1.2) })) {
-    counts.parked++;
+    counts.parked++; feet("parked", p.x, p.y);
     if (sp.hit(p.x, p.y, 0.5)) { counts.pInBuilding++; worst.push({ what: "parked", why: "building", x: Math.round(p.x), y: Math.round(p.y) }); }
   }
   return { spawn: { counts, worst: worst.slice(0, 8) } };
@@ -149,4 +149,31 @@ export function simChecks(C, core, rows, sp, args) {
   for (const a of ws.sim.agents) if ((still.get(a.id) || 0) >= 60) { counts.stuck++; if (worst.length < 60) worst.push({ what: "stuck", x: Math.round(a.x), y: Math.round(a.y) }); }
   counts.msPerStep = +((performance.now() - t1) / (mins * 60 / DT)).toFixed(2);
   return { sim: { counts, worst: worst.slice(0, 10) } };
+}
+
+/** Feet and wheels against the drawn ground (target 0): the height the 3D stands a point on (core/space.js
+ *  surfaceOf, what world.js surface() and detail/draw.js surface() ask; kit models are lifted by their own min y) vs
+ *  the top of the triangles drawn there (geom.js ribbons(): sidewalk band, kerb, carriageway as the 3D draws them,
+ *  and the polygons given: parks, island land) or the base when higher (`base` m under the ground: the scenes' plane −0.3, the
+ *  street tiles' terrain −LIFT), inside ±half. → {add(what, x, y), result() → {n, low (> 3 cm under), high (> 10 cm over), worst}}. */
+export function feetChecker(rows, { ground = () => 0, width = (r) => r.w ?? ROAD_W[r[0]], drawn = () => true, polys = [], base = -0.3, half = Infinity } = {}) {
+  const st = (f) => (c, row) => (drawn(c) ? f(c, width(row)) : null);
+  const bufs = [ribbons(rows, st((c, w) => (c >= 5 ? null : { w: w + SIDEWALK(c), c: "#000000", lift: PAVE.walk })), ground),
+    ribbons(rows, st((c, w) => (c >= 5 ? null : { w: w + 0.7, c: "#000000", lift: PAVE.kerb })), ground),
+    ribbons(rows, st((c, w) => ({ w, c: "#000000", lift: PAVE.road(c) })), ground),
+    ...polys.filter(([p]) => p?.length).map(([p, lift]) => polygons(p, "#000000", lift, ground))];
+  const tri = topOf(bufs), top = (x, y) => Math.max(tri(x, y), ground(x, y) + base); // (the base plane is drawn everywhere)
+  const lawn = topOf(bufs.slice(3)); // (as world.js: off the streets, the drawn lawn / island polygon, else the base)
+  const surf = surfaceOf(rows, ground, { width, drawn, off: (x, y) => { const h = lawn(x, y); return h > -Infinity ? h - ground(x, y) : base; } });
+  const r = { n: 0, low: 0, high: 0, worst: [] };
+  return {
+    add(what, x, y) {
+      if (Math.abs(x) > half || Math.abs(y) > half) return; // (off the square: the street tiles' ground, checked there)
+      const d = surf(x, y) - top(x, y);
+      r.n++;
+      if (d < -0.03) r.low++; else if (d > 0.1) r.high++; else return;
+      if (r.worst.length < 8) r.worst.push({ what, x: Math.round(x), y: Math.round(y), d: +d.toFixed(3) });
+    },
+    result: () => r,
+  };
 }

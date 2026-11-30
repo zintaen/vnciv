@@ -42,6 +42,11 @@ CLOCK = ("(()=>{const r=requestAnimationFrame.bind(window);window.__rafN=0;windo
          "const pn=performance.now.bind(performance);let off=0;performance.now=()=>pn()+off;window.__skip=ms=>{off+=ms}})()")
 FRAMES = "(ms) => new Promise((ok) => { const a = __rafN; setTimeout(() => ok(__rafN - a), ms); })"
 
+FEET = ("(() => { const G = __game, W = G.world, v = new G.me.position.constructor(), d = []; W.scene.updateMatrixWorld(true);"
+        " const roots = new Set([G.me]); W.scene.traverse((o) => { if (o.isSkinnedMesh) { let r = o; while (r.parent && !r.parent.isScene) r = r.parent; roots.add(r); } });"
+        " for (const r of roots) { if (r.userData?.seated) continue; r.getWorldPosition(v); d.push(v.y - W.surface(v.x, -v.z)); }"
+        " return { n: d.length, bad: d.filter((x) => x < -0.03 || x > 0.1).length, min: Math.min(...d), max: Math.max(...d) }; })()")
+
 
 def idle(name, url):
     """Ambient motion runs while the page is looked at; with the window unfocused no frames are drawn; focus wakes it."""
@@ -599,6 +604,10 @@ CHECKS = [
                 ("js", "__app.atmos.sound.set(true)"), ("key", "Shift"), ("wait", 1500), ("save", "atlas", "__app.atmos.sound.playing"),
                 ("js", "__app.atmos.sound.set(false); __game.exit()"), ("wait", 800)],
          expect="S.r0.join() === 'true,false,false' && S.r1.join() === 'true,🔊,on' && S.r2.join() === 'false,false,off' && S.atlas === false || (console.log(JSON.stringify(S)), false)"),
+    dict(name="game: feet on the drawn street (the player and the rigged locals: none > 3 cm under or > 10 cm over world.surface, the ribbons' top)",
+         url="#game=hcm", init="localStorage.setItem('vnciv-game', JSON.stringify({v: 1, char: {name: 'Lan', home: 'HN', look: '021050'}, stamps: {}, city: 'hcm', pos: {city: 'hcm', x: 470, y: 318, yaw: 0.6}}))",
+         steps=[("until", "window.__game && __game.world && document.querySelector('.gm-loading').hidden", 90000), ("wait", 6000), ("save", "f", FEET)],
+         expect="S.f.n >= 3 && S.f.bad === 0 || (console.log(JSON.stringify(S)), false)"),
     dict(name="2D: a click opens the province the tooltip names, also where the real outline and the hex disagree (border cells)",
          steps=[("until", "__app.w.admin"), ("js", "__app.flyTo(__app.w.grid.cx(3507), __app.w.grid.cy(3507), 4, 0)"), ("wait", 1500),
                 ("mouse", 720, 450), ("mouse", 721, 450), ("wait", 400), ("save", "tip", "document.getElementById('tooltip')?.innerText || ''"),

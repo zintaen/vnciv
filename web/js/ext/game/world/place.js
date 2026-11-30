@@ -2,7 +2,7 @@
 // street trees, power poles and lamps along the streets, trees in the parks, and the things in front of the shops.
 // Rules: on the sidewalk side of a street, never on any carriageway (core/space.js clear: the drawn width of every
 // road, not only the street a thing is planted along), never in a building or in water (lamps may stand on bridges).
-import { pathOf, along, planCrowd, walkerAt } from "../logic.js";
+import { pathOf, along, planCrowd, walkerAt, toLocal as toLocalL } from "../logic.js";
 import { rng } from "../../../core/util.js";
 import { scatter } from "../geom.js";
 import { widthOf } from "../../../core/space.js";
@@ -241,9 +241,8 @@ export function boatPlan(C, sp) {
 }
 
 // --- trains and ferries by their timetables (web/data/transit.json) ----------------------------------------------
-const M_UNIT = 200;
 /** Atlas map units → the scene's local metres (x east, y north; logic.js toMap's inverse). */
-export const toLocal = (C, mx, my) => [(mx - C.map.x) * (C.map.m_per_unit || M_UNIT), -(my - C.map.y) * (C.map.m_per_unit || M_UNIT)];
+export const toLocal = (C, mx, my) => (C.map ? toLocalL(C, mx, my) : [0, 0]); // (logic.js: the scene's frame, frameOf)
 /** The arc length along path p nearest (x, y) → [s, distance]. */
 function project(p, x, y) {
   let best = [0, Infinity], acc = 0;

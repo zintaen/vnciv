@@ -106,11 +106,18 @@ STATIC = re.compile(r"""^\s*(?:import|export)\s[^;]*?\bfrom\s*["'](\.[^"']+)["']
 DYNAMIC = re.compile(r"""import\(\s*["'](\.[^"']+)["']\s*\)""")
 
 
+# lazy chunks: loaded on demand inside a feature, after its first use (counted apart, LAZY_CHUNK, not in the feature)
+LAZY = {"js/ext/game/detail/draw.js": "C14 street detail: when the player nears the scene square's edge",
+        "js/ext/game/world/signs.js": "street-name plates and QCVN 41 signs: once the scene is built"}
+LAZY_CHUNK = 40  # kB each: its own modules + those of the worker it starts not already fetched (detail/: 14 kB; the
+#   built worker bundle, tools/build.py, is 34 kB gzipped with its share of three.core, measured 2026-11-30)
+
+
 def closure(entries, dynamic=False, stop=frozenset()):
     """Every module reachable from entries by relative imports (literal dynamic ones too if dynamic), not walking into
     the modules in stop (lazy chunks) unless they are entries."""
     seen, todo = set(), [e.resolve() for e in entries]
-    first = set(todo)
+    first, stop = set(todo), {Path(p).resolve() for p in stop}
     while todo:
         f = todo.pop()
         if f in seen or not f.exists() or (f in stop and f not in first):
@@ -150,11 +157,19 @@ class Payload:
         startup = closure([js / f"ext/{m}/index.js" for m in mods if m not in late] + [js / "i18n/vi-more.js"]) - self.first
         self.startup_ext = kb(startup)
         base = self.first | startup  # (a feature's own lazy part: what it adds to what every visit loads)
-        chunks = {(WEB / c).resolve() for c in LAZY_CHUNKS}
+        chunks = {(WEB / c).resolve() for c in [*LAZY_CHUNKS, *LAZY]}  # (both kinds of lazy chunk stay out of their feature)
         fsets = {d.name: closure([d / "index.js"], dynamic=True, stop=chunks) - base for d in sorted((js / "ext").iterdir()) if (d / "index.js").exists()}
         self.features = {k: kb(v) for k, v in fsets.items()}
         owner = lambda c: next(k for k in fsets if f"/ext/{k}/" in c)  # noqa: E731
         self.chunks = {c: kb(closure([WEB / c], dynamic=True, stop=chunks - {(WEB / c).resolve()}) - base - fsets[owner(c)]) for c in LAZY_CHUNKS}
+        lazy = [WEB / p for p in LAZY]
+        game = closure([js / "ext/game/index.js"], dynamic=True, stop=chunks) | base
+        worker = lambda f: [f.parent / w for w in re.findall(r"""new Worker\(\s*new URL\(\s*["']([^"']+)["']""", f.read_text())]  # noqa: E731
+        self.lazy = {}
+        for f in lazy:
+            mods = closure([f], dynamic=True)
+            ws = [w for m in mods | {js / "ext/game/index.js"} for w in worker(m) if "detail" in str(w)]  # (the workers this chunk starts: standalone bundles)
+            self.lazy[f.relative_to(WEB).as_posix()] = kb((mods | closure(ws)) - game)  # (the worker's modules the page has not fetched)
         game = WEB / "data/game"
         # the role-play mode by phase, as the loaders fetch it (tests/payload_phases.mjs)
         out = subprocess.run(["node", str(ROOT / "tests/payload_phases.mjs")], capture_output=True, text=True, check=True).stdout
@@ -209,6 +224,9 @@ class PayloadBudget(unittest.TestCase):
             with self.subTest(chunk=c):
                 self.assertTrue((WEB / c).exists(), c)
                 self.assertLess(v, LAZY_CHUNKS[c], f"{c}: lazy chunk over budget")
+        for name, v in payload().lazy.items():
+            with self.subTest(chunk=name):
+                self.assertLess(v, LAZY_CHUNK, f"{name} ({LAZY.get(name)}) over budget")
 
     def test_roleplay_first_entry(self):
         for k, v in payload().entry.items():

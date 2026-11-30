@@ -1,7 +1,7 @@
 // Role-play mode (phase G0): the pure parts, no DOM and no three.js (game.test.mjs runs them in node).
 // Everything that moves is a function of (time, seed), like the 2D layers: the same second shows the same scene on
 // every screen, and nothing accumulates state frame to frame.
-import { rng, haversineKm, stroll, strolling } from "../../core/util.js";
+import { rng, haversineKm, stroll, strolling, lonLatToMap, EARTH_KM } from "../../core/util.js";
 export { rng };
 
 export const CITIES = ["hcm", "hn", "dn"]; // the scenes served with the site (G2's manifest lists all 65)
@@ -225,10 +225,35 @@ export function heightAt(ter, half, x, y) {
   const a = z[j * n + i], b = z[j * n + i + 1], c = z[(j + 1) * n + i], d = z[(j + 1) * n + i + 1];
   return (a * (1 - fx) + b * fx) * (1 - fy) + (c * (1 - fx) + d * fx) * fy;
 }
-/** Local metres (x east, y north) → atlas map units, from the city's origin (map y grows southward). */
+const FRAMES = new WeakMap();
+/** C14: a scene's frame against the atlas map. Scenes are cut in equirectangular metres about their origin (game_city.py:
+ *  x east, y north); the map (the country layer, the street tiles, the travel legs) is Albers, turned from that by the
+ *  grid convergence and scaled a little. → {a, b, c, d, tx, ty, toM(x, y) → map metres [(mx − map.x)·m, (map.y − my)·m],
+ *  toL(X, Y) → local}: an affine fit over the square (central differences at ±half_m), exact at the origin, a few
+ *  centimetres off at the edge; the plain scaling when the scene has no origin. */
+export function frameOf(city) {
+  let f = FRAMES.get(city);
+  if (f) return f;
+  const m = city.map.m_per_unit || 200, o = city.origin;
+  let a = 1, b = 0, c = 0, d = 1, tx = 0, ty = 0;
+  if (o && Number.isFinite(o.lon) && Number.isFinite(o.lat)) {
+    const ky = (EARTH_KM * 1000 * Math.PI) / 180, kx = ky * Math.cos((o.lat * Math.PI) / 180), h = city.half_m || 1000;
+    const P = (x, y) => { const [mx, my] = lonLatToMap(o.lon + x / kx, o.lat + y / ky); return [(mx - city.map.x) * m, (city.map.y - my) * m]; };
+    const e = P(h, 0), w = P(-h, 0), n = P(0, h), s = P(0, -h);
+    [tx, ty] = P(0, 0);
+    a = (e[0] - w[0]) / (2 * h); c = (e[1] - w[1]) / (2 * h); b = (n[0] - s[0]) / (2 * h); d = (n[1] - s[1]) / (2 * h);
+  }
+  const det = a * d - b * c, ia = d / det, ib = -b / det, ic = -c / det, id = a / det;
+  f = { a, b, c, d, tx, ty, m, angle: Math.atan2(c, a),
+    toM: (x, y) => [a * x + b * y + tx, c * x + d * y + ty],
+    toL: (X, Y) => { const u = X - tx, v = Y - ty; return [ia * u + ib * v, ic * u + id * v]; } };
+  FRAMES.set(city, f);
+  return f;
+}
+/** Local metres (x east, y north) → atlas map units, from the city's origin (map y grows southward); frameOf. */
 export function toMap(city, x, y) {
-  const m = city.map.m_per_unit || 200;
-  return [city.map.x + x / m, city.map.y - y / m];
+  const f = frameOf(city), [X, Y] = f.toM(x, y);
+  return [city.map.x + X / f.m, city.map.y - Y / f.m];
 }
 
 // --- travel between the three cities ------------------------------------------------------------------------------
@@ -321,8 +346,8 @@ export function legsFrom(legs, from, cities) {
 }
 /** Map units (atlas, y south) → a scene's local metres (x east, y north). */
 export function toLocal(city, x, y) {
-  const m = city.map.m_per_unit || 200;
-  return [(x - city.map.x) * m, (city.map.y - y) * m];
+  const f = frameOf(city);
+  return f.toL((x - city.map.x) * f.m, (city.map.y - y) * f.m);
 }
 /** The hash with game=<id> set (id) or removed (null); other keys kept in their order. */
 export function withGame(hash, id) {

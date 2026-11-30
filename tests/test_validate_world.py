@@ -13,7 +13,8 @@ import unittest
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 ZERO = ["bRoad", "props.road", "props.building", "props.water", "spawn.wOnRoad", "spawn.wInBuilding", "spawn.wInWater",
         "spawn.boatDry", "spawn.pInBuilding", "spawn.pedOverlap", "spawn.boatOverlap", "spawn.trainOffRail",
-        "spawn.trainOverlap", "spawn.ferryDry", "spawn.pedAgainstSignal", "sim.overlap", "sim.wrongWay", "sim.redRun"]  # 0 in every scene
+        "spawn.trainOverlap", "spawn.ferryDry", "spawn.pedAgainstSignal", "sim.overlap", "sim.wrongWay", "sim.redRun",
+        "feet.low", "feet.high"]  # 0 in every scene (feet: no foot or wheel > 3 cm under or > 10 cm over the drawn surface)
 CAP = {  # totals over the 65 scenes: data left as mapped (2026-11-30 counts, a little headroom)
     "bRail": 40, "bWater": 200, "bB": 900, "spawn.vInBuilding": 220, "spawn.ftInBuilding": 60,
     "spawn.vInWater": 230,  # (sim roads over a mapped water polygon without a bridge tag: causeways, coarse lagoons)
@@ -26,6 +27,8 @@ def get(s, key):
         return s.get(head, {}).get("counts", {}).get(rest[0], 0)
     if head == "props":
         return s["props"][rest[0]]
+    if head == "feet":
+        return s.get("feet", {}).get(rest[0], 0)
     return s[head]["n"]
 
 
@@ -63,6 +66,27 @@ class ValidateWorld(unittest.TestCase):
             self.skipTest("no local country archive")
         self.assertGreater(c["houses"], 10_000_000)
         self.assertEqual((c["road"], c["rail"], c["ride"]), (0, 0, 0))
+
+    def test_streets(self):
+        # C14 street tiles (blocks of 3 × 3, the default hash sample + each scene's east-edge block): nothing drawn on
+        # a carriageway, nothing on a carriageway; what the data maps stays under caps (OSM buildings over tracks, a
+        # few hundred mapped overlaps, stilt houses and buildings in mapped water, sim edges through mapped walls)
+        st = self.res.get("streets")
+        if not st:
+            self.skipTest("no local street archive")
+        self.assertGreater(st["tiles"], 1000)
+        self.assertEqual((st["bRoad"], st["pRoad"]), (0, 0))
+        self.assertGreater(st.get("feet", 0), 10_000)  # street furniture and the centre tiles' sim agents on the drawn street layer
+        self.assertEqual((st["feetLow"], st["feetHigh"]), (0, 0))
+        for k, cap in {"bRail": 30, "bWater": 120, "bB": 400, "pBuilding": 10, "pWater": 40, "vInBuilding": 40, "vInWater": 50}.items():
+            with self.subTest(k):
+                self.assertLessEqual(st[k], cap)
+        # roads meet across every scene square's edge (the scene's frame, logic.js frameOf, then stitched): no gap over
+        # 0.5 m where a street road of the class continues; a few scene roads have none (class change, fitted away)
+        sm = st["seams"]
+        self.assertGreater(sm["matched"], 4000)
+        self.assertLessEqual(sm["max"], 0.5)
+        self.assertLessEqual(sm["unmatched"] + sm["paired"], 120)
 
 
 if __name__ == "__main__":

@@ -1,6 +1,8 @@
 // The ground plan the 3D draws and places things on (no three.js; the validator runs it in node:
 // tools/validate_world.mjs). fitScene(C) → {roads, buildings, buildings_ms}, applied once when a scene is built:
-// - roads: a scene row's drawn width is the class width (core/space.js ROAD_W, illustrative) narrowed, piece by piece,
+// - roads: a scene row's drawn width is its world-core edge's (core/space.js edgeWidth: the OSM width tag, else its
+//   lanes × LANE_W, else the class width, a one-way street's narrower; when the core file is there) or the class width
+//   (core/space.js ROAD_W, illustrative), narrowed, piece by piece,
 //   to what the mapped (OSM) buildings beside it leave: half-width ≤ the distance from the centre line to the nearest
 //   building − GAP. Rows are cut into pieces of ≤ STEP m, each piece carrying its own
 //   width `w` (m); where not even MIN_W fits (the line runs under or against a mapped building: a passage, or the
@@ -10,7 +12,7 @@
 // - buildings_ms: the Microsoft ML footprints (machine-detected, misses and false detections exist) are kept only when
 //   they reach no more than TOL into a mapped building, an earlier kept ML footprint, a fitted carriageway, a track
 //   bed or water — the mapped data wins.
-import { ROAD_W, createSpace, polyGrid, segPoly, inRing, ringDist } from "../../../core/space.js";
+import { ROAD_W, createSpace, polyGrid, segPoly, inRing, ringDist, rowEdges, edgeWidth } from "../../../core/space.js";
 
 export const GAP = 0.4, TOL = 0.3, STEP = 10;
 /** The narrowest piece drawn (m): a hẻm between houses; where even that does not fit, the piece is not drawn. */
@@ -19,14 +21,15 @@ export const MIN_W = 1;
 const bbox = (r, from) => { let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; for (let i = from; i + 1 < r.length; i += 2) { if (r[i] < x0) x0 = r[i]; if (r[i] > x1) x1 = r[i]; if (r[i + 1] < y0) y0 = r[i + 1]; if (r[i + 1] > y1) y1 = r[i + 1]; } return [x0, y0, x1, y1]; };
 
 /** Rows [cls, x0, y0, …] → {roads: the same lines cut into pieces of constant fitted width (row.w, m) with the room
- *  (m) left between kerb and houses (row.room), class 5+ untouched; narrow: Map(scene row → its narrowest piece, 0 where
+ *  (m) left between kerb and houses (row.room), classes 5 and 7 untouched (6, the street tiles' service roads, fitted
+ *  as 0–4); narrow: Map(scene row → its narrowest piece, 0 where
  *  a piece is not drawn)}. */
-export function fitRoads(rows, buildings) {
+export function fitRoads(rows, buildings, widths = null) {
   const bg = polyGrid(buildings, 2), out = [], seg = [0, 0, 0, 0], narrow = new Map();
   for (const row of rows) {
     const c = row[0];
-    if (!(c <= 4)) { out.push(row); continue; }
-    const hwMax = ROAD_W[c] / 2;
+    if (!(c <= 4 || c === 6)) { const w = widths?.get(row); if (w != null && w !== ROAD_W[c]) { const q = row.slice(); q.w = w; q.src = row; out.push(q); } else out.push(row); continue; } // (pedestrian streets, footways: their OSM width, not fitted)
+    const hwMax = (widths?.get(row) ?? ROAD_W[c]) / 2;
     let piece = null;
     for (let i = 1; i + 3 < row.length; i += 2) {
       const ax = row[i], ay = row[i + 1], bx = row[i + 2], by = row[i + 3], n = Math.max(1, Math.ceil(Math.hypot(bx - ax, by - ay) / STEP));
@@ -39,7 +42,7 @@ export function fitRoads(rows, buildings) {
         narrow.set(row, Math.min(narrow.get(row) ?? Infinity, w));
         if (!piece || piece.w !== w) {
           if (piece) out.push(piece);
-          piece = [c, seg[0], seg[1]]; piece.w = w; piece.room = Infinity;
+          piece = [c, seg[0], seg[1]]; piece.w = w; piece.room = Infinity; piece.src = row;
         }
         piece.room = Math.min(piece.room, d - w / 2); // (m between the kerb and the nearest house)
         piece.push(seg[2], seg[3]);
@@ -116,12 +119,14 @@ export function keepMs(C, sp) {
 }
 
 /** The scene's fitted ground plan: {roads, buildings, buildings_ms, drive, narrow, lines (the scene rows)} (see the
- *  head; narrow: fitRoads'); drive: the scene rows wide
+ *  head; narrow: fitRoads'; edges: Map(scene row → its world-core edge) or null; each piece's `src` is its scene row); drive: the scene rows wide
  *  enough all along for the illustrative f(t) vehicles (logic.js planVehicles: lanes 3.2 m out on classes ≤ 1, 1.8 m
  *  on the others, plus half a car). */
 export function fitScene(C) {
-  const buildings = snapBuildings(C.buildings || []), { roads, narrow } = fitRoads(C.roads || [], buildings);
+  const edges = C.coreRoads ? rowEdges(C.roads || [], C.coreRoads.edges) : null; // (C.coreRoads: core/roads.js decodeRoads of the scene's file)
+  const widths = edges && new Map([...edges].map(([r, e]) => [r, edgeWidth(e)]));
+  const buildings = snapBuildings(C.buildings || []), { roads, narrow } = fitRoads(C.roads || [], buildings, widths);
   const sp = createSpace({ ...C, buildings, buildings_ms: [] }, { roads });
   const drive = (C.roads || []).filter((r) => r[0] > 4 || (narrow.get(r) ?? Infinity) >= (r[0] <= 1 ? 8.2 : 5.4));
-  return { roads, buildings, buildings_ms: keepMs({ ...C, buildings }, sp), drive, narrow, lines: C.roads || [], space: sp };
+  return { roads, buildings, buildings_ms: keepMs({ ...C, buildings }, sp), drive, narrow, lines: C.roads || [], space: sp, edges };
 }

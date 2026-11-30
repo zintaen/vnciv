@@ -22,6 +22,8 @@ import { free } from "../../core/util.js";
 import { sites as lmSites, siteXY, footprint, cutter } from "./landmarks.js";
 import { modelMesh, shapeGeometry, shapeMesh, dropMesh } from "./lmdraw.js";
 import { loadPack, manifest as kitManifest } from "./assets.js";
+import { masked, setMaskFrame } from "./detail/mask.js";
+import { frameOf } from "./logic.js";
 
 export const FADE = 0.7; // s
 const M = K.M_PER_UNIT;
@@ -86,6 +88,17 @@ export function createStream(world, o) {
   const scene = world.scene, root = new Group();
   root.name = "country"; scene.add(root);
   let frame = o.frame, base = o.base || 0, half = o.half || 0, dead = false, last = null, busy = false, palette = null;
+  // C14: the layer is laid in map metres from the scene's map point; the root takes them into the scene's own frame
+  // (logic.js frameOf: the grid convergence and scale), so roads outside meet the scene's at its edge. F.toM / F.toL:
+  // scene metres ↔ map metres.
+  let F = frameOf(o.scene || { map: frame });
+  root.matrixAutoUpdate = false;
+  const placeRoot = () => {
+    const { a, b, c, d, tx, ty } = F, det = a * d - b * c, ia = d / det, ib = -b / det, ic = -c / det, id = a / det;
+    root.matrix.set(ia, 0, -ib, -(ia * tx + ib * ty), 0, 1, 0, 0, -ic, 0, id, ic * tx + id * ty, 0, 0, 0, 1);
+    root.matrixWorldNeedsUpdate = true; setMaskFrame(F);
+  };
+  placeRoot();
   const tiles = new Map(); // key → {key, z, x0, y0, side, mesh (Group), born, died, pos (Float32Array grid), G, trees, houses}
   const queue = []; // [{key, t (raw tile), opts}]
   const phone = !!o.phone;
@@ -99,6 +112,27 @@ export function createStream(world, o) {
   let colors = {}; // class colours of the moment (setColors: the season's rice stage, core/clock.js) over the manifest's
   const attribution = K.loadManifest().then((m) => { palette = { ...Object.fromEntries(m.classes.map((c) => [c.id, c.color])), ...colors }; return m.attribution || null; }).catch(() => null);
   const stats = { tiles: 0, loads: 0, builds: 0, buildMs: 0, queued: 0, sites: 0 };
+  // C14: the street tiles around the player outside the scene square (detail/draw.js, a lazy chunk: loaded once the
+  // player comes within its range of the square's edge), on the ground of this layer
+  const clsAt = async (mx, my) => { const s9 = K.side(9), t = await K.getTile(9, Math.floor(mx / s9), Math.floor(my / s9)).catch(() => null); if (!t) return null; const c = t.G / s9; return t.cls[Math.min(t.G - 1, Math.floor((my - t.y * s9) * c)) * t.G + Math.min(t.G - 1, Math.floor((mx - t.x * s9) * c))]; };
+  let detail = null, detailP = null, ends = [];
+  const loadDetail = () => {
+    detailP ??= import("./detail/draw.js").then((Dm) => {
+      if (dead) return;
+      detail = Dm.createDetail({ root, phone, ground: (X, Y) => groundAt(X, Y), clsAt, frame: () => frame, frameF: () => F, half: () => half, ends: () => ends, look: () => W?.look?.facadeMats });
+      farHooks();
+    }).catch((e) => console.warn("game: street detail", e));
+  };
+  const DETAIL_R = phone ? 600 : 1200; // m (detail/draw.js RANGE)
+  const farHooks = () => W?.setFar?.({ ground: (X, Y) => heightAt(X, Y), hit: detail ? detail.hit : null, surface: detail ? detail.surface : null }); // (the world's ground and collision off its square)
+  /** The scene's road ends on its square's edge (scene metres + class): the street tiles' roads meet them exactly. */
+  const edgeEnds = (C) => {
+    const h = C?.half_m, out = [];
+    if (h) for (const r of C.roads || []) for (const i of [1, r.length - 2]) if (Math.max(Math.abs(r[i]), Math.abs(r[i + 1])) >= h - 0.5) out.push([r[i], r[i + 1], r[0]]);
+    return out;
+  };
+  ends = edgeEnds(o.scene);
+  farHooks();
   // landmark sites: [{r (row), asset, pack, info, foot, obj, z, born, died}]
   let S = [], cut = () => false, siteT = 0;
   Promise.all([o.landmarks || null, kitManifest()]).then(([reg, kit]) => {
@@ -121,9 +155,9 @@ export function createStream(world, o) {
     // terrain (inside the scene square pushed under the diorama's own ground)
     // (in place: the tile's own arrays become three's, no copies)
     const pos = b.mesh.positions, n = pos.length / 3, nor = b.mesh.normals;
-    const edge = half ? half + 560 : 0;
+    const edge = half ? half + 560 : 0, sq = (X, Y) => { const [x, y] = F.toL(X, Y); return Math.abs(x) < edge && Math.abs(y) < edge; }; // (the scene's square, in its frame)
     for (let i = 0; i < n; i++) {
-      const X = pos[3 * i], Y = pos[3 * i + 1], Z = pos[3 * i + 2], inSq = edge && Math.abs(X + ox) < edge && Math.abs(Y + oy) < edge;
+      const X = pos[3 * i], Y = pos[3 * i + 1], Z = pos[3 * i + 2], inSq = edge && sq(X + ox, Y + oy);
       pos[3 * i + 1] = inSq ? Math.min(Z, base - 4) : Z; pos[3 * i + 2] = -Y;
       const ny = nor[3 * i + 1]; nor[3 * i + 1] = nor[3 * i + 2]; nor[3 * i + 2] = -ny;
     }
@@ -132,7 +166,7 @@ export function createStream(world, o) {
     geo.setIndex(new BufferAttribute(b.mesh.indices, 1));
     const mat = new MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0 });
     const terr = new Mesh(geo, mat); terr.receiveShadow = !phone; g.add(terr);
-    const out = (X, Y) => !edge || Math.abs(X + ox) > edge || Math.abs(Y + oy) > edge;
+    const out = (X, Y) => !edge || !sq(X + ox, Y + oy);
     // lines: roads, rail, rivers, canals (tunnels hidden)
     const byKind = {};
     for (const l of b.lines) {
@@ -147,6 +181,7 @@ export function createStream(world, o) {
     const mats = [mat];
     for (const [k, list] of Object.entries(byKind)) {
       const m = new MeshLambertMaterial({ color: LINE[k][0], transparent: true, opacity: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
+      if (+k === 1) masked(m, "frag"); // (C14: the street tiles draw the roads where they are)
       mats.push(m); g.add(new Mesh(stripGeo(list), m));
     }
     // trees and houses (z9 near): cheap shapes; the kit's are for the diorama
@@ -155,7 +190,7 @@ export function createStream(world, o) {
     const cap = phone ? 2500 : 9000, pick = (src) => { const at = []; for (let i = 0; i + 4 < src.length && at.length < cap; i += 5) if (free(src[i], src[i + 1])) at.push(i); return at; };
     const put = (geo0, src, at, f, grey = false) => {
       const cnt = at.length; if (!cnt) return;
-      const m = new MeshLambertMaterial(grey ? { color: "#a3a19c", transparent: true, opacity: 0 } : { vertexColors: true, transparent: true, opacity: 0 }); mats.push(m);
+      const m = masked(new MeshLambertMaterial(grey ? { color: "#a3a19c", transparent: true, opacity: 0 } : { vertexColors: true, transparent: true, opacity: 0 }), "inst"); mats.push(m); // (C14: none under a street tile)
       const im = new InstancedMesh(geo0, m, cnt);
       for (let i = 0; i < cnt; i++) { f(src, at[i]); im.setMatrixAt(i, tM); }
       im.computeBoundingSphere(); g.add(im);
@@ -209,6 +244,8 @@ export function createStream(world, o) {
     if (dead) return;
     const tn = now();
     if (!busy && needSelect(last, mx, my, tn, how)) { last = { x: mx, y: my, at: tn, how }; select(mx, my, how); }
+    if (!detail && !detailP && o.detail !== false && how === "walk") { const [x, y] = F.toL((mx - frame.x) * M, (frame.y - my) * M); if (Math.max(Math.abs(x), Math.abs(y)) > half - DETAIL_R) loadDetail(); }
+    detail?.update(mx, my, how);
     // retire selected-out tiles only when nothing is waiting to be built (their replacements are in), or at once past
     // LIVE_MAX (a slow phone's queue is seldom empty: old scenes' tiles piled up to 130+, ~30 MB, tools/perf_heap.py)
     if (!queue.length || tiles.size > (phone ? 64 : 160)) for (const v of tiles.values()) if (v.retire && v.died == null) v.died = tn;
@@ -232,10 +269,10 @@ export function createStream(world, o) {
   /** Ground (m, less base) and the tile level it came from at frame metres: the diorama's own ground near its square
    * (the layer is pushed under it there), else the finest built tile; null = none yet. */
   function groundAt(X, Y) {
-    if (half && W && Math.abs(X) < half + 560 && Math.abs(Y) < half + 560) return [W.ground(X, Y), 9];
+    if (half && W) { const [x, y] = F.toL(X, Y); if (Math.abs(x) < half + 560 && Math.abs(y) < half + 560) return [W.ground(x, y), 9]; }
     let z = 0;
     for (const v of tiles.values()) if (v.died == null && v.z > z) { const lx = X - v.ox, ly = v.oy - Y, S2 = v.side * M; if (lx >= 0 && ly >= 0 && lx < S2 && ly < S2) z = v.z; }
-    const h = z ? heightAt(X, Y) : null;
+    const h = z ? heightM(X, Y) : null;
     return h == null ? null : [h, z];
   }
   /** Place, refine or drop the landmark sites around (mx, my). */
@@ -268,8 +305,10 @@ export function createStream(world, o) {
     }
     stats.sites = n;
   }
-  /** Ground height (m, less base) at frame metres (X east, Y north) from the finest built tile there; null = none. */
-  function heightAt(X, Y) {
+  /** Ground height (m, less base) at scene metres (x east, y north) from the finest built tile there; null = none. */
+  function heightAt(x, y) { const [X, Y] = F.toM(x, y); return heightM(X, Y); }
+  /** The same at map metres (the layer's own frame). */
+  function heightM(X, Y) {
     let best = null, bz = -1;
     for (const v of tiles.values()) {
       if (v.died != null || v.z <= bz) continue;
@@ -297,13 +336,13 @@ export function createStream(world, o) {
     return best;
   }
   /** A new frame (the scene changed): every tile moves by the difference; nothing is rebuilt. */
-  function setFrame(f, b2 = base, h2 = half) {
+  function setFrame(f, b2 = base, h2 = half, C2 = null) {
     const e0 = half ? half + 560 : 0;
     for (const v of tiles.values()) { // tiles cut around the old square are built again without the cut
       const S = v.side * M;
       if (e0 && v.ox < e0 && v.ox + S > -e0 && v.oy > -e0 && v.oy - S < e0) { v.stale = true; v.retire = true; }
     }
-    frame = f; base = b2; half = h2;
+    frame = f; base = b2; half = h2; F = frameOf(C2 || { map: f }); ends = edgeEnds(C2); placeRoot();
     for (const v of tiles.values()) { [v.ox, v.oy] = offset(v.x0, v.y0); v.g.position.set(v.ox, -base, -v.oy); }
     for (const s of S) if (s.obj) { dropMesh(s.obj); s.obj = null; s.died = null; s.z = 0; } // (placed again on the new ground)
     last = null;
@@ -322,14 +361,15 @@ export function createStream(world, o) {
     for (const v of tiles.values()) drop(v.g);
     for (const s of S) if (s.obj) dropMesh(s.obj);
     S = [];
+    detail?.dispose();
     root.traverse((n) => { if (n.isMesh) { n.geometry.dispose(); n.material.dispose?.(); } });
     for (const v of tiles.values()) v.mats.forEach((m) => m.dispose());
     treeG.dispose(); houseG.dispose();
     root.removeFromParent(); tiles.clear();
   }
   /** Move into another world's scene (a new scene was built with the same renderer). */
-  function attach(w) { W = w; w?.scene.add(root); } // (null: let the released scene go, mode.release)
+  function attach(w) { W = w; w?.scene.add(root); farHooks(); } // (null: let the released scene go, mode.release)
   /** Class colours over the manifest's ({2: "#e7b532"}: the paddies at harvest); tiles built from now on use them. */
   function setColors(c) { colors = { ...c }; if (palette) palette = { ...palette, ...colors }; }
-  return { update, heightAt, occupiedAt, classAt, setFrame, attach, setColors, dispose, stats, attribution, root, get frame() { return frame; } };
+  return { update, heightAt, occupiedAt, classAt, setFrame, attach, setColors, dispose, stats, attribution, root, get detail() { return detail; }, get frame() { return frame; }, get F() { return F; } };
 }

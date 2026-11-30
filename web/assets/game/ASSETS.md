@@ -109,7 +109,7 @@ culture.json, regions.json, livelihood.json, transit.json and vehmix.json naming
 Preview: `blender -b --factory-startup -P tools/blender/vnkit_c_sheet.py -- OUT [id …]`, then
 `uv run --with pillow python tools/culture3d_sheet.py OUT sheet.png`.
 
-## Assets (mirrors kit.json; total 7159 kB)
+## Assets (mirrors kit.json; total 7428 kB)
 
 
 ### `animals` — animals.glb.gz, 24.1 kB (5 assets)
@@ -546,6 +546,49 @@ Preview: `blender -b --factory-startup -P tools/blender/vnkit_c_sheet.py -- OUT 
 | `walker_office` | 0.7×1.7×0.6 | 1286 | A+B | office: paint A = shirt, paint B = trousers; a tie and a briefcase |
 | `walker_hivis` | 0.8×1.7×0.8 | 1362 | A+B | worker: hi-vis vest, hard hat; paint A = shirt, paint B = trousers |
 | `walker_elderly` | 0.7×1.6×0.7 | 1322 | A+B | elderly, stooped with a cane; paint A = top, paint B = trousers |
+
+### `people2` — people2.glb.gz, 268.2 kB (38 assets)
+
+| asset | size x×y×z m | tris | paints | what |
+|---|---|---|---|---|
+| `walker_child` | 0.6×1.2×0.6 | 810 | A+B | trẻ con: child ≈1.2 m playing with a ball, one arm up; paint A = T-shirt, paint B = shorts |
+| `walker_child_girl` | 0.6×1.2×0.4 | 778 | A+B | bé gái: girl ≈1.15 m in a dress, pigtails; paint A = dress top, paint B = skirt |
+| `walker_teen` | 0.7×1.6×0.7 | 742 | A+B | thiếu niên: teen in a T-shirt and jeans, backpack, looking at a phone; paint A = T-shirt, paint B = jeans |
+| `walker_old_man` | 0.8×1.6×0.9 | 800 | A+B | ông cụ: old man, white áo, mũ cối pith helmet, slight stoop; paint A = áo (white usual), paint B = trousers |
+| `walker_heavy` | 0.9×1.7×0.6 | 734 | A+B | người to béo: stocky man in a polo shirt; paint A = polo, paint B = trousers |
+| `walker_mother_baby` | 0.7×1.7×0.7 | 1048 | A+B | mẹ bế con: woman carrying a baby on her hip; paint A = her top, paint B = trousers |
+| `walker_pyjama` | 0.7×1.7×0.7 | 1026 | A+B | bộ đồ bộ: woman in a matching flowered pyjama-style set, flip-flops; paint A = the set, paint B = the flower print |
+| `walker_sunjacket` | 0.9×1.7×0.9 | 864 | A+B | áo chống nắng: long hooded sun jacket to the knees, face mask, bucket hat; paint A = jacket, paint B = trousers |
+| `walker_shorts` | 0.7×1.7×0.6 | 742 | A+B | đàn ông quần đùi: man in a T-shirt, shorts and flip-flops; paint A = T-shirt, paint B = shorts |
+| `walker_sporty` | 0.8×1.7×0.6 | 714 | A+B | tập thể dục: morning exerciser in a tracksuit, white stripes and sneakers, arms swinging; paint A = jacket, paint B = trousers |
+| `walker_student_aodai` | 1.0×1.8×1.1 | 760 | A | nữ sinh áo dài: schoolgirl in a white áo dài and nón lá holding books (Huế / central); paint A = the books |
+| `walker_raincoat` | 1.1×1.7×1.1 | 714 | A+B | áo mưa cánh dơi: bright 'bat-wing' plastic rain poncho with hood; paint A = the poncho, paint B = trousers |
+| `walker_umbrella` | 1.1×2.1×1.1 | 714 | A+B | che ô: walker under an umbrella (≈1 m canopy); paint A = umbrella, paint B = clothes |
+| `walker_winter` | 0.9×1.8×0.7 | 798 | A+B | áo phao mùa đông: northern-winter padded jacket, scarf and beanie; paint A = jacket, paint B = scarf and beanie |
+| `walker_coat_wool` | 0.7×1.7×0.6 | 762 | A+B | áo khoác dạ: older Hà Nội man in a long wool coat and beret; paint A = coat (camel / grey), paint B = trousers |
+| `walker_fisherman` | 1.1×1.8×1.1 | 828 | A+B | ngư dân: fisherman, rolled trousers, barefoot, nón lá, cast net over the shoulder; paint A = top, paint B = trousers |
+| `walker_farmer_hoe` | 1.1×1.8×1.2 | 740 | A+B | nông dân vác cuốc: farmer with a hoe on the shoulder, nón lá, rolled trousers; paint A = top, paint B = trousers |
+| `walker_lottery` | 0.8×1.6×0.9 | 794 | A+B | bán vé số: lottery-ticket seller holding the ticket board in front, bucket hat; paint A = top, paint B = trousers |
+| `walker_xeom_driver` | 0.8×1.7×0.7 | 716 | A+B | xe ôm: motorbike-taxi driver standing by, half-shell helmet and jacket; paint A = jacket, paint B = helmet |
+| `walker_vendor_basket` | 1.1×1.9×1.1 | 872 | A+B | bán rong: woman vendor, nón lá, a flat mẹt basket of fruit on her hip; paint A = top, paint B = trousers |
+| `walker_porter` | 1.0×1.7×0.7 | 762 | A+B | cửu vạn: market porter with a big sack on the shoulder, cap; paint A = top, paint B = trousers |
+| `walker_guard` | 0.8×1.7×0.7 | 742 | A+B | bảo vệ: security guard, plain uniform shirt, belt and peaked cap, no insignia; paint A = shirt, paint B = trousers and cap |
+| `walker_monk` | 0.8×1.6×0.6 | 628 | — | nhà sư: Mahāyāna monk (north / central) in a brown robe, shaved head, cloth bag |
+| `walker_monk_khmer` | 0.7×1.6×0.8 | 680 | — | sư Khmer: Theravāda monk (Mekong) in a saffron robe, right shoulder bare, alms bowl |
+| `walker_construction` | 1.1×1.9×1.1 | 776 | A+B | thợ hồ: construction worker, nón lá over a face scarf, gloves, a mortar bucket; paint A = top, paint B = trousers |
+| `walker_tourist` | 0.9×1.7×0.9 | 882 | A+B | khách du lịch ba lô: backpacker, big trekking pack, sun hat, shorts; paint A = T-shirt, paint B = backpack |
+| `walker_school_ao_trang` | 0.7×1.6×0.6 | 778 | A | nữ sinh áo trắng: high-school girl in a white áo dài and white trousers, school bag on the shoulder; paint A = the bag |
+| `walker_school_boy` | 0.6×1.3×0.5 | 734 | A | học sinh tiểu học: primary schoolboy, white shirt, blue trousers, red scarf, backpack; paint A = backpack |
+| `walker_buffalo_herder` | 0.9×1.5×1.1 | 756 | A+B | trẻ chăn trâu: boy with a switch and nón lá who walks beside a buffalo; paint A = top, paint B = shorts |
+| `walker_hmong_f` | 0.7×1.7×0.7 | 1494 | — | H'Mông Hoa woman (Bắc Hà): indigo jacket, banded pleated skirt to the calf, apron, wide belt, embroidered headcloth, black leg wraps, silver neck ring |
+| `walker_hmong_m` | 0.7×1.7×0.6 | 1346 | — | H'Mông Đen man (Sa Pa): near-black indigo hemp jacket with an embroidered collar and silver buttons, loose trousers |
+| `walker_dao_f` | 0.7×1.8×0.7 | 1496 | — | Dao Đỏ woman: red headscarf with tassels, long indigo tunic with red collar/placket and pom-poms, belt, trousers embroidered at the shin |
+| `walker_dao_m` | 0.7×1.7×0.7 | 1294 | — | Dao Đỏ man: wound black-indigo head cloth, short indigo jacket with a red strip on the left and silver buttons, dark trousers |
+| `walker_thai_f` | 0.7×1.7×0.7 | 1384 | — | Thái woman: snug dark blouse with silver buttons at the shoulder, long black tube skirt, indigo khăn piêu with embroidered ends |
+| `walker_tay_f` | 0.7×1.7×0.7 | 1362 | — | Tày woman: indigo long dress to mid-calf, wide indigo trousers, pink belt, black headscarf, silver necklace |
+| `walker_ede_f` | 0.7×1.7×0.6 | 1494 | — | Ê Đê woman: indigo pullover top with red/white/yellow stripe bands at collar, sleeves and hem; wrapped skirt to the heel |
+| `walker_giarai_f` | 0.7×1.7×0.6 | 1486 | — | Gia Rai woman: indigo wrapped skirt with a patterned hem border and tasselled waistband, fitted blouse with one embroidered sleeve |
+| `walker_cham_f` | 0.7×1.7×0.7 | 1340 | A | Chăm woman: long closed áo dài (paint A) over a dark skirt, headscarf; paint A = the dress |
 
 ### `props` — props.glb.gz, 79.6 kB (15 assets)
 

@@ -12177,6 +12177,366 @@
     }
    ]
   },
+  "walker_buffalo_herder": {
+   "pack": "people2",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.83,
+   "lods": [
+    {
+     "level": 0,
+     "file": "people2.glb.gz",
+     "tris": 756,
+     "verts": 816,
+     "bytes": 274652,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/people2-l1.glb.gz",
+     "tris": 378,
+     "verts": 501,
+     "bytes": 225857,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/people2-l2.glb.gz",
+     "tris": 276,
+     "verts": 426,
+     "bytes": 159725,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/people2-l3.glb.gz",
+     "tris": 190,
+     "verts": 302,
+     "bytes": 126327,
+     "screen": 0
+    }
+   ]
+  },
+  "walker_cham_f": {
+   "pack": "people2",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.879,
+   "lods": [
+    {
+     "level": 0,
+     "file": "people2.glb.gz",
+     "tris": 1340,
+     "verts": 1002,
+     "bytes": 274652,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/people2-l1.glb.gz",
+     "tris": 670,
+     "verts": 771,
+     "bytes": 225857,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/people2-l2.glb.gz",
+     "tris": 268,
+     "verts": 430,
+     "bytes": 159725,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/people2-l3.glb.gz",
+     "tris": 240,
+     "verts": 387,
+     "bytes": 126327,
+     "screen": 0
+    }
+   ]
+  },
+  "walker_child": {
+   "pack": "people2",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.666,
+   "lods": [
+    {
+     "level": 0,
+     "file": "people2.glb.gz",
+     "tris": 810,
+     "verts": 829,
+     "bytes": 274652,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/people2-l1.glb.gz",
+     "tris": 404,
+     "verts": 553,
+     "bytes": 225857,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/people2-l2.glb.gz",
+     "tris": 276,
+     "verts": 454,
+     "bytes": 159725,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/people2-l3.glb.gz",
+     "tris": 216,
+     "verts": 365,
+     "bytes": 126327,
+     "screen": 0
+    }
+   ]
+  },
+  "walker_child_girl": {
+   "pack": "people2",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.601,
+   "lods": [
+    {
+     "level": 0,
+     "file": "people2.glb.gz",
+     "tris": 778,
+     "verts": 771,
+     "bytes": 274652,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/people2-l1.glb.gz",
+     "tris": 388,
+     "verts": 514,
+     "bytes": 225857,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/people2-l2.glb.gz",
+     "tris": 264,
+     "verts": 414,
+     "bytes": 159725,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/people2-l3.glb.gz",
+     "tris": 216,
+     "verts": 363,
+     "bytes": 126327,
+     "screen": 0
+    }
+   ]
+  },
+  "walker_coat_wool": {
+   "pack": "people2",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.869,
+   "lods": [
+    {
+     "level": 0,
+     "file": "people2.glb.gz",
+     "tris": 762,
+     "verts": 707,
+     "bytes": 274652,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/people2-l1.glb.gz",
+     "tris": 380,
+     "verts": 491,
+     "bytes": 225857,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/people2-l2.glb.gz",
+     "tris": 240,
+     "verts": 399,
+     "bytes": 159725,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/people2-l3.glb.gz",
+     "tris": 192,
+     "verts": 327,
+     "bytes": 126327,
+     "screen": 0
+    }
+   ]
+  },
+  "walker_construction": {
+   "pack": "people2",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.941,
+   "lods": [
+    {
+     "level": 0,
+     "file": "people2.glb.gz",
+     "tris": 776,
+     "verts": 750,
+     "bytes": 274652,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/people2-l1.glb.gz",
+     "tris": 388,
+     "verts": 510,
+     "bytes": 225857,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/people2-l2.glb.gz",
+     "tris": 276,
+     "verts": 416,
+     "bytes": 159725,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/people2-l3.glb.gz",
+     "tris": 180,
+     "verts": 295,
+     "bytes": 126327,
+     "screen": 0
+    }
+   ]
+  },
+  "walker_dao_f": {
+   "pack": "people2",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.893,
+   "lods": [
+    {
+     "level": 0,
+     "file": "people2.glb.gz",
+     "tris": 1496,
+     "verts": 1282,
+     "bytes": 274652,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/people2-l1.glb.gz",
+     "tris": 748,
+     "verts": 873,
+     "bytes": 225857,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/people2-l2.glb.gz",
+     "tris": 312,
+     "verts": 480,
+     "bytes": 159725,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/people2-l3.glb.gz",
+     "tris": 264,
+     "verts": 418,
+     "bytes": 126327,
+     "screen": 0
+    }
+   ]
+  },
+  "walker_dao_m": {
+   "pack": "people2",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.91,
+   "lods": [
+    {
+     "level": 0,
+     "file": "people2.glb.gz",
+     "tris": 1294,
+     "verts": 985,
+     "bytes": 274652,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/people2-l1.glb.gz",
+     "tris": 646,
+     "verts": 699,
+     "bytes": 225857,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/people2-l2.glb.gz",
+     "tris": 258,
+     "verts": 388,
+     "bytes": 159725,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/people2-l3.glb.gz",
+     "tris": 204,
+     "verts": 325,
+     "bytes": 126327,
+     "screen": 0
+    }
+   ]
+  },
+  "walker_ede_f": {
+   "pack": "people2",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.864,
+   "lods": [
+    {
+     "level": 0,
+     "file": "people2.glb.gz",
+     "tris": 1494,
+     "verts": 1263,
+     "bytes": 274652,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/people2-l1.glb.gz",
+     "tris": 746,
+     "verts": 934,
+     "bytes": 225857,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/people2-l2.glb.gz",
+     "tris": 300,
+     "verts": 536,
+     "bytes": 159725,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/people2-l3.glb.gz",
+     "tris": 276,
+     "verts": 492,
+     "bytes": 126327,
+     "screen": 0
+    }
+   ]
+  },
   "walker_elderly": {
    "pack": "people",
    "kind": "kit",
@@ -12209,6 +12569,206 @@
     }
    ]
   },
+  "walker_farmer_hoe": {
+   "pack": "people2",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.952,
+   "lods": [
+    {
+     "level": 0,
+     "file": "people2.glb.gz",
+     "tris": 740,
+     "verts": 742,
+     "bytes": 274652,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/people2-l1.glb.gz",
+     "tris": 370,
+     "verts": 475,
+     "bytes": 225857,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/people2-l2.glb.gz",
+     "tris": 264,
+     "verts": 397,
+     "bytes": 159725,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/people2-l3.glb.gz",
+     "tris": 180,
+     "verts": 289,
+     "bytes": 126327,
+     "screen": 0
+    }
+   ]
+  },
+  "walker_fisherman": {
+   "pack": "people2",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.937,
+   "lods": [
+    {
+     "level": 0,
+     "file": "people2.glb.gz",
+     "tris": 828,
+     "verts": 914,
+     "bytes": 274652,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/people2-l1.glb.gz",
+     "tris": 414,
+     "verts": 539,
+     "bytes": 225857,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/people2-l2.glb.gz",
+     "tris": 252,
+     "verts": 407,
+     "bytes": 159725,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/people2-l3.glb.gz",
+     "tris": 168,
+     "verts": 282,
+     "bytes": 126327,
+     "screen": 0
+    }
+   ]
+  },
+  "walker_giarai_f": {
+   "pack": "people2",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.864,
+   "lods": [
+    {
+     "level": 0,
+     "file": "people2.glb.gz",
+     "tris": 1486,
+     "verts": 1253,
+     "bytes": 274652,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/people2-l1.glb.gz",
+     "tris": 742,
+     "verts": 937,
+     "bytes": 225857,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/people2-l2.glb.gz",
+     "tris": 296,
+     "verts": 471,
+     "bytes": 159725,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/people2-l3.glb.gz",
+     "tris": 264,
+     "verts": 434,
+     "bytes": 126327,
+     "screen": 0
+    }
+   ]
+  },
+  "walker_guard": {
+   "pack": "people2",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.889,
+   "lods": [
+    {
+     "level": 0,
+     "file": "people2.glb.gz",
+     "tris": 742,
+     "verts": 679,
+     "bytes": 274652,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/people2-l1.glb.gz",
+     "tris": 370,
+     "verts": 466,
+     "bytes": 225857,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/people2-l2.glb.gz",
+     "tris": 226,
+     "verts": 383,
+     "bytes": 159725,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/people2-l3.glb.gz",
+     "tris": 180,
+     "verts": 305,
+     "bytes": 126327,
+     "screen": 0
+    }
+   ]
+  },
+  "walker_heavy": {
+   "pack": "people2",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.861,
+   "lods": [
+    {
+     "level": 0,
+     "file": "people2.glb.gz",
+     "tris": 734,
+     "verts": 755,
+     "bytes": 274652,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/people2-l1.glb.gz",
+     "tris": 366,
+     "verts": 479,
+     "bytes": 225857,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/people2-l2.glb.gz",
+     "tris": 252,
+     "verts": 381,
+     "bytes": 159725,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/people2-l3.glb.gz",
+     "tris": 204,
+     "verts": 306,
+     "bytes": 126327,
+     "screen": 0
+    }
+   ]
+  },
   "walker_hivis": {
    "pack": "people",
    "kind": "kit",
@@ -12237,6 +12797,246 @@
      "tris": 192,
      "verts": 313,
      "bytes": 23298,
+     "screen": 0
+    }
+   ]
+  },
+  "walker_hmong_f": {
+   "pack": "people2",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.877,
+   "lods": [
+    {
+     "level": 0,
+     "file": "people2.glb.gz",
+     "tris": 1494,
+     "verts": 1321,
+     "bytes": 274652,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/people2-l1.glb.gz",
+     "tris": 746,
+     "verts": 1005,
+     "bytes": 225857,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/people2-l2.glb.gz",
+     "tris": 336,
+     "verts": 594,
+     "bytes": 159725,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/people2-l3.glb.gz",
+     "tris": 312,
+     "verts": 560,
+     "bytes": 126327,
+     "screen": 0
+    }
+   ]
+  },
+  "walker_hmong_m": {
+   "pack": "people2",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.864,
+   "lods": [
+    {
+     "level": 0,
+     "file": "people2.glb.gz",
+     "tris": 1346,
+     "verts": 1033,
+     "bytes": 274652,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/people2-l1.glb.gz",
+     "tris": 672,
+     "verts": 732,
+     "bytes": 225857,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/people2-l2.glb.gz",
+     "tris": 268,
+     "verts": 401,
+     "bytes": 159725,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/people2-l3.glb.gz",
+     "tris": 228,
+     "verts": 362,
+     "bytes": 126327,
+     "screen": 0
+    }
+   ]
+  },
+  "walker_lottery": {
+   "pack": "people2",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.874,
+   "lods": [
+    {
+     "level": 0,
+     "file": "people2.glb.gz",
+     "tris": 794,
+     "verts": 795,
+     "bytes": 274652,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/people2-l1.glb.gz",
+     "tris": 396,
+     "verts": 522,
+     "bytes": 225857,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/people2-l2.glb.gz",
+     "tris": 288,
+     "verts": 439,
+     "bytes": 159725,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/people2-l3.glb.gz",
+     "tris": 204,
+     "verts": 313,
+     "bytes": 126327,
+     "screen": 0
+    }
+   ]
+  },
+  "walker_monk": {
+   "pack": "people2",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.836,
+   "lods": [
+    {
+     "level": 0,
+     "file": "people2.glb.gz",
+     "tris": 628,
+     "verts": 598,
+     "bytes": 274652,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/people2-l1.glb.gz",
+     "tris": 314,
+     "verts": 410,
+     "bytes": 225857,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/people2-l2.glb.gz",
+     "tris": 214,
+     "verts": 322,
+     "bytes": 159725,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/people2-l3.glb.gz",
+     "tris": 168,
+     "verts": 275,
+     "bytes": 126327,
+     "screen": 0
+    }
+   ]
+  },
+  "walker_monk_khmer": {
+   "pack": "people2",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.842,
+   "lods": [
+    {
+     "level": 0,
+     "file": "people2.glb.gz",
+     "tris": 680,
+     "verts": 664,
+     "bytes": 274652,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/people2-l1.glb.gz",
+     "tris": 340,
+     "verts": 448,
+     "bytes": 225857,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/people2-l2.glb.gz",
+     "tris": 228,
+     "verts": 378,
+     "bytes": 159725,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/people2-l3.glb.gz",
+     "tris": 180,
+     "verts": 309,
+     "bytes": 126327,
+     "screen": 0
+    }
+   ]
+  },
+  "walker_mother_baby": {
+   "pack": "people2",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.872,
+   "lods": [
+    {
+     "level": 0,
+     "file": "people2.glb.gz",
+     "tris": 1048,
+     "verts": 962,
+     "bytes": 274652,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/people2-l1.glb.gz",
+     "tris": 524,
+     "verts": 604,
+     "bytes": 225857,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/people2-l2.glb.gz",
+     "tris": 288,
+     "verts": 446,
+     "bytes": 159725,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/people2-l3.glb.gz",
+     "tris": 238,
+     "verts": 383,
+     "bytes": 126327,
      "screen": 0
     }
    ]
@@ -12305,6 +13105,166 @@
     }
    ]
   },
+  "walker_old_man": {
+   "pack": "people2",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.827,
+   "lods": [
+    {
+     "level": 0,
+     "file": "people2.glb.gz",
+     "tris": 800,
+     "verts": 826,
+     "bytes": 274652,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/people2-l1.glb.gz",
+     "tris": 400,
+     "verts": 503,
+     "bytes": 225857,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/people2-l2.glb.gz",
+     "tris": 228,
+     "verts": 356,
+     "bytes": 159725,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/people2-l3.glb.gz",
+     "tris": 156,
+     "verts": 240,
+     "bytes": 126327,
+     "screen": 0
+    }
+   ]
+  },
+  "walker_porter": {
+   "pack": "people2",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.899,
+   "lods": [
+    {
+     "level": 0,
+     "file": "people2.glb.gz",
+     "tris": 762,
+     "verts": 791,
+     "bytes": 274652,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/people2-l1.glb.gz",
+     "tris": 380,
+     "verts": 518,
+     "bytes": 225857,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/people2-l2.glb.gz",
+     "tris": 264,
+     "verts": 416,
+     "bytes": 159725,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/people2-l3.glb.gz",
+     "tris": 192,
+     "verts": 304,
+     "bytes": 126327,
+     "screen": 0
+    }
+   ]
+  },
+  "walker_pyjama": {
+   "pack": "people2",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.902,
+   "lods": [
+    {
+     "level": 0,
+     "file": "people2.glb.gz",
+     "tris": 1026,
+     "verts": 933,
+     "bytes": 274652,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/people2-l1.glb.gz",
+     "tris": 512,
+     "verts": 731,
+     "bytes": 225857,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/people2-l2.glb.gz",
+     "tris": 264,
+     "verts": 412,
+     "bytes": 159725,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/people2-l3.glb.gz",
+     "tris": 216,
+     "verts": 336,
+     "bytes": 126327,
+     "screen": 0
+    }
+   ]
+  },
+  "walker_raincoat": {
+   "pack": "people2",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.867,
+   "lods": [
+    {
+     "level": 0,
+     "file": "people2.glb.gz",
+     "tris": 714,
+     "verts": 623,
+     "bytes": 274652,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/people2-l1.glb.gz",
+     "tris": 356,
+     "verts": 416,
+     "bytes": 225857,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/people2-l2.glb.gz",
+     "tris": 202,
+     "verts": 302,
+     "bytes": 159725,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/people2-l3.glb.gz",
+     "tris": 120,
+     "verts": 182,
+     "bytes": 126327,
+     "screen": 0
+    }
+   ]
+  },
   "walker_school": {
    "pack": "people",
    "kind": "kit",
@@ -12333,6 +13293,566 @@
      "tris": 204,
      "verts": 330,
      "bytes": 23298,
+     "screen": 0
+    }
+   ]
+  },
+  "walker_school_ao_trang": {
+   "pack": "people2",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.801,
+   "lods": [
+    {
+     "level": 0,
+     "file": "people2.glb.gz",
+     "tris": 778,
+     "verts": 707,
+     "bytes": 274652,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/people2-l1.glb.gz",
+     "tris": 388,
+     "verts": 506,
+     "bytes": 225857,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/people2-l2.glb.gz",
+     "tris": 264,
+     "verts": 414,
+     "bytes": 159725,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/people2-l3.glb.gz",
+     "tris": 216,
+     "verts": 343,
+     "bytes": 126327,
+     "screen": 0
+    }
+   ]
+  },
+  "walker_school_boy": {
+   "pack": "people2",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.675,
+   "lods": [
+    {
+     "level": 0,
+     "file": "people2.glb.gz",
+     "tris": 734,
+     "verts": 727,
+     "bytes": 274652,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/people2-l1.glb.gz",
+     "tris": 366,
+     "verts": 486,
+     "bytes": 225857,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/people2-l2.glb.gz",
+     "tris": 252,
+     "verts": 402,
+     "bytes": 159725,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/people2-l3.glb.gz",
+     "tris": 204,
+     "verts": 329,
+     "bytes": 126327,
+     "screen": 0
+    }
+   ]
+  },
+  "walker_shorts": {
+   "pack": "people2",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.892,
+   "lods": [
+    {
+     "level": 0,
+     "file": "people2.glb.gz",
+     "tris": 742,
+     "verts": 811,
+     "bytes": 274652,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/people2-l1.glb.gz",
+     "tris": 370,
+     "verts": 503,
+     "bytes": 225857,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/people2-l2.glb.gz",
+     "tris": 276,
+     "verts": 440,
+     "bytes": 159725,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/people2-l3.glb.gz",
+     "tris": 228,
+     "verts": 374,
+     "bytes": 126327,
+     "screen": 0
+    }
+   ]
+  },
+  "walker_sporty": {
+   "pack": "people2",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.858,
+   "lods": [
+    {
+     "level": 0,
+     "file": "people2.glb.gz",
+     "tris": 714,
+     "verts": 675,
+     "bytes": 274652,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/people2-l1.glb.gz",
+     "tris": 356,
+     "verts": 459,
+     "bytes": 225857,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/people2-l2.glb.gz",
+     "tris": 240,
+     "verts": 374,
+     "bytes": 159725,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/people2-l3.glb.gz",
+     "tris": 192,
+     "verts": 309,
+     "bytes": 126327,
+     "screen": 0
+    }
+   ]
+  },
+  "walker_student_aodai": {
+   "pack": "people2",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.894,
+   "lods": [
+    {
+     "level": 0,
+     "file": "people2.glb.gz",
+     "tris": 760,
+     "verts": 712,
+     "bytes": 274652,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/people2-l1.glb.gz",
+     "tris": 380,
+     "verts": 505,
+     "bytes": 225857,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/people2-l2.glb.gz",
+     "tris": 264,
+     "verts": 405,
+     "bytes": 159725,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/people2-l3.glb.gz",
+     "tris": 180,
+     "verts": 287,
+     "bytes": 126327,
+     "screen": 0
+    }
+   ]
+  },
+  "walker_sunjacket": {
+   "pack": "people2",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.893,
+   "lods": [
+    {
+     "level": 0,
+     "file": "people2.glb.gz",
+     "tris": 864,
+     "verts": 804,
+     "bytes": 274652,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/people2-l1.glb.gz",
+     "tris": 432,
+     "verts": 578,
+     "bytes": 225857,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/people2-l2.glb.gz",
+     "tris": 276,
+     "verts": 452,
+     "bytes": 159725,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/people2-l3.glb.gz",
+     "tris": 204,
+     "verts": 353,
+     "bytes": 126327,
+     "screen": 0
+    }
+   ]
+  },
+  "walker_tay_f": {
+   "pack": "people2",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.872,
+   "lods": [
+    {
+     "level": 0,
+     "file": "people2.glb.gz",
+     "tris": 1362,
+     "verts": 1045,
+     "bytes": 274652,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/people2-l1.glb.gz",
+     "tris": 680,
+     "verts": 750,
+     "bytes": 225857,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/people2-l2.glb.gz",
+     "tris": 272,
+     "verts": 432,
+     "bytes": 159725,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/people2-l3.glb.gz",
+     "tris": 240,
+     "verts": 399,
+     "bytes": 126327,
+     "screen": 0
+    }
+   ]
+  },
+  "walker_teen": {
+   "pack": "people2",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.81,
+   "lods": [
+    {
+     "level": 0,
+     "file": "people2.glb.gz",
+     "tris": 742,
+     "verts": 739,
+     "bytes": 274652,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/people2-l1.glb.gz",
+     "tris": 370,
+     "verts": 503,
+     "bytes": 225857,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/people2-l2.glb.gz",
+     "tris": 252,
+     "verts": 400,
+     "bytes": 159725,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/people2-l3.glb.gz",
+     "tris": 204,
+     "verts": 331,
+     "bytes": 126327,
+     "screen": 0
+    }
+   ]
+  },
+  "walker_thai_f": {
+   "pack": "people2",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.869,
+   "lods": [
+    {
+     "level": 0,
+     "file": "people2.glb.gz",
+     "tris": 1384,
+     "verts": 1114,
+     "bytes": 274652,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/people2-l1.glb.gz",
+     "tris": 692,
+     "verts": 814,
+     "bytes": 225857,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/people2-l2.glb.gz",
+     "tris": 276,
+     "verts": 425,
+     "bytes": 159725,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/people2-l3.glb.gz",
+     "tris": 216,
+     "verts": 337,
+     "bytes": 126327,
+     "screen": 0
+    }
+   ]
+  },
+  "walker_tourist": {
+   "pack": "people2",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.88,
+   "lods": [
+    {
+     "level": 0,
+     "file": "people2.glb.gz",
+     "tris": 882,
+     "verts": 925,
+     "bytes": 274652,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/people2-l1.glb.gz",
+     "tris": 440,
+     "verts": 576,
+     "bytes": 225857,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/people2-l2.glb.gz",
+     "tris": 300,
+     "verts": 473,
+     "bytes": 159725,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/people2-l3.glb.gz",
+     "tris": 216,
+     "verts": 345,
+     "bytes": 126327,
+     "screen": 0
+    }
+   ]
+  },
+  "walker_umbrella": {
+   "pack": "people2",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 1.101,
+   "lods": [
+    {
+     "level": 0,
+     "file": "people2.glb.gz",
+     "tris": 714,
+     "verts": 659,
+     "bytes": 274652,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/people2-l1.glb.gz",
+     "tris": 356,
+     "verts": 442,
+     "bytes": 225857,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/people2-l2.glb.gz",
+     "tris": 240,
+     "verts": 346,
+     "bytes": 159725,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/people2-l3.glb.gz",
+     "tris": 156,
+     "verts": 230,
+     "bytes": 126327,
+     "screen": 0
+    }
+   ]
+  },
+  "walker_vendor_basket": {
+   "pack": "people2",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.939,
+   "lods": [
+    {
+     "level": 0,
+     "file": "people2.glb.gz",
+     "tris": 872,
+     "verts": 874,
+     "bytes": 274652,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/people2-l1.glb.gz",
+     "tris": 436,
+     "verts": 583,
+     "bytes": 225857,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/people2-l2.glb.gz",
+     "tris": 312,
+     "verts": 487,
+     "bytes": 159725,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/people2-l3.glb.gz",
+     "tris": 156,
+     "verts": 268,
+     "bytes": 126327,
+     "screen": 0
+    }
+   ]
+  },
+  "walker_winter": {
+   "pack": "people2",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.91,
+   "lods": [
+    {
+     "level": 0,
+     "file": "people2.glb.gz",
+     "tris": 798,
+     "verts": 769,
+     "bytes": 274652,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/people2-l1.glb.gz",
+     "tris": 398,
+     "verts": 569,
+     "bytes": 225857,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/people2-l2.glb.gz",
+     "tris": 264,
+     "verts": 439,
+     "bytes": 159725,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/people2-l3.glb.gz",
+     "tris": 192,
+     "verts": 324,
+     "bytes": 126327,
+     "screen": 0
+    }
+   ]
+  },
+  "walker_xeom_driver": {
+   "pack": "people2",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.875,
+   "lods": [
+    {
+     "level": 0,
+     "file": "people2.glb.gz",
+     "tris": 716,
+     "verts": 666,
+     "bytes": 274652,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/people2-l1.glb.gz",
+     "tris": 358,
+     "verts": 425,
+     "bytes": 225857,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/people2-l2.glb.gz",
+     "tris": 240,
+     "verts": 343,
+     "bytes": 159725,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/people2-l3.glb.gz",
+     "tris": 192,
+     "verts": 302,
+     "bytes": 126327,
      "screen": 0
     }
    ]

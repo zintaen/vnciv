@@ -28,7 +28,8 @@ export const MODELS = {
   main: {
     nonla: P("walker_nonla"), aodai: P("walker_aodai", SHIRT.white), aodai_red: P("walker_aodai", SHIRT.red), baba: P("walker_aobaba"),
     school: P("walker_school"), elder: P("walker_elderly"), office: P("walker_office"), vendor: P("walker_base"), worker: P("walker_hivis"),
-    rain: P("walker_base", SHIRT.blue), winter: P("walker_base", ["#3b4f74", "#2a2622"]), pattern: P("walker_base"),
+    rain: P("walker_raincoat"), winter: P("walker_winter"),
+    pattern: P(["walker_hmong_f", "walker_dao_f", "walker_thai_f", "walker_tay_f", "walker_hmong_m", "walker_dao_m"]), // (highland market dress: chars/CHARS.md sources)
     plant: P("walker_nonla"), reap: P("walker_nonla"), carry: P("walker_nonla"),
     scooter: V("veh_scooter"), underbone: V("veh_underbone"), sport: V("veh_sport"), escooter: V("veh_escooter"), delivery: V("veh_delivery"),
     cargo: V("veh_cargo"), bicycle: V("veh_bicycle"), xichlo: V("veh_xichlo"), sedan: V("veh_sedan"), hatch: V("veh_hatch"), suv: V("veh_suv"),

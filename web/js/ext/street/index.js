@@ -205,9 +205,9 @@ export function install(app) {
     const density = Math.min(1, 0.3 + 0.7 * (Rpx - BIKE_RPX) / (FULL_RPX - BIKE_RPX)) * (0.55 + 0.45 * rush) * capK;
     const roadW = Math.min(5.5, Math.max(1.1, Rpx * 0.06)) / s; // the national road's width (improvements.js roadWidths)
     let full = false;
-    if (app.mapArt?.on?.roads !== false) full = !place(model.bikes, v, pad, density, BIKE_SPEED * R, roadW * 0.28, tm, false, s, Rpx, ramp(Rpx, BIKE_RPX, BIKE_RPX + 4));
+    if (app.mapArt?.on?.roads !== false) full = !place(model.bikes, v, pad, density, BIKE_SPEED * R, roadW * 0.28, tm, false, s, Rpx, ramp(Rpx, BIKE_RPX, BIKE_RPX + 12));
     nBike = n;
-    if (Rpx >= BOAT_RPX && n < MAX) full = !place(model.boats, v, pad, density, BOAT_SPEED * R, 0, tm, true, s, Rpx, ramp(Rpx, BOAT_RPX, BOAT_RPX + 4)) || full;
+    if (Rpx >= BOAT_RPX && n < MAX) full = !place(model.boats, v, pad, density, BOAT_SPEED * R, 0, tm, true, s, Rpx, ramp(Rpx, BOAT_RPX, BOAT_RPX + 12)) || full;
     capK = full ? capK * 0.85 : n < MAX * 0.8 ? Math.min(1, capK * 1.03) : capK;
     if (!n) return;
     seen = true;

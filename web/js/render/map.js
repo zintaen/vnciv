@@ -176,6 +176,7 @@ export function* drawStaticSteps(ctx, vp, w, opts) {
       const l = layers[nextLayer++];
       lo ??= layerOpts(ctx, vp, w, opts, { cells, range: { r0, r1, c0, c1 } });
       lo.owner = l.id;
+      if (D) D.layer = l.id; // (web/dev/sweep.js: what this layer draws is tagged with its id)
       ctx.save();
       lo.world();
       try {

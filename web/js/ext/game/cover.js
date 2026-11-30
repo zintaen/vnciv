@@ -69,9 +69,9 @@ export function createCover(world, stream, { phone = false, half = () => 0 } = {
   const meshes = new Map(); // key (model@level) → InstancedMesh
   const R = () => rules?.radius_m?.[phone ? "phone" : "desk"] ?? 30;
   const M = 200, base = new URL("data/catalog/", document.baseURI).href;
-  Promise.all([loadCatalog({ base }), loadDomain("flora", { base }), loadPack("cover")]).then(() => {
+  Promise.all([loadCatalog({ base }), loadDomain("flora", { base }), loadPack("cover")]).then(([, , pack]) => {
     if (dead) return;
-    rules = countryRules()?.cover || null; ready = !!rules;
+    rules = countryRules()?.cover || null; ready = !!rules && pack.size > 0; // (no pack: no plants, the paddies stay canopy)
     lod1 = rules?.lod1_m ?? 12;
     if (ready) { GROUND.uCover.value = R(); last = null; }
   }).catch((e) => console.warn("game: cover", e));

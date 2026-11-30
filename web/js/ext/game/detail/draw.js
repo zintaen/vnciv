@@ -170,6 +170,7 @@ export function createDetail(o) {
       if (sl.mat) { mats.all.push(sl.mat); for (const q of sl.groups) { const im = new InstancedMesh(q.geo, sl.mat, q.list.length); q.list.forEach(([x, y, yaw, s], i) => im.setMatrixAt(i, tmpM.compose(tmpP.set(x, sf(x, y), -y), tmpQ.setFromAxisAngle(UP, yaw), tmpS.setScalar(s)))); im.computeBoundingSphere(); im.castShadow = !phone; g.add(im); } }
       yield "life";
     }
+    p.life = null; // (drawn)
     inst(things.pole, p.furniture.poles, ([x, y, hd]) => tmpM.compose(tmpP.set(x, sf(x, y), -y), tmpQ.setFromAxisAngle(UP, hd - Math.PI / 2), tmpS.set(1, 1, 1)));
     inst(things.lamp, p.furniture.lamps, ([x, y, hd, sd]) => tmpM.compose(tmpP.set(x, sf(x, y), -y), tmpQ.setFromAxisAngle(UP, Math.atan2(-Math.sin(hd) * sd, -Math.cos(hd) * sd)), tmpS.set(1, 1, 1)));
     root.add(g);

@@ -255,7 +255,7 @@ class Session {
     // the look (look/shade.js): "real" or "clean" by the ⚙️ choice, the device's tier and the adaptive ladder
     this.look = this.LK.attachLook(this.world, { phone: this.phone, pref: gfxGet(), store: store(), prev: this.lastLook, onTier: (q) => import("./chars.js").then((c) => c.setCharQuality(q)).catch(() => {}) }); // (the people follow the tier)
     if (!gpu) this.renderer = this.world.renderer;
-    if (!this.stream) this.stream = this.SM.createStream(this.world, { frame: C.map, scene: C, base: this.world.base, half: C.half_m, phone: this.phone, landmarks: K.loadLandmarks().catch(() => null), hour: () => this.hour, kick: () => this.kick() });
+    if (!this.stream) this.stream = this.SM.createStream(this.world, { frame: C.map, scene: C, base: this.world.base, half: C.half_m, phone: this.phone, landmarks: K.loadLandmarks().catch(() => null), hour: this.fixedHour.bind(this), kick: this.kick.bind(this) }); // (bound methods: an arrow here would keep this scene's world alive in the stream's options)
     else { this.stream.setFrame(C.map, this.world.base, C.half_m, C); this.stream.attach(this.world); }
     if (gpu) { await this.world.inited; await this.world.ready; if (S !== this) return false; }
     this.world.renderer.setClearColor(this.world.scene.background);
@@ -587,6 +587,8 @@ class Session {
     if (w.rice) this.stream?.setColors?.({ 2: STAGE_COLOR[w.rice.stage] });
     this.world.renderer.setClearColor(this.world.scene.background);
   }
+  /** The fixed hour, or null (the clock). */
+  fixedHour() { return this.hour; }
   /** Fix the hour (0–24, Vietnam time) instead of the clock; null = the clock again. */
   setHour(h) { this.hour = h == null ? null : +h; if (this.world) this.setDay(); }
   setDay() {

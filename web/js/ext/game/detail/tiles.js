@@ -198,10 +198,10 @@ export function plan(T, { hole: hole0 = null, clsAt = null, phone = false } = {}
     if (L) for (let k = 0, n = Math.round(L[0] * (phone ? 0.5 : 1)); k < n; k++) { // (the regional life's slots: clear of everything by their radius)
       const r = L[1], x = x0 + r + h01(i, j, k * 2 + 77 + seed) * (100 - 2 * r), y = y0 + r + h01(j, i, k * 2 + 78 + seed) * (100 - 2 * r);
       if (Math.max(Math.abs(x), Math.abs(y)) > H - r - 30 || inBox(hole, x, y) || space.clear(x, y) < r + 3.5 || space.hit(x, y, r + 1) || space.rail(x, y) < r + 3 || [[0, 0], [r + 2, 0], [-r - 2, 0], [0, r + 2], [0, -r - 2]].some(([a, b]) => space.wet(x + a, y + b))) continue;
-      life.push([Math.round(x * 10) / 10, Math.round(y * 10) / 10, c, k, r]);
+      life.push(x, y, c, k, r); // (flat: x, y, class, slot, radius per slot)
     }
   }
-  return { T, half: H, roads, buildings, ms, space, fitted: fit.roads, all: fit.buildings.concat(fit.buildings_ms), furniture: fur, trees, life, look: T.look || null, core: T.core || null,
+  return { T, half: H, roads, buildings, ms, space, fitted: fit.roads, all: fit.buildings.concat(fit.buildings_ms), furniture: fur, trees, life: Float32Array.from(life), look: T.look || null, core: T.core || null,
     stitch, stats: { roads: roads.length, km: roads.reduce((s, r) => { let L = 0; for (let i = 1; i + 3 < r.length; i += 2) L += Math.hypot(r[i + 2] - r[i], r[i + 3] - r[i + 1]); return s + L / 1000; }, 0), buildings: buildings.length, ms: ms.length, trees: trees.length + fur.trees.length, poles: fur.poles.length, lamps: fur.lamps.length } };
 }
 

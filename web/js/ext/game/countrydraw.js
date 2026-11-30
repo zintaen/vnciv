@@ -137,11 +137,12 @@ export function createLifeDraw(o) {
     if (by.size) { mat = new MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0 }); mat.onBeforeCompile = kitPatch; mat.customProgramCacheKey = () => "kit"; } // (not masked: these are the street tile's own)
     return { groups: [...by].map(([model, q]) => ({ geo: painted(model, q.ids), list: q.list })), rest, mat };
   }
-  /** A street tile's life slots (detail/tiles.js LIFE: [x, y, cls, k, r] frame metres) as the region's kinds →
+  /** A street tile's life slots (detail/tiles.js LIFE: a Float32Array of x, y, cls, k, r per slot, frame metres) as the region's kinds →
    *  {groups: [{geo, list: [[x, y, yaw, s]]}], mat} (a model not in yet: its pack starts loading, the slot stays empty). */
   function streetLife(slots, F) {
     const by = new Map(), ms = o.nowMs();
-    for (const [x, y, c, k, r] of slots || []) {
+    for (let i = 0; i + 4 < (slots?.length || 0); i += 5) {
+      const x = slots[i], y = slots[i + 1], c = slots[i + 2], k = slots[i + 3], r = slots[i + 4];
       const mx = F.x + x / M, my = F.y - y / M, q = CL.slotAt(env, mx, my, c, k, r, { ms, elev: o.elevAt?.(mx, my) ?? 0 }), g = q && geoOf(q.model);
       if (!g) { if (q && packOf(q.model)) loadPack(packOf(q.model)); continue; }
       if (!by.has(q.model)) by.set(q.model, { list: [], ids: [] });

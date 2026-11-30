@@ -355,7 +355,7 @@ async function streets(man) {
       for (const [x, y] of p.furniture.poles) pts.push([x + dx, y + dy, 0.2, "pole"]);
       for (const [x, y] of p.furniture.lamps) pts.push([x + dx, y + dy, 0.15, "lamp"]);
       for (const [x, y] of p.trees) pts.push([x + dx, y + dy, 1.0, "land tree"]);
-      for (const [x, y, , , r] of p.life || []) pts.push([x + dx, y + dy, r, "life slot"]); // (divworld: a crop plot, stand, pond or herd of radius r)
+      for (let q = 0; q + 4 < (p.life?.length || 0); q += 5) pts.push([p.life[q] + dx, p.life[q + 1] + dy, p.life[q + 4], "life slot"]); // (divworld: a crop plot, stand, pond or herd of radius r)
       if (!i && !j) centre = { T, p };
     }
     o.blocks++;

@@ -2932,12 +2932,19 @@ models, driven by the same world core; zooming in past the map's closest zoom ca
   the nearer). `groundView`, `localOf`, `screenOf`, `sunDir`, `azimuthAt`, `symbolScale`.
 * **Figures** (round 2, owner: "models, not stickers"): every map layer keeps placing its figures; the sticker sheets'
   draw calls (street/atlas.js `drawSprite`, atlas-v.js `drawSpriteV`, regions/sprites.js, nature/sheet.js `drawN`) ask
-  `hook.js viaModel(sheet, ctx, id, v, dx, dy, x, y, unit)` first. `models.js` maps sticker kinds to kit models (people
+  `hook.js viaModel(sheet, ctx, id, v, dx, dy, x, y, unit, t)` first. `models.js` maps sticker kinds to kit models (people
   → walker_*, road vehicles → veh_*, boats, buffalo/egret/duck, the v2 kinds as vehicles_v.js, Khmer/Cham buildings,
   the N1–N4 temples, churches, lighthouses, trees and crops → the nature pack; `unit` m | moto 1.9 m | the model's
   length | its height; `BOOST` 1.6 / 1.35 / 1.15 / 1 so a model fills the sticker's on-screen size). A mapped figure is
   queued at its sticker's own size and heading (a map symbol, not life size) into one 3D pass and its sticker is left
   out; unmapped kinds (wildlife, sea-going ships, …) keep their stickers. Declutter: the layers' own claims, unchanged.
+* **Motion** (core/util.js `WALK_V`, `gaitT`, `stroll`; `models.js cueOf`; twofive/motion.test.mjs, regress "motion2d"
+  via web/dev/motion.js): a figure's heading `(dx, dy)` is the direction of its velocity (never its back: a figure
+  going back and forth turns round); its clock `t` (the seam's last argument) is, for a walker, its gait clock =
+  ground walked in its own metres ÷ `WALK_V` 1.4 m/s (NaN = standing still), so the sheets' walk frames and the
+  models' step cue (two bobs and one sway per 1.4 m) keep pace with the feet; two-frame poses pass frame + 0.5;
+  vehicles and boats their own time (a rider's lean, a car's springs, a boat afloat). Animals stop, graze and walk on
+  (`stroll`, people/plan.js `grazeState`), they do not slide.
 * **Layer** (`index.js` at startup < 1 kB: the seam and a wake item; `run.js`, `layer.js`, three.js and assets.js lazy,
   on the first sticker call or the first frame over a square at street zoom): `twofive-begin` (z −1000) opens the
   frame (camera, sun at the view's centre for `app.daynight.now()`), the layers queue, `twofive` (z 95, belowLabels)

@@ -1,5 +1,5 @@
-"""Sources of the "nature now" stream (phase N2): fires, coral reefs and seagrass, air (monthly PM2.5), earthquakes in
-history and night lights. Builder: pipeline/build/ext_nature.py → web/data/nature_*.json. The live fire file is fetched by
+"""Sources of the "nature now" stream (phase N2): fires, coral reefs and seagrass, air (monthly PM2.5) and night lights
+(2024; the earthquakes since 1900 were dropped on 2026-11-30, present-first). Builder: pipeline/build/ext_nature.py → web/data/nature_*.json. The live fire file is fetched by
 tools/live_nature.py (no key needed); the live earthquakes (30 days) and station PM2.5 already come from
 pipeline/live/now.py (sources usgs_comcat and openaq in sources_live.py) and are not duplicated here."""
 import urllib.parse
@@ -8,9 +8,6 @@ ZEN = "https://zenodo.org/api/records/17294744/files/"
 VNL = {y: f"nightlights.average_viirs.v21_m_500m_s_{y}0101_{y}1231_go_epsg4326_v20250904.tif" for y in (2014, 2024)}
 SATPM_M = "https://satpmdata.s3.amazonaws.com/V6GL03/CNNPM25/Monthly/AS/V6GL03.CNNPM25.AS.2024{m:02d}-2024{m:02d}.nc"
 BOX = dict(s=7.5, n=24.0, w=101.5, e=118.0)  # the map frame of pipeline/live/now.py
-QUAKE_HISTORY = "https://earthquake.usgs.gov/fdsnws/event/1/query?" + urllib.parse.urlencode(dict(
-    format="geojson", starttime="1900-01-01", endtime="2026-11-01", minmagnitude=4.5, minlatitude=BOX["s"],
-    maxlatitude=BOX["n"], minlongitude=BOX["w"], maxlongitude=BOX["e"], orderby="time-asc"))
 FIRMS = "https://firms.modaps.eosdis.nasa.gov/data/active_fire/"
 FIRMS_FILES = {"N20": FIRMS + "noaa-20-viirs-c2/csv/J1_VIIRS_C2_SouthEast_Asia_7d.csv",
                "N21": FIRMS + "noaa-21-viirs-c2/csv/J2_VIIRS_C2_SouthEast_Asia_7d.csv",
@@ -59,11 +56,4 @@ SOURCES = [
          "climatology. Only the Vietnam window of each 92 MB file is read (HTTP range requests); the clipped arrays are "
          "cached in data/raw/satpm_v6gl03_monthly/ with the URL and date in its manifest.",
          used_for=["Air quality by month (PM2.5)"], files=[]),
-    dict(id="usgs_comcat_history", title="USGS ComCat earthquake catalogue: M 4.5+ since 1900 around Vietnam",
-         publisher="U.S. Geological Survey, Earthquake Hazards Program", homepage="https://earthquake.usgs.gov/earthquakes/search/",
-         license="Public domain (U.S. Government work)",
-         description="Every event of magnitude 4.5 or more in ComCat from 1900-01-01 to 2026-11-01 inside 7.5-24° N, "
-         "101.5-118° E (the frame of the live 30-day layer). The catalogue holds far fewer early events (a gap in "
-         "recording, not in earthquakes).",
-         used_for=["Earthquakes in history"], files=[(QUAKE_HISTORY, "quakes_m45_1900_2026.geojson")]),
 ]

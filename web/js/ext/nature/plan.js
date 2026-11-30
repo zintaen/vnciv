@@ -1,5 +1,5 @@
-// "Nature now" (phase N2): the pure look-and-timing rules for fires, coral reefs and seagrass, monthly PM2.5, earthquakes
-// in history and satellite night lights (no DOM, no install(); nature.test.mjs). Data: web/data/nature_*.json (built by
+// "Nature now" (phase N2): the pure look-and-timing rules for fires, coral reefs and seagrass, monthly PM2.5 and
+// satellite night lights (no DOM, no install(); nature.test.mjs). Data: web/data/nature_*.json (built by
 // pipeline/build/ext_nature.py; nature_fires.json by tools/live_nature.py). The wiring stream draws them; LAYERS below
 // says how each one should look, when it shows and which 2D sprites / 3D kit assets it needs (marked new when missing).
 // Nothing here animates continuously: changes happen on time-of-day / month steps or on user action (STREAM_RULES).
@@ -57,7 +57,7 @@ export function fireCells(rows, cellOf) {
   return out;
 }
 
-// --- night lights (nature_lights.json: v2014 / v2024 per hex, nW/cm²/sr) ---------------------------------------------
+// --- night lights (nature_lights.json: v2024 per hex, nW/cm²/sr; the latest year only, present-first) ---------------------------------------------
 export const LIGHT_RAMP = ["#0b1026", "#3a2f5b", "#a0522d", "#f2a541", "#ffe08a", "#fffbe6"];
 /** 0-1 brightness on a log scale between 0.5 nW (dark) and the domain's top. */
 export function lightLevel(v, top) {
@@ -72,15 +72,6 @@ export function nightWeight(h) {
   if (h < 7) return (7 - h) / 2;
   return 0;
 }
-/** Change 2014 → 2024 as a label key: "new" (dark then, lit now), "brighter", "dimmer", "same", or null (no data). */
-export function lightChange(a, b) {
-  if (a == null || b == null) return null;
-  if (a < 0.5 && b >= 2) return "new";
-  if (b >= Math.max(2, a * 1.5)) return "brighter";
-  if (a >= Math.max(2, b * 1.5)) return "dimmer";
-  return "same";
-}
-
 // --- air (nature_air.json: cells [lon, lat, m1..m12], provinces {abbr: [12]}, national [12]) --------------------------
 // The US EPA PM2.5 bands of ext/now (2024 breakpoints, for 24-hour means; here monthly means: indicative only)
 export const PM_BANDS = [[9.0, "#4caf50", "Good"], [35.4, "#e8d33f", "Moderate"], [55.4, "#f08c2e", "Unhealthy for sensitive groups"],
@@ -92,11 +83,6 @@ export const pmAt = (row, m, isCell = true) => row[(isCell ? 1 : -1) + m] ?? nul
 export const haze = (v) => (v == null ? 0 : clamp01(Math.log(Math.max(v, 9) / 9) / Math.log(55.4 / 9)));
 /** Months of a 12-value row sorted worst first (for "worst month" in a card). */
 export const worstMonths = (vals) => vals.map((v, i) => [v, i + 1]).filter((x) => x[0] != null).sort((a, b) => b[0] - a[0]).map((x) => x[1]);
-
-// --- earthquakes in history (nature_quakes.json: date, lat, lon, depth, mag, mag_type, place, id, province, place_vi)
-/** Ring radius in px for a magnitude (area ~ energy is too steep for a map; this is a readable square-root-ish scale). */
-export const quakeR = (mag) => Math.round(3 + 3.2 * Math.max(0, mag - 4.5) ** 1.3);
-export const quakeColor = (mag) => ramp(["#f6d365", "#f08c2e", "#c0392b", "#6d1a36"], (mag - 4.5) / 3);
 
 // --- coral reefs and seagrass (nature_reefs.json: cells [lon, lat, coral_km2, seagrass_km2], 0.05°) ------------------
 export const REEF_COLORS = { coral: "#ff7f6e", seagrass: "#3aa76d" };
@@ -117,7 +103,7 @@ export const LAYERS = [
     sprites2d: ["fire (new: small flame, 3 frames picked by hash, not animated)", "smoke (new: grey wisp)"],
     kit3d: ["fx_smoke_column (new: tall billboard seen from far in role-play when a detection < 24 h is within 15 km of the scene)"] },
   { id: "nature-lights", file: "nature_lights.json", default: false, group: "nature", lens: true,
-    country: "per-hex fill LIGHT_RAMP(lightLevel(v2024, domain[1])) × nightWeight(hour)", region: "same + a 2014/2024 toggle; card shows lightChange",
+    country: "per-hex fill LIGHT_RAMP(lightLevel(v2024, domain[1])) × nightWeight(hour)", region: "same; the card shows the 2024 radiance",
     near: "hidden (the city's own street lamps take over)",
     time: "follows the map clock: shows at night (nightWeight), or always when picked as a lens",
     sprites2d: [], kit3d: ["sky glow on the horizon in role-play at night: strength = lightLevel of the hexes within 30 km (no new asset)"] },
@@ -126,10 +112,6 @@ export const LAYERS = [
     country: "0.25° cells tinted by pmBand(pmAt(cell, month)); month = the map's month, a 12-step slider", region: "same; province card: 12-bar chart, worst months",
     near: "hidden", time: "month steps only",
     sprites2d: [], kit3d: ["role-play fog density from haze(province value of the current month) (no new asset)"] },
-  { id: "nature-quakes", file: "nature_quakes.json", default: false, group: "nature",
-    country: "rings quakeR / quakeColor at epicentres; province ones get a card (date, M, depth, USGS link)", region: "same + labels for M ≥ 6",
-    near: "same", time: "with the time-line year (quakeShown); the live 30-day layer stays in ext/now",
-    sprites2d: [], kit3d: [] },
   { id: "nature-reefs", file: "nature_reefs.json", default: false, group: "nature",
     country: "hidden (cells too small)", region: "dots reefDot per 0.05° cell over the sea", near: "dots + coral / seagrass sprites scattered in the cell (hash-placed)",
     time: "static",

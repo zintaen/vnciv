@@ -5,6 +5,9 @@ import { readFileSync } from "node:fs";
 import { decodeRoads, allowed } from "./roads.js";
 import { buildGraph } from "./graph.js";
 import { createWorldSim, populationOf, WINDOW, DT, MAX_AGENTS } from "./sim.js";
+import { boxesOverlap, stopLine, createTraffic, WIDTH } from "./traffic.js";
+import { VEH } from "../ext/street/mix.js";
+import { lightAt } from "./graph.js";
 
 const D = JSON.parse(readFileSync(new URL("../../data/core/roads/hcm.json", import.meta.url)));
 const g = buildGraph([], { core: decodeRoads(D, (c) => c <= 4), half: D.half_m });
@@ -34,11 +37,100 @@ for (const a of A.agents) assert.ok(allowed(a.e, a.dir), "one-way kept");
 const lanes = new Map();
 for (const a of A.agents) { const k = `${a.e.id}:${a.dir}:${a.lane}`; (lanes.get(k) || lanes.set(k, []).get(k)).push(a); }
 let close = 0;
-for (const l of lanes.values()) for (let i = 0; i < l.length; i++) for (let j = i + 1; j < l.length; j++) if (Math.hypot(l[i].x - l[j].x, l[i].y - l[j].y) < (l[i].len + l[j].len) / 2 - 0.5) close++;
+for (const l of lanes.values()) for (let i = 0; i < l.length; i++) for (let j = i + 1; j < l.length; j++) if (boxesOverlap({ ...l[i], w: WIDTH[l[i].group] }, { ...l[j], w: WIDTH[l[j].group] }, 0.15)) close++; // (bodies: a filtering motorbike rides beside a car)
 assert.equal(close, 0, "no overlaps in a lane");
 // a window change: the new population fades in while the old fades out, then only the new
 A.advance(T0 + WINDOW + 1);
 assert.ok(A.agents.some((a) => a.alpha < 1) && A.agents.length > A.max * 1.5);
 A.advance(T0 + WINDOW + 10);
 assert.ok(full(A)); assert.ok(A.agents.filter((a) => a.alpha < 1).length < A.max * 0.03);
+
+// invariants over simulated minutes (tools/validate_sim.mjs checks all 65 scenes the same way): no two bodies
+// overlapping (> 0.15 m; other layers meet only by a shared node), nobody the wrong way, nobody over a stop line on
+// red while it could have stopped comfortably (not committed on yellow, not clearing a reserved cluster), nobody
+// removed from the traffic (only off the map)
+for (const id of ["hcm", "hn", "dn"]) {
+  const R = JSON.parse(readFileSync(new URL(`../../data/core/roads/${id}.json`, import.meta.url)));
+  const gg = buildGraph([], { core: decodeRoads(R, (c) => c <= 4), half: R.half_m }), ws = createWorldSim(gg, { scene: id }), prev = new Map();
+  let overlap = 0, wrong = 0, red = 0, n = 0, removed = 0, last = new Map();
+  const meets = (e, f, x, y) => (e.layer || 0) === (f.layer || 0) || [e.a, e.b].some((k) => (k === f.a || k === f.b) && Math.hypot(gg.nodes[k].x - x, gg.nodes[k].y - y) < 15);
+  for (let t = T0 + DT; t < T0 + 2 * 60 - 1e-6; t += DT) {
+    ws.advance(t);
+    const cells = new Map(), now = new Map(ws.sim.agents.map((a) => [a.id, a]));
+    for (const [k, a] of last) if (!now.has(k) && a.leaving !== "map") removed++;
+    last = now;
+    for (const a of ws.sim.agents) {
+      if (a.alpha < 0.99) continue; // (fading in or out)
+      n++;
+      if (!allowed(a.e, a.dir)) wrong++;
+      const node = a.dir > 0 ? a.e.b : a.e.a, rem = a.e.len - a.s, SL = stopLine(gg, node), p = prev.get(a.id);
+      if (p && p.e === a.e && p.rem >= SL - 1e-6 && rem < SL - 1e-6 && lightAt(gg, node, a.e.id, t) === "red"
+        && (p.v * p.v) / (2 * (a.group === "big" ? 2.5 : 3)) <= p.rem - SL && a.go !== node && !a.rs.some((q) => q.n === node && q.chain)) red++;
+      prev.set(a.id, { e: a.e, rem, v: a.v });
+      const cx = Math.floor(a.x / 15), cy = Math.floor(a.y / 15);
+      for (let i = cx - 1; i <= cx + 1; i++) for (let j = cy - 1; j <= cy + 1; j++) for (const b of cells.get(i * 65536 + j) || []) if (meets(a.e, b.e, a.x, a.y) && boxesOverlap(a, b, 0.15)) overlap++;
+      const k = cx * 65536 + cy; (cells.get(k) || cells.set(k, []).get(k)).push(a);
+    }
+  }
+  assert.ok(n > 10000, `${id}: enough samples`);
+  assert.deepEqual({ overlap, wrong, red, removed }, { overlap: 0, wrong: 0, red: 0, removed: 0 }, `${id}: sim invariants`);
+}
+
+// rules at a junction, on made-up roads (traffic.js): yellow = stop if it can stop comfortably, else go (no instant
+// stop on the line); give way to the right at an unsignalled crossing of equal roads (Law 36/2024/QH15 art. 22(2)); a
+// car behind a slow cyclo changes lane on a two-lane road
+const sedan = VEH.findIndex((k) => k.id === "sedan"), xichlo = VEH.findIndex((k) => k.id === "xichlo");
+{
+  const y = buildGraph([[1, -300, 0, 0, 0, 300, 0], [2, 0, -300, 0, 0, 0, 300]]);
+  const ci = y.nodes.findIndex((o) => o.x === 0 && o.y === 0), ns = y.edges.find((e) => e.cls === 2 && e.pts[1] === -300), SL = stopLine(y, ci);
+  let t0 = 0;
+  while (lightAt(y, ci, ns.id, t0) !== "yellow" || lightAt(y, ci, ns.id, t0 - 0.05) === "yellow") t0 += 0.05; // the start of a yellow
+  for (const [d0, v0, goes] of [[40, 12, false], [4, 13, true]]) {
+    const sim = createTraffic(y, { seed: 1, max: 0, radius: 2000 }), A = sim.add({ e: ns, dir: 1, s: ns.len - SL - d0 - 2.25, kind: sedan, v: v0 });
+    let crossed = false, maxDec = 0, v = A.v;
+    for (let k = 0; k < 120; k++) {
+      sim.step(0.05, t0 + k * 0.05, { x: 0, y: 0 });
+      maxDec = Math.max(maxDec, (v - A.v) / 0.05); v = A.v;
+      if (A.e !== ns || A.e.len - A.s < SL) crossed = true;
+    }
+    assert.equal(crossed, goes, `yellow ${d0} m before the line at ${v0} m/s: ${goes ? "goes" : "stops"}`);
+    if (!goes) assert.ok(maxDec < 6, `stops without slamming (${maxDec.toFixed(1)} m/s²)`);
+  }
+}
+{
+  const x = buildGraph([[4, -300, 0, 0, 0, 300, 0], [4, 0, -300, 0, 0, 0, 300]]);
+  const we = x.edges.find((e) => e.pts[0] === -300), so = x.edges.find((e) => e.pts[1] === -300);
+  const sim = createTraffic(x, { seed: 3, max: 0, radius: 2000 });
+  const A = sim.add({ e: we, dir: 1, s: we.len - 30, kind: sedan, v: 8 }), B = sim.add({ e: so, dir: 1, s: so.len - 30, kind: sedan, v: 8 }); // (B comes from A's right)
+  let aFirst = null;
+  for (let k = 0; k < 400 && aFirst === null; k++) { sim.step(0.05, k * 0.05, { x: 0, y: 0 }); if (A.e !== we && B.e === so) aFirst = true; if (B.e !== so && A.e === we) aFirst = false; }
+  assert.equal(aFirst, false, "the one from the right goes first");
+}
+{
+  const l = buildGraph([[1, -600, 0, 600, 0]]), e = l.edges[0];
+  const sim = createTraffic(l, { seed: 4, max: 0, radius: 5000 });
+  sim.add({ e, dir: 1, s: 200, kind: xichlo, v: 3, lane: 0 });
+  const C = sim.add({ e, dir: 1, s: 150, kind: sedan, v: 12, lane: 0 });
+  for (let k = 0; k < 400; k++) sim.step(0.05, k * 0.05, { x: 0, y: 0 });
+  assert.equal(C.lane, 1, "the car changed lane"); assert.ok(C.s > 260, "and passed the cyclo");
+}
+// turning left at a light (Law 36/2024/QH15 art. 15(2)–(3)): the car moves to the inner lane before the junction and
+// gives way to the oncoming car going straight on, though it reached the junction first
+{
+  const y = buildGraph([[1, -300, 0, 0, 0, 300, 0], [2, 0, -300, 0, 0, 0, 300]]);
+  const ci = y.nodes.findIndex((o) => o.x === 0 && o.y === 0), we = y.edges.find((e) => e.pts[0] === -300), ea = y.edges.find((e) => e.cls === 1 && e !== we), no = y.edges.find((e) => e.cls === 2 && e.pts[3] === 300);
+  let t0 = 0;
+  while (lightAt(y, ci, we.id, t0) !== "green" || lightAt(y, ci, we.id, t0 - 0.05) === "green") t0 += 0.05; // the start of a green
+  const sim = createTraffic(y, { seed: 5, max: 0, radius: 2000 });
+  const A = sim.add({ e: we, dir: 1, s: we.len - 110, kind: sedan, v: 9, lane: 1 }), B = sim.add({ e: ea, dir: -1, s: ea.len - 118, kind: sedan, v: 9, lane: 1 });
+  A.next = { e: no, dir: 1 }; B.next = { e: we, dir: -1 }; // (A turns left, B goes straight on)
+  let laneAtLine = null, aT = null, bT = null;
+  for (let k = 0; k < 800 && (aT === null || bT === null); k++) {
+    sim.step(0.05, t0 + k * 0.05, { x: 0, y: 0 });
+    if (A.e === we && laneAtLine === null && we.len - A.s < stopLine(y, ci) + 1) laneAtLine = A.lane;
+    if (aT === null && A.e === no) aT = k; if (bT === null && B.e === we) bT = k;
+  }
+  assert.equal(laneAtLine, 0, "in the inner lane at the line");
+  assert.ok(aT !== null && bT !== null && bT < aT, `the oncoming car first (${bT} < ${aT})`);
+}
 console.log("core/sim ok");

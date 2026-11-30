@@ -174,10 +174,11 @@ export function createStream(world, o) {
     busy = true;
     try {
       await attribution;
-      const R = ringFor(phone, how), sel = K.select(mx, my, R), want = new Set();
+      const R = ringFor(phone, how), sel = K.select(mx, my, R), want = new Set(sel.map(({ z, x, y }) => `${z}/${x}/${y}`));
+      // queued tiles no longer selected (the player moved on, a scene switch) are not built: their decoded data goes
+      for (let i = queue.length - 1; i >= 0; i--) if (!want.has(queue[i].key)) queue.splice(i, 1);
       await Promise.all(sel.map(async ({ z, x, y, d }) => {
         const key = `${z}/${x}/${y}`, trees = z === 9 && d < R.treeRange, houses = z === 9 && d < R.houseRange;
-        want.add(key);
         const have = [...tiles.values()].find((v) => v.key === key && v.died == null && !v.stale);
         if (have && (have.trees || !trees)) return;
         if (queue.some((q) => q.key === key)) return;
@@ -219,7 +220,7 @@ export function createStream(world, o) {
   /** Ground (m, less base) and the tile level it came from at frame metres: the diorama's own ground near its square
    * (the layer is pushed under it there), else the finest built tile; null = none yet. */
   function groundAt(X, Y) {
-    if (half && Math.abs(X) < half + 560 && Math.abs(Y) < half + 560) return [W.ground(X, Y), 9];
+    if (half && W && Math.abs(X) < half + 560 && Math.abs(Y) < half + 560) return [W.ground(X, Y), 9];
     let z = 0;
     for (const v of tiles.values()) if (v.died == null && v.z > z) { const lx = X - v.ox, ly = v.oy - Y, S2 = v.side * M; if (lx >= 0 && ly >= 0 && lx < S2 && ly < S2) z = v.z; }
     const h = z ? heightAt(X, Y) : null;
@@ -295,7 +296,7 @@ export function createStream(world, o) {
     root.removeFromParent(); tiles.clear();
   }
   /** Move into another world's scene (a new scene was built with the same renderer). */
-  function attach(w) { W = w; w.scene.add(root); }
+  function attach(w) { W = w; w?.scene.add(root); } // (null: let the released scene go, mode.release)
   /** Class colours over the manifest's ({2: "#e7b532"}: the paddies at harvest); tiles built from now on use them. */
   function setColors(c) { colors = { ...c }; if (palette) palette = { ...palette, ...colors }; }
   return { update, heightAt, occupiedAt, setFrame, attach, setColors, dispose, stats, attribution, root, get frame() { return frame; } };

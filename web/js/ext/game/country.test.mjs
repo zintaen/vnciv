@@ -80,6 +80,26 @@ assert.deepEqual([...C.buildTile(d, origin, { palette: PAL, trees: true }).trees
 for (let k = 0; k < b.trees.length; k += 5) assert.ok([0, 1, 2, 3].includes(b.trees[k + 4]));
 assert.equal(C.buildTile(d, origin, { palette: PAL }).trees.length, 0); // z5: no trees by default
 
+// --- clearHouses: no house on a drawn road / rail (tunnels excepted) or on a ride way ------------------------------
+{
+  const t9 = { z: 9, x: 200, y: 100, side: C.side(9), lines: [
+    { kind: 1, attr: 2, flags: 0, xy: [0, 10000, 65535, 10000] }, // a primary road (8 m) along y = 10000
+    { kind: 2, attr: 0, flags: 2, xy: [0, 30000, 65535, 30000] }], // a rail in a tunnel: houses may stand over it
+    houses: { x: Uint16Array.from([100, 200, 300, 400, 500]), y: Uint16Array.from([10000, 10030, 30000, 50000, 60000]), size: Uint8Array.from([10, 6, 10, 10, 10]), angle: new Uint8Array(5) } };
+  const q = (t9.side / 65535) * 200, s9 = C.side(9); // (m per tile unit)
+  // a ride way across the tile at y = 50000 (map units), a rail bed (half-width 2.5 m)
+  const ride = [2.5, 200 * s9 - 1, 100 * s9 + (50000 * s9) / 65535, 201 * s9 + 1, 100 * s9 + (50000 * s9) / 65535];
+  const h = C.clearHouses(t9, [ride]);
+  assert.deepEqual([...h.y], [30000, 60000]); // on the road, beside it within 4 + 6·√½ m (30 units ≈ 2.9 m), on the ride: gone
+  assert.ok(30 * q < 4 + 6 * Math.SQRT1_2 && (60000 - 50000) * q > 2.5 + 10);
+  assert.equal(C.clearHouses({ ...t9, lines: [] }).x.length, 5); // nothing drawn: all kept
+  // a house by the tile's east edge and a road just across it, in the next tile (lines are cut at tile edges)
+  const edge = { ...t9, lines: [], houses: { x: Uint16Array.from([65500, 30000]), y: Uint16Array.from([20000, 20000]), size: Uint8Array.from([10, 10]), angle: new Uint8Array(2) } };
+  const across = [{ kind: 1, attr: 2, flags: 0, xy: [20, 0, 20, 65535] }]; // (x 20 units ≈ 2 m into the next tile)
+  assert.equal(C.clearHouses(edge).x.length, 2);
+  assert.deepEqual([...C.clearHouses(edge, [], [{ dx: 1, dy: 0, lines: across }]).x], [30000]);
+}
+
 // --- getTile: archive tile, a child cut from its ancestor, open sea ------------------------------------------------
 const store = new Map([["5/10/3", gz(encode(t5))]]);
 C.configure({ fetch: manifestFetch, base: BASE, host: "127.0.0.1", search: "", load: async (z, x, y) => store.get(`${z}/${x}/${y}`) || null });

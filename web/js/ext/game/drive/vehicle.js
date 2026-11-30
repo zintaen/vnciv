@@ -114,7 +114,7 @@ export function touchInput({ stickX = 0, gas = 0, brake = 0, handbrake = false, 
  * `every` m on the right of each direction, 0.9 lane width outside the outer lane, not within 15 m of a junction nor in any road's lanes.
  * Kinds: motorbikes 3 in 4, else sedan / SUV. Deterministic for a seed. → [{id, kind, x, y, h}]
  */
-export function planParked(g, seed = 1, { every = 45, cap = 400, near = null, radius = Infinity } = {}) {
+export function planParked(g, seed = 1, { every = 45, cap = 400, near = null, radius = Infinity, ok = null } = {}) {
   let a = seed >>> 0;
   const r = () => { a = (Math.imul(a, 1664525) + 1013904223) >>> 0; return a / 4294967296; };
   const out = [], tmp = [0, 0, 0];
@@ -126,6 +126,7 @@ export function planParked(g, seed = 1, { every = 45, cap = 400, near = null, ra
         if (near && Math.hypot(tmp[0] - near.x, tmp[1] - near.y) > radius) continue;
         const nr = g.near(tmp[0], tmp[1], 10);
         if (nr && nr.d < laneOffset(nr.e.lanes - 1) + LANE_W * 0.6) continue; // in some road's lanes (another road close by)
+        if (ok && !ok(tmp[0], tmp[1])) continue; // (ok(x, y): the caller's ground check — not in a building)
         const u = r();
         out.push({ id: `p${out.length}`, kind: u < 0.4 ? "scooter" : u < 0.75 ? "underbone" : u < 0.9 ? "sedan" : "suv", x: tmp[0], y: tmp[1], h: tmp[2] });
       }

@@ -103,7 +103,7 @@ export function buildGraph(roads = [], { lines = [], half = Infinity, core = nul
       const cls = Math.min(4, c.cls), rule = cls <= 1 ? 2 : 1;
       const lanesF = c.oneway < 0 ? 0 : c.lanesF || rule, lanesB = c.oneway > 0 ? 0 : c.lanesB || rule;
       const e = { id: edges.length, a: c.a, b: c.b, pts: c.pts, cum: c.cum, len: c.len, cls, lanes: Math.max(lanesF, lanesB), lanesF, lanesB,
-        oneway: c.oneway, urban: true, dual: cls <= 1, expressway: !!(c.flags & 512), maxF: c.maxF, maxB: c.maxB, name: c.name, ref: c.ref, layer: c.layer, osm: c.osm };
+        oneway: c.oneway, urban: true, dual: cls <= 1, expressway: !!(c.flags & 512), maxF: c.maxF, maxB: c.maxB, name: c.name, ref: c.ref, layer: c.layer, flags: c.flags, osm: c.osm };
       edges.push(e); nodes[e.a].e.push(e.id); if (e.b !== e.a) nodes[e.b].e.push(e.id);
     }
   }

@@ -7,8 +7,6 @@
 // comes into view at that zoom (index.json first, ~5 kB).
 import { t } from "../../i18n.js";
 import { decodeRoads } from "../../core/roads.js";
-import { buildGraph } from "../../core/graph.js";
-import { createWorldSim } from "../../core/sim.js";
 import { hash01 } from "../../core/util.js";
 import { createPlaces } from "../../core/places.js";
 import { lonLatToMap, EARTH_KM } from "../../core/util.js";
@@ -240,11 +238,16 @@ export async function install(app) {
   const M = app.motion, cap = M?.frameCap?.(1000 / 30);
   let simSc = null, shown = 0;
   const Rpx = (cam) => (app.w?.grid?.R ?? 25) * cam.scale;
+  // core/simclient.js is loaded at the first scene shown at street zoom, not at startup (the startup budget); the shared
+  // traffic sim runs in a module worker (an entry module starts it: tools/build.py gives entries worker URLs)
+  let SC = null;
   function simFor(sc) {
+    if (!SC) SC = import("../../core/simclient.js").then((m) => { m.setSimWorker(() => new Worker(new URL("../../core/simworker.js", import.meta.url), { type: "module" })); SC = m; }).catch((e) => console.warn("streets: no traffic sim", e));
+    if (SC instanceof Promise) return null;
     if (simSc !== sc) {
       simSc = sc;
       // the role-play's drive graph: classes 0–4, no country lines (game/live.js)
-      sc.sim ??= createWorldSim(buildGraph([], { core: decodeRoads(sc.doc, (c) => c <= 4), half: sc.doc.half_m }), { scene: sc.id, tourist: sc.id === "hn" });
+      sc.sim ??= SC.createSharedSim({ scene: sc.id, tourist: sc.id === "hn", doc: sc.doc, half: sc.doc.half_m }); // (a Web Worker when it can)
     }
     return sc.sim;
   }
@@ -259,7 +262,7 @@ export async function install(app) {
       if (!sc) return;
       cap?.drew();
       const sim = simFor(sc);
-      if (!sim.advance(Date.now() / 1000, 4)) { shown = 1; return; } // catching up in 4 ms slices
+      if (!sim || !sim.advance(Date.now() / 1000, 4)) { shown = 1; return; } // catching up in 4 ms slices
       const A = sc.art.aff, s = cam.scale, k = Math.hypot(A[0], A[2]); // map units per metre
       const keep = Math.min(1, 0.25 + 0.75 * (Rpx(cam) - SIM_RPX) / (FULL_RPX - SIM_RPX)); // the sample shown
       for (const a of sim.agents) {

@@ -1,0 +1,454 @@
+// Where the diorama's still things stand (no three.js; the validator runs it in node: tools/validate_world.mjs):
+// street trees, power poles and lamps along the streets, trees in the parks, and the things in front of the shops.
+// Rules: on the sidewalk side of a street, never on any carriageway (core/space.js clear: the drawn width of every
+// road, not only the street a thing is planted along), never in a building or in water (lamps may stand on bridges).
+import { pathOf, along, planCrowd, walkerAt } from "../logic.js";
+import { rng } from "../../../core/util.js";
+import { scatter } from "../geom.js";
+import { widthOf } from "../../../core/space.js";
+
+/** Kerb-side spots every `every` m along the rows of classes `cls`, on sides `side` (+1 right), `gap` m off the
+ *  carriageway edge, the first `cap`; each must keep `r` m clear of every carriageway. fn(x, y, heading, side). */
+export function streetSpots(rows, sp, { cls, every, side, cap, gap = 1.6, r = 0.3, dry = true, half }, fn) {
+  let n = 0;
+  const out = [0, 0, 0];
+  for (const row of rows) {
+    if (!cls.includes(row[0])) continue;
+    const p = pathOf(row, 1), w = widthOf(row) / 2;
+    for (let s = every / 2; s < p.len && n < cap; s += every) {
+      along(p, s, out);
+      for (const sd of side) {
+        const x = out[0] + Math.sin(out[2]) * (w + gap) * sd, y = out[1] - Math.cos(out[2]) * (w + gap) * sd;
+        if (Math.abs(x) > half - 4 || Math.abs(y) > half - 4 || sp.hit(x, y, 1.2) || sp.clear(x, y) < r || (dry && sp.wet(x, y))) continue;
+        fn(x, y, out[2], sd); n++;
+      }
+    }
+  }
+  return n;
+}
+
+/** Street furniture of a scene: {trees: [[x, y, kind 0 bàng | 1 sao | 2 dầu]], poles: [[x, y, heading]], lamps:
+ *  [[x, y, heading, side]]}. r: the scene's seeded rng (park trees first, then the street trees). */
+export function furniture(C, rows, sp, r, phone = false) {
+  const half = C.half_m, trees = [], poles = [], lamps = [];
+  for (const [x, y] of scatter(C.parks || [], phone ? 300 : 180, phone ? 450 : 1400, r)) if (sp.clear(x, y) >= 0.4 && !sp.hit(x, y, 0.4) && !sp.wet(x, y)) trees.push([x, y, r() < 0.6 ? 2 : 0]);
+  streetSpots(rows, sp, { cls: [1, 2, 3, 4], every: phone ? 24 : 16, side: [1, -1], cap: phone ? 700 : 2400, r: 0.4, half }, (x, y) => trees.push([x, y, r() < 0.45 ? 0 : r() < 0.6 ? 1 : 2]));
+  streetSpots(rows, sp, { cls: [2, 3, 4], every: 32, side: [1], cap: phone ? 500 : 1600, r: 0.25, half }, (x, y, h) => poles.push([x, y, h]));
+  streetSpots(rows, sp, { cls: [0, 1, 2], every: 38, side: [-1], cap: phone ? 300 : 900, r: 0.2, dry: false, half }, (x, y, h, sd) => lamps.push([x, y, h, sd]));
+  return { trees, poles, lamps };
+}
+
+/** Footprint radius (m) of the shop-front things, for the clearance checks. */
+export const FRONT_R = { pot_plant: 0.3, pot_tall: 0.3, sign_frame_v: 0.3, stall_cart: 0.9, stools_set: 0.8, stool_plastic: 0.25 };
+/** The things in front of kit house o (geom.js buildings().kit): [[name, x, y, yaw, paint a?, paint b?]] on its
+ *  sidewalk; hk(k, salt) the house's hash, P the paints. */
+export function frontProps(o, sp, hk, P) {
+  const res = [];
+  const Lf = Math.hypot(o.bx - o.ax, o.by - o.ay), fx = Math.sin(o.yaw), fz = Math.cos(o.yaw);
+  const mx = (o.ax + o.bx) / 2, my = (o.ay + o.by) / 2, ux = (o.bx - o.ax) / Lf, uy = (o.by - o.ay) / Lf, nx = fx, ny = -fz;
+  const put = (name, a, out, yaw, pa, pb) => { const x = mx + ux * a + nx * out, y = my + uy * a + ny * out, rr = FRONT_R[name] || 0.3; if (sp.clear(x, y) >= rr && !sp.hit(x, y, rr * 0.8) && !sp.wet(x, y)) res.push([name, x, y, yaw, pa, pb]); };
+  const side = hk(o.k, 114) % 2 ? 1 : -1, edge = Lf / 2 - 0.45;
+  const v = hk(o.k, 110) % 100;
+  if (v < 50) put(v < 34 ? "pot_plant" : "pot_tall", side * edge, 0.55, o.yaw + v, P.POTC[v % 6]);
+  if (hk(o.k, 115) % 100 < 30) put("pot_plant", -side * edge, 0.5, o.yaw + 1.3, P.POTC[(v + 3) % 6]);
+  if (hk(o.k, 111) % 100 < 32) put("sign_frame_v", -side * (edge - 0.1), 0.42, o.yaw, P.SIGNC[hk(o.k, 116) % 8]);
+  const st = hk(o.k, 112) % 100;
+  if (st < 11) { put("stall_cart", side * 0.4, 1.7, o.yaw + Math.PI / 2, o.awning); put("stools_set", -side * 1.3, 1.9, o.yaw, P.STOOLC[st % 4], P.STOOLC[(st + 1) % 4]); }
+  else if (st < 24) for (let s = 0; s < 3; s++) put("stool_plastic", -side * (0.3 + s * 0.55), 1.0 + (s % 2) * 0.35, o.yaw + s, P.STOOLC[(st + s) % 4]);
+  return res;
+}
+/** The house hash of the kit (stable per building index). */
+export const hk = (k, s) => (Math.imul(k + 1, 2654435761) ^ Math.imul(s + 7, 40503)) >>> 0;
+
+/** A market's stalls: 8 around its point, 8 m out, each kept off carriageways, buildings and water (r 1.2 m). */
+export function stalls(C, sp) {
+  const out = [];
+  (C.markets || []).forEach((m) => {
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * 6.283, x = m.x + Math.cos(a) * 8, y = m.y + Math.sin(a) * 8;
+      if (sp.clear(x, y) >= 1.2 && !sp.hit(x, y, 1.0) && !sp.wet(x, y)) out.push([x, y, a, i]);
+    }
+  });
+  return out;
+}
+
+// --- people and boats (the f(t) ones the 3D draws; the shared sim's vehicles are core/sim.js) ---------------------
+
+/** Circling crowds at the markets and landmarks (logic.js planCrowd), less any whose loop (±15 %, checked every metre or so) touches a
+ *  carriageway, a building or water. */
+export function crowds(C, sp, phone = false) {
+  const out = [];
+  (C.markets || []).forEach((m, k) => out.push(...planCrowd(m.x, m.y, phone ? 8 : 14, 14, 100 + k)));
+  for (const l of C.landmarks || []) out.push(...planCrowd(l.x, l.y, phone ? 4 : 8, 20, 300 + out.length));
+  const ok = (o) => { const n = Math.ceil(o.rad * 7.3); for (let k = 0; k < n; k++) { const a = (k / n) * 6.2832; for (const f of [0.85, 1, 1.15]) { const x = o.x + Math.cos(a) * o.rad * f, y = o.y + Math.sin(a) * o.rad * f; if (sp.wet(x, y) || sp.hit(x, y, 0.3) || sp.clear(x, y) < 0.3) return false; } } return true; };
+  return out.filter(ok);
+}
+
+/** A walker's position at time t (s) → out [x, y, heading]: circling (logic.js walkerAt), back and forth on one
+ *  sidewalk (`p`, `side`: turns back on the same sidewalk) or along `legs` (walks and waits, a cycle). */
+export function walkAt(o, t, out = [0, 0, 0]) {
+  if (o.legs) {
+    let u = (((o.off + t) % o.T) + o.T) % o.T;
+    for (const g of o.legs) {
+      if (u > g.d) { u -= g.d; continue; }
+      if (g.wait) { out[0] = g.x; out[1] = g.y; out[2] = g.h; return out; }
+      const f = g.d ? u / g.d : 0;
+      out[0] = g.x0 + (g.x1 - g.x0) * f; out[1] = g.y0 + (g.y1 - g.y0) * f; out[2] = Math.atan2(g.y1 - g.y0, g.x1 - g.x0);
+      return out;
+    }
+  }
+  if (!o.p) return walkerAt(o, t, out);
+  const L = o.p.len, d = (((o.off + o.v * t) % (2 * L)) + 2 * L) % (2 * L), fwd = d < L;
+  along(o.p, fwd ? d : 2 * L - d, out);
+  out[0] += Math.sin(out[2]) * o.lane * o.side; out[1] -= Math.cos(out[2]) * o.lane * o.side;
+  if (!fwd) out[2] += Math.PI;
+  return out;
+}
+const onFoot = (sp, x, y) => sp.clear(x, y) >= 0.25 && !sp.hit(x, y, 0.3) && !sp.wet(x, y);
+
+/** Up to n sidewalk walkers within R m of (x, y), back and forth on a stretch of a fitted street piece
+ *  (world/streets.js) where it leaves `room` ≥ 1.2 m between the kerb and the houses: on one side, 0.3–1.2 m from the
+ *  kerb, turning back on the same sidewalk at the stretch's ends; the stretch (15–80 m) clear of carriageways,
+ *  buildings and water, checked every metre. Seeded. */
+export function sidewalkWalkers(rows, sp, x, y, seed, n, R = 260) {
+  const rr = rng(seed), out = [], q = [0, 0, 0];
+  const near = rows.filter((row) => row[0] <= 4 && (row.room ?? 2) >= 1.2 && row.some((v, i) => i % 2 === 1 && Math.abs(v - x) < R && Math.abs(row[i + 1] - y) < R));
+  if (!near.length) return out;
+  for (let k = 0; k < n * 3 && out.length < n; k++) {
+    const row = near[Math.floor(rr() * near.length)], p = pathOf(row, 1), room = Math.min(row.room ?? 2, 2.4);
+    const lane = widthOf(row) / 2 + 0.3 + rr() * Math.min(0.9, room - 0.9), s0 = rr() * p.len, v = (rr() < 0.5 ? -1 : 1) * (1.0 + rr() * 0.6), ph = rr() * 6.283, side = rr() < 0.5 ? 1 : -1;
+    const ok = (s) => { along(p, s, q); return onFoot(sp, q[0] + Math.sin(q[2]) * lane * side, q[1] - Math.cos(q[2]) * lane * side); };
+    if (!ok(s0) || Math.hypot(q[0] - x, q[1] - y) > R) continue;
+    let a = s0, b = s0;
+    while (a - 1 >= 0 && s0 - a < 40 && ok(a - 1)) a -= 1;
+    while (b + 1 <= p.len && b - s0 < 40 && ok(b + 1)) b += 1;
+    if (b - a < 15) continue;
+    const st = [row[0]];
+    for (let s = a; s <= b + 1e-6; s += 1) { along(p, s, q); st.push(q[0], q[1]); }
+    const sp2 = pathOf(st, 1);
+    // (the walker follows the resampled path's chords, offset by its own headings: checked again as walked)
+    let walked = true;
+    for (let s = 0; s <= sp2.len && walked; s += 0.25) { along(sp2, s, q); walked = onFoot(sp, q[0] + Math.sin(q[2]) * lane * side, q[1] - Math.cos(q[2]) * lane * side); }
+    if (!walked) continue;
+    out.push({ p: sp2, off: rr() * sp2.len, v, lane, side, ph });
+  }
+  return out;
+}
+
+/** Walkers who cross the street at a zebra (geom.js zebraSpots) within R m of (x, y): along one sidewalk to the kerb,
+ *  a wait (WAIT_MIN…WAIT_MAX s: the gap or the light; illustrative, not read from the signals), across on the zebra,
+ *  along the other sidewalk, back on that same sidewalk, a wait, across, back — a cycle. Each sidewalk stretch
+ *  (10–30 m, straight along the street at the zebra) is clear of carriageways, buildings and water every metre. */
+export const WAIT_MIN = 6, WAIT_MAX = 25;
+export function crossingWalkers(spots, sp, x, y, seed, n, R = 260) {
+  const rr = rng(seed), out = [];
+  const near = spots.filter((z) => Math.abs(z.x - x) < R && Math.abs(z.y - y) < R);
+  for (let k = 0; k < n * 3 && out.length < n && near.length; k++) {
+    const z = near[Math.floor(rr() * near.length)], nx = -z.uy, ny = z.ux, half = z.w / 2 + 0.3 + rr() * 0.6, j = (rr() - 0.5) * 2.4; // (j: where on the zebra's width)
+    const kerb = (sd) => [z.x + nx * half * sd + z.ux * j, z.y + ny * half * sd + z.uy * j];
+    const run = (sd, dir) => { const [kx, ky] = kerb(sd); let L = 0; while (L < 30 && onFoot(sp, kx + z.ux * dir * (L + 1), ky + z.uy * dir * (L + 1))) L++; return onFoot(sp, kx, ky) ? L : 0; };
+    let best = null;
+    for (const dir of [1, -1]) { const L = Math.min(run(1, dir), run(-1, dir)); if (L >= 10 && (!best || L > best[1])) best = [dir, L]; }
+    if (!best) continue;
+    const [dir, L] = best, v = 1.0 + rr() * 0.5, [ax, ay] = kerb(1), [bx, by] = kerb(-1);
+    const fx = z.ux * dir * L, fy = z.uy * dir * L, w1 = WAIT_MIN + rr() * (WAIT_MAX - WAIT_MIN), w2 = WAIT_MIN + rr() * (WAIT_MAX - WAIT_MIN);
+    const walk = (x0, y0, x1, y1) => ({ x0, y0, x1, y1, d: Math.hypot(x1 - x0, y1 - y0) / v });
+    const wait = (px, py, h, d) => ({ wait: true, x: px, y: py, h, d });
+    const across = Math.atan2(by - ay, bx - ax);
+    const legs = [walk(ax + fx, ay + fy, ax, ay), wait(ax, ay, across, w1), walk(ax, ay, bx, by), walk(bx, by, bx + fx, by + fy),
+      walk(bx + fx, by + fy, bx, by), wait(bx, by, across + Math.PI, w2), walk(bx, by, ax, ay), walk(ax, ay, ax + fx, ay + fy)];
+    const T = legs.reduce((a, g) => a + g.d, 0);
+    out.push({ legs, T, off: rr() * T, zebra: z, ph: rr() * 6.283, v });
+  }
+  return out;
+}
+/** Is (x, y) on a zebra of `spots` (the stripes' band, 1.6 m either side of the crossing's line)? */
+export function onZebra(spots, x, y) {
+  for (const z of spots) {
+    const dx = x - z.x, dy = y - z.y, a = dx * z.ux + dy * z.uy, b = -dx * z.uy + dy * z.ux;
+    if (Math.abs(a) <= 1.6 && Math.abs(b) <= z.w / 2 + 1.0) return true;
+  }
+  return false;
+}
+
+/** Walkers keep apart (a cheap separation step, no state): positions P [x0, y0, x1, y1, …] within MIN_GAP m of each
+ *  other are pushed apart along the line between them, each by half the overlap, a push kept only where the walker
+ *  stays on foot (ok(x, y)); up to `passes` passes. Returns the pushes made. ponytail: position-based, no velocities;
+ *  a dense crowd that should steer early needs an RVO step. */
+export const MIN_GAP = 0.55;
+export function separate(P, ok, passes = 12) { // (stops at the first pass that moves nobody: 12 for a crowd held at a kerb by the light)
+  let moved = 0;
+  for (let k = 0; k < passes; k++) { const m = separate1(P, ok); moved += m; if (!m) break; }
+  return moved;
+}
+function separate1(P, ok) {
+  const n = P.length >> 1, grid = new Map(), key = (i, j) => i * 65599 + j;
+  for (let k = 0; k < n; k++) { const q = key(Math.floor(P[2 * k] / 2), Math.floor(P[2 * k + 1] / 2)); const l = grid.get(q); if (l) l.push(k); else grid.set(q, [k]); }
+  let moved = 0;
+  for (let k = 0; k < n; k++) {
+    const i0 = Math.floor(P[2 * k] / 2), j0 = Math.floor(P[2 * k + 1] / 2);
+    for (let i = i0 - 1; i <= i0 + 1; i++) for (let j = j0 - 1; j <= j0 + 1; j++) for (const m of grid.get(key(i, j)) || []) {
+      if (m <= k) continue;
+      let dx = P[2 * m] - P[2 * k], dy = P[2 * m + 1] - P[2 * k + 1], d = Math.hypot(dx, dy);
+      if (d >= MIN_GAP) continue;
+      if (d < 1e-6) { dx = Math.cos(k + m); dy = Math.sin(k + m); d = 1; } else { dx /= d; dy /= d; }
+      const e = (MIN_GAP - Math.min(d, MIN_GAP)) / 2 + 1e-3;
+      const ax = P[2 * k] - dx * e, ay = P[2 * k + 1] - dy * e, bx = P[2 * m] + dx * e, by = P[2 * m + 1] + dy * e;
+      const okA = ok(ax, ay), okB = ok(bx, by);
+      if (okA) { P[2 * k] = ax; P[2 * k + 1] = ay; }
+      if (okB) { P[2 * m] = bx; P[2 * m + 1] = by; }
+      if (okA && !okB) { P[2 * k] -= dx * e; P[2 * k + 1] -= dy * e; if (!ok(P[2 * k], P[2 * k + 1])) { P[2 * k] += dx * e; P[2 * k + 1] += dy * e; } }
+      if (okB && !okA) { P[2 * m] += dx * e; P[2 * m + 1] += dy * e; if (!ok(P[2 * m], P[2 * m + 1])) { P[2 * m] -= dx * e; P[2 * m + 1] -= dy * e; } }
+      if (!okA && !okB) { // (both against an edge, e.g. two on a zebra: one steps aside, across the line between them)
+        for (const sg of [1, -1]) { const cx = P[2 * m] - dy * sg * 2 * e, cy = P[2 * m + 1] + dx * sg * 2 * e; if (ok(cx, cy)) { P[2 * m] = cx; P[2 * m + 1] = cy; break; } }
+      }
+      moved++;
+    }
+  }
+  return moved;
+}
+
+/** River boats: along the rivers (C.rivers rows [width m, x0, y0, …]) on the runs longer than 200 m where the water
+ *  is wide enough for a hull (wet at the centre line and 1.6 m to each side, checked every 2 m, 14 m inside the scene's edge). A run wide enough
+ *  for two water lanes (LANES: the widest offset wet at ±(lane + 1.6) all along, checked every 5 m) carries up to 6
+ *  boats keeping to the right of their way (logic.js vehicleAt), all at one speed so none catches another; a narrow
+ *  run one boat on the centre line. */
+export const LANES = [12, 8, 5, 3], BOAT_V = 2.4;
+export function boatPlan(C, sp) {
+  const out = [], q = [0, 0, 0];
+  const wetAt = (o) => sp.wet(q[0] + Math.sin(q[2]) * o, q[1] - Math.cos(q[2]) * o);
+  const H = (C.half_m ?? Infinity) - LANES[0] - 2; // (a lane's hull stays inside the scene square: no water beyond it)
+  const ok = () => Math.abs(q[0]) < H && Math.abs(q[1]) < H && wetAt(0) && wetAt(1.6) && wetAt(-1.6);
+  const runs = [];
+  for (const row of C.rivers || []) {
+    const p = pathOf(row, 1);
+    let run = null;
+    for (let s = 0; s <= p.len; s += 2) { // (2 m: the boat drives the chords between the samples)
+      along(p, s, q);
+      if (ok()) (run ||= [0]).push(q[0], q[1]);
+      else { if (run) runs.push(run); run = null; }
+    }
+    if (run) runs.push(run);
+  }
+  runs.map((r) => pathOf(r, 1)).filter((p) => p.len > 200).forEach((p, k) => {
+    const lane = LANES.find((L) => { for (let s = 0; s <= p.len; s += 5) { along(p, s, q); for (const o of [L - 1.6, L + 1.6, -L + 1.6, -L - 1.6]) if (!wetAt(o)) return false; } return true; }) || 0;
+    const n = lane ? Math.min(6, Math.floor(p.len / 350)) : 1;
+    for (let i = 0; i < n; i++) out.push({ p, off: ((i + 0.5) / n) * p.len, v: (k + i) % 2 ? BOAT_V : -BOAT_V, lane });
+  });
+  return out;
+}
+
+// --- trains and ferries by their timetables (web/data/transit.json) ----------------------------------------------
+const M_UNIT = 200;
+/** Atlas map units → the scene's local metres (x east, y north; logic.js toMap's inverse). */
+export const toLocal = (C, mx, my) => [(mx - C.map.x) * (C.map.m_per_unit || M_UNIT), -(my - C.map.y) * (C.map.m_per_unit || M_UNIT)];
+/** The arc length along path p nearest (x, y) → [s, distance]. */
+function project(p, x, y) {
+  let best = [0, Infinity], acc = 0;
+  for (let i = 0; i + 3 < p.pts.length; i += 2) {
+    const ax = p.pts[i], ay = p.pts[i + 1], bx = p.pts[i + 2], by = p.pts[i + 3], dx = bx - ax, dy = by - ay, L = Math.hypot(dx, dy) || 1e-9;
+    const f = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (L * L))), d = Math.hypot(ax + dx * f - x, ay + dy * f - y);
+    if (d < best[1]) best = [acc + f * L, d];
+    acc += L;
+  }
+  return best;
+}
+const hm = (s) => { const [h, m] = s.split(":").map(Number); return h * 60 + m; };
+export const TRAIN_V = 12, METRO_V = 11, FERRY_V = 8, DWELL = 20; // m/s near a station / in the scene, min (illustrative)
+const DAY = 1440;
+/** Minutes since 00:00 Vietnam time for a UTC second-of-day clock (mode.js's shared clock). */
+export const vnMin = (tsec) => ((((tsec / 60 + 420) % DAY) + DAY) % DAY);
+
+/** The scene's scheduled movers: [{kind: "train" | "metro" | "ferry", p (path, local m), lane, cars, at(minute) → s
+ *  along p or null (not in the scene)}]. Trains: every SE train calling at a transit.json station within 3 km of the
+ *  square, on the mainline track (rail rows kind 0, > 300 m) nearest it (within 300 m, or running on to it from an end): in at TRAIN_V, standing at the station from arr to
+ *  dep (DWELL min before the first departure / after the last arrival), out at TRAIN_V (S-bound towards the track's southern end). Metro: on the longest metro track (kind 1) of a
+ *  city with an open line, one train each way every `windows` headway between open and close (both tracks ±1.8 m). out.tracks: the side
+ *  (platform) tracks the trains use, rail rows to draw and to count as track bed.
+ *  Ferries: a transit.json ferry with departures whose travel.json leg starts in the square, from the pier at FERRY_V
+ *  (out) and in to it, drawn only while in the square and on the scene's water (sp) (back: arriving at departure + leg km / FERRY_V). Days of service and Tết changes are not read. */
+export const PLAT_R = 250, PLAT_OFF = [0, 4.5, -4.5];
+/** The stretch [a, b] of path p offset `off` m to its right → a rail row [0, x0, y0, …] (every 10 m). */
+function offsetPath(p, a, b, off) {
+  const row = [0], q = [0, 0, 0];
+  for (let s = a; s <= b + 1e-6; s += 10) { along(p, s, q); row.push(q[0] + Math.sin(q[2]) * off, q[1] - Math.cos(q[2]) * off); }
+  return row;
+}
+export function scheduled(C, transit, travel, sp = null) {
+  const out = [];
+  out.tracks = [];
+  if (!transit || !C.map) return out;
+  const half = C.half_m, inSq = (x, y) => Math.abs(x) < half && Math.abs(y) < half;
+  const rails = (k) => (C.rail || []).filter((r) => r[0] === k).map((r) => pathOf(r, 1)).sort((a, b) => b.len - a.len);
+  // mainline
+  for (const [i, st] of (transit.rail?.stations || []).entries()) {
+    const [x, y] = toLocal(C, st.x, st.y);
+    if (Math.abs(x) > half + 3000 || Math.abs(y) > half + 3000) continue;
+    const p = rails(0).filter((q) => q.len > 300).sort((a, b) => project(a, x, y)[1] - project(b, x, y)[1])[0];
+    if (!p) continue;
+    let [s0, d] = project(p, x, y); // (a station beyond the track's end in the square: the track runs on to it)
+    if (d > 300 && (s0 < 1 || s0 > p.len - 1)) s0 = s0 < 1 ? -d : p.len + d; else if (d > 300) continue;
+    // platforms: a train takes the lowest track free over its stay (±5 min), lanes PLATFORM m apart, joining the main
+    // line within PLAT_R m of the station (the side tracks are drawn: out.tracks)
+    const busy = [[], [], []], calls = [];
+    for (const tr of transit.rail.trains || []) {
+      const stop = tr.stops.find((q) => q[0] === i);
+      if (!stop) continue;
+      const a0 = (stop[1] ?? stop[2] - DWELL) - 5, d0 = (stop[2] ?? stop[1] + DWELL) + 5, a = ((a0 % DAY) + DAY) % DAY; // (times run over several days: a daily cycle)
+      calls.push([tr, stop, a, a + d0 - a0]);
+    }
+    calls.sort((u, v) => u[2] - v[2]);
+    const clash = (w, a, d) => w.some(([x, y]) => a < y && x < d || a + DAY < y && x < d + DAY || a < y + DAY && x + DAY < d);
+    const plat = new Map();
+    for (const [tr, , a, d] of calls) { const k = busy.findIndex((w) => !clash(w, a, d)); plat.set(tr.id, Math.max(0, k)); if (k >= 0) busy[k].push([a, d]); }
+    for (const k of [1, 2]) if (busy[k].length && s0 > 0 && s0 < p.len) out.tracks.push(offsetPath(p, Math.max(0, s0 - PLAT_R), Math.min(p.len, s0 + PLAT_R), PLAT_OFF[k]));
+    const southUp = p.pts[p.pts.length - 1] < p.pts[1]; // (increasing s heads south)
+    for (const tr of transit.rail.trains || []) {
+      const stop = tr.stops.find((q) => q[0] === i);
+      if (!stop) continue;
+      const sg = (tr.dir === "S") === southUp ? 1 : -1, arr = stop[1], dep = stop[2];
+      const reach = p.len + Math.abs(s0) + Math.abs(s0 - p.len); // (far enough to cross the whole track)
+      const po = PLAT_OFF[plat.get(tr.id) || 0];
+      out.push({ kind: "train", id: tr.id, p, lane: 0, laneAt: po ? (s) => po * Math.max(0, Math.min(1, (PLAT_R - Math.abs(s - s0)) / 100)) : null, cars: 3, at: (m) => {
+        const before = arr == null ? null : ((arr - m) % DAY + DAY) % DAY, after = dep == null ? null : ((m - dep) % DAY + DAY) % DAY;
+        let s = null;
+        const a = arr ?? dep - DWELL, d = dep ?? arr + DWELL; // (at the origin it stands DWELL min before leaving, at the terminus after arriving)
+        if (((m - a) % DAY + DAY) % DAY <= ((d - a) % DAY + DAY) % DAY) s = s0;
+        else if (before != null && before * 60 * TRAIN_V < reach) s = s0 - sg * before * 60 * TRAIN_V;
+        else if (after != null && after * 60 * TRAIN_V < reach) s = s0 + sg * after * 60 * TRAIN_V;
+        return s != null && s >= 0 && s <= p.len ? s : null;
+      }, dir: sg });
+    }
+  }
+  // metro
+  const line = (transit.metro || []).find((m) => m.city === C.id && /open/.test(m.status || ""));
+  const mp = line && rails(1)[0];
+  if (mp) {
+    const svc = (line.service || [])[0];
+    const windows = svc?.windows || [[svc?.open || "05:30", svc?.close || "22:00", 10]];
+    for (const dir of [1, -1]) out.push({ kind: "metro", id: `${line.id}${dir > 0 ? "+" : "-"}`, p: mp, lane: 1.8, cars: 4, dir, at: (m) => {
+      const w = windows.find(([a, b]) => m >= hm(a) && m < hm(b));
+      if (!w) return null;
+      const h = w[2] * 60, u = (((m - hm(w[0])) * 60 + (dir > 0 ? 0 : h / 2)) % h) * METRO_V; // (the other way half a headway later)
+      return u <= mp.len ? (dir > 0 ? u : mp.len - u) : null;
+    } });
+  }
+  // ferries
+  for (const f of transit.ferry || []) {
+    const leg = f.leg && travel?.legs?.find((l) => l.id === f.leg);
+    if (!leg || !f.departures?.out) continue;
+    const flat = [0];
+    for (let i = 0; i + 1 < leg.path.length; i += 2) flat.push(...toLocal(C, leg.path[i], leg.path[i + 1]));
+    if (!inSq(flat[1], flat[2])) continue;
+    // (drawn only along the first stretch from the pier that stays in the square and on the scene's water)
+    const full = pathOf(flat, 1), q = [0, 0, 0], cut = [0];
+    for (let s = 0; s <= full.len; s += 10) { along(full, s, q); if (!inSq(q[0], q[1]) || (sp && !sp.wet(q[0], q[1]))) break; cut.push(q[0], q[1]); }
+    if (cut.length < 7) continue;
+    const p = pathOf(cut, 1), legM = (leg.km || f.km || 0) * 1000;
+    const runs = [...f.departures.out.map((d) => [hm(d), 1]), ...(f.departures.back || []).map((d) => [(hm(d) + legM / FERRY_V / 60) % DAY, -1])];
+    runs.forEach(([t0, sg], k) => out.push({ kind: "ferry", id: `${f.id}${k}`, p, lane: 0, dir: sg, at: (m) => {
+      const dt = sg > 0 ? ((m - t0) % DAY + DAY) % DAY : ((t0 - m) % DAY + DAY) % DAY, s = dt * 60 * FERRY_V;
+      return s <= p.len ? s : null;
+    } }));
+  }
+  return out;
+}
+/** A scheduled mover's car c at Vietnam minute m → out [x, y, heading] or null when not in the scene. Cars trail
+ *  CAR_LEN m behind the head; heading along the way of travel. */
+export const CAR_LEN = 19;
+export function scheduledAt(o, m, c = 0, out = [0, 0, 0]) {
+  const s0 = o.at(m);
+  if (s0 == null) return null;
+  const s = s0 - (o.dir || 1) * c * CAR_LEN;
+  if (s < 0 || s > o.p.len) return null;
+  along(o.p, s, out);
+  if ((o.dir || 1) < 0) out[2] += Math.PI;
+  const lane = o.laneAt ? o.laneAt(s) * (o.dir || 1) : o.lane; // (platform offsets are fixed to the track's right)
+  out[0] += Math.sin(out[2]) * lane; out[1] -= Math.cos(out[2]) * lane; // (keep right)
+  return out;
+}
+
+// --- a buffalo crossing a village road (yields to traffic) --------------------------------------------------------
+/** Up to n buffalo walks within R m of (x, y) across a residential street (class 4 pieces): from open ground on one
+ *  side (no building within 15 m, dry, ≥ 8 m off any carriageway) straight across to open ground on the other, and
+ *  back, at a buffalo's 0.6 m/s. Seeded. State: {pts [ax, ay, k1x, k1y, k2x, k2y, bx, by], s, dir, x, y, h}. */
+export function buffaloCrossings(rows, sp, x, y, seed, n, R = 220) {
+  const rr = rng(seed), out = [], q = [0, 0, 0];
+  const open = (px, py) => !sp.wet(px, py) && !sp.hit(px, py, 15) && sp.clear(px, py) >= 8;
+  const near = rows.filter((r) => r[0] === 4 && r.some((v, i) => i % 2 === 1 && Math.abs(v - x) < R && Math.abs(r[i + 1] - y) < R));
+  for (let k = 0; k < n * 20 && out.length < n && near.length; k++) {
+    const row = near[Math.floor(rr() * near.length)], p = pathOf(row, 1);
+    along(p, rr() * p.len, q);
+    const nx = Math.sin(q[2]), ny = -Math.cos(q[2]), hw = (row.w ?? 5.5) / 2, far = hw + 12;
+    const A = [q[0] + nx * far, q[1] + ny * far], B = [q[0] - nx * far, q[1] - ny * far];
+    if (!open(...A) || !open(...B)) continue;
+    const k1 = [q[0] + nx * (hw + 1.5), q[1] + ny * (hw + 1.5)], k2 = [q[0] - nx * (hw + 1.5), q[1] - ny * (hw + 1.5)];
+    out.push({ pts: [...A, ...k1, ...k2, ...B], s: rr() * 2 * far, dir: 1, x: A[0], y: A[1], h: 0, mid: [q[0], q[1]], len: 2 * far, cross: true });
+  }
+  return out;
+}
+export const BUFFALO_V = 0.6;
+/** One step of a crossing buffalo: walks its line back and forth; it does not step off the kerb (k1 / k2) onto the
+ *  carriageway while blocked(mid) — a vehicle near the crossing — and once on it keeps going. */
+export function stepCrosser(o, dt, blocked) {
+  const P = o.pts, seg = (i) => Math.hypot(P[i + 2] - P[i], P[i + 3] - P[i + 1]);
+  const kIn = seg(0), kOut = kIn + seg(2); // (arc lengths of the two kerbs along the line)
+  let s = o.s + o.dir * BUFFALO_V * dt;
+  const entering = o.dir > 0 ? o.s <= kIn && s > kIn : o.s >= kOut && s < kOut;
+  if (entering && blocked(o.mid[0], o.mid[1])) s = o.s; // (waits at the kerb)
+  if (s >= o.len) { s = o.len; o.dir = -1; } else if (s <= 0) { s = 0; o.dir = 1; }
+  o.s = s;
+  let u = s, i = 0;
+  while (i < 4 && u > seg(i)) { u -= seg(i); i += 2; }
+  const L = seg(i) || 1;
+  o.x = P[i] + ((P[i + 2] - P[i]) * u) / L; o.y = P[i + 1] + ((P[i + 3] - P[i + 1]) * u) / L;
+  o.h = Math.atan2(P[i + 3] - P[i + 1], P[i + 2] - P[i]) + (o.dir < 0 ? Math.PI : 0);
+  return o;
+}
+
+// --- zebra crossers that read the road: the signal phase and the traffic -----------------------------------------
+/** One step of a zebra crosser (crossingWalkers): walks its legs; at a kerb wait it leaves only once the leg's
+ *  minimum wait is over and canGo(o.zebra) says so (the pedestrian phase of a signal, no vehicle too close to stop).
+ *  State: o.k (leg), o.u (s into it); first call starts at o.off into the cycle. → out [x, y, heading]. */
+export function stepWalker(o, dt, canGo, out = [0, 0, 0]) {
+  const L = o.legs;
+  if (o.k == null) { let u = ((o.off % o.T) + o.T) % o.T, k = 0; while (u > L[k].d) { u -= L[k].d; k = (k + 1) % L.length; } o.k = k; o.u = u; }
+  o.u += dt;
+  for (let guard = 0; guard < L.length; guard++) {
+    const g = L[o.k];
+    if (o.u < g.d) break;
+    if (g.wait && !canGo(o.zebra)) { o.u = g.d; break; } // (keeps waiting at the kerb)
+    o.u -= g.d; o.k = (o.k + 1) % L.length;
+  }
+  const g = L[o.k];
+  if (g.wait) { out[0] = g.x; out[1] = g.y; out[2] = g.h; return out; }
+  const f = g.d ? Math.min(1, o.u / g.d) : 1;
+  out[0] = g.x0 + (g.x1 - g.x0) * f; out[1] = g.y0 + (g.y1 - g.y0) * f; out[2] = Math.atan2(g.y1 - g.y0, g.x1 - g.x0);
+  return out;
+}
+/** On the carriageway: the crosser is on a crossing leg (between the kerbs). */
+export const crossing = (o) => o.legs && o.k != null && !o.legs[o.k].wait && (o.k === 2 || o.k === 6);
+
+/** The signals for pedestrians at the zebras of a scene, from the shared road graph g (core/graph.js): for a zebra
+ *  within SIG_R m of a node with a light, walk while the light is red for the road being crossed (the graph edge at
+ *  that node running most nearly along the zebra's street) → (z, tAbs s) → true (walk) | false (wait) | null (no
+ *  signal there: the pedestrian judges the gap). */
+export const SIG_R = 35;
+export function pedSignals(g, lightAt) {
+  const lit = g.nodes.map((n, i) => (n.light ? i : -1)).filter((i) => i >= 0), cache = new Map();
+  const find = (z) => {
+    if (cache.has(z)) return cache.get(z);
+    let best = null, bd = SIG_R;
+    for (const i of lit) { const n = g.nodes[i], d = Math.hypot(n.x - z.x, n.y - z.y); if (d < bd) { bd = d; best = i; } }
+    let edge = null, ba = 0;
+    if (best != null) for (const id of g.nodes[best].e) {
+      const e = g.edges[id], p = e.pts, a = e.a === best ? 0 : p.length - 2, b = e.a === best ? 2 : p.length - 4;
+      const dx = p[b] - p[a], dy = p[b + 1] - p[a + 1], c = Math.abs(dx * z.ux + dy * z.uy) / (Math.hypot(dx, dy) || 1);
+      if (c > ba) { ba = c; edge = id; }
+    }
+    const r = best != null && edge != null ? [best, edge] : null;
+    cache.set(z, r);
+    return r;
+  };
+  return (z, t) => { const r = find(z); return r ? lightAt(g, r[0], r[1], t) === "red" : null; };
+}

@@ -1,0 +1,69 @@
+"""The role-play's realism validator (tools/validate_world.mjs) over every scene of the local archive and the country
+layer: what must never happen is 0; what is left to the mapped data (a house by the tracks of a train street, stilt
+houses over water, towers on their podiums mapped as two buildings, a few sim vehicles where the road graph runs
+against a mapped wall) stays under a cap at today's count. Skipped without the local archives (web/dev/, built by
+pipeline/build/game_city.py and game_country.py)."""
+import json
+import pathlib
+import shutil
+import subprocess
+import tempfile
+import unittest
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+ZERO = ["bRoad", "props.road", "props.building", "props.water", "spawn.wOnRoad", "spawn.wInBuilding", "spawn.wInWater",
+        "spawn.boatDry", "spawn.pInBuilding", "spawn.pedOverlap", "spawn.boatOverlap", "spawn.trainOffRail",
+        "spawn.trainOverlap", "spawn.ferryDry", "spawn.pedAgainstSignal", "sim.overlap", "sim.wrongWay", "sim.redRun"]  # 0 in every scene
+CAP = {  # totals over the 65 scenes: data left as mapped (2026-11-30 counts, a little headroom)
+    "bRail": 40, "bWater": 200, "bB": 900, "spawn.vInBuilding": 220, "spawn.ftInBuilding": 60,
+    "spawn.vInWater": 230,  # (sim roads over a mapped water polygon without a bridge tag: causeways, coarse lagoons)
+}
+
+
+def get(s, key):
+    head, *rest = key.split(".")
+    if head in ("spawn", "sim"):
+        return s.get(head, {}).get("counts", {}).get(rest[0], 0)
+    if head == "props":
+        return s["props"][rest[0]]
+    return s[head]["n"]
+
+
+@unittest.skipUnless(shutil.which("node") and list((ROOT / "web/dev/game").glob("*.pmtiles")), "node or the local scene archive missing")
+class ValidateWorld(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        with tempfile.TemporaryDirectory() as d:
+            out = pathlib.Path(d) / "v.json"
+            args = ["node", "tools/validate_world.mjs", "--json", str(out)]
+            if not list((ROOT / "web/dev/country").glob("*.pmtiles")):
+                args.append("--no-country")
+            p = subprocess.run(args, cwd=ROOT, capture_output=True, text=True, timeout=1800)
+            assert p.returncode == 0, p.stderr[-2000:]
+            cls.res = json.loads(out.read_text())
+
+    def test_never(self):
+        bad = [(s["id"], k, get(s, k)) for s in self.res["scenes"] for k in ZERO if get(s, k)]
+        self.assertEqual(bad, [])
+
+    def test_data_caps(self):
+        for k, cap in CAP.items():
+            with self.subTest(k):
+                self.assertLessEqual(sum(get(s, k) for s in self.res["scenes"]), cap)
+
+    def test_people_and_boats_exist(self):
+        self.assertGreater(sum(get(s, "spawn.walkers") for s in self.res["scenes"]), 100000)
+        self.assertGreater(sum(get(s, "spawn.boats") for s in self.res["scenes"]), 3000)
+        self.assertGreater(sum(get(s, "spawn.crossers") for s in self.res["scenes"]), 1000)
+        self.assertGreater(sum(get(s, "spawn.trainCars") for s in self.res["scenes"]), 5000)
+
+    def test_country(self):
+        c = self.res.get("country")
+        if not c:
+            self.skipTest("no local country archive")
+        self.assertGreater(c["houses"], 10_000_000)
+        self.assertEqual((c["road"], c["rail"], c["ride"]), (0, 0, 0))
+
+
+if __name__ == "__main__":
+    unittest.main()

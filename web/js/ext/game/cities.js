@@ -104,6 +104,11 @@ const json = (name) => (once[name] ??= E().fetch(url(`data/game/${name}.json`)).
 }).catch((e) => { delete once[name]; throw e; }));
 /** The travel network (data/game/travel.json): nodes (scene ids + island ports) and legs by rail, air, road, ferry. */
 export const loadTravel = () => json("travel");
+/** The timetables (data/transit.json: SE trains, metro service, ferries): trains and ferries in the scenes. */
+export const loadTransit = () => (once.transit ??= E().fetch(url("data/transit.json")).then((r) => {
+  if (!r.ok) throw new Error(`data/transit.json: HTTP ${r.status}`);
+  return r.json();
+}).catch((e) => { delete once.transit; throw e; }));
 /** The passport (data/game/passport.json): provinces, their scenes and landmark stamps. */
 export const loadPassport = () => json("passport");
 /** The landmark registry (data/game/landmarks.json): famous places, their tier and OSM parts (landmarks.js draws them). */

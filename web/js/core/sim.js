@@ -14,7 +14,7 @@ import { createTraffic } from "./traffic.js";
 import { hashStr } from "./util.js";
 
 export const WINDOW = 120, DT = 0.5, FADE = 3; // s
-export const DENSITY = 6, MAX_AGENTS = 1800; // ponytail: a merge right behind one that had to wait can still overlap for a step (~0.02 % of agent samples); lane changes not modelled // vehicles per lane-km (illustrative), cap
+export const DENSITY = 6, MAX_AGENTS = 1800; // vehicles per lane-km (illustrative), cap
 
 /** Seed of a scene's window k. */
 export const simSeed = (scene, k) => hashStr(`${scene}:${k}`);
@@ -41,21 +41,20 @@ export function createWorldSim(g, { scene, year = null, tourist = false, max = p
     const sim = createTraffic(g, { seed: simSeed(scene, k), max, radius: Infinity, year, tourist, maxDt: DT });
     sim.populate(F);
     for (const a of sim.agents) { a.alpha = 1; a.state = "live"; }
-    return { k, sim, t: k * WINDOW, prev: new Map() };
+    return { k, sim, t: k * WINDOW };
   }
   function step(w, obstacles) {
-    for (const a of w.sim.agents) { let p = w.prev.get(a.id); if (!p) w.prev.set(a.id, (p = [0, 0, 0])); p[0] = a.x; p[1] = a.y; p[2] = a.h; }
+    for (const a of w.sim.agents) { a.px = a.x; a.py = a.y; a.ph = a.h; } // (where each was a step ago: interpolation)
     w.sim.step(DT, w.t + DT, F, obstacles); // (radius ∞: nothing fades by distance; one leaving the map fades, a new one fades in)
     w.t += DT; steps++;
   }
   function emit(w, t, alpha) {
     const f = Math.max(0, Math.min(1, 1 - (w.t - t) / DT)); // w.t ≥ t > w.t − DT
     for (const a of w.sim.agents) {
-      const p = w.prev.get(a.id);
       let x = a.x, y = a.y, h = a.h;
-      if (p && f < 1) {
-        x = p[0] + (a.x - p[0]) * f; y = p[1] + (a.y - p[1]) * f;
-        let dh = a.h - p[2]; dh -= Math.round(dh / (2 * Math.PI)) * 2 * Math.PI; h = p[2] + dh * f;
+      if (a.px !== undefined && f < 1) {
+        x = a.px + (a.x - a.px) * f; y = a.py + (a.y - a.py) * f;
+        let dh = a.h - a.ph; dh -= Math.round(dh / (2 * Math.PI)) * 2 * Math.PI; h = a.ph + dh * f;
       }
       const o = pool[out.length] || (pool[out.length] = {}); // (reused objects: no garbage per frame)
       o.id = w.k * 1e5 + a.id; o.kind = a.kind; o.group = a.group; o.x = x; o.y = y; o.h = h; o.alpha = alpha * a.alpha;

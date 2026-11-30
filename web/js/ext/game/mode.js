@@ -178,6 +178,14 @@ class Session {
     const how = leg ? { rail: t("by train"), air: t("by plane"), road: t("by road"), ferry: t("by ferry") }[leg.leg.mode] : null;
     this.toast(t("You are in {here} — go to {there} with Travel", { here: this.cityName(), there: this.cityName(to) }) + (how ? ` (${how})` : ` (${t("several legs")})`));
   }
+  /** Let the shown scene go (G5d: the country stream, the locals and the renderer outlive it: nothing re-created). */
+  release() {
+    this.live.drop(); this.stream?.root.removeFromParent(); this.stream?.attach(null); this.me?.removeFromParent(); this.me?.userData.dispose?.();
+    if (this.look) { const st = this.look.state(); this.look.dispose(); this.lastLook = { state: () => st }; this.look = null; } // (its tier and probe carry over: attachLook prev; only the state, not the old scene)
+    this.world?.dispose(!!this.renderer && this.world.renderer === this.renderer);
+    for (const id of [...this.peers.keys()]) this.dropPeer(id);
+    this.bubbles = []; this.world = null; this.C = null; this.near = null;
+  }
   /** Keep the player's spot (resumed next time; no teleport). */
   keepPos() {
     if (!this.world || !this.cityId || this.ride || this.cruise) return; // (a trip under way: the last spot stands)
@@ -193,6 +201,13 @@ class Session {
   async enter(id, how = {}) { // how (G5d): {arrive: {x, y (map units), yaw}} the end of a trip; {car: kind} still riding
     this.$(".gm-loading").hidden = !!this.world; // (G5d: only the first entry has a loading screen; later ones cross-fade)
     if (this.world) this.el.classList.add("gm-xfade");
+    // phone (and the plain graphics tier): the old scene is let go before the new one loads and is built (never two
+    // scenes in memory at once: the 250 MB budget), behind the faded-out canvas; a desktop keeps it to the cross-fade
+    if ((this.phone || gfxGet() === "plain" || gfxGet() === "clean") && this.world) {
+      this.release();
+      await new Promise((ok) => setTimeout(ok, 120)); // (a turn of the event loop: idle-time GC)
+      if (S !== this) return false;
+    }
     const t0 = performance.now();
     let C;
     // the asset kit (assets.js: GLB models; core packs + the scene's landmarks) loads alongside; it never fails the scene.
@@ -204,12 +219,13 @@ class Session {
     let late = [];
     const kit = Promise.all([kitA, lmReg, import("./landmarks.js")]).then(([A, reg, LM]) => A.scenePlan(id, LM.buildModels(reg?.landmarks.filter((r) => r.scene === id && r.tier !== "C") || [])))
       .then(async (p) => { late = p.late; return (await kitA).loadKit(p.first); }).catch((e) => console.warn("game: no asset kit", e));
-    let look = null;
-    try { [C, , look] = await Promise.all([K.loadCity(id, { prefer: this.entry(id)?.fallback ? "json" : "archive" }), kit, K.loadLook(id)]); C = { ...C, look, lmRows: (await lmReg)?.landmarks.filter((r) => r.scene === id && r.tier !== "C") || [] }; } catch (err) { // the site's own copy first: one request, no archive round trips
+    let look = null, sched = [null, null]; // (sched: the timetables: trains and ferries on them; offline = none)
+    try { [C, , look, sched] = await Promise.all([K.loadCity(id, { prefer: this.entry(id)?.fallback ? "json" : "archive" }), kit, K.loadLook(id), Promise.all([K.loadTransit().catch(() => null), K.loadTravel().catch(() => null)])]); C = { ...C, look, lmRows: (await lmReg)?.landmarks.filter((r) => r.scene === id && r.tier !== "C") || [] }; } catch (err) { // the site's own copy first: one request, no archive round trips
       console.warn("game: scene", id, err);
       if (S !== this) return false;
       this.toast(t("This city could not load. Check the connection and try again."));
       this.$(".gm-loading").hidden = !!this.world;
+      if (!this.world) this.failed(); // (a phone let the old scene go: the message stays, ← Atlas leaves)
       this.el.classList.remove("gm-xfade");
       return false;
     }
@@ -219,16 +235,14 @@ class Session {
     if (S !== this) return false; // left while it loaded (Esc during a trip or the first load): no world, no socket
     this.addStamps(C);
     // G5d: the country stream, the locals and the renderer outlive the scene (nothing re-created, nothing pops)
-    this.live.drop(); this.stream?.root.removeFromParent(); this.me?.removeFromParent(); this.me?.userData.dispose?.();
-    this.look?.dispose();
-    this.world?.dispose(!!this.renderer && this.world.renderer === this.renderer);
-    for (const id of [...this.peers.keys()]) this.dropPeer(id);
-    this.bubbles = [];
+    this.release();
     this.el.classList.remove("gm-intro");
     this.C = C; this.cityId = id;
-    this.world = this.W.buildWorld(C, { phone: this.phone, canvas: this.canvas, post: gfxGet() !== "plain" && gfxGet() !== "clean", gpu, stream: true, renderer: this.renderer });
+    const lean = this.phone || gfxGet() === "plain" || gfxGet() === "clean", built = await this.W.buildWorld(C, { phone: this.phone, canvas: this.canvas, post: gfxGet() !== "plain" && gfxGet() !== "clean", gpu, stream: true, renderer: this.renderer, transit: sched[0], travel: sched[1], pause: lean ? () => new Promise((ok) => setTimeout(ok, 0)) : null });
+    if (S !== this) { built.dispose(!!this.renderer && built.renderer === this.renderer); return false; } // (left while it was built)
+    this.world = built;
     // the look (look/shade.js): "real" or "clean" by the ⚙️ choice, the device's tier and the adaptive ladder
-    this.look = this.LK.attachLook(this.world, { phone: this.phone, pref: gfxGet(), store: store(), prev: this.look, onTier: (q) => import("./chars.js").then((c) => c.setCharQuality(q)).catch(() => {}) }); // (the people follow the tier)
+    this.look = this.LK.attachLook(this.world, { phone: this.phone, pref: gfxGet(), store: store(), prev: this.lastLook, onTier: (q) => import("./chars.js").then((c) => c.setCharQuality(q)).catch(() => {}) }); // (the people follow the tier)
     if (!gpu) this.renderer = this.world.renderer;
     if (!this.stream) this.stream = this.SM.createStream(this.world, { frame: C.map, base: this.world.base, half: C.half_m, phone: this.phone, landmarks: K.loadLandmarks().catch(() => null) });
     else { this.stream.setFrame(C.map, this.world.base, C.half_m); this.stream.attach(this.world); }
@@ -564,6 +578,7 @@ class Session {
   /** Fix the hour (0–24, Vietnam time) instead of the clock; null = the clock again. */
   setHour(h) { this.hour = h == null ? null : +h; if (this.world) this.setDay(); }
   setDay() {
+    if (!this.world) return; // (between two scenes on a phone)
     const now = Date.now(), hour = this.hour ?? vnHour(now); // Vietnam time (core/clock.js)
     this.world.setDay(hour);
     this.applyClock(now);
@@ -574,6 +589,7 @@ class Session {
 
   // --- interacting ------------------------------------------------------------------------------------------------------
   checkNear(now) {
+    if (!this.world) return;
     let best = null, bd = Infinity;
     for (const it of this.world.items) {
       const d = Math.hypot(it.x - this.px, it.y - this.py);
@@ -675,7 +691,7 @@ class Session {
       ...(this.C.occupied_since ? [{ text: this.occupiedNote(), src: null }] : []),
       { text: t("{p}: population {n} ({y}), {d} people per km².", { p: st.name, n: int(st.population), y, d: int(st.density) }), src: { label: t("NSO Statistical Yearbook, {y}", { y }), url: "https://www.nso.gov.vn/" } },
       { text: t("This square: {b} buildings, {r} road pieces, {m} markets and {l} landmarks from OpenStreetMap.", { b: int(this.C.buildings.length), r: int(this.C.roads.length), m: int(this.C.markets.length), l: int(this.C.landmarks.filter((l) => l.from !== "passport").length) }), src: { label: "OpenStreetMap", url: "https://www.openstreetmap.org/copyright" } },
-      ...(this.C.buildings_ms?.length ? [{ text: t("Plus {n} building footprints from Microsoft where OpenStreetMap has none.", { n: int(this.C.buildings_ms.length) }), src: { label: "Microsoft Building Footprints (ODbL)", url: "https://github.com/microsoft/GlobalMLBuildingFootprints" } }] : []),
+      ...((this.world?.stats.msKept ?? this.C.buildings_ms?.length) ? [{ text: t("Plus {n} building footprints from Microsoft where OpenStreetMap has none.", { n: int(this.world?.stats.msKept ?? this.C.buildings_ms.length) }), src: { label: "Microsoft Building Footprints (ODbL)", url: "https://github.com/microsoft/GlobalMLBuildingFootprints" } }] : []),
       // (occupier_built, Hoàng Sa: plain shapes only, no facades, signs, poles or lamps)
       { text: this.C.occupier_built ? t("The buildings are drawn as plain shapes from footprint and height, not mapped one by one.") : t("Facades, roofs, signs, trees, poles and lamps are drawn in one style from footprint and height, not mapped one by one."), src: null },
       { text: this.el.classList.contains("gm-touch") ? t("Walk with the round joystick (push it to the edge to run), drag to look, pinch to zoom, tap the button that appears near a place to interact, ← Atlas or Back to go back.")
@@ -701,7 +717,9 @@ class Session {
   toast(msg) {
     const el = this.$(".gm-toast");
     const d = document.createElement("div"); d.textContent = msg; el.appendChild(d);
-    setTimeout(() => d.remove(), 3500);
+    // 3.5 s from when it is on screen: a toast made just before a long first frame (shader linking on a slow GPU)
+    // is not gone before it was ever drawn
+    requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(() => d.remove(), 3500)));
   }
 
   // --- dialogs -------------------------------------------------------------------------------------------------------------

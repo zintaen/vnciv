@@ -34,8 +34,18 @@ export function scenePlaces(C) {
   (C.parks || []).forEach((r, i) => {
     const a = polyArea(r);
     if (a < 500) return;
-    const [x, y] = polyMid(r);
-    if (inPoly(r, x, y)) out.push({ id: `${C.id}:park:${i}`, kind: "park", x, y, r: Math.min(40, Math.max(9, Math.sqrt(a / Math.PI) * 0.8)), poly: r });
+    let [x, y] = polyMid(r);
+    if (!inPoly(r, x, y)) { // an L-shaped park: the inside point of an 8 × 8 grid over its box nearest the vertex mean
+      let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity, best = null;
+      for (let k = 0; k + 1 < r.length; k += 2) { x0 = Math.min(x0, r[k]); x1 = Math.max(x1, r[k]); y0 = Math.min(y0, r[k + 1]); y1 = Math.max(y1, r[k + 1]); }
+      for (let u = 0.5; u < 8; u++) for (let v = 0.5; v < 8; v++) {
+        const gx = x0 + ((x1 - x0) * u) / 8, gy = y0 + ((y1 - y0) * v) / 8;
+        if (inPoly(r, gx, gy) && (!best || Math.hypot(gx - x, gy - y) < best[2])) best = [gx, gy, Math.hypot(gx - x, gy - y)];
+      }
+      if (!best) return;
+      [x, y] = best;
+    }
+    out.push({ id: `${C.id}:park:${i}`, kind: "park", x, y, r: Math.min(40, Math.max(9, Math.sqrt(a / Math.PI) * 0.8)), poly: r });
   });
   (C.water || []).forEach((r, i) => { // lake shores: a few spots 7 m out from the water's edge
     if (polyArea(r) < 3000) return;
@@ -59,7 +69,9 @@ export function createLife({ world, C, crowd, phone, vehmix = null }) {
   const fixed = scenePlaces(C).map((p) => ({ ...p, region }));
   let shops = [], shopsAt = null, ready = false, lastAt = -1e9, lastP = [1e9, 1e9];
   const plans = new Map(), shown = new Map(); // place id → plan; member key → {m, g, j, p}
-  loadCatalog({ base: new URL("data/catalog/", document.baseURI).href }).then((ok) => { ready = ok; });
+  let catP = null; // (a failed load is tried again 3 s later)
+  const ensureCat = () => (catP ||= loadCatalog({ base: new URL("data/catalog/", document.baseURI).href }).then((ok) => { ready = ok; if (!ok) setTimeout(() => { catP = null; }, 3000); }));
+  ensureCat();
   function nearShops(px, py) { // shop fronts within R: one spot in ~6, 2.6 m out from the front (seeded by the house)
     const out = [];
     for (const o of world.kitHouses || []) {
@@ -142,6 +154,7 @@ export function createLife({ world, C, crowd, phone, vehmix = null }) {
   return {
     /** Each frame: (re)build the groups once a second or after 15 m, then move the strollers. S: the mode (hour, clock, rainFix). */
     update(px, py, S) {
+      if (!ready) ensureCat();
       if (!ready || !sp) return;
       const now = Date.now(), ms = S.hour == null ? now : now - ((now + VN_MS) % 864e5) + S.hour * 3.6e6;
       if (now - lastAt > 1000 || Math.hypot(px - lastP[0], py - lastP[1]) > 15) {
@@ -158,6 +171,16 @@ export function createLife({ world, C, crowd, phone, vehmix = null }) {
       for (const pm of props.values()) if (pm) { pm.mesh.removeFromParent(); if (!pm.kit) pm.mesh.geometry.dispose(); pm.mesh.dispose(); }
       props.clear(); plainMat.dispose();
     },
+    /** The biggest group shown now: {x, y, n, act} (scene metres), or null (a camera to frame, the regress shots). */
+    focus() {
+      const c = new Map();
+      for (const s of shown.values()) { const k = `${s.p.id}|${s.q.act}|${s.q.g}`, e = c.get(k) || { x: s.p.x + s.q.x, y: s.p.y + s.q.y, n: 0, act: s.q.act }; e.n++; c.set(k, e); }
+      let best = null;
+      for (const e of c.values()) if (!best || e.n > best.n) best = e;
+      return best;
+    },
+    /** Plans made so far: [[kind, groups placed]] (why a spot stays empty). */
+    plans: () => [...plans.values()].map((p) => [p.place.kind, p.groups.length, Math.round(p.place.x), Math.round(p.place.y)]),
     stats: () => ({ places: fixed.length + shops.length, members: shown.size, acts: [...new Set([...shown.values()].map((s) => s.q.act))] }),
   };
 }

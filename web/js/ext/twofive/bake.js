@@ -33,8 +33,9 @@ export function bakeList(landmarks = []) {
   const add = (name, o) => { if (!out.has(name)) out.set(name, { name, ...o }); };
   VEH.forEach((k, kind) => add(`veh_${k.id}`, { headings: HEADINGS, paints: paintsOf(kind), pxPerM: VEH_PX_M }));
   for (const kinds of Object.values(MODELS)) for (const m of Object.values(kinds)) for (const name of [m.asset].flat()) {
-    if (m.unit === "h") add(name, { headings: 1, paints: [m.paints?.[0] ?? null], pxPerM: H_PX_M });
-    else add(name, { headings: HEADINGS, paints: [m.paints?.[0] ?? null], pxPerM: m.unit === "len" ? BOAT_PX_M : m.unit === "moto" ? VEH_PX_M : FIG_PX_M });
+    const pp = m.paints || kitInfo(name)?.life?.paints?.[0] || null, paints = [pp?.[0] ?? null], paintB = pp?.[1]; // (kit.json life.paints[0]: the default colours)
+    if (m.unit === "h" || m.still) add(name, { headings: 1, paints, paintB, pxPerM: H_PX_M });
+    else add(name, { headings: HEADINGS, paints, paintB, pxPerM: m.unit === "len" ? BOAT_PX_M : m.unit === "moto" ? VEH_PX_M : FIG_PX_M });
   }
   for (const name of landmarks) add(name, { headings: 1, paints: [null], pxPerM: LM_PX_M, landmark: true });
   return [...out.values()];
@@ -77,7 +78,7 @@ export async function bake({ landmarks = [] } = {}) {
     o.paints.forEach((paint, pi) => {
       for (let hk = 0; hk < o.headings; hk++) {
         const h = o.headings === 1 ? -Math.PI / 2 : (hk * 2 * Math.PI) / o.headings, b = box(a.geometry, o.pxPerM, h + Math.PI / 2);
-        const pp = paint ? [paint, kind >= 0 ? agentPaint(kind, pi)[1] : "#5b3a24"] : null;
+        const pp = paint ? [paint, kind >= 0 ? agentPaint(kind, pi)[1] : o.paintB ?? "#5b3a24"] : null;
         jobs.push({ a, h, paint: pp, s: o.pxPerM, b, out: (c) => { e.cells[pi * o.headings + hk] = c; } });
       }
     });

@@ -98,7 +98,7 @@ export function start(app) {
     const m = modelFor(sheet, id, v);
     if (!m) return false;
     const a = ctx.globalAlpha;
-    const paint = m.paints || (m.unit === "moto" && VI[id] !== undefined ? agentPaint(VI[id], v * 5 + 1) : null);
+    const paint = m.paints || (m.unit === "moto" && VI[id] !== undefined ? agentPaint(VI[id], v * 5 + 1) : null) || (L?.info(m.asset)?.life?.paints?.[0] ?? null); // (kit.json life.paints[0]: a tinted model's default colours)
     if (frame.on && L?.tableIn) {
       const lv = levelOf(m.asset);
       if (L.need(m.asset, lv)) {
@@ -111,9 +111,9 @@ export function start(app) {
         stats.queued++;
         return true;
       }
-      return false; // (its level is on the way: the sticker meanwhile)
+      // (its level is on the way: its baked sprite meanwhile)
     }
-    if (!why || !needAtlas()) return false;
+    if (!needAtlas()) return false;
     const c = cellOf(m.asset, dx, dy, paint?.[0]);
     if (!c) return false;
     // (the cell holds the model at ppm px per metre: the sticker's size is unit ctx units per `mpu` model metres)

@@ -1,57 +1,29 @@
-// node web/js/ext/street/atlas-v.test.mjs — phase V (vehicles v2): the sprites-v atlas index, the 2D adapter
-// (atlas-v.js), the schedules helpers (transit-v.js) against data/transit.json, vehmix.json and the 3D getter's names.
+// node web/js/ext/street/atlas-v.test.mjs — phase V (vehicles v2): every v2 kind has a kit model (twofive/models.js),
+// the 2D adapter (atlas-v.js), the schedules helpers (transit-v.js) against data/transit.json, vehmix.json and the 3D
+// getter's names.
 import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
-import { useIndex, kindsV, cellV, drawSpriteV, drawLightsV, lightFrame, lightClass, pickV } from "./atlas-v.js";
+import { drawSpriteV, atlasVReady, lightFrame, lightClass, pickV } from "./atlas-v.js";
 import { trainKm, trainsNow, kmToXY, daysCover, headwayAt, validOn, current } from "./transit-v.js";
 import { VEH } from "./mix.js";
+import { MODELS } from "../twofive/models.js";
 
 const WEB = new URL("../../../", import.meta.url);
 const json = (p) => JSON.parse(readFileSync(new URL(p, WEB)));
-const idx = json("data/sprites-v.json"), transit = json("data/transit.json"), mix = json("data/vehmix.json"), kit = json("assets/game/kit.json");
+const transit = json("data/transit.json"), mix = json("data/vehmix.json"), kit = json("assets/game/kit.json");
 
-// --- atlas index: every cell inside the sheet, anchors inside their cell, the required kinds present -------------------
 const NEED = ["congnong", "bagac", "xebo", "moto_chicken", "moto_foam", "moto_tet", "xeom", "ridehail", "courier", "rain_bike", "brt",
-  "schoolbus", "ghe_bau", "pha", "fast_ferry", "cabin", "cabin_big", "packhorse", "lights_bike", "lights_car", "lights_big"];
-for (const k of NEED) assert.ok(idx.kinds[k], `kind ${k}`);
-for (const [id, K] of Object.entries(idx.kinds)) {
-  assert.ok([8, 16].includes(K.n) || K.n === 1, `${id} headings`);
-  assert.ok(K.f >= 1 && K.f <= 4, `${id} frames`);
-  if (K.cls !== "light" && ["vehicle", "animal", "aerial"].includes(K.cls) && K.n > 1 && id !== "brt" && id !== "schoolbus") assert.ok(K.f >= 2, `${id} animates`);
-  for (const s of ["2", "3"]) {
-    const c = K.c[s];
-    assert.equal(c.length, 6 * K.v * K.n * K.f, `${id}@${s} cells`);
-    for (let o = 0; o < c.length; o += 6) {
-      const [x, y, w, h] = c.slice(o, o + 4);
-      assert.ok(w > 0 && h > 0 && x + w <= idx.w[s] && y + h <= idx.h[s], `${id}@${s} cell ${o / 6} in the sheet`);
-    }
-  }
-}
-assert.ok(idx.kinds.rain_bike.v >= 3 && idx.kinds.ridehail.v >= 3, "raincoat and ride-hail variants");
-assert.equal(idx.kinds.lights_car.f, 4, "light frames: lamps, left, right, brake");
-
-// --- drawing through a fake context ------------------------------------------------------------------------------------
-const calls = [];
-const ctx = { globalAlpha: 1, globalCompositeOperation: "source-over", drawImage: (...a) => calls.push([ctx.globalCompositeOperation, ...a]) };
-assert.equal(drawSpriteV(ctx, "xebo", 0, 1, 0, 0, 10, 10, 2), false, "not ready yet");
-useIndex(idx, { fake: true }, 2);
-assert.ok(kindsV().xebo);
-assert.ok(drawSpriteV(ctx, "xebo", 0, 1, 0, 0.3, 10, 10, 2));
-assert.ok(drawLightsV(ctx, "car", 0, 1, 10, 10, 2, 1, 0.8, 2.5));
-assert.equal(calls[1][0], "lighter", "lamps drawn additively");
-assert.equal(ctx.globalCompositeOperation, "source-over", "composite restored");
-assert.equal(drawSpriteV(ctx, "nope", 0, 1, 0, 0, 0, 0, 1), false);
-for (const K of Object.values(idx.kinds)) for (const [dx, dy] of [[1, 0], [0, 1], [-1, -1], [0, 0]]) {
-  const o = cellV(K, 7, dx, dy, 1.234);
-  assert.ok(o >= 0 && o + 6 <= K.c["2"].length);
-}
+  "schoolbus", "ghe_bau", "pha", "fast_ferry", "cabin", "cabin_big", "packhorse"];
+for (const k of NEED) assert.ok(MODELS.v[k], `kind ${k} has a model`);
+assert.equal(atlasVReady(), true);
+assert.equal(drawSpriteV({}, "xebo", 0, 1, 0, 0, 10, 10, 2), false, "no 2.5D layer in node");
 assert.equal(lightFrame(0.1, -1, false), 1); assert.equal(lightFrame(0.4, -1, false), 0); assert.equal(lightFrame(0.1, 1, false), 2);
 assert.equal(lightFrame(0.4, 1, true), 3); assert.equal(lightFrame(5, 0, true), 3);
 for (const v of VEH) assert.ok(["bike", "car", "big"].includes(lightClass(v.cls)));
 assert.equal(lightClass("brt"), "big");
 
 // --- regional mix --------------------------------------------------------------------------------------------------------
-const kinds = new Set(Object.keys(idx.kinds));
+const kinds = new Set(Object.keys(MODELS.v));
 for (const [rid, r] of Object.entries(mix.regions)) for (const set of ["urban", "rural"]) {
   const row = r[set], sum = Object.values(row).reduce((a, b) => a + b, 0);
   assert.ok(sum > 0 && sum < 0.25, `${rid}.${set} v2 share ${sum}`);
@@ -135,4 +107,4 @@ assert.equal(validOn({ valid: { to: "2099-01-01" }, expired: true }, "2026-12-01
 assert.ok(!current(transit.cable, "2026-12-01").some((c) => c.id === "bana"), "Bà Nà's ended schedule is skipped");
 assert.equal(trainsNow(rail, 600, "2027-03-01").length, 0, "no trains after the rail timetable's period");
 assert.equal(headwayAt(transit.metro[0], 1, 600, "2020-01-01"), null, "no headway before a line's timetable");
-console.log("atlas-v ok:", Object.keys(idx.kinds).length, "kinds,", rail.trains.length, "trains,", transit.metro.length, "metro lines");
+console.log("atlas-v ok:", kinds.size, "kinds,", rail.trains.length, "trains,", transit.metro.length, "metro lines");

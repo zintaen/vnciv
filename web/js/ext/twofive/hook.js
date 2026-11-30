@@ -7,8 +7,8 @@ let f = null, probe = null;
 export const setModelDraw = (fn) => { f = fn; };
 /** A test probe sees every figure drawn (tools/regress.py motion2d: heading vs velocity, gait vs ground). */
 export const setProbe = (fn) => { probe = fn; };
-/** sheet "main" | "v" | "r" | "n" | "w", then the sticker call's own arguments, and its clock t. */
+/** sheet "main" | "v" | "r" | "n" | "w" (wild: divassets' pack "wild"), then the sticker call's own arguments, and its clock t. */
 export const viaModel = (sheet, ctx, id, v, dx, dy, x, y, unit, t = NaN) => {
   if (probe !== null) probe(sheet, ctx, id, v, dx, dy, x, y, unit, t);
-  return f !== null && sheet !== "w" && f(sheet, ctx, id, v, dx, dy, x, y, unit, t);
+  return f !== null && f(sheet, ctx, id, v, dx, dy, x, y, unit, t);
 };

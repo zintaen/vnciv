@@ -115,7 +115,7 @@ def two_sided(V, F, N=None, back=0.003):
     return np.vstack([V, V - N * back]), list(F) + [tuple(i + n for i in reversed(f)) for f in F]
 
 
-def drape(D, y0, y1, th0, th1, off, back=False, rows=14, cols=14, widen=0.0, below=None):
+def drape(D, y0, y1, th0, th1, off, back=False, rows=14, cols=14, widen=0.0, below=None, ys=None):
     """A sheet hanging around the body from y0 down to y1 over the angles th0..th1 (radians, 0 = straight ahead,
     or straight back when back=True): each row sits `off` outside the body at its height, never closer to the axis
     than the row above (so it hangs from the hips / head instead of following the legs or neck).
@@ -125,7 +125,8 @@ def drape(D, y0, y1, th0, th1, off, back=False, rows=14, cols=14, widen=0.0, bel
     if below is not None:
         keep &= below[D.B.body] < 0.5
     Vb = Vb[keep]
-    ys = np.linspace(y0, y1, rows)
+    ys = np.linspace(y0, y1, rows) if ys is None else np.asarray(ys)
+    rows = len(ys)
     V, prev = [], None
     for k, y in enumerate(ys):
         band = Vb[np.abs(Vb[:, 1] - y) < 0.012]
@@ -493,13 +494,89 @@ def backpack(D):
     D.add_mesh("backpack", V, F, W, "spine", tint=1)
 
 
+# --- skirts, bands, wraps (everyday sets and the ethnic dress of CHARS.md "Ethnic dress references") ------------------
+def skirt_w(D, V, top_y):
+    """Weights for cloth hanging round the hips (skirts, aprons, coat tails): the nearest body part's (no arms, no feet),
+    half mirrored onto the other leg so the tube stays whole between the legs, the waist on the hips; smoothed."""
+    B = D.B
+    ok = B.body[(D.arm[B.body] < 0.5)]
+    Vb = D.V[ok]
+    mir = [HU.BI[b.replace("_L", "_X").replace("_R", "_L").replace("_X", "_R")] for b in HU.BONES]
+    Wt = np.zeros((len(V), HU.NB))
+    for i, p in enumerate(V):
+        w = B.W18[ok[np.argmin(((Vb - p) ** 2).sum(1))]].copy()
+        w = 0.6 * w + 0.4 * w[mir]
+        t = np.clip((top_y - p[1]) / 0.12, 0, 1)
+        own = np.zeros(HU.NB); own[HU.BI["hips"]] = 1
+        Wt[i] = t * w + (1 - t) * own
+    for b in ("foot_L", "foot_R"):
+        Wt[:, HU.BI[b]] = 0
+    Wt /= Wt.sum(1, keepdims=True)
+    return Wt
+
+
+def skirt(D, y0, y1, col=W, tint=0, off=0.02, flare=0.04, pleats=0, bands=(), th=(-pi, pi), back=False, name="skirt", fab="cotton", rows=12, cols=28):
+    """A tube (or, with th, a panel such as an apron) hanging from y0 to y1 round the hips; flare (m) grows to the hem;
+    pleats: that many folds round it; bands: [(y_lo, y_hi, colour)] woven / embroidered stripes (fixed colours)."""
+    ys = list(np.linspace(y0, y1, rows))  # (rows on each band edge, 2 mm apart: crisp stripes)
+    for lo, hi, _ in bands:
+        ys += [e for e in (lo - 0.001, lo + 0.001, hi - 0.001, hi + 0.001) if y1 < e < y0]
+    ys = sorted(set(np.round(ys, 4)), reverse=True)
+    rows = len(ys)
+    V, F = drape(D, y0, y1, th[0], th[1], off, back=back, cols=cols, below=D.arm, ys=ys)
+    full = th[1] - th[0] > 6
+    for k in range(rows):
+        R = V[k * cols:(k + 1) * cols]
+        c = np.array([0.0, R[:, 2].mean()])
+        d = R[:, [0, 2]] - c
+        n = d / np.maximum(np.linalg.norm(d, axis=1, keepdims=True), 1e-9)
+        a = flare * (y0 - ys[k]) / (y0 - y1) + (0.006 * (1 + np.cos(np.linspace(0, 2 * pi * pleats, cols))) if pleats else 0)
+        R[:, [0, 2]] += n * np.asarray(a).reshape(-1, 1)
+        if full:
+            R[-1] = R[0]
+    C = np.tile(HU.hexc(col), (len(V), 1))
+    for lo, hi, bc in bands:
+        C[(V[:, 1] >= lo) & (V[:, 1] <= hi)] = HU.hexc(bc)
+    Wt = skirt_w(D, V, y0)
+    V2, F2 = two_sided(V, F, back=0.004)
+    D.add_mesh(name, V2, F2, col, np.vstack([Wt, Wt]), tint=tint, colors=np.vstack([C, C]), ratio=1.0 if bands else 0.7, fab=fab)  # (stripes: not decimated, they would smear)
+
+
+def band(D, col, lo, hi, where=None):
+    """Recolour the last garment between heights lo..hi (and where(V) if given): embroidered / woven bands, its folds kept."""
+    p = D.pieces[-1]
+    m = (p.V[:, 1] >= lo) & (p.V[:, 1] <= hi)
+    if where is not None:
+        m &= where(p.V)
+    s = p.C.sum(1)
+    p.C[m] = HU.hexc(col) * (s[m] / max(s.max(), 1e-6))[:, None]
+
+
+def sleeve(V):
+    return np.abs(V[:, 0]) > 0.19
+
+
+def headwrap(D, col, off=0.035, tint=0, nape=0.0, front=0.0, sides=0.0):
+    """A cloth wound or tied over the head (khăn): a shell over the scalp, the hair beneath it."""
+    mask, *_ = D.scalp(front=front, nape=nape, sides=sides)
+    D.shell("headwrap", mask, col, off, tint=tint, cover=False, ratio=0.35)
+    D.pieces[-1].tint = np.full(len(D.pieces[-1].V), tint % 4 + 8)  # (cloth, not hair)
+
+
+def silver_ring(D, r=0.006):
+    ring_tube(D, neck_loop(D, lift=-0.01, out=0.014), r, "#d4d6da", name="necklace")
+
+
 CHARS = []  # (id, body, fn, meta)
 
 
-def char(cid, bid, note, paints, skin=1, hair_style="short", hat=None, props=(), alias=None, role="adult", hair_col=HAIR):
+def char(cid, bid, note, paints, skin=1, hair_style="short", hat=None, props=(), alias=None, role="adult", hair_col=HAIR, life=None):
+    """life: where the living layers place this character (schema of vnkit_d.py's LIFE: regions, where, months, hours,
+    weather, group, share; ethnic dress also `people` and `source`), written to chars.json characters[id].life."""
     def deco(fn):
         CHARS.append((cid, bid, fn, dict(note=note, paints=list(paints), skin=SKINS[skin], hair=hair_style, hair_col=hair_col,
-                                         hat=hat, props=list(props), alias=alias or {}, role=role, body=bid)))
+                                         hat=hat, props=list(props), alias=alias or {}, role=role, body=bid,
+                                         life=dict(dict(cls="people", regions=None, months=None, hours=None, weather=None, group=[1, 2]), **(life or {})))))
         return fn
     return deco
 
@@ -632,6 +709,178 @@ def c_child(D):
     shoes(D, "#e9e6e0")
     red_scarf(D)
     backpack(D)
+
+
+# --- everyday sets (variety for the crowds) ---------------------------------------------------------------------------
+def floral(V):
+    """A small flower print as a colour multiplier (bộ đồ bộ): light blossoms on a slightly darker ground."""
+    a = np.sin(V[:, 0] * 45 + 1.3) * np.sin(V[:, 1] * 40) * np.sin(V[:, 2] * 45 + 0.7)
+    return np.where(a > 0.25, 1.0, np.where(a < -0.45, 0.5, 0.72))
+
+
+@char("pyjama_f", "f1", "woman in a bộ đồ bộ: matching flower-print short-sleeved top and loose trousers (paint A), flip-flops", ("#d77a8c", "#d77a8c"), skin=1, hair_style="long",
+      life=dict(where=["city", "town", "market", "village"], hours=[5, 22], group=[1, 3], share=0.12))
+def c_pyjama_f(D):
+    shirt(D, "short", neck=0.035, front_drop=0.04)
+    D.pieces[-1].C *= floral(D.pieces[-1].V)[:, None]
+    trousers(D, tint=1, loose=True, fab="cotton")
+    D.pieces[-1].C *= floral(D.pieces[-1].V)[:, None]
+    sandals(D, "#3d4a5c")
+
+
+@char("sunjacket_f", "f1", "woman in an áo chống nắng: long-sleeved hooded sun jacket (paint A), cloth face mask, wrap skirt to the ankle (paint B), sandals",
+      ("#e7a9b8", "#4b5a78"), skin=1, hair_style="shaved",
+      life=dict(where=["city", "town", "highway", "market"], hours=[7, 17], weather="dry", group=[1, 2], share=0.12))
+def c_sunjacket_f(D):
+    shirt(D, "long", hem=D.y["hip"] - 0.06, neck=0.0, front_drop=0.0, off=0.02, smooth=10)
+    trousers(D, loose=True)
+    skirt(D, D.y["waist"] - 0.01, ANKLE + 0.09, tint=2, off=0.022, flare=0.05)
+    headwrap(D, W, off=0.03, tint=1, nape=-0.08, sides=0.12)
+    V = D.V
+    face = D.inbody & (D.headw > 0.5) & (V[:, 2] > D.neck_z + 0.03) & (V[:, 1] < D.y["neck"] + 0.115) & (V[:, 1] > D.y["neck"] + 0.01)
+    D.garment("mask", face, "#e9e6e0", off=0.006, ratio=0.4, smooth=6)
+    sandals(D)
+
+
+@char("shorts_m", "m1", "man in a T-shirt (paint A) and knee-length shorts (paint B), flip-flops", ("#e4a33a", "#4a5a6a"), skin=2,
+      life=dict(where=["city", "town", "village", "coast", "market"], months=[4, 5, 6, 7, 8, 9, 10], weather="dry", group=[1, 3], share=0.15))
+def c_shorts_m(D):
+    shirt(D, "short", neck=0.03, front_drop=0.04)
+    trousers(D, cuff=D.y["knee"] + 0.07, loose=True)
+    sandals(D, "#2b2a33")
+
+
+@char("elder_m", "m2", "older man: white short-sleeved shirt (paint A) with buttons, dark trousers (paint B), cap, sandals", ("#f2f0ea", "#3a3631"), skin=2, hat="hat_cap",
+      hair_col="#9c978f", life=dict(where=["city", "town", "village", "market"], hours=[5, 20], group=[1, 3], share=0.1))
+def c_elder_m(D):
+    shirt(D, "short", neck=0.0, front_drop=0.03)
+    collar(D, h=0.03)
+    buttons(D, 4, "#dcd6c8")
+    trousers(D, loose=True)
+    sandals(D)
+
+
+def quilt(V):
+    """Horizontal quilting of a padded jacket: darker stitch lines every ~7 cm."""
+    return np.where(np.abs(np.sin(V[:, 1] * 45)) < 0.3, 0.6, 1.0)
+
+
+@char("winter_m", "m1", "man in a padded winter jacket (paint A, quilted) with a stand collar, trousers (paint B), shoes", ("#2f4a3a", "#2b2a33"), skin=1,
+      life=dict(regions=["red_river", "north_mountains"], where=["city", "town", "village", "market", "highland"], months=[11, 12, 1, 2, 3], weather="cold", group=[1, 3], share=0.3))
+def c_winter_m(D):
+    shirt(D, "long", hem=D.y["hip"] - 0.04, neck=0.0, front_drop=0.0, off=0.032, smooth=14, fab="plastic")
+    D.pieces[-1].C *= quilt(D.pieces[-1].V)[:, None]
+    collar(D, col=W, tint=1, h=0.06, off=0.02)
+    trousers(D)
+    shoes(D)
+
+
+# --- ethnic minority everyday / market-day dress (only what CHARS.md "Ethnic dress references" sources describe) -----
+INDIGO, NAVY_BLACK, SILVER = "#262c48", "#1b1c26", "#d4d6da"
+NM = dict(regions=["north_mountains"], where=["village", "market", "highland", "field"], hours=[5, 19], group=[1, 3])
+
+
+@char("hmong_f", "f1", "H'Mông Hoa woman (Bắc Hà): indigo jacket with embroidered sleeve bands, pleated calf-length skirt with batik and embroidered bands, front apron, red belt, embroidered headcloth, black leg wraps, silver neck ring",
+      ("#ffffff", "#ffffff"), skin=1, hair_style="shaved",
+      life=dict(NM, share=0.3, people="H'Mông Hoa", source=["https://vietnamnet.vn/en/young-mong-stylist-reconstructs-ethnic-costume-2160973.html",
+                                                            "https://vietnamtourism.com/vi/van-hoa-h-mong-tai-viet-nam-cho-vai-thu-cong-va-homestay-o-v"]))
+def c_hmong_f(D):
+    shirt(D, "long", tint=0, col=INDIGO, hem=D.y["waist"] - 0.03, neck=0.02, front_drop=0.03, off=0.012)
+    for lo, c in ((0.0, "#c8263a"), (0.035, "#2f8a4a"), (0.07, "#e2b623")):
+        band(D, c, D.y["wrist"] + 0.04 + lo, D.y["wrist"] + 0.07 + lo, sleeve)
+    silver_ring(D)
+    trousers(D, tint=0, col=INDIGO, cuff=D.y["knee"] - 0.05)
+    D.garment("legwrap", D.bottom(D.y["knee"] - 0.03, ANKLE + 0.04) & (D.leg >= 0.5), "#17171d", off=0.012, ratio=0.25, smooth=6)
+    y0, y1 = D.y["waist"] - 0.02, D.y["knee"] - 0.1
+    h = y0 - y1
+    skirt(D, y0, y1, INDIGO, off=0.02, flare=0.06, pleats=24,
+          bands=((y1 - 0.01, y1 + 0.08 * h, "#c8263a"), (y1 + 0.1 * h, y1 + 0.2 * h, "#e2b623"), (y1 + 0.22 * h, y1 + 0.38 * h, "#d0558f"), (y1 + 0.4 * h, y1 + 0.46 * h, "#2f8a4a")))
+    skirt(D, y0 + 0.01, y1 + 0.04, NAVY_BLACK, off=0.045, flare=0.07, th=(-0.6, 0.6), cols=8, rows=8, name="apron", bands=((y1, y1 + 0.06, "#d0558f"),))
+    D.garment("belt", D.bottom(D.y["waist"] + 0.03, D.y["waist"] - 0.05), "#c8263a", off=0.03, cover=False, ratio=0.4, smooth=8)
+    headwrap(D, "#d0558f", off=0.04, nape=-0.03, sides=0.05)
+    band(D, "#c8263a", 0, D.y["neck"] + 0.16)
+    shoes(D, "#17171d")
+
+
+@char("thai_f", "f1", "Thái woman: snug dark blouse (xửa cóm) with silver buttons at the shoulder, long black tube skirt (xỉn), indigo khăn piêu with embroidered ends, sandals",
+      ("#ffffff", "#ffffff"), skin=1, hair_style="shaved",
+      life=dict(NM, share=0.3, people="Thái", source=["https://baovanhoa.vn/dan-toc-ton-giao/trang-phuc-phu-nu-thai-net-dep-van-hoa-doc-dao-cua-xu-thanh-209757.html",
+                                                       "https://en.vietnamplus.vn/thai-ethnic-group-dresses-to-impress-post55974.vnp"]))
+def c_thai_f(D):
+    shirt(D, "long", tint=0, col=NAVY_BLACK, hem=D.y["waist"] - 0.06, neck=0.01, front_drop=0.02, off=0.006, smooth=4)
+    for k in range(4):  # silver buttons from the neck along the left shoulder
+        y = D.y["neck"] - 0.03 - 0.012 * k
+        V, F = P(sphere(0.008, 6, 4), M(0.045 + 0.022 * k, y, D.neck_z + 0.045 - 0.008 * k, 0, 0, 0, 1, 1, 0.6))
+        D.add_mesh("button", V, F, SILVER, "spine", mat=0)
+    trousers(D, tint=0, col="#121216", cuff=ANKLE + 0.1)
+    skirt(D, D.y["waist"] - 0.02, ANKLE + 0.07, "#121216", off=0.014, flare=0.025)
+    headwrap(D, INDIGO, off=0.03, nape=-0.02, sides=0.06)
+    zb = D.V[D.inbody & (D.headw > 0.5), 2].min()
+    for k, c in enumerate(("#c8263a", "#e2b623", "#2f8a4a")):  # the piêu's embroidered ends hanging at the nape
+        V, F = P(box(0.05, 0.11, 0.008), M(-0.055 + 0.055 * k, D.y["neck"] + 0.02, zb - 0.03, 0.15))
+        D.add_mesh("pieu_end", V, F, c, "head")
+    sandals(D)
+
+
+@char("dao_f", "f2", "Dao Đỏ woman: red headscarf with tassels, long indigo tunic with a red embroidered collar and placket and red pom-poms, belt, black trousers embroidered on the lower legs, leg wraps",
+      ("#ffffff", "#ffffff"), skin=2, hair_style="bun",
+      life=dict(NM, share=0.2, people="Dao Đỏ", source=["https://special.nhandan.vn/trang-phuc-truyen-thong-cua-nguoi-Dao-Do/index.html",
+                                                         "https://vnexpress.net/ve-ruc-ro-cua-trang-phuc-phu-nu-dao-do-2932135.html"]))
+def c_dao_f(D):
+    shirt(D, "long", tint=0, col=NAVY_BLACK, hem=D.y["hip"] - 0.06, neck=0.02, front_drop=0.04, off=0.014, smooth=8)
+    band(D, "#c8263a", D.y["waist"], 9.0, lambda V: (np.abs(V[:, 0]) < 0.03) & (V[:, 2] > D.neck_z))  # placket
+    band(D, "#c8263a", D.y["neck"] - 0.08, 9.0, lambda V: (np.abs(V[:, 0]) < 0.12) & (V[:, 2] > D.neck_z))  # collar
+    for k in range(5):
+        y = D.y["neck"] - 0.1 - 0.06 * k
+        z = D.V[D.B.body][np.abs(D.V[D.B.body, 1] - y) < 0.01][:, 2].max() + 0.03
+        V, F = P(sphere(0.016, 6, 4), M(-0.04, y, z))
+        D.add_mesh("pompom", V, F, "#e0303a", "spine")
+    trousers(D, tint=0, col="#141418")
+    for k, c in enumerate(("#c8263a", "#e2b623", "#f0ede4", "#c8263a")):
+        band(D, c, ANKLE + 0.06 + 0.03 * k, ANKLE + 0.085 + 0.03 * k)
+    skirt(D, D.y["waist"] - 0.02, D.y["knee"] - 0.02, NAVY_BLACK, off=0.024, flare=0.04)
+    D.garment("belt", D.bottom(D.y["waist"] + 0.02, D.y["waist"] - 0.04), "#c8263a", off=0.03, cover=False, ratio=0.4, smooth=8)
+    headwrap(D, "#d02a2a", off=0.05, nape=-0.03, sides=0.08)
+    _, top, _, zb = D.scalp()
+    V, F = P(sphere(0.064, 10, 8), M(0, top - 0.075, zb - 0.025, 0, 0, 0, 1.15, 0.9, 0.9))  # over the bun
+    D.add_mesh("headwrap_bun", V, F, "#d02a2a", "head")
+    for k in range(5):
+        a = -0.9 + 0.45 * k
+        V, F = P(sphere(0.02, 6, 4), M(0.1 * sin(a), D.y["neck"] + 0.06, zb - 0.01 + 0.04 * (1 - cos(a))))
+        D.add_mesh("tassel", V, F, "#e8343a", "head")
+    shoes(D, "#17171d")
+
+
+@char("ede_f", "f1", "Ê Đê woman: indigo pullover short-sleeved top with red / white / yellow stripe bands at the collar, sleeves and hem, wrapped skirt to the heel with the same bands",
+      ("#ffffff", "#ffffff"), skin=2, hair_style="bun",
+      life=dict(regions=["highlands"], where=["village", "market", "highland", "field"], hours=[5, 19], group=[1, 3], share=0.3, people="Ê Đê",
+                source=["https://vietnam.vnanet.vn/english/tin-tuc/traditional-costumes-of-the-ede-316190.html"]))
+def c_ede_f(D):
+    hem = D.y["waist"] - 0.05
+    shirt(D, "short", tint=0, col=NAVY_BLACK, hem=hem, neck=0.025, front_drop=0.03, off=0.012)
+    for lo, c in ((0.0, "#c8263a"), (0.018, "#f0ede4"), (0.036, "#e2b623")):
+        band(D, c, hem + lo, hem + lo + 0.016)
+        band(D, c, D.y["elbow"] + 0.07 + lo, D.y["elbow"] + 0.086 + lo, sleeve)
+    band(D, "#c8263a", D.y["neck"] - 0.06, 9.0, lambda V: np.abs(V[:, 0]) < 0.13)
+    trousers(D, tint=0, col=NAVY_BLACK, cuff=ANKLE + 0.06)
+    y1 = ANKLE + 0.03
+    skirt(D, D.y["waist"] - 0.01, y1, NAVY_BLACK, off=0.016, flare=0.03,
+          bands=((y1 - 0.01, y1 + 0.02, "#c8263a"), (y1 + 0.025, y1 + 0.04, "#f0ede4"), (y1 + 0.045, y1 + 0.06, "#e2b623"), (y1 + 0.3, y1 + 0.32, "#c8263a")))
+    sandals(D)
+
+
+# where the first characters live (the later ones say it in @char(life=...)); illustrative shares
+for _cid, _l in dict(man=dict(where=["city", "town", "village", "market"], share=0.2), woman=dict(where=["city", "town", "village", "market"], share=0.2),
+                     aodai=dict(where=["city", "town"], hours=[6, 20], share=0.05),
+                     farmer=dict(regions=["red_river", "central_coast", "south_east", "mekong"], where=["field", "village"], hours=[5, 18], share=0.3),
+                     farmer_f=dict(regions=["red_river", "central_coast", "south_east", "mekong"], where=["field", "village"], hours=[5, 18], share=0.3),
+                     vendor=dict(where=["city", "town", "market"], hours=[4, 20], share=0.1),
+                     office=dict(where=["city"], hours=[7, 19], share=0.1), office_f=dict(where=["city"], hours=[7, 19], share=0.1),
+                     worker=dict(where=["city", "town", "highway", "port"], hours=[6, 18], share=0.08),
+                     elder=dict(where=["village", "town", "city", "market"], hours=[5, 19], share=0.08),
+                     rider=dict(where=["city", "town", "highway"], weather="rain", share=0.3),
+                     child=dict(where=["city", "town", "village"], months=[9, 10, 11, 12, 1, 2, 3, 4, 5], hours=[6, 18], group=[1, 4], share=0.1)).items():
+    next(m for c, _, _, m in CHARS if c == _cid)["life"].update(_l)
 
 
 def dress(cid, bid, fn, meta):

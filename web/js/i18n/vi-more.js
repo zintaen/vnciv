@@ -31,6 +31,7 @@ import game5bDict from "./vi-game5b.js";
 import game5dDict from "./vi-game5d.js";
 import soundDict from "./vi-sound.js";
 import regionsDict from "./vi-regions.js";
+import homeDict from "./vi-home.js";
 import cultureDict from "./vi-culture.js";
 import wildlifeDict from "./vi-wildlife.js";
 import worldDict from "./vi-world.js";
@@ -38,4 +39,4 @@ import photosDict from "./vi-photos.js";
 import lookDict from "./vi-look.js";
 import dataMore from "./vi-data-more.js";
 
-export const FILES = { "vi-data-more": dataMore, "vi-advisors": advisors, "vi-communes": communesDict, "vi-poi": poiDict, "vi-env": envDict, "vi-society": societyDict, "vi-timeline": timelineDict, "vi-geo": geoDict, "vi-living": livingDict, "vi-story": storyDict, "vi-atmos": atmosDict, "vi-hexlife": hexlifeDict, "vi-explore": exploreDict, "vi-borders": bordersDict, "vi-tableview": tableviewDict, "vi-analysis": analysisDict, "vi-now": nowDict, "vi-npc": npcDict, "vi-sky": skyDict, "vi-street": streetDict, "vi-flows": flowsDict, "vi-people": peopleDict, "vi-land": landDict, "vi-timelapse": timelapseDict, "vi-h3": h3Dict, "vi-game": gameDict, "vi-game3": game3Dict, "vi-game4": game4Dict, "vi-game5b": game5bDict, "vi-game5d": game5dDict, "vi-regions": regionsDict, "vi-culture": cultureDict, "vi-wildlife": wildlifeDict, "vi-photos": photosDict, "vi-sound": soundDict, "vi-world": worldDict, "vi-look": lookDict };
+export const FILES = { "vi-data-more": dataMore, "vi-advisors": advisors, "vi-communes": communesDict, "vi-poi": poiDict, "vi-env": envDict, "vi-society": societyDict, "vi-timeline": timelineDict, "vi-geo": geoDict, "vi-living": livingDict, "vi-story": storyDict, "vi-atmos": atmosDict, "vi-hexlife": hexlifeDict, "vi-explore": exploreDict, "vi-borders": bordersDict, "vi-tableview": tableviewDict, "vi-analysis": analysisDict, "vi-now": nowDict, "vi-npc": npcDict, "vi-sky": skyDict, "vi-street": streetDict, "vi-flows": flowsDict, "vi-people": peopleDict, "vi-land": landDict, "vi-timelapse": timelapseDict, "vi-h3": h3Dict, "vi-game": gameDict, "vi-game3": game3Dict, "vi-game4": game4Dict, "vi-game5b": game5bDict, "vi-game5d": game5dDict, "vi-regions": regionsDict, "vi-home": homeDict, "vi-culture": cultureDict, "vi-wildlife": wildlifeDict, "vi-photos": photosDict, "vi-sound": soundDict, "vi-world": worldDict, "vi-look": lookDict };

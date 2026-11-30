@@ -1326,7 +1326,7 @@ a body class / style / child change and any `hidden` change under `<body>`; each
 | tl | 0 status chips (ambient 1) · 1 storms / History / event card (ambient 4 / user) · 2 City View map legend (ambient 4) · phones: 2 time-lapse card (user), 3 3D panel (ambient 2) |
 | tr | (docked legend, CSS) · 1 season calendar (user; phones: a sheet) |
 | tc | 0 3D panel (ambient 2) |
-| bl | (minimap, fixed) · 1 "3 things to try" (ambient 2) |
+| bl | (minimap, fixed) · 1 "3 things to try" or, on a later visit, "Hôm nay ở quê bạn" (ambient 2; never both) |
 | br | (legend ambient 5, rice card ambient 3, year bar and Map button fixed: #lens-area's column) · phones: 1 rice card |
 | bc | 0 replay bar (user) · 1 time-lapse card (user) · 0 journey card (fixed; the replay bar, minimap, and on phones the legend and timeline card, hide during a journey) |
 | — | #attrib-mini (ambient 9: out of sight under a full sheet). Not managed: transient popups (the Map panel, menus, search results, Share, the tooltip, tips), dialogs, the hex and commune cards (anchored to the map; the hex card steers around `rects()`). |
@@ -2770,6 +2770,24 @@ they are not in `ext/index.js` until the world-core rendering step (ROADMAP "N1�
 `peaks:<wd or name>`, `lakes:<name>`, `passes:<name>`, `scenes:<id>`) to one Wikimedia Commons photo `{file, page, th
 {width: url}, author, lic, lic_url}` (CC0, PD, CC BY, CC BY-SA only; hot-linked, never copied). `addPhoto(host, key)`
 puts a figure with author and licence into an existing card; no new panel.
+
+## Today back home (P1: pipeline/build/ext_home.py, web/js/ext/home/)
+
+**home.json** (~4 kB, 1.6 kB gz, lazy): `{version, sources {sights, markets}, rules {sights, markets}, sights [{id, kind,
+vi, en, months, source, source_title, x, y}], markets [{id, vi, en, kind weekly | weekly_night | annual, days (ISO
+weekdays, 7 = Sunday), lunar {month, day}, wiki, src, state (2025 abbr)}]}`: flora.json's flower / fruit sights and
+livelihood.json's placed markets copied as they are (both files are not shipped yet, pipeline/licences.py NOT_SHIPPED).
+`ext/home/today.js` (pure, `home.test.mjs`): `moonDays(ms)` → days to the next mùng 1 / rằm (0 = today, Vietnam date);
+`today(ms, {p, abbr, lon, lat, paddy}, {living, seasons, weather, regions, home}, ownerAt)` → `{lunar, moon, weather
+(value | null when stale: core/clock weatherAt), rice (riceAt, only where states.json paddy > 0), season [{vi, en, url,
+title}] (regions.json landscapes / activities of the month, seasons.json and home.json sights placed in the province),
+events [{vi, en, url + title | src, kind festival | market}] (festivalsOn, home.json and regions.json market days)}`.
+`ext/home/index.js`: `app.home = {mount(host, {compact, onClose, done}), show(), hide(), today (the compact card shows
+this visit; ext/guide's checklist then stays away), province}`. The welcome card mounts it (first visit: asks once,
+skippable); later plain visits show it compactly (layout slot bl, ambient 2) until ✕ (hidden until the next Vietnam
+date). The province's centre and scene come from data/game/manifest.json (kind centre); the fact is one of ext/npc
+lines.js's ranked lines (highlights + economy), a different one each day. Storage: localStorage `vnciv-home` = {p,
+asked, hid}; the role-play character's `home` counts when none is set.
 
 ## World core (phase S: web/js/core/, pipeline/build/core_*.py)
 

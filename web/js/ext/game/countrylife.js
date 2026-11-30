@@ -80,6 +80,15 @@ const choose = (list, r) => { let s = 0; for (const k of list) s += k.w; for (co
 /** Footprint {w, l, h} (m) of a kit model (kit.json size), 2 m when unknown. */
 const sizeOf = (env, model) => { const s = env.kit[model]?.size; return s ? { w: s[0], l: s[2], h: s[1] } : { w: 2, l: 2, h: 2 }; };
 
+/** The instance paints [hexA, hexB] of an archetype (visual.paints: one pair by the draw r, or the bloom pair in
+ *  time.bloom_months and the other outside them), null = the model's own colours. */
+export function paintOf(id, r, month) {
+  const a = archetype(id), P = a?.visual?.paints, b = a?.time?.bloom_months;
+  if (!P?.length) return null;
+  const p = b ? P[b.includes(month) ? 0 : Math.min(1, P.length - 1)] : P[Math.floor(r * P.length) % P.length];
+  return Array.isArray(p) ? p : [p, p];
+}
+
 /** A regional tree for a settled place (the street tiles' land-use and street trees, detail/): the catalog's flora.tree
  *  kinds of the map point's region for landcover `lc` (default village), by a stable draw r. → archetype id or null. */
 export function treeAt(env, mx, my, r, { lc = "village", ms = Date.now() } = {}) {

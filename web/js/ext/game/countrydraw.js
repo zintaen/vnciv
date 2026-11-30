@@ -15,14 +15,16 @@ const tM = new Matrix4(), tQ = new Quaternion(), tS = new Vector3(), tP = new Ve
  *  map unit), stats, waterAt (mx, my) → bool, onPack (key)}. */
 export function createLifeDraw(o) {
   const { phone, env, M } = o;
-  const ONES = new InstancedBufferAttribute(new Float32Array(3 * (phone ? 6000 : 16000)).fill(1), 3); // (the kit paints: white = the model's own colours)
-  const geos = new Map();
-  const geoOf = (model) => {
-    if (geos.has(model)) return geos.get(model);
-    const a = getAsset(model);
-    if (!a) return null;
-    a.geometry.setAttribute("paintA", ONES); a.geometry.setAttribute("paintB", ONES); a.geometry.userData = { ...a.geometry.userData, shared: true };
-    geos.set(model, a.geometry);
+  const ready = new Set(); // models whose pack is in
+  const geoOf = (model) => ready.has(model) || (getAsset(model) && ready.add(model));
+  // a mesh's own geometry over the kit's buffers with its instances' paints (the catalog's: countrylife paintOf)
+  const hex = (h) => [1, 3, 5].map((k) => parseInt(h.slice(k, k + 2), 16) / 255);
+  const month = () => new Date(o.nowMs() + 7 * 3.6e6).getUTCMonth() + 1;
+  const painted = (model, ids, cap = ids.length) => {
+    const a = getAsset(model), n = Math.max(1, cap), A = new Float32Array(3 * n).fill(1), B = new Float32Array(3 * n).fill(1), m = month();
+    ids.forEach(([id, r], i) => { const p = CL.paintOf(id, r, m); if (p) { A.set(hex(p[0]), 3 * i); B.set(hex(p[1]), 3 * i); } });
+    a.geometry.setAttribute("paintA", new InstancedBufferAttribute(A, 3)); a.geometry.setAttribute("paintB", new InstancedBufferAttribute(B, 3));
+    a.geometry.userData = { ...a.geometry.userData, shared: true };
     return a.geometry;
   };
   const kitMat = () => { const m = masked(new MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0 }), "inst"), mb = m.onBeforeCompile; m.onBeforeCompile = (s) => { mb(s); kitPatch(s); }; m.customProgramCacheKey = () => "det-inst-kit"; return m; };
@@ -44,7 +46,7 @@ export function createLifeDraw(o) {
     if (groups.size) {
       const km = kitMat(); mats.push(km);
       for (const [model, list] of groups) {
-        const im = new InstancedMesh(geoOf(model), km, list.length);
+        const im = new InstancedMesh(painted(model, list.map((it) => [it.id, CL.hash(Math.round(it.x), Math.round(it.y), 5, 0)])), km, list.length);
         im.castShadow = !phone && list.length < 400;
         list.forEach((it, i) => {
           im.setMatrixAt(i, tM.compose(tP.set(it.x, it.z, it.y), tQ.setFromAxisAngle(UP, it.yaw), tS.set(it.s[0], it.s[1], it.s[2])));
@@ -99,12 +101,14 @@ export function createLifeDraw(o) {
       if (!pool) {
         const geo = geoOf(v.model);
         if (!geo) { const p = packOf(v.model); if (p) loadPack(p); continue; }
-        pool = new InstancedMesh(geo, seaMat, 24); pool.frustumCulled = false; pool.count = 0; seaG.add(pool); pools.set(v.model, pool);
+        pool = new InstancedMesh(painted(v.model, [], 24), seaMat, 24); pool.frustumCulled = false; pool.count = 0; seaG.add(pool); pools.set(v.model, pool);
       }
       const n = used.get(pool) || 0;
       if (n >= 24) continue;
       const X = (v.mx - F.x) * M, Y = (F.y - v.my) * M;
       pool.setMatrixAt(n, tM.compose(tP.set(X, -base, -Y), tQ.setFromAxisAngle(UP, v.yaw), tS.setScalar(1)));
+      const pt = CL.paintOf(v.id, CL.hash(Math.round(v.mx * 7), Math.round(v.my * 7), 5, 0), 1), ga = pool.geometry.attributes;
+      if (pt && ga.paintA.count > n) { ga.paintA.setXYZ(n, ...hex(pt[0])); ga.paintB.setXYZ(n, ...hex(pt[1])); ga.paintA.needsUpdate = ga.paintB.needsUpdate = true; }
       used.set(pool, n + 1);
       if (v.light && nl < 64) lamps.setMatrixAt(nl++, tM.compose(tP.set(X, -base + 6, -Y), tQ.identity(), tS.setScalar(1)));
     }
@@ -115,7 +119,7 @@ export function createLifeDraw(o) {
   function dispose() {
     seaG.removeFromParent();
     lamps.geometry.dispose(); lamps.material.dispose(); seaMat.dispose();
-    geos.clear(); // (the kit's buffers are the asset cache's)
+    ready.clear(); // (the kit's buffers are the asset cache's)
   }
   /** The street tiles' trees as regional kit trees (detail/draw.js): [[x, y]…] frame metres → [{geo, list}] (a tree
    *  whose model is not in: left in `rest`, the plain shape), and the per-tile kit material to fade. */
@@ -125,13 +129,13 @@ export function createLifeDraw(o) {
       const mx = F.x + x / M, my = F.y - y / M, id = CL.treeAt(env, mx, my, CL.hash(Math.round(x), Math.round(y), 91, 0), { ms: o.nowMs() });
       const model = id && visualOf(id)?.model, g = model && geoOf(model);
       if (!g) { rest.push([x, y]); if (model && packOf(model)) need.add(packOf(model)); continue; }
-      if (!by.has(model)) by.set(model, { geo: g, list: [] });
-      by.get(model).list.push([x, y]);
+      if (!by.has(model)) by.set(model, { list: [], ids: [] });
+      by.get(model).list.push([x, y]); by.get(model).ids.push([id, CL.hash(Math.round(x), Math.round(y), 5, 0)]);
     }
     need.forEach((p) => loadPack(p));
     let mat = null;
     if (by.size) { mat = new MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0 }); mat.onBeforeCompile = kitPatch; mat.customProgramCacheKey = () => "kit"; } // (not masked: these are the street tile's own)
-    return { groups: [...by.values()], rest, mat };
+    return { groups: [...by].map(([model, q]) => ({ geo: painted(model, q.ids), list: q.list })), rest, mat };
   }
   /** A street tile's life slots (detail/tiles.js LIFE: [x, y, cls, k, r] frame metres) as the region's kinds →
    *  {groups: [{geo, list: [[x, y, yaw, s]]}], mat} (a model not in yet: its pack starts loading, the slot stays empty). */
@@ -140,12 +144,12 @@ export function createLifeDraw(o) {
     for (const [x, y, c, k, r] of slots || []) {
       const mx = F.x + x / M, my = F.y - y / M, q = CL.slotAt(env, mx, my, c, k, r, { ms, elev: o.elevAt?.(mx, my) ?? 0 }), g = q && geoOf(q.model);
       if (!g) { if (q && packOf(q.model)) loadPack(packOf(q.model)); continue; }
-      if (!by.has(q.model)) by.set(q.model, { geo: g, list: [] });
-      by.get(q.model).list.push([x, y, CL.hash(Math.round(x), Math.round(y), k, 99) * 6.283, q.s]);
+      if (!by.has(q.model)) by.set(q.model, { list: [], ids: [] });
+      by.get(q.model).list.push([x, y, CL.hash(Math.round(x), Math.round(y), k, 99) * 6.283, q.s]); by.get(q.model).ids.push([q.id, CL.hash(Math.round(x), Math.round(y), 5, 0)]);
     }
     let mat = null;
     if (by.size) { mat = new MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0 }); mat.onBeforeCompile = kitPatch; mat.customProgramCacheKey = () => "kit"; }
-    return { groups: [...by.values()], mat };
+    return { groups: [...by].map(([model, q]) => ({ geo: painted(model, q.ids), list: q.list })), mat };
   }
   return { tile, move, sea, dispose, lifeR, streetTrees, streetLife };
 }

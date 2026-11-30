@@ -263,7 +263,7 @@ function ingest(lb, p) {
 }
 
 /** The files loadChars() fetches (chars.json `files` keys): skeleton + clips + props + LOD2, LOD1, the vehicles. */
-export const BASE_FILES = ["people-base", "people-lod1", "vehicles"];
+export const BASE_FILES = ["people-base", "people-lod1", "people-lod1b", "vehicles"]; // (lod1b: characters 13+, tools/chars_split.py)
 /** The files loadChar(id) adds: that character's LOD0 and its body's hair (chars.json `files` keys). */
 export const charFiles = (m, id) => [`people-${id}`, `people-hair-${m.characters[id].body}`].filter((k) => m.files[k]);
 
@@ -273,12 +273,13 @@ export function loadChars() {
   return (lib ??= (async () => {
     const m = await manifest();
     if (!m) throw new Error("no chars.json");
-    const [p, p1, v] = await Promise.all(BASE_FILES.map((k) => glb(m.files[k].file)));
+    const parts = await Promise.all(BASE_FILES.filter((k) => m.files[k]).map((k) => glb(m.files[k].file)));
+    const v = parts.pop();
     const quality = wantQ || autoQuality();
     const mat = charMat(quality), plain = new MeshLambertMaterial({ vertexColors: true });
     const glass = new MeshLambertMaterial({ color: 0x9fb4c4, transparent: true, opacity: 0.38, depthWrite: false });
     const lb = { m, mat, plain, glass, quality, chars: new Map(), lod1: new Map(), lod2: new Map(), hair: new Map(), cards: new Map(), props: new Map(), clips: new Map(), vehicles: new Map(), parts: new Map() };
-    ingest(lb, p); ingest(lb, p1);
+    for (const p of parts) ingest(lb, p);
     for (const o of v.scene.children) {
       if (o.userData.kind !== "vehicle") continue;
       o.traverse((n) => {

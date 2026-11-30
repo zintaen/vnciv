@@ -5,102 +5,152 @@
  "files": {
   "people-base": {
    "file": "people-base.glb.gz",
-   "bytes": 155688,
-   "glb_bytes": 519020
+   "bytes": 183316,
+   "glb_bytes": 594416
   },
   "people-lod1": {
    "file": "people-lod1.glb.gz",
-   "bytes": 153327,
+   "bytes": 153265,
    "glb_bytes": 364516
+  },
+  "people-lod1b": {
+   "file": "people-lod1b.glb.gz",
+   "bytes": 136550,
+   "glb_bytes": 309176
   },
   "people-man": {
    "file": "people-man.glb.gz",
-   "bytes": 78316,
+   "bytes": 78314,
    "glb_bytes": 156356
   },
   "people-woman": {
    "file": "people-woman.glb.gz",
-   "bytes": 87377,
-   "glb_bytes": 175868
+   "bytes": 87339,
+   "glb_bytes": 175864
   },
   "people-aodai": {
    "file": "people-aodai.glb.gz",
-   "bytes": 105223,
-   "glb_bytes": 210804
+   "bytes": 105178,
+   "glb_bytes": 210800
   },
   "people-farmer": {
    "file": "people-farmer.glb.gz",
-   "bytes": 98374,
+   "bytes": 98350,
    "glb_bytes": 208568
   },
   "people-vendor": {
    "file": "people-vendor.glb.gz",
-   "bytes": 97552,
+   "bytes": 97561,
    "glb_bytes": 197624
   },
   "people-office": {
    "file": "people-office.glb.gz",
-   "bytes": 81870,
-   "glb_bytes": 164352
+   "bytes": 81888,
+   "glb_bytes": 164348
   },
   "people-worker": {
    "file": "people-worker.glb.gz",
-   "bytes": 106787,
+   "bytes": 106813,
    "glb_bytes": 210808
   },
   "people-elder": {
    "file": "people-elder.glb.gz",
-   "bytes": 98365,
-   "glb_bytes": 199156
+   "bytes": 98347,
+   "glb_bytes": 199152
   },
   "people-farmer_f": {
    "file": "people-farmer_f.glb.gz",
-   "bytes": 96759,
+   "bytes": 96731,
    "glb_bytes": 205348
   },
   "people-office_f": {
    "file": "people-office_f.glb.gz",
-   "bytes": 78179,
-   "glb_bytes": 156572
+   "bytes": 78193,
+   "glb_bytes": 156568
   },
   "people-rider": {
    "file": "people-rider.glb.gz",
-   "bytes": 100875,
+   "bytes": 100885,
    "glb_bytes": 203040
   },
   "people-child": {
    "file": "people-child.glb.gz",
-   "bytes": 84049,
-   "glb_bytes": 169236
+   "bytes": 84019,
+   "glb_bytes": 169232
+  },
+  "people-pyjama_f": {
+   "file": "people-pyjama_f.glb.gz",
+   "bytes": 88101,
+   "glb_bytes": 175856
+  },
+  "people-sunjacket_f": {
+   "file": "people-sunjacket_f.glb.gz",
+   "bytes": 111377,
+   "glb_bytes": 222904
+  },
+  "people-shorts_m": {
+   "file": "people-shorts_m.glb.gz",
+   "bytes": 89005,
+   "glb_bytes": 179124
+  },
+  "people-elder_m": {
+   "file": "people-elder_m.glb.gz",
+   "bytes": 95593,
+   "glb_bytes": 193116
+  },
+  "people-winter_m": {
+   "file": "people-winter_m.glb.gz",
+   "bytes": 83281,
+   "glb_bytes": 165276
+  },
+  "people-hmong_f": {
+   "file": "people-hmong_f.glb.gz",
+   "bytes": 121482,
+   "glb_bytes": 246108
+  },
+  "people-thai_f": {
+   "file": "people-thai_f.glb.gz",
+   "bytes": 101944,
+   "glb_bytes": 205804
+  },
+  "people-dao_f": {
+   "file": "people-dao_f.glb.gz",
+   "bytes": 104513,
+   "glb_bytes": 212848
+  },
+  "people-ede_f": {
+   "file": "people-ede_f.glb.gz",
+   "bytes": 116812,
+   "glb_bytes": 237724
   },
   "people-hair-m1": {
    "file": "people-hair-m1.glb.gz",
-   "bytes": 62909,
+   "bytes": 62917,
    "glb_bytes": 158620
   },
   "people-hair-f1": {
    "file": "people-hair-f1.glb.gz",
-   "bytes": 78833,
+   "bytes": 78784,
    "glb_bytes": 192552
   },
   "people-hair-ch": {
    "file": "people-hair-ch.glb.gz",
-   "bytes": 10799,
+   "bytes": 10777,
    "glb_bytes": 28844
   },
   "people-hair-el": {
    "file": "people-hair-el.glb.gz",
-   "bytes": 12971,
+   "bytes": 12957,
    "glb_bytes": 32928
   },
   "people-hair-f2": {
    "file": "people-hair-f2.glb.gz",
-   "bytes": 11119,
+   "bytes": 11101,
    "glb_bytes": 29128
   },
   "people-hair-m2": {
    "file": "people-hair-m2.glb.gz",
-   "bytes": 10306,
+   "bytes": 10376,
    "glb_bytes": 27380
   },
   "vehicles": {
@@ -110,11 +160,11 @@
   },
   "faces": {
    "file": "faces.glb.gz",
-   "bytes": 238910,
-   "glb_bytes": 435852
+   "bytes": 238995,
+   "glb_bytes": 435848
   }
  },
- "total_bytes": 1660405,
+ "total_bytes": 2736496,
  "faces": {
   "face_m1": {
    "verts": 1455,
@@ -590,6 +640,24 @@
    "alias": {},
    "role": "adult",
    "body": "m1",
+   "life": {
+    "cls": "people",
+    "regions": null,
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     2
+    ],
+    "where": [
+     "city",
+     "town",
+     "village",
+     "market"
+    ],
+    "share": 0.2
+   },
    "scale": 1.0674,
    "hat_fit": [
     -0.0076,
@@ -614,6 +682,24 @@
    "alias": {},
    "role": "adult",
    "body": "f1",
+   "life": {
+    "cls": "people",
+    "regions": null,
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     2
+    ],
+    "where": [
+     "city",
+     "town",
+     "village",
+     "market"
+    ],
+    "share": 0.2
+   },
    "scale": 0.9946,
    "hat_fit": [
     0.0014,
@@ -638,6 +724,25 @@
    "alias": {},
    "role": "adult",
    "body": "f1",
+   "life": {
+    "cls": "people",
+    "regions": null,
+    "months": null,
+    "hours": [
+     6,
+     20
+    ],
+    "weather": null,
+    "group": [
+     1,
+     2
+    ],
+    "where": [
+     "city",
+     "town"
+    ],
+    "share": 0.05
+   },
    "scale": 0.9946,
    "hat_fit": [
     0.0014,
@@ -662,6 +767,30 @@
    "alias": {},
    "role": "adult",
    "body": "m1",
+   "life": {
+    "cls": "people",
+    "regions": [
+     "red_river",
+     "central_coast",
+     "south_east",
+     "mekong"
+    ],
+    "months": null,
+    "hours": [
+     5,
+     18
+    ],
+    "weather": null,
+    "group": [
+     1,
+     2
+    ],
+    "where": [
+     "field",
+     "village"
+    ],
+    "share": 0.3
+   },
    "scale": 1.0674,
    "hat_fit": [
     -0.0076,
@@ -686,6 +815,26 @@
    "alias": {},
    "role": "adult",
    "body": "f2",
+   "life": {
+    "cls": "people",
+    "regions": null,
+    "months": null,
+    "hours": [
+     4,
+     20
+    ],
+    "weather": null,
+    "group": [
+     1,
+     2
+    ],
+    "where": [
+     "city",
+     "town",
+     "market"
+    ],
+    "share": 0.1
+   },
    "scale": 0.9555,
    "hat_fit": [
     0.0018,
@@ -710,6 +859,24 @@
    "alias": {},
    "role": "adult",
    "body": "m1",
+   "life": {
+    "cls": "people",
+    "regions": null,
+    "months": null,
+    "hours": [
+     7,
+     19
+    ],
+    "weather": null,
+    "group": [
+     1,
+     2
+    ],
+    "where": [
+     "city"
+    ],
+    "share": 0.1
+   },
    "scale": 1.0674,
    "hat_fit": [
     -0.0076,
@@ -734,6 +901,27 @@
    "alias": {},
    "role": "adult",
    "body": "m2",
+   "life": {
+    "cls": "people",
+    "regions": null,
+    "months": null,
+    "hours": [
+     6,
+     18
+    ],
+    "weather": null,
+    "group": [
+     1,
+     2
+    ],
+    "where": [
+     "city",
+     "town",
+     "highway",
+     "port"
+    ],
+    "share": 0.08
+   },
    "scale": 1.0195,
    "hat_fit": [
     -0.0039,
@@ -764,6 +952,27 @@
    },
    "role": "elderly",
    "body": "el",
+   "life": {
+    "cls": "people",
+    "regions": null,
+    "months": null,
+    "hours": [
+     5,
+     19
+    ],
+    "weather": null,
+    "group": [
+     1,
+     2
+    ],
+    "where": [
+     "village",
+     "town",
+     "city",
+     "market"
+    ],
+    "share": 0.08
+   },
    "scale": 0.9598,
    "hat_fit": [
     -0.0045,
@@ -788,6 +997,30 @@
    "alias": {},
    "role": "adult",
    "body": "f1",
+   "life": {
+    "cls": "people",
+    "regions": [
+     "red_river",
+     "central_coast",
+     "south_east",
+     "mekong"
+    ],
+    "months": null,
+    "hours": [
+     5,
+     18
+    ],
+    "weather": null,
+    "group": [
+     1,
+     2
+    ],
+    "where": [
+     "field",
+     "village"
+    ],
+    "share": 0.3
+   },
    "scale": 0.9946,
    "hat_fit": [
     0.0014,
@@ -812,6 +1045,24 @@
    "alias": {},
    "role": "adult",
    "body": "f1",
+   "life": {
+    "cls": "people",
+    "regions": null,
+    "months": null,
+    "hours": [
+     7,
+     19
+    ],
+    "weather": null,
+    "group": [
+     1,
+     2
+    ],
+    "where": [
+     "city"
+    ],
+    "share": 0.1
+   },
    "scale": 0.9946,
    "hat_fit": [
     0.0014,
@@ -836,6 +1087,23 @@
    "alias": {},
    "role": "adult",
    "body": "m2",
+   "life": {
+    "cls": "people",
+    "regions": null,
+    "months": null,
+    "hours": null,
+    "weather": "rain",
+    "group": [
+     1,
+     2
+    ],
+    "where": [
+     "city",
+     "town",
+     "highway"
+    ],
+    "share": 0.3
+   },
    "scale": 1.0195,
    "hat_fit": [
     -0.0039,
@@ -863,6 +1131,36 @@
    },
    "role": "child",
    "body": "ch",
+   "life": {
+    "cls": "people",
+    "regions": null,
+    "months": [
+     9,
+     10,
+     11,
+     12,
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "hours": [
+     6,
+     18
+    ],
+    "weather": null,
+    "group": [
+     1,
+     4
+    ],
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "share": 0.1
+   },
    "scale": 0.8106,
    "hat_fit": [
     0.0166,
@@ -873,6 +1171,451 @@
    "tris": 5819,
    "lod1_tris": 1045,
    "lod2_tris": 181
+  },
+  "pyjama_f": {
+   "note": "woman in a bộ đồ bộ: matching flower-print short-sleeved top and loose trousers (paint A), flip-flops",
+   "paints": [
+    "#d77a8c",
+    "#d77a8c"
+   ],
+   "skin": "#dcae84",
+   "hair": "long",
+   "hat": null,
+   "props": [],
+   "alias": {},
+   "role": "adult",
+   "body": "f1",
+   "life": {
+    "cls": "people",
+    "regions": null,
+    "months": null,
+    "hours": [
+     5,
+     22
+    ],
+    "weather": null,
+    "group": [
+     1,
+     3
+    ],
+    "where": [
+     "city",
+     "town",
+     "market",
+     "village"
+    ],
+    "share": 0.12
+   },
+   "scale": 0.9946,
+   "hat_fit": [
+    0.0014,
+    0.997
+   ],
+   "swap_hair": true,
+   "verts": 3797,
+   "tris": 5926,
+   "lod1_tris": 1006,
+   "lod2_tris": 242
+  },
+  "sunjacket_f": {
+   "note": "woman in an áo chống nắng: long-sleeved hooded sun jacket (paint A), cloth face mask, wrap skirt to the ankle (paint B), sandals",
+   "paints": [
+    "#e7a9b8",
+    "#4b5a78"
+   ],
+   "skin": "#dcae84",
+   "hair": "shaved",
+   "hat": null,
+   "props": [],
+   "alias": {},
+   "role": "adult",
+   "body": "f1",
+   "life": {
+    "cls": "people",
+    "regions": null,
+    "months": null,
+    "hours": [
+     7,
+     17
+    ],
+    "weather": "dry",
+    "group": [
+     1,
+     2
+    ],
+    "where": [
+     "city",
+     "town",
+     "highway",
+     "market"
+    ],
+    "share": 0.12
+   },
+   "scale": 0.9946,
+   "hat_fit": [
+    0.0014,
+    0.997
+   ],
+   "swap_hair": true,
+   "verts": 4864,
+   "tris": 7559,
+   "lod1_tris": 1279,
+   "lod2_tris": 252
+  },
+  "shorts_m": {
+   "note": "man in a T-shirt (paint A) and knee-length shorts (paint B), flip-flops",
+   "paints": [
+    "#e4a33a",
+    "#4a5a6a"
+   ],
+   "skin": "#b98460",
+   "hair": "short",
+   "hat": null,
+   "props": [],
+   "alias": {},
+   "role": "adult",
+   "body": "m1",
+   "life": {
+    "cls": "people",
+    "regions": null,
+    "months": [
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10
+    ],
+    "hours": null,
+    "weather": "dry",
+    "group": [
+     1,
+     3
+    ],
+    "where": [
+     "city",
+     "town",
+     "village",
+     "coast",
+     "market"
+    ],
+    "share": 0.15
+   },
+   "scale": 1.0674,
+   "hat_fit": [
+    -0.0076,
+    0.9758
+   ],
+   "swap_hair": true,
+   "verts": 3880,
+   "tris": 6014,
+   "lod1_tris": 977,
+   "lod2_tris": 210
+  },
+  "elder_m": {
+   "note": "older man: white short-sleeved shirt (paint A) with buttons, dark trousers (paint B), cap, sandals",
+   "paints": [
+    "#f2f0ea",
+    "#3a3631"
+   ],
+   "skin": "#b98460",
+   "hair": "short",
+   "hat": "hat_cap",
+   "props": [],
+   "alias": {},
+   "role": "adult",
+   "body": "m2",
+   "life": {
+    "cls": "people",
+    "regions": null,
+    "months": null,
+    "hours": [
+     5,
+     20
+    ],
+    "weather": null,
+    "group": [
+     1,
+     3
+    ],
+    "where": [
+     "city",
+     "town",
+     "village",
+     "market"
+    ],
+    "share": 0.1
+   },
+   "scale": 1.0195,
+   "hat_fit": [
+    -0.0039,
+    0.9937
+   ],
+   "swap_hair": false,
+   "verts": 4232,
+   "tris": 6478,
+   "lod1_tris": 1035,
+   "lod2_tris": 208
+  },
+  "winter_m": {
+   "note": "man in a padded winter jacket (paint A, quilted) with a stand collar, trousers (paint B), shoes",
+   "paints": [
+    "#2f4a3a",
+    "#2b2a33"
+   ],
+   "skin": "#dcae84",
+   "hair": "short",
+   "hat": null,
+   "props": [],
+   "alias": {},
+   "role": "adult",
+   "body": "m1",
+   "life": {
+    "cls": "people",
+    "regions": [
+     "red_river",
+     "north_mountains"
+    ],
+    "months": [
+     11,
+     12,
+     1,
+     2,
+     3
+    ],
+    "hours": null,
+    "weather": "cold",
+    "group": [
+     1,
+     3
+    ],
+    "where": [
+     "city",
+     "town",
+     "village",
+     "market",
+     "highland"
+    ],
+    "share": 0.3
+   },
+   "scale": 1.0674,
+   "hat_fit": [
+    -0.0076,
+    0.9758
+   ],
+   "swap_hair": true,
+   "verts": 3545,
+   "tris": 5609,
+   "lod1_tris": 1035,
+   "lod2_tris": 181
+  },
+  "hmong_f": {
+   "note": "H'Mông Hoa woman (Bắc Hà): indigo jacket with embroidered sleeve bands, pleated calf-length skirt with batik and embroidered bands, front apron, red belt, embroidered headcloth, black leg wraps, silver neck ring",
+   "paints": [
+    "#ffffff",
+    "#ffffff"
+   ],
+   "skin": "#dcae84",
+   "hair": "shaved",
+   "hat": null,
+   "props": [],
+   "alias": {},
+   "role": "adult",
+   "body": "f1",
+   "life": {
+    "cls": "people",
+    "regions": [
+     "north_mountains"
+    ],
+    "months": null,
+    "hours": [
+     5,
+     19
+    ],
+    "weather": null,
+    "group": [
+     1,
+     3
+    ],
+    "where": [
+     "village",
+     "market",
+     "highland",
+     "field"
+    ],
+    "share": 0.3,
+    "people": "H'Mông Hoa",
+    "source": [
+     "https://vietnamnet.vn/en/young-mong-stylist-reconstructs-ethnic-costume-2160973.html",
+     "https://vietnamtourism.com/vi/van-hoa-h-mong-tai-viet-nam-cho-vai-thu-cong-va-homestay-o-v"
+    ]
+   },
+   "scale": 0.9946,
+   "hat_fit": [
+    0.0014,
+    0.997
+   ],
+   "swap_hair": true,
+   "verts": 5465,
+   "tris": 8914,
+   "lod1_tris": 1788,
+   "lod2_tris": 271
+  },
+  "thai_f": {
+   "note": "Thái woman: snug dark blouse (xửa cóm) with silver buttons at the shoulder, long black tube skirt (xỉn), indigo khăn piêu with embroidered ends, sandals",
+   "paints": [
+    "#ffffff",
+    "#ffffff"
+   ],
+   "skin": "#dcae84",
+   "hair": "shaved",
+   "hat": null,
+   "props": [],
+   "alias": {},
+   "role": "adult",
+   "body": "f1",
+   "life": {
+    "cls": "people",
+    "regions": [
+     "north_mountains"
+    ],
+    "months": null,
+    "hours": [
+     5,
+     19
+    ],
+    "weather": null,
+    "group": [
+     1,
+     3
+    ],
+    "where": [
+     "village",
+     "market",
+     "highland",
+     "field"
+    ],
+    "share": 0.3,
+    "people": "Thái",
+    "source": [
+     "https://baovanhoa.vn/dan-toc-ton-giao/trang-phuc-phu-nu-thai-net-dep-van-hoa-doc-dao-cua-xu-thanh-209757.html",
+     "https://en.vietnamplus.vn/thai-ethnic-group-dresses-to-impress-post55974.vnp"
+    ]
+   },
+   "scale": 0.9946,
+   "hat_fit": [
+    0.0014,
+    0.997
+   ],
+   "swap_hair": true,
+   "verts": 4522,
+   "tris": 7076,
+   "lod1_tris": 1229,
+   "lod2_tris": 235
+  },
+  "dao_f": {
+   "note": "Dao Đỏ woman: red headscarf with tassels, long indigo tunic with a red embroidered collar and placket and red pom-poms, belt, black trousers embroidered on the lower legs, leg wraps",
+   "paints": [
+    "#ffffff",
+    "#ffffff"
+   ],
+   "skin": "#b98460",
+   "hair": "bun",
+   "hat": null,
+   "props": [],
+   "alias": {},
+   "role": "adult",
+   "body": "f2",
+   "life": {
+    "cls": "people",
+    "regions": [
+     "north_mountains"
+    ],
+    "months": null,
+    "hours": [
+     5,
+     19
+    ],
+    "weather": null,
+    "group": [
+     1,
+     3
+    ],
+    "where": [
+     "village",
+     "market",
+     "highland",
+     "field"
+    ],
+    "share": 0.2,
+    "people": "Dao Đỏ",
+    "source": [
+     "https://special.nhandan.vn/trang-phuc-truyen-thong-cua-nguoi-Dao-Do/index.html",
+     "https://vnexpress.net/ve-ruc-ro-cua-trang-phuc-phu-nu-dao-do-2932135.html"
+    ]
+   },
+   "scale": 0.9555,
+   "hat_fit": [
+    0.0018,
+    0.9948
+   ],
+   "swap_hair": false,
+   "verts": 4707,
+   "tris": 7416,
+   "lod1_tris": 1375,
+   "lod2_tris": 222
+  },
+  "ede_f": {
+   "note": "Ê Đê woman: indigo pullover short-sleeved top with red / white / yellow stripe bands at the collar, sleeves and hem, wrapped skirt to the heel with the same bands",
+   "paints": [
+    "#ffffff",
+    "#ffffff"
+   ],
+   "skin": "#b98460",
+   "hair": "bun",
+   "hat": null,
+   "props": [],
+   "alias": {},
+   "role": "adult",
+   "body": "f1",
+   "life": {
+    "cls": "people",
+    "regions": [
+     "highlands"
+    ],
+    "months": null,
+    "hours": [
+     5,
+     19
+    ],
+    "weather": null,
+    "group": [
+     1,
+     3
+    ],
+    "where": [
+     "village",
+     "market",
+     "highland",
+     "field"
+    ],
+    "share": 0.3,
+    "people": "Ê Đê",
+    "source": [
+     "https://vietnam.vnanet.vn/english/tin-tuc/traditional-costumes-of-the-ede-316190.html"
+    ]
+   },
+   "scale": 0.9946,
+   "hat_fit": [
+    0.0014,
+    0.997
+   ],
+   "swap_hair": true,
+   "verts": 5235,
+   "tris": 8573,
+   "lod1_tris": 1348,
+   "lod2_tris": 315
   }
  },
  "clips": {

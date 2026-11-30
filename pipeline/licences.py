@@ -44,8 +44,7 @@ LEGACY = {
     "states.json": ["nso_yearbook", "pci", "hdx_cod_ab_vnm", "hdx_cod_ab_vnm_2020", "osm_power", "gppd"],
     "nation.json": ["nso_yearbook", "worldbank_fx"],
     "world.json": ["hdx_cod_ab_vnm", "hdx_cod_ab_vnm_2020", "wikidata", "natural_earth", "etopo", "worldcover", "osm_rivers"],
-    "sources.json": ["vnciv"], "sprites.json": ["vnciv"], "sprites-r.json": ["vnciv"], "sprites-v.json": ["vnciv"],
-    "sprites-w.json": ["vnciv"], "sprites-n.json": ["vnciv"],
+    "sources.json": ["vnciv"],
 }
 VNCIV = dict(id="vnciv", publisher="vnciv contributors", license="Original to this repository (MIT)")
 SKIP = {"data-licences.json", "lenses_index.json"}  # (this file; a build copy of lenses.json)

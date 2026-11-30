@@ -66,8 +66,10 @@ STEADY_MODELS = 1600  # 1,471 (hcm desktop): per scene, the kit models a camera 
 STEADY_LEVELS = 1200  # 1,121 (hn desktop): the coarser kit levels (L1–L3, all of them, as any can come into view):
 #   fetched per pack and level when an instance first falls in that band, after the first frame; they replace nothing
 #   (the finer level draws until they land) and buy frame time on the GPU
-PEOPLE = 2200  # 2,021 (desktop): every character's LOD0 + hair (the crowd streams them on approach) + the face tier
-TOTAL = 22500  # 20,723: every data file and game file a curious visitor could pull (lens/*.json included). Raised
+PEOPLE = 3300  # 3,074 (desktop): every character's LOD0 + hair (the crowd streams them on approach) + the face tier
+#   (was 2,200 for 12 characters; owner 2026-11-30 "không cần giới hạn dung lượng" while per-user loading stays lazy: 21 characters for variety, each LOD0 streamed per character on approach; eager and first-entry caps unchanged)
+TOTAL = 30000  # 25,818 (divassets: +2.3 MB of lazy kit packs and their LOD levels for the varied map and role-play life,
+#   the old sticker sheets -1.9 MB; owner 2026-11-30: totals may rise, per-user loading stays lazy). Was 22,500 (20,723): every data file and game file a curious visitor could pull (lens/*.json included). Raised
 #   from 7,000 (11,089 by then, over it): the count now takes every game file, not only the top-level packs (the LOD
 #   levels 5.2 MB, the people 2.3 MB, sounds 1.0 MB, textures and their KTX2 twins, the Basis transcoder) and the content
 #   grew (30 tier-A landmarks, the MakeHuman people, the culture3d packs); none of it comes up front: the phases above
@@ -78,16 +80,10 @@ LENS_INDEX = 15  # lenses_index.json, in the first paint (9 kB gz). lenses.json 
 RAW_MAX = 20 * 1024  # kB: no served file near Cloudflare Workers' 25 MiB static-asset cap
 FILE = {
     "communes.json": 510,  # 456
-    "sprites@3x.webp": 420,  # 374
     "timeline.json": 390,  # 347
     "game/dn.json": 380,  # 345
     "game/hn.json": 380,  # 345
-    "sprites-w@3x.webp": 370,  # 331
-    "sprites-v@3x.webp": 350,  # 310
-    "sprites@2x.webp": 320,  # 282
     "world.json": 310,  # 276 (only when world.bin fails)
-    "sprites-w@2x.webp": 300,  # 270
-    "sprites-v@2x.webp": 260,  # 236
     "world.bin": 210,  # 190
     "poi.json": 210,  # 188
     "game/hcm.json": 210,  # 188

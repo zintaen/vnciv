@@ -2,6 +2,7 @@
 // and the invariants of livelihood.json + livelihood_fishing.json (sources and licence on every part, days from quotes,
 // cells inside the map, conflicts structured, the CC BY-NC fishing grid kept out of livelihood.json).
 import assert from "node:assert/strict";
+import { MODELS } from "../twofive/models.js";
 import { readFileSync } from "node:fs";
 import { clock, marketState, marketCrowd, monthWeight, heatClass, HEAT_RAMP, isNight, boatsIn, craftState, neededAssets,
   MARKET_HOURS, MID_RPX, NEAR_RPX } from "./plan.js";
@@ -83,7 +84,7 @@ assert.ok(D.crafts.total > 1000 && placed.length > 20);
 for (const [, kind, x, y] of placed) assert.ok(D.crafts.acts[kind] && x > 0 && y > 0);
 for (const a of Object.values(D.crafts.acts)) assert.ok(a.act && a.vi && a.en && a.sprite && a.kit && ["smoke", "glow", "drying", "none"].includes(a.fx));
 for (const r of Object.values(D.reuse)) assert.ok(r.file && r.sources.length);
-const sprites = new Set(["sprites", "sprites-v", "sprites-r", "sprites-w", "sprites-n"].flatMap((f) => Object.keys(J(`../../../data/${f}.json`).kinds)));
+const sprites = new Set(Object.values(MODELS).flatMap((k) => Object.keys(k))); // (the map's figure kinds: each drawn by its kit model)
 const kit = new Set(Object.keys(J("../../../assets/game/kit.json").assets));
 const need = neededAssets(D, sprites, kit);
 assert.ok(need.sprites.have.includes("vendor") && need.kit.have.includes("pot_plant") && need.kit.have.includes("kiln"));

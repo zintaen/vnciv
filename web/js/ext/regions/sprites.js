@@ -1,52 +1,16 @@
-// The regional sprite sheet (phase R): stilt houses, nhà rông, nhà rường, old-town shophouses, Khmer pagodas, Cham
-// towers, a highland horse, a coffee picker and a street-food stall, rendered in Blender 5.3.0 from original low-poly
-// models (tools/blender/atlas/build_regions.py, packed by pack_regions.py into data/sprites-r.json + @2x/@3x.webp,
-// the same index format as the main atlas, ext/street/atlas.js). Loaded on first ask in an idle moment; until it is
-// ready (or if it fails) ext/regions draws its vector glyphs. One y-sorted queue draws both sheets: the main atlas's
-// kinds (boats, cyclos, vendors, stalls) through street/atlas.js drawSprite, ours here.
-import { drawSprite as drawMain, headingOf, frameOf } from "../street/atlas.js";
+// The regional figures (stilt houses, nhà rông, nhà rường, old-town shophouses, Khmer pagodas, Cham towers, a highland
+// horse, a coffee picker, street-food stalls) are drawn by the 2.5D layer from their kit models (twofive/models.js
+// sheet "r"); the old sprite sheet (sprites-r) is gone. One y-sorted queue draws both sticker sets: the main kinds
+// (boats, cyclos, vendors, stalls) through street/atlas.js drawSprite, ours here.
+import { drawSprite as drawMain } from "../street/atlas.js";
 import { viaModel } from "../twofive/hook.js";
+import { MODELS } from "../twofive/models.js";
 
-const S = { state: 0, idx: null, img: null };
+/** Always true (the models come from the 2.5D layer). */
+export const regionsReady = () => true;
+export const hasKind = (id) => !!MODELS.r[id];
 
-export function regionsReady(app) {
-  if (S.state === 2) return true;
-  if (S.state !== 0) return false;
-  S.state = 1;
-  const fail = () => { S.state = -1; if (typeof addEventListener === "function") addEventListener("online", () => { S.state = 0; }, { once: true }); };
-  const go = () => {
-    const s = (globalThis.devicePixelRatio || 1) > 1.8 ? 3 : 2;
-    app.loadData("sprites-r").then((idx) => {
-      if (!idx?.kinds || typeof Image !== "function") return fail();
-      const img = new Image();
-      img.decoding = "async";
-      img.onload = () => {
-        for (const K of Object.values(idx.kinds)) { K.cs = K.c[s]; K.pp = K.ppu[s]; }
-        let src = img; // copied into a canvas once: canvas-to-canvas blits stay cheap (see street/atlas.js)
-        const c = document.createElement("canvas");
-        c.width = img.naturalWidth; c.height = img.naturalHeight;
-        const g = c.getContext("2d");
-        if (g) { g.drawImage(img, 0, 0); src = c; }
-        Object.assign(S, { idx, img: src, state: 2 });
-        app.requestDraw?.();
-      };
-      img.onerror = fail;
-      img.src = `data/sprites-r@${s}x.webp`;
-    }, fail);
-  };
-  (globalThis.requestIdleCallback || ((f) => setTimeout(f, 300)))(go, { timeout: 3000 });
-  return false;
-}
-export const hasKind = (id) => !!(S.state === 2 && S.idx.kinds[id]);
-
-function drawOwn(ctx, id, v, dx, dy, t, x, y, unit) {
-  if (viaModel("r", ctx, id, v, dx, dy, x, y, unit)) return true; // (the 2.5D layer draws it as its 3D model)
-  const K = S.state === 2 ? S.idx.kinds[id] : null;
-  if (!K) return false;
-  const c = K.cs, o = ((((v % K.v) + K.v) % K.v * K.n + headingOf(K.n, dx, dy)) * K.f + frameOf(K.f, K.fps, t)) * 6, sc = unit / K.pp;
-  ctx.drawImage(S.img, c[o], c[o + 1], c[o + 2], c[o + 3], x - c[o + 4] * sc, y - c[o + 5] * sc, c[o + 2] * sc, c[o + 3] * sc);
-  return true;
-}
+const drawOwn = (ctx, id, v, dx, dy, t, x, y, unit) => viaModel("r", ctx, id, v, dx, dy, x, y, unit);
 
 /** A y-sorted batch over both sheets (own = true: the regional sheet). Preallocated; push during a frame, flush once. */
 export function queue(cap) {

@@ -1,0 +1,58 @@
+"""The entity catalog (web/data/catalog/*.json, pipeline/build/catalog_entities.py) against its schema and its sources."""
+import json
+import unittest
+from pathlib import Path
+
+from pipeline.build.catalog_entities import validate, classify, OUT, SCHEMA
+
+WEB = Path(__file__).resolve().parents[1] / "web"
+
+
+class Catalog(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.schema = json.loads(SCHEMA.read_text())
+        cls.index = json.loads((OUT / "index.json").read_text())
+        cls.docs = {d: json.loads((OUT / e["file"]).read_text()) for d, e in cls.index["domains"].items()}
+        cls.kit = json.loads((WEB / "assets/game/kit.json").read_text())
+
+    def test_schema(self):
+        for d, doc in self.docs.items():
+            self.assertEqual(validate(doc, self.schema), [], d)
+            self.assertEqual(doc["domain"], d)
+            self.assertEqual(len(doc["archetypes"]), self.index["domains"][d]["count"])
+
+    def test_ids(self):
+        ids = [a["id"] for doc in self.docs.values() for a in doc["archetypes"]]
+        self.assertEqual(len(ids), len(set(ids)))
+        for doc in self.docs.values():
+            for a in doc["archetypes"]:
+                self.assertTrue(a["id"].startswith(f"{a['domain']}.{a['class']}.{a['kind']}"), a["id"])
+
+    def test_models_exist(self):
+        chars = json.loads((WEB / "assets/game/chars/chars.json").read_text())["characters"]
+        for doc in self.docs.values():
+            for a in doc["archetypes"]:
+                m, c = a["visual"]["model"], a["visual"]["chars"]
+                self.assertTrue(m or c, a["id"])
+                if m:
+                    self.assertIn(m, self.kit["assets"], a["id"])
+                    self.assertEqual(self.index["models"][m], a["id"])
+                if c:
+                    self.assertIn(c, chars, a["id"])
+
+    def test_every_life_model_listed(self):  # a model with life metadata is an archetype (nothing silently dropped)
+        for n, a in self.kit["assets"].items():
+            if a.get("life"):
+                self.assertIn(n, self.index["models"], n)
+
+    def test_taxonomy(self):
+        self.assertEqual(classify("veh_underbone"), ("vehicle", "motorbike", "underbone"))
+        self.assertEqual(classify("boat_thung"), ("vessel", "fishing", "thung"))
+        self.assertEqual(classify("walker_hmong_f"), ("person", "ethnic", "hmong_f"))
+        self.assertIsNone(classify("no_shop"))
+        self.assertEqual(validate({"version": 1, "domain": "x", "archetypes": []}, self.schema), ["$.domain: 'x' not in enum"])
+
+
+if __name__ == "__main__":
+    unittest.main()

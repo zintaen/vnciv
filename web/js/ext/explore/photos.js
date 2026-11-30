@@ -53,6 +53,7 @@ export function installPhotos(app) {
   let pending = null; // {cell, name, wd, x, y} for the next card (a search pick or a site click)
   let shown = null; // {cell, key, name} of the last place card: its built-in photo (photos.json) is re-added when the card is redrawn
   let ctl = null;
+  let lastPick = null; // the last named place's {cell, …}: a refill of its card keeps it
 
   function keyOf(p) { return p.name ? `n:${p.name}|${p.cell}` : `c:${p.cell}`; }
   function load(p) {
@@ -75,8 +76,11 @@ export function installPhotos(app) {
     if (!el) return;
     ctl?.abort();
     if (app.w.raw.owner?.[cell] === FOREIGN) { pending = null; return; } // Vietnam's land and sea only, not Laos / China / Cambodia
-    const fromPick = pending && pending.cell === cell;
-    const p = fromPick ? pending : { cell, x: grid.cx(cell), y: grid.cy(cell), radiusM: 5000 };
+    // the card is filled again for the same cell (hexlife refills it once communes.json lands, after the pick's flight):
+    // the pick's place stays its subject (its name, Wikidata photo and built-in photo), not "Photos near here"
+    const fromPick = pending && pending.cell === cell, again = !fromPick && lastPick?.cell === cell;
+    const p = fromPick ? pending : again ? lastPick : { cell, x: grid.cx(cell), y: grid.cy(cell), radiusM: 5000 };
+    lastPick = fromPick || again ? p : null;
     if (fromPick) shown = p.key ? { cell, key: p.key, name: p.name } : null;
     pending = null;
     const ph = shown && shown.cell === cell ? shown : null; // the atlas's own photo of the place (photos.json) on top, with author and licence

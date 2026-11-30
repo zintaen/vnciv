@@ -41,4 +41,7 @@ export default {
   "place approximate": "vị trí gần đúng",
   "Festivals in {month}/{year}": "Lễ hội tháng {month}/{year}",
   "Festivals in {place}": "Lễ hội ở {place}",
+  // the season calendar, folded into 📊 › Mùa nào đi đâu (ext/analysis/when.js)
+  "chosen in Where to go when": "chọn trong Mùa nào đi đâu",
+  "the year bar's month": "tháng của thanh năm",
 };

@@ -63,7 +63,7 @@ DEFAULT_ON = (f"['roads','rail','hubs','rivers','wonders','places','ambient','tr
               f"'land-canopy','land-mist','land-water','people-markets','people-fields','people-commute','people-lamps','people-birds','people-festivals','people-exercise'].map({ON})")
 DEFAULT_OFF = (f"['resources','trade','communes','relics','worship','hospitals','universities','markets','beaches','reserves','metro','bridges',"
                f"'peaks','passes','lakes','gates','parks','crafts','battles','festivals','sealevel','growth','npc','atmos-sound','now-aq','now-quakes','now-storms',"
-               f"'seasoncal','communes-density','land-farms','h3'].map({ON})")
+               f"'communes-density','land-farms','h3'].map({ON})")
 # The presets of "Show on the map" (app/api.js PRESETS, docs/DATA_CONTRACTS.md): the switches each one turns on, apart
 # from military and the Display settings (Effects, sound, day–night, living tiles, palette, language), which a preset
 # never touches.
@@ -172,27 +172,26 @@ OVERLAP_STATES = [  # (name, link, js run after the load)
     # phase J: the journeys (a story chapter with its storm replay, a province under it, the flight, the borders)
     ("journey", "#journey=yagi&js=2", None), ("journey+province", "#state=HN&journey=bao2025&js=3", None), ("journey fly", "#journey=fly&js=3", None),
     ("journey borders", "#journey=borders&js=9", None), ("analysis", "", "__app.analysis.open('chart')"),
-    ("data", "#an=nation&st=gold", None), ("sources", "#an=sources&pg=lenses", None), ("seasons", "", "__app.explore.seasons.open()"), ("npc", "#state=HCM", "__app.npc.open(__app.state.selectedState)"),
+    ("data", "#an=nation&st=gold", None), ("sources", "#an=sources&pg=lenses", None), ("seasons", "#an=when", None), ("npc", "#state=HCM", "__app.npc.open(__app.state.selectedState)"),
     ("pair", "#an=pair&pp=HN,HCM", None), ("split", "#an=split&cmp=poverty~2016", None),
     # round 18: History + a province (the chips ran under the panel), the season calendar / rice card over the panel,
     # the city view's map legend under the chips above 1600 px, the storms card beside the data hub at 150 % zoom
     ("history+province", "#state=HN", "document.querySelector('#turn .tl-hist-btn').click()"),
-    ("seasons+province", "#state=HN", "__app.explore.seasons.open()"), ("rice+province", "#lens=density&state=HN", "__app.living.setMonth(8)"),
+    ("seasons+province", "#state=HN&an=when", None), ("rice+province", "#lens=density&state=HN", "__app.living.setMonth(8)"),
     ("city", "#city=HN&view=city", None), ("storms+analysis", "#lens=disasters&year=2024", "__app.analysis.open('chart')"),
     # round 20: the city view's map legend under the History card, the merger replay bar under the season calendar and
     # over the minimap (1024 px), the calendar over the minimap and the wrapped year bar beside the data hub + a province
     ("history+city", "", "document.querySelector('#turn .tl-hist-btn').click(); location.hash = 'city=DN&view=city'"),
-    ("seasons+merger", "", "__app.explore.seasons.open(); __app.timeline.replay.merger({home: true})"),
-    ("hub+province+seasons", "#state=HUE&an=chart", "__app.explore.seasons.open()"),
+    ("seasons+merger", "#an=when", "__app.timeline.replay.merger({home: true})"),
     # round 21: History opened beside the calendar with the data hub + a province (1024–1440 px: a 26–107 px calendar)
-    ("hub+province+seasons+history", "#state=HUE&an=chart", "__app.explore.seasons.open(); document.querySelector('#turn .tl-hist-btn').click()"),
+    ("hub+province+seasons+history", "#state=HUE&an=when", "document.querySelector('#turn .tl-hist-btn').click()"),
     # round 21 (phone): the fast-forward card under the status chips when they wrap (360 px) and clear of the legend
     ("timelapse", "", "__app.timelapse.start()"),
     # phase I (app/layout.js): History under the chips with a replay bar, the rice card and the checklist in play
     ("history+merger", "", "document.querySelector('#turn .tl-hist-btn').click(); __app.timeline.replay.merger({home: true})"),
     ("rice+history+guide", "#lens=density", "__app.living.setMonth(8); __app.guide.checklist(); document.querySelector('#turn .tl-hist-btn').click()"),
     # phase W: a species card (top-left slot) with a province open and the season calendar
-    ("wildlife card+province+seasons", "#state=HN&layers=wildlife", WILD_CARD + "; __app.explore.seasons.open()"),
+    ("wildlife card+province+seasons", "#state=HN&layers=wildlife&an=when", WILD_CARD),
 ]
 
 
@@ -388,24 +387,15 @@ CHECKS = [
          steps=[("focus", "#btn-lenses"), ("key", "Enter"), ("js", "document.querySelector('#lens-picker .ml-row').focus()"), ("key", "ArrowDown"), ("key", "Space"),
                 ("js", "window.__f=document.activeElement.classList.contains('ml-row')"), ("key", "Escape")],
          expect="window.__f===true && document.getElementById('lens-picker').hidden && document.activeElement.id==='btn-lenses'"),
-    dict(name="Esc closes only the topmost layer: hex card then province; season calendar then the Map panel",
+    dict(name="Esc closes only the topmost layer: hex card then province; the season calendar's tab (the data hub) then nothing else",
          url="#state=HCM", steps=[
              ("settle",), ("js", "__app.hexlife.open(__app.w.raw.owner.findIndex((o, i) => o === __app.state.selectedState && !__app.w.water[i]))"),
              ("wait", 800), ("save", "card0", "!document.querySelector('.hl-card').hidden"), ("key", "Escape"),
              ("save", "a", "[document.querySelector('.hl-card').hidden, __app.state.selectedState != null]"), ("key", "Escape"),
              ("save", "b", "__app.state.selectedState"),
-             ("click", "#btn-lenses"), ("click", ".ml-row[data-toggle=seasoncal]"), ("wait", 800),
-             ("save", "c0", "[__app.explore.seasons.on, __app.lensDock.pickerOpen]"), ("key", "Escape"),
-             ("save", "c", "[__app.explore.seasons.on, __app.lensDock.pickerOpen]"), ("key", "Escape")],
-         expect="S.card0 && S.a.join()==='true,true' && S.b==null && S.c0.join()==='true,true' && S.c.join()==='false,true' "
-                "&& !__app.lensDock.pickerOpen || (console.log(JSON.stringify(S)), false)"),
-    # round 23: the Map panel opened over the season calendar ran under it (z 11 < 16; its right column unclickable)
-    dict(name="Map panel: above the season calendar opened before it, under the one opened from it", vp=(1229, 691),
-         steps=[("settle",), ("js", "__app.explore.seasons.open()"), ("wait", 600), ("click", "#btn-lenses"), ("wait", 400),
-                ("save", "a", "(() => { const r = document.querySelector('.xp-cal').getBoundingClientRect(); return !!document.elementFromPoint(r.left + 40, r.top + 80)?.closest('#lens-picker'); })()"),
-                ("key", "Escape"), ("key", "Escape"), ("click", "#btn-lenses"), ("wait", 300), ("click", ".ml-row[data-toggle=seasoncal]"), ("wait", 700),
-                ("save", "b", "(() => { const r = document.querySelector('.xp-cal').getBoundingClientRect(); return !!document.elementFromPoint(r.left + 40, r.top + 80)?.closest('.xp-cal'); })()")],
-         expect="S.a && S.b || (console.log(JSON.stringify(S)), false)"),
+             ("js", "__app.explore.seasons.open()"), ("until", "__app.analysis.view === 'when'"), ("wait", 500),
+             ("save", "c0", "__app.explore.seasons.on"), ("key", "Escape"), ("wait", 300), ("save", "c", "__app.explore.seasons.on")],
+         expect="S.card0 && S.a.join()==='true,true' && S.b==null && S.c0===true && S.c===false || (console.log(JSON.stringify(S)), false)"),
     dict(name="esc order: history card first, then the city", url="#city=HN",
          steps=[("click", ".tl-hist-btn"), ("click", ".tl-hist-item >> nth=3"), ("key", "Escape"),
                 ("js", "window.__a=document.querySelector('.tl-card').hidden && __app.state.selectedCity?.id==='HN'"), ("key", "Escape")],
@@ -554,21 +544,21 @@ CHECKS = [
                 ("until", "__app.journeys.ended"), ("click", ".jr-end [data-act=fly]"), ("wait", 1200), ("save", "a", "[__app.explore.flyer.active, __app.mode]"),
                 ("key", "Escape"), ("goto", "#fly=mekong"), ("wait", 2500), ("save", "b", "__app.explore.flyer.active")],
          expect="S.a.join()==='rail_ns,' && S.b==='mekong' || (console.log(JSON.stringify(S)), false)"),
-    dict(name="season calendar ends above the lens legend at the bottom right (no dock), below it beside the data hub",
-         url="#lens=density", steps=[("settle",), ("until", "!!__app.explore?.seasons && !!__app.analysis"), ("js", "__app.explore.seasons.open()"), ("wait", 1200),
-             ("save", "home", "(() => { const c = document.querySelector('.xp-cal').getBoundingClientRect(), l = document.getElementById('legend').getBoundingClientRect(); return c.bottom <= l.top; })()"),
-             ("js", "__app.analysis.open('rank')"), ("wait", 1500)],
-         expect="S.home && document.querySelector('.xp-cal').getBoundingClientRect().top >= document.getElementById('legend').getBoundingClientRect().bottom || (console.log(JSON.stringify(S)), false)"),
     dict(name="Back to the default layers does not pop up the rice card (only the reader's switch does)",
          steps=[("settle",), ("js", "location.hash='#layers=none'"), ("wait", 1200), ("js", "history.back()"), ("wait", 1500),
                 ("save", "back", "[__app.living.on.seasons, document.querySelector('.lv-card').hidden]")],
          expect="S.back.join()==='true,true' || (console.log(JSON.stringify(S)), false)"),
-    dict(name="season calendar: a button row, not a switch; its month drives the rice layer (one stepper)",
-         steps=[("click", "#btn-lenses"), ("wait", 300), ("js", "document.querySelector('.ml-sec[data-group=living][aria-expanded=false]')?.click()"),
-                ("save", "row", "document.querySelector('[data-toggle=seasoncal]')?.getAttribute('role')"),
-                ("click", "[data-toggle=seasoncal]"), ("wait", 1500), ("click", ".xp-cal .xp-nm"), ("wait", 300),
-                ("save", "m", "[__app.living.month(), __app.explore.seasons.month[1], !!document.querySelector('.lv-card .lv-next, .lv-card .lv-prev')]")],
-         expect="S.row!=='switch' && S.m[0]===S.m[1] && S.m[2]===false && !__app.explore.seasons.panel.hidden || (console.log(JSON.stringify(S)), false)"),
+    # owner 2026-11-30: one season calendar (📊 › Mùa nào đi đâu, an=when); the Map panel's Lịch mùa panel is folded in
+    dict(name="season calendar: one home (📊 an=when); an old layers=…seasoncal link opens it, no Map-panel row; a picked month drives the rice layer; the clock's month follows the year bar's time machine",
+         url="#layers=seasoncal", steps=[("until", "__app.analysis?.view === 'when' && !!document.querySelector('.wn-months')"),
+                ("save", "row", "!!document.querySelector('[data-toggle=seasoncal]') || !!document.querySelector('.xp-cal')"),
+                ("js", "document.querySelector(`.wn-months [data-v='${((new Date(Date.now() + 7 * 36e5)).getUTCMonth() + 1) % 12 + 1}']`).click()"), ("wait", 400),
+                ("save", "m", "[__app.living.month(), +document.querySelector('.wn-months [aria-pressed=true]').dataset.v, ((new Date(Date.now() + 7 * 36e5)).getUTCMonth() + 1) % 12 + 1]"),
+                ("js", "document.querySelector(`.wn-months [data-v='${((new Date(Date.now() + 7 * 36e5)).getUTCMonth() + 1)}']`).click()"), ("wait", 300),
+                ("js", "(() => { const b = document.querySelector('#turn .tl-cap'); b.click(); const r = document.querySelector('#turn .tl-range'); r.value = ((new Date(Date.now() + 7 * 36e5)).getUTCMonth() + 1) % 12 + 2; r.dispatchEvent(new Event('input')); })()"), ("wait", 600),
+                ("save", "tm", "[__app.living.month(), +document.querySelector('.wn-months [aria-pressed=true]').dataset.v, ((new Date(Date.now() + 7 * 36e5)).getUTCMonth() + 1) % 12 + 2]"),
+                ("click", "#turn .tl-now"), ("wait", 300)],
+         expect="!S.row && S.m[0]===S.m[2] && S.m[1]===S.m[2] && (S.tm[2] > 12 || S.tm[0]===S.tm[2] && S.tm[1]===S.tm[2]) || (console.log(JSON.stringify(S)), false)"),
     # --- role-play (G1) ---
     dict(name="game: a game= link resumes the player's own scene (no teleport); Back closes the card, then leaves to the atlas the link showed",
          url="#at=4588,7227,2&game=hn", init="localStorage.setItem('vnciv-game', JSON.stringify({v: 1, char: {name: 'Lan', home: 'HCM', look: '021050'}, stamps: {}, city: 'hn'}))",

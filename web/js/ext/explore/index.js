@@ -3,8 +3,9 @@
 //               pick or a click on a site (everyday places, geography, wonders)
 //   fly.js      "Bay dọc tuyến / Fly along the route" on real lines: the North–South railway, down the Mekong, down the
 //               Red River; each is the last step of its story (ext/story), and fly=<id> links still start one
-//   seasons.js  "Lịch mùa Việt Nam / Season calendar": a month-by-month panel (seasons.json + living.json); its month
-//               drives the Rice seasons layer (ext/living)
+//   seasons     the old "Lịch mùa / Season calendar" panel is folded into 📊 Số liệu › Mùa nào đi đâu (ext/analysis/when.js,
+//               owner 2026-11-30: one season calendar, one opener); app.explore.seasons stays as a small shim for callers
+//               (journeys set the Rice seasons month) and an old layers=…seasoncal link opens that tab
 // Phase J (Anh 2026-11-29): "Đo & phạm vi" (path, radius, travel time) is gone. What was useful in it is one section
 // of the province panel, "Đi từ đây / Getting there": the network distance to Hà Nội and TP. Hồ Chí Minh by rail,
 // direct flight and road over the role-play travel network (data/game/travel.json, fetched the first time a province
@@ -15,18 +16,26 @@ import { t } from "../../i18n.js";
 import { esc, int, fixed } from "../../format.js";
 import { installPhotos, PHOTO_CSS } from "./photos.js";
 import { installFly, FLY_CSS, JOURNEYS } from "./fly.js";
-import { installSeasons, SEASONS_CSS } from "./seasons.js";
 import { routeKm } from "./geom.js";
 
 export function install(app) {
   const st = document.createElement("style");
   st.id = "xp-style";
-  st.textContent = PHOTO_CSS + FLY_CSS + SEASONS_CSS + TRIP_CSS;
+  st.textContent = PHOTO_CSS + FLY_CSS + TRIP_CSS;
   document.head.appendChild(st);
 
   const photos = installPhotos(app);
   const flyer = installFly(app);
-  const seasons = installSeasons(app);
+  // the season calendar lives in 📊 (an=when); the month of the Rice seasons layer is ext/living's
+  const seasons = {
+    open: () => app.analysis?.open("when"),
+    close: () => { if (app.analysis?.view === "when") app.setMode(null); },
+    get on() { return app.analysis?.view === "when"; },
+    setMonth: (y, m) => app.living?.setMonth?.(m),
+    thisMonth: () => app.living?.setMonth?.(null),
+  };
+  // an old link that had the calendar open (layers=…seasoncal) opens its tab
+  if (/[#&]layers=[^&]*\bseasoncal\b/.test(location.hash.replace(/%2C/gi, ","))) app.on("extensions", function go() { app.off?.("extensions", go); seasons.open(); });
   // old links of the removed tools: read, ignored, gone from the address at the next write
   for (const k of ["measure", "travel", "view3d"]) app.hash.register(k, { get: () => null, set(v) { if (v) app.hash.update(true); } }); // (view3d=1: the removed 3D view; the rewrite replaces the link's entry)
   installTripLine(app);

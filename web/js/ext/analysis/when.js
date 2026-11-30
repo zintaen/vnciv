@@ -4,8 +4,13 @@
 // one on its lunar date) and wildlife seasons (wildlife.json links with quoted months). Every item cites its source.
 // Loaded by ext/analysis the first time the tab opens; data files load then too. A row's button opens the place's
 // card (the search pick's: fly, mark, ext/explore photos card); a row without a point opens its province.
+// It is the atlas's one season calendar (the Map panel's "Lịch mùa" panel was folded in here, owner 2026-11-30): the
+// month's rice stage by region, the Mekong flood season and the storm season (living.json, seasons.json) head the
+// list; while the tab shows, the month's places are drawn on the map and the month drives the Rice seasons layer
+// (app.living.setMonth). The month follows the world clock (the year bar's time machine) until a month is picked.
 import { t, lang } from "../../i18n.js";
-import { esc } from "../../format.js";
+import { esc, int, fixed } from "../../format.js";
+import { riceStage, simulated } from "../../core/clock.js";
 import { now, vnParts, lunarDateIn } from "../../core/clock.js";
 import { mapToLonLat } from "../../core/util.js";
 import { slug } from "../../core/places.js";
@@ -86,13 +91,18 @@ export function monthItems(docs, year) {
 }
 
 /** The tab's state and HTML: createWhen(app) → {html(), click(button) → true when it changed}. */
-export async function createWhen(app) {
+const STAGE_NAME = { plant: "Transplanting (flooded fields)", grow: "Green rice", ripe: "Ripening", harvest: "Harvest (gold)", fallow: "Fallow" };
+export async function createWhen(app, changed = () => {}) {
   const get = (n) => app.loadData(n).catch(() => null);
-  const [regions, seasons, flora, livelihood, wildlife, culture] = await Promise.all([get("regions"), get("seasons"), get("flora"), get("livelihood"), get("wildlife"),
+  const [regions, seasons, flora, livelihood, wildlife, living, culture] = await Promise.all([get("regions"), get("seasons"), get("flora"), get("livelihood"), get("wildlife"), get("living"),
     fetch(new URL("data/game/culture.json", document.baseURI)).then((r) => (r.ok ? r.json() : null)).catch(() => null)]);
   if (!document.getElementById("wn-style")) document.head.appendChild(Object.assign(document.createElement("style"), { id: "wn-style", textContent: WHEN_CSS }));
   const docs = { regions, seasons, flora, livelihood, wildlife, culture };
-  const S = { m: vnParts(now()).m, region: null, interest: null };
+  const S = { pick: null, region: null, interest: null }; // pick: a month chosen here; null = the clock's month
+  const month = () => S.pick ?? vnParts(now()).m;
+  let active = false; // the tab is on screen: its places on the map, its month on the Rice seasons layer
+  const syncLiving = () => app.living?.setMonth?.(active && S.pick != null && S.pick !== vnParts(now()).m ? S.pick : null);
+  app.on?.("clock", () => { if (active) { syncLiving(); changed(); app.invalidate?.(); } });
   let year = null, items = [];
   const list = () => {
     const y = vnParts(now()).y; // follows the time machine (core/clock now)
@@ -111,16 +121,86 @@ export async function createWhen(app) {
     if (it.approx) bits.push(t("place approximate"));
     return bits.join(" · ");
   };
+  // the season heads (the former Lịch mùa): rice by region, the Mekong flood, storms; each row goes to its area
+  function seasonRows(m) {
+    const li = (go, icon, name, sub, cite) => `<li class="wn-row"><button type="button" class="wn-go" data-act="w-s" data-v="${esc(go)}"><span aria-hidden="true">${icon}</span>
+      <span><b>${esc(name)}</b><small>${esc(sub)}</small></span></button>${cite ? `<span class="wn-src">${esc(cite)}</span>` : ""}</li>`;
+    const out = [];
+    for (const [id, r] of Object.entries(living?.crop_calendar?.regions || {})) {
+      const acts = [];
+      for (const z of r.seasons) {
+        if (z.plant.includes(m)) acts.push(t("{season}: planting", { season: t(z.name) }));
+        if (z.harvest.includes(m)) acts.push(t("{season}: harvest", { season: t(z.name) }));
+      }
+      out.push(li(`rice:${id}`, "🌾", `${t(r.name)}: ${t(STAGE_NAME[riceStage(r.seasons, m)])}`, acts.join(" · ") || t("Between seasons"), "USDA FAS"));
+    }
+    const fm = living?.flood?.months || {}, lv = fm[String(m)] || 0, peak = Math.max(0, ...Object.values(fm));
+    if (lv) out.push(li("flood", "💧", t("Mekong flood season (mùa nước nổi)"), lv >= peak ? t("The peak of the season") : t("Water level {p}% of the peak (illustrative)", { p: int(lv / peak * 100) })));
+    const st = seasons?.storms, sm = st?.months?.[String(m)];
+    if (sm) {
+      const names = (sm.top || []).map(([a]) => app.w.raw.states.find((x) => x.abbr === a)?.name).filter(Boolean);
+      const sub = t("{n} storms came near Vietnam in this month {a}–{b} ({p} a year on average, {s} of typhoon strength)", { n: int(sm.count), a: st.since, b: st.until, p: fixed(sm.per_year, 2), s: int(sm.strong) })
+        + (names.length ? ` · ${t("most often: {list}", { list: names.join(", ") })}` : "");
+      out.push(li(sm.top?.length ? `storm:${sm.top[0][0]}` : "storm:", "🌀", sm.per_year >= 0.25 ? t("Storm season") : t("Storms are rare this month"), sub, "IBTrACS"));
+    }
+    return out.join("");
+  }
+  function goSeason(key) {
+    const [k, id] = key.split(":"), grid = app.w.grid, L = living;
+    const fit = (cells) => {
+      if (!cells?.length) return;
+      let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+      for (const i of cells) { const x = grid.cx(i), y = grid.cy(i); x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
+      app.fitBounds(x0, y0, x1, y1);
+    };
+    if (k === "rice" && L) { const ri = Object.keys(L.crop_calendar.regions).indexOf(id); fit(L.rice.cells.filter((_, j) => L.rice.region[j] === ri)); }
+    else if (k === "flood" && L) fit(L.flood.cells);
+    else if (k === "storm" && id) app.selectState(id, { fly: true });
+  }
+  // --- the month's places on the map while the tab shows (the former Lịch mùa layer) ----------------------------------
+  const ICON = { festival: "🏮", nature: "🌸", market: "🧺", wildlife: "🦢", work: "🌾" };
+  let shown = [], drawn = [];
+  app.registerStaticLayer?.({
+    id: "when", z: 67, snapshot: true,
+    visible: () => active && shown.length > 0,
+    sig: () => `${month()}-${S.region}-${S.interest}-${shown.length}`,
+    draw(ctx, vp, w, o) {
+      drawn = [];
+      o.screen();
+      const size = Math.max(16, Math.min(24, o.Rpx * 1.1));
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.font = `${Math.round(size * 0.72)}px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif`;
+      for (const it of shown) {
+        if (it.x < vp.x0 - 40 || it.x > vp.x1 + 40 || it.y < vp.y0 - 40 || it.y > vp.y1 + 40) continue;
+        const [sx, sy] = o.toScreen(it.x, it.y);
+        ctx.beginPath(); ctx.arc(sx, sy, size / 2, 0, 7);
+        ctx.fillStyle = "rgba(255,248,230,.92)"; ctx.fill();
+        ctx.lineWidth = 1.5; ctx.strokeStyle = "#8a6a2a"; ctx.stroke();
+        ctx.fillStyle = "#000"; ctx.fillText(ICON[it.interest] || "•", sx, sy + 1);
+        drawn.push({ it, x: it.x, y: it.y, r: (size / 2 + 2) / o.s });
+      }
+      o.world();
+    },
+    hit(x, y) {
+      let best = null, bd = Infinity;
+      for (const d of drawn) { const dd = (d.x - x) ** 2 + (d.y - y) ** 2; if (dd <= d.r * d.r && dd < bd) { bd = dd; best = d.it; } }
+      return best;
+    },
+    click(it) { open(it); return true; },
+    tooltip: (it) => `<b>${esc(lang !== "vi" && it.name_en ? it.name_en : it.name)}</b><br>${esc(subOf(it))}<br><span class="muted">${esc(t("Where to go when"))}</span>`,
+  });
   function html() {
-    const all = list(), m = S.m;
+    const all = list(), m = month();
     const inM = all.filter((it) => it.months.includes(m) && (!S.region || it.region === S.region) && (!S.interest || it.interest === S.interest));
     // seasonal things first, then the every-month markets; by name within
     inM.sort((a, b) => (a.months.length === 12) - (b.months.length === 12) || INTERESTS.findIndex(([k]) => k === a.interest) - INTERESTS.findIndex(([k]) => k === b.interest) || a.name.localeCompare(b.name, "vi"));
     const chip = (act, v, label, on) => `<button type="button" data-act="${act}" data-v="${esc(v)}" aria-pressed="${on}">${esc(label)}</button>`;
     const months = ALL.map((k) => chip("w-m", k, lang === "vi" ? `T${k}` : monthName(k).slice(0, 3), k === m)).join("");
+    const next = inM.filter((it) => Number.isFinite(it.x) && Number.isFinite(it.y));
+    if (next.map((x) => x.id).join() !== shown.map((x) => x.id).join()) { shown = next; app.invalidate?.(); }
+    const heads = !S.interest || S.interest === "work" ? seasonRows(m) : "";
     const regs = [chip("w-r", "", t("All regions"), !S.region), ...REGIONS.map(([k, l]) => chip("w-r", k, t(l), S.region === k))].join("");
     const ints = [chip("w-i", "", t("All interests"), !S.interest), ...INTERESTS.map(([k, l]) => chip("w-i", k, t(l), S.interest === k))].join("");
-    const ICON = { festival: "🏮", nature: "🌸", market: "🧺", wildlife: "🦢", work: "🌾" };
     const host = (u) => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return ""; } };
     const rows = inM.map((it) => {
       const name = lang !== "vi" && it.name_en ? it.name_en : it.name, k = all.indexOf(it);
@@ -132,9 +212,11 @@ export async function createWhen(app) {
       <div class="an-seg wn-months" role="group" aria-label="${esc(t("Month"))}">${months}</div>
       <div class="an-seg" role="group" aria-label="${esc(t("Region"))}">${regs}</div>
       <div class="an-seg" role="group" aria-label="${esc(t("Interest"))}">${ints}</div>
-      <h3 class="an-h3">${esc(monthName(m))} · ${esc(t("{n} places", { n: inM.length }))}</h3>
+      <h3 class="an-h3">${esc(monthName(m))}${S.pick == null ? ` · <small class="an-muted">${esc(!simulated() ? t("this month, Vietnam time") : t("the year bar's month"))}</small>` : ""}</h3>
+      ${heads ? `<ul class="wn-list wn-heads">${heads}</ul>` : ""}
+      <h3 class="an-h3">${esc(t("{n} places", { n: inM.length }))}</h3>
       ${rows ? `<ul class="wn-list">${rows}</ul>` : `<p class="an-muted">${esc(t("Nothing listed for this month with these filters."))}</p>`}
-      <p class="an-muted wn-foot">${esc(t("Festival dates are computed from the lunar calendar for {year}; a festival marked “place approximate” is placed at its temple or town. Regions by a latitude rule (North above 20°N; Central Highlands 11.3–15.3°N west of 108.6°E). Weekly markets are listed every month. The Map panel's Season calendar shows a month on the map.", { year }))}</p>`;
+      <p class="an-muted wn-foot">${esc(t("Festival dates are computed from the lunar calendar for {year}; a festival marked “place approximate” is placed at its temple or town. Regions by a latitude rule (North above 20°N; Central Highlands 11.3–15.3°N west of 108.6°E). Weekly markets are listed every month. While this tab is open the month's places show on the map and its month colours the rice paddies.", { year }))}</p>`;
   }
   function open(it) {
     if (Number.isFinite(it.x) && Number.isFinite(it.y)) {
@@ -146,14 +228,22 @@ export async function createWhen(app) {
   }
   function click(b) {
     const a = b.dataset.act, v = b.dataset.v;
-    if (a === "w-m") S.m = +v;
+    if (a === "w-m") { S.pick = +v === vnParts(now()).m ? null : +v; syncLiving(); }
+    else if (a === "w-s") { goSeason(v); return false; }
     else if (a === "w-r") S.region = v || null;
     else if (a === "w-i") S.interest = v || null;
     else if (a === "w-go") { const it = items[+v]; if (it) open(it); return false; }
     else return false;
     return true;
   }
-  return { html, click, get state() { return S; } };
+  /** The tab is on screen (true) or not: its places on the map and its month on the Rice seasons layer follow. */
+  function setActive(on) {
+    if (active === !!on) return;
+    active = !!on;
+    syncLiving();
+    app.invalidate?.();
+  }
+  return { html, click, setActive, month, get state() { return S; } };
 }
 
 export const WHEN_CSS = `

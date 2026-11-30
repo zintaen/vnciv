@@ -25,6 +25,6 @@ export default {
   "Nothing listed for this month with these filters.": "Không có mục nào cho tháng này với các bộ lọc đã chọn.",
   "What is on where, month by month: sights, festivals, markets and wildlife whose months a cited source gives.":
     "Tháng nào có gì ở đâu: cảnh sắc, lễ hội, chợ phiên và động vật hoang dã mà nguồn được trích dẫn nêu rõ tháng.",
-  "Festival dates are computed from the lunar calendar for {year}; a festival marked “place approximate” is placed at its temple or town. Regions by a latitude rule (North above 20°N; Central Highlands 11.3–15.3°N west of 108.6°E). Weekly markets are listed every month. The Map panel's Season calendar shows a month on the map.":
-    "Ngày lễ hội được tính từ âm lịch năm {year}; lễ hội ghi “vị trí gần đúng” được đặt tại đền, chùa hoặc thị trấn của nó. Miền chia theo quy tắc vĩ độ (miền Bắc: trên 20°B; Tây Nguyên: 11,3–15,3°B, phía tây 108,6°Đ). Chợ phiên hằng tuần được liệt kê ở mọi tháng. Lịch mùa trong bảng Bản đồ hiển thị một tháng trên bản đồ.",
+  "Festival dates are computed from the lunar calendar for {year}; a festival marked “place approximate” is placed at its temple or town. Regions by a latitude rule (North above 20°N; Central Highlands 11.3–15.3°N west of 108.6°E). Weekly markets are listed every month. While this tab is open the month's places show on the map and its month colours the rice paddies.":
+    "Ngày lễ hội được tính từ âm lịch năm {year}; lễ hội ghi “vị trí gần đúng” được đặt tại đền, chùa hoặc thị trấn của nó. Miền chia theo quy tắc vĩ độ (miền Bắc: trên 20°B; Tây Nguyên: 11,3–15,3°B, phía tây 108,6°Đ). Chợ phiên hằng tuần được liệt kê ở mọi tháng. Khi thẻ này mở, các nơi của tháng hiện trên bản đồ và tháng chọn tô màu ruộng lúa.",
 };

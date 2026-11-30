@@ -202,6 +202,7 @@ export async function install(app) {
   }
   // the map follows the view: the split screen only while its tab shows, the pair outlined
   function syncMap() {
+    W?.setActive(!!dock && S.view === "when"); // (the season calendar's places and month on the map)
     const on = !!dock && S.view === "split";
     const rk = (r) => `${r?.lens}~${r?.year}`;
     if (on && !split.on) split.open(S.right);
@@ -372,7 +373,7 @@ export async function install(app) {
   let W = null, wLoading = null;
   function whenView() {
     if (W) return W.html();
-    wLoading ||= import("./when.js").then((m) => m.createWhen(app)).then((w) => { W = w; if (S.view === "when") render(); }, (err) => { wLoading = null; console.warn("analysis: when", err); });
+    wLoading ||= import("./when.js").then((m) => m.createWhen(app, () => { if (dock && S.view === "when") render(); })).then((w) => { W = w; if (S.view === "when") render(); }, (err) => { wLoading = null; console.warn("analysis: when", err); });
     return `<p class="an-muted">${esc(t("Loading…"))}</p>`;
   }
 

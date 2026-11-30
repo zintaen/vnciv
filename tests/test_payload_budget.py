@@ -87,7 +87,6 @@ LENS_INDEX = 15  # lenses_index.json, in the first paint (9 kB gz). lenses.json 
 RAW_MAX = 20 * 1024  # kB: no served file near Cloudflare Workers' 25 MiB static-asset cap
 FILE = {
     "communes.json": 510,  # 456
-    "timeline.json": 390,  # 347
     "game/dn.json": 380,  # 345
     "game/hn.json": 380,  # 345
     "world.json": 310,  # 276 (only when world.bin fails)

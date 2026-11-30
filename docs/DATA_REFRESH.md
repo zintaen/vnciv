@@ -227,6 +227,23 @@ run `uv run python -m pipeline fetch`, then rebuild that layer's builder.
   release and prints the steps: change the pin, `pipeline fetch`, then a full rebuild, run only when nothing else is
   rebuilding.
 
+## Stale sources
+
+The atlas shows the present. A theme (lens) whose latest data year is more than `max_age_years` (5) before the
+current year, Vietnam time, is hidden from the Map panel, the search, the command palette and 📊 Số liệu, and a
+`#lens=` link to it opens the map at the default (`pipeline/freshness.json`; each lens's `data_year` is written by
+`pipeline/build/indicators.py`; the client rule is `app/provenance.js stale()`). Terrain and climate normals never
+age (`timeless`: elevation, slope, low_lying, rainfall, temperature, hot_month, cold_month). A newer edition of the
+source brings a theme back: refresh it, rebuild its builder and `indicators`, then regenerate this table
+(`uv run python -m tests.test_presentdata table`; `tests/test_presentdata.py` fails when it is out of step, e.g. on
+1 January when another theme turns stale).
+
+| Lens | Name | Data year | Source |
+|---|---|---|---|
+| `ethnic_largest` | Largest ethnic group | 2019 | nso_census2019 |
+| `ethnic_minority` | Ethnic minorities | 2019 | nso_census2019 |
+| `disaster_deaths` | Storm & flood deaths | 2010 | desinventar_vnm |
+
 ## Before committing (every source)
 
 - **Definition breaks.** A series whose definition, base or unit changes gets a note (`BREAKS` in `timeline.py` →

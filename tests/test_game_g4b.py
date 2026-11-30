@@ -42,8 +42,10 @@ class G4bJourney(unittest.TestCase):
             for e in p["events"]:
                 self.assertEqual(e["cite"], hist[e["id"]]["cite"])
 
-    def test_stats_copied_from_timeline(self):
-        tl = rd("timeline.json")["series"]
+    def test_stats_copied_from_the_series(self):
+        from pipeline.build.indicators import population_series, read_series
+        s = read_series()
+        tl = {"population": population_series(s), "income_per_capita_monthly": s["income_per_capita_monthly"]}
         counties = rd("counties.json")
         geoid = {r[1]: r[0] for r in counties["rows"]}
         for st in self.j["stops"]:

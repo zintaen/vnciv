@@ -57,10 +57,10 @@ class PlanTest(unittest.TestCase):
             self.assertNotIn("pack", p)
 
     def test_lenses_rule(self):
-        # lenses.py rewrites lenses.json and _storms: every ext_* appender/reader, disasters and timeline come after it
+        # lenses.py rewrites lenses.json and _storms: every ext_* appender/reader, disasters and indicators come after it
         p = R.plan(["lenses"])
         for b in ("ext_env", "ext_poi", "ext_society", "ext_themes", "ext_depth_indicators", "ext_motion", "disasters",
-                  "timeline", "catalog"):
+                  "indicators", "catalog"):
             self.assertIn(b, p)
             self.assertGreater(p.index(b), p.index("lenses"))
         self.assertNotIn("world", p)
@@ -68,7 +68,7 @@ class PlanTest(unittest.TestCase):
 
     def test_stats_reaches_lenses_and_cities(self):
         p = R.plan(["stats"])
-        for b in ("stats", "cities", "citizens", "districts", "lenses", "trade", "ext_motion", "timeline"):
+        for b in ("stats", "cities", "citizens", "districts", "lenses", "trade", "ext_motion", "indicators"):
             self.assertIn(b, p)
         self.assertNotIn("world", p)
         self.assertNotIn("infrastructure", p)

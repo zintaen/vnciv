@@ -1,7 +1,7 @@
 """Depth stream: provincial indicators NSO's yearbook does not publish by province, appended to web/data/lenses.json.
 
 * Merchandise exports by province (Customs, form 019.T/BCB-TC "Trị giá xuất, nhập khẩu chia theo tỉnh/thành phố",
-  preliminary, USD): 2025 by the 34 provinces (the lens) and 2024 by the 63 former provinces (timeline series).
+  preliminary, USD): 2025 by the 34 provinces (the lens) and 2024 by the 63 former provinces (a series in indicators.json, latest year only).
   Text PDFs, read with pypdf. Check: the provinces add up to NSO's national 2025 export total (Yearbook 2025).
 * State budget revenue collected in the province ("Tổng thu NSNN trên địa bàn", Ministry of Finance budget estimate
   disclosure, million VND): estimate 2026 by the 34 provinces (QĐ 4035/QĐ-BTC, Biểu 21/CK-NSNN p.15). The PDF is a
@@ -9,7 +9,7 @@
   12,500,000 of foreign suppliers named in footnote (1) = the printed total, exactly).
 * Electricity use by province: not built (no official per-province table; see the depth report).
 
-Parse once (writes data/stats/depth/*.csv; timeline.py reads exports_customs.csv as a series, like PCI):
+Parse once (writes data/stats/depth/*.csv; indicators.py reads exports_customs.csv as a series, like PCI):
   uv run --with pypdf --with pymupdf --with rapidocr_onnxruntime python -m pipeline.build.ext_depth_indicators parse
 Then build reads the CSVs (no OCR at build time).
 """

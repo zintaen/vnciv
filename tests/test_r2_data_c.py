@@ -40,11 +40,12 @@ class TestRound2Data(unittest.TestCase):
             yrs = {r["year"] for r in csv.DictReader(open(STATS / f"{f}.csv", encoding="utf-8"))}
             self.assertTrue(all("prel" in y for y in yrs), f)
 
-    def test_timeline_status_follows_drawn_level(self):
-        s = load("timeline")["series"]["hdi"]
-        self.assertEqual(s["status_levels"]["63"]["2024"], "prel")
-        self.assertEqual(s["status_levels"]["34"]["2024"], "final")
-        self.assertEqual(s["status"]["2024"], "final")  # the HDI lens is drawn by the 34 provinces
+    def test_indicator_status_follows_its_frame(self):
+        from pipeline.build.indicators import read_series
+        e = load("indicators")["indicators"]["hdi"]
+        lv = read_series()["hdi"]["status_levels"]
+        self.assertEqual((e["frame"], e["status"]), ("34", lv["34"][e["year"]]))  # the 34 provinces' own status
+        self.assertEqual(lv["63"]["2024"], "prel")
 
     def test_nation_gdp_is_nso_national(self):
         nat = load("nation")
@@ -66,15 +67,6 @@ class TestRound2Data(unittest.TestCase):
         self.assertIn(f"({n} points)", COVER_NOTE.format(n=n))
         self.assertEqual(n, 64)
 
-
-    def test_no_invented_event_dates(self):
-        # a full date needs a source; otherwise the year alone (no invented day and month)
-        for e in load("timeline")["events"]:
-            if not re.fullmatch(r"-?\d{4}", e["date"]):
-                self.assertTrue(e.get("source"), e)
-        ev = {e["id"]: e["date"] for e in load("timeline")["events"]}
-        self.assertEqual(ev["unesco_wh-678"], "1993-12-11")  # Huế: the day Wikidata gives, not an invented 1 July
-        self.assertEqual(ev["unesco_wh-672"], "1994")  # Wikidata has the year only (stored as 1 January)
 
     @BUILT
     def test_commune_names_as_published(self):

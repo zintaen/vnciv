@@ -15,7 +15,7 @@
 >   pupils_per_teacher, growth_9m2026, industry_jobs_2026` (HDI and FDI on states and the nation are 2025, on cities 2024).
 >   Every city/state/nation record has `years: {field: year label}`; `nation.cities_basis` holds the 2024 national
 >   HDI/FDI to compare cities with; `nation.series` = `{indicator: {unit, values: {year: v}, status: {year: s},
->   source: {year: url}}}` is NSO's national row of every timeline series, in NSO units; `nation.nation` also has `employed_lfs, informal, life_exp,
+>   source: {year: url}}}` is NSO's national row of every province series, in NSO units; `nation.nation` also has `employed_lfs, informal, life_exp,
 >   gdp_provinces` (the sum of the provinces' GRDP) and the 34-province-only fields. `growth_years` is [2019, 2025]; `gdp_year` 2025.
 >   `nation.nation.jobs` is national employment by industry; `nation.currency` holds the VND→USD rate.
 > * **Yields**: food = paddy (`unit: "tonnes"`), production = employed workers, gold = GRDP (usd), science =
@@ -139,13 +139,26 @@
 >     timeline.json storm), wonder?: (a wonders.json id)}]}`.
 >   * **places.json** (eager): `{sources, rules, archipelagos: [{id, name, owner, x, y, islands}], slogan: {text, en, x, y},
 >     islands: [{name, group, x, y}] (no English label: Wikidata's are often the occupiers' names), towns: [{name, x, y, population, kind}]}`.
->   * **timeline.json** (lazy): `{sources, years (2010 to the newest storm season: the first year with an NSO series; every
->     pre-2025 year is drawn on the 63-province frame, which holds from 2008), fx, fx_used, provisional_seasons (IBTrACS provisional seasons, from disasters.json), merger: {date, before, after}, series: {id: {unit, source,
->     lens, levels: {"63"|"34": {code: {year: value}}}, lens_values, status: {year: final | prel | est}, status_levels?,
->     note (a definition break inside the series, or null: e.g. poverty 2016-2020 vs 2022-2025 multidimensional standard
->     (income poverty 2010-2015 is its own series `poverty_rate_income`, lens null), labour ICLS19 from 2021, HDI PPPs, population revised to the 2019 census, urban population 2025 after the ward rearrangement),
->     tables (each distinct source table/URL of the series; `source` is only the first row's), table_of: {"63"|"34": {year: [index into tables]}}}},
->     storms: [{name, season, date, max_kt, cells}], events: [{date, id, title, text, wonder?, source}], note}`.
+>   * **indicators.json** (lazy, `pipeline/build/indicators.py`, replaces timeline.json): the latest published figure of
+>     every province indicator, on the 34 provinces of 2025. `{version, sources, frame: "34", rules: {frame, latest,
+>     regions, nation, lenses}, regions: {id: {name, name_vi, members34: [abbr], members63: [ISO]}}, indicators: {id:
+>     {kind: series | lens, unit, lens (map lens id or null), source, tables (the source tables of the year shown), year,
+>     data_year (int), status (final | prel | est | ""), frame: "34" | "63", agg (pipeline/agg.json rule: sum |
+>     weighted:<weight> | none), aggregated: null | {from: "63", rule, nature: "modelled"}, note (a definition break, or
+>     null), how? ("hex_mean": a per-hex lens's mean of each province's hexes), timeless?, values: {abbr (or ISO code on
+>     frame 63): number}, nation (NSO's national figure of the same year and unit, or null), nation_status, regions:
+>     {region id: unweighted mean of its provinces}}}}`. A series ids = `data/stats/series/*.csv` stems (+ `pci`,
+>     `exports_customs`); a lens entry exists for a province lens without a series (not `crop_*`, not category).
+>     **Frame rule** (`pipeline/agg.json`, as data): a value published for the 34 provinces is used as published (rows
+>     whose unit says DERIVED, the rice and cereal sums made in `pipeline/nso`, are flagged `aggregated`, rule sum);
+>     else the 63 former provinces are combined over each province's members (Resolution 202/2025/QH15,
+>     `pipeline/admin.py NEW`): `sum` for counts and totals, `weighted:<population | population_2019 | employed |
+>     labour_force | area>` = Σ(w·x)/Σ(w) with the weight of the same year; a province with a member lacking a value or a
+>     weight gets none; `none` (no correct weight, or the measure changes meaning when former provinces merge, e.g.
+>     migration, Gini, HDI) keeps frame "63". **Regions**: the six regions the NSO Statistical Yearbook 2025 groups the
+>     34 provinces in (`data/stats/p34/regions_2025.csv`, appendix p.1147-1148); a former province is in its 2025
+>     province's region. The yearly values themselves stay in `data/stats/` (`indicators.read_series()`); the client
+>     never sees a year series.
 >   * **air_routes.json** (lazy, built by `trade.py`): `{version, sources, rules: {tables, service, domestic,
 >     international}, articles: {"en:SGN": {title, revid, timestamp, retrieved, url}}, airlines: {id (Wikidata item, or
 >     "lang:link" when none): {name, iata|null}}, domestic: [{a, b (IATA, a < b), airlines: [{id, service (scheduled |
@@ -362,10 +375,28 @@ Produced by `pipeline/build/lenses.py`.
     "scale": "log|linear", "domain": [1, 2000],   // 2nd-98th percentile of the hex values, computed at build time "ramp": ["#..", "..."], "higher_is": "good|bad|neutral",
     "source": "acs_5yr", "description": "...",
     "values": [number|null],       // per cell; null on non-US cells
-    "note": "..."                  // optional: a short caveat the legend always shows (e.g. what a count does not measure)
-  }]
+    "note": "...",                 // optional: a short caveat the legend always shows (e.g. what a count does not measure)
+    "level": "34" | "63",          // province lenses: the frame each hex's value belongs to
+    "data_year": 2025,             // the calendar year the data ends in (pipeline/build/indicators.py: the year label's
+                                   // last year, else pipeline/freshness.json `years`)
+    "timeless": "...",             // optional: terrain and climate normals never age (freshness.json `timeless`)
+    "agg": "sum|weighted:<w>|none",// optional: the 63 → 34 rule (pipeline/agg.json) of a lens painted by province
+    "aggregated": {"from": "63", "rule": "...", "nature": "modelled"}, // optional: combined from the 63 (also nature,
+                                   // nature_note "Aggregated from the 63 former provinces")
+  }],
+  "freshness": {"max_age_years": 5, "rule": "..."}
 }
 ```
+
+**Province frame and freshness** (`pipeline/build/indicators.py`, run after every `ext_*` builder): a lens painted by
+the 63 former provinces is repainted on the 34 (every hex of a province holds its value): NSO's 34-province table when
+`pipeline/agg.json` names one (`published`: `data/stats/p34/<file>`, `scale`, `usd` at the year's World Bank rate,
+`per` another file) for the lens's year, else its former provinces combined by `agg` (marked modelled); `agg: none`
+keeps `level: "63"` ("công bố theo 63 tỉnh cũ (năm X)" in the legend). The legend shows every lens's data year
+(`lg-year`). A lens with `data_year` more than `freshness.max_age_years` before the current Vietnam year
+(`app/provenance.js stale()`, core/clock `now`) is dropped when lenses_index.json loads (main.js `fillLenses`): not in
+the Map panel, search, palette or 📊, and a `#lens=` link to it opens the default map. docs/DATA_REFRESH.md "Stale
+sources" lists them (checked by tests/test_presentdata.py).
 
 **What the browser loads.** lenses.json is the build artefact every lens builder appends to; it is not deployed.
 `pipeline/build/pack.py` (run by `store.write_web("lenses.json", …)`, by `pipeline serve`, by `tools/regress.py` and by
@@ -1483,15 +1514,19 @@ Each lives in `web/js/ext/<name>/`, adds its toggles with `app.ui.addMapToggle` 
   then the advisors' overviews), **Tỉnh/thành** `"chart"`, **So sánh** (three views under one tab, a sub-row `.an-sub`:
   `"scatter"`, `"pair"` (story/pair.js rows, both outlined), `"split"` (story/split.js)), **Xếp hạng** `"rank"` (bars,
   or with `tbl` the sortable table: aria-sort, filter, copy), **Tải về** `"download"` (every CSV / JSON in one list:
-  a theme's ranking for a year, every year of it, one place's series, two themes) and **Nguồn** `"sources"` (the
+  a theme's ranking, one province's profile, two themes) and **Nguồn** `"sources"` (the
   Almanac's pages, ui/pedia.js `pediaPages` → `app.pedia = {pages: {keys, page(k), slug(k), label(k), html(k)},
   open(page)}`, `opts.page` a key or slug). `view` is null when closed; `stat` the National tab's stat or null. A
   per-hex lens is a theme ranked by each province's mean of its hexes (said in the UI and the CSV note); a category lens
-  is not. Hash keys: `an=nation&st=<stat>`, `an=chart&p=<abbr | 63-iso>`, `an=rank` (uses `lens` / `year`, plus
-  `s=<series>` when no lens, `tb=1` the table), `an=scatter&x=<id>&y=<id>`, `an=pair&pp=A,B`,
-  `an=split&cmp=<lens|terrain>~<year|now>`, `an=download`, `an=sources&pg=<about|yields|provinces|terrain|lenses|resources|sources>`,
-  and `lv=63|34`. Old links: `an=overview` opens `nation`; `almanac=<page>` / `pedia=<page>` open `sources` and are
-  rewritten as `an=sources&pg=`. One entry point (2026-11-30): `#btn-data` (phones `#btn-data-m` in ⋯): the selected place's charts, else Toàn quốc;
+  is not. Everything is the latest published figure (indicators.json); there is no year picker, no "every year" table
+  and no 63/34 toggle: Tỉnh is the province profile (every indicator's value, rank of N, its region's mean and Vietnam's
+  figure; an indicator on the 63 former provinces lists the province's former provinces), Split compares two themes.
+  A theme whose data is stale (freshness) is not listed. Hash keys: `an=nation&st=<stat>`, `an=chart&p=<abbr>` (an old
+  `63-<iso>` opens the province it joined), `an=rank` (uses `lens`, plus `s=<series>` when no lens, `tb=1` the table),
+  `an=scatter&x=<id>&y=<id>`, `an=pair&pp=A,B`, `an=split&cmp=<lens|terrain>` (an old `~<year>` is ignored),
+  `an=download`, `an=sources&pg=<about|yields|provinces|terrain|lenses|resources|sources>`. Old links: `lv=` is dropped;
+  `year=` is not read; `an=overview` opens `nation`; `almanac=<page>` / `pedia=<page>` open `sources` and are
+  rewritten as `an=sources&pg=`. One entry point (2026-11-30): `#btn-data` (phones `#btn-data-m` in ⋯): the selected province's profile, else Toàn quốc;
   So sánh › Hai tỉnh starts from the selected province, Xếp hạng from the map's theme. `app.pedia.open(page)` is
   called from inside the hub's own flow (the advisors' source links). The yields row, the panels' "Nguồn số liệu ›",
   "📈 Biểu đồ" / "⇆ So sánh với…" tabs and charts button, the legend's "Xếp hạng / bảng ›", City View's "Mở trong Số
@@ -2602,8 +2637,7 @@ One feature, one opener per surface: `#btn-notebook` (⋯ menu, `data-opens="not
 * **P2** (`mem.js`): old names from `former.json` (`former`, `districts`, `provinces`), new from `communes.json`. "Now
   in" only from `former[i][5]` (sole); a split unit lists the units with resident shares (w, a, p, r) and asks the reader
   to pick by address; unmatched = not said. "What changed since" the place's last year: `living_roads.json` links opened
-  after it within 25 km (names from `infrastructure.json` roads), the former province's population (`timeline.json`
-  series.population, level 63, from 2010) and the 2025 unit's population and area.
+  after it within 25 km (names from `infrastructure.json` roads) and the 2025 unit's population and area.
 * **A2**: `vnciv-game` stamps (city:<id> in order → the map line through `game/manifest.json` cities; landmark stamps
   named from `game/passport.json`) + the journal; the share card is `journal.js` drawJournal.
 * **P3**: from journal photos; `drawCard` 1200 × 800 (stamp, postmark: solar date, lunar day/month and can–chi year from

@@ -89,6 +89,24 @@ export function drawSprite(ctx, spr, x, y, k) {
   ctx.drawImage(spr.canvas, x + spr.x0 * k, y + spr.y0 * k, spr.w * k, spr.h * k);
 }
 
+// Symbol-scale art (a constant size on screen: the sites' and ports' icons, the upright terrain art past GROW_RPX) stays
+// out of the cached map bitmap, which main.js scales through a zoom gesture: while a static render records (main.js
+// staticOpts symbols; render/map.js drawStaticSteps points SYM at its canvas), symbolSprite keeps each such stamp as
+// {spr, device anchor ax, ay, device px per art unit kd, law, alpha, tag} and main.js draws them over the bitmap every
+// frame at their own size law (law(Rpx): the site rules' size there ÷ at the render; none: a capped stamp, constant),
+// so nothing grows with the bitmap and jumps at the gesture's end. Elsewhere it draws.
+export const SYM = { canvas: null, list: null, seen: null, law: null }; // law(Rpx): its css size there ÷ now (the caller sets it; null: constant)
+export function symbolSprite(ctx, spr, x, y, k) {
+  if (!SYM.list || ctx.canvas !== SYM.canvas) return drawSprite(ctx, spr, x, y, k);
+  const T = ctx.getTransform(), ax = T.a * x + T.c * y + T.e, ay = T.b * x + T.d * y + T.f, kd = k * Math.hypot(T.a, T.b);
+  let seen = SYM.seen.get(spr); // (a stamp across tile edges is drawn by each tile: kept once)
+  if (!seen) SYM.seen.set(spr, (seen = new Set()));
+  const key = `${Math.round(ax)},${Math.round(ay)}`;
+  if (seen.has(key)) return;
+  seen.add(key);
+  SYM.list.push({ spr, ax, ay, kd, law: SYM.law, a: ctx.globalAlpha, tag: globalThis.__mapDebug?.layer ?? null });
+}
+
 // Patterns: the tile canvas is cached by (key, dpr); the CanvasPattern by context (patterns are cheap to make).
 const patternTiles = new Map();
 const patterns = new WeakMap(); // ctx → Map<key, CanvasPattern>

@@ -401,8 +401,9 @@ async function main() {
     const t0 = performance.now();
     const vp = staticVp(lead);
     sizeFor(cache.cv, vp);
-    const hitsOut = {}, boxes = [], icons = [];
-    drawStatic(cctx, vp, w, staticOpts(hitsOut, boxes, icons));
+    const hitsOut = {}, boxes = [], icons = [], symbols = [];
+    drawStatic(cctx, vp, w, { ...staticOpts(hitsOut, boxes, icons), symbols });
+    cache.sym = symbols;
     cache.hits = { resources: hitsOut.resources || [] };
     cache.labelClip = labelClipPath(boxes);
     cache.seeds = [boxes, icons]; // (the static map's labels and icons: every frame's motion declutter starts with them)
@@ -431,7 +432,8 @@ async function main() {
     soon.fonts = fontsIn;
     soon.cam = soonCam();
     soon.ms = 0;
-    soon.gen = mapRender.drawStaticSteps(soon.ctx, soon.vp, w, staticOpts(soon.hits, soon.boxes, soon.icons));
+    soon.symbols = [];
+    soon.gen = mapRender.drawStaticSteps(soon.ctx, soon.vp, w, { ...staticOpts(soon.hits, soon.boxes, soon.icons), symbols: soon.symbols });
     soon.timer = setTimeout(soonStep, 0);
   }
   function soonCancel() {
@@ -464,6 +466,7 @@ async function main() {
     cache.hits = { resources: soon.hits.resources || [] };
     cache.labelClip = labelClipPath(soon.boxes);
     cache.seeds = [soon.boxes, soon.icons];
+    cache.sym = soon.symbols;
     cache.fonts = soon.fonts;
     soon.cv.width = soon.cv.height = 0; // free the old picture (the next one sizes it again)
     record(perf.static, soon.ms);
@@ -587,6 +590,7 @@ async function main() {
     }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     if (fade.vp && fade.p < 1 && spare.cv.width && spare.cv.height) drawFade();
+    drawSymbols(ctx, dpr);
 
     const s = cam.scale;
     ctx.setTransform(dpr * s, 0, 0, dpr * s, dpr * (cam.w / 2 - cam.x * s), dpr * (cam.h / 2 - cam.y * s));
@@ -604,6 +608,30 @@ async function main() {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     minimap.draw();
     record(perf.frame, performance.now() - t0);
+  }
+
+  // The cache's symbol-scale stamps (render/art/sprites.js SYM: icons, upright art past GROW_RPX), drawn over the bitmap
+  // at their own size law every frame (r.law): through a zoom gesture they follow it while the bitmap scales, and
+  // the settled render puts them back exactly where and how big they were (no grow-then-shrink). Under the labels
+  // (the label clip, as the motion items) from LABEL_CLIP_RPX.
+  function drawSymbols(ctx, dpr) {
+    const L = cache.sym, vp = cache.vp;
+    if (!L?.length || !vp) return;
+    const s = cam.scale, k0 = vp.dpr * vp.s, kk = dpr / vp.dpr, D = globalThis.__mapDebug, clip = w.grid.R * s >= LABEL_CLIP_RPX && cache.labelClip;
+    ctx.save();
+    if (clip) { ctx.setTransform(dpr * s, 0, 0, dpr * s, dpr * (cam.w / 2 - cam.x * s), dpr * (cam.h / 2 - cam.y * s)); ctx.clip(clip, "evenodd"); }
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    if (D) D.clipped = !!clip;
+    let a = -1;
+    for (const r of L) {
+      const x = dpr * (cam.w / 2 + (vp.x0 + r.ax / k0 - cam.x) * s), y = dpr * (cam.h / 2 + (vp.y0 + r.ay / k0 - cam.y) * s), q = r.kd * kk * (r.law ? r.law(w.grid.R * s) : 1), p = r.spr;
+      if (x + (p.x0 + p.w) * q < 0 || y + (p.y0 + p.h) * q < 0 || x + p.x0 * q > ctx.canvas.width || y + p.y0 * q > ctx.canvas.height) continue;
+      if (r.a !== a) ctx.globalAlpha = a = r.a;
+      if (D) D.layer = r.tag;
+      ctx.drawImage(p.canvas, x + p.x0 * q, y + p.y0 * q, p.w * q, p.h * q);
+    }
+    if (D) { D.layer = null; D.clipped = false; }
+    ctx.restore();
   }
 
   // Startup batch: for BOOT_MS after the first frame, extensions register their layers and their data lands one after
@@ -1936,6 +1964,8 @@ async function main() {
     requestDraw,
     motion, // app/motion.js; docs/DATA_CONTRACTS.md "Motion"
     invalidate() { cache.key = null; invalidateHighlight(); requestDraw(); },
+    /** The cached map's symbol-scale stamps drawn live over it (drawSymbols; tools: web/dev/probe2d.js zoomCheck). */
+    mapSymbols: () => cache.sym || [],
     registerOverlay(o) {
       if (!o || typeof o.draw !== "function") throw new Error("registerOverlay({id, z, space, draw})");
       const k = overlays.findIndex((x) => x.id === o.id && o.id != null);

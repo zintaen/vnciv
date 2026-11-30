@@ -140,7 +140,9 @@ export async function check({ x, y, s, ms = 1200, glyphs = true, trace = false }
 
 /**
  * Sizes through a zoom gesture (core/rules.js scaleContinuity): puts the camera at {x, y, s}, then zooms in with a
- * wheel (how "wheel": three notches) or a two-finger pinch (how "pinch": synthetic touch pointers on the map canvas).
+ * wheel (how "wheel": three notches), a trackpad stream (how "trackpad": many small deltas, then momentum) or a
+ * two-finger pinch (how "pinch": synthetic touch pointers on the map canvas). The cached map's symbol-scale stamps
+ * (icons, upright art past GROW_RPX: main.js drawSymbols) are followed too.
  * Every figure any layer hands the 2.5D seam (twofive/hook.js: the one place each layer's size reaches the models and
  * the baked sprites) is followed from frame to frame (same kind, nearest on the ground, unambiguous) with the size it
  * is drawn at (css px). → {frames, followed, bad: [violations]}
@@ -157,12 +159,29 @@ export async function zoomCheck({ x, y, s, how = "wheel", ms = 2500 }) {
     const [wx, wy] = cam.toWorld(sx, sy);
     (cur ||= { s: cam.scale, f: [] }).f.push({ k: `${sheet}:${id}:${v}`, x: wx, y: wy, u: (unit * Math.hypot(T.a, T.b)) / d * (ctx.globalAlpha > 0 ? 1 : 0) });
   });
+  // the cached map's art: its symbol-scale stamps drawn live (main.js drawSymbols: followed like the figures), and the
+  // bitmap itself (its blit scale this frame: what the world-scale art shows through the gesture)
+  let symL = null, symCv = new Set(), nSym = 0;
+  const Pr = CanvasRenderingContext2D.prototype, di = Pr.drawImage;
+  Pr.drawImage = function (img, ...a) {
+    if (this.canvas === cv && a.length === 4) {
+      if (A.mapSymbols() !== symL) { symL = A.mapSymbols(); symCv = new Set(symL.map((q) => q.spr.canvas)); nSym = Math.max(nSym, symL.length); }
+      if (symCv.has(img)) { // (one key for all: a re-render may draw a stamp from a sprite of another size bucket)
+        const [ex, ey, ew, eh] = a, d = cv.width / cam.w, [wx, wy] = cam.toWorld((ex + ew / 2) / d, (ey + eh) / d);
+        (cur ||= { s: cam.scale, f: [] }).f.push({ k: "sym", x: wx, y: wy, u: eh / d });
+      }
+    }
+    return di.call(this, img, ...a);
+  };
   let go = true;
   const tick = () => { if (cur) frames.push(cur); cur = null; if (go) requestAnimationFrame(tick); };
   requestAnimationFrame(tick);
   const r = cv.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
   if (how === "wheel") {
     for (let k = 0; k < 3; k++) { cv.dispatchEvent(new WheelEvent("wheel", { deltaY: -60, clientX: cx, clientY: cy, bubbles: true, cancelable: true })); await sleep(40); }
+  } else if (how === "trackpad") { // a Mac trackpad: many small deltas, then momentum dying out, then stop
+    for (let k = 0; k < 24; k++) { cv.dispatchEvent(new WheelEvent("wheel", { deltaY: -4 - (k % 3), deltaMode: 0, clientX: cx, clientY: cy, bubbles: true, cancelable: true })); await sleep(16); }
+    for (let d = 6; d > 0.3; d *= 0.86) { cv.dispatchEvent(new WheelEvent("wheel", { deltaY: -d, deltaMode: 0, clientX: cx, clientY: cy, bubbles: true, cancelable: true })); await sleep(16); }
   } else {
     const ev = (type, id, dx) => cv.dispatchEvent(new PointerEvent(type, { pointerId: id, pointerType: "touch", isPrimary: id === 1, clientX: cx + dx, clientY: cy, bubbles: true, cancelable: true }));
     ev("pointerdown", 1, -40); ev("pointerdown", 2, 40);
@@ -172,6 +191,7 @@ export async function zoomCheck({ x, y, s, how = "wheel", ms = 2500 }) {
   await sleep(ms);
   go = false;
   H.setProbe(null);
+  Pr.drawImage = di;
   // follow each figure: the same kind nearest on the ground in the next frame, within a fifth of its size, unambiguous
   let followed = 0;
   const pairs = [];
@@ -182,7 +202,7 @@ export async function zoomCheck({ x, y, s, how = "wheel", ms = 2500 }) {
     B0.f.forEach((b, j) => {
       let best = null, d1 = Infinity, d2 = Infinity;
       for (const a of by.get(b.k) || []) { const d = Math.hypot(a.x - b.x, a.y - b.y); if (d < d1) { d2 = d1; d1 = d; best = a; } else if (d < d2) d2 = d; }
-      const tol = (0.2 * b.u) / B0.s;
+      const tol = ((b.k === "sym" ? 0.05 : 0.2) * b.u) / B0.s; // (icons stand close in a city: a tight match)
       if (!best || d1 > tol || d2 < 3 * d1 + 1e-9 && d2 < 2 * tol) return;
       sa[j] = best.u; sz[j] = b.u; followed++;
     });
@@ -190,5 +210,5 @@ export async function zoomCheck({ x, y, s, how = "wheel", ms = 2500 }) {
   }
   const bad = [];
   for (let i = 0; i < pairs.length; i += 2) for (const v of Rl.scaleContinuity([pairs[i], pairs[i + 1]])) bad.push({ frame: (i >> 1) + 1, s: +pairs[i + 1].s.toFixed(3), why: v.why, from: +v.from.toFixed(2), to: +v.to.toFixed(2) });
-  return { frames: frames.length, s0: s, s1: +cam.scale.toFixed(3), followed, nBad: bad.length, bad: bad.slice(0, 8), counts: frames.map((f) => [+f.s.toFixed(2), f.f.length]) };
+  return { frames: frames.length, s0: s, s1: +cam.scale.toFixed(3), followed, symbols: nSym, nBad: bad.length, bad: bad.slice(0, 8) };
 }

@@ -283,13 +283,16 @@ CHECKS = [
     # figures follow the zoom frame by frame (core/rules.js scaleContinuity through web/dev/probe2d.js zoomCheck): a wheel
     # zoom and a two-finger pinch, each figure followed from frame to frame at the 2.5D seam (the size every layer hands
     # it), on the baked sprites and on the models (?twofive=1: forced on the headless software renderer); no size that
-    # steps while the zoom rests (owner 2026-11-30: figures kept their size through a pinch and snapped at its end)
+    # steps while the zoom rests (owner 2026-11-30: figures kept their size through a pinch and snapped at its end); a
+    # trackpad stream (small deltas, momentum, stop) over the cached map's symbol-scale stamps (icons, trees past
+    # GROW_RPX), which no longer grow with the scaled bitmap and shrink back at the settle (main.js drawSymbols)
     *[dict(name=f"rules 2D: figure sizes follow a {how} zoom continuously ({path})", url=url, vp=vp, phone=phone,
-           steps=[("js", f"import('./dev/probe2d.js').then(async (m) => {{ const R = []; for (const s of [0.9, 3]) R.push(await m.zoomCheck({{ x: 4131, y: 1511, s, how: '{how}' }})); window.__ZC = R; }})"),
+           steps=[("js", f"import('./dev/probe2d.js').then(async (m) => {{ const R = []; for (const s of {zs}) R.push(await m.zoomCheck({{ x: 4131, y: 1511, s, how: '{how}' }})); window.__ZC = R; }})"),
                   ("until", "!!window.__ZC", 120000)],
-           expect="__ZC.every((r) => r.nBad === 0 && r.followed > 1000 && r.s1 > r.s0 * 1.3) || (console.log(JSON.stringify(__ZC.map((r) => ({ f: r.followed, n: r.nBad, s: [r.s0, r.s1], bad: r.bad })))), false)")
-      for how, path, url, vp, phone in [("wheel", "baked sprites", "", (1440, 900), False), ("pinch", "baked sprites, phone", "", (390, 844), True),
-                                        ("wheel", "models", "?twofive=1", (1440, 900), False)]],
+           expect=f"__ZC.every((r) => r.nBad === 0 && r.followed > 1000 && r.s1 > r.s0 * 1.3) && __ZC.at(-1).symbols >= {nsym} || (console.log(JSON.stringify(__ZC.map((r) => ({{ f: r.followed, sym: r.symbols, n: r.nBad, s: [r.s0, r.s1], bad: r.bad }})))), false)")
+      for how, path, url, vp, phone, zs, nsym in [("wheel", "baked sprites", "", (1440, 900), False, [0.9, 3], 0), ("pinch", "baked sprites, phone", "", (390, 844), True, [0.9, 3], 0),
+                                                  ("wheel", "models", "?twofive=1", (1440, 900), False, [0.9, 3], 0),
+                                                  ("trackpad", "the cached map's icons and upright art", "", (1440, 900), False, [3, 10], 50)]],
     # seamless map (tools/sweep2d.py): the scene square's veil and streets fade out (no box edge), terrain stamps and
     # close-zoom animals stop growing past hex radius 90 px, the shallows round Hoàng Sa and the shelf have no hex outline,
     # the national view has no label on a label, and the country-zoom render stays fast (it was 1.6 s: a dangling else)

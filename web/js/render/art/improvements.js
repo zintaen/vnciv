@@ -19,7 +19,7 @@
 //   MODE_STYLE                                          per transport mode: colour, dash, marker kind, label
 //   routeArc(grid, cellA, cellB, bow) → arc               the trade-route arc geometry (for advisors drawing the same)
 //   drawTradeMarker(ctx, kind, x, y, sizePx)              the medallion marker (screen units)
-import { bucketPx, deviceScale, getSprite, drawSprite } from "./sprites.js";
+import { bucketPx, deviceScale, getSprite, drawSprite, symbolSprite, SYM } from "./sprites.js";
 import { landAt } from "./water.js";
 import { segDist } from "../../core/util.js";
 
@@ -266,7 +266,7 @@ function stamp(ctx, key, x, y, size, box, paint) {
   const k = size / 2; // user units per art unit
   const upx = bucketPx(deviceScale(ctx) * k, { min: 3, max: 200 });
   const spr = getSprite(key, upx, box, paint);
-  drawSprite(ctx, spr, x, y, k);
+  symbolSprite(ctx, spr, x, y, k); // (an icon: a constant size on screen, kept out of the scaled bitmap)
 }
 
 const BOX = { x0: -1.25, y0: -1.25, x1: 1.25, y1: 1.25 };
@@ -679,6 +679,8 @@ export function drawTradeRoutes(ctx, routes, vp, o, opts = {}) {
   }
   // markers in screen space, spaced along each route
   const sizeFor = (rt) => clamp(10 + Rpx * 0.22, 11, 19) * (rt.top ? 0.95 + 0.25 * rt.weight : 0.78);
+  const m0 = clamp(10 + Rpx * 0.22, 11, 19);
+  SYM.law = (rpx) => clamp(10 + rpx * 0.22, 11, 19) / m0; // (the markers' size through a zoom gesture: sprites.js SYM)
   o.screen();
   for (const rt of shown) {
     rt._markers = [];
@@ -693,6 +695,7 @@ export function drawTradeRoutes(ctx, routes, vp, o, opts = {}) {
       rt._markers.push([mx, my, size / 2]);
     }
   }
+  SYM.law = null;
   ctx.globalAlpha = 1;
   o.world();
 }

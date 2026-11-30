@@ -18,6 +18,9 @@ import { touchInput, toYaw, KINDS as VKINDS } from "./drive/vehicle.js";
 import { worldAt, loadClockDocs, vnHour, rainLevel, freshWeather, STAGE_COLOR } from "../../core/clock.js";
 import { travel } from "./mode/travel.js";
 import { injectCss } from "./mode/css.js";
+/** A turn of the event loop in idle time (≤ 250 ms away): between a phone's build stages V8 gets to collect the last
+ *  stage's garbage (a setTimeout(0) turn left it no idle time). */
+const idleTurn = () => new Promise((ok) => (globalThis.requestIdleCallback ? requestIdleCallback(() => ok(), { timeout: 250 }) : setTimeout(ok, 0)));
 
 const EMOTES = ["👋", "😀", "❤️", "👍", "🎉", "😮", "🙏", "📸"];
 const GREETS = ["Hello!", "Nice to meet you!", "Where are you from?", "Beautiful, isn't it?", "Shall we walk together?", "Thank you!", "See you later!", "Have fun!"];
@@ -205,7 +208,7 @@ class Session {
     // scenes in memory at once: the 250 MB budget), behind the faded-out canvas; a desktop keeps it to the cross-fade
     if ((this.phone || gfxGet() === "plain" || gfxGet() === "clean") && this.world) {
       this.release();
-      await new Promise((ok) => setTimeout(ok, 120)); // (a turn of the event loop: idle-time GC)
+      await idleTurn(); // (idle time: V8 collects there)
       if (S !== this) return false;
     }
     const t0 = performance.now();
@@ -235,7 +238,7 @@ class Session {
     this.release();
     this.el.classList.remove("gm-intro");
     this.C = C; this.cityId = id;
-    const lean = this.phone || gfxGet() === "plain" || gfxGet() === "clean", built = await this.W.buildWorld(C, { phone: this.phone, canvas: this.canvas, post: gfxGet() !== "plain" && gfxGet() !== "clean", gpu, stream: true, renderer: this.renderer, transit: sched[0], travel: sched[1], pause: lean ? () => new Promise((ok) => setTimeout(ok, 0)) : null });
+    const lean = this.phone || gfxGet() === "plain" || gfxGet() === "clean", built = await this.W.buildWorld(C, { phone: this.phone, canvas: this.canvas, post: gfxGet() !== "plain" && gfxGet() !== "clean", gpu, stream: true, renderer: this.renderer, transit: sched[0], travel: sched[1], pause: lean ? idleTurn : null });
     if (S !== this) { built.dispose(!!this.renderer && built.renderer === this.renderer); return false; } // (left while it was built)
     this.world = built;
     // the look (look/shade.js): "real" or "clean" by the ⚙️ choice, the device's tier and the adaptive ladder

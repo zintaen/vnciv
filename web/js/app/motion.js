@@ -219,6 +219,8 @@ export function createMotion({ requestDraw }) {
   const pausedBy = new Set();
   let paused = false;
   motion.pause = (v, who = "") => { if (v) pausedBy.add(who); else pausedBy.delete(who); paused = pausedBy.size > 0; if (!paused) requestDraw(); };
+  /** Is a view covering the map? (main.js draws nothing then: no frames, no stepped static render) */
+  motion.paused = () => paused;
   motion._wants = () => {
     if (!enabled() || paused) return 0;
     if (tweens.size) return 1;

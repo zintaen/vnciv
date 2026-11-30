@@ -442,6 +442,7 @@ async function main() {
   function soonStep() {
     soon.timer = 0;
     if (!soon.gen) return;
+    if (motion.paused()) { soonCancel(); return; } // (covered: started over once the map shows again)
     if (soon.key !== cacheKey() || soon.cam !== soonCam() || soon.fonts !== fontsIn) { soonCancel(); requestDraw(); return; } // something changed: draw() starts over
     const t0 = performance.now();
     let done = false;
@@ -668,6 +669,7 @@ async function main() {
     return false;
   }
   function requestDraw() {
+    if (motion.paused()) return; // (a view covers the map, the role-play: nothing drawn under it; motion.pause(false) draws again)
     if (!queued) {
       queued = true;
       requestAnimationFrame(frame);

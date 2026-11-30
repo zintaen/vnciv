@@ -1,32 +1,37 @@
-// The 2.5D entity layer (owner decision 2026-11-30): over the 65 role-play squares at street zoom, the map's moving and
-// standing things are the role-play's own 3D models, driven by the same world core (core/sim's agents at this time,
-// the scene's landmarks), seen through a fixed plan-oblique orthographic camera that lays the ground exactly on the
-// map (proj.js) and lit by the sun of the hour. Drawn into the map between the cached map and its labels (a motion
-// item, belowLabels), decluttered with the other icons (app/declutter.js). three.js and the models load only when a
-// square is in view at street zoom (./layer.js); a device without WebGL, a software renderer, or one too slow for it
-// keeps the flat sprites (ext/world's vehicles), as does ?twofive=0.
-import { sunState, elevationAt, nightness } from "../daynight/sun.js";
+// The 2.5D entity layer (owner decision 2026-11-30): the map's entities are the role-play's own 3D models instead of
+// flat stickers, at the stickers' own on-screen size (map symbols; life size only in the A1 street view). Every layer
+// keeps placing its figures as before (ext/people, street, flows, hexlife, regions, the N1–N4 layers, the shared
+// traffic of ext/world); their sticker calls come here first (hook.js viaModel): a kind with a model (models.js) is
+// queued into this frame's one 3D pass and the sticker is left out; a kind without one keeps its sticker. Over the 65
+// role-play squares the shared sim's vehicles and the scene's modelled landmarks join the same pass.
+// One fixed plan-oblique orthographic camera lays the ground exactly on the map (proj.js); light by the sun of the hour
+// at the view, shadows on the map, lit landmarks and head/tail lamps at night. Drawn by the motion item `twofive`
+// (z 95, belowLabels: under the map's labels) after every layer has queued (`twofive-begin`, z −1000, opens the frame).
+// three.js and the models load the first time a figure with a model is asked for; meanwhile, and on a device without
+// WebGL 2, a software renderer or one too slow for it (and with ?twofive=0), the figures are drawn from sprites baked
+// from the same models (tools/twofive_bake.py), else their old stickers.
+import { sunState, elevationAt, nightness, mapToLonLat } from "../daynight/sun.js";
 import { azimuthAt, unitsPerM, symbolScale, localOf } from "./proj.js";
 import { hash01 } from "../../core/util.js";
-import { VEH, agentPaint } from "../street/mix.js";
+import { VEH, VI, agentPaint } from "../street/mix.js";
+import { modelFor, metresPerUnit, yawOf, BOOST } from "./models.js";
+import { setModelDraw } from "./hook.js";
 
-const LEVEL = 3; // the kit's coarsest LOD (lod.json): a vehicle is a few px here
-const VEH_ASSET = VEH.map((k) => `veh_${k.id}`);
-const LEN = VEH.map((k) => ({ bike: 1.9, car: 4.5, big: 11 })[k.cls] * (k.cls === "big" ? k.len / 3.4 : 1)); // m (the models' own lengths, about)
-const SLOW_MS = 8; // median render ms over SLOW_N frames above this: the sprites instead (this visit)
-const SLOW_N = 40, IDLE_FREE_MS = 30000;
+const SIM_LEN = VEH.map((k) => ({ bike: 1.9, car: 4.5, big: 11 })[k.cls] * (k.cls === "big" ? k.len / 3.4 : 1)); // m
+const SLOW_MS = 8, SLOW_N = 40, IDLE_FREE_MS = 30000;
+const TAU = 2 * Math.PI;
 
 export function install(app) {
   const M = app.motion, S = app.streets;
-  if (!M || !S) return;
-  const force = new URLSearchParams(location.search).get("twofive"); // "0" sprites, "1" models even on a weak device
+  if (!M) return;
+  const force = new URLSearchParams(location.search).get("twofive"); // "0" stickers / baked sprites, "1" models even on a weak device
   const phone = !!(app.isMobile?.() || matchMedia("(pointer: coarse)").matches);
   let L = null, loading = null, why = force === "0" ? "off" : "", ready = null, usedAt = 0, freeTimer = 0;
   const times = [];
-  const stats = { mode: "off", why: "", drawn: 0, ms: 0, blitMs: 0, calls: 0, tris: 0, lamps: 0 };
-  const cap = M.frameCap(1000 / 30);
+  const stats = { mode: "off", why: "", drawn: 0, queued: 0, baked: 0, ms: 0, blitMs: 0, calls: 0, tris: 0, lamps: 0, sites: 0 };
+  const cap = M.frameCap?.(1000 / 30);
   let shown = 0;
-  const lamps = []; // [x, y (map units), dx, dy (unit heading), half length (map units)] of the vehicles drawn this frame
+  const lamps = []; // [x, y (map units), dx, dy (unit heading), half length, car?] of the shared-sim vehicles drawn
 
   function weak() {
     if (force === "1") return "";
@@ -45,29 +50,15 @@ export function install(app) {
     loading = import("./layer.js").then((m) => {
       try { L = m.createLayer({ phone, shadows: true }); } catch (e) { why = "WebGL failed"; console.info("twofive: sprites,", e.message); }
       L?.canvas.addEventListener("webglcontextlost", () => { L = null; loading = null; ready = null; }); // (asked again next frame)
+      L?.ready.then(() => app.requestDraw?.());
       app.requestDraw?.();
     }).catch((e) => { loading = null; console.warn("twofive: layer did not load", e); });
   }
-  function release() { if (street || opening) return; L?.dispose(); L = null; loading = null; ready = null; } // (long out of street zoom: the GPU memory goes)
+  function release() { if (street || opening) return; L?.dispose(); L = null; loading = null; ready = null; frame.on = false; }
   const scheduleFree = () => { clearTimeout(freeTimer); freeTimer = setTimeout(() => { if (performance.now() - usedAt >= IDLE_FREE_MS) release(); }, IDLE_FREE_MS + 50); };
 
-  // landmarks.json (the role-play's registry of famous places, ~140 kB gz): read once a square is drawn in 3D
-  let lmRows = null, lmLoad = null;
-  const siteCache = new Map();
-  function sitesOf(sc) {
-    if (!lmRows) { lmLoad ??= fetch(new URL("data/game/landmarks.json", document.baseURI)).then((r) => (r.ok ? r.json() : null)).then((d) => { lmRows = d?.landmarks || []; app.requestDraw?.(); }).catch(() => { lmLoad = null; }); return null; }
-    if (!L && !atlas) return null;
-    let out = siteCache.get(sc.id);
-    if (!out) {
-      const places = L ? L.kitPlaces(sc.id).map(([name, e]) => ({ name, x: e.place.x, y: e.place.y }))
-        : Object.entries(atlas.index.landmarks).filter(([, e]) => e.place?.scene === sc.id).map(([name, e]) => ({ name, x: e.place.x, y: e.place.y }));
-      out = lmRows.filter((r) => r.scene === sc.id && r.asset && r.tier !== "C" && Number.isFinite(r.x)).map((r) => ({ name: r.asset, x: r.x, y: r.y })).concat(places);
-      if (!L || L.radius(out[0]?.name ?? "") || !out.length) siteCache.set(sc.id, out); // (kit.json / lod.json in: final)
-    }
-    return out;
-  }
-  // the sprites baked from the same models (tools/twofive_bake.py: assets/twofive/sprites.json + .webp, ~220 kB), for a
-  // device that does not draw the models; loaded the first time it needs them
+  // the sprites baked from the same models (assets/twofive/sprites.json + .webp): the weak devices' figures, and every
+  // device's while the models load
   let atlas = null, atlasLoad = null;
   function needAtlas() {
     atlasLoad ??= fetch(new URL("assets/twofive/sprites.json", document.baseURI)).then((r) => (r.ok ? r.json() : Promise.reject(new Error(r.status)))).then((index) => {
@@ -75,98 +66,160 @@ export function install(app) {
       img.decoding = "async";
       img.src = new URL(`assets/twofive/${index.file}`, document.baseURI).href;
       return img.decode().then(() => { atlas = { index, img }; siteCache.clear(); app.requestDraw?.(); });
-    }).catch((e) => { console.warn("twofive: no sprites", e); });
+    }).catch((e) => { console.warn("twofive: no baked sprites", e); });
     return atlas;
   }
-  const TAU = 2 * Math.PI;
-  /** One baked cell drawn with its model origin at map (x, y), u map units per sprite px (world transform). */
+  /** One baked cell drawn with its model origin at (x, y) of ctx's current space, u ctx units per sprite px. */
   const stamp = (ctx, c, x, y, u) => ctx.drawImage(atlas.img, c[0], c[1], c[2], c[3], x - c[4] * u, y - c[5] * u, c[2] * u, c[3] * u);
-  /** Does the layer draw this scene's vehicles (its models are in)? ext/world's flat vehicles step aside then. */
+  /** The baked cell of an asset for a heading (dx, dy map space) and a body paint, or null. */
+  function cellOf(asset, dx, dy, paint) {
+    const e = atlas?.index.models?.[asset];
+    if (!e) return null;
+    const H = e.headings, h = !dx && !dy ? Math.round(H * 0.75) % H : ((Math.round((Math.atan2(-dy, dx) / TAU) * H) % H) + H) % H; // (k × 360°/H from east, counter-clockwise; still = facing the viewer)
+    const pi = paint ? Math.max(0, e.paints.indexOf(paint)) : 0;
+    return { c: e.cells[(pi % e.paints.length) * H + h], ppm: e.pxPerM };
+  }
+
+  // --- the frame: opened before every layer draws, rendered after they all queued ------------------------------------
+  const frame = { on: false, cam: null, dpr: 1, w: 0, h: 0, night: 0 };
+  const lvCache = new Map();
+  const levelOf = (asset) => { let l = lvCache.get(asset); if (l === undefined) lvCache.set(asset, (l = L.coarsest(asset))); return l; };
+  /** The sticker seam (hook.js): queue the model, or stamp its baked sprite; false = the sticker draws. */
+  function viaModel(sheet, ctx, id, v, dx, dy, x, y, unit) {
+    const m = modelFor(sheet, id, v);
+    if (!m) return false;
+    const a = ctx.globalAlpha;
+    const paint = m.paints || (m.unit === "moto" && VI[id] !== undefined ? agentPaint(VI[id], v * 5 + 1) : null);
+    if (frame.on && L?.tableIn) {
+      const lv = levelOf(m.asset);
+      if (L.need(m.asset, lv)) {
+        if (a < 0.08) return true;
+        const T = ctx.getTransform(), px = T.a * x + T.c * y + T.e, py = T.b * x + T.d * y + T.f, f = frame, s = f.cam.scale;
+        const mpu = metresPerUnit(m, L.info(m.asset)?.size), size = (BOOST[m.unit] * unit * Math.hypot(T.a, T.b)) / f.dpr / s / mpu; // map units per model metre
+        const k = a < 1 ? a * a * (3 - 2 * a) : 1;
+        L.put(m.asset, lv, f.cam.x + (px / f.dpr - f.w / 2) / s, f.cam.y + (py / f.dpr - f.h / 2) / s, yawOf(dx, dy), size * k, paint);
+        stats.queued++;
+        return true;
+      }
+      return false; // (its level is on the way: the sticker meanwhile)
+    }
+    if (!why || !needAtlas()) return false;
+    const c = cellOf(m.asset, dx, dy, paint?.[0]);
+    if (!c) return false;
+    // (the cell holds the model at ppm px per metre: the sticker's size is unit ctx units per `mpu` model metres)
+    const mpu = metresPerUnit(m, atlas.index.models[m.asset].size);
+    stamp(ctx, c.c, x, y, (BOOST[m.unit] * unit) / mpu / c.ppm);
+    stats.baked++;
+    return true;
+  }
+  setModelDraw(viaModel);
+
+  // landmarks.json (the role-play's registry of famous places): read once a square is drawn close up
+  let lmRows = null, lmLoad = null;
+  const siteCache = new Map();
+  function sitesOf(sc) {
+    if (!lmRows) { lmLoad ??= fetch(new URL("data/game/landmarks.json", document.baseURI)).then((r) => (r.ok ? r.json() : null)).then((d) => { lmRows = d?.landmarks || []; app.requestDraw?.(); }).catch(() => { lmLoad = null; }); return null; }
+    let out = siteCache.get(sc.id);
+    if (!out) {
+      const places = L ? L.kitPlaces(sc.id).map(([name, e]) => ({ name, x: e.place.x, y: e.place.y }))
+        : atlas ? Object.entries(atlas.index.models).filter(([, e]) => e.place?.scene === sc.id).map(([name, e]) => ({ name, x: e.place.x, y: e.place.y })) : null;
+      if (!places) return null;
+      out = lmRows.filter((r) => r.scene === sc.id && r.asset && r.tier !== "C" && Number.isFinite(r.x)).map((r) => ({ name: r.asset, x: r.x, y: r.y })).concat(places);
+      if (!L || L.radius(out[0]?.name ?? "") || !out.length) siteCache.set(sc.id, out); // (kit.json / lod.json in: final)
+    }
+    return out;
+  }
+  /** Does the layer draw this square's shared-sim vehicles? ext/world's flat ones step aside then. */
   const owns = (sc) => !!sc && ready === sc;
   const Rpx = (cam) => (app.w?.grid?.R ?? 25) * cam.scale;
 
   M.register({
-    id: "twofive", z: 86, belowLabels: true,
-    active: () => shown > 0 && !M.idle && cap.due(),
+    id: "twofive-begin", z: -1000, ambient: true,
+    active: () => false,
     draw(ctx, cam, _a, f) {
-      shown = 0; lamps.length = 0;
-      stats.why = why;
+      frame.on = false; lamps.length = 0; shown = 0;
+      stats.why = why; stats.queued = stats.baked = stats.sites = 0;
       if (street || opening) return; // (A1: the renderer is the street view's)
-      if (!S.on || Rpx(cam) < S.SIM_RPX) { ready = null; stats.mode = "off"; return; }
-      const v = cam.view(), sc = S.inView(v);
-      if (!sc) { ready = null; stats.mode = "off"; return; }
-      usedAt = performance.now(); scheduleFree();
       ensure();
-      // models when the layer runs and the vehicles' level is in; else the baked sprites (a weak device, or while the
-      // models load); else ext/world's flat vehicles
-      const gl = !!L && L.need(VEH_ASSET, LEVEL), spr = !gl && why ? needAtlas() : null;
-      ready = gl || spr ? sc : null;
-      stats.mode = gl ? "models" : spr ? "sprites" : "flat";
-      if (!ready) return;
-      const A = sc.art.aff, k = unitsPerM(A), pxPerM = k * cam.scale;
-      const now = app.daynight?.now?.() ?? Date.now(), st = sunState(now), elev = elevationAt(sc.lat, sc.lon, st);
-      stats.night = nightness(elev);
-      const sites = sitesOf(sc);
-      if (gl) L.begin(cam, A, { w: cam.w, h: cam.h, dpr: Math.min(f.dpr, 2), sun: [elev, azimuthAt(sc.lat, sc.lon, st)], tall: 300, noShadow: pxPerM < 0.08 });
-      // the scene's modelled landmarks (landmarks.json tier A/B rows with a kit model, and kit.json places), unturned at
-      // their x, y as the role-play stands them: part of the map's fabric (under the labels, no declutter claim, drawn
-      // with Effects off too); the coarsest level that still reads at this size
-      stats.sites = 0;
-      for (const o of sites || []) {
-        const cell = spr && atlas.index.landmarks[o.name], r = gl ? L.radius(o.name) : cell ? Math.max(cell.cell[2], cell.cell[3]) / cell.pxPerM / 2 : 0;
-        const [mx, my] = [A[0] * o.x + A[1] * o.y + A[4], A[2] * o.x + A[3] * o.y + A[5]], rm = (r || 50) * k;
-        if (mx + rm < v.x0 || mx - rm > v.x1 || my + rm < v.y0 || my - rm > v.y1 + 300 * k) continue;
-        if (cell) { stamp(ctx, cell.cell, mx, my, k / cell.pxPerM); stats.sites++; continue; }
-        if (!gl) continue;
-        const px = 2 * r * pxPerM, lv = px > 90 ? 1 : px > 40 ? 2 : 3;
+      const [lon, lat] = mapToLonLat(cam.x, cam.y), now = app.daynight?.now?.() ?? Date.now(), st = sunState(now), elev = elevationAt(lat, lon, st);
+      frame.night = nightness(elev);
+      if (!L) { stats.mode = why ? "sprites" : "off"; ready = null; drawSquare(ctx, cam, f, false); return; }
+      frame.on = true; frame.cam = cam; frame.dpr = f.dpr; frame.w = cam.w; frame.h = cam.h;
+      L.begin(cam, { w: cam.w, h: cam.h, dpr: Math.min(f.dpr, 2), sun: [elev, azimuthAt(lat, lon, st)], night: frame.night, tall: 300 / 200, noShadow: cam.scale < 6 });
+      stats.mode = "models";
+      drawSquare(ctx, cam, f, true);
+    },
+  });
+  /** The square in view at street zoom: the shared sim's vehicles and the scene's modelled landmarks. */
+  function drawSquare(ctx, cam, f, gl) {
+    if (!S?.on || Rpx(cam) < S.SIM_RPX) { ready = null; return; }
+    const v = cam.view(), sc = S.inView(v);
+    if (!sc) { ready = null; return; }
+    usedAt = performance.now(); scheduleFree();
+    const vehOk = gl ? VEH.every((k) => L.need(`veh_${k.id}`, 3)) : !!(why && needAtlas());
+    ready = vehOk ? sc : null;
+    const A = sc.art.aff, k = unitsPerM(A), pxPerM = k * cam.scale;
+    // landmarks: unturned at their x, y (the role-play's rule), life size, lit at night where the real one is; map
+    // fabric (no declutter claim, drawn with Effects off too)
+    for (const o of sitesOf(sc) || []) {
+      const mx = A[0] * o.x + A[1] * o.y + A[4], my = A[2] * o.x + A[3] * o.y + A[5], r = (gl ? L.radius(o.name) : 300) * k;
+      if (mx + r < v.x0 || mx - r > v.x1 || my + r < v.y0 || my - r > v.y1 + 300 * k) continue;
+      if (gl) {
+        const rad = L.radius(o.name), px = 2 * rad * pxPerM, want = px > 90 ? 1 : px > 40 ? 2 : 3, lit = frame.night > 0.05 && !!L.info(o.name)?.night;
         let got = false;
-        for (let l = lv; l <= 3 && !got; l++) if (L.need([o.name], l)) got = L.put(`${o.name}@${l}`, o.x, o.y, -Math.PI / 2, 1, null, 0);
-        if (!got && L.need([o.name], 0)) got = L.put(o.name, o.x, o.y, -Math.PI / 2, 1, null, 0); // (a model with one level: its pack)
+        for (let l = want; l <= 3 && !got; l++) if (L.need(o.name, l)) got = L.put(o.name, l, mx, my, 0, k, null, lit);
+        if (!got && L.need(o.name, 0)) got = L.put(o.name, 0, mx, my, 0, k, null, lit);
         if (got) stats.sites++;
+      } else if (atlas) {
+        const c = cellOf(o.name, 0, 0, null);
+        if (c) { stamp(ctx, c.c, mx, my, k / c.ppm); stats.sites++; }
       }
-      const sim = !f.still ? S.simFor(sc) : null;
-      if (!f.still) cap.drew();
-      if (sim && !sim.advance(Date.now() / 1000, 4)) shown = 1; // (catching up in 4 ms slices)
-      else if (sim) {
-        const keep = S.keepAt(Rpx(cam)), P = f.PRIORITY?.moving ?? 30;
-        for (const a of sim.agents) {
-          if (a.alpha <= 0.02 || hash01(a.id % 1e5, 3) > keep) continue;
-          const x = A[0] * a.x + A[1] * a.y + A[4], y = A[2] * a.x + A[3] * a.y + A[5];
-          if (x < v.x0 || x > v.x1 || y < v.y0 || y > v.y1) continue;
-          const fade = a.alpha * S.edgeFade(sc, x, y);
-          if (fade <= 0.02) continue;
-          const len = LEN[a.kind] ?? 4.5, m = symbolScale(len, pxPerM, 4.5, 3), hl = (len * m * k) / 2;
-          if (f.claim && !f.claim(x - hl, y - hl, x + hl, y + hl, P)) continue;
-          const sc3 = m * (fade < 1 ? fade * fade * (3 - 2 * fade) : 1); // (in and out by scale, as the role-play)
-          const paint = agentPaint(a.kind, a.id);
-          if (gl) { if (!L.put(`${VEH_ASSET[a.kind]}@${LEVEL}`, a.x, a.y, a.h, sc3, paint)) continue; }
-          else {
-            const e = atlas.index.vehicles[VEH_ASSET[a.kind]];
-            if (!e) continue;
-            const hk = ((Math.round((a.h / TAU) * atlas.index.headings) % atlas.index.headings) + atlas.index.headings) % atlas.index.headings;
-            stamp(ctx, e.cells[Math.max(0, e.paints.indexOf(paint[0])) * atlas.index.headings + hk], x, y, (k * sc3) / e.pxPerM);
-          }
-          const c = Math.cos(a.h), s = Math.sin(a.h), dx = A[0] * c + A[1] * s, dy = A[2] * c + A[3] * s, d = Math.hypot(dx, dy);
-          lamps.push(x, y, dx / d, dy / d, hl * (sc3 / m), VEH[a.kind].cls === "bike" ? 0 : 1);
-          shown++;
-        }
-      }
-      if (!gl) return;
+    }
+    if (!ready || f.still) return;
+    const sim = S.simFor(sc);
+    cap?.drew();
+    if (!sim) return;
+    if (!sim.advance(Date.now() / 1000, 4)) { shown = 1; return; } // (catching up in 4 ms slices)
+    const keep = S.keepAt(Rpx(cam)), P = f.PRIORITY?.moving ?? 30;
+    for (const a of sim.agents) {
+      if (a.alpha <= 0.02 || hash01(a.id % 1e5, 3) > keep) continue;
+      const x = A[0] * a.x + A[1] * a.y + A[4], y = A[2] * a.x + A[3] * a.y + A[5];
+      if (x < v.x0 || x > v.x1 || y < v.y0 || y > v.y1) continue;
+      const fade = a.alpha * S.edgeFade(sc, x, y);
+      if (fade <= 0.02) continue;
+      const len = SIM_LEN[a.kind] ?? 4.5, m = symbolScale(len, pxPerM, 9, 12), hl = (len * m * k) / 2;
+      if (f.claim && !f.claim(x - hl, y - hl, x + hl, y + hl, P)) continue;
+      const sc3 = m * (fade < 1 ? fade * fade * (3 - 2 * fade) : 1); // (in and out by scale, as the role-play)
+      const c = Math.cos(a.h), s = Math.sin(a.h), dx = A[0] * c + A[1] * s, dy = A[2] * c + A[3] * s, d = Math.hypot(dx, dy);
+      const asset = `veh_${VEH[a.kind].id}`, paint = agentPaint(a.kind, a.id);
+      if (gl) L.put(asset, 3, x, y, yawOf(dx / d, dy / d), k * sc3, paint);
+      else { const cl = cellOf(asset, dx, dy, paint[0]); if (!cl) continue; stamp(ctx, cl.c, x, y, (k * sc3) / cl.ppm); }
+      lamps.push(x, y, dx / d, dy / d, hl * (sc3 / m), VEH[a.kind].cls === "bike" ? 0 : 1);
+      shown++;
+    }
+  }
+
+  M.register({
+    id: "twofive", z: 95, belowLabels: true,
+    active: () => shown > 0 && !M.idle && (cap ? cap.due() : true),
+    draw(ctx) {
+      if (!frame.on || !L) return;
       const r = L.end();
       Object.assign(stats, r);
+      if (!r.drawn) return;
       const t0 = performance.now();
       ctx.save();
       ctx.setTransform(1, 0, 0, 1, 0, 0); // (the label clip set in the world transform stays)
       ctx.drawImage(L.canvas, 0, 0, ctx.canvas.width, ctx.canvas.height);
       ctx.restore();
       stats.blitMs = performance.now() - t0;
-      // a device too slow for the models: the sprites for the rest of the visit
+      // a device too slow for the models: the baked sprites for the rest of the visit
       times.push(r.ms + stats.blitMs); if (times.length > SLOW_N) times.shift();
       if (times.length === SLOW_N && !force && [...times].sort((p, q) => p - q)[SLOW_N >> 1] > SLOW_MS) { why = "slow"; release(); }
     },
   });
 
-  // head- and tail-lamps above the night shade (z 90), from the vehicles the layer drew this frame
+  // head- and tail-lamps of the shared-sim vehicles, above the night shade
   const glow = new Map();
   const glowOf = (col) => {
     let c = glow.get(col);
@@ -179,12 +232,12 @@ export function install(app) {
     return c;
   };
   M.register({
-    id: "twofive-lights", z: 91, belowLabels: true,
+    id: "twofive-lights", z: 96, belowLabels: true,
     active: () => false, // (drawn on the frames the layer asks for)
     draw(ctx, cam) {
-      const n = stats.night || 0;
+      const n = frame.night;
       stats.lamps = 0;
-      if (n < 0.05 || !lamps.length || !owns(ready)) return;
+      if (n < 0.05 || !lamps.length) return;
       const head = glowOf("#fff1c8"), tail = glowOf("#ff3b2f"), s = cam.scale;
       ctx.globalCompositeOperation = "lighter";
       for (let i = 0; i < lamps.length; i += 6) {
@@ -206,7 +259,7 @@ export function install(app) {
   let street = null, opening = false, over = 0, overT = 0;
   const cam0 = app.cam;
   function overzoom(sx, sy, f) {
-    if (street || opening || why || !L || !ready || f <= 1.0001 || cam0.scale < cam0.maxScale * 0.98) return;
+    if (street || opening || why || !L || !ready || !S || f <= 1.0001 || cam0.scale < cam0.maxScale * 0.98) return;
     const tn = performance.now();
     if (tn - overT > OVER_MS) over = 0;
     overT = tn; over += Math.log(f);

@@ -1,21 +1,22 @@
 // Build-time sprite baking for the 2.5D layer's fallback (tools/twofive_bake.py drives it in headless Chromium; nothing
 // imports it at run time). The sprites are rendered FROM THE SAME MODELS the layer draws (the kit's LOD files, the
 // layer's own plan-oblique projection and a fixed sun), so a device that cannot run the 3D layer sees the same things
-// flat: every shared-sim vehicle kind at HEADINGS headings in each of its body paints, and every scene landmark model
-// (unturned). → {png (data URL), index} with index = {version, rules, headings, vehicles: {asset: {paints: [hex…],
-// pxPerM, cells: [[x, y, w, h, ax, ay] per paint × heading]}}, landmarks: {asset: {pxPerM, cell: [x, y, w, h, ax, ay]}}}
-// (ax, ay: the model origin on the ground inside the cell, px).
+// flat: every model a map figure can be (models.js), the shared-sim vehicle kinds in each of their body paints, and every
+// scene landmark model (unturned). → {png (data URL), index} with index = {version 2, rules, sun, models: {asset:
+// {headings, paints [hex | null], pxPerM, size, cells: [[x, y, w, h, ax, ay] per paint × heading]}}} (ax, ay: the
+// model origin on the ground inside the cell, px).
 import {
   WebGLRenderer, Scene, Camera, DirectionalLight, HemisphereLight, Mesh, PlaneGeometry, ShadowMaterial, PCFShadowMap,
   InstancedMesh, InstancedBufferAttribute, Matrix4, Quaternion, Vector3,
 } from "../../vendor/three/three.module.js";
-import { manifest, lodTable, needLevel, levelDone, getAsset, levelsOf, loadPack, packOf } from "../game/assets.js";
+import { manifest, lodTable, needLevel, levelDone, getAsset, levelsOf, loadPack, packOf, kitInfo } from "../game/assets.js";
+import { MODELS } from "./models.js";
 import { obliqueMatrix, screenOf, sunDir } from "./proj.js";
 import { VEH, agentPaint } from "../street/mix.js";
 
 export const HEADINGS = 16;
 const SUN = [48, 150]; // elevation, azimuth (°): a late-morning sun from the south-south-east, shadows to the north-west
-const VEH_PX_M = 3, LM_PX_M = 0.6, PAD = 2, ATLAS_W = 2048; // device px per metre baked
+const VEH_PX_M = 3, FIG_PX_M = 6, BOAT_PX_M = 2, H_PX_M = 1.2, LM_PX_M = 0.6, PAD = 2, ATLAS_W = 2048; // device px per metre baked
 const UP = new Vector3(0, 1, 0);
 
 /** The distinct body paints a kind can wear (street/mix.js agentPaint over the ids' cycle). */
@@ -25,13 +26,26 @@ export function paintsOf(kind) {
   return out;
 }
 
-export async function bake({ landmarks = [], level = 3, lmLevel = 2 } = {}) {
+/** The models a map figure can be (models.js: every sheet; the shared-sim vehicle kinds) and the scene landmark models:
+ *  [{name, headings, paints, pxPerM}]. */
+export function bakeList(landmarks = []) {
+  const out = new Map();
+  const add = (name, o) => { if (!out.has(name)) out.set(name, { name, ...o }); };
+  VEH.forEach((k, kind) => add(`veh_${k.id}`, { headings: HEADINGS, paints: paintsOf(kind), pxPerM: VEH_PX_M }));
+  for (const kinds of Object.values(MODELS)) for (const m of Object.values(kinds)) for (const name of [m.asset].flat()) {
+    if (m.unit === "h") add(name, { headings: 1, paints: [m.paints?.[0] ?? null], pxPerM: H_PX_M });
+    else add(name, { headings: HEADINGS, paints: [m.paints?.[0] ?? null], pxPerM: m.unit === "len" ? BOAT_PX_M : m.unit === "moto" ? VEH_PX_M : FIG_PX_M });
+  }
+  for (const name of landmarks) add(name, { headings: 1, paints: [null], pxPerM: LM_PX_M, landmark: true });
+  return [...out.values()];
+}
+
+export async function bake({ landmarks = [] } = {}) {
   await manifest(); await lodTable();
-  const vNames = VEH.map((k) => `veh_${k.id}`);
-  for (const n of vNames) needLevel(n, level);
-  const lmLv = (n) => (levelsOf(n).includes(lmLevel) ? lmLevel : 0); // (a model with one level: its pack)
-  for (const n of landmarks) needLevel(n, lmLv(n));
-  await Promise.all([...vNames.map((n) => levelDone(n, level)), ...landmarks.map((n) => (lmLv(n) ? levelDone(n, lmLevel) : loadPack(packOf(n))))]);
+  const list = bakeList(landmarks);
+  const lvOf = (n) => Math.max(...levelsOf(n)); // (the coarsest level: what the map draws; 0 = the pack itself)
+  for (const o of list) needLevel(o.name, lvOf(o.name));
+  await Promise.all(list.map((o) => (lvOf(o.name) ? levelDone(o.name, lvOf(o.name)) : loadPack(packOf(o.name)))));
   const canvas = document.createElement("canvas");
   const R = new WebGLRenderer({ canvas, alpha: true, antialias: true, preserveDrawingBuffer: true });
   R.setClearColor(0, 0); R.shadowMap.enabled = true; R.shadowMap.type = PCFShadowMap; R.setPixelRatio(1);
@@ -42,7 +56,7 @@ export async function bake({ landmarks = [], level = 3, lmLevel = 2 } = {}) {
   const catcher = new Mesh(new PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new ShadowMaterial({ color: 0x1d2433, opacity: 0.3, depthWrite: false }));
   catcher.receiveShadow = true; scene.add(catcher);
   const A = [1, 0, 0, -1, 0, 0]; // map = metres, north up
-  const jobs = []; // {name, w, h, ax, ay, draw(mesh setup), key}
+  const jobs = [];
   const box = (geo, s, yaw) => { // the screen box of the model turned by yaw, at s px per metre, origin at 0
     const p = geo.attributes.position, q = new Quaternion().setFromAxisAngle(UP, yaw), v = new Vector3();
     let x0 = 0, x1 = 0, y0 = 0, y1 = 0;
@@ -54,23 +68,19 @@ export async function bake({ landmarks = [], level = 3, lmLevel = 2 } = {}) {
     const sh = (geo.boundingBox.max.y || 2) * s * 0.9; // (room for the shadow to the north-west)
     return [x0 - sh - PAD, y0 - sh - PAD, x1 + PAD + 1, y1 + PAD + 1];
   };
-  const index = { version: 1, headings: HEADINGS, sun: SUN, rules: "Rendered by tools/twofive_bake.py from the role-play's kit models (lod.json level " + level + " for vehicles, " + lmLevel + " for landmarks) with the 2.5D layer's plan-oblique projection (ext/twofive/proj.js) and a fixed late-morning sun; one cell per body paint × heading (heading k = k × 360°/" + HEADINGS + " from east, counter-clockwise) for each shared-sim vehicle kind, one per landmark model (unturned).", vehicles: {}, landmarks: {} };
-  VEH.forEach((k, kind) => {
-    const name = `veh_${k.id}`, a = getAsset(`${name}@${level}`);
-    if (!a) return;
-    const paints = paintsOf(kind), e = (index.vehicles[name] = { paints, pxPerM: VEH_PX_M, cells: [] });
-    paints.forEach((paint, pi) => {
-      for (let hk = 0; hk < HEADINGS; hk++) {
-        const h = (hk * 2 * Math.PI) / HEADINGS, b = box(a.geometry, VEH_PX_M, h + Math.PI / 2);
-        jobs.push({ a, h, paint: [paint, agentPaint(kind, pi)[1]], s: VEH_PX_M, b, out: (c) => { e.cells[pi * HEADINGS + hk] = c; } });
+  const index = { version: 2, sun: SUN, rules: "Rendered by tools/twofive_bake.py from the role-play's kit models (each at its coarsest lod.json level, as the map draws them) with the 2.5D layer's plan-oblique projection (ext/twofive/proj.js) and a fixed late-morning sun; per model `headings` cells (heading k = k × 360°/headings from east, counter-clockwise; one = unturned) for each body paint (null = the model's own colours).", models: {} };
+  for (const o of list) {
+    const lv = lvOf(o.name), a = getAsset(lv ? `${o.name}@${lv}` : o.name);
+    if (!a) continue;
+    const e = (index.models[o.name] = { headings: o.headings, paints: o.paints, pxPerM: o.pxPerM, size: kitInfo(o.name)?.size || null, cells: [] });
+    const kind = VEH.findIndex((k) => `veh_${k.id}` === o.name);
+    o.paints.forEach((paint, pi) => {
+      for (let hk = 0; hk < o.headings; hk++) {
+        const h = o.headings === 1 ? -Math.PI / 2 : (hk * 2 * Math.PI) / o.headings, b = box(a.geometry, o.pxPerM, h + Math.PI / 2);
+        const pp = paint ? [paint, kind >= 0 ? agentPaint(kind, pi)[1] : "#5b3a24"] : null;
+        jobs.push({ a, h, paint: pp, s: o.pxPerM, b, out: (c) => { e.cells[pi * o.headings + hk] = c; } });
       }
     });
-  });
-  for (const name of landmarks) {
-    const a = getAsset(lmLv(name) ? `${name}@${lmLevel}` : name);
-    if (!a) continue;
-    const b = box(a.geometry, LM_PX_M, 0);
-    jobs.push({ a, h: -Math.PI / 2, paint: null, s: LM_PX_M, b, out: (c) => { index.landmarks[name] = { pxPerM: LM_PX_M, cell: c }; } });
   }
   // shelf packing, tallest first
   const order = jobs.map((j, i) => i).sort((p, q) => (jobs[q].b[3] - jobs[q].b[1]) - (jobs[p].b[3] - jobs[p].b[1]));
@@ -89,7 +99,7 @@ export async function bake({ landmarks = [], level = 3, lmLevel = 2 } = {}) {
     const mesh = new InstancedMesh(j.a.geometry, j.a.material, 1);
     const pa = new InstancedBufferAttribute(new Float32Array(3), 3), pb = new InstancedBufferAttribute(new Float32Array(3), 3);
     const rgb = (hx) => [1, 3, 5].map((o) => parseInt(hx.slice(o, o + 2), 16) / 255);
-    if (j.paint) { pa.set(rgb(j.paint[0])); pb.set(rgb(j.paint[1])); }
+    if (j.paint) { pa.set(rgb(j.paint[0])); pb.set(rgb(j.paint[1])); } else { pa.set([1, 1, 1]); pb.set([1, 1, 1]); }
     j.a.geometry.setAttribute("paintA", pa); j.a.geometry.setAttribute("paintB", pb);
     tq.setFromAxisAngle(UP, j.h + Math.PI / 2); tm.compose(new Vector3(0, 0, 0), tq, new Vector3(1, 1, 1));
     mesh.setMatrixAt(0, tm); mesh.castShadow = true; mesh.frustumCulled = false; scene.add(mesh);

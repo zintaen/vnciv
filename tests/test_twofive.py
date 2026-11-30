@@ -15,22 +15,25 @@ class TwoFive(unittest.TestCase):
         r = subprocess.run(["node", str(WEB / "js/ext/twofive/proj.test.mjs")], capture_output=True, text=True)
         self.assertEqual(r.returncode, 0, r.stderr or r.stdout)
 
+    def test_models(self):
+        r = subprocess.run(["node", str(WEB / "js/ext/twofive/models.test.mjs")], capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stderr or r.stdout)
+
     def test_sprites_cover_the_models(self):
         idx = json.loads((WEB / "assets/twofive/sprites.json").read_text())
+        w, h = idx["size"]
         kinds = re.findall(r'\{ id: "([a-z]+)"', (WEB / "js/ext/street/mix.js").read_text().split("export const VEH = [", 1)[1].split("];", 1)[0])
         self.assertEqual(len(kinds), 18)
-        w, h = idx["size"]
-        for k in kinds:
-            e = idx["vehicles"].get(f"veh_{k}")
-            self.assertIsNotNone(e, k)
-            self.assertEqual(len(e["cells"]), len(e["paints"]) * idx["headings"], k)
-            for c in e["cells"]:
-                self.assertTrue(c[0] >= 0 and c[1] >= 0 and c[0] + c[2] <= w and c[1] + c[3] <= h, (k, c))
+        mapped = set(re.findall(r'"((?:veh|walker|boat|cable|horse)_[a-z0-9_]+|buffalo|egret|duck)"', (WEB / "js/ext/twofive/models.js").read_text()))
         kit = json.loads((WEB / "assets/game/kit.json").read_text())
         scene_models = {n for ps in kit["scenes"].values() for p in ps if p.startswith("lma-") for n in kit["packs"][p]["assets"]}
-        self.assertTrue(scene_models)
-        self.assertEqual(scene_models - set(idx["landmarks"]), set(), "rerun tools/twofive_bake.py")
-        self.assertLess((WEB / "assets/twofive/sprites.webp").stat().st_size, 300 * 1024)
+        for name in {f"veh_{k}" for k in kinds} | mapped | scene_models:
+            e = idx["models"].get(name)
+            self.assertIsNotNone(e, f"{name}: rerun tools/twofive_bake.py")
+            self.assertEqual(len(e["cells"]), len(e["paints"]) * e["headings"], name)
+            for c in e["cells"]:
+                self.assertTrue(c[0] >= 0 and c[1] >= 0 and c[0] + c[2] <= w and c[1] + c[3] <= h, (name, c))
+        self.assertLess((WEB / "assets/twofive/sprites.webp").stat().st_size, 450 * 1024)
 
 
 if __name__ == "__main__":

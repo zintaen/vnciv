@@ -28,7 +28,9 @@ def main():
     class Quiet(http.server.SimpleHTTPRequestHandler):
         def log_message(self, *a):
             pass
-    srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=str(WEB)))
+    class Srv(http.server.ThreadingHTTPServer):
+        request_queue_size = 256  # (the bake asks for every LOD file at once)
+    srv = Srv(("127.0.0.1", 0), functools.partial(Quiet, directory=str(WEB)))
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     base = f"http://127.0.0.1:{srv.server_address[1]}/"
     with sync_playwright() as p:
@@ -43,12 +45,12 @@ def main():
     OUT.mkdir(parents=True, exist_ok=True)
     im.save(OUT / "sprites.webp", "WEBP", quality=88, method=6, exact=False)
     idx = r["index"] | {"size": r["size"], "file": "sprites.webp"}
-    for n, e in idx["landmarks"].items():  # (kit.json places have no landmarks.json row: their spot comes along)
+    for n, e in idx["models"].items():  # (kit.json places have no landmarks.json row: their spot comes along)
         if kit["assets"][n].get("place"):
             pl = kit["assets"][n]["place"]
             e["place"] = {"scene": pl["scene"], "x": pl["x"], "y": pl["y"]}
     (OUT / "sprites.json").write_text(json.dumps(idx, separators=(",", ":"), ensure_ascii=False))
-    print(f"{len(idx['vehicles'])} vehicle kinds, {len(idx['landmarks'])} landmarks, atlas {r['size']}, "
+    print(f"{len(idx['models'])} models, atlas {r['size']}, "
           f"{(OUT / 'sprites.webp').stat().st_size // 1024} kB webp, {(OUT / 'sprites.json').stat().st_size // 1024} kB json")
 
 

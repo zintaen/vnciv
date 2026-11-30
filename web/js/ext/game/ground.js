@@ -36,17 +36,19 @@ export function landUse(cls, G, extra = 0) {
  * each row normalised (a class with no row: none). Pure; node-tested.
  */
 export function classWeights(doc, region) {
-  const keys = doc.layers.map((l) => l.key), soil = doc.soils?.[region] || doc.soils?.default || "soil", W = new Float32Array(16 * NL);
+  const keys = doc.layers.map((l) => l.key), soil = doc.soils?.[region] || doc.soils?.default || "soil", W = new Float32Array(16 * NL), canopy = new Float32Array(16);
+  const over = doc.regions?.[region]?.classes || {};
   for (let c = 0; c < 16; c++) {
-    const row = doc.classes?.[c];
+    const row = over[c] || doc.classes?.[c];
+    canopy[c] = row?.canopy ?? (FOREST.has(c) ? 1 : 0); // (how much of the class reads as a tree canopy from afar: ground.js forest)
     if (!row || typeof row !== "object") continue;
     let s = 0;
-    for (const [k, w] of Object.entries(row)) { const i = keys.indexOf(k === "soil" ? soil : k); if (i >= 0 && i < NL) { W[c * NL + i] += w; s += w; } }
+    for (const [k, w] of Object.entries(row)) { if (k === "canopy") continue; const i = keys.indexOf(k === "soil" ? soil : k); if (i >= 0 && i < NL) { W[c * NL + i] += w; s += w; } }
     if (s > 0) for (let i = 0; i < NL; i++) W[c * NL + i] /= s;
   }
+  W.canopy = canopy;
   return W;
 }
-
 /**
  * Per vertex of a (G+1)² grid (+ `extra` zero vertices): lu = rice, field, forest, water shares; w0/w1 = the 8 layer
  * weights (the touching cells' rows of classWeights averaged); all Uint8 (normalised attributes). Pure; node-tested.
@@ -59,7 +61,8 @@ export function groundAttrs(cls, G, extra, W, water = [1, 9]) {
     for (let cj = j - 1; cj <= j; cj++) for (let ci = i - 1; ci <= i; ci++) {
       if (ci < 0 || cj < 0 || ci >= G || cj >= G) continue;
       const c = cls[cj * G + ci]; n++;
-      if (RICE.has(c)) r++; else if (FIELD.has(c)) f++; else if (FOREST.has(c)) w++;
+      if (RICE.has(c)) r++; else if (FIELD.has(c)) f++;
+      w += W.canopy ? W.canopy[c] ?? 0 : FOREST.has(c) ? 1 : 0;
       if (WAT.has(c)) q++;
       if (c < 16) for (let k = 0; k < NL; k++) acc[k] += W[c * NL + k];
     }
@@ -158,7 +161,7 @@ vec3 paint(vec3 base) {
   vec2 blk = floor(p / 190.0); float a = gh(blk) * 1.57; mat2 R = mat2(cos(a), -sin(a), sin(a), cos(a)); vec2 q = R * p;
   // flat fields: plots in blocks (each block turned its own way), bunds between them, a canal along each block's edge
   vec2 sz = vec2(24.0 + 10.0 * gh(blk + 3.0), 15.0 + 6.0 * gh(blk + 7.0)), cell = floor(q / sz), f = fract(q / sz) * sz;
-  float h = gh(cell + blk * 17.0), bund = 1.0 - smoothstep(0.35, 0.9, min(min(f.x, sz.x - f.x), min(f.y, sz.y - f.y)));
+  float h = gh(cell + blk * 17.0), bund = 1.0 - smoothstep(0.12, 0.45, min(min(f.x, sz.x - f.x), min(f.y, sz.y - f.y))); // (bunds ~0.4 m: thin)
   vec2 e = abs(fract(p / 190.0) - 0.5) * 190.0; float canal = smoothstep(93.0, 94.2, max(e.x, e.y));
   // slopes: contour terraces (bands of ~1.6 m height), segments along each band
   float band = vWP.y / 1.6, bf = fract(band) , seg = gh(vec2(floor(band), floor(dot(p, vec2(0.7, 0.7)) / 30.0)));
@@ -166,17 +169,33 @@ vec3 paint(vec3 base) {
   h = mix(h, seg, terr); bund = mix(bund, tb, terr); canal *= 1.0 - terr;
   vec3 water = vec3(0.55, 0.68, 0.72), bundC = vec3(0.36, 0.45, 0.22);
   float flood = uMirror * step(0.35, h), cut = uStubble * step(0.5, h);
-  vec3 riceB = base * (0.82 + 0.36 * h), rice = riceB;
+  vec3 riceB = base * (0.9 + 0.18 * h); // (plot to plot: a gentle shift, one field)
+  // a standing crop: rows along the plot's own axis, and the wind's sheen running over it (brighter where the
+  // panicles bend towards the sun), fading out where they would alias
+  float rows = gn(vec2(q.x * 0.06, q.y * 1.6)) - 0.5, sheen = smoothstep(0.5, 0.9, gn(p / 16.0 + vec2(uTime * 0.7, uTime * 0.25)));
+  riceB *= 1.0 + (0.07 * rows + 0.13 * sheen) * far * (1.0 - uMirror);
+  vec3 rice = riceB;
   rice = mix(rice, water * (0.9 + 0.2 * h), flood);                          // flooded plots mirror the sky
   rice = mix(rice, vec3(0.62, 0.52, 0.34) * (0.85 + 0.3 * h), cut);     // cut plots: straw and mud
-  float bw = 0.3 + 0.55 * max(uMirror, uStubble); // (a standing crop hides its bunds: only a line of darker green shows)
+  float bw = 0.18 + 0.5 * max(uMirror, uStubble); // (a standing crop hides its bunds: only a line of darker green shows)
   rice = mix(mix(rice, bundC, bund * bw), water * 0.8, canal);
   vec3 field = base * (0.78 + 0.44 * gh(cell * 1.3 + 5.0));
   field = mix(field, field * (0.72 + 0.28 * step(0.5, fract(vWP.y / 0.9))), terr);             // rows along the contours
   field = mix(field, bundC, bund * 0.5);
-  vec3 forest = base * (0.62 + 0.55 * gn(p / 7.0) * 0.6 + 0.35 * gn(p / 23.0) * 0.6);
+  // forest: a canopy of crowns (~6 m) with darker gaps between them, lit by its own relief (the crowns' normals)
+  float cr0 = gn(p / 6.0) * 0.65 + gn(p / 2.6) * 0.35, crx = gn((p + vec2(1.2, 0.0)) / 6.0) * 0.65 + gn((p + vec2(1.2, 0.0)) / 2.6) * 0.35, crz = gn((p + vec2(0.0, 1.2)) / 6.0) * 0.65 + gn((p + vec2(0.0, 1.2)) / 2.6) * 0.35;
+  vec3 forest = base * (0.55 + 0.75 * smoothstep(0.25, 0.75, cr0)) * (0.85 + 0.3 * gn(p / 23.0));
+  vec3 crownN = normalize(vec3(-(crx - cr0) * 6.0, 1.0, -(crz - cr0) * 6.0));
+  // terraces on slopes: each band's lower part is its riser (steep, earth), the rest its tread (level, the crop)
+  vec2 sd = length(vWN.xz) > 1e-3 ? normalize(vWN.xz) : vec2(0.0);
+  float riser = (1.0 - smoothstep(0.0, 0.22, bf)) * terr;
+  vec3 stepN = normalize(mix(vec3(0.0, 1.0, 0.0), vec3(sd.x * 1.6, 0.35, sd.y * 1.6), riser));
   vec3 c = base * (1.0 - vLu.x - vLu.y - vLu.z) + rice * vLu.x + field * vLu.y + forest * vLu.z;
   vec3 col = mix(base, c, far);
+  // relief in the lighting (both looks): the crowns of a forest, the risers and treads of a terrace
+  gN = normalize(mix(gN, mix(gN, crownN, 0.85), vLu.z * far));
+  gN = normalize(mix(gN, stepN, (vLu.x + vLu.y) * terr * far));
+  col *= 1.0 - 0.18 * riser * (vLu.x + vLu.y) * far; // (a riser's bare earth, a shade darker than the crop above it)
   // water: the class's (rivers, ponds) + flooded paddies + canals, near the camera (the far paint stands for it)
   float wet = clamp(vLu.w + vLu.x * max(flood, canal), 0.0, 1.0);
   if (near > 0.0) {
@@ -234,7 +253,7 @@ export function groundMaterial(m) {
     s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\n" + FR)
       .replace("#include <color_fragment>", "#include <color_fragment>\ndiffuseColor.rgb = paint(diffuseColor.rgb);")
       .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\nroughnessFactor = gR;")
-      .replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\n#ifdef STANDARD\nnormal = normalize((viewMatrix * vec4(gN, 0.0)).xyz);\n#endif")
+      .replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\nnormal = normalize((viewMatrix * vec4(gN, 0.0)).xyz);")
       .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\ntotalEmissiveRadiance += gE;");
   };
   m.customProgramCacheKey = () => "ground2";

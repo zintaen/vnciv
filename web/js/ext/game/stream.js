@@ -307,6 +307,7 @@ export function createStream(world, o) {
     if (how === "walk" && !coverP && !dead) coverP = import("./cover.js").then((Cm) => { if (!dead) { cover = Cm.createCover(W, api, { phone, half: () => half, kick: () => o.kick?.() }); cover.setStage(stageNow); cover.update(...F.toL((mx - frame.x) * M, (frame.y - my) * M)); } }).catch((e) => console.warn("game: cover", e));
     if (cover) { if (how === "walk") cover.update(...F.toL((mx - frame.x) * M, (frame.y - my) * M)); cover.root.visible = how === "walk"; }
     const dt = Math.min(0.1, tn - (lastTn ?? tn)); lastTn = tn; GROUND.uTime.value = tn % 600; // (ground.js: the water's ripples)
+    air(mx, my, how, dt);
     if (LD) { for (const v of tiles.values()) if (v.movers.length && v.died == null && v.g.visible) LD.move(v, dt); LD.sea(mx, my, tn, how); }
     stats.tiles = tiles.size;
     if (tn - siteT > 0.5) { siteT = tn; sitesTick(mx, my, tn); }
@@ -316,6 +317,22 @@ export function createStream(world, o) {
       m.opacity = f; m.transparent = f < 1; m.depthWrite = f > 0.5; s.obj.visible = f > 0;
       if (s.died != null && tn - s.died > FADE) { dropMesh(s.obj); s.obj = null; s.died = null; s.z = 0; }
     }
+  }
+  // real3: the country's air. Out on the country layer (past the scene square, walking) the haze thins and the view
+  // reaches the far ranges (the z7/z5 rings: mountain silhouettes); back in a city, the city's haze. Eased, no pop.
+  // AIR[desk|phone] = [fog near, fog far] m; the camera's far plane follows the fog's far.
+  const AIR = { desk: [450, 9000], phone: [160, 2200] };
+  let air0 = null, airW = null;
+  function air(mx, my, how, dt) {
+    const sc = W?.scene, cam = W?.camera;
+    if (!sc?.fog || !cam) return;
+    if (airW !== W) { airW = W; air0 = { near: sc.fog.near, far: sc.fog.far, cfar: cam.far }; }
+    const [x, y] = F.toL((mx - frame.x) * M, (frame.y - my) * M), out = how === "walk" && Math.max(Math.abs(x), Math.abs(y)) > half + 300;
+    const [n1, f1] = out ? AIR[phone ? "phone" : "desk"] : [air0.near, air0.far], k = Math.min(1, dt * 0.8);
+    if (Math.abs(sc.fog.far - f1) < 1 && Math.abs(sc.fog.near - n1) < 1) return;
+    sc.fog.near += (n1 - sc.fog.near) * k; sc.fog.far += (f1 - sc.fog.far) * k;
+    const cf = Math.max(air0.cfar, sc.fog.far + 150);
+    if (Math.abs(cam.far - cf) > 20) { cam.far = cf; cam.updateProjectionMatrix(); }
   }
   let lastTn = null, gdoc = null, gtex = null, cover = null, coverP = null, stageNow = null;
   /** The vehmix region at map units (mx, my) (ground.js: the soils'; cover.js: the northern terraces). */

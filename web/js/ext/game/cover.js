@@ -11,6 +11,9 @@ import { countryRules, loadCatalog, loadDomain, visualOf } from "../../core/enti
 import { getAsset, levelsOf, loadPack, needLevel } from "./assets.js";
 import { GROUND } from "./ground.js";
 
+/** Around the player: no plants within `clear` m, heights scaled from `low` at r0 to full at r1 (cover.test.mjs: within
+ * 6 m no plant taller than 0.6 × a 1.6 m eye). */
+export const EYE = { clear: 1.5, low: 0.4, r0: 3, r1: 10 };
 /** A stable draw 0..1 of an integer cell and a salt. */
 export const h2 = (i, j, s = 0) => {
   let h = Math.imul(i ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul(j + 0x7f4a7c15, 0xc2b2ae35) ^ Math.imul(s + 0x165667b1, 0x27d4eb2f);
@@ -49,7 +52,10 @@ export function planCover(rules, probe, px, py, { phone = false, stage = "grow",
         const z = fit(x, y); if (z == null) continue;
         // a plot of ~24 × 16 m shares one pick (a cut plot next to a standing one, as in a harvest)
         // (shorter towards the ring's edge: the field runs on into the ground's painted canopy, no wall of plants)
-        add(model(pickW(list, h2(Math.floor(x / 24), Math.floor(y / 16), 7))), x, y, z, 0, Math.max(0.3, Math.min(1, (R - Math.hypot(x - px, y - py)) / (0.3 * R))));
+        // and lower around the player (EYE: never a wall of blades in front of the eye; none within 1.5 m: a bund)
+        const r = Math.hypot(x - px, y - py);
+        if (r < EYE.clear) continue;
+        add(model(pickW(list, h2(Math.floor(x / 24), Math.floor(y / 16), 7))), x, y, z, 0, Math.max(0.3, Math.min(1, (R - r) / (0.3 * R), EYE.low + (1 - EYE.low) * Math.min(1, Math.max(0, (r - EYE.r0) / (EYE.r1 - EYE.r0))))));
       }
     } else {
       const c = k.cell_m || 1.5, d = k.density ?? 0.5;

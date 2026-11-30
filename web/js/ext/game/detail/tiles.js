@@ -195,7 +195,7 @@ export function plan(T, { hole: hole0 = null, clsAt = null, phone = false } = {}
       trees.push([x, y, c === 4 || c === 12 ? 2 : k % 3 === 0 ? 1 : 0]);
     }
     const L = LIFE[c];
-    if (L) for (let k = 0, n = Math.round(L[0] * (phone ? 0.5 : 1)); k < n; k++) { // (the regional life's slots: clear of everything by their radius)
+    if (L) for (let k = 0, n = Math.round(L[0] * (phone ? 0.25 : 1)); k < n; k++) { // (the regional life's slots: clear of everything by their radius)
       const r = L[1], x = x0 + r + h01(i, j, k * 2 + 77 + seed) * (100 - 2 * r), y = y0 + r + h01(j, i, k * 2 + 78 + seed) * (100 - 2 * r);
       if (Math.max(Math.abs(x), Math.abs(y)) > H - r - 30 || inBox(hole, x, y) || space.clear(x, y) < r + 3.5 || space.hit(x, y, r + 1) || space.rail(x, y) < r + 3 || [[0, 0], [r + 2, 0], [-r - 2, 0], [0, r + 2], [0, -r - 2]].some(([a, b]) => space.wet(x + a, y + b))) continue;
       life.push(x, y, c, k, r); // (flat: x, y, class, slot, radius per slot)

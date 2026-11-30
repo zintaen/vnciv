@@ -18,7 +18,7 @@ import { M_PER_UNIT as M } from "./country.js";
 export const RES = 8; // m: the blocked grid's cell
 export const BIT = { road: 1, water: 2, house: 4 };
 export const LIFE_R = { desk: 3000, phone: 900 }; // m around `near`: kit stands, regional houses and life (beyond: the plain layer; within the street tiles, detail/draw.js RANGE 1.2 / 0.6 km, theirs)
-export const BUDGET = { desk: 9000, phone: 1000 }; // kit instances a tile may add (stands; houses and life on top)
+export const BUDGET = { desk: 18000, phone: 1400 }; // (real3: denser forests and villages; the kit levels and impostors keep the far ones cheap) // kit instances a tile may add (stands; houses and life on top)
 const WATER_CLS = new Set([0, 1]);
 const PLACED = new Set(["flora", "building", "structure"]); // domains whose kinds without a landcover are placed by hand only
 
@@ -324,6 +324,11 @@ export function planTile(t, env, { ms = Date.now(), phone = false, near = null }
               const id = choose(kinds(env, "vehicle", L.prefixes, ctxAt(x, y, L.landcover)), hash(li, i, k, 31));
               const off = (hw / 2) * side_;
               if (id) put(id, x - uy * off, y + ux * off, { yaw: heading, cat: "road", r: 0.8, line: li, seg: i, f, dir: side_, off });
+              continue;
+            }
+            if (L.domain === "vessel") { // (real3: boats on a canal's water, along it, a little off its centre line)
+              const off = hw * 0.25 * side_, id = choose(kinds(env, "vessel", L.prefixes, ctxAt(x, y, L.landcover)), hash(li, i, k, 35));
+              if (id) put(id, x - uy * off, y + ux * off, { yaw: heading, cat: "water" });
               continue;
             }
             const off = (hw + (L.near === "canal" ? -1.5 : 3)) * side_, px = x - uy * off, py = y + ux * off;

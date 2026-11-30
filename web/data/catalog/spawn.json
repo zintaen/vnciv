@@ -860,8 +860,9 @@
     ],
     "layout": "scatter",
     "cover": 1,
-    "cap": 26,
-    "landcover": "forest"
+    "cap": 60,
+    "landcover": "forest",
+    "note": "real3: up to 60 per 100 m cell (the tile's kit budget, countrylife.js BUDGET, caps it); forest_* clusters stand for several trees each"
    },
    {
     "id": "plantation",
@@ -1017,7 +1018,8 @@
     "flora.crop.banana_plant"
    ],
    "landcover": "village",
-   "per_house": 0.6
+   "per_house": 1.6,
+   "note": "real3: about 1.6 trees or banana plants per house (illustrative): the villages' bamboo and fruit-tree clumps make the delta's horizon a continuous tree line"
   },
   "life": [
    {
@@ -1115,6 +1117,18 @@
      ],
      "p": 0.8
     }
+   },
+   {
+    "id": "canal_boats",
+    "near": "canal",
+    "domain": "vessel",
+    "prefixes": [
+     "vessel.passenger.xuong",
+     "vessel.fishing.ghe"
+    ],
+    "landcover": "river",
+    "per_km": 3,
+    "note": "real3, illustrative: xuồng and ghe moored or paddled along the canals (the catalog's regions keep them to the Mekong and the south-east); density not measured."
    },
    {
     "id": "yard",

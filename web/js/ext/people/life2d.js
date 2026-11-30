@@ -75,6 +75,7 @@ export function createLife2D(H) {
         const mood = moodOf(freshWeather(wxAt(doc, o.lon, o.lat, ms)));
         o.sc = sceneAt(o.plan, ms, { day: T.day, mood });
         o.ctx = { day: T.day, mood, month: T.day?.m, h: T.day?.h }; // (the catalog picks of this minute: core/life memberKind / propsOf)
+        o.kc = new Map(); // (those picks, made once a minute: a catalog query per figure per frame cost ~3 ms)
       }
       for (const g of o.sc) {
         if (SKIP2D.has(g.act) || (o.kind === "market" && !MARKET2D.has(g.act))) continue;
@@ -85,7 +86,12 @@ export function createLife2D(H) {
         // the group's things under the people: a table, a stall, a mat, a brazier, incense, a boat at the quay
         const f = a.form;
         if (f === "table") { rect(gx - 0.45 * k1, gy - 0.35 * k1, 0.9 * k1, 0.7 * k1, WARM, al); }
-        const pm = V.spr && (f === "stall" || f === "table") ? propsOf(o.plan, q, o.ctx).map((id) => visualOf(id)?.model).find((m) => m && !/table_plastic|stool_plastic/.test(m)) : null;
+        let pm = null;
+        if (V.spr && (f === "stall" || f === "table")) {
+          const ck = `p${q.act}|${q.g}`;
+          pm = o.kc.get(ck);
+          if (pm === undefined) o.kc.set(ck, (pm = propsOf(o.plan, q, o.ctx).map((id) => visualOf(id)?.model).find((m) => m && !/table_plastic|stool_plastic/.test(m)) || null));
+        }
         if (pm) qp(`kit:${pm}`, 0, Math.cos(q.phi), -Math.sin(q.phi), NaN, gx - Math.sin(q.phi) * (f === "table" ? 1.9 : 0) * k1, gy - Math.cos(q.phi) * (f === "table" ? 1.9 : 0) * k1, k1, al * V.sprU);
         else if (f === "stall") { if (V.spr) qp("stall", 0, 0, 1, NaN, gx, gy + 0.3 * k1, k1, al * V.sprU); else rect(gx - 0.9 * k1, gy - 0.4 * k1, 1.8 * k1, 0.8 * k1, q.act === "flowers" ? LRED : q.act === "lanternstall" ? ORANGE : HULL, al); }
         if (q.act === "drying") rect(gx - 2.4 * k1, gy - 1.2 * k1, 4.8 * k1, 2.4 * k1, o.place.region === "highlands" ? HULL : GOLD, 0.85 * al);
@@ -93,7 +99,9 @@ export function createLife2D(H) {
         if (q.act === "incense" || q.act === "offering") { const sx = gx + Math.cos(q.phi) * 1.2 * k1, sy = gy - Math.sin(q.phi) * 1.2 * k1; for (let s2 = 0; s2 < 3; s2++) { const u = (tm * 0.25 + s2 / 3) % 1; rect(sx + Math.sin(tm + s2) * 0.15 * k1, sy - u * 2 * k1, V.px * 1.2, V.px * 1.2, GREY, al * (1 - u) * 0.8); } glow(sx, sy, k1, 0.3 * al); }
         for (let j = 0; j < g.n; j++) {
           const m = ps0(j), x = o.x + m.x * k1, y = o.y - m.y * k1, fx = Math.cos(m.face), fy = -Math.sin(m.face);
-          const sd = memberSeed(o.plan, q, j), kv = V.spr ? archetype(memberKind(o.plan, q, j, o.ctx))?.visual : null;
+          const sd = memberSeed(o.plan, q, j), ck = `${q.act}|${q.g}|${j}`;
+          let kv = null;
+          if (V.spr) { kv = o.kc.get(ck); if (kv === undefined) o.kc.set(ck, (kv = archetype(memberKind(o.plan, q, j, o.ctx))?.visual || null)); }
           if (kv?.model) { // the catalog archetype's own model (the 2.5D layer draws it at the figures' scale)
             qp(`kit:${kv.model}`, 0, fx, fy, NaN, x, y + V.ps * 0.9, k1, al * V.sprU);
             H.hit(x, y, LIFE_K, ref);

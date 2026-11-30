@@ -85,15 +85,16 @@ export function crowds(C, sp, phone = false) {
 }
 
 /** A walker's position at time t (s) → out [x, y, heading]: circling (logic.js walkerAt), back and forth on one
- *  sidewalk (`p`, `side`: turns back on the same sidewalk) or along `legs` (walks and waits, a cycle). */
+ *  sidewalk (`p`, `side`: turns back on the same sidewalk) or along `legs` (walks and waits, a cycle); out[3] its speed
+ *  (m/s; 0 while waiting at a kerb: it stands, it does not walk on the spot). */
 export function walkAt(o, t, out = [0, 0, 0]) {
   if (o.legs) {
     let u = (((o.off + t) % o.T) + o.T) % o.T;
     for (const g of o.legs) {
       if (u > g.d) { u -= g.d; continue; }
-      if (g.wait) { out[0] = g.x; out[1] = g.y; out[2] = g.h; return out; }
+      if (g.wait) { out[0] = g.x; out[1] = g.y; out[2] = g.h; out[3] = 0; return out; }
       const f = g.d ? u / g.d : 0;
-      out[0] = g.x0 + (g.x1 - g.x0) * f; out[1] = g.y0 + (g.y1 - g.y0) * f; out[2] = Math.atan2(g.y1 - g.y0, g.x1 - g.x0);
+      out[0] = g.x0 + (g.x1 - g.x0) * f; out[1] = g.y0 + (g.y1 - g.y0) * f; out[2] = Math.atan2(g.y1 - g.y0, g.x1 - g.x0); out[3] = o.v;
       return out;
     }
   }
@@ -101,7 +102,8 @@ export function walkAt(o, t, out = [0, 0, 0]) {
   const L = o.p.len, d = (((o.off + o.v * t) % (2 * L)) + 2 * L) % (2 * L), fwd = d < L;
   along(o.p, fwd ? d : 2 * L - d, out);
   out[0] += Math.sin(out[2]) * o.lane * o.side; out[1] -= Math.cos(out[2]) * o.lane * o.side;
-  if (!fwd) out[2] += Math.PI;
+  if (fwd !== o.v > 0) out[2] += Math.PI; // (the way it walks: v < 0 walks the out leg toward the path's start)
+  out[3] = Math.abs(o.v);
   return out;
 }
 const onFoot = (sp, x, y) => sp.clear(x, y) >= 0.25 && !sp.hit(x, y, 0.3) && !sp.wet(x, y);
@@ -387,22 +389,26 @@ export function buffaloCrossings(rows, sp, x, y, seed, n, R = 220) {
   }
   return out;
 }
-export const BUFFALO_V = 0.6;
-/** One step of a crossing buffalo: walks its line back and forth; it does not step off the kerb (k1 / k2) onto the
- *  carriageway while blocked(mid) — a vehicle near the crossing — and once on it keeps going. */
+export const BUFFALO_V = 0.6, BUFFALO_REST = 8;
+/** One step of a crossing buffalo: walks its line back and forth, grazing BUFFALO_REST s at each end (it turns round
+ *  standing, never walks back); it does not step off the kerb (k1 / k2) onto the carriageway while blocked(mid) — a
+ *  vehicle near the crossing — and once on it keeps going. o.v: its speed now (m/s). */
 export function stepCrosser(o, dt, blocked) {
   const P = o.pts, seg = (i) => Math.hypot(P[i + 2] - P[i], P[i + 3] - P[i + 1]);
   const kIn = seg(0), kOut = kIn + seg(2); // (arc lengths of the two kerbs along the line)
-  let s = o.s + o.dir * BUFFALO_V * dt;
+  let s = o.rest > 0 ? o.s : o.s + o.dir * BUFFALO_V * dt;
+  if (o.rest > 0) o.rest -= dt;
   const entering = o.dir > 0 ? o.s <= kIn && s > kIn : o.s >= kOut && s < kOut;
   if (entering && blocked(o.mid[0], o.mid[1])) s = o.s; // (waits at the kerb)
-  if (s >= o.len) { s = o.len; o.dir = -1; } else if (s <= 0) { s = 0; o.dir = 1; }
+  if (s >= o.len) { s = o.len; o.dir = -1; o.rest = BUFFALO_REST; } else if (s <= 0) { s = 0; o.dir = 1; o.rest = BUFFALO_REST; }
+  if (dt > 0) o.v = Math.abs(s - o.s) / dt;
+  const md = s > o.s ? 1 : s < o.s ? -1 : o.dir; // (faces the way it moved; at rest, the way it will go)
   o.s = s;
   let u = s, i = 0;
   while (i < 4 && u > seg(i)) { u -= seg(i); i += 2; }
   const L = seg(i) || 1;
   o.x = P[i] + ((P[i + 2] - P[i]) * u) / L; o.y = P[i + 1] + ((P[i + 3] - P[i + 1]) * u) / L;
-  o.h = Math.atan2(P[i + 3] - P[i + 1], P[i + 2] - P[i]) + (o.dir < 0 ? Math.PI : 0);
+  o.h = Math.atan2(P[i + 3] - P[i + 1], P[i + 2] - P[i]) + (md < 0 ? Math.PI : 0);
   return o;
 }
 
@@ -421,9 +427,9 @@ export function stepWalker(o, dt, canGo, out = [0, 0, 0]) {
     o.u -= g.d; o.k = (o.k + 1) % L.length;
   }
   const g = L[o.k];
-  if (g.wait) { out[0] = g.x; out[1] = g.y; out[2] = g.h; return out; }
+  if (g.wait) { out[0] = g.x; out[1] = g.y; out[2] = g.h; out[3] = 0; return out; }
   const f = g.d ? Math.min(1, o.u / g.d) : 1;
-  out[0] = g.x0 + (g.x1 - g.x0) * f; out[1] = g.y0 + (g.y1 - g.y0) * f; out[2] = Math.atan2(g.y1 - g.y0, g.x1 - g.x0);
+  out[0] = g.x0 + (g.x1 - g.x0) * f; out[1] = g.y0 + (g.y1 - g.y0) * f; out[2] = Math.atan2(g.y1 - g.y0, g.x1 - g.x0); out[3] = o.v;
   return out;
 }
 /** On the carriageway: the crosser is on a crossing leg (between the kerbs). */

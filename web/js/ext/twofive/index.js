@@ -56,16 +56,33 @@ export function install(app) {
   const siteCache = new Map();
   function sitesOf(sc) {
     if (!lmRows) { lmLoad ??= fetch(new URL("data/game/landmarks.json", document.baseURI)).then((r) => (r.ok ? r.json() : null)).then((d) => { lmRows = d?.landmarks || []; app.requestDraw?.(); }).catch(() => { lmLoad = null; }); return null; }
+    if (!L && !atlas) return null;
     let out = siteCache.get(sc.id);
     if (!out) {
-      out = lmRows.filter((r) => r.scene === sc.id && r.asset && r.tier !== "C" && Number.isFinite(r.x)).map((r) => ({ name: r.asset, x: r.x, y: r.y }))
-        .concat(L.kitPlaces(sc.id).map(([name, e]) => ({ name, x: e.place.x, y: e.place.y })));
-      if (L.radius(out[0]?.name ?? "") || !out.length) siteCache.set(sc.id, out); // (kit.json / lod.json in: final)
+      const places = L ? L.kitPlaces(sc.id).map(([name, e]) => ({ name, x: e.place.x, y: e.place.y }))
+        : Object.entries(atlas.index.landmarks).filter(([, e]) => e.place?.scene === sc.id).map(([name, e]) => ({ name, x: e.place.x, y: e.place.y }));
+      out = lmRows.filter((r) => r.scene === sc.id && r.asset && r.tier !== "C" && Number.isFinite(r.x)).map((r) => ({ name: r.asset, x: r.x, y: r.y })).concat(places);
+      if (!L || L.radius(out[0]?.name ?? "") || !out.length) siteCache.set(sc.id, out); // (kit.json / lod.json in: final)
     }
     return out;
   }
+  // the sprites baked from the same models (tools/twofive_bake.py: assets/twofive/sprites.json + .webp, ~220 kB), for a
+  // device that does not draw the models; loaded the first time it needs them
+  let atlas = null, atlasLoad = null;
+  function needAtlas() {
+    atlasLoad ??= fetch(new URL("assets/twofive/sprites.json", document.baseURI)).then((r) => (r.ok ? r.json() : Promise.reject(new Error(r.status)))).then((index) => {
+      const img = new Image();
+      img.decoding = "async";
+      img.src = new URL(`assets/twofive/${index.file}`, document.baseURI).href;
+      return img.decode().then(() => { atlas = { index, img }; siteCache.clear(); app.requestDraw?.(); });
+    }).catch((e) => { console.warn("twofive: no sprites", e); });
+    return atlas;
+  }
+  const TAU = 2 * Math.PI;
+  /** One baked cell drawn with its model origin at map (x, y), u map units per sprite px (world transform). */
+  const stamp = (ctx, c, x, y, u) => ctx.drawImage(atlas.img, c[0], c[1], c[2], c[3], x - c[4] * u, y - c[5] * u, c[2] * u, c[3] * u);
   /** Does the layer draw this scene's vehicles (its models are in)? ext/world's flat vehicles step aside then. */
-  const owns = (sc) => !why && !!L && ready === sc;
+  const owns = (sc) => !!sc && ready === sc;
   const Rpx = (cam) => (app.w?.grid?.R ?? 25) * cam.scale;
 
   M.register({
@@ -73,33 +90,40 @@ export function install(app) {
     active: () => shown > 0 && !M.idle && cap.due(),
     draw(ctx, cam, _a, f) {
       shown = 0; lamps.length = 0;
-      stats.mode = owns(ready) ? "models" : "sprites"; stats.why = why;
+      stats.why = why;
       if (!S.on || Rpx(cam) < S.SIM_RPX) { ready = null; return; }
       const v = cam.view(), sc = S.inView(v);
       if (!sc) { ready = null; return; }
       usedAt = performance.now(); scheduleFree();
       ensure();
-      if (!L) { ready = null; return; }
-      ready = L.need(VEH_ASSET, LEVEL) ? sc : null; // (the flat vehicles until the models are in)
+      // models when the layer runs and the vehicles' level is in; else the baked sprites (a weak device, or while the
+      // models load); else ext/world's flat vehicles
+      const gl = !!L && L.need(VEH_ASSET, LEVEL), spr = !gl && why ? needAtlas() : null;
+      ready = gl || spr ? sc : null;
+      stats.mode = gl ? "models" : spr ? "sprites" : "flat";
+      if (!ready) return;
       const A = sc.art.aff, k = unitsPerM(A), pxPerM = k * cam.scale;
       const now = app.daynight?.now?.() ?? Date.now(), st = sunState(now), elev = elevationAt(sc.lat, sc.lon, st);
+      stats.night = nightness(elev);
       const sites = sitesOf(sc);
-      if (!ready && !sites?.length) return;
-      L.begin(cam, A, { w: cam.w, h: cam.h, dpr: Math.min(f.dpr, 2), sun: [elev, azimuthAt(sc.lat, sc.lon, st)], tall: 300, noShadow: pxPerM < 0.08 });
+      if (gl) L.begin(cam, A, { w: cam.w, h: cam.h, dpr: Math.min(f.dpr, 2), sun: [elev, azimuthAt(sc.lat, sc.lon, st)], tall: 300, noShadow: pxPerM < 0.08 });
       // the scene's modelled landmarks (landmarks.json tier A/B rows with a kit model, and kit.json places), unturned at
       // their x, y as the role-play stands them: part of the map's fabric (under the labels, no declutter claim, drawn
       // with Effects off too); the coarsest level that still reads at this size
       stats.sites = 0;
       for (const o of sites || []) {
-        const r = L.radius(o.name), px = 2 * r * pxPerM, lv = px > 90 ? 1 : px > 40 ? 2 : 3;
+        const cell = spr && atlas.index.landmarks[o.name], r = gl ? L.radius(o.name) : cell ? Math.max(cell.cell[2], cell.cell[3]) / cell.pxPerM / 2 : 0;
         const [mx, my] = [A[0] * o.x + A[1] * o.y + A[4], A[2] * o.x + A[3] * o.y + A[5]], rm = (r || 50) * k;
         if (mx + rm < v.x0 || mx - rm > v.x1 || my + rm < v.y0 || my - rm > v.y1 + 300 * k) continue;
+        if (cell) { stamp(ctx, cell.cell, mx, my, k / cell.pxPerM); stats.sites++; continue; }
+        if (!gl) continue;
+        const px = 2 * r * pxPerM, lv = px > 90 ? 1 : px > 40 ? 2 : 3;
         let got = false;
         for (let l = lv; l <= 3 && !got; l++) if (L.need([o.name], l)) got = L.put(`${o.name}@${l}`, o.x, o.y, -Math.PI / 2, 1, null, 0);
         if (got) stats.sites++;
       }
-      const sim = ready && !f.still ? S.simFor(sc) : null;
-      if (ready && !f.still) cap.drew();
+      const sim = !f.still ? S.simFor(sc) : null;
+      if (!f.still) cap.drew();
       if (sim && !sim.advance(Date.now() / 1000, 4)) shown = 1; // (catching up in 4 ms slices)
       else if (sim) {
         const keep = S.keepAt(Rpx(cam)), P = f.PRIORITY?.moving ?? 30;
@@ -112,12 +136,20 @@ export function install(app) {
           const len = LEN[a.kind] ?? 4.5, m = symbolScale(len, pxPerM, 4.5, 3), hl = (len * m * k) / 2;
           if (f.claim && !f.claim(x - hl, y - hl, x + hl, y + hl, P)) continue;
           const sc3 = m * (fade < 1 ? fade * fade * (3 - 2 * fade) : 1); // (in and out by scale, as the role-play)
-          if (!L.put(`${VEH_ASSET[a.kind]}@${LEVEL}`, a.x, a.y, a.h, sc3, agentPaint(a.kind, a.id))) continue;
+          const paint = agentPaint(a.kind, a.id);
+          if (gl) { if (!L.put(`${VEH_ASSET[a.kind]}@${LEVEL}`, a.x, a.y, a.h, sc3, paint)) continue; }
+          else {
+            const e = atlas.index.vehicles[VEH_ASSET[a.kind]];
+            if (!e) continue;
+            const hk = ((Math.round((a.h / TAU) * atlas.index.headings) % atlas.index.headings) + atlas.index.headings) % atlas.index.headings;
+            stamp(ctx, e.cells[Math.max(0, e.paints.indexOf(paint[0])) * atlas.index.headings + hk], x, y, (k * sc3) / e.pxPerM);
+          }
           const c = Math.cos(a.h), s = Math.sin(a.h), dx = A[0] * c + A[1] * s, dy = A[2] * c + A[3] * s, d = Math.hypot(dx, dy);
           lamps.push(x, y, dx / d, dy / d, hl * (sc3 / m), VEH[a.kind].cls === "bike" ? 0 : 1);
           shown++;
         }
       }
+      if (!gl) return;
       const r = L.end();
       Object.assign(stats, r);
       const t0 = performance.now();
@@ -129,7 +161,6 @@ export function install(app) {
       // a device too slow for the models: the sprites for the rest of the visit
       times.push(r.ms + stats.blitMs); if (times.length > SLOW_N) times.shift();
       if (times.length === SLOW_N && !force && [...times].sort((p, q) => p - q)[SLOW_N >> 1] > SLOW_MS) { why = "slow"; release(); }
-      stats.night = nightness(elev);
     },
   });
 

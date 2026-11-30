@@ -250,7 +250,7 @@ export function boatPlan(C, sp) {
     if (run) runs.push(run);
   }
   runs.map((r) => pathOf(r, 1)).filter((p) => p.len > 200).forEach((p, k) => {
-    const lane = LANES.find((L) => { for (let s = 0; s <= p.len; s += 5) { along(p, s, q); for (const o of [L - 1.6, L + 1.6, -L + 1.6, -L - 1.6]) if (!wetAt(o)) return false; } return true; }) || 0;
+    const lane = LANES.find((L) => { for (let s = 0; s <= p.len; s += 2) { along(p, s, q); for (const o of [L - 1.6, L + 1.6, -L + 1.6, -L - 1.6]) if (!wetAt(o)) return false; } return true; }) || 0; // (2 m: the run's own samples; heading-true lanes (motion: right of the way it goes) left a bend's far side unchecked at 5 m)
     const n = lane ? Math.min(6, Math.floor(p.len / 350)) : 1;
     for (let i = 0; i < n; i++) out.push({ p, off: ((i + 0.5) / n) * p.len, v: (k + i) % 2 ? BOAT_V : -BOAT_V, lane });
   });

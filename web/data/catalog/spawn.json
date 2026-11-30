@@ -104,7 +104,8 @@
    "regions": [
     "north",
     "central",
-    "highlands"
+    "highlands",
+    "mountains"
    ],
    "w": 2,
    "hours": [
@@ -194,7 +195,8 @@
    "domain": "animal",
    "id": "animal.land.horse_pack",
    "regions": [
-    "highlands"
+    "highlands",
+    "mountains"
    ],
    "w": 1,
    "places": [
@@ -261,7 +263,8 @@
    "id": "flora.tree.cay_dao",
    "regions": [
     "north",
-    "highlands"
+    "highlands",
+    "mountains"
    ],
    "w": 3,
    "when": "tetRun",
@@ -366,7 +369,8 @@
    "domain": "person",
    "id": "person.look.pattern",
    "regions": [
-    "highlands"
+    "highlands",
+    "mountains"
    ],
    "w": 3
   },
@@ -398,7 +402,8 @@
    "id": "person.look.winter",
    "regions": [
     "north",
-    "highlands"
+    "highlands",
+    "mountains"
    ],
    "w": 0,
    "months": [
@@ -413,7 +418,8 @@
    "regions": [
     "north",
     "central",
-    "highlands"
+    "highlands",
+    "mountains"
    ],
    "w": 1
   },
@@ -422,7 +428,8 @@
    "id": "vehicle.farm.xebo",
    "regions": [
     "central",
-    "highlands"
+    "highlands",
+    "mountains"
    ],
    "w": 1
   },

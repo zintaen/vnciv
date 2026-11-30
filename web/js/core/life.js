@@ -16,7 +16,7 @@
 // GFS (stale = neutral), the places from OpenStreetMap.
 import { vnParts, solarToLunar, festivalsOn, rainLevel, WINDY_KMH } from "./clock.js";
 import { hashStr, rng } from "./util.js";
-import { ACTS, ACT } from "./entities.js";
+import { ACTS, ACT, pick, seedOf } from "./entities.js";
 export { ACTS, ACT };
 
 /** 0 … 1 trapezoid over hour h: rises a→b, full b→c, falls c→d. */
@@ -49,14 +49,14 @@ export function moodOf(w) {
 }
 
 // --- regions ----------------------------------------------------------------------------------------------------------------
-export const REGIONS = ["north", "central", "south", "highlands", "mekong", "coast", "islands"];
+export const REGIONS = ["north", "mountains", "central", "south", "highlands", "mekong", "coast", "islands"]; // (mountains: the northern uplands; highlands: Tây Nguyên)
 const OF_VEH = { red_river: "north", north_mountains: "north", central_coast: "central", highlands: "highlands", south_east: "south", mekong: "mekong" };
 /** place {vr (vehmix region id), lat, elev (m), coast, island} → one of REGIONS. Islands and coasts first (a fishing
- *  harbour's life is the sea's), then the northern mountains above 300 m join the highlands. */
+ *  harbour's life is the sea's), then the northern mountains above 300 m are "mountains" (Tây Nguyên is "highlands"). */
 export function regionOf({ vr = null, lat = 16, elev = 0, coast = false, island = false } = {}) {
   if (island) return "islands";
   if (coast) return "coast";
-  if (vr === "north_mountains" && elev >= 300) return "highlands";
+  if (vr === "north_mountains" && elev >= 300) return "mountains";
   return OF_VEH[vr] || (lat > 16.2 ? "north" : lat > 11.6 ? "central" : lat < 10.7 ? "mekong" : "south");
 }
 /** vehmix.json's region of map point (x, y): the nearest former provincial seat's (its rule), or null. */
@@ -101,7 +101,7 @@ export function levelOf(a, d, m, p = {}) {
 
 // Harvest drying on the roadside (illustrative months by region: rice in the north / centre's two harvests and the
 // Mekong's three, coffee in the highlands' dry season)
-const DRY = { north: [6, 10], central: [4, 8], mekong: [3, 7, 11], south: [3, 11], highlands: [11, 12, 1] };
+const DRY = { north: [6, 10], mountains: [9, 10], central: [4, 8], mekong: [3, 7, 11], south: [3, 11], highlands: [11, 12, 1] };
 export const dryingNow = (region, m) => !!DRY[region]?.includes(m);
 
 // --- forms: where each member of a group stands (metres, x east / y north; face = the heading in radians) -------------------
@@ -143,7 +143,7 @@ export function formOf(f, n, phi) {
 
 // --- a place's plan and its scene ---------------------------------------------------------------------------------------------
 /** Kinds of places and their radius (m) when the data has none. */
-export const PLACE_R = { park: 28, lake: 34, market: 22, street: 3.5, pagoda: 14, church: 14, harbour: 26, beach: 34, campus: 16, floating: 40 };
+export const PLACE_R = { park: 28, lake: 34, market: 30, street: 3.5, pagoda: 14, church: 14, harbour: 26, beach: 34, campus: 16, floating: 40 };
 
 /**
  * Every group the place's activities can hold, placed once (seeded by the place id) with no overlap: groups at least
@@ -167,7 +167,7 @@ export function planPlace(place, ok = null) {
         continue;
       }
       const { slots, ext } = formOf(a.form, a.n[1], phi);
-      for (let k = 0; k < 30; k++) {
+      for (let k = 0; k < 60; k++) {
         const d = place.kind === "street" ? 0 : Math.sqrt(rr()) * Math.max(0, r * 0.8 - ext), t = rr() * 2 * Math.PI, x = Math.cos(t) * d, y = Math.sin(t) * d;
         if (place.kind !== "street" && groups.some((q) => !q.loop && Math.hypot(q.x - x, q.y - y) < q.ext + ext + 1)) continue; // (a sidewalk spot holds one group at a time: sceneAt)
         if (ok && !slots.every((o) => ok(x + o.x, y + o.y, BODY))) continue;
@@ -209,3 +209,15 @@ export function sceneAt(plan, ms, { day = dayOf(ms), mood = moodOf(null) } = {})
 
 /** Member j's look draw of a group (stable 0..1), for the views' own look or figure pick. */
 export const memberSeed = (plan, q, j) => (hashStr(`${plan.place.id}:${q.act}:${q.g}:${j}`) % 100003) / 100003;
+
+/** The catalog archetype of member j of group q (core/entities pick among the activity's participant prefixes, by the
+ *  place, region and ctx {month, h, day, mood}), or null (no catalog / no fit: the views' own figure). Stable per member. */
+export function memberKind(plan, q, j, ctx) {
+  const a = ACT[q.act];
+  if (!a.participants) return null;
+  return pick(a.who === "animal" ? "animal" : "person", { ...ctx, place: plan.place.kind, region: plan.place.region, prefixes: a.participants }, memberSeed(plan, q, j));
+}
+/** The group's props as catalog ids: "?a|b" entries picked among those prefixes (stable per group), the rest as given. */
+export function propsOf(plan, q, ctx) {
+  return ACT[q.act].props.map((p, k) => (p[0] === "?" ? pick("prop", { ...ctx, place: null, region: plan.place.region, prefixes: p.slice(1).split("|") }, seedOf(plan.place.id, q.act, q.g, k)) : p)).filter(Boolean);
+}

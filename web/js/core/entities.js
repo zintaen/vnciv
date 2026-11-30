@@ -14,8 +14,10 @@
 import { hashStr } from "./util.js";
 
 export const ACTS = [], ACT = {};
-// the catalog's regions (vehmix.json's six, VHLSS) → core/life's (north central south highlands mekong coast islands)
-const OF_CAT = { red_river: ["north"], north_mountains: ["north", "highlands"], central_coast: ["central", "coast"], highlands: ["highlands"], south_east: ["south"], mekong: ["mekong"] };
+// the catalog's regions (vehmix.json's six, VHLSS) → core/life's (north mountains central south highlands mekong coast islands)
+const OF_CAT = { red_river: ["north"], north_mountains: ["north", "mountains"], central_coast: ["central", "coast"], highlands: ["highlands"], south_east: ["south"], mekong: ["mekong"] };
+// the catalog's habitat.near → core/life's place kinds where such a kind belongs
+const NEAR = { market: ["market", "street"], field: ["field", "park"], river: ["river", "lake", "floating"], port: ["harbour", "beach"], highway: ["road", "street"] };
 /** Weight 0..1 of hour h in [[start, end, weight]…] windows (end < start wraps midnight); null = any time. */
 export function hourWeight(wins, h) {
   if (!wins) return 1;
@@ -26,13 +28,15 @@ export function hourWeight(wins, h) {
 const ARCH = new Map(), ROWS = new Map();
 let STUB = {}, FLOOD = null;
 
+let ROLES = {};
 /** Flatten an activities.json row into the shape core/life reads (levelOf, planPlace, sceneAt). */
-const flat = (a) => ({ ...a.rules, id: a.id, vi: a.name.vi, en: a.name.en, at: a.places, who: a.who, participants: a.participants, pose: a.anims?.["3d"],
+const flat = (a) => ({ ...a.rules, id: a.id, vi: a.name.vi, en: a.name.en, at: a.places, who: a.who, participants: a.participants || ROLES[a.who] || null, pose: a.anims?.["3d"],
   props: a.props || [], form: a.group.form, n: a.group.size, g: a.group.max_groups, hours: a.time.hours, wkHours: a.time.weekend_hours, wx: a.weather, provenance: a.provenance });
 
 /** Install catalog documents (any subset). */
 export function useCatalog({ activities = null, spawn = null, archetypes = null } = {}) {
   if (activities) {
+    ROLES = activities.roles || {};
     ACTS.length = 0;
     for (const k of Object.keys(ACT)) delete ACT[k];
     for (const a of activities.activities || []) { const f = flat(a); ACTS.push(f); ACT[f.id] = f; }
@@ -51,7 +55,8 @@ export function registerArchetypes(rows) {
     if (ROWS.get(a.id)?.explicit) continue;
     const rg = a.habitat?.regions, near = a.habitat?.near || [];
     const regions = rg ? [...new Set(rg.flatMap((r) => OF_CAT[r] || [r]).concat(near.some((n) => n === "coast" || n === "sea") ? ["coast", "islands"] : []))] : null;
-    ROWS.set(a.id, { id: a.id, domain: a.domain, w: a.spawn_w ?? a.share ?? 1, regions, places: a.habitat?.places ?? null,
+    const places = a.habitat?.places ?? (near.length ? [...new Set(near.flatMap((n) => NEAR[n] || [n]))] : null);
+    ROWS.set(a.id, { id: a.id, domain: a.domain, w: a.spawn_w ?? a.share ?? 1, regions, places, wx: a.time?.weather ?? null,
       months: a.time?.months ?? null, wins: a.time?.hours ?? null, weekdays: a.time?.weekdays ?? null, when: a.time?.when ?? null });
   }
 }
@@ -65,14 +70,19 @@ export function visualOf(id) {
 }
 
 /** Archetypes of a domain that suit ctx {place (kind), region, month, h, day (core/life dayOf), mood (moodOf)}: [{id, w}]. */
-export function query(domain, { place = null, region = null, month = 0, h = 12, day = null, mood = null } = {}) {
+export function query(domain, { place = null, region = null, month = 0, h = 12, day = null, mood = null, prefixes = null } = {}) {
   const out = [], flood = FLOOD && region === FLOOD.region && FLOOD.months.includes(month) ? FLOOD[domain] ?? 1 : 1;
   for (const k of ROWS.values()) {
-    if (k.domain !== domain || (k.regions && region && !k.regions.includes(region)) || (k.places && place && !k.places.includes(place))) continue;
+    if (k.domain !== domain || (prefixes && !prefixes.some((p) => k.id === p || k.id.startsWith(`${p}.`))) || (k.regions && region && !k.regions.includes(region)) || (k.explicit && k.places && place && !k.places.includes(place))) continue;
     if (k.months && month && !k.months.includes(month)) continue;
     if (k.hours && !(h >= k.hours[0] && h < k.hours[1])) continue;
     if (k.weekdays && day && !k.weekdays.includes(day.wd)) continue;
-    let w = k.w * hourWeight(k.wins, h);
+    let w = k.w * hourWeight(k.wins, h) * (k.places && place && !k.places.includes(place) ? 0.2 : 1); // (a catalog kind's habitat.near: where it is commoner)
+    if (k.wx) { // the catalog's weather multipliers; a kind made for rain or cold is rare without it
+      w *= mood?.rain > 0 ? k.wx.rain ?? 1 : (k.wx.rain ?? 1) > 1 ? 0.03 : 1;
+      if (k.wx.cold) w *= mood?.cold ? k.wx.cold : k.wx.cold > 1 ? 0.1 : 1;
+      if (k.wx.heat) w *= mood?.hot ? k.wx.heat : 1;
+    }
     if (k.when === "rain") w = mood?.rain > 0 ? 4 * mood.raincoat : 0;
     else if (k.when) w = day?.[k.when] ? w * 2 : 0;
     w *= flood;
@@ -92,11 +102,12 @@ export function pick(domain, ctx, r) {
 export const seedOf = (...parts) => (hashStr(parts.join(":")) % 1000003) / 1000003;
 
 let loading = null;
+const LIFE_DOMAINS = ["person", "prop", "animal"]; // (what the activities' members and props are picked from)
 const domains = new Map();
 const getJson = (f, u) => f(u).then((r) => (r.ok ? r.json() : null)).catch(() => null);
 /** activities.json and spawn.json, once (a failed load is tried again on the next call). → true when the activities are in. */
 export function loadCatalog({ base = "data/catalog/", fetch: f = globalThis.fetch } = {}) {
-  return (loading ||= Promise.all([getJson(f, `${base}activities.json`), getJson(f, `${base}spawn.json`)]).then(([activities, spawn]) => {
+  return (loading ||= Promise.all([getJson(f, `${base}activities.json`), getJson(f, `${base}spawn.json`), ...LIFE_DOMAINS.map((d) => loadDomain(d, { base, fetch: f }))]).then(([activities, spawn]) => {
     if (!activities) { loading = null; return false; }
     useCatalog({ activities, spawn });
     return true;

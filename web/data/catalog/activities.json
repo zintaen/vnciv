@@ -4,7 +4,8 @@
  "rules": [
   "Activities: who does what at which kind of place, when. Hours are [a, b, c, d, peak] trapezoids in Vietnam clock hours (rises a→b, full b→c, falls c→d). Every hour, size and share is ILLUSTRATIVE (a typical day, not a survey); days come from the computed lunar calendar and seasons.json, weather from GFS (stale = neutral).",
   "rules: wk / ram / tet / tetRun multiply the level on weekends / lunar 1st and 15th / mùng 1–3 Tết / the run-up to Tết; trungThu, sunday, onlyDays (rằm, mùng 1, Tết), off0 (none on days off), regions, months (solar), lunar [[month, day0, day1]], wd (weekdays, 0 = Sunday), cold / onlyWindy, weekly (the market's own weekday), dry (harvest drying months by region), night (OSM night markets) gate it; windy multiplies (0 for 'sea' work).",
-  "weather: out (×(1 − 0.9 rain), ×0.3 in the midday heat), cover (×(1 − 0.3 rain)), trade (×(1 − 0.4 rain)), shade (more in the heat), sea (none in strong wind)."
+  "weather: out (×(1 − 0.9 rain), ×0.3 in the midday heat), cover (×(1 − 0.3 rain)), trade (×(1 − 0.4 rain)), shade (more in the heat), sea (none in strong wind).",
+  "roles: who → catalog id prefixes (web/data/catalog/person.json, animal.json): each member is a catalog archetype picked by core/entities.pick among them by the place, region, month, hour, day and weather (stable per place, group and member). A prop '?prefix' is likewise picked from the catalog (prop.json)."
  ],
  "activities": [
   {
@@ -64,7 +65,11 @@
     "lake"
    ],
    "participants": [
-    "person.everyday"
+    "person.everyday",
+    "person.weather",
+    "person.ethnic",
+    "person.rural.nonla",
+    "person.rural.aobaba"
    ],
    "who": "adult",
    "group": {
@@ -116,7 +121,11 @@
     "park"
    ],
    "participants": [
-    "person.everyday"
+    "person.everyday",
+    "person.weather",
+    "person.ethnic",
+    "person.rural.nonla",
+    "person.rural.aobaba"
    ],
    "who": "adult",
    "group": {
@@ -169,7 +178,11 @@
     "lake"
    ],
    "participants": [
-    "person.everyday"
+    "person.everyday",
+    "person.weather",
+    "person.ethnic",
+    "person.rural.nonla",
+    "person.rural.aobaba"
    ],
    "who": "adult",
    "group": {
@@ -222,7 +235,7 @@
     "lake"
    ],
    "participants": [
-    "person.everyday"
+    "person.young"
    ],
    "who": "child",
    "group": {
@@ -331,7 +344,11 @@
     "beach"
    ],
    "participants": [
-    "person.everyday"
+    "person.everyday",
+    "person.weather",
+    "person.ethnic",
+    "person.rural.nonla",
+    "person.rural.aobaba"
    ],
    "who": "adult",
    "group": {
@@ -386,7 +403,7 @@
     "street"
    ],
    "participants": [
-    "person.everyday"
+    "person.young"
    ],
    "who": "child",
    "group": {
@@ -433,7 +450,7 @@
     "market"
    ],
    "participants": [
-    "person.everyday"
+    "person.young"
    ],
    "who": "child",
    "group": {
@@ -469,6 +486,57 @@
    }
   },
   {
+   "id": "weekly",
+   "name": {
+    "vi": "Phiên chợ tuần",
+    "en": "Weekly market day"
+   },
+   "places": [
+    "market"
+   ],
+   "participants": [
+    "person.vendor",
+    "person.everyday.vendor",
+    "person.work.vendor_basket",
+    "person.work.porter",
+    "person.ethnic"
+   ],
+   "who": "vendor",
+   "group": {
+    "form": "stall",
+    "size": [
+     2,
+     4
+    ],
+    "max_groups": 10
+   },
+   "time": {
+    "hours": [
+     [
+      5,
+      6,
+      11,
+      13,
+      1
+     ]
+    ]
+   },
+   "rules": {
+    "weekly": 1
+   },
+   "weather": "trade",
+   "anims": {
+    "3d": "sell"
+   },
+   "props": [
+    "prop.stall.market_stall"
+   ],
+   "provenance": {
+    "nature": "illustrative",
+    "note": "Typical hours and group sizes, not a survey."
+   }
+  },
+  {
    "id": "vendors",
    "name": {
     "vi": "Bán hàng, mặc cả",
@@ -478,7 +546,11 @@
     "market"
    ],
    "participants": [
-    "person.vendor"
+    "person.vendor",
+    "person.everyday.vendor",
+    "person.work.vendor_basket",
+    "person.work.porter",
+    "person.ethnic"
    ],
    "who": "vendor",
    "group": {
@@ -534,7 +606,11 @@
     "harbour"
    ],
    "participants": [
-    "person.everyday"
+    "person.everyday",
+    "person.weather",
+    "person.ethnic",
+    "person.rural.nonla",
+    "person.rural.aobaba"
    ],
    "who": "adult",
    "group": {
@@ -586,7 +662,11 @@
     "market"
    ],
    "participants": [
-    "person.vendor"
+    "person.vendor",
+    "person.everyday.vendor",
+    "person.work.vendor_basket",
+    "person.work.porter",
+    "person.ethnic"
    ],
    "who": "vendor",
    "group": {
@@ -634,7 +714,11 @@
     "street"
    ],
    "participants": [
-    "person.vendor"
+    "person.vendor",
+    "person.everyday.vendor",
+    "person.work.vendor_basket",
+    "person.work.porter",
+    "person.ethnic"
    ],
    "who": "vendor",
    "group": {
@@ -683,7 +767,11 @@
     "street"
    ],
    "participants": [
-    "person.vendor"
+    "person.vendor",
+    "person.everyday.vendor",
+    "person.work.vendor_basket",
+    "person.work.porter",
+    "person.ethnic"
    ],
    "who": "vendor",
    "group": {
@@ -730,7 +818,11 @@
     "market"
    ],
    "participants": [
-    "person.vendor"
+    "person.vendor",
+    "person.everyday.vendor",
+    "person.work.vendor_basket",
+    "person.work.porter",
+    "person.ethnic"
    ],
    "who": "vendor",
    "group": {
@@ -777,7 +869,11 @@
     "street"
    ],
    "participants": [
-    "person.everyday"
+    "person.everyday",
+    "person.weather",
+    "person.ethnic",
+    "person.rural.nonla",
+    "person.rural.aobaba"
    ],
    "who": "adult",
    "group": {
@@ -836,7 +932,11 @@
     "lake"
    ],
    "participants": [
-    "person.everyday"
+    "person.everyday",
+    "person.weather",
+    "person.ethnic",
+    "person.rural.nonla",
+    "person.rural.aobaba"
    ],
    "who": "adult",
    "group": {
@@ -908,7 +1008,9 @@
     "street"
    ],
    "participants": [
-    "person.work"
+    "person.work.office",
+    "person.everyday.office_f",
+    "person.everyday.aodai"
    ],
    "who": "office",
    "group": {
@@ -958,7 +1060,11 @@
     "market"
    ],
    "participants": [
-    "person.vendor"
+    "person.vendor",
+    "person.everyday.vendor",
+    "person.work.vendor_basket",
+    "person.work.porter",
+    "person.ethnic"
    ],
    "who": "vendor",
    "group": {
@@ -1003,7 +1109,11 @@
     "street"
    ],
    "participants": [
-    "person.everyday"
+    "person.everyday",
+    "person.weather",
+    "person.ethnic",
+    "person.rural.nonla",
+    "person.rural.aobaba"
    ],
    "who": "adult",
    "group": {
@@ -1053,7 +1163,11 @@
     "market"
    ],
    "participants": [
-    "person.everyday"
+    "person.everyday",
+    "person.weather",
+    "person.ethnic",
+    "person.rural.nonla",
+    "person.rural.aobaba"
    ],
    "who": "adult",
    "group": {
@@ -1096,7 +1210,11 @@
     "pagoda"
    ],
    "participants": [
-    "person.everyday"
+    "person.everyday",
+    "person.weather",
+    "person.ethnic",
+    "person.rural.nonla",
+    "person.rural.aobaba"
    ],
    "who": "adult",
    "group": {
@@ -1149,7 +1267,11 @@
     "pagoda"
    ],
    "participants": [
-    "person.vendor"
+    "person.vendor",
+    "person.everyday.vendor",
+    "person.work.vendor_basket",
+    "person.work.porter",
+    "person.ethnic"
    ],
    "who": "vendor",
    "group": {
@@ -1205,7 +1327,11 @@
     "church"
    ],
    "participants": [
-    "person.everyday"
+    "person.everyday",
+    "person.weather",
+    "person.ethnic",
+    "person.rural.nonla",
+    "person.rural.aobaba"
    ],
    "who": "adult",
    "group": {
@@ -1257,7 +1383,10 @@
     "harbour"
    ],
    "participants": [
-    "person.rural"
+    "person.rural.fisherman",
+    "person.rural.fisher_chai",
+    "person.rural.aobaba",
+    "person.rural.nonla"
    ],
    "who": "fisher",
    "group": {
@@ -1303,7 +1432,10 @@
     "beach"
    ],
    "participants": [
-    "person.rural"
+    "person.rural.fisherman",
+    "person.rural.fisher_chai",
+    "person.rural.aobaba",
+    "person.rural.nonla"
    ],
    "who": "fisher",
    "group": {
@@ -1348,7 +1480,11 @@
     "beach"
    ],
    "participants": [
-    "person.everyday"
+    "person.everyday",
+    "person.weather",
+    "person.ethnic",
+    "person.rural.nonla",
+    "person.rural.aobaba"
    ],
    "who": "adult",
    "group": {
@@ -1392,53 +1528,6 @@
    }
   },
   {
-   "id": "weekly",
-   "name": {
-    "vi": "Phiên chợ tuần",
-    "en": "Weekly market day"
-   },
-   "places": [
-    "market"
-   ],
-   "participants": [
-    "person.vendor"
-   ],
-   "who": "vendor",
-   "group": {
-    "form": "stall",
-    "size": [
-     2,
-     4
-    ],
-    "max_groups": 10
-   },
-   "time": {
-    "hours": [
-     [
-      5,
-      6,
-      11,
-      13,
-      1
-     ]
-    ]
-   },
-   "rules": {
-    "weekly": 1
-   },
-   "weather": "trade",
-   "anims": {
-    "3d": "sell"
-   },
-   "props": [
-    "prop.stall.market_stall"
-   ],
-   "provenance": {
-    "nature": "illustrative",
-    "note": "Typical hours and group sizes, not a survey."
-   }
-  },
-  {
    "id": "floating",
    "name": {
     "vi": "Chợ nổi lúc bình minh",
@@ -1448,7 +1537,11 @@
     "floating"
    ],
    "participants": [
-    "person.vendor"
+    "person.vendor",
+    "person.everyday.vendor",
+    "person.work.vendor_basket",
+    "person.work.porter",
+    "person.ethnic"
    ],
    "who": "vendor",
    "group": {
@@ -1493,7 +1586,10 @@
     "harbour"
    ],
    "participants": [
-    "person.rural"
+    "person.rural.fisherman",
+    "person.rural.fisher_chai",
+    "person.rural.aobaba",
+    "person.rural.nonla"
    ],
    "who": "fisher",
    "group": {
@@ -1543,7 +1639,10 @@
     "street"
    ],
    "participants": [
-    "person.rural"
+    "person.rural.fisherman",
+    "person.rural.fisher_chai",
+    "person.rural.aobaba",
+    "person.rural.nonla"
    ],
    "who": "fisher",
    "group": {
@@ -1602,7 +1701,11 @@
     "market"
    ],
    "participants": [
-    "person.everyday"
+    "person.everyday",
+    "person.weather",
+    "person.ethnic",
+    "person.rural.nonla",
+    "person.rural.aobaba"
    ],
    "who": "adult",
    "group": {
@@ -1634,7 +1737,8 @@
    "rules": {
     "regions": [
      "north",
-     "highlands"
+     "highlands",
+     "mountains"
     ],
     "cold": 1
    },
@@ -1660,7 +1764,11 @@
     "street"
    ],
    "participants": [
-    "person.everyday"
+    "person.everyday",
+    "person.weather",
+    "person.ethnic",
+    "person.rural.nonla",
+    "person.rural.aobaba"
    ],
    "who": "adult",
    "group": {
@@ -1762,7 +1870,11 @@
     "street"
    ],
    "participants": [
-    "person.everyday"
+    "person.everyday",
+    "person.weather",
+    "person.ethnic",
+    "person.rural.nonla",
+    "person.rural.aobaba"
    ],
    "who": "adult",
    "group": {
@@ -1815,7 +1927,11 @@
     "pagoda"
    ],
    "participants": [
-    "person.everyday"
+    "person.everyday",
+    "person.weather",
+    "person.ethnic",
+    "person.rural.nonla",
+    "person.rural.aobaba"
    ],
    "who": "adult",
    "group": {
@@ -1866,7 +1982,11 @@
     "street"
    ],
    "participants": [
-    "person.everyday"
+    "person.everyday",
+    "person.weather",
+    "person.ethnic",
+    "person.rural.nonla",
+    "person.rural.aobaba"
    ],
    "who": "adult",
    "group": {
@@ -1921,7 +2041,11 @@
     "street"
    ],
    "participants": [
-    "person.everyday"
+    "person.everyday",
+    "person.weather",
+    "person.ethnic",
+    "person.rural.nonla",
+    "person.rural.aobaba"
    ],
    "who": "adult",
    "group": {
@@ -1969,7 +2093,7 @@
     "beach"
    ],
    "participants": [
-    "person.everyday"
+    "person.young"
    ],
    "who": "child",
    "group": {
@@ -2020,7 +2144,11 @@
     "park"
    ],
    "participants": [
-    "person.everyday"
+    "person.everyday",
+    "person.weather",
+    "person.ethnic",
+    "person.rural.nonla",
+    "person.rural.aobaba"
    ],
    "who": "adult",
    "group": {
@@ -2063,7 +2191,9 @@
     "campus"
    ],
    "participants": [
-    "person.everyday"
+    "person.young.student_aodai",
+    "person.young.school_ao_trang",
+    "person.young.teen"
    ],
    "who": "student",
    "group": {
@@ -2111,7 +2241,9 @@
     "campus"
    ],
    "participants": [
-    "person.everyday"
+    "person.young.student_aodai",
+    "person.young.school_ao_trang",
+    "person.young.teen"
    ],
    "who": "student",
    "group": {
@@ -2159,6 +2291,160 @@
     "nature": "illustrative",
     "note": "Typical hours and group sizes, not a survey."
    }
+  },
+  {
+   "id": "trades",
+   "name": {
+    "vi": "Nghề trên vỉa hè",
+    "en": "Sidewalk trades"
+   },
+   "places": [
+    "street",
+    "market"
+   ],
+   "who": "trade",
+   "group": {
+    "form": "stall",
+    "size": [
+     1,
+     2
+    ],
+    "max_groups": 3
+   },
+   "time": {
+    "hours": [
+     [
+      6.5,
+      7,
+      17.5,
+      19,
+      1
+     ]
+    ]
+   },
+   "rules": {
+    "tet": 0.3
+   },
+   "weather": "cover",
+   "anims": {
+    "3d": "sell"
+   },
+   "props": [
+    "?prop.street_trade|prop.stall"
+   ],
+   "participants": [
+    "person.artisan",
+    "person.work.lottery",
+    "person.work.xeom_queue",
+    "person.work.vendor_basket",
+    "person.vendor"
+   ],
+   "provenance": {
+    "nature": "illustrative",
+    "note": "Who and which kinds come from the entity catalog's habitat and time; hours illustrative."
+   }
+  },
+  {
+   "id": "animals",
+   "name": {
+    "vi": "Vật nuôi quanh nhà, chợ, bến",
+    "en": "Animals about"
+   },
+   "places": [
+    "lake",
+    "harbour",
+    "market",
+    "park",
+    "pagoda"
+   ],
+   "who": "animal",
+   "group": {
+    "form": "ring",
+    "size": [
+     1,
+     3
+    ],
+    "max_groups": 2
+   },
+   "time": {
+    "hours": [
+     [
+      5,
+      6,
+      18,
+      19,
+      1
+     ]
+    ]
+   },
+   "rules": {},
+   "weather": "cover",
+   "anims": {
+    "3d": "idle"
+   },
+   "props": [],
+   "participants": [
+    "animal.land",
+    "animal.air.egret"
+   ],
+   "provenance": {
+    "nature": "illustrative",
+    "note": "Who and which kinds come from the entity catalog's habitat and time; hours illustrative."
+   }
   }
- ]
+ ],
+ "roles": {
+  "elder": [
+   "person.elder"
+  ],
+  "adult": [
+   "person.everyday",
+   "person.weather",
+   "person.ethnic",
+   "person.rural.nonla",
+   "person.rural.aobaba"
+  ],
+  "child": [
+   "person.young"
+  ],
+  "vendor": [
+   "person.vendor",
+   "person.everyday.vendor",
+   "person.work.vendor_basket",
+   "person.work.porter",
+   "person.ethnic"
+  ],
+  "office": [
+   "person.work.office",
+   "person.everyday.office_f",
+   "person.everyday.aodai"
+  ],
+  "student": [
+   "person.young.student_aodai",
+   "person.young.school_ao_trang",
+   "person.young.teen"
+  ],
+  "worker": [
+   "person.work.construction",
+   "person.work.hivis",
+   "person.work.guard"
+  ],
+  "fisher": [
+   "person.rural.fisherman",
+   "person.rural.fisher_chai",
+   "person.rural.aobaba",
+   "person.rural.nonla"
+  ],
+  "trade": [
+   "person.artisan",
+   "person.work.lottery",
+   "person.work.xeom_queue",
+   "person.work.vendor_basket",
+   "person.vendor"
+  ],
+  "animal": [
+   "animal.land",
+   "animal.air.egret"
+  ]
+ }
 }

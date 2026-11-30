@@ -1,5 +1,7 @@
 // Vietnamese translations (divlife stream: life at places, core/life + data/catalog/activities.json). Keys are the exact English strings passed to t().
 export default {
+  "Sidewalk trades": "Nghề trên vỉa hè",
+  "Animals about": "Vật nuôi quanh nhà, chợ, bến",
   "Dawn exercise": "Tập dưỡng sinh buổi sớm",
   "Line dancing": "Nhảy dân vũ",
   "Badminton": "Đánh cầu lông",

@@ -1,11 +1,12 @@
 // node web/js/core/life.test.mjs — daily life: schedule determinism, regional mixes, no-overlap invariants.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { dayOf, moodOf, regionOf, vehRegionAt, levelOf, ACT, ACTS, planPlace, sceneAt, strollAt, BODY, formOf, PLACE_R } from "./life.js";
+import { dayOf, moodOf, regionOf, vehRegionAt, levelOf, ACT, ACTS, planPlace, sceneAt, strollAt, BODY, formOf, PLACE_R, memberKind, propsOf } from "./life.js";
 import { useCatalog, query as kindsFor, pick as pickKind, registerArchetypes, visualOf } from "./entities.js";
 
 const data = (f) => JSON.parse(readFileSync(new URL(`../../data/${f}`, import.meta.url)));
 useCatalog({ activities: data("catalog/activities.json"), spawn: data("catalog/spawn.json") });
+for (const d of ["person", "prop", "animal"]) registerArchetypes(data(`catalog/${d}.json`).archetypes); // (divassets' catalog)
 const VM = data("vehmix.json"), S = data("seasons.json");
 const at = (iso) => Date.parse(`${iso}+07:00`);
 const calm = moodOf(null);
@@ -48,7 +49,7 @@ assert.ok(lv("weekly", "2026-12-06T08:00:00", calm, { weekday: 0 }) === 1 && lv(
 // --- regions and kinds ------------------------------------------------------------------------------------------------------
 assert.equal(vehRegionAt(VM, 4124, 1513), "red_river");
 assert.equal(vehRegionAt(VM, 4550, 7199), "south_east");
-assert.equal(regionOf({ vr: "north_mountains", elev: 900 }), "highlands");
+assert.equal(regionOf({ vr: "north_mountains", elev: 900 }), "mountains");
 assert.equal(regionOf({ vr: "mekong", coast: true }), "coast");
 assert.equal(regionOf({ lat: 10.0 }), "mekong");
 const ids = (cat, ctx) => kindsFor(cat, ctx).map((k) => k.id);
@@ -113,8 +114,31 @@ for (const f of ["ring", "table", "rows", "pair", "stall", "line"]) for (let n =
 console.log(`life ok: ${ACTS.length} activities, ${active} groups / ${members} people checked`);
 // the catalog is consistent: every activity's props resolve to a visual, every place kind has a radius, provenance is stated
 for (const a of ACTS) {
-  for (const id of a.props) assert.ok(visualOf(id)?.model, `${a.id}: prop ${id} has no model`);
+  for (const id of a.props) if (id[0] !== "?") assert.ok(visualOf(id)?.model, `${a.id}: prop ${id} has no model`);
   for (const k of a.at) assert.ok(PLACE_R[k], `${a.id}: place kind ${k}`);
   assert.equal(a.provenance?.nature, "illustrative", a.id);
   assert.ok(a.vi && a.en && a.pose && a.n[0] <= a.n[1], a.id);
+}
+
+// members and props come from the entity catalog: regional, weather- and hour-aware, stable
+{
+  const ctxOf = (iso, mood = calm) => { const d = dayOf(at(iso)); return { day: d, mood, month: d.m, h: d.h }; };
+  const kinds = (place, act, iso, mood) => {
+    const plan = planPlace(place), out = new Set();
+    for (const q of plan.groups) if (q.act === act) for (let j = 0; j < 12; j++) out.add(memberKind(plan, q, j, ctxOf(iso, mood)));
+    return out;
+  };
+  const hi = kinds({ id: "m1", kind: "market", region: "highlands", weekday: 0 }, "weekly", "2026-12-06T08:00:00");
+  assert.ok([...hi].some((id) => /^person\.ethnic\.(ede|giarai)/.test(id)) && ![...hi].some((id) => /hmong|dao_|tay_/.test(id)), `highland (Tây Nguyên) market people: ${[...hi]}`);
+  const no = kinds({ id: "m2", kind: "market", region: "mountains", weekday: 0 }, "weekly", "2026-12-06T08:00:00");
+  assert.ok(![...no].some((id) => /ede|giarai/.test(id)) && [...no].some((id) => /hmong|dao_|tay_/.test(id)), `northern mountain market: ${[...no]}`);
+  const wet = kinds({ id: "p1", kind: "park", region: "south" }, "dance", "2026-12-01T19:30:00", rain), dry = kinds({ id: "p1", kind: "park", region: "south" }, "dance", "2026-12-01T19:30:00");
+  assert.ok([...wet].some((id) => /raincoat|umbrella/.test(id)) && ![...dry].some((id) => /raincoat/.test(id)), "rain gear in the rain only");
+  const pl = planPlace({ id: "p1", kind: "park", region: "south" }), q = pl.groups.find((g) => g.act === "dance");
+  assert.equal(memberKind(pl, q, 3, ctxOf("2026-12-01T19:30:00")), memberKind(pl, q, 3, ctxOf("2026-12-01T19:30:00")), "stable");
+  const st = planPlace({ id: "s1", kind: "street", region: "north" }), tq = st.groups.find((g) => g.act === "trades");
+  const pr = propsOf(st, tq, ctxOf("2026-12-01T10:00:00"));
+  assert.ok(pr.length === 1 && /^prop\.(street_trade|stall)\./.test(pr[0]) && visualOf(pr[0])?.model, `a trade's stall from the catalog: ${pr}`);
+  const an = kinds({ id: "l1", kind: "lake", region: "mekong" }, "animals", "2026-12-01T09:00:00");
+  assert.ok([...an].every((id) => id && id.startsWith("animal.")) && an.size >= 2, `animals: ${[...an]}`);
 }

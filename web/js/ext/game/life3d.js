@@ -9,10 +9,11 @@
 // dresses people in ponchos; the hour follows the scene's clock (mode.setHour fixes it). Illustrative (labelled in the
 // dialogue and the Map panel notes like the atlas's).
 import { InstancedMesh, Matrix4, Quaternion, Vector3, BoxGeometry, CylinderGeometry, MeshLambertMaterial } from "../../vendor/three/three.module.js";
-import { loadCatalog, visualOf } from "../../core/entities.js";
-import { dayOf, moodOf, regionOf, planPlace, sceneAt, strollAt, memberSeed, ACT, BODY } from "../../core/life.js";
+import { loadCatalog, visualOf, archetype } from "../../core/entities.js";
+import { dayOf, moodOf, regionOf, planPlace, sceneAt, strollAt, memberSeed, memberKind, propsOf, ACT } from "../../core/life.js";
+import { charIds } from "./chars.js";
 import { freshWeather, VN_MS } from "../../core/clock.js";
-import { getAsset } from "./assets.js";
+import { getAsset, needLevel } from "./assets.js";
 
 const CHAR = { elder: ["elder"], child: ["child"], vendor: ["vendor", "farmer_f"], office: ["office", "office_f"], student: ["office", "office_f"],
   worker: ["worker"], fisher: ["farmer", "farmer_f"], adult: ["man", "woman", "farmer_f", "aodai"] };
@@ -92,9 +93,9 @@ export function createLife({ world, C, crowd, phone, vehmix = null }) {
   function propMesh(id) {
     let pm = props.get(id);
     if (pm) return pm;
-    const name = visualOf(id)?.model, a = name && (getAsset(`${name}@1`) || getAsset(name));
+    const name = visualOf(id)?.model, a = name && needLevel(name, 0) && (getAsset(`${name}@1`) || getAsset(name)); // (a pack not in yet starts loading: asked again next rebuild)
     const g = a?.geometry || (id === "prop.street.stool_plastic" ? new CylinderGeometry(0.15, 0.17, 0.27, 8).translate(0, 0.135, 0) : id === "prop.street.table_plastic" ? new BoxGeometry(0.7, 0.45, 0.7).translate(0, 0.225, 0) : null);
-    if (!g) { props.set(id, null); return null; }
+    if (!g) return null;
     const mesh = new InstancedMesh(g, a?.material || plainMat, phone ? 32 : 96);
     mesh.count = 0; mesh.frustumCulled = false; mesh.castShadow = !phone;
     world.scene.add(mesh);
@@ -110,7 +111,7 @@ export function createLife({ world, C, crowd, phone, vehmix = null }) {
 
   function rebuild(px, py, ms, mood) {
     if (!shopsAt || Math.hypot(px - shopsAt[0], py - shopsAt[1]) > 60) { shops = nearShops(px, py); shopsAt = [px, py]; }
-    const day = dayOf(ms), want = new Map();
+    const day = dayOf(ms), want = new Map(), ctx = { day, mood, month: day.m, h: day.h }, rigged = new Set(charIds());
     for (const pm of props.values()) if (pm) pm.n = 0;
     const list = [...fixed, ...shops].filter((p) => Math.abs(p.x - px) < R + p.r && Math.abs(p.y - py) < R + p.r)
       .sort((a, b) => Math.hypot(a.x - px, a.y - py) - Math.hypot(b.x - px, b.y - py));
@@ -119,11 +120,19 @@ export function createLife({ world, C, crowd, phone, vehmix = null }) {
       for (const g of sceneAt(pl, ms, { day, mood })) {
         if (want.size + g.n > CAP) break;
         const q = g.q, a = ACT[q.act], gx = p.x + q.x, gy = p.y + q.y;
-        for (let j = 0; j < g.n; j++) want.set(`${p.id}|${q.act}|${q.g}|${j}`, { p, pl, g, q, a, j });
-        // the group's things: a table and stools, a stall (or the activity's own prop) in front of the vendor
-        if (a.form === "table" && a.props.includes("prop.street.table_plastic")) putProp("prop.street.table_plastic", gx, gy, q.phi);
+        for (let j = 0; j < g.n; j++) {
+          // the member's catalog archetype (core/life memberKind): a rigged character joins the crowd; a kit-only figure
+          // (an artisan at work, a lottery seller, an animal) stands as its model
+          const kid = memberKind(pl, q, j, ctx), v = kid && archetype(kid)?.visual;
+          if (v && !(v.chars && rigged.has(v.chars)) && v.model && !q.loop && propMesh(kid)) { const o = q.slots[j]; putProp(kid, gx + o.x, gy + o.y, o.face + Math.PI / 2); continue; }
+          if (a.who === "animal") continue; // (an animal only as its model: none until its pack is in)
+          want.set(`${p.id}|${q.act}|${q.g}|${j}|${kid}`, { p, pl, g, q, a, j, v: v?.chars && rigged.has(v.chars) ? v : null });
+        }
+        // the group's things: a table and stools, a stall (or the activity's own prop, picked from the catalog) in front
+        const pr = propsOf(pl, q, ctx);
+        if (a.form === "table" && pr.includes("prop.street.table_plastic")) putProp("prop.street.table_plastic", gx, gy, q.phi);
         if (a.pose === "sit") for (let j = 0; j < g.n; j++) putProp("prop.street.stool_plastic", gx + q.slots[j].x, gy + q.slots[j].y, q.slots[j].face);
-        const main = a.props.find((id) => id !== "prop.street.table_plastic" && id !== "prop.street.stool_plastic" && !id.startsWith("vessel.") && id !== "prop.stall.ganh_hang_rong");
+        const main = pr.find((id) => id !== "prop.street.table_plastic" && id !== "prop.street.stool_plastic" && !id.startsWith("vessel.") && id !== "prop.stall.ganh_hang_rong");
         if (main && (a.form === "stall" || a.form === "rows" || a.form === "table")) {
           const off = a.form === "table" ? 1.9 : 0;
           putProp(main, gx - Math.sin(q.phi) * off, gy + Math.cos(q.phi) * off, q.phi);
@@ -135,10 +144,10 @@ export function createLife({ world, C, crowd, phone, vehmix = null }) {
     for (const [k, w] of want) {
       let s = shown.get(k);
       if (!s) {
-        const sd = memberSeed(w.pl, w.q, w.j), cs = CHAR[w.a.who] || CHAR.adult, ch = cs[Math.floor(sd * cs.length) % cs.length];
-        const r2 = (sd * 7.31) % 1, cover = w.a.wx === "cover" || w.a.wx === "trade";
-        const top = mood.rain > 0 && !cover && r2 < mood.raincoat ? PONCHO[Math.floor(r2 * 97) % PONCHO.length] : mood.cold && r2 < 0.7 ? COAT[Math.floor(r2 * 31) % COAT.length] : SHIRT[Math.floor(sd * 53) % SHIRT.length];
-        s = { m: crowd.add({ char: ch, paints: [top, TROU[Math.floor(r2 * 13) % TROU.length]], clip: w.a.pose === "walk" ? null : w.a.pose }), ...w };
+        const sd = memberSeed(w.pl, w.q, w.j), cs = CHAR[w.a.who] || CHAR.adult, ch = w.v?.chars || cs[Math.floor(sd * cs.length) % cs.length];
+        const r2 = (sd * 7.31) % 1, cover = w.a.wx === "cover" || w.a.wx === "trade", own = w.v?.paints?.length ? w.v.paints[Math.floor(sd * w.v.paints.length) % w.v.paints.length] : null;
+        const top = mood.rain > 0 && !cover && r2 < mood.raincoat ? PONCHO[Math.floor(r2 * 97) % PONCHO.length] : mood.cold && r2 < 0.7 ? COAT[Math.floor(r2 * 31) % COAT.length] : own?.[0] || SHIRT[Math.floor(sd * 53) % SHIRT.length];
+        s = { m: crowd.add({ char: ch, paints: [top, own?.[1] || TROU[Math.floor(r2 * 13) % TROU.length]], clip: w.a.pose === "walk" ? null : w.a.pose }), ...w };
         shown.set(k, s);
       }
       Object.assign(s, w);

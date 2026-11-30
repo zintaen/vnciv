@@ -679,7 +679,7 @@ export function install(app) {
   let L2 = null, l2Loading = null;
   const LV = { ps: 1, px: 1, spr: false, sprU: 0 };
   const ensureL2 = () => (l2Loading ||= import("./life2d.js").then((m) => {
-    L2 = m.createLife2D({ app, w, grid, R, cities, core, parks: () => parks, ensureParks, env, person, rect, glow, qp, now, T, LIFE_K, SOUTH_LAT, M_U, v: LV,
+    L2 = m.createLife2D({ app, w, grid, R, cities, core, parks: () => parks, ensureParks, env, person, rect, glow, qp, hit, now, T, LIFE_K, SOUTH_LAT, M_U, v: LV,
       C: { WARM, HULL, LRED, ORANGE, GOLD, GREY, YEL, BLUE, WHITE } });
     dayOf = m.dayOf; key = NaN;
   }, () => { l2Loading = null; }));

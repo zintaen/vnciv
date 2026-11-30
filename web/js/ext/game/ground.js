@@ -163,7 +163,8 @@ vec3 paint(vec3 base) {
   vec3 riceB = base * (0.82 + 0.36 * h), rice = riceB;
   rice = mix(rice, water * (0.9 + 0.2 * h), flood);                          // flooded plots mirror the sky
   rice = mix(rice, vec3(0.62, 0.52, 0.34) * (0.85 + 0.3 * h), cut);     // cut plots: straw and mud
-  rice = mix(mix(rice, bundC, bund * 0.85), water * 0.8, canal);
+  float bw = 0.3 + 0.55 * max(uMirror, uStubble); // (a standing crop hides its bunds: only a line of darker green shows)
+  rice = mix(mix(rice, bundC, bund * bw), water * 0.8, canal);
   vec3 field = base * (0.78 + 0.44 * gh(cell * 1.3 + 5.0));
   field = mix(field, field * (0.72 + 0.28 * step(0.5, fract(vWP.y / 0.9))), terr);             // rows along the contours
   field = mix(field, bundC, bund * 0.5);
@@ -189,7 +190,7 @@ vec3 paint(vec3 base) {
         float canopy = uCover > 0.0 ? smoothstep(uCover * 0.7, uCover, dist) : 1.0;
         riceN = mix(alb, riceB * gr / max(grM, vec3(0.005)), canopy * (1.0 - cut));
         riceN = mix(riceN, vec3(0.62, 0.52, 0.34) * alb / max(dot(alb, vec3(0.333)), 0.01) * 0.33, cut * 0.5);
-        riceN = mix(riceN, gr * 0.9, bund * 0.85);
+        riceN = mix(riceN, gr * 0.9, bund * bw);
       }
       vec3 nearC = mix(alb, riceN, vLu.x);
       col = mix(col, nearC, near);

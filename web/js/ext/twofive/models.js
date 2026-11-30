@@ -23,13 +23,21 @@ const B = (asset) => ({ asset, unit: "len" });
 const D = (asset, still = true) => ({ asset, unit: "dim", ...(still ? { still } : {}) });
 const SHIRT = { red: ["#b8322a", "#f2efe6"], blue: ["#2f6db5", "#2a2622"], white: ["#f2efe6", "#2a2622"] };
 
+// the highland market's dress by where the figure stands: the northern mountains (H'Mông, Dao Đỏ, Thái, Tày) or the
+// Central Highlands (Ê Đê, Gia Rai), split at 16° N (the Hải Vân line; no highland market of the north lies south of it)
+const PATTERN_NORTH = ["walker_hmong_f", "walker_dao_f", "walker_thai_f", "walker_tay_f", "walker_hmong_m", "walker_dao_m"];
+const PATTERN_HIGH = ["walker_ede_f", "walker_giarai_f"];
+/** The `pattern` sticker's variant for a figure at latitude lat (°N) with a 0..1 draw r. */
+export const patternVariant = (lat, r) => (lat >= 16 ? Math.floor(r * PATTERN_NORTH.length) % PATTERN_NORTH.length
+  : PATTERN_NORTH.length + (Math.floor(r * PATTERN_HIGH.length) % PATTERN_HIGH.length));
+
 /** sheet "main" (data/sprites.json, street/atlas.js), "v" (sprites-v), "r" (regions), "n" (sprites-n) → kind → model. */
 export const MODELS = {
   main: {
     nonla: P("walker_nonla"), aodai: P("walker_aodai", SHIRT.white), aodai_red: P("walker_aodai", SHIRT.red), baba: P("walker_aobaba"),
     school: P("walker_school"), elder: P("walker_elderly"), office: P("walker_office"), worker: P("walker_hivis"),
     rain: P("walker_raincoat"), winter: P("walker_winter"),
-    pattern: P(["walker_hmong_f", "walker_dao_f", "walker_thai_f", "walker_tay_f", "walker_hmong_m", "walker_dao_m"]), // (highland market dress: chars/CHARS.md sources)
+    pattern: P([...PATTERN_NORTH, ...PATTERN_HIGH]), // (highland market dress, chars/CHARS.md sources; variant: patternVariant)
     plant: P("walker_nonla"), reap: P("walker_nonla"), carry: P("walker_nonla"),
     scooter: V("veh_scooter"), underbone: V("veh_underbone"), sport: V("veh_sport"), escooter: V("veh_escooter"), delivery: V("veh_delivery"),
     cargo: V("veh_cargo"), bicycle: V("veh_bicycle"), xichlo: V("veh_xichlo"), sedan: V("veh_sedan"), hatch: V("veh_hatch"), suv: V("veh_suv"),

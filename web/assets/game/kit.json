@@ -50,6 +50,22 @@
     "boat_barge"
    ]
   },
+  "boats2": {
+   "file": "boats2.glb.gz",
+   "bytes": 132901,
+   "glb_bytes": 302132,
+   "assets": [
+    "boat_motor",
+    "boat_net_raft",
+    "boat_barge_loaded",
+    "boat_barge_rice",
+    "boat_xuong",
+    "boat_tourist_river",
+    "boat_trang_an",
+    "boat_kayak",
+    "boat_do_ngang"
+   ]
+  },
   "culture-home": {
    "file": "culture-home.glb.gz",
    "bytes": 116433,
@@ -646,34 +662,25 @@
   },
   "ships": {
    "file": "ships.glb.gz",
-   "bytes": 371252,
-   "glb_bytes": 927268,
+   "bytes": 239308,
+   "glb_bytes": 625380,
    "assets": [
     "ship_container",
     "ship_tanker",
     "ship_bulk",
-    "boat_motor",
     "boat_squid",
     "boat_fish_central",
     "boat_fish_north",
     "boat_fish_south",
-    "boat_net_raft",
-    "boat_barge_loaded",
-    "boat_barge_rice",
-    "boat_xuong",
-    "boat_tourist_river",
-    "boat_trang_an",
     "boat_tug",
     "boat_cruise",
-    "boat_kayak",
-    "boat_do_ngang",
     "fish_cages"
    ]
   },
   "street2": {
    "file": "street2.glb.gz",
-   "bytes": 350761,
-   "glb_bytes": 1015048,
+   "bytes": 246682,
+   "glb_bytes": 715440,
    "assets": [
     "stall_banhmi",
     "stall_steamer",
@@ -695,22 +702,7 @@
     "xeom_queue",
     "stall_tet_flowers",
     "vendor_ganh_fruit",
-    "vendor_ganh_flowers",
-    "artisan_artisan",
-    "artisan_carpenter",
-    "artisan_cook",
-    "artisan_incense",
-    "artisan_kiln",
-    "artisan_loom",
-    "artisan_potter",
-    "artisan_smith",
-    "picker_coffee",
-    "picker_tea",
-    "worker_salt",
-    "beekeeper",
-    "kite_flyers",
-    "fish_traps",
-    "fisher_chai"
+    "vendor_ganh_flowers"
    ]
   },
   "trees": {
@@ -815,8 +807,8 @@
   },
   "vehicles3": {
    "file": "vehicles3.glb.gz",
-   "bytes": 447041,
-   "glb_bytes": 1082236,
+   "bytes": 213653,
+   "glb_bytes": 476424,
    "assets": [
     "veh_scooter_big",
     "veh_scooter_lead",
@@ -827,11 +819,18 @@
     "veh_moto_flowers",
     "veh_bicycle_vendor",
     "veh_moto_highland",
+    "veh_xeloi"
+   ]
+  },
+  "vehicles4": {
+   "file": "vehicles4.glb.gz",
+   "bytes": 233234,
+   "glb_bytes": 606000,
+   "assets": [
     "veh_bagac_sand",
     "veh_bagac_scrap",
     "veh_bagac_furniture",
     "veh_cargo_trike",
-    "veh_xeloi",
     "veh_truck_small",
     "veh_truck_dump",
     "veh_truck_flatbed",
@@ -885,6 +884,28 @@
     "wild_kite",
     "wild_reef_fish",
     "wild_fish_river"
+   ]
+  },
+  "work2": {
+   "file": "work2.glb.gz",
+   "bytes": 105760,
+   "glb_bytes": 299692,
+   "assets": [
+    "artisan_artisan",
+    "artisan_carpenter",
+    "artisan_cook",
+    "artisan_incense",
+    "artisan_kiln",
+    "artisan_loom",
+    "artisan_potter",
+    "artisan_smith",
+    "picker_coffee",
+    "picker_tea",
+    "worker_salt",
+    "beekeeper",
+    "kite_flyers",
+    "fish_traps",
+    "fisher_chai"
    ]
   }
  },
@@ -941,7 +962,7 @@
    "note": "a smith's anvil on a stump with a glowing forge, tongs and a hammer, ~1.2 m"
   },
   "artisan_artisan": {
-   "pack": "street2",
+   "pack": "work2",
    "size": [
     2.4,
     1.45,
@@ -968,8 +989,11 @@
     ],
     "months": null,
     "hours": [
-     7,
-     17
+     [
+      7,
+      17,
+      1
+     ]
     ],
     "weather": null,
     "group": [
@@ -1003,7 +1027,7 @@
    }
   },
   "artisan_carpenter": {
-   "pack": "street2",
+   "pack": "work2",
    "size": [
     1.6,
     1.73,
@@ -1029,8 +1053,11 @@
     ],
     "months": null,
     "hours": [
-     7,
-     17
+     [
+      7,
+      17,
+      1
+     ]
     ],
     "weather": null,
     "group": [
@@ -1064,7 +1091,7 @@
    }
   },
   "artisan_cook": {
-   "pack": "street2",
+   "pack": "work2",
    "size": [
     1.83,
     1.87,
@@ -1090,8 +1117,11 @@
     ],
     "months": null,
     "hours": [
-     7,
-     17
+     [
+      7,
+      17,
+      1
+     ]
     ],
     "weather": null,
     "group": [
@@ -1125,7 +1155,7 @@
    }
   },
   "artisan_incense": {
-   "pack": "street2",
+   "pack": "work2",
    "size": [
     2.63,
     1.62,
@@ -1154,8 +1184,11 @@
     ],
     "months": null,
     "hours": [
-     7,
-     17
+     [
+      7,
+      17,
+      1
+     ]
     ],
     "weather": null,
     "group": [
@@ -1189,7 +1222,7 @@
    }
   },
   "artisan_kiln": {
-   "pack": "street2",
+   "pack": "work2",
    "size": [
     2.75,
     2.48,
@@ -1219,8 +1252,11 @@
     ],
     "months": null,
     "hours": [
-     7,
-     17
+     [
+      7,
+      17,
+      1
+     ]
     ],
     "weather": null,
     "group": [
@@ -1254,7 +1290,7 @@
    }
   },
   "artisan_loom": {
-   "pack": "street2",
+   "pack": "work2",
    "size": [
     1.63,
     1.63,
@@ -1285,8 +1321,11 @@
     ],
     "months": null,
     "hours": [
-     7,
-     17
+     [
+      7,
+      17,
+      1
+     ]
     ],
     "weather": null,
     "group": [
@@ -1320,7 +1359,7 @@
    }
   },
   "artisan_potter": {
-   "pack": "street2",
+   "pack": "work2",
    "size": [
     2.27,
     1.48,
@@ -1350,8 +1389,11 @@
     ],
     "months": null,
     "hours": [
-     7,
-     17
+     [
+      7,
+      17,
+      1
+     ]
     ],
     "weather": null,
     "group": [
@@ -1385,7 +1427,7 @@
    }
   },
   "artisan_smith": {
-   "pack": "street2",
+   "pack": "work2",
    "size": [
     2.62,
     1.68,
@@ -1414,8 +1456,11 @@
     ],
     "months": null,
     "hours": [
-     7,
-     17
+     [
+      7,
+      17,
+      1
+     ]
     ],
     "weather": null,
     "group": [
@@ -1598,8 +1643,11 @@
     ],
     "months": null,
     "hours": [
-     7,
-     17
+     [
+      7,
+      17,
+      1
+     ]
     ],
     "weather": null,
     "group": [
@@ -1645,7 +1693,7 @@
    "note": "a stack of woven bamboo baskets and a few strips, ~1 m"
   },
   "beekeeper": {
-   "pack": "street2",
+   "pack": "work2",
    "size": [
     2.12,
     1.97,
@@ -1678,8 +1726,11 @@
     ],
     "months": null,
     "hours": [
-     7,
-     16
+     [
+      7,
+      16,
+      1
+     ]
     ],
     "weather": null,
     "group": [
@@ -1785,7 +1836,7 @@
    }
   },
   "boat_barge_loaded": {
-   "pack": "ships",
+   "pack": "boats2",
    "size": [
     6.54,
     5.3,
@@ -1856,7 +1907,7 @@
    }
   },
   "boat_barge_rice": {
-   "pack": "ships",
+   "pack": "boats2",
    "size": [
     4.2,
     3.02,
@@ -1960,7 +2011,7 @@
    }
   },
   "boat_do_ngang": {
-   "pack": "ships",
+   "pack": "boats2",
    "size": [
     2.74,
     2.42,
@@ -1991,8 +2042,11 @@
     ],
     "months": null,
     "hours": [
-     5,
-     20
+     [
+      5,
+      20,
+      1
+     ]
     ],
     "weather": null,
     "group": [
@@ -2073,8 +2127,11 @@
     ],
     "months": null,
     "hours": [
-     6,
-     18
+     [
+      6,
+      18,
+      1
+     ]
     ],
     "weather": null,
     "group": [
@@ -2179,8 +2236,11 @@
     ],
     "months": null,
     "hours": [
-     4,
-     19
+     [
+      4,
+      19,
+      1
+     ]
     ],
     "weather": null,
     "group": [
@@ -2367,8 +2427,11 @@
     ],
     "months": null,
     "hours": [
-     7,
-     19
+     [
+      7,
+      19,
+      1
+     ]
     ],
     "weather": null,
     "group": [
@@ -2380,7 +2443,7 @@
    }
   },
   "boat_kayak": {
-   "pack": "ships",
+   "pack": "boats2",
    "size": [
     2.21,
     1.46,
@@ -2409,8 +2472,11 @@
     ],
     "months": null,
     "hours": [
-     7,
-     17
+     [
+      7,
+      17,
+      1
+     ]
     ],
     "weather": null,
     "group": [
@@ -2439,7 +2505,7 @@
    }
   },
   "boat_motor": {
-   "pack": "ships",
+   "pack": "boats2",
    "size": [
     2.63,
     2.6,
@@ -2500,8 +2566,11 @@
     ],
     "months": null,
     "hours": [
-     6,
-     19
+     [
+      6,
+      19,
+      1
+     ]
     ],
     "weather": null,
     "group": [
@@ -2535,7 +2604,7 @@
    }
   },
   "boat_net_raft": {
-   "pack": "ships",
+   "pack": "boats2",
    "size": [
     6.06,
     3.97,
@@ -2629,8 +2698,11 @@
     ],
     "months": null,
     "hours": [
-     5,
-     21
+     [
+      5,
+      21,
+      1
+     ]
     ],
     "weather": null,
     "group": [
@@ -2907,8 +2979,11 @@
     ],
     "months": null,
     "hours": [
-     18,
-     5
+     [
+      18,
+      5,
+      1
+     ]
     ],
     "weather": null,
     "group": [
@@ -2960,8 +3035,11 @@
     ],
     "months": null,
     "hours": [
-     3,
-     10
+     [
+      3,
+      10,
+      1
+     ]
     ],
     "weather": null,
     "group": [
@@ -2977,7 +3055,7 @@
    }
   },
   "boat_tourist_river": {
-   "pack": "ships",
+   "pack": "boats2",
    "size": [
     3.8,
     3.99,
@@ -3016,8 +3094,11 @@
     ],
     "months": null,
     "hours": [
-     7,
-     22
+     [
+      7,
+      22,
+      1
+     ]
     ],
     "weather": null,
     "group": [
@@ -3028,7 +3109,7 @@
    }
   },
   "boat_trang_an": {
-   "pack": "ships",
+   "pack": "boats2",
    "size": [
     1.83,
     2.11,
@@ -3057,8 +3138,11 @@
     ],
     "months": null,
     "hours": [
-     7,
-     17
+     [
+      7,
+      17,
+      1
+     ]
     ],
     "weather": null,
     "group": [
@@ -3204,7 +3288,7 @@
    }
   },
   "boat_xuong": {
-   "pack": "ships",
+   "pack": "boats2",
    "size": [
     1.67,
     2.02,
@@ -3234,8 +3318,11 @@
     ],
     "months": null,
     "hours": [
-     4,
-     17
+     [
+      4,
+      17,
+      1
+     ]
     ],
     "weather": null,
     "group": [
@@ -3294,8 +3381,11 @@
     ],
     "months": null,
     "hours": [
-     5,
-     18
+     [
+      5,
+      18,
+      1
+     ]
     ],
     "weather": null,
     "group": [
@@ -3338,8 +3428,11 @@
      "village"
     ],
     "hours": [
-     6,
-     18
+     [
+      6,
+      18,
+      1
+     ]
     ],
     "group": [
      1,
@@ -3378,8 +3471,11 @@
      "wetland"
     ],
     "hours": [
-     6,
-     18
+     [
+      6,
+      18,
+      1
+     ]
     ],
     "group": [
      1,
@@ -3429,8 +3525,11 @@
      10
     ],
     "hours": [
-     14,
-     18
+     [
+      14,
+      18,
+      1
+     ]
     ],
     "group": [
      1,
@@ -3550,8 +3649,11 @@
     ],
     "months": null,
     "hours": [
-     6,
-     12
+     [
+      6,
+      12,
+      1
+     ]
     ],
     "weather": null,
     "group": [
@@ -3638,8 +3740,11 @@
      "market"
     ],
     "hours": [
-     8,
-     22
+     [
+      8,
+      22,
+      1
+     ]
     ],
     "group": [
      1,
@@ -3764,8 +3869,11 @@
     ],
     "months": null,
     "hours": [
-     5,
-     18
+     [
+      5,
+      18,
+      1
+     ]
     ],
     "weather": null,
     "group": [
@@ -3801,8 +3909,11 @@
      "highland"
     ],
     "hours": [
-     5,
-     18
+     [
+      5,
+      18,
+      1
+     ]
     ],
     "group": [
      1,
@@ -4046,8 +4157,11 @@
      "village"
     ],
     "hours": [
-     6,
-     18
+     [
+      6,
+      18,
+      1
+     ]
     ],
     "group": [
      1,
@@ -4087,8 +4201,11 @@
      "highland"
     ],
     "hours": [
-     6,
-     18
+     [
+      6,
+      18,
+      1
+     ]
     ],
     "group": [
      1,
@@ -4682,8 +4799,11 @@
     ],
     "months": null,
     "hours": [
-     6,
-     17
+     [
+      6,
+      17,
+      1
+     ]
     ],
     "weather": null,
     "group": [
@@ -4722,8 +4842,11 @@
      "wetland"
     ],
     "hours": [
-     6,
-     17
+     [
+      6,
+      17,
+      1
+     ]
     ],
     "group": [
      1,
@@ -4769,8 +4892,11 @@
      "wetland"
     ],
     "hours": [
-     6,
-     17
+     [
+      6,
+      17,
+      1
+     ]
     ],
     "group": [
      1,
@@ -4805,8 +4931,11 @@
     ],
     "months": null,
     "hours": [
-     5,
-     18
+     [
+      5,
+      18,
+      1
+     ]
     ],
     "weather": null,
     "group": [
@@ -4915,7 +5044,7 @@
    }
   },
   "fish_traps": {
-   "pack": "street2",
+   "pack": "work2",
    "size": [
     2.71,
     1.82,
@@ -4947,8 +5076,11 @@
     ],
     "months": null,
     "hours": [
-     7,
-     18
+     [
+      7,
+      18,
+      1
+     ]
     ],
     "weather": null,
     "group": [
@@ -4977,7 +5109,7 @@
    }
   },
   "fisher_chai": {
-   "pack": "street2",
+   "pack": "work2",
    "size": [
     2.31,
     2.35,
@@ -5010,8 +5142,11 @@
     ],
     "months": null,
     "hours": [
-     5,
-     18
+     [
+      5,
+      18,
+      1
+     ]
     ],
     "weather": null,
     "group": [
@@ -5420,8 +5555,11 @@
      "field"
     ],
     "hours": [
-     6,
-     18
+     [
+      6,
+      18,
+      1
+     ]
     ],
     "group": [
      1,
@@ -5457,8 +5595,11 @@
      "field"
     ],
     "hours": [
-     7,
-     17
+     [
+      7,
+      17,
+      1
+     ]
     ],
     "group": [
      1,
@@ -5530,8 +5671,11 @@
      "field"
     ],
     "hours": [
-     6,
-     18
+     [
+      6,
+      18,
+      1
+     ]
     ],
     "group": [
      1,
@@ -5579,8 +5723,11 @@
     ],
     "months": null,
     "hours": [
-     5,
-     18
+     [
+      5,
+      18,
+      1
+     ]
     ],
     "weather": null,
     "group": [
@@ -5623,8 +5770,11 @@
      "market"
     ],
     "hours": [
-     6,
-     17
+     [
+      6,
+      17,
+      1
+     ]
     ],
     "group": [
      1,
@@ -6498,7 +6648,7 @@
    "note": "lò gạch / lò gốm: a brick kiln with a domed top, a chimney, a glowing mouth and stacked bricks, ~4 m"
   },
   "kite_flyers": {
-   "pack": "street2",
+   "pack": "work2",
    "size": [
     1.75,
     6.67,
@@ -6532,8 +6682,11 @@
      8
     ],
     "hours": [
-     15,
-     19
+     [
+      15,
+      19,
+      1
+     ]
     ],
     "weather": "dry",
     "group": [
@@ -13836,8 +13989,11 @@
     ],
     "months": null,
     "hours": [
-     6,
-     23
+     [
+      6,
+      23,
+      1
+     ]
     ],
     "weather": null,
     "group": [
@@ -14267,7 +14423,7 @@
    "pbr": true
   },
   "picker_coffee": {
-   "pack": "street2",
+   "pack": "work2",
    "size": [
     1.83,
     1.86,
@@ -14301,8 +14457,11 @@
      12
     ],
     "hours": [
-     6,
-     17
+     [
+      6,
+      17,
+      1
+     ]
     ],
     "weather": null,
     "group": [
@@ -14332,7 +14491,7 @@
    }
   },
   "picker_tea": {
-   "pack": "street2",
+   "pack": "work2",
    "size": [
     2.67,
     1.84,
@@ -14371,8 +14530,11 @@
      10
     ],
     "hours": [
-     6,
-     17
+     [
+      6,
+      17,
+      1
+     ]
     ],
     "weather": null,
     "group": [
@@ -14429,8 +14591,11 @@
      "field"
     ],
     "hours": [
-     6,
-     19
+     [
+      6,
+      19,
+      1
+     ]
     ],
     "group": [
      1,
@@ -14467,8 +14632,11 @@
      "forest"
     ],
     "hours": [
-     6,
-     19
+     [
+      6,
+      19,
+      1
+     ]
     ],
     "group": [
      1,
@@ -14505,8 +14673,11 @@
      "highland"
     ],
     "hours": [
-     6,
-     19
+     [
+      6,
+      19,
+      1
+     ]
     ],
     "group": [
      1,
@@ -14748,8 +14919,11 @@
     ],
     "months": null,
     "hours": [
-     6,
-     20
+     [
+      6,
+      20,
+      1
+     ]
     ],
     "weather": null,
     "group": [
@@ -15304,8 +15478,11 @@
     ],
     "months": null,
     "hours": [
-     7,
-     22
+     [
+      7,
+      22,
+      1
+     ]
     ],
     "weather": null,
     "group": [
@@ -15644,8 +15821,11 @@
     ],
     "months": null,
     "hours": [
-     17,
-     23
+     [
+      17,
+      23,
+      1
+     ]
     ],
     "weather": null,
     "group": [
@@ -15703,8 +15883,16 @@
     ],
     "months": null,
     "hours": [
-     6,
-     21
+     [
+      6,
+      10,
+      1
+     ],
+     [
+      16,
+      21,
+      0.8
+     ]
     ],
     "weather": null,
     "group": [
@@ -15773,8 +15961,11 @@
     ],
     "months": null,
     "hours": [
-     15,
-     21
+     [
+      15,
+      21,
+      1
+     ]
     ],
     "weather": null,
     "group": [
@@ -15833,8 +16024,11 @@
     ],
     "months": null,
     "hours": [
-     6,
-     13
+     [
+      6,
+      13,
+      1
+     ]
     ],
     "weather": null,
     "group": [
@@ -15912,8 +16106,11 @@
     ],
     "months": null,
     "hours": [
-     14,
-     22
+     [
+      14,
+      22,
+      1
+     ]
     ],
     "weather": null,
     "group": [
@@ -15975,8 +16172,11 @@
     ],
     "months": null,
     "hours": [
-     8,
-     18
+     [
+      8,
+      18,
+      1
+     ]
     ],
     "weather": null,
     "group": [
@@ -16034,8 +16234,11 @@
     ],
     "months": null,
     "hours": [
-     6,
-     11
+     [
+      6,
+      11,
+      1
+     ]
     ],
     "weather": null,
     "group": [
@@ -16094,8 +16297,11 @@
     ],
     "months": null,
     "hours": [
-     6,
-     19
+     [
+      6,
+      19,
+      1
+     ]
     ],
     "weather": null,
     "group": [
@@ -16153,8 +16359,11 @@
     ],
     "months": null,
     "hours": [
-     17,
-     23
+     [
+      17,
+      23,
+      1
+     ]
     ],
     "weather": null,
     "group": [
@@ -16212,8 +16421,11 @@
     ],
     "months": null,
     "hours": [
-     9,
-     20
+     [
+      9,
+      20,
+      1
+     ]
     ],
     "weather": null,
     "group": [
@@ -16272,8 +16484,11 @@
     ],
     "months": null,
     "hours": [
-     5,
-     11
+     [
+      5,
+      11,
+      1
+     ]
     ],
     "weather": null,
     "group": [
@@ -16339,8 +16554,11 @@
      2
     ],
     "hours": [
-     6,
-     22
+     [
+      6,
+      22,
+      1
+     ]
     ],
     "weather": null,
     "group": [
@@ -16403,8 +16621,11 @@
     ],
     "months": null,
     "hours": [
-     7,
-     19
+     [
+      7,
+      19,
+      1
+     ]
     ],
     "weather": null,
     "group": [
@@ -17467,7 +17688,7 @@
    }
   },
   "veh_bagac_furniture": {
-   "pack": "vehicles3",
+   "pack": "vehicles4",
    "size": [
     1.13,
     2.22,
@@ -17540,8 +17761,11 @@
     ],
     "months": null,
     "hours": [
-     6,
-     20
+     [
+      6,
+      20,
+      1
+     ]
     ],
     "weather": null,
     "group": [
@@ -17575,7 +17799,7 @@
    }
   },
   "veh_bagac_sand": {
-   "pack": "vehicles3",
+   "pack": "vehicles4",
    "size": [
     1.13,
     1.9,
@@ -17649,8 +17873,11 @@
     ],
     "months": null,
     "hours": [
-     5,
-     20
+     [
+      5,
+      20,
+      1
+     ]
     ],
     "weather": null,
     "group": [
@@ -17675,7 +17902,7 @@
    }
   },
   "veh_bagac_scrap": {
-   "pack": "vehicles3",
+   "pack": "vehicles4",
    "size": [
     1.15,
     1.9,
@@ -17748,8 +17975,11 @@
     ],
     "months": null,
     "hours": [
-     6,
-     19
+     [
+      6,
+      19,
+      1
+     ]
     ],
     "weather": null,
     "group": [
@@ -17857,8 +18087,11 @@
     ],
     "months": null,
     "hours": [
-     5,
-     18
+     [
+      5,
+      18,
+      1
+     ]
     ],
     "weather": null,
     "group": [
@@ -18001,8 +18234,11 @@
     ],
     "months": null,
     "hours": [
-     5,
-     22
+     [
+      5,
+      22,
+      1
+     ]
     ],
     "weather": null,
     "group": [
@@ -18045,8 +18281,11 @@
     ],
     "months": null,
     "hours": [
-     5,
-     22
+     [
+      5,
+      22,
+      1
+     ]
     ],
     "weather": null,
     "group": [
@@ -18093,8 +18332,11 @@
     ],
     "months": null,
     "hours": [
-     4,
-     19
+     [
+      4,
+      19,
+      1
+     ]
     ],
     "weather": null,
     "group": [
@@ -18110,7 +18352,7 @@
    }
   },
   "veh_cargo_trike": {
-   "pack": "vehicles3",
+   "pack": "vehicles4",
    "size": [
     1.27,
     1.9,
@@ -18185,8 +18427,11 @@
     ],
     "months": null,
     "hours": [
-     5,
-     20
+     [
+      5,
+      20,
+      1
+     ]
     ],
     "weather": null,
     "group": [
@@ -18250,7 +18495,7 @@
    }
   },
   "veh_coach_seats": {
-   "pack": "vehicles3",
+   "pack": "vehicles4",
    "size": [
     2.94,
     3.72,
@@ -18490,7 +18735,7 @@
    }
   },
   "veh_container_20": {
-   "pack": "vehicles3",
+   "pack": "vehicles4",
    "size": [
     2.92,
     3.92,
@@ -18596,7 +18841,7 @@
    }
   },
   "veh_container_40": {
-   "pack": "vehicles3",
+   "pack": "vehicles4",
    "size": [
     2.92,
     3.92,
@@ -18767,8 +19012,11 @@
     ],
     "months": null,
     "hours": [
-     8,
-     22
+     [
+      8,
+      22,
+      1
+     ]
     ],
     "weather": null,
     "group": [
@@ -18811,8 +19059,11 @@
     ],
     "months": null,
     "hours": [
-     8,
-     22
+     [
+      8,
+      22,
+      1
+     ]
     ],
     "weather": null,
     "group": [
@@ -18869,7 +19120,7 @@
    }
   },
   "veh_garbage": {
-   "pack": "vehicles3",
+   "pack": "vehicles4",
    "size": [
     2.41,
     2.53,
@@ -18947,8 +19198,11 @@
     ],
     "months": null,
     "hours": [
-     19,
-     5
+     [
+      19,
+      5,
+      1
+     ]
     ],
     "weather": null,
     "group": [
@@ -18973,7 +19227,7 @@
    }
   },
   "veh_garbage_cart": {
-   "pack": "vehicles3",
+   "pack": "vehicles4",
    "size": [
     1.12,
     1.86,
@@ -19007,8 +19261,11 @@
     ],
     "months": null,
     "hours": [
-     18,
-     23
+     [
+      18,
+      23,
+      1
+     ]
     ],
     "weather": null,
     "group": [
@@ -19073,7 +19330,7 @@
    }
   },
   "veh_minibus": {
-   "pack": "vehicles3",
+   "pack": "vehicles4",
    "size": [
     2.4,
     2.34,
@@ -19247,8 +19504,11 @@
     ],
     "months": null,
     "hours": [
-     6,
-     20
+     [
+      6,
+      20,
+      1
+     ]
     ],
     "weather": null,
     "group": [
@@ -19351,8 +19611,11 @@
     ],
     "months": null,
     "hours": [
-     3,
-     10
+     [
+      3,
+      10,
+      1
+     ]
     ],
     "weather": null,
     "group": [
@@ -19437,8 +19700,11 @@
     ],
     "months": null,
     "hours": [
-     6,
-     21
+     [
+      6,
+      21,
+      1
+     ]
     ],
     "weather": null,
     "group": [
@@ -19503,8 +19769,11 @@
     ],
     "months": null,
     "hours": [
-     5,
-     11
+     [
+      5,
+      11,
+      1
+     ]
     ],
     "weather": null,
     "group": [
@@ -19598,8 +19867,11 @@
     ],
     "months": null,
     "hours": [
-     3,
-     12
+     [
+      3,
+      12,
+      1
+     ]
     ],
     "weather": null,
     "group": [
@@ -19693,8 +19965,11 @@
      2
     ],
     "hours": [
-     6,
-     18
+     [
+      6,
+      18,
+      1
+     ]
     ],
     "weather": null,
     "group": [
@@ -19962,8 +20237,11 @@
     ],
     "months": null,
     "hours": [
-     7,
-     18
+     [
+      7,
+      18,
+      1
+     ]
     ],
     "weather": null,
     "group": [
@@ -20323,8 +20601,16 @@
      5
     ],
     "hours": [
-     6,
-     18
+     [
+      6,
+      7.5,
+      1
+     ],
+     [
+      16,
+      17.5,
+      1
+     ]
     ],
     "weather": null,
     "group": [
@@ -20553,8 +20839,11 @@
     ],
     "months": null,
     "hours": [
-     6,
-     19
+     [
+      6,
+      19,
+      1
+     ]
     ],
     "weather": "dry",
     "group": [
@@ -20748,7 +21037,7 @@
    }
   },
   "veh_tractor": {
-   "pack": "vehicles3",
+   "pack": "vehicles4",
    "size": [
     1.7,
     2.12,
@@ -20788,8 +21077,11 @@
     ],
     "months": null,
     "hours": [
-     5,
-     18
+     [
+      5,
+      18,
+      1
+     ]
     ],
     "weather": null,
     "group": [
@@ -20814,7 +21106,7 @@
    }
   },
   "veh_tractor_field": {
-   "pack": "vehicles3",
+   "pack": "vehicles4",
    "size": [
     1.12,
     1.9,
@@ -20861,8 +21153,11 @@
      12
     ],
     "hours": [
-     5,
-     17
+     [
+      5,
+      17,
+      1
+     ]
     ],
     "weather": null,
     "group": [
@@ -20887,7 +21182,7 @@
    }
   },
   "veh_truck_dump": {
-   "pack": "vehicles3",
+   "pack": "vehicles4",
    "size": [
     2.96,
     2.97,
@@ -20990,7 +21285,7 @@
    }
   },
   "veh_truck_flatbed": {
-   "pack": "vehicles3",
+   "pack": "vehicles4",
    "size": [
     2.91,
     2.83,
@@ -21093,7 +21388,7 @@
    }
   },
   "veh_truck_small": {
-   "pack": "vehicles3",
+   "pack": "vehicles4",
    "size": [
     2.2,
     2.48,
@@ -21201,7 +21496,7 @@
    }
   },
   "veh_truck_tanker": {
-   "pack": "vehicles3",
+   "pack": "vehicles4",
    "size": [
     2.91,
     3.0,
@@ -21479,8 +21774,11 @@
     ],
     "months": null,
     "hours": [
-     5,
-     18
+     [
+      5,
+      18,
+      1
+     ]
     ],
     "weather": null,
     "group": [
@@ -21572,8 +21870,11 @@
     ],
     "months": null,
     "hours": [
-     5,
-     19
+     [
+      5,
+      19,
+      1
+     ]
     ],
     "weather": null,
     "group": [
@@ -21711,8 +22012,11 @@
     ],
     "months": null,
     "hours": [
-     7,
-     21
+     [
+      7,
+      21,
+      1
+     ]
     ],
     "weather": null,
     "group": [
@@ -21759,8 +22063,11 @@
     ],
     "months": null,
     "hours": [
-     5,
-     12
+     [
+      5,
+      12,
+      1
+     ]
     ],
     "weather": null,
     "group": [
@@ -21818,8 +22125,11 @@
     ],
     "months": null,
     "hours": [
-     5,
-     18
+     [
+      5,
+      18,
+      1
+     ]
     ],
     "weather": null,
     "group": [
@@ -21921,8 +22231,11 @@
     ],
     "months": null,
     "hours": [
-     6,
-     18
+     [
+      6,
+      18,
+      1
+     ]
     ],
     "weather": null,
     "group": [
@@ -22009,8 +22322,11 @@
     ],
     "months": null,
     "hours": [
-     6,
-     18
+     [
+      6,
+      18,
+      1
+     ]
     ],
     "weather": null,
     "group": [
@@ -22066,8 +22382,11 @@
     ],
     "months": null,
     "hours": [
-     5,
-     19
+     [
+      5,
+      19,
+      1
+     ]
     ],
     "weather": null,
     "group": [
@@ -22127,8 +22446,11 @@
     ],
     "months": null,
     "hours": [
-     7,
-     19
+     [
+      7,
+      19,
+      1
+     ]
     ],
     "weather": null,
     "group": [
@@ -22180,8 +22502,11 @@
     ],
     "months": null,
     "hours": [
-     7,
-     19
+     [
+      7,
+      19,
+      1
+     ]
     ],
     "weather": null,
     "group": [
@@ -22290,8 +22615,11 @@
     ],
     "months": null,
     "hours": [
-     7,
-     17
+     [
+      7,
+      17,
+      1
+     ]
     ],
     "weather": null,
     "group": [
@@ -22344,8 +22672,11 @@
     ],
     "months": null,
     "hours": [
-     5,
-     19
+     [
+      5,
+      19,
+      1
+     ]
     ],
     "weather": null,
     "group": [
@@ -22389,8 +22720,11 @@
     ],
     "months": null,
     "hours": [
-     5,
-     19
+     [
+      5,
+      19,
+      1
+     ]
     ],
     "weather": null,
     "group": [
@@ -22434,8 +22768,11 @@
     ],
     "months": null,
     "hours": [
-     5,
-     19
+     [
+      5,
+      19,
+      1
+     ]
     ],
     "weather": null,
     "group": [
@@ -22479,8 +22816,11 @@
     ],
     "months": null,
     "hours": [
-     5,
-     19
+     [
+      5,
+      19,
+      1
+     ]
     ],
     "weather": null,
     "group": [
@@ -22524,8 +22864,11 @@
     ],
     "months": null,
     "hours": [
-     5,
-     18
+     [
+      5,
+      18,
+      1
+     ]
     ],
     "weather": null,
     "group": [
@@ -22579,8 +22922,11 @@
     ],
     "months": null,
     "hours": [
-     4,
-     18
+     [
+      4,
+      18,
+      1
+     ]
     ],
     "weather": null,
     "group": [
@@ -22633,8 +22979,11 @@
     ],
     "months": null,
     "hours": [
-     5,
-     19
+     [
+      5,
+      19,
+      1
+     ]
     ],
     "weather": null,
     "group": [
@@ -22779,8 +23128,11 @@
     ],
     "months": null,
     "hours": [
-     6,
-     18
+     [
+      6,
+      18,
+      1
+     ]
     ],
     "weather": null,
     "group": [
@@ -22824,8 +23176,11 @@
     ],
     "months": null,
     "hours": [
-     5,
-     19
+     [
+      5,
+      19,
+      1
+     ]
     ],
     "weather": null,
     "group": [
@@ -22869,8 +23224,11 @@
     ],
     "months": null,
     "hours": [
-     5,
-     19
+     [
+      5,
+      19,
+      1
+     ]
     ],
     "weather": null,
     "group": [
@@ -22919,8 +23277,11 @@
     ],
     "months": null,
     "hours": [
-     7,
-     21
+     [
+      7,
+      21,
+      1
+     ]
     ],
     "weather": null,
     "group": [
@@ -22976,8 +23337,11 @@
     ],
     "months": null,
     "hours": [
-     6,
-     18
+     [
+      6,
+      18,
+      1
+     ]
     ],
     "weather": null,
     "group": [
@@ -23014,8 +23378,11 @@
     ],
     "months": null,
     "hours": [
-     5,
-     11
+     [
+      5,
+      11,
+      1
+     ]
     ],
     "weather": null,
     "group": [
@@ -23054,8 +23421,11 @@
     ],
     "months": null,
     "hours": [
-     6,
-     19
+     [
+      6,
+      19,
+      1
+     ]
     ],
     "weather": null,
     "group": [
@@ -23149,8 +23519,11 @@
     ],
     "months": null,
     "hours": [
-     7,
-     19
+     [
+      7,
+      19,
+      1
+     ]
     ],
     "weather": null,
     "group": [
@@ -23193,8 +23566,11 @@
     ],
     "months": null,
     "hours": [
-     5,
-     19
+     [
+      5,
+      19,
+      1
+     ]
     ],
     "weather": null,
     "group": [
@@ -23246,8 +23622,11 @@
     ],
     "months": null,
     "hours": [
-     3,
-     12
+     [
+      3,
+      12,
+      1
+     ]
     ],
     "weather": null,
     "group": [
@@ -23300,8 +23679,16 @@
     ],
     "months": null,
     "hours": [
-     5,
-     10
+     [
+      5,
+      10,
+      1
+     ],
+     [
+      17,
+      21,
+      0.8
+     ]
     ],
     "weather": null,
     "group": [
@@ -23429,8 +23816,21 @@
      5
     ],
     "hours": [
-     6,
-     18
+     [
+      6,
+      7.5,
+      1
+     ],
+     [
+      11,
+      12,
+      0.7
+     ],
+     [
+      16.5,
+      17.5,
+      1
+     ]
     ],
     "weather": null,
     "group": [
@@ -23482,8 +23882,21 @@
      5
     ],
     "hours": [
-     6,
-     18
+     [
+      6,
+      7.5,
+      1
+     ],
+     [
+      11,
+      12,
+      0.7
+     ],
+     [
+      16.5,
+      17.5,
+      1
+     ]
     ],
     "weather": null,
     "group": [
@@ -23541,8 +23954,21 @@
      5
     ],
     "hours": [
-     6,
-     18
+     [
+      6,
+      7.5,
+      1
+     ],
+     [
+      11,
+      12,
+      0.7
+     ],
+     [
+      16.5,
+      17.5,
+      1
+     ]
     ],
     "weather": null,
     "group": [
@@ -23646,8 +24072,16 @@
     ],
     "months": null,
     "hours": [
-     5,
-     7
+     [
+      5,
+      7,
+      1
+     ],
+     [
+      17,
+      20,
+      0.8
+     ]
     ],
     "weather": null,
     "group": [
@@ -23710,8 +24144,11 @@
      5
     ],
     "hours": [
-     6,
-     18
+     [
+      6,
+      18,
+      1
+     ]
     ],
     "weather": null,
     "group": [
@@ -23774,8 +24211,11 @@
      10
     ],
     "hours": [
-     8,
-     17
+     [
+      8,
+      17,
+      1
+     ]
     ],
     "weather": "dry",
     "group": [
@@ -23832,8 +24272,11 @@
     ],
     "months": null,
     "hours": [
-     5,
-     19
+     [
+      5,
+      19,
+      1
+     ]
     ],
     "weather": null,
     "group": [
@@ -23876,8 +24319,11 @@
     ],
     "months": null,
     "hours": [
-     6,
-     22
+     [
+      6,
+      22,
+      1
+     ]
     ],
     "weather": null,
     "group": [
@@ -23934,8 +24380,11 @@
     ],
     "months": null,
     "hours": [
-     5,
-     19
+     [
+      5,
+      19,
+      1
+     ]
     ],
     "weather": null,
     "group": [
@@ -23981,8 +24430,11 @@
     ],
     "months": null,
     "hours": [
-     7,
-     22
+     [
+      7,
+      22,
+      1
+     ]
     ],
     "weather": null,
     "group": [
@@ -24087,8 +24539,11 @@
     ],
     "months": null,
     "hours": [
-     5,
-     18
+     [
+      5,
+      18,
+      1
+     ]
     ],
     "weather": null,
     "group": [
@@ -24208,8 +24663,11 @@
     ],
     "months": null,
     "hours": [
-     6,
-     22
+     [
+      6,
+      22,
+      1
+     ]
     ],
     "weather": null,
     "group": [
@@ -24395,8 +24853,11 @@
     ],
     "months": null,
     "hours": [
-     5,
-     19
+     [
+      5,
+      19,
+      1
+     ]
     ],
     "weather": null,
     "group": [
@@ -24487,8 +24948,11 @@
     ],
     "months": null,
     "hours": [
-     5,
-     19
+     [
+      5,
+      19,
+      1
+     ]
     ],
     "weather": null,
     "group": [
@@ -24578,8 +25042,11 @@
     ],
     "months": null,
     "hours": [
-     5,
-     19
+     [
+      5,
+      19,
+      1
+     ]
     ],
     "weather": null,
     "group": [
@@ -24918,8 +25385,11 @@
     ],
     "months": null,
     "hours": [
-     5,
-     19
+     [
+      5,
+      19,
+      1
+     ]
     ],
     "weather": null,
     "group": [
@@ -24971,8 +25441,11 @@
      10
     ],
     "hours": [
-     20,
-     4
+     [
+      20,
+      4,
+      1
+     ]
     ],
     "weather": null,
     "group": [
@@ -25014,8 +25487,11 @@
     ],
     "months": null,
     "hours": [
-     5,
-     19
+     [
+      5,
+      19,
+      1
+     ]
     ],
     "weather": null,
     "group": [
@@ -25185,8 +25661,11 @@
      4
     ],
     "hours": [
-     7,
-     17
+     [
+      7,
+      17,
+      1
+     ]
     ],
     "weather": null,
     "group": [
@@ -25225,8 +25704,11 @@
     ],
     "months": null,
     "hours": [
-     5,
-     19
+     [
+      5,
+      19,
+      1
+     ]
     ],
     "weather": null,
     "group": [
@@ -25319,8 +25801,11 @@
     ],
     "months": null,
     "hours": [
-     17,
-     7
+     [
+      17,
+      7,
+      1
+     ]
     ],
     "weather": null,
     "group": [
@@ -25452,8 +25937,11 @@
     ],
     "months": null,
     "hours": [
-     5,
-     19
+     [
+      5,
+      19,
+      1
+     ]
     ],
     "weather": null,
     "group": [
@@ -25674,8 +26162,11 @@
     ],
     "months": null,
     "hours": [
-     5,
-     19
+     [
+      5,
+      19,
+      1
+     ]
     ],
     "weather": null,
     "group": [
@@ -25765,8 +26256,11 @@
      4
     ],
     "hours": [
-     6,
-     18
+     [
+      6,
+      18,
+      1
+     ]
     ],
     "weather": null,
     "group": [
@@ -25808,8 +26302,11 @@
     ],
     "months": null,
     "hours": [
-     5,
-     19
+     [
+      5,
+      19,
+      1
+     ]
     ],
     "weather": null,
     "group": [
@@ -25838,7 +26335,7 @@
    "note": "a craftsman's bench: a thick wooden top on trestles with planks and a few tools, ~2 m"
   },
   "worker_salt": {
-   "pack": "street2",
+   "pack": "work2",
    "size": [
     3.22,
     2.46,
@@ -25874,8 +26371,11 @@
      5
     ],
     "hours": [
-     5,
-     17
+     [
+      5,
+      17,
+      1
+     ]
     ],
     "weather": "dry",
     "group": [
@@ -25932,8 +26432,11 @@
     ],
     "months": null,
     "hours": [
-     6,
-     22
+     [
+      6,
+      22,
+      1
+     ]
     ],
     "weather": null,
     "group": [
@@ -26015,6 +26518,6 @@
   "boats",
   "animals"
  ],
- "total_bytes": 7604679,
+ "total_bytes": 7607163,
  "lod": "lod.json"
 }

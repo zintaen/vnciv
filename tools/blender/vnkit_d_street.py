@@ -199,7 +199,7 @@ def stall_banhmi(A):
     st_fig(A, M(0.15, 0, -0.98), arms=((0.95, 0.05), (0.95, 0.05)), stoop=0.12, hat="cap_red")  # noqa: F821
 
 
-st_life("stall_banhmi", "stall", ST_ALL, ST_CITY, [6, 21], 0.14, sticker=["r", "steamer", 1])  # mornings 6-10 and evenings 16-21
+st_life("stall_banhmi", "stall", ST_ALL, ST_CITY, [[6, 10, 1], [16, 21, 0.8]], 0.14, sticker=["r", "steamer", 1])
 
 
 @asset("stall_steamer", ST_PACK, note="quán vỉa hè: a big pot on a honeycomb-charcoal stove, a low table with bowls "  # noqa: F821

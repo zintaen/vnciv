@@ -17,7 +17,8 @@ metadata the living layers (stream divlife) pick by; it goes to kit.json assets[
   {"cls": people|vehicle|boat|animal|wildlife|prop|stall|building|plant,
    "regions": [red_river|north_mountains|central_coast|highlands|south_east|mekong] | null (everywhere; vehmix.json ids),
    "where": [city|town|village|field|highway|port|river|sea|coast|market|forest|highland|wetland|island],
-   "months": [1..12] | null (all year), "hours": [from, to] (24 h, may wrap past midnight) | null (any time),
+   "months": [1..12] | null (all year), "hours": [[from, to, weight 0..1]…] (24 h, a window may wrap past midnight;
+   a part may write one [from, to]: the build makes it [[from, to, 1]]) | null (any time),
    "weather": "rain" | "dry" | "cold" | null, "group": [min, max] (a typical group), "share": 0..1 (rough frequency
    among its class where it lives, illustrative), "species": wildlife.json id (wildlife), "sticker": [sheet, kind, v]}
 Not in kit.json "core": every pack here loads by need (assets.js loadPack)."""
@@ -35,13 +36,30 @@ REG.clear()  # noqa: F821
 _v = open(os.path.join(HERE, "vnkit_v.py")).read()
 exec(compile(_v[_v.index("def sheet("): _v.index("def build():")], "vnkit_v.py:sheet", "exec"))  # noqa: S102
 
-PACKS = ("wild", "ships", "animals2", "vehicles3", "people2", "street2", "regional", "trees2")
+PACKS = ("wild", "ships", "boats2", "animals2", "vehicles3", "vehicles4", "people2", "street2", "work2", "regional", "trees2")
+# finer lazy loading (each pack ≤ ~350 kB): a part registers into its pack, these rules move some models to a sibling
+SPLIT = [(r"^veh_(truck_.+|container_.+|minibus|coach_seats|garbage.*|tractor.*|cargo_trike|bagac_.+)$", "vehicles4"),
+         (r"^boat_(barge_.+|xuong|tourist_river|trang_an|do_ngang|net_raft|kayak|motor)$", "boats2"),
+         (r"^(artisan_.+|picker_.+|worker_salt|beekeeper|kite_flyers|fish_traps|fisher_chai)$", "work2")]
 PARTS = ("life", "wild", "ships", "animals", "vehicles", "people", "ethnic", "street", "regional", "trees")
 LIGHTS, PLATES, LIFE = {}, {}, {}
 for _part in os.environ.get("VNKIT_D_PARTS", ",".join(PARTS)).split(","):
     _pp = os.path.join(HERE, f"vnkit_d_{_part}.py")
     if os.path.exists(_pp):
         exec(compile(open(_pp).read(), os.path.basename(_pp), "exec"))  # noqa: S102
+import re as _re  # noqa: E402
+for _i, (_fn, _n, _p, _kw) in enumerate(REG):  # noqa: F821
+    _to = next((pk for rx, pk in SPLIT if _re.match(rx, _n)), _p)
+    REG[_i] = (_fn, _n, _to, _kw)  # noqa: F821
+
+
+def _norm(life):
+    """life.hours as windows [[from, to, weight]…] (catalog schema time.hours)."""
+    h = (life or {}).get("hours")
+    if h and isinstance(h[0], (int, float)):
+        life["hours"] = [[h[0], h[1], 1]]
+    elif h:
+        life["hours"] = [[w[0], w[1], w[2] if len(w) > 2 else 1] for w in h]
 
 
 def build():
@@ -84,6 +102,7 @@ def build():
             del kit["assets"][k]
         for r in recs:
             n = r["name"]
+            _norm(LIFE.get(n))
             kit["assets"][n] = {"pack": pack, "size": r["size"], "min": r["min"], "verts": r["verts"], "tris": r["tri_count"],
                                 "tint": r["tint"], "note": r["note"], **({"pbr": True} if r.get("rm") else {}),
                                 **({"lights": LIGHTS[n]} if n in LIGHTS else {}), **({"plates": PLATES[n]} if n in PLATES else {}),
@@ -92,6 +111,7 @@ def build():
     if not dry:
         for n, life in LIFE.items():  # (vnkit_d_life.py: the metadata of models other scripts make)
             if n in kit["assets"] and kit["assets"][n]["pack"] not in PACKS:
+                _norm(life)
                 kit["assets"][n]["life"] = life
         kit["packs"] = dict(sorted(kit["packs"].items()))
         kit["assets"] = dict(sorted(kit["assets"].items()))

@@ -1,0 +1,58 @@
+// Boats on rivers and canals (illustrative), ferries, and the trains and metro by their timetables (world/place.js
+// boatPlan, scheduled); the kit's river vessels (or divlife's of the region, setLifeKinds) once their pack lands.
+import { ConeGeometry } from "../../../vendor/three/three.module.js";
+import { register } from "../registry.js";
+import { vehicleAt } from "../logic.js";
+import { getAsset, needLevel } from "../assets.js";
+import { tmpM, tmpQ, tmpS, tmpP, UP, out3, M, merge, tinted, instanced, paint } from "../world/materials.js";
+import { box } from "../world/meshes.js";
+import { boatPlan, scheduledAt, vnMin } from "../world/place.js";
+
+register("scene", { id: "vessels", order: 850, at: { kitLife: 956 }, build(w) {
+  const { C, occ, sp, sched, scene, ground0, railG } = w;
+  // boats: a hull with a small cabin, on rivers and canals (illustrative)
+  const boats = occ ? [] : [...boatPlan(C, sp), ...sched.filter((o) => o.kind === "ferry").map((o) => ({ sched: o }))]; // (world/place.js: river boats where the water is wide enough, ferries by their timetable)
+  let BOATK = ["boat_ghe", "boat_sampan", "boat_ghe", "boat_barge"]; // (rivers: ghe, xuồng, a sand barge now and then; divlife: the catalog's river vessels of the region, setLifeKinds)
+  let boatKitM = null; // (kitLife())
+  const boatM = instanced(merge([[box(2.6, 0.9, 8), "#ffffff", M(0, 0.45, 0), 1], [new ConeGeometry(1.3, 2.2, 4, 1).rotateX(Math.PI / 2).rotateZ(Math.PI / 4), "#ffffff", M(0, 0.45, 5.0, 0, 0, 0, 1.4, 0.7, 1), 1], [box(2.0, 1.3, 3), "#f4efe2", M(0, 1.5, -1.2)], [box(2.2, 0.15, 3.4), "#2f6a58", M(0, 2.2, -1.2)]]), tinted(), Math.max(1, boats.length));
+  boatM.count = boats.length; boatM.frustumCulled = false; scene.add(boatM);
+  const boatC = (i) => ["#7a4e2d", "#2e5e8e", "#3d7a52", "#8e2f2a"][(i * 3) % 4];
+  boats.forEach((_, i) => paint(boatM, i, boatC(i)));
+  // metro / trains: a 3-car train on every rail line, back and forth
+  const trains = (occ ? [] : sched).filter((o) => o.kind !== "ferry"), CARS = 4; // (up to 4 cars each; a train shows 3)
+  const carM = instanced(merge([[box(3, 3.2, 18), "#ffffff", M(0, 1.9, 0), 1], [box(3.04, 1.0, 16), "#22303c", M(0, 2.4, 0)], [box(3.05, 0.25, 18), "#ffffff", M(0, 1.2, 0), 2], [box(2.6, 0.5, 17), "#3a3530", M(0, 0.25, 0)]]), tinted(), Math.max(1, trains.length * CARS));
+  carM.count = trains.length * CARS; carM.frustumCulled = false; scene.add(carM);
+  trains.forEach((o, i) => { for (let c = 0; c < CARS; c++) paint(carM, i * CARS + c, o.kind === "metro" ? "#f4f6f7" : "#f0ece2", o.kind === "metro" ? "#2e86c1" : "#1e5e3a"); });
+  w.sched = null; // (the timetables are the boats' and trains' now)
+  Object.assign(w, { boats, trains });
+  return {
+    update(t) {
+      boats.forEach((b, i) => {
+        const on = b.sched ? !!scheduledAt(b.sched, vnMin(t), 0, out3) : !!vehicleAt(b, t, out3), k = on ? 1 : 0, fk = b.sched ? 1.6 : 1; // (a ferry: a bigger hull)
+        tmpQ.setFromAxisAngle(UP, out3[2] + Math.PI / 2);
+        tmpM.compose(tmpP.set(on ? out3[0] : 0, on ? ground0(out3[0], out3[1]) + 0.1 + Math.sin(t * 1.3 + i) * 0.08 : -1e4, on ? -out3[1] : 0), tmpQ, tmpS.set(k * fk, k * fk, k * fk));
+        if (boatKitM) boatKitM[i % 4].setMatrixAt(i >> 2, tmpM); else boatM.setMatrixAt(i, tmpM);
+      });
+      for (const m of boatKitM || [boatM]) m.instanceMatrix.needsUpdate = true;
+      const vm = vnMin(t);
+      trains.forEach((o, i) => {
+        for (let c = 0; c < CARS; c++) {
+          const at = c < o.cars && scheduledAt(o, vm, c, out3);
+          tmpQ.setFromAxisAngle(UP, (at ? out3[2] : 0) + Math.PI / 2);
+          tmpM.compose(tmpP.set(at ? out3[0] : 0, at ? railG(out3[0], out3[1]) + 0.35 : -1e4, at ? -out3[1] : 0), tmpQ, tmpS.set(at ? 1 : 0, at ? 1 : 0, at ? 1 : 0));
+          carM.setMatrixAt(i * CARS + c, tmpM);
+        }
+      });
+      carM.instanceMatrix.needsUpdate = true;
+    },
+    kitLife() {
+      if (!boatKitM && boats.length && BOATK.every((n) => needLevel(n, 0) && getAsset(n))) {
+        boatKitM = BOATK.map((n, j) => { const a = getAsset(n), m = instanced(a.geometry, a.material, Math.max(1, boats.filter((_, i) => i % 4 === j).length)); m.frustumCulled = false; scene.add(m); return m; });
+        boats.forEach((_, i) => paint(boatKitM[i % 4], i >> 2, boatC(i), boatC(i)));
+        boatM.count = 0;
+      }
+    },
+    lifeKinds(k) { if (!boatKitM && k.vessels) BOATK = k.vessels() || BOATK; },
+    levels: () => w.lifeKinds && !boatKitM && boats.length,
+  };
+} });

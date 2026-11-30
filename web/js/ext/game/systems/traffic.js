@@ -1,0 +1,109 @@
+// Things that move (positions = f(t, seed)): the planned vehicles on the streets, a share of them near the player
+// (re-planned when the player walks far: relife); G5d: the shared traffic sim's agents (drive/traffic.js, setTraffic)
+// drawn here within its ring, where the planned ones shrink away. Near the player the kit's models, farther the
+// procedural shapes (pools, systems/kit.js).
+import { register } from "../registry.js";
+import { rng, planVehicles, roadEnds, vehicleAt } from "../logic.js";
+import { VEH, mixFor, pick, agentPaint } from "../../street/mix.js";
+import { hex3 } from "../geom.js";
+import { getAsset } from "../assets.js";
+import { tmpM, tmpQ, tmpS, tmpP, UP, out3, tinted } from "../world/materials.js";
+import { vehicleGeo, CAR_PAINT, BIKE_PAINT, SHIRT, CONTAINER } from "../world/meshes.js";
+import { kitDy } from "./houses.js";
+
+register("scene", { id: "traffic", order: 800, build(w) {
+  const { C, phone, occ, start, pl, pool, surface } = w;
+  // --- things that move: positions = f(t, seed) ---------------------------------------------------------------------
+  // a share of the vehicles and the sidewalk walkers live near the player (planned here, re-planned when they walk far)
+  const LOCAL_V = occ ? 0 : phone ? 56 : 150; // (G1.6: denser near the player)
+  const nearRows = (x, y, R, maxCls) => C.drive.filter((row) => { if (row[0] > maxCls) return false; for (let i = 1; i + 1 < row.length; i += 2) if (Math.abs(row[i] - x) < R && Math.abs(row[i + 1] - y) < R) return true; return false; });
+  // (G1.6: the nearest streets fill first, two passes, so the street the player stands on is busy)
+  const rowD = (row, x, y) => { let d = Infinity; for (let i = 1; i + 1 < row.length; i += 2) d = Math.min(d, Math.hypot(row[i] - x, row[i + 1] - y)); return d; };
+  const ends = roadEnds(C.drive); // (G1.7: short streets drive on through their junctions)
+  const localV = (x, y, seed) => {
+    const near = nearRows(x, y, 260, 4).map((row) => [Math.min(row[0], 3), ...row.slice(1)]).sort((a, b) => rowD(a, x, y) - rowD(b, x, y)), out = [];
+    for (let pass = 0; pass < 2; pass++) for (let i = 0; i < near.length && out.length < LOCAL_V; i++) out.push(...planVehicles([near[i]], seed + i * 7 + pass * 1009, LOCAL_V - out.length, 0.22, ends));
+    return out;
+  };
+  const vehicles = occ ? [] : planVehicles(C.drive, 11, (phone ? 160 : 420) - LOCAL_V, 1, ends);
+  const lv = localV(start.x, start.y, 17);
+  for (let i = 0; i < LOCAL_V && lv.length; i++) vehicles.push({ ...lv[i % lv.length], off: lv[i % lv.length].off + (i >= lv.length ? 37 * i : 0), local: true });
+  const relane = (v) => { v.lane = Math.sign(v.lane || 1) * (VEH[v.kind].cls === "bike" ? Math.abs(v.lane) + 0.9 : Math.abs(v.lane)); };
+  const cum = mixFor(null, { tourist: C.id === "hn" }), vr = rng(23);
+  const byKind = VEH.map(() => []);
+  for (const v of vehicles) {
+    let k = pick(cum, vr());
+    if (VEH[k].cls === "big" && (v.p.len < 120 || vehicles.indexOf(v) % 3)) k = pick(cum, vr() * 0.85); // fewer big ones in a small square (illustrative)
+    v.kind = k; relane(v);
+    byKind[k].push(v);
+  }
+  // G1.5 kit LOD: pools of instances refilled every frame, the kit's model near the player, the procedural one farther
+  // (riders and walkers are ~1.3k triangles in the kit: a distance cut keeps phones in budget)
+  const NEAR_V = phone ? 55 : 70; // (the kit models are 1.3–4.6 k triangles: beyond these a vehicle is a few dozen pixels, the light shape does; 150 m of kit traffic was ~0.7 M triangles and a third of the desktop frame)
+  const near = (x, y, R) => Math.abs(x - pl[0]) < R && Math.abs(y - pl[1]) < R;
+  const vmat = tinted();
+  const vmesh = byKind.map((list, k) => {
+    if (!list.length) return null;
+    const id = VEH[k].id, cls = VEH[k].cls;
+    const paints = list.map((_, i) => [hex3(cls === "car" ? (id === "taxi" ? "#f4f1e8" : CAR_PAINT[(i * 7) % CAR_PAINT.length]) : cls === "big" ? (id === "bus" ? "#2f7f8f" : id === "coach" ? "#f4f1e8" : "#5b5f66") : BIKE_PAINT[(i * 5) % BIKE_PAINT.length]),
+      hex3(id === "container" ? CONTAINER[i % 3] : SHIRT[(i * 3) % SHIRT.length])]);
+    return { id, list, paints, far: pool(vehicleGeo(id), vmat, list.length), near: null }; // (near: the kit's model, kitLife())
+  }).filter(Boolean);
+  /** A vehicle within 20 m of (x, y): the shared sim's near the player, or the f(t) ones (a buffalo waits for it). */
+  const carNear = (x, y, R = 20) => {
+    if (w.ext?.agents.some((a) => Math.abs(a.x - x) < R && Math.abs(a.y - y) < R)) return true;
+    const tt = w.nowT, q = [0, 0, 0];
+    return vehicles.some((v) => { vehicleAt(v, tt, q); return Math.abs(q[0] - x) < R && Math.abs(q[1] - y) < R; });
+  };
+  // G5d: the shared traffic sim (drive/traffic.js) owns the streets within `ext.r` of the player: its agents are drawn
+  // here (scaled in and out with their alpha), and the planned f(t) vehicles shrink away inside that ring (no pop)
+  const tpools = new Map(); // VEH index → {far, near}
+  const tpool = (k) => {
+    let p = tpools.get(k);
+    if (!p) { const id = VEH[k].id, a = getAsset(`veh_${id}`); p = { far: pool(vehicleGeo(id), vmat, phone ? 60 : 160), near: a ? pool(a.geometry, a.material, phone ? 16 : 32) : null, dy: kitDy(`veh_${id}`) }; tpools.set(k, p); }
+    return p;
+  };
+  const tpaint = (a) => agentPaint(a.kind, a.id).map(hex3); // (street/mix.js: the 2.5D map layer paints the same agent alike)
+  /** setTraffic(agents | null, r): agents [{id, kind, x, y, h, alpha}] each frame; r = the sim's radius (m). */
+  function setTraffic(agents, r = 250) { w.ext = agents ? { agents, r } : null; if (!agents) for (const p of tpools.values()) { p.far.reset(); p.far.done(); p.near?.reset(); p.near?.done(); } }
+  Object.assign(w, { vehicles, near, carNear, setTraffic });
+  return {
+    update(t) {
+      const ext = w.ext;
+      const R = ext ? ext.r : 0;
+      for (const k of vmesh) {
+        k.far.reset(); k.near?.reset();
+        k.list.forEach((v, i) => {
+          vehicleAt(v, t, out3);
+          let sc = 1;
+          if (R) { const d = Math.hypot(out3[0] - pl[0], out3[1] - pl[1]); if (d < R) return; sc = Math.min(1, (d - R) / (R * 0.2)); }
+          tmpQ.setFromAxisAngle(UP, out3[2] + Math.PI / 2); // path heading (x east, y north) → yaw of a +z-facing model
+          const use = k.near?.ok() && near(out3[0], out3[1], NEAR_V) ? k.near : k.far;
+          tmpM.compose(tmpP.set(out3[0], surface(out3[0], out3[1]) + (use === k.near ? k.dy : 0) * sc, -out3[1]), tmpQ, tmpS.set(sc, sc, sc));
+          use.put(tmpM, k.paints[i]);
+        });
+        k.far.done(); k.near?.done();
+      }
+      if (ext) {
+        for (const p of tpools.values()) { p.far.reset(); p.near?.reset(); }
+        for (const a of ext.agents) {
+          const p = tpool(a.kind), f = a.alpha < 1 ? a.alpha * a.alpha * (3 - 2 * a.alpha) : 1;
+          if (f <= 0.01) continue;
+          tmpQ.setFromAxisAngle(UP, a.h + Math.PI / 2);
+          const use = p.near?.ok() && near(a.x, a.y, NEAR_V) ? p.near : p.far;
+          tmpM.compose(tmpP.set(a.x, surface(a.x, a.y) + (use === p.near ? p.dy : 0) * f - (1 - f) * 0.6, -a.y), tmpQ, tmpS.set(f, f, f));
+          if (use.ok()) use.put(tmpM, tpaint(a));
+        }
+        for (const p of tpools.values()) { p.far.done(); p.near?.done(); }
+      }
+    },
+    relife(x, y) {
+      const nv = localV(x, y, 17 + w.lifeN * 13);
+      let i = 0;
+      for (const v of vehicles) if (v.local && nv.length) { const o = nv[i++ % nv.length]; Object.assign(v, { p: o.p, off: o.off + 41 * i, v: o.v, lane: o.lane }); relane(v); }
+    },
+    kitLife() {
+      for (const k of vmesh) if (!k.near) { const a = getAsset(`veh_${k.id}`); if (a) { k.near = pool(a.geometry, a.material, Math.min(k.list.length, phone ? 14 : 28)); k.dy = kitDy(`veh_${k.id}`); } }
+    },
+  };
+} });

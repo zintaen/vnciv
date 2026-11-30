@@ -1,7 +1,7 @@
 // G5d seamless world: the stream's rings and fades, the travel journal, region-cell rooms, rides and cruises vs the
 // Worker's minimums, the motorbike ban on expressways, the walking speeds. Run: node web/js/ext/game/world.test.mjs
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import * as ST from "./stream.js";
 import * as J from "./journal.js";
 import { WALK, RUN, charFor, lookChar, paceOf } from "./live.js";
@@ -85,7 +85,7 @@ console.log(`world (G5d) ok: ${man.cities.length} scenes in ${new Set(man.cities
   assert.equal(live.parked.length, 0);
   const vi = readFileSync(new URL("../../i18n/vi-game.js", import.meta.url), "utf8");
   assert.ok(vi.includes(`"Vietnam's sovereignty. The structures on the island were built by a foreign force during the occupation (since {year}).": "Chủ quyền Việt Nam. Các công trình trên đảo do nước ngoài xây dựng trong thời gian chiếm đóng (từ {year})."`), "the note, en and vi");
-  const src = readFileSync(new URL("./world.js", import.meta.url), "utf8");
+  const src = ["./world.js", ...readdirSync(new URL("./systems/", import.meta.url)).map((f) => `./systems/${f}`)].map((f) => readFileSync(new URL(f, import.meta.url), "utf8")).join("\n"); // (the world and its systems)
   for (const s of ["LOCAL_V = occ ? 0", "vehicles = occ ? []", "crowd = occ ? []", "stalls = occ ? []", "boats = occ ? []", "kind: \"occupied\"", "if (occ) F.poles.length = F.lamps.length = 0"]) assert.ok(src.includes(s), s);
   const md = readFileSync(new URL("./mode.js", import.meta.url), "utf8"); // the card and note line: only lines that apply
   assert.ok(md.includes('this.C.occupier_built ? t("The buildings are drawn as plain shapes') && md.includes('C.occupier_built ? t("Buildings: OpenStreetMap footprints, heights from OSM or the GHSL 100 m average, drawn as plain shapes.")'));

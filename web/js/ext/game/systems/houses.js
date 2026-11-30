@@ -1,0 +1,235 @@
+// The buildings: one mesh per tile with a material per group (facade atlases lit at night, roofs), each tile in three
+// meshes crossfaded by the camera's distance; the rooftop water tanks; the collision and camera rays (logic.js
+// blocker). And the kit houses and blocks the kit relay lays near the player (systems/kit.js relay): kitHouse,
+// kitBlock.
+import { BufferGeometry, Color, CylinderGeometry, DoubleSide, InstancedBufferAttribute, InstancedMesh, MeshLambertMaterial, MeshStandardMaterial, Vector3 } from "../../../vendor/three/three.module.js";
+import { register } from "../registry.js";
+import { buildings, hex3, MAT, roadIndex, oldFabric, heightGrid } from "../geom.js";
+import { hidden } from "../landmarks.js";
+import { getAsset, kitPlaces, kitInfo } from "../assets.js";
+import { lookTags, blocker } from "../logic.js";
+import { tmpM, tmpQ, tmpS, tmpP, UP, geo, M, merge, instanced, facade, roofTex, COLONIAL_WIKI, holed } from "../world/materials.js";
+import { box } from "../world/meshes.js";
+import { frontProps } from "../world/place.js";
+/** m a kit model is lifted so its lowest point (kit.json min y: tyres squashed a few cm under 0) stands on the surface. */
+export const kitDy = (name) => Math.max(0, -(kitInfo(name)?.min?.[1] ?? 0));
+
+register("scene", { id: "houses", order: 200, pause: true, build(w) {
+  const { C, half, phone, occ, allB, ground, scene, camera, keep, aniso, texUse } = w;
+  // buildings: one mesh, a material per group (facade atlases lit at night, roofs)
+  // in tiles (about 500 m), so the camera and the shadow pass skip what they do not see
+  const roadD = roadIndex(C.roads), tile = Math.max(250, (half * 2) / 12), tiles = new Map(); // (≈250 m: finer culling)
+  // landmarks.json places (landmarks.js) replace the plain blocks under them; the kit's own landmark models keep theirs
+  const lmRows = C.lmRows || [], lmHide = hidden(lmRows);
+  // a kit "place" model (a fountain lake: Hồ Con Rùa) clears the blocks whose middle falls within its footprint's circle
+  const clear = kitPlaces(C.id).map(([, a]) => [a.place.x, a.place.y, Math.max(a.size[0], a.size[2]) / 2]);
+  // a tier-A model also drops the blocks whose middle lies under its low parts (below 8 m: an islet, a bridge deck, a
+  // pier, a tower's base), on a 2 m grid; for places OSM gives as a line or a point (no outline to drop by)
+  const under = new Set();
+  for (const r of lmRows) {
+    const a = r.asset && getAsset(r.asset), g = a?.geometry; if (!g || r.ring) continue;
+    const P = g.attributes.position.array, I = g.index ? g.index.array : [...Array(P.length / 3).keys()];
+    for (let t = 0; t + 2 < I.length; t += 3) {
+      const q = [I[t], I[t + 1], I[t + 2]].map((i) => [P[i * 3] + r.x, P[i * 3 + 1], r.y - P[i * 3 + 2]]);
+      if (q.some((v) => v[1] > 8)) continue;
+      const x0 = Math.floor(Math.min(...q.map((v) => v[0])) / 2), x1 = Math.floor(Math.max(...q.map((v) => v[0])) / 2), y0 = Math.floor(Math.min(...q.map((v) => v[2])) / 2), y1 = Math.floor(Math.max(...q.map((v) => v[2])) / 2);
+      if ((x1 - x0) * (y1 - y0) > 100) continue; // (a long sliver: its box is not its footprint)
+      for (let i = x0; i <= x1; i++) for (let j = y0; j <= y1; j++) under.add(i * 65536 + j);
+    }
+  }
+  const hideR = lmRows.flatMap((r) => (r.asset && kitInfo(r.asset)?.landmark?.hide || []).map((f) => { const q = []; for (let i = 0; i + 1 < f.length; i += 2) q.push([r.x + f[i], r.y + f[i + 1]]); return q; }));
+  const inR = (q, x, y) => { let c = false; for (let i = 0, j = q.length - 1; i < q.length; j = i++) if ((q[i][1] > y) !== (q[j][1] > y) && x < ((q[j][0] - q[i][0]) * (y - q[i][1])) / (q[j][1] - q[i][1]) + q[i][0]) c = !c; return c; };
+  const hideAt = (b) => { if (!hideR.length) return false; let x = 0, y = 0, n = 0; for (let i = 2; i + 1 < b.length; i += 2) { x += b[i]; y += b[i + 1]; n++; } return hideR.some((q) => inR(q, x / n, y / n)); }; // (a model's own "hide" outlines: the blocks it replaces)
+  const midXY = (b) => { let x = 0, y = 0, n = 0; for (let i = 2; i + 1 < b.length; i += 2) { x += b[i]; y += b[i + 1]; n++; } return [x / n, y / n]; };
+  const mid = (b) => { const [x, y] = midXY(b); return Math.floor(x / 2) * 65536 + Math.floor(y / 2); };
+  const cleared = (b) => clear.length > 0 && clear.some(([x, y, r]) => { const [mx, my] = midXY(b); return Math.hypot(mx - x, my - y) < r; });
+  for (const row of allB) { if (lmHide(row) || (under.size && under.has(mid(row))) || hideAt(row) || cleared(row)) continue; const k = `${Math.floor(row[2] / tile)},${Math.floor(row[3] / tile)}`; (tiles.get(k) || tiles.set(k, []).get(k)).push(row); }
+  const ta0 = performance.now(), grid = heightGrid(allB, half);
+  // G1.7: colonial-era facades within 220 m of these French-era landmarks (by Wikidata id, when the scene lists them):
+  // TP.HCM Notre-Dame cathedral, Central Post Office, Opera House, City Hall, Fine Arts Museum; Hà Nội Opera House, Bắc
+  // Bộ Phủ, St Joseph's Cathedral, National Museum of Vietnamese History. A styling rule, not a heritage map.
+  const coAt = (C.landmarks || []).filter((l) => COLONIAL_WIKI.has(l.wiki));
+  const bopt = { tags: lookTags(C.look), roadD, old: oldFabric(allB, C.zones), detail: !phone && !occ, grid, blocks: !occ && !!getAsset("mr_shop"), colonial: !occ && coAt.length ? (x, y) => coAt.some((l) => (l.x - x) ** 2 + (l.y - y) ** 2 < 220 * 220) : null };
+  const bgeo = { n: 0, styles: {}, tanks: [], tiles: [], kit: [], blocks: [] };
+  const tileRows = [...tiles.values()];
+  for (const rows of tileRows) {
+    const b = buildings(rows, ground, { ...bopt, withFar: true }); // (the far boxes in the same pass: b.far)
+    bgeo.n += b.n; for (const v of b.tanks) bgeo.tanks.push(v); bgeo.tiles.push(b);
+    for (const o of b.kit) bgeo.kit.push(o);
+    for (const o of b.blocks) bgeo.blocks.push(o);
+    for (const [k, v] of Object.entries(b.styles)) bgeo.styles[k] = (bgeo.styles[k] || 0) + v;
+  }
+  const px = phone ? 32 : 64;
+  const kinds = [["shop", 11], ["plain", 12], ["house", 13], ["apt", 14], ["glass", 15]].map(([k, s]) => facade(k, px, s));
+  for (const f of kinds) { f.map.anisotropy = f.lit.anisotropy = aniso; keep(f.map); keep(f.lit); }
+  const bmats = [];
+  bmats[MAT.SHOP] = kinds[0]; bmats[MAT.PLAIN] = kinds[1]; bmats[MAT.HOUSE] = kinds[2]; bmats[MAT.APT] = kinds[3]; bmats[MAT.GLASS] = kinds[4];
+  // glass (desktop): a light PBR surface reflecting the sky (an environment from the sky dome, setDay); the rest Lambert
+  const facadeMats = bmats.map((f, k) => holed(k === MAT.GLASS && !phone ? new MeshStandardMaterial({ vertexColors: true, map: f.map, emissiveMap: f.lit, emissive: new Color("#ffffff"), emissiveIntensity: 0, roughness: 0.22, metalness: 0.45 })
+    : new MeshLambertMaterial({ vertexColors: true, map: f.map, emissiveMap: f.lit, emissive: new Color("#ffffff"), emissiveIntensity: 0 }), "box"));
+  for (const k of [MAT.SHOP, MAT.PLAIN, MAT.HOUSE, MAT.APT]) texUse.push([facadeMats[k], "plaster", 2]);
+  if (!phone) texUse.push([facadeMats[MAT.GLASS], "glass", 3]);
+  const rtex = keep(roofTex());
+  facadeMats[MAT.ROOF] = holed(new MeshLambertMaterial({ vertexColors: true, side: DoubleSide }), "box");
+  facadeMats[MAT.PITCH] = holed(new MeshLambertMaterial({ vertexColors: true, map: rtex, side: DoubleSide }), "box");
+  texUse.push([facadeMats[MAT.PITCH], "tiles", 1]);
+  if (occ) { const grey = holed(new MeshLambertMaterial({ color: "#a3a19c" }), "box"); for (let k = 0; k < facadeMats.length; k++) facadeMats[k] = grey; }
+  // PBR hints for the real look (look/shade.js): plaster and paint rough, tiles a little less, glass keeps its own
+  for (const [k, p] of [[MAT.SHOP, 0.82], [MAT.PLAIN, 0.9], [MAT.HOUSE, 0.86], [MAT.APT, 0.8], [MAT.ROOF, 0.93], [MAT.PITCH, 0.72]]) facadeMats[k].userData.pbr = { roughness: p };
+  // building tiles (≈250 m, frustum-culled by the camera and the shadow pass), each in three meshes crossfaded by the
+  // distance of each vertex from the camera (assets.js lodPatch): near = the footprints with their roofs; its details
+  // (awnings, balconies, parapets, stair heads) within TILE_D[1]; far = one oriented box with a flat roof per
+  // building (geom.js far) beyond TILE_D[0]. One-instance InstancedMeshes: the fade is a per-instance attribute.
+  const tileLod = [], tileOne = (g, mat, c) => {
+    const m = new InstancedMesh(g, mat, 1);
+    m.setMatrixAt(0, tmpM.makeTranslation(c.x, 0, c.z)); m.computeBoundingSphere();
+    g.setAttribute("lodF", new InstancedBufferAttribute(new Float32Array(4), 4));
+    m.castShadow = m.receiveShadow = true; scene.add(m);
+    return m;
+  };
+  bgeo.tiles.forEach((b, ti) => {
+    const bg = geo(b, false);
+    bg.computeBoundingBox();
+    const c = bg.boundingBox.getCenter(new Vector3()).setY(0);
+    bg.translate(-c.x, 0, -c.z); // (the instance carries the centre: the shader's distance is to it)
+    for (const gr of b.groups) if (gr.mat !== MAT.DETAIL) bg.addGroup(gr.start, gr.count, gr.mat);
+    const t = { c, near: tileOne(bg, facadeMats, c), detail: null, far: null };
+    t.r = Math.hypot(bg.boundingBox.max.x - bg.boundingBox.min.x, bg.boundingBox.max.z - bg.boundingBox.min.z) / 2;
+    const dg = b.groups.find((gr) => gr.mat === MAT.DETAIL);
+    if (dg) {
+      const g2 = new BufferGeometry();
+      for (const k in bg.attributes) if (k !== "lodF") g2.setAttribute(k, bg.attributes[k]);
+      g2.setIndex(bg.index); g2.setDrawRange(dg.start, dg.count); bg.computeBoundingSphere(); g2.boundingSphere = bg.boundingSphere;
+      t.detail = tileOne(g2, facadeMats[MAT.ROOF], c);
+    }
+    const fb = b.far, fg = geo(fb, false);
+    fg.translate(-c.x, 0, -c.z);
+    for (const gr of fb.groups) fg.addGroup(gr.start, gr.count, gr.mat);
+    t.far = tileOne(fg, facadeMats, c);
+    tileLod.push(t);
+  });
+  /** [far boxes beyond, details within] in metres from the camera to a tile's centre (≥ the tile's half diagonal) */
+  function TILE_D() { const lite = phone || w.lodTier === "clean"; return phone && w.lodTier === "clean" ? [240, 180] : lite ? [280, 200] : [420, 240]; }
+  let tileKey = "";
+  /** Each draw: which of a tile's meshes are in, and (on a tier change) their fades. */
+  function tilesLod() {
+    const [D, Dd] = TILE_D(), key = `${D}|${Dd}`, cp = camera.position;
+    for (const t of tileLod) {
+      if (key !== tileKey) {
+        // (negative = by each vertex's distance, assets.js: a tile is ~250 m across)
+        t.near.geometry.attributes.lodF.array.set([0, 0, -D * 0.9, -D * 1.1]); t.far.geometry.attributes.lodF.array.set([-D * 0.9, -D * 1.1, 0, 0]);
+        t.detail?.geometry.attributes.lodF.array.set([0, 0, -Dd * 0.9, -Dd * 1.1]);
+        for (const m of [t.near, t.far, t.detail]) if (m) m.geometry.attributes.lodF.needsUpdate = true;
+      }
+      const d = Math.hypot(t.c.x - cp.x, t.c.z - cp.z), r = t.r; // (nearest and farthest parts: d ∓ r)
+      t.near.visible = d - r < D * 1.1 + 1; t.far.visible = d + r > D * 0.9 - 1; if (t.detail) t.detail.visible = d - r < Dd * 1.1 + 1;
+    }
+    tileKey = key;
+  }
+  delete bgeo.tiles;
+  bopt.grid = null; // (the AO grid, megabytes: closures of this scope would keep it for the scene's life)
+  if (occ) { bgeo.kit.length = 0; bgeo.blocks.length = 0; bgeo.tanks.length = 0; }
+  w.aoMs = performance.now() - ta0; // (footprints + baked AO + normals)
+  const block = blocker(allB, half);
+  // rooftop water tanks (stainless, on a small stand)
+  const nt = bgeo.tanks.length / 5, TK = bgeo.tanks;
+  let tankM = null;
+  /** The procedural tanks, less those on the kit houses drawn now (within r of x, y). */
+  const fillTanks = (x = 0, y = 0, r = 0, far = Infinity) => {
+    if (!tankM) return;
+    let n = 0;
+    for (let i = 0; i < nt; i++) {
+      if (r && Math.hypot(TK[i * 5 + 3] - x, TK[i * 5 + 4] - y) < r) continue;
+      if (Math.hypot(TK[i * 5] - x, TK[i * 5 + 2] + y) > far) continue; // (a tank is a few pixels farther off)
+      tmpM.compose(tmpP.set(TK[i * 5], TK[i * 5 + 1], TK[i * 5 + 2]), tmpQ.setFromAxisAngle(UP, i * 1.7), tmpS.set(1, 1, 1)); tankM.setMatrixAt(n++, tmpM);
+    }
+    tankM.count = n; tankM.instanceMatrix.needsUpdate = true;
+  };
+  if (nt) {
+    const tg = merge([[new CylinderGeometry(0.55, 0.55, 1.3, 10), "#d9dde0", M(0, 1.15, 0, 0, 0, Math.PI / 2)], [box(1.2, 0.5, 0.9), "#8d8f90", M(0, 0.25, 0)]]);
+    tankM = instanced(tg, new MeshLambertMaterial({ vertexColors: true }), nt);
+    fillTanks(); tankM.computeBoundingSphere();
+    scene.add(tankM);
+  }
+  Object.assign(w, { roadD, tile, bgeo, facadeMats, block, fillTanks });
+  return {
+    draw: tilesLod,
+    setDay({ night }) { for (const m of facadeMats) if (m.emissiveMap) m.emissiveIntensity = night * 1.15; },
+    uploadAll(off) { for (const t of tileLod) for (const m of [t.near, t.detail, t.far]) if (m && !m.visible) { m.visible = true; off.push(m); } },
+  };
+} });
+
+export const hk = (k, s) => (Math.imul(k + 1, 2654435761) ^ Math.imul(s + 7, 40503)) >>> 0;
+const P3 = (a) => a.map(hex3);
+const TONC = P3(["#3f6f9a", "#a8432f", "#9aa0a3", "#4f7f5a", "#5f86a8"]), POTC = P3(["#9a5638", "#2e5f9a", "#b06a42", "#3b6f52", "#7a5238", "#c8c0b0"]);
+const SIGNC = P3(["#b0302a", "#e0b828", "#22588f", "#2f8a4c", "#c83a30", "#d8862a", "#1e7a8a", "#e2ded4"]), STOOLC = P3(["#c8402f", "#2d6fb0", "#d9b53e", "#3b8a52"]), GREY = hex3("#9a9a96");
+const MOTOC = P3(["#1c1d20", "#e4e2dc", "#8c1f22", "#9ea2a6", "#23345a", "#5a5e63", "#c8c2b4", "#2a2c30", "#6e1a1c", "#d8d6d0"]); // (parked bikes: black, pearl, wine, silver, navy …)
+/** The bays of a block's walls (about 4 m each): f(x, z (three), yaw, sx, bay number). */
+function bays(o, f) {
+  for (let i = 0, q = 0; i < o.walls.length; i += 4) {
+    const ax = o.walls[i], ay = o.walls[i + 1], bx = o.walls[i + 2], by = o.walls[i + 3], L = Math.hypot(bx - ax, by - ay), n = Math.max(1, Math.round(L / 4));
+    const nx = (by - ay) / L, ny = -(bx - ax) / L, yaw = Math.atan2(nx, -ny);
+    for (let j = 0; j < n; j++, q++) { const t = (j + 0.5) / n; f(ax + (bx - ax) * t + nx * 0.02, -(ay + (by - ay) * t + ny * 0.02), yaw, L / (4 * n), q); }
+  }
+}
+/** A block's storeys: [ground height, storey height, storeys above the ground floor, y scale] by kind. */
+const rows = (o) => { const [g0, f0] = o.kind === "tower" || o.kind === "office" ? [6, 14.4] : o.kind === "colonial" ? [4.6, 4.2] : [4.2, 3.3], nf = Math.max(o.kind === "tower" || o.kind === "office" ? 1 : 0, Math.round((o.h - g0) / f0)); return [g0, f0, nf, o.h / (g0 + f0 * nf)]; };
+export const blockCost = (o) => (o.cost ??= (() => { let n = 0; bays(o, () => n++); return n * (rows(o)[2] + 2); })());
+/** One block: per bay a ground module, the storeys and a cap (shop, AC/balcony columns and signs; tower glass;
+ * colonial arcade, shuttered windows and a cornice). */
+export function kitBlock(w, o) {
+  const { kput, clutter } = w;
+  const [g0, f0, nf, sy] = rows(o), top = o.g + o.h, T = o.kind === "tower" || o.kind === "office", Co = o.kind === "colonial";
+  const glass = hk(o.k, 500) % 3 ? "tw_glass" : "tw_fins";
+  bays(o, (X, Z, yaw, sx, q) => {
+    const sb = SIGNC[hk(o.k, 400 + q) % 8];
+    kput(T ? "tw_lobby" : Co ? "co_ground" : "mr_shop", X, o.g, Z, yaw, sx, sy, 1, o.paint, sb);
+    if (clutter && !T && hk(o.k, 700 + q) % 100 < (Co ? 30 : 85)) {
+      const fx = Math.sin(yaw), fz = Math.cos(yaw), h = hk(o.k, 701 + q);
+      clutter.sign(X + fx * 0.32, o.g + g0 * sy - 0.6, Z + fz * 0.32, yaw, 4 * sx * 0.86, 0.85, false, h);
+      if (!Co && nf > 1 && h % 100 < 22) for (const sd of [1, -1]) clutter.sign(X + fx * 0.6 + Math.cos(yaw) * 1.7 * sx, o.g + (g0 + 1.6) * sy, Z + fz * 0.6 - Math.sin(yaw) * 1.7 * sx, yaw + (sd * Math.PI) / 2, 0.6, 2.4, true, h >>> 4);
+    }
+    const balc = hk(o.k, 200 + q) % 100 < [80, 45, 12][hk(o.k, 199) % 3]; // (a balcony scheme per block: most, some or few bays)
+    for (let s = 0; s < nf; s++) {
+      const name = T ? glass : Co ? "co_floor" : s < 2 && hk(o.k, 300 + q * 7 + s) % 100 < 30 ? "mr_floor_sign" : balc ? "mr_floor_balc" : "mr_floor_ac";
+      kput(name, X, o.g + (g0 + f0 * s) * sy, Z, yaw, sx, sy, 1, o.paint, SIGNC[hk(o.k, 600 + q * 7 + s) % 8]);
+    }
+    kput(T ? "tw_crown" : Co ? "co_cornice" : "mr_cap", X, top, Z, yaw, sx, 1, 1, o.paint);
+  });
+}
+/** One kit house: modules on the front line, the roof over the footprint, roof things and shop-front things. */
+export function kitHouse(w, o) {
+  const { kput, clutter, hasMid, sp, surface } = w;
+  const Lf = Math.hypot(o.bx - o.ax, o.by - o.ay), nm = Lf > 6.5 ? 2 : 1, sx = Lf / (4 * nm);
+  const tall = o.h >= 15 && hasMid, g0 = tall ? 4.2 : 3.6; // G1.7: a narrow mid-rise (5+ storeys) takes the shophouse-block modules
+  const nf = Math.max(0, Math.round((o.h - g0) / 3.3)), sy = o.h / (g0 + 3.3 * nf);
+  const fx = Math.sin(o.yaw), fz = Math.cos(o.yaw), cy = Math.cos(o.yaw), balc = hk(o.k, 89) % 100 < 50;
+  for (let j = 0; j < nm; j++) {
+    const f = (j + 0.5) / nm, X = o.ax + (o.bx - o.ax) * f + fx * 0.02, Z = -(o.ay + (o.by - o.ay) * f) + fz * 0.02;
+    kput(tall ? "mr_shop" : "no_shop", X, o.g, Z, o.yaw, sx, sy, 1, o.paint, tall ? SIGNC[hk(o.k, 88 + j) % 8] : o.awning);
+    if (clutter) { // a lettered board over the shop, often a vertical one out from the wall, AC units, laundry
+      const h = hk(o.k, 150 + j), w = Lf / nm, ax = (o.bx - o.ax) / Lf, az = -(o.by - o.ay) / Lf;
+      if (h % 100 < 88) clutter.sign(X + fx * 0.34, o.g + g0 * sy - 0.55, Z + fz * 0.34, o.yaw, w * 0.86, 0.8, false, h >>> 3);
+      if (nf > 0 && h % 100 < 42) { const e = (w / 2 - 0.35) * (h & 1 ? 1 : -1); for (const sd of [1, -1]) clutter.sign(X + ax * (e + sd * 0.01) + fx * 0.62, o.g + (g0 + 1.5) * sy, Z + az * (e + sd * 0.01) + fz * 0.62, o.yaw + (sd * Math.PI) / 2, 0.6, 2.3, true, h >>> 9); }
+      for (let s = 0; s < nf; s++) {
+        const v = hk(o.k, 90 + s * 2 + j) % 100, a = hk(o.k, 160 + s * 3 + j), y0 = o.g + (g0 + 3.3 * s) * sy;
+        if (a % 100 < 55) { const e = (w / 2 - 0.62) * (a & 2 ? 1 : -1); clutter.ac(X + ax * e + fx * 0.03, y0 + 2.45 * sy, Z + az * e + fz * 0.03, o.yaw, a >>> 4); }
+        if (!tall && v >= 38 && v < 74 && a % 100 > 50) clutter.laundry(X + fx * 0.85, y0 + 2.35 * sy, Z + fz * 0.85, o.yaw, a >>> 8);
+      }
+    }
+    for (let s = 0; s < nf; s++) {
+      const v = hk(o.k, 90 + s * 2 + j) % 100;
+      const name = tall ? (s < 2 && v < 25 ? "mr_floor_sign" : balc !== (v < 15) ? "mr_floor_balc" : "mr_floor_ac") : v < 38 ? "no_floor" : v < 74 ? "no_floor_balcony" : "no_floor_cage";
+      kput(name, X, o.g + (g0 + 3.3 * s) * sy, Z, o.yaw, sx, sy, 1, o.paint, SIGNC[(v + j) % 8]);
+    }
+  }
+  const top = o.g + o.h, R = (lx, lz) => [o.x + lx * cy + lz * fx, -o.y - lx * fx + lz * cy]; // roof-local → three x, z
+  if (o.roof === "ngoi") kput("no_roof_ngoi", o.x, top, -o.y, o.yaw + Math.PI / 2, o.d / 4, Math.min(1.3, o.w / 4), o.w / 4, o.paint); // (the ridge runs front to back: the gable faces the street)
+  else kput(o.roof === "terrace" ? "no_roof_terrace" : "no_roof_flat", o.x, top, -o.y, o.yaw, o.w / 4, 1, o.d / 4, o.paint);
+  if (o.roof === "ton") { const dt = Math.min(o.d, 6), [tx, tz] = R(0, -(o.d - dt) / 2); kput("no_roof_ton", tx, top, tz, o.yaw, o.w / 4, 1, dt / 4, GREY, TONC[o.k % 5]); } // a sheet shed over the back of the roof
+  const flatTop = o.roof === "flat" || o.roof === "terrace";
+  if (flatTop && hk(o.k, 120) % 100 < 65) { const [tx, tz] = R((hk(o.k, 121) % 2 ? 1 : -1) * o.w * 0.24, o.d * 0.12); kput(hk(o.k, 122) % 2 ? "water_tank_v" : "water_tank_h", tx, top + 0.05, tz, o.yaw, 1, 1, 1); }
+  if (o.roof !== "ngoi" && hk(o.k, 123) % 100 < 30) { const [tx, tz] = R((hk(o.k, 121) % 2 ? -1 : 1) * o.w * 0.28, -o.d * 0.3); kput(hk(o.k, 124) % 3 ? "antenna_tv" : "antenna_dish", tx, top + (o.roof === "ton" ? 2.85 : 0.05), tz, o.yaw, 1, 1, 1); }
+  // on the sidewalk in front of the shop (never on a carriageway, in water or in a building: world/place.js)
+  for (const [name, x, y, yaw, pa, pb] of frontProps(o, sp, hk, { POTC, SIGNC, STOOLC, MOTOC })) kput(name, x, surface(x, y) + kitDy(name), -y, yaw, 1, 1, 1, pa, pb);
+}

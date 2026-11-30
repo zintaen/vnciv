@@ -1,0 +1,57 @@
+// Where the player starts (G1.5), and where the local life is planned around (pl: the player's x, y, set by view()).
+import { register } from "../registry.js";
+import { pathOf } from "../logic.js";
+import { ROAD } from "../world/materials.js";
+
+register("scene", { id: "start", order: 700, build(w) {
+  const { C, half, roadD, block, wet, treeAt, poles, lamps, bgeo } = w;
+  // --- G1.5: where the player starts: on a dry sidewalk of a main street near the scene's centre, facing the most open
+  // view, with a landmark in sight when one is near (scored over 16 headings; never in water or inside a building)
+  function pickStart() {
+    const cands = [];
+    for (const row of C.roads || []) {
+      if (row[0] > 3) continue;
+      const len = pathOf(row, 1).len;
+      for (let i = 1, run = 0; i + 3 < row.length; run += Math.hypot(row[i + 2] - row[i], row[i + 3] - row[i + 1]), i += 2) {
+        const d = Math.hypot(row[i], row[i + 1]);
+        if (d < 500) cands.push([d + (run > 22 && len - run > 22 ? 0 : 450), row, i]); // (away from a junction first)
+      }
+    }
+    cands.sort((a, b) => a[0] - b[0]);
+    const lms = (C.landmarks || []).filter((l) => !wet(l.x, l.y) || /Dragon/.test(l.name));
+    const clutter = [...treeAt.flat(), ...poles, ...lamps];
+    const shopG = new Map(), gk = (i, j) => i * 4099 + j; // G1.6: a street lined with nhà ống shops (kit houses within 60 m)
+    for (const o of bgeo.kit) { const k = gk(Math.floor(o.x / 30), Math.floor(o.y / 30)); shopG.set(k, (shopG.get(k) || 0) + 1); }
+    const shops = (x, y, r = 2, full = 40) => { let n = 0; const i0 = Math.floor(x / 30), j0 = Math.floor(y / 30); for (let i = i0 - r; i <= i0 + r; i++) for (let j = j0 - r; j <= j0 + r; j++) n += shopG.get(gk(i, j)) || 0; return Math.min(1, n / full); };
+    let best = null;
+    for (const [d, row, i] of cands.slice(0, 90)) {
+      const hd = Math.atan2(row[i + 3] - row[i + 1], row[i + 2] - row[i]), off = (row.w ?? ROAD[row[0]].w) / 2 + 1.8;
+      for (const sd of [1, -1]) {
+        const x = (row[i] + row[i + 2]) / 2 + Math.sin(hd) * off * sd, y = (row[i + 1] + row[i + 3]) / 2 - Math.cos(hd) * off * sd;
+        if (Math.abs(x) > half - 60 || Math.abs(y) > half - 60 || block.hit(x, y, 0.8) || wet(x, y) || roadD(x, y) < off - 0.4) continue; // (not on the other carriageway)
+        if (clutter.some(([px, py]) => Math.abs(px - x) < 5 && Math.abs(py - y) < 5)) continue; // not against a pole or a trunk
+        const along0 = Math.atan2(Math.cos(hd), Math.sin(hd)), shop = shops(x, y); // the street's bearing as a yaw
+        const poleNear = poles.filter(([px, py]) => Math.abs(px - x) < 20 && Math.abs(py - y) < 20); // (none between the camera and the player)
+        for (let k = 0; k < 16; k++) {
+          const yaw = (k / 16) * 6.2832, vx = Math.sin(yaw), vy = Math.cos(yaw);
+          const open = block.ray(x, y, 3, x + vx * 140, y + vy * 140, 3), back = Math.min(...[-2.2, 0, 2.2].map((o) => block.ray(x + vy * o, y - vx * o, 4, x - vx * 18 + vy * o, y - vy * 18 - vx * o, 10))); // (a camera-wide corridor: kit balconies stand out of the footprints)
+          if (back < 0.95 || Math.abs(Math.cos(yaw - along0)) < 0.8) continue; // (the camera would sit in a building, or in the shop fronts' balconies, behind the player)
+          if (poleNear.some(([px, py]) => { const t = -((px - x) * vx + (py - y) * vy); return t > 2 && t < 18 && Math.abs((px - x) * vy - (py - y) * vx) < 3; })) continue;
+          let see = 0;
+          for (const l of lms) {
+            const dl = Math.hypot(l.x - x, l.y - y);
+            if (dl < 35 || dl > 380) continue;
+            const da = Math.abs(((Math.atan2(l.x - x, l.y - y) - yaw + 9.4248) % 6.2832) - 3.1416);
+            if (da < 0.55 && block.ray(x, y, 12, l.x, l.y, 12) > 1 - 45 / dl) see = Math.max(see, 1 - da / 0.55); // in sight (the landmark's own building aside)
+          }
+          const sc = open + 0.5 * back + 1.6 * see + 0.5 * Math.abs(Math.cos(yaw - along0)) + 0.6 * shop + 1.6 * (shops(x + vx * 35, y + vy * 35, 1, 14) + shops(x + vx * 75, y + vy * 75, 1, 14)) / 2 - d / 700; // (looking down a street: traffic and people in view; shops along it)
+          if (!best || sc > best.sc) best = { x, y, yaw, sc };
+        }
+      }
+    }
+    return best || { x: 0, y: 0, yaw: 0, sc: 0 };
+  }
+  const start = pickStart();
+  // (the local vehicles and sidewalk walkers are planned around here; view() re-plans them 250 m on: lifeAt, lifeN)
+  Object.assign(w, { start, pl: [start.x, start.y], lifeAt: [start.x, start.y], lifeN: 0 });
+} });

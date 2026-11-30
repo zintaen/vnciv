@@ -163,5 +163,47 @@ class StoreTest(unittest.TestCase):
             "Signature=f0e8bdb87c964420e857bd35b5d6ed310bd44f0170aba48dd91039c6036bdb41"))
 
 
+class WebBinariesTest(unittest.TestCase):
+    """Large lazy web binaries: data/web-assets.json lists them by content hash; pull --web restores them from the CDN."""
+
+    def test_scan_and_pull(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            (root / "data").mkdir()
+            big, small = root / "web/assets/game/big.glb.gz", root / "web/assets/game/small.webp"
+            big.parent.mkdir(parents=True)
+            body = os.urandom(store.WEB_MIN + 1)
+            big.write_bytes(body)
+            small.write_bytes(b"x" * 10)
+            man = store.web_scan(root, files=["web/assets/game/big.glb.gz", "web/assets/game/small.webp"])["files"]
+            sha = hashlib.sha256(body).hexdigest()
+            self.assertEqual(man, {"web/assets/game/big.glb.gz": {"sha256": sha, "bytes": len(body), "name": sha[:20] + ".glb.gz"}})
+            cmd = store.web_push_cmds(root)[0][2]
+            self.assertIn(f"vnciv-tiles/assets/{sha[:20]}.glb.gz", cmd)
+            self.assertIn("public, max-age=31536000, immutable", cmd)
+            cdn = {store.WEB_CDN + sha[:20] + ".glb.gz": body}
+            self.assertEqual(store.web_pull(root, get=lambda u: self.fail("no fetch when in place")), 0)
+            big.unlink()
+            self.assertIn("web/assets/game/big.glb.gz", store.web_scan(root, files=[])["files"], "a file gone to the CDN stays listed")
+            self.assertEqual(store.web_pull(root, get=cdn.get), 1)
+            self.assertEqual(big.read_bytes(), body)
+            big.unlink()
+            with self.assertRaises(SystemExit):
+                store.web_pull(root, get=lambda u: b"tampered")
+
+    def test_manifest_current(self):
+        """Every listed file present in this checkout has the listed hash; every tracked binary of WEB_MIN or more is listed."""
+        man = store.load_web()["files"]
+        for rel, e in man.items():
+            p = ROOT / rel
+            if p.exists():
+                with self.subTest(file=rel):
+                    self.assertEqual(store.sha256_file(p), e["sha256"], "run tools/store.py web-scan")
+        import subprocess
+        tracked = subprocess.run(["git", "ls-files", "web/assets"], cwd=ROOT, capture_output=True, text=True, check=True).stdout.split()
+        big = [f for f in tracked if store.web_kind(f) and (ROOT / f).stat().st_size >= store.WEB_MIN]
+        self.assertEqual(sorted(set(big) - set(man)), [], "run tools/store.py web-scan")
+
+
 if __name__ == "__main__":
     unittest.main()

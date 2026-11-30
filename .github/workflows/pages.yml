@@ -25,6 +25,10 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
+      # the large lazy web binaries listed in data/web-assets.json, from the tiles CDN by content hash (tools/store.py);
+      # a file already in place with the right hash is left alone, so this fetches nothing while git still holds them
+      - name: Fetch the large web binaries
+        run: python3 tools/store.py pull --web
       - name: Unit tests (data checks that need data/raw skip)
         run: uv run python -m unittest discover -s tests
       # its own step: gen.py exits 1 while any data string lacks its Vietnamese ("untranslated N" with N > 0)
@@ -64,6 +68,8 @@ jobs:
       # The page loads lenses_index.json + data/lens/<id>.json (gitignored, split from lenses.json, which it never
       # fetches: 14 MB left out of the site) and world.bin (gitignored, packed from world.json). The commit's short
       # SHA goes into error reports (app/telemetry.js) and names the service worker's cache (sw.js).
+      - name: Fetch the large web binaries
+        run: python3 tools/store.py pull --web
       - name: Pack the data, stamp the version
         run: |
           python3 -c "from pipeline.build.pack import pack, pack_world; pack(); pack_world()"

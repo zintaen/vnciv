@@ -23,7 +23,7 @@ import { sites as lmSites, siteXY, footprint, cutter } from "./landmarks.js";
 import { modelMesh, shapeGeometry, shapeMesh, dropMesh } from "./lmdraw.js";
 import { loadPack, manifest as kitManifest } from "./assets.js";
 import { VN_MS } from "../../core/clock.js";
-import { landUse, groundMaterial, setStage } from "./ground.js";
+import { groundAttrs, groundMaterial, setStage as groundStage, loadGroundDoc, loadGroundTextures, weightsAt, regionOf as regionOfG, GROUND } from "./ground.js";
 import { masked, setMaskFrame } from "./detail/mask.js";
 import { frameOf } from "./logic.js";
 
@@ -189,7 +189,11 @@ export function createStream(world, o) {
     const geo = new BufferGeometry();
     geo.setAttribute("position", new BufferAttribute(pos, 3)); geo.setAttribute("normal", new BufferAttribute(nor, 3)); geo.setAttribute("color", new BufferAttribute(b.mesh.colors, 3));
     geo.setIndex(new BufferAttribute(b.mesh.indices, 1));
-    if (t.cls) geo.setAttribute("lu", new BufferAttribute(landUse(t.cls, t.G, n - (t.G + 1) ** 2), 3)); // (divworld: the ground painted by its land use, ground.js)
+    if (t.cls && gdoc) { // (divworld + real3: the ground painted by its land use and the region's soil, ground.js)
+      const a = groundAttrs(t.cls, t.G, n - (t.G + 1) ** 2, weightsAt(gdoc, x0 + s / 2, y0 + s / 2), gdoc.doc.water_classes);
+      geo.setAttribute("lu", new BufferAttribute(a.lu, 4, true)); geo.setAttribute("gw0", new BufferAttribute(a.w0, 4, true)); geo.setAttribute("gw1", new BufferAttribute(a.w1, 4, true));
+      if (t.z === 9 && !gtex) gtex = loadGroundTextures(gdoc, phone).then(() => o.kick?.()); // (the PBR layers: once a near tile is in)
+    }
     const mat = groundMaterial(new MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0 }));
     const terr = new Mesh(geo, mat); terr.receiveShadow = !phone; g.add(terr);
     const out = (X, Y) => !edge || !sq(X + ox, Y + oy);
@@ -256,7 +260,7 @@ export function createStream(world, o) {
   async function select(mx, my, how) {
     busy = true;
     try {
-      await attribution;
+      await attribution; gdoc ??= await loadGroundDoc();
       const [plx, ply] = F.toL((mx - frame.x) * M, (frame.y - my) * M), deep = half && Math.max(Math.abs(plx), Math.abs(ply)) < half + 560 - (LD ? LD.lifeR : phone ? 900 : 3000); // (divworld: the life zone wholly under the diorama: none planned)
       if (how === "walk" && !clP && !deep) loadLife().then(again); // (the tiles near are built again with their life once it is in)
       const R = ringFor(phone, how), sel = K.select(mx, my, R), want = new Set(sel.map(({ z, x, y }) => `${z}/${x}/${y}`));
@@ -299,7 +303,9 @@ export function createStream(world, o) {
     }
     const [sx, sy] = [(mx - frame.x) * M, (frame.y - my) * M];
     sea.position.set(sx, -base - 0.6, -sy);
-    const dt = Math.min(0.1, tn - (lastTn ?? tn)); lastTn = tn;
+    if (how === "walk" && !coverP && !dead) coverP = import("./cover.js").then((Cm) => { if (!dead) { cover = Cm.createCover(W, api, { phone, half: () => half }); cover.setStage(stageNow); } }).catch((e) => console.warn("game: cover", e));
+    if (cover) { if (how === "walk") cover.update(...F.toL((mx - frame.x) * M, (frame.y - my) * M)); cover.root.visible = how === "walk"; }
+    const dt = Math.min(0.1, tn - (lastTn ?? tn)); lastTn = tn; GROUND.uTime.value = tn % 600; // (ground.js: the water's ripples)
     if (LD) { for (const v of tiles.values()) if (v.movers.length && v.died == null && v.g.visible) LD.move(v, dt); LD.sea(mx, my, tn, how); }
     stats.tiles = tiles.size;
     if (tn - siteT > 0.5) { siteT = tn; sitesTick(mx, my, tn); }
@@ -310,7 +316,9 @@ export function createStream(world, o) {
       if (s.died != null && tn - s.died > FADE) { dropMesh(s.obj); s.obj = null; s.died = null; s.z = 0; }
     }
   }
-  let lastTn = null;
+  let lastTn = null, gdoc = null, gtex = null, cover = null, coverP = null, stageNow = null;
+  /** The vehmix region at map units (mx, my) (ground.js: the soils'; cover.js: the northern terraces). */
+  const regionAt = (mx, my) => (gdoc ? regionOfG(gdoc, mx, my) : null);
   /** Ground (m, less base) and the tile level it came from at frame metres: the diorama's own ground near its square
    * (the layer is pushed under it there), else the finest built tile; null = none yet. */
   function groundAt(X, Y) {
@@ -407,15 +415,17 @@ export function createStream(world, o) {
     for (const v of tiles.values()) drop(v.g);
     for (const s of S) if (s.obj) dropMesh(s.obj);
     S = [];
-    detail?.dispose();
+    detail?.dispose(); cover?.dispose();
     root.traverse((n) => { if (n.isMesh) { n.geometry.dispose(); n.material.dispose?.(); } });
     for (const v of tiles.values()) v.mats.forEach((m) => m.dispose());
     treeG.dispose(); houseG.dispose(); LD?.dispose();
     root.removeFromParent(); tiles.clear();
   }
   /** Move into another world's scene (a new scene was built with the same renderer). */
-  function attach(w) { W = w; w?.scene.add(root); farHooks(); } // (null: let the released scene go, mode.release)
+  function attach(w) { W = w; w?.scene.add(root); if (cover) { w?.scene.add(cover.root); cover.reset(); } farHooks(); } // (null: let the released scene go, mode.release)
   /** Class colours over the manifest's ({2: "#e7b532"}: the paddies at harvest); tiles built from now on use them. */
   function setColors(c) { colors = { ...c }; if (palette) palette = { ...palette, ...colors }; }
-  return { setStage, update, heightAt, occupiedAt, classAt, setFrame, attach, setColors, dispose, stats, attribution, root, get detail() { return detail; }, get frame() { return frame; }, get F() { return F; } };
+  const setStage = (st) => { stageNow = st; groundStage(st); cover?.setStage(st); };
+  const api = { setStage, update, heightAt, occupiedAt, classAt, setFrame, attach, setColors, dispose, stats, attribution, root, get detail() { return detail; }, get frame() { return frame; }, get F() { return F; }, regionAt, get cover() { return cover; } };
+  return api;
 }

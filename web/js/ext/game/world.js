@@ -15,6 +15,7 @@ import { wear } from "./look/shade.js";
 import { buildings, polygons, ribbons, hex3, MAT, roadIndex, oldFabric, inside, heightGrid, zebras, zebraSpots, markings, offsetRow, topOf } from "./geom.js";
 import { postChain } from "./post.js";
 import { createRain } from "./rain.js";
+import { setSky as groundSky } from "./ground.js";
 import { deckLift, densify, hidden, footprint, LM_PREFETCH } from "./landmarks.js";
 import { LM_NIGHT, modelMesh, modelExtras, shapeMesh, lightTick } from "./lmdraw.js";
 import { getAsset, kitMaterial, kitPatch, kitPlaces, lodEntry, lodFull, lodPatch, kitInfo, packOf, loadPack, needLevel, levelDone, onLevels } from "./assets.js"; // the GLB kit (G1.5 assets stream); every use keeps a procedural fallback
@@ -1238,6 +1239,7 @@ export async function buildWorld(C, opts) {
     if (pools) { pools.visible = night > 0.05; pools.material.opacity = night * 0.85; }
     NIGHT.uLamps.value = night; LM_NIGHT.value = night;
     water.sky.value.copy(hor); water.skyTop.value.copy(top); water.refl.value.set(el < 0 ? "#141a20" : "#3d5a3c"); water.sun.value.copy(sunDir); water.sunC.value.copy(sun.color).multiplyScalar(el < 0 ? 0.3 : 1); water.glow.value = night;
+    groundSky(top, hor, sunDir, water.sunC.value, night); // (real3: the country's paddies and ponds mirror this sky)
     water.deep.value.set(el < 0 ? "#0c2433" : "#2a6f8f"); water.shallow.value.set(el < 0 ? "#173f48" : "#5fae9f");
     renderer.toneMappingExposure = 1.0 + night * 0.45;
     chain?.setNight(night);

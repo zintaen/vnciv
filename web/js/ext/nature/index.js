@@ -12,7 +12,7 @@ export const SWITCHES = [
     natureNote: "Satellite-derived monthly means (2024), indicative only",
     title: "Monthly mean PM2.5 of 2024 on a 0.25° grid, estimated from satellite aerosol data and a chemical transport model (SatPM V6.GL.03), for the map's month. Coloured by the US EPA bands, which are meant for 24-hour means: indicative only." },
   { id: "nature-quakes", group: "geography", icon: "〰️", nature: "measured", label: "Earthquakes in history",
-    title: "Earthquakes of magnitude 4.5 or more since 1917 in and around Vietnam (USGS ComCat); with a history year picked, only those up to that year." },
+    title: "Earthquakes of magnitude 4.5 or more since 1917 in and around Vietnam (USGS ComCat)." },
   { id: "nature-reefs", group: "nature", icon: "🪸", nature: "modelled", label: "Coral reefs and seagrass",
     natureNote: "Satellite classification (Allen Coral Atlas), shallow water only",
     title: "Coral reef and seagrass area per 0.05° cell, mapped from satellite imagery by the Allen Coral Atlas (shallow, clear water only). From a regional zoom." },

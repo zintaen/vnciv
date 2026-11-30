@@ -30,7 +30,7 @@ class StoryTest(unittest.TestCase):
 
     def test_external_facts_are_cited(self):
         src = (STORY / "sources.js").read_text(encoding="utf-8")
-        for needle in ("NY.GDP.PCAP.KD", "SP.URB.TOTL.IN.ZS", "SI.POV.DDAY", "wikipedia.org/wiki/Typhoon_Yagi", "CC BY 4.0"):
+        for needle in ("wikipedia.org/wiki/", "Central Highlands (Vietnam)", "Coffee production in Vietnam", "CC BY-SA 4.0"):
             self.assertIn(needle, src)
 
 

@@ -29,7 +29,7 @@ Read [ARCHITECTURE.md](ARCHITECTURE.md) and the relevant parts of [DATA_CONTRACT
   `app.layout.add`, `app.motion.register`) instead of editing the shell.
 - Lenses: append to `lenses.json` from your own builder; never change other lenses.
 - Rebuild only your builders: `uv run python -m pipeline build <yours>`. Never a bare `build` or `build world`.
-  If you rebuild `lenses`, rerun every `ext_*` builder, then `disasters timeline catalog`.
+  If you rebuild `lenses`, rerun every `ext_*` builder, then `disasters indicators catalog`.
 - Big downloads go to `data/raw/big/` (gitignored); tiles and keys are never committed.
 
 ## Streams, worktrees and merges

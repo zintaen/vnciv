@@ -197,8 +197,8 @@ class TestCompleteness(unittest.TestCase):
     def test_no_unit_jump_between_years(self):
         # median year-on-year ratio per series: COVID-19 tourism (2020-2022) and the 2024 migration tables move a lot,
         # a unit slip (x1000) would move far more
-        T = json.loads((DATA / "timeline.json").read_text())
-        for k, s in T["series"].items():
+        from pipeline.build.indicators import read_series
+        for k, s in read_series().items():
             for lv, d in s["levels"].items():
                 ys = sorted({y for v in d.values() for y in v})
                 for a, b in zip(ys, ys[1:]):
@@ -206,22 +206,15 @@ class TestCompleteness(unittest.TestCase):
                     if r:
                         self.assertTrue(0.15 < r[len(r) // 2] < 7, (k, lv, a, b, r[len(r) // 2]))
 
-    def test_timeline_covers_every_year_with_data(self):
-        T = json.loads((DATA / "timeline.json").read_text())
-        have = {int(y) for s in T["series"].values() for lv in s["levels"].values() for v in lv.values() for y in v}
-        self.assertTrue({y for y in have if y >= 2019} <= set(T["years"]))
+    def test_indicators_cover_every_series(self):
+        I = json.loads((DATA / "indicators.json").read_text())["indicators"]
         for f in (STATS / "series").glob("*.csv"):
-            self.assertIn(f.stem, T["series"])
-        # USD lens values only where the World Bank has that year's (or, for 2025, the previous) rate
-        first = min(int(y) for y in T["fx"])
-        for k in ("income_per_capita_monthly", "grdp_per_capita", "labour_productivity"):
-            lv = T["series"][k]["lens_values"]
-            self.assertFalse(any(int(y) < first for d in lv.values() for v in d.values() for y in v), k)
+            self.assertIn(f.stem, I)
 
     def test_labour_break_noted(self):
-        T = json.loads((DATA / "timeline.json").read_text())
+        I = json.loads((DATA / "indicators.json").read_text())["indicators"]
         for k in ("labour_force", "employed_workers", "unemployment_rate", "trained_labour_share", "informal_employment_rate"):
-            self.assertIn("ICLS19", T["series"][k].get("note") or "", k)
+            self.assertIn("ICLS19", I[k].get("note") or "", k)
 
     def test_nation_has_every_series_year(self):
         nat = json.loads((DATA / "nation.json").read_text())["series"]
@@ -248,8 +241,8 @@ class TestCompleteness(unittest.TestCase):
         self.assertFalse([r for r in read(STATS / "series" / "farms.csv") if r["year"] == "2019"])
         nat = json.loads((DATA / "nation.json").read_text())["series"]["farms"]["values"]
         self.assertNotIn("2019", nat)
-        self.assertNotIn("2019", {y for d in json.loads((DATA / "timeline.json").read_text())["series"]["farms"]["levels"].values()
-                                  for v in d.values() for y in v})
+        from pipeline.build.indicators import read_series
+        self.assertNotIn("2019", {y for d in read_series()["farms"]["levels"].values() for v in d.values() for y in v})
 
     def test_derived_34_sums(self):
         # the 34-province rice/cereal rows are the sums of their former provinces (appendix rows are swapped)

@@ -4,10 +4,14 @@
 //             a model) or "illustrative" (drawn to suggest life, not data). natureBadge() is the one badge for it.
 //   conflict  any data item may carry conflict: [{value, source, quote?}] when its sources disagree; conflictHtml()
 //             shows "Sources disagree" with every value and its source link.
+//   freshness lenses.json `freshness` {max_age_years} and each lens's / indicator's `data_year` (pipeline/freshness.json):
+//             stale() hides a theme whose data is older than that, by the Vietnam calendar year of the clock; a
+//             `timeless` one (terrain, climate normals) never ages.
 //   licence   web/data/data-licences.json (pipeline/licences.py): a file's licence classes; licenceOf() combines the
 //             classes of any set of sources with the same rule, licenceHtml() is the one line shown beside a download.
 import { esc } from "../format.js";
 import { t } from "../i18n.js";
+import { vnParts } from "../core/clock.js";
 
 export const NATURES = { measured: "measured", modelled: "modelled", illustrative: "illustrative" };
 const TIP = {
@@ -21,6 +25,13 @@ export function natureBadge(nature, note) {
   if (!NATURES[nature]) return "";
   const tip = note ? `${t(TIP[nature])}. ${t(note)}` : t(TIP[nature]);
   return `<span class="nat nat-${nature}" title="${esc(tip)}">${esc(t(NATURES[nature]))}</span>`;
+}
+
+/** Is a theme (a lens, or an indicators.json entry) stale: its data year more than fresh.max_age_years before the
+ *  Vietnam year at ms? Unknown years and timeless themes are not. */
+export function stale(x, fresh, ms) {
+  if (!fresh || !x || x.timeless || !Number.isFinite(x.data_year) || !Number.isFinite(fresh.max_age_years)) return false;
+  return vnParts(ms).y - x.data_year > fresh.max_age_years;
 }
 
 /** A conflict list is valid when it has at least two entries, each with a value and a source. */

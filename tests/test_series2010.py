@@ -18,7 +18,12 @@ def rows(name):
 class TestSeries2010(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.T = json.loads((DATA / "timeline.json").read_text())
+        # the yearly series as pipeline/build/indicators.py reads them (indicators.json keeps the latest year only)
+        from pipeline.build.indicators import BREAKS, population_series, read_series
+        cls.S = read_series()
+        cls.BREAKS = BREAKS
+        cls.pop = population_series(cls.S)
+        cls.I = json.loads((DATA / "indicators.json").read_text())["indicators"]
 
     def test_tcvn3(self):
         from tcvn3 import line, page
@@ -27,8 +32,7 @@ class TestSeries2010(unittest.TestCase):
         self.assertEqual(page(["Hµ Néi 1,0", "Thanh Hãa 2,0"]), ["Hà Nội 1,0", "Thanh Hóa 2,0"])
 
     def test_years_start_2010(self):
-        self.assertEqual(self.T["years"][0], 2010)
-        self.assertEqual(self.T["merger"]["before"], "63")
+        self.assertEqual(min(int(y) for s in self.S.values() for lv in s["levels"].values() for v in lv.values() for y in v), 2010)
 
     def test_old_years_cite_an_old_edition_or_px(self):
         for f in (STATS / "series").glob("*.csv"):
@@ -46,33 +50,24 @@ class TestSeries2010(unittest.TestCase):
             self.assertFalse({r["year"] for r in rows(name)} & {"2016", "2017", "2014"}, name)
 
     def test_breaks_noted(self):
-        s = self.T["series"]
-        self.assertIn("2022-2025 standard", s["poverty_rate_multidimensional"]["note"])
-        self.assertIn("Income poverty, not multidimensional", s["poverty_rate_income"]["note"])
+        self.assertIn("2022-2025 standard", self.I["poverty_rate_multidimensional"]["note"])
+        self.assertIn("Income poverty, not multidimensional", self.I["poverty_rate_income"]["note"])
 
     def test_poverty_split(self):
-        # the poverty lens (and its fixed colour domain) holds the multidimensional years only; income poverty has no lens
-        s = self.T["series"]
+        # the poverty lens is the multidimensional rate; income poverty (2010-2015) has no lens
+        s = self.S
         ys = lambda d: {int(y) for lv in d.values() for v in lv.values() for y in v}
-        self.assertEqual(min(ys(s["poverty_rate_multidimensional"]["lens_values"])), 2016)
         self.assertEqual(min(ys(s["poverty_rate_multidimensional"]["levels"])), 2016)
         self.assertEqual(ys(s["poverty_rate_income"]["levels"]), set(range(2010, 2016)))
-        self.assertIsNone(s["poverty_rate_income"]["lens"])
+        self.assertIsNone(self.I["poverty_rate_income"]["lens"])
+        self.assertEqual(self.I["poverty_rate_multidimensional"]["lens"], "poverty")
         for r in rows("poverty_rate_income"):
             self.assertRegex(r["source_url"], r"Statistical Yearbook 201\d, table p\.\d+")
-        self.assertIn("every two years", s["income_per_capita_monthly"]["note"])
-        self.assertIn("2010-2018 are NSO's revised figures", s["population"]["note"])
-
-    def test_usd_from_each_years_rate(self):
-        fx = {int(k): v for k, v in self.T["fx"].items()}
-        self.assertTrue(all(y in fx for y in range(2010, 2025)))
-        inc = self.T["series"]["income_per_capita_monthly"]
-        k = next(iter(inc["levels"]["63"]))
-        v = inc["levels"]["63"][k]["2010"]
-        self.assertAlmostEqual(inc["lens_values"]["63"][k]["2010"], v * 1000 * 12 / fx[2010], delta=0.01)
+        self.assertIn("every two years", self.BREAKS["income_per_capita_monthly"])
+        self.assertIn("2010-2018 are NSO's revised figures", self.BREAKS["population"])
 
     def test_population_2010_from_px(self):
-        pop = self.T["series"]["population"]["levels"]["63"]
+        pop = self.pop["levels"]["63"]
         px = {r["province_std"]: float(r["value"]) for r in rows("population") if r["year"] == "2010"}
         self.assertEqual(len(px), 63)
         self.assertAlmostEqual(sum(v["2010"] for v in pop.values()), sum(px.values()) * 1000, delta=63)

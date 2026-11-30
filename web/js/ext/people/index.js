@@ -7,7 +7,7 @@
 //   fields     the rice hexes (living.json) by the month's crop stage (riceStage, USDA FAS calendar): transplanting,
 //              tending, harvest with rice drying, buffalo on the northern dykes and duck herds in the Mekong between crops
 //   commute    rush hour around 6:30 and 16:30: people stream into the 63 cities and home again; how many from each
-//              city's urban population (cities.json); bicycles / motorbikes / cars by the timeline's year (eraOf)
+//              city's urban population (cities.json); bicycles / motorbikes / cars of today (eraOf)
 //   lamps      street lights switch on in each city as its own sun goes down (daynight/sun.js), east before west, and
 //              twinkle through the night
 //   birds      egret flocks fly between paddies and roosts at sunrise and sunset; swiftlets swirl over Khánh Hòa's coast
@@ -226,7 +226,7 @@ export function install(app) {
   const festDark = new Float32Array(64);
   function update() {
     const ms = now(), k = Math.floor(ms / 6e4);
-    T.era = eraOf(app.timeline?.year);
+    T.era = eraOf(null);
     if (k === key) return;
     key = k;
     const p = vnParts(ms);
@@ -884,7 +884,7 @@ export function install(app) {
   const TOG = [
     ["markets", "🧺", "Market life", "People fill the OpenStreetMap marketplaces in the morning (and a small afternoon market); boats crowd the floating markets of the Mekong delta at dawn. Illustrative crowds and typical hours. Off with Effects off."],
     ["fields", "🌾", "Field work", "People in the rice fields by the month's crop stage (USDA FAS crop calendar): bent over transplanting, weeding, reaping with sickles, carrying the sheaves to the drying yard; buffalo grazing along the northern dykes and duck herds in the Mekong between crops. Illustrative people, motion and a typical working day. Off with Effects off."],
-    ["commute", "🚲", "Rush hour", "Around 6:30 and 16:30 people stream into the 63 cities and home again, more from cities with more town dwellers (NSO urban population); bicycles before 2000, motorbikes after, cars joining from 2020, following the timeline's year. Illustrative, not traffic data. Off with Effects off."],
+    ["commute", "🚲", "Rush hour", "Around 6:30 and 16:30 people stream into the 63 cities and home again, more from cities with more town dwellers (NSO urban population). Illustrative, not traffic data. Off with Effects off."],
     ["exercise", "🧘", "Life at places", "Daily life at the places mapped in OpenStreetMap (seen from the city zoom): dawn exercise, badminton and đá cầu in the parks, tea and chess in the shade, incense at the pagodas on the 1st and 15th of the lunar month, Sunday services, the catch landed at the fishing harbours at dawn, net mending, swims at the beaches, sidewalk breakfast, coffee, lunch and naps in the city centres, Trung thu lanterns, Tết flower stalls; braziers in the northern cold, hammock cafés in the south; fewer outside in the rain, more in the shade in the heat, the boats in harbour in strong wind (GFS). Illustrative people and typical hours. Off with Effects off."],
     ["lamps", "💡", "City lights at dusk", "Street lights switch on in each city as its own sun goes down (computed sun position: east before west) and twinkle through the night. The lamps' places are illustrative. Off with Effects off."],
     ["birds", "🕊", "Birds", "Egret flocks by day: they feed in the paddies, take off in turn, fly in a V to their roost or another paddy and land again; swiftlets swirl over Khánh Hòa's coast. Illustrative birds and flights, not sightings. Off with Effects off."],

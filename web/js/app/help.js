@@ -18,9 +18,8 @@ const ROWS = [
     [["Click land"], "Select that province: its panel opens"],
     [["Click again"], "Inside the open province: the card for that spot (photos, commune)"],
     [["Click city"], "Open the city's panel (City view from there)"],
-    [["/", "Ctrl K"], "Search: places, themes, layers, history events"],
+    [["/", "Ctrl K"], "Search: places, themes, layers"],
     [["L", "Shift L"], "Next / previous lens"],
-    [["[", "]"], "Previous / next year on the timeline"],
     [["Legend"], "Hover or drag the scale to show only that range"],
     [["R"], "Show or hide power plants"],
   ]],
@@ -32,11 +31,10 @@ const ROWS = [
 // "What is where": one line per place in the layout; the selector is that feature's one opener (the line hides without
 // it). Text only: each feature has one visible place that opens it (Anh, 2026-11-30), so Help names the place, no button.
 const FEATURES = [
-  ["🔍", "Search", "places, themes, layers, history events (/ or Ctrl K)", "#search-input"],
+  ["🔍", "Search", "places, themes, layers (/ or Ctrl K)", "#search-input"],
   ["🗺", "Map", "colour the country by a theme; switch layers and display settings", "#btn-lenses"],
   ["🎮", "Role-play", "walk a city built from open data, travel by train, plane or ferry, collect stamps", "#btn-game"],
-  ["🎬", "Journeys", "short films over the map: flights, history, the provinces through the years", "#btn-journeys"],
-  ["📅", "Year bar", "step the map through the years; History lists the events", "#turn .tl-play"],
+  ["🎬", "Journeys", "short films over the map: flights, places, seasons and festivals", "#btn-journeys"],
   ["📊", "Data", "national figures, province charts, compare, rankings, downloads, sources", "#btn-data"],
   ["🔗", "Share & download", "a link, an image, a 15-second video, an embed", "#btn-share"],
 ];

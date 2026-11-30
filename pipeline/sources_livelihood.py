@@ -4,7 +4,7 @@ Fishing effort: Global Fishing Watch's open Zenodo release (CC BY-NC 4.0, no acc
 Weekly markets: days quoted word for word from Vietnamese Wikipedia (the build checks each quote is in the downloaded
 text) and OpenStreetMap opening_hours (osm_poi markets.json, already downloaded by the poi stream). Craft villages come
 from web/data/game/culture.json; salt fields, ponds, fishing harbours, ports and provincial fishery output are read
-from the files that already carry them (land.json, flows.json, infrastructure.json, timeline.json) and are not copied."""
+from the files that already carry them (land.json, flows.json, infrastructure.json, indicators.json) and are not copied."""
 from urllib.parse import quote
 
 GFW_REC = "https://zenodo.org/api/records/14982712/files/"

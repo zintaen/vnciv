@@ -24,7 +24,7 @@ function d1() {
 }
 const ORIGIN = "https://atlasvn.online", PEPPER = "pepper-for-tests-0123456789abcdef";
 const Q = JSON.parse(readFileSync(new URL("../web/data/game/quests.json", import.meta.url), "utf8"));
-const J = JSON.parse(readFileSync(new URL("../web/data/game/journey.json", import.meta.url), "utf8"));
+const I = JSON.parse(readFileSync(new URL("../web/data/indicators.json", import.meta.url), "utf8"));
 const logged = [];
 for (const k of ["log", "info", "warn", "error"]) { const o = console[k]; console[k] = (...a) => { logged.push(a.join(" ")); if (k === "error") o(...a); }; }
 globalThis.WebSocketPair = function () { this.a = {}; this.b = { readyState: 1, serializeAttachment(a) { this.att = structuredClone(a); }, deserializeAttachment() { return structuredClone(this.att); } }; };
@@ -282,7 +282,7 @@ for (let i = 0; i < 200; i++) assert.ok(PT.cleanCode(PT.newCode()));
     const r = await ASK.handleAsk(new Request(`${ORIGIN}/api/ask`, { method, headers: { "Content-Type": type, "CF-Connecting-IP": ip }, body: method === "POST" ? raw ?? msg(body) : undefined }), env, {}, Date.now(), fake);
     return { status: r.status, body: await r.json().catch(() => null) };
   };
-  const hn = J.provinces.HN;
+  const hn = { population: { value: Math.round(I.indicators.population.values.HN * 1000), year: I.indicators.population.year } };
   reply = `Hà Nội có ${hn.population.value.toLocaleString("vi-VN")} người năm ${hn.population.year}.`;
   let r = await ask({ scene: "hn", topic: "population" });
   assert.equal(r.status, 200); assert.equal(r.body.answer, reply);
@@ -309,12 +309,14 @@ for (let i = 0; i < 200; i++) assert.ok(PT.cleanCode(PT.newCode()));
     assert.equal(asked, null, "no provider call");
     assert.equal(await spent(), before, "the budget is unchanged");
   } finally { delete globalThis.caches; }
-  // the topics are facts from journey.json for every scene's province, each cited
+  // the topics are present-day facts (indicators.json, relics.json) for every scene's province, each cited
   for (const c of JSON.parse(readFileSync(new URL("../web/data/game/manifest.json", import.meta.url), "utf8")).cities) {
     const q = ASK.askFacts(c.id, "population", "en");
     assert.ok(q && q.facts.length === 1 && q.facts[0].url, c.id);
   }
   assert.equal(ASK.askFacts("hn", "weather"), null);
+  const h = ASK.askFacts("hn", "history", "en");
+  assert.ok(h.facts.length && h.facts.every((f) => /special national relic/.test(f.text) && f.url), "history: what the relics are");
   assert.ok(ASK.grounded("Năm 2025 có 8.857.500 người.", [{ text: "Dân số năm 2025: 8.857.500 người." }]));
   assert.ok(!ASK.grounded("Năm 2024 có 8.857.500 người.", [{ text: "Dân số năm 2025: 8.857.500 người." }]));
   assert.ok(!ASK.grounded("", []) && !ASK.grounded(null, []));

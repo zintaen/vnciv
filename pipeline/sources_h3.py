@@ -5,7 +5,7 @@ WORLDPOP_100M = ("https://data.worldpop.org/GIS/Population/Global_2015_2030/R202
                  "vnm_pop_2025_CN_100m_R2025A_v1.tif")
 GHSL_100M = ("https://jeodpp.jrc.ec.europa.eu/ftp/jrc-opendata/GHSL/GHS_BUILT_S_GLOBE_R2023A/"
              "GHS_BUILT_S_E2020_GLOBE_R2023A_54009_100/V1-0/tiles/GHS_BUILT_S_E2020_GLOBE_R2023A_54009_100_V1_0_{t}.zip")
-# the 1000 km Mollweide tiles covering Vietnam (as sources_living_built.TILES; h3grid.py counts any pixel left uncovered)
+# the 1000 km Mollweide tiles covering Vietnam (h3grid.py counts any pixel left uncovered)
 GHSL_TILES = ["R7_C28", "R7_C29", "R7_C30", "R8_C29", "R8_C30", "R9_C30"]
 # Geofabrik's dated extract of 27 Nov 2026, so a rebuild reads the same file
 OSM_PBF = "https://download.geofabrik.de/asia/vietnam-261127.osm.pbf"

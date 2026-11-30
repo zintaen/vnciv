@@ -32,8 +32,7 @@ export function maybeWelcome() {
       <ul class="wc-tips">
         <li><span aria-hidden="true">🔍</span>${esc(t("Search any province, commune, island or airport (press /)."))}</li>
         <li><span aria-hidden="true">🗺</span>${esc(t("The Map button colours the country by a theme and turns layers on."))}</li>
-        <li><span aria-hidden="true">📅</span>${esc(t("The year bar steps the map through the years."))}</li>
-        <li><span aria-hidden="true">🎬</span>${esc(t("Journeys: one-minute films over the map, from a flight over Vietnam to its history."))}</li>
+        <li><span aria-hidden="true">🎬</span>${esc(t("Journeys: one-minute films over the map, from a flight over Vietnam to Tết and the rice year."))}</li>
       </ul>
       <div class="wc-actions">
         <button type="button" class="btn wc-explore">${esc(t("Start exploring"))}</button>

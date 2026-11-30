@@ -1,5 +1,5 @@
 // The drawing half of ext/nature (imported the first time one of its switches is on): five cached static layers.
-// Nothing animates; a layer re-renders only when its sig() changes (data in, the map's hour / month / history year,
+// Nothing animates; a layer re-renders only when its sig() changes (data in, the map's hour / month,
 // the sprite sheet arriving). Each file is fetched the first time its layer is drawn (on, and at a zoom that shows it).
 import "../../i18n/vi-n14-layers.js"; // (first: the layer's Vietnamese strings, merged before its modules run)
 import { t, lang } from "../../i18n.js";
@@ -9,7 +9,7 @@ import { vnTimeText } from "../../core/clock.js";
 import { glowSprite } from "../flows/pulse.js";
 import { sheetReady, drawN, kindN } from "./sheet.js";
 import { clock, ramp, FIRE_AGES, fireAgeH, fireStyle, fireCells, LIGHT_RAMP, lightLevel, lightChange, pmBand, pmAt, worstMonths,
-  quakeR, quakeColor, quakeShown, reefDot } from "./plan.js";
+  quakeR, quakeColor, reefDot } from "./plan.js";
 
 const TAU = Math.PI * 2;
 const MID = 6, NEAR = 20; // hex radius css px (plan.js LAYERS: country < 6, region 6–20, near ≥ 20)
@@ -185,20 +185,18 @@ export function attach(app, on) {
     ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.stroke();
     ctx.globalAlpha = 0.18; ctx.fillStyle = ctx.strokeStyle; ctx.fill(); ctx.globalAlpha = 1;
   };
-  const year = () => (Number.isFinite(app.timeline?.year) ? app.timeline.year : null);
   reg({
     id: "nature-quakes", z: 68,
     visible: () => on["nature-quakes"],
-    sig: () => `${!!D.nature_quakes}|${year()}`,
+    sig: () => `${!!D.nature_quakes}`,
     draw(ctx, vp, _w, o) {
       const Q = quakeDoc();
       quakeDrawn = [];
       if (!Q) return;
-      const y = year(), s = o.s;
+      const s = o.s;
       o.screen();
       ctx.lineWidth = 2;
       for (const it of [...Q.ev].reverse()) { // small first, the biggest rings on top
-        if (y != null && !quakeShown(it.e, y)) continue;
         const r = quakeR(it.e[4]);
         if (!inView(vp, it.x, it.y, r / s)) continue;
         if (o.Rpx < NEAR) quakeRing(ctx, ...o.toScreen(it.x, it.y), r, it.e[4]); // (close in: the motion item draws them)
@@ -208,7 +206,7 @@ export function attach(app, on) {
       if (o.Rpx >= 4) { // labels for M ≥ 6, biggest first, clear of other labels and icons
         ctx.font = "600 11px system-ui, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.lineJoin = "round";
         for (const it of Q.ev) {
-          if (it.e[4] < 6 || (y != null && !quakeShown(it.e, y)) || !inView(vp, it.x, it.y, 0)) continue;
+          if (it.e[4] < 6 || !inView(vp, it.x, it.y, 0)) continue;
           const text = `M${fixed(it.e[4], 1)} · ${it.e[0].slice(0, 4)}`, [sx, sy0] = o.toScreen(it.x, it.y), sy = sy0 + quakeR(it.e[4]) + 8;
           const tw = ctx.measureText(text).width, b = [sx - tw / 2 - 2, sy - 7, sx + tw / 2 + 2, sy + 7];
           if (o.taken?.(...b)) continue;
@@ -274,11 +272,10 @@ export function attach(app, on) {
       if (R * s < NEAR) return;
       const v = cam.view(), px = 1 / s;
       if (on["nature-quakes"] && D.nature_quakes) {
-        const y = year();
         ctx.lineWidth = 2 * px;
         for (const it of D.nature_quakes.ev) {
           const r = quakeR(it.e[4]) * px;
-          if ((y == null || quakeShown(it.e, y)) && inView(v, it.x, it.y, r)) quakeRing(ctx, it.x, it.y, r, it.e[4]);
+          if (inView(v, it.x, it.y, r)) quakeRing(ctx, it.x, it.y, r, it.e[4]);
         }
       }
       if (on["nature-fires"] && D.nature_fires) fireMarks(ctx, v, px, true, f.claim && ((x0, y0, x1, y1) => f.claim(x0, y0, x1, y1, f.PRIORITY.icon)));

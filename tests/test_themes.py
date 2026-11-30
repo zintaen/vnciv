@@ -53,7 +53,8 @@ class TestThemes(unittest.TestCase):
             self.assertTrue(all(re.fullmatch(r"#[0-9a-f]{6}", c) for c in l["ramp"]), lid)
             self.assertLess(l["domain"][0], l["domain"][1], lid)
             self.assertIn(l["source"], self.sources, lid)
-            self.assertTrue(l["unit"] and l["description"] and l["note"], lid)
+            # (a lens repainted on the 34 provinces lost its only note, "each hex shows its former province")
+            self.assertTrue(l["unit"] and l["description"] and (l.get("note") or l.get("level") == "34"), lid)
             if prov:
                 self.assertTrue(l.get("year"), lid)
             if l["scale"] == "log":
@@ -81,14 +82,19 @@ class TestThemes(unittest.TestCase):
             self.assertGreaterEqual(len(seen), 63, lid)
 
     def test_matches_csv(self):
-        """A hex's value is its former province's published figure."""
+        """A hex's value is its province's published figure: NSO's 34-province table where it has one (the province
+        frame, pipeline/agg.json), else its former province's."""
         from pipeline.nso.names import std
         iso_std = {c["geoid"]: std(c["name"]) for c in self.w["counties"]}
-        for lid, path in (("life_expectancy", "2025/life_expectancy.csv"), ("ageing_index", "midcensus2024/ageing_index.csv"),
-                          ("total_fertility_rate", "2025/total_fertility_rate.csv")):
+        abbr_of = {name: abbr for name, (abbr, _) in __import__("pipeline.admin", fromlist=["NEW"]).NEW.items()}
+        for lid, path, frame in (("life_expectancy", "p34/life_expectancy.csv", "34"), ("ageing_index", "midcensus2024/ageing_index.csv", "63"),
+                                 ("total_fertility_rate", "p34/total_fertility_rate.csv", "34")):
+            self.assertEqual(self.by[lid]["level"], frame, lid)
             src = {r["province_std"]: float(r["value"]) for r in csv.DictReader(open(ROOT / "data/stats" / path, encoding="utf-8"))}
+            if frame == "34":
+                src = {abbr_of[k]: v for k, v in src.items()}
             for i in self.land[::97]:
-                p = iso_std[self.w["counties"][self.w["county"][i]]["geoid"]]
+                p = iso_std[self.w["counties"][self.w["county"][i]]["geoid"]] if frame == "63" else self.w["states"][self.w["owner"][i]]["abbr"]
                 self.assertEqual(self.by[lid]["values"][i], src[p], (lid, p))
 
     def test_ageing_csv(self):
@@ -102,10 +108,12 @@ class TestThemes(unittest.TestCase):
                          [("Hà Giang", [102.9, 97.0, 104.1, 62.3, 33.3, 61.6, 5.0, 24.9])])
 
     def test_translated(self):
-        vi = json.loads((ROOT / "tools/i18n/vi-data-themes.json").read_text(encoding="utf-8"))
+        vi = {**json.loads((ROOT / "tools/i18n/vi-data-themes.json").read_text(encoding="utf-8")),
+              **json.loads((ROOT / "tools/i18n/vi-data-presentdata.json").read_text(encoding="utf-8"))}  # (texts the 34 frame rewrote)
         for l in self.by.values():
             for k in ("name", "unit", "description", "note"):
-                self.assertTrue(vi.get(l[k]), (l["id"], k))
+                if k in l:
+                    self.assertTrue(vi.get(l[k]), (l["id"], k))
 
 
 if __name__ == "__main__":

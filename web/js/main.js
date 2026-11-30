@@ -34,6 +34,8 @@ import { esc, int, setAirportNames } from "./format.js";
 import { decodeWorld, gunzip } from "./app/worldbin.js";
 import { initPwa } from "./app/pwa.js";
 import { prepareShore } from "./render/art/water.js";
+import { stale } from "./app/provenance.js";
+import { now as clockNow } from "./core/clock.js";
 
 globalThis.__vnMain = true; // the module tree arrived (app/boot.js reports it on the loading line when it did not)
 
@@ -174,14 +176,16 @@ async function main() {
     loadWorld(), loadJSON("cities"), loadJSON("nation"),
     loadJSON("resources", true), loadJSON("states", true),
   ]);
-  const lensFile = { vintage: "", groups: [], lenses: [] };
+  const lensFile = { vintage: "", groups: [], lenses: [], freshness: null };
   const lensById = new Map();
   const fillLenses = (f) => {
     if (!f || !Array.isArray(f.lenses) || lensFile.lenses.length) return;
     lensFile.vintage = f.vintage || "";
+    lensFile.freshness = f.freshness || null;
     lensFile.groups.push(...(f.groups || []));
-    lensFile.lenses.push(...f.lenses);
-    for (const l of f.lenses) lensById.set(l.id, l);
+    // a theme whose data is too old (lenses.json freshness) is not offered anywhere: picker, search, hub, links
+    const at = clockNow();
+    for (const l of f.lenses) if (!stale(l, f.freshness, at)) { lensFile.lenses.push(l); lensById.set(l.id, l); }
   };
   const lensesReady = lensesP.then(fillLenses);
   /** A lens's per-hex values (a lens object or id), fetched once and kept on the lens object; null if unavailable. */
@@ -897,7 +901,6 @@ async function main() {
     const d = docks === true ? dockState() : docks || NO_DOCKS;
     if (isMobile()) {
       const sheet = panelOpen || d.open;
-      // (the year bar hides while a sheet is open: css/style.css)
       const y0 = topbarH(), top = sheet ? sheets.top() ?? cam.h * 0.45 : null;
       return { x0: 0, y0, x1: cam.w, y1: sheet ? Math.max(y0 + 120, top) : cam.h - (EMBED ? 26 : 56) }; // (embed: no dock, only the maker badge)
     }
@@ -1298,33 +1301,24 @@ async function main() {
   layout.add({ id: "status", el: byId("conditions"), slot: "tl", order: 0, minW: 180, kind: "ambient", priority: 1,
     hide: (v) => { byId("conditions")?.classList.toggle("lo-off", v); if (v) for (const b of byId("conditions")?.querySelectorAll(".cond-btn[aria-expanded='true']") || []) b.click(); } });
   layout.add({ id: "legend", el: byId("legend"), kind: "ambient", priority: 5 });
-  for (const id of ["turn", "lens-dock", "minimap-wrap"]) layout.add({ id, el: byId(id), kind: "fixed" });
+  for (const id of ["lens-dock", "minimap-wrap"]) layout.add({ id, el: byId(id), kind: "fixed" });
   layout.add({ id: "attrib-mini", el: byId("attrib-mini"), kind: "ambient", priority: 9 }); // (out of sight under a full sheet)
 
-  // app.bannerPopulation(city) → a number to show on the banner instead of city.population (the timeline's year),
-  // or null; swapped in for this draw only (the screen and the share image alike).
-  // At "now" (the 34 provinces), the 29 seats of former provinces merged into a province of another name keep their
+  // The map is "now" (the 34 provinces): the 29 seats of former provinces merged into a province of another name keep their
   // banners, tagged "(former province)": their figures are the former province's (Anh, 2026-11-29). Rule: the city's
   // former province is not its province's name, and that province was made of several (a rename such as Thừa Thiên
-  // Huế → Huế is not a merger). Swapped in for the draw only, like the population above.
+  // Huế → Huế is not a merger). Swapped in for the draw only (the screen and the share image alike).
   const formerSeats = new Set(cities.filter((c) => {
     const st = states?.find((s) => s.abbr === c.states?.[0]);
     return c.province_old && st && c.province_old !== st.name && (st.former || []).length > 1;
   }));
   const formerTag = t("(former province)");
   function drawYearBanners(c, camera, st, rectsOnly = false) {
-    const swapped = [], named = [];
-    if (typeof app.bannerPopulation === "function") {
-      for (const city of cities) {
-        const v = app.bannerPopulation(city);
-        if (Number.isFinite(v) && v !== city.population) { swapped.push([city, city.population]); city.population = v; }
-      }
-    }
-    if (app.timeline?.year == null) for (const city of formerSeats) { named.push([city, city.name]); city.name = `${city.name} ${formerTag}`; }
+    const named = [];
+    for (const city of formerSeats) { named.push([city, city.name]); city.name = `${city.name} ${formerTag}`; }
     try {
       return drawBanners(c, camera, w, st, nation.yields, nation, rectsOnly);
     } finally {
-      for (const [city, v] of swapped) city.population = v;
       for (const [city, v] of named) city.name = v;
     }
   }
@@ -1415,7 +1409,7 @@ async function main() {
   const shareInfo = () => ({
     renderMap: renderShareMap,
     lens: shownLens(),
-    year: shownLens()?.year ?? app.timeline?.year ?? null,
+    year: shownLens()?.year ?? null,
     note: (typeof app.shareNote === "function" && app.shareNote()) || null, // an extension's key to what it draws (sea level)
     lensSource: (sources || []).find((x) => x.id === state.lens?.source) || null,
     formatValue: (lens, t) => formatLensValue(lens, lensValueAt(lens, t)),
@@ -1476,7 +1470,7 @@ async function main() {
     };
     sync();
   }
-  // --bottom-ui on <body>: how far the bottom row (Map button + year bar) reaches up from the bottom edge, so bars
+  // --bottom-ui on <body>: how far the bottom row (the Map button) reaches up from the bottom edge, so bars
   // that float above it (a replay) never cover it.
   {
     const row = document.getElementById("dock-row");
@@ -2051,12 +2045,6 @@ async function main() {
     const go = () => ((loadingSeen || !canTime) && cache.vp) || performance.now() - t0 > 3000 || document.hidden ? el.remove() : requestAnimationFrame(go);
     requestAnimationFrame(() => requestAnimationFrame(go));
     setTimeout(() => document.hidden && el.remove(), 600); // (no frames in a background tab)
-  }
-  // the year line until ext/timeline replaces it with its control (class "tl"); the long vintage note in its tooltip
-  // (the national figures are not in the top bar: 📊 Số liệu › Toàn quốc is their one place, Anh 2026-11-30)
-  {
-    const turn = document.getElementById("turn");
-    if (!turn.classList.contains("tl")) { turn.innerHTML = t("Year <b>{year}</b>", { year: esc(nation.year ?? "") }); turn.title = t(nation.vintage || ""); }
   }
   resize();
   setLens(null);

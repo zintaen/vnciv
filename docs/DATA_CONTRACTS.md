@@ -1148,9 +1148,11 @@ intro it waits for the landing while the scaled cache covers the view at most 2�
 Extensions that wait for big data in `install` (timeline, story) come after the map's own art in `ext/index.js`. The opt-in ones (`ext/index.js` LATE: `h3`, off by default, and `game`, a menu item) are not preloaded: they install once the rest are in and the page is idle (`requestIdleCallback`, ≤ 1.5 s), unless the link names them (`layers=…h3`, `h3t=`, `game=`), which loads them with the rest; their hash keys wait in the link meanwhile, `app.extensions` grows and `extensions` is emitted again. `manifest.webmanifest` (icons in `img/app/`, from the flag
 emblem) and `sw.js`, registered by `app/pwa.js` after the extensions (https or localhost; never in an embed; a local
 checkout, version "dev", only with `?sw=1`): one cache per build `vnciv-<BUILD>` (CI stamps `BUILD` in sw.js with
-the commit, like version.js), the app shell precached, other same-origin files cache-first, `data/` (and
-`data/lens/`) stale-while-revalidate, page loads answered with the cached index.html (offline.html when there is
-none), other origins (Supabase, Wikimedia, Open-Meteo, NOAA) never touched. A new build installs and waits; the page
+the commit, like version.js), the app shell precached, other same-origin files and `data/` cache-first (a hit is
+always this build's file; nothing of the next build is revalidated into it), the live files of the `vnciv-weather`
+bucket network-first with the last good copy in cache `vnciv-live` (kept across builds; the page judges their age with
+core/clock `liveState`), page loads answered with the cached index.html (offline.html when there is none), range
+requests (PMTiles) and other origins (tiles, Wikimedia, the Supabase API) never touched. Tested by `tests/sw.mjs`. A new build installs and waits; the page
 shows "Bản mới — tải lại" and its button activates the new build and reloads.
 
 **Search** (one box, round 16): the top-bar box (`#search-input`; `/` and Ctrl K / ⌘K focus it) lists places first

@@ -129,6 +129,19 @@ class UploadCap(unittest.TestCase):
 
 
 @unittest.skipUnless(shutil.which("node"), "node not installed")
+class Pwa(unittest.TestCase):
+    def test_service_worker(self):  # tests/sw.mjs: install, cache rules, live files offline, the update flow
+        out = subprocess.run(["node", str(ROOT / "tests/sw.mjs")], cwd=ROOT, capture_output=True, text=True)
+        self.assertEqual(out.returncode, 0, out.stderr + out.stdout)
+        self.assertIn("sw ok", out.stdout)
+
+    def test_no_install_prompt(self):  # no install nagging: the browser's own install UI only
+        src = "".join(p.read_text() for p in (ROOT / "web/js").rglob("*.js") if "vendor" not in p.parts)
+        self.assertNotIn("beforeinstallprompt", src)
+        self.assertIn("worker-src 'self'", (ROOT / "web/index.html").read_text())
+
+
+@unittest.skipUnless(shutil.which("node"), "node not installed")
 class UploadFunction(unittest.TestCase):
     def test_token_names_and_limits(self):  # tests/weather_upload.mjs runs the Edge Function under Node
         out = subprocess.run(["node", "--experimental-strip-types", "--no-warnings", str(ROOT / "tests/weather_upload.mjs")],

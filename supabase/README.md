@@ -152,7 +152,7 @@ Editor on its own; it replaces the function in place (no data is touched).
 
 # Live weather and "Việt Nam lúc này" (Supabase Storage)
 
-`.github/workflows/weather.yml` runs every 3 hours (and on demand). It makes up to five kinds of small JSON file and
+`.github/workflows/weather.yml` runs every 3 hours (and on demand). It makes up to seven kinds of small JSON file and
 uploads them to the public Storage bucket **`vnciv-weather`**, which the site reads directly:
 
 | file | made by | source (licence) |
@@ -161,6 +161,8 @@ uploads them to the public Storage bucket **`vnciv-weather`**, which the site re
 | `quakes.json` | `pipeline/live/now.py` | USGS ComCat (public domain) |
 | `storms.json` | `pipeline/live/now.py` | Japan Meteorological Agency, RSMC Tokyo (JMA Terms of Use, CC BY 4.0-compatible) |
 | `aq.json` (only with `OPENAQ_API_KEY`) | `pipeline/live/now.py` | OpenAQ v3, each station's own licence (only reusable ones kept) |
+| `fires.json` | `tools/live_nature.py` | NASA FIRMS VIIRS active fires, 7 days (NASA open data, acknowledgement in the file); trimmed to < 1 MB |
+| `aq_months.json` (monthly, only with `OPENAQ_API_KEY`) | `tools/live_nature.py` | OpenAQ v3 month-of-year PM2.5 per station (same licence rule) |
 
 **How it writes.** The workflow never holds the project's service-role key (this project is shared with other apps,
 and that key opens all of them). It POSTs each file to the Edge Function **`vnciv-weather-upload`**
@@ -171,7 +173,7 @@ Supabase injects into functions). So a leaked token can at worst overwrite these
 fails writes nothing, so its last good file stays; the run then shows red in Actions. Public reads go through
 `https://lvnzcwjxreamelewdwql.supabase.co/storage/v1/object/public/vnciv-weather/<file>` (already in the CSP).
 
-Local run (no upload): `uv run --locked --script pipeline/live/gfs.py out && python3 pipeline/live/now.py out`.
+Local run (no upload): `uv run --locked --script pipeline/live/gfs.py out && python3 pipeline/live/now.py out && python3 tools/live_nature.py out`.
 Function test (no network): `node --experimental-strip-types tests/weather_upload.mjs`.
 
 ## Setup (Anh, once)
@@ -215,7 +217,8 @@ Function test (no network): `node --experimental-strip-types tests/weather_uploa
 6. **Run it once by hand.** github.com/zintaen/vnciv → **Actions** → **Weather and "Việt Nam lúc này"** (left list)
    → **Run workflow** → branch `main` → **Run workflow**. Wait about a minute and open the run.
    It worked if the run is green and the upload step prints `now.json: 200`, `quakes.json: 200`,
-   `storms.json: 200` (and `aq.json: 200` with the OpenAQ key). Check from anywhere:
+   `storms.json: 200`, `fires.json: 200` (and `aq.json: 200` with the OpenAQ key; `aq_months.json: 200` on the 1st or a run by hand).
+   After a change of the function's allowed names (index.ts `NAME`), deploy it again (step 4) first, or the new files get 400. Check from anywhere:
 
    ```sh
    curl -s https://lvnzcwjxreamelewdwql.supabase.co/storage/v1/object/public/vnciv-weather/now.json | head -c 300

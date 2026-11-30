@@ -2233,6 +2233,11 @@ OSM extract and the Microsoft footprints (caches in `data/interim/streets/`):
   - water/land/rivers/rail: context for the checks (the country layer draws them); `land` = the inner rings of the
     water multipolygons (the Mekong's cồn): the plan's space treats them as holes (`C.holes`, core/space.js wetOf; the
     scenes do not set it).
+* **Coverage** (build of 2026-11-30): 60,095 tiles of 67,004 selected, 268.5 MB (mean 4.5 kB, max 75 kB gzipped);
+  182,000 km of streets (classes 2–6: secondary 7,844, tertiary 13,932, residential 131,225, pedestrian 66, service
+  28,887) + 22,600 km of motorway/trunk/primary inside the tiles; 647,094 OSM buildings (25,588 with a height or
+  levels) and 8,689,037 Microsoft footprints (none with a height in the Vietnam partitions: the style guesses), before
+  the client's fit (which drops ~23 % of the ML footprints: those that clash with a mapped building, a street, a track or water; a 600-tile sample).
 * **Manifest** `web/data/game/streets.json` (committed, ~4 kB): `{version, built, build_s, osm_date, archive: {file,
   url, dev_url, bytes, sha256, …}, tiling: {scheme, world, z, side, half_m, pad_m, ctx_m, corridor_m, scene_r_m,
   max_tile_bytes, format}, rules, road_classes, sources, attribution, totals: {tiles, tiles_selected, bytes,

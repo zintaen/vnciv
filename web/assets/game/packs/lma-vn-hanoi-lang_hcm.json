@@ -1,0 +1,158 @@
+{
+ "pack": {
+  "file": "lma-vn-hanoi-lang_hcm.glb.gz",
+  "bytes": 17890,
+  "glb_bytes": 42360,
+  "assets": [
+   "lma_lang_hcm"
+  ]
+ },
+ "assets": {
+  "lma_lang_hcm": {
+   "pack": "lma-vn-hanoi-lang_hcm",
+   "size": [
+    58.13,
+    21.6,
+    187.29
+   ],
+   "min": [
+    -22.004,
+    0.0,
+    -90.576
+   ],
+   "foot": [
+    [
+     -20.6,
+     -11.7
+    ],
+    [
+     4.6,
+     -22.3
+    ],
+    [
+     7.6,
+     -22.9
+    ],
+    [
+     15.8,
+     17.9
+    ],
+    [
+     12.8,
+     18.5
+    ],
+    [
+     -14.5,
+     18.7
+    ]
+   ],
+   "verts": 1872,
+   "tris": 1832,
+   "tint": [],
+   "note": "Ho Chi Minh Mausoleum: grey granite base, square colonnade, stepped roof, stands",
+   "lod": 0,
+   "landmark": {
+    "scene": null,
+    "key": "Q874234",
+    "id": "vn:q874234",
+    "front": 1.7698,
+    "osm": "way/37625751",
+    "lon": 105.8346951,
+    "lat": 21.0367791
+   },
+   "materials": {
+    "dark_opening": [
+     "#2b2622",
+     0.95,
+     0.0,
+     "plain"
+    ],
+    "lang_column": [
+     "#bdb9aa",
+     0.45,
+     0.0,
+     "stone"
+    ],
+    "lang_granite": [
+     "#989993",
+     0.5,
+     0.0,
+     "stone"
+    ],
+    "lang_hall_red": [
+     "#8a6152",
+     0.3,
+     0.0,
+     "stone"
+    ],
+    "lang_inscription": [
+     "#6e2a22",
+     0.3,
+     0.0,
+     "stone"
+    ],
+    "lang_paving": [
+     "#a7a49a",
+     0.75,
+     0.0,
+     "paving"
+    ],
+    "lang_stand_seat": [
+     "#a4a49c",
+     0.6,
+     0.0,
+     "stone"
+    ],
+    "lang_stand_wall": [
+     "#7f817c",
+     0.55,
+     0.0,
+     "stone"
+    ]
+   },
+   "night": "flood"
+  }
+ },
+ "lod": {
+  "lma_lang_hcm": {
+   "pack": "lma-vn-hanoi-lang_hcm",
+   "kind": "kit",
+   "class": "landmark",
+   "radius": 96.944,
+   "lods": [
+    {
+     "level": 0,
+     "file": "lma-vn-hanoi-lang_hcm.glb.gz",
+     "tris": 1832,
+     "verts": 1872,
+     "bytes": 17890,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/lma-vn-hanoi-lang_hcm-l1.glb.gz",
+     "tris": 934,
+     "verts": 1866,
+     "bytes": 13503,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/lma-vn-hanoi-lang_hcm-l2.glb.gz",
+     "tris": 660,
+     "verts": 1316,
+     "bytes": 9412,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/lma-vn-hanoi-lang_hcm-l3.glb.gz",
+     "tris": 648,
+     "verts": 1292,
+     "bytes": 9154,
+     "screen": 0
+    }
+   ]
+  }
+ }
+}

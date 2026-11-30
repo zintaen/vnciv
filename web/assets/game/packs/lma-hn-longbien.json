@@ -1,0 +1,210 @@
+{
+ "pack": {
+  "file": "lma-hn-longbien.glb.gz",
+  "bytes": 92302,
+  "glb_bytes": 294864,
+  "assets": [
+   "lma_longbien"
+  ]
+ },
+ "assets": {
+  "lma_longbien": {
+   "pack": "lma-hn-longbien",
+   "size": [
+    661.98,
+    22.7,
+    290.14
+   ],
+   "min": [
+    -5.371,
+    -1.0,
+    -284.269
+   ],
+   "foot": [
+    [
+     -5.4,
+     9.9
+    ],
+    [
+     0.7,
+     -4.4
+    ],
+    [
+     3.7,
+     -5.9
+    ],
+    [
+     4.7,
+     -5.4
+    ],
+    [
+     313.5,
+     124.2
+    ],
+    [
+     646.6,
+     264.2
+    ],
+    [
+     647.6,
+     264.6
+    ],
+    [
+     656.6,
+     272.7
+    ],
+    [
+     655.6,
+     275.6
+    ],
+    [
+     655.5,
+     275.8
+    ],
+    [
+     653.2,
+     281.4
+    ],
+    [
+     653.1,
+     281.5
+    ],
+    [
+     651.8,
+     284.3
+    ],
+    [
+     639.7,
+     283.6
+    ],
+    [
+     570.5,
+     254.5
+    ],
+    [
+     68.3,
+     43.6
+    ],
+    [
+     -4.3,
+     13.1
+    ]
+   ],
+   "verts": 15036,
+   "tris": 8794,
+   "tint": [],
+   "note": "Long Biên Bridge: humped steel cantilever trusses on stone piers, track in the middle, motorbike lanes outside (the part in the scene)",
+   "lod": 0,
+   "landmark": {
+    "scene": "hn",
+    "key": "Q2670019",
+    "id": "hn:q2670019",
+    "front": 2.744,
+    "site": [
+     "OSM way/874082896 (deck outline), way/28366870 (track)",
+     711.0
+    ],
+    "rail": [
+     8.0,
+     -1.34,
+     3.18,
+     654.19,
+     278.51
+    ]
+   },
+   "materials": {
+    "longbien_iron": [
+     "#6b4434",
+     0.65,
+     0.5,
+     "metal"
+    ],
+    "longbien_iron_dark": [
+     "#4f362b",
+     0.7,
+     0.5,
+     "metal"
+    ],
+    "longbien_lane_concrete": [
+     "#8e8a82",
+     0.9,
+     0.0,
+     "stone"
+    ],
+    "longbien_pier_stone": [
+     "#9d978a",
+     0.9,
+     0.0,
+     "stone"
+    ],
+    "longbien_pier_stone_cap": [
+     "#c2bcae",
+     0.85,
+     0.0,
+     "stone"
+    ],
+    "longbien_pier_stone_dark": [
+     "#6f695f",
+     0.95,
+     0.0,
+     "stone"
+    ],
+    "steel": [
+     "#9aa2a8",
+     0.35,
+     0.9,
+     "metal"
+    ],
+    "white": [
+     "#f7f7f2",
+     0.6,
+     0.0,
+     "plain"
+    ]
+   },
+   "night": "flood"
+  }
+ },
+ "lod": {
+  "lma_longbien": {
+   "pack": "lma-hn-longbien",
+   "kind": "kit",
+   "class": "landmark",
+   "radius": 357.105,
+   "lods": [
+    {
+     "level": 0,
+     "file": "lma-hn-longbien.glb.gz",
+     "tris": 8794,
+     "verts": 15036,
+     "bytes": 92302,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/lma-hn-longbien-l1.glb.gz",
+     "tris": 3088,
+     "verts": 4014,
+     "bytes": 28449,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/lma-hn-longbien-l2.glb.gz",
+     "tris": 1744,
+     "verts": 1902,
+     "bytes": 15212,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/lma-hn-longbien-l3.glb.gz",
+     "tris": 526,
+     "verts": 956,
+     "bytes": 8114,
+     "screen": 0
+    }
+   ]
+  }
+ }
+}

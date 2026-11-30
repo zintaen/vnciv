@@ -1,0 +1,197 @@
+{
+ "pack": {
+  "file": "lma-hn-dongxuan.glb.gz",
+  "bytes": 41811,
+  "glb_bytes": 132700,
+  "assets": [
+   "lma_dongxuan"
+  ]
+ },
+ "assets": {
+  "lma_dongxuan": {
+   "pack": "lma-hn-dongxuan",
+   "size": [
+    179.7,
+    18.05,
+    141.02
+   ],
+   "min": [
+    -88.3,
+    0,
+    -71.4
+   ],
+   "foot": [
+    [
+     -88.3,
+     8.7
+    ],
+    [
+     -87.8,
+     5.7
+    ],
+    [
+     -86.9,
+     3.5
+    ],
+    [
+     -61.8,
+     -52.8
+    ],
+    [
+     -60.8,
+     -55.0
+    ],
+    [
+     -54.3,
+     -69.6
+    ],
+    [
+     -40.8,
+     -67.0
+    ],
+    [
+     91.4,
+     -9.2
+    ],
+    [
+     89.3,
+     -1.8
+    ],
+    [
+     73.2,
+     27.5
+    ],
+    [
+     49.3,
+     60.4
+    ],
+    [
+     41.3,
+     71.4
+    ]
+   ],
+   "verts": 6758,
+   "tris": 3848,
+   "tint": [],
+   "note": "Đồng Xuân market: the five-gable front with lattice arches and pier pavilions, tiled roofs, the 1994 halls behind with the roof sign",
+   "lod": 0,
+   "landmark": {
+    "scene": "hn",
+    "key": "Q1094375",
+    "id": "hn:q1094375",
+    "front": 4.2938
+   },
+   "materials": {
+    "dark_opening": [
+     "#2b2622",
+     0.95,
+     0.0,
+     "plain"
+    ],
+    "dx_cream": [
+     "#ece3cf",
+     0.85,
+     0.0,
+     "plaster"
+    ],
+    "dx_glass": [
+     "#3e5a63",
+     0.15,
+     0.1,
+     "glass"
+    ],
+    "dx_hall": [
+     "#e6ddcc",
+     0.85,
+     0.0,
+     "plaster"
+    ],
+    "dx_lattice_wall": [
+     "#a89490",
+     0.85,
+     0.0,
+     "plaster"
+    ],
+    "dx_pier_stone_foot": [
+     "#a39a88",
+     0.9,
+     0.0,
+     "stone"
+    ],
+    "dx_pink": [
+     "#d9b4b0",
+     0.85,
+     0.0,
+     "plaster"
+    ],
+    "dx_sign": [
+     "#c0262c",
+     0.5,
+     0.0,
+     "plain"
+    ],
+    "dx_trim": [
+     "#f6f1e4",
+     0.8,
+     0.0,
+     "trim"
+    ],
+    "iron_dark": [
+     "#2e3236",
+     0.5,
+     0.8,
+     "metal"
+    ],
+    "tile_red": [
+     "#a54a2c",
+     0.7,
+     0.0,
+     "tiles"
+    ]
+   },
+   "night": "flood"
+  }
+ },
+ "lod": {
+  "lma_dongxuan": {
+   "pack": "lma-hn-dongxuan",
+   "kind": "kit",
+   "class": "landmark",
+   "radius": 90.864,
+   "lods": [
+    {
+     "level": 0,
+     "file": "lma-hn-dongxuan.glb.gz",
+     "tris": 3848,
+     "verts": 6758,
+     "bytes": 41811,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/lma-hn-dongxuan-l1.glb.gz",
+     "tris": 1924,
+     "verts": 3581,
+     "bytes": 23824,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/lma-hn-dongxuan-l2.glb.gz",
+     "tris": 768,
+     "verts": 1295,
+     "bytes": 10956,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/lma-hn-dongxuan-l3.glb.gz",
+     "tris": 230,
+     "verts": 326,
+     "bytes": 3115,
+     "screen": 0
+    }
+   ]
+  }
+ }
+}

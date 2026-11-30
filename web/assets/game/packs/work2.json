@@ -1,0 +1,1529 @@
+{
+ "pack": {
+  "file": "work2.glb.gz",
+  "bytes": 105760,
+  "glb_bytes": 299692,
+  "assets": [
+   "artisan_artisan",
+   "artisan_carpenter",
+   "artisan_cook",
+   "artisan_incense",
+   "artisan_kiln",
+   "artisan_loom",
+   "artisan_potter",
+   "artisan_smith",
+   "picker_coffee",
+   "picker_tea",
+   "worker_salt",
+   "beekeeper",
+   "kite_flyers",
+   "fish_traps",
+   "fisher_chai"
+  ]
+ },
+ "assets": {
+  "artisan_artisan": {
+   "pack": "work2",
+   "size": [
+    2.4,
+    1.45,
+    1.52
+   ],
+   "min": [
+    -0.868,
+    0.0,
+    -0.724
+   ],
+   "verts": 1050,
+   "tris": 780,
+   "tint": [
+    1,
+    2
+   ],
+   "note": "đan lát: a basket weaver on a low stool shaping a half-made basket, a stack of finished baskets and split bamboo strips, ~2.4 m; paint A = stool, B = weaver",
+   "pbr": true,
+   "life": {
+    "cls": "people",
+    "regions": null,
+    "where": [
+     "village"
+    ],
+    "months": null,
+    "hours": [
+     [
+      7,
+      17,
+      1
+     ]
+    ],
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0.1,
+    "paints": [
+     [
+      "#2f6db5",
+      "#c8584a"
+     ],
+     [
+      "#c8302a",
+      "#3f6f9a"
+     ],
+     [
+      "#2f8a5a",
+      "#e8e0c8"
+     ],
+     [
+      "#e8b020",
+      "#6a8a5a"
+     ]
+    ],
+    "sticker": [
+     "n",
+     "artisan",
+     0
+    ]
+   }
+  },
+  "artisan_carpenter": {
+   "pack": "work2",
+   "size": [
+    1.6,
+    1.73,
+    1.51
+   ],
+   "min": [
+    -0.7,
+    0.0,
+    -0.679
+   ],
+   "verts": 594,
+   "tris": 436,
+   "tint": [
+    2
+   ],
+   "note": "thợ mộc: a carpenter in a straw hat planing a board on his bench, planks stacked in front, ~1.8 m; paint B = shirt (no paint A)",
+   "pbr": true,
+   "life": {
+    "cls": "people",
+    "regions": null,
+    "where": [
+     "village"
+    ],
+    "months": null,
+    "hours": [
+     [
+      7,
+      17,
+      1
+     ]
+    ],
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0.1,
+    "paints": [
+     [
+      "#2f6db5",
+      "#c8584a"
+     ],
+     [
+      "#c8302a",
+      "#3f6f9a"
+     ],
+     [
+      "#2f8a5a",
+      "#e8e0c8"
+     ],
+     [
+      "#e8b020",
+      "#6a8a5a"
+     ]
+    ],
+    "sticker": [
+     "n",
+     "carpenter",
+     0
+    ]
+   }
+  },
+  "artisan_cook": {
+   "pack": "work2",
+   "size": [
+    1.83,
+    1.87,
+    1.15
+   ],
+   "min": [
+    -0.986,
+    -0.0,
+    -0.44
+   ],
+   "verts": 666,
+   "tris": 532,
+   "tint": [
+    2
+   ],
+   "note": "nấu: a cook stirring a huge wok on a brick firewood stove, steam rising, firewood stacked, ~1.8 m (a village kitchen, a noodle or candy maker); paint B = shirt (no paint A)",
+   "pbr": true,
+   "life": {
+    "cls": "people",
+    "regions": null,
+    "where": [
+     "village"
+    ],
+    "months": null,
+    "hours": [
+     [
+      7,
+      17,
+      1
+     ]
+    ],
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0.1,
+    "paints": [
+     [
+      "#2f6db5",
+      "#c8584a"
+     ],
+     [
+      "#c8302a",
+      "#3f6f9a"
+     ],
+     [
+      "#2f8a5a",
+      "#e8e0c8"
+     ],
+     [
+      "#e8b020",
+      "#6a8a5a"
+     ]
+    ],
+    "sticker": [
+     "n",
+     "cook",
+     0
+    ]
+   }
+  },
+  "artisan_incense": {
+   "pack": "work2",
+   "size": [
+    2.63,
+    1.62,
+    2.06
+   ],
+   "min": [
+    -1.277,
+    0.0,
+    -0.861
+   ],
+   "verts": 1020,
+   "tris": 624,
+   "tint": [
+    2
+   ],
+   "note": "làng hương: a woman in a nón lá squatting by a fan of drying red-and-yellow incense sticks, a bundle in her hands, ~2 m; paint B = shirt (no paint A)",
+   "pbr": true,
+   "life": {
+    "cls": "people",
+    "regions": [
+     "red_river",
+     "central_coast"
+    ],
+    "where": [
+     "village"
+    ],
+    "months": null,
+    "hours": [
+     [
+      7,
+      17,
+      1
+     ]
+    ],
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0.1,
+    "paints": [
+     [
+      "#2f6db5",
+      "#c8584a"
+     ],
+     [
+      "#c8302a",
+      "#3f6f9a"
+     ],
+     [
+      "#2f8a5a",
+      "#e8e0c8"
+     ],
+     [
+      "#e8b020",
+      "#6a8a5a"
+     ]
+    ],
+    "sticker": [
+     "n",
+     "incense",
+     0
+    ]
+   }
+  },
+  "artisan_kiln": {
+   "pack": "work2",
+   "size": [
+    2.75,
+    2.48,
+    2.32
+   ],
+   "min": [
+    -1.492,
+    0.0,
+    -1.176
+   ],
+   "verts": 569,
+   "tris": 438,
+   "tint": [
+    2
+   ],
+   "note": "lò gạch / lò gốm: a small domed brick kiln with a chimney and a glowing mouth, a worker carrying a stack of bricks, ~2.6 m; paint B = shirt (no paint A)",
+   "pbr": true,
+   "life": {
+    "cls": "people",
+    "regions": [
+     "red_river",
+     "mekong",
+     "south_east"
+    ],
+    "where": [
+     "village"
+    ],
+    "months": null,
+    "hours": [
+     [
+      7,
+      17,
+      1
+     ]
+    ],
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0.1,
+    "paints": [
+     [
+      "#2f6db5",
+      "#c8584a"
+     ],
+     [
+      "#c8302a",
+      "#3f6f9a"
+     ],
+     [
+      "#2f8a5a",
+      "#e8e0c8"
+     ],
+     [
+      "#e8b020",
+      "#6a8a5a"
+     ]
+    ],
+    "sticker": [
+     "n",
+     "kiln",
+     0
+    ]
+   }
+  },
+  "artisan_loom": {
+   "pack": "work2",
+   "size": [
+    1.63,
+    1.63,
+    2.16
+   ],
+   "min": [
+    -0.816,
+    -0.06,
+    -0.98
+   ],
+   "verts": 559,
+   "tris": 382,
+   "tint": [
+    2
+   ],
+   "note": "dệt: a weaver on a bench at a wooden loom with a half-woven red cloth, seen from behind over the cloth beam, ~2 m; paint B = shirt (no paint A)",
+   "pbr": true,
+   "life": {
+    "cls": "people",
+    "regions": [
+     "red_river",
+     "north_mountains",
+     "central_coast",
+     "highlands"
+    ],
+    "where": [
+     "village"
+    ],
+    "months": null,
+    "hours": [
+     [
+      7,
+      17,
+      1
+     ]
+    ],
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0.1,
+    "paints": [
+     [
+      "#2f6db5",
+      "#c8584a"
+     ],
+     [
+      "#c8302a",
+      "#3f6f9a"
+     ],
+     [
+      "#2f8a5a",
+      "#e8e0c8"
+     ],
+     [
+      "#e8b020",
+      "#6a8a5a"
+     ]
+    ],
+    "sticker": [
+     "n",
+     "loom",
+     0
+    ]
+   }
+  },
+  "artisan_potter": {
+   "pack": "work2",
+   "size": [
+    2.27,
+    1.48,
+    1.58
+   ],
+   "min": [
+    -1.31,
+    -0.021,
+    -0.606
+   ],
+   "verts": 827,
+   "tris": 790,
+   "tint": [
+    2
+   ],
+   "note": "làng gốm: a potter on a low stool throwing a pot on a kick wheel, finished pots and a lump of clay around, ~2 m; paint B = shirt (no paint A)",
+   "pbr": true,
+   "life": {
+    "cls": "people",
+    "regions": [
+     "red_river",
+     "south_east",
+     "central_coast"
+    ],
+    "where": [
+     "village"
+    ],
+    "months": null,
+    "hours": [
+     [
+      7,
+      17,
+      1
+     ]
+    ],
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0.1,
+    "paints": [
+     [
+      "#2f6db5",
+      "#c8584a"
+     ],
+     [
+      "#c8302a",
+      "#3f6f9a"
+     ],
+     [
+      "#2f8a5a",
+      "#e8e0c8"
+     ],
+     [
+      "#e8b020",
+      "#6a8a5a"
+     ]
+    ],
+    "sticker": [
+     "n",
+     "potter",
+     0
+    ]
+   }
+  },
+  "artisan_smith": {
+   "pack": "work2",
+   "size": [
+    2.62,
+    1.68,
+    1.71
+   ],
+   "min": [
+    -1.3,
+    0.0,
+    -0.705
+   ],
+   "verts": 571,
+   "tris": 394,
+   "tint": [
+    2
+   ],
+   "note": "lò rèn: a smith swinging a hammer over a hot bar on the anvil, the glowing forge beside, ~2.4 m; paint B = shirt (no paint A)",
+   "pbr": true,
+   "life": {
+    "cls": "people",
+    "regions": [
+     "red_river",
+     "central_coast"
+    ],
+    "where": [
+     "village"
+    ],
+    "months": null,
+    "hours": [
+     [
+      7,
+      17,
+      1
+     ]
+    ],
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0.1,
+    "paints": [
+     [
+      "#2f6db5",
+      "#c8584a"
+     ],
+     [
+      "#c8302a",
+      "#3f6f9a"
+     ],
+     [
+      "#2f8a5a",
+      "#e8e0c8"
+     ],
+     [
+      "#e8b020",
+      "#6a8a5a"
+     ]
+    ],
+    "sticker": [
+     "n",
+     "smith",
+     0
+    ]
+   }
+  },
+  "beekeeper": {
+   "pack": "work2",
+   "size": [
+    2.12,
+    1.97,
+    1.52
+   ],
+   "min": [
+    -1.06,
+    0.0,
+    -0.675
+   ],
+   "verts": 811,
+   "tris": 582,
+   "tint": [
+    1
+   ],
+   "note": "nuôi ong: a beekeeper in a veiled hat lifting a honeycomb frame beside three hive boxes on bricks, a smoker at his feet, ~2 m; paint A = hive boxes, B = shirt",
+   "pbr": true,
+   "life": {
+    "cls": "people",
+    "regions": [
+     "highlands",
+     "north_mountains",
+     "south_east",
+     "red_river"
+    ],
+    "where": [
+     "village",
+     "field",
+     "highland"
+    ],
+    "months": null,
+    "hours": [
+     [
+      7,
+      16,
+      1
+     ]
+    ],
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0.05,
+    "paints": [
+     [
+      "#f2efe6",
+      "#f0ece0"
+     ],
+     [
+      "#e8c860",
+      "#f0ece0"
+     ],
+     [
+      "#5f9ac8",
+      "#f0ece0"
+     ]
+    ]
+   }
+  },
+  "fish_traps": {
+   "pack": "work2",
+   "size": [
+    2.71,
+    1.82,
+    1.72
+   ],
+   "min": [
+    -1.175,
+    -0.02,
+    -0.75
+   ],
+   "verts": 761,
+   "tris": 630,
+   "tint": [
+    2
+   ],
+   "note": "lờ / đó: bamboo fish traps stacked by the water and a fisherman on a low stool mending a net hung on a bamboo pole, ~2.2 m; paint B = shirt (no paint A)",
+   "pbr": true,
+   "life": {
+    "cls": "people",
+    "regions": [
+     "mekong",
+     "red_river",
+     "central_coast"
+    ],
+    "where": [
+     "river",
+     "wetland",
+     "village"
+    ],
+    "months": null,
+    "hours": [
+     [
+      7,
+      18,
+      1
+     ]
+    ],
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0.1,
+    "paints": [
+     [
+      "#2f6db5",
+      "#c8584a"
+     ],
+     [
+      "#c8302a",
+      "#3f6f9a"
+     ],
+     [
+      "#2f8a5a",
+      "#e8e0c8"
+     ],
+     [
+      "#e8b020",
+      "#6a8a5a"
+     ]
+    ]
+   }
+  },
+  "fisher_chai": {
+   "pack": "work2",
+   "size": [
+    2.31,
+    2.35,
+    4.11
+   ],
+   "min": [
+    -1.156,
+    0.0,
+    -1.0
+   ],
+   "verts": 1018,
+   "tris": 632,
+   "tint": [
+    2
+   ],
+   "note": "quăng chài: a fisherman on a riverbank throwing a round cast net, the net open in mid-air ~2.6 m across with its lead sinkers, ~3.5 m; paint B = shirt (no paint A)",
+   "pbr": true,
+   "life": {
+    "cls": "people",
+    "regions": [
+     "mekong",
+     "red_river",
+     "central_coast",
+     "north_mountains"
+    ],
+    "where": [
+     "river",
+     "wetland",
+     "coast"
+    ],
+    "months": null,
+    "hours": [
+     [
+      5,
+      18,
+      1
+     ]
+    ],
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0.1,
+    "paints": [
+     [
+      "#2f6db5",
+      "#c8584a"
+     ],
+     [
+      "#c8302a",
+      "#3f6f9a"
+     ],
+     [
+      "#2f8a5a",
+      "#e8e0c8"
+     ],
+     [
+      "#e8b020",
+      "#6a8a5a"
+     ]
+    ]
+   }
+  },
+  "kite_flyers": {
+   "pack": "work2",
+   "size": [
+    1.75,
+    6.67,
+    5.52
+   ],
+   "min": [
+    -0.553,
+    0.0,
+    -0.554
+   ],
+   "verts": 767,
+   "tris": 588,
+   "tint": [
+    1,
+    2
+   ],
+   "note": "thả diều: a boy and a man flying a diamond kite with a long tail high on its line over a field, the kite ~6 m up; paint A = kite, B = shirts",
+   "pbr": true,
+   "life": {
+    "cls": "people",
+    "regions": null,
+    "where": [
+     "field",
+     "village",
+     "coast"
+    ],
+    "months": [
+     5,
+     6,
+     7,
+     8
+    ],
+    "hours": [
+     [
+      15,
+      19,
+      1
+     ]
+    ],
+    "weather": "dry",
+    "group": [
+     1,
+     4
+    ],
+    "share": 0.05,
+    "paints": [
+     [
+      "#d8302a",
+      "#3f6f9a"
+     ],
+     [
+      "#e8b020",
+      "#c8584a"
+     ],
+     [
+      "#2f6db5",
+      "#f2f0e8"
+     ]
+    ]
+   }
+  },
+  "picker_coffee": {
+   "pack": "work2",
+   "size": [
+    1.83,
+    1.86,
+    1.07
+   ],
+   "min": [
+    -0.723,
+    0.0,
+    -0.533
+   ],
+   "verts": 899,
+   "tris": 582,
+   "tint": [
+    1,
+    2
+   ],
+   "note": "hái cà phê: a picker in a nón lá with a basket at her hip, reaching into a coffee bush with red cherries, ~1.6 m; paint A = the cherries (red ripe / green), B = her shirt",
+   "pbr": true,
+   "life": {
+    "cls": "people",
+    "regions": [
+     "highlands"
+    ],
+    "where": [
+     "field",
+     "highland"
+    ],
+    "months": [
+     10,
+     11,
+     12
+    ],
+    "hours": [
+     [
+      6,
+      17,
+      1
+     ]
+    ],
+    "weather": null,
+    "group": [
+     1,
+     4
+    ],
+    "share": 0.3,
+    "paints": [
+     [
+      "#c4302b",
+      "#6a8a5a"
+     ],
+     [
+      "#d8502a",
+      "#c8584a"
+     ],
+     [
+      "#6a9a3a",
+      "#3f6f9a"
+     ]
+    ],
+    "sticker": [
+     "r",
+     "picker",
+     0
+    ]
+   }
+  },
+  "picker_tea": {
+   "pack": "work2",
+   "size": [
+    2.67,
+    1.84,
+    2.32
+   ],
+   "min": [
+    -1.334,
+    0.0,
+    -1.157
+   ],
+   "verts": 744,
+   "tris": 640,
+   "tint": [
+    2
+   ],
+   "note": "hái chè: a picker in a nón lá with a basket on her back between two rows of pruned flat-topped tea bushes (~0.8 m), ~2.4 m; paint B = her shirt (no paint A)",
+   "pbr": true,
+   "life": {
+    "cls": "people",
+    "regions": [
+     "north_mountains",
+     "highlands"
+    ],
+    "where": [
+     "field",
+     "highland"
+    ],
+    "months": [
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10
+    ],
+    "hours": [
+     [
+      6,
+      17,
+      1
+     ]
+    ],
+    "weather": null,
+    "group": [
+     1,
+     5
+    ],
+    "share": 0.3,
+    "paints": [
+     [
+      "#2f6db5",
+      "#c8584a"
+     ],
+     [
+      "#c8302a",
+      "#3f6f9a"
+     ],
+     [
+      "#2f8a5a",
+      "#e8e0c8"
+     ],
+     [
+      "#e8b020",
+      "#6a8a5a"
+     ]
+    ]
+   }
+  },
+  "worker_salt": {
+   "pack": "work2",
+   "size": [
+    3.22,
+    2.46,
+    2.22
+   ],
+   "min": [
+    -1.61,
+    -0.602,
+    -1.11
+   ],
+   "verts": 561,
+   "tris": 388,
+   "tint": [
+    2
+   ],
+   "note": "làm muối: a salt worker in a nón lá raking white salt into rows in a shallow pan with clay bunds, a heap of salt, ~3 x 2 m; paint B = shirt (no paint A)",
+   "pbr": true,
+   "life": {
+    "cls": "people",
+    "regions": [
+     "mekong",
+     "central_coast",
+     "red_river"
+    ],
+    "where": [
+     "coast"
+    ],
+    "months": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "hours": [
+     [
+      5,
+      17,
+      1
+     ]
+    ],
+    "weather": "dry",
+    "group": [
+     1,
+     4
+    ],
+    "share": 0.3,
+    "paints": [
+     [
+      "#2f6db5",
+      "#c8584a"
+     ],
+     [
+      "#c8302a",
+      "#3f6f9a"
+     ],
+     [
+      "#2f8a5a",
+      "#e8e0c8"
+     ],
+     [
+      "#e8b020",
+      "#6a8a5a"
+     ]
+    ]
+   }
+  }
+ },
+ "lod": {
+  "artisan_artisan": {
+   "pack": "work2",
+   "kind": "kit",
+   "class": "building",
+   "radius": 1.596,
+   "lods": [
+    {
+     "level": 0,
+     "file": "work2.glb.gz",
+     "tris": 780,
+     "verts": 1050,
+     "bytes": 105760,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/work2-l1.glb.gz",
+     "tris": 444,
+     "verts": 631,
+     "bytes": 81600,
+     "screen": 0.1
+    }
+   ]
+  },
+  "artisan_carpenter": {
+   "pack": "work2",
+   "kind": "kit",
+   "class": "building",
+   "radius": 1.313,
+   "lods": [
+    {
+     "level": 0,
+     "file": "work2.glb.gz",
+     "tris": 436,
+     "verts": 594,
+     "bytes": 105760,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/work2-l1.glb.gz",
+     "tris": 276,
+     "verts": 446,
+     "bytes": 81600,
+     "screen": 0.1
+    }
+   ]
+  },
+  "artisan_cook": {
+   "pack": "work2",
+   "kind": "kit",
+   "class": "building",
+   "radius": 1.408,
+   "lods": [
+    {
+     "level": 0,
+     "file": "work2.glb.gz",
+     "tris": 532,
+     "verts": 666,
+     "bytes": 105760,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/work2-l1.glb.gz",
+     "tris": 300,
+     "verts": 475,
+     "bytes": 81600,
+     "screen": 0.1
+    }
+   ]
+  },
+  "artisan_incense": {
+   "pack": "work2",
+   "kind": "kit",
+   "class": "building",
+   "radius": 1.632,
+   "lods": [
+    {
+     "level": 0,
+     "file": "work2.glb.gz",
+     "tris": 624,
+     "verts": 1020,
+     "bytes": 105760,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/work2-l1.glb.gz",
+     "tris": 480,
+     "verts": 824,
+     "bytes": 81600,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/work2-l2.glb.gz",
+     "tris": 456,
+     "verts": 736,
+     "bytes": 43788,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/work2-l3.glb.gz",
+     "tris": 444,
+     "verts": 701,
+     "bytes": 34953,
+     "screen": 0
+    }
+   ]
+  },
+  "artisan_kiln": {
+   "pack": "work2",
+   "kind": "kit",
+   "class": "building",
+   "radius": 2.173,
+   "lods": [
+    {
+     "level": 0,
+     "file": "work2.glb.gz",
+     "tris": 438,
+     "verts": 569,
+     "bytes": 105760,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/work2-l1.glb.gz",
+     "tris": 288,
+     "verts": 467,
+     "bytes": 81600,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/work2-l2.glb.gz",
+     "tris": 264,
+     "verts": 435,
+     "bytes": 43788,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/work2-l3.glb.gz",
+     "tris": 144,
+     "verts": 261,
+     "bytes": 34953,
+     "screen": 0
+    }
+   ]
+  },
+  "artisan_loom": {
+   "pack": "work2",
+   "kind": "kit",
+   "class": "building",
+   "radius": 1.465,
+   "lods": [
+    {
+     "level": 0,
+     "file": "work2.glb.gz",
+     "tris": 382,
+     "verts": 559,
+     "bytes": 105760,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/work2-l1.glb.gz",
+     "tris": 252,
+     "verts": 472,
+     "bytes": 81600,
+     "screen": 0.1
+    }
+   ]
+  },
+  "artisan_potter": {
+   "pack": "work2",
+   "kind": "kit",
+   "class": "building",
+   "radius": 1.368,
+   "lods": [
+    {
+     "level": 0,
+     "file": "work2.glb.gz",
+     "tris": 790,
+     "verts": 827,
+     "bytes": 105760,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/work2-l1.glb.gz",
+     "tris": 394,
+     "verts": 611,
+     "bytes": 81600,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/work2-l2.glb.gz",
+     "tris": 288,
+     "verts": 533,
+     "bytes": 43788,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/work2-l3.glb.gz",
+     "tris": 228,
+     "verts": 438,
+     "bytes": 34953,
+     "screen": 0
+    }
+   ]
+  },
+  "artisan_smith": {
+   "pack": "work2",
+   "kind": "kit",
+   "class": "building",
+   "radius": 1.776,
+   "lods": [
+    {
+     "level": 0,
+     "file": "work2.glb.gz",
+     "tris": 394,
+     "verts": 571,
+     "bytes": 105760,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/work2-l1.glb.gz",
+     "tris": 276,
+     "verts": 444,
+     "bytes": 81600,
+     "screen": 0.1
+    }
+   ]
+  },
+  "beekeeper": {
+   "pack": "work2",
+   "kind": "kit",
+   "class": "building",
+   "radius": 1.499,
+   "lods": [
+    {
+     "level": 0,
+     "file": "work2.glb.gz",
+     "tris": 582,
+     "verts": 811,
+     "bytes": 105760,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/work2-l1.glb.gz",
+     "tris": 360,
+     "verts": 591,
+     "bytes": 81600,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/work2-l2.glb.gz",
+     "tris": 324,
+     "verts": 557,
+     "bytes": 43788,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/work2-l3.glb.gz",
+     "tris": 264,
+     "verts": 457,
+     "bytes": 34953,
+     "screen": 0
+    }
+   ]
+  },
+  "fish_traps": {
+   "pack": "work2",
+   "kind": "kit",
+   "class": "building",
+   "radius": 1.765,
+   "lods": [
+    {
+     "level": 0,
+     "file": "work2.glb.gz",
+     "tris": 630,
+     "verts": 761,
+     "bytes": 105760,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/work2-l1.glb.gz",
+     "tris": 314,
+     "verts": 552,
+     "bytes": 81600,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/work2-l2.glb.gz",
+     "tris": 300,
+     "verts": 533,
+     "bytes": 43788,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/work2-l3.glb.gz",
+     "tris": 240,
+     "verts": 439,
+     "bytes": 34953,
+     "screen": 0
+    }
+   ]
+  },
+  "fisher_chai": {
+   "pack": "work2",
+   "kind": "kit",
+   "class": "building",
+   "radius": 2.572,
+   "lods": [
+    {
+     "level": 0,
+     "file": "work2.glb.gz",
+     "tris": 632,
+     "verts": 1018,
+     "bytes": 105760,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/work2-l1.glb.gz",
+     "tris": 360,
+     "verts": 585,
+     "bytes": 81600,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/work2-l2.glb.gz",
+     "tris": 168,
+     "verts": 276,
+     "bytes": 43788,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/work2-l3.glb.gz",
+     "tris": 108,
+     "verts": 177,
+     "bytes": 34953,
+     "screen": 0
+    }
+   ]
+  },
+  "kite_flyers": {
+   "pack": "work2",
+   "kind": "kit",
+   "class": "building",
+   "radius": 4.202,
+   "lods": [
+    {
+     "level": 0,
+     "file": "work2.glb.gz",
+     "tris": 588,
+     "verts": 767,
+     "bytes": 105760,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/work2-l1.glb.gz",
+     "tris": 348,
+     "verts": 582,
+     "bytes": 81600,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/work2-l2.glb.gz",
+     "tris": 168,
+     "verts": 267,
+     "bytes": 43788,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/work2-l3.glb.gz",
+     "tris": 72,
+     "verts": 105,
+     "bytes": 34953,
+     "screen": 0
+    }
+   ]
+  },
+  "picker_coffee": {
+   "pack": "work2",
+   "kind": "kit",
+   "class": "building",
+   "radius": 1.098,
+   "lods": [
+    {
+     "level": 0,
+     "file": "work2.glb.gz",
+     "tris": 582,
+     "verts": 899,
+     "bytes": 105760,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/work2-l1.glb.gz",
+     "tris": 384,
+     "verts": 638,
+     "bytes": 81600,
+     "screen": 0.1
+    }
+   ]
+  },
+  "picker_tea": {
+   "pack": "work2",
+   "kind": "kit",
+   "class": "building",
+   "radius": 1.939,
+   "lods": [
+    {
+     "level": 0,
+     "file": "work2.glb.gz",
+     "tris": 640,
+     "verts": 744,
+     "bytes": 105760,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/work2-l1.glb.gz",
+     "tris": 320,
+     "verts": 600,
+     "bytes": 81600,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/work2-l2.glb.gz",
+     "tris": 276,
+     "verts": 530,
+     "bytes": 43788,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/work2-l3.glb.gz",
+     "tris": 228,
+     "verts": 468,
+     "bytes": 34953,
+     "screen": 0
+    }
+   ]
+  },
+  "worker_salt": {
+   "pack": "work2",
+   "kind": "kit",
+   "class": "building",
+   "radius": 2.047,
+   "lods": [
+    {
+     "level": 0,
+     "file": "work2.glb.gz",
+     "tris": 388,
+     "verts": 561,
+     "bytes": 105760,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/work2-l1.glb.gz",
+     "tris": 288,
+     "verts": 467,
+     "bytes": 81600,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/work2-l2.glb.gz",
+     "tris": 264,
+     "verts": 454,
+     "bytes": 43788,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/work2-l3.glb.gz",
+     "tris": 204,
+     "verts": 346,
+     "bytes": 34953,
+     "screen": 0
+    }
+   ]
+  }
+ }
+}

@@ -1,0 +1,3714 @@
+{
+ "pack": {
+  "file": "people2.glb.gz",
+  "bytes": 274652,
+  "glb_bytes": 790524,
+  "assets": [
+   "walker_child",
+   "walker_child_girl",
+   "walker_teen",
+   "walker_old_man",
+   "walker_heavy",
+   "walker_mother_baby",
+   "walker_pyjama",
+   "walker_sunjacket",
+   "walker_shorts",
+   "walker_sporty",
+   "walker_student_aodai",
+   "walker_raincoat",
+   "walker_umbrella",
+   "walker_winter",
+   "walker_coat_wool",
+   "walker_fisherman",
+   "walker_farmer_hoe",
+   "walker_lottery",
+   "walker_xeom_driver",
+   "walker_vendor_basket",
+   "walker_porter",
+   "walker_guard",
+   "walker_monk",
+   "walker_monk_khmer",
+   "walker_construction",
+   "walker_tourist",
+   "walker_school_ao_trang",
+   "walker_school_boy",
+   "walker_buffalo_herder",
+   "walker_hmong_f",
+   "walker_hmong_m",
+   "walker_dao_f",
+   "walker_dao_m",
+   "walker_thai_f",
+   "walker_tay_f",
+   "walker_ede_f",
+   "walker_giarai_f",
+   "walker_cham_f"
+  ]
+ },
+ "assets": {
+  "walker_buffalo_herder": {
+   "pack": "people2",
+   "size": [
+    0.87,
+    1.47,
+    1.08
+   ],
+   "min": [
+    -0.437,
+    0.016,
+    -0.448
+   ],
+   "verts": 816,
+   "tris": 756,
+   "tint": [
+    1,
+    2
+   ],
+   "note": "trẻ chăn trâu: boy with a switch and nón lá who walks beside a buffalo; paint A = top, paint B = shorts",
+   "pbr": true,
+   "life": {
+    "cls": "people",
+    "regions": null,
+    "where": [
+     "field",
+     "village"
+    ],
+    "months": null,
+    "hours": [
+     [
+      6,
+      18,
+      1
+     ]
+    ],
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0.1,
+    "paints": [
+     [
+      "#5b4636",
+      "#2a2622"
+     ],
+     [
+      "#f6f4ee",
+      "#3a3f48"
+     ],
+     [
+      "#3a5a7a",
+      "#2a2622"
+     ]
+    ]
+   }
+  },
+  "walker_cham_f": {
+   "pack": "people2",
+   "size": [
+    0.71,
+    1.72,
+    0.68
+   ],
+   "min": [
+    -0.355,
+    -0.0,
+    -0.355
+   ],
+   "verts": 1002,
+   "tris": 1340,
+   "tint": [
+    1
+   ],
+   "note": "Chăm woman: long closed áo dài (paint A) over a dark skirt, headscarf; paint A = the dress",
+   "life": {
+    "cls": "people",
+    "regions": [
+     "central_coast",
+     "mekong"
+    ],
+    "where": [
+     "village",
+     "market",
+     "highland",
+     "field"
+    ],
+    "months": null,
+    "hours": [
+     [
+      5,
+      19,
+      1
+     ]
+    ],
+    "weather": null,
+    "group": [
+     1,
+     3
+    ],
+    "share": 0.15,
+    "people": "Chăm",
+    "source": [
+     "https://vnexpress.net/ao-dai-cham-hut-hon-du-khach-2949462.html"
+    ],
+    "paints": [
+     [
+      "#e9e4d8",
+      "#1c1c22"
+     ],
+     [
+      "#6e2a3a",
+      "#1c1c22"
+     ],
+     [
+      "#2c4a6e",
+      "#1c1c22"
+     ],
+     [
+      "#4f6b4a",
+      "#1c1c22"
+     ]
+    ]
+   }
+  },
+  "walker_child": {
+   "pack": "people2",
+   "size": [
+    0.56,
+    1.21,
+    0.64
+   ],
+   "min": [
+    -0.257,
+    0.0,
+    -0.229
+   ],
+   "verts": 829,
+   "tris": 810,
+   "tint": [
+    1,
+    2
+   ],
+   "note": "trẻ con: child ≈1.2 m playing with a ball, one arm up; paint A = T-shirt, paint B = shorts",
+   "life": {
+    "cls": "people",
+    "regions": null,
+    "where": [
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": [
+     [
+      7,
+      19,
+      1
+     ]
+    ],
+    "weather": null,
+    "group": [
+     1,
+     3
+    ],
+    "share": 0.06,
+    "paints": [
+     [
+      "#e8463a",
+      "#2c3a5a"
+     ],
+     [
+      "#f2c230",
+      "#3a6ab0"
+     ],
+     [
+      "#4aa0d8",
+      "#3a3f48"
+     ]
+    ]
+   }
+  },
+  "walker_child_girl": {
+   "pack": "people2",
+   "size": [
+    0.62,
+    1.18,
+    0.43
+   ],
+   "min": [
+    -0.309,
+    -0.0,
+    -0.223
+   ],
+   "verts": 771,
+   "tris": 778,
+   "tint": [
+    1,
+    2
+   ],
+   "note": "bé gái: girl ≈1.15 m in a dress, pigtails; paint A = dress top, paint B = skirt",
+   "life": {
+    "cls": "people",
+    "regions": null,
+    "where": [
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": [
+     [
+      7,
+      19,
+      1
+     ]
+    ],
+    "weather": null,
+    "group": [
+     1,
+     3
+    ],
+    "share": 0.05,
+    "paints": [
+     [
+      "#f2a0b8",
+      "#f2a0b8"
+     ],
+     [
+      "#f6f2ea",
+      "#e8463a"
+     ],
+     [
+      "#9ad0e8",
+      "#f2c230"
+     ]
+    ]
+   }
+  },
+  "walker_coat_wool": {
+   "pack": "people2",
+   "size": [
+    0.71,
+    1.69,
+    0.63
+   ],
+   "min": [
+    -0.357,
+    -0.0,
+    -0.27
+   ],
+   "verts": 707,
+   "tris": 762,
+   "tint": [
+    1,
+    2
+   ],
+   "note": "áo khoác dạ: older Hà Nội man in a long wool coat and beret; paint A = coat (camel / grey), paint B = trousers",
+   "life": {
+    "cls": "people",
+    "regions": [
+     "red_river"
+    ],
+    "where": [
+     "city",
+     "town"
+    ],
+    "months": [
+     12,
+     1,
+     2
+    ],
+    "hours": null,
+    "weather": "cold",
+    "group": [
+     1,
+     1
+    ],
+    "share": 0.1,
+    "paints": [
+     [
+      "#9a7a5a",
+      "#3d3a36"
+     ],
+     [
+      "#5a5a5e",
+      "#2a2622"
+     ],
+     [
+      "#3a3a48",
+      "#3d3a36"
+     ]
+    ]
+   }
+  },
+  "walker_construction": {
+   "pack": "people2",
+   "size": [
+    1.09,
+    1.86,
+    1.12
+   ],
+   "min": [
+    -0.546,
+    -0.0,
+    -0.56
+   ],
+   "verts": 750,
+   "tris": 776,
+   "tint": [
+    1,
+    2
+   ],
+   "note": "thợ hồ: construction worker, nón lá over a face scarf, gloves, a mortar bucket; paint A = top, paint B = trousers",
+   "pbr": true,
+   "life": {
+    "cls": "people",
+    "regions": null,
+    "where": [
+     "city",
+     "town"
+    ],
+    "months": null,
+    "hours": [
+     [
+      7,
+      17,
+      1
+     ]
+    ],
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0.05,
+    "paints": [
+     [
+      "#5a6a8a",
+      "#3a3f48"
+     ],
+     [
+      "#c8384a",
+      "#2a2622"
+     ],
+     [
+      "#5a7a5a",
+      "#3a3f48"
+     ]
+    ]
+   }
+  },
+  "walker_dao_f": {
+   "pack": "people2",
+   "size": [
+    0.71,
+    1.75,
+    0.7
+   ],
+   "min": [
+    -0.355,
+    -0.0,
+    -0.37
+   ],
+   "verts": 1282,
+   "tris": 1496,
+   "tint": [],
+   "note": "Dao Đỏ woman: red headscarf with tassels, long indigo tunic with red collar/placket and pom-poms, belt, trousers embroidered at the shin",
+   "life": {
+    "cls": "people",
+    "regions": [
+     "north_mountains"
+    ],
+    "where": [
+     "village",
+     "market",
+     "highland",
+     "field"
+    ],
+    "months": null,
+    "hours": [
+     [
+      5,
+      19,
+      1
+     ]
+    ],
+    "weather": null,
+    "group": [
+     1,
+     3
+    ],
+    "share": 0.2,
+    "people": "Dao Đỏ",
+    "source": [
+     "https://special.nhandan.vn/trang-phuc-truyen-thong-cua-nguoi-Dao-Do/index.html",
+     "https://vnexpress.net/ve-ruc-ro-cua-trang-phuc-phu-nu-dao-do-2932135.html"
+    ]
+   }
+  },
+  "walker_dao_m": {
+   "pack": "people2",
+   "size": [
+    0.71,
+    1.69,
+    0.68
+   ],
+   "min": [
+    -0.355,
+    -0.0,
+    -0.36
+   ],
+   "verts": 985,
+   "tris": 1294,
+   "tint": [],
+   "note": "Dao Đỏ man: wound black-indigo head cloth, short indigo jacket with a red strip on the left and silver buttons, dark trousers",
+   "life": {
+    "cls": "people",
+    "regions": [
+     "north_mountains"
+    ],
+    "where": [
+     "village",
+     "market",
+     "highland",
+     "field"
+    ],
+    "months": null,
+    "hours": [
+     [
+      5,
+      19,
+      1
+     ]
+    ],
+    "weather": null,
+    "group": [
+     1,
+     3
+    ],
+    "share": 0.1,
+    "people": "Dao Đỏ",
+    "source": [
+     "https://special.nhandan.vn/trang-phuc-truyen-thong-cua-nguoi-Dao-Do/index.html",
+     "https://vnexpress.net/ve-ruc-ro-cua-trang-phuc-phu-nu-dao-do-2932135.html"
+    ]
+   }
+  },
+  "walker_ede_f": {
+   "pack": "people2",
+   "size": [
+    0.71,
+    1.69,
+    0.62
+   ],
+   "min": [
+    -0.355,
+    -0.0,
+    -0.327
+   ],
+   "verts": 1263,
+   "tris": 1494,
+   "tint": [],
+   "note": "Ê Đê woman: indigo pullover top with red/white/yellow stripe bands at collar, sleeves and hem; wrapped skirt to the heel",
+   "life": {
+    "cls": "people",
+    "regions": [
+     "highlands"
+    ],
+    "where": [
+     "village",
+     "market",
+     "highland",
+     "field"
+    ],
+    "months": null,
+    "hours": [
+     [
+      5,
+      19,
+      1
+     ]
+    ],
+    "weather": null,
+    "group": [
+     1,
+     3
+    ],
+    "share": 0.3,
+    "people": "Ê Đê",
+    "source": [
+     "https://vietnam.vnanet.vn/english/tin-tuc/traditional-costumes-of-the-ede-316190.html"
+    ]
+   }
+  },
+  "walker_farmer_hoe": {
+   "pack": "people2",
+   "size": [
+    1.09,
+    1.84,
+    1.24
+   ],
+   "min": [
+    -0.546,
+    0.02,
+    -0.68
+   ],
+   "verts": 742,
+   "tris": 740,
+   "tint": [
+    1,
+    2
+   ],
+   "note": "nông dân vác cuốc: farmer with a hoe on the shoulder, nón lá, rolled trousers; paint A = top, paint B = trousers",
+   "pbr": true,
+   "life": {
+    "cls": "people",
+    "regions": null,
+    "where": [
+     "field",
+     "village"
+    ],
+    "months": null,
+    "hours": [
+     [
+      5,
+      18,
+      1
+     ]
+    ],
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0.15,
+    "paints": [
+     [
+      "#4a7fc0",
+      "#2c3a5a"
+     ],
+     [
+      "#5b4636",
+      "#2a2622"
+     ],
+     [
+      "#e8e4da",
+      "#3a3f48"
+     ]
+    ]
+   }
+  },
+  "walker_fisherman": {
+   "pack": "people2",
+   "size": [
+    1.09,
+    1.84,
+    1.12
+   ],
+   "min": [
+    -0.546,
+    0.02,
+    -0.56
+   ],
+   "verts": 914,
+   "tris": 828,
+   "tint": [
+    1,
+    2
+   ],
+   "note": "ngư dân: fisherman, rolled trousers, barefoot, nón lá, cast net over the shoulder; paint A = top, paint B = trousers",
+   "life": {
+    "cls": "people",
+    "regions": null,
+    "where": [
+     "coast",
+     "river",
+     "port",
+     "village"
+    ],
+    "months": null,
+    "hours": [
+     [
+      4,
+      18,
+      1
+     ]
+    ],
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0.15,
+    "paints": [
+     [
+      "#5b4636",
+      "#3a3f48"
+     ],
+     [
+      "#3a5a7a",
+      "#2a2622"
+     ],
+     [
+      "#8a8a7a",
+      "#5a5248"
+     ]
+    ]
+   }
+  },
+  "walker_giarai_f": {
+   "pack": "people2",
+   "size": [
+    0.71,
+    1.69,
+    0.62
+   ],
+   "min": [
+    -0.355,
+    -0.0,
+    -0.327
+   ],
+   "verts": 1253,
+   "tris": 1486,
+   "tint": [],
+   "note": "Gia Rai woman: indigo wrapped skirt with a patterned hem border and tasselled waistband, fitted blouse with one embroidered sleeve",
+   "life": {
+    "cls": "people",
+    "regions": [
+     "highlands"
+    ],
+    "where": [
+     "village",
+     "market",
+     "highland",
+     "field"
+    ],
+    "months": null,
+    "hours": [
+     [
+      5,
+      19,
+      1
+     ]
+    ],
+    "weather": null,
+    "group": [
+     1,
+     3
+    ],
+    "share": 0.25,
+    "people": "Gia Rai",
+    "source": [
+     "https://special.nhandan.vn/jarai-ethnic-minority-group/index.html"
+    ]
+   }
+  },
+  "walker_guard": {
+   "pack": "people2",
+   "size": [
+    0.75,
+    1.69,
+    0.67
+   ],
+   "min": [
+    -0.374,
+    -0.0,
+    -0.334
+   ],
+   "verts": 679,
+   "tris": 742,
+   "tint": [
+    1,
+    2
+   ],
+   "note": "bảo vệ: security guard, plain uniform shirt, belt and peaked cap, no insignia; paint A = shirt, paint B = trousers and cap",
+   "life": {
+    "cls": "people",
+    "regions": null,
+    "where": [
+     "city",
+     "town"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0.02,
+    "paints": [
+     [
+      "#9ab0c8",
+      "#2c3442"
+     ],
+     [
+      "#d8d4c8",
+      "#3a3f48"
+     ],
+     [
+      "#3a4a6a",
+      "#2a2622"
+     ]
+    ]
+   }
+  },
+  "walker_heavy": {
+   "pack": "people2",
+   "size": [
+    0.88,
+    1.69,
+    0.62
+   ],
+   "min": [
+    -0.44,
+    -0.0,
+    -0.318
+   ],
+   "verts": 755,
+   "tris": 734,
+   "tint": [
+    1,
+    2
+   ],
+   "note": "người to béo: stocky man in a polo shirt; paint A = polo, paint B = trousers",
+   "life": {
+    "cls": "people",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "market"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0.04,
+    "paints": [
+     [
+      "#2f6db5",
+      "#3a3f48"
+     ],
+     [
+      "#f6f4ee",
+      "#2c3a5a"
+     ],
+     [
+      "#c8384a",
+      "#5a5248"
+     ]
+    ]
+   }
+  },
+  "walker_hmong_f": {
+   "pack": "people2",
+   "size": [
+    0.71,
+    1.69,
+    0.72
+   ],
+   "min": [
+    -0.355,
+    -0.0,
+    -0.366
+   ],
+   "verts": 1321,
+   "tris": 1494,
+   "tint": [],
+   "note": "H'Mông Hoa woman (Bắc Hà): indigo jacket, banded pleated skirt to the calf, apron, wide belt, embroidered headcloth, black leg wraps, silver neck ring",
+   "life": {
+    "cls": "people",
+    "regions": [
+     "north_mountains"
+    ],
+    "where": [
+     "village",
+     "market",
+     "highland",
+     "field"
+    ],
+    "months": null,
+    "hours": [
+     [
+      5,
+      19,
+      1
+     ]
+    ],
+    "weather": null,
+    "group": [
+     1,
+     3
+    ],
+    "share": 0.3,
+    "people": "H'Mông Hoa",
+    "source": [
+     "https://vietnamnet.vn/en/young-mong-stylist-reconstructs-ethnic-costume-2160973.html",
+     "https://vietnamtourism.com/vi/van-hoa-h-mong-tai-viet-nam-cho-vai-thu-cong-va-homestay-o-v"
+    ]
+   }
+  },
+  "walker_hmong_m": {
+   "pack": "people2",
+   "size": [
+    0.71,
+    1.69,
+    0.62
+   ],
+   "min": [
+    -0.355,
+    -0.0,
+    -0.327
+   ],
+   "verts": 1033,
+   "tris": 1346,
+   "tint": [],
+   "note": "H'Mông Đen man (Sa Pa): near-black indigo hemp jacket with an embroidered collar and silver buttons, loose trousers",
+   "life": {
+    "cls": "people",
+    "regions": [
+     "north_mountains"
+    ],
+    "where": [
+     "village",
+     "market",
+     "highland",
+     "field"
+    ],
+    "months": null,
+    "hours": [
+     [
+      5,
+      19,
+      1
+     ]
+    ],
+    "weather": null,
+    "group": [
+     1,
+     3
+    ],
+    "share": 0.2,
+    "people": "H'Mông Đen",
+    "source": [
+     "https://english.vov.vn/en/your-vietnam/costumes-of-mong-people-in-sa-pa-814480.vov",
+     "https://nationalclothing.org/asia/22-vietnam/285-black-hmong-traditional-costume,-vietnam.html"
+    ]
+   }
+  },
+  "walker_lottery": {
+   "pack": "people2",
+   "size": [
+    0.84,
+    1.63,
+    0.91
+   ],
+   "min": [
+    -0.42,
+    -0.0,
+    -0.419
+   ],
+   "verts": 795,
+   "tris": 794,
+   "tint": [
+    1,
+    2
+   ],
+   "note": "bán vé số: lottery-ticket seller holding the ticket board in front, bucket hat; paint A = top, paint B = trousers",
+   "life": {
+    "cls": "people",
+    "regions": [
+     "central_coast",
+     "south_east",
+     "mekong",
+     "highlands"
+    ],
+    "where": [
+     "city",
+     "town",
+     "market"
+    ],
+    "months": null,
+    "hours": [
+     [
+      7,
+      21,
+      1
+     ]
+    ],
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0.04,
+    "paints": [
+     [
+      "#c8384a",
+      "#3b5a86"
+     ],
+     [
+      "#f6f4ee",
+      "#3a3f48"
+     ],
+     [
+      "#5a5248",
+      "#2a2622"
+     ]
+    ]
+   }
+  },
+  "walker_monk": {
+   "pack": "people2",
+   "size": [
+    0.75,
+    1.64,
+    0.57
+   ],
+   "min": [
+    -0.39,
+    -0.0,
+    -0.281
+   ],
+   "verts": 598,
+   "tris": 628,
+   "tint": [],
+   "note": "nhà sư: Mahāyāna monk (north / central) in a brown robe, shaved head, cloth bag",
+   "life": {
+    "cls": "people",
+    "regions": [
+     "red_river",
+     "north_mountains",
+     "central_coast",
+     "highlands",
+     "south_east"
+    ],
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": [
+     [
+      6,
+      18,
+      1
+     ]
+    ],
+    "weather": null,
+    "group": [
+     1,
+     2
+    ],
+    "share": 0.01
+   }
+  },
+  "walker_monk_khmer": {
+   "pack": "people2",
+   "size": [
+    0.68,
+    1.64,
+    0.77
+   ],
+   "min": [
+    -0.339,
+    -0.0,
+    -0.281
+   ],
+   "verts": 664,
+   "tris": 680,
+   "tint": [],
+   "note": "sư Khmer: Theravāda monk (Mekong) in a saffron robe, right shoulder bare, alms bowl",
+   "life": {
+    "cls": "people",
+    "regions": [
+     "mekong"
+    ],
+    "where": [
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": [
+     [
+      5,
+      11,
+      1
+     ]
+    ],
+    "weather": null,
+    "group": [
+     1,
+     4
+    ],
+    "share": 0.03
+   }
+  },
+  "walker_mother_baby": {
+   "pack": "people2",
+   "size": [
+    0.74,
+    1.69,
+    0.72
+   ],
+   "min": [
+    -0.357,
+    -0.0,
+    -0.39
+   ],
+   "verts": 962,
+   "tris": 1048,
+   "tint": [
+    1,
+    2
+   ],
+   "note": "mẹ bế con: woman carrying a baby on her hip; paint A = her top, paint B = trousers",
+   "life": {
+    "cls": "people",
+    "regions": null,
+    "where": [
+     "town",
+     "village",
+     "market"
+    ],
+    "months": null,
+    "hours": [
+     [
+      6,
+      19,
+      1
+     ]
+    ],
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0.04,
+    "paints": [
+     [
+      "#c8384a",
+      "#2c3a5a"
+     ],
+     [
+      "#e8b0c0",
+      "#2a2622"
+     ],
+     [
+      "#4a8a9a",
+      "#3a3f48"
+     ]
+    ]
+   }
+  },
+  "walker_old_man": {
+   "pack": "people2",
+   "size": [
+    0.8,
+    1.6,
+    0.88
+   ],
+   "min": [
+    -0.4,
+    0.0,
+    -0.316
+   ],
+   "verts": 826,
+   "tris": 800,
+   "tint": [
+    1,
+    2
+   ],
+   "note": "ông cụ: old man, white áo, mũ cối pith helmet, slight stoop; paint A = áo (white usual), paint B = trousers",
+   "life": {
+    "cls": "people",
+    "regions": null,
+    "where": [
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": [
+     [
+      5,
+      19,
+      1
+     ]
+    ],
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0.05,
+    "paints": [
+     [
+      "#f2efe6",
+      "#3d3a36"
+     ],
+     [
+      "#e8e4da",
+      "#5a5248"
+     ],
+     [
+      "#c8d4dc",
+      "#2a2622"
+     ]
+    ]
+   }
+  },
+  "walker_porter": {
+   "pack": "people2",
+   "size": [
+    0.96,
+    1.7,
+    0.7
+   ],
+   "min": [
+    -0.357,
+    -0.0,
+    -0.229
+   ],
+   "verts": 791,
+   "tris": 762,
+   "tint": [
+    1,
+    2
+   ],
+   "note": "cửu vạn: market porter with a big sack on the shoulder, cap; paint A = top, paint B = trousers",
+   "life": {
+    "cls": "people",
+    "regions": null,
+    "where": [
+     "market",
+     "port"
+    ],
+    "months": null,
+    "hours": [
+     [
+      3,
+      12,
+      1
+     ]
+    ],
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0.05,
+    "paints": [
+     [
+      "#3a4a5a",
+      "#5a5248"
+     ],
+     [
+      "#f6f4ee",
+      "#3a3f48"
+     ],
+     [
+      "#5a7a4a",
+      "#2a2622"
+     ]
+    ]
+   }
+  },
+  "walker_pyjama": {
+   "pack": "people2",
+   "size": [
+    0.71,
+    1.69,
+    0.69
+   ],
+   "min": [
+    -0.357,
+    0.0,
+    -0.39
+   ],
+   "verts": 933,
+   "tris": 1026,
+   "tint": [
+    1,
+    2
+   ],
+   "note": "bộ đồ bộ: woman in a matching flowered pyjama-style set, flip-flops; paint A = the set, paint B = the flower print",
+   "life": {
+    "cls": "people",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "market"
+    ],
+    "months": null,
+    "hours": [
+     [
+      5,
+      10,
+      1
+     ],
+     [
+      17,
+      21,
+      0.8
+     ]
+    ],
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0.08,
+    "paints": [
+     [
+      "#3a5aa0",
+      "#f6f2ea"
+     ],
+     [
+      "#d8486a",
+      "#f8e0a0"
+     ],
+     [
+      "#6aa07a",
+      "#f6f2ea"
+     ],
+     [
+      "#8a4a8a",
+      "#f2c230"
+     ]
+    ]
+   }
+  },
+  "walker_raincoat": {
+   "pack": "people2",
+   "size": [
+    1.12,
+    1.71,
+    1.12
+   ],
+   "min": [
+    -0.56,
+    -0.0,
+    -0.56
+   ],
+   "verts": 623,
+   "tris": 714,
+   "tint": [
+    1,
+    2
+   ],
+   "note": "áo mưa cánh dơi: bright 'bat-wing' plastic rain poncho with hood; paint A = the poncho, paint B = trousers",
+   "life": {
+    "cls": "people",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village",
+     "market"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": "rain",
+    "group": [
+     1,
+     1
+    ],
+    "share": 0.3,
+    "sticker": [
+     "main",
+     "rain",
+     0
+    ],
+    "paints": [
+     [
+      "#2f7fd8",
+      "#2c3a5a"
+     ],
+     [
+      "#e8463a",
+      "#2a2622"
+     ],
+     [
+      "#f2c230",
+      "#3a3f48"
+     ],
+     [
+      "#5ab04a",
+      "#2c3a5a"
+     ]
+    ]
+   }
+  },
+  "walker_school_ao_trang": {
+   "pack": "people2",
+   "size": [
+    0.7,
+    1.57,
+    0.57
+   ],
+   "min": [
+    -0.364,
+    -0.0,
+    -0.296
+   ],
+   "verts": 707,
+   "tris": 778,
+   "tint": [
+    1
+   ],
+   "note": "nữ sinh áo trắng: high-school girl in a white áo dài and white trousers, school bag on the shoulder; paint A = the bag",
+   "life": {
+    "cls": "people",
+    "regions": null,
+    "where": [
+     "city",
+     "town"
+    ],
+    "months": [
+     9,
+     10,
+     11,
+     12,
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "hours": [
+     [
+      6,
+      7.5,
+      1
+     ],
+     [
+      11,
+      12,
+      0.7
+     ],
+     [
+      16.5,
+      17.5,
+      1
+     ]
+    ],
+    "weather": null,
+    "group": [
+     1,
+     4
+    ],
+    "share": 0.08,
+    "paints": [
+     [
+      "#3a3a48",
+      "#3a3a48"
+     ],
+     [
+      "#5a7aa8",
+      "#5a7aa8"
+     ]
+    ]
+   }
+  },
+  "walker_school_boy": {
+   "pack": "people2",
+   "size": [
+    0.56,
+    1.31,
+    0.52
+   ],
+   "min": [
+    -0.278,
+    -0.0,
+    -0.29
+   ],
+   "verts": 727,
+   "tris": 734,
+   "tint": [
+    1
+   ],
+   "note": "học sinh tiểu học: primary schoolboy, white shirt, blue trousers, red scarf, backpack; paint A = backpack",
+   "life": {
+    "cls": "people",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": [
+     9,
+     10,
+     11,
+     12,
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "hours": [
+     [
+      6,
+      7.5,
+      1
+     ],
+     [
+      11,
+      12,
+      0.7
+     ],
+     [
+      16.5,
+      17.5,
+      1
+     ]
+    ],
+    "weather": null,
+    "group": [
+     1,
+     4
+    ],
+    "share": 0.08,
+    "paints": [
+     [
+      "#2f6db5",
+      "#2f6db5"
+     ],
+     [
+      "#c8384a",
+      "#c8384a"
+     ],
+     [
+      "#e8a030",
+      "#e8a030"
+     ]
+    ]
+   }
+  },
+  "walker_shorts": {
+   "pack": "people2",
+   "size": [
+    0.71,
+    1.69,
+    0.62
+   ],
+   "min": [
+    -0.357,
+    0.0,
+    -0.318
+   ],
+   "verts": 811,
+   "tris": 742,
+   "tint": [
+    1,
+    2
+   ],
+   "note": "đàn ông quần đùi: man in a T-shirt, shorts and flip-flops; paint A = T-shirt, paint B = shorts",
+   "life": {
+    "cls": "people",
+    "regions": null,
+    "where": [
+     "town",
+     "village",
+     "coast"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0.07,
+    "paints": [
+     [
+      "#f6f4ee",
+      "#3a3f48"
+     ],
+     [
+      "#2f6db5",
+      "#9a8a6a"
+     ],
+     [
+      "#5a5248",
+      "#2a2622"
+     ]
+    ]
+   }
+  },
+  "walker_sporty": {
+   "pack": "people2",
+   "size": [
+    0.78,
+    1.69,
+    0.62
+   ],
+   "min": [
+    -0.391,
+    -0.0,
+    -0.318
+   ],
+   "verts": 675,
+   "tris": 714,
+   "tint": [
+    1,
+    2
+   ],
+   "note": "tập thể dục: morning exerciser in a tracksuit, white stripes and sneakers, arms swinging; paint A = jacket, paint B = trousers",
+   "life": {
+    "cls": "people",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "coast"
+    ],
+    "months": null,
+    "hours": [
+     [
+      5,
+      7,
+      1
+     ],
+     [
+      17,
+      20,
+      0.8
+     ]
+    ],
+    "weather": null,
+    "group": [
+     1,
+     4
+    ],
+    "share": 0.05,
+    "paints": [
+     [
+      "#2f6db5",
+      "#2f6db5"
+     ],
+     [
+      "#c8384a",
+      "#2a2622"
+     ],
+     [
+      "#3a3f48",
+      "#3a3f48"
+     ]
+    ]
+   }
+  },
+  "walker_student_aodai": {
+   "pack": "people2",
+   "size": [
+    1.04,
+    1.77,
+    1.06
+   ],
+   "min": [
+    -0.519,
+    0.0,
+    -0.532
+   ],
+   "verts": 712,
+   "tris": 760,
+   "tint": [
+    1
+   ],
+   "note": "nữ sinh áo dài: schoolgirl in a white áo dài and nón lá holding books (Huế / central); paint A = the books",
+   "life": {
+    "cls": "people",
+    "regions": [
+     "central_coast"
+    ],
+    "where": [
+     "city",
+     "town"
+    ],
+    "months": [
+     9,
+     10,
+     11,
+     12,
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "hours": [
+     [
+      6,
+      18,
+      1
+     ]
+    ],
+    "weather": null,
+    "group": [
+     1,
+     4
+    ],
+    "share": 0.05,
+    "paints": [
+     [
+      "#3a6ab0",
+      "#3a6ab0"
+     ],
+     [
+      "#c8384a",
+      "#c8384a"
+     ]
+    ]
+   }
+  },
+  "walker_sunjacket": {
+   "pack": "people2",
+   "size": [
+    0.88,
+    1.7,
+    0.88
+   ],
+   "min": [
+    -0.44,
+    -0.0,
+    -0.438
+   ],
+   "verts": 804,
+   "tris": 864,
+   "tint": [
+    1,
+    2
+   ],
+   "note": "áo chống nắng: long hooded sun jacket to the knees, face mask, bucket hat; paint A = jacket, paint B = trousers",
+   "life": {
+    "cls": "people",
+    "regions": [
+     "central_coast",
+     "highlands",
+     "south_east",
+     "mekong"
+    ],
+    "where": [
+     "city",
+     "town",
+     "market"
+    ],
+    "months": [
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10
+    ],
+    "hours": [
+     [
+      8,
+      17,
+      1
+     ]
+    ],
+    "weather": "dry",
+    "group": [
+     1,
+     1
+    ],
+    "share": 0.07,
+    "paints": [
+     [
+      "#f2a0b8",
+      "#2a2622"
+     ],
+     [
+      "#9ad0e8",
+      "#2c3a5a"
+     ],
+     [
+      "#f6f2ea",
+      "#3a3f48"
+     ],
+     [
+      "#b8e0a0",
+      "#2a2622"
+     ]
+    ]
+   }
+  },
+  "walker_tay_f": {
+   "pack": "people2",
+   "size": [
+    0.71,
+    1.69,
+    0.67
+   ],
+   "min": [
+    -0.355,
+    -0.0,
+    -0.361
+   ],
+   "verts": 1045,
+   "tris": 1362,
+   "tint": [],
+   "note": "Tày woman: indigo long dress to mid-calf, wide indigo trousers, pink belt, black headscarf, silver necklace",
+   "life": {
+    "cls": "people",
+    "regions": [
+     "north_mountains"
+    ],
+    "where": [
+     "village",
+     "market",
+     "highland",
+     "field"
+    ],
+    "months": null,
+    "hours": [
+     [
+      5,
+      19,
+      1
+     ]
+    ],
+    "weather": null,
+    "group": [
+     1,
+     3
+    ],
+    "share": 0.25,
+    "people": "Tày",
+    "source": [
+     "https://mytour.vn/en/blog/du-lich/the-simple-yet-elegant-beauty-of-the-traditional-attire-of-the-tay-people-in-lang-son-mytour.html",
+     "https://special.nhandan.vn/dt_tay_fr/index.html"
+    ]
+   }
+  },
+  "walker_teen": {
+   "pack": "people2",
+   "size": [
+    0.66,
+    1.6,
+    0.66
+   ],
+   "min": [
+    -0.339,
+    0.0,
+    -0.302
+   ],
+   "verts": 739,
+   "tris": 742,
+   "tint": [
+    1,
+    2
+   ],
+   "note": "thiếu niên: teen in a T-shirt and jeans, backpack, looking at a phone; paint A = T-shirt, paint B = jeans",
+   "life": {
+    "cls": "people",
+    "regions": null,
+    "where": [
+     "city",
+     "town"
+    ],
+    "months": null,
+    "hours": [
+     [
+      6,
+      22,
+      1
+     ]
+    ],
+    "weather": null,
+    "group": [
+     1,
+     3
+    ],
+    "share": 0.08,
+    "paints": [
+     [
+      "#2a2622",
+      "#3b5a86"
+     ],
+     [
+      "#f6f4ee",
+      "#2c3a5a"
+     ],
+     [
+      "#c8384a",
+      "#3b5a86"
+     ],
+     [
+      "#5a8a5a",
+      "#2a2622"
+     ]
+    ]
+   }
+  },
+  "walker_thai_f": {
+   "pack": "people2",
+   "size": [
+    0.71,
+    1.69,
+    0.67
+   ],
+   "min": [
+    -0.355,
+    -0.0,
+    -0.361
+   ],
+   "verts": 1114,
+   "tris": 1384,
+   "tint": [],
+   "note": "Thái woman: snug dark blouse with silver buttons at the shoulder, long black tube skirt, indigo khăn piêu with embroidered ends",
+   "life": {
+    "cls": "people",
+    "regions": [
+     "north_mountains"
+    ],
+    "where": [
+     "village",
+     "market",
+     "highland",
+     "field"
+    ],
+    "months": null,
+    "hours": [
+     [
+      5,
+      19,
+      1
+     ]
+    ],
+    "weather": null,
+    "group": [
+     1,
+     3
+    ],
+    "share": 0.3,
+    "people": "Thái",
+    "source": [
+     "https://baovanhoa.vn/dan-toc-ton-giao/trang-phuc-phu-nu-thai-net-dep-van-hoa-doc-dao-cua-xu-thanh-209757.html",
+     "https://en.vietnamplus.vn/thai-ethnic-group-dresses-to-impress-post55974.vnp"
+    ]
+   }
+  },
+  "walker_tourist": {
+   "pack": "people2",
+   "size": [
+    0.9,
+    1.69,
+    0.9
+   ],
+   "min": [
+    -0.45,
+    -0.0,
+    -0.45
+   ],
+   "verts": 925,
+   "tris": 882,
+   "tint": [
+    1,
+    2
+   ],
+   "note": "khách du lịch ba lô: backpacker, big trekking pack, sun hat, shorts; paint A = T-shirt, paint B = backpack",
+   "life": {
+    "cls": "people",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "coast",
+     "highland",
+     "island"
+    ],
+    "months": null,
+    "hours": [
+     [
+      7,
+      22,
+      1
+     ]
+    ],
+    "weather": null,
+    "group": [
+     1,
+     2
+    ],
+    "share": 0.03,
+    "paints": [
+     [
+      "#f6f4ee",
+      "#3a6a9a"
+     ],
+     [
+      "#5a8a5a",
+      "#c8484a"
+     ],
+     [
+      "#2a2622",
+      "#e8a030"
+     ]
+    ]
+   }
+  },
+  "walker_umbrella": {
+   "pack": "people2",
+   "size": [
+    1.11,
+    2.11,
+    1.11
+   ],
+   "min": [
+    -0.485,
+    -0.0,
+    -0.355
+   ],
+   "verts": 659,
+   "tris": 714,
+   "tint": [
+    1,
+    2
+   ],
+   "note": "che ô: walker under an umbrella (≈1 m canopy); paint A = umbrella, paint B = clothes",
+   "life": {
+    "cls": "people",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "market"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": "rain",
+    "group": [
+     1,
+     1
+    ],
+    "share": 0.2,
+    "paints": [
+     [
+      "#2a2622",
+      "#f6f4ee"
+     ],
+     [
+      "#c8384a",
+      "#2c3a5a"
+     ],
+     [
+      "#2f6db5",
+      "#5a5248"
+     ]
+    ]
+   }
+  },
+  "walker_vendor_basket": {
+   "pack": "people2",
+   "size": [
+    1.15,
+    1.86,
+    1.12
+   ],
+   "min": [
+    -0.546,
+    -0.0,
+    -0.56
+   ],
+   "verts": 874,
+   "tris": 872,
+   "tint": [
+    1,
+    2
+   ],
+   "note": "bán rong: woman vendor, nón lá, a flat mẹt basket of fruit on her hip; paint A = top, paint B = trousers",
+   "pbr": true,
+   "life": {
+    "cls": "people",
+    "regions": null,
+    "where": [
+     "market",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": [
+     [
+      5,
+      18,
+      1
+     ]
+    ],
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0.05,
+    "paints": [
+     [
+      "#3d5a3a",
+      "#2a2622"
+     ],
+     [
+      "#a84a4a",
+      "#2c3a5a"
+     ],
+     [
+      "#e8e4da",
+      "#2a2622"
+     ]
+    ]
+   }
+  },
+  "walker_winter": {
+   "pack": "people2",
+   "size": [
+    0.86,
+    1.79,
+    0.65
+   ],
+   "min": [
+    -0.43,
+    -0.0,
+    -0.333
+   ],
+   "verts": 769,
+   "tris": 798,
+   "tint": [
+    1,
+    2
+   ],
+   "note": "áo phao mùa đông: northern-winter padded jacket, scarf and beanie; paint A = jacket, paint B = scarf and beanie",
+   "life": {
+    "cls": "people",
+    "regions": [
+     "red_river",
+     "north_mountains"
+    ],
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": [
+     12,
+     1,
+     2
+    ],
+    "hours": null,
+    "weather": "cold",
+    "group": [
+     1,
+     1
+    ],
+    "share": 0.4,
+    "sticker": [
+     "main",
+     "winter",
+     0
+    ],
+    "paints": [
+     [
+      "#b8433a",
+      "#e8b84a"
+     ],
+     [
+      "#2a2622",
+      "#c8384a"
+     ],
+     [
+      "#3a5a8a",
+      "#f6f2ea"
+     ],
+     [
+      "#5a6a4a",
+      "#8a8a8a"
+     ]
+    ]
+   }
+  },
+  "walker_xeom_driver": {
+   "pack": "people2",
+   "size": [
+    0.82,
+    1.73,
+    0.74
+   ],
+   "min": [
+    -0.408,
+    -0.0,
+    -0.36
+   ],
+   "verts": 666,
+   "tris": 716,
+   "tint": [
+    1,
+    2
+   ],
+   "note": "xe ôm: motorbike-taxi driver standing by, half-shell helmet and jacket; paint A = jacket, paint B = helmet",
+   "life": {
+    "cls": "people",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "market"
+    ],
+    "months": null,
+    "hours": [
+     [
+      6,
+      22,
+      1
+     ]
+    ],
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0.03,
+    "paints": [
+     [
+      "#3a4a3a",
+      "#2f6db5"
+     ],
+     [
+      "#2a2622",
+      "#c8384a"
+     ],
+     [
+      "#5a6a8a",
+      "#f6f4ee"
+     ]
+    ]
+   }
+  }
+ },
+ "lod": {
+  "walker_buffalo_herder": {
+   "pack": "people2",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.83,
+   "lods": [
+    {
+     "level": 0,
+     "file": "people2.glb.gz",
+     "tris": 756,
+     "verts": 816,
+     "bytes": 274652,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/people2-l1.glb.gz",
+     "tris": 378,
+     "verts": 501,
+     "bytes": 225857,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/people2-l2.glb.gz",
+     "tris": 276,
+     "verts": 426,
+     "bytes": 159725,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/people2-l3.glb.gz",
+     "tris": 190,
+     "verts": 302,
+     "bytes": 126327,
+     "screen": 0
+    }
+   ]
+  },
+  "walker_cham_f": {
+   "pack": "people2",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.879,
+   "lods": [
+    {
+     "level": 0,
+     "file": "people2.glb.gz",
+     "tris": 1340,
+     "verts": 1002,
+     "bytes": 274652,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/people2-l1.glb.gz",
+     "tris": 670,
+     "verts": 771,
+     "bytes": 225857,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/people2-l2.glb.gz",
+     "tris": 268,
+     "verts": 430,
+     "bytes": 159725,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/people2-l3.glb.gz",
+     "tris": 240,
+     "verts": 387,
+     "bytes": 126327,
+     "screen": 0
+    }
+   ]
+  },
+  "walker_child": {
+   "pack": "people2",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.666,
+   "lods": [
+    {
+     "level": 0,
+     "file": "people2.glb.gz",
+     "tris": 810,
+     "verts": 829,
+     "bytes": 274652,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/people2-l1.glb.gz",
+     "tris": 404,
+     "verts": 553,
+     "bytes": 225857,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/people2-l2.glb.gz",
+     "tris": 276,
+     "verts": 454,
+     "bytes": 159725,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/people2-l3.glb.gz",
+     "tris": 216,
+     "verts": 365,
+     "bytes": 126327,
+     "screen": 0
+    }
+   ]
+  },
+  "walker_child_girl": {
+   "pack": "people2",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.601,
+   "lods": [
+    {
+     "level": 0,
+     "file": "people2.glb.gz",
+     "tris": 778,
+     "verts": 771,
+     "bytes": 274652,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/people2-l1.glb.gz",
+     "tris": 388,
+     "verts": 514,
+     "bytes": 225857,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/people2-l2.glb.gz",
+     "tris": 264,
+     "verts": 414,
+     "bytes": 159725,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/people2-l3.glb.gz",
+     "tris": 216,
+     "verts": 363,
+     "bytes": 126327,
+     "screen": 0
+    }
+   ]
+  },
+  "walker_coat_wool": {
+   "pack": "people2",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.869,
+   "lods": [
+    {
+     "level": 0,
+     "file": "people2.glb.gz",
+     "tris": 762,
+     "verts": 707,
+     "bytes": 274652,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/people2-l1.glb.gz",
+     "tris": 380,
+     "verts": 491,
+     "bytes": 225857,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/people2-l2.glb.gz",
+     "tris": 240,
+     "verts": 399,
+     "bytes": 159725,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/people2-l3.glb.gz",
+     "tris": 192,
+     "verts": 327,
+     "bytes": 126327,
+     "screen": 0
+    }
+   ]
+  },
+  "walker_construction": {
+   "pack": "people2",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.941,
+   "lods": [
+    {
+     "level": 0,
+     "file": "people2.glb.gz",
+     "tris": 776,
+     "verts": 750,
+     "bytes": 274652,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/people2-l1.glb.gz",
+     "tris": 388,
+     "verts": 510,
+     "bytes": 225857,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/people2-l2.glb.gz",
+     "tris": 276,
+     "verts": 416,
+     "bytes": 159725,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/people2-l3.glb.gz",
+     "tris": 180,
+     "verts": 295,
+     "bytes": 126327,
+     "screen": 0
+    }
+   ]
+  },
+  "walker_dao_f": {
+   "pack": "people2",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.893,
+   "lods": [
+    {
+     "level": 0,
+     "file": "people2.glb.gz",
+     "tris": 1496,
+     "verts": 1282,
+     "bytes": 274652,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/people2-l1.glb.gz",
+     "tris": 748,
+     "verts": 873,
+     "bytes": 225857,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/people2-l2.glb.gz",
+     "tris": 312,
+     "verts": 480,
+     "bytes": 159725,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/people2-l3.glb.gz",
+     "tris": 264,
+     "verts": 418,
+     "bytes": 126327,
+     "screen": 0
+    }
+   ]
+  },
+  "walker_dao_m": {
+   "pack": "people2",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.91,
+   "lods": [
+    {
+     "level": 0,
+     "file": "people2.glb.gz",
+     "tris": 1294,
+     "verts": 985,
+     "bytes": 274652,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/people2-l1.glb.gz",
+     "tris": 646,
+     "verts": 699,
+     "bytes": 225857,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/people2-l2.glb.gz",
+     "tris": 258,
+     "verts": 388,
+     "bytes": 159725,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/people2-l3.glb.gz",
+     "tris": 204,
+     "verts": 325,
+     "bytes": 126327,
+     "screen": 0
+    }
+   ]
+  },
+  "walker_ede_f": {
+   "pack": "people2",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.864,
+   "lods": [
+    {
+     "level": 0,
+     "file": "people2.glb.gz",
+     "tris": 1494,
+     "verts": 1263,
+     "bytes": 274652,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/people2-l1.glb.gz",
+     "tris": 746,
+     "verts": 934,
+     "bytes": 225857,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/people2-l2.glb.gz",
+     "tris": 300,
+     "verts": 536,
+     "bytes": 159725,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/people2-l3.glb.gz",
+     "tris": 276,
+     "verts": 492,
+     "bytes": 126327,
+     "screen": 0
+    }
+   ]
+  },
+  "walker_farmer_hoe": {
+   "pack": "people2",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.952,
+   "lods": [
+    {
+     "level": 0,
+     "file": "people2.glb.gz",
+     "tris": 740,
+     "verts": 742,
+     "bytes": 274652,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/people2-l1.glb.gz",
+     "tris": 370,
+     "verts": 475,
+     "bytes": 225857,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/people2-l2.glb.gz",
+     "tris": 264,
+     "verts": 397,
+     "bytes": 159725,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/people2-l3.glb.gz",
+     "tris": 180,
+     "verts": 289,
+     "bytes": 126327,
+     "screen": 0
+    }
+   ]
+  },
+  "walker_fisherman": {
+   "pack": "people2",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.937,
+   "lods": [
+    {
+     "level": 0,
+     "file": "people2.glb.gz",
+     "tris": 828,
+     "verts": 914,
+     "bytes": 274652,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/people2-l1.glb.gz",
+     "tris": 414,
+     "verts": 539,
+     "bytes": 225857,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/people2-l2.glb.gz",
+     "tris": 252,
+     "verts": 407,
+     "bytes": 159725,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/people2-l3.glb.gz",
+     "tris": 168,
+     "verts": 282,
+     "bytes": 126327,
+     "screen": 0
+    }
+   ]
+  },
+  "walker_giarai_f": {
+   "pack": "people2",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.864,
+   "lods": [
+    {
+     "level": 0,
+     "file": "people2.glb.gz",
+     "tris": 1486,
+     "verts": 1253,
+     "bytes": 274652,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/people2-l1.glb.gz",
+     "tris": 742,
+     "verts": 937,
+     "bytes": 225857,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/people2-l2.glb.gz",
+     "tris": 296,
+     "verts": 471,
+     "bytes": 159725,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/people2-l3.glb.gz",
+     "tris": 264,
+     "verts": 434,
+     "bytes": 126327,
+     "screen": 0
+    }
+   ]
+  },
+  "walker_guard": {
+   "pack": "people2",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.889,
+   "lods": [
+    {
+     "level": 0,
+     "file": "people2.glb.gz",
+     "tris": 742,
+     "verts": 679,
+     "bytes": 274652,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/people2-l1.glb.gz",
+     "tris": 370,
+     "verts": 466,
+     "bytes": 225857,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/people2-l2.glb.gz",
+     "tris": 226,
+     "verts": 383,
+     "bytes": 159725,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/people2-l3.glb.gz",
+     "tris": 180,
+     "verts": 305,
+     "bytes": 126327,
+     "screen": 0
+    }
+   ]
+  },
+  "walker_heavy": {
+   "pack": "people2",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.861,
+   "lods": [
+    {
+     "level": 0,
+     "file": "people2.glb.gz",
+     "tris": 734,
+     "verts": 755,
+     "bytes": 274652,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/people2-l1.glb.gz",
+     "tris": 366,
+     "verts": 479,
+     "bytes": 225857,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/people2-l2.glb.gz",
+     "tris": 252,
+     "verts": 381,
+     "bytes": 159725,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/people2-l3.glb.gz",
+     "tris": 204,
+     "verts": 306,
+     "bytes": 126327,
+     "screen": 0
+    }
+   ]
+  },
+  "walker_hmong_f": {
+   "pack": "people2",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.877,
+   "lods": [
+    {
+     "level": 0,
+     "file": "people2.glb.gz",
+     "tris": 1494,
+     "verts": 1321,
+     "bytes": 274652,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/people2-l1.glb.gz",
+     "tris": 746,
+     "verts": 1005,
+     "bytes": 225857,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/people2-l2.glb.gz",
+     "tris": 336,
+     "verts": 594,
+     "bytes": 159725,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/people2-l3.glb.gz",
+     "tris": 312,
+     "verts": 560,
+     "bytes": 126327,
+     "screen": 0
+    }
+   ]
+  },
+  "walker_hmong_m": {
+   "pack": "people2",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.864,
+   "lods": [
+    {
+     "level": 0,
+     "file": "people2.glb.gz",
+     "tris": 1346,
+     "verts": 1033,
+     "bytes": 274652,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/people2-l1.glb.gz",
+     "tris": 672,
+     "verts": 732,
+     "bytes": 225857,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/people2-l2.glb.gz",
+     "tris": 268,
+     "verts": 401,
+     "bytes": 159725,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/people2-l3.glb.gz",
+     "tris": 228,
+     "verts": 362,
+     "bytes": 126327,
+     "screen": 0
+    }
+   ]
+  },
+  "walker_lottery": {
+   "pack": "people2",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.874,
+   "lods": [
+    {
+     "level": 0,
+     "file": "people2.glb.gz",
+     "tris": 794,
+     "verts": 795,
+     "bytes": 274652,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/people2-l1.glb.gz",
+     "tris": 396,
+     "verts": 522,
+     "bytes": 225857,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/people2-l2.glb.gz",
+     "tris": 288,
+     "verts": 439,
+     "bytes": 159725,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/people2-l3.glb.gz",
+     "tris": 204,
+     "verts": 313,
+     "bytes": 126327,
+     "screen": 0
+    }
+   ]
+  },
+  "walker_monk": {
+   "pack": "people2",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.836,
+   "lods": [
+    {
+     "level": 0,
+     "file": "people2.glb.gz",
+     "tris": 628,
+     "verts": 598,
+     "bytes": 274652,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/people2-l1.glb.gz",
+     "tris": 314,
+     "verts": 410,
+     "bytes": 225857,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/people2-l2.glb.gz",
+     "tris": 214,
+     "verts": 322,
+     "bytes": 159725,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/people2-l3.glb.gz",
+     "tris": 168,
+     "verts": 275,
+     "bytes": 126327,
+     "screen": 0
+    }
+   ]
+  },
+  "walker_monk_khmer": {
+   "pack": "people2",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.842,
+   "lods": [
+    {
+     "level": 0,
+     "file": "people2.glb.gz",
+     "tris": 680,
+     "verts": 664,
+     "bytes": 274652,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/people2-l1.glb.gz",
+     "tris": 340,
+     "verts": 448,
+     "bytes": 225857,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/people2-l2.glb.gz",
+     "tris": 228,
+     "verts": 378,
+     "bytes": 159725,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/people2-l3.glb.gz",
+     "tris": 180,
+     "verts": 309,
+     "bytes": 126327,
+     "screen": 0
+    }
+   ]
+  },
+  "walker_mother_baby": {
+   "pack": "people2",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.872,
+   "lods": [
+    {
+     "level": 0,
+     "file": "people2.glb.gz",
+     "tris": 1048,
+     "verts": 962,
+     "bytes": 274652,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/people2-l1.glb.gz",
+     "tris": 524,
+     "verts": 604,
+     "bytes": 225857,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/people2-l2.glb.gz",
+     "tris": 288,
+     "verts": 446,
+     "bytes": 159725,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/people2-l3.glb.gz",
+     "tris": 238,
+     "verts": 383,
+     "bytes": 126327,
+     "screen": 0
+    }
+   ]
+  },
+  "walker_old_man": {
+   "pack": "people2",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.827,
+   "lods": [
+    {
+     "level": 0,
+     "file": "people2.glb.gz",
+     "tris": 800,
+     "verts": 826,
+     "bytes": 274652,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/people2-l1.glb.gz",
+     "tris": 400,
+     "verts": 503,
+     "bytes": 225857,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/people2-l2.glb.gz",
+     "tris": 228,
+     "verts": 356,
+     "bytes": 159725,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/people2-l3.glb.gz",
+     "tris": 156,
+     "verts": 240,
+     "bytes": 126327,
+     "screen": 0
+    }
+   ]
+  },
+  "walker_porter": {
+   "pack": "people2",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.899,
+   "lods": [
+    {
+     "level": 0,
+     "file": "people2.glb.gz",
+     "tris": 762,
+     "verts": 791,
+     "bytes": 274652,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/people2-l1.glb.gz",
+     "tris": 380,
+     "verts": 518,
+     "bytes": 225857,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/people2-l2.glb.gz",
+     "tris": 264,
+     "verts": 416,
+     "bytes": 159725,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/people2-l3.glb.gz",
+     "tris": 192,
+     "verts": 304,
+     "bytes": 126327,
+     "screen": 0
+    }
+   ]
+  },
+  "walker_pyjama": {
+   "pack": "people2",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.902,
+   "lods": [
+    {
+     "level": 0,
+     "file": "people2.glb.gz",
+     "tris": 1026,
+     "verts": 933,
+     "bytes": 274652,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/people2-l1.glb.gz",
+     "tris": 512,
+     "verts": 731,
+     "bytes": 225857,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/people2-l2.glb.gz",
+     "tris": 264,
+     "verts": 412,
+     "bytes": 159725,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/people2-l3.glb.gz",
+     "tris": 216,
+     "verts": 336,
+     "bytes": 126327,
+     "screen": 0
+    }
+   ]
+  },
+  "walker_raincoat": {
+   "pack": "people2",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.867,
+   "lods": [
+    {
+     "level": 0,
+     "file": "people2.glb.gz",
+     "tris": 714,
+     "verts": 623,
+     "bytes": 274652,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/people2-l1.glb.gz",
+     "tris": 356,
+     "verts": 416,
+     "bytes": 225857,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/people2-l2.glb.gz",
+     "tris": 202,
+     "verts": 302,
+     "bytes": 159725,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/people2-l3.glb.gz",
+     "tris": 120,
+     "verts": 182,
+     "bytes": 126327,
+     "screen": 0
+    }
+   ]
+  },
+  "walker_school_ao_trang": {
+   "pack": "people2",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.801,
+   "lods": [
+    {
+     "level": 0,
+     "file": "people2.glb.gz",
+     "tris": 778,
+     "verts": 707,
+     "bytes": 274652,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/people2-l1.glb.gz",
+     "tris": 388,
+     "verts": 506,
+     "bytes": 225857,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/people2-l2.glb.gz",
+     "tris": 264,
+     "verts": 414,
+     "bytes": 159725,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/people2-l3.glb.gz",
+     "tris": 216,
+     "verts": 343,
+     "bytes": 126327,
+     "screen": 0
+    }
+   ]
+  },
+  "walker_school_boy": {
+   "pack": "people2",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.675,
+   "lods": [
+    {
+     "level": 0,
+     "file": "people2.glb.gz",
+     "tris": 734,
+     "verts": 727,
+     "bytes": 274652,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/people2-l1.glb.gz",
+     "tris": 366,
+     "verts": 486,
+     "bytes": 225857,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/people2-l2.glb.gz",
+     "tris": 252,
+     "verts": 402,
+     "bytes": 159725,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/people2-l3.glb.gz",
+     "tris": 204,
+     "verts": 329,
+     "bytes": 126327,
+     "screen": 0
+    }
+   ]
+  },
+  "walker_shorts": {
+   "pack": "people2",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.892,
+   "lods": [
+    {
+     "level": 0,
+     "file": "people2.glb.gz",
+     "tris": 742,
+     "verts": 811,
+     "bytes": 274652,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/people2-l1.glb.gz",
+     "tris": 370,
+     "verts": 503,
+     "bytes": 225857,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/people2-l2.glb.gz",
+     "tris": 276,
+     "verts": 440,
+     "bytes": 159725,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/people2-l3.glb.gz",
+     "tris": 228,
+     "verts": 374,
+     "bytes": 126327,
+     "screen": 0
+    }
+   ]
+  },
+  "walker_sporty": {
+   "pack": "people2",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.858,
+   "lods": [
+    {
+     "level": 0,
+     "file": "people2.glb.gz",
+     "tris": 714,
+     "verts": 675,
+     "bytes": 274652,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/people2-l1.glb.gz",
+     "tris": 356,
+     "verts": 459,
+     "bytes": 225857,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/people2-l2.glb.gz",
+     "tris": 240,
+     "verts": 374,
+     "bytes": 159725,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/people2-l3.glb.gz",
+     "tris": 192,
+     "verts": 309,
+     "bytes": 126327,
+     "screen": 0
+    }
+   ]
+  },
+  "walker_student_aodai": {
+   "pack": "people2",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.894,
+   "lods": [
+    {
+     "level": 0,
+     "file": "people2.glb.gz",
+     "tris": 760,
+     "verts": 712,
+     "bytes": 274652,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/people2-l1.glb.gz",
+     "tris": 380,
+     "verts": 505,
+     "bytes": 225857,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/people2-l2.glb.gz",
+     "tris": 264,
+     "verts": 405,
+     "bytes": 159725,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/people2-l3.glb.gz",
+     "tris": 180,
+     "verts": 287,
+     "bytes": 126327,
+     "screen": 0
+    }
+   ]
+  },
+  "walker_sunjacket": {
+   "pack": "people2",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.893,
+   "lods": [
+    {
+     "level": 0,
+     "file": "people2.glb.gz",
+     "tris": 864,
+     "verts": 804,
+     "bytes": 274652,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/people2-l1.glb.gz",
+     "tris": 432,
+     "verts": 578,
+     "bytes": 225857,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/people2-l2.glb.gz",
+     "tris": 276,
+     "verts": 452,
+     "bytes": 159725,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/people2-l3.glb.gz",
+     "tris": 204,
+     "verts": 353,
+     "bytes": 126327,
+     "screen": 0
+    }
+   ]
+  },
+  "walker_tay_f": {
+   "pack": "people2",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.872,
+   "lods": [
+    {
+     "level": 0,
+     "file": "people2.glb.gz",
+     "tris": 1362,
+     "verts": 1045,
+     "bytes": 274652,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/people2-l1.glb.gz",
+     "tris": 680,
+     "verts": 750,
+     "bytes": 225857,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/people2-l2.glb.gz",
+     "tris": 272,
+     "verts": 432,
+     "bytes": 159725,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/people2-l3.glb.gz",
+     "tris": 240,
+     "verts": 399,
+     "bytes": 126327,
+     "screen": 0
+    }
+   ]
+  },
+  "walker_teen": {
+   "pack": "people2",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.81,
+   "lods": [
+    {
+     "level": 0,
+     "file": "people2.glb.gz",
+     "tris": 742,
+     "verts": 739,
+     "bytes": 274652,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/people2-l1.glb.gz",
+     "tris": 370,
+     "verts": 503,
+     "bytes": 225857,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/people2-l2.glb.gz",
+     "tris": 252,
+     "verts": 400,
+     "bytes": 159725,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/people2-l3.glb.gz",
+     "tris": 204,
+     "verts": 331,
+     "bytes": 126327,
+     "screen": 0
+    }
+   ]
+  },
+  "walker_thai_f": {
+   "pack": "people2",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.869,
+   "lods": [
+    {
+     "level": 0,
+     "file": "people2.glb.gz",
+     "tris": 1384,
+     "verts": 1114,
+     "bytes": 274652,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/people2-l1.glb.gz",
+     "tris": 692,
+     "verts": 814,
+     "bytes": 225857,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/people2-l2.glb.gz",
+     "tris": 276,
+     "verts": 425,
+     "bytes": 159725,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/people2-l3.glb.gz",
+     "tris": 216,
+     "verts": 337,
+     "bytes": 126327,
+     "screen": 0
+    }
+   ]
+  },
+  "walker_tourist": {
+   "pack": "people2",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.88,
+   "lods": [
+    {
+     "level": 0,
+     "file": "people2.glb.gz",
+     "tris": 882,
+     "verts": 925,
+     "bytes": 274652,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/people2-l1.glb.gz",
+     "tris": 440,
+     "verts": 576,
+     "bytes": 225857,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/people2-l2.glb.gz",
+     "tris": 300,
+     "verts": 473,
+     "bytes": 159725,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/people2-l3.glb.gz",
+     "tris": 216,
+     "verts": 345,
+     "bytes": 126327,
+     "screen": 0
+    }
+   ]
+  },
+  "walker_umbrella": {
+   "pack": "people2",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 1.101,
+   "lods": [
+    {
+     "level": 0,
+     "file": "people2.glb.gz",
+     "tris": 714,
+     "verts": 659,
+     "bytes": 274652,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/people2-l1.glb.gz",
+     "tris": 356,
+     "verts": 442,
+     "bytes": 225857,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/people2-l2.glb.gz",
+     "tris": 240,
+     "verts": 346,
+     "bytes": 159725,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/people2-l3.glb.gz",
+     "tris": 156,
+     "verts": 230,
+     "bytes": 126327,
+     "screen": 0
+    }
+   ]
+  },
+  "walker_vendor_basket": {
+   "pack": "people2",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.939,
+   "lods": [
+    {
+     "level": 0,
+     "file": "people2.glb.gz",
+     "tris": 872,
+     "verts": 874,
+     "bytes": 274652,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/people2-l1.glb.gz",
+     "tris": 436,
+     "verts": 583,
+     "bytes": 225857,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/people2-l2.glb.gz",
+     "tris": 312,
+     "verts": 487,
+     "bytes": 159725,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/people2-l3.glb.gz",
+     "tris": 156,
+     "verts": 268,
+     "bytes": 126327,
+     "screen": 0
+    }
+   ]
+  },
+  "walker_winter": {
+   "pack": "people2",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.91,
+   "lods": [
+    {
+     "level": 0,
+     "file": "people2.glb.gz",
+     "tris": 798,
+     "verts": 769,
+     "bytes": 274652,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/people2-l1.glb.gz",
+     "tris": 398,
+     "verts": 569,
+     "bytes": 225857,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/people2-l2.glb.gz",
+     "tris": 264,
+     "verts": 439,
+     "bytes": 159725,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/people2-l3.glb.gz",
+     "tris": 192,
+     "verts": 324,
+     "bytes": 126327,
+     "screen": 0
+    }
+   ]
+  },
+  "walker_xeom_driver": {
+   "pack": "people2",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.875,
+   "lods": [
+    {
+     "level": 0,
+     "file": "people2.glb.gz",
+     "tris": 716,
+     "verts": 666,
+     "bytes": 274652,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/people2-l1.glb.gz",
+     "tris": 358,
+     "verts": 425,
+     "bytes": 225857,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/people2-l2.glb.gz",
+     "tris": 240,
+     "verts": 343,
+     "bytes": 159725,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/people2-l3.glb.gz",
+     "tris": 192,
+     "verts": 302,
+     "bytes": 126327,
+     "screen": 0
+    }
+   ]
+  }
+ }
+}

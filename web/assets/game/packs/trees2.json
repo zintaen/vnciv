@@ -1,0 +1,1764 @@
+{
+ "pack": {
+  "file": "trees2.glb.gz",
+  "bytes": 280568,
+  "glb_bytes": 678488,
+  "assets": [
+   "tree_phuong",
+   "tree_sau",
+   "tree_me",
+   "palm_areca",
+   "tree_thong",
+   "tree_keo",
+   "tree_bach_dan",
+   "tree_gao",
+   "tree_su",
+   "tree_bang_lang",
+   "tree_ban",
+   "tree_tram",
+   "tree_dipterocarp",
+   "tree_evergreen_tall",
+   "karst_tower",
+   "karst_cluster",
+   "terrace_slope",
+   "fish_pond",
+   "shrimp_pond",
+   "salt_field",
+   "lotus_pond",
+   "water_hyacinth",
+   "lagoon_stakes"
+  ]
+ },
+ "assets": {
+  "fish_pond": {
+   "pack": "trees2",
+   "size": [
+    16.4,
+    1.57,
+    12.4
+   ],
+   "min": [
+    -8.2,
+    -0.186,
+    -6.2
+   ],
+   "verts": 594,
+   "tris": 376,
+   "tint": [],
+   "note": "ao cá: a 16 x 12 m village fish pond with earth banks, a bamboo jetty and one paddle-wheel aerator",
+   "pbr": true,
+   "life": {
+    "cls": "landscape",
+    "regions": [
+     "red_river",
+     "central_coast",
+     "mekong"
+    ],
+    "where": [
+     "village",
+     "field"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": null,
+    "share": 0.3,
+    "sticker": null
+   }
+  },
+  "karst_cluster": {
+   "pack": "trees2",
+   "size": [
+    48.63,
+    72.1,
+    49.22
+   ],
+   "min": [
+    -23.172,
+    0,
+    -21.743
+   ],
+   "verts": 2278,
+   "tris": 1768,
+   "tint": [],
+   "note": "cụm núi đá vôi: three limestone towers 70, 48 and 35 m, ~70 m across (Hạ Long bay islets / Tràng An)",
+   "life": {
+    "cls": "landscape",
+    "regions": [
+     "north_mountains",
+     "red_river"
+    ],
+    "where": [
+     "sea",
+     "island",
+     "field",
+     "highland"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": null,
+    "share": 0.3,
+    "sticker": null
+   }
+  },
+  "karst_tower": {
+   "pack": "trees2",
+   "size": [
+    28.28,
+    57.13,
+    31.18
+   ],
+   "min": [
+    -13.587,
+    0,
+    -15.627
+   ],
+   "verts": 1193,
+   "tris": 856,
+   "tint": [],
+   "note": "núi đá vôi (Hạ Long / Tràng An / Hà Giang): a steep fluted grey limestone tower with a dark notch at its foot and scrub on ledges and top, ~55 m tall, ~28 m across",
+   "life": {
+    "cls": "landscape",
+    "regions": [
+     "north_mountains",
+     "red_river"
+    ],
+    "where": [
+     "sea",
+     "island",
+     "field",
+     "highland"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": null,
+    "share": 0.5,
+    "sticker": null
+   }
+  },
+  "lagoon_stakes": {
+   "pack": "trees2",
+   "size": [
+    11.61,
+    5.05,
+    27.65
+   ],
+   "min": [
+    -5.803,
+    -0.7,
+    -16.55
+   ],
+   "verts": 880,
+   "tris": 452,
+   "tint": [],
+   "note": "đầm phá Tam Giang: rows of bamboo stakes (~2.5 m above water) holding fish-weir nets in a V (nò sáo), with a small stilt watch hut; origin at the water surface",
+   "pbr": true,
+   "life": {
+    "cls": "landscape",
+    "regions": [
+     "central_coast"
+    ],
+    "where": [
+     "coast",
+     "wetland"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": null,
+    "share": 0.4,
+    "sticker": null
+   }
+  },
+  "lotus_pond": {
+   "pack": "trees2",
+   "size": [
+    10.2,
+    1.44,
+    8.2
+   ],
+   "min": [
+    -5.1,
+    0.0,
+    -4.1
+   ],
+   "verts": 1622,
+   "tris": 1232,
+   "tint": [],
+   "note": "đầm sen: a 10 x 8 m lotus pond, raised round leaves on stalks and floating ones, pink flowers and buds (May-Aug)",
+   "life": {
+    "cls": "landscape",
+    "regions": [
+     "red_river",
+     "mekong",
+     "central_coast"
+    ],
+    "where": [
+     "village",
+     "wetland"
+    ],
+    "months": [
+     5,
+     6,
+     7,
+     8
+    ],
+    "hours": null,
+    "weather": null,
+    "group": null,
+    "share": 0.2,
+    "sticker": null
+   }
+  },
+  "palm_areca": {
+   "pack": "trees2",
+   "size": [
+    3.56,
+    13.49,
+    3.71
+   ],
+   "min": [
+    -1.489,
+    -0.0,
+    -1.736
+   ],
+   "verts": 622,
+   "tris": 468,
+   "tint": [],
+   "note": "cau (Areca catechu): very slender straight ringed grey trunk (~0.12 m across), smooth green crownshaft ~1 m, 9 arching fronds 1.6-2 m, an orange nut bunch below the shaft; ~12 m",
+   "life": {
+    "cls": "plant",
+    "regions": null,
+    "where": [
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": null,
+    "share": 0.2,
+    "sticker": null
+   }
+  },
+  "salt_field": {
+   "pack": "trees2",
+   "size": [
+    18.0,
+    0.95,
+    16.05
+   ],
+   "min": [
+    -9.0,
+    0.0,
+    -8.0
+   ],
+   "verts": 402,
+   "tris": 228,
+   "tint": [],
+   "note": "ruộng muối (Sa Huỳnh / Bạc Liêu / Hòn Khói): a ~18 x 16 m grid of shallow evaporation pans on low dykes, brine, white crusts and white salt heaps",
+   "life": {
+    "cls": "landscape",
+    "regions": [
+     "central_coast",
+     "mekong",
+     "red_river"
+    ],
+    "where": [
+     "coast"
+    ],
+    "months": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7
+    ],
+    "hours": null,
+    "weather": null,
+    "group": null,
+    "share": 0.2,
+    "sticker": null
+   }
+  },
+  "shrimp_pond": {
+   "pack": "trees2",
+   "size": [
+    20.8,
+    1.5,
+    20.8
+   ],
+   "min": [
+    -10.4,
+    -0.15,
+    -10.4
+   ],
+   "verts": 692,
+   "tris": 556,
+   "tint": [],
+   "note": "ao tôm (Cà Mau / Bạc Liêu): a 20 x 20 m shrimp pond with plastic-lined banks and two paddle-wheel aerators churning foam, a feeding tray pole",
+   "pbr": true,
+   "life": {
+    "cls": "landscape",
+    "regions": [
+     "mekong",
+     "central_coast"
+    ],
+    "where": [
+     "coast",
+     "wetland"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": null,
+    "share": 0.4,
+    "sticker": null
+   }
+  },
+  "terrace_slope": {
+   "pack": "trees2",
+   "size": [
+    42.36,
+    15.68,
+    29.0
+   ],
+   "min": [
+    -21.67,
+    0,
+    -14.052
+   ],
+   "verts": 2048,
+   "tris": 1712,
+   "tint": [
+    1
+   ],
+   "note": "ruộng bậc thang (Mù Cang Chải / Hoàng Su Phì): a ~30 m hillside of 9 curved contour terraces stepping up to a wooded crest; paint A = the paddies (water May-Jun, green Jul-Aug, gold Sep-Oct)",
+   "life": {
+    "cls": "landscape",
+    "regions": [
+     "north_mountains"
+    ],
+    "where": [
+     "highland",
+     "field"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": null,
+    "share": 0.5,
+    "sticker": [
+     "n",
+     "fields_gold",
+     0
+    ],
+    "paints": [
+     [
+      "#d9b43a",
+      "#ffffff"
+     ],
+     [
+      "#6aa64c",
+      "#ffffff"
+     ],
+     [
+      "#8fb4c4",
+      "#ffffff"
+     ]
+    ]
+   }
+  },
+  "tree_bach_dan": {
+   "pack": "trees2",
+   "size": [
+    9.57,
+    22.02,
+    9.0
+   ],
+   "min": [
+    -4.761,
+    -0.006,
+    -4.622
+   ],
+   "verts": 656,
+   "tris": 648,
+   "tint": [],
+   "note": "bạch đàn (eucalyptus): tall smooth pale trunk with peeling bark, sparse open grey-green drooping crown, ~22 m",
+   "life": {
+    "cls": "plant",
+    "regions": [
+     "north_mountains",
+     "red_river",
+     "central_coast",
+     "highlands"
+    ],
+    "where": [
+     "highway",
+     "field",
+     "forest"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": null,
+    "share": 0.15,
+    "sticker": null
+   }
+  },
+  "tree_ban": {
+   "pack": "trees2",
+   "size": [
+    6.35,
+    7.84,
+    5.7
+   ],
+   "min": [
+    -2.991,
+    0,
+    -2.912
+   ],
+   "verts": 946,
+   "tris": 670,
+   "tint": [
+    1
+   ],
+   "note": "hoa ban (Bauhinia, Tây Bắc): low spreading tree, sparse leaves, crown covered in blossom, ~8 m; paint A = blossom (white default Feb-Mar, pink-purple variety)",
+   "life": {
+    "cls": "plant",
+    "regions": [
+     "north_mountains"
+    ],
+    "where": [
+     "highland",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": null,
+    "share": 0.25,
+    "sticker": [
+     "n",
+     "blossom_white",
+     0
+    ],
+    "paints": [
+     [
+      "#f4f0ea",
+      "#ffffff"
+     ],
+     [
+      "#e8b4d0",
+      "#ffffff"
+     ],
+     [
+      "#4f8a3c",
+      "#ffffff"
+     ]
+    ],
+    "bloom": [
+     2,
+     3
+    ]
+   }
+  },
+  "tree_bang_lang": {
+   "pack": "trees2",
+   "size": [
+    8.18,
+    11.22,
+    7.93
+   ],
+   "min": [
+    -4.107,
+    0,
+    -4.064
+   ],
+   "verts": 922,
+   "tris": 648,
+   "tint": [
+    1
+   ],
+   "note": "bằng lăng (Lagerstroemia): mottled trunk, rounded green crown with upright flower panicles, ~11 m; paint A = panicles (purple May-Jul, green otherwise)",
+   "life": {
+    "cls": "plant",
+    "regions": [
+     "red_river",
+     "central_coast",
+     "south_east"
+    ],
+    "where": [
+     "city",
+     "town"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": null,
+    "share": 0.2,
+    "sticker": [
+     "n",
+     "blossom_purple",
+     0
+    ],
+    "paints": [
+     [
+      "#9a6ac4",
+      "#ffffff"
+     ],
+     [
+      "#4f8a3c",
+      "#ffffff"
+     ]
+    ],
+    "bloom": [
+     5,
+     6,
+     7
+    ]
+   }
+  },
+  "tree_dipterocarp": {
+   "pack": "trees2",
+   "size": [
+    10.83,
+    13.73,
+    9.18
+   ],
+   "min": [
+    -5.307,
+    -0.025,
+    -4.724
+   ],
+   "verts": 1080,
+   "tris": 698,
+   "tint": [
+    1
+   ],
+   "note": "cây dầu/ cẩm liên rừng khộp (Đắk Lắk dry dipterocarp): crooked dark trunk, sparse clusters of big leaves, ~14 m; paint A = leaves (green May-Nov, rust-brown in the dry season)",
+   "life": {
+    "cls": "plant",
+    "regions": [
+     "highlands"
+    ],
+    "where": [
+     "forest",
+     "highland"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": null,
+    "share": 0.4,
+    "sticker": null,
+    "paints": [
+     [
+      "#7a8a3a",
+      "#ffffff"
+     ],
+     [
+      "#a4642e",
+      "#ffffff"
+     ],
+     [
+      "#5f8a3a",
+      "#ffffff"
+     ]
+    ]
+   }
+  },
+  "tree_evergreen_tall": {
+   "pack": "trees2",
+   "size": [
+    18.91,
+    36.9,
+    16.52
+   ],
+   "min": [
+    -9.369,
+    0,
+    -9.607
+   ],
+   "verts": 965,
+   "tris": 830,
+   "tint": [],
+   "note": "rainforest emergent (dầu rái/ sao, Cát Tiên): buttress roots, clean pale bole, broad cauliflower crown ~16 m wide above the canopy, ~38 m",
+   "life": {
+    "cls": "plant",
+    "regions": [
+     "highlands",
+     "south_east",
+     "central_coast",
+     "north_mountains"
+    ],
+    "where": [
+     "forest"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": null,
+    "share": 0.1,
+    "sticker": null
+   }
+  },
+  "tree_gao": {
+   "pack": "trees2",
+   "size": [
+    10.09,
+    19.5,
+    9.33
+   ],
+   "min": [
+    -4.723,
+    0,
+    -4.292
+   ],
+   "verts": 1640,
+   "tris": 984,
+   "tint": [
+    1
+   ],
+   "note": "gạo (Bombax, hoa gạo): tall buttressed grey trunk, whorls of horizontal branches, flower clusters along them, ~20 m; paint A = clusters (red Feb-Apr on bare branches, green leaves rest of year)",
+   "life": {
+    "cls": "plant",
+    "regions": [
+     "red_river",
+     "north_mountains"
+    ],
+    "where": [
+     "village",
+     "field"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": null,
+    "share": 0.1,
+    "sticker": null,
+    "paints": [
+     [
+      "#c8322a",
+      "#ffffff"
+     ],
+     [
+      "#4f8a3c",
+      "#ffffff"
+     ]
+    ],
+    "bloom": [
+     2,
+     3,
+     4
+    ]
+   }
+  },
+  "tree_keo": {
+   "pack": "trees2",
+   "size": [
+    5.36,
+    16.43,
+    5.64
+   ],
+   "min": [
+    -2.471,
+    -0.002,
+    -2.957
+   ],
+   "verts": 1160,
+   "tris": 628,
+   "tint": [],
+   "note": "keo lá tràm (Acacia mangium): slim straight grey trunk, compact oval crown of sickle-shaped phyllodes; ~16 m (15-20 m at a 5-8 year plantation harvest)",
+   "life": {
+    "cls": "plant",
+    "regions": [
+     "north_mountains",
+     "central_coast",
+     "highlands",
+     "south_east"
+    ],
+    "where": [
+     "forest",
+     "field",
+     "highland"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": null,
+    "share": 0.3,
+    "sticker": null
+   }
+  },
+  "tree_me": {
+   "pack": "trees2",
+   "size": [
+    14.39,
+    13.46,
+    14.93
+   ],
+   "min": [
+    -7.236,
+    -0.079,
+    -7.193
+   ],
+   "verts": 2000,
+   "tris": 1054,
+   "tint": [],
+   "note": "me (Tamarindus indica): short crooked trunk, a broad dense dome of fine feathery light-green foliage; ~13 m (12-18 m, Orwa et al. 2009)",
+   "life": {
+    "cls": "plant",
+    "regions": [
+     "central_coast",
+     "south_east",
+     "mekong"
+    ],
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": null,
+    "share": 0.15,
+    "sticker": null
+   }
+  },
+  "tree_phuong": {
+   "pack": "trees2",
+   "size": [
+    14.87,
+    10.09,
+    15.15
+   ],
+   "min": [
+    -7.202,
+    0,
+    -7.656
+   ],
+   "verts": 1648,
+   "tris": 896,
+   "tint": [
+    1
+   ],
+   "note": "phượng vĩ (Delonix regia): short trunk, spreading limbs, a flat umbrella crown of fine bipinnate leaves ~13 m across, ~9 m tall; paint A = crown (green most of the year, flame red May-Jul)",
+   "life": {
+    "cls": "plant",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": null,
+    "share": 0.25,
+    "sticker": [
+     "n",
+     "blossom_red",
+     0
+    ],
+    "paints": [
+     [
+      "#c8322a",
+      "#ffffff"
+     ],
+     [
+      "#4f8a3c",
+      "#ffffff"
+     ],
+     [
+      "#e0502a",
+      "#ffffff"
+     ]
+    ],
+    "bloom": [
+     5,
+     6,
+     7
+    ]
+   }
+  },
+  "tree_sau": {
+   "pack": "trees2",
+   "size": [
+    10.24,
+    15.72,
+    10.2
+   ],
+   "min": [
+    -5.122,
+    -0.005,
+    -5.291
+   ],
+   "verts": 1768,
+   "tris": 944,
+   "tint": [],
+   "note": "sấu (Dracontomelon duperreanum, Hà Nội street tree): straight dark trunk, a dense dark-green oval crown of pinnate leaves; ~15 m (to 25 m, Flora of China 11)",
+   "life": {
+    "cls": "plant",
+    "regions": [
+     "red_river"
+    ],
+    "where": [
+     "city",
+     "town"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": null,
+    "share": 0.3,
+    "sticker": null
+   }
+  },
+  "tree_su": {
+   "pack": "trees2",
+   "size": [
+    5.15,
+    4.9,
+    5.15
+   ],
+   "min": [
+    -2.573,
+    0,
+    -2.573
+   ],
+   "verts": 968,
+   "tris": 578,
+   "tint": [
+    1
+   ],
+   "note": "sứ / đại (frangipani, temple tree): thick forked grey candelabra branches, leaf rosettes at the tips with flower clusters, ~5 m; paint A = flowers (white default; pink, red)",
+   "life": {
+    "cls": "plant",
+    "regions": null,
+    "where": [
+     "town",
+     "village",
+     "city"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": null,
+    "share": 0.1,
+    "sticker": null,
+    "paints": [
+     [
+      "#ffffff",
+      "#ffffff"
+     ],
+     [
+      "#f2a6c0",
+      "#ffffff"
+     ],
+     [
+      "#d04a5a",
+      "#ffffff"
+     ]
+    ]
+   }
+  },
+  "tree_thong": {
+   "pack": "trees2",
+   "size": [
+    8.25,
+    25.19,
+    8.83
+   ],
+   "min": [
+    -4.219,
+    0.0,
+    -4.44
+   ],
+   "verts": 1648,
+   "tris": 836,
+   "tint": [],
+   "note": "thông ba lá (Pinus kesiya, Đà Lạt): tall reddish fissured bole, whorls of upturned branches with tufts of needles in threes; ~25 m (the species reaches 30-45 m)",
+   "life": {
+    "cls": "plant",
+    "regions": [
+     "highlands",
+     "north_mountains"
+    ],
+    "where": [
+     "highland",
+     "forest"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": null,
+    "share": 0.4,
+    "sticker": null
+   }
+  },
+  "tree_tram": {
+   "pack": "trees2",
+   "size": [
+    2.98,
+    12.91,
+    2.77
+   ],
+   "min": [
+    -1.365,
+    -0.004,
+    -1.345
+   ],
+   "verts": 294,
+   "tris": 368,
+   "tint": [],
+   "note": "tràm (Melaleuca, U Minh): slender pale papery trunk, narrow columnar grey-green crown, ~13 m",
+   "life": {
+    "cls": "plant",
+    "regions": [
+     "mekong"
+    ],
+    "where": [
+     "wetland",
+     "forest"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": null,
+    "share": 0.4,
+    "sticker": null
+   }
+  },
+  "water_hyacinth": {
+   "pack": "trees2",
+   "size": [
+    4.92,
+    0.86,
+    2.39
+   ],
+   "min": [
+    -2.439,
+    -0.131,
+    -1.284
+   ],
+   "verts": 684,
+   "tris": 396,
+   "tint": [],
+   "note": "lục bình: a ~5 x 3 m floating raft of glossy rosettes with lavender flower spikes, drifting on Mekong rivers (origin at the water surface)",
+   "life": {
+    "cls": "landscape",
+    "regions": [
+     "mekong",
+     "red_river"
+    ],
+    "where": [
+     "river"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": null,
+    "share": 0.4,
+    "sticker": null
+   }
+  }
+ },
+ "lod": {
+  "fish_pond": {
+   "pack": "trees2",
+   "kind": "kit",
+   "class": "building",
+   "radius": 10.298,
+   "lods": [
+    {
+     "level": 0,
+     "file": "trees2.glb.gz",
+     "tris": 376,
+     "verts": 594,
+     "bytes": 280568,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/trees2-l1.glb.gz",
+     "tris": 252,
+     "verts": 379,
+     "bytes": 180878,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/trees2-l2.glb.gz",
+     "tris": 144,
+     "verts": 286,
+     "bytes": 93907,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/trees2-l3.glb.gz",
+     "tris": 54,
+     "verts": 122,
+     "bytes": 22326,
+     "screen": 0
+    }
+   ]
+  },
+  "karst_cluster": {
+   "pack": "trees2",
+   "kind": "kit",
+   "class": "building",
+   "radius": 45.839,
+   "lods": [
+    {
+     "level": 0,
+     "file": "trees2.glb.gz",
+     "tris": 1768,
+     "verts": 2278,
+     "bytes": 280568,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/trees2-l1.glb.gz",
+     "tris": 884,
+     "verts": 1011,
+     "bytes": 180878,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/trees2-l2.glb.gz",
+     "tris": 708,
+     "verts": 870,
+     "bytes": 93907,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/trees2-l3.glb.gz",
+     "tris": 130,
+     "verts": 191,
+     "bytes": 22326,
+     "screen": 0
+    }
+   ]
+  },
+  "karst_tower": {
+   "pack": "trees2",
+   "kind": "kit",
+   "class": "building",
+   "radius": 32.698,
+   "lods": [
+    {
+     "level": 0,
+     "file": "trees2.glb.gz",
+     "tris": 856,
+     "verts": 1193,
+     "bytes": 280568,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/trees2-l1.glb.gz",
+     "tris": 428,
+     "verts": 499,
+     "bytes": 180878,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/trees2-l2.glb.gz",
+     "tris": 396,
+     "verts": 476,
+     "bytes": 93907,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/trees2-l3.glb.gz",
+     "tris": 372,
+     "verts": 453,
+     "bytes": 22326,
+     "screen": 0
+    }
+   ]
+  },
+  "lagoon_stakes": {
+   "pack": "trees2",
+   "kind": "kit",
+   "class": "building",
+   "radius": 14.511,
+   "lods": [
+    {
+     "level": 0,
+     "file": "trees2.glb.gz",
+     "tris": 452,
+     "verts": 880,
+     "bytes": 280568,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/trees2-l1.glb.gz",
+     "tris": 450,
+     "verts": 880,
+     "bytes": 180878,
+     "screen": 0.1
+    }
+   ]
+  },
+  "lotus_pond": {
+   "pack": "trees2",
+   "kind": "kit",
+   "class": "building",
+   "radius": 6.583,
+   "lods": [
+    {
+     "level": 0,
+     "file": "trees2.glb.gz",
+     "tris": 1232,
+     "verts": 1622,
+     "bytes": 280568,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/trees2-l1.glb.gz",
+     "tris": 888,
+     "verts": 1225,
+     "bytes": 180878,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/trees2-l2.glb.gz",
+     "tris": 612,
+     "verts": 752,
+     "bytes": 93907,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/trees2-l3.glb.gz",
+     "tris": 60,
+     "verts": 104,
+     "bytes": 22326,
+     "screen": 0
+    }
+   ]
+  },
+  "palm_areca": {
+   "pack": "trees2",
+   "kind": "kit",
+   "class": "building",
+   "radius": 7.012,
+   "lods": [
+    {
+     "level": 0,
+     "file": "trees2.glb.gz",
+     "tris": 468,
+     "verts": 622,
+     "bytes": 280568,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/trees2-l1.glb.gz",
+     "tris": 324,
+     "verts": 396,
+     "bytes": 180878,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/trees2-l2.glb.gz",
+     "tris": 236,
+     "verts": 293,
+     "bytes": 93907,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/trees2-l3.glb.gz",
+     "tris": 4,
+     "verts": 8,
+     "bytes": 22326,
+     "screen": 0
+    }
+   ],
+   "impostor": {
+    "level": 3,
+    "file": "lod/trees2-imp.webp",
+    "bytes": 26206
+   }
+  },
+  "salt_field": {
+   "pack": "trees2",
+   "kind": "kit",
+   "class": "building",
+   "radius": 12.068,
+   "lods": [
+    {
+     "level": 0,
+     "file": "trees2.glb.gz",
+     "tris": 228,
+     "verts": 402,
+     "bytes": 280568,
+     "screen": 0.25
+    }
+   ]
+  },
+  "shrimp_pond": {
+   "pack": "trees2",
+   "kind": "kit",
+   "class": "building",
+   "radius": 14.72,
+   "lods": [
+    {
+     "level": 0,
+     "file": "trees2.glb.gz",
+     "tris": 556,
+     "verts": 692,
+     "bytes": 280568,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/trees2-l1.glb.gz",
+     "tris": 278,
+     "verts": 558,
+     "bytes": 180878,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/trees2-l2.glb.gz",
+     "tris": 110,
+     "verts": 208,
+     "bytes": 93907,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/trees2-l3.glb.gz",
+     "tris": 58,
+     "verts": 126,
+     "bytes": 22326,
+     "screen": 0
+    }
+   ]
+  },
+  "terrace_slope": {
+   "pack": "trees2",
+   "kind": "kit",
+   "class": "building",
+   "radius": 23.591,
+   "lods": [
+    {
+     "level": 0,
+     "file": "trees2.glb.gz",
+     "tris": 1712,
+     "verts": 2048,
+     "bytes": 280568,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/trees2-l1.glb.gz",
+     "tris": 856,
+     "verts": 1416,
+     "bytes": 180878,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/trees2-l2.glb.gz",
+     "tris": 558,
+     "verts": 948,
+     "bytes": 93907,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/trees2-l3.glb.gz",
+     "tris": 546,
+     "verts": 912,
+     "bytes": 22326,
+     "screen": 0
+    }
+   ]
+  },
+  "tree_bach_dan": {
+   "pack": "trees2",
+   "kind": "kit",
+   "class": "building",
+   "radius": 11.666,
+   "lods": [
+    {
+     "level": 0,
+     "file": "trees2.glb.gz",
+     "tris": 648,
+     "verts": 656,
+     "bytes": 280568,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/trees2-l1.glb.gz",
+     "tris": 324,
+     "verts": 507,
+     "bytes": 180878,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/trees2-l2.glb.gz",
+     "tris": 204,
+     "verts": 373,
+     "bytes": 93907,
+     "screen": 0.04
+    }
+   ]
+  },
+  "tree_ban": {
+   "pack": "trees2",
+   "kind": "kit",
+   "class": "building",
+   "radius": 4.3,
+   "lods": [
+    {
+     "level": 0,
+     "file": "trees2.glb.gz",
+     "tris": 670,
+     "verts": 946,
+     "bytes": 280568,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/trees2-l1.glb.gz",
+     "tris": 336,
+     "verts": 780,
+     "bytes": 180878,
+     "screen": 0.1
+    }
+   ]
+  },
+  "tree_bang_lang": {
+   "pack": "trees2",
+   "kind": "kit",
+   "class": "building",
+   "radius": 5.796,
+   "lods": [
+    {
+     "level": 0,
+     "file": "trees2.glb.gz",
+     "tris": 648,
+     "verts": 922,
+     "bytes": 280568,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/trees2-l1.glb.gz",
+     "tris": 384,
+     "verts": 636,
+     "bytes": 180878,
+     "screen": 0.1
+    }
+   ]
+  },
+  "tree_dipterocarp": {
+   "pack": "trees2",
+   "kind": "kit",
+   "class": "building",
+   "radius": 8.01,
+   "lods": [
+    {
+     "level": 0,
+     "file": "trees2.glb.gz",
+     "tris": 698,
+     "verts": 1080,
+     "bytes": 280568,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/trees2-l1.glb.gz",
+     "tris": 492,
+     "verts": 746,
+     "bytes": 180878,
+     "screen": 0.1
+    }
+   ]
+  },
+  "tree_evergreen_tall": {
+   "pack": "trees2",
+   "kind": "kit",
+   "class": "building",
+   "radius": 18.843,
+   "lods": [
+    {
+     "level": 0,
+     "file": "trees2.glb.gz",
+     "tris": 830,
+     "verts": 965,
+     "bytes": 280568,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/trees2-l1.glb.gz",
+     "tris": 414,
+     "verts": 700,
+     "bytes": 180878,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/trees2-l2.glb.gz",
+     "tris": 348,
+     "verts": 620,
+     "bytes": 93907,
+     "screen": 0.04
+    }
+   ]
+  },
+  "tree_gao": {
+   "pack": "trees2",
+   "kind": "kit",
+   "class": "building",
+   "radius": 10.014,
+   "lods": [
+    {
+     "level": 0,
+     "file": "trees2.glb.gz",
+     "tris": 984,
+     "verts": 1640,
+     "bytes": 280568,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/trees2-l1.glb.gz",
+     "tris": 636,
+     "verts": 1024,
+     "bytes": 180878,
+     "screen": 0.1
+    }
+   ]
+  },
+  "tree_keo": {
+   "pack": "trees2",
+   "kind": "kit",
+   "class": "building",
+   "radius": 8.261,
+   "lods": [
+    {
+     "level": 0,
+     "file": "trees2.glb.gz",
+     "tris": 628,
+     "verts": 1160,
+     "bytes": 280568,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/trees2-l1.glb.gz",
+     "tris": 348,
+     "verts": 650,
+     "bytes": 180878,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/trees2-l2.glb.gz",
+     "tris": 228,
+     "verts": 395,
+     "bytes": 93907,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/trees2-l3.glb.gz",
+     "tris": 4,
+     "verts": 8,
+     "bytes": 22326,
+     "screen": 0
+    }
+   ],
+   "impostor": {
+    "level": 3,
+    "file": "lod/trees2-imp.webp",
+    "bytes": 26206
+   }
+  },
+  "tree_me": {
+   "pack": "trees2",
+   "kind": "kit",
+   "class": "building",
+   "radius": 8.287,
+   "lods": [
+    {
+     "level": 0,
+     "file": "trees2.glb.gz",
+     "tris": 1054,
+     "verts": 2000,
+     "bytes": 280568,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/trees2-l1.glb.gz",
+     "tris": 572,
+     "verts": 1090,
+     "bytes": 180878,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/trees2-l2.glb.gz",
+     "tris": 344,
+     "verts": 634,
+     "bytes": 93907,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/trees2-l3.glb.gz",
+     "tris": 4,
+     "verts": 8,
+     "bytes": 22326,
+     "screen": 0
+    }
+   ],
+   "impostor": {
+    "level": 3,
+    "file": "lod/trees2-imp.webp",
+    "bytes": 26206
+   }
+  },
+  "tree_phuong": {
+   "pack": "trees2",
+   "kind": "kit",
+   "class": "building",
+   "radius": 8.242,
+   "lods": [
+    {
+     "level": 0,
+     "file": "trees2.glb.gz",
+     "tris": 896,
+     "verts": 1648,
+     "bytes": 280568,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/trees2-l1.glb.gz",
+     "tris": 448,
+     "verts": 872,
+     "bytes": 180878,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/trees2-l2.glb.gz",
+     "tris": 210,
+     "verts": 418,
+     "bytes": 93907,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/trees2-l3.glb.gz",
+     "tris": 4,
+     "verts": 8,
+     "bytes": 22326,
+     "screen": 0
+    }
+   ],
+   "impostor": {
+    "level": 3,
+    "file": "lod/trees2-imp.webp",
+    "bytes": 26206
+   }
+  },
+  "tree_sau": {
+   "pack": "trees2",
+   "kind": "kit",
+   "class": "building",
+   "radius": 7.879,
+   "lods": [
+    {
+     "level": 0,
+     "file": "trees2.glb.gz",
+     "tris": 944,
+     "verts": 1768,
+     "bytes": 280568,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/trees2-l1.glb.gz",
+     "tris": 528,
+     "verts": 1004,
+     "bytes": 180878,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/trees2-l2.glb.gz",
+     "tris": 360,
+     "verts": 668,
+     "bytes": 93907,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/trees2-l3.glb.gz",
+     "tris": 4,
+     "verts": 8,
+     "bytes": 22326,
+     "screen": 0
+    }
+   ],
+   "impostor": {
+    "level": 3,
+    "file": "lod/trees2-imp.webp",
+    "bytes": 26206
+   }
+  },
+  "tree_su": {
+   "pack": "trees2",
+   "kind": "kit",
+   "class": "building",
+   "radius": 3.294,
+   "lods": [
+    {
+     "level": 0,
+     "file": "trees2.glb.gz",
+     "tris": 578,
+     "verts": 968,
+     "bytes": 280568,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/trees2-l1.glb.gz",
+     "tris": 348,
+     "verts": 672,
+     "bytes": 180878,
+     "screen": 0.1
+    }
+   ]
+  },
+  "tree_thong": {
+   "pack": "trees2",
+   "kind": "kit",
+   "class": "building",
+   "radius": 12.612,
+   "lods": [
+    {
+     "level": 0,
+     "file": "trees2.glb.gz",
+     "tris": 836,
+     "verts": 1648,
+     "bytes": 280568,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/trees2-l1.glb.gz",
+     "tris": 610,
+     "verts": 1231,
+     "bytes": 180878,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/trees2-l2.glb.gz",
+     "tris": 496,
+     "verts": 1003,
+     "bytes": 93907,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/trees2-l3.glb.gz",
+     "tris": 4,
+     "verts": 8,
+     "bytes": 22326,
+     "screen": 0
+    }
+   ],
+   "impostor": {
+    "level": 3,
+    "file": "lod/trees2-imp.webp",
+    "bytes": 26206
+   }
+  },
+  "tree_tram": {
+   "pack": "trees2",
+   "kind": "kit",
+   "class": "building",
+   "radius": 6.459,
+   "lods": [
+    {
+     "level": 0,
+     "file": "trees2.glb.gz",
+     "tris": 368,
+     "verts": 294,
+     "bytes": 280568,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/trees2-l1.glb.gz",
+     "tris": 184,
+     "verts": 326,
+     "bytes": 180878,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/trees2-l2.glb.gz",
+     "tris": 120,
+     "verts": 227,
+     "bytes": 93907,
+     "screen": 0.04
+    }
+   ]
+  },
+  "water_hyacinth": {
+   "pack": "trees2",
+   "kind": "kit",
+   "class": "building",
+   "radius": 2.547,
+   "lods": [
+    {
+     "level": 0,
+     "file": "trees2.glb.gz",
+     "tris": 396,
+     "verts": 684,
+     "bytes": 280568,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/trees2-l1.glb.gz",
+     "tris": 288,
+     "verts": 566,
+     "bytes": 180878,
+     "screen": 0.1
+    }
+   ]
+  }
+ }
+}

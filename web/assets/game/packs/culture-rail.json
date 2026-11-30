@@ -1,0 +1,136 @@
+{
+ "pack": {
+  "file": "culture-rail.glb.gz",
+  "bytes": 65191,
+  "glb_bytes": 180860,
+  "assets": [
+   "train_se",
+   "metro_car"
+  ]
+ },
+ "assets": {
+  "metro_car": {
+   "pack": "culture-rail",
+   "size": [
+    3.07,
+    4.6,
+    20.4
+   ],
+   "min": [
+    -1.535,
+    -0.025,
+    -9.95
+   ],
+   "verts": 3230,
+   "tris": 2680,
+   "tint": [
+    1,
+    2
+   ],
+   "note": "metro cab car after HCMC Line 1 (3-car sets, standard gauge 1435 mm, 1500 V DC overhead): ~20.5 m long, ~3.0 m wide (estimated), four double doors a side, a raked nose with a big windscreen, single-arm pantograph; paint A = body, paint B = livery stripe; no logo; origin on the rail top",
+   "pbr": true
+  },
+  "train_se": {
+   "pack": "culture-rail",
+   "size": [
+    2.94,
+    3.97,
+    20.1
+   ],
+   "min": [
+    -1.47,
+    -0.025,
+    -10.05
+   ],
+   "verts": 3670,
+   "tris": 3924,
+   "tint": [
+    1
+   ],
+   "note": "tàu Thống Nhất (SE) passenger coach on metre gauge (1000 mm): ~19.8 m over the couplers, ~2.8 m wide (body size estimated, no published VNR coach drawing), side windows, end doors, gangway, two 2-axle bogies, roof A/C; paint A = livery band and skirt; origin on the rail top",
+   "pbr": true
+  }
+ },
+ "lod": {
+  "metro_car": {
+   "pack": "culture-rail",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 10.366,
+   "lods": [
+    {
+     "level": 0,
+     "file": "culture-rail.glb.gz",
+     "tris": 2680,
+     "verts": 3230,
+     "bytes": 65191,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/culture-rail-l1.glb.gz",
+     "tris": 1340,
+     "verts": 1911,
+     "bytes": 47801,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/culture-rail-l2.glb.gz",
+     "tris": 804,
+     "verts": 1485,
+     "bytes": 31953,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/culture-rail-l3.glb.gz",
+     "tris": 288,
+     "verts": 524,
+     "bytes": 9641,
+     "screen": 0
+    }
+   ]
+  },
+  "train_se": {
+   "pack": "culture-rail",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 10.126,
+   "lods": [
+    {
+     "level": 0,
+     "file": "culture-rail.glb.gz",
+     "tris": 3924,
+     "verts": 3670,
+     "bytes": 65191,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/culture-rail-l1.glb.gz",
+     "tris": 1962,
+     "verts": 2970,
+     "bytes": 47801,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/culture-rail-l2.glb.gz",
+     "tris": 924,
+     "verts": 1853,
+     "bytes": 31953,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/culture-rail-l3.glb.gz",
+     "tris": 234,
+     "verts": 424,
+     "bytes": 9641,
+     "screen": 0
+    }
+   ]
+  }
+ }
+}

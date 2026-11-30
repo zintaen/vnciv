@@ -136,7 +136,8 @@ def build(out):
     if out.exists():
         shutil.rmtree(out)
     shutil.copytree(WEB, out, ignore=lambda d, names: {"js", "dev"} & set(names) if Path(d) == WEB else
-                    (NOT_SHIPPED & set(names) if Path(d) == WEB / "data" else set()))
+                    (NOT_SHIPPED & set(names) if Path(d) == WEB / "data" else
+                     ({"packs"} & set(names) if Path(d) == WEB / "assets/game" else set())))  # packs/: kit.json's source files
     meta = bundle(out)
     esbuild(out / "css", *[p.name for p in (WEB / "css").glob("*.css")], f"--outdir={out / 'css'}", "--allow-overwrite")
     html = (out / "index.html").read_text()

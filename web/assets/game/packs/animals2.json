@@ -1,0 +1,1566 @@
+{
+ "pack": {
+  "file": "animals2.glb.gz",
+  "bytes": 219070,
+  "glb_bytes": 522876,
+  "assets": [
+   "cow_yellow",
+   "cow_calf",
+   "buffalo_calf",
+   "buffalo_graze",
+   "buffalo_rider",
+   "goat",
+   "goat_herd",
+   "pig",
+   "pig_black",
+   "piglets",
+   "chicken_flock",
+   "duck_flock",
+   "duck_herder",
+   "dog_yellow",
+   "dog_black",
+   "cat",
+   "cat_lying",
+   "horse",
+   "horse_rider"
+  ]
+ },
+ "assets": {
+  "buffalo_calf": {
+   "pack": "animals2",
+   "size": [
+    0.5,
+    0.85,
+    1.38
+   ],
+   "min": [
+    -0.251,
+    0.0,
+    -0.611
+   ],
+   "verts": 978,
+   "tris": 1168,
+   "tint": [],
+   "note": "nghé: a grey buffalo calf with horn buds, ~0.8 m at the withers",
+   "life": {
+    "cls": "animal",
+    "regions": [
+     "red_river",
+     "north_mountains",
+     "central_coast"
+    ],
+    "where": [
+     "field",
+     "village"
+    ],
+    "hours": [
+     [
+      6,
+      18,
+      1
+     ]
+    ],
+    "group": [
+     1,
+     2
+    ],
+    "share": 0.15
+   }
+  },
+  "buffalo_graze": {
+   "pack": "animals2",
+   "size": [
+    1.12,
+    1.74,
+    3.06
+   ],
+   "min": [
+    -0.558,
+    -0.135,
+    -1.223
+   ],
+   "verts": 1126,
+   "tris": 1256,
+   "tint": [],
+   "note": "trâu gặm cỏ: a buffalo with its head down grazing, ~2.4 m",
+   "life": {
+    "cls": "animal",
+    "regions": [
+     "red_river",
+     "north_mountains",
+     "central_coast",
+     "mekong"
+    ],
+    "where": [
+     "field",
+     "village",
+     "wetland"
+    ],
+    "hours": [
+     [
+      6,
+      18,
+      1
+     ]
+    ],
+    "group": [
+     1,
+     3
+    ],
+    "share": 0.4,
+    "sticker": [
+     "main",
+     "buffalo_graze",
+     0
+    ]
+   }
+  },
+  "buffalo_rider": {
+   "pack": "animals2",
+   "size": [
+    1.12,
+    2.7,
+    3.03
+   ],
+   "min": [
+    -0.558,
+    -0.109,
+    -1.223
+   ],
+   "verts": 1463,
+   "tris": 1670,
+   "tint": [],
+   "note": "cưỡi trâu: the grazing buffalo with a small boy sitting on its back; a child in a yellow shirt and nón lá",
+   "life": {
+    "cls": "animal",
+    "regions": [
+     "red_river",
+     "north_mountains",
+     "central_coast"
+    ],
+    "where": [
+     "field",
+     "village"
+    ],
+    "months": [
+     5,
+     6,
+     7,
+     8,
+     9,
+     10
+    ],
+    "hours": [
+     [
+      14,
+      18,
+      1
+     ]
+    ],
+    "group": [
+     1,
+     1
+    ],
+    "share": 0.15
+   }
+  },
+  "cat": {
+   "pack": "animals2",
+   "size": [
+    0.28,
+    0.37,
+    0.28
+   ],
+   "min": [
+    -0.122,
+    -0.002,
+    -0.145
+   ],
+   "verts": 1096,
+   "tris": 1046,
+   "tint": [],
+   "note": "mèo mướp: an orange-brown tabby cat sitting with a curled tail, ~0.3 m",
+   "life": {
+    "cls": "animal",
+    "regions": null,
+    "where": [
+     "village",
+     "town",
+     "city",
+     "market"
+    ],
+    "hours": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0.4
+   }
+  },
+  "cat_lying": {
+   "pack": "animals2",
+   "size": [
+    0.24,
+    0.16,
+    0.5
+   ],
+   "min": [
+    -0.083,
+    -0.002,
+    -0.205
+   ],
+   "verts": 842,
+   "tris": 834,
+   "tint": [],
+   "note": "mèo nằm: an orange-brown tabby cat lying with its head on its paws, ~0.45 m long",
+   "life": {
+    "cls": "animal",
+    "regions": null,
+    "where": [
+     "village",
+     "town",
+     "city",
+     "market"
+    ],
+    "hours": [
+     [
+      8,
+      22,
+      1
+     ]
+    ],
+    "group": [
+     1,
+     1
+    ],
+    "share": 0.3
+   }
+  },
+  "chicken_flock": {
+   "pack": "animals2",
+   "size": [
+    1.18,
+    0.61,
+    0.85
+   ],
+   "min": [
+    -0.517,
+    0.0,
+    -0.405
+   ],
+   "verts": 1020,
+   "tris": 1016,
+   "tint": [],
+   "note": "gà mẹ con: a hen with 5 chicks and a rooster, 1.4 m base",
+   "life": {
+    "cls": "animal",
+    "regions": null,
+    "where": [
+     "village",
+     "field",
+     "highland"
+    ],
+    "hours": [
+     [
+      5,
+      18,
+      1
+     ]
+    ],
+    "group": [
+     1,
+     3
+    ],
+    "share": 0.5
+   }
+  },
+  "cow_calf": {
+   "pack": "animals2",
+   "size": [
+    0.33,
+    0.63,
+    0.99
+   ],
+   "min": [
+    -0.166,
+    0.0,
+    -0.343
+   ],
+   "verts": 1012,
+   "tris": 1232,
+   "tint": [],
+   "note": "bê: a yellow calf, ~0.65 m at the withers",
+   "life": {
+    "cls": "animal",
+    "regions": [
+     "central_coast",
+     "south_east",
+     "highlands",
+     "mekong",
+     "red_river"
+    ],
+    "where": [
+     "field",
+     "village"
+    ],
+    "hours": [
+     [
+      6,
+      18,
+      1
+     ]
+    ],
+    "group": [
+     1,
+     2
+    ],
+    "share": 0.15
+   }
+  },
+  "cow_yellow": {
+   "pack": "animals2",
+   "size": [
+    0.6,
+    1.21,
+    1.73
+   ],
+   "min": [
+    -0.301,
+    0.0,
+    -0.624
+   ],
+   "verts": 1100,
+   "tris": 1296,
+   "tint": [],
+   "note": "bò vàng: small tan Vietnamese cattle with a low hump and short horns, ~1.1 m at the withers, 1.9 m long",
+   "life": {
+    "cls": "animal",
+    "regions": [
+     "central_coast",
+     "south_east",
+     "highlands",
+     "mekong",
+     "red_river"
+    ],
+    "where": [
+     "field",
+     "village",
+     "highland"
+    ],
+    "hours": [
+     [
+      6,
+      18,
+      1
+     ]
+    ],
+    "group": [
+     1,
+     4
+    ],
+    "share": 0.4
+   }
+  },
+  "dog_black": {
+   "pack": "animals2",
+   "size": [
+    0.22,
+    0.54,
+    0.74
+   ],
+   "min": [
+    -0.112,
+    0.012,
+    -0.285
+   ],
+   "verts": 956,
+   "tris": 1092,
+   "tint": [],
+   "note": "chó đen: a black village dog with a lighter muzzle, ~0.55 m",
+   "life": {
+    "cls": "animal",
+    "regions": null,
+    "where": [
+     "village",
+     "town",
+     "city",
+     "highland"
+    ],
+    "hours": null,
+    "group": [
+     1,
+     2
+    ],
+    "share": 0.3
+   }
+  },
+  "dog_yellow": {
+   "pack": "animals2",
+   "size": [
+    0.22,
+    0.54,
+    0.74
+   ],
+   "min": [
+    -0.112,
+    0.012,
+    -0.285
+   ],
+   "verts": 956,
+   "tris": 1092,
+   "tint": [],
+   "note": "chó vàng: the common sandy-yellow Vietnamese dog with a pale chest, ~0.55 m",
+   "life": {
+    "cls": "animal",
+    "regions": null,
+    "where": [
+     "village",
+     "town",
+     "city",
+     "field"
+    ],
+    "hours": null,
+    "group": [
+     1,
+     2
+    ],
+    "share": 0.5
+   }
+  },
+  "duck_flock": {
+   "pack": "animals2",
+   "size": [
+    2.81,
+    0.55,
+    2.53
+   ],
+   "min": [
+    -1.411,
+    -0.007,
+    -0.958
+   ],
+   "verts": 936,
+   "tris": 810,
+   "tint": [],
+   "note": "đàn vịt: 9 ducks (white and brown) in a loose V, as herded on the Red River / Mekong, ~3 m long",
+   "life": {
+    "cls": "animal",
+    "regions": [
+     "red_river",
+     "mekong"
+    ],
+    "where": [
+     "field",
+     "river",
+     "wetland"
+    ],
+    "hours": [
+     [
+      6,
+      17,
+      1
+     ]
+    ],
+    "group": [
+     1,
+     2
+    ],
+    "share": 0.4,
+    "sticker": [
+     "main",
+     "ducks",
+     0
+    ]
+   }
+  },
+  "duck_herder": {
+   "pack": "animals2",
+   "size": [
+    1.53,
+    3.05,
+    1.12
+   ],
+   "min": [
+    -0.968,
+    -0.005,
+    -0.56
+   ],
+   "verts": 970,
+   "tris": 1326,
+   "tint": [
+    1,
+    2
+   ],
+   "note": "người chăn vịt: a man in a nón lá with a 3 m bamboo pole and a red cloth, behind the flock; paint A = shirt, B = trousers",
+   "pbr": true,
+   "life": {
+    "cls": "people",
+    "regions": [
+     "red_river",
+     "mekong"
+    ],
+    "where": [
+     "field",
+     "river",
+     "wetland"
+    ],
+    "hours": [
+     [
+      6,
+      17,
+      1
+     ]
+    ],
+    "group": [
+     1,
+     1
+    ],
+    "share": 0.3
+   }
+  },
+  "goat": {
+   "pack": "animals2",
+   "size": [
+    0.27,
+    0.79,
+    0.83
+   ],
+   "min": [
+    -0.134,
+    0.012,
+    -0.31
+   ],
+   "verts": 602,
+   "tris": 400,
+   "tint": [],
+   "note": "dê núi: black-and-brown highland goat with swept horns and a beard, ~0.65 m",
+   "life": {
+    "cls": "animal",
+    "regions": [
+     "north_mountains",
+     "highlands",
+     "central_coast"
+    ],
+    "where": [
+     "highland",
+     "village",
+     "field"
+    ],
+    "hours": [
+     [
+      6,
+      18,
+      1
+     ]
+    ],
+    "group": [
+     1,
+     3
+    ],
+    "share": 0.3
+   }
+  },
+  "goat_herd": {
+   "pack": "animals2",
+   "size": [
+    1.89,
+    0.79,
+    2.07
+   ],
+   "min": [
+    -0.95,
+    0.008,
+    -1.06
+   ],
+   "verts": 2930,
+   "tris": 1954,
+   "tint": [],
+   "note": "đàn dê: 5 goats (black, brown, tan, white, a kid) on one 2.4 m base",
+   "life": {
+    "cls": "animal",
+    "regions": [
+     "north_mountains",
+     "highlands"
+    ],
+    "where": [
+     "highland",
+     "field"
+    ],
+    "hours": [
+     [
+      7,
+      17,
+      1
+     ]
+    ],
+    "group": [
+     1,
+     2
+    ],
+    "share": 0.35
+   }
+  },
+  "horse": {
+   "pack": "animals2",
+   "size": [
+    0.54,
+    1.59,
+    2.02
+   ],
+   "min": [
+    -0.271,
+    0.0,
+    -0.85
+   ],
+   "verts": 976,
+   "tris": 1108,
+   "tint": [],
+   "note": "ngựa: small northern highland horse, bay-brown with black mane and tail, saddle-less, ~1.3 m at the withers",
+   "life": {
+    "cls": "animal",
+    "regions": [
+     "north_mountains",
+     "highlands"
+    ],
+    "where": [
+     "highland",
+     "village",
+     "field"
+    ],
+    "hours": [
+     [
+      6,
+      18,
+      1
+     ]
+    ],
+    "group": [
+     1,
+     2
+    ],
+    "share": 0.3,
+    "sticker": [
+     "r",
+     "horse",
+     0
+    ]
+   }
+  },
+  "horse_rider": {
+   "pack": "animals2",
+   "size": [
+    0.88,
+    2.45,
+    2.02
+   ],
+   "min": [
+    -0.44,
+    0.0,
+    -0.853
+   ],
+   "verts": 1485,
+   "tris": 1494,
+   "tint": [],
+   "note": "ngựa Bắc Hà: the horse with a man in a nón lá riding astride on a red saddle cloth",
+   "life": {
+    "cls": "animal",
+    "regions": [
+     "north_mountains",
+     "highlands"
+    ],
+    "where": [
+     "highland",
+     "village",
+     "market"
+    ],
+    "hours": [
+     [
+      6,
+      17,
+      1
+     ]
+    ],
+    "group": [
+     1,
+     2
+    ],
+    "share": 0.15,
+    "sticker": [
+     "r",
+     "horse",
+     1
+    ]
+   }
+  },
+  "pig": {
+   "pack": "animals2",
+   "size": [
+    0.38,
+    0.51,
+    1.08
+   ],
+   "min": [
+    -0.191,
+    0.012,
+    -0.414
+   ],
+   "verts": 930,
+   "tris": 1076,
+   "tint": [],
+   "note": "lợn: a pinkish-grey pig with floppy ears and a curly tail, ~0.6 m tall, 1.1 m long",
+   "life": {
+    "cls": "animal",
+    "regions": [
+     "red_river",
+     "south_east",
+     "mekong",
+     "central_coast"
+    ],
+    "where": [
+     "village",
+     "field"
+    ],
+    "hours": [
+     [
+      6,
+      19,
+      1
+     ]
+    ],
+    "group": [
+     1,
+     3
+    ],
+    "share": 0.4
+   }
+  },
+  "pig_black": {
+   "pack": "animals2",
+   "size": [
+    0.29,
+    0.48,
+    0.94
+   ],
+   "min": [
+    -0.145,
+    0.011,
+    -0.339
+   ],
+   "verts": 954,
+   "tris": 1088,
+   "tint": [],
+   "note": "lợn đen / lợn mán: a smaller black highland pig with a bristly back, ~0.5 m",
+   "life": {
+    "cls": "animal",
+    "regions": [
+     "north_mountains",
+     "highlands"
+    ],
+    "where": [
+     "village",
+     "highland",
+     "forest"
+    ],
+    "hours": [
+     [
+      6,
+      19,
+      1
+     ]
+    ],
+    "group": [
+     1,
+     3
+    ],
+    "share": 0.4
+   }
+  },
+  "piglets": {
+   "pack": "animals2",
+   "size": [
+    0.9,
+    0.21,
+    1.09
+   ],
+   "min": [
+    -0.466,
+    0.005,
+    -0.536
+   ],
+   "verts": 2264,
+   "tris": 1672,
+   "tint": [],
+   "note": "lợn con: a group of 4 piglets (pink, pink, spotted, black), 1.2 m base",
+   "life": {
+    "cls": "animal",
+    "regions": [
+     "north_mountains",
+     "highlands",
+     "red_river"
+    ],
+    "where": [
+     "village",
+     "highland"
+    ],
+    "hours": [
+     [
+      6,
+      19,
+      1
+     ]
+    ],
+    "group": [
+     1,
+     2
+    ],
+    "share": 0.3
+   }
+  }
+ },
+ "lod": {
+  "buffalo_calf": {
+   "pack": "animals2",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.702,
+   "lods": [
+    {
+     "level": 0,
+     "file": "animals2.glb.gz",
+     "tris": 1168,
+     "verts": 978,
+     "bytes": 219070,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/animals2-l1.glb.gz",
+     "tris": 584,
+     "verts": 674,
+     "bytes": 158181,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/animals2-l2.glb.gz",
+     "tris": 240,
+     "verts": 362,
+     "bytes": 97325,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/animals2-l3.glb.gz",
+     "tris": 144,
+     "verts": 264,
+     "bytes": 65543,
+     "screen": 0
+    }
+   ]
+  },
+  "buffalo_graze": {
+   "pack": "animals2",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 1.688,
+   "lods": [
+    {
+     "level": 0,
+     "file": "animals2.glb.gz",
+     "tris": 1256,
+     "verts": 1126,
+     "bytes": 219070,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/animals2-l1.glb.gz",
+     "tris": 628,
+     "verts": 791,
+     "bytes": 158181,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/animals2-l2.glb.gz",
+     "tris": 252,
+     "verts": 403,
+     "bytes": 97325,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/animals2-l3.glb.gz",
+     "tris": 168,
+     "verts": 317,
+     "bytes": 65543,
+     "screen": 0
+    }
+   ]
+  },
+  "buffalo_rider": {
+   "pack": "animals2",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 1.975,
+   "lods": [
+    {
+     "level": 0,
+     "file": "animals2.glb.gz",
+     "tris": 1670,
+     "verts": 1463,
+     "bytes": 219070,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/animals2-l1.glb.gz",
+     "tris": 834,
+     "verts": 1065,
+     "bytes": 158181,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/animals2-l2.glb.gz",
+     "tris": 372,
+     "verts": 592,
+     "bytes": 97325,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/animals2-l3.glb.gz",
+     "tris": 240,
+     "verts": 395,
+     "bytes": 65543,
+     "screen": 0
+    }
+   ]
+  },
+  "cat": {
+   "pack": "animals2",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.228,
+   "lods": [
+    {
+     "level": 0,
+     "file": "animals2.glb.gz",
+     "tris": 1046,
+     "verts": 1096,
+     "bytes": 219070,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/animals2-l1.glb.gz",
+     "tris": 522,
+     "verts": 712,
+     "bytes": 158181,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/animals2-l2.glb.gz",
+     "tris": 360,
+     "verts": 506,
+     "bytes": 97325,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/animals2-l3.glb.gz",
+     "tris": 192,
+     "verts": 318,
+     "bytes": 65543,
+     "screen": 0
+    }
+   ]
+  },
+  "cat_lying": {
+   "pack": "animals2",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.265,
+   "lods": [
+    {
+     "level": 0,
+     "file": "animals2.glb.gz",
+     "tris": 834,
+     "verts": 842,
+     "bytes": 219070,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/animals2-l1.glb.gz",
+     "tris": 416,
+     "verts": 577,
+     "bytes": 158181,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/animals2-l2.glb.gz",
+     "tris": 264,
+     "verts": 398,
+     "bytes": 97325,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/animals2-l3.glb.gz",
+     "tris": 226,
+     "verts": 354,
+     "bytes": 65543,
+     "screen": 0
+    }
+   ]
+  },
+  "chicken_flock": {
+   "pack": "animals2",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.734,
+   "lods": [
+    {
+     "level": 0,
+     "file": "animals2.glb.gz",
+     "tris": 1016,
+     "verts": 1020,
+     "bytes": 219070,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/animals2-l1.glb.gz",
+     "tris": 508,
+     "verts": 758,
+     "bytes": 158181,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/animals2-l2.glb.gz",
+     "tris": 324,
+     "verts": 569,
+     "bytes": 97325,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/animals2-l3.glb.gz",
+     "tris": 192,
+     "verts": 322,
+     "bytes": 65543,
+     "screen": 0
+    }
+   ]
+  },
+  "cow_calf": {
+   "pack": "animals2",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.507,
+   "lods": [
+    {
+     "level": 0,
+     "file": "animals2.glb.gz",
+     "tris": 1232,
+     "verts": 1012,
+     "bytes": 219070,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/animals2-l1.glb.gz",
+     "tris": 616,
+     "verts": 689,
+     "bytes": 158181,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/animals2-l2.glb.gz",
+     "tris": 252,
+     "verts": 387,
+     "bytes": 97325,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/animals2-l3.glb.gz",
+     "tris": 156,
+     "verts": 298,
+     "bytes": 65543,
+     "screen": 0
+    }
+   ]
+  },
+  "cow_yellow": {
+   "pack": "animals2",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.968,
+   "lods": [
+    {
+     "level": 0,
+     "file": "animals2.glb.gz",
+     "tris": 1296,
+     "verts": 1100,
+     "bytes": 219070,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/animals2-l1.glb.gz",
+     "tris": 648,
+     "verts": 755,
+     "bytes": 158181,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/animals2-l2.glb.gz",
+     "tris": 264,
+     "verts": 397,
+     "bytes": 97325,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/animals2-l3.glb.gz",
+     "tris": 180,
+     "verts": 327,
+     "bytes": 65543,
+     "screen": 0
+    }
+   ]
+  },
+  "dog_black": {
+   "pack": "animals2",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.398,
+   "lods": [
+    {
+     "level": 0,
+     "file": "animals2.glb.gz",
+     "tris": 1092,
+     "verts": 956,
+     "bytes": 219070,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/animals2-l1.glb.gz",
+     "tris": 546,
+     "verts": 613,
+     "bytes": 158181,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/animals2-l2.glb.gz",
+     "tris": 228,
+     "verts": 395,
+     "bytes": 97325,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/animals2-l3.glb.gz",
+     "tris": 216,
+     "verts": 391,
+     "bytes": 65543,
+     "screen": 0
+    }
+   ]
+  },
+  "dog_yellow": {
+   "pack": "animals2",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.398,
+   "lods": [
+    {
+     "level": 0,
+     "file": "animals2.glb.gz",
+     "tris": 1092,
+     "verts": 956,
+     "bytes": 219070,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/animals2-l1.glb.gz",
+     "tris": 546,
+     "verts": 619,
+     "bytes": 158181,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/animals2-l2.glb.gz",
+     "tris": 228,
+     "verts": 397,
+     "bytes": 97325,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/animals2-l3.glb.gz",
+     "tris": 216,
+     "verts": 393,
+     "bytes": 65543,
+     "screen": 0
+    }
+   ]
+  },
+  "duck_flock": {
+   "pack": "animals2",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 1.746,
+   "lods": [
+    {
+     "level": 0,
+     "file": "animals2.glb.gz",
+     "tris": 810,
+     "verts": 936,
+     "bytes": 219070,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/animals2-l1.glb.gz",
+     "tris": 540,
+     "verts": 751,
+     "bytes": 158181,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/animals2-l2.glb.gz",
+     "tris": 420,
+     "verts": 778,
+     "bytes": 97325,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/animals2-l3.glb.gz",
+     "tris": 108,
+     "verts": 217,
+     "bytes": 65543,
+     "screen": 0
+    }
+   ]
+  },
+  "duck_herder": {
+   "pack": "animals2",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 1.715,
+   "lods": [
+    {
+     "level": 0,
+     "file": "animals2.glb.gz",
+     "tris": 1326,
+     "verts": 970,
+     "bytes": 219070,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/animals2-l1.glb.gz",
+     "tris": 662,
+     "verts": 730,
+     "bytes": 158181,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/animals2-l2.glb.gz",
+     "tris": 264,
+     "verts": 393,
+     "bytes": 97325,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/animals2-l3.glb.gz",
+     "tris": 144,
+     "verts": 208,
+     "bytes": 65543,
+     "screen": 0
+    }
+   ]
+  },
+  "goat": {
+   "pack": "animals2",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.5,
+   "lods": [
+    {
+     "level": 0,
+     "file": "animals2.glb.gz",
+     "tris": 400,
+     "verts": 602,
+     "bytes": 219070,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/animals2-l1.glb.gz",
+     "tris": 240,
+     "verts": 373,
+     "bytes": 158181,
+     "screen": 0.1
+    }
+   ]
+  },
+  "goat_herd": {
+   "pack": "animals2",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 1.19,
+   "lods": [
+    {
+     "level": 0,
+     "file": "animals2.glb.gz",
+     "tris": 1954,
+     "verts": 2930,
+     "bytes": 219070,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/animals2-l1.glb.gz",
+     "tris": 1116,
+     "verts": 1756,
+     "bytes": 158181,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/animals2-l2.glb.gz",
+     "tris": 672,
+     "verts": 1100,
+     "bytes": 97325,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/animals2-l3.glb.gz",
+     "tris": 408,
+     "verts": 672,
+     "bytes": 65543,
+     "screen": 0
+    }
+   ]
+  },
+  "horse": {
+   "pack": "animals2",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 1.152,
+   "lods": [
+    {
+     "level": 0,
+     "file": "animals2.glb.gz",
+     "tris": 1108,
+     "verts": 976,
+     "bytes": 219070,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/animals2-l1.glb.gz",
+     "tris": 554,
+     "verts": 626,
+     "bytes": 158181,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/animals2-l2.glb.gz",
+     "tris": 228,
+     "verts": 374,
+     "bytes": 97325,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/animals2-l3.glb.gz",
+     "tris": 156,
+     "verts": 270,
+     "bytes": 65543,
+     "screen": 0
+    }
+   ]
+  },
+  "horse_rider": {
+   "pack": "animals2",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 1.398,
+   "lods": [
+    {
+     "level": 0,
+     "file": "animals2.glb.gz",
+     "tris": 1494,
+     "verts": 1485,
+     "bytes": 219070,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/animals2-l1.glb.gz",
+     "tris": 746,
+     "verts": 1055,
+     "bytes": 158181,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/animals2-l2.glb.gz",
+     "tris": 420,
+     "verts": 695,
+     "bytes": 97325,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/animals2-l3.glb.gz",
+     "tris": 312,
+     "verts": 537,
+     "bytes": 65543,
+     "screen": 0
+    }
+   ]
+  },
+  "pig": {
+   "pack": "animals2",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.589,
+   "lods": [
+    {
+     "level": 0,
+     "file": "animals2.glb.gz",
+     "tris": 1076,
+     "verts": 930,
+     "bytes": 219070,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/animals2-l1.glb.gz",
+     "tris": 538,
+     "verts": 638,
+     "bytes": 158181,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/animals2-l2.glb.gz",
+     "tris": 216,
+     "verts": 323,
+     "bytes": 97325,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/animals2-l3.glb.gz",
+     "tris": 156,
+     "verts": 272,
+     "bytes": 65543,
+     "screen": 0
+    }
+   ]
+  },
+  "pig_black": {
+   "pack": "animals2",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.493,
+   "lods": [
+    {
+     "level": 0,
+     "file": "animals2.glb.gz",
+     "tris": 1088,
+     "verts": 954,
+     "bytes": 219070,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/animals2-l1.glb.gz",
+     "tris": 544,
+     "verts": 666,
+     "bytes": 158181,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/animals2-l2.glb.gz",
+     "tris": 228,
+     "verts": 353,
+     "bytes": 97325,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/animals2-l3.glb.gz",
+     "tris": 216,
+     "verts": 335,
+     "bytes": 65543,
+     "screen": 0
+    }
+   ]
+  },
+  "piglets": {
+   "pack": "animals2",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.691,
+   "lods": [
+    {
+     "level": 0,
+     "file": "animals2.glb.gz",
+     "tris": 1672,
+     "verts": 2264,
+     "bytes": 219070,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/animals2-l1.glb.gz",
+     "tris": 836,
+     "verts": 1289,
+     "bytes": 158181,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/animals2-l2.glb.gz",
+     "tris": 612,
+     "verts": 1076,
+     "bytes": 97325,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/animals2-l3.glb.gz",
+     "tris": 312,
+     "verts": 629,
+     "bytes": 65543,
+     "screen": 0
+    }
+   ]
+  }
+ }
+}

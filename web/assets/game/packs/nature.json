@@ -1,0 +1,2724 @@
+{
+ "pack": {
+  "file": "nature.glb.gz",
+  "bytes": 237884,
+  "glb_bytes": 744424,
+  "assets": [
+   "mangrove_clump",
+   "tea_bush_row",
+   "coffee_shrub",
+   "rubber_tree_row",
+   "rice_paddy_patch_flooded",
+   "rice_paddy_patch_young",
+   "rice_paddy_patch_green",
+   "rice_paddy_patch_ripe",
+   "rice_paddy_patch_stubble",
+   "banyan_landmark",
+   "blossom_tree",
+   "banana_plant",
+   "sugarcane_clump",
+   "pagoda_gate_hall",
+   "pagoda_small",
+   "khmer_vihara",
+   "cham_tower",
+   "dinh_hall",
+   "temple_hall",
+   "shrine_small",
+   "family_hall",
+   "assembly_hall",
+   "church_parish",
+   "church_small",
+   "caodai_temple",
+   "mosque_small",
+   "hindu_gopuram",
+   "lighthouse",
+   "waterfall",
+   "martyrs_cemetery",
+   "royal_tomb",
+   "flag_tower",
+   "old_house",
+   "workbench",
+   "basket_pile",
+   "drying_rack",
+   "incense_fan",
+   "jar_row",
+   "kiln",
+   "loom",
+   "salt_heap",
+   "still",
+   "stone_block",
+   "anvil",
+   "fx_smoke_column",
+   "reef_coral_patch",
+   "seagrass_tuft",
+   "sign_prohibit",
+   "sign_noentry",
+   "sign_warn",
+   "sign_mandatory",
+   "sign_indicate",
+   "sign_street",
+   "sign_ql",
+   "sign_post_plate"
+  ]
+ },
+ "assets": {
+  "anvil": {
+   "pack": "nature",
+   "size": [
+    2.62,
+    0.79,
+    1.19
+   ],
+   "min": [
+    -1.7,
+    0.0,
+    -0.34
+   ],
+   "verts": 176,
+   "tris": 100,
+   "tint": [],
+   "note": "a smith's anvil on a stump with a glowing forge, tongs and a hammer, ~1.2 m"
+  },
+  "assembly_hall": {
+   "pack": "nature",
+   "size": [
+    8.36,
+    6.98,
+    6.34
+   ],
+   "min": [
+    -4.178,
+    0.0,
+    -3.168
+   ],
+   "verts": 340,
+   "tris": 148,
+   "tint": [],
+   "note": "hội quán (Hoa): red walls under green glazed roofs, golden ridge, curled tips, ~8 m"
+  },
+  "banana_plant": {
+   "pack": "nature",
+   "size": [
+    5.73,
+    3.71,
+    5.35
+   ],
+   "min": [
+    -2.445,
+    0.0,
+    -2.57
+   ],
+   "verts": 716,
+   "tris": 478,
+   "tint": [],
+   "note": "chuối (Musa): a F_clump of a fruiting pseudostem ~3 m with 7 broad torn leaves to 2.5 m and a hanging bunch, plus a sucker; ~4.5 m",
+   "life": {
+    "cls": "plant",
+    "regions": null,
+    "where": [
+     "village",
+     "field"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0.2,
+    "sticker": null
+   }
+  },
+  "banyan_landmark": {
+   "pack": "nature",
+   "size": [
+    12.28,
+    12.39,
+    11.98
+   ],
+   "min": [
+    -6.077,
+    -0.086,
+    -6.03
+   ],
+   "verts": 4137,
+   "tris": 2360,
+   "tint": [],
+   "note": "cây đa: a huge banyan (Ficus benghalensis) with a buttressed trunk, a skirt of aerial roots and a wide dark crown, ~12 m tall, 11 m across"
+  },
+  "basket_pile": {
+   "pack": "nature",
+   "size": [
+    1.84,
+    0.74,
+    1.49
+   ],
+   "min": [
+    -1.02,
+    0.0,
+    -0.52
+   ],
+   "verts": 320,
+   "tris": 280,
+   "tint": [],
+   "note": "a stack of woven bamboo baskets and a few strips, ~1 m"
+  },
+  "blossom_tree": {
+   "pack": "nature",
+   "size": [
+    3.11,
+    5.78,
+    3.62
+   ],
+   "min": [
+    -1.826,
+    0,
+    -2.014
+   ],
+   "verts": 438,
+   "tris": 274,
+   "tint": [
+    1
+   ],
+   "note": "hoa: a spreading flowering tree (đào, mai, phượng, bằng lăng…), ~6 m; paint A = the blossom, so white / pink / red / yellow / purple are paints"
+  },
+  "caodai_temple": {
+   "pack": "nature",
+   "size": [
+    7.3,
+    10.2,
+    4.05
+   ],
+   "min": [
+    -3.65,
+    0.0,
+    -2.0
+   ],
+   "verts": 323,
+   "tris": 226,
+   "tint": [],
+   "note": "Cao Đài temple: a cream hall with two tall towers topped by gold spires, pink bands, and the divine eye on the front, ~15 m"
+  },
+  "cham_tower": {
+   "pack": "nature",
+   "size": [
+    6.0,
+    15.95,
+    7.6
+   ],
+   "min": [
+    -3.0,
+    0.0,
+    -3.0
+   ],
+   "verts": 480,
+   "tris": 242,
+   "tint": [],
+   "note": "tháp Chăm: a kalan of three tapering brick storeys with blind niches, a lotus-bud crown and a doorway porch, ~16 m"
+  },
+  "church_parish": {
+   "pack": "nature",
+   "size": [
+    4.64,
+    10.39,
+    9.07
+   ],
+   "min": [
+    -2.32,
+    0.0,
+    -3.4
+   ],
+   "verts": 338,
+   "tris": 182,
+   "tint": [],
+   "note": "nhà thờ giáo xứ: a long nave with a front gable, a square bell tower and spire, rose window, cross, ~14 m"
+  },
+  "church_small": {
+   "pack": "nature",
+   "size": [
+    3.2,
+    6.53,
+    6.14
+   ],
+   "min": [
+    -1.6,
+    0.0,
+    -2.6
+   ],
+   "verts": 154,
+   "tris": 74,
+   "tint": [],
+   "note": "a small parish chapel: one nave, a bell tower with a short spire, ~8 m"
+  },
+  "coffee_shrub": {
+   "pack": "nature",
+   "size": [
+    2.64,
+    2.6,
+    2.68
+   ],
+   "min": [
+    -1.307,
+    -0.008,
+    -1.376
+   ],
+   "verts": 864,
+   "tris": 400,
+   "tint": [
+    1
+   ],
+   "note": "cà phê vối (Coffea canephora): a multi-stem glossy dark-green shrub pruned to ~2.4 m, cherry clusters along the branches; paint A = the cherries (red ripe, white blossom)",
+   "life": {
+    "cls": "plant",
+    "regions": [
+     "highlands",
+     "south_east"
+    ],
+    "where": [
+     "plantation",
+     "highland"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0.5,
+    "sticker": null,
+    "elev": [
+     200,
+     1600
+    ]
+   }
+  },
+  "dinh_hall": {
+   "pack": "nature",
+   "size": [
+    11.52,
+    6.43,
+    7.5
+   ],
+   "min": [
+    -5.759,
+    0.0,
+    -3.75
+   ],
+   "verts": 402,
+   "tris": 188,
+   "tint": [],
+   "note": "đình làng: a wide low communal house on stilted wood columns, a huge roof with curled ridge ends, ~8 m"
+  },
+  "drying_rack": {
+   "pack": "nature",
+   "size": [
+    2.5,
+    2.05,
+    0.76
+   ],
+   "min": [
+    -1.25,
+    -0.046,
+    -0.723
+   ],
+   "verts": 384,
+   "tris": 192,
+   "tint": [],
+   "note": "giàn phơi: a bamboo frame with hanging sheets (noodles, paper, rice paper), ~2 m"
+  },
+  "family_hall": {
+   "pack": "nature",
+   "size": [
+    8.22,
+    5.0,
+    5.41
+   ],
+   "min": [
+    -4.11,
+    0.0,
+    -2.705
+   ],
+   "verts": 250,
+   "tris": 116,
+   "tint": [],
+   "note": "nhà thờ họ: a clan ancestral hall, three bays, cream walls and carved doors, tiled roof, ~6 m"
+  },
+  "flag_tower": {
+   "pack": "nature",
+   "size": [
+    5.35,
+    19.6,
+    5.0
+   ],
+   "min": [
+    -2.5,
+    0.0,
+    -2.5
+   ],
+   "verts": 281,
+   "tris": 180,
+   "tint": [],
+   "note": "cột cờ: a three-step base, a tapering octagonal shaft in three stages and the red flag with a yellow star, ~24 m"
+  },
+  "fx_smoke_column": {
+   "pack": "nature",
+   "size": [
+    10.79,
+    30.0,
+    10.18
+   ],
+   "min": [
+    -2.561,
+    0.6,
+    -4.832
+   ],
+   "verts": 300,
+   "tris": 420,
+   "tint": [],
+   "note": "a tall grey smoke column of stacked puffs widening and lightening upward, ~30 m: seen from far when a fire is within 15 km"
+  },
+  "hindu_gopuram": {
+   "pack": "nature",
+   "size": [
+    6.2,
+    7.65,
+    5.2
+   ],
+   "min": [
+    -3.1,
+    0.0,
+    -2.6
+   ],
+   "verts": 360,
+   "tris": 178,
+   "tint": [],
+   "note": "a Hindu gopuram-style temple: a five-tier stepped tower on a platform with a gold finial, ~8 m"
+  },
+  "incense_fan": {
+   "pack": "nature",
+   "size": [
+    2.95,
+    0.06,
+    1.8
+   ],
+   "min": [
+    -1.476,
+    0.0,
+    -0.6
+   ],
+   "verts": 600,
+   "tris": 300,
+   "tint": [],
+   "note": "a fan of drying incense sticks (red and yellow) on a ground sheet, ~2 m"
+  },
+  "jar_row": {
+   "pack": "nature",
+   "size": [
+    3.12,
+    0.97,
+    0.64
+   ],
+   "min": [
+    -1.56,
+    0.0,
+    -0.32
+   ],
+   "verts": 445,
+   "tris": 530,
+   "tint": [],
+   "note": "a row of five big glazed jars (fish sauce, shrimp paste) with round lids, ~1 m"
+  },
+  "khmer_vihara": {
+   "pack": "nature",
+   "size": [
+    9.18,
+    9.0,
+    6.0
+   ],
+   "min": [
+    -4.59,
+    0.0,
+    -3.0
+   ],
+   "verts": 332,
+   "tris": 150,
+   "tint": [],
+   "note": "chùa Khmer: a hall under three stacked orange-red roofs, golden pointed finials at the ridge ends, a yellow wall, ~11 m"
+  },
+  "kiln": {
+   "pack": "nature",
+   "size": [
+    2.6,
+    4.0,
+    3.38
+   ],
+   "min": [
+    -1.3,
+    0.0,
+    -1.331
+   ],
+   "verts": 225,
+   "tris": 162,
+   "tint": [],
+   "note": "lò gạch / lò gốm: a brick kiln with a domed top, a chimney, a glowing mouth and stacked bricks, ~4 m"
+  },
+  "lighthouse": {
+   "pack": "nature",
+   "size": [
+    3.4,
+    18.12,
+    3.4
+   ],
+   "min": [
+    -1.7,
+    0,
+    -1.7
+   ],
+   "verts": 405,
+   "tris": 398,
+   "tint": [],
+   "note": "hải đăng: a tapering white tower with two red bands, a gallery and a glazed lantern under a red cap, ~18 m; lights.beam = the lantern",
+   "lights": {
+    "beam": [
+     [
+      0,
+      16.0,
+      0
+     ]
+    ]
+   }
+  },
+  "loom": {
+   "pack": "nature",
+   "size": [
+    1.92,
+    1.65,
+    1.75
+   ],
+   "min": [
+    -0.96,
+    0.0,
+    -0.8
+   ],
+   "verts": 168,
+   "tris": 84,
+   "tint": [],
+   "note": "khung cửi: a wooden loom frame with a stretched warp, a half-woven red cloth and the bench, ~2 m"
+  },
+  "mangrove_clump": {
+   "pack": "nature",
+   "size": [
+    3.42,
+    3.53,
+    3.6
+   ],
+   "min": [
+    -1.712,
+    -0.036,
+    -1.8
+   ],
+   "verts": 456,
+   "tris": 280,
+   "tint": [],
+   "note": "đước/mắm clump: dark crowns on a tangle of stilt roots over mud, ~4 m",
+   "life": {
+    "cls": "plant",
+    "regions": [
+     "mekong",
+     "south_east",
+     "central_coast",
+     "red_river"
+    ],
+    "where": [
+     "coast",
+     "wetland"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 1,
+    "sticker": null
+   }
+  },
+  "martyrs_cemetery": {
+   "pack": "nature",
+   "size": [
+    9.0,
+    5.0,
+    8.0
+   ],
+   "min": [
+    -4.5,
+    0.0,
+    -4.0
+   ],
+   "verts": 1120,
+   "tris": 510,
+   "tint": [],
+   "note": "nghĩa trang liệt sĩ: a gate, a tall obelisk and rows of white headstones, ~8 m wide"
+  },
+  "mosque_small": {
+   "pack": "nature",
+   "size": [
+    6.2,
+    7.75,
+    4.67
+   ],
+   "min": [
+    -2.3,
+    0.0,
+    -2.3
+   ],
+   "verts": 256,
+   "tris": 204,
+   "tint": [],
+   "note": "a small mosque: white block with a green dome and a minaret, ~9 m"
+  },
+  "old_house": {
+   "pack": "nature",
+   "size": [
+    7.16,
+    4.4,
+    5.36
+   ],
+   "min": [
+    -3.581,
+    0.0,
+    -2.678
+   ],
+   "verts": 242,
+   "tris": 116,
+   "tint": [],
+   "note": "nhà cổ: a raised wooden house with a hipped tiled roof, columns and carved doors, ~6 m (not in the plan, needed by the 2D old_house sprite)"
+  },
+  "pagoda_gate_hall": {
+   "pack": "nature",
+   "size": [
+    11.34,
+    7.45,
+    9.4
+   ],
+   "min": [
+    -4.539,
+    0.0,
+    -3.3
+   ],
+   "verts": 700,
+   "tris": 332,
+   "tint": [],
+   "note": "chùa Việt: a hall with red columns and a curved two-tier tiled roof, golden finials, a three-door tam quan gate in front and a small stupa, ~9 m"
+  },
+  "pagoda_small": {
+   "pack": "nature",
+   "size": [
+    5.84,
+    4.46,
+    4.63
+   ],
+   "min": [
+    -2.92,
+    0.0,
+    -2.314
+   ],
+   "verts": 234,
+   "tris": 112,
+   "tint": [],
+   "note": "a small village pagoda: one hall, curved tiled roof, red doorposts, ~5 m"
+  },
+  "reef_coral_patch": {
+   "pack": "nature",
+   "size": [
+    2.8,
+    1.0,
+    2.8
+   ],
+   "min": [
+    -1.4,
+    -0.025,
+    -1.4
+   ],
+   "verts": 370,
+   "tris": 206,
+   "tint": [],
+   "note": "san hô: a sandy patch with branching and round coral heads in pink, orange, purple and yellow, ~2.5 m"
+  },
+  "rice_paddy_patch_flooded": {
+   "pack": "nature",
+   "size": [
+    4.4,
+    0.22,
+    4.4
+   ],
+   "min": [
+    -2.2,
+    0.0,
+    -2.2
+   ],
+   "verts": 96,
+   "tris": 68,
+   "tint": [],
+   "note": "ruộng lúa, stage flooded: a 4.4 m paddy tile with its dyke (water just before planting)",
+   "life": {
+    "cls": "plant",
+    "regions": null,
+    "where": [
+     "field"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0.5,
+    "sticker": null,
+    "stages": [
+     "plant"
+    ]
+   }
+  },
+  "rice_paddy_patch_green": {
+   "pack": "nature",
+   "size": [
+    4.4,
+    0.9,
+    4.4
+   ],
+   "min": [
+    -2.2,
+    0.0,
+    -2.2
+   ],
+   "verts": 1072,
+   "tris": 408,
+   "tint": [],
+   "note": "ruộng lúa, stage green: a 4.4 m paddy tile with its dyke (tillering, green)",
+   "life": {
+    "cls": "plant",
+    "regions": null,
+    "where": [
+     "field"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 1,
+    "sticker": null,
+    "stages": [
+     "grow"
+    ]
+   }
+  },
+  "rice_paddy_patch_ripe": {
+   "pack": "nature",
+   "size": [
+    4.4,
+    1.15,
+    4.4
+   ],
+   "min": [
+    -2.2,
+    0.0,
+    -2.2
+   ],
+   "verts": 1072,
+   "tris": 408,
+   "tint": [],
+   "note": "ruộng lúa, stage ripe: a 4.4 m paddy tile with its dyke (ripe, gold, drooping)",
+   "life": {
+    "cls": "plant",
+    "regions": null,
+    "where": [
+     "field"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 1,
+    "sticker": null,
+    "stages": [
+     "ripe",
+     "harvest"
+    ]
+   }
+  },
+  "rice_paddy_patch_stubble": {
+   "pack": "nature",
+   "size": [
+    4.4,
+    0.34,
+    4.4
+   ],
+   "min": [
+    -2.2,
+    0.0,
+    -2.2
+   ],
+   "verts": 1072,
+   "tris": 408,
+   "tint": [],
+   "note": "ruộng lúa, stage stubble: a 4.4 m paddy tile with its dyke (after harvest, stubble)",
+   "life": {
+    "cls": "plant",
+    "regions": null,
+    "where": [
+     "field"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0.6,
+    "sticker": null,
+    "stages": [
+     "harvest",
+     "fallow"
+    ]
+   }
+  },
+  "rice_paddy_patch_young": {
+   "pack": "nature",
+   "size": [
+    4.4,
+    0.45,
+    4.4
+   ],
+   "min": [
+    -2.2,
+    0.0,
+    -2.2
+   ],
+   "verts": 1072,
+   "tris": 408,
+   "tint": [],
+   "note": "ruộng lúa, stage young: a 4.4 m paddy tile with its dyke (transplanted seedlings, light green)",
+   "life": {
+    "cls": "plant",
+    "regions": null,
+    "where": [
+     "field"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0.5,
+    "sticker": null,
+    "stages": [
+     "plant",
+     "grow"
+    ]
+   }
+  },
+  "royal_tomb": {
+   "pack": "nature",
+   "size": [
+    8.6,
+    4.1,
+    8.0
+   ],
+   "min": [
+    -4.3,
+    0.0,
+    -4.0
+   ],
+   "verts": 370,
+   "tris": 192,
+   "tint": [],
+   "note": "lăng vua: a walled court with a stele pavilion, two mandarin statues and stone horses on a stone terrace, ~6 m"
+  },
+  "rubber_tree_row": {
+   "pack": "nature",
+   "size": [
+    14.18,
+    15.53,
+    5.29
+   ],
+   "min": [
+    -7.268,
+    -0.003,
+    -2.717
+   ],
+   "verts": 3432,
+   "tris": 1976,
+   "tint": [],
+   "note": "cao su (Hevea brasiliensis): a plantation row of 4 straight pale trees 3 m apart, tapping panels and collecting cups at ~1.3 m, small high crowns of trifoliate leaves; ~16 m",
+   "life": {
+    "cls": "plant",
+    "regions": [
+     "south_east",
+     "highlands"
+    ],
+    "where": [
+     "plantation",
+     "forest"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0.4,
+    "sticker": null,
+    "elev": [
+     0,
+     800
+    ]
+   }
+  },
+  "salt_heap": {
+   "pack": "nature",
+   "size": [
+    2.69,
+    0.88,
+    1.75
+   ],
+   "min": [
+    -1.288,
+    -0.0,
+    -0.95
+   ],
+   "verts": 94,
+   "tris": 72,
+   "tint": [],
+   "note": "muối: two white salt mounds and a wooden barrow, ~1.5 m"
+  },
+  "seagrass_tuft": {
+   "pack": "nature",
+   "size": [
+    0.38,
+    1.09,
+    0.42
+   ],
+   "min": [
+    -0.198,
+    0.0,
+    -0.158
+   ],
+   "verts": 288,
+   "tris": 144,
+   "tint": [],
+   "note": "cỏ biển: a tuft of 12 long green blades, ~1 m"
+  },
+  "shrine_small": {
+   "pack": "nature",
+   "size": [
+    3.2,
+    3.1,
+    2.8
+   ],
+   "min": [
+    -1.601,
+    0.0,
+    -1.4
+   ],
+   "verts": 186,
+   "tris": 88,
+   "tint": [],
+   "note": "miếu / am: a tiny shrine on a stone plinth with a curved tiled roof and an offering step, ~3 m"
+  },
+  "sign_indicate": {
+   "pack": "nature",
+   "size": [
+    0.84,
+    2.67,
+    0.32
+   ],
+   "min": [
+    -0.42,
+    0.0,
+    -0.16
+   ],
+   "verts": 158,
+   "tris": 92,
+   "tint": [],
+   "note": "biển chỉ dẫn: a blue square with a white rim and a one-way arrow on a post (QCVN 41 indication, I-series)"
+  },
+  "sign_mandatory": {
+   "pack": "nature",
+   "size": [
+    0.8,
+    2.65,
+    0.32
+   ],
+   "min": [
+    -0.4,
+    0.0,
+    -0.16
+   ],
+   "verts": 270,
+   "tris": 220,
+   "tint": [],
+   "note": "biển hiệu lệnh: a blue disc with a white arrow ahead on a post (QCVN 41 mandatory, R-series)"
+  },
+  "sign_noentry": {
+   "pack": "nature",
+   "size": [
+    0.8,
+    2.65,
+    0.32
+   ],
+   "min": [
+    -0.4,
+    0.0,
+    -0.16
+   ],
+   "verts": 172,
+   "tris": 136,
+   "tint": [],
+   "note": "cấm đi ngược chiều: a solid red disc with a white bar (QCVN 41 P.102)"
+  },
+  "sign_post_plate": {
+   "pack": "nature",
+   "size": [
+    1.28,
+    2.5,
+    0.14
+   ],
+   "min": [
+    -0.64,
+    0.0,
+    -0.035
+   ],
+   "verts": 120,
+   "tris": 64,
+   "tint": [],
+   "note": "a generic two-post street board: a blank blue plate 1.2 x 0.4 m on two posts, plates.face = the text slot, ~2.5 m",
+   "plates": {
+    "face": {
+     "center": [
+      0,
+      2.2,
+      0.1
+     ],
+     "size": [
+      1.2,
+      0.42
+     ]
+    }
+   }
+  },
+  "sign_prohibit": {
+   "pack": "nature",
+   "size": [
+    0.8,
+    2.65,
+    0.32
+   ],
+   "min": [
+    -0.4,
+    0.0,
+    -0.16
+   ],
+   "verts": 252,
+   "tris": 212,
+   "tint": [
+    1
+   ],
+   "note": "biển cấm: a red-ringed white disc with a black bar on a post (QCVN 41 prohibitory, P-series); paint A = the ring, so it can be recoloured for the no-entry red disc; no lettering",
+   "plates": {
+    "face": {
+     "center": [
+      0,
+      2.25,
+      0.1
+     ],
+     "size": [
+      0.6,
+      0.6
+     ]
+    }
+   }
+  },
+  "sign_ql": {
+   "pack": "nature",
+   "size": [
+    0.84,
+    2.9,
+    0.32
+   ],
+   "min": [
+    -0.42,
+    0.0,
+    -0.16
+   ],
+   "verts": 120,
+   "tris": 80,
+   "tint": [],
+   "note": "biển số hiệu quốc lộ (QL): a blue shield with a white rim on a post; texture slot plates.face = where the route number is drawn (a CanvasTexture quad facing +z; the shield colour is the model's), ~2.9 m",
+   "plates": {
+    "face": {
+     "center": [
+      0,
+      2.55,
+      0.1
+     ],
+     "size": [
+      0.62,
+      0.56
+     ]
+    }
+   }
+  },
+  "sign_street": {
+   "pack": "nature",
+   "size": [
+    1.6,
+    2.8,
+    0.32
+   ],
+   "min": [
+    -0.8,
+    0.0,
+    -0.16
+   ],
+   "verts": 116,
+   "tris": 72,
+   "tint": [],
+   "note": "biển tên đường: a wide blue plate with a white rim on a post (QCVN 41 I.4xx street-name plate); texture slot plates.face = where the street name is drawn (a CanvasTexture quad facing +z), ~2.8 m",
+   "plates": {
+    "face": {
+     "center": [
+      0,
+      2.5,
+      0.1
+     ],
+     "size": [
+      1.52,
+      0.32
+     ]
+    }
+   }
+  },
+  "sign_warn": {
+   "pack": "nature",
+   "size": [
+    1.1,
+    2.88,
+    0.32
+   ],
+   "min": [
+    -0.55,
+    0.0,
+    -0.16
+   ],
+   "verts": 152,
+   "tris": 88,
+   "tint": [],
+   "note": "biển cảnh báo: a yellow triangle with a red border and a black exclamation mark on a post (QCVN 41 warning, W-series)"
+  },
+  "still": {
+   "pack": "nature",
+   "size": [
+    1.72,
+    1.62,
+    1.15
+   ],
+   "min": [
+    -0.5,
+    0.0,
+    -0.5
+   ],
+   "verts": 180,
+   "tris": 164,
+   "tint": [],
+   "note": "a rice-spirit / sugar still: a copper pot on a clay stove with a condenser pipe and a jar, ~1.6 m"
+  },
+  "stone_block": {
+   "pack": "nature",
+   "size": [
+    2.11,
+    0.8,
+    2.18
+   ],
+   "min": [
+    -1.25,
+    0.0,
+    -1.131
+   ],
+   "verts": 120,
+   "tris": 156,
+   "tint": [],
+   "note": "rough-cut granite blocks and a carved slab with a chisel, ~1.5 m"
+  },
+  "sugarcane_clump": {
+   "pack": "nature",
+   "size": [
+    2.72,
+    3.55,
+    2.29
+   ],
+   "min": [
+    -1.537,
+    -0.001,
+    -1.211
+   ],
+   "verts": 858,
+   "tris": 440,
+   "tint": [],
+   "note": "mía: a dense clump of tall jointed canes with arching leaf blades, ~3.5 m",
+   "life": {
+    "cls": "plant",
+    "regions": [
+     "central_coast",
+     "mekong",
+     "south_east",
+     "highlands"
+    ],
+    "where": [
+     "field"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0.15,
+    "sticker": null
+   }
+  },
+  "tea_bush_row": {
+   "pack": "nature",
+   "size": [
+    1.66,
+    1.17,
+    6.61
+   ],
+   "min": [
+    -0.798,
+    -0.014,
+    -3.381
+   ],
+   "verts": 1280,
+   "tris": 640,
+   "tint": [],
+   "note": "hàng chè (Camellia sinensis): a 6.4 m row of tea pruned to a flat plucking table ~0.85 m high and 1 m wide, on a low earth ridge",
+   "life": {
+    "cls": "plant",
+    "regions": [
+     "north_mountains",
+     "highlands"
+    ],
+    "where": [
+     "plantation",
+     "highland",
+     "field"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0.3,
+    "sticker": null,
+    "elev": [
+     80,
+     1800
+    ]
+   }
+  },
+  "temple_hall": {
+   "pack": "nature",
+   "size": [
+    7.08,
+    6.2,
+    7.13
+   ],
+   "min": [
+    -3.539,
+    0.0,
+    -3.632
+   ],
+   "verts": 340,
+   "tris": 148,
+   "tint": [],
+   "note": "đền / phủ / Văn Miếu hall: red walls, a double tiled roof, stone steps, two gate pillars, ~8 m"
+  },
+  "waterfall": {
+   "pack": "nature",
+   "size": [
+    7.96,
+    5.4,
+    6.6
+   ],
+   "min": [
+    -4.05,
+    0.0,
+    -3.8
+   ],
+   "verts": 484,
+   "tris": 312,
+   "tint": [],
+   "note": "thác nước: a grey rock cliff with a white sheet of falling water, a green-blue pool and mist; the water sheet is a flat plate, ~7 m"
+  },
+  "workbench": {
+   "pack": "nature",
+   "size": [
+    2.0,
+    0.88,
+    1.25
+   ],
+   "min": [
+    -1.0,
+    0.0,
+    -0.4
+   ],
+   "verts": 192,
+   "tris": 96,
+   "tint": [],
+   "note": "a craftsman's bench: a thick wooden top on trestles with planks and a few tools, ~2 m"
+  }
+ },
+ "lod": {
+  "anvil": {
+   "pack": "nature",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 1.492,
+   "lods": [
+    {
+     "level": 0,
+     "file": "nature.glb.gz",
+     "tris": 100,
+     "verts": 176,
+     "bytes": 237884,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/nature-l1.glb.gz",
+     "tris": 84,
+     "verts": 148,
+     "bytes": 132930,
+     "screen": 0.1
+    }
+   ]
+  },
+  "assembly_hall": {
+   "pack": "nature",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 5.586,
+   "lods": [
+    {
+     "level": 0,
+     "file": "nature.glb.gz",
+     "tris": 148,
+     "verts": 340,
+     "bytes": 237884,
+     "screen": 0.25
+    }
+   ]
+  },
+  "banana_plant": {
+   "pack": "nature",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 3.227,
+   "lods": [
+    {
+     "level": 0,
+     "file": "nature.glb.gz",
+     "tris": 478,
+     "verts": 716,
+     "bytes": 237884,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/nature-l1.glb.gz",
+     "tris": 312,
+     "verts": 500,
+     "bytes": 132930,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/nature-l2.glb.gz",
+     "tris": 272,
+     "verts": 452,
+     "bytes": 72622,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/nature-l3.glb.gz",
+     "tris": 4,
+     "verts": 8,
+     "bytes": 21347,
+     "screen": 0
+    }
+   ],
+   "impostor": {
+    "level": 3,
+    "file": "lod/nature-imp.webp",
+    "bytes": 20378
+   }
+  },
+  "banyan_landmark": {
+   "pack": "nature",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 7.286,
+   "lods": [
+    {
+     "level": 0,
+     "file": "nature.glb.gz",
+     "tris": 2360,
+     "verts": 4137,
+     "bytes": 237884,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/nature-l1.glb.gz",
+     "tris": 948,
+     "verts": 1773,
+     "bytes": 132930,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/nature-l2.glb.gz",
+     "tris": 664,
+     "verts": 1283,
+     "bytes": 72622,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/nature-l3.glb.gz",
+     "tris": 4,
+     "verts": 8,
+     "bytes": 21347,
+     "screen": 0
+    }
+   ],
+   "impostor": {
+    "level": 3,
+    "file": "lod/nature-imp.webp",
+    "bytes": 20378
+   }
+  },
+  "basket_pile": {
+   "pack": "nature",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 1.2,
+   "lods": [
+    {
+     "level": 0,
+     "file": "nature.glb.gz",
+     "tris": 280,
+     "verts": 320,
+     "bytes": 237884,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/nature-l1.glb.gz",
+     "tris": 140,
+     "verts": 190,
+     "bytes": 132930,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/nature-l2.glb.gz",
+     "tris": 120,
+     "verts": 175,
+     "bytes": 72622,
+     "screen": 0.04
+    }
+   ]
+  },
+  "blossom_tree": {
+   "pack": "nature",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 2.972,
+   "lods": [
+    {
+     "level": 0,
+     "file": "nature.glb.gz",
+     "tris": 274,
+     "verts": 438,
+     "bytes": 237884,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/nature-l1.glb.gz",
+     "tris": 144,
+     "verts": 294,
+     "bytes": 132930,
+     "screen": 0.1
+    }
+   ]
+  },
+  "caodai_temple": {
+   "pack": "nature",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 6.425,
+   "lods": [
+    {
+     "level": 0,
+     "file": "nature.glb.gz",
+     "tris": 226,
+     "verts": 323,
+     "bytes": 237884,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/nature-l1.glb.gz",
+     "tris": 168,
+     "verts": 267,
+     "bytes": 132930,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/nature-l2.glb.gz",
+     "tris": 156,
+     "verts": 252,
+     "bytes": 72622,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/nature-l3.glb.gz",
+     "tris": 144,
+     "verts": 239,
+     "bytes": 21347,
+     "screen": 0
+    }
+   ]
+  },
+  "cham_tower": {
+   "pack": "nature",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 9.33,
+   "lods": [
+    {
+     "level": 0,
+     "file": "nature.glb.gz",
+     "tris": 242,
+     "verts": 480,
+     "bytes": 237884,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/nature-l1.glb.gz",
+     "tris": 240,
+     "verts": 480,
+     "bytes": 132930,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/nature-l2.glb.gz",
+     "tris": 220,
+     "verts": 448,
+     "bytes": 72622,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/nature-l3.glb.gz",
+     "tris": 208,
+     "verts": 424,
+     "bytes": 21347,
+     "screen": 0
+    }
+   ]
+  },
+  "church_parish": {
+   "pack": "nature",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 7.176,
+   "lods": [
+    {
+     "level": 0,
+     "file": "nature.glb.gz",
+     "tris": 182,
+     "verts": 338,
+     "bytes": 237884,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/nature-l1.glb.gz",
+     "tris": 168,
+     "verts": 324,
+     "bytes": 132930,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/nature-l2.glb.gz",
+     "tris": 156,
+     "verts": 300,
+     "bytes": 72622,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/nature-l3.glb.gz",
+     "tris": 144,
+     "verts": 276,
+     "bytes": 21347,
+     "screen": 0
+    }
+   ]
+  },
+  "church_small": {
+   "pack": "nature",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 4.661,
+   "lods": [
+    {
+     "level": 0,
+     "file": "nature.glb.gz",
+     "tris": 74,
+     "verts": 154,
+     "bytes": 237884,
+     "screen": 0.25
+    }
+   ]
+  },
+  "coffee_shrub": {
+   "pack": "nature",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 1.403,
+   "lods": [
+    {
+     "level": 0,
+     "file": "nature.glb.gz",
+     "tris": 400,
+     "verts": 864,
+     "bytes": 237884,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/nature-l1.glb.gz",
+     "tris": 308,
+     "verts": 680,
+     "bytes": 132930,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/nature-l2.glb.gz",
+     "tris": 254,
+     "verts": 572,
+     "bytes": 72622,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/nature-l3.glb.gz",
+     "tris": 64,
+     "verts": 125,
+     "bytes": 21347,
+     "screen": 0
+    }
+   ]
+  },
+  "dinh_hall": {
+   "pack": "nature",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 6.817,
+   "lods": [
+    {
+     "level": 0,
+     "file": "nature.glb.gz",
+     "tris": 188,
+     "verts": 402,
+     "bytes": 237884,
+     "screen": 0.25
+    }
+   ]
+  },
+  "drying_rack": {
+   "pack": "nature",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 1.636,
+   "lods": [
+    {
+     "level": 0,
+     "file": "nature.glb.gz",
+     "tris": 192,
+     "verts": 384,
+     "bytes": 237884,
+     "screen": 0.25
+    }
+   ]
+  },
+  "family_hall": {
+   "pack": "nature",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 4.878,
+   "lods": [
+    {
+     "level": 0,
+     "file": "nature.glb.gz",
+     "tris": 116,
+     "verts": 250,
+     "bytes": 237884,
+     "screen": 0.25
+    }
+   ]
+  },
+  "flag_tower": {
+   "pack": "nature",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 10.462,
+   "lods": [
+    {
+     "level": 0,
+     "file": "nature.glb.gz",
+     "tris": 180,
+     "verts": 281,
+     "bytes": 237884,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/nature-l1.glb.gz",
+     "tris": 132,
+     "verts": 208,
+     "bytes": 132930,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/nature-l2.glb.gz",
+     "tris": 120,
+     "verts": 192,
+     "bytes": 72622,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/nature-l3.glb.gz",
+     "tris": 108,
+     "verts": 172,
+     "bytes": 21347,
+     "screen": 0
+    }
+   ]
+  },
+  "fx_smoke_column": {
+   "pack": "nature",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 15.303,
+   "lods": [
+    {
+     "level": 0,
+     "file": "nature.glb.gz",
+     "tris": 420,
+     "verts": 300,
+     "bytes": 237884,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/nature-l1.glb.gz",
+     "tris": 210,
+     "verts": 303,
+     "bytes": 132930,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/nature-l2.glb.gz",
+     "tris": 120,
+     "verts": 250,
+     "bytes": 72622,
+     "screen": 0.04
+    }
+   ]
+  },
+  "hindu_gopuram": {
+   "pack": "nature",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 5.568,
+   "lods": [
+    {
+     "level": 0,
+     "file": "nature.glb.gz",
+     "tris": 178,
+     "verts": 360,
+     "bytes": 237884,
+     "screen": 0.25
+    }
+   ]
+  },
+  "incense_fan": {
+   "pack": "nature",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 1.5,
+   "lods": [
+    {
+     "level": 0,
+     "file": "nature.glb.gz",
+     "tris": 300,
+     "verts": 600,
+     "bytes": 237884,
+     "screen": 0.25
+    }
+   ]
+  },
+  "jar_row": {
+   "pack": "nature",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 1.576,
+   "lods": [
+    {
+     "level": 0,
+     "file": "nature.glb.gz",
+     "tris": 530,
+     "verts": 445,
+     "bytes": 237884,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/nature-l1.glb.gz",
+     "tris": 264,
+     "verts": 262,
+     "bytes": 132930,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/nature-l2.glb.gz",
+     "tris": 120,
+     "verts": 200,
+     "bytes": 72622,
+     "screen": 0.04
+    }
+   ]
+  },
+  "khmer_vihara": {
+   "pack": "nature",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 7.036,
+   "lods": [
+    {
+     "level": 0,
+     "file": "nature.glb.gz",
+     "tris": 150,
+     "verts": 332,
+     "bytes": 237884,
+     "screen": 0.25
+    }
+   ]
+  },
+  "kiln": {
+   "pack": "nature",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 2.906,
+   "lods": [
+    {
+     "level": 0,
+     "file": "nature.glb.gz",
+     "tris": 162,
+     "verts": 225,
+     "bytes": 237884,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/nature-l1.glb.gz",
+     "tris": 118,
+     "verts": 195,
+     "bytes": 132930,
+     "screen": 0.1
+    }
+   ]
+  },
+  "lighthouse": {
+   "pack": "nature",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 9.218,
+   "lods": [
+    {
+     "level": 0,
+     "file": "nature.glb.gz",
+     "tris": 398,
+     "verts": 405,
+     "bytes": 237884,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/nature-l1.glb.gz",
+     "tris": 198,
+     "verts": 252,
+     "bytes": 132930,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/nature-l2.glb.gz",
+     "tris": 140,
+     "verts": 170,
+     "bytes": 72622,
+     "screen": 0.04
+    }
+   ]
+  },
+  "loom": {
+   "pack": "nature",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 1.505,
+   "lods": [
+    {
+     "level": 0,
+     "file": "nature.glb.gz",
+     "tris": 84,
+     "verts": 168,
+     "bytes": 237884,
+     "screen": 0.25
+    }
+   ]
+  },
+  "mangrove_clump": {
+   "pack": "nature",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 2.499,
+   "lods": [
+    {
+     "level": 0,
+     "file": "nature.glb.gz",
+     "tris": 280,
+     "verts": 456,
+     "bytes": 237884,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/nature-l1.glb.gz",
+     "tris": 180,
+     "verts": 306,
+     "bytes": 132930,
+     "screen": 0.1
+    }
+   ]
+  },
+  "martyrs_cemetery": {
+   "pack": "nature",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 6.519,
+   "lods": [
+    {
+     "level": 0,
+     "file": "nature.glb.gz",
+     "tris": 510,
+     "verts": 1120,
+     "bytes": 237884,
+     "screen": 0.25
+    }
+   ]
+  },
+  "mosque_small": {
+   "pack": "nature",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 5.484,
+   "lods": [
+    {
+     "level": 0,
+     "file": "nature.glb.gz",
+     "tris": 204,
+     "verts": 256,
+     "bytes": 237884,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/nature-l1.glb.gz",
+     "tris": 108,
+     "verts": 184,
+     "bytes": 132930,
+     "screen": 0.1
+    }
+   ]
+  },
+  "old_house": {
+   "pack": "nature",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 4.455,
+   "lods": [
+    {
+     "level": 0,
+     "file": "nature.glb.gz",
+     "tris": 116,
+     "verts": 242,
+     "bytes": 237884,
+     "screen": 0.25
+    }
+   ]
+  },
+  "pagoda_gate_hall": {
+   "pack": "nature",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 8.089,
+   "lods": [
+    {
+     "level": 0,
+     "file": "nature.glb.gz",
+     "tris": 332,
+     "verts": 700,
+     "bytes": 237884,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/nature-l1.glb.gz",
+     "tris": 326,
+     "verts": 697,
+     "bytes": 132930,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/nature-l2.glb.gz",
+     "tris": 234,
+     "verts": 473,
+     "bytes": 72622,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/nature-l3.glb.gz",
+     "tris": 210,
+     "verts": 417,
+     "bytes": 21347,
+     "screen": 0
+    }
+   ]
+  },
+  "pagoda_small": {
+   "pack": "nature",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 3.902,
+   "lods": [
+    {
+     "level": 0,
+     "file": "nature.glb.gz",
+     "tris": 112,
+     "verts": 234,
+     "bytes": 237884,
+     "screen": 0.25
+    }
+   ]
+  },
+  "reef_coral_patch": {
+   "pack": "nature",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 1.479,
+   "lods": [
+    {
+     "level": 0,
+     "file": "nature.glb.gz",
+     "tris": 206,
+     "verts": 370,
+     "bytes": 237884,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/nature-l1.glb.gz",
+     "tris": 180,
+     "verts": 342,
+     "bytes": 132930,
+     "screen": 0.1
+    }
+   ]
+  },
+  "rice_paddy_patch_flooded": {
+   "pack": "nature",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 3.113,
+   "lods": [
+    {
+     "level": 0,
+     "file": "nature.glb.gz",
+     "tris": 68,
+     "verts": 96,
+     "bytes": 237884,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/nature-l1.glb.gz",
+     "tris": 36,
+     "verts": 60,
+     "bytes": 132930,
+     "screen": 0.1
+    }
+   ]
+  },
+  "rice_paddy_patch_green": {
+   "pack": "nature",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 3.144,
+   "lods": [
+    {
+     "level": 0,
+     "file": "nature.glb.gz",
+     "tris": 408,
+     "verts": 1072,
+     "bytes": 237884,
+     "screen": 0.25
+    }
+   ]
+  },
+  "rice_paddy_patch_ripe": {
+   "pack": "nature",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 3.164,
+   "lods": [
+    {
+     "level": 0,
+     "file": "nature.glb.gz",
+     "tris": 408,
+     "verts": 1072,
+     "bytes": 237884,
+     "screen": 0.25
+    }
+   ]
+  },
+  "rice_paddy_patch_stubble": {
+   "pack": "nature",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 3.116,
+   "lods": [
+    {
+     "level": 0,
+     "file": "nature.glb.gz",
+     "tris": 408,
+     "verts": 1072,
+     "bytes": 237884,
+     "screen": 0.25
+    }
+   ]
+  },
+  "rice_paddy_patch_young": {
+   "pack": "nature",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 3.119,
+   "lods": [
+    {
+     "level": 0,
+     "file": "nature.glb.gz",
+     "tris": 408,
+     "verts": 1072,
+     "bytes": 237884,
+     "screen": 0.25
+    }
+   ]
+  },
+  "royal_tomb": {
+   "pack": "nature",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 6.22,
+   "lods": [
+    {
+     "level": 0,
+     "file": "nature.glb.gz",
+     "tris": 192,
+     "verts": 370,
+     "bytes": 237884,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/nature-l1.glb.gz",
+     "tris": 180,
+     "verts": 360,
+     "bytes": 132930,
+     "screen": 0.1
+    }
+   ]
+  },
+  "rubber_tree_row": {
+   "pack": "nature",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 9.473,
+   "lods": [
+    {
+     "level": 0,
+     "file": "nature.glb.gz",
+     "tris": 1976,
+     "verts": 3432,
+     "bytes": 237884,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/nature-l1.glb.gz",
+     "tris": 1102,
+     "verts": 1936,
+     "bytes": 132930,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/nature-l2.glb.gz",
+     "tris": 614,
+     "verts": 1051,
+     "bytes": 72622,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/nature-l3.glb.gz",
+     "tris": 4,
+     "verts": 8,
+     "bytes": 21347,
+     "screen": 0
+    }
+   ],
+   "impostor": {
+    "level": 3,
+    "file": "lod/nature-imp.webp",
+    "bytes": 20378
+   }
+  },
+  "salt_heap": {
+   "pack": "nature",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 1.607,
+   "lods": [
+    {
+     "level": 0,
+     "file": "nature.glb.gz",
+     "tris": 72,
+     "verts": 94,
+     "bytes": 237884,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/nature-l1.glb.gz",
+     "tris": 48,
+     "verts": 77,
+     "bytes": 132930,
+     "screen": 0.1
+    }
+   ]
+  },
+  "seagrass_tuft": {
+   "pack": "nature",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 0.588,
+   "lods": [
+    {
+     "level": 0,
+     "file": "nature.glb.gz",
+     "tris": 144,
+     "verts": 288,
+     "bytes": 237884,
+     "screen": 0.25
+    }
+   ]
+  },
+  "shrine_small": {
+   "pack": "nature",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 2.514,
+   "lods": [
+    {
+     "level": 0,
+     "file": "nature.glb.gz",
+     "tris": 88,
+     "verts": 186,
+     "bytes": 237884,
+     "screen": 0.25
+    }
+   ]
+  },
+  "sign_indicate": {
+   "pack": "nature",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 1.399,
+   "lods": [
+    {
+     "level": 0,
+     "file": "nature.glb.gz",
+     "tris": 92,
+     "verts": 158,
+     "bytes": 237884,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/nature-l1.glb.gz",
+     "tris": 72,
+     "verts": 120,
+     "bytes": 132930,
+     "screen": 0.1
+    }
+   ]
+  },
+  "sign_mandatory": {
+   "pack": "nature",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 1.335,
+   "lods": [
+    {
+     "level": 0,
+     "file": "nature.glb.gz",
+     "tris": 220,
+     "verts": 270,
+     "bytes": 237884,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/nature-l1.glb.gz",
+     "tris": 110,
+     "verts": 146,
+     "bytes": 132930,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/nature-l2.glb.gz",
+     "tris": 72,
+     "verts": 128,
+     "bytes": 72622,
+     "screen": 0.04
+    }
+   ]
+  },
+  "sign_noentry": {
+   "pack": "nature",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 1.335,
+   "lods": [
+    {
+     "level": 0,
+     "file": "nature.glb.gz",
+     "tris": 136,
+     "verts": 172,
+     "bytes": 237884,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/nature-l1.glb.gz",
+     "tris": 68,
+     "verts": 96,
+     "bytes": 132930,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/nature-l2.glb.gz",
+     "tris": 48,
+     "verts": 82,
+     "bytes": 72622,
+     "screen": 0.04
+    }
+   ]
+  },
+  "sign_post_plate": {
+   "pack": "nature",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 1.361,
+   "lods": [
+    {
+     "level": 0,
+     "file": "nature.glb.gz",
+     "tris": 64,
+     "verts": 120,
+     "bytes": 237884,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/nature-l1.glb.gz",
+     "tris": 48,
+     "verts": 92,
+     "bytes": 132930,
+     "screen": 0.1
+    }
+   ]
+  },
+  "sign_prohibit": {
+   "pack": "nature",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 1.335,
+   "lods": [
+    {
+     "level": 0,
+     "file": "nature.glb.gz",
+     "tris": 212,
+     "verts": 252,
+     "bytes": 237884,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/nature-l1.glb.gz",
+     "tris": 106,
+     "verts": 144,
+     "bytes": 132930,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/nature-l2.glb.gz",
+     "tris": 58,
+     "verts": 108,
+     "bytes": 72622,
+     "screen": 0.04
+    }
+   ]
+  },
+  "sign_ql": {
+   "pack": "nature",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 1.512,
+   "lods": [
+    {
+     "level": 0,
+     "file": "nature.glb.gz",
+     "tris": 80,
+     "verts": 120,
+     "bytes": 237884,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/nature-l1.glb.gz",
+     "tris": 48,
+     "verts": 86,
+     "bytes": 132930,
+     "screen": 0.1
+    }
+   ]
+  },
+  "sign_street": {
+   "pack": "nature",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 1.529,
+   "lods": [
+    {
+     "level": 0,
+     "file": "nature.glb.gz",
+     "tris": 72,
+     "verts": 116,
+     "bytes": 237884,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/nature-l1.glb.gz",
+     "tris": 48,
+     "verts": 72,
+     "bytes": 132930,
+     "screen": 0.1
+    }
+   ]
+  },
+  "sign_warn": {
+   "pack": "nature",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 1.449,
+   "lods": [
+    {
+     "level": 0,
+     "file": "nature.glb.gz",
+     "tris": 88,
+     "verts": 152,
+     "bytes": 237884,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/nature-l1.glb.gz",
+     "tris": 72,
+     "verts": 120,
+     "bytes": 132930,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/nature-l2.glb.gz",
+     "tris": 60,
+     "verts": 98,
+     "bytes": 72622,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/nature-l3.glb.gz",
+     "tris": 48,
+     "verts": 75,
+     "bytes": 21347,
+     "screen": 0
+    }
+   ]
+  },
+  "still": {
+   "pack": "nature",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 1.292,
+   "lods": [
+    {
+     "level": 0,
+     "file": "nature.glb.gz",
+     "tris": 164,
+     "verts": 180,
+     "bytes": 237884,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/nature-l1.glb.gz",
+     "tris": 82,
+     "verts": 121,
+     "bytes": 132930,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/nature-l2.glb.gz",
+     "tris": 60,
+     "verts": 108,
+     "bytes": 72622,
+     "screen": 0.04
+    }
+   ]
+  },
+  "stone_block": {
+   "pack": "nature",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 1.57,
+   "lods": [
+    {
+     "level": 0,
+     "file": "nature.glb.gz",
+     "tris": 156,
+     "verts": 120,
+     "bytes": 237884,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/nature-l1.glb.gz",
+     "tris": 78,
+     "verts": 132,
+     "bytes": 132930,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/nature-l2.glb.gz",
+     "tris": 60,
+     "verts": 114,
+     "bytes": 72622,
+     "screen": 0.04
+    }
+   ]
+  },
+  "sugarcane_clump": {
+   "pack": "nature",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 2.13,
+   "lods": [
+    {
+     "level": 0,
+     "file": "nature.glb.gz",
+     "tris": 440,
+     "verts": 858,
+     "bytes": 237884,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/nature-l1.glb.gz",
+     "tris": 396,
+     "verts": 814,
+     "bytes": 132930,
+     "screen": 0.1
+    }
+   ]
+  },
+  "tea_bush_row": {
+   "pack": "nature",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 3.374,
+   "lods": [
+    {
+     "level": 0,
+     "file": "nature.glb.gz",
+     "tris": 640,
+     "verts": 1280,
+     "bytes": 237884,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/nature-l1.glb.gz",
+     "tris": 500,
+     "verts": 1000,
+     "bytes": 132930,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/nature-l2.glb.gz",
+     "tris": 414,
+     "verts": 828,
+     "bytes": 72622,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/nature-l3.glb.gz",
+     "tris": 380,
+     "verts": 760,
+     "bytes": 21347,
+     "screen": 0
+    }
+   ]
+  },
+  "temple_hall": {
+   "pack": "nature",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 5.88,
+   "lods": [
+    {
+     "level": 0,
+     "file": "nature.glb.gz",
+     "tris": 148,
+     "verts": 340,
+     "bytes": 237884,
+     "screen": 0.25
+    }
+   ]
+  },
+  "waterfall": {
+   "pack": "nature",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 4.616,
+   "lods": [
+    {
+     "level": 0,
+     "file": "nature.glb.gz",
+     "tris": 312,
+     "verts": 484,
+     "bytes": 237884,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/nature-l1.glb.gz",
+     "tris": 168,
+     "verts": 328,
+     "bytes": 132930,
+     "screen": 0.1
+    }
+   ]
+  },
+  "workbench": {
+   "pack": "nature",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 1.239,
+   "lods": [
+    {
+     "level": 0,
+     "file": "nature.glb.gz",
+     "tris": 96,
+     "verts": 192,
+     "bytes": 237884,
+     "screen": 0.25
+    }
+   ]
+  }
+ }
+}

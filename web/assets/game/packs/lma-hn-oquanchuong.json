@@ -1,0 +1,181 @@
+{
+ "pack": {
+  "file": "lma-hn-oquanchuong.glb.gz",
+  "bytes": 20313,
+  "glb_bytes": 52292,
+  "assets": [
+   "lma_oquanchuong"
+  ]
+ },
+ "assets": {
+  "lma_oquanchuong": {
+   "pack": "lma-hn-oquanchuong",
+   "size": [
+    12.03,
+    11.56,
+    19.56
+   ],
+   "min": [
+    -6.014,
+    0.0,
+    -9.782
+   ],
+   "foot": [
+    [
+     -6.0,
+     7.9
+    ],
+    [
+     -4.9,
+     1.9
+    ],
+    [
+     -3.5,
+     -3.9
+    ],
+    [
+     -1.8,
+     -9.8
+    ],
+    [
+     6.0,
+     -7.9
+    ],
+    [
+     4.9,
+     -1.9
+    ],
+    [
+     3.5,
+     3.9
+    ],
+    [
+     1.8,
+     9.8
+    ]
+   ],
+   "verts": 2610,
+   "tris": 1516,
+   "tint": [],
+   "note": "Ô Quan Chưởng city gate: three arches, brick wings with lattice parapets, the watch pavilion over the main arch",
+   "lod": 0,
+   "landmark": {
+    "scene": "hn",
+    "key": "Ô Quan Chưởng",
+    "id": "hn:o-quan-chuong-700627452",
+    "front": 1.3352
+   },
+   "materials": {
+    "black": [
+     "#1c1b1a",
+     0.6,
+     0.0,
+     "plain"
+    ],
+    "dark_opening": [
+     "#2b2622",
+     0.95,
+     0.0,
+     "plain"
+    ],
+    "gilt": [
+     "#c99a3a",
+     0.35,
+     0.8,
+     "gilt"
+    ],
+    "oqc_brick": [
+     "#8b4a36",
+     0.95,
+     0.0,
+     "brick"
+    ],
+    "oqc_brick_foot": [
+     "#6b3a2c",
+     0.95,
+     0.0,
+     "brick"
+    ],
+    "oqc_lattice_wall": [
+     "#8a8476",
+     0.9,
+     0.0,
+     "plaster"
+    ],
+    "oqc_plaster": [
+     "#c4bfb2",
+     0.9,
+     0.0,
+     "plaster"
+    ],
+    "oqc_plaster_stain": [
+     "#9e978a",
+     0.9,
+     0.0,
+     "plaster"
+    ],
+    "oqc_roof_tile": [
+     "#6e4a3a",
+     0.8,
+     0.0,
+     "tiles"
+    ],
+    "oqc_trim": [
+     "#d8d3c6",
+     0.85,
+     0.0,
+     "trim"
+    ],
+    "stone_dark": [
+     "#6f6a60",
+     0.9,
+     0.0,
+     "stone"
+    ]
+   },
+   "night": "flood"
+  }
+ },
+ "lod": {
+  "lma_oquanchuong": {
+   "pack": "lma-hn-oquanchuong",
+   "kind": "kit",
+   "class": "landmark",
+   "radius": 11.382,
+   "lods": [
+    {
+     "level": 0,
+     "file": "lma-hn-oquanchuong.glb.gz",
+     "tris": 1516,
+     "verts": 2610,
+     "bytes": 20313,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/lma-hn-oquanchuong-l1.glb.gz",
+     "tris": 1018,
+     "verts": 2021,
+     "bytes": 16751,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/lma-hn-oquanchuong-l2.glb.gz",
+     "tris": 864,
+     "verts": 1737,
+     "bytes": 14133,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/lma-hn-oquanchuong-l3.glb.gz",
+     "tris": 348,
+     "verts": 735,
+     "bytes": 6915,
+     "screen": 0
+    }
+   ]
+  }
+ }
+}

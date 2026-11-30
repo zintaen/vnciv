@@ -1,0 +1,189 @@
+{
+ "pack": {
+  "file": "lma-hn-baotanglichsu.glb.gz",
+  "bytes": 53043,
+  "glb_bytes": 152556,
+  "assets": [
+   "lma_baotanglichsu"
+  ]
+ },
+ "assets": {
+  "lma_baotanglichsu": {
+   "pack": "lma-hn-baotanglichsu",
+   "size": [
+    81.25,
+    29.0,
+    136.3
+   ],
+   "min": [
+    -30.121,
+    0.0,
+    -56.504
+   ],
+   "foot": [
+    [
+     -30.1,
+     -60.5
+    ],
+    [
+     -23.7,
+     -79.8
+    ],
+    [
+     28.9,
+     -62.4
+    ],
+    [
+     51.1,
+     -54.6
+    ],
+    [
+     30.2,
+     35.7
+    ],
+    [
+     25.9,
+     48.8
+    ],
+    [
+     5.6,
+     55.7
+    ],
+    [
+     0.0,
+     53.8
+    ],
+    [
+     -5.6,
+     52.0
+    ],
+    [
+     -26.6,
+     29.5
+    ]
+   ],
+   "verts": 7866,
+   "tris": 4208,
+   "tint": [],
+   "note": "National Museum of History (Louis Finot): octagonal hall with three-layer roof, two-layer gallery roofs on brackets",
+   "lod": 0,
+   "landmark": {
+    "scene": "hn",
+    "key": "Q5370414",
+    "id": "hn:q5370414",
+    "front": 5.9638
+   },
+   "materials": {
+    "btls_gap_shade": [
+     "#8a7356",
+     0.9,
+     0.0,
+     "plain"
+    ],
+    "btls_plinth_stone": [
+     "#a0988a",
+     0.9,
+     0.0,
+     "stone"
+    ],
+    "btls_roof_tile": [
+     "#97503a",
+     0.75,
+     0.0,
+     "tiles"
+    ],
+    "btls_roof_tile_upper": [
+     "#7f4331",
+     0.8,
+     0.0,
+     "tiles"
+    ],
+    "btls_trim": [
+     "#f4ead2",
+     0.8,
+     0.0,
+     "trim"
+    ],
+    "btls_wall": [
+     "#e8c47e",
+     0.85,
+     0.0,
+     "plaster"
+    ],
+    "btls_window_wood": [
+     "#6a4a32",
+     0.7,
+     0.0,
+     "wood"
+    ],
+    "dark_opening": [
+     "#2b2622",
+     0.95,
+     0.0,
+     "plain"
+    ],
+    "gilt": [
+     "#c99a3a",
+     0.35,
+     0.8,
+     "gilt"
+    ],
+    "stone_light": [
+     "#d4cdbd",
+     0.85,
+     0.0,
+     "stone"
+    ],
+    "wood_dark": [
+     "#4e3322",
+     0.7,
+     0.0,
+     "wood"
+    ]
+   },
+   "night": "flood"
+  }
+ },
+ "lod": {
+  "lma_baotanglichsu": {
+   "pack": "lma-hn-baotanglichsu",
+   "kind": "kit",
+   "class": "landmark",
+   "radius": 76.548,
+   "lods": [
+    {
+     "level": 0,
+     "file": "lma-hn-baotanglichsu.glb.gz",
+     "tris": 4208,
+     "verts": 7866,
+     "bytes": 53043,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/lma-hn-baotanglichsu-l1.glb.gz",
+     "tris": 1394,
+     "verts": 2241,
+     "bytes": 19733,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/lma-hn-baotanglichsu-l2.glb.gz",
+     "tris": 598,
+     "verts": 923,
+     "bytes": 9051,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/lma-hn-baotanglichsu-l3.glb.gz",
+     "tris": 336,
+     "verts": 519,
+     "bytes": 6022,
+     "screen": 0
+    }
+   ]
+  }
+ }
+}

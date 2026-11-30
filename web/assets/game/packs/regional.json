@@ -1,0 +1,2346 @@
+{
+ "pack": {
+  "file": "regional.glb.gz",
+  "bytes": 346452,
+  "glb_bytes": 1172352,
+  "assets": [
+   "house_stilt",
+   "house_stilt_long",
+   "house_rong",
+   "house_ruong",
+   "house_phoco",
+   "house_phoco_hn",
+   "house_cap4",
+   "house_tube_new",
+   "house_mekong",
+   "house_hmong",
+   "house_stilt_muong",
+   "house_trinh_tuong",
+   "house_ba_gian",
+   "house_vuon_nambo",
+   "house_floating",
+   "choi_vit",
+   "rap_cuoi",
+   "san_phoi_lua",
+   "crop_cassava",
+   "crop_maize",
+   "crop_maize_ripe",
+   "crop_fruit_orchard",
+   "crop_fruit_orchard_red",
+   "crop_fruit_orchard_yellow",
+   "crop_dragonfruit",
+   "crop_vegetables",
+   "crop_fields_gold",
+   "crop_pepper",
+   "fx_fire_a",
+   "fx_fire_b",
+   "fx_fire_c"
+  ]
+ },
+ "assets": {
+  "choi_vit": {
+   "pack": "regional",
+   "size": [
+    3.1,
+    3.47,
+    3.4
+   ],
+   "min": [
+    -1.55,
+    -0.03,
+    -1.55
+   ],
+   "verts": 472,
+   "tris": 236,
+   "tint": [],
+   "note": "chòi canh vịt: small thatched hut 2.4 x 2 m on 4 stilts at the field edge, floor 1.2 m, short ladder",
+   "life": {
+    "cls": "building",
+    "regions": [
+     "mekong",
+     "red_river"
+    ],
+    "where": [
+     "field",
+     "wetland"
+    ],
+    "months": [
+     5,
+     6,
+     7,
+     8,
+     9,
+     10
+    ],
+    "hours": null,
+    "weather": null,
+    "group": null,
+    "share": 0.2,
+    "sticker": null
+   }
+  },
+  "crop_cassava": {
+   "pack": "regional",
+   "size": [
+    4.0,
+    1.65,
+    4.0
+   ],
+   "min": [
+    -2.0,
+    0.0,
+    -2.0
+   ],
+   "verts": 1734,
+   "tris": 1056,
+   "tint": [],
+   "note": "sắn: ~4 x 4 m patch of 9 cassava plants (woody stems, palmate leaf fans), ~1.8 m",
+   "life": {
+    "cls": "plant",
+    "regions": [
+     "highlands",
+     "south_east",
+     "central_coast"
+    ],
+    "where": [
+     "field"
+    ],
+    "months": [
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10,
+     11
+    ],
+    "hours": null,
+    "weather": null,
+    "group": null,
+    "share": 0.3,
+    "sticker": [
+     "n",
+     "cassava",
+     0
+    ]
+   }
+  },
+  "crop_dragonfruit": {
+   "pack": "regional",
+   "size": [
+    4.0,
+    2.32,
+    4.0
+   ],
+   "min": [
+    -2.0,
+    0.0,
+    -2.0
+   ],
+   "verts": 1712,
+   "tris": 1004,
+   "tint": [],
+   "note": "thanh long: 4 concrete posts 1.8 m with a crown of cactus stems and pink fruit, Bình Thuận / Long An",
+   "life": {
+    "cls": "plant",
+    "regions": [
+     "south_east",
+     "mekong"
+    ],
+    "where": [
+     "field"
+    ],
+    "months": [
+     5,
+     6,
+     7,
+     8,
+     9,
+     10
+    ],
+    "hours": null,
+    "weather": null,
+    "group": null,
+    "share": 0.3,
+    "sticker": null
+   }
+  },
+  "crop_fields_gold": {
+   "pack": "regional",
+   "size": [
+    6.0,
+    2.67,
+    5.5
+   ],
+   "min": [
+    -3.0,
+    0.0,
+    -2.6
+   ],
+   "verts": 704,
+   "tris": 288,
+   "tint": [],
+   "note": "lúa chín: four stepped terraces of ripe golden rice, ~6 x 5 m, rising away from the viewer",
+   "life": {
+    "cls": "plant",
+    "regions": [
+     "red_river",
+     "mekong",
+     "north_mountains"
+    ],
+    "where": [
+     "field"
+    ],
+    "months": [
+     5,
+     6,
+     10,
+     11
+    ],
+    "hours": null,
+    "weather": null,
+    "group": null,
+    "share": 0.3,
+    "sticker": [
+     "n",
+     "fields_gold",
+     0
+    ]
+   }
+  },
+  "crop_fruit_orchard": {
+   "pack": "regional",
+   "size": [
+    5.5,
+    2.77,
+    4.58
+   ],
+   "min": [
+    -2.5,
+    0.0,
+    -2.379
+   ],
+   "verts": 1860,
+   "tris": 1320,
+   "tint": [],
+   "note": "vườn cây ăn trái (orange variant): 6 fruit trees in two rows (mango, longan, citrus crowns) with orange fruit, 5 x 4.4 m",
+   "life": {
+    "cls": "plant",
+    "regions": [
+     "mekong",
+     "south_east"
+    ],
+    "where": [
+     "field",
+     "village"
+    ],
+    "months": [
+     4,
+     5,
+     6,
+     7,
+     8
+    ],
+    "hours": null,
+    "weather": null,
+    "group": null,
+    "share": 0.3,
+    "sticker": [
+     "n",
+     "tropical_fruit",
+     0
+    ]
+   }
+  },
+  "crop_fruit_orchard_red": {
+   "pack": "regional",
+   "size": [
+    5.65,
+    2.77,
+    4.57
+   ],
+   "min": [
+    -2.5,
+    0.0,
+    -2.374
+   ],
+   "verts": 1860,
+   "tris": 1320,
+   "tint": [],
+   "note": "vườn cây ăn trái (red variant): 6 trees in two rows (longan, mango, citrus crowns) with red fruit (lychee/mận style)",
+   "life": {
+    "cls": "plant",
+    "regions": [
+     "mekong",
+     "south_east",
+     "red_river"
+    ],
+    "where": [
+     "field",
+     "village"
+    ],
+    "months": [
+     5,
+     6,
+     7
+    ],
+    "hours": null,
+    "weather": null,
+    "group": null,
+    "share": 0.3,
+    "sticker": [
+     "n",
+     "tropical_fruit",
+     1
+    ]
+   }
+  },
+  "crop_fruit_orchard_yellow": {
+   "pack": "regional",
+   "size": [
+    5.44,
+    2.77,
+    4.58
+   ],
+   "min": [
+    -2.582,
+    0.0,
+    -2.378
+   ],
+   "verts": 1860,
+   "tris": 1320,
+   "tint": [],
+   "note": "vườn cây ăn trái (yellow variant): 6 trees in two rows (mango, citrus, longan crowns) with yellow fruit",
+   "life": {
+    "cls": "plant",
+    "regions": [
+     "mekong",
+     "south_east"
+    ],
+    "where": [
+     "field",
+     "village"
+    ],
+    "months": [
+     3,
+     4,
+     5,
+     6
+    ],
+    "hours": null,
+    "weather": null,
+    "group": null,
+    "share": 0.3,
+    "sticker": [
+     "n",
+     "tropical_fruit",
+     2
+    ]
+   }
+  },
+  "crop_maize": {
+   "pack": "regional",
+   "size": [
+    4.0,
+    1.19,
+    4.0
+   ],
+   "min": [
+    -2.0,
+    0.0,
+    -2.0
+   ],
+   "verts": 1158,
+   "tris": 588,
+   "tint": [],
+   "note": "ngô non: ~4 x 4 m patch of 9 young green maize plants ~0.9 m",
+   "life": {
+    "cls": "plant",
+    "regions": [
+     "north_mountains",
+     "highlands",
+     "central_coast"
+    ],
+    "where": [
+     "field",
+     "highland"
+    ],
+    "months": [
+     3,
+     4,
+     5,
+     6
+    ],
+    "hours": null,
+    "weather": null,
+    "group": null,
+    "share": 0.3,
+    "sticker": [
+     "n",
+     "maize",
+     0
+    ]
+   }
+  },
+  "crop_maize_ripe": {
+   "pack": "regional",
+   "size": [
+    4.07,
+    2.22,
+    4.06
+   ],
+   "min": [
+    -2.071,
+    0.0,
+    -2.028
+   ],
+   "verts": 1554,
+   "tris": 768,
+   "tint": [],
+   "note": "ngô chín: ~4 x 4 m patch of 9 tall (2.1 m) dry maize plants with cobs and tassels",
+   "life": {
+    "cls": "plant",
+    "regions": [
+     "north_mountains",
+     "highlands",
+     "central_coast"
+    ],
+    "where": [
+     "field",
+     "highland"
+    ],
+    "months": [
+     7,
+     8,
+     9,
+     10
+    ],
+    "hours": null,
+    "weather": null,
+    "group": null,
+    "share": 0.3,
+    "sticker": [
+     "n",
+     "maize",
+     1
+    ]
+   }
+  },
+  "crop_pepper": {
+   "pack": "regional",
+   "size": [
+    4.63,
+    3.82,
+    1.5
+   ],
+   "min": [
+    -2.346,
+    0.0,
+    -0.767
+   ],
+   "verts": 888,
+   "tris": 504,
+   "tint": [],
+   "note": "hồ tiêu (Piper nigrum): a row of 4 vines trained up 3.5 m posts, dense columns of glossy heart-shaped leaves, Tây Nguyên / Gia Lai",
+   "life": {
+    "cls": "plant",
+    "regions": [
+     "highlands",
+     "south_east"
+    ],
+    "where": [
+     "plantation",
+     "field",
+     "highland"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": null,
+    "share": 0.3,
+    "sticker": null
+   }
+  },
+  "crop_vegetables": {
+   "pack": "regional",
+   "size": [
+    4.2,
+    0.49,
+    3.8
+   ],
+   "min": [
+    -2.1,
+    0.0,
+    -1.9
+   ],
+   "verts": 1608,
+   "tris": 996,
+   "tint": [],
+   "note": "rau: three raised beds ~4 x 1 m with rows of leafy greens (3 shades)",
+   "life": {
+    "cls": "plant",
+    "regions": null,
+    "where": [
+     "field",
+     "village",
+     "town"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": null,
+    "share": 0.3,
+    "sticker": [
+     "n",
+     "vegetables",
+     0
+    ]
+   }
+  },
+  "fx_fire_a": {
+   "pack": "regional",
+   "size": [
+    1.95,
+    1.24,
+    1.92
+   ],
+   "min": [
+    -0.975,
+    0.0,
+    -0.93
+   ],
+   "verts": 579,
+   "tris": 320,
+   "tint": [],
+   "note": "lửa A: burning field, 4 curling flame tongues (yellow core, orange, red tips) over glowing embers and a burnt patch, ~1.5 m",
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "field",
+     "forest"
+    ],
+    "months": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     10,
+     11,
+     12
+    ],
+    "hours": null,
+    "weather": null,
+    "group": null,
+    "share": 0.3,
+    "sticker": [
+     "n",
+     "fire",
+     0
+    ]
+   }
+  },
+  "fx_fire_b": {
+   "pack": "regional",
+   "size": [
+    1.73,
+    1.73,
+    1.71
+   ],
+   "min": [
+    -0.867,
+    0.0,
+    -0.827
+   ],
+   "verts": 654,
+   "tris": 372,
+   "tint": [],
+   "note": "lửa B: forest fire, one tall column of flame ~2 m with a bent tip and 4 small tongues around, embers and char",
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "field",
+     "forest"
+    ],
+    "months": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     10,
+     11,
+     12
+    ],
+    "hours": null,
+    "weather": null,
+    "group": null,
+    "share": 0.3,
+    "sticker": [
+     "n",
+     "fire",
+     1
+    ]
+   }
+  },
+  "fx_fire_c": {
+   "pack": "regional",
+   "size": [
+    3.2,
+    0.85,
+    1.2
+   ],
+   "min": [
+    -1.6,
+    0.0,
+    -0.6
+   ],
+   "verts": 889,
+   "tris": 472,
+   "tint": [],
+   "note": "lửa C: stubble/grass fire, a low line of 7 small flickering flames ~0.9 m over a long burnt strip with embers",
+   "life": {
+    "cls": "prop",
+    "regions": null,
+    "where": [
+     "field",
+     "forest"
+    ],
+    "months": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     10,
+     11,
+     12
+    ],
+    "hours": null,
+    "weather": null,
+    "group": null,
+    "share": 0.3,
+    "sticker": [
+     "n",
+     "fire",
+     2
+    ]
+   }
+  },
+  "house_ba_gian": {
+   "pack": "regional",
+   "size": [
+    10.2,
+    4.9,
+    11.36
+   ],
+   "min": [
+    -5.1,
+    0.0,
+    -3.411
+   ],
+   "verts": 2202,
+   "tris": 1100,
+   "tint": [
+    1
+   ],
+   "note": "nhà ba gian Bắc Bộ: 3-bay brick house 9 x 5.4 m, tile roof with ribs and ridge, red-brick sân gạch yard + low wall; paint A = wall",
+   "life": {
+    "cls": "building",
+    "regions": [
+     "red_river"
+    ],
+    "where": [
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": null,
+    "share": 0.4,
+    "sticker": null,
+    "paints": [
+     [
+      "#e6d9bd",
+      "#e6d9bd"
+     ],
+     [
+      "#d8c8a0",
+      "#d8c8a0"
+     ],
+     [
+      "#c8c0b0",
+      "#c8c0b0"
+     ]
+    ]
+   }
+  },
+  "house_cap4": {
+   "pack": "regional",
+   "size": [
+    9.2,
+    5.15,
+    7.41
+   ],
+   "min": [
+    -4.6,
+    0.0,
+    -3.612
+   ],
+   "verts": 1362,
+   "tris": 684,
+   "tint": [
+    1,
+    2
+   ],
+   "note": "nhà cấp 4: single-storey brick house ~9 x 6 m, low gable roof (tôn/tile) with ridge cap, front porch, door, windows with shutters, small blank sign; paint A = wall, paint B = roof",
+   "life": {
+    "cls": "building",
+    "regions": null,
+    "where": [
+     "village",
+     "town"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": null,
+    "share": 0.5,
+    "sticker": null,
+    "paints": [
+     [
+      "#e6d9bd",
+      "#4f7a3a"
+     ],
+     [
+      "#e8c84a",
+      "#a8512f"
+     ],
+     [
+      "#d8e0e8",
+      "#2f6a9a"
+     ],
+     [
+      "#e8b8a8",
+      "#6a6a6a"
+     ]
+    ]
+   }
+  },
+  "house_floating": {
+   "pack": "regional",
+   "size": [
+    10.75,
+    3.85,
+    5.02
+   ],
+   "min": [
+    -3.5,
+    -0.1,
+    -2.509
+   ],
+   "verts": 2200,
+   "tris": 1244,
+   "tint": [
+    1
+   ],
+   "note": "nhà nổi / nhà bè (Châu Đốc, Mekong): 7 x 5 m floating house on blue drums, tôn roof with ribs, deck + rail, fish cage beside it; paint A = roof",
+   "life": {
+    "cls": "building",
+    "regions": [
+     "mekong"
+    ],
+    "where": [
+     "river",
+     "port"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": null,
+    "share": 0.15,
+    "sticker": null,
+    "paints": [
+     [
+      "#9a9a9a",
+      "#9a9a9a"
+     ],
+     [
+      "#a8512f",
+      "#a8512f"
+     ],
+     [
+      "#3a7a9a",
+      "#3a7a9a"
+     ]
+    ]
+   }
+  },
+  "house_hmong": {
+   "pack": "regional",
+   "size": [
+    12.6,
+    4.5,
+    8.71
+   ],
+   "min": [
+    -6.45,
+    0.0,
+    -3.561
+   ],
+   "verts": 2322,
+   "tris": 1160,
+   "tint": [
+    1
+   ],
+   "note": "nhà trình tường H'Mông (Hà Giang): low rammed-earth house 9 x 6 m, thick walls, small windows, yin-yang tile roof with tile ribs, stone fence; paint A = earth wall",
+   "life": {
+    "cls": "building",
+    "regions": [
+     "north_mountains"
+    ],
+    "where": [
+     "highland",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": null,
+    "share": 0.2,
+    "sticker": null,
+    "paints": [
+     [
+      "#a88a62",
+      "#a88a62"
+     ],
+     [
+      "#8a6a48",
+      "#8a6a48"
+     ]
+    ]
+   }
+  },
+  "house_mekong": {
+   "pack": "regional",
+   "size": [
+    8.6,
+    5.92,
+    9.5
+   ],
+   "min": [
+    -4.3,
+    0.0,
+    -3.0
+   ],
+   "verts": 1410,
+   "tris": 704,
+   "tint": [],
+   "note": "nhà sàn Nam Bộ ven kênh: wooden house on stilts over the canal bank, nipa-palm roof with thick eave, veranda rail, small jetty, 7 x 5 m",
+   "life": {
+    "cls": "building",
+    "regions": [
+     "mekong"
+    ],
+    "where": [
+     "river",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": null,
+    "share": 0.3,
+    "sticker": null
+   }
+  },
+  "house_phoco": {
+   "pack": "regional",
+   "size": [
+    13.25,
+    8.04,
+    10.52
+   ],
+   "min": [
+    -6.625,
+    0.0,
+    -4.909
+   ],
+   "verts": 4986,
+   "tris": 2560,
+   "tint": [
+    1
+   ],
+   "note": "Hội An phố cổ: row of three yellow joined shophouses 12.6 x 9 m, 1-2 storey, tiled roofs with tile ribs, shutters, wooden fronts, red lanterns; paint A = wall yellow",
+   "life": {
+    "cls": "building",
+    "regions": [
+     "central_coast"
+    ],
+    "where": [
+     "town",
+     "city"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": null,
+    "share": 0.15,
+    "sticker": [
+     "r",
+     "phoco",
+     0
+    ],
+    "paints": [
+     [
+      "#e2b13c",
+      "#e2b13c"
+     ],
+     [
+      "#efe4c2",
+      "#efe4c2"
+     ],
+     [
+      "#d99a2e",
+      "#d99a2e"
+     ]
+    ]
+   }
+  },
+  "house_phoco_hn": {
+   "pack": "regional",
+   "size": [
+    4.6,
+    10.25,
+    13.28
+   ],
+   "min": [
+    -2.3,
+    0.0,
+    -6.405
+   ],
+   "verts": 2032,
+   "tris": 1016,
+   "tint": [
+    1
+   ],
+   "note": "Hà Nội phố cổ nhà ống: narrow 3-storey tube house 4 x 12 m, balconies with rails, shutters, tiled roof with ribs, shop front + blank sign; paint A = wall colour (ochre/pale yellow)",
+   "life": {
+    "cls": "building",
+    "regions": [
+     "red_river"
+    ],
+    "where": [
+     "city"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": null,
+    "share": 0.2,
+    "sticker": [
+     "r",
+     "phoco",
+     1
+    ],
+    "paints": [
+     [
+      "#e2b13c",
+      "#e2b13c"
+     ],
+     [
+      "#d8c8a0",
+      "#d8c8a0"
+     ],
+     [
+      "#c8a888",
+      "#c8a888"
+     ]
+    ]
+   }
+  },
+  "house_rong": {
+   "pack": "regional",
+   "size": [
+    12.31,
+    19.87,
+    7.37
+   ],
+   "min": [
+    -6.155,
+    -0.054,
+    -2.65
+   ],
+   "verts": 1648,
+   "tris": 824,
+   "tint": [],
+   "note": "nhà rông Ba Na/Gia Rai: communal house on posts, floor 2.6 m, very tall steep 'axe-blade' thatch roof ~19 m, crossed ridge horns, high ladder, 8 x 5 m base",
+   "life": {
+    "cls": "building",
+    "regions": [
+     "highlands"
+    ],
+    "where": [
+     "village",
+     "highland"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": null,
+    "share": 0.1,
+    "sticker": [
+     "r",
+     "rong",
+     0
+    ]
+   }
+  },
+  "house_ruong": {
+   "pack": "regional",
+   "size": [
+    14.18,
+    7.69,
+    11.05
+   ],
+   "min": [
+    -7.092,
+    0.0,
+    -4.5
+   ],
+   "verts": 2164,
+   "tris": 1214,
+   "tint": [
+    1
+   ],
+   "note": "nhà rường Huế: timber house 12 x 8 m on a stone plinth, curved-ridge dark tiled roof with tile ribs, columns, porch, screen wall + pots; paint A = roof tile",
+   "life": {
+    "cls": "building",
+    "regions": [
+     "central_coast"
+    ],
+    "where": [
+     "village",
+     "town"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": null,
+    "share": 0.1,
+    "sticker": [
+     "r",
+     "ruong",
+     0
+    ],
+    "paints": [
+     [
+      "#4f4440",
+      "#4f4440"
+     ],
+     [
+      "#6a4a3a",
+      "#6a4a3a"
+     ]
+    ]
+   }
+  },
+  "house_stilt": {
+   "pack": "regional",
+   "size": [
+    11.2,
+    7.91,
+    8.6
+   ],
+   "min": [
+    -5.6,
+    -0.043,
+    -3.8
+   ],
+   "verts": 4074,
+   "tris": 2060,
+   "tint": [
+    1
+   ],
+   "note": "nhà sàn Thái/Tày: stilt house ~10 x 7 m, floor 1.9 m up, woven bamboo walls, front balcony with rail, hip thatch roof, ladder; paint A = roof",
+   "life": {
+    "cls": "building",
+    "regions": [
+     "north_mountains"
+    ],
+    "where": [
+     "village",
+     "highland"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": null,
+    "share": 0.3,
+    "sticker": [
+     "r",
+     "stilt",
+     0
+    ],
+    "paints": [
+     [
+      "#c9a65a",
+      "#c9a65a"
+     ],
+     [
+      "#a88a52",
+      "#a88a52"
+     ],
+     [
+      "#7a6a40",
+      "#7a6a40"
+     ]
+    ]
+   }
+  },
+  "house_stilt_long": {
+   "pack": "regional",
+   "size": [
+    25.2,
+    6.8,
+    9.13
+   ],
+   "min": [
+    -12.6,
+    -0.037,
+    -3.6
+   ],
+   "verts": 3642,
+   "tris": 1820,
+   "tint": [
+    1
+   ],
+   "note": "nhà dài Ê Đê: long narrow stilt house ~24 x 6 m, floor 1.6 m, woven walls, front veranda + rail, low thatch gable roof with ridge, front stair; paint A = roof",
+   "life": {
+    "cls": "building",
+    "regions": [
+     "highlands"
+    ],
+    "where": [
+     "village",
+     "highland"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": null,
+    "share": 0.3,
+    "sticker": [
+     "r",
+     "stilt",
+     1
+    ],
+    "paints": [
+     [
+      "#c9a65a",
+      "#c9a65a"
+     ],
+     [
+      "#a88a52",
+      "#a88a52"
+     ],
+     [
+      "#7a6a40",
+      "#7a6a40"
+     ]
+    ]
+   }
+  },
+  "house_stilt_muong": {
+   "pack": "regional",
+   "size": [
+    9.6,
+    6.66,
+    7.79
+   ],
+   "min": [
+    -4.8,
+    -0.041,
+    -3.216
+   ],
+   "verts": 2466,
+   "tris": 1232,
+   "tint": [
+    1
+   ],
+   "note": "nhà sàn Mường (Hòa Bình): stilt house ~9 x 6 m, floor 1.8 m, woven walls, balcony rail, steep hipped roof with ribs, front stair; paint A = roof",
+   "life": {
+    "cls": "building",
+    "regions": [
+     "north_mountains"
+    ],
+    "where": [
+     "village",
+     "highland"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": null,
+    "share": 0.3,
+    "sticker": null,
+    "paints": [
+     [
+      "#a8512f",
+      "#a8512f"
+     ],
+     [
+      "#6a6a6a",
+      "#6a6a6a"
+     ],
+     [
+      "#8a3a2a",
+      "#8a3a2a"
+     ]
+    ]
+   }
+  },
+  "house_trinh_tuong": {
+   "pack": "regional",
+   "size": [
+    10.6,
+    5.5,
+    7.7
+   ],
+   "min": [
+    -5.3,
+    0.0,
+    -3.8
+   ],
+   "verts": 690,
+   "tris": 356,
+   "tint": [
+    1
+   ],
+   "note": "nhà trình tường Hà Nhì (Y Tý, Lào Cai): rammed-earth house 9 x 6 m, thick earth walls with small windows, thick thatched hip roof; paint A = earth wall",
+   "life": {
+    "cls": "building",
+    "regions": [
+     "north_mountains"
+    ],
+    "where": [
+     "highland",
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": null,
+    "share": 0.1,
+    "sticker": null,
+    "paints": [
+     [
+      "#a88a62",
+      "#a88a62"
+     ],
+     [
+      "#8a6a48",
+      "#8a6a48"
+     ]
+    ]
+   }
+  },
+  "house_tube_new": {
+   "pack": "regional",
+   "size": [
+    4.6,
+    14.4,
+    13.0
+   ],
+   "min": [
+    -2.3,
+    0.0,
+    -6.05
+   ],
+   "verts": 2432,
+   "tris": 1228,
+   "tint": [
+    1,
+    2
+   ],
+   "note": "nhà ống mới: modern 4-storey tube house 4.5 x 12 m, balconies with rails, door + rolling shutter, windows, blank sign board, flat roof with water tank; paint A = facade, paint B = balcony/trim colour",
+   "life": {
+    "cls": "building",
+    "regions": null,
+    "where": [
+     "city",
+     "town"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": null,
+    "share": 0.4,
+    "sticker": null,
+    "paints": [
+     [
+      "#e8c84a",
+      "#2f6a9a"
+     ],
+     [
+      "#d8e0e8",
+      "#d3262a"
+     ],
+     [
+      "#e8b8a8",
+      "#4f7a3a"
+     ],
+     [
+      "#cfe0c0",
+      "#e8902a"
+     ]
+    ]
+   }
+  },
+  "house_vuon_nambo": {
+   "pack": "regional",
+   "size": [
+    15.41,
+    5.75,
+    9.23
+   ],
+   "min": [
+    -7.453,
+    0.0,
+    -5.12
+   ],
+   "verts": 2754,
+   "tris": 1424,
+   "tint": [
+    1
+   ],
+   "note": "nhà vườn Nam Bộ: wooden house 10 x 7 m with hip tile roof (ribs) and front veranda with columns, among fruit trees; paint A = roof",
+   "life": {
+    "cls": "building",
+    "regions": [
+     "mekong",
+     "south_east"
+    ],
+    "where": [
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": null,
+    "share": 0.3,
+    "sticker": null,
+    "paints": [
+     [
+      "#a8512f",
+      "#a8512f"
+     ],
+     [
+      "#6a6a6a",
+      "#6a6a6a"
+     ],
+     [
+      "#8a3a2a",
+      "#8a3a2a"
+     ]
+    ]
+   }
+  },
+  "rap_cuoi": {
+   "pack": "regional",
+   "size": [
+    9.0,
+    4.4,
+    13.4
+   ],
+   "min": [
+    -4.5,
+    0.0,
+    -7.0
+   ],
+   "verts": 1408,
+   "tris": 704,
+   "tint": [
+    1,
+    2
+   ],
+   "note": "rạp cưới: framed wedding tent 8 x 12 m, coloured fabric roof (paint A) with white valance (paint B... trim), rows of tables with chairs",
+   "life": {
+    "cls": "building",
+    "regions": null,
+    "where": [
+     "village",
+     "town"
+    ],
+    "months": [
+     1,
+     2,
+     10,
+     11,
+     12
+    ],
+    "hours": null,
+    "weather": null,
+    "group": null,
+    "share": 0.1,
+    "sticker": null,
+    "paints": [
+     [
+      "#d3262a",
+      "#f4f0e8"
+     ],
+     [
+      "#2f6a9a",
+      "#f4f0e8"
+     ],
+     [
+      "#e8902a",
+      "#f4f0e8"
+     ],
+     [
+      "#8a4a9a",
+      "#f4f0e8"
+     ]
+    ]
+   }
+  },
+  "san_phoi_lua": {
+   "pack": "regional",
+   "size": [
+    8.0,
+    1.88,
+    8.0
+   ],
+   "min": [
+    -4.0,
+    0.0,
+    -4.0
+   ],
+   "verts": 301,
+   "tris": 176,
+   "tint": [],
+   "note": "sân phơi lúa: 8 x 8 m concrete yard with golden rice raked in lines, one farmer with a rake (conical hat)",
+   "life": {
+    "cls": "building",
+    "regions": [
+     "red_river",
+     "mekong"
+    ],
+    "where": [
+     "village",
+     "field"
+    ],
+    "months": [
+     5,
+     6,
+     10,
+     11
+    ],
+    "hours": null,
+    "weather": null,
+    "group": null,
+    "share": 0.2,
+    "sticker": null
+   }
+  }
+ },
+ "lod": {
+  "choi_vit": {
+   "pack": "regional",
+   "kind": "kit",
+   "class": "building",
+   "radius": 2.497,
+   "lods": [
+    {
+     "level": 0,
+     "file": "regional.glb.gz",
+     "tris": 236,
+     "verts": 472,
+     "bytes": 346452,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/regional-l1.glb.gz",
+     "tris": 234,
+     "verts": 472,
+     "bytes": 234115,
+     "screen": 0.1
+    }
+   ]
+  },
+  "crop_cassava": {
+   "pack": "regional",
+   "kind": "kit",
+   "class": "building",
+   "radius": 2.947,
+   "lods": [
+    {
+     "level": 0,
+     "file": "regional.glb.gz",
+     "tris": 1056,
+     "verts": 1734,
+     "bytes": 346452,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/regional-l1.glb.gz",
+     "tris": 660,
+     "verts": 1418,
+     "bytes": 234115,
+     "screen": 0.1
+    }
+   ]
+  },
+  "crop_dragonfruit": {
+   "pack": "regional",
+   "kind": "kit",
+   "class": "building",
+   "radius": 3.056,
+   "lods": [
+    {
+     "level": 0,
+     "file": "regional.glb.gz",
+     "tris": 1004,
+     "verts": 1712,
+     "bytes": 346452,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/regional-l1.glb.gz",
+     "tris": 588,
+     "verts": 1258,
+     "bytes": 234115,
+     "screen": 0.1
+    }
+   ]
+  },
+  "crop_fields_gold": {
+   "pack": "regional",
+   "kind": "kit",
+   "class": "building",
+   "radius": 4.283,
+   "lods": [
+    {
+     "level": 0,
+     "file": "regional.glb.gz",
+     "tris": 288,
+     "verts": 704,
+     "bytes": 346452,
+     "screen": 0.25
+    }
+   ]
+  },
+  "crop_fruit_orchard": {
+   "pack": "regional",
+   "kind": "kit",
+   "class": "building",
+   "radius": 3.838,
+   "lods": [
+    {
+     "level": 0,
+     "file": "regional.glb.gz",
+     "tris": 1320,
+     "verts": 1860,
+     "bytes": 346452,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/regional-l1.glb.gz",
+     "tris": 888,
+     "verts": 1006,
+     "bytes": 234115,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/regional-l2.glb.gz",
+     "tris": 384,
+     "verts": 754,
+     "bytes": 123818,
+     "screen": 0.04
+    }
+   ]
+  },
+  "crop_fruit_orchard_red": {
+   "pack": "regional",
+   "kind": "kit",
+   "class": "building",
+   "radius": 3.889,
+   "lods": [
+    {
+     "level": 0,
+     "file": "regional.glb.gz",
+     "tris": 1320,
+     "verts": 1860,
+     "bytes": 346452,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/regional-l1.glb.gz",
+     "tris": 888,
+     "verts": 1050,
+     "bytes": 234115,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/regional-l2.glb.gz",
+     "tris": 384,
+     "verts": 744,
+     "bytes": 123818,
+     "screen": 0.04
+    }
+   ]
+  },
+  "crop_fruit_orchard_yellow": {
+   "pack": "regional",
+   "kind": "kit",
+   "class": "building",
+   "radius": 3.757,
+   "lods": [
+    {
+     "level": 0,
+     "file": "regional.glb.gz",
+     "tris": 1320,
+     "verts": 1860,
+     "bytes": 346452,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/regional-l1.glb.gz",
+     "tris": 888,
+     "verts": 1062,
+     "bytes": 234115,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/regional-l2.glb.gz",
+     "tris": 384,
+     "verts": 770,
+     "bytes": 123818,
+     "screen": 0.04
+    }
+   ]
+  },
+  "crop_maize": {
+   "pack": "regional",
+   "kind": "kit",
+   "class": "building",
+   "radius": 2.89,
+   "lods": [
+    {
+     "level": 0,
+     "file": "regional.glb.gz",
+     "tris": 588,
+     "verts": 1158,
+     "bytes": 346452,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/regional-l1.glb.gz",
+     "tris": 552,
+     "verts": 1122,
+     "bytes": 234115,
+     "screen": 0.1
+    }
+   ]
+  },
+  "crop_maize_ripe": {
+   "pack": "regional",
+   "kind": "kit",
+   "class": "building",
+   "radius": 3.064,
+   "lods": [
+    {
+     "level": 0,
+     "file": "regional.glb.gz",
+     "tris": 768,
+     "verts": 1554,
+     "bytes": 346452,
+     "screen": 0.25
+    }
+   ]
+  },
+  "crop_pepper": {
+   "pack": "regional",
+   "kind": "kit",
+   "class": "building",
+   "radius": 2.754,
+   "lods": [
+    {
+     "level": 0,
+     "file": "regional.glb.gz",
+     "tris": 504,
+     "verts": 888,
+     "bytes": 346452,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/regional-l1.glb.gz",
+     "tris": 272,
+     "verts": 498,
+     "bytes": 234115,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/regional-l2.glb.gz",
+     "tris": 162,
+     "verts": 278,
+     "bytes": 123818,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/regional-l3.glb.gz",
+     "tris": 4,
+     "verts": 8,
+     "bytes": 67915,
+     "screen": 0
+    }
+   ],
+   "impostor": {
+    "level": 3,
+    "file": "lod/regional-imp.webp",
+    "bytes": 9670
+   }
+  },
+  "crop_vegetables": {
+   "pack": "regional",
+   "kind": "kit",
+   "class": "building",
+   "radius": 2.843,
+   "lods": [
+    {
+     "level": 0,
+     "file": "regional.glb.gz",
+     "tris": 996,
+     "verts": 1608,
+     "bytes": 346452,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/regional-l1.glb.gz",
+     "tris": 612,
+     "verts": 1546,
+     "bytes": 234115,
+     "screen": 0.1
+    }
+   ]
+  },
+  "fx_fire_a": {
+   "pack": "regional",
+   "kind": "kit",
+   "class": "building",
+   "radius": 1.191,
+   "lods": [
+    {
+     "level": 0,
+     "file": "regional.glb.gz",
+     "tris": 320,
+     "verts": 579,
+     "bytes": 346452,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/regional-l1.glb.gz",
+     "tris": 228,
+     "verts": 487,
+     "bytes": 234115,
+     "screen": 0.1
+    }
+   ]
+  },
+  "fx_fire_b": {
+   "pack": "regional",
+   "kind": "kit",
+   "class": "building",
+   "radius": 1.252,
+   "lods": [
+    {
+     "level": 0,
+     "file": "regional.glb.gz",
+     "tris": 372,
+     "verts": 654,
+     "bytes": 346452,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/regional-l1.glb.gz",
+     "tris": 252,
+     "verts": 560,
+     "bytes": 234115,
+     "screen": 0.1
+    }
+   ]
+  },
+  "fx_fire_c": {
+   "pack": "regional",
+   "kind": "kit",
+   "class": "building",
+   "radius": 1.761,
+   "lods": [
+    {
+     "level": 0,
+     "file": "regional.glb.gz",
+     "tris": 472,
+     "verts": 889,
+     "bytes": 346452,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/regional-l1.glb.gz",
+     "tris": 324,
+     "verts": 784,
+     "bytes": 234115,
+     "screen": 0.1
+    }
+   ]
+  },
+  "house_ba_gian": {
+   "pack": "regional",
+   "kind": "kit",
+   "class": "building",
+   "radius": 7.668,
+   "lods": [
+    {
+     "level": 0,
+     "file": "regional.glb.gz",
+     "tris": 1100,
+     "verts": 2202,
+     "bytes": 346452,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/regional-l1.glb.gz",
+     "tris": 1080,
+     "verts": 2182,
+     "bytes": 234115,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/regional-l2.glb.gz",
+     "tris": 1032,
+     "verts": 2086,
+     "bytes": 123818,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/regional-l3.glb.gz",
+     "tris": 1008,
+     "verts": 2038,
+     "bytes": 67915,
+     "screen": 0
+    }
+   ]
+  },
+  "house_cap4": {
+   "pack": "regional",
+   "kind": "kit",
+   "class": "building",
+   "radius": 5.923,
+   "lods": [
+    {
+     "level": 0,
+     "file": "regional.glb.gz",
+     "tris": 684,
+     "verts": 1362,
+     "bytes": 346452,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/regional-l1.glb.gz",
+     "tris": 672,
+     "verts": 1350,
+     "bytes": 234115,
+     "screen": 0.1
+    }
+   ]
+  },
+  "house_floating": {
+   "pack": "regional",
+   "kind": "kit",
+   "class": "building",
+   "radius": 6.075,
+   "lods": [
+    {
+     "level": 0,
+     "file": "regional.glb.gz",
+     "tris": 1244,
+     "verts": 2200,
+     "bytes": 346452,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/regional-l1.glb.gz",
+     "tris": 1056,
+     "verts": 2052,
+     "bytes": 234115,
+     "screen": 0.1
+    }
+   ]
+  },
+  "house_hmong": {
+   "pack": "regional",
+   "kind": "kit",
+   "class": "building",
+   "radius": 7.983,
+   "lods": [
+    {
+     "level": 0,
+     "file": "regional.glb.gz",
+     "tris": 1160,
+     "verts": 2322,
+     "bytes": 346452,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/regional-l1.glb.gz",
+     "tris": 1008,
+     "verts": 2170,
+     "bytes": 234115,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/regional-l2.glb.gz",
+     "tris": 958,
+     "verts": 2072,
+     "bytes": 123818,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/regional-l3.glb.gz",
+     "tris": 888,
+     "verts": 1930,
+     "bytes": 67915,
+     "screen": 0
+    }
+   ]
+  },
+  "house_mekong": {
+   "pack": "regional",
+   "kind": "kit",
+   "class": "building",
+   "radius": 6.562,
+   "lods": [
+    {
+     "level": 0,
+     "file": "regional.glb.gz",
+     "tris": 704,
+     "verts": 1410,
+     "bytes": 346452,
+     "screen": 0.25
+    }
+   ]
+  },
+  "house_phoco": {
+   "pack": "regional",
+   "kind": "kit",
+   "class": "building",
+   "radius": 8.768,
+   "lods": [
+    {
+     "level": 0,
+     "file": "regional.glb.gz",
+     "tris": 2560,
+     "verts": 4986,
+     "bytes": 346452,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/regional-l1.glb.gz",
+     "tris": 2472,
+     "verts": 4850,
+     "bytes": 234115,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/regional-l2.glb.gz",
+     "tris": 2380,
+     "verts": 4764,
+     "bytes": 123818,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/regional-l3.glb.gz",
+     "tris": 1468,
+     "verts": 2940,
+     "bytes": 67915,
+     "screen": 0
+    }
+   ]
+  },
+  "house_phoco_hn": {
+   "pack": "regional",
+   "kind": "kit",
+   "class": "building",
+   "radius": 8.317,
+   "lods": [
+    {
+     "level": 0,
+     "file": "regional.glb.gz",
+     "tris": 1016,
+     "verts": 2032,
+     "bytes": 346452,
+     "screen": 0.25
+    }
+   ]
+  },
+  "house_rong": {
+   "pack": "regional",
+   "kind": "kit",
+   "class": "building",
+   "radius": 11.668,
+   "lods": [
+    {
+     "level": 0,
+     "file": "regional.glb.gz",
+     "tris": 824,
+     "verts": 1648,
+     "bytes": 346452,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/regional-l1.glb.gz",
+     "tris": 764,
+     "verts": 1528,
+     "bytes": 234115,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/regional-l2.glb.gz",
+     "tris": 608,
+     "verts": 1216,
+     "bytes": 123818,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/regional-l3.glb.gz",
+     "tris": 320,
+     "verts": 640,
+     "bytes": 67915,
+     "screen": 0
+    }
+   ]
+  },
+  "house_ruong": {
+   "pack": "regional",
+   "kind": "kit",
+   "class": "building",
+   "radius": 9.357,
+   "lods": [
+    {
+     "level": 0,
+     "file": "regional.glb.gz",
+     "tris": 1214,
+     "verts": 2164,
+     "bytes": 346452,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/regional-l1.glb.gz",
+     "tris": 1056,
+     "verts": 1982,
+     "bytes": 234115,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/regional-l2.glb.gz",
+     "tris": 1008,
+     "verts": 1886,
+     "bytes": 123818,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/regional-l3.glb.gz",
+     "tris": 828,
+     "verts": 1578,
+     "bytes": 67915,
+     "screen": 0
+    }
+   ]
+  },
+  "house_stilt": {
+   "pack": "regional",
+   "kind": "kit",
+   "class": "building",
+   "radius": 7.038,
+   "lods": [
+    {
+     "level": 0,
+     "file": "regional.glb.gz",
+     "tris": 2060,
+     "verts": 4074,
+     "bytes": 346452,
+     "screen": 0.25
+    }
+   ]
+  },
+  "house_stilt_long": {
+   "pack": "regional",
+   "kind": "kit",
+   "class": "building",
+   "radius": 13.308,
+   "lods": [
+    {
+     "level": 0,
+     "file": "regional.glb.gz",
+     "tris": 1820,
+     "verts": 3642,
+     "bytes": 346452,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/regional-l1.glb.gz",
+     "tris": 1676,
+     "verts": 3354,
+     "bytes": 234115,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/regional-l2.glb.gz",
+     "tris": 1148,
+     "verts": 2298,
+     "bytes": 123818,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/regional-l3.glb.gz",
+     "tris": 128,
+     "verts": 258,
+     "bytes": 67915,
+     "screen": 0
+    }
+   ]
+  },
+  "house_stilt_muong": {
+   "pack": "regional",
+   "kind": "kit",
+   "class": "building",
+   "radius": 6.203,
+   "lods": [
+    {
+     "level": 0,
+     "file": "regional.glb.gz",
+     "tris": 1232,
+     "verts": 2466,
+     "bytes": 346452,
+     "screen": 0.25
+    }
+   ]
+  },
+  "house_trinh_tuong": {
+   "pack": "regional",
+   "kind": "kit",
+   "class": "building",
+   "radius": 6.523,
+   "lods": [
+    {
+     "level": 0,
+     "file": "regional.glb.gz",
+     "tris": 356,
+     "verts": 690,
+     "bytes": 346452,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/regional-l1.glb.gz",
+     "tris": 336,
+     "verts": 670,
+     "bytes": 234115,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/regional-l2.glb.gz",
+     "tris": 224,
+     "verts": 450,
+     "bytes": 123818,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/regional-l3.glb.gz",
+     "tris": 188,
+     "verts": 378,
+     "bytes": 67915,
+     "screen": 0
+    }
+   ]
+  },
+  "house_tube_new": {
+   "pack": "regional",
+   "kind": "kit",
+   "class": "building",
+   "radius": 9.925,
+   "lods": [
+    {
+     "level": 0,
+     "file": "regional.glb.gz",
+     "tris": 1228,
+     "verts": 2432,
+     "bytes": 346452,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/regional-l1.glb.gz",
+     "tris": 1212,
+     "verts": 2416,
+     "bytes": 234115,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/regional-l2.glb.gz",
+     "tris": 636,
+     "verts": 1264,
+     "bytes": 123818,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/regional-l3.glb.gz",
+     "tris": 540,
+     "verts": 1080,
+     "bytes": 67915,
+     "screen": 0
+    }
+   ]
+  },
+  "house_vuon_nambo": {
+   "pack": "regional",
+   "kind": "kit",
+   "class": "building",
+   "radius": 8.739,
+   "lods": [
+    {
+     "level": 0,
+     "file": "regional.glb.gz",
+     "tris": 1424,
+     "verts": 2754,
+     "bytes": 346452,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/regional-l1.glb.gz",
+     "tris": 1332,
+     "verts": 2622,
+     "bytes": 234115,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/regional-l2.glb.gz",
+     "tris": 984,
+     "verts": 1862,
+     "bytes": 123818,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/regional-l3.glb.gz",
+     "tris": 816,
+     "verts": 1510,
+     "bytes": 67915,
+     "screen": 0
+    }
+   ]
+  },
+  "rap_cuoi": {
+   "pack": "regional",
+   "kind": "kit",
+   "class": "building",
+   "radius": 8.066,
+   "lods": [
+    {
+     "level": 0,
+     "file": "regional.glb.gz",
+     "tris": 704,
+     "verts": 1408,
+     "bytes": 346452,
+     "screen": 0.25
+    }
+   ]
+  },
+  "san_phoi_lua": {
+   "pack": "regional",
+   "kind": "kit",
+   "class": "building",
+   "radius": 5.734,
+   "lods": [
+    {
+     "level": 0,
+     "file": "regional.glb.gz",
+     "tris": 176,
+     "verts": 301,
+     "bytes": 346452,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/regional-l1.glb.gz",
+     "tris": 156,
+     "verts": 267,
+     "bytes": 234115,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/regional-l2.glb.gz",
+     "tris": 132,
+     "verts": 225,
+     "bytes": 123818,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/regional-l3.glb.gz",
+     "tris": 108,
+     "verts": 216,
+     "bytes": 67915,
+     "screen": 0
+    }
+   ]
+  }
+ }
+}

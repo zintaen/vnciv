@@ -1,0 +1,315 @@
+{
+ "pack": {
+  "file": "culture-street.glb.gz",
+  "bytes": 200937,
+  "glb_bytes": 521716,
+  "assets": [
+   "pho_stall",
+   "non_la",
+   "ganh_hang_rong",
+   "market_stall",
+   "tra_da"
+  ]
+ },
+ "assets": {
+  "ganh_hang_rong": {
+   "pack": "culture-street",
+   "size": [
+    0.77,
+    1.33,
+    2.32
+   ],
+   "min": [
+    -0.384,
+    0.02,
+    -1.17
+   ],
+   "verts": 2726,
+   "tris": 2792,
+   "tint": [],
+   "note": "gánh hàng rong: a 1.6 m bamboo carrying pole (đòn gánh) with a quang of four cords at each end holding a round basket of fruit (front) and a flat tray on a basket (back); the pole at shoulder height 1.3 m, origin under its middle (a carrier stands there, pole along z)",
+   "pbr": true
+  },
+  "market_stall": {
+   "pack": "culture-street",
+   "size": [
+    2.5,
+    2.42,
+    2.04
+   ],
+   "min": [
+    -1.25,
+    0.0,
+    -0.9
+   ],
+   "verts": 6005,
+   "tris": 6422,
+   "tint": [
+    1
+   ],
+   "note": "sạp chợ: a 2 x 1.2 m wooden stall table on posts under a tarpaulin canopy on bamboo poles, with round trays and baskets of fruit and vegetables, a dial scale and a hanging bunch of bananas; paint A = the tarpaulin",
+   "pbr": true
+  },
+  "non_la": {
+   "pack": "culture-street",
+   "size": [
+    0.45,
+    0.34,
+    0.45
+   ],
+   "min": [
+    -0.226,
+    -0.138,
+    -0.226
+   ],
+   "verts": 1216,
+   "tris": 1276,
+   "tint": [],
+   "note": "nón lá: a conical hat of dried palm leaf over 16 bamboo rings, 0.44 m across, with a red ribbon strap (carried, hung on a stall or worn; origin at the rim centre)",
+   "pbr": true
+  },
+  "pho_stall": {
+   "pack": "culture-street",
+   "size": [
+    2.93,
+    1.46,
+    2.16
+   ],
+   "min": [
+    -1.481,
+    -0.003,
+    -1.06
+   ],
+   "verts": 7272,
+   "tris": 6562,
+   "tint": [
+    1,
+    2
+   ],
+   "note": "quán phở vỉa hè: a stainless steel cart-cabinet with a glass case (noodles, herbs, sliced beef), a big broth pot on a gas ring, a ladle, stacked bowls, two low tables and eight low stools; paint A = tables, paint B = stools",
+   "pbr": true
+  },
+  "tra_da": {
+   "pack": "culture-street",
+   "size": [
+    1.11,
+    0.76,
+    1.34
+   ],
+   "min": [
+    -0.487,
+    -0.003,
+    -0.68
+   ],
+   "verts": 2695,
+   "tris": 2278,
+   "tint": [
+    1
+   ],
+   "note": "góc trà đá vỉa hè: a low wooden bench-table with a big insulated tea jug, glasses of iced tea, a plate of roasted peanuts and a jar of sweets, a bamboo water pipe, and four low stools; paint A = stools",
+   "pbr": true
+  }
+ },
+ "lod": {
+  "ganh_hang_rong": {
+   "pack": "culture-street",
+   "kind": "kit",
+   "class": "building",
+   "radius": 1.237,
+   "lods": [
+    {
+     "level": 0,
+     "file": "culture-street.glb.gz",
+     "tris": 2792,
+     "verts": 2726,
+     "bytes": 200937,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/culture-street-l1.glb.gz",
+     "tris": 1396,
+     "verts": 1962,
+     "bytes": 148772,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/culture-street-l2.glb.gz",
+     "tris": 558,
+     "verts": 1030,
+     "bytes": 76979,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/culture-street-l3.glb.gz",
+     "tris": 384,
+     "verts": 662,
+     "bytes": 46382,
+     "screen": 0
+    }
+   ]
+  },
+  "market_stall": {
+   "pack": "culture-street",
+   "kind": "kit",
+   "class": "building",
+   "radius": 2.016,
+   "lods": [
+    {
+     "level": 0,
+     "file": "culture-street.glb.gz",
+     "tris": 6422,
+     "verts": 6005,
+     "bytes": 200937,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/culture-street-l1.glb.gz",
+     "tris": 3210,
+     "verts": 4690,
+     "bytes": 148772,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/culture-street-l2.glb.gz",
+     "tris": 1284,
+     "verts": 1871,
+     "bytes": 76979,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/culture-street-l3.glb.gz",
+     "tris": 648,
+     "verts": 1168,
+     "bytes": 46382,
+     "screen": 0
+    }
+   ]
+  },
+  "non_la": {
+   "pack": "culture-street",
+   "kind": "kit",
+   "class": "building",
+   "radius": 0.229,
+   "lods": [
+    {
+     "level": 0,
+     "file": "culture-street.glb.gz",
+     "tris": 1276,
+     "verts": 1216,
+     "bytes": 200937,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/culture-street-l1.glb.gz",
+     "tris": 638,
+     "verts": 723,
+     "bytes": 148772,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/culture-street-l2.glb.gz",
+     "tris": 254,
+     "verts": 303,
+     "bytes": 76979,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/culture-street-l3.glb.gz",
+     "tris": 76,
+     "verts": 130,
+     "bytes": 46382,
+     "screen": 0
+    }
+   ]
+  },
+  "pho_stall": {
+   "pack": "culture-street",
+   "kind": "kit",
+   "class": "building",
+   "radius": 1.767,
+   "lods": [
+    {
+     "level": 0,
+     "file": "culture-street.glb.gz",
+     "tris": 6562,
+     "verts": 7272,
+     "bytes": 200937,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/culture-street-l1.glb.gz",
+     "tris": 3280,
+     "verts": 4343,
+     "bytes": 148772,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/culture-street-l2.glb.gz",
+     "tris": 1620,
+     "verts": 2667,
+     "bytes": 76979,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/culture-street-l3.glb.gz",
+     "tris": 768,
+     "verts": 1342,
+     "bytes": 46382,
+     "screen": 0
+    }
+   ]
+  },
+  "tra_da": {
+   "pack": "culture-street",
+   "kind": "kit",
+   "class": "building",
+   "radius": 0.842,
+   "lods": [
+    {
+     "level": 0,
+     "file": "culture-street.glb.gz",
+     "tris": 2278,
+     "verts": 2695,
+     "bytes": 200937,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/culture-street-l1.glb.gz",
+     "tris": 1138,
+     "verts": 1564,
+     "bytes": 148772,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/culture-street-l2.glb.gz",
+     "tris": 576,
+     "verts": 1036,
+     "bytes": 76979,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/culture-street-l3.glb.gz",
+     "tris": 444,
+     "verts": 808,
+     "bytes": 46382,
+     "screen": 0
+    }
+   ]
+  }
+ }
+}

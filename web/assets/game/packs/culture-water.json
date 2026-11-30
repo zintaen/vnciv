@@ -1,0 +1,140 @@
+{
+ "pack": {
+  "file": "culture-water.glb.gz",
+  "bytes": 59480,
+  "glb_bytes": 168492,
+  "assets": [
+   "boat_junk",
+   "ben_nuoc"
+  ]
+ },
+ "assets": {
+  "ben_nuoc": {
+   "pack": "culture-water",
+   "size": [
+    2.0,
+    2.45,
+    4.31
+   ],
+   "min": [
+    -1.0,
+    -2.4,
+    0.0
+   ],
+   "verts": 600,
+   "tris": 516,
+   "tint": [],
+   "note": "bến nước: a village landing: six stone steps (0.18 m rise, 0.35 m tread) down 1.1 m from the bank to a 1.6 x 1.2 m plank platform on bamboo piles at the water line, a mooring post; origin at the top step on the bank, steps going down toward +z (the water)",
+   "pbr": true
+  },
+  "boat_junk": {
+   "pack": "culture-water",
+   "size": [
+    5.94,
+    23.2,
+    33.23
+   ],
+   "min": [
+    -2.969,
+    -0.6,
+    -15.325
+   ],
+   "verts": 6220,
+   "tris": 4312,
+   "tint": [],
+   "note": "tàu du lịch Hạ Long: a 30 m wooden cruise junk, varnished planked hull with a raised stern, three decks with cabin windows and a sundeck rail, three masts with brown battened sails",
+   "pbr": true,
+   "life": {
+    "cls": "boat",
+    "regions": [
+     "red_river"
+    ],
+    "where": [
+     "sea",
+     "coast"
+    ],
+    "months": null,
+    "hours": [
+     [
+      7,
+      19,
+      1
+     ]
+    ],
+    "weather": null,
+    "group": [
+     1,
+     5
+    ],
+    "share": null,
+    "sticker": null
+   }
+  }
+ },
+ "lod": {
+  "ben_nuoc": {
+   "pack": "culture-water",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 2.671,
+   "lods": [
+    {
+     "level": 0,
+     "file": "culture-water.glb.gz",
+     "tris": 516,
+     "verts": 600,
+     "bytes": 59480,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/culture-water-l1.glb.gz",
+     "tris": 264,
+     "verts": 511,
+     "bytes": 40151,
+     "screen": 0.1
+    }
+   ]
+  },
+  "boat_junk": {
+   "pack": "culture-water",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 19.86,
+   "lods": [
+    {
+     "level": 0,
+     "file": "culture-water.glb.gz",
+     "tris": 4312,
+     "verts": 6220,
+     "bytes": 59480,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/culture-water-l1.glb.gz",
+     "tris": 2156,
+     "verts": 4122,
+     "bytes": 40151,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/culture-water-l2.glb.gz",
+     "tris": 862,
+     "verts": 1357,
+     "bytes": 15646,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/culture-water-l3.glb.gz",
+     "tris": 564,
+     "verts": 955,
+     "bytes": 11365,
+     "screen": 0
+    }
+   ]
+  }
+ }
+}

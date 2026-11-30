@@ -1,0 +1,247 @@
+{
+ "pack": {
+  "file": "lma-dn-caurong.glb.gz",
+  "bytes": 184370,
+  "glb_bytes": 488784,
+  "assets": [
+   "lma_caurong"
+  ]
+ },
+ "assets": {
+  "lma_caurong": {
+   "pack": "lma-dn-caurong",
+   "size": [
+    695.89,
+    57.3,
+    61.73
+   ],
+   "min": [
+    -380.269,
+    -6.0,
+    -29.799
+   ],
+   "foot": [
+    [
+     -380.3,
+     5.5
+    ],
+    [
+     -380.3,
+     5.2
+    ],
+    [
+     -379.0,
+     -31.7
+    ],
+    [
+     -379.0,
+     -31.8
+    ],
+    [
+     -379.0,
+     -31.9
+    ],
+    [
+     -363.5,
+     -31.4
+    ],
+    [
+     -355.8,
+     -31.1
+    ],
+    [
+     -294.1,
+     -29.0
+    ],
+    [
+     300.2,
+     -8.2
+    ],
+    [
+     315.6,
+     -7.7
+    ],
+    [
+     315.6,
+     -7.4
+    ],
+    [
+     314.3,
+     29.6
+    ],
+    [
+     314.3,
+     29.7
+    ],
+    [
+     314.3,
+     29.8
+    ],
+    [
+     260.3,
+     27.9
+    ],
+    [
+     -295.4,
+     8.5
+    ],
+    [
+     -341.7,
+     6.9
+    ]
+   ],
+   "verts": 22151,
+   "tris": 22154,
+   "tint": [],
+   "note": "Dragon Bridge: golden dragon arches 128+200+128 m over the 37.5 m deck, head to the sea",
+   "lod": 0,
+   "landmark": {
+    "scene": "dn",
+    "key": "Q5305270",
+    "id": "dn:q5305270",
+    "front": 1.5359,
+    "deck": {
+     "cx": -74.8,
+     "cy": -2.55,
+     "bearing": 1.53589,
+     "half_w": 18.75,
+     "prof": [
+      [
+       -305.0,
+       0.0
+      ],
+      [
+       -175.0,
+       7.5
+      ],
+      [
+       175.0,
+       7.5
+      ],
+      [
+       390.0,
+       0.0
+      ]
+     ]
+    }
+   },
+   "materials": {
+    "black": [
+     "#1c1b1a",
+     0.6,
+     0.0,
+     "plain"
+    ],
+    "caurong_belly": [
+     "#a5650c",
+     0.55,
+     0.0,
+     "lacquer"
+    ],
+    "caurong_deck": [
+     "#55585a",
+     0.9,
+     0.0,
+     "paving"
+    ],
+    "caurong_fin": [
+     "#b8760e",
+     0.5,
+     0.0,
+     "lacquer"
+    ],
+    "caurong_gold": [
+     "#d8981a",
+     0.45,
+     0.0,
+     "lacquer"
+    ],
+    "caurong_walk": [
+     "#b7aa95",
+     0.85,
+     0.0,
+     "plain"
+    ],
+    "concrete": [
+     "#bcb8ae",
+     0.9,
+     0.0,
+     "stone"
+    ],
+    "iron_dark": [
+     "#2e3236",
+     0.5,
+     0.8,
+     "metal"
+    ],
+    "iron_grey": [
+     "#5d646a",
+     0.5,
+     0.8,
+     "metal"
+    ],
+    "lacquer_red": [
+     "#a3221c",
+     0.4,
+     0.0,
+     "lacquer"
+    ],
+    "steel": [
+     "#9aa2a8",
+     0.35,
+     0.9,
+     "metal"
+    ],
+    "white": [
+     "#f7f7f2",
+     0.6,
+     0.0,
+     "plain"
+    ]
+   },
+   "night": "flood"
+  }
+ },
+ "lod": {
+  "lma_caurong": {
+   "pack": "lma-dn-caurong",
+   "kind": "kit",
+   "class": "landmark",
+   "radius": 348.885,
+   "lods": [
+    {
+     "level": 0,
+     "file": "lma-dn-caurong.glb.gz",
+     "tris": 22154,
+     "verts": 22151,
+     "bytes": 184370,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/lma-dn-caurong-l1.glb.gz",
+     "tris": 11076,
+     "verts": 8573,
+     "bytes": 90560,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/lma-dn-caurong-l2.glb.gz",
+     "tris": 4430,
+     "verts": 3354,
+     "bytes": 44162,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/lma-dn-caurong-l3.glb.gz",
+     "tris": 1328,
+     "verts": 1623,
+     "bytes": 16292,
+     "screen": 0
+    }
+   ]
+  }
+ }
+}

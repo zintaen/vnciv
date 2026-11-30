@@ -1,0 +1,227 @@
+{
+ "pack": {
+  "file": "lma-hcm-bitexco.glb.gz",
+  "bytes": 45645,
+  "glb_bytes": 153984,
+  "assets": [
+   "lma_bitexco"
+  ]
+ },
+ "assets": {
+  "lma_bitexco": {
+   "pack": "lma-hcm-bitexco",
+   "size": [
+    77.0,
+    269.0,
+    85.96
+   ],
+   "min": [
+    -35.5,
+    0.0,
+    -40.316
+   ],
+   "foot": [
+    [
+     -35.5,
+     3.6
+    ],
+    [
+     -35.4,
+     -1.3
+    ],
+    [
+     -35.0,
+     -3.8
+    ],
+    [
+     -33.5,
+     -10.4
+    ],
+    [
+     -31.6,
+     -15.6
+    ],
+    [
+     -28.0,
+     -23.1
+    ],
+    [
+     -27.8,
+     -23.4
+    ],
+    [
+     -25.3,
+     -27.1
+    ],
+    [
+     -21.9,
+     -30.6
+    ],
+    [
+     -19.0,
+     -33.1
+    ],
+    [
+     -7.5,
+     -42.4
+    ],
+    [
+     -5.3,
+     -44.2
+    ],
+    [
+     -2.6,
+     -45.3
+    ],
+    [
+     0.2,
+     -45.6
+    ],
+    [
+     3.1,
+     -45.3
+    ],
+    [
+     5.7,
+     -44.2
+    ],
+    [
+     8.0,
+     -42.4
+    ],
+    [
+     39.6,
+     -6.4
+    ],
+    [
+     40.8,
+     -3.8
+    ],
+    [
+     41.5,
+     -1.0
+    ],
+    [
+     41.2,
+     2.6
+    ],
+    [
+     40.8,
+     5.7
+    ],
+    [
+     40.5,
+     8.0
+    ],
+    [
+     3.9,
+     40.3
+    ],
+    [
+     -1.2,
+     38.2
+    ],
+    [
+     -9.5,
+     34.5
+    ],
+    [
+     -32.1,
+     14.1
+    ],
+    [
+     -33.7,
+     12.4
+    ],
+    [
+     -34.8,
+     10.8
+    ],
+    [
+     -35.3,
+     8.2
+    ]
+   ],
+   "verts": 7165,
+   "tris": 6320,
+   "tint": [],
+   "note": "Bitexco Financial Tower (massing): podium, glass lotus-bud tower with sloping crown and helipad",
+   "lod": 0,
+   "landmark": {
+    "scene": "hcm",
+    "key": "Q638512",
+    "id": "hcm:q638512",
+    "front": 0.0
+   },
+   "materials": {
+    "bx_band": [
+     "#c3c8c9",
+     0.4,
+     0.6,
+     "trim"
+    ],
+    "bx_glass": [
+     "#4d6f86",
+     0.12,
+     0.3,
+     "glass"
+    ],
+    "concrete": [
+     "#bcb8ae",
+     0.9,
+     0.0,
+     "stone"
+    ],
+    "white": [
+     "#f7f7f2",
+     0.6,
+     0.0,
+     "plain"
+    ]
+   },
+   "night": "flood"
+  }
+ },
+ "lod": {
+  "lma_bitexco": {
+   "pack": "lma-hcm-bitexco",
+   "kind": "kit",
+   "class": "landmark",
+   "radius": 141.063,
+   "lods": [
+    {
+     "level": 0,
+     "file": "lma-hcm-bitexco.glb.gz",
+     "tris": 6320,
+     "verts": 7165,
+     "bytes": 45645,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/lma-hcm-bitexco-l1.glb.gz",
+     "tris": 3158,
+     "verts": 4364,
+     "bytes": 27815,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/lma-hcm-bitexco-l2.glb.gz",
+     "tris": 1263,
+     "verts": 1967,
+     "bytes": 13701,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/lma-hcm-bitexco-l3.glb.gz",
+     "tris": 971,
+     "verts": 1575,
+     "bytes": 10918,
+     "screen": 0
+    }
+   ]
+  }
+ }
+}

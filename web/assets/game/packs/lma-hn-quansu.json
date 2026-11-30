@@ -1,0 +1,267 @@
+{
+ "pack": {
+  "file": "lma-hn-quansu.glb.gz",
+  "bytes": 54324,
+  "glb_bytes": 131572,
+  "assets": [
+   "lma_quansu"
+  ]
+ },
+ "assets": {
+  "lma_quansu": {
+   "pack": "lma-hn-quansu",
+   "size": [
+    79.28,
+    17.0,
+    74.9
+   ],
+   "min": [
+    -39.608,
+    0.0,
+    -37.278
+   ],
+   "foot": [
+    [
+     -39.6,
+     -14.4
+    ],
+    [
+     -1.9,
+     -29.5
+    ],
+    [
+     22.3,
+     -37.6
+    ],
+    [
+     31.0,
+     -11.7
+    ],
+    [
+     39.7,
+     14.2
+    ],
+    [
+     15.0,
+     24.4
+    ],
+    [
+     2.2,
+     28.7
+    ],
+    [
+     -23.5,
+     37.3
+    ],
+    [
+     -30.3,
+     23.0
+    ],
+    [
+     -32.6,
+     17.3
+    ],
+    [
+     -33.1,
+     15.8
+    ],
+    [
+     -35.6,
+     8.2
+    ],
+    [
+     -37.2,
+     2.3
+    ]
+   ],
+   "verts": 6454,
+   "tris": 4464,
+   "tint": [],
+   "note": "Quán Sứ pagoda: tam quan gate with the bell storey's round window, paved yard with bronze urns, square main hall on a stepped platform with a yellow-pillared gallery and two-tier curved roof",
+   "lod": 0,
+   "landmark": {
+    "scene": "hn",
+    "key": "Q7273080",
+    "id": "hn:q7273080",
+    "front": 5.0353
+   },
+   "materials": {
+    "bark": [
+     "#5c4430",
+     0.95,
+     0.0,
+     "wood"
+    ],
+    "dark_opening": [
+     "#2b2622",
+     0.95,
+     0.0,
+     "plain"
+    ],
+    "gilt": [
+     "#c99a3a",
+     0.35,
+     0.8,
+     "gilt"
+    ],
+    "lacquer_red": [
+     "#a3221c",
+     0.4,
+     0.0,
+     "lacquer"
+    ],
+    "leaf": [
+     "#4f8a3c",
+     0.9,
+     0.0,
+     "plain"
+    ],
+    "leaf_dark": [
+     "#3c6e33",
+     0.9,
+     0.0,
+     "plain"
+    ],
+    "quansu_board": [
+     "#6a1f18",
+     0.5,
+     0.0,
+     "plain"
+    ],
+    "quansu_bronze": [
+     "#3e3a33",
+     0.5,
+     0.7,
+     "metal"
+    ],
+    "quansu_door": [
+     "#5a2c1c",
+     0.55,
+     0.0,
+     "wood"
+    ],
+    "quansu_door_bars": [
+     "#7a4a2a",
+     0.55,
+     0.0,
+     "wood"
+    ],
+    "quansu_letter": [
+     "#a82a22",
+     0.6,
+     0.0,
+     "plain"
+    ],
+    "quansu_planter_stone": [
+     "#9b968b",
+     0.85,
+     0.0,
+     "stone"
+    ],
+    "quansu_plinth_stone": [
+     "#8b877e",
+     0.9,
+     0.0,
+     "stone"
+    ],
+    "quansu_ridge_tile": [
+     "#6b3323",
+     0.75,
+     0.0,
+     "tiles"
+    ],
+    "quansu_roof_tile": [
+     "#9c4a2d",
+     0.7,
+     0.0,
+     "tiles"
+    ],
+    "quansu_roof_tile_old": [
+     "#844029",
+     0.75,
+     0.0,
+     "tiles"
+    ],
+    "quansu_stain": [
+     "#b48c38",
+     0.9,
+     0.0,
+     "plaster"
+    ],
+    "quansu_step_stone": [
+     "#8f8c86",
+     0.85,
+     0.0,
+     "paving"
+    ],
+    "quansu_trim_stucco": [
+     "#f1ece0",
+     0.8,
+     0.0,
+     "trim"
+    ],
+    "quansu_yard_paving": [
+     "#a7a399",
+     0.85,
+     0.0,
+     "paving"
+    ],
+    "quansu_yellow": [
+     "#e2b443",
+     0.85,
+     0.0,
+     "plaster"
+    ],
+    "wood_dark": [
+     "#4e3322",
+     0.7,
+     0.0,
+     "wood"
+    ]
+   },
+   "night": "flood"
+  }
+ },
+ "lod": {
+  "lma_quansu": {
+   "pack": "lma-hn-quansu",
+   "kind": "kit",
+   "class": "landmark",
+   "radius": 44.259,
+   "lods": [
+    {
+     "level": 0,
+     "file": "lma-hn-quansu.glb.gz",
+     "tris": 4464,
+     "verts": 6454,
+     "bytes": 54324,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/lma-hn-quansu-l1.glb.gz",
+     "tris": 2232,
+     "verts": 3473,
+     "bytes": 30662,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/lma-hn-quansu-l2.glb.gz",
+     "tris": 892,
+     "verts": 1522,
+     "bytes": 14972,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/lma-hn-quansu-l3.glb.gz",
+     "tris": 432,
+     "verts": 777,
+     "bytes": 8227,
+     "screen": 0
+    }
+   ]
+  }
+ }
+}

@@ -1,0 +1,159 @@
+{
+ "pack": {
+  "file": "lma-hcm-baotang_mythuat.glb.gz",
+  "bytes": 71519,
+  "glb_bytes": 219956,
+  "assets": [
+   "lma_baotang_mythuat"
+  ]
+ },
+ "assets": {
+  "lma_baotang_mythuat": {
+   "pack": "lma-hcm-baotang_mythuat",
+   "size": [
+    100.4,
+    16.4,
+    113.99
+   ],
+   "min": [
+    -64.108,
+    0.0,
+    -54.089
+   ],
+   "foot": [
+    [
+     -64.1,
+     11.6
+    ],
+    [
+     -53.1,
+     -0.1
+    ],
+    [
+     12.0,
+     -59.9
+    ],
+    [
+     15.1,
+     -59.7
+    ],
+    [
+     29.8,
+     -46.1
+    ],
+    [
+     35.9,
+     -39.5
+    ],
+    [
+     36.3,
+     -19.1
+    ],
+    [
+     29.9,
+     -6.3
+    ],
+    [
+     13.2,
+     21.7
+    ],
+    [
+     -6.8,
+     54.1
+    ],
+    [
+     -26.3,
+     42.7
+    ],
+    [
+     -35.4,
+     37.1
+    ],
+    [
+     -48.3,
+     28.4
+    ]
+   ],
+   "verts": 10944,
+   "tris": 7232,
+   "tint": [],
+   "note": "Fine Arts Museum: yellow colonial mansions with white trim and red tiled roofs, from the OSM parts",
+   "lod": 0,
+   "landmark": {
+    "scene": "hcm",
+    "key": "Q2756351",
+    "id": "hcm:q2756351",
+    "front": 5.5728
+   },
+   "materials": {
+    "glass_dark": [
+     "#1a2a36",
+     0.1,
+     0.0,
+     "glass"
+    ],
+    "mt_trim": [
+     "#f5efdd",
+     0.75,
+     0.0,
+     "trim"
+    ],
+    "mt_wall": [
+     "#e9c766",
+     0.85,
+     0.0,
+     "plaster"
+    ],
+    "tile_red": [
+     "#a54a2c",
+     0.7,
+     0.0,
+     "tiles"
+    ]
+   },
+   "night": "flood"
+  }
+ },
+ "lod": {
+  "lma_baotang_mythuat": {
+   "pack": "lma-hcm-baotang_mythuat",
+   "kind": "kit",
+   "class": "landmark",
+   "radius": 64.031,
+   "lods": [
+    {
+     "level": 0,
+     "file": "lma-hcm-baotang_mythuat.glb.gz",
+     "tris": 7232,
+     "verts": 10944,
+     "bytes": 71519,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/lma-hcm-baotang_mythuat-l1.glb.gz",
+     "tris": 2744,
+     "verts": 3808,
+     "bytes": 29281,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/lma-hcm-baotang_mythuat-l2.glb.gz",
+     "tris": 944,
+     "verts": 1408,
+     "bytes": 12055,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/lma-hcm-baotang_mythuat-l3.glb.gz",
+     "tris": 432,
+     "verts": 640,
+     "bytes": 7564,
+     "screen": 0
+    }
+   ]
+  }
+ }
+}

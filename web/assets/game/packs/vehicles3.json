@@ -1,0 +1,1371 @@
+{
+ "pack": {
+  "file": "vehicles3.glb.gz",
+  "bytes": 213653,
+  "glb_bytes": 476424,
+  "assets": [
+   "veh_scooter_big",
+   "veh_scooter_lead",
+   "veh_underbone_old",
+   "veh_moto_family",
+   "veh_moto_boxes",
+   "veh_moto_water",
+   "veh_moto_flowers",
+   "veh_bicycle_vendor",
+   "veh_moto_highland",
+   "veh_xeloi"
+  ]
+ },
+ "assets": {
+  "veh_bicycle_vendor": {
+   "pack": "vehicles3",
+   "size": [
+    1.16,
+    2.09,
+    1.74
+   ],
+   "min": [
+    -0.58,
+    0.016,
+    -0.87
+   ],
+   "verts": 1813,
+   "tris": 1646,
+   "tint": [
+    1,
+    2
+   ],
+   "note": "xe đạp bán hàng rong: a bicycle with two fruit baskets hung either side of the rack, bread loaves in a crate on top and the front basket; rider in a nón lá; paint A = frame, paint B = rider's top",
+   "pbr": true,
+   "lights": {
+    "head": [],
+    "tail": [],
+    "left": [],
+    "right": []
+   },
+   "life": {
+    "cls": "vehicle",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village",
+     "market"
+    ],
+    "months": null,
+    "hours": [
+     [
+      5,
+      18,
+      1
+     ]
+    ],
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0.02,
+    "paints": [
+     [
+      "#3a5a3a",
+      "#d8c9a0"
+     ],
+     [
+      "#2a2622",
+      "#c8584a"
+     ],
+     [
+      "#3a6fb0",
+      "#e8e4da"
+     ]
+    ]
+   }
+  },
+  "veh_moto_boxes": {
+   "pack": "vehicles3",
+   "size": [
+    0.71,
+    2.55,
+    2.05
+   ],
+   "min": [
+    -0.355,
+    0.014,
+    -1.06
+   ],
+   "verts": 1826,
+   "tris": 1374,
+   "tint": [
+    1,
+    2
+   ],
+   "note": "xe số chở thùng các-tông: a tall stack of cardboard boxes strapped on a board behind the rider; paint A = body, paint B = rider",
+   "pbr": true,
+   "lights": {
+    "head": [
+     [
+      0,
+      0.965,
+      0.62
+     ]
+    ],
+    "tail": [
+     [
+      0,
+      0.77,
+      -0.98
+     ]
+    ],
+    "left": [
+     [
+      0.13,
+      0.965,
+      0.62
+     ],
+     [
+      0.13,
+      0.77,
+      -0.98
+     ]
+    ],
+    "right": [
+     [
+      -0.13,
+      0.965,
+      0.62
+     ],
+     [
+      -0.13,
+      0.77,
+      -0.98
+     ]
+    ]
+   },
+   "life": {
+    "cls": "vehicle",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "market"
+    ],
+    "months": null,
+    "hours": [
+     [
+      6,
+      20,
+      1
+     ]
+    ],
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0.03,
+    "paints": [
+     [
+      "#c8302a",
+      "#3a5a8a"
+     ],
+     [
+      "#f4f1e8",
+      "#2a2622"
+     ],
+     [
+      "#2a2622",
+      "#d8483a"
+     ],
+     [
+      "#3a6fb0",
+      "#e8e4da"
+     ]
+    ],
+    "sticker": [
+     "v",
+     "courier",
+     2
+    ]
+   }
+  },
+  "veh_moto_family": {
+   "pack": "vehicles3",
+   "size": [
+    0.68,
+    1.88,
+    1.98
+   ],
+   "min": [
+    -0.342,
+    0.014,
+    -0.991
+   ],
+   "verts": 2016,
+   "tris": 1650,
+   "tint": [
+    1,
+    2
+   ],
+   "note": "gia đình trên xe số: dad riding (paint B shirt), a small child on the seat in front of him, mum behind with long hair; paint A = body",
+   "pbr": true,
+   "lights": {
+    "head": [
+     [
+      0,
+      0.965,
+      0.62
+     ]
+    ],
+    "tail": [
+     [
+      0,
+      0.77,
+      -0.98
+     ]
+    ],
+    "left": [
+     [
+      0.13,
+      0.965,
+      0.62
+     ],
+     [
+      0.13,
+      0.77,
+      -0.98
+     ]
+    ],
+    "right": [
+     [
+      -0.13,
+      0.965,
+      0.62
+     ],
+     [
+      -0.13,
+      0.77,
+      -0.98
+     ]
+    ]
+   },
+   "life": {
+    "cls": "vehicle",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village"
+    ],
+    "months": null,
+    "hours": [
+     [
+      6,
+      21,
+      1
+     ]
+    ],
+    "weather": null,
+    "group": [
+     1,
+     2
+    ],
+    "share": 0.05,
+    "paints": [
+     [
+      "#c8302a",
+      "#3a5a8a"
+     ],
+     [
+      "#f4f1e8",
+      "#2a2622"
+     ],
+     [
+      "#2a2622",
+      "#d8483a"
+     ],
+     [
+      "#3a6fb0",
+      "#e8e4da"
+     ]
+    ]
+   }
+  },
+  "veh_moto_flowers": {
+   "pack": "vehicles3",
+   "size": [
+    1.66,
+    1.86,
+    1.97
+   ],
+   "min": [
+    -1.18,
+    0.0,
+    -1.1
+   ],
+   "verts": 2038,
+   "tris": 1512,
+   "tint": [
+    1,
+    2
+   ],
+   "note": "xe đạp bán hoa (Hà Nội): a bicycle laden with a wide flat basket of flowers behind and a front basket, walked by a woman in a nón lá; paint A = frame, paint B = her top",
+   "pbr": true,
+   "lights": {
+    "head": [],
+    "tail": [],
+    "left": [],
+    "right": []
+   },
+   "life": {
+    "cls": "vehicle",
+    "regions": [
+     "red_river"
+    ],
+    "where": [
+     "city",
+     "market"
+    ],
+    "months": null,
+    "hours": [
+     [
+      5,
+      11,
+      1
+     ]
+    ],
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0.02,
+    "paints": [
+     [
+      "#3a5a3a",
+      "#e8e4da"
+     ],
+     [
+      "#2a2622",
+      "#d86a9a"
+     ],
+     [
+      "#7a2a2a",
+      "#9ac8e8"
+     ]
+    ]
+   }
+  },
+  "veh_moto_highland": {
+   "pack": "vehicles3",
+   "size": [
+    1.4,
+    1.91,
+    2.05
+   ],
+   "min": [
+    -0.73,
+    -0.02,
+    -1.064
+   ],
+   "verts": 2134,
+   "tris": 1698,
+   "tint": [
+    1,
+    2
+   ],
+   "note": "xe máy vùng cao: an old underbone with a widened wooden rack loaded high with sacks of maize cobs and a bundle of firewood, chains round the rear tyre, rider in a jacket; paint A = body, paint B = jacket",
+   "pbr": true,
+   "lights": {
+    "head": [
+     [
+      0,
+      0.965,
+      0.62
+     ]
+    ],
+    "tail": [
+     [
+      0,
+      0.77,
+      -0.98
+     ]
+    ],
+    "left": [
+     [
+      0.13,
+      0.965,
+      0.62
+     ],
+     [
+      0.13,
+      0.77,
+      -0.98
+     ]
+    ],
+    "right": [
+     [
+      -0.13,
+      0.965,
+      0.62
+     ],
+     [
+      -0.13,
+      0.77,
+      -0.98
+     ]
+    ]
+   },
+   "life": {
+    "cls": "vehicle",
+    "regions": [
+     "north_mountains"
+    ],
+    "where": [
+     "highland",
+     "village",
+     "market"
+    ],
+    "months": [
+     9,
+     10,
+     11,
+     12,
+     1,
+     2
+    ],
+    "hours": [
+     [
+      6,
+      18,
+      1
+     ]
+    ],
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0.15,
+    "paints": [
+     [
+      "#7a2a2a",
+      "#3a4a6a"
+     ],
+     [
+      "#2a2622",
+      "#6a3a3a"
+     ],
+     [
+      "#3a5a7a",
+      "#4a5a3a"
+     ]
+    ]
+   }
+  },
+  "veh_moto_water": {
+   "pack": "vehicles3",
+   "size": [
+    0.96,
+    1.88,
+    1.98
+   ],
+   "min": [
+    -0.48,
+    0.014,
+    -0.991
+   ],
+   "verts": 1906,
+   "tris": 1586,
+   "tint": [
+    1,
+    2
+   ],
+   "note": "xe số giao nước: two 20 L water jugs standing in steel side frames by the rear wheel; paint A = body, paint B = rider",
+   "pbr": true,
+   "lights": {
+    "head": [
+     [
+      0,
+      0.965,
+      0.62
+     ]
+    ],
+    "tail": [
+     [
+      0,
+      0.77,
+      -0.98
+     ]
+    ],
+    "left": [
+     [
+      0.13,
+      0.965,
+      0.62
+     ],
+     [
+      0.13,
+      0.77,
+      -0.98
+     ]
+    ],
+    "right": [
+     [
+      -0.13,
+      0.965,
+      0.62
+     ],
+     [
+      -0.13,
+      0.77,
+      -0.98
+     ]
+    ]
+   },
+   "life": {
+    "cls": "vehicle",
+    "regions": null,
+    "where": [
+     "city",
+     "town"
+    ],
+    "months": null,
+    "hours": [
+     [
+      7,
+      18,
+      1
+     ]
+    ],
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0.02,
+    "paints": [
+     [
+      "#c8302a",
+      "#3a5a8a"
+     ],
+     [
+      "#f4f1e8",
+      "#2a2622"
+     ],
+     [
+      "#2a2622",
+      "#d8483a"
+     ],
+     [
+      "#3a6fb0",
+      "#e8e4da"
+     ]
+    ]
+   }
+  },
+  "veh_scooter_big": {
+   "pack": "vehicles3",
+   "size": [
+    0.71,
+    1.92,
+    2.08
+   ],
+   "min": [
+    -0.353,
+    0.012,
+    -1.117
+   ],
+   "verts": 1387,
+   "tris": 1130,
+   "tint": [
+    1,
+    2
+   ],
+   "note": "xe tay ga thể thao (Air Blade class, generic): sharp angular fairings, twin V headlamps in the apron, kicked-up tail, 14 in wheels, wheelbase 1.29 m; paint A = body, paint B = rider's shirt",
+   "pbr": true,
+   "lights": {
+    "head": [
+     [
+      0.1,
+      0.8,
+      0.68
+     ],
+     [
+      -0.1,
+      0.8,
+      0.68
+     ]
+    ],
+    "tail": [
+     [
+      0,
+      0.82,
+      -1.1
+     ]
+    ],
+    "left": [
+     [
+      0.17,
+      0.8,
+      0.68
+     ],
+     [
+      0.17,
+      0.82,
+      -1.1
+     ]
+    ],
+    "right": [
+     [
+      -0.17,
+      0.8,
+      0.68
+     ],
+     [
+      -0.17,
+      0.82,
+      -1.1
+     ]
+    ]
+   },
+   "life": {
+    "cls": "vehicle",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "highway"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     3
+    ],
+    "share": 0.1,
+    "paints": [
+     [
+      "#2a2622",
+      "#3a5a8a"
+     ],
+     [
+      "#c8302a",
+      "#2a2622"
+     ],
+     [
+      "#e8e4da",
+      "#4a6a3a"
+     ],
+     [
+      "#3a6fb0",
+      "#e8e4da"
+     ]
+    ]
+   }
+  },
+  "veh_scooter_lead": {
+   "pack": "vehicles3",
+   "size": [
+    0.71,
+    1.92,
+    1.99
+   ],
+   "min": [
+    -0.353,
+    0.011,
+    -1.08
+   ],
+   "verts": 1521,
+   "tris": 1270,
+   "tint": [
+    1,
+    2
+   ],
+   "note": "xe tay ga cốp rộng (Lead class, generic): upright boxy apron with one big lamp, wide floor, deep rounded rear, 12/10 in wheels; a woman rider in an áo chống nắng (long sleeves, hood over the helmet, face mask, wrap skirt over the knees); paint A = body, paint B = sun jacket",
+   "pbr": true,
+   "lights": {
+    "head": [
+     [
+      0,
+      0.82,
+      0.63
+     ]
+    ],
+    "tail": [
+     [
+      0,
+      0.76,
+      -1.08
+     ]
+    ],
+    "left": [
+     [
+      0.18,
+      0.82,
+      0.63
+     ],
+     [
+      0.18,
+      0.76,
+      -1.08
+     ]
+    ],
+    "right": [
+     [
+      -0.18,
+      0.82,
+      0.63
+     ],
+     [
+      -0.18,
+      0.76,
+      -1.08
+     ]
+    ]
+   },
+   "life": {
+    "cls": "vehicle",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "market"
+    ],
+    "months": null,
+    "hours": [
+     [
+      6,
+      19,
+      1
+     ]
+    ],
+    "weather": "dry",
+    "group": [
+     1,
+     3
+    ],
+    "share": 0.1,
+    "paints": [
+     [
+      "#e8e4da",
+      "#d86a9a"
+     ],
+     [
+      "#c8a87a",
+      "#6a8ac8"
+     ],
+     [
+      "#8a2a3a",
+      "#e8d8a0"
+     ],
+     [
+      "#3a3f48",
+      "#9ac8a8"
+     ]
+    ]
+   }
+  },
+  "veh_underbone_old": {
+   "pack": "vehicles3",
+   "size": [
+    0.68,
+    1.86,
+    1.98
+   ],
+   "min": [
+    -0.342,
+    0.014,
+    -0.991
+   ],
+   "verts": 1752,
+   "tris": 1394,
+   "tint": [
+    1,
+    2
+   ],
+   "note": "old Cub / Dream-class underbone (generic): chrome fender and hubs, a wire basket on the front, an older man in a half-shell bucket helmet with a brim; paint A = body, paint B = shirt",
+   "pbr": true,
+   "lights": {
+    "head": [
+     [
+      0,
+      0.965,
+      0.62
+     ]
+    ],
+    "tail": [
+     [
+      0,
+      0.77,
+      -0.98
+     ]
+    ],
+    "left": [
+     [
+      0.13,
+      0.965,
+      0.62
+     ],
+     [
+      0.13,
+      0.77,
+      -0.98
+     ]
+    ],
+    "right": [
+     [
+      -0.13,
+      0.965,
+      0.62
+     ],
+     [
+      -0.13,
+      0.77,
+      -0.98
+     ]
+    ]
+   },
+   "life": {
+    "cls": "vehicle",
+    "regions": null,
+    "where": [
+     "village",
+     "town",
+     "city",
+     "market"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0.06,
+    "paints": [
+     [
+      "#7a2a2a",
+      "#9aa7b8"
+     ],
+     [
+      "#3a5a7a",
+      "#e8e4da"
+     ],
+     [
+      "#c8b88a",
+      "#5a6a4a"
+     ]
+    ]
+   }
+  },
+  "veh_xeloi": {
+   "pack": "vehicles3",
+   "size": [
+    1.45,
+    1.88,
+    4.04
+   ],
+   "min": [
+    -0.725,
+    0.014,
+    -1.8
+   ],
+   "verts": 2206,
+   "tris": 1738,
+   "tint": [
+    1,
+    2
+   ],
+   "note": "xe lôi (Mekong): an underbone towing a two-wheeled passenger cart with side benches and a tarp roof on posts, a passenger aboard; paint A = motorbike body and cart sides, paint B = driver",
+   "pbr": true,
+   "lights": {
+    "head": [
+     [
+      0,
+      0.965,
+      1.87
+     ]
+    ],
+    "tail": [
+     [
+      0.5,
+      0.7,
+      -1.74
+     ],
+     [
+      -0.5,
+      0.7,
+      -1.74
+     ]
+    ],
+    "left": [
+     [
+      0.6,
+      0.965,
+      1.87
+     ],
+     [
+      0.6,
+      0.7,
+      -1.74
+     ]
+    ],
+    "right": [
+     [
+      -0.6,
+      0.965,
+      1.87
+     ],
+     [
+      -0.6,
+      0.7,
+      -1.74
+     ]
+    ]
+   },
+   "life": {
+    "cls": "vehicle",
+    "regions": [
+     "mekong"
+    ],
+    "where": [
+     "town",
+     "village",
+     "market"
+    ],
+    "months": null,
+    "hours": [
+     [
+      5,
+      19,
+      1
+     ]
+    ],
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0.04,
+    "paints": [
+     [
+      "#3a6fb0",
+      "#e8e4da"
+     ],
+     [
+      "#c8302a",
+      "#3a5a3a"
+     ],
+     [
+      "#3d7a4a",
+      "#c8b88a"
+     ]
+    ]
+   }
+  }
+ },
+ "lod": {
+  "veh_bicycle_vendor": {
+   "pack": "vehicles3",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 1.227,
+   "lods": [
+    {
+     "level": 0,
+     "file": "vehicles3.glb.gz",
+     "tris": 1646,
+     "verts": 1813,
+     "bytes": 213653,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/vehicles3-l1.glb.gz",
+     "tris": 822,
+     "verts": 1485,
+     "bytes": 141055,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/vehicles3-l2.glb.gz",
+     "tris": 708,
+     "verts": 1282,
+     "bytes": 118650,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/vehicles3-l3.glb.gz",
+     "tris": 420,
+     "verts": 818,
+     "bytes": 86420,
+     "screen": 0
+    }
+   ]
+  },
+  "veh_moto_boxes": {
+   "pack": "vehicles3",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 1.645,
+   "lods": [
+    {
+     "level": 0,
+     "file": "vehicles3.glb.gz",
+     "tris": 1374,
+     "verts": 1826,
+     "bytes": 213653,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/vehicles3-l1.glb.gz",
+     "tris": 694,
+     "verts": 1175,
+     "bytes": 141055,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/vehicles3-l2.glb.gz",
+     "tris": 612,
+     "verts": 1036,
+     "bytes": 118650,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/vehicles3-l3.glb.gz",
+     "tris": 504,
+     "verts": 877,
+     "bytes": 86420,
+     "screen": 0
+    }
+   ]
+  },
+  "veh_moto_family": {
+   "pack": "vehicles3",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 1.251,
+   "lods": [
+    {
+     "level": 0,
+     "file": "vehicles3.glb.gz",
+     "tris": 1650,
+     "verts": 2016,
+     "bytes": 213653,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/vehicles3-l1.glb.gz",
+     "tris": 824,
+     "verts": 1295,
+     "bytes": 141055,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/vehicles3-l2.glb.gz",
+     "tris": 660,
+     "verts": 1152,
+     "bytes": 118650,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/vehicles3-l3.glb.gz",
+     "tris": 528,
+     "verts": 949,
+     "bytes": 86420,
+     "screen": 0
+    }
+   ]
+  },
+  "veh_moto_flowers": {
+   "pack": "vehicles3",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 1.27,
+   "lods": [
+    {
+     "level": 0,
+     "file": "vehicles3.glb.gz",
+     "tris": 1512,
+     "verts": 2038,
+     "bytes": 213653,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/vehicles3-l1.glb.gz",
+     "tris": 792,
+     "verts": 1447,
+     "bytes": 141055,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/vehicles3-l2.glb.gz",
+     "tris": 732,
+     "verts": 1253,
+     "bytes": 118650,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/vehicles3-l3.glb.gz",
+     "tris": 384,
+     "verts": 663,
+     "bytes": 86420,
+     "screen": 0
+    }
+   ]
+  },
+  "veh_moto_highland": {
+   "pack": "vehicles3",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 1.401,
+   "lods": [
+    {
+     "level": 0,
+     "file": "vehicles3.glb.gz",
+     "tris": 1698,
+     "verts": 2134,
+     "bytes": 213653,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/vehicles3-l1.glb.gz",
+     "tris": 852,
+     "verts": 1385,
+     "bytes": 141055,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/vehicles3-l2.glb.gz",
+     "tris": 672,
+     "verts": 1055,
+     "bytes": 118650,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/vehicles3-l3.glb.gz",
+     "tris": 480,
+     "verts": 805,
+     "bytes": 86420,
+     "screen": 0
+    }
+   ]
+  },
+  "veh_moto_water": {
+   "pack": "vehicles3",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 1.251,
+   "lods": [
+    {
+     "level": 0,
+     "file": "vehicles3.glb.gz",
+     "tris": 1586,
+     "verts": 1906,
+     "bytes": 213653,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/vehicles3-l1.glb.gz",
+     "tris": 792,
+     "verts": 1169,
+     "bytes": 141055,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/vehicles3-l2.glb.gz",
+     "tris": 576,
+     "verts": 920,
+     "bytes": 118650,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/vehicles3-l3.glb.gz",
+     "tris": 468,
+     "verts": 790,
+     "bytes": 86420,
+     "screen": 0
+    }
+   ]
+  },
+  "veh_scooter_big": {
+   "pack": "vehicles3",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 1.282,
+   "lods": [
+    {
+     "level": 0,
+     "file": "vehicles3.glb.gz",
+     "tris": 1130,
+     "verts": 1387,
+     "bytes": 213653,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/vehicles3-l1.glb.gz",
+     "tris": 564,
+     "verts": 909,
+     "bytes": 141055,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/vehicles3-l2.glb.gz",
+     "tris": 456,
+     "verts": 825,
+     "bytes": 118650,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/vehicles3-l3.glb.gz",
+     "tris": 300,
+     "verts": 534,
+     "bytes": 86420,
+     "screen": 0
+    }
+   ]
+  },
+  "veh_scooter_lead": {
+   "pack": "vehicles3",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 1.259,
+   "lods": [
+    {
+     "level": 0,
+     "file": "vehicles3.glb.gz",
+     "tris": 1270,
+     "verts": 1521,
+     "bytes": 213653,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/vehicles3-l1.glb.gz",
+     "tris": 634,
+     "verts": 1022,
+     "bytes": 141055,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/vehicles3-l2.glb.gz",
+     "tris": 540,
+     "verts": 957,
+     "bytes": 118650,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/vehicles3-l3.glb.gz",
+     "tris": 336,
+     "verts": 628,
+     "bytes": 86420,
+     "screen": 0
+    }
+   ]
+  },
+  "veh_underbone_old": {
+   "pack": "vehicles3",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 1.245,
+   "lods": [
+    {
+     "level": 0,
+     "file": "vehicles3.glb.gz",
+     "tris": 1394,
+     "verts": 1752,
+     "bytes": 213653,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/vehicles3-l1.glb.gz",
+     "tris": 696,
+     "verts": 1123,
+     "bytes": 141055,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/vehicles3-l2.glb.gz",
+     "tris": 576,
+     "verts": 973,
+     "bytes": 118650,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/vehicles3-l3.glb.gz",
+     "tris": 456,
+     "verts": 809,
+     "bytes": 86420,
+     "screen": 0
+    }
+   ]
+  },
+  "veh_xeloi": {
+   "pack": "vehicles3",
+   "kind": "kit",
+   "class": "vehicle",
+   "radius": 2.32,
+   "lods": [
+    {
+     "level": 0,
+     "file": "vehicles3.glb.gz",
+     "tris": 1738,
+     "verts": 2206,
+     "bytes": 213653,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/vehicles3-l1.glb.gz",
+     "tris": 868,
+     "verts": 1368,
+     "bytes": 141055,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/vehicles3-l2.glb.gz",
+     "tris": 660,
+     "verts": 1158,
+     "bytes": 118650,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/vehicles3-l3.glb.gz",
+     "tris": 492,
+     "verts": 875,
+     "bytes": 86420,
+     "screen": 0
+    }
+   ]
+  }
+ }
+}

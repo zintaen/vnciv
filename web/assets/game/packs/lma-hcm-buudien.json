@@ -1,0 +1,233 @@
+{
+ "pack": {
+  "file": "lma-hcm-buudien.glb.gz",
+  "bytes": 78600,
+  "glb_bytes": 240644,
+  "assets": [
+   "lma_buudien"
+  ]
+ },
+ "assets": {
+  "lma_buudien": {
+   "pack": "lma-hcm-buudien",
+   "size": [
+    92.6,
+    18.8,
+    91.5
+   ],
+   "min": [
+    -48.742,
+    -0.3,
+    -43.953
+   ],
+   "foot": [
+    [
+     -43.6,
+     5.5
+    ],
+    [
+     -43.5,
+     5.2
+    ],
+    [
+     -25.3,
+     -13.2
+    ],
+    [
+     -19.1,
+     -19.0
+    ],
+    [
+     -19.1,
+     -19.0
+    ],
+    [
+     -18.7,
+     -19.4
+    ],
+    [
+     -18.4,
+     -19.7
+    ],
+    [
+     -18.3,
+     -19.7
+    ],
+    [
+     -11.9,
+     -25.6
+    ],
+    [
+     7.5,
+     -42.1
+    ],
+    [
+     7.8,
+     -42.3
+    ],
+    [
+     18.9,
+     -30.4
+    ],
+    [
+     38.2,
+     8.9
+    ],
+    [
+     5.6,
+     39.1
+    ],
+    [
+     -32.6,
+     17.4
+    ]
+   ],
+   "verts": 11908,
+   "tris": 8112,
+   "tint": [],
+   "note": "Saigon Central Post Office: yellow front with green shutters, clock arch, centre pavilion, iron-vaulted hall",
+   "lod": 0,
+   "landmark": {
+    "scene": "hcm",
+    "key": "Q2227270",
+    "id": "hcm:q2227270",
+    "front": 3.8903
+   },
+   "materials": {
+    "bd_base": [
+     "#b86f45",
+     0.9,
+     0.0,
+     "stone"
+    ],
+    "bd_roof": [
+     "#b35e36",
+     0.75,
+     0.0,
+     "tiles"
+    ],
+    "bd_shutter": [
+     "#3f6b4a",
+     0.6,
+     0.0,
+     "wood"
+    ],
+    "bd_trim": [
+     "#f2ecd9",
+     0.8,
+     0.0,
+     "trim"
+    ],
+    "bd_vault": [
+     "#7d8a86",
+     0.5,
+     0.4,
+     "slate"
+    ],
+    "bd_wall": [
+     "#e6c66e",
+     0.85,
+     0.0,
+     "plaster"
+    ],
+    "black": [
+     "#1c1b1a",
+     0.6,
+     0.0,
+     "plain"
+    ],
+    "clock_face": [
+     "#f6f3e8",
+     0.4,
+     0.0,
+     "plain"
+    ],
+    "dark_opening": [
+     "#2b2622",
+     0.95,
+     0.0,
+     "plain"
+    ],
+    "glass_dark": [
+     "#1a2a36",
+     0.1,
+     0.0,
+     "glass"
+    ],
+    "iron_dark": [
+     "#2e3236",
+     0.5,
+     0.8,
+     "metal"
+    ],
+    "lacquer_red": [
+     "#a3221c",
+     0.4,
+     0.0,
+     "lacquer"
+    ],
+    "lamp_globe": [
+     "#f4f0dc",
+     0.3,
+     0.0,
+     "plain"
+    ],
+    "paving": [
+     "#bdb29c",
+     0.9,
+     0.0,
+     "paving"
+    ],
+    "stone_light": [
+     "#d4cdbd",
+     0.85,
+     0.0,
+     "stone"
+    ]
+   },
+   "night": "flood"
+  }
+ },
+ "lod": {
+  "lma_buudien": {
+   "pack": "lma-hcm-buudien",
+   "kind": "kit",
+   "class": "landmark",
+   "radius": 48.34,
+   "lods": [
+    {
+     "level": 0,
+     "file": "lma-hcm-buudien.glb.gz",
+     "tris": 8112,
+     "verts": 11908,
+     "bytes": 78600,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/lma-hcm-buudien-l1.glb.gz",
+     "tris": 4054,
+     "verts": 7017,
+     "bytes": 50605,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/lma-hcm-buudien-l2.glb.gz",
+     "tris": 1156,
+     "verts": 1964,
+     "bytes": 15057,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/lma-hcm-buudien-l3.glb.gz",
+     "tris": 504,
+     "verts": 966,
+     "bytes": 8421,
+     "screen": 0
+    }
+   ]
+  }
+ }
+}

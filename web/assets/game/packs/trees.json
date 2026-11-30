@@ -1,0 +1,495 @@
+{
+ "pack": {
+  "file": "trees.glb.gz",
+  "bytes": 116374,
+  "glb_bytes": 259380,
+  "assets": [
+   "tree_bang",
+   "tree_sao",
+   "tree_dau",
+   "palm_coconut",
+   "palm_royal",
+   "bamboo_clump"
+  ]
+ },
+ "assets": {
+  "bamboo_clump": {
+   "pack": "trees",
+   "size": [
+    9.66,
+    10.48,
+    9.42
+   ],
+   "min": [
+    -4.333,
+    0,
+    -5.437
+   ],
+   "verts": 1789,
+   "tris": 1206,
+   "tint": [],
+   "note": "bụi tre (Bambusa blumeana, tre gai): a dense F_clump of 14 culms ~8-12 cm across arching outward, leaf sprays on the upper half; ~11 m (cut back; the species reaches 15-24 m)",
+   "life": {
+    "cls": "plant",
+    "regions": null,
+    "where": [
+     "village"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0.4,
+    "sticker": null
+   }
+  },
+  "palm_coconut": {
+   "pack": "trees",
+   "size": [
+    9.19,
+    9.98,
+    9.1
+   ],
+   "min": [
+    -3.53,
+    -0.007,
+    -4.591
+   ],
+   "verts": 1088,
+   "tris": 1308,
+   "tint": [],
+   "note": "dừa (Cocos nucifera): curved ringed trunk ~0.3 m across, 21 pinnate fronds 4-5 m long, two dead brown ones hanging, nut bunches under the crown; ~10 m (a village palm; tall types reach 20-30 m)",
+   "life": {
+    "cls": "plant",
+    "regions": [
+     "mekong",
+     "south_east",
+     "central_coast"
+    ],
+    "where": [
+     "village",
+     "coast"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0.4,
+    "sticker": null
+   }
+  },
+  "palm_royal": {
+   "pack": "trees",
+   "size": [
+    7.42,
+    14.28,
+    7.5
+   ],
+   "min": [
+    -3.619,
+    0,
+    -3.765
+   ],
+   "verts": 750,
+   "tris": 814,
+   "tint": [],
+   "note": "cau vua: straight grey trunk with a bulge, green crownshaft, ~12 m",
+   "life": {
+    "cls": "plant",
+    "regions": null,
+    "where": [
+     "city",
+     "town"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0.05,
+    "sticker": null
+   }
+  },
+  "tree_bang": {
+   "pack": "trees",
+   "size": [
+    10.69,
+    10.59,
+    10.07
+   ],
+   "min": [
+    -5.199,
+    -0.007,
+    -4.999
+   ],
+   "verts": 2009,
+   "tris": 1192,
+   "tint": [],
+   "note": "cây bàng (Terminalia catappa): short trunk, branches in whorled horizontal tiers (pagoda form) carrying layers of large leaves; ~10 m street tree (the species reaches 10-25 m)",
+   "life": {
+    "cls": "plant",
+    "regions": null,
+    "where": [
+     "city",
+     "town",
+     "village",
+     "coast"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0.15,
+    "sticker": null
+   }
+  },
+  "tree_dau": {
+   "pack": "trees",
+   "size": [
+    10.6,
+    24.77,
+    9.78
+   ],
+   "min": [
+    -5.061,
+    -0.025,
+    -4.95
+   ],
+   "verts": 1706,
+   "tris": 970,
+   "tint": [],
+   "note": "cây dầu rái (Dipterocarpus alatus): very tall straight pale bole, buttressed foot, small high crown of large leaves; ~25 m (Saigon street rows; emergents reach 30-50 m)",
+   "life": {
+    "cls": "plant",
+    "regions": [
+     "south_east",
+     "mekong",
+     "highlands"
+    ],
+    "where": [
+     "city",
+     "town",
+     "forest"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0.1,
+    "sticker": null
+   }
+  },
+  "tree_sao": {
+   "pack": "trees",
+   "size": [
+    8.31,
+    16.68,
+    8.93
+   ],
+   "min": [
+    -3.906,
+    -0.007,
+    -4.664
+   ],
+   "verts": 1608,
+   "tris": 864,
+   "tint": [],
+   "note": "cây sao đen (Hopea odorata): tall straight dark trunk, a full rounded crown of medium glossy leaves; ~16 m street tree (the species reaches 30-45 m; Ashton 1982)",
+   "life": {
+    "cls": "plant",
+    "regions": [
+     "south_east",
+     "mekong",
+     "highlands"
+    ],
+    "where": [
+     "city",
+     "town",
+     "forest"
+    ],
+    "months": null,
+    "hours": null,
+    "weather": null,
+    "group": [
+     1,
+     1
+    ],
+    "share": 0.1,
+    "sticker": null
+   }
+  }
+ },
+ "lod": {
+  "bamboo_clump": {
+   "pack": "trees",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 7.027,
+   "lods": [
+    {
+     "level": 0,
+     "file": "trees.glb.gz",
+     "tris": 1206,
+     "verts": 1789,
+     "bytes": 116374,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/trees-l1.glb.gz",
+     "tris": 602,
+     "verts": 919,
+     "bytes": 66244,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/trees-l2.glb.gz",
+     "tris": 258,
+     "verts": 522,
+     "bytes": 44495,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/trees-l3.glb.gz",
+     "tris": 4,
+     "verts": 8,
+     "bytes": 2189,
+     "screen": 0
+    }
+   ],
+   "impostor": {
+    "level": 3,
+    "file": "lod/trees-imp.webp",
+    "bytes": 32624
+   }
+  },
+  "palm_coconut": {
+   "pack": "trees",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 5.428,
+   "lods": [
+    {
+     "level": 0,
+     "file": "trees.glb.gz",
+     "tris": 1308,
+     "verts": 1088,
+     "bytes": 116374,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/trees-l1.glb.gz",
+     "tris": 882,
+     "verts": 907,
+     "bytes": 66244,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/trees-l2.glb.gz",
+     "tris": 654,
+     "verts": 711,
+     "bytes": 44495,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/trees-l3.glb.gz",
+     "tris": 4,
+     "verts": 8,
+     "bytes": 2189,
+     "screen": 0
+    }
+   ],
+   "impostor": {
+    "level": 3,
+    "file": "lod/trees-imp.webp",
+    "bytes": 32624
+   }
+  },
+  "palm_royal": {
+   "pack": "trees",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 7.499,
+   "lods": [
+    {
+     "level": 0,
+     "file": "trees.glb.gz",
+     "tris": 814,
+     "verts": 750,
+     "bytes": 116374,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/trees-l1.glb.gz",
+     "tris": 407,
+     "verts": 401,
+     "bytes": 66244,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/trees-l2.glb.gz",
+     "tris": 167,
+     "verts": 343,
+     "bytes": 44495,
+     "screen": 0.04
+    }
+   ]
+  },
+  "tree_bang": {
+   "pack": "trees",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 5.794,
+   "lods": [
+    {
+     "level": 0,
+     "file": "trees.glb.gz",
+     "tris": 1192,
+     "verts": 2009,
+     "bytes": 116374,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/trees-l1.glb.gz",
+     "tris": 512,
+     "verts": 922,
+     "bytes": 66244,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/trees-l2.glb.gz",
+     "tris": 404,
+     "verts": 736,
+     "bytes": 44495,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/trees-l3.glb.gz",
+     "tris": 4,
+     "verts": 8,
+     "bytes": 2189,
+     "screen": 0
+    }
+   ],
+   "impostor": {
+    "level": 3,
+    "file": "lod/trees-imp.webp",
+    "bytes": 32624
+   }
+  },
+  "tree_dau": {
+   "pack": "trees",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 12.608,
+   "lods": [
+    {
+     "level": 0,
+     "file": "trees.glb.gz",
+     "tris": 970,
+     "verts": 1706,
+     "bytes": 116374,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/trees-l1.glb.gz",
+     "tris": 528,
+     "verts": 917,
+     "bytes": 66244,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/trees-l2.glb.gz",
+     "tris": 368,
+     "verts": 610,
+     "bytes": 44495,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/trees-l3.glb.gz",
+     "tris": 4,
+     "verts": 8,
+     "bytes": 2189,
+     "screen": 0
+    }
+   ],
+   "impostor": {
+    "level": 3,
+    "file": "lod/trees-imp.webp",
+    "bytes": 32624
+   }
+  },
+  "tree_sao": {
+   "pack": "trees",
+   "kind": "kit",
+   "class": "prop",
+   "radius": 8.564,
+   "lods": [
+    {
+     "level": 0,
+     "file": "trees.glb.gz",
+     "tris": 864,
+     "verts": 1608,
+     "bytes": 116374,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/trees-l1.glb.gz",
+     "tris": 486,
+     "verts": 922,
+     "bytes": 66244,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/trees-l2.glb.gz",
+     "tris": 342,
+     "verts": 634,
+     "bytes": 44495,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/trees-l3.glb.gz",
+     "tris": 4,
+     "verts": 8,
+     "bytes": 2189,
+     "screen": 0
+    }
+   ],
+   "impostor": {
+    "level": 3,
+    "file": "lod/trees-imp.webp",
+    "bytes": 32624
+   }
+  }
+ }
+}

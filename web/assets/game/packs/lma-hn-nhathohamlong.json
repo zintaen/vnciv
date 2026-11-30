@@ -1,0 +1,251 @@
+{
+ "pack": {
+  "file": "lma-hn-nhathohamlong.glb.gz",
+  "bytes": 32012,
+  "glb_bytes": 83964,
+  "assets": [
+   "lma_nhathohamlong"
+  ]
+ },
+ "assets": {
+  "lma_nhathohamlong": {
+   "pack": "lma-hn-nhathohamlong",
+   "size": [
+    37.13,
+    19.19,
+    53.27
+   ],
+   "min": [
+    -18.532,
+    -0.09,
+    -30.966
+   ],
+   "foot": [
+    [
+     -18.5,
+     -12.9
+    ],
+    [
+     -10.3,
+     -16.9
+    ],
+    [
+     -10.0,
+     -17.0
+    ],
+    [
+     -9.3,
+     -17.3
+    ],
+    [
+     -6.6,
+     -18.5
+    ],
+    [
+     -6.3,
+     -18.7
+    ],
+    [
+     2.1,
+     -22.3
+    ],
+    [
+     8.0,
+     -16.5
+    ],
+    [
+     9.1,
+     -14.3
+    ],
+    [
+     10.1,
+     -12.0
+    ],
+    [
+     16.6,
+     14.8
+    ],
+    [
+     16.8,
+     15.7
+    ],
+    [
+     14.2,
+     22.7
+    ],
+    [
+     6.9,
+     26.0
+    ],
+    [
+     5.5,
+     25.2
+    ],
+    [
+     1.2,
+     22.9
+    ],
+    [
+     0.7,
+     22.1
+    ],
+    [
+     -14.8,
+     -0.6
+    ],
+    [
+     -15.8,
+     -2.9
+    ],
+    [
+     -16.9,
+     -5.1
+    ]
+   ],
+   "verts": 4058,
+   "tris": 2928,
+   "tint": [],
+   "note": "Hàm Long church: pale Gothic front tower with a gable, clock and lancets over the door; nave and wider sanctuary",
+   "lod": 0,
+   "landmark": {
+    "scene": "hn",
+    "key": "Q1932222",
+    "id": "hn:q1932222",
+    "front": 0.4294,
+    "trees": [
+     [
+      19.83,
+      0.0,
+      -20.62,
+      "tree_bang",
+      12.0
+     ],
+     [
+      1.65,
+      0.0,
+      -28.94,
+      "tree_bang",
+      12.0
+     ]
+    ]
+   },
+   "materials": {
+    "black": [
+     "#1c1b1a",
+     0.6,
+     0.0,
+     "plain"
+    ],
+    "clock_face": [
+     "#f6f3e8",
+     0.4,
+     0.0,
+     "plain"
+    ],
+    "glass_stained": [
+     "#4a5f8a",
+     0.2,
+     0.0,
+     "glass"
+    ],
+    "hl_forecourt_paving": [
+     "#aaa395",
+     0.9,
+     0.0,
+     "paving"
+    ],
+    "hl_gate_iron": [
+     "#1f3029",
+     0.5,
+     0.7,
+     "metal"
+    ],
+    "hl_plinth_stone": [
+     "#8f897c",
+     0.9,
+     0.0,
+     "stone"
+    ],
+    "hl_render": [
+     "#cfc8b8",
+     0.9,
+     0.0,
+     "plaster"
+    ],
+    "hl_trim": [
+     "#ada594",
+     0.9,
+     0.0,
+     "trim"
+    ],
+    "iron_dark": [
+     "#2e3236",
+     0.5,
+     0.8,
+     "metal"
+    ],
+    "stone_light": [
+     "#d4cdbd",
+     0.85,
+     0.0,
+     "stone"
+    ],
+    "tile_old": [
+     "#7c4a36",
+     0.8,
+     0.0,
+     "tiles"
+    ],
+    "wood_dark": [
+     "#4e3322",
+     0.7,
+     0.0,
+     "wood"
+    ]
+   },
+   "night": "flood"
+  }
+ },
+ "lod": {
+  "lma_nhathohamlong": {
+   "pack": "lma-hn-nhathohamlong",
+   "kind": "kit",
+   "class": "landmark",
+   "radius": 29.461,
+   "lods": [
+    {
+     "level": 0,
+     "file": "lma-hn-nhathohamlong.glb.gz",
+     "tris": 2928,
+     "verts": 4058,
+     "bytes": 32012,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/lma-hn-nhathohamlong-l1.glb.gz",
+     "tris": 1908,
+     "verts": 3338,
+     "bytes": 27030,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/lma-hn-nhathohamlong-l2.glb.gz",
+     "tris": 1656,
+     "verts": 2824,
+     "bytes": 23022,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/lma-hn-nhathohamlong-l3.glb.gz",
+     "tris": 384,
+     "verts": 710,
+     "bytes": 6846,
+     "screen": 0
+    }
+   ]
+  }
+ }
+}

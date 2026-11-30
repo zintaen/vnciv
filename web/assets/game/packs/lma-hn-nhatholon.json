@@ -1,0 +1,269 @@
+{
+ "pack": {
+  "file": "lma-hn-nhatholon.glb.gz",
+  "bytes": 75328,
+  "glb_bytes": 201648,
+  "assets": [
+   "lma_nhatholon"
+  ]
+ },
+ "assets": {
+  "lma_nhatholon": {
+   "pack": "lma-hn-nhatholon",
+   "size": [
+    70.78,
+    32.97,
+    51.22
+   ],
+   "min": [
+    -31.878,
+    -0.066,
+    -29.385
+   ],
+   "foot": [
+    [
+     -31.9,
+     -14.5
+    ],
+    [
+     -28.0,
+     -21.0
+    ],
+    [
+     -21.8,
+     -21.5
+    ],
+    [
+     -14.9,
+     -21.8
+    ],
+    [
+     10.8,
+     -6.6
+    ],
+    [
+     19.3,
+     -1.6
+    ],
+    [
+     32.2,
+     6.0
+    ],
+    [
+     32.6,
+     7.2
+    ],
+    [
+     32.6,
+     7.3
+    ],
+    [
+     28.2,
+     21.8
+    ],
+    [
+     28.0,
+     21.9
+    ],
+    [
+     22.1,
+     25.1
+    ],
+    [
+     22.0,
+     25.1
+    ],
+    [
+     20.8,
+     25.3
+    ],
+    [
+     -18.3,
+     2.2
+    ],
+    [
+     -22.3,
+     -0.2
+    ],
+    [
+     -26.3,
+     -2.6
+    ],
+    [
+     -29.4,
+     -8.7
+    ]
+   ],
+   "verts": 10299,
+   "tris": 5898,
+   "tint": [],
+   "note": "St Joseph's Cathedral: twin square bell towers with arcaded tops, pointed portals, round window, clock and stone cross",
+   "lod": 0,
+   "landmark": {
+    "scene": "hn",
+    "key": "Q1923783",
+    "id": "hn:q1923783",
+    "front": 1.0367
+   },
+   "materials": {
+    "black": [
+     "#1c1b1a",
+     0.6,
+     0.0,
+     "plain"
+    ],
+    "clock_face": [
+     "#f6f3e8",
+     0.4,
+     0.0,
+     "plain"
+    ],
+    "glass_stained": [
+     "#4a5f8a",
+     0.2,
+     0.0,
+     "glass"
+    ],
+    "ntl_door_panel_wood": [
+     "#61402b",
+     0.65,
+     0.0,
+     "wood"
+    ],
+    "ntl_door_wood": [
+     "#4a2f20",
+     0.65,
+     0.0,
+     "wood"
+    ],
+    "ntl_fence_iron": [
+     "#24272a",
+     0.5,
+     0.7,
+     "metal"
+    ],
+    "ntl_forecourt_paving": [
+     "#a29c90",
+     0.9,
+     0.0,
+     "paving"
+    ],
+    "ntl_hedge": [
+     "#3f6a35",
+     0.95,
+     0.0,
+     "grass"
+    ],
+    "ntl_louvre": [
+     "#35332f",
+     0.8,
+     0.0,
+     "wood"
+    ],
+    "ntl_louvre_slat": [
+     "#57534c",
+     0.8,
+     0.0,
+     "wood"
+    ],
+    "ntl_plinth_stone": [
+     "#5b5852",
+     0.9,
+     0.0,
+     "stone"
+    ],
+    "ntl_roof_tile": [
+     "#b28174",
+     0.75,
+     0.0,
+     "tiles"
+    ],
+    "ntl_roof_tile_old": [
+     "#8c6458",
+     0.8,
+     0.0,
+     "tiles"
+    ],
+    "ntl_roof_tile_ridge": [
+     "#6e4c42",
+     0.8,
+     0.0,
+     "tiles"
+    ],
+    "ntl_stain": [
+     "#56534e",
+     0.95,
+     0.0,
+     "plaster"
+    ],
+    "ntl_trim_band": [
+     "#64615c",
+     0.9,
+     0.0,
+     "trim"
+    ],
+    "ntl_wall_render": [
+     "#807d77",
+     0.9,
+     0.0,
+     "plaster"
+    ],
+    "stone_light": [
+     "#d4cdbd",
+     0.85,
+     0.0,
+     "stone"
+    ],
+    "white": [
+     "#f7f7f2",
+     0.6,
+     0.0,
+     "plain"
+    ]
+   },
+   "night": "flood"
+  }
+ },
+ "lod": {
+  "lma_nhatholon": {
+   "pack": "lma-hn-nhatholon",
+   "kind": "kit",
+   "class": "landmark",
+   "radius": 43.127,
+   "lods": [
+    {
+     "level": 0,
+     "file": "lma-hn-nhatholon.glb.gz",
+     "tris": 5898,
+     "verts": 10299,
+     "bytes": 75328,
+     "screen": 0.25
+    },
+    {
+     "level": 1,
+     "file": "lod/lma-hn-nhatholon-l1.glb.gz",
+     "tris": 4038,
+     "verts": 6639,
+     "bytes": 52843,
+     "screen": 0.1
+    },
+    {
+     "level": 2,
+     "file": "lod/lma-hn-nhatholon-l2.glb.gz",
+     "tris": 1776,
+     "verts": 3251,
+     "bytes": 24632,
+     "screen": 0.04
+    },
+    {
+     "level": 3,
+     "file": "lod/lma-hn-nhatholon-l3.glb.gz",
+     "tris": 756,
+     "verts": 1583,
+     "bytes": 13686,
+     "screen": 0
+    }
+   ]
+  }
+ }
+}

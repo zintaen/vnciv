@@ -94,10 +94,16 @@ let texP = null;
 export function loadGroundTextures(G, phone) {
   return (texP ??= (async () => {
     const N = G.doc.sizes[phone ? "phone" : "desk"], base = new URL("assets/game/tex/ground/", document.baseURI).href;
-    const one = async (f, srgb) => {
+    const half = async (f) => {
       const r = await fetch(base + f);
       if (!r.ok) throw new Error(`${f}: HTTP ${r.status}`);
-      const bmp = await createImageBitmap(await r.blob(), { premultiplyAlpha: "none", colorSpaceConversion: "none" });
+      return createImageBitmap(await r.blob(), { premultiplyAlpha: "none", colorSpaceConversion: "none" });
+    };
+    const one = async (k, srgb) => { // (two files of 4 layers each, stacked into one strip: one bitmap, sliced by texImage3D)
+      const [a, b] = await Promise.all([half(`${k}_${N}_a.webp`), half(`${k}_${N}_b.webp`)]);
+      const cv = new OffscreenCanvas(N, N * NL), x = cv.getContext("2d");
+      x.drawImage(a, 0, 0); x.drawImage(b, 0, N * 4); a.close(); b.close();
+      const bmp = await createImageBitmap(cv, { premultiplyAlpha: "none", colorSpaceConversion: "none" });
       const t = new DataArrayTexture(bmp, N, N, NL); // (texImage3D slices the strip: one layer per N rows)
       t.image = { data: bmp, width: N, height: N, depth: NL };
       t.wrapS = t.wrapT = RepeatWrapping; t.magFilter = LinearFilter; t.minFilter = LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = phone ? 2 : 8;
@@ -106,7 +112,7 @@ export function loadGroundTextures(G, phone) {
       t.onUpdate = () => { bmp.close?.(); t.image = { data: null, width: N, height: N, depth: NL }; }; // (on the GPU: the bitmap goes)
       return t;
     };
-    const [a, n] = await Promise.all([one(`albedo_${N}.webp`, true), one(`normal_${N}.webp`, false)]);
+    const [a, n] = await Promise.all([one("albedo", true), one("normal", false)]);
     GROUND.uGA.value = a; GROUND.uGN.value = n;
     G.doc.layers.slice(0, NL).forEach((l, i) => { GROUND.uTile.value[i] = l.tile_m || 3; });
     const near = G.doc.near_m?.[phone ? "phone" : "desk"]; if (near) GROUND.uNear.value.set(near[0], near[1]);

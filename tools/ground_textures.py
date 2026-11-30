@@ -5,8 +5,8 @@
 Reads web/data/game/ground.json "layers" (each: key, source {site: polyhaven|ambientcg, id}, tint). --fetch downloads
 the 1k maps (albedo, OpenGL normal, roughness) into data/raw/big/ground_tex/<id>/ (gitignored). Writes, per size in
 ground.json "sizes" (desk 512, phone 256):
-  web/assets/game/tex/ground/albedo_<N>.webp   N x (N * layers): sRGB albedo (× the layer's tint), alpha = roughness
-  web/assets/game/tex/ground/normal_<N>.webp   N x (N * layers): tangent normal, OpenGL (+Y up in the image)
+  web/assets/game/tex/ground/albedo_<N>_{a,b}.webp   N x (N * 4) each (layers 0-3, 4-7): sRGB albedo (× the layer's tint), alpha = roughness
+  web/assets/game/tex/ground/normal_<N>_{a,b}.webp   the same: tangent normal, OpenGL (+Y up in the image)
 and each layer's mean linear albedo back into ground.json ("mean": the far colour, so the near texture and the far
 paint agree). Layers are stacked top to bottom in ground.json order (a WebGL2 texture array: texImage3D slices an
 image vertically). Every source is CC0 (Poly Haven, ambientCG); THIRD_PARTY_NOTICES.md lists them.
@@ -75,9 +75,10 @@ def main():
                 L["rough"] = round(float(rough.mean()), 3)
         A = Image.fromarray((np.vstack(alb) * 255 + 0.5).astype(np.uint8), "RGBA")
         Nm = Image.fromarray((np.vstack(nor) * 255 + 0.5).astype(np.uint8), "RGB")
-        A.save(OUT / f"albedo_{N}.webp", quality=80, alpha_quality=50, method=6)
-        Nm.save(OUT / f"normal_{N}.webp", quality=80, method=6)
-        print(tier, N, (OUT / f"albedo_{N}.webp").stat().st_size, (OUT / f"normal_{N}.webp").stat().st_size)
+        for half, sl in (("a", slice(0, N * 4)), ("b", slice(N * 4, None))):  # (two files of 4 layers: each under the payload test's 450 KiB lazy-file cap)
+            A.crop((0, sl.start, N, sl.stop or N * len(alb))).save(OUT / f"albedo_{N}_{half}.webp", quality=72, alpha_quality=40, method=6)
+            Nm.crop((0, sl.start, N, sl.stop or N * len(nor))).save(OUT / f"normal_{N}_{half}.webp", quality=75, method=6)
+        print(tier, N, [(OUT / f"{k}_{N}_{h}.webp").stat().st_size for k in ("albedo", "normal") for h in "ab"])
     DATA.write_text(json.dumps(doc, ensure_ascii=False, indent=1) + "\n")
 
 

@@ -129,7 +129,7 @@ export function createCard(app, { mem, save, home }) {
 }
 
 const CSS = `
-.hm-card { position: fixed; z-index: 26; bottom: 256px; left: calc(12px + var(--dock-left, 0px)); width: 320px; max-width: calc(100vw - 24px); overflow-y: auto;
+.hm-card { position: fixed; z-index: 26; bottom: 256px; left: calc(12px + var(--dock-left, 0px)); width: 336px; max-width: calc(100vw - 24px); overflow-y: auto;
   padding: 8px 10px 10px; box-sizing: border-box; font-size: 13px; color: var(--ink); }
 .hm-head { display: flex; align-items: center; gap: 8px; }
 .hm .hm-title { flex: 1; display: block; margin: 0; font: normal 12.5px/1.4 var(--serif); letter-spacing: .12em; text-transform: uppercase; color: var(--gold-bright); }
@@ -144,7 +144,7 @@ const CSS = `
 .hm-src { font-size: 11.5px; color: var(--ink-dim); }
 .hm-src a { color: var(--ink-dim); }
 .hm-act { display: flex; flex-wrap: wrap; gap: 6px; }
-.hm-act .btn { font-size: 12.5px; padding: 4px 9px; }
+.hm-act .btn { font-size: 12.5px; padding: 4px 8px; }
 .hm-ask { display: grid; gap: 6px; margin: 6px 0 4px; font-size: 13px; }
 .hm-ask select { font: inherit; padding: 4px 6px; min-height: 30px; }
 .hm-note { margin: 0 !important; font-size: 12px !important; color: var(--ink-dim) !important; }

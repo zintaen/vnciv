@@ -5,7 +5,8 @@
   "Spawn rules: which archetypes suit a place type / region / month / hour / day / weather, with a relative weight w (ILLUSTRATIVE unless a source is named). regions null = everywhere; hours [from, to) Vietnam time; months solar; when: tetRun | trungThu | rain (rain: weight 4 × the raincoat share in rain, else 0; a day flag doubles w on that day, 0 otherwise).",
   "The Mekong in the flood season (solar months 9–11): vessels × 2.5, road vehicles × 0.6 (boats instead of bikes; illustrative).",
   "Sourced mixes stay inputs with their provenance: vehmix.json (road vehicles v2, VHLSS + stated shares), diversity.json mix (national road mix).",
-  "archetypes: interim visual stubs (kit model, 2D sprite) for ids the divassets catalog (data/catalog/<domain>.json) does not define yet; a catalog archetype's visual wins."
+  "archetypes: interim visual stubs (kit model, 2D sprite) for ids the divassets catalog (data/catalog/<domain>.json) does not define yet; a catalog archetype's visual wins.",
+  "slots: the role-play world's habitat slots (world.js planAnimals: a dog or chicken by a house front, ducks on water, a wader at the water's edge, a grazer on open ground; river boats; the near street trees of a tile) → catalog prefixes: each slot is filled by core/entities.pick for the scene's region, month and hour (migratory birds in their months, ducks only where the catalog keeps them), the slot left empty when no kind fits."
  ],
  "flood": {
   "region": "mekong",
@@ -622,6 +623,101 @@
   "vehicle.motorbike.rain_scooter": {
    "model": "veh_rain_scooter",
    "sprite": "rain_bike"
+  }
+ },
+ "slots": {
+  "animal": {
+   "dog": {
+    "place": "street",
+    "prefixes": [
+     "animal.land.dog",
+     "animal.land.dog_black",
+     "animal.land.dog_yellow",
+     "animal.land.cat",
+     "animal.land.cat_lying",
+     "animal.land.pig",
+     "animal.land.piglets",
+     "animal.land.pig_black"
+    ]
+   },
+   "chicken": {
+    "place": "street",
+    "prefixes": [
+     "animal.land.chicken",
+     "animal.land.chicken_flock"
+    ]
+   },
+   "duck": {
+    "place": "river",
+    "prefixes": [
+     "animal.land.duck",
+     "animal.land.duck_flock"
+    ]
+   },
+   "egret": {
+    "place": "lake",
+    "prefixes": [
+     "animal.air.egret",
+     "animal.air.heron",
+     "animal.air.stork",
+     "animal.air.crane_fly",
+     "animal.air.sarus_crane",
+     "animal.air.pelican",
+     "animal.air.bf_spoonbill",
+     "animal.air.sb_sandpiper",
+     "animal.air.nordmann"
+    ]
+   },
+   "buffalo": {
+    "place": "field",
+    "prefixes": [
+     "animal.land.buffalo",
+     "animal.land.buffalo_graze",
+     "animal.land.buffalo_calf",
+     "animal.land.cow_yellow",
+     "animal.land.cow_calf",
+     "animal.land.goat",
+     "animal.land.goat_herd",
+     "animal.land.horse"
+    ]
+   }
+  },
+  "vessel": {
+   "river": {
+    "place": "river",
+    "prefixes": [
+     "vessel.passenger.sampan",
+     "vessel.fishing.ghe",
+     "vessel.cargo.barge",
+     "vessel.cargo.barge_loaded",
+     "vessel.cargo.barge_rice",
+     "vessel.passenger.do_ngang",
+     "vessel.passenger.xuong",
+     "vessel.passenger.tourist_river",
+     "vessel.fishing.net_raft",
+     "vessel.passenger.motor"
+    ]
+   }
+  },
+  "flora": {
+   "street_tree": {
+    "place": "street",
+    "prefixes": [
+     "flora.tree.tree_bang",
+     "flora.tree.tree_sao",
+     "flora.tree.tree_dau",
+     "flora.tree.tree_phuong",
+     "flora.tree.tree_sau",
+     "flora.tree.tree_me",
+     "flora.tree.tree_bang_lang",
+     "flora.tree.tree_su",
+     "flora.tree.tree_thong",
+     "flora.tree.tree_dipterocarp",
+     "flora.tree.palm_coconut",
+     "flora.tree.palm_areca",
+     "flora.tree.tree_tram"
+    ]
+   }
   }
  }
 }

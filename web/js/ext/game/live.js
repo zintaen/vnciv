@@ -54,7 +54,7 @@ export function lookChar(code) {
 }
 
 export function createLive(S) {
-  let life = null, vehmix = null;
+  let life = null, vehmix = null, schools = null;
   let ready = null, N = null, crowd = null, sim = null, graph = null, parked = [], parkedAt = null, members = new Map(), talk = null;
   const phone = S.phone, FAR = phone ? 110 : 150, DRAW_R = phone ? 260 : 450, nearAgents = [];
   const shown = new Map(); // parked id → {obj, kind}
@@ -79,9 +79,10 @@ export function createLive(S) {
     crowd = new Crowd(w.scene, { near: phone ? 4 : 8, nearR: phone ? 22 : 30, farR: FAR, frames: phone ? 4 : 8, lod2R: phone ? 45 : 70, shadows: !phone,
       renderer: w.renderer?.isWebGLRenderer ? w.renderer : null, cell: phone ? [32, 64] : [48, 96] }); // (impostors beyond lod2R; WebGPU: LOD2 meshes)
     w.cutCrowd(FAR);
-    vehmix ??= await fetch(new URL("data/vehmix.json", document.baseURI)).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+    const get = (f) => fetch(new URL(`data/${f}`, document.baseURI)).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+    [vehmix, schools] = await Promise.all([vehmix ?? get("vehmix.json"), schools ?? get("schools.json")]);
     if (my !== gen) return;
-    life = createLife({ world: w, C, crowd, phone, vehmix }); // (core/life: groups at the parks, lakes, markets, pagodas and shop fronts)
+    life = createLife({ world: w, C, crowd, phone, vehmix, schools }); // (core/life: groups at the parks, lakes, markets, pagodas and shop fronts)
     const idle = globalThis.requestIdleCallback ? (f) => requestIdleCallback(f, { timeout: 1500 }) : (f) => setTimeout(f, 50);
     // the world core's OSM road graph (one-way streets, turn restrictions, mapped lights, maxspeed) for the roads the
     // scene draws (classes 0–4); the scene's own rows when the file is missing

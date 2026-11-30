@@ -26,7 +26,9 @@ export function hourWeight(wins, h) {
   return w;
 }
 const ARCH = new Map(), ROWS = new Map();
-let STUB = {}, FLOOD = null;
+let STUB = {}, FLOOD = null, SLOTS = {};
+/** spawn.json slots: {domain: {slot: {place, prefixes}}} (the role-play world's habitat slots). */
+export const slotOf = (domain, slot) => SLOTS[domain]?.[slot] || null;
 
 let ROLES = {};
 /** Flatten an activities.json row into the shape core/life reads (levelOf, planPlace, sceneAt). */
@@ -42,7 +44,7 @@ export function useCatalog({ activities = null, spawn = null, archetypes = null 
     for (const a of activities.activities || []) { const f = flat(a); ACTS.push(f); ACT[f.id] = f; }
   }
   if (spawn) {
-    STUB = spawn.archetypes || {}; FLOOD = spawn.flood || null;
+    STUB = spawn.archetypes || {}; FLOOD = spawn.flood || null; SLOTS = spawn.slots || {};
     for (const r of spawn.rules_spawn || []) ROWS.set(r.id, { w: 1, regions: null, months: null, hours: null, when: null, places: null, ...r, explicit: true });
   }
   if (archetypes) registerArchetypes(archetypes);
@@ -102,7 +104,7 @@ export function pick(domain, ctx, r) {
 export const seedOf = (...parts) => (hashStr(parts.join(":")) % 1000003) / 1000003;
 
 let loading = null;
-const LIFE_DOMAINS = ["person", "prop", "animal"]; // (what the activities' members and props are picked from)
+const LIFE_DOMAINS = ["person", "prop", "animal", "vessel", "flora"]; // (what the activities' members and props are picked from)
 const domains = new Map();
 const getJson = (f, u) => f(u).then((r) => (r.ok ? r.json() : null)).catch(() => null);
 /** activities.json and spawn.json, once (a failed load is tried again on the next call). → true when the activities are in. */

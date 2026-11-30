@@ -1,7 +1,7 @@
 // node web/js/core/life.test.mjs — daily life: schedule determinism, regional mixes, no-overlap invariants.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { dayOf, moodOf, regionOf, vehRegionAt, levelOf, ACT, ACTS, planPlace, sceneAt, strollAt, BODY, formOf, PLACE_R, memberKind, propsOf } from "./life.js";
+import { dayOf, moodOf, regionOf, vehRegionAt, levelOf, ACT, ACTS, planPlace, sceneAt, strollAt, BODY, formOf, PLACE_R, memberKind, propsOf, stepRound } from "./life.js";
 import { useCatalog, query as kindsFor, pick as pickKind, registerArchetypes, visualOf } from "./entities.js";
 
 const data = (f) => JSON.parse(readFileSync(new URL(`../../data/${f}`, import.meta.url)));
@@ -141,4 +141,22 @@ for (const a of ACTS) {
   assert.ok(pr.length === 1 && /^prop\.(street_trade|stall)\./.test(pr[0]) && visualOf(pr[0])?.model, `a trade's stall from the catalog: ${pr}`);
   const an = kinds({ id: "l1", kind: "lake", region: "mekong" }, "animals", "2026-12-01T09:00:00");
   assert.ok([...an].every((id) => id && id.startsWith("animal.")) && an.size >= 2, `animals: ${[...an]}`);
+}
+
+// sidewalk walkers step round the groups (the role-play: world.js walkPos), never into a wall
+{
+  const P = [0.5, 0, 3, 0, 0, 0.2, -10, 0], G = [{ x: 0, y: 0, r: 1.5 }];
+  stepRound(P, G, (x) => x > -1.95);
+  assert.ok(Math.hypot(P[0], P[1]) >= 1.95 - 1e-9 && Math.hypot(P[4], P[5]) >= 1.95 - 1e-9, "inside → onto the edge");
+  assert.deepEqual([P[2], P[3], P[6], P[7]], [3, 0, -10, 0], "outside: left alone");
+  const Q = [-0.5, 0]; stepRound(Q, G, (x) => x > -1.95);
+  assert.deepEqual(Q, [-0.5, 0], "no step where it is not on foot");
+}
+
+// schools: the run and the gate at arrival and dismissal on school days, the flag on Monday, nothing on Sunday
+{
+  const pl = planPlace({ id: "sch", kind: "school", region: "north" }), acts = (iso) => sceneAt(pl, at(iso), { day: dayOf(at(iso)), mood: calm }).map((g) => g.act);
+  assert.ok(acts("2026-12-01T06:55:00").includes("schoolrun") && acts("2026-12-01T16:40:00").includes("parents") && acts("2026-12-01T16:40:00").includes("gatefood"));
+  assert.ok(acts("2026-11-30T07:15:00").includes("flag") && !acts("2026-12-01T07:15:00").includes("flag"), "Monday flag ceremony");
+  assert.deepEqual(acts("2026-12-06T16:40:00"), [], "Sunday: no school");
 }

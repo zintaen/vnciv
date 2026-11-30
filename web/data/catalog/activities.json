@@ -2188,6 +2188,7 @@
     "en": "Monday flag ceremony"
    },
    "places": [
+    "school",
     "campus"
    ],
    "participants": [
@@ -2390,6 +2391,186 @@
    "provenance": {
     "nature": "illustrative",
     "note": "Who and which kinds come from the entity catalog's habitat and time; hours illustrative."
+   }
+  },
+  {
+   "id": "schoolrun",
+   "name": {
+    "vi": "Đưa đón học sinh",
+    "en": "The school run"
+   },
+   "places": [
+    "school"
+   ],
+   "who": "child",
+   "group": {
+    "form": "ring",
+    "size": [
+     4,
+     10
+    ],
+    "max_groups": 2
+   },
+   "time": {
+    "hours": [
+     [
+      6.25,
+      6.5,
+      7,
+      7.5,
+      1
+     ],
+     [
+      10.5,
+      10.75,
+      11.25,
+      11.5,
+      0.6
+     ],
+     [
+      16,
+      16.25,
+      17,
+      17.5,
+      1
+     ]
+    ]
+   },
+   "rules": {
+    "off0": 1
+   },
+   "weather": "cover",
+   "anims": {
+    "3d": "play"
+   },
+   "props": [],
+   "participants": [
+    "person.young"
+   ],
+   "provenance": {
+    "nature": "illustrative",
+    "note": "School hours typical (HCMC 2025–26: gates 6:30, morning out from 10:30, afternoon 16:00–17:00, diversity.json); the school is OpenStreetMap's (schools.json)."
+   }
+  },
+  {
+   "id": "parents",
+   "name": {
+    "vi": "Phụ huynh chờ ở cổng trường",
+    "en": "Parents waiting at the school gate"
+   },
+   "places": [
+    "school"
+   ],
+   "who": "adult",
+   "group": {
+    "form": "line",
+    "size": [
+     3,
+     8
+    ],
+    "max_groups": 2
+   },
+   "time": {
+    "hours": [
+     [
+      10.5,
+      10.75,
+      11.25,
+      11.5,
+      0.6
+     ],
+     [
+      15.75,
+      16,
+      17,
+      17.5,
+      1
+     ]
+    ]
+   },
+   "rules": {
+    "off0": 1
+   },
+   "weather": "cover",
+   "anims": {
+    "3d": "idle"
+   },
+   "props": [],
+   "participants": [
+    "person.everyday",
+    "person.weather",
+    "person.ethnic",
+    "person.rural.nonla",
+    "person.rural.aobaba"
+   ],
+   "provenance": {
+    "nature": "illustrative",
+    "note": "School hours typical (HCMC 2025–26: gates 6:30, morning out from 10:30, afternoon 16:00–17:00, diversity.json); the school is OpenStreetMap's (schools.json)."
+   }
+  },
+  {
+   "id": "gatefood",
+   "name": {
+    "vi": "Hàng quà trước cổng trường",
+    "en": "Snack stalls at the school gate"
+   },
+   "places": [
+    "school"
+   ],
+   "who": "vendor",
+   "group": {
+    "form": "stall",
+    "size": [
+     2,
+     4
+    ],
+    "max_groups": 2
+   },
+   "time": {
+    "hours": [
+     [
+      6,
+      6.25,
+      7.25,
+      7.5,
+      0.7
+     ],
+     [
+      10.25,
+      10.5,
+      11.25,
+      11.75,
+      0.6
+     ],
+     [
+      15.75,
+      16,
+      17.25,
+      17.75,
+      1
+     ]
+    ]
+   },
+   "rules": {
+    "off0": 1
+   },
+   "weather": "trade",
+   "anims": {
+    "3d": "sell"
+   },
+   "props": [
+    "?prop.stall"
+   ],
+   "participants": [
+    "person.vendor",
+    "person.everyday.vendor",
+    "person.work.vendor_basket",
+    "person.work.porter",
+    "person.ethnic"
+   ],
+   "provenance": {
+    "nature": "illustrative",
+    "note": "School hours typical (HCMC 2025–26: gates 6:30, morning out from 10:30, afternoon 16:00–17:00, diversity.json); the school is OpenStreetMap's (schools.json)."
    }
   }
  ],

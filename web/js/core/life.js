@@ -143,7 +143,7 @@ export function formOf(f, n, phi) {
 
 // --- a place's plan and its scene ---------------------------------------------------------------------------------------------
 /** Kinds of places and their radius (m) when the data has none. */
-export const PLACE_R = { park: 28, lake: 34, market: 30, street: 3.5, pagoda: 14, church: 14, harbour: 26, beach: 34, campus: 16, floating: 40 };
+export const PLACE_R = { park: 28, lake: 34, market: 30, street: 3.5, pagoda: 14, church: 14, harbour: 26, beach: 34, campus: 16, floating: 40, school: 16 };
 
 /**
  * Every group the place's activities can hold, placed once (seeded by the place id) with no overlap: groups at least
@@ -220,4 +220,16 @@ export function memberKind(plan, q, j, ctx) {
 /** The group's props as catalog ids: "?a|b" entries picked among those prefixes (stable per group), the rest as given. */
 export function propsOf(plan, q, ctx) {
   return ACT[q.act].props.map((p, k) => (p[0] === "?" ? pick("prop", { ...ctx, place: null, region: plan.place.region, prefixes: p.slice(1).split("|") }, seedOf(plan.place.id, q.act, q.g, k)) : p)).filter(Boolean);
+}
+
+/** Walkers [x0, y0, x1, y1 …] (P, scene metres) stepped round groups [{x, y, r}] (a group's circle + 0.45 m), each onto
+ *  the circle's edge where ok(x, y) (on foot there); others left. The role-play's sidewalk walkers vs life3d's groups. */
+export function stepRound(P, groups, ok = () => true) {
+  for (const g of groups) for (let i = 0; i + 1 < P.length; i += 2) {
+    const dx = P[i] - g.x, dy = P[i + 1] - g.y, d = Math.hypot(dx, dy), r = g.r + 0.45;
+    if (d >= r || d < 1e-6) continue;
+    const nx = g.x + (dx / d) * r, ny = g.y + (dy / d) * r;
+    if (ok(nx, ny)) { P[i] = nx; P[i + 1] = ny; }
+  }
+  return P;
 }

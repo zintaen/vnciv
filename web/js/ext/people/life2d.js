@@ -26,7 +26,7 @@ export function createLife2D(H) {
   let LP = null, lpLoading = null, VM = null;
   const SKIP2D = new Set(["stroll", "streetfood"]); // (drawn by nightLife: one owner each)
   const MARKET2D = new Set(["weekly", "flowers", "lanternstall", "liondance"]); // (a marketplace's daily crowd is markets()'s)
-  const ensureLife = () => (lpLoading ||= Promise.all([...["poi", "flows", "livelihood", "vehmix"].map((n) => app.loadData(n).catch(() => null)), ensureParks(), loadCatalog()]).then(([P, Fl, Lv, vm, , cat]) => {
+  const ensureLife = () => (lpLoading ||= Promise.all([...["poi", "flows", "livelihood", "vehmix", "schools"].map((n) => app.loadData(n).catch(() => null)), ensureParks(), loadCatalog()]).then(([P, Fl, Lv, vm, Sc, , cat]) => {
     if ((!P || !cat) && !navigator.onLine) { addEventListener("online", () => { lpLoading = null; }, { once: true }); return; }
     VM = vm;
     const L0 = [], add = (x, y, kind, name, o = {}) => { if (x != null) L0.push({ x, y, kind, name: name || "", ...o }); };
@@ -34,6 +34,7 @@ export function createLife2D(H) {
     for (const r of P?.points?.worship || []) add(r[0], r[1], r[4] === chr ? "church" : "pagoda", r[2]);
     for (const r of P?.points?.beach || []) add(r[0], r[1], "beach", r[2], { coast: true });
     for (const r of P?.points?.university || []) add(r[0], r[1], "campus", r[2]);
+    for (const r of Sc?.rows || []) add(r[0], r[1], "school", r[2]); // (schools.json: OpenStreetMap amenity=school)
     for (const h of Fl?.fishing || []) add(h.x, h.y, "harbour", h.name, { coast: true });
     for (const m of Lv?.markets || []) if (m.days?.length && m.at) add(m.at.x, m.at.y, "market", (document.documentElement.lang === "en" ? m.en : m.vi), { weekday: m.days[0] % 7 });
     for (let k = 0; k < (PK()?.n || 0); k++) add(PK().x[k], PK().y[k], "park", PK().name[k]);

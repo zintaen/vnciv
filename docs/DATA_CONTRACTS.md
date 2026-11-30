@@ -3051,3 +3051,9 @@ The divassets stream owns the archetype taxonomy and `web/data/catalog/<domain>.
   apart, people ≥ 0.7 m apart, strollers on outer loops), `sceneAt(plan, ms, ctx)`, `strollAt`. Same place + time ⇒
   same scene in the atlas (ext/people life at places, metres × the figures' scale) and the role-play
   (ext/game/life3d.js, chars.js Crowd clips, kit tables / stools / stalls).
+- `web/data/schools.json` (`pipeline/build/ext_divlife.py`, source osm_poi): `{version, sources, retrieved, rules, states,
+  cols [x, y, name, state, level], rows}`: OpenStreetMap amenity=school (8,895), level from the name (1 mầm non … 4
+  THPT, 0 unknown). School-gate life (activities schoolrun, parents, gatefood, flag) in both views; lazy.
+- spawn.json `slots {domain: {slot: {place, prefixes}}}`: the role-play world's habitat slots (world.js planAnimals
+  dog / chicken / duck / egret / buffalo, river boats, near street trees) filled by core/entities.pick for the scene's
+  region (by elevation: the northern mountains ≥ 300 m), month and hour (`world.setLifeKinds`, from life3d.js).

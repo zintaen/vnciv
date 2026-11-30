@@ -9,7 +9,7 @@
 // dresses people in ponchos; the hour follows the scene's clock (mode.setHour fixes it). Illustrative (labelled in the
 // dialogue and the Map panel notes like the atlas's).
 import { InstancedMesh, Matrix4, Quaternion, Vector3, BoxGeometry, CylinderGeometry, MeshLambertMaterial } from "../../vendor/three/three.module.js";
-import { loadCatalog, visualOf, archetype } from "../../core/entities.js";
+import { loadCatalog, visualOf, archetype, pick, slotOf, seedOf } from "../../core/entities.js";
 import { dayOf, moodOf, regionOf, planPlace, sceneAt, strollAt, memberSeed, memberKind, propsOf, ACT } from "../../core/life.js";
 import { charIds } from "./chars.js";
 import { freshWeather, VN_MS } from "../../core/clock.js";
@@ -61,17 +61,41 @@ export function scenePlaces(C) {
   return out;
 }
 
+/** The OpenStreetMap schools (schools.json rows, map units) inside the scene square, in scene metres (logic.js toLocal). */
+export function schoolPlaces(C, doc) {
+  const out = [], m = C.map?.m_per_unit || 200, h = (C.half_m || 1500) - 20;
+  if (!C.map) return out;
+  for (const r of doc?.rows || []) {
+    const x = (r[0] - C.map.x) * m, y = (C.map.y - r[1]) * m;
+    if (Math.abs(x) < h && Math.abs(y) < h) out.push({ id: `${C.id}:school:${Math.round(x)}:${Math.round(y)}`, kind: "school", x, y, r: 14, name: r[2] });
+  }
+  return out;
+}
+
 /** createLife({world, C, crowd, phone, vehmix}) → {update(px, py, S), dispose(), stats()} — call update each frame. */
-export function createLife({ world, C, crowd, phone, vehmix = null }) {
-  const sp = world.space, R = phone ? 90 : 140, CAP = phone ? 50 : 150, region = regionOf({ vr: vehmix?.states?.[C.state_abbr] ?? null, lat: C.origin?.lat ?? 16 });
+export function createLife({ world, C, crowd, phone, vehmix = null, schools = null }) {
+  // the scene's region: its province's (vehmix), the northern mountains by the scene's median ground height (≥ 300 m)
+  const zs = [...(C.terrain?.z || [])].sort((a, b) => a - b), elev = zs.length ? zs[zs.length >> 1] : 0;
+  const sp = world.space, R = phone ? 90 : 140, CAP = phone ? 50 : 150, region = regionOf({ vr: vehmix?.states?.[C.state_abbr] ?? null, lat: C.origin?.lat ?? 16, elev });
   const rings = (world.life?.().crowd || []).filter((o) => o.rad > 0 && !o.p && !o.legs); // the world's walkers circling a market or landmark
   const free = (x, y, r) => sp && sp.clear(x, y) >= 0.8 && !sp.hit(x, y, r + 0.25) && !sp.wet(x, y) && !world.block.hit(x, y, r) &&
     rings.every((o) => Math.abs(Math.hypot(x - o.x, y - o.y) - o.rad) > 1.2 + r);
-  const fixed = scenePlaces(C).map((p) => ({ ...p, region }));
+  const fixed = [...scenePlaces(C), ...schoolPlaces(C, schools)].map((p) => ({ ...p, region }));
   let shops = [], shopsAt = null, ready = false, lastAt = -1e9, lastP = [1e9, 1e9];
   const plans = new Map(), shown = new Map(); // place id → plan; member key → {m, g, j, p}
   let catP = null; // (a failed load is tried again 3 s later)
-  const ensureCat = () => (catP ||= loadCatalog({ base: new URL("data/catalog/", document.baseURI).href }).then((ok) => { ready = ok; if (!ok) setTimeout(() => { catP = null; }, 3000); }));
+  const ensureCat = () => (catP ||= loadCatalog({ base: new URL("data/catalog/", document.baseURI).href }).then((ok) => { ready = ok; if (!ok) setTimeout(() => { catP = null; }, 3000); else worldKinds(); }));
+  // the world's own habitat slots (animals by houses, on water, at the water's edge, on open ground; river boats; near
+  // street trees) filled with the catalog's kinds for this region, month and hour (spawn.json slots)
+  function worldKinds() {
+    const now = Date.now(), day = dayOf(now), ctx = { region, month: day.m, h: day.h, day };
+    const model = (domain, slot, r) => { const sl = slotOf(domain, slot); if (!sl) return undefined; const id = pick(domain, { ...ctx, place: sl.place, prefixes: sl.prefixes }, r); return id ? visualOf(id)?.model || null : null; };
+    world.setLifeKinds?.({
+      animal: (slot, r) => { const m = model("animal", slot, r); return m === undefined ? slot : m; },
+      vessels: () => (slotOf("vessel", "river") ? [0, 1, 2, 3].map((k) => model("vessel", "river", seedOf(C.id, "boat", k)) || "boat_sampan") : null),
+      tree: (k, x, y) => model("flora", "street_tree", seedOf(C.id, "tree", k, Math.round(x / 50), Math.round(y / 50))) || null,
+    });
+  }
   ensureCat();
   function nearShops(px, py) { // shop fronts within R: one spot in ~6, 2.6 m out from the front (seeded by the house)
     const out = [];
@@ -111,6 +135,7 @@ export function createLife({ world, C, crowd, phone, vehmix = null }) {
 
   function rebuild(px, py, ms, mood) {
     if (!shopsAt || Math.hypot(px - shopsAt[0], py - shopsAt[1]) > 60) { shops = nearShops(px, py); shopsAt = [px, py]; }
+    const obst = [];
     const day = dayOf(ms), want = new Map(), ctx = { day, mood, month: day.m, h: day.h }, rigged = new Set(charIds());
     for (const pm of props.values()) if (pm) pm.n = 0;
     const list = [...fixed, ...shops].filter((p) => Math.abs(p.x - px) < R + p.r && Math.abs(p.y - py) < R + p.r)
@@ -120,6 +145,7 @@ export function createLife({ world, C, crowd, phone, vehmix = null }) {
       for (const g of sceneAt(pl, ms, { day, mood })) {
         if (want.size + g.n > CAP) break;
         const q = g.q, a = ACT[q.act], gx = p.x + q.x, gy = p.y + q.y;
+        if (!q.loop) obst.push({ x: gx, y: gy, r: q.ext });
         for (let j = 0; j < g.n; j++) {
           // the member's catalog archetype (core/life memberKind): a rigged character joins the crowd; a kit-only figure
           // (an artisan at work, a lottery seller, an animal) stands as its model
@@ -140,6 +166,7 @@ export function createLife({ world, C, crowd, phone, vehmix = null }) {
       }
     }
     for (const pm of props.values()) if (pm) { pm.mesh.count = pm.n; pm.mesh.instanceMatrix.needsUpdate = true; }
+    world.setObstacles?.(obst); // (the world's sidewalk walkers step round these groups)
     for (const [k, s] of shown) if (!want.has(k)) { crowd.remove(s.m); shown.delete(k); }
     for (const [k, w] of want) {
       let s = shown.get(k);
@@ -175,6 +202,7 @@ export function createLife({ world, C, crowd, phone, vehmix = null }) {
       for (const s of shown.values()) place(s, ms);
     },
     dispose() {
+      world.setObstacles?.(null);
       for (const s of shown.values()) crowd.remove(s.m);
       shown.clear();
       for (const pm of props.values()) if (pm) { pm.mesh.removeFromParent(); if (!pm.kit) pm.mesh.geometry.dispose(); pm.mesh.dispose(); }

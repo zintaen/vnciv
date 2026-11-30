@@ -21,6 +21,11 @@ import { travel } from "./mode/travel.js";
 import { injectCss } from "./mode/css.js";
 /** A turn of the event loop in idle time (≤ 250 ms away): between a phone's build stages V8 gets to collect the last
  *  stage's garbage (a setTimeout(0) turn left it no idle time). */
+// The shader programs outlive a scene: the next scene's materials ask for the same few dozen (three compiles a program
+// again once its last material is disposed: ~20 MB of shader strings per switch, the phone's heap peak, and a slower switch)
+// ponytail: kept for the session (the keys are shared by every scene); a cap if scenes start bringing many keys of their own
+const keptPrograms = new WeakSet();
+const keepPrograms = (r) => { for (const p of r?.info?.programs || []) if (!keptPrograms.has(p)) { keptPrograms.add(p); p.usedTimes++; } };
 const idleTurn = () => new Promise((ok) => (globalThis.requestIdleCallback ? requestIdleCallback(() => ok(), { timeout: 250 }) : setTimeout(ok, 0)));
 
 const EMOTES = ["👋", "😀", "❤️", "👍", "🎉", "😮", "🙏", "📸"];
@@ -194,6 +199,7 @@ class Session {
   release() {
     this.live.drop(); this.stream?.root.removeFromParent(); this.stream?.attach(null); this.me?.removeFromParent(); this.me?.userData.dispose?.();
     if (this.look) { const st = this.look.state(); this.look.dispose(); this.lastLook = { state: () => st }; this.look = null; } // (its tier and probe carry over: attachLook prev; only the state, not the old scene)
+    if (this.renderer && this.world?.renderer === this.renderer) keepPrograms(this.renderer);
     this.world?.dispose(!!this.renderer && this.world.renderer === this.renderer);
     for (const id of [...this.peers.keys()]) this.dropPeer(id);
     this.bubbles = []; this.world = null; this.C = null; this.near = null;

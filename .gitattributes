@@ -1,0 +1,22 @@
+# Generated files: a merge keeps our side of each (merge=ours; once per clone: git config merge.ours.driver true), then
+# `uv run python tools/regen.py` rewrites them all from the merged sources and CI's regenerate-and-diff step checks it
+# (docs/CONTRIBUTING.md "Generated files"). Without the driver set, git shows an ordinary conflict: regenerate the same way.
+web/js/ext/list.js merge=ours
+web/js/i18n/vi.js merge=ours
+web/js/i18n/vi-more.js merge=ours
+web/js/i18n/vi-data.js merge=ours
+web/js/i18n/vi-data-more.js merge=ours
+web/data/sources.json merge=ours
+web/data/data-licences.json merge=ours
+web/data/catalog/index.json merge=ours
+web/data/catalog/animal.json merge=ours
+web/data/catalog/building.json merge=ours
+web/data/catalog/flora.json merge=ours
+web/data/catalog/fx.json merge=ours
+web/data/catalog/person.json merge=ours
+web/data/catalog/prop.json merge=ours
+web/data/catalog/rail.json merge=ours
+web/data/catalog/structure.json merge=ours
+web/data/catalog/vehicle.json merge=ours
+web/data/catalog/vessel.json merge=ours
+CHANGELOG.md merge=ours

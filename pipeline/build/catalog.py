@@ -1,10 +1,15 @@
-"""sources.json: the Almanac's bibliography from the source registry and download manifests."""
+"""sources.json: the Almanac's bibliography from the source registry and download manifests.
+
+A source whose download manifest is not on this machine (a fresh clone, CI's regenerate-and-diff: tools/regen.py) keeps
+the file list the committed sources.json has for it, so the output depends on the registry, not on what was downloaded."""
 from __future__ import annotations
+
+import json
 
 from .. import licences
 from ..fetch import manifest
 from ..sources import SOURCES
-from ..store import write_web
+from ..store import WEB, write_web
 
 EXTRA = [
     dict(id="nso_yearbook", title="Statistical Yearbook of Vietnam 2025 (and 2024) and PX-Web database",
@@ -77,9 +82,11 @@ def vintage(sid, files):
 
 def build():
     out = []
+    known = WEB / "sources.json"
+    known = {s["id"]: s["files"] for s in json.loads(known.read_text())} if known.exists() else {}
     for s in SOURCES:
         man = manifest(s["id"])
-        files = [{"file": k, **v} for k, v in man.items()]
+        files = [{"file": k, **v} for k, v in man.items()] if man else known.get(s["id"], [])
         out.append({k: v for k, v in s.items() if k != "files"} | {"vintage": vintage(s["id"], files), "files": files})
     for s in EXTRA:
         out.append(s | {"vintage": VINTAGE.get(s["id"]), "files": [f | {"retrieved": None, "sha256": None, "bytes": None} for f in s["files"]]})

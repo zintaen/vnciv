@@ -2725,6 +2725,24 @@ Source `h3_osm_vietnam`, © OpenStreetMap contributors, ODbL 1.0 (the files are 
   building:colour is the paint, building:material glass → glass facade.
 
 
+### Near ground and ground cover (stream real3: ground.js, cover.js, tools/ground_textures.py)
+
+* `web/data/game/ground.json`: `layers` (8, in texture-array order: key, tile_m, optional linear `tint`, `source` {site,
+  id, url, licence}; `mean` linear albedo and `rough` written by the tool), `sizes` {desk 512, phone 256} (texture
+  tier by device, the same data), `near_m` {desk, phone}: [full, gone] metres of the textured ring, `classes` (country
+  class id → layer weights; `soil` = the region's soil), `water_classes`, `soils` {vehmix region → layer key, default}.
+* `web/assets/game/tex/ground/albedo_<N>.webp` (N × 8N, sRGB albedo, alpha = roughness ≥ 0.5) and `normal_<N>.webp`
+  (OpenGL tangent normals): layer strips top to bottom, uploaded as WebGL2 texture arrays (texImage3D slices them).
+* Terrain vertices carry `lu` (rice, field, forest, water shares) and `gw0`/`gw1` (the 8 layer weights), Uint8
+  normalised. The real look reads albedo, normals and roughness; the clean look the albedo only. Water (water classes,
+  flooded paddies, canals) mirrors the hour's sky (`setSky` from world.js setDay) with animated ripples (emissive).
+* `spawn.json` `country.cover`: `radius_m` {desk, phone}, `lod1_m`, `kinds` [{id, layout grid | scatter, classes,
+  grid_m | cell_m + density (+ radius_m), by_stage {riceStage → [[catalog id, w]…]} | pick, slope_min?, regions?}].
+  cover.js plans the instances by hash of the world cell (deterministic), never inside the scene square nor on a street
+  tile's road or building, re-plans after 3 m; the ground shader shows paddies as canopy past `GROUND.uCover`.
+* `spawn.json` `country.stands[].regions` (optional): the stand applies only where vehmix's region is one of these
+  (countrylife.js planTile and slotAt).
+
 ## Vehicles v2 (phase V: sprites-v atlas, vehicles2 kit pack, transit.json, vehmix.json; not wired yet)
 
 Prepared for phase S (2D rule-based sim) and G5d (3D seamless world). **Nothing here is wired into street, people,

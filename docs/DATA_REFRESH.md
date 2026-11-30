@@ -41,13 +41,13 @@ Exit status: 0 done or nothing new, 1 error (nothing installed), 2 tests failed,
 ends with `catalog` (sources.json records each file's retrieved date). `pack` runs by itself whenever lenses.json is
 written. The downstream rules:
 
-- `stats` → cities, citizens, districts, lenses, timeline.
+- `stats` → cities, citizens, districts, lenses, indicators.
 - `cities` → districts, places, trade, ext_motion.
 - `lenses` rewrites lenses.json from scratch and writes `_storms`. So every `ext_*` builder that appends to
-  lenses.json or reads `_storms` runs again after it (found by reading the builders' code), then disasters and timeline.
-- `disasters` → ext_seasons, timeline.
+  lenses.json or reads `_storms` runs again after it (found by reading the builders' code), then disasters and indicators.
+- `disasters` → ext_seasons, indicators.
 - `trade` → ext_motion.
-- `ext_env` → ext_living, timeline.
+- `ext_env` → ext_living, indicators.
 
 Run a refresh only when no other work is rebuilding `web/data`.
 
@@ -114,7 +114,7 @@ run `uv run python -m pipeline fetch`, then rebuild that layer's builder.
     ones. Some indicators exist only at 34 (HDI, FDI, doctors). Never sum or split across levels by hand.
   - **Preliminary vs final.** "Sơ bộ" = prel, "Ước tính" = est. When the next edition makes a preliminary year final,
     that is a changed value: update the status column too.
-  - **Definition breaks** need a `series[].note`: add it to `BREAKS` in `pipeline/build/timeline.py`. Past breaks:
+  - **Definition breaks** need a `series[].note`: add it to `BREAKS` in `pipeline/build/indicators.py`. Past breaks:
     poverty standards, ICLS19 labour from 2021, HDI PPPs, the population revision to the 2019 census, urban population
     after the ward rearrangement.
   - Known NSO errors stay fixed in code: for example, the appendix rice tables swap the Gia Lai and Khánh Hòa rows
@@ -124,11 +124,11 @@ run `uv run python -m pipeline fetch`, then rebuild that layer's builder.
 
 - **Check:** the API's most recent non-empty `PA.NUS.FCRF` year for VNM.
 - **Automatic:** downloads `…?format=json&date=2010:<this year>` and diffs every year. It writes `data/stats/wb_fx.json`
-  and `data/raw/wb_fx.json`, then rebuilds stats onwards plus ext_themes and timeline. `stats.FX_YEAR` is 2025: the
+  and `data/raw/wb_fx.json`, then rebuilds stats onwards plus ext_themes and indicators. `stats.FX_YEAR` is 2025: the
   2025 rate is used as soon as it exists.
 - **Check afterwards:** text that says "2024 rate" or "the 2025 rate is not yet published". The command lists these
   lines: `lenses.py` descriptions, `catalog.py`, README "Gold" row. Translate the changed strings.
-- **Gotcha:** the World Bank also revises past years. These show as changed values, and every timeline money series
+- **Gotcha:** the World Bank also revises past years. These show as changed values, and every money series
   moves with them.
 
 ### IBTrACS (`ibtracs`)
@@ -137,7 +137,7 @@ run `uv run python -m pipeline fetch`, then rebuild that layer's builder.
 - **Automatic:** downloads the Western Pacific CSV (~115 MB) and diffs storms since 1980 with a fix in the map window:
   new storms, new seasons, and track-type changes (PROVISIONAL → main). It then rebuilds:
   - lenses (typhoon counts and `_storms`) and the lens-reading `ext_*` builders;
-  - disasters, ext_seasons, timeline;
+  - disasters, ext_seasons, indicators;
   - catalog.
 - **Gotcha:** provisional storms are labelled by the build (`provisional_seasons`). The README sentence "the 2025–2026
   seasons are still provisional" is listed among the old-vintage lines: update it when that set changes.
@@ -217,7 +217,7 @@ run `uv run python -m pipeline fetch`, then rebuild that layer's builder.
 - **Manual:** VCCI publishes no composite.
   1. Take the weights and rank-group cut-offs from the new report and cite their pages.
   2. Write `pipeline/nso/pci<year>.py` like `pci2025.py`: it must reproduce every published rank group.
-  3. Update `stats.py`, the `lenses.py` text and the timeline `BREAKS["pci"]` note (a method change is a definition
+  3. Update `stats.py`, the `lenses.py` text and the `BREAKS["pci"]` note (indicators.py) (a method change is a definition
      break).
   4. Then `--build-only`.
 
@@ -246,8 +246,8 @@ source brings a theme back: refresh it, rebuild its builder and `indicators`, th
 
 ## Before committing (every source)
 
-- **Definition breaks.** A series whose definition, base or unit changes gets a note (`BREAKS` in `timeline.py` →
-  `timeline.json` `series[].note`). Never join two definitions silently.
+- **Definition breaks.** A series whose definition, base or unit changes gets a note (`BREAKS` in `indicators.py` →
+  `indicators.json` `indicators[].note`). Never join two definitions silently.
 - **63 vs 34.** The former provinces and the 2025 provinces are different units: keep each value at its own level
   (`levels["63"]` / `levels["34"]`).
 - **Preliminary vs final.** Carry the source's status into the year label or status column. A final figure replacing

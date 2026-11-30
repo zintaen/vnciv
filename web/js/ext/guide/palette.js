@@ -43,9 +43,11 @@ export function installSearchGroups(app) {
     // themes (the lens picker's), the terrain base map first
     add("Theme", "terrain", t("Terrain"), () => app.setLens(null), { icon: "⛰" });
     for (const l of app.data.lenses?.lenses || []) add("Theme", l.id, t(l.name), () => app.setLens(l.id), { kw: l.description ? t(l.description) : "", icon: l.emoji || "" });
-    // layers: one item per switch, saying what picking it does
-    for (const x of app.ui.mapToggles?.() || []) {
-      add("Layer", x.id, x.label, () => app.ui.setMapToggle(x.id, !x.on), { sub: x.on ? t("on · pick to turn off") : t("off · pick to turn on"), kw: "layer lop" });
+    // data overlays offered as themes (app/mapitems.js THEMES_ON_MAP: commune density, the detailed grid …)
+    for (const o of app.lensDock?.overlays?.() || []) add("Theme", o.id, t(o.name), () => app.lensDock.pickOverlay(o.id), { kw: t(o.res), icon: o.emoji });
+    // layers: one row per item of "Show on the map" (not its member switches), saying what picking it does
+    for (const x of (app.ui.mapItems?.() || []).filter((x) => x.tier !== "analysis")) {
+      add("Layer", x.id, x.label, () => app.ui.setMapItem(x.id, !x.on), { sub: x.on ? t("on · pick to turn off") : t("off · pick to turn on"), kw: "layer lop" });
     }
     for (const p of PRESETS) add("Preset", p.id, t(p.label), () => applyPreset(p.id), { sub: t("a set of map layers"), kw: "preset bo lop" });
     return out;

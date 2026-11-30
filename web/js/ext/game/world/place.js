@@ -31,15 +31,19 @@ export function streetSpots(rows, sp, { cls, every, side, cap, gap = 1.6, r = 0.
  *  [[x, y, heading, side]]}. r: the scene's seeded rng (park trees first, then the street trees). */
 export function furniture(C, rows, sp, r, phone = false) {
   const half = C.half_m, trees = [], poles = [], lamps = [];
+  // nearest the scene's centre first: the caps cut the outskirts, not whichever streets the data listed first (by class:
+  // the centre's tertiary streets, Saigon's Nguyễn Huệ among them, came after the cap)
+  const d0 = (row) => { let m = Infinity; for (let i = 1; i + 1 < row.length; i += 2) m = Math.min(m, Math.hypot(row[i], row[i + 1])); return m; };
+  rows = rows.map((row) => [d0(row), row]).sort((a, b) => a[0] - b[0]).map((a) => a[1]);
   for (const [x, y] of scatter(C.parks || [], phone ? 300 : 180, phone ? 450 : 1400, r)) if (sp.clear(x, y) >= 0.4 && !sp.hit(x, y, 0.4) && !sp.wet(x, y)) trees.push([x, y, r() < 0.6 ? 2 : 0]);
-  streetSpots(rows, sp, { cls: [1, 2, 3, 4], every: phone ? 24 : 16, side: [1, -1], cap: phone ? 700 : 2400, r: 0.4, half }, (x, y) => trees.push([x, y, r() < 0.45 ? 0 : r() < 0.6 ? 1 : 2]));
+  streetSpots(rows, sp, { cls: [1, 2, 3, 4, 5], every: phone ? 24 : 16, side: [1, -1], cap: phone ? 700 : 2400, r: 0.4, half }, (x, y) => trees.push([x, y, r() < 0.45 ? 0 : r() < 0.6 ? 1 : 2])); // (5: pedestrian streets too)
   streetSpots(rows, sp, { cls: [2, 3, 4], every: 32, side: [1], cap: phone ? 500 : 1600, r: 0.25, half }, (x, y, h) => poles.push([x, y, h]));
   streetSpots(rows, sp, { cls: [0, 1, 2], every: 38, side: [-1], cap: phone ? 300 : 900, r: 0.2, dry: false, half }, (x, y, h, sd) => lamps.push([x, y, h, sd]));
   return { trees, poles, lamps };
 }
 
 /** Footprint radius (m) of the shop-front things, for the clearance checks. */
-export const FRONT_R = { pot_plant: 0.3, pot_tall: 0.3, sign_frame_v: 0.3, stall_cart: 0.9, stools_set: 0.8, stool_plastic: 0.25 };
+export const FRONT_R = { pot_plant: 0.3, pot_tall: 0.3, sign_frame_v: 0.3, stall_cart: 0.9, stools_set: 0.8, stool_plastic: 0.25, table_plastic: 0.45, moto_park_scooter: 1.0, moto_park_underbone: 1.0 };
 /** The things in front of kit house o (geom.js buildings().kit): [[name, x, y, yaw, paint a?, paint b?]] on its
  *  sidewalk; hk(k, salt) the house's hash, P the paints. */
 export function frontProps(o, sp, hk, P) {
@@ -55,6 +59,19 @@ export function frontProps(o, sp, hk, P) {
   const st = hk(o.k, 112) % 100;
   if (st < 11) { put("stall_cart", side * 0.4, 1.7, o.yaw + Math.PI / 2, o.awning); put("stools_set", -side * 1.3, 1.9, o.yaw, P.STOOLC[st % 4], P.STOOLC[(st + 1) % 4]); }
   else if (st < 24) for (let s = 0; s < 3; s++) put("stool_plastic", -side * (0.3 + s * 0.55), 1.0 + (s % 2) * 0.35, o.yaw + s, P.STOOLC[(st + s) % 4]);
+  else if (st < 36) { // a sidewalk eatery: a low table with stools round it
+    put("table_plastic", side * 0.2, 1.4, o.yaw + st, P.STOOLC[st % 4]);
+    for (let s = 0; s < 4; s++) { const a = s * 1.571 + st * 0.3; put("stool_plastic", side * 0.2 + Math.cos(a) * 0.55, 1.4 + Math.sin(a) * 0.55, o.yaw + s, P.STOOLC[(st + s + 1) % 4]); }
+  }
+  // the shop's motorbikes, nose to the door, side by side on the sidewalk (none where a cart or stools are out;
+  // each kept whole off the carriageway: FRONT_R 1 m from its middle)
+  if (st >= 36 && P.MOTOC) {
+    const nb = Math.min(Math.floor(Lf / 0.72), [1, 2, 3, 4, 5, 6, 8][hk(o.k, 117) % 7]);
+    for (let b = 0; b < nb; b++) {
+      const h = hk(o.k, 130 + b);
+      put(h % 3 ? "moto_park_scooter" : "moto_park_underbone", (b - (nb - 1) / 2) * 0.7, 1.75 + (h % 7) * 0.03, o.yaw + Math.PI + ((h >>> 3) % 9 - 4) * 0.04, P.MOTOC[(h >>> 6) % P.MOTOC.length]);
+    }
+  }
   return res;
 }
 /** The house hash of the kit (stable per building index). */

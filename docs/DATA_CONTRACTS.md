@@ -1771,7 +1771,8 @@ command; `--game --check` range-reads the public URL and compares it with the lo
   - `buildings` are OSM (src 1 height tag, 2 levels × 3.2 m, 3 GHSL 2018 cell height, 0 none → draw at a labelled
     default). `buildings_ms` are Microsoft footprints that overlap no OSM building (they fill the places where OSM is
     thin; in many provincial towns they are most of the buildings): src 4 = the footprint's own height, 3 GHSL, 0 none.
-    Both share one nearest-first cap, so a client should draw both.
+    Both share one nearest-first cap, so a client should draw both. The client (logic.js heightOf) draws a GHSL height
+    (src 3, a 100 m cell's mean) on a footprint under 30 m² (a statue's plinth, a kiosk) at no more than the default 7 m.
   - `land` = islands (closed coastlines inside the square) drawn over `water`; `base: "sea"` = the ground is sea
     (island scenes); `reefs` = natural=reef areas.
   - Metro stations are kept only next to an operating metro track (Ga Hà Nội of metro line 3 is mapped in OSM ahead of

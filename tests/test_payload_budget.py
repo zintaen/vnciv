@@ -40,7 +40,7 @@ FIRST_PAINT = 730  # 661 (62 modules + index.html, 3 stylesheets, 1 font + 6 dat
 STARTUP_EXT = 770  # 698
 FEATURE_DEFAULT = 60  # any ext/<name> not listed below (today all but these are 0-9 kB)
 FEATURE = {
-    "game": 1285,  # 1274 (2026-11-30: playlife + feel + motion + divlife; life3d with core/life and core/entities is a lazy chunk below; the owner lifted size limits, eager caps unchanged; one raise 1270 → 1285 for both); 1153: three.js (three.module.js + three.core.js), world.js, the mode and its parts
+    "game": 1295,  # 1289 (2026-11-30, batch C: + C14 street detail planning in 3D, ground3d's surface, its own raise to 1290; + art's shop signs, AC units and laundry, world/clutter.js 3.6 kB, built with the scene; lazy, not at startup); 1274 after playlife + feel + motion + divlife (life3d a lazy chunk); 1153: three.js (three.module.js + three.core.js), world.js, the mode and its parts
     "advisors": 90,  # 78
     "twofive": 700,  # 635: three.js and the kit loader (assets.js, 459) once a role-play square is in view at street zoom;
     #   the role-play's world modules (world.js and its parts, the city loader) only when zooming on into the 3D street (A1)

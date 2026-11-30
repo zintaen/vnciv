@@ -189,10 +189,11 @@ vec3 paint(vec3 base) {
       // a paddy reads as its canopy past the cover plants' ring (cover.js uCover; 0 = no plants: the canopy all along):
       // the grass layer's blades at the stage's colour; inside it mud with the plants on it, straw on cut plots; the
       // bunds grassed (flooded plots: the water below)
-      vec3 riceN = alb;
+      vec3 riceN = alb, forN = alb, gr = alb, grM = vec3(0.1);
+      if (vLu.x + vLu.z > 0.02) { float tg = 1.0 / uTile[4]; gr = textureGrad(uGA, vec3(p * tg, 4.0), gx * tg, gy * tg).rgb; grM = textureLod(uGA, vec3(0.5, 0.5, 4.0), 20.0).rgb; }
+      // a forest is its canopy seen from afar (the far paint, with the grass layer's grain); the floor only under it
+      if (vLu.z > 0.02) forN = mix(alb, forest * gr / max(grM, vec3(0.005)), smoothstep(35.0, 90.0, dist));
       if (vLu.x > 0.02) {
-        float tg = 1.0 / uTile[4];
-        vec3 gr = textureGrad(uGA, vec3(p * tg, 4.0), gx * tg, gy * tg).rgb, grM = textureLod(uGA, vec3(0.5, 0.5, 4.0), 20.0).rgb;
         float canopy = uCover > 0.0 ? smoothstep(uCover * 0.7, uCover, dist) : 1.0;
         riceN = mix(alb, riceB * gr / max(grM, vec3(0.005)), canopy * (1.0 - cut));
         riceN = mix(riceN, vec3(0.62, 0.52, 0.34) * alb / max(dot(alb, vec3(0.333)), 0.01) * 0.33, cut * 0.5);
@@ -200,7 +201,7 @@ vec3 paint(vec3 base) {
       }
       // fields keep the far paint's pattern (plots, rows along the contours, terrace bands, bunds) over the texture
       vec3 fieldN = alb * clamp(dot(field, vec3(0.333)) / max(dot(base, vec3(0.333)), 0.01), 0.55, 1.35);
-      vec3 nearC = mix(mix(alb, fieldN, vLu.y), riceN, vLu.x);
+      vec3 nearC = mix(mix(mix(alb, fieldN, vLu.y), forN, vLu.z / max(1.0 - vLu.x, 0.01)), riceN, vLu.x);
       col = mix(col, nearC, near);
 #ifdef STANDARD
       gN = normalize(mix(gN, normalize(gN + vec3(N.x, 0.0, N.z) / sw * 1.2), near));

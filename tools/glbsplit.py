@@ -31,6 +31,14 @@ def write_glb(j: dict, bin_: bytes) -> bytes:
     return out + (struct.pack("<II", len(bin_), 0x004E4942) + bin_ if bin_ else b"")
 
 
+def gz(data: bytes) -> bytes:
+    """gzip -9 with a fixed header (mtime 0, OS byte 0x13 as Python 3.12 writes it; Blender's 3.13 writes 255): the same
+    bytes from Blender's Python and uv's, so a re-export reproduces the committed files."""
+    import gzip
+    out = gzip.compress(data, 9, mtime=0)
+    return out[:9] + b"\x13" + out[10:]
+
+
 def subset(data: bytes, keep, anims: bool = False) -> bytes:
     """GLB bytes with only the default scene's top-level nodes n where keep(n) (and all they need)."""
     j, b = read_glb(data)

@@ -17,7 +17,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from glbsplit import read_glb, subset  # noqa: E402
+from glbsplit import gz as gzbytes, read_glb, subset  # noqa: E402
 
 OUT = Path(__file__).resolve().parent.parent / "web/assets/game/chars"
 
@@ -47,7 +47,7 @@ def split(raw: bytes, out: Path = OUT) -> dict:
     files = {}
     for name, (keep, anims) in parts(raw).items():
         glb = subset(raw, keep, anims)
-        gz = gzip.compress(glb, 9, mtime=0)
+        gz = gzbytes(glb)
         (out / f"{name}.glb.gz").write_bytes(gz)
         files[name] = {"file": f"{name}.glb.gz", "bytes": len(gz), "glb_bytes": len(glb)}
     return files

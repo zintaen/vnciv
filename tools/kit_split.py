@@ -16,14 +16,12 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from glbsplit import read_glb, subset  # noqa: E402
+from glbsplit import gz, read_glb, subset  # noqa: E402
 
 EXTRAS = ("rail", "hide")  # node extras world.js reads while it builds (a rail deck; the blocks a model replaces)
 OUT = Path(__file__).resolve().parent.parent / "web/assets/game"
 
 
-def gz(data: bytes) -> bytes:
-    return gzip.compress(data, 9, mtime=0)
 
 
 def write_table(kit: dict, out: Path):

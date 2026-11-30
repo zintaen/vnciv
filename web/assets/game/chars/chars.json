@@ -1,18 +1,8 @@
 {
  "version": 2,
  "source": "tools/blender/chars.py + humans.py: bodies from MakeHuman 1.x (CC0, commit a8bc2d54ff); clothes, hair, props, vehicles and motion made in code (no third-party motion data)",
- "format": "gzip of a GLB (KHR_mesh_quantization); people: one skeleton, skinned figures (LOD0 + LOD1, up to 4 bones per vertex, COLOR_0 alpha = tint / 4), swappable hair meshes, props and hats, clips; vehicles: pivots + anchors",
+ "format": "gzip of a GLB (KHR_mesh_quantization); people (tools/chars_split.py: people-base = skeleton, clips, props, LOD2; people-lod1; people-<id> = one LOD0; people-hair-<body>; each with its own copy of the skeleton): one skeleton, skinned figures (LOD0 + LOD1, up to 4 bones per vertex, COLOR_0 alpha = tint / 4), swappable hair meshes, props and hats, clips; vehicles: pivots + anchors",
  "files": {
-  "vehicles": {
-   "file": "vehicles.glb.gz",
-   "bytes": 50727,
-   "glb_bytes": 248148
-  },
-  "faces": {
-   "file": "faces.glb.gz",
-   "bytes": 238910,
-   "glb_bytes": 435852
-  },
   "people-base": {
    "file": "people-base.glb.gz",
    "bytes": 155688,
@@ -112,6 +102,16 @@
    "file": "people-hair-m2.glb.gz",
    "bytes": 10306,
    "glb_bytes": 27380
+  },
+  "vehicles": {
+   "file": "vehicles.glb.gz",
+   "bytes": 50727,
+   "glb_bytes": 248148
+  },
+  "faces": {
+   "file": "faces.glb.gz",
+   "bytes": 238910,
+   "glb_bytes": 435852
   }
  },
  "total_bytes": 1660405,

@@ -281,7 +281,8 @@ def tile_extras(tx, ty, H, local, rings, roads, M):
     metres; rings: the tile's own footprints (local, for shop signs on walls); roads: rows [cls, x0, y0, …] (local).
     → {parts: [(ring, tags)], things: {arch: [ids], pts: [[a, x, y, heading, nature]], lines: [[a, nature, x0, y0, …]]},
     count: {family: n}}. nature 0 = measured (place and kind from OSM), 1 = measured place, kind from the fill rule
-    (a tree without a species: arch index -1, the client's region mix)."""
+    (a tree without a species: arch index -1, the client's region mix), 2 = detected by Mapillary (fetch_mapillary's
+    cache; OSM wins within osm_map.json mapillary.dedupe_m)."""
     from .game_city import inside_ring, clip_line, simplify_line
     db = _db()
     rows = tile_rows(db, tx, ty, fams=POINT_FAMS + LINE_FAMS + ("building_part",), pad=1)
@@ -356,6 +357,16 @@ def tile_extras(tx, ty, H, local, rings, roads, M):
             continue
         pts.append([A(a), round(x, 1), round(y, 1), round(hd, 2), nature])
         count[fam] = count.get(fam, 0) + 1
+    mf = MLY / f"{tx}_{ty}.json"  # Mapillary's detections where OpenStreetMap has none (nature 2: detected, CC BY-SA 4.0)
+    if mf.exists() and (Y := mly_map()):
+        for a, x, y in mly_things(json.loads(mf.read_text()), local, H, pts, lambda i: arch[i] if i >= 0 else None, Y):
+            hd = 0.0
+            if len(S):
+                d, t = _seg_d(x, y, S)
+                k = int(d.argmin())
+                hd = math.atan2(S[k, 1] + t[k] * (S[k, 3] - S[k, 1]) - y, S[k, 0] + t[k] * (S[k, 2] - S[k, 0]) - x)
+            pts.append([A(a), round(x, 1), round(y, 1), round(hd, 2), 2])
+            count["mapillary"] = count.get("mapillary", 0) + 1
     return dict(parts=parts, things=dict(arch=arch, pts=pts, lines=lines), count=count)
 
 
@@ -581,6 +592,131 @@ def fetch_google():
     mf.write_text(json.dumps(old, indent=1) + "\n")
 
 
+# --- Mapillary map features (point detections only, no images): source mapillary_points, CC BY-SA 4.0 ---------------
+MLY = RAW / "big" / "mapillary_points"
+MLY_TOKEN_FILE = "~/.config/vnciv/mapillary_token"
+MLY_API = "https://graph.mapillary.com/map_features"
+
+
+def mly_token():
+    """The Mapillary client token: ~/.config/vnciv/mapillary_token (chmod 600), else $MAPILLARY_TOKEN, else None.
+    Never printed or logged."""
+    import os
+    import stat
+    from pathlib import Path
+    f = Path(MLY_TOKEN_FILE).expanduser()
+    if f.exists():
+        if f.stat().st_mode & (stat.S_IRWXG | stat.S_IRWXO):
+            print(f"    Mapillary: {MLY_TOKEN_FILE} is readable by others: chmod 600 it", flush=True)
+        t = f.read_text().strip()
+        if t:
+            return t
+    return os.environ.get("MAPILLARY_TOKEN", "").strip() or None
+
+
+def tile_bbox(tx, ty):
+    """A z12 street tile → (lon0, lat0, lon1, lat1) (the inverse of h3grid.to_map on its corners)."""
+    from .h3grid import _ALB, FRAME, MARGIN, UNIT
+    lo, la = [], []
+    for mx, my in ((tx * SIDE, ty * SIDE), ((tx + 1) * SIDE, ty * SIDE), (tx * SIDE, (ty + 1) * SIDE), ((tx + 1) * SIDE, (ty + 1) * SIDE)):
+        lon, lat = _ALB.inverse((mx - MARGIN) / UNIT + FRAME["min_x"], FRAME["max_y"] - (my - MARGIN) / UNIT)
+        lo.append(lon); la.append(lat)
+    return min(lo), min(la), max(lo), max(la)
+
+
+def _mly_tile(job):
+    """One street tile's map features → data/raw/big/mapillary_points/<tx>_<ty>.json [[value, lon, lat, last_seen_ms]]
+    (a full page splits the box in four)."""
+    import urllib.parse
+    import urllib.request
+    tx, ty, token = job
+    out = MLY / f"{tx}_{ty}.json"
+    if out.exists():
+        return tx, ty, -1
+    rows, boxes = [], [tile_bbox(tx, ty)]
+    while boxes:
+        b = boxes.pop()
+        q = urllib.parse.urlencode(dict(access_token=token, fields="id,object_value,geometry,last_seen_at", limit=2000,
+                                        bbox=",".join(f"{v:.6f}" for v in b)))
+        for k in range(4):
+            try:
+                data = json.loads(urllib.request.urlopen(f"{MLY_API}?{q}", timeout=60).read()).get("data", [])
+                break
+            except Exception as e:  # (the message names no URL: it carries the token)
+                if k == 3:
+                    raise RuntimeError(f"Mapillary tile {tx}/{ty}: {type(e).__name__}") from None
+                time.sleep(2 ** k)
+        if len(data) >= 2000 and b[2] - b[0] > 1e-3:
+            mx, my = (b[0] + b[2]) / 2, (b[1] + b[3]) / 2
+            boxes += [(b[0], b[1], mx, my), (mx, b[1], b[2], my), (b[0], my, mx, b[3]), (mx, my, b[2], b[3])]
+            continue
+        for f in data:
+            c = (f.get("geometry") or {}).get("coordinates")
+            if c and b[0] <= c[0] < b[2] and b[1] <= c[1] < b[3]:
+                rows.append([f.get("object_value"), round(c[0], 7), round(c[1], 7), f.get("last_seen_at")])
+    tmp = out.with_suffix(".part")
+    tmp.write_text(json.dumps(rows))
+    tmp.replace(out)
+    return tx, ty, len(rows)
+
+
+def fetch_mapillary(workers=4):
+    """Map features (traffic signs, street lights, poles, hydrants, benches, bins …) over every street tile with OSM
+    data, cached per tile (a rerun resumes). Skipped with a message when there is no token."""
+    from multiprocessing import Pool
+    token = mly_token()
+    if not token:
+        print(f"    Mapillary: no token ({MLY_TOKEN_FILE} or $MAPILLARY_TOKEN): skipped", flush=True)
+        return
+    MLY.mkdir(parents=True, exist_ok=True)
+    tiles = _db().execute("SELECT DISTINCT tx, ty FROM feat").fetchall()
+    n = got = 0
+    with Pool(workers) as pool:
+        for tx, ty, k in pool.imap_unordered(_mly_tile, [(tx, ty, token) for tx, ty in tiles], chunksize=8):
+            n += 1; got += max(k, 0)
+            if n % 2000 == 0:
+                print(f"    Mapillary: {n:,} / {len(tiles):,} tiles, {got:,} features", flush=True)
+    (MLY / "manifest.json").write_text(json.dumps(dict(retrieved=time.strftime("%Y-%m-%d"), tiles=n, features_new=got,
+                                                       endpoint=MLY_API, fields="object_value, geometry, last_seen_at")) + "\n")
+
+
+def _prefix(table, v):
+    best = None
+    for p in table:
+        if v.startswith(p) and (best is None or len(p) > len(best)):
+            best = p
+    return best
+
+
+def mly_map(path=MAP):
+    """osm_map.json's 'mapillary' table ({values, dedupe_m}) or None."""
+    return json.loads(path.read_text()).get("mapillary")
+
+
+def mly_things(rows, local, H, osm_pts, arch_of, Y):
+    """Mapillary detections [[value, lon, lat, seen]] of one tile → pts [[arch id, x, y]] (local metres, inside the
+    tile): mapped by osm_map.json mapillary.values, each dropped within mapillary.dedupe_m of an OpenStreetMap thing
+    [[arch index, x, y, …]] (arch_of(index) → id) of the same id prefix (OpenStreetMap wins)."""
+    V, R = Y["values"], Y["dedupe_m"]
+    if not rows:
+        return []
+    keep = [(V[p], r) for r in rows if r[0] and (p := _prefix(V, r[0])) and V[p]]
+    if not keep:
+        return []
+    X, Y = local(np.array([r[1] for _, r in keep]), np.array([r[2] for _, r in keep]))
+    osm = [(arch_of(p[0]) or "", p[1], p[2]) for p in osm_pts]
+    out = []
+    for (a, _), x, y in zip(keep, X, Y):
+        if abs(x) > H or abs(y) > H:
+            continue
+        k = _prefix(R, a)
+        d = R[k] if k else 5
+        if any((k and oa.startswith(k) or oa == a) and (ox - x) ** 2 + (oy - y) ** 2 < d * d for oa, ox, oy in osm):
+            continue
+        out.append([a, float(x), float(y)])
+    return out
+
+
 if __name__ == "__main__":
     what = sys.argv[1] if len(sys.argv) > 1 else "ingest"
     if what == "ingest":
@@ -590,3 +726,5 @@ if __name__ == "__main__":
         coverage(Path(sys.argv[2]) if len(sys.argv) > 2 else None)
     elif what == "fetch_google":
         fetch_google()
+    elif what == "fetch_mapillary":
+        fetch_mapillary()

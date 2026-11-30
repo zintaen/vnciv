@@ -34,6 +34,12 @@ A source offered under two licences counts under the one this project chose, nam
 Buildings v3 (CC BY 4.0 or ODbL 1.0) is used under ODbL, with the OpenStreetMap data it fills in around (the role-play
 street tiles).
 
+Mapillary's map features (`mapillary_points`: positions and kinds of traffic signs, street lights, poles and other
+street furniture detected in its street-level imagery; no images) are CC BY-SA 4.0. In the role-play street tiles they
+are a separate layer (the things with nature "modelled", drawn only where OpenStreetMap has none of the same kind
+nearby): the tiles are then an `odbl+by-sa` collection, the OpenStreetMap-derived parts under ODbL and the Mapillary
+layer under CC BY-SA 4.0, credited "Mapillary (CC BY-SA 4.0)".
+
 ## Attribution
 
 Show the `attribution` of each file you reuse (the publishers of its sources; "© OpenStreetMap contributors" for

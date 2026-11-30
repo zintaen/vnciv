@@ -86,3 +86,5 @@ Wikidata (CC0), Wikimedia Commons (per file), Vietnam's National Statistics Offi
 The role-play street tiles also hold building footprints from Microsoft Global ML Building Footprints (CDLA Permissive
 2.0) and Google Open Buildings v3 (CC BY 4.0 or ODbL 1.0 at the user's option; used under ODbL here, together with
 OpenStreetMap), and heights from GHS-BUILT-H R2023A (European Commission JRC, CC BY 4.0).
+Where they are built with it, the street tiles also hold street furniture detected by Mapillary (map features: traffic
+signs, street lights, poles …; no images), © Mapillary contributors, CC BY-SA 4.0, kept as its own layer.

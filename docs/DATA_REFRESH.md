@@ -80,6 +80,10 @@ The role-play street tiles read a newer Geofabrik extract this way (each step's 
 3. Delete `data/interim/osmfull/streets/` (the builder's first-pass caches) and run
    `uv run --group h3 python -m pipeline.build.game_streets`. Google Open Buildings (`game_google_buildings`) changes
    only with a new version: `… osm_full fetch_google` re-streams the tiles that are not in `data/raw/big/game_google_buildings/`.
+   Mapillary's map features (`mapillary_points`, optional): `… osm_full fetch_mapillary` (4 workers) reads the client
+   token from `~/.config/vnciv/mapillary_token` (chmod 600) or `$MAPILLARY_TOKEN` (never printed or committed; no
+   token: skipped with a message) and caches each street tile in `data/raw/big/mapillary_points/` (a rerun fetches only
+   the missing tiles); the next `game_streets` build draws them where OpenStreetMap has none (osm_map.json `mapillary`).
 
 ### NSO monthly report (`nso_monthly_2026`: lenses growth_2026, industry_jobs_2026)
 

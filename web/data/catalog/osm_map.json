@@ -1569,5 +1569,34 @@
     "h": 0
    }
   }
+ },
+ "mapillary": {
+  "note": "Mapillary map features (point detections only, no images; source mapillary_points, CC BY-SA 4.0): object_value prefix → catalog id (the longest prefix), and the dedupe radius (m) per id prefix: a detection within that distance of an OpenStreetMap thing of the same id prefix is dropped (OpenStreetMap wins). Traffic signs and street lamps are the point: OpenStreetMap has 883 and 1,005 in the whole country.",
+  "values": {
+   "object--street-light": "prop.street.street_lamp",
+   "object--support--utility-pole": "prop.power.pole",
+   "object--traffic-light": "prop.street.traffic_light",
+   "object--fire-hydrant": "prop.street.hydrant",
+   "object--bench": "prop.street.bench",
+   "object--trash-can": "prop.street.waste_bin",
+   "object--sign--advertisement": null,
+   "object--sign--store": null,
+   "regulatory--no-entry": "prop.sign.noentry",
+   "regulatory--keep": "prop.sign.mandatory",
+   "regulatory--turn": "prop.sign.mandatory",
+   "regulatory--go-straight": "prop.sign.mandatory",
+   "regulatory--roundabout": "prop.sign.mandatory",
+   "regulatory--": "prop.sign.prohibit",
+   "warning--": "prop.sign.warn",
+   "information--": "prop.sign.indicate",
+   "complementary--": "prop.sign.post_plate"
+  },
+  "dedupe_m": {
+   "prop.sign.": 10,
+   "prop.street.street_lamp": 8,
+   "prop.street.traffic_light": 12,
+   "prop.power.pole": 6,
+   "prop.street.": 5
+  }
  }
 }

@@ -69,6 +69,35 @@ class TestConflation(unittest.TestCase):
         self.assertEqual(GS.overlap_new(have, cand), [1])
         self.assertEqual(GS.bbox_iou_new(have, [sq(0.5, 0.5, 10), sq(20, 0, 3)]), [1])
 
+    def test_mapillary_osm_wins_by_distance_and_kind(self):
+        M = OF.mly_map()
+        local = lambda lo, la: (lo, la)  # noqa: E731  (the test's "lon/lat" are already metres)
+        osm = [[0, 0.0, 0.0], [1, 100.0, 0.0]]
+        arch = ["prop.sign.warn", "prop.street.street_lamp"]
+        rows = [["warning--curve-left--g1", 4.0, 0.0, 0],     # a sign 4 m from a mapped sign: dropped
+                ["regulatory--no-entry--g1", 30.0, 0.0, 0],   # far: kept, the no-entry sign
+                ["object--street-light", 3.0, 0.0, 0],        # a lamp 3 m from a sign (another kind): kept
+                ["object--street-light", 104.0, 0.0, 0],      # 4 m from a mapped lamp: dropped
+                ["object--sign--advertisement", 50.0, 0.0, 0],  # not a thing we draw
+                ["warning--x", 500.0, 0.0, 0]]                # outside the tile
+        got = OF.mly_things(rows, local, 400, osm, lambda i: arch[i], M)
+        self.assertEqual([g[0] for g in got], ["prop.sign.noentry", "prop.street.street_lamp"])
+
+    def test_mapillary_token_never_required(self):
+        import os
+        from unittest import mock
+        with mock.patch.dict(os.environ, {"MAPILLARY_TOKEN": ""}), mock.patch.object(OF, "MLY_TOKEN_FILE", "/nonexistent/x"):
+            self.assertIsNone(OF.mly_token())
+            OF.fetch_mapillary()  # (no token: a message, no request)
+
+    def test_tile_bbox_inverts_the_tiling(self):
+        import numpy as np
+        from pipeline.build.h3grid import to_map
+        tx, ty = 1141, 400
+        b = OF.tile_bbox(tx, ty)
+        mx, my = to_map(np.array([(b[0] + b[2]) / 2]), np.array([(b[1] + b[3]) / 2]))
+        self.assertEqual((int(mx[0] // OF.SIDE), int(my[0] // OF.SIDE)), (tx, ty))
+
 
 if __name__ == "__main__":
     unittest.main()

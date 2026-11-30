@@ -938,6 +938,7 @@ def build():
         for c, v in st["km"].items():
             km[c] = km.get(c, 0) + v
     tot = lambda f: sum(st[f] for _, st in stats.values())  # noqa: E731
+    mly = any(st["things"].get("mapillary") for _, st in stats.values())  # (Mapillary's detections drawn: credit and licence)
     man = {
         "version": 2, "built": dt.date.today().isoformat(), "build_s": round(time.time() - t0), "osm_date": OSM_DATE,
         "archive": {"file": name, "url": f"{TILES_ORIGIN}/{name}", "dev_url": f"dev/streets/{name}", "bytes": len(data),
@@ -949,8 +950,8 @@ def build():
         "rules": RULES, "road_classes": {"0": "motorway/trunk", "1": "primary", "2": "secondary", "3": "tertiary",
                                          "4": "residential", "5": "pedestrian", "6": "service"},
         "sources": ["h3_osm_vietnam", "h3_ms_buildings", "game_google_buildings", "game_ghsl_height_100m", "law36_2024",
-                    "core_qcvn41_2024"],
-        "attribution": ATTRIBUTION,
+                    "core_qcvn41_2024"] + (["mapillary_points"] if mly else []),
+        "attribution": ATTRIBUTION + ("; Mapillary map features (CC BY-SA 4.0: the detected street furniture)" if mly else ""),
         "infer": {"file": "data/catalog/infer.json", "map": "data/catalog/osm_map.json"},
         "totals": {"tiles": len(tiles), "tiles_selected": len(want), "bytes": len(data),
                    "tile_bytes": {"max": max(sizes), "mean": round(sum(sizes) / len(sizes))},

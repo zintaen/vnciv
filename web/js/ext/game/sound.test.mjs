@@ -49,6 +49,8 @@ const DESK = ["pointerdown", "pointerup", "click"], TAP = ["pointerdown", "touch
   assert.equal(store.get("vnciv-game-sound"), "on");
   assert.equal(s.toggle(), false); assert.equal(s.live, false); assert.equal(store.get("vnciv-game-sound"), "off");
   assert.equal(made.length, 1, "one context, never a second");
+  await new Promise((r) => setTimeout(r, 2000)); // (off: faded, then the context suspended, FADE × 3 s)
+  assert.equal(made[0].state, "suspended");
   s.dispose();
 }
 // 2. restored "on" (last visit): silent and shown off until a press; a press on the speaker STARTS it (was: the press's

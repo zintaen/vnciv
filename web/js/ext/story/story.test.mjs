@@ -78,3 +78,16 @@ console.log("story ok");
 // "(former province)" never follows a province that is unchanged since 2025 (Điện Biên tops poverty at the 63 level)
 for (const n of ["Điện Biên", "Lai Châu", "Sơn La", "Cao Bằng", "Lạng Sơn", "Nghệ An", "Hà Tĩnh", "Thanh Hóa", "Quảng Ninh", "Hà Nội", "Huế"])
   for (const c of ch) for (const s of c.steps) for (const f of s.facts) assert.ok(!f.includes(`${n} (tỉnh cũ)`) && !f.includes(`${n} (former province)`), f);
+// the journey stage (stage.js) draws only what the steps carry from the files: an event's history.json position, the
+// expressway links that opened in the step's years, the flood cells, the festival places
+{
+  const evIds = new Set(D.history.events.filter((e) => e.x != null).map((e) => `${e.x},${e.y}`));
+  const steps = ch.flatMap((c) => c.steps);
+  const evs = steps.filter((s) => s.ev);
+  assert.ok(evs.length >= 20 && evs.every((s) => evIds.has(`${s.ev.x},${s.ev.y}`) && s.ev.date), `${evs.length} event steps`);
+  const grows = ch.find((c) => c.id === "expressway").steps.filter((s) => s.grow);
+  assert.ok(grows.length >= 3 && grows.every((s) => s.grow.links.length && s.grow.km > 0 && s.grow.links.every((l) => l[2] > s.grow.from && l[2] <= s.grow.to)));
+  assert.deepEqual(steps.find((s) => s.area)?.area, D.living.flood.cells);
+  assert.ok(steps.find((s) => s.pts)?.pts.every((p) => D.geo.festivals.some((f) => f.x === p.x && f.y === p.y)));
+}
+console.log("stage data ok");

@@ -80,6 +80,16 @@ export function locate(tm, ms) {
 /** Milliseconds of camera flight in a shot of `dur` ms over a zoom path of length S (camera.js zoomPath). */
 export const flyMs = (S, dur) => Math.min(dur * 0.45, Math.max(FLY_MIN, Math.min(FLY_MAX, S * 900)));
 
+/** The beat of a shot at `local` ms (of `dur`, the first `fly` the camera flight): 0 establish (the flight), 1 focus
+ *  (the subject lights up), 2 event (its graphic plays), 3 consequence (the end state, the second fact).
+ *  {beat, ev}: ev is the event's progress, 0 before the event beat, 1 from the consequence on. still: the end state. */
+export function beatAt(local, dur, fly, still = false) {
+  if (still) return { beat: 3, ev: 1 };
+  const rest = Math.max(1, dur - fly), r = (local - fly) / rest;
+  if (local < fly) return { beat: 0, ev: 0 };
+  return { beat: r < 0.15 ? 1 : r < 0.6 ? 2 : 3, ev: Math.max(0, Math.min(1, (r - 0.15) / 0.45)) };
+}
+
 /** "1:15" for ms. */
 export const clock = (ms) => { const s = Math.round(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
 

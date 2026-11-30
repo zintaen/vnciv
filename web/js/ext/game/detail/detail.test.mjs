@@ -1,0 +1,49 @@
+// node web/js/ext/game/detail/detail.test.mjs — C14 street tiles (tiles.js): selection, clipping, the ground plan of a
+// made-up tile (what is drawn stays in the tile and out of the scene square; context is never drawn; nothing lands on
+// a carriageway, in a building or in water) and the archive read through configure().
+import assert from "node:assert/strict";
+import { select, clipRows, plan, shiftDoc, configure, getTile } from "./tiles.js";
+import { segPoly } from "../../../core/space.js";
+
+// select: nearest first, within r, the tile under the point at distance 0
+const s = select(10, 10, 5);
+assert.equal(s[0].d, 0); assert.deepEqual([s[0].x, s[0].y], [2, 2]);
+assert.ok(s.every((t, i) => !i || t.d >= s[i - 1].d) && s.every((t) => t.d <= 5));
+
+// clipRows: inside the box, outside the hole, w kept
+const row = [3, -500, 0, 500, 0]; row.w = 7;
+const c = clipRows([row], [-400, -400, 400, 400], [100, -50, 300, 50]);
+assert.equal(c.length, 2); assert.deepEqual([c[0][1], c[0][3], c[1][1], c[1][3]], [-400, 100, 300, 400]); assert.equal(c[1].w, 7);
+assert.equal(clipRows([[4, -900, 0, -500, 0]], [-400, -400, 400, 400]).length, 0);
+
+// plan: own buildings drawn, the context one only fitted; the one in the hole and the ML one on the road dropped
+const box = (x0, y0, x1, y1, h = 90) => [h, 1, x0, y0, x1, y0, x1, y1, x0, y1];
+const T = {
+  z: 12, x: 1, y: 2, half_m: 400, ctx: [3, 1],
+  roads: [[4, -440, 0, 440, 0], [3, 0, -440, 0, 440], [6, -100, -100, 100, -100]],
+  buildings: [box(40, 4, 60, 14), box(-60, 20, -40, 30), box(200, 10, 220, 20), box(395, 4, 420, 14)],
+  buildings_ms: [box(-30, -60, -20, -50, 0), box(70, -2, 80, 6, 0)],
+  water: [[-400, 300, -300, 300, -300, 400, -400, 400]], rivers: [], rail: [],
+  core: { strings: [], nodes: [-440, 0, 440, 0], ways: [[1, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, -1, -1, -1, -1, -1, -1, -1]], edges: [[0, 1, 0]], ctrl: [], restrictions: [], signs: [], plates: [] },
+};
+const p = plan(T, { hole: [150, 0, 300, 100], clsAt: () => 4 });
+assert.equal(p.buildings.length, 2, "own OSM, outside the hole; the neighbour's (ctx) not drawn");
+assert.deepEqual(p.ms.map((r) => r[2]), [-30], "the ML footprint on the street dropped, the context one not drawn");
+for (const r of p.roads) for (let i = 1; i < r.length; i += 2) {
+  assert.ok(Math.abs(r[i]) <= 400 + 1e-9 && Math.abs(r[i + 1]) <= 400 + 1e-9, "drawn roads stay in the tile");
+  if (i + 3 < r.length) for (const b of [...p.buildings, ...p.ms]) assert.ok(r[0] > 4 || segPoly([r[i], r[i + 1], r[i + 2], r[i + 3]], b, 2) >= r.w / 2, "no carriageway into a building");
+}
+assert.ok(p.trees.length > 10, "land-use trees planted");
+for (const [x, y] of [...p.trees, ...p.furniture.trees, ...p.furniture.poles, ...p.furniture.lamps]) {
+  assert.ok(p.space.clear(x, y) >= 0.15 && !p.space.hit(x, y, 0.15) && !(x > 150 && x < 300 && y > 0 && y < 100), "props off carriageways, out of buildings and the hole");
+}
+for (const [x, y] of p.trees) assert.ok(!p.space.wet(x, y), "no tree in water");
+
+// shiftDoc: nodes and inner points move, signs dropped
+const sd = shiftDoc({ ...T.core, edges: [[0, 1, 0, 5, 6]], signs: [["P.102", 0, 0, 0, 0, 1]] }, 10, -20);
+assert.deepEqual(sd.nodes, [-430, -20, 450, -20]); assert.deepEqual(sd.edges[0], [0, 1, 0, 15, -14]); assert.equal(sd.signs.length, 0);
+
+// getTile through a loader
+configure({ load: async (x, y) => (x === 1 && y === 2 ? T : null) });
+assert.equal((await getTile(1, 2)).x, 1); assert.equal(await getTile(5, 5), null);
+console.log("detail tests passed");

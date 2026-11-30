@@ -1,0 +1,167 @@
+// C14 street detail (pure: no DOM, no three.js; node-tested by detail.test.mjs): the street tiles of
+// web/data/game/streets.json (pipeline/build/game_streets.py: a mini scene per z12 tile, 800 m, in local metres from
+// the tile's centre, frame = the country layer's map units × 200) read by range from their PMTiles archive, and each
+// turned into its ground plan with the scenes' own code: the roads fitted between the mapped buildings and the ML
+// footprints that clash dropped (world/streets.js fitScene), the clearance space (core/space.js), street furniture
+// (world/place.js furniture) and trees from the country layer's land use, every one off carriageways, buildings and
+// water. What the tile sends as context (its neighbours' buildings near the edge, roads and water beyond it) takes
+// part in the fit and the checks, never in what is drawn.
+import { openArchive, gunzip } from "../../h3/pmtiles.js";
+import { fitScene } from "../world/streets.js";
+import { furniture } from "../world/place.js";
+import { createSpace, widthOf } from "../../../core/space.js";
+import { rng, hashStr } from "../../../core/util.js";
+
+export const M_PER_UNIT = 200;
+const WORLD = 16384, LOCAL = /^(localhost|127\.0\.0\.1|\[::1\])$/, MAX_TILES = 40;
+let env = null, man = null, arc = null, arcUrl = null;
+const cache = new Map(); // "x/y" → Promise<tile json | null>, least recently used first
+const E = () => env || { fetch: (...a) => fetch(...a), base: document.baseURI, search: location.search, host: location.hostname };
+const url = (p) => new URL(p, E().base).href;
+
+/** Tests (or node tools) set {fetch, base, search, host} or {load(x, y) → tile json | null}. */
+export function configure(o) { env = o; man = null; arc = null; arcUrl = null; cache.clear(); }
+
+/** → Promise<web/data/game/streets.json> (cached; a failure is not: no street detail, the country layer as before). */
+export function loadManifest() {
+  man ??= E().fetch(url("data/game/streets.json")).then((r) => {
+    if (!r.ok) throw new Error(`data/game/streets.json: HTTP ${r.status}`);
+    return r.json();
+  }).then((m) => { if (!m?.archive || !m.tiling) throw new Error("data/game/streets.json: bad format"); return m; })
+    .catch((e) => { man = null; throw e; });
+  return man;
+}
+/** R2 in production; the local copy (web/dev/streets, gitignored) on localhost; ?country_tiles=r2|dev forces one. */
+export function archiveUrl(m) {
+  const q = new URLSearchParams(E().search || "").get("country_tiles");
+  return q === "r2" || (!LOCAL.test(E().host || "") && q !== "dev") ? m.archive.url : url(m.archive.dev_url);
+}
+async function read(offset, length) {
+  const r = await E().fetch(arcUrl, { headers: { Range: `bytes=${offset}-${offset + length - 1}` } });
+  if (r.status !== 206) { r.body?.cancel?.(); throw new Error(`range request: HTTP ${r.status}`); }
+  return r.arrayBuffer();
+}
+
+/** The tile x, y (z = the manifest's) as its JSON, or null (no streets or buildings there). Cached. */
+export function getTile(x, y) {
+  const key = `${x}/${y}`;
+  if (cache.has(key)) { const p = cache.get(key); cache.delete(key); cache.set(key, p); return p; }
+  const p = (async () => {
+    if (E().load) return E().load(x, y);
+    const m = await loadManifest(), u = archiveUrl(m);
+    if (!arc || arcUrl !== u) { arcUrl = u; arc = openArchive(read); arc.header().catch(() => { arc = null; }); }
+    const g = await arc.tile(m.tiling.z, x, y);
+    return g ? JSON.parse(new TextDecoder().decode(new Uint8Array(await gunzip(g)))) : null;
+  })();
+  p.catch(() => cache.delete(key));
+  cache.set(key, p);
+  while (cache.size > MAX_TILES) cache.delete(cache.keys().next().value);
+  return p;
+}
+
+/** The z tiles within r map units of (px, py), nearest first → [{x, y, d}] (d: map units to the tile). */
+export function select(px, py, r, z = 12) {
+  const s = WORLD / 2 ** z, out = [];
+  for (let x = Math.floor((px - r) / s); x <= Math.floor((px + r) / s); x++) for (let y = Math.floor((py - r) / s); y <= Math.floor((py + r) / s); y++) {
+    const dx = Math.max(x * s - px, 0, px - (x + 1) * s), dy = Math.max(y * s - py, 0, py - (y + 1) * s), d = Math.hypot(dx, dy);
+    if (d <= r) out.push({ x, y, d });
+  }
+  return out.sort((a, b) => a.d - b.d);
+}
+
+/** Liang–Barsky: rows [cls, x0, y0, …] (their w / room kept) → the pieces inside the box [x0, y0, x1, y1] and, when
+ *  `hole` is a box too, outside it. */
+export function clipRows(rows, box, hole = null) {
+  const out = [];
+  const seg = (ax, ay, bx, by, [x0, y0, x1, y1]) => {
+    let t0 = 0, t1 = 1;
+    const dx = bx - ax, dy = by - ay;
+    for (const [p, q] of [[-dx, ax - x0], [dx, x1 - ax], [-dy, ay - y0], [dy, y1 - ay]]) {
+      if (p === 0) { if (q < 0) return null; continue; }
+      const t = q / p;
+      if (p < 0) t0 = Math.max(t0, t); else t1 = Math.min(t1, t);
+    }
+    return t0 < t1 ? [t0, t1] : null;
+  };
+  for (const row of rows) {
+    let cur = null;
+    const flush = () => { if (cur && cur.length >= 5) out.push(cur); cur = null; };
+    const put = (x, y) => {
+      if (!cur) { cur = [row[0], x, y]; if (row.w != null) cur.w = row.w; if (row.room != null) cur.room = row.room; return; }
+      if (cur.at(-2) !== x || cur.at(-1) !== y) cur.push(x, y);
+    };
+    for (let i = 1; i + 3 < row.length; i += 2) {
+      const ax = row[i], ay = row[i + 1], bx = row[i + 2], by = row[i + 3], r = seg(ax, ay, bx, by, box);
+      if (!r) { flush(); continue; }
+      // the part in the box, less the hole (at most two parts)
+      const parts = [];
+      if (!hole) parts.push(r);
+      else {
+        const h = seg(ax, ay, bx, by, hole);
+        if (!h || h[1] <= r[0] || h[0] >= r[1]) parts.push(r);
+        else { if (h[0] > r[0]) parts.push([r[0], h[0]]); if (h[1] < r[1]) parts.push([h[1], r[1]]); }
+      }
+      parts.forEach(([t0, t1], k) => {
+        if (k || t0 > 0) flush();
+        put(ax + (bx - ax) * t0, ay + (by - ay) * t0); put(ax + (bx - ax) * t1, ay + (by - ay) * t1);
+        if (t1 < 1) flush();
+      });
+    }
+    flush();
+  }
+  return out;
+}
+
+const mid = (r) => { let x = 0, y = 0, n = 0; for (let i = 2; i + 1 < r.length; i += 2) { x += r[i]; y += r[i + 1]; n++; } return [x / n, y / n]; };
+const inBox = (b, x, y) => !!b && x > b[0] && x < b[2] && y > b[1] && y < b[3];
+
+// trees per 100 m cell by the country layer's land-use class (country.js TREES_PER_CELL: procedural decoration, not
+// data); here only where the ground plan leaves room (≥ 1.5 m off a carriageway, out of buildings and water)
+export const TREES = { 2: 0.15, 3: 0.5, 4: 3, 5: 1.5, 6: 0.3, 7: 0.6, 8: 0.2, 11: 0.4, 12: 3, 15: 0.2 };
+const h01 = (a, b, c) => { let h = Math.imul(a ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul(b + 0x7f4a7c15, 0xc2b2ae35) ^ Math.imul(c + 0x165667b1, 0x27d4eb2f); h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d); h ^= h >>> 13; return (h >>> 0) / 4294967296; };
+
+/**
+ * A tile's ground plan: T (the tile JSON), opts {hole: [x0, y0, x1, y1] local metres (the scene square shown now: the
+ * diorama draws there), clsAt(x, y) → land-use class at local metres (the country layer's z9 grid) or null, phone}.
+ * → {T, half, roads (the fitted pieces drawn: inside the tile, outside the hole), buildings, ms (the footprints
+ * drawn), space (core/space over everything the tile knows: the checks), furniture {trees, poles, lamps}, trees
+ * [[x, y, kind 0 broadleaf | 1 tall | 2 round]], look (the tile's look rows), core (its road graph doc), stats}.
+ */
+export function plan(T, { hole = null, clsAt = null, phone = false } = {}) {
+  const H = T.half_m, ms0 = T.buildings_ms || [], [nb, nm] = T.ctx || [(T.buildings || []).length, ms0.length];
+  // the ML footprints in one order on every tile (by their first vertex in the shared frame): two tiles weigh a clash
+  // between one's own and the other's the same way, so never both are kept
+  const gx = (T.map?.x || 0) * M_PER_UNIT, gy = -(T.map?.y || 0) * M_PER_UNIT, gk = (r) => Math.round((r[3] + gy) * 10) * 1e9 + Math.round((r[2] + gx) * 10);
+  const C = { half_m: H, roads: T.roads || [], buildings: T.buildings || [], buildings_ms: ms0.slice().sort((a, b) => gk(a) - gk(b)), water: T.water || [], rivers: T.rivers || [], rail: T.rail || [] };
+  const fit = fitScene(C);
+  const space = createSpace({ ...C, buildings: fit.buildings, buildings_ms: fit.buildings_ms }, { roads: fit.roads });
+  const own = new Set(ms0.slice(0, nm));
+  const keep = (r) => { const [x, y] = mid(r); return Math.abs(x) <= H && Math.abs(y) <= H && !inBox(hole, x, y); };
+  const buildings = fit.buildings.slice(0, nb).filter(keep), ms = fit.buildings_ms.filter((r) => own.has(r) && keep(r));
+  const box = [-H, -H, H, H], roads = clipRows(fit.roads, box, hole);
+  const seed = hashStr(`st:${T.z}/${T.x}/${T.y}`);
+  const fu = furniture({ half_m: H }, roads, space, rng(seed), phone), out = (p) => !inBox(hole, p[0], p[1]);
+  const fur = { trees: fu.trees.filter(out), poles: fu.poles.filter(out), lamps: fu.lamps.filter(out) };
+  const trees = [];
+  if (clsAt) for (let j = 0; j < (2 * H) / 100; j++) for (let i = 0; i < (2 * H) / 100; i++) {
+    const x0 = -H + i * 100, y0 = H - (j + 1) * 100, c = clsAt(x0 + 50, y0 + 50), d = (TREES[c] || 0) * (phone ? 0.5 : 1);
+    if (!d) continue;
+    const n = Math.floor(d) + (h01(T.x * 8 + i, T.y * 8 + j, 1) < d % 1 ? 1 : 0);
+    for (let k = 0; k < n; k++) {
+      const x = x0 + h01(i, j, k * 2 + seed) * 100, y = y0 + h01(j, i, k * 2 + 1 + seed) * 100;
+      if (inBox(hole, x, y) || space.clear(x, y) < 1.5 || space.hit(x, y, 1.5) || space.wet(x, y) || space.rail(x, y) < 1.5) continue;
+      trees.push([x, y, c === 4 || c === 12 ? 2 : k % 3 === 0 ? 1 : 0]);
+    }
+  }
+  return { T, half: H, roads, buildings, ms, space, fitted: fit.roads, all: fit.buildings.concat(fit.buildings_ms), furniture: fur, trees, look: T.look || null, core: T.core || null,
+    stats: { roads: roads.length, km: roads.reduce((s, r) => { let L = 0; for (let i = 1; i + 3 < r.length; i += 2) L += Math.hypot(r[i + 2] - r[i], r[i + 3] - r[i + 1]); return s + L / 1000; }, 0), buildings: buildings.length, ms: ms.length, trees: trees.length + fur.trees.length, poles: fur.poles.length, lamps: fur.lamps.length } };
+}
+
+/** Width (m) a fitted piece is drawn at (core/space.js widthOf: the fitted w, else the class width). */
+export { widthOf };
+/** A core doc moved by (dx, dy) metres (a tile's graph in the frame the player drives in). */
+export function shiftDoc(doc, dx, dy) {
+  const nodes = doc.nodes.map((v, i) => Math.round((v + (i % 2 ? dy : dx)) * 10) / 10);
+  const edges = doc.edges.map((e) => e.map((v, i) => (i < 3 ? v : Math.round((v + ((i - 3) % 2 ? dy : dx)) * 10) / 10)));
+  return { ...doc, nodes, edges, signs: [], plates: [] };
+}

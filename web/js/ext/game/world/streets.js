@@ -19,13 +19,14 @@ export const MIN_W = 1;
 const bbox = (r, from) => { let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; for (let i = from; i + 1 < r.length; i += 2) { if (r[i] < x0) x0 = r[i]; if (r[i] > x1) x1 = r[i]; if (r[i + 1] < y0) y0 = r[i + 1]; if (r[i + 1] > y1) y1 = r[i + 1]; } return [x0, y0, x1, y1]; };
 
 /** Rows [cls, x0, y0, …] → {roads: the same lines cut into pieces of constant fitted width (row.w, m) with the room
- *  (m) left between kerb and houses (row.room), class 5+ untouched; narrow: Map(scene row → its narrowest piece, 0 where
+ *  (m) left between kerb and houses (row.room), classes 5 and 7 untouched (6, the street tiles' service roads, fitted
+ *  as 0–4); narrow: Map(scene row → its narrowest piece, 0 where
  *  a piece is not drawn)}. */
 export function fitRoads(rows, buildings) {
   const bg = polyGrid(buildings, 2), out = [], seg = [0, 0, 0, 0], narrow = new Map();
   for (const row of rows) {
     const c = row[0];
-    if (!(c <= 4)) { out.push(row); continue; }
+    if (!(c <= 4 || c === 6)) { out.push(row); continue; }
     const hwMax = ROAD_W[c] / 2;
     let piece = null;
     for (let i = 1; i + 3 < row.length; i += 2) {

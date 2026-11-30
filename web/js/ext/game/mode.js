@@ -280,7 +280,7 @@ class Session {
     L.saveSave(globalThis.localStorage, this.save);
     this.$(".gm-city").textContent = this.cityName();
     this._occ = undefined; // the note line is rewritten: occupiedHere() adds the country layer's note again if needed
-    this.$(".gm-note").innerHTML = (C.occupied_since ? `<b>${esc(this.occupiedNote())}</b> · ` : "") + esc(C.occupier_built ? t("Buildings: OpenStreetMap footprints, heights from OSM or the GHSL 100 m average, drawn as plain shapes.") : t("Buildings: OpenStreetMap footprints, heights from OSM or the GHSL 100 m average (pale = no height known). People, vehicles, boats and trains move for illustration, not real traffic.")) + ` © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> (ODbL) · GHSL (CC BY 4.0)${C.buildings_ms?.length ? " · Microsoft Building Footprints (ODbL)" : ""}`;
+    this.$(".gm-note").innerHTML = (C.occupied_since ? `<b>${esc(this.occupiedNote())}</b> · ` : "") + esc(C.occupier_built ? t("Buildings: OpenStreetMap footprints, heights from OSM or the GHSL 100 m average, drawn as plain shapes.") : t("Buildings: OpenStreetMap footprints, heights from OSM or the GHSL 100 m average (pale = no height known). People, vehicles, boats and trains move for illustration, not real traffic.")) + ` © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> (ODbL) · GHSL (CC BY 4.0)${C.buildings_ms?.length || this.stream?.detail ? " · Microsoft Building Footprints (ODbL)" : ""}`; // (C14: the street tiles draw them off the square)
     this.stream.attribution.then((attr) => { if (attr && this.C === C) this.$(".gm-note").insertAdjacentText("beforeend", ` · ${t("Terrain around the city")}: ${attr.slice(Math.max(0, attr.indexOf("produced using")))}`); });
     this.setDay();
     this.resize();
@@ -459,7 +459,7 @@ class Session {
       g = this.world.ground(this.px, this.py);
       this.speedHud(car.st);
     } else {
-      if (!this.arriving) s = L.step(this.px, this.py, [ix, iy], this.yaw, run ? RUN : WALK, dt, this.C.half_m);
+      if (!this.arriving) s = L.step(this.px, this.py, [ix, iy], this.yaw, run ? RUN : WALK, dt, this.stream?.detail ? Infinity : this.C.half_m); // (C14: on past the square, on the street tiles and the country layer's ground)
       if (s) { // buildings block the way: slide along a wall, or stop (and still turn)
         [this.px, this.py] = L.slide(this.px, this.py, s[0], s[1], this.world.block.hit);
         this.ph = s[2];

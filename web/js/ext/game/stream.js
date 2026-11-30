@@ -22,6 +22,7 @@ import { free } from "../../core/util.js";
 import { sites as lmSites, siteXY, footprint, cutter } from "./landmarks.js";
 import { modelMesh, shapeGeometry, shapeMesh, dropMesh } from "./lmdraw.js";
 import { loadPack, manifest as kitManifest } from "./assets.js";
+import { createDetail, masked } from "./detail/draw.js";
 
 export const FADE = 0.7; // s
 const M = K.M_PER_UNIT;
@@ -99,6 +100,11 @@ export function createStream(world, o) {
   let colors = {}; // class colours of the moment (setColors: the season's rice stage, core/clock.js) over the manifest's
   const attribution = K.loadManifest().then((m) => { palette = { ...Object.fromEntries(m.classes.map((c) => [c.id, c.color])), ...colors }; return m.attribution || null; }).catch(() => null);
   const stats = { tiles: 0, loads: 0, builds: 0, buildMs: 0, queued: 0, sites: 0 };
+  // C14: the street tiles around the player outside the scene square (detail/draw.js), on the ground of this layer
+  const clsAt = async (mx, my) => { const s9 = K.side(9), t = await K.getTile(9, Math.floor(mx / s9), Math.floor(my / s9)).catch(() => null); if (!t) return null; const c = t.G / s9; return t.cls[Math.min(t.G - 1, Math.floor((my - t.y * s9) * c)) * t.G + Math.min(t.G - 1, Math.floor((mx - t.x * s9) * c))]; };
+  const detail = o.detail === false ? null : createDetail({ root, phone, ground: (X, Y) => groundAt(X, Y), clsAt, frame: () => frame, half: () => half, look: () => W?.look?.facadeMats });
+  const farHooks = () => W?.setFar?.({ ground: (X, Y) => heightAt(X, Y), hit: detail ? detail.hit : null }); // (the world's ground and collision off its square)
+  farHooks();
   // landmark sites: [{r (row), asset, pack, info, foot, obj, z, born, died}]
   let S = [], cut = () => false, siteT = 0;
   Promise.all([o.landmarks || null, kitManifest()]).then(([reg, kit]) => {
@@ -147,6 +153,7 @@ export function createStream(world, o) {
     const mats = [mat];
     for (const [k, list] of Object.entries(byKind)) {
       const m = new MeshLambertMaterial({ color: LINE[k][0], transparent: true, opacity: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
+      if (+k === 1) masked(m, "frag"); // (C14: the street tiles draw the roads where they are)
       mats.push(m); g.add(new Mesh(stripGeo(list), m));
     }
     // trees and houses (z9 near): cheap shapes; the kit's are for the diorama
@@ -155,7 +162,7 @@ export function createStream(world, o) {
     const cap = phone ? 2500 : 9000, pick = (src) => { const at = []; for (let i = 0; i + 4 < src.length && at.length < cap; i += 5) if (free(src[i], src[i + 1])) at.push(i); return at; };
     const put = (geo0, src, at, f, grey = false) => {
       const cnt = at.length; if (!cnt) return;
-      const m = new MeshLambertMaterial(grey ? { color: "#a3a19c", transparent: true, opacity: 0 } : { vertexColors: true, transparent: true, opacity: 0 }); mats.push(m);
+      const m = masked(new MeshLambertMaterial(grey ? { color: "#a3a19c", transparent: true, opacity: 0 } : { vertexColors: true, transparent: true, opacity: 0 }), "inst"); mats.push(m); // (C14: none under a street tile)
       const im = new InstancedMesh(geo0, m, cnt);
       for (let i = 0; i < cnt; i++) { f(src, at[i]); im.setMatrixAt(i, tM); }
       im.computeBoundingSphere(); g.add(im);
@@ -209,6 +216,7 @@ export function createStream(world, o) {
     if (dead) return;
     const tn = now();
     if (!busy && needSelect(last, mx, my, tn, how)) { last = { x: mx, y: my, at: tn, how }; select(mx, my, how); }
+    detail?.update(mx, my, how);
     // retire selected-out tiles only when nothing is waiting to be built (their replacements are in), or at once past
     // LIVE_MAX (a slow phone's queue is seldom empty: old scenes' tiles piled up to 130+, ~30 MB, tools/perf_heap.py)
     if (!queue.length || tiles.size > (phone ? 64 : 160)) for (const v of tiles.values()) if (v.retire && v.died == null) v.died = tn;
@@ -312,14 +320,15 @@ export function createStream(world, o) {
     for (const v of tiles.values()) drop(v.g);
     for (const s of S) if (s.obj) dropMesh(s.obj);
     S = [];
+    detail?.dispose();
     root.traverse((n) => { if (n.isMesh) { n.geometry.dispose(); n.material.dispose?.(); } });
     for (const v of tiles.values()) v.mats.forEach((m) => m.dispose());
     treeG.dispose(); houseG.dispose();
     root.removeFromParent(); tiles.clear();
   }
   /** Move into another world's scene (a new scene was built with the same renderer). */
-  function attach(w) { W = w; w?.scene.add(root); } // (null: let the released scene go, mode.release)
+  function attach(w) { W = w; w?.scene.add(root); farHooks(); } // (null: let the released scene go, mode.release)
   /** Class colours over the manifest's ({2: "#e7b532"}: the paddies at harvest); tiles built from now on use them. */
   function setColors(c) { colors = { ...c }; if (palette) palette = { ...palette, ...colors }; }
-  return { update, heightAt, occupiedAt, setFrame, attach, setColors, dispose, stats, attribution, root, get frame() { return frame; } };
+  return { update, heightAt, occupiedAt, setFrame, attach, setColors, dispose, stats, attribution, root, detail, get frame() { return frame; } };
 }

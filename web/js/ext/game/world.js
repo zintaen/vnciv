@@ -133,6 +133,10 @@ export async function buildWorld(C, opts) {
   const lift = deckLift((C.lmRows || []).filter((r) => kitInfo(r.asset)), kitInfo); // (kit.json: no need for the model itself)
   if (lift && C.roads) C.roads = densify(C.roads, lift);
   const ground = lift ? (x, y) => ground0(x, y) + lift(x, y) : ground0;
+  // C14: off the square's own ground (half + 580 m: the country layer comes up there) the ground and the buildings are
+  // the stream's (setFar: the country layer's terrain, the street tiles' buildings), for the player and the traffic
+  let far = null;
+  const groundAll = (x, y) => (far?.ground && (Math.abs(x) > half + 580 || Math.abs(y) > half + 580) ? far.ground(x, y) ?? ground(x, y) : ground(x, y));
   const gpu = opts.gpu || null; // ?gpu=webgpu: three.js WebGPURenderer (gpu.js), else WebGL 2
   // G5d: a session keeps one WebGL renderer across scenes (opts.renderer): a new scene never re-creates the context
   const shared = !gpu && opts.renderer || null;
@@ -1037,7 +1041,7 @@ export async function buildWorld(C, opts) {
         const p = tpool(a.kind), f = a.alpha < 1 ? a.alpha * a.alpha * (3 - 2 * a.alpha) : 1;
         if (f <= 0.01) continue;
         tmpQ.setFromAxisAngle(UP, a.h + Math.PI / 2);
-        tmpM.compose(tmpP.set(a.x, ground(a.x, a.y) + 0.2 - (1 - f) * 0.6, -a.y), tmpQ, tmpS.set(f, f, f));
+        tmpM.compose(tmpP.set(a.x, groundAll(a.x, a.y) + 0.2 - (1 - f) * 0.6, -a.y), tmpQ, tmpS.set(f, f, f));
         const use = p.near?.ok() && near(a.x, a.y, NEAR_V) ? p.near : p.far;
         if (use.ok()) use.put(tmpM, tpaint(a));
       }
@@ -1344,10 +1348,10 @@ export async function buildWorld(C, opts) {
     scene.clear(); // (nothing kept alive through a stale reference to the scene)
   }
   // the player's collision: buildings, and water away from a street (a bridge's deck stays walkable)
-  const walk = { ...block, hit: (x, y, r) => block.hit(x, y, r) || (wet(x, y) && roadD(x, y) > 9) };
+  const walk = { ...block, hit: (x, y, r) => block.hit(x, y, r) || (wet(x, y) && roadD(x, y) > 9) || (!!far?.hit && (Math.abs(x) > half || Math.abs(y) > half) && far.hit(x, y, r)) };
   // the look (look/shade.js) reads these: the two lights, this hour's sky environment, the post chain
   const look = { sun, hemi, env: () => envRT?.texture || null, chain: () => chain, facadeMats };
-  return { look, setLodTier, base, follow, setTraffic, setSignals: (f) => { pedSig = f; }, crossers, cutCrowd: (r) => { cutR = r; }, scene, camera, renderer, tick, view, ground, items, walkers, setDay, setWeather, dispose, stats, along, block: walk, start, draw, resize, setPost, post: () => !!chain, ready, inited, gpu: !!gpu, countryReady, kitLife, late: () => openGate(), uploadAll, kitHouses, kitBlocks, life: () => ({ vehicles, crowd, animals }) };
+  return { look, setLodTier, base, follow, setTraffic, setSignals: (f) => { pedSig = f; }, crossers, cutCrowd: (r) => { cutR = r; }, setFar: (f) => { far = f; }, scene, camera, renderer, tick, view, ground: groundAll, items, walkers, setDay, setWeather, dispose, stats, along, block: walk, start, draw, resize, setPost, post: () => !!chain, ready, inited, gpu: !!gpu, countryReady, kitLife, late: () => openGate(), uploadAll, kitHouses, kitBlocks, life: () => ({ vehicles, crowd, animals }) };
 }
 
 /** A copy of a line row [cls, x0, y0, …] shifted o metres to its left (rails either side of a track). */

@@ -2930,24 +2930,32 @@ models, driven by the same world core; zooming in past the map's closest zoom ca
   fit of the scene square, `aff`), height rises straight up the screen by `OBLIQUE` (0.8) × the ground scale (the map's
   own city art stands buildings up the same way); no rotation; depth = −height (along a screen ray the higher point is
   the nearer). `groundView`, `localOf`, `screenOf`, `sunDir`, `azimuthAt`, `symbolScale`.
-* **Layer** (`index.js` at startup, ~5 kB; `layer.js` + three.js + assets.js lazy, only once a square is in view from
-  hex radius `SIM_RPX` 160 px): motion item `twofive` (z 86, belowLabels: between the cached map and its labels) renders
-  into an offscreen WebGL canvas and copies it into the frame. Vehicles: core/sim's shared agents (app.streets.simFor:
-  the very sim ext/world drew; the same sample `keepAt`, edge fade `edgeFade`), kit models `veh_<kind>@3` (lod.json
-  coarsest), paints `street/mix.js agentPaint(kind, id)` (world.js uses the same rule), drawn larger than life
-  (`symbolScale`: ≥ 4.5 px long, ≤ 3×; stated in the streets switch's title), declutter `PRIORITY.moving`. Landmarks:
-  landmarks.json tier A/B rows with a kit model and kit.json `place`s, unturned at their x, y (the role-play's rule),
-  level by on-screen size (L1 > 90 px, L2 > 40 px, else L3; a one-level model its pack), map fabric (no declutter claim,
-  drawn with Effects off). Light: the sun's elevation and azimuth at the scene for `app.daynight.now()`, warmer when
-  low; shadows on the map through a shadow-only ground plane (none at night or below 0.08 px/m); at night the map's
-  night shade (z 90) darkens the models and `twofive-lights` (z 91) adds head- and tail-lamps. ext/world's flat
-  vehicles step aside while `app.twofive.owns(scene)`.
+* **Figures** (round 2, owner: "models, not stickers"): every map layer keeps placing its figures; the sticker sheets'
+  draw calls (street/atlas.js `drawSprite`, atlas-v.js `drawSpriteV`, regions/sprites.js, nature/sheet.js `drawN`) ask
+  `hook.js viaModel(sheet, ctx, id, v, dx, dy, x, y, unit)` first. `models.js` maps sticker kinds to kit models (people
+  → walker_*, road vehicles → veh_*, boats, buffalo/egret/duck, the v2 kinds as vehicles_v.js, Khmer/Cham buildings,
+  the N1–N4 temples, churches, lighthouses, trees and crops → the nature pack; `unit` m | moto 1.9 m | the model's
+  length | its height; `BOOST` 1.6 / 1.35 / 1.15 / 1 so a model fills the sticker's on-screen size). A mapped figure is
+  queued at its sticker's own size and heading (a map symbol, not life size) into one 3D pass and its sticker is left
+  out; unmapped kinds (wildlife, sea-going ships, …) keep their stickers. Declutter: the layers' own claims, unchanged.
+* **Layer** (`index.js` at startup < 1 kB: the seam and a wake item; `run.js`, `layer.js`, three.js and assets.js lazy,
+  on the first sticker call or the first frame over a square at street zoom): `twofive-begin` (z −1000) opens the
+  frame (camera, sun at the view's centre for `app.daynight.now()`), the layers queue, `twofive` (z 95, belowLabels)
+  renders into an offscreen WebGL canvas in map units and copies it into the frame. Over the squares from hex radius
+  `SIM_RPX` 160 px it adds core/sim's shared agents (app.streets.simFor; the same sample `keepAt`, edge fade) as
+  `veh_<kind>@3`, paints `street/mix.js agentPaint` (world.js the same), ≥ 6 px, declutter `PRIORITY.moving`, and the
+  scene's modelled landmarks (landmarks.json tier A/B rows with a model, kit.json places) life size, unturned, level by
+  on-screen size, map fabric (no claim, drawn with Effects off). Light: sun colour and direction by the hour, shadows
+  on the map (a shadow-only plane), darker at night (this pass is above the night shade), lit landmarks (kit.json
+  `night`) glow in their own facade colours, head/tail lamps of the shared-sim vehicles (`twofive-lights`, z 96).
+  ext/world's flat vehicles step aside while `app.twofive.owns(scene)`.
 * **Fallback** (no WebGL 2, a software renderer, a median frame over 8 ms for 40 frames, `?twofive=0`): sprites baked
   from the same models, `assets/twofive/sprites.webp` + `sprites.json` (`uv run --with playwright --with pillow python
-  tools/twofive_bake.py`, headless Chromium with a GPU, runs `bake.js`): `{version, headings 16, sun, rules, size, file,
-  vehicles: {asset: {paints [hex], pxPerM 3, cells [[x, y, w, h, ax, ay] per paint × heading]}}, landmarks: {asset:
-  {pxPerM 0.6, cell, place?}}}` (heading k = k × 22.5° from east, counter-clockwise; ax, ay the model origin in the
-  cell). 180 kB + 39 kB; rerun after changing a vehicle or landmark model (tests/test_twofive.py checks coverage).
+  tools/twofive_bake.py`, headless Chromium with a GPU, runs `bake.js`): `{version 2, sun, rules, size, file, models:
+  {asset: {headings (16, or 1 unturned), paints [hex | null], pxPerM, size, cells [[x, y, w, h, ax, ay] per paint ×
+  heading], place?}}}` (115 models, 300 kB + 62 kB; heading k = k × 360°/headings from east, counter-clockwise; ax, ay
+  the model origin in the cell); rerun after changing a model (tests/test_twofive.py checks coverage). The old sheets
+  (sprites, -v, -r, -n, -w) stay: the kinds without a model and the frames before the layer loads still use them.
 * **A1** (`street.js`): over a square at the closest zoom, a zoom-in worth 1.8× within 1.2 s (wheel, keys, pinch: the
   camera's zoomBy / zoomAt) at an anchor at least 250 m inside the square opens the street view: world.js
   `buildWorld` into the layer's renderer and canvas (clean look, no post chain; the scene's data, kit and timetables as

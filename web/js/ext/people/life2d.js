@@ -140,7 +140,7 @@ export function createLife2D(H) {
   // one thing a spot (core/rules.js noStacked). Lazy (its chunk, the catalog).
   let CC = null, ccP = null;
   const plans = new Map(); // "x/y/bucket" → [[model, x, y, dx, dy, s, pr]…] by priority, or null while it plans
-  const C_CAP = 700, C_DRAW = /^(building|animal|person|vessel|structure|prop)\./;
+  const C_CAP = 700, C_TILES = 6, C_DRAW = /^(building|animal|person|vessel|structure|prop)\./;
   function planOf(tx, ty, bucket) {
     const key = `${tx}/${ty}/${bucket}`;
     if (plans.has(key)) return plans.get(key);
@@ -158,7 +158,7 @@ export function createLife2D(H) {
       const kept = items.filter((_, k) => !drop.has(k)).map((q) => (q.push(CC.CL.hash(Math.round(q[1] * M), Math.round(q[2] * M), 13, 0)), q));
       kept.sort((a, b) => a[7] - b[7]);
       plans.set(key, kept);
-    }).catch(() => plans.delete(key));
+    }).catch(() => plans.set(key, [])); // (asked again at the next bucket, not every frame)
     return null;
   }
   function country(v, inV) {
@@ -166,10 +166,10 @@ export function createLife2D(H) {
       .then(async ([CL, K, kit]) => { CC = { CL, K, env: await CL.loadEnv({ base: new URL("data/", document.baseURI).href, kit }) }; }).catch(() => { ccP = null; });
     if (!CC) return;
     const s9 = CC.K.side(9), bucket = Math.floor(now() / 6e5), k1 = V.ps * M_U, vis = [];
-    for (let ty = Math.floor(v.y0 / s9); ty <= Math.floor(v.y1 / s9); ty++) for (let tx = Math.floor(v.x0 / s9); tx <= Math.floor(v.x1 / s9); tx++) {
-      if (vis.length > 6) break;
-      const p = planOf(tx, ty, bucket); if (p) vis.push(p);
-    }
+    // the C_TILES tiles nearest the view's centre (fewer than the plans kept: a pending one is never evicted and asked again)
+    const cx = (v.x0 + v.x1) / 2 / s9 - 0.5, cy = (v.y0 + v.y1) / 2 / s9 - 0.5, tiles = [];
+    for (let ty = Math.floor(v.y0 / s9); ty <= Math.floor(v.y1 / s9); ty++) for (let tx = Math.floor(v.x0 / s9); tx <= Math.floor(v.x1 / s9); tx++) tiles.push([tx, ty, (tx - cx) ** 2 + (ty - cy) ** 2]);
+    for (const [tx, ty] of tiles.sort((a, b) => a[2] - b[2]).slice(0, C_TILES)) { const p = planOf(tx, ty, bucket); if (p) vis.push(p); }
     // the first C_CAP visible by their fixed priority, over every tile in view (a k-way walk of the sorted plans)
     const at = vis.map(() => 0);
     for (let n = 0; n < C_CAP;) {

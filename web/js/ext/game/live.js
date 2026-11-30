@@ -257,7 +257,7 @@ export function createLive(S) {
 
   return {
     init, onWorld, drop, figure, frame, nearVehicle, getOn, mountNew, getOff, remount, drive, setCar, carTo, hasCar, talkTo,
-    get car() { return car; }, get talking() { return talk; }, get parked() { return parked; }, get sim() { return sim; }, get graph() { return graph; },
+    get car() { return car; }, get talking() { return talk; }, get parked() { return parked; }, get sim() { return sim; }, get graph() { return graph; }, get crowd() { return crowd; },
     stats: () => ({ agents: sim?.agents.length || 0, parked: parked.length, members: members.size, skinned: crowd?.live || 0 }),
   };
 }

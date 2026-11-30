@@ -5,6 +5,7 @@
 // `span`, the framing half-size in metres). Loaded on first ask in an idle moment; until it is ready (or if it fails)
 // ext/wildlife draws vector glyphs.
 import { headingOf, frameOf } from "../street/atlas.js";
+import { viaModel } from "../twofive/hook.js";
 
 const S = { state: 0, idx: null, img: null };
 
@@ -40,6 +41,7 @@ export function wildReady(app) {
 /** Draws kind (variant v) heading along (dx, dy) at time t (NaN = a still pose), its anchor at (x, y), the whole
  *  framing about `size` context units tall/wide. Returns false when the sheet or kind is missing. */
 export function drawWild(ctx, id, v, dx, dy, t, x, y, size, frame = -1) {
+  if (viaModel("w", ctx, id, v, dx, dy, x, y, size / 2.3)) return true; // (the 2.5D layer draws its 3D model: size / 2.3 = the animal)
   const K = S.state === 2 ? S.idx.kinds[id] : null;
   if (!K) return false;
   const unit = size / (2 * (K.span || 1)), f = frame >= 0 ? frame % K.f : frameOf(K.f, K.fps, t);

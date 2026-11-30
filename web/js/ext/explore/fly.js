@@ -197,7 +197,7 @@ export function installFly(app) {
     document.body.classList.add("xp-fly-on");
     bar.hidden = false;
     renderBar();
-    app.emit("tour"); // the timeline closes its card and a replay, as for the tour
+    app.emit("tour"); // as for the tour
     cam.scale = scaleFor();
     at(0);
     caption(...pts[0], true);

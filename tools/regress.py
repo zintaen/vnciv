@@ -1,5 +1,5 @@
 """Browser regression suite: re-checks bugs fixed in earlier audit rounds (hash links, Back/Forward, docks, Esc order,
-focus return, the timeline, share captions, idle frames, ...). Each check is a short Playwright journey that ends in
+focus return, the journeys, share captions, idle frames, ...). Each check is a short Playwright journey that ends in
 one JS assertion; any page error or console error/warning also fails it.
 
     uv run --with playwright python tools/regress.py             # every check, against http://127.0.0.1:8765/
@@ -32,7 +32,7 @@ WEB = Path(__file__).resolve().parent.parent / "web"
 BASE = os.environ.get("REGRESS_BASE", "http://127.0.0.1:8765/")
 WEATHER = "https://lvnzcwjxreamelewdwql.supabase.co/storage/v1/object/public/vnciv-weather/now.json"
 WEATHER_FIXTURE = WEB.parent / "tests/fixtures/weather_now.json"
-READY = "!!(window.__app && __app.timeline && __app.advisors && !document.getElementById('loading'))"
+READY = "!!(window.__app && __app.journeys && __app.analysis && __app.advisors && !document.getElementById('loading'))"
 SETTLED = "!__app.cam.moving && !__app.cam.flight"
 CAM = "[__app.cam.x|0, __app.cam.y|0, +__app.cam.scale.toFixed(4)].join()"
 
@@ -67,8 +67,8 @@ DEFAULT_ON = (f"['roads','rail','hubs','rivers','wonders','places','ambient','tr
               f"'hexlife','bands','daynight','weather','wind','lightning','street','flows-roads','flows-water','flows-ports','land-industry','land-power',"
               f"'land-canopy','land-mist','land-water','people-markets','people-fields','people-commute','people-lamps','people-birds','people-festivals','people-exercise'].map({ON})")
 DEFAULT_OFF = (f"['resources','trade','communes','relics','worship','hospitals','universities','markets','beaches','reserves','metro','bridges',"
-               f"'peaks','passes','lakes','gates','parks','crafts','battles','festivals','sealevel','growth','npc','atmos-sound','now-aq','now-quakes','now-storms',"
-               f"'seasoncal','communes-density','land-farms','h3'].map({ON})")
+               f"'peaks','passes','lakes','gates','parks','crafts','battles','festivals','sealevel','npc','atmos-sound','now-aq','now-quakes','now-storms',"
+               f"'communes-density','land-farms','h3'].map({ON})")
 # The presets of "Show on the map" (app/api.js PRESETS, docs/DATA_CONTRACTS.md): the switches each one turns on, apart
 # from military and the Display settings (Effects, sound, day–night, living tiles, palette, language), which a preset
 # never touches.
@@ -120,6 +120,7 @@ ONE_STATES = [("rest", []), ("more", [("click", "#btn-more"), ("wait", 300)]), (
               ("data", [("key", "Escape"), ("click", "#btn-data"), ("until", "__app.mode==='analysis'"), ("wait", 600)]),
               ("share", [("key", "Escape"), ("click", "#btn-more"), ("click", "#btn-share"), ("wait", 300)]),
               ("help", [("key", "Escape"), ("click", "#btn-more"), ("click", "#btn-help"), ("wait", 300)]),
+              ("notebook", [("key", "Escape"), ("click", "#btn-more"), ("click", "#btn-notebook"), ("until", "!!document.querySelector('.nb-root')"), ("wait", 300), ("key", "Escape"), ("wait", 300)]),
               ("province", [("key", "Escape"), ("key", "Escape"), ("js", "location.hash='#state=DNA'"), ("wait", 1500)]),
               ("city", [("js", "location.hash='#city=HN'"), ("wait", 1500)])]
 
@@ -172,32 +173,24 @@ OVERLAP_ALLOW = [["#city-panel", ".app-dock-right"]]
 WILD_CARD = ("(async () => { for (let i = 0; i < 60 && !__app.wildlife?.data; i++) await new Promise((r) => setTimeout(r, 50)); "
              "__app.wildlife.card.openSpecies(__app.wildlife.data.species[0], 'tram_chim'); })()")
 OVERLAP_STATES = [  # (name, link, js run after the load)
-    ("home", "", None), ("lens", "#lens=density", None), ("year", "#lens=income&year=2019", None),
-    ("history", "", "document.querySelector('#turn .tl-hist-btn').click()"), ("province", "#state=HCM", None),
-    # phase J: the journeys (a story chapter with its storm replay, a province under it, the flight, the borders)
-    ("journey", "#journey=yagi&js=2", None), ("journey+province", "#state=HN&journey=bao2025&js=3", None), ("journey fly", "#journey=fly&js=3", None),
-    ("journey borders", "#journey=borders&js=9", None), ("analysis", "", "__app.analysis.open('chart')"),
-    ("data", "#an=nation&st=gold", None), ("sources", "#an=sources&pg=lenses", None), ("seasons", "", "__app.explore.seasons.open()"), ("npc", "#state=HCM", "__app.npc.open(__app.state.selectedState)"),
+    ("home", "", None), ("lens", "#lens=density", None), ("province", "#state=HCM", None),
+    # phase J: the journeys (a story chapter, a province under it, the flight)
+    ("journey", "#journey=tet&js=2", None), ("journey+province", "#state=HN&journey=mekong&js=3", None), ("journey fly", "#journey=fly&js=3", None),
+    ("analysis", "", "__app.analysis.open('chart')"),
+    ("data", "#an=nation&st=gold", None), ("sources", "#an=sources&pg=lenses", None), ("seasons", "#an=when", None), ("npc", "#state=HCM", "__app.npc.open(__app.state.selectedState)"),
     ("pair", "#an=pair&pp=HN,HCM", None), ("split", "#an=split&cmp=poverty~2016", None),
-    # round 18: History + a province (the chips ran under the panel), the season calendar / rice card over the panel,
-    # the city view's map legend under the chips above 1600 px, the storms card beside the data hub at 150 % zoom
-    ("history+province", "#state=HN", "document.querySelector('#turn .tl-hist-btn').click()"),
-    ("seasons+province", "#state=HN", "__app.explore.seasons.open()"), ("rice+province", "#lens=density&state=HN", "__app.living.setMonth(8)"),
-    ("city", "#city=HN&view=city", None), ("storms+analysis", "#lens=disasters&year=2024", "__app.analysis.open('chart')"),
-    # round 20: the city view's map legend under the History card, the merger replay bar under the season calendar and
-    # over the minimap (1024 px), the calendar over the minimap and the wrapped year bar beside the data hub + a province
-    ("history+city", "", "document.querySelector('#turn .tl-hist-btn').click(); location.hash = 'city=DN&view=city'"),
-    ("seasons+merger", "", "__app.explore.seasons.open(); __app.timeline.replay.merger({home: true})"),
-    ("hub+province+seasons", "#state=HUE&an=chart", "__app.explore.seasons.open()"),
-    # round 21: History opened beside the calendar with the data hub + a province (1024–1440 px: a 26–107 px calendar)
-    ("hub+province+seasons+history", "#state=HUE&an=chart", "__app.explore.seasons.open(); document.querySelector('#turn .tl-hist-btn').click()"),
-    # round 21 (phone): the fast-forward card under the status chips when they wrap (360 px) and clear of the legend
-    ("timelapse", "", "__app.timelapse.start()"),
-    # phase I (app/layout.js): History under the chips with a replay bar, the rice card and the checklist in play
-    ("history+merger", "", "document.querySelector('#turn .tl-hist-btn').click(); __app.timeline.replay.merger({home: true})"),
-    ("rice+history+guide", "#lens=density", "__app.living.setMonth(8); __app.guide.checklist(); document.querySelector('#turn .tl-hist-btn').click()"),
+    # round 18: the season calendar / rice card over the panel, the city view's map legend under the chips above 1600 px,
+    # the Typhoons legend beside the data hub at 150 % zoom
+    ("seasons+province", "#state=HN&an=when", None), ("rice+province", "#lens=density&state=HN", "__app.living.setMonth(8)"),
+    ("city", "#city=HN&view=city", None), ("storms+analysis", "#lens=disasters", "__app.analysis.open('chart')"),
+    # round 21: the calendar with the data hub + a province (1024–1440 px: a 26–107 px calendar)
+    ("hub+province+seasons", "#state=HUE&an=when", None),
+    # phase I (app/layout.js): the rice card and the checklist in play
+    ("rice+guide", "#lens=density", "__app.living.setMonth(8); __app.guide.checklist()"),
+    # P1 (ext/home): "Hôm nay ở quê bạn", the later visits' one card, in the checklist's slot (bl)
+    ("home today+rice", "#lens=density", "localStorage.setItem('vnciv-home', JSON.stringify({p: 'LCA', asked: 1})); __app.homeToday.show(); __app.living.setMonth(8)"),
     # phase W: a species card (top-left slot) with a province open and the season calendar
-    ("wildlife card+province+seasons", "#state=HN&layers=wildlife", WILD_CARD + "; __app.explore.seasons.open()"),
+    ("wildlife card+province+seasons", "#state=HN&layers=wildlife&an=when", WILD_CARD),
 ]
 
 
@@ -223,20 +216,13 @@ def overlaps(w, h):
     for name, link, js in OVERLAP_STATES:
         steps += [("goto", link)] + ([("js", js), ("wait", 1500)] if js else [("wait", 800)])
         steps += [("save", name, f"{OVERLAP}({allow!r})")]
-    return dict(name=f"no visible overlay overlaps at {w}x{h} (home, lens, year, History, province, journeys, data hub, guide, pair, split)",
+    return dict(name=f"no visible overlay overlaps at {w}x{h} (home, lens, province, journeys, data hub, guide, pair, split)",
                 vp=(w, h), phone=w < 900, steps=steps,
                 expect="Object.values(S).every((l) => !l.length) || (console.log(JSON.stringify(Object.fromEntries(Object.entries(S).filter(([, l]) => l.length)))), false)")
 
 
 CHECKS = [
     # --- layout ---
-    dict(name="History card: search and chips stay opaque over the scrolled list, chips one row; the year label clears its buttons",
-         vp=(340, 760), phone=True,
-         steps=[("click", ".tl-hist-btn"), ("wait", 600), ("js", "document.querySelector('.tl-card').scrollTop = 300"), ("wait", 300)],
-         expect="(() => { const c = getComputedStyle(document.querySelector('.tl-hist-ctl')).backgroundColor.match(/[\\d.]+/g).map(Number);"
-                " const ch = document.querySelector('.tl-chips').getBoundingClientRect(), r = (s) => document.querySelector('#turn ' + s).getBoundingClientRect();"
-                " return (c.length < 4 || c[3] > 0.9) && ch.height < 40 && document.elementFromPoint(ch.left + 30, ch.top + ch.height / 2)?.closest('.tl-chips')"
-                " && r('.tl-yr').right <= r('.tl-next').left && r('.tl-prev').right <= r('.tl-yr').left; })()"),
     overlaps(1440, 900),
     overlaps(1024, 700),
     overlaps(1920, 1080),
@@ -267,10 +253,35 @@ CHECKS = [
     idle("idle: the streets' shared traffic (world core, Hà Nội close up) stops drawing when unfocused and wakes on focus", "#at=4131.5,1511,1000"),
     dict(name="world core: inside a scene square at street zoom the city art fades under the veil (smoothly by zoom) and the real streets and shared traffic show",
          url="#at=4131.5,1511,1000",
-         steps=[("until", "__app.streets?.scenes.get('hn')?.state === 2 && __app.streets.shown > 0"),
+         steps=[("until", "__app.streets?.scenes.get('hn')?.state === 2 && Math.max(__app.streets.shown, __app.twofive?.shown ?? 0) > 100"),  # (past the sim's catch-up, when one placeholder counts)
                 ("js", "import('./js/ext/world/index.js').then((m) => { window.__V = [100, 110, 140, 170, 1000].map(m.veilAlpha); })"), ("wait", 500)],
          expect="__app.staticLayers().find((l) => l.id === 'streets').z > 60 && __V[0] === 0 && __V[1] === 0 && __V[2] > 0 && __V[2] < 1 "
-                "&& __V[3] === 1 && __V[4] === 1 && __app.streets.shown > 100 || (console.log(JSON.stringify(window.__V), __app.streets?.shown), false)"),
+                "&& __V[3] === 1 && __V[4] === 1 && Math.max(__app.streets.shown, __app.twofive?.shown ?? 0) > 100 || (console.log(JSON.stringify(window.__V), __app.streets?.shown), false)"),  # (the 2.5D layer, ext/twofive, draws the shared traffic where it runs)
+    # the world's invariants (web/js/core/rules.js) through the 2D probe (web/dev/probe2d.js) at the sweep's zooms (tools/
+    # sweep2d.py L2–L5) over coasts, islets, a highway and Hà Nội's square, at the evening rush: no land vehicle off the
+    # roads drawn at that zoom, no land figure or terrain stamp over the sea (owner 2026-11-30: cars through fields, trees
+    # in the sea, Nam Du's trees), and a varied traffic, not a two-colour conveyor (catalog kinds only, gaps and platoons);
+    # no baked figure blown up into a blurred block (a food stall at icon size between Mỹ Hào and Hải Phòng)
+    dict(name="rules 2D: land vehicles on drawn roads, nothing land-based over the sea, a varied catalog mix in platoons",
+         steps=[("js", "Date.now = () => Date.parse('2026-06-15T10:30:00Z')"),
+                ("js", "import('./dev/probe2d.js').then(async (m) => { const R = []; for (const [x, y, s] of [[4164.9, 1777.2, 1.6], [4763.7, 1553.1, 1], [4763.7, 1553.1, 3.2], "
+                       "[4797.7, 7449.5, 10], [3309.4, 7819.4, 3.2], [4190, 7878.4, 2], [4131, 1511, 40]]) R.push(await m.check({ x, y, s, ms: 900 })); window.__RU = R; })"),
+                ("until", "!!window.__RU", 240000)],
+         expect="__RU.every((r) => r.offRoad === 0 && r.overSea === 0 && r.stampsOverSea === 0 && r.blurred === 0 && r.unexpected.length === 0) && __RU[0].kinds >= 15 && __RU[0].headwayCv > 0.5 && __RU[5].kinds >= 10"
+                " || (console.log(JSON.stringify(__RU.map((r) => ({ Rpx: r.Rpx, off: r.offRoad, sea: r.overSea, st: r.stampsOverSea, k: r.kinds, cv: r.headwayCv, u: r.unexpected, bl: r.blurred, at: [...r.offRoadAt, ...r.overSeaAt, ...r.stampsOverSeaAt].slice(0, 3) })))), false)"),
+    # figures follow the zoom frame by frame (core/rules.js scaleContinuity through web/dev/probe2d.js zoomCheck): a wheel
+    # zoom and a two-finger pinch, each figure followed from frame to frame at the 2.5D seam (the size every layer hands
+    # it), on the baked sprites and on the models (?twofive=1: forced on the headless software renderer); no size that
+    # steps while the zoom rests (owner 2026-11-30: figures kept their size through a pinch and snapped at its end); a
+    # trackpad stream (small deltas, momentum, stop) over the cached map's symbol-scale stamps (icons, trees past
+    # GROW_RPX), which no longer grow with the scaled bitmap and shrink back at the settle (main.js drawSymbols)
+    *[dict(name=f"rules 2D: figure sizes follow a {how} zoom continuously ({path})", url=url, vp=vp, phone=phone,
+           steps=[("js", f"import('./dev/probe2d.js').then(async (m) => {{ const R = []; for (const s of {zs}) R.push(await m.zoomCheck({{ x: 4131, y: 1511, s, how: '{how}' }})); window.__ZC = R; }})"),
+                  ("until", "!!window.__ZC", 120000)],
+           expect=f"__ZC.every((r) => r.nBad === 0 && r.followed > 1000 && r.s1 > r.s0 * 1.3) && __ZC.at(-1).symbols >= {nsym} || (console.log(JSON.stringify(__ZC.map((r) => ({{ f: r.followed, sym: r.symbols, n: r.nBad, s: [r.s0, r.s1], bad: r.bad }})))), false)")
+      for how, path, url, vp, phone, zs, nsym in [("wheel", "baked sprites", "", (1440, 900), False, [0.9, 3], 0), ("pinch", "baked sprites, phone", "", (390, 844), True, [0.9, 3], 0),
+                                                  ("wheel", "models", "?twofive=1", (1440, 900), False, [0.9, 3], 0),
+                                                  ("trackpad", "the cached map's icons and upright art", "", (1440, 900), False, [3, 10], 50)]],
     # seamless map (tools/sweep2d.py): the scene square's veil and streets fade out (no box edge), terrain stamps and
     # close-zoom animals stop growing past hex radius 90 px, the shallows round Hoàng Sa and the shelf have no hex outline,
     # the national view has no label on a label, and the country-zoom render stays fast (it was 1.6 s: a dangling else)
@@ -300,27 +311,31 @@ CHECKS = [
                 ("until", "window.__LT != null", 30000)],
          expect="window.__LT < 200 || (console.log('longest task', __LT), false)"),
     idle("idle: an advisor stops drawing when unfocused and wakes on focus", "#advisor=land"),
-    # round 20: the overlay states (all 0 frames unfocused then; a running timelapse plays on, like a video)
-    idle("idle: a journey stops drawing when unfocused and wakes on focus", "#journey=bao2025&js=3"),
+    # round 20: the overlay states (all 0 frames unfocused then)
+    idle("idle: a journey stops drawing when unfocused and wakes on focus", "#journey=tet&js=3"),
     idle("idle: the flight over Vietnam stops drawing when unfocused and wakes on focus", "#journey=fly"),
-    idle("idle: the borders journey stops drawing when unfocused and wakes on focus", "#journey=borders&js=3"),
-    # phase J: old links open the journeys and are rewritten (story=… step=…, tour=1, borders=<year>)
-    dict(name="journeys: old story / tour / borders links open the journey at the same place and are rewritten",
-         url="#story=yagi&step=2", steps=[("until", "__app.journeys?.current?.id==='yagi'"), ("wait", 900),
-             ("save", "s", "[__app.journeys.shot, location.hash.includes('journey=yagi'), location.hash.includes('story=')]"),
+    # phase J: old links open the journeys and are rewritten (story=… step=…, tour=1); the present (Anh 2026-11-30): a
+    # removed history journey's link (story=, journey=), borders=… and year=… open the map at now, the key dropped, no error
+    dict(name="journeys: old story / tour links open the journey and are rewritten; removed history links (story=, journey=, borders=, year=) open the map at now",
+         url="#story=rice&step=2", steps=[("until", "__app.journeys?.current?.id==='rice'"), ("wait", 900),
+             ("save", "s", "[__app.journeys.shot, location.hash.includes('journey=rice'), location.hash.includes('story=')]"),
              ("goto", "#tour=1"), ("until", "__app.journeys?.current?.id==='fly'"), ("wait", 900),
              ("save", "t", "[location.hash.includes('journey=fly'), location.hash.includes('tour=')]"),
-             ("goto", "#borders=1976"), ("until", "__app.journeys?.current?.id==='borders'"), ("wait", 900)],
-         expect="S.s.join()==='1,true,false' && S.t.join()==='true,false' && __app.journeys.shot===2 && __app.borders.frame==='1976' "
-                "&& location.hash.includes('journey=borders') && !location.hash.includes('borders=1976') || (console.log(JSON.stringify(S), location.hash), false)"),
+             ("goto", "#lens=income&story=yagi&step=2&borders=1976&year=2019"), ("wait", 2500),
+             ("save", "gone", "[__app.mode, __app.journeys.current, __app.state.lens?.id, location.hash]"),
+             ("goto", "#journey=bao2025&js=3"), ("wait", 2500)],
+         expect="S.s.join()==='1,true,false' && S.t.join()==='true,false' && S.gone[0]===null && S.gone[1]===null && S.gone[2]==='income' "
+                "&& S.gone[3]==='#lens=income' && __app.mode===null && !/journey=|js=/.test(location.hash) && !document.querySelector('#turn') "
+                "|| (console.log(JSON.stringify(S), location.hash), false)"),
     dict(name="journeys: the library filters by category and search; Esc closes the journey, puts the theme back, focus returns",
-         url="#lens=density", steps=[("settle",), ("click", "#btn-journeys"), ("wait", 400), ("click", ".jr-cat[data-cat=borders]"),
+         url="#lens=density", steps=[("settle",), ("click", "#btn-journeys"), ("wait", 400), ("click", ".jr-cat[data-cat=occasion]"),
              ("save", "cat", "[...document.querySelectorAll('.jr-card-btn')].map((b) => b.dataset.j).sort().join()"),
-             ("js", "const q = document.querySelector('.jr-q'); q.value = 'yagi'; q.dispatchEvent(new Event('input'))"),
+             ("save", "cats", "[...document.querySelectorAll('.jr-cat')].map((b) => b.dataset.cat).join()"),
+             ("js", "const q = document.querySelector('.jr-q'); q.value = 'me kong'; q.dispatchEvent(new Event('input'))"),
              ("click", ".jr-cat[data-cat='']"), ("save", "q", "[...document.querySelectorAll('.jr-card-btn')].map((b) => b.dataset.j).join()"),
-             ("click", ".jr-card-btn[data-j=yagi]"), ("until", "__app.journeys.current?.id==='yagi'"), ("wait", 1500),
-             ("save", "on", "[__app.mode, __app.state.lens?.id]"), ("key", "Escape"), ("wait", 600)],
-         expect="S.cat==='borders,p34,sea' && S.q==='yagi' && S.on.join()==='story,disasters' && __app.mode===null && __app.state.lens?.id==='density' "
+             ("click", ".jr-card-btn[data-j=mekong]"), ("until", "__app.journeys.current?.id==='mekong'"), ("wait", 1500),
+             ("save", "on", "[__app.mode, __app.state.lens?.id ?? '']"), ("key", "Escape"), ("wait", 600)],
+         expect="S.cat==='rice,tet' && S.cats===',fly,occasion' && S.q==='mekong' && S.on.join()==='story,' && __app.mode===null && __app.state.lens?.id==='density' "
                 "&& document.activeElement?.id==='btn-journeys' && !location.hash.includes('journey=') || (console.log(JSON.stringify(S)), false)"),
     idle("idle: city view stops drawing when unfocused and wakes on focus", "#city=HN&view=city"),
     # --- map layers in the link ---
@@ -339,7 +354,7 @@ CHECKS = [
                 ("save", "b", "['culture','transport'].map((g) => document.querySelector(`.ml-sec[data-group=${g}]`).getAttribute('aria-expanded')).join()"),
                 ("js", "(() => { const f = document.querySelector('.bp-filter'); f.value = 'battle'; f.dispatchEvent(new Event('input', {bubbles: true})); })()"),
                 ("wait", 300)],
-         expect="S.a==='energy,nature,culture,history,everyday,economy,weather,places,military,Environment,now,h3' && S.ctl && S.b==='true,false' "
+         expect="S.a==='nature,culture,history,everyday,economy,places,energy,military,Environment,h3' && S.ctl && S.b==='true,false' "
                 "&& document.querySelector('.ml-sec[data-group=history]').getAttribute('aria-expanded')==='true' "
                 "&& !!document.querySelector('.ml-row[data-toggle=battles]').getClientRects().length || (console.log(JSON.stringify(S)), false)"),
     dict(name="default layers are the Lively set; a shared layers= link overrides them and round-trips",
@@ -367,25 +382,22 @@ CHECKS = [
          steps=[("wait", 2500), ("js", "__app.setLens('poverty')"), ("wait", 1200), ("js", "__app.hash.flush()"), ("reload",), ("wait", 2500)],
          expect="__app.state.lens?.id==='poverty' && __app.advisors.current==='culture' && __app.mode==='advisor'"),
     # --- links and history ---
-    dict(name="slow extensions: a deep link keeps view=city and year", url="#lens=density&city=SG&view=city&year=2019",
-         slow=["/js/ext/timeline/index.js", "/js/ext/cityView/index.js"], steps=[("wait", 3000)],
-         expect="location.hash.includes('view=city') && location.hash.includes('year=2019') && __app.mode==='city' && __app.timeline.year===2019"),
+    dict(name="slow extensions: a deep link keeps view=city (an old year= is dropped)", url="#lens=density&city=SG&view=city&year=2019",
+         slow=["/js/ext/explore/index.js", "/js/ext/cityView/index.js"], steps=[("wait", 3000)],
+         expect="location.hash.includes('view=city') && !location.hash.includes('year=') && __app.mode==='city'"),
     dict(name="back/forward into an advisor restores the same link",
          steps=[("js", "__app.selectCity('SG')"), ("wait", 1500), ("js", "__app.advisors.open('economy')"), ("wait", 2500),
                 ("js", "window.__h0=location.hash"), ("js", "history.back()"), ("wait", 1500), ("js", "history.forward()"), ("wait", 2500)],
          expect="__app.mode==='advisor' && location.hash===window.__h0"),
-    dict(name="forest_loss link keeps its year", url="?lang=en#lens=forest_loss&year=2003",
-         expect="__app.timeline.year===2003 && location.hash.includes('year=2003') && /Forest loss in 2003/.test(document.getElementById('lens-area').innerText)"),
+    dict(name="an old forest_loss link with a year shows the lens as published (2001–2025), the year dropped", url="?lang=en#lens=forest_loss&year=2003",
+         expect="__app.state.lens?.id==='forest_loss' && !location.hash.includes('year=') && !/Forest loss in 2003/.test(document.getElementById('lens-area').innerText)"),
     # --- docks and framing ---
-    dict(name="advisor dock: timeline beside the dock, esc returns to the exact home camera",
+    dict(name="advisor dock: the Map button beside the dock, esc returns to the exact home camera",
          steps=[("settle",), ("js", f"window.__c0={CAM}"), ("js", "location.hash='#advisor=economy'"), ("wait", 2500),
-                ("js", "window.__pill=document.getElementById('turn').getBoundingClientRect().left>=document.querySelector('.adv-dock').getBoundingClientRect().right"),
+                ("js", "window.__pill=document.getElementById('lens-dock').getBoundingClientRect().left>=document.querySelector('.adv-dock').getBoundingClientRect().right"),
                 ("key", "Escape"), ("wait", 1000), ("settle",)],
          expect=f"window.__pill && __app.mode==null && {CAM}===window.__c0"),
     # --- keyboard, Esc order, focus ---
-    dict(name="timeline slider keys move the year (no snap back to now)", url="?lang=en",
-         steps=[("focus", ".tl-range"), ("key", "ArrowLeft"), ("js", "window.__y1=__app.timeline.year"), ("key", "Home")],
-         expect="window.__y1===+document.querySelector('.tl-range').max-1 && __app.timeline.year===+document.querySelector('.tl-range').min && document.querySelector('.tl-label').textContent===document.querySelector('.tl-range').min"),
     dict(name="coffee dialog blocks map keys; esc closes it before the panel and returns focus", url="#city=SG",
          steps=[("click", "#btn-more"), ("click", "#btn-coffee"), ("click", ".coffee-lead"), ("key", "l"), ("key", "?"), ("key", "Escape")],
          expect="document.querySelector('.coffee-modal').hidden && document.getElementById('help').hidden && !document.getElementById('city-panel').hidden && __app.state.lens==null && document.activeElement.id==='btn-more'"),
@@ -393,28 +405,15 @@ CHECKS = [
          steps=[("focus", "#btn-lenses"), ("key", "Enter"), ("js", "document.querySelector('#lens-picker .ml-row').focus()"), ("key", "ArrowDown"), ("key", "Space"),
                 ("js", "window.__f=document.activeElement.classList.contains('ml-row')"), ("key", "Escape")],
          expect="window.__f===true && document.getElementById('lens-picker').hidden && document.activeElement.id==='btn-lenses'"),
-    dict(name="Esc closes only the topmost layer: hex card then province; season calendar then the Map panel",
+    dict(name="Esc closes only the topmost layer: hex card then province; the season calendar's tab (the data hub) then nothing else",
          url="#state=HCM", steps=[
              ("settle",), ("js", "__app.hexlife.open(__app.w.raw.owner.findIndex((o, i) => o === __app.state.selectedState && !__app.w.water[i]))"),
              ("wait", 800), ("save", "card0", "!document.querySelector('.hl-card').hidden"), ("key", "Escape"),
              ("save", "a", "[document.querySelector('.hl-card').hidden, __app.state.selectedState != null]"), ("key", "Escape"),
              ("save", "b", "__app.state.selectedState"),
-             ("click", "#btn-lenses"), ("click", ".ml-row[data-toggle=seasoncal]"), ("wait", 800),
-             ("save", "c0", "[__app.explore.seasons.on, __app.lensDock.pickerOpen]"), ("key", "Escape"),
-             ("save", "c", "[__app.explore.seasons.on, __app.lensDock.pickerOpen]"), ("key", "Escape")],
-         expect="S.card0 && S.a.join()==='true,true' && S.b==null && S.c0.join()==='true,true' && S.c.join()==='false,true' "
-                "&& !__app.lensDock.pickerOpen || (console.log(JSON.stringify(S)), false)"),
-    # round 23: the Map panel opened over the season calendar ran under it (z 11 < 16; its right column unclickable)
-    dict(name="Map panel: above the season calendar opened before it, under the one opened from it", vp=(1229, 691),
-         steps=[("settle",), ("js", "__app.explore.seasons.open()"), ("wait", 600), ("click", "#btn-lenses"), ("wait", 400),
-                ("save", "a", "(() => { const r = document.querySelector('.xp-cal').getBoundingClientRect(); return !!document.elementFromPoint(r.left + 40, r.top + 80)?.closest('#lens-picker'); })()"),
-                ("key", "Escape"), ("key", "Escape"), ("click", "#btn-lenses"), ("wait", 300), ("click", ".ml-row[data-toggle=seasoncal]"), ("wait", 700),
-                ("save", "b", "(() => { const r = document.querySelector('.xp-cal').getBoundingClientRect(); return !!document.elementFromPoint(r.left + 40, r.top + 80)?.closest('.xp-cal'); })()")],
-         expect="S.a && S.b || (console.log(JSON.stringify(S)), false)"),
-    dict(name="esc order: history card first, then the city", url="#city=HN",
-         steps=[("click", ".tl-hist-btn"), ("click", ".tl-hist-item >> nth=3"), ("key", "Escape"),
-                ("js", "window.__a=document.querySelector('.tl-card').hidden && __app.state.selectedCity?.id==='HN'"), ("key", "Escape")],
-         expect="window.__a && __app.state.selectedCity===null"),
+             ("js", "__app.explore.seasons.open()"), ("until", "__app.analysis.view === 'when'"), ("wait", 500),
+             ("save", "c0", "__app.explore.seasons.on"), ("key", "Escape"), ("wait", 300), ("save", "c", "__app.explore.seasons.on")],
+         expect="S.card0 && S.a.join()==='true,true' && S.b==null && S.c0===true && S.c===false || (console.log(JSON.stringify(S)), false)"),
     dict(name="city view esc keeps at= and returns focus to its button", url="#city=HN",
          steps=[("settle",), ("js", "window.__at=new URLSearchParams(location.hash.slice(1)).get('at')"), ("click", ".cv-open"),
                 ("until", "__app.mode==='city'"), ("wait", 1200), ("key", "Escape"), ("wait", 1500)],
@@ -428,26 +427,15 @@ CHECKS = [
                   for s in [("focus", "#btn-more"), ("key", "Enter"), ("focus", sel), ("key", "Enter"), ("wait", 450), ("key", "Escape"), ("wait", 250),
                             ("js", f"if (!(document.activeElement.id==='btn-more' && __app.mode===null)) (window.__lost ||= []).push('{sel}')")]],
          expect="!window.__lost"),
-    dict(name="timeline twin buttons: focus moves to prev when next reaches now", url="?lang=en",
-         steps=[("click", ".tl-prev"), ("focus", ".tl-next"), ("key", "Enter")],
-         expect="__app.timeline.year===null && document.activeElement.classList.contains('tl-prev')"),
-    dict(name="play from 2025 stops at now without wrapping or extra history", url="#lens=income",
-         steps=[("js", "__app.timeline.setYear(2025)"), ("wait", 400), ("click", ".tl-play"),
-                ("until", "__app.timeline.year===null && document.querySelector('.tl-play').getAttribute('aria-pressed')==='false'"), ("wait", 2600)],
-         expect="__app.timeline.year===null && location.hash==='#lens=income' && history.length<=5"),
-    dict(name="play from now back to now leaves no entry that Back steps through unchanged", url="#lens=income",
-         steps=[("wait", 800), ("save", "i", "navigation.currentEntry.index"), ("click", ".tl-play"), ("wait", 26000),  # 2010 → now: 17 years × 1.2 s + the merger replay
-                ("until", "__app.timeline.year===null && document.querySelector('.tl-play').getAttribute('aria-pressed')==='false'"), ("wait", 1500)],
-         expect="navigation.currentEntry.index===S.i && location.hash==='#lens=income' || (console.log('entry', navigation.currentEntry.index, S.i), false)"),
     dict(name="back walks lens, city, city view in order",
          steps=[s for js in ["__app.setLens('income')", "__app.selectCity('HN')", "__app.setMode('city',{id:'HN'})", "__app.setMode(null)"]
                 for s in [("js", js), ("wait", 1200)]]
                + [s for _ in range(4) for s in [("js", "history.back()"), ("wait", 1200),
                   ("js", "(window.__seq ||= []).push(`${__app.mode}/${__app.state.selectedCity?.id??null}/${__app.state.lens?.id??null}`)")]],
          expect="window.__seq.join(' ')==='city/HN/income null/HN/income null/null/income null/null/null'"),
-    dict(name="language switch keeps lens, city and year", url="?lang=vi#lens=income&city=SG&year=2021",
+    dict(name="language switch keeps lens and city", url="?lang=vi#lens=income&city=SG",
          steps=[("click", "#btn-more"), ("click", "#btn-lang"), ("wait", 1500), ("until", READY), ("wait", 1500)],
-         expect="document.documentElement.lang==='en' && __app.state.lens?.id==='income' && __app.state.selectedCity?.id==='SG' && __app.timeline.year===2021 && !window.__i18nMissing?.size"),
+         expect="document.documentElement.lang==='en' && __app.state.lens?.id==='income' && __app.state.selectedCity?.id==='SG' && !window.__i18nMissing?.size"),
     dict(name="rotating a phone refits the untouched camera like a fresh load", url="", vp=(390, 844), phone=True,
          steps=[("resize", 844, 390), ("save", "rot", "[__app.cam.scale, __app.cam.x, __app.cam.y, location.hash]"), ("goto", "")],
          expect="S.rot[3]==='' && [__app.cam.scale, __app.cam.x, __app.cam.y].every((v, i) => Math.abs(v - S.rot[i]) <= 1e-6 * Math.max(1, Math.abs(v)))"),
@@ -468,16 +456,13 @@ CHECKS = [
              ("js", "location.hash='#lens=poverty&city=26'"), ("wait", 1500), ("save", "hash", "location.hash.includes('lens=poverty')"),
              ("until", "__app.data.lenses.lenses.length>0"), ("wait", 1000)],
          expect="S.early===0 && !S.pedia && !S.report && S.hash && __app.state.lens?.id==='poverty' && __app.state.selectedCity?.id==='26' && !document.getElementById('legend').hidden"),
-    # --- timeline marks ---
     dict(name="while a lens's values load: the link keeps the lens, then it applies; a lens picked meanwhile wins",
          url="#lens=poverty", slow=["/data/lens/poverty.json", "/data/lens/gini.json"], delay=4, ready="!!window.__app", steps=[
              ("wait", 500), ("save", "early", "[__app.state.lens?.id ?? null, location.hash.includes('lens=poverty')]"),
              ("until", "__app.state.lens?.id==='poverty'"), ("js", "__app.setLens('gini')"), ("js", "__app.setLens('density')"), ("wait", 5500)],
          expect="S.early[1] && __app.state.lens?.id==='density' && location.hash.includes('lens=density') && !document.getElementById('legend').hidden"),
-    dict(name="storm year: the data hub stays clickable on a phone", url="#lens=disasters&year=2017", vp=(390, 844), phone=True,
+    dict(name="typhoons lens: the data hub stays clickable on a phone", url="#lens=disasters", vp=(390, 844), phone=True,
          steps=[("click", "#btn-more-b"), ("click", "#btn-data-m"), ("wait", 1500)], expect="__app.analysis.view!=null"),
-    dict(name="storm year: timeline mark stays clickable on desktop", url="#lens=disasters&year=2017",
-         steps=[("click", ".tl-mark"), ("wait", 800)], expect="location.hash.includes('lens=disasters')"),
     # --- share ---
     dict(name="share image file name and saved caption", url="?lang=en#state=HCM&lens=density",
          steps=[("wait", 1500), ("click", "#btn-more"), ("click", "#btn-share"), ("download", "#share-pop [data-act=image]")],
@@ -487,7 +472,7 @@ CHECKS = [
          url="#story=pair&pp=DNA,HCM", steps=[("until", "__app.analysis?.view==='pair'"), ("wait", 900),
              ("save", "pair", "[__app.mode, location.hash.includes('an=pair'), location.hash.includes('pp=DNA%2CHCM') || location.hash.includes('pp=DNA,HCM'), location.hash.includes('story=')]"),
              ("goto", "#story=split&cmp=poverty~2016"), ("until", "__app.analysis?.view==='split'"), ("wait", 900)],
-         expect="S.pair.join()==='analysis,true,true,false' && __app.analysis.split.on && __app.analysis.split.right.year===2016 "
+         expect="S.pair.join()==='analysis,true,true,false' && __app.analysis.split.on && __app.analysis.split.right.lens==='poverty' && location.hash.includes('cmp=poverty') && !location.hash.includes('~') "
                 "&& location.hash.includes('an=split') && !location.hash.includes('story=') || (console.log(JSON.stringify(S), location.hash), false)"),
     dict(name="data hub: no compare entries left in the journeys library, the Map panel or the legend; no legend link (📊 is the one opener)",
          url="#lens=density", steps=[("settle",), ("click", "#btn-journeys"), ("wait", 300),
@@ -538,42 +523,63 @@ CHECKS = [
              ("focus", "#btn-data"), ("key", "Enter"), ("wait", 600), ("key", "Escape"), ("wait", 300)],
          expect="!document.querySelector('#yields, [data-report]') && S.a.join()==='nation,true,true,true' && S.b.join()===',false' && __app.mode===null "
                 "&& document.activeElement.id==='btn-data' || (console.log(JSON.stringify(S)), false)"),
-    dict(name="data hub: six tabs; Compare holds two themes, two provinces, split; old an=overview and almanac= links redirect",
+    dict(name="data hub: seven tabs (with Mùa nào đi đâu); Compare holds two themes, two provinces, split; old an=overview and almanac= links redirect",
          url="?lang=en#an=overview", steps=[("until", "__app.analysis?.view==='nation'"), ("wait", 300),
              ("save", "tabs", "[...document.querySelectorAll('.an-tabs [data-view]')].map((b) => b.dataset.view).join()"),
              ("click", ".an-tabs [data-view=compare]"), ("wait", 500), ("save", "cmp", "[__app.analysis.view, [...document.querySelectorAll('.an-sub [data-view]')].map((b) => b.dataset.view).join()]"),
              ("goto", "?lang=en#almanac=Sources"), ("until", "__app.analysis?.view==='sources'"), ("wait", 600)],
-         expect="S.tabs==='nation,chart,compare,rank,download,sources' && S.cmp.join()==='scatter,scatter,pair,split' "
+         expect="S.tabs==='nation,chart,compare,rank,download,sources,when' && S.cmp.join()==='scatter,scatter,pair,split' "
                 "&& document.querySelector('.an-pg [aria-pressed=true]').dataset.pg==='sources' && location.hash.includes('an=sources') && !location.hash.includes('almanac=') "
                 "|| (console.log(JSON.stringify(S), location.hash), false)"),
-    dict(name="data hub: Download tab: the province's series as CSV", url="?lang=en#state=DNA&an=download",
-         steps=[("until", "__app.analysis?.view==='download'"), ("wait", 600), ("download", ".an-dl [data-what=province][data-fmt=csv]")],
-         expect="window.__dl==='atlasvn_province_DNA.csv' || (console.log(window.__dl), false)"),
+    dict(name="data hub: Download tab: the province's profile as CSV, latest year only (no every-year table, no year select)", url="?lang=en#state=DNA&an=download",
+         steps=[("until", "__app.analysis?.view==='download'"), ("wait", 600), ("save", "none", "!document.querySelector('.an-dl [data-what=series], .an-body select[data-k=year]')"),
+                ("download", ".an-dl [data-what=province][data-fmt=csv]")],
+         expect="S.none && window.__dl==='atlasvn_province_DNA.csv' || (console.log(window.__dl, JSON.stringify(S)), false)"),
+    # owner 2026-11-30: the atlas shows the present: one frame (the 34 provinces), latest figures, stale themes hidden
+    dict(name="data hub: Tỉnh is the province profile; an old 63-<iso> / lv= / year= link opens the 2025 province cleanly",
+         url="?lang=en#an=chart&p=63-47&lv=63&year=2019", steps=[("until", "__app.analysis?.view==='chart' && !!document.querySelector('.an-prof')"), ("wait", 600),
+                ("save", "rows", "document.querySelectorAll('.an-prof .an-prow').length"),
+                ("save", "rank", "!!document.querySelector('.an-prof tbody tr td:nth-child(3)') && /\\d+ of 34/.test(document.querySelector('.an-prof').innerText)"),
+                ("save", "lit", "/former provinces/.test([...document.querySelectorAll('.an-prof .an-prow')].map((r) => r.innerText).join(' '))"),
+                ("save", "dead", "document.querySelectorAll('.an-body select[data-k=year], .an-body [data-lv], .an-card svg').length"),
+                ("save", "hash", "[location.hash.includes('p=AGI'), location.hash.includes('lv='), location.hash.includes('63-')]"),
+                ("click", ".an-tabs [data-view=rank]"), ("wait", 400), ("save", "rk", "document.querySelectorAll('.an-body select[data-k=year], .an-body [data-lv]').length")],
+         expect="S.rows > 60 && S.rank && S.lit && S.dead === 0 && S.rk === 0 && S.hash.join() === 'true,false,false' "
+                "|| (console.log(JSON.stringify(S), location.hash), false)"),
+    dict(name="legend: every theme says its data year; a combined one says 'aggregated from the 63 former provinces', a 63-frame one 'published for the 63 former provinces'",
+         url="?lang=en#lens=growth", steps=[("until", "!!document.querySelector('#legend .lg-year')"), ("save", "g", "document.querySelector('#legend .lg-year').innerText"),
+                ("js", "__app.setLens(__app.data.lenses.lenses.find((l) => l.id === 'literacy'))"), ("wait", 900), ("save", "l", "document.querySelector('#legend .lg-year').innerText"),
+                ("js", "__app.setLens(__app.data.lenses.lenses.find((l) => l.id === 'elevation'))"), ("wait", 900), ("save", "e", "document.querySelector('#legend .lg-year').innerText")],
+         expect="/Data: 2019–2025/.test(S.g) && /aggregated from the 63 former provinces/.test(S.g) && /published for the 63 former provinces \\(2024\\)/.test(S.l) && /Terrain/.test(S.e) "
+                "|| (console.log(JSON.stringify(S)), false)"),
+    dict(name="freshness: a stale theme (census 2019) is not offered: no Map-panel tile, no data-hub theme; its #lens= link opens the default map",
+         url="?lang=en#lens=ethnic_largest", steps=[("wait", 2500), ("save", "lens", "__app.state.lens?.id || null"), ("save", "hash", "location.hash.includes('ethnic_largest')"),
+                ("js", "__app.analysis.open('rank')"), ("until", "__app.analysis?.view==='rank'"), ("wait", 300),
+                ("save", "hub", "[...document.querySelectorAll('.an-body select[data-k=theme] option')].some((o) => /^ethnic_|^disaster_deaths$|^poverty_rate_income$/.test(o.value))"),
+                ("save", "data", "__app.data.lenses.lenses.some((l) => ['ethnic_largest', 'ethnic_minority', 'disaster_deaths'].includes(l.id))")],
+         expect="S.lens === null && !S.hash && !S.hub && !S.data || (console.log(JSON.stringify(S)), false)"),
     dict(name="province panel: Getting there (estimate) to Hà Nội and TP. Hồ Chí Minh by train, flight and road, from travel.json",
          url="?lang=en#state=DNA", steps=[("until", "!!document.querySelector('#city-panel .xp-trip')")],
          expect="/To Hà Nội/.test(document.querySelector('.xp-trip').innerText) && /To TP. Hồ Chí Minh/.test(document.querySelector('.xp-trip').innerText) "
-                "&& /by train ≈ 792 km/.test(document.querySelector('.xp-trip').innerText) && /direct flight ≈ 630 km/.test(document.querySelector('.xp-trip').innerText) "
+                "&& /by train ≈ 791 km/.test(document.querySelector('.xp-trip').innerText) && /direct flight ≈ 630 km/.test(document.querySelector('.xp-trip').innerText) "
                 "&& /not a timetable/i.test(document.querySelector('.xp-trip').innerText) || (console.log(document.querySelector('.xp-trip').innerText), false)"),
-    dict(name="fly-alongs: the railway journey's end flies the route; fly= links still work",
-         url="#journey=railway&js=8", steps=[("until", "__app.journeys?.current?.id==='railway'"), ("js", "__app.journeys.seek(__app.journeys.total - 1)"),
+    dict(name="fly-alongs: the Mekong journey's end flies the route; fly= links still work",
+         url="#journey=mekong&js=4", steps=[("until", "__app.journeys?.current?.id==='mekong'"), ("js", "__app.journeys.seek(__app.journeys.total - 1)"),
                 ("until", "__app.journeys.ended"), ("click", ".jr-end [data-act=fly]"), ("wait", 1200), ("save", "a", "[__app.explore.flyer.active, __app.mode]"),
-                ("key", "Escape"), ("goto", "#fly=mekong"), ("wait", 2500), ("save", "b", "__app.explore.flyer.active")],
-         expect="S.a.join()==='rail_ns,' && S.b==='mekong' || (console.log(JSON.stringify(S)), false)"),
-    dict(name="season calendar ends above the lens legend at the bottom right (no dock), below it beside the data hub",
-         url="#lens=density", steps=[("settle",), ("until", "!!__app.explore?.seasons && !!__app.analysis"), ("js", "__app.explore.seasons.open()"), ("wait", 1200),
-             ("save", "home", "(() => { const c = document.querySelector('.xp-cal').getBoundingClientRect(), l = document.getElementById('legend').getBoundingClientRect(); return c.bottom <= l.top; })()"),
-             ("js", "__app.analysis.open('rank')"), ("wait", 1500)],
-         expect="S.home && document.querySelector('.xp-cal').getBoundingClientRect().top >= document.getElementById('legend').getBoundingClientRect().bottom || (console.log(JSON.stringify(S)), false)"),
+                ("key", "Escape"), ("goto", "#fly=rail_ns"), ("wait", 2500), ("save", "b", "__app.explore.flyer.active")],
+         expect="S.a.join()==='mekong,' && S.b==='rail_ns' || (console.log(JSON.stringify(S)), false)"),
     dict(name="Back to the default layers does not pop up the rice card (only the reader's switch does)",
          steps=[("settle",), ("js", "location.hash='#layers=none'"), ("wait", 1200), ("js", "history.back()"), ("wait", 1500),
                 ("save", "back", "[__app.living.on.seasons, document.querySelector('.lv-card').hidden]")],
          expect="S.back.join()==='true,true' || (console.log(JSON.stringify(S)), false)"),
-    dict(name="season calendar: a button row, not a switch; its month drives the rice layer (one stepper)",
-         steps=[("click", "#btn-lenses"), ("wait", 300), ("js", "document.querySelector('.ml-sec[data-group=living][aria-expanded=false]')?.click()"),
-                ("save", "row", "document.querySelector('[data-toggle=seasoncal]')?.getAttribute('role')"),
-                ("click", "[data-toggle=seasoncal]"), ("wait", 1500), ("click", ".xp-cal .xp-nm"), ("wait", 300),
-                ("save", "m", "[__app.living.month(), __app.explore.seasons.month[1], !!document.querySelector('.lv-card .lv-next, .lv-card .lv-prev')]")],
-         expect="S.row!=='switch' && S.m[0]===S.m[1] && S.m[2]===false && !__app.explore.seasons.panel.hidden || (console.log(JSON.stringify(S)), false)"),
+    # owner 2026-11-30: one season calendar (📊 › Mùa nào đi đâu, an=when); the Map panel's Lịch mùa panel is folded in
+    dict(name="season calendar: one home (📊 an=when); an old layers=…seasoncal link opens it, no Map-panel row; a picked month drives the rice layer",
+         url="#layers=seasoncal", steps=[("until", "__app.analysis?.view === 'when' && !!document.querySelector('.wn-months')"),
+                ("save", "row", "!!document.querySelector('[data-toggle=seasoncal]') || !!document.querySelector('.xp-cal')"),
+                ("js", "document.querySelector(`.wn-months [data-v='${((new Date(Date.now() + 7 * 36e5)).getUTCMonth() + 1) % 12 + 1}']`).click()"), ("wait", 400),
+                ("save", "m", "[__app.living.month(), +document.querySelector('.wn-months [aria-pressed=true]').dataset.v, ((new Date(Date.now() + 7 * 36e5)).getUTCMonth() + 1) % 12 + 1]"),
+                ("js", "document.querySelector(`.wn-months [data-v='${((new Date(Date.now() + 7 * 36e5)).getUTCMonth() + 1)}']`).click()"), ("wait", 300)],
+         expect="!S.row && S.m[0]===S.m[2] && S.m[1]===S.m[2] || (console.log(JSON.stringify(S)), false)"),
     # --- role-play (G1) ---
     dict(name="game: a game= link resumes the player's own scene (no teleport); Back closes the card, then leaves to the atlas the link showed",
          url="#at=4588,7227,2&game=hn", init="localStorage.setItem('vnciv-game', JSON.stringify({v: 1, char: {name: 'Lan', home: 'HCM', look: '021050'}, stamps: {}, city: 'hn'}))",
@@ -599,6 +605,18 @@ CHECKS = [
                 ("js", "window.dispatchEvent(new Event('focus'))"), ("wait", 300), ("js", f"({FRAMES})(1500).then((n) => window.__W = n)"), ("wait", 1600),
                 ("js", "__game.keys.add('f'); __game.kick()"), ("wait", 4000), ("js", "__game.keys.clear()"), ("save", "wall", "!__game.world.block.hit(__game.px, __game.py, 0.39)")],
          expect="window.__I <= 1 && window.__W >= 2 && S.wall || (console.log(__I, __W, S.wall), false)"),  # software GL: a few frames a second
+    dict(name="game: sound switch (3D-5): a restored 'on' is shown off until a press, the speaker's one click starts it (not off), "
+              "a second click stops it; the atlas's own ambient sound is quiet under the game",
+         url="#game=hn", init="localStorage.setItem('vnciv-game', JSON.stringify({v: 1, char: {name: 'Lan', home: 'HN', look: '021050'}, stamps: {}, city: 'hn'})); localStorage.setItem('vnciv-game-sound', 'on')",
+         steps=[("until", "window.__game && __game.world && document.querySelector('.gm-loading').hidden && __game.snd"),
+                ("save", "r0", "[__game.snd.on, __game.snd.live, document.querySelector('.gm [data-act=sound]').getAttribute('aria-pressed')]"),
+                ("click", ".gm [data-act=sound]"), ("wait", 400),
+                ("save", "r1", "[__game.snd.live, document.querySelector('.gm [data-act=sound]').textContent, localStorage.getItem('vnciv-game-sound')]"),
+                ("click", ".gm [data-act=sound]"), ("wait", 400),
+                ("save", "r2", "[__game.snd.live, document.querySelector('.gm [data-act=sound]').getAttribute('aria-pressed'), localStorage.getItem('vnciv-game-sound')]"),
+                ("js", "__app.atmos.sound.set(true)"), ("key", "Shift"), ("wait", 1500), ("save", "atlas", "__app.atmos.sound.playing"),
+                ("js", "__app.atmos.sound.set(false); __game.exit()"), ("wait", 800)],
+         expect="S.r0.join() === 'true,false,false' && S.r1.join() === 'true,🔊,on' && S.r2.join() === 'false,false,off' && S.atlas === false || (console.log(JSON.stringify(S)), false)"),
     dict(name="game: feet on the drawn street (the player and the rigged locals: none > 3 cm under or > 10 cm over world.surface, the ribbons' top)",
          url="#game=hcm", init="localStorage.setItem('vnciv-game', JSON.stringify({v: 1, char: {name: 'Lan', home: 'HN', look: '021050'}, stamps: {}, city: 'hcm', pos: {city: 'hcm', x: 470, y: 318, yaw: 0.6}}))",
          steps=[("until", "window.__game && __game.world && document.querySelector('.gm-loading').hidden", 90000), ("wait", 6000), ("save", "f", FEET)],
@@ -657,15 +675,81 @@ CHECKS = [
                 ("save", "first", "!!__game.me.userData.char"), ("js", "window.__allow = true; __game.live.init().then((ok) => { window.__ok = ok; })"), ("until", "window.__ok !== undefined"),
                 ("js", "__game.setLook(__game.lookCode())"), ("until", "!!__game.me.userData.char", 30000), ("save", "then", "[__ok, !!__game.me.userData.char]"), ("js", "__game.exit()"), ("wait", 800)],
          expect="S.first === false && S.then.join() === 'true,true' || (console.log(JSON.stringify(S)), false)"),
+    # --- P1 "Hôm nay ở quê bạn" (ext/home: the welcome card's home) ---
+    dict(name="home (P1): today in the home province (lunar date, rằm / mùng 1, weather or its stale note, Vietnam time labelled), no opener of its own; ✕ hides it until tomorrow",
+         url="?lang=en", init="localStorage.setItem('vnciv-home', JSON.stringify({p: 'LCA', asked: 1}))",
+         steps=[("settle",), ("js", "__app.homeToday.show()"), ("until", "!!document.querySelector('.hm-card .hm-fly')"),
+                ("save", "t", "document.querySelector('.hm-card').textContent"), ("save", "opens", "document.querySelectorAll('.hm-card [data-opens]').length"),
+                ("click", ".hm-card .hm-x"), ("save", "after", "[!!document.querySelector('.hm-card'), JSON.parse(localStorage.getItem('vnciv-home')).hid.length]")],
+         expect="/Lào Cai/.test(S.t) && /lunar month/.test(S.t) && /Rằm/.test(S.t) && /Vietnam time/.test(S.t) && /(°C|No fresh weather)/.test(S.t) && S.opens === 0"
+                " && S.after.join() === 'false,10' || (console.log(JSON.stringify(S)), false)"),
     # --- one feature, one opener (Anh, 2026-11-30) ---
     dict(name="one opener: desktop, each data-opens value on at most one visible control; the removed second openers stay gone", url="?lang=en",
          steps=one_opener_steps(), expect=ONE_EXPECT),
     dict(name="one opener: phone, the same", url="?lang=en", vp=(390, 844), phone=True, steps=one_opener_steps(True), expect=ONE_EXPECT),
-    dict(name="one opener: role-play's top row, each dialog on one control; the quests follow-up, party map and account link are gone; the journey banner is display-only",
+    dict(name="one opener: role-play's top row, each dialog on one control; the quests follow-up, party map and account link are gone; no generation journey (removed 2026-11-30)",
          url="#game=hn", init="localStorage.setItem('vnciv-game', JSON.stringify({v: 1, char: {name: 'Lan', home: 'HN', look: '021050'}, stamps: {}, city: 'hn'}))",
          steps=[("until", "window.__game && __game.world && document.querySelector('.gm-loading').hidden"), ("wait", 1200), ("save", "game", ONE_OPENER),
-                ("save", "ids", "[...document.querySelectorAll('.gm [data-opens]')].map((b) => b.dataset.opens).sort().join()"), ("save", "jr", "document.querySelector('.gm .gm-jr')?.tagName"), ("js", "__game.exit()"), ("wait", 800)],
-         expect="!S.game.length && S.jr === 'DIV' && ['game-account','game-journal','game-quests','game-travel'].every((k) => S.ids.includes(k)) || (console.log(JSON.stringify(S)), false)"),
+                ("save", "ids", "[...document.querySelectorAll('.gm [data-opens]')].map((b) => b.dataset.opens).sort().join()"), ("save", "jr", "!!document.querySelector('.gm .gm-jr, .gm .gm-jbtn, .gm [data-opens=game-journey]')"), ("js", "__game.exit()"), ("wait", 800)],
+         expect="!S.game.length && S.jr === false && ['game-account','notebook','game-quests','game-travel'].every((k) => S.ids.includes(k)) || (console.log(JSON.stringify(S)), false)"),
+    # --- 📔 the notebook (one personal entry; personal data on-device; its map marks only while open or opted in) ---
+    dict(name="notebook: ⋯ opens the dock; an old commune is placed in its 2025 ward and pinned; Esc closes it and the marks go; nothing personal in the URL",
+         url="?lang=en", steps=[("settle",), ("click", "#btn-more"), ("click", "#btn-notebook"), ("until", "!!document.querySelector('.nb-add')"),
+                                ("js", "const f = document.querySelector('.nb-add'); f.q.value = 'Phúc Xá'; f.q.dispatchEvent(new Event('input', {bubbles: true}))"),
+                                ("until", "!!document.querySelector('.nb-hit')", 20000), ("click", ".nb-hit"), ("until", "!!document.querySelector('[data-a=save]')"),
+                                ("save", "pick", "document.querySelector('.nb-pick').innerText"), ("click", "[data-a=save]"), ("wait", 600),
+                                ("save", "kept", "JSON.parse(localStorage.getItem('vnciv-notebook')).places.map((p) => [p.old, p.unit].join()).join()"),
+                                ("save", "open", "[__app.mode, !!__app.overlays().find((o) => o.id === 'notebook-pins')]"), ("key", "Escape"), ("wait", 400),
+                                ("save", "closed", "[__app.mode, !!document.querySelector('.nb-root'), /Ph%C3%BAc|00001|vnciv/.test(location.href)]")],
+         expect="/Hồng Hà/.test(S.pick) && S.kept === '00001,00097' && S.open.join() === 'notebook,true' && S.closed.join() === ',false,false' || (console.log(JSON.stringify(S)), false)"),
+    dict(name="notebook: a postcard link opens a read-only card at its spot and changes nothing of the reader's (no game save, no notebook)",
+         url="?lang=en#pc=eyJ2IjoxLCJwIjoiSOG7kyBHxrDGoW0iLCJjIjoiaG4iLCJ4Ijo0MTIwLjUsInkiOjE1MTAuMiwidCI6MTc3MTI5MzYwMDAwMCwidyI6WzE4LjQsMCw4MF0sIm4iOiJDaMO6YyBt4burbmcgbsSDbSBt4bubaSEifQ",
+         steps=[("settle",), ("until", "!!document.querySelector('.nb-root canvas')", 20000), ("wait", 800),
+                ("save", "v", "[__app.mode, document.querySelector('.nb-root h2').innerText, !document.querySelector('.nb-tabs'), localStorage.getItem('vnciv-game'), localStorage.getItem('vnciv-notebook'), /pc=/.test(location.hash)]"),
+                ("key", "Escape"), ("wait", 600), ("save", "after", "[__app.mode, /pc=/.test(location.hash)]")],
+         expect="S.v[0] === 'notebook' && /postcard/i.test(S.v[1]) && S.v[2] && S.v[3] === null && S.v[4] === null && S.v[5] && S.after.join() === ',false' || (console.log(JSON.stringify(S)), false)"),
+    # --- motion (stream "motion"): the role-play's locals face where they walk, their clip covers the ground (no
+    # moonwalk, no foot slide), animals face the way they stroll; game/motion.test.mjs checks the position functions.
+    # Over 0.3 s windows of a member moving > 0.3 m/s: its heading (the target) within 20° of where it goes and the drawn
+    # (smoothed, turning) yaw within 30°, each in ≥ 96 % (a crowd's sidestep round another walker, world/place.js separate,
+    # and turning round at a sidewalk's end are the rest), facing back ≤ 1 %; clip × timeScale / ground speed 10th–90th
+    # percentile in 0.9–1.1 outside turns (turning, the stride shortens by design: chars.js Crowd); animals ≤ 2 % off
+    # 35°. The probe steps the scene itself at 30 fps (world.tick + live.frame, no drawing: headless software GL draws
+    # ~1 fps, and the role-play caps dt at 0.1 s) ---
+    # --- motion (2D): every moving map figure faces where it goes and walkers step with the ground (web/dev/motion.js) ---
+    *[dict(name=f"motion2d: map figures face their velocity, walkers step with the ground ({when})", url=f"?daynight=t2026-02-10T{hh}",
+           steps=[("js", f"import('./dev/motion.js').then(async (m) => {{ const F = []; for (const o of {views}) F.push(await m.frame(o)); window.__MO = F; }})"),
+                  ("until", "!!window.__MO", 180000)],
+           expect="((F) => { const mv = F.reduce((a, f) => a + f.moving, 0), wk = F.reduce((a, f) => a + f.walkers, 0), bad = F.flatMap((f) => f.bad);"
+                  f" return mv > {mv} && wk > {wk} && bad.length <= Math.max(2, mv * 0.003) && (console.log('motion2d', mv, wk, bad.length), true)"
+                  " || (console.log(JSON.stringify({ mv, wk, bad: bad.slice(0, 20) })), false); })(window.__MO)")
+      for when, hh, views, mv, wk in [
+          ("morning: traffic, boats, fields, buffalo", "07:30", "[{x: 4131, y: 1511, s: 3}, {x: 4131, y: 1511, s: 7}, {x: 4180, y: 1600, s: 4}, {x: 4250, y: 1700, s: 2.6}]", 3000, 40),
+          ("evening: strollers, parks, night markets", "19:30", "[{x: 4131, y: 1511, s: 5}, {x: 4131, y: 1511, s: 10}]", 2000, 1000)]],
+    dict(name="motion3d: role-play walkers and animals face their velocity; walk clip speed matches ground speed",
+         url="#game=hn", init="localStorage.setItem('vnciv-game', JSON.stringify({v: 1, char: {name: 'Lan', home: 'HN', look: '021050'}, stamps: {}, city: 'hn'}))",
+         steps=[("until", "window.__game && __game.world && document.querySelector('.gm-loading').hidden && __game.live.crowd && __game.live.crowd.members.size > 4", 60000), ("wait", 1500),
+                ("js", "window.dispatchEvent(new Event('blur'))"), ("wait", 300),  # (no drawn frames: the probe steps the scene at 30 fps itself)
+                ("js", "fetch('assets/game/chars/chars.json').then((r) => r.json()).then((m) => { window.__cm = m; const T = [], A = [], G = __game, eye = G.world.camera.position, c0 = (Date.now() / 1000) % 86400;"
+                       " for (let k = 0; k <= 120; k++) { const t = k / 30; G.world.tick(c0 + t); G.live.frame(1 / 30, c0 + t, eye);"
+                       " for (const h of G.live.crowd.members) T.push([h, t, h.x, h.z, h.ry, h.speed, h.ts, h.name, h.char, h.yaw]);"
+                       " for (const o of G.world.life().animals) if (o.pose) A.push([o, t, ...o.pose]); } window.__mt = { T, A }; })"),
+                ("until", "window.__mt", 20000),
+                ("save", "r", "(() => { const D = 180 / Math.PI, ad = (a, b) => Math.abs(((((b - a + Math.PI) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI)) - Math.PI) * D, by = new Map();"
+                              " for (const r of __mt.T) (by.get(r[0]) || by.set(r[0], []).get(r[0])).push(r);"
+                              " let mov = 0, bad = 0, tbad = 0, back = 0, worst = 0, sl = [];"
+                              " for (const rs of by.values()) for (let i = 0, j = 0; i < rs.length; i++) { while (j < rs.length && rs[j][1] - rs[i][1] < 0.3) j++; if (j >= rs.length) break;"
+                              "  const a = rs[i], b = rs[j], dt = b[1] - a[1], dx = b[2] - a[2], dz = b[3] - a[3], v = Math.hypot(dx, dz) / dt; if (v < 0.3) continue; mov++;"
+                              "  const hv = Math.atan2(dx, dz), d = ad(b[4], hv); worst = Math.max(worst, d); if (d > 30) bad++; if (ad(b[9], hv) > 20) tbad++; if (d > 90) back++;"
+                              "  const c = __cm.clips[b[7]]; if (c && c.speed && ad(b[4], b[9]) < 30) sl.push((b[6] * c.speed * __cm.characters[b[8]].scale) / v); }"
+                              " sl.sort((p, q) => p - q); const q = (f) => +(sl[Math.floor(f * (sl.length - 1))] || 0).toFixed(2);"
+                              " let am = 0, abad = 0; const ab = new Map(); for (const r of __mt.A) (ab.get(r[0]) || ab.set(r[0], []).get(r[0])).push(r);"
+                              " for (const rs of ab.values()) for (let i = 0, j = 0; i < rs.length; i++) { while (j < rs.length && rs[j][1] - rs[i][1] < 0.5) j++; if (j >= rs.length) break;"
+                              "  const a = rs[i], b = rs[j], dx = b[2] - a[2], dy = b[3] - a[3]; if (Math.hypot(dx, dy) / (b[1] - a[1]) < 0.1) continue; am++; if (ad(b[4], Math.atan2(dy, dx)) > 35) abad++; }"
+                              " return { members: by.size, mov, bad, back, worst: Math.round(worst), tbad, slide: [q(0.1), q(0.5), q(0.9)], animals: ab.size, am, abad }; })()"),
+                ("js", "__game.exit()"), ("wait", 800)],
+         expect="S.r.mov > 200 && S.r.tbad <= S.r.mov * 0.04 && S.r.bad <= S.r.mov * 0.04 && S.r.back <= S.r.mov * 0.01 && S.r.slide[0] > 0.9 && S.r.slide[2] < 1.1 && S.r.am > 50 && S.r.abad <= S.r.am * 0.02"
+                " && (console.log('motion3d', JSON.stringify(S.r)), true) || (console.log(JSON.stringify(S.r)), false)"),
     # --- panels ---
     dict(name="deep-linked province panel (phone) has the ethnic section", url="?lang=en#state=LCA", vp=(390, 844), phone=True,
          expect="!!document.querySelector('#city-panel .soc-ethnic') && /Kinh/.test(document.querySelector('#city-panel .soc-ethnic').innerText)"),
@@ -674,9 +758,11 @@ CHECKS = [
 
 def serve_if_needed():
     global BASE
-    try:
-        urllib.request.urlopen(BASE, timeout=2)
-        return
+    try:  # a server that answers is used only when it serves this checkout's web/ (another worktree's server on the
+        # same port tested the wrong code: a "failure" of a check that this tree passes)
+        if urllib.request.urlopen(BASE + "js/ext/index.js", timeout=5).read() == (WEB / "js/ext/index.js").read_bytes():
+            return
+        print("the server at", BASE, "serves another tree; serving this one")
     except OSError:
         pass
     BASE = slow_base()  # with nothing slowed it is a plain static server

@@ -1,5 +1,5 @@
 """Journeys (phase J, web/js/ext/story/reel.js + journeys.js): the node self-test builds every journey from the real
-chapters, tour stops and borders frames (60–90 s each, facts with sources), and the old entry points stay wired."""
+chapters and tour stops (60–90 s each, facts with sources), and the old entry points stay wired."""
 import pathlib
 import shutil
 import subprocess
@@ -23,7 +23,6 @@ class JourneysTest(unittest.TestCase):
         self.assertIn("app.game?.open(", src)
         self.assertNotIn("game/mode.js", src)
         self.assertIn("app.tour = {", (ROOT / "web/js/ext/tour/index.js").read_text(encoding="utf-8"))
-        self.assertIn("apply: (k, o) => show(k, o)", (ROOT / "web/js/ext/borders/index.js").read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":

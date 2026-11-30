@@ -2,7 +2,7 @@
 //  * drawStatic(): everything that only depends on the view, the lens and toggles (ocean, tiles, biome and
 //    relief glyphs, rivers, borders, city tiles, resources, edge fog, state names). main.js renders it into an
 //    offscreen cache and blits it.
-//  * drawOverlay(): hover and selection, drawn every frame on top.
+//  * drawOverlay(): the selection, drawn every frame on top.
 // `vp` is the static layer's viewport: {x0, y0, x1, y1} in km, `s` = css px per km, `dpr` = device pixel ratio.
 // World drawing uses transform dpr·s with the origin at (x0, y0); screen-space drawing uses dpr.
 //
@@ -13,7 +13,8 @@ import { css, smoothstep } from "../color.js";
 import { OCEAN_DEEP_CSS } from "../terrain.js";
 import { LABEL_FONT, LABEL_SPACING, stateIndex, stateOutline } from "../world.js";
 import { drawIcon, hasIcon } from "../icons.js";
-import { drawTerrainGlyphs, GLYPHS_MIN_RPX } from "./art/terrain.js";
+import { drawTerrainGlyphs, GLYPHS_MIN_RPX, GROW_RPX } from "./art/terrain.js";
+import { SYM } from "./art/sprites.js";
 import { drawCityTile, cityTileVisible, cityIsDot, metroSpill } from "./art/city.js";
 import { drawWater, drawRivers, strokeSegs } from "./art/water.js";
 import { drawBaseField, regionLoops } from "./art/base.js";
@@ -158,6 +159,8 @@ export function* drawStaticSteps(ctx, vp, w, opts) {
     T[name] = (T[name] || 0) + t - tMark;
     tMark = t;
   };
+  // symbol-scale stamps (icons, upright art past GROW_RPX) recorded into opts.symbols instead (art/sprites.js SYM)
+  SYM.canvas = ctx.canvas; SYM.list = opts.symbols || null; SYM.seen = new WeakMap();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.fillStyle = OCEAN_BG;
   ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
@@ -176,6 +179,7 @@ export function* drawStaticSteps(ctx, vp, w, opts) {
       const l = layers[nextLayer++];
       lo ??= layerOpts(ctx, vp, w, opts, { cells, range: { r0, r1, c0, c1 } });
       lo.owner = l.id;
+      if (D) D.layer = l.id; // (web/dev/sweep.js: what this layer draws is tagged with its id)
       ctx.save();
       lo.world();
       try {
@@ -282,7 +286,7 @@ export function clearGlyphTiles() { glyphTiles = new WeakMap(); }
 /** Glyph tiles painted / re-used since load (tools and tests). */
 export const glyphTileStats = { painted: 0, reused: 0 };
 function* glyphTileSteps(ctx, vp, w, { Rpx, s, lod }) {
-  const dpr = vp.dpr || 1, keep = GLYPH_TILES(dpr), R = w.grid.R;
+  const dpr = vp.dpr || 1, keep = GLYPH_TILES(dpr) && Rpx <= GROW_RPX, R = w.grid.R; // (past GROW_RPX the upright art is recorded, not cached in tiles)
   // cached tiles on dpr < 2 screens; on a dpr-2/3 phone each tile is painted straight into the canvas under a clip (the
   // uploads of cached tile bitmaps cost more than the stamps there), tile by tile: either way the step
   // yields after every painted tile, so a render spread over tasks (main.js renderStaticSoon) never blocks for long
@@ -878,7 +882,7 @@ export function isAnimating(state) {
   return selAnim.key !== state.selectedState || performance.now() - selAnim.t0 < SELECT_ANIM_MS;
 }
 
-// Selected state (dim the rest, glowing marching border), hover outline and the selected city's ring.
+// Selected state (dim the rest, one glowing outline with light flowing along it, a one-off sweep) and the selected city's ring.
 // ctx is in world transform. `now` (ms) drives the animation; it defaults to performance.now().
 export function drawOverlay(ctx, cam, w, state, now = performance.now()) {
   const { grid } = w;
@@ -887,7 +891,7 @@ export function drawOverlay(ctx, cam, w, state, now = performance.now()) {
   // now === 0 (share images) draws the still frame and leaves the live animation's clock alone.
   if (now && selAnim.key !== state.selectedState) selAnim = { key: state.selectedState, t0: now };
   const t = now && !reducedMotion.matches && si >= 0 ? Math.min(SELECT_ANIM_MS, Math.max(0, now - selAnim.t0)) : -1;
-  if (si >= 0) drawSelectedState(ctx, cam, w, si, t);
+  if (si >= 0) drawSelectedState(ctx, cam, w, si, t, now && !reducedMotion.matches ? now : -1);
   if (state.selectedCity && state.selectedCity.cell != null) {
     const i = state.selectedCity.cell;
     ctx.beginPath(); // a ring, not the hex (phase K: no hex look)
@@ -900,17 +904,7 @@ export function drawOverlay(ctx, cam, w, state, now = performance.now()) {
     ctx.lineWidth = Math.max(2 / s, grid.R * 0.05);
     ctx.stroke();
   }
-  if (state.hoverCell >= 0) {
-    // state.hoverFade (0..1, main.js) fades the hover highlight in: a faint lift of the hex, then its outline.
-    // A soft round light under the pointer, not a hex outline (phase K: no hex look).
-    const a = state.hoverFade ?? 1, x = grid.cx(state.hoverCell), y = grid.cy(state.hoverCell), r = grid.R * 1.1;
-    const g = ctx.createRadialGradient(x, y, 0, x, y, r);
-    g.addColorStop(0, `rgba(255,240,200,${0.16 * a})`);
-    g.addColorStop(0.7, `rgba(255,240,200,${0.07 * a})`);
-    g.addColorStop(1, "rgba(255,240,200,0)");
-    ctx.fillStyle = g;
-    ctx.fillRect(x - r, y - r, 2 * r, 2 * r);
-  }
+  // No hover highlight (owner 2D-1: a glow under the pointer read as a hex cell lighting up): the tooltip answers.
 }
 
 // The bounding box of a state's longest outline loop (its mainland, not far islands): the sweep turns about it.
@@ -924,8 +918,9 @@ function mainLoopBox(loops) {
 }
 
 let dimPath = null, dimFor = -1, dimWorld = null;
-// t: ms into the selection animation (it rests at SELECT_ANIM_MS), or -1 for the still frame.
-function drawSelectedState(ctx, cam, w, si, t) {
+// t: ms into the selection animation (it rests at SELECT_ANIM_MS), or -1 for the still frame; flow: the clock (ms) of
+// the light flowing along the outline, or -1 (Effects off, reduced motion, a share image: the still outline).
+function drawSelectedState(ctx, cam, w, si, t, flow = -1) {
   const s = cam.scale;
   const o = stateOutline(w, si);
   // Everything outside the state, as one even-odd path: a big rectangle with the state's loops cut out.
@@ -941,21 +936,24 @@ function drawSelectedState(ctx, cam, w, si, t) {
   ctx.fill(dimPath, "evenodd");
   ctx.lineJoin = "round";
   ctx.lineCap = "round";
-  const pulse = 0.6;
-  // Glow: wide soft strokes under a crisp line.
-  ctx.strokeStyle = `rgba(255,200,90,${0.12 + 0.1 * pulse})`;
+  // One clear, still outline (owner 2D-2: no dark under-line, no dashes): a soft glow under one crisp line.
+  ctx.strokeStyle = "rgba(255,200,90,.18)";
   ctx.lineWidth = 11 / s;
   ctx.stroke(o.path);
-  ctx.strokeStyle = `rgba(255,214,120,${0.28 + 0.14 * pulse})`;
+  ctx.strokeStyle = "rgba(255,214,120,.36)";
   ctx.lineWidth = 5.5 / s;
-  ctx.stroke(o.path);
-  ctx.strokeStyle = "rgba(30,20,6,.85)";
-  ctx.lineWidth = 3.2 / s;
   ctx.stroke(o.path);
   ctx.strokeStyle = "#ffe7a3";
   ctx.lineWidth = 2 / s;
-  ctx.setLineDash([9 / s, 6 / s]);
   ctx.stroke(o.path);
+  if (flow >= 0) { // the focus is alive: bright dashes flow along the outline, clockwise, ~24 css px a second (main.js caps the frames)
+    ctx.setLineDash([10 / s, 14 / s]);
+    ctx.lineDashOffset = -((flow / 1000) * 24) / s;
+    ctx.strokeStyle = "rgba(255,252,236,.9)";
+    ctx.lineWidth = 2 / s;
+    ctx.stroke(o.path);
+    ctx.setLineDash([]);
+  }
   if (t >= 0 && t < SELECT_ANIM_MS && typeof ctx.createConicGradient === "function") {
     // The sweep: a 60° glint whose head turns once clockwise around the box centre, fading in and out at the ends.
     const p = t / SELECT_ANIM_MS, b = (o.mainBox ??= mainLoopBox(o.loops));
@@ -966,7 +964,6 @@ function drawSelectedState(ctx, cam, w, si, t) {
     g.addColorStop(WEDGE, `rgba(255,244,200,${0.95 * env})`);
     g.addColorStop(WEDGE + 0.004, "rgba(255,244,200,0)");
     g.addColorStop(1, "rgba(255,244,200,0)");
-    ctx.setLineDash([]);
     ctx.strokeStyle = g;
     ctx.lineWidth = 6 / s;
     ctx.stroke(o.path);

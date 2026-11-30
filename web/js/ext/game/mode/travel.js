@@ -4,7 +4,8 @@ import { t } from "../../../i18n.js";
 import { esc, int } from "../../../format.js";
 import * as L from "../logic.js";
 import * as K from "../cities.js";
-import { isExpressway, orient, createCruise } from "../drive/cruise.js";
+// drive/cruise.js (the road-leg cruise) is a lazy chunk: fetched only when a leg is driven on a vehicle
+const isExpressway = (leg) => /^CT\./.test(leg.via?.[0] || ""); // (as cruise.js isExpressway: an expressway leg's first way is CT.xx)
 import { toYaw, KINDS as VKINDS } from "../drive/vehicle.js";
 import { current } from "../mode.js";
 
@@ -123,7 +124,12 @@ export const travel = {
     if (VKINDS[car.st.kind].bike && isExpressway(o.leg)) { this.toast(t("Motorbikes may not use expressways")); return; }
     this.party?.trip(o);
     this.closeDialog(); this.closeCard(); this.live.talking?.close(); this.keys.clear();
-    const leg = orient(o.leg, this.cityId, o.to), C = this.C;
+    let CR = null;
+    this.arriving = true; // (busy from here: no second trip while the cruise module loads)
+    try { CR = await import("../drive/cruise.js"); } catch (err) { console.warn("game: cruise", err); } finally { this.arriving = false; }
+    if (!CR) { this.toast(t("This trip could not start. Try again.")); return; }
+    if (!current(this) || !this.live.car) return;
+    const leg = CR.orient(o.leg, this.cityId, o.to), C = this.C;
     // the road itself, draped on the terrain (as ride.js draws a coach's), and the heights the vehicle rides on
     let xyz = null;
     this.arriving = true; // (busy while the road is draped: no second trip meanwhile)
@@ -135,7 +141,7 @@ export const travel = {
     if (xyz) { const F = L.frameOf(C); for (let i = 0; i + 2 < xyz.length; i += 3) [xyz[i], xyz[i + 1]] = F.toL(xyz[i], xyz[i + 1]); } // (C14: in the scene's frame, as toLocal puts the vehicle)
     const road = xyz && this.SM.roadMesh(xyz, this.world.base);
     if (road) this.world.scene.add(road);
-    this.cruise = { o, c: createCruise({ legs: [leg], km: o.leg.km }, { group: VKINDS[car.st.kind].group, ff: true }), km: o.leg.km, xyz, k: 0, road, base: this.world.base };
+    this.cruise = { o, c: CR.createCruise({ legs: [leg], km: o.leg.km }, { group: VKINDS[car.st.kind].group, ff: true }), km: o.leg.km, xyz, k: 0, road, base: this.world.base };
     this.toast(`${VKINDS[car.st.kind].bike ? "🛵" : "🚗"} ${this.cityName()} → ${this.cityName(o.to)} · ${t("F: fast-forward on / off")}`);
     this.kick();
   },

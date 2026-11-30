@@ -691,6 +691,13 @@ export const GROUPS = { display: "Display", transport: "Transport", energy: "Ene
 // off, except military, which a preset never touches, and the Effects preference. Lively is the default set (no layers=
 // in the URL). Preferences such as Living tiles (hash: false) follow a preset but are not compared to tell which one is
 // on, so a reloaded Clean link (Living tiles back on) still shows Clean.
+// The panel's three layer tiers (Anh, 2026-11-30; the third, Data themes, is the lens list in ui/lenses.js). NOW_IDS are the
+// live / now layers, pulled out of whatever group registered them into one flat "now" section; every other toggle goes
+// by its group: TOP_OF (unlisted groups and ungrouped toggles → "other"). Subgroups, ids and presets are unchanged.
+export const TOPS = { now: "Happening now", places: "Places to see", other: "Other" };
+export const NOW_IDS = ["now-aq", "now-quakes", "now-storms", "nature-quakes", "nature-fires", "nature-air", "weather", "wind", "lightning", "regions-weather",
+  "traffic", "flows-roads", "flows-water", "flows-ports"];
+const TOP_OF = { nature: "places", culture: "places", history: "places", everyday: "places", geography: "places", places: "places", economy: "places", living: "places" };
 export const PRESET_KEEP = ["military", "motion"];
 // The Display settings, in this order in the panel (others registered in "display" follow).
 export const DISPLAY_ORDER = ["motion", "atmos-sound", "daynight", "hexlife", "palette"];
@@ -758,15 +765,17 @@ export function createMapToggles({ hash, onChange }) {
 
   function sections() {
     const list = [...toggles.values()];
-    const order = Object.keys(GROUPS);
+    const order = Object.keys(GROUPS), tops = Object.keys(TOPS);
+    const gid = (t) => (NOW_IDS.includes(t.id) ? "now" : t.group); // the live layers form one flat section
+    const topOf = (g) => (g === "now" ? "now" : TOP_OF[g] || "other");
     const rank = (g) => (g === "display" ? 2e9 : !g ? 1e9 : order.includes(g) ? order.indexOf(g) : order.length); // settings last
     const drank = (t) => (DISPLAY_ORDER.includes(t.id) ? DISPLAY_ORDER.indexOf(t.id) : DISPLAY_ORDER.length);
-    const groups = [...new Set(list.map((t) => t.group))].sort((a, b) => rank(a) - rank(b));
+    const groups = [...new Set(list.map(gid))].sort((a, b) => tops.indexOf(topOf(a)) - tops.indexOf(topOf(b)) || rank(a) - rank(b));
     return groups.map((g) => {
-      const items = list.filter((t) => t.group === g);
+      const items = list.filter((t) => gid(t) === g);
       if (g === "display") items.sort((a, b) => drank(a) - drank(b));
-      const label = !g ? "" : GROUPS[g] ? tr(GROUPS[g]) : items.find((t) => t.groupLabel)?.groupLabel || tr(g);
-      return { id: g, label, items: items.map((t) => ({ id: t.id, label: t.label, icon: t.icon, title: t.title, on: isOn(t), hash: t.hash, action: t.action, nature: t.nature, natureNote: t.natureNote,
+      const label = !g || g === "now" ? "" : GROUPS[g] ? tr(GROUPS[g]) : items.find((t) => t.groupLabel)?.groupLabel || tr(g);
+      return { id: g, top: topOf(g), topLabel: tr(TOPS[topOf(g)]), label, items: items.map((t) => ({ id: t.id, label: t.label, icon: t.icon, title: t.title, on: isOn(t), hash: t.hash, action: t.action, nature: t.nature, natureNote: t.natureNote,
         ...(t.options ? { options: t.options, value: valueOf(t) } : {}) })) };
     });
   }

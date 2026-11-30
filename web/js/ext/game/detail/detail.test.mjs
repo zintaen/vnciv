@@ -2,7 +2,7 @@
 // made-up tile (what is drawn stays in the tile and out of the scene square; context is never drawn; nothing lands on
 // a carriageway, in a building or in water) and the archive read through configure().
 import assert from "node:assert/strict";
-import { select, clipRows, plan, shiftDoc, configure, getTile, standIn, pickTree } from "./tiles.js";
+import { select, clipRows, plan, shiftDoc, configure, getTile, standIn } from "./tiles.js";
 import { readFileSync } from "node:fs";
 import { segPoly } from "../../../core/space.js";
 
@@ -53,16 +53,14 @@ const MAP = JSON.parse(readFileSync(new URL("../../../../data/catalog/osm_map.js
 const INF = JSON.parse(readFileSync(new URL("../../../../data/catalog/infer.json", import.meta.url)));
 assert.equal(standIn(MAP, "flora.tree.palm_coconut").shape, "palm"); assert.equal(standIn(MAP, "prop.shopfront.pharmacy").shape, "shopfront");
 assert.equal(standIn(MAP, "prop.power.line:minor_line", "lines").h, 7.5); assert.equal(standIn(MAP, "x.y.z"), null);
-assert.equal(pickTree([["a", 0.25], ["b", 0.75]], 0.2), "a"); assert.equal(pickTree([["a", 0.25], ["b", 0.75]], 0.9), "b"); assert.equal(pickTree(null, 0.5), null);
 const T2 = { ...T, region: "red_river", settlement: "city", things: { arch: ["prop.street.street_lamp", "flora.tree.palm_coconut", "prop.shopfront.pharmacy"],
   pts: [[0, 30, 8, 1.57, 0], [1, 100, 0, 0, 0], [-1, -200, 7, 0, 1], [2, 50, 3.9, 0, 0]], lines: [[-1, 0, -300, 50, -250, 50], [-1, 0, 300, 380, 300, 380]] } };
-const mix = { red_river: { city: [["flora.tree.tree_sau", 1]] } };
-const p2 = plan(T2, { clsAt: () => 4, rules: { infer: INF, map: MAP, mix } });
+const p2 = plan(T2, { clsAt: () => 4, rules: { infer: INF, map: MAP } });
 const P2 = p2.things.pts;
 assert.ok(P2.some((t) => t[0] === "lamp" && t[1] === 30 && t[4] === "measured"), "the OSM lamp");
 assert.ok(!P2.some((t) => t[0] === "palm"), "the palm on the carriageway dropped");
 assert.equal(p2.stats.dropped.palm, 1);
-assert.ok(P2.some((t) => t[1] === -200 && t[5] === "flora.tree.tree_sau" && t[4] === "modelled"), "an OSM tree without a species: the region mix");
+assert.ok(P2.some((t) => t[1] === -200 && t[5] === null && t[4] === "measured") && p2.stats.rules["species.region"] === 1, "an OSM tree without a species: its place measured, its kind the region's rule at draw");
 assert.ok(!P2.some((t) => t[0] === "lamp" && t[4] === "illustrative" && Math.hypot(t[1] - 30, t[2] - 8) < INF.furniture.lamps.near_m), "no illustrative lamp near the mapped one");
 assert.ok(P2.filter((t) => t[1] >= -300 && t[1] <= -250 && t[2] === 50).length >= 7, "a tree row: a tree every 7 m");
 assert.ok(P2.every((t) => ["measured", "modelled", "illustrative"].includes(t[4])), "every thing keeps its nature");

@@ -57,27 +57,6 @@ WATER_TAGS = [t for t in AREA_TAGS if t[0] in ("natural", "waterway", "water") a
 RAIL = {"rail": 0, "subway": 1, "light_rail": 1, "monorail": 1}
 ATTRIBUTION = ("© OpenStreetMap contributors (ODbL); Microsoft Global ML Building Footprints (CDLA Permissive 2.0); "
                "Google Open Buildings v3 (CC BY 4.0; used here under its ODbL option)")
-CATALOG_FLORA = ROOT / "web" / "data" / "catalog" / "flora.json"
-
-
-def tree_mix():
-    """infer.json f.species_region: {region: {city|town|rural: [[archetype id, weight]]}} from the entity catalog's
-    flora.tree archetypes (habitat.regions, habitat.landcover, share; a null share counts 0.1, at least 4 m tall),
-    or None when the catalog is absent (the client keeps its stand-in mix)."""
-    if not CATALOG_FLORA.exists():
-        return None
-    arch = [a for a in json.loads(CATALOG_FLORA.read_text())["archetypes"]
-            if a["class"] == "tree" and ((a["visual"].get("scale") or {}).get("true_m") or [0, 0])[1] >= 4]
-    out = {}
-    for reg in ("red_river", "north_mountains", "central_coast", "highlands", "south_east", "mekong"):
-        out[reg] = {}
-        for st, lc in (("city", "city"), ("town", "town"), ("rural", "village")):
-            c = [(a["id"], a.get("share") or 0.1) for a in arch
-                 if (not a["habitat"].get("regions") or reg in a["habitat"]["regions"])
-                 and (not a["habitat"].get("landcover") or lc in a["habitat"]["landcover"])]
-            t = sum(w for _, w in c) or 1
-            out[reg][st] = [[i, round(w / t, 3)] for i, w in sorted(c, key=lambda x: -x[1])]
-    return out
 
 RULES = [
     "Map data © OpenStreetMap contributors, ODbL 1.0 (Geofabrik extract vietnam-261127.osm.pbf, 2026-11-27) and "
@@ -972,7 +951,7 @@ def build():
         "sources": ["h3_osm_vietnam", "h3_ms_buildings", "game_google_buildings", "game_ghsl_height_100m", "law36_2024",
                     "core_qcvn41_2024"],
         "attribution": ATTRIBUTION,
-        "infer": {"file": "data/catalog/infer.json", "map": "data/catalog/osm_map.json", "tree_species": tree_mix()},
+        "infer": {"file": "data/catalog/infer.json", "map": "data/catalog/osm_map.json"},
         "totals": {"tiles": len(tiles), "tiles_selected": len(want), "bytes": len(data),
                    "tile_bytes": {"max": max(sizes), "mean": round(sum(sizes) / len(sizes))},
                    "km_by_class": {c: round(v, 1) for c, v in sorted(km.items())},

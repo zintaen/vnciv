@@ -41,7 +41,7 @@ export default {
   "(former province)": "(tỉnh cũ)",
   "Selection closed.": "Đã bỏ chọn.",
   "Press / or Ctrl K to search": "Nhấn / hoặc Ctrl K để tìm",
-  "Search: places, themes, layers, history events": "Tìm: địa danh, chủ đề, lớp bản đồ, sự kiện lịch sử",
+  "Search: places, themes, layers": "Tìm: địa danh, chủ đề, lớp bản đồ",
   "Resources": "Tài nguyên",
   "Could not load the map data ({error}). Check the connection and reload the page.":
     "Không tải được dữ liệu bản đồ ({error}). Hãy kiểm tra kết nối mạng và tải lại trang.",
@@ -127,7 +127,6 @@ export default {
   "all values": "mọi giá trị",
 
   // --- top bar ---
-  "Year <b>{year}</b>": "Năm <b>{year}</b>",
 
   // --- help (app/help.js) ---
   "Close help": "Đóng trợ giúp",
@@ -151,7 +150,6 @@ export default {
   "Zoom in on a spot": "Phóng to vào một điểm",
   "Pinch to zoom, drag to pan (touch)": "Chụm để thu phóng, kéo để di chuyển (cảm ứng)",
   "Click or drag to jump": "Bấm hoặc kéo để di chuyển tới",
-  "Previous / next year on the timeline": "Năm trước / năm sau trên dòng thời gian",
   "Turn on roads, rail, communes and other map layers": "Bật đường bộ, đường sắt, xã phường và các lớp bản đồ khác",
   "Next / previous lens": "Bản đồ chủ đề tiếp theo / trước đó",
   "This help": "Trợ giúp này",
@@ -270,8 +268,8 @@ export default {
   "This data build has no power plants layer.": "Bản dữ liệu này không có lớp nhà máy điện.",
   "This layer marks the country's biggest power plants on the tiles where they are. Only large plants are shown: each type's threshold is in its description. When zoomed out, a hex shows its largest plant; zoom in to see more. Press <b>R</b> to show or hide them.":
     "Lớp này đánh dấu các nhà máy điện lớn nhất cả nước trên ô nơi chúng đặt. Chỉ hiện những nhà máy lớn: ngưỡng của mỗi loại ghi trong phần mô tả. Khi thu nhỏ, mỗi ô chỉ hiện nhà máy lớn nhất; phóng to để xem thêm. Nhấn <b>R</b> để hiện hoặc ẩn.",
-  "Drag or arrow keys / WASD to pan · scroll, +/– or double-click to zoom · click a city or a province to open it · / or ⌘K to search places, communes and provinces · L to cycle lenses · [ and ] to step the timeline's years · <i>Layers</i> for roads, rail, communes and more · R to show or hide power plants · ? for all shortcuts · Esc to close.":
-    "Kéo hoặc dùng phím mũi tên / WASD để di chuyển · cuộn, +/– hoặc bấm đúp để thu phóng · bấm vào thành phố hoặc tỉnh để mở · / hoặc ⌘K để tìm địa danh, xã phường và tỉnh · L để chuyển bản đồ chủ đề · [ và ] để chuyển năm trên dòng thời gian · <i>Lớp</i> để bật đường bộ, đường sắt, xã phường và hơn nữa · R để hiện hoặc ẩn nhà máy điện · ? để xem mọi phím tắt · Esc để đóng.",
+  "Drag or arrow keys / WASD to pan · scroll, +/– or double-click to zoom · click a city or a province to open it · / or ⌘K to search places, communes and provinces · L to cycle lenses · <i>Layers</i> for roads, rail, communes and more · R to show or hide power plants · ? for all shortcuts · Esc to close.":
+    "Kéo hoặc dùng phím mũi tên / WASD để di chuyển · cuộn, +/– hoặc bấm đúp để thu phóng · bấm vào thành phố hoặc tỉnh để mở · / hoặc ⌘K để tìm địa danh, xã phường và tỉnh · L để chuyển bản đồ chủ đề · <i>Lớp</i> để bật đường bộ, đường sắt, xã phường và hơn nữa · R để hiện hoặc ẩn nhà máy điện · ? để xem mọi phím tắt · Esc để đóng.",
   "Land cover, relief, rivers and power plants": "Lớp phủ đất, địa hình, sông ngòi và nhà máy điện",
   "Air routes (2026)": "Đường bay (2026)",
   "Domestic air routes flown by at least 3 airlines, and in pink the international routes to airports on the map flown by at least 2, as listed in the airlines-and-destinations tables of Wikipedia's airport articles (November 2026)":
@@ -300,13 +298,11 @@ export default {
   "Weather": "Thời tiết",
   "Help": "Trợ giúp",
   "Fly over Vietnam": "Bay qua Việt Nam",
-  "Timeline": "Dòng thời gian",
   "Welcome to the atlas of Vietnam": "Chào mừng đến với Atlas Việt Nam",
   "A living atlas of Vietnam: data, culture, landscapes, plus a role-play trip across the country. Every number comes from public sources.": "Atlas Việt Nam sống động: số liệu, văn hoá, cảnh quan, và chế độ nhập vai du lịch khắp các miền. Mọi con số đều từ nguồn công khai.",
   "Search any province, commune, island or airport (press /).": "Tìm bất kỳ tỉnh, xã phường, hòn đảo hay sân bay nào (phím /).",
   "The Map button colours the country by a theme and turns layers on.": "Nút Bản đồ tô màu cả nước theo một chủ đề và bật các lớp.",
-  "The year bar steps the map through the years.": "Thanh Năm đưa bản đồ đi qua từng năm.",
-  "Journeys: one-minute films over the map, from a flight over Vietnam to its history.": "Hành trình: những thước phim một phút trên bản đồ, từ chuyến bay qua Việt Nam đến lịch sử.",
+  "Journeys: one-minute films over the map, from a flight over Vietnam to Tết and the rice year.": "Hành trình: những thước phim một phút trên bản đồ, từ chuyến bay qua Việt Nam đến Tết và mùa lúa.",
   "Start exploring": "Bắt đầu khám phá",
   "Colour the map by a theme, turn on roads, rail, communes and other layers": "Tô màu bản đồ theo chủ đề, bật đường bộ, đường sắt, xã phường và các lớp khác",
   // --- CyberSkill credits (app/brand.js) ---

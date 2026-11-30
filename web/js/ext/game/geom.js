@@ -11,20 +11,20 @@ export const hex3 = (h) => [parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(
 const P = (a) => a.map(hex3);
 // G1.5: livelier fronts (lime yellow, ochre, mint, sky, pink, peach, turquoise), warm mid-rises, tinted glass
 const PAINT = {
-  tube: P(["#f3e3b6", "#f6d58e", "#efc3a0", "#dfe9d4", "#f7ecdc", "#cfe3e8", "#f4c9c0", "#e9d9ef", "#fbe7a1", "#d9e7c0", "#f0d2a6", "#ffffff",
-    "#f2cf6b", "#e9b85e", "#bfe0c8", "#bcd9e8", "#f2b8b0", "#f0ad8e", "#9fd3cf", "#f5cfa3", "#d4e3a8", "#fbfaf5"]),
-  house: P(["#f2e6cc", "#efd9b0", "#e6d3bd", "#f5efe3", "#dde6dc", "#f1dcc4", "#f3d08a", "#e9c9b8", "#d8e6d0"]),
+  tube: P(["#e2cf9e", "#dcbc78", "#d6ae92", "#c9d1bd", "#e0d6c4", "#bccbcc", "#d9b0a6", "#cfc2cf", "#e0c878", "#c4cca8", "#d8bb92", "#e4e0d6",
+    "#d8b45c", "#cf9f58", "#aec4b0", "#a9bccb", "#d4a299", "#cf9a80", "#98bdb6", "#dcb88f", "#c3cc99", "#b9b4aa"]),
+  house: P(["#e0d3b6", "#dbc49c", "#d2c0aa", "#e2dccf", "#c8d1c6", "#dcc8b0", "#dabb7c", "#d4b6a6", "#c4d1bc"]),
   hall: P(["#d9d3c6", "#cfd2cf", "#e0d6c2", "#c8cfd4", "#e6dcc6"]),
-  mid: P(["#e6e0d4", "#d6dbdd", "#ece2cf", "#d3dcd6", "#e9e4dc", "#efdcb4", "#e8cfa8", "#d4e4da", "#f1e0d0", "#cbdde8", "#f0d6a8", "#e2e8cf"]),
+  mid: P(["#d8d2c6", "#c8cdcf", "#ddd3c0", "#c6cec8", "#dbd6ce", "#ddc9a2", "#d6be98", "#c6d4ca", "#e0cfbf", "#bccdd8", "#dcc398", "#d2d8c0"]),
   tower: P(["#a9c3d6", "#93b0c6", "#b9ccd6", "#a2bcc0", "#c3d0dc", "#86aec4", "#8fbab4", "#b8a98c", "#9fb8c9"]),
   plain: P(["#ddd6c8"]),
 };
 const ROOF_FLAT = P(["#b9b2a6", "#aaa49a", "#c4bdb0", "#9f9a92"]);
 const NGOI = P(["#b4502e", "#a8462a", "#c0613a", "#9c4a2c"]);
 const TON = P(["#3f6f9a", "#a8432f", "#9aa0a3", "#4f7f5a", "#5f86a8"]);
-const AWNING = P(["#c0392b", "#2e86c1", "#1e8449", "#e67e22", "#7d3c98", "#d4ac0d"]);
-const SIGN = P(["#c0392b", "#f1c40f", "#2471a3", "#28b463", "#e74c3c", "#f39c12", "#1abc9c", "#8e44ad"]);
-const COLONIAL = P(["#e8c25e", "#efd27e", "#f1e3bf", "#f4efe6", "#e9cf8f", "#f0dca0"]); // G1.7: ochre and cream lime washes
+const AWNING = P(["#a8352b", "#2b6f9e", "#2f7046", "#c8742a", "#8a8f94", "#c09a2a"]);
+const SIGN = P(["#b0302a", "#e0b828", "#22588f", "#2f8a4c", "#c83a30", "#d8862a", "#1e7a8a", "#e2ded4"]);
+const COLONIAL = P(["#dcb453", "#e2c46e", "#e4d6b2", "#e6e0d6", "#d9bf80", "#e0cb92"]); // G1.7: ochre and cream lime washes
 const RAIL = P(["#f4f1e8", "#2f3a33", "#e9e2d2", "#3d5a4a", "#7a5a3a"]), LEAF = P(["#4f8a3c", "#5f9a45", "#3f7a34", "#6aa64c"]), BLOOM = P(["#e05a7a", "#f08a3a", "#f4d03f", "#d94f9a"]);
 /** Material slots of the building mesh (world.js gives each a material). */
 // DETAIL: awnings, signs, balconies, parapets and roof stair heads (drawn in the roof material; world.js draws them near only)
@@ -450,9 +450,11 @@ export function ribbons(rows, style, ground = () => 0) {
   return b.out();
 }
 
-/** Points inside polygons, about one per `area` m² (seeded, capped): trees in parks. */
+/** Points inside polygons, about one per `area` m² (seeded, capped): trees in parks. Over the cap, every polygon gets
+ *  its share (the density thinned evenly), not the first rows all of it (Hồ Gươm's shore came after the cap). */
 export function scatter(rows, area, cap, r) {
-  const out = [];
+  const out = [], total = rows.reduce((s, row) => s + Math.abs(ringArea(row, 0)), 0);
+  area = Math.max(area, total / cap);
   for (const row of rows) {
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
     for (let i = 0; i + 1 < row.length; i += 2) { x0 = Math.min(x0, row[i]); x1 = Math.max(x1, row[i]); y0 = Math.min(y0, row[i + 1]); y1 = Math.max(y1, row[i + 1]); }

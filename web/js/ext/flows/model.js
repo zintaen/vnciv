@@ -13,6 +13,10 @@ export function rhythm(h) {
   return 0.35 + 0.65 * Math.max(bump(h, 7.25, 1.1), bump(h, 17.5, 1.4), 0.9 * bump(h, 19.5, 1.7), 0.62 * day);
 }
 
+/** The road traffic level at hour h on day `day` (core/life.js dayOf): the rhythm, quieter over Tết (the first three lunar
+ *  days: cities empty out, illustrative) and busier on the run-up to it (lunar 12/20 on: shopping, going home). */
+export const roadLevel = (h, day) => rhythm(h) * (day?.tet ? 0.55 : day?.tetRun ? 1.15 : 1);
+
 /** Road chain tier 0 (sparse) … 2 (dense) from the mean population-density brightness along it (0..1). */
 export const tierOf = (dens) => (dens >= 0.62 ? 2 : dens >= 0.45 ? 1 : 0);
 
@@ -103,7 +107,7 @@ export function fishAt(fp, b, elev, rising, tm, R, FP) {
   const { pl, s0, moor } = fp, u = FP.u, m0 = Math.min(pl.len, moor + (0.25 + 0.18 * b.k) * R);
   if (u <= 0) {
     atLen(pl, m0);
-    P.x += Math.sin(tm * 0.9 + b.ph) * 0.03 * R; P.dx = -P.dx; P.dy = -P.dy;
+    P.dx = -P.dx; P.dy = -P.dy; // (bow to the sea, riding at its mooring: it bobs on the spot, models.js cueOf; no slide sideways)
     b.state = 0;
     return 1;
   }
@@ -112,7 +116,9 @@ export function fishAt(fp, b, elev, rising, tm, R, FP) {
   if (u >= 1 || FP.drift > 0) { // on the ground: a slow circle, its radius growing from the path's end
     const ang = tm * 0.05 + b.ph, r = 0.5 * R * FP.drift;
     P.x += (Math.cos(ang) - 1) * r; P.y += Math.sin(ang) * r;
-    if (r > 0.05 * R) { P.dx = -Math.sin(ang); P.dy = Math.cos(ang); }
+    // (bow along its round: turned from the path's way onto the circle's as the circle opens, no snap)
+    const k = Math.min(1, r / (0.05 * R)), hx = P.dx + (-Math.sin(ang) - P.dx) * k, hy = P.dy + (Math.cos(ang) - P.dy) * k, hl = Math.hypot(hx, hy) || 1;
+    P.dx = hx / hl; P.dy = hy / hl;
     b.state = 2;
   } else {
     if (rising) { P.dx = -P.dx; P.dy = -P.dy; }

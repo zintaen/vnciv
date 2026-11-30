@@ -27,7 +27,7 @@ web/js/core/              world core: roads, sim, clock, places, util (in branch
 | Layer | Where | Notes |
 |---|---|---|
 | Source registry | `pipeline/sources*.py` (`SOURCES = [dict(id, title, publisher, homepage, license, …, files)]`) | Auto-loaded; feeds the Sources tab (`web/data/sources.json`) |
-| Builders | `pipeline/build/*.py`, order in `pipeline/build/__init__.py`; `ext_*` run after `places`, before `timeline`/`catalog` | Each writes its own `web/data/<file>.json`; selection rules published as text in the file |
+| Builders | `pipeline/build/*.py`, order in `pipeline/build/__init__.py`; `ext_*` run after `places`, before `indicators`/`catalog` | Each writes its own `web/data/<file>.json`; selection rules published as text in the file |
 | Statistics | `data/stats/` tidy CSVs parsed from NSO publications (`pipeline/nso/`) | Committed, so rebuilds don't need NSO servers |
 | Live data | `pipeline/live/` + `.github/workflows/weather.yml` (cron 3 h) | Client falls back to safe defaults when stale |
 | Freshness | `.github/workflows/freshness.yml` (weekly) | Opens an issue per newer source; see DATA_REFRESH |
@@ -48,7 +48,9 @@ Same place + same time ⇒ same roads, vehicles, people, weather, season, festiv
 | `core/sim` | one seeded entity sim (vehicles, people, boats, trains, animals), fixed steps in absolute-time windows, `transit.json` timetables, `vehmix.json` | 3D near the player (full agents), 2D sampled at street zoom |
 | `core/clock` | Vietnam time, lunar calendar, seasons/rice stage, live weather, festivals, market days, worship calendar | 2D living/regions/flows/land/atmos, 3D sky/rain/events |
 | `core/places` | one place registry with stable ids (wonders, relics, POI, geo, wildlife, regions, culture, N1–N4), cross-linked by Wikidata id or same name within 2 km | 2D cards, 3D NPC topics, quests, passport, journal |
-| `core/rules` | the pure placement rules (`RULES`: no building overlap, trees off carriageways, posts on sidewalks, shop signs off carriageways, every thing's nature known) | `tools/validate_world.mjs`, the 2D sweep |
+| `catalog/*.json` | one entity catalog: every kind of person, vehicle, vessel, animal, plant, building, structure, prop and effect as an archetype (`domain.class.kind`) with its kit model / rigged figure, habitat, time, group and provenance (DATA_CONTRACTS "Entity catalog") | 2.5D layer, map life layers, role-play crowds and traffic, core/entities (divlife) |
+| `core/rules` | the placement invariants once for every view (one `RULES` list, one `check`: offCarriageway, offBuildings, landOnLand, vesselOnWater, inSeason, laneOk, groundContact, onSidewalk, natureKnown; per set: noBuildingOverlap, offRoad, overSea, mixFit …): pure, fed by each view's probe (3D street tiles: detail/tiles.js things) | tools/validate_world.mjs (3D: scenes' country layer life and sea), the 2D sweep |
+| `core/entities` + `core/life` | the catalog at run time (query / pick / visualOf) and daily life: `catalog/activities.json` (44 activities: hours, days, lunar calendar, region, weather; members by role → catalog ids) and `spawn.json`; same place + time ⇒ same groups, members and props | 2D ext/people life at places (life2d.js, lazy), ext/street regional v2 vehicles, ext/flows (wind), 3D ext/game/life3d.js |
 
 OSM objects reach both views through the entity catalog: `web/data/catalog/osm_map.json` maps every tag family to a
 catalog archetype (data, not code), `catalog/infer.json` holds the illustrative rules for what open data lacks (each
@@ -68,7 +70,8 @@ Core modules are pure (no DOM, no three.js, no unseeded randomness, no game impo
 | Places | poi, geo, relics, wildlife, regions | `web/data/game/*`; 2D does not read `game/culture.json` |
 | Code size | — | `game/world.js` ~1.6k lines, `game/mode.js` ~1.2k lines |
 
-Still open after the core: N1–N4 rendering through the core, vehicles v2 wiring, seamless 2D→3D zoom (A1).
+Still open after the core: N1–N4 rendering through the core, vehicles v2 wiring. The 2.5D entity layer (role-play models on the
+map at street zoom) and the seamless 2D→3D zoom (A1) are in `ext/twofive` (DATA_CONTRACTS "2.5D entity layer").
 
 ## Performance budgets
 
@@ -84,7 +87,7 @@ Still open after the core: N1–N4 rendering through the core, vehicles v2 wirin
 ## Privacy
 
 - Accounts are optional; guests can play. Server keeps only: email (lower-cased, for PIN reset only), display name,
-  home province, avatar look code, game progress. Age, gender and "generation" never leave the device.
+  home province, avatar look code, game progress. Age and gender never leave the device (no generation is asked since 2026-11-30).
 - Login = email + a self-set 6-digit PIN: PBKDF2-SHA256 with per-user salt + server pepper, constant-time compare,
   lockout after 5 wrong PINs, per-IP and per-email rate limits, generic errors (no account enumeration), HttpOnly
   session cookie, "delete my account" deletes the row. Consent at sign-up (Decree 13/2023/NĐ-CP). Never log emails or PINs.
@@ -109,7 +112,7 @@ a route, they never move the player.
   openers (the palette searches places, themes, layers, events only); keys, deep links and a11y twins don't. Every
   opener carries `data-opens="<feature>"`; `tools/regress.py` "one opener" fails on a second visible one. No yields
   row in the top bar: national figures live in 📊 Số liệu › Toàn quốc.
-- Every feature names its home: welcome card, 🎬 (year bar), 📊 / place cards, 🔍, 🎮 (contextual, no menus),
+- Every feature names its home: welcome card, 🎬, 📊 / place cards, 🔍, 🎮 (contextual, no menus),
   or the single personal entry "📔 Sổ tay của tôi" (in ⋯ and the game journal). Some features have no UI (they are the zoom, the data, the PWA).
 - Contextual reveal: things appear at the right place, time and zoom (a market on market morning, snow only when cold).
 - Default clean: first open = the map + one card; personal features are opt-in.

@@ -92,7 +92,7 @@ export function postChain(renderer, { phone = false } = {}) {
   const comp = mat(COMP, {
     tScene: { value: sceneRT.texture }, tDepth: { value: sceneRT.depthTexture }, tAO: { value: aoRT?.texture || null }, tH2: { value: h2.texture }, tH4: { value: h4.texture }, tBloom: { value: b8.texture },
     aoPx: { value: new Vector2() }, useAO: { value: useAO ? 0.85 : 0 }, near: { value: 0.5 }, far: { value: 1000 }, focus: { value: 16 }, dof: { value: phone ? 0.7 : 1 }, bloom: { value: 0.6 },
-    sat: { value: 1.12 }, balance: { value: new Color(1.02, 1, 0.97) }, vignette: { value: 0.28 }, tilt: { value: 1 },
+    sat: { value: 0.94 }, balance: { value: new Color(1.02, 1, 0.97) }, vignette: { value: 0.28 }, tilt: { value: 1 },
   });
   const pass = (m, target) => { quad.material = m; renderer.setRenderTarget(target); renderer.render(quad, cam); };
   const downTo = (src, target, thr = 0) => { down.uniforms.src.value = src.texture; down.uniforms.px.value.set(0.5 / src.width, 0.5 / src.height); down.uniforms.thr.value = thr; pass(down, target); };
@@ -121,7 +121,7 @@ export function postChain(renderer, { phone = false } = {}) {
       thr = 1.6 - f * 0.85;
       comp.uniforms.bloom.value = (0.35 + f * 0.75) * bloomK;
       comp.uniforms.balance.value.setRGB(1.03 - f * 0.08, 1, 0.96 + f * 0.1);
-      comp.uniforms.sat.value = 1.12 - f * 0.06;
+      comp.uniforms.sat.value = 0.94 + f * 0.08;
     },
     render(scene, camera, focus, labels = true) {
       const bg = scene.background;

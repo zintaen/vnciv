@@ -37,11 +37,20 @@ RAW = {".woff2", ".webp", ".png", ".jpg", ".ktx2", ".gz", ".basis", ".wasm", ".g
 
 # --- budgets (kB, gzip). The numbers of 2026-11-29 in the comments; headroom ~10 %. --------------------------------
 FIRST_PAINT = 730  # 661 (62 modules + index.html, 3 stylesheets, 1 font + 6 data files)
-STARTUP_EXT = 770  # 698
+STARTUP_EXT = 750  # 679 (2026-11-30, present: the year bar, fast-forward and boundaries modules gone, timeline.json no longer fetched at install; was 770 for 698–770)
 FEATURE_DEFAULT = 60  # any ext/<name> not listed below (today all but these are 0-9 kB)
 FEATURE = {
-    "game": 1270,  # 1153: three.js (three.module.js + three.core.js), world.js, the mode and its parts
+    "game": 1295,  # 1289 (2026-11-30, batch C: + C14 street detail planning in 3D, ground3d's surface, its own raise to 1290; + art's shop signs, AC units and laundry, world/clutter.js 3.6 kB, built with the scene; lazy, not at startup); 1274 after playlife + feel + motion + divlife (life3d a lazy chunk); 1153: three.js (three.module.js + three.core.js), world.js, the mode and its parts
     "advisors": 90,  # 78
+    "twofive": 700,  # 635: three.js and the kit loader (assets.js, 459) once a role-play square is in view at street zoom;
+    #   the role-play's world modules (world.js and its parts, the city loader) only when zooming on into the 3D street (A1)
+}
+# Lazy chunks: code a feature fetches only on a rare action, never when it opens. Each is counted on its own (what it adds
+# to its feature), not in the feature's payload; the feature's walk stops at it.
+LAZY_CHUNKS = {
+    "js/ext/game/life/interior.js": 30,  # 7 (playlife C10: the rooms and their controller, fetched at the first door)
+    "js/ext/game/drive/cruise.js": 10,  # 3 (G5d: the road-leg cruise, fetched only when a leg is driven on a vehicle)
+    "js/ext/game/life3d.js": 22,  # 16 (divlife: life at places, with core/life and core/entities; fetched with the scene's data, not with the mode)
 }
 # The role-play mode (2026-11-30, worst scene × device in the comments). Owner's rule: quality stays, load smart: the
 # first frame waits only for what it draws; the rest streams after it by proximity and need (docs/DATA_CONTRACTS.md
@@ -64,8 +73,10 @@ STEADY_MODELS = 1600  # 1,471 (hcm desktop): per scene, the kit models a camera 
 STEADY_LEVELS = 1200  # 1,121 (hn desktop): the coarser kit levels (L1–L3, all of them, as any can come into view):
 #   fetched per pack and level when an instance first falls in that band, after the first frame; they replace nothing
 #   (the finer level draws until they land) and buy frame time on the GPU
-PEOPLE = 2200  # 2,021 (desktop): every character's LOD0 + hair (the crowd streams them on approach) + the face tier
-TOTAL = 22500  # 20,723: every data file and game file a curious visitor could pull (lens/*.json included). Raised
+PEOPLE = 3300  # 3,074 (desktop): every character's LOD0 + hair (the crowd streams them on approach) + the face tier
+#   (was 2,200 for 12 characters; owner 2026-11-30 "không cần giới hạn dung lượng" while per-user loading stays lazy: 21 characters for variety, each LOD0 streamed per character on approach; eager and first-entry caps unchanged)
+TOTAL = 29000  # 26,195 (2026-11-30, present: -683 kB of history data: timeline.json 347 → indicators.json 31, forest_loss 131, storm_tracks 101, history 58, borders_history 26, merger 2, living_built; was 30,000 at 26,878); 25,818 (divassets: +2.3 MB of lazy kit packs and their LOD levels for the varied map and role-play life,
+#   the old sticker sheets -1.9 MB; owner 2026-11-30: totals may rise, per-user loading stays lazy). Was 22,500 (20,723): every data file and game file a curious visitor could pull (lens/*.json included). Raised
 #   from 7,000 (11,089 by then, over it): the count now takes every game file, not only the top-level packs (the LOD
 #   levels 5.2 MB, the people 2.3 MB, sounds 1.0 MB, textures and their KTX2 twins, the Basis transcoder) and the content
 #   grew (30 tier-A landmarks, the MakeHuman people, the culture3d packs); none of it comes up front: the phases above
@@ -76,16 +87,9 @@ LENS_INDEX = 15  # lenses_index.json, in the first paint (9 kB gz). lenses.json 
 RAW_MAX = 20 * 1024  # kB: no served file near Cloudflare Workers' 25 MiB static-asset cap
 FILE = {
     "communes.json": 510,  # 456
-    "sprites@3x.webp": 420,  # 374
-    "timeline.json": 390,  # 347
     "game/dn.json": 380,  # 345
     "game/hn.json": 380,  # 345
-    "sprites-w@3x.webp": 370,  # 331
-    "sprites-v@3x.webp": 350,  # 310
-    "sprites@2x.webp": 320,  # 282
     "world.json": 310,  # 276 (only when world.bin fails)
-    "sprites-w@2x.webp": 300,  # 270
-    "sprites-v@2x.webp": 260,  # 236
     "world.bin": 210,  # 190
     "poi.json": 210,  # 188
     "game/hcm.json": 210,  # 188
@@ -103,19 +107,21 @@ DYNAMIC = re.compile(r"""import\(\s*["'](\.[^"']+)["']\s*\)""")
 
 # lazy chunks: loaded on demand inside a feature, after its first use (counted apart, LAZY_CHUNK, not in the feature)
 LAZY = {"js/ext/game/detail/draw.js": "C14 street detail: when the player nears the scene square's edge",
-        "js/ext/game/world/signs.js": "street-name plates and QCVN 41 signs: once the scene is built"}
+        "js/ext/game/world/signs.js": "street-name plates and QCVN 41 signs: once the scene is built",
+        "js/ext/game/countrylife.js": "divworld regional country life and sea vessels (planning): once the player walks on the country layer",
+        "js/ext/game/countrydraw.js": "divworld regional country life and sea vessels (drawing): with countrylife.js"}
 LAZY_CHUNK = 40  # kB each: its own modules + those of the worker it starts not already fetched (detail/: 14 kB; the
 #   built worker bundle, tools/build.py, is 34 kB gzipped with its share of three.core, measured 2026-11-30)
 
 
-def closure(entries, dynamic=False, stop=()):
-    """Every module reachable from entries by relative imports (literal dynamic ones too if dynamic), not entering
-    the modules in stop."""
+def closure(entries, dynamic=False, stop=frozenset()):
+    """Every module reachable from entries by relative imports (literal dynamic ones too if dynamic), not walking into
+    the modules in stop (lazy chunks) unless they are entries."""
     seen, todo = set(), [e.resolve() for e in entries]
-    stop = {Path(p).resolve() for p in stop}
+    first, stop = set(todo), {Path(p).resolve() for p in stop}
     while todo:
         f = todo.pop()
-        if f in seen or not f.exists() or (f in stop and f not in {e.resolve() for e in entries}):
+        if f in seen or not f.exists() or (f in stop and f not in first):
             continue
         seen.add(f)
         src = f.read_text()
@@ -152,9 +158,13 @@ class Payload:
         startup = closure([js / f"ext/{m}/index.js" for m in mods if m not in late] + [js / "i18n/vi-more.js"]) - self.first
         self.startup_ext = kb(startup)
         base = self.first | startup  # (a feature's own lazy part: what it adds to what every visit loads)
+        chunks = {(WEB / c).resolve() for c in [*LAZY_CHUNKS, *LAZY]}  # (both kinds of lazy chunk stay out of their feature)
+        fsets = {d.name: closure([d / "index.js"], dynamic=True, stop=chunks) - base for d in sorted((js / "ext").iterdir()) if (d / "index.js").exists()}
+        self.features = {k: kb(v) for k, v in fsets.items()}
+        owner = lambda c: next(k for k in fsets if f"/ext/{k}/" in c)  # noqa: E731
+        self.chunks = {c: kb(closure([WEB / c], dynamic=True, stop=chunks - {(WEB / c).resolve()}) - base - fsets[owner(c)]) for c in LAZY_CHUNKS}
         lazy = [WEB / p for p in LAZY]
-        self.features = {d.name: kb(closure([d / "index.js"], dynamic=True, stop=lazy) - base) for d in sorted((js / "ext").iterdir()) if (d / "index.js").exists()}
-        game = closure([js / "ext/game/index.js"], dynamic=True, stop=lazy) | base
+        game = closure([js / "ext/game/index.js"], dynamic=True, stop=chunks) | base
         worker = lambda f: [f.parent / w for w in re.findall(r"""new Worker\(\s*new URL\(\s*["']([^"']+)["']""", f.read_text())]  # noqa: E731
         self.lazy = {}
         for f in lazy:
@@ -211,6 +221,10 @@ class PayloadBudget(unittest.TestCase):
                 self.assertLess(v, FEATURE.get(name, FEATURE_DEFAULT), f"ext/{name} lazy payload over budget")
 
     def test_lazy_chunks(self):
+        for c, v in payload().chunks.items():
+            with self.subTest(chunk=c):
+                self.assertTrue((WEB / c).exists(), c)
+                self.assertLess(v, LAZY_CHUNKS[c], f"{c}: lazy chunk over budget")
         for name, v in payload().lazy.items():
             with self.subTest(chunk=name):
                 self.assertLess(v, LAZY_CHUNK, f"{name} ({LAZY.get(name)}) over budget")
@@ -245,10 +259,13 @@ class PayloadBudget(unittest.TestCase):
         self.assertLess(payload().total, TOTAL, "everything served (data + assets) over budget")
 
     def test_unshipped_data_unused(self):
-        """The N1–N4 files left out of the site (pipeline/licences.py NOT_SHIPPED) only while no installed module reads them."""
-        idx = (WEB / "js/ext/index.js").read_text()
-        for m in ("flora", "nature", "livelihood", "sacred"):
-            self.assertNotIn(f'"./{m}/index.js"', idx, f"ext/{m} is installed: take its files out of NOT_SHIPPED")
+        """No page code asks for a file the build leaves out (pipeline/licences.py NOT_SHIPPED)."""
+        from pipeline.licences import NOT_SHIPPED
+
+        src = "\n".join(f.read_text() for f in (WEB / "js").rglob("*.js") if "vendor" not in f.parts)
+        for name in NOT_SHIPPED:
+            with self.subTest(file=name):
+                self.assertNotRegex(src, r"""(?:fetch|loadJSON|loadData)\(\s*[`"'](?:data/)?""" + re.escape(name.removesuffix(".json")) + r"""(?:\.json)?[`"']""")
 
     def test_lenses_split(self):
         """lenses.json (17 MB) stays out of the site: the build skips it, no page code asks for it; the split files are small."""
@@ -291,6 +308,8 @@ if __name__ == "__main__":
         print(f"  {k[0]:>3} {k[1]:<7} first {p.entry[k]:6.0f}  steady models {p.steady[k]:6.0f} / {STEADY_MODELS}  levels {p.levels[k]:6.0f} / {STEADY_LEVELS}  people {p.people[k]:6.0f} / {PEOPLE}")
     for n, v in sorted(p.features.items(), key=lambda x: -x[1]):
         print(f"  ext/{n:<16} {v:8.0f} kB / {FEATURE.get(n, FEATURE_DEFAULT)}")
+    for c, v in p.chunks.items():
+        print(f"  lazy chunk {c}: {v:.1f} kB / {LAZY_CHUNKS[c]}")
     for n, v in sorted(p.files.items(), key=lambda x: -x[1])[:40]:
         print(f"  {n:<26} {v:8.0f} kB / {FILE.get(n, FILE_DEFAULT)}")
     print(f"total served data  {p.total:8.0f} kB / {TOTAL}  ({len(p.files)} files + lens/*.json)")

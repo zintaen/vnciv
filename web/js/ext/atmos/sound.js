@@ -66,7 +66,8 @@ export function createSound(app) {
     return { waves: Math.min(1, coast * 1.2), wind: mountains, city };
   }
 
-  const audible = () => on && armed && M.userEnabled !== false && !document.hidden && !M.idle;
+  // (M.paused(): a view covers the map, the role-play: its own sound, with its own switch, is the only one heard there)
+  const audible = () => on && armed && M.userEnabled !== false && !document.hidden && !M.idle && !M.paused?.();
   function update() {
     if (!ac) return;
     const now = ac.currentTime;
@@ -89,7 +90,7 @@ export function createSound(app) {
     if (!ac && !build()) return;
     update();
   }
-  for (const ev of ["pointerdown", "keydown"]) addEventListener(ev, gesture, { capture: true, passive: true });
+  for (const ev of ["pointerdown", "pointerup", "keydown", "touchend"]) addEventListener(ev, gesture, { capture: true, passive: true }); // (a touch activates on its end)
   document.addEventListener("visibilitychange", update);
   M.on?.("change", update);
 

@@ -7,6 +7,13 @@ import * as G from "./geom.js";
 
 const near = (a, b, e = 1e-6) => assert.ok(Math.abs(a - b) < e, `${a} ≈ ${b}`);
 
+// heights: a GHSL cell mean on a tiny footprint (a statue's plinth) stays low; on a house, or measured, it is kept
+assert.equal(L.heightOf([229, 3, 0, 0, 3, 0, 3, 3, 0, 3]), L.DEFAULT_H); // 3 × 3 m, GHSL 22.9 m
+assert.equal(L.heightOf([229, 3, 0, 0, 8, 0, 8, 8, 0, 8]), 22.9); // 64 m²
+assert.equal(L.heightOf([229, 1, 0, 0, 3, 0, 3, 3, 0, 3]), 22.9); // an OSM height
+assert.equal(L.heightOf([40, 3, 0, 0, 3, 0, 3, 3, 0, 3]), 4);
+assert.equal(L.heightOf([0, 0, 0, 0, 3, 0, 3, 3]), L.DEFAULT_H);
+
 // look codes round-trip and clamp
 const look = { hair: 2, outfit: 1, hat: 1, skin: 3, colour: 7, build: 2 };
 assert.equal(L.encodeLook(look), "211372");
@@ -249,6 +256,9 @@ assert.ok(inside(sq, 5, 5) && !inside(sq, 15, 5));
 const pts = scatter([sq], 10, 100, L.rng(1));
 assert.equal(pts.length, 10);
 assert.ok(pts.every(([x, y]) => inside(sq, x, y)));
+const far = [0, 0, 100, 0, 100, 100, 0, 100].map((v) => v + 500); // over the cap: both parks get their share
+const two = scatter([sq, far], 10, 300, L.rng(1));
+assert.ok(two.filter(([x]) => x > 400).length > 250 && two.length <= 300);
 
 // G1.5 baked AO: a wall facing a tall neighbour across a lane is darker than one facing open ground; zebra crossings
 const HG = heightGrid([[300, 1, 0, 0, 10, 0, 10, 10, 0, 10], [300, 1, 14, 0, 24, 0, 24, 10, 14, 10]], 100);

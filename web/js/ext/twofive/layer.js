@@ -1,0 +1,144 @@
+// The 2.5D entity layer's renderer (three.js, loaded only when the map first shows something with a model;
+// ext/twofive/index.js). The role-play's own glTF models (the kit's LOD files, assets.js) drawn with a fixed
+// plan-oblique orthographic camera (proj.js) into an offscreen WebGL canvas, which the motion item copies into the map
+// under its labels. World units are map units (X = map x, Z = map y, Y up), so every layer's figures, wherever on the
+// map, share one pass. Sun and sky by the hour, soft shadows cast on the map through a shadow-only ground plane, lit
+// landmarks at night.
+import {
+  WebGLRenderer, Scene, Camera, DirectionalLight, HemisphereLight, InstancedMesh, InstancedBufferAttribute, Matrix4,
+  Quaternion, Vector3, Euler, Mesh, PlaneGeometry, ShadowMaterial, PCFShadowMap, Color, MeshLambertMaterial,
+} from "../../vendor/three/three.module.js";
+import { manifest, lodTable, needLevel, getAsset, onLevels, kitPlaces, lodFull, kitInfo, levelsOf, kitPatch } from "../game/assets.js";
+import { obliqueMatrix, groundView, sunDir } from "./proj.js";
+
+export const A_MAP = [1, 0, 0, -1, 0, 0]; // (proj.js's local frame = map units, y north = −map y)
+const UP = new Vector3(0, 1, 0), tmpE = new Euler(0, 0, 0, "YXZ"), tmpM = new Matrix4(), tmpQ = new Quaternion(), tmpP = new Vector3(), tmpS = new Vector3();
+const NIGHT_KEY = new Color(0.62, 0.7, 0.95), FLOOD = 0xffd9a0;
+const hexCache = new Map();
+const rgb = (h) => { let c = hexCache.get(h); if (!c) hexCache.set(h, (c = [parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255])); return c; };
+
+/** → {canvas, renderer, level(name), need(name, level), info(name), begin(cam, o), put(…), end(), dispose()}.
+ *  Throws when the browser gives no WebGL (the caller then keeps the stickers). */
+export function createLayer({ phone = false, shadows = true } = {}) {
+  const canvas = document.createElement("canvas");
+  canvas.dataset.composite = "1"; // (web/dev/sweep.js: not a sprite sheet)
+  const renderer = new WebGLRenderer({ canvas, alpha: true, antialias: !phone, premultipliedAlpha: true, powerPreference: "low-power" });
+  renderer.setClearColor(0x000000, 0);
+  renderer.shadowMap.enabled = shadows;
+  renderer.shadowMap.type = PCFShadowMap;
+  const scene = new Scene(), camera = new Camera();
+  const sun = new DirectionalLight(0xffffff, 2.4), hemi = new HemisphereLight(0xdfe8f2, 0x8c8270, 1.1);
+  sun.castShadow = shadows;
+  sun.shadow.mapSize.set(phone ? 1024 : 2048, phone ? 1024 : 2048);
+  scene.add(sun, sun.target, hemi);
+  const catcher = new Mesh(new PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new ShadowMaterial({ color: 0x1d2433, opacity: 0.3, depthWrite: false }));
+  catcher.receiveShadow = true; catcher.frustumCulled = false; catcher.renderOrder = -1;
+  scene.add(catcher);
+  // lit landmarks at night (kit.json "night": flood / windows): the same model, its material glowing warm
+  const litMat = new MeshLambertMaterial({ vertexColors: true, emissive: FLOOD, emissiveIntensity: 0 });
+  litMat.onBeforeCompile = (sh) => { kitPatch(sh); sh.fragmentShader = sh.fragmentShader.replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n\ttotalEmissiveRadiance *= vColor.rgb * 2.2;"); }; // (the facade lit in its own colours) litMat.customProgramCacheKey = () => "kit-lit";
+
+  const pools = new Map(); // "asset@level[|lit]" → {mesh, cap, n, A, B}
+  let landed = 0;
+  const offLevels = onLevels(() => { landed++; });
+  const ready = Promise.all([manifest(), lodTable()]);
+  let tableIn = false;
+  ready.then(() => { tableIn = true; });
+  function pool(key, name, lit) {
+    let p = pools.get(key);
+    if (p) return p;
+    const a = getAsset(name);
+    if (!a) return null;
+    p = { a, mat: lit ? litMat : a.material, mesh: null, cap: 0, n: 0, A: null, B: null };
+    grow(p, 32);
+    pools.set(key, p);
+    return p;
+  }
+  function grow(p, cap) {
+    const old = p.mesh;
+    const g = p.a.geometry;
+    const A = new InstancedBufferAttribute(new Float32Array(cap * 3), 3), B = new InstancedBufferAttribute(new Float32Array(cap * 3), 3);
+    if (p.A) { A.array.set(p.A.array.subarray(0, p.n * 3)); B.array.set(p.B.array.subarray(0, p.n * 3)); }
+    p.A = A; p.B = B;
+    g.setAttribute("paintA", A); g.setAttribute("paintB", B);
+    p.mesh = new InstancedMesh(g, p.mat, cap);
+    p.mesh.castShadow = shadows; p.mesh.frustumCulled = false; p.mesh.count = 0;
+    if (old) { for (let i = 0; i < p.n; i++) { old.getMatrixAt(i, tmpM); p.mesh.setMatrixAt(i, tmpM); } scene.remove(old); old.dispose(); }
+    scene.add(p.mesh);
+    p.cap = cap;
+  }
+  const W = { w: 0, h: 0, dpr: 0 }, M = new Array(16);
+  let drawn = 0;
+  return {
+    canvas, renderer, ready,
+    get landed() { return landed; },
+    get tableIn() { return tableIn; },
+    kitPlaces,
+    /** kit.json's entry of an asset (size, night…), loaded or not. */
+    info: kitInfo,
+    /** An asset's bounding radius (lod.json, m), or 0 before lod.json is in. */
+    radius: (name) => lodFull(name)?.radius || 0,
+    /** The coarsest level an asset has (lod.json): a map figure is a few px. */
+    coarsest: (name) => Math.max(...levelsOf(name)),
+    /** Is `name`'s level in (assets.js needLevel starts the one file holding it)? Level 0 = its pack. */
+    need: (name, level) => needLevel(name, level),
+    /** A new frame: camera from the 2D view, light by the hour. o: {w, h, dpr, sun: [elev°, az°], night 0..1, tall (map
+     *  units: what may rise into view from below the screen), noShadow}. */
+    begin(cam, o) {
+      if (W.w !== o.w || W.h !== o.h || W.dpr !== o.dpr) { renderer.setPixelRatio(o.dpr); renderer.setSize(o.w, o.h, false); W.w = o.w; W.h = o.h; W.dpr = o.dpr; }
+      const c = { x: cam.x, y: cam.y, scale: cam.scale, w: o.w, h: o.h };
+      obliqueMatrix(c, A_MAP, M);
+      camera.projectionMatrix.fromArray(M); camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
+      // the sun's direction and colour at this hour; at night a dim bluish key, no shadows, the lit landmarks glow
+      // (this layer draws above the map's night shade: it darkens itself)
+      const [elev, az] = o.sun, d = sunDir(elev, az), day = Math.max(0, Math.min(1, (elev + 4) / 10)), low = Math.max(0, Math.min(1, 1 - elev / 25));
+      sun.color.setRGB(1, 1 - 0.22 * low * day, 1 - 0.45 * low * day).lerp(NIGHT_KEY, 1 - day);
+      const dark = 1 - 0.72 * (o.night || 0);
+      sun.intensity = (0.45 + 1.35 * day) * dark; hemi.intensity = (0.7 + 0.25 * day) * dark;
+      litMat.emissiveIntensity = 0.5 * (o.night || 0); // (a flood light lifts the facade's own colours, warm; not a flat glow)
+      const g = groundView(c, A_MAP, o.tall || 0, 2 / cam.scale);
+      const cx = (g[0] + g[2]) / 2, cz = -(g[1] + g[3]) / 2, hw = (g[2] - g[0]) / 2, hh = (g[3] - g[1]) / 2, R = Math.hypot(hw, hh);
+      sun.position.set(cx + d[0] * 4 * R, d[1] * 4 * R, cz + d[2] * 4 * R); sun.target.position.set(cx, 0, cz);
+      sun.castShadow = shadows && day > 0.3 && !o.noShadow;
+      const sc = sun.shadow.camera; sc.left = -R; sc.right = R; sc.top = R; sc.bottom = -R; sc.near = R * 0.5; sc.far = R * 8; sc.updateProjectionMatrix();
+      sun.shadow.bias = -0.0005; sun.shadow.normalBias = (2 * R) / sun.shadow.mapSize.x;
+      catcher.visible = sun.castShadow;
+      catcher.position.set(cx, 0, cz); catcher.scale.set(2 * hw, 1, 2 * hh);
+      for (const p of pools.values()) p.n = 0;
+      drawn = 0;
+    },
+    /** One instance of asset `name` (its level `lv`; 0 = the pack) at map (x, y), yaw (rad, three's: 0 faces the
+     *  viewer), uniform scale (map units per model metre); paints [hexA, hexB] for the kit's tinted parts; lit = a
+     *  lit landmark at night; lift (model m), pitch, roll (rad): models.js cueOf, a figure's gait or sway. → false when
+     *  the asset is not in. */
+    put(name, lv, x, y, yaw, scale, paints = null, lit = false, lift = 0, pitch = 0, roll = 0) {
+      const an = lv ? `${name}@${lv}` : name, key = lit ? `${an}|lit` : an, p = pool(key, an, lit);
+      if (!p) return false;
+      if (p.n >= p.cap) grow(p, p.cap * 2);
+      if (pitch || roll) tmpQ.setFromEuler(tmpE.set(pitch, yaw, roll)); else tmpQ.setFromAxisAngle(UP, yaw);
+      tmpM.compose(tmpP.set(x, lift * scale, y), tmpQ, tmpS.set(scale, scale, scale));
+      p.mesh.setMatrixAt(p.n, tmpM);
+      if (paints) { const a = rgb(paints[0]), b = rgb(paints[1]); p.A.setXYZ(p.n, a[0], a[1], a[2]); p.B.setXYZ(p.n, b[0], b[1], b[2]); }
+      else { p.A.setXYZ(p.n, 1, 1, 1); p.B.setXYZ(p.n, 1, 1, 1); }
+      p.n++; drawn++;
+      return true;
+    },
+    /** Render the frame into the canvas. → {drawn, ms, calls, tris}. */
+    end() {
+      const t0 = performance.now();
+      for (const p of pools.values()) {
+        p.mesh.count = p.n; p.mesh.visible = p.n > 0;
+        if (p.n) { p.mesh.instanceMatrix.needsUpdate = true; p.A.needsUpdate = p.B.needsUpdate = true; }
+      }
+      renderer.render(scene, camera);
+      return { drawn, ms: performance.now() - t0, calls: renderer.info.render.calls, tris: renderer.info.render.triangles };
+    },
+    dispose() {
+      offLevels();
+      for (const p of pools.values()) p.mesh.dispose();
+      pools.clear();
+      catcher.geometry.dispose(); catcher.material.dispose(); litMat.dispose();
+      renderer.dispose(); renderer.forceContextLoss?.();
+    },
+  };
+}

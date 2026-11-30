@@ -97,7 +97,7 @@ const BUILTIN = [
   ...[["place", 30, "✨", "What is special around here?", "highlights"], ["season", 40, "🌾", "What is on this season?", "season"],
     ["economy", 60, "💼", "How do people make a living here?", "economy"], ["history", 70, "📜", "Any history here?", "history"]].map(([id, order, icon, q, topic]) => ({
     id, order, icon, label: () => t(q),
-    when: (ctx) => ctx.idx >= 0 && !!ctx.D?.states && (topic !== "season" || !!(ctx.D.seasons && ctx.D.raw && ctx.D.grid)) && (topic !== "history" || !!(ctx.D.disasters || (ctx.D.history && ctx.D.grid))),
+    when: (ctx) => ctx.idx >= 0 && !!ctx.D?.states && (topic !== "season" || !!(ctx.D.seasons && ctx.D.raw && ctx.D.grid)) && (topic !== "history" || !!ctx.D.relics),
     answer: (ctx) => { const d = new Date(ctx.now + 7 * 36e5); return guideAnswer(ctx.D, ctx.idx, topic, d.getUTCMonth() + 1, d.getUTCFullYear()).filter((l) => l.src); },
   })),
   { id: "quests", order: 80, icon: "🎯", label: () => t("Anything to do around here?"), when: (ctx) => !!ctx.Q, answer: (ctx) => {

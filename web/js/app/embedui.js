@@ -18,7 +18,7 @@ const MARK = "img/brand/cyberskill-logo-mark-gold.svg";
 /** The strip's key to the map: the theme (or terrain), its year, and its ramp or categories. */
 function legendHtml(app) {
   const lens = app.shownLens();
-  const year = lens?.year ?? app.timeline?.year ?? null;
+  const year = lens?.year ?? null;
   const name = lens ? t(lens.name) : t("Terrain");
   const yr = year != null && year !== "" && !(lens && name.includes(yearNum(year))) ? ` · ${fmtYear(year)}` : "";
   let key = "";
@@ -59,7 +59,6 @@ export function initEmbed(app) {
   if (!EMBED_SEARCH) document.getElementById("search-input")?.setAttribute("tabindex", "-1");
   const render = () => { legend.innerHTML = legendHtml(app); };
   app.on("lens", render);
-  app.on("year", render);
   render();
   setTimeout(render, 0); // after the link's lens and year have been applied
 

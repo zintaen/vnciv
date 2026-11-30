@@ -1,10 +1,10 @@
 """transit.json and vehmix.json (phase V): schedules for the coming rule-based sim (phase S) and the role-play (G5d).
 
 transit.json
-* rail: the North–South line's SE trains: departure / arrival at the main stations (vietnamtourism.com route pages,
-  which state they reproduce Vietnam Railways' timetable; every terminal departure is checked against Báo Văn hoá's
-  report of the official one), each station's route distance from Hà Nội (the same pages) and its OSM position (the
-  travel.json rail legs). Times are minutes after 00:00 of the train's departure day (so they increase along the run).
+* rail: the North–South line's SE trains (and the TN trains at Tết 2027): arrival / departure at every station they call
+  at and each station's km from Hà Nội, from Vietnam Railways' public timetable (giotaugiave.dsvn.vn, saved responses in
+  data/raw/transit_dsvn), every terminal departure checked against Báo Văn hoá's report; positions: the OSM station of
+  that name. Times are minutes after 00:00 of the train's departure day (so they increase along the run).
 * metro: Hanoi 2A and 3 (elevated section) and HCMC Line 1: stations and line length from OpenStreetMap
   (route=subway|light_rail relations), hours and headways from the operators' announcements as reported by the press.
 * cable: Fansipan, Bà Nà, Hòn Thơm: the OSM aerialway ways and their end stations, hours / length / ride time cited.
@@ -22,6 +22,8 @@ from __future__ import annotations
 import json
 import math
 import re
+import unicodedata
+from collections import defaultdict
 from datetime import datetime, timedelta, timezone
 
 from ..fetch import RAW, ROOT, manifest
@@ -71,23 +73,74 @@ def xy(lon, lat):
 
 # --- rail ---------------------------------------------------------------------------------------------------------------
 RS = "transit_rail_timetable"
-# stations in order from Hà Nội; the slug each vietnamtourism page uses; the page Hà Nội → it gives its distance
-STATIONS = [("Hà Nội", "hanoi"), ("Ninh Bình", "ninh-binh"), ("Đồng Hới", "dong-hoi"), ("Huế", "hue"), ("Đà Nẵng", "da-nang"),
-            ("Nha Trang", "nha-trang"), ("Sài Gòn", "ho-chi-minh-city")]
-PAGES = ["hn_hcm", "hanoi-ninh-binh", "ninh-binh-da-nang", "hanoi-dong-hoi", "hanoi-hue", "hanoi-da-nang", "hanoi-nha-trang",
-         "da-nang-dong-hoi", "da-nang-hue", "da-nang-nha-trang", "ho-chi-minh-city-da-nang", "ho-chi-minh-city-nha-trang"]
-ROW = re.compile(r"^ ?(SE\d+) [^|]*\| (\d\d:\d\d) \| (\d\d:\d\d)(?: \+(\d) ngày)? \|", re.M)
+DS = "transit_dsvn"
+STATIONS_CACHE = RAW / "transit_osm" / "osm_rail_stations.json"
+LINE_KM = 1726
+BRANCH = {"Quy Nhơn", "Phan Thiết", "Phong Nha"}  # branch-line ends (Diêu Trì – Quy Nhơn, Bình Thuận – Phan Thiết, …)
 
 
-def _page_ends(p):
-    slugs = {s: i for i, (_n, s) in enumerate(STATIONS)}
-    if p == "hn_hcm":
-        return 0, 6
-    for s in sorted(slugs, key=len, reverse=True):  # the first slug at the start, the other the rest
-        if p.startswith(s + "-") and p[len(s) + 1:] in slugs:
-            a, b = slugs[s], slugs[p[len(s) + 1:]]
-            return min(a, b), max(a, b)
-    raise ValueError(p)
+def dsvn_runs():
+    """The saved timetable runs (pipeline/sources_transit.DSVN_RUNS): [{id, pa, day, stops: [(station, km from the
+    train's origin, arrival, departure)]}], times in minutes after 00:00 of the run's first day (None at the origin's
+    arrival and the terminus's departure)."""
+    from ..sources_transit import DSVN_LISTS, DSVN_RUNS
+    names = {}
+    for o, c, d in DSVN_LISTS:
+        for t in json.loads(_text(DS, f"mactaus_option{o}_chieu{c}_{d}.json")):
+            names[t["paTau"]] = t["macTau"].replace("Ð", "Đ")  # (the site writes Ð, U+00D0, in HÐ)
+    runs = []
+    for pa, day in DSVN_RUNS.items():
+        rows = json.loads(_text(DS, f"giotaus_{pa}_{day}.json"))
+        d0 = datetime.fromisoformat(rows[0]["ngayDi"]).date()
+        stops = []
+        for i, r in enumerate(rows):
+            base = (datetime.fromisoformat(r["ngayDi"]).date() - d0).days * 1440
+            dep, arr = base + hm(r["gioDi"][:5]), base + hm(r["gioDen"][:5])
+            if arr > dep:  # (the day is the departure's: an arrival before midnight)
+                arr -= 1440
+            stops.append((r["tenGa"], r["km"], None if i == 0 else arr, None if i == len(rows) - 1 else dep))
+        runs.append(dict(id=names[pa], pa=pa, day=day, stops=stops))
+    return runs
+
+
+def osm_rail_stations():
+    """Named OSM railway=station|halt nodes (not metro / tram / funicular), cached (~1 s; `uv run --group h3`)."""
+    if STATIONS_CACHE.exists():
+        return json.loads(STATIONS_CACHE.read_text())
+    import osmium
+    out = []
+    for o in osmium.FileProcessor(str(PBF), osmium.osm.NODE).with_filter(osmium.filter.KeyFilter("railway")):
+        t = dict(o.tags)
+        if t.get("railway") in ("station", "halt") and t.get("name") and t.get("station") not in (
+                "subway", "light_rail", "monorail", "tram", "funicular"):
+            out.append(dict(id=o.id, name=t["name"], lon=o.location.lon, lat=o.location.lat))
+    STATIONS_CACHE.parent.mkdir(parents=True, exist_ok=True)
+    STATIONS_CACHE.write_text(json.dumps(out, ensure_ascii=False))
+    return out
+
+
+def fold(s):
+    s = unicodedata.normalize("NFD", s.lower().replace("đ", "d"))
+    s = re.sub(r"[^a-z0-9 ]", "", s.encode("ascii", "ignore").decode()).strip()
+    return s[3:] if s.startswith("ga ") else s
+
+
+def line_km(runs):
+    """Station → km from Hà Nội along the line, from the runs leaving Hà Nội or Sài Gòn, then the others (their origin's
+    km plus or minus theirs: odd numbers run south). Branch stations (BRANCH) get none."""
+    km = {"Hà Nội": 0, "Sài Gòn": LINE_KM}
+    for first in (True, False):
+        for r in runs:
+            o = r["stops"][0][0]
+            if (o in ("Hà Nội", "Sài Gòn")) != first or o not in km:
+                continue
+            sg = 1 if int(re.sub(r"\D", "", r["id"])) % 2 else -1
+            for name, k, _a, _d in r["stops"]:
+                v = km[o] + sg * k
+                if name in BRANCH:
+                    break
+                assert km.setdefault(name, v) == v, (r["id"], name, km[name], v)
+    return km
 
 
 def rail(travel):
@@ -96,67 +149,54 @@ def rail(travel):
                 "tàu SE1 chạy lúc 21h45, SE3 chạy lúc 19h20, SE5 chạy lúc 8h00, SE7 chạy lúc 6h00, và SE9 chạy lúc 13h00",
                 "tàu SE2 chạy lúc 20h35, SE4 chạy lúc 19h20, SE6 chạy lúc 8h45, SE8 chạy lúc 6h00, SE10 chạy lúc 13h15")
     official = {t: hm(v) for t, v in re.findall(r"(SE\d+) chạy lúc (\d+h\d\d)", bvh)}
-    km = [0]
-    for _name, slug in STATIONS[1:]:
-        page = "hn_hcm" if slug == "ho-chi-minh-city" else f"hanoi-{slug}"
-        m = re.search(r"Quãng đường ([\d.]+) km", _text(RS, f"vietnamtourism_{page}.txt"))
-        km.append(int(m.group(1).replace(".", "")))
-    assert km == sorted(km) and km[-1] == 1726, km
-    # legs: (train, from station, to station) → (dep min of day, arr min of day, +days)
-    legs = {}
-    for p in PAGES:
-        north, south = _page_ends(p)
-        for tr, dep, arr, plus in ROW.findall(_text(RS, f"vietnamtourism_{p}.txt")):
-            a, b = (north, south) if int(tr[2:]) % 2 else (south, north)
-            legs[(tr, a, b)] = (hm(dep), hm(arr), int(plus or 0))
-    trains = []
-    for tr in sorted({k[0] for k in legs if (k[1], k[2]) in ((0, 6), (6, 0))}, key=lambda s: int(s[2:])):
-        south = int(tr[2:]) % 2 == 1
-        o, d = (0, 6) if south else (6, 0)
-        dep0 = legs[(tr, o, d)][0]
-        mine = {(a, b): v for (t, a, b), v in legs.items() if t == tr}
-        dep, arr = {o: dep0}, {}
-        for _ in range(7):  # propagate: a leg from a station with a known departure gives the arrival at its far end
-            for (a, b), (dp, ar, pl) in mine.items():
-                if a in dep and b not in arr:
-                    day = (dep[a] - dp) // 1440
-                    arr[b] = (day + pl) * 1440 + ar
-            for (a, b), (dp, ar, pl) in mine.items():
-                if a in arr and a not in dep and a != d:
-                    dep[a] = (arr[a] // 1440) * 1440 + dp + (1440 if dp < arr[a] % 1440 else 0)
-        order = range(7) if south else range(6, -1, -1)
-        stops = [[s, arr.get(s), dep.get(s) if s != d else None] for s in order if s == o or s in arr]
-        times = [v for st in stops for v in st[1:] if v is not None]
-        assert times == sorted(times), (tr, stops)
-        if tr in official:
-            assert official[tr] == dep0, (tr, official[tr], dep0)
-        trains.append({"id": tr, "dir": "S" if south else "N", "stops": stops, "checked_official": tr in official})
-    # station positions: the OSM station of the travel.json rail leg ends with that name
-    pos = {}
-    for leg in travel["legs"]:
-        if leg["mode"] == "rail":
-            for e in leg["ends"].values():
-                pos.setdefault(e["name"], e)
-    stations = []
-    for (name, _slug), k in zip(STATIONS, km):
-        e = pos.get(name)
-        st = {"name": name, "km": k}
-        if e:
-            st.update(osm=e.get("osm"), lon=e["lon"], lat=e["lat"], x=xy(e["lon"], e["lat"])[0], y=xy(e["lon"], e["lat"])[1])
-        stations.append(st)
     sggp = _need(RS, "sggp_870259.txt", "từ ngày 23-1 đến 25-2-2027",
                  "7 đôi tàu Thống Nhất chạy hàng ngày gồm SE1/SE2, SE3/SE4, SE5/SE6, SE7/SE8, SE9/SE10, SE11/SE12, SE23/SE24",
                  "2 đôi TN3/4 và TN5/6")
     del sggp
+    runs = dsvn_runs()
+    km = line_km(runs)
+    # the SE and TN trains whose every stop is on the main line (SE29/SE30 run to Quy Nhơn, on its branch)
+    mine = [r for r in runs if re.fullmatch(r"(SE|TN)\d+", r["id"]) and all(s[0] in km for s in r["stops"])]
+    names = sorted({s[0] for r in mine for s in r["stops"]}, key=km.get)
+    assert [km[n] for n in names] == sorted(set(km[n] for n in names)), "one station per km"
+    # positions: the OSM station of that name (Thanh Hoá = Thanh Hóa); with several, the one nearest the previous station
+    osm = defaultdict(list)
+    for s in osm_rail_stations():
+        osm[fold(s["name"])].append(s)
+    stations, last = [], None
+    for n in names:
+        st = {"name": n, "km": km[n]}
+        c = osm.get(fold(n), [])
+        if c:
+            e = min(c, key=lambda s: km_between((s["lon"], s["lat"]), last) if last else 0)
+            last = (e["lon"], e["lat"])
+            st.update(osm=f"node/{e['id']}", lon=round(e["lon"], 6), lat=round(e["lat"], 6), x=xy(e["lon"], e["lat"])[0],
+                      y=xy(e["lon"], e["lat"])[1])
+        stations.append(st)
+    assert sum("x" in s for s in stations) >= len(stations) - 3, [s["name"] for s in stations if "x" not in s]
+    idx = {n: i for i, n in enumerate(names)}
+
+    def row(r):
+        south = int(r["id"][2:]) % 2 == 1
+        if r["id"] in official:
+            assert official[r["id"]] == r["stops"][0][3], (r["id"], official[r["id"]], r["stops"][0][3])
+        return {"id": r["id"], "dir": "S" if south else "N", "stops": [[idx[n], a, d] for n, _k, a, d in r["stops"]],
+                "checked_official": r["id"] in official}
+    key = lambda r: (r["id"][:2] != "SE", int(r["id"][2:]))
+    trains = [row(r) for r in sorted(mine, key=key) if r["day"] == "2026-12-15"]
+    tet = [row(r) for r in sorted(mine, key=key) if r["day"] == "2027-02-01" and r["id"].startswith("TN")]
     return {
-        "line": "Đường sắt Bắc – Nam", "km": km[-1], "stations": stations, "trains": trains,
-        "valid": {"from": "2026-08-17", "to": "2026-12-30", "sample_date": "2026-12-15", "checked": "2026-11-23"},
+        "line": "Đường sắt Bắc – Nam", "km": LINE_KM, "stations": stations, "trains": trains,
+        "valid": {"from": "2026-08-17", "to": "2026-12-30", "sample_date": "2026-12-15", "checked": _date(DS, "giotaus_9175_2026-12-15.json")},
         "tet_2027": {"from": "2027-01-23", "to": "2027-02-25", "pairs": ["SE1/SE2", "SE3/SE4", "SE5/SE6", "SE7/SE8", "SE9/SE10",
                                                                        "SE11/SE12", "SE23/SE24", "TN3/TN4", "TN5/TN6"],
-                     "note": "TN train times were not found in any citable source"},
-        "sources": [RS], "retrieved": _date(RS, "vietnamtourism_hn_hcm.html"),
-        "note": "Times at the main stations only (intermediate stops of the official timetable were not available); "
-                "minutes after 00:00 of the departure day; stops [station index, arrival, departure].",
+                     "sample_date": "2027-02-01", "trains": tet, "sources": [DS, RS],
+                     "note": "TN trains run only in this period (times of 1 Feb 2027); the SE trains' Tết times differ "
+                             "from the ones above and are not included"},
+        "sources": [DS, RS], "retrieved": _date(DS, "giotaus_9175_2026-12-15.json"),
+        "note": "Every station the train calls at, from Vietnam Railways' timetable (giotaugiave.dsvn.vn) for 15 Dec 2026; "
+                "km from Hà Nội; minutes after 00:00 of the departure day; stops [station index, arrival, departure]; "
+                "stations without x, y were not found in OpenStreetMap by name.",
     }
 
 
@@ -543,13 +583,15 @@ def build(today=None):
         "ferry": ferry_rows,
         "ferry_routes_without_timetable": ferry_routes,
         "air": air(travel),
-        "sources": sorted({s for s in ["h3_osm_vietnam", "transit_rail_timetable", M2, M3, M1, CF, CB, CH, FP, FT, FV, FH, FD, FL,
+        "sources": sorted({s for s in ["h3_osm_vietnam", "transit_rail_timetable", DS, M2, M3, M1, CF, CB, CH, FP, FT, FV, FH, FD, FL,
                                        "transit_air_freq", "wikipedia_air_routes"]}),
         "rules": [
             "Every schedule row lists its sources and its validity period; times are local (UTC+7), HH:MM.",
-            "Rail: SE trains' times at the main stations from vietnamtourism.com's route pages (sample date 2026-12-15, "
-            "checked 2026-11-23, citing Vietnam Railways' giotaugiave.dsvn.vn); terminal departures cross-checked with Báo "
-            "Văn hoá (period 2026-08-17 – 2026-12-30). Intermediate stops between the listed stations are not included.",
+            "Rail: every SE train of the North–South line with its arrival and departure at every station it calls at, from "
+            "Vietnam Railways' public timetable (giotaugiave.dsvn.vn, sample date 2026-12-15); terminal departures "
+            "cross-checked with Báo Văn hoá (period 2026-08-17 – 2026-12-30). Station km from Hà Nội: the timetable's km "
+            "from each train's origin; position: the OpenStreetMap railway=station of that name. SE29/SE30 (to Quy Nhơn, "
+            "on its branch) are left out; the TN trains (Tết 2027 only) are in tet_2027.trains.",
             "Metro stations: the stop / station members of the OSM route relation with the line's ref and terminus names "
             "(the relation with most stops); stations_km is the straight-line sum between consecutive stations.",
             "Cable cars: the OSM aerialway way with the line's name, else (Bà Nà, unnamed in OSM) the longest "

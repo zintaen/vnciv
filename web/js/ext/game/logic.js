@@ -1,7 +1,7 @@
 // Role-play mode (phase G0): the pure parts, no DOM and no three.js (game.test.mjs runs them in node).
 // Everything that moves is a function of (time, seed), like the 2D layers: the same second shows the same scene on
 // every screen, and nothing accumulates state frame to frame.
-import { rng, haversineKm, lonLatToMap, EARTH_KM } from "../../core/util.js";
+import { rng, haversineKm, stroll, strolling, lonLatToMap, EARTH_KM } from "../../core/util.js";
 export { rng };
 
 export const CITIES = ["hcm", "hn", "dn"]; // the scenes served with the site (G2's manifest lists all 65)
@@ -144,8 +144,10 @@ export function vehicleAt(o, t, out = [0, 0, 0]) {
   const L = o.p.len, d = ((o.off + o.v * t) % (2 * L) + 2 * L) % (2 * L);
   const fwd = d < L;
   along(o.p, fwd ? d : 2 * L - d, out);
-  if (!fwd) out[2] += Math.PI;
-  const side = fwd === o.v > 0 ? o.lane : -o.lane; // keep to the right of the direction of travel
+  // heading = the way it moves along the path: s grows on the out leg when v > 0, shrinks when v < 0 (a heading taken
+  // from the leg alone drove half the vehicles, boats and river ducks backwards)
+  if (fwd !== o.v > 0) out[2] += Math.PI;
+  const side = Math.abs(o.lane); // keep to the right of the direction of travel
   out[0] += Math.sin(out[2]) * side; out[1] -= Math.cos(out[2]) * side;
   return out;
 }
@@ -155,10 +157,26 @@ export function planCrowd(x, y, n, rad, seed) {
   for (let k = 0; k < n; k++) out.push({ x, y, a: r() * 6.283, rad: rad * (0.3 + r() * 0.7), w: (r() < 0.5 ? -1 : 1) * (0.05 + r() * 0.1), ph: r() * 6.283 });
   return out;
 }
-export function walkerAt(o, t, out = [0, 0, 0]) {
-  const a = o.a + o.w * t, wob = 1 + 0.15 * Math.sin(t * 0.7 + o.ph);
-  out[0] = o.x + Math.cos(a) * o.rad * wob; out[1] = o.y + Math.sin(a) * o.rad * wob;
-  out[2] = a + (o.w > 0 ? Math.PI / 2 : -Math.PI / 2);
+/** A circling walker at t → out [x, y, heading, speed m/s]. The loop breathes (radius ±15 %), so the heading is that of
+ *  the true velocity (tangent plus the radial drift), not the bare tangent: nobody walks sideways. */
+export function walkerAt(o, t, out = [0, 0, 0, 0]) {
+  const a = o.a + o.w * t, q = t * 0.7 + o.ph, r = o.rad * (1 + 0.15 * Math.sin(q)), dr = o.rad * 0.105 * Math.cos(q);
+  const c = Math.cos(a), s = Math.sin(a), vx = dr * c - r * o.w * s, vy = dr * s + r * o.w * c;
+  out[0] = o.x + c * r; out[1] = o.y + s * r;
+  out[3] = Math.hypot(vx, vy);
+  out[2] = out[3] > 1e-6 ? Math.atan2(vy, vx) : a + (o.w < 0 ? -Math.PI / 2 : Math.PI / 2);
+  return out;
+}
+/** An animal's stroll round its spot (o: x, y, a, rad, w (sign = way round), ph; core/util stroll): of every P s it
+ *  stands P − W s (grazing, pecking), then walks W s at v m/s along the circle (radius ≥ 1 m), never
+ *  back. → out [x, y, heading (along the way it walks), speed (v walking, else 0)]. */
+/** How each animal strolls (animalAt): [cycle P s, walking W s of it, pace m/s]: a buffalo grazes 12 s then ambles 4 s;
+ *  a dog pads about; hens peck, then a few steps; ducks paddle on; an egret mostly stands. */
+export const STROLL = { buffalo: [16, 4, 0.5], dog: [8, 3, 0.7], chicken: [5, 1.5, 0.4], duck: [1, 1, 0.3], egret: [14, 2, 0.3] };
+export function animalAt(o, t, P, W, v, out = [0, 0, 0, 0]) {
+  const R = Math.max(1, o.rad), dir = o.w < 0 ? -1 : 1, u = t + o.ph * P, a = o.a + (dir * v * stroll(u, P, W)) / R;
+  out[0] = o.x + Math.cos(a) * R; out[1] = o.y + Math.sin(a) * R; out[2] = a + (dir * Math.PI) / 2;
+  out[3] = strolling(u, P, W) ? v : 0;
   return out;
 }
 
@@ -282,8 +300,11 @@ export const gcKm = (a, b) => haversineKm(a.lon, a.lat, b.lon, b.lat);
 
 // --- building meshes ------------------------------------------------------------------------------------------------
 export const DEFAULT_H = 7; // m: a building with no height from any source (drawn lighter, stated in the legend)
-/** Height in metres of a building row [h_dm, src, x0, y0, …] (src 0 = none → DEFAULT_H). */
-export const heightOf = (row) => (row[0] > 0 ? row[0] / 10 : DEFAULT_H);
+/** Height in metres of a building row [h_dm, src, x0, y0, …] (src 0 = none → DEFAULT_H). A GHSL height (src 3) is the
+ *  mean of its 100 m cell, which says nothing of a footprint under SMALL_M2 (a statue's plinth, a kiosk, a gate pier):
+ *  those keep at most DEFAULT_H (Saigon's Hồ Chí Minh statue and Đức Bà's Virgin were 23 m pillars). */
+export const SMALL_M2 = 30;
+export const heightOf = (row) => (row[0] > 0 ? (row[1] === 3 && row[0] > DEFAULT_H * 10 && row.length > 7 && Math.abs(ringArea(row, 2)) < SMALL_M2 ? DEFAULT_H : row[0] / 10) : DEFAULT_H);
 /** Signed area of a flat ring (positive = counter-clockwise in x-east / y-north). */
 export function ringArea(flat, from = 0) {
   let a = 0;

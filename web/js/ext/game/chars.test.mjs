@@ -41,18 +41,20 @@ for (const [k, f] of Object.entries(man.files)) {
   assert.ok(gz.length <= (k === "faces" ? 450e3 : 200e3), `${f.file} ${gz.length} B over its cap`);
 }
 assert.equal(total, man.total_bytes);
-// the whole set (every character's LOD0 + all hair: what a long visit can pull, never all at once) stays ≤ 1.8 MB
-assert.ok(total <= 1.8e6, `chars meshes ${total} B > 1.8 MB`);
-// textures (procedural, tiered): files as listed; meshes + the "m" tier ≤ ~2 MB, phones' "s" tier ≤ 1.85 MB
+// the whole set (every character's LOD0 + all hair: what a long visit can pull, never all at once) stays ≤ 3.0 MB
+// (was 1.8 MB; owner 2026-11-30 "không cần giới hạn dung lượng" while per-user loading stays lazy: 21 characters for variety, each LOD0 streamed per character on approach; eager and first-entry caps unchanged)
+assert.ok(total <= 3.0e6, `chars meshes ${total} B > 3.0 MB`);
+// textures (procedural, tiered): files as listed; meshes + the "m" tier ≤ 3.2 MB, phones' "s" tier ≤ 3.05 MB (were 2.0 / 1.85)
 const lod = JSON.parse(file(new URL("assets/game/chars/tex/lod.json", WEB)));
 for (const [t, set] of Object.entries(lod.tiers)) {
   let n = 0;
   for (const f of Object.values(set)) { const b = file(new URL(`assets/game/chars/tex/${f.file}`, WEB)); assert.equal(b.length, f.bytes, f.file); assert.equal(b.subarray(8, 12).toString(), "WEBP"); n += b.length; }
   assert.equal(n, lod.bytes[t]);
 }
-assert.ok(total + lod.bytes.m <= 2.0e6 && total + lod.bytes.s <= 1.85e6, `with textures: m ${total + lod.bytes.m}, s ${total + lod.bytes.s}`);
+assert.ok(total + lod.bytes.m <= 3.2e6 && total + lod.bytes.s <= 3.05e6, `with textures: m ${total + lod.bytes.m}, s ${total + lod.bytes.s}`);
 const faceTier = man.files.faces.bytes + lod.bytes.f; // the face tier: "real" only, near figures, loaded on demand
-assert.ok(total + lod.bytes.m + faceTier <= 2.25e6, `m + f ${total + lod.bytes.m + faceTier}`);
+assert.ok(total + lod.bytes.m + faceTier <= 3.6e6, // (was 2.25 MB)
+  `m + f ${total + lod.bytes.m + faceTier}`);
 assert.deepEqual(lod.fabrics.slice(0, 2), ["cotton", "silk"]);
 
 assert.equal(await C.loadChars(), null, "a failed load resolves to null");
@@ -185,7 +187,7 @@ for (const id of C.charIds()) {
   if (q) C.setCharQuality(q);
 }
 
-// gait choice and timeScale (walk 1.4 m/s, run 3.8 m/s at the reference size; each character's scale applied)
+// gait choice and timeScale (walk 1.4 m/s, run 3.8 m/s at the reference size; each character's scale applied; walk below WALK_MAX)
 {
   const S = (id) => man.characters[id].scale, W = man.clips.walk.speed, R = man.clips.run.speed;
   assert.equal(W, 1.4); assert.equal(R, 3.8);
@@ -196,6 +198,16 @@ for (const id of C.charIds()) {
   assert.equal(ge.name, "walk_old"); assert.ok(Math.abs(ge.timeScale - 1) < 1e-9);
   assert.equal(gc.name, "walk_child"); assert.ok(Math.abs(gc.timeScale - 1) < 1e-9, "child: its own walk, speed scaled");
   assert.equal(C.gaitClip("child", 3.0).name, "run_child");
+  // 3D-4 foot contact: the clip's own speed × timeScale is the ground speed (feet planted, no clamp) for a brisk walk
+  // 1.4–3.2 m/s and a run 3.2–5 m/s, every walking figure (the elder keeps its slow walk); the player's 2.5 m/s walks
+  for (const id of C.charIds().filter((x) => x !== "elder")) {
+    for (let v = 1.4; v <= 5.0001; v += 0.1) {
+      const g = C.gaitClip(id, v), vr = v / S(id), want = vr < C.WALK_MAX ? "walk" : "run";
+      assert.equal(g.name, C.clipFor(id, want), `${id} at ${v.toFixed(1)} m/s`);
+      assert.ok(Math.abs(g.timeScale * man.clips[g.name].speed - vr) < 1e-9, `${id} feet slide at ${v.toFixed(1)} m/s (${g.name} ×${g.timeScale})`);
+    }
+  }
+  assert.equal(C.gaitClip("man", 2.5).name, "walk", "the player's default pace is a brisk walk, not a slow jog");
   const sizes = Object.fromEntries(C.charIds().map((id) => [id, S(id)]));
   assert.ok(sizes.child < 0.9 && sizes.man > sizes.woman, `heights ${JSON.stringify(sizes)}`);
 }

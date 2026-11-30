@@ -139,11 +139,6 @@ export async function mount(ctx) {
   function drawTyphoons(T) {
     dSec.innerHTML = `<p class="adv-note">${esc(tr(T.rule || ""))}</p>`;
     const nat = T.national || {};
-    const years = nat.by_year || [];
-    if (years.length) {
-      dSec.insertAdjacentHTML("beforeend", `<h4 class="adv-h4">${esc(tr("Storms near Vietnam per year, {from}–{to}", { from: years[0].year, to: years[years.length - 1].year }))}</h4>`);
-      dSec.appendChild(columnChart(years, (y) => y.storms, (y) => tr(y.storms === 1 ? "{year}: 1 storm" : "{year}: {n} storms", { year: y.year, n: y.storms })));
-    }
     // Provinces.
     const sRows = Object.entries(T.states || {}).map(([a, x]) => ({ key: a, name: stLevel.byKey.get(a)?.name || a, row: stLevel.byKey.get(a), total: x.total, strong: x.strong }));
     dSec.insertAdjacentHTML("beforeend", `<h4 class="adv-h4">${esc(tr("By province"))}</h4>`);
@@ -228,20 +223,4 @@ function metricText(w) {
 }
 const w0curated = (list) => list.every((w) => w.curated);
 
-/** A small SVG column chart (one column per item). */
-function columnChart(items, val, label) {
-  const W = 400, H = 110, m = { l: 4, r: 4, t: 6, b: 18 };
-  const max = Math.max(1, ...items.map(val));
-  const bw = (W - m.l - m.r) / items.length;
-  const div = document.createElement("div");
-  div.className = "adv-hist adv-cols-chart";
-  const first = items[0]?.year, last = items[items.length - 1]?.year;
-  div.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="100%" preserveAspectRatio="none" role="img" aria-label="${esc(tr("Storms per year"))}">
-    ${items.map((it, i) => { const h = (val(it) / max) * (H - m.t - m.b); return `<g class="bin"><rect class="hit" x="${(m.l + i * bw).toFixed(2)}" y="${m.t}" width="${bw.toFixed(2)}" height="${H - m.t - m.b}"/><rect class="bar" x="${(m.l + i * bw + 0.4).toFixed(2)}" y="${(H - m.b - h).toFixed(2)}" width="${Math.max(0.5, bw - 0.8).toFixed(2)}" height="${h.toFixed(2)}" fill="#4f9ad6"/><title>${esc(label(it))}</title></g>`; }).join("")}
-    <line x1="${m.l}" x2="${W - m.r}" y1="${H - m.b + 0.5}" y2="${H - m.b + 0.5}" class="axis"/>
-    <text x="${m.l}" y="${H - 5}" class="tick">${esc(first ?? "")}</text><text x="${W - m.r}" y="${H - 5}" text-anchor="end" class="tick">${esc(last ?? "")}</text>
-    <text x="${m.l + 2}" y="${m.t + 9}" class="tick">${esc(tr("{n} max", { n: max }))}</text>
-  </svg>`;
-  return div;
-}
 

@@ -93,6 +93,20 @@ export function solarOf(y, month, day, table) {
   return new Date((dayNo(r[2]) + day - 1) * DAY).toISOString().slice(0, 10);
 }
 
+/** The lunar-month table lunarOf / ruleOn / crowdLevel / nightTouch read ({lunar year: [[month, leap, first ISO, days]]})
+ *  for lunar years y − 1 and y, computed by core/clock (lunarToSolar(day, month, year, leap) → [d, m, y] | null), so
+ *  the calendar is the app's one clock and never sacred.json's table. */
+export function clockTable(y, lunarToSolar) {
+  const T = {}, at = (r) => Date.UTC(r[2], r[1] - 1, r[0]) / DAY;
+  for (const ly of [y - 1, y]) {
+    const starts = [];
+    for (let m = 1; m <= 12; m++) for (const leap of [0, 1]) { const r = lunarToSolar(1, m, ly, !!leap); if (r) starts.push([m, leap, at(r)]); }
+    starts.sort((a, b) => a[2] - b[2]).push([0, 0, at(lunarToSolar(1, 1, ly + 1))]);
+    T[ly] = starts.slice(0, -1).map((r, i) => [r[0], r[1], new Date(r[2] * DAY).toISOString().slice(0, 10), starts[i + 1][2] - r[2]]);
+  }
+  return T;
+}
+
 const inList = (list, v) => !list?.length || list.includes(v);
 /** Hours window [a, b] (decimal hours, may wrap over midnight); null = all day. */
 export const inHours = (w, h) => !w || (w[0] <= w[1] ? h >= w[0] && h < w[1] : h >= w[0] || h < w[1]);

@@ -91,7 +91,7 @@ STATE_LENSES = [
      "support, proactive government) from the PCI 2025 report, Figure A1.1 p.138 (weight groups in Table 4.2 p.105). "
      "The scores reproduce all 34 of VCCI's published rank groups (cut-offs in Table 4.3 p.107).",
      "Computed by the atlas, not published by VCCI. Not comparable with PCI 2022 or 2024 (63 former provinces, a "
-     "different method and weights); the timeline keeps those years."),
+     "different method and weights)."),
     ("hdi", "living", "Human development", "l-amenities", "🌱", "HDI (0–1)", "float", "linear", "good", NSO, "bachelors", "hdi", "2025",
      "Human Development Index by the 34 provinces, 2025 (NSO, preliminary): health, education and income combined, 0–1.",
      "NSO publishes HDI only for the 34 provinces from 2025; the former provinces' tables keep their 2024 values."),

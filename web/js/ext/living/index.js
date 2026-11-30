@@ -1,12 +1,10 @@
-// Living map (phase D): the world moves with the wind, the clock, the month and the year.
+// Living map (phase D): the world moves with the wind, the clock and the month.
 //   trees     sway in the wind up close (sway.js; illustrative wind)                          motion, capped, idle-stop
 //   homes     kitchen smoke at cooking time, lit windows at night (sway.js; illustrative)    motion (smoke), still lights
 //   seasons   rice paddies by the month's crop stage per region (FAO crop calendar), the Mekong flood season over the
 //             delta's low-lying hexes (illustrative of the season, not a forecast)          static layers, sig = month
 //   sea       fishing-boat lights at night (illustrative positions in the offshore zones)    motion, capped, idle-stop
 //   tết       fireworks over the big cities on Tết eve, Vietnam clock (lunar new-year table) motion, only that night
-//   growth    GHSL built-up hexes by epoch and expressways by opening year, following the timeline year, with a
-//             ▶ 1975→now replay                                                              overlay (cached paths)
 // Everything continuous goes through app.motion register + frameCap and stops when idle, off-screen, hidden or with
 // Effects off; reduced motion / Effects off draws a still, complete state. Time: the Vietnam clock (UTC+7), or the
 // day–night ▶ 24 h play when it runs. Hidden preview: ?living=tet (Tết eve), ?living=m8 (month 8),
@@ -18,8 +16,8 @@ import { vnParts, tetEve, nextTet, tetEveMs } from "./calendar.js";
 import { createSway, SWAY_MIN_RPX } from "./sway.js";
 import { createNight } from "./night.js";
 import { createSeasons, STAGE_COLOR } from "./seasons.js";
-import { createGrowth } from "./growth.js";
 import { nightness } from "../daynight/sun.js";
+import { now as clockNow } from "../../core/clock.js";
 
 const STAGE_NAME = { plant: "Transplanting (flooded fields)", grow: "Green rice", ripe: "Ripening", harvest: "Harvest (gold)", fallow: "Fallow" };
 
@@ -48,17 +46,16 @@ export function install(app) {
       const ms = d ? Date.parse(d) : NaN;
       if (Number.isFinite(ms) && Math.abs(ms - Date.now()) > 120e3) return ms;
     }
-    return dbgMs != null ? dbgMs + (performance.now() - perf0) : Date.now();
+    return clockNow(); // (core/clock's pinned moment when one is set)
   };
 
   // --- state ---------------------------------------------------------------------------------------------------------
-  const on = { trees: true, homes: true, seasons: true, sea: true, tet: true, growth: false };
-  let L = null, loading = null, monthPick = null, replayYear = null, replayCancel = null;
+  const on = { trees: true, homes: true, seasons: true, sea: true, tet: true };
+  let L = null, loading = null, monthPick = null;
   const month = () => monthPick ?? dbgMonth ?? vnParts(now()).m;
   const lensOn = () => !!(app.state.lens || app.shownLens?.());
   const sway = createSway(app, { phone });
   const night = createNight(app, { phone });
-  const growth = createGrowth(app);
   let seasons = null;
   // the six centrally run cities (thành phố trực thuộc trung ương, 2025)
   const BIG = ["Hà Nội", "TP. Hồ Chí Minh", "Hải Phòng", "Đà Nẵng", "Cần Thơ", "Huế"];
@@ -79,19 +76,13 @@ export function install(app) {
       app.requestDraw();
     }));
   }
-  const ensureGrowth = () => Promise.all([app.loadData("living_built"), app.loadData("living_roads")]).then(([b, r]) => {
-    growth.built = b?.cells ? b : null;
-    growth.roads = r?.links ? r : null;
-    renderCard();
-    app.requestDraw();
-  });
 
   const el = document.createElement("div");
   el.className = "panel lv-card";
   el.hidden = true;
   el.setAttribute("aria-label", t("Living map"));
-  // Desktop: in #lens-area's column, above the legend and the year bar (fixed at the bottom right it covered the legend
-  // and, beside an open province panel, the panel or the year bar); phones keep it fixed above the bottom sheet.
+  // Desktop: in #lens-area's column, above the legend (fixed at the bottom right it covered the legend and, beside an
+  // open province panel, the panel); phones keep it fixed above the bottom sheet.
   const phoneMq = matchMedia(PHONE_QUERY);
   const place = () => (phoneMq.matches ? document.body.appendChild(el) : document.getElementById("lens-area")?.insertBefore(el, document.getElementById("legend")));
   phoneMq.addEventListener("change", place);
@@ -192,43 +183,19 @@ export function install(app) {
       night.drawFireworks(ctx, cam, view(cam), still ? null : fwT / 1000);
     },
   });
-  // growth: drawn whenever the map draws; frames only while the ▶ replay runs
-  M.register({
-    id: "living-growth", z: 26, ambient: false,
-    active: () => replayYear != null,
-    draw(ctx, cam) {
-      if (!on.growth || lensOn() && replayYear == null) return;
-      readSky(cam);
-      growth.draw(ctx, cam, shownYear(), sky.roads);
-    },
-  });
-  const shownYear = () => replayYear ?? app.timeline?.year ?? null;
-
-  function replay() {
-    if (replayCancel) { replayCancel(); replayCancel = null; replayYear = null; renderCard(); app.requestDraw(); return; }
-    const end = vnParts(Date.now()).y;
-    replayYear = 1975;
-    replayCancel = M.tween({
-      from: 1975, to: end, ms: 11000, ease: "linear",
-      onUpdate: (y) => { const yy = Math.floor(y); if (yy !== replayYear) { replayYear = yy; renderCard(); } },
-      onDone: () => { replayYear = null; replayCancel = null; renderCard(); app.requestDraw(); },
-    });
-    renderCard();
-  }
 
   // --- toggles -----------------------------------------------------------------------------------------------------------
-  // The card shows once growth is switched on (a story's step too), or seasons by the reader (the Map panel, a preset,
+  // The card shows once seasons is switched on by the reader (the Map panel, a preset,
   // the search box): not for the passive default, nor a link or Back putting it back (app.hash.applying), nor inside a story (its steps, and its close or Back restoring the
   // layers, which run before the mode ends, popped the rice card up over the map and the province sheet). What a story
-  // asks for (its growth steps, its Season-calendar months) is "story": put back when the story ends.
+  // asks for (its Season-calendar months) is "story": put back when the story ends.
   let cardWanted = false;
   const want = () => { cardWanted = app.mode === "story" ? cardWanted || "story" : true; };
   app.on?.("mode", ({ name } = {}) => { if (name !== "story" && cardWanted === "story") { cardWanted = false; renderCard(); } });
   const set = (k, needs) => (v) => {
     on[k] = !!v;
-    if (on[k] && (k === "growth" || (k === "seasons" && app.mode !== "story" && !app.hash?.applying))) want();
+    if (on[k] && k === "seasons" && app.mode !== "story" && !app.hash?.applying) want();
     if (on[k] && needs) needs();
-    if (k === "growth" && !on[k] && replayCancel) replay();
     sway.reset();
     renderCard();
     app.requestDraw();
@@ -246,11 +213,7 @@ export function install(app) {
     "At night (Day–night on), the lights of fishing boats at sea. Illustrative: generic positions in Vietnam's offshore fishing zones, not vessel tracking.", ensure);
   tg("tet", "tet", "🎆", "Tết fireworks",
     "Fireworks over the biggest cities on Tết eve (lunar new year's eve, Vietnam time). Illustrative, not the official display programme.", ensure);
-  tg("growth", "growth", "🏙️", "Cities & expressways by year",
-    "Built-up hexes by the year they first appear (GHSL, satellite epochs 1975–2020) and expressways by their opening year, following the timeline year. ▶ replays 1975 to now.", ensureGrowth);
   if (on.seasons || on.sea || on.tet) setTimeout(ensure, 0);
-  if (on.growth) ensureGrowth();
-  app.on?.("year", () => { renderCard(); app.requestDraw(); });
   app.on?.("lens", () => { sway.reset(); app.requestDraw(); });
   app.on?.("data", ({ name }) => { if (name === "infrastructure") sway.reset(); });
   // the clock moves on: re-read the month and the night every minute (no frames meanwhile)
@@ -265,34 +228,25 @@ export function install(app) {
   // --- the card ----------------------------------------------------------------------------------------------------------
   const monthName = (m) => new Intl.DateTimeFormat(lang === "vi" ? "vi-VN" : "en-GB", { month: "long", timeZone: "UTC" }).format(Date.UTC(2001, m - 1, 15));
   function renderCard() {
-    const showSeason = on.seasons && seasons, showGrowth = on.growth && growth.built;
-    el.hidden = !(cardWanted || dbgMonth != null) || !(showSeason || showGrowth);
+    const showSeason = on.seasons && seasons;
+    el.hidden = !(cardWanted || dbgMonth != null) || !showSeason;
     if (el.hidden) return;
     let h = "";
     if (showSeason) {
       const m = month(), st = seasons.stageOf(m), fl = seasons.floodLevel(m);
       const regs = seasons.regionIds.map((id, k) => `<li><i style="background:${STAGE_COLOR[st[k]]}"></i><b>${esc(t(L.crop_calendar.regions[id].name))}</b> ${esc(t(STAGE_NAME[st[k]]))}</li>`).join("");
-      // one month control (round 16): the Season calendar's ◀ ▶ (ext/explore/seasons.js) set app.living.setMonth
+      // one month control (round 16): 📊 › Where to go when's month (ext/analysis/when.js) sets app.living.setMonth
       h += `<div class="lv-row"><b class="lv-month">${esc(monthName(m))}</b>
-        <span class="lv-dim">${esc(monthPick != null ? t("chosen in the Season calendar") : dbgMonth != null ? t("preview") : t("this month, Vietnam time"))}</span></div>
+        <span class="lv-dim">${esc(monthPick != null ? t("chosen in Where to go when") : dbgMonth != null ? t("preview") : t("this month, Vietnam time"))}</span></div>
         <ul class="lv-stages">${regs}</ul>
         ${fl > 0 ? `<div class="lv-flood"><i></i>${esc(t("Mekong flood season (mùa nước nổi): illustrative, not a forecast"))}</div>` : ""}
         <div class="lv-note">${esc(t("Rice stages from the {src} crop calendar.", { src: L.crop_calendar.short || "FAO" }))}</div>`;
-    }
-    if (showGrowth) {
-      const y = shownYear(), e = growth.epochFor(y), E = growth.built.epochs;
-      const label = e < 0 ? t("before {y}", { y: E[0] }) : String(E[e]);
-      h += `<div class="lv-row lv-grow"><span>${esc(t("Built-up area as of {epoch}", { epoch: label }))}${y != null ? ` · ${esc(t("year {y}", { y }))}` : ""}</span>
-        <button type="button" class="lv-btn lv-play" title="${esc(t("Replay the growth of cities and expressways from 1975 to now"))}">${replayCancel ? esc(t("Stop")) : "▶ 1975→"}</button></div>
-        <div class="lv-ramp">${growth.EPOCH_RAMP.map((c, k) => `<i style="background:${c}" title="${E[k]}"></i>`).join("")}<span>${E[0]}</span><span>${E.at(-1)}</span></div>
-        <div class="lv-note">${esc(t("GHSL built-up surface (JRC, CC BY 4.0), observed epochs only; dashed orange: expressway not yet open that year."))}</div>`;
     }
     el.innerHTML = h;
   }
   el.addEventListener("click", (e) => {
     const b = e.target.closest("button");
     if (!b) return;
-    if (b.classList.contains("lv-play")) return replay();
     renderCard();
     app.requestDraw();
   });
@@ -306,8 +260,10 @@ export function install(app) {
     renderCard();
     app.requestDraw();
   }
+  // the world clock moved: the month's paddies, flood and trees follow
+  app.on?.("clock", () => { sway.setMonth(month()); renderCard(); app.requestDraw(); });
   app.living = {
-    get on() { return { ...on }; }, month, setMonth, now, sky, sway, night, growth,
+    get on() { return { ...on }; }, month, setMonth, now, sky, sway, night,
     get seasons() { return seasons; }, get data() { return L; },
     nextTet: () => (L ? nextTet(now(), L.tet.dates) : null),
     previewTet: () => { if (L) { const nt = nextTet(Date.now(), L.tet.dates); dbgMs = tetEveMs(nt.year, L.tet.dates); app.requestDraw(); } },
@@ -334,10 +290,6 @@ body:has(#lens-picker:not([hidden])) .lv-card { display: none; }
 .lv-flood { display: flex; gap: 6px; align-items: center; margin-top: 3px; }
 .lv-flood i { background: #5f95ad; }
 .lv-note { color: var(--ink-dim); font-size: 10.5px; margin-top: 3px; }
-.lv-grow { justify-content: space-between; margin-top: 6px; }
-.lv-ramp { display: flex; align-items: center; gap: 1px; margin-top: 4px; font-size: 10.5px; color: var(--ink-dim); }
-.lv-ramp i { width: 18px; height: 8px; }
-.lv-ramp span:first-of-type { margin-left: 6px; } .lv-ramp span:last-of-type { margin-left: auto; }
 @media (max-width: 700px), (max-height: 500px) and (max-width: 1000px) { .lv-card { width: 270px; padding: 4px 8px; font-size: 11.5px; } .lv-stages { gap: 0; margin: 2px 0 0; } .lv-card .lv-note { display: none; } .lv-month { font-size: 14px; } }`;
   const s = document.createElement("style");
   s.id = "lv-style";

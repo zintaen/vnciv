@@ -1,7 +1,8 @@
 """Split the people GLB (tools/blender/chars.py builds it whole) into the files the game streams, each <= 200 kB gz:
 
     people-base.glb.gz      skeleton, every clip, props and hats, the LOD2 figures (crowds far off)
-    people-lod1.glb.gz      the LOD1 figures (crowds; the impostor atlas is rendered from them)
+    people-lod1.glb.gz      the LOD1 figures (crowds; the impostor atlas is rendered from them), LOD1_PART characters
+    people-lod1b.glb.gz     ... per part in chars.py's order (b, c, ...: every part is eager, so each stays <= 200 kB)
     people-<id>.glb.gz      one character's LOD0 (near figures, the player), fetched on approach
     people-hair-<body>.glb.gz  that body's hair meshes and hair cards (with any LOD0 of the body)
 
@@ -20,6 +21,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from glbsplit import gz as gzbytes, read_glb, subset  # noqa: E402
 
 OUT = Path(__file__).resolve().parent.parent / "web/assets/game/chars"
+LOD1_PART = 12  # characters per LOD1 part (~13 kB gz each)
 
 
 def parts(raw: bytes) -> dict:
@@ -28,8 +30,11 @@ def parts(raw: bytes) -> dict:
     top = [j["nodes"][i] for i in j["scenes"][0]["nodes"]]
     ex = lambda n: n.get("extras", {})  # noqa: E731
     root = lambda n: n.get("name") == "root"  # noqa: E731
-    out = {"people-base": (lambda n: root(n) or ex(n).get("kind") in ("prop", "lod2"), True),
-           "people-lod1": (lambda n: root(n) or ex(n).get("kind") == "lod1", False)}
+    out = {"people-base": (lambda n: root(n) or ex(n).get("kind") in ("prop", "lod2"), True)}
+    lod1 = [ex(n)["id"] for n in top if ex(n).get("kind") == "lod1"]
+    for k in range(0, len(lod1), LOD1_PART):
+        ids = set(lod1[k:k + LOD1_PART])
+        out["people-lod1" + ("" if k == 0 else chr(ord("a") + k // LOD1_PART))] = (lambda n, ids=ids: root(n) or (ex(n).get("kind") == "lod1" and ex(n).get("id") in ids), False)
     for n in top:
         k, i = ex(n).get("kind"), ex(n).get("id")
         if k == "char":

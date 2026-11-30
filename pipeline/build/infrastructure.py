@@ -70,6 +70,8 @@ NOT_PORT = re.compile(r"^(cang|ben) ca\b|fish|ben (do|pha|thuyen|tau)\b|du kien|
 # Nội Bài lies in Sóc Sơn district, Hà Nội (the old geoBoundaries border put it in Vĩnh Phúc; kept as a guard)
 AIRPORT_PROVINCE = {"HAN": "HN"}
 RULES = {
+    "bridges": "OpenStreetMap bridges and causeways of expressways and trunk roads, 250 m or longer, next to water: their "
+               "ends (map units). A road is drawn over water only along one of these.",
     "roads": "OpenStreetMap roads in Vietnam (fetched in 2026), sampled along their length and snapped to hex-centre links. "
              "Class 0: every way mapped as an expressway (highway=motorway, cao tốc; slip roads left out). Class 1: every way "
              "mapped as a trunk road (highway=trunk: the national roads, quốc lộ), where no expressway already joins the "
@@ -120,6 +122,41 @@ def build_roads(W, ways):
                 if cls == e[0] and ref:
                     e[1][ref] += 1
     return [[a, b, c, refs.most_common(1)[0][0] if refs else None] for (a, b), (c, refs) in sorted(links.items())]
+
+
+BRIDGE_MIN_M = 250  # bridges and causeways of the expressways and national roads at least this long are kept as lines
+
+
+def build_bridges(W, ways):
+    """The long bridges and causeways of the classes drawn (OpenStreetMap bridge=yes / viaduct, embankment / causeway=yes
+    on motorway / trunk ways) next to a water hex: each its two ends (map units), so the map keeps a road over water
+    only where a real bridge or causeway carries it (render/art/improvements.js)."""
+    out = []
+    for w in ways:
+        t = w.get("tags", {})
+        if t.get("highway") not in ("motorway", "trunk") or "geometry" not in w:
+            continue
+        if t.get("bridge") in (None, "no") and t.get("causeway") != "yes" and t.get("embankment") != "yes":
+            continue
+        g = [p for p in w["geometry"] if p]
+        if len(g) < 2:
+            continue
+        m = sum(haversine_m(a["lon"], a["lat"], b["lon"], b["lat"]) for a, b in zip(g, g[1:]))
+        if m < BRIDGE_MIN_M:
+            continue
+        (x0, y0), (x1, y1) = W.proj(g[0]["lon"], g[0]["lat"]), W.proj(g[-1]["lon"], g[-1]["lat"])
+        c = W.grid.cell_at((x0 + x1) / 2, (y0 + y1) / 2)  # only where the map has open water near (sea, lagoons, lakes)
+        if c < 0 or not any(W.water[j] for j in [c, *W.grid.neighbours(c)] if j >= 0):
+            continue
+        out.append([round(x0, 2), round(y0, 2), round(x1, 2), round(y1, 2)])
+    return sorted(out)
+
+
+def haversine_m(lon0, lat0, lon1, lat1):
+    import math
+    p0, p1 = math.radians(lat0), math.radians(lat1)
+    a = math.sin((p1 - p0) / 2) ** 2 + math.cos(p0) * math.cos(p1) * math.sin(math.radians(lon1 - lon0) / 2) ** 2
+    return 2 * 6371000 * math.asin(math.sqrt(a))
 
 
 def build_rail(W, ways):
@@ -256,9 +293,11 @@ def airport_names_vi():
 
 def build():
     W = World()
-    roads = build_roads(W, json.loads((RAW / "osm_roads" / "roads.json").read_text())["elements"])
+    road_ways = json.loads((RAW / "osm_roads" / "roads.json").read_text())["elements"]
+    roads = build_roads(W, road_ways)
+    bridges = build_bridges(W, road_ways)
     rail = build_rail(W, json.loads((RAW / "osm_rail" / "rail.json").read_text())["elements"])
-    print(f"    {len(roads)} road links, {len(rail)} rail links")
+    print(f"    {len(roads)} road links, {len(rail)} rail links, {len(bridges)} long road bridges")
 
     ports = build_ports(W)
 
@@ -290,7 +329,7 @@ def build():
            "vintage": {"roads": "OpenStreetMap (Overpass API)", "rail": "OpenStreetMap (Overpass API)",
                        "ports": "Quyết định 804/QĐ-TTg (2022); positions from OpenStreetMap", "airports": "ACV passengers, latest year per airport ({}–{})".format(min(a['year'] for a in airports if a['year']), max(a['year'] for a in airports if a['year']))},
            "sources": ["osm_roads", "osm_rail", "qd804", "osm_ports", "wikidata", "geonames", "ourairports", "wikipedia_airports"], "rules": RULES,
-           "road_classes": ROAD_CLASSES, "port_classes": PORT_CLASSES, "rail_tiers": RAIL_TIERS, "hubs": HUBS, "roads": roads, "rail": rail,
+           "road_classes": ROAD_CLASSES, "port_classes": PORT_CLASSES, "rail_tiers": RAIL_TIERS, "hubs": HUBS, "roads": roads, "bridges": bridges, "rail": rail,
            "ports": ports, "seaports_unplaced": UNPLACED, "airports": airports}
     write_web("infrastructure.json", doc)
     save_interim("_infrastructure", doc)

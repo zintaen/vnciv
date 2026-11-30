@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { readFileSync, existsSync } from "node:fs";
 import { clock, ramp, fireAgeH, fireStyle, fireCells, FIRE_AGES, lightLevel, nightWeight, lightChange, pmBand, pmAt, haze,
-  worstMonths, quakeR, quakeColor, quakeShown, reefDot, LAYERS } from "./plan.js";
+  worstMonths, quakeR, quakeColor, reefDot, LAYERS } from "./plan.js";
 
 const HEX = /^#[0-9a-f]{6}$/;
 // --- plan.js ---------------------------------------------------------------------------------------------------------
@@ -34,7 +34,6 @@ assert.ok(haze(5) === 0 && haze(55.4) === 1 && haze(20) > 0 && haze(20) < 1);
 assert.deepEqual(worstMonths([1, 5, null, 3, 0, 0, 0, 0, 0, 0, 0, 0]).slice(0, 3), [2, 4, 1]);
 assert.ok(quakeR(4.5) === 3 && quakeR(6.8) > quakeR(5.5));
 assert.match(quakeColor(5), HEX);
-assert.ok(quakeShown(["1935-11-01"], 1935) && !quakeShown(["1935-11-01"], 1934));
 assert.equal(reefDot([109, 12, 0.2, 0.05]).kind, "coral");
 assert.equal(reefDot([109, 12, 0, 1]).kind, "seagrass");
 for (const L of LAYERS) assert.ok(L.id && L.file && L.default === false && L.country && L.time, L.id);

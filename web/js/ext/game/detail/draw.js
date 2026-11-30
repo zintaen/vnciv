@@ -27,7 +27,8 @@ import { free, hashStr } from "../../../core/util.js";
 /** Draw / simulate ranges (map units): tiles within `r` are drawn (dropped past 1.3 × r), sims within `sim`. */
 export const RANGE = { desk: { r: 6, sim: 2.5 }, phone: { r: 3, sim: 1.5 } };
 export const LIFT = 0.35; // m: the street layer over the country terrain (its 100 m triangles under 10 m pieces)
-export const FADE = 0.7, SLICE_MS = 8; // s (stream.js's), ms of main-thread work per idle slot
+export const FADE = 0.7, SLICE_MS = 8;
+const SMALL_R = 1.2; // map units (240 m): benches, bins, hydrants, signs, shop signs … are drawn only this near (phone: half) // s (stream.js's), ms of main-thread work per idle slot
 const ROWS_PER_SLICE = { desk: 250, phone: 80 }; // buildings per geom.js call (a slice)
 
 /**
@@ -132,7 +133,14 @@ export function createDetail(o) {
     add(markings(p.roads, (row) => row.ln || [1, 1], lift), mats.layer.mark); yield "marks";
     // buildings: OSM footprints, then the ML ones the fit kept (heights: OSM, Microsoft, the GHSL cell, else the
     // style's guess), a slice of rows at a time, merged into one mesh
-    const rows = p.buildings.concat(p.ms), parts = [], bopt = { tags: lookTags(p.look), roadD: roadIndex(p.roads), detail: !phone, blocks: false, roofs: p.roofs };
+    let rows = p.buildings.concat(p.ms);
+    const kh = o.kitHouses?.(); // (divworld: the region's houses in rural and peri-urban tiles, the same catalog choice as the country layer's)
+    if (kh) {
+      const hs = kh(rows, o.frame(), gr, p.half);
+      rows = hs.rest;
+      if (hs.mat) { mats.all.push(hs.mat); for (const q of hs.groups) { const im = new InstancedMesh(q.geo, hs.mat, q.list.length); q.list.forEach(([x, y, z, yaw, s], i) => im.setMatrixAt(i, tmpM.compose(tmpP.set(x, z, -y), tmpQ.setFromAxisAngle(UP, yaw), tmpS.setScalar(s)))); im.computeBoundingSphere(); im.castShadow = !phone; g.add(im); } }
+    }
+    const parts = [], bopt = { tags: lookTags(p.look), roadD: roadIndex(p.roads), detail: !phone, blocks: false, roofs: p.roofs };
     const step = phone ? ROWS_PER_SLICE.phone : ROWS_PER_SLICE.desk;
     for (let i = 0; i < rows.length; i += step) {
       const b = geomBuildings(rows.slice(i, i + step), gr, bopt), t = new BufferGeometry(); // (normals here, a slice each)
@@ -146,24 +154,48 @@ export function createDetail(o) {
       const m = new Mesh(bg, mats.fac); m.castShadow = !phone; m.receiveShadow = !phone; g.add(m);
       yield "merge";
     }
-    const inst = (geo0, list, fn) => {
+    const inst = (geo0, list, fn, into = g) => {
       if (!list.length) return;
       const im = new InstancedMesh(geo0, mats.thing, list.length);
       list.forEach((a, i) => { fn(a); im.setMatrixAt(i, tmpM); });
-      im.computeBoundingSphere(); im.castShadow = !phone; g.add(im);
+      im.computeBoundingSphere(); im.castShadow = !phone; into.add(im);
     };
-    // every thing (measured, modelled, illustrative: tiles.js plan things) as its catalog archetype's stand-in shape
-    const by = new Map();
-    for (const t of p.things.pts) { if (!things[t[0]]) continue; (by.get(t[0]) || by.set(t[0], []).get(t[0])).push(t); }
-    const TREE = new Set(["broad", "tall", "round", "palm", "flame", "bloom", "bamboo"]);
+    // every thing (measured, modelled, illustrative: tiles.js plan things) as its catalog archetype: trees through the
+    // region's kit models (countrydraw.js streetTrees: a mapped species' own, else the country layer's rule), the rest
+    // (and a tree whose model is not in yet) as the archetype's stand-in, one InstancedMesh per shape and tile; the small
+    // props in their own group, drawn only within SMALL_R of the camera
+    const TREE = new Set(["broad", "tall", "round", "palm", "flame", "bloom", "bamboo"]), SMALL = new Set(["bench", "bin", "hydrant", "bollard", "sign", "shopfront", "kiosk", "shrine", "stop", "gate", "box_grey"]);
+    const treeAt = ([, x, y]) => tmpM.compose(tmpP.set(x, sf(x, y), -y), tmpQ.setFromAxisAngle(UP, x * 7.1 + y), tmpS.setScalar(0.85 + ((x * 13 + y * 7) % 1 + 1) % 1 * 0.3));
+    let pts = p.things.pts;
+    const kt = o.kitTrees?.();
+    if (kt) {
+      const tr = [], other = [];
+      for (const t of pts) (TREE.has(t[0]) ? tr : other).push(t);
+      const st = kt(tr.map((t) => [t[1], t[2], t[5], t]), o.frame());
+      if (st.mat) { mats.all.push(st.mat); for (const q of st.groups) { const im = new InstancedMesh(q.geo, st.mat, q.list.length); q.list.forEach(([x, y], i) => { treeAt([0, x, y]); im.setMatrixAt(i, tmpM); }); im.computeBoundingSphere(); im.castShadow = !phone; g.add(im); } }
+      pts = other.concat(st.rest.map((r) => r[3]));
+      yield "trees";
+    }
+    const kl = o.kitLife?.(); // (divworld: crops, forest stands, ponds, herds and farmers of the region on the tile's clear spots)
+    if (kl && p.life?.length) {
+      const sl = kl(p.life, o.frame());
+      if (sl.mat) { mats.all.push(sl.mat); for (const q of sl.groups) { const im = new InstancedMesh(q.geo, sl.mat, q.list.length); q.list.forEach(([x, y, yaw, s], i) => im.setMatrixAt(i, tmpM.compose(tmpP.set(x, sf(x, y), -y), tmpQ.setFromAxisAngle(UP, yaw), tmpS.setScalar(s)))); im.computeBoundingSphere(); im.castShadow = !phone; g.add(im); } }
+      yield "life";
+    }
+    p.life = null; // (drawn)
+    const by = new Map(), small = new Group();
+    small.name = "small props"; g.add(small); e.small = small;
+    for (const t of pts) { if (!things[t[0]]) continue; (by.get(t[0]) || by.set(t[0], []).get(t[0])).push(t); }
     for (const [shape, list] of by) {
-      const tree = TREE.has(shape), wall = shape === "shopfront" || shape === "shrine" || shape === "kiosk";
-      inst(things[shape], list, ([, x, y, yaw]) => tmpM.compose(tmpP.set(x, wall ? lift(x, y) : sf(x, y), -y), tmpQ.setFromAxisAngle(UP, yaw), tmpS.setScalar(tree ? 0.85 + ((x * 13 + y * 7) % 1 + 1) % 1 * 0.3 : 1)));
+      const wall = shape === "shopfront" || shape === "shrine" || shape === "kiosk";
+      inst(things[shape], list, TREE.has(shape) ? treeAt : ([, x, y, yaw]) => tmpM.compose(tmpP.set(x, wall ? lift(x, y) : sf(x, y), -y), tmpQ.setFromAxisAngle(UP, yaw), tmpS.setScalar(1)), SMALL.has(shape) ? small : g);
       yield "things";
     }
     // lines: power wires (three conductors, a sag between vertices), walls, fences, hedges (OSM barriers)
     const wv = [], wc = [], qb = { position: [], color: [], index: [] };
+    let nl = 0;
     for (const [shape, h, xy] of p.things.lines) {
+      if (++nl % 250 === 0) yield "lines"; // (a slice of lines at a time: a walled town has thousands)
       if (shape === "wire") {
         for (let i = 0; i + 3 < xy.length; i += 2) {
           const ax = xy[i], ay = xy[i + 1], bx = xy[i + 2], by2 = xy[i + 3], L = Math.hypot(bx - ax, by2 - ay), n = Math.max(2, Math.min(8, Math.round(L / 12)));
@@ -293,6 +325,10 @@ export function createDetail(o) {
       if (e.died != null && tn - e.died > FADE) { drop(e); tiles.delete(e.key); }
     }
     if (moved) rects();
+    for (const e of tiles.values()) if (e.small) { // the small props only near the camera (SMALL_R map units of the tile)
+      const sd = (2 * e.H) / M_, d = Math.hypot(Math.max(e.x * sd - mx, 0, mx - (e.x + 1) * sd), Math.max(e.y * sd - my, 0, my - (e.y + 1) * sd));
+      e.small.visible = d < (phone ? SMALL_R / 2 : SMALL_R);
+    }
     if (how === "walk" && !busy && (!last || Math.hypot(mx - last[0], my - last[1]) > 1)) { last = [mx, my]; select(mx, my); }
     const wl = o.look?.()?.[MAT.SHOP]?.emissiveIntensity; // the scene's night lights
     if (wl != null) for (const e of tiles.values()) if (e.mats) for (const k2 of [MAT.SHOP, MAT.PLAIN, MAT.HOUSE, MAT.APT, MAT.GLASS]) e.mats.fac[k2].emissiveIntensity = wl;

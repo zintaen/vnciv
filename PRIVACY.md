@@ -42,8 +42,9 @@ Guests can play without an account; then nothing about them is stored on the ser
 - reset codes: an HMAC of the code, valid 10 minutes;
 - rate limits: counters keyed by an HMAC of the IP or email (never the raw value), purged daily once their window has passed.
 
-**Never stored on the server:** age, gender, generation, former home province or anything else picked in the
-character dialog: those stay in your browser. Sign-up asks for consent (Decree 13/2023/NĐ-CP).
+**Never stored on the server:** age, gender, former home province or anything else picked in the character
+dialog: those stay in your browser. (The optional "generation" field went with the generation journey on 30 November
+2026; a value saved before is deleted from your browser the next time the role-play opens.) Sign-up asks for consent (Decree 13/2023/NĐ-CP).
 
 **Progress and leaderboard** (`worker/progress.js`, `worker/migrations/0002_progress.sql`): for signed-in players, the
 scene last arrived in and its time, and one row per scored item per week with the home province at that moment. Rows
@@ -59,7 +60,25 @@ leave. The public count (`/api/presence/count`) is numbers per room and per home
 exists; nothing is stored.
 
 **Journal, photos and stamps** (`web/js/ext/game/journal.js`): kept in this browser only; nothing is uploaded unless
-you share a card yourself.
+you share a card yourself. A photo keeps where in the scene and when it was taken and the live weather there then
+(for the notebook's postcards).
+
+## 📔 Sổ tay của tôi (My notebook)
+
+`web/js/ext/notebook/` (⋯ › Sổ tay của tôi in the atlas, 📔 in the role-play). Everything in it stays on this device:
+
+- **localStorage `vnciv-notebook`**: the places you add (kind, years, the commune's old and 2025 codes and name, an
+  optional address you type, its map position), the dishes you tick, your postcard notes, the planner's last choice
+  and the "show my places" switch.
+- **IndexedDB `vnciv-notebook`**: your own photos. The position and time are read from the file's EXIF in the browser;
+  the notebook keeps a smaller re-encoded copy without the file's metadata. Nothing is uploaded; the role-play shows
+  the photos taken inside a scene as framed pictures there, on this device only (other players never see them).
+- **Postcard links** (`#pc=…`) carry only what you put on the card: the place name, its map position, the time, the
+  weather then and your note (no photo, no name, no account). Whoever opens one sees a read-only card; nothing is
+  written to their device's notebook or game.
+- **Export** downloads one JSON file of the notebook, the role-play journal and your photos; **Import** merges such a
+  file back (every field is checked). **Delete all** removes the notebook, your photos and the role-play journal from
+  this browser; the character and passport stamps (the game save) stay, see Account below.
 
 **"Hỏi thêm" AI guide** (`worker/ask.js`): switched off; it answers "not enabled" and receives no free text.
 

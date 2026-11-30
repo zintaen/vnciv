@@ -1,4 +1,4 @@
-"""Checks on the environment stream's files: lenses (ranges, coverage), forest_loss.json, sealevel.json, sizes."""
+"""Checks on the environment stream's files: lenses (ranges, coverage), sealevel.json, sizes."""
 import gzip
 import json
 import unittest
@@ -12,7 +12,7 @@ def load(name):
     return json.loads(p.read_text()) if p.exists() else None
 
 
-@unittest.skipUnless((DATA / "sealevel.json").exists() and (DATA / "forest_loss.json").exists(), "env not built")
+@unittest.skipUnless((DATA / "sealevel.json").exists(), "env not built")
 class TestEnv(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -20,7 +20,7 @@ class TestEnv(unittest.TestCase):
         cls.n = cls.world["grid"]["cols"] * cls.world["grid"]["rows"]
         cls.land = [i for i, o in enumerate(cls.world["owner"]) if o >= 0]
         cls.lenses = {l["id"]: l for l in load("lenses")["lenses"]}
-        cls.forest, cls.sea = load("forest_loss"), load("sealevel")
+        cls.sea = load("sealevel")
 
     def test_lenses(self):
         ranges = {"rainfall": (500, 6000, 0.97), "temperature": (0, 32, 0.97), "hot_month": (10, 42, 0.97),
@@ -42,22 +42,6 @@ class TestEnv(unittest.TestCase):
         c = self.lenses["cold_month"]["values"]
         self.assertTrue(all(c[i] <= t[i] <= r[i] for i in self.land if None not in (c[i], t[i], r[i])))
 
-    def test_forest_loss(self):
-        f = self.forest
-        k = len(f["cells"])
-        self.assertEqual(f["years"], list(range(2001, 2026)))
-        self.assertEqual(len(f["loss_ha"]), 25)
-        self.assertTrue(all(len(y) == k for y in f["loss_ha"]))
-        land = set(self.land)
-        self.assertTrue(all(c in land for c in f["cells"]))
-        for j in range(k):
-            tot = sum(y[j] for y in f["loss_ha"])
-            self.assertLessEqual(tot, f["forest2000_ha"][j] + 1)
-            self.assertEqual(f["peak_year"][j] is None, tot == 0)
-        self.assertEqual(len(f["provinces"]), 34)
-        nat = f["national"]
-        self.assertLessEqual(abs(sum(p["forest2000_ha"] for p in f["provinces"]) - nat["forest2000_ha"]), 34)  # rounding
-        self.assertTrue(0 < sum(nat["loss_ha"]) < nat["forest2000_ha"])
 
     def test_sealevel(self):
         s = self.sea
@@ -74,7 +58,7 @@ class TestEnv(unittest.TestCase):
         self.assertIn("not a forecast", s["note"])
 
     def test_sizes(self):
-        for name in ("forest_loss", "sealevel"):
+        for name in ("sealevel",):
             gz = len(gzip.compress((DATA / f"{name}.json").read_bytes()))
             self.assertLess(gz, 1_500_000, name)
 

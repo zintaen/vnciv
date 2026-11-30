@@ -21,6 +21,7 @@ import { clock, inSeason, flywayPhase, visitPhase, inHours, smoothPath, measure,
 import { wildReady, drawWild } from "./sprites.js";
 import { createCard, nameOf, GROUP_ICON } from "./card.js";
 import { glowSprite } from "../flows/pulse.js";
+import { stroll, strolling } from "../../core/util.js";
 
 const TAU = Math.PI * 2;
 const FRAME = 2.3; // a sprite's framing is ~2.3× the animal: icon size = the animal
@@ -114,10 +115,12 @@ export function install(app) {
     const sp = it.s, [kind, v] = sp.sprite, ph = it.ph * TAU + j * 2.4, tt = still ? 0 : tm;
     let dx = 1, dy = 0, fx = x, fy = y, time = still ? NaN : tt + j, frame = -1, k = kind;
     switch (sp.act) {
-      case "walk": { // pacing back and forth
-        const p = Math.sin(tt * 0.18 + ph); dx = Math.cos(tt * 0.18 + ph) >= 0 ? 1 : -1; dy = 0.25 * Math.sin(ph);
-        fx = x + p * S * 0.55; fy = y + Math.sin(ph) * S * 0.2;
-        if (still) time = NaN;
+      case "walk": { // a few steps, a stop to graze or look round, a few steps on (core/util.js stroll): back and forth,
+        // facing the way it goes, its walk frames only while it walks (at one pace, so they keep step with the ground)
+        const tw = tt + ph * 4, s = stroll(tw, 10, 4) * 0.1 * S, Lw = 1.1 * S, u = (((s / Lw) % 2) + 2) % 2;
+        dx = u < 1 ? 1 : -1; dy = 0;
+        fx = x + ((u < 1 ? u : 2 - u) - 0.5) * Lw; fy = y + Math.sin(ph) * S * 0.2;
+        time = still || !strolling(tw, 10, 4) ? NaN : tt + j;
         break;
       }
       case "fly": case "flock": { // circling over the place

@@ -31,6 +31,9 @@ export function install(app) {
       });
       groups = smallGroups();
       isl = isl.filter((it) => it.cell < 0 || w.water[it.cell] || groups.of.has(it.cell));
+      const m = new Uint8Array(grid.size); // the groups' hexes and their neighbours: land there is the real outlines
+      for (const c of groups.of.keys()) { m[c] = 1; for (let d = 0; d < 6; d++) { const j = grid.neighbour(c, d); if (j >= 0) m[j] = 1; } }
+      w.isletCells = m;
       app.requestDraw?.();
     }).catch(() => { loading = null; });
   }
@@ -75,6 +78,26 @@ export function install(app) {
     return false;
   };
   app.islands2d = { covers, get count() { return isl?.length ?? 0; } };
+  // the land mask over these groups (render/art/water.js landAt): inside a real outline, else sea; null off the groups
+  const inside = (it, x, y) => {
+    const b = it.box, xs = it.xs, ys = it.ys;
+    if (x < b[0] || x > b[2] || y < b[1] || y > b[3]) return false;
+    let c = false;
+    for (let k = 0, j = xs.length - 1; k < xs.length; j = k++) {
+      if ((ys[k] > y) !== (ys[j] > y) && x < ((xs[j] - xs[k]) * (y - ys[k])) / (ys[j] - ys[k]) + xs[k]) c = !c;
+    }
+    return c;
+  };
+  let byCell = null; // cell → islets whose middle is in it
+  w.isletAt = (x, y) => {
+    if (!byCell) { byCell = new Map(); for (const it of isl) (byCell.get(it.cell) || byCell.set(it.cell, []).get(it.cell)).push(it); }
+    const c = grid.cellAt(x, y);
+    for (let d = -1; d < 6; d++) {
+      const j = d < 0 ? c : grid.neighbour(c, d);
+      for (const it of byCell.get(j) || []) if (inside(it, x, y)) return true;
+    }
+    return false;
+  };
   const inView = (b, vp, pad) => b[2] > vp.x0 - pad && b[0] < vp.x1 + pad && b[3] > vp.y0 - pad && b[1] < vp.y1 + pad;
   const css = (c) => `rgb(${c[0] | 0},${c[1] | 0},${c[2] | 0})`;
 

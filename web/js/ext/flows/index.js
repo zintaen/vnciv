@@ -1,7 +1,7 @@
 // Flows: the country at work, at every zoom, without hover.
 //   roads    moving lights along every expressway and national road (infrastructure.json, OpenStreetMap), spaced by
 //            the population density along the road (night_lights.json, from WorldPop) and an illustrative daily
-//            rhythm (busier at the 7:00 and 17:30 rush hours); expressways follow the timeline year (living_roads.json)
+//            rhythm (busier at the 7:00 and 17:30 rush hours)
 //   water    an illustrative coastal shipping lane between the main seaports, barges on the lowland rivers, and
 //            fishing fleets from the OpenStreetMap fishing harbours: out as the real sun sets at the harbour, squid
 //            lamps through the night, home at dawn
@@ -18,13 +18,15 @@
 import { t } from "../../i18n.js";
 import { esc } from "../../format.js";
 import { chainRoads, polyline, atLen, P, hash2, ramp } from "../street/geom.js";
+import { roadGround } from "../../render/art/improvements.js";
 import { sunState, elevationAt, mapToLonLat } from "../daynight/sun.js";
 import { vnHour, rhythm, tierOf, chaikin, laneRoom, coastalShips, shipAt, bargeAt, fishPath, fishAt } from "./model.js";
 import { FAR, farAmount, glowSprite, phase, rings } from "./pulse.js";
 import { atlasReady, drawSprite } from "../street/atlas.js";
+import { freshDoc, weatherAt as wxAt, freshWeather, WINDY_KMH } from "../../core/clock.js";
 
 const MAX = 400; // hoverable sprites remembered per frame
-const ROAD_FADE_RPX = [16, 30]; // national-road lights fade (street life's motorbikes take over) between these hex radii
+const ROAD_FADE_RPX = [18, 30]; // the road lights fade out (street life's vehicles take over) between these hex radii
 const SPRITE_RPX = 8; // from here the craft are the rendered sprites (street/atlas.js) once loaded
 // their atlas kinds, in the order of SHIP_KINDS, BARGE_KINDS, BOAT_KINDS
 const SPR_SHIP = ["container_ship", "tanker", "bulk"], SPR_BARGE = ["barge", "sandbarge", "ghe"], SPR_BOAT = ["trawler", "ghe", "motorboat"];
@@ -154,11 +156,18 @@ export function install(app) {
   const remember = (x, y, r, o) => { if (nHit < MAX) { hx[nHit] = x; hy[nHit] = y; hr[nHit] = r; who[nHit] = o; nHit++; } };
 
   // --- roads ---------------------------------------------------------------------------------------------------------
-  let infraRoads = null, nlVals = null, yearOf = null, roadYear = undefined;
-  function buildRoads(year) {
-    roadYear = year;
-    const links = year == null || !yearOf ? infraRoads
-      : infraRoads.filter((l) => { if (l[2] !== 0) return true; const y = yearOf.get(l[0] * 1e6 + l[1]); return y == null || y <= year; });
+  let infraRoads = null, nlVals = null, ground = null;
+  // a chain into path p, lifted off where the road layer cuts its line (improvements.js roadGround: open water off a bridge)
+  function trace(p, pl) {
+    let pen = false;
+    for (let i = 0; i < pl.n; i++) {
+      const x = pl.xy[2 * i], y = pl.xy[2 * i + 1];
+      if (!ground(x, y)) { pen = false; continue; }
+      if (pen) p.lineTo(x, y); else { p.moveTo(x, y); pen = true; }
+    }
+  }
+  function buildRoads() {
+    const links = infraRoads;
     const chains = [];
     for (const cls of [0, 1]) {
       for (const pl of chainRoads(grid, links, cls)) {
@@ -169,8 +178,7 @@ export function install(app) {
           if (v != null) { sum += v; k++; }
         }
         const p = new Path2D();
-        p.moveTo(pl.xy[0], pl.xy[1]);
-        for (let i = 1; i < pl.n; i++) p.lineTo(pl.xy[2 * i], pl.xy[2 * i + 1]);
+        trace(p, pl);
         chains.push({ cls, tier: tierOf(k ? sum / k : 0), path: p, x0: pl.x0, y0: pl.y0, x1: pl.x1, y1: pl.y1 });
       }
     }
@@ -179,8 +187,7 @@ export function install(app) {
     for (const c of chains) if (c.cls === 0) corridor.addPath(c.path);
     for (const pl of chainRoads(grid, links.filter((l) => l[3] === "QL.1"), 1)) {
       if (pl.n < 2) continue;
-      corridor.moveTo(pl.xy[0], pl.xy[1]);
-      for (let i = 1; i < pl.n; i++) corridor.lineTo(pl.xy[2 * i], pl.xy[2 * i + 1]);
+      trace(corridor, pl);
     }
     // buckets (class × tier): one combined path each for the wide views, the chain list for culling up close
     const buckets = [];
@@ -194,16 +201,13 @@ export function install(app) {
     return { buckets, corridor, count: chains.length };
   }
 
-  function build(flows, infra, nl, lr) {
+  function build(flows, infra, nl) {
     infraRoads = infra?.roads || [];
+    ground = roadGround(app.w, infra?.bridges);
     nlVals = nl?.values || null;
-    if (lr?.links) {
-      yearOf = new Map();
-      for (const [a, b, y] of lr.links) if (y != null) { yearOf.set(a * 1e6 + b, y); yearOf.set(b * 1e6 + a, y); }
-    }
     makeSprites();
     kinds();
-    const m = { roads: buildRoads(app.timeline?.year ?? null) };
+    const m = { roads: buildRoads() };
     const wt = app.w.water, sea = (x, y) => { const c = grid.cellAt(x, y); return c >= 0 && (wt[c] === 1 || wt[c] === 2); };
     // coastal ships: spread along the lane, half each way
     const lane = flows.coastal?.pts?.length > 1 ? polyline(chaikin(flows.coastal.pts.flat(), 2)) : null;
@@ -250,9 +254,9 @@ export function install(app) {
   function ensure() {
     if (model || loading) return;
     loading = true;
-    Promise.all(["flows", "infrastructure", "night_lights", "living_roads"].map((n) => app.loadData(n).catch(() => null)))
-      .then(([f, i, nl, lr]) => {
-        if (f && i) build(f, i, nl, lr);
+    Promise.all(["flows", "infrastructure", "night_lights"].map((n) => app.loadData(n).catch(() => null)))
+      .then(([f, i, nl]) => {
+        if (f && i) build(f, i, nl);
         else { console.warn("flows: flows.json or infrastructure.json missing"); loading = false; }
       });
   }
@@ -268,9 +272,14 @@ export function install(app) {
     night = app.daynight?.on ? 1 - app.daynight.daylight(cam.x, cam.y) : 0;
     if (model) {
       const st = sunState(ms), st2 = sunState(ms + 6e5);
+      const doc = freshDoc(app.atmos?.doc, ms);
       for (const h of model.harbours) {
         h.elev = elevationAt(h.lat, h.lon, st);
         h.rising = elevationAt(h.lat, h.lon, st2) > h.elev;
+        // strong wind at the harbour (GFS, ≥ WINDY_KMH; stale = calm): the small boats stay in, easing home over ~30 s
+        const windy = (freshWeather(wxAt(doc, h.lon, h.lat, ms))?.ws ?? 0) >= WINDY_KMH;
+        h.stay = Math.max(0, Math.min(1, (h.stay || 0) + (windy ? 0.034 : -0.034)));
+        if (h.stay > 0) { h.elev += (30 - h.elev) * h.stay; h.rising = h.rising && h.stay < 0.5; }
       }
     }
   }
@@ -282,14 +291,13 @@ export function install(app) {
   let nL = 0;
   let still = null, lastKey = ""; // the faint roads' screen-sized copy {cv, key} (drawRoads)
   function drawRoads(ctx, cam, f, Rpx) {
-    const yr = app.timeline?.year ?? null;
-    if (yr !== roadYear && infraRoads) model.roads = buildRoads(yr);
     const s = cam.scale, dpr = f.dpr, v = cam.view();
     ctx.setTransform(dpr * s, 0, 0, dpr * s, dpr * (cam.w / 2 - cam.x * s), dpr * (cam.h / 2 - cam.y * s));
     ctx.lineCap = "round";
     const z = Math.min(2.4, Math.max(1, Math.sqrt(Rpx / 2.5)));
     const cull = Rpx >= 8, pad = 20 / s;
-    const natFade = Rpx <= ROAD_FADE_RPX[0] ? 1 : Math.max(0.3, 1 - (Rpx - ROAD_FADE_RPX[0]) / (ROAD_FADE_RPX[1] - ROAD_FADE_RPX[0]));
+    // the lights give way to street life's vehicles (ext/street: from hex radius 20 on both road classes) up close
+    const lightFade = 1 - ramp(Rpx, ROAD_FADE_RPX[0], ROAD_FADE_RPX[1]);
     const slow = f.lowPower ? 2 : 1;
     const stroke = (b, c = ctx) => {
       if (!cull) return c.stroke(b.all);
@@ -322,7 +330,7 @@ export function install(app) {
     // The faint roads (and by day the band) stand still: stroking them every frame cost ~16 ms on a 4x-throttled phone
     // at dpr 3 (round 22). Once the camera has rested a frame they are drawn once into a screen-sized copy and blitted
     // 1:1 (~3 ms). By night the band adds light: a copy blitted with "lighter" cost more (~7 ms) than its stroke.
-    const key = `${cam.x},${cam.y},${s},${nt},${far},${yr},${ctx.canvas.width},${ctx.canvas.height}`;
+    const key = `${cam.x},${cam.y},${s},${nt},${far},${ctx.canvas.width},${ctx.canvas.height}`;
     const rest = key === lastKey && f.moving === false;
     lastKey = key;
     if (Rpx >= 18) still = null; // (nothing faint up close: free the copy)
@@ -365,12 +373,12 @@ export function install(app) {
       ctx.setLineDash([]);
       ctx.globalCompositeOperation = "source-over";
     }
-    // colours: light specks over the terrain by day, coloured cars on the drawn road up close, head- and tail lights at night
-    const cars = !nt && Rpx >= 10;
-    const fc = nt ? "#fff3c0" : cars ? "#2f5f9a" : "#ffffff", bc = nt ? "#ff5a3c" : cars ? "#b8433a" : "#ffb83d";
+    // light specks by day (not cars: the vehicles are street life's, of every kind, up close), head- and tail lights at night
+    if (lightFade <= 0) { ctx.setLineDash([]); return; }
+    const fc = nt ? "#fff3c0" : "#ffffff", bc = nt ? "#ff5a3c" : "#ffb83d";
     if (nt) ctx.globalCompositeOperation = "lighter";
     for (const b of model.roads.buckets) {
-      const exp = b.cls === 0, a = exp ? 1 : natFade;
+      const exp = b.cls === 0, a = lightFade;
       const dash = (exp ? 3.6 : 2.6) * Math.min(z, 1.6), gap = Math.min(90, ((b.tier === 2 ? 9 : b.tier === 1 ? 16 : 30) * (exp ? 1 : 1.5) * z * slow) / rush);
       const per = (dash + gap) / s;
       ctx.setLineDash([dash / s, gap / s]);
@@ -657,7 +665,7 @@ export function install(app) {
     get: () => on[id], set: (v) => { on[id] = !!v; app.requestDraw(); },
   });
   tg("roads", "🚗", "Road traffic",
-    "Moving lights on every expressway and national road (OpenStreetMap), closer together where more people live along the road (WorldPop population density) and at the 7:00 and 17:30 rush hours. Illustrative movement, not traffic counts. Expressways follow the timeline year. Off with Effects off or reduced motion.");
+    "Moving lights on every expressway and national road (OpenStreetMap), closer together where more people live along the road (WorldPop population density) and at the 7:00 and 17:30 rush hours. Illustrative movement, not traffic counts. Off with Effects off or reduced motion.");
   tg("water", "⛴️", "Boats and fishing fleets",
     "Ships on an illustrative coastal lane between the main seaports, barges on the lowland rivers, and fishing boats from the fishing harbours mapped in OpenStreetMap: they leave as the real sun sets at the harbour, fish with squid lamps through the night and come home at dawn. Illustrative: not vessel tracking. Off with Effects off or reduced motion.");
   tg("ports", "🏗️", "Port cranes and metro",

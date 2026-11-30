@@ -13,10 +13,10 @@ import * as L from "./logic.js";
 import * as net from "./net.js";
 import * as K from "./cities.js";
 import { EMBED } from "../../app/embed.js";
-import { WALK, RUN, createLive } from "./live.js";
+import { createLive, lookChar, paceOf } from "./live.js";
 import { touchInput, toYaw, KINDS as VKINDS } from "./drive/vehicle.js";
 import { loadRoads } from "../../core/roads.js";
-import { worldAt, loadClockDocs, vnHour, rainLevel, freshWeather, STAGE_COLOR } from "../../core/clock.js";
+import { worldAt, loadClockDocs, vnHour, rainLevel, freshWeather, STAGE_COLOR, vnParts, now as clockNow } from "../../core/clock.js";
 import { travel } from "./mode/travel.js";
 import { injectCss } from "./mode/css.js";
 /** A turn of the event loop in idle time (≤ 250 ms away): between a phone's build stages V8 gets to collect the last
@@ -27,13 +27,12 @@ const EMOTES = ["👋", "😀", "❤️", "👍", "🎉", "😮", "🙏", "📸"
 const GREETS = ["Hello!", "Nice to meet you!", "Where are you from?", "Beautiful, isn't it?", "Shall we walk together?", "Thank you!", "See you later!", "Have fun!"];
 const KIND = { attraction: "Tourist attraction", museum: "Museum", monument: "Monument", memorial: "Memorial", place_of_worship: "Place of worship", landmark: "Landmark", university: "University" };
 const RULE = { world_heritage: "World Heritage site", national_park: "National park", research_university: "National or regional university", landmark: "Landmark", special_national_relic: "Special national relic" };
-const GENS = [1950, 1960, 1970, 1980, 1990, 2000, 2010];
-const FRAME_MS = 1000 / 30; // (G5d: WALK 1.4 / RUN 3.8 m/s, live.js: the gait clips' speeds, feet planted)
+const FRAME_MS = 1000 / 30; // (live.js WALK 2.5 / RUN 5 m/s; the gait follows the speed, feet planted)
 const M_UNIT = 200; // metres per atlas map unit
 // the motorbike ban on expressways: Law 36/2024/QH15 on road traffic order and safety, Article 25(3) (in force 2025-01-01)
 const wrapA = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const GFX = "vnciv-game-gfx"; // this browser's graphics choice: "auto" (the default), "real" or "clean" (look/tier.js readPref; old "fx"/"plain" map onto it)
-const soundSaved = () => { try { return localStorage.getItem("vnciv-game-sound") === "on"; } catch { return false; } };
+const volSaved = () => { try { return Math.min(1, Math.max(0, +(localStorage.getItem("vnciv-game-volume") ?? 0.6))); } catch { return 0.6; } };
 const gfxGet = () => { try { return localStorage.getItem(GFX) || "auto"; } catch { return "auto"; } };
 const store = () => { try { return localStorage; } catch { return null; } };
 /** Whether the kit is built from its LOD1 models (assets.js setLite; phones then never download a pack's LOD0): the ⚙️
@@ -65,6 +64,8 @@ class Session {
   constructor(app, opts) {
     this.app = app; this.opts = opts; this.t0 = performance.now(); this.firstMs = null;
     this.save = L.loadSave(globalThis.localStorage);
+    // the removed generation journey (2026-11-30): its "generation" field and its own key go, once (age-like data no longer used)
+    try { if (this.save.char && "gen" in this.save.char) { delete this.save.char.gen; L.saveSave(globalThis.localStorage, this.save); } globalThis.localStorage?.removeItem("vnciv-game-journey"); } catch { /* storage blocked */ }
     this.keys = new Set(); this.input = [0, 0]; this.stickIn = [0, 0];
     this.yaw = 0; this.pitch = 0.34; this.dist = 16; // a diorama view over the player's shoulder, above the shop signs; wheel or pinch to come closer
     this.px = 0; this.py = 0; this.ph = 0;
@@ -91,11 +92,11 @@ class Session {
         <div class="gm-actions">
           <button type="button" class="gm-btn" data-act="passport" data-opens="game-passport" title="${esc(t("Passport (P)"))}">🛂 <span>${esc(t("Passport"))}</span></button>
           <button type="button" class="gm-btn" data-act="travel" data-opens="game-travel" title="${esc(t("Travel to another city (T)"))}">🚆 <span>${esc(t("Travel"))}</span></button>
-          <button type="button" class="gm-btn" data-act="journal" data-opens="game-journal" title="${esc(t("Travel journal (J)"))}">📔 <span>${esc(t("Journal"))}</span></button>
+          <button type="button" class="gm-btn" data-act="journal" data-opens="notebook" title="${esc(t("My notebook (J)"))}">📔 <span>${esc(t("Notebook"))}</span></button>
           <button type="button" class="gm-btn" data-act="photo" title="${esc(t("Take a photo (C)"))}" aria-label="${esc(t("Take a photo"))}">📸</button>
           <button type="button" class="gm-btn" data-act="char" data-opens="game-char" title="${esc(t("Your character"))}">🧑 <span>${esc(t("Character"))}</span></button>
           <button type="button" class="gm-btn" data-act="account" data-opens="game-account" title="${esc(t("Account (optional)"))}">🔑 <span>${esc(t("Account"))}</span></button>
-          <button type="button" class="gm-btn" data-act="sound" title="${esc(t("Ambient sound (off by default)"))}" aria-label="${esc(t("Ambient sound"))}" aria-pressed="false">🔇</button>
+          <button type="button" class="gm-btn" data-act="sound" data-sound-switch title="${esc(t("Ambient sound (off by default)"))}" aria-label="${esc(t("Ambient sound"))}" aria-pressed="false">🔇</button>
           <button type="button" class="gm-btn" data-act="settings" data-opens="game-settings" title="${esc(t("Settings: graphics"))}" aria-label="${esc(t("Settings"))}">⚙️</button>
         </div>
       </div>
@@ -130,15 +131,16 @@ class Session {
     this.bind();
     // --- G3 hook: quests, achievements, province teams, shared events, share cards (./play.js) ---
     import("./play.js").then((m) => { if (S === this) this.play = m.attach(this); }).catch((err) => console.warn("game: play.js", err));
-    // --- G4b hook: co-op parties + mini map (./party.js), "Hành trình thế hệ" (./journey.js); "Hỏi thêm" in use() ---
+    // --- G4b hook: co-op parties + mini map (./party.js); "Hỏi thêm" in use() ---
     import("./party.js").then((m) => { if (S === this) this.party = m.attach(this); }).catch((err) => console.warn("game: party.js", err));
-    import("./journey.js").then((m) => { if (S === this) this.journey = m.attach(this); }).catch((err) => console.warn("game: journey.js", err));
     // --- G5d: locals, traffic and vehicles (./live.js), culture topics (G5e), the travel journal (./journal.js) ---
     this.live = createLive(this);
-    if (soundSaved()) this.loadSound(); // (it was on last time: it still waits for a first gesture before any sound)
+    this.loadSound(); // (16 kB, so the speaker's click finds it ready and starts audio inside that click: iOS; a saved "on" still waits for a press)
     this.live.init(this.lookCode()); // (enter() swaps in the rigged figure once it has loaded; the player's own LOD0 first)
     import("./npc/culture-topics.js").then((m) => { if (S === this) this.uninstallCulture = m.installCultureTopics(m.loadCulture()); }).catch((err) => console.warn("game: culture", err));
     import("./journal.js").then((m) => { if (S !== this) return; this.journal = m.attach(this); const st = document.createElement("style"); st.textContent = m.CSS; this.el.appendChild(st); }).catch((err) => console.warn("game: journal.js", err));
+    // --- playlife hook: interiors, seasonal activities, locals remember you (./life/index.js; prompts only, no menu) ---
+    import("./life/index.js").then((m) => { if (S === this) this.life = m.attach(this); }).catch((err) => console.warn("game: life", err));
     this.app.motion?.pause?.(true, "game");
     this.esc = this.app.ui?.esc?.register?.({ id: "game", isOpen: () => !!S, close: () => this.back(), el });
     this.esc?.opened?.();
@@ -209,6 +211,7 @@ class Session {
   entry(id) { return this.man?.cities.find((c) => c.id === id) || null; }
   /** Open scene id (G2's archive or the JSON served with the site, cities.js). → true when it is shown. */
   async enter(id, how = {}) { // how (G5d): {arrive: {x, y (map units), yaw}} the end of a trip; {car: kind} still riding
+    this.life?.leave(); // (playlife: out of a building first)
     this.$(".gm-loading").hidden = !!this.world; // (G5d: only the first entry has a loading screen; later ones cross-fade)
     if (this.world) this.el.classList.add("gm-xfade");
     // phone (and the plain graphics tier): the old scene is let go before the new one loads and is built (never two
@@ -255,7 +258,7 @@ class Session {
     // the look (look/shade.js): "real" or "clean" by the ⚙️ choice, the device's tier and the adaptive ladder
     this.look = this.LK.attachLook(this.world, { phone: this.phone, pref: gfxGet(), store: store(), prev: this.lastLook, onTier: (q) => import("./chars.js").then((c) => c.setCharQuality(q)).catch(() => {}) }); // (the people follow the tier)
     if (!gpu) this.renderer = this.world.renderer;
-    if (!this.stream) this.stream = this.SM.createStream(this.world, { frame: C.map, scene: C, base: this.world.base, half: C.half_m, phone: this.phone, landmarks: K.loadLandmarks().catch(() => null) });
+    if (!this.stream) this.stream = this.SM.createStream(this.world, { frame: C.map, scene: C, base: this.world.base, half: C.half_m, phone: this.phone, landmarks: K.loadLandmarks().catch(() => null), hour: this.fixedHour.bind(this), kick: this.kick.bind(this) }); // (bound methods: an arrow here would keep this scene's world alive in the stream's options)
     else { this.stream.setFrame(C.map, this.world.base, C.half_m, C); this.stream.attach(this.world); }
     if (gpu) { await this.world.inited; await this.world.ready; if (S !== this) return false; }
     this.world.renderer.setClearColor(this.world.scene.background);
@@ -293,7 +296,7 @@ class Session {
     this.$(".gm-loading").hidden = true;
     requestAnimationFrame(() => this.el.classList.remove("gm-xfade"));
     this.cityCard();
-    this.journey?.entered(id); // G4b hook (a journey stop's card replaces the welcome card)
+    import("./myphotos.js").then((m) => m.hang(this, C)).catch((err) => console.warn("game: myphotos.js", err)); // P5: the reader's own photos taken here (this device only)
     this.room?.close(); this.room = null;
     this.connect();
     this.kick();
@@ -337,7 +340,7 @@ class Session {
       if (a === "exit") this.exit();
       else if (a === "passport") this.passport();
       else if (a === "travel") this.travelDialog();
-      else if (a === "journal") this.journal?.dialog();
+      else if (a === "journal") this.notebook();
       else if (a === "photo") this.journal?.photoMode();
       else if (a === "ff" && this.cruise) { this.cruise.c.ff = !this.cruise.c.ff; this.toast(this.cruise.c.ff ? t("Fast-forward on") : t("Fast-forward off: real speed")); }
       else if (a === "char") this.charDialog(false);
@@ -360,7 +363,7 @@ class Session {
         if (k === "e" || (k === "enter" && e.target === this.canvas)) { this.use(); e.preventDefault(); return; }
         if (k === "p") { this.passport(); return; }
         if (k === "t") { this.travelDialog(); return; }
-        if (k === "j") { this.journal?.dialog(); return; }
+        if (k === "j") { this.notebook(); return; }
         if (k === "c") { this.journal?.photoMode(); return; }
         if (k === "f" && this.cruise) { this.cruise.c.ff = !this.cruise.c.ff; this.toast(this.cruise.c.ff ? t("Fast-forward on") : t("Fast-forward off: real speed")); return; }
         if (/^[1-8]$/.test(k)) { this.emote(+k - 1); return; }
@@ -448,6 +451,7 @@ class Session {
     this.kick(); // the city is alive (traffic, walkers): frames continue while the window is focused
   }
   update(dt, ts) {
+    if (this.inside) return this.inside.update(dt); // (playlife: inside a building, its room replaces the city)
     const k = this.keys;
     const ix = (k.has("r") ? 1 : 0) - (k.has("l") ? 1 : 0) + this.stickIn[0], iy = (k.has("f") ? 1 : 0) - (k.has("b") ? 1 : 0) + this.stickIn[1];
     const run = k.has("run") || Math.hypot(...this.stickIn) > 0.95;
@@ -455,13 +459,14 @@ class Session {
     let s = null, g;
     if (this.cruise) g = this.cruiseStep(dt);
     else if (car) { // G5d: driving (drive/vehicle.js): forward / back = gas / brake then reverse, left / right = steer
-      if (!this.arriving) for (const e of this.live.drive(dt, touchInput({ stickX: ix, gas: Math.max(0, iy), brake: Math.max(0, -iy), honk: k.has("honk") }))) if (e.type === "honk") this.bubble("me", "📯");
+      if (!this.arriving) for (const e of this.live.drive(dt, touchInput({ stickX: ix, gas: Math.max(0, iy), brake: Math.max(0, -iy), honk: k.has("honk"), boost: k.has("run") }))) if (e.type === "honk") this.bubble("me", "📯");
       this.px = car.st.x; this.py = car.st.y; this.ph = toYaw(car.st.h);
-      if (Math.abs(car.st.v) > 2) this.yaw += wrapA(this.ph - this.yaw) * Math.min(1, dt * 1.5); // the camera swings in behind
+      if (Math.abs(car.st.v) > 2) this.yaw += wrapA(this.ph - this.yaw) * Math.min(1, dt * 3); // the camera swings in behind (~0.3 s)
       g = this.world.surface(this.px, this.py);
       this.speedHud(car.st);
     } else {
-      if (!this.arriving) s = L.step(this.px, this.py, [ix, iy], this.yaw, run ? RUN : WALK, dt, this.stream?.detail ? Infinity : this.C.half_m); // (C14: on past the square, on the street tiles and the country layer's ground)
+      if (!this.arriving) s = L.step(this.px, this.py, [ix, iy], this.yaw, paceOf(lookChar(this.lookCode()).id)[run ? 1 : 0], dt, this.stream?.detail ? Infinity : this.C.half_m); // (C14: on past the square, on the street tiles and the country layer's ground)
+      if (s && iy > 0 && ix) this.yaw += wrapA(s[2] - this.yaw) * Math.min(1, dt * 2); // forward + a side: the view turns with the walk (keys alone can steer)
       if (s) { // buildings block the way: slide along a wall, or stop (and still turn)
         [this.px, this.py] = L.slide(this.px, this.py, s[0], s[1], this.world.block.hit);
         this.ph = s[2];
@@ -510,7 +515,7 @@ class Session {
     if (!this.cruise && ts - this.nearT > 0.25) { this.nearT = ts; this.checkNear(clock); }
     if (!this.cruise) this.sendPos();
   }
-  render() { if (this.world) { this.clearTop(); this.world.draw(this.camD ?? this.dist); } }
+  render() { if (this.inside) return this.inside.draw(); if (this.world) { this.clearTop(); this.world.draw(this.camD ?? this.dist); } }
   resize() {
     if (!this.world) return;
     this.world.resize(innerWidth, innerHeight);
@@ -530,28 +535,26 @@ class Session {
       s.center.y = Math.min(3, Math.max(0.5, 1 - (y - this.topPx) / h)); // anchor nearer its top: the label hangs below the point
     }
   }
-  /** C12 ambient sound (sound.js, loaded on first use; CC0 recordings with a synthesised fallback, off by default, starts only after a gesture). */
-  async loadSound() {
-    if (this.snd) return this.snd;
-    const m = await import("./sound.js");
-    if (S !== this) return null;
-    this.snd = m.createSound({ state: () => this.soundState() });
-    this.soundBtn();
-    return this.snd;
+  /** C12 ambient sound (sound.js, loaded as the mode opens; CC0 recordings with a synthesised fallback, off by default, starts only after a gesture). */
+  loadSound() { // (one promise: a click before the module arrived must not make a second, never-disposed mixer)
+    return this.sndP ||= import("./sound.js").then((m) => {
+      if (S !== this) return null;
+      this.snd = m.createSound({ state: () => this.soundState(), onChange: () => this.soundBtn() });
+      this.soundBtn();
+      return this.snd;
+    }).catch((err) => { console.warn("game: sound.js", err); return null; });
   }
   soundState() {
     if (!this.C) return null;
     const car = this.live?.car, r = this.ride;
     const vehicle = r ? (r.mode === "road" ? "car" : r.mode) : car ? (VKINDS[car.st.kind].bike ? "bike" : "car") : "walk";
-    const d = new Date(), hour = this.hour ?? (d.getUTCHours() + 7 + d.getUTCMinutes() / 60) % 24;
+    const hour = this.hour ?? vnHour(clockNow());
     return { C: this.C, x: this.px, y: this.py, hour, vehicle, speed: car ? Math.abs(car.st.v) : r ? 25 : 0 };
   }
-  soundBtn() { const b = this.$("[data-act=sound]"), on = !!this.snd?.on; if (b) { b.textContent = on ? "🔊" : "🔇"; b.setAttribute("aria-pressed", String(on)); } }
-  async toggleSound() {
-    const s = await this.loadSound();
-    if (!s) return;
-    s.set(!s.on); this.soundBtn();
-    this.toast(s.on ? t("Ambient sound on") : t("Ambient sound off"));
+  soundBtn() { const b = this.$("[data-act=sound]"), on = !!this.snd?.live; if (b) { b.textContent = on ? "🔊" : "🔇"; b.setAttribute("aria-pressed", String(on)); } }
+  toggleSound() {
+    const go = (s) => s && this.toast(s.toggle() ? t("Ambient sound on") : t("Ambient sound off"));
+    return this.snd ? go(this.snd) : this.loadSound().then(go); // (synchronous once loaded: the click is the gesture)
   }
   /** Graphics: Tự động / Chân thực / Nhẹ (look/shade.js), kept in this browser; ambient sound volume. */
   settingsDialog() {
@@ -562,7 +565,7 @@ class Session {
         <fieldset class="gm-fs" style="border:0;margin:0;padding:0;display:grid;grid-template-columns:1fr;gap:4px"><legend style="padding:0;margin-bottom:2px">${esc(t("Graphics"))}</legend>
         ${opt("auto", t("Automatic (by this device)"))}${opt("real", t("Realistic"))}${opt("clean", t("Light"))}</fieldset>
         <p class="gm-muted gm-look">${esc(t("Realistic: lifelike materials, soft shadows, sky light and reflections. Light: the same city, simpler lighting, for slower devices."))}${now ? ` ${esc(t("Now: {look}", { look: now.tier === "real" ? t("Realistic") : t("Light") }))}` : ""}</p>
-        <label class="gm-check">${esc(t("Ambient sound volume"))} <input type="range" name="vol" min="0" max="1" step="0.05" value="${this.snd?.volume ?? 0.6}"></label>
+        <label class="gm-check">${esc(t("Ambient sound volume"))} <input type="range" name="vol" min="0" max="1" step="0.05" value="${this.snd?.volume ?? volSaved()}"></label>
         <p class="gm-muted">${esc(t("Ambient sound: CC0 recordings from Freesound, made in your browser where none fits. Off by default; use the speaker button."))}</p>
         <div class="gm-row"><button type="button" class="gm-btn" data-act="close-dialog">${esc(t("Close"))}</button></div>
       </form>`, "input[name=gfx]:checked");
@@ -584,14 +587,16 @@ class Session {
     this.clock = w;
     const wx = freshWeather(w.weather); // missing or stale (core/clock.js): the neutral sky, no rain
     this.world.setWeather({ rain: this.rainFix ?? (wx ? rainLevel(wx.mm) : 0), cloud: wx?.cloud ?? 0 });
-    if (w.rice) this.stream?.setColors?.({ 2: STAGE_COLOR[w.rice.stage] });
+    if (w.rice) { this.stream?.setColors?.({ 2: STAGE_COLOR[w.rice.stage] }); this.stream?.setStage?.(w.rice.stage); }
     this.world.renderer.setClearColor(this.world.scene.background);
   }
+  /** The fixed hour, or null (the clock). */
+  fixedHour() { return this.hour; }
   /** Fix the hour (0–24, Vietnam time) instead of the clock; null = the clock again. */
   setHour(h) { this.hour = h == null ? null : +h; if (this.world) this.setDay(); }
   setDay() {
     if (!this.world) return; // (between two scenes on a phone)
-    const now = Date.now(), hour = this.hour ?? vnHour(now); // Vietnam time (core/clock.js)
+    const now = clockNow(), hour = this.hour ?? vnHour(now); // Vietnam time (core/clock.js)
     this.world.setDay(hour);
     this.applyClock(now);
     this.world.renderer.setClearColor(this.world.scene.background);
@@ -616,6 +621,7 @@ class Session {
       }
     }
     // G5d: on a vehicle E gets off; on foot a parked motorbike or car within 3 m can be ridden
+    if (this.life) best = this.life.near(best, this.px, this.py); // (playlife: a door, else a seasonal activity)
     if (this.live.car) best = { kind: "getoff" };
     else if (!best) { const p = this.live.nearVehicle(this.px, this.py); if (p) best = { kind: "vehicle", p, x: p.x, y: p.y }; }
     if (!best) best = L.nearest(this.world.walkers(now), this.px, this.py, 4);
@@ -624,7 +630,7 @@ class Session {
       const pr = this.$(".gm-prompt");
       pr.hidden = !best;
       if (best) {
-        const what = best.kind === "occupied" ? this.occupiedNote(best.data.since) : best.kind === "landmark" ? t("Look: {name}", { name: best.data.name }) : best.kind === "market" ? t("Visit the market") : best.kind === "station" ? t("Station: {name}", { name: best.data.name })
+        const what = best.prompt ? best.prompt : best.kind === "occupied" ? this.occupiedNote(best.data.since) : best.kind === "landmark" ? t("Look: {name}", { name: best.data.name }) : best.kind === "market" ? t("Visit the market") : best.kind === "station" ? t("Station: {name}", { name: best.data.name })
           : best.kind === "vehicle" ? (VKINDS[best.p.kind].bike ? t("Ride the motorbike") : t("Drive the car")) : best.kind === "getoff" ? t("Get off (stop first)") : t("Talk to a local");
         pr.innerHTML = best.kind === "occupied" ? esc(what) : `<kbd>E</kbd> ${esc(what)}`; // (the note: nothing to do)
       }
@@ -633,12 +639,13 @@ class Session {
   async lines(who) {
     const npc = await import("../npc/lines.js");
     const D = { states: this.app.data.states, raw: this.app.w.raw, grid: this.app.w.grid, sources: this.app.data.sources };
-    const now = new Date();
-    return this.stateIdx >= 0 ? npc.personLines(D, this.stateIdx, who, now.getMonth() + 1, now.getFullYear()) : [];
+    const c = vnParts(clockNow());
+    return this.stateIdx >= 0 ? npc.personLines(D, this.stateIdx, who, c.m, c.y) : [];
   }
   async use() {
     const it = this.near;
     if (!it || this.busy()) return;
+    if (it.use) return it.use(); // (playlife items)
     if (it.kind === "occupied") { this.toast(this.occupiedNote(it.data.since)); return; }
     if (it.kind === "getoff") { // G5d: only when (nearly) stopped; the vehicle stays parked there
       const out = this.live.getOff(this.me);
@@ -680,6 +687,7 @@ class Session {
       rows.push(...(await this.lines({ kind: "commuter" })));
     }
     this.card(title, sub, rows);
+    if (it.kind === "landmark") this.party?.pick?.(it); // (C13 guide mode: the leader's next stop)
     if (it.kind === "local") import("./ask.js").then((m) => m.offer(this)).catch(() => {}); // G4b hook: "Hỏi thêm" (off until enabled)
   }
   /** A dialogue follow-up: note it in the travel journal (G5e). */
@@ -735,6 +743,8 @@ class Session {
   }
 
   // --- dialogs -------------------------------------------------------------------------------------------------------------
+  /** 📔 "Sổ tay của tôi" (ext/notebook): the same feature as the atlas's ⋯ entry, shown in this layer's dialog. */
+  notebook() { return this.app.notebook?.open({ game: this }); }
   dialogOpen() { return !this.$(".gm-dialog").hidden; }
   canClose() { return !this.mustCreate && !!this.world; }
   dialog(html, focusSel) {
@@ -754,7 +764,7 @@ class Session {
     this.canvas.focus({ preventScroll: true });
   }
   charDialog(first) {
-    const c = this.save.char || { name: "", home: this.app.data.states[this.stateIdx]?.abbr || "HCM", former: "", gen: "", look: "021050" };
+    const c = this.save.char || { name: "", home: this.app.data.states[this.stateIdx]?.abbr || "HCM", former: "", look: "021050" };
     const leave = first ? `<button type="button" class="gm-btn" data-act="exit">← ${esc(t("Atlas"))}</button>` : "";
     const look = L.decodeLook(c.look);
     this.mustCreate = first;
@@ -767,7 +777,6 @@ class Session {
         <label>${esc(t("Display name"))}<input name="name" required maxlength="20" autocomplete="nickname" value="${esc(c.name)}" placeholder="${esc(t("2–20 letters or digits"))}"></label>
         <label>${esc(t("Home province"))}<select name="home">${states.map((s) => `<option value="${s.abbr}"${s.abbr === c.home ? " selected" : ""}>${esc(s.name)}</option>`).join("")}</select></label>
         <label class="gm-former">${esc(t("Former home province (quê cũ, optional)"))}<select name="former"></select></label>
-        <label>${esc(t("Generation (optional)"))}<select name="gen"><option value="">${esc(t("Prefer not to say"))}</option>${GENS.map((g) => `<option value="${g}"${String(c.gen) === String(g) ? " selected" : ""}>${esc(t("Born in the {d}s", { d: g }))}</option>`).join("")}</select></label>
         <fieldset><legend>${esc(t("Look"))}</legend>
           ${sel("hair", L.LOOK.hair.map((x) => t(x)))}${sel("outfit", L.LOOK.outfit.map((x) => t(x)))}${sel("hat", L.LOOK.hat.map((x) => t(x)))}
           ${sel("skin", L.LOOK.skin.map((_, i) => t("Tone {n}", { n: i + 1 })))}${sel("colour", L.LOOK.colour.map((_, i) => t("Colour {n}", { n: i + 1 })))}${sel("build", L.LOOK.build.map((x) => t(x)))}
@@ -792,7 +801,7 @@ class Session {
     f.addEventListener("submit", (e) => {
       e.preventDefault();
       if (!L.nameOk(f.name.value)) { d.querySelector(".gm-err").textContent = t("Check the display name (2–20 letters or digits)."); f.name.focus(); return; }
-      this.save.char = { name: f.name.value.normalize("NFC").replace(/\s+/g, " ").trim(), home: f.home.value, former: f.former.value, gen: f.gen.value, look: lookNow() };
+      this.save.char = { name: f.name.value.normalize("NFC").replace(/\s+/g, " ").trim(), home: f.home.value, former: f.former.value, look: lookNow() };
       L.saveSave(globalThis.localStorage, this.save);
       this.mustCreate = false;
       this.setLook(this.save.char.look);
@@ -836,7 +845,7 @@ class Session {
     const visited = provs.filter((x) => x.seen.length).length, stamps = provs.reduce((n, x) => n + x.got.length, 0);
     const old = Object.keys(s).filter((k) => k.startsWith("lm:")).map((k) => k.split(":").slice(2).join(":"));
     this.dialog(`<h2>🛂 ${esc(t("Passport"))}</h2>
-      ${c ? `<p><b>${esc(c.name)}</b> · ${esc(this.provinceName(c.home))}${c.former ? ` (${esc(t("former home"))}: ${esc(c.former)})` : ""}${c.gen ? ` · ${esc(t("Born in the {d}s", { d: c.gen }))}` : ""}</p>` : ""}
+      ${c ? `<p><b>${esc(c.name)}</b> · ${esc(this.provinceName(c.home))}${c.former ? ` (${esc(t("former home"))}: ${esc(c.former)})` : ""}</p>` : ""}
       <p><b>${esc(t("{n} of {m} provinces visited", { n: int(visited), m: int(provs.length || 34) }))}</b> · ${esc(t("{n} landmark stamps", { n: int(stamps) }))}</p>
       <p class="gm-muted">${esc(t("A stamp for each city you reach and each listed landmark you walk up to (World Heritage sites, national parks, special national relics, universities, landmarks). Kept in this browser."))}</p>
       <ul class="gm-pass">${provs.map(({ p, seen, got, names }) => `<li class="${seen.length ? "gm-got" : ""}"><span class="gm-stamp" aria-hidden="true">${seen.length ? "✔" : "?"}</span><b>${esc(p.name)}</b> · ${seen.length ? esc(seen.map((id) => `${this.cityName(id)} (${date(s[`city:${id}`])})`).join(", ")) : esc(t("not visited yet"))} · ${esc(t("stamps {n}/{m}", { n: int(got.length), m: int(p.stamps.length) }))}${names.length ? `<div class="gm-lms">${names.map((n) => `<span>${esc(n)}</span>`).join("")}</div>` : ""}</li>`).join("")}</ul>
@@ -906,7 +915,7 @@ class Session {
     this.player = p;
     // the account's name, home and look win; generation and former home stay local
     const c = this.save.char || {};
-    this.save.char = { ...c, name: p.name, home: p.home, look: p.look, former: p.home === c.home ? c.former : "", gen: c.gen || "" };
+    this.save.char = { ...c, name: p.name, home: p.home, look: p.look, former: p.home === c.home ? c.former : "" };
     L.saveSave(globalThis.localStorage, this.save);
     this.setLook(p.look);
     if (this.mustCreate) { if (this.world) { this.mustCreate = false; this.closeDialog(); } else this.firstEnter(); } // (a new device: the account's character, no second creation)
@@ -983,6 +992,7 @@ class Session {
     if (!this.$(".gm-greets").hidden) return this.toggleGreets(false);
     if (this.dialogOpen() && this.canClose()) return this.closeDialog();
     if (!this.$(".gm-card").hidden) return this.closeCard();
+    if (this.inside) return this.inside.leave();
     this.exit();
   }
   focus() { this.canvas?.focus({ preventScroll: true }); }
@@ -992,7 +1002,7 @@ class Session {
     this.stop();
     this.dropPreview();
     clearTimeout(this.dayT);
-    this.snd?.dispose(); this.snd = null;
+    this.snd?.dispose(); this.snd = this.sndP = null;
     this.room?.close();
     this.topRO?.disconnect();
     removeEventListener("keydown", this.onKey, true); removeEventListener("keyup", this.onKey, true);
@@ -1010,14 +1020,14 @@ class Session {
     // left by the button or Esc: drop our history entry first (its popstate re-applies the link's older view, then we place)
     if (this.guard && !this.popped) { addEventListener("popstate", place, { once: true }); history.back(); } else place();
     this.rideDone?.(null); // (a ride under way ends without arriving)
-    this.live?.drop(); this.uninstallCulture?.();
+    this.live?.drop(); this.uninstallCulture?.(); this.life?.dispose();
     this.stream?.dispose(); this.stream = null;
     const rr = this.world?.renderer;
     this.look?.dispose(); this.world?.dispose(true); rr?.dispose(); // (the renderer is the session's, G5d)
     this.el.remove();
     for (const n of this.inert || []) n.inert = false;
     this.play?.detach(); // G3 hook
-    this.party?.detach(); this.journey?.detach(); // G4b hook
+    this.party?.detach(); // G4b hook
     this.esc?.remove?.();
     app.motion?.pause?.(false, "game");
     app.requestDraw?.();

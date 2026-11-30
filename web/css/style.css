@@ -31,8 +31,8 @@ button { font: inherit; color: inherit; }
 svg.icon { display: inline-block; flex: none; }
 .emoji { display: inline-block; line-height: 1; vertical-align: middle; }
 :focus-visible { outline: 2px solid var(--gold-bright); outline-offset: 2px; }
-/* Range inputs drawn the same in every engine (Firefox and Safari ignore accent-color on sliders). A 14 px thumb:
-   the timeline's event marks are inset 7 px to line up with it. --range sets the colour. */
+/* Range inputs drawn the same in every engine (Firefox and Safari ignore accent-color on sliders). A 14 px thumb;
+   --range sets the colour. */
 input[type=range] { -webkit-appearance: none; appearance: none; background: transparent; cursor: pointer; height: 16px; } /* without a height the box is the 4 px track: a sliver to click or tap */
 input[type=range]::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: rgba(201,164,92,.3); }
 input[type=range]::-moz-range-track { height: 4px; border-radius: 2px; background: rgba(201,164,92,.3); }
@@ -272,7 +272,7 @@ body.panel-over-dock.dock-open .map-attrib { right: 384px; max-width: calc(100vw
   .tb-slot .tb-badge { position: absolute; top: -5px; right: -5px; }
   .tb-primary { gap: 4px; }
 }
-/* The minimap gives way when the bottom row has no room beside it for the year bar on one line (app/layout.js). */
+/* The minimap gives way when the bottom row has no room beside it (app/layout.js). */
 body.mm-off #minimap-wrap { display: none; }
 body.mm-off #lens-area { left: calc(12px + var(--dock-left, 0px)); }
 body.la-off #lens-area { visibility: hidden; }
@@ -400,9 +400,10 @@ body.panel-open #lens-area { right: calc(394px + var(--dock-right, 0px)); }
   background: rgba(0,0,0,.35); border: 1px solid rgba(201,164,92,.5); box-shadow: inset 0 1px 3px rgba(0,0,0,.5); }
 .bp-filter::placeholder { color: rgba(185,171,136,.75); }
 .bp-filter:focus { border-color: var(--gold-bright); outline: none; }
-.bp-body { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 250px; gap: 0 16px; padding: 0 4px 0 10px; }
+.bp-body { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 0 16px; padding: 0 4px 0 10px; }
 .bp-col { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 6px 10px 0; }
-.bp-layers { border-left: 1px solid rgba(201,164,92,.25); padding-left: 10px; margin-left: -8px; }
+.bp-lenses { border-left: 1px solid rgba(201,164,92,.25); padding-left: 10px; margin-left: -8px; }
+.ml-top { margin: 10px 0 2px; font: normal 11px var(--serif); letter-spacing: .18em; text-transform: uppercase; color: var(--gold-bright); }
 .bp-h { position: sticky; top: 0; z-index: 1; margin: 0; padding: 9px 0 6px; font: normal 12px var(--serif); letter-spacing: .16em; text-transform: uppercase;
   color: var(--gold-bright); background: linear-gradient(180deg, #1d2b3a 75%, rgba(29,43,58,0)); }
 .bp-hint { font: 11px var(--sans); letter-spacing: 0; text-transform: none; color: var(--ink-dim); }
@@ -420,30 +421,21 @@ body.panel-open #lens-area { right: calc(394px + var(--dock-right, 0px)); }
 .lp-ramp { position: absolute; left: 6px; right: 6px; bottom: 3px; height: 3px; border-radius: 2px; }
 .lp-ramp.terrain { background: linear-gradient(90deg, #2d6d97, #4f7a35, #a8a05a, #8a7a64, #e6e6e6); }
 .bp-jump { display: none; }
-/* One column (phones, a narrow lens area beside panels): the whole body scrolls, themes first. */
+/* One column (phones, a narrow lens area beside panels): the whole body scrolls, layers first, then themes. */
 @container (max-width: 640px) {
   .bp-jump { display: flex; gap: 6px; padding: 8px 10px 0; flex: none; }
   .bp-jump button { flex: 1; padding: 6px 8px; border-radius: 14px; cursor: pointer; font-size: 12.5px; color: var(--gold-bright);
     background: rgba(0,0,0,.25); border: 1px solid rgba(201,164,92,.45); }
   .bp-body { display: block; overflow-y: auto; overscroll-behavior: contain; padding: 0 10px; }
   .bp-col { overflow: visible; padding-right: 0; }
-  .bp-layers { border-left: 0; padding-left: 0; margin-left: 0; }
+  .bp-lenses { border-left: 0; padding-left: 0; margin-left: 0; }
   .lp-tiles { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
 }
 
-/* The bottom row (index.html #dock-row): the Map button at the right, the year bar centred in what is left; when the
-   row is too narrow the year bar wraps onto a line above the button (row-reverse + wrap-reverse). */
+/* The bottom row (index.html #dock-row): the Map button at the right. */
 #lens-area > #dock-row { display: flex; flex-direction: row-reverse; flex-wrap: wrap-reverse; align-items: flex-end; gap: 8px; width: 100%; pointer-events: none; }
 #dock-row > * { pointer-events: auto; }
 #dock-row > .lens-dock { flex: 0 1 auto; }
-#turn { flex: 0 1 auto; min-width: 0; max-width: 100%; margin: 0 auto; display: flex; align-items: center; padding: 4px 6px; min-height: 44px; font-family: var(--serif); color: var(--ink-dim); font-size: 13px; white-space: nowrap; }
-#turn:not(.tl) { padding: 4px 12px; }
-/* Lighthouse CLS (0.115 on phones): ext/timeline fills the bar after the first frame; the empty bar already has the
-   filled one's size (48 px tall, ~352 px wide on desktop), its "Year 2025" placeholder centred, so nothing shifts. */
-#turn { min-height: 48px; }
-#turn:not(.tl) { min-width: min(352px, 100%); justify-content: center; }
-#turn b { color: var(--gold-bright); }
-#turn.tl .tl-track { flex: 1 1 170px; min-width: 50px; }
 /* On short screens the legend gives way (scrolls) before anything runs up over the top bar. */
 #legend { min-height: 0; overflow-y: auto; flex-shrink: 1; }
 
@@ -466,6 +458,8 @@ body.panel-open #lens-area { right: calc(394px + var(--dock-right, 0px)); }
 .hib { font-weight: 600; }
 .lg-hint { margin-top: 4px; font-size: 12px; color: rgba(185,171,136,.75); font-style: italic; }
 .lg-hint.on { color: var(--gold-bright); font-style: normal; }
+/* The lens's data year and province frame (ui/lenses.js yearHtml): shown even in the compact legend. */
+.lg-year { margin: 0 0 3px; color: var(--ink-dim); font-size: 11.5px; line-height: 1.3; }
 /* A lens's caveat (lens.note), e.g. what a religion count does and does not measure. Shown everywhere, even on phones. */
 .lg-note { margin: -2px 0 6px; padding: 4px 7px; border-left: 2px solid var(--gold); background: rgba(201,164,92,.08);
   color: var(--ink); font-size: 12px; line-height: 1.35; }
@@ -675,24 +669,15 @@ svg.gh { vertical-align: -1px; margin-right: 3px; }
   .res-toggle span { display: none; }
   #dock-row > .lens-dock { flex: 1 1 100%; }
   .lens-more { flex: 0 1 auto; }
-  #turn { flex: 1 1 auto; margin: 0 8px; justify-content: center; min-height: 48px; }
-  /* Landscape phones: short, not narrow; the year bar stays beside the dock in one bottom row. */
+  /* Landscape phones: short, not narrow. */
   @media (max-height: 500px) {
     #dock-row > .lens-dock { flex: 0 1 auto; }
-    /* basis 0: the row breaks lines on the basis, and the year bar's content basis wrapped it onto its own row as soon
-       as the row was ~90 px narrower (a notched iPhone's side insets) */
-    /* 290: the bar's own content (‹ year › track ▶ ⏩ 📜, "Hiện tại"); 250 let it overflow both ends at 667 × 375 and
-       clip the ‹ button off-screen. Under 700 px the Stories label goes (icon + title stay) so it still fits one row. */
-    #turn { margin: 0 4px; flex: 1 1 0; min-width: 290px; }
     /* the full-width legend took ~240 of the ~260 px of map between the chips and the bottom row (any theme hid the
        map): a compact card at the left, like the docked one; behind a sheet only its top showed, so it steps aside */
     #legend { width: 300px; max-width: calc(100% - 16px); align-self: flex-start; }
     .legend :is(.lg-hist, .lg-meta, .lg-hint) { display: none; }
     body:is(.panel-open, .dock-open) #legend { display: none; }
   }
-  /* A bottom sheet (panel, advisor) covers the bottom row: the year bar hides until it closes (it used to jump to
-     the top of the map, over the status chips). */
-  body:is(.panel-open, .dock-open) #turn { display: none !important; } /* (ext/timeline sets #turn.tl display: flex !important) */
   .ml-row, .ml-sec, .ml-preset, .ml-opt { min-height: 42px; }
   .legend { width: auto; margin: 0 8px; }
   .legend .desc { display: none; }
@@ -701,7 +686,7 @@ svg.gh { vertical-align: -1px; margin-right: 3px; }
   .bp-filter { order: 3; flex: 1 1 100%; max-width: none; margin: 0; height: 34px; }
   .lp-close { width: 32px; height: 32px; margin-left: auto; }
 
-  /* above the whole bottom row (Map button and, when it wraps, the year bar): its attribution line never sits on them */
+  /* above the whole bottom row (the Map button): its attribution line never sits on them */
   #minimap-wrap { display: none; bottom: calc(var(--bottom-ui, 56px) + 8px); left: 8px; }
   body.minimap-on #minimap-wrap { display: block; z-index: 14; } /* asked for: above a legend */
   /* The bottom row: Map · search · Journeys · Role-play · More, one thumb away (Data and the minimap are in the ⋯ menu). */

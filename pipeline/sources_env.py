@@ -22,5 +22,5 @@ SOURCES = [
          "arc-second (~30 m) tiles 30N_100E, 20N_100E and 10N_100E, read every 4th pixel (~110 m) over Vietnam's "
          "mainland. Hansen, M.C. et al. 2013, Science 342: 850–853. A relative indicator of trends: the producers "
          "warn that sensors and methods changed over time and that pixel counts are not definitive area estimates.",
-         used_for=["Forest loss lens", "Forest loss timeline (forest_loss.json)"], files=[]),
+         used_for=["Forest loss lens"], files=[]),
 ]

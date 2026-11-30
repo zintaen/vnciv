@@ -1354,22 +1354,30 @@ function paintSuburbGround(g, upx, v, kind) {
   }
   for (const Y of plan.yards) fillPoly(g, Y, "rgba(178,174,164,.95)");
   for (const F of plan.parks) fillPoly(g, F, "rgba(112,152,78,.95)");
-  suburbRoads(g, plan, px);
+  suburbRoads(g, plan, px, small ? plan.lim + 0.04 : 0.86);
   g.restore();
 }
 
-/** The plan's streets: a dark casing, then the light surface. */
-function suburbRoads(g, plan, px) {
+/** The plan's streets: a dark casing, then the light surface, both fading out towards the patch's edge (r) so a
+ *  street never ends on the patch's cut line (owner 2D-4). */
+function suburbRoads(g, plan, px, r) {
   g.lineCap = "butt";
   const roadP = new Path2D();
   for (const [a, b] of plan.streets) {
     roadP.moveTo(a[0], a[1]);
     roadP.lineTo(b[0], b[1]);
   }
-  g.strokeStyle = "rgba(70,66,58,.55)";
+  const fadeOut = (rgb, a) => {
+    const gr = g.createRadialGradient(0, 0, 0, 0, 0, r);
+    gr.addColorStop(0, `rgba(${rgb},${a})`);
+    gr.addColorStop(0.6, `rgba(${rgb},${a})`);
+    gr.addColorStop(1, `rgba(${rgb},0)`);
+    return gr;
+  };
+  g.strokeStyle = fadeOut("70,66,58", 0.55);
   g.lineWidth = Math.max(0.05, px * 2.4);
   g.stroke(roadP);
-  g.strokeStyle = "#b4b0a4";
+  g.strokeStyle = fadeOut("180,176,164", 1);
   g.lineWidth = Math.max(0.034, px * 1.4);
   g.stroke(roadP);
 }
@@ -1398,7 +1406,7 @@ function paintSuburbBuild(g, upx, v, kind) {
     g.save();
     hexPath(g, 0, 0, 1, plan.lim + 0.08);
     g.clip();
-    suburbRoads(g, plan, px);
+    suburbRoads(g, plan, px, plan.lim + 0.08);
     g.restore();
   }
   const items = [];

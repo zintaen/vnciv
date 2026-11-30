@@ -15,7 +15,8 @@ Lineup for eyes: `web/dev/people.html` (`?clip=walk&t=0.3&yaw=1.2&ids=man,woman&
 **No third-party motion data** (no mocap, no Mixamo): the motion is computed (foot paths + two-bone IK). No MakeHuman
 code is shipped, run or copied: `tools/blender/mh.py` reads the CC0 data files with numpy and blends the targets with
 its own multilinear ("tent") interpolation, written from first principles (see `../LICENSES/README.txt`). Original clothes and props only,
-no brand names, logos or text. Ethnic minority costumes are not modelled yet (they need sourced references first).
+no brand names, logos or text. Ethnic minority dress is modelled only from the published descriptions listed under
+"Ethnic dress references" below (plain everyday / market-day dress, no props, nothing the sources do not describe).
 
 ## How a figure is made (`tools/blender/humans.py`)
 
@@ -66,7 +67,9 @@ no brand names, logos or text. Ethnic minority costumes are not modelled yet (th
 * `chars.json` (version 2): files and bytes, bones and rest positions, rig sizes (`leg`, `arm`, `ankle`, `hip`,
   `grip`: wrist → centre of the hand, `seat_hip`, `head_top`), `skins` / `hairs` / `hats` (= logic.js LOOK.skin / hair /
   hat), the seat layouts (`layouts`), every character (`body`, `scale`, default `paints`, `skin`, `hair`, `swap_hair`,
-  `hat`, `hat_fit` [dy, scale] for this body's head, `props`, clip `alias`, LOD0 / LOD1 triangles), hair meshes, clip
+  `hat`, `hat_fit` [dy, scale] for this body's head, `props`, clip `alias`, LOD0 / LOD1 triangles, `life`: where the
+  living layers place it, the schema of vnkit_d.py's LIFE: regions, where, months, hours, weather, group, share, and for ethnic
+  dress `people` + `source`), hair meshes, clip
   (duration, `speed` m/s for gaits, props, `ground`, `seat`), prop and vehicle (wheels, anchors, `seats` → clip, size).
 * Units: metres; models face +z; character origin on the ground between the feet; vehicle origin on the ground at the
   vehicle's centre.
@@ -159,7 +162,27 @@ dismount(me, scene);                                  // keeps the world positio
   the áo dài's lower panels have a spring only); long hair is a dark sheet under two layers of cards; impostors carry
   the character's default hat and hair; no KTX2 textures yet; the bus body is opaque.
 
-## Contents (mirrors chars.json; total 1621 kB)
+## Ethnic dress references
+
+Everyday / market-day dress of some of Vietnam's ethnic minority peoples, as the sources describe it (news, museum-style
+and culture pages; none is a full ethnography, so only the garments named there are modelled, in plain colours, never
+festival or wedding sets unless the source gives only those). Used by the role-play characters here (`hmong_f`,
+`thai_f`, `dao_f`, `ede_f`; `life.people` / `life.source` in chars.json) and the map walkers of
+`tools/blender/vnkit_d_ethnic.py` (pack people2, `walker_<group>`; kit.json `life`). Regions are the map's.
+
+| group | provinces | region | garments (as described) | modelled as | sources |
+|---|---|---|---|---|---|
+| H'Mông Hoa (Flower H'Mông) | Lào Cai (Bắc Hà, Sa Pa), Lai Châu | north_mountains | indigo base; calf-length skirt with beeswax-batik patterns and red / green / yellow / pink embroidery; jacket; front and back aprons; wide belt; embroidered headcloth; black leg warmers; silver necklaces and bracelets | `hmong_f`, `walker_hmong_f`: indigo jacket with sleeve bands, pleated banded skirt, front apron, red belt, pink headcloth, black leg wraps, silver neck ring (band order and headcloth shape are not in the sources: illustrative) | [Young Mông stylist reconstructs ethnic costume](https://vietnamnet.vn/en/young-mong-stylist-reconstructs-ethnic-costume-2160973.html); [Văn hóa H'Mông tại Việt Nam](https://vietnamtourism.com/vi/van-hoa-h-mong-tai-viet-nam-cho-vai-thu-cong-va-homestay-o-v) |
+| H'Mông Đen (Black H'Mông) | Lào Cai (Sa Pa) | north_mountains | hemp dyed deep indigo, nearly black; men: loose trousers, long-sleeved shirt, jacket with an embroidered collar; silver buttons; women in Sa Pa: leggings / leg wraps, long waistcoat | `walker_hmong_m` (man; no hat: its shape differs between sources) | [Costumes of Mong people in Sa Pa](https://english.vov.vn/en/your-vietnam/costumes-of-mong-people-in-sa-pa-814480.vov); [Black Hmong traditional costume, Vietnam](https://nationalclothing.org/asia/22-vietnam/285-black-hmong-traditional-costume,-vietnam.html) |
+| Dao Đỏ (Red Dao) | Lào Cai, Yên Bái, Hà Giang | north_mountains | women: bright red headscarf with wool and silk tassels; long indigo / black tunic, collar and chest placket embroidered red with red wool pom-poms; belt wound 3-4 turns; black trousers embroidered on the lower legs (red, yellow, white); leg wraps. Men: black-indigo head cloth wound many times, short indigo jacket with a red strip on the left side, silver buttons at the right armpit | `dao_f`, `walker_dao_f`, `walker_dao_m` | [Độc đáo trang phục truyền thống của người Dao Đỏ](https://special.nhandan.vn/trang-phuc-truyen-thong-cua-nguoi-Dao-Do/index.html); [Vẻ rực rỡ của trang phục phụ nữ Dao Đỏ](https://vnexpress.net/ve-ruc-ro-cua-trang-phuc-phu-nu-dao-do-2932135.html) |
+| Thái (Black Thái) | Sơn La, Điện Biên, Yên Bái, west Nghệ An | north_mountains | snug dark blouse (xửa cóm), round neck, silver buttons (butterfly / bee shapes) at the shoulder; long black skirt (xỉn), plain in Sơn La / Yên Bái; indigo khăn piêu embroidered in many colours at both ends; bun on the crown (married) | `thai_f`, `walker_thai_f` | [Trang phục phụ nữ Thái](https://baovanhoa.vn/dan-toc-ton-giao/trang-phuc-phu-nu-thai-net-dep-van-hoa-doc-dao-cua-xu-thanh-209757.html); [Thai ethnic group dresses to impress](https://en.vietnamplus.vn/thai-ethnic-group-dresses-to-impress-post55974.vnp) |
+| Tày | Lạng Sơn, Cao Bằng, Bắc Kạn, Thái Nguyên, Hà Giang | north_mountains | indigo throughout, almost no embroidery: five-panel long dress to mid-calf, side slits, round buttons; pink belt tied at the back; black headscarf; wide trousers to the ankle; silver necklace | `walker_tay_f` | [The traditional attire of the Tay people in Lang Son](https://mytour.vn/en/blog/du-lich/the-simple-yet-elegant-beauty-of-the-traditional-attire-of-the-tay-people-in-lang-son-mytour.html); [L'ethnie Tày](https://special.nhandan.vn/dt_tay_fr/index.html) |
+| Ê Đê | Đắk Lắk, Phú Yên | highlands | women: indigo / black pullover short-sleeved top, narrow bands of red, white and yellow stripes at the collar, sleeves and hem; wrapped skirt to the heel | `ede_f`, `walker_ede_f` | [Traditional Costumes of the Ede](https://vietnam.vnanet.vn/english/tin-tuc/traditional-costumes-of-the-ede-316190.html) |
+| Gia Rai | Gia Lai, Đắk Lắk | highlands | women: indigo wrapped skirt with a patterned border round the hem, waistband with white / coloured tassels; short fitted long-sleeved blouse with one sleeve embroidered | `walker_giarai_f` | [Jarai ethnic minority group](https://special.nhandan.vn/jarai-ethnic-minority-group/index.html) |
+| Chăm | Ninh Thuận, Bình Thuận; An Giang, Tây Ninh | central_coast, mekong | long áo dài sewn closed (no side slits) over a skirt (white for young, black for married women), headscarf (the woven chest / waist belts and earrings belong to the festival set: not modelled) | `walker_cham_f` (dress = paint A) | [Áo dài Chăm hút hồn du khách](https://vnexpress.net/ao-dai-cham-hut-hon-du-khach-2949462.html) |
+| Khmer (Nam Bộ) | Sóc Trăng, Trà Vinh, An Giang, Kiên Giang, Bạc Liêu | mekong | everyday dress like the Kinh (dark trousers, light shirt); the sampot is festival / wedding dress | not modelled separately: the everyday characters cover it (monks: another kit) | [Khmer costumes](https://english.vov.vn/en/culture/khmer-costumes-313773.vov) |
+
+## Contents (mirrors chars.json; total 2672 kB)
 
 
 ### Characters
@@ -178,6 +201,15 @@ dismount(me, scene);                                  // keeps the world positio
 | `office_f` | f1 | adult | 0.9946 | 5263 / 900 / 210 | long (swappable) | — | — | office worker (woman): long-sleeved blouse (paint A) tucked in, belt, trousers (paint B), shoes |
 | `rider` | m2 | adult | 1.0195 | 7230 / 1097 / 243 | short | hat_helmet | — | motorbike rider in a rain poncho (paint A) over shirt and trousers (paint B), helmet |
 | `child` | ch | child | 0.8106 | 5819 / 1045 / 181 | short | — | — | school child: white shirt, navy trousers, red scarf, backpack (paint A); own walk, run and `play` (hops) |
+| `pyjama_f` | f1 | adult | 0.9946 | 5926 / 1006 / 242 | long (swappable) | — | — | woman in a bộ đồ bộ: matching flower-print short-sleeved top and loose trousers (paint A), flip-flops |
+| `sunjacket_f` | f1 | adult | 0.9946 | 7559 / 1279 / 252 | shaved (swappable) | — | — | woman in an áo chống nắng: long-sleeved hooded sun jacket (paint A), cloth face mask, wrap skirt to the ankle (paint B), sandals |
+| `shorts_m` | m1 | adult | 1.0674 | 6014 / 977 / 210 | short (swappable) | — | — | man in a T-shirt (paint A) and knee-length shorts (paint B), flip-flops |
+| `elder_m` | m2 | adult | 1.0195 | 6478 / 1035 / 208 | short | hat_cap | — | older man: white short-sleeved shirt (paint A) with buttons, dark trousers (paint B), cap, sandals |
+| `winter_m` | m1 | adult | 1.0674 | 5609 / 1035 / 181 | short (swappable) | — | — | man in a padded winter jacket (paint A, quilted) with a stand collar, trousers (paint B), shoes |
+| `hmong_f` | f1 | adult | 0.9946 | 8914 / 1788 / 271 | shaved (swappable) | — | — | H'Mông Hoa woman (Bắc Hà): indigo jacket with embroidered sleeve bands, pleated calf-length skirt with batik and embroidered bands, front apron, red belt, embroidered headcloth, black leg wraps, silver neck ring |
+| `thai_f` | f1 | adult | 0.9946 | 7076 / 1229 / 235 | shaved (swappable) | — | — | Thái woman: snug dark blouse (xửa cóm) with silver buttons at the shoulder, long black tube skirt (xỉn), indigo khăn piêu with embroidered ends, sandals |
+| `dao_f` | f2 | adult | 0.9555 | 7416 / 1375 / 222 | bun | — | — | Dao Đỏ woman: red headscarf with tassels, long indigo tunic with a red embroidered collar and placket and red pom-poms, belt, black trousers embroidered on the lower legs, leg wraps |
+| `ede_f` | f1 | adult | 0.9946 | 8573 / 1348 / 315 | bun (swappable) | — | — | Ê Đê woman: indigo pullover short-sleeved top with red / white / yellow stripe bands at the collar, sleeves and hem, wrapped skirt to the heel with the same bands |
 
 ### Clips
 

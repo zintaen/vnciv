@@ -12,7 +12,30 @@ VT = "https://www.vietnamtourism.com/vi/transport/"
 SPL = "https://sunparadiseland.com/"
 PQE = "https://phuquocexpress.com/"
 
+DSVN = "https://giotaugiave.dsvn.vn/"
+# the North–South line's (maTuyen 1) trains: option 1 = Thống Nhất, 2 / 3 = local trains of the north / south;
+# chieu 1 = southbound (odd train numbers), 0 = northbound. One sample day of the 17.8–30.12.2026
+# timetable and one Tết 2027 day (the TN trains run only at Tết).
+DSVN_LISTS = [(o, c, "2026-12-15") for o in (1, 2, 3) for c in (1, 0)] + [(1, c, "2027-02-01") for c in (1, 0)]
+# paTau (the timetable's run id, from those lists) → day: every SE train, TN3–TN6 at Tết, one run of each local service
+DSVN_RUNS = {p: "2026-12-15" for p in (9071, 9175, 9177, 9178, 9179, 9183, 9188, 9189, 9190, 9191, 9192, 9193, 9196, 9199,
+                                       9200, 9207, 9208, 9213, 9214, 9294, 9300, 9301, 9309, 9311, 9312, 9315, 9316, 9334,
+                                       9581)} | {p: "2027-02-01" for p in (9359, 9361, 9366, 9368)}
+
 SOURCES = [
+    dict(id="transit_dsvn", title="Vietnam Railways timetable (giotaugiave.dsvn.vn): North–South line, station by station",
+         publisher="Đường sắt Việt Nam (Vietnam Railways), Trung tâm Công nghệ thông tin", homepage=DSVN, license=OPERATOR,
+         description="The public timetable look-up's read-only JSON (the requests its own page makes): the trains of the "
+         "Hà Nội – Sài Gòn line on 15 Dec 2026 and 1 Feb 2027 (api/mactaus) and each run's stations with their km from the "
+         "train's origin, arrival and departure (api/giotaus). The site states \"© 2026 Đường sắt Việt Nam. All rights "
+         "reserved.\" and no data licence: the times are cited as facts, the responses are not redistributed. Fetched "
+         "with a few spaced requests and the pipeline's User-Agent; no login, booking or fare endpoints.",
+         used_for=["transit.json rail: SE and TN trains' times and km at every station",
+                   "travel.json: the role-play's direct train legs (Hà Nội – Đà Nẵng and the other through services)"],
+         files=[(DSVN + f"api/mactaus?ngayDi={d}&maTuyen=1&chieu={c}&option={o}", f"mactaus_option{o}_chieu{c}_{d}.json")
+                for o, c, d in DSVN_LISTS]
+         + [(DSVN + f"api/giotaus?paTau={p}&fromKm=0&toKm=1726&ngayDi={d}", f"giotaus_{p}_{d}.json")
+            for p, d in DSVN_RUNS.items()]),
     dict(id="transit_rail_timetable", title="North–South railway: SE train times, 17 Aug – 30 Dec 2026",
          publisher="Báo Văn hoá and SGGP (Vietnam Railways' departures and periods); vietnamtourism.com route pages (station "
          "times, stated to be from Vietnam Railways' giotaugiave.dsvn.vn timetable, checked 23 Nov 2026); seat61.com",
@@ -21,7 +44,7 @@ SOURCES = [
          "(SGGP), and departure / arrival times of SE1–SE8 at Hà Nội, Ninh Bình, Đồng Hới, Huế, Đà Nẵng, Nha Trang and Sài "
          "Gòn with each station's route distance from Hà Nội (vietnamtourism.com, a private travel site citing the official "
          "timetable). seat61 is kept for its station list only (its times are an older timetable).",
-         used_for=["transit.json rail: train times and station distances"],
+         used_for=["transit.json rail: the timetable period, the trains running at Tết 2027 and a check of the terminal departures"],
          files=[("https://baovanhoa.vn/doi-song/mo-ban-ve-tau-giai-doan-sau-he-voi-nhieu-uu-dai-hap-dan-242898.html", "baovanhoa_242898.html"),
                 ("https://www.sggp.org.vn/ga-sai-gon-mo-ban-300000-ve-tau-tet-dinh-mui-2027-post870259.html", "sggp_870259.html"),
                 (VT + "hanoi-ho-chi-minh-city", "vietnamtourism_hn_hcm.html")]

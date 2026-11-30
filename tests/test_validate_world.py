@@ -67,6 +67,18 @@ class ValidateWorld(unittest.TestCase):
         self.assertGreater(c["houses"], 10_000_000)
         self.assertEqual((c["road"], c["rail"], c["ride"]), (0, 0, 0))
 
+    def test_country_life(self):
+        """divworld: the regional life and the sea's vessels break no core/rules.js rule (0 each); diverse and present."""
+        life = (self.res.get("country") or {}).get("life")
+        if not life:
+            self.skipTest("no local country archive")
+        rules = ["offCarriageway", "offBuildings", "landOnLand", "vesselOnWater", "inSeason", "laneOk", "groundContact"]
+        self.assertEqual({k: life[k] for k in rules}, dict.fromkeys(rules, 0), life.get("worst"))
+        self.assertGreater(life["kinds"], 80)
+        self.assertGreater(life["sea"], 100)
+        for d in ("building", "flora", "animal", "person", "vehicle", "vessel", "structure"):
+            self.assertGreater(life["byDomain"].get(d, 0), 0, d)
+
     def test_streets(self):
         # C14 street tiles (blocks of 3 × 3, the default hash sample + each scene's east-edge block): nothing drawn on
         # a carriageway, nothing on a carriageway; what the data maps stays under caps (OSM buildings over tracks, a
@@ -83,11 +95,11 @@ class ValidateWorld(unittest.TestCase):
                 self.assertLessEqual(st[k], cap)
         # osmfull: core/rules.js over the tiles' things (OSM and illustrative): every thing's nature known, the rest
         # under small caps (mapped things the fit squeezes: a pole where the drawn street reaches it)
-        if st.get("rules"):
-            self.assertEqual(st["rules"]["thing.nature_known"], 0)
-            for k, cap in {"tree.off_carriageway": 40, "post.on_sidewalk": 20, "sign.off_carriageway": 30}.items():
+        if "rules" in st:  # (core/rules.js check over thingProbe: violations by rule)
+            self.assertEqual(st["rules"].get("natureKnown", 0), 0)
+            for k, cap in {"offCarriageway": 10, "offBuildings": 10, "onSidewalk": 10, "landOnLand": 40}.items():
                 with self.subTest(k):
-                    self.assertLessEqual(st["rules"][k], cap)
+                    self.assertLessEqual(st["rules"].get(k, 0), cap)
         # roads meet across every scene square's edge (the scene's frame, logic.js frameOf, then stitched): no gap over
         # 0.5 m where a street road of the class continues; a few scene roads have none (class change, fitted away)
         sm = st["seams"]

@@ -15,7 +15,7 @@
 >   pupils_per_teacher, growth_9m2026, industry_jobs_2026` (HDI and FDI on states and the nation are 2025, on cities 2024).
 >   Every city/state/nation record has `years: {field: year label}`; `nation.cities_basis` holds the 2024 national
 >   HDI/FDI to compare cities with; `nation.series` = `{indicator: {unit, values: {year: v}, status: {year: s},
->   source: {year: url}}}` is NSO's national row of every timeline series, in NSO units; `nation.nation` also has `employed_lfs, informal, life_exp,
+>   source: {year: url}}}` is NSO's national row of every province series, in NSO units; `nation.nation` also has `employed_lfs, informal, life_exp,
 >   gdp_provinces` (the sum of the provinces' GRDP) and the 34-province-only fields. `growth_years` is [2019, 2025]; `gdp_year` 2025.
 >   `nation.nation.jobs` is national employment by industry; `nation.currency` holds the VND→USD rate.
 > * **Yields**: food = paddy (`unit: "tonnes"`), production = employed workers, gold = GRDP (usd), science =
@@ -74,7 +74,7 @@
 >     `national_musd`; routes have no `tmiles_m`/`top_commodity`.
 >   * **disasters.json**: `{version, sources, vintage (string), typhoons: {since, radius_km, provisional_seasons, min_kt, strong_kt, rule,
 >     counties: {columns: [geoid, total, strong, last_date], rows}, states: {abbr: {total, strong}}, national: {storms,
->     strong, by_year: [{year, storms}], strongest: [storm], recent: [storm]}}}`, storm = `{name, season, date, max_kt,
+>     strong, strongest: [storm], recent: [storm]}}}`, storm = `{name, season, date, max_kt,
 >     strong, hexes, provinces, provisional}` (`provisional`: IBTrACS track type PROVISIONAL / US-PROVISIONAL, not yet a
 >     final best track; `provisional_seasons` lists the seasons with such storms).
 >   * **citizens.json**: rows residence, work, skills, households (`total`/`counts` null for households: only shares are
@@ -127,25 +127,31 @@
 >   * **ethnic.json**: `{source, date, unit, note, rules, groups: [56 names], nation, former: {city id: {name, province,
 >     total, minority_share, kinh_share, largest, pop: [56]}}, provinces: {abbr: {name, total, minority_share, kinh_share,
 >     largest, pop}}}` (nation has the same fields without name/province).
->   * **forest_loss.json**: `{source, years, canopy_min, unit: "ha", rules, note, cells, forest2000_ha, peak_year,
->     loss_ha: [per year, per cell], provinces: [{abbr, forest2000_ha, loss_ha, share}], national}` (cells = the hexes listed).
 >   * **sealevel.json**: `{source (etopo: ETOPO1), delta_source (mekong_dem), delta_cells (hexes whose shares come from the Mekong-delta DEM), levels: [m], unit, hex_area_km2, rule, note, cells, land_pct, share: [per level, per cell]}`.
->   * **history.json** (lazy, built by `ext_society_history.py` from data/stats/history/events*.json): `{version: 2, source,
->     rules (what qualifies, date, position, cite, neutral, legend), categories: {id: name}, events: [{id, date, year,
->     category (dynasty | modern | admin | infra | disaster | culture | economy | science), title, text, title_vi, text_vi,
->     cite (the article, or an official page in data/stats/history/web.json), revid (the Wikipedia revision holding the
->     evidence; null for an official page), evidence (verbatim sentence), x, y, lon, lat (null = no single place), place,
->     placed (how it was placed), also?: [{cite, revid, evidence}], story?: [chapter id], storm?: {name, season} (a
->     timeline.json storm), wonder?: (a wonders.json id)}]}`.
 >   * **places.json** (eager): `{sources, rules, archipelagos: [{id, name, owner, x, y, islands}], slogan: {text, en, x, y},
 >     islands: [{name, group, x, y}] (no English label: Wikidata's are often the occupiers' names), towns: [{name, x, y, population, kind}]}`.
->   * **timeline.json** (lazy): `{sources, years (2010 to the newest storm season: the first year with an NSO series; every
->     pre-2025 year is drawn on the 63-province frame, which holds from 2008), fx, fx_used, provisional_seasons (IBTrACS provisional seasons, from disasters.json), merger: {date, before, after}, series: {id: {unit, source,
->     lens, levels: {"63"|"34": {code: {year: value}}}, lens_values, status: {year: final | prel | est}, status_levels?,
->     note (a definition break inside the series, or null: e.g. poverty 2016-2020 vs 2022-2025 multidimensional standard
->     (income poverty 2010-2015 is its own series `poverty_rate_income`, lens null), labour ICLS19 from 2021, HDI PPPs, population revised to the 2019 census, urban population 2025 after the ward rearrangement),
->     tables (each distinct source table/URL of the series; `source` is only the first row's), table_of: {"63"|"34": {year: [index into tables]}}}},
->     storms: [{name, season, date, max_kt, cells}], events: [{date, id, title, text, wonder?, source}], note}`.
+>   * **indicators.json** (lazy, `pipeline/build/indicators.py`, replaces timeline.json): the latest published figure of
+>     every province indicator, on the 34 provinces of 2025. `{version, sources, frame: "34", rules: {frame, latest,
+>     regions, nation, lenses}, regions: {id: {name, name_vi, members34: [abbr], members63: [ISO]}}, indicators: {id:
+>     {kind: series | lens, unit, lens (map lens id or null), source, tables (the source tables of the year shown), year,
+>     data_year (int), status (final | prel | est | ""), frame: "34" | "63", agg (pipeline/agg.json rule: sum |
+>     weighted:<weight> | none), aggregated: null | {from: "63", rule, nature: "modelled"}, note (a definition break, or
+>     null), how? ("hex_mean": a per-hex lens's mean of each province's hexes), timeless?, values: {abbr (or ISO code on
+>     frame 63): number}, nation (NSO's national figure of the same year and unit, or null), nation_status, region_weight
+>     (null = the plain mean of the region's provinces, for a count or total; else the weight: the agg rule's own
+>     `weighted:<w>`, `area` for a per-hex theme, `population` for any other rate, share, index or per-person figure),
+>     regions: {region id: that mean (null when a member with a value has no weight)}}}}`. A series ids = `data/stats/series/*.csv` stems (+ `pci`,
+>     `exports_customs`); a lens entry exists for a province lens without a series (not `crop_*`, not category).
+>     **Frame rule** (`pipeline/agg.json`, as data): a value published for the 34 provinces is used as published (rows
+>     whose unit says DERIVED, the rice and cereal sums made in `pipeline/nso`, are flagged `aggregated`, rule sum);
+>     else the 63 former provinces are combined over each province's members (Resolution 202/2025/QH15,
+>     `pipeline/admin.py NEW`): `sum` for counts and totals, `weighted:<population | population_2019 | employed |
+>     labour_force | area>` = Σ(w·x)/Σ(w) with the weight of the same year; a province with a member lacking a value or a
+>     weight gets none; `none` (no correct weight, or the measure changes meaning when former provinces merge, e.g.
+>     migration, Gini, HDI) keeps frame "63". **Regions**: the six regions the NSO Statistical Yearbook 2025 groups the
+>     34 provinces in (`data/stats/p34/regions_2025.csv`, appendix p.1147-1148); a former province is in its 2025
+>     province's region. The yearly values themselves stay in `data/stats/` (`indicators.read_series()`); the client
+>     never sees a year series.
 >   * **air_routes.json** (lazy, built by `trade.py`): `{version, sources, rules: {tables, service, domestic,
 >     international}, articles: {"en:SGN": {title, revid, timestamp, retrieved, url}}, airlines: {id (Wikidata item, or
 >     "lang:link" when none): {name, iata|null}}, domestic: [{a, b (IATA, a < b), airlines: [{id, service (scheduled |
@@ -153,11 +159,6 @@
 >     international: [{vn, foreign (IATA), airlines}], foreign_airports: {IATA: {name, country, municipality, lon, lat}},
 >     dropped_links}`. Every domestic airline is listed in the articles of both airports.
 >   * Motion data (lazy, `pipeline/build/ext_motion.py`; every selection rule is in the file's `rules`):
->     * **storm_tracks.json**: `{sources, cols: [time, x, y, kt], rules, storms: [{id (IBTrACS SID), name, season, date,
->       max_kt, agency (JMA | JTWC), points: [[time (ISO UTC "1980-06-26T00:00Z"), x, y, kt | null]]}]}`; `storms[i]` is
->       timeline.json `storms[i]`; points sorted by time, inside the map plus one point just outside at each edge crossing.
->     * **merger.json**: `{sources, date, rules, provinces: [{abbr, name, centroid: [x, y], anchor (cell), order (1..23),
->       order_from (resolution | code), members: [{iso, name, centroid, anchor, keeps_name}]}]}` (the 23 merged provinces).
 >     * **motion_routes.json**: `{sources, rules: {rail, sea, air}, rail: [{id (north_south | branch_n), kind (main |
 >       branch), from, to, from_city, to_city, cells, pts: [[x, y]], km}], sea: [{port, name, seaport, class, land_hexes,
 >       pts}] (illustrative; pts[0] = the port), air: [{a, b (city ids), airport_a, airport_b, rank, airlines, dist_km,
@@ -362,10 +363,28 @@ Produced by `pipeline/build/lenses.py`.
     "scale": "log|linear", "domain": [1, 2000],   // 2nd-98th percentile of the hex values, computed at build time "ramp": ["#..", "..."], "higher_is": "good|bad|neutral",
     "source": "acs_5yr", "description": "...",
     "values": [number|null],       // per cell; null on non-US cells
-    "note": "..."                  // optional: a short caveat the legend always shows (e.g. what a count does not measure)
-  }]
+    "note": "...",                 // optional: a short caveat the legend always shows (e.g. what a count does not measure)
+    "level": "34" | "63",          // province lenses: the frame each hex's value belongs to
+    "data_year": 2025,             // the calendar year the data ends in (pipeline/build/indicators.py: the year label's
+                                   // last year, else pipeline/freshness.json `years`)
+    "timeless": "...",             // optional: terrain and climate normals never age (freshness.json `timeless`)
+    "agg": "sum|weighted:<w>|none",// optional: the 63 → 34 rule (pipeline/agg.json) of a lens painted by province
+    "aggregated": {"from": "63", "rule": "...", "nature": "modelled"}, // optional: combined from the 63 (also nature,
+                                   // nature_note "Aggregated from the 63 former provinces")
+  }],
+  "freshness": {"max_age_years": 5, "rule": "..."}
 }
 ```
+
+**Province frame and freshness** (`pipeline/build/indicators.py`, run after every `ext_*` builder): a lens painted by
+the 63 former provinces is repainted on the 34 (every hex of a province holds its value): NSO's 34-province table when
+`pipeline/agg.json` names one (`published`: `data/stats/p34/<file>`, `scale`, `usd` at the year's World Bank rate,
+`per` another file) for the lens's year, else its former provinces combined by `agg` (marked modelled); `agg: none`
+keeps `level: "63"` ("công bố theo 63 tỉnh cũ (năm X)" in the legend). The legend shows every lens's data year
+(`lg-year`). A lens with `data_year` more than `freshness.max_age_years` before the current Vietnam year
+(`app/provenance.js stale()`, core/clock `now`) is dropped when lenses_index.json loads (main.js `fillLenses`): not in
+the Map panel, search, palette or 📊, and a `#lens=` link to it opens the default map. docs/DATA_REFRESH.md "Stale
+sources" lists them (checked by tests/test_presentdata.py).
 
 **What the browser loads.** lenses.json is the build artefact every lens builder appends to; it is not deployed.
 `pipeline/build/pack.py` (run by `store.write_web("lenses.json", …)`, by `pipeline serve`, by `tools/regress.py` and by
@@ -657,6 +676,7 @@ and `faa_airports` (both in `pipeline/sources/transport_hubs.py`). About 200 kB.
   "rail_tiers": [{"id": "main", "name": "Main line"}, {"id": "secondary", "name": "Secondary line"}],
   "hubs": {"L": "Large hub", "M": "Medium hub", "S": "Small hub", "N": "Nonhub primary"},
   "roads": [[3721, 3722, 0, "I-95"]],   // [cell a, cell b, class index, route name or null]; a < b, neighbours, unique pair
+  "bridges": [[x0, y0, x1, y1]],         // long road bridges / causeways next to water (map units): roads over water only along these
   "rail": [[3721, 3845, 0]],            // [a, b, tier index]; a < b, neighbours, unique pair
   "ports": [{"id": "2031", "name": "Houston Port Authority", "type": "coastal|great_lakes|inland", "rank": 1,
              "tons": 309531236, "domestic": …, "foreign": …, "imports": …, "exports": …, "year": 2023,   // short tons
@@ -893,57 +913,6 @@ NOAA events span many states: never add state costs together into a national fig
 helper `disasters.county_declarations(fema_interim, geoids)` gives the per-county counts used by the `disasters` lens,
 the counties.json column and this file, so the three always agree.
 
-### borders_history.json (lazy)
-
-The province map at each change from 1976 to 2026, and before that the North's provinces of 1965 and 1968, for the
-journey "Bản đồ qua các thời kỳ" (`web/js/ext/story/journeys.js`, drawn by the engine in `web/js/ext/borders`; the old
-link `borders=<frame id | year>` opens the journey at that frame). Built by
-`pipeline/build/ext_borders.py` from sources `borders_legal` (the 1965 and 1968 texts of the DRV National Assembly's
-Standing Committee and the National Assembly resolutions of 1975–2008: Wikisource, and thuvienphapluat.vn / vbpl.vn
-via the Internet Archive),
-`borders_wiki` (Vietnamese Wikipedia revisions, chiefly the year-by-year list in "Đơn vị hành chính cấp tỉnh (Việt
-Nam)"), `hdx_cod_ab_vnm_2020` (admin 2: the 708 districts of 2020) and `hdx_cod_ab_vnm` (the 34). The builder fails when
-a frame's province count or kind split is not the stated one, when a district is lost or claimed twice, or when a
-change's `evidence` sentence is not in its downloaded source file.
-
-```js
-{
-  version: 1, sources: [...], n_land: 5195,        // world.json hexes with owner >= 0
-  rules: {frames, before1976, cells, districts, members, 2025, counts}, rules_vi: {...},   // the selection rules, as text
-  frames: [{
-    id: "1965" | "1968" | "1976" | "1977" | "1978" | "1979" | "1982" | "1989" | "1991-08" | "1991-12" | "1996" | "2003" | "2008" | "2024" | "2025" | "2026",
-    date: "1976-07-02",                  // the resolution's adoption (2008: in force 1 Aug; `adopted` holds 29 May)
-    count: 38, count_note?: "derived" | "north",   // province-level units; 1991-08 (49) derived from the resolution; 1965 (28), 1968 (26) "north": the North's list + Vĩnh Linh, see rules.counts
-    kinds: {province: 35, city: 3, zone?: 1},   // the "south" region is not counted
-    line17?: true,                       // 1965, 1968: one province of kind "south" = everything south of the 17th parallel
-    title, title_vi,
-    legal: [{text, text_vi, url, file, source}],                   // legal basis; url = the human-readable page
-    changes: [{text, text_vi, status, url, evidence}],             // one card per change; status = name/rank only
-    approx: [{text, text_vi}],                                     // where the hex map is coarser than the law
-    provinces: [{name, kind: "province" | "city" | "zone" | "south", from: [2020 provinces], plus?: [...], minus?: [...], hexes}],
-    cells: [province, run, province, run, ...],                    // over the land hexes in hex order; runs sum to n_land
-  }],
-}
-```
-
-* Before 2025 a province is a set of 2020 districts; a land hex takes the province of its 2020 district (the district
-  under most of its 7 sample points among those of its former province on world.json, so the 63 nest exactly). The
-  1976 map is unions of 2020 provinces with a few district exceptions (Đình Lập, Côn Đảo, Cần Giờ, Trường Sa, Than
-  Uyên/Tân Uyên, the Hà Nội districts); each later frame applies its resolution's splits and moves to the one before.
-* `2008` equals world.json's 63 former provinces hex for hex; `2025` and `2026` equal its 34 (`owner`) hex for hex
-  (tests/test_borders.py checks both, the counts, and that every land hex is assigned in every frame).
-* 1965 and 1968 are built backwards from the 1976 map (each undoes the merger that ended it, with the districts its
-  sources name). Only the North (Democratic Republic of Vietnam) is divided; south of the 17th parallel is one region
-  ("Phía nam vĩ tuyến 17", kind `south`), drawn greyed with the dashed line "Vĩ tuyến 17 (1954–1975)" along the 2020
-  Vĩnh Linh / Gio Linh and Quảng Bình / Quảng Trị boundaries (tests check the North of 1968 against the 1976 map and the
-  25 names of the 1975 list).
-* Province names are those of the time; `from`/`plus`/`minus` name 2020 units ("Huyện Mê Linh (Hà Nội)").
-* Browser handle `app.borders` (phase J: an engine, no dock or mode of its own): `load()`, `apply(k, {animate})` (frame k
-  replaces the map's borders, outlines and names; the hexes that changed since the frame shown before glow, the old
-  lines fade), `clear()` (the map's own borders back), `diffBox(a, b)` (the box of the hexes that changed, or null),
-  `resolve(idOrYear) → k`, `frame` (current id or null), `frames() → Promise<[{id, date, count}]>`; `show(idOrYear)` /
-  `close()` open / close the journey (e.g. "see this year's boundaries" in the History list).
-
 ## sources.json
 
 A list of `{id, title, publisher, homepage, license, description, used_for, vintage, files: [{file, url, retrieved, sha256, bytes}]}`.
@@ -1028,8 +997,12 @@ first (true consumes it), then the `"mapclick"` handlers, then the default (sele
 
 **Map toggles.** `app.ui.addMapToggle({id, label, icon, get() → bool, set(on), title?, default?, group?, groupLabel?,
 hash?}) → remove()`: a switch under "Hiện trên bản đồ / Show on map" in the **Bản đồ / Map panel** (ui/lenses.js), the
-one dock button "🗺 Bản đồ: <current theme> ▾" that also holds the theme picker ("Tô màu theo / Colour by"). `group`
-puts it under a section: the known ids, in this order, are `display`, `transport`, `energy`, `geography`, `nature`,
+one dock button "🗺 Bản đồ: <current theme> ▾" that also holds the theme picker ("Chủ đề số liệu / Data themes").
+The panel has three tiers, in this order: "Đang diễn ra / Happening now" (the live layers `NOW_IDS` in app/api.js: traffic,
+flows-*, weather, wind, lightning, now-aq, now-quakes, now-storms, regions-weather, nature-fires, nature-air,
+nature-quakes, as one flat section), "Nơi chốn / Places" (groups geography, nature, culture, history, everyday, living,
+economy, places) and "Khác / Other" (transport, energy, military, any other group, ungrouped, h3, display last); the
+themes (lenses) are the third top-level group, shown beside them. `group` puts it under a section within its tier: the known ids, in this order, are `display`, `transport`, `energy`, `geography`, `nature`,
 `culture`, `history`, `living`, `economy`, `weather`, `places`, `military` (app/api.js `GROUPS`); any other id gets its own
 section after them, headed by `groupLabel` (pass it already translated) or `t(group)`; no group = last. The panel has
 a filter box that matches labels, titles and section names. `set` is yours (flip the state your layer's `visible()`
@@ -1112,7 +1085,7 @@ button sits on its top edge, outside the element (an owner's children stay its o
 to resize, flick to the next height, drag the selection panel below its peek to close it; tap / Enter / Space steps
 peek → half → full → half, ↑ / ↓ one step, Home / End peek / full. The map's usable area (`app.visibleArea()`) ends
 at the sheet's top and follows its height. `app.ui.sheet(el)`: phones only (desktop unchanged); while `el` shows
-(`el.hidden` false) it counts as an open dock (`body.dock-open`: the year bar hides until it closes, the map frames above it);
+(`el.hidden` false) it counts as an open dock (`body.dock-open`: the map frames above it);
 `app.ui.sheetOpen()` says whether one shows. The season calendar uses it. The bottom row on phones also holds
 Search (focuses the search box) and More (opens the "Thêm" menu above it).
 
@@ -1145,12 +1118,14 @@ font) and, if they land later, clears the banner caches (`resetBannerText`) and 
 change to the cached map (an extension's layers, data arriving) waits up to 250 ms so the next ones share one
 render (a pan off the cache or a zoom renders at once; during a camera flight in that window or in the first-visit
 intro it waits for the landing while the scaled cache covers the view at most 2× zoomed in, not during a lens fade).
-Extensions that wait for big data in `install` (timeline, story) come after the map's own art in `ext/index.js`. The opt-in ones (`ext/index.js` LATE: `h3`, off by default, and `game`, a menu item) are not preloaded: they install once the rest are in and the page is idle (`requestIdleCallback`, ≤ 1.5 s), unless the link names them (`layers=…h3`, `h3t=`, `game=`), which loads them with the rest; their hash keys wait in the link meanwhile, `app.extensions` grows and `extensions` is emitted again. `manifest.webmanifest` (icons in `img/app/`, from the flag
+Extensions that wait for data in `install` (story) come after the map's own art in `ext/index.js`. The opt-in ones (`ext/index.js` LATE: `h3`, off by default, and `game`, a menu item) are not preloaded: they install once the rest are in and the page is idle (`requestIdleCallback`, ≤ 1.5 s), unless the link names them (`layers=…h3`, `h3t=`, `game=`), which loads them with the rest; their hash keys wait in the link meanwhile, `app.extensions` grows and `extensions` is emitted again. `manifest.webmanifest` (icons in `img/app/`, from the flag
 emblem) and `sw.js`, registered by `app/pwa.js` after the extensions (https or localhost; never in an embed; a local
 checkout, version "dev", only with `?sw=1`): one cache per build `vnciv-<BUILD>` (CI stamps `BUILD` in sw.js with
-the commit, like version.js), the app shell precached, other same-origin files cache-first, `data/` (and
-`data/lens/`) stale-while-revalidate, page loads answered with the cached index.html (offline.html when there is
-none), other origins (Supabase, Wikimedia, Open-Meteo, NOAA) never touched. A new build installs and waits; the page
+the commit, like version.js), the app shell precached, other same-origin files and `data/` cache-first (a hit is
+always this build's file; nothing of the next build is revalidated into it), the live files of the `vnciv-weather`
+bucket network-first with the last good copy in cache `vnciv-live` (kept across builds; the page judges their age with
+core/clock `feedState`), page loads answered with the cached index.html (offline.html when there is none), the
+Worker's `api/` (login state, presence counts), range requests (PMTiles) and other origins (tiles, Wikimedia, the Supabase API) never touched. Tested by `tests/sw.mjs`. A new build installs and waits; the page
 shows "Bản mới — tải lại" and its button activates the new build and reloads.
 
 **Search** (one box, round 16): the top-bar box (`#search-input`; `/` and Ctrl K / ⌘K focus it) lists places first
@@ -1186,21 +1161,13 @@ window that is not focused, with Effects off or with reduced motion.
   replaces the current entry (the host page's Back is never touched), `tour=` is dropped, localStorage is an in-memory
   store, and the top bar shows only the theme key and "Open on atlasvn.online ↗".
 
-**Year views (ext/timeline).** `app.setLensView(fn | null)`: `fn(lens)` returns a lens-shaped object (own `id`,
-`values` per hex, `domain`, `note`, ...) that is coloured, shown in the legend and the hex tooltip instead of the active
-lens, or null for the lens itself; `state.lens`, the hash and the picker stay on the real lens. `fn` is called often
-(every tooltip), so cache its result. `app.refreshLens()` re-applies after the view's output changed (e.g. a new
-year); `app.shownLens()` is the lens as drawn. `app.bannerPopulation = (city) => number | null`: the population shown
-on that city's banner instead of `city.population` (swapped in for the banner draw only). `world.js adminBorders(w,
-"63" | "34")` returns `{bands, stateLines, bandColor, stateLabels}` for the 63 former provinces (`world.county`) or
-the 34; the timeline swaps them into `w` for years before the 2025 merger (`render/map.js` uses `w.bandColor ||
-w.stateColor` for the border bands). Hash key `year=` (absent = the latest data, "now").
-Replays (`ext/timeline/replay.js`, all on `app.motion`, one at a time in a bottom bar; Esc / ✕ close it): a storm
-or a whole season along storm_tracks.json (▶ in the storms card; 1 day ≈ 1.5 s at ×1), the 2025 merger from
-merger.json (stepping into 2025 or the merger card's button; hides `w.stateLabels` while it runs) and the forest
-loss adding up 2001→2025 (the forest lens's ▶ button; an overlay over the lens as published, no cache re-render
-per year). Effects off / reduced motion: the storm shows its complete still track, the merger and forest jump to
-the end state.
+**Lens views.** `app.setLensView(fn | null)`: `fn(lens)` returns a lens-shaped object (own `id`, `values` per hex,
+`domain`, `note`, ...) that is coloured, shown in the legend and the hex tooltip instead of the active lens, or null for
+the lens itself; `state.lens`, the hash and the picker stay on the real lens. `fn` is called often (every tooltip), so
+cache its result. `app.refreshLens()` re-applies after the view's output changed; `app.shownLens()` is the lens as
+drawn. (The year bar that used it, ext/timeline, was removed on 2026-11-30: the atlas shows the present; an old `year=`
+link opens the map at now and the key is dropped, ext/explore's dead keys.) `world.js adminBorders(w, "63" | "34")`
+returns `{bands, stateLines, bandColor, stateLabels}` for the 63 former provinces (`world.county`) or the 34.
 
 **Optional state and debug handles** (not data contracts; don't rely on them from other extensions without asking):
 * `state.cityBadges`: an optional `Map<city id, {label, color: "#rrggbb"}>` that `render/banners.js` reads to draw a
@@ -1225,7 +1192,7 @@ One engine for every animation, on main.js's frame loop. The cached static map i
 draws per-frame art above it. **Idle = zero frames**: the loop requests frames only while a tween runs or a
 registered item's `active()` is true, and only while motion is enabled.
 
-* **Declutter** (web/js/app/declutter.js, one API for the 2D map and the coming 2.5D entity layer): icons of different
+* **Declutter** (web/js/app/declutter.js, one API for the 2D map and the 2.5D entity layer, ext/twofive): icons of different
   layers never sit on each other. A static layer calls `o.claim(x0, y0, x1, y1[, p])` (map units) before an icon and
   leaves it out on `false` (`o.label()` boxes claim too; one registry per static render); the granted boxes and the
   labels seed every frame's motion registry, where an item calls `f.claim(…, p)` / `f.free(…, p)` (map units; the owner
@@ -1269,7 +1236,7 @@ registered item's `active()` is true, and only while motion is enabled.
 * `app.motion.items()` → the registered ids (debugging).
 
 Built-in uses (main.js / render/*): a picked lens recolours as a ripple from the middle of the view (~480 ms) and a
-timeline year step (`app.refreshLens()` when `app.shownLens()` changed) crossfades (~380 ms): the old cache canvas
+lens view change (`app.refreshLens()` when `app.shownLens()` changed) crossfades (~380 ms): the old cache canvas
 is kept (swapped, not copied) and drawn fading over the new one, freed afterwards; the selected province's border
 gets one glint sweeping around it (1.1 s, `render/map.js isAnimating`); the selected city's banner pops
 (`state.bannerPop`, 340 ms); the hovered hex fades in (`state.hoverFade`, 140 ms); panels, docks and the tooltip
@@ -1292,7 +1259,7 @@ left"): it registers once and keeps only its own styling (width, padding, a CSS 
   `left` / `top` (px), `max-width` / `max-height` when it has to be smaller, and `transform: none` (so a CSS
   `translateX(-50%)` default is fine). Give it `overflow: auto` if it may be shortened.
 * `slot`: `"tl" | "tr" | "bl" | "br" | "tc" | "bc"`: the corner (or centre band) of the map area it starts from; `null` =
-  placed by its own CSS (measured, never moved: the legend, the year bar, the Map button, the minimap). `order`: its
+  placed by its own CSS (measured, never moved: the legend, the Map button, the minimap). `order`: its
   place in the slot's stack (0 in the corner, the next one beside it, away from the corner).
 * `minW` / `minH`: the least it accepts beside / under a neighbour (default: its natural size).
 * `kind`: `"fixed"` (never gives way) | `"user"` (opened by the reader: a card, a bar, a dialog-like panel) | `"ambient"`
@@ -1309,11 +1276,11 @@ leaves less, and its natural height or less if something across its column leave
 **Eviction rule** (the only one): when an item cannot get `minW` / `minH`, the conflicting overlay with the lower rank
 gives way: fixed > user (the most recently opened first) > ambient (by priority). A user overlay `close()`s; an ambient
 one hides and comes back as soon as a pass finds room. A user card with nobody to blame (just a narrow map) still opens,
-smaller (down to 60 px). Phones: at most one placed user card at a time (the latest), besides the year bar, legend and
+smaller (down to 60 px). Phones: at most one placed user card at a time (the latest), besides the legend and
 sheets.
 **Manager rules** (not collisions, kept here so the width lives in one place): up to `PANEL_OVER_DOCK_W` (1180 px) an
 open province panel covers a right dock (`body.panel-over-dock`: `--dock-right: 0px`; `visibleArea()` agrees); the
-minimap hides (`body.mm-off`) when the bottom row has no room beside it for the year bar on one line, and the bottom
+minimap hides (`body.mm-off`) when the bottom row has no room beside it, and the bottom
 row itself (`body.la-off`) when less than 120 px of map is left (a left dock beside the province panel on a tablet, where
 the dock also stops at the panel's edge). The area's left edge is the left dock's real edge, so a card never sits on it.
 **Passes** run in a microtask (never a frame: idle stays at 0 rAF) after a resize, a size change of a registered element,
@@ -1326,9 +1293,9 @@ a body class / style / child change and any `hidden` change under `<body>`; each
 | tl | 0 status chips (ambient 1) · 1 storms / History / event card (ambient 4 / user) · 2 City View map legend (ambient 4) · phones: 2 time-lapse card (user), 3 3D panel (ambient 2) |
 | tr | (docked legend, CSS) · 1 season calendar (user; phones: a sheet) |
 | tc | 0 3D panel (ambient 2) |
-| bl | (minimap, fixed) · 1 "3 things to try" (ambient 2) |
-| br | (legend ambient 5, rice card ambient 3, year bar and Map button fixed: #lens-area's column) · phones: 1 rice card |
-| bc | 0 replay bar (user) · 1 time-lapse card (user) · 0 journey card (fixed; the replay bar, minimap, and on phones the legend and timeline card, hide during a journey) |
+| bl | (minimap, fixed) · 1 "3 things to try" or, on a later visit, "Hôm nay ở quê bạn" (ambient 2; never both) |
+| br | (legend ambient 5, rice card ambient 3, Map button fixed: #lens-area's column) · phones: 1 rice card |
+| bc | 0 journey card (fixed; the minimap, and on phones the legend, hide during a journey) |
 | — | #attrib-mini (ambient 9: out of sight under a full sheet). Not managed: transient popups (the Map panel, menus, search results, Share, the tooltip, tips), dialogs, the hex and commune cards (anchored to the map; the hex card steers around `rects()`). |
 
 ## Phase D extensions (geo, living, story, atmos)
@@ -1341,9 +1308,8 @@ Each lives in `web/js/ext/<name>/`, adds its toggles with `app.ui.addMapToggle` 
   festivals, each list with its selection rule in `rules`). Search entries carry `at` or, for rivers, `line`.
   Debug handle `app.geo`.
 - **living** (`pipeline/build/ext_living*.py`): `living.json` (crop calendar by region, flood-season provinces and
-  months, Tết dates 1990–2040), `living_built.json` (first GHSL built-up epoch per hex, observed epochs 1975–2020
-  only), `living_roads.json` (expressway links with their opening year and its source). `app.living` exposes the
-  growth model; `render/art/terrain.js` exports `STAMP_KIND` (sprite canvas → stamp name: `tree`, `clump`, `palm`
+  months, Tết dates 1990–2040), `living_roads.json` (expressway links with their opening year and its source; read by
+  the notebook). `render/art/terrain.js` exports `STAMP_KIND` (sprite canvas → stamp name: `tree`, `clump`, `palm`
   sway; `village` and `stilt` houses smoke and light up) so the sway overlay can find trees and houses. Hidden preview: `?living=tet`, `?living=m8`, `?living=t2027-02-05T22:00`.
   `app.daynight.now()` gives the simulated time while the 24 h play runs.
 - **daynight**: on by default. The deepest night is `NIGHT_A` (ext/daynight/index.js, 0.38) of the night colour, so
@@ -1366,33 +1332,32 @@ Each lives in `web/js/ext/<name>/`, adds its toggles with `app.ui.addMapToggle` 
   plays it anyway (not in an embed).
 - **view3d**: removed in phase J (Anh 2026-11-29: the 2D map and the role-play mode are the focus). An old
   `view3d=1` link is read and dropped (ext/explore registers it as a dead key with `measure` and `travel`).
-- **story → journeys** (phase J, Anh 2026-11-29: Fly over Vietnam, Stories and Historical boundaries merged into "🎬 Hành
-  trình / Journeys"; `ext/story/reel.js` (pure, `reel.test.mjs`) + `journeys.js`). One journey per chapter (doimoi, mekong,
-  yagi, p34, bachdang, thanglong, railway, expressway, bacninh, hcmc, forest, unesco, sea, ageing, floods, highlands, rice,
-  tet, quockhanh, thongnhat, bao2025: a shot per step), `fly` (the tour stops of `ext/tour/stops.js`) and `borders` (the 16
-  frames). Categories (a rule in reel.js: the chapter theme, routes = Bay qua, hazards and boundaries their own): Bay qua ·
-  Lịch sử · Thiên tai · Lễ Tết · Kinh tế · Ranh giới. Length: 7.5 s a shot (a storm or merger replay counts twice), clamped to
-  60–90 s; each shot flies the camera (camera.js zoomPath, ≤ 45 % of the shot, then a slow drift), sets the step's theme,
-  year, layers, highlight and replay, and shows the card (facts + sources; layout manager `journey`, slot bc, fixed).
-  The day–night shading shows an illustrative hour (fly 16:30, Tết 19:30, other occasions 09:00 on their date, else
-  10:00; said on the card). Clock: ≤ 30 fps (a timer, then one animation frame placing the camera before the map's own
-  frame), zero frames while the window is unfocused or hidden (a running storm / merger replay is held with it, through
-  its bar's pause); Effects off = a slideshow (Next steps). Library: a dialog with a preview per journey (the map drawn
-  once at its key frame by `render/snapshot.js`, terrain, cached in localStorage `vnciv-jprev:2:<lang>:<id>:<shots>`),
-  search (accents ignored) and category chips. End: "Chơi tiếp trong Nhập vai" (`app.game.open({city})` with the role-play
-  scene nearest the journey's last framed place: the game opens where the player is and suggests the trip, no teleport),
-  again, other journeys, and the old chapter endings (fly-along, the 1976 borders). (The video is Share & download's
-  item, which picks the journey on screen; the Season calendar is the Map panel's row.) Optional soundtrack (ext/timelapse/sound.js,
-  synthesised; off until pressed). Mode `story`; top-bar slot `btn-journeys`. Hash `journey=<id>&js=<shot, 1-based>`;
-  the old `story=<chapter>&step=n`, `tour=1` and `borders=<frame | year>` open the same place and are rewritten.
-  Handles: `app.journeys` (`list`, `byId`, `open(id, {at, frame, still})`, `close`, `openLibrary`, `prepare`, `play`,
-  `pause`, `seek(ms)`, `next`, `prev`, `current`, `shot`, `t`, `total`, `ended`), `app.story` (`chapters`,
-  `open({kind: "chapter", ch, i})`, `openPicker`, `view`), `app.tour` (`start`, `stop`, `active`). Chapters are
-  grouped by `theme` (occasion | history | growth | nature | people); an occasion chapter (occasions.js) carries
-  `next` (its next date, Vietnam's calendar day; Tết from living.json) and `soon` (today is from 30 days before Tết to 7 after,
-  or 14 days before a fixed holiday to 3 after), and the Occasions group lists the current one first; a chapter's `events`
-  adds history.json ids to its "Related events", a chapter's data files loaded when it opens. The old links `story=split&cmp=…` and
-  `story=pair&pp=A,B` open the data hub's tabs (`app.analysis.legacy`) and are rewritten as `an=`. Uses `app.timeline.replay` (`storms`, `merger`, `forest`, `close`, `kind`).
+- **story → journeys** (phase J, Anh 2026-11-29; present-day only since 2026-11-30: the history chapters, the storm and
+  merger replays and the boundaries journey went with the year bar). "🎬 Hành trình / Journeys": `ext/story/reel.js`
+  (pure, `reel.test.mjs`) + `journeys.js`. One journey per chapter (mekong, sea, highlands, rice, tet: a shot per step)
+  and `fly` (the tour stops of `ext/tour/stops.js`). Categories (a rule in reel.js: seasons and festivals, else a
+  fly-over): Bay qua · Mùa vụ và lễ hội. Length: 7.5 s a shot, clamped to 60–90 s; each shot flies the camera
+  (camera.js zoomPath, ≤ 45 % of the shot, then a slow drift), sets the step's theme, layers and highlight, and shows
+  the card (facts + sources; layout manager `journey`, slot bc, fixed). The stage (`stage.js`) draws the subject
+  (provinces, a tour stop's place), the flood season and the festival places. The day–night shading shows an
+  illustrative hour (fly 16:30, Tết 19:30, other occasions 09:00 on their date, else 10:00; said on the card). Clock:
+  ≤ 30 fps (a timer, then one animation frame placing the camera before the map's own frame), zero frames while the
+  window is unfocused or hidden; Effects off = a slideshow (Next steps). Library: a dialog with a preview per journey
+  (the map drawn once at its key frame by `render/snapshot.js`, terrain, cached in localStorage
+  `vnciv-jprev:2:<lang>:<id>:<shots>`), search (accents ignored) and category chips. End: "Chơi tiếp trong Nhập vai"
+  (`app.game.open({city})` with the role-play scene nearest the journey's last framed place: the game opens where the
+  player is and suggests the trip, no teleport), again, other journeys, and the Mekong's fly-along. (The video is Share
+  & download's item, which picks the journey on screen; the season calendar is 📊 › Mùa nào đi đâu.) Optional
+  soundtrack (`ext/story/sound.js`, synthesised; off until pressed). Mode `story`; top-bar slot `btn-journeys`. Hash
+  `journey=<id>&js=<shot, 1-based>`; the old `story=<chapter>&step=n` and `tour=1` open the same place and are
+  rewritten; a link to a removed journey (`journey=` / `story=` a history chapter) and `borders=…` open the map at now
+  and the key is dropped. Handles: `app.journeys` (`list`, `byId`, `open(id, {at, still})`, `close`, `openLibrary`,
+  `prepare`, `play`, `pause`, `seek(ms)`, `next`, `prev`, `current`, `shot`, `t`, `total`, `ended`), `app.story`
+  (`chapters`, `open({kind: "chapter", ch, i})`, `openPicker`, `view`), `app.tour` (`start`, `stop`, `active`). Chapters
+  are grouped by `theme` (occasion | nature | people); an occasion chapter (occasions.js) carries `next` (its next date,
+  Vietnam's calendar day; Tết from living.json) and `soon` (today is from 30 days before Tết to 7 after), and the
+  library lists the current one first; a chapter's data files load when it opens. The old links `story=split&cmp=…`
+  and `story=pair&pp=A,B` open the data hub's tabs (`app.analysis.legacy`) and are rewritten as `an=`.
 - **atmos**: weather from the NOAA GFS model (public domain), switch `weather`, ON by default (in the Lively and
   Everything presets). The browser fetches one file, `https://lvnzcwjxreamelewdwql.supabase.co/storage/v1/object/public/vnciv-weather/now.json`
   (CSP `connect-src` allows that origin; HTTP-cached 10 min), made every 3 hours by `.github/workflows/weather.yml` →
@@ -1407,7 +1372,7 @@ Each lives in `web/js/ext/<name>/`, adds its toggles with `app.ui.addMapToggle` 
   a soft haze only where cloud cover ≥ 60 % (one saturating mask at alpha 0.22, 0.10 at night), rain streaks only at
   ≥ 0.5 mm/h (`rainLevel`), wind arrows and temperatures only from hex radius 5 px, thinned to one per ≥ 90 px, over
   Vietnam's land and the sea within ~1° of it; hover (tap at sea on phones) shows a point's values; over land at
-  national zoom the hex's own tooltip wins. Not drawn during a storm / merger replay (another day). The badge carries
+  national zoom the hex's own tooltip wins. The badge carries
   the key (clouds ≥ 60 %, rain ≥ 0.5 mm/h). The clock, this badge and the `now` badge sit in one column, `#conditions`
   (css/style.css), so they never overlap; phones: a row of pills. No file or offline:
   the switch reads "(không khả dụng / unavailable)", nothing drawn, no error. Synthesized ambient sound (WebAudio, off
@@ -1433,14 +1398,12 @@ Each lives in `web/js/ext/<name>/`, adds its toggles with `app.ui.addMapToggle` 
   open card's cell (-1 = none).
 - **video** (`ext/video/`, phase F): "Tải video 15 giây / Download a 15-second video" (the "Chia sẻ & tải về / Share &
   download" popover: link, image, video, embed, data):
-  a journey (one segment per shot: a chapter, the flight, the borders frames), a storm replay, the 63→34 merger, a
-  fly-along or the current theme year by year (only the years its series has figures for: `plan.js seriesYears`,
-  e.g. exports 2024–2025), at 9:16 (1080×1920) or 16:9 (1920×1080), 30 fps, 13.5 s of map plus
+  a journey (one segment per shot: a chapter or the flight) or a fly-along, at 9:16 (1080×1920) or 16:9 (1920×1080), 30 fps, 13.5 s of map plus
   a 1.5 s end card. Drawn frame by frame off-screen (`render.js`: the map framed like `app.visibleArea()`, overlays,
   motion items, banners, then title / caption / source / CyberSkill badge) while a virtual clock replaces
-  `performance.now()` and holds `requestAnimationFrame` (restored in a `finally`); a replay's time scale is set so it
+  `performance.now()` and holds `requestAnimationFrame` (restored in a `finally`); a fly-along's time scale is set so it
   ends on the segment's last frame. H.264 via WebCodecs, muxed by `ext/video/mp4.js` (also used by web/dev/trailer);
-  no WebCodecs H.264 = a message, no file. File `vietnam-<subject>-<9x16|16x9>.mp4`. The app's theme, year, mode,
+  no WebCodecs H.264 = a message, no file. File `vietnam-<subject>-<9x16|16x9>.mp4`. The app's theme, mode,
   journey shot and camera are put back afterwards. Hooks: `app.overlays()`, `app.explore.flyer.seconds`, share.js
   `makerBadge`. Debug handle `app.video` (`plan(kind, opt)`, `render(plan, fmt)`).
 - **explore** (`ext/explore/`): photos in the hexlife card (Wikimedia Commons via the MediaWiki API, fetched only when a
@@ -1457,10 +1420,12 @@ Each lives in `web/js/ext/<name>/`, adds its toggles with `app.ui.addMapToggle` 
   `speeds.car.national` (80 km/h, Circular 38/2024 legal maximum on national roads), labelled as an optimistic
   non-stop estimate, not a timetable. travel.json (~98 kB gzipped) is fetched the first time a province panel opens.
   "Bay dọc tuyến / Fly along the route" (`app.explore.fly("rail_ns" | "mekong"
-  | "red")`, hash `fly=<id>`): the last step of the railway, Mekong and Thăng Long stories; the "Lịch mùa / Season
-  calendar" panel (`app.explore.seasons.open() / close() / setMonth(y, m)`; a Map-panel button row `seasoncal`, group
-  `living`, `action: true`), whose month is the one month control (it drives the Rice seasons layer through
-  `app.living.setMonth(m | null)`), reading `seasons.json` (`pipeline/build/ext_seasons.py`: storms by month, festivals' solar dates per lunar
+  | "red")`, hash `fly=<id>`): the last step of the railway, Mekong and Thăng Long stories; the season calendar is
+  📊 Số liệu › Mùa nào đi đâu (`#an=when`, ext/analysis/when.js; the Map panel's "Lịch mùa" panel and its `seasoncal` row
+  were folded into it, owner 2026-11-30; an old `layers=…seasoncal` link opens the tab; `app.explore.seasons` is a shim:
+  `open() / close() / on / setMonth(y, m) / thisMonth()`). While the tab shows, its month (the world clock's, i.e. the year
+  bar's time machine, until one is picked) drives the Rice seasons layer through `app.living.setMonth(m | null)` and its
+  places are drawn on the map (static layer `when`); it heads the month with the rice stage, flood and storm season, reading `seasons.json` (`pipeline/build/ext_seasons.py`: storms by month, festivals' solar dates per lunar
   year, sourced flower and terrace seasons with their quotes) and `living.json`.
 
 ## Phase F, guide and analysis
@@ -1479,15 +1444,19 @@ Each lives in `web/js/ext/<name>/`, adds its toggles with `app.ui.addMapToggle` 
   then the advisors' overviews), **Tỉnh/thành** `"chart"`, **So sánh** (three views under one tab, a sub-row `.an-sub`:
   `"scatter"`, `"pair"` (story/pair.js rows, both outlined), `"split"` (story/split.js)), **Xếp hạng** `"rank"` (bars,
   or with `tbl` the sortable table: aria-sort, filter, copy), **Tải về** `"download"` (every CSV / JSON in one list:
-  a theme's ranking for a year, every year of it, one place's series, two themes) and **Nguồn** `"sources"` (the
+  a theme's ranking, one province's profile, two themes) and **Nguồn** `"sources"` (the
   Almanac's pages, ui/pedia.js `pediaPages` → `app.pedia = {pages: {keys, page(k), slug(k), label(k), html(k)},
   open(page)}`, `opts.page` a key or slug). `view` is null when closed; `stat` the National tab's stat or null. A
   per-hex lens is a theme ranked by each province's mean of its hexes (said in the UI and the CSV note); a category lens
-  is not. Hash keys: `an=nation&st=<stat>`, `an=chart&p=<abbr | 63-iso>`, `an=rank` (uses `lens` / `year`, plus
-  `s=<series>` when no lens, `tb=1` the table), `an=scatter&x=<id>&y=<id>`, `an=pair&pp=A,B`,
-  `an=split&cmp=<lens|terrain>~<year|now>`, `an=download`, `an=sources&pg=<about|yields|provinces|terrain|lenses|resources|sources>`,
-  and `lv=63|34`. Old links: `an=overview` opens `nation`; `almanac=<page>` / `pedia=<page>` open `sources` and are
-  rewritten as `an=sources&pg=`. One entry point (2026-11-30): `#btn-data` (phones `#btn-data-m` in ⋯): the selected place's charts, else Toàn quốc;
+  is not. Everything is the latest published figure (indicators.json); there is no year picker, no "every year" table
+  and no 63/34 toggle: Tỉnh is the province profile (every indicator's value, rank of N, its region's mean and Vietnam's
+  figure; an indicator on the 63 former provinces lists the province's former provinces), Split compares two themes.
+  A theme whose data is stale (freshness) is not listed. Hash keys: `an=nation&st=<stat>`, `an=chart&p=<abbr>` (an old
+  `63-<iso>` opens the province it joined), `an=rank` (uses `lens`, plus `s=<series>` when no lens, `tb=1` the table),
+  `an=scatter&x=<id>&y=<id>`, `an=pair&pp=A,B`, `an=split&cmp=<lens|terrain>` (an old `~<year>` is ignored),
+  `an=download`, `an=sources&pg=<about|yields|provinces|terrain|lenses|resources|sources>`. Old links: `lv=` is dropped;
+  `year=` is not read; `an=overview` opens `nation`; `almanac=<page>` / `pedia=<page>` open `sources` and are
+  rewritten as `an=sources&pg=`. One entry point (2026-11-30): `#btn-data` (phones `#btn-data-m` in ⋯): the selected province's profile, else Toàn quốc;
   So sánh › Hai tỉnh starts from the selected province, Xếp hạng from the map's theme. `app.pedia.open(page)` is
   called from inside the hub's own flow (the advisors' source links). The yields row, the panels' "Nguồn số liệu ›",
   "📈 Biểu đồ" / "⇆ So sánh với…" tabs and charts button, the legend's "Xếp hạng / bảng ›", City View's "Mở trong Số
@@ -1564,13 +1533,6 @@ Each lives in `web/js/ext/<name>/`, adds its toggles with `app.ui.addMapToggle` 
   (from hex radius 12 px: walkers, riders and cars of the rush hour, sampans of the floating markets, buffalo, ducks,
   egrets) and flows (ships, barges, fishing boats, basket boats from 8 px). Until it loads, or if it fails, each layer
   draws its vector shapes; dots and lights at the national zoom are unchanged.
-- **timelapse** (`ext/timelapse/`): ⏩ "Tua nhanh 2010 → nay" after ▶ on the timeline bar. Sweeps the current theme
-  through the years its series has figures for from 2010 (`video/plan.js seriesYears`; never interpolated) and ends on
-  "now"; a theme without them switches to `income` (2010–2025, survey years). Each step is `app.timeline.setYear`
-  (the built-in crossfade); a merger replay started by crossing 2025 is closed. A card (bottom centre; top on phones)
-  names the theme and year with Stop, 🔈 and "Video" (ext/video's "current theme, year by year" source, unchanged).
-  Soundtrack: WebAudio pad + one pentatonic pluck per year (`sound.js`, no files), on only if Ambient sound is on or 🔈
-  is pressed. Any other click, wheel or Esc stops it. `app.timelapse = {start, stop, running, years}`.
 
 ## Phase I, far-zoom pulses (the country alive at the national view)
 
@@ -1661,6 +1623,19 @@ Anh, 2026-11-29: the 2D map drops the hex look entirely (visual only). The hex g
   group's terrain colour, sand rim, pale waterline; under 1.5 px a dot from hex radius 8 px); islands on the mainland's
   or a big island's hexes are left to the grid; nothing under a lens. `app.islands2d.covers(x, y)`: ext/land skips its
   surf crests there. Drawing only: provinces and areas stay the grid's.
+- Shores, lagoons and river widths (stream polish2d): web/data/water2d.json (pipeline/build/ext_water2d.py; sources
+  h3_osm_vietnam (the Geofabrik extract, read directly), worldcover through world.json, gmw_v3 through flora.json; ODbL;
+  79 kB, 16 kB gzipped, loaded once after the first frame by ext/water2d): `{version, kinds, q, rules, sources,
+  osm_file, coast: {cells, kind}, lagoons: [{n, a: km², r: [ring: [dx, dy, …]]}], rivers: [[m per vertex | -1]],
+  counts}`. `kinds` = sand, dune, pebble, rock, mangrove, mud, built; one per coastal land hex from the OSM shore
+  features in or beside it (the kind with the most length, ≥ 0.5 km), else WorldCover / GMW (rules.coast).
+  ext/water2d sets `w.coastKind` (Uint8Array per cell, 255 unknown) and `w.riverWidths` (aligned with world.json
+  rivers) and invalidates the map; render/art/water.js drawShore draws each stretch's land rim by kind (drawRim),
+  silty shallows off mangrove and mud, white foam on rock, and no static surf; surfArcs (the wash ext/motion and
+  ext/land animate, Effects only) leaves out lake, grid-edge and calm (mangrove, mud) shores and covers each stretch
+  with overlapping runs of 14–28 points in alternating phase groups, `ph` per point making the reach irregular;
+  drawRivers scales the class width by (measured / 250 m)^0.4 (0.6–2×) and never draws a river narrower than its
+  measured width. Lagoons: static layer `lagoons` (z 45) in brackish water with a reed rim. Drawing only.
 - City plates and labels: main.js staticOpts.bannerBoxes places the plates exactly as the frame does (render/banners.js
   drawBanners(…, rectsOnly)) for the camera at render time; their boxes seed the static declutter and `o.taken`, so the
   place, commune, geo-point, river and weather labels keep off real plates and stand where no plate does.
@@ -1754,7 +1729,8 @@ command; `--game --check` range-reads the public URL and compares it with the lo
   - `buildings` are OSM (src 1 height tag, 2 levels × 3.2 m, 3 GHSL 2018 cell height, 0 none → draw at a labelled
     default). `buildings_ms` are Microsoft footprints that overlap no OSM building (they fill the places where OSM is
     thin; in many provincial towns they are most of the buildings): src 4 = the footprint's own height, 3 GHSL, 0 none.
-    Both share one nearest-first cap, so a client should draw both.
+    Both share one nearest-first cap, so a client should draw both. The client (logic.js heightOf) draws a GHSL height
+    (src 3, a 100 m cell's mean) on a footprint under 30 m² (a statue's plinth, a kiosk) at no more than the default 7 m.
   - `land` = islands (closed coastlines inside the square) drawn over `water`; `base: "sea"` = the ground is sea
     (island scenes); `reefs` = natural=reef areas.
   - Metro stations are kept only next to an operating metro track (Ga Hà Nội of metro line 3 is mapped in OSM ahead of
@@ -1785,7 +1761,12 @@ command; `--game --check` range-reads the public URL and compares it with the lo
   network (station within 15 km); HN → TP.HCM along them is 1,727 km. Air = the domestic routes of air_routes.json;
   road = each city's 4 nearest neighbours plus a spanning tree, along motorway/trunk/primary (not a timetable route);
   ferry = OSM ferry routes from a mainland city to an island (none to Hoàng Sa or Trường Sa in the data).
-  Every `km` is computed (`estimated: true`); rounded to 1 km (rail, road, ferry) or 10 km (air). Say "about".
+  Direct train legs (`basis: dsvn_timetable`, id `train-a-b`, mode rail): one per origin and terminus of a North–South
+  service in Vietnam Railways' timetable whose two cities have no track leg between them (Hà Nội – Đà Nẵng SE17–SE20,
+  Hà Nội – Sài Gòn, Đà Nẵng – Sài Gòn, Sài Gòn – Quy Nhơn / Nha Trang / Phan Thiết, Hà Nội – Vinh / Phủ Lý); `km` the
+  timetable's (`estimated: false`), `via` the trains, `legs` the track legs whose paths make `path`. Every other `km`
+  is computed (`estimated: true`); rounded to 1 km (rail, road, ferry) or 10 km (air). Say "about". stats.hn_hcm_rail_km
+  and game_country's leg checks use the track legs only.
 * `lines: [{name, ref, osm, route, osm_km, member_ways, rail_ways_measured, official_km, wikidata}]`: the named railway
   lines with their OSM length and Wikidata's published length (P2043) where it has one.
 
@@ -2107,28 +2088,18 @@ copyright}, stats, landmarks: [row]}`, rows by fame (descending):
   name, home, look}` (the rooms' rules), `{t: "where", scene, shard}`, `{t: "emote", e: 0…7}`, `{t: "trip", leg}` (the
   leader only = the earliest member present; a travel leg that leaves the leader's scene; ≥ 5 s apart). Party →
   client: `{t: "party", code, you, lead, members: [{id, name, home, look, scene, shard}]}` on every change, `{t: "trip",
-  leg, from, to, by}`, `{t: "emote", id, e}`. No free text.
+  leg, from, to, by}`, `{t: "emote", id, e}`. No free text. C13 guide mode: `{t: "stop", i}` (the leader only; `i` =
+  index into the leader's scene file `landmarks`, −1 = none) → the others get `{t: "stop", i, scene, by}`; the leader
+  ticks "Guide the group" in 👥 and each landmark looked at (E) becomes the stop; members in that scene see a golden
+  beam over it until they reach it (30 m).
 * **Party page** (`party.js`): 👥 Nhóm (create, join by code, members with their scene and room, emotes, leave), a
   mini map (the 65 scenes as dots, the members on them; drawn on change only), the "join the trip" prompt (members in
   the leader's scene ride the same leg with `trip()`; elsewhere a toast), a joiner whose mate is in the same scene but
   another shard reconnects with `pref`.
-* **journey.json** (`web/data/game/journey.json`, ~106 kB, 21 kB gzipped; `uv run python -m
-  pipeline.build.game_journey` after game_city / game_travel): `{version, built, sources, source_info, rules,
-  decades: [1950…2020], stops: [{decade, scene, state, why: {placed_events}, events: [{id, date, year, category, title,
-  text, title_vi, text_vi, cite, place, here}], roads: [{name, year, quote, source}], roads_total, stats: {population?,
-  income?: {year, value, unit, level: "63", area, url, label}}}], provinces: {abbr: {name, population, income, roads:
-  [{name, year, source}], events}}}`. Rules in the file: a decade's stop = the travel-connected scene nearest (≤ 60 km)
-  to most of the decade's History events placed "At …" (ties → earliest event; never the previous stop; none → Hà Nội);
-  events = that scene's then the nationwide ones (≤ 6); roads = expressways with a quoted opening year in the decade
-  (living_roads.json); stats = the former province's population (NSO PX-Web V02.03-07) and monthly income (yearbooks)
-  in the decade's first year with data (2010 on only). `provinces` feeds "Hỏi thêm".
-* **Journey page** (`journey.js`): 🧭 Hành trình: the generation (decade of birth) is picked here and kept only in
-  `localStorage["vnciv-game-journey"] = {v: 1, gen, i, done}`; a display-only banner (`div.gm-jr`, role status) names
-  the next stop and the next leg; the dialog's Start / Continue (🧭 is the one opener) rides one leg of the shortest route (km over travel.json legs between scenes; `route()`), arrival at a stop opens its
-  card (each row with its source).
+* (The generation journey, `journey.json` and `journey.js`, was removed on 2026-11-30 with the other history features.)
 * **"Hỏi thêm"** (`worker/ask.js`, flag OFF): `/api/ask` answers 503 `{ok: false, error: "chưa bật", enabled: false}`
   unless var `ASK_ENABLED` = "1" and `ASK_PROVIDER` names an entry of `PROVIDERS` (empty: no provider, no key). On:
-  `GET` → `{ok, enabled, topics}`; `POST {scene, topic: population|income|roads|history, lang}` (no free text, ≤ 256
+  `GET` → `{ok, enabled, topics}`; `POST {scene, topic: population|income|history, lang}` (facts: indicators.json's latest population and income per head of the scene's province; history = the special national relics there and what they are, relics.json) (no free text, ≤ 256
   bytes) → `{answer | null, facts: [{text, url, label}], province}`; the provider sees only the facts; an answer with a
   number not in the facts is dropped; limits `ask_ip` 10 per 10 min, `ask_all` 500 a day; one cached answer per scene,
   topic and language; nothing logged. The page (`ask.js`) shows the topics on a local's card only when the Worker says
@@ -2295,14 +2266,17 @@ OSM extract and the Microsoft footprints (caches in `data/interim/streets/`):
 * **`web/data/catalog/infer.json`** (data, hand-written): `{version, rules, regions_from, settlement {city, town},
   height: [{id, nature, when {settlement?, area_m2?}, levels [lo, hi], level_m}], height_by_tag {rule, levels},
   roof {rule, default, <region>: {tube | tube_old | house | hall: {roof: share}}}, furniture {trees | poles | lamps:
-  {rule, classes, every_m, sides, r, near_m}}, tree_species {rule, nature, min_tagged}, lanes {rule, per_direction,
+  {rule, classes, every_m, sides, r, near_m}}, lanes {rule, per_direction,
   min_lane_m}}`. Precedence: measured > modelled > illustrative; every placed thing keeps its nature.
-* **Plan things** (`detail/tiles.js plan(T, {…, rules: {infer, map, mix}})`): `things.pts [[shape, x, y, yaw, nature,
+* **Plan things** (`detail/tiles.js plan(T, {…, rules: {infer, map}})`): `things.pts [[shape, x, y, yaw, nature,
   archetype id]]` (measured from the tile's things, dropped on a carriageway / in a building / in water: `stats.dropped`;
   the illustrative fill (place.js furniture with infer.json spacing, land-use trees) minus what lies within near_m of
   a measured thing of its group), `things.lines [[shape, h, xy]]`, `roofs` (the region's shares for geom.js),
-  `stats.nature {measured, modelled, illustrative}`, `stats.rules {rule id: n}`. `detail/draw.js SHAPES` draws each
-  shape as an instanced stand-in until the catalog's models are in the street tiles; core/rules.js checks them.
+  `stats.nature {measured, modelled, illustrative}`, `stats.rules {rule id: n}`. `detail/draw.js` draws the trees as
+  the region's kit trees (countrydraw.js streetTrees: a mapped species' own archetype, else the country layer's rule)
+  and every other thing, and a tree whose model is not in yet, as its archetype's stand-in (`SHAPES`, one InstancedMesh
+  per shape and tile; benches, bins, hydrants, signs, shop signs … only within 240 m, phone 120 m); core/rules.js
+  checks them (`thingProbe` + `check`).
 * **Coverage** (build of 2026-11-30): 60,095 tiles of 67,004 selected, 275.2 MB (mean 4.6 kB, max 78 kB gzipped);
   182,000 km of streets (classes 2–6: secondary 7,844, tertiary 13,932, residential 131,225, pedestrian 66, service
   28,887) + 22,600 km of motorway/trunk/primary inside the tiles; 647,094 OSM buildings (25,588 with a height or
@@ -2317,9 +2291,7 @@ OSM extract and the Microsoft footprints (caches in `data/interim/streets/`):
   bus stops, 440 shelters, 720 lamps, 655 signs, 847 benches, 210 bins, 146 hydrants, 22,818 barriers, 20,649 shops,
   20,126 food places, 20,148 other amenities, 4,404 places of worship, 1,095 markets; settlement 3,889 city / 16,626
   town / 42,287 rural tiles.
-* **Manifest** `web/data/game/streets.json` (committed, ~6 kB; version 2 adds `infer: {file, map, tree_species:
-  {region: {city | town | rural: [[catalog id, weight]]}} | null}` (the catalog's flora.tree archetypes by habitat and
-  share; null without the catalog) and totals buildings_gob, building_parts, buildings_inferred, things, settlement):
+* **Manifest** `web/data/game/streets.json` (committed, ~6 kB; version 2 adds `infer: {file, map}` and totals buildings_gob, building_parts, buildings_inferred, things, settlement):
   `{version, built, build_s, osm_date, archive: {file,
   url, dev_url, bytes, sha256, …}, tiling: {scheme, world, z, side, half_m, pad_m, ctx_m, corridor_m, scene_r_m,
   max_tile_bytes, format}, rules, road_classes, sources, attribution, totals: {tiles, tiles_selected, bytes,
@@ -2467,14 +2439,14 @@ The contract is `web/assets/game/chars/CHARS.md` (format, options, budgets) and 
 * `character(id, {paints, skin, hair, hat, build})`; `setCharQuality("real" | "clean")` (auto "clean" on small devices);
   `Crowd` members may carry `skin`; `Crowd` options `lod2R`, `shadows` (live.js: off for far figures on phones), `renderer` (impostors beyond lod2R). Seated clips draw the figure at scale 1 (the seats are real size).
 * Streaming (tools/chars_split.py): the people ship as parts, each ≤ 200 kB gz: `loadChars()` fetches `BASE_FILES`
-  (people-base: skeleton, clips, props, LOD2; people-lod1; vehicles), `loadChar(id)` that character's LOD0 + its body's
+  (people-base: skeleton, clips, props, LOD2; people-lod1 + people-lod1b, 12 characters each; vehicles), `loadChar(id)` that character's LOD0 + its body's
   hair (`charFiles(man, id)`) for the player (live.js `init(code)`) and for crowd members within nearR (they stay LOD1
   batches until it lands); `character(id)` is null (and starts the load) until then. `texFiles(tier)` lists a texture
   tier's files ("s" clean, "m" real, "f" the face tier) as the loader fetches them. faces.glb.gz (face tier, real
   quality, near figures, on demand) is lazy, cap ≤ 450 kB.
-* Budgets (test): each eagerly fetched part ≤ 200 kB gz; the whole set of meshes ≤ 1.8 MB (every character's LOD0 and
-  all hair: what a long visit may pull, never at once); with the "m" textures ≤ 2.0 MB, with "s" ≤ 1.85 MB; LOD0 ≤ 10k
-  triangles, LOD2 < 600 per character; meshes + m + the face tier ≤ 2.25 MB.
+* Budgets (test): each eagerly fetched part ≤ 200 kB gz; the whole set of meshes ≤ 3.0 MB (every character's LOD0 and
+  all hair: what a long visit may pull, never at once); with the "m" textures ≤ 3.2 MB, with "s" ≤ 3.05 MB; LOD0 ≤ 10k
+  triangles, LOD2 < 600 per character; meshes + m + the face tier ≤ 3.6 MB (21 characters; owner 2026-11-30: totals may rise, loading stays lazy).
 
 ## Role-play locals (G5b: pipeline/build/game_npc.py, web/js/ext/game/npc/)
 
@@ -2585,7 +2557,8 @@ short canvas fade while the country layer, the renderer and the player's figure 
   faces the player. One `drive/traffic.js` sim on the scene's road graph (built in idle time) owns the streets within
   250 m (phone 160 m), with the player as focus and obstacle; world.js draws its agents scaled by their alpha. Parked
   motorbikes and cars (`planParked`, re-planned every 300 m) are drawn near the player; E gets on, E (stopped) gets off.
-  Player speeds: walk 1.4 m/s, run 3.8 m/s (the gait clips' own speeds, feet planted). The player's figure takes the
+  Player speeds: walk 2.5 m/s (brisk), run 5 m/s (Shift, or the joystick at its edge); the gait clip and its timeScale
+  follow the speed (`chars.js gaitClip`, feet planted; a walk below WALK_MAX 3.2 m/s, so 2.5 is a brisk walk). Keys forward + a side turn the view with the walk. The player's figure takes the
   whole look code (`lookChar`: outfit → character, colour, hair, hat, skin tone, build); locals' skin tone `skinFor`.
 * **Travel**: every travel leg is ridden in the world (`ride.js createRide`): train, coach, ferry or plane on the
   draped leg with a chase camera, 20 s + 0.15 s/km (25–90 s), never under the Worker's minimum for the leg; the next
@@ -2600,11 +2573,71 @@ short canvas fade while the country layer, the renderer and the player's figure 
   still names the scene).
 * **Saves**: `save.pos` = `{city, x, y, yaw, map: [x, y]}` (scene metres and the world point in atlas map units).
 * **Travel journal (`journal.js`, localStorage `vnciv-game-journal`, this browser only)**: `{v: 1, photos: [{src
-  (480 px JPEG data URL), city, place, at}] (last 12; the oldest go first when storage is full), items: {id: {kind, name,
+  (480 px JPEG data URL), city, place, at, x?, y? (atlas map units where it was taken), wx? {t, mm, cloud} (the live
+  weather there then, when fresh)}] (last 12; the oldest go first when storage is full), items: {id: {kind, name,
   url (https only), city, at}} (G5e follow-ups), people: {persona id: {name, province, city, at}}}` (no age, job or look).
-  📸 / C: a camera mode (UI hidden, frame overlay). 📔 / J: the journal and a 1200 × 630 PNG card (Web Share or download;
-  nothing uploaded).
+  📸 / C: a camera mode (UI hidden, frame overlay). 📔 / J: the notebook (below), shown in the game's dialog.
 * Tests: `node web/js/ext/game/world.test.mjs` (via `tests/test_game_world.py`).
+
+## 📔 Sổ tay của tôi (web/js/ext/notebook/; the one personal entry)
+
+One feature, one opener per surface: `#btn-notebook` (⋯ menu, `data-opens="notebook"`) in the atlas, the game's 📔
+(`data-opens="notebook"`, key J) in the role-play; both call `app.notebook.open({game?, tab?})`. Atlas: mode
+`notebook`, a left dock; game: the same panel in the game dialog. `index.js` (startup) holds only the menu item, the
+`pc=` hash key and the opt-in pins; `panel.js` loads on first use.
+
+* **Tabs**: 📍 places (P2), 🧭 trail (A2), 💌 postcards (P3), 🖼 my photos (P5), 🗓 itinerary (B5), 🍜 dishes.
+* **Storage (this device only; `store.js`)**: localStorage `vnciv-notebook` = `{v: 1, places: [{id, kind: born|lived|
+  visited, from, to (years or null), label, sub, old (pre-2025 commune code), unit (2025 code), parts ([2025 codes]: a
+  split commune whose part is not known), addr, x, y (map units), at}], food: {dish id: ms}, cards: {photo at: note},
+  plan: {start, days, month, interests}, show}`; IndexedDB `vnciv-notebook` / `photos` = `{id, name, taken, lat, lon,
+  x, y, w, h, added, blob (≤ 1280 px JPEG, re-encoded: no EXIF)}`. Export = `{app, v: 1, exported, notebook, journal,
+  photos: [{…, src: data URL}]}`; import merges and re-checks every field; Delete all clears both and the game journal
+  (not the game save).
+* **P2** (`mem.js`): old names from `former.json` (`former`, `districts`, `provinces`), new from `communes.json`. "Now
+  in" only from `former[i][5]` (sole); a split unit lists the units with resident shares (w, a, p, r) and asks the reader
+  to pick by address; unmatched = not said. "What changed since" the place's last year: `living_roads.json` links opened
+  after it within 25 km (names from `infrastructure.json` roads) and the 2025 unit's population and area.
+* **A2**: `vnciv-game` stamps (city:<id> in order → the map line through `game/manifest.json` cities; landmark stamps
+  named from `game/passport.json`) + the journal; the share card is `journal.js` drawJournal.
+* **P3**: from journal photos; `drawCard` 1200 × 800 (stamp, postmark: solar date, lunar day/month and can–chi year from
+  core/clock lunarDate, the weather stored with the photo). Link `#pc=<base64url JSON {v: 1, p, c, x, y, t, w: [°C, mm/h,
+  cloud %] | null, n (≤ 140)}>`: decoded and range-checked (`decodeCard`), shown read-only in the dock, map flown there;
+  it writes nothing to the reader's storage and never opens the game.
+* **P5** (`exif.js`): APP1 Exif → GPS IFD (1–4) and DateTimeOriginal (read as Vietnam time); the role-play hangs the
+  photos whose map point is inside the scene square as framed pictures (`game/myphotos.js`, ≤ 24 per scene).
+* **B5** (`plan.js`): `game/travel.json` legs between the 63 province scenes (islands left out), Dijkstra by km; one
+  stop a day, greedy on interest ÷ (1 + km / 150), next stop ≤ 500 km of legs, a province counted once (then × 0.2).
+  Interest per scene from `game/culture.json` provinces (dishes, crafts, landscapes), festivals whose solar date falls
+  in the month, `seasons.json` sights in the month within 150 km, passport stamps; `seasons.json` storms flag the
+  month's most-hit provinces. "Play it" = `app.game.open({city})` (the game suggests the route; no teleport).
+* **Dishes**: `game/culture.json` dishes; ticked = noted in the game journal (🎮, fixed) or ticked by the reader.
+* **Map marks** (overlay `notebook-pins`): places, own photos, the trail line, the itinerary, a postcard's spot; drawn
+  only while the notebook is open, or always when "Show my places" (`show`) is ticked.
+* Tests: `node web/js/ext/notebook/notebook.test.mjs` (via `tests/test_notebook.py`); regress "notebook: …" and the
+  one-opener states.
+
+## Role-play life (playlife: pipeline/build/ext_playlife.py, web/js/ext/game/life/)
+
+Contextual only (no button, no menu): everything is reached through the E prompt.
+* **life.json** (`web/data/game/life.json`, ~4 kB): `{version, built, sources, rules: {interiors, activities}, interiors:
+  {pagoda|dinh|market: {templates (landmarks.json template), sacred, url, quote}, garden|stilt: {places: [{name, name_en,
+  map: [x, y] | scene + x, y, url}], sacred, url, quote}}, activities: {trungthu: {kind, lunar: [8, 15], before: 3,
+  from_h: 17, url, quote}, banhchung: {kind, before_tet: 7, url, quote}, rice: {kind, cls: 2, stages: [plant, harvest],
+  src}, thung | pottery: {kind, radius_m, places: [{name, map, …}], url, quote}}}`. Each `quote` is word for word from
+  its Vietnamese Wikipedia article (the build checks it; `tests/test_playlife.py` again when the raw files exist).
+* **C10 interiors** (`life/index.js`, `life/interior.js`): a door prompt at every scene landmark whose template has an
+  interior (reach = the outline's farthest vertex + 6 m, 20 without one, ≤ 60) and at the listed places; inside, a room
+  of its own (one style per type, kit culture packs + procedural textures, illustrative) drawn by the world's renderer
+  instead of the city; first person; walk only in sacred halls (pagoda, đình) and the ambient sound at 30 %; E at the
+  door or Esc goes out. The first visit of each place notes `{kind: "architecture", id: "in:<type>:<name>"}`.
+* **C11 activities** (`life/logic.js` `actsHere`): from the world clock (`core/clock.js` worldAt: lunar date, days to
+  Tết, the month's rice stage) and where the player stands (a market, the country class under them via `stream.classAt`,
+  water near a named basket-boat place); 3–4 steps, one E each; the last notes `{kind, id: "act:<id>:<place>:<year>"}`
+  in the journal (done this year: not offered again).
+* **P4 locals remember you**: a `registerGreeting` hook; a local talked to on 2+ days mentions the latest journal item
+  and suggests a dish of their province not yet in the journal (culture.json, with its article). Read on the device.
+* Tests: `node web/js/ext/game/life/life.test.mjs`, `worker/g4b.test.mjs` (the stop message), `tests/test_playlife.py`.
 
 ## Role-play look (web/js/ext/game/look/, tools/lod.py, pipeline/build/game_look.py)
 
@@ -2677,7 +2710,7 @@ first level fades in; never by a coarser one). Per scene visit, in order:
 
 | phase | what | when |
 |---|---|---|
-| first entry | the game feature, the scene's data (manifest, country, travel, passport, `<scene>`.json, landmarks.json, look), kit.json, lod.json, the packs `scenePlan(scene, buildModels(rows)).first` (core less LATE, `midrise`, and the tier-A models of rows with no outline, whose low parts drop the blocks under them), the people's `people-base` + `people-lod1` + `vehicles`, the player's LOD0 + its body's hair, the texture tier (`m` real / `s` clean) | before the first frame (mode.js `enter`; the people in parallel, the procedural figure until the player's LOD0 lands) |
+| first entry | the game feature, the scene's data (manifest, country, travel, passport, `<scene>`.json, landmarks.json, look), kit.json, lod.json, the packs `scenePlan(scene, buildModels(rows)).first` (core less LATE, `midrise`, and the tier-A models of rows with no outline, whose low parts drop the blocks under them), the people's `people-base` + `people-lod1` + `people-lod1b` + `vehicles`, the player's LOD0 + its body's hair, the texture tier (`m` real / `s` clean) | before the first frame (mode.js `enter`; the people in parallel, the procedural figure until the player's LOD0 lands) |
 | late | `assets.LATE` (boats only where the scene has rivers), the world's detail textures (`detailFiles`), the landmark detail atlas | after the first frame (`world.late()`) |
 | tier-A models | each place a Group of its LOD levels (lod.json bands and the dithered crossfade, as the kit): the level of the band it is in, and while the camera closes in the next finer one within `LM_PREFETCH` (1.15) of its band; nearest place first, two files at a time; compiled off the frame, the first level fades in over 0.6 s | after the first frame, then as the camera moves |
 | coarser kit levels | L1–L3 per pack and level when an instance first falls in that band (phones in lite: their base is L1) | after the first frame, as the view needs |
@@ -2691,7 +2724,7 @@ first frame ≤ 200 kB, any other ≤ 450 kB (vehicles2 550: not wired; the Basi
 CSP allows WebAssembly); the steady-state models of a camera standing at the scene's worst spot (100 m grid) ≤ 1.6 MB
 (1,471 kB, hcm desktop: the core packs and 10 tier-A models at the levels it draws; 1.3 MB was the old core + whole
 scene pack budget, before the 30 tier-A models); the coarser kit levels ≤ 1.2 MB (all of them, any can come into
-view); the people ≤ 2.2 MB (every LOD0 + hair + the face tier); everything served ≤ 22.5 MB (every data and game
+view); the people ≤ 3.3 MB (every LOD0 + hair + the face tier); everything served ≤ 30 MB (every data and game
 file a visitor could pull; none of it up front).
 
 ### City LOD and culling (world.js; tiers set by look/shade.js `world.setLodTier`)
@@ -2789,20 +2822,24 @@ traffic agents whose kind came from `pickV` use `vehicleV(id)`; glow sprites / p
 at night, `left` / `right` blinking with `blinkOn`; cabins hang from the cable path (origin = grip), ferries and the
 ghe bầu on water.
 
-**transit.json** (~22 kB; `pipeline/build/ext_transit.py`, sources `pipeline/sources_transit.py`; the OSM features are
-cached in data/raw/transit_osm/osm_transit.json, extracted with `uv run --group h3` the first time): `rail` {line,
-km 1726, stations [{name, km, osm, lon, lat, x, y}] (Hà Nội, Ninh Bình, Đồng Hới, Huế, Đà Nẵng, Nha Trang, Sài Gòn),
-trains [{id SE1–SE12, SE23, SE24, dir S|N, stops [[station, arr, dep]] in minutes after 00:00 of the departure day,
-checked_official}], valid, tet_2027}; `metro` [{id hn2a | hn3 | hcm1, name, city, status, osm_relation, stations,
+**transit.json** (~34 kB; `pipeline/build/ext_transit.py`, sources `pipeline/sources_transit.py`; the OSM features are
+cached in data/raw/transit_osm/osm_transit.json and osm_rail_stations.json, extracted with `uv run --group h3` the first
+time): `rail` {line, km 1726, stations [{name, km, osm?, lon?, lat?, x?, y?}] (every station an SE or TN train calls
+at, 39, km from Hà Nội; Dĩ An and Long Khánh have no OSM station node: no position, consumers skip them), trains [{id
+SE1–SE12, SE17–SE24, dir S|N, stops [[station, arr, dep]] in minutes after 00:00 of the departure day,
+checked_official}], valid, tet_2027 {from, to, pairs, sample_date, trains (TN3–TN6, same row format; not in `trains`,
+so trainsNow and the scenes show the regular timetable)}}; `metro` [{id hn2a | hn3 | hcm1, name, city, status, osm_relation, stations,
 stations_km, service [{days, open, close, windows [[from, to, min]] | trips, peak_min, base_min}], valid_from}];
 `cable` [{id fansipan | bana | honthom, osm, path (map units, flat), stations, service, length_m, ride_min, ...}];
 `ferry` [{id, leg (travel.json) | null, departures {out, back} | dated | trips_per_day, days, valid, sprite}],
 `ferry_routes_without_timetable`; `air` {routes [{leg, a, b, km, carriers}], frequency (one holiday-peak figure),
-domestic_per_day}. Every row has `sources`; `rules` in the file. Sources: Báo Văn hoá / SGGP / vietnamtourism.com
-(citing giotaugiave.dsvn.vn) for trains; Viet Nam News, Nhân Dân, Tiền Phong, VOV(H) for the metros; Sun World / Sun
+domestic_per_day}. Every row has `sources`; `rules` in the file. Sources: Vietnam Railways' public timetable
+(giotaugiave.dsvn.vn, `transit_dsvn`: its read-only api/mactaus and api/giotaus responses for 15 Dec 2026 and 1 Feb
+2027, saved in data/raw/transit_dsvn with their retrieval date) for every station's times and km, Báo Văn hoá / SGGP
+for the period, Tết pairs and a terminal-departure check; Viet Nam News, Nhân Dân, Tiền Phong, VOV(H) for the metros; Sun World / Sun
 Paradise Land for cable cars; Phu Quoc Express (timetable images, transcribed and checked), Tuổi Trẻ, Saigon Times,
-VOV, Viet Nam News for ferries; Hà Tĩnh portal (CAAV figures) for flights. Not found: official station-by-station
-times at intermediate stations and TN train times; an everyday per-route flight frequency; timetables for most small
+VOV, Viet Nam News for ferries; Hà Tĩnh portal (CAAV figures) for flights. Not found: the SE trains' Tết 2027 times
+(the TN ones are in); an everyday per-route flight frequency; timetables for most small
 island ferries.
 
 **vehmix.json** (~9 kB): `regions.<id>.urban|rural` = illustrative shares of the v2 kinds (sum 6–15 % of road vehicles, Tết trees included), plus
@@ -2930,6 +2967,24 @@ they are not in `ext/index.js` until the world-core rendering step (ROADMAP "N1�
 `peaks:<wd or name>`, `lakes:<name>`, `passes:<name>`, `scenes:<id>`) to one Wikimedia Commons photo `{file, page, th
 {width: url}, author, lic, lic_url}` (CC0, PD, CC BY, CC BY-SA only; hot-linked, never copied). `addPhoto(host, key)`
 puts a figure with author and licence into an existing card; no new panel.
+
+## Today back home (P1: pipeline/build/ext_home.py, web/js/ext/home/)
+
+**home.json** (~4 kB, 1.6 kB gz, lazy): `{version, sources {sights, markets}, rules {sights, markets}, sights [{id, kind,
+vi, en, months, source, source_title, x, y}], markets [{id, vi, en, kind weekly | weekly_night | annual, days (ISO
+weekdays, 7 = Sunday), lunar {month, day}, wiki, src, state (2025 abbr)}]}`: flora.json's flower / fruit sights and
+livelihood.json's placed markets copied as they are (both files are not shipped yet, pipeline/licences.py NOT_SHIPPED).
+`ext/home/today.js` (pure, `home.test.mjs`): `moonDays(ms)` → days to the next mùng 1 / rằm (0 = today, Vietnam date);
+`today(ms, {p, abbr, lon, lat, paddy}, {living, seasons, weather, regions, home}, ownerAt)` → `{lunar, moon, weather
+(value | null when stale: core/clock weatherAt), rice (riceAt, only where states.json paddy > 0), season [{vi, en, url,
+title}] (regions.json landscapes / activities of the month, seasons.json and home.json sights placed in the province),
+events [{vi, en, url + title | src, kind festival | market}] (festivalsOn, home.json and regions.json market days)}`.
+`ext/home/index.js`: `app.homeToday = {mount(host, {compact, onClose, done}), show(), hide(), today (the compact card shows
+this visit; ext/guide's checklist then stays away), province}`. The welcome card mounts it (first visit: asks once,
+skippable); later plain visits show it compactly (layout slot bl, ambient 2) until ✕ (hidden until the next Vietnam
+date). The province's centre and scene come from data/game/manifest.json (kind centre); the fact is one of ext/npc
+lines.js's ranked lines (highlights + economy), a different one each day. Storage: localStorage `vnciv-home` = {p,
+asked, hid}; the role-play character's `home` counts when none is set.
 
 ## World core (phase S: web/js/core/, pipeline/build/core_*.py)
 
@@ -3080,6 +3135,109 @@ world/avatar.js (re-exported by world.js); game/mode.js (the session) with mode/
 and mode/css.js; game/rain.js (weather streaks); game/drive/roads.js and traffic.js re-export core/graph.js and
 core/traffic.js.
 
+## 2.5D entity layer and the seamless zoom (A1) (web/js/ext/twofive/)
+
+Owner decision 2026-11-30: at street zoom over the 65 role-play squares the map's entities are the role-play's own 3D
+models, driven by the same world core; zooming in past the map's closest zoom carries on into the 3D street.
+
+* **Camera** (`proj.js`, pure, `proj.test.mjs` via tests/test_twofive.py): `obliqueMatrix(cam, aff)` a fixed
+  plan-oblique orthographic projection: ground (height 0) lands exactly where the 2D map draws it (ext/world's affine
+  fit of the scene square, `aff`), height rises straight up the screen by `OBLIQUE` (0.8) × the ground scale (the map's
+  own city art stands buildings up the same way); no rotation; depth = −height (along a screen ray the higher point is
+  the nearer). `groundView`, `localOf`, `screenOf`, `sunDir`, `azimuthAt`, `symbolScale`.
+* **Figures** (round 2, owner: "models, not stickers"): every map layer keeps placing its figures; the sticker sheets'
+  draw calls (street/atlas.js `drawSprite`, atlas-v.js `drawSpriteV`, regions/sprites.js, nature/sheet.js `drawN`) ask
+  `hook.js viaModel(sheet, ctx, id, v, dx, dy, x, y, unit, t)` first. `models.js` maps sticker kinds to kit models (people
+  → walker_*, road vehicles → veh_*, boats, buffalo/egret/duck, the v2 kinds as vehicles_v.js, Khmer/Cham buildings,
+  the N1–N4 temples, churches, lighthouses, trees and crops → the nature pack; `unit` m | moto 1.9 m | the model's
+  length | its height; `BOOST` 1.6 / 1.35 / 1.15 / 1 so a model fills the sticker's on-screen size). A mapped figure is
+  queued at its sticker's own size and heading (a map symbol, not life size) into one 3D pass and its sticker is left
+  out. Every kind of the old sheets has a model (sheet "w" = ext/wildlife drawWild, size / 2.3 = the animal; unit
+  `dim` = the model's largest side for flat patches and wildlife; `still` = never turned); a tinted model without
+  paints wears kit.json `life.paints[0]`. Declutter: the layers' own claims, unchanged.
+* **Motion** (core/util.js `WALK_V`, `gaitT`, `stroll`; `models.js cueOf`; twofive/motion.test.mjs, regress "motion2d"
+  via web/dev/motion.js): a figure's heading `(dx, dy)` is the direction of its velocity (never its back: a figure
+  going back and forth turns round); its clock `t` (the seam's last argument) is, for a walker, its gait clock =
+  ground walked in its own metres ÷ `WALK_V` 1.4 m/s (NaN = standing still), so the
+  models' step cue (two bobs and one sway per 1.4 m) keeps pace with the feet; two-frame poses pass frame + 0.5;
+  vehicles and boats their own time (a rider's lean, a car's springs, a boat afloat). Animals stop, graze and walk on
+  (`stroll`, people/plan.js `grazeState`), they do not slide.
+* **Layer** (`index.js` at startup < 1 kB: the seam and a wake item; `run.js`, `layer.js`, three.js and assets.js lazy,
+  on the first sticker call or the first frame over a square at street zoom): `twofive-begin` (z −1000) opens the
+  frame (camera, sun at the view's centre for `app.daynight.now()`), the layers queue, `twofive` (z 95, belowLabels)
+  renders into an offscreen WebGL canvas in map units and copies it into the frame. Over the squares from hex radius
+  `SIM_RPX` 160 px it adds core/sim's shared agents (app.streets.simFor; the same sample `keepAt`, edge fade) as
+  `veh_<kind>@3`, paints `street/mix.js agentPaint` (world.js the same), ≥ 6 px, declutter `PRIORITY.moving`, and the
+  scene's modelled landmarks (landmarks.json tier A/B rows with a model, kit.json places) life size, unturned, level by
+  on-screen size, map fabric (no claim, drawn with Effects off). Light: sun colour and direction by the hour, shadows
+  on the map (a shadow-only plane), darker at night (this pass is above the night shade), lit landmarks (kit.json
+  `night`) glow in their own facade colours, head/tail lamps of the shared-sim vehicles (`twofive-lights`, z 96).
+  ext/world's flat vehicles step aside while `app.twofive.owns(scene)`.
+* **Fallback** (no WebGL 2, a software renderer, a median frame over 8 ms for 40 frames, `?twofive=0`): sprites baked
+  from the same models, `assets/twofive/sprites.webp` + `sprites.json` (`uv run --with playwright --with pillow python
+  tools/twofive_bake.py`, headless Chromium with a GPU, runs `bake.js`): `{version 2, sun, rules, size, file, models:
+  {asset: {headings (16, or 1 unturned), paints [hex | null], pxPerM, size, cells [[x, y, w, h, ax, ay] per paint ×
+  heading], place?}}}` (115 models, 300 kB + 62 kB; heading k = k × 360°/headings from east, counter-clockwise; ax, ay
+  the model origin in the cell); rerun after changing a model (tests/test_twofive.py checks coverage). They also stand
+  in, on every device, while a model's level loads. The old hand-made sheets (sprites, -v, -r, -n, -w) and their
+  Blender scripts are deleted (divassets): street/atlas.js, atlas-v.js, regions/sprites.js, nature/sheet.js and
+  wildlife/sprites.js keep their API (`*Ready` = true) and hand every call to the seam; false = not drawn yet.
+* **A1** (`street.js`): over a square at the closest zoom, a zoom-in worth 1.8× within 1.2 s (wheel, keys, pinch: the
+  camera's zoomBy / zoomAt) at an anchor at least 250 m inside the square opens the street view: world.js
+  `buildWorld` into the layer's renderer and canvas (clean look, no post chain; the scene's data, kit and timetables as
+  the mode loads them), the map's hour and live weather (core/clock), the same shared sim as traffic. The camera flies
+  1.7 s (instant under reduced motion) from straight down with the map's scale at the anchor (20° lens) to a street
+  overview (pitch 0.55 rad, 50°, 90 m), fading in over the map (empty land shows the map below; place names below
+  320 m). A view only: drag pans, shift/right drag or two fingers turn, wheel/pinch zoom (12–900 m), arrows; past 900 m,
+  ← Map or Esc it flies back and the map stands at the spot reached. The player's saved spot, stamps and progress are
+  never written (no teleport); 🎮 (top bar / phone row) from the view opens the role-play where the player last was with
+  `{city}` (mode.js linkNote offers the trip). No new button: the zoom is the opener.
+
+## Everyday-life kit packs (stream divassets: tools/blender/vnkit_d*.py)
+
+`blender -b --factory-startup -P tools/blender/vnkit_d.py [-- --packs a,b] [-- --dry --sheet DIR]` (after vnkit.py,
+vnkit_v.py, vnkit_n.py) runs the part files `vnkit_d_<part>.py` in vnkit.py's namespace (helpers prefixed per part:
+one namespace) and writes only its packs' kit.json entries, then `tools/lod.py` per pack (vehicle: ships, boats2,
+vehicles3, vehicles4; prop: wild, animals2, people2; building: regional, trees2, street2, work2). `SPLIT` in vnkit_d.py
+moves models into sibling packs so each stays ≤ ~350 kB (finer lazy loading): vehicles4 = the three- and four-wheelers
+of vehicles3 (which keeps the two-wheelers and the xe lôi), boats2 = the river and inland boats of ships, work2 = the
+craftspeople, pickers and field / water workers of street2. Packs, all lazy (not in `core`, loaded by need):
+`wild` (one model per wildlife.json species + flocks, herons, storks, swifts, kites, reef and river fish), `ships`
+(container ship, tanker, bulk carrier, tug, regional fishing fleets, squid boats, river barges, xuồng, dragon boat,
+Tràng An sampan, Hạ Long cruise boat and kayaks, đò ngang, fish cages), `animals2` (cows, calves, grazing buffalo and
+rider, goats, pigs, flocks, dogs, cats, horses), `vehicles3` (Air Blade / Lead / Cub classes, family, boxes, water,
+flowers, highland cargo bikes, ba gác loads, cargo trike, xe lôi, trucks, container rigs, minibus, coach, garbage, two
+tillers), `regional` (stilt / long / Mường / rông / rường / Hội An / Hà Nội / cấp 4 / tube / Mekong / H'Mông / Hà Nhì /
+ba gian / Nam Bộ garden / floating houses, chòi vịt, wedding tent, rice-drying yard, crops, fires), `trees2` (phượng,
+sấu, me, cau, thông, keo, bạch đàn, gạo, sứ, bằng lăng, ban, tràm, dipterocarp, rainforest emergent, forests and
+plantations, karst towers, terraces, fish / shrimp / lotus ponds, salt fields, water hyacinth, lagoon weirs), `street2`
+(food stalls by dish, street trades, craftspeople, pickers, salt workers, beekeepers), `people2` (map walkers by age,
+build, work, weather, season; ethnic-minority dress from the sources in chars/CHARS.md; the map's highland-market
+figure picks the northern dresses north of 16° N and the Central Highlands' south of it: twofive/models.js
+`patternVariant`). Each asset may carry
+`life` = `{cls, regions (vehmix ids) | null, where, months, hours, weather rain|dry|cold, group, share, paints [[A, B]…],
+sticker [sheet, kind, v], species?, people?, source?, bloom?}` (`hours` = windows [[from, to, weight]…]), illustrative
+except where sourced (the catalog marks the models drawn from photos, not a published source, "illustrative");
+`vnkit_d_life.py` gives the older models theirs. Read by the entity catalog below.
+
+## Entity catalog (web/data/catalog/, pipeline/build/catalog_entities.py)
+
+One data-driven registry of every kind of living thing and object, for the 2D atlas, the 3D role-play and later game
+modes (owner 2026-11-30: systematise the diversity so it scales). `uv run python -m pipeline.build.catalog_entities`
+(< 2 s, node reads twofive/models.js) → `catalog/<domain>.json` `{version 1, domain, generated_by, sources,
+archetypes}` per domain (person, vehicle, vessel, aircraft, rail, animal, flora, building, structure, prop, fx) +
+`index.json` `{version, schema, sources, domains {d: {file, count, classes}}, models {kit asset: archetype id}}`;
+schema `catalog/schema.json` (JSON Schema 2020-12; the builder and tests/test_catalog_entities.py check it).
+Archetype: `id` = `domain.class.kind[.variant]` (stable), `name {vi, en}`, `visual {model (kit asset), pack, lods,
+chars (chars.json figure), sprite (baked id), stickers [[sheet, kind, v]…], scale {true_m, unit}, paints, tint, tris}`,
+`anim {clips, speed_ref_mps}`, `motion {mover walker|driver|swimmer|flyer|sailor|static, speed_mps, lanes}`,
+`habitat {regions, landcover, near, elevation_m, sites}`, `time {hours [[from, to, weight]…], weekdays, months,
+bloom_months, lunar, weather {rain, heat, cold}}`, `behaviour` (activities.json ids, stream divlife), `group {size,
+with}`, `share`, `species`, `people`, `sound`, `interact`, `provenance {nature, sources, note}`. Taxonomy: the
+builder's `TAXONOMY` rules (asset name → domain, class, kind); a new kind = a model with `life` (or a chars.json
+character with `life`) and, if its name fits no rule, one rule. activities.json and spawn.json (divlife) refer to
+these ids; core/entities.js (divlife) queries them.
+
 ## Provenance: licences, nature, conflicting sources
 
 - **`data-licences.json`** (`pipeline/licences.py`, written by `catalog` or `python -m pipeline.licences`):
@@ -3096,3 +3254,49 @@ core/traffic.js.
 - **`conflict`**: on any data item where sources disagree, `conflict: [{value, source, quote?}, …]` (two or more;
   `source` a registry id). Rendered by `app/provenance.js conflictHtml(conflict, sources)` ("Nguồn chưa thống nhất").
   `tests/test_licence.py` rejects any other shape.
+
+## Entity catalog: activities and spawn rules (divlife; runtime web/js/core/entities.js + core/life.js)
+
+The divassets stream owns the archetype taxonomy and `web/data/catalog/<domain>.json` (archetype records: id
+`domain.class.kind[.variant]`, visual, anim, motion, habitat, time, behaviour, group, provenance). divlife owns:
+
+- `web/data/catalog/activities.json` `{version, schema, rules, activities: [{id, name {vi, en}, places [park | lake |
+  market | street | pagoda | church | harbour | beach | campus | floating], participants [archetype ids], who, group
+  {form ring|table|rows|pair|stall|line|stroll, size [min, max], max_groups}, time {hours [[a, b, c, d, peak]],
+  weekend_hours?}, rules {wk, ram, tet, tetRun, trungThu, sunday, onlyDays, off0, regions, months, lunar, wd, cold,
+  windy, onlyWindy, weekly, dry, night}, weather out|cover|trade|shade|sea, anims {"3d": clip}, props [archetype ids],
+  provenance {nature: "illustrative", note}}]}`. 42 activities; every hour and size illustrative (the file says so).
+- `web/data/catalog/spawn.json` `{rules, flood, rules_spawn: [{domain, id, regions, places, months, hours [from, to),
+  when tetRun|trungThu|rain, w}], archetypes: {id: {model, sprite}}}`: which archetypes suit a place / region / time /
+  weather, and interim visual stubs for ids the catalog does not define yet (a catalog archetype's visual wins). Sourced
+  mixes stay inputs: vehmix.json (v2 road vehicles, drawn by ext/street through pickV), diversity.json mix.
+- Runtime `core/entities.js`: `loadCatalog`, `loadDomain(domain)` (lazy), `useCatalog`, `registerArchetypes`,
+  `query(domain, ctx)`, `pick(domain, ctx, r)`, `seedOf(...)`, `visualOf(id)`; an archetype without a spawn row spawns
+  by its `habitat.regions / habitat.near` and `time.hours / months / when` (`spawn_w` its weight).
+- `core/life.js`: `dayOf` (weekend, rằm, mùng 1, Tết, the run-up to Tết, Trung thu, festivals), `moodOf` (GFS: rain
+  gear, heat ≥ 33 °C, cold < 18 °C, wind ≥ 39 km/h), `regionOf` (north | central | south | highlands | mekong | coast |
+  islands), `vehRegionAt`, `levelOf`, `planPlace(place, ok)` (all groups placed once, seeded by the place id, ≥ 1 m
+  apart, people ≥ 0.7 m apart, strollers on outer loops), `sceneAt(plan, ms, ctx)`, `strollAt`. Same place + time ⇒
+  same scene in the atlas (ext/people life at places, metres × the figures' scale) and the role-play
+  (ext/game/life3d.js, chars.js Crowd clips, kit tables / stools / stalls).
+- `web/data/schools.json` (`pipeline/build/ext_divlife.py`, source osm_poi): `{version, sources, retrieved, rules, states,
+  cols [x, y, name, state, level], rows}`: OpenStreetMap amenity=school (8,895), level from the name (1 mầm non … 4
+  THPT, 0 unknown). School-gate life (activities schoolrun, parents, gatefood, flag) in both views; lazy.
+- spawn.json `slots {domain: {slot: {place, prefixes}}}`: the role-play world's habitat slots (world.js planAnimals
+  dog / chicken / duck / egret / buffalo, river boats, near street trees) filled by core/entities.pick for the scene's
+  region (by elevation: the northern mountains ≥ 300 m), month and hour (`world.setLifeKinds`, from life3d.js).
+- spawn.json `country` (divworld): the country layer's regional life near the player (ext/game/countrylife.js, pure;
+  drawn by countrydraw.js, a lazy chunk). `landcover {class id: [[landcover, w, [min m, max m]?]…]}` (country.json land
+  use → the catalog's landcover); `stands [{id, classes, domain, prefixes, landcover?, layout grid|rows|scatter, plot_m,
+  ymax, block_m, gap_m, cap, cover, share}]` (one stand per 100 m cell: an occasional one, share < 1, by its draw, else
+  the first main one with kinds there; plots scaled to plot_m, the height to ymax); `houses {domain, prefixes,
+  landcover, town_classes, highland_m}` (each layer house within the life zone takes a regional archetype, scaled into
+  its own footprint's circle; one over water or by a road keeps its box); `mountains_m` (the northern mountains'
+  provinces count as the mountains region above it); `yard`; `life [{id, classes + per_km2 | near house + per_house |
+  near canal / road + per_km (by road class), domain, prefixes, landcover, group_max, wander_m, fly_m, stage {rice stage:
+  ×}, with {domain, prefixes, p}} | {sites: true, groups}]` (wildlife at wildlife.json sites whose archetypes name them in
+  habitat.sites, in their months); `sea {harbour, ground, port, coastal, ferry, river}` (flows.json fishing harbours and
+  their paths, the GFW fishing grid, seaports and the coastal lane, travel.json ferry legs, wide rivers). Life zone
+  LIFE_R desk 3 km / phone 0.9 km (the street tiles, detail/, draw their own within 1.2 / 0.6 km); per-tile stand budget 9,000 / 1,500 kit instances; a life rule with `phone: false` is left out on phones. Densities and layouts are
+  illustrative; the kinds, regions, months, rice stage and elevation are the catalog's. Every placement passes
+  core/rules.js (tools/validate_world.mjs `country.life`).

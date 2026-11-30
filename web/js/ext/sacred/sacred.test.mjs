@@ -130,3 +130,14 @@ if (Qd && S) {
   assert.ok(Qd.beaches.every((b) => inSeason(b.months, b.months[0])));
 }
 console.log("sacred: ok");
+
+// --- clockTable: core/clock's lunar months equal sacred.json's published table (the wiring reads core/clock only)
+{
+  const { clockTable } = await import("./plan.js");
+  const { lunarToSolar } = await import("../../core/clock.js");
+  const S = load("sacred.json");
+  if (S) for (const y of Object.keys(S.calendar.lunar_months).map(Number).slice(1)) {
+    assert.deepEqual(clockTable(y, lunarToSolar)[y], S.calendar.lunar_months[y].map((r) => [r[0], r[1] ? 1 : 0, r[2], r[3]]), `lunar year ${y}`);
+  }
+}
+console.log("sacred clockTable ok");

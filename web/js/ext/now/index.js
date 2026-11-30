@@ -5,12 +5,14 @@
 // licence allows commercial reuse; the OpenAQ key stays in the workflow), quakes.json (USGS, M 2.5+ in the last 30
 // days, public domain) and storms.json (JMA / RSMC Tokyo tropical cyclones being tracked now). Each file is fetched
 // on first switch-on only. Every file states its rule; the badge shows each layer's update time and source, the
-// tooltips each item's own time. Missing file or offline: the switch says "unavailable", nothing is thrown.
+// tooltips each item's own time ("outdated" when core/clock feedState says stale; then no storm alert). Missing file or
+// offline with no cached copy: the switch says "unavailable", nothing is thrown.
 import { t, lang } from "../../i18n.js";
 import { esc, fixed, int } from "../../format.js";
 import { lonLatToMap } from "../atmos/geo.js";
+import { FEED_BASE, loadFeed } from "../../core/clock.js";
 
-const BASE = "https://lvnzcwjxreamelewdwql.supabase.co/storage/v1/object/public/vnciv-weather/";
+const BASE = FEED_BASE;
 const GROUP = "now";
 // US EPA AQI for PM2.5 (2024 breakpoints, µg/m³, 24-hour; here applied to the latest hourly value: indicative only)
 export const AQ_BANDS = [[9.0, "#4caf50", "Good"], [35.4, "#e8d33f", "Moderate"], [55.4, "#f08c2e", "Unhealthy for sensitive groups"],
@@ -38,14 +40,11 @@ export function install(app) {
     l.status = "loading";
     queueMicrotask(() => toggle(l)); // re-registering re-applies layers=: after the current set() (see atmos relabel)
     try {
-      if (navigator.onLine === false) throw new Error("offline");
-      const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 12000);
-      const r = await fetch(BASE + l.file, { credentials: "omit", referrerPolicy: "no-referrer", signal: ctl.signal });
-      clearTimeout(to);
-      if (!r.ok) throw new Error(`HTTP ${r.status}`);
-      const d = await r.json(), items = l.items(d);
-      if (d?.schema !== 1 || !Array.isArray(items)) throw new Error("bad file");
+      // core/clock loadFeed: offline, the service worker answers with the last copy it saw (sw.js); stale = too old
+      const live = await loadFeed(l.file), d = live.value, items = d && l.items(d);
+      if (!Array.isArray(items)) throw new Error("no file");
       l.doc = d;
+      l.stale = live.stale;
       l.pts = items.filter((o) => Number.isFinite(o.lat) && Number.isFinite(o.lon)).map((o) => ({
         ...proj(o), layer: l.id, track: (o.forecast || []).map(proj) }));
       l.status = "ok";
@@ -175,7 +174,7 @@ export function install(app) {
           : n ? t("Tropical cyclones now: {n}", { n: int(n) }) : t("No active tropical cyclone");
       const src = l.id === "now-aq" ? "OpenAQ" : l.id === "now-quakes" ? "USGS" : t("Japan Meteorological Agency");
       const key = l.id === "now-aq" ? `<span class="now-key">${AQ_BANDS.map((b) => `<i style="background:${b[1]}" title="${esc(t(b[2]))}"></i>`).join("")}</span>` : "";
-      rows.push(`<div><b>${esc(what)}</b>${key} <span class="now-src">${esc(t("updated {time} · {source}", { time: fmt(d.generated), source: src }))}</span></div>`);
+      rows.push(`<div><b>${esc(what)}</b>${key} <span class="now-src">${esc(t("updated {time} · {source}", { time: fmt(d.generated), source: src }))}${l.stale ? ` · ${esc(t("outdated"))}` : ""}</span></div>`);
     }
     badge.hidden = !rows.length;
     // the chip: how many live sources are on; a click lists each with its count, update time and source
@@ -200,7 +199,7 @@ export function install(app) {
   const dismissed = () => { try { return sessionStorage.getItem(DISMISS) || ""; } catch { return ""; } };
   const stormKey = (list) => list.map((p) => p.id || p.name).join(",");
   function renderAlert() {
-    const l = L["now-storms"], list = l.status === "ok" ? l.pts : [];
+    const l = L["now-storms"], list = l.status === "ok" && !l.stale ? l.pts : []; // an outdated file names no storm "now"
     alert.hidden = !list.length || dismissed() === stormKey(list);
     if (alert.hidden) { alert.replaceChildren(); return; }
     const names = list.map((p) => p.name || p.number || p.id).join(", ");

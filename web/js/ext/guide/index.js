@@ -31,8 +31,6 @@ const save = () => { try { localStorage.setItem(KEY, JSON.stringify(mem)); } cat
 const TIPS = {
   map: { at: "#lens-picker .ml-presets, #lens-picker", text: "Left: colour the country by one theme. Right: turn layers on, or pick Clean / Lively / Everything." },
   story: { at: ".jr-card .jr-ctl, .jr-card", text: "Step through with Next or the ← → keys; the map follows each step. Esc closes the story." },
-  history: { at: ".tl-hist-q, .tl-card", text: "Filter by kind or type a word; click an event to read it with its source and fly to the place." },
-  borders: { at: ".bd-step, .bd-dock", text: "Slide through the years or step with ◀ ▶: the provinces that changed light up." },
   communes: { at: '#lens-picker [data-toggle="communes"]', text: "Commune and ward borders appear when you zoom in; their names when you zoom in close." },
 };
 
@@ -91,8 +89,6 @@ export function install(app) {
       if (communes && !communesWas) tip("communes");
       communesWas = communes;
       if (app.mode === "story" && app.story?.view?.kind === "chapter") tip("story");
-      else if (app.mode === "borders") tip(app.mode);
-      else if (visible(document.querySelector(".tl-hist-q"))) tip("history");
       else if (picker && !picker.hidden) tip("map");
     }
     checkTry();
@@ -203,7 +199,7 @@ export function install(app) {
   // (polled, not event-driven: the intro or the tour may still be running when the welcome card closes)
   const ready = () => (app.intro?.active || app.tour?.active ? setTimeout(ready, 1000) : showCard());
   app.on("welcome:done", ready);
-  if (plain && mem.try.shown) setTimeout(ready, 0);
+  if (plain && mem.try.shown && !app.homeToday?.today) setTimeout(ready, 0); // (a later visit's one card is "Hôm nay ở quê bạn" when it shows: ext/home)
 
   app.ui.esc?.register({ id: "guide-try", isOpen: () => !!card, close: () => closeCard() }); // Esc puts the card away (Help shows it again)
   // bottom left, above the minimap; informational, so out of sight while another overlay needs the room (app/layout.js)

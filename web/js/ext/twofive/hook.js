@@ -1,0 +1,14 @@
+// The one seam between the map's sticker sheets and the 2.5D layer (startup-light: no three.js here). A sheet's draw
+// call asks viaModel first; the layer (ext/twofive/index.js) answers true when it draws that figure as its role-play
+// model (queued for this frame's 3D pass, at the sticker's own size), so the sticker is left out.
+// t: the figure's clock (a walker's gait clock, core/util.js gaitT: it advances with the ground covered; NaN = standing).
+let f = null, probe = null;
+/** The 2.5D layer installs its handler (null: stickers only). */
+export const setModelDraw = (fn) => { f = fn; };
+/** A test probe sees every figure drawn (tools/regress.py motion2d: heading vs velocity, gait vs ground). */
+export const setProbe = (fn) => { probe = fn; };
+/** sheet "main" | "v" | "r" | "n" | "w" (wild: divassets' pack "wild"), then the sticker call's own arguments, and its clock t. */
+export const viaModel = (sheet, ctx, id, v, dx, dy, x, y, unit, t = NaN) => {
+  if (probe !== null) probe(sheet, ctx, id, v, dx, dy, x, y, unit, t);
+  return f !== null && f(sheet, ctx, id, v, dx, dy, x, y, unit, t);
+};

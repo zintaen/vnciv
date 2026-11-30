@@ -1,6 +1,7 @@
 """Ambient sound manifest (web/assets/game/sounds/sounds.json): CC0, sourced, present, within budget, all in the mixer."""
 import json
 import re
+import subprocess
 import unittest
 from pathlib import Path
 
@@ -36,6 +37,15 @@ class Sounds(unittest.TestCase):
         ids = {s["id"] for s in self.m["sounds"]}
         beds = set(re.findall(r"beds: \{([^}]*)\}", plan)[0].replace("\n", " ").split(","))
         self.assertTrue({b.split(":")[0].strip() for b in beds if b.strip()} <= ids)
+
+    def test_switch(self):
+        """3D-5: the sound switch (sound.js) in a fake browser: one source of truth, a restored "on", phone taps, hidden tab."""
+        out = subprocess.run(["node", str(JS / "sound.test.mjs")], cwd=JS.parents[3], capture_output=True, text=True, timeout=60)
+        self.assertEqual(out.returncode, 0, out.stderr[-2000:])
+
+    def test_atlas_sound_quiet_under_the_game(self):
+        """The atlas's ambient sound fades while a view covers the map (the role-play has its own switch)."""
+        self.assertIn("!M.paused?.()", (JS.parent / "atmos/sound.js").read_text())
 
 
 if __name__ == "__main__":

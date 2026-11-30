@@ -1,4 +1,4 @@
-"""ext/analysis: the downloaded CSVs hold exactly timeline.json's values (BOM, attribution, sources and licence in the
+"""ext/analysis: the downloaded CSVs hold exactly indicators.json's values (BOM, attribution, sources and licence in the
 header), Pearson r equals Python's statistics.correlation on the same pairs, and every UI string is translated."""
 import csv
 import io
@@ -12,7 +12,7 @@ import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 EXT = ROOT / "web/js/ext/analysis"
-T = json.loads((ROOT / "web/data/timeline.json").read_text(encoding="utf-8"))
+T = json.loads((ROOT / "web/data/indicators.json").read_text(encoding="utf-8"))["indicators"]
 LICENCES = {s["id"]: s.get("license", "") for s in json.loads((ROOT / "web/data/sources.json").read_text(encoding="utf-8"))}
 
 
@@ -45,41 +45,43 @@ class AnalysisTest(unittest.TestCase):
             self.assertTrue(LICENCES[sid])
             self.assertRegex(h, r"· (Licence|Giấy phép): \S")  # the licence (translated in vi; JSON keeps the original)
 
-    def test_rank_csv_equals_timeline(self):
+    def test_rank_csv_equals_indicators(self):
         for c in [c for c in self.out["csv"] if c["kind"] == "rank"]:
             head, cols, rows = parse(c["text"])
             self.check_head(head)
-            self.assertTrue(any(c["year"] in h for h in head))
-            lv = T["series"][c["id"]]["levels"][c["lvl"]]
-            want = {code: p[c["year"]] for code, p in lv.items() if p.get(c["year"]) is not None}
+            e = T[c["id"]]
+            self.assertTrue(any(e["year"] in h for h in head))
+            want = {code: v for code, v in e["values"].items() if v is not None}
             got = {r[1]: float(r[3]) for r in rows}
             self.assertEqual(got, want, c["id"])
             self.assertEqual([float(r[3]) for r in rows], sorted(got.values(), reverse=True))  # ranked
             self.assertRegex(cols[3], r"\(.+\)$")  # the (translated) unit in the column name
 
-    def test_series_csv_equals_timeline(self):
-        for c in [c for c in self.out["csv"] if c["kind"] == "series"]:
-            head, cols, rows = parse(c["text"])
-            self.check_head(head)
-            years = [h.split(" ")[0] for h in cols[2:]]
-            lv = T["series"][c["id"]]["levels"][c["lvl"]]
-            self.assertEqual(len(rows), len(lv))
-            for r in rows:
-                for y, v in zip(years, r[2:]):
-                    self.assertEqual(float(v) if v else None, lv[r[0]].get(y), (c["id"], r[0], y))  # gaps stay empty
+    def test_profile_csv_equals_indicators(self):
+        head, cols, rows = parse(self.out["profile"]["text"])
+        self.assertIn("atlasvn.online / CyberSkill", head[0])
+        ix = {k: i for i, k in enumerate(["series", "label", "unit", "year", "status", "frame", "aggregated", "code", "province",
+                                          "value", "rank", "of", "region", "region_mean", "vietnam", "vietnam_is"])}
+        self.assertEqual(len(cols), len(ix))
+        seen = set()
+        for r in rows:
+            e = T[r[ix["series"]]]
+            v = e["values"].get(r[ix["code"]])
+            self.assertEqual(float(r[ix["value"]]) if r[ix["value"]] else None, v, r)
+            self.assertEqual(r[ix["year"]], e["year"])
+            seen.add(r[ix["series"]])
+        self.assertIn("population", seen)
 
     def test_pearson_matches_reference(self):
         for s in self.out["scatter"]:
-            lx = T["series"][s["x"]]["levels"][s["lvl"]]
-            ly = T["series"][s["y"]]["levels"][s["lvl"]]
-            codes = [k for k in lx if lx[k].get(s["year"]) is not None and ly.get(k, {}).get(s["year"]) is not None]
+            lx, ly = T[s["x"]]["values"], T[s["y"]]["values"]
+            codes = [k for k in lx if lx[k] is not None and ly.get(k) is not None]
             self.assertEqual(s["n"], len(codes))
-            ref = statistics.correlation([lx[k][s["year"]] for k in codes], [ly[k][s["year"]] for k in codes])
+            ref = statistics.correlation([lx[k] for k in codes], [ly[k] for k in codes])
             self.assertAlmostEqual(s["r"], ref, places=12)
             head, cols, rows = parse(s["csv"])
             self.assertTrue(any(f"Pearson r = {s['r']}" in h for h in head))
-            self.assertEqual({r[0]: (float(r[2]), float(r[3])) for r in rows},
-                             {k: (lx[k][s["year"]], ly[k][s["year"]]) for k in codes})
+            self.assertEqual({r[0]: (float(r[2]), float(r[3])) for r in rows}, {k: (lx[k], ly[k]) for k in codes})
 
     def test_every_string_translated(self):
         keys = set()
@@ -88,7 +90,7 @@ class AnalysisTest(unittest.TestCase):
                 keys.add(json.loads(m.group(1)))
         core = (EXT / "core.js").read_text(encoding="utf-8")
         keys |= set(re.findall(r'\[\s*"([^"]+)", "(?:people|labour|economy|business|farm|living|trade|lens)"\]', core))
-        keys |= {s["unit"] for s in T["series"].values()} | {s["note"] for s in T["series"].values() if s["note"]}
+        keys |= {s["unit"] for s in T.values() if s["kind"] == "series"} | {s["note"] for s in T.values() if s.get("note")}
         keys = {k for k in keys if re.search(r"[A-Za-z]{2}", k)}
         js = "import { VI } from './web/js/i18n/vi.js'; const k = JSON.parse(process.argv[1]); console.log(JSON.stringify(k.filter((x) => VI[x] == null)));"
         out = subprocess.run(["node", "--input-type=module", "-e", js, json.dumps(sorted(keys))], cwd=ROOT, capture_output=True, text=True)

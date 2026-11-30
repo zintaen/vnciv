@@ -1,0 +1,2655 @@
+{
+ "version": 1,
+ "schema": "docs/DATA_CONTRACTS.md#entity-catalog",
+ "rules": [
+  "Activities: who does what at which kind of place, when. Hours are [a, b, c, d, peak] trapezoids in Vietnam clock hours (rises a→b, full b→c, falls c→d). Every hour, size and share is ILLUSTRATIVE (a typical day, not a survey); days come from the computed lunar calendar and seasons.json, weather from GFS (stale = neutral).",
+  "rules: wk / ram / tet / tetRun multiply the level on weekends / lunar 1st and 15th / mùng 1–3 Tết / the run-up to Tết; trungThu, sunday, onlyDays (rằm, mùng 1, Tết), off0 (none on days off), regions, months (solar), lunar [[month, day0, day1]], wd (weekdays, 0 = Sunday), cold / onlyWindy, weekly (the market's own weekday), dry (harvest drying months by region), night (OSM night markets) gate it; windy multiplies (0 for 'sea' work).",
+  "weather: out (×(1 − 0.9 rain), ×0.3 in the midday heat), cover (×(1 − 0.3 rain)), trade (×(1 − 0.4 rain)), shade (more in the heat), sea (none in strong wind).",
+  "roles: who → catalog id prefixes (web/data/catalog/person.json, animal.json): each member is a catalog archetype picked by core/entities.pick among them by the place, region, month, hour, day and weather (stable per place, group and member). A prop '?prefix' is likewise picked from the catalog (prop.json)."
+ ],
+ "activities": [
+  {
+   "id": "taichi",
+   "name": {
+    "vi": "Tập dưỡng sinh buổi sớm",
+    "en": "Dawn exercise"
+   },
+   "places": [
+    "park",
+    "lake"
+   ],
+   "participants": [
+    "person.elder"
+   ],
+   "who": "elder",
+   "group": {
+    "form": "ring",
+    "size": [
+     6,
+     12
+    ],
+    "max_groups": 1
+   },
+   "time": {
+    "hours": [
+     [
+      4.75,
+      5.25,
+      6.5,
+      7.25,
+      1
+     ]
+    ]
+   },
+   "rules": {
+    "wk": 1.2
+   },
+   "weather": "out",
+   "anims": {
+    "3d": "idle"
+   },
+   "props": [],
+   "provenance": {
+    "nature": "illustrative",
+    "note": "Typical hours and group sizes, not a survey."
+   }
+  },
+  {
+   "id": "dance",
+   "name": {
+    "vi": "Nhảy dân vũ",
+    "en": "Line dancing"
+   },
+   "places": [
+    "park",
+    "lake"
+   ],
+   "participants": [
+    "person.everyday",
+    "person.weather",
+    "person.ethnic",
+    "person.rural.nonla",
+    "person.rural.aobaba"
+   ],
+   "who": "adult",
+   "group": {
+    "form": "rows",
+    "size": [
+     8,
+     16
+    ],
+    "max_groups": 1
+   },
+   "time": {
+    "hours": [
+     [
+      5,
+      5.5,
+      6.25,
+      6.75,
+      0.8
+     ],
+     [
+      18.5,
+      19,
+      20.5,
+      21,
+      1
+     ]
+    ]
+   },
+   "rules": {
+    "wk": 1.4
+   },
+   "weather": "out",
+   "anims": {
+    "3d": "play"
+   },
+   "props": [],
+   "provenance": {
+    "nature": "illustrative",
+    "note": "Typical hours and group sizes, not a survey."
+   }
+  },
+  {
+   "id": "badminton",
+   "name": {
+    "vi": "Đánh cầu lông",
+    "en": "Badminton"
+   },
+   "places": [
+    "park"
+   ],
+   "participants": [
+    "person.everyday",
+    "person.weather",
+    "person.ethnic",
+    "person.rural.nonla",
+    "person.rural.aobaba"
+   ],
+   "who": "adult",
+   "group": {
+    "form": "pair",
+    "size": [
+     2,
+     4
+    ],
+    "max_groups": 3
+   },
+   "time": {
+    "hours": [
+     [
+      5,
+      5.5,
+      6.75,
+      7.25,
+      1
+     ],
+     [
+      16.5,
+      17,
+      18.5,
+      19,
+      1
+     ]
+    ]
+   },
+   "rules": {
+    "wk": 1.5
+   },
+   "weather": "out",
+   "anims": {
+    "3d": "play"
+   },
+   "props": [],
+   "provenance": {
+    "nature": "illustrative",
+    "note": "Typical hours and group sizes, not a survey."
+   }
+  },
+  {
+   "id": "dacau",
+   "name": {
+    "vi": "Đá cầu",
+    "en": "Shuttlecock kicking (đá cầu)"
+   },
+   "places": [
+    "park",
+    "lake"
+   ],
+   "participants": [
+    "person.everyday",
+    "person.weather",
+    "person.ethnic",
+    "person.rural.nonla",
+    "person.rural.aobaba"
+   ],
+   "who": "adult",
+   "group": {
+    "form": "ring",
+    "size": [
+     4,
+     6
+    ],
+    "max_groups": 2
+   },
+   "time": {
+    "hours": [
+     [
+      5.5,
+      6,
+      7,
+      7.5,
+      1
+     ],
+     [
+      16,
+      16.5,
+      18,
+      18.5,
+      1
+     ]
+    ]
+   },
+   "rules": {
+    "wk": 1.3
+   },
+   "weather": "out",
+   "anims": {
+    "3d": "play"
+   },
+   "props": [],
+   "provenance": {
+    "nature": "illustrative",
+    "note": "Typical hours and group sizes, not a survey."
+   }
+  },
+  {
+   "id": "kids",
+   "name": {
+    "vi": "Trẻ con chơi đùa",
+    "en": "Children playing"
+   },
+   "places": [
+    "park",
+    "lake"
+   ],
+   "participants": [
+    "person.young"
+   ],
+   "who": "child",
+   "group": {
+    "form": "ring",
+    "size": [
+     3,
+     6
+    ],
+    "max_groups": 2
+   },
+   "time": {
+    "hours": [
+     [
+      16.5,
+      17,
+      18.75,
+      19.5,
+      1
+     ]
+    ],
+    "weekend_hours": [
+     [
+      7.5,
+      8,
+      10.5,
+      11,
+      1
+     ],
+     [
+      16,
+      16.5,
+      19,
+      19.75,
+      1
+     ]
+    ]
+   },
+   "rules": {},
+   "weather": "out",
+   "anims": {
+    "3d": "play"
+   },
+   "props": [],
+   "provenance": {
+    "nature": "illustrative",
+    "note": "Typical hours and group sizes, not a survey."
+   }
+  },
+  {
+   "id": "shade",
+   "name": {
+    "vi": "Ngồi hóng mát, uống trà",
+    "en": "Tea in the shade"
+   },
+   "places": [
+    "park",
+    "lake",
+    "pagoda"
+   ],
+   "participants": [
+    "person.elder"
+   ],
+   "who": "elder",
+   "group": {
+    "form": "table",
+    "size": [
+     3,
+     5
+    ],
+    "max_groups": 2
+   },
+   "time": {
+    "hours": [
+     [
+      14,
+      14.5,
+      16.5,
+      17,
+      0.7
+     ]
+    ]
+   },
+   "rules": {},
+   "weather": "shade",
+   "anims": {
+    "3d": "sit"
+   },
+   "props": [
+    "prop.street.table_plastic",
+    "prop.street.stool_plastic"
+   ],
+   "provenance": {
+    "nature": "illustrative",
+    "note": "Typical hours and group sizes, not a survey."
+   }
+  },
+  {
+   "id": "stroll",
+   "name": {
+    "vi": "Đi dạo",
+    "en": "A walk"
+   },
+   "places": [
+    "park",
+    "lake",
+    "beach"
+   ],
+   "participants": [
+    "person.everyday",
+    "person.weather",
+    "person.ethnic",
+    "person.rural.nonla",
+    "person.rural.aobaba"
+   ],
+   "who": "adult",
+   "group": {
+    "form": "stroll",
+    "size": [
+     4,
+     12
+    ],
+    "max_groups": 2
+   },
+   "time": {
+    "hours": [
+     [
+      5,
+      5.5,
+      6.5,
+      7.25,
+      0.7
+     ],
+     [
+      17.5,
+      18.5,
+      21,
+      22.75,
+      1
+     ]
+    ]
+   },
+   "rules": {
+    "wk": 1.4,
+    "tet": 1.6
+   },
+   "weather": "out",
+   "anims": {
+    "3d": "walk"
+   },
+   "props": [],
+   "provenance": {
+    "nature": "illustrative",
+    "note": "Typical hours and group sizes, not a survey."
+   }
+  },
+  {
+   "id": "lanterns",
+   "name": {
+    "vi": "Rước đèn Trung thu",
+    "en": "Mid-Autumn lantern walk"
+   },
+   "places": [
+    "park",
+    "lake",
+    "street"
+   ],
+   "participants": [
+    "person.young"
+   ],
+   "who": "child",
+   "group": {
+    "form": "stroll",
+    "size": [
+     5,
+     10
+    ],
+    "max_groups": 1
+   },
+   "time": {
+    "hours": [
+     [
+      18.25,
+      18.75,
+      21,
+      21.75,
+      1
+     ]
+    ]
+   },
+   "rules": {
+    "trungThu": 1
+   },
+   "weather": "out",
+   "anims": {
+    "3d": "walk"
+   },
+   "props": [],
+   "provenance": {
+    "nature": "illustrative",
+    "note": "Typical hours and group sizes, not a survey."
+   }
+  },
+  {
+   "id": "liondance",
+   "name": {
+    "vi": "Múa lân",
+    "en": "Lion dance"
+   },
+   "places": [
+    "park",
+    "street",
+    "market"
+   ],
+   "participants": [
+    "person.young"
+   ],
+   "who": "child",
+   "group": {
+    "form": "ring",
+    "size": [
+     6,
+     10
+    ],
+    "max_groups": 1
+   },
+   "time": {
+    "hours": [
+     [
+      18.5,
+      19,
+      21,
+      21.5,
+      1
+     ]
+    ]
+   },
+   "rules": {
+    "trungThu": 1
+   },
+   "weather": "out",
+   "anims": {
+    "3d": "play"
+   },
+   "props": [],
+   "provenance": {
+    "nature": "illustrative",
+    "note": "Typical hours and group sizes, not a survey."
+   }
+  },
+  {
+   "id": "weekly",
+   "name": {
+    "vi": "Phiên chợ tuần",
+    "en": "Weekly market day"
+   },
+   "places": [
+    "market"
+   ],
+   "participants": [
+    "person.vendor",
+    "person.everyday.vendor",
+    "person.work.vendor_basket",
+    "person.work.porter",
+    "person.ethnic"
+   ],
+   "who": "vendor",
+   "group": {
+    "form": "stall",
+    "size": [
+     2,
+     4
+    ],
+    "max_groups": 10
+   },
+   "time": {
+    "hours": [
+     [
+      5,
+      6,
+      11,
+      13,
+      1
+     ]
+    ]
+   },
+   "rules": {
+    "weekly": 1
+   },
+   "weather": "trade",
+   "anims": {
+    "3d": "sell"
+   },
+   "props": [
+    "prop.stall.market_stall"
+   ],
+   "provenance": {
+    "nature": "illustrative",
+    "note": "Typical hours and group sizes, not a survey."
+   }
+  },
+  {
+   "id": "vendors",
+   "name": {
+    "vi": "Bán hàng, mặc cả",
+    "en": "Selling and bargaining"
+   },
+   "places": [
+    "market"
+   ],
+   "participants": [
+    "person.vendor",
+    "person.everyday.vendor",
+    "person.work.vendor_basket",
+    "person.work.porter",
+    "person.ethnic"
+   ],
+   "who": "vendor",
+   "group": {
+    "form": "stall",
+    "size": [
+     2,
+     4
+    ],
+    "max_groups": 8
+   },
+   "time": {
+    "hours": [
+     [
+      4.5,
+      5.5,
+      8.5,
+      11,
+      1
+     ],
+     [
+      15.5,
+      16.5,
+      18,
+      19.5,
+      0.5
+     ]
+    ]
+   },
+   "rules": {
+    "tet": 0.2,
+    "tetRun": 1.4
+   },
+   "weather": "trade",
+   "anims": {
+    "3d": "sell"
+   },
+   "props": [
+    "prop.stall.market_stall"
+   ],
+   "provenance": {
+    "nature": "illustrative",
+    "note": "Typical hours and group sizes, not a survey."
+   }
+  },
+  {
+   "id": "bargain",
+   "name": {
+    "vi": "Mặc cả",
+    "en": "Bargaining"
+   },
+   "places": [
+    "market",
+    "harbour"
+   ],
+   "participants": [
+    "person.everyday",
+    "person.weather",
+    "person.ethnic",
+    "person.rural.nonla",
+    "person.rural.aobaba"
+   ],
+   "who": "adult",
+   "group": {
+    "form": "ring",
+    "size": [
+     2,
+     3
+    ],
+    "max_groups": 4
+   },
+   "time": {
+    "hours": [
+     [
+      5,
+      6,
+      8.5,
+      10.5,
+      1
+     ],
+     [
+      16,
+      16.5,
+      18,
+      19,
+      0.5
+     ]
+    ]
+   },
+   "rules": {
+    "tet": 0.2
+   },
+   "weather": "trade",
+   "anims": {
+    "3d": "talk"
+   },
+   "props": [],
+   "provenance": {
+    "nature": "illustrative",
+    "note": "Typical hours and group sizes, not a survey."
+   }
+  },
+  {
+   "id": "porters",
+   "name": {
+    "vi": "Gánh hàng",
+    "en": "Carrying goods on a shoulder pole"
+   },
+   "places": [
+    "market"
+   ],
+   "participants": [
+    "person.vendor",
+    "person.everyday.vendor",
+    "person.work.vendor_basket",
+    "person.work.porter",
+    "person.ethnic"
+   ],
+   "who": "vendor",
+   "group": {
+    "form": "stroll",
+    "size": [
+     2,
+     5
+    ],
+    "max_groups": 1
+   },
+   "time": {
+    "hours": [
+     [
+      4.5,
+      5,
+      8,
+      9.5,
+      1
+     ]
+    ]
+   },
+   "rules": {
+    "tet": 0
+   },
+   "weather": "trade",
+   "anims": {
+    "3d": "vendor"
+   },
+   "props": [
+    "prop.stall.ganh_hang_rong"
+   ],
+   "provenance": {
+    "nature": "illustrative",
+    "note": "Typical hours and group sizes, not a survey."
+   }
+  },
+  {
+   "id": "flowers",
+   "name": {
+    "vi": "Chợ hoa Tết",
+    "en": "Tết flower market"
+   },
+   "places": [
+    "market",
+    "street"
+   ],
+   "participants": [
+    "person.vendor",
+    "person.everyday.vendor",
+    "person.work.vendor_basket",
+    "person.work.porter",
+    "person.ethnic"
+   ],
+   "who": "vendor",
+   "group": {
+    "form": "stall",
+    "size": [
+     2,
+     3
+    ],
+    "max_groups": 4
+   },
+   "time": {
+    "hours": [
+     [
+      7,
+      8,
+      21,
+      22.5,
+      1
+     ]
+    ]
+   },
+   "rules": {
+    "tetRun": 1
+   },
+   "weather": "trade",
+   "anims": {
+    "3d": "sell"
+   },
+   "props": [
+    "flora.tree.cay_dao",
+    "flora.tree.cay_quat"
+   ],
+   "provenance": {
+    "nature": "illustrative",
+    "note": "Typical hours and group sizes, not a survey."
+   }
+  },
+  {
+   "id": "lanternstall",
+   "name": {
+    "vi": "Hàng đèn lồng Trung thu",
+    "en": "Mid-Autumn lantern stall"
+   },
+   "places": [
+    "market",
+    "street"
+   ],
+   "participants": [
+    "person.vendor",
+    "person.everyday.vendor",
+    "person.work.vendor_basket",
+    "person.work.porter",
+    "person.ethnic"
+   ],
+   "who": "vendor",
+   "group": {
+    "form": "stall",
+    "size": [
+     2,
+     3
+    ],
+    "max_groups": 2
+   },
+   "time": {
+    "hours": [
+     [
+      16,
+      17,
+      21.5,
+      22.5,
+      1
+     ]
+    ]
+   },
+   "rules": {
+    "trungThu": 1
+   },
+   "weather": "trade",
+   "anims": {
+    "3d": "sell"
+   },
+   "props": [
+    "prop.culture.long_den"
+   ],
+   "provenance": {
+    "nature": "illustrative",
+    "note": "Typical hours and group sizes, not a survey."
+   }
+  },
+  {
+   "id": "nightmarket",
+   "name": {
+    "vi": "Chợ đêm",
+    "en": "Night market"
+   },
+   "places": [
+    "market"
+   ],
+   "participants": [
+    "person.vendor",
+    "person.everyday.vendor",
+    "person.work.vendor_basket",
+    "person.work.porter",
+    "person.ethnic"
+   ],
+   "who": "vendor",
+   "group": {
+    "form": "stall",
+    "size": [
+     2,
+     4
+    ],
+    "max_groups": 6
+   },
+   "time": {
+    "hours": [
+     [
+      17.5,
+      18.5,
+      22,
+      23,
+      1
+     ]
+    ]
+   },
+   "rules": {
+    "night": 1
+   },
+   "weather": "trade",
+   "anims": {
+    "3d": "sell"
+   },
+   "props": [
+    "prop.stall.cart"
+   ],
+   "provenance": {
+    "nature": "illustrative",
+    "note": "Typical hours and group sizes, not a survey."
+   }
+  },
+  {
+   "id": "breakfast",
+   "name": {
+    "vi": "Ăn sáng vỉa hè",
+    "en": "Street breakfast"
+   },
+   "places": [
+    "street"
+   ],
+   "participants": [
+    "person.everyday",
+    "person.weather",
+    "person.ethnic",
+    "person.rural.nonla",
+    "person.rural.aobaba"
+   ],
+   "who": "adult",
+   "group": {
+    "form": "table",
+    "size": [
+     3,
+     6
+    ],
+    "max_groups": 1
+   },
+   "time": {
+    "hours": [
+     [
+      5.75,
+      6.25,
+      8.25,
+      9.25,
+      1
+     ]
+    ],
+    "weekend_hours": [
+     [
+      6.25,
+      7,
+      9.5,
+      10.5,
+      1
+     ]
+    ]
+   },
+   "rules": {
+    "tet": 0.4
+   },
+   "weather": "cover",
+   "anims": {
+    "3d": "sit"
+   },
+   "props": [
+    "prop.street.table_plastic",
+    "prop.street.stool_plastic",
+    "prop.stall.pho_stall"
+   ],
+   "provenance": {
+    "nature": "illustrative",
+    "note": "Typical hours and group sizes, not a survey."
+   }
+  },
+  {
+   "id": "coffee",
+   "name": {
+    "vi": "Cà phê, trà đá vỉa hè",
+    "en": "Sidewalk coffee and iced tea"
+   },
+   "places": [
+    "street",
+    "lake"
+   ],
+   "participants": [
+    "person.everyday",
+    "person.weather",
+    "person.ethnic",
+    "person.rural.nonla",
+    "person.rural.aobaba"
+   ],
+   "who": "adult",
+   "group": {
+    "form": "table",
+    "size": [
+     2,
+     5
+    ],
+    "max_groups": 1
+   },
+   "time": {
+    "hours": [
+     [
+      6.5,
+      7,
+      9,
+      9.75,
+      1
+     ],
+     [
+      14,
+      14.75,
+      16.5,
+      17.25,
+      0.8
+     ]
+    ],
+    "weekend_hours": [
+     [
+      7,
+      8,
+      11,
+      12,
+      1
+     ],
+     [
+      14,
+      15,
+      17,
+      18,
+      1
+     ]
+    ]
+   },
+   "rules": {
+    "wk": 1.4
+   },
+   "weather": "cover",
+   "anims": {
+    "3d": "sit"
+   },
+   "props": [
+    "prop.street.table_plastic",
+    "prop.street.stool_plastic",
+    "prop.stall.tra_da"
+   ],
+   "provenance": {
+    "nature": "illustrative",
+    "note": "Typical hours and group sizes, not a survey."
+   }
+  },
+  {
+   "id": "lunch",
+   "name": {
+    "vi": "Ăn trưa",
+    "en": "Lunch break"
+   },
+   "places": [
+    "street"
+   ],
+   "participants": [
+    "person.work.office",
+    "person.everyday.office_f",
+    "person.everyday.aodai"
+   ],
+   "who": "office",
+   "group": {
+    "form": "table",
+    "size": [
+     3,
+     6
+    ],
+    "max_groups": 1
+   },
+   "time": {
+    "hours": [
+     [
+      10.75,
+      11.25,
+      12.5,
+      13.25,
+      1
+     ]
+    ]
+   },
+   "rules": {
+    "off0": 1
+   },
+   "weather": "cover",
+   "anims": {
+    "3d": "sit"
+   },
+   "props": [
+    "prop.street.table_plastic",
+    "prop.street.stool_plastic",
+    "prop.stall.cart"
+   ],
+   "provenance": {
+    "nature": "illustrative",
+    "note": "Typical hours and group sizes, not a survey."
+   }
+  },
+  {
+   "id": "nap",
+   "name": {
+    "vi": "Nghỉ trưa",
+    "en": "A midday rest"
+   },
+   "places": [
+    "street",
+    "market"
+   ],
+   "participants": [
+    "person.vendor",
+    "person.everyday.vendor",
+    "person.work.vendor_basket",
+    "person.work.porter",
+    "person.ethnic"
+   ],
+   "who": "vendor",
+   "group": {
+    "form": "ring",
+    "size": [
+     1,
+     2
+    ],
+    "max_groups": 1
+   },
+   "time": {
+    "hours": [
+     [
+      12,
+      12.25,
+      13.25,
+      13.75,
+      1
+     ]
+    ]
+   },
+   "rules": {},
+   "weather": "cover",
+   "anims": {
+    "3d": "sit"
+   },
+   "props": [
+    "prop.street.stool_plastic"
+   ],
+   "provenance": {
+    "nature": "illustrative",
+    "note": "Typical hours and group sizes, not a survey."
+   }
+  },
+  {
+   "id": "streetfood",
+   "name": {
+    "vi": "Ăn tối vỉa hè",
+    "en": "Evening street food"
+   },
+   "places": [
+    "street"
+   ],
+   "participants": [
+    "person.everyday",
+    "person.weather",
+    "person.ethnic",
+    "person.rural.nonla",
+    "person.rural.aobaba"
+   ],
+   "who": "adult",
+   "group": {
+    "form": "table",
+    "size": [
+     3,
+     6
+    ],
+    "max_groups": 1
+   },
+   "time": {
+    "hours": [
+     [
+      16.5,
+      17.5,
+      22.5,
+      23.5,
+      1
+     ]
+    ]
+   },
+   "rules": {
+    "wk": 1.3
+   },
+   "weather": "cover",
+   "anims": {
+    "3d": "sit"
+   },
+   "props": [
+    "prop.street.table_plastic",
+    "prop.street.stool_plastic",
+    "prop.stall.cart"
+   ],
+   "provenance": {
+    "nature": "illustrative",
+    "note": "Typical hours and group sizes, not a survey."
+   }
+  },
+  {
+   "id": "xeom",
+   "name": {
+    "vi": "Xe ôm chờ khách",
+    "en": "Motorbike-taxi riders waiting"
+   },
+   "places": [
+    "street",
+    "market"
+   ],
+   "participants": [
+    "person.everyday",
+    "person.weather",
+    "person.ethnic",
+    "person.rural.nonla",
+    "person.rural.aobaba"
+   ],
+   "who": "adult",
+   "group": {
+    "form": "ring",
+    "size": [
+     2,
+     3
+    ],
+    "max_groups": 1
+   },
+   "time": {
+    "hours": [
+     [
+      6,
+      7,
+      19,
+      21,
+      0.6
+     ]
+    ]
+   },
+   "rules": {},
+   "weather": "cover",
+   "anims": {
+    "3d": "talk"
+   },
+   "props": [],
+   "provenance": {
+    "nature": "illustrative",
+    "note": "Typical hours and group sizes, not a survey."
+   }
+  },
+  {
+   "id": "incense",
+   "name": {
+    "vi": "Thắp hương",
+    "en": "Offering incense"
+   },
+   "places": [
+    "pagoda"
+   ],
+   "participants": [
+    "person.everyday",
+    "person.weather",
+    "person.ethnic",
+    "person.rural.nonla",
+    "person.rural.aobaba"
+   ],
+   "who": "adult",
+   "group": {
+    "form": "line",
+    "size": [
+     3,
+     8
+    ],
+    "max_groups": 2
+   },
+   "time": {
+    "hours": [
+     [
+      5.5,
+      6,
+      9,
+      10.5,
+      0.25
+     ],
+     [
+      16,
+      16.5,
+      19,
+      20,
+      0.25
+     ]
+    ]
+   },
+   "rules": {
+    "ram": 4,
+    "tet": 4
+   },
+   "weather": "cover",
+   "anims": {
+    "3d": "idle"
+   },
+   "props": [],
+   "provenance": {
+    "nature": "illustrative",
+    "note": "Typical hours and group sizes, not a survey."
+   }
+  },
+  {
+   "id": "gatevendors",
+   "name": {
+    "vi": "Bán hoa, hương trước cổng",
+    "en": "Flowers and incense sold at the gate"
+   },
+   "places": [
+    "pagoda"
+   ],
+   "participants": [
+    "person.vendor",
+    "person.everyday.vendor",
+    "person.work.vendor_basket",
+    "person.work.porter",
+    "person.ethnic"
+   ],
+   "who": "vendor",
+   "group": {
+    "form": "stall",
+    "size": [
+     2,
+     3
+    ],
+    "max_groups": 2
+   },
+   "time": {
+    "hours": [
+     [
+      5.5,
+      6,
+      10,
+      11,
+      1
+     ],
+     [
+      16,
+      17,
+      19.5,
+      20.5,
+      1
+     ]
+    ]
+   },
+   "rules": {
+    "ram": 1,
+    "tet": 1,
+    "onlyDays": 1
+   },
+   "weather": "trade",
+   "anims": {
+    "3d": "sell"
+   },
+   "props": [
+    "prop.stall.market_stall"
+   ],
+   "provenance": {
+    "nature": "illustrative",
+    "note": "Typical hours and group sizes, not a survey."
+   }
+  },
+  {
+   "id": "mass",
+   "name": {
+    "vi": "Đi lễ Chủ nhật",
+    "en": "Sunday service"
+   },
+   "places": [
+    "church"
+   ],
+   "participants": [
+    "person.everyday",
+    "person.weather",
+    "person.ethnic",
+    "person.rural.nonla",
+    "person.rural.aobaba"
+   ],
+   "who": "adult",
+   "group": {
+    "form": "line",
+    "size": [
+     6,
+     14
+    ],
+    "max_groups": 2
+   },
+   "time": {
+    "hours": [
+     [
+      4.75,
+      5,
+      6.5,
+      7,
+      1
+     ],
+     [
+      16.75,
+      17,
+      18.75,
+      19.25,
+      1
+     ]
+    ]
+   },
+   "rules": {
+    "sunday": 1
+   },
+   "weather": "cover",
+   "anims": {
+    "3d": "idle"
+   },
+   "props": [],
+   "provenance": {
+    "nature": "illustrative",
+    "note": "Typical hours and group sizes, not a survey."
+   }
+  },
+  {
+   "id": "unload",
+   "name": {
+    "vi": "Bốc cá lên bến",
+    "en": "Unloading the catch"
+   },
+   "places": [
+    "harbour"
+   ],
+   "participants": [
+    "person.rural.fisherman",
+    "person.rural.fisher_chai",
+    "person.rural.aobaba",
+    "person.rural.nonla"
+   ],
+   "who": "fisher",
+   "group": {
+    "form": "line",
+    "size": [
+     4,
+     8
+    ],
+    "max_groups": 2
+   },
+   "time": {
+    "hours": [
+     [
+      3.5,
+      4.5,
+      7,
+      8.5,
+      1
+     ]
+    ]
+   },
+   "rules": {},
+   "weather": "sea",
+   "anims": {
+    "3d": "vendor"
+   },
+   "props": [
+    "vessel.fishing.trawler"
+   ],
+   "provenance": {
+    "nature": "illustrative",
+    "note": "Typical hours and group sizes, not a survey."
+   }
+  },
+  {
+   "id": "nets",
+   "name": {
+    "vi": "Vá lưới",
+    "en": "Mending nets"
+   },
+   "places": [
+    "harbour",
+    "beach"
+   ],
+   "participants": [
+    "person.rural.fisherman",
+    "person.rural.fisher_chai",
+    "person.rural.aobaba",
+    "person.rural.nonla"
+   ],
+   "who": "fisher",
+   "group": {
+    "form": "ring",
+    "size": [
+     2,
+     4
+    ],
+    "max_groups": 2
+   },
+   "time": {
+    "hours": [
+     [
+      13.5,
+      14.5,
+      16.5,
+      17.5,
+      1
+     ]
+    ]
+   },
+   "rules": {
+    "windy": 1.6
+   },
+   "weather": "shade",
+   "anims": {
+    "3d": "farm"
+   },
+   "props": [],
+   "provenance": {
+    "nature": "illustrative",
+    "note": "Typical hours and group sizes, not a survey."
+   }
+  },
+  {
+   "id": "swim",
+   "name": {
+    "vi": "Tắm biển",
+    "en": "A swim in the sea"
+   },
+   "places": [
+    "beach"
+   ],
+   "participants": [
+    "person.everyday",
+    "person.weather",
+    "person.ethnic",
+    "person.rural.nonla",
+    "person.rural.aobaba"
+   ],
+   "who": "adult",
+   "group": {
+    "form": "ring",
+    "size": [
+     4,
+     10
+    ],
+    "max_groups": 2
+   },
+   "time": {
+    "hours": [
+     [
+      4.75,
+      5.25,
+      6.75,
+      7.5,
+      1
+     ],
+     [
+      16,
+      16.5,
+      18,
+      18.75,
+      1
+     ]
+    ]
+   },
+   "rules": {
+    "wk": 1.5,
+    "windy": 0.2
+   },
+   "weather": "out",
+   "anims": {
+    "3d": "play"
+   },
+   "props": [],
+   "provenance": {
+    "nature": "illustrative",
+    "note": "Typical hours and group sizes, not a survey."
+   }
+  },
+  {
+   "id": "floating",
+   "name": {
+    "vi": "Chợ nổi lúc bình minh",
+    "en": "Floating market at dawn"
+   },
+   "places": [
+    "floating"
+   ],
+   "participants": [
+    "person.vendor",
+    "person.everyday.vendor",
+    "person.work.vendor_basket",
+    "person.work.porter",
+    "person.ethnic"
+   ],
+   "who": "vendor",
+   "group": {
+    "form": "stall",
+    "size": [
+     2,
+     3
+    ],
+    "max_groups": 8
+   },
+   "time": {
+    "hours": [
+     [
+      4.5,
+      5.25,
+      8,
+      10,
+      1
+     ]
+    ]
+   },
+   "rules": {},
+   "weather": "trade",
+   "anims": {
+    "3d": "sell"
+   },
+   "props": [
+    "vessel.fishing.ghe"
+   ],
+   "provenance": {
+    "nature": "illustrative",
+    "note": "Typical hours and group sizes, not a survey."
+   }
+  },
+  {
+   "id": "fishsauce",
+   "name": {
+    "vi": "Sân phơi, ủ nước mắm",
+    "en": "Fish-sauce yard"
+   },
+   "places": [
+    "harbour"
+   ],
+   "participants": [
+    "person.rural.fisherman",
+    "person.rural.fisher_chai",
+    "person.rural.aobaba",
+    "person.rural.nonla"
+   ],
+   "who": "fisher",
+   "group": {
+    "form": "rows",
+    "size": [
+     3,
+     6
+    ],
+    "max_groups": 1
+   },
+   "time": {
+    "hours": [
+     [
+      6,
+      7,
+      10.5,
+      11.5,
+      1
+     ]
+    ]
+   },
+   "rules": {
+    "regions": [
+     "central",
+     "coast",
+     "islands"
+    ]
+   },
+   "weather": "shade",
+   "anims": {
+    "3d": "farm"
+   },
+   "props": [],
+   "provenance": {
+    "nature": "illustrative",
+    "note": "Typical hours and group sizes, not a survey."
+   }
+  },
+  {
+   "id": "typhoonprep",
+   "name": {
+    "vi": "Chằng chống nhà cửa, kéo thuyền trước bão",
+    "en": "Making boats and houses fast before a storm"
+   },
+   "places": [
+    "harbour",
+    "street"
+   ],
+   "participants": [
+    "person.rural.fisherman",
+    "person.rural.fisher_chai",
+    "person.rural.aobaba",
+    "person.rural.nonla"
+   ],
+   "who": "fisher",
+   "group": {
+    "form": "line",
+    "size": [
+     3,
+     6
+    ],
+    "max_groups": 2
+   },
+   "time": {
+    "hours": [
+     [
+      6,
+      7,
+      17,
+      18.5,
+      1
+     ]
+    ]
+   },
+   "rules": {
+    "regions": [
+     "central",
+     "coast",
+     "islands",
+     "north"
+    ],
+    "months": [
+     8,
+     9,
+     10,
+     11
+    ],
+    "windy": 1,
+    "onlyWindy": 1
+   },
+   "weather": "cover",
+   "anims": {
+    "3d": "farm"
+   },
+   "props": [],
+   "provenance": {
+    "nature": "illustrative",
+    "note": "Typical hours and group sizes, not a survey."
+   }
+  },
+  {
+   "id": "brazier",
+   "name": {
+    "vi": "Sưởi bên bếp than",
+    "en": "Warming hands at a brazier"
+   },
+   "places": [
+    "street",
+    "market"
+   ],
+   "participants": [
+    "person.everyday",
+    "person.weather",
+    "person.ethnic",
+    "person.rural.nonla",
+    "person.rural.aobaba"
+   ],
+   "who": "adult",
+   "group": {
+    "form": "ring",
+    "size": [
+     3,
+     5
+    ],
+    "max_groups": 1
+   },
+   "time": {
+    "hours": [
+     [
+      5.5,
+      6,
+      8,
+      9,
+      0.7
+     ],
+     [
+      18,
+      19,
+      22,
+      23,
+      1
+     ]
+    ]
+   },
+   "rules": {
+    "regions": [
+     "north",
+     "highlands",
+     "mountains"
+    ],
+    "cold": 1
+   },
+   "weather": "cover",
+   "anims": {
+    "3d": "sit"
+   },
+   "props": [
+    "prop.street.stool_plastic"
+   ],
+   "provenance": {
+    "nature": "illustrative",
+    "note": "Typical hours and group sizes, not a survey."
+   }
+  },
+  {
+   "id": "hammock",
+   "name": {
+    "vi": "Quán cà phê võng",
+    "en": "A hammock café"
+   },
+   "places": [
+    "street"
+   ],
+   "participants": [
+    "person.everyday",
+    "person.weather",
+    "person.ethnic",
+    "person.rural.nonla",
+    "person.rural.aobaba"
+   ],
+   "who": "adult",
+   "group": {
+    "form": "ring",
+    "size": [
+     2,
+     4
+    ],
+    "max_groups": 1
+   },
+   "time": {
+    "hours": [
+     [
+      10,
+      11,
+      15.5,
+      17,
+      1
+     ]
+    ]
+   },
+   "rules": {
+    "regions": [
+     "south",
+     "mekong"
+    ]
+   },
+   "weather": "shade",
+   "anims": {
+    "3d": "sit"
+   },
+   "props": [],
+   "provenance": {
+    "nature": "illustrative",
+    "note": "Typical hours and group sizes, not a survey."
+   }
+  },
+  {
+   "id": "chess",
+   "name": {
+    "vi": "Đánh cờ ở quán nước",
+    "en": "Chess at a tea stall"
+   },
+   "places": [
+    "street",
+    "park"
+   ],
+   "participants": [
+    "person.elder"
+   ],
+   "who": "elder",
+   "group": {
+    "form": "table",
+    "size": [
+     2,
+     4
+    ],
+    "max_groups": 1
+   },
+   "time": {
+    "hours": [
+     [
+      8,
+      8.5,
+      10.5,
+      11.5,
+      0.7
+     ],
+     [
+      14.5,
+      15,
+      17,
+      17.75,
+      0.7
+     ]
+    ]
+   },
+   "rules": {},
+   "weather": "cover",
+   "anims": {
+    "3d": "sit"
+   },
+   "props": [
+    "prop.street.table_plastic",
+    "prop.street.stool_plastic"
+   ],
+   "provenance": {
+    "nature": "illustrative",
+    "note": "Typical hours and group sizes, not a survey."
+   }
+  },
+  {
+   "id": "offering",
+   "name": {
+    "vi": "Thắp hương trước cửa hàng ngày rằm, mùng một",
+    "en": "Shop offerings on the 1st and 15th"
+   },
+   "places": [
+    "street"
+   ],
+   "participants": [
+    "person.everyday",
+    "person.weather",
+    "person.ethnic",
+    "person.rural.nonla",
+    "person.rural.aobaba"
+   ],
+   "who": "adult",
+   "group": {
+    "form": "ring",
+    "size": [
+     1,
+     2
+    ],
+    "max_groups": 1
+   },
+   "time": {
+    "hours": [
+     [
+      6,
+      6.5,
+      8,
+      8.5,
+      1
+     ],
+     [
+      17,
+      17.5,
+      19,
+      19.5,
+      1
+     ]
+    ]
+   },
+   "rules": {
+    "onlyDays": 1
+   },
+   "weather": "cover",
+   "anims": {
+    "3d": "idle"
+   },
+   "props": [],
+   "provenance": {
+    "nature": "illustrative",
+    "note": "Typical hours and group sizes, not a survey."
+   }
+  },
+  {
+   "id": "votive",
+   "name": {
+    "vi": "Đốt vàng mã rằm tháng Bảy",
+    "en": "Burning votive paper (lunar 7/15)"
+   },
+   "places": [
+    "street",
+    "pagoda"
+   ],
+   "participants": [
+    "person.everyday",
+    "person.weather",
+    "person.ethnic",
+    "person.rural.nonla",
+    "person.rural.aobaba"
+   ],
+   "who": "adult",
+   "group": {
+    "form": "ring",
+    "size": [
+     2,
+     4
+    ],
+    "max_groups": 1
+   },
+   "time": {
+    "hours": [
+     [
+      15,
+      16,
+      20,
+      21,
+      1
+     ]
+    ]
+   },
+   "rules": {
+    "lunar": [
+     [
+      7,
+      14,
+      15
+     ]
+    ]
+   },
+   "weather": "cover",
+   "anims": {
+    "3d": "idle"
+   },
+   "props": [],
+   "provenance": {
+    "nature": "illustrative",
+    "note": "Typical hours and group sizes, not a survey."
+   }
+  },
+  {
+   "id": "wedding",
+   "name": {
+    "vi": "Rước dâu",
+    "en": "A wedding procession"
+   },
+   "places": [
+    "street"
+   ],
+   "participants": [
+    "person.everyday",
+    "person.weather",
+    "person.ethnic",
+    "person.rural.nonla",
+    "person.rural.aobaba"
+   ],
+   "who": "adult",
+   "group": {
+    "form": "line",
+    "size": [
+     8,
+     14
+    ],
+    "max_groups": 1
+   },
+   "time": {
+    "hours": [
+     [
+      8,
+      8.5,
+      10.5,
+      11,
+      0.35
+     ]
+    ]
+   },
+   "rules": {
+    "months": [
+     9,
+     10,
+     11,
+     12,
+     1
+    ],
+    "wd": [
+     0,
+     6
+    ]
+   },
+   "weather": "out",
+   "anims": {
+    "3d": "walk"
+   },
+   "props": [],
+   "provenance": {
+    "nature": "illustrative",
+    "note": "Typical hours and group sizes, not a survey."
+   }
+  },
+  {
+   "id": "drying",
+   "name": {
+    "vi": "Phơi lúa, phơi cà phê bên đường",
+    "en": "Drying rice or coffee by the road"
+   },
+   "places": [
+    "street"
+   ],
+   "participants": [
+    "person.everyday",
+    "person.weather",
+    "person.ethnic",
+    "person.rural.nonla",
+    "person.rural.aobaba"
+   ],
+   "who": "adult",
+   "group": {
+    "form": "rows",
+    "size": [
+     2,
+     4
+    ],
+    "max_groups": 1
+   },
+   "time": {
+    "hours": [
+     [
+      7,
+      8,
+      15,
+      16.5,
+      1
+     ]
+    ]
+   },
+   "rules": {
+    "dry": 1
+   },
+   "weather": "out",
+   "anims": {
+    "3d": "farm"
+   },
+   "props": [
+    "prop.culture.lua_phoi"
+   ],
+   "provenance": {
+    "nature": "illustrative",
+    "note": "Typical hours and group sizes, not a survey."
+   }
+  },
+  {
+   "id": "kites",
+   "name": {
+    "vi": "Thả diều mùa hè",
+    "en": "Flying kites in summer"
+   },
+   "places": [
+    "park",
+    "beach"
+   ],
+   "participants": [
+    "person.young"
+   ],
+   "who": "child",
+   "group": {
+    "form": "ring",
+    "size": [
+     3,
+     6
+    ],
+    "max_groups": 1
+   },
+   "time": {
+    "hours": [
+     [
+      16,
+      16.75,
+      18.25,
+      18.75,
+      1
+     ]
+    ]
+   },
+   "rules": {
+    "months": [
+     5,
+     6,
+     7,
+     8
+    ],
+    "windy": 1.2
+   },
+   "weather": "out",
+   "anims": {
+    "3d": "play"
+   },
+   "props": [],
+   "provenance": {
+    "nature": "illustrative",
+    "note": "Typical hours and group sizes, not a survey."
+   }
+  },
+  {
+   "id": "volley",
+   "name": {
+    "vi": "Bóng chuyền buổi chiều",
+    "en": "Evening volleyball"
+   },
+   "places": [
+    "park"
+   ],
+   "participants": [
+    "person.everyday",
+    "person.weather",
+    "person.ethnic",
+    "person.rural.nonla",
+    "person.rural.aobaba"
+   ],
+   "who": "adult",
+   "group": {
+    "form": "pair",
+    "size": [
+     4,
+     4
+    ],
+    "max_groups": 1
+   },
+   "time": {
+    "hours": [
+     [
+      16.25,
+      16.75,
+      18.25,
+      18.75,
+      1
+     ]
+    ]
+   },
+   "rules": {},
+   "weather": "out",
+   "anims": {
+    "3d": "play"
+   },
+   "props": [],
+   "provenance": {
+    "nature": "illustrative",
+    "note": "Typical hours and group sizes, not a survey."
+   }
+  },
+  {
+   "id": "flag",
+   "name": {
+    "vi": "Chào cờ sáng thứ Hai",
+    "en": "Monday flag ceremony"
+   },
+   "places": [
+    "school",
+    "campus"
+   ],
+   "participants": [
+    "person.young.student_aodai",
+    "person.young.school_ao_trang",
+    "person.young.teen"
+   ],
+   "who": "student",
+   "group": {
+    "form": "rows",
+    "size": [
+     10,
+     20
+    ],
+    "max_groups": 1
+   },
+   "time": {
+    "hours": [
+     [
+      6.75,
+      7,
+      7.5,
+      7.75,
+      1
+     ]
+    ]
+   },
+   "rules": {
+    "wd": [
+     1
+    ],
+    "off0": 1
+   },
+   "weather": "out",
+   "anims": {
+    "3d": "idle"
+   },
+   "props": [],
+   "provenance": {
+    "nature": "illustrative",
+    "note": "Typical hours and group sizes, not a survey."
+   }
+  },
+  {
+   "id": "campus",
+   "name": {
+    "vi": "Sinh viên tan học",
+    "en": "Students between classes"
+   },
+   "places": [
+    "campus"
+   ],
+   "participants": [
+    "person.young.student_aodai",
+    "person.young.school_ao_trang",
+    "person.young.teen"
+   ],
+   "who": "student",
+   "group": {
+    "form": "ring",
+    "size": [
+     3,
+     6
+    ],
+    "max_groups": 3
+   },
+   "time": {
+    "hours": [
+     [
+      6.25,
+      6.75,
+      7,
+      7.5,
+      1
+     ],
+     [
+      11.25,
+      11.5,
+      11.75,
+      12.25,
+      1
+     ],
+     [
+      16.75,
+      17,
+      17.5,
+      18,
+      1
+     ]
+    ]
+   },
+   "rules": {
+    "off0": 1
+   },
+   "weather": "cover",
+   "anims": {
+    "3d": "talk"
+   },
+   "props": [],
+   "provenance": {
+    "nature": "illustrative",
+    "note": "Typical hours and group sizes, not a survey."
+   }
+  },
+  {
+   "id": "trades",
+   "name": {
+    "vi": "Nghề trên vỉa hè",
+    "en": "Sidewalk trades"
+   },
+   "places": [
+    "street",
+    "market"
+   ],
+   "who": "trade",
+   "group": {
+    "form": "stall",
+    "size": [
+     1,
+     2
+    ],
+    "max_groups": 3
+   },
+   "time": {
+    "hours": [
+     [
+      6.5,
+      7,
+      17.5,
+      19,
+      1
+     ]
+    ]
+   },
+   "rules": {
+    "tet": 0.3
+   },
+   "weather": "cover",
+   "anims": {
+    "3d": "sell"
+   },
+   "props": [
+    "?prop.street_trade|prop.stall"
+   ],
+   "participants": [
+    "person.artisan",
+    "person.work.lottery",
+    "person.work.xeom_queue",
+    "person.work.vendor_basket",
+    "person.vendor"
+   ],
+   "provenance": {
+    "nature": "illustrative",
+    "note": "Who and which kinds come from the entity catalog's habitat and time; hours illustrative."
+   }
+  },
+  {
+   "id": "animals",
+   "name": {
+    "vi": "Vật nuôi quanh nhà, chợ, bến",
+    "en": "Animals about"
+   },
+   "places": [
+    "lake",
+    "harbour",
+    "market",
+    "park",
+    "pagoda"
+   ],
+   "who": "animal",
+   "group": {
+    "form": "ring",
+    "size": [
+     1,
+     3
+    ],
+    "max_groups": 2
+   },
+   "time": {
+    "hours": [
+     [
+      5,
+      6,
+      18,
+      19,
+      1
+     ]
+    ]
+   },
+   "rules": {},
+   "weather": "cover",
+   "anims": {
+    "3d": "idle"
+   },
+   "props": [],
+   "participants": [
+    "animal.land.dog",
+    "animal.land.dog_black",
+    "animal.land.dog_yellow",
+    "animal.land.cat",
+    "animal.land.cat_lying",
+    "animal.land.chicken",
+    "animal.land.chicken_flock",
+    "animal.land.duck",
+    "animal.land.duck_flock",
+    "animal.land.pig",
+    "animal.land.piglets",
+    "animal.land.pig_black",
+    "animal.land.goat",
+    "animal.air.egret"
+   ],
+   "provenance": {
+    "nature": "illustrative",
+    "note": "Who and which kinds come from the entity catalog's habitat and time; hours illustrative."
+   }
+  },
+  {
+   "id": "schoolrun",
+   "name": {
+    "vi": "Đưa đón học sinh",
+    "en": "The school run"
+   },
+   "places": [
+    "school"
+   ],
+   "who": "child",
+   "group": {
+    "form": "ring",
+    "size": [
+     4,
+     10
+    ],
+    "max_groups": 2
+   },
+   "time": {
+    "hours": [
+     [
+      6.25,
+      6.5,
+      7,
+      7.5,
+      1
+     ],
+     [
+      10.5,
+      10.75,
+      11.25,
+      11.5,
+      0.6
+     ],
+     [
+      16,
+      16.25,
+      17,
+      17.5,
+      1
+     ]
+    ]
+   },
+   "rules": {
+    "off0": 1
+   },
+   "weather": "cover",
+   "anims": {
+    "3d": "play"
+   },
+   "props": [],
+   "participants": [
+    "person.young"
+   ],
+   "provenance": {
+    "nature": "illustrative",
+    "note": "School hours typical (HCMC 2025–26: gates 6:30, morning out from 10:30, afternoon 16:00–17:00, diversity.json); the school is OpenStreetMap's (schools.json)."
+   }
+  },
+  {
+   "id": "parents",
+   "name": {
+    "vi": "Phụ huynh chờ ở cổng trường",
+    "en": "Parents waiting at the school gate"
+   },
+   "places": [
+    "school"
+   ],
+   "who": "adult",
+   "group": {
+    "form": "line",
+    "size": [
+     3,
+     8
+    ],
+    "max_groups": 2
+   },
+   "time": {
+    "hours": [
+     [
+      10.5,
+      10.75,
+      11.25,
+      11.5,
+      0.6
+     ],
+     [
+      15.75,
+      16,
+      17,
+      17.5,
+      1
+     ]
+    ]
+   },
+   "rules": {
+    "off0": 1
+   },
+   "weather": "cover",
+   "anims": {
+    "3d": "idle"
+   },
+   "props": [],
+   "participants": [
+    "person.everyday",
+    "person.weather",
+    "person.ethnic",
+    "person.rural.nonla",
+    "person.rural.aobaba"
+   ],
+   "provenance": {
+    "nature": "illustrative",
+    "note": "School hours typical (HCMC 2025–26: gates 6:30, morning out from 10:30, afternoon 16:00–17:00, diversity.json); the school is OpenStreetMap's (schools.json)."
+   }
+  },
+  {
+   "id": "gatefood",
+   "name": {
+    "vi": "Hàng quà trước cổng trường",
+    "en": "Snack stalls at the school gate"
+   },
+   "places": [
+    "school"
+   ],
+   "who": "vendor",
+   "group": {
+    "form": "stall",
+    "size": [
+     2,
+     4
+    ],
+    "max_groups": 2
+   },
+   "time": {
+    "hours": [
+     [
+      6,
+      6.25,
+      7.25,
+      7.5,
+      0.7
+     ],
+     [
+      10.25,
+      10.5,
+      11.25,
+      11.75,
+      0.6
+     ],
+     [
+      15.75,
+      16,
+      17.25,
+      17.75,
+      1
+     ]
+    ]
+   },
+   "rules": {
+    "off0": 1
+   },
+   "weather": "trade",
+   "anims": {
+    "3d": "sell"
+   },
+   "props": [
+    "?prop.stall"
+   ],
+   "participants": [
+    "person.vendor",
+    "person.everyday.vendor",
+    "person.work.vendor_basket",
+    "person.work.porter",
+    "person.ethnic"
+   ],
+   "provenance": {
+    "nature": "illustrative",
+    "note": "School hours typical (HCMC 2025–26: gates 6:30, morning out from 10:30, afternoon 16:00–17:00, diversity.json); the school is OpenStreetMap's (schools.json)."
+   }
+  }
+ ],
+ "roles": {
+  "elder": [
+   "person.elder"
+  ],
+  "adult": [
+   "person.everyday",
+   "person.weather",
+   "person.ethnic",
+   "person.rural.nonla",
+   "person.rural.aobaba"
+  ],
+  "child": [
+   "person.young"
+  ],
+  "vendor": [
+   "person.vendor",
+   "person.everyday.vendor",
+   "person.work.vendor_basket",
+   "person.work.porter",
+   "person.ethnic"
+  ],
+  "office": [
+   "person.work.office",
+   "person.everyday.office_f",
+   "person.everyday.aodai"
+  ],
+  "student": [
+   "person.young.student_aodai",
+   "person.young.school_ao_trang",
+   "person.young.teen"
+  ],
+  "worker": [
+   "person.work.construction",
+   "person.work.hivis",
+   "person.work.guard"
+  ],
+  "fisher": [
+   "person.rural.fisherman",
+   "person.rural.fisher_chai",
+   "person.rural.aobaba",
+   "person.rural.nonla"
+  ],
+  "trade": [
+   "person.artisan",
+   "person.work.lottery",
+   "person.work.xeom_queue",
+   "person.work.vendor_basket",
+   "person.vendor"
+  ],
+  "animal": [
+   "animal.land.dog",
+   "animal.land.dog_black",
+   "animal.land.dog_yellow",
+   "animal.land.cat",
+   "animal.land.cat_lying",
+   "animal.land.chicken",
+   "animal.land.chicken_flock",
+   "animal.land.duck",
+   "animal.land.duck_flock",
+   "animal.land.pig",
+   "animal.land.piglets",
+   "animal.land.pig_black",
+   "animal.land.goat",
+   "animal.air.egret"
+  ]
+ }
+}

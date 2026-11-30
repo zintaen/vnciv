@@ -42,13 +42,6 @@ export function standIn(map, id, table = "shapes") {
   SI.set(k, v);
   return v;
 }
-/** A tree species from a region mix [[id, w]…] by a hash in [0, 1) (catalog/infer.json f.species_region) → id | null. */
-export function pickTree(mix, u) {
-  if (!mix?.length) return null;
-  let acc = 0;
-  for (const [id, w] of mix) { acc += w; if (u < acc) return id; }
-  return mix[mix.length - 1][0];
-}
 const OLD_TREE = ["broad", "tall", "round"]; // (the scenes' three tree shapes, by kind 0 | 1 | 2)
 
 /** → Promise<web/data/game/streets.json> (cached; a failure is not: no street detail, the country layer as before). */
@@ -178,6 +171,10 @@ const mid = (r) => { let x = 0, y = 0, n = 0; for (let i = 2; i + 1 < r.length; 
 // trees per 100 m cell by the country layer's land-use class (country.js TREES_PER_CELL: procedural decoration, not
 // data); here only where the ground plan leaves room (≥ 1.5 m off a carriageway and a track, out of buildings, 2 m off water)
 export const TREES = { 2: 0.15, 3: 0.5, 4: 3, 5: 1.5, 6: 0.3, 7: 0.6, 8: 0.2, 11: 0.4, 12: 3, 15: 0.2 };
+// divworld: the regional life's slots per 100 m cell by land-use class ([how many tries, radius m]: crop plots, forest
+// stands, ponds, herds; illustrative density): placed here with the tile's own checks, their kinds picked by the
+// catalog at draw time (countrydraw.js streetLife: the country layer's stand and life rules, the region, month, stage)
+export const LIFE = { 2: [8, 8], 3: [6, 6], 4: [12, 8], 5: [6, 6], 6: [5, 6], 9: [3, 6], 11: [6, 6], 12: [8, 6], 13: [4, 6], 15: [3, 5] };
 const h01 = (a, b, c) => { let h = Math.imul(a ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul(b + 0x7f4a7c15, 0xc2b2ae35) ^ Math.imul(c + 0x165667b1, 0x27d4eb2f); h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d); h ^= h >>> 13; return (h >>> 0) / 4294967296; };
 
 /**
@@ -211,8 +208,9 @@ export function plan(T, { hole: hole0 = null, clsAt = null, phone = false, rules
   // measured things (the full-tag store: game_streets.py things) first; a measured one of a family within near_m of an
   // illustrative one of that family replaces it (catalog/infer.json furniture)
   const things = { pts: [], lines: [] }, nature = { measured: 0, modelled: 0, illustrative: 0 }, used = {}, dropped = {};
-  const mix = rules?.mix?.[T.region]?.[T.settlement === "rural" ? "rural" : T.settlement || "city"] || null;
-  const tree = (x, y, k) => { const id = pickTree(mix, h01(Math.round(x * 10), Math.round(y * 10), seed)); if (id) used["f.species_region"] = (used["f.species_region"] || 0) + 1; return [id ? standIn(MAP, id)?.shape || "broad" : OLD_TREE[k % 3], id]; };
+  // a tree without a mapped species: no archetype here; the draw picks the region's catalog tree (countrydraw.js
+  // streetTrees: the country layer's rule) and falls back to the plain shape k
+  const tree = (x, y, k) => [OLD_TREE[k % 3], null];
   const near = { trees: new Map(), poles: new Map(), lamps: new Map() }, cell = (x, y) => `${Math.floor(x / 20)},${Math.floor(y / 20)}`;
   const mark = (g, x, y) => { const m = near[g]; if (!m) return; const c = cell(x, y); (m.get(c) || m.set(c, []).get(c)).push(x, y); };
   const isNear = (g, x, y, d) => { const m = near[g]; for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const l = m.get(`${Math.floor(x / 20) + i},${Math.floor(y / 20) + j}`); if (l) for (let k = 0; k < l.length; k += 2) if (Math.hypot(l[k] - x, l[k + 1] - y) < d) return true; } return false; };
@@ -230,9 +228,9 @@ export function plan(T, { hole: hole0 = null, clsAt = null, phone = false, rules
       if (bad) { dropped[si.shape || "tree"] = (dropped[si.shape || "tree"] || 0) + 1; continue; }
       let shape = si.shape, sp = id;
       if (!id) [shape, sp] = tree(x, y, 0);
-      const nat = n ? "modelled" : "measured"; // (1: the place mapped, the species the region's mix)
-      things.pts.push([shape, x, y, yawOf(hd), nat, sp]);
-      nature[nat]++;
+      things.pts.push([shape, x, y, yawOf(hd), "measured", sp]); // (n 1: the place mapped, the species the region's rule at draw)
+      nature.measured++;
+      if (n) used["species.region"] = (used["species.region"] || 0) + 1;
       mark(si.group, x, y);
     }
     for (const [a, n, ...xy] of TH.lines) {
@@ -262,7 +260,7 @@ export function plan(T, { hole: hole0 = null, clsAt = null, phone = false, rules
   nature.illustrative += fur.trees.length + fur.poles.length + fur.lamps.length;
   for (const [g, r] of [["trees", "f.street_trees"], ["poles", "f.poles"], ["lamps", "f.lamps"]]) if (fur[g].length) used[r] = (used[r] || 0) + fur[g].length;
   const roofs = IF?.roof ? { ...IF.roof.default, ...(IF.roof[T.region] || {}) } : null;
-  const trees = [];
+  const trees = [], life = [];
   if (clsAt) for (let j = 0; j < (2 * H) / 100; j++) for (let i = 0; i < (2 * H) / 100; i++) {
     const x0 = -H + i * 100, y0 = H - (j + 1) * 100, c = clsAt(x0 + 50, y0 + 50), d = (TREES[c] || 0) * (phone ? 0.5 : 1);
     if (!d) continue;
@@ -272,12 +270,18 @@ export function plan(T, { hole: hole0 = null, clsAt = null, phone = false, rules
       if (inBox(hole, x, y) || space.clear(x, y) < 1.5 || space.hit(x, y, 1.5) || space.rail(x, y) < 1.5 || [[0, 0], [2, 0], [-2, 0], [0, 2], [0, -2]].some(([a, b]) => space.wet(x + a, y + b))) continue; // (2 m off the water: a shore one tile clips a little differently from the next)
       trees.push([x, y, c === 4 || c === 12 ? 2 : k % 3 === 0 ? 1 : 0]);
     }
+    const L = LIFE[c];
+    if (L) for (let k = 0, n = Math.round(L[0] * (phone ? 0.25 : 1)); k < n; k++) { // (the regional life's slots: clear of everything by their radius)
+      const r = L[1], x = x0 + r + h01(i, j, k * 2 + 77 + seed) * (100 - 2 * r), y = y0 + r + h01(j, i, k * 2 + 78 + seed) * (100 - 2 * r);
+      if (Math.max(Math.abs(x), Math.abs(y)) > H - r - 30 || inBox(hole, x, y) || space.clear(x, y) < r + 3.5 || space.hit(x, y, r + 1) || space.rail(x, y) < r + 3 || [[0, 0], [r + 2, 0], [-r - 2, 0], [0, r + 2], [0, -r - 2]].some(([a, b]) => space.wet(x + a, y + b))) continue;
+      life.push(x, y, c, k, r); // (flat: x, y, class, slot, radius per slot)
+    }
   }
   for (const [x, y, k] of trees) things.pts.push([OLD_TREE[k], x, y, x * 7.1 + y, "illustrative", null]);
   nature.illustrative += trees.length;
   if (trees.length) used["f.landuse_trees"] = trees.length;
   for (const r of [...buildings, ...ms]) if (r[1] >= 10) { const id = T.infer?.[r[1] - 10]; if (id) used[id] = (used[id] || 0) + 1; }
-  return { T, half: H, roads, buildings, ms, space, fitted: fit.roads, all: fit.buildings.concat(fit.buildings_ms), furniture: fur, trees, things, roofs, look: T.look || null, core: T.core || null,
+  return { T, half: H, roads, buildings, ms, space, fitted: fit.roads, all: fit.buildings.concat(fit.buildings_ms), furniture: fur, trees, life: Float32Array.from(life), things, roofs, look: T.look || null, core: T.core || null,
     stitch, stats: { nature, rules: used, dropped, roads: roads.length, km: roads.reduce((s, r) => { let L = 0; for (let i = 1; i + 3 < r.length; i += 2) L += Math.hypot(r[i + 2] - r[i], r[i + 3] - r[i + 1]); return s + L / 1000; }, 0), buildings: buildings.length, ms: ms.length, trees: trees.length + fur.trees.length, poles: fur.poles.length, lamps: fur.lamps.length } };
 }
 
@@ -295,16 +299,16 @@ export function shiftDoc(doc, f, dy) {
 /** A plan as a worker posts it (structured clone keeps no array properties: the pieces' widths go apart). */
 export function packPlan(p) {
   return { T: { z: p.T.z, x: p.T.x, y: p.T.y, half_m: p.T.half_m, map: p.T.map, region: p.T.region, settlement: p.T.settlement }, half: p.half, roads: p.roads, w: p.roads.map((r) => r.w ?? null), ln: p.roads.map((r) => r.ln ?? null),
-    buildings: p.buildings, ms: p.ms, all: p.all, furniture: p.furniture, trees: p.trees, things: p.things, roofs: p.roofs, look: p.look, core: p.core, stats: p.stats, stitch: p.stitch };
+    buildings: p.buildings, ms: p.ms, all: p.all, furniture: p.furniture, trees: p.trees, life: p.life, things: p.things, roofs: p.roofs, look: p.look, core: p.core, stats: p.stats, stitch: p.stitch };
 }
 /** One tile planned from a message {x, y, hole, cls (land-use classes of its 100 m cells, rows from the north), phone}
  *  → packPlan(…) or null (no tile there): the worker's job, or the main thread's when there is no worker. */
 export async function planTile(m) {
   const T = await getTile(m.x, m.y);
   if (!T) return null;
-  const rules = await loadRules(), mf = await loadManifest().catch(() => null);
+  const rules = await loadRules();
   const H = T.half_m, N = (2 * H) / 100, cls = m.cls;
-  return packPlan(plan(T, { hole: m.hole, phone: m.phone, rules: { ...rules, mix: mf?.infer?.tree_species }, clsAt: cls ? (x, y) => cls[Math.floor((H - y) / 100) * N + Math.floor((x + H) / 100)] ?? null : null }));
+  return packPlan(plan(T, { hole: m.hole, phone: m.phone, rules, clsAt: cls ? (x, y) => cls[Math.floor((H - y) / 100) * N + Math.floor((x + H) / 100)] ?? null : null }));
 }
 /** packPlan's inverse (no space: hitGrid makes the collision grid when it is first asked). */
 export function unpackPlan(o) { o.roads.forEach((r, i) => { if (o.w[i] != null) r.w = o.w[i]; if (o.ln?.[i]) r.ln = o.ln[i]; }); return o; }

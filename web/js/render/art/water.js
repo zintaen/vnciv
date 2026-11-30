@@ -401,6 +401,34 @@ const CHUNK = 48; // smoothed points per stroke chunk (for culling to the view)
 const A_LAKE = 1, A_VIRTUAL = 2; // point attributes: lake shore; grid-edge (not a real shore, never stroked)
 
 const geomCache = new WeakMap();
+
+// What each stretch of sea shore is made of (owner 2D-6: "beaches all identical"): w.coastKind (Uint8Array per cell,
+// 255 = unknown) is set by ext/water2d from water2d.json (OpenStreetMap beaches, dunes, shingle, cliffs and rock,
+// mangroves, tidal flats, sea walls; WorldCover / Global Mangrove Watch where nothing is mapped). Indices as its
+// "kinds"; unknown draws as sand. Calm shores (mangrove, mud) get turbid shallows and no surf.
+export const COAST = Object.freeze({ SAND: 0, DUNE: 1, PEBBLE: 2, ROCK: 3, MANGROVE: 4, MUD: 5, BUILT: 6 });
+const CALM = new Set([COAST.MANGROVE, COAST.MUD]);
+/** Map shore loop → the coast kind at each of its smoothed points (the land cell just inland of it; 255 unknown), or null. */
+function loopKinds(w, G) {
+  const K = w.coastKind;
+  if (!K) return null;
+  if (G.kindsFor === K) return G.kinds;
+  const grid = w.grid, R = grid.R;
+  G.kindsFor = K;
+  G.kinds = new Map(G.loops.map((L) => {
+    const a = new Uint8Array(L.x.length);
+    for (let q = 0; q < a.length; q++) {
+      let v = 255;
+      for (const f of [0.35, 0.8, 0.05]) { // (just inland; a little further where the smoothing cut a corner)
+        const c = grid.cellAt(L.x[q] - L.nx[q] * R * f, L.y[q] - L.ny[q] * R * f);
+        if (c >= 0 && K[c] !== 255) { v = K[c]; break; }
+      }
+      a[q] = v;
+    }
+    return [L, a];
+  }));
+  return G.kinds;
+}
 /** Build the shoreline geometry now (main.js: in its own task before the first render, which would otherwise). */
 export const prepareShore = (w) => void shoreGeom(w);
 function shoreGeom(w) {
@@ -554,8 +582,9 @@ const waterFill = (w, j) => (w.water[j] === WATER_LAKE ? LAKE_CSS : w.colors[j])
  *   1. the corner lobes: where the smooth shoreline cuts into a land hex it is filled with the neighbouring water
  *      colour, and where it cuts into a water hex with the neighbouring land colour (the hex steps disappear)
  *   2. on the water side (clipped to the smoothed water region): turquoise shallows, a foam rim, a crisp waterline;
- *      lakes get a bright shoreline highlight; near+: broken surf lines parallel to the shore; close: lake ripples
- *   3. on the land side: a thin sandy beach rim
+ *      lakes get a bright shoreline highlight; calm shores (mangrove, mud) silty water, rock white foam; close: lake
+ *      ripples (the surf itself is ext/motion's wash, Effects on)
+ *   3. on the land side: a rim by what the coast is made of (drawRim: sand, dune, shingle, rock, mangrove, mud, wall)
  *  `cells` limits the lobes to those cells (strokes are culled by the view); lens: lobes and a quiet waterline only.
  *  map.js does not need to call this: drawWater() queues it and the next drawRivers() for the same world draws it
  *  first (rivers then run over it). Calling it yourself (e.g. right after the land tiles) clears the queue. */
@@ -622,8 +651,11 @@ export function drawShore(ctx, w, cells, opts = {}) {
   }
 
   // The visible shoreline, split into sea and lake shores, plus the offset surf lines.
-  const sea = new Path2D(), lake = new Path2D();
-  const surf1 = new Path2D(), surf2 = new Path2D(), ripple = new Path2D();
+  // (the surf is not drawn here: ext/motion's wash rolls along the shore while Effects are on; still, the foam rim and
+  // the kinds' rims tell the coast: owner 2D-6, no dashed segments)
+  const sea = new Path2D(), lake = new Path2D(), ripple = new Path2D();
+  const byKind = new Map(); // coast kind → Path2D of the sea shoreline made of it
+  const kinds = loopKinds(w, G);
   let nSea = 0, nLake = 0;
   const padV = R * 1.5;
   for (const c of G.chunks) {
@@ -636,12 +668,23 @@ export function drawShore(ctx, w, cells, opts = {}) {
     } else {
       traceChunk(sea, c);
       nSea++;
-      if (near && !lens) {
-        traceChunk(surf1, c, R * 0.17);
-        if (close) traceChunk(surf2, c, R * 0.34);
+      const ka = kinds?.get(c.L);
+      if (!ka || lens) continue;
+      let P = null, cur = -1;
+      for (let k = 0; k < c.ix.length; k++) {
+        const q = c.ix[k], kd = ka[q] === 255 ? COAST.SAND : ka[q], x = c.L.x[q], y = c.L.y[q];
+        if (kd !== cur) {
+          if (P) P.lineTo(x, y); // (the stretch ends where the next begins: no gap)
+          cur = kd;
+          P = byKind.get(kd) || byKind.set(kd, new Path2D()).get(kd);
+          P.moveTo(x, y);
+        } else P.lineTo(x, y);
       }
     }
   }
+  const calm = new Path2D(); // calm shores (mangrove, mud): turbid shallows, no bright foam
+  let nCalm = 0;
+  for (const k of CALM) if (byKind.has(k)) { calm.addPath(byKind.get(k)); nCalm++; }
   if (!nSea && !nLake) return;
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
@@ -671,6 +714,18 @@ export function drawShore(ctx, w, cells, opts = {}) {
     ctx.strokeStyle = "rgba(242,252,252,.62)";
     ctx.lineWidth = Math.max(R * 0.075, px(2));
     ctx.stroke(sea);
+    if (nCalm) { // silty water off mangroves and mud flats, over the clear shallows and the foam
+      for (const [k, style] of [[1.1, "rgba(122,110,62,.16)"], [0.55, "rgba(132,116,70,.22)"], [0.24, "rgba(110,98,60,.42)"]]) {
+        ctx.strokeStyle = style;
+        ctx.lineWidth = Math.max(R * k, px(3));
+        ctx.stroke(calm);
+      }
+    }
+    if (byKind.has(COAST.ROCK)) { // waves breaking white on rock
+      ctx.strokeStyle = "rgba(250,253,255,.55)";
+      ctx.lineWidth = Math.max(R * 0.12, px(2.6));
+      ctx.stroke(byKind.get(COAST.ROCK));
+    }
   }
   if (nLake) {
     // Lakes: a lighter, cleaner rim so even a narrow lake reads at mid zoom.
@@ -684,21 +739,6 @@ export function drawShore(ctx, w, cells, opts = {}) {
     ctx.lineWidth = Math.max(R * 0.07, px(2.2));
     ctx.stroke(lake);
   }
-  if (near && nSea) {
-    ctx.setLineDash([R * 0.55, R * 0.24]);
-    ctx.lineDashOffset = 0;
-    ctx.strokeStyle = "rgba(235,250,252,.4)";
-    ctx.lineWidth = Math.min(px(close ? 1.6 : 1.2), R * 0.05);
-    ctx.stroke(surf1);
-    if (close) {
-      ctx.setLineDash([R * 0.32, R * 0.45]);
-      ctx.lineDashOffset = R * 0.2;
-      ctx.strokeStyle = "rgba(225,245,250,.22)";
-      ctx.lineWidth = px(1.3);
-      ctx.stroke(surf2);
-    }
-    ctx.setLineDash([]);
-  }
   if (close && nLake) {
     ctx.setLineDash([R * 0.3, R * 0.3]);
     ctx.strokeStyle = "rgba(225,245,250,.24)";
@@ -711,7 +751,7 @@ export function drawShore(ctx, w, cells, opts = {}) {
   // 3. Land side: a sandy beach rim on sea shores, a pale grassy-sand edge on lakes, with a brighter line at the waterline.
   ctx.save();
   ctx.clip(G.landRegion, "evenodd");
-  if (nSea) {
+  if (nSea && !byKind.size) { // (no coast kinds yet: a sandy rim all along)
     ctx.strokeStyle = "rgba(226,208,156,.55)";
     ctx.lineWidth = Math.max(R * 0.13, px(2.6));
     ctx.stroke(sea);
@@ -719,12 +759,35 @@ export function drawShore(ctx, w, cells, opts = {}) {
     ctx.lineWidth = Math.max(R * 0.05, px(1.4));
     ctx.stroke(sea);
   }
+  for (const [k, P] of byKind) drawRim(ctx, k, P, R, px, near);
   if (nLake) {
     ctx.strokeStyle = "rgba(214,206,160,.42)";
     ctx.lineWidth = Math.max(R * 0.09, px(2.2));
     ctx.stroke(lake);
   }
   ctx.restore();
+}
+
+/** The land-side rim of a stretch of coast of kind k (world transform, clipped to the land; strokes show by half):
+ *  golden sand, white dune sand, grey shingle, dark rock with a pale wash line, a ragged mangrove fringe, brown mud,
+ *  a concrete sea wall. Widths in hex radii with a css-px floor (px). */
+function drawRim(ctx, k, P, R, px, near) {
+  const st = (style, wR, wPx, dash = null) => {
+    ctx.strokeStyle = style;
+    ctx.lineWidth = Math.max(R * wR, px(wPx));
+    if (dash) ctx.setLineDash(dash.map((v) => v * R));
+    ctx.stroke(P);
+    if (dash) ctx.setLineDash([]);
+  };
+  switch (k) {
+    case COAST.DUNE: st("rgba(240,234,212,.7)", 0.2, 3.2); st("rgba(252,250,240,.6)", 0.07, 1.6); break;
+    case COAST.PEBBLE: st("rgba(170,164,152,.65)", 0.1, 2.4); if (near) st("rgba(120,114,104,.5)", 0.05, 1.2, [0.02, 0.05]); break;
+    case COAST.ROCK: st("rgba(86,80,72,.72)", 0.12, 2.6); if (near) st("rgba(150,142,130,.55)", 0.06, 1.4, [0.05, 0.08]); break;
+    case COAST.MANGROVE: st("rgba(40,78,46,.78)", 0.22, 3.4); if (near) st("rgba(62,104,58,.85)", 0.11, 2, [0.03, 0.045]); break;
+    case COAST.MUD: st("rgba(140,124,92,.6)", 0.16, 2.8); st("rgba(116,102,76,.5)", 0.05, 1.2); break;
+    case COAST.BUILT: st("rgba(160,158,152,.75)", 0.05, 2); st("rgba(90,88,84,.6)", 0.015, 0.8); break;
+    default: st("rgba(226,206,150,.6)", 0.13, 2.6); st("rgba(246,232,190,.5)", 0.05, 1.4); // sand
+  }
 }
 
 /** The smoothed water and land regions as Path2D in world km; fill or clip them with "evenodd". Lets other layers
@@ -734,54 +797,96 @@ export function shoreRegions(w) {
   return { water: G.waterRegion, land: G.landRegion };
 }
 
-/** Surf crests along the smoothed SEA shore (not lakes, not the grid edge), for the animated surf (ext/motion,
- *  ext/land): broken arcs of 5–11 smoothed points (~3–7 km) with 2–5 point gaps, so the foam follows the real coast
- *  as soft curves instead of hex edges. Cached per world. Points: x, y and the water-side unit normal nx, ny; arc k
- *  covers points start[k] .. start[k] + len[k] - 1, with bbox[4k..4k+3] and a phase group 0–3 shared over ~5 hexes. */
+/** Is (x, y) on land as the map draws it? The smoothed shore (sea and lakes are water) and islands2d's real islet
+ *  outlines (w.isletCells / w.isletAt). The one land mask of every land layer; a bucket lookup, cheap per frame. */
+export function landAt(w, x, y) {
+  const grid = w.grid, c = grid.cellAt(x, y);
+  if (c < 0) return false;
+  if (w.isletCells?.[c]) return w.isletAt(x, y);
+  const G = shoreGeom(w), R = grid.R;
+  if (!G.near) { // shore points bucketed by R, and per cell whether one is within 1.5 R (else its water code decides)
+    const b = new Map(), shore = new Uint8Array(grid.size);
+    for (const L of G.loops) for (let k = 0; k < L.x.length; k++) {
+      const q = Math.floor(L.x[k] / R) * 65536 + Math.floor(L.y[k] / R);
+      (b.get(q) || b.set(q, []).get(q)).push(L, k);
+      const i = grid.cellAt(L.x[k], L.y[k]);
+      if (i >= 0) { shore[i] = 1; for (let d = 0; d < 6; d++) { const j = grid.neighbour(i, d); if (j >= 0) shore[j] = 1; } }
+    }
+    G.near = b; G.shore = shore;
+  }
+  if (!G.shore[c]) return !w.water[c];
+  const bx = Math.floor(x / R), by = Math.floor(y / R);
+  let bd = (1.5 * R) ** 2, bl = null, bk = 0;
+  for (let i = bx - 1; i <= bx + 1; i++) for (let j = by - 1; j <= by + 1; j++) {
+    const a = G.near.get(i * 65536 + j);
+    if (a) for (let q = 0; q < a.length; q += 2) {
+      const L = a[q], k = a[q + 1], d = (L.x[k] - x) ** 2 + (L.y[k] - y) ** 2;
+      if (d < bd) { bd = d; bl = L; bk = k; }
+    }
+  }
+  if (bl) return (x - bl.x[bk]) * bl.nx[bk] + (y - bl.y[bk]) * bl.ny[bk] <= 0;
+  return !w.water[c];
+}
+
+/** The surf's wash along the smoothed SEA shore (not lakes, not the grid edge, not calm mangrove or mud shores), for
+ *  the animated surf (ext/motion, ext/land): each unbroken stretch of shore cut into overlapping runs of 14–28
+ *  smoothed points (~8–17 km) in alternating phase groups, so the wash follows the coast without gaps or ruled arcs
+ *  (owner 2D-6). Cached per world and coast kinds. Points: x, y, the water-side unit normal nx, ny and ph, a phase
+ *  that wanders along the shore (traceSurfArc makes the wash's reach irregular with it); run k covers points
+ *  start[k] .. start[k] + len[k] - 1, with bbox[4k..4k+3] and a phase group 0–3. */
 export function surfArcs(w) {
   const G = shoreGeom(w);
-  if (G.arcs) return G.arcs;
-  const R = w.grid.R;
-  const X = [], Y = [], NX = [], NY = [], start = [], len = [], group = [], bbox = [];
+  const kinds = loopKinds(w, G);
+  if (G.arcs && G.arcsKinds === kinds) return G.arcs;
+  const X = [], Y = [], NX = [], NY = [], PH = [], start = [], len = [], group = [], bbox = [];
+  let g = 0;
   for (const L of G.loops) {
-    const m = L.x.length;
-    let k = Math.floor(hash01(m, 61) * 5);
-    while (k < m) {
-      const n = 5 + Math.floor(hash01(k + m, 62) * 7);
-      if (k + n > m) break;
-      let ok = true;
-      for (let q = k; q < k + n; q++) if (L.at[q]) { ok = false; break; } // lake shore or grid edge
-      if (ok) {
+    const m = L.x.length, ka = kinds?.get(L);
+    const ok = (q) => !L.at[q] && !(ka && CALM.has(ka[q])); // (lake shore, grid edge, calm shore: no surf)
+    let q = 0;
+    while (q < m) {
+      if (!ok(q)) { q++; continue; }
+      let e = q;
+      while (e + 1 < m && ok(e + 1)) e++;
+      // the stretch q..e: runs of 14–28 points, each overlapping the next by 3
+      for (let a = q; a < e - 2;) {
+        const n = Math.min(e - a + 1, 14 + Math.floor(hash01(a + m, 62) * 15));
         start.push(X.length); len.push(n);
         let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-        for (let q = k; q < k + n; q++) {
-          const x = L.x[q], y = L.y[q];
-          X.push(x); Y.push(y); NX.push(L.nx[q]); NY.push(L.ny[q]);
+        const h1 = hash01(a, 65) * 6.283, h2 = hash01(a, 66) * 6.283;
+        for (let p = a; p < a + n; p++) {
+          const x = L.x[p], y = L.y[p];
+          X.push(x); Y.push(y); NX.push(L.nx[p]); NY.push(L.ny[p]);
+          PH.push(2.2 * Math.sin(p * 0.41 + h1) + 1.6 * Math.sin(p * 0.17 + h2));
           if (x < x0) x0 = x;
           if (x > x1) x1 = x;
           if (y < y0) y0 = y;
           if (y > y1) y1 = y;
         }
         bbox.push(x0, y0, x1, y1);
-        const mx = L.x[k + (n >> 1)], my = L.y[k + (n >> 1)];
-        group.push((Math.floor(mx / (R * 5)) + Math.floor(my / (R * 5)) * 7 + (hash01(k, 63) < 0.2 ? 1 : 0)) & 3);
+        g = (g + 1 + (hash01(a, 63) < 0.5 ? 0 : 1)) & 3; // (neighbouring runs never share a phase)
+        group.push(g);
+        a += n - 3;
       }
-      k += n + 2 + Math.floor(hash01(k, 64) * 4);
+      q = e + 1;
     }
   }
+  G.arcsKinds = kinds;
   G.arcs = {
     n: start.length, x: Float32Array.from(X), y: Float32Array.from(Y), nx: Float32Array.from(NX), ny: Float32Array.from(NY),
-    start: Uint32Array.from(start), len: Uint8Array.from(len), group: Uint8Array.from(group), bbox: Float32Array.from(bbox),
+    ph: Float32Array.from(PH), start: Uint32Array.from(start), len: Uint8Array.from(len), group: Uint8Array.from(group),
+    bbox: Float32Array.from(bbox),
   };
   return G.arcs;
 }
 
-/** Add surf arc k to the current path of ctx, pushed d toward the water; the ends curl back toward the shore (a crest,
- *  not a ruled line). */
-export function traceSurfArc(ctx, A, k, d) {
+/** Add run k of the wash to the current path of ctx, pushed up to d toward the water: its reach wanders along the
+ *  shore and with time t (s) and tapers into the shoreline at both ends, so a run never ends on open water. */
+export function traceSurfArc(ctx, A, k, d, t = 0) {
   const s0 = A.start[k], n = A.len[k];
   for (let q = 0; q < n; q++) {
-    const p = s0 + q, u = q / (n - 1), off = d * (0.7 + 0.3 * Math.sin(u * Math.PI));
+    const p = s0 + q, u = q / (n - 1);
+    const off = d * Math.sqrt(Math.sin(u * Math.PI)) * (0.6 + 0.4 * Math.sin(A.ph[p] + t * 0.7));
     const x = A.x[p] + A.nx[p] * off, y = A.y[p] + A.ny[p] * off;
     q ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
   }
@@ -797,9 +902,9 @@ export const drawCoastFoam = (ctx, w, opts = {}) => drawShore(ctx, w, opts.cells
 const riverCache = new WeakMap(); // rivers array -> prepared [{pts (source → mouth), cum, len, bbox, rank}]
 
 function prepRivers(w) {
-  const rivers = w.raw?.rivers || [];
+  const rivers = w.raw?.rivers || [], widths = w.riverWidths || null;
   let prep = riverCache.get(rivers);
-  if (prep) return prep;
+  if (prep && prep.widths === widths) return prep;
   const grid = w.grid, elev = w.raw?.elev, water = w.water;
   const height = (x, y) => {
     if (!grid || !elev) return null;
@@ -808,17 +913,22 @@ function prepRivers(w) {
     return water && water[c] ? -1e4 : elev[c];
   };
   prep = [];
-  for (const rv of rivers) {
+  prep.widths = widths;
+  rivers.forEach((rv, idx) => {
     let p = rv.pts;
-    if (!p || p.length < 4) continue;
+    if (!p || p.length < 4) return;
     const n = p.length;
+    let wm = widths?.[idx]?.length === n / 2 ? Float32Array.from(widths[idx]) : null;
     // pts run in either direction in world.json; make them run source → mouth.
     const h0 = height(p[0], p[1]), h1 = height(p[n - 2], p[n - 1]);
     if (h0 != null && h1 != null && h0 < h1) {
       const q = [];
       for (let k = n - 2; k >= 0; k -= 2) q.push(p[k], p[k + 1]);
       p = q;
+      wm?.reverse();
     }
+    if (wm && !wm.some((v) => v > 0)) wm = null;
+    if (wm) fillGaps(wm, 6);
     const cum = new Float64Array(n / 2);
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
     for (let k = 0; k < n; k += 2) {
@@ -826,10 +936,22 @@ function prepRivers(w) {
       x0 = Math.min(x0, p[k]); x1 = Math.max(x1, p[k]);
       y0 = Math.min(y0, p[k + 1]); y1 = Math.max(y1, p[k + 1]);
     }
-    prep.push({ pts: p, cum, len: cum[cum.length - 1], bbox: [x0, y0, x1, y1], rank: rv.rank });
-  }
+    prep.push({ pts: p, cum, len: cum[cum.length - 1], bbox: [x0, y0, x1, y1], rank: rv.rank, wm });
+  });
   riverCache.set(rivers, prep);
   return prep;
+}
+
+/** Fill runs of unmeasured (≤ 0) widths of at most `max` vertices between two measured ones, linearly. */
+export function fillGaps(a, max) {
+  for (let k = 0; k < a.length;) {
+    if (a[k] > 0) { k++; continue; }
+    let e = k;
+    while (e < a.length && !(a[e] > 0)) e++;
+    if (k > 0 && e < a.length && e - k <= max) for (let q = k; q < e; q++) a[q] = a[k - 1] + ((a[e] - a[k - 1]) * (q - k + 1)) / (e - k + 1);
+    k = e;
+  }
+  return a;
 }
 
 /** The world rectangle the canvas shows under ctx's current (axis-aligned) transform, or null if unknown. */
@@ -910,15 +1032,22 @@ export function drawRivers(ctx, w, { s, Rpx, lod, lens = false }) {
   const banks = [], bodies = [], centre = new Path2D();
   let nCentre = 0;
   const showCentre = atLeast(lod, "mid");
+  // Widths (owner 2D-7, "rivers all about the same width"): the class width by rank, scaled by the river's measured
+  // water width there (water2d.json: OpenStreetMap river areas; ×0.6 for a 70 m stream … ×2 for a 2 km Mekong
+  // branch), and never narrower on the map than the measured width itself (at street zoom the Red River is its
+  // ~300 m, the Cổ Chiên over a kilometre).
+  const mPerUnit = (w.raw?.km_per_unit ?? 0.2) * 1000;
   for (const rv of rivers) {
-    const Wm = mouthPx(rv.rank);
-    if (!visible(rv, (Wm * 2) / s)) continue;
+    const Wm = mouthPx(rv.rank), wm = rv.wm;
+    if (!visible(rv, (Wm * 2) / s + (wm ? 8 : 0))) continue;
     const taper = Math.min(1, rv.len / 450); // short pieces keep their width
     const frac = (k) => 1 - taper * (1 - (0.32 + 0.68 * Math.sqrt(rv.len ? rv.cum[k] / rv.len : 1)));
-    const hwPx = (k) => Math.max(0.35, (Wm * frac(k)) / 2);
+    const cls = (k) => (wm && wm[k] > 0 ? Math.min(2, Math.max(0.6, (wm[k] / 250) ** 0.4)) : 1);
+    const hwPx = (k) => Math.max(0.35, (Wm * frac(k) * cls(k)) / 2);
+    const hw = (k) => Math.max(hwPx(k) / s, wm && wm[k] > 0 ? wm[k] / 2 / mPerUnit : 0);
     const body = new Path2D(), bank = new Path2D();
-    ribbon(body, rv.pts, (k) => hwPx(k) / s);
-    ribbon(bank, rv.pts, (k) => (hwPx(k) * 1.25 + 0.75) / s);
+    ribbon(body, rv.pts, hw);
+    ribbon(bank, rv.pts, (k) => hw(k) + (hwPx(k) * 0.25 + 0.75) / s);
     bodies.push(body);
     banks.push(bank);
     if (showCentre && Wm >= 2.2) {

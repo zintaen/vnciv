@@ -157,12 +157,12 @@ export function edgeLines(buf, p) {
   return out;
 }
 
-/** The road and rail travel legs (travel.json) as ways [half-width m, path (map units)…]: a cruise road strip 9 m,
+/** The road and rail travel legs (travel.json; not the direct train legs, which repeat track legs) as ways [half-width m, path (map units)…]: a cruise road strip 9 m,
  *  a rail bed 5 m (stream.roadMesh, ride.js). Cached; none when travel.json cannot be read. */
 let rides = null;
 export function rideWays() {
   rides ??= E().fetch(url("data/game/travel.json")).then((r) => (r.ok ? r.json() : { legs: [] }))
-    .then((j) => (j.legs || []).filter((l) => l.mode === "rail" || l.mode === "road").map((l) => [l.mode === "rail" ? 2.5 : 4.5, ...l.path]))
+    .then((j) => (j.legs || []).filter((l) => (l.mode === "rail" || l.mode === "road") && l.basis !== "dsvn_timetable").map((l) => [l.mode === "rail" ? 2.5 : 4.5, ...l.path]))
     .catch(() => { rides = null; return []; });
   return rides;
 }

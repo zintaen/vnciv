@@ -23,7 +23,7 @@ export function pediaPages(data) {
   const nn = data.nation.nation || {};
   const ny = (f) => fmtYear(nn.years?.[f]);
   // The province lenses NSO publishes only for the 34 provinces of 2025, with their years.
-  const only34 = () => (data.lenses?.lenses || []).filter((l) => l.level === "34")
+  const only34 = () => (data.lenses?.lenses || []).filter((l) => l.level === "34" && !l.agg) // (agg: a lens repainted on the 34 from a 63-province one)
     .map((l) => (t(l.name).includes(yearNum(l.year)) ? esc(t(l.name)) : `${esc(t(l.name))} (${esc(fmtYear(l.year))})`)).join(", ");
   const YIELD_FIELD = { food: "paddy", production: "employed", gold: "gdp", science: "students", culture: "tourism" };
   const h2 = (ic, fb, text) => `<h2>${icon(ic, fb, { size: 24 })}<span>${esc(text)}</span></h2>`;
@@ -45,10 +45,11 @@ export function pediaPages(data) {
       <p>${t("The numbers come from the NSO Statistical Yearbook 2025 (published July 2026): its Part I for the 63 former provinces and its appendix for the 34 provinces, where 2025 values are preliminary and GRDP 2025 is an estimate. The 2026 figures (GRDP growth in the first 9 months, industrial jobs on 1 October) are estimates from NSO's monthly reports. A few tables stop earlier (housing and literacy 2024, university students 2023). Every panel shows the year of each figure and compares it only with Vietnam's figure for the same year.")}</p>
       <p>${t("Money is shown in US dollars.")} ${esc(t(data.nation.currency?.note || ""))}</p>
       <h4>${t("Controls")}</h4>
-      <p>${t("Drag or arrow keys / WASD to pan · scroll, +/– or double-click to zoom · click a city or a province to open it · / or ⌘K to search places, communes and provinces · L to cycle lenses · [ and ] to step the timeline's years · <i>Layers</i> for roads, rail, communes and more · R to show or hide power plants · ? for all shortcuts · Esc to close.")}</p>
+      <p>${t("Drag or arrow keys / WASD to pan · scroll, +/– or double-click to zoom · click a city or a province to open it · / or ⌘K to search places, communes and provinces · L to cycle lenses · <i>Layers</i> for roads, rail, communes and more · R to show or hide power plants · ? for all shortcuts · Esc to close.")}</p>
       <p>${t("The address bar always holds a link to what you're looking at (lens, selection and view); use <i>Share</i> to copy it or to download a picture.")}</p>
       <h4>${esc(t("Privacy"))}</h4>
       <p>${esc(t("The atlas sets no cookies and keeps no ID in your browser. To find and fix problems it sends anonymous error reports, and it counts a few actions (page views, themes, layers, stories, searches by the kind of result, never what you typed) with no identifier, IP address or user agent. Once per visit it also sends coarse performance classes (device memory and processor class, screen size class, frame rate, number of slow tasks, memory use, role-play loading time), which are only added to daily counts, with no identifier, IP address or user agent. Nothing is sent when your browser has Do Not Track or Global Privacy Control on. The records hold nothing that identifies you and are kept to see how the atlas is used over time."))}</p>
+      <p>${esc(t("Your notebook (⋯ › My notebook: your places, own photos, postcards, plans and dishes) stays in this browser and is never sent; the position of your own photos is read on your device. It has its own Export, Import and Delete all."))}</p>
       <h4>${esc(t("Who made this map"))}</h4>
       <p class="pd-maker"><img src="img/brand/cyberskill-logo-primary.svg" width="44" height="44" alt="CyberSkill">${esc(t("This atlas is made by CyberSkill, a software studio in Ho Chi Minh City founded in 2020. It builds web apps, mobile apps and internal systems, and offers AI services."))}</p>
       <p><a href="${esc(cyberskillUrl("almanac"))}" target="_blank" rel="noopener">cyberskill.world</a> ·
@@ -95,7 +96,7 @@ export function pediaPages(data) {
     },
     Lenses: () => !data.lenses.lenses.length ? `${h2("layers", "▤", t("Lenses"))}<p class="muted">${t("Loading…")}</p>` : `
       ${h2("layers", "▤", t("Lenses"))}
-      <p>${t("Lenses recolour the map by one measure ({vintage}). Population, land cover, climate, forest loss, low-lying land, typhoons and mapped schools are measured hex by hex from gridded or point data. The other lenses spread a province's figure over its hexes: most use the 63 former provinces, where a hex on a border averages its 7 sample points (centre + 6), so borders blend a little; the indicators NSO publishes only for the 34 provinces give every hex of a province its value.", { vintage: esc(t(data.lenses.vintage || "")) })}</p>
+      <p>${t("Lenses recolour the map by one measure ({vintage}). Population, land cover, climate, forest loss, low-lying land, typhoons and mapped schools are measured hex by hex from gridded or point data. The other lenses give every hex of a province the province's figure, on the 34 provinces of 2025: NSO's figure where it publishes one for them; else the 63 former provinces' figures combined by a published rule (sums, or ratios weighted by population, workers or area), marked as aggregated; a figure that cannot be combined correctly stays on the 63 former provinces and says so. Each lens says the year of its data; a theme whose data is more than 5 years old is not offered.", { vintage: esc(t(data.lenses.vintage || "")) })}</p>
       <p>${t("The legend shows how many hexes fall at each value. Hover or drag on it to show only that range on the map.")}</p>
       ${(data.lenses.groups || [{ id: null, name: "" }]).map((g) => {
         const ls = data.lenses.lenses.filter((l) => !g.id || l.group === g.id);

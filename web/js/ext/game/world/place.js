@@ -31,18 +31,22 @@ export function streetSpots(rows, sp, { cls, every, side, cap, gap = 1.6, r = 0.
  *  [[x, y, heading, side]]}. r: the scene's seeded rng (park trees first, then the street trees). */
 /** Illustrative street furniture: spacing rules (catalog/infer.json furniture: classes, every_m, sides, r); these are
  *  its values, the scenes' defaults. */
-export const FURNITURE = { trees: { classes: [1, 2, 3, 4], every_m: 16, every_m_phone: 24, sides: [1, -1], r: 0.4 }, poles: { classes: [2, 3, 4], every_m: 32, sides: [1], r: 0.25 }, lamps: { classes: [0, 1, 2], every_m: 38, sides: [-1], r: 0.2 } };
+export const FURNITURE = { trees: { classes: [1, 2, 3, 4, 5], every_m: 16, every_m_phone: 24, sides: [1, -1], r: 0.4 }, poles: { classes: [2, 3, 4], every_m: 32, sides: [1], r: 0.25 }, lamps: { classes: [0, 1, 2], every_m: 38, sides: [-1], r: 0.2 } };
 export function furniture(C, rows, sp, r, phone = false, F = FURNITURE) {
   const half = C.half_m, trees = [], poles = [], lamps = [], T = F.trees, P = F.poles, L = F.lamps;
+  // nearest the scene's centre first: the caps cut the outskirts, not whichever streets the data listed first (by class:
+  // the centre's tertiary streets, Saigon's Nguyễn Huệ among them, came after the cap)
+  const d0 = (row) => { let m = Infinity; for (let i = 1; i + 1 < row.length; i += 2) m = Math.min(m, Math.hypot(row[i], row[i + 1])); return m; };
+  rows = rows.map((row) => [d0(row), row]).sort((a, b) => a[0] - b[0]).map((a) => a[1]);
   for (const [x, y] of scatter(C.parks || [], phone ? 300 : 180, phone ? 450 : 1400, r)) if (sp.clear(x, y) >= 0.4 && !sp.hit(x, y, 0.4) && !sp.wet(x, y)) trees.push([x, y, r() < 0.6 ? 2 : 0]);
-  streetSpots(rows, sp, { cls: T.classes, every: phone ? T.every_m_phone || T.every_m : T.every_m, side: T.sides, cap: phone ? 700 : 2400, r: T.r, half }, (x, y) => trees.push([x, y, r() < 0.45 ? 0 : r() < 0.6 ? 1 : 2]));
+  streetSpots(rows, sp, { cls: T.classes, every: phone ? T.every_m_phone || T.every_m : T.every_m, side: T.sides, cap: phone ? 700 : 2400, r: T.r, half }, (x, y) => trees.push([x, y, r() < 0.45 ? 0 : r() < 0.6 ? 1 : 2])); // (5: pedestrian streets too)
   streetSpots(rows, sp, { cls: P.classes, every: P.every_m, side: P.sides, cap: phone ? 500 : 1600, r: P.r, half }, (x, y, h) => poles.push([x, y, h]));
   streetSpots(rows, sp, { cls: L.classes, every: L.every_m, side: L.sides, cap: phone ? 300 : 900, r: L.r, dry: false, half }, (x, y, h, sd) => lamps.push([x, y, h, sd]));
   return { trees, poles, lamps };
 }
 
 /** Footprint radius (m) of the shop-front things, for the clearance checks. */
-export const FRONT_R = { pot_plant: 0.3, pot_tall: 0.3, sign_frame_v: 0.3, stall_cart: 0.9, stools_set: 0.8, stool_plastic: 0.25 };
+export const FRONT_R = { pot_plant: 0.3, pot_tall: 0.3, sign_frame_v: 0.3, stall_cart: 0.9, stools_set: 0.8, stool_plastic: 0.25, table_plastic: 0.45, moto_park_scooter: 1.0, moto_park_underbone: 1.0 };
 /** The things in front of kit house o (geom.js buildings().kit): [[name, x, y, yaw, paint a?, paint b?]] on its
  *  sidewalk; hk(k, salt) the house's hash, P the paints. */
 export function frontProps(o, sp, hk, P) {
@@ -58,6 +62,19 @@ export function frontProps(o, sp, hk, P) {
   const st = hk(o.k, 112) % 100;
   if (st < 11) { put("stall_cart", side * 0.4, 1.7, o.yaw + Math.PI / 2, o.awning); put("stools_set", -side * 1.3, 1.9, o.yaw, P.STOOLC[st % 4], P.STOOLC[(st + 1) % 4]); }
   else if (st < 24) for (let s = 0; s < 3; s++) put("stool_plastic", -side * (0.3 + s * 0.55), 1.0 + (s % 2) * 0.35, o.yaw + s, P.STOOLC[(st + s) % 4]);
+  else if (st < 36) { // a sidewalk eatery: a low table with stools round it
+    put("table_plastic", side * 0.2, 1.4, o.yaw + st, P.STOOLC[st % 4]);
+    for (let s = 0; s < 4; s++) { const a = s * 1.571 + st * 0.3; put("stool_plastic", side * 0.2 + Math.cos(a) * 0.55, 1.4 + Math.sin(a) * 0.55, o.yaw + s, P.STOOLC[(st + s + 1) % 4]); }
+  }
+  // the shop's motorbikes, nose to the door, side by side on the sidewalk (none where a cart or stools are out;
+  // each kept whole off the carriageway: FRONT_R 1 m from its middle)
+  if (st >= 36 && P.MOTOC) {
+    const nb = Math.min(Math.floor(Lf / 0.72), [1, 2, 3, 4, 5, 6, 8][hk(o.k, 117) % 7]);
+    for (let b = 0; b < nb; b++) {
+      const h = hk(o.k, 130 + b);
+      put(h % 3 ? "moto_park_scooter" : "moto_park_underbone", (b - (nb - 1) / 2) * 0.7, 1.75 + (h % 7) * 0.03, o.yaw + Math.PI + ((h >>> 3) % 9 - 4) * 0.04, P.MOTOC[(h >>> 6) % P.MOTOC.length]);
+    }
+  }
   return res;
 }
 /** The house hash of the kit (stable per building index). */
@@ -88,15 +105,16 @@ export function crowds(C, sp, phone = false) {
 }
 
 /** A walker's position at time t (s) → out [x, y, heading]: circling (logic.js walkerAt), back and forth on one
- *  sidewalk (`p`, `side`: turns back on the same sidewalk) or along `legs` (walks and waits, a cycle). */
+ *  sidewalk (`p`, `side`: turns back on the same sidewalk) or along `legs` (walks and waits, a cycle); out[3] its speed
+ *  (m/s; 0 while waiting at a kerb: it stands, it does not walk on the spot). */
 export function walkAt(o, t, out = [0, 0, 0]) {
   if (o.legs) {
     let u = (((o.off + t) % o.T) + o.T) % o.T;
     for (const g of o.legs) {
       if (u > g.d) { u -= g.d; continue; }
-      if (g.wait) { out[0] = g.x; out[1] = g.y; out[2] = g.h; return out; }
+      if (g.wait) { out[0] = g.x; out[1] = g.y; out[2] = g.h; out[3] = 0; return out; }
       const f = g.d ? u / g.d : 0;
-      out[0] = g.x0 + (g.x1 - g.x0) * f; out[1] = g.y0 + (g.y1 - g.y0) * f; out[2] = Math.atan2(g.y1 - g.y0, g.x1 - g.x0);
+      out[0] = g.x0 + (g.x1 - g.x0) * f; out[1] = g.y0 + (g.y1 - g.y0) * f; out[2] = Math.atan2(g.y1 - g.y0, g.x1 - g.x0); out[3] = o.v;
       return out;
     }
   }
@@ -104,7 +122,8 @@ export function walkAt(o, t, out = [0, 0, 0]) {
   const L = o.p.len, d = (((o.off + o.v * t) % (2 * L)) + 2 * L) % (2 * L), fwd = d < L;
   along(o.p, fwd ? d : 2 * L - d, out);
   out[0] += Math.sin(out[2]) * o.lane * o.side; out[1] -= Math.cos(out[2]) * o.lane * o.side;
-  if (!fwd) out[2] += Math.PI;
+  if (fwd !== o.v > 0) out[2] += Math.PI; // (the way it walks: v < 0 walks the out leg toward the path's start)
+  out[3] = Math.abs(o.v);
   return out;
 }
 const onFoot = (sp, x, y) => sp.clear(x, y) >= 0.25 && !sp.hit(x, y, 0.3) && !sp.wet(x, y);
@@ -234,7 +253,7 @@ export function boatPlan(C, sp) {
     if (run) runs.push(run);
   }
   runs.map((r) => pathOf(r, 1)).filter((p) => p.len > 200).forEach((p, k) => {
-    const lane = LANES.find((L) => { for (let s = 0; s <= p.len; s += 5) { along(p, s, q); for (const o of [L - 1.6, L + 1.6, -L + 1.6, -L - 1.6]) if (!wetAt(o)) return false; } return true; }) || 0;
+    const lane = LANES.find((L) => { for (let s = 0; s <= p.len; s += 2) { along(p, s, q); for (const o of [L - 1.6, L + 1.6, -L + 1.6, -L - 1.6]) if (!wetAt(o)) return false; } return true; }) || 0; // (2 m: the run's own samples; heading-true lanes (motion: right of the way it goes) left a bend's far side unchecked at 5 m)
     const n = lane ? Math.min(6, Math.floor(p.len / 350)) : 1;
     for (let i = 0; i < n; i++) out.push({ p, off: ((i + 0.5) / n) * p.len, v: (k + i) % 2 ? BOAT_V : -BOAT_V, lane });
   });
@@ -284,6 +303,7 @@ export function scheduled(C, transit, travel, sp = null) {
   const rails = (k) => (C.rail || []).filter((r) => r[0] === k).map((r) => pathOf(r, 1)).sort((a, b) => b.len - a.len);
   // mainline
   for (const [i, st] of (transit.rail?.stations || []).entries()) {
+    if (st.x == null) continue; // (a station not found in OpenStreetMap)
     const [x, y] = toLocal(C, st.x, st.y);
     if (Math.abs(x) > half + 3000 || Math.abs(y) > half + 3000) continue;
     const p = rails(0).filter((q) => q.len > 300).sort((a, b) => project(a, x, y)[1] - project(b, x, y)[1])[0];
@@ -303,7 +323,7 @@ export function scheduled(C, transit, travel, sp = null) {
     const clash = (w, a, d) => w.some(([x, y]) => a < y && x < d || a + DAY < y && x < d + DAY || a < y + DAY && x + DAY < d);
     const plat = new Map();
     for (const [tr, , a, d] of calls) { const k = busy.findIndex((w) => !clash(w, a, d)); plat.set(tr.id, Math.max(0, k)); if (k >= 0) busy[k].push([a, d]); }
-    for (const k of [1, 2]) if (busy[k].length && s0 > 0 && s0 < p.len) out.tracks.push(offsetPath(p, Math.max(0, s0 - PLAT_R), Math.min(p.len, s0 + PLAT_R), PLAT_OFF[k]));
+    for (const k of [1, 2]) if (busy[k].length && s0 >= 0 && s0 <= p.len) out.tracks.push(offsetPath(p, Math.max(0, s0 - PLAT_R), Math.min(p.len, s0 + PLAT_R), PLAT_OFF[k]));
     const southUp = p.pts[p.pts.length - 1] < p.pts[1]; // (increasing s heads south)
     for (const tr of transit.rail.trains || []) {
       const stop = tr.stops.find((q) => q[0] === i);
@@ -389,22 +409,26 @@ export function buffaloCrossings(rows, sp, x, y, seed, n, R = 220) {
   }
   return out;
 }
-export const BUFFALO_V = 0.6;
-/** One step of a crossing buffalo: walks its line back and forth; it does not step off the kerb (k1 / k2) onto the
- *  carriageway while blocked(mid) — a vehicle near the crossing — and once on it keeps going. */
+export const BUFFALO_V = 0.6, BUFFALO_REST = 8;
+/** One step of a crossing buffalo: walks its line back and forth, grazing BUFFALO_REST s at each end (it turns round
+ *  standing, never walks back); it does not step off the kerb (k1 / k2) onto the carriageway while blocked(mid) — a
+ *  vehicle near the crossing — and once on it keeps going. o.v: its speed now (m/s). */
 export function stepCrosser(o, dt, blocked) {
   const P = o.pts, seg = (i) => Math.hypot(P[i + 2] - P[i], P[i + 3] - P[i + 1]);
   const kIn = seg(0), kOut = kIn + seg(2); // (arc lengths of the two kerbs along the line)
-  let s = o.s + o.dir * BUFFALO_V * dt;
+  let s = o.rest > 0 ? o.s : o.s + o.dir * BUFFALO_V * dt;
+  if (o.rest > 0) o.rest -= dt;
   const entering = o.dir > 0 ? o.s <= kIn && s > kIn : o.s >= kOut && s < kOut;
   if (entering && blocked(o.mid[0], o.mid[1])) s = o.s; // (waits at the kerb)
-  if (s >= o.len) { s = o.len; o.dir = -1; } else if (s <= 0) { s = 0; o.dir = 1; }
+  if (s >= o.len) { s = o.len; o.dir = -1; o.rest = BUFFALO_REST; } else if (s <= 0) { s = 0; o.dir = 1; o.rest = BUFFALO_REST; }
+  if (dt > 0) o.v = Math.abs(s - o.s) / dt;
+  const md = s > o.s ? 1 : s < o.s ? -1 : o.dir; // (faces the way it moved; at rest, the way it will go)
   o.s = s;
   let u = s, i = 0;
   while (i < 4 && u > seg(i)) { u -= seg(i); i += 2; }
   const L = seg(i) || 1;
   o.x = P[i] + ((P[i + 2] - P[i]) * u) / L; o.y = P[i + 1] + ((P[i + 3] - P[i + 1]) * u) / L;
-  o.h = Math.atan2(P[i + 3] - P[i + 1], P[i + 2] - P[i]) + (o.dir < 0 ? Math.PI : 0);
+  o.h = Math.atan2(P[i + 3] - P[i + 1], P[i + 2] - P[i]) + (md < 0 ? Math.PI : 0);
   return o;
 }
 
@@ -423,9 +447,9 @@ export function stepWalker(o, dt, canGo, out = [0, 0, 0]) {
     o.u -= g.d; o.k = (o.k + 1) % L.length;
   }
   const g = L[o.k];
-  if (g.wait) { out[0] = g.x; out[1] = g.y; out[2] = g.h; return out; }
+  if (g.wait) { out[0] = g.x; out[1] = g.y; out[2] = g.h; out[3] = 0; return out; }
   const f = g.d ? Math.min(1, o.u / g.d) : 1;
-  out[0] = g.x0 + (g.x1 - g.x0) * f; out[1] = g.y0 + (g.y1 - g.y0) * f; out[2] = Math.atan2(g.y1 - g.y0, g.x1 - g.x0);
+  out[0] = g.x0 + (g.x1 - g.x0) * f; out[1] = g.y0 + (g.y1 - g.y0) * f; out[2] = Math.atan2(g.y1 - g.y0, g.x1 - g.x0); out[3] = o.v;
   return out;
 }
 /** On the carriageway: the crosser is on a crossing leg (between the kerbs). */
@@ -453,4 +477,17 @@ export function pedSignals(g, lightAt) {
     return r;
   };
   return (z, t) => { const r = find(z); return r ? lightAt(g, r[0], r[1], t) === "red" : null; };
+}
+
+/** Walkers [x0, y0, x1, y1 …] (P, scene metres) stepped round groups [{x, y, r}] (a group's circle + 0.45 m), each onto
+ *  the circle's edge where ok(x, y) (on foot there); others left. The role-play's sidewalk walkers vs life3d's groups
+ *  (here, not in core/life.js: world.js needs only this, and core/life loads with life3d.js, a lazy chunk). */
+export function stepRound(P, groups, ok = () => true) {
+  for (const g of groups) for (let i = 0; i + 1 < P.length; i += 2) {
+    const dx = P[i] - g.x, dy = P[i + 1] - g.y, d = Math.hypot(dx, dy), r = g.r + 0.45;
+    if (d >= r || d < 1e-6) continue;
+    const nx = g.x + (dx / d) * r, ny = g.y + (dy / d) * r;
+    if (ok(nx, ny)) { P[i] = nx; P[i + 1] = ny; }
+  }
+  return P;
 }

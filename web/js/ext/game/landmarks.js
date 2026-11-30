@@ -449,21 +449,39 @@ export function footprint(r, model = null) {
  * there. sites(reg) → (mx, my) → bool.
  */
 export function cutter(list, M = 200, info = () => null) {
-  const S = list.map((r) => {
+  // (called for every tree and house of every country tile built: a grid of 1 map unit cells holds the sites over it,
+  // the rings are flat arrays; a point away from every site costs one Map lookup and allocates nothing)
+  const grid = new Map(), key = (i, j) => i * 1e5 + j;
+  for (const r of list) {
     const rings = partsOf(r).map((p) => p.ring), k = r.asset && info(r.asset);
     if (r.ring && r.tags?.building) rings.push(ringOf(r.ring));
     if (k?.min && k.size) rings.push(footprint({ x: 0, y: 0 }, k).slice(1)); // (a kit model's footprint)
+    if (!rings.length) continue;
     const b = rings.flat().reduce((q, [x, y]) => [Math.min(q[0], x), Math.min(q[1], y), Math.max(q[2], x), Math.max(q[3], y)], [Infinity, Infinity, -Infinity, -Infinity]);
-    return { m: r.map, rings, b };
-  }).filter((s) => s.rings.length);
+    const s = { m0: r.map[0], m1: r.map[1], b, rings: rings.map((g) => Float64Array.from(g.flat())) };
+    for (let i = Math.floor(s.m0 + b[0] / M); i <= Math.floor(s.m0 + b[2] / M); i++) for (let j = Math.floor(s.m1 - b[3] / M); j <= Math.floor(s.m1 - b[1] / M); j++) {
+      const c = grid.get(key(i, j)); if (c) c.push(s); else grid.set(key(i, j), [s]);
+    }
+  }
   return (mx, my) => {
-    for (const s of S) {
-      const x = (mx - s.m[0]) * M, y = (s.m[1] - my) * M;
-      if (x < s.b[0] || x > s.b[2] || y < s.b[1] || y > s.b[3]) continue;
-      if (s.rings.some((g) => within(g, x, y))) return true;
+    const S = grid.get(key(Math.floor(mx), Math.floor(my)));
+    if (!S) return false;
+    for (let n = 0; n < S.length; n++) {
+      const s = S[n], x = (mx - s.m0) * M, y = (s.m1 - my) * M, b = s.b;
+      if (x < b[0] || x > b[2] || y < b[1] || y > b[3]) continue;
+      for (let k = 0; k < s.rings.length; k++) if (withinF(s.rings[k], x, y)) return true;
     }
     return false;
   };
+}
+/** within() over a flat ring [x0, y0, x1, y1, …]. */
+function withinF(g, x, y) {
+  let c = false;
+  for (let i = 0, j = g.length - 2; i < g.length; j = i, i += 2) {
+    const xi = g[i], yi = g[i + 1], xj = g[j], yj = g[j + 1];
+    if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) c = !c;
+  }
+  return c;
 }
 
 /**

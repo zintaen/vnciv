@@ -15,7 +15,8 @@ A check is a dict: name, url (query + hash after the base), vp (w, h), optional 
 ready (the load condition, default READY), steps, and expect (a JS expression that must be truthy at the end). Steps:
 ("wait", ms) ("js", expr) ("key", key) ("click", selector) ("focus", selector) ("until", expr) ("settle",) ("goto", url) ("reload",)
 ("save", name, expr) (expect reads it as S.name) ("fast",) (stop slowing) ("resize", w, h) ("mouse", x, y)
-("download", selector) (file name in window.__dl).
+("download", selector) (file name in window.__dl). Or name, cmd ([script, args…]): a tool run as `python script BASE
+args…` that fails the check with a non-zero exit (the phone heap budget, tools/perf_heap.py).
 """
 import http.server
 import json
@@ -634,6 +635,9 @@ CHECKS = [
                 ("js", "__app.atmos.sound.set(true)"), ("key", "Shift"), ("wait", 1500), ("save", "atlas", "__app.atmos.sound.playing"),
                 ("js", "__app.atmos.sound.set(false); __game.exit()"), ("wait", 800)],
          expect="S.r0.join() === 'true,false,false' && S.r1.join() === 'true,🔊,on' && S.r2.join() === 'false,false,off' && S.atlas === false || (console.log(JSON.stringify(S)), false)"),
+    # the phone's memory budget (ARCHITECTURE: ≤ ~250 MB): tools/perf_heap.py's journey (enter, street tiles, 4 switches,
+    # 2 rides) on the 4×-throttled phone profile; it exits 1 when the sampled heap peak reaches 250 MB (~6 min)
+    dict(name="game: phone heap peak under 250 MB (tools/perf_heap.py)", cmd=["tools/perf_heap.py"]),
     dict(name="game: feet on the drawn street (the player and the rigged locals: none > 3 cm under or > 10 cm over world.surface, the ribbons' top)",
          url="#game=hcm", init="localStorage.setItem('vnciv-game', JSON.stringify({v: 1, char: {name: 'Lan', home: 'HN', look: '021050'}, stamps: {}, city: 'hcm', pos: {city: 'hcm', x: 470, y: 318, yaw: 0.6}}))",
          steps=[("until", "window.__game && __game.world && document.querySelector('.gm-loading').hidden", 90000), ("wait", 6000), ("save", "f", FEET)],
@@ -909,6 +913,13 @@ def run(browser, c):
         ctx.close()
 
 
+def run_cmd(c):
+    """A check that is its own script (cmd: [path, args…], run with BASE first): fails on a non-zero exit, with its last line."""
+    import subprocess
+    r = subprocess.run([sys.executable, str(WEB.parent / c["cmd"][0]), BASE, *c["cmd"][1:]], capture_output=True, text=True, timeout=1800)
+    return None if r.returncode == 0 else ((r.stdout + r.stderr).strip().splitlines() or [f"exit {r.returncode}"])[-1][:300]
+
+
 def main():
     sys.path.insert(0, str(WEB.parent))
     from pipeline.build import pack
@@ -923,7 +934,7 @@ def main():
         for c in todo:
             t = time.time()
             try:
-                err = run(browser, c)
+                err = run_cmd(c) if c.get("cmd") else run(browser, c)
             except Exception as e:  # a timeout or a selector that no longer exists
                 err = f"{type(e).__name__}: {str(e).splitlines()[0][:200]}"
             if err:

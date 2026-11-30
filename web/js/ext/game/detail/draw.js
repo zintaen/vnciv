@@ -26,6 +26,7 @@ import { free, hashStr } from "../../../core/util.js";
 export const RANGE = { desk: { r: 6, sim: 2.5 }, phone: { r: 3, sim: 1.5 } };
 export const LIFT = 0.35; // m: the street layer over the country terrain (its 100 m triangles under 10 m pieces)
 export const FADE = 0.7, SLICE_MS = 8; // s (stream.js's), ms of main-thread work per idle slot
+function gone() { free(this.array); this.array = null; } // (an array once uploaded: core/util.js free)
 const ROWS_PER_SLICE = { desk: 250, phone: 80 }; // buildings per geom.js call (a slice)
 
 /**
@@ -180,6 +181,11 @@ export function createDetail(o) {
     p.life = null; // (drawn)
     inst(things.pole, p.furniture.poles, ([x, y, hd]) => tmpM.compose(tmpP.set(x, sf(x, y), -y), tmpQ.setFromAxisAngle(UP, hd - Math.PI / 2), tmpS.set(1, 1, 1)));
     inst(things.lamp, p.furniture.lamps, ([x, y, hd, sd]) => tmpM.compose(tmpP.set(x, sf(x, y), -y), tmpQ.setFromAxisAngle(UP, Math.atan2(-Math.sin(hd) * sd, -Math.cos(hd) * sd)), tmpS.set(1, 1, 1)));
+    g.traverse((n) => { // (placed and painted once: those arrays live on the GPU; the kit's shared buffers stay)
+      if (!n.isInstancedMesh) return;
+      n.instanceMatrix.onUpload(gone);
+      for (const k of ["paintA", "paintB"]) n.geometry.attributes[k]?.onUpload(gone);
+    });
     root.add(g);
     e.born = now();
     p.buildings = p.ms = null; // (drawn: the collision keeps p.all)

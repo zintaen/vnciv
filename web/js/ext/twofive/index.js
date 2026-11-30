@@ -229,5 +229,5 @@ export function install(app) {
     if (typeof fn === "function") cam0[k] = function (sx, sy, f) { try { overzoom(sx, sy, f); } catch (e) { console.warn(e); } return fn.call(this, sx, sy, f); };
   }
 
-  app.twofive = { owns, stats, get layer() { return L; }, release, get street() { return street; }, closeStreet: (anim) => street?.close(anim), overzoom };
+  app.twofive = { owns, stats, get shown() { return shown; }, get layer() { return L; }, release, get street() { return street; }, closeStreet: (anim) => street?.close(anim), overzoom };
 }

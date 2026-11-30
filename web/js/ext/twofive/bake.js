@@ -43,14 +43,15 @@ export function bakeList(landmarks = []) {
 }
 
 /** mip: bake only the figures (not buildings, plants or landmarks) at `mip` device px per metre, for the closer zooms
- *  (the figures' size law outgrows the base cells: run.js picks a level by drawn size). */
-export async function bake({ landmarks = [], mip = 0 } = {}) {
+ *  (the figures' size law outgrows the base cells: run.js picks a level by drawn size); prev: the next coarser mip's px
+ *  per metre (0: none, the base sheet is next). */
+export async function bake({ landmarks = [], mip = 0, prev = 0 } = {}) {
   await manifest(); await lodTable();
   // (every moving figure: people, animals, boats and vehicles; not buildings, plants or landmarks)
   // (and only those the size law can draw big enough to need this sheet: no figure is drawn longer than FIGURE_MAX_PX,
-  // so a long boat never needs more than the next coarser one)
+  // so a long boat never needs more than the next coarser one; a figure the next coarser sheet already covers is left out)
   const need = (o) => { const z = kitInfo(o.name)?.size || [1, 1, 1]; return FIGURE_MAX_PX / Math.max(z[0], z[2]) / 1.5; };
-  const list = mip ? bakeList([]).filter((o) => o.pxPerM !== H_PX_M && !o.landmark && need(o) > Math.max(o.pxPerM, mip / 2)).map((o) => ({ ...o, pxPerM: mip })) : bakeList(landmarks);
+  const list = mip ? bakeList([]).filter((o) => o.pxPerM !== H_PX_M && !o.landmark && need(o) > Math.max(o.pxPerM, prev)).map((o) => ({ ...o, pxPerM: mip })) : bakeList(landmarks);
   const atlasW = mip ? 4096 : ATLAS_W;
   const lvOf = (n) => Math.max(...levelsOf(n)); // (the coarsest level: what the map draws; 0 = the pack itself)
   for (const o of list) needLevel(o.name, lvOf(o.name));
@@ -93,7 +94,7 @@ export async function bake({ landmarks = [], mip = 0 } = {}) {
   }
   // shelf packing, tallest first, onto pages of at most PAGE_H px (the finer sheets span several: a cell's 7th entry)
   const order = jobs.map((j, i) => i).sort((p, q) => (jobs[q].b[3] - jobs[q].b[1]) - (jobs[p].b[3] - jobs[p].b[1]));
-  const pageMax = mip ? 2048 : Infinity;
+  const pageMax = mip ? 1024 : Infinity; // (a page under the repo budget, tests/test_repo_budget.py: 600 kB webp)
   let x = 0, y = 0, rowH = 0, page = 0;
   const pageH = [];
   for (const i of order) {

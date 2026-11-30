@@ -42,8 +42,8 @@ def main():
         pg.goto(base + "offline.html")
         r = pg.evaluate("async (lm) => { const m = await import('/js/ext/twofive/bake.js'); return m.bake({ landmarks: lm }); }", landmarks)
         mips = {}
-        for ppm in MIPS:  # the figures again, finer, for the closer zooms (sprites-<ppm>.webp, loaded on first need)
-            mips[ppm] = pg.evaluate("async (k) => { const m = await import('/js/ext/twofive/bake.js'); return m.bake({ mip: k }); }", ppm)
+        for i, ppm in enumerate(MIPS):  # the figures again, finer, for the closer zooms (sprites-<ppm>.webp, loaded on first need)
+            mips[ppm] = pg.evaluate("async ([k, p]) => { const m = await import('/js/ext/twofive/bake.js'); return m.bake({ mip: k, prev: p }); }", [ppm, MIPS[i - 1] if i else 0])
         b.close()
     srv.shutdown()
     im = Image.open(io.BytesIO(base64.b64decode(r["png"].split(",", 1)[1]))).convert("RGBA")
@@ -57,7 +57,7 @@ def main():
     idx["mips"] = []
     for f in OUT.glob("sprites-*.webp"):
         f.unlink()
-    for ppm, m in mips.items():  # (pages of at most 2048 px: a cell's 7th entry is its page)
+    for ppm, m in mips.items():  # (pages of at most 1024 px: a cell's 7th entry is its page)
         files = []
         for pg, png in enumerate(m["pngs"]):
             if len(png) < 100:

@@ -1571,6 +1571,8 @@ async function main() {
   ui.addMapToggle = mapToggles.add;
   ui.mapToggles = mapToggles.list;
   ui.setMapToggle = mapToggles.set;
+  ui.setMapItem = mapToggles.setItem; // a whole item of "Show on the map" (app/mapitems.js)
+  ui.mapItems = mapToggles.items;
   ui.mapPreset = mapToggles.preset;
   ui.applyPreset = mapToggles.applyPreset; // "clean" | "lively" | "everything" (app/api.js PRESETS) → bool
   // Power plants (id "resources") are a switch in the Layers menu (the R key and old links still go through the hidden button).

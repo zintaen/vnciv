@@ -76,8 +76,8 @@ def main():
         A = Image.fromarray((np.vstack(alb) * 255 + 0.5).astype(np.uint8), "RGBA")
         Nm = Image.fromarray((np.vstack(nor) * 255 + 0.5).astype(np.uint8), "RGB")
         for half, sl in (("a", slice(0, N * 4)), ("b", slice(N * 4, None))):  # (two files of 4 layers: each under the payload test's 450 KiB lazy-file cap)
-            A.crop((0, sl.start, N, sl.stop or N * len(alb))).save(OUT / f"albedo_{N}_{half}.webp", quality=72, alpha_quality=40, method=6)
-            Nm.crop((0, sl.start, N, sl.stop or N * len(nor))).save(OUT / f"normal_{N}_{half}.webp", quality=75, method=6)
+            A.crop((0, sl.start, N, sl.stop or N * len(alb))).save(OUT / f"albedo_{N}_{half}.webp", quality=45, alpha_quality=15, method=6)
+            Nm.crop((0, sl.start, N, sl.stop or N * len(nor))).save(OUT / f"normal_{N}_{half}.webp", quality=30, method=6)
         print(tier, N, [(OUT / f"{k}_{N}_{h}.webp").stat().st_size for k in ("albedo", "normal") for h in "ab"])
     DATA.write_text(json.dumps(doc, ensure_ascii=False, indent=1) + "\n")
 

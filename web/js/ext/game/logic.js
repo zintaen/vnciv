@@ -367,45 +367,56 @@ export function withGame(hash, id) {
  * roof (1 = clear). Heights from heightOf, so the default-height ones block too.
  */
 export function blocker(rows, half, cell = 10) {
+  // (typed and flat: a cell list per 10 m was ~160k arrays, mostly empty, and a box object per building; the scene keeps
+  // this all its life: the phone's heap) cells: CSR (at[c]..at[c + 1] into ks); boxes and heights per building k; the
+  // rings one flat array from rs[k] to rs[k + 1]
   const n = Math.max(1, Math.ceil((2 * half + 2 * cell) / cell)), o = half + cell;
-  const grid = Array.from({ length: n * n }, () => []);
-  const B = [];
   const ci = (v) => Math.max(0, Math.min(n - 1, Math.floor((v + o) / cell)));
-  rows.forEach((row) => {
-    if (row.length < 8) return;
+  const use = rows.filter((row) => row.length >= 8), N = use.length;
+  const bb = new Float64Array(4 * N), bh = new Float64Array(N), rs = new Uint32Array(N + 1), at = new Uint32Array(n * n + 1);
+  let nr = 0;
+  use.forEach((row, k) => {
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
     for (let i = 2; i + 1 < row.length; i += 2) { x0 = Math.min(x0, row[i]); x1 = Math.max(x1, row[i]); y0 = Math.min(y0, row[i + 1]); y1 = Math.max(y1, row[i + 1]); }
-    const k = B.length;
-    B.push({ ring: row.slice(2), h: heightOf(row), x0, y0, x1, y1 });
-    for (let j = ci(y0); j <= ci(y1); j++) for (let i = ci(x0); i <= ci(x1); i++) grid[j * n + i].push(k);
+    bb[4 * k] = x0; bb[4 * k + 1] = y0; bb[4 * k + 2] = x1; bb[4 * k + 3] = y1; bh[k] = heightOf(row);
+    nr += row.length - 2; rs[k + 1] = nr;
+    for (let j = ci(y0); j <= ci(y1); j++) for (let i = ci(x0); i <= ci(x1); i++) at[j * n + i + 1]++;
   });
-  const inRing = (r, x, y) => {
+  for (let c = 0; c < n * n; c++) at[c + 1] += at[c];
+  const ks = new Uint32Array(at[n * n]), fill = at.slice(0, n * n), R = new Float64Array(nr);
+  use.forEach((row, k) => {
+    for (let i = 2; i < row.length; i++) R[rs[k] + i - 2] = row[i];
+    for (let j = ci(bb[4 * k + 1]); j <= ci(bb[4 * k + 3]); j++) for (let i = ci(bb[4 * k]); i <= ci(bb[4 * k + 2]); i++) ks[fill[j * n + i]++] = k;
+  });
+  const inRing = (k, x, y) => {
     let c = false;
-    for (let i = 0, m = r.length >> 1, j = m - 1; i < m; j = i++) {
-      const xi = r[i * 2], yi = r[i * 2 + 1], xj = r[j * 2], yj = r[j * 2 + 1];
+    const s0 = rs[k], m = (rs[k + 1] - s0) >> 1;
+    for (let i = 0, j = m - 1; i < m; j = i++) {
+      const xi = R[s0 + i * 2], yi = R[s0 + i * 2 + 1], xj = R[s0 + j * 2], yj = R[s0 + j * 2 + 1];
       if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) c = !c;
     }
     return c;
   };
-  const edgeD2 = (r, x, y) => {
+  const edgeD2 = (k, x, y) => {
     let best = Infinity;
-    for (let i = 0, m = r.length >> 1, j = m - 1; i < m; j = i++) {
-      const ax = r[j * 2], ay = r[j * 2 + 1], dx = r[i * 2] - ax, dy = r[i * 2 + 1] - ay, L = dx * dx + dy * dy || 1;
+    const s0 = rs[k], m = (rs[k + 1] - s0) >> 1;
+    for (let i = 0, j = m - 1; i < m; j = i++) {
+      const ax = R[s0 + j * 2], ay = R[s0 + j * 2 + 1], dx = R[s0 + i * 2] - ax, dy = R[s0 + i * 2 + 1] - ay, L = dx * dx + dy * dy || 1;
       const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / L)), ex = ax + dx * t - x, ey = ay + dy * t - y;
       best = Math.min(best, ex * ex + ey * ey);
     }
     return best;
   };
   let stamp = 0;
-  const seen = new Uint32Array(B.length);
+  const seen = new Uint32Array(N);
   function hit(x, y, r = 0.4) {
     stamp++;
-    for (let j = ci(y - r); j <= ci(y + r); j++) for (let i = ci(x - r); i <= ci(x + r); i++) for (const k of grid[j * n + i]) {
+    for (let j = ci(y - r); j <= ci(y + r); j++) for (let i = ci(x - r); i <= ci(x + r); i++) for (let q = at[j * n + i], qe = at[j * n + i + 1]; q < qe; q++) {
+      const k = ks[q];
       if (seen[k] === stamp) continue;
       seen[k] = stamp;
-      const b = B[k];
-      if (x + r < b.x0 || x - r > b.x1 || y + r < b.y0 || y - r > b.y1) continue;
-      if (inRing(b.ring, x, y) || edgeD2(b.ring, x, y) < r * r) return true;
+      if (x + r < bb[4 * k] || x - r > bb[4 * k + 2] || y + r < bb[4 * k + 1] || y - r > bb[4 * k + 3]) continue;
+      if (inRing(k, x, y) || edgeD2(k, x, y) < r * r) return true;
     }
     return false;
   }
@@ -413,14 +424,14 @@ export function blocker(rows, half, cell = 10) {
     const L = Math.hypot(bx - ax, by - ay), steps = Math.max(1, Math.ceil(L / stepM));
     for (let s = 1; s <= steps; s++) {
       const f = s / steps, x = ax + (bx - ax) * f, y = ay + (by - ay) * f, z = az + (bz - az) * f;
-      for (const k of grid[ci(y) * n + ci(x)]) {
-        const b = B[k];
-        if (z < b.h && x >= b.x0 && x <= b.x1 && y >= b.y0 && y <= b.y1 && inRing(b.ring, x, y)) return (s - 1) / steps;
+      for (let q = at[ci(y) * n + ci(x)], qe = at[ci(y) * n + ci(x) + 1]; q < qe; q++) {
+        const k = ks[q];
+        if (z < bh[k] && x >= bb[4 * k] && x <= bb[4 * k + 2] && y >= bb[4 * k + 1] && y <= bb[4 * k + 3] && inRing(k, x, y)) return (s - 1) / steps;
       }
     }
     return 1;
   }
-  return { hit, ray, count: B.length };
+  return { hit, ray, count: N };
 }
 /** Move from (x0, y0) toward (x1, y1) without entering a building: the whole step, else slide along x or y, else stay. */
 export function slide(x0, y0, x1, y1, hit, r = 0.4) {

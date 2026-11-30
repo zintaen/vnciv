@@ -8,7 +8,8 @@ import { hasIcon } from "../icons.js";
 import { norm } from "../app/search.js";
 import { t } from "../i18n.js";
 import { PRESETS } from "../app/api.js";
-import { natureBadge } from "../app/provenance.js";
+import { natureBadge, stale } from "../app/provenance.js";
+import { THEMES_ON_MAP, ANALYSIS } from "../app/mapitems.js";
 import { fmtYear } from "./infoPanel.js";
 
 export { glyph };
@@ -70,7 +71,7 @@ const BINS = 40;
 const HOVER_HALF = 0.08; // half-width of the hover band, in ramp units
 const QUANT = 80; // band edges snap to 1/80 of the ramp so tiny mouse moves don't re-render the map
 // "Show on the map" groups open by default; the rest start collapsed. The user's choice per group is remembered.
-const OPEN_GROUPS = new Set(["display", "transport", "geography", "living"]);
+const OPEN_GROUPS = new Set(["now", "places", "infra", "display"]); // (the four sections of app/mapitems.js TOPS)
 const GROUPS_KEY = "vnciv.mapGroups";
 const loadGroups = () => {
   try { const v = JSON.parse(localStorage.getItem(GROUPS_KEY) || "{}"); return v && typeof v === "object" ? v : {}; } catch { return {}; }
@@ -133,13 +134,33 @@ export function initLensDock(opts) {
   const isActive = (l) => (l.id ?? null) === (active?.id ?? null);
   const tglyph = (ic, size) => (ic ? (hasIcon(ic) ? icon(ic, "•", { size }) : `<span class="emoji" aria-hidden="true">${esc(ic)}</span>`) : "");
 
+  // ---- data overlays as themes (app/mapitems.js THEMES_ON_MAP): one theme at a time, lens or overlay ----------------
+  const tstate = () => new Map((layers?.list() || []).map((x) => [x.id, x]));
+  /** The overlay themes offered: their switch is registered and their data is fresh (the lenses' freshness rule). */
+  const overlays = () => { const m = tstate();
+    return THEMES_ON_MAP.filter((o) => m.has(o.toggle) && !stale(o, lensFile?.freshness, Date.now())); };
+  /** The overlay theme on now (the first whose switch is on; the detailed grid's by its colouring), else null. */
+  function overlayOn() {
+    const m = tstate();
+    return THEMES_ON_MAP.find((o) => m.get(o.toggle)?.on && (!o.h3 || m.get("h3-theme")?.value === o.h3)) || null;
+  }
+  const overlaysOff = (except = null) => { for (const id of ANALYSIS) if (id !== except && id !== "h3-theme" && tstate().get(id)?.on) layers.set(id, false); };
+  function pickOverlay(id) {
+    const o = THEMES_ON_MAP.find((x) => x.id === id);
+    if (!o || !layers) return;
+    if (active) opts.onPick(null); // (the province colouring goes: one theme at a time)
+    overlaysOff(o.toggle);
+    if (o.h3) layers.set("h3-theme", o.h3);
+    layers.set(o.toggle, true);
+  }
+
   // The dock shows one button naming the current lens: "🗺 Map: Terrain ▾" (and how many layers are on).
   function renderQuick() {
     quick.innerHTML = "";
     quick.hidden = true;
-    const cur = active || TERRAIN;
+    const cur = active || overlayOn() || TERRAIN;
     const n = layers?.count().on || 0;
-    moreBtn.classList.toggle("active", !!active);
+    moreBtn.classList.toggle("active", cur !== TERRAIN);
     moreBtn.innerHTML = `${icon("map", "🗺", { size: 15 })}<span class="bp-k">${esc(t("Map"))}:</span> <span class="bp-v">${esc(t(cur.name))}</span>`
       + (n ? `<b class="ml-count">${n}</b><span class="sr-only"> ${esc(t("layers on."))}</span>` : "")
       + `<span class="sr-only"> ${esc(t("Choose a theme and layers"))}</span><span class="caret" aria-hidden="true">▾</span>`;
@@ -170,7 +191,7 @@ export function initLensDock(opts) {
     const focusKey = picker.contains(ae) && !ae.classList.contains("bp-filter")
       ? (ds.id != null ? `[data-id="${CSS.escape(ds.id)}"]`
         : ds.value != null ? `[data-toggle="${CSS.escape(ds.toggle || "")}"][data-value="${CSS.escape(ds.value)}"]` // (a radio setting's option)
-          : ["toggle", "preset", "group"].filter((k) => ds[k] != null).map((k) => `[data-${k}="${CSS.escape(ds[k])}"]`)[0] || null) : null;
+          : ["toggle", "preset", "group", "overlay"].filter((k) => ds[k] != null).map((k) => `[data-${k}="${CSS.escape(ds[k])}"]`)[0] || null) : null;
     const groups = [...(lensFile?.groups || [])];
     const known = new Set(groups.map((g) => g.id));
     if (lenses.some((l) => !known.has(l.group))) groups.push({ id: "__other", name: "Other" });
@@ -179,13 +200,21 @@ export function initLensDock(opts) {
         <span class="lp-ic">${glyph(l, 20)}</span><span class="lp-nm">${esc(t(l.name))}</span>
         ${l.ramp ? `<i class="lp-ramp" style="background:linear-gradient(90deg, ${rampStops(l)})"></i>` : `<i class="lp-ramp terrain"></i>`}
       </button>`;
-    const sec = (g, items) => {
+    // a data overlay shown as a theme (app/mapitems.js THEMES_ON_MAP): its own resolution, its switch drives it
+    const otile = (o) => { const on = overlayOn() === o;
+      return `<button type="button" class="lp-tile ${on ? "active" : ""}" data-overlay="${esc(o.id)}" aria-pressed="${on}" title="${esc(`${t(o.name)}: ${t(o.res)}`)}">
+        <span class="lp-ic"><span class="emoji" aria-hidden="true">${esc(o.emoji)}</span></span><span class="lp-nm">${esc(t(o.name))}</span><i class="lp-ramp lp-ov"></i></button>`; };
+    const sec = (g, items, ovs = []) => {
       const shown = items.filter((l) => matches(t(l.name), l.name, l.description && t(l.description), t(g.name)));
-      return !shown.length ? "" : `<section class="lp-group"><h4>${icon(g.icon || `g-${g.id}`, "", { size: 14 })}${esc(t(g.name))}</h4>
-        <div class="lp-tiles">${shown.map(tile).join("")}</div></section>`;
+      const shownO = ovs.filter((o) => matches(t(o.name), o.name, t(o.res), t(g.name)));
+      return !shown.length && !shownO.length ? "" : `<section class="lp-group"><h4>${icon(g.icon || `g-${g.id}`, "", { size: 14 })}${esc(t(g.name))}</h4>
+        <div class="lp-tiles">${shown.map(tile).join("")}${shownO.map(otile).join("")}</div></section>`;
     };
+    const ovs = overlays();
+    if (ovs.some((o) => !known.has(o.group)) && !groups.some((g) => g.id === "__other")) groups.push({ id: "__other", name: "Other" });
     const lensHtml = sec({ id: "base", name: "Base map", icon: "terrain" }, [TERRAIN])
-      + groups.map((g) => sec(g, lenses.filter((l) => (g.id === "__other" ? !known.has(l.group) : l.group === g.id)))).join("");
+      + groups.map((g) => sec(g, lenses.filter((l) => (g.id === "__other" ? !known.has(l.group) : l.group === g.id)),
+        ovs.filter((o) => (g.id === "__other" ? !known.has(o.group) : o.group === g.id)))).join("");
     // A setting with options (app.ui.addMapToggle options: the palette) is a radio row, not a switch.
     const radio = (x) => `<div class="ml-radio" role="radiogroup" aria-label="${esc(x.label)}"${x.title ? ` title="${esc(x.title)}"` : ""}>
         <span class="ml-radio-h"><span class="ml-ic">${tglyph(x.icon, 16)}</span><span class="ml-lbl">${esc(x.label)}</span></span>
@@ -200,16 +229,12 @@ export function initLensDock(opts) {
         ${x.title ? `title="${esc(x.title)}"` : ""}><span class="ml-ic">${tglyph(x.icon, 16)}</span><span class="ml-lbl">${esc(x.label)}${nat(x)}</span>
         <span class="ml-switch" aria-hidden="true"></span></button>`;
     // A group with a label has a header button that opens and closes it ("3 on" and a chevron); ungrouped rows show as is.
-    let top = null; // the tier heading (Happening now / Places / Other) goes before its first visible group
     const layerHtml = (layers?.sections() || []).map((g) => {
-      const items = g.items.filter((x) => matches(x.label, x.title, g.label, g.topLabel));
+      const items = g.items.filter((x) => matches(x.label, x.title, g.label));
       if (!items.length) return "";
-      const h = g.top && g.top !== top ? `<h4 class="ml-top" data-top="${esc(g.top)}">${esc(g.topLabel)}</h4>` : "";
-      top = g.top;
-      if (!g.label) return `${h}<div class="ml-group" role="group"${g.top === "now" ? ` aria-label="${esc(g.topLabel)}"` : ""}>${items.map(row).join("")}</div>`;
       const open = isOpen(g.id), gid = `ml-g-${String(g.id).replace(/[^\w-]/g, "_")}`;
       const n = g.items.filter((x) => x.on).length;
-      return `${h}<div class="ml-group" role="group" aria-label="${esc(g.label)}">
+      return `<div class="ml-group" role="group" aria-label="${esc(g.label)}">
         <button type="button" class="ml-sec" data-group="${esc(g.id)}" aria-expanded="${open}" aria-controls="${gid}">
           <span class="ml-sec-l">${esc(g.label)}</span><span class="ml-n">${esc(t("{n} on", { n }))}</span><span class="ml-chev" aria-hidden="true"></span></button>
         <div class="ml-items" id="${gid}"${open ? "" : " hidden"}>${items.map(row).join("")}</div></div>`;
@@ -253,6 +278,8 @@ export function initLensDock(opts) {
     // an action row opens its own card (the season calendar…): that one goes above the panel (css body.lp-front)
     if (r?.classList.contains("ml-act")) document.body.classList.remove("lp-front");
     if (r) return void layers?.flip(r.dataset.toggle); // (onList re-renders the rows and keeps focus on this one)
+    const ot = e.target.closest("button[data-overlay]");
+    if (ot) { pickOverlay(ot.dataset.overlay); return closePicker(); }
     const b = e.target.closest("button[data-id]");
     if (!b) return;
     pick(b.dataset.id, true);
@@ -389,6 +416,18 @@ export function initLensDock(opts) {
     return bits.length ? `<div class="lg-year">${esc(bits.join(" · "))}</div>` : "";
   }
 
+  // A data overlay's legend: its name, resolution and data year, what it shows and its source (the overlay draws its
+  // own colours; communes and the detailed grid add their scale below).
+  function overlayLegend(o) {
+    const m = tstate().get(o.toggle) || {};
+    const desc = (layers?.items?.() || []).find((x) => x.members?.includes(o.toggle))?.title || "";
+    const bits = [t("Resolution: {res}", { res: t(o.res) }), o.year ? t("Data: {year}", { year: o.year }) : o.timeless && t(o.timeless)].filter(Boolean);
+    return `<div class="lg-head"><span class="lg-ic"><span class="emoji" aria-hidden="true">${esc(o.emoji)}</span></span><span class="title">${esc(t(o.name))}</span>${natureBadge(o.nature, m.natureNote)}
+        <button class="icon-btn lg-close" aria-label="${esc(t("Turn this theme off"))}" title="${esc(t("Back to terrain"))}">${icon("close", "✕", { size: 11 })}</button></div>
+      <div class="lg-year">${esc(bits.join(" · "))}</div>${desc ? `<div class="desc">${esc(desc)}</div>` : ""}
+      <div class="lg-meta"><span class="src">${sourceLine(o)}</span></div>`;
+  }
+
   function renderCategoricalLegend(l) {
     const counts = catCounts(l);
     const sw = l.categories.map((c, k) => `<button type="button" class="lg-cat" data-k="${k}" aria-pressed="false"
@@ -439,8 +478,10 @@ export function initLensDock(opts) {
   let legendExpanded = false;
   function renderLegend() {
     if (!active) {
-      legend.hidden = true;
-      legend.innerHTML = "";
+      const o = overlayOn();
+      legend.hidden = !o;
+      legend.innerHTML = o ? overlayLegend(o) : "";
+      if (o) legend.querySelector(".lg-close").onclick = () => layers?.set(o.toggle, false);
       return;
     }
     const l = active;
@@ -608,6 +649,7 @@ export function initLensDock(opts) {
     // Called by main whenever the lens changes (band is reset by main at the same time).
     render(lens, b = null) {
       active = lens;
+      if (lens && layers) overlaysOff(); // one theme at a time
       band = b;
       renderQuick();
       if (!picker.hidden) renderBody();
@@ -625,10 +667,13 @@ export function initLensDock(opts) {
     },
     openPicker,
     closePicker,
+    pickOverlay,
+    /** The data overlays offered as themes (fresh, registered). */
+    overlays: () => overlays(),
     /** The layer switches (app/api.js createMapToggles) shown under "Show on the map". */
     setLayers(l) {
       layers = l;
-      l.onList(() => { renderQuick(); if (!picker.hidden) renderBody(); });
+      l.onList(() => { renderQuick(); if (!picker.hidden) renderBody(); if (!active) renderLegend(); });
       renderQuick();
     },
     clearBand() { setBand(null); },

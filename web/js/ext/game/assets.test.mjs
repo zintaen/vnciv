@@ -92,10 +92,11 @@ for (const [name, m] of Object.entries(kit.assets)) {
   const codes = new Set(tint.array);
   for (const c of codes) assert.ok(c === 0 || c === 1 || c === 2, `${name} tint ${c}`);
   assert.deepEqual([...codes].filter((c) => c).sort(), m.tint, `${name} tint codes`);
-  for (const v of col.array) assert.ok(v >= 0 && v <= 1);
+  assert.ok(col.normalized && col.array instanceof Uint8Array && g.attributes.normal.normalized && g.attributes.normal.array instanceof Int8Array, `${name} 8-bit normals and colours`); // (the GLB's own precision)
+  for (let i = 0; i < col.count; i += 7) { const v = col.getComponent(i, 0); assert.ok(v >= 0 && v <= 1); }
   const rm = g.attributes.rm; // optional PBR inputs (culture3d): 2 per vertex, 0..1, and only on assets that have them
   assert.equal(!!rm, !!m.pbr, `${name} rm vs kit.json pbr`);
-  if (rm) { assert.equal(rm.itemSize, 2); assert.equal(rm.count, m.verts); for (const v of rm.array) assert.ok(v >= 0 && v <= 1, `${name} rm`); }
+  if (rm) { assert.equal(rm.itemSize, 2); assert.equal(rm.count, m.verts); for (let i = 0; i < rm.count; i++) { const v = rm.getComponent(i, 1); assert.ok(v >= 0 && v <= 1, `${name} rm`); } }
   for (const v of pos.array) assert.ok(Number.isFinite(v));
   if (m.pbr) assert.ok(m.tris <= triBudget(name), `${name} ${m.tris} tris > ${triBudget(name)}`); // culture3d budgets (DATA_CONTRACTS)
 }

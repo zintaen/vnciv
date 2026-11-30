@@ -1,8 +1,8 @@
 // node web/js/ext/nature/nature.test.mjs: the "nature now" rules (plan.js) and the nature_*.json invariants.
 import assert from "node:assert/strict";
 import { readFileSync, existsSync } from "node:fs";
-import { clock, ramp, fireAgeH, fireStyle, fireCells, FIRE_AGES, lightLevel, nightWeight, lightChange, pmBand, pmAt, haze,
-  worstMonths, quakeR, quakeColor, reefDot, LAYERS } from "./plan.js";
+import { clock, ramp, fireAgeH, fireStyle, fireCells, FIRE_AGES, lightLevel, nightWeight, pmBand, pmAt, haze,
+  worstMonths, reefDot, LAYERS } from "./plan.js";
 
 const HEX = /^#[0-9a-f]{6}$/;
 // --- plan.js ---------------------------------------------------------------------------------------------------------
@@ -24,7 +24,6 @@ assert.equal(lightLevel(0.3, 100), 0);
 assert.equal(lightLevel(100, 100), 1);
 assert.ok(lightLevel(10, 100) > 0 && lightLevel(10, 100) < 1);
 assert.deepEqual([12, 18, 22, 3, 6].map(nightWeight), [0, 0.5, 1, 1, 0.5]);
-assert.deepEqual([[0, 5], [4, 10], [10, 4], [5, 6], [null, 3]].map(([a, b]) => lightChange(a, b)), ["new", "brighter", "dimmer", "same", null]);
 assert.equal(pmBand(8)[2], "Good");
 assert.equal(pmBand(40)[2], "Unhealthy for sensitive groups");
 assert.equal(pmBand(null), null);
@@ -32,10 +31,9 @@ assert.equal(pmAt([105, 21, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], 3), 3);
 assert.equal(pmAt([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], 12, false), 12);
 assert.ok(haze(5) === 0 && haze(55.4) === 1 && haze(20) > 0 && haze(20) < 1);
 assert.deepEqual(worstMonths([1, 5, null, 3, 0, 0, 0, 0, 0, 0, 0, 0]).slice(0, 3), [2, 4, 1]);
-assert.ok(quakeR(4.5) === 3 && quakeR(6.8) > quakeR(5.5));
-assert.match(quakeColor(5), HEX);
 assert.equal(reefDot([109, 12, 0.2, 0.05]).kind, "coral");
 assert.equal(reefDot([109, 12, 0, 1]).kind, "seagrass");
+assert.ok(!LAYERS.some((L) => L.id === "nature-quakes"), "the earthquakes since 1900 are gone (the 30-day layer stays)");
 for (const L of LAYERS) assert.ok(L.id && L.file && L.default === false && L.country && L.time, L.id);
 
 // --- data files --------------------------------------------------------------------------------------------------------
@@ -50,7 +48,7 @@ for (const r of fires.fires) {
 }
 const lights = load("nature_lights.json");
 assert.equal(lights.v2024.length, world.owner.length);
-assert.equal(lights.v2014.length, world.owner.length);
+assert.ok(!("v2014" in lights) && lights.years.join() === "2024", "the latest year only (present-first)");
 lights.v2024.forEach((v, i) => assert.ok(v === null ? true : world.owner[i] >= 0 && v >= 0, i));
 assert.ok(lights.rules.values && lights.rules.caveat);
 const air = load("nature_air.json");
@@ -58,11 +56,6 @@ assert.equal(air.national.length, 12);
 assert.equal(Object.keys(air.provinces).length, world.states.length);
 for (const c of air.cells) assert.equal(c.length, 14);
 assert.ok(air.national.every((v) => v > 0 && v < 200));
-const q = load("nature_quakes.json");
-for (const e of q.events) assert.ok(e[4] >= 4.5 && /^\d{4}-\d\d-\d\d$/.test(e[0]) && e[7], e);
-assert.ok(q.events.some((e) => e[8]), "some epicentres inside Vietnam");
-assert.ok(!JSON.stringify(q).includes("South China Sea") && q.fields[9] === "place_vi");
-for (const e of q.events) assert.equal(e[9] != null, e[6].includes("East Sea (Biển Đông)"), e);
 if (existsSync(new URL("../../../data/nature_reefs.json", import.meta.url))) {
   const reefs = load("nature_reefs.json");
   for (const c of reefs.cells) assert.ok(c.length === 4 && c[2] + c[3] > 0, c);

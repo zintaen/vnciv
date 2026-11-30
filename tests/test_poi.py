@@ -63,16 +63,13 @@ class TestPoi(unittest.TestCase):
         for sid in set(self.poi["sources"]) | set(self.relics["sources"]):
             self.assertIn(sid, sources.BY_ID)
 
-    def test_lens(self):
-        L = load("lenses")
-        lens = next((l for l in L["lenses"] if l["id"] == "osm_schools"), None)
-        if lens is None:
-            self.skipTest("lenses.json rebuilt without ext_poi")
-        self.assertEqual(len(lens["values"]), len(self.world["owner"]))
-        self.assertIn(lens["group"], {g["id"] for g in L["groups"]})
-        self.assertEqual(len(lens["ramp"]), 6)
-        for v, o in zip(lens["values"], self.world["owner"]):
-            self.assertEqual(v is None, o < 0)
+    def test_schools_are_coverage_not_a_theme(self):
+        """OpenStreetMap's schools measure mapping, not reality: no lens; per-province counts in indicators.json."""
+        self.assertNotIn("osm_schools", {l["id"] for l in load("lenses")["lenses"]})
+        cov = load("indicators")["coverage"]["osm_schools"]
+        self.assertEqual(set(cov["values"]), set(self.relics["states"]))
+        self.assertTrue(all(isinstance(v, int) and v >= 0 for v in cov["values"].values()))
+        self.assertLessEqual(sum(cov["values"].values()), cov["total"])
 
 
 if __name__ == "__main__":

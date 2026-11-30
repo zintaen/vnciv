@@ -28,7 +28,7 @@ function drawSites(ctx, vp, o, list, paint, hidden) {
     if (o.claim && !o.claim(it.x - r, it.y - 1.4 * r, it.x + r, it.y + r)) { hidden.add(it); continue; } // (the glyph stands a little above its point)
     hidden.delete(it);
     if (it.dim) ctx.globalAlpha = 0.5;
-    // (how this icon's size follows the zoom, for the live redraw through a gesture: render/art/sprites.js SYM)
+    // (its size law through a gesture: sprites.js SYM)
     const s0 = siteSize(it, o.Rpx);
     SYM.law = (rpx) => siteSize(it, rpx) / s0;
     paint(it, size);

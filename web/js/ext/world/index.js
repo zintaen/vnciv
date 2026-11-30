@@ -12,6 +12,7 @@ import { createPlaces } from "../../core/places.js";
 import { lonLatToMap, EARTH_KM } from "../../core/util.js";
 import { baseField, blitField, drawGrain } from "../../render/art/base.js";
 import { shoreRegions } from "../../render/art/water.js";
+import { symbolPxPerM, carrierFit, trueScale } from "../../core/scale.js";
 
 const MIN_RPX = 110; // hex radius css px (≈ 45 m per css px)
 const M_PER_UNIT = 200; // world.json: 1 map unit = 0.2 km
@@ -308,7 +309,7 @@ export async function install(app) {
         const [L, W] = SIZE[a.group] || SIZE.car, c = Math.cos(a.h), sn = Math.sin(a.h);
         let dx = A[0] * c + A[1] * sn, dy = A[2] * c + A[3] * sn; // heading on the map (y down)
         const d = Math.hypot(dx, dy); dx /= d; dy /= d;
-        const hl = Math.max(L * k, 2.2 / s) / 2, hw = Math.max(W * k, 1.1 / s) / 2, nx = -dy, ny = dx;
+        const pm = carrierFit(1.6 * symbolPxPerM(rpx), W, 3.5 * trueScale(rpx)) / s, hl = (L * pm) / 2, hw = (W * pm) / 2, nx = -dy, ny = dx;
         ctx.globalAlpha = sa * boot * edgeFade(sc, x, y);
         ctx.fillStyle = PAINT[a.group]?.[a.id % PAINT[a.group].length] || "#555";
         ctx.beginPath();

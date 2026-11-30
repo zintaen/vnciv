@@ -8,7 +8,9 @@ import { getAsset, packOf, loadPack, kitPatch, dress } from "./assets.js";
 import { masked } from "./detail/mask.js";
 import * as CL from "./countrylife.js";
 import { visualOf } from "../../core/entities.js";
+import { free } from "../../core/util.js";
 
+function gone() { free(this.array); this.array = null; } // (an array once uploaded: core/util.js free)
 const tM = new Matrix4(), tQ = new Quaternion(), tS = new Vector3(), tP = new Vector3(), UP = new Vector3(0, 1, 0);
 
 /** o: {root (the layer's group), phone, elevAt (mx, my) → m, env (countrylife.loadEnv), nowMs (), frame () → {x, y}, base () → m, M (m per
@@ -54,6 +56,8 @@ export function createLifeDraw(o) {
           if (it.cat === "road") movers.push({ im, i, it, v: 6 + 8 * ((i * 0.618) % 1) });
         });
         im.computeBoundingSphere(); g.add(im);
+        im.geometry.attributes.paintA.onUpload(gone); im.geometry.attributes.paintB.onUpload(gone); // (painted once: on the GPU only)
+        if (!list.some((it) => it.cat === "road")) im.instanceMatrix.onUpload(gone); // (the traffic's move each frame)
       }
       o.stats.life += plan.items.length;
     }

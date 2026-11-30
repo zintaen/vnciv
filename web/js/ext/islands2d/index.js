@@ -31,7 +31,7 @@ export function install(app) {
       });
       groups = smallGroups();
       isl = isl.filter((it) => it.cell < 0 || w.water[it.cell] || groups.of.has(it.cell));
-      const m = new Uint8Array(grid.size); // the groups' hexes and their neighbours: land there is the real outlines
+      const m = new Uint8Array(grid.size);
       for (const c of groups.of.keys()) { m[c] = 1; for (let d = 0; d < 6; d++) { const j = grid.neighbour(c, d); if (j >= 0) m[j] = 1; } }
       w.isletCells = m;
       app.requestDraw?.();
@@ -78,7 +78,7 @@ export function install(app) {
     return false;
   };
   app.islands2d = { covers, get count() { return isl?.length ?? 0; } };
-  // the land mask over these groups (render/art/water.js landAt): inside a real outline, else sea; null off the groups
+  // the land mask over these groups (water.js landAt)
   const inside = (it, x, y) => {
     const b = it.box, xs = it.xs, ys = it.ys;
     if (x < b[0] || x > b[2] || y < b[1] || y > b[3]) return false;
@@ -88,7 +88,7 @@ export function install(app) {
     }
     return c;
   };
-  let byCell = null; // cell → islets whose middle is in it
+  let byCell = null;
   w.isletAt = (x, y) => {
     if (!byCell) { byCell = new Map(); for (const it of isl) (byCell.get(it.cell) || byCell.set(it.cell, []).get(it.cell)).push(it); }
     const c = grid.cellAt(x, y);

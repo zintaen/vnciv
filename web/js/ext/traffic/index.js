@@ -194,7 +194,6 @@ export function install(app) {
     let nT = 0, drawn = 0;
     ctx.imageSmoothingEnabled = true;
     for (let i = 0; i < sp.length; i++) {
-      if (f.lowPower && (i & 1)) continue; // over budget on this device: half the sprites
       const o = sp[i];
       if (o.kind === "plane") {
         // the second plane of a route fades in from Rpx 10, the third and fourth from 18, the routes flown by fewer

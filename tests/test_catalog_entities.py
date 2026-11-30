@@ -3,7 +3,7 @@ import json
 import unittest
 from pathlib import Path
 
-from pipeline.build.catalog_entities import validate, classify, OUT, SCHEMA
+from pipeline.build.catalog_entities import validate, classify, symbol_px_by_zoom, OUT, SCHEMA
 
 WEB = Path(__file__).resolve().parents[1] / "web"
 
@@ -45,6 +45,11 @@ class Catalog(unittest.TestCase):
         for n, a in self.kit["assets"].items():
             if a.get("life"):
                 self.assertIn(n, self.index["models"], n)
+
+    def test_size_law_from_formula(self):  # scale.symbol_px_by_zoom is the formula's output (2D curve + A1 descent)
+        self.assertEqual(self.index["scale"]["symbol_px_by_zoom"], symbol_px_by_zoom())
+        r, p = self.index["scale"]["symbol_px_by_zoom"][-1]
+        self.assertLess(abs(p / (r / 5000) - 1), 0.05)  # (the A1 end is at true scale)
 
     def test_taxonomy(self):
         self.assertEqual(classify("veh_underbone"), ("vehicle", "motorbike", "underbone"))

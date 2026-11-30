@@ -1,10 +1,6 @@
-// Street life at close zoom (illustrative, not traffic data): road vehicles on the expressways and national roads
-// (infrastructure.json, the road layer's own curves: geom.js chainRoads), keeping right, only where the road is drawn
-// (geom.js roadDrawn) and on its ground (improvements.js roadGround); boats on the bigger rivers. The kinds come from the
-// entity catalog (core/entities query: region, setting, seaport, hour, day, weather; on an expressway only lane
-// "highway" kinds, core/rules.js onLane), class shares from the sourced mix (calibrate.js); platoons with gaps,
-// busier at rush hours, quieter at night and over Tết (flows/model.js roadLevel). Drawn by the 2.5D layer
-// (atlas.js drawArchetype), 30 fps cap, at most MAX, fading in by zoom and by each platoon's stable rank (no popping).
+// Street life at close zoom (illustrative): road vehicles of the entity catalog (core/entities query; class shares:
+// calibrate.js) on the drawn expressways and national roads (geom.js roadDrawn, improvements.js roadGround), in
+// platoons, by the hour (flows/model.js roadLevel); boats on the bigger rivers. Drawn by the 2.5D layer (atlas.js).
 import { t, lang } from "../../i18n.js";
 import { chainRoads, polyline, P, hash2, moverAt, mouthPx, riverFrac, ramp, roadDrawn } from "./geom.js";
 import { vnHour, roadLevel } from "../flows/model.js";
@@ -14,7 +10,8 @@ import { MOTO_M as MOTO_LEN } from "../twofive/kinds.js";
 import { spriteQueue } from "./atlas.js";
 import { freshDoc, weatherAt as wxAt, freshWeather, vnParts } from "../../core/clock.js";
 import { mapToLonLat } from "../../core/util.js";
-import { roadWidths, roadGround } from "../../render/art/improvements.js";
+import { roadWidths, roadGround, roadLanes } from "../../render/art/improvements.js";
+import { symbolPxPerM } from "../../core/scale.js";
 
 const MAX = 600; // sprites drawn at most per frame
 const BIKE_RPX = 20, BOAT_RPX = 24; // hex radius (css px) from which they show; density rises up to FULL_RPX
@@ -37,7 +34,7 @@ export function install(app) {
   // per drawn sprite: position, heading, archetype (or a boat index), variant, alpha, length and width (motorbike units)
   const sx = new Float32Array(MAX), sy = new Float32Array(MAX), hx = new Float32Array(MAX), hy = new Float32Array(MAX);
   const arch = new Array(MAX).fill(null), boat = new Int8Array(MAX), col = new Uint8Array(MAX), al = new Float32Array(MAX);
-  const ln = new Float32Array(MAX), wd = new Float32Array(MAX);
+  const ln = new Float32Array(MAX), wd = new Float32Array(MAX), cw = new Float32Array(MAX);
   let n = 0, hitR = 0, capK = 1, lightBl = 0, lightOl = 0; // capK: the density scale that keeps the view under MAX
 
   // Road movers in platoons: along each chain's loop (up and back, 2 × its length) platoons of 1–5 at a few vehicle
@@ -141,7 +138,7 @@ export function install(app) {
 
   // One set of movers into the sprite arrays; returns false when MAX is reached. side: keep right by this much (world);
   // boats: a third of the river's drawn half-width there, s the scale. zf: the zoom fade.
-  function place(m, v, pad, density, speed, side, tm, isBoat, s, Rpx, zf) {
+  function place(m, v, pad, density, speed, side, tm, isBoat, s, Rpx, zf, lane = 0) {
     const L = m.lines;
     for (let i = 0; i < L.length; i++) {
       const pl = L[i];
@@ -152,14 +149,16 @@ export function install(app) {
         const a = isBoat ? null : pickFrom(q, m.kr[k]);
         if (!isBoat && !a) continue;
         moverAt(pl, m.phase[k], m.speed[k] * speed, tm, isBoat ? 0 : side, R); // (keeps right: map y points down)
+        let car = lane;
         if (isBoat) { // a third of the half-width drawn there
           const fr = pl.fr[P.i] + ((pl.fr[P.i + 1] ?? pl.fr[P.i]) - pl.fr[P.i]) * P.f, sd = 0.33 * Math.max(0.35 / s, (wm * fr) / 2); // (the river's width between its vertices: no sideways hop at each one)
           P.x -= P.dy * sd; P.y += P.dx * sd;
+          car = wm * fr * s;
         }
         const x = P.x, y = P.y;
         if (x < v.x0 - pad || x > v.x1 + pad || y < v.y0 - pad || y > v.y1 + pad) continue;
         if (!isBoat && (!ground(x, y) || !ground(x + P.dy * side, y - P.dx * side))) continue; // (its lane and the road's middle on the road's ground: improvements.js roadGround)
-        sx[n] = x; sy[n] = y; hx[n] = P.dx; hy[n] = P.dy; col[n] = m.col[k];
+        sx[n] = x; sy[n] = y; hx[n] = P.dx; hy[n] = P.dy; col[n] = m.col[k]; cw[n] = car;
         if (isBoat) { boat[n] = Math.floor(m.kr[k] * BOAT_SPRITE.length); arch[n] = null; ln[n] = BOAT_LEN[boat[n]]; wd[n] = 0.3; }
         else { boat[n] = -1; arch[n] = a; const d = dims(a); ln[n] = d[0]; wd[n] = d[1]; }
         al[n] = zf * Math.min(1, (density - m.rank[k]) / 0.06);
@@ -188,21 +187,21 @@ export function install(app) {
     for (const m of model.roads) { // (only where the road layer draws that class: roadDrawn)
       if (full || !roadDrawn(roadsOn, m.cls, Rpx)) continue;
       const hw = (m.cls ? major : inter) / 2 / s;
-      full = !place(m, v, pad, density, BIKE_SPEED * R * (m.cls ? 1 : EXP_SPEED), hw * 0.5, tm, false, s, Rpx, ramp(Rpx, BIKE_RPX, BIKE_RPX + 12));
+      full = !place(m, v, pad, density, BIKE_SPEED * R * (m.cls ? 1 : EXP_SPEED), hw * 0.5, tm, false, s, Rpx, ramp(Rpx, BIKE_RPX, BIKE_RPX + 12), (2 * hw * s) / roadLanes(m.cls));
     }
     if (Rpx >= BOAT_RPX && n < MAX) full = !place(model.boats, v, pad, density, BOAT_SPEED * R, 0, tm, true, s, Rpx, ramp(Rpx, BOAT_RPX, BOAT_RPX + 12)) || full;
     capK = full ? capK * 0.85 : n < MAX * 0.8 ? Math.min(1, capK * 1.03) : capK;
     if (!n) return;
     seen = true;
     // sizes in css px → world: a motorbike's length, a boat's length
-    const bl = Math.min(9, Math.max(3.4, Rpx * 0.1)) / s, ol = Math.min(13, Math.max(5.5, Rpx * 0.16)) / s;
+    const bl = (symbolPxPerM(Rpx) * MOTO_LEN) / s, ol = Math.min(13, Math.max(5.5, Rpx * 0.16)) / s;
     hitR = Math.max(bl, ol); lightBl = bl; lightOl = ol;
     const PR = f.PRIORITY?.moving ?? 0;
     for (let k = 0; k < n; k++) {
       const isB = boat[k] >= 0, u = isB ? ol : bl;
       // (the map's shared declutter: a vehicle or boat passing under an icon or a label is left out while it does)
       if (f.claim) { const h = u * 0.5; if (!f.claim(sx[k] - h, sy[k] - h, sx[k] + h, sy[k] + h, PR)) continue; }
-      Q.push(isB ? BOAT_SPRITE[boat[k]] : arch[k], col[k], hx[k], hy[k], tm + col[k] * 0.13, sx[k], sy[k], isB ? ol * ln[k] : bl, Math.round(al[k] * 16) / 16);
+      Q.push(isB ? BOAT_SPRITE[boat[k]] : arch[k], col[k], hx[k], hy[k], tm + col[k] * 0.13, sx[k], sy[k], isB ? ol * ln[k] : bl, Math.round(al[k] * 16) / 16, cw[k]);
     }
     Q.flush(ctx);
   }

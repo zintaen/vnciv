@@ -11,12 +11,14 @@
 // WebGL 2, a software renderer or one too slow for it (and with ?twofive=0), the figures are drawn from sprites baked
 // from the same models (tools/twofive_bake.py), else their old stickers.
 import { sunState, elevationAt, nightness, mapToLonLat } from "../daynight/sun.js";
-import { azimuthAt, unitsPerM, symbolScale, localOf } from "./proj.js";
+import { azimuthAt, unitsPerM, localOf } from "./proj.js";
 import { VEH, VI, agentPaint } from "../street/mix.js";
 import { modelFor, metresPerUnit, yawOf, BOOST, cueOf } from "./models.js";
-import { setModelDraw } from "./hook.js";
+import { setModelDraw, CARRIER } from "./hook.js";
+import { symbolPxPerM, carrierFit, trueScale, FIGURE_MAX_PX } from "../../core/scale.js";
 
 const SIM_LEN = VEH.map((k) => ({ bike: 1.9, car: 4.5, big: 11 })[k.cls] * (k.cls === "big" ? k.len / 3.4 : 1)); // m
+const SIM_WID = VEH.map((k) => ({ bike: 0.75, car: 1.8, big: 2.5 })[k.cls]), LANE_M = 3.5; // m: a vehicle's width, a lane's
 const SLOW_MS = 8, SLOW_N = 40, IDLE_FREE_MS = 30000;
 const TAU = 2 * Math.PI;
 
@@ -78,22 +80,62 @@ export function start(app) {
   }
   /** One baked cell drawn with its model origin at (x, y) of ctx's current space, u ctx units per sprite px. */
   const MAX_UP = 1.8; // css px per baked cell px
-  const stamp = (ctx, c, x, y, u) => ctx.drawImage(atlas.img, c[0], c[1], c[2], c[3], x - c[4] * u, y - c[5] * u, c[2] * u, c[3] * u);
-  /** The baked cell of an asset for a heading (dx, dy map space) and a body paint, or null. */
-  function cellOf(asset, dx, dy, paint) {
+  // (while the camera moves, nearest-pixel: a weak phone's software canvas spends most of a pinch frame filtering the
+  // law-sized figures; filtered again once it settles)
+  const stamp = (ctx, c, x, y, u, img = atlas.img) => {
+    if (frame.moving) ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(img, c[0], c[1], c[2], c[3], x - c[4] * u, y - c[5] * u, c[2] * u, c[3] * u);
+    ctx.imageSmoothingEnabled = true;
+  };
+  // the figures' finer sheets (sprites.json mips: pages sprites-<ppm>-<page>.webp), each page loaded the first time a
+  // figure on it is drawn big enough to need it (a figure is drawn from the coarsest sheet with ≥ 1 cell px per 1.5 css px)
+  const mipImg = new Map();
+  function pageOf(file) {
+    let o = mipImg.get(file);
+    if (o === undefined) {
+      mipImg.set(file, (o = null));
+      const img = new Image();
+      img.decoding = "async";
+      img.src = new URL(`assets/twofive/${file}`, document.baseURI).href;
+      img.decode().then(() => {
+        const c = document.createElement("canvas"); c.width = img.naturalWidth; c.height = img.naturalHeight; c.dataset.composite = "1";
+        c.getContext("2d")?.drawImage(img, 0, 0); mipImg.set(file, c); app.requestDraw?.();
+      }, () => {});
+    }
+    return o;
+  }
+  /** The baked cell of an asset for a heading (dx, dy map space) and a body paint, or null; pxm: the css px per metre it
+   *  is drawn at (a finer sheet when one covers it). → {c, ppm, img} */
+  function cellOf(asset, dx, dy, paint, pxm = 0) {
     const e = atlas?.index.models?.[asset];
     if (!e) return null;
     const H = e.headings, h = !dx && !dy ? Math.round(H * 0.75) % H : ((Math.round((Math.atan2(-dy, dx) / TAU) * H) % H) + H) % H; // (k × 360°/H from east, counter-clockwise; still = facing the viewer)
-    const pi = paint ? Math.max(0, e.paints.indexOf(paint)) : 0;
-    return { c: e.cells[(pi % e.paints.length) * H + h], ppm: e.pxPerM };
+    const pi = paint ? Math.max(0, e.paints.indexOf(paint)) : 0, i = (pi % e.paints.length) * H + h;
+    let best = null;
+    if (pxm / 1.5 > e.pxPerM) for (const m of atlas.index.mips || []) {
+      const c = m.cells[asset]?.[i];
+      if (!c || m.pxPerM < e.pxPerM) continue;
+      const img = pageOf(m.files[c[6] ?? 0]);
+      if (img) best = { c, ppm: m.pxPerM, img };
+      if (m.pxPerM >= pxm / 1.5) break; // (it covers the size: done; while it loads, the finest loaded meanwhile)
+    }
+    if (best) return best;
+    return { c: e.cells[i], ppm: e.pxPerM, img: atlas.img };
   }
 
   // --- the frame: opened before every layer draws, rendered after they all queued ------------------------------------
-  const frame = { on: false, cam: null, dpr: 1, w: 0, h: 0, night: 0 };
+  const frame = { on: false, moving: false, cam: null, dpr: 1, w: 0, h: 0, night: 0 };
   const lvCache = new Map();
   const levelOf = (asset) => { let l = lvCache.get(asset); if (l === undefined) lvCache.set(asset, (l = L.coarsest(asset))); return l; };
   /** The sticker seam (hook.js): queue the model, or stamp its baked sprite; false = the sticker draws. */
   const CUE = [0, 0, 0];
+  // The one size law for every figure any layer hands the seam (core/scale.js, the catalog's scale.symbol_px_by_zoom):
+  // css px per model metre at this zoom, whatever unit the layer passed (buildings and plants, unit "h", keep their own
+  // map-symbol size). BOOST.m: the law's px are the people's sticker scale. stats.trace (tools): [sheet, id, px per m].
+  const lawPx = () => BOOST.m * symbolPxPerM((app.w?.grid?.R ?? 25) * app.cam.scale);
+  // a figure's css px per model metre: the law, fitted to its carrier when it has one (core/scale.js carrierFit: its
+  // width, the model's size[0], at most 0.8 of the lane or river drawn under it)
+  const figPx = (size) => Math.min(carrierFit(lawPx(), size?.[0] ?? 0, CARRIER.px), FIGURE_MAX_PX / Math.max(1, size?.[0] ?? 0, size?.[2] ?? 0));
   function viaModel(sheet, ctx, id, v, dx, dy, x, y, unit, t) {
     const m = modelFor(sheet, id, v);
     if (!m) return false;
@@ -104,7 +146,8 @@ export function start(app) {
       if (L.need(m.asset, lv)) {
         if (a < 0.08) return true;
         const T = ctx.getTransform(), px = T.a * x + T.c * y + T.e, py = T.b * x + T.d * y + T.f, f = frame, s = f.cam.scale;
-        const mpu = metresPerUnit(m, L.info(m.asset)?.size), size = (BOOST[m.unit] * unit * Math.hypot(T.a, T.b)) / f.dpr / s / mpu; // map units per model metre
+        const ks = L.info(m.asset)?.size, size = m.unit !== "h" ? figPx(ks) / s : (BOOST[m.unit] * unit * Math.hypot(T.a, T.b)) / f.dpr / s / metresPerUnit(m, ks); // map units per model metre
+        if (stats.trace && m.unit !== "h") stats.trace.push([sheet, id, size * s, CARRIER.px, ks?.[0] ?? 0, Math.max(ks?.[0] ?? 0, ks?.[2] ?? 0)]);
         const k = a < 1 ? a * a * (3 - 2 * a) : 1;
         cueOf(m, id, t, CUE);
         L.put(m.asset, lv, f.cam.x + (px / f.dpr - f.w / 2) / s, f.cam.y + (py / f.dpr - f.h / 2) / s, yawOf(dx, dy), size * k, paint, false, CUE[0], CUE[1], CUE[2]);
@@ -114,14 +157,20 @@ export function start(app) {
       // (its level is on the way: its baked sprite meanwhile)
     }
     if (!needAtlas()) return false;
-    const c = cellOf(m.asset, dx, dy, paint?.[0]);
+    const as = atlas.index.models[m.asset]?.size, pxm = m.unit !== "h" ? figPx(as) : 0;
+    const c = cellOf(m.asset, dx, dy, paint?.[0], pxm);
     if (!c) return false;
     // (the cell holds the model at ppm px per metre: the sticker's size is unit ctx units per `mpu` model metres)
     const mpu = metresPerUnit(m, atlas.index.models[m.asset].size);
-    // (a baked cell holds ppm px per metre; past MAX_UP css px per cell px it reads as a blurred block, so a figure
-    // asked bigger than that, e.g. a region's food stall at icon size, is drawn at MAX_UP: a little smaller, still sharp)
-    const T = ctx.getTransform(), k = (BOOST[m.unit] * unit) / mpu / c.ppm, up = (k * Math.hypot(T.a, T.b) * app.cam.w) / ctx.canvas.width; // (css px)
-    stamp(ctx, c.c, x, y, up > MAX_UP ? (k * MAX_UP) / up : k);
+    // (a baked cell holds ppm px per metre; past MAX_UP css px per cell px it reads as a blurred block, so a building or
+    // plant asked bigger than that is drawn at MAX_UP: a little smaller, still sharp)
+    const T = ctx.getTransform(), d = ctx.canvas.width / app.cam.w, hy = Math.hypot(T.a, T.b);
+    const k = m.unit !== "h" ? (pxm * d) / hy / c.ppm : (BOOST[m.unit] * unit) / mpu / c.ppm, up = (k * hy) / d; // (up: css px per cell px)
+    if (stats.trace && m.unit !== "h") stats.trace.push([sheet, id, (k * hy * c.ppm) / d, CARRIER.px, as?.[0] ?? 0, Math.max(as?.[0] ?? 0, as?.[2] ?? 0)]);
+    const u = up > MAX_UP && m.unit === "h" ? (k * MAX_UP) / up : k, q = c.c, X = T.a * x + T.c * y + T.e - q[4] * u * hy, Y = T.b * x + T.d * y + T.f - q[5] * u * hy;
+    // (culled off the canvas: an unseen stamp still costs a software canvas its draw call)
+    if (X > ctx.canvas.width || Y > ctx.canvas.height || X + q[2] * u * hy < 0 || Y + q[3] * u * hy < 0) return true;
+    stamp(ctx, q, x, y, u, c.img); // (a figure: from the sheet that covers its size)
     stats.baked++;
     return true;
   }
@@ -150,7 +199,7 @@ export function start(app) {
     id: "twofive-begin", z: -1000, ambient: true,
     active: () => false,
     draw(ctx, cam, _a, f) {
-      frame.on = false; lamps.length = 0; shown = 0;
+      frame.on = false; frame.moving = f.moving; lamps.length = 0; shown = 0;
       stats.why = why; stats.queued = stats.baked = stats.sites = 0;
       if (street || opening) return; // (A1: the renderer is the street view's)
       ensure();
@@ -203,13 +252,15 @@ export function start(app) {
       if (x < v.x0 || x > v.x1 || y < v.y0 || y > v.y1) continue;
       const fade = sa * S.edgeFade(sc, x, y);
       if (fade <= 0.02) continue;
-      const len = SIM_LEN[a.kind] ?? 4.5, m = symbolScale(len, pxPerM, 6, 8), hl = (len * m * k) / 2;
+      // (the square's streets are drawn at true width: a vehicle fits a 3.5 m lane drawn there, core/scale.js carrierFit)
+      const len = SIM_LEN[a.kind] ?? 4.5, m = carrierFit(BOOST.m * symbolPxPerM(rpx), SIM_WID[a.kind] ?? 1.8, LANE_M * trueScale(rpx)) / pxPerM, hl = (len * m * k) / 2;
       if (f.claim && !f.claim(x - hl, y - hl, x + hl, y + hl, P)) continue;
       const sc3 = m * (fade < 1 ? fade * fade * (3 - 2 * fade) : 1); // (in and out by scale, as the role-play)
+      if (stats.trace) stats.trace.push(["sim", VEH[a.kind].id, m * pxPerM, LANE_M * trueScale(rpx), SIM_WID[a.kind] ?? 1.8, len]);
       const c = Math.cos(a.h), s = Math.sin(a.h), dx = A[0] * c + A[1] * s, dy = A[2] * c + A[3] * s, d = Math.hypot(dx, dy);
       const asset = `veh_${VEH[a.kind].id}`, paint = agentPaint(a.kind, a.id);
       if (gl) L.put(asset, 3, x, y, yawOf(dx / d, dy / d), k * sc3, paint);
-      else { const cl = cellOf(asset, dx, dy, paint[0]); if (!cl) continue; stamp(ctx, cl.c, x, y, (k * sc3) / cl.ppm); }
+      else { const cl = cellOf(asset, dx, dy, paint[0]); if (!cl) continue; stamp(ctx, cl.c, x, y, (k * sc3) / cl.ppm, cl.img); }
       lamps.push(x, y, dx / d, dy / d, hl * (sc3 / m), VEH[a.kind].cls === "bike" ? 0 : 1);
       shown++;
     }

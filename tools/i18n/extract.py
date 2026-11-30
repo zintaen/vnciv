@@ -26,7 +26,6 @@ INCLUDE={
  'nature_air.json':[r'\.rules\.\w+'],
  'nature_fires.json':[r'\.rule',r'\.credit'],
  'nature_lights.json':[r'\.rules\.\w+'],
- 'nature_quakes.json':[r'\.rules\.\w+'],
  'nature_reefs.json':[r'\.rules\.\w+'],
  'resources.json':[r'\.summary\.note',r'\.types\[\]\.(description|name)'],
  'sources.json':[r'\[\]\.(description|license|publisher|title|vintage)',r'\[\]\.used_for\[\]',r'\[\]\.files\[\]\.note'],

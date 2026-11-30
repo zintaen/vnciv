@@ -22,6 +22,7 @@
 import { bucketPx, deviceScale, getSprite, drawSprite, symbolSprite, SYM } from "./sprites.js";
 import { landAt } from "./water.js";
 import { segDist } from "../../core/util.js";
+import { roadGrowth } from "../../core/scale.js";
 
 const H = Math.sqrt(3) / 2; // edge-midpoint distance in hex radii
 const TILE_KM = 300;
@@ -34,13 +35,12 @@ export const RAIL2_MIN_RPX = 18;
 const DETAIL_RPX = 30; // cobbles, centre dashes, sleepers
 
 const grounds = new WeakMap(); // bridges array → predicate
-/** Where a road may run: land (water.js landAt) or within half a hex of a real long bridge (infrastructure.json
- *  bridges). The road layer cuts its lines and every road mover places itself with it. */
+/** Where a road may run: land, or within half a hex of a real long bridge (infrastructure.json bridges). */
 export function roadGround(w, bridges) {
   const key = bridges || grounds;
   let f = grounds.get(key);
   if (!f) {
-    const r = 0.5 * w.grid.R, B = bridges || []; // (a few hundred: scanned only off the land)
+    const r = 0.5 * w.grid.R, B = bridges || [];
     f = (x, y) => landAt(w, x, y) || B.some((b) => segDist(x, y, b[0], b[1], b[2], b[3]) <= r);
     grounds.set(key, f);
   }
@@ -64,7 +64,7 @@ function dirTo(grid, a, b) {
 function buildPieces(w, links, classes, offsetOf = null, ground = null) {
   const { grid } = w;
   const R = grid.R;
-  // A piece wholly on `ground` is drawn exactly (a curve or a spoke); one that leaves it is sampled and cut where it does.
+  // (a piece leaving the ground is sampled and cut there)
   const N = 32, px = new Float64Array(N + 1), py = new Float64Array(N + 1);
   const cut = (p) => {
     let pen = false;
@@ -136,7 +136,7 @@ export function prepareNetwork(w, infra) {
   // Rail on a road link runs alongside it (a fifth of a hex to the side); elsewhere on the centre line.
   const railOff = (a, b) => (roadLinks.has(a < b ? `${a},${b}` : `${b},${a}`) ? 0.2 * R : 0);
   return {
-    roads: buildPieces(w, roads, [1, 0], null, roadGround(w, infra?.bridges)), // (cut at the shore but on real bridges)
+    roads: buildPieces(w, roads, [1, 0], null, roadGround(w, infra?.bridges)),
     rail: buildPieces(w, rail, [1, 0], railOff),
     roadLinks,
     counts: { roads: roads.length, rail: rail.length },
@@ -160,8 +160,11 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 /** Road widths in css px at a zoom (exported for the legend / gallery). */
 export function roadWidths(Rpx) {
-  return { inter: clamp(Rpx * 0.095, 1.7, 9), major: clamp(Rpx * 0.06, 1.1, 5.5) };
+  const g = roadGrowth(Rpx);
+  return { inter: clamp(Rpx * 0.095, 1.7, 9) * g, major: clamp(Rpx * 0.06, 1.1, 5.5) * g };
 }
+/** Lanes of a drawn road of class cls (the class default). */
+export const roadLanes = (cls) => (cls ? 2 : 4);
 
 /** Paved expressways (stone kerbs, pale paving, cobble joints when close) and dirt-track national highways. */
 export function drawRoads(ctx, net, vp, o) {
@@ -680,7 +683,7 @@ export function drawTradeRoutes(ctx, routes, vp, o, opts = {}) {
   // markers in screen space, spaced along each route
   const sizeFor = (rt) => clamp(10 + Rpx * 0.22, 11, 19) * (rt.top ? 0.95 + 0.25 * rt.weight : 0.78);
   const m0 = clamp(10 + Rpx * 0.22, 11, 19);
-  SYM.law = (rpx) => clamp(10 + rpx * 0.22, 11, 19) / m0; // (the markers' size through a zoom gesture: sprites.js SYM)
+  SYM.law = (rpx) => clamp(10 + rpx * 0.22, 11, 19) / m0;
   o.screen();
   for (const rt of shown) {
     rt._markers = [];

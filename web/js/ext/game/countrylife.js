@@ -195,10 +195,10 @@ function clockOf(env, ms, north) {
  * LIFE_R of it). → {items, blocked (the grid, for tests), region}. Item cats: land (on free land), water (vessels:
  * on water only), air (water birds and flocks: anywhere off roads and houses), road (vehicles: on a carriageway).
  */
-export function planTile(t, env, { ms = Date.now(), phone = false, near = null } = {}) {
+export function planTile(t, env, { ms = Date.now(), phone = false, near = null, radius = null } = {}) {
   const R = env.rules, s = t.side, x0 = t.x * s, y0 = t.y * s, S = s * M, G = t.G, cm = S / G, items = [];
   if (!R) return { items, region: null };
-  const B = blockGrid(t), lifeR = phone ? LIFE_R.phone : LIFE_R.desk;
+  const B = blockGrid(t), lifeR = radius ?? (phone ? LIFE_R.phone : LIFE_R.desk); // (radius: the whole tile for the atlas, people/life2d.js)
   const nx = near ? (near[0] - x0) * M : S / 2, ny = near ? (near[1] - y0) * M : S / 2;
   const inLife = (x, y) => Math.hypot(x - nx, y - ny) < lifeR;
   if (nx < -lifeR || ny < -lifeR || nx > S + lifeR || ny > S + lifeR) return { items, region: null, blocked: B };

@@ -96,6 +96,6 @@ export function watchApp(app) {
   // A switch flipped in the Map panel (not the ones a story step sets).
   document.addEventListener("click", (e) => {
     const id = e.target.closest?.("#lens-picker [data-toggle]")?.dataset.toggle;
-    if (id) setTimeout(() => track("layer_toggled", { id, on: !!app.ui?.mapToggles?.().find((x) => x.id === id)?.on }), 0);
+    if (id) setTimeout(() => track("layer_toggled", { id, on: !!(app.ui?.mapItems || app.ui?.mapToggles)?.().find((x) => x.id === id)?.on }), 0);
   }, true);
 }

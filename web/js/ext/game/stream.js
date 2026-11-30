@@ -49,6 +49,7 @@ export const needSelect = (last, mx, my, now, how) => !last || last.how !== how 
 /** Fade weight 0..1 of a tile shown at `born` (s), retired at `died` (s or null), at time now. */
 export const fadeAt = (born, died, now) => Math.max(0, Math.min(1, (now - born) / FADE) * (died == null ? 1 : 1 - Math.min(1, (now - died) / FADE)));
 
+function gone() { free(this.array); this.array = null; } // (an attribute's array once uploaded: core/util.js free)
 const LINE = { 1: ["#4a4c50", (a) => [14, 10, 8][a] || 8, 0.6], 2: ["#8a7f74", () => 4.5, 0.6], 3: ["#3f8ea6", (a) => a || 20, 0.3], 4: ["#4f97ad", () => 6, 0.3] };
 /** Strips of width w along point lists [P, w, lift] → one geometry; P: [[x, y, z]…] or a flat x, y, z… array (three
  *  space). Sized up front, typed: no number arrays (tiles stream while moving: the phone's heap). */
@@ -158,6 +159,7 @@ export function createStream(world, o) {
     return out;
   };
   ends = edgeEnds(o.scene);
+  o.scene = null; // (read: the first scene's data would stay alive all session through this closure; setFrame brings each next one)
   farHooks();
   // landmark sites: [{r (row), asset, pack, info, foot, obj, z, born, died}]
   let S = [], cut = () => false, siteT = 0;
@@ -181,7 +183,8 @@ export function createStream(world, o) {
     // terrain (inside the scene square pushed under the diorama's own ground)
     // (in place: the tile's own arrays become three's, no copies)
     const pos = b.mesh.positions, n = pos.length / 3, nor = b.mesh.normals;
-    const edge = half ? half + 560 : 0, sq = (X, Y) => { const [x, y] = F.toL(X, Y); return Math.abs(x) < edge && Math.abs(y) < edge; }; // (the scene's square, in its frame)
+    const edge = half ? half + 560 : 0, { a: fa, b: fb, c: fc, d: fd, tx: ftx, ty: fty } = F, fdet = fa * fd - fb * fc;
+    const sq = (X, Y) => { const u = X - ftx, v = Y - fty; return Math.abs((fd * u - fb * v) / fdet) < edge && Math.abs((fa * v - fc * u) / fdet) < edge; }; // (the scene's square, in its frame: F.toL inlined, no array per point)
     for (let i = 0; i < n; i++) {
       const X = pos[3 * i], Y = pos[3 * i + 1], Z = pos[3 * i + 2], inSq = edge && sq(X + ox, Y + oy);
       pos[3 * i + 1] = inSq ? Math.min(Z, base - 4) : Z; pos[3 * i + 2] = -Y;
@@ -197,7 +200,7 @@ export function createStream(world, o) {
       if (t.z === 9 && !gtex) gtex = loadGroundTextures(gdoc, phone).then(() => o.kick?.()); // (the PBR layers: once a near tile is in)
     }
     const mat = groundMaterial(new MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0 }), rows);
-    const terr = new Mesh(geo, mat); terr.receiveShadow = !phone; g.add(terr);
+    const terr = new Mesh(geo, mat); terr.receiveShadow = !phone; g.add(terr); uploadOnce(geo, pos);
     const out = (X, Y) => !edge || !sq(X + ox, Y + oy);
     // lines: roads, rail, rivers, canals (tunnels hidden)
     const byKind = {};
@@ -214,15 +217,15 @@ export function createStream(world, o) {
     for (const [k, list] of Object.entries(byKind)) {
       const m = new MeshLambertMaterial({ color: LINE[k][0], transparent: true, opacity: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
       if (+k === 1) masked(m, "frag"); // (C14: the street tiles draw the roads where they are)
-      mats.push(m); g.add(new Mesh(stripGeo(list), m));
+      mats.push(m); g.add(new Mesh(uploadOnce(stripGeo(list)), m));
     }
     // trees and houses (z9 near): cheap shapes; the kit's are for the diorama
     // (the first `cap` outside the square and the landmark sites, picked in place: no copies, tiles stream while moving)
-    const free = (X, Y) => out(X, Y) && !cut(x0 + X / M, y0 - Y / M); // (not inside a landmark site)
+    const open = (X, Y) => out(X, Y) && !cut(x0 + X / M, y0 - Y / M); // (not inside a landmark site)
     // divworld: the regional life of a near z9 tile (its kit models; the plain shapes step aside for them)
-    const life = opts.near && t.z === 9 && LD ? LD.tile(g, t, key, opts.near, x0, y0, free) : null, skipHouse = life?.skipHouse, zone = life?.zone, movers = life?.movers || [];
+    const life = opts.near && t.z === 9 && LD ? LD.tile(g, t, key, opts.near, x0, y0, open) : null, skipHouse = life?.skipHouse, zone = life?.zone, movers = life?.movers || [];
     if (life) mats.push(...life.mats);
-    const cap = phone ? 2500 : 9000, pick = (src, house = false) => { const at = []; for (let i = 0; i + 4 < src.length && at.length < cap; i += 5) if (free(src[i], src[i + 1]) && !(house && skipHouse?.has(i / 5)) && !(zone && !house && Math.hypot(src[i] - zone[0], -src[i + 1] - zone[1]) < zone[2])) at.push(i); return at; };
+    const cap = phone ? 2500 : 9000, pick = (src, house = false) => { const at = []; for (let i = 0; i + 4 < src.length && at.length < cap; i += 5) if (open(src[i], src[i + 1]) && !(house && skipHouse?.has(i / 5)) && !(zone && !house && Math.hypot(src[i] - zone[0], -src[i + 1] - zone[1]) < zone[2])) at.push(i); return at; };
     const put = (geo0, src, at, f, grey = false) => {
       const cnt = at.length; if (!cnt) return;
       const m = masked(new MeshLambertMaterial(grey ? { color: "#a3a19c", transparent: true, opacity: 0 } : { vertexColors: true, transparent: true, opacity: 0 }), "inst"); mats.push(m); // (C14: none under a street tile)
@@ -233,7 +236,7 @@ export function createStream(world, o) {
       for (const list of cells.values()) {
         const im = new InstancedMesh(geo0, m, list.length);
         for (let i = 0; i < list.length; i++) { f(src, list[i]); im.setMatrixAt(i, tM); }
-        im.computeBoundingSphere(); g.add(im);
+        im.computeBoundingSphere(); im.instanceMatrix.onUpload(gone); g.add(im); // (placed once: the matrices live on the GPU)
       }
     };
     put(treeG, b.trees, pick(b.trees), (a, j) => tM.compose(tP.set(a[j], a[j + 2], -a[j + 1]), tQ.setFromAxisAngle(UP, j), tS.setScalar(a[j + 3])));
@@ -244,6 +247,14 @@ export function createStream(world, o) {
     tiles.set(key + (old ? "#" + stats.builds : ""), { key, z: t.z, x0, y0, side: s, g, mats, born: now(), died: null, pos, G: K.hgrid(t)[1], fine: !!opts.fine, ox, oy, trees: opts.trees, occ: t.meta?.occupied_since || null, cls: t.cls?.slice(), cG: Math.round(Math.sqrt(t.cls?.length || 0)), t: movers.length ? t : null, near: opts.near || null, movers }); // (divworld: the decoded tile only where traffic reads its lines: its line objects are the phone's heap)
     stats.builds++; stats.buildMs += performance.now() - c0;
     if (t.z === 9) cover?.again(); // (real3: the plants on the ground that just came in)
+  }
+  /** A tile's own arrays let go once they are on the GPU (drawn, never read again: the bounds are computed first);
+   *  `keep` (the terrain's positions: heightAt reads them) stays. A lost WebGL context rebuilds the scene (mode.js). */
+  function uploadOnce(geo, keep = null) {
+    geo.computeBoundingSphere();
+    for (const k in geo.attributes) if (geo.attributes[k].array !== keep) geo.attributes[k].onUpload(gone);
+    geo.index?.onUpload(gone);
+    return geo;
   }
   const idle = globalThis.requestIdleCallback ? (f) => requestIdleCallback(f, { timeout: 400 }) : (f) => setTimeout(f, 16);
   let pumping = false;

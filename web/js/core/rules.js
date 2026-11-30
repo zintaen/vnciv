@@ -13,6 +13,9 @@
 //       overSea(points, isLand)               land-based things whose ground point is over the sea
 //       mixFit(counts, shares)                how far a drawn mix is from the expected shares: {n, kl, chi2, df, unexpected}
 //       spacing(gaps)                         a road's headways: {n, cv, platoons}: cv ~0 is a uniform conveyor
+//       countKept(during, still, tol)         figures drawn through a gesture: each frame within tol of the same view at rest
+//       vehicleFitsLane(movers, share)        carrier-bound movers no wider than `share` of their carrier's drawn width
+//       noStacked(points, minD)               pairs of things of one kind group standing on one spot (two houses, one footprint)
 //       scaleContinuity(frames, eps)          drawn sizes follow the zoom frame by frame: no step while the zoom rests (the
 //                                             settle), never more change than the zoom itself
 import { segGrid } from "./space.js";
@@ -49,6 +52,21 @@ export function groundContact(e) { return e.ground != null && !(e.cat === "air" 
 export const RULES = [offCarriageway, offBuildings, landOnLand, vesselOnWater, inSeason, laneOk, groundContact];
 /** Every per-entity rule over one probed entity → [violations]. */
 export function check(e, rules = RULES) { const v = []; for (const r of rules) { const x = r(e); if (x) v.push(x); } return v; }
+
+/** Pairs of points [{x, y, g (a group: "building" …)}] of one group closer than minD (same units): two things on one
+ *  spot, which a drawn set must never hold (the atlas drew a house in two sizes there, one each frame). → [{a, b, d}] */
+export function noStacked(points, minD) {
+  const cell = new Map(), out = [], k = (x, y) => `${Math.floor(x / minD)},${Math.floor(y / minD)}`;
+  points.forEach((p, i) => {
+    const cx = Math.floor(p.x / minD), cy = Math.floor(p.y / minD);
+    for (let j = cy - 1; j <= cy + 1; j++) for (let ii = cx - 1; ii <= cx + 1; ii++) for (const q of cell.get(`${ii},${j}`) || []) {
+      const o = points[q], d = Math.hypot(o.x - p.x, o.y - p.y);
+      if (o.g === p.g && d < minD) out.push({ a: q, b: i, d });
+    }
+    const key = k(p.x, p.y); (cell.get(key) || cell.set(key, []).get(key)).push(i);
+  });
+  return out;
+}
 
 // --- per set ---------------------------------------------------------------------------------------------------------
 
@@ -120,3 +138,25 @@ export function scaleContinuity(frames, eps = 0.03) {
   }
   return out;
 }
+
+/** Figures stay drawn through a gesture: during [{s, n}] the figures drawn each frame of it at scale s, still [{s, n}]
+ *  the figures drawn at rest at some of those scales (a zoom changes how many show by its LOD: the reference is the
+ *  same view at rest). → the gesture frames outside their two neighbouring rest counts by more than tol (relative)
+ *  and slack (figures: a kind of few figures may flicker by one or two):
+ *  [{i, s, n, ref}]. */
+export function countKept(during, still, tol = 0.1, slack = 2) {
+  const st = [...still].sort((a, b) => a.s - b.s), out = [];
+  during.forEach((f, i) => {
+    let k = st.findIndex((r) => r.s >= f.s);
+    if (k < 0) k = st.length - 1;
+    const a = st[Math.max(0, k - 1)], b = st[k];
+    if (!a || f.s < st[0].s * 0.97 || f.s > st.at(-1).s * 1.03) return; // (outside the scales sampled at rest)
+    const lo = Math.min(a.n, b.n) * (1 - tol) - slack, hi = Math.max(a.n, b.n) * (1 + tol) + slack; // (between its two neighbours at rest)
+    if (f.n < lo || f.n > hi) out.push({ i, s: f.s, n: f.n, ref: [a.n, b.n] });
+  });
+  return out;
+}
+
+/** A mover bound to a carrier fits it: movers [{w (drawn width, px), carrier (the lane's or river's drawn width, px)}]
+ *  → those wider than share × carrier (1% slack): a car spilling over its lane, a boat wider than its river. */
+export const vehicleFitsLane = (movers, share = 0.8) => movers.filter((m) => m.carrier > 0 && m.w > share * m.carrier * 1.01);

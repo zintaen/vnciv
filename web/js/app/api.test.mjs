@@ -40,4 +40,38 @@ T.flip("cal"); assert.equal(st.cal, true); T.flip("cal"); assert.equal(st.cal, f
 const secs = T.sections();
 assert.equal(secs.at(-1).id, "display", "Display is the last section");
 assert.equal(secs.at(-1).items.find((x) => x.id === "palette").value, "hc");
+
+// Items (app/mapitems.js, owner 2026-11-30): one switch drives its members; the default is Lively; presets follow tiers;
+// an old member id in a link turns its item on and only item ids are written.
+{
+  const { ITEMS, ANALYSIS, THEMES_ON_MAP, TIERS } = await import("./mapitems.js");
+  const reg = {};
+  const H = { register: (k, h) => { reg[k] = h; }, update() {}, value: () => null };
+  const M = createMapToggles({ hash: H, onChange() {} });
+  const s = {};
+  const mk = (id, extra = {}) => { s[id] = !!extra.on; M.add({ id, get: () => s[id], set: (v) => { s[id] = v; }, ...extra }); };
+  for (const it of ITEMS) for (const id of it.members) if (id !== "palette") mk(id, { group: it.tier === "display" ? "display" : "x", on: it.tier === "display" });
+  for (const id of ANALYSIS) if (id !== "h3-theme") mk(id);
+  assert.equal(M.preset(), "lively", "the default state is the Lively preset");
+  assert.equal(reg.layers.get(), null, "the default writes no layers=");
+  assert.equal(s["now-aq"], true); assert.equal(s.relics, false); assert.equal(s["communes-density"], false);
+  M.applyPreset("everything");
+  assert.ok(M.list().every((x) => x.on || ["analysis", "display"].includes(x.tier) || x.id === "military"), "Everything turns on every layer");
+  assert.equal(M.preset(), "everything");
+  M.applyPreset("clean");
+  assert.deepEqual(M.list().filter((x) => x.on && x.tier !== "display" && x.id !== "military").map((x) => x.item).filter((v, k, a) => a.indexOf(v) === k).sort(),
+    ["places", "rail", "rivers", "roads", "wonders"]);
+  M.flip("relics");
+  assert.ok(s.relics && s.heritage && s.battles, "one switch drives its members");
+  assert.equal(M.preset(), null);
+  reg.layers.set("battles,peaks,nature-quakes");
+  assert.ok(s.relics && s.heritage && s.peaks && s.reserves && !s.roads, "an old id turns its whole item on");
+  assert.equal(reg.layers.get().split(",").sort().join(), "nature,relics", "only item ids are written");
+  const its = M.items();
+  assert.ok(its.filter((x) => x.tier !== "analysis").length <= 40, "at most 40 items");
+  assert.ok(M.list().every((x) => TIERS.includes(x.tier)), "every switch has a tier");
+  assert.ok(!M.sections().some((g) => g.items.some((x) => ANALYSIS.includes(x.id))), "data overlays are themes, not layer rows");
+  assert.ok(THEMES_ON_MAP.every((x) => ANALYSIS.includes(x.toggle)));
+  assert.equal(M.count().total, its.filter((x) => !["analysis", "display"].includes(x.tier)).length);
+}
 console.log("api.test.mjs ok");

@@ -67,6 +67,13 @@ function f32(a, n = a.itemSize, from = 0) {
   return out;
 }
 
+/** A float attribute as a normalized 8-bit one (values in [-1, 1] × s). */
+function q8(a, T, s) {
+  const f = a.array, out = new T(f.length);
+  for (let i = 0; i < f.length; i++) out[i] = Math.max(-s, Math.min(s, Math.round(f[i] * s)));
+  return new BufferAttribute(out, a.itemSize, true);
+}
+
 /** GLB bytes → Map(name → geometry in merge() layout, node transform applied). */
 export async function parsePack(buf, surf = false) {
   const gltf = await new GLTFLoader().parseAsync(buf, "");
@@ -91,6 +98,12 @@ export async function parsePack(buf, surf = false) {
     }
     g.setIndex(new BufferAttribute(s.index.array.slice(), 1));
     g.applyMatrix4(o.matrixWorld);
+    // (normals, colours and roughness / metalness back to the pack's own 8 bits once the node's turn is applied: the GLB
+    // stores them as normalized int8 / uint8, so the colours are exact and a normal moves < 0.4 %; 27 of a vertex's 48
+    // bytes less, on the CPU, where the kit stays for its next user, and on the GPU; positions stay floats, they are read)
+    g.setAttribute("normal", q8(g.attributes.normal, Int8Array, 127));
+    g.setAttribute("color", q8(g.attributes.color, Uint8Array, 255));
+    if (g.attributes.rm) g.setAttribute("rm", q8(g.attributes.rm, Uint8Array, 255));
     g.computeBoundingBox(); g.computeBoundingSphere();
     g.name = o.name; g.userData = { ...o.userData }; // (the node's extras: size, min, note; a landmark's deck)
     out.set(o.name, g);

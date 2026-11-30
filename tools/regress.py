@@ -856,6 +856,8 @@ def run(browser, c):
         # (Chromium's software GL prints "GL Driver Message … GPU stall due to ReadPixels" for any WebGL page it
         # composites headless: a driver performance note, not a page error)
         pg.on("console", lambda m: errs.append(f"console {m.type}: {m.text}") if m.type in ("error", "warning") and "GL Driver Message" not in m.text else None)
+        logs = []  # (an expect's `|| (console.log(…), false)`: the failing values, printed with the failure)
+        pg.on("console", lambda m: logs.append(m.text[:2000]) if m.type == "log" else None)
         base = BASE
         if c.get("slow"):
             SlowHandler.SLOW = {k: c.get("delay", 1.5) for k in c["slow"]}
@@ -913,7 +915,7 @@ def run(browser, c):
                 raise ValueError(f"unknown step {kind}")
         ok = pg.evaluate(f"(S) => ({c['expect']})", saved)
         if not ok:
-            return f"expect false: {c['expect'][:160]}" + (f"\n     saved: {saved}" if saved else "")
+            return f"expect false: {c['expect'][:160]}" + (f"\n     saved: {saved}" if saved else "") + "".join(f"\n     log: {x}" for x in logs[-3:])
         if errs:
             return "console: " + " | ".join(errs[:3])
         return None

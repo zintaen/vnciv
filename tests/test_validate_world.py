@@ -67,6 +67,18 @@ class ValidateWorld(unittest.TestCase):
         self.assertGreater(c["houses"], 10_000_000)
         self.assertEqual((c["road"], c["rail"], c["ride"]), (0, 0, 0))
 
+    def test_country_life(self):
+        """divworld: the regional life and the sea's vessels break no core/rules.js rule (0 each); diverse and present."""
+        life = (self.res.get("country") or {}).get("life")
+        if not life:
+            self.skipTest("no local country archive")
+        rules = ["offCarriageway", "offBuildings", "landOnLand", "vesselOnWater", "inSeason"]
+        self.assertEqual({k: life[k] for k in rules}, dict.fromkeys(rules, 0), life.get("worst"))
+        self.assertGreater(life["kinds"], 80)
+        self.assertGreater(life["sea"], 100)
+        for d in ("building", "flora", "animal", "person", "vehicle", "vessel", "structure"):
+            self.assertGreater(life["byDomain"].get(d, 0), 0, d)
+
     def test_streets(self):
         # C14 street tiles (blocks of 3 × 3, the default hash sample + each scene's east-edge block): nothing drawn on
         # a carriageway, nothing on a carriageway; what the data maps stays under caps (OSM buildings over tracks, a

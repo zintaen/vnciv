@@ -42,8 +42,9 @@ Guests can play without an account; then nothing about them is stored on the ser
 - reset codes: an HMAC of the code, valid 10 minutes;
 - rate limits: counters keyed by an HMAC of the IP or email (never the raw value), purged daily once their window has passed.
 
-**Never stored on the server:** age, gender, generation, former home province or anything else picked in the
-character dialog: those stay in your browser. Sign-up asks for consent (Decree 13/2023/NĐ-CP).
+**Never stored on the server:** age, gender, former home province or anything else picked in the character
+dialog: those stay in your browser. (The optional "generation" field went with the generation journey on 30 November
+2026; a value saved before is deleted from your browser the next time the role-play opens.) Sign-up asks for consent (Decree 13/2023/NĐ-CP).
 
 **Progress and leaderboard** (`worker/progress.js`, `worker/migrations/0002_progress.sql`): for signed-in players, the
 scene last arrived in and its time, and one row per scored item per week with the home province at that moment. Rows

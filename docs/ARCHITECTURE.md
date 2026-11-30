@@ -81,7 +81,7 @@ map at street zoom) and the seamless 2D→3D zoom (A1) are in `ext/twofive` (DAT
 ## Privacy
 
 - Accounts are optional; guests can play. Server keeps only: email (lower-cased, for PIN reset only), display name,
-  home province, avatar look code, game progress. Age, gender and "generation" never leave the device.
+  home province, avatar look code, game progress. Age and gender never leave the device (no generation is asked since 2026-11-30).
 - Login = email + a self-set 6-digit PIN: PBKDF2-SHA256 with per-user salt + server pepper, constant-time compare,
   lockout after 5 wrong PINs, per-IP and per-email rate limits, generic errors (no account enumeration), HttpOnly
   session cookie, "delete my account" deletes the row. Consent at sign-up (Decree 13/2023/NĐ-CP). Never log emails or PINs.

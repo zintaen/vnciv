@@ -109,7 +109,7 @@ culture.json, regions.json, livelihood.json, transit.json and vehmix.json naming
 Preview: `blender -b --factory-startup -P tools/blender/vnkit_c_sheet.py -- OUT [id …]`, then
 `uv run --with pillow python tools/culture3d_sheet.py OUT sheet.png`.
 
-## Assets (mirrors kit.json; total 4929 kB)
+## Assets (mirrors kit.json; total 4933 kB)
 
 
 ### `animals` — animals.glb.gz, 24.1 kB (5 assets)
@@ -545,12 +545,12 @@ Preview: `blender -b --factory-startup -P tools/blender/vnkit_c_sheet.py -- OUT 
 | `antenna_tv` | 1.1×3.0×1.4 | 100 | — | a TV antenna on a mast |
 | `antenna_dish` | 0.8×1.3×0.7 | 126 | — | a small satellite dish on a bracket |
 
-### `trees` — trees.glb.gz, 65.7 kB (6 assets)
+### `trees` — trees.glb.gz, 69.8 kB (6 assets)
 
 | asset | size x×y×z m | tris | paints | what |
 |---|---|---|---|---|
-| `tree_bang` | 6.0×6.7×6.4 | 868 | — | cây bàng: tiered flat crowns, ~8 m |
-| `tree_sao` | 5.1×13.8×4.4 | 416 | — | cây sao: tall straight trunk, narrow oval crown, ~14 m |
+| `tree_bang` | 6.8×7.4×5.6 | 976 | — | cây bàng: branches in tiers carrying broad, full leaf layers that close into one wide crown, ~8 m |
+| `tree_sao` | 7.8×13.4×7.8 | 592 | — | cây sao / sấu: tall straight trunk, a full rounded crown, ~14 m |
 | `tree_dau` | 6.5×15.6×5.1 | 434 | — | cây dầu: very tall pale trunk, small high crown, ~16 m |
 | `palm_coconut` | 7.2×8.4×6.9 | 888 | — | dừa: leaning curved trunk, drooping fronds, coconuts, ~8 m |
 | `palm_royal` | 7.4×14.3×7.5 | 814 | — | cau vua: straight grey trunk with a bulge, green crownshaft, ~12 m |

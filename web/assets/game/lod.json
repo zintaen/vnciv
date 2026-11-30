@@ -196,7 +196,7 @@
      "file": "trees.glb.gz",
      "tris": 1660,
      "verts": 2280,
-     "bytes": 67256,
+     "bytes": 71455,
      "screen": 0.25
     },
     {
@@ -204,7 +204,7 @@
      "file": "lod/trees-l1.glb.gz",
      "tris": 840,
      "verts": 1648,
-     "bytes": 44722,
+     "bytes": 48136,
      "screen": 0.1
     }
    ]
@@ -4220,7 +4220,7 @@
      "file": "trees.glb.gz",
      "tris": 888,
      "verts": 772,
-     "bytes": 67256,
+     "bytes": 71455,
      "screen": 0.25
     },
     {
@@ -4228,7 +4228,7 @@
      "file": "lod/trees-l1.glb.gz",
      "tris": 444,
      "verts": 442,
-     "bytes": 44722,
+     "bytes": 48136,
      "screen": 0.1
     },
     {
@@ -4236,7 +4236,7 @@
      "file": "lod/trees-l2.glb.gz",
      "tris": 176,
      "verts": 338,
-     "bytes": 20074,
+     "bytes": 22913,
      "screen": 0.04
     },
     {
@@ -4260,7 +4260,7 @@
      "file": "trees.glb.gz",
      "tris": 814,
      "verts": 750,
-     "bytes": 67256,
+     "bytes": 71455,
      "screen": 0.25
     },
     {
@@ -4268,7 +4268,7 @@
      "file": "lod/trees-l1.glb.gz",
      "tris": 407,
      "verts": 401,
-     "bytes": 44722,
+     "bytes": 48136,
      "screen": 0.1
     },
     {
@@ -4276,7 +4276,7 @@
      "file": "lod/trees-l2.glb.gz",
      "tris": 167,
      "verts": 343,
-     "bytes": 20074,
+     "bytes": 22913,
      "screen": 0.04
     }
    ]
@@ -5437,30 +5437,30 @@
    "pack": "trees",
    "kind": "kit",
    "class": "prop",
-   "radius": 3.349,
+   "radius": 3.759,
    "lods": [
     {
      "level": 0,
      "file": "trees.glb.gz",
-     "tris": 868,
-     "verts": 987,
-     "bytes": 67256,
+     "tris": 976,
+     "verts": 1149,
+     "bytes": 71455,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/trees-l1.glb.gz",
-     "tris": 434,
-     "verts": 637,
-     "bytes": 44722,
+     "tris": 488,
+     "verts": 889,
+     "bytes": 48136,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/trees-l2.glb.gz",
-     "tris": 348,
-     "verts": 562,
-     "bytes": 20074,
+     "tris": 384,
+     "verts": 756,
+     "bytes": 22913,
      "screen": 0.04
     }
    ]
@@ -5476,7 +5476,7 @@
      "file": "trees.glb.gz",
      "tris": 434,
      "verts": 473,
-     "bytes": 67256,
+     "bytes": 71455,
      "screen": 0.25
     },
     {
@@ -5484,7 +5484,7 @@
      "file": "lod/trees-l1.glb.gz",
      "tris": 216,
      "verts": 382,
-     "bytes": 44722,
+     "bytes": 48136,
      "screen": 0.1
     },
     {
@@ -5492,7 +5492,7 @@
      "file": "lod/trees-l2.glb.gz",
      "tris": 156,
      "verts": 305,
-     "bytes": 20074,
+     "bytes": 22913,
      "screen": 0.04
     }
    ]
@@ -5501,30 +5501,30 @@
    "pack": "trees",
    "kind": "kit",
    "class": "prop",
-   "radius": 6.987,
+   "radius": 6.809,
    "lods": [
     {
      "level": 0,
      "file": "trees.glb.gz",
-     "tris": 416,
-     "verts": 346,
-     "bytes": 67256,
+     "tris": 592,
+     "verts": 510,
+     "bytes": 71455,
      "screen": 0.25
     },
     {
      "level": 1,
      "file": "lod/trees-l1.glb.gz",
-     "tris": 208,
-     "verts": 366,
-     "bytes": 44722,
+     "tris": 296,
+     "verts": 526,
+     "bytes": 48136,
      "screen": 0.1
     },
     {
      "level": 2,
      "file": "lod/trees-l2.glb.gz",
-     "tris": 144,
-     "verts": 300,
-     "bytes": 20074,
+     "tris": 216,
+     "verts": 422,
+     "bytes": 22913,
      "screen": 0.04
     }
    ]

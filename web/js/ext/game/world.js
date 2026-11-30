@@ -28,6 +28,7 @@ import { HAIR, shade, avatar, preview } from "./world/avatar.js";
 import { fitScene } from "./world/streets.js";
 import { furniture, frontProps, stalls as marketStalls, crowds, sidewalkWalkers, crossingWalkers, walkAt, separate, onZebra, boatPlan, scheduled, scheduledAt, vnMin, buffaloCrossings, stepCrosser, stepWalker, crossing } from "./world/place.js";
 import { createSpace } from "../../core/space.js";
+import { streetClutter } from "./world/signs.js";
 import { free } from "../../core/util.js";
 export { avatar, preview } from "./world/avatar.js";
 
@@ -458,6 +459,23 @@ export async function buildWorld(C, opts) {
     }
     prev = [x, y, hd];
   }
+  // service drops: from each pole a few cables sag to the nearest house fronts (the tangle of an old street), up to
+  // four per pole within 22 m, bucketed in 25 m cells
+  const fr = new Map(), cell = (x, y) => `${Math.floor(x / 25)},${Math.floor(y / 25)}`;
+  for (const o of bgeo.kit) { const mx = (o.ax + o.bx) / 2, my = (o.ay + o.by) / 2, k = cell(mx, my); (fr.get(k) || fr.set(k, []).get(k)).push([mx, my, o.g, o.h]); }
+  for (const [x, y] of F.poles) {
+    const cx = Math.floor(x / 25), cy = Math.floor(y / 25), near = [];
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const f of fr.get(`${cx + i},${cy + j}`) || []) { const d = Math.hypot(f[0] - x, f[1] - y); if (d < 22 && d > 2) near.push([d, f]); }
+    near.sort((a, b) => a[0] - b[0]);
+    const g0 = ground(x, y);
+    near.slice(0, 4).forEach(([d, [fx, fy, fg, fh]], i) => {
+      const h0 = g0 + 7.1 + (i % 3) * 0.3, h1 = fg + Math.min(fh - 0.4, 5.2 + (i % 2) * 0.8), sag = 0.25 + d * 0.035;
+      for (let k = 0; k < 4; k++) {
+        const f0 = k / 4, f1 = (k + 1) / 4, z = (f) => h0 + (h1 - h0) * f - sag * 4 * f * (1 - f);
+        wires.push(x + (fx - x) * f0, z(f0), -(y + (fy - y) * f0), x + (fx - x) * f1, z(f1), -(y + (fy - y) * f1));
+      }
+    });
+  }
   lamps.push(...F.lamps);
   let poleFar = null;
   if (poles.length) {
@@ -637,6 +655,10 @@ export async function buildWorld(C, opts) {
   const SIGNC = P3(["#b0302a", "#e0b828", "#22588f", "#2f8a4c", "#c83a30", "#d8862a", "#1e7a8a", "#e2ded4"]), STOOLC = P3(["#c8402f", "#2d6fb0", "#d9b53e", "#3b8a52"]), GREY = hex3("#9a9a96");
   const MOTOC = P3(["#1c1d20", "#e4e2dc", "#8c1f22", "#9ea2a6", "#23345a", "#5a5e63", "#c8c2b4", "#2a2c30", "#6e1a1c", "#d8d6d0"]); // (parked bikes: black, pearl, wine, silver, navy …)
   let kitAt = null;
+  // lettered shop signs, wall AC units and balcony laundry with the kit's fronts (world/signs.js; not on WebGPU: its
+  // atlas cells are a shader patch)
+  const clutter = gpu ? null : streetClutter({ phone });
+  if (clutter) scene.add(...clutter.meshes);
   const kitStats = { houses: 0, blocks: 0, modules: 0, r: 0, poles: 0 };
   /** The bays of a block's walls (about 4 m each): f(x, z (three), yaw, sx, bay number). */
   function bays(o, f) {
@@ -657,6 +679,11 @@ export async function buildWorld(C, opts) {
     bays(o, (X, Z, yaw, sx, q) => {
       const sb = SIGNC[hk(o.k, 400 + q) % 8];
       kput(T ? "tw_lobby" : Co ? "co_ground" : "mr_shop", X, o.g, Z, yaw, sx, sy, 1, o.paint, sb);
+      if (clutter && !T && hk(o.k, 700 + q) % 100 < (Co ? 30 : 85)) {
+        const fx = Math.sin(yaw), fz = Math.cos(yaw), h = hk(o.k, 701 + q);
+        clutter.sign(X + fx * 0.32, o.g + g0 * sy - 0.6, Z + fz * 0.32, yaw, 4 * sx * 0.86, 0.85, false, h);
+        if (!Co && nf > 1 && h % 100 < 22) for (const sd of [1, -1]) clutter.sign(X + fx * 0.6 + Math.cos(yaw) * 1.7 * sx, o.g + (g0 + 1.6) * sy, Z + fz * 0.6 - Math.sin(yaw) * 1.7 * sx, yaw + (sd * Math.PI) / 2, 0.6, 2.4, true, h >>> 4);
+      }
       const balc = hk(o.k, 200 + q) % 100 < [80, 45, 12][hk(o.k, 199) % 3]; // (a balcony scheme per block: most, some or few bays)
       for (let s = 0; s < nf; s++) {
         const name = T ? glass : Co ? "co_floor" : s < 2 && hk(o.k, 300 + q * 7 + s) % 100 < 30 ? "mr_floor_sign" : balc ? "mr_floor_balc" : "mr_floor_ac";
@@ -674,6 +701,16 @@ export async function buildWorld(C, opts) {
     for (let j = 0; j < nm; j++) {
       const f = (j + 0.5) / nm, X = o.ax + (o.bx - o.ax) * f + fx * 0.02, Z = -(o.ay + (o.by - o.ay) * f) + fz * 0.02;
       kput(tall ? "mr_shop" : "no_shop", X, o.g, Z, o.yaw, sx, sy, 1, o.paint, tall ? SIGNC[hk(o.k, 88 + j) % 8] : o.awning);
+      if (clutter) { // a lettered board over the shop, often a vertical one out from the wall, AC units, laundry
+        const h = hk(o.k, 150 + j), w = Lf / nm, ax = (o.bx - o.ax) / Lf, az = -(o.by - o.ay) / Lf;
+        if (h % 100 < 88) clutter.sign(X + fx * 0.34, o.g + g0 * sy - 0.55, Z + fz * 0.34, o.yaw, w * 0.86, 0.8, false, h >>> 3);
+        if (nf > 0 && h % 100 < 42) { const e = (w / 2 - 0.35) * (h & 1 ? 1 : -1); for (const sd of [1, -1]) clutter.sign(X + ax * (e + sd * 0.01) + fx * 0.62, o.g + (g0 + 1.5) * sy, Z + az * (e + sd * 0.01) + fz * 0.62, o.yaw + (sd * Math.PI) / 2, 0.6, 2.3, true, h >>> 9); }
+        for (let s = 0; s < nf; s++) {
+          const v = hk(o.k, 90 + s * 2 + j) % 100, a = hk(o.k, 160 + s * 3 + j), y0 = o.g + (g0 + 3.3 * s) * sy;
+          if (a % 100 < 55) { const e = (w / 2 - 0.62) * (a & 2 ? 1 : -1); clutter.ac(X + ax * e + fx * 0.03, y0 + 2.45 * sy, Z + az * e + fz * 0.03, o.yaw, a >>> 4); }
+          if (!tall && v >= 38 && v < 74 && a % 100 > 50) clutter.laundry(X + fx * 0.85, y0 + 2.35 * sy, Z + fz * 0.85, o.yaw, a >>> 8);
+        }
+      }
       for (let s = 0; s < nf; s++) {
         const v = hk(o.k, 90 + s * 2 + j) % 100;
         const name = tall ? (s < 2 && v < 25 ? "mr_floor_sign" : balc !== (v < 15) ? "mr_floor_balc" : "mr_floor_ac") : v < 38 ? "no_floor" : v < 74 ? "no_floor_balcony" : "no_floor_cage";
@@ -701,6 +738,7 @@ export async function buildWorld(C, opts) {
     while (nb < cb.length && cb[nb][0] < BLOCK_R * BLOCK_R && cost + blockCost(kitBlocks[cb[nb][1]]) <= BLOCK_COST) cost += blockCost(kitBlocks[cb[nb++][1]]);
     const r = !getAsset("no_shop") && bgeo.kit.length ? 0 : Math.max(0, Math.min(cut(c, n, KIT_R), cut(cb, nb, BLOCK_R))), r2 = r * r; // (one drop radius: every kit house and block inside it is drawn)
     let nh = 0, nbk = 0;
+    clutter?.reset();
     for (let q = 0; q < n && c[q][0] < r2; q++, nh++) kitHouse(kitHouses[c[q][1]]);
     for (let q = 0; q < nb && cb[q][0] < r2; q++, nbk++) kitBlock(kitBlocks[cb[q][1]]);
     KITU.uKit.value.set(x, y, r);
@@ -717,7 +755,7 @@ export async function buildWorld(C, opts) {
     farFill(x, y);
     if (poleFar) { poleFar.count = np; poleFar.instanceMatrix.needsUpdate = true; poleFar.computeBoundingSphere(); }
     const mods = [...kits.values()].reduce((s, o) => s + o.buf.length / 9, 0);
-    kflush();
+    kflush(); clutter?.flush();
     Object.assign(kitStats, { houses: nh, blocks: nbk, modules: mods, r: Math.round(r), poles: isKit.size });
   }
 
@@ -1155,6 +1193,7 @@ export async function buildWorld(C, opts) {
     if (grey > 0) { const G = new Color(el < 0 ? "#1c2230" : "#8e98a3"); top.lerp(G, grey * 0.7); hor.lerp(G, grey * 0.6); sun.intensity *= 1 - 0.55 * grey; du.top.value.copy(top); du.hor.value.copy(hor); }
     sky.copy(hor); scene.fog.color.copy(hor);
     for (const m of facadeMats) if (m.emissiveMap) m.emissiveIntensity = night * 1.15;
+    clutter?.night(night);
     if (lampHeadM) lampHeadM.material.color.set(night > 0.3 ? "#ffe2a8" : "#d8d4c8");
     if (glow) glow.material.opacity = night * (chain ? 0.4 : 1); // (the bloom adds its own halo)
     if (pools) { pools.visible = night > 0.05; pools.material.opacity = night * 0.85; }

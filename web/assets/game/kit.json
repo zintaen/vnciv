@@ -539,8 +539,8 @@
   },
   "trees": {
    "file": "trees.glb.gz",
-   "bytes": 67256,
-   "glb_bytes": 127028,
+   "bytes": 71455,
+   "glb_bytes": 134024,
    "assets": [
     "tree_bang",
     "tree_sao",
@@ -3001,19 +3001,19 @@
   "tree_bang": {
    "pack": "trees",
    "size": [
-    5.98,
-    6.68,
-    6.38
+    6.82,
+    7.43,
+    5.64
    ],
    "min": [
-    -2.992,
+    -3.547,
     0,
-    -3.192
+    -2.554
    ],
-   "verts": 987,
-   "tris": 868,
+   "verts": 1149,
+   "tris": 976,
    "tint": [],
-   "note": "cây bàng: tiered flat crowns, ~8 m"
+   "note": "cây bàng: branches in tiers carrying broad, full leaf layers that close into one wide crown, ~8 m"
   },
   "tree_dau": {
    "pack": "trees",
@@ -3035,19 +3035,19 @@
   "tree_sao": {
    "pack": "trees",
    "size": [
-    5.06,
-    13.81,
-    4.43
+    7.84,
+    13.38,
+    7.76
    ],
    "min": [
-    -2.409,
+    -4.08,
     0,
-    -1.461
+    -4.11
    ],
-   "verts": 346,
-   "tris": 416,
+   "verts": 510,
+   "tris": 592,
    "tint": [],
-   "note": "cây sao: tall straight trunk, narrow oval crown, ~14 m"
+   "note": "cây sao / sấu: tall straight trunk, a full rounded crown, ~14 m"
   },
   "tw_crown": {
    "pack": "midrise",
@@ -11582,6 +11582,6 @@
   "boats",
   "animals"
  ],
- "total_bytes": 5047486,
+ "total_bytes": 5051685,
  "lod": "lod.json"
 }

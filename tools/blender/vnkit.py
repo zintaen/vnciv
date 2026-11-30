@@ -54,26 +54,25 @@ def crown(A, rnd, cx, cy, cz, rx, ry, rz, n, greens, rmin=0.45, rmax=0.7, squash
 
 
 # ======================================================== trees =========================================================
-@asset("tree_bang", "trees", note="cây bàng: tiered flat crowns, ~8 m")
+@asset("tree_bang", "trees", note="cây bàng: branches in tiers carrying broad, full leaf layers that close into one wide crown, ~8 m")
 def tree_bang(A):
     rnd = random.Random(1)
-    A.add(lathe([(0.24, 0), (0.19, 2.4), (0.13, 3.4), (0, 3.6)], 7), "#6b4f35")
-    for y, R, k in [(3.0, 3.1, 6), (4.3, 2.5, 5), (5.4, 1.8, 4), (6.3, 1.0, 1)]:
+    A.add(lathe([(0.26, 0), (0.2, 2.4), (0.14, 3.4), (0, 3.6)], 7), "#5f4a36")
+    for y, R in [(3.1, 3.3), (4.3, 2.8), (5.4, 2.1), (6.3, 1.3)]:
         for i in range(3 if R > 1.5 else 0):
             a = i * 2.1 + y
-            A.add(cyl(0.05, 0.09, R * 0.8, 5), "#6b4f35", M(sin(a) * R * 0.38, y - 0.1, cos(a) * R * 0.38, 0, a, 0) @ M(0, 0, 0, pi / 2.3, 0, 0))
-        A.add(blob(R * 0.55), rnd.choice(LEAF[:4]), M(0, y + 0.15, 0, 0, rnd.uniform(0, 6), 0, 1, 0.42, 1))
-        for i in range(k if R > 1.2 else 0):
-            a = 2 * pi * i / k + y
-            A.add(blob(R * 0.42), rnd.choice(LEAF[:4]), M(sin(a) * R * 0.62, y + rnd.uniform(-0.1, 0.15), cos(a) * R * 0.62, 0, a, 0, 1, 0.45, 1))
+            A.add(cyl(0.05, 0.1, R * 0.8, 5), "#5f4a36", M(sin(a) * R * 0.38, y - 0.1, cos(a) * R * 0.38, 0, a, 0) @ M(0, 0, 0, pi / 2.3, 0, 0))
+        # (the tiers overlap: each a thick layer of blobs, not a plate, so the crown reads as one canopy with shelves)
+        crown(A, rnd, 0, y + 0.2, 0, R, 0.75, R, 6 if R > 2 else 4, LEAF[:5], 0.42, 0.62, 0.7)
 
 
-@asset("tree_sao", "trees", note="cây sao: tall straight trunk, narrow oval crown, ~14 m")
+@asset("tree_sao", "trees", note="cây sao / sấu: tall straight trunk, a full rounded crown, ~14 m")
 def tree_sao(A):
     rnd = random.Random(2)
-    A.add(lathe([(0.32, 0), (0.24, 4), (0.17, 9), (0, 9.4)], 7), "#7a6450")
-    A.add(cyl(0.05, 0.08, 2.2, 5), "#7a6450", M(0.5, 8.2, 0, 0, 0, -0.7))
-    crown(A, rnd, 0, 11.0, 0, 2.3, 2.9, 2.3, 10, ["#4f8a3c", "#5c9845", "#47803a", "#558f3e"], 0.5, 0.72, 0.85)
+    A.add(lathe([(0.32, 0), (0.24, 4), (0.17, 9), (0, 9.4)], 7), "#6e5a48")
+    for a in (0.5, 2.6, 4.5):
+        A.add(cyl(0.05, 0.09, 2.4, 5), "#6e5a48", M(sin(a) * 0.6, 8.4, cos(a) * 0.6, 0, a, 0) @ M(0, 0, 0, 0.75, 0, 0))
+    crown(A, rnd, 0, 10.8, 0, 3.2, 3.0, 3.2, 14, ["#4f8a3c", "#5c9845", "#47803a", "#558f3e", "#3f7434"], 0.45, 0.65, 0.85)
 
 
 @asset("tree_dau", "trees", note="cây dầu: very tall pale trunk, small high crown, ~16 m")

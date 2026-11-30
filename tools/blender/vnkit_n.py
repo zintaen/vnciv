@@ -742,7 +742,7 @@ def build():
     for k in [k for k, v in kit["assets"].items() if v["pack"] == PACK]:
         del kit["assets"][k]
     for r in recs:
-        e = {"pack": PACK, "size": r["size"], "min": r["min"], "verts": r["verts"], "tris": r["tri_count"], "tint": r["tint"], "note": r["note"]}
+        e = {"pack": PACK, "size": r["size"], "min": r["min"], "verts": r["verts"], "tris": r["tri_count"], "tint": r["tint"], "note": r["note"], **({"pbr": True} if r.get("rm") else {})}
         if r["name"] in PLATES:
             e["plates"] = PLATES[r["name"]]
         if r["name"] in LIGHTS:

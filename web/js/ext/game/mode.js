@@ -27,7 +27,7 @@ const GREETS = ["Hello!", "Nice to meet you!", "Where are you from?", "Beautiful
 const KIND = { attraction: "Tourist attraction", museum: "Museum", monument: "Monument", memorial: "Memorial", place_of_worship: "Place of worship", landmark: "Landmark", university: "University" };
 const RULE = { world_heritage: "World Heritage site", national_park: "National park", research_university: "National or regional university", landmark: "Landmark", special_national_relic: "Special national relic" };
 const GENS = [1950, 1960, 1970, 1980, 1990, 2000, 2010];
-const FRAME_MS = 1000 / 30; // (G5d: WALK 1.4 / RUN 3.8 m/s, live.js: the chibi gait's range, feet planted)
+const FRAME_MS = 1000 / 30; // (G5d: WALK 1.4 / RUN 3.8 m/s, live.js: the gait clips' speeds, feet planted)
 const M_UNIT = 200; // metres per atlas map unit
 // the motorbike ban on expressways: Law 36/2024/QH15 on road traffic order and safety, Article 25(3) (in force 2025-01-01)
 const wrapA = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -35,9 +35,9 @@ const GFX = "vnciv-game-gfx"; // this browser's graphics choice: "auto" (the def
 const soundSaved = () => { try { return localStorage.getItem("vnciv-game-sound") === "on"; } catch { return false; } };
 const gfxGet = () => { try { return localStorage.getItem(GFX) || "auto"; } catch { return "auto"; } };
 const store = () => { try { return localStorage; } catch { return null; } };
-/** The tier this scene starts in (the ⚙️ choice, else this device's stored verdict, look/tier.js): the clean one
- * builds the kit from its LOD1 models (assets.js setLite). */
-const liteStart = () => { const p = gfxGet(); if (p === "clean" || p === "plain") return true; if (p === "real") return false; try { return JSON.parse(localStorage.getItem("vnciv-game-tier") || "null")?.tier === "clean"; } catch { return false; } };
+/** Whether the kit is built from its LOD1 models (assets.js setLite; phones then never download a pack's LOD0): the ⚙️
+ * choice, else a phone, else this device's stored tier verdict (look/tier.js) being the clean one. */
+const liteStart = (phone) => { const p = gfxGet(); if (p === "clean" || p === "plain") return true; if (p === "real") return false; if (phone) return true; try { return JSON.parse(localStorage.getItem("vnciv-game-tier") || "null")?.tier === "clean"; } catch { return false; } };
 const PRIVACY = () => [
   t("If you create an account we keep: your email (only to send a PIN reset code), a salted hash of your PIN (never the PIN itself), your display name, home province and avatar look."),
   t("Your generation, former home province and anything else you pick stay in this browser and are never sent. We never ask for or store age or gender."),
@@ -135,7 +135,7 @@ class Session {
     // --- G5d: locals, traffic and vehicles (./live.js), culture topics (G5e), the travel journal (./journal.js) ---
     this.live = createLive(this);
     if (soundSaved()) this.loadSound(); // (it was on last time: it still waits for a first gesture before any sound)
-    this.live.init(); // (enter() swaps in the rigged figure once it has loaded)
+    this.live.init(this.lookCode()); // (enter() swaps in the rigged figure once it has loaded; the player's own LOD0 first)
     import("./npc/culture-topics.js").then((m) => { if (S === this) this.uninstallCulture = m.installCultureTopics(m.loadCulture()); }).catch((err) => console.warn("game: culture", err));
     import("./journal.js").then((m) => { if (S !== this) return; this.journal = m.attach(this); const st = document.createElement("style"); st.textContent = m.CSS; this.el.appendChild(st); }).catch((err) => console.warn("game: journal.js", err));
     this.app.motion?.pause?.(true, "game");
@@ -189,7 +189,7 @@ class Session {
   }
   /** Let the shown scene go (G5d: the country stream, the locals and the renderer outlive it: nothing re-created). */
   release() {
-    this.live.drop(); this.stream?.root.removeFromParent(); this.me?.removeFromParent(); this.me?.userData.dispose?.();
+    this.live.drop(); this.stream?.root.removeFromParent(); this.stream?.attach(null); this.me?.removeFromParent(); this.me?.userData.dispose?.();
     if (this.look) { const st = this.look.state(); this.look.dispose(); this.lastLook = { state: () => st }; this.look = null; } // (its tier and probe carry over: attachLook prev; only the state, not the old scene)
     this.world?.dispose(!!this.renderer && this.world.renderer === this.renderer);
     for (const id of [...this.peers.keys()]) this.dropPeer(id);
@@ -220,13 +220,16 @@ class Session {
     const t0 = performance.now();
     let C;
     // the asset kit (assets.js: GLB models; core packs + the scene's landmarks) loads alongside; it never fails the scene.
-    // G1.6: only the packs the first view is built from (houses, props, landmarks) before it; the rest (assets.js LATE)
-    // and the detail textures and country layer after the first frame
-    const kitA = import("./assets.js").then((A) => { A.setLite?.(liteStart()); return A; });
+    // G1.6: only the packs the first view is built from (houses, props, the tier-A models the build reads: assets.js
+    // scenePlan) before it; the rest (assets.js LATE), the other tier-A models (world.js streams them nearest first),
+    // the coarser LOD levels in view, the detail textures and the country layer after the first frame
+    const kitA = import("./assets.js").then((A) => { A.setLite?.(liteStart(this.phone)); return A; });
+    const lmReg = K.loadLandmarks().catch((e) => { console.warn("game: no landmarks", e); return null; });
     let late = [];
-    const kit = kitA.then((A) => A.packsFor(id).then((all) => { late = all.filter((p) => A.LATE.includes(p)); return A.loadKit(all.filter((p) => !A.LATE.includes(p))); })).catch((e) => console.warn("game: no asset kit", e));
-    let look = null, sched = [null, null]; // (the timetables: trains and ferries on them; offline = none)
-    try { [C, , look, sched] = await Promise.all([K.loadCity(id, { prefer: this.entry(id)?.fallback ? "json" : "archive" }), kit, K.loadLook(id), Promise.all([K.loadTransit().catch(() => null), K.loadTravel().catch(() => null)])]); C = { ...C, look }; } catch (err) { // the site's own copy first: one request, no archive round trips
+    const kit = Promise.all([kitA, lmReg, import("./landmarks.js")]).then(([A, reg, LM]) => A.scenePlan(id, LM.buildModels(reg?.landmarks.filter((r) => r.scene === id && r.tier !== "C") || [])))
+      .then(async (p) => { late = p.late; return (await kitA).loadKit(p.first); }).catch((e) => console.warn("game: no asset kit", e));
+    let look = null, sched = [null, null]; // (sched: the timetables: trains and ferries on them; offline = none)
+    try { [C, , look, sched] = await Promise.all([K.loadCity(id, { prefer: this.entry(id)?.fallback ? "json" : "archive" }), kit, K.loadLook(id), Promise.all([K.loadTransit().catch(() => null), K.loadTravel().catch(() => null)])]); C = { ...C, look, lmRows: (await lmReg)?.landmarks.filter((r) => r.scene === id && r.tier !== "C") || [] }; } catch (err) { // the site's own copy first: one request, no archive round trips
       console.warn("game: scene", id, err);
       if (S !== this) return false;
       this.toast(t("This city could not load. Check the connection and try again."));
@@ -248,9 +251,9 @@ class Session {
     if (S !== this) { built.dispose(!!this.renderer && built.renderer === this.renderer); return false; } // (left while it was built)
     this.world = built;
     // the look (look/shade.js): "real" or "clean" by the ⚙️ choice, the device's tier and the adaptive ladder
-    this.look = this.LK.attachLook(this.world, { phone: this.phone, pref: gfxGet(), store: store(), prev: this.lastLook });
+    this.look = this.LK.attachLook(this.world, { phone: this.phone, pref: gfxGet(), store: store(), prev: this.lastLook, onTier: (q) => import("./chars.js").then((c) => c.setCharQuality(q)).catch(() => {}) }); // (the people follow the tier)
     if (!gpu) this.renderer = this.world.renderer;
-    if (!this.stream) this.stream = this.SM.createStream(this.world, { frame: C.map, base: this.world.base, half: C.half_m, phone: this.phone });
+    if (!this.stream) this.stream = this.SM.createStream(this.world, { frame: C.map, base: this.world.base, half: C.half_m, phone: this.phone, landmarks: K.loadLandmarks().catch(() => null) });
     else { this.stream.setFrame(C.map, this.world.base, C.half_m); this.stream.attach(this.world); }
     if (gpu) { await this.world.inited; await this.world.ready; if (S !== this) return false; }
     this.world.renderer.setClearColor(this.world.scene.background);
@@ -267,7 +270,7 @@ class Session {
     this.yaw = st.yaw; this.ph = this.yaw;
     this.live.onWorld(this.world, C);
     // the rigged figure as soon as the characters load (a failed load is tried again on the next scene, live.js init)
-    this.live.init().then((ok) => { if (ok && S === this && this.C === C && !this.me?.userData.char) this.setLook(this.lookCode()); });
+    this.live.init(this.lookCode()).then((ok) => { if (ok && S === this && this.C === C && !this.me?.userData.char) this.setLook(this.lookCode()); });
     if (how.car) this.live.mountNew(how.car, this.me, this.px, this.py, Math.PI / 2 - this.yaw);
     if (this.guard && history.state?.gm) try { history.replaceState(history.state, "", this.url(id)); } catch { /* sandboxed */ }
     this.stateIdx = this.app.data.states.findIndex((s) => s.abbr === C.state_abbr);
@@ -296,8 +299,8 @@ class Session {
     requestAnimationFrame(() => requestAnimationFrame(() => {
       if (this.world !== w) return;
       if (this.phone || gfxGet() === "plain" || gfxGet() === "clean") w.uploadAll?.(); // (then the scene's CPU arrays go)
-      w.late();
-      kitA.then((A) => A.loadKit(late)).then(() => { if (this.world === w) { w.kitLife(); this.kick(); } }).catch((e) => console.warn("game: late kit", e));
+      w.late(); // (boats only where the scene has rivers: world.js puts them on C.rivers, nowhere else)
+      kitA.then((A) => A.loadKit(late.filter((p) => p !== "boats" || C.rivers?.length))).then(() => { if (this.world === w) { w.kitLife(); this.kick(); } }).catch((e) => console.warn("game: late kit", e));
     }));
     return true;
   }
@@ -770,7 +773,7 @@ class Session {
         <p class="gm-err" role="alert"></p>
         <div class="gm-row"><button type="submit" class="gm-btn gm-primary">${esc(first ? t("Start exploring") : t("Save"))}</button>${first ? leave : `<button type="button" class="gm-btn" data-act="close-dialog">${esc(t("Cancel"))}</button>`}</div>
       </form></div>`, "input[name=name]");
-    try { this.pv = this.W.preview(d.querySelector(".gm-pv")); } catch (err) { console.warn("game: no preview", err); this.pv = null; d.querySelector(".gm-prev").hidden = true; }
+    try { this.pv = this.W.preview(d.querySelector(".gm-pv"), (code) => this.figure(code)); } catch (err) { console.warn("game: no preview", err); this.pv = null; d.querySelector(".gm-prev").hidden = true; }
     const f = d.querySelector("form");
     const fillFormer = () => {
       const st = this.app.data.states.find((s) => s.abbr === f.home.value), list = st?.former || [];
@@ -780,9 +783,10 @@ class Session {
     fillFormer();
     f.home.addEventListener("change", fillFormer);
     const lookNow = () => L.encodeLook(Object.fromEntries([...f.querySelectorAll("[data-look]")].map((s) => [s.dataset.look, +s.value])));
-    this.pv?.set(lookNow());
+    const pvSet = () => { const code = lookNow(); this.pv?.set(code); this.live.init(code).then((ok) => { if (ok && this.pv && lookNow() === code) this.pv.set(code); }); }; // (again once that figure's LOD0 is in)
+    pvSet();
     this.kick();
-    f.addEventListener("change", (e) => { if (e.target.dataset.look) { this.setLook(lookNow()); this.pv?.set(lookNow()); } });
+    f.addEventListener("change", (e) => { if (e.target.dataset.look) { this.setLook(lookNow()); pvSet(); } });
     f.addEventListener("submit", (e) => {
       e.preventDefault();
       if (!L.nameOk(f.name.value)) { d.querySelector(".gm-err").textContent = t("Check the display name (2–20 letters or digits)."); f.name.focus(); return; }
@@ -805,8 +809,10 @@ class Session {
     if (home) this.enter(home).then((ok) => { if (S !== this) return; if (ok) this.linkNote(); else if (!this.world) this.failed(); }); else this.failed();
   }
   setLook(code) {
+    this.lookWant = code;
     if (!this.world) return;
     const me = this.figure(code), car = this.live.car; // the rigged character when loaded (as enter() builds it)
+    if (!me.userData.char) this.live.init(code).then((ok) => { if (ok && S === this && this.lookWant === code) this.setLook(code); }); // (its LOD0 streams in: swapped in when it lands)
     if (car && !me.userData.char) return; // (only a rigged figure can sit on the vehicle: the old one stays)
     me.visible = this.me.visible; me.position.copy(this.me.position); me.rotation.copy(this.me.rotation);
     this.me.removeFromParent(); this.me.userData.dispose?.();

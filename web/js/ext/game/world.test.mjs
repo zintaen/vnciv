@@ -68,6 +68,11 @@ assert.ok(ct.length > 0 && ct.every((l) => /^CT\./.test(l.via[0])));
 // the player's and the locals' figures
 assert.equal(charFor({ group: "child" }), "child"); assert.equal(charFor({ group: "adult", job: "farmer" }), "farmer");
 assert.ok(lookChar("021050").id);
+{ // the whole look code reaches the rigged figure: hair, hat, skin tone, build (dialog choices)
+  const lc = lookChar("112031");
+  assert.equal(lc.id, "farmer_f"); assert.equal(lc.hair, "long"); assert.equal(lc.hat, "hat_helmet"); assert.equal(lc.skin, "#f1c9a5"); assert.equal(lc.build, 1);
+  assert.equal(lookChar("200000").hat, null);
+}
 console.log(`world (G5d) ok: ${man.cities.length} scenes in ${new Set(man.cities.map((c) => cellOf(c.map.x, c.map.y))).size} cells, ${travel.legs.length} legs, ${ct.length} expressway legs`);
 
 // J9 Hoàng Sa (occupier_built): no locals, traffic or parked vehicles among the structures built under the occupation

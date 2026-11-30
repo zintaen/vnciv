@@ -10,7 +10,8 @@ that does not drop below the level before is left out for that asset. Normals: s
 vnkit.py does), so hard edges stay hard.
 
 kit: the source is a pack as glb.py writes it. Corners are welded by position (back-to-back faces stay apart) with
-COLOR_0 kept as a corner colour (decimation interpolates it; alpha, the tint code, is snapped back to 0 / ½ / 1), and
+COLOR_0 kept as a corner colour (decimation interpolates it; alpha, the tint code, is snapped back to 0 / ½ / 1, or for
+the tier-A landmark packs lma-* to k / 15, their surface class), and
 each level is written as DIR/<pack>-l<N>.glb with glb.write_glb, same names and node extras, so assets.js parsePack
 reads it unchanged.
 
@@ -158,22 +159,23 @@ def kit_object(rec):
     return ob
 
 
-def kit_record(rec, me):
-    """A write_glb record from a decimated mesh (corner normals and colours; tint snapped)."""
+def kit_record(rec, me, steps=2):
+    """A write_glb record from a decimated mesh (corner normals and colours; alpha snapped to k / steps: the tint code,
+    or a tier-A landmark's surface class, steps 15)."""
     tris = tri_count(me)
     col = me.color_attributes["Col"].data
     nrm = me.corner_normals
     loops = []
     for li, lp in enumerate(me.loops):
         r, g, b, a = col[li].color
-        loops.append((tuple(me.vertices[lp.vertex_index].co), tuple(nrm[li].vector), (r, g, b, round(a * 2) / 2)))
+        loops.append((tuple(me.vertices[lp.vertex_index].co), tuple(nrm[li].vector), (r, g, b, round(a * steps) / steps)))
     out = {"name": rec["name"], "loops": loops, "tris": [tuple(t.loops) for t in me.loop_triangles]}
     if rec.get("attrs"):  # (decimation interpolates them like the colour)
         w = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4}
         out["attrs"] = {name: {**{k: m[k] for k in ("componentType", "normalized", "type")},
                                "values": [tuple(me.color_attributes["X" + name].data[li].color)[:w[m["type"]]] for li in range(len(me.loops))]}
                         for name, m in rec["attrs"].items()}
-    out.update({k: rec["extras"][k] for k in ("size", "min", "tint", "note") if k in rec["extras"]})
+    out.update({k: rec["extras"][k] for k in ("size", "min", "tint", "note", "rail", "hide") if k in rec["extras"]})
     assert len(out["tris"]) == tris
     return out
 
@@ -187,7 +189,7 @@ def run_kit(a):
         ob, prev = kit_object(rec), tris0
         for lv in a.levels:
             me = reduced(ob, tris0, a.shares[lv], a.cull[lv], a.min_tris)
-            r = kit_record(rec, me)
+            r = kit_record(rec, me, 15 if a.pack.startswith("lma-") else 2)  # (lma-*: alpha = surface class / 15, assets.js)
             if len(r["tris"]) >= prev:  # no gain: stop this asset's chain
                 break
             packs[lv].append(r)

@@ -87,9 +87,10 @@ const nav = globalThis.navigator || {};
 
 /**
  * Attach the look to a world (world.js buildWorld's result; the WebGPU path is left as it is). opts: {phone, pref,
- * store (localStorage-like or null), prev (the last scene's look: its tier and probe carry over)}.
+ * store (localStorage-like or null), prev (the last scene's look: its tier and probe carry over), onTier(tier) (called
+ * when the tier changes: the people's quality, chars.js setCharQuality)}.
  */
-export function attachLook(world, { phone = false, pref = "auto", store = null, prev = null } = {}) {
+export function attachLook(world, { phone = false, pref = "auto", store = null, prev = null, onTier = null } = {}) {
   const L = world.look, R = world.renderer, scene = world.scene;
   if (!L || world.gpu) return null;
   const sig = `${gpuName(R)}|${globalThis.devicePixelRatio || 1}`;
@@ -123,6 +124,7 @@ export function attachLook(world, { phone = false, pref = "auto", store = null, 
       world.setPost(M.post);
       sweep(scene, next === "real");
       world.setLodTier?.(next); // (LOD levels one coarser and the kit's shorter ranges in clean; new meshes: the next sweep)
+      onTier?.(next);
     }
     world.look.chain()?.setFx({ ...M.fx, ao });
     lights(); resolution();

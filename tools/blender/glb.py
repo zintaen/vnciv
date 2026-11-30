@@ -43,6 +43,8 @@ def write_glb(records, path, extras=None):
         hi = [max(p[0][i] for p in r["loops"]) for i in range(3)]
         ctr = [(lo[i] + hi[i]) / 2 for i in range(3)]
         half = [max((hi[i] - lo[i]) / 2, 1e-4) for i in range(3)]
+        if r.get("rm") and "attrs" not in r:  # culture3d PBR inputs (vnkit_lib): _RM = (roughness, metalness) uint8
+            r["attrs"] = {"_RM": {"componentType": UBYTE, "normalized": True, "type": "VEC2", "values": r["rm"]}}
         index_of, P, N, Cc, remap = {}, [], [], [], []
         X = {k: [] for k in r.get("attrs", {})}
         for li, (pos, nrm, rgba) in enumerate(r["loops"]):
@@ -82,7 +84,7 @@ def write_glb(records, path, extras=None):
             attributes[name] = len(accs) - 1
         meshes.append({"name": r["name"], "primitives": [{"attributes": attributes, "indices": a0 + 3}]})
         nodes.append({"name": r["name"], "mesh": len(meshes) - 1, "translation": ctr, "scale": [h / 32767 for h in half],
-                      "extras": {k: r[k] for k in ("size", "min", "tint", "note") if r.get(k) not in (None, "")}})
+                      "extras": {k: r[k] for k in ("size", "min", "tint", "note", "rail", "hide") if r.get(k) not in (None, "")}})
         r["verts"], r["tri_count"] = len(P), len(idx) // 3
     gl = {"asset": {"version": "2.0", "generator": "vnciv tools/blender/vnkit.py"},
           "extensionsUsed": ["KHR_mesh_quantization"], "extensionsRequired": ["KHR_mesh_quantization"],

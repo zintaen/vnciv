@@ -1,7 +1,8 @@
-// node web/js/ext/game/chars.test.mjs — loads the G5a characters and drivable vehicles headless through chars.js
-// (GLTFLoader + gunzip) and checks: files vs chars.json and the budget, every character × clip, feet planted (no
-// floating, no sinking, no sliding at the clip's speed), seated poses on the vehicles' seats / pegs / grips / steering
-// wheels, wheels on the ground and spinning, baked poses and the crowd tiers.
+// node web/js/ext/game/chars.test.mjs — loads the characters (MakeHuman bodies, smooth skinning, LOD0/LOD1, hair, hats)
+// and drivable vehicles headless through chars.js (GLTFLoader + gunzip) and checks: files vs chars.json and the budget,
+// every character × clip, feet planted (no floating, no sinking, the sole's contact points do not slide at the clip's
+// speed), seated poses on the vehicles' seats / pegs / grips / steering wheels, wheels on the ground and spinning,
+// hair / hat / skin options, quality switch, baked poses (LOD1) and the crowd tiers.
 import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { fileURLToPath } from "node:url";
@@ -12,9 +13,11 @@ import * as C from "./chars.js";
 const WEB = new URL("../../../", import.meta.url);
 const file = (u) => readFileSync(fileURLToPath(u));
 let flaky = true; // review fix: the first load fails (a dropped connection); the next call loads again
+const got = []; // URLs fetched (the streaming checks below)
 C.configure({
   base: WEB.href,
   fetch: async (u) => {
+    got.push(String(u).split("/assets/game/")[1]);
     if (flaky && /\.glb\.gz$/.test(String(u))) return { ok: false, status: 503 };
     try { const b = file(u); return { ok: true, status: 200, json: async () => JSON.parse(b), arrayBuffer: async () => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) }; }
     catch { return { ok: false, status: 404 }; }
@@ -22,7 +25,8 @@ C.configure({
 });
 const man = JSON.parse(file(new URL("assets/game/chars/chars.json", WEB)));
 
-// files and budget (≤ 1.5 MB for the whole set)
+// files and budgets: the people stream in parts (tools/chars_split.py), each ≤ 200 kB gz (what loads before a figure
+// shows); the face tier (faces.glb.gz, "real" only, near figures, on demand) ≤ 450 kB, the lazy cap
 let total = 0;
 for (const [k, f] of Object.entries(man.files)) {
   const gz = file(new URL(`assets/game/chars/${f.file}`, WEB));
@@ -33,15 +37,41 @@ for (const [k, f] of Object.entries(man.files)) {
   const json = JSON.parse(glb.subarray(20, 20 + glb.readUInt32LE(12)).toString());
   assert.deepEqual(json.extensionsRequired, ["KHR_mesh_quantization"]);
   assert.ok(!json.images && !json.textures, "no textures");
-  total += gz.length;
+  if (k !== "faces") total += gz.length;
+  assert.ok(gz.length <= (k === "faces" ? 450e3 : 200e3), `${f.file} ${gz.length} B over its cap`);
 }
 assert.equal(total, man.total_bytes);
-assert.ok(total <= 1.5e6, `chars ${total} B > 1.5 MB`);
+// the whole set (every character's LOD0 + all hair: what a long visit can pull, never all at once) stays ≤ 1.8 MB
+assert.ok(total <= 1.8e6, `chars meshes ${total} B > 1.8 MB`);
+// textures (procedural, tiered): files as listed; meshes + the "m" tier ≤ ~2 MB, phones' "s" tier ≤ 1.85 MB
+const lod = JSON.parse(file(new URL("assets/game/chars/tex/lod.json", WEB)));
+for (const [t, set] of Object.entries(lod.tiers)) {
+  let n = 0;
+  for (const f of Object.values(set)) { const b = file(new URL(`assets/game/chars/tex/${f.file}`, WEB)); assert.equal(b.length, f.bytes, f.file); assert.equal(b.subarray(8, 12).toString(), "WEBP"); n += b.length; }
+  assert.equal(n, lod.bytes[t]);
+}
+assert.ok(total + lod.bytes.m <= 2.0e6 && total + lod.bytes.s <= 1.85e6, `with textures: m ${total + lod.bytes.m}, s ${total + lod.bytes.s}`);
+const faceTier = man.files.faces.bytes + lod.bytes.f; // the face tier: "real" only, near figures, loaded on demand
+assert.ok(total + lod.bytes.m + faceTier <= 2.25e6, `m + f ${total + lod.bytes.m + faceTier}`);
+assert.deepEqual(lod.fabrics.slice(0, 2), ["cotton", "silk"]);
 
 assert.equal(await C.loadChars(), null, "a failed load resolves to null");
 flaky = false;
 const L = await C.loadChars();
 assert.ok(L, "loaded on the next call (not disabled until a reload)");
+// streaming: loadChars fetches only the base files; a character's LOD0 (and its body's hair) comes with loadChar
+{
+  const glbs = got.filter((u) => u.endsWith(".glb.gz")), base = C.BASE_FILES.map((k) => `chars/${man.files[k].file}`);
+  assert.deepEqual([...new Set(glbs)].sort(), base.sort(), "loadChars: the base files only");
+  got.length = 0;
+  assert.equal(C.character("man"), null, "no LOD0 yet: null (and it starts loading)");
+  assert.equal(await C.loadChar("man"), true);
+  assert.deepEqual(got.sort(), C.charFiles(man, "man").map((k) => `chars/${man.files[k].file}`).sort(), "loadChar: its LOD0 + its body's hair");
+  assert.ok(C.character("man", { lod: 1 }), "LOD1 needs no LOD0");
+  assert.deepEqual(await C.texFiles("m"), Object.values(lod.tiers.m).map((f) => `chars/tex/${f.file}`));
+  for (const id of C.charIds()) assert.equal(await C.loadChar(id), true, id);
+  assert.equal(await C.loadChar("nobody"), false);
+}
 // painted geometries are shared per (template, paints): making figures and vehicles again adds none (no GPU leak)
 {
   const vid = C.vehicleIds()[0], cid = C.charIds()[0];
@@ -55,13 +85,15 @@ assert.deepEqual(C.vehicleIds().sort(), Object.keys(man.vehicles).sort());
 assert.deepEqual(C.clipNames().sort(), Object.keys(man.clips).sort());
 
 const _v = new Vector3();
-/** world positions of the vertices following `bone` (applyBoneTransform answers in the mesh's own space) */
+/** world positions of the vertices mostly following `bone` (applyBoneTransform answers in the mesh's own space) */
 function boneVerts(c, bone) {
   const m = c.mesh, si = m.geometry.attributes.skinIndex, pos = m.geometry.attributes.position, j = m.skeleton.bones.findIndex((b) => b.name === bone);
   const out = [];
   for (let i = 0; i < si.count; i++) if (si.getX(i) === j) out.push(m.applyBoneTransform(i, _v.fromBufferAttribute(pos, i)).clone().applyMatrix4(m.matrixWorld));
   return out;
 }
+/** the centre of the closed hand: GRIP along the hand bone from the wrist */
+const palm = (c, side) => c.object.getObjectByName(`hand_${side}`).localToWorld(new Vector3(0, -man.rig.grip, 0));
 const minY = (vs) => Math.min(...vs.map((v) => v.y));
 const boneW = (c, name) => c.object.getObjectByName(name).getWorldPosition(new Vector3());
 function pose(c, name, t) { c.play(name, 0); c.mixer.setTime(t); c.object.updateMatrixWorld(true); }
@@ -82,7 +114,8 @@ for (const id of C.charIds()) {
     for (let k = 0; k < N; k++) {
       const t = (k / N) * clip.duration;
       pose(c, name, t);
-      rows.push({ t, L: minY(boneVerts(c, "foot_L")), R: minY(boneVerts(c, "foot_R")), zL: boneW(c, "foot_L").z, zR: boneW(c, "foot_R").z });
+      const fL = boneVerts(c, "foot_L"), fR = boneVerts(c, "foot_R");
+      rows.push({ t, L: minY(fL), R: minY(fR), vL: fL, vR: fR });
     }
     let air = 0;
     for (const r of rows) {
@@ -91,13 +124,15 @@ for (const id of C.charIds()) {
     }
     if (clip.flight) assert.ok(air / N <= 0.3, `${id}/${name}: airborne ${air}/${N}`);
     else assert.equal(air, 0, `${id}/${name}: floating (${air}/${N} frames with no foot on the ground)`);
-    if (clip.speed) { // stance: a grounded foot moves back at the clip's speed (× scale) — fixed in the world
+    if (clip.speed) { // stance: the sole's points touching the ground move back at the clip's speed (× scale) — fixed in the world
       const v = clip.speed * s, dt = clip.duration / N;
       for (const f of ["L", "R"]) for (let k = 0; k < N; k++) {
-        const a = rows[k], b = rows[(k + 1) % N];
-        if (a[f] > 0.003 * s || b[f] > 0.003 * s) continue; // both frames flat on the ground (not lifting off)
-        const slip = b[`z${f}`] - a[`z${f}`] + v * dt;
-        assert.ok(Math.abs(slip) < 0.004 * s + v * dt * 0.08, `${id}/${name} foot ${f} slides ${slip.toFixed(4)} m at t=${a.t.toFixed(2)}`);
+        const a = rows[k][`v${f}`], b = rows[(k + 1) % N][`v${f}`];
+        let sum = 0, n = 0;
+        for (let i = 0; i < a.length; i++) if (a[i].y < 0.004 * s && b[i].y < 0.004 * s) { sum += b[i].z - a[i].z + v * dt; n++; }
+        if (!n) continue;
+        const slip = sum / n;
+        assert.ok(Math.abs(slip) < 0.004 * s + v * dt * 0.1, `${id}/${name} foot ${f} slides ${slip.toFixed(4)} m at t=${rows[k].t.toFixed(2)}`);
       }
     }
     checked++;
@@ -108,13 +143,78 @@ for (const id of C.charIds()) {
   c.play("talk"); assert.ok(!c.propObjs.get("prop_hoe").visible, "hoe hidden");
   c.dispose();
 }
-// gait choice and timeScale
+// LOD0: UVs, fabric tiles, expression morphs (blink, smile, talk); hair cards; áo dài spring bones
 {
-  const g0 = C.gaitClip("man", 0), g1 = C.gaitClip("man", 1.0), g2 = C.gaitClip("man", 3.6), ge = C.gaitClip("elder", 0.43), gc = C.gaitClip("child", 0.72);
-  assert.equal(g0.name, "idle"); assert.equal(g1.name, "walk"); assert.equal(g1.timeScale, 1);
+  for (const id of C.charIds()) {
+    const c = C.character(id), g = c.mesh.geometry;
+    assert.ok(g.attributes.uv && g.attributes._fab && g.attributes.mat, `${id} uv/_fab/mat`);
+    assert.deepEqual(Object.keys(c.mesh.morphTargetDictionary).sort(), ["blink", "smile", "talk"], `${id} morphs`);
+    const blink = g.morphAttributes.position[c.mesh.morphTargetDictionary.blink];
+    let moved = 0;
+    for (let i = 0; i < blink.count; i++) if (Math.abs(blink.getY(i)) > 1e-4) moved++;
+    assert.ok(moved > 20 && moved < g.attributes.position.count / 4, `${id} blink moves the lids only (${moved})`);
+    c.dispose();
+  }
+  for (const k of Object.keys(man.hair).filter((k) => k.startsWith("cards_"))) assert.ok(man.hair[k].tris > 100, k);
+  for (const st of man.hairs) if (st !== "shaved") assert.ok(man.hair[`cards_${st}_m1`] && man.hair[`cards_${st}_f1`], `cards ${st}`);
+  const a = C.character("aodai");
+  a.play("walk", 0);
+  const f2 = a.object.getObjectByName("flap_F2");
+  let moved = 0;
+  for (let k = 0; k < 20; k++) { a.object.position.z += 0.05; a.update(1 / 30); moved = Math.max(moved, Math.abs(f2.rotation.x)); }
+  assert.ok(moved > 0.01, `áo dài lower panel swings (${moved.toFixed(3)})`);
+  a.expression("smile", 1); a.update(1 / 30);
+  assert.equal(a.mesh.morphTargetInfluences[a.mesh.morphTargetDictionary.smile], 1);
+  a.dispose();
+}
+
+// the face tier: real quality only, a denser head bound to the character's skeleton, LOD0's head skin hidden
+{
+  const q = C.charQuality();
+  C.setCharQuality("real");
+  const c = C.character("man");
+  c.face(true);
+  for (let k = 0; k < 50 && !c.faceMesh; k++) await new Promise((r) => setTimeout(r, 20));
+  assert.ok(c.faceMesh?.isSkinnedMesh && c.faceMesh.skeleton === c.mesh.skeleton, "face mesh bound");
+  assert.ok(c.faceMesh.geometry.index.count / 3 > 2000 && man.faces.face_m1.tris > 2000, "denser head");
+  assert.ok(c.faceMesh.morphTargetDictionary.blink !== undefined, "face morphs");
+  c.expression("smile", 1); c.update(1 / 30);
+  assert.equal(c.faceMesh.morphTargetInfluences[c.faceMesh.morphTargetDictionary.smile], 1, "face follows the expression");
+  C.setCharQuality("clean"); assert.ok(!c.faceMesh, "no face tier in clean");
+  c.dispose();
+  if (q) C.setCharQuality(q);
+}
+
+// gait choice and timeScale (walk 1.4 m/s, run 3.8 m/s at the reference size; each character's scale applied)
+{
+  const S = (id) => man.characters[id].scale, W = man.clips.walk.speed, R = man.clips.run.speed;
+  assert.equal(W, 1.4); assert.equal(R, 3.8);
+  const g0 = C.gaitClip("man", 0), g1 = C.gaitClip("man", W * S("man")), g2 = C.gaitClip("man", R * 1.2 * S("man"));
+  const ge = C.gaitClip("elder", man.clips.walk_old.speed * S("elder")), gc = C.gaitClip("child", man.clips.walk_child.speed * S("child"));
+  assert.equal(g0.name, "idle"); assert.equal(g1.name, "walk"); assert.ok(Math.abs(g1.timeScale - 1) < 1e-9);
   assert.equal(g2.name, "run"); assert.ok(Math.abs(g2.timeScale - 1.2) < 1e-9);
   assert.equal(ge.name, "walk_old"); assert.ok(Math.abs(ge.timeScale - 1) < 1e-9);
-  assert.equal(gc.name, "walk"); assert.ok(Math.abs(gc.timeScale - 1) < 1e-9, "child: speed scaled by 0.72");
+  assert.equal(gc.name, "walk_child"); assert.ok(Math.abs(gc.timeScale - 1) < 1e-9, "child: its own walk, speed scaled");
+  assert.equal(C.gaitClip("child", 3.0).name, "run_child");
+  const sizes = Object.fromEntries(C.charIds().map((id) => [id, S(id)]));
+  assert.ok(sizes.child < 0.9 && sizes.man > sizes.woman, `heights ${JSON.stringify(sizes)}`);
+}
+
+// options: hair styles (player bodies), hats, skin tone, build; quality switch
+{
+  const c = C.character("woman", { hair: "bun", hat: "hat_nonla", skin: man.skins[3], build: 2 });
+  assert.ok(c.hairMesh?.isSkinnedMesh && c.hairMesh.skeleton === c.mesh.skeleton, "hair bound to the body's skeleton");
+  assert.ok(c.propObjs.get("hat_nonla")?.visible, "hat shown");
+  assert.ok(c.object.scale.x > c.object.scale.y, "broad build");
+  const col = c.mesh.geometry.attributes.color.array, tint = c.mesh.geometry.attributes.tint.array, sk = man.skins[3];
+  const i = tint.indexOf(3);
+  assert.ok(i >= 0 && col[i * 3] <= parseInt(sk.slice(1, 3), 16) / 255 + 1e-6, "skin tone applied");
+  for (const st of man.hairs) { c.setHair(st); assert.ok(c.hairMesh, `hair ${st}`); }
+  c.setHat(null); assert.ok(!c.propObjs.get("hat_nonla").visible, "hat off");
+  C.setCharQuality("clean"); assert.equal(C.charQuality(), "clean"); assert.ok(c.mesh.material.isMeshLambertMaterial && c.hairMesh.material === c.mesh.material);
+  C.setCharQuality("real"); assert.ok(c.mesh.material.isMeshStandardMaterial);
+  c.dispose();
+  for (const id of C.charIds()) { const k = man.characters[id]; if (k.hat) assert.ok(man.props[k.hat]?.bone === "head", `${id} hat`); }
 }
 
 // seated: sit on the kit stool, ride the bikes, drive / ride along in the cars
@@ -123,7 +223,7 @@ for (const id of C.charIds()) {
   for (let k = 0; k < 10; k++) {
     pose(c, "sit", (k / 10) * man.clips.sit.duration);
     const hips = boneW(c, "hips");
-    assert.ok(Math.abs(hips.y - (man.layouts.stool + 0.1)) < 1e-3, "hips over the stool");
+    assert.ok(Math.abs(hips.y - (man.layouts.stool + man.rig.seat_hip)) < 1e-3, `hips over the stool (${hips.y.toFixed(3)})`);
     assert.ok(Math.abs(Math.min(minY(boneVerts(c, "foot_L")), minY(boneVerts(c, "foot_R")))) < 0.015, "sitting feet on the ground");
   }
   c.dispose();
@@ -156,7 +256,7 @@ for (const [vid, vs] of Object.entries(man.vehicles)) {
       assert.ok(Math.abs(sole - floor) < 0.02, `${vid}/${seat}: soles at ${sole.toFixed(3)}, floor ${floor.toFixed(3)}`);
       if (seat !== "seat") continue;
       for (const side of ["L", "R"]) {
-        const h = boneW(c, `hand_${side}`);
+        const h = palm(c, side);
         if (vs.kind === "bike") {
           const g = man.layouts.bike.grip, want = new Vector3(side === "L" ? g[0] : -g[0], g[1], g[2]);
           assert.ok(h.distanceTo(want) < 0.03, `${vid}: hand ${side} ${h.toArray().map((x) => x.toFixed(2))} vs grip`);
@@ -174,12 +274,16 @@ for (const [vid, vs] of Object.entries(man.vehicles)) {
 
 // baked poses and the crowd: near ones animated, the rest instanced, nobody beyond farR
 {
-  const g = C.bakePose("vendor", "vendor", 0.2), c = C.character("vendor");
-  assert.ok(g.attributes.position.count > c.mesh.geometry.attributes.position.count, "baked pose carries the shoulder pole");
+  const g = C.bakePose("vendor", "vendor", 0.2), c = C.character("vendor"), g0 = C.bakePose("vendor", "talk", 0);
+  assert.ok(g.attributes.position.count > g0.attributes.position.count, "baked pose carries the shoulder pole");
+  assert.ok(g0.attributes.position.count < c.mesh.geometry.attributes.position.count / 2, "far crowds bake the LOD1 mesh");
+  const g2 = C.bakePose("vendor", "talk", 0, 2);
+  assert.ok(g2.index.count / 3 < 600 && g2.index.count < g0.index.count / 2, `LOD2 ${g2.index.count / 3} tris`);
+  for (const id of C.charIds()) assert.ok(man.characters[id].tris <= 10000 && man.characters[id].lod2_tris < 600, `${id} triangle budget`);
   assert.ok(Number.isFinite(g.boundingSphere.radius) && g.boundingSphere.radius < 2);
   assert.equal(C.bakePose("vendor", "vendor", 0.2), g, "cached");
   c.dispose();
-  const scene = new Group(), crowd = new C.Crowd(scene, { near: 4, nearR: 20, farR: 100 });
+  const scene = new Group(), crowd = new C.Crowd(scene, { near: 4, nearR: 20, farR: 100, lod2R: 50, shadows: false });
   const ids = C.charIds();
   for (let i = 0; i < 40; i++) crowd.add({ char: ids[i % ids.length], x: i * 3, z: 0, speed: i % 3 ? 1.1 : 0, clip: i % 7 === 0 ? "talk" : null });
   const eye = new Vector3(0, 1.6, 0);
@@ -187,6 +291,7 @@ for (const [vid, vs] of Object.entries(man.vehicles)) {
   const inst = [...crowd.batches.values()].reduce((s, b) => s + b.n, 0);
   assert.equal(crowd.live, 4);
   assert.equal(crowd.live + inst, 34, "members within farR (x < 100)");
+  assert.ok([...crowd.batches.keys()].some((k) => k.endsWith("|2")) && [...crowd.batches.values()].every((b) => !b.mesh || !b.mesh.castShadow), "LOD2 beyond lod2R, no far shadows");
   eye.x = 60; crowd.update(1 / 30, eye);
   assert.equal(crowd.live, 4);
   crowd.dispose();

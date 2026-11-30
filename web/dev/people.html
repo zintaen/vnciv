@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>People (dev)</title>
+  <meta name="robots" content="noindex">
+  <link rel="icon" href="data:,">
+  <style>
+    html, body { margin: 0; height: 100%; background: #cfd6d8; font: 13px system-ui, sans-serif; }
+    canvas { display: block; width: 100%; height: 100%; }
+    #ui { position: fixed; top: 8px; left: 8px; background: #fffd; padding: 6px 8px; border-radius: 6px; }
+  </style>
+</head>
+<body>
+  <div id="ui">
+    clip <select id="clip"></select> quality <select id="q"><option>real</option><option>clean</option></select>
+    <label><input type="checkbox" id="spin"> turn</label> <span id="info"></span>
+  </div>
+  <canvas id="c"></canvas>
+  <script type="module">
+    // Lineup of every character (dev only): ?clip=walk&q=clean&t=0.3&yaw=0.6&zoom=face&ids=man,woman&lod=1&veh=scooter
+    import * as THREE from "../js/vendor/three/three.module.js";
+    import * as C from "../js/ext/game/chars.js";
+    const P = new URLSearchParams(location.search);
+    const canvas = document.getElementById("c");
+    const R = new THREE.WebGLRenderer({ canvas, antialias: true });
+    R.setPixelRatio(Math.min(devicePixelRatio, 2)); R.shadowMap.enabled = true;
+    R.outputColorSpace = THREE.SRGBColorSpace; R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = 1.05;
+    const scene = new THREE.Scene(); scene.background = new THREE.Color("#cfd6d8");
+    const cam = new THREE.PerspectiveCamera(28, 1, 0.1, 100);
+    const sun = new THREE.DirectionalLight("#fff3e0", 2.6); sun.position.set(3, 6, 5); sun.castShadow = true;
+    sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -8, right: 8, top: 4, bottom: -2 });
+    scene.add(new THREE.HemisphereLight("#e6eeff", "#9a8a70", 1.4), sun);
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(40, 20), new THREE.MeshLambertMaterial({ color: "#b8b3a6" }));
+    ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
+    C.configure({ base: new URL("../", location.href).href });
+    const lib = await C.loadChars();
+    if (!lib) { document.getElementById("info").textContent = "no chars"; throw new Error("no chars"); }
+    await Promise.all(C.charIds().map(C.loadChar)); // (every LOD0: this page shows any of them)
+    if (P.get("q")) C.setCharQuality(P.get("q"));
+    document.getElementById("q").value = C.charQuality();
+    const ids = P.get("ids") ? P.get("ids").split(",") : C.charIds();
+    const clipSel = document.getElementById("clip");
+    for (const n of C.clipNames()) clipSel.add(new Option(n, n));
+    clipSel.value = P.get("clip") || "idle";
+    if (P.get("crowd")) { // perf: ?crowd=160&near=4&frames=4 → window.__perf {ms (JS per update), heapMB, live, instanced}
+      const n = +P.get("crowd"), crowd = new C.Crowd(scene, { near: +(P.get("near") || 8), nearR: 30, farR: 150, frames: +(P.get("frames") || 8), lod2R: +(P.get("lod2R") || 60), shadows: P.get("shadows") !== "0", renderer: P.get("imp") === "0" ? null : R, cell: P.get("phone") ? [32, 64] : [48, 96] });
+      const ids2 = C.charIds(), ms = [];
+      const mem = () => (performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1e6) : null), heap0 = mem();
+      for (let i = 0; i < n; i++) crowd.add({ char: ids2[i % ids2.length], x: ((i % 16) - 8) * 3, z: -Math.floor(i / 16) * 9, yaw: Math.PI, speed: i % 4 ? 1.3 : 0, clip: i % 9 === 0 ? "talk" : null });
+      R.setSize(innerWidth, innerHeight, false); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix();
+      cam.position.set(0, 1.7, 8); cam.lookAt(0, 1.2, -20);
+      const eye = new THREE.Vector3(0, 1.7, 8);
+      let k = 0;
+      R.setAnimationLoop(() => {
+        for (const h of crowd.members) if (h.speed) h.z += h.speed / 30;
+        const t0 = performance.now(); crowd.update(1 / 30, eye); ms.push(performance.now() - t0);
+        R.render(scene, cam);
+        if (++k === 120) window.__perf = { ms: +(ms.slice(30).reduce((a, b) => a + b, 0) / (ms.length - 30)).toFixed(3), heapMB: mem(), heap0MB: heap0, live: crowd.live, impostors: crowd.impostors, instanced: [...crowd.batches.values()].reduce((a, b) => a + b.n, 0), batches: crowd.batches.size, calls: R.info.render.calls, tris: R.info.render.triangles };
+      });
+      throw "crowd mode";
+    }
+    const lod = +(P.get("lod") || 0), gap = 0.9;
+    const figs = ids.map((id, i) => {
+      let o;
+      if (lod) { o = { object: new THREE.Mesh(C.bakePose(id, clipSel.value, +(P.get("t") || 0)), new THREE.MeshLambertMaterial({ vertexColors: true })), update() {} }; o.object.scale.setScalar(lib.m.characters[id].scale); }
+      else { o = C.character(id, P.get("hair") ? { hair: P.get("hair") } : {}); o.object.traverse((n) => { n.castShadow = true; }); if (P.get("face") !== "0") o.face(true); }
+      o.object.position.x = (i - (ids.length - 1) / 2) * gap;
+      scene.add(o.object);
+      return o;
+    });
+    let veh = null;
+    if (P.get("veh")) { veh = C.vehicle(P.get("veh")); scene.add(veh.object); C.mount(figs[0], veh, P.get("seat") || "seat"); if (P.get("seat2")) { const p2 = C.character(P.get("seat2")); scene.add(p2.object); C.mount(p2, veh, "seat2"); figs.push(p2); } }
+    const play = () => { if (lod) return; for (const f of figs) { if (!veh || f.object.parent === scene) f.play(clipSel.value, 0); f.mixer.setTime(+(P.get("t") || 0)); } };
+    play();
+    clipSel.onchange = play;
+    document.getElementById("q").onchange = (e) => C.setCharQuality(e.target.value);
+    const zoom = P.get("zoom");
+    const W = ids.length * gap;
+    function size() { const w = innerWidth, h = innerHeight; R.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); }
+    addEventListener("resize", size); size();
+    if (zoom === "face") { const x = figs[0].object.position.x, y = 1.42 * lib.m.characters[ids[0]].scale; cam.position.set(x, y + 0.05, 1.3); cam.lookAt(x, y, 0); cam.fov = 22; cam.updateProjectionMatrix(); }
+    else if (veh) { cam.position.set(3.2, 1.6, 3.2); cam.lookAt(0, 0.9, 0); }
+    else { const d = Math.max(4, W * 1.25); cam.position.set(0, 1.2, d); cam.lookAt(0, 0.85, 0); }
+    const yaw = +(P.get("yaw") || 0);
+    for (const f of figs) if (!veh) f.object.rotation.y = yaw;
+    let last = performance.now();
+    R.setAnimationLoop((now) => {
+      const dt = Math.min(0.05, (now - last) / 1000); last = now;
+      if (!P.has("t")) for (const f of figs) f.update(dt);
+      if (document.getElementById("spin").checked) for (const f of figs) f.object.rotation.y += dt * 0.6;
+      R.render(scene, cam);
+    });
+    document.getElementById("info").textContent = `${ids.length} characters, ${C.charQuality()}`;
+    window.__ready = true;
+  </script>
+</body>
+</html>

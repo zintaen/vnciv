@@ -11,7 +11,7 @@
 //     as chars.js drivable models; E beside one gets on (the character mounts and plays ride / drive), E again (stopped)
 //     gets off and leaves it parked.
 // Nothing here owns the loop: mode.js calls frame() inside its 30 fps update.
-import { loadChars, character, vehicle, mount, dismount, Crowd } from "./chars.js";
+import { loadChars, loadChar, character, vehicle, mount, dismount, Crowd } from "./chars.js";
 import { buildGraph } from "./drive/roads.js";
 import { lightAt } from "../../core/graph.js";
 import { pedSignals } from "./world/place.js";
@@ -22,7 +22,7 @@ import { makePersona } from "./npc/persona.js";
 import { decodeLook, LOOK } from "./logic.js";
 import { hashStr as hash } from "../../core/util.js";
 
-export const WALK = 1.4, RUN = 3.8; // m/s: the chibi gait clips' range (G5a CHARS.md: feet stay planted)
+export const WALK = 1.4, RUN = 3.8; // m/s: the gait clips' own speeds (chars/CHARS.md: feet stay planted)
 const PAINTS = ["#c0392b", "#e6b422", "#2e86c1", "#1e8449", "#f5f0e6", "#7d3c98", "#e67e22", "#d9667a", "#6d8f6a", "#3f7cc0"];
 const TROU = ["#2f3a4f", "#3b4f74", "#24242a", "#f5f0e6", "#6b5a45", "#2a2622"];
 
@@ -31,15 +31,25 @@ export function charFor(p) {
   if (!p) return "man";
   if (p.group === "child") return "child";
   if (p.group === "elderly") return "elder";
-  const j = { farmer: "farmer", fisher: "farmer", trader: "vendor", office: "office", teacher: "office", doctor: "office", factory: "worker", worker: "worker" }[p.job];
-  return j || (p.look % 7 === 0 ? "aodai" : p.look % 2 ? "woman" : "man");
+  const f = p.look % 2; // (the look seed, not a persona attribute)
+  const j = { farmer: f ? "farmer_f" : "farmer", fisher: "farmer", trader: "vendor", office: f ? "office_f" : "office", teacher: f ? "office_f" : "office", doctor: "office", factory: "worker", worker: "worker" }[p.job];
+  return j || (p.look % 7 === 0 ? "aodai" : f ? "woman" : "man");
 }
 export const paintsFor = (p) => [PAINTS[(p?.look >>> 3) % PAINTS.length], TROU[(p?.look >>> 7) % TROU.length]];
-/** The player's figure from the look code: outfit (and hair for the plain ones) → character, colour → paint A. */
+/** A local's skin tone: one of the player's four tones by its look seed (no ethnic or regional rule). */
+export const skinFor = (p) => (p ? LOOK.skin[(p.look >>> 11) % LOOK.skin.length] : null);
+const HATS = [null, "hat_nonla", "hat_helmet", "hat_cap"]; // LOOK.hat → chars.js hat props
+const HAIRS = ["short", "long", "bun", "curly", "shaved"]; // LOOK.hair → chars.js hair styles
+/** The player's figure from the look code: outfit (and hair for the plain ones) → character; colour → paint A; hair,
+ * hat, skin tone and build → the character's options. */
 export function lookChar(code) {
   const L = decodeLook(code);
-  const id = ["aodai", "farmer", L.hair === 1 || L.hair === 2 ? "woman" : "man", "office", L.hair === 1 || L.hair === 2 ? "woman" : "man"][L.outfit] || "man";
-  return { id, paints: [LOOK.colour[L.colour], id === "aodai" ? "#f7f3ea" : TROU[L.build % TROU.length]] };
+  const f = L.hair === 1 || L.hair === 2; // long hair or a bun: the f1 body
+  const id = ["aodai", f ? "farmer_f" : "farmer", f ? "woman" : "man", f ? "office_f" : "office", f ? "woman" : "man"][L.outfit] || "man";
+  return {
+    id, paints: [LOOK.colour[L.colour], id === "aodai" ? "#f7f3ea" : TROU[L.build % TROU.length]],
+    hair: HAIRS[L.hair], hat: HATS[L.hat] ?? null, skin: LOOK.skin[L.skin], build: L.build,
+  };
 }
 
 export function createLive(S) {
@@ -49,10 +59,13 @@ export function createLive(S) {
   const pools = new Map(); // kind → [vehicle objects]
   let car = null, world = null, C = null, gen = 0;
 
-  async function init() {
+  /** The crowd library (chars.js loadChars) and npc.json; with a look code also that figure's LOD0 (loadChar), so
+   * figure(code) can make it. → true when ready. */
+  async function init(code) {
     ready ??= Promise.all([loadChars(), fetch(new URL("data/game/npc.json", document.baseURI)).then((r) => (r.ok ? r.json() : null)).catch(() => null)])
       .then(([lib, n]) => { N = n; if (!lib) ready = null; return !!lib; }); // (a failed load is tried again on the next call)
-    return ready;
+    const ok = await ready;
+    return ok && (code == null || loadChar(lookChar(code).id));
   }
   /** A new scene: crowd, road graph (idle), traffic, parked vehicles. */
   async function onWorld(w, scene) {
@@ -61,7 +74,8 @@ export function createLive(S) {
     world = w; C = scene;
     if (C.occupier_built) return; // Hoàng Sa: no locals, traffic or parked vehicles among the structures built under the occupation
     if (!(await init()) || my !== gen) return;
-    crowd = new Crowd(w.scene, { near: phone ? 4 : 8, nearR: phone ? 22 : 30, farR: FAR, frames: phone ? 4 : 8 });
+    crowd = new Crowd(w.scene, { near: phone ? 4 : 8, nearR: phone ? 22 : 30, farR: FAR, frames: phone ? 4 : 8, lod2R: phone ? 45 : 70, shadows: !phone,
+      renderer: w.renderer?.isWebGLRenderer ? w.renderer : null, cell: phone ? [32, 64] : [48, 96] }); // (impostors beyond lod2R; WebGPU: LOD2 meshes)
     w.cutCrowd(FAR);
     const idle = globalThis.requestIdleCallback ? (f) => requestIdleCallback(f, { timeout: 1500 }) : (f) => setTimeout(f, 50);
     // the world core's OSM road graph (one-way streets, turn restrictions, mapped lights, maxspeed) for the roads the
@@ -92,13 +106,16 @@ export function createLive(S) {
     if (car) { car.v.dispose(); car = null; }
     sim?.close(); sim = null; graph = null; parked = []; parkedAt = null;
     world?.setTraffic?.(null);
+    world = null; C = null; // (the released scene is not kept alive by these closures: mode.release, the phone heap)
   }
 
   // --- the player's figure --------------------------------------------------------------------------------------------
-  /** A rigged figure with the avatar() interface (userData.anim(dt, 0..1, run), dispose), or null before loadChars(). */
+  /** A rigged figure with the avatar() interface (userData.anim(dt, 0..1, run), dispose), or null until init(code)
+   * resolved (its LOD0 streams in: the mode shows the procedural avatar meanwhile and asks again). */
   function figure(code) {
-    const { id, paints } = lookChar(code), c = character(id, { paints });
+    const { id, ...opt } = lookChar(code), c = character(id, opt);
     if (!c) return null;
+    c.face(true); // (the player's own figure and the dialog preview: close-range face, real quality only)
     const o = c.object;
     o.userData.char = c;
     o.userData.anim = (dt, k, run) => { if (!o.userData.seated) c.move(k * (run ? RUN : WALK)); c.update(dt); };
@@ -128,7 +145,7 @@ export function createLive(S) {
       let m = members.get(w.i);
       if (!m) {
         const p = N && S.C?.state_abbr ? makePersona(N, S.C.state_abbr, `${C.id}:${w.i}`) : null;
-        m = crowd.add({ char: charFor(p), paints: paintsFor(p) });
+        m = crowd.add({ char: charFor(p), paints: paintsFor(p), skin: skinFor(p) });
         m.persona = p; members.set(w.i, m);
       }
       if (talk?.i === w.i) { // the local stops, turns to the player, talks

@@ -1797,6 +1797,96 @@ special_national_relic, state_abbr, x, y, lon, lat, scene (id of the scene holdi
 sources, file}], stats}`. Stamp keys: `city:<scene id>` (the client's own), `wonder:<wonders.json id>`,
 `relic:<name slug>`. Copied from wonders.json and relics.json (relics without a position are left out).
 
+### landmarks.json (web/data/game/landmarks.json, ~720 kB, ~140 kB gzipped; pipeline/build/game_landmarks.py)
+
+The famous built places, ranked by a published fame score, with a modelling tier. Built standalone (it needs the OSM
+extract): `uv run --group h3 python -m pipeline.build.game_landmarks` (reads `data/interim/game_landmarks/osm.json.gz`,
+Wikidata/vi.wikipedia caches in `data/raw/game_landmarks_wd/`; sources `h3_osm_vietnam`, `game_landmarks_wd`).
+`{version, built, osm_date, sources, rules: {candidates, merge, wikidata, fame, tiers, status, geometry, template,
+copyright}, stats, landmarks: [row]}`, rows by fame (descending):
+
+* `{id: "<scene or vn>:<wikidata or name slug[-osm id]>", name, name_en, wd, sitelinks, flags: [world_heritage|wonder|
+  special_relic|passport|region_architecture|sacred|culture], fame, rank (national, one per Wikidata item), tier: A|B|C,
+  template, state, scene (id or null), asset (kit asset name or null), status: modelled|parametric|pending|listed,
+  facts: {height_m: [v, unit Q], width_m, length_m, inception, style}, sources: [text]}`
+* in a scene (tier A/B): `x, y` (m from the scene origin, OSM area centroid), `osm`, `ring` (outline, flat), `lines`
+  (bridges: one flat polyline per OSM way of the item), `parts: [[h, min_h, roof:shape, roof:height, colour,
+  roof colour, x0, y0, …]]` (Simple 3D Buildings: the building:part ways when there are some), `tags`, `axis: [bearing°,
+  length, width]`; tier C rows only `x, y, osm`; outside the scenes `lon, lat, near_scene`, and when modelled
+  `models: [{asset, osm, lon, lat, front}]` (each model's origin, unturned: x east, z south; front = bearing, radians;
+  `asset` is the first) for the country layer to place.
+* Fame = Wikipedia sitelinks + list bonuses (rules.fame). Tier A = top 40 nationally + scene places with fame ≥ 6 +
+  every modelled place; B = other scene places with fame ≥ 3 and an outline; C = listed only.
+* Client (`web/js/ext/game/landmarks.js`, pure): `sceneRows(reg, id)`, `hidden(rows)` → a test for scene building rows
+  the landmarks replace (vertex mean inside a part or the outline), `shapes(rows, ground, modelled)` → `{position, color,
+  index}` of the parametric places on the lowest ground under each outline (walls in building:colour, roof in
+  roof:colour: #rgb, #rrggbb or a CSS-like name, else the template's; roof by OSM roof:shape: flat, gabled, hipped,
+  half-hipped, gambrel, mansard, skillion, pyramidal / cone, dome / onion, round / saltbox as gabled, other shapes
+  flat; with no tag the type's typical roof: pagoda, temple, dinh, chinese, palace, citadel Vietnamese curved, khmer,
+  cham_tower tiers, church a gabled nave (a tower-like part, height ≥ 2 × width, a flat top: no invented spire),
+  colonial and caodai hipped tiles, market gabled metal; mosque, hindu and the modern types (civic, tower, monument…)
+  a flat concrete top; pitched roofs only over near-rectangles, capped at 6 m (9 m Vietnamese / Khmer); bridges as
+  girders, rails, piers; walls as earthen ramparts (12 m foot, 4 m top, 5 m, grassed) or 2 m masonry walls 6 m
+  high). `sites(reg)` (one unit per kit model at its anchor, else the row),
+  `siteXY(row, frame)`, `footprint(row, kitAsset)`, `cutter(sites)` (map points inside what a site draws),
+  `nightSpec(night)`.
+  mode.js reads the file once (`cities.loadLandmarks()`) and sets `C.lmRows` (the scene's tier A/B rows); world.js
+  drops the blocks under them, adds kit models for rows with an `asset` (unturned at `x, y`, on the lowest unlifted
+  ground under the footprint) and one flat-shaded mesh for the rest. The older stylised `lm-<scene>` packs (Đức Bà,
+  Bến Thành, Tháp Rùa, Cầu Rồng) are gone; world.js still draws its primitive silhouettes for those four only where
+  landmarks.json has no row.
+* Tier-A models: `tools/blender/vnkit_lm.py` runs `tools/blender/lm_<scene>.py` and `tools/blender/lm/<asset>.py`
+  (one per model; `_*.py` there are shared helpers: `_shared.py` the building frame and facade features, `_vnroof.py`,
+  `_hue.py`, `_cham.py`), each `@landmark(name, scene, wikidata or name, night=, pack=, at=)` with its dimensions cited
+  in the module; packs `lma-<scene>.glb.gz`, then `tools/lod.py` over each (`--class landmark`) and `python
+  tools/kit_split.py`, which splits every pack into one pack per model, `lma-<scene>-<name>.glb.gz` with
+  `lod/lma-<scene>-<name>-l<N>.glb.gz` (byte-identical nodes, tools/glbsplit.py), listed in kit.json `scenes`, and
+  copies the node extras the world build reads (`rail`, `hide`) into the model's kit.json `landmark`. `-- hcm hn`
+  rebuilds those scenes' packs; `-- --preview DIR [--only a,b]` renders only. kit.json assets carry `landmark: {scene, key, id, front}`,
+  `materials: {name: [hex, roughness, metalness, surface]}` (named PBR materials, also in the .blend), `lod: 0`,
+  `night` (lit at night where the real one is): `"flood"` | `"windows"` | `{flood: true | "#rrggbb", windows: true,
+  accent: [[x, y, z, "#rrggbb", intensity (1)]…]}` (x, y, z in the model's frame, three.js metres). A model for a row
+  outside the scenes is found by `landmark.id` (any pack). Optional `landmark` fields: `site: [OSM ref, width m]`
+  (ground the model brings beyond its outline, an islet or a bridge: the size test allows it); `deck: {cx, cy (m from
+  the model origin), bearing (rad), half_w, prof: [[u, h]…]}` (a road bridge's raised deck, cosine-eased, 0 at both
+  ends: world.js lifts `ground()` there, landmarks.js `deckLift`, and cuts the roads over it every 8 m, `densify`, so
+  streets, walkers, vehicles and the player follow it; terrain, water, boats and the models keep the unlifted ground);
+  `trees: [[x, y, z, kit tree asset, height m]…]` (kit trees the game stands in the model from the `trees` pack instead
+  of modelled ones: lmdraw.js `modelMesh`). GLB node extras add `hide: [[x, y…]…]` (map frame from the row's x, y:
+  scene blocks whose middle lies inside are dropped) and `rail: [h, x0, y0, x1, y1…]` (a rail deck: world.js lifts the
+  rails and trains onto it, easing over 40 m past its ends; Long Biên). A place with no registry row (a square, a
+  fountain: Hồ Con Rùa) has `place: {scene, key, x, y, front}` instead of `landmark`; world.js stands it at x, y
+  (assets.js `kitPlaces(scene)`) and drops the blocks within its footprint's circle. Places outside the scenes register
+  with scene `"vn"` and a pack `lma-vn-<site>` that no scene lists; their frame is `tools/blender/lm/sites.json`
+  (`uv run --group h3 python tools/blender/osm_sites.py`: the OSM ways and nodes within a radius of each site, metres
+  from its lon/lat) and their kit.json `landmark` adds `osm, lon, lat` (scene null).
+* Surface detail (one system for every tier-A model): each material has a surface class (vnkit_lm.py `SURF`, its 4th
+  field or the first `SURF_RULES` pattern its name matches): 0 plain, 1 plaster, 2 clay tiles, 3 yin-yang tiles,
+  4 brick, 5 stone, 6 wood, 7 paving, 8 moss, 9 metal, 10 glass, 11 lacquer, 12 gilt, 13 slate / zinc, 14 trim,
+  15 grass, stored as the lma packs' COLOR_0 alpha = code / 15 (no paint tints there). assets.js gives those
+  geometries a `surf` attribute; lmdraw.js `lmMaterial(spec, top, o, surf)` (a MeshStandardMaterial for them) lays tile
+  code − 1 of the atlas `web/assets/game/tex/lm_detail_{albedo,normal}.webp` (`uv run --with numpy --with pillow
+  python tools/lm_textures.py`: original procedural art, 4 × 4 tiles of 256 px; albedo a near-neutral detail map ×
+  the vertex colour; normal map R, G = tangent x, y, B = the roughness variation) world-space triplanar at `LM_TILE`
+  metres a tile, roughness / metalness by class × the variation, and rain stains plus a darker damp foot (procedural,
+  world space) on plaster, brick, stone and trim. The .blend and `--preview` renders box-project the same tiles.
+  The WebGPU path (gpu.js) leaves this material unhinted: plain vertex colours there; no KTX2 copy of the atlas yet.
+* Budgets per file (assets.test.mjs): a pack a scene fetches before its first frame ≤ 200 kB gz, one streamed after it
+  (the tier-A models, LATE, culture, the country layer's `lma-vn-*`) ≤ 450 kB (vehicles2, not wired yet: 550 kB); one
+  tier-A model per pack; the detail atlas ≤ 250 kB. Per phase: tests/test_payload_budget.py ("Game asset streaming").
+* Curated rows: `game_landmarks.CURATED` adds places no list names but a model stands at (flag `curated`, bonus 0):
+  Chùa Thiên Mụ (Q975568), Chùa Cầu (Q1091054).
+* Drawing (`web/js/ext/game/lmdraw.js`, three.js): `modelMesh(asset)` / `shapeMesh(rows, ground)` each with its own
+  material (crossfades); night by `LM_NIGHT` (world.setDay, the day–night clock): flood = the surface colour × the
+  flood colour as emission, brightest at the base; windows = the kit's dark blue glass glows warm (world.js's rule);
+  accents = a pool of 3 point lights (no shadows) on the anchors nearest the eye, made the first time one is near,
+  hidden in the clean look (no post chain). `NIGHT_LM` holds the knobs.
+* Country layer (stream.js): rows outside the scenes stand within `SITE_RANGE` (desk 25 map units = 5 km, phone 10):
+  the kit model when kit.json has one (its pack loaded on approach; none in it → the parametric form), else the
+  parametric form; unturned at `map`, on the lowest ground under the footprint (the diorama's ground within its
+  square + 560 m, else the finest built tile, raised again when a finer one arrives), fading in/out over `FADE`; the
+  layer's houses and trees inside it are left out (tiles built before the registry arrived keep theirs).
+
 ### cities.js (client loader, ES module, no side effects until called)
 
 * `listCities() → Promise<manifest>` (cached; a failure is not).
@@ -1805,7 +1895,7 @@ sources, file}], stats}`. Stamp keys: `city:<scene id>` (the client's own), `won
   fails (or reads it first with `prefer: "json"`). Rejects on an unknown id or when nothing can be read; a server
   answering a range request with 200 is refused (the whole archive is never downloaded). The last 3 scenes are cached.
 * `archiveUrl(manifest)`: the manifest's `url`, or `dev_url` on localhost; `?game_tiles=r2|dev` overrides.
-* `loadTravel()`, `loadPassport()` → the two JSON files above (cached); `nearestCity(manifest, mapX, mapY)` →
+* `loadTravel()`, `loadPassport()`, `loadLandmarks()` → the JSON files above (cached); `nearestCity(manifest, mapX, mapY)` →
   `{city, km}`; `configure({fetch, base, search, host})` for tests (`node web/js/ext/game/cities.test.mjs`).
 * CSP: `connect-src` already lists `https://tiles.atlasvn.online` (the H3 grid).
 
@@ -1861,8 +1951,10 @@ sources, file}], stats}`. Stamp keys: `city:<scene id>` (the client's own), `won
   local vehicles (phones 56) on the streets nearest the player first (spacing × 0.22), 220 sidewalk walkers (80);
   animals by a stated rule (a dog in front of ~6 % of shops, chickens by low houses ≤ 7.5 m, ducks on rivers and lakes,
   egrets on the dry edge, buffalo with an egret on open ground of towns under 6,000 buildings). The first view is built
-  from the `nhaong`, `props` and landmark packs; `assets.LATE` (trees, vehicles, people, boats, animals), the detail
-  textures and the country layer load after the first frame (`world.late()`, `world.kitLife()` swaps the kit in).
+  from the `nhaong`, `props` and `midrise` packs and the tier-A models the build reads (assets.js `scenePlan`);
+  `assets.LATE` (trees, vehicles, people, boats, animals), the other tier-A models, the coarser LOD levels, the detail
+  textures and the country layer load after the first frame (`world.late()`, `world.kitLife()` swaps the kit in;
+  "Game asset streaming").
   Starts score a street lined with kit houses ahead. Rides: the country tiles' roads, rail and rivers drawn along the
   way, kit trees (bàng, dừa, tre) within ~200 m of the track, the kit coach or fishing boat, a five-car train on rails.
 * **G1.7 big-city facades** (geom.js `buildings().blocks`, world.js, gpu.js; pack `midrise`, loaded with the landmark
@@ -2202,6 +2294,28 @@ z9 again as it eases out), advance the game clock by `gameS`, and call `play.ent
 cruise position and heading (convert with `toLocal`). Debug page used for the screenshots: scratchpad
 `phaseG5/drive/drive.html` (served with `node serve.mjs 8793`, `?city=hcm&x=&y=&r=&n=&t=`).
 
+## Role-play people (G5a / humans: tools/blender/chars.py, humans.py, mh.py; web/js/ext/game/chars.js)
+
+The contract is `web/assets/game/chars/CHARS.md` (format, options, budgets) and `chars.json` version 2. In short:
+* Bodies are MakeHuman 1.x CC0 data (pinned commit, fetched to `data/raw/big/makehuman`, licence in
+  `web/assets/game/LICENSES/`); clothes, hair, props, vehicles and every clip are made in code. One 41-bone skeleton
+  (body, jaw, two bones per finger, áo dài spring bones), LOD0 UVs + fabric ids + morphs blink/smile/talk, hair cards,
+  procedural WebP textures in tiers s / m and the face tier f (`chars/tex/lod.json`; `faces.glb.gz` + face textures,
+  real quality, near figures only, `Character.face(on)`), smooth skinning (≤ 4 bones), LOD0 (near, skinned) + LOD1 / LOD2 (far crowds, baked
+  poses), people `COLOR_0` alpha = (tint + 4 × material) / 16 (tint 1 paint A, 2 paint B, 3 skin tone; material 0 hard,
+  1 skin, 2 cloth, 3 hair).
+* `character(id, {paints, skin, hair, hat, build})`; `setCharQuality("real" | "clean")` (auto "clean" on small devices);
+  `Crowd` members may carry `skin`; `Crowd` options `lod2R`, `shadows` (live.js: off for far figures on phones), `renderer` (impostors beyond lod2R). Seated clips draw the figure at scale 1 (the seats are real size).
+* Streaming (tools/chars_split.py): the people ship as parts, each ≤ 200 kB gz: `loadChars()` fetches `BASE_FILES`
+  (people-base: skeleton, clips, props, LOD2; people-lod1; vehicles), `loadChar(id)` that character's LOD0 + its body's
+  hair (`charFiles(man, id)`) for the player (live.js `init(code)`) and for crowd members within nearR (they stay LOD1
+  batches until it lands); `character(id)` is null (and starts the load) until then. `texFiles(tier)` lists a texture
+  tier's files ("s" clean, "m" real, "f" the face tier) as the loader fetches them. faces.glb.gz (face tier, real
+  quality, near figures, on demand) is lazy, cap ≤ 450 kB.
+* Budgets (test): each eagerly fetched part ≤ 200 kB gz; the whole set of meshes ≤ 1.8 MB (every character's LOD0 and
+  all hair: what a long visit may pull, never at once); with the "m" textures ≤ 2.0 MB, with "s" ≤ 1.85 MB; LOD0 ≤ 10k
+  triangles, LOD2 < 600 per character; meshes + m + the face tier ≤ 2.25 MB.
+
 ## Role-play locals (G5b: pipeline/build/game_npc.py, web/js/ext/game/npc/)
 
 Fictional people with a life and a place: a persona drawn from the province's statistics, a daily schedule, a dialogue
@@ -2311,7 +2425,8 @@ short canvas fade while the country layer, the renderer and the player's figure 
   faces the player. One `drive/traffic.js` sim on the scene's road graph (built in idle time) owns the streets within
   250 m (phone 160 m), with the player as focus and obstacle; world.js draws its agents scaled by their alpha. Parked
   motorbikes and cars (`planParked`, re-planned every 300 m) are drawn near the player; E gets on, E (stopped) gets off.
-  Player speeds: walk 1.4 m/s, run 3.8 m/s (the chibi gait, feet planted).
+  Player speeds: walk 1.4 m/s, run 3.8 m/s (the gait clips' own speeds, feet planted). The player's figure takes the
+  whole look code (`lookChar`: outfit → character, colour, hair, hat, skin tone, build); locals' skin tone `skinFor`.
 * **Travel**: every travel leg is ridden in the world (`ride.js createRide`): train, coach, ferry or plane on the
   draped leg with a chase camera, 20 s + 0.15 s/km (25–90 s), never under the Worker's minimum for the leg; the next
   scene is built where it stops (`enter(id, {arrive})`). On a vehicle, road legs can be driven (`drive/cruise.js`,
@@ -2378,14 +2493,46 @@ building|landmark] [--tiers 1,2,3] [--encoder DIR]` (Blender 4.2+). kit.json nam
 - `look/lod.js`: `lodLevel(entry, {dist, fovY, viewH, tier, refViewH})` → the `lods[]` entry to draw (clean one level
   coarser); `lodBands(entry, cfg)` → `[{level, from, to}]` metres (the same rule); `lodFade(band)` → `[in0, in1, out0,
   out1]` (±10 % of each edge). Rerun tools/lod.py after changing a pack (its outputs for that pack are replaced).
-- Runtime (assets.js): a pack's coarser levels load with it as `getAsset("<name>@<level>")`; `lodEntry(name)` (null =
-  one level); `setLite(on)`: `getAsset(name)` gives LOD1 (mode.js sets it from the starting tier: the ⚙️ choice, else
-  the stored probe verdict; the kit.json `lite` list of culture3d maps onto it). Crossfade: vertex attribute `lodF`
+- Runtime (assets.js): a pack loads its base level only; a coarser level is fetched when first needed,
+  `needLevel(name, level)` (false while it loads: the file of that pack and level, every asset of the pack at once;
+  `onLevels(fn)` hears each landing; `levelDone`, `levelsIdle`), then `getAsset("<name>@<level>")`; `lodEntry(name)`
+  = the levels loaded so far (null = one), `lodFull(name)` = every level (lod.json, `lodTable()`). world.js asks after
+  the first frame: kbucket for the bands its instances fall in (the finer level draws a band until its own lands),
+  kitLife for the trees' LOD1 tiles, lmLod for the tier-A models. A kit level whose file is not smaller than the finer
+  one is left out (tools/lod.py; the people pack's LOD1). `setLite(on)`: `getAsset(name)` gives LOD1, and a pack whose every asset has a LOD1 loads its
+  `lod/<pack>-l1.glb.gz` in place of LOD0 (under the plain names too; LOD0 is then never downloaded). mode.js sets it
+  from the ⚙️ choice (real = off, clean = on), else on for phones, else from the stored probe verdict. Crossfade: vertex attribute `lodF`
   (per instance or per vertex) read by `kitPatch` / `lodPatch` (a 4×4 ordered dither by the camera's distance to the
   model's origin; the next level draws the exact complement; an end < 1.5 m = no fade, so a mesh without it is drawn).
 - Custom vertex attributes of a pack (names starting with "_", e.g. `_RM` roughness/metalness) pass through to the
   LOD files in their accessor format (glb.py `read_kit` → `attrs`, `write_glb(records[].attrs)`).
-- Now: every kit pack (13; 1.2 MB of LOD files). No Draco/meshopt (the CSP forbids their WebAssembly).
+- Now: every kit pack and every tier-A model (5.2 MB of LOD files, fetched per level on demand). No Draco/meshopt
+  (the CSP forbids their WebAssembly).
+
+### Game asset streaming (assets.js scenePlan / needLevel, world.js lmLod, chars.js loadChar; tests/payload_phases.mjs)
+
+Rule: the first frame waits only for what it draws; everything else streams after it by proximity and need, at the
+quality it would have had up front (a level or model not in yet is stood in by a finer level, or by nothing until its
+first level fades in; never by a coarser one). Per scene visit, in order:
+
+| phase | what | when |
+|---|---|---|
+| first entry | the game feature, the scene's data (manifest, country, travel, passport, `<scene>`.json, landmarks.json, look), kit.json, lod.json, the packs `scenePlan(scene, buildModels(rows)).first` (core less LATE, `midrise`, and the tier-A models of rows with no outline, whose low parts drop the blocks under them), the people's `people-base` + `people-lod1` + `vehicles`, the player's LOD0 + its body's hair, the texture tier (`m` real / `s` clean) | before the first frame (mode.js `enter`; the people in parallel, the procedural figure until the player's LOD0 lands) |
+| late | `assets.LATE` (boats only where the scene has rivers), the world's detail textures (`detailFiles`), the landmark detail atlas | after the first frame (`world.late()`) |
+| tier-A models | each place a Group of its LOD levels (lod.json bands and the dithered crossfade, as the kit): the level of the band it is in, and while the camera closes in the next finer one within `LM_PREFETCH` (1.15) of its band; nearest place first, two files at a time; compiled off the frame, the first level fades in over 0.6 s | after the first frame, then as the camera moves |
+| coarser kit levels | L1–L3 per pack and level when an instance first falls in that band (phones in lite: their base is L1) | after the first frame, as the view needs |
+| people | a crowd member's LOD0 + hair when it comes within `nearR` (LOD1 batches meanwhile); the face tier (`faces.glb.gz` + `f` textures) on the first close face, real tier only | on approach |
+| lazy | culture packs, `vehicles2`, `nature`, the country layer's `lma-vn-*`, sounds (after a gesture, with sound on) | on need or never |
+
+Budgets (tests/test_payload_budget.py, measured through the loaders with a recording fetch, `node
+tests/payload_phases.mjs`, for hn, hcm, dn × desktop real 1080 px / phone clean lite 740 px): first entry ≤ 3,780 kB
+(3,029, hn desktop; 6,608 when every pack, level and the whole people file came up front); each file fetched before a
+first frame ≤ 200 kB, any other ≤ 450 kB (vehicles2 550: not wired; the Basis transcoder 560: only for pages whose
+CSP allows WebAssembly); the steady-state models of a camera standing at the scene's worst spot (100 m grid) ≤ 1.6 MB
+(1,471 kB, hcm desktop: the core packs and 10 tier-A models at the levels it draws; 1.3 MB was the old core + whole
+scene pack budget, before the 30 tier-A models); the coarser kit levels ≤ 1.2 MB (all of them, any can come into
+view); the people ≤ 2.2 MB (every LOD0 + hair + the face tier); everything served ≤ 22.5 MB (every data and game
+file a visitor could pull; none of it up front).
 
 ### City LOD and culling (world.js; tiers set by look/shade.js `world.setLodTier`)
 
@@ -2471,7 +2618,7 @@ v2) while day–night says it is dark (`alpha` = darkness), `lightFrame` from th
 `cable[].path` (spacing illustrative) during `service` hours; ferries on their travel.json leg at the listed
 departures (routes in `ferry_routes_without_timetable` stay illustrative). Light the sprites only at close zoom.
 
-**3D kit pack** `assets/game/vehicles2.glb.gz` (~200 kB, 19 models) from `blender -b --factory-startup -P
+**3D kit pack** `assets/game/vehicles2.glb.gz` (~490 kB, 19 models; phones load its LOD1 instead, lod.json) from `blender -b --factory-startup -P
 tools/blender/vnkit_v.py [-- --sheet DIR]` (runs vnkit.py's helpers without its main(); replaces only the
 `vehicles2` entry of kit.json and its assets; a bare `vnkit.py` run rewrites kit.json, so run vnkit_v.py after it).
 Not in kit.json `core`. Each asset carries `lights: {head, tail, left, right}` (model metres, +z forward).
@@ -2502,6 +2649,41 @@ island ferries.
 `vhlss_2022_per_100_households` (sourced, VHLSS 2022 table 7.3); `former_provinces` (63, VHLSS table 1.10 region, atlas
 x, y), `states` (34 new provinces → region of the former province holding the seat), `tet_months`, `rain_mm`,
 `raincoat_share`, `rules`. Tests: `node web/js/ext/street/atlas-v.test.mjs`, `tests/test_transit.py`.
+
+## Culture objects and kit materials (stream culture3d: tools/blender/vnkit_c*.py)
+
+**Kit materials** (any pack): an asset authored with named materials (`vnkit_lib.MAT`: paint, chrome, alu, rubber,
+glass, bamboo, wood, lacquer, terracotta, retro-reflective sign sheeting…) carries a per-vertex GLB attribute `_RM`
+(uint8 normalized VEC2: roughness, metalness; parts given a plain hex colour get 0.8, 0) and kit.json `"pbr": true`.
+`assets.js parsePack()` exposes it as geometry attribute `rm` (itemSize 2, 0..1); the Lambert material ignores it, the
+realistic tier (stream look) reads it. `COLOR_0` stays the albedo × baked AO; with `Asset(wear=…)` it also holds baked
+grime (road dust on the lowest 0.7 m, blotchy dirt, darker in crevices) and `_RM` gets the matching roughness rise.
+The same values are in the `.blend` as corner colour attribute `RM` (R roughness, G metalness) for baking.
+
+**Replaced ids**: vnkit_c.py's `replace(id, pack)` swaps the model behind an existing id (same pack, same paint A/B
+meaning, `lights` anchors re-measured for vehicles2 ids), so world.js, ride.js, vehicles_v.js and sacred/plan.js keep
+working. Footprints follow published dimensions (sources in each vnkit_c_*.py header).
+
+**`culture-*` packs** (not in kit.json `core`, nothing loads them yet; split so each is loaded by need):
+`culture-street` (pho_stall, market_stall, tra_da, ganh_hang_rong, non_la: city streets), `culture-village` (lua_phoi,
+rom_ra, chum_vai, hang_rao_tre, gieng_lang, cong_lang, cay_da), `culture-home` (ban_tho, cau_doi, cay_quat, cay_dao,
+long_den, quat, co: homes and festivals), `culture-water` (boat_junk, ben_nuoc), `culture-rail` (train_se, metro_car;
+origin on the rail top). Load with `loadPack("culture-street")` then `getAsset(id)` like any pack. The order they were
+made in and the rule that ranks them: `python3 tools/culture3d_rank.py` (table in ASSETS.md). Budgets (checked in
+assets.test.mjs): two-wheelers ≤ 5000 tris, every other vehicle, boat and rail car ≤ 6000 (tools/lod.py's LOD0 cap for
+class "vehicle"), hand props ≤ 1500, others ≤ 9000, cây đa ≤ 12000; the whole kit ≤ 3 MB gzipped, no pack over 1 MB.
+
+**Lite** (phones, the clean tier): every kit pack has LOD1..3 in `lod.json` (tools/lod.py; `_RM` kept on the
+pbr assets); `assets.js setLite(true)` loads a pack's LOD1 file in place of LOD0 when every asset of the pack has a
+LOD1 (all culture3d packs do), so light devices never download LOD0. Remake after a pack changes:
+`uv run --with pillow python tools/lod.py web/assets/game/<pack>.glb.gz --pack <pack> --class vehicle|building|prop`
+(vehicle: vehicles, vehicles2, boats, culture-water, culture-rail; building: culture-street / -village / -home; prop:
+props). mode.js loads `boats` only when the scene has rivers (world.js puts boats on `C.rivers` only).
+
+Build: `blender -b --factory-startup -P tools/blender/vnkit.py` then `vnkit_v.py` then `vnkit_n.py` (each rewrites its
+packs' kit.json entries), then `node web/js/ext/game/assets.test.mjs`. Preview without writing packs:
+`blender -b --factory-startup -P tools/blender/vnkit_c_sheet.py -- OUT [id …]` and
+`uv run --with pillow python tools/culture3d_sheet.py OUT sheet.png`.
 
 ## Regional life (phase R: pipeline/build/ext_regions.py, web/js/ext/regions/)
 

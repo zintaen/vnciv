@@ -617,7 +617,9 @@ CHECKS = [
          steps=[("until", "window.__game && __game.world && document.querySelector('.gm-loading').hidden && __game.me.userData.char"),
                 # (parked vehicles are planned once the world core's road graph and sim exist, in idle time: wait for them)
                 ("until", "__game.live.parked.length > 0"), ("wait", 500), ("js", "window.dispatchEvent(new Event('blur'))"),  # (then no frames: software GL is slow)
-                ("js", "__game.setLook('121050')"), ("save", "rig", "!!__game.me.userData.char && __game.me.parent === __game.world.scene"),
+                ("js", "__game.setLook('121050')"),
+                # (humans: a look whose body part is not loaded yet streams in, then swaps in: wait for it)
+                ("until", "__game.me.userData.char && __game.me.parent === __game.world.scene && __game.lookWant === '121050'", 30000), ("save", "rig", "!!__game.me.userData.char && __game.me.parent === __game.world.scene"),
                 ("js", "window.__on = __game.live.getOn(__game.live.parked[0], __game.me); __game.setLook('221050')"),
                 ("save", "seat", "[__on, !!__game.live.car, !!__game.me.userData.char, !!__game.me.parent && __game.me.parent !== __game.world.scene]"),
                 ("js", "__game.live.car.st.v = 0; window.__off = __game.live.getOff(__game.me)"),
@@ -640,11 +642,11 @@ CHECKS = [
     # (the download fails until __allow: every try while the scene opens fails, however its loads interleave)
     dict(name="game: a failed character download is tried again (rigged figures and vehicles not lost until a reload)",
          url="#game=hn", init="localStorage.setItem('vnciv-game', JSON.stringify({v: 1, char: {name: 'Lan', home: 'HN', look: '021050'}, stamps: {}, city: 'hn'}));"
-                              "(() => { const f = window.fetch, w = console.warn; let n = 0; window.fetch = (u, ...a) => (/chars\\/people\\.glb\\.gz/.test(String(u)) && !window.__allow && ++n ? Promise.resolve(new Response(null, {status: 503})) : f(u, ...a));"
+                              "(() => { const f = window.fetch, w = console.warn; let n = 0; window.fetch = (u, ...a) => (/chars\\/people-base\\.glb\\.gz/.test(String(u)) && !window.__allow && ++n ? Promise.resolve(new Response(null, {status: 503})) : f(u, ...a));"
                               " console.warn = (...a) => (/^game chars/.test(String(a[0])) ? 0 : w(...a)); })()",
          steps=[("until", "window.__game && __game.world && document.querySelector('.gm-loading').hidden"), ("wait", 1500),
                 ("save", "first", "!!__game.me.userData.char"), ("js", "window.__allow = true; __game.live.init().then((ok) => { window.__ok = ok; })"), ("until", "window.__ok !== undefined"),
-                ("js", "__game.setLook(__game.lookCode())"), ("save", "then", "[__ok, !!__game.me.userData.char]"), ("js", "__game.exit()"), ("wait", 800)],
+                ("js", "__game.setLook(__game.lookCode())"), ("until", "!!__game.me.userData.char", 30000), ("save", "then", "[__ok, !!__game.me.userData.char]"), ("js", "__game.exit()"), ("wait", 800)],
          expect="S.first === false && S.then.join() === 'true,true' || (console.log(JSON.stringify(S)), false)"),
     # --- one feature, one opener (Anh, 2026-11-30) ---
     dict(name="one opener: desktop, each data-opens value on at most one visible control; the removed second openers stay gone", url="?lang=en",

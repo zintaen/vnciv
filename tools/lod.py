@@ -49,7 +49,8 @@ RULES = (
     "One authored high-detail asset per model; LOD1..LOD3 are made from it at build time (Blender collapse decimation "
     "to 50 % / 20 % / 6 % of LOD0's triangles after dropping connected parts smaller than 2 % / 5 % / 10 % of the asset's "
     "extent, never under 12 triangles per part left, since forcing a box below that makes spikes; a level that does not drop below the level before is "
-    "left out). Levels switch by the asset's projected size: LOD0 while its bounding-sphere diameter covers >= 25 % of "
+    "left out, in triangles or, for a kit pack, in gzip bytes). Levels are fetched one file per pack and level, when "
+    "an instance first falls in that level's band (assets.js needLevel), never all up front. Levels switch by the asset's projected size: LOD0 while its bounding-sphere diameter covers >= 25 % of "
     "the view height, LOD1 >= 10 %, LOD2 >= 4 %, LOD3 below (fractions at a 1080 px tall view; smaller views scale the "
     "fraction down by viewH / 1080, so phones switch sooner). At 4 % of a 1080 px view an asset is ~43 px tall, where "
     "6 % of its triangles still keep the silhouette. Tier 'real' (near-photoreal PBR, desktop, <= 8 ms/frame) uses the "
@@ -202,12 +203,18 @@ def main():
             if p.exists() and not (a.kind == "kit" and lv == 0):
                 f = f"lod/{a.pack}-l{lv}.glb.gz"
                 files[lv] = (f, gz(p, out / f))
+        if a.kind == "kit":  # a coarser file that is not smaller than the finer one saves no download: left out (the
+            # finer level then covers its band; the people pack's L1 gzipped to 54.6 kB against LOD0's 54.4 kB)
+            for lv in sorted(files)[1:]:
+                prev = max(k for k in files if k < lv)
+                if files[lv][1] >= files[prev][1]:
+                    (out / files.pop(lv)[0]).unlink()
         ktx = [] if a.encoder else None
         assets = {}
         for name, st in stats.items():
             lods = [{"level": int(lv), "file": files[int(lv)][0], "tris": v["tris"], "verts": v["verts"],
                      "bytes": files[int(lv)][1], "screen": BUDGETS["lod"][int(lv)]["screen"]}
-                    for lv, v in sorted(st["lods"].items(), key=lambda x: int(x[0]))]
+                    for lv, v in sorted(st["lods"].items(), key=lambda x: int(x[0])) if int(lv) in files]
             e = {"pack": a.pack, "kind": a.kind, "class": a.cls, "radius": st["radius"], "lods": lods}
             if a.kind == "textured":
                 m = dict(maps.get(name, {}))

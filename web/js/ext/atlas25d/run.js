@@ -56,7 +56,7 @@ export function start(app) {
   if (!Mo || !cam0 || app.atlas25d) return;
   const phone = !!(app.isMobile?.() || matchMedia("(pointer: coarse)").matches);
   const stats = { mode: "off", why: "", tiles: 0, queued: 0, detail: 0, ms: 0, q: 0, alpha: 0, base: 0, max: cam0.maxScale };
-  let W = null, building = null, L = null, usedAt = 0, kickUntil = 0, lastT = 0, readyAt = 0, opts = "", maxOld = null;
+  let W = null, noW = 0, building = null, L = null, usedAt = 0, kickUntil = 0, lastT = 0, readyAt = 0, opts = "", maxOld = null;
   const times = [];
   const kick = () => { kickUntil = performance.now() + 1000; app.requestDraw?.(); };
   if (!app.twofive) import("../twofive/run.js").then((m) => { m.start(app); app.requestDraw?.(); }).catch((e) => { stats.why = "no 2.5D layer"; console.warn("atlas25d", e); });
@@ -82,13 +82,13 @@ export function start(app) {
     layer.setGround?.(groundUnits);
     app.twofive?.hold("atlas25d", true);
   }
-  function drop() {
+  function drop(keepMax = false) {
     if (W) { W.stream.dispose(); W.scene.clear(); W = null; }
     L?.setGround?.(null);
     app.twofive?.hold("atlas25d", false);
     readyAt = 0; times.length = 0; stats.mode = "off"; stats.q = 0;
     if (app.lift) { app.lift = null; liftSig = ""; app.invalidate?.(); }
-    unmax();
+    if (!keepMax) unmax(); // (A1 opening: the map stays at its zoom under the street view, and comes back there)
   }
   // the zoom past the old max, only while the world can draw (the 2D map's limit otherwise, as before)
   function max() { if (maxOld == null) { maxOld = cam0.maxScale; cam0.maxScale = Math.max(maxOld, MAX_25); } stats.max = cam0.maxScale; }
@@ -126,7 +126,9 @@ export function start(app) {
   // twofive's; A1 builds into it, then twofive releases it)
   const poll = setInterval(() => {
     const tf = app.twofive;
-    if (W && (Mo.paused() || tf?.street || tf?.stats.a1 === "loading" || performance.now() - usedAt > IDLE_MS)) drop();
+    if (!W) return;
+    const a1 = !!tf?.street; // (while A1 loads the world stays drawn: no step back to the flat map under the flight's start)
+    if (a1 || Mo.paused() || performance.now() - usedAt > IDLE_MS) drop(a1);
   }, 1000);
   void poll;
 
@@ -136,8 +138,9 @@ export function start(app) {
     draw(ctx, cam, _app, f) {
       const tf = app.twofive, layer = tf?.layer ?? null, tn = performance.now();
       stats.q = 0; stats.alpha = 0;
-      if (stats.why === "slow" || !tf || tf.street || tf.stats.a1 === "loading") return;
-      if (layer !== L) { drop(); L = layer; }
+      if (stats.why === "slow" || !tf || tf.street) { if (W) drop(true); return; }
+      if (layer !== L) { drop(true); L = layer; } // (A1 closed, or a lost context: built again on the new one)
+      if (W || maxOld == null) noW = 0; else if (!noW) noW = tn; else if (tn - noW > 5000) unmax(); // (no world for a while: the 2D map's limit)
       if (!L || cam.scale < 30) { if (W && cam.scale < 30 && tn - usedAt > 3000) drop(); return; }
       usedAt = tn;
       if (!W) { building ??= build(L).catch((e) => { stats.why = "failed"; console.warn("atlas25d: world", e); }).finally(() => { building = null; }); return; }

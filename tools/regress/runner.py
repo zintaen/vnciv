@@ -225,9 +225,9 @@ def main():
     t0 = time.time()
     from playwright.sync_api import sync_playwright
     with sync_playwright() as p:
-        # software GL everywhere (as on CI's runners, which have no GPU, and as tools/perf_heap.py): a check behaves the
-        # same on a laptop and on CI. REGRESS_HW_GL=1: the machine's GPU instead (is a failure software GL's?)
-        sw = [] if os.environ.get("REGRESS_HW_GL") else ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"]
+        # REGRESS_SW_GL=1: software GL (SwiftShader, as tools/perf_heap.py) on a machine with a GPU, to see whether a
+        # failure is the GPU's. (Forced on CI's runners it made every shard 3x slower: they keep Chromium's default.)
+        sw = ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] if os.environ.get("REGRESS_SW_GL") else []
         browser = p.chromium.launch(args=sw)
 
         def one(c):

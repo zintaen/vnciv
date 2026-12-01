@@ -34,8 +34,8 @@ depends on one machine's lock. A regress check that fails and then passes on its
 `tools/regress/known_failures.txt` lists the checks that fail on CI's runners but pass on main locally (a runner
 difference: timing, software GL), each as `<name> | <cause>`: they run and show in the job summary as KNOWN, but
 block nothing. The list only shrinks (`tests/test_regress_known.py` holds its maximum); a real bug goes to
-BACKLOG.md, never onto the list. Regress uses software GL locally too, as CI does (`REGRESS_HW_GL=1` for the GPU, to
-tell the two apart).
+BACKLOG.md, never onto the list. `REGRESS_SW_GL=1` runs regress on software GL (SwiftShader) on a machine with a GPU,
+to tell the two apart.
 1. `git fetch && git merge origin/main`, then `uv run python tools/store.py pull --web` (and `pull --dev` if you keep
    local archives), then `uv run python tools/regen.py --check`.
 2. Local quick checks only: `uv run python -m unittest discover -s tests`, `python3 tools/i18n/gen.py` (untranslated

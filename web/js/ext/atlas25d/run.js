@@ -36,7 +36,7 @@ const GROUND_2D = { 2: "#8fa86c", 3: "#a4a676", 4: "#56744f", 5: "#6f8a5c", 6: "
 // draped on the ground, smoothed, at a width by class (OSM has no width for most: an illustrative one, about a typical
 // channel's; streams only from zoom 100; a calm tone, so the houses and fields read), replacing the country layer's coarse river strokes; where a street tile is in, its OSM water areas and
 // waterways at their mapped width draw too (game/detail/draw.js)
-const WATERWAY_M = { river: 30, canal: 8, stream: 3 }, WATERWAY_MIN = { river: 0, canal: 0, stream: 100 }, WATERWAY_C = "#79a3b4", WATERWAY_ON = { river: "rivers", canal: "waterways", stream: "waterways" };
+const WATERWAY_M = { river: 40, canal: 10, stream: 3 }, WATERWAY_MIN = { river: 0, canal: 0, stream: 100 }, WATERWAY_C = "#79a3b4", WATERWAY_ON = { river: "rivers", canal: "waterways", stream: "waterways" };
 // the world's parts and the map switch that shows each (the ground and its tree cover are the base map: always)
 const PARTS = { houses: "regions-arch", line1: "roads", line2: "rail", line3: null, line4: null, sea: null }; // (the sea plane never: where no tile is yet, the 2D map shows, not a blank)
 const STREETS = "streets"; // the C14 street tiles (OSM buildings and streets)

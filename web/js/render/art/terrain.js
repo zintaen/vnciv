@@ -58,7 +58,7 @@ import { cityIsDot, metroSpill, SUBURB_ART, INDUSTRIAL_CELLS } from "./city.js";
 import { lodFor, atLeast, hexAt } from "./lod.js";
 import { bucketPx, deviceScale, getSprite, drawSprite, symbolSprite, makePattern, wrapDraw, rng, spriteStats } from "./sprites.js";
 import { smoothRegions, patchOf } from "./base.js";
-import { landAt } from "./water.js";
+import { landAt, riverHalfWidthAt } from "./water.js";
 
 /** Below this hex radius (css px) no terrain art is drawn at all (map.js checks it too). */
 export const GLYPHS_MIN_RPX = 7;
@@ -88,6 +88,7 @@ const WARM = [255, 241, 196], COOL = [38, 52, 86];
 
 // --- entry point -------------------------------------------------------------------------------------------------
 
+const RIVER_FREE_RPX = 60;
 export function drawTerrainGlyphs(ctx, cells, w, { Rpx, s, lod, bridges } = {}) {
   const R = w.grid.R;
   s = s ?? Rpx / R;
@@ -170,6 +171,9 @@ export function drawTerrainGlyphs(ctx, cells, w, { Rpx, s, lod, bridges } = {}) 
       const x0 = st.x + spr.x0 * k, y0 = st.y + spr.y0 * k;
       if (vis && (x0 > vis.x1 || y0 > vis.y1 || x0 + spr.w * k < vis.x0 || y0 + spr.h * k < vis.y0)) continue;
       if (!landAt(w, st.x, st.y)) continue; // (a tree, a tuft or a house of a coastal hex: never on the sea, water.js landAt)
+      // (nor standing in a river the map draws, from RIVER_FREE_RPX where the ribbons are wide enough to hold one: trees
+      // stood on the Đồng Nai beside its name, loop 2D)
+      if (list === upright && Rpx >= RIVER_FREE_RPX && s && riverHalfWidthAt(w, st.x, st.y, s) > 0) continue;
       if (st.a !== alpha) ctx.globalAlpha = alpha = st.a;
       if (shrink && k !== st.k) symbolSprite(ctx, spr, st.x, st.y, k); // (held at its size on screen: out of the scaled bitmap)
       else drawSprite(ctx, spr, st.x, st.y, k);

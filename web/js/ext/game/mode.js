@@ -163,6 +163,7 @@ class Session {
       this.onPop = () => { this.popped = true; this.back(); if (S === this) { this.popped = false; history.pushState({ gm: 1 }, "", this.url(this.cityId)); } };
       addEventListener("popstate", this.onPop);
     } catch { /* a sandbox without history writes: Back keeps its usual meaning */ }
+    await this.app.motion?.settled?.(); // (from a close map: what the cover let go is collected before the world's first big allocation)
     [this.W, this.man, this.pass, this.SM, this.LK] = await Promise.all([import("./world.js"), K.listCities(), K.loadPassport().catch(() => null), import("./stream.js"), import("./look/shade.js")]);
     this.importMs = Math.round(performance.now() - this.t0);
     if (S !== this) return;

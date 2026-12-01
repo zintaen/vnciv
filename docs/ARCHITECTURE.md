@@ -72,6 +72,12 @@ Core modules are pure (no DOM, no three.js, no unseeded randomness, no game impo
 
 Still open after the core: N1–N4 rendering through the core, vehicles v2 wiring. The 2.5D entity layer (role-play models on the
 map at street zoom) and the seamless 2D→3D zoom (A1) are in `ext/twofive` (DATA_CONTRACTS "2.5D entity layer").
+The intermediate 2.5D atlas is `ext/atlas25d` (a late extension): past the 2D map's old closest zoom (40 px per map unit)
+the map zooms on to 160 and tilts, over 40–100, into a plan-oblique view of the role-play's own world (the country
+stream and the street tiles, `game/stream.js`), drawn with twofive's renderer under the map's labels; one engine, two
+cameras (this one and A1's, whose flight starts at the matched pitch), shared module caches. The map's switches decide
+its parts; the catalog's buildings and plants step aside for the real ones; labels and icons stand on its ground through
+one helper (`app.lift`, read by render/map.js `toScreen` and main.js `hitLayer`). Without WebGL models nothing changes.
 
 ## Seams: what a stream adds instead of editing a shared file
 

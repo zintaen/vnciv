@@ -214,25 +214,11 @@ export function createMotion({ requestDraw }) {
     }
   };
   /** 0 = nothing to animate, 1 = full rate (tweens, non-ambient items), 2 = ambient items only (half rate if lowPower). */
-  // pause(true, who) while a view covers the map: DATA_CONTRACTS "Motion"
+  // pause(true) stops the loop's frame requests while another view covers the map (ext/game); tweens still
+  // settle. Each view pauses under its own name: the map runs again only once none covers it (the game left over 3D).
   const pausedBy = new Set();
   let paused = false;
-  const covers = new Set();
-  let freedAt = 0;
-  const each = (f) => [...covers].map((h) => { try { return f(h); } catch (e) { console.warn(e); } });
-  motion.pause = (v, who = "") => {
-    const was = pausedBy.size > 0;
-    if (v) pausedBy.add(who); else pausedBy.delete(who);
-    paused = pausedBy.size > 0;
-    if (paused) { if (!was && each((h) => h.release(who)).some(Boolean)) freedAt = performance.now(); return; }
-    if (!was) return;
-    paused = true;
-    const go = () => { if (!pausedBy.size) { paused = false; requestDraw(); } };
-    const all = each((h) => h.restore?.()).filter((r) => r?.then);
-    if (!all.length) go(); else Promise.race([Promise.allSettled(all), new Promise((r) => setTimeout(r, 2500))]).then(go);
-  };
-  motion.releasable = (h) => { covers.add(h); return () => covers.delete(h); };
-  motion.settled = (w = freedAt && freedAt + 800 - performance.now()) => new Promise((r) => (w > 0 ? setTimeout(() => (globalThis.requestIdleCallback ? requestIdleCallback(r, { timeout: 400 }) : r()), w) : r()));
+  motion.pause = (v, who = "") => { if (v) pausedBy.add(who); else pausedBy.delete(who); paused = pausedBy.size > 0; if (!paused) requestDraw(); };
   /** Is a view covering the map? (main.js draws nothing then: no frames, no stepped static render) */
   motion.paused = () => paused;
   motion._wants = () => {

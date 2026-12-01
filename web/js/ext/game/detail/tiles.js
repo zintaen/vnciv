@@ -298,7 +298,7 @@ export function shiftDoc(doc, f, dy) {
 /** A plan as a worker posts it (structured clone keeps no array properties: the pieces' widths go apart). */
 export function packPlan(p) {
   return { T: { z: p.T.z, x: p.T.x, y: p.T.y, half_m: p.T.half_m, map: p.T.map, region: p.T.region, settlement: p.T.settlement }, half: p.half, roads: p.roads, w: p.roads.map((r) => r.w ?? null), ln: p.roads.map((r) => r.ln ?? null),
-    buildings: p.buildings, ms: p.ms, water: p.T.water || [], rivers: p.T.rivers || [], all: p.all, furniture: p.furniture, trees: p.trees, life: p.life, things: p.things, roofs: p.roofs, look: p.look, core: p.core, stats: p.stats, stitch: p.stitch };
+    buildings: p.buildings, ms: p.ms, all: p.all, furniture: p.furniture, trees: p.trees, life: p.life, things: p.things, roofs: p.roofs, look: p.look, core: p.core, stats: p.stats, stitch: p.stitch };
 }
 /** One tile planned from a message {x, y, hole, cls (land-use classes of its 100 m cells, rows from the north), phone}
  *  → packPlan(…) or null (no tile there): the worker's job, or the main thread's when there is no worker. */

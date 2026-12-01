@@ -1,5 +1,5 @@
 // core/scale: the 2D figures' size law, one for every layer (the catalog's scale; scale.test.mjs keeps them equal).
-export const SYMBOL_PX_BY_ZOOM = [[8, 1.3], [25, 1.7], [50, 3.3], [75, 4.6], [150, 6.5], [300, 9], [1000, 14], [1500, 9.333], [2000, 7], [2500, 5.6], [3000, 4.667], [4000, 3.5], [15000, 6.19], [53613, 10.723]]; // (1000 → 4000: the 2.5D band, constant on-screen size)
+export const SYMBOL_PX_BY_ZOOM = [[8, 1.3], [25, 1.7], [50, 3.3], [75, 4.6], [150, 6.5], [300, 9], [1000, 14], [2000, 13.365], [5000, 12.569], [15000, 11.678], [53613, 10.723]];
 export const A1_END_RPX = 53613; // (the A1 street view's end: true scale)
 /** True scale (css px per metre) at hex radius Rpx. */
 export const trueScale = (Rpx) => Rpx / 5000;

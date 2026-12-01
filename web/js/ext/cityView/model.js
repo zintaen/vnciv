@@ -4,6 +4,7 @@
 import { t } from "../../i18n.js";
 import { fixed } from "../../format.js";
 import { LAND_GROUPS, provinceLand, unitLand } from "../communes/land.js";
+import { unitCity } from "./unit.js";
 
 // Industry → short label, district colour (the medallion behind its icon) and icon id (icons.js i-<key>).
 export const INDUSTRY = {
@@ -95,13 +96,16 @@ export function gdpIndustries(city, nation) {
  * stateOutline) and its communes and wards (communes.json) carry the badges, filled in by attachUnits() once
  * communes.json and communes_land.json are in. No hexes are drawn; the grid only answers "is this click inside".
  */
-export function buildModel(app, city) {
+export function buildModel(app, seat) {
   const { w } = app;
   const { nation, cities, resources } = app.data;
   const grid = w.grid;
   const N = cities.length;
   const owner = w.raw.owner;
-  const stateIdx = city.cell != null ? owner[city.cell] : -1;
+  const stateIdx = seat.cell != null ? owner[seat.cell] : -1;
+  // The view's "city" is the province itself (unit.js): its figures, its name, the seat's place on the map.
+  const city = unitCity(app, seat, stateIdx);
+  const memberIds = new Set(city.members || [seat.id]);
   const stateRGB = w.stateColor[stateIdx] || [201, 164, 92];
   const unit = { index: stateIdx, abbr: w.raw.states[stateIdx]?.abbr || null, name: app.data.states?.[stateIdx]?.name || w.raw.states[stateIdx]?.name || "" };
 
@@ -115,7 +119,7 @@ export function buildModel(app, city) {
   const typeById = new Map((resources?.types || []).map((t) => [t.id, t]));
   const sites = [];
   items.forEach((it, index) => {
-    if (it.cbsa === city.id) sites.push({ item: it, index, type: typeById.get(it.type) || null });
+    if (memberIds.has(it.cbsa)) sites.push({ item: it, index, type: typeById.get(it.type) || null });
   });
   const catRank = { energy: 0, mineral: 1, agri: 2 };
   sites.sort((a, b) => (catRank[a.type?.category] ?? 3) - (catRank[b.type?.category] ?? 3)
@@ -152,7 +156,9 @@ export function buildModel(app, city) {
     if (Number.isFinite(x0)) bbox = { x0, y0, x1, y1 };
   }
 
-  const peers = (city.peers || []).map((id) => app.cityById.get(id)).filter(Boolean);
+  // Peers and ranks among the 34 (each peer opened from its seat city).
+  const peers = (city.peers || []).map((id) => app.cityById.get(id)).filter(Boolean)
+    .map((c) => unitCity(app, c, owner[c.cell]));
   const states = (city.states || []).map((abbr) => {
     const i = w.raw.states.findIndex((s) => s.abbr === abbr);
     return { abbr, index: i, name: i >= 0 ? (app.data.states?.[i]?.name || w.raw.states[i].name) : abbr };
@@ -162,7 +168,7 @@ export function buildModel(app, city) {
   const province = states[0]?.index >= 0 ? app.data.states?.[states[0].index] || null : null;
 
   return {
-    city, N, nation, stateIdx, unit, province, stateList: app.data.states || [], stateRGB, states, mask,
+    city, seat, N: app.data.states?.length || N, nation, stateIdx, unit, province, stateList: app.data.states || [], stateRGB, states, mask,
     units: [], unitLand: null, sites, siteCells, inds, gdpInds, free: [], districtList: null, districts: [], placed: [], inCity: [],
     bbox, peers,
   };

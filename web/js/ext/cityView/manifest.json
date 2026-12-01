@@ -1,1 +1,8 @@
-{"order": 30}
+{
+ "order": 30,
+ "budget": {
+  "files": {
+   "communes_land.json": 70
+  }
+ }
+}

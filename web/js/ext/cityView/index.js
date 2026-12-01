@@ -14,6 +14,7 @@
 //     that far (or a City View opens).
 import { attachUnits, buildModel, placeDistricts } from "./model.js";
 import { indexLand } from "../communes/land.js";
+import { seatOf, unitCitizens, unitCity, unitDistricts } from "./unit.js";
 import { badgeOf } from "./districts.js";
 import { createMapLayer } from "./mapLayer.js";
 import { createBannerFocus } from "./bannerFocus.js";
@@ -94,6 +95,7 @@ export async function install(app) {
   }
 
   // ext/communes' decoded communes.json (that extension installs after this one: a #view=city link waits for it).
+  let unitList = null;
   const communes = (n = 0) => app.communes?.load() ?? (n < 100 ? new Promise((r) => setTimeout(r, 100)).then(() => communes(n + 1)) : null);
 
   // --- showing a city -------------------------------------------------------------------------------------------
@@ -115,7 +117,9 @@ export async function install(app) {
       updateUnitNote(cv.dock, m);
       app.requestDraw();
     }, (err) => console.warn("cityView: communes failed to load", err));
-    m.cityList = app.data.cities;
+    // Ranks, meters and peers among the 34 provinces (unit.js), each as the record its City View shows.
+    unitList ??= (app.data.states || []).map((_, i) => seatOf(app, i)).map((c, i) => (c ? unitCity(app, c, i) : null)).filter(Boolean);
+    m.cityList = unitList;
     m.landColor = layer.landColor;
     cv.model = m;
     layer.set(m); // a new model restarts the border animation
@@ -145,7 +149,9 @@ export async function install(app) {
         onSite: (s) => flyToSite(s),
         onSiteHover: (s) => layer.focus(s ? s.item.cell ?? -1 : cv.pinned),
         loadCounties: () => app.loadCounties(),
-        loadData: (name) => app.loadData(name),
+        // the per-city files, with the province's entry added up over its former provinces (unit.js)
+        loadData: (name) => app.loadData(name).then((d) => (name === "citizens" ? unitCitizens(d, m.city, app.data.cities)
+          : name === "districts" ? unitDistricts(d, m.city) : d)),
         onDistricts: (list) => {
           if (cv.model !== m) return;
           placeDistricts(m, list);
@@ -407,7 +413,7 @@ export async function install(app) {
       return true;
     }
     const m = cv.model;
-    if (e.resource && m && e.resource.cbsa === m.city.id) {
+    if (e.resource && m && (m.city.members || [m.city.id]).includes(e.resource.cbsa)) {
       const s = m.sites.find((x) => x.item === e.resource);
       if (s) {
         cv.pinned = s.item.cell ?? -1;
@@ -431,6 +437,17 @@ export async function install(app) {
     app.setMode(null);
     return true;
   });
+
+  // The commune or ward under the pointer is lit (mouse and pen; a tap opens its card, see "mapclick").
+  const mapEl = document.getElementById("map");
+  mapEl?.addEventListener("pointermove", (e) => {
+    const m = cv.model;
+    if (app.mode !== MODE || !m?.units.length || e.pointerType === "touch") return;
+    const [x, y] = app.cam.toWorld(e.clientX, e.clientY);
+    const c = app.communes?.at(x, y);
+    layer.hover(c && c.p === m.unit.abbr ? c : null);
+  });
+  mapEl?.addEventListener("pointerleave", () => layer.hover(null));
 
   // URL: #city=<id>&view=city
   app.hash.register("view", {

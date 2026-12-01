@@ -928,11 +928,14 @@ function drawSelectedState(ctx, cam, w, si, t, flow = -1) {
   const s = cam.scale;
   const o = stateOutline(w, si);
   // Everything outside the state, as one even-odd path: a big rectangle with the state's loops cut out.
-  if (dimFor !== si || dimWorld !== w) {
+  // Keyed on the outline itself: a province selected before admin_geo.json arrived had the hex-edge outline, and a
+  // cache keyed on the index kept dimming around those hexes after the real outline came in (hex-shaped light
+  // patches over the sea along the coast).
+  if (dimFor !== o.path || dimWorld !== w) {
     dimPath = new Path2D();
     dimPath.rect(-1e5, -1e5, 2e5 + w.raw.width, 2e5 + w.raw.height);
     dimPath.addPath(o.path);
-    dimFor = si;
+    dimFor = o.path;
     dimWorld = w;
   }
   ctx.save();

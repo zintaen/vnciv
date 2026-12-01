@@ -35,7 +35,7 @@ export function createStage(app, { area }) {
   const centre = (si) => { if (!centres) scan(); return centres.get(si) || null; };
   const dimCache = new Map();
   function dimPath(states) {
-    const key = states.join(",");
+    const key = states.join(",") + (w.stateOutlines ? "" : "h"); // (hex outlines until admin_geo.json is in: not kept after)
     if (!dimCache.has(key)) {
       const p = new Path2D();
       p.rect(-1e5, -1e5, 2e5 + raw.width, 2e5 + raw.height);

@@ -69,9 +69,11 @@ const overlaps = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h
 export function createMapLayer(app, { focusRect = () => null } = {}) {
   let view = null; // {model, lines: the communes' borders (Path2D) once they are in}
   let focusCell = -1;
+  let hovered = null; // the commune or ward under the pointer (communes.json record)
 
   function set(model) {
     view = model ? { model, lines: null } : null;
+    hovered = null;
   }
   // The communes' borders as one path, built once the units are attached (model.units).
   function lines(m) {
@@ -116,14 +118,23 @@ export function createMapLayer(app, { focusRect = () => null } = {}) {
       ctx.clip(P, "evenodd");
       ctx.fillStyle = css(col, 0.07);
       ctx.fill(P, "evenodd");
-      // The communes and wards: fine borders inside the province, on land.
-      if (m.units.length && s * app.w.grid.R >= 9) {
-        ctx.strokeStyle = "rgba(255,248,230,.32)";
-        ctx.lineWidth = 2.2 / s;
+      // The communes and wards: thin, low-contrast borders inside the province, on land; the one under the pointer lit.
+      if (m.units.length && s * app.w.grid.R >= 6) {
+        if (hovered) {
+          ctx.fillStyle = "rgba(255,244,210,.2)";
+          ctx.fill(communePath(m.cm, hovered), "evenodd");
+        }
+        ctx.strokeStyle = "rgba(255,250,236,.5)";
+        ctx.lineWidth = 2.4 / s;
         ctx.stroke(lines(m));
-        ctx.strokeStyle = css(col.map((v) => v * 0.55), 0.75);
-        ctx.lineWidth = 0.9 / s;
+        ctx.strokeStyle = css(col.map((v) => v * 0.45), 0.95);
+        ctx.lineWidth = 1.1 / s;
         ctx.stroke(lines(m));
+        if (hovered) {
+          ctx.strokeStyle = "#fff4cf";
+          ctx.lineWidth = 2.2 / s;
+          ctx.stroke(communePath(m.cm, hovered));
+        }
       }
       ctx.restore();
       ctx.save();
@@ -427,13 +438,19 @@ export function createMapLayer(app, { focusRect = () => null } = {}) {
   const offs = [app.registerOverlay(border), app.registerOverlay(marksUnder), app.registerOverlay(marksOver)];
   return {
     set,
+    hover(c) {
+      if (c === hovered) return;
+      hovered = c || null;
+      app.requestDraw();
+    },
+    get hovered() { return hovered; },
     focus(cell) {
       if (cell === focusCell) return;
       focusCell = cell ?? -1;
       app.requestDraw();
     },
     landColor: (key) => LAND_COLORS[key],
-    border, // (the regress check draws it alone: nothing it paints may fall on the sea)
+    border, unitPath, // (the regress check draws the border alone: nothing it paints may fall on the sea)
     dispose() { offs.forEach((f) => f()); },
   };
 }

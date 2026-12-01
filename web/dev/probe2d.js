@@ -324,11 +324,12 @@ export async function sizeLaw({ x, y, zooms }) {
     let off = 0, j = 0;
     for (const e of tr) {
       const l = e[0] === "sim" ? "sim" : idx.get(j++) ?? "?";
-      const cap = SC.FIGURE_MAX_PX / Math.max(1, e[5] || 0); // (no figure longer than FIGURE_MAX_PX)
+      if (e[6] === "true") { n++; continue; } // (a structure, a stall, a pole at its true size: off the law, twofive/run.js)
+      const cap = SC.FIGURE_MAX_PX / Math.max(1, e[5] || 0), lawU = SC.uprightFit(law, [e[4], e[7] || 0, e[5]]); // (no figure longer than FIGURE_MAX_PX; an upright one at most UPRIGHT_MAX_M tall on the law)
       if (e[3] > 0) { // a mover on a carrier: the law fitted to it (carrierFit), and it fits
         bound.push({ w: e[2] * e[4], carrier: e[3] });
-        if (Math.abs(e[2] / Math.min(cap, SC.carrierFit(law, e[4], e[3])) - 1) > 0.02) off++;
-      } else (per[l] ||= []).push(e[2] / Math.min(law, cap) * law);
+        if (Math.abs(e[2] / Math.min(cap, SC.carrierFit(lawU, e[4], e[3])) - 1) > 0.02) off++;
+      } else (per[l] ||= []).push(e[2] / Math.min(lawU, cap) * law);
       n++;
     }
     for (const [l, a] of Object.entries(per)) { a.sort((p, q) => p - q); layers[l] = [+(a[0] / law).toFixed(3), +(a.at(-1) / law).toFixed(3)]; }

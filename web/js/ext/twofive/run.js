@@ -131,7 +131,8 @@ export function start(app) {
   const CUE = [0, 0, 0];
   // The one size law for every figure any layer hands the seam (core/scale.js, the catalog's scale.symbol_px_by_zoom):
   // css px per model metre at this zoom, whatever unit the layer passed (buildings and plants, unit "h", keep their own
-  // map-symbol size). BOOST.m: the law's px are the people's sticker scale. stats.trace (tools): [sheet, id, px per m].
+  // map-symbol size). BOOST.m: the law's px are the people's sticker scale. stats.trace (tools): [sheet, id, px per m,
+  // carrier px, width m, length m, unit ("true": at true size, off the law), height m].
   const lawPx = () => BOOST.m * symbolPxPerM((app.w?.grid?.R ?? 25) * app.cam.scale);
   // a figure's css px per model metre: the law (an upright thing at most UPRIGHT_MAX_M tall on it, core/scale.js
   // uprightFit), fitted to its carrier when it has one (core/scale.js carrierFit: its width, the model's size[0], at
@@ -159,7 +160,7 @@ export function start(app) {
     let tup = 1;
     if (m.unit === "true") {
       const ks = (L?.info(m.asset) ?? atlas?.index.models[m.asset])?.size, hpx = ((ks?.[1] ?? 2) * app.cam.scale) / M_PER_U;
-      if (hpx < TRUE_MIN_PX) { if (!(trueSet.get(m.asset) && Rpx(app.cam) >= FLOOR_RPX)) return true; tup = FLOOR_PX / hpx; }
+      if (hpx < TRUE_MIN_PX) { if (!(trueSet.get(m.asset) && Rpx(app.cam) >= FLOOR_RPX)) { stats.trace?.push([sheet, id, 0, 0, 0, 0, "true", 0]); return true; } tup = FLOOR_PX / hpx; }
     }
     const a = ctx.globalAlpha;
     const paint = m.paints || (m.unit === "moto" && VI[id] !== undefined ? agentPaint(VI[id], v * 5 + 1) : null) || (L?.info(m.asset)?.life?.paints?.[0] ?? null); // (kit.json life.paints[0]: a tinted model's default colours)
@@ -169,7 +170,7 @@ export function start(app) {
         if (a < 0.08) return true;
         const T = ctx.getTransform(), px = T.a * x + T.c * y + T.e, py = T.b * x + T.d * y + T.f, f = frame, s = f.cam.scale;
         const ks = L.info(m.asset)?.size, size = m.unit === "true" ? tup / M_PER_U : m.unit !== "h" ? figPx(ks) / s : (BOOST[m.unit] * unit * Math.hypot(T.a, T.b)) / f.dpr / s / metresPerUnit(m, ks); // map units per model metre
-        if (stats.trace && m.unit !== "h") stats.trace.push([sheet, id, size * s, CARRIER.px, ks?.[0] ?? 0, Math.max(ks?.[0] ?? 0, ks?.[2] ?? 0)]);
+        if (stats.trace && m.unit !== "h") stats.trace.push([sheet, id, size * s, CARRIER.px, ks?.[0] ?? 0, Math.max(ks?.[0] ?? 0, ks?.[2] ?? 0), m.unit, ks?.[1] ?? 0]);
         const k = a < 1 ? a * a * (3 - 2 * a) : 1;
         cueOf(m, id, t, CUE);
         L.put(m.asset, lv, f.cam.x + (px / f.dpr - f.w / 2) / s, f.cam.y + (py / f.dpr - f.h / 2) / s, yawOf(dx, dy), size * k, paint, false, CUE[0], CUE[1], CUE[2]);
@@ -188,7 +189,7 @@ export function start(app) {
     // plant asked bigger than that is drawn at MAX_UP: a little smaller, still sharp)
     const T = ctx.getTransform(), d = ctx.canvas.width / app.cam.w, hy = Math.hypot(T.a, T.b);
     const k = m.unit !== "h" ? (pxm * d) / hy / c.ppm : (BOOST[m.unit] * unit) / mpu / c.ppm, up = (k * hy) / d; // (up: css px per cell px)
-    if (stats.trace && m.unit !== "h") stats.trace.push([sheet, id, (k * hy * c.ppm) / d, CARRIER.px, as?.[0] ?? 0, Math.max(as?.[0] ?? 0, as?.[2] ?? 0)]);
+    if (stats.trace && m.unit !== "h") stats.trace.push([sheet, id, (k * hy * c.ppm) / d, CARRIER.px, as?.[0] ?? 0, Math.max(as?.[0] ?? 0, as?.[2] ?? 0), m.unit, as?.[1] ?? 0]);
     const u = up > MAX_UP && m.unit === "h" ? (k * MAX_UP) / up : k, q = c.c, X = T.a * x + T.c * y + T.e - q[4] * u * hy, Y = T.b * x + T.d * y + T.f - q[5] * u * hy;
     // (culled off the canvas: an unseen stamp still costs a software canvas its draw call)
     if (X > ctx.canvas.width || Y > ctx.canvas.height || X + q[2] * u * hy < 0 || Y + q[3] * u * hy < 0) return true;

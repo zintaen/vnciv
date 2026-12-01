@@ -374,7 +374,7 @@ export function relevel(e, phone, d) {
     const a = getAsset(want);
     if (!a || a.geometry.index === im.geometry.index) continue;
     for (const k of ["paintA", "paintB"]) if (im.geometry.attributes[k]) a.geometry.setAttribute(k, im.geometry.attributes[k]);
-    a.geometry.userData = { ...a.geometry.userData, own: true };
+    a.geometry.userData = { ...a.geometry.userData, own: true, painted: true }; // (own: detail/draw.js drop disposes it; painted: stream.js drop disposes it without freeing the kit level's shared arrays)
     im.geometry = a.geometry; // (no dispose: the paints' buffers live on the GPU only; the bounds stay LOD0's)
   }
   for (const im of e.kit) im.castShadow = !phone && lv === 0;

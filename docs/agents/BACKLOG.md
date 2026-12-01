@@ -4,6 +4,14 @@ Append under the owning role. This file merges as a union, so two sessions can a
 item when its fix is on main.
 
 ## loop2d
+- After hotfix 2ff4dae (models mode, HCM s 6 mid-scroll; see the queue's hotfix screenshots):
+  - **HIGH:** an upright dark slab (~25×70 px) near Dinh Độc Lập and an upright "spindle" at the lower right appear
+    during a wheel zoom. These are probably vessel or vehicle models drawn at the wrong orientation or size mid-gesture.
+  - At dusk and night many models render as near-black silhouettes: people, trucks, boxy vehicles about 40 px wide.
+    Models need a minimum readable light level at night.
+  - Dark whale-like shapes in Côn Đảo's bay: check that the marine life is plausible (kind, size, count).
+  - The "catalog figures never pile up [models]" check fails its precondition (figures > 3000 on view 0) under load.
+    Use a floor that suits models mode.
 Handoff 2026-12-01 (previous session):
 - **Branch `wt/loop2d`, head 2a5cf9e: round 5, unlanded.** It sits on 6bca852 (round 4, also unlanded) and was
   merged with main at 0cc38aa. It contains:

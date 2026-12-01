@@ -797,6 +797,28 @@ export function shoreRegions(w) {
   return { water: G.waterRegion, land: G.landRegion };
 }
 
+/** Admin outlines on land only (owner, 2026-12-01: real units, drawn on land, never over the sea). draw(p, k) strokes
+ *  p with its line widths × k, and is called twice: with the unit's own border cut to the land (k = 1), then with
+ *  the drawn shore cut to the unit (k = 2: only the half inside shows), so the line is the border of unit ∩ land.
+ *  Islands are land loops of their own and keep their part. path: the unit (Path2D, world units, even-odd). */
+export function strokeOnLand(ctx, w, path, draw) {
+  const G = shoreGeom(w);
+  if (!G.shoreLine) {
+    G.shoreLine = new Path2D();
+    for (const L of G.loops) {
+      G.shoreLine.moveTo(L.x[0], L.y[0]);
+      for (let k = 1; k < L.x.length; k++) G.shoreLine.lineTo(L.x[k], L.y[k]);
+      G.shoreLine.closePath();
+    }
+  }
+  ctx.save();
+  ctx.clip(G.landRegion, "evenodd");
+  draw(path, 1);
+  ctx.clip(path, "evenodd");
+  draw(G.shoreLine, 2);
+  ctx.restore();
+}
+
 /** Is (x, y) on land as the map draws it? The smoothed shore (sea and lakes are water) and islands2d's real islet
  *  outlines (w.isletCells / w.isletAt). The one land mask of every land layer; a bucket lookup, cheap per frame. */
 export function landAt(w, x, y) {

@@ -187,7 +187,7 @@ export function makeLayers(model, on, { tips = {}, app = null } = {}) {
     const city = cv?.city;
     if (!city) return "";
     const mm = cv.model;
-    return `${city.id}:${(mm?.placed || []).length}:${(mm?.inCity || []).length}`;
+    return `${city.id}:${(mm?.placed || []).length}:${(mm?.inCity || []).length}:${(mm?.units || []).length}`;
   };
   const plates = {
     id: "plates", z: 68, minRpx: 30,
@@ -232,10 +232,10 @@ export function makeLayers(model, on, { tips = {}, app = null } = {}) {
     o.screen();
     const busy = districtCells();
     const placed = bannerRects(o, vp);
-    // In the City View, the open metro's hexes carry district plaques, yield chips and site labels (drawn over the
+    // In the City View, the open province's communes carry district plaques, badges and site labels (drawn over the
     // map each frame), so no fort or wonder plate may stand on them: the dock lists those sites instead.
     const mm = app?.cityView?.city ? app.cityView.model : null;
-    for (const t of mm?.tiles || []) {
+    for (const t of mm?.units || []) {
       if (t?.x == null || t?.y == null) continue;
       const [hx, hy] = o.toScreen(t.x, t.y);
       placed.push([hx - o.Rpx * 0.95, hy - o.Rpx, hx + o.Rpx * 0.95, hy + o.Rpx * 1.05]);

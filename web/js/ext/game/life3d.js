@@ -95,6 +95,7 @@ export function createLife({ world, C, crowd, phone, vehmix = null, schools = nu
       animal: (slot, r) => { const m = model("animal", slot, r); return m === undefined ? slot : m; },
       vessels: () => (slotOf("vessel", "river") ? [0, 1, 2, 3].map((k) => model("vessel", "river", seedOf(C.id, "boat", k)) || "boat_sampan") : null),
       tree: (k, x, y) => model("flora", "street_tree", seedOf(C.id, "tree", k, Math.round(x / 50), Math.round(y / 50))) || null,
+      walkers: () => (slotOf("person", "walker") ? [...Array(10).keys()].map((k) => model("person", "walker", seedOf(C.id, "walker", k))).filter(Boolean) : null), // (the sidewalk crowd's kit kinds)
     });
   }
   ensureCat();

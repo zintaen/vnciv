@@ -25,6 +25,11 @@ Builds new features and the diversity and quality waves, while the two loop sess
   (GameState wiring into mode.js). These wait until P1 and the loops' mode.js work have landed.
 - Heavy-run order across the session's helpers: landing > P1 > P2 > P3 > P4. At most 3 active streams at a time (landing + 2): finish and land one before starting the next (owner, 2026-12-01: fast and finished beats many in parallel on one machine).
 
+## Model per helper
+- Opus: design, debugging, 3D/2.5D rendering, anything that touches shared core or needs judgement.
+- Sonnet: mechanical work with clear specs: CI workflows, docs, measurement scripts, data plumbing, gate runs.
+- Haiku: lookups and file surveys.
+
 ## Current plan (owner decisions)
 1. **2.5D atlas** (`wt/atlas25d`).
    - The map stays flat up to zoom 40, then tilts into a plan-oblique view of the shared 3D world, up to zoom 160,
@@ -46,4 +51,9 @@ Builds new features and the diversity and quality waves, while the two loop sess
      - It is encrypted on the device with a key derived from the player's PIN, and the Worker stores only ciphertext.
      - Personal data (age, gender, appearance details) is never readable server-side.
      - Deleting the account deletes the save.
+   - Cloud save details (owner, 2026-12-01). The opt-in box on the sign-in forms is **off by default**: explicit
+     consent, per Decree 13. The raw PIN never leaves the device. The client sends only a value derived from it (a
+     slow KDF with a per-account salt plus the server pepper), and the save key is derived on a separate path. The
+     6-digit PIN space stays a known limit, and the privacy notes must say so plainly. Branch `wt/f4-state`:
+     708dc37 (core, new files), 0076225 (wiring, to rebase after T1 and loop3d land).
 3. **Diversity and quality waves** W1–W6 in BACKLOG.md, coordinated with the loops that own the files.

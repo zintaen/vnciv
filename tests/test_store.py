@@ -191,6 +191,18 @@ class WebBinariesTest(unittest.TestCase):
             with self.assertRaises(SystemExit):
                 store.web_pull(root, get=lambda u: b"tampered")
 
+    def test_dev_archives(self):
+        """pull --dev's list: every archive the tile manifests name (nested at any depth), once per dev_url."""
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            (root / "web/data/game").mkdir(parents=True)
+            a = {"file": "a.pmtiles", "url": "https://x/a.pmtiles", "dev_url": "dev/h3/a.pmtiles", "sha256": "1" * 64, "bytes": 1}
+            b = dict(a, dev_url="dev/country/b.pmtiles", sha256="2" * 64)
+            (root / "web/data/h3.json").write_text(json.dumps({"archive": a}))
+            (root / "web/data/game/country.json").write_text(json.dumps({"archive": b, "fine": {"archive": a}, "x": [1]}))
+            self.assertEqual([x["dev_url"] for x in store.dev_archives(root)], ["dev/country/b.pmtiles", "dev/h3/a.pmtiles"])
+        self.assertTrue(all(x["url"].startswith("https://") for x in store.dev_archives()))
+
     def test_manifest_current(self):
         """Every listed file present in this checkout has the listed hash; every tracked binary of WEB_MIN or more is listed."""
         man = store.load_web()["files"]

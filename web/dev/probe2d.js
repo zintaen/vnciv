@@ -95,7 +95,10 @@ export async function check({ x, y, s, ms = 1200, glyphs = true, trace = false }
   for (let k = 0; k < 20; k++) await raf();
   await sleep(1500);
   const Rpx = A.w.grid.R * cam.scale, w = A.w, land = (px, py) => WT.landAt(w, px, py);
-  const F = await figures(ms, trace);
+  let F = await figures(ms, trace);
+  // a finer sprite page loads the first time a figure needs it, and until it decodes its figures are drawn from a coarser
+  // sheet, blown up: measure again until none is (up to 10 s), instead of trusting one fixed window (CI's slower runners)
+  for (const t0 = performance.now(); blurred && performance.now() - t0 < 10000; ) F = await figures(ms, trace);
   // roads drawn at this zoom: the hex roads (not where a square's veil covers them) and the square's streets
   const hex = await roadsAt(Rpx, cam.scale), S = A.streets, va = WI.veilAlpha(Rpx);
   const scs = S ? [...S.scenes.values()].filter((sc) => Rpx >= 110 && sc.state === 2) : [];

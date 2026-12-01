@@ -10,6 +10,7 @@
 // any zoom); the card's facts follow the beats (journeys.js).
 import { t } from "../../i18n.js";
 import { stateIndex, stateOutline, LABEL_FONT } from "../../world.js";
+import { strokeOnLand } from "../../render/art/water.js";
 import { beatAt } from "./reel.js";
 
 const GOLD = "#f2d27a", INK = "rgba(12,9,4,.85)";
@@ -34,7 +35,7 @@ export function createStage(app, { area }) {
   const centre = (si) => { if (!centres) scan(); return centres.get(si) || null; };
   const dimCache = new Map();
   function dimPath(states) {
-    const key = states.join(",");
+    const key = states.join(",") + (w.stateOutlines ? "" : "h"); // (hex outlines until admin_geo.json is in: not kept after)
     if (!dimCache.has(key)) {
       const p = new Path2D();
       p.rect(-1e5, -1e5, 2e5 + raw.width, 2e5 + raw.height);
@@ -89,10 +90,11 @@ export function createStage(app, { area }) {
     ctx.lineJoin = ctx.lineCap = "round";
     if (X.states.length && f > 0) {
       for (const si of X.states) {
-        const p = stateOutline(w, si).path;
-        ctx.strokeStyle = `rgba(242,210,122,${0.22 * f})`; ctx.lineWidth = 12 / s; ctx.stroke(p);
-        ctx.strokeStyle = INK; ctx.lineWidth = 4.5 / s; ctx.stroke(p);
-        ctx.strokeStyle = GOLD; ctx.globalAlpha = f; ctx.lineWidth = 2.4 / s; ctx.stroke(p); ctx.globalAlpha = 1;
+        strokeOnLand(ctx, w, stateOutline(w, si).path, (p, k) => { // on the province's land only (owner, 2026-12-01)
+          ctx.strokeStyle = `rgba(242,210,122,${0.22 * f})`; ctx.lineWidth = (k * 12) / s; ctx.stroke(p);
+          ctx.strokeStyle = INK; ctx.lineWidth = (k * 4.5) / s; ctx.stroke(p);
+          ctx.strokeStyle = GOLD; ctx.globalAlpha = f; ctx.lineWidth = (k * 2.4) / s; ctx.stroke(p); ctx.globalAlpha = 1;
+        });
       }
     }
     if (X.area) {

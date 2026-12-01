@@ -133,10 +133,7 @@ export function start(app) {
   // The one size law for every figure any layer hands the seam (core/scale.js, the catalog's scale.symbol_px_by_zoom):
   // css px per model metre at this zoom, whatever unit the layer passed (buildings and plants, unit "h", keep their own
   // map-symbol size). BOOST.m: the law's px are the people's sticker scale. stats.trace (tools): [sheet, id, px per m].
-  // (BOOST fades with the law's exaggeration: at the 2.5D atlas's closest zoom a figure is its true size, beside the
-  // world's true-size houses)
-  const E0 = Math.log(symbolPxPerM(1000) / trueScale(1000));
-  const lawAt = (r) => { const p = symbolPxPerM(r); return p * BOOST.m ** Math.min(1, Math.log(p / trueScale(r)) / E0); };
+  const lawAt = (r) => BOOST.m * symbolPxPerM(r); // (the law's band fade is already the fastest core/rules scaleContinuity allows)
   const lawPx = () => lawAt((app.w?.grid?.R ?? 25) * app.cam.scale);
   // a figure's css px per model metre: the law, fitted to its carrier when it has one (core/scale.js carrierFit: its
   // width, the model's size[0], at most 0.8 of the lane or river drawn under it)

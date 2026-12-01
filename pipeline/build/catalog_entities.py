@@ -101,15 +101,17 @@ BAND_END_RPX = 4000  # the 2.5D atlas's closest zoom (ext/atlas25d MAX_25: 160 c
 
 
 def symbol_px_by_zoom():
-    """The law's rows: the 2D symbol curve, then the 2.5D atlas's band (zoom 40 → 160), where the exaggeration over
-    true scale fades geometrically from the curve's last row to 1x at the band's end, so the map's figures meet the
-    world's true-size houses there; true scale on to the A1 street view's end (px/m = max(true, symbol))."""
+    """The law's rows: the 2D symbol curve; then the 2.5D atlas's band (zoom 40 → 160), where a figure keeps its
+    on-screen size while the world grows under it (px/m ∝ 1 / zoom: the fastest shrink core/rules scaleContinuity
+    allows, a figure never shrinking faster than the map grows), so its exaggeration over true scale falls 16×; then
+    the A1 descent, fading the rest geometrically to 1x at the street view's end (px/m = max(true, symbol))."""
     true = lambda r: r / 5000  # noqa: E731
-    r0 = SYMBOL_CURVE[-1][0]
-    e0, rows = SYMBOL_CURVE[-1][1] / true(r0), [list(r) for r in SYMBOL_CURVE]
-    for r in [1500, 2000, 2500, 3000, BAND_END_RPX, A1_END_RPX]:
-        u = min(1, math.log(r / r0) / math.log(BAND_END_RPX / r0))
-        rows.append([r, round(max(true(r), true(r) * e0 ** (1 - u)), 3)])
+    r0, p0 = SYMBOL_CURVE[-1]
+    rows = [list(r) for r in SYMBOL_CURVE] + [[r, round(p0 * r0 / r, 3)] for r in (1500, 2000, 2500, 3000, BAND_END_RPX)]
+    e1 = p0 * r0 / BAND_END_RPX / true(BAND_END_RPX)
+    for r in [15000, A1_END_RPX]:
+        u = math.log(r / BAND_END_RPX) / math.log(A1_END_RPX / BAND_END_RPX)
+        rows.append([r, round(max(true(r), true(r) * e1 ** (1 - u)), 3)])
     return rows
 
 
@@ -117,8 +119,9 @@ SYMBOL_PX_BY_ZOOM = symbol_px_by_zoom()
 SYMBOL_RULE = ("2D figure size: css px per true metre at a hex radius (css px), interpolated log-log between the rows, never "
                "below true scale (hex radius / 5000); a free figure is its true size (visual.scale.true_m) times it, a mover "
                "on a carrier (a vehicle on its lane, a boat on its river) at most 0.8 of the carrier's drawn width. The 2D "
-               "rows are map symbols far larger than life; past hex radius 1000 (zoom 40) the 2.5D atlas's band fades them to "
-               "true scale at its closest zoom (hex radius 4000), true scale on into the 3D street view. Illustrative.")
+               "rows are map symbols far larger than life; past hex radius 1000 (zoom 40) a figure keeps its on-screen size "
+               "through the 2.5D atlas's band while the world grows under it (its exaggeration falls 16x by hex radius 4000), "
+               "and the A1 descent fades the rest to true scale at the 3D street view's end. Illustrative.")
 # road vehicles allowed on an expressway (cao tốc): cars, buses and trucks only; motorbikes, bicycles, three-wheelers and
 # farm vehicles are not (Luật Trật tự, an toàn giao thông đường bộ 2024, art. 26)
 EXPRESSWAY = {"car", "bus", "truck"}

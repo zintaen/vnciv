@@ -19,7 +19,7 @@ import { drawCityTile, cityTileVisible, cityIsDot, metroSpill } from "./art/city
 import { drawWater, drawRivers, strokeSegs } from "./art/water.js";
 import { drawBaseField, regionLoops } from "./art/base.js";
 import { adminLevel, lensLevel, unitColours } from "./art/admin.js";
-import { shoreRegions } from "./art/water.js";
+import { shoreRegions, strokeOnLand } from "./art/water.js";
 import { lodFor } from "./art/lod.js";
 import { reducedMotion as sysReduced } from "../app/motion.js";
 import { createDeclutter, PRIORITY } from "../app/declutter.js";
@@ -519,6 +519,9 @@ function drawLensUnits(ctx, w, lens) {
 // Borders on the real outlines (ext/basemap loaded admin_geo.json and the map shows the 34 or the 63): a colour band
 // inside each unit along its land borders (no band on the coast), the inner borders and the national land border.
 function drawAdminBorders(ctx, w, A, s, Rpx, lens) {
+  // On land only (owner, 2026-12-01): an inner border that runs out over a bay or the sea is cut at the drawn shore.
+  ctx.save();
+  ctx.clip(shoreRegions(w).land, "evenodd");
   const bandColor = w.bandColor || w.stateColor;
   const bandAlpha = lens ? 0.4 : 0.42 - 0.14 * smoothstep(12, 40, Rpx);
   const band = Math.max(1.4 / s, w.grid.R * 0.15) * 2; // stroked on the outline, clipped inside: half shows
@@ -540,6 +543,7 @@ function drawAdminBorders(ctx, w, A, s, Rpx, lens) {
   ctx.strokeStyle = "rgba(255,232,160,.85)";
   ctx.lineWidth = Math.max(1.2, Math.min(3, Rpx * 0.12)) / s;
   ctx.stroke(A.nation);
+  ctx.restore();
 }
 
 function drawBorders(ctx, w, s, Rpx, lens) {
@@ -934,41 +938,50 @@ function drawSelectedState(ctx, cam, w, si, t, flow = -1) {
   ctx.save();
   ctx.fillStyle = "rgba(6,10,18,.4)";
   ctx.fill(dimPath, "evenodd");
+  // The unit's waters (bays, sea inside its official outline) step back with the rest: only its land is in focus.
+  ctx.save();
+  ctx.clip(o.path, "evenodd");
+  ctx.fill(shoreRegions(w).water, "evenodd");
+  ctx.restore();
   ctx.lineJoin = "round";
   ctx.lineCap = "round";
-  // One clear, still outline (owner 2D-2: no dark under-line, no dashes): a soft glow under one crisp line.
-  ctx.strokeStyle = "rgba(255,200,90,.18)";
-  ctx.lineWidth = 11 / s;
-  ctx.stroke(o.path);
-  ctx.strokeStyle = "rgba(255,214,120,.36)";
-  ctx.lineWidth = 5.5 / s;
-  ctx.stroke(o.path);
-  ctx.strokeStyle = "#ffe7a3";
-  ctx.lineWidth = 2 / s;
-  ctx.stroke(o.path);
-  if (flow >= 0) { // the focus is alive: bright dashes flow along the outline, clockwise, ~24 css px a second (main.js caps the frames)
-    ctx.setLineDash([10 / s, 14 / s]);
-    ctx.lineDashOffset = -((flow / 1000) * 24) / s;
-    ctx.strokeStyle = "rgba(255,252,236,.9)";
-    ctx.lineWidth = 2 / s;
-    ctx.stroke(o.path);
-    ctx.setLineDash([]);
-  }
-  if (t >= 0 && t < SELECT_ANIM_MS && typeof ctx.createConicGradient === "function") {
-    // The sweep: a 60° glint whose head turns once clockwise around the box centre, fading in and out at the ends.
-    const p = t / SELECT_ANIM_MS, b = (o.mainBox ??= mainLoopBox(o.loops));
-    const env = Math.min(1, p / 0.12, (1 - p) / 0.2);
-    const WEDGE = 60 / 360;
-    const g = ctx.createConicGradient(-Math.PI / 2 + easeInOut(p) * Math.PI * 2 - WEDGE * Math.PI * 2, (b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2);
-    g.addColorStop(0, "rgba(255,244,200,0)");
-    g.addColorStop(WEDGE, `rgba(255,244,200,${0.95 * env})`);
-    g.addColorStop(WEDGE + 0.004, "rgba(255,244,200,0)");
-    g.addColorStop(1, "rgba(255,244,200,0)");
-    ctx.strokeStyle = g;
-    ctx.lineWidth = 6 / s;
-    ctx.stroke(o.path);
-    ctx.lineWidth = 2.5 / s;
-    ctx.stroke(o.path);
-  }
+  // One clear, still outline (owner 2D-2: no dark under-line, no dashes): a soft glow under one crisp line, on the
+  // border of the unit's land (owner, 2026-12-01: never over the sea; render/art/water.js strokeOnLand).
+  const b = t >= 0 && t < SELECT_ANIM_MS && typeof ctx.createConicGradient === "function" ? (o.mainBox ??= mainLoopBox(o.loops)) : null;
+  strokeOnLand(ctx, w, o.path, (P, k) => {
+    ctx.strokeStyle = "rgba(255,200,90,.18)";
+    ctx.lineWidth = (k * 11) / s;
+    ctx.stroke(P);
+    ctx.strokeStyle = "rgba(255,214,120,.36)";
+    ctx.lineWidth = (k * 5.5) / s;
+    ctx.stroke(P);
+    ctx.strokeStyle = "#ffe7a3";
+    ctx.lineWidth = (k * 2) / s;
+    ctx.stroke(P);
+    if (flow >= 0) { // the focus is alive: bright dashes flow along the outline, clockwise, ~24 css px a second (main.js caps the frames)
+      ctx.setLineDash([10 / s, 14 / s]);
+      ctx.lineDashOffset = -((flow / 1000) * 24) / s;
+      ctx.strokeStyle = "rgba(255,252,236,.9)";
+      ctx.lineWidth = (k * 2) / s;
+      ctx.stroke(P);
+      ctx.setLineDash([]);
+    }
+    if (b) {
+      // The sweep: a 60° glint whose head turns once clockwise around the box centre, fading in and out at the ends.
+      const p = t / SELECT_ANIM_MS;
+      const env = Math.min(1, p / 0.12, (1 - p) / 0.2);
+      const WEDGE = 60 / 360;
+      const g = ctx.createConicGradient(-Math.PI / 2 + easeInOut(p) * Math.PI * 2 - WEDGE * Math.PI * 2, (b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2);
+      g.addColorStop(0, "rgba(255,244,200,0)");
+      g.addColorStop(WEDGE, `rgba(255,244,200,${0.95 * env})`);
+      g.addColorStop(WEDGE + 0.004, "rgba(255,244,200,0)");
+      g.addColorStop(1, "rgba(255,244,200,0)");
+      ctx.strokeStyle = g;
+      ctx.lineWidth = (k * 6) / s;
+      ctx.stroke(P);
+      ctx.lineWidth = (k * 2.5) / s;
+      ctx.stroke(P);
+    }
+  });
   ctx.restore();
 }

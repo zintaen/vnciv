@@ -13,6 +13,7 @@ import { isCapital } from "../../world.js";
 import { fullName } from "../../ui/infoPanel.js";
 import { sparkline, meter, bar } from "./charts.js";
 import { jobIndustries, popSeries, rankCount, resourceValue, LAND } from "./model.js";
+import { LAND_GROUPS } from "../communes/land.js";
 import { citizensHtml, mountCitizens } from "./citizens.js";
 import { badgeHtml, cityDistricts, districtsHtml } from "./districts.js";
 import { yearOf, yearText, plainYear, vnRef, vnLabel, popIn } from "../advisors/core/years.js";
@@ -158,11 +159,6 @@ function citizens(m) {
   const c = m.city, n = m.nation.nation;
   const series = popSeries(c);
   const ch = series.length >= 2 ? series.at(-1).value / series[0].value - 1 : null;
-  const multi = m.tiles.length > 1;
-  const tilesNote = multi
-    ? t("On the map each hex (about {a} km²) shows <b>≈ residents</b> (WorldPop population density × hex area, an estimate) and its <b>main land use</b> (share of the hex's land, ESA WorldCover)", { a: compact(m.hexArea) })
-      + (m.residentsSum > 0 ? t(". Together the {n} hexes hold about {k} people by that estimate", { n: m.tiles.length, k: compact(m.residentsSum) }) : "") + "."
-    : t("This former province fits inside one map hex (about {a} km²), shown with its city.", { a: compact(m.hexArea) });
   return `
   <section class="cv-sec" id="cv-citizens" data-sec="citizens" aria-labelledby="cv-h-citizens">
     <h3 id="cv-h-citizens">${icon("pop", "👥", { size: 15 })}${t("Citizens")}</h3>
@@ -194,17 +190,32 @@ function citizens(m) {
       fieldStat(m, m.province, "pupils_per_teacher", "l-degrees", "🏫", "Pupils per teacher", (x) => fixed(x, 1), "low", topState(m, "pupils_per_teacher"), t("General education, primary to upper secondary (NSO)")),
       fieldStat(m, m.province, "forest_cover", "l-forest", "🌲", "Forest cover (official)", share, null, 1, t("Natural and planted forest ÷ area (NSO, forestry sector monitoring)")),
     ], provNote(m))}
-    <div class="cv-legend-tiles">${tileLegend(m)}<p>${tilesNote}</p></div>
+    <div class="cv-legend-tiles" data-unit-note>${unitNote(m)}</div>
     <h4 class="cv-h4" data-counties-h>${kindOf(m.states[0]?.abbr || "")} (2025)</h4>
     <div class="cv-counties" data-counties><p class="muted cv-note">${t("Loading former provinces…")}</p></div>
   </section>`;
 }
 
-function tileLegend(m) {
+// The map's units: the province's communes and wards, what their badges show, and the province's own figures from
+// them (communes_land.json: summed in the pipeline). Filled again when the files arrive (updateUnitNote).
+function unitNote(m) {
+  const u = m.unit, n = m.units.length;
+  if (!n) return `<p class="muted cv-note">${t("Loading communes…")}</p>`;
   const counts = new Map();
-  for (const t of m.tiles) if (t.land) counts.set(t.land.key, (counts.get(t.land.key) || 0) + 1);
-  return `<div class="cv-tl">${LAND.filter((g) => counts.has(g.key)).map((g) =>
+  for (const x of m.units) if (x.land) counts.set(x.land.key, (counts.get(x.land.key) || 0) + 1);
+  const tl = `<div class="cv-tl">${LAND.filter((g) => counts.has(g.key)).map((g) =>
     `<span class="cv-tl-i"><i style="background:${esc(m.landColor(g.key))}"></i>${esc(t(g.label))} <small>${counts.get(g.key)}</small></span>`).join("")}</div>`;
+  const p = m.unitLand;
+  const pop = p?.pop_units ? t(" Their official 2025 populations add up to {k} people ({c} of {n} units have a figure).", { k: compact(p.pop), c: p.pop_units, n: p.units }) : "";
+  const land = p?.land ? ` ${t("Land use of the province")}: ${p.land.filter((x) => x.share >= 0.01).map((x) => `${t(LAND_GROUPS[x.key].label)} ${Math.round(x.share * 100)}%`).join(" · ")} <small>(ESA WorldCover 2021)</small>.` : "";
+  const wet = p && p.wet >= (m.wetNote ?? 0.02) ? ` ${t("About {p}% of the province's official outline lies over water as the map draws it (sea, bays, lagoons); only the land is painted.", { p: Math.round(p.wet * 100) })}` : "";
+  return `${tl}<p>${t("On the map: the {n} communes and wards of {name} (2025), each with a badge at its middle: its <b>population 2025</b> (official merger map; ≈ a WorldPop 2025 estimate where it gives none) and its <b>main land use</b> (ESA WorldCover 2021, summed from the map's 5 km hexes by area overlap). Click one for its card.", { n, name: esc(u.name) })}${pop}${land}${wet}</p>`;
+}
+
+/** Refill the map-units note once the communes are in (index.js). */
+export function updateUnitNote(el, m) {
+  const box = el?.querySelector("[data-unit-note]");
+  if (box) box.innerHTML = unitNote(m);
 }
 
 // The former provinces merged into the city's 2025 province (counties.json rows), this one highlighted.

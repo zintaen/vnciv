@@ -1,5 +1,5 @@
-// City View map layer: the metro's glowing border (world space) and, in screen space, the per-hex "tile yields"
-// (estimated residents + dominant land use), labels for the metro's resource sites and the district plaques (the
+// City View map layer: the province's glowing border and its communes and wards (world space, on land only) and, in
+// screen space, each unit's badge at its pole of inaccessibility (population 2025 + dominant land use), labels for the metro's resource sites and the district plaques (the
 // metro's real districts from districts.json, at schematic positions: see model.js placeDistricts). The border sits under the banners; the marks draw over the faded neighbour banners but under the open
 // city's own (see drawMarks). Share images get both (snapshot: true).
 import { drawIcon, hasIcon } from "../../icons.js";
@@ -7,37 +7,13 @@ import { compact } from "./fmt.js";
 import { fixed } from "../../format.js";
 import { css } from "../../color.js";
 import { LAND, resourceValue } from "./model.js";
+import { stateOutline } from "../../world.js";
+import { shoreRegions, strokeOnLand } from "../../render/art/water.js";
+import { communePath } from "../communes/index.js";
 import { t } from "../../i18n.js";
 
 const SANS = "Be Vietnam Pro, -apple-system, 'Segoe UI', system-ui, sans-serif";
 const SERIF = 'AtlasVN Serif, "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif';
-
-function edgePath(grid, mask) {
-  const p = new Path2D();
-  const C = grid.corners;
-  for (const i of mask) {
-    const x = grid.cx(i), y = grid.cy(i);
-    for (let d = 0; d < 6; d++) {
-      const j = grid.neighbour(i, d);
-      if (j >= 0 && mask.has(j)) continue;
-      p.moveTo(x + C[d][0], y + C[d][1]);
-      p.lineTo(x + C[(d + 1) % 6][0], y + C[(d + 1) % 6][1]);
-    }
-  }
-  return p;
-}
-
-function fillPath(grid, mask) {
-  const p = new Path2D();
-  const C = grid.corners;
-  for (const i of mask) {
-    const x = grid.cx(i), y = grid.cy(i);
-    p.moveTo(x + C[0][0], y + C[0][1]);
-    for (let k = 1; k < 6; k++) p.lineTo(x + C[k][0], y + C[k][1]);
-    p.closePath();
-  }
-  return p;
-}
 
 function roundRect(ctx, x, y, w, h, r) {
   ctx.beginPath();
@@ -91,53 +67,93 @@ const overlaps = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h
  * Returns {set, focus(cell), landColor(key), dispose()}.
  */
 export function createMapLayer(app, { focusRect = () => null } = {}) {
-  let view = null; // {model, edge, fill}
+  let view = null; // {model, lines: the communes' borders (Path2D) once they are in}
   let focusCell = -1;
 
   function set(model) {
-    if (!model) { view = null; return; }
-    const g = app.w.grid;
-    view = { model, edge: edgePath(g, model.mask), fill: fillPath(g, model.mask) };
+    view = model ? { model, lines: null } : null;
   }
+  // The communes' borders as one path, built once the units are attached (model.units).
+  function lines(m) {
+    if (view.lines?.n === m.units.length) return view.lines.path;
+    const path = new Path2D();
+    for (const u of m.units) path.addPath(communePath(m.cm, u.c));
+    view.lines = { n: m.units.length, path };
+    return path;
+  }
+
+  /** The unit's outline: the very path the selected province is outlined with (world.js stateOutline). */
+  const unitPath = (m) => (m.unit.index >= 0 ? stateOutline(app.w, m.unit.index).path : null);
 
   const border = {
     id: "cityview-border", z: 6, space: "world", snapshot: true,
     draw(ctx, cam) {
       if (!view) return;
-      const s = cam.scale;
-      const col = view.model.stateRGB;
+      const m = view.model, w = app.w, s = cam.scale;
+      const P = unitPath(m);
+      if (!P) return;
+      const col = m.stateRGB;
+      const land = shoreRegions(w).land;
+      ctx.save();
       ctx.lineJoin = "round";
       ctx.lineCap = "round";
-      // A faint wash of the state colour lifts the metro off the dimmed map.
+      // Everything but the province's land steps back (its bays and sea too: owner, 2026-12-01, land only).
+      ctx.fillStyle = "rgba(6,10,18,.42)";
+      if (view.dim?.P !== P) {
+        const d = new Path2D();
+        d.rect(-1e5, -1e5, 2e5 + w.raw.width, 2e5 + w.raw.height);
+        d.addPath(P);
+        view.dim = { P, d };
+      }
+      ctx.fill(view.dim.d, "evenodd");
+      ctx.clip(P, "evenodd");
+      ctx.fill(shoreRegions(w).water, "evenodd");
+      ctx.restore();
+      ctx.save();
+      ctx.lineJoin = "round";
+      ctx.lineCap = "round";
+      ctx.clip(land, "evenodd");
+      ctx.clip(P, "evenodd");
       ctx.fillStyle = css(col, 0.07);
-      ctx.fill(view.fill);
+      ctx.fill(P, "evenodd");
+      // The communes and wards: fine borders inside the province, on land.
+      if (m.units.length && s * app.w.grid.R >= 9) {
+        ctx.strokeStyle = "rgba(255,248,230,.32)";
+        ctx.lineWidth = 2.2 / s;
+        ctx.stroke(lines(m));
+        ctx.strokeStyle = css(col.map((v) => v * 0.55), 0.75);
+        ctx.lineWidth = 0.9 / s;
+        ctx.stroke(lines(m));
+      }
+      ctx.restore();
+      ctx.save();
+      ctx.lineJoin = "round";
+      ctx.lineCap = "round";
       // One clear, still outline (owner 2D-2: no dark under-line, no marching dashes): a soft glow under one line.
-      ctx.strokeStyle = css(col, 0.22);
-      ctx.lineWidth = 10 / s;
-      ctx.stroke(view.edge);
-      ctx.strokeStyle = css(col, 1);
-      ctx.lineWidth = 2.6 / s;
-      ctx.stroke(view.edge);
-      // The focused hex (a resource row hovered in the city screen).
+      strokeOnLand(ctx, w, P, (Q, k) => {
+        ctx.strokeStyle = css(col, 0.22);
+        ctx.lineWidth = (k * 10) / s;
+        ctx.stroke(Q);
+        ctx.strokeStyle = css(col, 1);
+        ctx.lineWidth = (k * 2.6) / s;
+        ctx.stroke(Q);
+      });
+      // The focused site (a resource row hovered in the city screen): a ring, not a hex (phase K).
       if (focusCell >= 0) {
         const g = app.w.grid;
-        const x = g.cx(focusCell), y = g.cy(focusCell);
         ctx.beginPath();
-        for (let k = 0; k < 6; k++) {
-          const px = x + g.corners[k][0] * 0.92, py = y + g.corners[k][1] * 0.92;
-          if (k) ctx.lineTo(px, py); else ctx.moveTo(px, py);
-        }
-        ctx.closePath();
+        ctx.arc(g.cx(focusCell), g.cy(focusCell), Math.max(g.R * 0.7, 14 / s), 0, Math.PI * 2);
         ctx.fillStyle = "rgba(255,230,150,.18)";
         ctx.fill();
         ctx.strokeStyle = "#ffe9a8";
         ctx.lineWidth = 2.5 / s;
         ctx.stroke();
       }
+      ctx.restore();
     },
   };
 
-  // The marks: tile-yield pills, district plaques and site labels, laid out together so they keep clear of each
+  // The marks: unit badges, district plaques and site labels, laid out together so they keep clear of each
   // other and of the open city's banner. Live, they draw in two passes around the banners (render/banners.js runs
   // between overlay z < 100 and z >= 100): whatever overlaps the open city's banner goes under it (z 8), everything
   // else over the faded neighbour banners (z 120), so no other city's plate can bury the metro. Share images keep
@@ -202,10 +218,9 @@ export function createMapLayer(app, { focusRect = () => null } = {}) {
     if (Rpx >= 9) {
       const r = Math.max(9, Math.min(30, Rpx * 0.42));
       const label = Rpx >= 36;
-      const lift = Rpx >= 18 ? Rpx * 0.12 : 0; // room for the tile-yield pill below
       for (const d of m.placed) {
-        const [sx, sy] = cam.toScreen(g.cx(d.cell), g.cy(d.cell));
-        if (onScreen(sx, sy, r * 3)) plaque(d, sx, sy - lift, r, label);
+        const [sx, sy] = cam.toScreen(d.x, d.y);
+        if (onScreen(sx, sy, r * 3)) plaque(d, sx, sy, r, label);
       }
       if (m.inCity.length && m.city.cell != null && Rpx >= 22) {
         // Small metros: the remaining districts in a row across the lower part of the city's hex.
@@ -233,24 +248,23 @@ export function createMapLayer(app, { focusRect = () => null } = {}) {
     }
     const plaqueRects = laid.map((o) => o.rect);
 
-    // 1. Tile yields: [people ≈12K | land 41%] under each footprint hex (not the city's own hex: its banner). They
-    //    give way to the plaques and to each other; on phones only the five most populous hexes get one.
-    if (Rpx >= 18) {
+    // 1. Unit badges: [people 12K | land 41%] at each commune's or ward's pole of inaccessibility (communes_land.json),
+    //    most populous first; each gives way to the plaques, the open city's banner and the badges already placed
+    //    (declutter), so zooming in shows more of them. Phones: at most a dozen.
+    if (Rpx >= 9 && m.units.length) {
       const full = Rpx >= 30;
-      const phone = cam.w <= 700;
-      let tiles = m.tiles.filter((t) => !t.isCity && !t.remote);
-      if (phone) tiles = [...tiles].sort((a, b) => (b.residents || 0) - (a.residents || 0)).slice(0, 5);
+      const max = cam.w <= 700 ? 12 : Infinity;
       const taken = [];
-      for (const t of tiles) {
-        const [sx, sy0] = cam.toScreen(t.x, t.y);
-        if (!onScreen(sx, sy0, Rpx * 1.2)) continue;
-        const sy = sy0 + Rpx * (m.placed.some((d) => d.cell === t.cell) ? 0.74 : 0.56);
-        const W = pillWidth(ctx, t, full), h = full ? 16 : 13;
+      for (const u of m.units) {
+        if (taken.length >= max) break;
+        const [sx, sy] = cam.toScreen(u.x, u.y);
+        if (!onScreen(sx, sy, 60)) continue;
+        const W = pillWidth(ctx, u, full), h = full ? 16 : 13;
         const rect = { x: sx - W / 2 - 2, y: sy - h / 2 - 2, w: W + 4, h: h + 4 };
         if ((banner && overlaps(rect, banner)) || taken.some((o) => overlaps(o, rect)) || plaqueRects.some((o) => overlaps(o, rect))) continue;
         taken.push(rect);
         obstacles.push(rect);
-        if (mine(rect)) pill(ctx, sx, sy, t, full);
+        if (mine(rect)) pill(ctx, sx, sy, u, full);
       }
     }
     for (const o of laid) drawPlaque(o.d, o.sx, o.sy, o.r, o.txt, o.rect, o.tw);
@@ -263,7 +277,6 @@ export function createMapLayer(app, { focusRect = () => null } = {}) {
     if (Rpx >= 14) {
       const cells = [...m.siteCells.keys()];
       if (focusCell >= 0 && m.siteCells.has(focusCell)) cells.sort((a, b) => (b === focusCell) - (a === focusCell));
-      const pillH = Rpx >= 18 ? (Rpx >= 30 ? 16 : 13) : 0;
       for (const cell of cells) {
         const list = m.siteCells.get(cell);
         const [sx, sy0] = cam.toScreen(g.cx(cell), g.cy(cell));
@@ -274,7 +287,7 @@ export function createMapLayer(app, { focusRect = () => null } = {}) {
         const val = Rpx >= 30 ? resourceValue(top.item, top.type, compact) : "";
         const more = list.length > 1 ? ` +${list.length - 1}` : "";
         const W = siteLabelWidth(ctx, name, val, more), H = 17;
-        const below = sy0 + Rpx * 0.56 + (pillH ? pillH / 2 + 2 : 0) + H / 2;
+        const below = sy0 + Rpx * 0.56 + H / 2;
         const spots = isCity
           ? [sy0 + Rpx * 0.98, sy0 + Rpx * 0.98 + H + 3]
           : [sy0 - Rpx * 0.56, sy0 - Rpx * 0.56 - H - 3, below];
@@ -303,10 +316,13 @@ export function createMapLayer(app, { focusRect = () => null } = {}) {
     draw(ctx, cam) { if (live(cam)) drawMarks(ctx, cam, "over"); },
   };
 
+  // A unit's population on its badge: the official 2025 figure, or "≈" a WorldPop estimate where there is none.
+  const popTxt = (u) => (u.pop == null ? "–" : `${u.est ? "≈" : ""}${compact(u.pop)}`);
+
   function pillWidth(ctx, t, full) {
     const h = full ? 16 : 13;
     ctx.font = `600 ${full ? 10 : 9}px ${SANS}`;
-    const resTxt = t.residents != null ? `≈${compact(t.residents)}` : "–";
+    const resTxt = popTxt(t);
     const landTxt = t.land && full ? `${Math.round(t.land.share * 100)}%` : "";
     const ic = h - 4;
     const wRes = ic + 2 + ctx.measureText(resTxt).width;
@@ -318,7 +334,7 @@ export function createMapLayer(app, { focusRect = () => null } = {}) {
     const h = full ? 16 : 13;
     const fs = full ? 10 : 9;
     ctx.font = `600 ${fs}px ${SANS}`;
-    const resTxt = t.residents != null ? `≈${compact(t.residents)}` : "–";
+    const resTxt = popTxt(t);
     const landTxt = t.land && full ? `${Math.round(t.land.share * 100)}%` : "";
     const ic = h - 4;
     const wRes = ic + 2 + ctx.measureText(resTxt).width;
@@ -340,9 +356,9 @@ export function createMapLayer(app, { focusRect = () => null } = {}) {
     ctx.fillText(resTxt, px, sy + 0.5);
     px += wRes - ic - 2 + gap;
     if (t.land) {
-      const rgb = LAND_COLORS[t.land.key];
-      if (t.land.icon && hasIcon(t.land.icon)) {
-        drawIcon(ctx, t.land.icon, px + ic / 2, sy, ic, { medallion: false, color: rgb, shadow: false });
+      const rgb = LAND_COLORS[t.land.key], lic = LAND_ICON[t.land.key];
+      if (lic && hasIcon(lic)) {
+        drawIcon(ctx, lic, px + ic / 2, sy, ic, { medallion: false, color: rgb, shadow: false });
       } else {
         ctx.beginPath();
         ctx.arc(px + ic / 2, sy, ic * 0.32, 0, Math.PI * 2);
@@ -401,7 +417,7 @@ export function createMapLayer(app, { focusRect = () => null } = {}) {
     }
   }
 
-  const LAND_COLORS = {};
+  const LAND_COLORS = {}, LAND_ICON = Object.fromEntries(LAND.map((g) => [g.key, g.icon]));
   for (const g of LAND) {
     const rgb = app.w.coverRGB?.[g.cover];
     // Lifted a little so the glyph reads on the dark pill.
@@ -417,6 +433,7 @@ export function createMapLayer(app, { focusRect = () => null } = {}) {
       app.requestDraw();
     },
     landColor: (key) => LAND_COLORS[key],
+    border, // (the regress check draws it alone: nothing it paints may fall on the sea)
     dispose() { offs.forEach((f) => f()); },
   };
 }

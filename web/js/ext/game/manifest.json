@@ -2,8 +2,8 @@
  "order": 450,
  "late": "[#&]game=",
  "budget": {
-  "feature": 1344,
-  "note": "1341 (2026-12-01, seams S1: world.js into 19 scene systems, stream.js into 5 tile systems, mode.js hooks into 7 features, logic/frame.js + logic/collide.js, core/rules/<family>.js, registry.js: +23.3 kB source gzip from per-file gzip context and imports; built and minified the role-play's chunks grow 879.96 -> 884.84 kB (+4.88); lazy, the mode only); 1317 (2026-12-01, osmfull: core/rules.js thingProbe and the per-set street checks +1.4 kB, geom.js roof shares and building parts +0.3, place.js infer spacing +0.2, the camera arm over the roofs +0.5; lazy, the mode only); 1305 (2026-11-30, real3: cover.js 2.5 kB lazy chunk, ground.js PBR layers +3 kB, assets.js leaf cards + wind +2 kB, squid lamps; lazy, the mode only); 1289 (2026-11-30, batch C: + C14 street detail planning in 3D, ground3d's surface, its own raise to 1290; + art's shop signs, AC units and laundry, world/clutter.js 3.6 kB, built with the scene; lazy, not at startup); 1274 after playlife + feel + motion + divlife (life3d a lazy chunk); 1153: three.js (three.module.js + three.core.js), world.js, the mode and its parts",
+  "feature": 1346,
+  "note": "1344.4 (2026-12-01, KTX2 on: world/ktx2.js, one shared Basis transcoder for the ground arrays, the leaf atlas, the landmark and detail textures, +0.5 kB; lazy, the mode only); 1341 (2026-12-01, seams S1: world.js into 19 scene systems, stream.js into 5 tile systems, mode.js hooks into 7 features, logic/frame.js + logic/collide.js, core/rules/<family>.js, registry.js: +23.3 kB source gzip from per-file gzip context and imports; built and minified the role-play's chunks grow 879.96 -> 884.84 kB (+4.88); lazy, the mode only); 1317 (2026-12-01, osmfull: core/rules.js thingProbe and the per-set street checks +1.4 kB, geom.js roof shares and building parts +0.3, place.js infer spacing +0.2, the camera arm over the roofs +0.5; lazy, the mode only); 1305 (2026-11-30, real3: cover.js 2.5 kB lazy chunk, ground.js PBR layers +3 kB, assets.js leaf cards + wind +2 kB, squid lamps; lazy, the mode only); 1289 (2026-11-30, batch C: + C14 street detail planning in 3D, ground3d's surface, its own raise to 1290; + art's shop signs, AC units and laundry, world/clutter.js 3.6 kB, built with the scene; lazy, not at startup); 1274 after playlife + feel + motion + divlife (life3d a lazy chunk); 1153: three.js (three.module.js + three.core.js), world.js, the mode and its parts",
   "chunks": {
    "js/ext/game/life/interior.js": 30,
    "js/ext/game/drive/cruise.js": 10,
@@ -31,14 +31,18 @@
   },
   "assets": {
    "assets/game/vehicles2.glb.gz": 550,
-   "assets/game/basis/basis_transcoder.wasm": 560
+   "assets/game/basis/basis_transcoder.wasm": 560,
+   "assets/game/tex/ground/albedo_512.ktx2": 700,
+   "assets/game/tex/ground/normal_512.ktx2": 550
   },
   "notes": {
    "steady_models": "1,471 (hcm desktop): per scene, the kit models a camera standing at the worst spot has fetched (base packs + the tier-A models at the levels it draws), was 1.3 MB of core + whole scene packs at LOD0 in assets.test.mjs (hn 1.66 MB, hcm 1.56 MB): +0.3 MB because the scenes now carry 30 tier-A models (lm-int)",
    "steady_levels": "1,121 (hn desktop): the coarser kit levels (L1–L3, all of them, as any can come into view): fetched per pack and level when an instance first falls in that band, after the first frame; they replace nothing (the finer level draws until they land) and buy frame time on the GPU",
    "people": "3,074 (desktop): every character's LOD0 + hair (the crowd streams them on approach) + the face tier (was 2,200 for 12 characters; owner 2026-11-30 \"không cần giới hạn dung lượng\" while per-user loading stays lazy: 21 characters for variety, each LOD0 streamed per character on approach; eager and first-entry caps unchanged)",
    "assets/game/vehicles2.glb.gz": "483: nothing loads it yet (vehicles_v.js not wired into the world); split it by model, as tools/kit_split.py does the landmarks, when it is",
-   "assets/game/basis/basis_transcoder.wasm": "515: fetched only by a page whose CSP allows WebAssembly (not ours: world/materials.js then takes the WebP twins); the KTX2 path for embeds that allow it",
+   "assets/game/basis/basis_transcoder.wasm": "515: the Basis transcoder (world/ktx2.js), our own file on our own origin: the page's CSP allows WebAssembly for it ('wasm-unsafe-eval', owner 2026-12-01); fetched after the first frame with the first KTX2 texture",
+   "assets/game/tex/ground/albedo_512.ktx2": "647: the desktop ground layer array (8 layers × 512², albedo + roughness), one file in place of the two WebP strips (617 kB); after the first tiles, desktop only; 4× less GPU memory than the WebP's RGBA",
+   "assets/game/tex/ground/normal_512.ktx2": "500: the desktop ground normals array, in place of the two WebP strips (465 kB); as above",
    "game/dn.json": "345",
    "game/hn.json": "345",
    "game/hcm.json": "188"

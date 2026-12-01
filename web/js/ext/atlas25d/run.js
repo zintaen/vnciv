@@ -22,7 +22,7 @@ const H_SPAN = 4000; // m: the depth range above and below the base (Fansipan 3,
 const EYE = 3000; // m: the eye's distance up the view's ray (shading only: an orthographic view)
 const REFRAME = 60;
 const LINE_LIFT = 3; // m: the country layer's roads, rail and rivers over its ground (an orthographic depth has no near-camera bias) // map units: a new frame of reference past this (small float32 numbers on the GPU)
-const IDLE_MS = 30000, SLOW_MS = 14, SLOW_N = 40;
+const QUIET_MS = 2000, IDLE_MS = 30000, SLOW_MS = 14, SLOW_N = 40;
 // the stream's rings for the map's view (map units; stream.js RINGS): the view's ground, not a walker's
 const RINGS = {
   desk: { far: 60, split5: 25, split7: 14, treeRange: 14, houseRange: 14, fine: 4, fineCells: 256 },
@@ -126,7 +126,10 @@ export function start(app) {
 
   // a device too slow, the role-play or A1 opening, an idle half-minute: the world goes (the layer's renderer stays
   // twofive's; A1 builds into it, then twofive releases it)
-  Mo.releasable?.({ id: "atlas25d", release: () => drop(true) }); // (covered: at once, before the role-play or A1 builds)
+  // covered: the world goes at once, before the role-play or A1 builds; uncovered, it is built again only after a quiet
+  // moment (QUIET_MS: the idle collector takes the other view's freed world first, so the two never add up)
+  let quietUntil = 0;
+  Mo.releasable?.({ id: "atlas25d", release: () => drop(true), restore() { quietUntil = performance.now() + QUIET_MS; setTimeout(() => app.requestDraw?.(), QUIET_MS + 20); } });
   const poll = setInterval(() => {
     const tf = app.twofive;
     if (!W) return;
@@ -148,6 +151,7 @@ export function start(app) {
       if (W || maxOld == null || !(stats.why || tf.stats.why)) noW = 0; else if (!noW) noW = tn; else if (tn - noW > 5000) unmax(); // (no world to come back, a weak or failed renderer: the 2D map's limit)
       if (!L || cam.scale < 30) return; // (out of the band: the world goes after a few seconds, the poll above)
       usedAt = tn;
+      if (!W && tn < quietUntil) return;
       if (!W) { building ??= build(L).catch((e) => { stats.why = "failed"; console.warn("atlas25d: world", e); }).finally(() => { building = null; }); return; }
       const v = switches(tn);
       if (`${v.streets}` !== opts) { drop(true); return; } // (the street tiles' switch: built again with or without them)

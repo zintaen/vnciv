@@ -12,7 +12,7 @@
 //   mix       the road vehicles drawn, by catalog id
 //   habitat   figures standing on ground their catalog habitat.landcover leaves out (rules habitatOk): on a hex drawn as a
 //             city tile (render/art/city.js cityArtAt, at zooms where city tiles are drawn, Rpx ≥ 26) a buffalo or a field hand;
-//             catalog figures only (sheet kit: the sticker sheets' people are looks, not archetypes)
+//             catalog figures only (sheet kit: the sticker sheets' people are looks, not archetypes), life at places exempt
 //   crowd     the most catalog figures (sheet kit) in one 32 css px cell of one frame (a herd drawn as a blob)
 //   blurred   baked figures (the 2.5D layer's sprites) drawn more than 1.9 css px per cell px (a blurred block)
 const A = globalThis.__app;
@@ -121,7 +121,12 @@ export async function check({ x, y, s, ms = 1200, glyphs = true, trace = false }
   // (a stamp's ground point is estimated from its box, and art is not centred in it: within 4 css px or a fifth of its
   // width of land counts as land)
   const seaStamps = stamps.filter((p) => Rl.overSea([p], (px, py) => { for (let k = 0; k <= 8; k++) { const r = k ? p.e : 0, a = k * 0.785; if (land(px + r * Math.cos(a), py + r * Math.sin(a))) return true; } return false; }).length);
-  const habitat = Rpx >= 26 ? F.filter((f) => f.a && f.sheet === "kit" && CA.cityArtAt(w, f.x, f.y) && Rl.habitatOk({ id: f.a.id, cover: "city" }, f.a)) : [];
+  // (place-bound life is exempt: a market's piglets or a street's vendors are its activity's members, picked by place,
+  // core/life; each stands just below its "life" hit point on the people layer, by up to a figure's height)
+  const P0 = A.people, hitsX = new Map(), fig = (await imp("core/scale.js")).symbolPxPerM(Rpx) * 2.5; // (css px: a figure's height and some)
+  for (let k = 0, n = P0?.state?.hits || 0; k < n; k++) { const o = P0.at(k); if (o?.kind === "life") { const bx = Math.round(o.x * cam.scale / 4); (hitsX.get(bx) || hitsX.set(bx, []).get(bx)).push(o.y * cam.scale); } }
+  const placeBound = (f) => { const bx = Math.round(f.x * cam.scale / 4), fy = f.y * cam.scale; for (const b of [bx - 1, bx, bx + 1]) for (const hy of hitsX.get(b) || []) if (fy - hy >= -2 && fy - hy <= fig) return true; return false; };
+  const habitat = Rpx >= 26 ? F.filter((f) => f.a && f.sheet === "kit" && CA.cityArtAt(w, f.x, f.y) && Rl.habitatOk({ id: f.a.id, cover: CA.CITY_COVER }, f.a) && !placeBound(f)) : [];
   // crowd: the most catalog figures (sheet kit) one frame stands in one 32 css px cell (a herd drawn as a blob)
   const cells = new Map(), t0 = F.find((f) => f.sheet === "kit")?.t;
   for (const f of F) if (f.sheet === "kit" && f.t === t0) { const k = `${Math.floor(f.x * cam.scale / 32)},${Math.floor(f.y * cam.scale / 32)}`; cells.set(k, (cells.get(k) || 0) + 1); }

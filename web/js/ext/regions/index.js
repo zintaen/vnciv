@@ -338,9 +338,8 @@ export function install(app) {
       } else if (it.kind === "ghe") { // gliding up and down a reach
         const p = Math.sin(tt * 0.15 + ph), dx = Math.cos(it.ph * 6), dy = Math.sin(it.ph * 6) * 0.5;
         Q.push(false, j % 2 ? "ghe" : "sampan", j, dx * Math.cos(tt * 0.15 + ph), dy * Math.cos(tt * 0.15 + ph), NaN, it.x + dx * p * S * 0.8 + j * S * 0.2, it.y + dy * p * S * 0.8 + j * S * 0.15, u, lv);
-      } else if (it.kind === "xichlo") { // round the old streets
-        const a = ph + tt * 0.25, r = S * 0.45;
-        Q.push(false, "xichlo", j, -Math.sin(a), Math.cos(a) * 0.6, still ? NaN : tt + j, it.x + Math.cos(a) * r, it.y + Math.sin(a) * r * 0.6, u * 1.9 * 1.25, lv);
+      } else if (it.kind === "xichlo") { // (from MID_RPX on the street layer's VEH mix drives the cyclos on the drawn roads: a ring here ran
+        continue; // over blocks, core/rules offRoad; the far glyph above still marks the old quarter)
       } else if (it.kind === "horse") {
         const p = Math.sin(tt * 0.12 + ph), dir = Math.cos(tt * 0.12 + ph), own = hasKind("horse");
         const hx0 = it.x + p * S * 0.6, hy0 = it.y + j * S * 0.25;

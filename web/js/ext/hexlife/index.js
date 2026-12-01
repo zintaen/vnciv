@@ -23,6 +23,8 @@ import { bucketPx, getSprite, drawSprite } from "../../render/art/sprites.js";
 import { hash01 } from "../../hex.js";
 import { gaitT } from "../../core/util.js";
 import { atlasReady, drawSprite as drawAtlas } from "../street/atlas.js";
+import { CARRIER } from "../twofive/hook.js";
+import { riverHalfWidthAt } from "../../render/art/water.js";
 import { grazeState, grazeWalk, pingPong, workFrame } from "../people/plan.js";
 import { lifeAt, riverSpots, LIFE_SPRITES } from "./life.js";
 
@@ -305,7 +307,14 @@ export function install(app) {
     if (it.kind === "farmer") return drawAtlas(ctx, "plant", 0, p < 3.14 ? 1 : -1, 0, workFrame(tt, p) + 0.5, x, y, u);
     if (it.kind === "boat") { // up and down its stretch, bow first both ways
       const c = Math.cos(it.ang), sn = Math.sin(it.ang), th = tt * 0.16 + p, d = Math.sin(th) * 0.12 * R, go = Math.cos(th) >= 0 ? 1 : -1;
-      return drawAtlas(ctx, "sampan", 0, c * go, sn * go, tt + p, x + c * d, y + sn * d, 2.5 * u); // (unit: the boat's length, 0.3 k)
+      // (only on the river the map draws there, and no wider than 0.8 of it, core/scale.js carrierFit: its straight
+      // stretch left a bend's water, and a 5.8 m sampan on the size law stood 120 px over Hà Nội's old quarter, loop 2D)
+      const bx = x + c * d, by = y + sn * d, hw = riverHalfWidthAt(w, bx, by, app.cam.scale);
+      if (!hw) return true;
+      CARRIER.px = 2 * hw * app.cam.scale;
+      const ok = drawAtlas(ctx, "sampan", 0, c * go, sn * go, tt + p, bx, by, 2.5 * u); // (unit: the boat's length, 0.3 k)
+      CARRIER.px = 0;
+      return ok;
     }
     const a = tt * 0.3 + p; // (ducks: the flock paddles round, on the water)
     return drawAtlas(ctx, "ducks", 0, -Math.sin(a), Math.cos(a) * 0.43, tt + p, x + Math.cos(a) * 0.07 * R, y + Math.sin(a) * 0.03 * R, u);

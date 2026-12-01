@@ -1001,18 +1001,22 @@ function ribbon(P, p, halfWidth) {
  *  ribbon (its widest measured water, else its class width at s), within pad map units? (Vessels go only there: core/rules
  *  vesselOnWater; the 2D probe asks the same.) */
 export function waterDrawnAt(w, x, y, s, pad = 0) {
-  if (!landAt(w, x, y)) return true;
+  return !landAt(w, x, y) || riverHalfWidthAt(w, x, y, s, pad) > 0;
+}
+/** The half width (map units) of the drawn river ribbon (x, y) is on within pad, the widest there; 0 off every river. */
+export function riverHalfWidthAt(w, x, y, s, pad = 0) {
   const mPerUnit = (w.raw?.km_per_unit ?? 0.2) * 1000;
+  let best = 0;
   for (const rv of prepRivers(w)) {
     const hw = (rv.wm ? Math.max(...rv.wm) / 2 / mPerUnit : 0) || Math.max(0.4, (10 - rv.rank) * 0.12 * Math.sqrt(s / 0.25)) / s, r = hw + pad, b = rv.bbox;
-    if (x < b[0] - r || x > b[2] + r || y < b[1] - r || y > b[3] + r) continue;
+    if (hw <= best || x < b[0] - r || x > b[2] + r || y < b[1] - r || y > b[3] + r) continue;
     const p = rv.pts;
     for (let k = 0; k + 3 < p.length; k += 2) {
       const ax = p[k], ay = p[k + 1], dx = p[k + 2] - ax, dy = p[k + 3] - ay, L = dx * dx + dy * dy || 1, u = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / L));
-      if (Math.hypot(x - ax - u * dx, y - ay - u * dy) <= r) return true;
+      if (Math.hypot(x - ax - u * dx, y - ay - u * dy) <= r) { best = hw; break; }
     }
   }
-  return false;
+  return best;
 }
 
 export function drawRivers(ctx, w, { s, Rpx, lod, lens = false }) {

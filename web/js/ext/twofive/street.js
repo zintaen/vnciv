@@ -157,7 +157,7 @@ export async function openStreet(app, { layer, sc, x, y, phone, onState, pitch0 
   function close(anim = true) { if (closed) return; if (!anim) { finish(); return; } if (S.dir < 0) return; S.dir = -1; S.t = Math.min(S.t, 1); kick(); }
   function finish() {
     closed = true;
-    cancelAnimationFrame(raf); clearInterval(dayT); ro.disconnect();
+    cancelAnimationFrame(raf); clearInterval(dayT); ro.disconnect(); removeEventListener("focus", kick); // (a waiting focus listener kept the whole street world alive)
     // the map comes back where the view ended (its camera never moved otherwise)
     const a = sc.art.aff;
     mapCam.stop?.(); mapCam.x = a[0] * S.x + a[1] * S.y + a[4]; mapCam.y = a[2] * S.x + a[3] * S.y + a[5]; mapCam.clamp?.();

@@ -14,7 +14,8 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 ZERO = ["bRoad", "props.road", "props.building", "props.water", "spawn.wOnRoad", "spawn.wInBuilding", "spawn.wInWater",
         "spawn.boatDry", "spawn.pInBuilding", "spawn.pedOverlap", "spawn.boatOverlap", "spawn.trainOffRail",
         "spawn.trainOverlap", "spawn.ferryDry", "spawn.pedAgainstSignal", "sim.overlap", "sim.wrongWay", "sim.redRun",
-        "feet.low", "feet.high"]  # 0 in every scene (feet: no foot or wheel > 3 cm under or > 10 cm over the drawn surface)
+        "feet.low", "feet.high", "occupied"]  # 0 in every scene (occupied: two things on one piece of ground, world/place.js occupancy)
+        # (feet: no foot or wheel > 3 cm under or > 10 cm over the drawn surface)
 CAP = {  # totals over the 65 scenes: data left as mapped (2026-11-30 counts, a little headroom)
     "bRail": 40, "bWater": 200, "bB": 900, "spawn.vInBuilding": 220, "spawn.ftInBuilding": 60,
     "spawn.vInWater": 230,  # (sim roads over a mapped water polygon without a bridge tag: causeways, coarse lagoons)

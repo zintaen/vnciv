@@ -38,22 +38,79 @@ export function furniture(C, rows, sp, r, phone = false, F = FURNITURE) {
   // the centre's tertiary streets, Saigon's Nguyễn Huệ among them, came after the cap)
   const d0 = (row) => { let m = Infinity; for (let i = 1; i + 1 < row.length; i += 2) m = Math.min(m, Math.hypot(row[i], row[i + 1])); return m; };
   rows = rows.map((row) => [d0(row), row]).sort((a, b) => a[0] - b[0]).map((a) => a[1]);
-  for (const [x, y] of scatter(C.parks || [], phone ? 300 : 180, phone ? 450 : 1400, r)) if (sp.clear(x, y) >= 0.4 && !sp.hit(x, y, 0.4) && !sp.wet(x, y)) trees.push([x, y, r() < 0.6 ? 2 : 0]);
-  streetSpots(rows, sp, { cls: T.classes, every: phone ? T.every_m_phone || T.every_m : T.every_m, side: T.sides, cap: phone ? 700 : 2400, r: T.r, half }, (x, y) => trees.push([x, y, r() < 0.45 ? 0 : r() < 0.6 ? 1 : 2])); // (5: pedestrian streets too)
-  streetSpots(rows, sp, { cls: P.classes, every: P.every_m, side: P.sides, cap: phone ? 500 : 1600, r: P.r, half }, (x, y, h) => poles.push([x, y, h]));
-  streetSpots(rows, sp, { cls: L.classes, every: L.every_m, side: L.sides, cap: phone ? 300 : 900, r: L.r, dry: false, half }, (x, y, h, sd) => lamps.push([x, y, h, sd]));
+  // (the trunks and posts are the first things on the ground, one apart from another: everything else stands round them)
+  const occ = (sp.occ ||= occupancy()), at = (list, x, y, rr, row) => { if (occ.hit(x, y, rr, null, -0.2)) return; occ.add("street", [[x, y, rr]]); list.push(row); };
+  occ.set("street", []);
+  for (const [x, y] of scatter(C.parks || [], phone ? 300 : 180, phone ? 450 : 1400, r)) if (sp.clear(x, y) >= 0.4 && !sp.hit(x, y, 0.4) && !sp.wet(x, y)) { const k = r() < 0.6 ? 2 : 0; at(trees, x, y, TRUNK_R, [x, y, k]); }
+  streetSpots(rows, sp, { cls: T.classes, every: phone ? T.every_m_phone || T.every_m : T.every_m, side: T.sides, cap: phone ? 700 : 2400, r: T.r, half }, (x, y) => { const k = r() < 0.45 ? 0 : r() < 0.6 ? 1 : 2; at(trees, x, y, TRUNK_R, [x, y, k]); }); // (5: pedestrian streets too)
+  streetSpots(rows, sp, { cls: P.classes, every: P.every_m, side: P.sides, cap: phone ? 500 : 1600, r: P.r, half }, (x, y, h) => at(poles, x, y, POST_R, [x, y, h]));
+  streetSpots(rows, sp, { cls: L.classes, every: L.every_m, side: L.sides, cap: phone ? 300 : 900, r: L.r, dry: false, half }, (x, y, h, sd) => at(lamps, x, y, POST_R, [x, y, h, sd]));
   return { trees, poles, lamps };
+}
+
+// --- one occupancy of the ground -------------------------------------------------------------------------------------
+/** Footprint radii (m) of a street tree's trunk at its foot and of a power pole or lamp post. */
+export const TRUNK_R = 0.35, POST_R = 0.2;
+/** A body W m wide and L m long (along heading h, radians from east) at (x, y) as discs [x, y, r] down its long axis. */
+export function bodyDiscs(x, y, h, W, L) {
+  const long = L >= W, r = (long ? W : L) / 2, n = Math.max(1, Math.ceil((long ? L : W) / (2 * r))), sp = n > 1 ? ((long ? L : W) - 2 * r) / (n - 1) : 0;
+  const ux = long ? Math.cos(h) : -Math.sin(h), uy = long ? Math.sin(h) : Math.cos(h), out = [];
+  for (let i = 0; i < n; i++) { const t = (i - (n - 1) / 2) * sp; out.push([x + ux * t, y + uy * t, r]); }
+  return out;
+}
+/**
+ * The ground a scene's things stand on, one for all of them: discs [x, y, r] by owner (set(key, discs) replaces the
+ * owner's). The trunks and posts ("street", furniture()), each shop's front things ("front:k", frontProps), the market
+ * stalls, the parked vehicles ("parked") and the life groups ("life:place") take theirs; each asks hit() before it
+ * stands. need(x, y, R) (set by the world): fills the owners that are computed lazily (the shop fronts) round a spot.
+ */
+export function occupancy(cell = 6) {
+  const g = new Map(), own = new Map(), K = (i, j) => i * 100003 + j;
+  let busy = false;
+  const o = {
+    need: null,
+    set(key, discs) {
+      for (const c of own.get(key) || []) { const a = g.get(c); if (a) g.set(c, a.filter((d) => d[3] !== key)); }
+      const cs = new Set();
+      for (const [x, y, r] of discs) { const c = K(Math.floor(x / cell), Math.floor(y / cell)); (g.get(c) || g.set(c, []).get(c)).push([x, y, r, key]); cs.add(c); }
+      own.set(key, cs);
+    },
+    add(key, discs) { const cs = own.get(key) || new Set(); for (const [x, y, r] of discs) { const c = K(Math.floor(x / cell), Math.floor(y / cell)); (g.get(c) || g.set(c, []).get(c)).push([x, y, r, key]); cs.add(c); } own.set(key, cs); },
+    has: (key) => own.has(key),
+    /** The owner of the first disc (of an owner `only(key)` accepts) that a disc [x, y, r] reaches into by more than
+     *  tol, or null. */
+    hit(x, y, r, only = null, tol = 0.05) {
+      if (o.need && !busy) { busy = true; try { o.need(x, y, r + 2); } finally { busy = false; } } // (the fills ask too: not again)
+      const i0 = Math.floor((x - r - 1.2) / cell), i1 = Math.floor((x + r + 1.2) / cell), j0 = Math.floor((y - r - 1.2) / cell), j1 = Math.floor((y + r + 1.2) / cell);
+      for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) for (const d of g.get(K(i, j)) || []) if ((!only || only(d[3])) && Math.hypot(d[0] - x, d[1] - y) < d[2] + r - tol) return d[3];
+      return null;
+    },
+    /** Any of the discs hits: → its owner or null. */
+    hits(discs, only = null, tol = 0.05) { for (const [x, y, r] of discs) { const k = o.hit(x, y, r, only, tol); if (k) return k; } return null; },
+  };
+  return o;
 }
 
 /** Footprint radius (m) of the shop-front things, for the clearance checks. */
 export const FRONT_R = { pot_plant: 0.3, pot_tall: 0.3, sign_frame_v: 0.3, stall_cart: 0.9, stools_set: 0.8, stool_plastic: 0.25, table_plastic: 0.45, moto_park_scooter: 1.0, moto_park_underbone: 1.0 };
+/** Their bodies [width, length] (m, the model's x and z): the catalog's true_m (prop.street.*, prop.stall.cart,
+ *  prop.sign.frame_v; the parked bikes as vehicle.motorbike.scooter / underbone), held equal by world.test.mjs. */
+export const FRONT_BODY = { pot_plant: [0.7, 0.88], pot_tall: [1.18, 1.05], sign_frame_v: [0.7, 0.44], stall_cart: [1.75, 1.22], stools_set: [1.46, 1.37], stool_plastic: [0.3, 0.31], table_plastic: [0.62, 0.62], moto_park_scooter: [0.71, 2.04], moto_park_underbone: [0.68, 2.02] };
+const yawH = (yaw) => -Math.PI / 2 + yaw; // (a model's +z turned by three's yaw → its heading from east in scene metres)
+/** The discs of front thing [name, x, y, yaw]. */
+export const frontDiscs = ([name, x, y, yaw]) => { const [W, L] = FRONT_BODY[name] || [0.6, 0.6]; return bodyDiscs(x, y, yawH(yaw), W, L); };
 /** The things in front of kit house o (geom.js buildings().kit): [[name, x, y, yaw, paint a?, paint b?]] on its
  *  sidewalk; hk(k, salt) the house's hash, P the paints. */
 export function frontProps(o, sp, hk, P) {
   const res = [];
   const Lf = Math.hypot(o.bx - o.ax, o.by - o.ay), fx = Math.sin(o.yaw), fz = Math.cos(o.yaw);
   const mx = (o.ax + o.bx) / 2, my = (o.ay + o.by) / 2, ux = (o.bx - o.ax) / Lf, uy = (o.by - o.ay) / Lf, nx = fx, ny = -fz;
-  const put = (name, a, out, yaw, pa, pb) => { const x = mx + ux * a + nx * out, y = my + uy * a + ny * out, rr = FRONT_R[name] || 0.3; if (sp.clear(x, y) >= rr && !sp.hit(x, y, rr * 0.8) && !sp.wet(x, y)) res.push([name, x, y, yaw, pa, pb]); };
+  // round the trunks and posts and the things of the shops before it (the lower house index: one order, however they are
+  // asked for; the 3D fills a house's earlier neighbours first, systems/kit.js); the shop's own things are laid out together
+  const occ = sp.occ, me = frontKey(o), street = (k) => k === "street" || (k.startsWith("front:") && frontBefore(k, me));
+  // each thing whole within its own shop's frontage (the next shop's things are the next shop's), off the trunks and posts
+  const own = (ds) => ds.every(([x, y, r]) => Math.abs((x - mx) * ux + (y - my) * uy) + r <= Lf / 2 + 0.05);
+  const put = (name, a, out, yaw, pa, pb) => { const x = mx + ux * a + nx * out, y = my + uy * a + ny * out, rr = FRONT_R[name] || 0.3, ds = frontDiscs([name, x, y, yaw]); if (sp.clear(x, y) >= rr && !sp.hit(x, y, rr * 0.8) && !sp.wet(x, y) && own(ds) && !occ?.hits(ds, street)) res.push([name, x, y, yaw, pa, pb]); };
   const side = hk(o.k, 114) % 2 ? 1 : -1, edge = Lf / 2 - 0.45;
   const v = hk(o.k, 110) % 100;
   if (v < 50) put(v < 34 ? "pot_plant" : "pot_tall", side * edge, 0.55, o.yaw + v, P.POTC[v % 6]);
@@ -75,8 +132,17 @@ export function frontProps(o, sp, hk, P) {
       put(h % 3 ? "moto_park_scooter" : "moto_park_underbone", (b - (nb - 1) / 2) * 0.7, 1.75 + (h % 7) * 0.03, o.yaw + Math.PI + ((h >>> 3) % 9 - 4) * 0.04, P.MOTOC[(h >>> 6) % P.MOTOC.length]);
     }
   }
+  if (occ && !occ.has(me)) occ.set(me, res.flatMap(frontDiscs));
   return res;
 }
+/** A kit house's owner key on the ground (its index is per street tile: the spot makes it one of a kind) and their one
+ *  order (index, then x, then y): a shop's front things keep off those of the shops before it. */
+export const frontKey = (o) => `front:${o.k}:${Math.round(o.x * 10)}:${Math.round(o.y * 10)}`;
+export function frontBefore(a, b) {
+  const p = a.split(":"), q = b.split(":");
+  return (+p[1] - +q[1] || +p[2] - +q[2] || +p[3] - +q[3]) < 0;
+}
+export const frontOrder = (a, b) => a.k - b.k || Math.round(a.x * 10) - Math.round(b.x * 10) || Math.round(a.y * 10) - Math.round(b.y * 10);
 /** The house hash of the kit (stable per building index). */
 export const hk = (k, s) => (Math.imul(k + 1, 2654435761) ^ Math.imul(s + 7, 40503)) >>> 0;
 
@@ -86,9 +152,10 @@ export function stalls(C, sp) {
   (C.markets || []).forEach((m) => {
     for (let i = 0; i < 8; i++) {
       const a = (i / 8) * 6.283, x = m.x + Math.cos(a) * 8, y = m.y + Math.sin(a) * 8;
-      if (sp.clear(x, y) >= 1.2 && !sp.hit(x, y, 1.0) && !sp.wet(x, y)) out.push([x, y, a, i]);
+      if (sp.clear(x, y) >= 1.2 && !sp.hit(x, y, 1.0) && !sp.wet(x, y) && !sp.occ?.hit(x, y, 0.9, (k) => k !== "stalls")) out.push([x, y, a, i]); // (off the trunks, posts and the shops' things)
     }
   });
+  sp.occ?.set("stalls", out.map(([x, y]) => [x, y, 0.9]));
   return out;
 }
 

@@ -43,12 +43,13 @@
       "pack": {"type": ["string", "null"], "description": "kit pack holding the model (assets.js loadPack, by need)"},
       "lods": {"type": "array", "items": {"type": "integer", "minimum": 0, "maximum": 3}},
       "chars": {"type": ["string", "null"], "description": "chars.json character id: the rigged figure the role-play uses near the camera"},
+      "lod_far": {"type": ["string", "null"], "description": "kit model drawn far from the camera and on the 2D map for an archetype whose source is its rigged figure (chars; model is then null); scaled to true_m's height"},
       "sprite": {"type": ["string", "null"], "description": "baked 2.5D sprite id (assets/twofive/sprites.json models key; = model)"},
       "stickers": {"type": "array", "description": "the map's sticker calls this archetype answers: [sheet main|v|r|n|w, kind, variant]", "items": {"type": "array", "prefixItems": [{"enum": ["main", "v", "r", "n", "w"]}, {"type": "string"}, {"type": "integer"}], "minItems": 3, "maxItems": 3}},
       "scale": {"type": "object", "additionalProperties": false, "properties": {
        "true_m": {"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3, "description": "model size x, y (height), z (length) in metres"},
        "unit": {"enum": ["m", "moto", "len", "h", "dim"], "description": "how the map sizes its symbol (twofive/models.js)"},
-       "symbol_boost": {"type": "number"}}},
+       "symbol_boost": {"type": "number"}, "lod_k": {"type": "number", "description": "scale of visual.lod_far (its modelled height to true_m's)"}}},
       "paints": {"type": "array", "items": {"type": "array", "items": {"$ref": "#/$defs/hex"}, "minItems": 1, "maxItems": 2}, "description": "[paint A, paint B] choices for tinted parts; [0] = default"},
       "tint": {"type": "array", "items": {"enum": [1, 2]}},
       "tris": {"type": "integer"}

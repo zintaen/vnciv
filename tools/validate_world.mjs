@@ -23,11 +23,11 @@ import { decodeRoads } from "../web/js/core/roads.js";
 import { buildGraph } from "../web/js/core/graph.js";
 import { rng } from "../web/js/core/util.js";
 import { buildings as geomBuildings, roadIndex } from "../web/js/ext/game/geom.js";
-import { furniture, frontProps, stalls, hk, FRONT_R } from "../web/js/ext/game/world/place.js";
+import { furniture, frontProps, stalls, hk, FRONT_R, frontDiscs, frontOrder, bodyDiscs, TRUNK_R, POST_R } from "../web/js/ext/game/world/place.js";
 import { fitScene } from "../web/js/ext/game/world/streets.js";
-import { simChecks, spawnChecks, feetChecker } from "./validate_sim.mjs";
+import { simChecks, spawnChecks, feetChecker, SIZE } from "./validate_sim.mjs";
 import { heightAt as terrainAt } from "../web/js/ext/game/logic.js";
-import { noBuildingOverlap, pointChecks, check as checkRules, thingProbe } from "../web/js/core/rules.js";
+import { noBuildingOverlap, pointChecks, check as checkRules, thingProbe, noOverlap } from "../web/js/core/rules.js";
 
 const WEB = fileURLToPath(new URL("../web/", import.meta.url));
 const BASE = "http://127.0.0.1:8765/";
@@ -80,7 +80,7 @@ function intoWater(rings, C, sp) {
 // point things on a carriageway / in a building / in water: core/rules.js pointChecks
 
 const P3 = (a) => a.map(() => [1, 1, 1]);
-const PAL = { POTC: P3([0, 0, 0, 0, 0, 0]), SIGNC: P3([0, 0, 0, 0, 0, 0, 0, 0]), STOOLC: P3([0, 0, 0, 0]) };
+const PAL = { POTC: P3([0, 0, 0, 0, 0, 0]), SIGNC: P3([0, 0, 0, 0, 0, 0, 0, 0]), STOOLC: P3([0, 0, 0, 0]), MOTOC: P3([0, 0, 0]) }; // (MOTOC: the shops' bikes too)
 
 // the placement rules before this stream (world.js along2 and the kit house fronts: the distance to the nearest centre
 // line only), kept to report the before numbers (--legacy)
@@ -139,14 +139,26 @@ async function scene(C0, core) {
   const half = C.half_m, tile = Math.max(500, (half * 2) / 6), tiles = new Map();
   for (const row of allB) { const k = `${Math.floor(row[2] / tile)},${Math.floor(row[3] / tile)}`; (tiles.get(k) || tiles.set(k, []).get(k)).push(row); }
   for (const t of tiles.values()) for (const o of geomBuildings(t, () => 0, { roadD, detail: false, blocks: false }).kit) kit.push(o);
-  const front = (args.includes("--legacy") ? kit.flatMap((o) => legacyFront(o, sp, roadD)) : kit.flatMap((o) => frontProps(o, sp, hk, PAL))).map(([name, x, y]) => [x, y, FRONT_R[name] || 0.3, name]);
+  kit.sort(frontOrder); // (each shop's things keep off the earlier shops': the 3D's order, systems/kit.js fill)
+  const fronts = args.includes("--legacy") ? kit.map((o) => legacyFront(o, sp, roadD)) : kit.map((o) => frontProps(o, sp, hk, PAL));
+  const front = fronts.flat().map(([name, x, y]) => [x, y, FRONT_R[name] || 0.3, name]);
   out.props = pointChecks([...f.trees.map(([x, y]) => [x, y, 0.3, "tree"]), ...f.poles.map(([x, y]) => [x, y, 0.2, "pole"]), ...f.lamps.map(([x, y]) => [x, y, 0.15, "lamp"]),
     ...front, ...(args.includes("--legacy") ? (C.markets || []).flatMap((m) => [0, 1, 2, 3, 4, 5, 6, 7].map((i) => [m.x + Math.cos((i / 8) * 6.283) * 8, m.y + Math.sin((i / 8) * 6.283) * 8])) : stalls(C, sp)).map(([x, y]) => [x, y, 0.9, "stall"])], sp, {});
   out.props.water -= f.lamps.filter(([x, y]) => sp.wet(x, y)).length; // (lamps light bridges)
   // feet: every placed agent on the surface the 3D draws (world.js ground0 for the terrain, as the scene does)
   const ter = C.terrain, relief = ter?.z?.length ? Math.max(...ter.z) - Math.min(...ter.z) : 0, zb = ter?.z?.length ? Math.min(...ter.z) : 0;
   const fk = feetChecker(rows, { ground: relief > 15 ? (x, y) => terrainAt(ter, half, x, y) - zb : () => 0, drawn: (c) => c <= 5, polys: [[C.parks, 0.05], [C.land, 0.16]], half });
-  if (!args.includes("--no-sim")) { Object.assign(out, await spawnChecks(C, core, rows, sp, kit, fk.add), simChecks(C, core, rows, sp, args)); out.feet = fk.result(); }
+  // one piece of ground, one thing: trunks, posts, the shops' front things, market stalls and parked vehicles (catalog
+  // bodies) never reach into each other (world/place.js occupancy is what the placement asks; this counts independently)
+  const bodies = [...f.trees.map(([x, y], i) => [x, y, TRUNK_R, `t${i}`, "trunk"]), ...f.poles.map(([x, y], i) => [x, y, POST_R, `p${i}`, "pole"]), ...f.lamps.map(([x, y], i) => [x, y, POST_R, `l${i}`, "lamp"]),
+    ...(args.includes("--legacy") ? [] : fronts.flatMap((a, k) => a.flatMap((t) => frontDiscs(t).map((d) => [...d, `f${k}`, t[0]])))), ...(args.includes("--legacy") ? [] : stalls(C, sp)).map(([x, y], i) => [x, y, 0.9, `s${i}`, "stall"])];
+  if (!args.includes("--no-sim")) {
+    const sim = await spawnChecks(C, core, rows, sp, kit, fk.add);
+    for (const p of sim.parked) for (const d of bodyDiscs(p.x, p.y, p.h, ...(SIZE(p.kind) || [0.7, 2]))) bodies.push([...d, p.id, `parked ${p.kind}`]);
+    delete sim.parked;
+    Object.assign(out, sim, simChecks(C, core, rows, sp, args)); out.feet = fk.result();
+  }
+  out.occupied = noOverlap(bodies);
   return out;
 }
 
@@ -438,7 +450,7 @@ for (const c of man.cities) {
   const r = await scene(C, core);
   r.ms = Math.round(performance.now() - t0);
   res.scenes.push(r);
-  console.error(`${c.id}: bRoad ${r.bRoad.n} bRail ${r.bRail.n} bWater ${r.bWater.n} bB ${r.bB.n} props ${r.props.road}/${r.props.building}/${r.props.water}` +
+  console.error(`${c.id}: bRoad ${r.bRoad.n} bRail ${r.bRail.n} bWater ${r.bWater.n} bB ${r.bB.n} props ${r.props.road}/${r.props.building}/${r.props.water} occupied ${r.occupied.n}` +
     (r.spawn ? ` spawn ${JSON.stringify(r.spawn.counts)}` : "") + (r.feet ? ` feet ${r.feet.n}/${r.feet.low}/${r.feet.high}` : "") + (r.sim ? ` sim ${JSON.stringify(r.sim.counts)}` : "") + ` (${r.ms} ms)`);
 }
 if (!args.includes("--no-country") && !only && !args.includes("--only-streets")) res.country = await country(man);

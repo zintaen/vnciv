@@ -12,7 +12,10 @@ import { createSpace } from "../web/js/core/space.js";
 const TRANSIT = JSON.parse(readFileSync(new URL("../web/data/transit.json", import.meta.url))), TRAVEL = JSON.parse(readFileSync(new URL("../web/data/game/travel.json", import.meta.url)));
 import { widthOf, ROAD_W, surfaceOf, polyGrid, PAVE, SIDEWALK } from "../web/js/core/space.js";
 import { rng } from "../web/js/core/util.js";
-import { planParked } from "../web/js/ext/game/drive/vehicle.js";
+import { planParked, KINDS } from "../web/js/ext/game/drive/vehicle.js";
+const VCAT = new Map(JSON.parse(readFileSync(new URL("../web/data/catalog/vehicle.json", import.meta.url))).archetypes.map((a) => [a.id, a.visual?.scale?.true_m]));
+/** A parked kind's body [width, length]: the catalog's true_m (live.js asks the loaded catalog alike). */
+export const SIZE = (k) => { const t = VCAT.get(`vehicle.${KINDS[k].bike ? "motorbike" : "car"}.${k}`); return t ? [t[0], t[2]] : null; };
 import { boxesOverlap, stopLine } from "../web/js/core/traffic.js";
 
 export const T0 = 1764000000 - (1764000000 % WINDOW); // a window start (the tests' fixed time)
@@ -102,11 +105,12 @@ export async function spawnChecks(C, core, rows, sp, kit, feet = () => {}) {
     vehicleAt(v, t, o3); counts.ftVehicles++; feet("ftVehicle", o3[0], o3[1]);
     if (sp.hit(o3[0], o3[1], 0.9)) { counts.ftInBuilding++; worst.push({ what: "ftVehicle", why: "building", x: Math.round(o3[0]), y: Math.round(o3[1]) }); }
   }
-  for (const p of planParked(g, 5, { cap: 400, ok: (x, y) => !sp.hit(x, y, 1.2) })) {
+  const parked = planParked(g, 5, { cap: 400, ok: (x, y) => !sp.hit(x, y, 1.2), space: sp, size: SIZE }); // (the 3D's: sized by the catalog, on the occupancy)
+  for (const p of parked) {
     counts.parked++; feet("parked", p.x, p.y);
     if (sp.hit(p.x, p.y, 0.5)) { counts.pInBuilding++; worst.push({ what: "parked", why: "building", x: Math.round(p.x), y: Math.round(p.y) }); }
   }
-  return { spawn: { counts, worst: worst.slice(0, 8) } };
+  return { spawn: { counts, worst: worst.slice(0, 8) }, parked };
 }
 
 /** Vehicles over simulated minutes (DT steps): overlaps beyond tolerance (bodies on other layers, a bridge over a

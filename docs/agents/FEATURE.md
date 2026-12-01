@@ -1,0 +1,34 @@
+# Role: feature development (`feature`)
+
+Builds new features and the diversity and quality waves, while the two loop sessions keep the world consistent.
+
+- Add code through the seams (docs/ARCHITECTURE.md "Seams"):
+  - `ext/<name>/manifest.json` with its budget;
+  - `game/systems/<id>.js`, `game/features/<id>.js`;
+  - `assets/game/packs/<pack>.json`;
+  - `tools/regress/checks/NNN_<feature>.py`.
+
+  Then run `tools/regen.py`.
+- One definition per entity: a new kind is a catalog entry plus its asset, and optionally an activity. Renderer code
+  is not part of it. Prove it with a test in which a fixture kind shows in 2D and 3D.
+- A new invariant goes into the loops' rule families through BACKLOG.md. Don't change their gates.
+- Before landing, look at screenshots of every view you touched, in models mode and the default, on desktop and
+  phone, at the zooms where your entities appear. Look for anything drawn larger than its true size, overlapping,
+  floating, or changing set between frames.
+- Big features can run in parallel as helper agents in their own worktrees. The feature session lands them one at a
+  time (COMMON.md "Landing on main").
+
+## Current plan (owner decisions)
+1. **2.5D atlas** (`wt/atlas25d`).
+   - The map stays flat up to zoom 40, then tilts into a plan-oblique view of the shared 3D world, up to zoom 160,
+     before A1.
+   - The 2D figures stay a constant on-screen size across the band.
+   - The world shows only where tiles have loaded.
+   - The memory gate is in COMMON.md.
+2. **Game-readiness.** The plan follows the architecture review (a local document, written for the owner). The
+   likely order:
+   - (a) character controller and camera;
+   - (b) separating game state from rendering, with the core moving to TypeScript;
+   - (c) asset pipeline and animated characters;
+   - (d) content authoring for quests, NPCs and dialogue.
+3. **Diversity and quality waves** W1–W6 in BACKLOG.md, coordinated with the loops that own the files.

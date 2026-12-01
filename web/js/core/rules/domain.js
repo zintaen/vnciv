@@ -17,7 +17,11 @@ export function vesselOnWater(e) { return isVessel(e) && (!wet(e) || (e.hull && 
 /** A placed thing says what it is: measured, modelled or illustrative (the UI discloses it). */
 export function natureKnown(e) { return "nature" in e && !["measured", "modelled", "illustrative"].includes(e.nature) ? out("natureKnown", e) : null; }
 
-export const RULES = [[30, landOnLand], [40, vesselOnWater], [90, natureKnown]];
+/** Stands on drawn ground its archetype lives on: e.cover (the land cover the view draws under it, e.g. "city" on a city's
+ *  art) among the catalog's habitat.landcover, when it lists any (a buffalo grazing on a city block is not). `a`: the
+ *  archetype row when the caller holds it (a probe with its own catalog). */
+export function habitatOk(e, a = archetype(e.id)) { const lc = e.cover && a?.habitat?.landcover; return lc?.length && !lc.includes(e.cover) ? out("habitatOk", e) : null; }
+export const RULES = [[30, landOnLand], [35, habitatOk], [40, vesselOnWater], [90, natureKnown]];
 
 /** Land-based things over the sea: points [{x, y, …}] where isLand(x, y) is false. */
 export const overSea = (points, isLand) => points.filter((p) => !isLand(p.x, p.y));

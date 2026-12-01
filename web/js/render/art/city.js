@@ -83,6 +83,10 @@ export function metroSpill(w) {
   return out;
 }
 
+/** Is (x, y) (map units) on a hex the map draws as a city tile (a city's own hex or a metro's spill)? The ground the 2D
+ *  figures stand on there is the city's art (core/rules.js habitatOk: cover "city"). */
+export const cityArtAt = (w, x, y) => { const c = w.grid.cellAt(x, y); return c >= 0 && (w.cityByCell.has(c) || metroSpill(w).has(c)); };
+
 /** Zoomed far out only the big cities show at all. */
 export const cityTileVisible = (city, Rpx) => !(Rpx < 9 && city.population < (Rpx < 6 ? 1e6 : 2.5e5));
 

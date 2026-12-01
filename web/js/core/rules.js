@@ -6,7 +6,8 @@
 //     contacts: e = {id (catalog id), cat?: land|water|air|road, lane?, road (m into a carriageway / track bed), water
 //     (m into water) or wet (its point on a water land use), house (m into a building), hull? [wet…], month?, ground?
 //     (m between its base and the drawn surface: + above, − below)}
-//       offCarriageway, offBuildings, landOnLand, vesselOnWater, inSeason, laneOk, groundContact, onSidewalk, natureKnown
+//       offCarriageway, offBuildings, landOnLand, habitatOk (e.cover: the land cover drawn under it), vesselOnWater,
+//       inSeason, laneOk, groundContact, onSidewalk, natureKnown
 //     (a street tile's things probe as e = {id, kerb (m off the carriageway's edge), nature, road, house, wet}:
 //     thingProbe below)
 //   per set — over many entities at once:

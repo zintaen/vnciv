@@ -2,6 +2,66 @@
  "rule": "web binaries of 200 kB and more, lazy only; served from https://tiles.atlasvn.online/assets/<name> (bucket vnciv-tiles, immutable); tools/store.py pull --web puts them at their paths",
  "cdn": "https://tiles.atlasvn.online/assets/",
  "files": {
+  "web/assets/twofive/sprites-12-3.webp": {
+   "sha256": "166a39fa0283ef58e6c6811a0403c54aedf935849ff43768058db259c9124d13",
+   "bytes": 214066,
+   "name": "166a39fa0283ef58e6c6.webp"
+  },
+  "web/assets/twofive/sprites-12-4.webp": {
+   "sha256": "d9584b6736777e2ac39f551513662bc4d6fc10294d1d843b8040c1efc4b2af5b",
+   "bytes": 276320,
+   "name": "d9584b6736777e2ac39f.webp"
+  },
+  "web/assets/twofive/sprites-12-5.webp": {
+   "sha256": "587eb6e5d952312cbef1efc28920c2175c53a478e74c04cd63708a9e2f19adec",
+   "bytes": 482836,
+   "name": "587eb6e5d952312cbef1.webp"
+  },
+  "web/assets/twofive/sprites-12-6.webp": {
+   "sha256": "fc74522dcb9d13b6e87f7cdc83c9c9eca3e6b6a400f5095e2ec7885772ed138e",
+   "bytes": 550260,
+   "name": "fc74522dcb9d13b6e87f.webp"
+  },
+  "web/assets/twofive/sprites-24-0.webp": {
+   "sha256": "59d470da3aea8d34f4f503faf75cf5163f624a5554577434c55d9e04262789b1",
+   "bytes": 224088,
+   "name": "59d470da3aea8d34f4f5.webp"
+  },
+  "web/assets/twofive/sprites-24-1.webp": {
+   "sha256": "d4a49164d568137e1caabb114f675037afb97aee11d5bc00719a5cdd853c3e56",
+   "bytes": 285434,
+   "name": "d4a49164d568137e1caa.webp"
+  },
+  "web/assets/twofive/sprites-24-2.webp": {
+   "sha256": "b304b7f311c59a494d724f164f4d8d528a1952252118eb898c7e80de92a2d597",
+   "bytes": 289568,
+   "name": "b304b7f311c59a494d72.webp"
+  },
+  "web/assets/twofive/sprites-24-3.webp": {
+   "sha256": "e9c6766227db5cd695025ca1767d69b2b440f4d10b02e026127cbc6b77942000",
+   "bytes": 312206,
+   "name": "e9c6766227db5cd69502.webp"
+  },
+  "web/assets/twofive/sprites-24-4.webp": {
+   "sha256": "f23b8537b2fb6917b7f18e0c0c63774e8654a77e8d10d762665c343ac3edd27d",
+   "bytes": 361344,
+   "name": "f23b8537b2fb6917b7f1.webp"
+  },
+  "web/assets/twofive/sprites-24-5.webp": {
+   "sha256": "8a8c212ba490efcda6db3ce09a05bbd35ea089c6c7404853029ec298088131f5",
+   "bytes": 398574,
+   "name": "8a8c212ba490efcda6db.webp"
+  },
+  "web/assets/twofive/sprites-24-6.webp": {
+   "sha256": "209d44e9fbfd2f733d2ae3d4eaa042c725c5fca299158e63337eeab0c7aafbb8",
+   "bytes": 406438,
+   "name": "209d44e9fbfd2f733d2a.webp"
+  },
+  "web/assets/twofive/sprites.webp": {
+   "sha256": "aaa4c93df6d7a90b7af1f4deab5f8c56999e949a3931485a60dbf70c5ccf9079",
+   "bytes": 777870,
+   "name": "aaa4c93df6d7a90b7af1.webp"
+  },
   "web/assets/game/animals2.glb.gz": {
    "sha256": "3de19c1fcd5271be004dca4a6f19c209874286f3113f5794db21f1727d802814",
    "bytes": 219070,
@@ -141,71 +201,6 @@
    "sha256": "3b698df33062b408f488a4e5db6b7ddd6fe1ae16938642817767b27ab8689ba8",
    "bytes": 244563,
    "name": "3b698df33062b408f488.glb.gz"
-  },
-  "web/assets/twofive/sprites-12-0.webp": {
-   "sha256": "397619e1979a1dad07c6cee6ba68bc0a01486c76a77372ae79e695e9e9b2def9",
-   "bytes": 210180,
-   "name": "397619e1979a1dad07c6.webp"
-  },
-  "web/assets/twofive/sprites-12-1.webp": {
-   "sha256": "e83525eebb8933adafd08beeca0140071de309c71d3ebcebc01453a51b8fff5e",
-   "bytes": 221692,
-   "name": "e83525eebb8933adafd0.webp"
-  },
-  "web/assets/twofive/sprites-12-2.webp": {
-   "sha256": "c9aaa244ead45a2761c169a130658addb40484b213ca4e8d113c9a0620bd1ca1",
-   "bytes": 315434,
-   "name": "c9aaa244ead45a2761c1.webp"
-  },
-  "web/assets/twofive/sprites-12-3.webp": {
-   "sha256": "a45782d05643c75cd70c4fa2f432e56298081966ef7193e62d8974f400040d24",
-   "bytes": 513556,
-   "name": "a45782d05643c75cd70c.webp"
-  },
-  "web/assets/twofive/sprites-12-4.webp": {
-   "sha256": "e7f53937e76e59bdd164c139c7de27cf8d15bb4e9b52a0beffa18665011c0cc8",
-   "bytes": 452310,
-   "name": "e7f53937e76e59bdd164.webp"
-  },
-  "web/assets/twofive/sprites-24-0.webp": {
-   "sha256": "93d9bc9a1cfa07b112cd06bf277d762715c3a936cd688be791b88335d399f752",
-   "bytes": 277102,
-   "name": "93d9bc9a1cfa07b112cd.webp"
-  },
-  "web/assets/twofive/sprites-24-1.webp": {
-   "sha256": "2acea437498873975f8b2cedd1363c8ad6e49f45bfe431e3830dae13f272445b",
-   "bytes": 292014,
-   "name": "2acea437498873975f8b.webp"
-  },
-  "web/assets/twofive/sprites-24-2.webp": {
-   "sha256": "de23b3b20af3a8b38443f7b0525be2ae855e6adf4004c8a441b0a794fd8b1ff5",
-   "bytes": 316346,
-   "name": "de23b3b20af3a8b38443.webp"
-  },
-  "web/assets/twofive/sprites-24-3.webp": {
-   "sha256": "d2f7a13564f9424480326005a8900c472a22a20b4593a30873d5b73ca9048d2f",
-   "bytes": 358856,
-   "name": "d2f7a13564f942448032.webp"
-  },
-  "web/assets/twofive/sprites-24-4.webp": {
-   "sha256": "4ae17e6532abfe55ccf8889b72d0e11a60b2f938fc5b9d8f57902004b749421a",
-   "bytes": 379758,
-   "name": "4ae17e6532abfe55ccf8.webp"
-  },
-  "web/assets/twofive/sprites-24-5.webp": {
-   "sha256": "42d27935a11245ac6ef613a68d21241540bcf95b9efe05f33b18664d2c04904c",
-   "bytes": 429298,
-   "name": "42d27935a11245ac6ef6.webp"
-  },
-  "web/assets/twofive/sprites-24-6.webp": {
-   "sha256": "bc294f015b39b6905d8ac35e8a6de30f31c1519a9c9bb00c1832cebef2bc4a14",
-   "bytes": 286262,
-   "name": "bc294f015b39b6905d8a.webp"
-  },
-  "web/assets/twofive/sprites.webp": {
-   "sha256": "d9464d65fe468d0f434c85c56c82c025dcd15eddf2b859c279f43cb58cad086b",
-   "bytes": 680724,
-   "name": "d9464d65fe468d0f434c.webp"
   }
  }
 }

@@ -45,14 +45,17 @@ restore them with `python3 tools/store.py pull --web`; only the owner uploads (`
 
 ## Streams, worktrees and merges
 
-1. One stream = one worktree `.worktrees/<name>` on branch `wt/<name>` from `origin/main`. Commit there; never push.
+1. One stream = one worktree `.worktrees/<name>` on branch `wt/<name>` from `origin/main`. Commit there.
 2. A stream verifies its own scope (below) and reports: files, sources (URL, licence, date, coverage), rules, gaps,
    and what the merger must wire.
-3. The merger merges branches one at a time, in dependency order (see ROADMAP), resolves wiring, then runs the full
-   regress once (`uv run --with playwright python tools/regress.py`).
-4. Before pushing, run the CI steps on a fresh `git clone` (no `data/raw`, no `data/interim`); tests that need raw data
-   must skip there. Commit the regenerated `vi-data.js`.
-5. Push, then watch the Actions run (test → build → deploy) to green.
+3. Landing is a pull request with auto-merge (docs/agents/COMMON.md "Landing on main"): push the branch,
+   `gh pr create --base main --fill`, `gh pr merge --auto --merge`, `gh pr checks --watch`. The gates
+   (`.github/workflows/gates.yml`: unit tests clean and with the web/dev archives, node tests, i18n, regen, build +
+   smoke + payload, validate_world, the regress suite in shards, the memory gate against main) run on a fresh runner
+   with no `data/raw` or `data/interim`, so tests that need raw data must skip there. Main merges the PR when the job
+   `gates` is green and the branch is up to date (`gh pr update-branch` when behind).
+4. Commit the regenerated `vi-data.js`.
+5. After the merge, watch the pages run on main (test → build → deploy) to green.
 
 Ops rules (seams): each stream merges `origin/main` at least daily; its brief declares the modules it owns; the merge
 queue rejects an edit to a core file (world loop, systems registry, rules index, `ext/index.js`, `tools/regen.py`)
@@ -77,8 +80,7 @@ without a stated reason in the commit message. The tree scan for symlinks and ab
 - [ ] Browser: `uv run --with playwright python tools/shot.py URL OUT.png W H "JS"`, vi + en, 1440×900 and 390×844,
       no console errors; 0 rAF when idle/unfocused
 - [ ] UI budget respected; the feature's home named in the report
-- [ ] At merge: `tools/regress.py` (incl. overlap and idle checks), `tools/build.py` + `tools/smoke_built.py`,
-      Lighthouse mobile not lower
+- [ ] At merge: CI's gates (regress incl. overlap and idle checks, build + smoke, memory); Lighthouse mobile not lower
 
 ## Audits
 

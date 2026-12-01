@@ -19,6 +19,7 @@ import { t } from "../../i18n.js";
 import { esc, int } from "../../format.js";
 import { symbolPxPerM } from "../../core/scale.js";
 import { stateOutline } from "../../world.js";
+import { strokeOnLand } from "../../render/art/water.js";
 import { bucketPx, getSprite, drawSprite } from "../../render/art/sprites.js";
 import { hash01 } from "../../hex.js";
 import { gaitT } from "../../core/util.js";
@@ -61,8 +62,10 @@ export function install(app) {
     const o = stateOutline(w, hv.prov), s = cam.scale;
     ctx.save();
     ctx.lineJoin = "round";
-    ctx.strokeStyle = "rgba(40,26,10,.3)"; ctx.lineWidth = 3.6 / s; ctx.stroke(o.path); // (a thin shade under it: it reads on the pale fields too)
-    ctx.strokeStyle = "rgba(255,248,226,.85)"; ctx.lineWidth = 1.5 / s; ctx.stroke(o.path);
+    strokeOnLand(ctx, w, o.path, (P, k) => { // on the province's land only (owner, 2026-12-01)
+      ctx.strokeStyle = "rgba(40,26,10,.3)"; ctx.lineWidth = (k * 3.6) / s; ctx.stroke(P); // (a thin shade under it: it reads on the pale fields too)
+      ctx.strokeStyle = "rgba(255,248,226,.85)"; ctx.lineWidth = (k * 1.5) / s; ctx.stroke(P);
+    });
     ctx.restore();
   }
 

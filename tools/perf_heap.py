@@ -1,7 +1,7 @@
 """Role-play memory on the phone profile (390×844 @3×, touch, CPU 4× throttled): the JS heap after a forced GC while
 the player enters a scene, switches scenes and rides a travel leg. Prints one line per step and the peak.
 
-    uv run --no-project --with playwright==1.65.2 python tools/perf_heap.py [base] [--rides N] [--switches N] [--snapshot out.heapsnapshot] [--no-streets]
+    uv run --no-project --with playwright==1.65.2 python tools/perf_heap.py [base] [--rides N] [--switches N] [--snapshot out.heapsnapshot] [--no-streets] [--from-map x,y,z]
     ... tools/perf_heap.py [base] --atlas25d   the map's view switch instead: 2D → the 2.5D atlas (ext/atlas25d) at
         phố cổ, a pan, out to 2D, in again, the A1 street view and back (the world released and built again)
 
@@ -18,6 +18,7 @@ args = sys.argv[1:]
 BASE = next((a for a in args if a.startswith("http")), "http://127.0.0.1:8765/")
 opt = lambda k, d: type(d)(args[args.index(k) + 1]) if k in args else d  # noqa: E731
 RIDES, SWITCHES, SNAP = opt("--rides", 2), opt("--switches", 4), opt("--snapshot", "")
+MAP = opt("--from-map", "")  # "x,y,z": open the atlas there first (its 2D layers loaded), then enter the role-play from it
 STREETS = "--no-streets" not in args
 ATLAS = "--atlas25d" in args
 # the 2.5D atlas's own figures (its world: the country stream's tiles and street tiles, the layer's renderer)
@@ -26,7 +27,7 @@ INFO25 = """(() => { const a = __app.atlas25d, r = __app.twofive?.layer?.rendere
     geo: m?.geometries ?? null, tex: m?.textures ?? null, a1: __app.twofive?.stats.a1 ?? null }; })()"""
 SAVE = "localStorage.setItem('vnciv-game', JSON.stringify({v: 1, char: {name: 'Lan', home: 'HN', look: '021050'}, stamps: {}, city: 'hn'}))"
 READY = "window.__game && __game.world && document.querySelector('.gm-loading').hidden && !__game.riding"
-INFO = """(() => { const g = __game, m = g.world.renderer.info.memory;
+INFO = """(() => { const g = window.__game; if (!g?.world) return {}; const m = g.world.renderer.info.memory;
   return { city: g.cityId, geo: m.geometries, tex: m.textures, prog: g.world.renderer.info.programs?.length | 0,
     tiles: g.stream?.stats?.tiles ?? null, streets: g.stream?.detail?.stats.tiles ?? null }; })()"""
 
@@ -57,11 +58,19 @@ def main():
         if ATLAS:
             return atlas(pg, heap, rows, errs, b)
         t0 = time.time()
-        pg.goto(BASE + "#game=hn")
+        if MAP:  # the path most players take: the 2D map at village zoom near Hà Nội, then the role-play from it
+            pg.goto(BASE + "#at=" + MAP)
+            pg.wait_for_function("!!(window.__app && __app.game && !document.getElementById('loading'))", timeout=180000)
+            pg.wait_for_timeout(opt("--map-wait", 8) * 1000)
+            heap(f"map at {MAP}")
+            t0 = time.time()
+            pg.evaluate("__app.game.open()")
+        else:
+            pg.goto(BASE + "#game=hn")
         pg.wait_for_function(READY, timeout=180000)
         print(f"first entry {time.time() - t0:.1f} s (firstMs {pg.evaluate('__game.firstMs')})")
         pg.wait_for_timeout(8000)  # the late packs, textures and the country stream
-        heap("enter hn")
+        heap("enter hn" + (" from the map" if MAP else ""))
         if STREETS:  # C14: off the square on the street tiles (the player's spot set directly: a test hook), then back
             for k, (x, y) in enumerate([(1800, 0), (1800, 700), (0, -1850)]):
                 pg.evaluate(f"(() => {{ __game.px = {x}; __game.py = {y}; }})()")

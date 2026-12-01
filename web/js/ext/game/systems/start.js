@@ -19,14 +19,15 @@ register("scene", { id: "start", order: 700, build(w) {
     }
     cands.sort((a, b) => a[0] - b[0]);
     const lms = (C.landmarks || []).filter((l) => !wet(l.x, l.y) || /Dragon/.test(l.name));
-    // (trees, poles, lamps on 24 m cells: a spot asks its 3 × 3 cells)
+    // (trees, poles, lamps on 24 m cells: each spot asks its 3 × 3 cells, not all of them: ~50 -> ~25 ms a scene, phone)
     const cell = (list) => { const g = new Map(); for (const q of list) { const k = Math.floor(q[0] / 24) * 4099 + Math.floor(q[1] / 24); (g.get(k) || g.set(k, []).get(k)).push(q); } return g; };
     const near = (g, x, y) => { const out = [], i = Math.floor(x / 24), j = Math.floor(y / 24); for (let a = i - 1; a <= i + 1; a++) for (let b = j - 1; b <= j + 1; b++) for (const q of g.get(a * 4099 + b) || []) out.push(q); return out; };
     const treeG = cell(treeAt.flat()), poleG = cell(poles), clutterG = cell([...poles, ...lamps]);
     const shopG = new Map(), gk = (i, j) => i * 4099 + j; // G1.6: a street lined with nhà ống shops (kit houses within 60 m)
     for (const o of bgeo.kit) { const k = gk(Math.floor(o.x / 30), Math.floor(o.y / 30)); shopG.set(k, (shopG.get(k) || 0) + 1); }
     const shops = (x, y, r = 2, full = 40) => { let n = 0; const i0 = Math.floor(x / 30), j0 = Math.floor(y / 30); for (let i = i0 - r; i <= i0 + r; i++) for (let j = j0 - r; j <= j0 + r; j++) n += shopG.get(gk(i, j)) || 0; return Math.min(1, n / full); };
-    // a crown (~5 m up, ~5.3 m round) within 16 m of the default camera (15 m back, 6.7 m up) in its view cone
+    // a crown (centre ~5 m up, ~5.3 m round: the kit bàng) within 16 m of the default camera (15 m back, 6.7 m up, looking
+    // at the player's head) and inside its view cone (~0.6 rad half angle) widened by the crown's own angular radius
     const inView = (dx, dy, vx, vy) => {
       const dz = 5 - 6.7, d = Math.hypot(dx, dy, dz);
       if (d > 16) return false;
@@ -36,21 +37,21 @@ register("scene", { id: "start", order: 700, build(w) {
     };
     let best = null, tried = 0;
     for (const [d, row, i] of cands) {
-      if (tried >= (strict ? 400 : 90)) break; // (nearest dry spots first; 400 while seeking one free of looming crowns)
+      if (tried >= (strict ? 400 : 90)) break; // (the nearest dry sidewalk spots, 400 while one free of looming crowns is sought: a scene centred on a bridge has hundreds of wet ones first, Đà Nẵng)
       const hd = Math.atan2(row[i + 3] - row[i + 1], row[i + 2] - row[i]), off = (row.w ?? ROAD[row[0]].w) / 2 + 1.8;
       let dry = false;
       for (const sd of [1, -1]) {
         const x = (row[i] + row[i + 2]) / 2 + Math.sin(hd) * off * sd, y = (row[i + 1] + row[i + 3]) / 2 - Math.cos(hd) * off * sd;
         if (Math.abs(x) > half - 60 || Math.abs(y) > half - 60 || block.hit(x, y, 0.8) || wet(x, y) || roadD(x, y) < off - 0.4) continue; // (not on the other carriageway)
         if (!dry) { dry = true; tried++; }
-        const crowns = near(treeG, x, y).filter(([px, py]) => Math.abs(px - x) < 24 && Math.abs(py - y) < 24); // (near the default camera)
+        const crowns = near(treeG, x, y).filter(([px, py]) => Math.abs(px - x) < 24 && Math.abs(py - y) < 24); // (the default camera, mode.js dist 16 at pitch 0.34: ~15 m back, 6.7 m up, crown height)
         if ([...crowns, ...near(clutterG, x, y)].some(([px, py]) => Math.abs(px - x) < 5 && Math.abs(py - y) < 5)) continue; // not against a pole or a trunk
         const along0 = Math.atan2(Math.cos(hd), Math.sin(hd)), shop = shops(x, y); // the street's bearing as a yaw
         const poleNear = near(poleG, x, y).filter(([px, py]) => Math.abs(px - x) < 20 && Math.abs(py - y) < 20); // (none between the camera and the player)
         for (let k = 0; k < 16; k++) {
           const yaw = (k / 16) * 6.2832, vx = Math.sin(yaw), vy = Math.cos(yaw);
-          if (crowns.some(([px, py]) => Math.hypot(px - (x - vx * 15), py - (y - vy * 15)) < 9)) continue; // (the camera in a crown)
-          if (Math.abs(Math.cos(yaw - along0)) < 0.8) continue; // (cheap tests first, then the rays)
+          if (crowns.some(([px, py]) => Math.hypot(px - (x - vx * 15), py - (y - vy * 15)) < 9)) continue; // (the camera inside or against a crown: the kit bàng's is ~10.7 m wide, kit.json)
+          if (Math.abs(Math.cos(yaw - along0)) < 0.8) continue; // (cheap tests first: the rays below are the cost)
           if (poleNear.some(([px, py]) => { const t = -((px - x) * vx + (py - y) * vy); return t > 2 && t < 18 && Math.abs((px - x) * vy - (py - y) * vx) < 3; })) continue;
           const looming = crowns.filter(([px, py]) => inView(px - (x - vx * 15), py - (y - vy * 15), vx, vy)).length;
           if (strict && looming) continue;

@@ -51,7 +51,8 @@ export const needSelect = (last, mx, my, now, how) => !last || last.how !== how 
 /** Fade weight 0..1 of a tile shown at `born` (s), retired at `died` (s or null), at time now. */
 export const fadeAt = (born, died, now) => Math.max(0, Math.min(1, (now - born) / FADE) * (died == null ? 1 : 1 - Math.min(1, (now - died) / FADE)));
 
-/** A tile built again: every live copy of `key` fades out; → the new one's map key (`key#n`). */
+/** A tile built again (trees, life, fine heights): every live copy of `key` (the first under `key`, rebuilds under
+ *  `key#n`) starts fading out; → the map key for the new one. */
 export function twinKey(tiles, key, at, n) {
   let twin = false;
   for (const v of tiles.values()) if (v.key === key) { v.died ??= at; twin = true; }
@@ -268,7 +269,7 @@ export function createStream(world, o) {
     // retire selected-out tiles only when nothing is waiting to be built (their replacements are in), or at once past
     // LIVE_MAX (a slow phone's queue is seldom empty: old scenes' tiles piled up to 130+, ~30 MB, tools/perf_heap.py)
     if (!queue.length || tiles.size > (phone ? 64 : 160)) for (const v of tiles.values()) if (v.retire && v.died == null) v.died = tn;
-    if (!phone) for (const v of tiles.values()) if (v.cells && v.died == null) for (const c of v.cells) relevel(c, phone, Math.hypot(Math.max(c.x0 - mx, 0, mx - c.x0 - c.side), Math.max(c.y0 - my, 0, my - c.y0 - c.side))); // (phones keep the lite level)
+    if (!phone) for (const v of tiles.values()) if (v.cells && v.died == null) for (const c of v.cells) relevel(c, phone, Math.hypot(Math.max(c.x0 - mx, 0, mx - c.x0 - c.side), Math.max(c.y0 - my, 0, my - c.y0 - c.side))); // (the regional life's kit models cell by cell, as the street tiles': phones keep the lite level)
     for (const [k, v] of tiles) {
       const f = fadeAt(v.born, v.died, tn);
       for (const m of v.mats) { m.opacity = f; m.transparent = f < 1; m.depthWrite = f > 0.5; }

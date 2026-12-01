@@ -78,7 +78,7 @@ map at street zoom) and the seamless 2D→3D zoom (A1) are in `ext/twofive` (DAT
 | To add | Add this file | Generated / read by |
 |---|---|---|
 | a feature (atlas extension) | `web/js/ext/<name>/index.js` + `manifest.json` (`order`, optional `late` hash pattern, `budget`) | `tools/regen.py` → `ext/list.js` (ext/index.js, tools/build.py and the payload test read it) |
-| its payload budget | `budget` in its manifest: `feature`, `chunks`, `lazy`, `files`, `assets`, role-play phases (kB gzip) | `tests/test_payload_budget.py` (global caps only: first paint, startup, role-play first entry, totals, per-file defaults) |
+| its payload budget | `budget` in its manifest: `built` (its lazy payload on the wire: gzip of the minified chunks it adds), `feature` (the same on the sources, for the role-play's first-entry sum), `chunks`, `lazy`, `files`, `assets`, role-play phases (kB gzip) | `tests/test_payload_built.py` (`built`, on the build: CI's build job), `tests/test_payload_budget.py` (global caps only: first paint, startup, role-play first entry, totals, per-file defaults) |
 | a dictionary | `web/js/i18n/vi-<area>.js`, `tools/i18n/vi-data-<area>.json` | `tools/i18n/gen.py` → vi-more.js, vi.js, vi-data.js, vi-data-more.js |
 | a source | `pipeline/sources_<s>.py` | `pipeline/build/catalog.py` → sources.json, data-licences.json |
 | a browser regression check | `tools/regress/checks/<NNN>_<feature>.py` (`CHECKS = [...]`, helpers from `regress.common`) | `tools/regress/runner.py` (CLI `tools/regress.py "<filter>"`) |

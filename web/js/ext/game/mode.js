@@ -53,7 +53,7 @@ const PRIVACY = () => [
   t("To delete everything: Account → Delete my account. Your row is removed at once. Without an account nothing about you is stored on the server."),
 ];
 
-/** Crown spheres [x, y, z, r] within 15 m of p. */
+/** Crowns within 15 m of p: [x, y, z, r] of each leafy instance's sphere (bounds or a 5 m crown 5 m up, scaled). */
 function nearCrowns(scene, p) {
   const out = [];
   scene.traverse((o) => {
@@ -66,7 +66,7 @@ function nearCrowns(scene, p) {
   });
   return out;
 }
-/** Segment a → b through sphere k? */
+/** Does the segment a → b pass through sphere k ([x, y, z, r])? */
 function rayHits(a, b, [x, y, z, r]) {
   const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z, L = Math.hypot(dx, dy, dz), t = ((x - a.x) * dx + (y - a.y) * dy + (z - a.z) * dz) / L;
   return t > 0 && t < L && (x - a.x) ** 2 + (y - a.y) ** 2 + (z - a.z) ** 2 - t * t < r * r;
@@ -565,7 +565,7 @@ class Session {
     for (const it of this.world.items) {
       const s = it.lab;
       if (!s?.visible) continue;
-      s.material.opacity = this.crowns.some((k) => rayHits(c, s.position, k)) ? 0 : 1; // (behind a near crown)
+      s.material.opacity = this.crowns.some((k) => rayHits(c, s.position, k)) ? 0 : 1; // (a near crown in front: the label goes, as regress 210 measures crowns)
       v.copy(s.position).project(cam);
       const y = (1 - v.y) / 2 * H, h = s.scale.y * cam.projectionMatrix.elements[5] * H / 2; // label height in px (sizeAttenuation off)
       s.center.y = Math.min(3, Math.max(0.5, 1 - (y - this.topPx) / h)); // anchor nearer its top: the label hangs below the point

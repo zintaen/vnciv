@@ -86,7 +86,7 @@ register("scene", { id: "walkers", order: 950, build(w) {
     kitLife() {
       for (const n of WK) if (!wpool.has(n) && needLevel(n, 0)) { const a = getAsset(n); if (a) wpool.set(n, pool(a.geometry, a.material, phone ? 10 : 32)); }
     },
-    lifeKinds(k) { const list = k.walkers?.(); if (list?.length) WK = list; }, // (the catalog's sidewalk kinds, life3d.js)
+    lifeKinds(k) { const list = k.walkers?.(); if (list?.length) WK = list; }, // (divlife: the catalog's sidewalk kinds for this scene's region, month and hour; WK until then)
     levels: () => WK.some((n) => !wpool.has(n)),
   };
 } });

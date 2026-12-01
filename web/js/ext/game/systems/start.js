@@ -18,7 +18,7 @@ register("scene", { id: "start", order: 700, build(w) { // (after flora, 410: it
       }
     }
     cands.sort((a, b) => a[0] - b[0]);
-    const lms = (C.landmarks || []).filter((l) => !wet(l.x, l.y) || /Dragon/.test(l.name));
+    const lms = C.landmarks || []; // (a landmark on the water counts: Tháp Rùa, Cầu Thê Húc, the Dragon Bridge)
     // (trees, poles, lamps on 24 m cells: each spot asks its 3 × 3 cells, not all of them: ~50 -> ~25 ms a scene, phone)
     const cell = (list) => { const g = new Map(); for (const q of list) { const k = Math.floor(q[0] / 24) * 4099 + Math.floor(q[1] / 24); (g.get(k) || g.set(k, []).get(k)).push(q); } return g; };
     const near = (g, x, y) => { const out = [], i = Math.floor(x / 24), j = Math.floor(y / 24); for (let a = i - 1; a <= i + 1; a++) for (let b = j - 1; b <= j + 1; b++) for (const q of g.get(a * 4099 + b) || []) out.push(q); return out; };
@@ -40,9 +40,30 @@ register("scene", { id: "start", order: 700, build(w) { // (after flora, 410: it
       const sw = Math.max(0, Math.min(hx, ah + ar) - Math.max(-hx, ah - ar)), sh = Math.max(0, Math.min(hy, av + ar) - Math.max(-hy, av - ar));
       return (sw * sh * Math.PI) / 4 / (4 * hx * hy);
     };
+    // the share of the default view (mode.js: 16 m at pitch 0.34 behind the player, aimed 3.5 m up; fov 50°, 1440 × 900)
+    // the crowns within 15 m of the camera cover: rays on a 24 × 15 grid against their spheres, as regress 210 measures
+    const rayCover = ({ x, y, yaw, gz, crowns }, max = 1) => { // (stops once over max)
+      const vx = Math.sin(yaw), vy = Math.cos(yaw), C = [x - vx * 15.1, y - vy * 15.1, gz + 6.73];
+      const S = crowns.filter((c) => Math.hypot(c[0] - C[0], c[2] - C[1], c[1] - C[2]) < 15 + c[3]);
+      if (!S.length) return 0;
+      let f = [x - C[0], y - C[1], gz + 3.5 - C[2]]; const fl = Math.hypot(...f); f = f.map((v) => v / fl);
+      const rl = Math.hypot(f[1], f[0]), rt = [f[1] / rl, -f[0] / rl, 0], up = [rt[1] * f[2] - rt[2] * f[1], rt[2] * f[0] - rt[0] * f[2], rt[0] * f[1] - rt[1] * f[0]];
+      const tv = Math.tan(25 * Math.PI / 180), th = tv * 1.6;
+      let hit = 0;
+      const lim = max * 360;
+      for (let i = 0; i < 24; i++) for (let j = 0; j < 15; j++) {
+        if (hit > lim) return hit / 360;
+        const u = ((i + 0.5) / 12 - 1) * th, v = (1 - (j + 0.5) / 7.5) * tv, d = [0, 1, 2].map((k) => f[k] + rt[k] * u + up[k] * v), dl = Math.hypot(...d);
+        if (S.some((c) => { const o = [C[0] - c[0], C[1] - c[2], C[2] - c[1]], b = (o[0] * d[0] + o[1] * d[1] + o[2] * d[2]) / dl, q = b * b - (o[0] ** 2 + o[1] ** 2 + o[2] ** 2 - c[3] ** 2); return q > 0 && -b + Math.sqrt(q) > 0; })) hit++;
+      }
+      return hit / 360;
+    };
+    // (a landmark the scene is centred on counts up to 3 ×: the search goes on past the nearest 90 spots until one faces
+    // the best of them at least half as well as it could, hn's lake rather than Bắc Bộ Phủ at the edge)
+    const seeHalf = Math.max(0.5, ...lms.map((l) => 0.5 * (1 + 2 * Math.max(0, 1 - Math.hypot(l.x, l.y) / 400))));
     let best = null, tried = 0;
     for (const [d, row, i] of cands) {
-      if (tried >= (strict ? 2000 : 90) || (tried >= 90 && best?.see > 0.5)) break; // (the 90 nearest dry sidewalk spots, then on until one free of looming crowns faces a central landmark: a scene centred on a bridge has hundreds of wet ones first, Đà Nẵng)
+      if (tried >= (strict ? 2000 : 90) || (tried >= 90 && best?.see > seeHalf) || (tried >= (w.phone ? 250 : 450) && best?.see > 0.5)) break; // (the 90 nearest dry sidewalk spots, then on until one free of looming crowns faces a central landmark: a scene centred on a bridge has hundreds of wet ones first, Đà Nẵng)
       const hd = Math.atan2(row[i + 3] - row[i + 1], row[i + 2] - row[i]), off = (row.w ?? ROAD[row[0]].w) / 2 + 1.8;
       let dry = false;
       for (const sd of [1, -1]) {
@@ -57,30 +78,34 @@ register("scene", { id: "start", order: 700, build(w) { // (after flora, 410: it
           const yaw = (k / 16) * 6.2832, vx = Math.sin(yaw), vy = Math.cos(yaw);
           const cx = x - vx * 15, cy = y - vy * 15, cz = gz + 6.7;
           if (crowns.some((c) => Math.hypot(c[0] - cx, c[2] - cy, c[1] - cz) < c[3] + 2)) continue; // (the camera inside or against a crown)
-          const facing = () => lms.some((l) => { const dl = Math.hypot(l.x - x, l.y - y); return dl > 35 && dl < 380 && Math.abs(((Math.atan2(l.x - x, l.y - y) - yaw + 9.4248) % 6.2832) - 3.1416) < 0.4 && block.ray(x, y, 12, l.x, l.y, 12) > 1 - 45 / dl; });
+          const facing = () => lms.some((l) => { const dl = Math.hypot(l.x - x, l.y - y); return dl > 35 && dl < 380 && Math.abs(((Math.atan2(l.x - x, l.y - y) - yaw + 9.4248) % 6.2832) - 3.1416) < 0.4 && block.ray(cx, cy, 6.7, l.x, l.y, 6, 1.6) > 1 - 45 / (dl + 15); });
           if (Math.abs(Math.cos(yaw - along0)) < 0.8 && !facing()) continue; // (down the street, or facing a landmark in sight: on a lake walk, the water; cheap tests first, the rays below are the cost)
           if (poleNear.some(([px, py]) => { const t = -((px - x) * vx + (py - y) * vy); return t > 2 && t < 18 && Math.abs((px - x) * vy - (py - y) * vx) < 3; })) continue;
           const looming = crowns.reduce((t, c) => t + cover(c, cx, cy, cz, vx, vy), 0);
           if (strict && looming > 0.08) continue; // (regress 210 allows 10 %)
           const bk = (o) => block.ray(x + vy * o, y - vx * o, 4, x - vx * 18 + vy * o, y - vy * 18 - vx * o, 10); // (a camera-wide corridor: kit balconies stand out of the footprints)
           let back = bk(0); if (back < 0.95 || (back = Math.min(back, bk(-2.2))) < 0.95 || (back = Math.min(back, bk(2.2))) < 0.95) continue; // (the camera would sit in a building, or in the shop fronts' balconies, behind the player; the first ray that fails ends it)
-          const open = block.ray(x, y, 3, x + vx * 140, y + vy * 140, 3);
+          const open = block.ray(x, y, 3, x + vx * 140, y + vy * 140, 3, 2); // (2 m steps: a score, not a wall test)
           let see = 0;
           for (const l of lms) {
             const dl = Math.hypot(l.x - x, l.y - y);
             if (dl < 35 || dl > 380) continue;
             const da = Math.abs(((Math.atan2(l.x - x, l.y - y) - yaw + 9.4248) % 6.2832) - 3.1416);
-            if (da < 0.55 && block.ray(x, y, 12, l.x, l.y, 12) > 1 - 45 / dl) see = Math.max(see, (1 - da / 0.55) * (1 + 2 * Math.max(0, 1 - Math.hypot(l.x, l.y) / 400))); // in sight (the landmark's own building aside); the ones the scene is centred on count up to three times (hn: Hồ Hoàn Kiếm)
+            if (da < 0.55 && block.ray(cx, cy, 6.7, l.x, l.y, 6, 1.6) > 1 - 45 / (dl + 15)) // (seen from the camera's eye, not over the roofs from 12 m up)
+            see = Math.max(see, (1 - da / 0.55) * (1 + 2 * Math.max(0, 1 - Math.hypot(l.x, l.y) / 400))); // in sight (the landmark's own building aside); the ones the scene is centred on count up to three times (hn: Hồ Hoàn Kiếm)
           }
           const hide = crowns.filter(([px, , py]) => { const t = -((px - x) * vx + (py - y) * vy); return t > 3 && t < 16 && Math.abs((px - x) * vy - (py - y) * vx) < 4; }).length;
           const sc = -10 * Math.min(0.5, looming) - 0.8 * Math.min(3, hide) + open + 0.5 * back + 3 * see + 0.5 * Math.abs(Math.cos(yaw - along0)) + 0.6 * shop + 1.6 * (shops(x + vx * 35, y + vy * 35, 1, 14) + shops(x + vx * 75, y + vy * 75, 1, 14)) / 2 - d / 700; // (looking down a street: traffic and people in view; shops along it)
-          if (!best || ((see > 0.5) === (best.see > 0.5) ? sc > best.sc : see > 0.5)) best = { x, y, yaw, sc, see }; // (a central landmark in sight first: hn's lake)
+          // a central landmark in sight first (hn's lake; it ends the search); a new best only when the near crowns cover at
+          // most 8 % of its view by the rays regress 210 casts (the disc estimate above runs under them on tree-lined streets)
+          if ((!best || ((see > 0.5) === (best.see > 0.5) ? sc > best.sc : see > 0.5)) && !(strict && rayCover({ x, y, yaw, gz, crowns }, 0.08) > 0.08)) best = { x, y, yaw, sc, see };
         }
       }
     }
     return best || (strict ? pickStart(false) : { x: 0, y: 0, yaw: 0, sc: 0 });
   }
-  const start = pickStart();
+  const t0 = performance.now(), start = pickStart();
+  start.ms = Math.round(performance.now() - t0); // (the search's cost: ≤ 30 ms on the phone profile)
   // (the local vehicles and sidewalk walkers are planned around here; view() re-plans them 250 m on: lifeAt, lifeN)
   Object.assign(w, { start, pl: [start.x, start.y], lifeAt: [start.x, start.y], lifeN: 0 });
 } });

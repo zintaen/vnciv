@@ -280,7 +280,7 @@ export function createTraffic(g, { seed = 1, max = 80, radius = 250, year = null
   // --- junction reservations ---
   const pathOf = (a) => curveOf(a).P;
   /** Do two reservation paths of bodies a and b come too close: side by side (under 30°) closer than the half widths
-   *  + 0.5 m, crossing closer than the half diagonals + 0.3 m (a body is longer than it is wide)? */
+   *  + 0.5 m; at an angle, crossing, or their bodies along them touching (bodiesMeet)? */
   function pathsMeet(P, a, Q, b) {
     const side = (a.w + b.w) / 2 + 0.5, cross = (Math.hypot(a.len, a.w) + Math.hypot(b.len, b.w)) / 2 + 0.3;
     let px0 = Infinity, py0 = Infinity, px1 = -Infinity, py1 = -Infinity, qx0 = Infinity, qy0 = Infinity, qx1 = -Infinity, qy1 = -Infinity;
@@ -293,7 +293,34 @@ export function createTraffic(g, { seed = 1, max = 80, radius = 250, year = null
       const d = segSeg(P[i], P[i + 1], P[i + 2], P[i + 3], Q[j], Q[j + 1], Q[j + 2], Q[j + 3]);
       if (d >= cross) continue;
       const ux = P[i + 2] - P[i], uy = P[i + 3] - P[i + 1], vx = Q[j + 2] - Q[j], vy = Q[j + 3] - Q[j + 1], c = Math.abs(ux * vx + uy * vy) / (Math.hypot(ux, uy) * Math.hypot(vx, vy) || 1);
-      if (d < (c > 0.866 ? side : cross)) return true;
+      if (c > 0.866) { if (d < side) return true; continue; }
+      if (d < 1e-9 || bodiesMeet(P, i, a, Q, j, b)) return true; // (the paths cross, or the bodies along them touch)
+    }
+    return false;
+  }
+  // A near miss at an angle: the two bodies stepped along their segments (at most half the shorter body a step), each
+  // turned along its segment and, at a joint, along the next or the last one too, as oriented boxes with 0.15 m to spare
+  // (boxesOverlap). A disc of the half diagonal, as before, grew every crossing's reach with the body's length: with
+  // the catalog's 2.04 m scooter, junctions it clears held it back (loop 2D: Hà Nội's stuck +18%).
+  const SA = { x: 0, y: 0, h: 0, len: 0, w: 0 }, SB = { x: 0, y: 0, h: 0, len: 0, w: 0 }, PA = [], PB = [];
+  function poses(P, i, body, out) {
+    out.length = 0;
+    const x0 = P[i], y0 = P[i + 1], ux = P[i + 2] - x0, uy = P[i + 3] - y0, L = Math.hypot(ux, uy), h = Math.atan2(uy, ux);
+    const n = Math.max(1, Math.ceil(L / (body.len / 2))), hn = i + 5 < 14 ? Math.atan2(P[i + 5] - P[i + 3], P[i + 4] - P[i + 2]) : h, hp = i >= 2 ? Math.atan2(P[i + 1] - P[i - 1], P[i] - P[i - 2]) : h;
+    for (let k = 0; k <= n; k++) {
+      const f = k / n, x = x0 + ux * f, y = y0 + uy * f;
+      out.push(x, y, h);
+      if (k === n && hn !== h) out.push(x, y, hn);
+      if (k === 0 && hp !== h) out.push(x, y, hp);
+    }
+    return out;
+  }
+  function bodiesMeet(P, i, a, Q, j, b) {
+    poses(P, i, a, PA); poses(Q, j, b, PB);
+    SA.len = a.len; SA.w = a.w; SB.len = b.len; SB.w = b.w;
+    for (let p = 0; p < PA.length; p += 3) {
+      SA.x = PA[p]; SA.y = PA[p + 1]; SA.h = PA[p + 2];
+      for (let q = 0; q < PB.length; q += 3) { SB.x = PB[q]; SB.y = PB[q + 1]; SB.h = PB[q + 2]; if (boxesOverlap(SA, SB, -0.15)) return true; }
     }
     return false;
   }

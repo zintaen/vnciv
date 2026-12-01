@@ -362,9 +362,8 @@ export function getAsset(name, fallback = null, matOpts) {
 
 /** Map units from the camera to a tile → its kit models' level (the street tiles' and the country layer's life). */
 export const KIT_LV = [[0.75, 0], [2.5, 1], [Infinity, 2]];
-/** The kit instances e.kit (userData.model: their asset) at the level distance d (map units) asks (KIT_LV: the far
- *  tiles' trees and houses are LOD1–2, about a third of the triangles; only the nearest casts shadows); a level not
- *  fetched yet starts loading (the next call tries again). e.lv: the level they are at (-1 at first). */
+/** e.kit's instances (userData.model) at the level for distance d (map units, KIT_LV); only LOD0 casts shadows;
+ *  a level not in yet starts loading (asked again next call). e.lv: their level (-1 at first). */
 export function relevel(e, phone, d) {
   const lv = KIT_LV.find(([r]) => d < r)[1];
   if (e.lv === lv || !e.kit) return;
@@ -374,7 +373,7 @@ export function relevel(e, phone, d) {
     const a = getAsset(want);
     if (!a || a.geometry.index === im.geometry.index) continue;
     for (const k of ["paintA", "paintB"]) if (im.geometry.attributes[k]) a.geometry.setAttribute(k, im.geometry.attributes[k]);
-    a.geometry.userData = { ...a.geometry.userData, own: true, painted: true }; // (own: detail/draw.js drop disposes it; painted: stream.js drop disposes it without freeing the kit level's shared arrays)
+    a.geometry.userData = { ...a.geometry.userData, own: true, painted: true }; // (painted: stream.js drop keeps the level's shared arrays)
     im.geometry = a.geometry; // (no dispose: the paints' buffers live on the GPU only; the bounds stay LOD0's)
   }
   for (const im of e.kit) im.castShadow = !phone && lv === 0;

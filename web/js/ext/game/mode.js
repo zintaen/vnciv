@@ -53,6 +53,25 @@ const PRIVACY = () => [
   t("To delete everything: Account → Delete my account. Your row is removed at once. Without an account nothing about you is stored on the server."),
 ];
 
+/** Crown spheres [x, y, z, r] within 15 m of p. */
+function nearCrowns(scene, p) {
+  const out = [];
+  scene.traverse((o) => {
+    if (!o.isInstancedMesh || !o.visible || !/leafy/.test(o.material.customProgramCacheKey?.() || "")) return;
+    const X = o.instanceMatrix.array, b = o.geometry.boundingSphere;
+    for (let i = 0; X && i < o.count; i++) {
+      const j = i * 16, k = Math.hypot(X[j], X[j + 2]), x = X[j + 12] + (b ? b.center.x * k : 0), y = X[j + 13] + (b ? b.center.y : 5) * Math.hypot(X[j + 4], X[j + 5], X[j + 6]), z = X[j + 14] + (b ? b.center.z * k : 0), r = (b ? b.radius : 5) * k;
+      if (Math.hypot(x - p.x, y - p.y, z - p.z) < 15 + r) out.push([x, y, z, r]);
+    }
+  });
+  return out;
+}
+/** Segment a → b through sphere k? */
+function rayHits(a, b, [x, y, z, r]) {
+  const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z, L = Math.hypot(dx, dy, dz), t = ((x - a.x) * dx + (y - a.y) * dy + (z - a.z) * dz) / L;
+  return t > 0 && t < L && (x - a.x) ** 2 + (y - a.y) ** 2 + (z - a.z) ** 2 - t * t < r * r;
+}
+
 let S = null; // the open session
 
 export const isOpen = () => !!S;
@@ -541,10 +560,12 @@ class Session {
   }
   /** Labels never sit under the top bar (phones): one whose top would be under it hangs lower from its point. */
   clearTop() {
-    const cam = this.world.camera, H = innerHeight, v = this.tmpV ||= cam.position.clone();
+    const cam = this.world.camera, H = innerHeight, v = this.tmpV ||= cam.position.clone(), c = cam.position, now = performance.now();
+    if (!(now - this.crownT < 500)) { this.crownT = now; this.crowns = nearCrowns(this.world.scene, c); }
     for (const it of this.world.items) {
       const s = it.lab;
       if (!s?.visible) continue;
+      s.material.opacity = this.crowns.some((k) => rayHits(c, s.position, k)) ? 0 : 1; // (behind a near crown)
       v.copy(s.position).project(cam);
       const y = (1 - v.y) / 2 * H, h = s.scale.y * cam.projectionMatrix.elements[5] * H / 2; // label height in px (sizeAttenuation off)
       s.center.y = Math.min(3, Math.max(0.5, 1 - (y - this.topPx) / h)); // anchor nearer its top: the label hangs below the point

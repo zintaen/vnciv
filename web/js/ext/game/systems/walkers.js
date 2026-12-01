@@ -84,9 +84,9 @@ register("scene", { id: "walkers", order: 950, build(w) {
       for (let k = 0; k < LOCAL_W; k++) crowd[sideAt + k] = nw.length ? { ...nw[k % nw.length], off: nw[k % nw.length].off + 13 * k } : { x: 1e5, y: 1e5, rad: 0, w: 0, a: 0, ph: 0 };
     },
     kitLife() {
-      for (const n of WK) if (!wpool.has(n) && needLevel(n, 0)) { const a = getAsset(n); if (a) wpool.set(n, pool(a.geometry, a.material, phone ? 10 : 32)); } // (needLevel: a kind's pack, people2, loads on first need)
+      for (const n of WK) if (!wpool.has(n) && needLevel(n, 0)) { const a = getAsset(n); if (a) wpool.set(n, pool(a.geometry, a.material, phone ? 10 : 32)); }
     },
-    lifeKinds(k) { const list = k.walkers?.(); if (list?.length) WK = list; }, // (divlife: the catalog's sidewalk kinds for this scene's region, month and hour; WK until then)
+    lifeKinds(k) { const list = k.walkers?.(); if (list?.length) WK = list; }, // (the catalog's sidewalk kinds, life3d.js)
     levels: () => WK.some((n) => !wpool.has(n)),
   };
 } });

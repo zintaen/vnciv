@@ -138,7 +138,7 @@ register("scene", { id: "houses", order: 200, pause: true, build(w) {
   const fillTanks = (x = 0, y = 0, r = 0, far = Infinity) => {
     if (!tankM) return;
     let n = 0;
-    const r2 = r * r, f2 = far * far; // (squared: no Math.hypot per tank and call)
+    const r2 = r * r, f2 = far * far;
     for (let i = 0; i < nt; i++) {
       if (r && (TK[i * 5 + 3] - x) ** 2 + (TK[i * 5 + 4] - y) ** 2 < r2) continue;
       if ((TK[i * 5] - x) ** 2 + (TK[i * 5 + 2] + y) ** 2 > f2) continue; // (a tank is a few pixels farther off)

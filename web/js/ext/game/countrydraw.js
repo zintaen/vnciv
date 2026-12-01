@@ -11,7 +11,7 @@ import { visualOf } from "../../core/entities.js";
 import { free } from "../../core/util.js";
 
 function gone() { free(this.array); this.array = null; } // (an array once uploaded: core/util.js free)
-const CELL = 6400 / 6; // m: the regional life's LOD cells (a z9 tile is 6.4 km: one level for all of it kept LOD0 trees 3 km off)
+const CELL = 6400 / 6; // m: LOD cells of a z9 tile's life
 const tM = new Matrix4(), tQ = new Quaternion(), tS = new Vector3(), tP = new Vector3(), UP = new Vector3(0, 1, 0);
 
 /** o: {root (the layer's group), phone, elevAt (mx, my) → m, env (countrylife.loadEnv), nowMs (), frame () → {x, y}, base () → m, M (m per
@@ -41,7 +41,7 @@ export function createLifeDraw(o) {
     for (const it of plan.items) {
       if (!free(it.x, -it.y)) continue;
       if (!geoOf(it.model)) { const p = packOf(it.model); if (p) need.add(p); continue; }
-      const c = it.cat === "road" || phone ? "road" : `${Math.floor(it.x / CELL)},${Math.floor(it.y / CELL)}`, gk = `${it.model}|${c}`; // (a model's instances per cell: their level follows the camera cell by cell; a phone keeps the lite level, one group a model)
+      const c = it.cat === "road" || phone ? "road" : `${Math.floor(it.x / CELL)},${Math.floor(it.y / CELL)}`, gk = `${it.model}|${c}`; // (per cell: levels follow the camera; a phone keeps one group a model)
       if (!groups.has(gk)) groups.set(gk, []);
       groups.get(gk).push(it);
       if (it.house != null) skipHouse.add(it.house);

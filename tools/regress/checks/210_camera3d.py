@@ -11,7 +11,7 @@ _CROWN = ("(() => { const G = __game, c = G.world.camera.position; let m = 1e9; 
 CHECKS = [
     dict(name=f"camera3d: first entry in {city} starts on a sidewalk spot with the camera clear of tree crowns",
          url=f"#game={city}", init=f"localStorage.setItem('vnciv-game', JSON.stringify({{v: 1, char: {{name: 'Lan', home: 'HN', look: '021050'}}, stamps: {{}}, city: '{city}'}}))",
-         steps=[("until", "window.__game && __game.world && document.querySelector('.gm-loading').hidden"), ("wait", 1500),
+         ready="!!window.__app", steps=[("until", "window.__game && __game.world && document.querySelector('.gm-loading').hidden", 180000), ("wait", 1500),  # (a scene build on a loaded machine)
                 ("save", "r", _CROWN), ("js", "__game.exit()"), ("wait", 800)],
          expect="S.r[0] > 0 && S.r[1] >= 9 || (console.log(JSON.stringify(S.r)), false)")
     for city in ("hn", "dn")

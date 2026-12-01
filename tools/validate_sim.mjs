@@ -13,7 +13,7 @@ const TRANSIT = JSON.parse(readFileSync(new URL("../web/data/transit.json", impo
 import { widthOf, ROAD_W, surfaceOf, polyGrid, PAVE, SIDEWALK } from "../web/js/core/space.js";
 import { rng } from "../web/js/core/util.js";
 import { planParked } from "../web/js/ext/game/drive/vehicle.js";
-import { boxesOverlap, stopLine } from "../web/js/core/traffic.js";
+import { boxesOverlap, stopLine, layersMeet } from "../web/js/core/traffic.js";
 
 export const T0 = 1764000000 - (1764000000 % WINDOW); // a window start (the tests' fixed time)
 const graphOf = (C, core) => (core ? buildGraph([], { core: { ...core, edges: core.edges.filter((e) => e.cls <= 4) }, half: C.half_m }) : buildGraph(C.roads || [], { half: C.half_m }));
@@ -117,7 +117,7 @@ export function simChecks(C, core, rows, sp, args) {
   const g = graphOf(C, core), ws = createWorldSim(g, { scene: C.id });
   const counts = { samples: 0, overlap: 0, wrongWay: 0, redRun: 0, removed: 0, stuck: 0 }, worst = [];
   const prev = new Map(), still = new Map(), B = { bike: 3, car: 3, big: 2.5 }; // (comfortable braking, m/s²: traffic.js IDM b)
-  const layer = (e) => e.layer || 0, meets = (e, f, x, y) => layer(e) === layer(f) || [e.a, e.b].some((n) => (n === f.a || n === f.b) && Math.hypot(g.nodes[n].x - x, g.nodes[n].y - y) < 15);
+  const meets = (e, f, x, y) => layersMeet(g, e, f, x, y); // (core/traffic.js: one rule for the sim and the validator)
   let last = new Map(), win = null;
   const t1 = performance.now();
   for (let t = T0 + DT; t < T0 + mins * 60 - 1e-6; t += DT) { // (ends before the next window's population)

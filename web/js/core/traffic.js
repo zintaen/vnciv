@@ -40,6 +40,16 @@ import { rng } from "./util.js";
 import { segSeg } from "./space.js";
 
 export const FADE = 1; // s
+/** m: how far from a node two ways on different layers (a ground road and a ramp up to a flyover) still carry bodies
+ *  at one height: a body's clearance (2 m) over a ramp's steepest usual grade (8 %); 15 m let a motorbike on the ground
+ *  way drive into one standing on the ramp 15.1 m out (loop 2D, Đà Nẵng's Lê Duẩn). */
+export const LAYER_MEET_M = 25;
+/** Can bodies on edges e and f meet at (x, y)? Same layer, or near a node they share (LAYER_MEET_M). */
+export function layersMeet(g, e, f, x, y) {
+  if ((e.layer || 0) === (f.layer || 0)) return true;
+  for (const n of [e.a, e.b]) if ((n === f.a || n === f.b) && Math.hypot(g.nodes[n].x - x, g.nodes[n].y - y) < LAYER_MEET_M) return true;
+  return false;
+}
 const TAIL_GAP = 0.5; // m: the least body gap to the out lane's tail a vehicle enters with
 const GAP = 0.1; // m: the margin each body keeps (boxes shrunk by less than the validator's 0.15 m tolerance)
 
@@ -99,14 +109,7 @@ export function createTraffic(g, { seed = 1, max = 80, radius = 250, year = null
   const cellOf = (a) => { const k = Math.floor(a.x / CELL) * 65536 + Math.floor(a.y / CELL); let l = cells.get(k); if (!l) cells.set(k, (l = [])); if (!l.length) usedC.push(l); l.push(a); a.ck = k; };
   const recell = (a) => { if (Math.floor(a.x / CELL) * 65536 + Math.floor(a.y / CELL) === a.ck) return; const l = cells.get(a.ck), i = l.indexOf(a); l[i] = l[l.length - 1]; l.pop(); cellOf(a); };
   const SLc = new Map(), SL = (n) => { let d = SLc.get(n); if (d === undefined) SLc.set(n, (d = stopLine(g, n))); return d; };
-  const layerOf = (e) => e.layer || 0;
-  /** Can bodies on edges e and f meet at (x, y)? Same layer, or other layers (a ramp onto a bridge) within 15 m of the
-   *  node they share. */
-  const meets = (e, f, x, y) => {
-    if (layerOf(e) === layerOf(f)) return true;
-    for (const n of [e.a, e.b]) if ((n === f.a || n === f.b) && Math.hypot(g.nodes[n].x - x, g.nodes[n].y - y) < 15) return true;
-    return false;
-  };
+  const meets = (e, f, x, y) => layersMeet(g, e, f, x, y);
   /** Would agent a's body at probe overlap another's that it does not overlap already (cells: where everyone is now,
    *  kept as they move)? → the one in the way, or null. Bodies on other layers (a bridge) count only next to a shared node. */
   function blocked(a) {
@@ -114,7 +117,10 @@ export function createTraffic(g, { seed = 1, max = 80, radius = 250, year = null
     const rr = (a.len + a.w) / 2 + REACH;
     for (let i = Math.floor((probe.x - rr) / CELL), i1 = Math.floor((probe.x + rr) / CELL); i <= i1; i++) for (let j = Math.floor((probe.y - rr) / CELL), j1 = Math.floor((probe.y + rr) / CELL); j <= j1; j++) {
       const l = cells.get(i * 65536 + j);
-      if (l) for (const q of l) if (q !== a && meets(q.e, a.e, probe.x, probe.y) && boxesOverlap(probe, q, GAP) && !boxesOverlap(was, q, GAP)) return q;
+      // (bodies on other layers meet near a node they share: where either of the two stands there; and one already touching
+      // is let on only if they met where it stood: loop 2D, dn, a motorbike coming off Lê Duẩn's flyover ramp drove into
+      // one standing on it, the overlap begun where only the mover was farther than 15 m from the shared node)
+      if (l) for (const q of l) if (q !== a && (meets(q.e, a.e, probe.x, probe.y) || meets(q.e, a.e, q.x, q.y)) && boxesOverlap(probe, q, GAP) && !(boxesOverlap(was, q, GAP) && (meets(q.e, a.e, was.x, was.y) || meets(q.e, a.e, q.x, q.y)))) return q;
     }
     // without a reservation: never into a path reserved through a junction (but its own approach or exit lane's)
     if (!a.rs.length && resList.length) {

@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { decodeRoads, allowed } from "./roads.js";
 import { buildGraph } from "./graph.js";
 import { createWorldSim, populationOf, WINDOW, DT, MAX_AGENTS } from "./sim.js";
-import { boxesOverlap, stopLine, createTraffic } from "./traffic.js";
+import { boxesOverlap, stopLine, createTraffic, layersMeet } from "./traffic.js";
 import { VEH } from "../ext/street/mix.js";
 import { lightAt } from "./graph.js";
 
@@ -53,7 +53,7 @@ for (const id of ["hcm", "hn", "dn"]) {
   const R = JSON.parse(readFileSync(new URL(`../../data/core/roads/${id}.json`, import.meta.url)));
   const gg = buildGraph([], { core: decodeRoads(R, (c) => c <= 4), half: R.half_m }), ws = createWorldSim(gg, { scene: id }), prev = new Map();
   let overlap = 0, wrong = 0, red = 0, n = 0, removed = 0, last = new Map();
-  const meets = (e, f, x, y) => (e.layer || 0) === (f.layer || 0) || [e.a, e.b].some((k) => (k === f.a || k === f.b) && Math.hypot(gg.nodes[k].x - x, gg.nodes[k].y - y) < 15);
+  const meets = (e, f, x, y) => layersMeet(gg, e, f, x, y);
   for (let t = T0 + DT; t < T0 + 2 * 60 - 1e-6; t += DT) {
     ws.advance(t);
     const cells = new Map(), now = new Map(ws.sim.agents.map((a) => [a.id, a]));
@@ -132,5 +132,22 @@ const sedan = VEH.findIndex((k) => k.id === "sedan"), xichlo = VEH.findIndex((k)
   }
   assert.equal(laneAtLine, 0, "in the inner lane at the line");
   assert.ok(aT !== null && bT !== null && bT < aT, `the oncoming car first (${bT} < ${aT})`);
+}
+// bodies on two layers meet near the node they share where either stands (loop 2D: on Đà Nẵng's Lê Duẩn a motorbike
+// heading east on the ground way 8682 drove into one standing on the flyover ramp 8683, 14 m from their shared node,
+// while the mover was still 16 m out: the guard judged the meeting by the mover's place only, then let it on deeper)
+{
+  const R = JSON.parse(readFileSync(new URL("../../data/core/roads/dn.json", import.meta.url)));
+  const gg = buildGraph([], { core: decodeRoads(R, (c) => c <= 4), half: R.half_m }), sim = createTraffic(gg, { seed: 1, max: 0 });
+  const bike = VEH.findIndex((k) => k.id === "scooter"), [E0, E1] = [8682, 8683].map((id) => gg.edges[id]);
+  assert.ok(E0.layer !== E1.layer && (E0.b === E1.a), "the fixture: a ground way and a ramp sharing node " + E0.b);
+  const still = sim.add({ e: E1, dir: 1, s: 16.09, kind: bike, v: 0, lane: 0 }), mover = sim.add({ e: E0, dir: 1, s: 7.28, kind: bike, v: 9.2, lane: 0 });
+  still.drv = 0; // (it waits there: no wish to move)
+  let worst = 0;
+  for (let k = 0; k < 24; k++) {
+    sim.step(0.5, k * 0.5, { x: still.x, y: still.y });
+    if (boxesOverlap(mover, still, 0.15)) worst++;
+  }
+  assert.equal(worst, 0, "the mover never drives into the body standing on the ramp");
 }
 console.log("core/sim ok");

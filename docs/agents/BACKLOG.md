@@ -53,7 +53,7 @@ Handoff 2026-12-01 (previous session):
     measure (hn ~43, hcm ~86; main 39 / 89).
   - Any console warning fails a regress check.
   - In zsh, write `"${r}:path"`, not `"$r:path"`.
-- CI known regress failures (on CI's runners, main 5c4682e, failing on retry too; listed in tools/regress/known_failures.txt: take the line off with the fix; logs in PR #7's Gates runs): "empty layers= means the defaults…", "phone: a drag at region zoom…" (longest task 343 ms on a runner, cap 200), "motion2d: map figures face their velocity… (evening)", "rules 2D: catalog figures never pile up… [models]" (view 0 has 2731 figures, needs > 3000), "rules 2D: catalog figures on a city tile's art live in cities" in both modes (habitat 105 of 984 = 10.7 %… and more on later views).
+- CI-only regress failures (software GL, slower runner; pass locally on a GPU), in tools/regress/known_failures.txt with their causes: empty layers=, phone drag long task, motion2d (evening), pile up [models], city-tile habitat share (both modes). Make them wait on conditions (frames drawn, figures counted) rather than fixed frames or times, then take the lines off and lower MAX in tests/test_regress_known.py.
 
 ## loop3d
 - Owner report 2026-12-01 (park in a city scene, riding):
@@ -106,7 +106,7 @@ Handoff 2026-12-01 (previous session):
   - start.js's cover model assumes the default camera (dist 16, pitch 0.34, 1440×900).
   - If the catalog fetch takes over 1.5 s, the trees can still swap.
   - The game built cap has about 2 kB of headroom.
-- CI known regress failures (on CI's runners, main 5c4682e, failing on retry too; listed in tools/regress/known_failures.txt: take the line off with the fix; logs in PR #7's Gates runs): "game: a look change keeps the rigged character…", "game: a trip stays busy until the next scene settles…", "game: no teleport…" (the trip note stays empty), "motion3d: role-play walkers and animals face their velocity…" (tbad 353 of 26458, back 41).
+- **HIGH (real, on main 5c4682e):** regress "motion3d: role-play walkers and animals face their velocity…" fails locally on a Mac GPU too (REGRESS_HW_GL=1): am 0 (no animal moving in the window), tbad 443 of 26545. On CI it fails 2 runs of 3, so it blocks PRs until fixed. CI-only (software GL, slower runner) in tools/regress/known_failures.txt: "game: a look change…", "game: a trip stays busy…", "game: no teleport…": wait on conditions instead of fixed times, then take the lines off.
 
 ## feature (waves)
 - Parity (F1, 2026-12-01): people at places differ between the views. life2d and life3d name the same park
@@ -123,4 +123,4 @@ Handoff 2026-12-01 (previous session):
 - W4 trees (blob crowns, winter models), W5 facades (flat box buildings), W6 characters (low-poly people). Each must
   state its GPU cost against the 100 MB cap.
 - 2.5D follow-up: animals in the band handed to the 3D world's own life at true size, where memory allows.
-- CI known regress failures (on CI's runners, main 5c4682e, failing on retry too; listed in tools/regress/known_failures.txt: take the line off with the fix; logs in PR #7's Gates runs): "back walks lens, city, city view in order" (execution context destroyed by a navigation), "notebook: a postcard link opens a read-only card…" (after = [null, true]: something is saved).
+- CI-only regress failures (slower runner; pass locally), in tools/regress/known_failures.txt: "back walks lens, city, city view in order" (navigation race), "notebook: a postcard link…" (a save after the fixed wait). Wait on conditions, then take the lines off.

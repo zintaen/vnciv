@@ -2,7 +2,8 @@
 # runner-environment differences, not bugs. CI runs them and reports them (job summary: KNOWN), but they block no merge.
 # Format: <exact check name> | <cause>. tests/test_regress_known.py holds the list to its maximum, which only goes down:
 # the change that makes a check pass on CI takes its line off and lowers MAX. Never list a failure your change causes;
-# a real bug goes to BACKLOG.md, not here. Measured 2026-12-01 on main 5c4682e, PR #7's three Gates runs.
+# a real bug goes to BACKLOG.md, not here. Measured 2026-12-01 on main 5c4682e: failing in PR #7's Gates runs, all
+# passing locally on a Mac GPU (REGRESS_HW_GL=1).
 back walks lens, city, city view in order | navigation race on a slow runner: the page navigates while the check evaluates ("execution context was destroyed")
 empty layers= means the defaults, layers=none turns every layer off | after the goto to #layers=none, the roads layer is still on when "settle" returns: the layer update lands later on software GL
 phone: a drag at region zoom never blocks the main thread for long (progressive static paint) | a fixed 200 ms long-task cap: the static paint on a 4-vCPU runner with software GL takes 340 ms
@@ -13,5 +14,4 @@ rules 2D: catalog figures on a city tile's art live in cities (no buffalo grazin
 game: a look change keeps the rigged character, also on a vehicle, and getting off still works | a 15 s wait for the rigged model to load: the scene and the model load slower on the runner (timeout)
 game: a trip stays busy until the next scene settles; a destination that fails to load shows the player again | reads the trip's step before the slower runner has started it (undefined 'step')
 game: no teleport: a link to another scene keeps the player where they were and names the trip; no Change city button | the trip note is read before the slower runner writes it (note empty)
-motion3d: role-play walkers and animals face their velocity; walk clip speed matches ground speed | per-frame sampling: fewer frames a second on software GL; animals counted 0 within the window (am 0)
 notebook: a postcard link opens a read-only card at its spot and changes nothing of the reader's (no game save, no notebook) | a save lands after the check's fixed wait on the slower runner (passed on retry in run 3)

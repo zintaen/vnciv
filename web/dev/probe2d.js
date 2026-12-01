@@ -62,13 +62,13 @@ async function figures(ms, trace) {
   const C = await catalog(), out = [];
   let frameN = 0, go = true; // (t: the frame a figure was drawn in)
   const tick = () => { frameN++; if (go) requestAnimationFrame(tick); };
-  H.setProbe((sheet, ctx, id, v, dx, dy, x, y) => {
+  H.setProbe((sheet, ctx, id, v, dx, dy, x, y, unit) => {
     const T = ctx.getTransform(), cam = A.cam, dpr = ctx.canvas.width / cam.w; // (ctx space → map units)
     const px = (T.a * x + T.c * y + T.e) / dpr, py = (T.b * x + T.d * y + T.f) / dpr;
     const [wx, wy] = cam.toWorld(px, py), m = MD.modelFor(sheet, id, v);
     const src = trace ? (new Error().stack.split("\n").slice(2).map((l) => { const m = l.match(/at (?:Object\.)?([\w$.]+) .*ext\/([a-z0-9]+\/[a-z0-9-]+)\.js/); return m && `${m[2]}:${m[1]}`; })
       .filter((f) => f && !/twofive\/hook|street\/atlas|people\/index:(qp|flush)/.test(f)).slice(0, 2).join("<") || "?") : undefined;
-    out.push({ sheet, id, x: wx, y: wy, a: (m && C.get(m.asset)) || null, src, t: frameN });
+    out.push({ sheet, id, x: wx, y: wy, a: (m && C.get(m.asset)) || null, src, t: frameN, u: (unit * Math.hypot(T.a, T.b)) / dpr, unitKind: m?.unit });
   });
   // (baked figures: css px per cell px of every 9-argument drawImage from a big composite sheet, the 2.5D layer's
   // baked atlas or a figures' finer sheet (sprites-<ppm>.webp, picked by drawn size); past ~1.9 a cell reads as a
@@ -135,6 +135,13 @@ export async function check({ x, y, s, ms = 1200, glyphs = true, trace = false }
   const cells = new Map(), t0 = F.find((f) => f.sheet === "kit")?.t;
   for (const f of F) if (f.sheet === "kit" && f.t === t0) { const k = `${Math.floor(f.x * cam.scale / 32)},${Math.floor(f.y * cam.scale / 32)}`; cells.set(k, (cells.get(k) || 0) + 1); }
   const crowd = Math.max(0, ...cells.values());
+  // buildings and structures: never above their true size (bigTrue: drawn height ÷ true height, the worst; lawBuild: one
+  // drawn on the figures' size law at all). A unit "h" figure's unit is its drawn height (twofive/models.js)
+  let bigTrue = 0, lawBuild = 0;
+  for (const f of F) if (f.a && (f.a.domain === "building" || f.a.domain === "structure")) {
+    if (f.unitKind !== "h") { lawBuild++; continue; }
+    const th = f.a.visual?.scale?.true_m?.[1]; if (th > 0) bigTrue = Math.max(bigTrue, f.u / ((th * cam.scale) / 200));
+  }
   const mix = {};
   for (const f of veh) mix[f.a.id] = (mix[f.a.id] || 0) + 1;
   // the mix against the catalog's national shares (kinds with no share are "unexpected"), and the headways along each
@@ -153,7 +160,7 @@ export async function check({ x, y, s, ms = 1200, glyphs = true, trace = false }
   const cv = cvs.length ? cvs.reduce((a, b) => a + b, 0) / cvs.length : null;
   const brief = (l) => l.slice(0, 8).map((f) => ({ id: f.a?.id ?? f.l ?? f.id, ...(f.src ? { src: f.src } : {}), x: +f.x.toFixed(1), y: +f.y.toFixed(1), ...(f.d != null ? { d: +(f.d * cam.scale).toFixed(1) } : {}) }));
   return { Rpx: +Rpx.toFixed(1), figures: F.length, vehicles: veh.length, offRoad: offRoad.length, offRoadAt: brief(offRoad),
-    blurred, crowd, habitat: habitat.length, habitatAt: brief(habitat), overSea: sea.length, overSeaAt: brief(sea), boatsOnLand: boats.length, boatsOnLandAt: brief(boats), stamps: stamps.length, stampsOverSea: seaStamps.length,
+    blurred, bigTrue: +bigTrue.toFixed(2), lawBuild, crowd, habitat: habitat.length, habitatAt: brief(habitat), overSea: sea.length, overSeaAt: brief(sea), boatsOnLand: boats.length, boatsOnLandAt: brief(boats), stamps: stamps.length, stampsOverSea: seaStamps.length,
     stampsOverSeaAt: brief(seaStamps), mix, kinds: Object.keys(mix).length, kl: +fit.kl.toFixed(3), unexpected: fit.unexpected, headwayCv: cv && +cv.toFixed(2), ...(trace ? { bySrc: [...offRoad, ...sea, ...habitat].reduce((o, f) => ((o[`${f.src} ${f.d != null ? 'off' : habitat.includes(f) ? 'habitat' : 'sea'}`] = (o[`${f.src} ${f.d != null ? 'off' : habitat.includes(f) ? 'habitat' : 'sea'}`] || 0) + 1), o), {}) } : {}) };
 }
 

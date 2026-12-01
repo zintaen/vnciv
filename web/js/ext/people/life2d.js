@@ -148,7 +148,7 @@ export function createLife2D(H) {
   // one thing a spot (core/rules.js noStacked), about one a drawn footprint (C_FOOT). Lazy (its chunk, the catalog).
   let CC = null, ccP = null;
   const plans = new Map(); // "x/y/bucket" → [[model, x, y, dx, dy, s, pr]…] by priority, or null while it plans
-  const C_CAP = 700, C_TILES = 6, C_FOOT = 4, C_DRAW = /^(building|animal|person|vessel|structure|prop)\./;
+  const C_CAP = 700, C_TILES = 6, C_FOOT = 4, TRUE_SIZE = new Set(["building", "structure"]), C_DRAW = /^(building|animal|person|vessel|structure|prop)\./;
   function planOf(tx, ty, bucket) {
     const key = `${tx}/${ty}/${bucket}`;
     if (plans.has(key)) return plans.get(key);
@@ -160,7 +160,10 @@ export function createLife2D(H) {
       const P = CC.CL.planTile(t, CC.env, { ms, near: [x0 + s9 / 2, y0 + s9 / 2], radius: s9 * M });
       for (const it of P.items) {
         const mx = x0 + it.x / M, my = y0 + it.y / M; // (on a hex the map draws as a city: only kinds that live in a city, core/rules.js habitatOk)
-        if (C_DRAW.test(it.id) && !(cityArtAt(w, mx, my) && habitatOk({ id: it.id, cover: CITY_COVER }))) items.push([it.model, mx, my, Math.sin(it.yaw), Math.cos(it.yaw), it.s?.[0] ?? 1, it.id.split(".")[0]]);
+        if (!C_DRAW.test(it.id) || (cityArtAt(w, mx, my) && habitatOk({ id: it.id, cover: CITY_COVER }))) continue;
+        const dom = it.id.split(".")[0], tm = TRUE_SIZE.has(dom) ? archetype(it.id)?.visual?.scale?.true_m : null;
+        // (a building or a structure keeps its true height on the map, hu map units: never on the figures' size law)
+        items.push(Object.assign([it.model, mx, my, Math.sin(it.yaw), Math.cos(it.yaw), it.s?.[0] ?? 1, dom], tm ? { hu: (tm[1] * (it.s?.[1] ?? it.s?.[0] ?? 1)) / M } : {}));
       }
       const cell = s9 / t.G, waterAt = (mx, my) => { const i = Math.floor((mx - x0) / cell), j = Math.floor((my - y0) / cell); return i >= 0 && j >= 0 && i < t.G && j < t.G && (t.cls[j * t.G + i] === 0 || t.cls[j * t.G + i] === 1); };
       for (const b of CC.CL.planSea(CC.env, x0 + s9 / 2, y0 + s9 / 2, ms, { waterAt, range: s9 / 2 })) if (waterAt(b.mx, b.my)) items.push([b.model, b.mx, b.my, Math.sin(b.yaw), Math.cos(b.yaw), 1, "vessel"]);
@@ -191,50 +194,61 @@ export function createLife2D(H) {
       let best = -1;
       for (let i = 0; i < vis.length; i++) { while (at[i] < vis[i].length && !inV(vis[i][at[i]][1], vis[i][at[i]][2])) at[i]++; if (at[i] < vis[i].length && vis[i][at[i]][7] < keep[i] && (best < 0 || vis[i][at[i]][7] < vis[best][at[best]][7])) best = i; }
       if (best < 0) break;
-      const [model, x, y, dx, dy, s, dom] = vis[best][at[best]++];
+      const it = vis[best][at[best]++], [model, x, y, dx, dy, s, dom] = it;
       if (dom === "vessel" && !waterDrawnAt(w, x, y, 1 / V.px, 2 * V.px)) continue; // (a boat only on water the map draws: the 3D tile's canals are not all drawn in 2D)
+      if (it.hu !== undefined) { if (it.hu / V.px >= S_PX) { qp(`kith:${model}`, 0, dx, dy, NaN, x, y, it.hu, V.sprU); n++; } continue; } // (true size; under S_PX tall: not drawn)
       qp(`kit:${model}`, 0, dx, dy, NaN, x, y, k1 * s, V.sprU); n++;
     }
   }
 
   // --- the street tiles' mapped things (osmfull): lamps, poles, signals, stops, shelters, benches, hydrants, shop signs …
   // of the role-play's street tiles (game/detail/tiles.js getTile: the full-tag store's things, measured), each its
-  // catalog archetype's model through the 2.5D layer's kit seam, once the model is S_PX tall on screen (its zoom); trees
-  // stay the nature layer's. Lazy (the tiles' chunk); the tiles in view, again when the view leaves them.
-  // Each tile's things are kept once read (tilePts), and a frame draws the loaded tiles of a selection that does not depend
-  // on the zoom (the S_TILES tiles within S_R of the view's centre, in a fixed order): a zoom gesture about one point
-  // draws the very things the same view at rest does (core/rules.js countKept; it rebuilt the set from a view-sized
-  // selection, so the things of a pinch were the old view's until it ended, then popped in)
+  // catalog archetype's model through the 2.5D layer's kit seam, once the model is S_PX tall on screen; trees stay the
+  // nature layer's. Lazy (the tiles' chunk).
+  // Street zoom only (S_RPX: where the streets layer shows): from the region zoom on, the things of a few tiles piled into
+  // the map's middle as figures hundreds of px wide (loop 2D, owner 2026-12-01). The tiles in view (the S_TILES nearest
+  // the centre that meet it, in a fixed order), each read once and kept while near (tilePts); a tile out of view is not
+  // drawn. A structure (a kiosk, a shelter, a tower) is drawn at its true size (sheet kith: unit "h", its height on the map),
+  // never on the figures' size law (a building is never bigger than it is); props (lamps, signs, benches) are figures
+  // on the law, thinned to about one a drawn footprint by a fixed priority (monotone in zoom).
   let SD = null, sdP = null;
-  const S_CAP = 600, S_PX = 4, S_R = 8, S_TILES = 9, S_DRAW = new RegExp(`^(${STREET_DOMAINS.join("|")})\\.`), tilePts = new Map();
+  const S_RPX = 110, S_CAP = 600, S_PX = 4, S_TILES = 36, S_DRAW = new RegExp(`^(${STREET_DOMAINS.join("|")})\\.`), tilePts = new Map();
   function ptsOf(q) {
     const k = `${q.x}/${q.y}`;
-    if (tilePts.has(k)) return tilePts.get(k);
+    if (tilePts.has(k)) { const p = tilePts.get(k); tilePts.delete(k); tilePts.set(k, p); return p; } // (most recent last)
     tilePts.set(k, null);
-    while (tilePts.size > 4 * S_TILES) tilePts.delete(tilePts.keys().next().value);
+    while (tilePts.size > 2 * S_TILES) tilePts.delete(tilePts.keys().next().value);
     SD.getTile(q.x, q.y).then((T) => {
       const out = [], s = SD.TILE_UNITS, M = SD.M_PER_UNIT;
       for (const [a, x, y, hd] of T?.things?.pts || []) {
         const id = a >= 0 ? T.things.arch[a] : null, vis = id && S_DRAW.test(id) ? visualOf(id) : null;
         if (!vis?.model) continue;
-        const tm = archetype(id)?.visual?.scale?.true_m;
-        out.push([vis.model, (q.x + 0.5) * s + x / M, (q.y + 0.5) * s - y / M, Math.cos(hd || 0), -Math.sin(hd || 0), Array.isArray(tm) ? Math.max(...tm) : 2, hash(Math.round(x * 10), Math.round(y * 10))]);
+        const tm = archetype(id)?.visual?.scale?.true_m, big = id.startsWith("structure.");
+        out.push([vis.model, (q.x + 0.5) * s + x / M, (q.y + 0.5) * s - y / M, Math.cos(hd || 0), -Math.sin(hd || 0), Array.isArray(tm) ? Math.max(...tm) : 2, hash(Math.round(x * 10), Math.round(y * 10)), big, Array.isArray(tm) ? tm[1] / M : 0]);
       }
-      out.sort((p, q) => p[6] - q[6]); // (by a fixed priority, so the thinning below only ever adds as one zooms in)
-      out.dens = out.length / (s * s);
-      tilePts.set(k, out); app.requestDraw?.();
+      out.sort((p, q2) => p[6] - q2[6]); // (a fixed priority: the thinning below only ever adds as one zooms in)
+      out.dens = out.filter((p) => !p[7]).length / (s * s);
+      if (tilePts.has(k)) tilePts.set(k, out);
+      app.requestDraw?.();
     }, () => tilePts.set(k, []));
     return null;
   }
   function street(v, inV) {
+    if (R / V.px < S_RPX) return;
     sdP ||= Promise.all([import("../game/detail/tiles.js"), loadCatalog(), loadDomain("structure")]).then(([D]) => { SD = D; }).catch(() => { sdP = null; });
     if (!SD) return;
-    const sel = SD.select((v.x0 + v.x1) / 2, (v.y0 + v.y1) / 2, S_R).slice(0, S_TILES).sort((a, b) => a.x - b.x || a.y - b.y);
+    const sel = SD.select((v.x0 + v.x1) / 2, (v.y0 + v.y1) / 2, Math.hypot(v.x1 - v.x0, v.y1 - v.y0) / 2).slice(0, S_TILES).sort((a, b) => a.x - b.x || a.y - b.y);
     const k1 = V.ps * M_U;
     let n = 0;
-    // (thinned to about one a drawn footprint, as the country's life: a mapped street's every lamp, stall and sign at
-    // region zoom piled into one block, 300 in a 32 px cell, loop 2D)
-    for (const q of sel) { const P = ptsOf(q) || [], keep = Math.min(1, 1 / ((P.dens || 0) * (C_FOOT * k1) ** 2)); for (const [model, x, y, dx, dy, m, pr] of P) { if (pr >= keep) break; if (n >= S_CAP || (m * k1) / V.px < S_PX || !inV(x, y)) continue; n++; qp(`kit:${model}`, 0, dx, dy, NaN, x, y, k1, V.sprU, false, 0, true); } }
+    for (const q of sel) {
+      const P = ptsOf(q) || [], keep = Math.min(1, 1 / ((P.dens || 0) * (C_FOOT * k1) ** 2));
+      for (const [model, x, y, dx, dy, m, pr, big, hu] of P) {
+        if (n >= S_CAP || !inV(x, y)) continue;
+        if (big) { if (hu / V.px >= S_PX) { n++; qp(`kith:${model}`, 0, dx, dy, NaN, x, y, hu, V.sprU, false, 0, true); } continue; }
+        if (pr >= keep || (m * k1) / V.px < S_PX) continue;
+        n++; qp(`kit:${model}`, 0, dx, dy, NaN, x, y, k1, V.sprU, false, 0, true);
+      }
+    }
   }
 
   return { ensureLife, life, country, street, get LP() { return LP; }, act: (i) => ACTS[i], stats: () => ({ places: LP?.length || 0, people: lifeN, acts: [...lifeActs] }) };

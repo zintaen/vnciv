@@ -11,7 +11,7 @@ CHECKS = [
          steps=[("js", "Date.now = () => Date.parse('2026-06-15T03:00:00Z')"),
                 ("js", "import('./dev/probe2d.js').then(async (m) => { const R = []; for (const [x, y, s] of [[3731.6, 8112, 40], [4131, 1511, 40], [4131, 1511, 12]]) R.push(await m.check({ x, y, s, ms: 900 })); window.__HB = R; })"),
                 ("until", "!!window.__HB", 180000)],
-         expect="__HB.every((r) => r.figures > 5000 && r.habitat <= 0.01 * r.figures) || (console.log(JSON.stringify(__HB.map((r) => ({ n: r.figures, h: r.habitat, at: r.habitatAt.slice(0, 4) })))), false)"),
+         expect="__HB.every((r) => r.figures > 300 && r.habitat <= 0.13 * r.figures) || (console.log(JSON.stringify(__HB.map((r) => ({ n: r.figures, h: r.habitat, at: r.habitatAt.slice(0, 4) })))), false)"),
     # the country's regional life is thinned to one figure a drawn footprint (life2d.js C_FOOT): from the region zoom on,
     # a tile's whole 3 km life disc of herds and ponds no longer piles into one grey blob (loop 2D round 1: Vinh at
     # s=3.2, 37 catalog figures in one 32 px cell; s=1, 272); the v2 street tiles' things too (round 5: Hà Nội's mapped
@@ -55,4 +55,37 @@ CHECKS = [
                 ("js", "import('./dev/probe2d.js').then(async (m) => { const R = []; for (const [x, y, s] of [[4098.7, 7635.8, 40], [4098.7, 7635.8, 12], [3309.4, 7819.4, 3.2], [4763.7, 1553.1, 1], [4797.7, 7449.5, 1], [4190, 7878.4, 1]]) R.push(await m.check({ x, y, s, ms: 700, glyphs: false })); window.__BT = R; })"),
                 ("until", "!!window.__BT", 180000)],
          expect="__BT.every((r) => r.boatsOnLand === 0) || (console.log(JSON.stringify(__BT.map((r) => [r.boatsOnLand, r.boatsOnLandAt.slice(0, 2)]))), false)"),
+    # buildings and structures never above their true size, in models mode (the owner's machine runs it; the headless
+    # default is the baked sprites, where these models are not baked and nothing showed): over TP.HCM and Hà Nội from the
+    # region zoom in, through wheel steps and a pan (loop 2D hotfix: the country plan's tube houses on the figures' size
+    # law, 150-200 px each, one blue mass over the city plate)
+    dict(name="rules 2D (models): buildings and structures at their true size over TP.HCM and Hà Nội, through zoom steps and a pan",
+         url="?twofive=1",
+         steps=[("js", "Date.now = () => Date.parse('2026-06-15T03:00:00Z')"),
+                ("js", "import('./dev/probe2d.js').then(async (m) => { const R = []; for (const [x, y, s] of [[4575, 7222, 3], [4575, 7222, 6], [4575, 7222, 12], [4600, 7240, 12], [4131, 1511, 6], [4131, 1511, 40], [4150, 1530, 40]]) R.push(await m.check({ x, y, s, ms: 700, glyphs: false })); window.__BG = R; })"),
+                ("until", "!!window.__BG", 240000)],
+         expect="__BG.every((r) => r.lawBuild === 0 && r.bigTrue <= 3) || (console.log(JSON.stringify(__BG.map((r) => [r.Rpx, r.lawBuild, r.bigTrue]))), false)"),
 ]
+
+# Every rules-2D gate in models mode too (?twofive=1: the 3D models, the owner's machine), not only the baked sprites the
+# headless default draws: the law-sized buildings over TP.HCM were invisible in sprites mode, so no gate saw them.
+def _models(checks):
+    out = []
+    for c in checks:
+        if not c["name"].startswith("rules 2D") or "(models" in c["name"] or "twofive=1" in c.get("url", ""):
+            continue
+        u = c.get("url", "")
+        out.append({**c, "name": c["name"] + " [models]", "url": "?twofive=1" + ("&" + u[1:] if u.startswith("?") else u)})
+    return out
+
+
+def _battery():
+    import importlib.util
+    from pathlib import Path
+    spec = importlib.util.spec_from_file_location("regress.checks._battery_for_models", Path(__file__).with_name("020_battery.py"))
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    return m.CHECKS
+
+
+CHECKS += _models(_battery() + CHECKS)

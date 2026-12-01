@@ -72,12 +72,35 @@ export function schoolPlaces(C, doc) {
   return out;
 }
 
+/** The scene's region and land cover for the catalog (its province's vehmix row; the northern mountains by the scene's
+ *  median ground height, ≥ 300 m; a city past 6000 buildings). */
+function sceneCtx(C, vehmix) {
+  const zs = [...(C.terrain?.z || [])].sort((a, b) => a - b), elev = zs.length ? zs[zs.length >> 1] : 0;
+  return { region: regionOf({ vr: vehmix?.states?.[C.state_abbr] ?? null, lat: C.origin?.lat ?? 16, elev }), landcover: (C.buildings?.length || 0) > 6000 ? "city" : "town" };
+}
+/** The world's own habitat slots (animals by houses, on water, at the water's edge, on open ground; river boats; near
+ *  street trees; the sidewalk crowd) filled with the catalog's kinds for this scene's region, month and hour (spawn.json
+ *  slots): world.setLifeKinds's argument. The catalog must be in (loadCatalog). */
+export function kindsFor(C, vehmix) {
+  const { region, landcover } = sceneCtx(C, vehmix), day = dayOf(Date.now()), ctx = { region, month: day.m, h: day.h, day, landcover };
+  const model = (domain, slot, r) => { const sl = slotOf(domain, slot); if (!sl) return undefined; const id = pick(domain, { ...ctx, place: sl.place, prefixes: sl.prefixes, landcover: sl.landcover ?? landcover }, r); return id ? visualOf(id)?.model || null : null; };
+  return {
+    animal: (slot, r) => { const m = model("animal", slot, r); return m === undefined ? slot : m; },
+    vessels: () => (slotOf("vessel", "river") ? [0, 1, 2, 3].map((k) => model("vessel", "river", seedOf(C.id, "boat", k)) || "boat_sampan") : null),
+    tree: (k, x, y) => model("flora", "street_tree", seedOf(C.id, "tree", k, Math.round(x / 50), Math.round(y / 50))) || null,
+    walkers: () => (slotOf("person", "walker") ? [...Array(10).keys()].map((k) => model("person", "walker", seedOf(C.id, "walker", k))).filter(Boolean) : null), // (the sidewalk crowd's kit kinds)
+  };
+}
+/** The catalog and the provinces' mixes, fetched once (entry starts this with the scene's data: the build reads the street
+ *  trees' kinds, so a crown never swaps its model after the first frame). → vehmix, or null. */
+let pre = null;
+export const prefetch = () => (pre ||= Promise.all([loadCatalog({ base: new URL("data/catalog/", document.baseURI).href }), fetch(new URL("data/vehmix.json", document.baseURI)).then((r) => (r.ok ? r.json() : null)).catch(() => null)]).then(([, v]) => v));
+
 /** createLife({world, C, crowd, phone, vehmix}) → {update(px, py, S), dispose(), stats()} — call update each frame. */
 export function createLife({ world, C, crowd, phone, vehmix = null, schools = null }) {
   // the scene's region: its province's (vehmix), the northern mountains by the scene's median ground height (≥ 300 m)
-  const zs = [...(C.terrain?.z || [])].sort((a, b) => a - b), elev = zs.length ? zs[zs.length >> 1] : 0;
-  const landcover = (C.buildings?.length || 0) > 6000 ? "city" : "town"; // (the catalog's habitat.landcover of the scene)
-  const sp = world.space, R = phone ? 90 : 140, CAP = phone ? 50 : 150, region = regionOf({ vr: vehmix?.states?.[C.state_abbr] ?? null, lat: C.origin?.lat ?? 16, elev });
+  const { region, landcover } = sceneCtx(C, vehmix);
+  const sp = world.space, R = phone ? 90 : 140, CAP = phone ? 50 : 150;
   const rings = (world.life?.().crowd || []).filter((o) => o.rad > 0 && !o.p && !o.legs); // the world's walkers circling a market or landmark
   const free = (x, y, r) => sp && sp.clear(x, y) >= 0.8 && !sp.hit(x, y, r + 0.25) && !sp.wet(x, y) && !world.block.hit(x, y, r) &&
     rings.every((o) => Math.abs(Math.hypot(x - o.x, y - o.y) - o.rad) > 1.2 + r);
@@ -88,16 +111,7 @@ export function createLife({ world, C, crowd, phone, vehmix = null, schools = nu
   const ensureCat = () => (catP ||= loadCatalog({ base: new URL("data/catalog/", document.baseURI).href }).then((ok) => { ready = ok; if (!ok) setTimeout(() => { catP = null; }, 3000); else worldKinds(); }));
   // the world's own habitat slots (animals by houses, on water, at the water's edge, on open ground; river boats; near
   // street trees) filled with the catalog's kinds for this region, month and hour (spawn.json slots)
-  function worldKinds() {
-    const now = Date.now(), day = dayOf(now), ctx = { region, month: day.m, h: day.h, day, landcover };
-    const model = (domain, slot, r) => { const sl = slotOf(domain, slot); if (!sl) return undefined; const id = pick(domain, { ...ctx, place: sl.place, prefixes: sl.prefixes, landcover: sl.landcover ?? landcover }, r); return id ? visualOf(id)?.model || null : null; };
-    world.setLifeKinds?.({
-      animal: (slot, r) => { const m = model("animal", slot, r); return m === undefined ? slot : m; },
-      vessels: () => (slotOf("vessel", "river") ? [0, 1, 2, 3].map((k) => model("vessel", "river", seedOf(C.id, "boat", k)) || "boat_sampan") : null),
-      tree: (k, x, y) => model("flora", "street_tree", seedOf(C.id, "tree", k, Math.round(x / 50), Math.round(y / 50))) || null,
-      walkers: () => (slotOf("person", "walker") ? [...Array(10).keys()].map((k) => model("person", "walker", seedOf(C.id, "walker", k))).filter(Boolean) : null), // (the sidewalk crowd's kit kinds)
-    });
-  }
+  function worldKinds() { world.setLifeKinds?.(kindsFor(C, vehmix)); }
   ensureCat();
   function nearShops(px, py) { // shop fronts within R: one spot in ~6, 2.6 m out from the front (seeded by the house)
     const out = [];

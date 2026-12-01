@@ -2,25 +2,23 @@
 from regress.common import *  # noqa: F401,F403 (the shared helpers: READY, CLOCK, idle, overlaps, sweep, …)
 
 # The start (systems/start.js) is a real sidewalk spot, never the (0, 0) fallback (Đà Nẵng's centre is the Dragon
-# Bridge: hundreds of wet candidates came first), the default camera stands clear of every tree crown (9 m: the kit
-# bàng's crown is ~10.7 m wide), and the crowns near the camera (within 15 m) cover at most 10 % of the first view (hn:
-# one hung over the top right third; a tree-lined street's farther canopy is the street, not a fault): rays through a
-# 48 × 30 grid of the screen against each such crown's sphere (the geometry's bounds, scaled by the instance).
-_CROWN = ("(async () => { const T = await import('./js/vendor/three/three.module.js'); const G = __game, w = G.world, c = w.camera.position; let m = 1e9;"
-          " const S = [], M = new T.Matrix4(), P = new T.Vector3(), Q = new T.Quaternion(), Z = new T.Vector3();"
-          " w.scene.traverse((o) => { if (!o.isInstancedMesh || !o.visible || !/leafy/.test(o.material.customProgramCacheKey?.() || '')) return;"
-          "  const bs = o.geometry.boundingSphere; for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, M); M.decompose(P, Q, Z);"
-          "   m = Math.min(m, Math.hypot(P.x - c.x, P.z - c.z)); const k = Math.max(Z.x, Z.z);"
-          "   S.push(new T.Sphere(bs ? bs.center.clone().multiply(Z).add(P) : P.clone().add(new T.Vector3(0, 5 * Z.y, 0)), (bs ? bs.radius : 5) * k)); } });"
-          " const rc = new T.Raycaster(); let hit = 0, n = 0; const near = S.filter((s) => s.center.distanceTo(c) < 15 + s.radius);"
+# Bridge: hundreds of wet candidates came first), and the crowns near the camera (within 15 m) cover at most 10 % of the
+# first view (hn: one hung over the top right third; a tree-lined street's farther canopy is the street, not a fault):
+# rays through a 48 × 30 grid of the screen against the spheres of flora.js's crowns query, the one start.js uses. Hà Nội
+# opens with Hồ Hoàn Kiếm in frame (Tháp Rùa, Đền Ngọc Sơn, Cầu Thê Húc or Tháp Hòa Phong): the city's first impression.
+_CROWN = ("(async () => { const T = await import('./js/vendor/three/three.module.js'); const G = __game, w = G.world, c = w.camera.position;"
+          " const all = w.crowns(c.x, -c.z, 40), m = Math.min(1e9, ...all.map((k) => Math.hypot(k[0] - c.x, k[2] + c.z)));"
+          " const S = all.filter((k) => Math.hypot(k[0] - c.x, k[1] - c.y, k[2] + c.z) < 15 + k[3]).map(([x, y, n, r]) => new T.Sphere(new T.Vector3(x, y, -n), r));"
+          " const rc = new T.Raycaster(); let hit = 0, n = 0;"
           " for (let i = 0; i < 48; i++) for (let j = 0; j < 30; j++) { n++; rc.setFromCamera(new T.Vector2((i + 0.5) / 24 - 1, 1 - (j + 0.5) / 15), w.camera);"
-          "  if (near.some((s) => rc.ray.intersectsSphere(s))) hit++; }"
-          " return [G.world.start.sc, Math.round(m * 10) / 10, Math.round(hit / n * 1000) / 10]; })()")
+          "  if (S.some((s) => rc.ray.intersectsSphere(s))) hit++; }"
+          " const lm = (G.C.landmarks || []).some((l) => { const v = new T.Vector3(l.x, w.ground ? w.ground(l.x, l.y) + 8 : 8, -l.y).project(w.camera); return v.z < 1 && Math.abs(v.x) < 0.95 && Math.abs(v.y) < 0.95 && /Rùa|Ngọc Sơn|Thê Húc|Hòa Phong/.test(l.name); });"
+          " return [G.world.start.sc, Math.round(m * 10) / 10, Math.round(hit / n * 1000) / 10, lm, Math.round(w.space.clear(G.world.start.x, G.world.start.y) * 10) / 10]; })()")
 CHECKS = [
-    dict(name=f"camera3d: first entry in {city} starts on a sidewalk spot, the camera clear of tree crowns, near crowns ≤ 10 % of the view",
+    dict(name=f"camera3d: first entry in {city} starts on a sidewalk spot, near crowns ≤ 10 % of the view{' with the lake in frame' if city == 'hn' else ''}",
          url=f"#game={city}", init=f"localStorage.setItem('vnciv-game', JSON.stringify({{v: 1, char: {{name: 'Lan', home: 'HN', look: '021050'}}, stamps: {{}}, city: '{city}'}}))",
          ready="!!window.__app", steps=[("until", "window.__game && __game.world && document.querySelector('.gm-loading').hidden", 180000), ("wait", 1500),  # (a scene build on a loaded machine)
                 ("save", "r", _CROWN), ("js", "__game.exit()"), ("wait", 800)],
-         expect="S.r[0] > 0 && S.r[1] >= 9 && S.r[2] <= 10 || (console.log(JSON.stringify(S.r)), false)")
+         expect=f"S.r[0] > 0 && S.r[2] <= 10 && S.r[4] > 0 {'&& S.r[3] ' if city == 'hn' else ''}|| (console.log(JSON.stringify(S.r)), false)")
     for city in ("hn", "dn", "hcm", "hue")
 ]

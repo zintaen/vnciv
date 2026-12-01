@@ -53,19 +53,6 @@ const PRIVACY = () => [
   t("To delete everything: Account → Delete my account. Your row is removed at once. Without an account nothing about you is stored on the server."),
 ];
 
-/** Crowns within 15 m of p: [x, y, z, r] of each leafy instance's sphere (bounds or a 5 m crown 5 m up, scaled). */
-function nearCrowns(scene, p) {
-  const out = [];
-  scene.traverse((o) => {
-    if (!o.isInstancedMesh || !o.visible || !/leafy/.test(o.material.customProgramCacheKey?.() || "")) return;
-    const X = o.instanceMatrix.array, b = o.geometry.boundingSphere;
-    for (let i = 0; X && i < o.count; i++) {
-      const j = i * 16, k = Math.hypot(X[j], X[j + 2]), x = X[j + 12] + (b ? b.center.x * k : 0), y = X[j + 13] + (b ? b.center.y : 5) * Math.hypot(X[j + 4], X[j + 5], X[j + 6]), z = X[j + 14] + (b ? b.center.z * k : 0), r = (b ? b.radius : 5) * k;
-      if (Math.hypot(x - p.x, y - p.y, z - p.z) < 15 + r) out.push([x, y, z, r]);
-    }
-  });
-  return out;
-}
 /** Does the segment a → b pass through sphere k ([x, y, z, r])? */
 function rayHits(a, b, [x, y, z, r]) {
   const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z, L = Math.hypot(dx, dy, dz), t = ((x - a.x) * dx + (y - a.y) * dy + (z - a.z) * dz) / L;
@@ -250,6 +237,9 @@ class Session {
     // scenePlan) before it; the rest (assets.js LATE), the other tier-A models (world.js streams them nearest first),
     // the coarser LOD levels in view, the detail textures and the country layer after the first frame
     const kitA = import("./assets.js").then((A) => { A.setLite?.(liteStart(this.phone)); return A; });
+    // the catalog's kinds (street trees, boats, animals, the sidewalk crowd) with the scene's data, so the build draws the
+    // street trees as they stay (no swap after the first frame) and the start sees their crowns; 1.5 s at most past the data
+    const life3d = import("./life3d.js"), kindsP = life3d.then((L) => L.prefetch()).catch(() => null);
     const lmReg = K.loadLandmarks().catch((e) => { console.warn("game: no landmarks", e); return null; });
     let late = [];
     const kit = Promise.all([kitA, lmReg, import("./landmarks.js")]).then(([A, reg, LM]) => A.scenePlan(id, LM.buildModels(reg?.landmarks.filter((r) => r.scene === id && r.tier !== "C") || [])))
@@ -274,7 +264,7 @@ class Session {
     this.release();
     this.el.classList.remove("gm-intro");
     this.C = C; this.cityId = id;
-    const lean = this.phone || gfxGet() === "plain" || gfxGet() === "clean", built = await this.W.buildWorld(C, { phone: this.phone, canvas: this.canvas, post: gfxGet() !== "plain" && gfxGet() !== "clean", gpu, stream: true, renderer: this.renderer, transit: sched[0], travel: sched[1], pause: lean ? idleTurn : null });
+    const lean = this.phone || gfxGet() === "plain" || gfxGet() === "clean", kinds = await Promise.race([Promise.all([life3d, kindsP]).then(([L, vm]) => L.kindsFor(C, vm)).catch(() => null), new Promise((ok) => setTimeout(ok, 1500, null))]), built = await this.W.buildWorld(C, { lifeKinds: kinds, phone: this.phone, canvas: this.canvas, post: gfxGet() !== "plain" && gfxGet() !== "clean", gpu, stream: true, renderer: this.renderer, transit: sched[0], travel: sched[1], pause: lean ? idleTurn : null });
     if (S !== this) { built.dispose(!!this.renderer && built.renderer === this.renderer); return false; } // (left while it was built)
     this.world = built;
     // the look (look/shade.js): "real" or "clean" by the ⚙️ choice, the device's tier and the adaptive ladder
@@ -561,7 +551,7 @@ class Session {
   /** Labels never sit under the top bar (phones): one whose top would be under it hangs lower from its point. */
   clearTop() {
     const cam = this.world.camera, H = innerHeight, v = this.tmpV ||= cam.position.clone(), c = cam.position, now = performance.now();
-    if (!(now - this.crownT < 500)) { this.crownT = now; this.crowns = nearCrowns(this.world.scene, c); }
+    if (!(now - this.crownT < 500)) { this.crownT = now; this.crowns = this.world.crowns(c.x, -c.z, 40).filter((k) => Math.hypot(k[0] - c.x, k[1] - c.y, k[2] + c.z) < 15 + k[3]).map(([x, y, n, r]) => [x, y, -n, r]); } // (flora.js's crowns within 15 m of the camera, in three's axes)
     for (const it of this.world.items) {
       const s = it.lab;
       if (!s?.visible) continue;

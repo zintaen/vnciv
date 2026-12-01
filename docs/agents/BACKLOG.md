@@ -99,6 +99,10 @@ Handoff 2026-12-01 (previous session):
   - main map 256.6 / 75 / 395.5; branch map 242.9 / 76 / 388.3.
 - **LOW:** street-tile water is asymmetric. Tile 1142/401 plants trees in its neighbour's water (clip_ring in
   pipeline/build/game_streets.py). Fixing it needs an archive rebuild and an owner upload.
+- **Fails on main too (2026-12-01, 5c4682e):** regress "motion3d: role-play walkers and animals face their velocity"
+  needs `am > 50`, but #game=hn has only 2 animals, and their moving windows come out at 0, 10 or 50 from run to run
+  (main twice: am 50 then 0; walkers pass). The floor depends on the clock. Scale it by the animal count, or seed the
+  animals.
 - **Fragile:**
   - The hn lake start depends on start.js heuristics: the central-landmark weight, the 0.5 preference and the 8%
     share. Re-run 210 after any crown or landmark change.

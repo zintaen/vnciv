@@ -21,10 +21,11 @@ html.no-motion .tf-street .tf-hint{transition:none}
 `;
 
 /**
- * openStreet(app, {layer, sc (ext/world scene), x, y (local m: the anchor), phone, onState(t; −1 closed)}) → a promise of the view, or null
+ * openStreet(app, {layer, sc (ext/world scene), x, y (local m: the anchor), phone, onState(t; −1 closed), pitch0 (rad: the
+ * flight's first pitch; ext/atlas25d's tilt when the map was in 2.5D)}) → a promise of the view, or null
  * when the city could not load (the map stays). view: {id, close(animate), get t}
  */
-export async function openStreet(app, { layer, sc, x, y, phone, onState }) {
+export async function openStreet(app, { layer, sc, x, y, phone, onState, pitch0 = START.pitch }) {
   const [K, A, LM, W] = await Promise.all([import("../game/cities.js"), import("../game/assets.js"), import("../game/landmarks.js"), import("../game/world.js")]);
   A.setLite?.(phone);
   const id = sc.id, man = await K.listCities(), entry = man?.cities.find((c) => c.id === id);
@@ -76,7 +77,7 @@ export async function openStreet(app, { layer, sc, x, y, phone, onState }) {
   const reduced = !app.motion?.userEnabled;
   function pose() {
     const u = ease(Math.max(0, Math.min(1, S.t))), fov = START.fov + (END.fov - START.fov) * u;
-    const pitch = START.pitch + (S.pitch - START.pitch) * u, dist = Math.exp(Math.log(D0) + (Math.log(S.dist) - Math.log(D0)) * u);
+    const pitch = pitch0 + (S.pitch - pitch0) * u, dist = Math.exp(Math.log(D0) + (Math.log(S.dist) - Math.log(D0)) * u);
     const g = world.ground(S.x, S.y), tx = S.x, ty = g, tz = -S.y;
     cam.fov = fov;
     cam.far = Math.max(far0, dist * 2.5); cam.near = Math.max(near0, dist / 400);

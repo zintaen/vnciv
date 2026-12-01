@@ -25,7 +25,7 @@ const TAU = 2 * Math.PI;
 /** Starts the layer (ext/twofive/index.js loads this module the first time the map asks for a model). */
 export function start(app) {
   const M = app.motion, S = app.streets;
-  if (!M) return;
+  if (!M || app.twofive) return; // (ext/atlas25d may start it first)
   const force = new URLSearchParams(location.search).get("twofive"); // "0" stickers / baked sprites, "1" models even on a weak device
   const phone = !!(app.isMobile?.() || matchMedia("(pointer: coarse)").matches);
   let L = null, loading = null, why = force === "0" ? "off" : "", ready = null, usedAt = 0, freeTimer = 0;
@@ -56,7 +56,8 @@ export function start(app) {
       app.requestDraw?.();
     }).catch((e) => { loading = null; console.warn("twofive: layer did not load", e); });
   }
-  function release() { if (street || opening) return; L?.dispose(); L = null; loading = null; ready = null; frame.on = false; }
+  const holds = new Set(); // (ext/atlas25d draws the 2.5D world with this renderer: kept while it does)
+  function release() { if (street || opening || holds.size) return; L?.dispose(); L = null; loading = null; ready = null; frame.on = false; }
   const scheduleFree = () => { clearTimeout(freeTimer); freeTimer = setTimeout(() => { if (performance.now() - usedAt >= IDLE_FREE_MS) release(); }, IDLE_FREE_MS + 50); };
 
   // the sprites baked from the same models (assets/twofive/sprites.json + .webp): the weak devices' figures, and every
@@ -139,6 +140,7 @@ export function start(app) {
   function viaModel(sheet, ctx, id, v, dx, dy, x, y, unit, t) {
     const m = modelFor(sheet, id, v);
     if (!m) return false;
+    if (app.atlas25d?.aside(m)) return true; // (the 2.5D atlas's world draws the real houses and trees: the map symbols step aside)
     const a = ctx.globalAlpha;
     const paint = m.paints || (m.unit === "moto" && VI[id] !== undefined ? agentPaint(VI[id], v * 5 + 1) : null) || (L?.info(m.asset)?.life?.paints?.[0] ?? null); // (kit.json life.paints[0]: a tinted model's default colours)
     if (frame.on && L?.tableIn) {
@@ -337,7 +339,7 @@ export function start(app) {
     opening = true; stats.a1 = "loading";
     document.body.style.cursor = "progress";
     const layer = L;
-    import("./street.js").then((m) => m.openStreet(app, { layer, sc, x, y, phone, onState(t) {
+    import("./street.js").then((m) => m.openStreet(app, { layer, sc, x, y, phone, pitch0: app.atlas25d?.pitch() ?? undefined, onState(t) {
       stats.a1 = t === -1 ? "" : t;
       if (t !== -1) return;
       street = null; M.pause(false, "twofive-street"); release(); app.requestDraw?.(); // (the renderer carried the street scene's state: a fresh one next time)
@@ -349,5 +351,6 @@ export function start(app) {
     if (typeof fn === "function") cam0[k] = function (sx, sy, f) { try { overzoom(sx, sy, f); } catch (e) { console.warn(e); } return fn.call(this, sx, sy, f); };
   }
 
-  app.twofive = { owns, stats, get shown() { return shown; }, get layer() { return L; }, release, get street() { return street; }, closeStreet: (anim) => street?.close(anim), overzoom };
+  const hold = (who, on) => { if (on) holds.add(who); else { holds.delete(who); scheduleFree(); } };
+  app.twofive = { owns, stats, hold, get shown() { return shown; }, get layer() { return L; }, release, get street() { return street; }, closeStreet: (anim) => street?.close(anim), overzoom };
 }

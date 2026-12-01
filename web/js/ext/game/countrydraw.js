@@ -41,7 +41,7 @@ export function createLifeDraw(o) {
     for (const it of plan.items) {
       if (!free(it.x, -it.y)) continue;
       if (!geoOf(it.model)) { const p = packOf(it.model); if (p) need.add(p); continue; }
-      const c = it.cat === "road" ? "road" : `${Math.floor(it.x / CELL)},${Math.floor(it.y / CELL)}`, gk = `${it.model}|${c}`; // (a model's instances per cell: their level follows the camera cell by cell)
+      const c = it.cat === "road" || phone ? "road" : `${Math.floor(it.x / CELL)},${Math.floor(it.y / CELL)}`, gk = `${it.model}|${c}`; // (a model's instances per cell: their level follows the camera cell by cell; a phone keeps the lite level, one group a model)
       if (!groups.has(gk)) groups.set(gk, []);
       groups.get(gk).push(it);
       if (it.house != null) skipHouse.add(it.house);

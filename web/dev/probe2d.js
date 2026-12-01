@@ -337,3 +337,100 @@ export async function sizeLaw({ x, y, zooms }) {
   }
   return out;
 }
+
+/**
+ * Through a gesture (how "wheel": `steps` notches 250 ms apart; "pinch": a two-finger pinch), per frame and per layer:
+ *   anchorDrift  css px between where a figure stands (its ground anchor through the live camera) and where the map under
+ *                it shows that ground point (the cached map's blit this frame: cam at the blit vs cam at the figure)
+ *   setChurn     per layer, the share of its figures that appeared or went since the last frame (a figure: its kind, within
+ *                4 css px of where it stood on the ground), at each notch and while it settles, leaving out what the
+ *                view's edge took or brought: zooming in about a point should only add
+ * → {frames, drift: {max, p99}, churn: {layer: {in, out, n, ev, peak}}} (in, out: shares of the figures a 60 Hz frame; n: figures a
+ *   frame; ev: figures that came or went in all; peak: the most of one drawn frame, frames of 20 figures or more)
+ */
+export async function gestureChurn({ x, y, s, how = "wheel", steps = 4, ms = 2500 }) {
+  const cam = A.cam, cv = document.getElementById("map");
+  cam.stop?.(); cam.scale = s; cam.x = x; cam.y = y; A.requestDraw();
+  await sleep(4000);
+  const layerOf = () => new Error().stack.split("\n").slice(2).map((l) => (l.match(/ext\/([a-z0-9]+\/[a-z0-9-]+)\.js:(\d+)/) || []).slice(1, 3).join(":")).find((f) => f && !/^(twofive|street\/atlas|people\/index:39\d|regions\/sprites|wildlife\/sprites)/.test(f)) || "?";
+  const frames = [];
+  let cur = null, blitCam = null;
+  const Pr = CanvasRenderingContext2D.prototype, di = Pr.drawImage;
+  // (the cached map's blit this frame: drawn 1:1 (2 args) at rest and while panning, scaled (4 args) through a zoom; a frame
+  // without one has no pairing: the last frame's camera made a pinch read 95 px of drift that was not on screen)
+  Pr.drawImage = function (img, ...a) { if (this.canvas === cv && (a.length === 2 || a.length === 4) && img.width > cv.width / 2) blitCam = [cam.x, cam.y, cam.scale]; return di.call(this, img, ...a); };
+  H.setProbe((sheet, ctx, id, v, dx, dy, px, py) => {
+    if (ctx.canvas !== cv) return;
+    const T = ctx.getTransform(), d = cv.width / cam.w, sx = (T.a * px + T.c * py + T.e) / d, sy = (T.b * px + T.d * py + T.f) / d, [wx, wy] = cam.toWorld(sx, sy);
+    let drift = NaN;
+    if (blitCam) { const [bx, by, bs] = blitCam, mx = cam.w / 2 + (wx - bx) * bs, my = cam.h / 2 + (wy - by) * bs; drift = Math.hypot(mx - sx, my - sy); }
+    (cur ||= { s: cam.scale, v: cam.view(), t: performance.now(), f: [] }).f.push({ k: `${sheet}:${id}`, l: layerOf(), wx, wy, drift });
+  });
+  let go = true;
+  const tick = () => { if (cur) frames.push(cur); cur = null; blitCam = null; if (go) requestAnimationFrame(tick); };
+  requestAnimationFrame(tick);
+  await sleep(400);
+  const r = cv.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+  if (how === "rest") { /* (the same frames with no gesture: what the layers churn by their own motion) */ }
+  else if (how === "wheel") for (let k = 0; k < steps; k++) { cv.dispatchEvent(new WheelEvent("wheel", { deltaY: -60, clientX: cx, clientY: cy, bubbles: true, cancelable: true })); await sleep(250); }
+  else {
+    const ev = (type, id, dx) => cv.dispatchEvent(new PointerEvent(type, { pointerId: id, pointerType: "touch", isPrimary: id === 1, clientX: cx + dx, clientY: cy, bubbles: true, cancelable: true }));
+    ev("pointerdown", 1, -40); ev("pointerdown", 2, 40);
+    for (let k = 1; k <= 12; k++) { ev("pointermove", 1, -40 - 5 * k); ev("pointermove", 2, 40 + 5 * k); await sleep(35); }
+    ev("pointerup", 1, -100); ev("pointerup", 2, 100);
+  }
+  await sleep(ms);
+  go = false; H.setProbe(null); Pr.drawImage = di;
+  const ds = frames.flatMap((f) => f.f.map((q) => q.drift)).filter((d) => d === d).sort((a, b) => a - b), churn = {};
+  // (one figure is the same kind of one layer within TOL css px of where it stood the frame before, on the ground, plus
+  // what the fastest mover covers in that time (VMAX hex radii a second: ext/street's expressway traffic): a walker that
+  // moved is not churn, one that went is; a figure the zoom took off the screen, or brought onto it, is not)
+  const TOL = 4, VMAX = 1, inView = (v, q, m) => q.wx > v.x0 + m && q.wx < v.x1 - m && q.wy > v.y0 + m && q.wy < v.y1 - m;
+  for (let i = 1; i < frames.length; i++) {
+    const F0 = frames[i - 1], F1 = frames[i], tol = TOL / Math.min(F0.s, F1.s) + VMAX * A.w.grid.R * (F1.t - F0.t) / 1000, grid = new Map(), cell = (x, y) => `${Math.floor(x / tol)},${Math.floor(y / tol)}`;
+    for (const q of F0.f) { const c = cell(q.wx, q.wy); (grid.get(c) || grid.set(c, []).get(c)).push(q); }
+    const used = new Set(), nb = {}, ev = {};
+    const o = (l) => (churn[l] ||= { in: 0, out: 0, n: 0, peak: 0 });
+    for (const q of F1.f) {
+      nb[q.l] = (nb[q.l] || 0) + 1;
+      let hit = null;
+      for (let dx = -1; dx <= 1 && !hit; dx++) for (let dy = -1; dy <= 1 && !hit; dy++) for (const p of grid.get(`${Math.floor(q.wx / tol) + dx},${Math.floor(q.wy / tol) + dy}`) || []) if (!used.has(p) && p.k === q.k && p.l === q.l && Math.hypot(p.wx - q.wx, p.wy - q.wy) <= tol) { hit = p; break; }
+      if (hit) used.add(hit);
+      else if (inView(F0.v, q, 8 / F0.s)) { const c = o(q.l); c.in++; ev[q.l] = (ev[q.l] || 0) + 1; (c.kinds ||= {})[q.k] = (c.kinds[q.k] || 0) + 1; }
+    }
+    for (const p of F0.f) if (!used.has(p) && inView(F1.v, p, 8 / F1.s)) { const c = o(p.l); c.out++; ev[p.l] = (ev[p.l] || 0) + 1; (c.kinds ||= {})[p.k] = (c.kinds[p.k] || 0) + 1; }
+    for (const [l, n] of Object.entries(nb)) { const c = o(l); c.n += n; if (n >= 20) c.peak = Math.max(c.peak, (ev[l] || 0) / n); }
+  }
+  // (shares per 60 Hz frame: what came or went in all ÷ the figures drawn ÷ the 1/60 s frames the run took, so a slow
+  // machine's longer frames, each a bigger step of the zoom, read the same as a fast one's)
+  const T60 = Math.max(1, ((frames.at(-1)?.t ?? 0) - (frames[0]?.t ?? 0)) / (1000 / 60)), NF = Math.max(1, frames.length - 1);
+  for (const o of Object.values(churn)) { o.ev = o.in + o.out; const nm = Math.max(1, o.n / NF); o.in = +(o.in / nm / T60).toFixed(3); o.out = +(o.out / nm / T60).toFixed(3); o.peak = +o.peak.toFixed(3); o.n = Math.round(nm); o.kinds = Object.entries(o.kinds || {}).sort((p, q) => q[1] - p[1]).slice(0, 6); }
+  return { frames: frames.length, drift: { max: +(ds.at(-1) || 0).toFixed(2), p99: +(ds[Math.floor(ds.length * 0.99)] || 0).toFixed(2) }, churn };
+}
+
+/**
+ * The share of the view a static layer's strokes cover (default the canals and streams, ext/sacred "sacred-waterways"):
+ * the map re-renders once at (x, y, s) while every stroke that layer draws is drawn again, opaque, on a blank canvas of
+ * the cache's size. → {cover (0..1 of the cache's pixels), strokes}
+ */
+export async function strokeCover({ x, y, s, layer = "sacred-waterways", ms = 6000 }) {
+  const cam = A.cam, D = (globalThis.__mapDebug ??= { layer: null, rec: null });
+  cam.stop?.(); cam.scale = s; cam.x = x; cam.y = y; A.requestDraw();
+  await sleep(ms);
+  let off = null, n = 0;
+  const Pr = CanvasRenderingContext2D.prototype, st = Pr.stroke;
+  Pr.stroke = function (...a) {
+    if (D.layer === layer && this.canvas.width > 200) {
+      if (!off || off.canvas.width !== this.canvas.width || off.canvas.height !== this.canvas.height) { const c = document.createElement("canvas"); c.width = this.canvas.width; c.height = this.canvas.height; off = c.getContext("2d"); }
+      off.setTransform(this.getTransform()); off.lineWidth = this.lineWidth; off.lineCap = this.lineCap; off.lineJoin = this.lineJoin; off.strokeStyle = "#000";
+      st.apply(off, a); n++;
+    }
+    return st.apply(this, a);
+  };
+  A.invalidate(); await sleep(ms); Pr.stroke = st;
+  if (!off) return { cover: 0, strokes: 0 };
+  const d = off.getImageData(0, 0, off.canvas.width, off.canvas.height).data;
+  let k = 0;
+  for (let i = 3; i < d.length; i += 4) if (d[i] > 64) k++;
+  return { cover: +(k / (d.length / 4)).toFixed(4), strokes: n };
+}

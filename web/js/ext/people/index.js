@@ -288,14 +288,17 @@ export function install(app) {
 
   // --- sprites --------------------------------------------------------------------------------------------------------------
   let s = 1, Rpx = 1, px = 1, ps = 1; // scale, hex radius in css px, one css px in map units, person size (map units)
-  // one person per screen bin (about a person's size): a city's crowd spreads into a carpet, never a blob of confetti
+  // one person per bin (about a person's size): a city's crowd spreads into a carpet, never a blob of confetti. The bins
+  // are fixed on the ground, a power of two map units wide, so a pan or a zoom keeps who stands where: a grid on the
+  // screen re-picked 1% of the crowd every frame of a zoom (loop 2D "sliding"); halving a bin only adds the people the
+  // finer one makes room for
   let bins = new Uint8Array(1), bw = 1, bh = 1, B = 8, ox = 0, oy = 0;
   // (the map's shared declutter, app/declutter.js: people step aside from icons and labels of higher priority)
   let F = null;
   const clear = (x, y) => !F?.claim || F.claim(x - ps * 0.5, y - ps * 0.2, x + ps * 0.5, y + ps * 1.2, F.PRIORITY.crowd); // (claimed: vehicles pass under people)
   function free(x, y) {
     if (!clear(x, y)) return false;
-    const i = Math.floor((x - ox) * s / B), j = Math.floor((y - oy) * s / B);
+    const i = Math.floor((x - ox) / B), j = Math.floor((y - oy) / B);
     if (i < 0 || j < 0 || i >= bw || j >= bh) return true;
     const k = j * bw + i;
     if (bins[k]) return false;
@@ -368,8 +371,8 @@ export function install(app) {
     lodU = smooth(PERSON_RPX, PERSON_RPX + 2, Rpx);
     sprU = spr ? smooth(SPRITE_RPX, SPRITE_RPX + 3, Rpx) * Math.min(1, (tm - atlasT0) / 0.8) : 0;
     const v = cam.view(), pad = R;
-    B = Math.max(12, ps * s * 3); ox = v.x0; oy = v.y0;
-    bw = Math.ceil(f.cssW / B) + 1; bh = Math.ceil(f.cssH / B) + 1;
+    B = 2 ** Math.round(Math.log2(Math.max(12, ps * s * 3) / s)); ox = Math.floor((v.x0 - pad) / B) * B; oy = Math.floor((v.y0 - pad) / B) * B;
+    bw = Math.ceil((v.x1 + pad - ox) / B) + 1; bh = Math.ceil((v.y1 + pad - oy) / B) + 1;
     if (bins.length < bw * bh) bins = new Uint8Array(bw * bh); else bins.fill(0, 0, bw * bh);
     const inV = (x, y) => x > v.x0 - pad && x < v.x1 + pad && y > v.y0 - pad && y < v.y1 + pad;
     const lp = 1; // (never thinned: the frame rate halves instead)

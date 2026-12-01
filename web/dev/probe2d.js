@@ -14,6 +14,8 @@
 //             city tile (render/art/city.js cityArtAt, at zooms where city tiles are drawn, Rpx ≥ 26) a buffalo or a field hand;
 //             catalog figures only (sheet kit: the sticker sheets' people are looks, not archetypes), life at places exempt
 //   crowd     the most catalog figures (sheet kit) in one 32 css px cell of one frame (a herd drawn as a blob)
+//   boatsOnLand vessels neither over the sea or a water cell nor on a drawn river (its line, half its widest measured
+//             water + 3 css px)
 //   blurred   baked figures (the 2.5D layer's sprites) drawn more than 1.9 css px per cell px (a blurred block)
 const A = globalThis.__app;
 const imp = (p) => import(new URL(`js/${p}`, document.baseURI));
@@ -110,7 +112,11 @@ export async function check({ x, y, s, ms = 1200, glyphs = true, trace = false }
   const infra = await A.loadData("infrastructure"), road = IMP.roadGround(w, infra?.bridges); // (a vehicle on a real bridge is not at sea)
   const nearF = (px, py) => { for (let k = 0; k <= 8; k++) { const r = k ? 3 / cam.scale : 0, a = k * 0.785; if (land(px + r * Math.cos(a), py + r * Math.sin(a))) return true; } return false; };
   const sea = Rl.overSea(landBased, (px, py) => nearF(px, py) || road(px, py)); // (3 css px: a figure's ground point is its own)
-  const boats = Rl.overSea(F.filter((f) => f.a?.domain === "vessel"), (px, py) => !land(px, py));
+  // vessels on land: not over the sea, a lake's or the delta's water cells, nor within a drawn river's half width + 3 css px
+  // of its line (world rivers, their measured widths: water2d; a sampan on the Hậu is on water)
+  const onLand = Rl.overSea(F.filter((f) => f.a?.domain === "vessel"), (px, py) => !land(px, py) || !!w.water?.[w.grid.cellAt(px, py)]);
+  const rv = (w.raw?.rivers || []).map((r, i) => ({ xy: r.pts, hw: Math.max(1.5 / cam.scale, Math.max(0, ...(w.riverWidths?.[i] || [0])) / 400) }));
+  const boats = onLand.length ? Rl.offRoad(onLand, rv, 3 / cam.scale) : [];
   let stamps = [];
   if (glyphs) { // the terrain stamps of one re-render (dev/sweep.js), at their ground point
     const SW = await import(new URL("dev/sweep.js", document.baseURI));
@@ -149,7 +155,7 @@ export async function check({ x, y, s, ms = 1200, glyphs = true, trace = false }
   const cv = cvs.length ? cvs.reduce((a, b) => a + b, 0) / cvs.length : null;
   const brief = (l) => l.slice(0, 8).map((f) => ({ id: f.a?.id ?? f.l ?? f.id, ...(f.src ? { src: f.src } : {}), x: +f.x.toFixed(1), y: +f.y.toFixed(1), ...(f.d != null ? { d: +(f.d * cam.scale).toFixed(1) } : {}) }));
   return { Rpx: +Rpx.toFixed(1), figures: F.length, vehicles: veh.length, offRoad: offRoad.length, offRoadAt: brief(offRoad),
-    blurred, crowd, habitat: habitat.length, habitatAt: brief(habitat), overSea: sea.length, overSeaAt: brief(sea), boatsOnLand: boats.length, stamps: stamps.length, stampsOverSea: seaStamps.length,
+    blurred, crowd, habitat: habitat.length, habitatAt: brief(habitat), overSea: sea.length, overSeaAt: brief(sea), boatsOnLand: boats.length, boatsOnLandAt: brief(boats), stamps: stamps.length, stampsOverSea: seaStamps.length,
     stampsOverSeaAt: brief(seaStamps), mix, kinds: Object.keys(mix).length, kl: +fit.kl.toFixed(3), unexpected: fit.unexpected, headwayCv: cv && +cv.toFixed(2), ...(trace ? { bySrc: [...offRoad, ...sea, ...habitat].reduce((o, f) => ((o[`${f.src} ${f.d != null ? 'off' : habitat.includes(f) ? 'habitat' : 'sea'}`] = (o[`${f.src} ${f.d != null ? 'off' : habitat.includes(f) ? 'habitat' : 'sea'}`] || 0) + 1), o), {}) } : {}) };
 }
 

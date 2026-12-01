@@ -2,12 +2,12 @@
 arguments), run with HEAD's perf_heap.py against HEAD's web/ and against MAIN's web/ at the same time, on the same
 runner, so the runner's noise hits both alike.
 
-    uv run --no-project --with playwright==1.65.2 python tools/ci_memory.py HEAD_DIR MAIN_DIR [--runs N]
+    uv run --no-project --with playwright==1.65.2 python tools/ci_memory.py HEAD_DIR MAIN_DIR [--runs N] [--shard i/n]
 
 HEAD fails when its own perf_heap.py run fails (the absolute budgets that script holds: memory B <= 300 MB and GPU <= 100
 MB once the B gate is on main, the sampled 250 MB before that), or when its churn (c), where the script prints one, is
 over main's by more than CHURN_NOISE. A fixed `--churn N` ratchet in a check is replaced by that comparison with main.
---runs overrides each check's --runs (medians). Prints a table, also to $GITHUB_STEP_SUMMARY.
+--runs overrides each check's --runs (medians). --shard i/n runs the checks whose index % n == i (CI's parallel jobs). Prints a table, also to $GITHUB_STEP_SUMMARY.
 """
 import os
 import re
@@ -39,7 +39,11 @@ def main(argv):
     runs = argv[argv.index("--runs") + 1] if "--runs" in argv else None
     sys.path.insert(0, str(head / "tools"))
     from regress.runner import checks
-    todo = [c for c in checks() if c.get("cmd")]
+    i, n = map(int, (argv[argv.index("--shard") + 1] if "--shard" in argv else "0/1").split("/"))
+    todo = [c for k, c in enumerate(x for x in checks() if x.get("cmd")) if k % n == i]
+    if not todo:
+        print(f"no memory check in shard {i}/{n}")
+        return 0
     srv = [subprocess.Popen([sys.executable, "-m", "pipeline", "serve", str(port)], cwd=t, stdout=subprocess.DEVNULL)
            for port, t in ((8790, head), (8791, main_))]
     for port in (8790, 8791):
@@ -83,7 +87,7 @@ def main(argv):
     if os.environ.get("GITHUB_STEP_SUMMARY"):
         with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as f:
             f.write("### Memory gate (head vs main, same runner)\n\n" + table + "\n")
-    return 1 if fail or not todo else 0
+    return 1 if fail else 0
 
 
 if __name__ == "__main__":

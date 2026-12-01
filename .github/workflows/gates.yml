@@ -4,9 +4,11 @@ name: Gates
 # protection requires the single job "gates" at the end, which fails unless every gate passed: shards can be added or
 # moved without touching the repository settings. A PR lands by auto-merge once "gates" is green and the branch is up
 # to date with main. Deploy stays in pages.yml (push to main).
-# Data: the large web binaries (tools/store.py pull --web) and the tile archives the site reads from web/dev/ on
-# localhost (pull --dev: h3, game scenes, country, streets; ~700 MB from the public tiles CDN, hash-checked, cached by
-# their hashes). Nothing here reads data/raw or data/interim: the tests that need them skip. No secrets are used.
+# Data: the large web binaries (tools/store.py pull --web). The browser jobs read the tile archives through the test
+# server, which relays them from the tiles CDN when web/dev/ has no copy; the jobs that read the archive files
+# themselves (unit/node tests with data, validate_world) and main's tree in the memory job fetch them (pull --dev,
+# ~700 MB, hash-checked, cached by their hashes). Nothing reads data/raw or data/interim: the tests that need them
+# skip. No secrets are used.
 on:
   pull_request:
     branches: [main]
@@ -121,7 +123,7 @@ jobs:
           key: devtiles-${{ steps.dev.outputs.key }}
       - run: python3 tools/store.py pull --dev
       - name: Unit tests with the archives (validate_world has its own job)
-        run: SKIP_VALIDATE_WORLD=1 uv run python -m unittest discover -s tests
+        run: SKIP_VALIDATE_WORLD=1 uv run --group h3 python -m unittest discover -s tests
       - name: Every node test (*.test.mjs)
         run: |
           python3 -c "from pipeline.build.pack import ensure; ensure()"
@@ -173,18 +175,8 @@ jobs:
           for f in tools/regress/checks/*.py; do n=$(basename "$f" | cut -c1-3)
             echo '010,020,030,040,050,060,070,080,090,100,110,120,130,140,150,160,170,180,190,200,210,220' | tr , '\n' | grep -qx "$n" || { echo "::error::$f is in no regress shard (gates.yml)"; exit 1; }; done
       - run: python3 tools/store.py pull --web
-      - id: dev
-        run: echo "key=$(python3 tools/store.py dev-key)" >> "$GITHUB_OUTPUT"
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            web/dev/h3
-            web/dev/game
-            web/dev/country
-            web/dev/streets
-          key: devtiles-${{ steps.dev.outputs.key }}
-      - run: python3 tools/store.py pull --dev
       - run: uv run --with $PW playwright install --with-deps chromium
+      # no web/dev archives here: the test server relays the tile archives from the tiles CDN (pipeline/__main__.py)
       - name: Regress (the memory checks run in the memory job)
         env:
           REGRESS_FILES: ${{ matrix.files }}
@@ -192,9 +184,13 @@ jobs:
         run: uv run --with $PW python tools/regress.py
 
   memory:
-    name: memory (head vs main)
+    name: memory ${{ matrix.shard }} (head vs main)
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ["0/2", "1/2"] # the regress memory checks (one per path), split by index; one journey each ~10 min here
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -227,7 +223,7 @@ jobs:
           for t in . .main; do (cd $t && python3 -c "from pipeline.build.pack import ensure; ensure()"); done
       - run: uv run --no-project --with $PW playwright install --with-deps chromium
       - name: perf_heap, head and main side by side
-        run: uv run --no-project --with $PW python tools/ci_memory.py . .main --runs 3
+        run: uv run --no-project --with $PW python tools/ci_memory.py . .main --runs 1 --shard ${{ matrix.shard }}
 
   gates:
     name: gates

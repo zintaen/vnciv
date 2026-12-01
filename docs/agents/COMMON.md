@@ -31,8 +31,8 @@ payload budgets, full `validate_world`, the regress suite in shards by checks fi
 included), and the memory gate measured on the PR head and on main side by side (`tools/ci_memory.py`). Main is
 protected: a PR merges itself once the job `gates` is green and the branch is up to date with main. Nothing here
 depends on one machine's lock.
-1. `git fetch && git merge origin/main`, then `uv run python tools/store.py pull --web` (and `pull --dev` if the
-   archives changed), then `uv run python tools/regen.py --check`.
+1. `git fetch && git merge origin/main`, then `uv run python tools/store.py pull --web` (and `pull --dev` if you keep
+   local archives), then `uv run python tools/regen.py --check`.
 2. Local quick checks only: `uv run python -m unittest discover -s tests`, `python3 tools/i18n/gen.py` (untranslated
    0), and the regress groups you touched (`uv run --with playwright python tools/regress.py <group>`). The full
    regress, perf_heap and full validate_world are CI's job; run them locally only to debug a red CI gate.
@@ -45,15 +45,20 @@ depends on one machine's lock.
 
 ## New machine
 1. `git clone https://github.com/zintaen/vnciv && cd vnciv && git config merge.ours.driver true`
-2. `uv sync` (Python deps), Node 22, `uv run --with playwright playwright install chromium`.
-3. `python3 tools/store.py pull --web` (lazy web binaries) and `python3 tools/store.py pull --dev` (the tile
-   archives in web/dev/{h3,game,country,streets}, ~700 MB from the public tiles CDN, hash-checked). That is all the
-   gates read: unit tests, regress, perf_heap and validate_world need no data/raw or data/interim.
-4. Only to rebuild data (pipeline builders, game_city/game_country archives): put the R2 keys in
-   `~/.config/vnciv/r2.env` (the owner's) and run `uv run python tools/store.py pull` (data/raw, data/interim and the
-   Blender sources from the private store).
-5. Check: `uv run python -m unittest discover -s tests` ends OK, and `REGRESS_FILES=010 uv run --with playwright python
-   tools/regress.py` passes (one checks file; `REGRESS_FILES` takes file-name prefixes, comma-separated).
+2. `uv sync --all-groups` (Python deps; the h3 group has the pmtiles reader the archive tests use), Node 22,
+   `uv run --with playwright playwright install chromium`.
+3. `python3 tools/store.py pull --web` (the lazy web binaries, ~11 MB). That is enough for the app and the regress
+   suite: `python -m pipeline serve` and the regress server relay a tile archive missing from web/dev/ from the tiles
+   CDN, by range, as the live site reads it.
+4. Optional, for offline work and for the tests that read the archive files themselves (validate_world, the
+   game_city/country/streets archive tests, which skip without them): `python3 tools/store.py pull --dev` puts the
+   archives in web/dev/{h3,game,country,streets} (~700 MB from the tiles CDN, hash-checked). A local copy is always
+   preferred.
+5. Only to rebuild data (pipeline builders, the game archives): put the R2 keys in `~/.config/vnciv/r2.env` (the
+   owner's) and run `uv run python tools/store.py pull` (data/raw, data/interim and the Blender sources from the
+   private store). No gate needs them.
+6. Check: `uv run python -m unittest discover -s tests` ends OK, and `REGRESS_FILES=010 uv run --with playwright
+   python tools/regress.py` passes (one checks file; `REGRESS_FILES` takes file-name prefixes, comma-separated).
 
 ## Heavy runs
 On one machine, regress, perf_heap, full validate_world, sweeps, Blender and big builds run one at a time across its

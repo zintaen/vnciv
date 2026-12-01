@@ -78,6 +78,7 @@ function layerOpts(ctx, vp, w, opts, extra) {
         const k = [b[0] / s + vp.x0, b[1] / s + vp.y0, b[2] / s + vp.x0, b[3] / s + vp.y0];
         banners.push(k);
         dc.claim(k[0], k[1], k[2], k[3], PRIORITY.label, "banner");
+        opts.labelBoxes?.push(k); // (and every frame's motion declutter: planes and ships no longer pass over a city's plate)
       }
     } catch (err) { console.warn("banner boxes", err); }
   }

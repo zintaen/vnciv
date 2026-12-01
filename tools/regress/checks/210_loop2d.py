@@ -28,4 +28,9 @@ CHECKS = [
                 ("js", "import('./dev/probe2d.js').then(async (m) => { const R = []; for (const s of [10, 12]) R.push(await m.check({ x: 4131, y: 1511, s, ms: 900, glyphs: false })); window.__OQ = R; })"),
                 ("until", "!!window.__OQ", 120000)],
          expect="__OQ.every((r) => r.vehicles > 50 && r.offRoad === 0) || (console.log(JSON.stringify(__OQ.map((r) => [r.vehicles, r.offRoad, r.offRoadAt.slice(0, 3)]))), false)"),
+    # planes and ships pass under the city plates too (render/map.js seeds every frame's motion declutter with the plates'
+    # boxes; loop 2D round 3: traffic icons over the plates at the national and country zooms, 13 in a sweep)
+    sweep("no traffic icon over a city plate at the national and country zooms",
+          [dict(x=5921.4, y=4500, s=0.0907), dict(x=4056.6, y=5583.8, s=0.3), dict(x=7786.3, y=5583.8, s=0.3)],
+          "F.every((f) => !f.error && f.overlaps.markers.length === 0)"),
 ]

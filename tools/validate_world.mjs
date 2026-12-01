@@ -25,7 +25,7 @@ import { rng } from "../web/js/core/util.js";
 import { buildings as geomBuildings, roadIndex } from "../web/js/ext/game/geom.js";
 import { furniture, frontProps, stalls, hk, FRONT_R, frontDiscs, frontOrder, bodyDiscs, TRUNK_R, POST_R } from "../web/js/ext/game/world/place.js";
 import { fitScene } from "../web/js/ext/game/world/streets.js";
-import { simChecks, spawnChecks, feetChecker, SIZE } from "./validate_sim.mjs";
+import { simChecks, spawnChecks, feetChecker, SIZE, parkedPlan, graphOf } from "./validate_sim.mjs";
 import { heightAt as terrainAt } from "../web/js/ext/game/logic.js";
 import { noBuildingOverlap, pointChecks, check as checkRules, thingProbe, noOverlap } from "../web/js/core/rules.js";
 
@@ -152,13 +152,9 @@ async function scene(C0, core) {
   // bodies) never reach into each other (world/place.js occupancy is what the placement asks; this counts independently)
   const bodies = [...f.trees.map(([x, y], i) => [x, y, TRUNK_R, `t${i}`, "trunk"]), ...f.poles.map(([x, y], i) => [x, y, POST_R, `p${i}`, "pole"]), ...f.lamps.map(([x, y], i) => [x, y, POST_R, `l${i}`, "lamp"]),
     ...(args.includes("--legacy") ? [] : fronts.flatMap((a, k) => a.flatMap((t) => frontDiscs(t).map((d) => [...d, `f${k}`, t[0]])))), ...(args.includes("--legacy") ? [] : stalls(C, sp)).map(([x, y], i) => [x, y, 0.9, `s${i}`, "stall"])];
-  if (!args.includes("--no-sim")) {
-    const sim = await spawnChecks(C, core, rows, sp, kit, fk.add);
-    for (const p of sim.parked) for (const d of bodyDiscs(p.x, p.y, p.h, ...(SIZE(p.kind) || [0.7, 2]))) bodies.push([...d, p.id, `parked ${p.kind}`]);
-    delete sim.parked;
-    Object.assign(out, sim, simChecks(C, core, rows, sp, args)); out.feet = fk.result();
-  }
+  if (!args.includes("--legacy")) for (const p of parkedPlan(graphOf(C, core), sp)) for (const d of bodyDiscs(p.x, p.y, p.h, ...(SIZE(p.kind) || [0.7, 2]))) bodies.push([...d, p.id, `parked ${p.kind}`]);
   out.occupied = noOverlap(bodies);
+  if (!args.includes("--no-sim")) { Object.assign(out, await spawnChecks(C, core, rows, sp, kit, fk.add), simChecks(C, core, rows, sp, args)); out.feet = fk.result(); }
   return out;
 }
 

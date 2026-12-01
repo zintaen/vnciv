@@ -144,7 +144,9 @@ export function planParked(g, seed = 1, { every = 45, cap = 400, near = null, ra
         if (space) { // the body's inner side 0.3 m behind the drawn kerb (the graph's lanes and the drawn width may differ)
           const [W, L] = size?.(kind) || [KINDS[kind].bike ? 0.7 : 1.9, KINDS[kind].bike ? 2 : 4.6];
           pointAt(e, s, dir, off0, tmp);
-          pointAt(e, s, dir, off0 - space.clear(tmp[0], tmp[1]) + W / 2 + 0.3, tmp);
+          const c0 = space.clear(tmp[0], tmp[1], 12);
+          if (!(c0 > -12 && c0 < 12)) continue; // (no drawn carriageway there: the graph's road is not drawn)
+          pointAt(e, s, dir, off0 - c0 + W / 2 + 0.3, tmp);
           if (space.clear(tmp[0], tmp[1]) < W / 2 + 0.2) continue; // (another carriageway close by)
           discs = bodyAt(tmp[0], tmp[1], tmp[2], W, L);
           if (discs.some(([x, y, rr]) => space.hit(x, y, rr) || space.wet(x, y)) || occ?.hits(discs, (k) => k !== "parked") || taken.some((d) => discs.some((q) => Math.hypot(d[0] - q[0], d[1] - q[1]) < d[2] + q[2]))) continue;

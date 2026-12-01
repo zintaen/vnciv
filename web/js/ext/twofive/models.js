@@ -86,6 +86,7 @@ for (const [k, c] of Object.entries(BLOOM)) MODELS.n[k].paints = [c, "#5b3a24"];
 /** → {asset, unit, paints?} | null. A variant list (moto_tet) picks by v. */
 export function modelFor(sheet, kind, v = 0) {
   if (sheet === "kit") return { asset: kind, unit: "m" }; // (an entity-catalog archetype's model, placed by core/life: ext/people life2d.js)
+  if (sheet === "kith") return { asset: kind, unit: "h", still: true }; // (a catalog structure at its true size: unit, its height on the map; life2d.js street())
   if (sheet === "kitv") return { asset: kind, unit: "moto" }; // (a catalog road vehicle's model, sized like the vehicle sheets: street/atlas.js drawArchetype)
   const m = MODELS[sheet]?.[kind];
   if (!m) return null;

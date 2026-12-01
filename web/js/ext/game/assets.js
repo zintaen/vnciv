@@ -360,6 +360,27 @@ export function getAsset(name, fallback = null, matOpts) {
   return fallback ? { geometry: fallback(), material: kitMaterial(matOpts), kit: false } : null;
 }
 
+/** Map units from the camera to a tile → its kit models' level (the street tiles' and the country layer's life). */
+export const KIT_LV = [[0.75, 0], [2.5, 1], [Infinity, 2]];
+/** The kit instances e.kit (userData.model: their asset) at the level distance d (map units) asks (KIT_LV: the far
+ *  tiles' trees and houses are LOD1–2, about a third of the triangles; only the nearest casts shadows); a level not
+ *  fetched yet starts loading (the next call tries again). e.lv: the level they are at (-1 at first). */
+export function relevel(e, phone, d) {
+  const lv = KIT_LV.find(([r]) => d < r)[1];
+  if (e.lv === lv || !e.kit) return;
+  for (const im of e.kit) {
+    const name = im.userData.model, l = Math.max(0, ...(lodFull(name)?.lods.map((x) => x.level).filter((x) => x <= lv) || [])), want = l ? `${name}@${l}` : name; // (the coarsest level it has up to lv)
+    if (l && !needLevel(name, l)) return; // (not in yet)
+    const a = getAsset(want);
+    if (!a || a.geometry.index === im.geometry.index) continue;
+    for (const k of ["paintA", "paintB"]) if (im.geometry.attributes[k]) a.geometry.setAttribute(k, im.geometry.attributes[k]);
+    a.geometry.userData = { ...a.geometry.userData, own: true };
+    im.geometry = a.geometry; // (no dispose: the paints' buffers live on the GPU only; the bounds stay LOD0's)
+  }
+  for (const im of e.kit) im.castShadow = !phone && lv === 0;
+  e.lv = lv;
+}
+
 /** The kit.json entry of a loaded asset (size, min, landmark, night…), else null. */
 export const assetInfo = (name) => (ready.has(name) ? kitNow?.assets?.[name.split("@")[0]] || {} : null);
 

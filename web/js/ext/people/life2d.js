@@ -3,7 +3,8 @@
 import { freshDoc, weatherAt as wxAt, freshWeather } from "../../core/clock.js";
 import { dayOf, moodOf, regionOf, vehRegionAt, planPlace, sceneAt, strollAt, memberSeed, memberKind, propsOf, ACT, ACTS } from "../../core/life.js";
 import { loadCatalog, loadDomain, archetype, visualOf } from "../../core/entities.js";
-import { noStacked } from "../../core/rules.js";
+import { noStacked, habitatOk } from "../../core/rules.js";
+import { cityArtAt } from "../../render/art/city.js";
 import { mapToLonLat } from "../daynight/sun.js";
 import { hash, workFrame } from "./plan.js";
 import { LOOK_IDS, lookFor } from "../street/mix.js";
@@ -150,7 +151,10 @@ export function createLife2D(H) {
       if (!t) { plans.set(key, []); return; }
       const s9 = CC.K.side(9), x0 = tx * s9, y0 = ty * s9, M = CC.K.M_PER_UNIT, ms = bucket * 6e5, items = [];
       const P = CC.CL.planTile(t, CC.env, { ms, near: [x0 + s9 / 2, y0 + s9 / 2], radius: s9 * M });
-      for (const it of P.items) if (C_DRAW.test(it.id)) items.push([it.model, x0 + it.x / M, y0 + it.y / M, Math.sin(it.yaw), Math.cos(it.yaw), it.s?.[0] ?? 1, it.id.split(".")[0]]);
+      for (const it of P.items) {
+        const mx = x0 + it.x / M, my = y0 + it.y / M; // (on a hex the map draws as a city: only kinds that live in a city, core/rules.js habitatOk)
+        if (C_DRAW.test(it.id) && !(cityArtAt(w, mx, my) && habitatOk({ id: it.id, cover: "city" }))) items.push([it.model, mx, my, Math.sin(it.yaw), Math.cos(it.yaw), it.s?.[0] ?? 1, it.id.split(".")[0]]);
+      }
       const cell = s9 / t.G, waterAt = (mx, my) => { const i = Math.floor((mx - x0) / cell), j = Math.floor((my - y0) / cell); return i >= 0 && j >= 0 && i < t.G && j < t.G && (t.cls[j * t.G + i] === 0 || t.cls[j * t.G + i] === 1); };
       for (const b of CC.CL.planSea(CC.env, x0 + s9 / 2, y0 + s9 / 2, ms, { waterAt, range: s9 / 2 })) if (waterAt(b.mx, b.my)) items.push([b.model, b.mx, b.my, Math.sin(b.yaw), Math.cos(b.yaw), 1, "vessel"]);
       // one thing a spot (2 m): the later of two in one group goes

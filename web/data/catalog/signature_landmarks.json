@@ -2,6 +2,10 @@
  "version": 1,
  "osm_date": "2026-11-27",
  "built": "2026-12-01",
+ "sources": [
+  "h3_osm_vietnam",
+  "wikidata"
+ ],
  "rules": {
   "what": "The signature landmarks nationwide, curated by hand (tools/accuracy.py CATALOG): famous built places and cultural sites, from the role-play registry's fame ranking (web/data/game/landmarks.json) plus national icons it lacks. Open sources only: OpenStreetMap (ODbL) for the footprint and position, Wikidata (CC0) for the identity and a second coordinate; no proprietary 3D tiles or imagery.",
   "position": "lon, lat: the OSM element's area centroid (an outline), else its point; wikidata_offset_m: from Wikidata's coordinate (P625).",

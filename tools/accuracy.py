@@ -684,6 +684,7 @@ def build_catalog(refresh=False):
                      "Wikidata (CC0)" if q else None]))
         rows[-1]["sources"] = [s for s in rows[-1]["sources"] if s]
     doc = dict(version=1, osm_date="2026-11-27", built=str(__import__("datetime").date.today()),
+               sources=["h3_osm_vietnam", "wikidata"],  # (source registry ids: data-licences.json reads them)
                rules=dict(
                    what="The signature landmarks nationwide, curated by hand (tools/accuracy.py CATALOG): famous built "
                         "places and cultural sites, from the role-play registry's fame ranking (web/data/game/landmarks.json) "

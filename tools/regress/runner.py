@@ -40,7 +40,8 @@ CHECKS_DIR = Path(__file__).resolve().parent / "checks"
 def checks(folder=CHECKS_DIR):
     """Every check, from each checks/*.py file's CHECKS in file-name order (a feature adds its own file). CI's shards:
     REGRESS_FILES=010,020 keeps the files whose names start with one of those; REGRESS_NO_CMD=1 leaves out the checks
-    that are their own script (the memory gate, which CI runs on its own against main)."""
+    that are their own script (the memory gate, which CI runs on its own against main); REGRESS_SHARD=i/n keeps every
+    n-th check from the i-th (round robin: the slow files spread over the shards)."""
     out, only = [], [x for x in os.environ.get("REGRESS_FILES", "").split(",") if x]
     for f in sorted(folder.glob("*.py")):
         if only and not f.name.startswith(tuple(only)):
@@ -49,7 +50,8 @@ def checks(folder=CHECKS_DIR):
         m = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(m)
         out += [c for c in m.CHECKS if not (c.get("cmd") and os.environ.get("REGRESS_NO_CMD"))]
-    return out
+    i, n = map(int, os.environ.get("REGRESS_SHARD", "0/1").split("/"))
+    return out[i::n]
 
 
 def serve_if_needed():
@@ -208,22 +210,31 @@ def main():
     serve_if_needed()
     sel = [a.lower() for a in sys.argv[1:]]
     todo = [c for c in checks() if not sel or any(s in c["name"].lower() for s in sel)]
-    fails = []
+    fails, flaky = [], []
     t0 = time.time()
     from playwright.sync_api import sync_playwright
     with sync_playwright() as p:
         browser = p.chromium.launch()
-        for c in todo:
+
+        def one(c):
             t = time.time()
             try:
                 err = run_cmd(c) if c.get("cmd") else run(browser, c)
             except Exception as e:  # a timeout or a selector that no longer exists
                 err = f"{type(e).__name__}: {str(e).splitlines()[0][:200]}"
-            if err:
-                fails.append(c["name"])
-            print(f"{'FAIL' if err else 'PASS'} {c['name']} ({time.time() - t:.1f}s)" + (f"\n     {err}" if err else ""))
+            print(f"{'FAIL' if err else 'PASS'} {c['name']} ({time.time() - t:.1f}s)" + (f"\n     {err}" if err else ""), flush=True)
+            return err
+        for c in todo:
+            if one(c):
+                fails.append(c)
+        if fails and os.environ.get("REGRESS_RETRY"):  # CI: a check that fails, then passes alone, is reported flaky
+            print("\nretrying the failed checks once")
+            flaky = [c["name"] for c in fails if not one(c)]
+            fails = [c for c in fails if c["name"] not in flaky]
         browser.close()
-    print(f"\n{len(todo) - len(fails)}/{len(todo)} passed in {time.time() - t0:.0f}s" + (f"; failed: {', '.join(fails)}" if fails else ""))
+    fails = [c["name"] for c in fails]
+    print(f"\n{len(todo) - len(fails)}/{len(todo)} passed in {time.time() - t0:.0f}s" + (f"; failed: {', '.join(fails)}" if fails else "")
+          + (f"; FLAKY (failed, then passed on retry): {', '.join(flaky)}" if flaky else ""))
     sys.exit(1 if fails or not todo else 0)
 
 

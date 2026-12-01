@@ -1,0 +1,799 @@
+"""How closely the 3D world matches its open sources: road centrelines and signature landmarks against OpenStreetMap.
+
+    uv run --group h3 python tools/accuracy.py                 # measure, print the distributions and the worst 20
+    uv run --group h3 python tools/accuracy.py --gate          # also exit 1 when a tolerance below is broken
+    uv run --group h3 python tools/accuracy.py --json out.json # the full report (every row measured)
+    uv run --group h3 python tools/accuracy.py --catalog       # rebuild the signature landmarks (Wikidata, cached)
+    options: --tiles-every N (street tiles sampled, default 100: ~630 of ~63k), --scenes id,id, --only roads|landmarks
+
+Roads (what the 3D draws: world/streets.js fitScene keeps every row's centre line and only fits its width): the drawn
+rows of the 65 scenes (the manifest's archive) and of a sample of street tiles, sampled every 2 m inside their square,
+against the OSM highway ways of the drawn classes from the full-tag store (data/interim/osmfull/osm.sqlite, the same
+2026-11-27 extract), projected into the same frame (scenes: equirectangular metres about the origin, game_city.py;
+tiles: the atlas map's Albers metres about the tile centre, game_streets.py). Offset = distance from a drawn sample to
+the nearest OSM centre line of a drawn class; mean per scene / tile is gated. Coverage = the share of OSM length
+inside the square with a drawn line within 3 m (reported).
+
+Landmarks (kit.json assets with `landmark` or `place`, each unturned at its anchor as world.js and stream.js place
+it) against their OSM footprint in that frame (a scene's metres; outside the scenes the atlas map's metres about the
+model's anchor, through the projection the country layer places it with; measure_landmarks says which footprint):
+  - outside: how far the footprint lies outside the hull of everything the model draws (its GLB's vertices; mean,
+    gated, and the farthest vertex): a model shifted or turned off its footprint leaves part of it uncovered;
+  - where the model's body (kit.json foot: its vertices above the ground context) has the footprint's extent: the
+    offset of their centroids, the angle between them (compare) and the IoU;
+  - bridges with a modelled deck or rail line: that line's offset across the OSM bridge's centre line and its angle;
+  - outside the scenes: the anchor the module recorded against its OSM way's centroid today.
+Places drawn parametrically (landmarks.js shapes) are their OSM outlines and parts themselves: not measured.
+Catalog (--catalog): web/data/catalog/signature_landmarks.json, the curated signature landmarks (CATALOG below); the
+gate checks that each one's OSM element is still where the catalog says.
+
+Tolerances (owner, 2026-12-01): roads ≤ 3 m mean offset per scene and per tile (widths are stylised, centre lines
+not); landmarks ≤ 2 m position and ≤ 5° orientation where an OSM footprint exists. tools/regress/checks/230_accuracy.py
+runs --gate. Needs the local archives (web/dev/game, web/dev/streets) and the full-tag store.
+"""
+import argparse
+import gzip
+import json
+import math
+import sqlite3
+import sys
+from pathlib import Path
+
+import numpy as np
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+from pipeline.build import game_city as GC  # noqa: E402
+from pipeline.build import game_landmarks as GL  # noqa: E402
+from pipeline.build import game_streets as GS  # noqa: E402
+from pipeline.build.h3grid import to_map  # noqa: E402
+
+STORE = ROOT / "data/interim/osmfull/osm.sqlite"
+ROAD_MEAN_M, LM_POS_M, LM_DEG = 3.0, 2.0, 5.0
+STEP = 2.0    # m between road samples
+REACH = 10.0  # m: farther than this from any OSM line counts as 10 (no source near)
+
+
+# --- nearest distance: points to segments (numpy, no scipy) ------------------------------------------------------------
+def nearest(P, S, r=REACH):
+    """P (n×2) points, S (m×4) segments → distance of each point to its nearest segment, capped at r."""
+    out = np.full(len(P), r)
+    if not len(P) or not len(S):
+        return out
+    c = r * 4 / 3  # cells; pieces ≤ c/2 long are keyed by their middle: every piece within r of a point is in its 3×3
+    a, d = S[:, :2], S[:, 2:] - S[:, :2]
+    k = np.maximum(1, np.ceil(np.hypot(d[:, 0], d[:, 1]) / (c / 2))).astype(np.int64)
+    idx = np.repeat(np.arange(len(S)), k)
+    j = np.arange(k.sum()) - np.repeat(np.cumsum(k) - k, k)
+    t0, t1 = j / k[idx], (j + 1) / k[idx]
+    A, B = a[idx] + d[idx] * t0[:, None], a[idx] + d[idx] * t1[:, None]
+    key = lambda q: (np.floor(q[:, 0] / c).astype(np.int64) << 32) + np.floor(q[:, 1] / c).astype(np.int64)  # noqa: E731
+    pk = key((A + B) / 2)
+    order = np.argsort(pk, kind="stable")
+    pk = pk[order]
+    for s in range(0, len(P), 20000):
+        Q = P[s:s + 20000]
+        qk = key(Q)
+        best = np.full(len(Q), r)
+        for dx in (-1, 0, 1):
+            for dy in (-1, 0, 1):
+                q = qk + (dx << 32) + dy
+                lo, hi = np.searchsorted(pk, q, "left"), np.searchsorted(pk, q, "right")
+                n = hi - lo
+                if not n.any():
+                    continue
+                qi = np.repeat(np.arange(len(Q)), n)
+                pi = order[np.repeat(lo, n) + (np.arange(n.sum()) - np.repeat(np.cumsum(n) - n, n))]
+                a0, ab = A[pi], B[pi] - A[pi]
+                L2 = (ab ** 2).sum(1)
+                t = np.clip(((Q[qi] - a0) * ab).sum(1) / np.where(L2 > 0, L2, 1), 0, 1)
+                dist = np.hypot(*(a0 + ab * t[:, None] - Q[qi]).T)
+                np.minimum.at(best, qi, dist)
+        out[s:s + 20000] = best
+    return out
+
+
+def segs_of(lines):
+    """[[x0, y0, x1, y1…]…] (flat, or n×2 arrays) → m×4 segments."""
+    out = [np.hstack([q[:-1], q[1:]]) for q in (np.asarray(ln, float).reshape(-1, 2) for ln in lines) if len(q) > 1]
+    return np.vstack(out) if out else np.zeros((0, 4))
+
+
+def samples(lines, H):
+    """Points every STEP m along the lines (flat rows, cls first) inside |x|, |y| ≤ H → (n×2, row index per point)."""
+    pts, owner = [], []
+    for i, row in enumerate(lines):
+        q = np.asarray(row[1:], float).reshape(-1, 2)
+        for a, b in zip(q[:-1], q[1:]):
+            n = max(1, int(math.ceil(math.hypot(*(b - a)) / STEP)))
+            t = np.arange(n + 1)[:, None] / n
+            pts.append(a + (b - a) * t)
+            owner.append(np.full(n + 1, i))
+    if not pts:
+        return np.zeros((0, 2)), np.zeros(0, int)
+    P, O = np.vstack(pts), np.concatenate(owner)
+    keep = (np.abs(P[:, 0]) <= H) & (np.abs(P[:, 1]) <= H)
+    return P[keep], O[keep]
+
+
+# --- the OSM reference --------------------------------------------------------------------------------------------------
+def osm_roads(regions, classes):
+    """regions [(lon, lat, radius m)] → per region [(cls, n×2 lon/lat)] of the store's highway ways of `classes`
+    (highway → cls) that come within the radius. One pass over the road rows: a way's point (lon, lat) lies within its
+    length of every vertex, so a way farther than radius + length from a region's centre cannot reach it."""
+    db = sqlite3.connect(f"file:{STORE}?mode=ro", uri=True)
+    rows = db.execute("SELECT rowid, lon, lat, len_m, json_extract(tags, '$.highway') FROM feat WHERE fam = 'road' OR "
+                      "(otype = 'w' AND instr(tags, '\"highway\"'))").fetchall()  # (a highway with another family's tag first)
+    rid = np.array([r[0] for r in rows])
+    lon, lat, ln = (np.array([r[i] for r in rows], float) for i in (1, 2, 3))
+    cls = np.array([classes.get(r[4], -1) for r in rows])
+    want = {}
+    for k, (lo, la, rad) in enumerate(regions):
+        dy = np.abs(lat - la) * 111_195
+        dx = np.abs(lon - lo) * 111_195 * math.cos(math.radians(la))
+        for i in np.nonzero((cls >= 0) & (np.maximum(dx, dy) <= rad + ln + 50))[0]:
+            want.setdefault(int(rid[i]), []).append(k)
+    out = [[] for _ in regions]
+    ids = list(want)
+    for s in range(0, len(ids), 5000):
+        q = ids[s:s + 5000]
+        for r, g, t, L in db.execute(f"SELECT rowid, geom, json_extract(tags, '$.highway'), len_m FROM feat WHERE rowid IN ({','.join('?' * len(q))})", q):
+            for ring in dec(g):
+                if closed(ring, L):
+                    ring = np.vstack([ring, ring[:1]])
+                for k in want[r]:
+                    out[k].append((classes[t], np.asarray(ring, float)))
+    return out
+
+
+def closed(ring, len_m):
+    """Was this store way closed? (osm_full keeps a closed way without its repeated vertex; its len_m counts the
+    closing segment.)"""
+    k = math.cos(math.radians(ring[0, 1]))
+    seg = lambda a, b: math.hypot((b[0] - a[0]) * k, b[1] - a[1]) * 111_195  # noqa: E731
+    open_m = sum(seg(a, b) for a, b in zip(ring[:-1], ring[1:]))
+    return len(ring) >= 3 and abs(len_m - open_m - seg(ring[-1], ring[0])) < abs(len_m - open_m)
+
+
+def island_roads(sid, classes):
+    """The highway ways of an archipelago scene's own OSM extract (data/raw/big/game_osm_islands/<id>.osm)."""
+    import osmium
+    out = []
+    for o in osmium.FileProcessor(str(ROOT / f"data/raw/big/game_osm_islands/{sid}.osm")).with_locations():
+        if o.is_way() and o.tags.get("highway") in classes:
+            out.append((classes[o.tags["highway"]], np.array([(n.lon, n.lat) for n in o.nodes if n.location.valid()], float)))
+    return out
+
+
+def dec(b):
+    """The store's geometry (osm_full.enc) → [n×2 lon/lat]."""
+    if not b:
+        return []
+    a = np.frombuffer(b, np.int32)
+    n, k, out = int(a[0]), 1 + int(a[0]), []
+    for L in a[1:1 + n].tolist():
+        out.append(a[k:k + 2 * L].reshape(-1, 2) / 1e7)
+        k += 2 * L
+    return out
+
+
+def road_stats(drawn, ref, H):
+    """drawn rows [cls, x0, y0…], ref [n×2 frame metres] → offsets and coverage inside |x|, |y| ≤ H."""
+    P, O = samples(drawn, H)
+    d = nearest(P, segs_of(ref))
+    R, _ = samples([[0] + q.ravel().tolist() for q in ref], H - 1)
+    cov = nearest(R, segs_of([r[1:] for r in drawn]), 3.5) if len(R) else np.zeros(0)
+    per = {}
+    for i in np.unique(O):
+        m = d[O == i]
+        per[int(i)] = (float(m.mean()), float(m.max()), len(m) * STEP)
+    return dict(d=d, per=per, n=len(d), mean=float(d.mean()) if len(d) else 0.0, p95=float(np.percentile(d, 95)) if len(d) else 0.0,
+                max=float(d.max()) if len(d) else 0.0, far=float((d >= REACH).mean()) if len(d) else 0.0,
+                coverage=float((cov <= 3).mean()) if len(cov) else 1.0)
+
+
+def scenes(only=None):
+    from pmtiles.reader import MmapSource, Reader
+    man = json.loads((ROOT / "web/data/game/manifest.json").read_text())
+    f = open(ROOT / "web/dev/game" / man["archive"]["file"], "rb")
+    r = Reader(MmapSource(f))
+    for c in man["cities"]:
+        if only and c["id"] not in only:
+            continue
+        yield c["id"], json.loads(gzip.decompress(r.get(*c["tile"])))
+
+
+def street_tiles(every):
+    from pmtiles.reader import MmapSource, all_tiles
+    man = json.loads((ROOT / "web/data/game/streets.json").read_text())
+    f = open(ROOT / "web/dev/streets" / man["archive"]["file"], "rb")
+    src = MmapSource(f)
+    for i, ((z, x, y), b) in enumerate(all_tiles(src)):
+        if i % every == 0:
+            yield f"{x}/{y}", json.loads(gzip.decompress(b))
+
+
+def measure_roads(only=None, every=100):
+    sc = [(sid, C) for sid, C in scenes(only) if C.get("roads")]
+    ts = list(street_tiles(every)) if every else []
+    inv = GC.MapProjection(GC.FRAME["min_x"], GC.FRAME["max_y"], GC.MARGIN).inverse
+    regions = [(C["origin"]["lon"], C["origin"]["lat"], C["half_m"] * 1.5) for _, C in sc]
+    for _, T in ts:
+        lo, la = inv(T["map"]["x"], T["map"]["y"])
+        regions.append((lo, la, T["half_m"] * 1.5 + T["pad_m"]))
+    ref = osm_roads(regions, {**GC.ROAD_CLS, "service": 6})
+    for k, (sid, C) in enumerate(sc):  # (the two archipelago scenes come from their own extract, not the store's)
+        if "game_osm_islands" in C.get("sources", []):
+            ref[k] = island_roads(sid, {**GC.ROAD_CLS, "service": 6})
+    out = dict(scenes={}, tiles={})
+    for k, (sid, C) in enumerate(sc):
+        lo, la = C["origin"]["lon"], C["origin"]["lat"]
+        ky = GC.R_M * math.pi / 180
+        kx = ky * math.cos(math.radians(la))
+        lines = [np.column_stack([(q[:, 0] - lo) * kx, (q[:, 1] - la) * ky]) for c, q in ref[k] if c <= 5]
+        out["scenes"][sid] = dict(road_stats(C["roads"], lines, C["half_m"]), rows=C["roads"])
+    for k, (tid, T) in enumerate(ts, len(sc)):
+        cx, cy = T["map"]["x"], T["map"]["y"]
+        lines = []
+        for _, q in ref[k]:
+            mx, my = to_map(q[:, 0], q[:, 1])
+            lines.append(np.column_stack([(mx - cx) * GS.M, (cy - my) * GS.M]))
+        out["tiles"][tid] = dict(road_stats(T["roads"], lines, T["half_m"]), rows=T["roads"])
+    return out
+
+
+# --- landmarks ----------------------------------------------------------------------------------------------------------
+def hull(pts):
+    """Convex hull (counter-clockwise) of [(x, y)…]."""
+    p = sorted(set(map(tuple, pts)))
+    if len(p) < 3:
+        return p
+    cr = lambda o, a, b: (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])  # noqa: E731
+    lo, up = [], []
+    for q in p:
+        while len(lo) >= 2 and cr(lo[-2], lo[-1], q) <= 0:
+            lo.pop()
+        lo.append(q)
+    for q in reversed(p):
+        while len(up) >= 2 and cr(up[-2], up[-1], q) <= 0:
+            up.pop()
+        up.append(q)
+    return lo[:-1] + up[:-1]
+
+
+def clip(sub, cl):
+    """Sutherland–Hodgman: convex polygon sub ∩ convex polygon cl (both counter-clockwise)."""
+    out = list(sub)
+    for i in range(len(cl)):
+        a, b = cl[i - 1], cl[i]
+        inn = lambda p: (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]) >= 0  # noqa: E731
+        src, out = out, []
+        for j in range(len(src)):
+            p, q = src[j - 1], src[j]
+            if inn(q):
+                if not inn(p):
+                    out.append(cross(p, q, a, b))
+                out.append(q)
+            elif inn(p):
+                out.append(cross(p, q, a, b))
+        if not out:
+            return []
+    return out
+
+
+def cross(p, q, a, b):
+    x1, y1, x2, y2, x3, y3, x4, y4 = *p, *q, *a, *b
+    den = (x1 - x2) * (y3 - y4) - (y1 - y2) * (x3 - x4)
+    t = ((x1 - x3) * (y3 - y4) - (y1 - y3) * (x3 - x4)) / den if den else 0
+    return (x1 + t * (x2 - x1), y1 + t * (y2 - y1))
+
+
+def area(r):
+    return abs(GL.ring_area(r)) if len(r) >= 3 else 0.0
+
+
+def angle_diff(a, b):
+    """Two rectangle bearings (radians) → their difference in degrees modulo 90 (0–45)."""
+    d = abs(math.degrees(a - b)) % 90
+    return min(d, 90 - d)
+
+
+def glb_plan(pack, name):
+    """The plan (x east, y north, m from the model's origin) of every vertex of kit model `name` in its pack's GLB
+    (web/assets/game/<pack>.glb.gz; quantised positions × the node's scale + translation, as glTF draws them)."""
+    import struct
+    d = gzip.decompress((ROOT / "web/assets/game" / f"{pack}.glb.gz").read_bytes())
+    n = struct.unpack("<I", d[12:16])[0]
+    j, b0 = json.loads(d[20:20 + n]), 20 + n + 8
+    out = []
+    for node in j["nodes"]:
+        if node.get("name") != name or "mesh" not in node:
+            continue
+        s, t = np.array(node.get("scale", [1, 1, 1])), np.array(node.get("translation", [0, 0, 0]))
+        for p in j["meshes"][node["mesh"]]["primitives"]:
+            acc = j["accessors"][p["attributes"]["POSITION"]]
+            bv = j["bufferViews"][acc["bufferView"]]
+            dt = {5126: np.float32, 5122: np.int16, 5123: np.uint16, 5120: np.int8, 5121: np.uint8}[acc["componentType"]]
+            size = np.dtype(dt).itemsize
+            stride = bv.get("byteStride") or 3 * size
+            raw = np.frombuffer(d, np.uint8, acc["count"] * stride, b0 + bv.get("byteOffset", 0) + acc.get("byteOffset", 0))
+            v = np.ndarray((acc["count"], 3), dt, raw.tobytes(), strides=(stride, size)).astype(float)
+            if acc.get("normalized"):
+                v /= np.iinfo(dt).max
+            v = v * s + t
+            out.append(np.column_stack([v[:, 0], -v[:, 2]]))
+    return np.vstack(out) if out else np.zeros((0, 2))
+
+
+def outside(h, p):
+    """Distance (m) of point p outside the convex counter-clockwise hull h (0 inside)."""
+    if len(h) < 3:
+        return min(math.dist(p, q) for q in h)
+    if all((b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]) >= 0 for a, b in zip(h, h[1:] + h[:1])):
+        return 0.0
+    return min(GL.seg_dist(p[0], p[1], a[0], a[1], b[0], b[1]) for a, b in zip(h, h[1:] + h[:1]))
+
+
+def beyond(ph, ref):
+    """How far an OSM footprint lies outside a model's plan hull ph: {outside_m: the mean (the footprint hull's area
+    outside ph over its perimeter: a strip that wide; for a line, its points' mean), outside_max_m: its farthest
+    vertex (an OSM polygon's corners overshoot the curve it maps: reported, not gated)}."""
+    rh, far = hull(ref), max(outside(ph, p) for p in ref)
+    if len(rh) < 3:
+        return dict(outside_m=float(np.mean([outside(ph, p) for p in ref])), outside_max_m=far)
+    per = sum(math.dist(a, b) for a, b in zip(rh, rh[1:] + rh[:1]))
+    return dict(outside_m=max(0.0, area(rh) - area(clip(rh, ph))) / per, outside_max_m=far)
+
+
+def same_extent(a, b):
+    """Two (length, width) pairs within 10 % or 3 m of each other, side by side."""
+    return all(abs(x - y) <= max(3.0, 0.1 * max(x, y)) for x, y in zip(a, b))
+
+
+def iou(a, b):
+    inter = area(clip(a, b)) if len(a) >= 3 and len(b) >= 3 else 0.0
+    return inter / (area(a) + area(b) - inter) if inter else 0.0
+
+
+def turn(h, deg, c, to):
+    """Hull h turned by deg (clockwise, as a bearing) about c, then moved so that c lands on to."""
+    t = math.radians(deg)
+    ct, st = math.cos(t), math.sin(t)
+    return [(to[0] + (x - c[0]) * ct + (y - c[1]) * st, to[1] - (x - c[0]) * st + (y - c[1]) * ct) for x, y in h]
+
+
+def compare(foot, ref, plan):
+    """A model against its OSM footprint (same frame): `outside` = how far the footprint's vertices reach out of the
+    hull of everything the model draws (plan: m; a model shifted or turned off its footprint leaves it; a model may be
+    larger: a terrace, a forecourt); and its body (foot: kit.json, above the ground context) against the footprint,
+    gated where the two have the same extent (the body is the footprint): the offset of their centroids (m), the angle
+    between them (deg: of their minimum-area rectangles' long sides when both have one, length ≥ 1.15 × width; for a
+    squarish plan the turn that best fits the body onto the footprint, the IoU's best over ±15° with the centroids
+    together; none when that turn hardly changes the fit: a round plan) and the IoU as placed."""
+    fh, rh = hull(foot), hull(ref)
+    fc, rc = GL.centroid(fh), GL.centroid(rh) if len(rh) >= 3 else rh[0]
+    fw, rw = GL.main_axis(fh)[1:], GL.main_axis(rh)[1:]
+    if min(fw[0] / fw[1], rw[0] / rw[1]) >= 1.15:  # both with a long side: their minimum-area rectangles' axes
+        ang = angle_diff(GL.main_axis(fh)[0], GL.main_axis(rh)[0])
+    else:  # squarish: the turn that best fits the body onto the footprint, centroids together
+        fits = [(iou(turn(fh, d / 4, fc, rc), rh), d / 4) for d in range(-60, 61)]
+        best = max(fits)
+        ang = None if best[0] - min(f for f, _ in fits) < 0.01 else abs(best[1])  # (±15° changes the fit < 1 %: round)
+    return dict(**beyond(hull(plan), ref), centroid_m=math.dist(fc, rc),
+                angle_deg=ang if len(rh) >= 3 else None, iou=iou(fh, rh) if len(rh) >= 3 else None,
+                model_wh=fw, osm_wh=rw, same=same_extent(fw, rw))
+
+
+def axis_of(pts):
+    """A polyline's or outline's axis: (middle, bearing radians [0, π)) of its hull's minimum-area rectangle."""
+    h = hull(pts)
+    b, L, W = GL.main_axis(h)
+    u, v = (math.sin(b), math.cos(b)), (math.cos(b), -math.sin(b))
+    us, vs = [x * u[0] + y * u[1] for x, y in h], [x * v[0] + y * v[1] for x, y in h]
+    cu, cv = (min(us) + max(us)) / 2, (min(vs) + max(vs)) / 2
+    return (cu * u[0] + cv * v[0], cu * u[1] + cv * v[1]), b
+
+
+def compare_bridge(foot, ref, axis, ref_lines, plan):
+    """A bridge. With a modelled deck or rail line (axis = (point, bearing), kit.json deck / rail): its offset across
+    from the OSM bridge's centre line (the outline's axis, or the track / deck way's points) over the stretch both cover,
+    and the angle between them; the ends along it are not gated (OSM outlines and ways often stop short of, or run past,
+    the abutments). Without one (a walkway built along its OSM way): how far that way's points within the model's span
+    reach out of its body."""
+    fh = hull(foot)
+    if axis is None:
+        fh = hull(plan)
+        (cx, cy), b = axis_of(foot)
+        u = (math.sin(b), math.cos(b))
+        sp = [(x - cx) * u[0] + (y - cy) * u[1] for x, y in fh]
+        pts = [p for p in dense(ref) if min(sp) <= (p[0] - cx) * u[0] + (p[1] - cy) * u[1] <= max(sp)]
+        return dict(**(beyond(fh, pts) if pts else dict(outside_m=0.0)), angle_deg=None, same=False)
+    (ax, ay), b = axis
+    u = (math.sin(b), math.cos(b))
+    sp = [(x - ax) * u[0] + (y - ay) * u[1] for x, y in fh]
+    if ref_lines:
+        pts, rb = dense(ref), axis_of(ref)[1]
+    else:
+        (rx, ry), rb = axis_of(ref)
+        w = (math.sin(rb), math.cos(rb))
+        pts = [(rx + w[0] * t, ry + w[1] * t) for t in np.arange(-2000, 2000, 2.0)]
+    pts = [p for p in pts if min(sp) <= (p[0] - ax) * u[0] + (p[1] - ay) * u[1] <= max(sp)]
+    across = [abs((p[0] - ax) * u[1] - (p[1] - ay) * u[0]) for p in pts]
+    d = abs(math.degrees(b - rb)) % 180
+    return dict(across_m=float(np.mean(across)) if across else None, angle_deg=min(d, 180 - d), same=True)
+
+
+def dense(pts, step=2.0):
+    """A polyline's points every `step` m."""
+    out = []
+    for a, b in zip(pts, pts[1:]):
+        n = max(1, int(math.dist(a, b) // step))
+        out += [(a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n) for k in range(n)]
+    return out + list(pts[-1:])
+
+
+def store_ways(ids):
+    """OSM way ids → {"way/<id>": [n×2 lon/lat…]} from the full-tag store (any family; outlines closed)."""
+    if not ids:
+        return {}
+    db = sqlite3.connect(f"file:{STORE}?mode=ro", uri=True)
+    q = sorted(ids)
+    out = {}
+    for oid, kind, g in db.execute(f"SELECT oid, kind, geom FROM feat WHERE otype = 'w' AND oid IN ({','.join('?' * len(q))})", q):
+        out[f"way/{oid}"] = [r if kind == "l" else np.vstack([r, r[:1]]) for r in dec(g)]  # (outlines closed again)
+    return out
+
+
+def site_ids(lm):
+    """The OSM ways a model's kit.json landmark.site names ("OSM way/1 (deck outline), way/2 (track)")."""
+    import re
+    return [int(m) for m in re.findall(r"way/(\d+)", str((lm.get("site") or [""])[0]))]
+
+
+def measure_landmarks():
+    """Every kit model with a landmark (or place) key, against its OSM footprint in the frame it is drawn in (module
+    docstring). Footprint: in a scene, the row's outline with its parts (a building), its buildings (a compound: the
+    row's parts), else its outline; outside, the model's own anchor way (kit.json landmark.osm: the module built the
+    model about its centroid), or the row's buildings when that way is a compound; a bridge: its OSM bridge outline, or
+    for a rail deck the track (kit.json site), else its way. Outside the scenes the anchor itself is also checked: the
+    lon/lat the module recorded against the anchor way's centroid in today's extract (the model is placed there)."""
+    kit = json.loads((ROOT / "web/assets/game/kit.json").read_text())["assets"]
+    reg = {r["id"]: r for r in json.loads((ROOT / "web/data/game/landmarks.json").read_text())["landmarks"]}
+    origin = {c["id"]: c for c in json.loads((ROOT / "web/data/game/manifest.json").read_text())["cities"]}
+    models = {n: a for n, a in sorted(kit.items()) if (a.get("landmark") or a.get("place")) and a.get("foot")}
+    want = set()
+    for a in models.values():
+        lm = a.get("landmark") or {}
+        want.update(site_ids(lm))
+        if lm.get("osm", "").startswith("way/"):
+            want.add(int(lm["osm"][4:]))
+    ways = store_ways(want)
+    out = []
+    for name, a in models.items():
+        lm, pl = a.get("landmark"), a.get("place")
+        if pl:  # a place with no registry row (Hồ Con Rùa): its x, y against the OSM outline of that name (the extract)
+            res = dict(asset=name, id=f"{pl['scene']}:{pl['key']}", name=pl["key"], scene=pl["scene"], ref="missing")
+            c = origin[pl["scene"]]
+            ky = GC.R_M * math.pi / 180
+            kx = ky * math.cos(math.radians(c["lat"]))
+            for f in places_osm().get(pl["scene"], {}).get("features", []):
+                if f["tags"].get("name") == pl["key"] and f.get("ring"):
+                    ring = [((lo - c["lon"]) * kx, (la - c["lat"]) * ky) for lo, la in f["ring"]]
+                    plan = [(pl["x"] + x, pl["y"] + y) for x, y in hull(glb_plan(a["pack"], name).round(2).tolist())]
+                    res.update(ref="osm footprint", osm=f["osm"], anchor_m=round(math.dist(GL.centroid(ring), (pl["x"], pl["y"])), 2),
+                               **{k: round(v, 2) for k, v in beyond(plan, ring).items()})
+            out.append(res)
+            continue
+        row = reg[lm["id"]]
+        res = dict(asset=name, id=row["id"], name=row["name"], scene=row["scene"], template=row["template"])
+        tags = row.get("tags") or {}
+        sx = sy = 0.0
+        if not row["scene"]:  # (a row outside: its geometry is about row.map; the model stands at its own anchor)
+            m = next(m for m in row["models"] if m["asset"] == name)
+            sx, sy = (row["map"][0] - m["map"][0]) * GS.M, (m["map"][1] - row["map"][1]) * GS.M
+        P = lambda f, sx=sx, sy=sy: [(f[i] + sx, f[i + 1] + sy) for i in range(0, len(f) - 1, 2)]  # noqa: E731
+        ring = P(row["ring"]) if row.get("ring") else []
+        parts = [q for p in row.get("parts") or [] for q in P(p[6:])]
+        lines = [P(ln) for ln in row.get("lines") or []]
+        if row["scene"]:
+            c = origin[row["scene"]]
+            ky = GC.R_M * math.pi / 180
+            kx = ky * math.cos(math.radians(c["lat"]))
+            fr = lambda ring: [((lo - c["lon"]) * kx, (la - c["lat"]) * ky) for lo, la in ring]  # noqa: E731
+            ax, ay, osm = row["x"], row["y"], row.get("osm")
+            own = ring + parts if tags.get("building") else (parts or ring)
+        else:  # outside: about the model's anchor in the atlas map's metres (stream.js siteXY, unturned)
+            m = next(m for m in row["models"] if m["asset"] == name)
+            (mx0, my0), osm = m["map"], m.get("osm")
+            ax = ay = 0.0
+
+            def fr(ring, mx0=mx0, my0=my0):
+                mx, my = to_map(np.array([p[0] for p in ring]), np.array([p[1] for p in ring]))
+                return list(zip(((mx - mx0) * GS.M).tolist(), ((my0 - my) * GS.M).tolist()))
+            anchor = [q for r in ways.get(osm, [])[:1] for q in fr(r)]
+            own = parts if (row.get("osm") == osm and not tags.get("building") and parts) else anchor
+            if anchor:  # the module's anchor (lm.lon/lat → m.map) against the anchor way's centroid today
+                res["anchor_m"] = math.hypot(*anchor_point(anchor))
+        foot = [(ax + x, ay + y) for x, y in a["foot"]]
+        plan = [(ax + x, ay + y) for x, y in hull(glb_plan(a["pack"], name).round(2).tolist())]
+        if row["template"] == "bridge" or (row.get("lines") and not tags.get("building")):
+            sites = {i: [q for r in ways.get(f"way/{i}", []) for q in fr(r)] for i in site_ids(lm)}
+            if lm.get("rail"):  # a rail deck: its line against the OSM track (the site's railway way)
+                h, x0, y0, x1, y1 = lm["rail"]
+                axis = ((ax + x0, ay + y0), math.atan2(x1 - x0, y1 - y0) % math.pi)
+                tracks = [v for v in sites.values() if len(v) > 1 and math.dist(v[0], v[-1]) > 1]  # (lines, not outlines)
+                ref = max(tracks, key=len) if tracks else [q for ln in lines for q in ln]
+                res.update(ref="osm track", osm=osm, **compare_bridge(foot, ref, axis, True, plan))
+            elif lm.get("deck"):  # a road deck: its centre line against the OSM bridge outline's axis
+                d = lm["deck"]
+                ref = ring if tags.get("man_made") == "bridge" else [q for ln in lines for q in ln]
+                axis = ((ax + d["cx"], ay + d["cy"]), d["bearing"] % math.pi)
+                res.update(ref="osm bridge outline" if ref is ring else "osm way", osm=osm,
+                           **compare_bridge(foot, ref, axis, ref is not ring, plan))
+            else:  # a walkway the module built along its OSM way
+                line = max(lines, key=len, default=None) or own
+                res.update(ref="osm way", osm=osm, **compare_bridge(foot, line, None, True, plan))
+        elif own:
+            res.update(ref="osm footprint", osm=osm, **compare(foot, own, plan))
+        else:
+            res.update(ref="missing", osm=osm)
+        for k, v in list(res.items()):
+            if isinstance(v, float):
+                res[k] = round(v, 1 if k == "angle_deg" else 2)
+            elif isinstance(v, tuple):
+                res[k] = [round(x, 1) for x in v]
+        out.append(res)
+    return out
+
+
+def places_osm():
+    """The landmark builder's OSM extract per scene (data/interim/game_landmarks/osm.json.gz: features with rings)."""
+    f = ROOT / "data/interim/game_landmarks/osm.json.gz"
+    return json.loads(gzip.decompress(f.read_bytes())) if f.exists() else {}
+
+
+def anchor_point(pts):
+    """Where anchor() puts a model's origin on its OSM way: an outline's area centroid, a line's middle along it."""
+    if math.dist(pts[0], pts[-1]) > 0.01:
+        L = [math.dist(a, b) for a, b in zip(pts, pts[1:])]
+        h, i = sum(L) / 2, 0
+        while h > L[i]:
+            h -= L[i]
+            i += 1
+        t = h / L[i] if L[i] else 0
+        return pts[i][0] + (pts[i + 1][0] - pts[i][0]) * t, pts[i][1] + (pts[i + 1][1] - pts[i][1]) * t
+    return GL.centroid(pts[:-1])  # (a closed outline)
+
+
+def lm_fails(r):
+    """The tolerances a landmark breaks (the module docstring): [text]."""
+    f = []
+    if (r.get("outside_m") or 0) > LM_POS_M:
+        f.append(f"its OSM footprint lies {r['outside_m']} m (mean) out of the model")
+    if (r.get("across_m") or 0) > LM_POS_M:
+        f.append(f"deck {r['across_m']} m off the OSM bridge's centre line")
+    if (r.get("anchor_m") or 0) > LM_POS_M:
+        f.append(f"anchor {r['anchor_m']} m off its OSM way's centroid")
+    if r.get("same") and (r.get("centroid_m") or 0) > LM_POS_M:
+        f.append(f"body {r['centroid_m']} m off its footprint's centre")
+    if r.get("same") and (r.get("angle_deg") or 0) > LM_DEG:
+        f.append(f"turned {r['angle_deg']}° against its footprint")
+    return f
+
+
+# --- the signature landmarks (web/data/catalog/signature_landmarks.json) ------------------------------------------------
+CATALOG = ROOT / "web/data/catalog/signature_landmarks.json"
+WD_CACHE = ROOT / "data/interim/accuracy/wikidata.json"
+# The curated list: (Wikidata item or None, the OSM element that is the place's footprint). Picked by hand from
+# landmarks.json's national fame ranking (built places and cultural sites only: no battlefields, parks or landscapes)
+# plus the national icons it lacks; the OSM element is the one carrying the item's wikidata tag where OSM has one (None:
+# no element of the full-tag store stands for the place: Hội An's old town is a node outside its families, Đền Hùng a
+# hillside of temples with no outline of its own).
+CURATED = [
+    ("Q391406", "way/198804483"), ("Q190060", "way/242169982"), ("Q206219", "way/1582902152"), ("Q192721", "node/1388480068"),
+    ("Q5965459", None), ("Q1202019", "way/1582902103"), ("Q18640924", "way/622296615"), ("Q933384", "way/39598493"),
+    ("Q874234", "way/37625751"), ("Q10783781", "way/218427614"), ("Q55954790", "way/683416736"), ("Q5964889", None),
+    ("Q1069757", "way/804729100"), ("Q1186292", "way/697326496"), ("Q2670019", "way/874082896"), ("Q10825850", "node/4674771389"),
+    ("Q10825842", "node/2990412626"), ("Q28197259", "way/504649258"), ("Q798059", "way/776437155"), ("Q2879088", "way/715077456"),
+    ("Q7168306", "node/2089305124"), ("Q6755207", "relation/8552348"), ("Q8079932", "way/576742563"), ("Q1091048", "way/500751368"),
+    ("Q600269", "way/146780347"), ("Q7799949", "way/550537567"), ("Q180566", "way/576742550"), ("Q5370392", "relation/21404732"),
+    ("Q1134533", "way/178995269"), ("Q864752", "way/184959290"), ("Q1923783", "way/28912942"), ("Q864770", "way/220302249"),
+    ("Q5370148", "way/207178320"), ("Q1186043", "way/37933050"), ("Q3517494", "way/178995262"), ("Q10752403", "way/9566542"),
+    ("Q1359941", "way/340128580"), ("Q428129", "way/801950766"), ("Q2227270", "way/39514793"), ("Q3232879", "way/39514795"),
+    ("Q1949129", "way/801710792"), ("Q2227195", "way/341504305"), ("Q638512", "way/804073951"), ("Q975568", "way/205794912"),
+    ("Q7023311", "way/172657562"), ("Q5305270", "way/694831926"), ("Q10752400", "way/1369549706"), ("Q1091054", "way/631074476"),
+    ("Q10752407", "way/1431129413"), ("Q7818621", "way/175035807"), ("Q7481171", "relation/18005954"),
+    ("Q7481070", "relation/18005955"), ("Q10825609", "way/1189797496"), ("Q10825825", "way/677227553"),
+    ("Q782099", "way/161664822"), ("Q3096348", "relation/17877171"), ("Q2857598", "way/1365782460"), ("Q7932540", "way/695981299"),
+]
+WD_NEAR_M = 1000  # an OSM footprint this close to Wikidata's coordinate (P625) is the same place (large compounds)
+DRIFT_M = 2.0     # the gate: today's OSM centroid this close to the catalog's
+
+
+def store_elements(refs):
+    """["way/1", "node/2", "relation/3"] → {ref: (lon, lat (area centroid, else vertex mean), tags, kind, area m²)}."""
+    db = sqlite3.connect(f"file:{STORE}?mode=ro", uri=True)
+    out = {}
+    for t in ("n", "w", "r"):
+        ids = [int(r.split("/")[1]) for r in refs if r and r[0] == t]
+        if not ids:
+            continue
+        for oid, lon, lat, g, tags, kind, a in db.execute(f"SELECT oid, lon, lat, geom, tags, kind, area_m2 FROM feat WHERE otype = ? AND oid IN ({','.join('?' * len(ids))})", [t, *ids]):
+            name = {"n": "node", "w": "way", "r": "relation"}[t] + f"/{oid}"
+            rings = dec(g)
+            if kind in ("a", "m") and rings:
+                r0 = rings[0]
+                k = math.cos(math.radians(r0[0, 1]))
+                cx, cy = GL.centroid([((x - r0[0, 0]) * k, y - r0[0, 1]) for x, y in r0])
+                lon, lat = r0[0, 0] + cx / k, r0[0, 1] + cy
+            out.setdefault(name, (lon, lat, json.loads(tags), kind, a or 0.0))
+    return out
+
+
+def wikidata(ids, refresh=False):
+    """Wikidata items → {id: {lon, lat, label_vi, label_en}} (wbgetentities, CC0; cached in data/interim/accuracy)."""
+    import urllib.request
+    cache = json.loads(WD_CACHE.read_text()) if WD_CACHE.exists() else {}
+    want = [i for i in ids if i and (refresh or i not in cache)]
+    for s in range(0, len(want), 50):
+        url = ("https://www.wikidata.org/w/api.php?action=wbgetentities&props=claims|labels&languages=vi|en&format=json&ids="
+               + "|".join(want[s:s + 50]))
+        req = urllib.request.Request(url, headers={"User-Agent": "vnciv-accuracy/1.0 (open-data atlas build)"})
+        for q, e in json.loads(urllib.request.urlopen(req, timeout=60).read())["entities"].items():
+            c = (e.get("claims", {}).get("P625") or [{}])[0].get("mainsnak", {}).get("datavalue", {}).get("value")
+            lab = e.get("labels", {})
+            cache[q] = dict(lon=c and c["longitude"], lat=c and c["latitude"], label_vi=lab.get("vi", {}).get("value"),
+                            label_en=lab.get("en", {}).get("value"))
+    WD_CACHE.parent.mkdir(parents=True, exist_ok=True)
+    WD_CACHE.write_text(json.dumps(cache, ensure_ascii=False, indent=1, sort_keys=True))
+    return cache
+
+
+def build_catalog(refresh=False):
+    """The curated list → web/data/catalog/signature_landmarks.json (the module docstring; DATA_CONTRACTS)."""
+    reg = json.loads((ROOT / "web/data/game/landmarks.json").read_text())["landmarks"]
+    kit = json.loads((ROOT / "web/assets/game/kit.json").read_text())["assets"]
+    by_wd = {r["wd"]: r for r in reg if r["wd"]}
+    el = store_elements([o for _, o in CURATED])
+    wd = wikidata([q for q, _ in CURATED], refresh)
+    rows = []
+    for q, osm in CURATED:
+        r = by_wd.get(q)
+        e = el.get(osm)
+        w = wd.get(q) or {}
+        lon, lat, tags = (e[0], e[1], e[2]) if e else (None, None, {})
+        name = (r or {}).get("name") or tags.get("name") or w.get("label_vi")
+        d = None
+        if e and w.get("lon") is not None:
+            d = round(math.hypot((w["lon"] - lon) * 111_195 * math.cos(math.radians(lat)), (w["lat"] - lat) * 111_195))
+        tagged = bool(q) and tags.get("wikidata") == q
+        status = ("verified" if tagged and d is not None and d <= WD_NEAR_M else
+                  "position_checked" if q and d is not None and d <= WD_NEAR_M else "needs_review")
+        models = sorted({m["asset"] for m in (r or {}).get("models") or []} | ({r["asset"]} if r and r.get("asset") in kit else set())
+                        | {n for n, k in kit.items() if osm and (k.get("landmark") or {}).get("osm") == osm})  # (a site's own model)
+        rows.append(dict(
+            id=(r or {}).get("id") or f"vn:{q.lower()}", name=name,
+            name_en=(r or {}).get("name_en") or tags.get("name:en") or w.get("label_en"), wikidata=q, osm=osm,
+            lon=round(lon, 7) if e else None, lat=round(lat, 7) if e else None,
+            footprint={"a": "outline", "m": "multipolygon", "l": "line", "p": "point"}.get(e[3]) if e else None,
+            area_m2=round(e[4]) if e and e[4] else None, osm_wikidata_tag=tagged, wikidata_offset_m=d,
+            registry=(r or {}).get("id"), scene=(r or {}).get("scene"),
+            drawn="modelled" if models else (r or {}).get("status") or "none",
+            models=models, needs_model=not models, status=status,
+            sources=["OpenStreetMap contributors (ODbL), extract 2026-11-27" if e else None,
+                     "Wikidata (CC0)" if q else None]))
+        rows[-1]["sources"] = [s for s in rows[-1]["sources"] if s]
+    doc = dict(version=1, osm_date="2026-11-27", built=str(__import__("datetime").date.today()),
+               rules=dict(
+                   what="The signature landmarks nationwide, curated by hand (tools/accuracy.py CATALOG): famous built "
+                        "places and cultural sites, from the role-play registry's fame ranking (web/data/game/landmarks.json) "
+                        "plus national icons it lacks. Open sources only: OpenStreetMap (ODbL) for the footprint and "
+                        "position, Wikidata (CC0) for the identity and a second coordinate; no proprietary 3D tiles or imagery.",
+                   position="lon, lat: the OSM element's area centroid (an outline), else its point; wikidata_offset_m: "
+                            "from Wikidata's coordinate (P625).",
+                   status=f"verified: the OSM element carries the item's wikidata tag and lies within {WD_NEAR_M} m of its "
+                          f"Wikidata coordinate; position_checked: no tag, but within {WD_NEAR_M} m; needs_review: no "
+                          f"Wikidata item, no coordinate, no OSM element or farther.",
+                   drawn="the registry row's status in the 3D (modelled: a kit model; parametric: shaped from its OSM "
+                         "outline; pending / listed / none: not drawn as itself yet).",
+                   needs_model="true where no hand-built kit model stands for it (the art wave's list).",
+                   gate=f"tools/accuracy.py --gate: each entry's OSM element still in the extract within {DRIFT_M} m of "
+                        f"lon, lat; each model within the landmark tolerances."),
+               stats=dict(entries=len(rows), **{s: sum(r["status"] == s for r in rows) for s in ("verified", "position_checked", "needs_review")},
+                          modelled=sum(bool(r["models"]) for r in rows), needs_model=sum(r["needs_model"] for r in rows)),
+               landmarks=rows)
+    CATALOG.write_text(json.dumps(doc, ensure_ascii=False, indent=1) + "\n")
+    return doc
+
+
+def check_catalog():
+    """The gate's catalog part: [failures] (each OSM element still there, within DRIFT_M of the catalog's position)."""
+    doc = json.loads(CATALOG.read_text())
+    el = store_elements([r["osm"] for r in doc["landmarks"] if r["osm"]])
+    bad = []
+    for r in doc["landmarks"]:
+        if not r["osm"]:
+            continue
+        e = el.get(r["osm"])
+        if not e:
+            bad.append(f"catalog {r['name']}: {r['osm']} no longer in the extract")
+            continue
+        d = math.hypot((e[0] - r["lon"]) * 111_195 * math.cos(math.radians(r["lat"])), (e[1] - r["lat"]) * 111_195)
+        if d > DRIFT_M:
+            bad.append(f"catalog {r['name']}: {r['osm']} moved {d:.1f} m in OSM: verify and rebuild (--catalog)")
+        if r["osm_wikidata_tag"] and e[2].get("wikidata") != r["wikidata"]:
+            bad.append(f"catalog {r['name']}: {r['osm']} lost its wikidata tag {r['wikidata']}")
+    return bad
+
+
+# --- report -------------------------------------------------------------------------------------------------------------
+def dist(v):
+    v = np.asarray([x for x in v if x is not None], float)
+    if not len(v):
+        return "none"
+    p = np.percentile(v, [50, 90, 95])
+    return f"n {len(v)}, median {p[0]:.2f}, p90 {p[1]:.2f}, p95 {p[2]:.2f}, max {v.max():.2f}"
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser()
+    ap.add_argument("base", nargs="?")  # (tools/regress passes its base URL first: unused)
+    ap.add_argument("--gate", action="store_true")
+    ap.add_argument("--json")
+    ap.add_argument("--tiles-every", type=int, default=100)
+    ap.add_argument("--scenes")
+    ap.add_argument("--only", choices=("roads", "landmarks"))
+    ap.add_argument("--catalog", action="store_true", help="rebuild web/data/catalog/signature_landmarks.json (Wikidata over the network, cached)")
+    ap.add_argument("--refresh", action="store_true", help="with --catalog: fetch Wikidata again")
+    a = ap.parse_args(argv)
+    fails, report = [], {}
+    if a.catalog:
+        st = build_catalog(a.refresh)["stats"]
+        print("catalog:", ", ".join(f"{k} {v}" for k, v in st.items()))
+    if a.only != "landmarks":
+        R = measure_roads(set(a.scenes.split(",")) if a.scenes else None, a.tiles_every)
+        for kind in ("scenes", "tiles"):
+            S = R[kind]
+            if not S:
+                continue
+            allv = np.concatenate([s["d"] for s in S.values()]) if S else np.zeros(0)
+            print(f"roads, {kind}: {len(S)} measured, {len(allv)} samples every {STEP:g} m")
+            print(f"  sample offset m: {dist(allv)}; share ≥ {REACH:g} m (no OSM line near) {np.mean(allv >= REACH):.4f}")
+            print(f"  mean offset per {kind[:-1]} m: {dist([s['mean'] for s in S.values()])}")
+            print(f"  coverage (OSM length with a drawn line within 3 m): {dist([s['coverage'] for s in S.values()])}")
+            rows = sorted(((s["per"][i][1], s["per"][i][0], s["per"][i][2], k, i, s["rows"][i][0]) for k, s in S.items() for i in s["per"]), reverse=True)[:20]
+            print(f"  worst 20 rows (max offset m, mean m, length m, {kind[:-1]}, row, class):")
+            for mx, mn, L, k, i, c in rows:
+                why = "simplification (Douglas–Peucker 3 m + integer metres)" if mx <= 3.75 else "no OSM line of a drawn class within reach (source changed / other class)" if mn >= REACH * 0.8 else "partly away from its OSM line"
+                print(f"    {mx:6.2f} {mn:6.2f} {L:7.0f}  {k:>14} #{i:<5} cls {c}  {why}")
+            bad = sorted((s["mean"], k) for k, s in S.items() if s["mean"] > ROAD_MEAN_M)
+            if bad:
+                fails.append(f"roads ({kind}): {len(bad)} over {ROAD_MEAN_M} m mean: {bad[-5:]}")
+            report[kind] = {k: {x: s[x] for x in ("n", "mean", "p95", "max", "far", "coverage")} for k, s in S.items()}
+    if a.only != "roads":
+        L = measure_landmarks()
+        print(f"landmarks: {len(L)} kit models; reference: " + ", ".join(f"{k} {sum(r['ref'] == k for r in L)}" for k in sorted({r['ref'] for r in L})))
+        for k, label in (("outside_m", "footprint outside the model, mean m"), ("outside_max_m", "footprint outside the model, farthest vertex m"), ("across_m", "bridge deck across m"),
+                         ("anchor_m", "anchor drift m (outside the scenes)"), ("centroid_m", "body centre offset m (same extent)"),
+                         ("angle_deg", "orientation deg (same extent / decks)"), ("iou", "IoU (same extent)")):
+            same = k in ("centroid_m", "angle_deg", "iou")
+            print(f"  {label}: {dist([r.get(k) for r in L if r.get('same') or not same])}")
+        print("  worst 20 (outside m, across m, anchor m, centre m, angle deg, IoU, same extent, asset, name, reference: failures):")
+        key = lambda r: max([(r.get(k) or 0) / LM_POS_M for k in ("outside_m", "across_m", "anchor_m")] + ([(r.get("centroid_m") or 0) / LM_POS_M, (r.get("angle_deg") or 0) / LM_DEG] if r.get("same") else []))  # noqa: E731
+        for r in sorted(L, key=lambda r: -key(r))[:20]:
+            v = " ".join(f"{r.get(k) if r.get(k) is not None else '-'!s:>6}" for k in ("outside_m", "across_m", "anchor_m", "centroid_m", "angle_deg", "iou"))
+            print(f"    {v} {'y' if r.get('same') else 'n'}  {r['asset']:<22} {r['name'][:32]:<32} {r['ref']}: {'; '.join(lm_fails(r)) or 'ok'}")
+        fails += [f"landmark {r['asset']}: {f}" for r in L for f in lm_fails(r)]
+        cat = check_catalog()
+        print(f"catalog: {len(json.loads(CATALOG.read_text())['landmarks'])} signature landmarks, {len(cat)} drifted or gone")
+        fails += cat
+        report["landmarks"] = L
+    if a.json:
+        Path(a.json).write_text(json.dumps(report, ensure_ascii=False, indent=1))
+    if fails:
+        print("OVER TOLERANCE:\n  " + "\n  ".join(fails))
+    return 1 if (a.gate and fails) else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

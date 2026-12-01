@@ -30,7 +30,8 @@
 // - spawn / despawn: kept at `max` within `radius` of the focus (the player); new agents appear in the outer ring
 //   (0.55–1 × radius) fading in over FADE s, agents past the radius fade out, then go: nothing pops;
 // - kinds by the street mix (street/mix.js mixFor: sourced shares where an open source exists), speeds by the edge's
-//   limit (roads.limitOf: Circular 38/2024) × the kind's relative speed × a driver factor 0.85–1.0.
+//   limit (roads.limitOf: Circular 38/2024) × the kind's relative speed, at most its catalog top speed (VEH vmax), × a
+//   driver factor 0.85–1.0.
 import { pointAt, laneOff, lanesOf, LANE_W, canGo, forbidden, lightAt, limitOf, outHeading } from "./graph.js";
 import { VEH, mixFor, pick } from "../ext/street/mix.js";
 import { rng } from "./util.js";
@@ -180,13 +181,13 @@ export function createTraffic(g, { seed = 1, max = 80, radius = 250, year = null
       probe.x = tmp[0]; probe.y = tmp[1]; probe.h = tmp[2]; probe.len = LEN[group]; probe.w = WIDTH[group];
       if (agents.some((a) => boxesOverlap(probe, a, GAP))) continue; // (never born inside another)
       const drv = 0.85 + 0.15 * r();
-      const a = make(kind, e, dir, s, 0.8 * limitOf(e, group) * Math.min(1, VEH[kind].speed) * drv, lane, 0, drv);
+      const a = make(kind, e, dir, s, 0.8 * Math.min(limitOf(e, group) * Math.min(1, VEH[kind].speed), VEH[kind].vmax) * drv, lane, 0, drv);
       agents.push(a);
       return a;
     }
     return null;
   }
-  const desired = (a, e) => limitOf(e, a.group) * Math.min(1, VEH[a.kind].speed) * a.drv; // never over the limit
+  const desired = (a, e) => Math.min(limitOf(e, a.group) * Math.min(1, VEH[a.kind].speed), VEH[a.kind].vmax) * a.drv; // never over the limit nor the kind's top speed (catalog)
 
   /** The way on from edge e (dir, arriving with heading inH) for a: {e, dir}, {out: true} (leaves the map) or a
    *  U-turn at a dead end. Random by a's own rng: straight-ish and bigger roads likelier. */

@@ -9,26 +9,28 @@
 // drawn by kind, not a traffic count.
 
 /** Vehicle kinds. len / wid in "units" (a motorbike's length; buses and trucks drawn shorter than life so they do not
- *  dwarf the map's buildings); speed relative to a motorbike; cls road (bike/car/big). */
+ *  dwarf the map's buildings); speed relative to a motorbike; cls road (bike/car/big); vmax (m/s): the catalog's
+ *  motion.speed_mps top (data/catalog/vehicle.json, the archetype with this sticker; core/rules/kinematics.test.mjs keeps
+ *  them equal): the shared sim never drives a kind faster (a bicycle at 30 km/h, a motorbike at 77 km/h). */
 export const VEH = [
-  { id: "scooter", label: "Scooter", len: 1, wid: 0.42, speed: 1, cls: "bike" },
-  { id: "underbone", label: "Underbone motorbike (xe số)", len: 1, wid: 0.34, speed: 1, cls: "bike" },
-  { id: "sport", label: "Manual motorbike", len: 1.1, wid: 0.4, speed: 1.1, cls: "bike" },
-  { id: "escooter", label: "Electric scooter", len: 0.95, wid: 0.42, speed: 0.85, cls: "bike" },
-  { id: "delivery", label: "Delivery motorbike", len: 1.05, wid: 0.44, speed: 1, cls: "bike" },
-  { id: "cargo", label: "Motorbike carrying goods", len: 1.3, wid: 0.9, speed: 0.8, cls: "bike" },
-  { id: "bicycle", label: "Bicycle", len: 0.9, wid: 0.2, speed: 0.5, cls: "bike" },
-  { id: "xichlo", label: "Cyclo (xích lô)", len: 1.45, wid: 0.62, speed: 0.4, cls: "bike" },
-  { id: "sedan", label: "Sedan", len: 2.4, wid: 0.95, speed: 1.15, cls: "car" },
-  { id: "hatch", label: "Hatchback", len: 2.0, wid: 0.92, speed: 1.15, cls: "car" },
-  { id: "suv", label: "SUV", len: 2.5, wid: 1.05, speed: 1.15, cls: "car" },
-  { id: "mpv", label: "Minivan (MPV)", len: 2.5, wid: 1.0, speed: 1.1, cls: "car" },
-  { id: "pickup", label: "Pickup truck", len: 2.7, wid: 1.0, speed: 1.1, cls: "car" },
-  { id: "taxi", label: "Taxi", len: 2.4, wid: 0.95, speed: 1.15, cls: "car" },
-  { id: "bus", label: "City bus", len: 3.4, wid: 1.25, speed: 0.85, cls: "big" },
-  { id: "coach", label: "Sleeper coach", len: 3.8, wid: 1.25, speed: 1, cls: "big" },
-  { id: "boxtruck", label: "Box truck", len: 2.9, wid: 1.15, speed: 0.9, cls: "big" },
-  { id: "container", label: "Container truck", len: 4.2, wid: 1.25, speed: 0.8, cls: "big" },
+  { id: "scooter", label: "Scooter", len: 1, wid: 0.42, speed: 1, cls: "bike", vmax: 14 },
+  { id: "underbone", label: "Underbone motorbike (xe số)", len: 1, wid: 0.34, speed: 1, cls: "bike", vmax: 14 },
+  { id: "sport", label: "Manual motorbike", len: 1.1, wid: 0.4, speed: 1.1, cls: "bike", vmax: 14 },
+  { id: "escooter", label: "Electric scooter", len: 0.95, wid: 0.42, speed: 0.85, cls: "bike", vmax: 14 },
+  { id: "delivery", label: "Delivery motorbike", len: 1.05, wid: 0.44, speed: 1, cls: "bike", vmax: 14 },
+  { id: "cargo", label: "Motorbike carrying goods", len: 1.3, wid: 0.9, speed: 0.8, cls: "bike", vmax: 14 },
+  { id: "bicycle", label: "Bicycle", len: 0.9, wid: 0.2, speed: 0.5, cls: "bike", vmax: 5 },
+  { id: "xichlo", label: "Cyclo (xích lô)", len: 1.45, wid: 0.62, speed: 0.4, cls: "bike", vmax: 5 },
+  { id: "sedan", label: "Sedan", len: 2.4, wid: 0.95, speed: 1.15, cls: "car", vmax: 22 },
+  { id: "hatch", label: "Hatchback", len: 2.0, wid: 0.92, speed: 1.15, cls: "car", vmax: 22 },
+  { id: "suv", label: "SUV", len: 2.5, wid: 1.05, speed: 1.15, cls: "car", vmax: 22 },
+  { id: "mpv", label: "Minivan (MPV)", len: 2.5, wid: 1.0, speed: 1.1, cls: "car", vmax: 22 },
+  { id: "pickup", label: "Pickup truck", len: 2.7, wid: 1.0, speed: 1.1, cls: "car", vmax: 22 },
+  { id: "taxi", label: "Taxi", len: 2.4, wid: 0.95, speed: 1.15, cls: "car", vmax: 22 },
+  { id: "bus", label: "City bus", len: 3.4, wid: 1.25, speed: 0.85, cls: "big", vmax: 20 },
+  { id: "coach", label: "Sleeper coach", len: 3.8, wid: 1.25, speed: 1, cls: "big", vmax: 20 },
+  { id: "boxtruck", label: "Box truck", len: 2.9, wid: 1.15, speed: 0.9, cls: "big", vmax: 22 },
+  { id: "container", label: "Container truck", len: 4.2, wid: 1.25, speed: 0.8, cls: "big", vmax: 22 },
 ];
 export const VI = Object.fromEntries(VEH.map((v, i) => [v.id, i]));
 

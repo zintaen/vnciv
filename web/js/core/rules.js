@@ -6,7 +6,8 @@
 //     contacts: e = {id (catalog id), cat?: land|water|air|road, lane?, road (m into a carriageway / track bed), water
 //     (m into water) or wet (its point on a water land use), house (m into a building), hull? [wet…], month?, ground?
 //     (m between its base and the drawn surface: + above, − below)}
-//       offCarriageway, offBuildings, landOnLand, vesselOnWater, inSeason, laneOk, groundContact, onSidewalk, natureKnown
+//       offCarriageway, offBuildings, landOnLand, vesselOnWater, inSeason, laneOk, speedOk (e.speed m/s), groundContact,
+//       onSidewalk, natureKnown
 //     (a street tile's things probe as e = {id, kerb (m off the carriageway's edge), nature, road, house, wet}:
 //     thingProbe below)
 //   per set — over many entities at once:
@@ -22,6 +23,7 @@
 //       noStacked(points, minD)               pairs of things of one kind group standing on one spot (two houses, one footprint)
 //       scaleContinuity(frames, eps)          drawn sizes follow the zoom frame by frame: no step while the zoom rests (the
 //                                             settle), never more change than the zoom itself
+//       motionOk(p, q, dt)                    one mover between two samples: no jump past v·dt, no |Δv|/dt past A_MAX
 //   Each family lives in core/rules/<family>.js and exports its per-entity rules as RULES = [[order, rule], …]: a new
 //   rule is a line in its family's file; a new family is one import below.
 import * as contact from "./rules/contact.js";
@@ -31,6 +33,7 @@ import * as traffic from "./rules/traffic.js";
 import * as distribution from "./rules/distribution.js";
 import * as scale from "./rules/scale.js";
 import * as conservation from "./rules/conservation.js";
+import * as kinematics from "./rules/kinematics.js";
 export * from "./rules/contact.js";
 export * from "./rules/domain.js";
 export * from "./rules/time.js";
@@ -38,8 +41,9 @@ export * from "./rules/traffic.js";
 export * from "./rules/distribution.js";
 export * from "./rules/scale.js";
 export * from "./rules/conservation.js";
+export * from "./rules/kinematics.js";
 
-export const FAMILIES = { contact, domain, time, traffic, distribution, scale, conservation };
+export const FAMILIES = { contact, domain, time, traffic, distribution, scale, conservation, kinematics };
 /** The per-entity rules of these families, by their order. */
 export const collect = (fams) => Object.values(fams).flatMap((f) => f.RULES || []).sort((a, b) => a[0] - b[0]).map((r) => r[1]);
 export const RULES = collect(FAMILIES);

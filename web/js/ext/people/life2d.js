@@ -218,8 +218,10 @@ export function createLife2D(H) {
         const id = a >= 0 ? T.things.arch[a] : null, vis = id && S_DRAW.test(id) ? visualOf(id) : null;
         if (!vis?.model) continue;
         const tm = archetype(id)?.visual?.scale?.true_m;
-        out.push([vis.model, (q.x + 0.5) * s + x / M, (q.y + 0.5) * s - y / M, Math.cos(hd || 0), -Math.sin(hd || 0), Array.isArray(tm) ? Math.max(...tm) : 2]);
+        out.push([vis.model, (q.x + 0.5) * s + x / M, (q.y + 0.5) * s - y / M, Math.cos(hd || 0), -Math.sin(hd || 0), Array.isArray(tm) ? Math.max(...tm) : 2, hash(Math.round(x * 10), Math.round(y * 10))]);
       }
+      out.sort((p, q) => p[6] - q[6]); // (by a fixed priority, so the thinning below only ever adds as one zooms in)
+      out.dens = out.length / (s * s);
       tilePts.set(k, out); app.requestDraw?.();
     }, () => tilePts.set(k, []));
     return null;
@@ -230,7 +232,9 @@ export function createLife2D(H) {
     const sel = SD.select((v.x0 + v.x1) / 2, (v.y0 + v.y1) / 2, S_R).slice(0, S_TILES).sort((a, b) => a.x - b.x || a.y - b.y);
     const k1 = V.ps * M_U;
     let n = 0;
-    for (const q of sel) for (const [model, x, y, dx, dy, m] of ptsOf(q) || []) { if (n >= S_CAP || (m * k1) / V.px < S_PX || !inV(x, y)) continue; n++; qp(`kit:${model}`, 0, dx, dy, NaN, x, y, k1, V.sprU, false, 0, true); }
+    // (thinned to about one a drawn footprint, as the country's life: a mapped street's every lamp, stall and sign at
+    // region zoom piled into one block, 300 in a 32 px cell, loop 2D)
+    for (const q of sel) { const P = ptsOf(q) || [], keep = Math.min(1, 1 / ((P.dens || 0) * (C_FOOT * k1) ** 2)); for (const [model, x, y, dx, dy, m, pr] of P) { if (pr >= keep) break; if (n >= S_CAP || (m * k1) / V.px < S_PX || !inV(x, y)) continue; n++; qp(`kit:${model}`, 0, dx, dy, NaN, x, y, k1, V.sprU, false, 0, true); } }
   }
 
   return { ensureLife, life, country, street, get LP() { return LP; }, act: (i) => ACTS[i], stats: () => ({ places: LP?.length || 0, people: lifeN, acts: [...lifeActs] }) };

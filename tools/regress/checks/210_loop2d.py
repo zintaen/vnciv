@@ -14,12 +14,13 @@ CHECKS = [
          expect="__HB.every((r) => r.figures > 5000 && r.habitat <= 0.01 * r.figures) || (console.log(JSON.stringify(__HB.map((r) => ({ n: r.figures, h: r.habitat, at: r.habitatAt.slice(0, 4) })))), false)"),
     # the country's regional life is thinned to one figure a drawn footprint (life2d.js C_FOOT): from the region zoom on,
     # a tile's whole 3 km life disc of herds and ponds no longer piles into one grey blob (loop 2D round 1: Vinh at
-    # s=3.2, 37 catalog figures in one 32 px cell; s=1, 272)
+    # s=3.2, 37 catalog figures in one 32 px cell; s=1, 272); the v2 street tiles' things too (round 5: Hà Nội's mapped
+    # stalls, lamps and signs, 315 in one cell at s 3.2)
     dict(name="rules 2D: catalog figures never pile up into a blob (one a drawn footprint)",
          steps=[("js", "Date.now = () => Date.parse('2026-06-15T03:00:00Z')"),
-                ("js", "import('./dev/probe2d.js').then(async (m) => { const R = []; for (const [x, y, s] of [[4005, 2663, 3.2], [4005, 2663, 1], [4250, 1700, 2.6]]) R.push(await m.check({ x, y, s, ms: 700, glyphs: false })); window.__CR = R; })"),
+                ("js", "import('./dev/probe2d.js').then(async (m) => { const R = []; for (const [x, y, s] of [[4005, 2663, 3.2], [4005, 2663, 1], [4250, 1700, 2.6], [4131, 1511, 3.2], [4131, 1511, 2]]) R.push(await m.check({ x, y, s, ms: 700, glyphs: false })); window.__CR = R; })"),
                 ("until", "!!window.__CR", 180000)],
-         expect="__CR.every((r) => r.figures > 3000) && __CR[0].crowd <= 20 && __CR[1].crowd <= 60 && __CR[2].crowd <= 25 || (console.log(JSON.stringify(__CR.map((r) => [r.figures, r.crowd]))), false)"),
+         expect="__CR.every((r) => r.figures > 3000) && __CR[0].crowd <= 20 && __CR[1].crowd <= 60 && __CR[2].crowd <= 25 && __CR[3].crowd <= 25 && __CR[4].crowd <= 25 || (console.log(JSON.stringify(__CR.map((r) => [r.figures, r.crowd]))), false)"),
     # road vehicles on drawn roads at the zooms between the hex roads and the square's streets too (loop 2D round 2: the
     # regional layer's cyclos circled a ring over Hà Nội's blocks at s=10–12, outside the scene square; from MID_RPX on
     # they come from the street layer's VEH mix on the drawn roads)
@@ -51,7 +52,7 @@ CHECKS = [
     # xuồng and ghe 24-160 px off any drawn water round Cần Thơ)
     dict(name="rules 2D: boats only on water the map draws (Cần Thơ, a highway view, the Mekong)",
          steps=[("js", "Date.now = () => Date.parse('2026-06-15T03:00:00Z')"),
-                ("js", "import('./dev/probe2d.js').then(async (m) => { const R = []; for (const [x, y, s] of [[4098.7, 7635.8, 40], [4098.7, 7635.8, 12], [3309.4, 7819.4, 3.2], [4763.7, 1553.1, 1]]) R.push(await m.check({ x, y, s, ms: 700, glyphs: false })); window.__BT = R; })"),
+                ("js", "import('./dev/probe2d.js').then(async (m) => { const R = []; for (const [x, y, s] of [[4098.7, 7635.8, 40], [4098.7, 7635.8, 12], [3309.4, 7819.4, 3.2], [4763.7, 1553.1, 1], [4797.7, 7449.5, 1], [4190, 7878.4, 1]]) R.push(await m.check({ x, y, s, ms: 700, glyphs: false })); window.__BT = R; })"),
                 ("until", "!!window.__BT", 180000)],
          expect="__BT.every((r) => r.boatsOnLand === 0) || (console.log(JSON.stringify(__BT.map((r) => [r.boatsOnLand, r.boatsOnLandAt.slice(0, 2)]))), false)"),
 ]

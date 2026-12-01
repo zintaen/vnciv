@@ -34,9 +34,9 @@ const RINGS = {
 const GROUND_2D = { 2: "#8fa86c", 3: "#a4a676", 4: "#56744f", 5: "#6f8a5c", 6: "#82996a", 7: "#878f74", 8: "#8f8c8c", 11: "#6a8a6a", 12: "#4b6e56", 13: "#b5a988", 14: "#8f9480", 15: "#8c9378" };
 // the atlas's own waterways (data/sacred_rivers*.json, OSM: the 2D map's rivers, canals and streams) as water ribbons
 // draped on the ground, smoothed, at a width by class (OSM has no width for most: an illustrative one, about a typical
-// channel's), replacing the country layer's coarse river strokes; where a street tile is in, its OSM water areas and
+// channel's; streams only from zoom 100; a calm tone, so the houses and fields read), replacing the country layer's coarse river strokes; where a street tile is in, its OSM water areas and
 // waterways at their mapped width draw too (game/detail/draw.js)
-const WATERWAY_M = { river: 40, canal: 12, stream: 5 }, WATERWAY_ON = { river: "rivers", canal: "waterways", stream: "waterways" };
+const WATERWAY_M = { river: 30, canal: 8, stream: 3 }, WATERWAY_MIN = { river: 0, canal: 0, stream: 100 }, WATERWAY_C = "#79a3b4", WATERWAY_ON = { river: "rivers", canal: "waterways", stream: "waterways" };
 // the world's parts and the map switch that shows each (the ground and its tree cover are the base map: always)
 const PARTS = { houses: "regions-arch", line1: "roads", line2: "rail", line3: null, line4: null, sea: null }; // (the sea plane never: where no tile is yet, the 2D map shows, not a blank)
 const STREETS = "streets"; // the C14 street tiles (OSM buildings and streets)
@@ -91,7 +91,7 @@ export function start(app) {
     const stream = S.createStream({ scene: holder }, { frame, base: 0, half: 0, phone, kick, life: false, cover: false, detail: v.streets, rings: RINGS[phone ? "phone" : "desk"] || undefined });
     stream.setColors(GROUND_2D);
     for (const c of stream.root.children) if (c.userData.part === "sea") c.visible = false; // (never drawn here)
-    W = { stripGeo: S.stripGeo, wwMat: new MeshLambertMaterial({ color: "#4a8db0", polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }), ww: null, scene, holder, camera, sun, hemi, stream, frame, base: null, A: [1 / M, 0, 0, -1 / M, frame.x, frame.y], mat: new Array(16) };
+    W = { stripGeo: S.stripGeo, wwMat: new MeshLambertMaterial({ color: WATERWAY_C, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }), ww: null, scene, holder, camera, sun, hemi, stream, frame, base: null, A: [1 / M, 0, 0, -1 / M, frame.x, frame.y], mat: new Array(16) };
     layer.setGround?.(groundUnits);
     app.twofive?.hold("atlas25d", true);
   }
@@ -124,12 +124,12 @@ export function start(app) {
       }).catch(() => { wwLoad = null; });
       return;
     }
-    const key = `${Math.round(cam.x / 4)},${Math.round(cam.y / 4)},${W.stream.stats.tiles},${v.rivers},${v.waterways}`;
+    const key = `${Math.round(cam.x / 4)},${Math.round(cam.y / 4)},${W.stream.stats.tiles},${v.rivers},${v.waterways},${cam.scale >= 100}`;
     if (key === wwKey || tn - wwAt < 1500) return;
     wwKey = key; wwAt = tn;
     const S = W.stream, fx = W.frame.x, fy = W.frame.y, list = [];
     for (const [cls, lines] of Object.entries(wwData)) {
-      if (!WATERWAY_M[cls] || !v[WATERWAY_ON[cls]]) continue;
+      if (!WATERWAY_M[cls] || !v[WATERWAY_ON[cls]] || cam.scale < WATERWAY_MIN[cls]) continue; // (the small streams and ditches only close up)
       for (const l of lines) {
         const p = decodePath(l, 1);
         let near = false;

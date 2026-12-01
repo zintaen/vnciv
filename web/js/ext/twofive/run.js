@@ -232,9 +232,10 @@ export function start(app) {
       const mx = A[0] * o.x + A[1] * o.y + A[4], my = A[2] * o.x + A[3] * o.y + A[5], r = (gl ? L.radius(o.name) : 300) * k;
       if (mx + r < v.x0 || mx - r > v.x1 || my + r < v.y0 || my - r > v.y1 + 300 * k) continue;
       if (gl) {
-        const rad = L.radius(o.name), px = 2 * rad * pxPerM, want = px > 90 ? 1 : px > 40 ? 2 : 3, lit = frame.night > 0.05 && !!L.info(o.name)?.night;
+        const rad = L.radius(o.name), px = 2 * rad * pxPerM, top = app.atlas25d?.stats.alpha > 0.5 ? 2 : 3; // (in the 2.5D atlas's world no card level: a solid model beside its houses)
+        const want = Math.min(top, px > 90 ? 1 : px > 40 ? 2 : 3), lit = frame.night > 0.05 && !!L.info(o.name)?.night;
         let got = false;
-        for (let l = want; l <= 3 && !got; l++) if (L.need(o.name, l)) got = L.put(o.name, l, mx, my, 0, k, null, lit);
+        for (let l = want; l <= top && !got; l++) if (L.need(o.name, l)) got = L.put(o.name, l, mx, my, 0, k, null, lit);
         if (!got && L.need(o.name, 0)) got = L.put(o.name, 0, mx, my, 0, k, null, lit);
         if (got) stats.sites++;
       } else if (atlas) {

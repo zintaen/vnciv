@@ -19,7 +19,7 @@ import { archetypesOf } from "../../core/entities.js";
 import { symbolPxPerM, carrierFit, trueScale, FIGURE_MAX_PX, uprightFit, UPRIGHT_MAX_M } from "../../core/scale.js";
 
 const LANE_M = 3.5; // m: a lane's width (a vehicle's own size: street/mix.js VEH lenM, wM, the catalog's)
-const SLOW_MS = 8, SLOW_N = 40, IDLE_FREE_MS = 30000;
+const SLOW_MS = 8, SLOW_N = 40, IDLE_FREE_MS = 30000, LAMP_MIN_PX = 0.8;
 const TAU = 2 * Math.PI;
 
 /** Starts the layer (ext/twofive/index.js loads this module the first time the map asks for a model). */
@@ -290,7 +290,9 @@ export function start(app) {
       const asset = `veh_${VEH[a.kind].id}`, paint = agentPaint(a.kind, a.id);
       if (gl) L.put(asset, 3, x, y, yawOf(dx / d, dy / d), k * sc3, paint);
       else { const cl = cellOf(asset, dx, dy, paint[0]); if (!cl) continue; stamp(ctx, cl.c, x, y, (k * sc3) / cl.ppm, cl.img); }
-      lamps.push(x, y, dx / d, dy / d, hl * (sc3 / m), VEH[a.kind].cls === "bike" ? 0 : 1);
+      // (lamps only on a vehicle drawn at least LAMP_MIN_PX long: at s 12 the square's true-size traffic is a tenth of a pixel
+      // and its lamps' glows, each held at 1.2 css px, piled into a white speckle cloud over District 1 at night, loop 2D)
+      if (2 * hl * (sc3 / m) * cam.scale >= LAMP_MIN_PX) lamps.push(x, y, dx / d, dy / d, hl * (sc3 / m), VEH[a.kind].cls === "bike" ? 0 : 1);
       shown++;
     }
   }

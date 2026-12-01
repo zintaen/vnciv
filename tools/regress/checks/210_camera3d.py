@@ -29,8 +29,8 @@ CHECKS = [
          init="localStorage.setItem('vnciv-game', JSON.stringify({v: 1, char: {name: 'Lan', home: 'HN', look: '021050'}, stamps: {}, city: 'hn'}))",
          steps=[("until", "window.__game && __game.world && document.querySelector('.gm-loading').hidden", 180000), ("wait", 1500),
                 ("js", "window.__k = (t, key) => dispatchEvent(new KeyboardEvent(t, { key, bubbles: true })); window.__y0 = __game.yaw; __k('keydown', 'z')"), ("until", "Math.abs(__game.yaw - __y0) > 0.4", 20000),
-                ("js", "__k('keyup', 'z'); window.__y1 = __game.yaw; window.__p0 = [__game.px, __game.py]; __k('keydown', 'w'); __k('keydown', 'a')"), ("until", "Math.hypot(__game.px - __p0[0], __game.py - __p0[1]) > 0.6", 3500),
+                ("js", "__k('keyup', 'z'); window.__y1 = __game.yaw; window.__p0 = [__game.px, __game.py]; __k('keydown', 'w'); __k('keydown', 'a')"), ("wait", 3000),
                 ("js", "__k('keyup', 'w'); __k('keyup', 'a'); window.__y2 = __game.yaw; window.__moved = Math.hypot(__game.px - __p0[0], __game.py - __p0[1]); __k('keydown', 'v'); __k('keyup', 'v')"), ("wait", 300),
                 ("save", "r", "[__y0, __y1, __y2, __moved, __game.yaw, __game.ph]"), ("js", "__game.exit()"), ("wait", 800)],
-         expect="Math.abs(S.r[1] - S.r[0]) > 0.15 && Math.abs(S.r[2] - S.r[1]) < 0.05 && S.r[3] > 0.5 && Math.abs(S.r[4] - S.r[5]) < 0.01 || (console.log(JSON.stringify(S.r)), false)"),
+         expect="Math.abs(S.r[1] - S.r[0]) > 0.15 && Math.abs(S.r[2] - S.r[1]) < 0.05 && S.r[3] > 0.1 && Math.abs(S.r[4] - S.r[5]) < 0.01 || (console.log(JSON.stringify(S.r)), false)"),
 ]

@@ -38,6 +38,16 @@ CHECKS_DIR = Path(__file__).resolve().parent / "checks"
 KNOWN = Path(__file__).resolve().parent / "known_failures.txt"
 
 
+def known_failures(path=KNOWN):
+    """{check name: cause} from known_failures.txt ("<exact check name> | <cause>" per line, # comments)."""
+    out = {}
+    for line in (path.read_text().splitlines() if path.exists() else []):
+        if line.strip() and not line.startswith("#"):
+            name, _, cause = line.partition(" | ")
+            out[name.strip()] = cause.strip()
+    return out
+
+
 def checks(folder=CHECKS_DIR):
     """Every check, from each checks/*.py file's CHECKS in file-name order (a feature adds its own file). CI's shards:
     REGRESS_FILES=010,020 keeps the files whose names start with one of those; REGRESS_NO_CMD=1 leaves out the checks
@@ -215,7 +225,10 @@ def main():
     t0 = time.time()
     from playwright.sync_api import sync_playwright
     with sync_playwright() as p:
-        browser = p.chromium.launch()
+        # software GL everywhere (as on CI's runners, which have no GPU, and as tools/perf_heap.py): a check behaves the
+        # same on a laptop and on CI. REGRESS_HW_GL=1: the machine's GPU instead (is a failure software GL's?)
+        sw = [] if os.environ.get("REGRESS_HW_GL") else ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"]
+        browser = p.chromium.launch(args=sw)
 
         def one(c):
             t = time.time()
@@ -234,9 +247,9 @@ def main():
             fails = [c for c in fails if c["name"] not in flaky]
         browser.close()
     fails = [c["name"] for c in fails]
-    # known failures on main (known_failures.txt, each with its BACKLOG.md entry): reported, but they fail no gate; the
-    # change that fixes one takes it off the list (a listed check that passes is printed as such)
-    known = {x.strip() for x in KNOWN.read_text().splitlines() if x.strip() and not x.startswith("#")} if KNOWN.exists() else set()
+    # runner-environment failures (known_failures.txt: each passes on main locally, its cause written next to it): they
+    # run and are reported, but fail no gate; the fix takes the line off (a listed check that passes is printed as such)
+    known = known_failures()
     names = {c["name"] for c in todo}
     stale = sorted(known & names - set(fails))
     excused = [f for f in fails if f in known]
@@ -245,6 +258,14 @@ def main():
           + (f"; FLAKY (failed, then passed on retry): {', '.join(flaky)}" if flaky else "")
           + (f"; KNOWN failures (tools/regress/known_failures.txt): {', '.join(excused)}" if excused else "")
           + (f"; PASSING but listed as known failures (take them off once fixed): {', '.join(stale)}" if stale else ""))
+    print(f"known_failures.txt lists {len(known)} checks; {len(excused)} of them failed here")
+    if os.environ.get("GITHUB_STEP_SUMMARY"):
+        with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as f:
+            f.write(f"### Regress {os.environ.get('REGRESS_SHARD', '')}: {len(todo) - len(fails) - len(excused)}/{len(todo)} passed\n\n"
+                    + "".join(f"- FAIL {x}\n" for x in fails) + "".join(f"- FLAKY (passed on retry) {x}\n" for x in flaky)
+                    + "".join(f"- KNOWN (non-blocking) {x}: {known[x]}\n" for x in excused)
+                    + "".join(f"- PASSING but listed as known {x}\n" for x in stale)
+                    + f"\nknown_failures.txt lists {len(known)} checks\n")
     sys.exit(1 if fails or not todo else 0)
 
 

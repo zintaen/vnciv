@@ -182,27 +182,36 @@ jobs:
         run: uv run --with $PW python tools/regress.py
 
   memory:
-    name: memory ${{ matrix.shard }} (head vs main)
+    name: memory ${{ matrix.tree }} ${{ matrix.shard }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        shard: ["0/2", "1/2"] # the regress memory checks (one per path), split by index; one journey each ~10 min here
+        # head's perf_heap.py on head's web/ and on main's web/, each on its own runner (both on one runner at once timed
+        # out a ride); the regress memory checks (one per path) split by index. memory-compare gates on the pair.
+        tree: [head, main]
+        shard: ["0/2", "1/2"]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: matrix.tree == 'main'
         with:
           persist-credentials: false
           ref: main
           path: .main
       - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
-      - name: Web binaries (head and main)
+      - name: The tree to measure
+        id: t
+        run: echo "dir=$([ '${{ matrix.tree }}' = main ] && echo .main || echo .)" >> "$GITHUB_OUTPUT"
+      - name: Web binaries, packed data
+        working-directory: ${{ steps.t.outputs.dir }}
         run: |
           python3 tools/store.py pull --web
-          (cd .main && python3 tools/store.py pull --web)
+          python3 -c "from pipeline.build.pack import ensure; ensure()"
+      # (main's pipeline serve may not relay the archives from the CDN yet: its tree gets local copies)
       - id: dev
         run: echo "key=$(python3 tools/store.py dev-key)" >> "$GITHUB_OUTPUT"
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -213,20 +222,48 @@ jobs:
             web/dev/country
             web/dev/streets
           key: devtiles-${{ steps.dev.outputs.key }}
-      - name: Tile archives (main's share head's files where they match)
+      - name: Tile archives
+        env:
+          DIR: ${{ steps.t.outputs.dir }}
         run: |
           python3 tools/store.py pull --dev
-          mkdir -p .main/web/dev && cp -al web/dev/h3 web/dev/game web/dev/country web/dev/streets .main/web/dev/
-          python3 -c "import sys; from pathlib import Path; sys.path.insert(0, 'tools'); import store; store.dev_pull(Path('.main').resolve())"
-          for t in . .main; do (cd $t && python3 -c "from pipeline.build.pack import ensure; ensure()"); done
+          if [ "$DIR" != . ]; then
+            mkdir -p "$DIR/web/dev" && cp -al web/dev/h3 web/dev/game web/dev/country web/dev/streets "$DIR/web/dev/"
+            python3 -c "import sys; from pathlib import Path; sys.path.insert(0, 'tools'); import store; store.dev_pull(Path('$DIR').resolve())"
+          fi
       - run: uv run --no-project --with $PW playwright install --with-deps chromium
-      - name: perf_heap, head and main side by side
-        run: uv run --no-project --with $PW python tools/ci_memory.py . .main --runs 1 --shard ${{ matrix.shard }}
+      - name: perf_heap (head's script) on ${{ matrix.tree }}
+        env:
+          SHARD: ${{ matrix.shard }}
+          TREE: ${{ matrix.tree }}
+          DIR: ${{ steps.t.outputs.dir }}
+        run: uv run --no-project --with $PW python tools/ci_memory.py measure . "$DIR" "$TREE-${SHARD%/*}.json" --runs 1 --shard "$SHARD"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: memory-${{ matrix.tree }}-${{ strategy.job-index }}
+          path: ${{ matrix.tree }}-*.json
+          retention-days: 7
+
+  memory-compare:
+    name: memory (head vs main)
+    needs: memory
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: memory-*
+          merge-multiple: true
+          path: mem
+      - run: python3 tools/ci_memory.py compare mem/*.json
 
   gates:
     name: gates
     if: always()
-    needs: [unit, i18n, build, data, validate-world, regress, memory]
+    needs: [unit, i18n, build, data, validate-world, regress, memory, memory-compare]
     runs-on: ubuntu-latest
     steps:
       - name: Every gate passed

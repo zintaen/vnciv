@@ -94,9 +94,10 @@ export function mount(app, on) {
   const dec = {}; // waterway class → {lines: [{p, b, n, cls}], tiles: Map(key → Path2D)}
   const TILE = 400;
   // per class, its tiers: [from Rpx, which lines (named; longer than km; the rest), stroke colour, min px, max px, px per Rpx]
+  // (widening toward street zoom, so the Mekong still reads as canal country at L4/L5 under the 8% cover gate)
   const WW = {
-    canal: [[10, "named", "rgba(52,118,172,.8)", 0.8, 2, 0.02], [60, 6, "rgba(66,132,184,.65)", 0.6, 1.4, 0.01], [150, 0, "rgba(90,150,198,.5)", 0.5, 1, 0.005]],
-    stream: [[18, "named", "rgba(70,135,190,.7)", 0.7, 1.6, 0.015], [120, 8, "rgba(84,146,196,.55)", 0.5, 1.2, 0.008], [250, 0, "rgba(100,160,206,.45)", 0.5, 1, 0.004]],
+    canal: [[10, "named", "rgba(44,110,168,.9)", 0.8, 5, 0.02], [60, 6, "rgba(52,120,176,.82)", 0.7, 4, 0.008], [150, 0, "rgba(70,134,188,.7)", 0.6, 2.5, 0.004]],
+    stream: [[18, "named", "rgba(60,126,182,.82)", 0.7, 3.5, 0.015], [120, 8, "rgba(72,136,190,.7)", 0.6, 2.6, 0.005], [250, 0, "rgba(90,150,198,.6)", 0.5, 1.8, 0.0025]],
   };
   const tierOf = (cls, n, km) => WW[cls].findIndex(([, w]) => (w === "named" ? n >= 0 : km >= w));
   let get = null, fRoutes = null;

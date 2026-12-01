@@ -54,6 +54,10 @@ Handoff 2026-12-01 (previous session):
   - Any console warning fails a regress check.
   - In zsh, write `"${r}:path"`, not `"$r:path"`.
 
+- (from loop3d, 2026-12-01) One height per person archetype: 9 kit walkers are now a rigged figure's `visual.lod_far`
+  with `scale.lod_k` (catalog). life2d draws them at that scale. The map's sticker sheets (twofive/models.js `school:
+  P("walker_school")` and the others in run.js's figure size) still draw the kit model at its own height:
+  walker_school at 1.52 m, where the archetype is 1.35 m. To fix, read the catalog's lod_k there.
 ## loop3d
 - Owner report 2026-12-01 (park in a city scene, riding):
   - Many NPCs stand still in groups.
@@ -106,6 +110,18 @@ Handoff 2026-12-01 (previous session):
   - If the catalog fetch takes over 1.5 s, the trees can still swap.
   - The game built cap has about 2 kB of headroom.
 
+- Handoff 2026-12-01 (this session), branch `wt/loop3d`, not landed yet. The heavy gates were cancelled at main's
+  request (landing queue). On top of 2d2ff1c:
+  - e0763e0: free orbit (drag or Z / X; V re-centres; follows again 4 s after the last look-around; Q stays the
+    quests key) and the leaf fade (2.5–5 m plus the sightline).
+  - 80f3d3f: one occupancy of the ground (place.js), parked vehicles at the kerb sized by the catalog, the validate
+    `occupied` gate, walking people always rigged in life groups, the xe ôm standing driver, `lod_far` / `lod_k`, and
+    junction plates naming the crossing streets.
+  - 23f17e6: perf_heap GPU counts KTX2 and array textures.
+  - Gates done: unit tests, the static validate over all 65 scenes (`occupied` 0, props 0), regress 210 hn/dn/hcm/hue.
+  - Still to run: the orbit check, the full validate, a full regress with perf_heap ×5 on both paths (re-baseline
+    direct-entry GPU with the new count), and the build plus payload (game cap 662, about 2 kB of headroom before
+    this branch).
 ## feature (waves)
 - Parity (F1, 2026-12-01): people at places differ between the views. life2d and life3d name the same park
   differently (`kind:x10:y10` vs `scene:park:i`), and 3D also filters by landcover. Only traffic is identical today.

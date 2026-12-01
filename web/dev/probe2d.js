@@ -129,7 +129,7 @@ export async function check({ x, y, s, ms = 1200, glyphs = true, trace = false }
   // core/life; each stands just below its "life" hit point on the people layer, by up to a figure's height)
   const P0 = A.people, hitsX = new Map(), fig = (await imp("core/scale.js")).symbolPxPerM(Rpx) * 2.5; // (css px: a figure's height and some)
   for (let k = 0, n = P0?.state?.hits || 0; k < n; k++) { const o = P0.at(k); if (o?.kind === "life") { const bx = Math.round(o.x * cam.scale / 4); (hitsX.get(bx) || hitsX.set(bx, []).get(bx)).push(o.y * cam.scale); } }
-  const placeBound = (f) => { const bx = Math.round(f.x * cam.scale / 4), fy = f.y * cam.scale; for (const b of [bx - 1, bx, bx + 1]) for (const hy of hitsX.get(b) || []) if (fy - hy >= -2 && fy - hy <= fig) return true; return false; };
+  const placeBound = (f) => { const bx = Math.round(f.x * cam.scale / 4), fy = f.y * cam.scale, r = f.a?.domain === "prop" ? Math.ceil(fig / 4) : 1; for (let b = bx - r; b <= bx + r; b++) for (const hy of hitsX.get(b) || []) if (fy - hy >= (r > 1 ? -fig : -2) && fy - hy <= fig) return true; return false; }; // (a place's props, a table or a stall, stand a little aside of its people)
   const habitat = Rpx >= 26 ? F.filter((f) => f.a && f.sheet === "kit" && CA.cityArtAt(w, f.x, f.y) && Rl.habitatOk({ id: f.a.id, cover: CA.CITY_COVER }, f.a) && !placeBound(f)) : [];
   // crowd: the most catalog figures (sheet kit) one frame stands in one 32 css px cell (a herd drawn as a blob)
   const cells = new Map(), t0 = F.find((f) => f.sheet === "kit")?.t;

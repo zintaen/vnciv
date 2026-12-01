@@ -31,4 +31,12 @@ Builds new features and the diversity and quality waves, while the two loop sess
    - (b) separating game state from rendering, with the core moving to TypeScript;
    - (c) asset pipeline and animated characters;
    - (d) content authoring for quests, NPCs and dialogue.
+   Owner decisions (2026-12-01):
+   - **CSP:** allow `wasm-unsafe-eval` for self-hosted wasm only, so KTX2 texture compression (the basis transcoder
+     on our own CDN) can be turned on. No wasm from other origins.
+   - **Cloud save now** (not file export first). The rules:
+     - The save is a versioned GameState with migrations.
+     - It is encrypted on the device with a key derived from the player's PIN, and the Worker stores only ciphertext.
+     - Personal data (age, gender, appearance details) is never readable server-side.
+     - Deleting the account deletes the save.
 3. **Diversity and quality waves** W1–W6 in BACKLOG.md, coordinated with the loops that own the files.

@@ -162,8 +162,9 @@ jobs:
       fail-fast: false
       matrix:
         # every check of tools/regress/checks/ (the rules-2D ones in sprites and models mode included), round robin over
-        # the shards (REGRESS_SHARD): ~47 min of checks on these runners, ~6 min a shard. A check that fails and then
-        # passes on its retry is reported FLAKY in the log and does not fail the gate; one listed in
+        # the shards (REGRESS_SHARD): ~47 min of checks on these runners, ~6 min a shard. A failed check runs once more
+        # and fails the gate only if it fails twice; every first-try failure goes to the flake report (job summary and
+        # the regress-flakes-* artifact) for the loops to harden; one listed in
         # tools/regress/known_failures.txt (failing on main, with its BACKLOG entry) is reported KNOWN, not failing.
         shard: ["0/8", "1/8", "2/8", "3/8", "4/8", "5/8", "6/8", "7/8"]
     steps:
@@ -179,7 +180,15 @@ jobs:
           REGRESS_SHARD: ${{ matrix.shard }}
           REGRESS_NO_CMD: "1"
           REGRESS_RETRY: "1"
+          REGRESS_FLAKES: regress-flakes.json
         run: uv run --with $PW python tools/regress.py
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: regress-flakes-${{ strategy.job-index }}
+          path: regress-flakes.json
+          if-no-files-found: ignore
+          retention-days: 14
 
   memory:
     name: memory ${{ matrix.tree }} ${{ matrix.shard }}

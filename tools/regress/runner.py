@@ -249,13 +249,18 @@ def main():
                 err = f"{type(e).__name__}: {str(e).splitlines()[0][:200]}"
             print(f"{'FAIL' if err else 'PASS'} {c['name']} ({time.time() - t:.1f}s)" + (f"\n     {err}" if err else ""), flush=True)
             return err
+        first = {}  # every first-try failure: name → its error (the values the expect logged)
         for c in todo:
-            if one(c):
+            if err := one(c):
                 fails.append(c)
-        if fails and os.environ.get("REGRESS_RETRY"):  # CI: a check that fails, then passes alone, is reported flaky
-            print("\nretrying the failed checks once")
+                first[c["name"]] = err
+        if fails and os.environ.get("REGRESS_RETRY"):  # CI: a failed check runs once more; it fails the run only if it
+            print("\nretrying the failed checks once")  # fails twice (passing then: FLAKY, reported, not blocking)
             flaky = [c["name"] for c in fails if not one(c)]
             fails = [c for c in fails if c["name"] not in flaky]
+        if os.environ.get("REGRESS_FLAKES"):  # the flake report (CI's artifact): which checks to harden, with values
+            Path(os.environ["REGRESS_FLAKES"]).write_text(json.dumps(
+                [{"name": n, "error": e, "passed_on_retry": n in flaky} for n, e in first.items()], ensure_ascii=False, indent=1))
         browser.close()
     fails = [c["name"] for c in fails]
     # runner-environment failures (known_failures.txt: each passes on main locally, its cause written next to it): they
@@ -273,7 +278,8 @@ def main():
     if os.environ.get("GITHUB_STEP_SUMMARY"):
         with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as f:
             f.write(f"### Regress {os.environ.get('REGRESS_SHARD', '')}: {len(todo) - len(fails) - len(excused)}/{len(todo)} passed\n\n"
-                    + "".join(f"- FAIL {x}\n" for x in fails) + "".join(f"- FLAKY (passed on retry) {x}\n" for x in flaky)
+                    + "".join(f"- FAIL {x}\n" for x in fails)
+                    + "".join(f"- FLAKY (failed, then passed on retry; harden it) {x}: `{first[x][:300]}`\n" for x in flaky)
                     + "".join(f"- {'RED, REAL BUG' if known[x].startswith('REAL BUG') else 'KNOWN'} (non-blocking) {x}: {known[x]}\n" for x in excused)
                     + "".join(f"- PASSING but listed as known {x}\n" for x in stale)
                     + f"\nknown_failures.txt lists {len(known)} checks\n")

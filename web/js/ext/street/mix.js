@@ -11,26 +11,29 @@
 /** Vehicle kinds. len / wid in "units" (a motorbike's length; buses and trucks drawn shorter than life so they do not
  *  dwarf the map's buildings); speed relative to a motorbike; cls road (bike/car/big); vmax (m/s): the catalog's
  *  motion.speed_mps top (data/catalog/vehicle.json, the archetype with this sticker; core/rules/kinematics.test.mjs keeps
- *  them equal): the shared sim never drives a kind faster (a bicycle at 30 km/h, a motorbike at 77 km/h). */
+ *  them equal): the shared sim never drives a kind faster (a bicycle at 30 km/h, a motorbike at 77 km/h); lenM, wM (m): the
+ *  catalog's true length and width (visual.scale.true_m[2], [0], kept equal likewise): the sim's body, both views' vehicle; major: the
+ *  catalog places it by highways only (habitat near highway, no land cover: coaches, container trucks), so the sim
+ *  starts it on a trunk or primary road and keeps it on the big roads where it can (kept equal likewise). */
 export const VEH = [
-  { id: "scooter", label: "Scooter", len: 1, wid: 0.42, speed: 1, cls: "bike", vmax: 14 },
-  { id: "underbone", label: "Underbone motorbike (xe số)", len: 1, wid: 0.34, speed: 1, cls: "bike", vmax: 14 },
-  { id: "sport", label: "Manual motorbike", len: 1.1, wid: 0.4, speed: 1.1, cls: "bike", vmax: 14 },
-  { id: "escooter", label: "Electric scooter", len: 0.95, wid: 0.42, speed: 0.85, cls: "bike", vmax: 14 },
-  { id: "delivery", label: "Delivery motorbike", len: 1.05, wid: 0.44, speed: 1, cls: "bike", vmax: 14 },
-  { id: "cargo", label: "Motorbike carrying goods", len: 1.3, wid: 0.9, speed: 0.8, cls: "bike", vmax: 14 },
-  { id: "bicycle", label: "Bicycle", len: 0.9, wid: 0.2, speed: 0.5, cls: "bike", vmax: 5 },
-  { id: "xichlo", label: "Cyclo (xích lô)", len: 1.45, wid: 0.62, speed: 0.4, cls: "bike", vmax: 5 },
-  { id: "sedan", label: "Sedan", len: 2.4, wid: 0.95, speed: 1.15, cls: "car", vmax: 22 },
-  { id: "hatch", label: "Hatchback", len: 2.0, wid: 0.92, speed: 1.15, cls: "car", vmax: 22 },
-  { id: "suv", label: "SUV", len: 2.5, wid: 1.05, speed: 1.15, cls: "car", vmax: 22 },
-  { id: "mpv", label: "Minivan (MPV)", len: 2.5, wid: 1.0, speed: 1.1, cls: "car", vmax: 22 },
-  { id: "pickup", label: "Pickup truck", len: 2.7, wid: 1.0, speed: 1.1, cls: "car", vmax: 22 },
-  { id: "taxi", label: "Taxi", len: 2.4, wid: 0.95, speed: 1.15, cls: "car", vmax: 22 },
-  { id: "bus", label: "City bus", len: 3.4, wid: 1.25, speed: 0.85, cls: "big", vmax: 20 },
-  { id: "coach", label: "Sleeper coach", len: 3.8, wid: 1.25, speed: 1, cls: "big", vmax: 20 },
-  { id: "boxtruck", label: "Box truck", len: 2.9, wid: 1.15, speed: 0.9, cls: "big", vmax: 22 },
-  { id: "container", label: "Container truck", len: 4.2, wid: 1.25, speed: 0.8, cls: "big", vmax: 22 },
+  { id: "scooter", label: "Scooter", len: 1, wid: 0.42, speed: 1, cls: "bike", vmax: 14, lenM: 2.04, wM: 0.71 },
+  { id: "underbone", label: "Underbone motorbike (xe số)", len: 1, wid: 0.34, speed: 1, cls: "bike", vmax: 14, lenM: 2.02, wM: 0.68 },
+  { id: "sport", label: "Manual motorbike", len: 1.1, wid: 0.4, speed: 1.1, cls: "bike", vmax: 14, lenM: 1.94, wM: 0.82 },
+  { id: "escooter", label: "Electric scooter", len: 0.95, wid: 0.42, speed: 0.85, cls: "bike", vmax: 14, lenM: 1.75, wM: 0.78 },
+  { id: "delivery", label: "Delivery motorbike", len: 1.05, wid: 0.44, speed: 1, cls: "bike", vmax: 14, lenM: 1.88, wM: 0.78 },
+  { id: "cargo", label: "Motorbike carrying goods", len: 1.3, wid: 0.9, speed: 0.8, cls: "bike", vmax: 14, lenM: 2.02, wM: 1.16 },
+  { id: "bicycle", label: "Bicycle", len: 0.9, wid: 0.2, speed: 0.5, cls: "bike", vmax: 5, lenM: 1.74, wM: 0.7 },
+  { id: "xichlo", label: "Cyclo (xích lô)", len: 1.45, wid: 0.62, speed: 0.4, cls: "bike", vmax: 5, lenM: 2.51, wM: 1.02 },
+  { id: "sedan", label: "Sedan", len: 2.4, wid: 0.95, speed: 1.15, cls: "car", vmax: 22, lenM: 4.59, wM: 1.89 },
+  { id: "hatch", label: "Hatchback", len: 2.0, wid: 0.92, speed: 1.15, cls: "car", vmax: 22, lenM: 3.99, wM: 1.84 },
+  { id: "suv", label: "SUV", len: 2.5, wid: 1.05, speed: 1.15, cls: "car", vmax: 22, lenM: 4.69, wM: 1.99 },
+  { id: "mpv", label: "Minivan (MPV)", len: 2.5, wid: 1.0, speed: 1.1, cls: "car", vmax: 22, lenM: 4.69, wM: 1.94 },
+  { id: "pickup", label: "Pickup truck", len: 2.7, wid: 1.0, speed: 1.1, cls: "car", vmax: 22, lenM: 5.29, wM: 1.99 },
+  { id: "taxi", label: "Taxi", len: 2.4, wid: 0.95, speed: 1.15, cls: "car", vmax: 22, lenM: 4.47, wM: 1.93 },
+  { id: "bus", label: "City bus", len: 3.4, wid: 1.25, speed: 0.85, cls: "big", vmax: 20, lenM: 10.86, wM: 2.84 },
+  { id: "coach", label: "Sleeper coach", len: 3.8, wid: 1.25, speed: 1, cls: "big", vmax: 20, lenM: 12.05, wM: 2.53, major: true },
+  { id: "boxtruck", label: "Box truck", len: 2.9, wid: 1.15, speed: 0.9, cls: "big", vmax: 22, lenM: 7.05, wM: 2.6 },
+  { id: "container", label: "Container truck", len: 4.2, wid: 1.25, speed: 0.8, cls: "big", vmax: 22, lenM: 12.55, wM: 2.8, major: true },
 ];
 export const VI = Object.fromEntries(VEH.map((v, i) => [v.id, i]));
 

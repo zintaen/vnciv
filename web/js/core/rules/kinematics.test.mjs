@@ -23,13 +23,15 @@ assert.equal(R.motionOk({ x: 0, y: 0, v: 10 }, { x: 9, y: 0, v: 10 }, 0.5).why, 
 assert.equal(R.motionOk({ x: 0, y: 0, v: 15 }, { x: 7.5, y: 0, v: 0 }, 0.5).why, "brake");
 assert.equal(R.motionOk({ x: 0, y: 0, v: 15 }, { x: 7, y: 0, v: 11 }, 0.5), null);
 
-// one definition of a kind's top speed: the sim's VEH vmax is the catalog's motion.speed_mps top for the archetype
+// one definition of a kind's top speed and body: the sim's VEH vmax, lenM and wM is the catalog's motion.speed_mps top for the archetype
 // carrying that sticker
 const cat = JSON.parse(readFileSync(new URL("../../../data/catalog/vehicle.json", import.meta.url))).archetypes;
 registerArchetypes(cat);
 const ofKind = {};
 for (const a of cat) for (const [sh, k] of a.visual?.stickers || []) if (sh === "main") ofKind[k] = a;
 for (const k of VEH) assert.equal(k.vmax, ofKind[k.id]?.motion?.speed_mps?.[1], `VEH ${k.id} vmax = catalog ${ofKind[k.id]?.id} top speed`);
+for (const k of VEH) { const m = ofKind[k.id].visual.scale.true_m; assert.deepEqual([k.lenM, k.wM], [m[2], m[0]], `VEH ${k.id} body = catalog ${ofKind[k.id].id} true_m`); }
+for (const k of VEH) { const h = ofKind[k.id].habitat; assert.equal(!!k.major, !h.landcover?.length && !!h.near?.includes("highway"), `VEH ${k.id} major = catalog ${ofKind[k.id].id} habitat (highway only)`); }
 
 // the shared sim over Huế for a window: sampled each step as a probe would
 const D = JSON.parse(readFileSync(new URL("../../../data/core/roads/hue.json", import.meta.url)));

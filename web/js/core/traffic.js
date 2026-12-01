@@ -29,7 +29,9 @@
 //   straight-ish and bigger roads likelier, a U-turn only at a dead end;
 // - spawn / despawn: kept at `max` within `radius` of the focus (the player); new agents appear in the outer ring
 //   (0.55–1 × radius) fading in over FADE s, agents past the radius fade out, then go: nothing pops;
-// - kinds by the street mix (street/mix.js mixFor: sourced shares where an open source exists), speeds by the edge's
+// - kinds by the street mix (street/mix.js mixFor: sourced shares where an open source exists; bodies the catalog's, VEH
+//   lenM / wM; a coach or a container truck, placed by the catalog near highways only, starts on a trunk road and keeps
+//   to it where it can: VEH major), speeds by the edge's
 //   limit (roads.limitOf: Circular 38/2024) × the kind's relative speed, at most its catalog top speed (VEH vmax), × a
 //   driver factor 0.85–1.0.
 import { pointAt, laneOff, lanesOf, LANE_W, canGo, forbidden, lightAt, limitOf, outHeading } from "./graph.js";
@@ -38,8 +40,6 @@ import { rng } from "./util.js";
 import { segSeg } from "./space.js";
 
 export const FADE = 1; // s
-const LEN = { bike: 1.9, car: 4.5, big: 11 }; // m (illustrative)
-export const WIDTH = { bike: 0.7, car: 1.8, big: 2.5 }; // m (illustrative)
 const TAIL_GAP = 0.5; // m: the least body gap to the out lane's tail a vehicle enters with
 const GAP = 0.1; // m: the margin each body keeps (boxes shrunk by less than the validator's 0.15 m tolerance)
 
@@ -95,7 +95,7 @@ export function createTraffic(g, { seed = 1, max = 80, radius = 250, year = null
   const r = rng(seed), cum = mixFor(year, { tourist }), agents = [];
   let nextId = 1, cand = null, candAt = null;
   const tmp = [0, 0, 0], probe = { x: 0, y: 0, h: 0, len: 0, w: 0 }, was = { x: 0, y: 0, h: 0, len: 0, w: 0 };
-  const cells = new Map(), usedC = [], CELL = 10, REACH = 6.75; // (REACH: the largest half-diagonal, a bus's)
+  const cells = new Map(), usedC = [], CELL = 10, REACH = Math.max(...VEH.map((k) => (k.lenM + k.wM) / 2)); // (REACH: the largest body's half-extent bound, a container truck's)
   const cellOf = (a) => { const k = Math.floor(a.x / CELL) * 65536 + Math.floor(a.y / CELL); let l = cells.get(k); if (!l) cells.set(k, (l = [])); if (!l.length) usedC.push(l); l.push(a); a.ck = k; };
   const recell = (a) => { if (Math.floor(a.x / CELL) * 65536 + Math.floor(a.y / CELL) === a.ck) return; const l = cells.get(a.ck), i = l.indexOf(a); l[i] = l[l.length - 1]; l.pop(); cellOf(a); };
   const SLc = new Map(), SL = (n) => { let d = SLc.get(n); if (d === undefined) SLc.set(n, (d = stopLine(g, n))); return d; };
@@ -161,7 +161,7 @@ export function createTraffic(g, { seed = 1, max = 80, radius = 250, year = null
   function make(kind, e, dir, s, v, lane, alpha, drv) {
     const group = VEH[kind].cls, off = laneOff(e, dir, lane);
     pointAt(e, s, dir, off, tmp);
-    return { id: nextId++, kind, group, len: LEN[group], w: WIDTH[group], e, dir, s, v, lane, off, sub: 0, alpha, x: tmp[0], y: tmp[1], h: tmp[2],
+    return { id: nextId++, kind, group, len: VEH[kind].lenM, w: VEH[kind].wM, e, dir, s, v, lane, off, sub: 0, alpha, x: tmp[0], y: tmp[1], h: tmp[2],
       state: alpha < 1 ? "in" : "live", wait: 0, drv, next: null, rs: [], plan: null, go: null, lcT: 0, rnd: rng(seed * 7919 + nextId) };
   }
   function spawn(f, inner) {
@@ -177,9 +177,10 @@ export function createTraffic(g, { seed = 1, max = 80, radius = 250, year = null
       pointAt(e, s, dir, laneOff(e, dir, lane), tmp);
       const d = Math.hypot(tmp[0] - f.x, tmp[1] - f.y);
       if (d > radius || d < inner) continue;
-      if (e.len - s < SL(endNode(e, dir)) + 2 || s < SL(startNode(e, dir)) + LEN[group]) continue; // (never inside a junction box)
+      if (e.len - s < SL(endNode(e, dir)) + 2 || s < SL(startNode(e, dir)) + VEH[kind].lenM) continue; // (never inside a junction box)
+      if (VEH[kind].major && e.cls > 0) continue; // (a coach, a container truck: born on a trunk road or expressway, catalog habitat: near highway)
       if (agents.some((a) => a.e === e && a.dir === dir && a.lane === lane && Math.abs(a.s - s) < 12)) continue;
-      probe.x = tmp[0]; probe.y = tmp[1]; probe.h = tmp[2]; probe.len = LEN[group]; probe.w = WIDTH[group];
+      probe.x = tmp[0]; probe.y = tmp[1]; probe.h = tmp[2]; probe.len = VEH[kind].lenM; probe.w = VEH[kind].wM;
       if (agents.some((a) => boxesOverlap(probe, a, GAP))) continue; // (never born inside another)
       const drv = 0.85 + 0.15 * r();
       const a = make(kind, e, dir, s, 0.8 * Math.min(limitOf(e, group) * Math.min(1, VEH[kind].speed), VEH[kind].vmax) * drv, lane, 0, drv);
@@ -206,7 +207,7 @@ export function createTraffic(g, { seed = 1, max = 80, radius = 250, year = null
     let tot = 0;
     const w = opts.map((id) => {
       const e = g.edges[id], h = outHeading(e, n), c = Math.cos(h - inH); // 1 straight, −1 back
-      tot += (0.3 + Math.max(0, c) * 2) * [3, 2.5, 2, 1.5, 1][e.cls] * (g.nodes[e.a === n ? e.b : e.a].e.length > 1 ? 1 : 0.15);
+      tot += (0.3 + Math.max(0, c) * 2) * [3, 2.5, 2, 1.5, 1][e.cls] * (VEH[a.kind].major && e.cls > 0 ? 0.05 : 1) * (g.nodes[e.a === n ? e.b : e.a].e.length > 1 ? 1 : 0.15);
       return tot;
     });
     const u = a.rnd() * tot, e = g.edges[opts[w.findIndex((x) => x >= u)]];

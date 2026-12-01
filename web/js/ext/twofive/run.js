@@ -17,8 +17,7 @@ import { modelFor, metresPerUnit, yawOf, BOOST, cueOf } from "./models.js";
 import { setModelDraw, CARRIER } from "./hook.js";
 import { symbolPxPerM, carrierFit, trueScale, FIGURE_MAX_PX } from "../../core/scale.js";
 
-const SIM_LEN = VEH.map((k) => ({ bike: 1.9, car: 4.5, big: 11 })[k.cls] * (k.cls === "big" ? k.len / 3.4 : 1)); // m
-const SIM_WID = VEH.map((k) => ({ bike: 0.75, car: 1.8, big: 2.5 })[k.cls]), LANE_M = 3.5; // m: a vehicle's width, a lane's
+const LANE_M = 3.5; // m: a lane's width (a vehicle's own size: street/mix.js VEH lenM, wM, the catalog's)
 const SLOW_MS = 8, SLOW_N = 40, IDLE_FREE_MS = 30000;
 const TAU = 2 * Math.PI;
 
@@ -253,10 +252,10 @@ export function start(app) {
       const fade = sa * S.edgeFade(sc, x, y);
       if (fade <= 0.02) continue;
       // (the square's streets are drawn at true width: a vehicle fits a 3.5 m lane drawn there, core/scale.js carrierFit)
-      const len = SIM_LEN[a.kind] ?? 4.5, m = carrierFit(BOOST.m * symbolPxPerM(rpx), SIM_WID[a.kind] ?? 1.8, LANE_M * trueScale(rpx)) / pxPerM, hl = (len * m * k) / 2;
+      const vk = VEH[a.kind], len = vk.lenM, m = carrierFit(BOOST.m * symbolPxPerM(rpx), vk.wM, LANE_M * trueScale(rpx)) / pxPerM, hl = (len * m * k) / 2;
       if (f.claim && !f.claim(x - hl, y - hl, x + hl, y + hl, P)) continue;
       const sc3 = m * (fade < 1 ? fade * fade * (3 - 2 * fade) : 1); // (in and out by scale, as the role-play)
-      if (stats.trace) stats.trace.push(["sim", VEH[a.kind].id, m * pxPerM, LANE_M * trueScale(rpx), SIM_WID[a.kind] ?? 1.8, len]);
+      if (stats.trace) stats.trace.push(["sim", VEH[a.kind].id, m * pxPerM, LANE_M * trueScale(rpx), vk.wM, len]);
       const c = Math.cos(a.h), s = Math.sin(a.h), dx = A[0] * c + A[1] * s, dy = A[2] * c + A[3] * s, d = Math.hypot(dx, dy);
       const asset = `veh_${VEH[a.kind].id}`, paint = agentPaint(a.kind, a.id);
       if (gl) L.put(asset, 3, x, y, yawOf(dx / d, dy / d), k * sc3, paint);

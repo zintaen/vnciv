@@ -63,6 +63,8 @@ Ports: feature 8780–8784, loop2d 8785–8789, loop3d 8790–8794, temporary ch
   a regress check, which is then a gate for everyone.
 - Randomness is seeded, bounded and physically plausible. Sizes: true metres in 3D; in 2D the symbol size law with
   `|Δlog size| ≤ |Δlog scale|`. Buildings and structures are never drawn larger than their true size.
+- Movement is free (owner, 2026-12-01). The player, people and vehicles may cross grass, parks and sidewalks. The
+  hard rule is no passing through other entities or solids. Simulated traffic still spawns and routes on roads.
 - Every finding needs a reproduction. Fix the root cause. No style nits.
 - i18n through `t()`, with untranslated 0. Present-first: no history features. One visible opener per feature.
 - Public repo: no personal paths, emails, tokens or account IDs in commits. Tokens are read only from

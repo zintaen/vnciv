@@ -226,8 +226,10 @@ export function install(app) {
       const isB = boat[k] >= 0, u = isB ? ol : bl;
       // (the map's shared declutter: a vehicle or boat passing under an icon or a label is left out while it does; the
       // crowds' figures, drawn over the traffic, do not hide it: their boxes move every frame, and the traffic under
-      // them came and went, 3-5% of it a frame and twice that through a pinch, loop 2D "sliding")
-      if (f.free) { const h = u * 0.5, b = [sx[k] - h, sy[k] - h, sx[k] + h, sy[k] + h]; if (!f.free(b[0], b[1], b[2], b[3], f.PRIORITY.crowd + 1)) continue; f.declutter.seed([b], PR, "street"); }
+      // them came and went, 3-5% of it a frame and twice that through a pinch, loop 2D "sliding"); nor do the labels:
+      // the layer draws under them (belowLabels: the label clip, from Rpx 5) and slides under a name instead of
+      // blinking out at its box's edge (a third of the traffic, every frame, at rest)
+      if (f.free) { const h = u * 0.5, b = [sx[k] - h, sy[k] - h, sx[k] + h, sy[k] + h]; if (!f.free(b[0], b[1], b[2], b[3], f.PRIORITY.crowd + 1, f.PRIORITY.site)) continue; f.declutter.seed([b], PR, "street"); }
       Q.push(isB ? BOAT_SPRITE[boat[k]] : arch[k], col[k], hx[k], hy[k], tm + col[k] * 0.13, sx[k], sy[k], isB ? ol * ln[k] : bl, Math.round(al[k] * 16) / 16, cw[k]);
     }
     Q.flush(ctx);

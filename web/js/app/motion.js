@@ -46,7 +46,7 @@ export function createMotion({ requestDraw }) {
   let owner = "";
   const f = { t: 0, dt: 0, dpr: 1, w: null, raw: null, cssW: 0, cssH: 0, lowPower: false, moving: false, still: false, active: false,
     claim: (x0, y0, x1, y1, p = PRIORITY.icon) => dc.claim(x0, y0, x1, y1, p, owner),
-    free: (x0, y0, x1, y1, p = PRIORITY.icon) => dc.free(x0, y0, x1, y1, p, owner),
+    free: (x0, y0, x1, y1, p = PRIORITY.icon, pmax = Infinity) => dc.free(x0, y0, x1, y1, p, owner, pmax),
     declutter: dc, PRIORITY };
 
   const enabled = () => user && !document.hidden;

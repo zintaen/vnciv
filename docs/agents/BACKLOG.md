@@ -1,0 +1,123 @@
+# Cross-role backlog
+
+Append under the owning role. This file merges as a union, so two sessions can append without a conflict. Remove an
+item when its fix is on main.
+
+## loop2d
+- After hotfix 2ff4dae (models mode, HCM s 6 mid-scroll; see the queue's hotfix screenshots):
+  - **HIGH:** an upright dark slab (~25×70 px) near Dinh Độc Lập and an upright "spindle" at the lower right appear
+    during a wheel zoom. These are probably vessel or vehicle models drawn at the wrong orientation or size mid-gesture.
+  - At dusk and night many models render as near-black silhouettes: people, trucks, boxy vehicles about 40 px wide.
+    Models need a minimum readable light level at night.
+  - Dark whale-like shapes in Côn Đảo's bay: check that the marine life is plausible (kind, size, count).
+  - The "catalog figures never pile up [models]" check fails its precondition (figures > 3000 on view 0) under load.
+    Use a floor that suits models mode.
+Handoff 2026-12-01 (previous session):
+- **Branch `wt/loop2d`, head 2a5cf9e: round 5, unlanded.** It sits on 6bca852 (round 4, also unlanded) and was
+  merged with main at 0cc38aa. It contains:
+  - 47f53e0: province bands go under the rivers, and the square's veil cuts the rivers out.
+  - 23363c4: `render/art/water.js waterDrawnAt`, one predicate for vessels on drawn water.
+  - 76fa600: street things thinned. It overlaps the hotfix f78a9ff. On merge, take the hotfix's street() and drop
+    this one.
+  - 2a5cf9e: regional boats only on drawn water.
+
+  Expected merge conflicts with the hotfix: ext/people/life2d.js street(), probe2d.js and 210_loop2d.py.
+
+  Round 5 regress was 113/116 at load 20–30. Re-run these three at low load before landing:
+  - phone drag longest task 239 ms (cap 200);
+  - "idle: the flight over Vietnam" got 18 frames (needs 20);
+  - "empty layers= means the defaults".
+- **Hotfix `wt/streets-fix` 2ff4dae.** The feature session is landing it. It brings back streets v2 and draws
+  buildings at true size through the "kith" sheet. Street things show only from Rpx ≥ 110. Every rules-2D check also
+  runs in models mode.
+- **WIP:** `.worktrees/loop2d/HANDOFF.patch`, untracked. It adds `gestureChurn()` to probe2d, with anchorDrift and
+  setChurn.
+- **First measurement**, wheel and pinch at HCM and HN s 3:
+  - anchorDrift on wheel steps is 0 px; the map and figures share the camera.
+  - The visible "sliding" is figures being re-picked. street/index traffic churns 2.5–3.4% per frame (sprites) and
+    7–13% (models). hexlife churns 1–14% during a pinch.
+  - Pinch anchorDrift peaked at 95 px, which is probably a probe pairing artefact. Verify the probe first.
+
+  Fix: a fixed per-figure priority, so zooming in only adds figures, in street/index traffic, hexlife and regions.
+  Gates: drift ≤ 1 px, churn ≤ 2% per frame.
+- **L3 root cause:** hex-cell ownership vs the real border. QL.22 is drawn about 1.5 km into Cambodia. Clip national
+  roads to the national outline at close zoom.
+- **Lower:**
+  - 3–9 delta road vehicles 2–4 px off-road at s 10 (street/index, one hex-road end).
+  - Habitat counts are higher in models mode at Hà Nội; recheck the place-bound exemption there.
+  - The sweep2d "Infinity" oversize and the 1760 px glyph blits are tool artefacts.
+  - Living layer icons overlap traffic at L2.
+- **Fragile:**
+  - Gates that count frames flake at load > 20.
+  - core/traffic changes ripple into the 3D sim. Always run the full test_validate_world and the 8-window stuck
+    measure (hn ~43, hcm ~86; main 39 / 89).
+  - Any console warning fails a regress check.
+  - In zsh, write `"${r}:path"`, not `"$r:path"`.
+
+## loop3d
+- Owner report 2026-12-01 (park in a city scene, riding):
+  - Many NPCs stand still in groups.
+  - Two people styles are mixed at odd sizes: the big-headed low-poly figures next to the rigged MakeHuman people.
+    One archetype should have one model source and one height range (catalog true_m).
+  - Group members interpenetrate.
+  - Owner ruling: only the character or vehicle the player controls may go anywhere (grass, parks), and it may not
+    pass through entities or solids. NPC vehicles stay on carriageways (offCarriageway); NPC people on walkable
+    ground.
+  - The street-name sign shows only the current road. At a T-junction or crossroads it must also show the crossing
+    roads' names.
+Handoff 2026-12-01 (previous session):
+- **Branch `wt/loop3d`, head 2d2ff1c, unlanded.** Merge main (59f9d54) first. It contains:
+  - 47dc837: regress 130 on the memory B gate.
+  - 740c77f: labels fade under near crowns; the start search costs ≤ 30 ms.
+  - 6362365: the first-view crown gate.
+  - 38a62ce, e71aff3: perf_heap B gate.
+  - 1c38885: geom Grow buffers released at once.
+  - a6365f6: lod tier budgets in MB.
+  - 12a5227: lazy budgets on built wire size. Caps: game 662, twofive 358, advisors 71, people 214.
+  - 2d2ff1c: one crown query (`world.crowns`); the catalog prefetch at entry; hn opens lakeside with Tháp Hòa Phong in
+    view.
+- **Still to run on 2d2ff1c**, phone profile, load ≤ 10:
+  - Entry time against the 12a5227 baseline: median firstMs 8037 ms; target +0–50 ms.
+  - The start search, ≤ 30 ms.
+  - Built payload: `python3 tools/build.py dist`, then `PAYLOAD_DIST=dist python3 -m unittest tests.test_payload_built`.
+  - perf_heap ×5 on both paths.
+  - A full regress.
+- **WIP:** `.worktrees/loop3d/HANDOFF.patch`, untracked and untested. Apply it and gate it first.
+  - Free orbit: Q/R orbit and V re-centres. Walking or driving doesn't swing the view back within 4 s of the last
+    look-around. Pitch range 0.02–1.45.
+  - Leaf fade only within 2.5–5 m and on the camera–player sightline. The 9 m fade stripped near crowns bare; that is
+    probably the owner's "dead stick" bàng.
+  - A regress check for the orbit.
+- **Parking cause:**
+  - `drive/vehicle.js planParked` puts cars at laneOffset + 0.9 lane, which is on the sidewalk, with no slot sizing.
+  - `world/place.js frontProps` puts shop-front bike rows on the same sidewalk, and the two don't know about each
+    other.
+  - Riders on parked bikes: find the pool or model that carries a rider.
+  - Fix with one shared occupancy check and slots sized from the catalog.
+- **Baselines** (B / GPU / churn):
+  - main direct 195.4 / 96 / 213.5; branch direct 205.1 / 96 / 199.5;
+  - main map 256.6 / 75 / 395.5; branch map 242.9 / 76 / 388.3.
+- **LOW:** street-tile water is asymmetric. Tile 1142/401 plants trees in its neighbour's water (clip_ring in
+  pipeline/build/game_streets.py). Fixing it needs an archive rebuild and an owner upload.
+- **Fragile:**
+  - The hn lake start depends on start.js heuristics: the central-landmark weight, the 0.5 preference and the 8%
+    share. Re-run 210 after any crown or landmark change.
+  - start.js's cover model assumes the default camera (dist 16, pitch 0.34, 1440×900).
+  - If the catalog fetch takes over 1.5 s, the trees can still swap.
+  - The game built cap has about 2 kB of headroom.
+
+## feature (waves)
+- Parity (F1, 2026-12-01): people at places differ between the views. life2d and life3d name the same park
+  differently (`kind:x10:y10` vs `scene:park:i`), and 3D also filters by landcover. Only traffic is identical today.
+  One place identity and one member pick in core/life would fix it.
+- live.js copies the drive-graph filter (`cls <= 4`) instead of calling `graphFor`. Share the function.
+- W1: the 2D renderers read only the catalog's `visual.stickers` and models. Delete the painted fallbacks in
+  hexlife/life.js, the glyphs in regions/index.js, the MODELS table in twofive/models.js and the PATTERN lists in
+  twofive/kinds.js.
+- W2: walkers.js WK (8 kinds while the catalog has 25 walker_*), flora TREEK, vessels BOATK, detail/draw.js TREE/SMALL
+  and detail/tiles.js OLD_TREE should all come from the catalog (setLifeKinds).
+- W3: missing LOD levels. house_cap4 has only LOD0–1 and tree_bach_dan only LOD0–2 (about 6 M triangles a frame on
+  the country layer).
+- W4 trees (blob crowns, winter models), W5 facades (flat box buildings), W6 characters (low-poly people). Each must
+  state its GPU cost against the 100 MB cap.
+- 2.5D follow-up: animals in the band handed to the 3D world's own life at true size, where memory allows.

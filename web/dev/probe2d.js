@@ -81,6 +81,7 @@ async function figures(ms, trace) {
   };
   requestAnimationFrame(tick);
   await sleep(ms);
+  for (let i = 0; frameN < 4 && i < 75; i++) { A.requestDraw(); await sleep(200); } // (at least 4 frames: software GL drew ~1 a second)
   Pr.drawImage = di;
   go = false;
   H.setProbe(null);
@@ -96,6 +97,7 @@ export async function check({ x, y, s, ms = 1200, glyphs = true, trace = false }
   A.requestDraw();
   for (let k = 0; k < 20; k++) await raf();
   await sleep(1500);
+  await settled();
   const Rpx = A.w.grid.R * cam.scale, w = A.w, land = (px, py) => WT.landAt(w, px, py);
   let F = await figures(ms, trace);
   // a finer sprite page loads the first time a figure needs it, and until it decodes its figures are drawn from a coarser
@@ -179,7 +181,8 @@ export async function check({ x, y, s, ms = 1200, glyphs = true, trace = false }
  */
 /** Wait until the figures drawn a frame stop changing: the figure count of 4 frames within 2% of the last such sample,
  *  twice running (plans and models that load late on a slow machine: a fixed wait left the country's plan out of a
- *  gesture's first frames on CI and in it at rest, read as 14 people "lost"), or until maxMs. */
+ *  gesture's first frames on CI and in it at rest, read as 14 people "lost"; software GL drew 0 figures in a fixed
+ *  window right after a jump, so a size-law or a population check read nothing), or until maxMs. */
 export async function settled(maxMs = 20000) {
   // (rounds, not performance.now: a check may hold the clock while it waits)
   const cv = document.getElementById("map"), fr = () => new Promise((r) => requestAnimationFrame(() => r()));
@@ -189,7 +192,7 @@ export async function settled(maxMs = 20000) {
     H.setProbe((sh, ctx) => { if (ctx.canvas === cv) n++; });
     for (let j = 0; j < 4; j++) { A.requestDraw(); await fr(); }
     H.setProbe(null);
-    calm = last >= 0 && Math.abs(n - last) <= 0.02 * Math.max(n, last) ? calm + 1 : 0;
+    calm = n > 0 && last >= 0 && Math.abs(n - last) <= 0.02 * Math.max(n, last) ? calm + 1 : 0; // (a view with none drawn yet is not at rest: a slow machine's first frames after a jump draw nothing)
     if (calm >= 2) return true;
     last = n;
     await sleep(400);
@@ -336,6 +339,7 @@ export async function sizeLaw({ x, y, zooms }) {
   for (const s of zooms) {
     cam.stop?.(); cam.scale = s; cam.x = x; cam.y = y; A.requestDraw();
     await sleep(2500);
+    await settled();
     const by = {}, st = A.twofive?.stats;
     if (!st) { out.push({ s, error: "no 2.5D layer" }); continue; }
     // (the size each figure is drawn at, as the seam reports it, by the layer whose draw led there)
@@ -343,6 +347,7 @@ export async function sizeLaw({ x, y, zooms }) {
     st.trace = [];
     H.setProbe((sh, ctx, id, v) => { const md = MD.modelFor(sh, id, v); if (md && md.unit !== "h") { const l = ctx.canvas === cv ? layerOf() : "offscreen"; (by[l] ||= { at: [] }).at.push(n0++); } });
     await sleep(500);
+    for (let i = 0; !n0 && i < 75; i++) { A.requestDraw(); await sleep(200); } // (until a frame has drawn figures: software GL drew ~1 a second)
     H.setProbe(null);
     const tr = st.trace;
     st.trace = null;
@@ -384,6 +389,7 @@ export async function gestureChurn({ x, y, s, how = "wheel", steps = 4, ms = 250
   const cam = A.cam, cv = document.getElementById("map");
   cam.stop?.(); cam.scale = s; cam.x = x; cam.y = y; A.requestDraw();
   await sleep(4000);
+  await settled();
   const layerOf = () => new Error().stack.split("\n").slice(2).map((l) => (l.match(/ext\/([a-z0-9]+\/[a-z0-9-]+)\.js:(\d+)/) || []).slice(1, 3).join(":")).find((f) => f && !/^(twofive|street\/atlas|people\/index:39\d|regions\/sprites|wildlife\/sprites)/.test(f)) || "?";
   const frames = [];
   let cur = null, blitCam = null;
@@ -412,6 +418,7 @@ export async function gestureChurn({ x, y, s, how = "wheel", steps = 4, ms = 250
     ev("pointerup", 1, -100); ev("pointerup", 2, 100);
   }
   await sleep(ms);
+  for (let i = 0; frames.length < 6 && i < 75; i++) { A.requestDraw(); await sleep(200); } // (at least 6 drawn frames: software GL drew ~1 a second)
   go = false; H.setProbe(null); Pr.drawImage = di;
   const ds = frames.flatMap((f) => f.f.map((q) => q.drift)).filter((d) => d === d).sort((a, b) => a - b), churn = {};
   // (one figure is the same kind of one layer within TOL css px of where it stood the frame before, on the ground, plus

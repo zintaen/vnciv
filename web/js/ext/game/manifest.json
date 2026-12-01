@@ -42,6 +42,8 @@
    "game/dn.json": "345",
    "game/hn.json": "345",
    "game/hcm.json": "188"
-  }
+  },
+  "built": 664.5,
+  "built_note": "660 (2026-12-01, first built measure: dist/ gzip -6 of the minified chunks the mode adds to what every visit loads; source gzip was 1344.4 of 1344, ratio 1344/1341 kept)"
  }
 }

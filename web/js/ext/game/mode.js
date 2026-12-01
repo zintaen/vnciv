@@ -53,6 +53,12 @@ const PRIVACY = () => [
   t("To delete everything: Account → Delete my account. Your row is removed at once. Without an account nothing about you is stored on the server."),
 ];
 
+/** Does the segment a → b pass through sphere k ([x, y, z, r])? */
+function rayHits(a, b, [x, y, z, r]) {
+  const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z, L = Math.hypot(dx, dy, dz), t = ((x - a.x) * dx + (y - a.y) * dy + (z - a.z) * dz) / L;
+  return t > 0 && t < L && (x - a.x) ** 2 + (y - a.y) ** 2 + (z - a.z) ** 2 - t * t < r * r;
+}
+
 let S = null; // the open session
 
 export const isOpen = () => !!S;
@@ -219,7 +225,7 @@ class Session {
     this.$(".gm-loading").hidden = !!this.world; // (G5d: only the first entry has a loading screen; later ones cross-fade)
     if (this.world) this.el.classList.add("gm-xfade");
     // phone (and the plain graphics tier): the old scene is let go before the new one loads and is built (never two
-    // scenes in memory at once: the 250 MB budget), behind the faded-out canvas; a desktop keeps it to the cross-fade
+    // scenes in memory at once: the phone memory budget, tools/perf_heap.py), behind the faded-out canvas; a desktop keeps it to the cross-fade
     if ((this.phone || gfxGet() === "plain" || gfxGet() === "clean") && this.world) {
       this.release();
       await idleTurn(); // (idle time: V8 collects there)
@@ -232,6 +238,9 @@ class Session {
     // scenePlan) before it; the rest (assets.js LATE), the other tier-A models (world.js streams them nearest first),
     // the coarser LOD levels in view, the detail textures and the country layer after the first frame
     const kitA = import("./assets.js").then((A) => { A.setLite?.(liteStart(this.phone)); return A; });
+    // the catalog's kinds (street trees, boats, animals, the sidewalk crowd) with the scene's data, so the build draws the
+    // street trees as they stay (no swap after the first frame) and the start sees their crowns (one start, whatever the network: 8 s at most past the data)
+    const life3d = import("./life3d.js"), kindsP = life3d.then((L) => L.prefetch()).catch(() => null);
     const lmReg = K.loadLandmarks().catch((e) => { console.warn("game: no landmarks", e); return null; });
     let late = [];
     const kit = Promise.all([kitA, lmReg, import("./landmarks.js")]).then(([A, reg, LM]) => A.scenePlan(id, LM.buildModels(reg?.landmarks.filter((r) => r.scene === id && r.tier !== "C") || [])))
@@ -256,7 +265,7 @@ class Session {
     this.release();
     this.el.classList.remove("gm-intro");
     this.C = C; this.cityId = id;
-    const lean = this.phone || gfxGet() === "plain" || gfxGet() === "clean", built = await this.W.buildWorld(C, { phone: this.phone, canvas: this.canvas, post: gfxGet() !== "plain" && gfxGet() !== "clean", gpu, stream: true, renderer: this.renderer, transit: sched[0], travel: sched[1], pause: lean ? idleTurn : null });
+    const lean = this.phone || gfxGet() === "plain" || gfxGet() === "clean", kinds = await Promise.race([Promise.all([life3d, kindsP]).then(([L, vm]) => L.kindsFor(C, vm, this.hourMs() ?? Date.now())).catch(() => null), new Promise((ok) => setTimeout(ok, 8000, null))]), built = await this.W.buildWorld(C, { lifeKinds: kinds, phone: this.phone, canvas: this.canvas, post: gfxGet() !== "plain" && gfxGet() !== "clean", gpu, stream: true, renderer: this.renderer, transit: sched[0], travel: sched[1], pause: lean ? idleTurn : null });
     if (S !== this) { built.dispose(!!this.renderer && built.renderer === this.renderer); return false; } // (left while it was built)
     this.world = built;
     // the look (look/shade.js): "real" or "clean" by the ⚙️ choice, the device's tier and the adaptive ladder
@@ -373,7 +382,8 @@ class Session {
         if (/^[1-8]$/.test(k)) { this.emote(+k - 1); return; }
       }
       if (typing) return;
-      const code = { arrowup: "f", w: "f", arrowdown: "b", s: "b", arrowleft: "l", a: "l", arrowright: "r", d: "r", shift: "run", h: "honk" }[e.key.toLowerCase()];
+      if (e.type === "keydown" && e.key.toLowerCase() === "v") { this.yaw = this.ph; this.orbitT = -Infinity; this.kick(); return; } // (V: the view behind the player again)
+      const code = { arrowup: "f", w: "f", arrowdown: "b", s: "b", arrowleft: "l", a: "l", arrowright: "r", d: "r", shift: "run", h: "honk", z: "ol", x: "or" }[e.key.toLowerCase()];
       if (!code) return;
       if (code !== "run" && e.target.closest?.("button") && e.target !== this.canvas) return;
       if (e.type === "keydown") this.keys.add(code); else this.keys.delete(code);
@@ -405,7 +415,8 @@ class Session {
         pinch = 1;
       } else {
         this.yaw += (e.clientX - p[0]) * 0.006;
-        this.pitch = Math.max(0.08, Math.min(1.35, this.pitch + (e.clientY - p[1]) * 0.004));
+        this.pitch = Math.max(0.02, Math.min(1.45, this.pitch + (e.clientY - p[1]) * 0.004));
+        this.orbitT = performance.now() / 1000; // (the view stays where it was turned: no swing back while dragging or soon after)
         ptrs.set(e.pointerId, [e.clientX, e.clientY]);
       }
       this.kick();
@@ -459,20 +470,24 @@ class Session {
     const k = this.keys;
     const ix = (k.has("r") ? 1 : 0) - (k.has("l") ? 1 : 0) + this.stickIn[0], iy = (k.has("f") ? 1 : 0) - (k.has("b") ? 1 : 0) + this.stickIn[1];
     const run = k.has("run") || Math.hypot(...this.stickIn) > 0.95;
+    const orb = (k.has("or") ? 1 : 0) - (k.has("ol") ? 1 : 0); // (Z / X: orbit the view round the player, as a drag does)
+    if (orb) { this.yaw += orb * dt * 1.8; this.orbitT = ts; }
+    const follow = !(ts - (this.orbitT ?? -Infinity) < 4); // (the camera comes round behind on its own only 4 s after the last look-around)
     const car = this.live.car;
     let s = null, g;
     if (this.cruise) g = this.cruiseStep(dt);
     else if (car) { // G5d: driving (drive/vehicle.js): forward / back = gas / brake then reverse, left / right = steer
       if (!this.arriving) for (const e of this.live.drive(dt, touchInput({ stickX: ix, gas: Math.max(0, iy), brake: Math.max(0, -iy), honk: k.has("honk"), boost: k.has("run") }))) if (e.type === "honk") this.bubble("me", "📯");
       this.px = car.st.x; this.py = car.st.y; this.ph = toYaw(car.st.h);
-      if (Math.abs(car.st.v) > 2) this.yaw += wrapA(this.ph - this.yaw) * Math.min(1, dt * 3); // the camera swings in behind (~0.3 s)
+      if (follow && Math.abs(car.st.v) > 2) this.yaw += wrapA(this.ph - this.yaw) * Math.min(1, dt * 3); // the camera swings in behind (~0.3 s), unless the player is looking around
       g = this.world.surface(this.px, this.py);
       this.speedHud(car.st);
     } else {
       if (!this.arriving) s = L.step(this.px, this.py, [ix, iy], this.yaw, paceOf(lookChar(this.lookCode()).id)[run ? 1 : 0], dt, this.stream?.detail ? Infinity : this.C.half_m); // (C14: on past the square, on the street tiles and the country layer's ground)
-      if (s && iy > 0 && ix) this.yaw += wrapA(s[2] - this.yaw) * Math.min(1, dt * 2); // forward + a side: the view turns with the walk (keys alone can steer)
+      if (follow && s && iy > 0 && ix) this.yaw += wrapA(s[2] - this.yaw) * Math.min(1, dt * 2); // forward + a side: the view turns with the walk (keys alone can steer), unless the player is looking around
       if (s) { // buildings block the way: slide along a wall, or stop (and still turn)
-        [this.px, this.py] = L.slide(this.px, this.py, s[0], s[1], this.world.block.hit);
+        const W = this.world, own = W.occupant?.(this.px, this.py, 0.4); // (never through a thing; out of one it stands in)
+        [this.px, this.py] = L.slide(this.px, this.py, s[0], s[1], W.solid ? (x, y, r) => W.solid(x, y, r, own) : W.block.hit);
         this.ph = s[2]; this.fresh = false;
       } else if ((this.inT = (this.inT || 0) + dt) > 0.5) { // standing still: inside a footprint, or a spawn the street tiles drew walls around? out to the nearest free spot
         this.inT = 0;
@@ -542,10 +557,12 @@ class Session {
   }
   /** Labels never sit under the top bar (phones): one whose top would be under it hangs lower from its point. */
   clearTop() {
-    const cam = this.world.camera, H = innerHeight, v = this.tmpV ||= cam.position.clone();
+    const cam = this.world.camera, H = innerHeight, v = this.tmpV ||= cam.position.clone(), c = cam.position, now = performance.now();
+    if (!(now - this.crownT < 500)) { this.crownT = now; this.crowns = this.world.crowns(c.x, -c.z, 40).filter((k) => Math.hypot(k[0] - c.x, k[1] - c.y, k[2] + c.z) < 15 + k[3]).map(([x, y, n, r]) => [x, y, -n, r]); } // (flora.js's crowns within 15 m of the camera, in three's axes)
     for (const it of this.world.items) {
       const s = it.lab;
       if (!s?.visible) continue;
+      s.material.opacity = this.crowns.some((k) => rayHits(c, s.position, k)) ? 0 : 1; // (a near crown in front: the label goes, as regress 210 measures crowns)
       v.copy(s.position).project(cam);
       const y = (1 - v.y) / 2 * H, h = s.scale.y * cam.projectionMatrix.elements[5] * H / 2; // label height in px (sizeAttenuation off)
       s.center.y = Math.min(3, Math.max(0.5, 1 - (y - this.topPx) / h)); // anchor nearer its top: the label hangs below the point
@@ -732,7 +749,7 @@ class Session {
       // (occupier_built, Hoàng Sa: plain shapes only, no facades, signs, poles or lamps)
       { text: this.C.occupier_built ? t("The buildings are drawn as plain shapes from footprint and height, not mapped one by one.") : t("Facades, roofs, signs, trees, poles and lamps are drawn in one style from footprint and height, not mapped one by one."), src: null },
       { text: this.el.classList.contains("gm-touch") ? t("Walk with the round joystick (push it to the edge to run), drag to look, pinch to zoom, tap the button that appears near a place to interact, ← Atlas or Back to go back.")
-        : t("Walk with WASD or the arrow keys (Shift runs), drag to look, E to interact, Esc to go back to the atlas."), src: null },
+        : t("Walk with WASD or the arrow keys (Shift runs), drag or Z / X to look around, V to look ahead again, E to interact, Esc to go back to the atlas."), src: null },
     ]);
   }
   /** Hoàng Sa (scene occupied_since + occupier_built, game_city.py OCCUPIED): its structures, built by a foreign force during the occupation, are drawn plain; this note sits on the note line and in the prompt near each of them. */

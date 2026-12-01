@@ -84,7 +84,7 @@ one helper (`app.lift`, read by render/map.js `toScreen` and main.js `hitLayer`)
 | To add | Add this file | Generated / read by |
 |---|---|---|
 | a feature (atlas extension) | `web/js/ext/<name>/index.js` + `manifest.json` (`order`, optional `late` hash pattern, `budget`) | `tools/regen.py` → `ext/list.js` (ext/index.js, tools/build.py and the payload test read it) |
-| its payload budget | `budget` in its manifest: `feature`, `chunks`, `lazy`, `files`, `assets`, role-play phases (kB gzip) | `tests/test_payload_budget.py` (global caps only: first paint, startup, role-play first entry, totals, per-file defaults) |
+| its payload budget | `budget` in its manifest: `built` (its lazy payload on the wire: gzip of the minified chunks it adds), `feature` (the same on the sources, for the role-play's first-entry sum), `chunks`, `lazy`, `files`, `assets`, role-play phases (kB gzip) | `tests/test_payload_built.py` (`built`, on the build: CI's build job), `tests/test_payload_budget.py` (global caps only: first paint, startup, role-play first entry, totals, per-file defaults) |
 | a dictionary | `web/js/i18n/vi-<area>.js`, `tools/i18n/vi-data-<area>.json` | `tools/i18n/gen.py` → vi-more.js, vi.js, vi-data.js, vi-data-more.js |
 | a source | `pipeline/sources_<s>.py` | `pipeline/build/catalog.py` → sources.json, data-licences.json |
 | a browser regression check | `tools/regress/checks/<NNN>_<feature>.py` (`CHECKS = [...]`, helpers from `regress.common`) | `tools/regress/runner.py` (CLI `tools/regress.py "<filter>"`) |
@@ -112,7 +112,7 @@ so it stays an option for CI's build job, not the unit tests.
 | Atlas ambient | all ambient layers together < ~4 ms/frame on a 4×-throttled phone; drop density by LOD/`lowPower`, never features; static layer cache render < ~5 ms; shared sim < ~1.5 ms |
 | Data files | each new JSON < ~1.5 MB gzipped; big vectors simplified, zoom-gated, lazy-loaded |
 | H3 / tiles | nothing fetched before the first H3 zoom; ~2–6k cells on screen; tiles 20–100 KB; a pan/zoom costs a few hundred KB |
-| Role-play | first entry ≤ 3 s on Fast 4G, then no loading screens; JS ≤ 5 ms/frame on a 4×-throttled phone, 30 fps; memory ≤ ~400 MB desktop, ≤ ~250 MB phone; kit ≤ ~3 MB extra, characters ≤ ~1.5 MB; 0 rAF unfocused |
+| Role-play | first entry ≤ 3 s on Fast 4G, then no loading screens; JS ≤ 5 ms/frame on a 4×-throttled phone, 30 fps; memory ≤ ~400 MB desktop; phone (tools/perf_heap.py, medians of 5, every path: direct entry, from the 2D map, the 2.5D steps): memory B ≤ 300 MB, B = the true JS peak (used heap before each GC, from the GC trace, inside long tasks too) + the ArrayBuffers held (read at every yield of a build and at each step) + the DOM side, and GPU buffers + textures ≤ 100 MB; churn (c), V8's full-GC trigger (ArrayBuffer bytes allocated since the last full GC, freed or not: not held memory), is a ratchet no worse than main's median + noise; the lod tiers' memMB means B; kit ≤ ~3 MB extra, characters ≤ ~1.5 MB; 0 rAF unfocused |
 
 ## Privacy
 

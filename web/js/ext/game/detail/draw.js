@@ -17,7 +17,7 @@ import { buildings as geomBuildings, ribbons, markings, polygons, MAT, roadIndex
 import { pathOf, along, lookTags, blocker } from "../logic.js";
 import * as D from "./tiles.js";
 import { DET, MAXR, setMaskFrame } from "./mask.js";
-import { dress, relevel } from "../assets.js";
+import { dress, relevel, dropPainted } from "../assets.js";
 import { detailWorker } from "./spawn.js";
 import { decodeRoads } from "../../../core/roads.js";
 import { buildGraph } from "../../../core/graph.js";
@@ -293,7 +293,7 @@ export function createDetail(o) {
   }
   function drop(e) {
     if (e.g) {
-      e.g.traverse((n) => { if (!n.isMesh && !n.isLine) return; if (n.isInstancedMesh) free(n.instanceMatrix.array); if (n.geometry.userData.own) n.geometry.dispose(); });
+      e.g.traverse((n) => { if (!n.isMesh && !n.isLine) return; if (n.isInstancedMesh) free(n.instanceMatrix.array); if (n.geometry.userData.painted) dropPainted(n.geometry); else if (n.geometry.userData.own) n.geometry.dispose(); });
       e.g.removeFromParent(); e.g = null;
     }
     e.mats?.all.forEach((m) => m.dispose()); e.mats = null;

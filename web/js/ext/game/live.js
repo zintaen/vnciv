@@ -149,7 +149,7 @@ export function createLive(S) {
       for (const a of sim.agents) if (Math.abs(a.x - S.px) < DRAW_R && Math.abs(a.y - S.py) < DRAW_R) nearAgents.push(a);
       S.stream?.detail?.agents(S.px, S.py, Date.now() / 1000, phone ? 2 : 4, obst, nearAgents, DRAW_R); // C14: the street tiles' own sims off the square
       S.stats.simMs = (S.stats.simMs || 0) * 0.95 + (performance.now() - c0) * 0.05; // (main-thread traffic ms per frame)
-      if (!parkedAt || Math.hypot(S.px - parkedAt[0], S.py - parkedAt[1]) > 300) { parkedAt = [S.px, S.py]; parked = planParked(graph, hash(C.id) + Math.round(S.px / 300) * 31 + Math.round(S.py / 300), { near: { x: S.px, y: S.py }, radius: 260, cap: phone ? 50 : 120, ok: (x, y) => !world.block.hit(x, y, 1.2) }); }
+      if (!parkedAt || Math.hypot(S.px - parkedAt[0], S.py - parkedAt[1]) > 300) { parkedAt = [S.px, S.py]; parked = planParked(graph, hash(C.id) + Math.round(S.px / 300) * 31 + Math.round(S.py / 300), { near: { x: S.px, y: S.py }, radius: 260, cap: phone ? 50 : 120, ok: (x, y) => !world.block.hit(x, y, 1.2), space: world.space, size: (k) => life?.trueSize?.(`vehicle.${KINDS[k].bike ? "motorbike" : "car"}.${k}`) }); } // (sized by the catalog, on the ground no trunk, post, shop row or life group holds)
       drawParked();
     }
     // locals: positions from world.js, figures by persona
@@ -242,7 +242,8 @@ export function createLive(S) {
     if (!car) return [];
     if (opts.ground) ground = opts.ground;
     const off = graph && S.stream?.detail && (Math.abs(car.st.x) > C.half_m || Math.abs(car.st.y) > C.half_m); // C14: off the square, the street tiles' roads too
-    const ev = stepVehicle(car.st, input, dt, { graph: opts.free ? null : off ? { near: (x, y, d) => graph.near(x, y, d) || S.stream.detail.nearRoad(x, y, d) } : graph, hit: opts.hit ?? world.block.hit, others: sim ? nearAgents.map((a) => ({ id: a.id, x: a.x, y: a.y, r: a.len / 2.5 })).concat(parked.slice(0, 200).map((p) => ({ id: p.id, x: p.x, y: p.y, r: KINDS[p.kind].r }))) : [] });
+    const own = world.occupant?.(car.st.x, car.st.y, KINDS[car.st.kind].r * 0.6); // (never into a thing; out of one it is in)
+    const ev = stepVehicle(car.st, input, dt, { graph: opts.free ? null : off ? { near: (x, y, d) => graph.near(x, y, d) || S.stream.detail.nearRoad(x, y, d) } : graph, hit: opts.hit ?? ((x, y, r) => world.solid(x, y, r, own, (k) => k !== "parked")), others: sim ? nearAgents.map((a) => ({ id: a.id, x: a.x, y: a.y, r: a.len / 2.5 })).concat(parked.slice(0, 200).map((p) => ({ id: p.id, x: p.x, y: p.y, r: KINDS[p.kind].r }))) : [] });
     place();
     car.v.update(dt, car.st.v, car.st.steer);
     return ev;

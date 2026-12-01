@@ -72,14 +72,45 @@ export function schoolPlaces(C, doc) {
   return out;
 }
 
+/** The scene's region and land cover for the catalog (its province's vehmix row; the northern mountains by the scene's
+ *  median ground height, ≥ 300 m; a city past 6000 buildings). */
+function sceneCtx(C, vehmix) {
+  const zs = [...(C.terrain?.z || [])].sort((a, b) => a - b), elev = zs.length ? zs[zs.length >> 1] : 0;
+  return { region: regionOf({ vr: vehmix?.states?.[C.state_abbr] ?? null, lat: C.origin?.lat ?? 16, elev }), landcover: (C.buildings?.length || 0) > 6000 ? "city" : "town" };
+}
+/** The world's own habitat slots (animals by houses, on water, at the water's edge, on open ground; river boats; near
+ *  street trees; the sidewalk crowd) filled with the catalog's kinds for this scene's region, month and hour (spawn.json
+ *  slots): world.setLifeKinds's argument. The catalog must be in (loadCatalog). */
+export function kindsFor(C, vehmix, ms = Date.now()) { // (ms: the scene's clock, the player's fixed hour when set: mode.setHour)
+  const { region, landcover } = sceneCtx(C, vehmix), day = dayOf(ms), ctx = { region, month: day.m, h: day.h, day, landcover };
+  const model = (domain, slot, r) => { const sl = slotOf(domain, slot); if (!sl) return undefined; const id = pick(domain, { ...ctx, place: sl.place, prefixes: sl.prefixes, landcover: sl.landcover ?? landcover }, r); return id ? visualOf(id)?.model || null : null; };
+  return {
+    animal: (slot, r) => { const m = model("animal", slot, r); return m === undefined ? slot : m; },
+    vessels: () => (slotOf("vessel", "river") ? [0, 1, 2, 3].map((k) => model("vessel", "river", seedOf(C.id, "boat", k)) || "boat_sampan") : null),
+    tree: (k, x, y) => model("flora", "street_tree", seedOf(C.id, "tree", k, Math.round(x / 50), Math.round(y / 50))) || null,
+    walkers: () => { // (the sidewalk crowd's kit kinds; .scale: a rigged figure's far LOD drawn at the archetype's one height)
+      if (!slotOf("person", "walker")) return null;
+      const sl = slotOf("person", "walker"), scale = new Map(), list = [...Array(10).keys()].map((k) => {
+        const id = pick("person", { ...ctx, place: sl.place, prefixes: sl.prefixes, landcover: sl.landcover ?? landcover }, seedOf(C.id, "walker", k)), m = id && visualOf(id)?.model, lk = id && archetype(id)?.visual?.scale?.lod_k;
+        if (lk) scale.set(m, lk);
+        return m;
+      }).filter(Boolean);
+      return Object.assign(list, { scale });
+    },
+  };
+}
+/** The catalog and the provinces' mixes, fetched once (entry starts this with the scene's data: the build reads the street
+ *  trees' kinds, so a crown never swaps its model after the first frame). → vehmix, or null. */
+let pre = null;
+export const prefetch = () => (pre ||= Promise.all([loadCatalog({ base: new URL("data/catalog/", document.baseURI).href }), fetch(new URL("data/vehmix.json", document.baseURI)).then((r) => (r.ok ? r.json() : null)).catch(() => null)]).then(([, v]) => v));
+
 /** createLife({world, C, crowd, phone, vehmix}) → {update(px, py, S), dispose(), stats()} — call update each frame. */
 export function createLife({ world, C, crowd, phone, vehmix = null, schools = null, ms = null }) {
   // the scene's region: its province's (vehmix), the northern mountains by the scene's median ground height (≥ 300 m)
-  const zs = [...(C.terrain?.z || [])].sort((a, b) => a - b), elev = zs.length ? zs[zs.length >> 1] : 0;
-  const landcover = (C.buildings?.length || 0) > 6000 ? "city" : "town"; // (the catalog's habitat.landcover of the scene)
-  const sp = world.space, R = phone ? 90 : 140, CAP = phone ? 50 : 150, region = regionOf({ vr: vehmix?.states?.[C.state_abbr] ?? null, lat: C.origin?.lat ?? 16, elev });
+  const { region, landcover } = sceneCtx(C, vehmix);
+  const sp = world.space, R = phone ? 90 : 140, CAP = phone ? 50 : 150;
   const rings = (world.life?.().crowd || []).filter((o) => o.rad > 0 && !o.p && !o.legs); // the world's walkers circling a market or landmark
-  const free = (x, y, r) => sp && sp.clear(x, y) >= 0.8 && !sp.hit(x, y, r + 0.25) && !sp.wet(x, y) && !world.block.hit(x, y, r) &&
+  const free = (x, y, r) => sp && sp.clear(x, y) >= 0.8 && !sp.hit(x, y, r + 0.25) && !sp.wet(x, y) && !world.block.hit(x, y, r) && !sp.occ?.hit(x, y, r) && // (world/place.js occupancy: trunks, posts, the shops' bikes, stalls, parked vehicles)
     rings.every((o) => Math.abs(Math.hypot(x - o.x, y - o.y) - o.rad) > 1.2 + r);
   const fixed = [...scenePlaces(C), ...schoolPlaces(C, schools)].map((p) => ({ ...p, region }));
   let shops = [], shopsAt = null, ready = false, lastAt = -1e9, lastP = [1e9, 1e9];
@@ -88,17 +119,8 @@ export function createLife({ world, C, crowd, phone, vehmix = null, schools = nu
   const ensureCat = () => (catP ||= loadCatalog({ base: new URL("data/catalog/", document.baseURI).href }).then((ok) => { ready = ok; if (!ok) setTimeout(() => { catP = null; }, 3000); else worldKinds(); }));
   // the world's own habitat slots (animals by houses, on water, at the water's edge, on open ground; river boats; near
   // street trees) filled with the catalog's kinds for this region, month and hour (spawn.json slots)
-  let kindsMs = ms; // (the scene's fixed hour as a time, mode.setHour; null: the clock)
-  function worldKinds() {
-    const now = kindsMs ?? Date.now(), day = dayOf(now), ctx = { region, month: day.m, h: day.h, day, landcover };
-    const model = (domain, slot, r) => { const sl = slotOf(domain, slot); if (!sl) return undefined; const id = pick(domain, { ...ctx, place: sl.place, prefixes: sl.prefixes, landcover: sl.landcover ?? landcover }, r); return id ? visualOf(id)?.model || null : null; };
-    world.setLifeKinds?.({
-      animal: (slot, r) => { const m = model("animal", slot, r); return m === undefined ? slot : m; },
-      vessels: () => (slotOf("vessel", "river") ? [0, 1, 2, 3].map((k) => model("vessel", "river", seedOf(C.id, "boat", k)) || "boat_sampan") : null),
-      tree: (k, x, y) => model("flora", "street_tree", seedOf(C.id, "tree", k, Math.round(x / 50), Math.round(y / 50))) || null,
-      walkers: () => (slotOf("person", "walker") ? [...Array(10).keys()].map((k) => model("person", "walker", seedOf(C.id, "walker", k))).filter(Boolean) : null), // (the sidewalk crowd's kit kinds)
-    });
-  }
+  let kindsMs = ms; // (the fixed hour's time; null: now)
+  function worldKinds() { world.setLifeKinds?.(kindsFor(C, vehmix, kindsMs ?? Date.now())); }
   ensureCat();
   function nearShops(px, py) { // shop fronts within R: one spot in ~6, 2.6 m out from the front (seeded by the house)
     const out = [];
@@ -111,7 +133,10 @@ export function createLife({ world, C, crowd, phone, vehmix = null, schools = nu
   }
   const planOf = (p) => {
     let pl = plans.get(p.id);
-    if (!pl) plans.set(p.id, (pl = planPlace(p, (lx, ly, r) => free(p.x + lx, p.y + ly, r) && (!p.poly || inPoly(p.poly, p.x + lx, p.y + ly)))));
+    if (!pl) {
+      plans.set(p.id, (pl = planPlace(p, (lx, ly, r) => free(p.x + lx, p.y + ly, r) && (!p.poly || inPoly(p.poly, p.x + lx, p.y + ly)))));
+      sp?.occ?.set(`life:${p.id}`, pl.groups.filter((q) => !q.loop).map((q) => [p.x + q.x, p.y + q.y, q.ext])); // (its groups' ground: a parked vehicle planned later keeps off it)
+    }
     return pl;
   };
   // props: one instanced mesh per kit model (tables, stools, stalls…); a plain box where the model's pack is not in
@@ -152,8 +177,10 @@ export function createLife({ world, C, crowd, phone, vehmix = null, schools = nu
         for (let j = 0; j < g.n; j++) {
           // the member's catalog archetype (core/life memberKind): a rigged character joins the crowd; a kit-only figure
           // (an artisan at work, a lottery seller, an animal) stands as its model
-          const kid = memberKind(pl, q, j, ctx), v = kid && archetype(kid)?.visual;
-          if (v && !(v.chars && rigged.has(v.chars)) && v.model && !q.loop && propMesh(kid)) { const o = q.slots[j]; putProp(kid, gx + o.x, gy + o.y, o.face + Math.PI / 2); continue; }
+          // (a person who walks — catalog motion.mover "walker" — is always a rigged figure that moves and talks: its own
+          // character, else the activity's; only a still scene, an artisan at the wheel, stands as its model)
+          const kid = memberKind(pl, q, j, ctx), A = kid && archetype(kid), v = A?.visual;
+          if (v && !(v.chars && rigged.has(v.chars)) && v.model && !q.loop && A.motion?.mover !== "walker" && propMesh(kid)) { const o = q.slots[j]; putProp(kid, gx + o.x, gy + o.y, o.face + Math.PI / 2); continue; }
           if (a.who === "animal") continue; // (an animal only as its model: none until its pack is in)
           want.set(`${p.id}|${q.act}|${q.g}|${j}|${kid}`, { p, pl, g, q, a, j, v: v?.chars && rigged.has(v.chars) ? v : null });
         }
@@ -222,6 +249,8 @@ export function createLife({ world, C, crowd, phone, vehmix = null, schools = nu
     /** The hour was fixed (mode.setHour; ms: that time, null: the clock again): the animals, boats and street trees of
      *  that hour (a heron at night, dogs and chickens by day). */
     rekind(ms) { kindsMs = ms; if (ready) worldKinds(); },
+    /** A catalog archetype's body [width, length] (m, its true_m), or null before the catalog is in. */
+    trueSize: (id) => { const t = archetype(id)?.visual?.scale?.true_m; return t ? [t[0], t[2]] : null; },
     /** Plans made so far: [[kind, groups placed]] (why a spot stays empty). */
     plans: () => [...plans.values()].map((p) => [p.place.kind, p.groups.length, Math.round(p.place.x), Math.round(p.place.y)]),
     stats: () => ({ places: fixed.length + shops.length, members: shown.size, acts: [...new Set([...shown.values()].map((s) => s.q.act))] }),

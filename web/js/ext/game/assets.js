@@ -381,6 +381,15 @@ export function relevel(e, phone, d) {
   e.lv = lv;
 }
 
+/** A painted kit geometry off the GPU: only its own paints (paintA / paintB). Its other attributes and index are the kit
+ *  level's, shared with every other tile drawing that model: three's dispose would delete their GL buffers under the
+ *  other tiles' vertex array objects ("no buffer is bound to enabled attribute", regress 220_country3d). */
+export function dropPainted(g) {
+  for (const k of Object.keys(g.attributes)) if (k !== "paintA" && k !== "paintB") g.deleteAttribute(k);
+  g.setIndex(null);
+  g.dispose();
+}
+
 /** The kit.json entry of a loaded asset (size, min, landmark, night…), else null. */
 export const assetInfo = (name) => (ready.has(name) ? kitNow?.assets?.[name.split("@")[0]] || {} : null);
 

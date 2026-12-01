@@ -15,6 +15,7 @@ import { obliqueMatrix, sunDir, azimuthAt, OBLIQUE } from "../twofive/proj.js";
 import { sunState, elevationAt, nightness, mapToLonLat } from "../daynight/sun.js";
 import { archetypesOf, visualOf, loadCatalog, loadDomain } from "../../core/entities.js";
 import { decodePath } from "../sacred/plan.js";
+import { t } from "../../i18n.js";
 
 export const OLD_MAX = 40, MAX_25 = 160; // css px per map unit (200 m): the 2D map's closest zoom, the 2.5D band's
 export const BAND = [OLD_MAX, 100]; // the tilt eases in over this zoom range (log scale), full past it
@@ -105,7 +106,13 @@ export function start(app) {
     if (!keepMax) unmax(); // (A1 opening: the map stays at its zoom under the street view, and comes back there)
   }
   // the zoom past the old max, only while the world can draw (the 2D map's limit otherwise, as before)
-  function max() { if (maxOld == null) { maxOld = cam0.maxScale; cam0.maxScale = Math.max(maxOld, MAX_25); } stats.max = cam0.maxScale; }
+  function max() {
+    if (maxOld == null) { maxOld = cam0.maxScale; cam0.maxScale = Math.max(maxOld, MAX_25); }
+    stats.max = cam0.maxScale;
+    // a link's zoom past the old limit (#at=…: main.js clamped it at load): taken up now, unless the user moved since
+    if (cam0.linkScale > cam0.scale) { cam0.stop?.(); cam0.scale = Math.min(cam0.linkScale, cam0.maxScale); cam0.clamp?.(); app.requestDraw?.(); }
+    cam0.linkScale = 0;
+  }
   function unmax() {
     if (maxOld == null) return;
     cam0.maxScale = maxOld; maxOld = null; stats.max = cam0.maxScale;
@@ -211,12 +218,30 @@ export function start(app) {
   }, 1000);
   void poll;
 
+  // the cue while the band's world loads at the old max (a link's closer zoom waits for it there; a wheel stops there):
+  // never held at 40 with no sign; its progress is the view's tiles in
+  let cueEl = null;
+  function cue(on, pct) {
+    if (!on) { if (cueEl && !cueEl.hidden) cueEl.hidden = true; return; }
+    if (!cueEl) {
+      cueEl = document.createElement("div"); cueEl.className = "a25-cue"; cueEl.setAttribute("role", "status");
+      cueEl.style.cssText = "position:fixed;left:50%;bottom:calc(72px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:30;pointer-events:none;white-space:nowrap;"
+        + "padding:6px 14px;border-radius:16px;background:rgba(8,12,18,.86);border:1px solid rgba(201,164,92,.55);color:#f3e6c4;font:13px var(--sans,sans-serif)";
+      document.body.append(cueEl);
+    }
+    const txt = t("Loading the 2.5D view… {pct}%", { pct: Math.round(pct / 10) * 10 });
+    if (cueEl.textContent !== txt) cueEl.textContent = txt;
+    cueEl.hidden = false;
+  }
+  app.atlas25dCue = () => (cueEl && !cueEl.hidden ? cueEl.textContent : "");
+
   Mo.register({
     id: "atlas25d", z: 94, belowLabels: true,
     active: () => performance.now() < kickUntil && !Mo.idle,
     draw(ctx, cam, _app, f) {
       const tf = app.twofive, layer = tf?.layer ?? null, tn = performance.now();
       stats.q = 0; stats.alpha = 0;
+      cue(!stats.why && maxOld == null && cam.scale >= OLD_MAX * 0.95 && tf?.stats.mode === "models" && !tf.street, W ? (100 * stats.tiles) / Math.max(1, stats.tiles + stats.queued) : 0);
       if (stats.why === "slow" || !tf || tf.street || tf.stats.a1 === "loading") { if (W) drop(true); return; }
       if (layer !== L) { drop(true); L = layer; } // (A1 closed, or a lost context: built again on the new one)
       if (W || maxOld == null || !(stats.why || tf.stats.why)) noW = 0; else if (!noW) noW = tn; else if (tn - noW > 5000) unmax(); // (no world to come back, a weak or failed renderer: the 2D map's limit)

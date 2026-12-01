@@ -16,7 +16,7 @@ import { EMBED } from "../../app/embed.js";
 import { createLive, lookChar, paceOf } from "./live.js";
 import { touchInput, toYaw, KINDS as VKINDS } from "./drive/vehicle.js";
 import { loadRoads } from "../../core/roads.js";
-import { worldAt, loadClockDocs, vnHour, rainLevel, freshWeather, STAGE_COLOR, vnParts, now as clockNow } from "../../core/clock.js";
+import { worldAt, loadClockDocs, vnHour, rainLevel, freshWeather, STAGE_COLOR, vnParts, now as clockNow, VN_MS } from "../../core/clock.js";
 import { travel } from "./mode/travel.js";
 import { injectCss } from "./mode/css.js";
 import { registered } from "./registry.js";
@@ -608,7 +608,9 @@ class Session {
   /** The fixed hour, or null (the clock). */
   fixedHour() { return this.hour; }
   /** Fix the hour (0–24, Vietnam time) instead of the clock; null = the clock again. */
-  setHour(h) { this.hour = h == null ? null : +h; if (this.world) this.setDay(); }
+  setHour(h) { this.hour = h == null ? null : +h; if (this.world) { this.setDay(); this.live?.life?.rekind?.(this.hourMs()); } }
+  /** The time the scene's life follows: now, or today at the fixed hour (Vietnam time). */
+  hourMs() { const now = Date.now(); return this.hour == null ? null : now - ((now + VN_MS) % 864e5) + this.hour * 3.6e6; }
   setDay() {
     if (!this.world) return; // (between two scenes on a phone)
     const now = clockNow(), hour = this.hour ?? vnHour(now); // Vietnam time (core/clock.js)

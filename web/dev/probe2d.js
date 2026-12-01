@@ -13,6 +13,7 @@
 //   habitat   figures standing on ground their catalog habitat.landcover leaves out (rules habitatOk): on a hex drawn as a
 //             city tile (render/art/city.js cityArtAt, at zooms where city tiles are drawn, Rpx ≥ 26) a buffalo or a field hand;
 //             catalog figures only (sheet kit: the sticker sheets' people are looks, not archetypes)
+//   crowd     the most catalog figures (sheet kit) in one 32 css px cell of one frame (a herd drawn as a blob)
 //   blurred   baked figures (the 2.5D layer's sprites) drawn more than 1.9 css px per cell px (a blurred block)
 const A = globalThis.__app;
 const imp = (p) => import(new URL(`js/${p}`, document.baseURI));
@@ -121,6 +122,10 @@ export async function check({ x, y, s, ms = 1200, glyphs = true, trace = false }
   // width of land counts as land)
   const seaStamps = stamps.filter((p) => Rl.overSea([p], (px, py) => { for (let k = 0; k <= 8; k++) { const r = k ? p.e : 0, a = k * 0.785; if (land(px + r * Math.cos(a), py + r * Math.sin(a))) return true; } return false; }).length);
   const habitat = Rpx >= 26 ? F.filter((f) => f.a && f.sheet === "kit" && CA.cityArtAt(w, f.x, f.y) && Rl.habitatOk({ id: f.a.id, cover: "city" }, f.a)) : [];
+  // crowd: the most catalog figures (sheet kit) one frame stands in one 32 css px cell (a herd drawn as a blob)
+  const cells = new Map(), t0 = F.find((f) => f.sheet === "kit")?.t;
+  for (const f of F) if (f.sheet === "kit" && f.t === t0) { const k = `${Math.floor(f.x * cam.scale / 32)},${Math.floor(f.y * cam.scale / 32)}`; cells.set(k, (cells.get(k) || 0) + 1); }
+  const crowd = Math.max(0, ...cells.values());
   const mix = {};
   for (const f of veh) mix[f.a.id] = (mix[f.a.id] || 0) + 1;
   // the mix against the catalog's national shares (kinds with no share are "unexpected"), and the headways along each
@@ -139,7 +144,7 @@ export async function check({ x, y, s, ms = 1200, glyphs = true, trace = false }
   const cv = cvs.length ? cvs.reduce((a, b) => a + b, 0) / cvs.length : null;
   const brief = (l) => l.slice(0, 8).map((f) => ({ id: f.a?.id ?? f.l ?? f.id, ...(f.src ? { src: f.src } : {}), x: +f.x.toFixed(1), y: +f.y.toFixed(1), ...(f.d != null ? { d: +(f.d * cam.scale).toFixed(1) } : {}) }));
   return { Rpx: +Rpx.toFixed(1), figures: F.length, vehicles: veh.length, offRoad: offRoad.length, offRoadAt: brief(offRoad),
-    blurred, habitat: habitat.length, habitatAt: brief(habitat), overSea: sea.length, overSeaAt: brief(sea), boatsOnLand: boats.length, stamps: stamps.length, stampsOverSea: seaStamps.length,
+    blurred, crowd, habitat: habitat.length, habitatAt: brief(habitat), overSea: sea.length, overSeaAt: brief(sea), boatsOnLand: boats.length, stamps: stamps.length, stampsOverSea: seaStamps.length,
     stampsOverSeaAt: brief(seaStamps), mix, kinds: Object.keys(mix).length, kl: +fit.kl.toFixed(3), unexpected: fit.unexpected, headwayCv: cv && +cv.toFixed(2), ...(trace ? { bySrc: [...offRoad, ...sea, ...habitat].reduce((o, f) => ((o[`${f.src} ${f.d != null ? 'off' : habitat.includes(f) ? 'habitat' : 'sea'}`] = (o[`${f.src} ${f.d != null ? 'off' : habitat.includes(f) ? 'habitat' : 'sea'}`] || 0) + 1), o), {}) } : {}) };
 }
 

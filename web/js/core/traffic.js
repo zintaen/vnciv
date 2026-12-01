@@ -40,6 +40,7 @@ import { segSeg } from "./space.js";
 export const FADE = 1; // s
 const LEN = { bike: 1.9, car: 4.5, big: 11 }; // m (illustrative)
 export const WIDTH = { bike: 0.7, car: 1.8, big: 2.5 }; // m (illustrative)
+const TAIL_GAP = 0.5; // m: the least body gap to the out lane's tail a vehicle enters with
 const GAP = 0.1; // m: the margin each body keeps (boxes shrunk by less than the validator's 0.15 m tolerance)
 
 /** Do two oriented bodies {x, y, h (heading), len, w} overlap, each shrunk by tol (separating axis test)? */
@@ -132,7 +133,7 @@ export function createTraffic(g, { seed = 1, max = 80, radius = 250, year = null
     for (let i = 0; i < 12; i += 2) { const x = segSeg(b.x - ux, b.y - uy, b.x + ux, b.y + uy, P[i], P[i + 1], P[i + 2], P[i + 3]); if (x < d) d = x; }
     return d - ((w + q.a.w) / 2 + 0.2);
   }
-  const lanes = new Map(), entered = new Map(), appr = new Map(), used = []; // (per step; entered: lane key → the rear of the last one that entered it this step)
+  const lanes = new Map(), entered = new Map(), enteredV = new Map(), appr = new Map(), used = []; // (per step; entered: lane key → the rear (s) of the last one that entered it this step)
   const res = new Map(), resList = [], resGrid = new Map(), RC = 30; // node → [reservation {a, P (path), k (exit lane key), ik (approach lane key)}] (kept across steps); all of them; by 30 m cells (per step)
   const put = (m, k, a) => { let l = m.get(k); if (!l) m.set(k, (l = [])); if (!l.length) used.push(l); l.push(a); };
   const lk = (e, dir, lane) => e.id * 8 + (dir > 0 ? 4 : 0) + lane, byS = (p, q) => p.s - q.s;
@@ -217,7 +218,7 @@ export function createTraffic(g, { seed = 1, max = 80, radius = 250, year = null
   // --- turn paths: through node n a cubic from the in edge c m before it to the out edge c m after it (c = CURVE m,
   //     at most the stop line or half of either edge), tangent to both lanes; positions on it go by the share of the 2c covered
   /** The curve (and reservation path cv.P) from (inE, inDir, lane) through its end node onto nx. */
-  function curveFor(cv, inE, inDir, lane, nx, group) {
+  function curveFor(cv, inE, inDir, lane, nx, len) {
     const n = endNode(inE, inDir), ol = Math.min(lane, lanesOf(nx.e, nx.dir) - 1), c = Math.min(CURVE, SL(n), inE.len / 2, nx.e.len / 2);
     let k = c * 0.55;
     pointAt(inE, inE.len - c, inDir, laneOff(inE, inDir, lane), tmp); const x0 = tmp[0], y0 = tmp[1], h0 = tmp[2];
@@ -225,10 +226,13 @@ export function createTraffic(g, { seed = 1, max = 80, radius = 250, year = null
     k *= Math.max(0.1, Math.cos(Math.atan2(Math.sin(h3 - h0), Math.cos(h3 - h0)) / 2) ** 2); // (shorter handles the sharper the turn: no swing wide of the road)
     Object.assign(cv, { n, c, inE, inDir, outE: nx.e, outDir: nx.dir, lane, turn: Math.atan2(Math.sin(h3 - h0), Math.cos(h3 - h0)), x0, y0, x1: x0 + Math.cos(h0) * k, y1: y0 + Math.sin(h0) * k, x2: x3 - Math.cos(h3) * k, y2: y3 - Math.sin(h3) * k, x3, y3 });
     // the reservation path: the stop line, five points on the curve, the front's place on the out edge at the release
+    const L = cv.L || (cv.L = new Float64Array(CURVE_N + 1));
+    bez(cv, 0, tmp);
+    for (let i = 1, px = tmp[0], py = tmp[1]; i <= CURVE_N; i++) { bez(cv, i / CURVE_N, tmp); L[i] = L[i - 1] + Math.hypot(tmp[0] - px, tmp[1] - py); px = tmp[0]; py = tmp[1]; }
     const P = cv.P || (cv.P = new Float64Array(14)), d = SL(n);
     pointAt(inE, Math.max(0, inE.len - d), inDir, laneOff(inE, inDir, lane), tmp); P[0] = tmp[0]; P[1] = tmp[1];
     for (let i = 0; i <= 4; i++) { onCurve(cv, i / 4, tmp); P[2 + i * 2] = tmp[0]; P[3 + i * 2] = tmp[1]; }
-    pointAt(nx.e, Math.min(nx.e.len, d + LEN[group]), nx.dir, laneOff(nx.e, nx.dir, ol), tmp); P[12] = tmp[0]; P[13] = tmp[1]; // (the front when the rear leaves the box)
+    pointAt(nx.e, Math.min(nx.e.len, d + len), nx.dir, laneOff(nx.e, nx.dir, ol), tmp); P[12] = tmp[0]; P[13] = tmp[1]; // (the front when the rear leaves the box)
     return cv;
   }
   /** a's next turn (a.next), built once; two slots (a.cv, a.cvN): on a short edge the next turn is built while the
@@ -237,15 +241,24 @@ export function createTraffic(g, { seed = 1, max = 80, radius = 250, year = null
     const nx = a.next;
     for (const cv of [a.cv, a.cvN]) if (cv && cv.inE === a.e && cv.inDir === a.dir && cv.outE === nx.e && cv.outDir === nx.dir && cv.lane === a.lane) return cv;
     const busy = (cv) => cv && a.cvOut && cv.outE === a.e && cv.outDir === a.dir;
-    if (busy(a.cv)) return curveFor(a.cvN || (a.cvN = {}), a.e, a.dir, a.lane, nx, a.group);
-    return curveFor(a.cv || (a.cv = {}), a.e, a.dir, a.lane, nx, a.group);
+    if (busy(a.cv)) return curveFor(a.cvN || (a.cvN = {}), a.e, a.dir, a.lane, nx, a.len);
+    return curveFor(a.cv || (a.cv = {}), a.e, a.dir, a.lane, nx, a.len);
   }
-  function onCurve(cv, u, out) {
+  function bez(cv, u, out) {
     const v = 1 - u, b0 = v * v * v, b1 = 3 * v * v * u, b2 = 3 * v * u * u, b3 = u * u * u;
     out[0] = b0 * cv.x0 + b1 * cv.x1 + b2 * cv.x2 + b3 * cv.x3; out[1] = b0 * cv.y0 + b1 * cv.y1 + b2 * cv.y2 + b3 * cv.y3;
     const dx = 3 * (v * v * (cv.x1 - cv.x0) + 2 * v * u * (cv.x2 - cv.x1) + u * u * (cv.x3 - cv.x2)), dy = 3 * (v * v * (cv.y1 - cv.y0) + 2 * v * u * (cv.y2 - cv.y1) + u * u * (cv.y3 - cv.y2));
     out[2] = Math.atan2(dy, dx);
     return out;
+  }
+  /** The point of the curve at share u of its length (arc length, from CURVE_N chords): a vehicle crossing it at a
+   *  steady speed moves steadily (the cubic's own parameter crowds its points at the tight middle of a turn). */
+  const CURVE_N = 8;
+  function onCurve(cv, u, out) {
+    const L = cv.L, want = Math.max(0, Math.min(1, u)) * L[CURVE_N];
+    let i = 0;
+    while (i < CURVE_N - 1 && L[i + 1] < want) i++;
+    return bez(cv, (i + (want - L[i]) / (L[i + 1] - L[i] || 1)) / CURVE_N, out);
   }
   /** Where a stands at (e, dir, s) with lateral offset off: on its turn's curve near the node, else on the lane. */
   function posAt(a, e, dir, s, off, out) {
@@ -296,7 +309,7 @@ export function createTraffic(g, { seed = 1, max = 80, radius = 250, year = null
     for (let k = 0; k < 8 && nx?.e; k++) {
       const n = endNode(e, dir), it = chainBuf[k] || (chainBuf[k] = { cv: {} });
       it.n = n; it.e = e; it.dir = dir; it.lane = lane; it.nx = nx;
-      curveFor(it.cv, e, dir, lane, nx, a.group);
+      curveFor(it.cv, e, dir, lane, nx, a.len);
       out.push(it);
       const n2 = endNode(nx.e, nx.dir);
       if (nx.e.len >= SL(n) + SL(n2) + a.len + 1 || g.nodes[n2].e.length < 2) break;
@@ -376,6 +389,9 @@ export function createTraffic(g, { seed = 1, max = 80, radius = 250, year = null
       for (let i = behind ? lo - 1 : lo; behind ? i >= 0 : i < l.length; i += behind ? -1 : 1) {
         const q = l[i];
         if (q === a || (behind && q.s >= a.s) || Math.abs(q.off - off) >= (q.w + a.w) / 2 + 0.25) continue;
+        // (one that moved on to another edge earlier this step: ahead by a's rest of the edge plus its s on a's next edge;
+        // on any other edge it is out of a's way. Its stale s read as a body touching a's front: a stop from speed)
+        if (q.e !== a.e) { if (behind || q.e !== a.next?.e) continue; const gp = a.e.len - a.s + q.s - (q.len + a.len) / 2; if (gp < L0.gap) { L0.gap = gp; L0.v = q.v; L0.q = q; } break; }
         const gp = Math.abs(q.s - a.s) - (q.len + a.len) / 2;
         if (gp < L0.gap) { L0.gap = gp; L0.v = q.v; L0.q = q; }
         break;
@@ -394,7 +410,7 @@ export function createTraffic(g, { seed = 1, max = 80, radius = 250, year = null
     for (const l of usedC) l.length = 0;
     usedC.length = 0;
     for (const a of agents) cellOf(a);
-    entered.clear();
+    entered.clear(); enteredV.clear();
     for (const a of agents) put(lanes, (a.lk = lk(a.e, a.dir, a.lane)), a);
     const nl = used.length;
     for (let j = 0; j < nl; j++) { const l = used[j]; if (l.length > 1) l.sort(byS); for (let i = 0; i < l.length; i++) l[i].li = i; }
@@ -444,6 +460,8 @@ export function createTraffic(g, { seed = 1, max = 80, radius = 250, year = null
       if (a.next?.e && gap > rem) { // the first one on the next edge
         const ne = a.next.e, l2 = lanes.get(lk(ne, a.next.dir, outLane(a, a.next)));
         if (l2?.length) lead(rem + l2[0].s - (l2[0].len + a.len) / 2, l2[0].v);
+        const ek = lk(ne, a.next.dir, outLane(a, a.next)), er = entered.get(ek); // (one that turned in ahead this step: its rear)
+        if (er !== undefined) lead(rem + er - a.len / 2, enteredV.get(ek));
       }
       for (const o of obstacles) { // the player's vehicle (or anything else on the road) ahead in this lane
         const dx = o.x - a.x, dy = o.y - a.y, f = dx * Math.cos(a.h) + dy * Math.sin(a.h), l = -dx * Math.sin(a.h) + dy * Math.cos(a.h);
@@ -503,9 +521,9 @@ export function createTraffic(g, { seed = 1, max = 80, radius = 250, year = null
       if (a.s >= a.e.len && (a.next || (a.next = chooseNext(a))).out) { a.s = a.e.len - 0.01; a.v = 0; a.state = "out"; a.leaving = "map"; } // leaves the map
       if (a.s >= a.e.len) { // into the next edge, unless its lane's tail (or one that merged in this step) is too close
         const nx = a.next || chooseNext(a), nk = lk(nx.e, nx.dir, outLane(a, nx));
-        const tail = Math.min(lanes.get(nk)?.[0]?.s ?? Infinity, entered.get(nk) ?? Infinity), s1 = a.s - a.e.len;
-        if (tail - s1 < a.len + 1) { a.s = a.e.len - 0.01; a.v = 0; }
-        else entered.set(nk, s1 - a.len);
+        const t0 = lanes.get(nk)?.[0], s1 = a.s - a.e.len, rear = Math.min(t0 ? t0.s - t0.len / 2 : Infinity, entered.get(nk) ?? Infinity);
+        if (rear - (s1 + a.len / 2) < TAIL_GAP) { a.s = a.e.len - 0.01; a.v = 0; } // (bodies, as the car following measures them)
+        else { entered.set(nk, s1 - a.len / 2); enteredV.set(nk, a.v); }
       }
       if (a.s >= a.e.len) {
         const nx = a.next || chooseNext(a);
@@ -514,11 +532,15 @@ export function createTraffic(g, { seed = 1, max = 80, radius = 250, year = null
         if (a.s >= a.e.len) a.s = a.e.len - 0.01;
       }
       posAt(a, a.e, a.dir, a.s, a.off, tmp);
-      if ((a.s !== sOld || a.e !== e) && !(tmp[0] === okX && tmp[1] === okY && tmp[2] === okH)) { // where it ended (held back at its edge's end, on through a junction) must be clear too (unless that is the end already checked); else it stays
+      // where it ended must be clear too (held back at its edge's end, on through a junction, or moved by its turn's curve
+      // being planned anew while it stands: any change of place, not only of s; loop 2D, dong-hoi: a motorbike held at a
+      // 1.4 m edge's end swung onto its new curve into another one), unless that is the end already checked; else it
+      // stays exactly where it was
+      if ((tmp[0] !== a.x || tmp[1] !== a.y || tmp[2] !== a.h) && !(tmp[0] === okX && tmp[1] === okY && tmp[2] === okH)) {
         probe.x = tmp[0]; probe.y = tmp[1]; probe.h = tmp[2];
         if (blocked(a)) {
           if (a.e !== was0[0] || a.dir !== was0[1]) { if (shifted) a.plan.unshift(shifted); [a.e, a.dir, a.lane, a.off, a.next, a.cvOut, a.cvFrom, a.sub, a.wait, a.go] = was0; }
-          a.s = sOld; a.v = 0; posAt(a, a.e, a.dir, a.s, a.off, tmp);
+          a.s = sOld; a.v = 0; tmp[0] = a.x; tmp[1] = a.y; tmp[2] = a.h;
         }
       }
       for (let i = a.rs.length - 1; i >= 0; i--) { // (the rear left the box: on the out edge past it, or further on)

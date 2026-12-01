@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { decodeRoads, allowed } from "./roads.js";
 import { buildGraph } from "./graph.js";
 import { createWorldSim, populationOf, WINDOW, DT, MAX_AGENTS } from "./sim.js";
-import { boxesOverlap, stopLine, createTraffic, WIDTH } from "./traffic.js";
+import { boxesOverlap, stopLine, createTraffic } from "./traffic.js";
 import { VEH } from "../ext/street/mix.js";
 import { lightAt } from "./graph.js";
 
@@ -37,7 +37,7 @@ for (const a of A.agents) assert.ok(allowed(a.e, a.dir), "one-way kept");
 const lanes = new Map();
 for (const a of A.agents) { const k = `${a.e.id}:${a.dir}:${a.lane}`; (lanes.get(k) || lanes.set(k, []).get(k)).push(a); }
 let close = 0;
-for (const l of lanes.values()) for (let i = 0; i < l.length; i++) for (let j = i + 1; j < l.length; j++) if (boxesOverlap({ ...l[i], w: WIDTH[l[i].group] }, { ...l[j], w: WIDTH[l[j].group] }, 0.15)) close++; // (bodies: a filtering motorbike rides beside a car)
+for (const l of lanes.values()) for (let i = 0; i < l.length; i++) for (let j = i + 1; j < l.length; j++) if (boxesOverlap(l[i], l[j], 0.15)) close++; // (bodies: a filtering motorbike rides beside a car)
 assert.equal(close, 0, "no overlaps in a lane");
 // a window change: the new population fades in while the old fades out, then only the new
 A.advance(T0 + WINDOW + 1);

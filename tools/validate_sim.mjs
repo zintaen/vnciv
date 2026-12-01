@@ -16,7 +16,6 @@ import { planParked } from "../web/js/ext/game/drive/vehicle.js";
 import { boxesOverlap, stopLine } from "../web/js/core/traffic.js";
 
 export const T0 = 1764000000 - (1764000000 % WINDOW); // a window start (the tests' fixed time)
-const WID = { bike: 0.7, car: 1.8, big: 2.5 };
 const graphOf = (C, core) => (core ? buildGraph([], { core: { ...core, edges: core.edges.filter((e) => e.cls <= 4) }, half: C.half_m }) : buildGraph(C.roads || [], { half: C.half_m }));
 
 export { boxesOverlap }; // (the sim's own test: core/traffic.js)
@@ -45,7 +44,7 @@ export async function spawnChecks(C, core, rows, sp, kit, feet = () => {}) {
   for (const a of ws.agents) {
     counts.vehicles++; feet("vehicle", a.x, a.y);
     const e = ws.sim.agents.find((q) => q.id === a.id % 1e5)?.e;
-    if (sp.hit(a.x, a.y, WID[a.group] / 2)) { counts.vInBuilding++; worst.push({ what: "vehicle", why: "building", x: Math.round(a.x), y: Math.round(a.y) }); }
+    if (sp.hit(a.x, a.y, a.w / 2)) { counts.vInBuilding++; worst.push({ what: "vehicle", why: "building", x: Math.round(a.x), y: Math.round(a.y) }); }
     if (!e?.layer && !over.has(e?.osm) && sp.wet(a.x, a.y)) { counts.vInWater++; worst.push({ what: "vehicle", why: "water", x: Math.round(a.x), y: Math.round(a.y) }); }
   }
   // walkers (world/place.js, the 3D's plan: circling crowds at markets and landmarks, sidewalk walkers and zebra
@@ -133,7 +132,7 @@ export function simChecks(C, core, rows, sp, args) {
       if (a.alpha < 0.99) continue; // (fading in or out at the scene's edge: drawn translucent)
       counts.samples++;
       if (!allowed(a.e, a.dir)) { counts.wrongWay++; worst.push({ what: "wrongWay", x: Math.round(a.x), y: Math.round(a.y) }); }
-      items.push({ x: a.x, y: a.y, h: a.h, len: a.len, w: WID[a.group], a });
+      items.push({ x: a.x, y: a.y, h: a.h, len: a.len, w: a.w, a });
       const rem = a.e.len - a.s, p = prev.get(a.id), n = a.dir > 0 ? a.e.b : a.e.a, SL = rem < 45 ? stopLine(g, n) : 0;
       if (p && p.e === a.e && p.rem >= SL - 1e-6 && rem < SL - 1e-6 && lightAt(g, n, a.e.id, t) === "red") {
         const could = (p.v * p.v) / (2 * B[a.group]) <= p.rem - SL, committed = a.go === n || a.rs?.some((q) => q.n === n && q.chain);

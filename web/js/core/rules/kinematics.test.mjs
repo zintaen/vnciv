@@ -49,6 +49,6 @@ for (let t = T0 + DT; t < T0 + 100; t += DT) {
 }
 assert.equal(fast, 0, `faster than the catalog allows: ${JSON.stringify(worst)}`);
 const perK = (x) => (x / n) * 1000;
-assert.ok(perK(jump) < 0.9, `jumps ${perK(jump).toFixed(2)} per 1000 samples`); // (measured 0.75 on 2026-12-01: a lane's offset point swings round a sharp polyline vertex, graph.js pointAt)
-assert.ok(perK(brake) < 1.6, `hard stops (|Δv|/dt > ${R.A_MAX} m/s²) ${perK(brake).toFixed(2)} per 1000 samples`); // (measured 1.42 on 2026-12-01)
+assert.ok(perK(jump) < 0.25, `jumps ${perK(jump).toFixed(2)} per 1000 samples`); // (0.75 → 0.18 on 2026-12-01: graph.js pointAt rounds polyline corners, turn curves by arc length; the rest: a turn curve longer than the 2c of lane it stands for)
+assert.ok(perK(brake) < 1.0, `hard stops (|Δv|/dt > ${R.A_MAX} m/s²) ${perK(brake).toFixed(2)} per 1000 samples`); // (1.25 → 0.92 on 2026-12-01: leaders that moved on this step, the out lane's tail by bodies; the rest: merges from another approach, the body guard at crossings)
 console.log(`rules/kinematics ok (${n} samples: hard stops ${perK(brake).toFixed(2)}, jumps ${perK(jump).toFixed(2)} per 1000)`);

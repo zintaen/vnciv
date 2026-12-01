@@ -327,7 +327,7 @@ export function createEscStack() {
   };
   // Focus history: Esc that closes the layer holding focus hands it back to what had it before the layer opened
   // (the search box, a menu item, a chip) instead of dropping it to <body>.
-  const recent = []; // (WeakRefs: a removed view's element, its listeners and whatever they hold are not kept alive here)
+  const recent = [];
   const shown = (el) => !!el && el !== document.body && el.isConnected && el.getClientRects().length > 0;
   function scan() {
     for (const L of layers) {

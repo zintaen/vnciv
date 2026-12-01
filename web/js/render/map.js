@@ -81,7 +81,7 @@ function layerOpts(ctx, vp, w, opts, extra) {
       }
     } catch (err) { console.warn("banner boxes", err); }
   }
-  const Rpx = w.grid.R * s, lift = (!opts.snapshot && opts.app?.lift) || null;
+  const Rpx = w.grid.R * s, lift = !opts.snapshot && opts.app?.lift;
   return {
     Rpx, s, dpr, lod: lodFor(Rpx),
     lens: opts.lens || null, selectedCity: opts.selectedCity || null, showResources: !!opts.showResources,
@@ -89,8 +89,6 @@ function layerOpts(ctx, vp, w, opts, extra) {
     // ctx back to world units (km, the default when draw() is called) or to screen css px of this canvas
     world: () => ctx.setTransform(dpr * s, 0, 0, dpr * s, -vp.x0 * dpr * s, -vp.y0 * dpr * s),
     screen: () => ctx.setTransform(dpr, 0, 0, dpr, 0, 0),
-    // (app.lift: the 2.5D atlas draws the ground at (x, y) lift(x, y) map units up the screen; the labels and icons
-    // placed through toScreen stand on it. Not in a share image: no 3D world there)
     toScreen: (x, y) => [(x - vp.x0) * s, (y - (lift ? lift(x, y) : 0) - vp.y0) * s],
     // a drawn label's box in screen css px of this canvas → opts.labelBoxes in km (main.js keeps sprites out of it)
     label: opts.labelBoxes ? (x0, y0, x1, y1) => {

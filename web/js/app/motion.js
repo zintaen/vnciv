@@ -249,9 +249,17 @@ export function createMotion({ requestDraw }) {
     if (zMin === -Infinity) { // a new frame: the declutter starts from the static map's labels and icons in view
       const s0 = cam.scale;
       dc.reset(48 / s0);
-      const v = seeds && cam.view();
+      // (labels and icons keep their css px size: while a gesture shows the cached map stretched, their boxes are taken
+      // at the size the settled map will draw them, so a figure drawn through a pinch is the one drawn at rest there,
+      // core/rules.js countKept; loop 2D: the v2 street tiles' lamps and signs along named streets, 40% hidden mid-pinch)
+      const v = seeds && cam.view(), k = seeds?.s ? seeds.s / s0 : 1;
       for (const [list, p] of [[seeds?.[0], PRIORITY.label], [seeds?.[1], PRIORITY.site]]) {
-        for (const b of list || []) if (b[2] > v.x0 && b[0] < v.x1 && b[3] > v.y0 && b[1] < v.y1) dc.claim(b[0], b[1], b[2], b[3], p, "static");
+        for (const b of list || []) {
+          if (!(b[2] > v.x0 && b[0] < v.x1 && b[3] > v.y0 && b[1] < v.y1)) continue;
+          if (k === 1) { dc.claim(b[0], b[1], b[2], b[3], p, "static"); continue; }
+          const cx = (b[0] + b[2]) / 2, cy = (b[1] + b[3]) / 2, hx = ((b[2] - b[0]) / 2) * k, hy = ((b[3] - b[1]) / 2) * k;
+          dc.claim(cx - hx, cy - hy, cx + hx, cy + hy, p, "static");
+        }
       }
     }
     const on = enabled();

@@ -16,7 +16,7 @@ import { EMBED } from "../../app/embed.js";
 import { createLive, lookChar, paceOf } from "./live.js";
 import { touchInput, toYaw, KINDS as VKINDS } from "./drive/vehicle.js";
 import { loadRoads } from "../../core/roads.js";
-import { worldAt, loadClockDocs, vnHour, rainLevel, freshWeather, STAGE_COLOR, vnParts, now as clockNow } from "../../core/clock.js";
+import { worldAt, loadClockDocs, vnHour, rainLevel, freshWeather, STAGE_COLOR, vnParts, now as clockNow, VN_MS } from "../../core/clock.js";
 import { travel } from "./mode/travel.js";
 import { injectCss } from "./mode/css.js";
 import { registered } from "./registry.js";
@@ -264,7 +264,7 @@ class Session {
     this.release();
     this.el.classList.remove("gm-intro");
     this.C = C; this.cityId = id;
-    const lean = this.phone || gfxGet() === "plain" || gfxGet() === "clean", kinds = await Promise.race([Promise.all([life3d, kindsP]).then(([L, vm]) => L.kindsFor(C, vm)).catch(() => null), new Promise((ok) => setTimeout(ok, 1500, null))]), built = await this.W.buildWorld(C, { lifeKinds: kinds, phone: this.phone, canvas: this.canvas, post: gfxGet() !== "plain" && gfxGet() !== "clean", gpu, stream: true, renderer: this.renderer, transit: sched[0], travel: sched[1], pause: lean ? idleTurn : null });
+    const lean = this.phone || gfxGet() === "plain" || gfxGet() === "clean", kinds = await Promise.race([Promise.all([life3d, kindsP]).then(([L, vm]) => L.kindsFor(C, vm, this.hourMs() ?? Date.now())).catch(() => null), new Promise((ok) => setTimeout(ok, 1500, null))]), built = await this.W.buildWorld(C, { lifeKinds: kinds, phone: this.phone, canvas: this.canvas, post: gfxGet() !== "plain" && gfxGet() !== "clean", gpu, stream: true, renderer: this.renderer, transit: sched[0], travel: sched[1], pause: lean ? idleTurn : null });
     if (S !== this) { built.dispose(!!this.renderer && built.renderer === this.renderer); return false; } // (left while it was built)
     this.world = built;
     // the look (look/shade.js): "real" or "clean" by the ⚙️ choice, the device's tier and the adaptive ladder
@@ -624,7 +624,9 @@ class Session {
   /** The fixed hour, or null (the clock). */
   fixedHour() { return this.hour; }
   /** Fix the hour (0–24, Vietnam time) instead of the clock; null = the clock again. */
-  setHour(h) { this.hour = h == null ? null : +h; if (this.world) this.setDay(); }
+  setHour(h) { this.hour = h == null ? null : +h; if (this.world) { this.setDay(); this.live?.life?.rekind?.(this.hourMs()); } }
+  /** The time the scene's life follows: now, or today at the fixed hour (Vietnam time). */
+  hourMs() { const now = Date.now(); return this.hour == null ? null : now - ((now + VN_MS) % 864e5) + this.hour * 3.6e6; }
   setDay() {
     if (!this.world) return; // (between two scenes on a phone)
     const now = clockNow(), hour = this.hour ?? vnHour(now); // Vietnam time (core/clock.js)

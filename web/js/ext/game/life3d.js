@@ -81,8 +81,8 @@ function sceneCtx(C, vehmix) {
 /** The world's own habitat slots (animals by houses, on water, at the water's edge, on open ground; river boats; near
  *  street trees; the sidewalk crowd) filled with the catalog's kinds for this scene's region, month and hour (spawn.json
  *  slots): world.setLifeKinds's argument. The catalog must be in (loadCatalog). */
-export function kindsFor(C, vehmix) {
-  const { region, landcover } = sceneCtx(C, vehmix), day = dayOf(Date.now()), ctx = { region, month: day.m, h: day.h, day, landcover };
+export function kindsFor(C, vehmix, ms = Date.now()) { // (ms: the scene's clock, the player's fixed hour when set: mode.setHour)
+  const { region, landcover } = sceneCtx(C, vehmix), day = dayOf(ms), ctx = { region, month: day.m, h: day.h, day, landcover };
   const model = (domain, slot, r) => { const sl = slotOf(domain, slot); if (!sl) return undefined; const id = pick(domain, { ...ctx, place: sl.place, prefixes: sl.prefixes, landcover: sl.landcover ?? landcover }, r); return id ? visualOf(id)?.model || null : null; };
   return {
     animal: (slot, r) => { const m = model("animal", slot, r); return m === undefined ? slot : m; },
@@ -105,7 +105,7 @@ let pre = null;
 export const prefetch = () => (pre ||= Promise.all([loadCatalog({ base: new URL("data/catalog/", document.baseURI).href }), fetch(new URL("data/vehmix.json", document.baseURI)).then((r) => (r.ok ? r.json() : null)).catch(() => null)]).then(([, v]) => v));
 
 /** createLife({world, C, crowd, phone, vehmix}) → {update(px, py, S), dispose(), stats()} — call update each frame. */
-export function createLife({ world, C, crowd, phone, vehmix = null, schools = null }) {
+export function createLife({ world, C, crowd, phone, vehmix = null, schools = null, ms = null }) {
   // the scene's region: its province's (vehmix), the northern mountains by the scene's median ground height (≥ 300 m)
   const { region, landcover } = sceneCtx(C, vehmix);
   const sp = world.space, R = phone ? 90 : 140, CAP = phone ? 50 : 150;
@@ -119,7 +119,8 @@ export function createLife({ world, C, crowd, phone, vehmix = null, schools = nu
   const ensureCat = () => (catP ||= loadCatalog({ base: new URL("data/catalog/", document.baseURI).href }).then((ok) => { ready = ok; if (!ok) setTimeout(() => { catP = null; }, 3000); else worldKinds(); }));
   // the world's own habitat slots (animals by houses, on water, at the water's edge, on open ground; river boats; near
   // street trees) filled with the catalog's kinds for this region, month and hour (spawn.json slots)
-  function worldKinds() { world.setLifeKinds?.(kindsFor(C, vehmix)); }
+  let kindsMs = ms; // (the fixed hour's time; null: now)
+  function worldKinds() { world.setLifeKinds?.(kindsFor(C, vehmix, kindsMs ?? Date.now())); }
   ensureCat();
   function nearShops(px, py) { // shop fronts within R: one spot in ~6, 2.6 m out from the front (seeded by the house)
     const out = [];
@@ -245,6 +246,9 @@ export function createLife({ world, C, crowd, phone, vehmix = null, schools = nu
       for (const e of c.values()) if (!best || e.n > best.n) best = e;
       return best;
     },
+    /** The hour was fixed (mode.setHour; ms: that time, null: the clock again): the animals, boats and street trees of
+     *  that hour (a heron at night, dogs and chickens by day). */
+    rekind(ms) { kindsMs = ms; if (ready) worldKinds(); },
     /** A catalog archetype's body [width, length] (m, its true_m), or null before the catalog is in. */
     trueSize: (id) => { const t = archetype(id)?.visual?.scale?.true_m; return t ? [t[0], t[2]] : null; },
     /** Plans made so far: [[kind, groups placed]] (why a spot stays empty). */

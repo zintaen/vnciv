@@ -836,7 +836,7 @@ async function main() {
 
   function moved() {
     linkAt = null;
-    cam.linkScale = 0;
+    cam.link = null;
     userMoved = true;
     dockFramed = false;
     hideTooltip();
@@ -1252,7 +1252,7 @@ async function main() {
           // a link closer than the map's limit (past 40: the 2.5D atlas's band, which raises the limit once its world
           // is in): the zoom it asked for, taken up by ext/atlas25d while the camera is still where the link put it
           const want = fitScale() * 2 ** z;
-          cam.linkScale = want > s ? want : 0;
+          cam.link = want > s ? { x: cam.x, y: cam.y, s: want } : null;
         } else flyLinkAt(p.at, 650);
         userMoved = true;
       } else if (!initial && !city && sIdx < 0) {

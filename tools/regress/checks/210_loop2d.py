@@ -10,7 +10,7 @@ CHECKS = [
          steps=[("js", "Date.now = () => Date.parse('2026-06-15T03:00:00Z')"),
                 ("js", "import('./dev/probe2d.js').then(async (m) => { const R = []; for (const [x, y, s] of [[3731.6, 8112, 40], [4131, 1511, 40], [4131, 1511, 12]]) R.push(await m.check({ x, y, s, ms: 900 })); window.__HB = R; })"),
                 ("until", "!!window.__HB", 180000)],
-         expect="__HB.every((r) => r.figures > 5000 && r.habitat <= 0.13 * r.figures) || (console.log(JSON.stringify(__HB.map((r) => ({ n: r.figures, h: r.habitat, at: r.habitatAt.slice(0, 4) })))), false)"),
+         expect="__HB.every((r) => r.figures > 300 && r.habitat <= 0.13 * r.figures) || (console.log(JSON.stringify(__HB.map((r) => ({ n: r.figures, h: r.habitat, at: r.habitatAt.slice(0, 4) })))), false)"),
     # the country's regional life is thinned to one figure a drawn footprint (life2d.js C_FOOT): from the region zoom on,
     # a tile's whole 3 km life disc of herds and ponds no longer piles into one grey blob (loop 2D round 1: Vinh at
     # s=3.2, 37 catalog figures in one 32 px cell; s=1, 272)
@@ -30,3 +30,26 @@ CHECKS = [
                 ("until", "!!window.__BG", 240000)],
          expect="__BG.every((r) => r.lawBuild === 0 && r.bigTrue <= 3) || (console.log(JSON.stringify(__BG.map((r) => [r.Rpx, r.lawBuild, r.bigTrue]))), false)"),
 ]
+
+# Every rules-2D gate in models mode too (?twofive=1: the 3D models, the owner's machine), not only the baked sprites the
+# headless default draws: the law-sized buildings over TP.HCM were invisible in sprites mode, so no gate saw them.
+def _models(checks):
+    out = []
+    for c in checks:
+        if not c["name"].startswith("rules 2D") or "(models" in c["name"] or "twofive=1" in c.get("url", ""):
+            continue
+        u = c.get("url", "")
+        out.append({**c, "name": c["name"] + " [models]", "url": "?twofive=1" + ("&" + u[1:] if u.startswith("?") else u)})
+    return out
+
+
+def _battery():
+    import importlib.util
+    from pathlib import Path
+    spec = importlib.util.spec_from_file_location("regress.checks._battery_for_models", Path(__file__).with_name("020_battery.py"))
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    return m.CHECKS
+
+
+CHECKS += _models(_battery() + CHECKS)

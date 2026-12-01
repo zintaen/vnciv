@@ -165,7 +165,7 @@ export function createLife2D(H) {
     return null;
   }
   const loadCC = () => (ccP ||= Promise.all([import("../game/countrylife.js"), import("../game/country.js"), fetch(new URL("assets/game/kit.json", document.baseURI)).then((r) => r.json())])
-    .then(async ([CL, K, kit]) => { CC = { CL, K, env: await CL.loadEnv({ base: new URL("data/", document.baseURI).href, kit }) }; }).catch(() => { ccP = null; }));
+    .then(async ([CL, K, kit]) => { if (had) { ccP = null; return; } const env = await CL.loadEnv({ base: new URL("data/", document.baseURI).href, kit }); if (had) { ccP = null; return; } CC = { CL, K, env }; }).catch(() => { ccP = null; })); // (covered meanwhile: nothing kept, nothing planned)
   function country(v, inV) {
     if (had) return;
     loadCC();

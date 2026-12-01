@@ -27,6 +27,8 @@ export const LIMITS = {
   ask_all: [500, 24 * 3600e3], // G4b "Hỏi thêm": questions a day for everyone together (the provider budget)
   perf_ip: [20, 60 * 60e3], // performance beacons from one IP (worker/perf.js; one per browser session)
   perf_read: [20, 10 * 60e3], // the owner's reads of /api/perf (a wrong key costs a try)
+  save: [60, 60 * 60e3], // cloud save reads and writes from one player (worker/save.js; a sync is 1–3 calls)
+  save_ip: [300, 60 * 60e3], // cloud save calls from one IP
 };
 export const PERF_KEEP_DAYS = 180; // worker/perf.js rows (its KEEP_DAYS)
 export const SCORE_KEEP_MS = 84 * 864e5; // G3: scored rows are kept 12 weeks
@@ -142,11 +144,17 @@ export async function purge(env, now = Date.now()) {
     perf: n(await env.DB.prepare("DELETE FROM vnciv_perf WHERE day < ?1").bind(new Date(now - PERF_KEEP_DAYS * 864e5).toISOString().slice(0, 10)).run().catch(() => null)),
   };
   await env.DB.prepare("DELETE FROM vnciv_where WHERE at < ?1 AND at > 0").bind(now - SCORE_KEEP_MS).run();
+  // a cloud save whose account is gone (its delete above failed): never kept past the next purge (migration 0004)
+  await env.DB.prepare("DELETE FROM vnciv_save WHERE player_id NOT IN (SELECT id FROM vnciv_players)").run().catch(() => null);
   for (const [bucket, [, win]] of Object.entries(LIMITS)) {
     out.rate += n(await env.DB.prepare("DELETE FROM vnciv_rate WHERE key LIKE ?1 AND win < ?2").bind(`${bucket}:%`, Math.floor(now / win)).run());
   }
   return out;
 }
+
+/** The player's sealed cloud save goes (worker/save.js). Its own statement: before migration 0004 is applied the table
+ *  is missing, and a failure here must not undo an account deletion or a PIN reset. */
+const dropSave = (env, pid) => env.DB.prepare("DELETE FROM vnciv_save WHERE player_id = ?1").bind(pid).run().catch(() => null);
 
 // --- sessions -------------------------------------------------------------------------------------------------------
 async function startSession(env, req, playerId, now) {
@@ -253,6 +261,7 @@ export async function handleAuth(req, env, ctx, action, now = Date.now()) {
       env.DB.prepare("DELETE FROM vnciv_score WHERE player_id = ?1").bind(cur.id),
       env.DB.prepare("DELETE FROM vnciv_players WHERE id = ?1").bind(cur.id),
     ]);
+    await dropSave(env, cur.id);
     return json({ ok: true }, 200, { "Set-Cookie": cookie(req, "", 0) });
   }
 
@@ -295,6 +304,7 @@ export async function handleAuth(req, env, ctx, action, now = Date.now()) {
       env.DB.prepare("DELETE FROM vnciv_resets WHERE player_id = ?1").bind(p.id),
       env.DB.prepare("DELETE FROM vnciv_sessions WHERE player_id = ?1").bind(p.id), // sign out every other device
     ]);
+    await dropSave(env, p.id); // sealed with the old PIN: no one can open it now
     return json({ ok: true, player: pub(p) }, 200, { "Set-Cookie": await startSession(env, req, p.id, now) });
   }
 

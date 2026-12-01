@@ -7,6 +7,7 @@
   "chunks": {
    "js/ext/game/life/interior.js": 30,
    "js/ext/game/drive/cruise.js": 10,
+   "js/ext/game/cloud.js": 8,
    "js/ext/game/life3d.js": 22
   },
   "chunk_notes": {

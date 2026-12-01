@@ -464,10 +464,10 @@ def web_kind(rel: str) -> str | None:
 def web_scan(root: Path = ROOT, files=None) -> dict:
     """data/web-assets.json from the tracked web/assets binaries of WEB_MIN and more (all lazy: tests/
     test_payload_budget.py caps any file fetched before a first frame at 200 kB)."""
-    if files is None:
-        out = subprocess.run(["git", "ls-files", "-z", "web/assets"], cwd=root, capture_output=True, check=True).stdout
-        files = [f for f in out.decode().split("\0") if f]
     old = load_web(root).get("files", {})
+    if files is None:  # tracked binaries, plus the listed ones that left git for the CDN (rehashed when present)
+        out = subprocess.run(["git", "ls-files", "-z", "web/assets"], cwd=root, capture_output=True, check=True).stdout
+        files = {f for f in out.decode().split("\0") if f} | set(old)
     man = {}
     for rel in sorted(files):
         p = root / rel

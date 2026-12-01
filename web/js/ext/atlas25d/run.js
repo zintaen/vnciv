@@ -25,7 +25,7 @@ const IDLE_MS = 30000, SLOW_MS = 14, SLOW_N = 40;
 // the stream's rings for the map's view (map units; stream.js RINGS): the view's ground, not a walker's
 const RINGS = {
   desk: { far: 60, split5: 25, split7: 14, treeRange: 14, houseRange: 14, fine: 4, fineCells: 256 },
-  phone: { far: 30, split5: 12, split7: 6, treeRange: 6, houseRange: 6, fine: 0.3, fineCells: 128 },
+  phone: null, // (the role-play's phone rings: a phone's view at the band's start is ~10 × 21 map units)
 };
 // the world's parts and the map switch that shows each (the ground and its tree cover are the base map: always)
 const PARTS = { houses: "regions-arch", line1: "roads", line2: "rail", line3: "rivers", line4: "waterways" };
@@ -77,7 +77,7 @@ export function start(app) {
     scene.add(holder, sun, sun.target, hemi);
     const frame = { x: cam0.x, y: cam0.y }, v = switches(performance.now());
     opts = `${v.streets}`;
-    const stream = S.createStream({ scene: holder }, { frame, base: 0, half: 0, phone, kick, life: false, cover: false, detail: v.streets, rings: RINGS[phone ? "phone" : "desk"] });
+    const stream = S.createStream({ scene: holder }, { frame, base: 0, half: 0, phone, kick, life: false, cover: false, detail: v.streets, rings: RINGS[phone ? "phone" : "desk"] || undefined });
     W = { scene, holder, camera, sun, hemi, stream, frame, base: null, A: [1 / M, 0, 0, -1 / M, frame.x, frame.y], mat: new Array(16) };
     layer.setGround?.(groundUnits);
     app.twofive?.hold("atlas25d", true);
@@ -86,7 +86,7 @@ export function start(app) {
     if (W) { W.stream.dispose(); W.scene.clear(); W = null; }
     L?.setGround?.(null);
     app.twofive?.hold("atlas25d", false);
-    readyAt = 0; times.length = 0; stats.mode = "off"; stats.q = 0;
+    readyAt = 0; times.length = 0; stats.mode = "off"; stats.q = 0; stats.tiles = stats.queued = stats.detail = 0;
     if (app.lift) { app.lift = null; liftSig = ""; app.invalidate?.(); }
     if (!keepMax) unmax(); // (A1 opening: the map stays at its zoom under the street view, and comes back there)
   }
@@ -110,6 +110,13 @@ export function start(app) {
     return h == null ? 0 : h - W.base;
   }
 
+  let snap = null;
+  function blitSnap(ctx, cam) {
+    const [x, y, sc, a] = snap.at, k = ctx.canvas.width / cam.w, dx = (x - cam.x) * cam.scale * k, dy = (y - cam.y) * cam.scale * k, z = cam.scale / sc;
+    ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = a;
+    ctx.drawImage(snap, dx + (ctx.canvas.width * (1 - z)) / 2, dy + (ctx.canvas.height * (1 - z)) / 2, ctx.canvas.width * z, ctx.canvas.height * z);
+    ctx.restore();
+  }
   // the one lift helper (app.lift): how far up the screen the drawn ground at map point (x, y) is, in map units; the
   // static map's labels and icons (render/map.js toScreen) stand on it, and its hit test (main.js hitLayer) asks
   // ground(): the map point whose lifted label is under the pointer (a fixed point: the lift varies slowly)
@@ -128,7 +135,8 @@ export function start(app) {
     const tf = app.twofive;
     if (!W) return;
     const a1 = !!tf?.street; // (while A1 loads the world stays drawn: no step back to the flat map under the flight's start)
-    if (a1 || Mo.paused() || performance.now() - usedAt > IDLE_MS) drop(a1);
+    const idle = performance.now() - usedAt;
+    if (a1 || Mo.paused() || idle > IDLE_MS || (cam0.scale < 30 && idle > 3000)) drop(a1);
   }, 1000);
   void poll;
 
@@ -138,14 +146,18 @@ export function start(app) {
     draw(ctx, cam, _app, f) {
       const tf = app.twofive, layer = tf?.layer ?? null, tn = performance.now();
       stats.q = 0; stats.alpha = 0;
-      if (stats.why === "slow" || !tf || tf.street) { if (W) drop(true); return; }
+      if (stats.why === "slow" || !tf || tf.street) { if (W) drop(true); snap = null; return; }
+      // a phone while A1 loads its city: the last frame of the world held (a picture, moved with the map), the world
+      // itself let go, so the two worlds are never in a phone's heap together
+      if (phone && tf.stats.a1 === "loading" && (snap || !W)) { if (snap) blitSnap(ctx, cam); return; }
+      if (!tf.stats.a1) snap = null;
       if (layer !== L) { drop(true); L = layer; } // (A1 closed, or a lost context: built again on the new one)
       if (W || maxOld == null) noW = 0; else if (!noW) noW = tn; else if (tn - noW > 5000) unmax(); // (no world for a while: the 2D map's limit)
-      if (!L || cam.scale < 30) { if (W && cam.scale < 30 && tn - usedAt > 3000) drop(); return; }
+      if (!L || cam.scale < 30) return; // (out of the band: the world goes after a few seconds, the poll above)
       usedAt = tn;
       if (!W) { building ??= build(L).catch((e) => { stats.why = "failed"; console.warn("atlas25d: world", e); }).finally(() => { building = null; }); return; }
       const v = switches(tn);
-      if (`${v.streets}` !== opts) { drop(); return; } // (the street tiles' switch: built again with or without them)
+      if (`${v.streets}` !== opts) { drop(true); return; } // (the street tiles' switch: built again with or without them)
       const st = W.stream, dt = Math.min(0.1, (tn - (lastT || tn)) / 1000); lastT = tn;
       if (Math.hypot(cam.x - W.frame.x, cam.y - W.frame.y) > REFRAME) { W.frame = { x: cam.x, y: cam.y }; st.setFrame(W.frame, 0, 0); W.A[4] = W.frame.x; W.A[5] = W.frame.y; }
       st.update(cam.x, cam.y, "walk");
@@ -184,6 +196,11 @@ export function start(app) {
       ctx.globalAlpha = a;
       ctx.drawImage(L.canvas, 0, 0, ctx.canvas.width, ctx.canvas.height);
       ctx.restore();
+      if (phone && tf.stats.a1 === "loading") { // (see above: this frame kept, then the world goes)
+        snap = Object.assign(document.createElement("canvas"), { width: ctx.canvas.width, height: ctx.canvas.height });
+        snap.getContext("2d")?.drawImage(L.canvas, 0, 0); snap.at = [cam.x, cam.y, cam.scale, a]; snap.dataset.composite = "1";
+        drop(true); return;
+      }
       stats.ms = performance.now() - t0; stats.mode = "world";
       // a device too slow for it: the 2D map (and its own zoom limit) for the rest of the visit
       times.push(stats.ms); if (times.length > SLOW_N) times.shift();

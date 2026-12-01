@@ -26,3 +26,6 @@ web/assets/game/ASSETS.md merge=ours
 # generated module lists (tools/registry.py): concurrent additions merge as a union; run the tool after a merge
 web/js/ext/game/systems/index.js merge=union
 web/js/ext/game/features/index.js merge=union
+
+# Cross-role backlog: appends from several sessions merge without conflicts
+docs/agents/BACKLOG.md merge=union

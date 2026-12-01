@@ -207,6 +207,11 @@ def run(browser, c):
         ctx.close()
 
 
+def verdict(names, fails, known):
+    """(failures that fail the run, listed known failures, listed checks that passed here) for the checks run."""
+    return [f for f in fails if f not in known], [f for f in fails if f in known], sorted(set(known) & set(names) - set(fails))
+
+
 def run_cmd(c):
     """A check that is its own script (cmd: [path, args…], run with BASE first): fails on a non-zero exit, with its last line."""
     import subprocess
@@ -250,10 +255,7 @@ def main():
     # runner-environment failures (known_failures.txt: each passes on main locally, its cause written next to it): they
     # run and are reported, but fail no gate; the fix takes the line off (a listed check that passes is printed as such)
     known = known_failures()
-    names = {c["name"] for c in todo}
-    stale = sorted(known & names - set(fails))
-    excused = [f for f in fails if f in known]
-    fails = [f for f in fails if f not in known]
+    fails, excused, stale = verdict({c["name"] for c in todo}, fails, known)
     print(f"\n{len(todo) - len(fails) - len(excused)}/{len(todo)} passed in {time.time() - t0:.0f}s" + (f"; failed: {', '.join(fails)}" if fails else "")
           + (f"; FLAKY (failed, then passed on retry): {', '.join(flaky)}" if flaky else "")
           + (f"; KNOWN failures (tools/regress/known_failures.txt): {', '.join(excused)}" if excused else "")

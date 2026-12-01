@@ -6,7 +6,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
-from regress.runner import checks, known_failures  # noqa: E402
+from regress.runner import checks, known_failures, verdict  # noqa: E402
 
 MAX = 11  # the list as it started (2026-12-01); lower this with each fix, never raise it
 
@@ -20,6 +20,11 @@ class KnownFailures(unittest.TestCase):
             with self.subTest(name=name):
                 self.assertIn(name, names, "not a regress check's exact name")
                 self.assertGreaterEqual(len(cause), 20, "write the cause after ' | '")
+
+
+    def test_verdict(self):
+        known = {"k1": "cause", "k2": "cause"}
+        self.assertEqual(verdict({"a", "k1", "k2"}, ["a", "k1"], known), (["a"], ["k1"], ["k2"]))
 
 
 if __name__ == "__main__":

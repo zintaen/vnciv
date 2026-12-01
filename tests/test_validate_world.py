@@ -4,6 +4,7 @@ houses over water, towers on their podiums mapped as two buildings, a few sim ve
 against a mapped wall) stays under a cap at today's count. Skipped without the local archives (web/dev/, built by
 pipeline/build/game_city.py and game_country.py)."""
 import json
+import os
 import pathlib
 import shutil
 import subprocess
@@ -33,6 +34,7 @@ def get(s, key):
     return s[head]["n"]
 
 
+@unittest.skipIf(os.environ.get("SKIP_VALIDATE_WORLD"), "CI runs it in its own job")
 @unittest.skipUnless(shutil.which("node") and list((ROOT / "web/dev/game").glob("*.pmtiles")), "node or the local scene archive missing")
 class ValidateWorld(unittest.TestCase):
     @classmethod

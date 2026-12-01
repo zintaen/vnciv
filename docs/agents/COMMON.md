@@ -24,27 +24,50 @@ Editing another role's file needs a stated reason in the commit message, and the
 Findings outside your scope go into [BACKLOG.md](BACKLOG.md) under the owning role. It merges as a union, so appends
 never conflict.
 
-## Landing on main (each session lands its own work)
-1. `git fetch && git merge origin/main`, then `tools/store.py pull --web`, then `uv run python tools/regen.py --check`.
-2. Gates on that exact tip:
-   - Clean clone, no data: `uv run python -m unittest discover -s tests`. Then the same with data linked, including
-     `tests.test_validate_world`.
-   - `python3 tools/i18n/gen.py` must end with untranslated 0.
-   - `node tools/validate_world.mjs` (full).
-   - `uv run --with playwright python tools/regress.py`: the full run, with the rules-2D checks in sprites and models
-     mode (`?twofive=1`).
-   - `tools/perf_heap.py` (the memory gate below).
-   - `tools/build.py` and `tools/smoke_built.py`.
-   - Tree scan: `for c in $(git log --format=%h origin/main..HEAD); do git ls-tree -r $c | grep '^120000'; done`
-     must print nothing.
-3. `git push origin HEAD:main`, fast-forward only. If it's rejected, main moved: go back to 1. If the new main
-   commits touch none of your files, the unit tests plus your own regress groups are enough on the re-run.
-4. `gh run watch` until test, build and deploy are green. Then open the live page at the spots you changed, in models
-   mode as well as the default.
-5. If anything visible breaks live, revert your own merge first (`git revert -m 1 <merge>`), then diagnose.
+## Landing on main (each session lands its own work; nobody merges by hand)
+The heavy gates run on GitHub Actions (`.github/workflows/gates.yml`) on every pull request to main: unit tests clean
+and with the web/dev archives, every node test, i18n untranslated 0, `regen.py --check`, build + `smoke_built.py` +
+payload budgets, full `validate_world`, the regress suite in 8 shards (rules-2D in sprites and models mode included),
+and the memory gate measured on the PR head and on main (`tools/ci_memory.py`). Main is
+protected: a PR merges itself once the job `gates` is green and the branch is up to date with main. Nothing here
+depends on one machine's lock. A regress check that fails and then passes on its one retry is logged FLAKY.
+`tools/regress/known_failures.txt` lists the checks that fail on CI's runners but pass on main locally (a runner
+difference: timing, software GL), each as `<name> | <cause>`: they run and show in the job summary as KNOWN, but
+block nothing. The list only shrinks (`tests/test_regress_known.py` holds its maximum); a real bug goes to
+BACKLOG.md, never onto the list. `REGRESS_SW_GL=1` runs regress on software GL (SwiftShader) on a machine with a GPU,
+to tell the two apart.
+1. `git fetch && git merge origin/main`, then `uv run python tools/store.py pull --web` (and `pull --dev` if you keep
+   local archives), then `uv run python tools/regen.py --check`.
+2. Local quick checks only: `uv run python -m unittest discover -s tests`, `python3 tools/i18n/gen.py` (untranslated
+   0), and the regress groups you touched (`uv run --with playwright python tools/regress.py <group>`). The full
+   regress, perf_heap and full validate_world are CI's job; run them locally only to debug a red CI gate.
+3. `git push -u origin HEAD`, then `gh pr create --base main --fill` and `gh pr merge --auto --merge`.
+4. `gh pr checks --watch`. Red: fix on the branch and push (the run restarts). "Behind main" (another PR landed
+   first): `gh pr update-branch`, which re-runs the gates. When it has merged, `gh run watch` the pages deploy on
+   main, then open the live page at the spots you changed, in models mode as well as the default.
+5. If anything visible breaks live, revert your own merge first (`git revert -m 1 <merge>`, through a PR like any
+   change), then diagnose.
+
+## New machine
+1. `git clone https://github.com/zintaen/vnciv && cd vnciv && git config merge.ours.driver true`
+2. `uv sync --all-groups` (Python deps; the h3 group has the pmtiles reader the archive tests use), Node 22,
+   `uv run --with playwright playwright install chromium`.
+3. `python3 tools/store.py pull --web` (the lazy web binaries, ~11 MB). That is enough for the app and the regress
+   suite: `python -m pipeline serve` and the regress server relay a tile archive missing from web/dev/ from the tiles
+   CDN, by range, as the live site reads it.
+4. Optional, for offline work and for the tests that read the archive files themselves (validate_world, the
+   game_city/country/streets archive tests, which skip without them): `python3 tools/store.py pull --dev` puts the
+   archives in web/dev/{h3,game,country,streets} (~700 MB from the tiles CDN, hash-checked). A local copy is always
+   preferred.
+5. Only to rebuild data (pipeline builders, the game archives): put the R2 keys in `~/.config/vnciv/r2.env` (the
+   owner's) and run `uv run python tools/store.py pull` (data/raw, data/interim and the Blender sources from the
+   private store). No gate needs them.
+6. Check: `uv run python -m unittest discover -s tests` ends OK, and `REGRESS_FILES=010 uv run --with playwright
+   python tools/regress.py` passes (one checks file; `REGRESS_FILES` takes file-name prefixes, comma-separated).
 
 ## Heavy runs
-Regress, perf_heap, full validate_world, sweeps, Blender and big builds run one at a time across all sessions:
+On one machine, regress, perf_heap, full validate_world, sweeps, Blender and big builds run one at a time across its
+sessions:
 `sh tools/heavy.sh <command…>`. It waits for the shared lock and for load ≤ 12, and runs the command with nice -n 10.
 Ports: feature 8780–8784, loop2d 8785–8789, loop3d 8790–8794, temporary checks 8795–8799. Stop your servers when done.
 

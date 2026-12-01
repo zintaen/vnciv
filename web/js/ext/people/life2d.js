@@ -224,7 +224,7 @@ export function createLife2D(H) {
   app.motion?.releasable?.({
     id: "people-life",
     release() {
-      had = { lp: !!LP, keys: [...plans.keys()].filter((k) => plans.get(k)).map((k) => k.split("/").map(Number)) };
+      had = { lp: !!LP, keys: [...plans.keys()].filter((k) => plans.get(k)).slice(-C_TILES).map((k) => k.split("/").map(Number)) }; // (the last view's tiles only)
       LP = null; lpLoading = null; plans.clear(); CC = null; ccP = null; SD = null; sdP = null; sPts = null; sKey = "";
     },
     restore() {
@@ -232,7 +232,7 @@ export function createLife2D(H) {
       if (!h) return null;
       const waits = [];
       if (h.lp) waits.push(ensureLife());
-      if (h.keys.length) waits.push(loadCC().then(() => Promise.all(h.keys.map(([x, y]) => (planOf(x, y, Math.floor(now() / 6e5)), waitPlan(`${x}/${y}/${Math.floor(now() / 6e5)}`))))));
+      if (h.keys.length) waits.push(loadCC().then(async () => { for (const [x, y] of h.keys) { const b = Math.floor(now() / 6e5); planOf(x, y, b); await waitPlan(`${x}/${y}/${b}`); } })); // (one tile at a time: no spike of six plans at once)
       return Promise.all(waits);
     },
   });

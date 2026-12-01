@@ -47,6 +47,14 @@ Handoff 2026-12-01 (previous session):
   - In zsh, write `"${r}:path"`, not `"$r:path"`.
 
 ## loop3d
+- Owner report 2026-12-01 (park in a city scene, riding):
+  - Many NPCs stand still in groups.
+  - Two people styles are mixed at odd sizes: the big-headed low-poly figures next to the rigged MakeHuman people.
+    One archetype should have one model source and one height range (catalog true_m).
+  - Group members interpenetrate.
+  - A motorbike is ridden across park grass. Vehicles belong on carriageways, as the offCarriageway rule says.
+  - The street-name sign shows only the current road. At a T-junction or crossroads it must also show the crossing
+    roads' names.
 Handoff 2026-12-01 (previous session):
 - **Branch `wt/loop3d`, head 2d2ff1c, unlanded.** Merge main (59f9d54) first. It contains:
   - 47dc837: regress 130 on the memory B gate.

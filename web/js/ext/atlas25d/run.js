@@ -20,7 +20,8 @@ export const BAND = [OLD_MAX, 100]; // the tilt eases in over this zoom range (l
 const M = 200; // m per map unit
 const H_SPAN = 4000; // m: the depth range above and below the base (Fansipan 3,143 m over a valley at 0)
 const EYE = 3000; // m: the eye's distance up the view's ray (shading only: an orthographic view)
-const REFRAME = 60; // map units: a new frame of reference past this (small float32 numbers on the GPU)
+const REFRAME = 60;
+const LINE_LIFT = 3; // m: the country layer's roads, rail and rivers over its ground (an orthographic depth has no near-camera bias) // map units: a new frame of reference past this (small float32 numbers on the GPU)
 const IDLE_MS = 30000, SLOW_MS = 14, SLOW_N = 40;
 // the stream's rings for the map's view (map units; stream.js RINGS): the view's ground, not a walker's
 const RINGS = {
@@ -174,7 +175,12 @@ export function start(app) {
       if (a <= 0.01 || W.base == null) { relabel(cam); return; }
       stats.q = q; stats.alpha = a;
       relabel(cam);
-      for (const g of st.root.children) for (const m of g.children) { const p = m.userData.part; if (p) m.visible = v[p] !== false; }
+      for (const g of st.root.children) for (const m of g.children) {
+        const p = m.userData.part;
+        if (!p) continue;
+        m.visible = v[p] !== false;
+        if (p[0] === "l" && m.position.y !== LINE_LIFT) { m.position.y = LINE_LIFT; m.updateMatrix(); } // (over the finer terrain they were not draped on: unbroken rivers and canals)
+      }
       W.holder.position.y = -W.base;
       // the camera: the map's view, plan-oblique
       // (the eye: far up the view's ray over the centre, for the ground's shading: water, distance)

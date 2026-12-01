@@ -23,7 +23,7 @@ Builds new features and the diversity and quality waves, while the two loop sess
 - P1: the 2.5D atlas. P2: owner-visible 2D/3D fixes that aren't loop work (e.g. the city view on real communes).
 - P3: foundations (types, CI tests, parity gate, accuracy gate, KTX2). P4: big refactors that touch shared files
   (GameState wiring into mode.js). These wait until P1 and the loops' mode.js work have landed.
-- Heavy-run order across the session's helpers: landing > P1 > P2 > P3 > P4. At most 5 helpers at a time.
+- Heavy-run order across the session's helpers: landing > P1 > P2 > P3 > P4. At most 3 active streams at a time (landing + 2): finish and land one before starting the next (owner, 2026-12-01: fast and finished beats many in parallel on one machine).
 
 ## Current plan (owner decisions)
 1. **2.5D atlas** (`wt/atlas25d`).

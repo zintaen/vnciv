@@ -55,6 +55,12 @@ Handoff 2026-12-01 (previous session):
   - In zsh, write `"${r}:path"`, not `"$r:path"`.
 - CI-only regress failures (software GL, slower runner; pass locally on a GPU), in tools/regress/known_failures.txt with their causes: empty layers=, phone drag long task, motion2d (evening), pile up [models], city-tile habitat share (both modes). Make them wait on conditions (frames drawn, figures counted) rather than fixed frames or times, then take the lines off and lower MAX in tests/test_regress_known.py.
 
+- From main's review of HCM s12 21:30 models (2026-12-02):
+  - (fixed locally, next PR) a dense white speckle cloud over District 1: the 2.5D square traffic's lamp glows on
+    vehicles a tenth of a pixel long.
+  - The city reads as hexagon-shaped clusters at s12, with gaps between the hex cells (the owner complained about "lục
+    giác" before). Make it a rule if feasible: no visible tile-shape outline in built-up density (render/art/city.js).
+
 ## loop3d
 - Owner report 2026-12-01 (park in a city scene, riding):
   - Many NPCs stand still in groups.

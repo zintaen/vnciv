@@ -39,9 +39,13 @@ CHECKS = [
                 ("js", "__app.atmos.sound.set(true)"), ("key", "Shift"), ("wait", 1500), ("save", "atlas", "__app.atmos.sound.playing"),
                 ("js", "__app.atmos.sound.set(false); __game.exit()"), ("wait", 800)],
          expect="S.r0.join() === 'true,false,false' && S.r1.join() === 'true,🔊,on' && S.r2.join() === 'false,false,off' && S.atlas === false || (console.log(JSON.stringify(S)), false)"),
-    # the phone's memory budget (ARCHITECTURE: ≤ ~250 MB): tools/perf_heap.py's journey (enter, street tiles, 4 switches,
-    # 2 rides) on the 4×-throttled phone profile; it exits 1 when the sampled heap peak reaches 250 MB (~6 min)
-    dict(name="game: phone heap peak under 250 MB (tools/perf_heap.py)", cmd=["tools/perf_heap.py"]),
+    # the phone's memory budget (ARCHITECTURE, owner 2026-12-01): JS + ArrayBuffers + DOM-side memory ≤ 300 MB and GPU
+    # ≤ 100 MB, medians of 5 journeys of tools/perf_heap.py on the 4×-throttled phone profile (~25 min): direct entry
+    # (street tiles, 4 switches, 2 rides), and entering from the 2D map at village zoom, a ratchet at main's 395 MB
+    # median and its noise (2026-12-01: 370–430) until the map-side release and the build's per-tile upload land
+    dict(name="game: phone memory within budget, direct entry (tools/perf_heap.py, median of 5)", cmd=["tools/perf_heap.py", "--runs", "5"]),
+    dict(name="game: phone memory no worse than the ratchet, entering from the 2D map (tools/perf_heap.py --from-map, median of 5)",
+         cmd=["tools/perf_heap.py", "--runs", "5", "--from-map", "4588,7227,6", "--switches", "0", "--rides", "0", "--no-streets", "--budget", "430"]),
     dict(name="game: feet on the drawn street (the player and the rigged locals: none > 3 cm under or > 10 cm over world.surface, the ribbons' top)",
          url="#game=hcm", init="localStorage.setItem('vnciv-game', JSON.stringify({v: 1, char: {name: 'Lan', home: 'HN', look: '021050'}, stamps: {}, city: 'hcm', pos: {city: 'hcm', x: 470, y: 318, yaw: 0.6}}))",
          steps=[("until", "window.__game && __game.world && document.querySelector('.gm-loading').hidden", 90000), ("wait", 6000), ("save", "f", FEET)],

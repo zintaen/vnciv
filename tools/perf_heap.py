@@ -1,13 +1,22 @@
-"""Role-play memory on the phone profile (390×844 @3×, touch, CPU 4× throttled): the JS heap after a forced GC while
-the player enters a scene, switches scenes and rides a travel leg. Prints one line per step and the peak.
+"""Role-play memory on the phone profile (390×844 @3×, touch, CPU 4× throttled) while the player enters a scene (from the
+2D map with --from-map), walks onto the street tiles, switches scenes and rides a travel leg.
 
-    uv run --no-project --with playwright==1.65.2 python tools/perf_heap.py [base] [--rides N] [--switches N] [--snapshot out.heapsnapshot] [--no-streets] [--from-map x,y,z]
+    uv run --no-project --with playwright==1.65.2 python tools/perf_heap.py [base] [--runs 5] [--budget 300] [--gpu-budget 100]
+        [--rides N] [--switches N] [--no-streets] [--from-map x,y,z [--map-wait s]] [--snapshot out.heapsnapshot]
 
 base defaults to http://127.0.0.1:8765/ (`python -m pipeline serve`: it answers byte ranges; the scenes and the country
-layer read web/dev/game and web/dev/country on localhost). Budget: 250 MB on the phone profile (the peak after GC).
+layer read web/dev/game and web/dev/country on localhost). The budget (owner, 2026-12-01), medians of --runs journeys:
+  JS + ArrayBuffers + DOM-side memory ≤ 300 MB: V8's "global consumed" at each garbage collection, from the page's GC
+    trace events, which fire inside long tasks too (a 100 ms sampler sees only the gaps between them);
+  GPU ≤ 100 MB: the scene's vertex and index buffers and textures, counted at each step.
+Printed for reference: the true JS peak (used heap before a GC on the main thread) and the old sampled total heap.
 """
 import json
+import os
+import shutil
+import statistics
 import sys
+import tempfile
 import time
 
 from playwright.sync_api import sync_playwright
@@ -16,25 +25,39 @@ args = sys.argv[1:]
 BASE = next((a for a in args if a.startswith("http")), "http://127.0.0.1:8765/")
 opt = lambda k, d: type(d)(args[args.index(k) + 1]) if k in args else d  # noqa: E731
 RIDES, SWITCHES, SNAP = opt("--rides", 2), opt("--switches", 4), opt("--snapshot", "")
+RUNS, BUDGET, GPU_BUDGET = opt("--runs", 1), opt("--budget", 300.0), opt("--gpu-budget", 100.0)  # (medians of RUNS journeys)
 MAP = opt("--from-map", "")  # "x,y,z": open the atlas there first (its 2D layers loaded), then enter the role-play from it
 STREETS = "--no-streets" not in args
 SAVE = "localStorage.setItem('vnciv-game', JSON.stringify({v: 1, char: {name: 'Lan', home: 'HN', look: '021050'}, stamps: {}, city: 'hn'}))"
 READY = "window.__game && __game.world && document.querySelector('.gm-loading').hidden && !__game.riding"
 INFO = """(() => { const g = window.__game; if (!g?.world) return {}; const m = g.world.renderer.info.memory;
   return { city: g.cityId, geo: m.geometries, tex: m.textures, prog: g.world.renderer.info.programs?.length | 0,
-    tiles: g.stream?.stats?.tiles ?? null, streets: g.stream?.detail?.stats.tiles ?? null }; })()"""
+    tiles: g.stream?.stats?.tiles ?? null, streets: g.stream?.detail?.stats.tiles ?? null, gpuMB: gpuMB(g.world.scene) }; })()"""
+# the GPU side (a phone tab's limit covers it too): vertex and index buffers of every geometry in the scene (counted once,
+# from their sizes: the arrays are gone once uploaded) plus textures at 4 bytes a texel and a third more for mips
+GPU = """window.gpuMB = (scene) => { const seen = new Set(); let n = 0;
+  const buf = (a) => { if (!a || seen.has(a)) return; seen.add(a); n += a.count * a.itemSize * (a.array?.BYTES_PER_ELEMENT || 4); };
+  const tex = (t) => { if (!t?.isTexture || seen.has(t)) return; seen.add(t); const i = t.image; if (i?.width) n += i.width * i.height * 4 * (t.generateMipmaps === false ? 1 : 4 / 3); };
+  scene.traverse((o) => { const g = o.geometry; if (g) { for (const k in g.attributes) buf(g.attributes[k]); buf(g.index); if (o.isInstancedMesh) { buf(o.instanceMatrix); buf(o.instanceColor); } }
+    for (const m of [].concat(o.material || [])) for (const k of ["map", "emissiveMap", "normalMap", "roughnessMap", "aoMap", "alphaMap"]) tex(m[k]); });
+  return Math.round(n / 1048576); };"""
 
 
-def main():
+def run_once():
     with sync_playwright() as p:
         b = p.chromium.launch(args=["--enable-precise-memory-info", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"])
         ctx = b.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=3, is_mobile=True, has_touch=True, bypass_csp=True)
         pg = ctx.new_page()
+        # the true peak: V8's own GC trace events (MinorGC / MajorGC: the used heap just before each collection) fire
+        # inside long tasks too, where the 100 ms sampler below never runs (a scene build's houses pass)
+        trace = os.path.join(tempfile.mkdtemp(), "gc.json")
+        b.start_tracing(page=pg, path=trace, categories=["devtools.timeline", "disabled-by-default-devtools.timeline", "disabled-by-default-v8.gc"])
         errs = []
         pg.on("pageerror", lambda e: errs.append(str(e)))
         cdp = ctx.new_cdp_session(pg)
         cdp.send("Emulation.setCPUThrottlingRate", {"rate": 4})
         pg.add_init_script(SAVE)
+        pg.add_init_script(GPU)
         # the peak a phone feels: performance.memory sampled every 100 ms (garbage included), reset after each step
         pg.add_init_script("window.__pk=[0,0];setInterval(()=>{const m=performance.memory;if(m){__pk[0]=Math.max(__pk[0],m.usedJSHeapSize);__pk[1]=Math.max(__pk[1],m.totalJSHeapSize)}},100)")
         rows = []
@@ -100,10 +123,42 @@ def main():
             open(SNAP, "w").write("".join(snap))
             print("snapshot", SNAP)
         peak, held = max(r[3] for r in rows), max(r[1] for r in rows)
-        print(f"PEAK heap (total, sampled) {peak:.1f} MB · after GC {held:.1f} MB (budget 250 for the peak)  errors: {errs[:3]}")
+        b.stop_tracing()
+        true_peak, true_global = true_used(trace)
+        shutil.rmtree(os.path.dirname(trace), ignore_errors=True)
+        gpu = max((r[2].get("gpuMB") or 0) for r in rows)
+        print(f"TRUE PEAK heap (used before a GC, any task) {true_peak:.1f} MB · JS + ArrayBuffers (V8 global consumed at a GC) {true_global:.1f} MB · GPU buffers + textures (max at a step) {gpu} MB")
+        print(f"PEAK heap (total, sampled, for reference) {peak:.1f} MB · after GC {held:.1f} MB  errors: {errs[:3]}")
         b.close()
-        return 0 if peak < 250 else 1
+        return {"global": true_global, "gpu": gpu, "used": true_peak, "sampled": peak, "errs": errs}
 
+
+def main():
+    """The budget (owner, 2026-12-01): JS + ArrayBuffers + DOM-side memory at a GC ≤ --budget (300 MB) and GPU buffers +
+    textures ≤ --gpu-budget (100 MB), medians of --runs journeys (5 for the gate: ±20–40 MB from run to run)."""
+    out = []
+    for i in range(RUNS):
+        r = run_once()
+        out.append(r)
+        print(f"run {i + 1}/{RUNS}: JS+buffers {r['global']:.1f} · GPU {r['gpu']} · true JS {r['used']:.1f} · sampled {r['sampled']:.1f} MB", flush=True)
+    med = lambda k: statistics.median(r[k] for r in out)  # noqa: E731
+    ok = med("global") <= BUDGET and med("gpu") <= GPU_BUDGET and not any(r["errs"] for r in out)
+    print(f"MEDIAN of {RUNS}: JS + ArrayBuffers {med('global'):.1f} MB (budget {BUDGET:g}) · GPU {med('gpu'):.0f} MB (budget {GPU_BUDGET:g}) · "
+          f"true JS {med('used'):.1f} · sampled total {med('sampled'):.1f} MB (reference) → {'ok' if ok else 'OVER'}")
+    return 0 if ok else 1
+
+
+def true_used(path):
+    """From the page's GC trace events, MB: (the largest used JS heap just before a collection, on its main thread; the
+    largest V8 "global consumed" at a collection: the old generation plus external memory, the ArrayBuffers)."""
+    ev = json.load(open(path))["traceEvents"]
+    main = {(e["pid"], e["tid"]) for e in ev if e.get("name") == "thread_name" and e.get("args", {}).get("name") == "CrRendererMain"}
+    pids = {p for p, _ in main}
+    used = max((e["args"]["usedHeapSizeBefore"] for e in ev if e.get("name") in ("MinorGC", "MajorGC") and (e["pid"], e["tid"]) in main
+                and "usedHeapSizeBefore" in e.get("args", {})), default=0)
+    glob = max((e["args"]["value"]["global_consumed_bytes"] for e in ev if e.get("pid") in pids and isinstance(e.get("args", {}).get("value"), dict)
+                and "global_consumed_bytes" in e["args"]["value"]), default=0)
+    return used / 2**20, glob / 2**20
 
 if __name__ == "__main__":
     sys.exit(main())

@@ -218,7 +218,7 @@ class Session {
     this.$(".gm-loading").hidden = !!this.world; // (G5d: only the first entry has a loading screen; later ones cross-fade)
     if (this.world) this.el.classList.add("gm-xfade");
     // phone (and the plain graphics tier): the old scene is let go before the new one loads and is built (never two
-    // scenes in memory at once: the 250 MB budget), behind the faded-out canvas; a desktop keeps it to the cross-fade
+    // scenes in memory at once: the phone memory budget, tools/perf_heap.py), behind the faded-out canvas; a desktop keeps it to the cross-fade
     if ((this.phone || gfxGet() === "plain" || gfxGet() === "clean") && this.world) {
       this.release();
       await idleTurn(); // (idle time: V8 collects there)

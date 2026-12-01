@@ -7,7 +7,7 @@ register("scene", { id: "start", order: 700, build(w) {
   const { C, half, roadD, block, wet, treeAt, poles, lamps, bgeo } = w;
   // --- G1.5: where the player starts: on a dry sidewalk of a main street near the scene's centre, facing the most open
   // view, with a landmark in sight when one is near (scored over 16 headings; never in water or inside a building)
-  function pickStart() {
+  function pickStart(strict = true) {
     const cands = [];
     for (const row of C.roads || []) {
       if (row[0] > 3) continue;
@@ -23,9 +23,18 @@ register("scene", { id: "start", order: 700, build(w) {
     const shopG = new Map(), gk = (i, j) => i * 4099 + j; // G1.6: a street lined with nhà ống shops (kit houses within 60 m)
     for (const o of bgeo.kit) { const k = gk(Math.floor(o.x / 30), Math.floor(o.y / 30)); shopG.set(k, (shopG.get(k) || 0) + 1); }
     const shops = (x, y, r = 2, full = 40) => { let n = 0; const i0 = Math.floor(x / 30), j0 = Math.floor(y / 30); for (let i = i0 - r; i <= i0 + r; i++) for (let j = j0 - r; j <= j0 + r; j++) n += shopG.get(gk(i, j)) || 0; return Math.min(1, n / full); };
+    // a crown (centre ~5 m up, ~5.3 m round: the kit bàng) within 16 m of the default camera (15 m back, 6.7 m up, looking
+    // at the player's head) and inside its view cone (~0.6 rad half angle) widened by the crown's own angular radius
+    const inView = (dx, dy, vx, vy) => {
+      const dz = 5 - 6.7, d = Math.hypot(dx, dy, dz);
+      if (d > 16) return false;
+      const fx = vx * 15, fy = vy * 15, fz = 3.5 - 6.7, fl = Math.hypot(fx, fy, fz);
+      const ang = Math.acos(Math.max(-1, Math.min(1, (dx * fx + dy * fy + dz * fz) / (d * fl))));
+      return ang < 0.6 + 0.7 * Math.asin(Math.min(1, 5.3 / d));
+    };
     let best = null, tried = 0;
     for (const [d, row, i] of cands) {
-      if (tried >= 90) break; // (the 90 nearest dry sidewalk spots: a scene centred on a bridge has hundreds of wet ones first, Đà Nẵng)
+      if (tried >= (strict ? 400 : 90)) break; // (the nearest dry sidewalk spots, 400 while one free of looming crowns is sought: a scene centred on a bridge has hundreds of wet ones first, Đà Nẵng)
       const hd = Math.atan2(row[i + 3] - row[i + 1], row[i + 2] - row[i]), off = (row.w ?? ROAD[row[0]].w) / 2 + 1.8;
       let dry = false;
       for (const sd of [1, -1]) {
@@ -50,12 +59,14 @@ register("scene", { id: "start", order: 700, build(w) {
             if (da < 0.55 && block.ray(x, y, 12, l.x, l.y, 12) > 1 - 45 / dl) see = Math.max(see, 1 - da / 0.55); // in sight (the landmark's own building aside)
           }
           const hide = crowns.filter(([px, py]) => { const t = -((px - x) * vx + (py - y) * vy); return t > 3 && t < 16 && Math.abs((px - x) * vy - (py - y) * vx) < 4; }).length; // (crowns on the camera's sightline to the player)
-          const sc = -0.8 * Math.min(3, hide) + open + 0.5 * back + 1.6 * see + 0.5 * Math.abs(Math.cos(yaw - along0)) + 0.6 * shop + 1.6 * (shops(x + vx * 35, y + vy * 35, 1, 14) + shops(x + vx * 75, y + vy * 75, 1, 14)) / 2 - d / 700; // (looking down a street: traffic and people in view; shops along it)
+          const looming = crowns.filter(([px, py]) => inView(px - (x - vx * 15), py - (y - vy * 15), vx, vy)).length; // (a near crown filling the view: hn, a bàng hanging over the top right third)
+          if (strict && looming) continue; // (none of a scene's spots without one: the best of them, below)
+          const sc = -2 * Math.min(2, looming) - 0.8 * Math.min(3, hide) + open + 0.5 * back + 1.6 * see + 0.5 * Math.abs(Math.cos(yaw - along0)) + 0.6 * shop + 1.6 * (shops(x + vx * 35, y + vy * 35, 1, 14) + shops(x + vx * 75, y + vy * 75, 1, 14)) / 2 - d / 700; // (looking down a street: traffic and people in view; shops along it)
           if (!best || sc > best.sc) best = { x, y, yaw, sc };
         }
       }
     }
-    return best || { x: 0, y: 0, yaw: 0, sc: 0 };
+    return best || (strict ? pickStart(false) : { x: 0, y: 0, yaw: 0, sc: 0 });
   }
   const start = pickStart();
   // (the local vehicles and sidewalk walkers are planned around here; view() re-plans them 250 m on: lifeAt, lifeN)

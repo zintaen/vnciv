@@ -95,7 +95,7 @@ jobs:
         run: if [ -f tests/test_payload_built.py ]; then PAYLOAD_DIST=dist python3 -m unittest tests.test_payload_built -v; fi
       - name: Smoke test the build in Chromium
         run: |
-          uv run --no-project --with $PW playwright install --with-deps chromium
+          for i in 1 2 3; do uv run --no-project --with $PW playwright install --with-deps chromium && break; [ $i = 3 ] && exit 1; sleep 20; done  # (apt mirrors fail now and then)
           uv run --no-project --with $PW python tools/smoke_built.py dist
 
   data:
@@ -172,7 +172,7 @@ jobs:
           persist-credentials: false
       - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
       - run: python3 tools/store.py pull --web
-      - run: uv run --with $PW playwright install --with-deps chromium
+      - run: for i in 1 2 3; do uv run --with $PW playwright install --with-deps chromium && break; [ $i = 3 ] && exit 1; sleep 20; done  # (apt mirrors fail now and then)
       # no web/dev archives here: the test server relays the tile archives from the tiles CDN (pipeline/__main__.py)
       - name: Regress (the memory checks run in the memory job)
         env:
@@ -231,7 +231,7 @@ jobs:
             mkdir -p "$DIR/web/dev" && cp -al web/dev/h3 web/dev/game web/dev/country web/dev/streets "$DIR/web/dev/"
             python3 -c "import sys; from pathlib import Path; sys.path.insert(0, 'tools'); import store; store.dev_pull(Path('$DIR').resolve())"
           fi
-      - run: uv run --no-project --with $PW playwright install --with-deps chromium
+      - run: for i in 1 2 3; do uv run --no-project --with $PW playwright install --with-deps chromium && break; [ $i = 3 ] && exit 1; sleep 20; done  # (apt mirrors fail now and then)
       - name: perf_heap (head's script) on ${{ matrix.tree }}
         env:
           SHARD: ${{ matrix.shard }}

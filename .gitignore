@@ -41,12 +41,17 @@ web/dev/streets
 /web/assets/game/street2.glb.gz
 /web/assets/game/tex/foliage-1024.ktx2
 /web/assets/game/tex/foliage-1024.webp
+/web/assets/game/tex/foliage-512.ktx2
+/web/assets/game/tex/ground/albedo_256.ktx2
 /web/assets/game/tex/ground/albedo_512.ktx2
 /web/assets/game/tex/ground/albedo_512_a.webp
 /web/assets/game/tex/ground/albedo_512_b.webp
+/web/assets/game/tex/ground/normal_256.ktx2
 /web/assets/game/tex/ground/normal_512.ktx2
 /web/assets/game/tex/ground/normal_512_a.webp
 /web/assets/game/tex/ground/normal_512_b.webp
+/web/assets/game/tex/lm_detail_albedo.ktx2
+/web/assets/game/tex/lm_detail_normal.ktx2
 /web/assets/game/trees2.glb.gz
 /web/assets/game/trees3.glb.gz
 /web/assets/game/vehicles.glb.gz

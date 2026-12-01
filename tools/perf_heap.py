@@ -39,10 +39,13 @@ INFO = """(() => { const g = window.__game; if (!g?.world) return {}; const m = 
   return { city: g.cityId, geo: m.geometries, tex: m.textures, prog: g.world.renderer.info.programs?.length | 0,
     tiles: g.stream?.stats?.tiles ?? null, streets: g.stream?.detail?.stats.tiles ?? null, gpuMB: gpuMB(g.world.scene) }; })()"""
 # the GPU side (a phone tab's limit covers it too): vertex and index buffers of every geometry in the scene (counted once,
-# from their sizes: the arrays are gone once uploaded) plus textures at 4 bytes a texel and a third more for mips
+# from their sizes: the arrays are gone once uploaded) plus textures at 4 bytes a texel and a third more for mips (every layer of an array texture; a compressed one at its
+# own mip bytes, so KTX2 savings show)
 GPU = """window.gpuMB = (scene) => { const seen = new Set(); let n = 0;
   const buf = (a) => { if (!a || seen.has(a)) return; seen.add(a); n += a.count * a.itemSize * (a.array?.BYTES_PER_ELEMENT || 4); };
-  const tex = (t) => { if (!t?.isTexture || seen.has(t)) return; seen.add(t); const i = t.image; if (i?.width) n += i.width * i.height * 4 * (t.generateMipmaps === false ? 1 : 4 / 3); };
+  const tex = (t) => { if (!t?.isTexture || seen.has(t)) return; seen.add(t); const i = t.image; if (!i?.width) return;
+    if (t.isCompressedTexture || t.isCompressedArrayTexture) { let b = 0; for (const m of t.mipmaps || []) b += m.data?.byteLength || 0; n += b || i.width * i.height * (i.depth || 1) * 0.5; return; } // (KTX2: its own bytes, mips included)
+    n += i.width * i.height * (i.depth || 1) * 4 * (t.generateMipmaps === false ? 1 : 4 / 3); }; // (an array texture: every layer)
   scene.traverse((o) => { const g = o.geometry; if (g) { for (const k in g.attributes) buf(g.attributes[k]); buf(g.index); if (o.isInstancedMesh) { buf(o.instanceMatrix); buf(o.instanceColor); } }
     for (const m of [].concat(o.material || [])) for (const k of ["map", "emissiveMap", "normalMap", "roughnessMap", "aoMap", "alphaMap"]) tex(m[k]); });
   return Math.round(n / 1048576); };"""
